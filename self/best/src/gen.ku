@@ -1005,11 +1005,53 @@ fn bin1(e: *tree.Ex) {
         }
         tree.DIVS | tree.REMS => ev(tree.node(op, 2, 0, tree.one(tree.SEXT, 2, 0, a), tree.one(tree.SEXT, 2, 0, b)))
         _ => {
+            if turned(e) { return }
             var n: u8 = 2
             if commutes(op) { n = 4 }
             best(BIN1, n, op, a, b)
         }
     }
+}
+// Two shifts of the same value that make a rotation; false when it is none, or a long one.
+fn turned(e: *tree.Ex) -> bool {
+    if e.op != tree.OR && e.op != tree.XOR && e.op != tree.ADD { return false }
+    var l = e.a
+    var r = e.b
+    if r.op == tree.SHL {
+        l = e.b
+        r = e.a
+    }
+    var m: u16 = 0
+    if r.op == tree.ZEXT && r.a.op == tree.SHRU && r.a.a.op == tree.HI {
+        // More than 8 comes as a shift of the high byte.
+        r = r.a
+        m = 8
+    }
+    if l.op != tree.SHL || r.op != tree.SHRU || l.b.op != tree.INT || r.b.op != tree.INT { return false }
+    let n = l.b.val
+    var from = r.a
+    if m != 0 { from = from.a }
+    m += r.b.val
+    if n == 0 || m == 0 || n + m != u16(e.w) * 8 || min(n, m) > 4 || !look.same(l.a, from) || !pure(l.a) { return false }
+    ev(from)
+    if n <= 4 {
+        for i in 0..n {
+            aslw(e.w)
+            imm(ins.ADCB, 0)
+        }
+        return true
+    }
+    for i in 0..m {
+        if e.w == 2 {
+            e0(ins.LSRA)
+            e0(ins.RORB)
+        } else { e0(ins.LSRB) }
+        let l = fresh()
+        branch(0x24, l)
+        if e.w == 2 { imm(ins.ORA, 0x80) } else { imm(ins.ORB, 0x80) }
+        place(l)
+    }
+    return true
 }
 fn aslw(k: u8) {
     e0(ins.ASLB)
@@ -1166,6 +1208,7 @@ fn bin2(e: *tree.Ex) {
             }
         }
         _ => {
+            if turned(e) { return }
             if a.op == tree.ZEXT && b.op == tree.INT && b.val & 255 == 0 && op != tree.AND && op != tree.SUB {
                 // A byte with a number above it.
                 ev(a.a)
