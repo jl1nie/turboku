@@ -1,7 +1,7 @@
 // Values with one owner: a file is closed once, and never used after that.
 use con
 
-own struct File { id: u8, pos: u16 }
+own struct File { id: u8, pos: u16 } drop close
 
 fn open(id: u8) -> Result<File, u8> {
     if id > 3 { return Err(id) }
@@ -28,23 +28,20 @@ fn main() {
             con.putc(read(&f))
             con.putc(read(&f))
             con.putc('\n')
-            close(f)
-            // close(f)             error: 'f' was given away on line 42
+            // Here f ends, and so it is closed.
         }
         Err(_) => con.puts("no file\n")
     }
     match open(2) {
         Ok(f) => {
-            // Into a global: what was there comes out and must be dealt with.
-            match replace(kept, Some(f)) {
-                Some(old) => close(old)
-                None => con.puts("kept\n")
-            }
+            kept = Some(f)
+            con.puts("kept\n")
         }
         Err(_) => con.puts("no file\n")
     }
-    match replace(kept, None) {
-        Some(f) => close(f)
-        None => {}
+    // What comes out of a global is ours again.
+    if let Some(f) = replace(kept, None) {
+        close(f)
+        // close(f)                 error: 'f' was given away on line 41
     }
 }

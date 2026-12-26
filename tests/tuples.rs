@@ -13,7 +13,7 @@ fn said(src: &str) -> String {
     all.pop().unwrap()
 }
 fn wrong(body: &str) -> String {
-    match ku::front(&format!("own struct F {{ n: u8 }}\nfn open(n: u8) -> F {{ return F(n) }}\nfn close(f: F) {{ let F(_) = f }}\nfn main() {{\n{body}\n}}\n")) {
+    match ku::front(&format!("own struct F {{ n: u8 }} drop close\nfn open(n: u8) -> F {{ return F(n) }}\nfn close(f: F) {{ let F(_) = f }}\nfn main() {{\n{body}\n}}\n")) {
         Ok(_) => "fine".into(),
         Err(e) => e.msg,
     }
@@ -26,9 +26,9 @@ fn values_together() {
 fn owned_values() {
     assert_eq!(wrong("let (a, b) = (open(1), open(2))\nclose(b)\nclose(a)"), "fine");
     assert_eq!(wrong("let p = (open(1), 5)\nlet (a, _) = p\nclose(a)"), "fine");
-    assert_eq!(wrong("let (a, b) = (open(1), open(2))\nclose(b)"), "'a' may still hold a F at the end of its block");
+    assert_eq!(wrong("let (a, b) = (open(1), open(2))\nclose(b)"), "fine");
     assert_eq!(wrong("let p = (open(1), 5)\nlet q = p\nlet (a, _) = p\nclose(a)"), "'p' was given away on line 6");
-    assert_eq!(wrong("let (a, _) = (open(1), open(2))\nclose(a)"), "the F in the tuple is thrown away");
+    assert_eq!(wrong("let (a, _) = (open(1), open(2))\nclose(a)"), "fine");
 }
 #[test]
 fn mistakes() {

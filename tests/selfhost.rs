@@ -509,7 +509,7 @@ fn random_chains() {
     })
 }
 fn owner(items: &str, body: &str) -> String {
-    format!("use con\n{}{items}\nfn f() -> u16 {{ {body}\n return log }}\nfn main() {{ con.putn(f()) }}\n", owned::PRE)
+    format!("use con\n{}{items}\nfn f() -> u16 {{ {{ {body} }}\n return log }}\nfn main() {{ con.putn(f()) }}\n", owned::PRE)
 }
 #[test]
 fn owned_values() {
@@ -528,7 +528,7 @@ fn mistakes_with_owned_values() {
         let e = with(&compiler().0, &[("main", &src)], 0).err().unwrap_or_else(|| panic!("accepted: {b}"));
         let want = ku::front_for(&src, project::target("fuzix").unwrap()).err().unwrap();
         // A return is where it stands, not where the variable was made.
-        assert!(e.starts_with(&format!("main.ku:{}: ", want.line)) || e.contains("may still hold"), "{e}{}: {}\n{b}", want.line, want.msg)
+        assert!(e.starts_with(&format!("main.ku:{}: ", want.line)), "{e}{}: {}\n{b}", want.line, want.msg)
     }
     for (b, _) in owned::WRONG_ITEMS {
         // Only what is used is looked at.
@@ -565,7 +565,7 @@ fn all_mistakes() {
     // Mistakes of grammar.
     both(&format!("fn f0() {{ let x = 1 +\n }}\nfn f1() {{ if {{ }} }}\nfn f2() {{ }}\nfn f3() {{ 5 5 }}\n{}", main(4)), &[2, 3, 5]);
     // Owners, and values that are missing.
-    both(&format!("own struct F {{ n: u8 }}\nfn eat(f: F) {{ let F(n) = f }}\nfn f0() {{ let f = F(1)\n eat(f)\n eat(f) }}\nfn f1() -> u8 {{ }}\nfn f2() {{ let f = F(2)\n eat(f) }}\nfn f3() {{ let f = F(1)\n eat(f)\n eat(f) }}\n{}", main(4)), &[5, 6, 11]);
+    both(&format!("own struct F {{ n: u8 }} drop eat\nfn eat(f: F) {{ let F(n) = f }}\nfn f0() {{ let f = F(1)\n eat(f)\n eat(f) }}\nfn f1() -> u8 {{ }}\nfn f2() {{ let f = F(2)\n eat(f) }}\nfn f3() {{ let f = F(1)\n eat(f)\n eat(f) }}\n{}", main(4)), &[5, 6, 11]);
     // Ten are enough.
     let l: String = (0..14).map(|i| format!("fn f{i}() {{ no{i}() }}\n")).collect();
     let src = format!("{l}{}", main(14));
@@ -589,7 +589,7 @@ fn mistakes_with_options() {
         let src = options::wrong(b, ret);
         let e = with(&compiler().0, &[("main", &src)], 0).err().unwrap_or_else(|| panic!("accepted: {b}"));
         let want = ku::front_for(&src, project::target("fuzix").unwrap()).err().unwrap();
-        assert!(e.starts_with(&format!("main.ku:{}: ", want.line)) || e.contains("may still hold"), "{e}{}: {}\n{b}", want.line, want.msg)
+        assert!(e.starts_with(&format!("main.ku:{}: ", want.line)), "{e}{}: {}\n{b}", want.line, want.msg)
     }
 }
 /// Both compilers accept the same, and nothing that has an owner is left behind.
@@ -624,7 +624,7 @@ fn random_flights() {
 fn types_without_an_end() {
     let t = project::target("fuzix").unwrap();
     for b in ["struct N { v: u8, next: Option<N> }", "enum N { A, B(u8, N) }", "struct M { n: [2]N }\nstruct N { m: Option<M> }", "struct B<T> { v: T, more: Option<B<T>> }\nstruct N { b: B<u8> }"] {
-        for own in ["", "own struct F { n: u8 }\n"] {
+        for own in ["", "own struct F { n: u8 } drop end\nfn end(f: F) { let F(_) = f }\n"] {
             let src = format!("{own}{b}\nfn go(n: &N) {{ }}\nfn take(n: N) {{ let k = n }}\nfn main() {{ let g = go\n let t = take }}\n");
             for e in [with(&compiler().0, &[("main", &src)], 0).err(), ku::front_for(&src, t).err().map(|e| e.msg)] {
                 assert!(e.as_ref().is_some_and(|e| e.contains("contains itself")), "{e:?}\n{src}")

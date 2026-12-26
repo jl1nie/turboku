@@ -24,7 +24,7 @@ fn refused(body: &str, why: &str) {
 }
 #[test]
 fn moves_work() {
-    let t = |b: &str, want: u16| assert_eq!(ok(&format!("fn f() -> u16 {{ {b}\n return log }}")), want, "{b}");
+    let t = |b: &str, want: u16| assert_eq!(ok(&format!("fn f() -> u16 {{ {{ {b} }}\n return log }}")), want, "{b}");
     for (b, want) in owned::WORK {
         t(b, *want)
     }

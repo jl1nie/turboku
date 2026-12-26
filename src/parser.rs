@@ -205,7 +205,13 @@ impl P {
                     self.end()?
                 }
             }
-            return Ok(Item::Struct { name, own, params, fields, line });
+            let mut drop = None;
+            if own && matches!(self.peek(), T::Id(s) if s == "drop") {
+                self.id()?;
+                let line = self.line();
+                drop = Some((self.id()?, line))
+            }
+            return Ok(Item::Struct { name, own, params, fields, drop, line });
         }
         if self.eat("enum") {
             let name = self.id()?;

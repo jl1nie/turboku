@@ -1,6 +1,6 @@
 //! Large values that a function only reads: said, but not an error.
 fn notes(src: &str) -> Vec<String> {
-    let head = "struct S { a: u16, b: u16, c: u16 }\nown struct F { a: u16, b: u16, c: u16 }\nvar g: S\nvar p: Option<*S>\nvar t: u16\nfn add(s: &mut S) { s.a += 1 }\nfn see(s: &S) { t += s.a }\n";
+    let head = "struct S { a: u16, b: u16, c: u16 }\nown struct F { a: u16, b: u16, c: u16 } drop end\nfn end(f: F) { let F(_, _, _) = f }\nvar g: S\nvar p: Option<*S>\nvar t: u16\nfn add(s: &mut S) { s.a += 1 }\nfn see(s: &S) { t += s.a }\n";
     ku::front(&format!("{head}{src}\nfn main() {{ }}\n")).unwrap_or_else(|e| panic!("{e}\n{src}")).notes.into_iter().map(|n| n.msg).collect()
 }
 fn said(src: &str) -> bool {
@@ -39,7 +39,7 @@ fn copies_with_a_use() {
         "fn f(s: S) { s.a += 1\n see(&s) }",
         "fn f(s: S) { s.b = 3\n see(&s) }",
         "fn f(s: S) { add(&s) }",
-        "fn f(s: S) { p = Some(&s) }",
+        "fn f(s: S) { let q = &s\n t = q.a }",
         "fn f(s: [8]u8) { s[t] = 1 }",
         "fn call(f: &fn()) { f() }\nfn f(s: S) { call(|| { s.a = 1 }) }",
     ] {

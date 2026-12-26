@@ -1,5 +1,5 @@
 use con
-own struct F { n: u16 }
+own struct F { n: u16 } drop drop
 fn drop(f: F) { let F(n) = f
  print("bye {n}\n") }
 fn main() -> Result<u8, Error> {

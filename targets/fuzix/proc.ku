@@ -10,8 +10,8 @@ const WAIT: u16 = 55
 const INT: u16 = 2              // control-C
 const NOTHING: u8 = 255
 
-// A program that runs. wait() is its end, so that none is forgotten.
-pub own struct Child { id: u16, from: u8 }
+// A program that runs. wait() is its end, also where nobody calls it.
+pub own struct Child { id: u16, from: u8 } drop wait
 // code: what its main gives; signal: 0, or what has stopped it.
 pub struct End { code: u8, signal: u8 }
 fn close(fd: u16) { os.sys(2, fd, 0, 0) }

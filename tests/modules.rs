@@ -77,7 +77,7 @@ fn what_a_file_keeps_to_itself() {
 #[test]
 fn owned_values_of_another_file() {
     let file = "
-pub own struct File { id: u8 }
+pub own struct File { id: u8 } drop close
 pub fn open(n: u8) -> File { return File(n) }
 pub fn id(f: &File) -> u8 { return f.id }
 pub fn close(f: File) { let File(n) = f }
@@ -91,7 +91,7 @@ pub fn close(f: File) { let File(n) = f }
     t("fn f(a: file.File) { let file.File(n) = a }", "can take one apart");
     t("fn f(a: &file.File) -> u8 { return a.id }", "can look into one");
     t("fn f(a: &file.File) { a.id = 7 }", "can look into one");
-    t("fn f(a: file.File) { }", "may still hold a file.File");
+    assert_eq!(run("z", &[("main", "use file\nfn g(a: file.File) { }\nfn f() -> u16 { g(file.open(6))\n return 1 }"), ("file", file)]), 1);
     t("var g: file.File", "out of nothing");
     t("var g: [3]file.File", "out of nothing");
     t("enum E { A(file.File), B }\nvar g: E", "out of nothing");

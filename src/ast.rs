@@ -135,6 +135,6 @@ pub enum Item {
     Func(Func),
     Global { name: String, mutable: bool, ty: Option<TyE>, init: Option<Expr>, line: u32 },
     Const { name: String, ty: Option<TyE>, val: Expr, line: u32 },
-    Struct { name: String, own: bool, params: Vec<String>, fields: Vec<(String, TyE)>, line: u32 },
+    Struct { name: String, own: bool, params: Vec<String>, fields: Vec<(String, TyE)>, drop: Option<(String, u32)>, line: u32 },
     Enum { name: String, params: Vec<String>, variants: Vec<(String, Vec<TyE>, u32)>, line: u32 },
 }

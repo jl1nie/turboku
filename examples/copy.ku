@@ -3,35 +3,20 @@ use con
 use os
 use str
 
-fn fill(to: &os.File, from: &os.File) -> Result<u16, u8> {
+// Both files are closed wherever this ends.
+fn copy(from: []u8, to: []u8) -> Result<u16, u8> {
+    let f = os.open(from)?
+    let t = os.create(to)?
     var buf: [512]u8
     var all: u16 = 0
     loop {
-        match os.read(&from, &buf) {
-            Ok(n) => {
-                if n == 0 { return Ok(all) }
-                match os.write(&to, buf[..n]) { Ok(m) => all += m, Err(e) => return Err(e) }
-            }
-            Err(e) => return Err(e)
-        }
+        let n = os.read(&f, &buf)?
+        if n == 0 { break }
+        all += os.write(&t, buf[..n])?
     }
-}
-fn copy(from: []u8, to: []u8) -> Result<u16, u8> {
-    match os.open(from) {
-        Err(e) => return Err(e)
-        Ok(f) => match os.create(to) {
-            Err(e) => {
-                os.close(f)             // without this line it does not compile
-                return Err(e)
-            }
-            Ok(t) => {
-                let r = fill(&t, &f)
-                os.close(t)
-                os.close(f)
-                return r
-            }
-        }
-    }
+    // Only here can be seen whether the last bytes went.
+    os.close(t)?
+    return Ok(all)
 }
 fn main(args: []*u8) -> u8 {
     if args.len != 3 {

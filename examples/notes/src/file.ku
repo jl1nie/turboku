@@ -6,7 +6,8 @@ var size: [SLOTS]u16
 pub enum Fault { Full, Closed }
 
 // Only this file can make, look into or take apart a File.
-pub own struct File { slot: u8 }
+// Closed where its variable ends, unless it was given away.
+pub own struct File { slot: u8 } drop close
 
 pub fn open() -> Result<File, Fault> {
     for i in 0..SLOTS {

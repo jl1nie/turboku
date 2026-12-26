@@ -78,7 +78,8 @@ pub struct Sym {
                                 // constant that is READY: the word above its value
     // Not for constants.
     list: Option<*Field>        // of a function: see params
-    more: Option<*Sym>          // the next enum, or the next one to put into the program
+    more: Option<*Sym>          // the next enum, or the next one to put into the program; of an
+                                // own struct: the function that drops it
 }
 pub var enums: Option<*Sym>
 // Parameters are bytes one behind the other, 0 at the end: the type, with 128 when it is lent
@@ -286,6 +287,23 @@ pub fn points(x: u8) -> bool {
         rest = f.next
     }
     return false
+}
+// Whether there is an array in it.
+pub fn arrays(x: u8) -> bool {
+    let t = res(x)
+    let q = kind[t]
+    if q == TUPLE { return arrays(ta[t]) || arrays(tb[t]) }
+    if q != STRUCT && q != ENUM { return q == ARR || q == LIST }
+    let s = tn[t] as *Sym
+    if q == STRUCT { return arrays_in(s.list, t) }
+    var rest = s.list
+    while let Some(v) = rest && !arrays_in(v.list, t) { rest = v.next }
+    return rest != None
+}
+fn arrays_in(l: Option<*Field>, of: u8) -> bool {
+    var rest = l
+    while let Some(f) = rest && !arrays(subst(f.ty, of)) { rest = f.next }
+    return rest != None
 }
 // How a value travels: 1 in B, 2 in D, 3 a small enum in B and X, 4 a slice in D and X;
 // 5 a long number, its low word in D; 0 only in memory.

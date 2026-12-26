@@ -9,7 +9,8 @@ pub const TOO_LONG: u8 = 37
 // Any call of FUZIX: its number and up to three values.
 pub extern fn sys(call: u16, a: u16, b: u16, c: u16) -> Result<u16, u8>
 
-pub own struct File { fd: u8 }
+// Closed where its variable ends, unless it was given away.
+pub own struct File { fd: u8 } drop close
 
 // A name for the system, which wants a 0 at the end.
 struct Path { text: [128]u8 }
@@ -54,9 +55,11 @@ pub fn seek(f: &File, at: u32) -> Result<u16, u8> {
     place[1] = u16(at)
     return sys(9, u16(f.fd), (&place) as u16, 0)
 }
-pub fn close(f: File) {
+// Only a call of it can tell that the last bytes did not go.
+pub fn close(f: File) -> Result<u16, u8> {
     let File(fd) = f
-    if fd > 2 { sys(2, u16(fd), 0, 0) }
+    if fd > 2 { return sys(2, u16(fd), 0, 0) }
+    return Ok(0)
 }
 pub fn remove(name: []u8) -> Result<u16, u8> {
     var p: Path

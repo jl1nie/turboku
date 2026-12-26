@@ -53,7 +53,7 @@ pub const ITEM: u8 = 33         // one of some values
 pub const ELEM: u8 = 34         // the address b times val behind a; len: how many there are, or 0
 // Statements.
 pub const SET: u8 = 40          // place a, value b
-pub const INIT: u8 = 41         // the same, for a place without a value yet
+pub const INIT: u8 = 41         // the same, for a place without a value yet; val: 1 when b stays what it is
 pub const EXPR: u8 = 42
 pub const IF: u8 = 43           // a, if it has one
 pub const LOOP: u8 = 44         // while a, if it has one
@@ -65,6 +65,16 @@ pub const MATCH: u8 = 49
 pub const ARM: u8 = 50          // without keys: all the others
 pub const PANIC: u8 = 51
 pub const NEVER: u8 = 52        // what was called before does not come back
+// Only in functions with owned values, for `moves`; a: a variable.
+pub const LINE: u8 = 53         // val: the line where the next statement starts
+pub const GIVE: u8 = 54         // it is taken apart
+pub const EMPTY: u8 = 55        // it turned out to hold nothing with an owner
+pub const BEGINS: u8 = 56       // it has no value yet
+pub const OVER: u8 = 57         // its block ends
+pub const USED: u8 = 61         // a value a with the address of the variable val
+// Values may be dropped here; val: its number, ty: 1 when that comes behind the value of the
+// next statement; a: the point before it, b: its function.
+pub const POINT: u8 = 60
 
 // It starts like a node, and is the node of all its uses.
 pub struct Var {
@@ -94,11 +104,21 @@ var newest: Option<*Var>
 pub var ret: u8
 pub var result: Option<*Var>    // where the caller wants a large result
 
+// Then a place has in b what it is in: twice the number `moves` has for the variable, and 1 more
+// for all of it.
+pub var marks: bool
 pub fn bare(op: u8, ty: u8, val: u16) -> *Node {
     var size: u16 = 6
     if op >= LAND && op != ITEM || op == CONST || op == CALL || op == PAIR || op == DO { size = 8 }
     if op >= ELEM { size = 10 }
+    let mark = marks && size == 6
+    if mark { size = 8 }
     let n = mem.take(size) as *Node
+    if mark {
+        // It is in no such variable.
+        let no: u16 = 0
+        n.b = no as *Node
+    }
     n.op = op
     n.ty = ty
     n.val = val
@@ -121,8 +141,9 @@ pub fn statement(op: u8) -> *St {
     s.next = None
     return s as *St
 }
-pub fn set(to: *Node, from: *Node) -> *St {
-    let s = statement(SET)
+pub fn set(to: *Node, from: *Node) -> *St { return does(SET, to, from) }
+pub fn does(op: u8, to: *Node, from: *Node) -> *St {
+    let s = statement(op)
     s.a = to
     s.b = from
     return s
@@ -144,7 +165,14 @@ pub fn is_place(n: *Node) -> bool { return n.op >= LOCAL && n.op <= DEREF }
 pub fn part(n: *Node, off: u16, ty: u8) -> *Node {
     let r = bare(n.op, ty, n.val + off)
     r.a = n.a
+    if marks { r.b = n.b }
     return r
+}
+// The variables of a function go on from there.
+pub fn go_on(l: Option<*Var>) {
+    all = l
+    newest = l
+    while let Some(v) = newest && v.more != None { newest = v.more }
 }
 pub fn start() {
     all = None

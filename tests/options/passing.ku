@@ -1,6 +1,6 @@
 use con
 struct P { x: i16, y: i16 }
-own struct File { n: u8 }
+own struct File { n: u8 } drop done
 fn half(n: u16) -> Option<u16> {
     if n & 1 != 0 { return None }
     return Some(n / 2)

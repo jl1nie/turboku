@@ -78,7 +78,7 @@ fn library() {
 #[test]
 fn mistakes() {
     let t = |b: &str, why: &str| {
-        let src = format!("{PRE}own struct F {{ id: u8 }}\n{b}");
+        let src = format!("{PRE}own struct F {{ id: u8 }} drop end\nfn end(f: F) {{ let F(_) = f }}\n{b}");
         let m = ku::front(&src).err().unwrap_or_else(|| panic!("accepted: {b}")).msg;
         assert!(m.contains(why), "{m} instead of {why}")
     };
@@ -97,9 +97,8 @@ fn mistakes() {
     t("fn f() { let x = min(1) }", "min takes two integers");
     t("fn f(a: u8, b: u16) { let x = min(a, b) }", "expected u8, found u16");
     t("fn f() -> u8 { let x = panic(\"a\") }", "returns nothing");
-    t("fn f(x: F) { }", "may still hold");
     // Nothing is lost where the program stops.
-    let src = format!("{PRE}own struct F {{ id: u8 }}\nfn f(x: F) {{ panic(\"a\") }}");
+    let src = format!("{PRE}own struct F {{ id: u8 }} drop end\nfn end(f: F) {{ let F(_) = f }}\nfn f(x: F) {{ panic(\"a\") }}");
     assert!(ku::front(&src).is_ok());
 }
 #[test]

@@ -12,7 +12,7 @@ impl Rng {
     pub fn n(&mut self, n: u64) -> u64 {
         self.next() % n
     }
-    fn of<'a, T>(&mut self, v: &'a [T]) -> &'a T {
+    pub fn of<'a, T>(&mut self, v: &'a [T]) -> &'a T {
         &v[self.n(v.len() as u64) as usize]
     }
     pub fn yes(&mut self, pct: u64) -> bool {

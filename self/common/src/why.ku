@@ -11,7 +11,7 @@ pub const IS_NOT_IN: u8 = 7
 pub const IS_NOT_PUB: u8 = 8
 pub const EXPECTED_AN_INTEGER: u8 = 9
 pub const THIS_HAS_AN: u8 = 10
-pub const A_PART_OF: u8 = 11
+pub const NAMES_WHAT_DROPS: u8 = 11
 pub const THIS_CANNOT_BE: u8 = 12
 pub const DIVISION_BY_ZERO: u8 = 13
 pub const SUCH_A_SHIFT: u8 = 14
@@ -89,7 +89,7 @@ pub const TAKES_MORE_THAN: u8 = 85
 pub const IS_NOT_DEFINED: u8 = 86
 pub const IS_ASKED_OF: u8 = 87
 pub const IS_NOT_IN_THAT_STRUCT: u8 = 88
-pub const IS_NOT_A_STRUCT: u8 = 89
+pub const GONE_AFTER_RETURN: u8 = 89
 pub const CARRIES_VALUES_NAME: u8 = 90
 pub const THIS_NUMBER_DOES: u8 = 91
 pub const THE_ARRAY_HAS: u8 = 92
@@ -98,9 +98,9 @@ pub const THERE_IS_NO_FN: u8 = 94
 pub const THE_DISK_IS: u8 = 95
 pub const CANNOT_WRITE: u8 = 96
 pub const CANNOT_OPEN_A: u8 = 97
-pub const TOO_MANY_CLOSURES: u8 = 98
-pub const WHAT_WAS_HERE: u8 = 99
-pub const WHAT_THIS_GIVES: u8 = 100
+pub const GONE_WITH_FUNCTION: u8 = 98
+pub const NO_PARAMETERS: u8 = 99
+pub const TAKES_THAT_STRUCT: u8 = 100
 pub const A_CHAIN_IS: u8 = 101
 pub const THERE_IS_NO_NULL: u8 = 102
 pub const HOLDS_POINTERS: u8 = 103
@@ -119,8 +119,7 @@ pub const X_AND_C: u8 = 115
 pub const CANNOT_BE_WRITTEN: u8 = 116
 pub const TAKES_A_TEXT: u8 = 117
 pub const MAIN_IS_WRITTEN: u8 = 118
-pub const GIVEN_AND_LOST: u8 = 119
-pub let texts: [120]*u8 = [
+pub let texts: [119]*u8 = [
     "the file of tokens is not complete",
     "expected a name",
     "expected end of statement",
@@ -132,7 +131,7 @@ pub let texts: [120]*u8 = [
     "is not pub",
     "expected an integer",
     "this has an owner and cannot be moved out of its place; use replace(place, new value), or take the whole apart",
-    "a part of this has an owner and is thrown away; give it a name",
+    "is an own struct, so it names what drops it: own struct X { ... } drop close",
     "this cannot be assigned to",
     "division by zero",
     "such a shift leaves nothing",
@@ -210,7 +209,7 @@ pub let texts: [120]*u8 = [
     "is not defined",
     "is asked of something without parts",
     "is not in that struct",
-    "is not a struct",
+    "is gone after the return, but this has its address",
     "carries values; name them",
     "this number does not fit in its type",
     "the array has another length",
@@ -219,9 +218,9 @@ pub let texts: [120]*u8 = [
     "the disk is full",
     "cannot write",
     "cannot open a file for the output",
-    "too many closures at once",
-    "what was here before is lost; replace(place, value) gives it back",
-    "what this gives has an owner and is thrown away",
+    "is gone when the function ends, but a global would keep its address",
+    "is an own struct, which cannot have type parameters",
+    "has to be a fn that takes this struct and nothing else",
     "a chain is no value of its own: go over it with 'for', or end it with sum, count, fold, any or all",
     "there is no null: what may be missing is an Option<*T>, with None or Some(p)",
     "holds pointers, so it needs a value; those that may be missing are an Option<*T>",
@@ -240,5 +239,4 @@ pub let texts: [120]*u8 = [
     "this cannot be written in a text; integers, bool and texts can",
     "print and format take a text with the values in it, like print(\"n = {n}\\n\")",
     "main is written fn main(), with (args: []*u8) for the arguments and -> u8 for a result if it needs them",
-    "a value with an owner that is given away here is lost if the ? behind it returns; use the ? before there is such a value",
 ]

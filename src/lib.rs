@@ -13,6 +13,7 @@ pub mod link;
 pub mod modules;
 pub mod project;
 mod moves;
+mod stays;
 pub mod opt;
 pub mod parts;
 pub mod parser;

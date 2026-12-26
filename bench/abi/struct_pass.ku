@@ -26,7 +26,7 @@ fn t_o4() { var p: P4
  o4(5, &p)
  out = p.a + p.b }
 // Giving an owned value away passes the address of the variable; a plain one is copied.
-own struct O8 { a: u16, b: u16, c: u16, d: u16 }
+own struct O8 { a: u16, b: u16, c: u16, d: u16 } drop moved
 fn moved(p: O8) -> u16 { let O8(a, _, _, d) = p
  return a + d }
 fn copied(p: P8) -> u16 { return p.a + p.d }

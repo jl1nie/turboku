@@ -323,8 +323,14 @@ impl Names2<'_> {
                 }
                 self.ex(val)?
             }
-            Item::Struct { name, params, fields, .. } => {
+            Item::Struct { name, params, fields, drop, .. } => {
                 *name = full;
+                if let Some((d, line)) = drop {
+                    if !self.own.contains_key(d) {
+                        return err(*line, format!("there is no fn '{d}' in this file"));
+                    }
+                    *d = self.full(d)
+                }
                 self.types = params.iter().cloned().collect();
                 for (_, t) in fields {
                     self.ty(t)?;

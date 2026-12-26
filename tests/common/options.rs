@@ -10,7 +10,7 @@ pub fn samples() -> Vec<(String, String, String)> {
     v.into_iter().map(|p| (p.file_stem().unwrap().to_str().unwrap().into(), std::fs::read_to_string(&p).unwrap(), std::fs::read_to_string(p.with_extension("want")).unwrap_or_default())).collect()
 }
 /// What stands before each of the wrong programs.
-pub const PRE: &str = "use con\nstruct S { a: u8, p: *u8 }\nenum E { A, B }\nown struct F { n: u8 }\nfn opt(n: u8) -> Option<u8> { if n == 0 { return None }\n return Some(n) }\nfn res(n: u8) -> Result<u8, u8> { return Ok(n) }\nfn txt() -> Result<u8, *u8> { return Ok(1) }\nfn err() -> Result<u8, Error> { return Ok(1) }\nfn own_() -> Option<F> { return None }\nfn eat(f: F, n: u8) -> u8 { let F(k) = f\n return k + n }\nfn eat2(n: u8, f: F) -> u8 { return eat(f, n) }\nvar b: [8]u8\nvar g: u8\n";
+pub const PRE: &str = "use con\nstruct S { a: u8, p: *u8 }\nenum E { A, B }\nown struct F { n: u8 } drop end\nfn end(f: F) { let F(_) = f }\nfn opt(n: u8) -> Option<u8> { if n == 0 { return None }\n return Some(n) }\nfn res(n: u8) -> Result<u8, u8> { return Ok(n) }\nfn txt() -> Result<u8, *u8> { return Ok(1) }\nfn err() -> Result<u8, Error> { return Ok(1) }\nfn own_() -> Option<F> { return None }\nfn eat(f: F, n: u8) -> u8 { let F(k) = f\n return k + n }\nfn eat2(n: u8, f: F) -> u8 { return eat(f, n) }\nvar b: [8]u8\nvar g: u8\nlet mut last: []u8 = \"\"\nvar where: Option<*u8>\n";
 /// Bodies, what the function around them gives back, and a part of what is said.
 pub const WRONG: &[(&str, &str, &str)] = &[
     ("let p: *u8 = null", "", "there is no null"),
@@ -48,13 +48,13 @@ pub const WRONG: &[(&str, &str, &str)] = &[
     ("print(g)", "", "text with the values"),
     ("format(\"{g}\")", "", "expected"),
     ("let t = format(&g, \"{g}\")", "", "expected []u8"),
-    ("let f = own_()?\n return Some(1)", "Option<u8>", "may still hold"),
-    ("let f = F(1)\n g = eat(f, opt(1)?)\n return Some(1)", "Option<u8>", "lost if the ?"),
-    ("g = eat(own_()?, opt(1)?)\n return Some(1)", "Option<u8>", "lost if the ?"),
-    ("g = eat(F(1), 2 + opt(1)?)\n return Some(1)", "Option<u8>", "lost if the ?"),
-    ("let f = F(1)\n let (h, n) = (f, opt(1)?)\n return Some(eat(h, n))", "Option<u8>", "lost if the ?"),
-    ("let f = F(1)\n g = eat2(opt(1)?, f)\n return Some(1)", "Option<u8>", "may still hold"),
-    ("let f = F(1)\n g = opt(1)?\n let F(n) = f\n return Some(n)", "Option<u8>", "may still hold"),
+    ("var a: [3]u8\n return a[..]", "[]u8", "the address of 'a'"),
+    ("let n: u8 = 1\n return &n", "*u8", "the address of 'n'"),
+    ("let n: u8 = 1\n return Some(&n)", "Option<*u8>", "the address of 'n'"),
+    ("var a: [3]u8\n let s = a[1..]\n return s", "[]u8", "the address of 'a'"),
+    ("var a: [8]u8\n return format(&a, \"{g}\")", "[]u8", "the address of 'a'"),
+    ("var a: [8]u8\n last = &a", "", "a global would keep the address of 'a'"),
+    ("let n: u8 = 1\n where = Some(&n)", "", "a global would keep the address of 'n'"),
 ];
 pub fn wrong(body: &str, ret: &str) -> String {
     let main = if ret.is_empty() { "try_()" } else { "match try_() { _ => {} }" };
@@ -272,83 +272,296 @@ pub fn texts(seed: u64) -> (String, String) {
     }
     (s + "}\n", want)
 }
-/// Values with an owner on their way to calls and into others, with a ? anywhere: `live`
-/// counts those that are there. What is accepted ends with none.
+/// Values with an owner in every kind of statement, with a ? anywhere. Each has a number, and
+/// `there` knows which exist: one that is dropped twice is told at once, those that are left
+/// at the end.
 #[allow(dead_code)]
 pub fn flights(seed: u64) -> String {
-    fn number(r: &mut Rng, deep: u32, vars: &mut Vec<String>) -> String {
-        match if deep == 0 { r.n(2) } else { r.n(8) } {
-            0 => format!("{}", r.n(5)),
-            1 => format!("opt({})?", r.n(4)),
-            2 => format!("({} + {})", number(r, deep - 1, vars), number(r, deep - 1, vars)),
-            3 => format!("drop({})", owned(r, deep - 1, vars)),
-            4 => format!("eat({}, {})", owned(r, deep - 1, vars), number(r, deep - 1, vars)),
-            5 => format!("tae({}, {})", number(r, deep - 1, vars), owned(r, deep - 1, vars)),
-            6 => format!("both({}, {})", owned(r, deep - 1, vars), owned(r, deep - 1, vars)),
-            _ => format!("ends(P({}, {}))", owned(r, deep - 1, vars), number(r, deep - 1, vars)),
+    struct Gen {
+        r: Rng,
+        out: String,
+        /// Variables with a value: an F, or an Option<F>.
+        one: Vec<String>,
+        maybe: Vec<String>,
+        next: u32,
+        loops: u32,
+    }
+    impl Gen {
+        fn name(&mut self) -> String {
+            self.next += 1;
+            format!("v{}", self.next)
+        }
+        fn line(&mut self, deep: usize, s: &str) {
+            self.out.push_str(&"    ".repeat(deep));
+            self.out.push_str(s);
+            self.out.push('\n')
+        }
+        fn number(&mut self, deep: u32) -> String {
+            match if deep == 0 { self.r.n(3) } else { self.r.n(9) } {
+                0 => format!("{}", self.r.n(5)),
+                1 => format!("opt({})?", self.r.n(6)),
+                2 if !self.one.is_empty() => format!("look(&{})", self.r.of(&self.one).clone()),
+                2 => "s".into(),
+                3 => format!("({} + {})", self.number(deep - 1), self.number(deep - 1)),
+                4 => format!("done({})", self.owned(deep - 1)),
+                5 => format!("eat({}, {})", self.owned(deep - 1), self.number(deep - 1)),
+                6 => format!("tae({}, {})", self.number(deep - 1), self.owned(deep - 1)),
+                7 => format!("both({}, {})", self.owned(deep - 1), self.owned(deep - 1)),
+                _ => format!("ends(P({}, {}))", self.owned(deep - 1), self.number(deep - 1)),
+            }
+        }
+        fn owned(&mut self, deep: u32) -> String {
+            if !self.one.is_empty() && self.r.yes(45) {
+                let k = self.r.n(self.one.len() as u64) as usize;
+                return self.one.remove(k);
+            }
+            match if deep == 0 { self.r.n(2) } else { self.r.n(3) } {
+                0 => "mk()".into(),
+                1 => format!("may({})?", self.r.n(6)),
+                _ => format!("pass({})", self.owned(deep - 1)),
+            }
+        }
+        fn option(&mut self) -> String {
+            match self.r.n(4) {
+                0 => "none()".into(),
+                1 => format!("may({})", self.r.n(3)),
+                2 if !self.maybe.is_empty() => {
+                    let k = self.r.n(self.maybe.len() as u64) as usize;
+                    self.maybe.remove(k)
+                }
+                _ => format!("Some({})", self.owned(1)),
+            }
+        }
+        fn block(&mut self, deep: usize, n: u64) {
+            let (a, b) = (self.one.clone(), self.maybe.clone());
+            for _ in 0..n {
+                self.stmt(deep)
+            }
+            self.one.retain(|v| a.contains(v));
+            self.maybe.retain(|v| b.contains(v))
+        }
+        /// Two ways; what one of them has given away is not there behind them.
+        fn ways(&mut self, deep: usize, between: &str) {
+            let (a, b) = (self.one.clone(), self.maybe.clone());
+            let n = self.r.n(3);
+            self.block(deep + 1, n);
+            self.line(deep, between);
+            let (c, d) = (std::mem::replace(&mut self.one, a), std::mem::replace(&mut self.maybe, b));
+            let n = self.r.n(3);
+            self.block(deep + 1, n);
+            self.one.retain(|v| c.contains(v));
+            self.maybe.retain(|v| d.contains(v))
+        }
+        fn stmt(&mut self, deep: usize) {
+            let most = if deep > 3 { 12 } else { 20 };
+            match self.r.n(most) {
+                0 | 1 => {
+                    let (e, v) = (self.owned(2), self.name());
+                    self.line(deep, &format!("var {v} = {e}"));
+                    self.one.push(v)
+                }
+                2 => {
+                    let (e, v) = (self.option(), self.name());
+                    self.line(deep, &format!("var {v}: Option<F> = {e}"));
+                    self.maybe.push(v)
+                }
+                3 | 4 => {
+                    let e = self.number(2);
+                    self.line(deep, &format!("s += {e}"))
+                }
+                5 if !self.one.is_empty() => {
+                    let v = self.r.of(&self.one).clone();
+                    let e = self.owned(1);
+                    self.line(deep, &format!("{v} = {e}"));
+                    if !self.one.contains(&v) {
+                        self.one.push(v)
+                    }
+                }
+                6 if !self.maybe.is_empty() => {
+                    let v = self.r.of(&self.maybe).clone();
+                    let e = self.option();
+                    self.line(deep, &format!("{v} = {e}"));
+                    if !self.maybe.contains(&v) {
+                        self.maybe.push(v)
+                    }
+                }
+                7 => {
+                    let e = self.option();
+                    self.line(deep, &format!("slot = {e}"))
+                }
+                8 => {
+                    let (k, e) = (self.r.n(3), self.option());
+                    self.line(deep, &format!("table[opt({k} + 1)? - 1] = {e}"))
+                }
+                9 => {
+                    let e = self.owned(1);
+                    self.line(deep, &format!("pass({e})"))
+                }
+                10 => {
+                    let (e, v, w) = (self.owned(1), self.name(), self.name());
+                    let n = self.number(1);
+                    if self.r.yes(50) {
+                        self.line(deep, &format!("let mut ({v}, {w}) = ({e}, {n})"));
+                        self.line(deep, &format!("s += {w}"));
+                        self.one.push(v)
+                    } else {
+                        self.line(deep, &format!("let mut P(_, {w}) = P({e}, {n})"));
+                        self.line(deep, &format!("s += {w}"))
+                    }
+                }
+                11 => {
+                    let v = self.name();
+                    self.line(deep, &format!("var {v}: F"));
+                    if self.r.yes(80) {
+                        let e = self.owned(1);
+                        self.line(deep, &format!("{v} = {e}"));
+                        self.one.push(v)
+                    }
+                }
+                12 | 13 => {
+                    let n = self.r.n(8);
+                    self.line(deep, &format!("if s & 7 < {n} {{"));
+                    self.ways(deep, "} else {");
+                    self.line(deep, "}")
+                }
+                14 => {
+                    let (e, v) = (self.option(), self.name());
+                    if self.r.yes(60) {
+                        self.line(deep, &format!("if let Some({v}) = {e} {{"));
+                        self.line(deep + 1, &format!("s += done({v})"))
+                    } else {
+                        self.line(deep, &format!("if let Some(_) = {e} {{"))
+                    }
+                    self.ways(deep, "} else {");
+                    self.line(deep, "}")
+                }
+                15 => {
+                    let e = self.option();
+                    let v = self.name();
+                    self.line(deep, &format!("match {e} {{"));
+                    let how = if self.r.yes(50) { "_" } else { &v };
+                    self.line(deep + 1, &format!("Some({how}) => {{"));
+                    self.ways(deep + 1, "}\nNone => {");
+                    self.line(deep + 1, "}");
+                    self.line(deep, "}")
+                }
+                16 => {
+                    let (e, v) = (self.option(), self.name());
+                    let how = if self.loops > 0 { *self.r.of(&["return Some(s)", "break", "continue"]) } else { "return None" };
+                    let v = if self.r.yes(20) { "_".into() } else { v };
+                    self.line(deep, &format!("let mut Some({v}) = {e} else {{ {how} }}"));
+                    if v != "_" {
+                        self.one.push(v)
+                    }
+                }
+                17 if self.loops > 0 => {
+                    let n = self.r.n(8);
+                    self.line(deep, &format!("if s & 7 == {n} {{"));
+                    let (a, b) = (self.one.clone(), self.maybe.clone());
+                    let n = self.r.n(2);
+                    self.block(deep + 1, n);
+                    if self.r.yes(60) && !self.one.is_empty() {
+                        let e = self.owned(0);
+                        self.line(deep + 1, &format!("s += done({e})"))
+                    }
+                    let how = *self.r.of(&["break", "break", "continue", "return Some(s)"]);
+                    self.line(deep + 1, how);
+                    self.line(deep, "}");
+                    (self.one, self.maybe) = (a, b)
+                }
+                17..=19 => {
+                    let v = self.name();
+                    let head = match self.r.n(3) {
+                        0 => format!("for {v} in 0..{} {{", self.r.n(4)),
+                        1 => {
+                            self.line(deep, &format!("var {v}: u8 = 0"));
+                            format!("while {v} < {} {{", self.r.n(4))
+                        }
+                        _ => {
+                            self.line(deep, &format!("var {v}: u8 = 0"));
+                            "loop {".into()
+                        }
+                    };
+                    self.line(deep, &head);
+                    if !head.starts_with("for") {
+                        self.line(deep + 1, &format!("{v} += 1"))
+                    }
+                    if head.starts_with("loop") {
+                        self.line(deep + 1, &format!("if {v} == 3 {{ break }}"))
+                    }
+                    self.loops += 1;
+                    let n = 1 + self.r.n(3);
+                    self.block(deep + 1, n);
+                    self.loops -= 1;
+                    self.line(deep, "}")
+                }
+                _ => {
+                    let e = self.number(1);
+                    self.line(deep, &format!("s += {e}"))
+                }
+            }
         }
     }
-    fn owned(r: &mut Rng, deep: u32, vars: &mut Vec<String>) -> String {
-        if !vars.is_empty() && r.yes(40) {
-            let k = r.n(vars.len() as u64) as usize;
-            return vars.remove(k);
-        }
-        match if deep == 0 { r.n(2) } else { r.n(3) } {
-            0 => format!("mk({})", r.n(5)),
-            1 => format!("may({})?", r.n(4)),
-            _ => format!("mk({})", number(r, deep - 1, vars)),
-        }
-    }
-    let mut r = Rng(seed.wrapping_mul(0x9E3779B97F4A7C15) | 1);
-    let (mut b, mut vars) = (String::new(), vec![]);
-    for k in 0..2 + r.n(3) {
-        if r.yes(35) {
-            let e = owned(&mut r, 1, &mut vars);
-            writeln!(b, "    let f{k} = {e}").unwrap();
-            vars.push(format!("f{k}"))
-        } else {
-            let e = number(&mut r, 2, &mut vars);
-            writeln!(b, "    s += {e}").unwrap()
-        }
-    }
-    for v in vars {
-        writeln!(b, "    s += drop({v})").unwrap()
-    }
+    let mut g = Gen { r: Rng(seed.wrapping_mul(0x9E3779B97F4A7C15) | 1), out: String::new(), one: vec![], maybe: vec![], next: 0, loops: 0 };
+    let n = 3 + g.r.n(6);
+    g.block(1, n);
+    let b = g.out;
     format!("use con
-own struct F {{ n: u8 }}
+own struct F {{ n: u8 }} drop done
 struct P {{ f: F, n: u8 }}
-var live: u8
-fn mk(n: u8) -> F {{
-    live += 1
-    return F(n)
+var there: [250]bool
+var made: u8
+var step: u8
+var slot: Option<F>
+var table: [3]Option<F>
+fn mk() -> F {{
+    made += 1
+    if made == 250 {{ made = 1 }}
+    there[made] = true
+    return F(made)
 }}
-fn drop(f: F) -> u8 {{
+fn done(f: F) -> u8 {{
     let F(n) = f
-    live -= 1
+    if !there[n] {{ print(\"twice \") }}
+    there[n] = false
     return n
 }}
+fn look(f: &F) -> u8 {{
+    if !there[f.n] {{ print(\"gone \") }}
+    return f.n
+}}
+// None once in a while.
 fn opt(n: u8) -> Option<u8> {{
-    if n == 0 {{ return None }}
+    step += 1
+    if step % 13 == n {{ return None }}
     return Some(n)
 }}
 fn may(n: u8) -> Option<F> {{
-    if n == 0 {{ return None }}
-    return Some(mk(n))
+    let Some(_) = opt(n) else {{ return None }}
+    return Some(mk())
 }}
-fn eat(f: F, n: u8) -> u8 {{ return drop(f) + n }}
-fn tae(n: u8, f: F) -> u8 {{ return drop(f) + n }}
-fn both(a: F, b: F) -> u8 {{ return drop(a) + drop(b) * 2 }}
+fn none() -> Option<F> {{ return None }}
+fn pass(f: F) -> F {{ return f }}
+fn eat(f: F, n: u8) -> u8 {{ return n }}
+fn tae(n: u8, f: F) -> u8 {{ return look(&f) + n }}
+fn both(a: F, b: F) -> u8 {{ return done(b) * 2 }}
 fn ends(p: P) -> u8 {{
     let P(f, n) = p
-    return drop(f) + n
+    return look(&f) + n
 }}
-fn go() -> Option<u8> {{
-    var s: u8 = 0
+fn go(start: u8) -> Option<u8> {{
+    var s: u8 = start
 {b}    return Some(s)
 }}
 fn main() {{
-    if let Some(n) = go() {{ print(\"{{n}} \") }} else {{ print(\"none \") }}
-    print(\"{{live}}\")
+    for i in 0..9 {{
+        if let Some(n) = go(i) {{ print(\"{{n}} \") }} else {{ print(\"none \") }}
+    }}
+    slot = None
+    for i in 0..3 {{ table[i] = None }}
+    var left: u8 = 0
+    for t in there {{ if t {{ left += 1 }} }}
+    print(\"{{left}}\")
 }}
 ")
 }

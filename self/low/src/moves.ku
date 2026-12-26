@@ -1,0 +1,712 @@
+// Values that have one owner, and variables that begin without a value. Goes over a function
+// and its closures twice: first to put in the points where values may be dropped, and names
+// for values that nobody has named, then to write down what happens for `check`. When that
+// has found what is dropped at each point, the calls are put in there.
+use mem
+use say
+use sy
+use fr
+use check
+use event
+
+// One that was read, of which none is written before `moves` has seen them all.
+pub struct Fun {
+    next: Option<*Fun>
+    number: u16
+    name: *u8
+    size: u16
+    ret: u8
+    line: u16
+    all: Option<*fr.Var>
+    result: Option<*fr.Var>
+    body: Option<*fr.St>
+}
+// The variables that are looked after, by their numbers: how one is written, and whose.
+const PARAM: u8 = 1             // how
+const HIDDEN: u8 = 2            // without a name
+struct Kept { place: *fr.Node, of: *Fun, how: u8 }
+var kept: *Kept = say.NOWHERE as *Kept
+var here: *Fun = say.NOWHERE as *Fun // the function or closure at hand
+var funs: Option<*Fun>
+pub fn start() {
+    check.start()
+    kept = mem.take(check.MOST * sizeof(Kept)) as *Kept
+}
+// For the one that is read: a variable, its name, and its place.
+pub fn keeps(v: u8, name: *u8, size: u16, param: bool, place: *fr.Node, of: *Fun) {
+    var how: u8 = 0
+    if size == 0 { how = HIDDEN }
+    if param { how |= PARAM }
+    place.b = (u16(v) << 1 | 1) as *fr.Node
+    kept[v] = Kept(place, of, how)
+    check.name(v, name, size)
+}
+// The variable that a place is in, or 0, and whether it is all of it.
+fn in_(e: *fr.Node) -> u16 { return e.b as u16 >> 1 }
+fn whole(e: *fr.Node) -> bool { return fr.is_place(e) && e.op != fr.GLOB && e.b as u16 & 1 != 0 }
+// The same if it is all of one of this function or closure.
+fn mine(e: *fr.Node) -> u16 {
+    if !whole(e) || kept[in_(e)].of != here { return 0 }
+    return in_(e)
+}
+// The same place once more.
+fn again(e: *fr.Node) -> *fr.Node { return fr.part(e, 0, e.ty) }
+fn declare(ty: u8) -> *fr.Var {
+    fr.go_on(here.all)
+    let v = fr.declare(false, ty, 0)
+    here.all = fr.all
+    return v
+}
+// A variable for a value that has none.
+fn hidden(ty: u8) -> *fr.Node {
+    let p = fr.one(fr.LOCAL, ty, declare(ty) as *fr.Node)
+    let v = check.many
+    keeps(u8(v), ".", 0, false, p, here)
+    return again(p)
+}
+
+// ---- what happens ----
+var pos: u16                    // the line of the statement
+var said: u16                   // the last one that was written
+fn line() {
+    if pos == 0 { return }
+    check.line = pos
+    if pos != said {
+        said = pos
+        byte(event.LINE)
+        word(pos)
+    }
+    pos = 0
+}
+fn byte(x: u8) {
+    if prep { return }
+    mem.code[mem.n] = x
+    mem.n += 1
+    if mem.n & 15 == 0 { mem.room() }
+}
+fn word(x: u16) {
+    byte(u8(x >> 8))
+    byte(u8(x))
+}
+fn note(k: u8, v: u16) {
+    if v == 0 { return }
+    line()
+    byte(k)
+    byte(u8(v))
+}
+
+// ---- points ----
+var prep: bool                  // the first time
+var points: u16
+var last_point: Option<*fr.St>  // they are linked by their a
+// Variables without a name that the statement at hand has made, for values with an owner.
+var temps: [32]u8
+var many: u8
+// Puts it in there; gives what is behind it.
+fn put(at: *Option<*fr.St>, s: *fr.St) -> *Option<*fr.St> {
+    s.next = at.*
+    at.* = Some(s)
+    return &s.next
+}
+fn point(at: *Option<*fr.St>) -> *Option<*fr.St> {
+    if !prep { return at }
+    points += 1
+    let p = fr.does(fr.POINT, last_point as u16 as *fr.Node, here as *fr.Node)
+    p.val = points
+    last_point = Some(p)
+    return put(at, p)
+}
+// The end of a statement, and of what it has made.
+fn over(at: *Option<*fr.St>, from: u8) -> *Option<*fr.St> {
+    if many == from { return at }
+    var p = point(at)
+    while many != from {
+        many -= 1
+        let o = fr.statement(fr.OVER)
+        o.val = u16(temps[many])
+        p = put(p, o)
+    }
+    return p
+}
+fn made(s: *fr.St) {
+    let v = in_(s.a)
+    if v != 0 && kept[v].how & HIDDEN != 0 && sy.has_owner(s.a.ty) {
+        if many == 32 { say.bad("too many values with owners in one statement") }
+        temps[many] = u8(v)
+        many += 1
+    }
+}
+// Before a statement: true when it became others.
+fn ready(at: *Option<*fr.St>, s: *fr.St) -> bool {
+    if (s.op != fr.SET && s.op != fr.EXPR) || s.val != 0 || !sy.has_owner(s.a.ty) { return false }
+    if s.op == fr.EXPR {
+        // Nobody takes it.
+        s.op = fr.INIT
+        s.b = s.a
+        s.a = hidden(s.b.ty)
+        return false
+    }
+    if mine(s.a) != 0 { return false }
+    // The new value first, then what was there before.
+    var p = at
+    let t = s.a.ty
+    var e = s.b
+    if !empty(e) {
+        let v = hidden(t)
+        p = put(p, fr.does(fr.INIT, v, e))
+        e = again(v)
+    }
+    var a = s.a
+    if a.op == fr.DEREF && a.a.op != fr.LOCAL {
+        // Its address is only looked for once.
+        let v = fr.one(fr.LOCAL, sy.PTR, declare(sy.PTR) as *fr.Node)
+        var x = a.a
+        if a.val != 0 { x = fr.node(fr.ADD, sy.PTR, x, fr.constant(a.val, sy.U16)) }
+        p = put(p, fr.does(fr.INIT, v, x))
+        s.a = fr.one(fr.DEREF, t, again(v))
+        s.a.b = a.b
+        a = s.a
+    }
+    let i = fr.does(fr.INIT, hidden(t), again(a))
+    i.val = 1
+    put(p, i)
+    s.b = e
+    s.val = 1
+    return true
+}
+
+// ---- values ----
+fn items(l: Option<*fr.Item>, maybe: bool, later: bool) {
+    var rest = l
+    while let Some(a) = rest {
+        rest = a.next
+        // Does a `?` behind it leave the function? It may, if there is more than a name.
+        var more = later
+        var r = rest
+        while let Some(b) = r {
+            more = more || b.a.op > fr.GLOB
+            r = b.next
+        }
+        let e = a.a
+        if prep && more && e.op == fr.CALL && sy.has_owner(e.ty) {
+            let v = hidden(e.ty)
+            let d = fr.bare(fr.DO, e.ty, 0) as *fr.Do
+            d.first = Some(fr.does(fr.INIT, v, e))
+            d.b = again(v)
+            a.a = d as *fr.Node
+        }
+        ex(a.a, true, maybe, more)
+    }
+}
+// Closures of the statement at hand: they run after it.
+var queue: [32]Option<*Fun>
+var from: u8
+var to: u8
+// Variables whose value the expression at hand has given away but not yet handed over: a `?`
+// further on drops them.
+var flying: [32]u8
+var flight: u8
+// Take: the value itself is wanted. Later: a `?` may come before it is where it goes.
+fn ex(e: *fr.Node, take: bool, maybe: bool, later: bool) {
+    let n = flight
+    uses(e, take, maybe, later)
+    // What was on its way into a call is in it now; the parts of a value go on with it.
+    if e.op != fr.MAKE && e.op != fr.DO { flight = n }
+    if take && whole(e) && sy.has_owner(e.ty) {
+        if flight == 32 { say.bad("too many values with owners in one expression") }
+        flying[flight] = u8(in_(e))
+        flight += 1
+    }
+}
+fn uses(e: *fr.Node, take: bool, maybe: bool, later: bool) {
+    let o = e.op
+    if o == fr.DO {
+        first(&(e as *fr.Do).first, maybe)
+        ex(e.b, take, maybe, later)
+        return
+    }
+    if fr.is_place(e) {
+        let v = in_(e)
+        if take && whole(e) && sy.has_owner(e.ty) {
+            if maybe && kept[v].how & HIDDEN == 0 {
+                line()
+                check.away(v)
+            }
+            note(event.TAKE, v)
+            return
+        }
+        note(event.LOOK, v)
+        if take && sy.has_owner(e.ty) {
+            line()
+            check.stuck()
+        }
+        if o == fr.DEREF { ex(e.a, true, maybe, false) }
+        return
+    }
+    match o {
+        fr.CONST | fr.STR => {}
+        fr.USED => note(event.LOOK, e.val)
+        fr.ADDR => {
+            if e.a.op == fr.GLOB {
+                var rest = funs
+                while let Some(c) = rest {
+                    if c.number == e.a.a as u16 {
+                        if to == 32 { say.bad("too many closures at once") }
+                        queue[to] = rest
+                        to += 1
+                    }
+                    rest = c.next
+                }
+            } else {
+                // Behind a pointer nobody knows who gives it a value.
+                if e.val != 0 && !maybe && e.a.op == fr.LOCAL { note(event.EMPTY, in_(e.a)) }
+                ex(e.a, false, maybe, false)
+            }
+        }
+        fr.CALL | fr.MAKE => items(fr.args(e), maybe, later && o == fr.MAKE)
+        _ => {
+            ex(e.a, true, maybe, false)
+            if (o == fr.LAND || o == fr.LOR) && !maybe {
+                byte(event.MAYBE)
+                ex(e.b, true, true, false)
+                byte(0)
+            } else if o >= fr.LAND || o == fr.PAIR { ex(e.b, true, maybe, false) }
+        }
+    }
+}
+// Statements that the compiler put before a value; their variables are its own.
+fn first(l: *Option<*fr.St>, maybe: bool) {
+    var at = l
+    let n = flight
+    while let Some(s) = at.* {
+        flight = n
+        let turns = s.op == fr.LOOP || s.op == fr.UNTIL
+        if turns { point(at) }
+        match s.op {
+            fr.INIT => {
+                if sy.has_owner(s.a.ty) { inner(s) } else { ex(s.b, s.val == 0, maybe, false) }
+                if prep { made(s) }
+            }
+            fr.SET => {
+                if sy.has_owner(s.a.ty) { inner(s) } else {
+                    ex(s.b, true, maybe, false)
+                    if mine(s.a) == 0 { ex(s.a, false, maybe, false) } else if !maybe { note(event.EMPTY, in_(s.a)) }
+                }
+            }
+            fr.IF => {
+                let i = s as *fr.If
+                if i.ty == 0 && let Some(c) = i.a {
+                    ex(c, true, maybe, false)
+                    first(&i.then, true)
+                    first(&i.other, true)
+                } else { inner(s) }
+            }
+            fr.EXPR | fr.PANIC => ex(s.a, true, maybe, false)
+            fr.POINT => stmt(s, 0)
+            // With a return in it, or the loop of a chain, with whole statements.
+            _ => inner(s)
+        }
+        at = &s.next
+        if turns { point(at) }
+    }
+    flight = n
+}
+// A whole statement in an expression. What is on its way there is still where it was.
+fn inner(s: *fr.St) {
+    let n = flight
+    byte(event.INNER)
+    for i in 0..n { byte(flying[i]) }
+    byte(0)
+    flight = 0
+    stmt(s, 0)
+    byte(0)
+    flight = n
+}
+fn now() {
+    byte(event.NOW)
+    let start = from
+    from = to
+    // A return in a closure does not leave the function.
+    let n = flight
+    let h = here
+    flight = 0
+    for i in start..from {
+        if let Some(c) = queue[i] {
+            byte(event.CLOSURE)
+            here = c
+            starts()
+            part(&c.body)
+        }
+    }
+    here = h
+    to = start
+    from = start
+    flight = n
+}
+fn starts() {
+    for v in 1..check.many {
+        if kept[v].of == here && kept[v].how & PARAM != 0 {
+            note(event.BEGINS, v)
+            if sy.has_owner(kept[v].place.ty) { note(event.HOLDS, v) } else { note(event.EMPTY, v) }
+        }
+    }
+}
+fn value(e: *fr.Node) {
+    let n = flight
+    ex(e, true, false, false)
+    now()
+    flight = n
+}
+// A value like None: of a type with an owner, with nothing in it.
+fn empty(e: *fr.Node) -> bool {
+    if e.op != fr.MAKE || e.val == 0 { return false }
+    var rest = fr.args(e)
+    while let Some(a) = rest {
+        if sy.has_owner(a.a.ty) && !empty(a.a) { return false }
+        rest = a.next
+    }
+    return true
+}
+fn gets(p: *fr.Node, e: *fr.Node) {
+    var k = event.HOLDS
+    if !sy.has_owner(p.ty) || empty(e) { k = event.EMPTY }
+    note(k, in_(p))
+}
+
+// ---- statements ----
+fn part(l: *Option<*fr.St>) {
+    let p = point(list(l))
+    if prep { return }
+    byte(0)
+}
+// Gives where it ends.
+fn list(l: *Option<*fr.St>) -> *Option<*fr.St> {
+    var at = l
+    let mark = many
+    var last: u8 = 0
+    var p: u16 = 0
+    while let Some(s) = at.* {
+        if prep {
+            if ready(at, s) { continue }
+            if s.op == fr.LINE || s.op == fr.OVER { at = over(at, mark) }
+            if s.op == fr.OVER && last != fr.OVER || s.op >= fr.LOOP && s.op <= fr.CONTINUE { at = point(at) }
+            if s.op == fr.RETURN || s.op == fr.SET && sy.has_owner(s.a.ty) {
+                // The value of the statement comes before what is dropped.
+                let before = at
+                at = point(at)
+                if let Some(p) = before.* { p.ty = 1 }
+            }
+        }
+        if s.op == fr.POINT { p = s.val }
+        stmt(s, p)
+        last = s.op
+        at = &s.next
+        if last == fr.LOOP || last == fr.UNTIL { point(at) }
+        if prep && last == fr.INIT { made(s) }
+    }
+    return over(at, mark)
+}
+// Point: the one before it.
+fn stmt(s: *fr.St, point: u16) {
+    match s.op {
+        fr.LINE => pos = s.val
+        fr.INIT => {
+            ex(s.b, s.val == 0, false, false)
+            now()
+            flight = 0
+            note(event.BEGINS, in_(s.a))
+            gets(s.a, s.b)
+        }
+        fr.SET => {
+            ex(s.b, true, false, false)
+            let v = mine(s.a)
+            if v != 0 {
+                now()
+                if s.val == 0 && sy.has_owner(s.a.ty) {
+                    note(event.LOST, v)
+                    word(point)
+                }
+                gets(s.a, s.b)
+            } else {
+                ex(s.a, false, false, false)
+                now()
+            }
+            flight = 0
+        }
+        fr.EXPR => value(s.a)
+        fr.PANIC => {
+            value(s.a)
+            byte(event.NEVER)
+        }
+        fr.NEVER => byte(event.NEVER)
+        fr.RETURN => {
+            if let Some(e) = (s as *fr.Ret).a { value(e) }
+            line()
+            byte(event.RETURN)
+            word(point)
+        }
+        fr.BREAK | fr.CONTINUE => {
+            line()
+            byte(s.op - fr.BREAK + event.BREAK)
+        }
+        fr.IF => {
+            let i = s as *fr.If
+            let Some(c) = i.a else {
+                list(&i.then)
+                return
+            }
+            value(c)
+            byte(event.IF)
+            part(&i.then)
+            part(&i.other)
+        }
+        fr.LOOP | fr.UNTIL => {
+            let l = s as *fr.Loop
+            byte(event.LOOP)
+            byte(u8(l.a != None))
+            if let Some(c) = l.a { value(c) }
+            byte(0)
+            part(&l.body)
+        }
+        fr.MATCH => {
+            value(s.a)
+            byte(event.MATCH)
+            var rest = (s as *fr.Match).arms
+            while let Some(a) = rest {
+                byte(1)
+                part(&a.body)
+                rest = a.next
+            }
+            byte(0)
+        }
+        fr.GIVE => {
+            note(event.TAKE, s.val)
+            byte(event.NOW)
+        }
+        fr.EMPTY => note(event.EMPTY, s.val)
+        fr.BEGINS => note(event.BEGINS, s.val)
+        fr.OVER => note(event.OVER, s.val)
+        fr.POINT => {
+            byte(event.POINT)
+            word(s.val)
+        }
+        _ => {}
+    }
+}
+
+// ---- drops ----
+// Whether a break has given the value away: a variable for each loop and value.
+struct Flag { next: Option<*Flag>, turns: u16, v: u8, is: *fr.Var }
+var flags: Option<*Flag>
+fn flag(a: *check.Act) -> *fr.Node {
+    var rest = flags
+    while let Some(f) = rest && (f.turns != a.turns || f.v != a.v) { rest = f.next }
+    let f = mem.take(sizeof(Flag)) as *Flag
+    if let Some(x) = rest { return fr.one(fr.LOCAL, sy.BOOL, x.is as *fr.Node) }
+    f.* = Flag(flags, a.turns, a.v, declare(sy.BOOL))
+    flags = Some(f)
+    return fr.one(fr.LOCAL, sy.BOOL, f.is as *fr.Node)
+}
+// The same after a drop as before it.
+fn simple(e: *fr.Node) -> bool {
+    if e.op == fr.MAKE {
+        var rest = fr.args(e)
+        while let Some(a) = rest && simple(a.a) { rest = a.next }
+        return rest == None
+    }
+    return e.op == fr.CONST || e.op == fr.STR || e.op == fr.LOCAL && (e.a as *fr.Var).flags & fr.VADDR == 0
+}
+// Puts the statements there that drop the value at e; gives where they end.
+fn drops(at: *Option<*fr.St>, e: *fr.Node) -> *Option<*fr.St> {
+    let Some(s) = sy.shape[e.ty - 128] else { return at }
+    match s.kind {
+        sy.OWN => {
+            let c = fr.bare(fr.CALL, s.ty, 0) as *fr.Call
+            c.what = s.n
+            c.args = Some(fr.item(again(e), None))
+            return put(at, fr.does(fr.EXPR, c as *fr.Node, e))
+        }
+        sy.ENUM => {
+            let m = fr.does(fr.MATCH, fr.part(e, 0, sy.U8), e) as *fr.Match
+            m.arms = None
+            var to = &m.arms
+            var tag: u16 = 0
+            var full = true
+            var rest = s.next
+            while let Some(v) = rest {
+                if v.parts != None {
+                    let a = arm(to)
+                    a.keys = Some(fr.item(fr.constant(tag, sy.U8), None))
+                    drop_parts(&a.body, v, e)
+                    to = &a.next
+                } else { full = false }
+                tag += 1
+                rest = v.next
+            }
+            if !full { arm(to) }
+            return put(at, m as *fr.St)
+        }
+        sy.ARR => {
+            if e.op == fr.LOCAL { (e.a as *fr.Var).flags |= fr.VADDR }
+            let p = fr.one(fr.LOCAL, sy.PTR, declare(sy.PTR) as *fr.Node)
+            let l = fr.statement(fr.LOOP) as *fr.Loop
+            l.a = Some(fr.node(fr.NE, sy.BOOL, again(p), fr.one(fr.ADDR, sy.PTR, fr.part(e, s.n * s.size, sy.U8))))
+            l.step = Some(fr.set(again(p), fr.node(fr.ADD, sy.PTR, again(p), fr.constant(s.size, sy.U16))))
+            drops(&l.body, fr.one(fr.DEREF, s.ty, again(p)))
+            return put(put(at, fr.does(fr.INIT, p, fr.one(fr.ADDR, sy.PTR, again(e)))), l as *fr.St)
+        }
+        _ => return drop_parts(at, s, e)
+    }
+}
+fn arm(to: *Option<*fr.Arm>) -> *fr.Arm {
+    let a = fr.statement(fr.ARM) as *fr.Arm
+    a.keys = None
+    a.body = None
+    a.next = None
+    to.* = Some(a)
+    return a
+}
+fn drop_parts(to: *Option<*fr.St>, s: *sy.Shape, e: *fr.Node) -> *Option<*fr.St> {
+    var at = to
+    var rest = s.parts
+    while let Some(p) = rest {
+        at = drops(at, fr.part(e, p.off, p.ty))
+        rest = p.next
+    }
+    return at
+}
+// What `check` has found goes where it belongs.
+fn fill() {
+    flags = None
+    var rest = last_point
+    while let Some(p) = rest {
+        rest = p.a as u16 as Option<*fr.St>
+        here = p.b as *u8 as *Fun
+        var to = &p.next
+        var any = false
+        for i in 0..check.count {
+            let a = &check.acts[i]
+            if a.point != p.val { continue }
+            if !any && p.ty != 0 && let Some(s) = p.next {
+                // The value is there before anything is dropped.
+                var e: Option<*fr.Node> = None
+                if s.op == fr.SET { e = Some(s.b) } else { e = (s as *fr.Ret).a }
+                if let Some(x) = e && !simple(x) {
+                    let t = fr.one(fr.LOCAL, x.ty, declare(x.ty) as *fr.Node)
+                    to = put(to, fr.does(fr.INIT, t, x))
+                    if s.op == fr.SET { s.b = again(t) } else { (s as *fr.Ret).a = Some(again(t)) }
+                }
+            }
+            any = true
+            let v = kept[a.v].place
+            match a.how {
+                check.DROP => to = drops(to, v)
+                check.UNLESS => {
+                    let i = fr.statement(fr.IF) as *fr.If
+                    i.a = Some(flag(a))
+                    drops(&i.other, v)
+                    to = put(to, i as *fr.St)
+                }
+                check.FLAG => to = put(to, fr.does(fr.INIT, flag(a), fr.constant(0, sy.BOOL)))
+                _ => to = put(to, fr.set(flag(a), fr.constant(1, sy.BOOL)))
+            }
+        }
+    }
+}
+// From here on nobody asks for owners.
+fn plain(e: *fr.Node) -> *fr.Node {
+    e.ty = sy.plain(e.ty)
+    match e.op {
+        fr.CONST | fr.STR | fr.LOCAL | fr.GLOB => {}
+        fr.USED => return plain(e.a)
+        fr.CALL | fr.MAKE => plain_items(fr.args(e))
+        fr.DO => {
+            plain_list((e as *fr.Do).first)
+            e.b = plain(e.b)
+        }
+        _ => {
+            e.a = plain(e.a)
+            if e.op >= fr.LAND || e.op == fr.PAIR { e.b = plain(e.b) }
+        }
+    }
+    return e
+}
+fn plain_items(l: Option<*fr.Item>) {
+    var rest = l
+    while let Some(a) = rest {
+        a.a = plain(a.a)
+        rest = a.next
+    }
+}
+fn plain_list(l: Option<*fr.St>) {
+    var rest = l
+    while let Some(s) = rest {
+        match s.op {
+            fr.SET | fr.INIT => {
+                s.a = plain(s.a)
+                s.b = plain(s.b)
+            }
+            fr.EXPR | fr.PANIC => s.a = plain(s.a)
+            fr.RETURN => if let Some(e) = (s as *fr.Ret).a { (s as *fr.Ret).a = Some(plain(e)) }
+            fr.IF | fr.LOOP | fr.UNTIL => {
+                let l = s as *fr.Loop
+                if let Some(e) = l.a { l.a = Some(plain(e)) }
+                plain_list(l.body)
+                plain_list(l.step)
+            }
+            fr.MATCH => {
+                s.a = plain(s.a)
+                var arms = (s as *fr.Match).arms
+                while let Some(a) = arms {
+                    plain_list(a.body)
+                    arms = a.next
+                }
+            }
+            _ => {}
+        }
+        rest = s.next
+    }
+}
+
+// All of a function: itself, then its closures. Lines: the first and the last. False when there
+// is a mistake.
+pub fn look(all: *Fun, first_line: u16, last_line: u16) -> bool {
+    funs = Some(all)
+    many = 0
+    points = 0
+    last_point = None
+    flight = 0
+    from = 0
+    to = 0
+    for again_ in 0..2 {
+        prep = again_ == 0
+        here = all
+        said = 0
+        pos = last_line
+        starts()
+        pos = last_line
+        part(&all.body)
+    }
+    // A function that drops a type may not leave it to itself.
+    var it: u16 = 0
+    for v in 1..check.many {
+        if kept[v].of == all && kept[v].how & PARAM != 0 {
+            let t = kept[v].place.ty
+            if sy.has_owner(t) && let Some(s) = sy.shape[t - 128] && s.kind == sy.OWN && s.n == all.number { it = v }
+        }
+    }
+    if !check.function(it, first_line) { return false }
+    fill()
+    var rest = funs
+    while let Some(f) = rest {
+        plain_list(f.body)
+        f.ret = sy.plain(f.ret)
+        var vars = f.all
+        while let Some(v) = vars {
+            v.ty = sy.plain(v.ty)
+            vars = v.more
+        }
+        rest = f.next
+    }
+    return true
+}

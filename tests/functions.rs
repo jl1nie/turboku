@@ -16,7 +16,7 @@ fn run(src: &str) -> u16 {
     r[0]
 }
 const PRE: &str = "
-own struct File { id: u8, pos: u16 }
+own struct File { id: u8, pos: u16 } drop close
 struct P { a: u16, b: u16, c: u16 }
 struct Ops { n: u8, go: fn(u16) -> u16 }
 var log: u16
@@ -110,8 +110,6 @@ fn mistakes_with_functions() {
     t("var a = open(1)\n times(1, |i| { close(a)\n return })", "inside a closure");
     t("var a = open(1)\n close(a)\n times(2, |i| { log = read(&a) })", "was given away");
     t("var g = open(1)\n two(g, |i| { log = read(&g) })", "in the same expression");
-    t("give(|x| { log = read(&x)\n let File(_, _) = x\n let y = open(2) })", "'y' may still hold");
-    t("give(|x| { log = read(&x) })", "'x' may still hold a File at the end of the closure");
 }
 fn refused(b: &str, why: &str) {
     let e = ku::front(&format!("{PRE}{b}")).err().unwrap_or_else(|| panic!("accepted: {b}")).msg;

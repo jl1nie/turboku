@@ -73,7 +73,7 @@ pub const MATCH: u8 = 49
 pub const ARM: u8 = 50          // without keys: all the others
 pub const PANIC: u8 = 51
 pub const NEVER: u8 = 52        // what was called before does not come back
-// Only in functions with owned values, for `moves`; a: a variable.
+// Only in functions with owned values, for `moves` in the next stage; a: a variable.
 pub const LINE: u8 = 53         // val: the line where the next statement starts
 pub const GIVE: u8 = 54         // it is taken apart
 pub const EMPTY: u8 = 55        // it turned out to hold nothing with an owner
@@ -82,6 +82,7 @@ pub const OVER: u8 = 57         // its block ends
 pub const END: u8 = 35          // only in the file: a CONST that ends a range
 pub const OFF: u8 = 36          // address of the variable b of an outer function, whose are at a
 pub const HERE: u8 = 37         // where the variables of this function are that closures use
+pub const USED: u8 = 61         // only in the file: a variable, and a value that has its address
 pub const CALLV: u8 = 38        // args, then what is called
 // Never in the file: a..b in brackets, and a chain without its end; a: a Chain.
 const RANGE: u8 = 39
@@ -103,8 +104,8 @@ pub struct Var {
     flags: u8
     how: u8                     // in how many closures it is
     id: u16
-    lo: u16                     // while VRANGE
-    hi: u16
+    lo: u16                     // while VRANGE; 1: given by its address, 2: made without a value
+    hi: u16                     // before: the variable whose address it keeps, or 0
 }
 pub fn variable(n: Option<*lex.Name>, ty: u8, flags: u8) -> *Var {
     let v = mem.take(sizeof(Var)) as *Var
@@ -175,7 +176,13 @@ fn statement(op: u8) -> *If {
 }
 fn does(op: u8, a: *Node) -> *St { return one(op, 0, a) as *St }
 fn set(to: *Node, from: *Node) -> *St { return node(SET, 0, to, from) as *St }
-fn init(to: *Node, from: *Node) -> *St { return node(INIT, 0, to, from) as *St }
+fn init(to: *Node, from: *Node) -> *St {
+    if to.op == LOCAL {
+        let v = to.a as *Var
+        if v.name == None || v.flags & VMUT == 0 { v.hi = leads(from) as u16 }
+    }
+    return node(INIT, 0, to, from) as *St
+}
 fn when(a: *Node, then: *St) -> *St {
     let s = statement(IF)
     s.a = Some(a)
@@ -330,31 +337,109 @@ fn refuse(v: *Var, t: u8) -> ! {
     if let Some(n) = v.name { lex.wrong(n, t) }
     lex.bad(t)
 }
+// The variable that `e` is or is a part of.
+pub fn holder(e: *Node) -> Option<*Var> {
+    var n = e
+    if n.op == DEREF {
+        n = n.a
+        if n.op == OFF { return Some(n.b as *Var) }
+        if n.op == DEREF && n.a.op == OFF { n = n.a.b } else if n.op != LOCAL { return None }
+        // A parameter that comes by its address, but belongs to the function.
+        let v = n.a as *Var
+        if v.lo != 1 || v.flags & VLENT == 0 { return None }
+        return Some(v)
+    }
+    if n.op != LOCAL { return None }
+    return Some(n.a as *Var)
+}
+// The variable whose address is in this value, as far as this function can tell.
+fn leads(e: *Node) -> Option<*Var> {
+    let k = sy.k(e.ty)
+    if k < sy.PTR || k > sy.ENUM { return None }
+    match e.op {
+        LOCAL => return (e.a as *Var).hi as Option<*Var>
+        ADDR => return behind_it(e.a)
+        OFF => return Some(e.b as *Var)
+        ADD | SUB | ELEM | CAST | PAIR => return leads(e.a)
+        DO => return leads(e.b)
+        CALL | MAKE => {
+            if e.op == CALL {
+                // What `format` ends with.
+                let s = (e as *Call).what
+                if sy.name(s) != lex.names + token.FINISH || lex.files[s.file].name != token.FMT { return None }
+            }
+            var rest = (e as *Call).args
+            while let Some(a) = rest {
+                let v = leads(a.a)
+                if v != None { return v }
+                rest = a.next
+            }
+        }
+        _ => {}
+    }
+    return None
+}
+fn behind_it(n: *Node) -> Option<*Var> {
+    let v = holder(n)
+    if v == None && n.op == DEREF { return leads(n.a) }
+    return v
+}
+// This value goes where the variables of the function at hand, or of all, are gone.
+fn stays(e: *Node, t: u8) { if let Some(v) = leads(e) && (t == why.GONE_WITH_FUNCTION || v.how == level) { refuse(v, t) } }
+fn global(n: *Node) -> bool {
+    if n.op != DEREF { return n.op == GLOB }
+    var a = n.a
+    while a.op == ADD || a.op == ELEM { a = a.a }
+    return a.op == ADDR && global(a.a)
+}
 // A value with an owner cannot leave this place.
-pub fn stuck(n: *Node) -> ! {
+fn stuck(n: *Node) -> ! {
     if n.op == DEREF && n.a.op == LOCAL && (n.a.a as *Var).flags & VLENT != 0 && n.val == 0 { refuse(n.a.a as *Var, why.IS_ONLY_LENT) }
     lex.bad(why.THIS_HAS_AN)
 }
 fn inside(s: *sy.Sym) { if s.flags & sy.OWN != 0 && s.file != lex.file { lex.wrong(sy.name(s), why.IS_AN_OWN) } }
-// The variable that this is, if it is a whole one with a name.
+// The variable that this is, if it is a whole one.
 fn variable_of(n: *Node) -> Option<*Node> {
     var v = n
     if n.op == DEREF && n.a.op == LOCAL && (n.a.a as *Var).lo == 1 { v = n.a }
-    if v.op != LOCAL || n.val != 0 || (v.a as *Var).name == None || n != v && (v.a as *Var).flags & VLENT == 0 || n == v && v.ty != (v.a as *Var).ty { return None }
+    if v.op != LOCAL || n.val != 0 || n != v && (v.a as *Var).flags & VLENT == 0 || n == v && v.ty != (v.a as *Var).ty { return None }
     return Some(v.a)
 }
-// `e` is taken apart: into parts with owners that get a name, that get none, or with none.
-struct Parts { named: bool, lost: bool, owns: bool }
+// `e` is taken apart: some of its parts with owners get a name; it has any. Those without a
+// name are in `lost`.
+struct Parts { named: bool, owns: bool }
+struct Lost { off: u16, ty: u8 }
+var lost: [16]Lost
+var losts: u8
+fn loses(off: u16, ty: u8) {
+    if sy.has_owner(ty) {
+        lost[losts] = Lost(off, ty)
+        losts += 1
+    }
+}
 fn apart(l: &mut List, e: *Node, place: bool, p: &Parts) {
+    let n = losts
+    losts = 0
     if !sy.owners { return }
     let v = variable_of(e)
     if p.named && v == None && place { stuck(e) }
-    if p.lost && (p.named || !place) { lex.bad(why.A_PART_OF) }
+    var ends: Option<*St> = None
+    if p.named {
+        // They are dropped at once.
+        for i in 0..n {
+            let x = local(fresh(lost[i].ty, 0))
+            bind(&l, x, part(e, lost[i].off, lost[i].ty))
+            let o = does(OVER, x)
+            o.next = ends
+            ends = Some(o)
+        }
+    }
     if let Some(x) = v && (p.named || !p.owns) {
         var op = GIVE
         if !p.named { op = EMPTY }
         add(&l, does(op, x))
     }
+    join(&l, ends)
 }
 fn stay(l: &mut List, old: Option<*Var>) {
     var rest = vars
@@ -829,6 +914,7 @@ pub fn names() {
                     lex.next() }
             }
             skip_to('}')
+            if dropped() { lex.id() }
         } else if kind == sy.FN && flags & sy.EXT == 0 { skip_to('}') } else { skip_to(token.NL) }
     }
 }
@@ -839,6 +925,12 @@ fn field(at: *Option<*sy.Field>, size: u16) -> *sy.Field {
     return f
 }
 fn open(s: *sy.Sym) { lex.go(s.file, s.pos) }
+// `drop` is a name everywhere else.
+fn dropped() -> bool {
+    if lex.tok != token.NAME || lex.name != lex.names + token.DROP { return false }
+    lex.next()
+    return true
+}
 // The parts of a declaration that others may need.
 // What is in a struct or an enum.
 fn members(s: *sy.Sym) {
@@ -879,6 +971,15 @@ fn members(s: *sy.Sym) {
     }
     tparam[0] = None
     tparam[1] = None
+    if s.flags & sy.OWN == 0 || sy.kind[s.ty] != sy.STRUCT { return }
+    if !dropped() { lex.wrong(sy.name(s), why.NAMES_WHAT_DROPS) }
+    if s.val != 0 { lex.wrong(sy.name(s), why.NO_PARAMETERS) }
+    let n = lex.name
+    let Some(f) = sy.find(n, s.file) else { lex.wrong(n, why.IS_NOT_DEFINED) }
+    now(f)
+    let p = sy.params(f)
+    if f.kind != sy.FN || p.* == 0 || sy.param(p).* != 0 || sy.phow != 0 || sy.pty != s.ty { lex.wrong(n, why.TAKES_THAT_STRUCT) }
+    s.more = Some(f)
 }
 pub fn head(s: *sy.Sym) {
     if s.flags & sy.READY != 0 { return }
@@ -1175,6 +1276,7 @@ fn errno(v: *Node) -> *St {
 // main may give a Result<u8, Error>: then this is `return`.
 var fails: bool
 fn returns(l: &mut List, e: *Node) {
+    stays(e, why.GONE_AFTER_RETURN)
     if !fails {
         add(&l, back(Some(e)))
         return
@@ -1328,11 +1430,15 @@ fn name(n: *lex.Name) -> *Node {
         _ => {
             writable(a)
             lex.want(',')
+            // The new value is there before its place is looked for.
+            var b = given(a.ty)
+            if (b.op != LOCAL || sy.has_owner(a.ty)) && b.op != CONST && (b.op != MAKE || (b as *Call).args != None) { b = kept(b, &l) }
             let p = place_once(a, &l)
             r = local(fresh(p.ty, 0))
-            let b = given(p.ty)
             bind(&l, r, p)
-            add(&l, set(part(p, 0, p.ty), b))
+            let s = set(part(p, 0, p.ty), b)
+            s.val = 1
+            add(&l, s)
         }
     }
     lex.want(')')
@@ -1512,6 +1618,7 @@ fn piece(n: *Node, off: u16, ty: u8) -> *Node {
         return n
     }
     if is_place(n) { return part(n, off, ty) }
+    if n.op == DO && is_place(n.b) { return behind((n as *Do).first, part(n.b, off, ty)) }
     var l = List(None, None)
     let p = part(once(n, &l), off, ty)
     return after(&l, p)
@@ -1614,7 +1721,9 @@ fn unary() -> *Node {
         if t == '&' {
             if !is_place(e) { lex.bad(why.NEEDS_SOMETHING_IN) }
             if sy.has_owner(e.ty) { lex.bad(why.THE_ADDRESS_OF) }
-            return address(e)
+            let p = address(e)
+            if p.op == ADDR { p.val = 1 }
+            return p
         }
         if t == '!' {
             expect(e, sy.BOOL)
@@ -1806,8 +1915,12 @@ fn binding(l: &mut List) {
     if let Some(n) = named && value == None && sy.points(t) { lex.wrong(n, why.HOLDS_POINTERS) }
     let v = local(declare(named, t, flags))
     if let Some(e) = value { add(&l, init(v, e)) } else {
-        nothing(&l, v)
-        if sy.owns { add(&l, does(BEGINS, v)) }
+        if sy.arrays(t) && !sy.has_owner(t) { nothing(&l, v) } else {
+            // It may not be used before it has one.
+            (v as *Var).lo = 2
+            sy.owns = true
+            add(&l, does(BEGINS, v))
+        }
     }
 }
 fn is_struct(of: Option<*sy.Sym>) -> bool {
@@ -1840,7 +1953,9 @@ fn taken_apart(l: &mut List, name: Option<*lex.Name>, f: u8, flags: u8) {
     } else if sy.kind[t] != sy.TUPLE || sy.tn[t] != u16(k) { lex.bad(why.THAT_IS_NOT) }
     let p = place_once(e, &l)
     let mine = sy.has_owner(t)
-    var parts = Parts(mine, false, mine)
+    // One that has no place goes with all its parts.
+    var parts = Parts(mine && !is_place(e), mine)
+    if let Some(s) = of && s.flags & sy.OWN != 0 { parts.named = true }
     var off: u16 = 0
     for i in 0..k {
         var q = rest
@@ -1854,7 +1969,8 @@ fn taken_apart(l: &mut List, name: Option<*lex.Name>, f: u8, flags: u8) {
         }
         if names[i] != Some(lex.names + token.NONE) {
             bind(&l, local(declare(names[i], q, flags)), part(p, off, q))
-        } else { parts.lost = parts.lost || sy.has_owner(q) }
+            parts.named = parts.named || sy.has_owner(q)
+        } else { loses(off, q) }
         off += sy.size(q)
     }
     if fields != None { lex.bad(why.A_NAME_IS) }
@@ -1885,7 +2001,7 @@ fn is_there(at: u16, e: *Node, flags: u8, l: &mut List) -> *Node {
     let place = is_place(e)
     var x = e
     if some == 0 { x = place_once(e, &l) }
-    var p = Parts(false, false, false)
+    var p = Parts(false, false)
     var binds = List(None, None)
     let here = lex.here()
     lex.go(lex.file, at)
@@ -1910,7 +2026,7 @@ fn is_there(at: u16, e: *Node, flags: u8, l: &mut List) -> *Node {
             others = others || o != v && sy.owner_in(o.list, x.ty)
             rest = o.next
         }
-        p = Parts(false, others, others)
+        p = Parts(false, others)
         apart(&gone, x, place, &p)
     }
     return node(EQ, sy.BOOL, part(x, 0, sy.U8), constant(u16(v.ty), sy.U8))
@@ -2083,11 +2199,28 @@ fn pass_on(x: *Node) -> *Node {
     var args = Items(None, None)
     var no = List(None, None)
     var n = u16(!option) + 1
+    var rest = true
     if with == None && same {
-        if !option { item(&args, part(v, 1, sy.tb[t])) }
+        if !option {
+            var x = part(v, 1, sy.tb[t])
+            if sy.has_owner(x.ty) {
+                let k = local(fresh(x.ty, 0))
+                bind(&no, k, x)
+                x = k
+                let p = Parts(true, true)
+                apart(&no, v, place, &p)
+                rest = false
+            }
+            item(&args, x)
+        }
     } else {
         item(&args, wrong(&no, v, option, same, with))
         n = 2
+    }
+    if rest {
+        // What was asked holds nothing with an owner.
+        let p = Parts(false, !option && sy.has_owner(sy.tb[t]))
+        apart(&no, v, place, &p)
     }
     returns(&no, made(r, args.head, n))
     let i = statement(IF)
@@ -2099,7 +2232,7 @@ fn pass_on(x: *Node) -> *Node {
         let k = local(fresh(q, 0))
         bind(&l, k, y)
         y = k
-        let p = Parts(true, false, true)
+        let p = Parts(true, true)
         apart(&l, v, place, &p)
     }
     return after(&l, y)
@@ -2770,7 +2903,6 @@ fn cases(m: &mut Left, e: *Node, keys: &mut Items, binds: &mut List, p: &mut Par
             m.full = true
             if m.pointer { item(&keys, constant(0, sy.U16)) } else { wild = true }
             p.owns = p.owns || m.owns != 0
-            p.lost = p.lost || m.owns != 0
         } else {
             m.many -= 1
             if let Some(s) = m.of {
@@ -2821,7 +2953,7 @@ fn match_(l: &mut List) {
         var keys = Items(None, None)
         var binds = List(None, None)
         let mine = vars
-        var p = Parts(false, false, false)
+        var p = Parts(false, false)
         let wild = cases(&m, e, &keys, &binds, &p)
         if m.of != None { apart(&binds, e, place, &p) }
         lex.want(token.FAT)
@@ -2859,7 +2991,7 @@ fn found(s: *sy.Sym, e: *Node, flags: u8, binds: &mut List, p: &mut Parts) -> *s
             if x != lex.names + token.NONE {
                 if sy.niche(t) != 0 { bind(&binds, local(declare(Some(x), q, flags)), one(CAST, q, e)) } else { bind(&binds, local(declare(Some(x), q, flags)), part(e, off, q)) }
                 p.named = p.named || sy.has_owner(q)
-            } else { p.lost = p.lost || sy.has_owner(q) }
+            } else { loses(off, q) }
             rest = f.next
             if rest != None {
                 off += sy.size(q)
@@ -2945,7 +3077,11 @@ fn a_stmt(l: &mut List) {
             if op == '=' || op == 0x84 || op == 0x85 || op > 0xa1 && op < 0xc0 || op == 0xde || op == 0xfc {
                 lex.next()
                 writable(e)
-                if op == '=' { add(&l, set(e, given(e.ty))) } else {
+                if op == '=' {
+                    let x = given(e.ty)
+                    if global(e) { stays(x, why.GONE_WITH_FUNCTION) }
+                    add(&l, set(e, x))
+                } else {
                     e = place_once(e, &l)
                     var i: u8 = 8
                     while i < 18 && signs[i] | 128 != op { i += 1 }
@@ -2969,6 +3105,7 @@ pub fn again() {
     chained = false
     known_as = 0
 }
+pub var first: u16              // its first line
 pub fn body(s: *sy.Sym) -> Option<*St> {
     vars = None
     all = None
@@ -2980,7 +3117,9 @@ pub fn body(s: *sy.Sym) -> Option<*St> {
     ret = s.ty
     fails = false
     var p = sy.params(s)
+    losts = 0
     open(s)
+    first = lex.line
     if s.file == 1 && lex.names + token.MAIN == sy.name(s) {
         if sy.kind[ret] == sy.ENUM && is_error(ret) { fails = sy.k(sy.ta[ret]) == sy.U8 }
         // Its arguments are there as a []*u8, and what it gives goes out in B.

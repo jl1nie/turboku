@@ -5,7 +5,6 @@ use lex
 use why
 use sy
 use fr
-use moves
 use file
 use say
 
@@ -81,16 +80,117 @@ fn type(ty: u8) {
         b(sy.PTR)
         return
     }
+    var o: u8 = 0
+    if sy.owns && sy.has_owner(t) { o = 128 }
     match sy.width(t) {
-        1 => b(sy.U8)
-        2 => b(sy.U16)
-        3 => b(SMALL)
+        1 => b(sy.U8 | o)
+        2 => b(sy.U16 | o)
+        3 => b(SMALL | o)
         4 => b(SLICE)
         _ => {
-            b(MEMORY)
+            b(MEMORY | o)
             w(sy.size(t))
         }
     }
+    if o != 0 { owner(t) }
+}
+// ---- values with an owner ----
+// The next stage looks after them. In functions that have to do with such values, or with
+// variables that begin without one, the trees say more: see SPEC 22.
+var count: u16                  // of the variables that are looked after
+var shapes: [32]u8              // types with owners that the function has used so far
+var kinds: u8
+fn part(off: u16, ty: u8) {
+    if sy.has_owner(ty) {
+        b(1)
+        n(off)
+        type(ty)
+    }
+}
+fn parts(l: Option<*sy.Field>, of: u8, from: u16) {
+    var off = from
+    var rest = l
+    while let Some(f) = rest {
+        let q = sy.subst(f.ty, of)
+        part(off, q)
+        off += sy.size(q)
+        rest = f.next
+    }
+    b(0)
+}
+// The number of such a type, and the first time what is in it.
+fn owner(t: u8) {
+    var i: u8 = 0
+    while i != kinds && !sy.unify(shapes[i], t) { i += 1 }
+    b(i)
+    if i != kinds { return }
+    if i == 32 { lex.bad(why.TOO_MANY_AT) }
+    shapes[i] = t
+    kinds += 1
+    let k = sy.kind[t]
+    let s = sy.tn[t] as *sy.Sym
+    b(k)
+    if k == sy.STRUCT && s.flags & sy.OWN != 0 && let Some(f) = s.more {
+        // Not before all types are known.
+        if sy.has_owner(f.ty) { lex.wrong(sy.name(f), why.TAKES_THAT_STRUCT) }
+        fr.use_(f)
+        b(1)
+        n(id(f))
+        type(f.ty)
+        return
+    }
+    match k {
+        sy.STRUCT => {
+            b(0)
+            parts(s.list, t, 0)
+        }
+        sy.TUPLE => {
+            part(0, sy.ta[t])
+            part(sy.size(sy.ta[t]), sy.tb[t])
+            b(0)
+        }
+        sy.ENUM => {
+            var rest = s.list
+            while let Some(v) = rest {
+                b(1 + u8(sy.owner_in(v.list, t)))
+                parts(v.list, t, 1)
+                rest = v.next
+            }
+            b(0)
+        }
+        _ => {
+            n(sy.tn[t])
+            n(sy.size(sy.ta[t]))
+            type(sy.ta[t])
+        }
+    }
+}
+fn is_owned(v: *fr.Var) -> bool { return (v.flags & fr.VLENT == 0 || v.lo == 1) && sy.has_owner(type_of(v)) }
+fn type_of(v: *fr.Var) -> u8 {
+    if v.flags & fr.VLENT != 0 { return sy.ta[sy.res(v.ty)] }
+    return v.ty
+}
+// Gives a number to each that is looked after.
+fn looks_after(l: Option<*fr.Var>) {
+    var rest = l
+    while let Some(v) = rest {
+        v.how = 0
+        if v.flags & fr.VRANGE == 0 && (v.lo == 2 || is_owned(v)) {
+            if count == 250 { lex.bad(why.TOO_MANY_AT) }
+            count += 1
+            v.how = u8(count)
+        }
+        rest = v.more
+    }
+}
+// Which of them a place is in, and whether it is all of it.
+fn which(e: *fr.Node) {
+    if !sy.owns { return }
+    if let Some(v) = fr.holder(e) && v.how != 0 { n(u16(v.how) << 1 | u16(e.val == 0 && sy.unify(e.ty, type_of(v)))) } else { b(0) }
+}
+fn spell(n: *lex.Name) {
+    let t = lex.spell(n)
+    file.text(&t[0], t.len)
 }
 fn items(l: Option<*fr.Item>) {
     var k: u16 = 0
@@ -115,16 +215,23 @@ fn outer_place(off: u16) {
     w(room)
     n(shared)
     n(off)
+    if sy.owns { b(0) }
 }
 fn ex(e: *fr.Node) {
     let o = e.op
     if o == fr.HERE {
         b(fr.ADDR)
         b(sy.PTR)
+        if sy.owns { b(0) }
         outer_place(0)
         return
     }
     if o == fr.OFF {
+        // Its address, for whoever it is lent to.
+        if sy.owns && (e.b as *fr.Var).how != 0 {
+            b(fr.USED)
+            b((e.b as *fr.Var).how)
+        }
         b(fr.ADD)
         b(sy.PTR)
         ex(e.a)
@@ -162,6 +269,7 @@ fn ex(e: *fr.Node) {
             if v.flags & fr.VCAUGHT != 0 { off += v.hi }
             n(v.id)
             n(off)
+            which(e)
         }
         fr.GLOB => {
             n(id(e.a as *sy.Sym))
@@ -175,6 +283,7 @@ fn ex(e: *fr.Node) {
                 a = a.a
             }
             w(off)
+            which(e)
             ex(a)
         }
         fr.CALLV => items((e as *fr.Call).args)
@@ -197,6 +306,7 @@ fn ex(e: *fr.Node) {
             ex(e.b)
         }
         _ => {
+            if o == fr.ADDR && sy.owns { b(u8(e.val)) }
             ex(e.a)
             if o >= fr.LAND || o == fr.PAIR { ex(e.b) }
         }
@@ -205,7 +315,7 @@ fn ex(e: *fr.Node) {
 fn block(l: Option<*fr.St>) {
     var rest = l
     while let Some(s) = rest {
-        if s.op <= fr.NEVER { stmt(s) }
+        if s.op <= fr.NEVER || sy.owns && (s.op == fr.LINE || (s.a.a as *fr.Var).how != 0) { stmt(s) }
         rest = s.next
     }
     b(0)
@@ -215,6 +325,7 @@ fn stmt(s: *fr.St) {
     b(s.op)
     match s.op {
         fr.SET | fr.INIT => {
+            if sy.owns { b(u8(s.val)) }
             ex(s.a)
             ex(s.b)
         }
@@ -223,6 +334,7 @@ fn stmt(s: *fr.St) {
         fr.IF | fr.LOOP | fr.UNTIL => {
             // An IF looks the same.
             let l = s as *fr.Loop
+            if sy.owns { b(s.ty) }
             maybe(l.a)
             if s.op == fr.UNTIL && let Some(c) = l.a { w(c.val) }
             block(l.body)
@@ -239,6 +351,8 @@ fn stmt(s: *fr.St) {
             }
             b(0)
         }
+        fr.LINE => w(s.val)
+        fr.GIVE | fr.EMPTY | fr.BEGINS | fr.OVER => b((s.a.a as *fr.Var).how)
         _ => {}
     }
 }
@@ -276,13 +390,26 @@ fn offsets(first: Option<*fr.Var>) {
 var last: u16                   // its last line
 pub fn function(s: *sy.Sym, body: Option<*fr.St>) {
     last = lex.line
-    moves.check(body)
+    count = 0
+    kinds = 0
+    var many: u16 = 0
     offsets(fr.all)
+    if sy.owns { looks_after(fr.all) }
     itself = Some(s)
     var rest = fr.closures
     while let Some(c) = rest {
         offsets(c.all)
+        if sy.owns { looks_after(c.all) }
+        many += 1
         rest = c.next
+    }
+    if sy.owns {
+        // All that follows belongs together.
+        b('O')
+        n(many)
+        spell(lex.names + lex.files[lex.file].name)
+        w(fr.first)
+        w(last)
     }
     one(fr.all, body, fr.ret, fr.result, None)
     rest = fr.closures
@@ -292,6 +419,7 @@ pub fn function(s: *sy.Sym, body: Option<*fr.St>) {
         rest = c.next
     }
     fr.vars = None
+    sy.owns = false
 }
 var itself: Option<*sy.Sym>
 var place: u16                  // the number of the closure to write, when it is not the function itself
@@ -317,7 +445,7 @@ fn one(first: Option<*fr.Var>, body: Option<*fr.St>, ret: u8, result: Option<*fr
     itself = None
     type(ret)
     if ret != sy.VOID {
-        moves.spell(lex.names + lex.files[lex.file].name)
+        spell(lex.names + lex.files[lex.file].name)
         w(last)
     }
     n(k + u16(room != 0))
@@ -348,20 +476,38 @@ fn one(first: Option<*fr.Var>, body: Option<*fr.St>, ret: u8, result: Option<*fr
         if v.flags & fr.VCAUGHT != 0 {
             if v.flags & fr.VPARAM != 0 {
                 b(fr.INIT)
+                if sy.owns { b(1) }
                 b(fr.LOCAL)
                 type(v.ty)
                 n(shared)
                 n(v.hi)
+                if sy.owns { b(0) }
                 b(fr.LOCAL)
                 type(v.ty)
                 n(v.id)
                 n(0)
+                if sy.owns { b(0) }
             }
             v.id = shared
         }
         rest = v.more
     }
     block(body)
+    if !sy.owns { return }
+    // The variables that are looked after: their names and where they are.
+    rest = first
+    while let Some(v) = rest {
+        if v.how != 0 {
+            b(v.how)
+            b(v.flags & fr.VPARAM)
+            if let Some(x) = v.name { spell(x) } else { b(0) }
+            var e = fr.local(v)
+            if v.flags & fr.VLENT != 0 { e = fr.one(fr.DEREF, type_of(v), e) }
+            ex(e)
+        }
+        rest = v.more
+    }
+    b(0)
 }
 // One written in assembly.
 pub fn outside(s: *sy.Sym) {

@@ -10,12 +10,67 @@ use sy
 use fr
 use low
 use check
+use moves
 
 // ---- the trees ----
 fn type() -> u8 {
     let t = load.byte()
-    if t < sy.MEMORY { return t }
-    return sy.memory(load.word())
+    var ty = t & 127
+    if ty >= sy.MEMORY { ty = sy.memory(load.word()) }
+    if t < 128 { return ty }
+    // One with an owner has a number, and is told once.
+    let i = load.byte()
+    if i == sy.kinds {
+        sy.kinds += 1
+        sy.real[i] = ty
+        sy.shape[i] = Some(shape())
+    }
+    return i + 128
+}
+fn shape() -> *sy.Shape {
+    let s = new_shape(load.byte())
+    match s.kind {
+        sy.STRUCT => {
+            if load.byte() != 0 {
+                s.kind = sy.OWN
+                s.n = load.num()
+                s.ty = type()
+            } else { s.parts = parts() }
+        }
+        sy.TUPLE => s.parts = parts()
+        sy.ENUM => {
+            var to = &s.next
+            while load.byte() != 0 {
+                let v = new_shape(0)
+                v.parts = parts()
+                to.* = Some(v)
+                to = &v.next
+            }
+        }
+        _ => {
+            s.n = load.num()
+            s.size = load.num()
+            s.ty = type()
+        }
+    }
+    return s
+}
+fn new_shape(kind: u8) -> *sy.Shape {
+    let s = mem.take(sizeof(sy.Shape)) as *sy.Shape
+    s.* = sy.Shape(kind, 0, 0, 0, None, None)
+    return s
+}
+fn parts() -> Option<*sy.Part> {
+    var first: Option<*sy.Part> = None
+    var to = &first
+    while load.byte() != 0 {
+        let p = mem.take(sizeof(sy.Part)) as *sy.Part
+        let off = load.num()
+        p.* = sy.Part(None, off, type())
+        to.* = Some(p)
+        to = &p.next
+    }
+    return first
 }
 var table: **fr.Var = say.NOWHERE as **fr.Var
 fn items() -> Option<*fr.Item> {
@@ -29,6 +84,13 @@ fn items() -> Option<*fr.Item> {
     return first
 }
 fn ex(op: u8) -> *fr.Node {
+    if op == fr.USED {
+        let v = load.byte()
+        let e = ex(load.byte())
+        let u = fr.one(op, e.ty, e)
+        u.val = u16(v)
+        return u
+    }
     let ty = type()
     match op {
         fr.CONST | fr.END => {
@@ -43,6 +105,12 @@ fn ex(op: u8) -> *fr.Node {
         fr.LOCAL => {
             let v = table[load.num()]
             let off = load.num()
+            if fr.marks {
+                let e = fr.one(op, ty, v as *fr.Node)
+                e.val = off
+                e.b = load.num() as *fr.Node
+                return e
+            }
             if off == 0 && ty == v.ty { return v as *fr.Node }
             return fr.part(v as *fr.Node, off, ty)
         }
@@ -64,8 +132,11 @@ fn ex(op: u8) -> *fr.Node {
         }
         fr.DEREF => {
             let v = load.word()
+            var mark: u16 = 0
+            if fr.marks { mark = load.num() }
             let e = fr.one(op, ty, ex(load.byte()))
             e.val = v
+            if fr.marks { e.b = mark as *fr.Node }
             return e
         }
         fr.CALLV => return call(ty, low.VALUE)
@@ -92,9 +163,13 @@ fn ex(op: u8) -> *fr.Node {
         }
         _ => {}
     }
+    var raw: u8 = 0
+    if op == fr.ADDR && fr.marks { raw = load.byte() }
     let a = ex(load.byte())
     if op >= fr.LAND || op == fr.PAIR { return fr.node(op, ty, a, ex(load.byte())) }
-    return fr.one(op, ty, a)
+    let e = fr.one(op, ty, a)
+    e.val = u16(raw)
+    return e
 }
 fn call(ty: u8, what: u16) -> *fr.Node {
     let e = fr.bare(fr.CALL, ty, 0) as *fr.Call
@@ -118,6 +193,7 @@ fn block() -> Option<*fr.St> {
         to = &s.next
         match op {
             fr.SET | fr.INIT => {
+                if fr.marks { s.val = u16(load.byte()) }
                 s.a = ex(load.byte())
                 s.b = ex(load.byte())
             }
@@ -126,6 +202,7 @@ fn block() -> Option<*fr.St> {
             fr.IF | fr.LOOP | fr.UNTIL => {
                 // An IF looks the same.
                 let l = s as *fr.Loop
+                if fr.marks { s.ty = load.byte() }
                 l.a = maybe()
                 if op == fr.UNTIL && let Some(c) = l.a { c.val = load.word() }
                 l.body = block()
@@ -143,18 +220,22 @@ fn block() -> Option<*fr.St> {
                     arm = &a.next
                 }
             }
+            fr.LINE => s.val = load.word()
+            fr.GIVE | fr.EMPTY | fr.BEGINS | fr.OVER => s.val = u16(load.byte())
             _ => {}
         }
     }
     return None
 }
-fn function(number: u16, name: *u8, size: u16) {
+
+fn read(f: *moves.Fun) {
+    f.next = None
     fr.start()
-    sy.start()
     fr.ret = type()
-    if fr.ret != sy.VOID {
+    f.ret = fr.ret
+    if f.ret != sy.VOID {
         check.place()
-        check.line = load.word()
+        f.line = load.word()
     }
     let n = load.num()
     table = mem.take(n * 2) as **fr.Var
@@ -169,9 +250,53 @@ fn function(number: u16, name: *u8, size: u16) {
         }
         table[i] = v
     }
-    let b = block()
-    heading('F', number, name, size)
-    low.function(b)
+    f.body = block()
+    f.all = fr.all
+    f.result = fr.result
+}
+fn write(f: *moves.Fun) {
+    say.where = Some(f.name)
+    say.wlen = u8(f.size)
+    fr.go_on(f.all)
+    fr.ret = f.ret
+    fr.result = f.result
+    check.line = f.line
+    heading('F', f.number, f.name, f.size)
+    low.function(f.body)
+}
+// A function and its closures, with values that have an owner.
+fn group() {
+    let many = load.num()
+    check.place()
+    let first = load.word()
+    let last = load.word()
+    moves.start()
+    fr.marks = true
+    let funs = mem.take((many + 1) * sizeof(moves.Fun)) as *moves.Fun
+    for i in 0..many + 1 {
+        let f = &funs[i]
+        load.byte()
+        f.number = load.num()
+        f.name = load.text()
+        f.size = load.size
+        read(f)
+        if i != 0 { funs[i - 1].next = Some(f) }
+        loop {
+            let v = load.byte()
+            if v == 0 { break }
+            let param = load.byte() != 0
+            let name = load.text()
+            let size = load.size
+            moves.keeps(v, name, size, param, ex(load.byte()), f)
+        }
+    }
+    let good = moves.look(funs, first, last)
+    fr.marks = false
+    if !good { return }
+    for i in 0..many + 1 {
+        mem.code = mem.keep(0)
+        write(&funs[i])
+    }
 }
 fn heading(k: u8, number: u16, name: *u8, size: u16) {
     save.byte(k)
@@ -194,8 +319,10 @@ fn main(args: []*u8) -> u8 {
         let m = mem.high
         let l = mem.low
         load.origin()
+        sy.start()
         if k == 'O' {
-            check.function()
+            group()
+            say.where = None
             mem.high = m
             mem.low = l
             mem.code = mem.keep(0)
@@ -223,7 +350,14 @@ fn main(args: []*u8) -> u8 {
                 save.byte(c)
                 for i in 0..c { save.byte(load.byte()) }
             }
-            'F' => function(number, name, load.size)
+            'F' => {
+                let f = mem.take(sizeof(moves.Fun)) as *moves.Fun
+                f.number = number
+                f.name = name
+                f.size = load.size
+                read(f)
+                write(f)
+            }
             _ => {}
         }
         say.where = None

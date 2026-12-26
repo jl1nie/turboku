@@ -74,6 +74,8 @@ pub(crate) struct StructDef {
     params: Vec<String>,
     pub fields: Vec<(String, Ty)>,
     pub own: bool,
+    /// What is called with a value that nobody has taken when its variable ends.
+    pub drop: Option<usize>,
     module: usize,
 }
 /// In memory: a tag byte, then the values; the size is that of the largest variant.
@@ -163,6 +165,8 @@ pub(crate) enum TS {
     /// A variable without a value, and the end of variables.
     Decl(V),
     End(Vec<V>),
+    /// A place where values may be dropped, only while `moves` is at work.
+    Point(usize),
 }
 #[derive(Debug, Clone)]
 pub(crate) struct LVar {
@@ -248,7 +252,7 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
         match it {
             Item::Struct { name, params, own, .. } => {
                 cx.struct_ids.insert(name.clone(), cx.structs.len());
-                cx.structs.push(StructDef { name: name.clone(), params: params.clone(), fields: vec![], own: *own, module: top.module })
+                cx.structs.push(StructDef { name: name.clone(), params: params.clone(), fields: vec![], own: *own, drop: None, module: top.module })
             }
             Item::Enum { name, params, variants, line } => {
                 if variants.is_empty() || variants.len() > 256 {
@@ -344,6 +348,24 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
         }
     }
     cx.funcs = cx.sigs.len();
+    for top in items {
+        *file = top.file.clone();
+        cx.file = top.file.clone();
+        let Item::Struct { name, own: true, params, drop, line, .. } = &top.item else { continue };
+        let id = cx.struct_ids[name];
+        let Some((d, at)) = drop else {
+            return err(*line, format!("an own struct names what drops it: own struct {name} {{ ... }} drop close"));
+        };
+        if !params.is_empty() {
+            return err(*line, "an own struct cannot have type parameters");
+        }
+        let Some(&f) = cx.fn_ids.get(d) else { return err(*at, format!("there is no fn '{d}'")) };
+        let s = &cx.sigs[f];
+        if s.lent != [Lend::No] || !matches!(&s.params[0], Ty::Struct(i, _) if *i == id) || cx.own(&s.ret) {
+            return err(*at, format!("'{d}' has to be a fn that takes a {name} and nothing else"));
+        }
+        cx.structs[id].drop = Some(f)
+    }
     let mut globals = Vec::new();
     for top in items {
         *file = top.file.clone();
@@ -515,6 +537,19 @@ impl Cx {
         self.kind_of(ir::Sig { params, ret_w, ret_ptr: self.pointer(&f.ret), env })
     }
     /// Whether a value of this type would have another one in it, and so on without an end.
+    /// It gives a part of its first argument: what is behind format.
+    pub fn is_format(&self, f: usize) -> bool {
+        self.fn_ids.get("fmt.end") == Some(&f)
+    }
+    /// An array somewhere in it: such a thing is filled piece by piece.
+    pub fn has_array(&self, t: &Ty) -> bool {
+        match t {
+            Ty::Struct(i, a) => self.structs[*i].fields.iter().any(|f| self.has_array(&subst(&f.1, a))),
+            Ty::Enum(i, a) => self.enums[*i].variants.iter().any(|v| v.1.iter().any(|f| self.has_array(&subst(f, a)))),
+            Ty::Arr(..) | Ty::List(..) => true,
+            _ => false,
+        }
+    }
     fn endless(&self, t: &Ty, deep: u32) -> bool {
         deep > 40 || match t {
             Ty::Struct(i, a) => self.structs[*i].fields.iter().any(|f| self.endless(&subst(&f.1, a), deep + 1)),
@@ -1006,6 +1041,12 @@ pub(crate) struct FnCx<'a> {
     used: Vec<bool>,
 }
 impl LVar {
+    pub fn new(name: &str, ty: Ty, line: u32, level: usize) -> LVar {
+        LVar { name: name.into(), ty, mutable: true, addr_taken: false, line, lent: Lend::No, level, param: false, caught: false }
+    }
+    pub fn in_memory(&self) -> bool {
+        self.addr_taken || self.caught
+    }
     pub(crate) fn is_mutable(&self) -> bool {
         self.mutable
     }
@@ -1027,7 +1068,7 @@ impl FnCx<'_> {
             c.vars[v].lent = if matches!(t, Ty::Clo(_)) { Lend::No } else { *lent };
             c.vars[v].param = true
         }
-        let body = c.block(&f.body)?;
+        let mut body = c.block(&f.body)?;
         if f.never && !returns(&body) {
             return err(f.end_line, format!("'{}' never comes back, but its end can be reached", f.name));
         }
@@ -1040,7 +1081,11 @@ impl FnCx<'_> {
                 return err(v.line, format!("the type of '{}' is not known", v.name));
             }
         }
-        let whole = crate::moves::check(&mut c, &body)?;
+        crate::stays::check(&mut c, &mut body)?;
+        let whole = {
+            let me = c.cx.fn_ids[&f.name];
+            crate::moves::check(&mut c, &mut body, me)?
+        };
         for v in 0..f.params.len() {
             let t = c.res(&c.vars[v].ty);
             if whole[v] || c.vars[v].lent != Lend::No || c.cx.own(&t) || !matches!(t, Ty::Struct(..) | Ty::Enum(..) | Ty::Arr(..) | Ty::List(..)) {
@@ -3211,7 +3256,7 @@ impl FnCx<'_> {
                     self.none(a, &t, l)?
                 }
             }
-            TS::End(_) | TS::Never => (),
+            TS::End(_) | TS::Never | TS::Point(_) => (),
             TS::Break => self.pre.push(S::Break),
             TS::Continue => self.pre.push(S::Continue),
             TS::Return(None) => self.pre.push(S::Ret(None)),

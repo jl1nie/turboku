@@ -109,8 +109,8 @@ fn load(name: *u8) {
     }
 }
 // The part whose name comes next in the file of the symbols.
+var s: [40]u8
 fn find(n: u8) -> u8 {
-    var s: [40]u8
     if n > 40 { bad("a name is too long") }
     for i in 0..n { s[i] = get(&syms) }
     var p = first

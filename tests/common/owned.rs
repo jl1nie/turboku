@@ -1,8 +1,8 @@
 //! Programs with own types, and what is wrong with some.
 pub const PRE: &str = "
-own struct File { id: u8, pos: u16 }
-own struct Pair { a: File, b: File, n: u16 }
-own struct Tiny { t: u8 }
+own struct File { id: u8, pos: u16 } drop close
+own struct Pair { a: File, b: File, n: u16 } drop apart
+own struct Tiny { t: u8 } drop done
 var log: u16
 var slot: Option<File>
 var table: [3]Option<File>
@@ -16,6 +16,8 @@ fn read(f: &mut File) -> u16 { f.pos += 1
 fn peek(o: &Option<File>) -> u16 { match o { Some(_) => return 1, None => return 0 } }
 fn close(f: File) { let File(id, _) = f
  note(u16(id) + 4) }
+fn apart(p: Pair) { let Pair(_, _, n) = p
+ note(n) }
 fn both(a: File, b: File) { close(b)
  close(a) }
 fn count(f: File, n: u16) -> u16 { close(f)
@@ -43,6 +45,32 @@ pub const WORK: &[(&str, u16)] = &[
     ("var o: Option<File> = None\n o = Some(open(1))\n note(peek(&o))\n match o { Some(a) => close(a), None => {} }", 115),
     ("let a = Tiny(3)\n if done(a) && log == 3 { note(1) }", 31),
     ("var a = Tiny(3)\n let b = replace(a, Tiny(4))\n if done(b) { note(0) }\n if done(a) { note(1) }", 3041),
+    // What is still held is dropped, the last one first.
+    ("var a = open(1)", 15),
+    ("let a = open(1)\n let b = open(2)", 1265),
+    ("if log == 0 { var a = open(1) }\n note(0)", 150),
+    ("var a = open(1)\n if log == 0 { close(a) } else { note(3) }", 135),
+    ("var a = open(1)\n if log == 1 { close(a) } else { note(3) }\n note(2)", 152),
+    ("var a = open(1)\n if log == 1 { return u16(a.id) * 7 + log }", 8),
+    ("open(1)", 15),
+    ("var a = open(1)\n a = open(2)\n close(a)", 1256),
+    ("var a = open(1)\n a = open(u8(read(&a)))", 1256),
+    ("slot = Some(open(1))\n slot = None\n note(0)", 150),
+    ("slot = Some(open(1))\n replace(slot, None)", 15),
+    ("table[1] = Some(open(1))\n table[1] = Some(open(2))\n table[1] = None", 1256),
+    ("match try(1) { Ok(_) => note(3), Err(_) => {} }", 135),
+    ("match try(1) { Err(_) => {}, _ => note(3) }", 135),
+    ("let p = Pair(open(1), open(2), 3)\n let Pair(a, _, _) = p\n close(a)", 1265),
+    ("let p = Pair(open(1), open(2), 3)", 12653),
+    ("var a: Option<File> = None\n for i in 0..2 { a = Some(open(i + 1)) }\n match a { Some(f) => close(f), None => {} }", 1256),
+    ("for i in 0..2 { let a = open(i + 1)\n if log == 1 { continue }\n close(a) }", 1526),
+    ("loop { var a = open(1)\n if log == 1 { break }\n close(a) }", 15),
+    ("var a = open(1)\n var i = 0\n while i < 2 { i += 1\n if log == 1 { close(a)\n break } }", 15),
+    ("var a = open(1)\n var i = 0\n while i < 2 { i += 1\n if log == 7 { close(a)\n break } }\n note(0)", 150),
+    ("var a: File\n a = open(1)", 15),
+    ("var a: File\n for i in 0..2 { a = open(i + 1) }", 1526),
+    ("let (a, _) = (open(1), open(2))\n note(0)", 12605),
+    ("var x: u8\n if log == 0 { x = 4 } else { x = 5 }\n note(u16(x))", 4),
 ];
 pub const PUT: &str = "fn put(i: u8, o: Option<File>) { match replace(table[i], o) { Some(f) => close(f), None => {} } }\n";
 /// The same behind PUT.
@@ -58,11 +86,19 @@ pub const WRONG: &[(&str, &str)] = &[
     ("var a = open(1)\n close(a)\n note(u16(a.id))", "was given away"),
     ("var a = open(1)\n close(a)\n a.pos = 3", "was given away"),
     ("var a = open(1)\n if log == 1 { close(a) }\n close(a)", "was given away"),
-    ("var a = open(1)\n if log == 0 && count(a, 1) == 1 { note(1) }\n close(a)", "was given away"),
+    ("var a = open(1)\n if log == 0 && count(a, 1) == 1 { note(1) }\n close(a)", "behind && or ||"),
     ("var a = open(1)\n match log { 1 => close(a), _ => {} }\n close(a)", "was given away"),
     ("var a = open(1)\n for i in 0..3 { close(a) }", "inside the loop"),
     ("var a = open(1)\n while count(a, 0) == 1 { note(1) }", "inside the loop"),
     ("var a = open(1)\n loop { close(a)\n if log == 3 { continue }\n break }", "inside the loop"),
+    ("let a = Tiny(1)\n if log == 0 && done(a) { note(1) }", "behind && or ||"),
+    ("var a = open(1)\n for i in 0..2 { if log == 1 { close(a) } }", "inside the loop"),
+    ("var x: u8\n note(u16(x))", "'x' may have no value yet"),
+    ("var x: u8\n if log == 0 { x = 1 }\n note(u16(x))", "'x' may have no value yet"),
+    ("var x: u8\n for i in 0..3 { x = i }\n note(u16(x))", "'x' may have no value yet"),
+    ("var x: u16\n x += 1", "'x' may have no value yet"),
+    ("var o: Option<u8>\n match o { Some(n) => note(u16(n)), None => {} }", "'o' may have no value yet"),
+    ("var p: (u8, u16)\n p.0 = 1", "'p' may have no value yet"),
     ("var a = open(1)\n both(a, a)", "in the same expression"),
     ("var a = open(1)\n note(count(a, read(&a)))", "in the same expression"),
     ("var a = open(1)\n a = replace(a, a)", "in the same expression"),
@@ -79,19 +115,6 @@ pub const WRONG: &[(&str, &str)] = &[
     ("var p = Pair(open(1), open(2), 3)\n let q = &p.a\n both(open(3), open(4))", "cannot be kept"),
     ("var a = open(1)\n close(&a)", "expected File"),
     ("var a = open(1)\n note(read(a))", "takes this as &mut File"),
-    ("var a = open(1)", "'a' may still hold a File at a return"),
-    ("if log == 0 { var a = open(1) }", "at the end of its block"),
-    ("var a = open(1)\n if log == 0 { close(a) }", "'a' may still hold"),
-    ("let a = Tiny(1)\n if log == 0 && done(a) { note(1) }", "'a' may still hold"),
-    ("open(1)", "thrown away"),
-    ("var a = open(1)\n a = open(2)\n close(a)", "lost here"),
-    ("slot = Some(open(1))", "is lost"),
-    ("replace(slot, None)", "thrown away"),
-    ("match try(1) { Ok(_) => {}, Err(_) => {} }", "the File in Ok is thrown away"),
-    ("match try(1) { Err(_) => {}, _ => {} }", "thrown away"),
-    ("let p = Pair(open(1), open(2), 3)\n let Pair(a, _, _) = p\n close(a)", "the File in Pair is thrown away"),
-    ("var a: Option<File> = None\n for i in 0..3 { a = Some(open(1)) }\n match a { Some(f) => close(f), None => {} }", "lost here"),
-    ("loop { var a = open(1)\n if log == 1 { break }\n close(a) }", "turn of the loop ends early"),
 ];
 /// Whole functions.
 pub const WRONG_ITEMS: &[(&str, &str)] = &[
@@ -103,13 +126,14 @@ pub const WRONG_ITEMS: &[(&str, &str)] = &[
     ("struct Keep { p: *File }\nfn g(f: &File) -> Keep { return Keep(&f) }", "cannot be kept"),
     ("struct Box<T> { v: T }\nfn g(b: Box<File>) { let c = b\n let d = b }", "was given away"),
     ("enum E { A, B(File) }\nfn g(b: E) { let c = b\n let d = b }", "was given away"),
+    ("own struct G { n: u8 }", "names what drops it"),
+    ("own struct G { n: u8 } drop nobody", "no fn 'nobody'"),
+    ("own struct G { n: u8 } drop note", "takes a G and nothing else"),
+    ("own struct G { n: u8 } drop g\nfn g(x: G) -> File { let G(_) = x\n return open(1) }", "takes a G and nothing else"),
+    ("own struct G<T> { n: T } drop g\nfn g(x: G<u8>) { let G(_) = x }", "type parameters"),
+    ("own struct G { n: u8 } drop g\nfn g(x: G) { note(1) }", "'x' has to be taken apart here"),
+    ("own struct G { n: u8 } drop g\nfn g(x: G) { if log == 1 { return }\n let G(_) = x }", "'x' has to be taken apart here"),
     ("own enum E { A }", "'own' goes before struct"),
     ("fn g(p: &File) { }\nfn h() { g(&open(1)) }", "needs something in memory"),
     ("fn f() { let p = Tiny(1)\n let q = p as u8 }", "convert with 'as'"),
-    ("fn g(f: File) { }", "'f' may still hold a File at the end of the function"),
-    ("fn g(f: File, n: u16) { if n > 3 { close(f) } }", "'f' may still hold"),
-    ("fn g(f: File, n: u16) { if n > 3 { return }\n close(f) }", "'f' may still hold a File at a return"),
-    ("fn g(o: Option<File>) { match o { Some(_) => {}, None => {} } }", "'o' may still hold"),
-    ("fn g(o: Option<File>) { match o { Some(f) => {}, None => {} } }", "'f' may still hold"),
-    ("fn g(o: Option<File>) { if peek(&o) == 0 { return }\n match o { Some(f) => close(f), None => {} } }", "'o' may still hold"),
 ];

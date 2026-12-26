@@ -218,11 +218,11 @@ fn f(n: u16) -> u16 {
     let i = ku::compile(s, &Options::default()).unwrap();
     assert_eq!((i.abis["a"].ret_w, i.abis["b"].ret_w, i.abis["c"].ret_w), (2, 3, 0));
     // Two uses of one definition differ only in layout.
-    assert_eq!(value("struct Pair<A, B> { a: A, b: B }\nfn f() -> u16 { var p: Pair<u8, u16>\n var q: Pair<u16, Option<*u8>>\n p.b = 500\n q.a = 7\n return p.b + q.a + sizeof(Pair<u8, u16>) + sizeof(Pair<u16, Option<*u8>>) }", &[]), 507 + 3 + 4);
+    assert_eq!(value("struct Pair<A, B> { a: A, b: B }\nfn f() -> u16 { var p: Pair<u8, u16> = Pair(0, 0)\n var q: Pair<u16, Option<*u8>> = Pair(0, None)\n p.b = 500\n q.a = 7\n return p.b + q.a + sizeof(Pair<u8, u16>) + sizeof(Pair<u16, Option<*u8>>) }", &[]), 507 + 3 + 4);
     // The argument of a type is inferred from later use.
     assert_eq!(value("fn f(n: u16) -> u16 { var r = None\n if n > 3 { r = Some(n) }\n match r { Some(v) => return v, None => return 1 } }", &[9]), 9);
     // Linked data through pointers to a generic type.
-    assert_eq!(value("struct List<T> { v: T, next: Option<*List<T>> }\nfn f() -> u16 { var a: List<u16>\n var b: List<u16>\n a.v = 1\n a.next = Some(&b)\n b.v = 20\n b.next = None\n var rest = Some(&a)\n var s = 0\n while let Some(p) = rest { s += p.v\n rest = p.next }\n return s }", &[]), 21);
+    assert_eq!(value("struct List<T> { v: T, next: Option<*List<T>> }\nfn f() -> u16 { var a: List<u16> = List(0, None)\n var b: List<u16> = List(0, None)\n a.v = 1\n a.next = Some(&b)\n b.v = 20\n b.next = None\n var rest = Some(&a)\n var s = 0\n while let Some(p) = rest { s += p.v\n rest = p.next }\n return s }", &[]), 21);
 }
 #[test]
 fn inference() {
