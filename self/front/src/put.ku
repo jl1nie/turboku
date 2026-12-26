@@ -252,7 +252,7 @@ fn heading(kind: u8, s: *sy.Sym) {
     if s.file == 1 { file.text(&t[0], t.len) } else {
         // The name comes last, as only one text is there at a time.
         let n = t.len
-        let f = lex.spell(lex.names + lex.files[s.file])
+        let f = lex.spell(lex.names + lex.files[s.file].name)
         file.num(f.len + 1 + n)
         bytes(f)
         file.byte('.')
@@ -317,7 +317,7 @@ fn one(first: Option<*fr.Var>, body: Option<*fr.St>, ret: u8, result: Option<*fr
     itself = None
     type(ret)
     if ret != sy.VOID {
-        moves.spell(lex.names + lex.files[lex.file])
+        moves.spell(lex.names + lex.files[lex.file].name)
         w(last)
     }
     n(k + u16(room != 0))

@@ -1147,7 +1147,7 @@ fn back(e: Option<*Node>) -> *St {
 // A function of a file that comes with ku; the first stage has put it among those used here.
 fn given_by(f: u16, name: u16) -> *sy.Sym {
     var i: u8 = 1
-    while lex.files[i] != f { i += 1 }
+    while lex.files[i].name != f { i += 1 }
     let n = lex.names + name
     let Some(s) = sy.find(n, i) else { lex.wrong(n, why.IS_NOT_IN) }
     now(s)
@@ -1337,7 +1337,7 @@ fn name(n: *lex.Name) -> *Node {
 }
 // "file.ku:line" for assert.
 fn where() -> u16 {
-    let t = lex.spell(lex.names + lex.files[lex.file])
+    let t = lex.spell(lex.names + lex.files[lex.file].name)
     let p = mem.take(t.len + 11)
     var k: u16 = 0
     for c in t {

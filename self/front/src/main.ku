@@ -28,7 +28,7 @@ fn main(args: []*u8) -> u8 {
         con.puts("ku1 IN OUT\n")
         return 1
     }
-    mem.start(0xd8c0)
+    mem.start(0xd980)
     oops.me = args[0]
     let files = lex.start(args[1])
     oops.out = args[2]

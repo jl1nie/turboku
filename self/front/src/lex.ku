@@ -16,9 +16,9 @@ pub fn number(n: *Name) -> u16 { return u16((n as u16 - names as u16) / sizeof(N
 
 var fd: u16
 var text_at: [2]u16             // where the texts of the names start; the numbers before
-pub var files: [32]u16          // the numbers of their names
-var starts: [32][2]u16
-pub var uses: [32]u32           // files used, by file: a bit each
+// The number of its name, where it starts, and the files used: a bit each.
+pub struct File { name: u16, start: [2]u16, uses: u32 }
+pub var files = say.NOWHERE as *File
 pub var file: u8                // the one being read
 
 var buf: [256]u8
@@ -58,7 +58,7 @@ fn seek(f: u8, pos: u16) {
     base = pos
     at = 0
     end = 0
-    go_to(&starts[f], pos)
+    go_to(&files[f].start, pos)
 }
 // Returns how many files there are.
 pub fn start(path: *u8) -> u8 {
@@ -80,12 +80,14 @@ pub fn start(path: *u8) -> u8 {
     end = 0
     let n = take()
     // The names are not known before the files.
+    files = mem.keep(u16(n) * sizeof(File)) as *File
     for i in 0..n {
-        files[i] = word()
-        starts[i][0] = word()
-        starts[i][1] = word()
-        uses[i] = u32(word()) << 16
-        uses[i] |= u32(word())
+        let f = &files[i]
+        f.name = word()
+        f.start[0] = word()
+        f.start[1] = word()
+        f.uses = u32(word()) << 16
+        f.uses |= u32(word())
     }
     count = word()
     names = mem.keep(count * sizeof(Name)) as *Name
@@ -107,7 +109,7 @@ pub fn spell(n: *Name) -> []u8 {
     go_to(&text_at, count * 2 + 2)
     os.sys(9, fd, far(at[0]), 1)
     read(&letters, size)
-    go_to(&starts[file], base + end)
+    go_to(&files[file].start, base + end)
     return letters[..size]
 }
 var step: [2]u16
@@ -120,7 +122,7 @@ fn far(n: u16) -> u16 {
 // ---- mistakes ----
 pub fn where() {
     oops.begin()
-    con.write(spell(names + files[file]))
+    con.write(spell(names + files[file].name))
     con.puts(".ku:")
     con.putn(line)
     con.puts(": ")

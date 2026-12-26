@@ -296,7 +296,7 @@ fn number(l: Option<*fr.Var>) {
         if let Some(n) = v.name && (v.flags & fr.VLENT == 0 || v.lo == 1) && sy.has_owner(type_of(v)) {
             if count == 0 {
                 file.byte('O')
-                spell(lex.names + lex.files[lex.file])
+                spell(lex.names + lex.files[lex.file].name)
             }
             count += 1
             v.id = count

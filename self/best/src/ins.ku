@@ -159,8 +159,11 @@ pub fn uses(i: *Ins) -> u8 {
         return 0
     }
     var u = takes[i.op]
-    if i.op == TFR || i.op == PSHS { return u8(i.r) }
-    if i.mode >= IX && i.mode <= DEC { u |= i.r }
+    if i.mode < IX {
+        if i.op == TFR || i.op == PSHS { return u8(i.r) }
+        return u
+    }
+    if i.mode <= DEC { u |= i.r }
     if i.mode == IXB { u |= B }
     if i.mode == IXD { u |= D }
     return u

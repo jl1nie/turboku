@@ -2351,6 +2351,8 @@ impl Gen<'_> {
         // Start from what holds on entry; when a pass does not keep it, try with less.
         let s = self.snap();
         let mut start = self.facts();
+        // Each turn reads the memory again: an interrupt may be what the loop waits for.
+        start.all(&mut |e| !e.has_load());
         let tables = self.tables.len();
         for pass in 0..4 {
             self.back(&s);

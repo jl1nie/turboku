@@ -138,11 +138,11 @@ pub fn known(n: *lex.Name) -> Option<*Sym> {
 }
 // The file of that name, if it is used here.
 pub fn file_of(n: *lex.Name) -> u8 {
-    var m = lex.uses[lex.file]
+    var m = lex.files[lex.file].uses
     let k = lex.number(n)
     var f: u8 = 0
     while m != 0 {
-        if m & 1 != 0 && lex.files[f] == k { return f }
+        if m & 1 != 0 && lex.files[f].name == k { return f }
         m >>= 1
         f += 1
     }

@@ -6,14 +6,17 @@ use oops
 use why
 
 var fd: u16
-var buf: [256]u8
+var buf: [128]u8
 var k: u8
 pub var ids: u16                // numbers given to symbols
 
 pub fn byte(x: u8) {
     buf[k] = x
     k += 1
-    if k == 0 { send(256) }
+    if k == 128 {
+        k = 0
+        send(128)
+    }
 }
 fn send(n: u16) {
     if oops.count != 0 { return }
