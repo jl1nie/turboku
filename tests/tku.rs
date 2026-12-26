@@ -1,0 +1,478 @@
+//! The IDE (tku/), on an imitated terminal: what the screen shows after some keys.
+use ku::codegen::{Inline, Options};
+use ku::fuzix::{Disk, LAST_KEY, Tty, World};
+use ku::link::Image;
+use ku::project::Project;
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::OnceLock;
+
+fn home() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+}
+fn tku() -> &'static Image {
+    static I: OnceLock<Image> = OnceLock::new();
+    I.get_or_init(|| {
+        let o = Options { inline: Inline::Off, size: 30.0, ..Options::default() };
+        Image::fuzix(Project::open(&home().join("tku")).unwrap().build(&o).unwrap().code)
+    })
+}
+type Files = BTreeMap<String, Vec<u8>>;
+struct End {
+    shots: Vec<String>,
+    files: Files,
+    /// The number it ended with; none when it still waits for a key.
+    code: Option<u8>,
+    bytes: usize,
+}
+/// Each of the keys comes when everything before it is done.
+fn play(files: &[(&str, &str)], args: &[&str], keys: &[&str]) -> End {
+    let mut d: Files = files.iter().map(|(n, t)| (n.to_string(), t.as_bytes().to_vec())).collect();
+    d.insert("tku".into(), tku().code.clone());
+    play_on(d, args, keys)
+}
+/// With the compiler for FUZIX in the folder "L".
+fn play_all(files: &[(&str, &str)], args: &[&str], keys: &[&str]) -> End {
+    static KIT: OnceLock<Files> = OnceLock::new();
+    fn add(d: &mut Files, at: &std::path::Path, name: &str) {
+        for f in std::fs::read_dir(at).unwrap() {
+            let f = f.unwrap();
+            let name = format!("{name}/{}", f.file_name().to_str().unwrap());
+            if f.path().is_dir() { add(d, &f.path(), &name) } else { d.insert(name, std::fs::read(f.path()).unwrap()); }
+        }
+    }
+    let mut d = KIT
+        .get_or_init(|| {
+            let to = std::env::temp_dir().join(format!("tku-kit-{}", std::process::id()));
+            ku::kit(&to).unwrap();
+            let mut d = Files::new();
+            add(&mut d, &to, "L");
+            d
+        })
+        .clone();
+    d.extend(files.iter().map(|(n, t)| (n.to_string(), t.as_bytes().to_vec())));
+    d.insert("tku".into(), tku().code.clone());
+    let mut a = vec!["-L", "L"];
+    a.extend(args);
+    play_on(d, &a, keys)
+}
+fn play_on(d: Files, args: &[&str], keys: &[&str]) -> End {
+    let mut w = World::new(Disk::Memory(d), b"");
+    // Code page 437 is written as Latin-1 here: one byte a character.
+    let keys: Vec<Vec<u8>> = keys.iter().map(|k| k.chars().map(|c| c as u8).collect()).collect();
+    w.tty = Some(Tty::new(&keys.iter().map(|k| &k[..]).collect::<Vec<_>>()));
+    let mut a = vec!["tku"];
+    a.extend(args);
+    let code = match w.run(tku(), None, &a, 30_000_000_000) {
+        Ok(e) => Some(e.b),
+        Err(e) if e == LAST_KEY => None,
+        Err(e) => panic!("{e}\n{}", w.tty.unwrap().screen.text(true)),
+    };
+    let t = w.tty.unwrap();
+    assert!(t.screen.wrong.is_empty(), "{:?}", t.screen.wrong);
+    let mut shots: Vec<String> = t.shots.iter().map(|s| s.text(true)).collect();
+    if code.is_some() {
+        shots.push(t.screen.text(true))
+    }
+    if std::env::var("KU_SHOW").is_ok() {
+        for (i, s) in shots.iter().enumerate() {
+            eprintln!("---- {i}\n{s}")
+        }
+    }
+    let Disk::Memory(files) = w.disk else { unreachable!() };
+    End { shots, files, code, bytes: t.screen.bytes }
+}
+const HELLO: &str = "use con\n\nfn main() {\n    con.puts(\"Hello\\n\")\n}\n";
+const ESC: &str = "\x1b";
+const F2: &str = "\x1bOQ";
+const F3: &str = "\x1bOR";
+const F5: &str = "\x1b[15~";
+const F6: &str = "\x1b[17~";
+const F9: &str = "\x1b[20~";
+const F10: &str = "\x1b[21~";
+const RUN: &str = "\x1b[20;5~";
+const SCREEN: &str = "\x1b[15;3~";
+const EXIT: &str = "\x1bx";
+const DOWN: &str = "\x1b[B";
+const RIGHT: &str = "\x1b[C";
+
+impl End {
+    fn last(&self) -> &str {
+        self.shots.last().unwrap()
+    }
+    fn file(&self, n: &str) -> &str {
+        std::str::from_utf8(&self.files[n]).unwrap()
+    }
+    #[track_caller]
+    fn shows(&self, what: &str) {
+        assert!(self.last().contains(what), "'{what}' is not on the screen\n{}", self.last())
+    }
+}
+#[test]
+fn starts_and_ends() {
+    let e = play(&[("hello.ku", HELLO)], &["hello.ku"], &[]);
+    assert_eq!(e.code, None);
+    e.shows("┌─ hello.ku ───");
+    e.shows("│    con.puts(\"Hello\\n\")   ");
+    e.shows("─ 1:1 ─");
+    assert_eq!(e.last().lines().count(), 24);
+    // Without a change it ends at once, and with one it asks.
+    assert_eq!(play(&[("hello.ku", HELLO)], &["hello.ku"], &[EXIT]).code, Some(0));
+    let e = play(&[("hello.ku", HELLO)], &["hello.ku"], &["x", EXIT]);
+    e.shows("The text was changed. Save it?");
+    let e = play(&[("hello.ku", HELLO)], &["hello.ku"], &["x", EXIT, "n"]);
+    assert_eq!((e.code, e.file("hello.ku")), (Some(0), HELLO));
+    let e = play(&[("hello.ku", HELLO)], &["hello.ku"], &["x", EXIT, "y"]);
+    assert_eq!((e.code, e.file("hello.ku")), (Some(0), &*format!("x{HELLO}")));
+    let e = play(&[("hello.ku", HELLO)], &["hello.ku"], &["x", EXIT, ESC, F2]);
+    assert_eq!((e.code, e.file("hello.ku")), (None, &*format!("x{HELLO}")));
+    // A file that is not there.
+    play(&[], &["no.ku"], &[]).shows("The file cannot be opened");
+}
+#[test]
+fn compiles_and_runs() {
+    let e = play_all(&[("hello.ku", HELLO)], &["hello.ku"], &[F9]);
+    e.shows("bytes, memory up to");
+    assert!(e.files.contains_key("hello"));
+    let e = play_all(&[("hello.ku", HELLO)], &["hello.ku"], &[RUN]);
+    assert!(e.last().starts_with("Hello\n\nPress a key for TurboKu"), "{}", e.last());
+    let e = play_all(&[("hello.ku", HELLO)], &["hello.ku"], &[RUN, " "]);
+    e.shows("hello ended with 0");
+    e.shows("┌─ hello.ku");
+    let e = play_all(&[("hello.ku", HELLO)], &["hello.ku"], &[RUN, " ", SCREEN]);
+    assert!(e.last().starts_with("Hello\n"), "{}", e.last());
+    let e = play_all(&[("hello.ku", HELLO)], &["hello.ku"], &[RUN, " ", SCREEN, " "]);
+    e.shows("fn main() {");
+}
+#[test]
+fn a_program_reads_keys_and_arguments() {
+    let echo = "use con\nuse os\nuse str\nfn main(args: []*u8) -> u8 {\n    for a in args[1..] { print(\"[{str.from(a)}]\") }\n    var b: [20]u8\n    let Ok(n) = os.sys(7, 0, (&b) as u16, 20) else { return 1 }\n    print(\"{n} bytes\\n\")\n    return 7\n}\n";
+    // Run, Arguments, the words, then run it; it gets a line.
+    let e = play_all(&[("echo.ku", echo)], &["echo.ku"], &["\x1br", DOWN, "\r", "one  two\r", RUN, "abc\r", " "]);
+    let ran = &e.shots[e.shots.len() - 2];
+    assert!(ran.contains("[one][two]") && ran.contains("4 bytes"), "{ran}");
+    e.shows("echo ended with 7");
+}
+#[test]
+fn goes_to_a_mistake() {
+    // In the file of the window, that is saved first.
+    let e = play_all(&[("hello.ku", HELLO)], &["hello.ku"], &["\x1b[B\x1b[B\x1b[B", "x y z", RIGHT, F9]);
+    e.shows("hello.ku:4: ");
+    e.shows("─ 4:1 ─");
+    assert!(e.file("hello.ku").contains("\nx y z    con"));
+    // In another file; back to the first one with F6.
+    let two = [("main.ku", "use part\n\nfn main() { part.go() }\n"), ("part.ku", "\n\npub fn go() { nowhere() }\n")];
+    let e = play_all(&two, &["main.ku"], &[F9]);
+    e.shows("┌─ part.ku ─");
+    e.shows("─ 3:1 ─");
+    e.shows("part.ku:3: ");
+    let e = play_all(&two, &["main.ku"], &[F9, F6]);
+    e.shows("┌─ main.ku ─");
+}
+#[test]
+fn a_level_and_a_primary_file() {
+    let two = [("main.ku", "use part\n\nfn main() { part.go() }\n"), ("part.ku", "use con\npub fn go() { con.puts(\"part\") }\n")];
+    // The third of the levels, and main.ku as the file to compile while part.ku is in the window.
+    let e = play_all(&two, &["part.ku"], &["\x1bc", DOWN, DOWN, DOWN, "\r", "\x1bc", "\x1b[A", "\r", "main.ku\r", RUN]);
+    assert!(e.last().starts_with("part\nPress"), "{}", e.last());
+    let small = e.files["main"].len();
+    let e = play_all(&two, &["main.ku"], &[F9]);
+    assert!(small < e.files["main"].len(), "{small} {}", e.files["main"].len());
+}
+#[test]
+fn opens_and_makes_files() {
+    let two = [("one.ku", "first\n"), ("two.ku", "second\n"), ("three.txt", "third\n")];
+    let e = play(&two, &[], &[F3]);
+    e.shows("one.ku");
+    e.shows("two.ku");
+    assert!(!e.last().contains("three"));
+    let e = play(&two, &[], &[F3, DOWN, DOWN, "\r"]);
+    e.shows("┌─ two.ku ─");
+    e.shows("│second ");
+    let e = play(&two, &["one.ku"], &[F3, "three.txt\r"]);
+    e.shows("│third ");
+    let e = play(&two, &["one.ku"], &[F3, "three.txt\r", F6]);
+    e.shows("│first ");
+    play(&two, &["one.ku"], &[F3, ESC]).shows("│first ");
+    // New, and saved under a name.
+    let e = play(&two, &["one.ku"], &["\x1bf", "\r", "new text", F2, "new.ku\r"]);
+    assert_eq!(e.file("new.ku"), "new text");
+    e.shows("┌─ new.ku ─");
+    // Save as
+    let e = play(&two, &["one.ku"], &[F10, DOWN, DOWN, DOWN, "\r", "four.ku\r"]);
+    assert_eq!((e.file("four.ku"), e.file("one.ku")), ("first\n", "first\n"));
+}
+#[test]
+fn types_and_indents() {
+    let t = |keys: &str| {
+        let e = play(&[("a.ku", "")], &["a.ku"], &[keys, F2]);
+        e.file("a.ku").to_string()
+    };
+    assert_eq!(t("fn f() {\rif a {\rb()\r}\r}\r"), "fn f() {\n    if a {\n        b()\n    }\n}\n");
+    assert_eq!(t("a\tb\t\tc"), "a   b       c");
+    assert_eq!(t("\t\tab\x1b[D\x1b[D\x7f\x7f"), "ab");
+    assert_eq!(t("abc\x1b[D\x1b[D\x7fx\x1b[3~"), "xc");
+    // Writing over, and characters above 127 stay as they are.
+    assert_eq!(t("abc\x1b[H\x1b[2~xy"), "xyc");
+    let e = play(&[("a.ku", "\u{e9}t\u{e9}\tx")], &["a.ku"], &["b", F2]);
+    assert_eq!(e.file("a.ku"), "b\u{e9}t\u{e9}\tx");
+}
+#[test]
+fn moves_and_deletes() {
+    let text = "one two three\nfour five\n    six\nseven";
+    let t = |keys: &str| {
+        let e = play(&[("a.ku", text)], &["a.ku"], &[keys, "@", F2]);
+        e.file("a.ku").to_string()
+    };
+    for (keys, want) in [
+        ("\x06", "one @two three\nfour five\n    six\nseven"),
+        ("\x1b[1;5C\x1b[1;5C\x1b[1;5D", "one @two three\nfour five\n    six\nseven"),
+        ("\x11D\x18", "one two three\nfour five@\n    six\nseven"),
+        ("\x18\x18\x11S", "one two three\nfour five\n@    six\nseven"),
+        ("\x18\x18\x1b[H", "one two three\nfour five\n    @six\nseven"),
+        ("\x18\x18\x18\x18\x1b[F", "one two three\nfour five\n    six\nseven@"),
+        ("\x11C\x11R", "@one two three\nfour five\n    six\nseven"),
+        ("\x1b[6~\x1b[5~", "@one two three\nfour five\n    six\nseven"),
+        ("\x14", "@two three\nfour five\n    six\nseven"),
+        ("\x19\x19", "@    six\nseven"),
+        ("\x18\x06\x11Y", "one two three\nfour @\n    six\nseven"),
+        ("\x11D\x07", "one two three@four five\n    six\nseven"),
+        ("\x11G3\r", "one two three\nfour five\n@    six\nseven"),
+        ("\x11Fsix\r", "one two three\nfour five\n    @six\nseven"),
+        ("\x11Fe\r\x0c\x0c", "one two thre@e\nfour five\n    six\nseven"),
+    ] {
+        assert_eq!(t(keys), want, "{keys:?}");
+    }
+}
+#[test]
+fn blocks() {
+    let text = "a\nb\nc\nd\n";
+    let t = |keys: &str| {
+        let e = play(&[("a.ku", text), ("in.txt", "IN\n")], &["a.ku"], &[keys, F2]);
+        e.file("a.ku").to_string()
+    };
+    // From b to c, that is lines 2 and 3.
+    let two = "\x18\x0bB\x18\x18\x0bK";
+    assert_eq!(t(&format!("{two}\x0bC")), "a\nb\nc\nb\nc\nd\n");
+    assert_eq!(t(&format!("{two}\x18\x0bV")), "a\nd\nb\nc\n");
+    assert_eq!(t(&format!("{two}\x11R\x0bV")), "b\nc\na\nd\n");
+    assert_eq!(t(&format!("{two}\x11R\x0bC")), "b\nc\na\nb\nc\nd\n");
+    assert_eq!(t(&format!("{two}\x0bY")), "a\nd\n");
+    assert_eq!(t(&format!("{two}\x0bH\x0bY")), text);
+    assert_eq!(t("\x18\x0bRin.txt\r"), "a\nIN\nb\nc\nd\n");
+    let e = play(&[("a.ku", text)], &["a.ku"], &[&format!("{two}\x0bWout\r")]);
+    assert_eq!(e.file("out"), "b\nc\n");
+    e.shows("│«b»  ");
+}
+#[test]
+fn replaces() {
+    let t = |keys: &[&str]| {
+        let mut k = vec!["\x11A", "a\r", "bb\r"];
+        k.extend(keys);
+        k.push(F2);
+        let e = play(&[("a.ku", "a a\na a\n")], &["a.ku"], &k);
+        e.file("a.ku").to_string()
+    };
+    assert_eq!(t(&["a"]), "bb bb\nbb bb\n");
+    assert_eq!(t(&["y", "n", "y", ESC]), "bb a\nbb a\n");
+    assert_eq!(t(&["a", "\x15"]), "a a\na a\n");
+}
+#[test]
+fn zooms_and_helps() {
+    let long: String = (1..=100).map(|i| format!("line {i}\n")).collect();
+    let e = play(&[("a.ku", &long)], &["a.ku"], &[F5]);
+    e.shows("│line 20 ");
+    assert!(!e.last().contains("Messages"));
+    let e = play(&[("a.ku", &long)], &["a.ku"], &[F5, F5]);
+    assert!(e.last().contains("Messages") && !e.last().contains("line 16"));
+    play(&[("a.ku", &long)], &["a.ku"], &["\x1bOP"]).shows("F9 compile");
+    play(&[("a.ku", &long)], &["a.ku"], &["\x1bOP", " "]).shows("│line 15 ");
+}
+/// The text as the editor should have it.
+struct Model {
+    t: Vec<u8>,
+    at: usize,
+    want: usize,
+    /// Bytes that undo needs, at most.
+    log: usize,
+}
+impl Model {
+    fn begin(&self, p: usize) -> usize {
+        self.t[..p].iter().rposition(|c| *c == b'\n').map_or(0, |i| i + 1)
+    }
+    fn end(&self, p: usize) -> usize {
+        self.t[p..].iter().position(|c| *c == b'\n').map_or(self.t.len(), |i| p + i)
+    }
+    fn blank(&self) -> bool {
+        let b = self.begin(self.at);
+        b != self.at && self.t[b..self.at].iter().all(|c| *c == b' ')
+    }
+    fn put(&mut self, s: &[u8]) {
+        self.t.splice(self.at..self.at, s.iter().copied());
+        self.at += s.len();
+    }
+    fn key(&mut self, k: &str) {
+        let col = self.at - self.begin(self.at);
+        let (b, e) = (self.begin(self.at), self.end(self.at));
+        let mut keeps = k == "\x7f" && self.at == 0 || k == "\x07" && self.at == self.t.len();
+        self.log += 12;
+        if k == "\x19" {
+            self.log += e - b
+        }
+        match k {
+            "\r" => {
+                let mut n = self.t[b..self.at].iter().take_while(|c| **c == b' ').count();
+                if self.at > b && self.t[self.at - 1] == b'{' {
+                    n += 4
+                }
+                self.put(b"\n");
+                self.put(&vec![b' '; n]);
+            }
+            "\t" => self.put(&vec![b' '; 4 - col % 4]),
+            "\x7f" if self.at > 0 => {
+                let n = if self.blank() { (col - 1) % 4 + 1 } else { 1 };
+                self.t.drain(self.at - n..self.at);
+                self.at -= n;
+            }
+            "\x07" if self.at < self.t.len() => drop(self.t.remove(self.at)),
+            "\x19" => {
+                self.t.drain(b..(e + 1).min(self.t.len()));
+                self.at = b;
+            }
+            "\x1b[C" => self.at = (self.at + 1).min(self.t.len()),
+            "\x1b[D" => self.at = self.at.saturating_sub(1),
+            "\x11D" => self.at = e,
+            "\x11S" => self.at = b,
+            "\x1b[A" | "\x1b[B" | "\x1b[5~" | "\x1b[6~" => {
+                keeps = true;
+                let n = if k.ends_with('~') { 14 } else { 1 };
+                for _ in 0..n {
+                    let (b, e) = (self.begin(self.at), self.end(self.at));
+                    let to = if matches!(k, "\x1b[A" | "\x1b[5~") {
+                        if b == 0 {
+                            break;
+                        }
+                        self.begin(b - 1)
+                    } else {
+                        if e == self.t.len() {
+                            break;
+                        }
+                        e + 1
+                    };
+                    self.at = to;
+                }
+                let b = self.begin(self.at);
+                self.at = (b + self.want).min(self.end(b));
+            }
+            "}" => {
+                if self.blank() {
+                    let n = col.min(4);
+                    self.t.drain(self.at - n..self.at);
+                    self.at -= n;
+                }
+                self.put(b"}");
+            }
+            _ if k.len() == 1 && (b' '..127).contains(&k.as_bytes()[0]) => self.put(k.as_bytes()),
+            _ => {}
+        }
+        if !keeps {
+            self.want = self.at - self.begin(self.at)
+        }
+    }
+}
+/// Random keys: the text, the cursor and each line of the window are as they should be.
+fn random(seed: u64, single: bool) {
+    let mut r = seed.wrapping_mul(0x9e3779b97f4a7c15) | 1;
+    let mut next = |n: usize| {
+        r ^= r << 13;
+        r ^= r >> 7;
+        r ^= r << 17;
+        (r >> 20) as usize % n
+    };
+    let mut text = String::new();
+    for i in 0..next(60) {
+        let n = next(8) * next(14);
+        text += &" ".repeat(next(4) * 4);
+        text += &format!("{i}").repeat(n);
+        text += "\n"
+    }
+    let kinds = ["a", "b", " ", "{", "}", "\r", "\t", "\x7f", "\x7f", "\x07", "\x19", "\x1b[C", "\x1b[D", "\x1b[A", "\x1b[B", "\x1b[A", "\x1b[B", "\x1b[5~", "\x1b[6~", "\x11D", "\x11S"];
+    let mut m = Model { t: text.clone().into_bytes(), at: 0, want: 0, log: 0 };
+    let mut keys = vec![];
+    for _ in 0..if single { 30 } else { 25 } {
+        let k = kinds[next(kinds.len())];
+        let n = if next(3) == 0 { 1 + next(20) } else { 1 };
+        if single {
+            for _ in 0..n.min(4) {
+                m.key(k);
+                keys.push(k.to_string());
+            }
+        } else {
+            let mut s = String::new();
+            for _ in 0..n {
+                m.key(k);
+                s += k
+            }
+            keys.push(s);
+        }
+    }
+    keys.push("\x0bS".into());
+    let k: Vec<&str> = keys.iter().map(|s| &s[..]).collect();
+    let e = play(&[("a.ku", &text)], &["a.ku"], &k);
+    let got = &e.files["a.ku"];
+    assert!(*got == m.t, "seed {seed}: the text\n{}\n---- should be\n{}\n{keys:?}", String::from_utf8_lossy(got).replace("\n", "$\n"), String::from_utf8_lossy(&m.t).replace("\n", "$\n"));
+    let begin = m.begin(m.at);
+    let line = m.t[..m.at].iter().filter(|c| **c == b'\n').count();
+    let place = format!(" {}:{} ", line + 1, m.at - begin + 1);
+    assert!(e.last().contains(&place), "seed {seed}: {place}\n{}\n{keys:?}", e.last());
+    let lines: Vec<&str> = std::str::from_utf8(&m.t).unwrap().split('\n').collect();
+    let rows: Vec<&str> = e.last().lines().skip(2).take(15).collect();
+    let fits = |top: usize, left: usize| {
+        line >= top && line < top + 15 && rows.iter().enumerate().all(|(i, r)| {
+            let l = lines.get(top + i).copied().unwrap_or("").get(left..).unwrap_or("");
+            *r == format!("│{:<78}│", &l[..l.len().min(78)])
+        })
+    };
+    assert!((0..=line).any(|t| (0..200).any(|l| fits(t, l * 16))), "seed {seed}: the window\n{}", e.last());
+    // Everything is taken back, if there is not too much.
+    if m.log > 1000 {
+        return;
+    }
+    keys.push("\x15".repeat(200));
+    keys.push("\x0bS".into());
+    let k: Vec<&str> = keys.iter().map(|s| &s[..]).collect();
+    let e = play(&[("a.ku", &text)], &["a.ku"], &k);
+    assert_eq!(e.file("a.ku"), text, "seed {seed}: undo");
+}
+#[test]
+fn random_keys() {
+    (1..400).for_each(|s| random(s, false))
+}
+#[test]
+fn random_keys_one_by_one() {
+    (1000..1200).for_each(|s| random(s, true))
+}
+#[test]
+fn keys_by_hand() {
+    // KU_KEYS: parts separated by |, with ^[ for escape and ^A for control-A.
+    let Ok(k) = std::env::var("KU_KEYS") else { return };
+    let file = std::env::var("KU_FILE").map(|f| std::fs::read_to_string(f).unwrap()).unwrap_or(HELLO.into());
+    let mut parts = vec![String::new()];
+    let mut c = k.chars();
+    while let Some(x) = c.next() {
+        match x {
+            '|' => parts.push(String::new()),
+            '^' => {
+                let n = c.next().unwrap() as u8;
+                parts.last_mut().unwrap().push((n & 31) as char)
+            }
+            x => parts.last_mut().unwrap().push(x),
+        }
+    }
+    let e = play_all(&[("hello.ku", &file)], &["hello.ku"], &parts.iter().map(|s| &s[..]).collect::<Vec<_>>());
+    let all = std::env::var("KU_ALL").is_ok();
+    for s in e.shots.iter().skip(if all { 0 } else { e.shots.len() - 1 }) {
+        println!("{s}")
+    }
+    println!("code {:?}, {} bytes to the screen\n{}", e.code, e.bytes, e.files.iter().filter(|f| f.0.ends_with(".ku") && !f.0.starts_with("L/")).map(|f| format!("== {}\n{}", f.0, String::from_utf8_lossy(f.1))).collect::<String>())
+}

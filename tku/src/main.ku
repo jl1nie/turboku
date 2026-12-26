@@ -1,0 +1,683 @@
+// TurboKu: an editor for ku with its compiler, in the way of Turbo Pascal.
+//
+//     tku [-L FOLDER] [FILE.ku]
+//
+// FOLDER has the compiler and its parts, as `ku kit` puts them together.
+use os
+use str
+use sys
+use term
+use text
+use view
+use box
+use menu
+use build
+
+var word: [40]u8                // that was looked for
+var other: [40]u8               // what takes its place
+var before: [64]u8              // the file that was here before
+var before_line: u16
+var going = true
+
+fn length(s: []u8) -> u16 {
+    var n: u16 = 0
+    while s[n] != 0 { n += 1 }
+    return n
+}
+fn name() -> []u8 { return view.name[..length(&view.name)] }
+// ---- the screen ----
+fn redraw() {
+    menu.bar(255)
+    view.draw()
+    build.draw()
+    menu.hints()
+    box.drawn = false
+}
+fn again() { if box.drawn { redraw() } }
+fn zoom() {
+    if view.high == view.SMALL { view.high = view.LARGE } else { view.high = view.SMALL }
+    redraw()
+}
+fn tell(s: []u8) {
+    box.say(s)
+    redraw()
+}
+fn failed(e: Error) { tell(str.from(e.text)) }
+// ---- typing ----
+fn full() { tell("There is no more memory for the text") }
+fn column() -> u16 { return view.column_of(view.cur) }
+fn moved() { view.want = column() }
+fn insert(s: []u8) {
+    let x = column()
+    if !text.insert(view.cur, s) {
+        full()
+        return
+    }
+    view.cur += s.len
+    view.touch_line(x)
+}
+fn character(c: u8) {
+    let here = view.cur
+    if view.over && here != text.len && text.at(here) != '\n' { text.delete(here, 1) }
+    if c == '}' && blank() {
+        // It belongs under the line that opened.
+        let k = min(column(), 4)
+        back_by(k)
+    }
+    var one: [1]u8
+    one[0] = c
+    insert(&one)
+    moved()
+}
+// Whether only blanks stand before the cursor.
+fn blank() -> bool {
+    var p = text.begin_of(view.cur)
+    if p == view.cur { return false }
+    while p != view.cur {
+        if text.at(p) != ' ' { return false }
+        p += 1
+    }
+    return true
+}
+fn back_by(n: u16) {
+    view.cur -= n
+    text.delete(view.cur, n)
+    view.touch_line(column())
+}
+fn blanks(n: u16) {
+    for i in 0..n { insert(" ") }
+}
+fn enter() {
+    let p = text.begin_of(view.cur)
+    var q = p
+    while q != view.cur && text.at(q) == ' ' { q += 1 }
+    var deep = q - p
+    if view.cur != p && text.at(view.cur - 1) == '{' { deep += 4 }
+    let x = column()
+    if !text.insert(view.cur, "\n") {
+        full()
+        return
+    }
+    view.below()
+    view.cur += 1
+    view.line += 1
+    blanks(deep)
+    moved()
+}
+fn delete_to(p: u16) {
+    // From the cursor on.
+    let x = column()
+    var lines = false
+    for i in view.cur..p { if text.at(i) == '\n' { lines = true } }
+    text.delete(view.cur, p - view.cur)
+    if lines { view.below() } else { view.touch_line(x) }
+    moved()
+}
+fn backspace() {
+    if view.cur == 0 { return }
+    if blank() {
+        let x = column()
+        back_by((x - 1) % 4 + 1)
+    } else {
+        view.go(view.cur - 1)
+        delete_to(view.cur + 1)
+    }
+    moved()
+}
+fn delete_line() {
+    view.cur = text.begin_of(view.cur)
+    text.delete(view.cur, text.next_line(view.cur) - view.cur)
+    let r = view.line - view.top_line()
+    if r < u16(view.high) { view.shift(u8(r), true) }
+    moved()
+}
+fn letter(c: u8) -> bool { return c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c == '_' }
+fn word_right() -> u16 {
+    var p = view.cur
+    while p != text.len && letter(text.at(p)) { p += 1 }
+    while p != text.len && !letter(text.at(p)) { p += 1 }
+    return p
+}
+fn word_left() -> u16 {
+    var p = view.cur
+    while p != 0 && !letter(text.at(p - 1)) { p -= 1 }
+    while p != 0 && letter(text.at(p - 1)) { p -= 1 }
+    return p
+}
+fn undo() {
+    let Some(first) = text.last() else { return }
+    loop {
+        let Some(l) = text.last() else { break }
+        if l.1 != first.1 { break }
+        view.go(l.0)
+        view.follow()
+        view.go(text.back())
+    }
+    view.all()
+    moved()
+}
+// ---- blocks ----
+fn block() -> u16 {
+    if !view.block || text.marks[text.FROM] >= text.marks[text.TO] { return 0 }
+    return text.marks[text.TO] - text.marks[text.FROM]
+}
+fn mark(which: u8) {
+    text.marks[which] = view.cur
+    view.block = true
+    view.all()
+}
+fn copy(gone: bool) {
+    let n = block()
+    let from = text.marks[text.FROM]
+    if n == 0 || gone && view.cur > from && view.cur < from + n { return }
+    let here = view.cur
+    if !text.again(here, from, n) {
+        full()
+        return
+    }
+    if gone {
+        var old = from
+        if from >= here { old += n }
+        text.delete(old, n)
+        if old < here { view.cur = here - n }
+    }
+    text.marks[text.FROM] = view.cur
+    text.marks[text.TO] = view.cur + n
+    view.settle()
+}
+fn delete_block() {
+    let n = block()
+    if n == 0 { return }
+    let from = text.marks[text.FROM]
+    text.delete(from, n)
+    if view.cur > from { view.cur = max(view.cur - min(n, view.cur), from) }
+    view.settle()
+    moved()
+}
+fn read_block() {
+    var file: [64]u8
+    file[0] = 0
+    if box.line("Read block from file", &file) {
+        match include(file[..length(&file)]) {
+            Ok(n) => {
+                text.marks[text.FROM] = view.cur
+                text.marks[text.TO] = view.cur + n
+                view.block = true
+                view.settle()
+            }
+            Err(e) => box.say(str.from(e.text))
+        }
+    }
+    redraw()
+}
+fn include(file: []u8) -> Result<u16, Error> {
+    let f = os.open(file)? "The file cannot be opened"
+    var buf: [128]u8
+    var n: u16 = 0
+    loop {
+        let r = os.read(&f, &buf)
+        let Ok(k) = r else { break }
+        if k == 0 || !text.insert(view.cur + n, buf[..k]) { break }
+        n += k
+    }
+    os.close(f)
+    return Ok(n)
+}
+fn write_block() {
+    if block() == 0 { return }
+    var file: [64]u8
+    file[0] = 0
+    if box.line("Write block to file", &file) {
+        match text.write(file[..length(&file)], text.marks[text.FROM], text.marks[text.TO]) {
+            Ok(_) => {}
+            Err(e) => box.say(str.from(e.text))
+        }
+    }
+    redraw()
+}
+// ---- files ----
+fn save() -> bool {
+    if view.name[0] == 0 { return save_as() }
+    match text.write(name(), 0, text.len) {
+        Ok(_) => {
+            text.changed = false
+            return true
+        }
+        Err(e) => {
+            failed(e)
+            return false
+        }
+    }
+}
+fn save_as() -> bool {
+    var to: [64]u8
+    for i in 0..64 { to[i] = view.name[i] }
+    let ok = box.line("Save as", &to)
+    if ok { view.name = to }
+    redraw()
+    return ok && save()
+}
+// Whether the text may go.
+fn may_go() -> bool {
+    if !text.changed { return true }
+    let c = box.yes("The text was changed. Save it?", "Esc: stay")
+    redraw()
+    return c == 'N' || c == 'Y' && save()
+}
+fn open(file: []u8) -> bool {
+    match text.load(file) {
+        Ok(_) => {
+            for i in 0..64 { view.name[i] = 0 }
+            for i in 0..min(file.len, 63) { view.name[i] = file[i] }
+        }
+        Err(e) => {
+            view.name[0] = 0
+            view.reset()
+            failed(e)
+            return false
+        }
+    }
+    view.reset()
+    redraw()
+    return true
+}
+fn remember() {
+    if view.name[0] == 0 { return }
+    before = view.name
+    before_line = view.line
+}
+// The .ku files of this folder.
+fn files(to: []u8) -> u16 {
+    var n: u16 = 0
+    let Ok(d) = os.open(".") else { return 0 }
+    loop {
+        if (n + 1) * 32 > to.len { break }
+        let one = to[n * 32..n * 32 + 32]
+        let r = os.read(&d, one)
+        let Ok(k) = r else { break }
+        if k < 32 { break }
+        for i in 0..30 { one[i] = one[i + 2] }
+        one[30] = 0
+        let l = length(one)
+        if l > 3 && str.eq(one[l - 3..l], ".ku") { n += 1 }
+    }
+    os.close(d)
+    return n
+}
+fn ask_open() {
+    var file: [64]u8
+    file[0] = 0
+    let ok = box.file("Open", &file, files)
+    redraw()
+    if !ok || !may_go() { return }
+    remember()
+    open(file[..length(&file)])
+}
+fn back() {
+    if before[0] == 0 || !may_go() { return }
+    let file = before
+    let line = before_line
+    remember()
+    if open(file[..length(&file)]) { view.go_line(line) }
+}
+fn new() {
+    if !may_go() { return }
+    remember()
+    text.empty()
+    view.name[0] = 0
+    view.reset()
+    redraw()
+}
+// ---- looking for something ----
+fn found(p: u16) {
+    view.go(p)
+    text.marks[text.FROM] = p
+    text.marks[text.TO] = p + length(&word)
+    view.block = true
+    view.all()
+    moved()
+}
+fn find_again() {
+    if word[0] == 0 { return }
+    if let Some(p) = text.find(min(view.cur + 1, text.len), word[..length(&word)]) { found(p) } else { tell("It is not there from here to the end") }
+}
+fn find() {
+    let ok = box.line("Find", &word)
+    redraw()
+    if !ok || word[0] == 0 { return }
+    if let Some(p) = text.find(view.cur, word[..length(&word)]) { found(p) } else { tell("It is not there from here to the end") }
+}
+fn replace_() {
+    let ok = box.line("Find", &word) && box.line("Replace with", &other)
+    redraw()
+    if !ok || word[0] == 0 { return }
+    var all = false
+    let n = length(&word)
+    let m = length(&other)
+    while let Some(p) = text.find(view.cur, word[..n]) {
+        found(p)
+        view.show()
+        if !all {
+            let c = box.yes("Replace this one?", "  or A for all")
+            redraw()
+            if c == 27 { break }
+            all = c == 'A'
+            if c == 'N' {
+                view.go(p + 1)
+                continue
+            }
+        }
+        text.delete(p, n)
+        if !text.insert(p, other[..m]) {
+            full()
+            break
+        }
+        view.cur = p + m
+    }
+    view.block = false
+    view.all()
+}
+fn go_to() {
+    var number: [6]u8
+    number[0] = 0
+    let ok = box.line("Go to line", &number)
+    redraw()
+    if ok && let Some(n) = str.number(number[..length(&number)]) {
+        view.want = 0
+        view.go_line(max(n, 1))
+    }
+}
+// ---- the compiler ----
+fn compile() -> bool {
+    if text.changed && !save() { return false }
+    if build.source().len == 0 {
+        tell("There is nothing to compile")
+        return false
+    }
+    view.show()
+    build.level = menu.level
+    let ok = build.compile()
+    build.show()
+    if ok { return true }
+    // To where the mistake is.
+    var file: [64]u8
+    let line = build.place(&file)
+    if line == 0 { return false }
+    let f = file[..length(&file)]
+    if !str.eq(f, name()) {
+        match os.open(f) { Ok(d) => os.close(d), Err(_) => return false }
+        remember()
+        if !open(f) { return false }
+    }
+    view.want = 0
+    view.go_line(line)
+    return false
+}
+fn run() {
+    if !compile() { return }
+    build.run()
+    sys.out("\r\nPress a key for TurboKu")
+    term.key()
+    redraw()
+}
+fn screen() {
+    term.clear()
+    term.flush()
+    build.screen()
+    term.key()
+    redraw()
+}
+let lines: [16][]u8 = [
+    "Arrows, ^E ^X ^S ^D   one place        ^K B  ^K K   block from, to",
+    "^A ^F                 one word         ^K C  ^K V   copy, move it here",
+    "Home End, ^Q S ^Q D   ends of a line   ^K Y  ^K H   delete, hide it",
+    "PgUp PgDn, ^R ^C      one page         ^K R  ^K W   from, to a file",
+    "^W ^Z                 roll             ^K S  ^K D   save",
+    "^Q R  ^Q C            start, end       ^K X  ^K Q   exit",
+    "^Q E  ^Q X            top, bottom",
+    "",
+    "Del, ^G   a character                  ^Q F  ^L     find, once more",
+    "^T        a word                       ^Q A         replace",
+    "^Y        a line                       ^Q G         go to a line",
+    "^Q Y      to the end of the line",
+    "^V, Ins   write over                   ^U           undo",
+    "",
+    "F9 compile    ^F9 run    Alt+F5 what the program wrote",
+    "F10 or Alt with a letter for the menus",
+]
+fn help() {
+    box.drawn = true
+    term.frame(3, 6, 18, 70, "Keys")
+    var r: u8 = 4
+    for l in lines {
+        term.go(r, 8)
+        term.text(l)
+        r += 1
+    }
+    term.key()
+    redraw()
+}
+fn do_(what: menu.Do) {
+    match what {
+        Nothing => {}
+        Undo => undo()
+        New => new()
+        Open => ask_open()
+        Save => save()
+        SaveAs => save_as()
+        Back => back()
+        Quit => if may_go() { going = false }
+        Mark => mark(text.FROM)
+        MarkEnd => mark(text.TO)
+        Copy => copy(false)
+        Move => copy(true)
+        Delete => delete_block()
+        Hide => {
+            view.block = !view.block
+            view.all()
+        }
+        Read => read_block()
+        Write => write_block()
+        Find => find()
+        Again => find_again()
+        Replace => replace_()
+        Line => go_to()
+        Run => run()
+        Args => {
+            box.line("Arguments for the program", &build.args)
+            redraw()
+        }
+        Screen => screen()
+        Compile => compile()
+        Fast => menu.level = 0
+        Middle => menu.level = 1
+        Best => menu.level = 2
+        Primary => {
+            box.line("Primary file (empty: the one in the window)", &build.primary)
+            redraw()
+        }
+        Zoom => zoom()
+        Keys => help()
+        About => tell("TurboKu, an editor and compiler for ku")
+    }
+}
+// ---- keys ----
+fn choose(first: u8) {
+    let d = menu.choose(first)
+    redraw()
+    do_(d)
+}
+// The second key behind ^K or ^Q, as a capital letter.
+fn second(c: []u8) -> u8 {
+    term.go(term.ROWS, 74)
+    term.reverse(true)
+    term.text(c)
+    term.reverse(false)
+    let k = term.key()
+    menu.hints()
+    if k < 27 { return u8(k) + 64 }
+    return u8(k) & 0xdf
+}
+fn block_key() {
+    match second(" ^K ") {
+        'B' => do_(menu.Do.Mark)
+        'K' => do_(menu.Do.MarkEnd)
+        'C' => do_(menu.Do.Copy)
+        'V' => do_(menu.Do.Move)
+        'Y' => do_(menu.Do.Delete)
+        'H' => do_(menu.Do.Hide)
+        'R' => do_(menu.Do.Read)
+        'W' => do_(menu.Do.Write)
+        'S' | 'D' => save()
+        'X' => if save() { going = false }
+        'Q' => do_(menu.Do.Quit)
+        _ => {}
+    }
+}
+fn quick_key() {
+    match second(" ^Q ") {
+        'S' => {
+            view.cur = text.begin_of(view.cur)
+            moved()
+        }
+        'D' => end()
+        'E' => view.go_line(view.top_line())
+        'X' => view.go_line(view.top_line() + u16(view.high) - 1)
+        'R' => {
+            view.go(0)
+            moved()
+        }
+        'C' => {
+            view.go(text.len)
+            moved()
+        }
+        'B' => {
+            view.go(text.marks[text.FROM])
+            moved()
+        }
+        'K' => {
+            view.go(text.marks[text.TO])
+            moved()
+        }
+        'F' => find()
+        'A' => replace_()
+        'G' => go_to()
+        'Y' => delete_to(text.end_of(view.cur))
+        _ => {}
+    }
+}
+fn home() {
+    // To the first letter, and then to the edge.
+    let p = text.begin_of(view.cur)
+    var q = p
+    while q != text.len && text.at(q) == ' ' { q += 1 }
+    if view.cur == q { q = p }
+    view.cur = q
+    moved()
+}
+fn end() {
+    view.cur = text.end_of(view.cur)
+    moved()
+}
+fn left() {
+    if view.cur != 0 { view.go(view.cur - 1) }
+    moved()
+}
+fn right() {
+    if view.cur != text.len { view.go(view.cur + 1) }
+    moved()
+}
+fn up() { if view.line > 1 { view.go_line(view.line - 1) } }
+fn key(k: u16) {
+    match k {
+        term.UP | 5 => up()
+        term.DOWN_ | 24 => view.go_line(view.line + 1)
+        term.LEFT | 19 => left()
+        term.RIGHT | 4 => right()
+        term.HOME => home()
+        term.END => end()
+        term.PGUP | 18 => view.go_line(view.page(false))
+        term.PGDN | 3 => view.go_line(view.page(true))
+        term.CTRL_LEFT | 1 => {
+            view.go(word_left())
+            moved()
+        }
+        term.CTRL_RIGHT | 6 => {
+            view.go(word_right())
+            moved()
+        }
+        term.CTRL_HOME => {
+            view.go(0)
+            moved()
+        }
+        term.CTRL_END => {
+            view.go(text.len)
+            moved()
+        }
+        23 => {
+            view.roll(false)
+            if view.line >= view.top_line() + u16(view.high) { up() }
+        }
+        26 => {
+            view.roll(true)
+            if view.line < view.top_line() { view.go_line(view.top_line()) }
+        }
+        13 | 10 => enter()
+        8 | 127 => backspace()
+        term.DEL | 7 => if view.cur != text.len { delete_to(view.cur + 1) }
+        9 => {
+            blanks(4 - column() % 4)
+            moved()
+        }
+        20 => delete_to(max(word_right(), min(view.cur + 1, text.len)))
+        25 => delete_line()
+        22 | term.INS => view.over = !view.over
+        11 => block_key()
+        21 => undo()
+        17 => quick_key()
+        12 => find_again()
+        term.F0 + 1 => help()
+        term.F0 + 2 => save()
+        term.F0 + 3 => ask_open()
+        term.F0 + 5 => zoom()
+        term.F0 + 6 => back()
+        term.F0 + 9 => compile()
+        term.F0 + 10 => choose(0)
+        term.CTRL_F9 => run()
+        term.ALT_F5 => screen()
+        term.ALT_X => do_(menu.Do.Quit)
+        _ => if k >= ' ' && k < 256 { character(u8(k)) } else if k & term.ALT != 0 {
+            let m = menu.with(u8(k))
+            if m != 255 { choose(m) }
+        }
+    }
+}
+fn main(args: []*u8) -> u8 {
+    var i: u16 = 1
+    var file: Option<*u8> = None
+    while i < args.len {
+        if args[i][0] == '-' && args[i][1] == 'L' && i + 1 < args.len {
+            i += 1
+            build.home = args[i]
+        } else { file = Some(args[i]) }
+        i += 1
+    }
+    if !sys.start() {
+        print("tku needs a terminal\n")
+        return 1
+    }
+    text.start(sys.memory(1500))
+    menu.redraw = redraw
+    term.begin()
+    term.clear()
+    view.reset()
+    redraw()
+    if let Some(f) = file { open(str.from(f)) }
+    while going {
+        view.show()
+        text.group = (text.group + 1) & 127
+        key(term.key())
+    }
+    term.end()
+    return 0
+}

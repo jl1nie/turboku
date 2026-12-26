@@ -1,0 +1,284 @@
+// The window with the text: what of it is seen, and how it gets to the screen.
+use term
+use text
+
+pub const FIRST: u8 = 3         // its first line on the screen
+pub const WIDE: u8 = 78
+pub const SMALL: u8 = 15
+pub const LARGE: u8 = 20       // without the messages
+pub var high: u8 = 15           // how many lines it has
+pub var cur: u16                // the place of the cursor in the text
+pub var line: u16 = 1           // and its line
+var top: u16 = 1                // the line at text.marks[TOP]
+var left: u16                   // columns that are out of sight
+pub var want: u16               // the column that up and down try to keep
+pub var block: bool             // it shows
+var used: [LARGE]u8              // how many columns of a line have something in them
+// Lines that are to be written again, and from which column on.
+var low: u8 = 255
+var end: u8
+var from: u16
+// What is above and below.
+pub var name: [64]u8
+pub var over: bool              // typing writes over what is there
+
+pub fn touch(a: u8, b: u8) {
+    low = min(low, a)
+    end = max(end, b)
+    from = 0
+}
+pub fn all() { touch(0, high - 1) }
+pub fn row() -> u8 { return u8(line - top) }
+// Only the line of the cursor changed, from this column on.
+pub fn touch_line(column: u16) {
+    if low == 255 && line >= top && line < top + u16(high) {
+        low = row()
+        end = low
+        from = column
+    } else if line >= top && line < top + u16(high) { touch(row(), row()) }
+}
+pub fn below() { if line < top + u16(high) { touch(row(), high - 1) } }
+pub fn column_of(p: u16) -> u16 {
+    var x: u16 = 0
+    var q = text.begin_of(p)
+    while q != p {
+        if text.at(q) == '\t' { x |= 7 }
+        x += 1
+        q += 1
+    }
+    return x
+}
+// The place in the line that starts at p nearest to a column.
+pub fn place_of(p: u16, column: u16) -> u16 {
+    var x: u16 = 0
+    var q = p
+    while q != text.len && x < column {
+        let c = text.at(q)
+        if c == '\n' { break }
+        if c == '\t' { x |= 7 }
+        x += 1
+        q += 1
+    }
+    return q
+}
+fn put(r: u8, start: u16) {
+    let lim = left + u16(WIDE)
+    let first = max(left, from)
+    if first >= lim { return }
+    term.go(FIRST + r, 2 + u8(first - left))
+    var x: u16 = 0
+    var p = start
+    while p != text.len && x < lim {
+        var c = text.at(p)
+        if c == '\n' { break }
+        var to = x + 1
+        if c == '\t' {
+            to = (x | 7) + 1
+            c = ' '
+        } else if c < ' ' { c = 0xfe }
+        if to > first {
+            term.reverse(block && p >= text.marks[text.FROM] && p < text.marks[text.TO])
+            while x < to {
+                if x >= first && x < lim { term.put(c) }
+                x += 1
+            }
+        }
+        x = to
+        p += 1
+    }
+    term.reverse(false)
+    var n: u8 = 0
+    if x > left { n = u8(min(x, lim) - left) }
+    let was = used[r]
+    used[r] = n
+    n = max(n, u8(first - left))
+    if was > n { term.times(' ', was - n) }
+}
+// Lines go up or down in the window from line `a` on; one of them is new.
+pub fn shift(a: u8, up: bool) {
+    if low != 255 || a + 1 >= high {
+        touch(a, high - 1)
+        return
+    }
+    term.scroll(FIRST + a, FIRST + high - 1, up)
+    if up {
+        for i in a..high - 1 { used[i] = used[i + 1] }
+        frame_row(high - 1)
+        touch(high - 1, high - 1)
+    } else {
+        for i in (a..high - 1).rev() { used[i + 1] = used[i] }
+        frame_row(a)
+        touch(a, a)
+    }
+}
+fn frame_row(r: u8) {
+    used[r] = 0
+    term.go(FIRST + r, 1)
+    term.put(term.DOWN)
+    term.go(FIRST + r, term.COLS)
+    term.put(term.DOWN)
+}
+// The window starts with this line.
+fn start_with(n: u16) {
+    while top < n {
+        text.marks[text.TOP] = text.next_line(text.marks[text.TOP])
+        top += 1
+    }
+    while top > n {
+        text.marks[text.TOP] = text.begin_of(text.marks[text.TOP] - 1)
+        top -= 1
+    }
+    all()
+}
+pub fn roll(up: bool) {
+    if up && text.end_of(text.marks[text.TOP]) == text.len || !up && top == 1 { return }
+    let p = text.marks[text.TOP]
+    if up {
+        text.marks[text.TOP] = text.next_line(p)
+        top += 1
+    } else {
+        text.marks[text.TOP] = text.begin_of(p - 1)
+        top -= 1
+    }
+    shift(0, up)
+}
+pub fn page(down: bool) -> u16 {
+    let by = u16(high) - 1
+    if down { return line + by }
+    if line > by { return line - by }
+    return 1
+}
+pub fn top_line() -> u16 { return top }
+// Counts again after a large change above the window.
+pub fn settle() {
+    let p = text.begin_of(text.marks[text.TOP])
+    text.marks[text.TOP] = p
+    top = 1
+    var n: u16 = 1
+    for i in 0..text.len {
+        if i == p { top = n }
+        if i == cur { line = n }
+        if text.at(i) == '\n' { n += 1 }
+    }
+    if p == text.len { top = n }
+    if cur == text.len { line = n }
+    all()
+}
+// A new text, or one from its start.
+pub fn reset() {
+    top = 1
+    line = 1
+    cur = 0
+    want = 0
+    left = 0
+    block = false
+    text.marks[text.TOP] = 0
+    all()
+}
+pub fn go(p: u16) {
+    while cur < p {
+        if text.at(cur) == '\n' { line += 1 }
+        cur += 1
+    }
+    while cur > p {
+        cur -= 1
+        if text.at(cur) == '\n' { line -= 1 }
+    }
+}
+pub fn go_line(n: u16) {
+    var p = text.begin_of(cur)
+    var k = line
+    while k < n && text.end_of(p) != text.len {
+        p = text.next_line(p)
+        k += 1
+    }
+    while k > n && p != 0 {
+        p = text.begin_of(p - 1)
+        k -= 1
+    }
+    cur = place_of(p, want)
+    line = k
+}
+// The cursor must be in the window.
+pub fn follow() {
+    if line < top { if line + 1 == top { roll(false) } else { start_with(line) } }
+    let last = top + u16(high) - 1
+    if line > last { if line == last + 1 { roll(true) } else if line > last + u16(high) { start_with(line - u16(high) / 2) } else { start_with(line - u16(high) + 1) } }
+}
+// Brings the screen up to date, unless more keys wait.
+pub fn show() {
+    follow()
+    if term.more() { return }
+    let x = column_of(cur)
+    if x < left || x >= left + u16(WIDE) {
+        left = 0
+        if x >= u16(WIDE) { left = (x - u16(WIDE) + 16) & 0xfff0 }
+        all()
+    }
+    if low != 255 {
+        var p = text.begin_of(cur)
+        var r = row()
+        while r > low {
+            p = text.begin_of(p - 1)
+            r -= 1
+        }
+        while r < low && text.end_of(p) != text.len {
+            p = text.next_line(p)
+            r += 1
+        }
+        if r < low {
+            // Behind the last line there is nothing.
+            for i in low..end + 1 { nothing(i) }
+            end = 0
+        }
+        var there = true        // a line at r; the one of the cursor always is
+        while r <= end {
+            if there {
+                put(r, p)
+                p = text.end_of(p)
+                there = p != text.len
+                p += 1
+            } else { nothing(r) }
+            r += 1
+        }
+        low = 255
+        end = 0
+        from = 0
+    }
+    status(x)
+    cursor(x)
+}
+fn nothing(r: u8) {
+    if used[r] != 0 {
+        term.go(FIRST + r, 2)
+        term.times(' ', used[r])
+        used[r] = 0
+    }
+}
+fn cursor(x: u16) { term.go(FIRST + row(), 2 + u8(x - left)) }
+fn status(x: u16) {
+    var b: [24]u8
+    term.go(FIRST + high, 4)
+    let s = format(&b, " {line}:{x + 1} ")
+    if text.changed { term.put('*') } else { term.put(term.ACROSS) }
+    term.text(s)
+    if over { term.text("Over ") }
+    term.times(term.ACROSS, 22 - u8(s.len) - u8(over) * 5)
+}
+// All of it, frame and text.
+pub fn draw() {
+    var n: u16 = 0
+    while name[n] != 0 { n += 1 }
+    var t: []u8 = "NONAME.ku"
+    if n != 0 { t = name[..n] }
+    term.edge(FIRST - 1, 1, term.COLS, 0xda, 0xbf, t)
+    for r in 0..high {
+        term.go(FIRST + r, 1)
+        term.put(term.DOWN)
+        term.times(' ', WIDE)
+        term.put(term.DOWN)
+        used[r] = 0
+    }
+    term.edge(FIRST + high, 1, term.COLS, 0xc0, 0xd9, "")
+    all()
+}

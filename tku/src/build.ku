@@ -1,0 +1,188 @@
+// The compiler, and the programs that it makes.
+use os
+use sys
+use term
+use text
+use view
+
+pub const PATH: u16 = 64
+pub var home: *u8 = "/usr/lib/ku"
+pub var primary: [PATH]u8       // compiled in place of what is in the window
+pub var args: [PATH]u8
+pub var level: u8
+pub const LINES: u8 = 3
+// The window with messages below the text.
+pub var said: [240]u8
+pub var count: u16
+pub fn clear() { count = 0 }
+pub fn say(s: []u8) {
+    for c in s {
+        if count == said.len { return }
+        said[count] = c
+        count += 1
+    }
+}
+pub fn draw() {
+    let row = view.FIRST + view.high
+    if row >= term.ROWS - 1 { return }
+    term.edge(row + 1, 1, term.COLS, 0xda, 0xbf, "Messages")
+    show()
+    term.edge(row + 2 + LINES, 1, term.COLS, 0xc0, 0xd9, "")
+}
+pub fn show() {
+    let row = view.FIRST + view.high
+    if row >= term.ROWS - 1 { return }
+    var i: u16 = 0
+    for r in 0..LINES {
+        term.go(row + 2 + r, 1)
+        term.put(term.DOWN)
+        term.put(' ')
+        var n: u8 = 0
+        while i < count {
+            let c = said[i]
+            i += 1
+            if c == '\n' { break }
+            if n < 76 {
+                term.put(c)
+                n += 1
+            }
+        }
+        term.times(' ', 77 - n)
+        term.put(term.DOWN)
+    }
+    term.flush()
+}
+fn length(s: []u8) -> u16 {
+    var n: u16 = 0
+    while s[n] != 0 { n += 1 }
+    return n
+}
+// What is compiled.
+pub fn source() -> []u8 {
+    if primary[0] != 0 { return primary[..length(&primary)] }
+    return view.name[..length(&view.name)]
+}
+// The program: the name of the source without .ku, in the folder that this runs in.
+var out: [PATH]u8
+fn program() -> []u8 {
+    let s = source()
+    var n = s.len
+    if n > 3 && s[n - 3] == '.' { n -= 3 }
+    var k: u16 = 0
+    for i in 0..n { if s[i] == '/' { k = i + 1 } }
+    return format(&out, "{s[k..n]}")
+}
+// True when there is a program now. Otherwise the messages say why.
+pub fn compile() -> bool {
+    let s = source()
+    clear()
+    var note: [90]u8
+    say(format(&note, "Compiling {s} ..."))
+    show()
+    var ku: [PATH]u8
+    format(&ku, "{home}/ku")
+    var how: [4]u8
+    format(&how, "-O{level}")
+    var file: [PATH]u8
+    format(&file, "{s}")
+    let p = program()
+    var list: [8]Option<*u8>
+    list[0] = Some(&ku[0])
+    list[1] = Some(&how[0])
+    list[2] = Some("-L")
+    list[3] = Some(home)
+    list[4] = Some("-o")
+    list[5] = Some(&out[0])
+    list[6] = Some(&file[0])
+    list[7] = None
+    if !sys.run(&list) {
+        clear()
+        say("There is no room for another program")
+        return false
+    }
+    clear()
+    var got: [64]u8
+    loop {
+        let n = sys.heard(&got)
+        if n == 0 { break }
+        say(got[..n])
+    }
+    return sys.ended() == 0
+}
+// The file and the line that a message starts with, like "main.ku:12: ...".
+pub fn place(name: []u8) -> u16 {
+    var k: u16 = 0
+    while k < count && said[k] != ':' && said[k] != ' ' && said[k] != '\n' { k += 1 }
+    if k < 4 || k >= count || said[k] != ':' || said[k - 3] != '.' || k + 1 > name.len { return 0 }
+    for i in 0..k { name[i] = said[i] }
+    name[k] = 0
+    var n: u16 = 0
+    k += 1
+    while k < count && said[k] >= '0' && said[k] <= '9' {
+        n = n * 10 + u16(said[k]) - '0'
+        k += 1
+    }
+    return n
+}
+// ---- the program runs ----
+// The end of what it wrote, for the user screen.
+const KEPT: u16 = 1024
+var kept: [KEPT]u8
+var at: u16
+var full: bool
+fn keep(s: []u8) {
+    for c in s {
+        kept[at] = c
+        at += 1
+        if at == KEPT {
+            at = 0
+            full = true
+        }
+    }
+}
+pub fn screen() {
+    sys.normal()
+    if full { sys.out(kept[at..]) }
+    sys.out(kept[..at])
+    sys.raw()
+}
+pub fn run() {
+    var path: [PATH]u8
+    format(&path, "./{program()}")
+    var words: [PATH]u8
+    var list: [12]Option<*u8>
+    list[0] = Some(&path[0])
+    var n: u16 = 1
+    var inside = false
+    for i in 0..length(&args) {
+        let c = args[i]
+        words[i] = c
+        words[i + 1] = 0
+        if c == ' ' { words[i] = 0 } else if !inside && n < 11 {
+            list[n] = Some(&words[i])
+            n += 1
+        }
+        inside = c != ' '
+    }
+    list[n] = None
+    term.end()
+    at = 0
+    full = false
+    if !sys.run(list[..n + 1]) {
+        term.begin()
+        say("There is no room for another program")
+        return
+    }
+    var got: [64]u8
+    loop {
+        let k = sys.heard(&got)
+        if k == 0 { break }
+        sys.out(got[..k])
+        keep(got[..k])
+    }
+    let b = sys.ended()
+    term.begin()
+    var note: [80]u8
+    clear()
+    say(format(&note, "{program()} ended with {b}"))
+}

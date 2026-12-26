@@ -1,0 +1,198 @@
+// A VT100 of 24 lines and 80 columns, with the characters of code page 437 and the keys of
+// an xterm.
+use sys
+
+pub const ROWS: u8 = 24
+pub const COLS: u8 = 80
+// ---- output ----
+var buf: [200]u8
+var n: u8
+pub fn flush() {
+    if n != 0 { sys.out(buf[..u16(n)]) }
+    n = 0
+}
+pub fn put(c: u8) {
+    buf[n] = c
+    n += 1
+    if n == 200 { flush() }
+}
+pub fn text(s: []u8) { for c in s { put(c) } }
+fn number(k: u8) {
+    if k >= 10 { put(k / 10 + '0') }
+    put(k % 10 + '0')
+}
+// Lines and columns count from 1.
+pub fn go(row: u8, col: u8) {
+    text("\x1b[")
+    number(row)
+    put(';')
+    number(col)
+    put('H')
+}
+var on: bool
+pub fn reverse(yes: bool) {
+    if yes == on { return }
+    on = yes
+    if yes { text("\x1b[7m") } else { text("\x1b[m") }
+}
+pub fn clear() {
+    reverse(false)
+    text("\x1b[H\x1b[2J")
+}
+// The lines from `top` to `end` go up or down by one.
+pub fn scroll(top: u8, end: u8, up: bool) {
+    text("\x1b[")
+    number(top)
+    put(';')
+    number(end)
+    put('r')
+    if up {
+        go(end, 1)
+        text("\x1bD")
+    } else {
+        go(top, 1)
+        text("\x1bM")
+    }
+    text("\x1b[r")
+}
+pub fn times(c: u8, k: u8) { for i in 0..k { put(c) } }
+pub fn begin() {
+    sys.raw()
+    // Writing in the last column goes nowhere else.
+    text("\x1b[?7l\x1b[r")
+    on = true
+    reverse(false)
+}
+pub fn end() {
+    clear()
+    text("\x1b[?7h")
+    flush()
+    sys.normal()
+}
+// ---- frames ----
+pub const ACROSS: u8 = 0xc4
+pub const DOWN: u8 = 0xb3
+// The line above or below a frame, with a title in it.
+pub fn edge(row: u8, col: u8, wide: u8, left: u8, right: u8, title: []u8) {
+    go(row, col)
+    put(left)
+    if title.len == 0 { times(ACROSS, wide - 2) } else {
+        put(ACROSS)
+        put(' ')
+        text(title)
+        put(' ')
+        times(ACROSS, wide - 5 - u8(title.len))
+    }
+    put(right)
+}
+// An empty box.
+pub fn frame(row: u8, col: u8, high: u8, wide: u8, title: []u8) {
+    edge(row, col, wide, 0xda, 0xbf, title)
+    for i in 1..high - 1 {
+        go(row + i, col)
+        put(DOWN)
+        times(' ', wide - 2)
+        put(DOWN)
+    }
+    edge(row + high - 1, col, wide, 0xc0, 0xd9, "")
+}
+// ---- keys ----
+// Characters are themselves. With CTRL and ALT: a letter for ALT is a capital one.
+pub const ESC: u16 = 27
+pub const UP: u16 = 0x101
+pub const DOWN_: u16 = 0x102
+pub const RIGHT: u16 = 0x103
+pub const LEFT: u16 = 0x104
+pub const HOME: u16 = 0x105
+pub const END: u16 = 0x106
+pub const INS: u16 = 0x107
+pub const DEL: u16 = 0x108
+pub const PGUP: u16 = 0x109
+pub const PGDN: u16 = 0x10a
+pub const F0: u16 = 0x110       // F1 is one more
+pub const CTRL: u16 = 0x1000
+pub const ALT: u16 = 0x2000
+pub const CTRL_LEFT: u16 = 0x1104
+pub const CTRL_RIGHT: u16 = 0x1103
+pub const CTRL_HOME: u16 = 0x1105
+pub const CTRL_END: u16 = 0x1106
+pub const CTRL_F9: u16 = 0x1119
+pub const ALT_F5: u16 = 0x2115
+pub const ALT_X: u16 = 0x2058
+const NOTHING: u16 = 0xffff
+var keys: [32]u8
+var from: u8
+var to: u8
+// Whether more was typed already.
+pub fn more() -> bool {
+    if from == to {
+        from = 0
+        to = 0
+    }
+    return from != to
+}
+// One byte; NOTHING when no one comes in time.
+fn byte() -> u16 {
+    if !more() { to = u8(sys.typed(&keys)) }
+    if from == to { return NOTHING }
+    from += 1
+    return u16(keys[from - 1])
+}
+pub fn key() -> u16 {
+    flush()
+    var c = NOTHING
+    while c == NOTHING { c = byte() }
+    if c != ESC { return c }
+    c = byte()
+    if c == NOTHING { return ESC }
+    if c == '[' || c == 'O' {
+        let was = c
+        c = byte()
+        if c == NOTHING { return ALT | was }
+        var a: u8 = 0           // the numbers in it
+        var b: u8 = 0
+        var two = false
+        while c < '@' {
+            if c == ';' {
+                two = true
+                a = b
+                b = 0
+            } else { b = b * 10 + u8(c) - '0' }
+            c = byte()
+            if c == NOTHING { return ESC }
+        }
+        if !two { a = b }
+        var with: u16 = 0
+        if two {
+            // One more than 1 for shift, 2 for alt, 4 for control.
+            if (b - 1) & 2 != 0 { with = ALT }
+            if (b - 1) & 4 != 0 { with |= CTRL }
+        }
+        return named(u8(c), a) | with
+    }
+    if c >= 'a' && c <= 'z' { c -= 32 }
+    return ALT | c
+}
+fn named(last: u8, k: u8) -> u16 {
+    match last {
+        'A' | 'B' | 'C' | 'D' => return UP + u16(last - 'A')
+        'H' => return HOME
+        'F' => return END
+        'P' | 'Q' | 'R' | 'S' => return F0 + 1 + u16(last - 'P')
+        '~' => match k {
+            1 | 7 => return HOME
+            2 => return INS
+            3 => return DEL
+            4 | 8 => return END
+            5 => return PGUP
+            6 => return PGDN
+            // Holes between F5 and F6, and between F10 and F11.
+            11 | 12 | 13 | 14 | 15 => return F0 + u16(k - 10)
+            17 | 18 | 19 | 20 | 21 => return F0 + u16(k - 11)
+            23 | 24 => return F0 + u16(k - 12)
+            _ => {}
+        }
+        _ => {}
+    }
+    return ESC
+}

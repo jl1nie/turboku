@@ -1,0 +1,136 @@
+// Boxes in the middle of the screen, with a question or a word to write.
+use term
+use text
+
+// What is below comes back when the text is drawn again.
+pub var drawn: bool             // over the text
+fn box(high: u8, wide: u8, title: []u8) -> u8 {
+    drawn = true
+    let row = 10 - high / 2
+    term.frame(row, 41 - wide / 2, high, wide, title)
+    return row
+}
+fn length(b: []u8) -> u16 {
+    var n: u16 = 0
+    while n < b.len && b[n] != 0 { n += 1 }
+    return n
+}
+const WIDE: u8 = 60
+// One line of text that ends with 0; false when it is given up. Starts with what is there.
+pub fn line(title: []u8, to: []u8) -> bool {
+    let row = box(3, WIDE, title) + 1
+    return edit(row, to, 0) == 13
+}
+// Edits it in this row, and gives the key that ends it.
+fn edit(row: u8, to: []u8, files: u8) -> u16 {
+    var n = length(to)
+    var fresh = true            // the first character takes the place of the old text
+    let col = 43 - WIDE / 2
+    loop {
+        let from = max(n, u16(WIDE) - 5) + 5 - u16(WIDE)
+        term.go(row, col)
+        term.reverse(fresh && n != 0)
+        term.text(to[from..n])
+        term.reverse(false)
+        term.times(' ', WIDE - 4 - u8(n - from))
+        term.go(row, col + u8(n - from))
+        let k = term.key()
+        match k {
+            13 | 10 | term.ESC => return k
+            term.UP | term.DOWN_ => if files != 0 { return k }
+            8 | 127 => {
+                if fresh { n = 0 } else if n != 0 { n -= 1 }
+                fresh = false
+            }
+            term.LEFT | term.RIGHT | term.END => fresh = false
+            _ => if k >= ' ' && k < 256 {
+                if fresh { n = 0 }
+                fresh = false
+                if n + 1 < to.len {
+                    to[n] = u8(k)
+                    n += 1
+                }
+            }
+        }
+        to[n] = 0
+    }
+}
+// Something to read; any key goes on.
+pub fn say(s: []u8) {
+    let wide = max(u8(min(s.len, 70)) + 4, 24)
+    let row = box(5, wide, "")
+    term.go(row + 1, 43 - wide / 2)
+    term.text(s[..min(s.len, 70)])
+    term.go(row + 3, 36)
+    term.reverse(true)
+    term.text(" Press a key ")
+    term.reverse(false)
+    term.key()
+}
+// 'Y', 'N', or 27.
+pub fn yes(s: []u8, more: []u8) -> u8 {
+    let wide = max(u8(s.len) + 4, 40)
+    let row = box(5, wide, "")
+    term.go(row + 1, 43 - wide / 2)
+    term.text(s)
+    term.go(row + 3, 43 - wide / 2)
+    term.reverse(true)
+    term.text(" Y ")
+    term.reverse(false)
+    term.text("es  ")
+    term.reverse(true)
+    term.text(" N ")
+    term.reverse(false)
+    term.text("o  ")
+    term.text(more)
+    loop {
+        let k = term.key()
+        if k == term.ESC { return 27 }
+        let c = u8(k) & 0xdf
+        if c == 'Y' || c == 'N' || c == 'A' && more.len != 0 { return c }
+    }
+}
+// ---- files ----
+const SHOWN: u8 = 10
+const NAME: u16 = 32
+// The name of a file from the list of a folder, or one that is typed.
+pub fn file(title: []u8, to: []u8, list: fn([]u8) -> u16) -> bool {
+    let names = text.spare()
+    let count = list(names)     // each in NAME bytes
+    let row = box(SHOWN + 5, WIDE, title)
+    var at: u16 = 0
+    var top: u16 = 0
+    var chosen = false
+    loop {
+        if at < top { top = at }
+        if at >= top + u16(SHOWN) { top = at - u16(SHOWN) + 1 }
+        for i in 0..SHOWN {
+            term.go(row + 3 + i, 43 - WIDE / 2)
+            let k = top + u16(i)
+            term.reverse(chosen && k == at)
+            var n: u8 = 0
+            if k < count {
+                let s = names[k * NAME..k * NAME + NAME]
+                n = u8(length(s))
+                term.text(s[..u16(n)])
+            }
+            term.reverse(false)
+            term.times(' ', 32 - n)
+        }
+        if count > u16(SHOWN) {
+            term.go(row + 3, 80 - WIDE / 2)
+            if top != 0 { term.text("more above") } else { term.text("          ") }
+            term.go(row + 2 + SHOWN, 80 - WIDE / 2)
+            if top + u16(SHOWN) < count { term.text("more below") } else { term.text("          ") }
+        }
+        let k = edit(row + 1, to, 1)
+        if k == term.ESC { return false }
+        if k == 13 || k == 10 { return length(to) != 0 }
+        if count == 0 { continue }
+        if !chosen { chosen = true } else if k == term.UP { if at != 0 { at -= 1 } } else if at + 1 < count { at += 1 }
+        let s = names[at * NAME..at * NAME + NAME]
+        let n = min(length(s), to.len - 1)
+        for i in 0..n { to[i] = s[i] }
+        to[n] = 0
+    }
+}
