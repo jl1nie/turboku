@@ -64,7 +64,7 @@ prog() {
 $tools/mkfs -X $img 32 8192
 {
     tree kit kit
-    for p in ku ku0 ku1 ku2 ku3 ku4 ku5 ku6; do echo "cd /kit"; echo "chmod 0755 $p"; done
+    for p in ku ku0 ku1 ku2 ku3 ku4 ku5 ku6 ku7; do echo "cd /kit"; echo "chmod 0755 $p"; done
     prog kit/ku /
     prog tku/build/tku /
     prog hello /
@@ -117,7 +117,7 @@ cd /usr/games/demo
 /usr/games/ku -O2 -L /usr/games/kit -o hello2 hello.ku
 ```
 
-それぞれ `590 bytes` と `510 bytes`。
+それぞれ `590 bytes` と `510 bytes`。`-O2` では `hello2.o` もできる。もう一度同じように打つと、`... functions are as before` と出て、前に訳した結果が使われる。
 
 **4. プロジェクト**
 
@@ -126,7 +126,7 @@ cd /usr/games/src/self/link
 /usr/games/ku -L /usr/games/kit
 ```
 
-`3477 bytes` と出て、`build/ku5` ができる。コンパイラの最後の段を、実機で訳したことになる。
+`3515 bytes` と出て、`build/ku5` ができる。コンパイラの最後の段を、実機で訳したことになる。
 
 **5. TurboKu**
 
