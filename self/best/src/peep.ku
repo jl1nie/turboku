@@ -62,6 +62,7 @@ fn join(l: *ins.Ins) {
 fn ends(i: *ins.Ins) -> bool { return i.op == ins.BR && i.r == 0x20 || i.op == ins.RET || i.op == ins.JMP }
 // From what is needed before the next instruction to what is needed behind this one,
 fn behind(i: *ins.Ins) {
+    if i.op < ins.LABEL { return }
     if ends(i) { empty(&now) }
     if i.op == ins.BR { join(i.s as *ins.Ins) }
     if i.op == ins.JMP {
@@ -72,7 +73,7 @@ fn behind(i: *ins.Ins) {
 // and to that before it.
 fn through(i: *ins.Ins) {
     now.r = now.r & ~ins.defs(i) | ins.uses(i)
-    if let Some(v) = known(i) {
+    if i.mode >= ins.SLOT && let Some(v) = known(i) {
         let b = u8(1) << (u8(v.lo) & 7)
         let at = u8(v.lo) >> 3
         if i.mode == ins.SLOTI || !ins.stores(i) { now.v[at] |= b } else if i.o == 0 && u16(width(i)) == v.size || v.flags & gen.TMP != 0 { now.v[at] &= ~b }

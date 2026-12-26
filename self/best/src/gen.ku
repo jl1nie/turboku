@@ -371,7 +371,7 @@ fn cost_since(i: *ins.Ins) -> u16 {
 // Runs `n` ways to do something and keeps the cheapest that works.
 fn best(site: u8, n: u8, o: u8, a: *tree.Ex, b: *tree.Ex) -> bool {
     let s = hold()
-    let e = hold()
+    let e = mem.keep(sizeof(Snap)) as *Snap
     var first: Option<*ins.Ins> = None
     var have = false
     var cost: u16 = 0

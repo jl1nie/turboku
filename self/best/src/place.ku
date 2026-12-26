@@ -7,7 +7,6 @@ use gen
 use peep
 
 const WORTH: u8 = 2             // more take much longer and gain next to nothing
-struct Choice { v: Option<*tree.Var>, high: u16, low: u16 }
 var body: Option<*tree.St>
 var have: bool
 var high: u16
@@ -16,7 +15,7 @@ var best_u: Option<*tree.Var>
 var best_y: Option<*tree.Var>
 var turn: bool                  // the best one would like them the other way round
 // What was tried: the registers of all variables in one number, and how good it was.
-const TRIES: u8 = 9             // enough for WORTH up to 5
+const TRIES: u8 = 6
 struct Tried { key: u16, high: u16, low: u16 }
 var tried: [TRIES]Tried
 var tries: u8
@@ -119,6 +118,10 @@ fn attempt(u: Option<*tree.Var>, y: Option<*tree.Var>) {
         turn = gen.wish
     }
 }
+fn points(v: Option<*tree.Var>) -> bool {
+    if let Some(p) = v { return p.flags & tree.PTR != 0 }
+    return false
+}
 pub fn function(sym: u16, b: Option<*tree.St>) {
     body = b
     have = false
@@ -135,36 +138,29 @@ pub fn function(sym: u16, b: Option<*tree.St>) {
         }
     }
     none()
-    var c: [WORTH]Choice
+    var c: [WORTH]Option<*tree.Var>
     var n: u8 = 0
     while n < WORTH {
-        c[n].v = most(0)
-        let Some(v) = c[n].v else { break }
+        c[n] = most(0)
+        let Some(v) = c[n] else { break }
         v.reg = 1
         n += 1
     }
-    attempt(None, None)
-    for i in 0..n {
-        attempt(c[i].v, None)
-        c[i].high = peep.high
-        c[i].low = peep.low
-    }
-    if !taken && n > 1 {
-        // The best ones first.
-        for i in 1..n {
-            var j = i
-            let k = c[i]
-            while j != 0 && (k.high < c[j - 1].high || k.high == c[j - 1].high && k.low < c[j - 1].low) {
-                c[j] = c[j - 1]
-                j -= 1
-            }
-            c[j] = k
+    // The likely best first, each build costs as much as the last: a pointer gains for sure,
+    // a number is compared with nothing at all, and only what helps gets a second one.
+    let sure = n != 0 && points(c[0])
+    if !sure { attempt(None, None) }
+    if n != 0 { attempt(c[0], None) }
+    if n > 1 {
+        let one = best_u != None
+        if !one { attempt(c[1], None) }
+        if best_u != None && !taken {
+            attempt(c[0], c[1])
+            if turn { attempt(best_y, best_u) }
         }
-        // Two at a time from the best three.
-        n = min(n, 3)
-        for i in 1..n { for j in 0..i { attempt(c[j].v, c[i].v) } }
-        if turn { attempt(best_y, best_u) }
+        if best_y == None && one { attempt(c[1], None) }
     }
+    if best_y == None { attempt(None, None) }
     if choose(best_u, best_y) { build() } else { mem.high = top }
     peep.write(sym)
 }
