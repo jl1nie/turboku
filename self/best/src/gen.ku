@@ -1800,7 +1800,7 @@ fn store(p: *tree.Ex, e: *tree.Ex) {
     let o = ro
     let any = rany
     forget(None, k, s, o, any, e.w)
-    if (i == ins.STB || i == ins.STD) && pure(p) && !reads(e, k, s, o, any, e.w) {
+    if (i == ins.STB || i == ins.STD) && pure(p) && !reads(p.a, k, s, o, any, e.w) {
         if p.w != e.w { p.w = e.w }
         learn(p)
     }
