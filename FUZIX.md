@@ -98,7 +98,7 @@ $tools/fsck $img
 /usr/games/hello
 ```
 
-`Hello, 6809!` のあとに、`21`、`2`、`42`、`75` が1行ずつ出る。実行ファイルの形と、呼び出しの基本が合っていることが分かる。
+`Hello, 6809!` のあとに、最大公約数、文字の位置、2つの面積（`21`、`2`、`42`、`75`）が、説明つきで1行ずつ出る。実行ファイルの形と、呼び出しの基本が合っていることが分かる。
 
 **2. FUZIXの上で訳す**
 
@@ -108,7 +108,7 @@ cd /usr/games/demo
 ./hello0
 ```
 
-`632 bytes` で始まる1行が出て、`./hello0` は1と同じものを出す。5つのプログラムが順に入れ替わりながら動くので、`execve` とファイルの読み書きを広く確かめられる。
+`743 bytes` で始まる1行が出て、`./hello0` は1と同じものを出す。5つのプログラムが順に入れ替わりながら動くので、`execve` とファイルの読み書きを広く確かめられる。
 
 **3. 最適化の段**
 
@@ -117,7 +117,7 @@ cd /usr/games/demo
 /usr/games/ku -O2 -L /usr/games/kit -o hello2 hello.ku
 ```
 
-それぞれ `590 bytes` と `510 bytes`。`-O2` では `hello2.o` もできる。もう一度同じように打つと、`... functions are as before` と出て、前に訳した結果が使われる。
+それぞれ `705 bytes` と `630 bytes`。`-O2` では `hello2.o` もできる。もう一度同じように打つと、`... functions are as before` と出て、前に訳した結果が使われる。
 
 **4. プロジェクト**
 
@@ -161,7 +161,7 @@ sync
 
 | 出たもの、起きたこと | 考えられること |
 |---|---|
-| `hello` が `exec format error` や `not found` | ディスクに写したときに壊れたか、`chmod` が抜けた。`ls -l` で大きさ（485バイト）と `x` を見る |
+| `hello` が `exec format error` や `not found` | ディスクに写したときに壊れたか、`chmod` が抜けた。`ls -l` で大きさ（607バイト）と `x` を見る |
 | `cannot start the next stage` | `-L` の場所が違うか、`kit` のプログラムに `x` が付いていない |
 | `out of memory by` | カーネルが、メモリを広げるのを断った。出た数字と、どの手順かを控える |
 | `cannot open a file` | 書けない場所。`/usr/games` が読み出しだけでつながっていないか、`mount` で見る |

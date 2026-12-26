@@ -23,18 +23,14 @@ fn area(s: *Shape) -> u16 {
     }
 }
 fn main() {
-    con.puts("Hello, 6809!\n")
-    con.putn(gcd(1071, 462))
-    con.putc('\n')
+    print("Hello, 6809!\n")
+    print("gcd(1071, 462) = {gcd(1071, 462)}\n")
     match find("hello", 5, 'l') {
-        Some(i) => con.putn(i)
-        None => con.puts("none")
+        Some(i) => print("the first l in hello: at {i}\n")
+        None => print("there is no l in hello\n")
     }
-    con.putc('\n')
     var s = Shape.Rect(6, 7)
-    con.putn(area(&s))
-    con.putc('\n')
+    print("area of Rect(6, 7) = {area(&s)}\n")
     s = Circle(5)
-    con.putn(area(&s))
-    con.putc('\n')
+    print("area of Circle(5) = {area(&s)}\n")
 }

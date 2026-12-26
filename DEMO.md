@@ -1,0 +1,181 @@
+# デモ: 6809が、自分のコンパイラを自分で訳す
+
+Tang Nano 20K（[rs6809-fpga](https://github.com/jl1nie/rs6809-fpga)）のFUZIXで、`ku` と TurboKu を使い、最後にコンパイラ自身を訳すまでの筋書き。上から順にやっても、好きな場面だけでもよい。
+
+画面の表示は、同じディスクをエミュレータ `rs6809` で動かし、本物のFUZIXのカーネルの上で確かめたもの。実機のFPGAでは、まだ通していない。
+
+## 用意するもの
+
+- 書き込みの済んだ Tang Nano 20K と、`tn20k-gui`（2026年12月26日の夜より新しいもの。前のものはファンクションキーを送らない）
+- `ku` の入ったFUZIXのディスク `fuzix6809-turboku.img`。作り方は[最後](#ディスクの作り方)に
+
+| ディスクの中 | |
+|---|---|
+| `/usr/bin/ku` `/usr/bin/tku` | コンパイラと、TurboKu |
+| `/usr/lib/ku` | コンパイラの各段（`ku0`〜`ku7`）と、標準ライブラリ |
+| `/usr/src/ku/examples` | 例題 |
+| `/usr/src/ku/tku` | TurboKuのソース |
+| `/usr/src/ku/self` | コンパイラのソース。全部kuで書いてある |
+| `/usr/src/ku/selfhost.sh` | コンパイラを2回訳して比べる |
+
+## 0. 起動
+
+`tn20k-gui` で **Add...** からディスクを選び、**Boot**。`login:` に `root` と打つ。パスワードはない。
+
+## 1. コマンドで訳す
+
+```
+# cd /usr/src/ku/examples
+# ku hello.ku
+743 bytes, memory up to 03E7
+# ./hello
+Hello, 6809!
+gcd(1071, 462) = 21
+the first l in hello: at 2
+area of Rect(6, 7) = 42
+area of Circle(5) = 75
+# ku -O2 hello.ku
+630 bytes, memory up to 0376
+```
+
+**見どころ**: 全部6809の上で起きている。64KBに入らないので、コンパイラは8つのプログラムに分かれ、順に入れ替わって動く。
+
+| 使い方 | |
+|---|---|
+| `ku FILE.ku` | 訳す。プログラムは `.ku` を取った名前になる |
+| `ku` | `ku.toml` のあるフォルダで、プロジェクトを訳す。`build/` にできる |
+| `-O0` `-O1` `-O2` | 訳すのが速い（何も書かないとき）、中間、できるものが速い |
+| `-o NAME` | できるものの名前 |
+
+## 2. TurboKuで直しながら動かす
+
+```
+# tku hello.ku
+```
+
+1. 名前の窓が出る。何かキーを押すと消える。
+2. **F9** で訳す。下の窓に `743 bytes ...` と出る。
+3. **F4** で動かす。何かキーを押すと、編集の画面へ戻る。
+4. 5行目の `return gcd(b, a % b)` を `return gcd(b, true)` に直して **F9**。`hello.ku:5: expected u16, found bool` と出て、カーソルがその行へ飛ぶ。
+5. 元に戻して、もう一度 **F9**。
+6. **Alt+X** で終わる。
+
+| キー | |
+|---|---|
+| F2 / F3 | 保存 / 開く |
+| F9 / F4 | 訳す / 動かす |
+| F8 | 次の間違いへ |
+| F10 か Alt+頭文字 | メニュー |
+| F1 | キーの一覧 |
+
+## 3. TurboKuで、TurboKuを訳す
+
+```
+# cd /usr/src/ku/tku
+# tku
+```
+
+`ku.toml` のあるフォルダなので、プロジェクト全体が相手になる。
+
+1. **F3** で `src/box.ku` を開き、`^Q F` で `an editor` を探す。
+2. その文を、同じ長さまでの好きな文に書きかえる（例: `made on this very machine`）。
+3. **F9**。`31461 bytes ...` と出れば（文によって少し変わる）、`build/tku` ができている。
+4. **Alt+X** で終わり、できたものを動かす。
+
+```
+# build/tku
+```
+
+**見どころ**: 起動の窓に、いま書いた文が出る。エディタが、自分の新しい版を作った。
+
+## 4. 変えたところだけ訳す
+
+```
+# ku -O2
+27438 bytes, memory up to 7BE2
+# ku -O2
+190 of 190 functions are as before
+27438 bytes, memory up to 7BE2
+```
+
+`src/box.ku` の文をもう一度変えてから `ku -O2` とすると、`189 of 190 functions are as before` になる。
+
+**見どころ**: 2回目からは、変わった関数だけを訳す。できるものは、最初から全部訳したときと1バイトも違わない。
+
+## 5. コンパイラが、自分自身を訳す
+
+```
+# cd /usr/src/ku
+# time sh selfhost.sh
+=== 1: made by /usr/lib/ku
+ku0 (self/scan)
+14038 bytes, memory up to 3D5E
+...
+=== 2: made by /usr/src/ku/new1
+...
+=== are they the same?
+ku
+Files are identical
+ku0
+Files are identical
+...
+```
+
+1. ディスクにあるコンパイラが、9つのプログラムを全部訳して `new1` に置く。
+2. **いまできたコンパイラ**が、同じソースをもう一度訳して `new2` に置く。
+3. 2つを比べる。9つとも `Files are identical` と出れば、成功。
+
+**見どころ**: ディスクに初めからあるコンパイラは、PCのRust版が作ったもの。`new2` は、6809の上でできたコンパイラだけで作った。それが `new1` と同じになるので、もうPCは要らない。
+
+新しいコンパイラは、そのまま使える。
+
+```
+# cd examples
+# /usr/src/ku/new2/ku -L /usr/src/ku/new1 -o h2 hello.ku
+# ./h2
+```
+
+`sh selfhost.sh -O2` とすると、最適化した版で同じことをする。
+
+## かかる時間
+
+実機ではまだ測っていない。`time` を付けて動かすと分かる。`user` は計算、`sys` はFUZIXの処理で、`real` との差がほぼディスクの待ち時間になる。
+
+エミュレータで数えた計算の量（FUZIXの処理も含む、100万サイクル）と、ディスクの読み書き（512バイトのセクタ）:
+
+| | サイクル | 読む | 書く |
+|---|---|---|---|
+| `ku hello.ku` | 23 | 420 | 86 |
+| `ku`（`self/link`） | 58 | 669 | 153 |
+| `ku`（`tku`） | 379 | 2,644 | 775 |
+| `ku -O2`（`tku`、初めて） | 1,182 | 3,551 | 1,016 |
+| `sh selfhost.sh` | 5,474 | 39,840 | 10,665 |
+| `sh selfhost.sh -O1` | 7,167 | 44,686 | 11,837 |
+| `sh selfhost.sh -O2` | 12,851 | 52,262 | 13,622 |
+
+急ぐときは、5の代わりに、いちばん小さい段だけを訳す。
+
+```
+# cd /usr/src/ku/self/link
+# time ku
+3515 bytes, memory up to 1412
+```
+
+## 終わり方
+
+```
+# reboot
+```
+
+`CamelForth` が出たら **Stop** を押す。書いたものはディスクに残る。始めからやり直すときは、元のイメージをコピーし直す。
+
+## ディスクの作り方
+
+LinuxかWSLで行う。`ucp` と `fsck` の作り方は [FUZIX.md](FUZIX.md) の1にある。
+
+```
+cargo build --release
+sh demo/disk.sh fuzix6809-system.img ../fuzix6809-source/Standalone fuzix6809-turboku.img
+```
+
+元のイメージは変えない。`ku` とソースで約0.9MBを使い、4.6MBが空いている。

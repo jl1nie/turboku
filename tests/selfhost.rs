@@ -187,8 +187,12 @@ fn whole_kit() -> (Image, BTreeMap<String, Vec<u8>>) {
     let to = std::env::temp_dir().join(format!("ku-kit-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
     ku::kit(&to).unwrap();
     let mut d = BTreeMap::new();
-    for f in ["ku0", "ku1", "ku2", "ku3", "ku4", "ku5", "ku6", "ku7", "parts", "lib/prelude.ku", "lib/con.ku", "lib/os.ku"] {
+    for f in ["ku0", "ku1", "ku2", "ku3", "ku4", "ku5", "ku6", "ku7", "parts"] {
         d.insert(format!("usr/{f}"), std::fs::read(to.join(f)).unwrap());
+    }
+    for f in std::fs::read_dir(to.join("lib")).unwrap() {
+        let f = f.unwrap();
+        d.insert(format!("usr/lib/{}", f.file_name().to_str().unwrap()), std::fs::read(f.path()).unwrap());
     }
     let ku = Image::fuzix(std::fs::read(to.join("ku")).unwrap());
     std::fs::remove_dir_all(&to).unwrap();

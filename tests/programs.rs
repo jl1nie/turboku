@@ -153,7 +153,7 @@ fn hello_on_the_machine() {
     for o in all_options() {
         let i = ku::compile(&read("examples/hello.ku"), &o).unwrap();
         let (t, _) = machine(&i, 1_000_000).unwrap();
-        assert_eq!(String::from_utf8(t).unwrap(), "Hello, 6809!\n21\n2\n42\n75\n");
+        assert_eq!(String::from_utf8(t).unwrap(), "Hello, 6809!\ngcd(1071, 462) = 21\nthe first l in hello: at 2\narea of Rect(6, 7) = 42\narea of Circle(5) = 75\n");
     }
 }
 fn value(src: &str, args: &[u16]) -> u16 {
