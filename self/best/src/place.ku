@@ -14,6 +14,7 @@ var high: u16
 var low: u16
 var best_u: Option<*tree.Var>
 var best_y: Option<*tree.Var>
+var turn: bool                  // the best one would like them the other way round
 // What was tried: the registers of all variables in one number, and how good it was.
 const TRIES: u8 = 9             // enough for WORTH up to 5
 struct Tried { key: u16, high: u16, low: u16 }
@@ -115,6 +116,7 @@ fn attempt(u: Option<*tree.Var>, y: Option<*tree.Var>) {
         low = peep.low
         best_u = u
         best_y = y
+        turn = gen.wish
     }
 }
 pub fn function(sym: u16, b: Option<*tree.St>) {
@@ -161,6 +163,7 @@ pub fn function(sym: u16, b: Option<*tree.St>) {
         // Two at a time from the best three.
         n = min(n, 3)
         for i in 1..n { for j in 0..i { attempt(c[j].v, c[i].v) } }
+        if turn { attempt(best_y, best_u) }
     }
     if choose(best_u, best_y) { build() } else { mem.high = top }
     peep.write(sym)

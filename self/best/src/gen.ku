@@ -20,6 +20,7 @@ struct Facts {
     nx: u8
     a0: bool                    // A is zero
     z: Option<*tree.Ex>         // N and Z tell about this value
+    only: bool                  // no, only Z
 }
 var f: Facts
 var live: bool                  // something comes here
@@ -107,7 +108,12 @@ fn learn(e: *tree.Ex) {
     if !pure(e) { return }
     if e.w == 2 { know_d(e) } else { know_b(e) }
 }
-fn flags(e: *tree.Ex) { if live && pure(e) { f.z = Some(e) } }
+fn flags(e: *tree.Ex) {
+    if live && pure(e) {
+        f.z = Some(e)
+        f.only = false
+    }
+}
 fn told(e: *tree.Ex) -> bool { return is_it(f.z, e) }
 fn is_it(o: Option<*tree.Ex>, e: *tree.Ex) -> bool {
     if let Some(z) = o { return look.same(z, e) }
@@ -144,9 +150,10 @@ fn meet(o: *Facts) {
     }
     f.nx = n
     f.a0 = f.a0 && o.a0
+    f.only = f.only || o.only
     if let Some(z) = f.z && !is_it(o.z, z) { f.z = None }
 }
-fn total() -> u8 { return f.nd + f.nb + f.nx + u8(f.a0) + u8(f.z != None) }
+fn total() -> u8 { return f.nd + f.nb + f.nx + u8(f.a0) + u8(f.z != None) + u8(f.z != None && !f.only) }
 fn uses(e: *tree.Ex, v: *tree.Var) -> bool {
     if e.op == tree.LOCAL { return e as *tree.Var == v }
     if e.op == tree.INT || e.op <= tree.FRAME || e.op == tree.HELP { return false }
@@ -305,6 +312,7 @@ fn copy(to: *Facts, from: *Facts) {
     to.nx = from.nx
     to.a0 = from.a0
     to.z = from.z
+    to.only = from.only
     for i in 0..from.nd { to.d[i] = from.d[i] }
     for i in 0..from.nb { to.b[i] = from.b[i] }
     for i in 0..from.nx {
@@ -313,6 +321,7 @@ fn copy(to: *Facts, from: *Facts) {
     }
 }
 struct Snap { last: *ins.Ins, high: u16, used: u16, f: Facts, live: bool, nz: u8, nv: bool, push: u8, lr: u8, ls: u16 }
+pub var wish: bool              // the variable in U had better be in Y
 var target: Option<*ins.Ins>    // the label that a condition may go to
 fn snap(s: *Snap) {
     s.last = last
@@ -431,7 +440,7 @@ fn pack(l: *ins.Ins) {
     c[0] = f.nd
     c[1] = f.nb
     c[2] = f.nx
-    c[3] = u8(f.a0)
+    c[3] = u8(f.a0) | u8(f.only) << 1
     var p = (c + 4) as *Option<*tree.Ex>
     p.* = f.z
     p = &p[1]
@@ -456,7 +465,8 @@ fn unpack(l: *ins.Ins) -> *Facts {
     o.nd = c[0]
     o.nb = c[1]
     o.nx = c[2]
-    o.a0 = c[3] != 0
+    o.a0 = c[3] & 1 != 0
+    o.only = c[3] & 2 != 0
     var p = (c + 4) as *Option<*tree.Ex>
     o.z = p.*
     p = &p[1]
@@ -1453,14 +1463,20 @@ fn compare(op: u8, a: *tree.Ex, b: *tree.Ex) {
     let zero = b.op == tree.INT && b.val == 0
     let same = op <= tree.NE
     if zero && (same || op >= tree.LTS) {
-        if (same || op <= tree.LTS + 1) && told(a) {
+        if (same || op <= tree.LTS + 1 && !f.only) && told(a) {
             jump0(op)
             return
         }
         let r = reg_of(a)
         if r != 0 && !has_d(a) {
-            if same { ix(ins.LEAX, r, 0) } else if r == ins.U { imm(ins.CMPU, 0) } else { imm(ins.CMPY, 0) }
+            if same {
+                // A step of Y would have told.
+                if r == ins.U && last.op == ins.LEAU && last.r == r { wish = true }
+                ix(ins.LEAX, r, 0)
+            } else if r == ins.U { imm(ins.CMPU, 0) } else { imm(ins.CMPY, 0) }
             if same { know_x(a) }
+            flags(a)
+            f.only = same
             go(op)
             return
         }
@@ -1775,6 +1791,10 @@ fn in_reg(v: *tree.Var, e: *tree.Ex) {
     } else { done = false }
     if done {
         kill_var(v)
+        if last.op != ins.LEAU {
+            flags(me)
+            f.only = last.op == ins.LEAY
+        }
         return
     }
     if has_x(e) || !has_d(e) && (is_elem(e) || e.op == tree.CALL && e.val & tree.RETX != 0 || is_step(e) && (is_elem(e.a) || e.a.op == tree.LOCAL)) {
@@ -2170,6 +2190,7 @@ pub fn build(body: Option<*tree.St>) {
     depth = 0
     used = 0
     target = None
+    wish = false
     tables = None
     head = mem.take(sizeof(ins.Ins)) as *ins.Ins
     head.* = ins.Ins(None, ins.ENTER, ins.NO, 0, 0, 0, 0, w)
