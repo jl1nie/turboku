@@ -1,0 +1,34 @@
+// Shell's sort of 2,000 numbers, five times.
+use con
+const N = 2000
+var a: [2000]u16
+
+fn sort() {
+    var gap: u16 = N / 2
+    while gap != 0 {
+        for i in gap..N {
+            let v = a[i]
+            var j = i
+            while j >= gap && a[j - gap] > v {
+                a[j] = a[j - gap]
+                j -= gap
+            }
+            a[j] = v
+        }
+        gap /= 2
+    }
+}
+fn main() {
+    var r: u16 = 1
+    var sum: u16 = 0
+    for k in 0..5 {
+        for i in 0..N {
+            r = r * 25173 + 13849
+            a[i] = r
+        }
+        sort()
+        for i in 1..N { if a[i - 1] > a[i] { print("wrong\n") } }
+        sum += a[N / 2]
+    }
+    print("the middle: {sum}\n")
+}

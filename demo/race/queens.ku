@@ -1,0 +1,28 @@
+// All ways to put eight queens on a board, five times.
+use con
+var column: [8]bool
+var up: [15]bool
+var down: [15]bool
+var found: u16
+
+fn place(row: u8) {
+    if row == 8 {
+        found += 1
+        return
+    }
+    for c in 0..8 {
+        if !column[c] && !up[row + c] && !down[row + 7 - c] {
+            column[c] = true
+            up[row + c] = true
+            down[row + 7 - c] = true
+            place(row + 1)
+            column[c] = false
+            up[row + c] = false
+            down[row + 7 - c] = false
+        }
+    }
+}
+fn main() {
+    for i in 0..5 { place(0) }
+    print("{found} boards\n")
+}

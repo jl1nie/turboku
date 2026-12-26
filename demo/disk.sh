@@ -1,11 +1,12 @@
 #!/bin/sh
-# disk.sh SYSTEM.img TOOLS OUT.img: FUZIX with ku and TurboKu on its disk.
+# disk.sh SYSTEM.img TOOLS OUT.img [C]: FUZIX with ku and TurboKu on its disk.
 #   SYSTEM.img  fuzix6809-system.img of rs6809-fpga; it is not changed
 #   TOOLS       the folder with ucp and fsck (Standalone of FUZIX's source)
+#   C           what demo/race/c/build.sh made: then the race against C is there too
 # Run it in the folder of turboku after cargo build --release.
 set -eu
-[ $# = 3 ] || { echo "disk.sh SYSTEM.img TOOLS OUT.img" >&2; exit 1; }
-sys=$1 tools=$2 out=$3
+[ $# = 3 ] || [ $# = 4 ] || { echo "disk.sh SYSTEM.img TOOLS OUT.img [C]" >&2; exit 1; }
+sys=$1 tools=$2 out=$3 race=${4:+$(cd "$4" && pwd)}
 [ ! -e "$out" ] || { echo "$out is there already" >&2; exit 1; }
 ku=$PWD/target/release/ku
 w=$(mktemp -d)
@@ -42,6 +43,10 @@ program() {
 	folder tku /usr/src/ku/tku
 	folder examples /usr/src/ku/examples
 	program demo/selfhost.sh /usr/src/ku
+	if [ -n "$race" ]; then
+		folder demo/race /usr/src/ku/race
+		for f in demo/race/c/*.c; do program "$race/$(basename "$f" .c)" /usr/src/ku/race/c; done
+	fi
 	echo "exit"
 } > "$w/list"
 

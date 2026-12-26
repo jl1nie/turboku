@@ -1,0 +1,32 @@
+// Life on 32 by 32 cells without an edge, 40 steps.
+use con
+var cells: [1024]u8
+var next: [1024]u8
+
+fn step() {
+    for y in 0..32 {
+        let row = u16(y) * 32
+        let above = u16((y - 1) & 31) * 32
+        let below = u16((y + 1) & 31) * 32
+        for x in 0..32 {
+            let l = u16((x - 1) & 31)
+            let m = u16(x)
+            let r = u16((x + 1) & 31)
+            let n = cells[above + l] + cells[above + m] + cells[above + r] + cells[row + l] + cells[row + r] +
+                cells[below + l] + cells[below + m] + cells[below + r]
+            next[row + m] = u8(n == 3 || n == 2 && cells[row + m] != 0)
+        }
+    }
+    for i in 0..1024 { cells[i] = next[i] }
+}
+fn main() {
+    var r: u16 = 1
+    for i in 0..1024 {
+        r = r * 25173 + 13849
+        cells[i] = u8(r >> 15)
+    }
+    for i in 0..40 { step() }
+    var n: u16 = 0
+    for i in 0..1024 { n += u16(cells[i]) }
+    print("{n} cells\n")
+}

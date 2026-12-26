@@ -17,6 +17,7 @@ Tang Nano 20K（[rs6809-fpga](https://github.com/jl1nie/rs6809-fpga)）のFUZIX�
 | `/usr/src/ku/tku` | TurboKuのソース |
 | `/usr/src/ku/self` | コンパイラのソース。全部kuで書いてある |
 | `/usr/src/ku/selfhost.sh` | コンパイラを2回訳して比べる |
+| `/usr/src/ku/race` | Cとの競走 |
 
 ## 0. 起動
 
@@ -137,6 +138,37 @@ Files are identical
 
 `sh selfhost.sh -O2` とすると、最適化した版で同じことをする。
 
+## 6. Cと競走する
+
+同じ計算を、kuとCで書いた6組。Cは、FUZIX自身を作るのに使うGCC 4.6.4の `-O2` で、PCの上で訳したもの（GCCは6809の64KBでは動かない）。kuは、**その場で6809が訳す**。
+
+```
+# cd /usr/src/ku/race
+# sh race.sh
+```
+
+6つと、競走させるプログラム（これもku）を訳してから、1組ずつ走らせ、棒で比べる。2つの答えが同じかどうかも見る。
+
+| 秒（1MHzに直したもの） | GCC `-O2` | ku `-O2` | 何倍速いか |
+|---|---|---|---|
+| `sieve` 素数のふるい、10回（BYTE誌のベンチマーク） | 16.2 | **9.6** | 1.7 |
+| `queens` 8クイーンの全部の解、5回 | 6.3 | **4.7** | 1.3 |
+| `life` 32×32のライフゲーム、40世代 | 18.5 | **16.1** | 1.1 |
+| `sort` 2,000個のシェルソート、5回 | 35.2 | **25.4** | 1.4 |
+| `crc` 16KBのCRC-32（32ビットの計算） | 19.2 | **13.8** | 1.4 |
+| `mandel` マンデルブロ集合（固定小数点） | 131.2 | **39.8** | 3.3 |
+
+本物のFUZIXのカーネルをエミュレータで動かし、プログラム自身の時間（`user`）を測った。実機はこの約6倍速い。
+
+GCCを `-O3` にすると、`queens` だけは3.0秒でkuより速い。再帰を何段も埋め込むため。ほかの5つは `-O3` でもkuが速い。
+
+**見どころ**: `mandel` を、目で比べる。同じ絵が、上から出てくる速さが違う。
+
+```
+# time ./c/mandel
+# time ./mandel
+```
+
 ## かかる時間
 
 Tang Nano 20Kで、microSDから動かしたとき。測ったのは「実測」の2つで、ほかは、`tku` を訳したその速さ（計算は毎秒約610万サイクル、FUZIXの処理は約460万サイクル）と、下の表の計算の量から出した見積もり。
@@ -185,5 +217,7 @@ LinuxかWSLで行う。`ucp` と `fsck` の作り方は [FUZIX.md](FUZIX.md) の
 cargo build --release
 sh demo/disk.sh fuzix6809-system.img ../fuzix6809-source/Standalone fuzix6809-turboku.img
 ```
+
+Cとの競走も入れるときは、`rs6809-fpga` の `fuzix6809/build.sh` でFUZIXを作ったあと、`sh demo/race/c/build.sh FUZIXのソース race-c` とし、`disk.sh` の最後に `race-c` を付ける。
 
 元のイメージは変えない。`ku` とソースで約0.9MBを使い、4.6MBが空いている。

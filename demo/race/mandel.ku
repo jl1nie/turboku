@@ -1,0 +1,35 @@
+// The Mandelbrot set in numbers with 12 bits behind the point.
+use con
+const WIDE = 78
+const HIGH = 22
+const MOST = 50
+
+fn mul(a: i16, b: i16) -> i16 { return i16(i32(a) * i32(b) >> 12) }
+fn depth(x: i16, y: i16) -> u8 {
+    var a: i16 = 0
+    var b: i16 = 0
+    for n in 0..MOST {
+        if a <= -8192 || a >= 8192 || b <= -8192 || b >= 8192 { return n }
+        let aa = mul(a, a)
+        let bb = mul(b, b)
+        if aa + bb > 16384 { return n }
+        b = mul(a, b) * 2 + y
+        a = aa - bb + x
+    }
+    return MOST
+}
+fn main() {
+    var line: [79]u8
+    line[WIDE] = '\n'
+    for row in 0..HIGH {
+        for c in 0..WIDE {
+            let n = depth(i16(c) * 160 - 9000, i16(row) * 400 - 4200)
+            line[c] = shade(n)
+        }
+        con.write(&line)
+    }
+}
+fn shade(n: u8) -> u8 {
+    if n == MOST { return ' ' }
+    return " .:-=+*#%@"[min(n, 9)]
+}

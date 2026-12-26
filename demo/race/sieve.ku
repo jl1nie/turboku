@@ -1,0 +1,26 @@
+// The sieve of BYTE magazine, 1981: the odd primes up to 16383, ten times.
+use con
+const SIZE = 8190
+var flags: [8191]bool
+
+fn sieve() -> u16 {
+    var count: u16 = 0
+    for i in 0..SIZE + 1 { flags[i] = true }
+    for i in 0..SIZE + 1 {
+        if flags[i] {
+            let prime = i + i + 3
+            var k = i + prime
+            while k <= SIZE {
+                flags[k] = false
+                k += prime
+            }
+            count += 1
+        }
+    }
+    return count
+}
+fn main() {
+    var n: u16 = 0
+    for i in 0..10 { n = sieve() }
+    print("{n} primes\n")
+}

@@ -1,0 +1,85 @@
+// The same six programs from GCC and from ku, one after the other. What counts is the
+// time of the processor in the program itself, as FUZIX has it, without the time of the system.
+use con
+use os
+use proc
+
+const TIMES: u16 = 42
+const LONG = 46             // the bar of C
+let names: [6][]u8 = ["sieve", "queens", "life", "sort", "crc", "mandel"]
+struct Clock { mine: u32, system: u32, below: u32, below_system: u32, now: u32 }
+
+fn used() -> u32 {
+    var c: Clock
+    os.sys(TIMES, (&c) as u16, 0, 0)
+    return c.below
+}
+// How long it takes, in ticks of 1/50 s; what it writes goes to `said`.
+fn run(folder: []u8, name: []u8, said: &mut u32) -> Option<u32> {
+    var path: [32]u8
+    let s = format(&path, "{folder}{name}")
+    path[s.len] = 0
+    var list: [2]Option<*u8>
+    list[0] = Some(&path[0])
+    list[1] = None
+    let from = used()
+    let Ok(c) = proc.listen(&list) else { return None }
+    var buf: [128]u8
+    var sum: u32 = 0
+    loop {
+        let n = proc.read(&c, &buf)
+        if n == 0 { break }
+        for b in buf[..n] { sum = sum * 31 + u32(b) }
+    }
+    said = sum
+    let e = proc.wait(c)
+    if e.code != 0 || e.signal != 0 { return None }
+    return Some(used() - from)
+}
+fn bar(c: u8, n: u32) {
+    var line: [64]u8
+    let k = u16(min(n, 60))
+    for i in 0..k { line[i] = c }
+    con.write(line[..k])
+}
+fn seconds(t: u32) {
+    let tenths = (t + 2) / 5
+    print(" {tenths / 10}.{tenths % 10} s")
+}
+fn main() -> u8 {
+    print("\nThe same program, from GCC 4.6.4 -O2 and from ku -O2\n\n")
+    var all_c: u32 = 0
+    var all_ku: u32 = 0
+    for name in names {
+        print("{name}\n  C  ")
+        var a: u32 = 0
+        var b: u32 = 0
+        let Some(c) = run("c/", name, &a) else {
+            print("does not run\n")
+            return 1
+        }
+        bar(0xb0, LONG)
+        seconds(c)
+        print("\n  ku ")
+        let Some(k) = run("./", name, &b) else {
+            print("does not run\n")
+            return 1
+        }
+        bar(0xdb, (k * LONG + c / 2) / max(c, 1))
+        seconds(k)
+        let times = (c * 10 + k / 2) / max(k, 1)
+        print("   {times / 10}.{times % 10} times as fast\n")
+        if a != b {
+            print("  They do not say the same!\n")
+            return 1
+        }
+        all_c += c
+        all_ku += k
+    }
+    print("\nall six: C")
+    seconds(all_c)
+    print(", ku")
+    seconds(all_ku)
+    print("\n")
+    return 0
+}
