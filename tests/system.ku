@@ -1,0 +1,92 @@
+// Files, folders and other programs by their names in the library.
+use os
+use proc
+use str
+
+fn say(what: []u8, r: Result<u16, u8>) {
+    match r {
+        Ok(_) => print("{what}: ok\n")
+        Err(e) => print("{what}: {os.why(e)}\n")
+    }
+}
+fn put(name: []u8, s: []u8) {
+    let Ok(f) = os.create(name) else { return }
+    os.write(&f, s)
+    os.close(f)
+}
+fn show(name: []u8) {
+    var b: [40]u8
+    let Ok(f) = os.open(name) else {
+        print("{name} is not there\n")
+        return
+    }
+    if let Ok(n) = os.read(&f, &b) { print("{name}: {b[..n]}\n") }
+    os.close(f)
+}
+fn files() {
+    say("folder", os.make_folder("d"))
+    put("d/one", "hello, world")
+    match os.update("d/one") {
+        Ok(f) => {
+            os.seek(&f, 7)
+            os.write(&f, "there")
+            os.close(f)
+        }
+        Err(_) => print("?\n")
+    }
+    show("d/one")
+    say("rename", os.rename("d/one", "d/two"))
+    say("again", os.rename("d/one", "d/three"))
+    show("d/one")
+    show("d/two")
+    put("d/three", "3")
+    let a = os.is_there("d/two")
+    let b = os.is_there("d/four")
+    let c = os.is_folder("d")
+    let file = os.is_folder("d/two")
+    print("{a} {b} {c} {file}\n")
+    let Ok(d) = os.open("d") else { return }
+    var name: [os.NAME]u8
+    while let Some(s) = os.entry(&d, &name) { print("[{s}]") }
+    print("\n")
+    os.close(d)
+    say("remove", os.remove("d/two"))
+    say("remove", os.remove("d/two"))
+}
+fn others(me: *u8) {
+    var list: [3]Option<*u8>
+    list[0] = Some(me)
+    list[1] = Some("child")
+    list[2] = None
+    let Ok(c) = proc.listen(&list) else { return }
+    var b: [10]u8
+    var n: u16 = 0
+    loop {
+        let k = proc.read(&c, &b)
+        if k == 0 { break }
+        n += k
+    }
+    let e = proc.wait(c)
+    print("{n} bytes, {e.code} {e.signal}\n")
+    let Ok(d) = proc.start(&list) else { return }
+    let g = proc.wait(d)
+    print("{g.code}\n")
+    list[0] = Some("nothing")
+    let Ok(h) = proc.listen(&list) else { return }
+    let k = proc.read(&h, &b)
+    print("{b[..k]} {proc.wait(h).code}\n")
+}
+fn main(args: []*u8) -> u8 {
+    if args.len == 2 {
+        print("the child says this\n")
+        return 5
+    }
+    files()
+    let first = proc.id()
+    others(args[0])
+    print("{first == proc.id()}\n")
+    let m = os.memory(1000)
+    for x in &m { x.* = 7 }
+    print("{m.len > 30000}\n")
+    return 0
+}

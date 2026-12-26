@@ -11,12 +11,18 @@ pub extern fn sys(call: u16, a: u16, b: u16, c: u16) -> Result<u16, u8>
 
 pub own struct File { fd: u8 }
 
+// A name for the system, which wants a 0 at the end.
+struct Path { text: [128]u8 }
+fn path(p: &mut Path, name: []u8) -> bool {
+    if name.len >= 128 { return false }
+    for i in 0..name.len { p.text[i] = name[i] }
+    p.text[name.len] = 0
+    return true
+}
 fn start(name: []u8, how: u16) -> Result<File, u8> {
-    var path: [128]u8           // FUZIX wants a 0 at the end
-    if name.len >= 128 { return Err(TOO_LONG) }
-    for i in 0..name.len { path[i] = name[i] }
-    path[name.len] = 0
-    match sys(1, (&path) as u16, how, 0x1b6) {
+    var p: Path
+    if !path(&p, name) { return Err(TOO_LONG) }
+    match sys(1, (&p) as u16, how, 0x1b6) {
         Ok(fd) => return Ok(File(u8(fd)))
         Err(e) => return Err(e)
     }
@@ -24,6 +30,8 @@ fn start(name: []u8, how: u16) -> Result<File, u8> {
 pub fn open(name: []u8) -> Result<File, u8> { return start(name, 0) }
 // Empty, whether it was there or not.
 pub fn create(name: []u8) -> Result<File, u8> { return start(name, 0x501) }
+// To write into what is there: see seek.
+pub fn update(name: []u8) -> Result<File, u8> { return start(name, 1) }
 // To write behind what is there.
 pub fn append(name: []u8) -> Result<File, u8> { return start(name, 0x105) }
 // What every program starts with. Closing these does nothing.
@@ -51,11 +59,68 @@ pub fn close(f: File) {
     if fd > 2 { sys(2, u16(fd), 0, 0) }
 }
 pub fn remove(name: []u8) -> Result<u16, u8> {
-    var path: [128]u8
-    if name.len >= 128 { return Err(TOO_LONG) }
-    for i in 0..name.len { path[i] = name[i] }
-    path[name.len] = 0
-    return sys(6, (&path) as u16, 0, 0)
+    var p: Path
+    if !path(&p, name) { return Err(TOO_LONG) }
+    return sys(6, (&p) as u16, 0, 0)
+}
+// What was called `to` before is gone.
+pub fn rename(from: []u8, to: []u8) -> Result<u16, u8> {
+    var p: Path
+    var q: Path
+    if !path(&p, from) || !path(&q, to) { return Err(TOO_LONG) }
+    return sys(3, (&p) as u16, (&q) as u16, 0)
+}
+// ---- folders ----
+pub fn make_folder(name: []u8) -> Result<u16, u8> {
+    var p: Path
+    if !path(&p, name) { return Err(TOO_LONG) }
+    return sys(51, (&p) as u16, 0x1ff, 0)
+}
+// A file or a folder.
+pub fn is_there(name: []u8) -> bool {
+    match open(name) {
+        Ok(f) => {
+            close(f)
+            return true
+        }
+        Err(_) => return false
+    }
+}
+pub fn is_folder(name: []u8) -> bool {
+    var b: [128]u8
+    if name.len > 125 { return false }
+    for i in 0..name.len { b[i] = name[i] }
+    b[name.len] = '/'
+    b[name.len + 1] = '.'
+    return is_there(b[..name.len + 2])
+}
+// The next name in a folder that was opened like a file; "." and ".." are there too. It is
+// put into `to`, and what is left of that is 0.
+pub const NAME: u16 = 32
+pub fn entry(d: &File, to: &mut [NAME]u8) -> Option<[]u8> {
+    loop {
+        let Ok(k) = read(&d, &to) else { return None }
+        if k < NAME { return None }
+        // The number of the file is before it, 0 when it was removed.
+        if to[0] | to[1] == 0 { continue }
+        var n: u16 = 0
+        while n < NAME - 2 && to[n + 2] != 0 {
+            to[n] = to[n + 2]
+            n += 1
+        }
+        for i in n..NAME { to[i] = 0 }
+        if n != 0 { return Some(to[..n]) }
+    }
+}
+// ---- memory ----
+// All that is free, but for a stack of `keep` bytes. Only once.
+pub fn memory(keep: u16) -> []u8 {
+    var here: u8 = 0
+    let Ok(from) = sys(31, 0, 0, 0) else { return "" }
+    let end = (&here) as u16 - keep
+    if end <= from { return "" }
+    match sys(30, end, 0, 0) { Ok(_) => {}, Err(_) => return "" }
+    return (from as *u8)[0..end - from]
 }
 // Ends the program here. From main, returning the number is enough.
 pub fn exit(code: u8) -> ! {

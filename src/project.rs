@@ -61,6 +61,9 @@ pub const TARGETS: &[Target] = &[Target {
     files: &[
         ("con", include_str!("../targets/fuzix/con.ku")),
         ("os", include_str!("../targets/fuzix/os.ku")),
+        ("proc", include_str!("../targets/fuzix/proc.ku")),
+        ("tty", include_str!("../targets/fuzix/tty.ku")),
+        ("term", include_str!("../targets/fuzix/term.ku")),
         ("os.s", include_str!("../targets/fuzix/os.s")),
     ],
 }];

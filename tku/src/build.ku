@@ -1,6 +1,7 @@
 // The compiler, and the programs that it makes.
 use os
-use sys
+use proc
+use tty
 use term
 use text
 use view
@@ -91,16 +92,16 @@ fn learn() -> bool {
     var list: [6]Option<*u8>
     list[0] = Some("-p")
     known = 0
-    if !start_ku(&list, 1) { return false }
+    let Ok(c) = start_ku(&list, 1) else { return false }
     while known < where.len {
-        let n = sys.heard(where[known..])
+        let n = proc.read(&c, where[known..])
         if n == 0 { break }
         known += n
     }
-    return sys.ended() == 0
+    return proc.wait(c).code == 0
 }
 // Runs ku with these, the folder of the compiler and the source.
-fn start_ku(list: []Option<*u8>, from: u16) -> bool {
+fn start_ku(list: []Option<*u8>, from: u16) -> Result<proc.Child, u8> {
     var ku: [PATH]u8
     format(&ku, "{home}/ku")
     var file: [PATH]u8
@@ -116,7 +117,7 @@ fn start_ku(list: []Option<*u8>, from: u16) -> bool {
     all[n + 1] = Some(home)
     all[n + 2] = Some(&file[0])
     all[n + 3] = None
-    return sys.run(all[..n + 4])
+    return proc.listen(all[..n + 4])
 }
 // Line k of what is known.
 fn line(k: u8) -> []u8 {
@@ -141,14 +142,14 @@ pub fn found(name: []u8) -> bool {
             if f.len + n + 2 > PATH { continue }
             var s = format(&path, "{f}/{name[..n]}")
             if str.eq(f, ".") { s = s[2..] }
-            if files.is_there(s) {
+            if os.is_there(s) {
                 for i in 0..s.len { name[i] = s[i] }
                 name[s.len] = 0
                 return true
             }
         }
     }
-    return files.is_there(name[..n])
+    return os.is_there(name[..n])
 }
 // The program: build/NAME of a project, otherwise the name of the source without .ku, in
 // the folder that this runs in.
@@ -181,7 +182,7 @@ pub fn compile() -> bool {
         list[2] = Some(&out[0])
         n = 3
     }
-    if !start_ku(&list, n) {
+    let Ok(c) = start_ku(&list, n) else {
         clear()
         say("There is no room for another program")
         return false
@@ -189,11 +190,12 @@ pub fn compile() -> bool {
     clear()
     var got: [64]u8
     loop {
-        let n = sys.heard(&got)
+        let n = proc.read(&c, &got)
         if n == 0 { break }
         say(got[..n])
     }
-    let ok = sys.ended() == 0 && !sys.stopped
+    let end = proc.wait(c)
+    let ok = end.code == 0 && end.signal == 0
     var file: [PATH]u8
     while place(many, &file) != 0 { many += 1 }
     if many != 0 || ok && project { learn() }
@@ -232,10 +234,10 @@ fn keep(s: []u8) {
     }
 }
 pub fn screen() {
-    sys.normal()
-    if full { sys.out(kept[at..]) }
-    sys.out(kept[..at])
-    sys.raw()
+    tty.normal()
+    if full { tty.out(kept[at..]) }
+    tty.out(kept[..at])
+    tty.raw()
 }
 pub fn run() {
     var path: [PATH]u8
@@ -259,21 +261,21 @@ pub fn run() {
     term.end()
     at = 0
     full = false
-    if !sys.run(list[..n + 1]) {
+    let Ok(c) = proc.listen(list[..n + 1]) else {
         term.begin()
         say("There is no room for another program")
         return
     }
     var got: [64]u8
     loop {
-        let k = sys.heard(&got)
+        let k = proc.read(&c, &got)
         if k == 0 { break }
-        sys.out(got[..k])
+        tty.out(got[..k])
         keep(got[..k])
     }
-    let b = sys.ended()
+    let end = proc.wait(c)
     term.begin()
     var note: [80]u8
     clear()
-    if sys.stopped { say(format(&note, "{program()} was stopped")) } else { say(format(&note, "{program()} ended with {b}")) }
+    if end.signal != 0 { say(format(&note, "{program()} was stopped")) } else { say(format(&note, "{program()} ended with {end.code}")) }
 }

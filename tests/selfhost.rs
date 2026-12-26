@@ -615,6 +615,20 @@ fn the_form_of_main() {
 fn a_file_that_is_not_there() {
     assert_eq!(with(&compiler().0, &[("a", "use nothing\nfn main() { }\n")], 0).err().unwrap(), "'nothing' is not in any of the folders\n")
 }
+/// Files, folders and other programs, with both compilers.
+#[test]
+fn the_system_by_name() {
+    let src = std::fs::read_to_string(home().join("tests/system.ku")).unwrap();
+    let want = "folder: ok\nd/one: hello, there\nrename: ok\nagain: no such file\nd/one is not there\nd/two: hello, there\ntrue false true false\n[.][..][three][two]\nremove: ok\nremove: no such file\n\
+20 bytes, 5 0\nthe child says this\n5\ncannot sta 127\ntrue\ntrue\n";
+    let mut all: Vec<_> = [Options::default(), small()].iter().map(|o| ku::compile_for(&src, o, project::target("fuzix").unwrap()).unwrap()).collect();
+    all.extend((0..3).map(|l| with(&compiler().0, &[("system", &src)], l).unwrap()));
+    for (k, i) in all.iter().enumerate() {
+        let mut w = World::new(Disk::Memory([("t".to_string(), i.code.clone())].into()), b"");
+        let e = w.run(i, None, &["t"], 60_000_000).unwrap_or_else(|e| panic!("{k}: {e}"));
+        assert_eq!((e.b, String::from_utf8_lossy(&e.said).into_owned()), (0, want.to_string()), "{k}")
+    }
+}
 #[test]
 fn tuples() {
     same("tuples", &std::fs::read_to_string(home().join("tests/tuples.ku")).unwrap(), &["x"])

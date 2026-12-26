@@ -1,6 +1,6 @@
 // A VT100 of 24 lines and 80 columns, with the characters of code page 437 and the keys of
 // an xterm.
-use sys
+use tty
 
 pub const ROWS: u8 = 24
 pub const COLS: u8 = 80
@@ -8,7 +8,7 @@ pub const COLS: u8 = 80
 var buf: [200]u8
 var n: u8
 pub fn flush() {
-    if n != 0 { sys.out(buf[..u16(n)]) }
+    if n != 0 { tty.out(buf[..u16(n)]) }
     n = 0
 }
 pub fn put(c: u8) {
@@ -57,7 +57,7 @@ pub fn scroll(top: u8, end: u8, up: bool) {
 }
 pub fn times(c: u8, k: u8) { for i in 0..k { put(c) } }
 pub fn begin() {
-    sys.raw()
+    tty.raw()
     // Writing in the last column goes nowhere else.
     text("\x1b[?7l\x1b[r")
     on = true
@@ -67,7 +67,7 @@ pub fn end() {
     clear()
     text("\x1b[?7h")
     flush()
-    sys.normal()
+    tty.normal()
 }
 // ---- frames ----
 pub const ACROSS: u8 = 0xc4
@@ -133,7 +133,7 @@ pub fn more() -> bool {
 }
 // One byte; NOTHING when no one comes in time.
 fn byte() -> u16 {
-    if !more() { to = u8(sys.typed(&keys)) }
+    if !more() { to = u8(tty.typed(&keys)) }
     if from == to { return NOTHING }
     from += 1
     return u16(keys[from - 1])
@@ -142,7 +142,7 @@ pub fn key() -> u16 {
     flush()
     var c = NOTHING
     while c == NOTHING { c = byte() }
-    if c == 127 && sys.erase() == 8 { return DEL }
+    if c == 127 && tty.erase() == 8 { return DEL }
     if c != ESC { return c }
     c = byte()
     if c == NOTHING { return ESC }

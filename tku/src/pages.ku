@@ -4,6 +4,7 @@
 use os
 use text
 use files
+use proc
 
 const STEP: u16 = 8192          // what goes at once
 const NEAR: u16 = 3000          // so much is around the cursor: more than a screen
@@ -17,9 +18,7 @@ var there: bool                 // they are on the disk
 pub var trouble: bool           // it could not be written
 
 fn temp(which: []u8, to: []u8) -> []u8 {
-    var me: u16 = 0
-    if let Ok(n) = os.sys(18, 0, 0, 0) { me = n }
-    return format(to, "tku{me}.{which}")
+    return format(to, "tku{proc.id()}.{which}")
 }
 pub fn more() -> bool { return rest || below != 0 }
 // Whether some of the text is not in memory.
@@ -101,18 +100,15 @@ fn put(which: []u8, at: u32, s: []u8, more: []u8) -> bool {
         there = true
     }
     // Into what is there.
-    let Ok(f) = os.sys(1, (&name[0]) as u16, 1, 0) else { return false }
-    var place: [2]u16
-    place[0] = u16(at >> 16)
-    place[1] = u16(at)
+    let Ok(f) = os.update(name) else { return false }
     var ok = false
-    if let Ok(_) = os.sys(9, f, (&place) as u16, 0) { ok = raw(f, s) && raw(f, more) }
-    os.sys(2, f, 0, 0)
+    if let Ok(_) = os.seek(&f, at) { ok = all(&f, s) && all(&f, more) }
+    os.close(f)
     return ok
 }
-fn raw(f: u16, s: []u8) -> bool {
+fn all(f: &os.File, s: []u8) -> bool {
     if s.len == 0 { return true }
-    if let Ok(n) = os.sys(8, f, (&s[0]) as u16, s.len) { return n == s.len }
+    if let Ok(n) = os.write(&f, s) { return n == s.len }
     return false
 }
 fn get(name: []u8, at: u32, to: []u8) -> u16 {
@@ -268,9 +264,7 @@ pub fn save(name: []u8) -> Result<u16, Error> {
         ok = n != 0
     }
     os.close(f)
-    var to: [100]u8
-    let t = format(&to, "{name}")
-    if ok { match os.sys(3, (&s[0]) as u16, (&t[0]) as u16, 0) { Ok(_) => {}, Err(_) => ok = false } }
+    if ok { match os.rename(s, name) { Ok(_) => {}, Err(_) => ok = false } }
     if !ok {
         os.remove(s)
         return Err(Error("The disk is full"))

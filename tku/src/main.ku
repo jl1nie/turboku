@@ -5,7 +5,8 @@
 // FOLDER has the compiler and its parts, as `ku kit` puts them together.
 use os
 use str
-use sys
+use proc
+use tty
 use term
 use text
 use view
@@ -527,7 +528,7 @@ fn mistake_before() {
 fn run() {
     if !compile() { return }
     build.run()
-    sys.out("\r\nPress a key for TurboKu")
+    tty.out("\r\nPress a key for TurboKu")
     term.key()
     redraw()
 }
@@ -774,14 +775,15 @@ fn main(args: []*u8) -> u8 {
         } else { file = Some(args[i]) }
         i += 1
     }
-    if !sys.start() {
+    if !tty.start() {
         print("tku needs a terminal\n")
         return 1
     }
-    text.start(sys.memory(1500))
+    proc.stops(false)           // control-C ends the program that runs, not this one
+    text.start(os.memory(1500))
     menu.redraw = redraw
     options.load()
-    build.project = files.is_there("ku.toml")
+    build.project = os.is_there("ku.toml")
     term.begin()
     term.clear()
     view.reset()

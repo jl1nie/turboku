@@ -1,0 +1,38 @@
+// The terminal: keys as they are typed, without echo and without waiting for a line.
+use os
+
+const IOCTL: u16 = 29
+const GET: u16 = 1
+const SET: u16 = 3
+// Flags of input, output, the line and the control characters, as FUZIX has them.
+struct Mode { iflag: u16, oflag: u16, cflag: u16, lflag: u16, c: [12]u8 }
+var first: Mode
+var ours: Mode
+// Looks at how it is set. False when there is no terminal.
+pub fn start() -> bool {
+    match os.sys(IOCTL, 0, GET, (&first) as u16) { Ok(_) => {}, Err(_) => return false }
+    ours = first
+    ours.iflag = 0              // nothing is changed, and ^S and ^Q are keys
+    ours.oflag = 0
+    ours.lflag = 0              // no echo, no lines, no signals
+    ours.c[0] = 0               // a read gives what is there
+    ours.c[1] = 1               // after a tenth of a second at most
+    return true
+}
+// The character that Backspace sends, as the system knows it.
+pub fn erase() -> u8 { return first.c[2] }
+// Key by key, and as it was.
+pub fn raw() { os.sys(IOCTL, 0, SET, (&ours) as u16) }
+pub fn normal() { os.sys(IOCTL, 0, SET, (&first) as u16) }
+// What was typed; nothing when the time is over.
+pub fn typed(to: []u8) -> u16 {
+    if let Ok(n) = os.sys(7, 0, (&to[0]) as u16, to.len) { return n }
+    return 0
+}
+pub fn out(s: []u8) {
+    var rest = s
+    while rest.len != 0 {
+        let Ok(n) = os.sys(8, 1, (&rest[0]) as u16, rest.len) else { return }
+        rest = rest[n..]
+    }
+}

@@ -3,21 +3,12 @@ use os
 use str
 use mem
 
-pub const NAME: u16 = 32
+pub const NAME: u16 = os.NAME
 // The end of a name in a list. Folders end with a slash.
 pub fn length(b: []u8) -> u16 {
     var n: u16 = 0
     while n < b.len && b[n] != 0 { n += 1 }
     return n
-}
-pub fn is_there(name: []u8) -> bool {
-    match os.open(name) {
-        Ok(f) => {
-            os.close(f)
-            return true
-        }
-        Err(_) => return false
-    }
 }
 // The part of a path up to its last slash.
 pub fn folder(path: []u8) -> u16 {
@@ -37,8 +28,7 @@ pub fn shorten(path: []u8, len: u16) -> u16 {
 }
 fn is_folder(path: []u8, one: []u8) -> bool {
     var b: [80]u8
-    if path.len + one.len + 3 > b.len { return false }
-    return is_there(format(&b, "{path}{one}/."))
+    return path.len + one.len < b.len && os.is_folder(format(&b, "{path}{one}"))
 }
 fn before(a: []u8, b: []u8) -> bool {
     // Folders come first.
@@ -57,18 +47,12 @@ pub fn list(path: []u8, to: []u8) -> u16 {
     let Ok(d) = os.open(at) else { return 0 }
     var one: [NAME]u8
     while (n + 1) * NAME <= to.len {
-        let Ok(k) = os.read(&d, &one) else { break }
-        if k < NAME { break }
-        for i in 0..NAME - 2 { one[i] = one[i + 2] }
-        one[NAME - 2] = 0
-        let l = length(&one)
-        if l == 0 { continue }
-        let s = one[..l]
+        let Some(s) = os.entry(&d, &one) else { break }
+        let l = s.len
         let up = str.eq(s, "..")
         var dot: u16 = l
         while dot != 0 && one[dot - 1] != '.' { dot -= 1 }
         if up || dot == 0 && is_folder(path, s) { one[l] = '/' } else if dot == 0 || !str.eq(one[dot..l], "ku") && !str.eq(one[dot..l], "toml") { continue }
-        for i in length(&one)..NAME { one[i] = 0 }
         // To its place.
         var i = n
         while i != 0 && before(&one, to[(i - 1) * NAME..i * NAME]) {
