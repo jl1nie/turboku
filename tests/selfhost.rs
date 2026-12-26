@@ -21,6 +21,8 @@ mod collections;
 mod chains;
 #[path = "common/options.rs"]
 mod options;
+#[path = "common/lives.rs"]
+mod lives;
 
 fn home() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -711,6 +713,36 @@ fn what_a_test_leaves() {
 #[test]
 fn arrays_beside_each_other() {
     same("beside", &std::fs::read_to_string(home().join("tests/beside.ku")).unwrap(), &["x"])
+}
+/// Variables that live in one branch of a loop share registers with others; long sums. The
+/// compiler written in Rust says what comes out.
+#[test]
+fn random_lives() {
+    random("KU_LIVES", 90, |k| {
+        let src = lives::program(k);
+        // Numbers alone may be more than their type can hold.
+        let i = match ku::compile_for(&src, &Options { search: false, ..small() }, project::target("fuzix").unwrap()) {
+            Ok(i) => i,
+            Err(e) if e.msg.contains("does not fit") => return None,
+            Err(e) => panic!("seed {k}: {e}\n{src}"),
+        };
+        run(&i, &["x"]).ok().map(|r| (src, r.1))
+    })
+}
+/// The programs that race against C, as the machine itself compiles them, and a sum of more
+/// terms than would fit on the stack one inside the other.
+#[test]
+fn the_race() {
+    std::thread::scope(|s| {
+        for n in ["sieve", "queens", "life", "sort", "crc", "mandel"] {
+            s.spawn(move || same(n, &std::fs::read_to_string(home().join(format!("demo/race/{n}.ku"))).unwrap(), &["x"]));
+        }
+        s.spawn(|| {
+            let sum = |t: &str| (0..40).map(|k| format!("{t}[(i + {k}) & 7]")).collect::<Vec<_>>().join([" + ", " - "][t.len() - 1]);
+            let src = format!("use con\nvar b: [8]u8\nvar ww: [8]u16\nfn main() {{\n for i in u16(0)..8 {{\n  b[i] = u8(i * 77 + 5)\n  ww[i] = i * 7919 + 3\n }}\n for i in u16(0)..8 {{\n  con.putn(u16({}))\n  con.putn({})\n }}\n}}\n", sum("b"), sum("ww"));
+            same("sums", &src, &["x"])
+        });
+    });
 }
 /// Bits turned round, comparisons by the high byte, loops that begin at once: each program
 /// answers with 0 when all is right.

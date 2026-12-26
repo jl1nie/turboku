@@ -23,7 +23,8 @@ var last: u16                   // of the code that is there now
 var top: u16                    // and where its memory begins
 var fixed: Option<*tree.Var>    // comes in Y and stays there
 
-fn fits(v: *tree.Var) -> bool { return v.reg == 0 && v.w == 2 && v.uses > 0 && v.flags & (tree.TAKEN | tree.BLOCK | tree.BYTES) == 0 }
+var out: Option<*tree.Var>      // is no good in a register: only the others with it were
+fn fits(v: *tree.Var) -> bool { return Some(v) != out && v.reg == 0 && v.w == 2 && v.uses > 0 && v.flags & (tree.TAKEN | tree.BLOCK | tree.BYTES) == 0 }
 fn none() {
     var rest = load.vars
     while let Some(v) = rest {
@@ -122,11 +123,33 @@ fn points(v: Option<*tree.Var>) -> bool {
     if let Some(p) = v { return p.flags & tree.PTR != 0 }
     return false
 }
+var c: [WORTH]Option<*tree.Var>
+var n: u8
+fn likely() {
+    none()
+    n = 0
+    while n < WORTH {
+        c[n] = most(0)
+        let Some(v) = c[n] else { break }
+        v.reg = 1
+        n += 1
+    }
+}
+// Whether another one is in U too.
+fn shared(u: Option<*tree.Var>) -> bool {
+    var rest = load.vars
+    while let Some(v) = rest {
+        if v.reg == ins.U && rest != u { return true }
+        rest = v.next
+    }
+    return false
+}
 pub fn function(sym: u16, b: Option<*tree.St>) {
     body = b
     have = false
     tries = 0
     fixed = None
+    out = None
     // With outer variables Y is not free.
     let taken = load.ret & 16 != 0 || load.makes_env
     if load.ret & 16 != 0 && !load.makes_env {
@@ -137,20 +160,28 @@ pub fn function(sym: u16, b: Option<*tree.St>) {
             rest = p.next
         }
     }
-    none()
-    var c: [WORTH]Option<*tree.Var>
-    var n: u8 = 0
-    while n < WORTH {
-        c[n] = most(0)
-        let Some(v) = c[n] else { break }
-        v.reg = 1
-        n += 1
-    }
+    likely()
     // The likely best first, each build costs as much as the last: a pointer gains for sure,
     // a number is compared with nothing at all, and only what helps gets a second one.
     let sure = n != 0 && points(c[0])
-    if !sure { attempt(None, None) }
+    var alone: Option<*tree.Var> = None
+    if !sure {
+        choose(c[0], None)
+        if n != 0 && shared(c[0]) {
+            // Is it that one, or is it those that share its register? First they alone.
+            out = c[0]
+            likely()
+            attempt(c[0], None)
+            alone = c[0]
+            out = None
+            likely()
+        } else { attempt(None, None) }
+    }
     if n != 0 { attempt(c[0], None) }
+    if alone != None && best_u == alone {
+        out = c[0]
+        likely()
+    }
     if n > 1 {
         let one = best_u != None
         if !one { attempt(c[1], None) }

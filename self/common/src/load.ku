@@ -75,8 +75,9 @@ pub var ret: u8                 // bytes of the result, 8: in X, 16: with outer 
 pub var makes_env: bool         // calls something that wants a place of outer variables
 var table: **tree.Var = say.NOWHERE as **tree.Var
 var pos: u16                    // number of the statement
-var span: Option<*tree.Span>    // the innermost loop
-var fresh: bool                 // directly in the body of that loop
+var span: Option<*tree.Span>    // the innermost loop, or branch with something of its own
+var fresh: bool                 // directly in the body of that loop, or of a branch in it
+var mine: bool                  // and the span is that of this block
 var weight: u16
 
 fn use_of(n: u16, set: bool) -> *tree.Var {
@@ -84,7 +85,15 @@ fn use_of(n: u16, set: bool) -> *tree.Var {
     let p = pos + u16(set)
     if v.uses < 50000 { v.uses += weight }
     if v.first != 0 { inner(v) } else if span == None { v.first = p } else if set && fresh {
-        // Set anew in each turn.
+        // Set anew in each turn; in a branch it lasts no longer than that, unless it is seen
+        // elsewhere too.
+        if !mine {
+            let l = mem.take(sizeof(tree.Span)) as *tree.Span
+            l.up = span
+            l.first = 0
+            span = Some(l)
+            mine = true
+        }
         v.home = span
         v.first = p
     } else { v.first = outer(v) }
@@ -94,17 +103,20 @@ fn use_of(n: u16, set: bool) -> *tree.Var {
 // Seen before: in a loop inside of its home it lasts until the end of that.
 fn inner(v: *tree.Var) {
     if span == v.home { return }
+    var loop_: Option<*tree.Span> = None
     var s = span
-    while let Some(p) = s && p.up != v.home { s = p.up }
+    while let Some(p) = s && s != v.home {
+        if p.first != 0 { loop_ = s }
+        s = p.up
+    }
     if s == None && let Some(h) = v.home {
-        // Used behind its loop: it is needed all through.
+        // Used behind its loop or branch: it is needed all through.
         let all = outermost(h)
         v.first = min(v.first, all.first)
         v.home = None
         v.until = Some(all)
-        if let Some(p) = span { s = Some(outermost(p)) }
     }
-    if s != None { v.until = s }
+    if loop_ != None { v.until = loop_ }
 }
 fn outermost(l: *tree.Span) -> *tree.Span {
     var s = l
@@ -161,7 +173,15 @@ pub fn ex() -> *tree.Ex {
         _ => {}
     }
     let a = ex()
-    if tree.binary(op) { return tree.node(op, w, 0, a, ex()) }
+    if tree.binary(op) {
+        let b = ex()
+        // Behind an instruction a variable is best in memory: that is no reason for a register.
+        if b.op == tree.LOCAL {
+            let v = b as *tree.Var
+            v.uses -= min(weight, v.uses)
+        }
+        return tree.node(op, w, 0, a, b)
+    }
     return tree.one(op, w, 0, a)
 }
 // The address of something in memory, as a LOAD of `w` bytes.
@@ -193,7 +213,10 @@ fn items(n: u16) -> Option<*tree.Item> {
 }
 pub fn block(inside: bool) -> Option<*tree.St> {
     let was = fresh
-    if !inside { fresh = false }
+    let had = mine
+    let out = span
+    mine = inside
+    fresh = inside || span != None
     var first: Option<*tree.St> = None
     var to = &first
     loop {
@@ -204,6 +227,8 @@ pub fn block(inside: bool) -> Option<*tree.St> {
         to = &s.next
     }
     fresh = was
+    mine = had
+    span = out
     return first
 }
 fn stmt(o: u8) -> *tree.St {

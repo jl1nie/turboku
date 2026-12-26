@@ -74,8 +74,8 @@ pub const BLOCK: u8 = 16        // an array or a struct
 pub const RANGE: u8 = 32        // from lo to hi in a loop
 pub const NAMED: u8 = 64
 pub const BYTES: u8 = 128       // its bytes are used one by one: no register
-// A loop: the numbers of its first and last statement.
-pub struct Span { up: Option<*Span>, first: u16, last: u16, depth: u8, body: *u8 }
+// A loop: the numbers of its first and last statement. Or a branch in one: `first` is 0.
+pub struct Span { up: Option<*Span>, first: u16, last: u16 }
 
 // What a, b and c are depends on op; where a part may be missing or is a list of statements,
 // the statement is looked at as one of the structs behind it.

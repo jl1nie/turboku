@@ -864,6 +864,10 @@ fn cond(x: *tree.Ex, l: *out.Label, when: bool) {
             held = None
         } else if r != 0 && soft(c) {
             if r == U { with(0x1183, c) } else { with(0x108c, c) }
+        } else if r != 0 && c.op == tree.ADDR {
+            // A pointer and where it ends.
+            if r == U { code(0x1183) } else { code(0x108c) }
+            out.to_sym(c.a as u16, c.val)
         } else if c.op == tree.INT && c.val == 0 && (op <= tree.NE || op == tree.LTS || op == tree.LTS + 1) {
             val(a)
             if !flags { if n == 1 { b(0x5d) } else {
