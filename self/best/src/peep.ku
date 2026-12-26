@@ -53,6 +53,8 @@ fn known(i: *ins.Ins) -> Option<*tree.Var> {
 }
 fn wanted(v: *tree.Var) -> bool { return (now.v[u8(v.lo) >> 3] >> (u8(v.lo) & 7)) & 1 != 0 }
 fn join(l: *ins.Ins) {
+    // Asked for before the walk came to it: a jump back.
+    if l.push == 0 { l.push = 1 }
     let o = l.s as *Need
     now.r |= o.r
     for i in 0..BITS { now.v[i] |= o.v[i] }
@@ -77,7 +79,13 @@ fn through(i: *ins.Ins) {
     }
 }
 fn liveness() {
-    for k in 0..n { if list[k].op == ins.LABEL { empty(list[k].s as *Need) } }
+    for k in 0..n {
+        let i = list[k]
+        if i.op == ins.LABEL {
+            empty(i.s as *Need)
+            i.push = 0
+        }
+    }
     var again = true
     while again {
         again = false
@@ -92,8 +100,10 @@ fn liveness() {
                 for j in 0..BITS { if o.v[j] != now.v[j] { differ = true } }
                 if differ {
                     o.* = now
-                    again = true
+                    // Only a jump back has seen what was here before.
+                    if i.push == 1 { again = true }
                 }
+                if i.push == 0 { i.push = 2 }
             } else {
                 behind(i)
                 through(i)
@@ -159,8 +169,8 @@ fn can(i: *ins.Ins, r: u8) -> bool {
     return m & r == 0
 }
 // `op ,r ... lear n,r` becomes `op ,r+`, and `lear -n,r ... op ,r` becomes `op ,-r`.
+// What the labels need is known: `dead` came last and found nothing.
 fn steps() -> bool {
-    liveness()
     var hit = false
     empty(&now)
     var j = n

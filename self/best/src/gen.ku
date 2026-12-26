@@ -287,13 +287,26 @@ fn wrote(i: *ins.Ins, m: u8) -> bool {
     }
     return false
 }
+// Only the entries that count: a snapshot is taken very often.
+fn copy(to: *Facts, from: *Facts) {
+    to.nd = from.nd
+    to.nb = from.nb
+    to.nx = from.nx
+    to.a0 = from.a0
+    for i in 0..from.nd { to.d[i] = from.d[i] }
+    for i in 0..from.nb { to.b[i] = from.b[i] }
+    for i in 0..from.nx {
+        to.x[i] = from.x[i]
+        to.xo[i] = from.xo[i]
+    }
+}
 struct Snap { last: *ins.Ins, high: u16, used: u16, f: Facts, live: bool, nz: u8, nv: bool, push: u8, lr: u8, ls: u16 }
 var target: Option<*ins.Ins>    // the label that a condition may go to
 fn snap(s: *Snap) {
     s.last = last
     s.high = mem.high
     s.used = used
-    s.f = f
+    copy(&s.f, &f)
     s.live = live
     s.nz = nz
     s.nv = nv
@@ -307,7 +320,7 @@ fn back(s: *Snap) {
     last = s.last
     last.next = None
     used = s.used
-    f = s.f
+    copy(&f, &s.f)
     live = s.live
     nz = s.nz
     nv = s.nv
