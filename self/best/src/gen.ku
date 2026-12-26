@@ -229,7 +229,9 @@ fn forget(v: Option<*tree.Var>, k: u8, s: u16, o: u16, any: bool, z: u8) {
     f.nx = n
     if let Some(e) = f.z && gone(e, v, k, s, o, any, z) { f.z = None }
 }
+var older: u16                  // instead: what is about trees below that, made since then
 fn gone(e: *tree.Ex, v: Option<*tree.Var>, k: u8, s: u16, o: u16, any: bool, z: u8) -> bool {
+    if older != 0 { return older > e as u16 }
     if let Some(x) = v { return uses(e, x) }
     return reads(e, k, s, o, any, z)
 }
@@ -2035,8 +2037,12 @@ fn turns(s: *tree.Loop, over: Option<*ins.Ins>, first: bool) {
     let was = w
     let outer = loops
     let old_tables = tables
+    // What the test at the end has read is still there when the turn begins.
+    var fresh_ = false
+    if first && let Some(e) = s.top { fresh_ = look.has_load(e) }
+    var ahead: Option<*tree.Ex> = None
     var cuts: u8 = 0
-    for pass in 0..4 {
+    for pass in 0..5 {
         back(at)
         mem.high = at.high
         tables = old_tables
@@ -2044,7 +2050,10 @@ fn turns(s: *tree.Loop, over: Option<*ins.Ins>, first: bool) {
         let next = fresh()
         let out = fresh()
         let test = fresh()
-        if first { branch(0x20, test) }
+        if first {
+            if let Some(v) = ahead { compare(tree.NE, v, simp.int(v.w, 0)) }
+            branch(0x20, test)
+        }
         f = start.f
         live = true
         last.next = Some(top)
@@ -2057,7 +2066,14 @@ fn turns(s: *tree.Loop, over: Option<*ins.Ins>, first: bool) {
         loops = outer
         place(next)
         block(s.step)
-        if first { place(test) }
+        if first {
+            // The flags may tell already what is asked first: then they must at the start too.
+            var v: Option<*tree.Ex> = None
+            if pass == 0 && live && let Some(e) = s.top { v = counter(e) }
+            place(test)
+            if let Some(x) = v && !told(x) { ahead = v }
+            if fresh_ { forget(None, 0, 0, 0, true, 0) }
+        }
         // The label itself is behind us: what comes back to it is looked at below.
         if let Some(e) = s.bottom { cond(e, true, top) } else if let Some(e) = s.top { cond(e, true, top) } else { branch(0x20, top) }
         w = was
@@ -2071,6 +2087,16 @@ fn turns(s: *tree.Loop, over: Option<*ins.Ins>, first: bool) {
             snap(at)
             forget(None, 0, 0, 0, true, 0)
             start.f = f
+            continue
+        }
+        if pass == 0 && again && (fresh_ || ahead != None) {
+            if fresh_ {
+                f = unpack(top).*
+                older = mem.at(at.high) as u16
+                forget(None, 0, 0, 0, true, 0)
+                older = 0
+                start.f = f
+            }
             continue
         }
         place(out)
@@ -2094,6 +2120,12 @@ fn turns(s: *tree.Loop, over: Option<*ins.Ins>, first: bool) {
         start.f = f
     }
     mem.low -= sizeof(Snap) * 2
+}
+// The variable that `while v != 0 && ...` begins with, when the flags tell about it.
+fn counter(e: *tree.Ex) -> Option<*tree.Ex> {
+    if e.op == tree.LAND { return counter(e.a) }
+    if e.op != tree.NE || e.a.op != tree.LOCAL || e.b.op != tree.INT || e.b.val != 0 || !told(e.a) { return None }
+    return Some(e.a)
 }
 // The variable that a turn begins with loading, though what jumps back has it in D or B.
 fn early(top: *ins.Ins) -> Option<*tree.Ex> {

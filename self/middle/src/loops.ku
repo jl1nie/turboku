@@ -136,6 +136,7 @@ fn walk_all(b: Option<*tree.St>) -> Option<*tree.St> {
             p.body = walk_all(p.body)
             if s.k > 2 || s.k == 0 {
                 list = r
+                if let Some(c) = p.top { to_zero(c, p) }
                 while walking < MOST && walk(p) {}
                 count(p)
                 still(p)
@@ -207,6 +208,21 @@ fn steps(l: Option<*tree.St>, v: *tree.Var) -> bool {
 fn above_zero(e: *tree.Ex, v: *tree.Var) -> bool {
     if e.op == tree.LAND { return above_zero(e.a, v) || above_zero(e.b, v) }
     return (e.op == tree.NE || e.op == tree.GTS) && e.a as *tree.Var == v && e.b.op == tree.INT && e.b.val == 0
+}
+// `while v > 0` where v starts at 0 or above and only goes down by 1: until it is 0.
+fn to_zero(e: *tree.Ex, s: *tree.Loop) {
+    if e.op == tree.LAND {
+        to_zero(e.a, s)
+        to_zero(e.b, s)
+        return
+    }
+    if e.op != tree.GTS || e.a.op != tree.LOCAL || !above_zero(e, e.a as *tree.Var) { return }
+    let v = e.a as *tree.Var
+    writes = 0
+    down = true
+    if v.flags & tree.TAKEN != 0 || !steps(s.body, v) || !steps(s.step, v) || writes != 1 || !down || !direct(s.body, v) && !direct(s.step, v) { return }
+    let Some(b) = opt.before(list, s as *tree.St, v) else { return }
+    if b.op == tree.ZEXT || b.op == tree.INT && b.val < 0x8000 && v.w == 2 { e.op = tree.NE }
 }
 fn follows(s: *tree.Loop, v: *tree.Var, w: u8) -> bool {
     writes = 0

@@ -466,6 +466,10 @@ fn copies() {
 }
 /// The compiler compiles itself; what comes out does so too, and nothing changes any more.
 #[test]
+fn what_a_test_leaves() {
+    same("again", &std::fs::read_to_string(home().join("tests/again.ku")).unwrap(), &["x"])
+}
+#[test]
 fn arrays_beside_each_other() {
     same("beside", &std::fs::read_to_string(home().join("tests/beside.ku")).unwrap(), &["x"])
 }
@@ -485,7 +489,9 @@ fn rotations_and_bounds() {
 fn waiting() {
     let byte = "var flag: u8\nfn wait(x: u8) {\n flag = x\n while flag == 0 { }\n}\nfn main() {\n wait(1)\n wait(2)\n wait(3)\n}\n";
     let word = "var flag: u16\nvar out: u16\nfn wait(x: u16) {\n var n: u16 = 0\n flag = x\n while flag == 0 { n += 1 }\n out = n\n}\nfn main() {\n wait(1)\n wait(2)\n wait(3)\n}\n";
-    for (src, load) in [(byte, &[0xf6][..]), (word, &[0xfc, 0xbe, 0xfe])] {
+    // The turn uses what the test has read: the test must read it again all the same.
+    let inside = "var flag: u8\nvar out: u8\nfn wait(x: u8) {\n flag = x\n while flag == 0 { out = flag }\n}\nfn main() {\n wait(1)\n wait(2)\n wait(3)\n}\n";
+    for (src, load) in [(byte, &[0xf6][..]), (word, &[0xfc, 0xbe, 0xfe]), (inside, &[0xf6, 0x7d])] {
         // A jump back, with the variable read from its address in between.
         let reads = |i: &Image| {
             let c = &i.code;
