@@ -86,8 +86,12 @@ fn put(s: *u8, n: u8) {
 }
 // Opens NAME.ku in one of the folders.
 var some: bool
-pub fn open(f: u8) {
+fn close() {
     if some { os.sys(2, fd, 0, 0) }
+    some = false
+}
+pub fn open(f: u8) {
+    close()
     some = true
     file = f
     line = 1
@@ -127,6 +131,7 @@ fn none(f: u8, t: *u8) -> ! {
 // A file may be in one of the folders only, but for the last one: that has those which come
 // with ku, and others go before them.
 pub fn alone(f: u8) {
+    close()
     var n: u8 = 0
     for d in dirs[..dirs.len - 1] {
         if there(d, f) {

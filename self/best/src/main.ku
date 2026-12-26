@@ -10,21 +10,27 @@ use obj
 use gen
 use place
 
-fn data(sym: u16) {
+// What is there already: a variable with a value, or (`old`) the code of a function that ku7
+// has found in what was made the last time.
+fn data(sym: u16, old: bool) {
     obj.begin(sym)
     loop {
         let n = load.byte()
-        if n == 0 { break }
-        if n == 255 { obj.to_sym(load.num(), 0) } else {
-            for i in 0..n { obj.byte(load.byte()) }
-        }
+        if n == 0 { return }
+        if n == 255 || old && n == 254 {
+            var s = obj.symbols
+            if n == 255 { s = load.num() } else {
+                let p = load.text()
+                s += u16(obj.find(p, u8(load.size)))
+            }
+            var more: u16 = 0
+            if old && n == 255 { more = load.word() }
+            obj.to_sym(s, more)
+        } else { for i in 0..n { obj.byte(load.byte()) } }
     }
 }
 fn main(args: []*u8) -> u8 {
-    if args.len < 3 {
-        con.puts("ku4 IN OUT\n")
-        return 1
-    }
+    if args.len < 3 { say.bad("ku4 IN OUT") }
     mem.start(0xda80)
     gen.start()
     load.open(args[1])
@@ -52,18 +58,20 @@ fn main(args: []*u8) -> u8 {
             'G' => obj.space(sym, load.word())
             'D' => {
                 load.word()
-                data(sym)
+                data(sym, false)
             }
             'X' => {
                 obj.part_is(sym, name, load.size)
                 load.byte()
                 for i in 0..load.num() { load.byte() }
             }
-            'F' => {
+            'F' | 'O' => {
                 if load.size == 4 && name[0] == 'm' && name[1] == 'a' && name[2] == 'i' && name[3] == 'n' { main = sym }
-                let body = load.function()
+                if k == 'O' {
+                    load.ret = load.byte()
+                    data(sym, true)
+                } else { place.function(sym, load.function()) }
                 if main == sym { gives = load.ret & 7 != 0 }
-                place.function(sym, body)
             }
             _ => say.bad("the file between the stages is damaged")
         }

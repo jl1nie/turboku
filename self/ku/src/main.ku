@@ -20,6 +20,12 @@ fn add(s: *u8) {
     list[k] = Some(s)
     k += 1
 }
+fn three(stage: *u8, a: *u8, b: *u8) {
+    add("--")
+    add(stage)
+    add(a)
+    add(b)
+}
 fn help() -> ! {
     con.puts("ku [-O0 | -O1 | -O2] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]\nku -p [PROJECT]\n")
     os.exit(1)
@@ -27,6 +33,13 @@ fn help() -> ! {
 fn tell(s: *u8) {
     con.puts(s)
     con.putc('\n')
+}
+// FUZIX takes no more than this, with a 0 behind each.
+const MOST: u16 = 494
+fn fits() -> bool {
+    var n = k
+    for i in 0..k { if let Some(s) = list[i] { n += paths.length(s) } }
+    return n <= MOST
 }
 fn main(args: []*u8) -> u8 {
     var level: u8 = 0
@@ -80,43 +93,33 @@ fn main(args: []*u8) -> u8 {
         tell(lib)
         return 0
     }
-    let tokens = paths.two(out, ".j")
+    // All stages, what they get, and `--` before each. How the short names are meant is in
+    // next.ku.
     add("--")
     add(paths.two(home, "/ku0"))
-    add(tokens)
+    add(paths.two(out, ".j"))
     add(name)
     for j in 0..project.count { add(paths.join(project.folder(j), inside)) }
     add(lib)
-    let first = paths.two(out, ".k")
-    add("--")
-    add(paths.two(home, "/ku1"))
-    add(tokens)
-    add(first)
-    let low = paths.two(out, ".k1")
-    add("--")
-    add(paths.two(home, "/ku6"))
-    add(first)
-    add(low)
-    var tree = low
+    three("*ku1", "*.j", "*.k")
+    three("*ku6", "*.k", "*.k1")
+    var tree = "*.k1"
     if level != 0 {
-        let better = paths.two(out, ".k2")
-        add("--")
-        add(paths.two(home, "/ku3"))
-        add(tree)
-        add(better)
-        tree = better
+        three("*ku3", tree, "*.k2")
+        tree = "*.k2"
     }
-    add("--")
-    if level == 2 { add(paths.two(home, "/ku4")) } else { add(paths.two(home, "/ku2")) }
-    add(tree)
-    add(out)
-    add("--")
-    add(paths.two(home, "/ku5"))
-    add(out)
-    add(paths.two(home, "/parts"))
-    add(tokens)
-    add(first)
-    add(low)
-    if tree != low { add(tree) }
+    // What was made of the same functions the last time is in OUT.o.
+    if level == 2 {
+        three("*ku7", tree, "-r")
+        three("*ku4", tree, "*")
+        three("*ku7", tree, "-w")
+    } else { three("*ku2", tree, "*") }
+    three("*ku5", "*", paths.two(home, "/parts"))
+    add("-")
+    // The stages have room for 80 letters.
+    if !fits() || paths.length(out) > 76 {
+        con.puts("the names of the folders are too long; go to the folder of the project first\n")
+        return 1
+    }
     next.go(((&list[0]) as **u8)[0..k], 0)
 }

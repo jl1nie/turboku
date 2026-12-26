@@ -7,13 +7,14 @@ use say
 pub const CODE: u8 = 0
 pub const REFS: u8 = 1
 pub const SYMS: u8 = 2
-struct File { fd: u16, n: u8, buf: [128]u8 }
+const ROOM: u8 = 96
+struct File { fd: u16, n: u8, buf: [ROOM]u8 }
 var files: [3]File
 pub fn send(k: u8, x: u8) {
     let f = &files[k]
     f.buf[f.n] = x
     f.n += 1
-    if f.n == 128 { flush(k) }
+    if f.n == ROOM { flush(k) }
 }
 pub fn word_to(k: u8, x: u16) {
     send(k, u8(x >> 8))

@@ -35,6 +35,7 @@ fn texts() -> std::collections::HashMap<String, std::rc::Rc<str>> {
 /// From source files to the file between the stages, and from there to a program.
 /// The middle one makes programs level and may be left out.
 struct Stages {
+    keep: Image,
     scan: Image,
     front: Image,
     low: Image,
@@ -59,7 +60,7 @@ fn compiler() -> &'static (Stages, BTreeMap<String, Vec<u8>>) {
             }
         }
         d.insert("lib/parts".into(), ku::parts::file(&texts().into_iter().collect::<Vec<_>>()));
-        (Stages { scan: stage("scan"), front: stage("front"), low: stage("low"), middle: stage("middle"), back: stage("back"), best: stage("best"), link: stage("link") }, d)
+        (Stages { scan: stage("scan"), front: stage("front"), low: stage("low"), middle: stage("middle"), back: stage("back"), best: stage("best"), link: stage("link"), keep: stage("keep") }, d)
     })
 }
 fn step(i: &Image, d: BTreeMap<String, Vec<u8>>, args: &[&str]) -> Result<BTreeMap<String, Vec<u8>>, String> {
@@ -186,7 +187,7 @@ fn whole_kit() -> (Image, BTreeMap<String, Vec<u8>>) {
     let to = std::env::temp_dir().join(format!("ku-kit-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
     ku::kit(&to).unwrap();
     let mut d = BTreeMap::new();
-    for f in ["ku0", "ku1", "ku2", "ku3", "ku4", "ku5", "ku6", "parts", "lib/prelude.ku", "lib/con.ku", "lib/os.ku"] {
+    for f in ["ku0", "ku1", "ku2", "ku3", "ku4", "ku5", "ku6", "ku7", "parts", "lib/prelude.ku", "lib/con.ku", "lib/os.ku"] {
         d.insert(format!("usr/{f}"), std::fs::read(to.join(f)).unwrap());
     }
     let ku = Image::fuzix(std::fs::read(to.join("ku")).unwrap());
@@ -239,6 +240,145 @@ fn a_project_as_one_command() {
     assert_eq!(twice("w/deep/src/part.ku").unwrap_err(), "'part' is in more than one of the folders\n");
     assert!(twice("usr/lib/part.ku").is_ok());
     assert!(twice("w/deep/src/other.ku").is_ok());
+    // Folders with long names: the system takes only so many bytes of arguments.
+    for (n, works) in [(10, true), (50, true), (61, false), (200, false)] {
+        let long = "x".repeat(n);
+        let far: BTreeMap<_, _> = d.iter().map(|(k, v)| (if k.starts_with("w/") { format!("{long}/{k}") } else { k.clone() }, v.clone())).collect();
+        let r = step(&ku, far, &["ku", "-O2", "-L", "usr", &format!("{long}/w/app")]);
+        if works {
+            let r = r.unwrap();
+            assert!(r.contains_key(&format!("{long}/w/app/build/app")) && r.contains_key(&format!("{long}/w/app/build/app.o")), "{n}");
+            assert_eq!(r.len(), d.len() + 2)
+        } else { assert!(r.err().is_some_and(|e| e.contains("too long")), "{n}") }
+    }
+    // More files than can be open at once.
+    let mut many = d.clone();
+    let mut all = String::new();
+    for i in 0..24 {
+        many.insert(format!("w/app/src/f{i}.ku"), format!("pub fn a() -> u16 {{ return {i} }}\n").into());
+        all += &format!("use f{i}\n")
+    }
+    many.insert("w/app/src/main.ku".into(), format!("{all}{main}").into());
+    assert_eq!(step(&ku, many, &["ku", "-L", "usr", "w/app"]).map(|d| d.contains_key("w/app/build/app")), Ok(true));
+}
+/// What was made of a function is used again as long as it stays the same: the program is
+/// always the one that comes out when nothing is there from before.
+#[test]
+fn functions_from_before() {
+    let (ku, d) = whole_kit();
+    let build = |mut d: BTreeMap<String, Vec<u8>>, src: &str| {
+        d.insert("m.ku".into(), src.into());
+        let mut w = World::new(Disk::Memory(d), b"");
+        let e = w.run(&ku, None, &["ku", "-O2", "-L", "usr", "m.ku"], 8_000_000_000).unwrap();
+        let said = String::from_utf8_lossy(&e.said).into_owned();
+        let Disk::Memory(d) = w.disk else { unreachable!() };
+        // How many of them: none when nothing is said.
+        let used = said.split_once(" of ").map_or(0, |x| x.0.parse::<u32>().unwrap());
+        if e.b == 0 { Ok((d, used)) } else { Err(said) }
+    };
+    let first = "use con
+var a: [10]u16
+var b: [20]u8
+let names: [3]*u8 = [\"x\", \"y\", \"x\"]
+fn small(x: u16) -> u16 { return x + 3 }
+fn uses(x: u16) -> u16 { return small(x) * x / 7 }
+fn text(k: u8) -> *u8 { match k { 0 => return \"zero\", 1 => return \"x\", 2 => return \"two\", 3 => return \"zero\", 4 => return \"four\", 5 => return \"five\", 6 => return \"six\", _ => return names[k % 3] } }
+fn long(x: u32) -> u32 { return x * 70000 + u32(a[1]) }
+fn fill() { for i in 0..10 { a[i] = i * 3
+ b[i] = 1 } }
+fn main() {
+    fill()
+    con.putn(uses(a[4]))
+    for k in 0..9 { con.puts(text(k)) }
+    con.puthex(u16(long(9) >> 8))
+    more()
+    more()
+}
+fn more() {
+    fill()
+    con.putn(uses(3) + uses(a[2]))
+    con.puts(text(2))
+    con.puts(text(5))
+    con.puthex(u16(long(u32(a[3])) >> 4))
+}
+";
+    let (one, n) = build(d.clone(), first).unwrap();
+    assert_eq!(n, 0);
+    let (two, all) = build(one.clone(), first).unwrap();
+    assert!(all > 5 && one == two, "{all} {}", one == two);
+    // What is changed, and how many functions that touches: a small one is a part of others.
+    for (from, to, touched) in [
+        ("return x + 3", "return x + 4", 1..=2),
+        ("x * 70000", "x * 70001", 1..=2),
+        ("var a:", "var c: [3]u8\nvar a:", 0..=0),
+        ("var b: [20]u8", "var b: [21]u8", 0..=0),
+        ("fn small", "fn other(x: u16) -> u16 { return x * 5 }\nfn small", 0..=0),
+        ("con.putn(uses(a[4]))", "con.putn(uses(a[5]))", 1..=1),
+        ("\"four\"", "\"vier\"", 0..=1),
+        ("\"x\", \"y\", \"x\"", "\"y\", \"x\", \"x\"", 0..=1),
+        ("fn fill()", "fn full()", 0..=0),
+        ("a[i] = i * 3", "a[i] = i * 5", 1..=2),
+    ] {
+        assert_eq!(first.matches(from).count(), 1, "{from}");
+        let mut src = first.replace(from, to);
+        if to == "fn full()" {
+            src = src.replace("    fill()", "    full()")
+        }
+        let (x, n) = build(two.clone(), &src).unwrap();
+        let (y, _) = build(d.clone(), &src).unwrap();
+        assert!(x == y, "{to}");
+        if to != "fn full()" { assert!(touched.contains(&(all.saturating_sub(n))), "{to}: {n} of {all}") }
+        // And back.
+        assert!(build(x, first).unwrap().0 == two, "{to}")
+    }
+    // Another ku4, a file that is not complete, one of something else, and a mistake between.
+    let mut other = two.clone();
+    let k4 = other.get_mut("usr/ku4").unwrap();
+    let at = k4.windows(10).position(|w| w == b"last stage").unwrap();
+    k4[at] = b'L';
+    let (x, n) = build(other, first).unwrap();
+    assert!(n == 0 && x["m"] == two["m"] && x["m.o"] != two["m.o"]);
+    let o = two["m.o"].clone();
+    for k in [0, 1, 5, 12, 13, 14, o.len() / 2, o.len() - 30, o.len() - 1] {
+        let mut d = two.clone();
+        d.insert("m.o".into(), o[..k].to_vec());
+        assert!(build(d, first).unwrap().0 == two, "{k}")
+    }
+    for k in 0..9 {
+        let mut d = two.clone();
+        d.get_mut("m.o").unwrap()[k] ^= 1;
+        let (x, n) = build(d, first).unwrap();
+        assert!(x == two && n == 0, "{k}")
+    }
+    let bad = build(two.clone(), &first.replace("return x + 3", "return y")).unwrap_err();
+    assert!(bad.starts_with("m.ku:5: "), "{bad}");
+    // Programs that have nothing to do with each other, but for the names in them.
+    let env = |n: &str, d: u64| std::env::var(n).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
+    let (n, from) = (env("KU_AGAIN", 24), env("KU_SEED", 1));
+    let next = std::sync::atomic::AtomicU64::new(0);
+    let shared = std::sync::atomic::AtomicU32::new(0);
+    std::thread::scope(|s| {
+        for _ in 0..4 {
+            s.spawn(|| loop {
+                let k = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                if k >= n {
+                    break;
+                }
+                let source = |seed: u64| format!("use con\n{}{}fn main() {{\n    setup(1)\n    all()\n    show(u16(test({})))\n}}\n", programs::program(seed).0, programs::REST, programs::program(seed).1.iter().map(|t| format!("{t}(3)")).collect::<Vec<_>>().join(", "));
+                let mut last = d.clone();
+                // Three in turn, and the first one again.
+                for seed in [0, 1, 2, 0].map(|i| from + k * 3 + i) {
+                    let src = source(seed);
+                    let Ok((clean, _)) = build(d.clone(), &src) else { continue };
+                    let (x, n) = build(last, &src).unwrap_or_else(|e| panic!("seed {seed}: {e}"));
+                    assert!(x == clean, "seed {seed}");
+                    shared.fetch_add(n, std::sync::atomic::Ordering::Relaxed);
+                    last = x
+                }
+            });
+        }
+    });
+    assert!(shared.into_inner() > 0)
 }
 /// One command that starts the stages in turn, from a folder with all of them.
 #[test]
@@ -250,7 +390,8 @@ fn as_one_command() {
     let mut sizes = vec![];
     for (level, n) in [("-O0", 0), ("-O1", 1), ("-O2", 2)] {
         let mut after = step(&ku, d.clone(), &["ku", level, "-L", "usr", "-o", "b", "a/hello.ku"]).unwrap();
-        // Nothing else is left behind.
+        // Nothing else is left behind, but for what the next time can use.
+        assert_eq!(after.remove("b.o").is_some(), n == 2);
         assert_eq!(after.len(), before + 1);
         let b = after.remove("b").unwrap();
         assert_eq!(b, with(&compiler().0, &[("hello", &hello)], n).unwrap().code);
@@ -552,14 +693,14 @@ fn compiles_itself() {
         with(c, &files.iter().map(|(n, t)| (n.as_str(), t.as_str())).collect::<Vec<_>>(), level).unwrap()
     };
     let all = |c: &Stages, level: u8| std::thread::scope(|s| {
-        let [scan, front, low, middle, back, best, link] = ["scan", "front", "low", "middle", "back", "best", "link"].map(|n| s.spawn(move || stage(c, n, level))).map(|h| h.join().unwrap());
-        Stages { scan, front, low, middle, back, best, link }
+        let [scan, front, low, middle, back, best, link, keep] = ["scan", "front", "low", "middle", "back", "best", "link", "keep"].map(|n| s.spawn(move || stage(c, n, level))).map(|h| h.join().unwrap());
+        Stages { scan, front, low, middle, back, best, link, keep }
     });
     let mut last = all(&compiler().0, 0);
     for level in [0, 1, 2] {
         let second = all(&last, level);
         let third = if level > 0 { all(&second, level) } else { all(&last, level) };
-        for (n, a, b) in [("scan", &second.scan, &third.scan), ("front", &second.front, &third.front), ("low", &second.low, &third.low), ("middle", &second.middle, &third.middle), ("back", &second.back, &third.back), ("best", &second.best, &third.best), ("link", &second.link, &third.link)] {
+        for (n, a, b) in [("scan", &second.scan, &third.scan), ("front", &second.front, &third.front), ("low", &second.low, &third.low), ("middle", &second.middle, &third.middle), ("back", &second.back, &third.back), ("best", &second.best, &third.best), ("link", &second.link, &third.link), ("keep", &second.keep, &third.keep)] {
             assert_eq!(a.code, b.code, "{n}");
             eprintln!("{n}: {} bytes{}", b.code.len(), if level > 0 { format!(", made with -O{level}") } else { String::new() })
         }
@@ -570,4 +711,23 @@ fn compiles_itself() {
         let t = std::fs::read_to_string(home().join(format!("examples/{f}.ku"))).unwrap();
         assert_eq!(with(&compiler().0, &[(f, &t)], 2).unwrap().code, with(&third, &[(f, &t)], 2).unwrap().code, "{f}")
     }
+    // As a command, twice: what was made the first time is taken by the one that it made too.
+    let (ku, d) = whole_kit();
+    let mut own = d.clone();
+    for (n, i) in [("ku0", &third.scan), ("ku1", &third.front), ("ku6", &third.low), ("ku3", &third.middle), ("ku4", &third.best), ("ku5", &third.link), ("ku7", &third.keep)] {
+        own.insert(format!("usr/{n}"), i.code.clone());
+    }
+    let hello = std::fs::read(home().join("examples/files.ku")).unwrap();
+    let twice = |mut d: BTreeMap<String, Vec<u8>>| {
+        d.insert("m.ku".into(), hello.clone());
+        let once = step(&ku, d, &["ku", "-O2", "-L", "usr", "m.ku"]).unwrap();
+        let mut w = World::new(Disk::Memory(once.clone()), b"");
+        let e = w.run(&ku, None, &["ku", "-O2", "-L", "usr", "m.ku"], 8_000_000_000).unwrap();
+        let Disk::Memory(d) = w.disk else { unreachable!() };
+        assert!(d == once);
+        (String::from_utf8_lossy(&e.said).into_owned(), d["m"].clone())
+    };
+    let (said, code) = twice(own);
+    assert!(said.contains(" functions are as before"), "{said}");
+    assert_eq!((said, code), twice(d));
 }

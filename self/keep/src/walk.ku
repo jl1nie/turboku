@@ -1,0 +1,173 @@
+// Goes through the trees of the file between the stages without keeping them. The form is
+// that of load.ku.
+use mem
+use tree
+use save
+use files
+use names
+
+pub var copying: bool           // what is read goes to the next stage as well
+pub var keeping: bool           // or to OUT.o
+pub var twice: bool             // OUT.o is read along with it, and compared:
+pub var same: bool
+pub var ret: u8
+fn byte() -> u8 {
+    let x = files.byte(&files.a)
+    if copying { save.byte(x) } else if keeping { files.put(x) } else if twice && files.byte(&files.b) != x { differs() }
+    return x
+}
+fn differs() {
+    same = false
+    twice = false
+}
+fn word() {
+    byte()
+    byte()
+}
+fn num() -> u16 {
+    let h = byte()
+    if h < 128 { return u16(h) }
+    return u16(h & 127) << 8 | u16(byte())
+}
+fn symbol() {
+    if !twice {
+        num()
+        return
+    }
+    twice = false
+    let n = num()
+    twice = true
+    if names.new(files.num(&files.b)) != n { differs() }
+}
+pub fn text() { for i in 0..num() { byte() } }
+
+fn ex() {
+    let o = byte()
+    let op = o & 63
+    match op {
+        tree.INT => {
+            byte()
+            if o >> 6 != 1 { byte() }
+        }
+        tree.LOCAL => num()
+        3 | 4 => {
+            symbol()
+            if op == 4 { word() }
+        }
+        tree.FRAME => {
+            num()
+            word()
+        }
+        tree.ELEM => {
+            byte()
+            word()
+            word()
+            ex()
+            ex()
+        }
+        tree.CALL => call()
+        tree.HELP => text()
+        _ => {
+            ex()
+            if tree.binary(op) { ex() }
+        }
+    }
+}
+fn call() {
+    let m = u16(byte())
+    if m & tree.VIA == 0 { symbol() }
+    for i in 0..num() { ex() }
+}
+fn block() {
+    mem.room()
+    loop {
+        let op = byte()
+        if op == 0 { return }
+        stmt(op)
+    }
+}
+fn stmt(op: u8) {
+    match op {
+        tree.SET => {
+            num()
+            ex()
+        }
+        tree.STORE | 13 => {
+            ex()
+            ex()
+        }
+        tree.EXPR | tree.RET | tree.RETE => ex()
+        tree.IF => {
+            ex()
+            block()
+            block()
+        }
+        tree.LOOP => {
+            let m = byte()
+            byte()
+            if m & 4 != 0 {
+                num()
+                word()
+            }
+            if m & 1 != 0 { ex() }
+            block()
+            block()
+            if m & 2 != 0 { ex() }
+        }
+        tree.SWITCH => {
+            byte()
+            ex()
+            for i in 0..num() {
+                for j in 0..num() { word() }
+                block()
+            }
+            block()
+        }
+        tree.CALLE => {
+            num()
+            num()
+            call()
+        }
+        tree.WIDE => {
+            let k = byte()
+            byte()
+            num()
+            num()
+            if k <= tree.WSUB { for i in 0..4 { ex() } }
+        }
+        _ => {}
+    }
+}
+// Behind its name.
+pub fn function() {
+    ret = byte()
+    for i in 0..num() {
+        let m = byte()
+        if m & tree.BLOCK != 0 { word() }
+        if m & tree.RANGE != 0 {
+            word()
+            word()
+        }
+    }
+    for i in 0..num() { num() }
+    block()
+}
+// What is no function.
+pub fn other(k: u8) {
+    match k {
+        'G' => word()
+        'D' => {
+            word()
+            loop {
+                let c = byte()
+                if c == 0 { return }
+                if c == 255 { num() } else { for i in 0..c { byte() } }
+            }
+        }
+        'X' => {
+            byte()
+            for i in 0..num() { byte() }
+        }
+        _ => {}
+    }
+}

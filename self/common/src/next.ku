@@ -1,11 +1,47 @@
 // The stages start each other: behind `--` come the name of the next one and what it gets.
+//
+// FUZIX takes 494 bytes of arguments, so names can be short: `*ku6` is in the same folder as
+// this program, and `*.k` as an argument is the first one of this stage with .k in place of
+// what is behind the last dot.
 use os
 use say
+use mem
 
 // Whether argument k is where that begins.
 pub fn at(args: []*u8, k: u16) -> bool { return k < args.len && args[k][0] == '-' && args[k][1] == '-' && args[k][2] == 0 }
 var none: [1]u16                // the environment
 pub fn go(args: []*u8, k: u16) -> ! {
+    // What was in memory is no longer needed.
+    var p = mem.at(0)
+    for i in k + 1..args.len {
+        var rest = args[i]
+        if rest[0] == '-' && rest[1] == '-' { break }
+        if rest[0] != '*' { continue }
+        rest += 1
+        // Up to the last of these comes from there.
+        var from = args[0]
+        var c: u8 = '/'
+        if i != k + 1 {
+            from = args[1]
+            c = '.'
+        }
+        args[i] = p
+        var end = p
+        while from.* != 0 {
+            p.* = from.*
+            if from.* == c { end = p + 1 }
+            p += 1
+            from += 1
+        }
+        p = end
+        if c == '.' { p -= 1 }
+        loop {
+            p.* = rest.*
+            p += 1
+            if rest.* == 0 { break }
+            rest += 1
+        }
+    }
     os.sys(23, args[k + 1] as u16, (&args[k + 1]) as u16, (&none) as u16)
     say.where = None
     say.bad("cannot start the next stage")

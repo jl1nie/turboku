@@ -1,0 +1,362 @@
+// What -O2 did the last time is used again: the stage before ku4, and the one behind it.
+//
+//     ku7 OUT.k2 -r      from that and OUT.o makes OUT.k3: functions that ku4 has translated
+//                        before are there with their code
+//     ku7 OUT.k2 -w      from that and what ku4 made of it: the new OUT.o
+//
+// OUT.o has all functions of the program with their trees, as ku4 got them, and their code.
+// Symbols have names there, and numbers of its own. A function is the same as before when
+// its tree is, all but for the numbers of symbols: small functions that were put into it are
+// a part of its tree, and nothing else of others matters to ku4. When something is not as
+// expected there is no OUT.o, or it is not used, and all is translated.
+//
+//     'O' 'K', the form, the level, how calls go (0: as in SPEC 9)
+//     4 bytes: a sum over ku4
+//     4 bytes: where the symbols are
+//     for each function its tree, from what comes behind the name on, and its code: runs of
+//         bytes with their length (1 to 253) before them, 255 with a symbol and two bytes
+//         that are added to its address, 254 with the name of a routine, and 0
+//     how many symbols there are, for each its number, kind and name, with F also where its
+//         tree begins; and an end: the number 0 and the kind 0
+use con
+use mem
+use next
+use say
+use save
+use files
+use names
+use walk
+
+const FORM: u8 = 1
+const HEAD: u16 = 13
+var head: [HEAD]u8
+var sum: [2]u16
+var path: [84]u8
+// The same as OUT.k2 with another end.
+fn named(out: *u8, end: *u8) -> *u8 {
+    var k: u8 = 0
+    while out[k] != 0 && k < 81 {
+        path[k] = out[k]
+        k += 1
+    }
+    if k < 3 { say.bad("ku7 OUT.k2 -r or -w") }
+    path[k - 2] = end[0]
+    path[k - 1] = end[1]
+    path[k] = 0
+    return &path[0]
+}
+// Another ku4 may translate in another way.
+fn sum_up(me: *u8) -> bool {
+    var k: u8 = 0
+    while me[k] != 0 && k < 83 {
+        path[k] = me[k]
+        k += 1
+    }
+    if k == 0 { return false }
+    path[k] = 0
+    path[k - 1] = '4'
+    if !files.open(&files.a, &path[0]) { return false }
+    var x: u16 = 0
+    var y: u16 = 0
+    while files.fill(&files.a) {
+        for i in 0..files.a.n {
+            x += u16(files.a.buf[i])
+            y += x
+        }
+    }
+    files.close(&files.a)
+    sum[0] = x
+    sum[1] = y
+    return true
+}
+fn put_head(k: u8, x: u16) {
+    head[k] = u8(x >> 8)
+    head[k + 1] = u8(x)
+}
+fn make_head() {
+    head[0] = 'O'
+    head[1] = 'K'
+    head[2] = FORM
+    head[3] = 2
+    head[4] = 0
+    put_head(5, sum[0])
+    put_head(7, sum[1])
+}
+fn begin(f: *files.In) -> u16 {
+    files.word(f)
+    return files.word(f)
+}
+
+// ---- before ku4 ----
+// The symbols of the program at hand, and where its functions are.
+fn learn() {
+    loop {
+        let k = files.byte(&files.a)
+        if k == 0 { break }
+        let s = names.add(files.num(&files.a), k, &files.a)
+        if k == 'F' {
+            s.at = files.here(&files.a)
+            walk.function()
+            s.size = files.here(&files.a) - s.at
+        } else { walk.other(k) }
+    }
+}
+// Finds those of OUT.o among them.
+fn meet() -> bool {
+    for i in 0..5 { if files.byte(&files.b) != head[i] { return false } }
+    if files.word(&files.b) != sum[0] || files.word(&files.b) != sum[1] { return false }
+    let h = files.word(&files.b)
+    files.go(&files.b, h, files.word(&files.b))
+    names.start_old(files.word(&files.b))
+    loop {
+        let n = files.num(&files.b)
+        let k = files.byte(&files.b)
+        if k == 0 { return names.enough && !files.b.short }
+        let s = names.look(n, k, &files.b)
+        if k == 'F' {
+            let h = files.word(&files.b)
+            let l = files.word(&files.b)
+            if let Some(f) = s {
+                f.old[0] = h
+                f.old[1] = l
+            }
+        }
+    }
+}
+fn choose(out: *u8) -> bool {
+    make_head()
+    if !files.open(&files.b, named(out, "o")) { return false }
+    if !files.open(&files.a, named(out, "k2")) { say.bad("cannot open the file between the stages") }
+    let count = begin(&files.a)
+    names.start(count)
+    learn()
+    if !names.enough || !meet() { return false }
+    files.go(&files.a, 0, 4)
+    save.open(named(out, "k3"), count)
+    var old: u16 = 0
+    var all: u16 = 0
+    loop {
+        let k = files.byte(&files.a)
+        if k == 0 { break }
+        let n = files.num(&files.a)
+        let s = &names.all[n]
+        if k != 'F' {
+            save.byte(k)
+            save.num(n)
+            walk.copying = true
+            walk.text()
+            walk.other(k)
+            walk.copying = false
+            continue
+        }
+        all += 1
+        files.go(&files.a, 0, s.at)
+        if s.old[0] | s.old[1] != 0 {
+            files.go(&files.b, s.old[0], s.old[1])
+            walk.same = true
+            walk.twice = true
+            walk.function()
+            walk.twice = false
+            if walk.same {
+                old += 1
+                save.byte('O')
+                save.num(n)
+                save.text(s.name, s.len)
+                save.byte(walk.ret)
+                code()
+                continue
+            }
+            files.go(&files.a, 0, s.at)
+        }
+        save.byte('F')
+        save.num(n)
+        save.text(s.name, s.len)
+        for i in 0..s.size { save.byte(files.byte(&files.a)) }
+    }
+    save.close()
+    if files.b.short { say.bad("OUT.o is damaged: remove it") }
+    con.putn(old)
+    con.puts(" of ")
+    con.putn(all)
+    con.puts(" functions are as before\n")
+    return true
+}
+// From OUT.o, with the numbers that the symbols have now.
+fn code() {
+    loop {
+        let n = files.byte(&files.b)
+        save.byte(n)
+        match n {
+            0 => return
+            255 => {
+                save.num(names.new(files.num(&files.b)))
+                save.word(files.word(&files.b))
+            }
+            254 => {
+                let k = files.num(&files.b)
+                save.num(k)
+                for i in 0..k { save.byte(files.byte(&files.b)) }
+            }
+            _ => for i in 0..n { save.byte(files.byte(&files.b)) }
+        }
+    }
+}
+
+// ---- behind ku4 ----
+// What ku4 says about the symbols: where they begin and end, and the names of routines.
+struct Routine { name: Option<*u8>, len: u16 }
+var routines: [32]Routine
+fn places(count: u16) -> bool {
+    var last: Option<*names.Sy> = None
+    var r: u8 = 0
+    loop {
+        let k = files.byte(&files.b)
+        if k == 0 { return !files.b.short }
+        let x = files.word(&files.b)
+        let y = files.word(&files.b)
+        match k {
+            'A' | 'E' => {
+                var here = x
+                if k == 'A' { here = y }
+                if let Some(s) = last { s.size = here - s.at }
+                if k == 'A' {
+                    if x >= count { return false }
+                    let s = &names.all[x]
+                    s.at = y
+                    last = Some(s)
+                }
+            }
+            'X' => for i in 0..y { files.byte(&files.b) }
+            'N' => {
+                if r == 32 || !names.room(x) { return false }
+                routines[r] = Routine(Some(names.text(&files.b, x)), x)
+                r += 1
+            }
+            _ => {}
+        }
+    }
+}
+// The code of a function, from OUT.t, with what OUT.r says about it.
+var at: u16                     // in OUT.t
+var ref: u16                    // where the next address is, and what of
+var what: u16
+var refs: bool
+fn next_ref() {
+    ref = files.word(&files.r)
+    what = files.word(&files.r)
+    refs = !files.r.short
+}
+fn encode(end: u16, count: u16) {
+    while at != end {
+        if refs && ref == at {
+            at += 2
+            let add = files.word(&files.b)
+            if what < count {
+                files.put(255)
+                files.put_num(what)
+                files.put_word(add)
+            } else {
+                let r = &routines[what - count]
+                files.put(254)
+                if let Some(p) = r.name { files.put_text(p, r.len) }
+            }
+            next_ref()
+            continue
+        }
+        var n = end - at
+        if refs { n = min(n, ref - at) }
+        n = min(n, 253)
+        files.put(u8(n))
+        for i in 0..n { files.put(files.byte(&files.b)) }
+        at += n
+    }
+    files.put(0)
+}
+fn write(out: *u8) -> bool {
+    make_head()
+    if !files.open(&files.a, named(out, "k2")) || !files.open(&files.b, named(out, "s")) { return false }
+    let count = begin(&files.a)
+    names.start(count)
+    if !names.enough { return false }
+    // The numbers of all symbols first: places() goes by them.
+    loop {
+        let k = files.byte(&files.a)
+        if k == 0 { break }
+        names.add(files.num(&files.a), k, &files.a)
+        if k == 'F' { walk.function() } else { walk.other(k) }
+    }
+    if !names.enough || !places(count) { return false }
+    files.close(&files.b)
+    if !files.open(&files.b, named(out, "t")) || !files.open(&files.r, named(out, "r")) { return false }
+    if !files.create(named(out, "o")) { return false }
+    next_ref()
+    for i in 0..HEAD { files.put(0) }
+    files.go(&files.a, 0, 4)
+    loop {
+        let k = files.byte(&files.a)
+        if k == 0 { break }
+        let s = &names.all[files.num(&files.a)]
+        for i in 0..files.num(&files.a) { files.byte(&files.a) }
+        if k == 'F' {
+            s.old[0] = files.high
+            s.old[1] = files.low
+            walk.keeping = true
+            walk.function()
+            walk.keeping = false
+            if at != s.at { return false }
+            encode(s.at + s.size, count)
+        } else {
+            walk.other(k)
+            if k == 'S' || k == 'D' {
+                let end = s.at + s.size
+                while at != end {
+                    files.byte(&files.b)
+                    at += 1
+                }
+                while refs && ref < end { next_ref() }
+            }
+        }
+    }
+    put_head(9, files.high)
+    put_head(11, files.low)
+    files.put_word(count)
+    for i in 0..count {
+        let s = &names.all[i]
+        if s.kind != 0 {
+            files.put_num(i)
+            files.put(s.kind)
+            files.put_text(s.name, s.len)
+            if s.kind == 'F' {
+                files.put_word(s.old[0])
+                files.put_word(s.old[1])
+            }
+        }
+    }
+    files.put(0)
+    files.put(0)
+    if files.b.short { return false }
+    // Only now it is one.
+    return files.finish(&head)
+}
+fn main(args: []*u8) -> u8 {
+    if args.len < 3 {
+        con.puts("ku7 OUT.k2 -r or -w\n")
+        return 1
+    }
+    mem.start(0xd000)
+    let good = sum_up(args[0])
+    let out = args[1]
+    if args[2][1] == 'w' {
+        if !good || !write(out) { files.remove(named(out, "o")) }
+        files.remove(named(out, "k3"))
+    } else if good && choose(out) && next.at(args, 3) && args.len > 5 {
+        // ku4 reads that one then.
+        args[5] = "*.k3"
+    }
+    files.close(&files.a)
+    files.close(&files.b)
+    if next.at(args, 3) { next.go(args, 3) }
+    con.putn(mem.least)
+    con.puts(" bytes of the stage that keeps were free\n")
+    return 0
+}

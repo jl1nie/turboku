@@ -24,6 +24,7 @@ const BACK: u16 = 0xff10;
 
 pub mod errno {
     pub const ENOENT: u16 = 2;
+    pub const E2BIG: u16 = 7;
     pub const EBADF: u16 = 9;
     pub const EACCES: u16 = 13;
     pub const ENOMEM: u16 = 12;
@@ -445,6 +446,10 @@ impl World {
             Err(EFAULT)
         };
         let (name, args) = match (m.text(name), get(m)) { (Ok(n), Ok(v)) => (n, v), (Err(e), _) | (_, Err(e)) => return Ok(Err(e)) };
+        // The system keeps them in one block for a moment.
+        if args.iter().map(|a| a.len() + 1).sum::<usize>() > 494 {
+            return Ok(Err(E2BIG));
+        }
         let code = match &self.disk {
             Disk::Memory(d) => d.get(&flat(&name)).cloned().ok_or(ENOENT),
             Disk::Folder(d) => Self::real(&self.lib, d, &self.here, &name).and_then(|p| std::fs::read(p).map_err(|e| kind(&e))),

@@ -1,0 +1,118 @@
+// The files of this stage: up to three that are read at once, and OUT.o.
+use os
+
+pub struct In { fd: u16, n: u16, k: u16, high: u16, low: u16, some: bool, short: bool, buf: [256]u8 }
+pub var a: In
+pub var b: In
+pub var r: In
+pub fn open(f: *In, name: *u8) -> bool {
+    close(f)
+    f.n = 0
+    f.k = 0
+    f.high = 0
+    f.low = 0
+    f.short = false
+    match os.sys(1, name as u16, 0, 0) {
+        Ok(d) => f.fd = d
+        Err(_) => return false
+    }
+    f.some = true
+    return true
+}
+pub fn close(f: *In) {
+    if f.some { os.sys(2, f.fd, 0, 0) }
+    f.some = false
+}
+// The next 256 bytes. False at the end.
+pub fn fill(f: *In) -> bool {
+    f.low += f.n
+    if f.low < f.n { f.high += 1 }
+    f.k = 0
+    f.n = 0
+    match os.sys(7, f.fd, (&f.buf) as u16, 256) { Ok(n) => f.n = n, Err(_) => {} }
+    return f.n != 0
+}
+// Behind the end there are zeros, and `short` says so.
+pub fn byte(f: *In) -> u8 {
+    if f.k == f.n && !fill(f) {
+        f.short = true
+        return 0
+    }
+    f.k += 1
+    return f.buf[f.k - 1]
+}
+pub fn word(f: *In) -> u16 {
+    let h = byte(f)
+    return u16(h) << 8 | u16(byte(f))
+}
+pub fn num(f: *In) -> u16 {
+    let h = byte(f)
+    if h < 128 { return u16(h) }
+    return u16(h & 127) << 8 | u16(byte(f))
+}
+pub fn go(f: *In, high: u16, low: u16) {
+    let on = low - f.low
+    if high == f.high && low >= f.low && on < f.n {
+        f.k = on
+        return
+    }
+    var to: [2]u16
+    to[0] = high
+    to[1] = low
+    os.sys(9, f.fd, (&to) as u16, 0)
+    f.high = high
+    f.low = low
+    f.n = 0
+    f.k = 0
+}
+// Of a file of at most 64 KB.
+pub fn here(f: *In) -> u16 { return f.low + f.k }
+
+// ---- OUT.o ----
+var fd: u16
+var k: u16
+var buf: [256]u8
+var failed: bool
+pub var high: u16               // how much is written
+pub var low: u16
+pub fn create(name: *u8) -> bool {
+    match os.sys(1, name as u16, 0x501, 0x1ff) {
+        Ok(d) => fd = d
+        Err(_) => return false
+    }
+    return true
+}
+pub fn put(x: u8) {
+    buf[k] = x
+    k += 1
+    low += 1
+    if low == 0 { high += 1 }
+    if k == 256 { send() }
+}
+fn send() {
+    match os.sys(8, fd, (&buf) as u16, k) { Ok(m) => if m != k { failed = true }, Err(_) => failed = true }
+    k = 0
+}
+pub fn put_word(x: u16) {
+    put(u8(x >> 8))
+    put(u8(x))
+}
+pub fn put_num(x: u16) { if x < 128 { put(u8(x)) } else { put_word(x | 0x8000) } }
+pub fn put_text(p: *u8, n: u16) {
+    put_num(n)
+    for i in 0..n { put(p[i]) }
+}
+// Puts this at the start: before, the file says nothing.
+pub fn finish(head: []u8) -> bool {
+    send()
+    if failed { return false }
+    var to: [2]u16
+    to[0] = 0
+    to[1] = 0
+    os.sys(9, fd, (&to) as u16, 0)
+    for c in head { put(c) }
+    send()
+    os.sys(2, fd, 0, 0)
+    return !failed
+}
+pub fn remove(name: *u8) { os.sys(6, name as u16, 0, 0) }
