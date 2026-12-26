@@ -198,49 +198,7 @@ pub fn bin(op: u8, w: u8, a: *tree.Ex, b: *tree.Ex) -> *tree.Ex {
         if b.op == tree.INT { return both(op, w, a.val, b.val) }
         if commutes(op) { return bin(op, w, b, a) }
     }
-    if b.op == tree.INT {
-        let c = b.val
-        let all: u16 = 0xffff >> (16 - w * 8)
-        let p = power(c)
-        match op {
-            tree.SUB => return bin(tree.ADD, w, a, int(w, 0 - c))
-            tree.ADD | tree.OR | tree.XOR => if c == 0 { return a }
-            tree.SHL | tree.SHRU | tree.SHRS => {
-                if c == 0 { return a }
-                if op != tree.SHRS && c >= u16(w) * 8 && look.idle(a) { return int(w, 0) }
-            }
-            tree.AND => {
-                if c == all { return a }
-                if c == 0 && look.idle(a) { return b }
-            }
-            tree.MUL => {
-                if c == 0 && look.idle(a) { return b }
-                if p != 255 { return bin(tree.SHL, w, a, int(1, u16(p))) }
-            }
-            tree.DIVU => if p != 255 { return bin(tree.SHRU, w, a, int(1, u16(p))) }
-            tree.DIVS => if c == 1 { return a }
-            tree.REMU => if p != 255 { return bin(tree.AND, w, a, int(w, c - 1)) }
-            _ => {}
-        }
-        // Together with a number inside.
-        if a.op == op && a.b.op == tree.INT {
-            let d = a.b.val
-            match op {
-                tree.ADD => return bin(op, w, a.a, int(w, c + d))
-                tree.AND => return bin(op, w, a.a, int(w, c & d))
-                tree.OR => return bin(op, w, a.a, int(w, c | d))
-                tree.XOR => return bin(op, w, a.a, int(w, c ^ d))
-                tree.SHL | tree.SHRU => return bin(op, w, a.a, int(1, c + d))
-                _ => {}
-            }
-        }
-        if op == tree.ADD && (a.op == tree.ADDR || a.op == tree.FRAME) { return plus(a, c) }
-        if w == 2 {
-            if op == tree.SHRU && c >= 8 { return zext(bin(op, 1, hi(a), int(1, c - 8))) }
-            if op == tree.AND && c < 256 { return zext(bin(op, 1, lo(a), int(1, c))) }
-            if a.op == tree.ZEXT && (op == tree.SHRU || (op == tree.OR || op == tree.XOR || op == tree.DIVU || op == tree.REMU) && c < 256) { return zext(bin(op, 1, a.a, int(1, c))) }
-        }
-    }
+    if b.op == tree.INT && let Some(r) = by(op, w, a, b) { return r }
     if w == 2 {
         if op == tree.AND {
             if a.op == tree.ZEXT { return zext(bin(op, 1, a.a, lo(b))) }
@@ -253,6 +211,51 @@ pub fn bin(op: u8, w: u8, a: *tree.Ex, b: *tree.Ex) -> *tree.Ex {
         if op == tree.SUB { return bin(tree.ADD, w, a, b.a) }
     }
     return two(op, w, a, b)
+}
+// With the number b, if that is simpler.
+fn by(op: u8, w: u8, a: *tree.Ex, b: *tree.Ex) -> Option<*tree.Ex> {
+    let c = b.val
+    let all: u16 = 0xffff >> (16 - w * 8)
+    let p = power(c)
+    match op {
+        tree.SUB => return Some(bin(tree.ADD, w, a, int(w, 0 - c)))
+        tree.ADD | tree.OR | tree.XOR => if c == 0 { return Some(a) }
+        tree.SHL | tree.SHRU | tree.SHRS => {
+            if c == 0 { return Some(a) }
+            if op != tree.SHRS && c >= u16(w) * 8 && look.idle(a) { return Some(int(w, 0)) }
+        }
+        tree.AND => {
+            if c == all { return Some(a) }
+            if c == 0 && look.idle(a) { return Some(b) }
+        }
+        tree.MUL => {
+            if c == 0 && look.idle(a) { return Some(b) }
+            if p != 255 { return Some(bin(tree.SHL, w, a, int(1, u16(p)))) }
+        }
+        tree.DIVU => if p != 255 { return Some(bin(tree.SHRU, w, a, int(1, u16(p)))) }
+        tree.DIVS => if c == 1 { return Some(a) }
+        tree.REMU => if p != 255 { return Some(bin(tree.AND, w, a, int(w, c - 1))) }
+        _ => {}
+    }
+    // Together with a number inside.
+    if a.op == op && a.b.op == tree.INT {
+        let d = a.b.val
+        match op {
+            tree.ADD => return Some(bin(op, w, a.a, int(w, c + d)))
+            tree.AND => return Some(bin(op, w, a.a, int(w, c & d)))
+            tree.OR => return Some(bin(op, w, a.a, int(w, c | d)))
+            tree.XOR => return Some(bin(op, w, a.a, int(w, c ^ d)))
+            tree.SHL | tree.SHRU => return Some(bin(op, w, a.a, int(1, c + d)))
+            _ => {}
+        }
+    }
+    if op == tree.ADD && (a.op == tree.ADDR || a.op == tree.FRAME) { return Some(plus(a, c)) }
+    if w == 2 {
+        if op == tree.SHRU && c >= 8 { return Some(zext(bin(op, 1, hi(a), int(1, c - 8)))) }
+        if op == tree.AND && c < 256 { return Some(zext(bin(op, 1, lo(a), int(1, c)))) }
+        if a.op == tree.ZEXT && (op == tree.SHRU || (op == tree.OR || op == tree.XOR || op == tree.DIVU || op == tree.REMU) && c < 256) { return Some(zext(bin(op, 1, a.a, int(1, c)))) }
+    }
+    return None
 }
 fn unsigned(op: u8) -> u8 {
     if op >= tree.LTS { return op - 4 }

@@ -375,6 +375,54 @@ fn flags_used(k: u16) -> bool {
     }
     return true
 }
+// Short loops that count in memory though nobody needs A: `dec n,s`, `bne` becomes `deca`, `bne`.
+fn in_a() -> bool {
+    for k in 4..n {
+        let d = list[k - 1]
+        if list[k].op == ins.BR && list[k].r == 0x26 && d.op == ins.DEC_ && let Some(v) = known(d) && count_in_a(k, v) {
+            d.op = ins.DECA
+            d.mode = ins.NO
+            return true
+        }
+    }
+    return false
+}
+fn count_in_a(k: u16, v: *tree.Var) -> bool {
+    let top = list[k].s as *ins.Ins
+    if (top.s as *Need).r & ins.A != 0 { return false }
+    // From where it gets its number to the end of the loop: one label, no A. Nobody else
+    // looks at it or comes to the label.
+    var m: u16 = 0
+    var begun = false
+    // Whether something looks at the flags of the store.
+    var asked = (top.s as *Need).r & ins.NZV != 0
+    for q in 1..n {
+        let i = list[q]
+        if i.mode >= ins.SLOT && i.s as *tree.Var == v && known(i) != None {
+            if m == 0 && i.op == ins.STB { m = q } else if q != k - 1 { return false }
+        }
+        if i.op == ins.BR && i.s as *ins.Ins == top && q != k { return false }
+        if m != 0 && q < k {
+            if i.op == ins.BR && !begun { asked = true }
+            if i == top { begun = true } else if stops(i) && i.op != ins.BR || (ins.uses(i) | ins.defs(i)) & ins.A != 0 { return false }
+        }
+    }
+    if !begun { return false }
+    let l = list[m - 1]
+    let from = list[m]
+    if l.op == ins.LDB && l.mode == ins.IMM {
+        from.op = ins.LDA
+        from.mode = ins.IMM
+        from.o = l.o
+    } else {
+        if asked { return false }
+        from.op = ins.TFR
+        from.mode = ins.REGS
+        from.r = ins.B
+        from.o = u16(ins.A)
+    }
+    return true
+}
 const FREE: u16 = 0xffff
 pub fn apart(a: *tree.Var, b: *tree.Var) -> bool { return a.last < b.first || b.last < a.first }
 fn alone(v: *tree.Var, off: u16) -> bool {
@@ -513,7 +561,7 @@ pub fn tidy() {
             more = jumps()
             more = dead() || more
         }
-        if !steps() { break }
+        if !steps() && !in_a() { break }
     }
     frame()
     high = 0

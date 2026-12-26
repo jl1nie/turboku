@@ -99,7 +99,63 @@ fn copies(a: *u8, b: *u8, n: u8) -> u16 {
     for i in 0..n { z ^= b[i] }
     return u16(z) + u16(k)
 }
+// Counters that may stay in A.
+fn set(p: *u8, x: u8, n: u8) -> u8 {
+    var d = p
+    var k = n
+    loop {
+        d.* = x
+        d += 1
+        k -= 1
+        if k == 0 { break }
+    }
+    return n
+}
+fn some(p: *u8, n: u8) -> u16 {
+    var d = p
+    var k = n
+    if k == 0 { return 7 }
+    for i in 0..k { d[i] = i }
+    while k != 0 {
+        d.* ^= 3
+        d += 1
+        k -= 1
+    }
+    return u16(n) * 5
+}
+// Leaves in the middle, and the counter is asked for afterwards.
+fn left(p: *u8, n: u8, stop: u8) -> u16 {
+    var q = p
+    var k = n
+    while k != 0 {
+        if q.* == stop { return u16(k) + 1000 }
+        q += 1
+        k -= 1
+    }
+    return u16(k)
+}
+// A is needed around the loop, and in it.
+fn around(a: u16, p: *u8) -> u16 {
+    var h = a * 3
+    for i in 0..6 { p[i] = 9 }
+    h ^= 0x1234
+    for i in 0..5 {
+        for j in 0..7 { p[j] = i }
+        h = h * 2 + u16(p[2])
+        for j in 0..7 { p[j] = p[j + 1] }
+    }
+    return h + u16(p[0])
+}
 fn main() {
+    show(u16(set(&bytes, 7, 20)))
+    show(u16(set(&bytes[4], 1, 1)))
+    show(some(&bytes[2], 11))
+    show(some(&bytes[2], 0))
+    show(left(&bytes, 20, 9))
+    show(left(&bytes, 20, 200))
+    show(left(&bytes, 0, 9))
+    show(around(777, &bytes))
+    for b in bytes { show(u16(b)) }
     for k in 0..3 {
         fill(k * 300)
         sort(10)
