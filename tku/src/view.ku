@@ -111,6 +111,12 @@ pub fn shift(a: u8, up: bool) {
         touch(a, a)
     }
 }
+// A line ends or no longer ends at the cursor.
+pub fn broken(gone: bool) {
+    let r = row()
+    if r + 1 < high { shift(r + 1, gone) }
+    touch(r, r)
+}
 fn frame_row(r: u8) {
     used[r] = 0
     term.go(FIRST + r, 1)
@@ -120,14 +126,21 @@ fn frame_row(r: u8) {
 }
 // The window starts with this line.
 fn start_with(n: u16) {
+    // From the line of the cursor or from the first one, whichever is nearer.
+    var p = text.marks[text.TOP]
+    if n > top && n + n > top + line || n < top && n + n < top + line {
+        p = text.begin_of(cur)
+        top = line
+    }
     while top < n {
-        text.marks[text.TOP] = text.next_line(text.marks[text.TOP])
+        p = text.next_line(p)
         top += 1
     }
     while top > n {
-        text.marks[text.TOP] = text.begin_of(text.marks[text.TOP] - 1)
+        p = text.begin_of(p - 1)
         top -= 1
     }
+    text.marks[text.TOP] = p
     all()
 }
 pub fn roll(up: bool) {
@@ -153,15 +166,8 @@ pub fn top_line() -> u16 { return top }
 pub fn settle() {
     let p = text.begin_of(text.marks[text.TOP])
     text.marks[text.TOP] = p
-    top = 1
-    var n: u16 = 1
-    for i in 0..text.len {
-        if i == p { top = n }
-        if i == cur { line = n }
-        if text.at(i) == '\n' { n += 1 }
-    }
-    if p == text.len { top = n }
-    if cur == text.len { line = n }
+    top = text.lines(0, p) + 1
+    line = text.lines(0, cur) + 1
     all()
 }
 // A new text, or one from its start.
@@ -176,14 +182,8 @@ pub fn reset() {
     all()
 }
 pub fn go(p: u16) {
-    while cur < p {
-        if text.at(cur) == '\n' { line += 1 }
-        cur += 1
-    }
-    while cur > p {
-        cur -= 1
-        if text.at(cur) == '\n' { line -= 1 }
-    }
+    if p > cur { line += text.lines(cur, p) } else { line -= text.lines(p, cur) }
+    cur = p
 }
 pub fn go_line(n: u16) {
     var p = text.begin_of(cur)

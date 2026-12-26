@@ -7,6 +7,8 @@ const EXEC: u16 = 23
 const WAIT: u16 = 55
 const PIPE: u16 = 40
 const IOCTL: u16 = 29
+const SIGNAL: u16 = 35
+const INT: u16 = 2               // control-C
 const GET: u16 = 1
 const SET: u16 = 3
 
@@ -18,6 +20,7 @@ var ours: Mode
 pub fn start() -> bool {
     match os.sys(IOCTL, 0, GET, (&first) as u16) { Ok(_) => {}, Err(_) => return false }
     ours = first
+    os.sys(SIGNAL, INT, 1, 0)           // it ends the program that runs, not this one
     ours.iflag = 0              // nothing is changed, and ^S and ^Q are keys
     ours.oflag = 0
     ours.lflag = 0              // no echo, no lines, no signals
@@ -62,6 +65,7 @@ pub fn run(args: []Option<*u8>) -> bool {
         return false
     }
     if n == 0 {
+        os.sys(SIGNAL, INT, 0, 0)
         os.sys(DUP2, ends[1], 1, 0)
         os.sys(DUP2, ends[1], 2, 0)
         close(ends[0])
@@ -81,10 +85,11 @@ pub fn heard(to: []u8) -> u16 {
     return 0
 }
 // Waits for its end, and gives its number.
+pub var stopped: bool
 pub fn ended() -> u8 {
     close(ends[0])
     var how: u16 = 0
     os.sys(WAIT, child, (&how) as u16, 0)
-    if how & 255 != 0 { return 255 } // a signal
+    stopped = how & 255 != 0            // by a signal
     return u8(how >> 8)
 }

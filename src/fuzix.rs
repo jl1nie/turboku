@@ -76,6 +76,8 @@ pub struct Tty {
     how: [u8; 20],
     /// A read came back with nothing, and nobody did anything since.
     idle: bool,
+    /// Control-C was typed.
+    stop: bool,
 }
 impl Tty {
     pub fn new(keys: &[&[u8]]) -> Tty {
@@ -83,7 +85,7 @@ impl Tty {
         // ICRNL and IXON; OPOST and ONLCR; 8 bits; ECHO, ECHOE, ECHOK, ICANON and ISIG.
         how[..8].copy_from_slice(&[0x10, 0x02, 0, 0x05, 0, 0xbe, 0, 0x57]);
         how[8..16].copy_from_slice(&[4, 0, 8, 3, 21, 28, 17, 19]);
-        Tty { screen: Screen::default(), keys: keys.iter().map(|k| k.to_vec()).collect(), shots: vec![], real: None, typed: VecDeque::new(), how, idle: false }
+        Tty { screen: Screen::default(), keys: keys.iter().map(|k| k.to_vec()).collect(), shots: vec![], real: None, typed: VecDeque::new(), how, idle: false, stop: false }
     }
     fn raw(&self) -> bool {
         self.how[7] & 0x10 == 0
@@ -115,12 +117,27 @@ impl Tty {
                 }
                 continue;
             }
+            if self.how[7] & 0x40 != 0 && c == self.how[11] {
+                self.stop = true;
+                self.typed.clear();
+                continue;
+            }
             self.typed.push_back(c);
             if self.how[7] & 1 != 0 {
                 let _ = self.show(&[c]);
             }
         }
         self.idle = false
+    }
+    /// Whether control-C was typed since it was asked for.
+    fn stopped(&mut self) -> bool {
+        if !self.raw()
+            && let Some(r) = &self.real
+            && let Ok(k) = r.try_recv()
+        {
+            self.type_(&k)
+        }
+        std::mem::take(&mut self.stop)
     }
     /// What a read gives now, None when it waits; the outer None when nothing will come.
     fn read(&mut self, n: usize) -> Option<Option<Vec<u8>>> {
@@ -162,6 +179,8 @@ struct Handle {
     append: bool,
 }
 pub struct World {
+    /// What stands in /usr/lib/ku.
+    pub lib: Option<PathBuf>,
     pub disk: Disk,
     /// What there is to read on the standard input.
     pub input: Vec<u8>,
@@ -182,12 +201,15 @@ struct Proc {
     open: Vec<Option<Shared>>,
     /// Where its variables end.
     end: u16,
-    /// What it gave to _exit.
+    /// What it gave to _exit, and the signal that ended it.
     over: Option<u8>,
+    signal: u8,
+    /// It does not end by control-C.
+    deaf: bool,
 }
 impl Default for World {
     fn default() -> World {
-        World { disk: Disk::Memory(BTreeMap::new()), input: vec![], live: false, said: vec![], wrong: vec![], tty: None }
+        World { lib: None, disk: Disk::Memory(BTreeMap::new()), input: vec![], live: false, said: vec![], wrong: vec![], tty: None }
     }
 }
 #[derive(Clone)]
@@ -246,7 +268,7 @@ impl World {
     /// what the program gave to _exit, or the function returned.
     pub fn run(&mut self, i: &Image, f: Option<&str>, args: &[&str], max: u64) -> Result<End, String> {
         // Nobody clears what a program does not say it needs.
-        let mut p = Proc { id: 1, parent: 0, m: Mem { ram: Box::new([0xa5; 65536]), bad: None, sp: 0 }, cpu: Cpu::default(), open: vec![], end: 0, over: None };
+        let mut p = Proc { id: 1, parent: 0, m: Mem { ram: Box::new([0xa5; 65536]), bad: None, sp: 0 }, cpu: Cpu::default(), open: vec![], end: 0, over: None, signal: 0, deaf: false };
         p.open = [Open::In, Open::Out, Open::Err].map(|to| {
             let read = matches!(to, Open::In);
             Some(Rc::new(RefCell::new(Handle { to, read, write: !read, append: false })))
@@ -275,6 +297,12 @@ impl World {
             let before = all[at].cpu.cycles;
             let more = self.turn(&mut all, at, f, max.saturating_sub(spent))?;
             spent += all[at].cpu.cycles - before;
+            if self.tty.as_mut().is_some_and(|t| t.stopped()) {
+                for p in all.iter_mut().filter(|p| !p.deaf && p.over.is_none()) {
+                    (p.over, p.signal) = (Some(0), 2);
+                    p.open.clear()
+                }
+            }
             if let Some(b) = all[0].over {
                 return Ok(End { said: std::mem::take(&mut self.said), cycles: spent, b, halted: f.is_some() && all[0].cpu.pc == GATE });
             }
@@ -321,13 +349,18 @@ impl World {
                     32 => {
                         let id = all.iter().map(|p| p.id).max().unwrap() + 1;
                         let p = &all[at];
-                        let mut c = Proc { id, parent: p.id, m: p.m.clone(), cpu: p.cpu.clone(), open: p.open.clone(), end: p.end, over: None };
+                        let mut c = Proc { id, parent: p.id, m: p.m.clone(), cpu: p.cpu.clone(), open: p.open.clone(), end: p.end, over: None, signal: 0, deaf: p.deaf };
                         c.m.put(s + 1, 0);
                         c.m.put(s + 4, 0);
                         step(&mut c)?;
                         all.push(c);
                         give = true;
                         Ok(id)
+                    }
+                    35 if x == 2 => {
+                        let was = p.deaf;
+                        p.deaf = more[0] == 1;
+                        Ok(was as u16)
                     }
                     55 => {
                         let id = p.id;
@@ -336,9 +369,9 @@ impl World {
                             Some(k) => {
                                 let c = &mut all[k];
                                 c.parent = 0;
-                                let (gone, b) = (c.id, c.over.unwrap());
+                                let (gone, b, sig) = (c.id, c.over.unwrap(), c.signal);
                                 if more[0] != 0 {
-                                    all[at].m.put(more[0], (b as u16) << 8)
+                                    all[at].m.put(more[0], (b as u16) << 8 | sig as u16)
                                 }
                                 Ok(gone)
                             }
@@ -379,6 +412,10 @@ impl World {
                 p.m.ram[p.cpu.s as usize - 12..p.cpu.s as usize].fill(0xee)
             }
             step(p)?;
+            // Somebody may type control-C.
+            if p.cpu.cycles - first > 1_000_000 && self.tty.as_ref().is_some_and(|t| t.real.is_some()) {
+                return Ok(true);
+            }
             if p.cpu.cycles - first > max {
                 return Err(format!("no end after {max} cycles, pc ${:04x}", p.cpu.pc));
             }
@@ -400,7 +437,7 @@ impl World {
         let (name, args) = match (m.text(name), get(m)) { (Ok(n), Ok(v)) => (n, v), (Err(e), _) | (_, Err(e)) => return Ok(Err(e)) };
         let code = match &self.disk {
             Disk::Memory(d) => d.get(name.trim_start_matches("./")).cloned().ok_or(ENOENT),
-            Disk::Folder(d) => Self::real(d, &name).and_then(|p| std::fs::read(p).map_err(|e| kind(&e))),
+            Disk::Folder(d) => Self::real(&self.lib, d, &name).and_then(|p| std::fs::read(p).map_err(|e| kind(&e))),
         };
         let code = match code { Ok(c) => c, Err(e) => return Ok(Err(e)) };
         m.ram.fill(0xa5);
@@ -458,7 +495,11 @@ impl World {
         }))
     }
     /// A path inside the folder, or none.
-    fn real(root: &Path, name: &str) -> Result<PathBuf, u16> {
+    fn real(lib: &Option<PathBuf>, root: &Path, name: &str) -> Result<PathBuf, u16> {
+        let (root, name) = match (lib, name.strip_prefix("/usr/lib/ku/")) {
+            (Some(l), Some(n)) => (&**l, n),
+            _ => (root, name),
+        };
         let p = Path::new(name);
         if !p.components().all(|c| matches!(c, Component::Normal(_) | Component::CurDir)) {
             return Err(EACCES);
@@ -506,7 +547,7 @@ impl World {
                 Open::Mem { name, at: 0 }
             }
             Disk::Folder(d) => {
-                let p = World::real(d, name)?;
+                let p = Self::real(&self.lib, d, name)?;
                 if p.is_dir() {
                     if write {
                         return Err(EISDIR);
@@ -532,7 +573,7 @@ impl World {
     fn remove(&mut self, name: &str) -> Result<u16, u16> {
         match &mut self.disk {
             Disk::Memory(f) => f.remove(name.trim_start_matches("./")).map(|_| 0).ok_or(ENOENT),
-            Disk::Folder(d) => std::fs::remove_file(World::real(d, name)?).map(|_| 0).map_err(|e| kind(&e)),
+            Disk::Folder(d) => std::fs::remove_file(Self::real(&self.lib, d, name)?).map(|_| 0).map_err(|e| kind(&e)),
         }
     }
     fn rename(&mut self, from: &str, to: &str) -> Result<u16, u16> {
@@ -542,7 +583,7 @@ impl World {
                 f.insert(to.trim_start_matches("./").into(), v);
                 Ok(0)
             }
-            Disk::Folder(d) => std::fs::rename(World::real(d, from)?, World::real(d, to)?).map(|_| 0).map_err(|e| kind(&e)),
+            Disk::Folder(d) => std::fs::rename(Self::real(&self.lib, d, from)?, Self::real(&self.lib, d, to)?).map(|_| 0).map_err(|e| kind(&e)),
         }
     }
     /// Only what a terminal answers.

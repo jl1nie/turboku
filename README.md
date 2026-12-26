@@ -1,6 +1,6 @@
 # TurboKu
 
-8ビットと16ビットのCPUの機械語を直接出す、型推論つきの小さな言語 `ku`（名前と書き方は仮）と、そのコンパイラの試作。いまの対象は6809で、68000版とIDEはこれから作る。
+8ビットと16ビットのCPUの機械語を直接出す、型推論つきの小さな言語 `ku`（名前と書き方は仮）と、そのコンパイラの試作。いまの対象は6809で、68000版はこれから作る。kuで書いた、Turbo Pascal風の画面（`tku`）もある。
 
 コンパイラは2つある。Rustで書いたもの（依存は [rs6809](https://github.com/jl1nie/rs6809) だけ）と、ku自身で書いた、64KBのメモリの6809で動くもの。
 
@@ -21,6 +21,8 @@ ku kit k
 ku run --max 9000000000 k/ku -- -O2 -L k -o hello examples/hello.ku
 ku run hello
 
+cargo run --release --bin tku hello.ku    # TurboKuの画面を、この端末で試す
+
 cargo test --release                      # コンパイラのテスト、乱数テスト
 cargo run --release --bin bench           # 比較用プログラムの測定
 cargo run --release --bin stages 0 1 2    # kuで書いたコンパイラの、最適化のレベルごとの速さ
@@ -33,6 +35,7 @@ cargo run --release --bin dis FILE        # FUZIX向けの実行ファイルを�
 - `RESULTS.md`: Cコンパイラとの比較
 - `examples/`: 例題。`notes` は依存先（`ring`）つきのプロジェクト、`words` は字句と名前の表、`copy.ku` はFUZIX向けのファイルの写し
 - `self/`: kuで書いたコンパイラ（SPECの22章）。FUZIXの上で動き、自分自身を訳せる。`ku kit FOLDER` で必要なものが1つのフォルダに揃う
+- `tku/`: TurboKu。ソースを書いて訳して動かす画面。使い方は [tku/README.md](tku/README.md)
 - `OPTIMIZE.md`: `-O2` の段（ku4）の最適化の計画
 - `lib/`: 標準ライブラリ（`fmt` `str` `mem` `arena` `names`）。一覧はSPECの24章
 - `targets/`: 環境ごとの起動部分、コンソール、ファイル。`multicomp`（OSなし）と `fuzix`
@@ -48,5 +51,5 @@ cargo run --release --bin dis FILE        # FUZIX向けの実行ファイルを�
 | `src/codegen.rs` `peephole.rs` | 6809のコード生成 |
 | `src/asm.rs` `link.rs` `runtime.rs` | 機械語への変換、配置、掛け算と割り算 |
 | `src/run.rs` | rs6809での実行 |
-| `src/fuzix.rs` | FUZIXの呼び出しをまねる環境 |
+| `src/fuzix.rs` `screen.rs` | FUZIXの呼び出しと端末をまねる環境 |
 | `src/interp.rs` `text.rs` | テストと比較のためのインタプリタ、アセンブラ |

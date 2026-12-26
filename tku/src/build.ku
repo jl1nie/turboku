@@ -12,9 +12,25 @@ pub var args: [PATH]u8
 pub var level: u8
 pub const LINES: u8 = 3
 // The window with messages below the text.
-pub var said: [240]u8
+pub var said: [640]u8
 pub var count: u16
-pub fn clear() { count = 0 }
+pub var many: u8                // messages with a place in a file
+pub var now: u8                 // the one of them that is looked at
+pub fn clear() {
+    count = 0
+    many = 0
+    now = 0
+}
+// Where message k starts.
+fn start(k: u8) -> u16 {
+    var i: u16 = 0
+    var left = k
+    while left != 0 && i < count {
+        if said[i] == '\n' { left -= 1 }
+        i += 1
+    }
+    return i
+}
 pub fn say(s: []u8) {
     for c in s {
         if count == said.len { return }
@@ -32,10 +48,15 @@ pub fn draw() {
 pub fn show() {
     let row = view.FIRST + view.high
     if row >= term.ROWS - 1 { return }
-    var i: u16 = 0
+    // The one at hand is in the middle, when there are more than fit.
+    var k: u8 = 0
+    if many > LINES && now != 0 { k = min(now - 1, many - LINES) }
+    var i = start(k)
     for r in 0..LINES {
         term.go(row + 2 + r, 1)
         term.put(term.DOWN)
+        term.reverse(many > 1 && k == now)
+        k += 1
         term.put(' ')
         var n: u8 = 0
         while i < count {
@@ -48,6 +69,7 @@ pub fn show() {
             }
         }
         term.times(' ', 77 - n)
+        term.reverse(false)
         term.put(term.DOWN)
     }
     term.flush()
@@ -107,15 +129,19 @@ pub fn compile() -> bool {
         if n == 0 { break }
         say(got[..n])
     }
-    return sys.ended() == 0
+    let ok = sys.ended() == 0 && !sys.stopped
+    var file: [PATH]u8
+    while place(many, &file) != 0 { many += 1 }
+    return ok
 }
-// The file and the line that a message starts with, like "main.ku:12: ...".
-pub fn place(name: []u8) -> u16 {
-    var k: u16 = 0
+// The file and the line that message m starts with, like "main.ku:12: ...".
+pub fn place(m: u8, name: []u8) -> u16 {
+    let at = start(m)
+    var k = at
     while k < count && said[k] != ':' && said[k] != ' ' && said[k] != '\n' { k += 1 }
-    if k < 4 || k >= count || said[k] != ':' || said[k - 3] != '.' || k + 1 > name.len { return 0 }
-    for i in 0..k { name[i] = said[i] }
-    name[k] = 0
+    if k < at + 4 || k >= count || said[k] != ':' || said[k - 3] != '.' || k - at + 1 > name.len { return 0 }
+    for i in at..k { name[i - at] = said[i] }
+    name[k - at] = 0
     var n: u16 = 0
     k += 1
     while k < count && said[k] >= '0' && said[k] <= '9' {
@@ -184,5 +210,5 @@ pub fn run() {
     term.begin()
     var note: [80]u8
     clear()
-    say(format(&note, "{program()} ended with {b}"))
+    if sys.stopped { say(format(&note, "{program()} was stopped")) } else { say(format(&note, "{program()} ended with {b}")) }
 }

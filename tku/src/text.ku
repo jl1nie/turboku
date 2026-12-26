@@ -11,7 +11,8 @@ pub var changed: bool
 pub const TOP: u8 = 0           // the first line in the window
 pub const FROM: u8 = 1          // the block
 pub const TO: u8 = 2
-pub var marks: [3]u16
+pub const WRONG: u8 = 3         // the lines with mistakes from the last compile
+pub var marks: [13]u16
 
 pub fn start(m: []u8) {
     room = m
@@ -29,8 +30,31 @@ pub fn at(p: u16) -> u8 {
     if p < gap { return room[p] }
     return room[p + free]
 }
+// It takes as long as the way: two bytes at a time.
 fn move_to(p: u16) {
-    if p < gap { mem.copy(room[p + free..gap + free], room[p..gap]) } else if p > gap { mem.copy(room[gap..p], room[gap + free..p + free]) }
+    if p < gap {
+        var n = gap - p
+        var from = &room[gap]
+        var to = &room[gap + free]
+        while n >= 2 {
+            from -= 2
+            to -= 2
+            (to as *u16).* = (from as *u16).*
+            n -= 2
+        }
+        if n != 0 { room[p + free] = room[p] }
+    } else if p > gap {
+        var n = p - gap
+        var from = &room[gap + free]
+        var to = &room[gap]
+        while n >= 2 {
+            (to as *u16).* = (from as *u16).*
+            from += 2
+            to += 2
+            n -= 2
+        }
+        if n != 0 { room[p - 1] = room[p + free - 1] }
+    }
     gap = p
 }
 // Memory that nobody uses until the text changes.
@@ -146,13 +170,38 @@ pub fn back() -> u16 {
 // The start and the end of the line at p.
 pub fn begin_of(p: u16) -> u16 {
     var q = p
-    while q != 0 && at(q - 1) != '\n' { q -= 1 }
-    return q
+    if q > gap {
+        for c in room[gap + free..q + free].rev() {
+            if c == '\n' { return q }
+            q -= 1
+        }
+    }
+    for c in room[..q].rev() {
+        if c == '\n' { return q }
+        q -= 1
+    }
+    return 0
 }
 pub fn end_of(p: u16) -> u16 {
     var q = p
-    while q != len && at(q) != '\n' { q += 1 }
-    return q
+    if q < gap {
+        for c in room[q..gap] {
+            if c == '\n' { return q }
+            q += 1
+        }
+    }
+    for c in room[q + free..] {
+        if c == '\n' { return q }
+        q += 1
+    }
+    return len
+}
+// How many lines end between two places.
+pub fn lines(from: u16, to: u16) -> u16 {
+    var n: u16 = 0
+    if from < gap { for c in room[from..min(to, gap)] { if c == '\n' { n += 1 } } }
+    if to > gap { for c in room[max(from, gap) + free..to + free] { if c == '\n' { n += 1 } } }
+    return n
 }
 pub fn next_line(p: u16) -> u16 { return min(end_of(p) + 1, len) }
 pub fn is_at(p: u16, s: []u8) -> bool {

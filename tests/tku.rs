@@ -13,6 +13,10 @@ fn home() -> PathBuf {
 fn tku() -> &'static Image {
     static I: OnceLock<Image> = OnceLock::new();
     I.get_or_init(|| {
+        // KU_TKU: another build of it, such as one by the compiler written in ku.
+        if let Ok(f) = std::env::var("KU_TKU") {
+            return Image::fuzix(std::fs::read(f).unwrap());
+        }
         let o = Options { inline: Inline::Off, size: 30.0, ..Options::default() };
         Image::fuzix(Project::open(&home().join("tku")).unwrap().build(&o).unwrap().code)
     })
@@ -24,6 +28,8 @@ struct End {
     /// The number it ended with; none when it still waits for a key.
     code: Option<u8>,
     bytes: usize,
+    /// Until it ended.
+    cycles: u64,
 }
 /// Each of the keys comes when everything before it is done.
 fn play(files: &[(&str, &str)], args: &[&str], keys: &[&str]) -> End {
@@ -63,9 +69,9 @@ fn play_on(d: Files, args: &[&str], keys: &[&str]) -> End {
     w.tty = Some(Tty::new(&keys.iter().map(|k| &k[..]).collect::<Vec<_>>()));
     let mut a = vec!["tku"];
     a.extend(args);
-    let code = match w.run(tku(), None, &a, 30_000_000_000) {
-        Ok(e) => Some(e.b),
-        Err(e) if e == LAST_KEY => None,
+    let (code, cycles) = match w.run(tku(), None, &a, 30_000_000_000) {
+        Ok(e) => (Some(e.b), e.cycles),
+        Err(e) if e == LAST_KEY => (None, 0),
         Err(e) => panic!("{e}\n{}", w.tty.unwrap().screen.text(true)),
     };
     let t = w.tty.unwrap();
@@ -80,7 +86,7 @@ fn play_on(d: Files, args: &[&str], keys: &[&str]) -> End {
         }
     }
     let Disk::Memory(files) = w.disk else { unreachable!() };
-    End { shots, files, code, bytes: t.screen.bytes }
+    End { shots, files, code, bytes: t.screen.bytes, cycles }
 }
 const HELLO: &str = "use con\n\nfn main() {\n    con.puts(\"Hello\\n\")\n}\n";
 const ESC: &str = "\x1b";
@@ -169,11 +175,41 @@ fn goes_to_a_mistake() {
     let e = play_all(&two, &["main.ku"], &[F9, F6]);
     e.shows("┌─ main.ku ─");
 }
+const F7: &str = "\x1b[18~";
+const F8: &str = "\x1b[19~";
+#[test]
+fn from_mistake_to_mistake() {
+    let main = "use part\n\nfn a() { b(1) }\nfn b() { let x: u8 = true }\nfn c() { nowhere() }\nfn main() {\n    a()\n    b()\n    c()\n    part.go()\n}\n";
+    let two = [("main.ku", main), ("part.ku", "\n\npub fn go() { here }\n")];
+    // It starts with those of the file in the window; the ones of other files are above here.
+    let e = play_all(&two, &["main.ku"], &[F9]);
+    e.shows("│ part.ku:3: ");
+    e.shows("« main.ku:3: ");
+    e.shows("│ main.ku:4: ");
+    e.shows("─ 3:1 ─");
+    e.shows("┌─ main.ku ─");
+    let e = play_all(&two, &["main.ku"], &[F9, F8, F8, F8]);
+    e.shows("│ main.ku:4: ");
+    e.shows("« main.ku:5: ");
+    e.shows("─ 5:1 ─");
+    // In the other file, and back.
+    let e = play_all(&two, &["main.ku"], &[F9, F8, F7, F7]);
+    e.shows("┌─ part.ku ─");
+    e.shows("─ 3:1 ─");
+    e.shows("« part.ku:3: ");
+    let e = play_all(&two, &["main.ku"], &[F9, F7, F8, F8]);
+    e.shows("┌─ main.ku ─");
+    e.shows("─ 4:1 ─");
+    // Lines that were added are counted: the second mistake is two lines further down.
+    let e = play_all(&two, &["main.ku"], &[F9, "\r\r", F8]);
+    e.shows(" 6:1 ─");
+    e.shows("│fn b() ");
+}
 #[test]
 fn a_level_and_a_primary_file() {
     let two = [("main.ku", "use part\n\nfn main() { part.go() }\n"), ("part.ku", "use con\npub fn go() { con.puts(\"part\") }\n")];
     // The third of the levels, and main.ku as the file to compile while part.ku is in the window.
-    let e = play_all(&two, &["part.ku"], &["\x1bc", DOWN, DOWN, DOWN, "\r", "\x1bc", "\x1b[A", "\r", "main.ku\r", RUN]);
+    let e = play_all(&two, &["part.ku"], &["\x1bc", DOWN, DOWN, DOWN, DOWN, DOWN, "\r", "\x1bc", "\x1b[A", "\r", "main.ku\r", RUN]);
     assert!(e.last().starts_with("part\nPress"), "{}", e.last());
     let small = e.files["main"].len();
     let e = play_all(&two, &["main.ku"], &[F9]);
@@ -287,6 +323,39 @@ fn zooms_and_helps() {
     assert!(e.last().contains("Messages") && !e.last().contains("line 16"));
     play(&[("a.ku", &long)], &["a.ku"], &["\x1bOP"]).shows("F9 compile");
     play(&[("a.ku", &long)], &["a.ku"], &["\x1bOP", " "]).shows("│line 15 ");
+}
+#[test]
+fn stops_a_program() {
+    // Control-C ends the program, and not the IDE.
+    let e = play_all(&[("wait.ku", "use con\nfn main() { con.getc() }\n")], &["wait.ku"], &[RUN, "\x03", " "]);
+    e.shows("wait was stopped");
+    e.shows("┌─ wait.ku ─");
+}
+/// How much fits, and what a key costs then.
+#[test]
+fn a_long_file() {
+    let line = "    let x = some(value, 12)      // a line of forty-nine\n";
+    let most = (0..).take_while(|n| {
+        let e = play(&[("a.ku", &line.repeat(n * 20))], &["a.ku"], &[]);
+        !e.last().contains("too long")
+    }).count() - 1;
+    let text = line.repeat(most * 20);
+    println!("{} bytes of text fit", text.len());
+    assert!(text.len() > 22_000);
+    let cost = |keys: &[&str]| {
+        let run = |k: &[&str]| {
+            let mut k = k.to_vec();
+            k.extend(["\x1bx", "n"]);
+            play(&[("a.ku", &text)], &["a.ku"], &k)
+        };
+        let (a, b) = (run(&keys[..keys.len() - 1]), run(keys));
+        (b.cycles - a.cycles, b.bytes - a.bytes)
+    };
+    for (what, keys) in [("a letter", vec!["\x11C", "x", "y", "z"]), ("the first letter at the start", vec!["x\x11C ", "\x11R", "x"]), ("Enter", vec!["\x18\x18", "\r", "\r"]), ("a line down", vec!["x", DOWN]), ("a page down", vec!["x", "\x03", "\x03"]), ("to the end", vec!["x", "\x11C"]), ("^Y", vec!["\x18", "\x19", "\x19"])] {
+        let (c, b) = cost(&keys);
+        println!("{what}: {c} cycles, {b} bytes to the screen");
+        assert!(c < 6_000_000, "{what}")
+    }
 }
 /// The text as the editor should have it.
 struct Model {
@@ -420,7 +489,7 @@ fn random(seed: u64, single: bool) {
     let k: Vec<&str> = keys.iter().map(|s| &s[..]).collect();
     let e = play(&[("a.ku", &text)], &["a.ku"], &k);
     let got = &e.files["a.ku"];
-    assert!(*got == m.t, "seed {seed}: the text\n{}\n---- should be\n{}\n{keys:?}", String::from_utf8_lossy(got).replace("\n", "$\n"), String::from_utf8_lossy(&m.t).replace("\n", "$\n"));
+    assert!(*got == m.t, "seed {seed}: {}\nthe text\n{}\n---- should be\n{}\n{keys:?}", e.last(), String::from_utf8_lossy(got).replace("\n", "$\n"), String::from_utf8_lossy(&m.t).replace("\n", "$\n"));
     let begin = m.begin(m.at);
     let line = m.t[..m.at].iter().filter(|c| **c == b'\n').count();
     let place = format!(" {}:{} ", line + 1, m.at - begin + 1);
@@ -444,13 +513,17 @@ fn random(seed: u64, single: bool) {
     let e = play(&[("a.ku", &text)], &["a.ku"], &k);
     assert_eq!(e.file("a.ku"), text, "seed {seed}: undo");
 }
+/// KU_SEED starts them elsewhere.
+fn from() -> u64 {
+    std::env::var("KU_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(1)
+}
 #[test]
 fn random_keys() {
-    (1..400).for_each(|s| random(s, false))
+    (from()..from() + 400).for_each(|s| random(s, false))
 }
 #[test]
 fn random_keys_one_by_one() {
-    (1000..1200).for_each(|s| random(s, true))
+    (from() + 1000..from() + 1200).for_each(|s| random(s, true))
 }
 #[test]
 fn keys_by_hand() {

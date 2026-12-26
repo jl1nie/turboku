@@ -98,7 +98,7 @@ fn enter() {
         full()
         return
     }
-    view.below()
+    view.broken(false)
     view.cur += 1
     view.line += 1
     blanks(deep)
@@ -107,10 +107,13 @@ fn enter() {
 fn delete_to(p: u16) {
     // From the cursor on.
     let x = column()
-    var lines = false
-    for i in view.cur..p { if text.at(i) == '\n' { lines = true } }
+    let lines = text.lines(view.cur, p)
     text.delete(view.cur, p - view.cur)
-    if lines { view.below() } else { view.touch_line(x) }
+    match lines {
+        0 => view.touch_line(x)
+        1 => view.broken(true)
+        _ => view.below()
+    }
     moved()
 }
 fn backspace() {
@@ -120,6 +123,7 @@ fn backspace() {
         back_by((x - 1) % 4 + 1)
     } else {
         view.go(view.cur - 1)
+        view.follow()
         delete_to(view.cur + 1)
     }
     moved()
@@ -399,19 +403,55 @@ fn compile() -> bool {
     let ok = build.compile()
     build.show()
     if ok { return true }
-    // To where the mistake is.
+    build.now = lines_with_mistakes()
+    mistake()
+    return false
+}
+// Marks them in the text of the window: the marks move with it when lines come and go.
+// Gives the first one in it, or the first of all.
+fn lines_with_mistakes() -> u8 {
+    var first: u8 = 255
     var file: [64]u8
-    let line = build.place(&file)
-    if line == 0 { return false }
+    var p: u16 = 0
+    var at: u16 = 1
+    for k in 0..build.many {
+        let line = build.place(k, &file)
+        text.marks[text.WRONG + k] = 0
+        if !str.eq(file[..length(&file)], name()) { continue }
+        if first == 255 { first = k }
+        while at < line && p != text.len {
+            p = text.next_line(p)
+            at += 1
+        }
+        text.marks[text.WRONG + k] = p
+    }
+    if first == 255 { return 0 }
+    return first
+}
+// To the line of the one at hand.
+fn mistake() {
+    if build.many == 0 { return }
+    var file: [64]u8
+    build.place(build.now, &file)
     let f = file[..length(&file)]
     if !str.eq(f, name()) {
-        match os.open(f) { Ok(d) => os.close(d), Err(_) => return false }
+        match os.open(f) { Ok(d) => os.close(d), Err(_) => return }
+        if !may_go() { return }
         remember()
-        if !open(f) { return false }
+        if !open(f) { return }
+        lines_with_mistakes()
     }
-    view.want = 0
-    view.go_line(line)
-    return false
+    build.show()
+    view.go(text.begin_of(text.marks[text.WRONG + build.now]))
+    moved()
+}
+fn next_mistake() {
+    if build.now + 1 < build.many { build.now += 1 }
+    mistake()
+}
+fn mistake_before() {
+    if build.now != 0 { build.now -= 1 }
+    mistake()
 }
 fn run() {
     if !compile() { return }
@@ -441,8 +481,8 @@ let lines: [16][]u8 = [
     "^Y        a line                       ^Q G         go to a line",
     "^Q Y      to the end of the line",
     "^V, Ins   write over                   ^U           undo",
-    "",
-    "F9 compile    ^F9 run    Alt+F5 what the program wrote",
+    "F9 compile   F8, F7 next mistake, the one before",
+    "^F9 run      Alt+F5 what the program wrote",
     "F10 or Alt with a letter for the menus",
 ]
 fn help() {
@@ -489,6 +529,8 @@ fn do_(what: menu.Do) {
         }
         Screen => screen()
         Compile => compile()
+        Next => next_mistake()
+        Before => mistake_before()
         Fast => menu.level = 0
         Middle => menu.level = 1
         Best => menu.level = 2
@@ -641,6 +683,8 @@ fn key(k: u16) {
         term.F0 + 3 => ask_open()
         term.F0 + 5 => zoom()
         term.F0 + 6 => back()
+        term.F0 + 7 => mistake_before()
+        term.F0 + 8 => next_mistake()
         term.F0 + 9 => compile()
         term.F0 + 10 => choose(0)
         term.CTRL_F9 => run()
