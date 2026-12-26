@@ -306,6 +306,17 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
     }
     for top in items {
         *file = top.file.clone();
+        let (t, line) = match &top.item {
+            Item::Struct { name, params, line, .. } => (Ty::Struct(cx.struct_ids[name], Rc::new(vec![Ty::U8; params.len()])), *line),
+            Item::Enum { name, params, line, .. } => (Ty::Enum(cx.enum_ids[name], Rc::new(vec![Ty::U8; params.len()])), *line),
+            _ => continue,
+        };
+        if cx.endless(&t, 0) {
+            return err(line, "this type contains itself; use a pointer");
+        }
+    }
+    for top in items {
+        *file = top.file.clone();
         cx.module = top.module;
         cx.file = top.file.clone();
         let it = &top.item;
@@ -502,6 +513,15 @@ impl Cx {
             params.push((2, true))
         }
         self.kind_of(ir::Sig { params, ret_w, ret_ptr: self.pointer(&f.ret), env })
+    }
+    /// Whether a value of this type would have another one in it, and so on without an end.
+    fn endless(&self, t: &Ty, deep: u32) -> bool {
+        deep > 40 || match t {
+            Ty::Struct(i, a) => self.structs[*i].fields.iter().any(|f| self.endless(&subst(&f.1, a), deep + 1)),
+            Ty::Enum(i, a) => self.enums[*i].variants.iter().any(|v| v.1.iter().any(|f| self.endless(&subst(f, a), deep + 1))),
+            Ty::Arr(_, t) | Ty::List(_, t) => self.endless(t, deep),
+            _ => false,
+        }
     }
     fn kind_of(&mut self, s: ir::Sig) -> usize {
         let n = self.kinds.iter().position(|k| *k == s).unwrap_or_else(|| {

@@ -58,6 +58,9 @@ struct Ck<'a, 'b> {
     locked: Vec<V>,
     /// Closures of the statement at hand, and the turns that stand for a closure's calls.
     later: Vec<usize>,
+    /// Values that the expression at hand has given away but not yet handed over, with their
+    /// line: a `?` further on would lose them.
+    flight: Vec<(String, u32)>,
     inside: Vec<usize>,
     /// Values that are lost, by line; the first is reported.
     lost: BTreeSet<(u32, String)>,
@@ -69,7 +72,7 @@ pub(crate) fn check(f: &mut FnCx, body: &[TS]) -> Res<Vec<bool>> {
     let own: Vec<bool> = f.vars.iter().map(|v| f.cx.own(&f.res(&v.ty))).collect();
     let n = own.len();
     let mut c = Ck {
-        f, own, st: St { v: vec![Bits::default(); n], dead: false }, at: vec![0; n], live: vec![], turns: vec![], locked: vec![], later: vec![], inside: vec![], lost: BTreeSet::new(), whole: vec![false; n],
+        f, own, st: St { v: vec![Bits::default(); n], dead: false }, at: vec![0; n], live: vec![], turns: vec![], locked: vec![], later: vec![], flight: vec![], inside: vec![], lost: BTreeSet::new(), whole: vec![false; n],
     };
     for (v, x) in c.f.vars.iter().enumerate().filter(|(_, x)| x.param && x.level == 0) {
         if c.own[v] {
@@ -108,6 +111,16 @@ impl Ck<'_, '_> {
     }
     /// Collect the uses of variables; `take` when the value itself is wanted.
     fn ex(&mut self, e: &TE, take: bool, maybe: bool, u: &mut Vec<Use>) -> Res<()> {
+        // What was on its way into this value is in it now.
+        let n = self.flight.len();
+        self.uses(e, take, maybe, u)?;
+        self.flight.truncate(n);
+        if take && self.is_own(&e.ty) && !self.empty(e) {
+            self.flight.push((self.ty(&e.ty), e.line))
+        }
+        Ok(())
+    }
+    fn uses(&mut self, e: &TE, take: bool, maybe: bool, u: &mut Vec<Use>) -> Res<()> {
         let no = |s: &Self, from: String| {
             if take && s.is_own(&e.ty) {
                 let t = s.ty(&e.ty);
@@ -213,7 +226,9 @@ impl Ck<'_, '_> {
     }
     /// Statements the compiler put before a value; their variables are its own.
     fn first(&mut self, b: &[TS], maybe: bool, u: &mut Vec<Use>) -> Res<()> {
+        let n = self.flight.len();
         for s in b {
+            self.flight.truncate(n);
             match s {
                 TS::Init(_, e) | TS::Expr(e) => self.ex(e, true, maybe, u)?,
                 TS::Set(l, e) => {
@@ -234,6 +249,7 @@ impl Ck<'_, '_> {
                 }
             }
         }
+        self.flight.truncate(n);
         Ok(())
     }
     /// The uses of one statement happen. A variable that is given away may not be
@@ -255,8 +271,11 @@ impl Ck<'_, '_> {
             self.give(x.v, x.maybe, x.line)?
         }
         for n in std::mem::take(&mut self.later) {
+            // A return in it does not leave the function.
             let k = &self.f.clos[n];
-            self.turns(None, true, &k.body, Some(&k.params))?
+            let flight = std::mem::take(&mut self.flight);
+            self.turns(None, true, &k.body, Some(&k.params))?;
+            self.flight = flight
         }
         Ok(())
     }
@@ -270,9 +289,11 @@ impl Ck<'_, '_> {
         Ok(())
     }
     fn value(&mut self, e: &TE) -> Res<()> {
-        let mut u = Vec::new();
+        let (mut u, n) = (Vec::new(), self.flight.len());
         self.ex(e, true, false, &mut u)?;
-        self.happen(&u)
+        self.happen(&u)?;
+        self.flight.truncate(n);
+        Ok(())
     }
     /// A value like None: of an own type, with nothing in it.
     fn empty(&self, e: &TE) -> bool {
@@ -389,15 +410,22 @@ impl Ck<'_, '_> {
     }
     /// The variable a matched value is in; anything else is evaluated here.
     fn source(&mut self, e: &TE) -> Res<Option<V>> {
-        let mut u = Vec::new();
+        let (mut u, n) = (Vec::new(), self.flight.len());
         self.ex(e, !matches!(e.k, TEK::Local(_) | TEK::Global(_) | TEK::Deref(_) | TEK::Index(..) | TEK::Field(..)), false, &mut u)?;
         self.happen(&u)?;
+        self.flight.truncate(n);
         Ok(match e.k {
             TEK::Local(v) => Some(v),
             _ => None,
         })
     }
     fn stmt(&mut self, s: &TS) -> Res<()> {
+        let n = self.flight.len();
+        let r = self.happens(s, n);
+        self.flight.truncate(n);
+        r
+    }
+    fn happens(&mut self, s: &TS, flight: usize) -> Res<()> {
         match s {
             TS::Never => self.st = self.dead(),
             TS::Decl(v) => {
@@ -533,6 +561,9 @@ impl Ck<'_, '_> {
             TS::Return(e) => {
                 if let Some(e) = e {
                     self.value(e)?
+                }
+                if let Some((t, line)) = self.flight[..flight].last().cloned() {
+                    self.lose(line, format!("the {t} that is given away here is lost if the ? behind it returns; use the ? before there is such a value"))
                 }
                 // From a closure back into the call.
                 let from = self.inside.last().map_or(0, |t| self.turns[*t].live);

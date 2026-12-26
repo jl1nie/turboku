@@ -592,6 +592,46 @@ fn mistakes_with_options() {
         assert!(e.starts_with(&format!("main.ku:{}: ", want.line)) || e.contains("may still hold"), "{e}{}: {}\n{b}", want.line, want.msg)
     }
 }
+/// Both compilers accept the same, and nothing that has an owner is left behind.
+#[test]
+fn random_flights() {
+    let (yes, no) = (std::sync::atomic::AtomicU64::new(0), std::sync::atomic::AtomicU64::new(0));
+    let t = project::target("fuzix").unwrap();
+    random("KU_FLIGHTS", 160, |k| {
+        let src = options::flights(k);
+        let mine = with(&compiler().0, &[("main", &src)], (k % 3) as u8);
+        match ku::compile_for(&src, &ku::codegen::Options::default(), t) {
+            Err(e) => {
+                let m = mine.err().unwrap_or_else(|| panic!("seed {k}: only one says {}\n{src}", e.msg));
+                assert!(m.starts_with("main.ku:"), "seed {k}: {m}\n{src}");
+                no.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                None
+            }
+            Ok(i) => {
+                let (b, said) = run(&i, &["x"]).unwrap_or_else(|e| panic!("seed {k}: {e}\n{src}"));
+                assert!(b == 0 && said.ends_with(" 0"), "seed {k}: {said}\n{src}");
+                yes.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                Some((src, said))
+            }
+        }
+    });
+    let (yes, no) = (yes.into_inner(), no.into_inner());
+    println!("{yes} accepted, {no} refused");
+    assert!(yes > 0 && no > 0, "{yes} {no}")
+}
+/// A type with itself inside is a mistake, not the end of the compiler.
+#[test]
+fn types_without_an_end() {
+    let t = project::target("fuzix").unwrap();
+    for b in ["struct N { v: u8, next: Option<N> }", "enum N { A, B(u8, N) }", "struct M { n: [2]N }\nstruct N { m: Option<M> }", "struct B<T> { v: T, more: Option<B<T>> }\nstruct N { b: B<u8> }"] {
+        for own in ["", "own struct F { n: u8 }\n"] {
+            let src = format!("{own}{b}\nfn go(n: &N) {{ }}\nfn take(n: N) {{ let k = n }}\nfn main() {{ let g = go\n let t = take }}\n");
+            for e in [with(&compiler().0, &[("main", &src)], 0).err(), ku::front_for(&src, t).err().map(|e| e.msg)] {
+                assert!(e.as_ref().is_some_and(|e| e.contains("contains itself")), "{e:?}\n{src}")
+            }
+        }
+    }
+}
 #[test]
 fn random_failures() {
     random("KU_FAILS", 60, |k| Some(options::failing(k)))

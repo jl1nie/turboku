@@ -360,6 +360,15 @@ pub fn has_owner(x: u8) -> bool {
     if q != STRUCT && q != ENUM { return false }
     let s = tn[t] as *Sym
     if s.flags & FREE != 0 { return false }
+    deep += 1
+    if deep > 20 { lex.bad(why.A_TYPE_CONTAINS) }
+    let has = owner_of(s, q, t)
+    deep -= 1
+    // Not before all of them are known.
+    if !has && brief && s.val == 0 { s.flags |= FREE }
+    return has
+}
+fn owner_of(s: *Sym, q: u8, t: u8) -> bool {
     if q == STRUCT { if s.flags & OWN != 0 || owner_in(s.list, t) { return true } } else {
         var rest = s.list
         while let Some(v) = rest {
@@ -367,8 +376,6 @@ pub fn has_owner(x: u8) -> bool {
             rest = v.next
         }
     }
-    // Not before all of them are known.
-    if brief && s.val == 0 { s.flags |= FREE }
     return false
 }
 pub var owns: bool              // the function at hand has to do with values that have an owner

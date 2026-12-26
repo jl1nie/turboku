@@ -10,7 +10,7 @@ pub fn samples() -> Vec<(String, String, String)> {
     v.into_iter().map(|p| (p.file_stem().unwrap().to_str().unwrap().into(), std::fs::read_to_string(&p).unwrap(), std::fs::read_to_string(p.with_extension("want")).unwrap_or_default())).collect()
 }
 /// What stands before each of the wrong programs.
-pub const PRE: &str = "use con\nstruct S { a: u8, p: *u8 }\nenum E { A, B }\nown struct F { n: u8 }\nfn opt(n: u8) -> Option<u8> { if n == 0 { return None }\n return Some(n) }\nfn res(n: u8) -> Result<u8, u8> { return Ok(n) }\nfn txt() -> Result<u8, *u8> { return Ok(1) }\nfn err() -> Result<u8, Error> { return Ok(1) }\nfn own_() -> Option<F> { return None }\nvar b: [8]u8\nvar g: u8\n";
+pub const PRE: &str = "use con\nstruct S { a: u8, p: *u8 }\nenum E { A, B }\nown struct F { n: u8 }\nfn opt(n: u8) -> Option<u8> { if n == 0 { return None }\n return Some(n) }\nfn res(n: u8) -> Result<u8, u8> { return Ok(n) }\nfn txt() -> Result<u8, *u8> { return Ok(1) }\nfn err() -> Result<u8, Error> { return Ok(1) }\nfn own_() -> Option<F> { return None }\nfn eat(f: F, n: u8) -> u8 { let F(k) = f\n return k + n }\nfn eat2(n: u8, f: F) -> u8 { return eat(f, n) }\nvar b: [8]u8\nvar g: u8\n";
 /// Bodies, what the function around them gives back, and a part of what is said.
 pub const WRONG: &[(&str, &str, &str)] = &[
     ("let p: *u8 = null", "", "there is no null"),
@@ -49,6 +49,11 @@ pub const WRONG: &[(&str, &str, &str)] = &[
     ("format(\"{g}\")", "", "expected"),
     ("let t = format(&g, \"{g}\")", "", "expected []u8"),
     ("let f = own_()?\n return Some(1)", "Option<u8>", "may still hold"),
+    ("let f = F(1)\n g = eat(f, opt(1)?)\n return Some(1)", "Option<u8>", "lost if the ?"),
+    ("g = eat(own_()?, opt(1)?)\n return Some(1)", "Option<u8>", "lost if the ?"),
+    ("g = eat(F(1), 2 + opt(1)?)\n return Some(1)", "Option<u8>", "lost if the ?"),
+    ("let f = F(1)\n let (h, n) = (f, opt(1)?)\n return Some(eat(h, n))", "Option<u8>", "lost if the ?"),
+    ("let f = F(1)\n g = eat2(opt(1)?, f)\n return Some(1)", "Option<u8>", "may still hold"),
     ("let f = F(1)\n g = opt(1)?\n let F(n) = f\n return Some(n)", "Option<u8>", "may still hold"),
 ];
 pub fn wrong(body: &str, ret: &str) -> String {
@@ -266,4 +271,84 @@ pub fn texts(seed: u64) -> (String, String) {
         writeln!(want, "[{out}] {}", out.len()).unwrap()
     }
     (s + "}\n", want)
+}
+/// Values with an owner on their way to calls and into others, with a ? anywhere: `live`
+/// counts those that are there. What is accepted ends with none.
+#[allow(dead_code)]
+pub fn flights(seed: u64) -> String {
+    fn number(r: &mut Rng, deep: u32, vars: &mut Vec<String>) -> String {
+        match if deep == 0 { r.n(2) } else { r.n(8) } {
+            0 => format!("{}", r.n(5)),
+            1 => format!("opt({})?", r.n(4)),
+            2 => format!("({} + {})", number(r, deep - 1, vars), number(r, deep - 1, vars)),
+            3 => format!("drop({})", owned(r, deep - 1, vars)),
+            4 => format!("eat({}, {})", owned(r, deep - 1, vars), number(r, deep - 1, vars)),
+            5 => format!("tae({}, {})", number(r, deep - 1, vars), owned(r, deep - 1, vars)),
+            6 => format!("both({}, {})", owned(r, deep - 1, vars), owned(r, deep - 1, vars)),
+            _ => format!("ends(P({}, {}))", owned(r, deep - 1, vars), number(r, deep - 1, vars)),
+        }
+    }
+    fn owned(r: &mut Rng, deep: u32, vars: &mut Vec<String>) -> String {
+        if !vars.is_empty() && r.yes(40) {
+            let k = r.n(vars.len() as u64) as usize;
+            return vars.remove(k);
+        }
+        match if deep == 0 { r.n(2) } else { r.n(3) } {
+            0 => format!("mk({})", r.n(5)),
+            1 => format!("may({})?", r.n(4)),
+            _ => format!("mk({})", number(r, deep - 1, vars)),
+        }
+    }
+    let mut r = Rng(seed.wrapping_mul(0x9E3779B97F4A7C15) | 1);
+    let (mut b, mut vars) = (String::new(), vec![]);
+    for k in 0..2 + r.n(3) {
+        if r.yes(35) {
+            let e = owned(&mut r, 1, &mut vars);
+            writeln!(b, "    let f{k} = {e}").unwrap();
+            vars.push(format!("f{k}"))
+        } else {
+            let e = number(&mut r, 2, &mut vars);
+            writeln!(b, "    s += {e}").unwrap()
+        }
+    }
+    for v in vars {
+        writeln!(b, "    s += drop({v})").unwrap()
+    }
+    format!("use con
+own struct F {{ n: u8 }}
+struct P {{ f: F, n: u8 }}
+var live: u8
+fn mk(n: u8) -> F {{
+    live += 1
+    return F(n)
+}}
+fn drop(f: F) -> u8 {{
+    let F(n) = f
+    live -= 1
+    return n
+}}
+fn opt(n: u8) -> Option<u8> {{
+    if n == 0 {{ return None }}
+    return Some(n)
+}}
+fn may(n: u8) -> Option<F> {{
+    if n == 0 {{ return None }}
+    return Some(mk(n))
+}}
+fn eat(f: F, n: u8) -> u8 {{ return drop(f) + n }}
+fn tae(n: u8, f: F) -> u8 {{ return drop(f) + n }}
+fn both(a: F, b: F) -> u8 {{ return drop(a) + drop(b) * 2 }}
+fn ends(p: P) -> u8 {{
+    let P(f, n) = p
+    return drop(f) + n
+}}
+fn go() -> Option<u8> {{
+    var s: u8 = 0
+{b}    return Some(s)
+}}
+fn main() {{
+    if let Some(n) = go() {{ print(\"{{n}} \") }} else {{ print(\"none \") }}
+    print(\"{{live}}\")
+}}
+")
 }

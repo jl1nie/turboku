@@ -119,7 +119,8 @@ pub const X_AND_C: u8 = 115
 pub const CANNOT_BE_WRITTEN: u8 = 116
 pub const TAKES_A_TEXT: u8 = 117
 pub const MAIN_IS_WRITTEN: u8 = 118
-pub let texts: [119]*u8 = [
+pub const GIVEN_AND_LOST: u8 = 119
+pub let texts: [120]*u8 = [
     "the file of tokens is not complete",
     "expected a name",
     "expected end of statement",
@@ -239,4 +240,5 @@ pub let texts: [119]*u8 = [
     "this cannot be written in a text; integers, bool and texts can",
     "print and format take a text with the values in it, like print(\"n = {n}\\n\")",
     "main is written fn main(), with (args: []*u8) for the arguments and -> u8 for a result if it needs them",
+    "a value with an owner that is given away here is lost if the ? behind it returns; use the ? before there is such a value",
 ]

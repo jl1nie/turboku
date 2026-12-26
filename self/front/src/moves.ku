@@ -60,8 +60,18 @@ fn items(l: Option<*fr.Item>, maybe: bool) {
 var queue: [16]Option<*fr.Clo>
 var from: u8
 var to: u8
+// How many values the expression at hand has given away but not yet handed over: a `?`
+// further on would lose them.
+var flight: u8
 // Take: the value itself is wanted.
 fn ex(e: *fr.Node, take: bool, maybe: bool) {
+    // What was on its way into this value is in it now.
+    let n = flight
+    uses(e, take, maybe)
+    flight = n
+    if take && sy.has_owner(e.ty) && !empty(e) { flight += 1 }
+}
+fn uses(e: *fr.Node, take: bool, maybe: bool) {
     let o = e.op
     if o == fr.DO {
         first((e as *fr.Do).first, maybe)
@@ -113,7 +123,9 @@ fn ex(e: *fr.Node, take: bool, maybe: bool) {
 // Statements that the compiler put before a value; their variables are its own.
 fn first(l: Option<*fr.St>, maybe: bool) {
     var rest = l
+    let n = flight
     while let Some(s) = rest {
+        flight = n
         match s.op {
             fr.INIT => ex(s.b, s.val == 0, maybe)
             fr.SET => {
@@ -140,6 +152,7 @@ fn first(l: Option<*fr.St>, maybe: bool) {
         }
         rest = s.next
     }
+    flight = n
 }
 fn starts(l: Option<*fr.Var>) {
     var rest = l
@@ -162,6 +175,9 @@ fn now() {
     byte(event.NOW)
     let mine = from
     from = to
+    // A return in a closure does not leave the function.
+    let n = flight
+    flight = 0
     for i in mine..from {
         if let Some(c) = queue[i] {
             byte(event.CLOSURE)
@@ -173,10 +189,13 @@ fn now() {
     }
     to = mine
     from = mine
+    flight = n
 }
 fn value(e: *fr.Node) {
+    let n = flight
     ex(e, true, false)
     now()
+    flight = n
 }
 // A value like None: of a type with an owner, with nothing in it.
 fn empty(e: *fr.Node) -> bool {
@@ -201,6 +220,11 @@ fn list(l: Option<*fr.St>) {
     }
 }
 fn stmt(s: *fr.St) {
+    let n = flight
+    happens(s, n)
+    flight = n
+}
+fn happens(s: *fr.St, before: u8) {
     match s.op {
         fr.LINE => pos = s.val
         fr.INIT => {
@@ -239,6 +263,7 @@ fn stmt(s: *fr.St) {
         fr.RETURN => {
             if let Some(e) = (s as *fr.Ret).a { value(e) }
             line()
+            if before != 0 { lex.bad(why.GIVEN_AND_LOST) }
             byte(event.RETURN)
         }
         fr.BREAK | fr.CONTINUE => {
@@ -316,6 +341,7 @@ pub fn check(body: Option<*fr.St>) {
     }
     byte(0)
     said = 0
+    flight = 0
     let last = lex.line
     pos = last
     starts(fr.all)

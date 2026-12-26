@@ -1,0 +1,44 @@
+use con
+own struct F { n: u8 }
+var live: u8
+fn mk(n: u8) -> F {
+    live += 1
+    return F(n)
+}
+fn drop(f: F) -> u8 {
+    let F(n) = f
+    live -= 1
+    return n
+}
+fn may(n: u8) -> Option<F> {
+    if n == 0 { return None }
+    return Some(mk(n))
+}
+fn opt(n: u8) -> Option<u8> {
+    if n == 0 { return None }
+    return Some(n)
+}
+fn with(n: u8, f: F) -> u8 { return n + drop(f) }
+fn each(f: &fn(u8) -> Option<u8>) -> u8 {
+    if let Some(n) = f(3) { return n }
+    return 0
+}
+fn hold(f: F, g: &fn(u8) -> Option<u8>) -> u8 { return drop(f) + each(&g) }
+fn go(a: u8, b: u8) -> Option<u8> {
+    // The ? first, then the value is given away.
+    let x = with(opt(a)?, mk(1)) + drop(may(b)?)
+    let y = with(drop(may(a)?), may(b)?)
+    // Given away, and over before the ?.
+    let z = drop(mk(2)) + opt(b)?
+    // A ? in a closure stays there.
+    let w = hold(mk(4), |k| Some(opt(k - 3)? + 1))
+    return Some(x + y + z + w)
+}
+fn main() {
+    for a in 0..2 {
+        for b in 0..2 {
+            if let Some(n) = go(a, b) { print("{n} ") } else { print("none ") }
+            print("{live}\n")
+        }
+    }
+}
