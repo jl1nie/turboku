@@ -57,6 +57,16 @@ fn edit(row: u8, to: []u8, files: u8) -> u16 {
         to[n] = 0
     }
 }
+// What it is and who made it: at the start, and for About.
+pub fn splash() {
+    let row = box(7, 36, "")
+    term.go(row + 2, 34)
+    term.reverse(true)
+    term.text("    TurboKu    ")
+    term.reverse(false)
+    term.go(row + 4, 38)
+    term.text("JL1NIE")
+}
 // Something to read; any key goes on.
 pub fn say(s: []u8) {
     let wide = max(u8(min(s.len, 70)) + 4, 24)

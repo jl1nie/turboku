@@ -126,6 +126,20 @@ fn starts_and_ends() {
     e.shows("│    con.puts(\"Hello\\n\")   ");
     e.shows("─ 1:1 ─");
     assert_eq!(e.last().lines().count(), 24);
+    // Who made it, until the first key, which does what it always does.
+    e.shows("    TurboKu    ");
+    e.shows("JL1NIE");
+    let e = play(&[("hello.ku", HELLO)], &["hello.ku"], &["x"]);
+    e.shows("│xuse con   ");
+    assert!(!e.last().contains("JL1NIE"));
+    // Help, About TurboKu shows it again; there the key only closes it.
+    let about = "\x1bh\x1b[B\r";
+    let e = play(&[("hello.ku", HELLO)], &["hello.ku"], &[about]);
+    e.shows("    TurboKu    ");
+    e.shows("JL1NIE");
+    let e = play(&[("hello.ku", HELLO)], &["hello.ku"], &[about, "x"]);
+    e.shows("│use con   ");
+    assert!(!e.last().contains("JL1NIE"));
     // Without a change it ends at once, and with one it asks.
     assert_eq!(play(&[("hello.ku", HELLO)], &["hello.ku"], &[EXIT]).code, Some(0));
     let e = play(&[("hello.ku", HELLO)], &["hello.ku"], &["x", EXIT]);
@@ -323,7 +337,7 @@ fn the_menus() {
     m(&[&pick("h", 0)]).shows("─ Keys ─");
     let e = m(&[&pick("h", 0)]);
     assert_eq!(e.last().lines().skip(3).take(16).filter(|l| l.chars().nth(5) == Some('│') && l.chars().nth(74) == Some('│')).count(), 16, "{}", e.last());
-    m(&[&pick("h", 1)]).shows("an editor and compiler");
+    m(&[&pick("h", 1)]).shows("JL1NIE");
     // A letter that several items have goes from one to the next.
     m(&["\x1bob"]).shows("*Fast to compile");
     m(&["\x1bof"]).shows("« Fast to run");

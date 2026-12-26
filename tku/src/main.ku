@@ -619,7 +619,11 @@ fn do_(what: menu.Do) {
         }
         Zoom => zoom()
         Keys => help()
-        About => tell("TurboKu, an editor and compiler for ku")
+        About => {
+            box.splash()
+            term.key()
+            redraw()
+        }
     }
 }
 // ---- keys ----
@@ -789,11 +793,16 @@ fn main(args: []*u8) -> u8 {
     view.reset()
     redraw()
     if let Some(f) = file { open(str.from(f)) }
+    near()
+    view.show()
+    box.splash()
     while going {
         near()
         view.show()
         text.group = (text.group + 1) & 127
-        key(term.key())
+        let k = term.key()
+        again()
+        key(k)
     }
     term.end()
     pages.forget()

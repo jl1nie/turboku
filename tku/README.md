@@ -29,6 +29,8 @@ tku [-L FOLDER] [FILE.ku]
 
 `FOLDER` は `ku kit` で作ったコンパイラの置き場所で、書かなければ `/usr/lib/ku`。FUZIX用の `tku` は、このフォルダで `ku build --size --no-inline` とすると `build/tku` にできる。
 
+起動すると、真ん中に名前と作者（JL1NIE）の窓が出る。最初のキーで消え、そのキーもそのまま効く。HelpのAbout TurboKuでも同じ窓が出る。
+
 PCの端末でも試せる（`stty` があるLinuxとmacOS）。FUZIXの呼び出しをまねて、同じプログラムを動かす。ファイルは、いまいるフォルダと、`ku.toml` の依存先が入る一番近いフォルダの中だけが見える。初めの1回はコンパイラを用意するので数秒かかる。
 
 ```
