@@ -40,7 +40,7 @@ fn main(args: []*u8) -> u8 {
                 loop {
                     let c = load.byte()
                     if c == 0 { break }
-                    if c == 255 { opt.mark(load.num() as *tree.Ex, opt.CALLS, 100) } else { for i in 0..c { load.byte() } }
+                    if c == 255 { opt.mark(load.num(), opt.CALLS, 100) } else { for i in 0..c { load.byte() } }
                 }
             }
             'X' => {
@@ -49,10 +49,10 @@ fn main(args: []*u8) -> u8 {
             }
             'F' => {
                 if load.size == 4 && name[0] == 'm' && name[1] == 'a' && name[2] == 'i' && name[3] == 'n' { s.flags = syms.NEED }
-                say.where = name
+                say.where = Some(name)
                 say.wlen = u8(load.size)
                 let start = load.here()
-                opt.map(load.function() as *tree.Ex, opt.CALLS)
+                opt.map(load.function(), opt.CALLS)
                 s.ret = load.ret
                 s.size = load.here() - start
             }
@@ -104,7 +104,7 @@ fn symbol(s: *syms.Sy, i: u16) {
                 if c == 255 {
                     let k = load.num()
                     save.num(k)
-                    opt.mark(k as *tree.Ex, opt.NEEDED, 0)
+                    opt.mark(k, opt.NEEDED, 0)
                 } else { for i in 0..c { save.byte(load.byte()) } }
             }
         }
@@ -115,7 +115,7 @@ fn symbol(s: *syms.Sy, i: u16) {
             for i in 0..k { save.byte(load.byte()) }
         }
         'F' => {
-            say.where = name
+            say.where = Some(name)
             say.wlen = u8(load.size)
             s.flags |= syms.ACTIVE
             var b = load.function()
@@ -123,13 +123,13 @@ fn symbol(s: *syms.Sy, i: u16) {
             b = inline.all(b)
             b = opt.clean(b)
             b = loops.better(b)
-            opt.map(b as *tree.Ex, opt.FINISH)
-            opt.map(b as *tree.Ex, opt.NEEDED)
-            opt.recount(b as *tree.Ex)
-            var v = load.vars
-            while v != null {
+            opt.map(b, opt.FINISH)
+            opt.map(b, opt.NEEDED)
+            opt.recount(b)
+            var rest = load.vars
+            while let Some(v) = rest {
                 v.reg = u8(v.uses == 0 && v.first == 0 && !opt.is_param(v))
-                v = v.next
+                rest = v.next
             }
             s.flags &= ~syms.ACTIVE
             save.function(load.ret, load.vars, load.params, b)

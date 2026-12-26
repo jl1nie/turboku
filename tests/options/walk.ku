@@ -1,0 +1,18 @@
+use con
+pub struct N { v: u8, next: Option<*N> }
+pub struct It { at: Option<*N> }
+pub fn next(i: &mut It) -> Option<*N> {
+    let n = i.at?
+    i.at = n.next
+    return Some(n)
+}
+struct C { n: u8 }
+fn main() {
+    var c = N(3, None)
+    var b = N(2, Some(&c))
+    var a = N(1, Some(&b))
+    for n in It(Some(&a)) { con.putn(u16(n.v)) }
+    let it = It(Some(&b))
+    con.putn(It(Some(&a)).map(|n| n.v).sum())
+    con.putn(It(Some(&a)).filter(|n| n.v != 2).count())
+}

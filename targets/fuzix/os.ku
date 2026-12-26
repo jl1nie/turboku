@@ -58,7 +58,9 @@ pub fn remove(name: []u8) -> Result<u16, u8> {
     return sys(6, (&path) as u16, 0, 0)
 }
 // Ends the program here. From main, returning the number is enough.
-pub fn exit(code: u8) { sys(0, u16(code), 0, 0) }
+pub fn exit(code: u8) -> ! {
+    loop { sys(0, u16(code), 0, 0) }
+}
 pub fn why(e: u8) -> []u8 {
     match e {
         MISSING => return "no such file"

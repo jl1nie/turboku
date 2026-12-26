@@ -2,12 +2,12 @@
 use os
 use say
 
-var pool: *u8
+var pool: *u8 = say.NOWHERE as *u8
 pub var low: u16
 pub var high: u16
 pub var least: u16
 // Bytes that grow behind what stays: the code of the function at hand.
-pub var code: *u8
+pub var code: *u8 = say.NOWHERE as *u8
 pub var n: u16
 
 // The stack comes down to here at most: below may be variables.

@@ -23,9 +23,62 @@ const KEYWORDS: &[&str] = &[
 const PUNCT: &[&str] = &[
     "<<=", ">>=", "..", ".*", "->", "=>", "==", "!=", "<=", ">=", "&&", "||", "<<", ">>", "+=",
     "-=", "*=", "/=", "%=", "&=", "|=", "^=", "+", "-", "*", "/", "%", "&", "|", "^", "~", "!",
-    "<", ">", "=", "(", ")", "[", "]", "{", "}", ",", ":", ";", ".",
+    "<", ">", "=", "(", ")", "[", "]", "{", "}", ",", ":", ";", ".", "?",
 ];
 
+/// The part of a text up to its end, or up to the { of a value when `values`.
+fn text(s: &[u8], i: &mut usize, values: bool, line: u32) -> Res<(Vec<u8>, bool)> {
+    let mut v = Vec::new();
+    loop {
+        let c = match s.get(*i) {
+            None | Some(b'\n') => return err(line, "string not closed"),
+            Some(b'"') => return Ok((v, false)),
+            Some(b'\\') => {
+                *i += 1;
+                escape(*s.get(*i).unwrap_or(&0), line)?
+            }
+            Some(&c @ (b'{' | b'}')) if values => {
+                *i += 1;
+                if s.get(*i) != Some(&c) {
+                    if c == b'{' {
+                        return Ok((v, true));
+                    }
+                    return err(line, "a } on its own; write }} for the character");
+                }
+                c
+            }
+            Some(&c) => c,
+        };
+        v.push(c);
+        *i += 1
+    }
+}
+/// What is written behind the : of a value: a 0 to fill with, how wide, and x or c.
+/// The low byte is the width; see lib/fmt.ku for the others.
+fn shape(s: &[u8], i: &mut usize, line: u32) -> Res<i64> {
+    let (mut wide, mut how) = (0, 0);
+    if s.get(*i) == Some(&b'0') {
+        how = 2;
+        *i += 1
+    }
+    while let Some(c @ b'0'..=b'9') = s.get(*i) {
+        wide = wide * 10 + (c - b'0') as i64;
+        *i += 1;
+        if wide > 40 {
+            return err(line, "a value is at most 40 wide");
+        }
+    }
+    match s.get(*i) {
+        Some(b'x') => how |= 1,
+        Some(b'c') => how |= 8,
+        _ => *i -= 1,
+    }
+    *i += 1;
+    if s.get(*i) != Some(&b'}') {
+        return err(line, "behind the : of a value comes how wide it is, and x or c, like {n:5}, {n:04x} or {k:c}");
+    }
+    Ok(how << 8 | wide)
+}
 fn escape(c: u8, line: u32) -> Res<u8> {
     Ok(match c {
         b'n' => 10,
@@ -43,15 +96,37 @@ pub fn lex(src: &str) -> Res<Vec<Tok>> {
     let mut out: Vec<Tok> = Vec::new();
     // Newlines inside ( ) and [ ] do not end a statement.
     let mut nest: Vec<u8> = Vec::new();
+    // How deep the ( of print and format is, whose text has values in it, and whether this is one.
+    let mut open = 0;
+    let mut inside = false;
     while i < s.len() {
         let c = s[i];
+        if inside && nest.len() == open && matches!(c, b'}' | b':' | b'\n' | b'\\') {
+            if c == b'\n' || c == b'\\' {
+                return err(line, "a value in a text ends with a }");
+            }
+            i += 1;
+            if c == b':' {
+                out.push(Tok { t: T::P(":"), line });
+                let v = shape(s, &mut i, line)?;
+                out.push(Tok { t: T::Int(v), line });
+                i += 1
+            }
+            out.push(Tok { t: T::P("}"), line });
+            let (v, more) = text(s, &mut i, true, line)?;
+            i += !more as usize;
+            inside = more;
+            out.push(Tok { t: T::Str(v), line });
+            if more { out.push(Tok { t: T::P("{"), line }) } else { open = 0 }
+            continue;
+        }
         match c {
             b'\n' => {
                 let ends = match out.last().map(|t| &t.t) {
                     Some(T::Int(_) | T::Str(_) | T::Id(_)) => true,
                     Some(T::P(p)) => matches!(
                         *p,
-                        ")" | "]" | "}" | ".*" | ">" | ">>" | "break" | "continue" | "return" | "true" | "false" | "null"
+                        ")" | "]" | "}" | ".*" | "?" | ">" | ">>" | "break" | "continue" | "return" | "true" | "false" | "null"
                     ),
                     _ => false,
                 };
@@ -101,6 +176,10 @@ pub fn lex(src: &str) -> Res<Vec<Tok>> {
                 let w = &src[st..i];
                 let t = match KEYWORDS.iter().find(|k| **k == w) {
                     Some(k) => T::P(k),
+                    None if s.get(i) == Some(&b'(') && open == 0 && !matches!(out.last(), Some(Tok { t: T::P("." | "fn"), .. })) && (w == "print" || w == "format") => {
+                        open = nest.len() + 1;
+                        T::P(if w == "print" { "print" } else { "format" })
+                    }
                     None => T::Id(w.into()),
                 };
                 out.push(Tok { t, line })
@@ -118,24 +197,19 @@ pub fn lex(src: &str) -> Res<Vec<Tok>> {
                 i += n + 1
             }
             b'"' => {
-                let mut v = Vec::new();
-                i += 1;
-                loop {
-                    match s.get(i) {
-                        None | Some(b'\n') => return err(line, "string not closed"),
-                        Some(b'"') => break,
-                        Some(b'\\') => {
-                            v.push(escape(*s.get(i + 1).unwrap_or(&0), line)?);
-                            i += 2
-                        }
-                        Some(&b) => {
-                            v.push(b);
-                            i += 1
-                        }
-                    }
+                if inside {
+                    return err(line, "a text ends inside a value");
                 }
                 i += 1;
-                out.push(Tok { t: T::Str(v), line })
+                let (v, more) = text(s, &mut i, open != 0 && nest.len() == open, line)?;
+                i += !more as usize;
+                out.push(Tok { t: T::Str(v), line });
+                if more {
+                    out.push(Tok { t: T::P("{"), line });
+                    inside = true
+                } else if open == nest.len() {
+                    open = 0
+                }
             }
             _ => {
                 let Some(p) = PUNCT.iter().find(|p| s[i..].starts_with(p.as_bytes())) else {

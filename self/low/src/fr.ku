@@ -3,21 +3,31 @@ use mem
 use sy
 
 // ---- trees ----
-pub struct Node { op: u8, ty: u8, val: u16, a: *Node, b: *Node, next: *Node }
-// Values. Of a CONST, a: 1 below zero, 2 the end of a range; b: where it is.
-// Nodes are cut behind what they use: `b` is there for a CONST, CALL, PAIR, DO, from LAND
-// to SHR and for statements, `next` only for statements.
+pub struct Node { op: u8, ty: u8, val: u16, a: *Node, b: *Node, len: u16 }
+// Nodes are cut behind what they use. Some look different: see who has which.
+pub struct Const { op: u8, ty: u8, val: u16, how: u16, high: u16 } // how: 2 the end of a range
+pub struct Call { op: u8, ty: u8, val: u16, args: Option<*Item>, what: u16 } // MAKE as well
+pub struct Do { op: u8, ty: u8, val: u16, first: Option<*St>, b: *Node }
+pub struct Item { op: u8, ty: u8, next: Option<*Item>, a: *Node }
+// Statements.
+pub struct St { op: u8, ty: u8, val: u16, a: *Node, b: *Node, next: Option<*St> }
+pub struct If { op: u8, ty: u8, other: Option<*St>, a: Option<*Node>, then: Option<*St>, next: Option<*St> }
+pub struct Loop { op: u8, ty: u8, step: Option<*St>, a: Option<*Node>, body: Option<*St>, next: Option<*St> }
+pub struct Match { op: u8, ty: u8, val: u16, a: *Node, arms: Option<*Arm>, next: Option<*St> }
+pub struct Arm { op: u8, ty: u8, val: u16, keys: Option<*Item>, body: Option<*St>, next: Option<*Arm> }
+pub struct Ret { op: u8, ty: u8, val: u16, a: Option<*Node> }
+// Values.
 pub const CONST: u8 = 1
-pub const STR: u8 = 2           // val: the text, a: its length
+pub const STR: u8 = 2           // val: the text
 pub const LOCAL: u8 = 3         // a: Var, val: offset
 pub const GLOB: u8 = 4          // a: Sym, val: offset
 pub const DEREF: u8 = 5         // a: address, val: offset
 pub const ADDR: u8 = 6          // of the place a
-pub const CALL: u8 = 7          // a: values, b: Sym
+pub const CALL: u8 = 7          // what: its number
 pub const CAST: u8 = 8
-pub const MAKE: u8 = 9          // a: values, val: 0 for a struct, or 1 + the variant
+pub const MAKE: u8 = 9          // args; val: 0 for a struct, or 1 + the variant
 pub const PAIR: u8 = 10         // a slice; a: address, b: length
-pub const DO: u8 = 11           // statements a, then the value b
+pub const DO: u8 = 11           // statements first, then the value b
 pub const NEG: u8 = 12
 pub const NOT: u8 = 13
 pub const LNOT: u8 = 14
@@ -39,21 +49,22 @@ pub const DIV: u8 = 29
 pub const REM: u8 = 30
 pub const SHL: u8 = 31
 pub const SHR: u8 = 32
-pub const ITEM: u8 = 33         // one of some values; a: it, val: the next ITEM
-pub const ELEM: u8 = 34         // the address b times val behind a; next: how many there are, or 0
+pub const ITEM: u8 = 33         // one of some values
+pub const ELEM: u8 = 34         // the address b times val behind a; len: how many there are, or 0
 // Statements.
 pub const SET: u8 = 40          // place a, value b
 pub const INIT: u8 = 41         // the same, for a place without a value yet
 pub const EXPR: u8 = 42
-pub const IF: u8 = 43           // a, then b, else val
-pub const LOOP: u8 = 44         // while a: b, and val after each turn
+pub const IF: u8 = 43           // a, if it has one
+pub const LOOP: u8 = 44         // while a, if it has one
 pub const UNTIL: u8 = 45        // the same, but a is looked at after a turn
 pub const BREAK: u8 = 46
 pub const CONTINUE: u8 = 47
 pub const RETURN: u8 = 48
-pub const MATCH: u8 = 49        // a; b: arms
-pub const ARM: u8 = 50          // a: keys or null, b: statements
+pub const MATCH: u8 = 49        
+pub const ARM: u8 = 50          // without keys: all the others
 pub const PANIC: u8 = 51
+pub const NEVER: u8 = 52        // what was called before does not come back
 
 // It starts like a node, and is the node of all its uses.
 pub struct Var {
@@ -61,8 +72,8 @@ pub struct Var {
     ty: u8
     val: u16
     me: *Var
-    name: *u8                   // null: made by the compiler
-    more: *Var
+    named: u16                  // 0: made by the compiler
+    more: Option<*Var>
     flags: u8
     how: u8                     // for the next step
     id: u16
@@ -78,44 +89,72 @@ pub const VREAD: u8 = 4         // lent for reading
 pub const VADDR: u8 = 8         // must be in memory
 pub const VPARAM: u8 = 16
 pub const VRANGE: u8 = 32       // from lo to hi in its loop
-pub var all: *Var               // of the function, the oldest first
-var newest: *Var
+pub var all: Option<*Var>       // of the function, the oldest first
+var newest: Option<*Var>
 pub var ret: u8
-pub var result: *Var            // where the caller wants a large result
+pub var result: Option<*Var>    // where the caller wants a large result
 
-pub fn node(op: u8, ty: u8, a: *Node, b: *Node) -> *Node {
+pub fn bare(op: u8, ty: u8, val: u16) -> *Node {
     var size: u16 = 6
     if op >= LAND && op != ITEM || op == CONST || op == CALL || op == PAIR || op == DO { size = 8 }
     if op >= ELEM { size = 10 }
     let n = mem.take(size) as *Node
     n.op = op
     n.ty = ty
-    n.val = 0
-    n.a = a
-    if size != 6 { n.b = b }
-    if size == 10 { n.next = null }
+    n.val = val
     return n
 }
-pub fn constant(v: u16, ty: u8) -> *Node {
-    let n = node(CONST, ty, null, null)
-    n.val = v
+pub fn one(op: u8, ty: u8, a: *Node) -> *Node {
+    let n = bare(op, ty, 0)
+    n.a = a
     return n
+}
+pub fn node(op: u8, ty: u8, a: *Node, b: *Node) -> *Node {
+    let n = one(op, ty, a)
+    n.b = b
+    return n
+}
+pub fn statement(op: u8) -> *St {
+    let s = bare(op, 0, 0) as *If
+    s.a = None
+    s.then = None
+    s.next = None
+    return s as *St
+}
+pub fn set(to: *Node, from: *Node) -> *St {
+    let s = statement(SET)
+    s.a = to
+    s.b = from
+    return s
+}
+pub fn item(a: *Node, next: Option<*Item>) -> *Item {
+    let i = bare(ITEM, 0, 0) as *Item
+    i.next = next
+    i.a = a
+    return i
+}
+pub fn args(e: *Node) -> Option<*Item> { return (e as *Call).args }
+pub fn constant(v: u16, ty: u8) -> *Node {
+    let n = bare(CONST, ty, v) as *Const
+    n.how = 0
+    n.high = 0
+    return n as *Node
 }
 pub fn is_place(n: *Node) -> bool { return n.op >= LOCAL && n.op <= DEREF }
 pub fn part(n: *Node, off: u16, ty: u8) -> *Node {
-    let r = node(n.op, ty, n.a, null)
-    r.val = n.val + off
+    let r = bare(n.op, ty, n.val + off)
+    r.a = n.a
     return r
 }
 pub fn start() {
-    all = null
-    newest = null
-    result = null
+    all = None
+    newest = None
+    result = None
 }
-pub fn declare(n: *u8, ty: u8, flags: u8) -> *Var {
+pub fn declare(named: bool, ty: u8, flags: u8) -> *Var {
     let v = mem.take(sizeof(Var)) as *Var
-    v.* = Var(LOCAL, ty, 0, v, n, null, flags, 0, 0, 0, 0)
-    if all == null { all = v } else { newest.more = v }
-    newest = v
+    v.* = Var(LOCAL, ty, 0, v, u16(named), None, flags, 0, 0, 0, 0)
+    if let Some(p) = newest { p.more = Some(v) } else { all = Some(v) }
+    newest = Some(v)
     return v
 }

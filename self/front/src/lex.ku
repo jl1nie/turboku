@@ -5,16 +5,17 @@ use mem
 use long
 use token
 use why
+use say
 
 // One for each name, in the order of their numbers.
 pub struct Name { syms: u16 }
-pub var names: *Name
+pub var names = say.NOWHERE as *Name
 pub var count: u16
 pub fn number(n: *Name) -> u16 { return u16((n as u16 - names as u16) / sizeof(Name)) }
 
 var fd: u16
 var text_at: [2]u16             // where the texts of the names start; the numbers before
-pub var files: [32]*Name
+pub var files: [32]u16          // the numbers of their names
 var starts: [32][2]u16
 pub var uses: [32]u32           // files used, by file: a bit each
 pub var file: u8                // the one being read
@@ -79,7 +80,7 @@ pub fn start(path: *u8) -> u8 {
     let n = take()
     // The names are not known before the files.
     for i in 0..n {
-        files[i] = word() as *Name
+        files[i] = word()
         starts[i][0] = word()
         starts[i][1] = word()
         uses[i] = u32(word()) << 16
@@ -87,7 +88,6 @@ pub fn start(path: *u8) -> u8 {
     }
     count = word()
     names = mem.keep(count * sizeof(Name)) as *Name
-    for i in 0..n { files[i] = names + files[i] as u16 }
     // From here on: where the numbers for the texts are.
     let more = u16(n) * 10 + 3
     text_at[1] += more
@@ -118,7 +118,7 @@ fn far(n: u16) -> u16 {
 
 // ---- mistakes ----
 pub fn where() {
-    con.write(spell(files[file]))
+    con.write(spell(names + files[file]))
     con.puts(".ku:")
     con.putn(line)
     con.puts(": ")
@@ -128,44 +128,44 @@ pub fn show(n: *Name) {
     con.write(spell(n))
     con.puts("' ")
 }
-pub fn leave() {
+pub fn leave() -> ! {
     con.putc('\n')
     os.exit(1)
 }
 // The first stage has the texts.
-pub var me: *u8                 // the path of this one, which ends in 1
-fn say(n: u8) {
+pub var me = say.NOWHERE as *u8                 // the path of this one, which ends in 1
+fn tell(n: u8) -> ! {
     var i: u16 = 0
     while me[i + 1] != 0 { i += 1 }
     me[i] = '0'
     var number: [2]u8
     number[0] = n + 1
     number[1] = 0
-    var args: [4]*u8
-    args[0] = me
-    args[1] = "-e"
-    args[2] = &number[0]
-    args[3] = null
+    var args: [4]Option<*u8>
+    args[0] = Some(me)
+    args[1] = Some("-e")
+    args[2] = Some(&number[0])
     os.sys(23, me as u16, (&args) as u16, (&args[3]) as u16)
     con.puts("mistake ")
     con.putn(u16(n))
     leave()
 }
-pub fn bad(t: u8) {
+pub fn bad(t: u8) -> ! {
     where()
-    say(t)
+    tell(t)
 }
-pub fn wrong(n: *Name, t: u8) {
+pub fn wrong(n: *Name, t: u8) -> ! {
     where()
     show(n)
-    say(t)
+    tell(t)
 }
 
 // ---- tokens ----
 pub var tok: u8
 pub var num: u16
+pub var kind: u8                // of a number: its type, or 8
 pub var high: u16               // of a number: the word above it
-pub var name: *Name
+pub var name = say.NOWHERE as *Name
 pub var text: [256]u8
 pub var size: u8
 pub var begin: u16              // where tok starts, behind the start of the file
@@ -192,10 +192,18 @@ pub fn next() {
         token.NAME => name = names + num_()
         token.NUM => {
             high = 0
+            kind = 8
             num = word()
+        }
+        token.TYPED => {
+            high = 0
+            kind = take()
+            num = word()
+            tok = token.NUM
         }
         token.LONG => {
             high = word()
+            kind = 8
             num = word()
             tok = token.NUM
         }

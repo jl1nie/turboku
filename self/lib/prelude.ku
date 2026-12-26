@@ -1,2 +1,5 @@
 pub enum Option<T> { None, Some(T) }
 pub enum Result<T, E> { Ok(T), Err(E) }
+// What went wrong, and the last number that a system call gave for it, or 0.
+pub struct Error { text: *u8 }
+pub var errno: u16

@@ -11,6 +11,7 @@ pub fn getc() -> u8 {
     while STATUS.* & 1 == 0 {}
     return DATA.*
 }
+pub fn write(s: []u8) { for c in s { putc(c) } }
 pub fn puts(s: *u8) {
     var p = s
     while p.* != 0 {
@@ -26,4 +27,15 @@ pub fn puthex(n: u16) {
     for i in 0..4 {
         putc("0123456789ABCDEF"[(n >> (12 - i * 4)) & 15])
     }
+}
+// What a program says when its main gives an Error back.
+pub fn failed(text: *u8) -> u8 {
+    puts(text)
+    if errno != 0 {
+        puts(" (")
+        putn(errno)
+        putc(')')
+    }
+    putc('\n')
+    return 1
 }

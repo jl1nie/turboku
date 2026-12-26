@@ -16,14 +16,14 @@ fn type() -> u8 {
     if t < sy.MEMORY { return t }
     return sy.memory(load.word())
 }
-var table: **fr.Var
-fn items() -> *fr.Node {
-    var first: *fr.Node = null
-    var last: *fr.Node = null
+var table: **fr.Var = say.NOWHERE as **fr.Var
+fn items() -> Option<*fr.Item> {
+    var first: Option<*fr.Item> = None
+    var to = &first
     for i in 0..load.num() {
-        let e = fr.node(fr.ITEM, 0, ex(load.byte()), null)
-        if first == null { first = e } else { last.val = e as u16 }
-        last = e
+        let e = fr.item(ex(load.byte()), None)
+        to.* = Some(e)
+        to = &e.next
     }
     return first
 }
@@ -34,8 +34,9 @@ fn ex(op: u8) -> *fr.Node {
             var high: u16 = 0
             if sy.width(ty) == 5 { high = load.word() }
             let e = fr.constant(load.word(), ty)
-            e.b = high as *fr.Node
-            if op == fr.END { e.a = 2 as *fr.Node }
+            let c = e as *fr.Const
+            c.high = high
+            if op == fr.END { c.how = 2 }
             return e
         }
         fr.LOCAL => {
@@ -45,35 +46,39 @@ fn ex(op: u8) -> *fr.Node {
             return fr.part(v as *fr.Node, off, ty)
         }
         fr.STR => {
-            let e = fr.node(op, ty, null, null)
-            e.val = load.num()
-            return e
+            // The text itself, for the file at once.
+            let k = load.num()
+            let l = mem.low
+            save.byte('S')
+            save.num(k)
+            save.text(load.text(), load.size)
+            mem.low = l
+            mem.code = mem.keep(0)
+            return fr.bare(op, ty, k)
         }
         fr.GLOB => {
-            let e = fr.node(op, ty, load.num() as *fr.Node, null)
+            let e = fr.one(op, ty, load.num() as *fr.Node)
             e.val = load.num()
             return e
         }
         fr.DEREF => {
             let v = load.word()
-            let e = fr.node(op, ty, ex(load.byte()), null)
+            let e = fr.one(op, ty, ex(load.byte()))
             e.val = v
             return e
         }
-        fr.CALLV => return fr.node(fr.CALL, ty, items(), low.VALUE as *fr.Node)
-        fr.CALL => {
-            let s = load.num()
-            return fr.node(op, ty, items(), s as *fr.Node)
-        }
+        fr.CALLV => return call(ty, low.VALUE)
+        fr.CALL => return call(ty, load.num())
         fr.MAKE => {
-            let v = load.num()
-            let e = fr.node(op, ty, items(), null)
-            e.val = v
-            return e
+            let e = fr.bare(op, ty, load.num()) as *fr.Call
+            e.args = items()
+            return e as *fr.Node
         }
         fr.DO => {
-            let a = block()
-            return fr.node(op, ty, a, ex(load.byte()))
+            let e = fr.bare(op, ty, 0) as *fr.Do
+            e.first = block()
+            e.b = ex(load.byte())
+            return e as *fr.Node
         }
         fr.ELEM => {
             let v = load.num()
@@ -81,85 +86,92 @@ fn ex(op: u8) -> *fr.Node {
             let a = ex(load.byte())
             let e = fr.node(op, ty, a, ex(load.byte()))
             e.val = v
-            e.next = many as *fr.Node
+            e.len = many
             return e
         }
         _ => {}
     }
     let a = ex(load.byte())
     if op >= fr.LAND || op == fr.PAIR { return fr.node(op, ty, a, ex(load.byte())) }
-    return fr.node(op, ty, a, null)
+    return fr.one(op, ty, a)
 }
-fn maybe() -> *fr.Node {
+fn call(ty: u8, what: u16) -> *fr.Node {
+    let e = fr.bare(fr.CALL, ty, 0) as *fr.Call
+    e.what = what
+    e.args = items()
+    return e as *fr.Node
+}
+fn maybe() -> Option<*fr.Node> {
     let op = load.byte()
-    if op == 0 { return null }
-    return ex(op)
+    if op == 0 { return None }
+    return Some(ex(op))
 }
-fn block() -> *fr.Node {
-    var first: *fr.Node = null
-    var last: *fr.Node = null
+fn block() -> Option<*fr.St> {
+    var first: Option<*fr.St> = None
+    var to = &first
     loop {
         let op = load.byte()
         if op == 0 { return first }
-        let s = fr.node(op, 0, null, null)
-        if first == null { first = s } else { last.next = s }
-        last = s
+        let s = fr.statement(op)
+        to.* = Some(s)
+        to = &s.next
         match op {
             fr.SET | fr.INIT => {
                 s.a = ex(load.byte())
                 s.b = ex(load.byte())
             }
             fr.EXPR | fr.PANIC => s.a = ex(load.byte())
-            fr.RETURN => s.a = maybe()
+            fr.RETURN => (s as *fr.Ret).a = maybe()
             fr.IF | fr.LOOP | fr.UNTIL => {
-                s.a = maybe()
-                if op == fr.UNTIL { s.a.val = load.word() }
-                s.b = block()
-                s.val = block() as u16
+                // An IF looks the same.
+                let l = s as *fr.Loop
+                l.a = maybe()
+                if op == fr.UNTIL && let Some(c) = l.a { c.val = load.word() }
+                l.body = block()
+                l.step = block()
             }
             fr.MATCH => {
-                s.a = ex(load.byte())
-                var arm: *fr.Node = null
+                let m = s as *fr.Match
+                m.a = ex(load.byte())
+                var arm = &m.arms
                 while load.byte() != 0 {
-                    let a = fr.node(fr.ARM, 0, items(), null)
-                    a.b = block()
-                    if arm == null { s.b = a } else { arm.next = a }
-                    arm = a
+                    let a = fr.statement(fr.ARM) as *fr.Arm
+                    a.keys = items()
+                    a.body = block()
+                    arm.* = Some(a)
+                    arm = &a.next
                 }
             }
             _ => {}
         }
     }
-    return null
+    return None
 }
-fn function() {
+fn function(number: u16, name: *u8, size: u16) {
     fr.start()
     sy.start()
-    // The variables stand behind the body.
-    let size = load.word()
-    let body = load.here()
-    load.go(body + size)
     fr.ret = type()
     let n = load.num()
     table = mem.take(n * 2) as **fr.Var
     for i in 0..n {
         let ty = type()
         let m = load.byte()
-        var name: *u8 = null
-        if m & 128 != 0 { name = 1 as *u8 }
-        let v = fr.declare(name, ty, m & 63)
-        if m & 64 != 0 { fr.result = v }
+        let v = fr.declare(m & 128 != 0, ty, m & 63)
+        if m & 64 != 0 { fr.result = Some(v) }
         if m & fr.VRANGE != 0 {
             v.lo = load.word()
             v.hi = load.word()
         }
         table[i] = v
     }
-    let end = load.here()
-    load.go(body)
     let b = block()
-    load.go(end)
+    heading('F', number, name, size)
     low.function(b)
+}
+fn heading(k: u8, number: u16, name: *u8, size: u16) {
+    save.byte(k)
+    save.num(number)
+    save.text(name, size)
 }
 fn main(args: []*u8) -> u8 {
     if args.len < 3 {
@@ -182,11 +194,10 @@ fn main(args: []*u8) -> u8 {
             mem.code = mem.keep(0)
             continue
         }
-        save.byte(k)
-        save.num(load.num())
+        let number = load.num()
         let name = load.text()
-        save.text(name, load.size)
-        say.where = name
+        if k != 'F' { heading(k, number, name, load.size) }
+        say.where = Some(name)
         say.wlen = u8(load.size)
         match k {
             'G' => save.word(load.word())
@@ -205,10 +216,10 @@ fn main(args: []*u8) -> u8 {
                 save.byte(c)
                 for i in 0..c { save.byte(load.byte()) }
             }
-            'F' => function()
+            'F' => function(number, name, load.size)
             _ => {}
         }
-        say.where = null
+        say.where = None
         mem.high = m
         mem.low = l
         mem.code = mem.keep(0)

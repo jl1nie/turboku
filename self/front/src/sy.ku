@@ -27,7 +27,7 @@ pub const ANY: u8 = 15          // not known yet
 pub const INT: u8 = 16          // an integer, not known which; n: 1 if it must hold over
                                 // 32767, 2 over 65535, 4 below -32768
 pub const LINK: u8 = 17         // a: found out
-pub const NIL: u8 = 18
+pub const COND: u8 = 18         // of a condition with `let` in it: only an if or a while takes it
 pub const FUN: u8 = 19          // a: result, b: the first ARG or 0
 pub const ARG: u8 = 20          // a: its type, b: the next one or 0, n: READ or WRITE when lent
 pub const CLO: u8 = 21          // a function that is lent, with its outer variables; a: FUN
@@ -50,6 +50,7 @@ pub const TYPE: u8 = 4          // ty; struct and enum
 // Flags.
 pub const PUB: u8 = 1
 pub const MUT: u8 = 2           // and of a constant: below zero
+pub const NEVER: u8 = 2         // of a function: it does not come back
 pub const USED: u8 = 4
 pub const READY: u8 = 8
 pub const EXT: u8 = 16
@@ -58,9 +59,9 @@ pub const INIT: u8 = 32
 pub const PLACED: u8 = 64
 pub const LAST: u8 = 128
 
-// A parameter or value of a variant (to how), a field (to name), a variant (ty: its
-// number, list: its values).
-pub struct Field { next: *Field, ty: u8, how: u8, name: *lex.Name, list: *Field }
+// A value of a variant (to ty), a field (to name), a variant (ty: its number, list: its
+// values).
+pub struct Field { next: Option<*Field>, ty: u8, how: u8, name: *lex.Name, list: Option<*Field> }
 pub const READ: u8 = 1          // how: &T
 pub const WRITE: u8 = 2         // how: &mut T
 
@@ -74,15 +75,31 @@ pub struct Sym {
     val: u16                    // of a struct or enum: how many type parameters; of a
                                 // constant that is READY: the word above its value
     // Not for constants.
-    list: *Field
-    more: *Sym                  // the next enum, or the next one to put into the program
+    list: Option<*Field>        // of a function: see params
+    more: Option<*Sym>          // the next enum, or the next one to put into the program
 }
-pub var enums: *Sym
+pub var enums: Option<*Sym>
+// Parameters are bytes one behind the other, 0 at the end: the type, with 128 when it is lent
+// and then how.
+pub fn params(s: *Sym) -> *u8 { return s.list as u16 as *u8 }
+pub var pty: u8
+pub var phow: u8
+// One of them goes to pty and phow; gives where the next one is.
+pub fn param(p: *u8) -> *u8 {
+    pty = p.* & 127
+    phow = 0
+    if p.* == pty { return p + 1 }
+    phow = p[1]
+    return p + 2
+}
 
-pub fn find(n: *lex.Name, f: u8) -> *Sym {
-    var s = n.syms as *Sym
-    while s != null && s.file != f { if s.flags & LAST != 0 { s = null } else { s = s.next } }
-    return s
+pub fn find(n: *lex.Name, f: u8) -> Option<*Sym> {
+    var rest = n.syms as Option<*Sym>
+    while let Some(s) = rest && s.file != f {
+        rest = Some(s.next)
+        if s.flags & LAST != 0 { rest = None }
+    }
+    return rest
 }
 pub fn name(s: *Sym) -> *lex.Name {
     var p = s
@@ -90,7 +107,7 @@ pub fn name(s: *Sym) -> *lex.Name {
     return p.next as *lex.Name
 }
 pub fn add(n: *lex.Name, kind: u8) -> *Sym {
-    if find(n, lex.file) != null { lex.wrong(n, why.IS_ALREADY_DEFINED) }
+    if find(n, lex.file) != None { lex.wrong(n, why.IS_ALREADY_DEFINED) }
     var size = sizeof(Sym)
     if kind == CONST { size -= 4 }
     let s = mem.keep(size) as *Sym
@@ -107,23 +124,24 @@ pub fn add(n: *lex.Name, kind: u8) -> *Sym {
     s.pos = lex.begin
     s.val = 0
     if kind != CONST {
-        s.list = null
-        s.more = null
+        s.list = None
+        s.more = None
     }
     return s
 }
 // A name of this file, or one that all files know.
-pub fn known(n: *lex.Name) -> *Sym {
+pub fn known(n: *lex.Name) -> Option<*Sym> {
     let s = find(n, lex.file)
-    if s != null { return s }
+    if s != None { return s }
     return find(n, 0)
 }
 // The file of that name, if it is used here.
 pub fn file_of(n: *lex.Name) -> u8 {
     var m = lex.uses[lex.file]
+    let k = lex.number(n)
     var f: u8 = 0
     while m != 0 {
-        if m & 1 != 0 && lex.files[f] == n { return f }
+        if m & 1 != 0 && lex.files[f] == k { return f }
         m >>= 1
         f += 1
     }
@@ -132,8 +150,7 @@ pub fn file_of(n: *lex.Name) -> u8 {
 // The name behind 'file.', which must be public.
 pub fn there(f: u8) -> *Sym {
     let n = lex.id()
-    let s = find(n, f)
-    if s == null { lex.wrong(n, why.IS_NOT_IN) }
+    let Some(s) = find(n, f) else { lex.wrong(n, why.IS_NOT_IN) }
     if s.flags & PUB == 0 { lex.wrong(n, why.IS_NOT_PUB) }
     return s
 }
@@ -226,14 +243,45 @@ pub fn subst(t: u8, of: u8) -> u8 {
     if a == ta[t] && b == tb[t] { return t }
     return make(q, a, b, tn[t])
 }
-pub fn sum(l: *Field, of: u8) -> u16 {
+pub fn sum(l: Option<*Field>, of: u8) -> u16 {
     var n: u16 = 0
-    var f = l
-    while f != null {
+    var rest = l
+    while let Some(f) = rest {
         n += size(subst(f.ty, of))
-        f = f.next
+        rest = f.next
     }
     return n
+}
+// An enum of two variants, one with a pointer or a function and one with nothing, is kept as
+// that pointer, or 0: gives PTR or FUN then.
+pub fn niche(x: u8) -> u8 {
+    let t = res(x)
+    if kind[t] != ENUM { return 0 }
+    let s = tn[t] as *Sym
+    let Some(a) = s.list else { return 0 }
+    let Some(b) = a.next else { return 0 }
+    var l = a.list
+    if l == None { l = b.list } else if b.list != None { return 0 }
+    let Some(f) = l else { return 0 }
+    let q = k(subst(f.ty, t))
+    if b.next != None || f.next != None || q != PTR && q != FUN { return 0 }
+    return q
+}
+pub fn is_ptr(x: u8) -> bool { return k(x) == PTR || niche(x) == PTR }
+// Zeros would be a pointer to nowhere in it.
+pub fn points(x: u8) -> bool {
+    let t = res(x)
+    let q = kind[t]
+    if q == ARR { return points(ta[t]) }
+    if q == TUPLE { return points(ta[t]) || points(tb[t]) }
+    if q != STRUCT && q != ENUM || niche(t) != 0 { return q == PTR || q == FUN }
+    var rest = (tn[t] as *Sym).list
+    if q == ENUM && let Some(v) = rest { rest = v.list }
+    while let Some(f) = rest {
+        if points(subst(f.ty, t)) { return true }
+        rest = f.next
+    }
+    return false
 }
 // How a value travels: 1 in B, 2 in D, 3 a small enum in B and X, 4 a slice in D and X;
 // 5 a long number, its low word in D; 0 only in memory.
@@ -246,25 +294,26 @@ pub fn width(x: u8) -> u8 {
     if q == SLICE || q == CLO { return 4 }
     if q == FUN { return 2 }
     if q < TUPLE || q > ENUM { return 0 }
+    if niche(t) != 0 { return 2 }
     let n = size(t)
     if n > 3 || n == 3 && q != ENUM { return 0 }
     if q == TUPLE { if width(ta[t]) == 0 || width(tb[t]) == 0 { return 0 } } else {
         let s = tn[t] as *Sym
         if q == STRUCT { if !narrow(s.list, t) { return 0 } } else {
-            var v = s.list
-            while v != null {
+            var rest = s.list
+            while let Some(v) = rest {
                 if !narrow(v.list, t) { return 0 }
-                v = v.next
+                rest = v.next
             }
         }
     }
     return u8(n)
 }
-fn narrow(l: *Field, of: u8) -> bool {
-    var f = l
-    while f != null {
+fn narrow(l: Option<*Field>, of: u8) -> bool {
+    var rest = l
+    while let Some(f) = rest {
         if width(subst(f.ty, of)) == 0 { return false }
-        f = f.next
+        rest = f.next
     }
     return true
 }
@@ -279,15 +328,16 @@ pub fn size(x: u8) -> u16 {
     if q == TUPLE { return size(ta[t]) + size(tb[t]) }
     if q == LIST { return tn[t] * size(ta[t]) + 1 + u16(tn[t] > 255) }
     if q < STRUCT || q > ENUM { lex.bad(why.A_TYPE_IS) }
+    if niche(t) != 0 { return 2 }
     deep += 1
     if deep > 20 { lex.bad(why.A_TYPE_CONTAINS) }
     let s = tn[t] as *Sym
     var n: u16 = 0
     if q == STRUCT { n = sum(s.list, t) } else {
-        var v = s.list
-        while v != null {
+        var rest = s.list
+        while let Some(v) = rest {
             n = max(n, sum(v.list, t))
-            v = v.next
+            rest = v.next
         }
         n += 1
     }
@@ -309,18 +359,18 @@ pub fn has_owner(x: u8) -> bool {
         if s.flags & OWN != 0 { return true }
         return owner_in(s.list, t)
     }
-    var v = s.list
-    while v != null {
+    var rest = s.list
+    while let Some(v) = rest {
         if owner_in(v.list, t) { return true }
-        v = v.next
+        rest = v.next
     }
     return false
 }
-pub fn owner_in(l: *Field, of: u8) -> bool {
-    var f = l
-    while f != null {
+pub fn owner_in(l: Option<*Field>, of: u8) -> bool {
+    var rest = l
+    while let Some(f) = rest {
         if has_owner(subst(f.ty, of)) { return true }
-        f = f.next
+        rest = f.next
     }
     return false
 }
@@ -401,11 +451,11 @@ pub fn show(x: u8) {
             show(ta[t])
         }
         INT => put("an integer")
-        NIL => put("null")
+        COND => put("a let")
         _ => put("an unknown type")
     }
 }
-pub fn differ(want: u8, have: u8) {
+pub fn differ(want: u8, have: u8) -> ! {
     lex.where()
     put("expected ")
     show(want)
@@ -418,9 +468,9 @@ pub fn start() {
     types = 0
     temps = u8(TYPES)
     for i in 0..8 { fresh(i, 0, 0, 0) }
-    // For numbers and null in trees; never bound.
+    // For numbers and conditions in trees; never bound.
     fresh(INT, 0, 0, 0)
-    fresh(NIL, 0, 0, 0)
+    fresh(COND, 0, 0, 0)
     for i in 0..7 {
         let s = add(lex.names + token.TYPES + i, TYPE)
         s.ty = u8(i) + BOOL

@@ -30,7 +30,18 @@ pub struct Places {
 }
 fn read(name: &str, file: &str, src: &str, places: &Places) -> Res<Module> {
     let at = |e: Error| e.in_file(file);
-    let (uses, mut items) = parser::parse(lexer::lex(src).map_err(at)?).map_err(at)?;
+    let toks = lexer::lex(src).map_err(at)?;
+    // print and format are written with these.
+    let has = |p: &str| toks.iter().find(|t| t.t == lexer::T::P(if p == "print" { "print" } else { "format" })).map(|t| t.line);
+    let more = [("con", has("print")), ("fmt", has("print").or(has("format")))];
+    let (mut uses, mut items) = parser::parse(toks).map_err(at)?;
+    for (n, line) in more {
+        if let Some(line) = line
+            && !uses.iter().any(|u| u.0 == n)
+        {
+            uses.push((n.into(), line))
+        }
+    }
     let mut text = None;
     for t in &mut items {
         let Item::Func(f) = &mut t.item else { continue };
@@ -72,9 +83,34 @@ pub fn part(text: &str, name: &str) -> Option<String> {
 /// The program that starts with `src`, each file after the ones it uses.
 pub fn load(file: &str, src: &str, places: &Places) -> Res<Vec<Module>> {
     let mut done = Vec::new();
-    let root = read("", file, src, places)?;
+    let mut root = read("", file, src, places)?;
+    let more = starter(&mut root)?;
+    root.items.extend(more);
     visit(root, places, &mut vec![], &mut done)?;
     Ok(done)
+}
+/// A main that gives a Result<u8, Error> gets another one around it, which says what went wrong.
+fn starter(m: &mut Module) -> Res<Vec<Top>> {
+    if m.items.iter().any(|t| name(&t.item).0 == "Error") {
+        return Ok(vec![]);
+    }
+    let Some(f) = m.items.iter_mut().find_map(|t| match &mut t.item {
+        Item::Func(f) if f.name == "main" => Some(f),
+        _ => None,
+    }) else {
+        return Ok(vec![]);
+    };
+    if !matches!(&f.ret, Some(TyE { k: TK::Gen(r, a), .. }) if r == "Result" && matches!(&a[..], [_, TyE { k: TK::Name(e), .. }] if e == "Error")) {
+        return Ok(vec![]);
+    }
+    f.name = "really_main".into();
+    let (p, a) = if f.params.is_empty() { ("", "") } else { ("args: []*u8", "args") };
+    let line = f.line;
+    let text = format!("fn main({p}) -> u8 {{ match really_main({a}) {{ Ok(n) => return n, Err(e) => return con.failed(e.text) }} }}");
+    if !m.uses.iter().any(|u| u.0 == "con") {
+        m.uses.push(("con".into(), line))
+    }
+    Ok(parser::parse(lexer::lex(&text)?)?.1)
 }
 fn visit(m: Module, places: &Places, open: &mut Vec<String>, done: &mut Vec<Module>) -> Res<()> {
     open.push(m.name.clone());
@@ -348,19 +384,28 @@ impl Names2<'_> {
                     }
                 }
             }
+            SK::LetElse { pat, init, other, .. } => {
+                self.ex(init)?;
+                self.block(other)?;
+                self.pattern(pat)?.iter().for_each(|n| self.declare(n))
+            }
             SK::Assign(l, _, r) => {
                 self.ex(l)?;
                 self.ex(r)?
             }
             SK::Expr(e) | SK::Return(Some(e)) => self.ex(e)?,
             SK::If(c, t, e) => {
+                self.scope.push(vec![]);
                 self.ex(c)?;
                 self.block(t)?;
+                self.scope.pop();
                 self.block(e)?
             }
             SK::While(c, b) => {
+                self.scope.push(vec![]);
                 self.ex(c)?;
-                self.block(b)?
+                self.block(b)?;
+                self.scope.pop();
             }
             SK::Loop(b) | SK::Block(b) => self.block(b)?,
             SK::For { var, lo, hi, body } => {
@@ -381,18 +426,7 @@ impl Names2<'_> {
                 for (keys, b) in arms {
                     let mut v = Vec::new();
                     for k in keys {
-                        // The names in a pattern are new; what stands before them is not.
-                        let args = match &mut k.k {
-                            EK::Call(_, a) | EK::Variant(_, _, a) | EK::CallP(_, a) => std::mem::take(a),
-                            _ => vec![],
-                        };
-                        v.extend(args.iter().filter_map(|a| if let EK::Name(n) = &a.k { Some(n.clone()) } else { None }));
-                        if !matches!(&k.k, EK::Call(..)) {
-                            self.ex(k)?
-                        }
-                        if let EK::Call(_, a) | EK::Variant(_, _, a) | EK::CallP(_, a) = &mut k.k {
-                            *a = args
-                        }
+                        v.extend(self.pattern(k)?)
                     }
                     self.with(v, b)?
                 }
@@ -404,6 +438,21 @@ impl Names2<'_> {
         }
         Ok(())
     }
+    /// The names in a pattern are new; what stands before them is not.
+    fn pattern(&mut self, k: &mut Expr) -> Res<Vec<String>> {
+        let args = match &mut k.k {
+            EK::Call(_, a) | EK::Variant(_, _, a) | EK::CallP(_, a) => std::mem::take(a),
+            _ => vec![],
+        };
+        let v = args.iter().filter_map(|a| if let EK::Name(n) = &a.k { Some(n.clone()) } else { None }).collect();
+        if !matches!(&k.k, EK::Call(..)) {
+            self.ex(k)?
+        }
+        if let EK::Call(_, a) | EK::Variant(_, _, a) | EK::CallP(_, a) = &mut k.k {
+            *a = args
+        }
+        Ok(v)
+    }
     fn ex_const(&self, e: &mut Expr) -> Res<()> {
         let mut me = Names2 { me: self.me, own: self.own, all: self.all, uses: self.uses.clone(), scope: vec![], types: HashSet::new() };
         me.ex(e)
@@ -411,17 +460,21 @@ impl Names2<'_> {
     fn ex(&mut self, e: &mut Expr) -> Res<()> {
         let line = e.line;
         match &mut e.k {
-            EK::Int(_) | EK::Bool(_) | EK::Null | EK::Str(_) => (),
+            EK::Int(_) | EK::Bool(_) | EK::Str(_) => (),
             EK::Name(n) => {
                 if self.is_file(n) {
                     return err(line, format!("'{n}' is a file; name something in it, like {n}.x"));
                 }
                 self.plain(n)
             }
-            EK::Un(_, a) | EK::Deref(a) | EK::Addr(a) => self.ex(a)?,
+            EK::Un(_, a) | EK::Deref(a) | EK::Try(a, _) | EK::Addr(a) => self.ex(a)?,
             EK::Bin(_, a, b) | EK::Index(a, b) => {
                 self.ex(a)?;
                 self.ex(b)?
+            }
+            EK::Let(p, v) => {
+                self.ex(v)?;
+                self.pattern(p)?.iter().for_each(|n| self.declare(n))
             }
             EK::Slice(a, x, y) => {
                 self.ex(a)?;
@@ -430,6 +483,12 @@ impl Names2<'_> {
             EK::As(a, t) => {
                 self.ex(a)?;
                 self.ty(t)?
+            }
+            EK::Print(b, v) => {
+                if let Some(b) = b {
+                    self.ex(b)?
+                }
+                v.iter_mut().try_for_each(|x| self.ex(&mut x.0))?
             }
             EK::SizeOf(t) => self.ty(t)?,
             EK::Call(n, args) => {

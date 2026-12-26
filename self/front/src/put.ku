@@ -7,8 +7,14 @@ use sy
 use fr
 use moves
 use file
+use say
 
+var held: bool                  // the value of a variable, which is put together in memory
 fn b(x: u8) {
+    if !held {
+        file.byte(x)
+        return
+    }
     mem.code[mem.n] = x
     mem.n += 1
     if mem.n & 15 == 0 { mem.room() }
@@ -26,17 +32,16 @@ pub fn id(s: *sy.Sym) -> u16 {
     }
     return s.val - 1
 }
-fn is_ptr(ty: u8) -> bool { return sy.k(ty) == sy.PTR }
 fn check(e: *fr.Node) {
     var v = e.val
-    let h = e.next as u16
-    let below = e.a == 1 as *fr.Node
-    if e.a == 2 as *fr.Node {
+    let h = fr.high(e)
+    let below = fr.how(e) == 1
+    if fr.how(e) == 2 {
         // The end of a range.
         if v == 0 { return }
         v -= 1
     }
-    if e.a == 3 as *fr.Node { return }
+    if fr.how(e) == 3 { return }
     var ok = true
     let k = sy.sure(e.ty)
     match k {
@@ -51,7 +56,7 @@ fn check(e: *fr.Node) {
         _ => {}
     }
     if !ok {
-        lex.line = e.b as u16
+        lex.line = (e as *fr.Const).line
         lex.bad(why.THIS_NUMBER_DOES)
     }
 }
@@ -68,7 +73,11 @@ fn type(ty: u8) {
         b(k)
         return
     }
-    if k == sy.PTR || k == sy.NIL {
+    if k == sy.COND {
+        b(sy.BOOL)
+        return
+    }
+    if sy.is_ptr(t) {
         b(sy.PTR)
         return
     }
@@ -83,18 +92,18 @@ fn type(ty: u8) {
         }
     }
 }
-fn items(l: *fr.Node) {
+fn items(l: Option<*fr.Item>) {
     var k: u16 = 0
-    var a = l
-    while a != null {
+    var rest = l
+    while let Some(a) = rest {
         k += 1
-        a = a.val as *fr.Node
+        rest = a.next
     }
     n(k)
-    a = l
-    while a != null {
+    rest = l
+    while let Some(a) = rest {
         ex(a.a)
-        a = a.val as *fr.Node
+        rest = a.next
     }
 }
 // The variables that closures use are together, in a variable of their own.
@@ -124,16 +133,29 @@ fn ex(e: *fr.Node) {
         w((e.b as *fr.Var).hi)
         return
     }
+    if o == fr.MAKE && sy.niche(e.ty) != 0 {
+        if let Some(a) = (e as *fr.Call).args { ex(a.a) } else { ex(fr.constant(0, e.ty)) }
+        return
+    }
+    if o == fr.SHOW {
+        ex(fr.shown(e))
+        return
+    }
     // The end of a range is known by its number.
-    if o == fr.CONST && e.a == 2 as *fr.Node { b(fr.END) } else { b(o) }
+    if o == fr.CONST && fr.how(e) == 2 { b(fr.END) } else { b(o) }
     type(e.ty)
     match o {
         fr.CONST => {
             check(e)
-            if sy.long(e.ty) { w(e.next as u16) }
+            if sy.long(e.ty) { w(fr.high(e)) }
             w(e.val)
         }
-        fr.STR => n(file.string(e.val as *u8, e.a as u16))
+        fr.STR => {
+            // Its text is right here.
+            n(file.ids)
+            file.ids += 1
+            file.text(e.val as *u8, (e as *fr.Text).len)
+        }
         fr.LOCAL => {
             let v = e.a as *fr.Var
             var off = e.val
@@ -155,22 +177,22 @@ fn ex(e: *fr.Node) {
             w(off)
             ex(a)
         }
-        fr.CALLV => items(e.a)
+        fr.CALLV => items((e as *fr.Call).args)
         fr.CALL => {
-            n(id(e.b as *sy.Sym))
-            items(e.a)
+            n(id((e as *fr.Call).what))
+            items((e as *fr.Call).args)
         }
         fr.MAKE => {
             n(e.val)
-            items(e.a)
+            items((e as *fr.Call).args)
         }
         fr.DO => {
-            block(e.a)
+            block((e as *fr.Do).first)
             ex(e.b)
         }
         fr.ELEM => {
             n(e.val)
-            n(e.next as u16)
+            n(e.len)
             ex(e.a)
             ex(e.b)
         }
@@ -180,16 +202,16 @@ fn ex(e: *fr.Node) {
         }
     }
 }
-fn block(l: *fr.Node) {
-    var s = l
-    while s != null {
-        if s.op <= fr.PANIC { stmt(s) }
-        s = s.next
+fn block(l: Option<*fr.St>) {
+    var rest = l
+    while let Some(s) = rest {
+        if s.op <= fr.NEVER { stmt(s) }
+        rest = s.next
     }
     b(0)
 }
-fn maybe(e: *fr.Node) { if e == null { b(0) } else { ex(e) } }
-fn stmt(s: *fr.Node) {
+fn maybe(a: Option<*fr.Node>) { if let Some(e) = a { ex(e) } else { b(0) } }
+fn stmt(s: *fr.St) {
     b(s.op)
     match s.op {
         fr.SET | fr.INIT => {
@@ -197,21 +219,23 @@ fn stmt(s: *fr.Node) {
             ex(s.b)
         }
         fr.EXPR | fr.PANIC => ex(s.a)
-        fr.RETURN => maybe(s.a)
+        fr.RETURN => maybe((s as *fr.Ret).a)
         fr.IF | fr.LOOP | fr.UNTIL => {
-            maybe(s.a)
-            if s.op == fr.UNTIL { w(s.a.val) }
-            block(s.b)
-            block(s.val as *fr.Node)
+            // An IF looks the same.
+            let l = s as *fr.Loop
+            maybe(l.a)
+            if s.op == fr.UNTIL && let Some(c) = l.a { w(c.val) }
+            block(l.body)
+            block(l.step)
         }
         fr.MATCH => {
             ex(s.a)
-            var a = s.b
-            while a != null {
+            var rest = (s as *fr.Match).arms
+            while let Some(a) = rest {
                 b(1)
-                items(a.a)
-                block(a.b)
-                a = a.next
+                items(a.keys)
+                block(a.body)
+                rest = a.next
             }
             b(0)
         }
@@ -228,7 +252,7 @@ fn heading(kind: u8, s: *sy.Sym) {
     if s.file == 1 { file.text(&t[0], t.len) } else {
         // The name comes last, as only one text is there at a time.
         let n = t.len
-        let f = lex.spell(lex.files[s.file])
+        let f = lex.spell(lex.names + lex.files[s.file])
         file.num(f.len + 1 + n)
         bytes(f)
         file.byte('.')
@@ -236,56 +260,85 @@ fn heading(kind: u8, s: *sy.Sym) {
     }
 }
 fn bytes(s: []u8) { for c in s { file.byte(c) } }
-fn result(ty: u8) { file.byte(min(sy.width(ty), 4) | u8(is_ptr(ty)) << 3) }
+fn result(ty: u8) { file.byte(min(sy.width(ty), 4) | u8(sy.is_ptr(ty)) << 3) }
 // Where each variable that is used by closures is among those of its function.
-fn offsets(first: *fr.Var) {
+fn offsets(first: Option<*fr.Var>) {
     var o: u16 = 0
-    var v = first
-    while v != null {
+    var rest = first
+    while let Some(v) = rest {
         if v.flags & fr.VCAUGHT != 0 {
             v.hi = o
             o += sy.size(v.ty)
         }
-        v = v.more
+        rest = v.more
     }
 }
-pub fn function(s: *sy.Sym, body: *fr.Node) {
+pub fn function(s: *sy.Sym, body: Option<*fr.St>) {
     moves.check(body)
     offsets(fr.all)
-    itself = s
-    var c = fr.closures
-    while c != null {
+    itself = Some(s)
+    var rest = fr.closures
+    while let Some(c) = rest {
         offsets(c.all)
-        c = c.next
+        rest = c.next
     }
-    one(fr.all, body, fr.ret, fr.result, null)
-    c = fr.closures
-    while c != null {
+    one(fr.all, body, fr.ret, fr.result, None)
+    rest = fr.closures
+    while let Some(c) = rest {
         place = c.id
-        one(c.all, c.body, c.ret, c.result, c.env)
-        c = c.next
+        one(c.all, c.body, c.ret, c.result, Some(c.env))
+        rest = c.next
     }
-    fr.vars = null
+    fr.vars = None
 }
-var itself: *sy.Sym
+var itself: Option<*sy.Sym>
 var place: u16                  // the number of the closure to write, when it is not the function itself
-fn one(first: *fr.Var, body: *fr.Node, ret: u8, result: *fr.Var, env: *fr.Var) {
+fn one(first: Option<*fr.Var>, body: Option<*fr.St>, ret: u8, result: Option<*fr.Var>, env: Option<*fr.Var>) {
     var k: u16 = 0
     room = 0
-    var v = first
-    while v != null {
+    var rest = first
+    while let Some(v) = rest {
         let caught = v.flags & fr.VCAUGHT != 0
         if caught { room += sy.size(v.ty) }
         if !caught || v.flags & fr.VPARAM != 0 {
             v.id = k
             k += 1
         }
-        v = v.more
+        rest = v.more
     }
     shared = k
-    // Parameters among them come elsewhere first.
-    v = first
-    while v != null {
+    if let Some(s) = itself { heading('F', s) } else {
+        file.byte('F')
+        file.num(place)
+        file.text(".f", 2)
+    }
+    itself = None
+    type(ret)
+    n(k + u16(room != 0))
+    rest = first
+    while let Some(v) = rest {
+        let param = v.flags & fr.VPARAM != 0
+        let caught = v.flags & fr.VCAUGHT != 0
+        if !caught || param {
+            type(v.ty)
+            var m = v.flags & 0x38
+            if caught { m &= 0x30 }
+            b(m | u8(v.name != None) << 7 | u8(rest == result) << 6 | u8(rest == env && param))
+            if v.flags & fr.VRANGE != 0 {
+                w(v.lo)
+                w(v.hi)
+            }
+        }
+        rest = v.more
+    }
+    if room != 0 {
+        b(MEMORY)
+        w(room)
+        b(fr.VADDR)
+    }
+    // Parameters that closures use come elsewhere first.
+    rest = first
+    while let Some(v) = rest {
         if v.flags & fr.VCAUGHT != 0 {
             if v.flags & fr.VPARAM != 0 {
                 b(fr.INIT)
@@ -300,61 +353,29 @@ fn one(first: *fr.Var, body: *fr.Node, ret: u8, result: *fr.Var, env: *fr.Var) {
             }
             v.id = shared
         }
-        v = v.more
+        rest = v.more
     }
     block(body)
-    // Behind the body, as its types are all known only then; read before it.
-    if itself != null { heading('F', itself) } else {
-        file.byte('F')
-        file.num(place)
-        file.text(".f", 2)
-    }
-    itself = null
-    file.word(mem.n)
-    file.body()
-    type(ret)
-    n(k + u16(room != 0))
-    v = first
-    while v != null {
-        let param = v.flags & fr.VPARAM != 0
-        if v.id != shared || param {
-            type(v.ty)
-            var m = v.flags & 0x38
-            if v.flags & fr.VCAUGHT != 0 { m &= 0x30 }
-            b(m | u8(v.name != null) << 7 | u8(v == result) << 6 | u8(v == env && param))
-            if v.flags & fr.VRANGE != 0 {
-                w(v.lo)
-                w(v.hi)
-            }
-        }
-        v = v.more
-    }
-    if room != 0 {
-        b(MEMORY)
-        w(room)
-        b(fr.VADDR)
-    }
-    file.body()
 }
 // One written in assembly.
 pub fn outside(s: *sy.Sym) {
     heading('X', s)
     result(s.ty)
     var k: u8 = 0
-    var f = s.list
-    while f != null {
-        k += 1 + u8(f.how == 0 && sy.width(f.ty) >= 4)
-        f = f.next
+    var p = sy.params(s)
+    while p.* != 0 {
+        p = sy.param(p)
+        k += 1 + u8(sy.phow == 0 && sy.width(sy.pty) >= 4)
     }
     file.byte(k)
-    f = s.list
-    while f != null {
-        let w = sy.width(f.ty)
-        if f.how != 0 || w == 0 || w == 3 || is_ptr(f.ty) { file.byte(6) } else if w >= 4 {
+    p = sy.params(s)
+    while p.* != 0 {
+        p = sy.param(p)
+        let w = sy.width(sy.pty)
+        if sy.phow != 0 || w == 0 || w == 3 || sy.is_ptr(sy.pty) { file.byte(6) } else if w >= 4 {
             file.byte(2)
             file.byte(2 | u8(w == 4) << 2)
         } else { file.byte(w) }
-        f = f.next
     }
 }
 pub fn empty(s: *sy.Sym) {
@@ -371,8 +392,9 @@ fn d(x: u8) {
     mem.code[run] += 1
     b(x)
 }
-fn data(t: u8) {
-    let k = sy.kind[t]
+fn data(ty: u8) {
+    var t = ty
+    var k = sy.kind[t]
     if k == sy.ARR && lex.eat('[') {
         let n = sy.tn[t]
         var i: u16 = 0
@@ -405,7 +427,19 @@ fn data(t: u8) {
         for j in 0..(n - i) * sy.size(sy.ta[t]) { d(0) }
         return
     }
-    let e = fr.expr()
+    var e = fr.expr()
+    if e.op == fr.MAKE && sy.niche(t) != 0 {
+        // A pointer, or none.
+        if !sy.unify(e.ty, t) { sy.differ(t, e.ty) }
+        let Some(a) = (e as *fr.Call).args else {
+            d(0)
+            d(0)
+            return
+        }
+        e = a.a
+        t = sy.res(e.ty)
+        k = sy.kind[t]
+    }
     if e.op == fr.ADDR && sy.k(e.ty) == sy.FUN {
         if !sy.unify(e.ty, t) { sy.differ(t, e.ty) }
         b(255)
@@ -414,7 +448,7 @@ fn data(t: u8) {
         return
     }
     if e.op == fr.STR {
-        let l = e.a as u16
+        let l = (e as *fr.Text).len
         let p = e.val as *u8
         if k == sy.ARR {
             for i in 0..sy.tn[t] { if i < l { d(p[i]) } else { d(0) } }
@@ -434,8 +468,8 @@ fn data(t: u8) {
     if c.op != fr.CONST { lex.bad(why.EXPECTED_A_CONSTANT) }
     check(c)
     if sy.size(t) == 4 {
-        d(u8((c.next as u16) >> 8))
-        d(u8(c.next as u16))
+        d(u8(fr.high(c) >> 8))
+        d(u8(fr.high(c)))
     }
     if sy.size(t) >= 2 { d(u8(c.val >> 8)) }
     d(u8(c.val))
@@ -443,8 +477,10 @@ fn data(t: u8) {
 pub fn variable(s: *sy.Sym) {
     lex.go(s.file, s.pos)
     run = 0xffff
+    held = true
     data(s.ty)
     b(0)
+    held = false
     heading('D', s)
     file.word(sy.size(s.ty))
     file.body()

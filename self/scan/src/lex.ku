@@ -4,14 +4,17 @@ use con
 use mem
 use long
 use token
+use say
 
-let given: *u8 = "min max abs panic assert replace len main _ prelude bool u8 i8 u16 i16 u32 i32 Option next push pop clear map filter enumerate zip rev step_by sum count fold any all "
-let words: *u8 = "fn let var const struct if else while loop for in break continue return match true false null as sizeof enum own use pub mut extern "
+let given: *u8 = "min max abs panic assert replace len main _ prelude bool u8 i8 u16 i16 u32 i32 Option next push pop clear map filter enumerate zip rev step_by sum count fold any all con fmt putc puts putn write digits long yes one from fill add end Error errno failed "
+let words: *u8 = "fn let var const struct if else while loop for in break continue return match true false null as sizeof enum own use pub mut extern print format "
 
 // The text follows the struct.
-pub struct Name { next: *Name, n: u16, tok: u8, len: u8 }
-var heads: [64]*Name
-pub var first: *Name            // they are one behind the other
+pub struct Name { next: Option<*Name>, consts: Option<*Const>, n: u16, tok: u8, len: u8, used: u8 }
+// A constant whose value is a number, in the file `file`.
+pub struct Const { next: Option<*Const>, file: u8, public: bool, ty: u8, val: u16 }
+var heads: [64]Option<*Name>
+pub var first = say.NOWHERE as *Name //  they are one behind the other
 pub var count: u16
 
 // ---- names ----
@@ -32,18 +35,18 @@ pub fn intern(s: *u8, n: u8) -> *Name {
     var h = n
     for i in 0..n { h = h + h + s[i] }
     let at = &heads[h & 63]
-    var p = at.*
-    while p != null {
+    var rest = at.*
+    while let Some(p) = rest {
         if p.len == n && same(text_of(p), s, n) { return p }
-        p = p.next
+        rest = p.next
     }
-    p = mem.keep(sizeof(Name) + u16(n)) as *Name
-    if first == null { first = p }
-    p.* = Name(at.*, count, token.NAME, n)
+    let p = mem.keep(sizeof(Name) + u16(n)) as *Name
+    if count == 0 { first = p }
+    p.* = Name(at.*, None, count, token.NAME, n, 0)
     count += 1
     let t = text_of(p)
     for i in 0..n { t[i] = s[i] }
-    at.* = p
+    at.* = Some(p)
     return p
 }
 fn list(s: *u8, word: u8) {
@@ -60,12 +63,13 @@ fn list(s: *u8, word: u8) {
     }
 }
 pub fn start() {
+    files = mem.keep(u16(token.FILES) * 2) as **Name
     list(given, token.NAME)
     list(words, token.FN)
 }
 
 // ---- files ----
-pub var files: [32]*Name
+pub var files = say.NOWHERE as **Name
 pub var file: u8                // the one being read
 pub var dirs: []*u8
 var fd: u16
@@ -81,14 +85,20 @@ fn put(s: *u8, n: u8) {
     path[plen] = 0
 }
 // Opens NAME.ku in one of the folders.
+var some: bool
 pub fn open(f: u8) {
-    if f != 0 { os.sys(2, fd, 0, 0) }
+    if some { os.sys(2, fd, 0, 0) }
+    some = true
     file = f
     line = 1
     at = 0
     end = 0
     ends = false
     nest = 0
+    deep = 0
+    around = 0
+    inside = false
+    part = 0
     for d in dirs {
         plen = 0
         var n: u8 = 0
@@ -113,7 +123,7 @@ pub fn open(f: u8) {
 var buf: [256]u8
 var at: u16                     // in buf
 var end: u16
-fn peek() -> u8 {
+pub fn peek() -> u8 {
     if at == end {
         at = 0
         end = 0
@@ -124,7 +134,7 @@ fn peek() -> u8 {
 }
 fn step() { if at != end { at += 1 } }
 
-pub fn bad(t: *u8) {
+pub fn bad(t: *u8) -> ! {
     con.write(text_of(files[file])[0..u16(files[file].len)])
     con.puts(".ku:")
     con.putn(line)
@@ -136,12 +146,17 @@ pub fn bad(t: *u8) {
 
 // ---- tokens ----
 pub var tok: u8
-pub var name: *Name
+pub var name = say.NOWHERE as *Name
 pub var text: [256]u8
 pub var size: u8
 pub var line: u16
 var ends: bool                  // a new line here ends a statement
-var nest: u16                   // a bit for each open bracket, 1 when lines do not count
+pub var nest: u16               // a bit for each open bracket, 1 when lines do not count
+var deep: u8                    // how many there are
+// The text of print and format has values in it.
+var around: u8                  // how deep in their brackets it stands, 0 without one
+pub var inside: bool            // in a value
+var part: u8                    // what comes next: 1 the { of a value, 2 more of the text
 
 fn letter(c: u8) -> bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c == '_' }
 fn digit(c: u8) -> bool { return c >= '0' && c <= '9' }
@@ -188,12 +203,21 @@ fn number() {
         step()
     }
 }
-fn quoted() {
+// Up to the end of the text, or of its part in front of a value.
+fn quoted(values: bool) {
     size = 0
-    step()
+    tok = token.STR
     loop {
         var c = peek()
         if c == '"' { break }
+        if values && (c == '{' || c == '}') {
+            step()
+            if peek() != c {
+                if c == '}' { bad("a } on its own; write }} for the character") }
+                part = 1
+                return
+            }
+        }
         if c == '\n' || at == end { bad("string not closed") }
         if c == '\\' { c = escape() }
         text[size] = c
@@ -202,12 +226,46 @@ fn quoted() {
         step()
     }
     step()
+    if values { around = 0 }
+}
+// What is behind the : of a value: a 0 to fill with, how wide, and x or c.
+fn shape() {
+    var wide: u8 = 0
+    var how: u8 = 0
+    step()
+    if peek() == '0' {
+        how = 2
+        step()
+    }
+    while digit(peek()) {
+        wide = wide * 10 + peek() - '0'
+        if wide > 40 { bad("a value is at most 40 wide") }
+        step()
+    }
+    if peek() == 'x' {
+        how |= 1
+        step()
+    } else if peek() == 'c' {
+        how |= 8
+        step()
+    }
+    if peek() != '}' { bad("behind the : of a value comes how wide it is, and x or c, like {n:5}, {n:04x} or {k:c}") }
+    tok = token.NUM
+    long.is(0, u16(how) << 8 | u16(wide))
 }
 pub fn next() {
     let stop = ends
+    let before = tok
+    if part != 0 {
+        inside = part == 1
+        part = 0
+        if inside { tok = '{' } else { quoted(true) }
+        return
+    }
     loop {
         let c = peek()
         if c == ' ' || c == '\t' || c == '\r' { step() } else if c == '\n' {
+            if inside { bad("a value in a text ends with a }") }
             step()
             line += 1
             if stop && nest & 1 == 0 {
@@ -227,6 +285,21 @@ pub fn next() {
     }
     let c = peek()
     ends = true
+    if inside {
+        if c == '\\' || c == '"' { bad("a value in a text ends with a }") }
+        if deep == around {
+            if c == ':' {
+                shape()
+                return
+            }
+            if c == '}' {
+                step()
+                tok = c
+                part = 2
+                return
+            }
+        }
+    }
     if letter(c) {
         size = 0
         loop {
@@ -239,6 +312,9 @@ pub fn next() {
         }
         name = intern(&text, size)
         tok = name.tok
+        if tok >= token.PRINT {
+            if peek() != '(' || around != 0 || before == '.' || before == token.FN { tok = token.NAME } else { around = deep + 1 }
+        }
         if tok != token.NAME { ends = tok >= token.BREAK && tok <= token.NULL && tok != token.MATCH }
         return
     }
@@ -248,8 +324,8 @@ pub fn next() {
         return
     }
     if c == '"' {
-        tok = token.STR
-        quoted()
+        step()
+        quoted(around != 0 && deep == around)
         return
     }
     if c == '\'' {
@@ -271,12 +347,20 @@ pub fn next() {
     step()
     let d = peek()
     match c {
-        '(' | '[' => nest = nest * 2 + 1
-        '{' => nest = nest * 2
+        '(' | '[' => {
+            nest = nest * 2 + 1
+            deep += 1
+        }
+        '{' => {
+            nest = nest * 2
+            deep += 1
+        }
         ')' | ']' | '}' => {
+            deep -= 1
             nest /= 2
             return
         }
+        '?' => return
         '.' => {
             if d == '.' { tok = token.DOTS } else if d == '*' { tok = token.AT } else {
                 ends = false

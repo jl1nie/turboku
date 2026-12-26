@@ -52,6 +52,7 @@ pub fn err<T>(line: u32, msg: impl Into<String>) -> Res<T> {
 }
 
 const PRELUDE: &str = "enum Option<T> { None, Some(T) }\nenum Result<T, E> { Ok(T), Err(E) }\n\
+    struct Error { text: *u8 }\nvar errno: u16\n\
     struct T2<A, B> { a: A, b: B }\nstruct T3<A, B, C> { a: A, b: B, c: C }\nstruct T4<A, B, C, D> { a: A, b: B, c: C, d: D }\n";
 
 /// The struct behind (a, b).
@@ -67,11 +68,13 @@ pub fn check(mods: &[modules::Module]) -> Res<ir::Program> {
     }).collect();
     // The standard types, unless the program has its own.
     let mut std = parser::parse(lexer::lex(PRELUDE)?)?.1;
-    std.retain(|t| !matches!(&t.item, ast::Item::Enum { name, .. } if own.contains(&name.as_str())));
+    std.retain(|t| !matches!(&t.item, ast::Item::Enum { name, .. } | ast::Item::Struct { name, .. } if own.contains(&name.as_str())));
     for t in &mut std {
         t.module = usize::MAX;
         // Tuples are structs with names that nobody else can write.
-        if let ast::Item::Struct { name, fields, .. } = &mut t.item {
+        if let ast::Item::Struct { name, fields, .. } = &mut t.item
+            && name != "Error"
+        {
             *name = tuple(fields.len());
             for (i, f) in fields.iter_mut().enumerate() {
                 f.0 = i.to_string()

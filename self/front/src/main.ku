@@ -16,8 +16,7 @@ use file
 fn heads(files: u8, types: bool) {
     for f in 0..files {
         for i in 0..lex.count {
-            let s = sy.find(lex.names + i, f)
-            if s != null && (s.kind == sy.TYPE) == types { fr.head(s) }
+            if let Some(s) = sy.find(lex.names + i, f) && (s.kind == sy.TYPE) == types { fr.head(s) }
         }
     }
 }
@@ -37,13 +36,11 @@ fn main(args: []*u8) -> u8 {
     }
     heads(files, true)
     lex.file = 1
-    let main = sy.find(lex.names + token.MAIN, 1)
-    if main == null { lex.bad(why.THERE_IS_NO_FN) }
+    let Some(main) = sy.find(lex.names + token.MAIN, 1) else { lex.bad(why.THERE_IS_NO_FN) }
     fr.now(main)
     sy.brief = true
     fr.use_(main)
-    while fr.todo != null {
-        let s = fr.todo
+    while let Some(s) = fr.todo {
         fr.todo = s.more
         let m = mem.high
         if s.kind == sy.FN {

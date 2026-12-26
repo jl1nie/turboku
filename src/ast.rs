@@ -17,7 +17,6 @@ pub enum Lend { No, Read, Write }
 pub enum EK {
     Int(i64),
     Bool(bool),
-    Null,
     Str(Vec<u8>),
     Name(String),
     Un(UnOp, Box<Expr>),
@@ -28,6 +27,10 @@ pub enum EK {
     Slice(Box<Expr>, Option<Box<Expr>>, Option<Box<Expr>>),
     Field(Box<Expr>, String),
     Deref(Box<Expr>),
+    /// print("..{x}.."), or format(&buf, "..{x}.."): texts, and values with their shape.
+    Print(Option<Box<Expr>>, Vec<(Expr, Option<i64>)>),
+    /// x?: the value in it; without one, back to the caller, with this text as an Error.
+    Try(Box<Expr>, Option<Vec<u8>>),
     Addr(Box<Expr>),
     As(Box<Expr>, TyE),
     SizeOf(TyE),
@@ -39,6 +42,8 @@ pub enum EK {
     Closure(Vec<Pat>, Block, bool),
     /// (a..b), where a chain starts.
     Range(Box<Expr>, Box<Expr>),
+    /// let Some(p) = x, in the condition of if or while.
+    Let(Box<Expr>, Box<Expr>),
     /// The initial value of a global, or [] for an empty list.
     List(Vec<Expr>),
 }
@@ -85,6 +90,8 @@ pub enum SK {
     Var { name: String, mutable: bool, ty: Option<TyE>, init: Option<Expr> },
     /// let Name(a, _, b) = value
     Take { mutable: bool, name: String, parts: Vec<Expr>, init: Expr },
+    /// let Some(p) = value else { ... }
+    LetElse { mutable: bool, pat: Expr, init: Expr, other: Block },
     Assign(Expr, Option<BinOp>, Expr),
     Expr(Expr),
     If(Expr, Block, Block),
@@ -106,6 +113,8 @@ pub struct Func {
     /// Name, type, and whether the caller only lends it (`&T`, `&mut T`).
     pub params: Vec<(String, TyE, Lend)>,
     pub ret: Option<TyE>,
+    /// `-> !`: it does not come back.
+    pub never: bool,
     pub body: Block,
     /// `extern fn`: its assembly text, from the .s file next to this one.
     pub text: Option<std::rc::Rc<str>>,

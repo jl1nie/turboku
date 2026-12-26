@@ -1,0 +1,23 @@
+use con
+fn both(a: *u8, b: *u8) { con.puts("both ") }
+struct N { op: u8, ty: u8 }
+fn name(n: u16, a: *N, b: *N) -> u8 {
+    var r = a
+    match n {
+        0 | 1 => {
+            r = b
+            var op: u8 = 19
+            if n == 1 { op = 22 }
+            con.putn(u16(op))
+        }
+        _ => { con.puts("x") }
+    }
+    return r.ty
+}
+fn main() {
+    var a = N(1, 2)
+    var b = N(3, 4)
+    con.putn(u16(name(0, &a, &b)))
+    con.putn(u16(name(1, &a, &b)))
+    con.putn(u16(name(2, &a, &b)))
+}

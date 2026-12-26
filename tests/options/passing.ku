@@ -1,0 +1,64 @@
+use con
+struct P { x: i16, y: i16 }
+own struct File { n: u8 }
+fn half(n: u16) -> Option<u16> {
+    if n & 1 != 0 { return None }
+    return Some(n / 2)
+}
+fn quarter(n: u16) -> Option<u16> { return Some(half(half(n)?)?) }
+fn sum(a: u16, b: u16) -> Option<u16> {
+    let r = half(a)? + quarter(b)? * 2
+    con.puts("sum ")
+    return Some(r)
+}
+fn parse(s: *u8) -> Result<u8, u8> {
+    if s[0] < '0' || s[0] > '9' { return Err(s[0]) }
+    return Ok(s[0] - '0')
+}
+fn two(s: *u8) -> Result<u16, u8> { return Ok(u16(parse(s)?) * 10 + u16(parse(&s[1])?)) }
+fn digits(s: *u8) -> Result<P, u8> {
+    let p = P(i16(parse(s)?), i16(parse(&s[1])?))
+    return Ok(p)
+}
+struct Node { v: u8, next: Option<*Node> }
+fn third(n: *Node) -> Option<*Node> { return Some(n.next?.next?) }
+fn val(n: *Node) -> Option<u8> { return Some(third(n)?.v) }
+fn make(k: u8) -> Option<File> {
+    if k == 0 { return None }
+    return Some(File(k))
+}
+fn done(f: File) -> u8 {
+    let File(n) = f
+    return n
+}
+fn open(k: u8) -> Option<u8> {
+    let f = make(k)?
+    return Some(done(f) + 1)
+}
+fn go(f: &fn(u8) -> Option<u8>) { show8(f(3)) }
+fn show8(o: Option<u8>) { if let Some(v) = o { con.putn(u16(v)) } else { con.putc('-') }
+    con.putc(' ') }
+fn show(o: Option<u16>) { if let Some(v) = o { con.putn(v) } else { con.putc('-') }
+    con.putc(' ') }
+fn res(o: Result<u16, u8>) { match o { Ok(v) => con.putn(v), Err(c) => con.putc(c) }
+    con.putc(' ') }
+fn main() {
+    show(quarter(12)); show(quarter(6)); show(quarter(5))
+    show(sum(4, 8)); show(sum(3, 8)); show(sum(4, 2))
+    res(two("42")); res(two("4x")); res(two("y2"))
+    match digits("73") { Ok(p) => con.putn(u16(p.x * p.y)), Err(_) => {} }
+    con.putc(' ')
+    var c = Node(3, None)
+    var b = Node(2, Some(&c))
+    var a = Node(1, Some(&b))
+    show8(val(&a)); show8(val(&b)); show8(val(&c))
+    show8(open(5)); show8(open(0))
+    let big: u8 = 7
+    go(|x| {
+        let q = val(&a)?
+        return Some(q + x + big)
+    })
+    go(|x| Some(open(0)? + x + big))
+    var i: u16 = 40
+    while let Some(_) = half(i) && i > 3 { i = 0 }
+}

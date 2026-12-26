@@ -1,0 +1,59 @@
+use con
+struct N { v: u8, next: Option<*N> }
+var pool: [5]N
+var head: Option<*N>
+let word: Option<*u8> = Some("hi")
+fn find(k: u8) -> Option<*N> {
+    var c = head
+    while let Some(p) = c {
+        if p.v == k { return c }
+        c = p.next
+    }
+    return None
+}
+fn next_of(k: u8) -> Option<*N> {
+    let Some(p) = find(k) else { return None }
+    return p.next
+}
+fn skip(k: u8) -> u8 {
+    var c = head
+    var n: u8 = 0
+    while let Some(p) = c && p.v != k { c = p.next
+        n += 1 }
+    return n
+}
+fn half(x: u8) -> Result<u8, u8> { if x & 1 == 0 { return Ok(x / 2) }
+    return Err(x) }
+fn stop(n: u8) -> ! { con.putn(u16(n))
+    panic("stop") }
+fn get(k: u8) -> u8 {
+    let Some(p) = find(k) else { stop(99) }
+    return p.v
+}
+fn main() {
+    for i in 0..u8(5) {
+        pool[i] = N(i, head)
+        head = Some(&pool[i])
+    }
+    var c = head
+    while let Some(p) = c { con.putn(u16(p.v))
+        c = p.next }
+    if find(3) == None { con.puts("no") } else { con.puts("yes") }
+    if let Some(p) = find(9) { con.putn(u16(p.v)) } else { con.puts("none") }
+    if let Some(p) = next_of(2) && p.v == 1 && let Some(q) = p.next { con.putn(u16(q.v)) }
+    if let None = next_of(0) { con.puts("end") }
+    con.putn(u16(skip(1)))
+    if let Ok(x) = half(6) && x > 2 { con.putn(u16(x)) } else { con.puts("bad") }
+    if let Ok(x) = half(7) { con.putn(u16(x)) } else { con.puts("odd") }
+    let Ok(y) = half(8) else { return }
+    con.putn(u16(y))
+    match word { Some(s) => con.puts(s)
+        None => {} }
+    var all: [4]Option<*N>
+    for a in all { if a != None { con.puts("?") } }
+    let r = find(4) as u16
+    if r == (&pool[4]) as u16 { con.puts("same") }
+    con.putn(u16(sizeof(Option<*u8>)))
+    con.putn(u16(get(2)))
+    get(77)
+}

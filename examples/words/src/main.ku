@@ -4,7 +4,7 @@ use names
 use lex
 
 let keywords: [3][]u8 = ["let", "if", "while"]
-var heads: [16]*names.Name
+var heads: [16]Option<*names.Name>
 var room: [400]u8
 
 fn show(s: []u8) { for c in s { con.putc(c) } }

@@ -19,6 +19,8 @@ mod owned;
 mod collections;
 #[path = "common/chains.rs"]
 mod chains;
+#[path = "common/options.rs"]
+mod options;
 
 fn home() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -331,7 +333,7 @@ fn mistakes_with_owned_values() {
     }
     for (b, _) in owned::WRONG_ITEMS {
         // Only what is used is looked at.
-        let g: String = b.split("fn ").skip(1).enumerate().map(|(n, g)| format!("var use{n}: *u8\nfn go{n}() {{ let g = {}\n }}\n", g.split('(').next().unwrap())).collect();
+        let g: String = b.split("fn ").skip(1).enumerate().map(|(n, g)| format!("fn go{n}() {{ let g = {}\n }}\n", g.split('(').next().unwrap())).collect();
         let goes: String = (0..b.matches("fn ").count()).map(|n| format!("go{n}()\n")).collect();
         if b.starts_with("fn f()") {
             continue;
@@ -346,6 +348,34 @@ fn random_closures() {
 #[test]
 fn fixed_closures() {
     same("functions", include_str!("functions.ku"), &["x"])
+}
+/// What may be missing or fail, and texts with values in them.
+#[test]
+fn options_work() {
+    for (n, src, want) in options::samples() {
+        for level in 0..3 {
+            let i = with(&compiler().0, &[("main", &src)], level).unwrap_or_else(|e| panic!("{n}: {e}"));
+            let (b, said) = run(&i, &["x"]).unwrap();
+            assert_eq!(format!("{said}[{b}]\n"), want, "{n} at -O{level}")
+        }
+    }
+}
+#[test]
+fn mistakes_with_options() {
+    for (b, ret, _) in options::WRONG {
+        let src = options::wrong(b, ret);
+        let e = with(&compiler().0, &[("main", &src)], 0).err().unwrap_or_else(|| panic!("accepted: {b}"));
+        let want = ku::front_for(&src, project::target("fuzix").unwrap()).err().unwrap();
+        assert!(e.starts_with(&format!("main.ku:{}: ", want.line)) || e.contains("may still hold"), "{e}{}: {}\n{b}", want.line, want.msg)
+    }
+}
+#[test]
+fn random_failures() {
+    random("KU_FAILS", 60, |k| Some(options::failing(k)))
+}
+#[test]
+fn random_texts() {
+    random("KU_TEXTS", 60, |k| Some(options::texts(k)))
 }
 #[test]
 fn a_file_that_is_not_there() {

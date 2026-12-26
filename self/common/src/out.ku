@@ -5,18 +5,18 @@ use obj
 
 pub struct Label { at: u16, used: bool }
 // Places in the code, in order.
-struct Mark { next: *Mark, at: u16, what: u16, kind: u8 }
-struct Marks { head: *Mark, last: *Mark }
+struct Mark { next: Option<*Mark>, at: u16, what: u16, kind: u8 }
+struct Marks { head: Option<*Mark>, last: Option<*Mark> }
 var jumps: Marks                // what: to which Label, kind: 0 short, 1 long, 2 gone
 // Two bytes that become an address: of a symbol, or behind those of a part.
 var refs: Marks
 
 fn mark(l: &mut Marks, size: u16) -> *Mark {
     let m = mem.take(size) as *Mark
-    m.next = null
+    m.next = None
     m.at = mem.n
-    if l.head == null { l.head = m } else { l.last.next = m }
-    l.last = m
+    if let Some(p) = l.last { p.next = Some(m) } else { l.head = Some(m) }
+    l.last = Some(m)
     return m
 }
 pub fn byte(x: u8) {
@@ -61,10 +61,10 @@ pub fn branch(op: u8, l: *Label) {
 // Where a place is once the jumps before it have their sizes.
 fn moved(at: u16) -> u16 {
     var d: u16 = 0
-    var j = jumps.head
-    while j != null && j.at < at {
+    var rest = jumps.head
+    while let Some(j) = rest && j.at < at {
         d += grown(j)
-        j = j.next
+        rest = j.next
     }
     return at + d
 }
@@ -86,8 +86,8 @@ pub fn finish(sym: u16) {
         change = false
         // `d` is how far the jump at hand has moved.
         var d: u16 = 0
-        var j = jumps.head
-        while j != null {
+        var rest = jumps.head
+        while let Some(j) = rest {
             if j.kind == 0 {
                 let to = (j.what as *Label).at
                 if code[j.at] == 0x20 && to == j.at + 2 {
@@ -102,11 +102,11 @@ pub fn finish(sym: u16) {
                 }
             }
             d += grown(j)
-            j = j.next
+            rest = j.next
         }
     }
-    var r = refs.head
-    while r != null {
+    var rest = refs.head
+    while let Some(r) = rest {
         if r.kind != 0 {
             let to = moved((r.what as *Label).at)
             code[r.at] = u8(to >> 8)
@@ -115,12 +115,12 @@ pub fn finish(sym: u16) {
         }
         obj.word_to(obj.REFS, obj.here + moved(r.at))
         obj.word_to(obj.REFS, r.what)
-        r = r.next
+        rest = r.next
     }
     var i: u16 = 0
-    var j = jumps.head
+    rest = jumps.head
     while i < n {
-        if j != null && j.at == i {
+        if let Some(j) = rest && j.at == i {
             let op = code[i]
             let to = at + moved((j.what as *Label).at)
             if j.kind == 0 {
@@ -141,7 +141,7 @@ pub fn finish(sym: u16) {
                 obj.send(obj.CODE, u8(far))
             }
             i += 2
-            j = j.next
+            rest = j.next
         } else {
             obj.send(obj.CODE, code[i])
             obj.here += 1
@@ -149,6 +149,6 @@ pub fn finish(sym: u16) {
         }
     }
     mem.n = 0
-    jumps = Marks(null, null)
-    refs = Marks(null, null)
+    jumps = Marks(None, None)
+    refs = Marks(None, None)
 }

@@ -1,0 +1,14 @@
+use con
+own struct F { n: u16 }
+fn drop(f: F) { let F(n) = f
+ print("bye {n}\n") }
+fn main() -> Result<u8, Error> {
+ let f = F(3)
+ var b: [9]u8
+ con.write(format(&b, "{f.n:03}-"))
+ let k: Option<u8> = Some(4)
+ drop(f)
+ let z = k? "no k"
+ print("{z}\n")
+ return Err(Error("done"))
+}

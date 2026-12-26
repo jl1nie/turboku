@@ -115,7 +115,13 @@ impl P {
                 }
             }
             self.want(")")?;
-            let ret = if self.eat("->") { Some(self.ty()?) } else { None };
+            let (mut ret, mut never) = (None, false);
+            if self.eat("->") {
+                never = self.eat("!");
+                if !never {
+                    ret = Some(self.ty()?)
+                }
+            }
             if outside {
                 if self.is("{") {
                     return err(self.line(), format!("'{name}' is extern: its body is in the .s file of the same name"));
@@ -123,11 +129,11 @@ impl P {
                 self.end()?;
                 // As for anything seen from outside only: a body that says nothing.
                 let body = vec![Stmt { k: SK::Loop(vec![]), line }];
-                return Ok(Item::Func(Func { name, params, ret, body, text: Some("".into()), line, end_line: line }));
+                return Ok(Item::Func(Func { name, params, ret, never, body, text: Some("".into()), line, end_line: line }));
             }
             let body = self.block()?;
             let end_line = self.toks[self.i - 1].line;
-            return Ok(Item::Func(Func { name, params, ret, body, text: None, line, end_line }));
+            return Ok(Item::Func(Func { name, params, ret, never, body, text: None, line, end_line }));
         }
         if self.is("var") || self.is("let") {
             let mutable = self.binding();
@@ -346,6 +352,15 @@ impl P {
                     }
                     self.want("=")?;
                     let init = self.expr()?;
+                    if self.eat("else") {
+                        let k = match name.split_once('.') {
+                            Some((a, x)) => EK::Variant(a.into(), x.into(), parts),
+                            None => EK::Call(name, parts),
+                        };
+                        let other = self.block()?;
+                        self.end()?;
+                        return Ok(Stmt { k: SK::LetElse { mutable, pat: Expr { k, line }, init, other }, line });
+                    }
                     self.end()?;
                     return Ok(Stmt { k: SK::Take { mutable, name, parts, init }, line });
                 }
@@ -562,6 +577,14 @@ impl P {
                 let line = self.line();
                 let k = if self.eat(".*") {
                     EK::Deref(Box::new(e))
+                } else if self.eat("?") {
+                    let text = if let T::Str(s) = self.peek().clone() {
+                        self.next();
+                        Some(s)
+                    } else {
+                        None
+                    };
+                    EK::Try(Box::new(e), text)
                 } else if self.eat(".") {
                     if let T::Int(n) = *self.peek() {
                         self.next();
@@ -632,9 +655,14 @@ impl P {
                 self.next();
                 EK::Bool(false)
             }
-            T::P("null") => {
+            T::P("null") => return err(self.line(), "there is no null: what may be missing is an Option<*T>, with None or Some(p)"),
+            // In a condition: a test that names what it finds.
+            T::P("let") => {
                 self.next();
-                EK::Null
+                let p = self.bin(4)?;
+                self.want("=")?;
+                let v = self.bin(3)?;
+                EK::Let(Box::new(p), Box::new(v))
             }
             T::P("sizeof") => {
                 self.next();
@@ -682,6 +710,41 @@ impl P {
                     let e = self.expr()?;
                     EK::Closure(v, vec![Stmt { line, k: SK::Expr(e) }], true)
                 }
+            }
+            T::P(w @ ("print" | "format")) => {
+                self.next();
+                self.want("(")?;
+                let buf = if w == "format" {
+                    let b = self.expr()?;
+                    self.want(",")?;
+                    Some(Box::new(b))
+                } else {
+                    None
+                };
+                let mut v = Vec::new();
+                while !self.eat(")") {
+                    let line = self.line();
+                    match self.next() {
+                        T::Str(s) => {
+                            if !s.is_empty() {
+                                v.push((Expr { k: EK::Str(s), line }, None))
+                            }
+                        }
+                        T::P("{") => {
+                            let e = self.expr()?;
+                            let how = if self.eat(":") {
+                                let T::Int(n) = self.next() else { unreachable!() };
+                                n
+                            } else {
+                                0
+                            };
+                            self.want("}")?;
+                            v.push((e, Some(how)))
+                        }
+                        _ => return err(line, format!("{w} takes a text with the values in it, like {w}({}\"n = {{n}}\\n\")", if w == "print" { "" } else { "&buf, " })),
+                    }
+                }
+                EK::Print(buf, v)
             }
             T::Id(n) => {
                 self.next();

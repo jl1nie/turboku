@@ -44,7 +44,7 @@ fn number(v: *fr.Var) {
     }
 }
 fn temp(ty: u8, flags: u8) -> *fr.Node {
-    let v = fr.declare(null, ty, flags)
+    let v = fr.declare(false, ty, flags)
     number(v)
     return v as *fr.Node
 }
@@ -152,7 +152,7 @@ fn ex(e: *fr.Node) {
             op(tree.ELEM, 2)
             b(u8(signed))
             w(e.val)
-            w(e.next as u16)
+            w(e.len)
             ex(e.a)
             ex(i)
         }
@@ -180,38 +180,45 @@ pub const VALUE: u16 = 0xffff
 fn call(e: *fr.Node) {
     var m: u8 = 0
     var k: u16 = 0
-    var a = e.a
-    while a != null {
+    let c = e as *fr.Call
+    var rest = c.args
+    while let Some(a) = rest {
         k += 1
-        a = a.val as *fr.Node
+        rest = a.next
     }
     let all = k
-    let value = e.b as u16 == VALUE
+    let value = c.what == VALUE
     if value { k -= 1 + env_of(e) }
     // A pointer goes in X, or else the first word behind the first one.
     var second: u8 = 0
-    a = e.a
-    for i in 0..k {
+    rest = c.args
+    var i: u16 = 0
+    while let Some(a) = rest && i < k {
         if m == 0 && is_ptr(a.a.ty) { m = u8(i) + 1 }
         if second == 0 && i != 0 && width(a.a) == 2 { second = u8(i) + 1 }
-        a = a.val as *fr.Node
+        rest = a.next
+        i += 1
     }
     if m == 0 { m = second }
     if is_ptr(e.ty) { m |= 32 }
     if value { m |= 128 | u8(env_of(e)) << 6 }
     b(m)
-    if !value { n(e.b as u16) }
+    if !value { n(c.what) }
     n(all)
-    a = e.a
-    while a != null {
+    rest = c.args
+    while let Some(a) = rest {
         ex(a.a)
-        a = a.val as *fr.Node
+        rest = a.next
     }
 }
 fn env_of(e: *fr.Node) -> u16 {
-    var a = e.a
-    while a.val != 0 { a = a.val as *fr.Node }
-    return u16(is_ptr(a.a.ty))
+    var last = false
+    var rest = fr.args(e)
+    while let Some(a) = rest {
+        last = is_ptr(a.a.ty)
+        rest = a.next
+    }
+    return u16(last)
 }
 fn set(p: *fr.Node, e: *fr.Node) {
     if p.op == fr.LOCAL {
@@ -237,10 +244,10 @@ fn has_a(o: u8) -> bool { return o >= fr.DEREF && o != fr.DO }
 fn calls(e: *fr.Node) -> bool {
     if e.op == fr.CALL || e.op == fr.DO { return true }
     if e.op == fr.MAKE {
-        var a = e.a
-        while a != null {
+        var rest = fr.args(e)
+        while let Some(a) = rest {
             if calls(a.a) { return true }
-            a = a.val as *fr.Node
+            rest = a.next
         }
         return false
     }
@@ -257,11 +264,11 @@ fn busy(e: *fr.Node) -> bool {
     if e.op == fr.DO || of_long(e) { return true }
     if e.op == fr.CALL || e.op == fr.MAKE {
         if e.ty != sy.VOID && !small(e) { return true }
-        var a = e.a
-        while a != null {
+        var rest = fr.args(e)
+        while let Some(a) = rest {
             let k = width(a.a)
             if k == 0 || k == 3 || busy(a.a) { return true }
-            a = a.val as *fr.Node
+            rest = a.next
         }
         return false
     }
@@ -278,7 +285,7 @@ fn pre(e: *fr.Node) -> *fr.Node {
     match e.op {
         fr.CONST | fr.STR | fr.LOCAL | fr.GLOB => {}
         fr.DO => {
-            stmts(e.a)
+            stmts((e as *fr.Do).first)
             return pre(e.b)
         }
         fr.CALL => arguments(e)
@@ -302,7 +309,7 @@ fn pre(e: *fr.Node) -> *fr.Node {
             if of_long(e) {
                 if e.op == fr.CAST {
                     let x = both(e.a)
-                    return fr.node(fr.CAST, e.ty, x.len, null)
+                    return fr.one(fr.CAST, e.ty, x.len)
                 }
                 return compare(e)
             }
@@ -315,49 +322,46 @@ fn pre(e: *fr.Node) -> *fr.Node {
     }
     return e
 }
-// Before the statements of a later value: those before it that call something.
-fn hold(first: *fr.Node, end: *fr.Node) {
-    var a = first
-    while a != end {
+// Before the statements of the value at `end`: those before it that call something.
+fn hold(first: Option<*fr.Item>, end: *fr.Item) {
+    var rest = first
+    while let Some(a) = rest && a != end {
         if calls(a.a) { a.a = aside(a.a) }
-        a = a.val as *fr.Node
+        rest = a.next
     }
 }
 fn arguments(e: *fr.Node) {
-    var a = e.a
-    while a != null {
+    let all = fr.args(e)
+    var rest = all
+    while let Some(a) = rest {
         let x = a.a
         let k = width(x)
-        if k == 0 || k == 3 || busy(x) { hold(e.a, a) }
+        rest = a.next
+        if k == 0 || k == 3 || busy(x) { hold(all, a) }
         if k >= 4 {
             // Two of them: length and address, or low and high.
             let s = both(x)
-            let i = fr.node(fr.ITEM, 0, s.at, null)
-            i.val = a.val
             a.a = s.len
-            a.val = i as u16
-            a = i
+            a.next = Some(fr.item(s.at, rest))
         } else if k == 0 || k == 3 {
             // The address of a copy.
             let t = temp(x.ty, fr.VADDR)
             into(t, x, true)
-            a.a = fr.node(fr.ADDR, sy.PTR, t, null)
+            a.a = fr.one(fr.ADDR, sy.PTR, t)
         } else { a.a = pre(x) }
-        a = a.val as *fr.Node
     }
 }
 fn unsigned(e: *fr.Node) -> *fr.Node {
     var x = e
-    if sy.signed(x.ty) { x = fr.node(fr.CAST, sy.U8, x, null) }
-    return fr.node(fr.CAST, sy.U16, x, null)
+    if sy.signed(x.ty) { x = fr.one(fr.CAST, sy.U8, x) }
+    return fr.one(fr.CAST, sy.U16, x)
 }
 // One or two values as a word.
-fn word(l: *fr.Node) -> *fr.Node {
+fn word(l: *fr.Item) -> *fr.Node {
     let x = pre(l.a)
     if width(x) == 2 { return x }
     let r = fr.node(fr.SHL, sy.U16, unsigned(x), fr.constant(8, sy.U8))
-    let more = l.val as *fr.Node
-    if more == null { return r }
+    let Some(more) = l.next else { return r }
     if busy(more.a) && calls(x) {
         let y = aside(r)
         return fr.node(fr.OR, sy.U16, y, unsigned(pre(more.a)))
@@ -367,24 +371,20 @@ fn word(l: *fr.Node) -> *fr.Node {
 // A small struct or enum.
 fn packed(e: *fr.Node) -> *fr.Node {
     let k = width(e)
-    var r: *fr.Node = null
-    if e.val == 0 {
-        if (e.a.val as *fr.Node) == null { r = pre(e.a.a) } else { r = word(e.a) }
-    } else {
-        let tag = e.val - 1
-        if k == 1 { r = fr.constant(tag, sy.U8) } else {
-            r = fr.constant(tag << 8, sy.U16)
-            if e.a != null { r = fr.node(fr.OR, sy.U16, unsigned(pre(e.a.a)), r) }
-        }
+    let tag = e.val - 1
+    var r = fr.constant(tag, sy.U8)
+    if e.val != 0 && k != 1 { r = fr.constant(tag << 8, sy.U16) }
+    if let Some(a) = fr.args(e) {
+        if e.val != 0 { r = fr.node(fr.OR, sy.U16, unsigned(pre(a.a)), r) } else if a.next == None { r = pre(a.a) } else { r = word(a) }
     }
-    return fr.node(fr.CAST, e.ty, r, null)
+    return fr.one(fr.CAST, e.ty, r)
 }
 struct Both { at: *fr.Node, len: *fr.Node }
 // Address and length of a slice; high and low word of a long number.
 fn both(e: *fr.Node) -> Both {
     if width(e) == 5 && (e.op == fr.CONST || e.op == fr.CAST || e.op >= fr.NEG && e.op <= fr.SHR) { return long(e) }
     if e.op == fr.DO {
-        stmts(e.a)
+        stmts((e as *fr.Do).first)
         return both(e.b)
     }
     if e.op == fr.PAIR {
@@ -401,7 +401,7 @@ fn both(e: *fr.Node) -> Both {
 fn is(e: *fr.Node, v: u16) -> bool { return e.op == fr.CONST && e.val == v }
 fn zero() -> *fr.Node { return fr.constant(0, sy.U16) }
 fn two(op: u8, ty: u8, a: *fr.Node, b: *fr.Node) -> *fr.Node { return fr.node(op, ty, a, b) }
-fn as_(e: *fr.Node, ty: u8) -> *fr.Node { return fr.node(fr.CAST, ty, e, null) }
+fn as_(e: *fr.Node, ty: u8) -> *fr.Node { return fr.one(fr.CAST, ty, e) }
 // For more than one use.
 fn once(e: *fr.Node) -> *fr.Node {
     if e.op == fr.CONST || e.op == fr.LOCAL && (e.a as *fr.Var).how != BLOCK { return e }
@@ -443,19 +443,19 @@ fn carry(k: u8, x: Both, y: Both) -> Both {
     return r
 }
 // A routine of the runtime that gives 32 bits.
-fn routine(name: *u8, x: *fr.Node, y: *fr.Node, more: *Both) -> Both {
+fn routine(name: *u8, x: *fr.Node, y: *fr.Node, more: Option<*Both>) -> Both {
     let r = new_pair()
     b(tree.CALLE)
     name_of(r.len)
     name_of(r.at)
     // The first in D, the second in X; the routine itself is the last value.
     b(130)
-    if more == null { n(3) } else { n(5) }
+    if more == None { n(3) } else { n(5) }
     ex(x)
     ex(y)
-    if more != null {
-        ex(more.len)
-        ex(more.at)
+    if let Some(z) = more {
+        ex(z.len)
+        ex(z.at)
     }
     var k: u16 = 0
     while name[k] != 0 { k += 1 }
@@ -464,16 +464,16 @@ fn routine(name: *u8, x: *fr.Node, y: *fr.Node, more: *Both) -> Both {
     for i in 0..k { b(name[i]) }
     return r
 }
-// The 16-bit value that this one was made from, or null.
-fn short(e: *fr.Node) -> *fr.Node {
-    if e.op == fr.CAST && width(e.a) != 5 { return e.a }
-    return null
+// The 16-bit value that this one was made from.
+fn short(e: *fr.Node) -> Option<*fr.Node> {
+    if e.op == fr.CAST && width(e.a) != 5 { return Some(e.a) }
+    return None
 }
 fn long(e: *fr.Node) -> Both {
     let o = e.op
     let signed = sy.signed(e.ty)
     match o {
-        fr.CONST => return Both(fr.constant(e.b as u16, sy.U16), fr.constant(e.val, sy.U16))
+        fr.CONST => return Both(fr.constant((e as *fr.Const).high, sy.U16), fr.constant(e.val, sy.U16))
         fr.CAST => {
             let from = e.a.ty
             if width(e.a) == 5 { return both(e.a) }
@@ -488,16 +488,14 @@ fn long(e: *fr.Node) -> Both {
         }
         fr.NOT => {
             let x = both(e.a)
-            return Both(fr.node(fr.NOT, sy.U16, x.at, null), fr.node(fr.NOT, sy.U16, x.len, null))
+            return Both(fr.one(fr.NOT, sy.U16, x.at), fr.one(fr.NOT, sy.U16, x.len))
         }
         fr.SHL | fr.SHR => return shift(e, o == fr.SHL, signed)
         _ => {}
     }
     if o == fr.MUL {
         // From 16-bit values one multiplication is enough. A u8 is of both kinds.
-        let p = short(e.a)
-        let q = short(e.b)
-        if p != null && q != null {
+        if let Some(p) = short(e.a) && let Some(q) = short(e.b) {
             let s = sy.signed(p.ty) || p.ty == sy.U8 && signed
             if s == (sy.signed(q.ty) || q.ty == sy.U8 && signed) {
                 var x = pre(p)
@@ -505,11 +503,11 @@ fn long(e: *fr.Node) -> Both {
                 let y = pre(q)
                 var f: *u8 = "__umul32"
                 if s { f = "__smul32" }
-                return routine(f, longer(x, p.ty), longer(y, q.ty), null)
+                return routine(f, longer(x, p.ty), longer(y, q.ty), None)
             }
         }
     }
-    var y = Both(null, null)
+    var y = Both(e, e)
     var x = sides(e, &y)
     match o {
         fr.ADD => return carry(tree.WADD, x, y)
@@ -517,7 +515,7 @@ fn long(e: *fr.Node) -> Both {
         fr.MUL => {
             x = Both(once(x.at), once(x.len))
             y = Both(once(y.at), once(y.len))
-            var r = routine("__umul32", x.len, y.len, null)
+            var r = routine("__umul32", x.len, y.len, None)
             if !is(x.at, 0) && !is(y.len, 0) { r.at = two(fr.ADD, sy.U16, r.at, two(fr.MUL, sy.U16, x.at, y.len)) }
             if !is(x.len, 0) && !is(y.at, 0) { r.at = two(fr.ADD, sy.U16, r.at, two(fr.MUL, sy.U16, x.len, y.at)) }
             return r
@@ -528,7 +526,7 @@ fn long(e: *fr.Node) -> Both {
                 f = "__urem32"
                 if signed { f = "__srem32" }
             } else if signed { f = "__sdiv32" }
-            return routine(f, x.len, x.at, &y)
+            return routine(f, x.len, x.at, Some(&y))
         }
         _ => {}
     }
@@ -599,7 +597,7 @@ fn shift(e: *fr.Node, left: bool, signed: bool) -> Both {
 fn compare(e: *fr.Node) -> *fr.Node {
     let signed = sy.signed(e.a.ty)
     let o = e.op
-    var y = Both(null, null)
+    var y = Both(e, e)
     var x = sides(e, &y)
     if o == fr.EQ { return two(fr.LAND, sy.BOOL, two(o, sy.BOOL, x.len, y.len), two(o, sy.BOOL, x.at, y.at)) }
     if o == fr.NE { return two(fr.LOR, sy.BOOL, two(o, sy.BOOL, x.len, y.len), two(o, sy.BOOL, x.at, y.at)) }
@@ -641,7 +639,7 @@ fn into(to: *fr.Node, e: *fr.Node, new: bool) {
     if k == 5 && how != fr.CALL && how != fr.DO && !fr.is_place(e) { how = fr.PAIR }
     match how {
         fr.DO => {
-            stmts(e.a)
+            stmts((e as *fr.Do).first)
             into(to, e.b, new)
         }
         fr.PAIR => {
@@ -656,25 +654,20 @@ fn into(to: *fr.Node, e: *fr.Node, new: bool) {
             if k == 0 {
                 // The caller says where the result goes.
                 arguments(e)
-                let i = fr.node(fr.ITEM, 0, fr.node(fr.ADDR, sy.PTR, to, null), null)
+                let c = e as *fr.Call
+                let where = fr.one(fr.ADDR, sy.PTR, to)
                 // Before what is called.
                 var behind: u16 = 0
-                if e.b as u16 == VALUE { behind = 1 + env_of(e) }
+                if c.what == VALUE { behind = 1 + env_of(e) }
                 var many: u16 = 0
-                var a = e.a
-                while a != null {
+                var rest = c.args
+                while let Some(a) = rest {
                     many += 1
-                    a = a.val as *fr.Node
+                    rest = a.next
                 }
-                if many == behind {
-                    i.val = e.a as u16
-                    e.a = i
-                } else {
-                    a = e.a
-                    for j in 1..many - behind { a = a.val as *fr.Node }
-                    i.val = a.val
-                    a.val = i as u16
-                }
+                var at = &c.args
+                for j in behind..many { if let Some(a) = at.* { at = &a.next } }
+                at.* = Some(fr.item(where, at.*))
                 b(tree.EXPR)
                 ex(e)
                 return
@@ -695,36 +688,37 @@ fn into(to: *fr.Node, e: *fr.Node, new: bool) {
     }
 }
 fn make(to: *fr.Node, e: *fr.Node, new: bool) {
+    let all = fr.args(e)
     if to.op == fr.LOCAL && (to.a as *fr.Var).how == SPLIT {
-        if e.a != null { set(fr.part(to, 1, sy.U16), word(e.a)) }
+        if let Some(a) = all { set(fr.part(to, 1, sy.U16), word(a)) }
         set(fr.part(to, 0, sy.U8), fr.constant(e.val - 1, sy.U8))
         return
     }
-    var a = e.a
+    var rest = all
     if !new {
         // Values may come from the place that changes.
-        while a != null && small(a.a) { a = a.val as *fr.Node }
-        if a != null {
+        while let Some(a) = rest && small(a.a) { rest = a.next }
+        if rest != None {
             let t = temp(e.ty, 0)
             into(t, e, true)
             copy(to, t)
             return
         }
-        a = e.a
-        if a != null && a.val != 0 {
-            while a != null {
+        if let Some(first) = all && first.next != None {
+            rest = all
+            while let Some(a) = rest {
                 a.a = pre(a.a)
                 if a.a.op != fr.CONST { a.a = aside(a.a) }
-                a = a.val as *fr.Node
+                rest = a.next
             }
-            a = e.a
         }
+        rest = all
     }
     var off = u16(e.val != 0)
-    while a != null {
+    while let Some(a) = rest {
         into(fr.part(to, off, a.a.ty), a.a, true)
         off += sy.size(a.a.ty)
-        a = a.val as *fr.Node
+        rest = a.next
     }
     if e.val != 0 { set(fr.part(to, 0, sy.U8), fr.constant(e.val - 1, sy.U8)) }
 }
@@ -761,32 +755,35 @@ fn copy(to: *fr.Node, from: *fr.Node) {
     let t = sy.PTR
     let p = temp(t, 0)
     let q = temp(t, 0)
-    set(p, fr.node(fr.ADDR, t, fr.part(from, o, sy.U16), null))
-    set(q, fr.node(fr.ADDR, t, fr.part(to, o, sy.U16), null))
+    set(p, fr.one(fr.ADDR, t, fr.part(from, o, sy.U16)))
+    set(q, fr.one(fr.ADDR, t, fr.part(to, o, sy.U16)))
     var ct = sy.U8
     if size > 513 { ct = sy.U16 }
     var many = size >> 1
     if many == 256 { many = 0 }
     let c = temp(ct, 0)
     set(c, fr.constant(many, ct))
-    let body = fr.node(fr.SET, 0, fr.node(fr.DEREF, sy.U16, q, null), fr.node(fr.DEREF, sy.U16, p, null))
-    body.next = up(p)
-    body.next.next = up(q)
-    let l = fr.node(fr.UNTIL, 0, fr.node(fr.NE, sy.BOOL, c, fr.constant(0, ct)), body)
-    l.val = fr.node(fr.SET, 0, c, fr.node(fr.SUB, ct, c, fr.constant(1, ct))) as u16
-    stmts(l)
+    let body = fr.set(fr.one(fr.DEREF, sy.U16, q), fr.one(fr.DEREF, sy.U16, p))
+    let more = up(p)
+    body.next = Some(more)
+    more.next = Some(up(q))
+    let l = fr.statement(fr.UNTIL) as *fr.Loop
+    l.a = Some(fr.node(fr.NE, sy.BOOL, c, fr.constant(0, ct)))
+    l.body = Some(body)
+    l.step = Some(fr.set(c, fr.node(fr.SUB, ct, c, fr.constant(1, ct))))
+    loop_(l)
 }
-fn up(p: *fr.Node) -> *fr.Node { return fr.node(fr.SET, 0, p, fr.node(fr.ADD, p.ty, p, fr.constant(2, sy.U16))) }
+fn up(p: *fr.Node) -> *fr.St { return fr.set(p, fr.node(fr.ADD, p.ty, p, fr.constant(2, sy.U16))) }
 
 // ---- statements ----
-fn stmts(l: *fr.Node) {
-    var s = l
-    while s != null {
+fn stmts(l: Option<*fr.St>) {
+    var rest = l
+    while let Some(s) = rest {
         stmt(s)
-        s = s.next
+        rest = s.next
     }
 }
-fn stmt(s: *fr.Node) {
+fn stmt(s: *fr.St) {
     match s.op {
         fr.SET | fr.INIT => {
             let p = s.a
@@ -811,94 +808,24 @@ fn stmt(s: *fr.Node) {
         }
         fr.EXPR => effect(s.a)
         fr.IF => {
-            if s.a == null {
-                stmts(s.b)
+            let i = s as *fr.If
+            let Some(a) = i.a else {
+                stmts(i.then)
                 return
             }
-            let c = pre(s.a)
+            let c = pre(a)
             b(tree.IF)
             ex(c)
-            block(s.b)
-            block(s.val as *fr.Node)
+            block(i.then)
+            block(i.other)
         }
-        fr.LOOP | fr.UNTIL => {
-            b(tree.LOOP)
-            if s.op == fr.UNTIL {
-                let e = s.a.b
-                if e.a == 2 as *fr.Node && (s.a.a.a as *fr.Var).how == LOOSE {
-                    // So many turns, counted by this variable.
-                    let k = e.val - s.a.val
-                    b(6)
-                    b(u8(min(k, 255)))
-                    n((s.a.a.a as *fr.Var).id)
-                    w(k)
-                } else {
-                    b(2)
-                    b(10)
-                }
-                block(s.b)
-                block(s.val as *fr.Node)
-                ex(s.a)
-                return
-            }
-            if s.a == null || busy(s.a) {
-                b(0)
-                b(10)
-                if s.a != null {
-                    let c = pre(s.a)
-                    b(tree.IF)
-                    ex(c)
-                    b(0)
-                    b(tree.BREAK)
-                    b(0)
-                }
-            } else {
-                b(1)
-                b(10)
-                ex(pre(s.a))
-            }
-            block(s.b)
-            block(s.val as *fr.Node)
-        }
+        fr.LOOP | fr.UNTIL => loop_(s as *fr.Loop)
         fr.BREAK => b(tree.BREAK)
         fr.CONTINUE => b(tree.CONTINUE)
         fr.RETURN => {
-            if s.a == null { b(9) } else { give(s.a) }
+            if let Some(e) = (s as *fr.Ret).a { give(e) } else { b(9) }
         }
-        fr.MATCH => {
-            let e = pre(s.a)
-            var k: u16 = 0
-            var other: *fr.Node = null
-            var a = s.b
-            while a != null {
-                if a.a == null { other = a.b } else { k += 1 }
-                a = a.next
-            }
-            b(tree.SWITCH)
-            b(0)
-            ex(e)
-            n(k)
-            a = s.b
-            while a != null {
-                if a.a != null {
-                    k = 0
-                    var v = a.a
-                    while v != null {
-                        k += 1
-                        v = v.val as *fr.Node
-                    }
-                    n(k)
-                    v = a.a
-                    while v != null {
-                        if width(e) == 1 { w(v.a.val & 255) } else { w(v.a.val) }
-                        v = v.val as *fr.Node
-                    }
-                    block(a.b)
-                }
-                a = a.next
-            }
-            block(other)
-        }
+        fr.MATCH => match_(s as *fr.Match)
         fr.PANIC => {
             let e = pre(s.a)
             b(tree.EXPR)
@@ -910,23 +837,93 @@ fn stmt(s: *fr.Node) {
             n(6)
             let t: *u8 = "panic."
             for i in 0..6 { b(t[i]) }
-            // It does not come back.
-            b(tree.LOOP)
-            b(0)
-            b(1)
-            b(0)
-            b(0)
+            b(tree.NEVER)
         }
+        fr.NEVER => b(tree.NEVER)
         _ => {}
     }
 }
-fn block(l: *fr.Node) {
+fn loop_(s: *fr.Loop) {
+    b(tree.LOOP)
+    if s.op == fr.UNTIL && let Some(c) = s.a {
+        let end = c.b as *fr.Const
+        let v = c.a.a as *fr.Var
+        if end.how == 2 && v.how == LOOSE {
+            // So many turns, counted by this variable.
+            let k = end.val - c.val
+            b(6)
+            b(u8(min(k, 255)))
+            n(v.id)
+            w(k)
+        } else {
+            b(2)
+            b(10)
+        }
+        block(s.body)
+        block(s.step)
+        ex(c)
+        return
+    }
+    if let Some(a) = s.a && !busy(a) {
+        b(1)
+        b(10)
+        ex(pre(a))
+    } else {
+        b(0)
+        b(10)
+        if let Some(a) = s.a {
+            let c = pre(a)
+            b(tree.IF)
+            ex(c)
+            b(0)
+            b(tree.BREAK)
+            b(0)
+        }
+    }
+    block(s.body)
+    block(s.step)
+}
+fn match_(s: *fr.Match) {
+    let e = pre(s.a)
+    var k: u16 = 0
+    var other: Option<*fr.St> = None
+    var arms = s.arms
+    while let Some(a) = arms {
+        if a.keys == None { other = a.body } else { k += 1 }
+        arms = a.next
+    }
+    b(tree.SWITCH)
+    b(0)
+    ex(e)
+    n(k)
+    arms = s.arms
+    while let Some(a) = arms {
+        if a.keys != None {
+            k = 0
+            var keys = a.keys
+            while let Some(v) = keys {
+                k += 1
+                keys = v.next
+            }
+            n(k)
+            keys = a.keys
+            while let Some(v) = keys {
+                if width(e) == 1 { w(v.a.val & 255) } else { w(v.a.val) }
+                keys = v.next
+            }
+            block(a.body)
+        }
+        arms = a.next
+    }
+    block(other)
+}
+fn block(l: Option<*fr.St>) {
     stmts(l)
     b(0)
 }
 fn effect(e: *fr.Node) {
     if e.op == fr.DO {
-        stmts(e.a)
+        stmts((e as *fr.Do).first)
         if e.b.op != fr.CONST { effect(e.b) }
         return
     }
@@ -942,8 +939,8 @@ fn effect(e: *fr.Node) {
 }
 fn give(e: *fr.Node) {
     let k = sy.width(fr.ret)
-    if fr.result != null {
-        let to = fr.node(fr.DEREF, fr.ret, fr.result as *fr.Node, null)
+    if let Some(r) = fr.result {
+        let to = fr.one(fr.DEREF, fr.ret, r as *fr.Node)
         into(to, e, false)
         b(9)
         return
@@ -955,7 +952,7 @@ fn give(e: *fr.Node) {
         return
     }
     if e.op == fr.DO {
-        stmts(e.a)
+        stmts((e as *fr.Do).first)
         give(e.b)
         return
     }
@@ -968,11 +965,15 @@ fn give(e: *fr.Node) {
     }
     if e.op == fr.MAKE {
         // Tag and value go back in registers.
-        var v: *fr.Node = null
-        if e.a != null { v = word(e.a) }
-        if v == null { b(12) } else { b(13) }
-        int(1, e.val - 1)
-        if v != null { ex(v) }
+        if let Some(a) = fr.args(e) {
+            let v = word(a)
+            b(13)
+            int(1, e.val - 1)
+            ex(v)
+        } else {
+            b(12)
+            int(1, e.val - 1)
+        }
         return
     }
     let t = temp(e.ty, 0)
@@ -984,59 +985,72 @@ fn give(e: *fr.Node) {
 
 // ---- functions ----
 fn result(ty: u8, env: u8) { save.byte(env << 4 | min(sy.width(ty), 4) | u8(is_ptr(ty)) << 3) }
-// The heading is written already.
 // Nothing gets behind these statements.
-fn ends(l: *fr.Node) -> bool {
-    var s = l
-    while s != null {
+fn ends(l: Option<*fr.St>) -> bool {
+    var rest = l
+    while let Some(s) = rest {
         match s.op {
-            fr.RETURN | fr.PANIC | fr.BREAK | fr.CONTINUE => return true
-            fr.IF => if s.a == null || ends(s.val as *fr.Node) { if ends(s.b) { return true } }
-            fr.LOOP => if s.a == null && !breaks(s.b) { return true }
+            fr.RETURN | fr.PANIC | fr.NEVER | fr.BREAK | fr.CONTINUE => return true
+            fr.IF => {
+                let i = s as *fr.If
+                if i.a == None || ends(i.other) { if ends(i.then) { return true } }
+            }
+            fr.LOOP => {
+                let l = s as *fr.Loop
+                if l.a == None && !breaks(l.body) { return true }
+            }
             fr.MATCH => {
-                var a = s.b
-                while a != null && ends(a.b) { a = a.next }
-                if a == null { return true }
+                var arms = (s as *fr.Match).arms
+                while let Some(a) = arms && ends(a.body) { arms = a.next }
+                if arms == None { return true }
             }
             _ => {}
         }
-        s = s.next
+        rest = s.next
     }
     return false
 }
-fn breaks(l: *fr.Node) -> bool {
-    var s = l
-    while s != null {
+fn breaks(l: Option<*fr.St>) -> bool {
+    var rest = l
+    while let Some(s) = rest {
         match s.op {
             fr.BREAK => return true
-            fr.IF => if breaks(s.b) || breaks(s.val as *fr.Node) { return true }
+            fr.IF => {
+                let i = s as *fr.If
+                if breaks(i.then) || breaks(i.other) { return true }
+            }
             fr.MATCH => {
-                var a = s.b
-                while a != null {
-                    if breaks(a.b) { return true }
-                    a = a.next
+                var arms = (s as *fr.Match).arms
+                while let Some(a) = arms {
+                    if breaks(a.body) { return true }
+                    arms = a.next
                 }
             }
             _ => {}
         }
-        s = s.next
+        rest = s.next
     }
     return false
 }
-pub fn function(body: *fr.Node) {
+// The heading is written already.
+pub fn function(body: Option<*fr.St>) {
     ids = 0
-    var v = fr.all
-    var last: *fr.Var = null
-    while v != null {
+    var rest = fr.all
+    var last: u8 = 0            // flags of the last parameter
+    var many: u8 = 0
+    while let Some(v) = rest {
         number(v)
-        if v.flags & fr.VPARAM != 0 { last = v }
-        v = v.more
+        if v.flags & fr.VPARAM != 0 {
+            last = v.flags
+            many += 1
+        }
+        rest = v.more
     }
     // A slice that has to be in memory comes in two variables.
     let list = mem.take(40) as *u16
     var k: u8 = 0
-    v = fr.all
-    while v != null && v.flags & fr.VPARAM != 0 {
+    rest = fr.all
+    while let Some(v) = rest && many != 0 {
         if k > 16 { say.bad("too many parameters") }
         if v.how == SPLIT {
             list[k] = v.id
@@ -1052,16 +1066,15 @@ pub fn function(body: *fr.Node) {
             list[k] = v.id
             k += 1
         }
-        if v == last { v = null } else { v = v.more }
+        rest = v.more
+        many -= 1
     }
     if fr.ret != sy.VOID && !ends(body) { say.bad("this can end without returning a value") }
     block(body)
-    var env: u8 = 0
-    if last != null { env = last.flags & fr.VENV }
-    result(fr.ret, env)
+    result(fr.ret, last & fr.VENV)
     save.num(ids)
-    v = fr.all
-    while v != null {
+    rest = fr.all
+    while let Some(v) = rest {
         let w = sy.width(v.ty)
         let ptr = u8(is_ptr(v.ty)) << 2
         if v.how == SPLIT {
@@ -1075,7 +1088,7 @@ pub fn function(body: *fr.Node) {
         } else if w == 1 || w == 2 {
             var m = w | ptr | u8(v.how == BLOCK) << 3
             let r = v.how == LOOSE && v.flags & fr.VRANGE != 0
-            save.byte(m | u8(r) << 5 | u8(v.name != null) << 6)
+            save.byte(m | u8(r) << 5 | u8(v.named) << 6)
             if r {
                 save.word(v.lo)
                 save.word(v.hi)
@@ -1084,7 +1097,7 @@ pub fn function(body: *fr.Node) {
             save.byte(24)
             save.word(sy.size(v.ty))
         }
-        v = v.more
+        rest = v.more
     }
     save.num(u16(k))
     for i in 0..k { save.num(list[i]) }

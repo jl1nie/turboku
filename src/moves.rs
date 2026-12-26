@@ -126,7 +126,7 @@ impl Ck<'_, '_> {
                 self.ex(b, true, maybe, u)?
             }
             TEK::Half(a, _) => self.ex(a, false, maybe, u)?,
-            TEK::Panic(a) => self.ex(a, true, maybe, u)?,
+            TEK::Panic(a) | TEK::Show(a, ..) => self.ex(a, true, maybe, u)?,
             TEK::Plain(a) => self.ex(a, true, maybe, u)?,
             TEK::Closure(n) => {
                 // It may run any number of times while the call lasts.
@@ -399,6 +399,7 @@ impl Ck<'_, '_> {
     }
     fn stmt(&mut self, s: &TS) -> Res<()> {
         match s {
+            TS::Never => self.st = self.dead(),
             TS::Decl(v) => {
                 if self.own[*v] {
                     self.live.push(*v);

@@ -71,6 +71,7 @@ pub const LIB: &[(&str, &str)] = &[
     ("str", include_str!("../lib/str.ku")),
     ("mem", include_str!("../lib/mem.ku")),
     ("arena", include_str!("../lib/arena.ku")),
+    ("fmt", include_str!("../lib/fmt.ku")),
     ("names", include_str!("../lib/names.ku")),
 ];
 pub fn target(name: &str) -> R<&'static Target> {

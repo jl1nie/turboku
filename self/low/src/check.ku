@@ -6,28 +6,29 @@ use os
 use mem
 use load
 use event
+use say
 
 const MOST: u16 = 80
 const GONE: u8 = 1
 const HELD: u8 = 2
 var many: u16                   // variables + 1
-var names: **u8
-var sizes: *u8
-var file: *u8
+var names: **u8 = say.NOWHERE as **u8
+var sizes: *u8 = say.NOWHERE as *u8
+var file: *u8 = say.NOWHERE as *u8
 var file_size: u16
 var line: u16
-var at: *u16                    // where each was given away, 0 while it had no value yet
+var at: *u16 = say.NOWHERE as *u16 // where each was given away, 0 while it had no value yet
 // What holds now, by variable. At 0: whether nothing gets here.
-var now: *u8
-var live: *u8                   // those that are there, and how many
+var now: *u8 = say.NOWHERE as *u8
+var live: *u8 = say.NOWHERE as *u8 // those that are there, and how many
 var lives: u16
 // Of the loop at hand: what holds where it is left and where a turn ends early; the first
 // variable inside, and the first one inside of the closure.
-var exits: *u8
-var back: *u8
+var exits: *u8 = say.NOWHERE as *u8
+var back: *u8 = say.NOWHERE as *u8
 var inner: u16
 var outer: u16
-var calls: *u8                  // where the closure ends early, or null
+var calls: Option<*u8>          // where the closure ends early
 
 fn head() {
     con.write(file[0..file_size])
@@ -42,7 +43,7 @@ fn bad(v: u16, t: *u8) {
     con.puts("' ")
     con.puts(t)
 }
-fn end() {
+fn end() -> ! {
     con.putc('\n')
     os.exit(1)
 }
@@ -63,8 +64,7 @@ fn join(a: *u8, b: *u8) {
     if a[0] != 0 { for i in 0..many { a[i] = b[i] } } else { for i in 0..many { a[i] |= b[i] } }
 }
 fn same(a: *u8, b: *u8) -> bool {
-    for i in 0..many { if a[i] != b[i] { return false } }
-    return true
+    return (0..many).all(|i| a[i] == b[i])
 }
 fn keeps(from: u16, t: *u8) {
     if now[0] != 0 { return }
@@ -138,7 +138,7 @@ fn turns(cond: bool, zero: bool) {
         inner = there
         if !cond {
             outer = there
-            calls = back
+            calls = Some(back)
         }
         list()
         join(back, now)
@@ -230,7 +230,7 @@ fn list() {
             }
             event.RETURN => {
                 keeps(outer, "at a return")
-                if calls != null { join(calls, now) }
+                if let Some(c) = calls { join(c, now) }
                 now[0] = 1
             }
             _ => now[0] = 1
@@ -262,7 +262,7 @@ pub fn function() {
     uses = 0
     inner = 0
     outer = 0
-    calls = null
+    calls = None
     line = 0
     now = fresh()
     now[0] = 0

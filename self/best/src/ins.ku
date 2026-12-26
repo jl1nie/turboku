@@ -3,12 +3,12 @@ use mem
 use tree
 
 pub struct Ins {
-    next: *Ins
+    next: Option<*Ins>
     op: u8
     mode: u8
     r: u8                       // a register, or what a call, a return or a branch needs to know
     push: u8                    // bytes on the stack below the frame
-    s: *u8                      // a variable, a label, or the number of a symbol
+    s: u16                      // a variable, a label, or the number of a symbol
     o: u16                      // number or distance; of a label its position
     w: u16                      // how often it runs
 }

@@ -2,14 +2,17 @@
 use con
 use os
 
-pub var where: *u8              // the function at hand, or null
+// Where pointers of the program lead until they are set.
+pub const NOWHERE: u16 = 0xffff
+
+pub var where: Option<*u8>      // the function at hand
 pub var wlen: u8
 
-pub fn bad(t: *u8) {
+pub fn bad(t: *u8) -> ! {
     con.puts(t)
-    if where != null {
+    if let Some(name) = where {
         con.puts(" in ")
-        con.write(where[0..u16(wlen)])
+        con.write(name[0..u16(wlen)])
     }
     con.putc('\n')
     os.exit(1)

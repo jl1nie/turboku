@@ -6,6 +6,7 @@ use simp
 use look
 use syms
 use opt
+use lists
 
 const SMALL: u16 = 12           // bytes in the file between the stages
 pub var inner: u16 = 40         // the same inside of a loop; less in a large program
@@ -20,7 +21,7 @@ var out: opt.Lst                // the list being made
 
 fn fits(e: *tree.Ex) -> bool {
     if e.op != tree.CALL || e.val & tree.VIA != 0 || deep >= DEEP { return false }
-    let s = syms.of(e.b as *u8)
+    let s = syms.of((e as *tree.Call).f)
     if s.kind != 'F' || s.flags & (syms.ACTIVE | syms.NEVER) != 0 || mem.used() > 6000 { return false }
     if loops != 0 && s.size <= inner { return true }
     return s.size <= SMALL || s.calls == 1 && s.size <= ONCE
@@ -32,10 +33,10 @@ fn tally(e: *tree.Ex, by: u8) {
     if e.op == tree.CALL {
         left += by
         if fits(e) { todo += by }
-        var i = e.a
-        while i != null {
+        var rest = tree.args(e)
+        while let Some(i) = rest {
             tally(i.a, by)
-            i = i.val as *tree.Ex
+            rest = i.next
         }
         return
     }
@@ -52,7 +53,7 @@ fn wants(e: *tree.Ex) -> bool {
     todo = t
     return r
 }
-fn push(s: *tree.St) { opt.add(&out, s) }
+fn push(s: *tree.St) { opt.add(&out, Some(s)) }
 fn assign(v: *tree.Ex, e: *tree.Ex) -> *tree.St {
     let s = tree.statement(tree.SET)
     s.a = v
@@ -66,26 +67,25 @@ fn keep(e: *tree.Ex) -> *tree.Ex {
     push(assign(t, e))
     return t
 }
-pub fn all(b: *tree.St) -> *tree.St {
+pub fn all(b: Option<*tree.St>) -> Option<*tree.St> {
     deep = 0
     loops = 0
-    return block(b as *tree.Ex) as *tree.St
+    return block(b)
 }
-fn block(l: *tree.Ex) -> *tree.Ex {
+fn block(l: Option<*tree.St>) -> Option<*tree.St> {
     let was_out = out
     let was_left = left
     let was_todo = todo
-    out = opt.Lst(null, null)
-    var s = l as *tree.St
-    while s != null {
-        let next = s.next
-        s.next = null
+    out = opt.Lst(None, None)
+    var rest = l
+    while let Some(s) = rest {
+        rest = s.next
+        s.next = None
         left = 0
         todo = 0
         stmt(s)
-        s = next
     }
-    let r = out.head as *tree.Ex
+    let r = out.head
     out = was_out
     left = was_left
     todo = was_todo
@@ -93,31 +93,31 @@ fn block(l: *tree.Ex) -> *tree.Ex {
 }
 fn stmt(s: *tree.St) {
     if s.op == tree.LOOP {
+        let p = s as *tree.Loop
         loops += 1
-        if s.d != null { s.d = small(s.d) }
-        if s.a != null {
-            s.a = small(s.a)
-            if s.d == null && wants(s.a) {
+        if let Some(e) = p.bottom { p.bottom = Some(small(e)) }
+        if let Some(e) = p.top {
+            let c = small(e)
+            p.top = Some(c)
+            if p.bottom == None && wants(c) {
                 // What needs statements of its own is asked inside of the loop.
-                let f = tree.statement(tree.IF)
-                f.a = simp.contrary(s.a)
-                f.b = tree.statement(tree.BREAK) as *tree.Ex
-                f.next = s.b as *tree.St
-                s.b = f as *tree.Ex
-                s.a = null
+                let f = tree.statement(tree.IF) as *tree.If
+                f.a = simp.contrary(c)
+                f.then = Some(tree.statement(tree.BREAK))
+                f.next = p.body
+                p.body = Some(f as *tree.St)
+                p.top = None
             }
         }
-        s.b = block(s.b)
-        s.c = block(s.c)
+        p.body = block(p.body)
+        p.step = block(p.step)
         loops -= 1
         push(s)
         return
     }
     var last: u8 = 0
     var i: u8 = 0
-    loop {
-        let x = opt.direct(s, i)
-        if x == null { break }
+    while let Some(x) = opt.direct(s, i) {
         let t = todo
         tally(x.*, 1)
         if todo != t { last = i }
@@ -127,7 +127,7 @@ fn stmt(s: *tree.St) {
         if s.op == tree.RET && fits(s.a) {
             // The returns of the other function are those of this one.
             values(s.a)
-            if body(s.a, KEEP, null, null) != null { return }
+            if body(s.a, KEEP, None, None) != None { return }
             push(s)
             return
         }
@@ -141,7 +141,7 @@ fn stmt(s: *tree.St) {
                 x = opt.new(x.w, 0) as *tree.Ex
                 y = opt.new(2, (y as *tree.Var).flags & tree.PTR) as *tree.Ex
             }
-            if body(s.c, PAIR, x, y) == null {
+            if body(s.c, PAIR, Some(x), Some(y)) == None {
                 push(s)
                 return
             }
@@ -154,10 +154,9 @@ fn stmt(s: *tree.St) {
         if s.op == tree.SET && fits(s.b) {
             // The result goes there at once.
             values(s.b)
-            var t = s.a
-            if opt.uses(s.b, t as *tree.Var) != 0 { t = null }
-            let v = body(s.b, VALUE, t, null)
-            if v != null {
+            var t = Some(s.a)
+            if opt.uses(s.b, s.a as *tree.Var) != 0 { t = None }
+            if let Some(v) = body(s.b, VALUE, t, None) {
                 if v != s.a { push(assign(s.a, v)) }
                 return
             }
@@ -166,34 +165,21 @@ fn stmt(s: *tree.St) {
         }
         let several = i > 1 && s.op != tree.STORE
         i = 0
-        loop {
-            let x = opt.direct(s, i)
-            if x == null { break }
+        while let Some(x) = opt.direct(s, i) {
             x.* = calls(x.*)
             if several && i < last && (look.has_load(x.*) || look.has_call(x.*)) { x.* = keep(x.*) }
             i += 1
         }
     }
-    if s.op == tree.IF {
-        s.b = block(s.b)
-        s.c = block(s.c)
-    }
-    if s.op == tree.SWITCH {
-        var a = s.b as *tree.St
-        while a != null {
-            a.b = block(a.b)
-            a = a.next
-        }
-        s.c = block(s.c)
-    }
+    for l in lists.of(s) { l.* = block(l.*) }
     push(s)
 }
 // The values of a call that is about to go away itself.
 fn values(e: *tree.Ex) {
-    var i = e.a
-    while i != null {
+    var rest = tree.args(e)
+    while let Some(i) = rest {
         i.a = calls(i.a)
-        i = i.val as *tree.Ex
+        rest = i.next
     }
     left -= 1
     todo -= 1
@@ -215,13 +201,12 @@ fn calls(e: *tree.Ex) -> *tree.Ex {
         tree.CALL => {
             if fits(e) {
                 values(e)
-                let v = body(e, VALUE, null, null)
-                if v != null { return v }
+                if let Some(v) = body(e, VALUE, None, None) { return v }
             } else {
-                var i = e.a
-                while i != null {
+                var rest = tree.args(e)
+                while let Some(i) = rest {
                     i.a = calls(i.a)
-                    i = i.val as *tree.Ex
+                    rest = i.next
                 }
                 left -= 1
             }
@@ -244,17 +229,17 @@ fn flag(e: *tree.Ex) -> *tree.Ex {
 const VALUE: u8 = 1             // its result becomes a value
 const KEEP: u8 = 2              // its returns stay
 const PAIR: u8 = 3              // its results go to two variables
-struct Other { list: *tree.Ex, vars: *tree.Var, params: *tree.Ex, ret: u8 }
+struct Other { list: Option<*tree.St>, vars: Option<*tree.Var>, params: Option<*tree.Item>, ret: u8 }
 fn read(e: *tree.Ex) -> Other {
     let vars = load.vars
     let params = load.params
     let ret = load.ret
     let env = load.makes_env
-    load.go(syms.of(e.b as *u8).at)
+    load.go(syms.of((e as *tree.Call).f).at)
     load.byte()
     load.num()
     for i in 0..load.num() { load.byte() }
-    let l = load.function() as *tree.Ex
+    let l = load.function()
     opt.settle()
     let r = Other(l, load.vars, load.params, load.ret)
     load.vars = vars
@@ -263,76 +248,76 @@ fn read(e: *tree.Ex) -> Other {
     load.makes_env = load.makes_env || env
     return r
 }
-fn count(l: *tree.Ex, v: *tree.Ex, vars: *tree.Var) {
-    var x = vars
-    while x != null {
+fn count(l: Option<*tree.St>, v: Option<*tree.Ex>, vars: Option<*tree.Var>) {
+    var rest = vars
+    while let Some(x) = rest {
         x.uses = 0
         x.first = 0
-        x = x.next
+        rest = x.next
     }
-    if v != null { opt.apply(v, opt.COUNT) } else { opt.map(l, opt.COUNT) }
+    if let Some(e) = v { opt.apply(e, opt.COUNT) } else { opt.map(l, opt.COUNT) }
 }
 fn cheap(e: *tree.Ex) -> bool { return leaf(e) }
 var mode: u8
-var res: *tree.Ex
-var res2: *tree.Ex
+var res: Option<*tree.Ex>
+var res2: Option<*tree.Ex>
 var fail: bool
-// What the call becomes, or null if it has to stay. `t` is where the result may go.
-fn body(e: *tree.Ex, how: u8, t: *tree.Ex, y: *tree.Ex) -> *tree.Ex {
-    let s = syms.of(e.b as *u8)
+// What the call becomes, unless it has to stay. `t` is where the result may go.
+fn body(e: *tree.Ex, how: u8, t: Option<*tree.Ex>, y: Option<*tree.Ex>) -> Option<*tree.Ex> {
+    let s = syms.of((e as *tree.Call).f)
     let m = mem.high
     let o = read(e)
     var list = o.list
-    var v: *tree.Ex = null
+    var v: Option<*tree.Ex> = None
     let nothing = o.ret & 7 == 0
     var to = t
     if how != KEEP {
-        if how == VALUE && !nothing { v = as_value(list as *tree.St, null) }
-        if v == null {
-            if how == VALUE && !nothing && to == null { to = opt.new(o.ret & 7, u8(o.ret & 8 != 0) * tree.PTR) as *tree.Ex }
+        if how == VALUE && !nothing { v = as_value(list, None) }
+        if v == None {
+            if how == VALUE && !nothing && to == None { to = Some(opt.new(o.ret & 7, u8(o.ret & 8 != 0) * tree.PTR) as *tree.Ex) }
             mode = how
             if nothing { mode = KEEP }
             res = to
             res2 = y
             fail = false
-            list = rets(list as *tree.St) as *tree.Ex
+            list = rets(list)
             if fail {
                 s.flags |= syms.NEVER
-                return null
+                return None
             }
         }
     }
-    if o.vars != null { opt.join(o.vars) }
+    if let Some(x) = o.vars { opt.join(x) }
     count(list, v, o.vars)
-    var p = o.params
-    var a = e.a
-    while p != null {
+    var params = o.params
+    var args = tree.args(e)
+    while let Some(p) = params && let Some(a) = args {
         let x = p.a as *tree.Var
         let g = a.a
         if x.flags & tree.TAKEN != 0 {
             let q = tree.statement(tree.STORE)
-            q.a = tree.node(tree.LOAD, x.w, 0, tree.node(tree.FRAME, 2, 0, x as *tree.Ex, null), null)
+            q.a = tree.one(tree.LOAD, x.w, 0, tree.one(tree.FRAME, 2, 0, x as *tree.Ex))
             q.b = g
             push(q)
         } else if x.first == 0 && g.w == x.w && (cheap(g) || x.uses == 0 && look.idle(g)) { opt.stands(x, g) } else { push(assign(x as *tree.Ex, g)) }
-        p = p.val as *tree.Ex
-        a = a.val as *tree.Ex
+        params = p.next
+        args = a.next
     }
-    if v != null { v = opt.apply(v, opt.PUT) } else { opt.map(list, opt.PUT) }
-    var x = o.vars
-    while x != null {
-        x.home = null
-        x = x.next
+    if let Some(x) = v { v = Some(opt.apply(x, opt.PUT)) } else { opt.map(list, opt.PUT) }
+    var vars = o.vars
+    while let Some(x) = vars {
+        x.home = None
+        vars = x.next
     }
     s.flags |= syms.ACTIVE
     deep += 1
-    if v != null {
-        tally(v, 1)
-        v = calls(v)
+    if let Some(x) = v {
+        tally(x, 1)
+        v = Some(calls(x))
     } else {
-        opt.add(&out, block(list) as *tree.St)
+        opt.add(&out, block(list))
         v = to
-        if v == null { v = simp.int(1, 0) }
+        if v == None { v = Some(simp.int(1, 0)) }
     }
     deep -= 1
     s.flags &= ~syms.ACTIVE
@@ -340,183 +325,156 @@ fn body(e: *tree.Ex, how: u8, t: *tree.Ex, y: *tree.Ex) -> *tree.Ex {
 }
 fn yes_or_no(e: *tree.Ex) -> bool { return e.op == tree.INT && e.val < 2 || e.op >= tree.EQ && e.op <= tree.LOR || e.op == tree.NOT }
 // `if c { return true } return e` is one value. `rest` follows the list.
-fn as_value(l: *tree.St, rest: *tree.St) -> *tree.Ex {
-    if l == null {
-        if rest == null { return null }
-        return as_value(rest, null)
+fn as_value(l: Option<*tree.St>, rest: Option<*tree.St>) -> Option<*tree.Ex> {
+    let Some(s) = l else {
+        if rest == None { return None }
+        return as_value(rest, None)
     }
-    if l.op == tree.RET { return l.a }
-    if l.op != tree.IF { return null }
-    var more = l.next
-    if more == null { more = rest } else if rest != null { return null }
-    let t = as_value(l.b as *tree.St, more)
-    if t == null || t.w != 1 || !yes_or_no(t) { return null }
-    let e = as_value(l.c as *tree.St, more)
-    if e == null || !yes_or_no(e) { return null }
-    let c = look.copy(l.a)
+    if s.op == tree.RET { return (s as *tree.Ret).a }
+    if s.op != tree.IF { return None }
+    var more = s.next
+    if more == None { more = rest } else if rest != None { return None }
+    let i = s as *tree.If
+    let Some(t) = as_value(i.then, more) else { return None }
+    if t.w != 1 || !yes_or_no(t) { return None }
+    let Some(e) = as_value(i.other, more) else { return None }
+    if !yes_or_no(e) { return None }
+    let c = look.copy(s.a)
     if t.op == tree.INT && e.op == tree.INT {
-        if t.val == e.val { return null }
-        if t.val == 1 { return c }
-        return simp.contrary(c)
+        if t.val == e.val { return None }
+        if t.val == 1 { return Some(c) }
+        return Some(simp.contrary(c))
     }
     if t.op == tree.INT {
-        if t.val == 1 { return simp.two(tree.LOR, 1, c, look.copy(e)) }
-        return simp.two(tree.LAND, 1, simp.contrary(c), look.copy(e))
+        if t.val == 1 { return Some(simp.two(tree.LOR, 1, c, look.copy(e))) }
+        return Some(simp.two(tree.LAND, 1, simp.contrary(c), look.copy(e)))
     }
     if e.op == tree.INT {
-        if e.val == 0 { return simp.two(tree.LAND, 1, c, look.copy(t)) }
-        return simp.two(tree.LOR, 1, simp.contrary(c), look.copy(t))
+        if e.val == 0 { return Some(simp.two(tree.LAND, 1, c, look.copy(t))) }
+        return Some(simp.two(tree.LOR, 1, simp.contrary(c), look.copy(t)))
     }
-    return null
+    return None
 }
 // Wanted calls where nothing can go before the value.
 fn small(e: *tree.Ex) -> *tree.Ex {
     if leaf(e) { return e }
     if e.op == tree.CALL {
-        var i = e.a
-        while i != null {
+        var rest = tree.args(e)
+        while let Some(i) = rest {
             i.a = small(i.a)
-            i = i.val as *tree.Ex
+            rest = i.next
         }
-        if fits(e) {
-            let v = value(e)
-            if v != null { return v }
-        }
+        if fits(e) && let Some(v) = value(e) { return v }
         return e
     }
     e.a = small(e.a)
     if tree.binary(e.op) { e.b = small(e.b) }
     return e
 }
-fn value(e: *tree.Ex) -> *tree.Ex {
+fn value(e: *tree.Ex) -> Option<*tree.Ex> {
     let o = read(e)
-    var v = as_value(o.list as *tree.St, null)
-    if v == null { return null }
-    count(null, v, o.vars)
+    let Some(v) = as_value(o.list, None) else { return None }
+    count(None, Some(v), o.vars)
     let has_call = look.has_call(v)
     var ok = true
-    var p = o.params
-    var a = e.a
-    while p != null {
+    var params = o.params
+    var args = tree.args(e)
+    while let Some(p) = params && let Some(a) = args {
         let x = p.a as *tree.Var
         let g = a.a
         if g.w != x.w || x.flags & tree.TAKEN != 0 || !cheap(g) && (x.uses > 1 || !look.idle(g)) || has_call && look.has_load(g) { ok = false }
         x.uses = 0
         opt.stands(x, g)
-        p = p.val as *tree.Ex
-        a = a.val as *tree.Ex
+        params = p.next
+        args = a.next
     }
-    var x = o.vars
-    while x != null {
+    var rest = o.vars
+    while let Some(x) = rest {
         // Variables of its own have no place here.
         if x.uses != 0 { ok = false }
-        x = x.next
+        rest = x.next
     }
-    if !ok { return null }
-    return opt.apply(v, opt.PUT)
+    if !ok { return None }
+    return Some(opt.apply(v, opt.PUT))
 }
 
 // ---- without returns ----
 fn has_ret(s: *tree.St) -> bool {
-    match s.op {
-        tree.RET | tree.RETE => return true
-        tree.IF | tree.LOOP => return any_ret(s.b) || any_ret(s.c)
-        tree.SWITCH => {
-            var a = s.b as *tree.St
-            while a != null {
-                if any_ret(a.b) { return true }
-                a = a.next
-            }
-            return any_ret(s.c)
-        }
-        _ => return false
-    }
+    return s.op == tree.RET || s.op == tree.RETE || lists.of(s).any(|l| any_ret(l.*))
 }
-fn any_ret(l: *tree.Ex) -> bool {
-    var s = l as *tree.St
-    while s != null {
+fn any_ret(l: Option<*tree.St>) -> bool {
+    var rest = l
+    while let Some(s) = rest {
         if has_ret(s) { return true }
-        s = s.next
+        rest = s.next
     }
     return false
 }
 // What a return does instead.
-fn result(s: *tree.St) -> *tree.St {
-    if mode == KEEP { return null }
-    let r = assign(res, s.a)
-    if mode == PAIR && s.b != null { r.next = assign(res2, s.b) }
-    return r
+fn result(s: *tree.St) -> Option<*tree.St> {
+    let Some(to) = res else { return None }
+    if mode == KEEP { return None }
+    let r = assign(to, s.a)
+    if mode == PAIR && let Some(b) = (s as *tree.Ret).b && let Some(more) = res2 { r.next = Some(assign(more, b)) }
+    return Some(r)
 }
-fn short(l: *tree.St) -> bool {
+fn short(l: Option<*tree.St>) -> bool {
     var n: u8 = 0
-    var s = l
-    while s != null {
+    var rest = l
+    while let Some(s) = rest {
         n += 1
         if n > 2 || s.op >= tree.IF && s.op <= tree.SWITCH || s.op == tree.WIDE { return false }
-        s = s.next
+        rest = s.next
     }
     return true
 }
 // `rest` itself goes there if only one list needs it.
-fn with(l: *tree.Ex, rest: *tree.St, few: bool) -> *tree.Ex {
-    if opt.ends(l) || rest == null { return l }
-    var r = opt.Lst(null, null)
-    opt.add(&r, l as *tree.St)
+fn with(l: Option<*tree.St>, rest: Option<*tree.St>, few: bool) -> Option<*tree.St> {
+    if opt.ends(l) || rest == None { return l }
+    var r = opt.Lst(None, None)
+    opt.add(&r, l)
     if few { opt.add(&r, copy(rest)) } else { opt.add(&r, rest) }
-    return r.head as *tree.Ex
+    return r.head
 }
 // So that the list goes on at its end instead of returning. Without a jump over the rest
 // this works for most, not for all: then `fail`.
-fn rets(l: *tree.St) -> *tree.St {
-    var r = opt.Lst(null, null)
-    var s = l
-    while s != null {
+fn rets(l: Option<*tree.St>) -> Option<*tree.St> {
+    var r = opt.Lst(None, None)
+    var all = l
+    while let Some(s) = all {
         let rest = s.next
-        s.next = null
+        s.next = None
         if !has_ret(s) {
-            opt.add(&r, s)
+            opt.add(&r, Some(s))
             if opt.ends_here(s) { break }
-            s = rest
+            all = rest
             continue
         }
         let few = short(rest)
         match s.op {
-            tree.IF => {
-                if !opt.ends(s.b) && !opt.ends(s.c) && !few { fail = true }
-                if fail { return null }
-                s.b = rets(with(s.b, rest, few) as *tree.St) as *tree.Ex
-                s.c = rets(with(s.c, rest, few) as *tree.St) as *tree.Ex
-                opt.add(&r, s)
-            }
-            tree.SWITCH => {
+            tree.IF | tree.SWITCH => {
                 var open: u8 = 0
-                var a = s.b as *tree.St
-                while a != null {
-                    if !opt.ends(a.b) { open += 1 }
-                    a = a.next
-                }
-                if s.k == 0 && !opt.ends(s.c) { open += 1 }
+                for l in lists.of(s) { if !opt.ends(l.*) { open += 1 } }
+                // What a SWITCH never does counts for nothing.
+                let sure = s.op == tree.SWITCH && s.k != 0
+                if sure && !opt.ends((s as *tree.Switch).other) { open -= 1 }
                 if open > 1 && !few { fail = true }
-                if fail { return null }
-                a = s.b as *tree.St
-                while a != null {
-                    a.b = rets(with(a.b, rest, few) as *tree.St) as *tree.Ex
-                    a = a.next
-                }
-                if s.k == 0 { s.c = rets(with(s.c, rest, few) as *tree.St) as *tree.Ex }
-                opt.add(&r, s)
+                if fail { return None }
+                for l in lists.of(s) { if !sure || l != &(s as *tree.Switch).other { l.* = rets(with(l.*, rest, few)) } }
+                opt.add(&r, Some(s))
             }
             tree.LOOP => {
-                if !opt.forever(s) && rest != null {
+                let p = s as *tree.Loop
+                if !opt.forever(p) && let Some(t) = rest {
                     // Leaving the loop goes to its end: that result must be known before.
-                    if rest.next != null || rest.op != tree.RET && rest.op != tree.RETE || rest.op == tree.RETE && rest.b != null || rest.a != null && rest.a.op != tree.INT && rest.a.op != tree.ADDR {
+                    if t.next != None || t.op != tree.RET && t.op != tree.RETE || !plain(t as *tree.Ret) {
                         fail = true
-                        return null
+                        return None
                     }
-                    opt.add(&r, result(rest))
+                    opt.add(&r, result(t))
                 }
-                s.b = leave(s.b as *tree.St) as *tree.Ex
-                opt.add(&r, s)
+                p.body = leave(p.body)
+                opt.add(&r, Some(s))
             }
             _ => opt.add(&r, result(s))
         }
@@ -524,57 +482,64 @@ fn rets(l: *tree.St) -> *tree.St {
     }
     return r.head
 }
+// One value at most, and that one known.
+fn plain(t: *tree.Ret) -> bool {
+    if t.op == tree.RETE && t.b != None { return false }
+    if let Some(e) = t.a { return e.op == tree.INT || e.op == tree.ADDR }
+    return true
+}
 // Returns inside of a loop: the result, then out of the loop.
-fn leave(l: *tree.St) -> *tree.St {
-    var r = opt.Lst(null, null)
-    var s = l
-    while s != null {
-        let rest = s.next
-        s.next = null
+fn leave(l: Option<*tree.St>) -> Option<*tree.St> {
+    var r = opt.Lst(None, None)
+    var all = l
+    while let Some(s) = all {
+        all = s.next
+        s.next = None
         if has_ret(s) {
-            match s.op {
-                tree.RET | tree.RETE => {
-                    opt.add(&r, result(s))
-                    opt.add(&r, tree.statement(tree.BREAK))
-                    return r.head
-                }
-                tree.IF => {
-                    s.b = leave(s.b as *tree.St) as *tree.Ex
-                    s.c = leave(s.c as *tree.St) as *tree.Ex
-                }
-                tree.SWITCH => {
-                    var a = s.b as *tree.St
-                    while a != null {
-                        a.b = leave(a.b as *tree.St) as *tree.Ex
-                        a = a.next
-                    }
-                    s.c = leave(s.c as *tree.St) as *tree.Ex
-                }
-                _ => fail = true
+            if s.op == tree.RET || s.op == tree.RETE {
+                opt.add(&r, result(s))
+                opt.add(&r, Some(tree.statement(tree.BREAK)))
+                return r.head
             }
+            if s.op == tree.LOOP { fail = true } else { for l in lists.of(s) { l.* = leave(l.*) } }
         }
-        opt.add(&r, s)
-        s = rest
+        opt.add(&r, Some(s))
     }
     return r.head
 }
-fn copy_or_null(e: *tree.Ex) -> *tree.Ex {
-    if e == null { return null }
-    return look.copy(e)
+fn copied(e: Option<*tree.Ex>) -> Option<*tree.Ex> {
+    if let Some(x) = e { return Some(look.copy(x)) }
+    return None
 }
 // Only simple statements: `short` has looked.
-fn copy(l: *tree.St) -> *tree.St {
-    var r = opt.Lst(null, null)
-    var s = l
-    while s != null {
+fn copy(l: Option<*tree.St>) -> Option<*tree.St> {
+    var r = opt.Lst(None, None)
+    var rest = l
+    while let Some(s) = rest {
         let n = tree.statement(s.op)
-        n.k = s.k
-        n.a = copy_or_null(s.a)
-        n.b = s.b
-        if s.op != tree.CALLE { n.b = copy_or_null(s.b) }
-        n.c = copy_or_null(s.c)
-        opt.add(&r, n)
-        s = s.next
+        match s.op {
+            tree.SET => {
+                n.a = s.a
+                n.b = look.copy(s.b)
+            }
+            tree.STORE => {
+                n.a = look.copy(s.a)
+                n.b = look.copy(s.b)
+            }
+            tree.CALLE => {
+                n.a = s.a
+                n.b = s.b
+                n.c = look.copy(s.c)
+            }
+            tree.EXPR => n.a = look.copy(s.a)
+            _ => {
+                let to = n as *tree.Ret
+                to.a = copied((s as *tree.Ret).a)
+                to.b = copied((s as *tree.Ret).b)
+            }
+        }
+        opt.add(&r, Some(n))
+        rest = s.next
     }
     return r.head
 }

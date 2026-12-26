@@ -1,0 +1,107 @@
+// What print("..{x}..") and format(&buf, "..{x}..") are made of.
+// A shape is a word: the low byte says how wide the value is at least, the high byte is
+const HEX: u8 = 1
+const ZEROS: u8 = 2             // filled with 0 instead of blanks
+const SIGNED: u8 = 4
+
+var room: [40]u8
+// The digits of n end at the end of the room; from there to the front come the fill and the sign.
+fn shaped(from: u8, minus: bool, shape: u16) -> []u8 {
+    var at = from
+    let wide = u8(shape)
+    var start: u8 = 0
+    if wide < 40 { start = 40 - wide }
+    let zeros = u8(shape >> 8) & ZEROS != 0
+    var blank: u8 = ' '
+    if zeros { blank = '0' }
+    if minus && !zeros {
+        at -= 1
+        room[at] = '-'
+    }
+    while at > start {
+        at -= 1
+        room[at] = blank
+    }
+    if minus && zeros {
+        // The sign takes the place of a zero, if there is one.
+        if at == from { at -= 1 }
+        room[at] = '-'
+    }
+    return room[u16(at)..]
+}
+fn hex(n: u8) -> u8 { return "0123456789ABCDEF"[n & 15] }
+pub fn digits(n: u16, shape: u16) -> []u8 {
+    var at: u8 = 40
+    var rest = n
+    let how = u8(shape >> 8)
+    let minus = how & SIGNED != 0 && n >= 0x8000
+    if minus { rest = 0 - n }
+    loop {
+        at -= 1
+        if how & HEX != 0 {
+            room[at] = hex(u8(rest))
+            rest >>= 4
+        } else {
+            room[at] = u8(rest % 10) + '0'
+            rest /= 10
+        }
+        if rest == 0 { break }
+    }
+    return shaped(at, minus, shape)
+}
+pub fn long(n: u32, shape: u16) -> []u8 {
+    var at: u8 = 40
+    var rest = n
+    let how = u8(shape >> 8)
+    let minus = how & SIGNED != 0 && n >= 0x80000000
+    if minus { rest = 0 - n }
+    loop {
+        at -= 1
+        if how & HEX != 0 {
+            room[at] = hex(u8(rest))
+            rest >>= 4
+        } else {
+            room[at] = u8(rest % 10) + '0'
+            rest /= 10
+        }
+        if rest == 0 { break }
+    }
+    return shaped(at, minus, shape)
+}
+pub fn yes(b: bool) -> []u8 {
+    if b { return "true" }
+    return "false"
+}
+pub fn one(c: u8) -> []u8 {
+    room[0] = c
+    return room[..1]
+}
+// A text that ends in 0, as a slice without the 0.
+pub fn from(p: *u8) -> []u8 {
+    var n: u16 = 0
+    while p[n] != 0 { n += 1 }
+    return p[0..n]
+}
+// Blanks behind a text, until it is as wide as that.
+pub fn fill(s: []u8, wide: u16) -> []u8 {
+    if s.len >= wide { return s }
+    for i in 0..wide {
+        room[i] = ' '
+        if i < s.len { room[i] = s[i] }
+    }
+    return room[..wide]
+}
+// Puts a text at `at` in `to`, as much of it as fits. One byte stays free for the 0 at the end.
+pub fn add(to: []u8, at: u16, s: []u8) -> u16 {
+    var n = at
+    for c in s {
+        if n + 1 >= to.len { break }
+        to[n] = c
+        n += 1
+    }
+    return n
+}
+pub fn end(to: []u8, at: u16) -> []u8 {
+    if at < to.len { to[at] = 0 }
+    return to[..at]
+}

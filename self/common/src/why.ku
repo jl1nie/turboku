@@ -102,7 +102,23 @@ pub const TOO_MANY_CLOSURES: u8 = 98
 pub const WHAT_WAS_HERE: u8 = 99
 pub const WHAT_THIS_GIVES: u8 = 100
 pub const A_CHAIN_IS: u8 = 101
-pub let texts: [102]*u8 = [
+pub const THERE_IS_NO_NULL: u8 = 102
+pub const HOLDS_POINTERS: u8 = 103
+pub const IT_MAY_BE: u8 = 104
+pub const NOTHING_IS_AT: u8 = 105
+pub const ONLY_AN_ENUM: u8 = 106
+pub const THE_BLOCK_MUST: u8 = 107
+pub const A_LET_WITH: u8 = 108
+pub const IS_FOR_OPTION: u8 = 109
+pub const THIS_FUNCTION_CANNOT: u8 = 110
+pub const NEVER_COMES_BACK: u8 = 111
+pub const A_TEXT_BEHIND: u8 = 112
+pub const NONE_SAYS: u8 = 113
+pub const DOES_NOT_BECOME: u8 = 114
+pub const X_AND_C: u8 = 115
+pub const CANNOT_BE_WRITTEN: u8 = 116
+pub const TAKES_A_TEXT: u8 = 117
+pub let texts: [118]*u8 = [
     "the file of tokens is not complete",
     "expected a name",
     "expected end of statement",
@@ -205,4 +221,20 @@ pub let texts: [102]*u8 = [
     "what was here before is lost; replace(place, value) gives it back",
     "what this gives has an owner and is thrown away",
     "a chain is no value of its own: go over it with 'for', or end it with sum, count, fold, any or all",
+    "there is no null: what may be missing is an Option<*T>, with None or Some(p)",
+    "holds pointers, so it needs a value; those that may be missing are an Option<*T>",
+    "it may be None; look with if let Some(p) = ..., or match",
+    "nothing is at address 0; what may be missing is an Option<*T>",
+    "only an enum has variants to look for",
+    "the block after else must leave: return, break, continue, or a call that never comes back",
+    "a value with an owner is not taken in front of or behind &&; use an if of its own",
+    "? is for an Option or a Result",
+    "this function returns something else than what ? gives back",
+    "never comes back, but its end can be reached",
+    "a text behind ? needs a function that returns a Result<..., Error>",
+    "None says nothing about what is wrong; write a text behind the ?",
+    "this does not become an Error by itself; write a text behind the ?",
+    "x and c are for integers",
+    "this cannot be written in a text; integers, bool and texts can",
+    "print and format take a text with the values in it, like print(\"n = {n}\\n\")",
 ]

@@ -96,7 +96,7 @@ fn liveness(c: &Code) -> Vec<Live> {
 pub fn run(c: &mut Code) {
     for _ in 0..12 {
         while jumps(c) | dead(c) {}
-        if !steps(c) && !indirect(c) {
+        if !zeros(c) && !steps(c) && !indirect(c) {
             break;
         }
     }
@@ -149,6 +149,49 @@ fn dead(c: &mut Code) -> bool {
     let mut it = keep.iter();
     c.ins.retain(|_| *it.next().unwrap());
     hit || c.ins.len() != n
+}
+/// A pointer that is compared with 0: loading it has told that already, and `leax ,r` does too.
+fn zeros(c: &mut Code) -> bool {
+    let live = liveness(c);
+    let mut gone = vec![false; c.ins.len()];
+    let mut hit = false;
+    for k in 1..c.ins.len().saturating_sub(1) {
+        let i = &c.ins[k];
+        let (r, two) = match (i.op, &i.arg) {
+            ("tfr", Arg::Pair(r @ (R::X | R::Y | R::U), R::D)) if c.ins[k + 1].op == "subd" && c.ins[k + 1].arg == Arg::Imm(0) => (*r, true),
+            ("cmpx", Arg::Imm(0)) => (R::X, false),
+            ("cmpy", Arg::Imm(0)) => (R::Y, false),
+            ("cmpu", Arg::Imm(0)) => (R::U, false),
+            _ => continue,
+        };
+        let j = k + 1 + two as usize;
+        // Only whether it is 0 may be asked.
+        if j >= c.ins.len() || !matches!(c.ins[j].op, "beq" | "bne") || live[j].regs & (NZV | asm::C) != 0 || two && live[j].regs & asm::bits(R::D) != 0 {
+            continue;
+        }
+        let p = &c.ins[k - 1];
+        let known = p.op.len() == 3 && p.op.starts_with("ld") && p.op.ends_with(r.name()) || r != R::U && p.op.starts_with("lea") && p.op.ends_with(r.name());
+        let from = if r == R::X || p.op == "leau" && r == R::U && p.arg == Arg::Ix(R::X, 0) { Some(R::X) } else if live[j].regs & X == 0 { Some(r) } else { None };
+        if known {
+            gone[k] = true
+        } else if let Some(q) = from {
+            c.ins[k].op = "leax";
+            c.ins[k].arg = Arg::Ix(q, 0)
+        } else if r == R::Y {
+            c.ins[k].op = "leay";
+            c.ins[k].arg = Arg::Ix(r, 0)
+        } else if two {
+            c.ins[k].op = "cmpu";
+            c.ins[k].arg = Arg::Imm(0)
+        } else {
+            continue;
+        }
+        gone[k + 1] = two;
+        hit = true
+    }
+    let mut it = gone.iter();
+    c.ins.retain(|_| !*it.next().unwrap());
+    hit
 }
 /// `op ,r` ... `lear n,r`  ->  `op ,r+`; `lear -n,r` ... `op ,r`  ->  `op ,-r`.
 fn steps(c: &mut Code) -> bool {

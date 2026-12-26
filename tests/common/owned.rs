@@ -75,7 +75,7 @@ pub const WRONG: &[(&str, &str)] = &[
     ("for p in &table { match p { Some(a) => close(a), None => {} } }", "what a pointer points to"),
     ("for v in table { note(1) }", "are not copied"),
     ("var a = open(1)\n let p = &a\n close(a)", "cannot be kept"),
-    ("var p: *File = null\n var a = open(1)\n p = &a\n close(a)", "cannot be kept"),
+    ("var p: Option<*File> = None\n var a = open(1)\n p = Some(&a)\n close(a)", "cannot be kept"),
     ("var p = Pair(open(1), open(2), 3)\n let q = &p.a\n both(open(3), open(4))", "cannot be kept"),
     ("var a = open(1)\n close(&a)", "expected File"),
     ("var a = open(1)\n note(read(a))", "takes this as &mut File"),

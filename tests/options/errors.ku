@@ -1,0 +1,43 @@
+use con
+enum Bad { Low, High }
+fn open(k: u8) -> Result<u8, u8> {
+    if k > 5 { return Err(k) }
+    return Ok(k + 1)
+}
+fn check(n: u8) -> Result<u8, Bad> {
+    if n < 2 { return Err(Low) }
+    if n > 4 { return Err(High) }
+    return Ok(n)
+}
+fn some(n: u8) -> Option<u8> {
+    if n == 3 { return None }
+    return Some(n * 10)
+}
+fn step(n: u8) -> Result<u16, Error> {
+    let a = open(n)? "cannot open"
+    let b = check(a)?
+    let c = some(b)? "three is missing"
+    if c == 20 { return Err(Error("twenty")) }
+    return Ok(u16(c) + 1)
+}
+fn outer(n: u8) -> Result<u16, Error> { return Ok(step(n)? + 100) }
+fn named(n: u8) -> Result<u16, Error> { return Ok(step(n)? "the step failed" * 2) }
+fn show(r: Result<u16, Error>) {
+    match r {
+        Ok(n) => con.putn(n)
+        Err(e) => {
+            con.puts(e.text)
+            con.putc(' ')
+            con.putn(errno)
+        }
+    }
+    con.putc('\n')
+}
+fn main() -> Result<u8, Error> {
+    for i in 0..8 {
+        show(outer(i))
+        show(named(i))
+    }
+    let k = open(9)? "the file is not there"
+    return Ok(k)
+}

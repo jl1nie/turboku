@@ -3,6 +3,9 @@ use mem
 
 // A value of one byte (w: 1) or two. Nodes are cut behind what they use.
 pub struct Ex { op: u8, w: u8, val: u16, a: *Ex, b: *Ex, len: u16 }
+// How a CALL and an ITEM look instead.
+pub struct Call { op: u8, w: u8, val: u16, args: Option<*Item>, f: u16 }
+pub struct Item { op: u8, w: u8, next: Option<*Item>, a: *Ex }
 pub const INT: u8 = 1           // val
 pub const LOCAL: u8 = 2         // the variable itself is the node of all its uses
 pub const ADDR: u8 = 3          // a: number of a symbol, val: offset
@@ -51,7 +54,7 @@ pub struct Var {
     w: u8
     val: u16
     me: *Var
-    next: *Var
+    next: Option<*Var>
     flags: u8
     reg: u8
     size: u16
@@ -60,8 +63,8 @@ pub struct Var {
     // Where it is needed, in numbers of statements.
     first: u16
     last: u16
-    home: *Span
-    until: *Span
+    home: Option<*Span>
+    until: Option<*Span>
     lo: u16
     hi: u16
 }
@@ -72,29 +75,50 @@ pub const RANGE: u8 = 32        // from lo to hi in a loop
 pub const NAMED: u8 = 64
 pub const BYTES: u8 = 128       // its bytes are used one by one: no register
 // A loop: the numbers of its first and last statement.
-pub struct Span { up: *Span, first: u16, last: u16, depth: u8, body: *u8 }
+pub struct Span { up: Option<*Span>, first: u16, last: u16, depth: u8, body: *u8 }
 
-pub struct St { op: u8, k: u8, next: *St, a: *Ex, b: *Ex, c: *Ex, d: *Ex, count: *Var, n: u16 }
+// What a, b and c are depends on op; where a part may be missing or is a list of statements,
+// the statement is looked at as one of the structs behind it.
+pub struct St { op: u8, k: u8, next: Option<*St>, a: *Ex, b: *Ex, c: *Ex }
+pub struct If { op: u8, k: u8, next: Option<*St>, a: *Ex, then: Option<*St>, other: Option<*St> }
+// k: turns, if known. `count` runs from there to 0.
+pub struct Loop {
+    op: u8
+    k: u8
+    next: Option<*St>
+    top: Option<*Ex>            // looked at before each turn; with a bottom, before the first
+    body: Option<*St>
+    step: Option<*St>           // after each turn, and where a turn goes that ends early
+    bottom: Option<*Ex>         // looked at after each turn
+    count: Option<*Var>
+    n: u16
+}
+pub struct Switch { op: u8, k: u8, next: Option<*St>, a: *Ex, arms: Option<*Arm>, other: Option<*St> }
+pub struct Arm { op: u8, k: u8, next: Option<*Arm>, keys: Option<*Item>, body: Option<*St> }
+pub struct Ret { op: u8, k: u8, next: Option<*St>, a: Option<*Ex>, b: Option<*Ex> }
+pub struct Wide { op: u8, k: u8, next: Option<*St>, h: *Var, l: *Var, from: Option<*Item>, n: u16 }
 pub const SET: u8 = 1           // variable a, value b
 pub const STORE: u8 = 2         // into the LOAD a, value b
 pub const EXPR: u8 = 3          // a
 pub const IF: u8 = 4            // a, then b, else c
-pub const LOOP: u8 = 5          // a: before each turn (the first, if there is a d), b: body, c: step, d: after each turn; k: turns
-pub const SWITCH: u8 = 6        // a, b: ARMs, c: else; k: 1 when that never happens
+pub const LOOP: u8 = 5          // see above
+pub const SWITCH: u8 = 6        // k: 1 when `other` never happens
 pub const BREAK: u8 = 7
 pub const CONTINUE: u8 = 8
-pub const RET: u8 = 10          // a or null
+pub const RET: u8 = 10          // a, if any
 pub const CALLE: u8 = 11        // byte or low word to a, word to b, CALL c
-pub const RETE: u8 = 12         // a, b or null
+pub const RETE: u8 = 12         // a, and b if any
 pub const WIDE: u8 = 14         // k: WADD.., n: how far; high word a, low word b, c: ITEMs
-pub const ARM: u8 = 15          // a: ITEMs, b: statements
+pub const ARM: u8 = 15
+pub const NEVER: u8 = 16       // what was called before does not come back
 pub const WADD: u8 = 0
 pub const WSUB: u8 = 1
 pub const WSHL: u8 = 2
 pub const WSHRU: u8 = 3
 pub const WSHRS: u8 = 4
 
-pub fn node(op: u8, w: u8, val: u16, a: *Ex, b: *Ex) -> *Ex {
+// A node without its parts, with one, and with two.
+pub fn bare(op: u8, w: u8, val: u16) -> *Ex {
     var size: u16 = 6
     if op == INT { size = 4 } else if op >= ELEM && op < HELP || op == ELEMS {
         size = 8
@@ -104,26 +128,41 @@ pub fn node(op: u8, w: u8, val: u16, a: *Ex, b: *Ex) -> *Ex {
     n.op = op
     n.w = w
     n.val = val
-    if size != 4 { n.a = a }
-    if size >= 8 { n.b = b }
     return n
 }
-pub fn int(w: u8, v: u16) -> *Ex { return node(INT, w, v, null, null) }
+pub fn one(op: u8, w: u8, val: u16, a: *Ex) -> *Ex {
+    let n = bare(op, w, val)
+    n.a = a
+    return n
+}
+pub fn node(op: u8, w: u8, val: u16, a: *Ex, b: *Ex) -> *Ex {
+    let n = one(op, w, val, a)
+    n.b = b
+    return n
+}
+pub fn int(w: u8, v: u16) -> *Ex { return bare(INT, w, v) }
+pub fn item(a: *Ex, next: Option<*Item>) -> *Item {
+    let i = bare(ITEM, 0, 0) as *Item
+    i.next = next
+    i.a = a
+    return i
+}
+pub fn args(e: *Ex) -> Option<*Item> { return (e as *Call).args }
 pub fn binary(op: u8) -> bool { return op >= ELEM && op <= LOR && op != CALL || op == ELEMS }
 pub fn statement(op: u8) -> *St {
     var size: u16 = 10
-    if op == LOOP || op == WIDE { size = 16 }
-    let s = mem.take(size) as *St
+    if op == LOOP { size = 16 } else if op == WIDE { size = 12 }
+    let s = mem.take(size) as *Loop
     s.op = op
     s.k = 0
-    s.next = null
-    s.a = null
-    s.b = null
-    s.c = null
-    if size == 16 {
-        s.d = null
-        s.count = null
+    s.next = None
+    s.top = None
+    s.body = None
+    s.step = None
+    if op == LOOP {
+        s.bottom = None
+        s.count = None
         s.n = 0
     }
-    return s
+    return s as *St
 }

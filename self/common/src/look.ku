@@ -18,10 +18,10 @@ fn find(e: *tree.Ex, io: bool) -> bool {
     if e.op == tree.LOAD { if !io || is_io(e.a) { return true } }
     if e.op == tree.INT || e.op <= tree.FRAME || e.op == tree.HELP { return false }
     if e.op == tree.CALL {
-        var i = e.a
-        while i != null {
+        var rest = tree.args(e)
+        while let Some(i) = rest {
             if find(i.a, io) { return true }
-            i = i.val as *tree.Ex
+            rest = i.next
         }
         return false
     }
@@ -38,19 +38,24 @@ pub fn same(x: *tree.Ex, y: *tree.Ex) -> bool {
 }
 pub fn copy(e: *tree.Ex) -> *tree.Ex {
     if e.op == tree.LOCAL { return e }
-    let n = tree.node(e.op, e.w, e.val, e.a, null)
-    if e.op == tree.INT || e.op <= tree.FRAME || e.op == tree.HELP { return n }
+    let n = tree.bare(e.op, e.w, e.val)
+    if e.op == tree.INT { return n }
     if e.op == tree.CALL {
-        n.b = e.b
-        n.a = null
-        var last: *tree.Ex = null
-        var i = e.a
-        while i != null {
-            let m = tree.node(tree.ITEM, 0, 0, copy(i.a), null)
-            if last == null { n.a = m } else { last.val = m as u16 }
-            last = m
-            i = i.val as *tree.Ex
+        let c = n as *tree.Call
+        c.f = (e as *tree.Call).f
+        c.args = None
+        var to = &c.args
+        var rest = tree.args(e)
+        while let Some(i) = rest {
+            let m = tree.item(copy(i.a), None)
+            to.* = Some(m)
+            to = &m.next
+            rest = i.next
         }
+        return n
+    }
+    if e.op <= tree.FRAME || e.op == tree.HELP {
+        n.a = e.a
         return n
     }
     n.a = copy(e.a)

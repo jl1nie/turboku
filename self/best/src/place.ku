@@ -7,43 +7,50 @@ use gen
 use peep
 
 const WORTH: u8 = 5
-struct Choice { v: *tree.Var, high: u16, low: u16 }
-var body: *tree.St
+struct Choice { v: Option<*tree.Var>, high: u16, low: u16 }
+var body: Option<*tree.St>
 var have: bool
 var high: u16
 var low: u16
-var best_u: *tree.Var
-var best_y: *tree.Var
-var fixed: *tree.Var            // comes in Y and stays there
+var best_u: Option<*tree.Var>
+var best_y: Option<*tree.Var>
+var fixed: Option<*tree.Var>    // comes in Y and stays there
 
 fn fits(v: *tree.Var) -> bool { return v.reg == 0 && v.w == 2 && v.uses > 0 && v.flags & (tree.TAKEN | tree.BLOCK | tree.BYTES) == 0 }
 fn none() {
-    var v = load.vars
-    while v != null {
+    var rest = load.vars
+    while let Some(v) = rest {
         v.reg = 0
-        v = v.next
+        rest = v.next
     }
 }
-// `v` in the register, and all others that go with it.
-fn give(v: *tree.Var, r: u8) {
-    if v == null { return }
-    v.reg = r
-    loop {
-        var best: *tree.Var = null
-        var o = load.vars
-        while o != null {
-            if fits(o) && (best == null || worth(o) > worth(best)) && free(o, r) { best = o }
-            o = o.next
+// The one of the most worth that can have register `r`; 0: any that is still free.
+fn most(r: u8) -> Option<*tree.Var> {
+    var best: Option<*tree.Var> = None
+    var high: u16 = 0
+    var rest = load.vars
+    while let Some(v) = rest {
+        if fits(v) && worth(v) > high && (r == 0 && rest != fixed || r != 0 && free(v, r)) {
+            best = rest
+            high = worth(v)
         }
-        if best == null { return }
-        best.reg = r
+        rest = v.next
+    }
+    return best
+}
+// `v` in the register, and all others that go with it.
+fn give(v: Option<*tree.Var>, r: u8) {
+    var next = v
+    while let Some(o) = next {
+        o.reg = r
+        next = most(r)
     }
 }
 fn free(v: *tree.Var, r: u8) -> bool {
-    var o = load.vars
-    while o != null {
+    var rest = load.vars
+    while let Some(o) = rest {
         if o.reg == r && !peep.apart(o, v) { return false }
-        o = o.next
+        rest = o.next
     }
     return true
 }
@@ -51,17 +58,17 @@ fn worth(v: *tree.Var) -> u16 {
     if v.flags & tree.PTR != 0 && v.uses < 30000 { return v.uses * 2 }
     return v.uses
 }
-fn build(u: *tree.Var, y: *tree.Var) {
+fn build(u: Option<*tree.Var>, y: Option<*tree.Var>) {
     none()
-    if fixed != null { fixed.reg = ins.Y }
+    if let Some(v) = fixed { v.reg = ins.Y }
     // The second one must not go with the first.
-    if y != null { y.reg = ins.Y }
+    if let Some(v) = y { v.reg = ins.Y }
     give(u, ins.U)
     give(y, ins.Y)
     gen.build(body)
     peep.tidy()
 }
-fn attempt(u: *tree.Var, y: *tree.Var) {
+fn attempt(u: Option<*tree.Var>, y: Option<*tree.Var>) {
     let m = mem.high
     build(u, y)
     mem.high = m
@@ -73,35 +80,32 @@ fn attempt(u: *tree.Var, y: *tree.Var) {
         best_y = y
     }
 }
-pub fn function(sym: u16, b: *tree.St) {
+pub fn function(sym: u16, b: Option<*tree.St>) {
     body = b
     have = false
-    fixed = null
+    fixed = None
     // With outer variables Y is not free.
     let taken = load.ret & 16 != 0 || load.makes_env
     if load.ret & 16 != 0 && !load.makes_env {
-        var p = load.params
-        while p.val != 0 { p = p.val as *tree.Ex }
-        fixed = p.a as *tree.Var
+        var rest = load.params
+        while let Some(p) = rest {
+            // The last one.
+            fixed = Some(p.a as *tree.Var)
+            rest = p.next
+        }
     }
     none()
     var c: [WORTH]Choice
     var n: u8 = 0
     while n < WORTH {
-        var best: *tree.Var = null
-        var v = load.vars
-        while v != null {
-            if fits(v) && v != fixed && (best == null || worth(v) > worth(best)) { best = v }
-            v = v.next
-        }
-        if best == null { break }
-        c[n].v = best
-        best.reg = 1
+        c[n].v = most(0)
+        let Some(v) = c[n].v else { break }
+        v.reg = 1
         n += 1
     }
-    attempt(null, null)
+    attempt(None, None)
     for i in 0..n {
-        attempt(c[i].v, null)
+        attempt(c[i].v, None)
         c[i].high = peep.high
         c[i].low = peep.low
     }
@@ -119,7 +123,7 @@ pub fn function(sym: u16, b: *tree.St) {
         // Two at a time from the best three; then the best two the other way round.
         n = min(n, 3)
         for i in 1..n { for j in 0..i { attempt(c[j].v, c[i].v) } }
-        if best_y != null { attempt(best_y, best_u) }
+        if best_y != None { attempt(best_y, best_u) }
     }
     build(best_u, best_y)
     peep.write(sym)

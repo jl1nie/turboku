@@ -3,38 +3,38 @@
 use arena
 use str
 
-pub struct Name { next: *Name, value: u16, text: []u8 }
-pub struct Names { heads: []*Name, room: arena.Arena }
+pub struct Name { next: Option<*Name>, value: u16, text: []u8 }
+pub struct Names { heads: []Option<*Name>, room: arena.Arena }
 
 // `heads` has 1, 2, 4, 8 ... 256 places; more of them make looking up faster.
-pub fn new(heads: []*Name, room: arena.Arena) -> Names {
-    for h in &heads { h.* = null }
+pub fn new(heads: []Option<*Name>, room: arena.Arena) -> Names {
+    for h in &heads { h.* = None }
     return Names(heads, room)
 }
-fn place(t: &Names, s: []u8) -> **Name {
+fn place(t: &Names, s: []u8) -> *Option<*Name> {
     var h: u8 = 0
     for c in s { h = h * 2 + h + c }
     return &t.heads[u16(h) & (t.heads.len - 1)]
 }
-fn look(first: *Name, s: []u8) -> *Name {
-    var p = first
-    while p != null && !str.eq(p.text, s) { p = p.next }
-    return p
+fn look(first: Option<*Name>, s: []u8) -> Option<*Name> {
+    var rest = first
+    while let Some(p) = rest && !str.eq(p.text, s) { rest = p.next }
+    return rest
 }
-// The name with this text, or null.
-pub fn find(t: &Names, s: []u8) -> *Name { return look(place(&t, s).*, s) }
+// The name with this text.
+pub fn find(t: &Names, s: []u8) -> Option<*Name> { return look(place(&t, s).*, s) }
 // The same, put in with value 0 if it is new. None when the memory is used up.
 pub fn put(t: &mut Names, s: []u8) -> Option<*Name> {
     let at = place(&t, s)
     let old = look(at.*, s)
-    if old != null { return Some(old) }
+    if old != None { return old }
     let m = arena.mark(&t.room)
     match arena.take(&t.room, sizeof(Name)) {
         Some(p) => match arena.keep(&t.room, s) {
             Some(k) => {
                 let n = p as *Name
                 n.* = Name(at.*, 0, k)
-                at.* = n
+                at.* = Some(n)
                 return Some(n)
             }
             None => arena.back(&t.room, m)

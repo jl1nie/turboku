@@ -1,0 +1,43 @@
+use con
+struct L { head: Option<*u8>, last: Option<*u8> }
+const MI: u16 = 0
+const MA: u16 = 1
+const AB: u16 = 2
+fn add(l: &mut L, p: *u8) {
+    if let Some(k) = l.last { con.putc('a') } else { l.head = Some(p) }
+    l.last = Some(p)
+}
+fn kept(x: *u16, l: &mut L) -> *u16 {
+    add(&l, x as *u8)
+    return x
+}
+fn once(x: *u16, l: &mut L) -> *u16 {
+    if x.* == 3 { return x }
+    return kept(x, &l)
+}
+fn name(k: u16, a: *u16, b: *u16) -> *u16 {
+    if k > 5 { panic("no") }
+    var l = L(None, None)
+    var r = a
+    match k {
+        MI | MA => {
+            r = kept(a, &l)
+            let y = once(b, &l)
+            var op = 1
+            if k == 1 { op = 2 }
+            con.putn(u16(op) + y.*)
+        }
+        AB => { r = kept(b, &l) }
+        3 => { con.puts("three")
+            r = b }
+        _ => con.puts("other")
+    }
+    if l.head == None { con.puts("none") }
+    return r
+}
+fn main() {
+    var a: u16 = 11
+    var b: u16 = 22
+    for i in 0..6 { con.putn(name(i, &a, &b).*)
+     con.putc(' ') }
+}

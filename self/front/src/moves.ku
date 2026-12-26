@@ -30,54 +30,57 @@ fn note(k: u8, v: *fr.Var) {
     file.num(v.id)
 }
 // The variable that `e` is or is a part of.
-fn variable(e: *fr.Node) -> *fr.Var {
+fn variable(e: *fr.Node) -> Option<*fr.Var> {
     var n = e
     if n.op == fr.DEREF {
         n = n.a
-        if n.op == fr.OFF { return n.b as *fr.Var }
-        if n.op == fr.DEREF && n.a.op == fr.OFF { n = n.a.b } else if n.op != fr.LOCAL { return null }
+        if n.op == fr.OFF { return Some(n.b as *fr.Var) }
+        if n.op == fr.DEREF && n.a.op == fr.OFF { n = n.a.b } else if n.op != fr.LOCAL { return None }
         // A parameter that comes by its address, but belongs to the function.
         let v = n as *fr.Var
-        if v.lo != 1 || v.flags & fr.VLENT == 0 { return null }
-        return v
+        if v.lo != 1 || v.flags & fr.VLENT == 0 { return None }
+        return Some(v)
     }
-    if n.op != fr.LOCAL { return null }
-    return n.a as *fr.Var
+    if n.op != fr.LOCAL { return None }
+    return Some(n.a as *fr.Var)
 }
 fn type_of(v: *fr.Var) -> u8 {
     if v.flags & fr.VLENT != 0 { return sy.ta[sy.res(v.ty)] }
     return v.ty
 }
 fn whole(e: *fr.Node, v: *fr.Var) -> bool { return e.val == 0 && sy.unify(e.ty, type_of(v)) }
-fn items(l: *fr.Node, maybe: bool) {
-    var a = l
-    while a != null {
+fn items(l: Option<*fr.Item>, maybe: bool) {
+    var rest = l
+    while let Some(a) = rest {
         ex(a.a, true, maybe)
-        a = a.val as *fr.Node
+        rest = a.next
     }
 }
 // Closures of the statement at hand: they run after it.
-var queue: [16]*fr.Clo
+var queue: [16]Option<*fr.Clo>
 var from: u8
 var to: u8
 // Take: the value itself is wanted.
 fn ex(e: *fr.Node, take: bool, maybe: bool) {
     let o = e.op
     if o == fr.DO {
-        first(e.a, maybe)
+        first((e as *fr.Do).first, maybe)
         ex(e.b, take, maybe)
         return
     }
     if fr.is_place(e) {
-        let v = variable(e)
-        if v != null && v.id != 0 {
-            if take && whole(e, v) {
-                if maybe { note(event.MAYBE, v) } else { note(event.TAKE, v) }
-                return
+        var named = true
+        if let Some(v) = variable(e) {
+            if v.id != 0 {
+                if take && whole(e, v) {
+                    if maybe { note(event.MAYBE, v) } else { note(event.TAKE, v) }
+                    return
+                }
+                note(event.LOOK, v)
             }
-            note(event.LOOK, v)
+            named = v.name != None
         }
-        if take && sy.has_owner(e.ty) && (v == null || v.name != null || e.val != 0) {
+        if take && sy.has_owner(e.ty) && (named || e.val != 0) {
             line()
             fr.stuck(e)
         }
@@ -88,18 +91,19 @@ fn ex(e: *fr.Node, take: bool, maybe: bool) {
         fr.CONST | fr.STR | fr.HERE | fr.OFF => {}
         fr.ADDR => {
             if e.a.op == fr.GLOB && sy.k(e.ty) == sy.FUN {
-                var c = fr.closures
-                while c != null {
+                var rest = fr.closures
+                while let Some(c) = rest {
                     if c.id + 1 == (e.a.a as *sy.Sym).val {
                         if to == 16 { lex.bad(why.TOO_MANY_CLOSURES) }
-                        queue[to] = c
+                        queue[to] = rest
                         to += 1
                     }
-                    c = c.next
+                    rest = c.next
                 }
             } else { ex(e.a, false, maybe) }
         }
-        fr.CALL | fr.CALLV | fr.MAKE => items(e.a, maybe)
+        fr.CALL | fr.CALLV | fr.MAKE => items((e as *fr.Call).args, maybe)
+        fr.SHOW => ex(e.a, true, maybe)
         _ => {
             ex(e.a, true, maybe)
             if o >= fr.LAND || o == fr.PAIR { ex(e.b, true, maybe || o == fr.LAND || o == fr.LOR) }
@@ -107,9 +111,9 @@ fn ex(e: *fr.Node, take: bool, maybe: bool) {
     }
 }
 // Statements that the compiler put before a value; their variables are its own.
-fn first(l: *fr.Node, maybe: bool) {
-    var s = l
-    while s != null {
+fn first(l: Option<*fr.St>, maybe: bool) {
+    var rest = l
+    while let Some(s) = rest {
         match s.op {
             fr.INIT => ex(s.b, s.val == 0, maybe)
             fr.SET => {
@@ -117,9 +121,15 @@ fn first(l: *fr.Node, maybe: bool) {
                 ex(s.a, false, maybe)
             }
             fr.IF => {
-                ex(s.a, true, maybe)
-                first(s.b, true)
-                first(s.val as *fr.Node, true)
+                let i = s as *fr.If
+                if i.ty != 0 {
+                    // With a return in it.
+                    byte(event.NOW)
+                    stmt(s)
+                } else if let Some(c) = i.a { ex(c, true, maybe)
+                    first(i.then, true)
+                    first(i.other, true)
+                }
             }
             fr.EXPR | fr.PANIC => ex(s.a, true, maybe)
             _ => {
@@ -128,24 +138,24 @@ fn first(l: *fr.Node, maybe: bool) {
                 stmt(s)
             }
         }
-        s = s.next
+        rest = s.next
     }
 }
-fn starts(l: *fr.Var) {
-    var v = l
-    while v != null {
+fn starts(l: Option<*fr.Var>) {
+    var rest = l
+    while let Some(v) = rest {
         if v.flags & fr.VPARAM != 0 {
             note(event.BEGINS, v)
             note(event.HOLDS, v)
         }
-        v = v.more
+        rest = v.more
     }
 }
-fn ends(l: *fr.Var) {
-    var v = l
-    while v != null {
+fn ends(l: Option<*fr.Var>) {
+    var rest = l
+    while let Some(v) = rest {
         if v.flags & fr.VPARAM != 0 { note(event.OVER, v) }
-        v = v.more
+        rest = v.more
     }
 }
 fn now() {
@@ -153,12 +163,13 @@ fn now() {
     let mine = from
     from = to
     for i in mine..from {
-        let c = queue[i]
-        byte(event.CLOSURE)
-        starts(c.all)
-        list(c.body)
-        ends(c.all)
-        byte(0)
+        if let Some(c) = queue[i] {
+            byte(event.CLOSURE)
+            starts(c.all)
+            list(c.body)
+            ends(c.all)
+            byte(0)
+        }
     }
     to = mine
     from = mine
@@ -170,26 +181,26 @@ fn value(e: *fr.Node) {
 // A value like None: of a type with an owner, with nothing in it.
 fn empty(e: *fr.Node) -> bool {
     if e.op != fr.MAKE || e.val == 0 || sy.k(e.ty) != sy.ENUM { return false }
-    var a = e.a
-    while a != null {
+    var rest = (e as *fr.Call).args
+    while let Some(a) = rest {
         if sy.has_owner(a.a.ty) && !empty(a.a) { return false }
-        a = a.val as *fr.Node
+        rest = a.next
     }
     return true
 }
 fn gets(v: *fr.Var, e: *fr.Node) { if empty(e) { note(event.EMPTY, v) } else { note(event.HOLDS, v) } }
-fn part(l: *fr.Node) {
+fn part(l: Option<*fr.St>) {
     list(l)
     byte(0)
 }
-fn list(l: *fr.Node) {
-    var s = l
-    while s != null {
+fn list(l: Option<*fr.St>) {
+    var rest = l
+    while let Some(s) = rest {
         stmt(s)
-        s = s.next
+        rest = s.next
     }
 }
-fn stmt(s: *fr.Node) {
+fn stmt(s: *fr.St) {
     match s.op {
         fr.LINE => pos = s.val
         fr.INIT => {
@@ -200,9 +211,8 @@ fn stmt(s: *fr.Node) {
             gets(v, s.b)
         }
         fr.SET => {
-            let v = variable(s.a)
             ex(s.b, true, false)
-            if v != null && v.id != 0 && whole(s.a, v) {
+            if let Some(v) = variable(s.a) && v.id != 0 && whole(s.a, v) {
                 now()
                 gets(v, s.b)
                 return
@@ -225,8 +235,9 @@ fn stmt(s: *fr.Node) {
             value(s.a)
             byte(event.NEVER)
         }
+        fr.NEVER => byte(event.NEVER)
         fr.RETURN => {
-            if s.a != null { value(s.a) }
+            if let Some(e) = (s as *fr.Ret).a { value(e) }
             line()
             byte(event.RETURN)
         }
@@ -235,30 +246,32 @@ fn stmt(s: *fr.Node) {
             byte(s.op - fr.BREAK + event.BREAK)
         }
         fr.IF => {
-            if s.a == null {
-                list(s.b)
+            let i = s as *fr.If
+            let Some(c) = i.a else {
+                list(i.then)
                 return
             }
-            value(s.a)
+            value(c)
             byte(event.IF)
-            part(s.b)
-            part(s.val as *fr.Node)
+            part(i.then)
+            part(i.other)
         }
         fr.LOOP | fr.UNTIL => {
+            let l = s as *fr.Loop
             byte(event.LOOP)
-            byte(u8(s.a != null))
-            if s.a != null { value(s.a) }
+            byte(u8(l.a != None))
+            if let Some(c) = l.a { value(c) }
             byte(0)
-            part(s.b)
+            part(l.body)
         }
         fr.MATCH => {
             value(s.a)
             byte(event.MATCH)
-            var a = s.b
-            while a != null {
+            var rest = (s as *fr.Match).arms
+            while let Some(a) = rest {
                 byte(1)
-                part(a.b)
-                a = a.next
+                part(a.body)
+                rest = a.next
             }
             byte(0)
         }
@@ -276,30 +289,30 @@ fn spell(n: *lex.Name) {
     let t = lex.spell(n)
     file.text(&t[0], t.len)
 }
-fn number(l: *fr.Var) {
-    var v = l
-    while v != null {
+fn number(l: Option<*fr.Var>) {
+    var rest = l
+    while let Some(v) = rest {
         v.id = 0
-        if v.name != null && (v.flags & fr.VLENT == 0 || v.lo == 1) && sy.has_owner(type_of(v)) {
+        if let Some(n) = v.name && (v.flags & fr.VLENT == 0 || v.lo == 1) && sy.has_owner(type_of(v)) {
             if count == 0 {
                 file.byte('O')
-                spell(lex.files[lex.file])
+                spell(lex.names + lex.files[lex.file])
             }
             count += 1
             v.id = count
-            spell(v.name)
+            spell(n)
         }
-        v = v.more
+        rest = v.more
     }
 }
-pub fn check(body: *fr.Node) {
+pub fn check(body: Option<*fr.St>) {
     if !sy.owners { return }
     count = 0
     number(fr.all)
-    var c = fr.closures
-    while c != null {
+    var rest = fr.closures
+    while let Some(c) = rest {
         number(c.all)
-        c = c.next
+        rest = c.next
     }
     byte(0)
     said = 0

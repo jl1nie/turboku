@@ -61,7 +61,7 @@ fn stopping() {
 }
 #[test]
 fn library() {
-    let t = |b: &str, want: u16| assert_eq!(run(&format!("use str\nuse mem\nuse arena\nuse names\nvar room: [100]u8\nvar heads: [8]*names.Name\nvar buf: [8]u8 = \"abcdefgh\"\nfn n(o: Option<u16>) -> u16 {{ match o {{ Some(x) => return x, None => return 60000 }} }}\nfn b(x: bool) -> u16 {{ if x {{ return 1 }}\n return 0 }}\nfn f() -> u16 {{ {b} }}")), want, "{b}");
+    let t = |b: &str, want: u16| assert_eq!(run(&format!("use str\nuse mem\nuse arena\nuse names\nvar room: [100]u8\nvar heads: [8]Option<*names.Name>\nvar buf: [8]u8 = \"abcdefgh\"\nfn n(o: Option<u16>) -> u16 {{ match o {{ Some(x) => return x, None => return 60000 }} }}\nfn b(x: bool) -> u16 {{ if x {{ return 1 }}\n return 0 }}\nfn f() -> u16 {{ {b} }}")), want, "{b}");
     t("return b(str.eq(\"abc\", \"abc\")) * 100 + b(str.eq(\"abc\", \"abd\")) * 10 + b(str.eq(\"ab\", \"abc\"))", 100);
     t("return b(str.starts(\"while\", \"wh\")) * 100 + b(str.starts(\"wh\", \"while\")) * 10 + b(str.starts(\"x\", \"\"))", 101);
     t("return n(str.find(\"abc\", 'c')) * 10 + str.from(\"hello\").len", 25);
@@ -72,7 +72,7 @@ fn library() {
     t("mem.fill(buf[1..3], 'z')\n return u16(buf[0]) + u16(buf[2]) + u16(buf[3])", 97 + 122 + 100);
     t("var a = arena.new(&room)\n let m = arena.mark(&a)\n var k: u16 = 0\n loop { match arena.take(&a, 30) { Some(p) => k += 1, None => break } }\n let l = arena.left(&a)\n arena.back(&a, m)\n return (k * 100 + l) * 10 + b(arena.left(&a) == 100)", 3101);
     t("var a = arena.new(&room)\n match arena.keep(&a, \"xyz\") { Some(s) => return b(str.eq(s, \"xyz\") && &s[0] == &room[0]) * 100 + arena.left(&a), None => return 0 }", 197);
-    t("var t = names.new(&heads, arena.new(&room))\n var i: u16 = 0\n for c in \"abcdefghi\" { i += 1\n match names.put(&t, buf[..1]) { Some(p) => p.value += i, None => return 1 }\n buf[0] = c }\n buf[0] = 'd'\n let p = names.find(&t, buf[..1])\n let q = names.find(&t, \"zz\")\n if p == null || q != null { return 2 }\n return p.value", 5);
+    t("var t = names.new(&heads, arena.new(&room))\n var i: u16 = 0\n for c in \"abcdefghi\" { i += 1\n match names.put(&t, buf[..1]) { Some(p) => p.value += i, None => return 1 }\n buf[0] = c }\n buf[0] = 'd'\n let p = names.find(&t, buf[..1])\n let q = names.find(&t, \"zz\")\n if q != None { return 2 }\n if let Some(n) = p { return n.value }\n return 3", 5);
     t("var t = names.new(&heads, arena.new(&room))\n match names.put(&t, \"same\") { Some(p) => p.value = 7, None => return 1 }\n match names.put(&t, \"same\") { Some(p) => return p.value + p.text.len, None => return 1 }", 11);
 }
 #[test]

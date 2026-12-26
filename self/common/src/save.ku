@@ -100,31 +100,32 @@ fn at(e: *tree.Ex, more: u16) {
 }
 fn call(e: *tree.Ex) {
     byte(u8(e.val))
-    if e.val & tree.VIA == 0 { num(e.b as u16) }
-    num(count(e.a))
-    items(e.a)
+    let c = e as *tree.Call
+    if c.val & tree.VIA == 0 { num(c.f) }
+    num(count(c.args))
+    items(c.args)
 }
-fn count(l: *tree.Ex) -> u16 {
+fn count(l: Option<*tree.Item>) -> u16 {
     var n: u16 = 0
-    var i = l
-    while i != null {
+    var rest = l
+    while let Some(i) = rest {
         n += 1
-        i = i.val as *tree.Ex
+        rest = i.next
     }
     return n
 }
-fn items(l: *tree.Ex) {
-    var i = l
-    while i != null {
+fn items(l: Option<*tree.Item>) {
+    var rest = l
+    while let Some(i) = rest {
         ex(i.a)
-        i = i.val as *tree.Ex
+        rest = i.next
     }
 }
-pub fn block(l: *tree.Ex) {
-    var s = l as *tree.St
-    while s != null {
+pub fn block(l: Option<*tree.St>) {
+    var rest = l
+    while let Some(s) = rest {
         stmt(s)
-        s = s.next
+        rest = s.next
     }
     byte(0)
 }
@@ -147,51 +148,41 @@ fn stmt(s: *tree.St) {
         tree.IF => {
             byte(4)
             ex(s.a)
-            block(s.b)
-            block(s.c)
+            let i = s as *tree.If
+            block(i.then)
+            block(i.other)
         }
-        tree.LOOP => {
-            byte(5)
-            byte(u8(s.a != null) | u8(s.d != null) << 1 | u8(s.count != null) << 2)
-            byte(s.k)
-            if s.count != null {
-                num(s.count.off)
-                word(s.n)
-            }
-            if s.a != null { ex(s.a) }
-            block(s.b)
-            block(s.c)
-            if s.d != null { ex(s.d) }
-        }
+        tree.LOOP => loop_(s as *tree.Loop)
         tree.SWITCH => {
             byte(6)
             byte(s.k)
             ex(s.a)
+            let q = s as *tree.Switch
             var n: u16 = 0
-            var a = s.b as *tree.St
-            while a != null {
+            var rest = q.arms
+            while let Some(a) = rest {
                 n += 1
-                a = a.next
+                rest = a.next
             }
             num(n)
-            a = s.b as *tree.St
-            while a != null {
-                num(count(a.a))
-                var v = a.a
-                while v != null {
-                    word(v.a.val)
-                    v = v.val as *tree.Ex
+            rest = q.arms
+            while let Some(a) = rest {
+                num(count(a.keys))
+                var key = a.keys
+                while let Some(k) = key {
+                    word(k.a.val)
+                    key = k.next
                 }
-                block(a.b)
-                a = a.next
+                block(a.body)
+                rest = a.next
             }
-            block(s.c)
+            block(q.other)
         }
         tree.RET => {
-            if s.a == null { byte(9) } else {
+            if let Some(a) = (s as *tree.Ret).a {
                 byte(10)
-                ex(s.a)
-            }
+                ex(a)
+            } else { byte(9) }
         }
         tree.CALLE => {
             byte(11)
@@ -200,36 +191,51 @@ fn stmt(s: *tree.St) {
             call(s.c)
         }
         tree.RETE => {
-            byte(12 + u8(s.b != null))
+            let more = (s as *tree.Ret).b
+            byte(12 + u8(more != None))
             ex(s.a)
-            if s.b != null { ex(s.b) }
+            if let Some(b) = more { ex(b) }
         }
         tree.WIDE => {
             byte(14)
-            byte(s.k)
-            byte(u8(s.n))
-            local(s.a)
-            local(s.b)
-            if s.k <= tree.WSUB { items(s.c) }
+            let d = s as *tree.Wide
+            byte(d.k)
+            byte(u8(d.n))
+            local(d.h as *tree.Ex)
+            local(d.l as *tree.Ex)
+            if d.k <= tree.WSUB { items(d.from) }
         }
         _ => byte(s.op)
     }
 }
+fn loop_(s: *tree.Loop) {
+    byte(5)
+    byte(u8(s.top != None) | u8(s.bottom != None) << 1 | u8(s.count != None) << 2)
+    byte(s.k)
+    if let Some(v) = s.count {
+        num(v.off)
+        word(s.n)
+    }
+    if let Some(e) = s.top { ex(e) }
+    block(s.body)
+    block(s.step)
+    if let Some(e) = s.bottom { ex(e) }
+}
 // Behind the name of a function. Variables with `reg` 1 are left out.
-pub fn function(ret: u8, vars: *tree.Var, params: *tree.Ex, body: *tree.St) {
+pub fn function(ret: u8, vars: Option<*tree.Var>, params: Option<*tree.Item>, body: Option<*tree.St>) {
     byte(ret)
     var n: u16 = 0
-    var v = vars
-    while v != null {
+    var rest = vars
+    while let Some(v) = rest {
         if v.reg == 0 {
             v.off = n
             n += 1
         }
-        v = v.next
+        rest = v.next
     }
     num(n)
-    v = vars
-    while v != null {
+    rest = vars
+    while let Some(v) = rest {
         if v.reg == 0 {
             byte(v.w | v.flags & 0x7c)
             if v.flags & tree.BLOCK != 0 { word(v.size) }
@@ -238,13 +244,13 @@ pub fn function(ret: u8, vars: *tree.Var, params: *tree.Ex, body: *tree.St) {
                 word(v.hi)
             }
         }
-        v = v.next
+        rest = v.next
     }
     num(count(params))
-    var p = params
-    while p != null {
+    var more = params
+    while let Some(p) = more {
         local(p.a)
-        p = p.val as *tree.Ex
+        more = p.next
     }
-    block(body as *tree.Ex)
+    block(body)
 }

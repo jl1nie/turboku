@@ -45,11 +45,18 @@ pub const USE: u8 = 0xd6
 pub const PUB: u8 = 0xd7
 pub const MUT: u8 = 0xd8
 pub const EXTERN: u8 = 0xd9
+// Only in front of ( with a text in it. The text comes in parts: {, tokens, } for a value,
+// with a NUM in front of the } for its shape; see lib/fmt.ku.
+pub const PRINT: u8 = 0xda
+pub const FORMAT: u8 = 0xdb
 // The file of tokens. A new line comes with the number of the next one, in a word; so does
 // LINE, where a line begins that ends no statement. NAME: its number. NUM: a word, LONG:
 // two. STR: its length, a byte, and its text.
 pub const LONG: u8 = 13
 pub const LINE: u8 = 14
+// A constant whose value is a number stands in the file as that: TYPED, a byte for the type
+// as sy has it (8: none), and a word. So the next stage never gets to know its name.
+pub const TYPED: u8 = 15
 
 // Names with a number of their own, in the order of the text in `names`.
 pub const MIN: u16 = 0
@@ -80,4 +87,22 @@ pub const COUNT: u16 = 29
 pub const FOLD: u16 = 30
 pub const ANY: u16 = 31
 pub const ALL: u16 = 32
+// For print, format and errors.
+pub const CON: u16 = 33
+pub const FMT: u16 = 34
+pub const PUTC: u16 = 35
+pub const PUTS: u16 = 36
+pub const PUTN: u16 = 37
+pub const WRITE: u16 = 38
+pub const DIGITS: u16 = 39
+pub const WIDE: u16 = 40        // long
+pub const YES: u16 = 41
+pub const SINGLE: u16 = 42      // one
+pub const FROM: u16 = 43
+pub const FILL: u16 = 44
+pub const ADD: u16 = 45
+pub const FINISH: u16 = 46      // end
+pub const ERROR: u16 = 47
+pub const ERRNO: u16 = 48
+pub const FAILED: u16 = 49
 pub const FILES: u8 = 32

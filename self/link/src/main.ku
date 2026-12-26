@@ -6,7 +6,7 @@ use mem
 use say
 
 const ORG: u16 = 0x0100
-fn bad(t: *u8) { say.bad(t) }
+fn bad(t: *u8) -> ! { say.bad(t) }
 
 // ---- files ----
 struct File { fd: u16, n: u16, k: u16, buf: [256]u8 }
@@ -78,11 +78,11 @@ fn close(f: *File, name: *u8, end: u8) {
 // which part (from 1; 255: main), and the bytes. The first one is the header and what runs
 // before main.
 const PARTS: u8 = 60
-var parts: [PARTS]*u8           // behind the names
+var parts = say.NOWHERE as **u8  // behind the names
 var place: [PARTS]u16
 var need: [PARTS]bool
 var count: u8
-var first: *u8
+var first = say.NOWHERE as *u8
 fn number(p: *u8) -> u16 { return u16(p[0]) << 8 | u16(p[1]) }
 fn length(i: u8) -> u16 { return number(parts[i]) }
 fn load(name: *u8) {
@@ -96,6 +96,7 @@ fn load(name: *u8) {
     count = room.*
     if count >= PARTS { bad("too many parts") }
     first = room + 1
+    parts = mem.keep(u16(count) * 2) as **u8
     var p = first
     for i in 0..count {
         p += u16(p.*) + 1
@@ -121,10 +122,9 @@ fn find(n: u8) -> u8 {
         p = parts[i]
         p += number(p) + u16(p[2]) * 3 + 3
     }
-    say.where = &s[0]
+    say.where = Some(&s[0])
     say.wlen = n
     bad("there is no such part: it is wanted")
-    return 0
 }
 fn needed(k: u8) {
     if need[k] { return }
@@ -138,8 +138,8 @@ fn needed(k: u8) {
 
 // ---- symbols ----
 // For each its address, and what that is: ABS, or more to do.
-var where: *u16
-var how: *u8
+var where = say.NOWHERE as *u16
+var how = say.NOWHERE as *u8
 var symbols: u16
 const ABS: u8 = 1
 const REST: u8 = 2              // behind the code
@@ -156,9 +156,8 @@ fn address(w: u16) -> u16 {
         PART => return place[a]
         _ => bad("something is mentioned that is not there")
     }
-    return 0
 }
-fn too_much() { bad("the program needs too much memory") }
+fn too_much() -> ! { bad("the program needs too much memory") }
 fn put_part(i: u8, main: u16) {
     let p = parts[i]
     let k = p[2]

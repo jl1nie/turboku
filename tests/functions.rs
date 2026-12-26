@@ -96,7 +96,7 @@ fn mistakes_with_functions() {
     t("var s = 0\n call(|x| x + s, 1)", "can only be lent");
     t("let g = |x| x + 1", "needs a place that says its type");
     refused("fn keep(g: &fn(u16) -> u16) -> fn(u16) -> u16 { return g }", "only lent here");
-    refused("var slot: fn(u16) -> u16\nfn keep(g: &fn(u16) -> u16) { slot = g }", "only lent here");
+    refused("var slot: Option<fn(u16) -> u16>\nfn keep(g: &fn(u16) -> u16) { slot = Some(g) }", "only lent here");
     refused("fn keep(g: &fn(u16) -> u16) { call(g, 1) }", "only lent here");
     t("times(3, |i| { return i })", "returns nothing");
     t("times(3, |i, j| { })", "takes 1 values");

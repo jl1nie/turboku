@@ -130,6 +130,8 @@ pub(crate) enum TEK {
     Empty,
     /// Show a text and stop.
     Panic(Box<TE>),
+    /// A text or a value written by print, or put into the buffer of format at a place in it.
+    Show(Box<TE>, Option<i64>, Vec<TE>),
 }
 #[derive(Debug, Clone)]
 pub(crate) enum TS {
@@ -156,6 +158,8 @@ pub(crate) enum TS {
     Return(Option<TE>),
     /// Take a struct apart: variables with the number of their field.
     Take(TE, Vec<(V, usize)>),
+    /// Nothing gets here: a call before it does not come back.
+    Never,
     /// A variable without a value, and the end of variables.
     Decl(V),
     End(Vec<V>),
@@ -203,6 +207,8 @@ pub(crate) struct Cx {
     closures: Vec<ir::Func>,
     funcs: usize,
     fn_ids: HashMap<String, usize>,
+    /// Functions that do not come back.
+    never: std::collections::HashSet<usize>,
     strs: Vec<Vec<u8>>,
     notes: Vec<crate::Error>,
     /// File of the item at hand, its name, and functions that only their own file may call.
@@ -319,6 +325,9 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
                     return err(f.line, "main is written fn main(), with (args: []*u8) for the arguments and -> u8 for a result if it needs them");
                 }
             }
+            if f.never {
+                cx.never.insert(cx.sigs.len());
+            }
             cx.fn_ids.insert(f.name.clone(), cx.sigs.len());
             cx.sigs.push(t)
         }
@@ -335,6 +344,9 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
             let size = cx.size(&t, *line)?;
             if cx.own(&t) && !cx.empty(&t) {
                 return err(*line, format!("a global starts as zeros, which would make a {} out of nothing; use Option<...>, which starts as None", cx.show(&t)));
+            }
+            if init.is_none() && cx.points(&t) {
+                return err(*line, cx.unset(name, &t))
             }
             cx.global_ids.insert(name.clone(), cx.globals.len());
             cx.globals.push((name.clone(), t, *mutable));
@@ -388,7 +400,7 @@ impl TE {
     }
     fn calls(&self) -> bool {
         match &self.k {
-            TEK::Call(..) | TEK::CallP(..) | TEK::Replace(..) | TEK::Do(..) | TEK::Panic(_) => true,
+            TEK::Call(..) | TEK::CallP(..) | TEK::Replace(..) | TEK::Do(..) | TEK::Panic(_) | TEK::Show(..) => true,
             TEK::Plain(a) | TEK::Half(a, _) => a.calls(),
             TEK::Empty | TEK::At(_) | TEK::Func(_) | TEK::Closure(_) | TEK::Int(_) | TEK::Local(_) | TEK::Global(_) | TEK::Str(_) => false,
             TEK::Deref(a) | TEK::Field(a, _) | TEK::Un(_, a) | TEK::Cast(a) | TEK::Addr(a) => a.calls(),
@@ -477,14 +489,14 @@ impl Cx {
                 Ty::Clo(_) => params.extend([(2, false), (2, true)]),
                 t if t.pair() => params.extend([(2, false), (2, !t.wide())]),
                 t if self.agg(t) => params.push((2, true)),
-                t => params.push((self.w(t), matches!(t, Ty::Ptr(_)))),
+                t => params.push((self.w(t), self.pointer(t))),
             }
         }
         let ret_w = if f.ret.pair() { 4 } else { self.w(&f.ret) };
         if ret_w == 0 && f.ret != Ty::Void {
             params.push((2, true))
         }
-        self.kind_of(ir::Sig { params, ret_w, ret_ptr: matches!(f.ret, Ty::Ptr(_)), env })
+        self.kind_of(ir::Sig { params, ret_w, ret_ptr: self.pointer(&f.ret), env })
     }
     fn kind_of(&mut self, s: ir::Sig) -> usize {
         let n = self.kinds.iter().position(|k| *k == s).unwrap_or_else(|| {
@@ -519,6 +531,7 @@ impl Cx {
                 let f: Vec<Ty> = self.structs[*i].fields.iter().map(|f| f.1.clone()).collect();
                 place(&f, 0, a).and_then(|r| if r.1 == 0 { err(line, format!("struct {} is empty", self.structs[*i].name)) } else { Ok(r) })
             }
+            Ty::Enum(..) if let Some(n) = self.niche(t) => Ok((if Some(n) == variant { vec![0] } else { vec![] }, 2)),
             Ty::Enum(i, a) => {
                 let (mut size, mut off) = (1, vec![]);
                 let mut bad = None;
@@ -542,6 +555,42 @@ impl Cx {
         };
         self.depth.set(d);
         r
+    }
+    /// Two variants, one with nothing in it and the other with a pointer: kept as the pointer,
+    /// or 0. The number of the one with the pointer.
+    pub(crate) fn niche(&self, t: &Ty) -> Option<usize> {
+        let Ty::Enum(i, a) = t else { return None };
+        let v = &self.enums[*i].variants;
+        let n = v.iter().position(|v| !v.1.is_empty())?;
+        (v.len() == 2 && v[1 - n].1.is_empty() && v[n].1.len() == 1 && matches!(subst(&v[n].1[0], a), Ty::Ptr(_) | Ty::Fn(_))).then_some(n)
+    }
+    /// The struct Error that every program has, unless it has its own.
+    fn error(&self) -> Option<usize> {
+        self.structs.iter().position(|s| s.name == "Error" && s.module == usize::MAX)
+    }
+    /// A function by its full name.
+    fn named(&self, n: &str, line: u32) -> Res<usize> {
+        match self.fn_ids.get(n) {
+            Some(&f) => Ok(f),
+            None => {
+                let (m, f) = n.split_once('.').unwrap();
+                err(line, format!("{m}.ku has no '{f}', which print and format need"))
+            }
+        }
+    }
+    /// Zeros would be a pointer to nowhere in it.
+    fn points(&self, t: &Ty) -> bool {
+        match t {
+            Ty::Ptr(_) | Ty::Fn(_) => true,
+            Ty::Struct(i, a) => self.structs[*i].fields.iter().any(|f| self.points(&subst(&f.1, a))),
+            Ty::Enum(i, a) => self.niche(t).is_none() && self.enums[*i].variants[0].1.iter().any(|f| self.points(&subst(f, a))),
+            Ty::Arr(_, t) => self.points(t),
+            _ => false,
+        }
+    }
+    /// It is a pointer, or none.
+    fn pointer(&self, t: &Ty) -> bool {
+        matches!(t, Ty::Ptr(_)) || self.niche(t).is_some()
     }
     /// Width of a value in registers: 1 (B), 2 (D), 3 (tag in B, the rest in X); 0 for memory only.
     fn w(&self, t: &Ty) -> u8 {
@@ -577,6 +626,13 @@ impl Cx {
             Ty::Arr(_, t) => self.empty(t),
             Ty::Slice(_) => true,
             _ => true,
+        }
+    }
+    fn unset(&self, name: &str, t: &Ty) -> String {
+        if matches!(t, Ty::Ptr(_) | Ty::Fn(_)) {
+            format!("'{name}' needs a value; if it may be missing, make it an Option<{}>", self.show(t))
+        } else {
+            format!("'{name}' holds pointers, so it needs a value; those that may be missing are an Option<*T>")
         }
     }
     /// The inside of an own struct belongs to the file that defines it.
@@ -819,6 +875,20 @@ impl Cx {
             out.push(Datum::Func(f));
             return Ok(());
         }
+        if let (Some(n), Ty::Enum(i, a)) = (self.niche(t), t) {
+            let v = &self.enums[*i].variants;
+            match &e.k {
+                EK::Name(x) if *x == v[1 - n].0 => {
+                    out.extend([Datum::Byte(0), Datum::Byte(0)]);
+                    return Ok(());
+                }
+                EK::Call(x, args) if *x == v[n].0 && args.len() == 1 => {
+                    let t = subst(&v[n].1[0], a);
+                    return self.datum(&args[0], &t, out);
+                }
+                _ => return err(e.line, format!("expected {} or {}(...)", v[1 - n].0, v[n].0)),
+            }
+        }
         if matches!(t, Ty::Fn(_)) {
             return err(e.line, format!("expected the name of a {}", self.show(t)));
         }
@@ -840,6 +910,11 @@ impl Cx {
         }
         Ok(())
     }
+}
+/// A condition: a value, or a variant to look for that takes statements.
+enum Test {
+    Is(TE),
+    Find(TE, usize, Vec<(V, usize)>),
 }
 /// Where a value that is not a register goes.
 #[derive(Debug, Clone)]
@@ -910,6 +985,9 @@ impl FnCx<'_> {
             c.vars[v].param = true
         }
         let body = c.block(&f.body)?;
+        if f.never && !returns(&body) {
+            return err(f.end_line, format!("'{}' never comes back, but its end can be reached", f.name));
+        }
         if sig.ret != Ty::Void && !returns(&body) {
             return err(f.end_line, format!("'{}' can end without returning a value", f.name));
         }
@@ -1013,7 +1091,7 @@ impl FnCx<'_> {
             let agg = if scalar || boxed || v.caught { 0 } else { self.cx.size(&ty, v.line)? };
             self.boxed.push(boxed);
             self.ivars.push(ir::Var {
-                name: v.name.clone(), w: if boxed { 2 } else if scalar { w } else { 0 }, ptr: boxed || matches!(ty, Ty::Ptr(_)), agg,
+                name: v.name.clone(), w: if boxed { 2 } else if scalar { w } else { 0 }, ptr: boxed || self.cx.pointer(&ty), agg,
                 addr_taken: !boxed && !v.caught && (v.addr_taken || !scalar), range: None, ty: self.cx.show(&ty),
             });
             self.split.push(None)
@@ -1076,7 +1154,7 @@ impl FnCx<'_> {
         }
         start.extend(self.low_block(body)?);
         let mut f = ir::Func {
-            name, params: list, vars: std::mem::take(&mut self.ivars), ret_w: rw, ret_ptr: matches!(ret, Ty::Ptr(_)), env: env.is_some(), body: start, text: None,
+            name, params: list, vars: std::mem::take(&mut self.ivars), ret_w: rw, ret_ptr: self.cx.pointer(ret), env: env.is_some(), body: start, text: None,
         };
         ir::tidy(&mut f);
         Ok(f)
@@ -1274,6 +1352,187 @@ impl FnCx<'_> {
         }
         Ok(c)
     }
+    /// The value of a pattern: an enum, or a pointer to one.
+    fn looked(&mut self, e: &Expr) -> Res<TE> {
+        let line = e.line;
+        let mut e = self.expr(e)?;
+        if let Ty::Ptr(t) = self.res(&e.ty)
+            && let Ty::Enum(..) = *t
+        {
+            e = TE { k: TEK::Deref(Box::new(e)), ty: (*t).clone(), line }
+        }
+        if !matches!(self.res(&e.ty), Ty::Enum(..)) {
+            return err(line, format!("only an enum has variants to look for, found {}", self.cx.show(&self.res(&e.ty))));
+        }
+        self.mark_place(&e);
+        Ok(e)
+    }
+    /// errno = e, or 0.
+    fn number(&mut self, e: Option<TE>, line: u32) -> TS {
+        let g = self.cx.global_ids["errno"];
+        let v = match e {
+            Some(e) if self.res(&e.ty) == Ty::U16 => e,
+            Some(e) => TE { k: TEK::Cast(Box::new(e)), ty: Ty::U16, line },
+            None => TE { k: TEK::Int(0), ty: Ty::U16, line },
+        };
+        TS::Set(TE { k: TEK::Global(g), ty: Ty::U16, line }, v)
+    }
+    /// `e?`: the value of Some or Ok; None and Err go back to the caller at once. With a text
+    /// they become an Error with it, and so do numbers without one where an Error is wanted.
+    fn pass_on(&mut self, e: &Expr, text: Option<&Vec<u8>>, line: u32) -> Res<TE> {
+        let te = |k, ty| TE { k, ty, line };
+        if self.chained {
+            return err(line, "in a chain a closure returns only at its end");
+        }
+        let x = self.looked(e)?;
+        let Ty::Enum(id, targs) = self.res(&x.ty) else { unreachable!() };
+        let (option, result) = (self.cx.enum_ids.get("Option").copied(), self.cx.enum_ids.get("Result").copied());
+        let opt = option == Some(id);
+        if !opt && result != Some(id) {
+            return err(line, format!("? is for an Option or a Result, found {}", self.cx.show(&self.res(&x.ty))));
+        }
+        let ret = self.res(&self.ret.clone());
+        // Whether the function gives an Error back.
+        let error = self.cx.error().map(|i| Ty::Struct(i, Rc::new(vec![])));
+        let fails = matches!(&ret, Ty::Enum(r, a) if Some(*r) == result && Some(self.res(&a[1])) == error);
+        if text.is_some() && !fails {
+            return err(line, format!("a text behind ? needs a function that returns a Result<..., Error>, but this one returns {}", self.cx.show(&ret)));
+        }
+        let same = match &ret {
+            Ty::Enum(r, a) => *r == id && (opt || self.unify(&a[1], &targs[1])),
+            _ => false,
+        };
+        if opt && fails && text.is_none() {
+            return err(line, "None says nothing about what is wrong; write a text behind the ?");
+        }
+        if !same && !fails {
+            return err(line, format!("? returns {}, but this function returns {}", if opt { "None".into() } else { format!("Err({})", self.cx.show(&self.res(&targs[1]))) }, self.cx.show(&ret)));
+        }
+        let (good, bad) = if opt { ("Some", "None") } else { ("Ok", "Err") };
+        let (good, bad) = (self.cx.variant(id, good, line)?, self.cx.variant(id, bad, line)?);
+        let v = self.declare(".t", targs[0].clone(), true, line);
+        let mut arms = vec![(vec![good as i64], vec![(v, 0)], vec![])];
+        let mut other = vec![];
+        // What happens when it is not there, and the value that goes back.
+        let mut first = vec![];
+        let mut what = vec![];
+        if !opt {
+            let ty = self.res(&targs[1]);
+            let plain = same && text.is_none();
+            let number = ty.int() || ty == Ty::Bool || self.is_int(&ty) || matches!(ty, Ty::Enum(..)) && self.cx.size(&ty, line)? == 1;
+            if !plain && !same && text.is_none() && !number {
+                return err(line, format!("a {} does not become an Error by itself; write a text behind the ?", self.cx.show(&ty)));
+            }
+            if plain || !same && number {
+                let w = self.declare(".t", targs[1].clone(), true, line);
+                arms.push((vec![bad as i64], vec![(w, 0)], vec![]));
+                let t = te(TEK::Local(w), targs[1].clone());
+                if plain { what.push(t) } else { first.push(self.number(Some(t), line)) }
+            } else if !same {
+                first.push(self.number(None, line))
+            }
+        } else if fails {
+            first.push(self.number(None, line))
+        }
+        if fails && what.is_empty() {
+            let t = self.expr(&Expr { k: EK::Str(text.cloned().unwrap_or_else(|| b"error".to_vec())), line })?;
+            what.push(te(TEK::Make(None, vec![t]), error.unwrap()))
+        }
+        let n = if what.is_empty() { bad } else { self.cx.variant(result.unwrap(), "Err", line)? };
+        first.push(TS::Return(Some(te(TEK::Make(Some(n), what), ret))));
+        let full = arms.len() == 2;
+        if full { arms[1].2 = first } else { other = first }
+        Ok(te(TEK::Do(vec![TS::MatchE(x, arms, other, full)], Box::new(te(TEK::Local(v), targs[0].clone()))), targs[0].clone()))
+    }
+    /// The condition of an if or a while; what it names is declared.
+    fn test(&mut self, e: &Expr) -> Res<Test> {
+        if let EK::Let(p, v) = &e.k {
+            let x = self.looked(v)?;
+            if self.cx.niche(&self.res(&x.ty)).is_none() {
+                let (k, binds) = self.pattern(p, &x, true)?;
+                return Ok(Test::Find(x, k, binds));
+            }
+            return Ok(Test::Is(self.found(p, x, e.line)?));
+        }
+        self.tests(e).map(Test::Is)
+    }
+    fn tests(&mut self, e: &Expr) -> Res<TE> {
+        fn any(e: &Expr) -> bool {
+            matches!(e.k, EK::Let(..)) || matches!(&e.k, EK::Bin(BinOp::LAnd, a, b) if any(a) || any(b))
+        }
+        match &e.k {
+            EK::Bin(BinOp::LAnd, a, b) if any(e) => {
+                let (a, b) = (self.tests(a)?, self.tests(b)?);
+                Ok(TE { k: TEK::Bin(BinOp::LAnd, Box::new(a), Box::new(b)), ty: Ty::Bool, line: e.line })
+            }
+            EK::Let(p, v) => {
+                let x = self.looked(v)?;
+                self.found(p, x, e.line)
+            }
+            _ => self.cond(e),
+        }
+    }
+    /// Whether the variant is there, as a value; then its names have their values.
+    fn found(&mut self, p: &Expr, x: TE, line: u32) -> Res<TE> {
+        let te = |k, ty| TE { k, ty, line };
+        let some = self.cx.niche(&self.res(&x.ty));
+        let (k, binds) = self.pattern(p, &x, true)?;
+        if let Some(n) = some {
+            // The pointer may be 0 in the variable, as long as nothing asks for it.
+            let rel = if k == n { BinOp::Ne } else { BinOp::Eq };
+            let zero = |t: Ty| Box::new(te(TEK::Int(0), t));
+            let [(v, _)] = binds[..] else {
+                return Ok(te(TEK::Bin(rel, Box::new(te(TEK::Cast(Box::new(x)), Ty::U16)), zero(Ty::U16)), Ty::Bool));
+            };
+            let t = self.vars[v].ty.clone();
+            let me = te(TEK::Local(v), t.clone());
+            let set = TS::Init(me.clone(), te(TEK::Cast(Box::new(x)), t.clone()));
+            return Ok(te(TEK::Do(vec![set], Box::new(te(TEK::Bin(rel, Box::new(me), zero(t)), Ty::Bool))), Ty::Bool));
+        }
+        if self.cx.own(&self.res(&x.ty)) {
+            return err(line, "a value with an owner is not taken in front of or behind &&; use an if of its own");
+        }
+        let mut first = Vec::new();
+        let ok = self.fresh_var(te(TEK::Int(0), Ty::Bool), Ty::Bool, line, &mut first);
+        first.push(TS::MatchE(x, vec![(vec![k as i64], binds, vec![TS::Set(ok.clone(), te(TEK::Int(1), Ty::Bool))])], vec![], false));
+        Ok(te(TEK::Do(first, Box::new(ok)), Ty::Bool))
+    }
+    /// The number of the variant, and the variables that take its values.
+    fn pattern(&mut self, k: &Expr, e: &TE, mutable: bool) -> Res<(usize, Vec<(V, usize)>)> {
+        let Ty::Enum(id, targs) = self.res(&e.ty) else { unreachable!() };
+        // Variant, Variant(names) or Enum.Variant
+        let (n, args): (&str, &[Expr]) = match &k.k {
+            EK::Name(n) => (n, &[]),
+            EK::Call(n, a) | EK::Variant(_, n, a) => (n, a),
+            EK::Field(_, n) => (n, &[]),
+            _ => return err(k.line, format!("expected a variant of {}", self.cx.enums[id].name)),
+        };
+        if let EK::Variant(en, ..) = &k.k
+            && *en != self.cx.enums[id].name
+        {
+            return err(k.line, format!("expected a variant of {}", self.cx.enums[id].name));
+        }
+        if let EK::Field(b, _) = &k.k
+            && !matches!(&b.k, EK::Name(en) if *en == self.cx.enums[id].name)
+        {
+            return err(k.line, format!("expected a variant of {}", self.cx.enums[id].name));
+        }
+        let t = self.cx.variant(id, n, k.line)?;
+        let mut binds = Vec::new();
+        if !args.is_empty() {
+            let f: Vec<Ty> = self.cx.enums[id].variants[t].1.iter().map(|x| subst(x, &targs)).collect();
+            if f.len() != args.len() {
+                return err(k.line, format!("'{n}' carries {} values, not {}", f.len(), args.len()));
+            }
+            for (at, (a, t)) in args.iter().zip(f).enumerate() {
+                let EK::Name(x) = &a.k else { return err(a.line, "expected a name for the value") };
+                if x != "_" {
+                    binds.push((self.declare(x, t, mutable, a.line), at))
+                }
+            }
+        }
+        Ok((t, binds))
+    }
     pub(crate) fn stmt(&mut self, s: &Stmt, out: &mut Vec<TS>) -> Res<()> {
         let line = s.line;
         match &s.k {
@@ -1292,6 +1551,7 @@ impl FnCx<'_> {
                         Some(self.fit(e, &t)?)
                     }
                     None if !*mutable => return err(line, "let needs a value"),
+                    None if self.cx.points(&t) => return err(line, self.cx.unset(name, &t)),
                     None => None,
                 };
                 let v = self.declare(name, t.clone(), *mutable, line);
@@ -1303,7 +1563,7 @@ impl FnCx<'_> {
             SK::Take { mutable, name, parts, init } => {
                 let e = self.expr(init)?;
                 let Ty::Struct(id, targs) = self.res(&e.ty) else {
-                    return err(line, format!("only a struct or a tuple is taken apart like this, found {}; use match for an enum", self.cx.show(&self.res(&e.ty))));
+                    return err(line, format!("only a struct or a tuple is taken apart like this, found {}; with an enum write an else {{ ... }} behind it, or use match", self.cx.show(&self.res(&e.ty))));
                 };
                 self.cx.inside(id, line, "take one apart")?;
                 let d = &self.cx.structs[id];
@@ -1322,6 +1582,15 @@ impl FnCx<'_> {
                 }
                 out.push(TS::Take(e, binds))
             }
+            SK::LetElse { mutable, pat, init, other } => {
+                let e = self.looked(init)?;
+                let other = self.block(other)?;
+                if !leaves(&other) {
+                    return err(line, "the block after else must leave: return, break, continue, or a call that never comes back");
+                }
+                let (k, binds) = self.pattern(pat, &e, *mutable)?;
+                out.push(TS::MatchE(e, vec![(vec![k as i64], binds, vec![])], other, false))
+            }
             SK::Assign(l, op, r) => {
                 let l = self.expr(l)?;
                 self.writable(&l)?;
@@ -1338,18 +1607,37 @@ impl FnCx<'_> {
                 if !matches!(x.k, TEK::Call(..) | TEK::CallP(..) | TEK::Replace(..) | TEK::Do(..) | TEK::Panic(_)) {
                     return err(line, "this expression has no effect");
                 }
-                out.push(TS::Expr(x))
+                let never = matches!(x.k, TEK::Call(f, _) if self.cx.never.contains(&f));
+                out.push(TS::Expr(x));
+                if never {
+                    out.push(TS::Never)
+                }
             }
             SK::If(c, t, e) => {
-                let c = self.cond(c)?;
-                let t = self.block(t)?;
-                let e = self.block(e)?;
-                out.push(TS::If(c, t, e))
+                self.scope.push(vec![]);
+                let s = match self.test(c)? {
+                    Test::Is(c) => {
+                        let mut t = self.block(t)?;
+                        self.end_scope(&mut t);
+                        TS::If(c, t, self.block(e)?)
+                    }
+                    Test::Find(x, k, binds) => {
+                        let mut t = self.block(t)?;
+                        self.end_scope(&mut t);
+                        TS::MatchE(x, vec![(vec![k as i64], binds, t)], self.block(e)?, false)
+                    }
+                };
+                out.push(s)
             }
             SK::While(c, b) => {
-                let c = self.cond(c)?;
-                let b = self.loop_block(b)?;
-                out.push(TS::While(c, b))
+                self.scope.push(vec![]);
+                let c = self.test(c)?;
+                let mut b = self.loop_block(b)?;
+                self.end_scope(&mut b);
+                out.push(match c {
+                    Test::Is(c) => TS::While(c, b),
+                    Test::Find(x, k, binds) => TS::Loop(vec![TS::MatchE(x, vec![(vec![k as i64], binds, b)], vec![TS::Break], false)]),
+                })
             }
             SK::Loop(b) => {
                 let b = self.loop_block(b)?;
@@ -1483,46 +1771,16 @@ impl FnCx<'_> {
             self.scope.push(vec![]);
             let mut binds = Vec::new();
             for k in keys {
-                // Variant, Variant(names) or Enum.Variant
-                let (n, args): (&str, &[Expr]) = match &k.k {
-                    EK::Name(n) => (n, &[]),
-                    EK::Call(n, a) | EK::Variant(_, n, a) => (n, a),
-                    EK::Field(_, n) => (n, &[]),
-                    _ => return err(k.line, format!("expected a variant of {}", self.cx.enums[id].name)),
-                };
-                if let EK::Variant(en, ..) = &k.k
-                    && *en != self.cx.enums[id].name
-                {
-                    return err(k.line, format!("expected a variant of {}", self.cx.enums[id].name));
-                }
-                if let EK::Field(b, _) = &k.k
-                    && !matches!(&b.k, EK::Name(en) if *en == self.cx.enums[id].name)
-                {
-                    return err(k.line, format!("expected a variant of {}", self.cx.enums[id].name));
-                }
-                let t = self.cx.variant(id, n, k.line)?;
+                let (t, found) = self.pattern(k, &e, true)?;
                 if seen.contains(&t) {
-                    return err(k.line, format!("'{n}' is matched twice"));
+                    return err(k.line, format!("'{}' is matched twice", self.cx.enums[id].variants[t].0));
+                }
+                if keys.len() > 1 && !found.is_empty() {
+                    return err(k.line, "alternatives with '|' cannot name values");
                 }
                 seen.push(t);
                 tags.push(t as i64);
-                if !args.is_empty() {
-                    let Ty::Enum(_, targs) = self.res(&e.ty) else { unreachable!() };
-                    let f: Vec<Ty> = self.cx.enums[id].variants[t].1.iter().map(|x| subst(x, &targs)).collect();
-                    if f.len() != args.len() {
-                        return err(k.line, format!("'{n}' carries {} values, not {}", f.len(), args.len()));
-                    }
-                    if keys.len() > 1 {
-                        return err(k.line, "alternatives with '|' cannot name values");
-                    }
-                    for (at, (a, t)) in args.iter().zip(f).enumerate() {
-                        let EK::Name(x) = &a.k else { return err(a.line, "expected a name for the value") };
-                        if x != "_" {
-                            let var = self.declare(x, t, true, a.line);
-                            binds.push((var, at))
-                        }
-                    }
-                }
+                binds.extend(found)
             }
             let mut b = self.block(b)?;
             self.end_scope(&mut b);
@@ -1581,10 +1839,9 @@ impl FnCx<'_> {
                 te(TEK::Int(*v), t)
             }
             EK::Bool(b) => te(TEK::Int(*b as i64), Ty::Bool),
-            EK::Null => {
-                let t = self.fresh(Slot::Any);
-                te(TEK::Int(0), Ty::Ptr(Rc::new(t)))
-            }
+            EK::Print(b, v) => return self.print(b.as_deref(), v, line),
+            EK::Try(a, text) => return self.pass_on(a, text.as_ref(), line),
+            EK::Let(..) => err(line, "let ... = ... stands in the condition of an if or a while, alone or joined with &&"),
             EK::Str(s) => {
                 let i = match self.cx.strs.iter().position(|x| x == s) {
                     Some(i) => i,
@@ -1807,9 +2064,16 @@ impl FnCx<'_> {
                 let from = self.res(&a.ty);
                 let width = |t: &Ty| if t.wide() { 2 } else { self.cx.w(t) };
                 let fw = if matches!(from, Ty::Var(_)) { 2 } else { width(&from) };
-                let plain = |t: &Ty, w: u8| !matches!(t, Ty::Struct(..)) && (!matches!(t, Ty::Enum(..)) || w == 1);
-                if !matches!(width(&t), 1 | 2) || !matches!(fw, 1 | 2) || !plain(&from, fw) || matches!(t, Ty::Enum(..) | Ty::Struct(..)) && t != from {
+                let some = |t: &Ty| self.cx.niche(t).is_some();
+                let plain = |t: &Ty, w: u8| !matches!(t, Ty::Struct(..)) && (!matches!(t, Ty::Enum(..)) || w == 1 || some(t));
+                if !matches!(width(&t), 1 | 2) || !matches!(fw, 1 | 2) || !plain(&from, fw) || matches!(t, Ty::Enum(..) | Ty::Struct(..)) && t != from && !some(&t) {
                     return err(line, "only integers, bool, pointers and enums without values convert with 'as'");
+                }
+                if some(&from) && matches!(t, Ty::Ptr(_) | Ty::Fn(_)) {
+                    return err(line, "it may be None; look with if let Some(p) = ..., or match");
+                }
+                if matches!(t, Ty::Ptr(_) | Ty::Fn(_)) && matches!(a.k, TEK::Int(0)) {
+                    return err(line, "nothing is at address 0; what may be missing is an Option<*T>");
                 }
                 if let Ty::Var(v) = from
                     && matches!(self.slots[v], Slot::Any)
@@ -1819,7 +2083,8 @@ impl FnCx<'_> {
                 if t == Ty::Bool && from != Ty::Bool {
                     return err(line, "to get a bool, compare: x != 0");
                 }
-                if matches!(t, Ty::Ptr(_) | Ty::Fn(_)) && self.is_int(&from) || matches!(from, Ty::Ptr(_) | Ty::Fn(_)) && t.int() {
+                let far = |t: &Ty| matches!(t, Ty::Ptr(_) | Ty::Fn(_)) || self.cx.niche(t).is_some();
+                if far(&t) && self.is_int(&from) || far(&from) && t.int() {
                     // Addresses are 16 bits.
                     let int = if t.int() { &t } else { &from };
                     if !matches!(int, Ty::U16 | Ty::Var(_)) {
@@ -2139,6 +2404,96 @@ impl FnCx<'_> {
         self.end_scope(out);
         Ok(())
     }
+    /// print and format: a call for each text and each value.
+    fn print(&mut self, buf: Option<&Expr>, parts: &[(Expr, Option<i64>)], line: u32) -> Res<TE> {
+        let te = |k, ty| TE { k, ty, line };
+        let mut b = Vec::new();
+        let to = match buf {
+            None => vec![],
+            Some(e) => {
+                let bytes = Ty::Slice(Rc::new(Ty::U8));
+                let e = self.expr(e)?;
+                let e = self.fit(e, &bytes)?;
+                vec![self.fresh_var(e, bytes, line, &mut b), self.fresh_var(te(TEK::Int(0), Ty::U16), Ty::U16, line, &mut b)]
+            }
+        };
+        for (x, how) in parts {
+            let line = x.line;
+            let x = self.expr(x)?;
+            let x = TE { k: TEK::Show(Box::new(x), *how, to.clone()), ty: if to.is_empty() { Ty::Void } else { Ty::U16 }, line };
+            b.push(match to.get(1) {
+                Some(at) => TS::Set(at.clone(), x),
+                None => TS::Expr(x),
+            })
+        }
+        if to.is_empty() {
+            return Ok(te(TEK::Do(b, Box::new(te(TEK::Int(0), Ty::U8))), Ty::Void));
+        }
+        let end = self.cx.named("fmt.end", line)?;
+        let r = self.cx.sigs[end].ret.clone();
+        Ok(te(TEK::Do(b, Box::new(te(TEK::Call(end, to), r.clone()))), r))
+    }
+    /// The call that writes a value, now that its type is known.
+    fn shown(&self, x: &TE, how: Option<i64>, to: &[TE]) -> Res<TE> {
+        let line = x.line;
+        let ty = self.res(&x.ty);
+        let call = |n: &str, args: Vec<TE>| -> Res<TE> {
+            let f = self.cx.named(n, line)?;
+            Ok(TE { k: TEK::Call(f, args), ty: self.cx.sigs[f].ret.clone(), line })
+        };
+        let word = |v: i64| TE { k: TEK::Int(v), ty: Ty::U16, line };
+        let bytes = matches!(&ty, Ty::Slice(t) if self.res(t) == Ty::U8);
+        let text = matches!(&ty, Ty::Ptr(t) if self.res(t) == Ty::U8);
+        let h = how.unwrap_or(0);
+        let (mark, wide) = (h >> 8, h & 255);
+        let int = self.is_int(&ty);
+        if !int && (mark & !2) != 0 {
+            return err(line, format!("x and c are for integers, found {}", self.cx.show(&ty)));
+        }
+        if let TEK::Str(n) = x.k {
+            let s = &self.cx.strs[n];
+            if how.is_none() && to.is_empty() && !s.contains(&0) {
+                return call("con.puts", vec![x.clone()]);
+            }
+            let s = TE { k: TEK::Slice(Box::new(x.clone()), Box::new(word(s.len() as i64))), ty: Ty::Slice(Rc::new(Ty::U8)), line };
+            return self.shown(&s, how, to);
+        }
+        let fill = |s: TE| if wide == 0 { Ok(s) } else { call("fmt.fill", vec![s, word(wide)]) };
+        let s = if int {
+            let long = ty.wide();
+            let short = |x: &TE, t: Ty| if self.res(&x.ty) == t { x.clone() } else { TE { k: TEK::Cast(Box::new(x.clone())), ty: t, line } };
+            if mark & 8 != 0 {
+                let c = short(x, Ty::U8);
+                if to.is_empty() && wide == 0 {
+                    return call("con.putc", vec![c]);
+                }
+                fill(call("fmt.one", vec![c])?)?
+            } else if to.is_empty() && h == 0 && !long && !ty.signed() {
+                return call("con.putn", vec![short(x, Ty::U16)]);
+            } else {
+                let h = word(h | if ty.signed() && mark & 1 == 0 { 4 << 8 } else { 0 });
+                if long {
+                    call("fmt.long", vec![short(x, Ty::U32), h])?
+                } else {
+                    // In hex a negative byte has two digits.
+                    let x = if ty == Ty::I8 && mark & 1 != 0 { short(x, Ty::U8) } else { x.clone() };
+                    call("fmt.digits", vec![short(&x, Ty::U16), h])?
+                }
+            }
+        } else if ty == Ty::Bool {
+            fill(call("fmt.yes", vec![x.clone()])?)?
+        } else if bytes {
+            fill(x.clone())?
+        } else if text {
+            if to.is_empty() && wide == 0 {
+                return call("con.puts", vec![x.clone()]);
+            }
+            fill(call("fmt.from", vec![x.clone()])?)?
+        } else {
+            return err(line, format!("a {} cannot be written in a text; integers, bool and texts can", self.cx.show(&ty)));
+        };
+        if to.is_empty() { call("con.write", vec![s]) } else { call("fmt.add", vec![to[0].clone(), to[1].clone(), s]) }
+    }
     /// Functions that need no 'use'. A function of the program with the same name comes first.
     fn builtin(&mut self, n: &str, args: &[Expr], line: u32) -> Res<Option<TE>> {
         let te = |k, ty| TE { k, ty, line };
@@ -2315,7 +2670,13 @@ impl FnCx<'_> {
             return err(line, format!("{} has {} fields, not {}", self.cx.structs[id].name, f.len(), args.len()));
         }
         let v = self.values(args, &f, &targs)?;
-        Ok(TE { k: TEK::Make(None, v), ty: Ty::Struct(id, Rc::new(targs)), line })
+        let made = TE { k: TEK::Make(None, v), ty: Ty::Struct(id, Rc::new(targs)), line };
+        if Some(id) == self.cx.error() {
+            // A new one has no number.
+            let ty = made.ty.clone();
+            return Ok(TE { k: TEK::Do(vec![self.number(None, line)], Box::new(made)), ty, line });
+        }
+        Ok(made)
     }
     fn values(&mut self, args: &[Expr], f: &[Ty], targs: &[Ty]) -> Res<Vec<TE>> {
         let mut v = Vec::new();
@@ -2392,7 +2753,7 @@ impl FnCx<'_> {
                     self.need_int(&b)?;
                 } else if let Ty::Slice(_) = ta {
                     return err(line, "slices are not compared with ==; 'use str' and str.eq(a, b) looks at the bytes");
-                } else if self.agg(&ta) && !ta.wide() || matches!(ta, Ty::Struct(..)) || ta == Ty::Void || matches!(ta, Ty::Enum(..)) && self.cx.w(&ta) != 1 {
+                } else if self.agg(&ta) && !ta.wide() || matches!(ta, Ty::Struct(..)) || ta == Ty::Void || matches!(ta, Ty::Enum(..)) && self.cx.w(&ta) != 1 && self.cx.niche(&ta).is_none() {
                     return err(line, format!("{} cannot be compared; use match or compare the parts", self.cx.show(&ta)));
                 }
                 if cmp && matches!(ta, Ty::Bool | Ty::Enum(..) | Ty::Fn(_)) && !matches!(op, Eq | Ne) {
@@ -2536,6 +2897,10 @@ impl FnCx<'_> {
                     let v = self.val(v)?;
                     self.pre.push(S::Expr(v))
                 }
+            }
+            TS::Expr(TE { k: TEK::Show(x, how, to), .. }) => {
+                let e = self.shown(x, *how, to)?;
+                self.low(&TS::Expr(e))?
             }
             TS::Expr(TE { k: TEK::Panic(t), .. }) => {
                 let x = self.val(t)?;
@@ -2688,6 +3053,30 @@ impl FnCx<'_> {
                 let mut at = None;
                 let tag = match self.cx.w(&ty) {
                     1 => self.val(e)?,
+                    2 if let Some(n) = self.cx.niche(&ty) => {
+                        // A pointer, or 0.
+                        let mut v = self.val(e)?;
+                        if !matches!(v.k, K::Local(_) | K::Int(_)) {
+                            let t = self.temp(2, true);
+                            self.pre.push(S::Set(t, v));
+                            v = Ex::local(2, t)
+                        }
+                        let (mut some, mut none) = (None, None);
+                        for (k, binds, b) in arms {
+                            let start = self.pre.len();
+                            for (x, _) in binds {
+                                self.pre.push(self.put(*x, v.clone()))
+                            }
+                            let mut body = self.pre.split_off(start);
+                            body.extend(self.low_block(b)?);
+                            for k in k {
+                                *(if *k as usize == n { &mut some } else { &mut none }) = Some(body.clone())
+                            }
+                        }
+                        let o = self.low_block(o)?;
+                        self.pre.push(S::If(Ex::cmp(Rel::Ne, v, Ex::int(2, 0)), some.unwrap_or(o.clone()), none.unwrap_or(o)));
+                        return Ok(());
+                    }
                     2 => {
                         let v = self.val(e)?;
                         let v = if matches!(v.k, K::Local(_) | K::Int(_)) {
@@ -2779,7 +3168,7 @@ impl FnCx<'_> {
                     self.none(a, &t, l)?
                 }
             }
-            TS::End(_) => (),
+            TS::End(_) | TS::Never => (),
             TS::Break => self.pre.push(S::Break),
             TS::Continue => self.pre.push(S::Continue),
             TS::Return(None) => self.pre.push(S::Ret(None)),
@@ -2830,6 +3219,7 @@ impl FnCx<'_> {
     fn none(&mut self, a: Ex, t: &Ty, line: u32) -> Res<()> {
         match t {
             Ty::List(n, _) => self.pre.push(S::Store(a, Ex::int(if *n < 256 { 1 } else { 2 }, 0))),
+            Ty::Enum(..) if self.cx.niche(t).is_some() => self.pre.push(S::Store(a, Ex::int(2, 0))),
             Ty::Struct(i, args) => {
                 let off = self.cx.layout(t, None, line)?.0;
                 for (n, o) in off.into_iter().enumerate() {
@@ -3470,6 +3860,10 @@ impl FnCx<'_> {
             TEK::Int(v) => Ex::int(w, *v as i32),
             TEK::Func(f) => Ex::new(2, K::Addr(Base::Func(*f), 0)),
             TEK::Closure(n) => Ex::new(2, K::Addr(Base::Func(self.first + n), 0)),
+            TEK::Show(x, how, to) => {
+                let e = self.shown(x, *how, to)?;
+                return self.val(&e);
+            }
             TEK::Plain(_) | TEK::At(_) => unreachable!(),
             TEK::Do(b, v) => {
                 b.iter().try_for_each(|s| self.low(s))?;
@@ -3505,7 +3899,7 @@ impl FnCx<'_> {
             }
             TEK::Replace(p, v) => {
                 let v = self.val(v)?;
-                let (n, old) = (self.temp(w, false), self.temp(w, matches!(ty, Ty::Ptr(_))));
+                let (n, old) = (self.temp(w, false), self.temp(w, self.cx.pointer(&ty)));
                 self.pre.push(S::Set(n, v));
                 if let TEK::Local(x) = p.k
                     && self.loose_var(x)
@@ -3522,6 +3916,9 @@ impl FnCx<'_> {
             TEK::Make(Some(t), args) if w != 0 => {
                 if w == 1 {
                     return Ok(Ex::int(1, *t as i32));
+                }
+                if self.cx.niche(&ty).is_some() {
+                    return if let Some(a) = args.first() { self.val(a) } else { Ok(Ex::int(2, 0)) };
                 }
                 let tag = Ex::int(2, (*t as i32) << 8);
                 match args.first() {
@@ -3647,11 +4044,21 @@ fn contains_var(t: &Ty) -> bool {
 }
 fn returns(b: &[TS]) -> bool {
     b.iter().any(|s| match s {
-        TS::Return(_) | TS::Expr(TE { k: TEK::Panic(_), .. }) => true,
+        TS::Return(_) | TS::Never | TS::Expr(TE { k: TEK::Panic(_), .. }) => true,
         TS::If(_, t, e) => returns(t) && returns(e),
         TS::Loop(b) | TS::Steps(None, _, b, _) => !breaks(b),
         TS::Match(_, a, o, full) => a.iter().all(|x| returns(&x.1)) && (*full || returns(o)),
         TS::MatchE(_, a, o, full) => a.iter().all(|x| returns(&x.2)) && (*full || returns(o)),
+        _ => false,
+    })
+}
+/// Control does not get past the end of these.
+fn leaves(b: &[TS]) -> bool {
+    returns(b) || b.iter().any(|s| match s {
+        TS::Break | TS::Continue => true,
+        TS::If(_, t, e) => leaves(t) && leaves(e),
+        TS::Match(_, a, o, full) => a.iter().all(|x| leaves(&x.1)) && (*full || leaves(o)),
+        TS::MatchE(_, a, o, full) => a.iter().all(|x| leaves(&x.2)) && (*full || leaves(o)),
         _ => false,
     })
 }

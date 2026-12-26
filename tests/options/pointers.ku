@@ -1,0 +1,15 @@
+use con
+fn f(n: Option<*u8>, t: u8, k: u8) -> u8 { if n == None { return t } return k }
+fn g(t: u8, n: Option<*u8>) -> Option<*u8> { if t == 1 { return None } return n }
+fn main() {
+    var c: u8 = 3
+    con.putn(u16(f(None, 5, 6)))
+    con.putn(u16(f(Some(&c), 5, 6)))
+    if let Some(p) = g(2, Some(&c)) { con.putn(u16(p.*)) }
+    if g(1, Some(&c)) == None { con.putc('n') }
+    var o: [3]Option<*u8>
+    o[1] = Some(&c)
+    for i in 0..3 { if let Some(p) = o[i] { con.putn(i) } else { con.putc('-') } }
+    match o[1] { None => con.putc('N'), Some(p) => con.putn(u16(p.*) + 1) }
+    match o[2] { Some(p) => con.putn(u16(p.*) + 1), _ => con.putc('N') }
+}

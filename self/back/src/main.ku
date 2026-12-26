@@ -46,7 +46,7 @@ fn main(args: []*u8) -> u8 {
             out.finish(sym)
             continue
         }
-        say.where = name
+        say.where = Some(name)
         say.wlen = u8(load.size)
         match k {
             'G' => obj.space(sym, load.word())
@@ -67,7 +67,7 @@ fn main(args: []*u8) -> u8 {
             }
             _ => say.bad("the file between the stages is damaged")
         }
-        say.where = null
+        say.where = None
         mem.high = m
         mem.low = l
         mem.code = mem.keep(0)

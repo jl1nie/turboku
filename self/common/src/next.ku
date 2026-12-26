@@ -5,8 +5,8 @@ use say
 // Whether argument k is where that begins.
 pub fn at(args: []*u8, k: u16) -> bool { return k < args.len && args[k][0] == '-' && args[k][1] == '-' && args[k][2] == 0 }
 var none: [1]u16                // the environment
-pub fn go(args: []*u8, k: u16) {
+pub fn go(args: []*u8, k: u16) -> ! {
     os.sys(23, args[k + 1] as u16, (&args[k + 1]) as u16, (&none) as u16)
-    say.where = null
+    say.where = None
     say.bad("cannot start the next stage")
 }
