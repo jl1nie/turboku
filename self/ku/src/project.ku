@@ -1,0 +1,128 @@
+// The settings of a project, ku.toml:
+//
+//     name = "hello"
+//     target = "fuzix"
+//     [deps]
+//     ring = "../ring"
+//
+// Those of the projects that it needs are read too.
+use con
+use os
+use paths
+
+const MOST: u8 = 12
+// The folder of the project first, then those of what it needs, each once, and the names
+// that they are needed under.
+var folders: [MOST]Option<*u8>
+var names: [MOST]Option<*u8>
+pub var count: u8
+pub var name: *u8 = ""
+var file: [1024]u8
+var size: u16
+var at: u16
+var line: u16
+var here: *u8 = ""              // the folder at hand
+fn bad(t: *u8) -> ! {
+    let p = paths.join(here, "ku.toml")
+    con.puts(p)
+    if line != 0 {
+        con.putc(':')
+        con.putn(line)
+    }
+    con.puts(": ")
+    con.puts(t)
+    con.putc('\n')
+    os.exit(1)
+}
+fn read(folder: *u8) {
+    here = folder
+    line = 0
+    let Ok(f) = os.sys(1, paths.join(folder, "ku.toml") as u16, 0, 0) else { bad("this file is not there") }
+    size = 0
+    while let Ok(n) = os.sys(7, f, (&file[size]) as u16, file.len - size) {
+        if n == 0 { break }
+        size += n
+        if size == file.len { bad("this file is too long") }
+    }
+    os.sys(2, f, 0, 0)
+    at = 0
+    line = 1
+}
+fn peek() -> u8 {
+    if at == size { return '\n' }
+    return file[at]
+}
+fn blanks() { while peek() == ' ' || peek() == '\t' || peek() == '\r' { at += 1 } }
+fn letter(c: u8) -> bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '-' }
+fn word() -> *u8 {
+    let from = at
+    while letter(peek()) { at += 1 }
+    return paths.keep(file[from..at])
+}
+fn value() -> *u8 {
+    blanks()
+    if peek() != '=' { bad("expected name = \"text\"") }
+    at += 1
+    blanks()
+    if peek() != '"' { bad("the value goes in \" \"") }
+    at += 1
+    let from = at
+    while peek() != '"' {
+        if peek() == '\n' { bad("the value goes in \" \"") }
+        at += 1
+    }
+    at += 1
+    return paths.keep(file[from..at - 1])
+}
+pub fn folder(i: u8) -> *u8 {
+    let Some(f) = folders[i] else { return "" }
+    return f
+}
+fn add(where: *u8, called: *u8) {
+    for i in 0..count { if paths.same(folder(i), where) { return } }
+    if count == MOST { bad("too many projects") }
+    folders[count] = Some(where)
+    names[count] = Some(called)
+    count += 1
+}
+// Reads one of these files and gives its name.
+fn settings() -> *u8 {
+    var called: *u8 = ""
+    var target: *u8 = "multicomp"
+    var deps = false
+    loop {
+        blanks()
+        if peek() == '[' {
+            at += 1
+            if !paths.same(word(), "deps") || peek() != ']' { bad("only [deps] is known here") }
+            at += 1
+            deps = true
+        } else if letter(peek()) {
+            let k = word()
+            let v = value()
+            if deps { add(paths.join(here, v), k) } else if paths.same(k, "name") { called = v } else if paths.same(k, "target") { target = v } else { bad("there are name, target and [deps]") }
+        }
+        blanks()
+        if peek() == '#' { while peek() != '\n' { at += 1 } }
+        if peek() != '\n' { bad("expected the end of the line") }
+        if at == size { break }
+        at += 1
+        line += 1
+    }
+    line = 0
+    if called[0] == 0 { bad("the name is missing") }
+    if !paths.same(target, "fuzix") { bad("this is not for the target fuzix") }
+    return called
+}
+// Without a project: one folder.
+pub fn single(where: *u8) { add(where, "") }
+pub fn open(first: *u8) {
+    add(first, "")
+    var i: u8 = 0
+    while i < count {
+        read(folder(i))
+        let called = settings()
+        if i == 0 { name = called } else if let Some(n) = names[i] && !paths.same(called, n) { bad(paths.two("this project is needed under another name, ", n)) }
+        i += 1
+    }
+}

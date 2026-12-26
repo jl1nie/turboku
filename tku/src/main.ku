@@ -12,6 +12,8 @@ use view
 use box
 use menu
 use build
+use files
+use pages
 
 var word: [40]u8                // that was looked for
 var other: [40]u8               // what takes its place
@@ -232,7 +234,7 @@ fn write_block() {
     var file: [64]u8
     file[0] = 0
     if box.line("Write block to file", &file) {
-        match text.write(file[..length(&file)], text.marks[text.FROM], text.marks[text.TO]) {
+        match pages.write(file[..length(&file)], text.marks[text.FROM], text.marks[text.TO]) {
             Ok(_) => {}
             Err(e) => box.say(str.from(e.text))
         }
@@ -242,7 +244,7 @@ fn write_block() {
 // ---- files ----
 fn save() -> bool {
     if view.name[0] == 0 { return save_as() }
-    match text.write(name(), 0, text.len) {
+    match pages.save(name()) {
         Ok(_) => {
             text.changed = false
             return true
@@ -269,7 +271,7 @@ fn may_go() -> bool {
     return c == 'N' || c == 'Y' && save()
 }
 fn open(file: []u8) -> bool {
-    match text.load(file) {
+    match pages.load(file) {
         Ok(_) => {
             for i in 0..64 { view.name[i] = 0 }
             for i in 0..min(file.len, 63) { view.name[i] = file[i] }
@@ -290,28 +292,16 @@ fn remember() {
     before = view.name
     before_line = view.line
 }
-// The .ku files of this folder.
-fn files(to: []u8) -> u16 {
-    var n: u16 = 0
-    let Ok(d) = os.open(".") else { return 0 }
-    loop {
-        if (n + 1) * 32 > to.len { break }
-        let one = to[n * 32..n * 32 + 32]
-        let r = os.read(&d, one)
-        let Ok(k) = r else { break }
-        if k < 32 { break }
-        for i in 0..30 { one[i] = one[i + 2] }
-        one[30] = 0
-        let l = length(one)
-        if l > 3 && str.eq(one[l - 3..l], ".ku") { n += 1 }
-    }
-    os.close(d)
-    return n
-}
 fn ask_open() {
+    // In the folder of this file, or where a project has its files.
     var file: [64]u8
     file[0] = 0
-    let ok = box.file("Open", &file, files)
+    if view.name[0] != 0 { file = view.name } else if build.project {
+        format(&file, "src/")
+        file[4] = 0
+    }
+    file[files.folder(file[..length(&file)])] = 0
+    let ok = box.file("Open", &file)
     redraw()
     if !ok || !may_go() { return }
     remember()
@@ -322,15 +312,67 @@ fn back() {
     let file = before
     let line = before_line
     remember()
-    if open(file[..length(&file)]) { view.go_line(line) }
+    if open(file[..length(&file)]) { to_line(line) }
 }
 fn new() {
     if !may_go() { return }
     remember()
-    text.empty()
+    pages.forget()
     view.name[0] = 0
     view.reset()
     redraw()
+}
+// ---- a text that is longer than the memory ----
+var known: bool                 // that something is wrong with the disk
+// The part in memory follows the cursor. True when it did.
+fn near() -> bool {
+    if let Some(p) = pages.turn(view.cur) {
+        view.turned(p)
+        known = false
+        return true
+    }
+    if pages.trouble && !known {
+        known = true
+        tell("The disk is full")
+    }
+    return false
+}
+fn to_line(n: u16) {
+    loop {
+        view.go_line(n)
+        if view.line == n || view.line < n && !pages.more() || !near() { return }
+    }
+}
+fn to_start() {
+    while text.base != 0 {
+        view.go(0)
+        if !near() { break }
+    }
+    view.go(0)
+    moved()
+}
+fn to_end() {
+    while pages.more() {
+        view.go(text.len)
+        if !near() { break }
+    }
+    view.go(text.len)
+    moved()
+}
+// Goes there if it finds the word.
+fn search(from: u16) -> Option<u16> {
+    let line = view.line
+    let x = column()
+    view.go(min(from, text.len))
+    loop {
+        if let Some(p) = text.find(view.cur, word[..length(&word)]) { return Some(p) }
+        if !pages.more() { break }
+        view.go(text.len)
+        if !near() { break }
+    }
+    view.want = x
+    to_line(line)
+    return None
 }
 // ---- looking for something ----
 fn found(p: u16) {
@@ -343,13 +385,13 @@ fn found(p: u16) {
 }
 fn find_again() {
     if word[0] == 0 { return }
-    if let Some(p) = text.find(min(view.cur + 1, text.len), word[..length(&word)]) { found(p) } else { tell("It is not there from here to the end") }
+    if let Some(p) = search(view.cur + 1) { found(p) } else { tell("It is not there from here to the end") }
 }
 fn find() {
     let ok = box.line("Find", &word)
     redraw()
     if !ok || word[0] == 0 { return }
-    if let Some(p) = text.find(view.cur, word[..length(&word)]) { found(p) } else { tell("It is not there from here to the end") }
+    if let Some(p) = search(view.cur) { found(p) } else { tell("It is not there from here to the end") }
 }
 fn replace_() {
     let ok = box.line("Find", &word) && box.line("Replace with", &other)
@@ -358,7 +400,7 @@ fn replace_() {
     var all = false
     let n = length(&word)
     let m = length(&other)
-    while let Some(p) = text.find(view.cur, word[..n]) {
+    while let Some(p) = search(view.cur) {
         found(p)
         view.show()
         if !all {
@@ -377,6 +419,7 @@ fn replace_() {
             break
         }
         view.cur = p + m
+        near()
     }
     view.block = false
     view.all()
@@ -388,7 +431,7 @@ fn go_to() {
     redraw()
     if ok && let Some(n) = str.number(number[..length(&number)]) {
         view.want = 0
-        view.go_line(max(n, 1))
+        to_line(max(n, 1))
     }
 }
 // ---- the compiler ----
@@ -413,17 +456,17 @@ fn lines_with_mistakes() -> u8 {
     var first: u8 = 255
     var file: [64]u8
     var p: u16 = 0
-    var at: u16 = 1
+    var at = text.base + 1
     for k in 0..build.many {
         let line = build.place(k, &file)
         text.marks[text.WRONG + k] = 0
-        if !str.eq(file[..length(&file)], name()) { continue }
+        if !build.found(&file) || !str.eq(file[..length(&file)], name()) { continue }
         if first == 255 { first = k }
         while at < line && p != text.len {
             p = text.next_line(p)
             at += 1
         }
-        text.marks[text.WRONG + k] = p
+        if at == line || !pages.any() { text.marks[text.WRONG + k] = p }
     }
     if first == 255 { return 0 }
     return first
@@ -432,17 +475,19 @@ fn lines_with_mistakes() -> u8 {
 fn mistake() {
     if build.many == 0 { return }
     var file: [64]u8
-    build.place(build.now, &file)
+    let line = build.place(build.now, &file)
+    build.show()
+    if !build.found(&file) { return }
     let f = file[..length(&file)]
     if !str.eq(f, name()) {
-        match os.open(f) { Ok(d) => os.close(d), Err(_) => return }
         if !may_go() { return }
         remember()
         if !open(f) { return }
         lines_with_mistakes()
     }
-    build.show()
-    view.go(text.begin_of(text.marks[text.WRONG + build.now]))
+    let p = text.marks[text.WRONG + build.now]
+    view.want = 0
+    if p == 0 && pages.any() { to_line(line) } else { view.go(text.begin_of(p)) }
     moved()
 }
 fn next_mistake() {
@@ -585,14 +630,8 @@ fn quick_key() {
         'D' => end()
         'E' => view.go_line(view.top_line())
         'X' => view.go_line(view.top_line() + u16(view.high) - 1)
-        'R' => {
-            view.go(0)
-            moved()
-        }
-        'C' => {
-            view.go(text.len)
-            moved()
-        }
+        'R' => to_start()
+        'C' => to_end()
         'B' => {
             view.go(text.marks[text.FROM])
             moved()
@@ -648,14 +687,8 @@ fn key(k: u16) {
             view.go(word_right())
             moved()
         }
-        term.CTRL_HOME => {
-            view.go(0)
-            moved()
-        }
-        term.CTRL_END => {
-            view.go(text.len)
-            moved()
-        }
+        term.CTRL_HOME => to_start()
+        term.CTRL_END => to_end()
         23 => {
             view.roll(false)
             if view.line >= view.top_line() + u16(view.high) { up() }
@@ -712,16 +745,19 @@ fn main(args: []*u8) -> u8 {
     }
     text.start(sys.memory(1500))
     menu.redraw = redraw
+    build.project = files.is_there("ku.toml")
     term.begin()
     term.clear()
     view.reset()
     redraw()
     if let Some(f) = file { open(str.from(f)) }
     while going {
+        near()
         view.show()
         text.group = (text.group + 1) & 127
         key(term.key())
     }
     term.end()
+    pages.forget()
     return 0
 }

@@ -35,7 +35,7 @@ struct End {
 fn play(files: &[(&str, &str)], args: &[&str], keys: &[&str]) -> End {
     let mut d: Files = files.iter().map(|(n, t)| (n.to_string(), t.as_bytes().to_vec())).collect();
     d.insert("tku".into(), tku().code.clone());
-    play_on(d, args, keys)
+    play_on(d, args, keys, None)
 }
 /// With the compiler for FUZIX in the folder "L".
 fn play_all(files: &[(&str, &str)], args: &[&str], keys: &[&str]) -> End {
@@ -60,10 +60,11 @@ fn play_all(files: &[(&str, &str)], args: &[&str], keys: &[&str]) -> End {
     d.insert("tku".into(), tku().code.clone());
     let mut a = vec!["-L", "L"];
     a.extend(args);
-    play_on(d, &a, keys)
+    play_on(d, &a, keys, None)
 }
-fn play_on(d: Files, args: &[&str], keys: &[&str]) -> End {
+fn play_on(d: Files, args: &[&str], keys: &[&str], room: Option<usize>) -> End {
     let mut w = World::new(Disk::Memory(d), b"");
+    w.room = room;
     // Code page 437 is written as Latin-1 here: one byte a character.
     let keys: Vec<Vec<u8>> = keys.iter().map(|k| k.chars().map(|c| c as u8).collect()).collect();
     w.tty = Some(Tty::new(&keys.iter().map(|k| &k[..]).collect::<Vec<_>>()));
@@ -215,6 +216,70 @@ fn a_level_and_a_primary_file() {
     let e = play_all(&two, &["main.ku"], &[F9]);
     assert!(small < e.files["main"].len(), "{small} {}", e.files["main"].len());
 }
+const PROJECT: [(&str, &str); 6] = [
+    ("ku.toml", "# all of it\nname = \"prog\"\ntarget = \"fuzix\"\n\n[deps]\nring = \"libs/ring\"\n"),
+    ("src/main.ku", "use con\nuse part\nuse round\n\nfn main() {\n    part.go()\n    print(\"{round.up(5)}\\n\")\n}\n"),
+    ("src/part.ku", "use con\npub fn go() { con.puts(\"part \") }\n"),
+    ("src/old/part.ku", "nothing"),
+    ("libs/ring/ku.toml", "name = \"ring\"\ntarget = \"fuzix\"\n"),
+    ("libs/ring/src/round.ku", "// a file of another project\npub fn up(n: u16) -> u16 { return n + 1 }\n"),
+];
+#[test]
+fn a_project() {
+    // Whatever is in the window: F9 is for all of it.
+    let e = play_all(&PROJECT, &["src/part.ku"], &[RUN]);
+    assert!(e.last().starts_with("part 6\n"), "{}", e.last());
+    assert!(e.files.contains_key("build/prog"));
+    let e = play_all(&PROJECT, &["src/part.ku"], &[RUN, " "]);
+    e.shows("build/prog ended with 0");
+    // Mistakes are found in the folder where they are, those of other projects too.
+    let mut wrong = PROJECT;
+    wrong[2].1 = "use con\npub fn go() { con.puts(5) }\n";
+    wrong[5].1 = "\n\npub fn up(n: u16) -> u16 { return true }\n";
+    let e = play_all(&wrong, &["src/main.ku"], &[F9]);
+    let both = [e.last().contains("┌─ src/part.ku ─"), e.last().contains("┌─ libs/ring/src/round.ku ─")];
+    assert!(both[0] != both[1], "{}", e.last());
+    let e = play_all(&wrong, &["src/main.ku"], &[F9, F8, F9]);
+    let other = [e.last().contains("┌─ libs/ring/src/round.ku ─"), e.last().contains("┌─ src/part.ku ─")];
+    assert_eq!(both, other, "{}", e.last());
+    let e = play_all(&wrong, &["src/main.ku"], &[F9, F8, F7]);
+    assert_eq!(both, [e.last().contains("┌─ src/part.ku ─"), e.last().contains("┌─ libs/ring/src/round.ku ─")], "{}", e.last());
+    // In the settings.
+    let mut wrong = PROJECT;
+    wrong[0].1 = "name = \"prog\"\ntarget = fuzix\n";
+    let e = play_all(&wrong, &["src/main.ku"], &[F9]);
+    e.shows("ku.toml:2: the value goes in");
+    e.shows("┌─ ku.toml ─");
+    e.shows("─ 2:1 ─");
+    // One file on its own is still possible.
+    let mut more = PROJECT.to_vec();
+    more.push(("hello.ku", HELLO));
+    let e = play_all(&more, &["src/main.ku"], &["\x1bc", "\x1b[A", "\r", "hello.ku\r", RUN]);
+    assert!(e.last().starts_with("Hello\n"), "{}", e.last());
+}
+#[test]
+fn goes_through_folders() {
+    // It starts where the sources of a project are, or where the file in the window is.
+    let e = play(&PROJECT, &[], &[F3]);
+    e.shows("│ src/ ");
+    for n in ["../", "old/", "main.ku", "part.ku"] {
+        e.shows(&format!("│ {n:<32}"));
+    }
+    let l = e.last();
+    assert!(l.find(" ../ ") < l.find(" old/ ") && l.find(" old/ ") < l.find(" main.ku ") && l.find(" main.ku ") < l.find(" part.ku "), "{l}");
+    // Up, and into another one.
+    let e = play(&PROJECT, &[], &[F3, "\x7f\x7f\x7f\x7flibs/ring/\r"]);
+    e.shows("│ src/ ");
+    e.shows("│ ku.toml ");
+    let e = play(&PROJECT, &["src/old/part.ku"], &[F3, DOWN, "\r"]);
+    e.shows("│ src/ ");
+    let e = play(&PROJECT, &["src/old/part.ku"], &[F3, DOWN, "\r", DOWN, "\r"]);
+    e.shows("│ ku.toml ");
+    e.shows("│ libs/ ");
+    let e = play(&PROJECT, &["src/old/part.ku"], &[F3, DOWN, "\r", "main.ku\r"]);
+    e.shows("┌─ src/main.ku ─");
+    e.shows("│use con ");
+}
 #[test]
 fn opens_and_makes_files() {
     let two = [("one.ku", "first\n"), ("two.ku", "second\n"), ("three.txt", "third\n")];
@@ -222,7 +287,7 @@ fn opens_and_makes_files() {
     e.shows("one.ku");
     e.shows("two.ku");
     assert!(!e.last().contains("three"));
-    let e = play(&two, &[], &[F3, DOWN, DOWN, "\r"]);
+    let e = play(&two, &[], &[F3, DOWN, DOWN, DOWN, "\r"]);
     e.shows("┌─ two.ku ─");
     e.shows("│second ");
     let e = play(&two, &["one.ku"], &[F3, "three.txt\r"]);
@@ -331,31 +396,74 @@ fn stops_a_program() {
     e.shows("wait was stopped");
     e.shows("┌─ wait.ku ─");
 }
-/// How much fits, and what a key costs then.
+/// What a key costs in a long text, and in one that is longer than the memory.
 #[test]
 fn a_long_file() {
     let line = "    let x = some(value, 12)      // a line of forty-nine\n";
-    let most = (0..).take_while(|n| {
-        let e = play(&[("a.ku", &line.repeat(n * 20))], &["a.ku"], &[]);
-        !e.last().contains("too long")
-    }).count() - 1;
-    let text = line.repeat(most * 20);
-    println!("{} bytes of text fit", text.len());
-    assert!(text.len() > 22_000);
-    let cost = |keys: &[&str]| {
+    let text = |bytes: usize| line.repeat(bytes / line.len());
+    let cost = |text: &str, keys: &[&str]| {
         let run = |k: &[&str]| {
             let mut k = k.to_vec();
             k.extend(["\x1bx", "n"]);
-            play(&[("a.ku", &text)], &["a.ku"], &k)
+            play(&[("a.ku", text)], &["a.ku"], &k)
         };
         let (a, b) = (run(&keys[..keys.len() - 1]), run(keys));
         (b.cycles - a.cycles, b.bytes - a.bytes)
     };
-    for (what, keys) in [("a letter", vec!["\x11C", "x", "y", "z"]), ("the first letter at the start", vec!["x\x11C ", "\x11R", "x"]), ("Enter", vec!["\x18\x18", "\r", "\r"]), ("a line down", vec!["x", DOWN]), ("a page down", vec!["x", "\x03", "\x03"]), ("to the end", vec!["x", "\x11C"]), ("^Y", vec!["\x18", "\x19", "\x19"])] {
-        let (c, b) = cost(&keys);
+    let (long, longer) = (text(24_000), text(100_000));
+    for (what, t, keys) in [
+        ("a letter", &long, vec!["\x11C", "x", "y", "z"]),
+        ("the first letter at the start", &long, vec!["x\x11C ", "\x11R", "x"]),
+        ("Enter", &long, vec!["\x18\x18", "\r", "\r"]),
+        ("a line down", &long, vec!["x", DOWN]),
+        ("a page down", &long, vec!["x", "\x03", "\x03"]),
+        ("to the end", &long, vec!["x", "\x11C"]),
+        ("^Y", &long, vec!["\x18", "\x19", "\x19"]),
+        ("100 KB: a letter", &longer, vec!["\x11C", "x", "y", "z"]),
+        ("100 KB: to the end", &longer, vec!["x", "\x11C"]),
+    ] {
+        let (c, b) = cost(t, &keys);
         println!("{what}: {c} cycles, {b} bytes to the screen");
-        assert!(c < 6_000_000, "{what}")
+        assert!(c < 20_000_000, "{what}")
     }
+}
+/// Mistakes in the parts of a file that are not in memory.
+#[test]
+fn mistakes_in_a_big_file() {
+    let many = |a: u32, b: u32| (a..b).map(|i| format!("// line {i} says nothing at all, but it is there\n")).collect::<String>();
+    let text = format!("use con\nfn one() -> u8 {{ return true }}\n{}fn two() {{ con.puts(3) }}\n{}fn main() {{\n    one()\n    two()\n}}\n", many(3, 1500), many(1501, 2000));
+    let e = play_all(&[("a.ku", &text)], &["a.ku"], &[F9]);
+    e.shows("a.ku:2: expected u8, found bool");
+    e.shows("─ 2:1 ─");
+    let e = play_all(&[("a.ku", &text)], &["a.ku"], &[F9, F8]);
+    e.shows("─ 1500:1 ─");
+    e.shows("│fn two() ");
+    let e = play_all(&[("a.ku", &text)], &["a.ku"], &["\x11C", F9, F8]);
+    e.shows("│fn two() ");
+    let e = play_all(&[("a.ku", &text)], &["a.ku"], &["\x11C", F9, F8, F7]);
+    e.shows("─ 2:1 ─");
+    e.shows("│fn one() ");
+}
+/// The disk is full: nothing is lost, and what can still be done is done.
+#[test]
+fn a_full_disk() {
+    let text: String = (1..2001).map(|i| format!("line {i} of a text that is longer than the memory\n")).collect();
+    let play = |room: usize, keys: &[&str]| {
+        let d: Files = [("a.ku".to_string(), text.clone().into_bytes()), ("tku".into(), tku().code.clone())].into();
+        let room = room + text.len() + tku().code.len();
+        play_on(d, &["a.ku"], keys, Some(room))
+    };
+    // No way to the end.
+    let e = play(20_000, &["\x11C"]);
+    e.shows("The disk is full");
+    let e = play(20_000, &["\x11C", " ", "\x11R", "\x1bx", "n"]);
+    assert_eq!((e.code, e.file("a.ku"), e.files.len()), (Some(0), &text[..], 2));
+    // No room for a second copy.
+    let e = play(120_000, &["x\x11Cy", "\x0bS"]);
+    e.shows("The disk is full");
+    assert_eq!(e.file("a.ku"), text);
+    let e = play(250_000, &["x\x11Cy", "\x0bS", "\x1bx"]);
+    assert_eq!((e.code, e.file("a.ku"), e.files.len()), (Some(0), &format!("x{text}y")[..], 2));
 }
 /// The text as the editor should have it.
 struct Model {
@@ -410,6 +518,24 @@ impl Model {
             }
             "\x1b[C" => self.at = (self.at + 1).min(self.t.len()),
             "\x1b[D" => self.at = self.at.saturating_sub(1),
+            "\x11C" => self.at = self.t.len(),
+            "\x11R" => self.at = 0,
+            "\x0bS" => {}
+            _ if k.starts_with("\x11G") => {
+                let n: usize = k[2..].trim_end().parse().unwrap();
+                self.at = 0;
+                for _ in 1..n {
+                    let e = self.end(self.at);
+                    if e == self.t.len() {
+                        break;
+                    }
+                    self.at = e + 1;
+                }
+            }
+            _ if k.starts_with("\x11F") => {
+                let w = k[2..].split('\r').next().unwrap().as_bytes();
+                self.at += self.t[self.at..].windows(w.len()).position(|x| x == w).unwrap();
+            }
             "\x11D" => self.at = e,
             "\x11S" => self.at = b,
             "\x1b[A" | "\x1b[B" | "\x1b[5~" | "\x1b[6~" => {
@@ -450,7 +576,8 @@ impl Model {
     }
 }
 /// Random keys: the text, the cursor and each line of the window are as they should be.
-fn random(seed: u64, single: bool) {
+/// The big ones are longer than the memory.
+fn random(seed: u64, single: bool, big: bool) {
     let mut r = seed.wrapping_mul(0x9e3779b97f4a7c15) | 1;
     let mut next = |n: usize| {
         r ^= r << 13;
@@ -459,27 +586,42 @@ fn random(seed: u64, single: bool) {
         (r >> 20) as usize % n
     };
     let mut text = String::new();
-    for i in 0..next(60) {
+    for i in 0..if big { 900 + next(1500) } else { next(60) } {
         let n = next(8) * next(14);
         text += &" ".repeat(next(4) * 4);
         text += &format!("{i}").repeat(n);
         text += "\n"
     }
-    let kinds = ["a", "b", " ", "{", "}", "\r", "\t", "\x7f", "\x7f", "\x07", "\x19", "\x1b[C", "\x1b[D", "\x1b[A", "\x1b[B", "\x1b[A", "\x1b[B", "\x1b[5~", "\x1b[6~", "\x11D", "\x11S"];
+    let mut kinds = vec!["a", "b", " ", "{", "}", "\r", "\t", "\x7f", "\x7f", "\x07", "\x19", "\x1b[C", "\x1b[D", "\x1b[A", "\x1b[B", "\x1b[A", "\x1b[B", "\x1b[5~", "\x1b[6~", "\x11D", "\x11S"];
     let mut m = Model { t: text.clone().into_bytes(), at: 0, want: 0, log: 0 };
     let mut keys = vec![];
+    if big {
+        kinds.extend(["\x11C", "\x11R", "\x0bS", "\x1b[5~", "\x1b[6~", "\x1b[6~", "find", "line", "find", "line"]);
+    }
+    let mut before = vec![m.t.clone()];
     for _ in 0..if single { 30 } else { 25 } {
         let k = kinds[next(kinds.len())];
         let n = if next(3) == 0 { 1 + next(20) } else { 1 };
+        if k == "find" || k == "line" {
+            // A word that comes later, and its block does not show.
+            let p = m.at + next(m.t.len() - m.at + 1);
+            let w: String = m.t[p..].iter().take(9).take_while(|c| c.is_ascii_alphanumeric()).map(|c| *c as char).collect();
+            let k = if k == "line" { format!("\x11G{}\r", 1 + next(3000)) } else if w.is_empty() { continue } else { format!("\x11F{w}\r\x0bH") };
+            m.key(&k);
+            keys.push(k);
+            continue;
+        }
         if single {
             for _ in 0..n.min(4) {
                 m.key(k);
                 keys.push(k.to_string());
+                before.push(m.t.clone());
             }
         } else {
             let mut s = String::new();
             for _ in 0..n {
                 m.key(k);
+                before.push(m.t.clone());
                 s += k
             }
             keys.push(s);
@@ -503,6 +645,18 @@ fn random(seed: u64, single: bool) {
         })
     };
     assert!((0..=line).any(|t| (0..200).any(|l| fits(t, l * 16))), "seed {seed}: the window\n{}", e.last());
+    if big {
+        // As far as that is possible, and no temporary file stays.
+        keys.push("\x15".repeat(200));
+        keys.push("\x0bS".into());
+        keys.push("\x1bx".into());
+        let k: Vec<&str> = keys.iter().map(|s| &s[..]).collect();
+        let e = play(&[("a.ku", &text)], &["a.ku"], &k);
+        assert_eq!(e.code, Some(0));
+        assert!(before.contains(&e.files["a.ku"]), "seed {seed}: undo");
+        assert_eq!(e.files.keys().collect::<Vec<_>>(), ["a.ku", "tku"]);
+        return;
+    }
     // Everything is taken back, if there is not too much.
     if m.log > 1000 {
         return;
@@ -519,11 +673,15 @@ fn from() -> u64 {
 }
 #[test]
 fn random_keys() {
-    (from()..from() + 400).for_each(|s| random(s, false))
+    (from()..from() + 400).for_each(|s| random(s, false, false))
 }
 #[test]
 fn random_keys_one_by_one() {
-    (from() + 1000..from() + 1200).for_each(|s| random(s, true))
+    (from() + 1000..from() + 1200).for_each(|s| random(s, true, false))
+}
+#[test]
+fn random_keys_in_a_big_file() {
+    (from() + 2000..from() + 2020).for_each(|s| random(s, false, true))
 }
 #[test]
 fn keys_by_hand() {

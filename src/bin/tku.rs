@@ -2,13 +2,14 @@
 //!
 //!     cargo run --release --bin tku [FILE.ku]
 //!
-//! It sees the files of the folder at hand. The compiler that it starts is the one for FUZIX
+//! It sees the files of the folder at hand, and with a ku.toml there those of the projects it
+//! needs. The compiler that it starts is the one for FUZIX
 //! too, so everything takes as many steps as there, though not as long.
 use ku::fuzix::{Disk, Tty, World};
 use ku::link::Image;
 use ku::{codegen, project};
 use std::io::{IsTerminal, Read};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio, exit};
 
 fn stty(args: &[&str]) -> Option<String> {
@@ -18,6 +19,28 @@ fn stty(args: &[&str]) -> Option<String> {
 fn fail(e: &str) -> ! {
     eprintln!("{e}");
     exit(1)
+}
+/// The nearest folder that has this one and all that its ku.toml needs, and the way from there.
+fn around() -> Option<(PathBuf, String)> {
+    let here = Path::new(".").canonicalize().ok()?;
+    let mut all = vec![here.clone()];
+    let mut root = here.clone();
+    let mut i = 0;
+    while let Some(d) = all.get(i).cloned() {
+        i += 1;
+        while !d.starts_with(&root) {
+            root.pop();
+        }
+        let Some(s) = std::fs::read_to_string(d.join("ku.toml")).ok().and_then(|t| project::settings(&t).ok()) else { continue };
+        for (_, p) in s.deps {
+            if let Ok(p) = d.join(p).canonicalize() && !all.contains(&p) {
+                all.push(p)
+            }
+        }
+    }
+    root.parent()?;
+    let way = here.strip_prefix(&root).ok()?.to_str()?.to_string();
+    Some((root, way))
 }
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -35,7 +58,8 @@ fn main() {
         eprintln!("Making the compiler for the first time ...");
         ku::kit(&kit).and_then(|_| std::fs::write(kit.join("ready"), "").map_err(|e| e.to_string())).unwrap_or_else(|e| fail(&e))
     }
-    let mut w = World { disk: Disk::Folder(".".into()), lib: Some(kit.clone()), ..World::default() };
+    let (root, here) = around().unwrap_or((".".into(), String::new()));
+    let mut w = World { disk: Disk::Folder(root), here, lib: Some(kit.clone()), ..World::default() };
     let (to, from) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let mut b = [0; 64];

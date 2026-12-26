@@ -1,53 +1,39 @@
 // The compiler as one command: puts together what the stages get, and starts the first one.
 //
-//     ku [-O0 | -O1 | -O2] [-L FOLDER] [-o OUT] FILE.ku
+//     ku [-O0 | -O1 | -O2] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]
+//     ku -p [PROJECT]
+//
+// PROJECT is a folder with a ku.toml, and the one at hand when nothing is given. What comes
+// out is build/NAME there. -p only tells which file that is, and the folders with sources.
 //
 // -O1 is slower and makes faster programs, -O2 more so. FOLDER has the stages, the routines
 // in assembly and the files that every program can use.
 use con
 use os
 use next
+use paths
+use project
 
-var text: [600]u8               // names that are made here
-var n: u16
-var list: [40]Option<*u8>       // behind the last one is None
+var list: [64]Option<*u8>       // behind the last one is None
 var k: u16
 fn add(s: *u8) {
     list[k] = Some(s)
     k += 1
 }
-fn put(s: *u8) {
-    var i: u16 = 0
-    while s[i] != 0 {
-        if n == 590 {
-            con.puts("the names are too long\n")
-            os.exit(1)
-        }
-        text[n] = s[i]
-        n += 1
-        i += 1
-    }
-}
-fn end() {
-    text[n] = 0
-    n += 1
-}
-fn two(a: *u8, b: *u8) -> *u8 {
-    let s = &text[n]
-    put(a)
-    put(b)
-    end()
-    return s
-}
 fn help() -> ! {
-    con.puts("ku [-O0 | -O1 | -O2] [-L FOLDER] [-o OUT] FILE.ku\n")
+    con.puts("ku [-O0 | -O1 | -O2] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]\nku -p [PROJECT]\n")
     os.exit(1)
+}
+fn tell(s: *u8) {
+    con.puts(s)
+    con.putc('\n')
 }
 fn main(args: []*u8) -> u8 {
     var level: u8 = 0
     var home: *u8 = "/usr/lib/ku"
     var to: Option<*u8> = None
-    var from: Option<*u8> = None
+    var file: *u8 = "."
+    var only = false
     var i: u16 = 1
     while i < args.len {
         let a = args[i]
@@ -63,70 +49,71 @@ fn main(args: []*u8) -> u8 {
                     if a[1] == 'L' { home = args[i] } else { to = Some(args[i]) }
                     i += 1
                 }
+                'p' => only = true
                 _ => help()
             }
-        } else { from = Some(a) }
+        } else { file = a }
     }
-    let Some(file) = from else { help() }
-    // The folder of the file, and its name without .ku.
-    var base: u16 = 0
-    var last: u16 = 0
-    while file[last] != 0 {
-        last += 1
-        if file[last - 1] == '/' { base = last }
+    let lib = paths.two(home, "/lib")
+    // The first file without .ku, the folders with sources, and what comes out.
+    var name: *u8 = "main"
+    var out: *u8 = ""
+    var inside: *u8 = "."
+    let last = paths.length(file)
+    if last > 3 && paths.same(&file[last - 3], ".ku") {
+        var base = last
+        while base != 0 && file[base - 1] != '/' { base -= 1 }
+        name = paths.keep(file[base..last - 3])
+        out = name
+        if base == 0 { project.single(".") } else if base == 1 { project.single("/") } else { project.single(paths.keep(file[..base - 1])) }
+    } else {
+        project.open(file)
+        inside = "src"
+        let build = paths.join(file, "build")
+        if !only { os.sys(51, build as u16, 0x1ff, 0) }
+        out = paths.two(paths.two(build, "/"), project.name)
     }
-    if last < base + 4 || file[last - 1] != 'u' || file[last - 2] != 'k' || file[last - 3] != '.' { help() }
-    let name = &text[n]
-    for j in base..last - 3 {
-        text[n] = file[j]
-        n += 1
-    }
-    end()
-    var folder: *u8 = "."
-    if base > 1 {
-        folder = &text[n]
-        for j in 0..base - 1 {
-            text[n] = file[j]
-            n += 1
-        }
-        end()
-    }
-    var out = name
     if let Some(o) = to { out = o }
-    let tokens = two(out, ".j")
+    if only {
+        tell(out)
+        for j in 0..project.count { tell(paths.join(project.folder(j), inside)) }
+        tell(lib)
+        return 0
+    }
+    let tokens = paths.two(out, ".j")
     add("--")
-    add(two(home, "/ku0"))
+    add(paths.two(home, "/ku0"))
     add(tokens)
     add(name)
-    add(folder)
-    add(two(home, "/lib"))
-    let first = two(out, ".k")
+    for j in 0..project.count { add(paths.join(project.folder(j), inside)) }
+    add(lib)
+    let first = paths.two(out, ".k")
     add("--")
-    add(two(home, "/ku1"))
+    add(paths.two(home, "/ku1"))
     add(tokens)
     add(first)
-    let low = two(out, ".k1")
+    let low = paths.two(out, ".k1")
     add("--")
-    add(two(home, "/ku6"))
+    add(paths.two(home, "/ku6"))
     add(first)
     add(low)
     var tree = low
     if level != 0 {
-        let better = two(out, ".k2")
+        let better = paths.two(out, ".k2")
         add("--")
-        add(two(home, "/ku3"))
+        add(paths.two(home, "/ku3"))
         add(tree)
         add(better)
         tree = better
     }
     add("--")
-    if level == 2 { add(two(home, "/ku4")) } else { add(two(home, "/ku2")) }
+    if level == 2 { add(paths.two(home, "/ku4")) } else { add(paths.two(home, "/ku2")) }
     add(tree)
     add(out)
     add("--")
-    add(two(home, "/ku5"))
+    add(paths.two(home, "/ku5"))
     add(out)
-    add(two(home, "/parts"))
+    add(paths.two(home, "/parts"))
     add(tokens)
     add(first)
     add(low)

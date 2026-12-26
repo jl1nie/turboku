@@ -1,17 +1,16 @@
 // The text: one piece of memory with a gap in it, which is where the text changes.
-use os
 use mem
 
 var room: []u8 = ""
 var gap: u16                    // where it starts
-var free: u16                   // how long it is
+pub var free: u16                   // how long it is
 pub var len: u16                // of the text
 pub var changed: bool
 // Places that move along with the text around them.
 pub const TOP: u8 = 0           // the first line in the window
 pub const FROM: u8 = 1          // the block
 pub const TO: u8 = 2
-pub const WRONG: u8 = 3         // the lines with mistakes from the last compile
+pub const WRONG: u8 = 3         // the lines with mistakes from the last compile; 0: not in memory
 pub var marks: [13]u16
 
 pub fn start(m: []u8) {
@@ -24,6 +23,7 @@ pub fn empty() {
     free = room.len
     changed = false
     used = 0
+    base = 0
     for m in &marks { m.* = 0 }
 }
 pub fn at(p: u16) -> u8 {
@@ -222,47 +222,87 @@ pub fn find(from: u16, s: []u8) -> Option<u16> {
     }
     return None
 }
-// ---- files ----
-pub fn load(name: []u8) -> Result<u16, Error> {
-    let f = os.open(name)? "The file cannot be opened"
-    empty()
-    var n: u16 = 0
-    loop {
-        if n + 256 > free {
-            os.close(f)
-            empty()
-            return Err(Error("The file is too long for the memory"))
-        }
-        let r = os.read(&f, room[n..n + 256])
-        let Ok(k) = r else {
-            os.close(f)
-            empty()
-            return Err(Error("The file cannot be read"))
-        }
-        if k == 0 { break }
-        n += k
-    }
-    os.close(f)
-    gap = n
-    len = n
+// ---- parts that come from the disk and go there ----
+pub var base: u16               // lines before the text in memory
+pub var lost: bool              // the window does not know its first line any more
+pub var apart: bool             // and the block is not complete
+pub fn front(n: u16) -> []u8 {
+    move_to(n)
+    return room[..n]
+}
+pub fn behind(p: u16) -> []u8 {
+    move_to(p)
+    return room[p + free..]
+}
+pub fn room_behind() -> []u8 {
+    move_to(len)
+    return room[gap..]
+}
+pub fn room_before(n: u16) -> []u8 {
+    move_to(0)
+    return room[free - n..free]
+}
+// n bytes are in the room there.
+pub fn came(n: u16, before: bool) {
     free -= n
-    return Ok(n)
-}
-fn part(f: &os.File, s: []u8) -> bool {
-    var rest = s
-    while rest.len != 0 {
-        let Ok(n) = os.write(&f, rest[..min(rest.len, 512)]) else { return false }
-        rest = rest[n..]
+    len += n
+    if !before {
+        gap += n
+        return
     }
-    return true
+    var i: u8 = 0
+    for m in &marks {
+        if i < WRONG || m.* != 0 { m.* += n }
+        i += 1
+    }
+    var u = used
+    while u != 0 {
+        put(u - 5, word(u - 5) + n)
+        u = start_of(u)
+    }
 }
-// The text from one place to another as a file.
-pub fn write(name: []u8, from: u16, to: u16) -> Result<u16, Error> {
-    let f = os.create(name)? "The file cannot be written"
-    var ok = true
-    if from < gap { ok = part(&f, room[from..min(to, gap)]) }
-    if to > gap { ok = ok && part(&f, room[max(from, gap) + free..to + free]) }
-    os.close(f)
-    if !ok { return Err(Error("The disk is full")) }
-    return Ok(to - from)
+// The gap is there, and n bytes before it or behind it are not in memory any more.
+pub fn went(n: u16, before: bool) {
+    free += n
+    len -= n
+    var i: u8 = 0
+    for m in &marks {
+        var out = m.* > len
+        if before {
+            gap = 0
+            out = m.* < n
+            m.* -= n
+        }
+        if out {
+            m.* = 0
+            if i == TOP { lost = true }
+            if i == FROM || i == TO { apart = true }
+        }
+        i += 1
+    }
+    // Changes there cannot be taken back, nor those before them.
+    var u = used
+    var end = len
+    while u != 0 {
+        let p = word(u - 5)
+        let k = word(u - 3)
+        if log[u - 1] & 1 != 0 { end += k } else {
+            if k > end { break }
+            end -= k
+        }
+        if before && p < n || !before && p > end { break }
+        if before { put(u - 5, p - n) }
+        u = start_of(u)
+    }
+    if u != 0 {
+        mem.copy(log[..used - u], log[u..used])
+        used -= u
+    }
+}
+pub fn pieces(from: u16, to: u16) -> ([]u8, []u8) {
+    var a: []u8 = ""
+    var b: []u8 = ""
+    if from < gap { a = room[from..min(to, gap)] }
+    if to > gap { b = room[max(from, gap) + free..to + free] }
+    return (a, b)
 }

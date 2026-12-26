@@ -1,0 +1,282 @@
+// The file of the text. When it is longer than the memory, the text in memory is a part of
+// it that goes along with the cursor. What was before it is in a file of its own, what was
+// behind it in another one, piece by piece, and the rest is still where it was.
+use os
+use text
+use files
+
+const STEP: u16 = 8192          // what goes at once
+const NEAR: u16 = 3000          // so much is around the cursor: more than a screen
+const LOOSE: u16 = 2000         // and so much is free for what is typed
+var origin: [64]u8
+var tail: u32                   // from here on it was not read yet
+var rest: bool                  // if there is anything
+var above: u32                  // how long the two files are
+var below: u32
+var there: bool                 // they are on the disk
+pub var trouble: bool           // it could not be written
+
+fn temp(which: []u8, to: []u8) -> []u8 {
+    var me: u16 = 0
+    if let Ok(n) = os.sys(18, 0, 0, 0) { me = n }
+    return format(to, "tku{me}.{which}")
+}
+pub fn more() -> bool { return rest || below != 0 }
+// Whether some of the text is not in memory.
+pub fn any() -> bool { return more() || above != 0 }
+// Without the text that was there.
+pub fn forget() {
+    rest = false
+    above = 0
+    below = 0
+    trouble = false
+    text.empty()
+    if !there { return }
+    there = false
+    var b: [16]u8
+    os.remove(temp("a", &b))
+    os.remove(temp("b", &b))
+}
+pub fn load(name: []u8) -> Result<u16, Error> {
+    let f = os.open(name)? "The file cannot be opened"
+    forget()
+    for i in 0..64 { origin[i] = 0 }
+    for i in 0..min(name.len, 63) { origin[i] = name[i] }
+    let to = text.room_behind()
+    var n: u16 = 0
+    loop {
+        if n + 512 + LOOSE > to.len {
+            rest = true
+            break
+        }
+        let Ok(k) = os.read(&f, to[n..n + 512]) else {
+            os.close(f)
+            return Err(Error("The file cannot be read"))
+        }
+        if k == 0 { break }
+        n += k
+    }
+    os.close(f)
+    if rest { n = whole(to[..n]) }
+    tail = u32(n)
+    text.came(n, false)
+    return Ok(n)
+}
+// As far as the last line that is complete.
+fn whole(s: []u8) -> u16 {
+    var n = s.len
+    while n != 0 && s[n - 1] != '\n' { n -= 1 }
+    if n == 0 { return s.len }
+    return n
+}
+fn part(f: &os.File, s: []u8) -> bool {
+    var left = s
+    while left.len != 0 {
+        let Ok(n) = os.write(&f, left[..min(left.len, 512)]) else { return false }
+        if n == 0 { return false }
+        left = left[n..]
+    }
+    return true
+}
+fn fill(f: &os.File, to: []u8) -> u16 {
+    var n: u16 = 0
+    while n < to.len {
+        let Ok(k) = os.read(&f, to[n..min(n + 512, to.len)]) else { break }
+        if k == 0 { break }
+        n += k
+    }
+    return n
+}
+// ---- the parts that are not in memory ----
+// Writes behind the first `at` bytes of one of the two files.
+fn put(which: []u8, at: u32, s: []u8, more: []u8) -> bool {
+    var b: [16]u8
+    let name = temp(which, &b)
+    if !there {
+        var c: [16]u8
+        let Ok(f) = os.create(temp("a", &c)) else { return false }
+        os.close(f)
+        let Ok(g) = os.create(temp("b", &c)) else { return false }
+        os.close(g)
+        there = true
+    }
+    // Into what is there.
+    let Ok(f) = os.sys(1, (&name[0]) as u16, 1, 0) else { return false }
+    var place: [2]u16
+    place[0] = u16(at >> 16)
+    place[1] = u16(at)
+    var ok = false
+    if let Ok(_) = os.sys(9, f, (&place) as u16, 0) { ok = raw(f, s) && raw(f, more) }
+    os.sys(2, f, 0, 0)
+    return ok
+}
+fn raw(f: u16, s: []u8) -> bool {
+    if s.len == 0 { return true }
+    if let Ok(n) = os.sys(8, f, (&s[0]) as u16, s.len) { return n == s.len }
+    return false
+}
+fn get(name: []u8, at: u32, to: []u8) -> u16 {
+    let Ok(f) = os.open(name) else { return 0 }
+    os.seek(&f, at)
+    let n = fill(&f, to)
+    os.close(f)
+    return n
+}
+fn front_goes(most: u16) -> u16 {
+    var n = text.begin_of(most)
+    if n == 0 { n = most }
+    if !put("a", above, text.front(n), "") { return 0 }
+    above += u32(n)
+    text.base += text.lines(0, n)
+    text.went(n, true)
+    return n
+}
+fn end_goes(most: u16) -> bool {
+    var p = text.next_line(text.len - most)
+    if p == text.len { p = text.len - most }
+    let n = text.len - p
+    var size: [2]u8
+    size[0] = u8(n >> 8)
+    size[1] = u8(n)
+    if !put("b", below, text.behind(p), &size) { return false }
+    below += u32(n) + 2
+    text.went(n, false)
+    return true
+}
+// How long the next piece behind the memory is.
+fn piece() -> u16 {
+    if below == 0 { return STEP }
+    var b: [16]u8
+    var size: [2]u8
+    if get(temp("b", &b), below - 2, &size) != 2 { return 0 }
+    return u16(size[0]) << 8 | u16(size[1])
+}
+fn end_comes(n: u16) -> bool {
+    let to = text.room_behind()[..n]
+    var b: [16]u8
+    if below != 0 {
+        if get(temp("b", &b), below - u32(n) - 2, to) != n { return false }
+        below -= u32(n) + 2
+        text.came(n, false)
+        return true
+    }
+    var k = get(origin[..files.length(&origin)], tail, to)
+    if k < n { rest = false } else { k = whole(to) }
+    tail += u32(k)
+    text.came(k, false)
+    return true
+}
+fn front_comes() -> bool {
+    var n = STEP
+    if above < u32(n) { n = u16(above) }
+    let to = text.room_before(n)
+    var b: [16]u8
+    if get(temp("a", &b), above - u32(n), to) != n { return false }
+    if above != u32(n) {
+        // From the start of a line.
+        var i: u16 = 0
+        while i < n && to[i] != '\n' { i += 1 }
+        if i + 1 < n { n -= i + 1 }
+    }
+    above -= u32(n)
+    text.came(n, true)
+    text.base -= text.lines(0, n)
+    return true
+}
+// Moves the part in memory along, if the cursor is near an end of it. Gives the new place of
+// the cursor.
+pub fn turn(cur: u16) -> Option<u16> {
+    var at = cur
+    let little = text.free < LOOSE
+    if !little && !(more() && text.len - at < NEAR) && !(above != 0 && at < NEAR) { return None }
+    var need: u16 = LOOSE
+    let down = more() && text.len - at < NEAR
+    if down { need += piece() } else if above != 0 && at < NEAR { need += STEP }
+    trouble = false
+    while text.free < need {
+        // What is farther away goes.
+        let behind = text.len - at
+        if at > behind {
+            if at <= NEAR { break }
+            let n = front_goes(min(STEP, at - NEAR))
+            trouble = n == 0
+            at -= n
+        } else {
+            if behind <= NEAR { break }
+            trouble = !end_goes(min(STEP, behind - NEAR))
+        }
+        if trouble { return None }
+    }
+    if text.free >= need {
+        if down { if !end_comes(need - LOOSE) { return None } } else if need != LOOSE {
+            let was = text.len
+            if !front_comes() { return None }
+            at += text.len - was
+        }
+    }
+    return Some(at)
+}
+// ---- writing ----
+fn all_of(f: &os.File, name: []u8, from: u32, n: u32) -> u32 {
+    let Ok(g) = os.open(name) else { return 0 }
+    os.seek(&g, from)
+    var b: [512]u8
+    var done: u32 = 0
+    while done < n {
+        var k: u16 = 512
+        if n - done < 512 { k = u16(n - done) }
+        k = fill(&g, b[..k])
+        if k == 0 || !part(&f, b[..k]) { break }
+        done += u32(k)
+    }
+    os.close(g)
+    return done
+}
+fn text_part(f: &os.File, from: u16, to: u16) -> bool {
+    let (a, b) = text.pieces(from, to)
+    return part(&f, a) && part(&f, b)
+}
+// The text from one place to another as a file.
+pub fn write(name: []u8, from: u16, to: u16) -> Result<u16, Error> {
+    let f = os.create(name)? "The file cannot be written"
+    let ok = text_part(&f, from, to)
+    os.close(f)
+    if !ok { return Err(Error("The disk is full")) }
+    return Ok(to - from)
+}
+// All of it. The old file stays until the new one is complete.
+pub fn save(name: []u8) -> Result<u16, Error> {
+    if !any() { return write(name, 0, text.len) }
+    var new: [100]u8
+    var b: [16]u8
+    let last = temp("c", &b)
+    let s = format(&new, "{name[..files.folder(name)]}{last}")
+    let f = os.create(s)? "The file cannot be written"
+    var ok = all_of(&f, temp("a", &b), 0, above) == above && text_part(&f, 0, text.len)
+    var size = above + u32(text.len)
+    let was = below
+    while ok && below != 0 {
+        let n = u32(piece())
+        below -= n + 2
+        ok = n != 0 && all_of(&f, temp("b", &b), below, n) == n
+        size += n
+    }
+    below = was
+    if ok && rest {
+        // To the end of it, wherever that is.
+        let n = all_of(&f, origin[..files.length(&origin)], tail, 0xffffffff)
+        ok = n != 0
+    }
+    os.close(f)
+    var to: [100]u8
+    let t = format(&to, "{name}")
+    if ok { match os.sys(3, (&s[0]) as u16, (&t[0]) as u16, 0) { Ok(_) => {}, Err(_) => ok = false } }
+    if !ok {
+        os.remove(s)
+        return Err(Error("The disk is full"))
+    }
+    for i in 0..64 { origin[i] = 0 }
+    for i in 0..min(name.len, 63) { origin[i] = name[i] }
+    tail = size
+    return Ok(0)
+}

@@ -144,7 +144,7 @@ fn start_with(n: u16) {
     all()
 }
 pub fn roll(up: bool) {
-    if up && text.end_of(text.marks[text.TOP]) == text.len || !up && top == 1 { return }
+    if up && text.end_of(text.marks[text.TOP]) == text.len || !up && text.marks[text.TOP] == 0 { return }
     let p = text.marks[text.TOP]
     if up {
         text.marks[text.TOP] = text.next_line(p)
@@ -166,9 +166,24 @@ pub fn top_line() -> u16 { return top }
 pub fn settle() {
     let p = text.begin_of(text.marks[text.TOP])
     text.marks[text.TOP] = p
-    top = text.lines(0, p) + 1
-    line = text.lines(0, cur) + 1
+    top = text.base + text.lines(0, p) + 1
+    line = text.base + text.lines(0, cur) + 1
     all()
+}
+// The text in memory is another part now.
+pub fn turned(p: u16) {
+    cur = p
+    if text.lost {
+        text.marks[text.TOP] = text.begin_of(cur)
+        top = line
+        all()
+    }
+    if text.apart && block {
+        block = false
+        all()
+    }
+    text.lost = false
+    text.apart = false
 }
 // A new text, or one from its start.
 pub fn reset() {

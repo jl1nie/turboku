@@ -33,7 +33,9 @@ pub mod errno {
     pub const EINVAL: u16 = 22;
     pub const EMFILE: u16 = 24;
     pub const EIO: u16 = 5;
+    pub const ENOSPC: u16 = 28;
     pub const ECHILD: u16 = 10;
+    pub const ENOTDIR: u16 = 20;
     pub const ENOTTY: u16 = 25;
     pub const EPIPE: u16 = 32;
 }
@@ -182,6 +184,10 @@ pub struct World {
     /// What stands in /usr/lib/ku.
     pub lib: Option<PathBuf>,
     pub disk: Disk,
+    /// The folder of `disk` that the program starts in, if it is not the top one.
+    pub here: String,
+    /// How many bytes the disk in memory can hold, if there is a limit.
+    pub room: Option<usize>,
     /// What there is to read on the standard input.
     pub input: Vec<u8>,
     /// Take the standard input from here and show the output at once.
@@ -209,7 +215,7 @@ struct Proc {
 }
 impl Default for World {
     fn default() -> World {
-        World { lib: None, disk: Disk::Memory(BTreeMap::new()), input: vec![], live: false, said: vec![], wrong: vec![], tty: None }
+        World { lib: None, disk: Disk::Memory(BTreeMap::new()), room: None, here: String::new(), input: vec![], live: false, said: vec![], wrong: vec![], tty: None }
     }
 }
 #[derive(Clone)]
@@ -436,8 +442,8 @@ impl World {
         };
         let (name, args) = match (m.text(name), get(m)) { (Ok(n), Ok(v)) => (n, v), (Err(e), _) | (_, Err(e)) => return Ok(Err(e)) };
         let code = match &self.disk {
-            Disk::Memory(d) => d.get(name.trim_start_matches("./")).cloned().ok_or(ENOENT),
-            Disk::Folder(d) => Self::real(&self.lib, d, &name).and_then(|p| std::fs::read(p).map_err(|e| kind(&e))),
+            Disk::Memory(d) => d.get(&flat(&name)).cloned().ok_or(ENOENT),
+            Disk::Folder(d) => Self::real(&self.lib, d, &self.here, &name).and_then(|p| std::fs::read(p).map_err(|e| kind(&e))),
         };
         let code = match code { Ok(c) => c, Err(e) => return Ok(Err(e)) };
         m.ram.fill(0xa5);
@@ -470,6 +476,12 @@ impl World {
                     }
                 }
             },
+            18 => Ok(1),
+            51 => match &self.disk {
+                // A folder is there as soon as it has a file.
+                Disk::Memory(_) => Ok(0),
+                Disk::Folder(d) => m.text(a).and_then(|n| Self::real(&self.lib, d, &self.here, &n)).and_then(|p| std::fs::create_dir(p).map(|_| 0).map_err(|e| kind(&e))),
+            },
             29 => self.ioctl(a, v[0], v[1], m, &p.open),
             40 => {
                 let b = Rc::new(RefCell::new(vec![]));
@@ -494,14 +506,19 @@ impl World {
             _ => return Err(format!("call {n} of FUZIX is not imitated here; the program may still be right")),
         }))
     }
-    /// A path inside the folder, or none.
-    fn real(lib: &Option<PathBuf>, root: &Path, name: &str) -> Result<PathBuf, u16> {
+    /// A path inside the folder, or none. Names start at `here` in it.
+    fn real(lib: &Option<PathBuf>, root: &Path, here: &str, name: &str) -> Result<PathBuf, u16> {
+        let below;
         let (root, name) = match (lib, name.strip_prefix("/usr/lib/ku/")) {
             (Some(l), Some(n)) => (&**l, n),
-            _ => (root, name),
+            _ if here.is_empty() || name.starts_with('/') => (root, name),
+            _ => {
+                below = format!("{here}/{name}");
+                (root, &below[..])
+            }
         };
         let p = Path::new(name);
-        if !p.components().all(|c| matches!(c, Component::Normal(_) | Component::CurDir)) {
+        if !p.components().all(|c| matches!(c, Component::Normal(_) | Component::CurDir | Component::ParentDir)) {
             return Err(EACCES);
         }
         let root = root.canonicalize().map_err(|_| EIO)?;
@@ -533,9 +550,20 @@ impl World {
             Open::List(v, 0)
         };
         let to = match &mut self.disk {
-            Disk::Memory(files) if !write && matches!(name, "." | "./") => list(files.keys().map(|n| n.split('/').next().unwrap().to_string()).collect::<std::collections::BTreeSet<_>>().into_iter().collect()),
             Disk::Memory(files) => {
-                let name = name.trim_start_matches("./").to_string();
+                // Something in a file, as if it were a folder.
+                let folder = name.ends_with("/.");
+                let name = flat(name);
+                if folder && files.contains_key(&name) {
+                    return Err(ENOTDIR);
+                }
+                let within = if name.is_empty() { name.clone() } else { format!("{name}/") };
+                if !write && files.keys().any(|n| n.starts_with(&within)) {
+                    let all: std::collections::BTreeSet<String> = files.keys().filter_map(|n| n.strip_prefix(&within)).map(|n| n.split('/').next().unwrap().to_string()).collect();
+                    let to = list(all.into_iter().collect());
+                    open[slot] = Some(Rc::new(RefCell::new(Handle { to, read, write, append })));
+                    return Ok(slot as u16);
+                }
                 match files.get_mut(&name) {
                     Some(_) if create && new => return Err(EEXIST),
                     Some(f) => if empty { f.clear() },
@@ -547,7 +575,7 @@ impl World {
                 Open::Mem { name, at: 0 }
             }
             Disk::Folder(d) => {
-                let p = Self::real(&self.lib, d, name)?;
+                let p = Self::real(&self.lib, d, &self.here, name)?;
                 if p.is_dir() {
                     if write {
                         return Err(EISDIR);
@@ -572,18 +600,18 @@ impl World {
     }
     fn remove(&mut self, name: &str) -> Result<u16, u16> {
         match &mut self.disk {
-            Disk::Memory(f) => f.remove(name.trim_start_matches("./")).map(|_| 0).ok_or(ENOENT),
-            Disk::Folder(d) => std::fs::remove_file(Self::real(&self.lib, d, name)?).map(|_| 0).map_err(|e| kind(&e)),
+            Disk::Memory(f) => f.remove(&flat(name)).map(|_| 0).ok_or(ENOENT),
+            Disk::Folder(d) => std::fs::remove_file(Self::real(&self.lib, d, &self.here, name)?).map(|_| 0).map_err(|e| kind(&e)),
         }
     }
     fn rename(&mut self, from: &str, to: &str) -> Result<u16, u16> {
         match &mut self.disk {
             Disk::Memory(f) => {
-                let v = f.remove(from.trim_start_matches("./")).ok_or(ENOENT)?;
-                f.insert(to.trim_start_matches("./").into(), v);
+                let v = f.remove(&flat(from)).ok_or(ENOENT)?;
+                f.insert(flat(to), v);
                 Ok(0)
             }
-            Disk::Folder(d) => std::fs::rename(Self::real(&self.lib, d, from)?, Self::real(&self.lib, d, to)?).map(|_| 0).map_err(|e| kind(&e)),
+            Disk::Folder(d) => std::fs::rename(Self::real(&self.lib, d, &self.here, from)?, Self::real(&self.lib, d, &self.here, to)?).map(|_| 0).map_err(|e| kind(&e)),
         }
     }
     /// Only what a terminal answers.
@@ -715,15 +743,23 @@ impl World {
             }
             Open::Mem { name, at } => {
                 let Disk::Memory(f) = &mut self.disk else { unreachable!() };
+                let used: usize = f.values().map(|v| v.len()).sum();
                 let f = f.entry(name.clone()).or_default();
                 if h.append {
                     *at = f.len()
+                }
+                // What fits, and nothing when it is full.
+                let free = self.room.map_or(usize::MAX, |r| r.saturating_sub(used) + f.len().saturating_sub(*at));
+                let from = &from[..from.len().min(free)];
+                if from.is_empty() {
+                    return Err(ENOSPC);
                 }
                 if f.len() < *at + from.len() {
                     f.resize(*at + from.len(), 0)
                 }
                 f[*at..*at + from.len()].copy_from_slice(from);
-                *at += from.len()
+                *at += from.len();
+                return Ok(from.len() as u16);
             }
             Open::Real(f) => {
                 if h.append {
@@ -768,6 +804,18 @@ fn kind(e: &std::io::Error) -> u16 {
         std::io::ErrorKind::PermissionDenied => EACCES,
         _ => EIO,
     }
+}
+/// A path without "." and "..".
+fn flat(p: &str) -> String {
+    let mut v: Vec<&str> = vec![];
+    for c in p.split('/') {
+        match c {
+            "" | "." => {}
+            ".." if v.last().is_some_and(|l| *l != "..") => drop(v.pop()),
+            c => v.push(c),
+        }
+    }
+    v.join("/")
 }
 /// Puts a program in the memory as execve does.
 fn load(p: &mut Proc, code: &[u8], args: &[&str]) -> Result<(), String> {

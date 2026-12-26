@@ -179,10 +179,11 @@ fn random_programs() {
     }
 }
 
-/// One command that starts the stages in turn, from a folder with all of them.
-#[test]
-fn as_one_command() {
-    let to = std::env::temp_dir().join(format!("ku-kit-{}", std::process::id()));
+/// The command, and a disk with what it needs in "usr".
+fn whole_kit() -> (Image, BTreeMap<String, Vec<u8>>) {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static N: AtomicU32 = AtomicU32::new(0);
+    let to = std::env::temp_dir().join(format!("ku-kit-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
     ku::kit(&to).unwrap();
     let mut d = BTreeMap::new();
     for f in ["ku0", "ku1", "ku2", "ku3", "ku4", "ku5", "ku6", "parts", "lib/prelude.ku", "lib/con.ku", "lib/os.ku"] {
@@ -190,6 +191,47 @@ fn as_one_command() {
     }
     let ku = Image::fuzix(std::fs::read(to.join("ku")).unwrap());
     std::fs::remove_dir_all(&to).unwrap();
+    (ku, d)
+}
+/// A folder with a ku.toml, and others that it needs.
+#[test]
+fn a_project_as_one_command() {
+    let (ku, mut d) = whole_kit();
+    let (main, part, ring, deep) = ("use con\nuse part\nuse ring\nfn main() {\n    con.putn(part.a() + ring.b())\n}\n", "pub fn a() -> u16 { return 1 }\n", "use deep\npub fn b() -> u16 { return deep.c() + 1 }\n", "pub fn c() -> u16 { return 40 }\n");
+    for (n, t) in [
+        ("w/app/ku.toml", "# it\n\nname = \"app\"\ntarget = \"fuzix\"   # here\n[deps]\nring = \"../ring\"\ndeep = \"../ring/../deep/\"\n"),
+        ("w/app/src/main.ku", main),
+        ("w/app/src/part.ku", part),
+        ("w/ring/ku.toml", "name = \"ring\"\ntarget = \"fuzix\"\n[deps]\ndeep = \"../deep\"\n"),
+        ("w/ring/src/ring.ku", ring),
+        ("w/deep/ku.toml", "name = \"deep\"\ntarget = \"fuzix\"\n"),
+        ("w/deep/src/deep.ku", deep),
+    ] {
+        d.insert(n.into(), t.into());
+    }
+    let mut after = step(&ku, d.clone(), &["ku", "-O1", "-L", "usr", "w/app"]).unwrap();
+    assert_eq!(after.len(), d.len() + 1);
+    let b = after.remove("w/app/build/app").unwrap();
+    assert_eq!(b, with(&compiler().0, &[("main", main), ("part", part), ("ring", ring), ("deep", deep)], 1).unwrap().code);
+    assert_eq!(run(&Image::fuzix(b), &["app"]).unwrap(), (0, "42".into()));
+    // What is wrong with it, and where.
+    let wrong = |name: &str, from: &str, to: &str| {
+        let mut d = d.clone();
+        let t = String::from_utf8(d[name].clone()).unwrap();
+        assert!(t.contains(from));
+        d.insert(name.into(), t.replace(from, to).into());
+        step(&ku, d, &["ku", "-L", "usr", "w/app"]).unwrap_err()
+    };
+    assert!(wrong("w/app/ku.toml", "\"app\"", "app").starts_with("w/app/ku.toml:3: "));
+    assert!(wrong("w/ring/ku.toml", "fuzix", "multicomp").starts_with("w/ring/ku.toml: this is not for"));
+    assert!(wrong("w/app/ku.toml", "../ring\"", "../king\"").contains("king"));
+    assert!(wrong("w/ring/src/ring.ku", "c() + 1", "c() + true").starts_with("ring.ku:2: "));
+    assert!(step(&ku, d.clone(), &["ku", "-L", "usr", "w"]).unwrap_err().contains("ku.toml"));
+}
+/// One command that starts the stages in turn, from a folder with all of them.
+#[test]
+fn as_one_command() {
+    let (ku, mut d) = whole_kit();
     let hello = std::fs::read_to_string(home().join("examples/hello.ku")).unwrap();
     d.insert("a/hello.ku".into(), hello.clone().into());
     let before = d.len();
