@@ -164,23 +164,25 @@ pub fn function(sym: u16, b: Option<*tree.St>) {
     // The likely best first, each build costs as much as the last: a pointer gains for sure,
     // a number is compared with nothing at all, and only what helps gets a second one.
     let sure = n != 0 && points(c[0])
-    var alone: Option<*tree.Var> = None
+    var alone = false
     if !sure {
         choose(c[0], None)
-        if n != 0 && shared(c[0]) {
+        alone = shared(c[0])
+        if alone {
             // Is it that one, or is it those that share its register? First they alone.
             out = c[0]
-            likely()
-            attempt(c[0], None)
-            alone = c[0]
+            attempt(c[1], None)
             out = None
-            likely()
         } else { attempt(None, None) }
     }
     if n != 0 { attempt(c[0], None) }
-    if alone != None && best_u == alone {
+    if alone && best_u == c[1] {
+        // When that one costs little (4%) it is good too, in the other register.
         out = c[0]
-        likely()
+        if peep.high - high < 2 && (peep.low - low) >> 8 < high * 10 {
+            c[0] = c[1]
+            c[1] = out
+        } else { likely() }
     }
     if n > 1 {
         let one = best_u != None

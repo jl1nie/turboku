@@ -176,7 +176,8 @@ pub fn ex() -> *tree.Ex {
     if tree.binary(op) {
         let b = ex()
         // Behind an instruction a variable is best in memory: that is no reason for a register.
-        if b.op == tree.LOCAL {
+        // What multiplies or divides goes to X.
+        if b.op == tree.LOCAL && (op < tree.MUL || op > tree.REMS) {
             let v = b as *tree.Var
             v.uses -= min(weight, v.uses)
         }

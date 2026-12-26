@@ -1382,8 +1382,7 @@ fn pair_way(k: u8, a: *tree.Ex, b: *tree.Ex) -> bool {
         ev(a)
         let n = last
         to_x(b)
-        if a.w == 1 { return !wrote(n, ins.B) }
-        return !wrote(n, ins.D)
+        return !wrote(n, acc(a))
     }
     if k == 1 {
         to_x(b)
@@ -1391,15 +1390,13 @@ fn pair_way(k: u8, a: *tree.Ex, b: *tree.Ex) -> bool {
         ev(a)
         return !wrote(n, ins.X)
     }
-    let t = temp()
+    var t: *tree.Var = &temps[0]
     if a.w == 1 {
-        ev(a)
-        slot(ins.STB, t, 0)
+        t = aside(a)
         to_x(b)
         slot(ins.LDB, t, 0)
     } else {
-        ev(b)
-        slot(ins.STD, t, 0)
+        t = aside(b)
         ev(a)
         slot(ins.LDX, t, 0)
     }
@@ -2031,9 +2028,7 @@ fn store_way(k: u8, p: *tree.Ex, e: *tree.Ex) -> bool {
             em(ins.STX)
         }
         5 => {
-            ev(e)
-            let t = temp()
-            slot(st, t, 0)
+            let t = aside(e)
             to_x(p.a)
             slot(ld_, t, 0)
             learn(e)
