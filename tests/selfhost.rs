@@ -407,14 +407,26 @@ fn rotations() {
         assert_eq!(run(&with(&compiler().0, &[("turns", &src)], level).unwrap(), &["x"]), Ok((0, String::new())), "-O{level}")
     }
 }
-/// A loop that waits for an interrupt reads its variable in every turn.
+/// A loop that waits for an interrupt reads its variable in every turn, with all compilers.
 #[test]
 fn waiting() {
-    let src = "var flag: u8\nfn wait(x: u8) {\n flag = x\n while flag == 0 { }\n}\nfn main() {\n wait(1)\n wait(2)\n wait(3)\n}\n";
-    for level in 0..3 {
-        // ldb flag; beq back to it
-        let i = with(&compiler().0, &[("main", src)], level).unwrap();
-        assert!(i.code.windows(5).any(|w| w[0] == 0xf6 && w[3..] == [0x27, 0xfb]), "-O{level}")
+    let byte = "var flag: u8\nfn wait(x: u8) {\n flag = x\n while flag == 0 { }\n}\nfn main() {\n wait(1)\n wait(2)\n wait(3)\n}\n";
+    let word = "var flag: u16\nvar out: u16\nfn wait(x: u16) {\n var n: u16 = 0\n flag = x\n while flag == 0 { n += 1 }\n out = n\n}\nfn main() {\n wait(1)\n wait(2)\n wait(3)\n}\n";
+    for (src, load) in [(byte, &[0xf6][..]), (word, &[0xfc, 0xbe, 0xfe])] {
+        // A jump back, with the variable read from its address in between.
+        let reads = |i: &Image| {
+            let c = &i.code;
+            (0..c.len() - 1).any(|k| {
+                let to = k as i32 + 2 + c[k + 1] as i8 as i32;
+                c[k] == 0x27 && to >= 0 && to < k as i32 && (to as usize..k).any(|j| load.contains(&c[j]) && j + 3 <= k)
+            })
+        };
+        for o in [Options::default(), small()] {
+            assert!(reads(&ku::compile_for(src, &o, project::target("fuzix").unwrap()).unwrap()), "ours: {src}")
+        }
+        for level in 0..3 {
+            assert!(reads(&with(&compiler().0, &[("main", src)], level).unwrap()), "-O{level}: {src}")
+        }
     }
 }
 #[test]
