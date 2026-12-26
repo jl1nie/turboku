@@ -59,12 +59,14 @@ fn edit(row: u8, to: []u8, files: u8) -> u16 {
 }
 // What it is and who made it: at the start, and for About.
 pub fn splash() {
-    let row = box(7, 36, "")
-    term.go(row + 2, 34)
+    let row = box(9, 36, "")
+    term.go(row + 2, 31)
     term.reverse(true)
-    term.text("    TurboKu    ")
+    term.text("    TurboKu 0.0.1    ")     // the version of tku, not of the compiler in Rust
     term.reverse(false)
-    term.go(row + 4, 38)
+    term.go(row + 4, 27)
+    term.text("an editor and compiler for ku")
+    term.go(row + 6, 38)
     term.text("JL1NIE")
 }
 // Something to read; any key goes on.
