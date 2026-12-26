@@ -1,6 +1,7 @@
 // What the first pass finds out about each symbol of the program.
 use say
 
+// size: of a function its text; of a variable without a value how far it is from the first one.
 pub struct Sy { at: u16, size: u16, calls: u8, kind: u8, ret: u8, flags: u8 }
 pub const NEED: u8 = 1
 pub const DONE: u8 = 2

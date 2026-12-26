@@ -34,7 +34,7 @@ fn main(args: []*u8) -> u8 {
         let l = mem.low
         let name = load.text()
         match k {
-            'G' => load.word()
+            'G' => s.size = load.word()
             'D' => {
                 load.word()
                 loop {
@@ -63,6 +63,18 @@ fn main(args: []*u8) -> u8 {
     }
     if load.here() > 20000 { inline.inner = 20 }
     save.open(args[2], n)
+    // The last stage puts these one behind the other as they come: all of them first, so that
+    // it is known how far apart they are.
+    var far: u16 = 0
+    for i in 0..n {
+        let s = &syms.all[i]
+        if s.kind == 'G' {
+            let k = s.size
+            s.size = far
+            far += k
+            write(i)
+        }
+    }
     var more = true
     while more {
         more = false
@@ -70,13 +82,7 @@ fn main(args: []*u8) -> u8 {
             let s = &syms.all[i]
             if s.flags & (syms.NEED | syms.DONE) == syms.NEED {
                 more = true
-                s.flags |= syms.DONE
-                let m = mem.high
-                let l = mem.low
-                mem.had = m - l
-                symbol(s, i)
-                mem.high = m
-                mem.low = l
+                write(i)
             }
         }
     }
@@ -86,6 +92,16 @@ fn main(args: []*u8) -> u8 {
     con.putn(mem.least)
     con.puts(" bytes of the middle stage were free\n")
     return 0
+}
+fn write(i: u16) {
+    let s = &syms.all[i]
+    s.flags |= syms.DONE
+    let m = mem.high
+    let l = mem.low
+    mem.had = m - l
+    symbol(s, i)
+    mem.high = m
+    mem.low = l
 }
 fn symbol(s: *syms.Sy, i: u16) {
     load.go(s.at)

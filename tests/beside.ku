@@ -1,0 +1,85 @@
+// Arrays that lie near each other and are walked with one index.
+use con
+const N = 12
+var a: [N]u8
+var b: [N]i8
+var gap: [90]u8
+var c: [N]u8
+var d: [N]u8
+var wa: [N]u16
+var wb: [N]u16
+var wc: [N]i16
+var wd: [N]u16
+let known: [N]u8 = [3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5, 8]
+fn show(x: u16) {
+    con.putn(x)
+    con.puts(" ")
+}
+fn fill() {
+    for i in 0..N {
+        a[i] = u8(i * 3)
+        b[i] = i8(i) - 6
+        c[i] = known[i]
+        d[i] = u8(200 - i)
+        wa[i] = i * 1000
+        wb[i] = 7 - i
+        wc[i] = i as i16 * -3
+        wd[i] = 0
+    }
+}
+fn pairs() -> u16 {
+    var n: u16 = 0
+    for i in 0..N {
+        for j in i + 1..N {
+            if a[i] + c[j] > d[j] - a[j] { n += 1 }
+            if b[i] < b[j] && c[i] != c[j] { n += 3 }
+        }
+    }
+    return n
+}
+fn from(k: u8) -> u16 {
+    var n: u16 = 0
+    for i in 0..4 {
+        for j in i * 5 + 1..N { n = n * 3 + u16(a[j]) + u16(c[j]) + u16(d[j]) + u16(k) }
+    }
+    return n
+}
+// What is written through one is read through another.
+fn shift() {
+    for i in 1..N - 1 {
+        a[i] = c[i - 1]
+        c[i] = d[i + 1] + a[i]
+        d[i] = a[i] ^ c[i]
+    }
+}
+fn words() -> u16 {
+    var s: u16 = 0
+    for i in 0..N {
+        wd[i] = wa[i] + wb[i]
+        s = s * 5 + wd[i] + wc[i] as u16
+        wa[i] = s
+    }
+    for i in 0..N { s ^= wa[i] + wb[i] * 2 + wd[i] }
+    return s
+}
+fn mixed() -> u16 {
+    var s: u16 = 0
+    for i in 0..N { s = s * 7 + u16(a[i]) + u16(known[i]) + wa[i] + u16(c[i]) + u16(gap[i]) + u16(d[i]) }
+    return s
+}
+fn main() {
+    for i in 0..90 { gap[i] = i }
+    fill()
+    show(pairs())
+    show(from(2))
+    shift()
+    show(pairs())
+    show(words())
+    show(mixed())
+    for i in 0..N {
+        show(u16(a[i]))
+        show(u16(c[i]))
+        show(u16(d[i]))
+        show(wa[i])
+    }
+}

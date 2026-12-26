@@ -423,6 +423,10 @@ fn copies() {
     same("copies", &src, &["x"])
 }
 /// The compiler compiles itself; what comes out does so too, and nothing changes any more.
+#[test]
+fn arrays_beside_each_other() {
+    same("beside", &std::fs::read_to_string(home().join("tests/beside.ku")).unwrap(), &["x"])
+}
 /// Bits turned round, comparisons by the high byte, loops that begin at once: each program
 /// answers with 0 when all is right.
 #[test]

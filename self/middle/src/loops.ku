@@ -5,6 +5,7 @@ use load
 use simp
 use look
 use opt
+use syms
 use say
 use lists
 
@@ -227,7 +228,7 @@ fn direct(l: Option<*tree.St>, v: *tree.Var) -> bool {
 // An element that a pointer could walk to.
 var found: Option<*tree.Ex>
 fn seek(e: *tree.Ex, s: *tree.Loop) {
-    if e.op == tree.INT || e.op <= tree.FRAME || e.op == tree.HELP || found != None { return }
+    if e.op == tree.INT || e.op <= tree.FRAME || e.op == tree.HELP || found != None && !counting { return }
     if e.op == tree.CALL {
         var rest = tree.args(e)
         while let Some(i) = rest {
@@ -236,7 +237,12 @@ fn seek(e: *tree.Ex, s: *tree.Loop) {
         }
         return
     }
-    if (e.op == tree.ELEM || e.op == tree.ELEMS) && on_var(e.b) {
+    if counting {
+        if (e.op == tree.ELEM || e.op == tree.ELEMS) && beside(e) && far != 0 && (kin == 0 || e.a.a != other) {
+            kin += 1
+            other = e.a.a
+        }
+    } else if (e.op == tree.ELEM || e.op == tree.ELEMS) && on_var(e.b) {
         let v = iv
         var ok = iw == 2 || ic == 0
         if !ok && v.flags & tree.RANGE != 0 { ok = v.lo + ic < 256 && v.hi + ic < 256 && v.lo < 256 }
@@ -251,7 +257,7 @@ fn seek(e: *tree.Ex, s: *tree.Loop) {
 }
 fn look_all(l: Option<*tree.St>, s: *tree.Loop) {
     var rest = l
-    while let Some(t) = rest && found == None {
+    while let Some(t) = rest && (found == None || counting) {
         var i: u8 = 0
         while let Some(x) = opt.direct(t, i) {
             seek(x.*, s)
@@ -263,6 +269,19 @@ fn look_all(l: Option<*tree.St>, s: *tree.Loop) {
         if t.op == tree.LOOP && let Some(c) = p.bottom { seek(c, s) }
         rest = t.next
     }
+}
+// Arrays with the same index that lie near each other: from three on one pointer is enough.
+var counting = false
+var kin: u8                     // others than the first, 2 for more
+var other = say.NOWHERE as *tree.Ex
+var far: u16                    // from the first
+fn beside(e: *tree.Ex) -> bool {
+    let a = e.a
+    if a.op != tree.ADDR || base.op != tree.ADDR || e.val != scale || !on_var(e.b) || iv != index || iw == 1 && ic != 0 { return false }
+    let x = syms.of(a.a as u16)
+    let y = syms.of(base.a as u16)
+    far = x.size + a.val - y.size - base.val
+    return x.kind == 'G' && y.kind == 'G' && far + ic * scale + 128 < 256
 }
 var base: *tree.Ex = say.NOWHERE as *tree.Ex
 var scale: u16
@@ -277,6 +296,11 @@ fn walk(s: *tree.Loop) -> bool {
     index = iv
     base = look.copy(e.a)
     scale = e.val
+    kin = 0
+    counting = true
+    if let Some(c) = s.top { seek(c, s) }
+    look_all(s.body, s)
+    counting = false
     pointer = opt.new(2, tree.PTR)
     let first = tree.statement(tree.SET)
     first.a = pointer as *tree.Ex
@@ -306,7 +330,10 @@ fn replace(e: *tree.Ex) -> *tree.Ex {
         }
         return e
     }
-    if (e.op == tree.ELEM || e.op == tree.ELEMS) && e.val == scale && look.same(e.a, base) && on_var(e.b) && iv == index { return simp.plus(pointer as *tree.Ex, ic * scale) }
+    if e.op == tree.ELEM || e.op == tree.ELEMS {
+        if e.val == scale && look.same(e.a, base) && on_var(e.b) && iv == index { return simp.plus(pointer as *tree.Ex, ic * scale) }
+        if kin > 1 && beside(e) { return simp.plus(pointer as *tree.Ex, far + ic * scale) }
+    }
     e.a = replace(e.a)
     if tree.binary(e.op) { e.b = replace(e.b) }
     return simp.simp(e)
@@ -417,7 +444,10 @@ fn taken(e: *tree.Ex, s: *tree.Loop) -> *tree.Ex {
 // The variable of a loop with a known number of turns only counts: a pointer can tell the
 // end, or a number that goes down to zero.
 fn count(s: *tree.Loop) {
-    let Some(v) = s.count else { return }
+    let Some(v) = s.count else {
+        ended(s)
+        return
+    }
     let Some(c) = s.bottom else { return }
     opt.recount(s.body)
     if v.uses != 0 || v.first != 0 { return }
@@ -454,6 +484,29 @@ fn count(s: *tree.Loop) {
         s.bottom = Some(simp.two(tree.NE, 1, t as *tree.Ex, simp.int(w, 0)))
     }
     s.count = None
+}
+// `while v < end` where v only moves a pointer: the pointer tells the end.
+fn ended(s: *tree.Loop) {
+    let Some(c) = s.top else { return }
+    let v = c.a as *tree.Var
+    if s.bottom != None || c.op != tree.LTU || c.a.op != tree.LOCAL || c.b.op != tree.INT || v.flags & tree.RANGE == 0 || max(v.lo, v.hi) > 255 { return }
+    opt.recount(s.body)
+    if v.uses != 0 || v.first != 0 { return }
+    var rest = s.step
+    var mine: Option<*tree.St> = None
+    var p: Option<*tree.St> = None
+    while let Some(st) = rest {
+        if opt.stride(st, v) == 1 { mine = rest } else if let Some(f) = opt.before(list, s as *tree.St, st.a as *tree.Var) {
+            if f.op == tree.ELEM && f.a.op == tree.ADDR && f.b == c.a && f.val < 16 && opt.stride(st, st.a as *tree.Var) == f.val { p = rest }
+        }
+        rest = st.next
+    }
+    let Some(its) = mine else { return }
+    let Some(st) = p else { return }
+    let Some(from) = opt.before(list, s as *tree.St, st.a as *tree.Var) else { return }
+    if elsewhere(v) { return }
+    s.top = Some(simp.two(tree.LTU, 1, st.a, simp.plus(look.copy(from.a), c.b.val * from.val)))
+    remove(s, its)
 }
 // Anywhere else in the function but in this loop and where it starts.
 fn elsewhere(v: *tree.Var) -> bool {
