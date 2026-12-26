@@ -658,7 +658,6 @@ pub fn before(l: Option<*tree.St>, s: *tree.St, v: *tree.Var) -> Option<*tree.Ex
         if t.op == tree.SET { if t.a as *tree.Var == v { r = Some(t.b) } } else if t.op != tree.STORE && t.op != tree.EXPR { if sets_here(t, v) || t.op != tree.IF { r = None } }
         rest = t.next
     }
-    if let Some(e) = r && e.op != tree.INT && e.op != tree.ADDR { return None }
     return r
 }
 // c for v = v + c, else 0.
@@ -684,7 +683,22 @@ fn one(l: Option<*tree.St>, s: *tree.Loop) {
     let Some(st) = s.step else { return }
     if st.next != None || stride(st, v) != 1 || sets(s.body, v) || v.flags & tree.TAKEN != 0 { return }
     let Some(from) = before(l, s as *tree.St, v) else { return }
-    if from.op != tree.INT { return }
+    if from.op != tree.INT {
+        // From another variable with known ends, or some more than that.
+        var e = from
+        var more: u16 = 0
+        if e.op == tree.ADD && e.b.op == tree.INT {
+            more = e.b.val
+            e = e.a
+        }
+        let u = e as *tree.Var
+        if e.op == tree.LOCAL && u.flags & tree.RANGE != 0 && v.flags & tree.RANGE == 0 && v.w == 2 && v.first == 2 && !is_param(v) && max(max(u.lo, u.hi), c.b.val) < 256 && more < 256 {
+            v.flags |= tree.RANGE
+            v.lo = u.lo + more
+            v.hi = max(u.hi + more, c.b.val)
+        }
+        return
+    }
     let a = from.val
     let z = c.b.val
     if c.op == tree.LTU && a >= z || c.op == tree.LTS && simp.cmp(c.op, simp.int(v.w, a), simp.int(v.w, z)).val == 0 { return }

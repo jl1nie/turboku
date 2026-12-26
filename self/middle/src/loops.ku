@@ -32,7 +32,39 @@ pub fn better(b: Option<*tree.St>) -> Option<*tree.St> {
     }
     opt.recount(b)
     top = b
-    return opt.clean(walk_all(b))
+    let r = opt.clean(walk_all(b))
+    near(r)
+    return r
+}
+// A value is used while it is still in a register:
+// x = ..; y = ..; if x ..   becomes   x = ..; if x ..; y = ..
+fn near(l: Option<*tree.St>) {
+    var rest = l
+    while let Some(a) = rest {
+        for l in lists.of(a) { near(l.*) }
+        while a.op == tree.SET && let Some(b) = a.next && let Some(c) = b.next && passes(a, b, c) {
+            b.next = c.next
+            c.next = Some(b)
+            a.next = Some(c)
+        }
+        rest = a.next
+    }
+}
+fn passes(a: *tree.St, b: *tree.St, c: *tree.St) -> bool {
+    let y = b.a as *tree.Var
+    if b.op != tree.SET || c.op != tree.IF || y.flags & tree.TAKEN != 0 || !look.idle(b.b) || !look.idle(c.a) { return false }
+    let x = a.a as *tree.Var
+    return opt.uses(c.a, x) != 0 && opt.uses(b.b, x) == 0 && opt.uses(c.a, y) == 0 && lists.of(c).all(|l| free(l.*, b, y))
+}
+// Only sets variables that have nothing to do with `b`.
+fn free(l: Option<*tree.St>, b: *tree.St, y: *tree.Var) -> bool {
+    var rest = l
+    while let Some(s) = rest {
+        let v = s.a as *tree.Var
+        if s.op != tree.SET || v == y || v.flags & tree.TAKEN != 0 || !look.idle(s.b) || opt.uses(s.b, y) != 0 || opt.uses(b.b, v) != 0 { return false }
+        rest = s.next
+    }
+    return true
 }
 var top: Option<*tree.St>
 // Statements that write to a variable whose place a byte takes, then all values.
