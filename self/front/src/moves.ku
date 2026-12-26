@@ -1,5 +1,5 @@
 // Values that have one owner: what happens to them, for the next stage to look at. Runs
-// over each function when all types are known, in programs with an own struct.
+// over each function that has to do with such values, when all types are known.
 use mem
 use lex
 use why
@@ -306,7 +306,7 @@ fn number(l: Option<*fr.Var>) {
     }
 }
 pub fn check(body: Option<*fr.St>) {
-    if !sy.owners { return }
+    if !sy.owns { return }
     count = 0
     number(fr.all)
     var rest = fr.closures

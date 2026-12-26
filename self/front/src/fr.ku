@@ -73,7 +73,7 @@ pub const MATCH: u8 = 49
 pub const ARM: u8 = 50          // without keys: all the others
 pub const PANIC: u8 = 51
 pub const NEVER: u8 = 52        // what was called before does not come back
-// Only in programs with an own struct, for `moves`; a: a variable.
+// Only in functions with owned values, for `moves`; a: a variable.
 pub const LINE: u8 = 53         // val: the line where the next statement starts
 pub const GIVE: u8 = 54         // it is taken apart
 pub const EMPTY: u8 = 55        // it turned out to hold nothing with an owner
@@ -108,6 +108,7 @@ pub struct Var {
 }
 pub fn variable(n: Option<*lex.Name>, ty: u8, flags: u8) -> *Var {
     let v = mem.take(sizeof(Var)) as *Var
+    sy.seen(ty)
     v.* = Var(LOCAL, ty, 0, v, n, vars, None, flags, level, 0, 0, 0)
     return v
 }
@@ -139,6 +140,7 @@ pub fn bare(op: u8, ty: u8) -> *Node {
     if op >= LAND && op != ITEM || op == CONST || op == CALL || op == PAIR || op == DO { size = 8 }
     if op >= ELEM || op == CONST { size = 10 }
     let n = mem.take(size) as *Node
+    sy.seen(ty)
     n.op = op
     n.ty = ty
     n.val = 0
@@ -356,7 +358,7 @@ fn apart(l: &mut List, e: *Node, place: bool, p: &Parts) {
 }
 fn stay(l: &mut List, old: Option<*Var>) {
     var rest = vars
-    while let Some(v) = rest && sy.owners && rest != old {
+    while let Some(v) = rest && sy.owns && rest != old {
         if v.name != None { add(&l, does(OVER, local(v))) }
         rest = v.next
     }
@@ -1071,6 +1073,7 @@ fn argument(ty: u8, how: u8) -> *Node {
 }
 fn parameter(n: *lex.Name, ty: u8, how: u8) {
     var t = ty
+    sy.seen(t)
     var flags = VMUT | VPARAM
     let w = sy.width(t)
     if how != 0 || w == 0 || w == 3 {
@@ -1502,6 +1505,12 @@ fn primary() -> *Node {
     return r
 }
 fn piece(n: *Node, off: u16, ty: u8) -> *Node {
+    // Made just now for this: nobody else has it, and it can be that part.
+    if n.op == DEREF && n as *u8 == mem.at(mem.high) {
+        n.val += off
+        n.ty = ty
+        return n
+    }
     if is_place(n) { return part(n, off, ty) }
     var l = List(None, None)
     let p = part(once(n, &l), off, ty)
@@ -1798,7 +1807,7 @@ fn binding(l: &mut List) {
     let v = local(declare(named, t, flags))
     if let Some(e) = value { add(&l, init(v, e)) } else {
         nothing(&l, v)
-        if sy.owners { add(&l, does(BEGINS, v)) }
+        if sy.owns { add(&l, does(BEGINS, v)) }
     }
 }
 fn is_struct(of: Option<*sy.Sym>) -> bool {
@@ -2862,11 +2871,23 @@ fn found(s: *sy.Sym, e: *Node, flags: u8, binds: &mut List, p: &mut Parts) -> *s
     return v
 }
 fn stmt(l: &mut List) {
-    if sy.owners {
-        let n = statement(LINE) as *St
-        n.val = lex.line
-        add(&l, n)
+    let line = lex.line
+    let last = l.last
+    a_stmt(&l)
+    if !sy.owns { return }
+    // Before it: where it starts.
+    let n = statement(LINE) as *St
+    n.val = line
+    if let Some(k) = last {
+        n.next = k.next
+        k.next = Some(n)
+    } else {
+        n.next = l.head
+        l.head = Some(n)
     }
+    if n.next == None { l.last = Some(n) }
+}
+fn a_stmt(l: &mut List) {
     match lex.tok {
         token.VAR | token.LET => binding(&l)
         token.IF => {
@@ -2955,6 +2976,7 @@ pub fn body(s: *sy.Sym) -> Option<*St> {
     loops = 0
     level = 0
     closures = None
+    sy.owns = false
     ret = s.ty
     fails = false
     if s.file == 1 && lex.names + token.MAIN == sy.name(s) && sy.kind[ret] == sy.ENUM && is_error(ret) { fails = sy.k(sy.ta[ret]) == sy.U8 }
