@@ -14,6 +14,8 @@ use menu
 use build
 use files
 use pages
+use indent
+use options
 
 var word: [40]u8                // that was looked for
 var other: [40]u8               // what takes its place
@@ -61,10 +63,10 @@ fn insert(s: []u8) {
 fn character(c: u8) {
     let here = view.cur
     if view.over && here != text.len && text.at(here) != '\n' { text.delete(here, 1) }
-    if c == '}' && blank() {
+    if indent.closes(c) && (column() == 0 || blank()) && let Some(n) = indent.of_closing(text.begin_of(view.cur)) {
         // It belongs under the line that opened.
-        let k = min(column(), 4)
-        back_by(k)
+        let x = column()
+        if x > n { back_by(x - n) } else { blanks(n - x) }
     }
     var one: [1]u8
     one[0] = c
@@ -94,8 +96,15 @@ fn enter() {
     var q = p
     while q != view.cur && text.at(q) == ' ' { q += 1 }
     var deep = q - p
-    if view.cur != p && text.at(view.cur - 1) == '{' { deep += 4 }
-    let x = column()
+    if q != view.cur {
+        // What follows starts the new line.
+        var next = view.cur
+        while next != text.len && text.at(next) == ' ' { next += 1 }
+        var c: u8 = 0
+        if next != text.len { c = text.at(next) }
+        deep = indent.behind(view.cur, c)
+        text.delete(view.cur, next - view.cur)
+    }
     if !text.insert(view.cur, "\n") {
         full()
         return
@@ -190,6 +199,23 @@ fn copy(gone: bool) {
     text.marks[text.FROM] = view.cur
     text.marks[text.TO] = view.cur + n
     view.settle()
+}
+// The lines of the block, or the one of the cursor and then the next one.
+fn indent_() {
+    let line = view.line
+    if block() != 0 {
+        if !indent.lines(text.marks[text.FROM], text.marks[text.TO] - 1) { full() }
+        view.cur = 0
+        view.settle()
+        view.go_line(line)
+        moved()
+        return
+    }
+    view.cur = text.begin_of(view.cur)
+    if !indent.lines(view.cur, view.cur) { full() }
+    view.touch_line(0)
+    view.want = 0
+    view.go_line(line + 1)
 }
 fn delete_block() {
     let n = block()
@@ -514,7 +540,7 @@ fn screen() {
 }
 let lines: [16][]u8 = [
     "Arrows, ^E ^X ^S ^D   one place        ^K B  ^K K   block from, to",
-    "^A ^F                 one word         ^K C  ^K V   copy, move it here",
+    "^A ^F                 one word         ^K C  ^K V   copy, move here",
     "Home End, ^Q S ^Q D   ends of a line   ^K Y  ^K H   delete, hide it",
     "PgUp PgDn, ^R ^C      one page         ^K R  ^K W   from, to a file",
     "^W ^Z                 roll             ^K S  ^K D   save",
@@ -524,11 +550,11 @@ let lines: [16][]u8 = [
     "Del, ^G   a character                  ^Q F  ^L     find, once more",
     "^T        a word                       ^Q A         replace",
     "^Y        a line                       ^Q G         go to a line",
-    "^Q Y      to the end of the line",
+    "^Q Y      to the end of the line       ^B           set the indent",
     "^V, Ins   write over                   ^U           undo",
     "F9 compile   F8, F7 next mistake, the one before",
-    "^F9 run      Alt+F5 what the program wrote",
-    "F10 or Alt with a letter for the menus",
+    "^F9 run      ^C stops it   Alt+F5 what the program wrote",
+    "F2 save  F3 open  F6 file before  F5 zoom  F10, Alt+letter menus",
 ]
 fn help() {
     box.drawn = true
@@ -557,6 +583,7 @@ fn do_(what: menu.Do) {
         Copy => copy(false)
         Move => copy(true)
         Delete => delete_block()
+        Indent => indent_()
         Hide => {
             view.block = !view.block
             view.all()
@@ -582,6 +609,12 @@ fn do_(what: menu.Do) {
         Primary => {
             box.line("Primary file (empty: the one in the window)", &build.primary)
             redraw()
+        }
+        Keep => {
+            match options.save() {
+                Ok(_) => tell("The options are in tku.cfg now, for the next time in this folder")
+                Err(e) => failed(e)
+            }
         }
         Zoom => zoom()
         Keys => help()
@@ -706,6 +739,7 @@ fn key(k: u16) {
         }
         20 => delete_to(max(word_right(), min(view.cur + 1, text.len)))
         25 => delete_line()
+        2 => indent_()
         22 | term.INS => view.over = !view.over
         11 => block_key()
         21 => undo()
@@ -745,6 +779,7 @@ fn main(args: []*u8) -> u8 {
     }
     text.start(sys.memory(1500))
     menu.redraw = redraw
+    options.load()
     build.project = files.is_there("ku.toml")
     term.begin()
     term.clear()

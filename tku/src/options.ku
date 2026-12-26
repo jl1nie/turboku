@@ -1,0 +1,41 @@
+// What is chosen in the menus, kept in a file of the folder at hand.
+use os
+use build
+use menu
+
+pub fn save() -> Result<u16, Error> {
+    var b: [240]u8
+    let s = format(&b, "-O{menu.level}\nprimary {build.primary[..build.length(&build.primary)]}\narguments {build.args[..build.length(&build.args)]}\n")
+    let f = os.create("tku.cfg")? "The options cannot be written"
+    let r = os.write(&f, s)
+    os.close(f)
+    if let Ok(n) = r && n == s.len { return Ok(n) }
+    return Err(Error("The disk is full"))
+}
+pub fn load() {
+    let Ok(f) = os.open("tku.cfg") else { return }
+    var b: [240]u8
+    var n: u16 = 0
+    if let Ok(k) = os.read(&f, &b) { n = k }
+    os.close(f)
+    var at: u16 = 0
+    while at < n {
+        var end = at
+        while end < n && b[end] != '\n' { end += 1 }
+        var from = at
+        while from < end && b[from] != ' ' { from += 1 }
+        if from < end { from += 1 }
+        match b[at] {
+            '-' => if at + 2 < end && b[at + 2] >= '0' && b[at + 2] <= '2' { menu.level = b[at + 2] - '0' }
+            'p' => take(&build.primary, b[from..end])
+            'a' => take(&build.args, b[from..end])
+            _ => {}
+        }
+        at = end + 1
+    }
+}
+fn take(to: []u8, s: []u8) {
+    let n = min(s.len, to.len - 1)
+    for i in 0..n { to[i] = s[i] }
+    to[n] = 0
+}

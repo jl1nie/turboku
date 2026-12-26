@@ -76,7 +76,7 @@ pub fn show() {
     }
     term.flush()
 }
-fn length(s: []u8) -> u16 { return files.length(s) }
+pub fn length(s: []u8) -> u16 { return files.length(s) }
 // What is compiled: a file, or "." for the project of this folder.
 pub var project: bool
 pub fn source() -> []u8 {

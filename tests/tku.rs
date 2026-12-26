@@ -210,7 +210,7 @@ fn from_mistake_to_mistake() {
 fn a_level_and_a_primary_file() {
     let two = [("main.ku", "use part\n\nfn main() { part.go() }\n"), ("part.ku", "use con\npub fn go() { con.puts(\"part\") }\n")];
     // The third of the levels, and main.ku as the file to compile while part.ku is in the window.
-    let e = play_all(&two, &["part.ku"], &["\x1bc", DOWN, DOWN, DOWN, DOWN, DOWN, "\r", "\x1bc", "\x1b[A", "\r", "main.ku\r", RUN]);
+    let e = play_all(&two, &["part.ku"], &["\x1bo", DOWN, DOWN, "\r", "\x1bo", "p", "main.ku\r", RUN]);
     assert!(e.last().starts_with("part\nPress"), "{}", e.last());
     let small = e.files["main"].len();
     let e = play_all(&two, &["main.ku"], &[F9]);
@@ -254,8 +254,98 @@ fn a_project() {
     // One file on its own is still possible.
     let mut more = PROJECT.to_vec();
     more.push(("hello.ku", HELLO));
-    let e = play_all(&more, &["src/main.ku"], &["\x1bc", "\x1b[A", "\r", "hello.ku\r", RUN]);
+    let e = play_all(&more, &["src/main.ku"], &["\x1bop", "hello.ku\r", RUN]);
     assert!(e.last().starts_with("Hello\n"), "{}", e.last());
+}
+/// Every item of every menu does what it says.
+#[test]
+fn the_menus() {
+    let two = [("a.ku", HELLO), ("b.ku", "b\n")];
+    let m = |keys: &[&str]| {
+        let mut k = vec!["\x1b"];
+        k.clear();
+        k.extend(keys);
+        play_all(&two, &["a.ku"], &k)
+    };
+    // Its letter, and arrows and Enter.
+    for (menu, items) in [
+        ("f", vec!["New", "Open...", "Save", "Save as...", "File before", "Exit"]),
+        ("e", vec!["Undo", "Indent block or line", "Block begin", "Block end", "Copy block", "Move block", "Delete block", "Hide block", "Read block...", "Write block..."]),
+        ("s", vec!["Find...", "Find again", "Replace...", "Go to line..."]),
+        ("r", vec!["Run", "Arguments...", "User screen"]),
+        ("c", vec!["Compile", "Next mistake", "Mistake before"]),
+        ("o", vec!["Fast to compile", "In between", "Fast to run", "Primary file...", "Zoom", "Save options"]),
+        ("h", vec!["Keys", "About TurboKu"]),
+    ] {
+        let e = m(&[&format!("\x1b{menu}")]);
+        for (i, n) in items.iter().enumerate() {
+            let r = e.last().lines().nth(2 + i).unwrap();
+            assert!(r.contains(&format!("{}{n} ", if i == 0 { "«" } else { "│" }).replace("«", "« ").replace("│", "│ ")) || r.contains(&format!("*{n} ")), "{n}: {r}");
+        }
+        assert!(e.last().lines().nth(2 + items.len()).unwrap().contains("└─"));
+    }
+    let down = |n: usize| DOWN.repeat(n);
+    let pick = |menu: &str, n: usize| format!("\x1b{menu}{}\r", down(n));
+    m(&[&pick("f", 0)]).shows("NONAME.ku");
+    m(&[&pick("f", 1)]).shows("─ Open ─");
+    m(&["x", &pick("f", 2)]).shows("─── 1:2 ─");
+    m(&[&pick("f", 3)]).shows("─ Save as ─");
+    m(&[&pick("f", 0), &pick("f", 4)]).shows("┌─ a.ku ─");
+    assert_eq!(m(&[&pick("f", 5)]).code, Some(0));
+    m(&["xy", &pick("e", 0)]).shows("│use con");
+    m(&["  \x1b[H", &pick("e", 1)]).shows("│use con");
+    m(&[&pick("e", 2), DOWN, &pick("e", 3)]).shows("│«use con»");
+    let block = format!("{}{DOWN}{}", pick("e", 2), pick("e", 3));
+    assert_eq!(m(&[&block, &pick("e", 4)]).last().matches("use con").count(), 2);
+    assert_eq!(m(&[&block, DOWN, &pick("e", 5)]).last().matches("use con").count(), 1);
+    assert!(!m(&[&block, &pick("e", 6)]).last().contains("use con"));
+    m(&[&block, &pick("e", 7)]).shows("│use con ");
+    m(&[&pick("e", 8)]).shows("─ Read block from file ─");
+    m(&[&block, &pick("e", 9)]).shows("─ Write block to file ─");
+    m(&[&pick("s", 0)]).shows("─ Find ─");
+    m(&["\x11Fn\r", &pick("s", 1)]).shows("─── 3:2 ─");
+    m(&[&pick("s", 2)]).shows("─ Find ─");
+    m(&[&pick("s", 3)]).shows("─ Go to line ─");
+    assert!(m(&[&pick("r", 0)]).last().starts_with("Hello\n"));
+    m(&[&pick("r", 1)]).shows("─ Arguments for the program ─");
+    assert!(m(&[RUN, " ", &pick("r", 2)]).last().starts_with("Hello\n"));
+    assert!(m(&[&pick("c", 0)]).files.contains_key("a"));
+    let e = play_all(&[("a.ku", "fn main() { let a: u8 = true }\n\nfn f() { let b: u8 = true }\nfn g() {}\n")], &["a.ku"], &[F9, &pick("c", 1), &pick("c", 2)]);
+    e.shows("─── 1:1 ─");
+    for (n, name) in ["Fast to compile", "In between", "Fast to run"].iter().enumerate() {
+        m(&[&pick("o", n), "\x1bh\x1bo"]).shows(&format!("*{name} "));
+    }
+    m(&[&pick("o", 3)]).shows("─ Primary file");
+    assert!(!m(&[&pick("o", 4)]).last().contains("Messages"));
+    m(&[&pick("h", 0)]).shows("─ Keys ─");
+    let e = m(&[&pick("h", 0)]);
+    assert_eq!(e.last().lines().skip(3).take(16).filter(|l| l.chars().nth(5) == Some('│') && l.chars().nth(74) == Some('│')).count(), 16, "{}", e.last());
+    m(&[&pick("h", 1)]).shows("an editor and compiler");
+    // A letter that several items have goes from one to the next.
+    m(&["\x1bob"]).shows("*Fast to compile");
+    m(&["\x1bof"]).shows("« Fast to run");
+    m(&["\x1boff"]).shows("«*Fast to compile");
+    m(&["\x1bebb\r", "\x1b[C"]).shows("Hello");
+    // Another menu from an open one.
+    m(&["\x1bf\x1bh"]).shows("About TurboKu");
+}
+/// They are there again the next time.
+#[test]
+fn keeps_the_options() {
+    let files = [("a.ku", "fn main(a: []*u8) {\n    print(\"{a[1]}\\n\")\n}\n"), ("b.ku", "b\n")];
+    let e = play_all(&files, &["b.ku"], &["\x1bo\x1b[B\x1b[B\r", "\x1bop", "a.ku\r", "\x1bra", "one\r", "\x1bos", " ", RUN]);
+    assert!(e.last().starts_with("one\n"), "{}", e.last());
+    assert_eq!(e.file("tku.cfg"), "-O2\nprimary a.ku\narguments one\n");
+    let size = e.files["a"].len();
+    let mut again = files.to_vec();
+    again.push(("tku.cfg", "-O2\nprimary a.ku\narguments one\n"));
+    let e = play_all(&again, &["b.ku"], &[RUN]);
+    assert!(e.last().starts_with("one\n"), "{}", e.last());
+    assert_eq!(e.files["a"].len(), size);
+    // Nonsense in it does no harm.
+    let mut wrong = files.to_vec();
+    wrong.push(("tku.cfg", "-O7\n\nx\n-\nprimary"));
+    play_all(&wrong, &["b.ku"], &["\x1bo"]).shows("*Fast to compile");
 }
 #[test]
 fn goes_through_folders() {
@@ -317,6 +407,41 @@ fn types_and_indents() {
     assert_eq!(t("abc\x1b[H\x1b[2~xy"), "xyc");
     let e = play(&[("a.ku", "\u{e9}t\u{e9}\tx")], &["a.ku"], &["b", F2]);
     assert_eq!(e.file("a.ku"), "b\u{e9}t\u{e9}\tx");
+}
+/// The sources of the IDE and of the compiler are as the IDE would have them.
+#[test]
+fn indents_like_the_sources() {
+    for d in ["tku/src", "self/common/src", "self/ku/src", "self/link/src", "lib", "targets/fuzix"] {
+        for f in std::fs::read_dir(home().join(d)).unwrap() {
+            let f = f.unwrap().path();
+            let t = std::fs::read_to_string(&f).unwrap();
+            if f.extension().unwrap() != "ku" || t.len() > 20_000 {
+                continue;
+            }
+            let flat: String = t.lines().map(|l| format!("{}\n", l.trim_start())).collect();
+            for from in [&t, &flat] {
+                let e = play(&[("a.ku", from)], &["a.ku"], &["\x0bB\x11C\x0bK", "\x02", F2]);
+                for (i, (a, b)) in t.lines().zip(e.file("a.ku").lines()).enumerate() {
+                    assert_eq!(b, a, "{}:{}", f.display(), i + 1)
+                }
+                assert_eq!(e.file("a.ku").len(), t.len());
+            }
+        }
+    }
+}
+#[test]
+fn indents() {
+    let t = |keys: &str| play(&[("a.ku", "")], &["a.ku"], &[keys, F2]).file("a.ku").to_string();
+    assert_eq!(t("a = [\r1,\r2\r]\rb"), "a = [\n    1,\n    2\n]\nb");
+    assert_eq!(t("f(a, {\rb\r})\rc"), "f(a, {\n    b\n})\nc");
+    assert_eq!(t("if a {\rf(b,\rc)\rd"), "if a {\n    f(b,\n        c)\n    d");
+    assert_eq!(t("p(\"{\")\rc = '{'\r// {\rd"), "p(\"{\")\nc = '{'\n// {\nd");
+    assert_eq!(t("a {b}\x1b[D\r"), "a {b\n}");
+    assert_eq!(t("a  b\x1b[D\x1b[D\x1b[D\r"), "a\nb");
+    let e = play(&[("a.ku", "fn f() {\nif a {\nb()\n} else {\n      c()\n}\n  \n\td()\n}\n")], &["a.ku"], &["\x02\x02\x02\x02\x02\x02\x02\x02\x02", F2, "\x15\x15\x15\x15\x15\x15\x15\x15\x15", F2]);
+    assert_eq!(e.file("a.ku"), "fn f() {\nif a {\nb()\n} else {\n      c()\n}\n  \n\td()\n}\n");
+    let e = play(&[("a.ku", "fn f() {\nif a {\nb()\n} else {\n      c()\n}\n  \n\td()\n}\n")], &["a.ku"], &["\x02\x02\x02\x02\x02\x02\x02\x02\x02", F2]);
+    assert_eq!(e.file("a.ku"), "fn f() {\n    if a {\n        b()\n    } else {\n        c()\n    }\n\n    d()\n}\n");
 }
 #[test]
 fn moves_and_deletes() {
@@ -410,7 +535,8 @@ fn a_long_file() {
         let (a, b) = (run(&keys[..keys.len() - 1]), run(keys));
         (b.cycles - a.cycles, b.bytes - a.bytes)
     };
-    let (long, longer) = (text(24_000), text(100_000));
+    let (long, longer) = (text(20_000), text(100_000));
+    let source: String = std::fs::read_to_string(home().join("tku/src/main.ku")).unwrap().lines().take_while(|l| *l != "// ---- keys ----").map(|l| format!("{}\n", l.trim_start())).collect();
     for (what, t, keys) in [
         ("a letter", &long, vec!["\x11C", "x", "y", "z"]),
         ("the first letter at the start", &long, vec!["x\x11C ", "\x11R", "x"]),
@@ -419,6 +545,7 @@ fn a_long_file() {
         ("a page down", &long, vec!["x", "\x03", "\x03"]),
         ("to the end", &long, vec!["x", "\x11C"]),
         ("^Y", &long, vec!["\x18", "\x19", "\x19"]),
+        ("a source of 15 KB: ^B for all of it", &source, vec!["\x0bB\x11C\x0bK", "\x02"]),
         ("100 KB: a letter", &longer, vec!["\x11C", "x", "y", "z"]),
         ("100 KB: to the end", &longer, vec!["x", "\x11C"]),
     ] {
@@ -484,6 +611,47 @@ impl Model {
         let b = self.begin(self.at);
         b != self.at && self.t[b..self.at].iter().all(|c| *c == b' ')
     }
+    /// How deep the lines are that opened what is open at p.
+    fn open(&self, p: usize) -> Vec<usize> {
+        let mut v = vec![];
+        let mut from = 0;
+        for l in self.t[..p].split(|c| *c == b'\n') {
+            let deep = self.deep(from);
+            let mut i = 0;
+            while i < l.len() {
+                match l[i] {
+                    b'{' | b'(' | b'[' => v.push(deep),
+                    b'}' | b')' | b']' => drop(v.pop()),
+                    b'/' if l.get(i + 1) == Some(&b'/') => break,
+                    q @ (b'"' | b'\'') => {
+                        i += 1;
+                        while i < l.len() && l[i] != q {
+                            i += if l[i] == b'\\' { 2 } else { 1 }
+                        }
+                    }
+                    _ => {}
+                }
+                i += 1
+            }
+            from += l.len() + 1
+        }
+        v
+    }
+    fn deep(&self, p: usize) -> usize {
+        self.t[p..].iter().take_while(|c| **c == b' ').count()
+    }
+    /// The line that starts at b gets as many blanks as it should have.
+    fn indent(&mut self, b: usize) {
+        let d = self.deep(b);
+        let e = self.end(b);
+        let mut v = self.open(b);
+        let first = self.t[b + d..e].iter().take_while(|c| b"})]".contains(c)).count();
+        let want = if b + d == e { 0 } else if first == 0 { v.last().map_or(0, |n| n + 4) } else {
+            v.reverse();
+            v.get(first - 1).copied().unwrap_or(0)
+        };
+        self.t.splice(b..b + d, vec![b' '; want]);
+    }
     fn put(&mut self, s: &[u8]) {
         self.t.splice(self.at..self.at, s.iter().copied());
         self.at += s.len();
@@ -499,8 +667,24 @@ impl Model {
         match k {
             "\r" => {
                 let mut n = self.t[b..self.at].iter().take_while(|c| **c == b' ').count();
-                if self.at > b && self.t[self.at - 1] == b'{' {
-                    n += 4
+                if b + n < self.at {
+                    let k = self.deep(self.at);
+                    self.t.drain(self.at..self.at + k);
+                    // Of this line: what it leaves open, and what it closes beyond its start.
+                    let (was, now) = (self.open(b), self.open(self.at));
+                    let kept = (b..=self.at).map(|p| self.open(p).len()).min().unwrap();
+                    let first = self.t[b + n..self.at].iter().take_while(|c| b"})]".contains(c)).count();
+                    let short = (b..self.at).any(|p| b"})]".contains(&self.t[p]) && self.open(p).is_empty() && self.open(p + 1).is_empty());
+                    let closes = self.t.get(self.at).is_some_and(|c| b"})]".contains(c));
+                    n = if closes {
+                        now.last().copied().unwrap_or(n)
+                    } else if now.len() > kept {
+                        n + 4
+                    } else if short || was.len() - kept == first {
+                        n
+                    } else {
+                        was[kept]
+                    };
                 }
                 self.put(b"\n");
                 self.put(&vec![b' '; n]);
@@ -559,13 +743,20 @@ impl Model {
                 let b = self.begin(self.at);
                 self.at = (b + self.want).min(self.end(b));
             }
-            "}" => {
-                if self.blank() {
-                    let n = col.min(4);
-                    self.t.drain(self.at - n..self.at);
-                    self.at -= n;
+            "}" | ")" => {
+                if let Some(n) = self.open(b).last().copied()
+                    && (col == 0 || self.blank())
+                {
+                    self.t.splice(b..self.at, vec![b' '; n]);
+                    self.at = b + n;
                 }
-                self.put(b"}");
+                self.put(k.as_bytes());
+            }
+            "\x02" => {
+                self.indent(b);
+                let e = self.end(b);
+                self.at = if e == self.t.len() { b } else { e + 1 };
+                self.log += 80;
             }
             _ if k.len() == 1 && (b' '..127).contains(&k.as_bytes()[0]) => self.put(k.as_bytes()),
             _ => {}
@@ -592,10 +783,12 @@ fn random(seed: u64, single: bool, big: bool) {
         text += &format!("{i}").repeat(n);
         text += "\n"
     }
-    let mut kinds = vec!["a", "b", " ", "{", "}", "\r", "\t", "\x7f", "\x7f", "\x07", "\x19", "\x1b[C", "\x1b[D", "\x1b[A", "\x1b[B", "\x1b[A", "\x1b[B", "\x1b[5~", "\x1b[6~", "\x11D", "\x11S"];
+    let mut kinds = vec!["a", "b", " ", "{", "}", "(", ")", "\"", "\x02", "\r", "\r", "\t", "\x7f", "\x7f", "\x07", "\x19", "\x1b[C", "\x1b[D", "\x1b[A", "\x1b[B", "\x1b[A", "\x1b[B", "\x1b[5~", "\x1b[6~", "\x11D", "\x11S"];
     let mut m = Model { t: text.clone().into_bytes(), at: 0, want: 0, log: 0 };
     let mut keys = vec![];
     if big {
+        // The brackets that belong together must be in memory both.
+        kinds.retain(|k| !["}", ")", "\x02"].contains(k));
         kinds.extend(["\x11C", "\x11R", "\x0bS", "\x1b[5~", "\x1b[6~", "\x1b[6~", "find", "line", "find", "line"]);
     }
     let mut before = vec![m.t.clone()];

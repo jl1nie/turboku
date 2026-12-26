@@ -1,0 +1,146 @@
+// How deep a line belongs: from the brackets before it. Those in texts, characters and
+// comments do not count.
+use text
+use view
+
+pub const STEP: u16 = 4
+// What a part of a line leaves open, and what it closes that was open before.
+var ups: u16
+var downs: u16
+var first: u16                  // of these, before anything else
+pub fn closes(c: u8) -> bool { return c == '}' || c == ')' || c == ']' }
+fn scan(from: u16, to: u16) {
+    ups = 0
+    downs = 0
+    first = 0
+    var p = from
+    var start = true
+    while p < to {
+        let c = text.at(p)
+        p += 1
+        if closes(c) {
+            if ups != 0 { ups -= 1 } else {
+                downs += 1
+                if start { first = downs }
+            }
+            continue
+        }
+        if c == ' ' || c == '\t' { continue }
+        start = false
+        if c == '{' || c == '(' || c == '[' { ups += 1 } else if c == '/' {
+            if p < to && text.at(p) == '/' { return }
+        } else if c == '"' || c == '\'' {
+            while p < to {
+                let d = text.at(p)
+                p += 1
+                if d == c { break }
+                if d == '\\' { p += 1 }
+            }
+        }
+    }
+}
+fn letter(p: u16) -> u16 {
+    var q = p
+    while q != text.len && (text.at(q) == ' ' || text.at(q) == '\t') { q += 1 }
+    return q
+}
+fn deep(p: u16) -> u16 { return view.column_of(letter(p)) }
+// These are never inside of anything.
+let words: [5][]u8 = ["fn ", "pub ", "use ", "struct ", "enum "]
+fn outside(p: u16) -> bool {
+    for w in words { if text.is_at(p, w) { return true } }
+    return false
+}
+var known: bool                 // false when that is before the part in memory
+// How deep the line is that opened the bracket which the closing one number `n` before the
+// line at p would close.
+fn opener(p: u16, n: u16) -> Option<u16> {
+    var q = p
+    var left = n
+    known = true
+    while q != 0 {
+        q = text.begin_of(q - 1)
+        scan(q, text.end_of(q))
+        if ups >= left { return Some(deep(q)) }
+        if outside(q) { return None }
+        left += downs - ups
+    }
+    known = text.base == 0
+    return None
+}
+// For a new line at p, which is not among the blanks at the start of one.
+pub fn behind(p: u16, c: u8) -> u16 {
+    let q = text.begin_of(p)
+    scan(q, p)
+    let here = deep(q)
+    var n = downs
+    if closes(c) {
+        if ups != 0 { return here }
+        n += 1
+    } else if ups != 0 { return here + STEP } else if downs == first { return here }
+    if let Some(d) = opener(q, n) { return d }
+    return here
+}
+// For a closing bracket in the line at p.
+pub fn of_closing(p: u16) -> Option<u16> { return opener(p, 1) }
+// Gives the line at p as many blanks as this.
+fn set(p: u16, n: u16) -> bool {
+    let q = letter(p)
+    var was = q - p
+    var i = p
+    while i != q {
+        if text.at(i) == '\t' {
+            text.delete(p, was)
+            was = 0
+            break
+        }
+        i += 1
+    }
+    if was > n { text.delete(p, was - n) }
+    while was < n {
+        let k = min(n - was, 16)
+        if !text.insert(p, "                "[..k]) { return false }
+        was += k
+    }
+    return true
+}
+const MOST: u16 = 40
+var open: [MOST]u8              // how deep the lines are that opened something here
+// All lines from the one at p to the one at `to`. False when the memory is full.
+pub fn lines(p: u16, to: u16) -> bool {
+    let start = text.begin_of(p)
+    var q = start
+    var left = text.lines(start, to)
+    var n: u16 = 0              // so many are open here
+    var gone: u16 = 0           // and so many were closed that were open before
+    loop {
+        let a = letter(q)
+        var want: u16 = 0
+        scan(q, text.end_of(q))
+        let (u, d, f) = (ups, downs, first)
+        if outside(a) {
+            n = 0
+            gone = 0
+        } else if a != text.len && text.at(a) != '\n' {
+            var k = f
+            if f == 0 { k = 1 }
+            if k <= n { want = u16(open[min(n - k, MOST - 1)]) } else if let Some(w) = opener(start, gone + k - n) { want = w } else {
+                if !known { want = deep(q) }
+                k = 0
+            }
+            if f == 0 && k != 0 { want += STEP }
+        }
+        if !set(q, want) { return false }
+        if d > n {
+            gone += d - n
+            n = 0
+        } else { n -= d }
+        for i in 0..u {
+            if n < MOST { open[n] = u8(want) }
+            n += 1
+        }
+        if left == 0 { return true }
+        left -= 1
+        q = text.next_line(q)
+    }
+}
