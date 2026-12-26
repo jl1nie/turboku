@@ -1,0 +1,342 @@
+// Source files as tokens, and the names in them.
+use os
+use con
+use mem
+use long
+use token
+
+let given: *u8 = "min max abs panic assert replace len main _ prelude bool u8 i8 u16 i16 u32 i32 Option next push pop clear map filter enumerate zip rev step_by sum count fold any all "
+let words: *u8 = "fn let var const struct if else while loop for in break continue return match true false null as sizeof enum own use pub mut extern "
+
+// The text follows the struct.
+pub struct Name { next: *Name, n: u16, tok: u8, len: u8 }
+var heads: [64]*Name
+pub var first: *Name            // they are one behind the other
+pub var count: u16
+
+// ---- names ----
+fn same(a: *u8, b: *u8, n: u8) -> bool {
+    var p = a
+    var q = b
+    var k = n
+    while k != 0 {
+        if p.* != q.* { return false }
+        p += 1
+        q += 1
+        k -= 1
+    }
+    return true
+}
+pub fn text_of(n: *Name) -> *u8 { return (n + 1) as *u8 }
+pub fn intern(s: *u8, n: u8) -> *Name {
+    var h = n
+    for i in 0..n { h = h + h + s[i] }
+    let at = &heads[h & 63]
+    var p = at.*
+    while p != null {
+        if p.len == n && same(text_of(p), s, n) { return p }
+        p = p.next
+    }
+    p = mem.keep(sizeof(Name) + u16(n)) as *Name
+    if first == null { first = p }
+    p.* = Name(at.*, count, token.NAME, n)
+    count += 1
+    let t = text_of(p)
+    for i in 0..n { t[i] = s[i] }
+    at.* = p
+    return p
+}
+fn list(s: *u8, word: u8) {
+    var p = s
+    var t = word
+    while p.* != 0 {
+        var n: u8 = 0
+        while p[n] != ' ' { n += 1 }
+        let w = intern(p, n)
+        w.tok = t
+        if t != token.NAME { t += 1 }
+        p += n
+        p += 1
+    }
+}
+pub fn start() {
+    list(given, token.NAME)
+    list(words, token.FN)
+}
+
+// ---- files ----
+pub var files: [32]*Name
+pub var file: u8                // the one being read
+pub var dirs: []*u8
+var fd: u16
+var path: [80]u8
+var plen: u8
+fn put(s: *u8, n: u8) {
+    for i in 0..n {
+        if plen < 79 {
+            path[plen] = s[i]
+            plen += 1
+        }
+    }
+    path[plen] = 0
+}
+// Opens NAME.ku in one of the folders.
+pub fn open(f: u8) {
+    if f != 0 { os.sys(2, fd, 0, 0) }
+    file = f
+    line = 1
+    at = 0
+    end = 0
+    ends = false
+    nest = 0
+    for d in dirs {
+        plen = 0
+        var n: u8 = 0
+        while d[n] != 0 { n += 1 }
+        put(d, n)
+        put("/", 1)
+        put(text_of(files[f]), files[f].len)
+        put(".ku", 3)
+        match os.sys(1, (&path) as u16, 0, 0) {
+            Ok(n) => {
+                fd = n
+                return
+            }
+            Err(_) => {}
+        }
+    }
+    con.putc('\'')
+    con.write(text_of(files[f])[0..u16(files[f].len)])
+    con.puts("' is not in any of the folders\n")
+    os.exit(1)
+}
+var buf: [256]u8
+var at: u16                     // in buf
+var end: u16
+fn peek() -> u8 {
+    if at == end {
+        at = 0
+        end = 0
+        match os.sys(7, fd, (&buf) as u16, 256) { Ok(n) => end = n, Err(_) => {} }
+        if end == 0 { buf[0] = 0 }
+    }
+    return buf[at]
+}
+fn step() { if at != end { at += 1 } }
+
+pub fn bad(t: *u8) {
+    con.write(text_of(files[file])[0..u16(files[file].len)])
+    con.puts(".ku:")
+    con.putn(line)
+    con.puts(": ")
+    con.puts(t)
+    con.putc('\n')
+    os.exit(1)
+}
+
+// ---- tokens ----
+pub var tok: u8
+pub var name: *Name
+pub var text: [256]u8
+pub var size: u8
+pub var line: u16
+var ends: bool                  // a new line here ends a statement
+var nest: u16                   // a bit for each open bracket, 1 when lines do not count
+
+fn letter(c: u8) -> bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c == '_' }
+fn digit(c: u8) -> bool { return c >= '0' && c <= '9' }
+fn escape() -> u8 {
+    step()
+    let c = peek()
+    match c {
+        'n' => return 10
+        'r' => return 13
+        't' => return 9
+        '0' => return 0
+        '\\' | '\'' | '"' => return c
+        _ => bad("unknown escape")
+    }
+    return 0
+}
+fn number() {
+    var radix: u16 = 10
+    long.is(0, 0)
+    long.over = false
+    if peek() == '0' {
+        step()
+        if peek() == 'x' {
+            radix = 16
+            step()
+        } else if peek() == 'b' {
+            radix = 2
+            step()
+        }
+    }
+    loop {
+        var c = peek()
+        if c != '_' {
+            if digit(c) { c -= '0' } else {
+                if !letter(c) {
+                    if long.over { bad("this number does not fit in 32 bits") }
+                    return
+                }
+                c = (c | 32) - 87
+            }
+            if u16(c) >= radix { bad("bad number") }
+            long.times(radix, u16(c))
+        }
+        step()
+    }
+}
+fn quoted() {
+    size = 0
+    step()
+    loop {
+        var c = peek()
+        if c == '"' { break }
+        if c == '\n' || at == end { bad("string not closed") }
+        if c == '\\' { c = escape() }
+        text[size] = c
+        size += 1
+        if size == 255 { bad("the string is too long") }
+        step()
+    }
+    step()
+}
+pub fn next() {
+    let stop = ends
+    loop {
+        let c = peek()
+        if c == ' ' || c == '\t' || c == '\r' { step() } else if c == '\n' {
+            step()
+            line += 1
+            if stop && nest & 1 == 0 {
+                tok = token.NL
+                ends = false
+                return
+            }
+        } else if c == '/' {
+            step()
+            if peek() != '/' {
+                tok = '/'
+                equals()
+                return
+            }
+            while peek() != '\n' && at != end { step() }
+        } else { break }
+    }
+    let c = peek()
+    ends = true
+    if letter(c) {
+        size = 0
+        loop {
+            let d = peek()
+            if !letter(d) && !digit(d) { break }
+            text[size] = d
+            size += 1
+            if size == 60 { bad("this name is too long") }
+            step()
+        }
+        name = intern(&text, size)
+        tok = name.tok
+        if tok != token.NAME { ends = tok >= token.BREAK && tok <= token.NULL && tok != token.MATCH }
+        return
+    }
+    if digit(c) {
+        tok = token.NUM
+        number()
+        return
+    }
+    if c == '"' {
+        tok = token.STR
+        quoted()
+        return
+    }
+    if c == '\'' {
+        tok = token.NUM
+        step()
+        var d = peek()
+        if d == '\\' { d = escape() }
+        long.is(0, u16(d))
+        step()
+        if peek() != '\'' { bad("bad character") }
+        step()
+        return
+    }
+    tok = c
+    if at == end {
+        tok = token.EOF
+        return
+    }
+    step()
+    let d = peek()
+    match c {
+        '(' | '[' => nest = nest * 2 + 1
+        '{' => nest = nest * 2
+        ')' | ']' | '}' => {
+            nest /= 2
+            return
+        }
+        '.' => {
+            if d == '.' { tok = token.DOTS } else if d == '*' { tok = token.AT } else {
+                ends = false
+                return
+            }
+            step()
+            ends = tok == token.AT
+            return
+        }
+        '<' => if d == '<' {
+            tok = token.SHL
+            step()
+        }
+        '>' => {
+            if d == '>' {
+                tok = token.SHR
+                step()
+            }
+            equals()
+            ends = tok == '>' || tok == token.SHR
+            return
+        }
+        '&' => if d == '&' {
+            tok = token.AND
+            step()
+            ends = false
+            return
+        }
+        '|' => if d == '|' {
+            tok = token.OR
+            step()
+            ends = false
+            return
+        }
+        '-' => if d == '>' {
+            tok = token.ARROW
+            step()
+            ends = false
+            return
+        }
+        '=' => if d == '>' {
+            tok = token.FAT
+            step()
+            ends = false
+            return
+        }
+        '!' | '+' | '*' | '%' | '^' => {}
+        '~' | ',' | ':' | ';' => {
+            ends = false
+            return
+        }
+        _ => bad("unexpected character")
+    }
+    equals()
+}
+fn equals() {
+    ends = false
+    if peek() == '=' && (tok < 128 && tok != '(' && tok != '[' && tok != '{') {
+        tok |= 128
+        step()
+    }
+}
+

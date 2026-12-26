@@ -1,0 +1,26 @@
+enum State { Attract, Play, HiScore, GameOver, Pause }
+var state: State
+var timer: u8
+var score: u16
+
+fn tick(ev: u8) {
+    match state {
+        Attract => if ev == 1 {
+            state = Play
+            score = 0
+            timer = 60
+        }
+        Play => {
+            if timer != 0 { timer -= 1 } else { state = HiScore }
+            score += u16(ev)
+        }
+        HiScore => if ev == 2 { state = GameOver }
+        GameOver => if ev == 1 { state = Attract }
+        Pause => if ev == 3 { state = Play }
+    }
+}
+fn init() {
+    state = Play
+    timer = 5
+}
+fn run() { tick(2) }

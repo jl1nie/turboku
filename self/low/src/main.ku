@@ -1,0 +1,222 @@
+// The third stage of ku for FUZIX: from trees with types to bytes and words.  ku6 IN OUT
+use con
+use mem
+use next
+use say
+use load
+use save
+use sy
+use fr
+use low
+use check
+
+// ---- the trees ----
+fn type() -> u8 {
+    let t = load.byte()
+    if t < sy.MEMORY { return t }
+    return sy.memory(load.word())
+}
+var table: **fr.Var
+fn items() -> *fr.Node {
+    var first: *fr.Node = null
+    var last: *fr.Node = null
+    for i in 0..load.num() {
+        let e = fr.node(fr.ITEM, 0, ex(load.byte()), null)
+        if first == null { first = e } else { last.val = e as u16 }
+        last = e
+    }
+    return first
+}
+fn ex(op: u8) -> *fr.Node {
+    let ty = type()
+    match op {
+        fr.CONST | fr.END => {
+            var high: u16 = 0
+            if sy.width(ty) == 5 { high = load.word() }
+            let e = fr.constant(load.word(), ty)
+            e.b = high as *fr.Node
+            if op == fr.END { e.a = 2 as *fr.Node }
+            return e
+        }
+        fr.LOCAL => {
+            let v = table[load.num()]
+            let off = load.num()
+            if off == 0 && ty == v.ty { return v as *fr.Node }
+            return fr.part(v as *fr.Node, off, ty)
+        }
+        fr.STR => {
+            let e = fr.node(op, ty, null, null)
+            e.val = load.num()
+            return e
+        }
+        fr.GLOB => {
+            let e = fr.node(op, ty, load.num() as *fr.Node, null)
+            e.val = load.num()
+            return e
+        }
+        fr.DEREF => {
+            let v = load.word()
+            let e = fr.node(op, ty, ex(load.byte()), null)
+            e.val = v
+            return e
+        }
+        fr.CALLV => return fr.node(fr.CALL, ty, items(), low.VALUE as *fr.Node)
+        fr.CALL => {
+            let s = load.num()
+            return fr.node(op, ty, items(), s as *fr.Node)
+        }
+        fr.MAKE => {
+            let v = load.num()
+            let e = fr.node(op, ty, items(), null)
+            e.val = v
+            return e
+        }
+        fr.DO => {
+            let a = block()
+            return fr.node(op, ty, a, ex(load.byte()))
+        }
+        fr.ELEM => {
+            let v = load.num()
+            let many = load.num()
+            let a = ex(load.byte())
+            let e = fr.node(op, ty, a, ex(load.byte()))
+            e.val = v
+            e.next = many as *fr.Node
+            return e
+        }
+        _ => {}
+    }
+    let a = ex(load.byte())
+    if op >= fr.LAND || op == fr.PAIR { return fr.node(op, ty, a, ex(load.byte())) }
+    return fr.node(op, ty, a, null)
+}
+fn maybe() -> *fr.Node {
+    let op = load.byte()
+    if op == 0 { return null }
+    return ex(op)
+}
+fn block() -> *fr.Node {
+    var first: *fr.Node = null
+    var last: *fr.Node = null
+    loop {
+        let op = load.byte()
+        if op == 0 { return first }
+        let s = fr.node(op, 0, null, null)
+        if first == null { first = s } else { last.next = s }
+        last = s
+        match op {
+            fr.SET | fr.INIT => {
+                s.a = ex(load.byte())
+                s.b = ex(load.byte())
+            }
+            fr.EXPR | fr.PANIC => s.a = ex(load.byte())
+            fr.RETURN => s.a = maybe()
+            fr.IF | fr.LOOP | fr.UNTIL => {
+                s.a = maybe()
+                if op == fr.UNTIL { s.a.val = load.word() }
+                s.b = block()
+                s.val = block() as u16
+            }
+            fr.MATCH => {
+                s.a = ex(load.byte())
+                var arm: *fr.Node = null
+                while load.byte() != 0 {
+                    let a = fr.node(fr.ARM, 0, items(), null)
+                    a.b = block()
+                    if arm == null { s.b = a } else { arm.next = a }
+                    arm = a
+                }
+            }
+            _ => {}
+        }
+    }
+    return null
+}
+fn function() {
+    fr.start()
+    sy.start()
+    // The variables stand behind the body.
+    let size = load.word()
+    let body = load.here()
+    load.go(body + size)
+    fr.ret = type()
+    let n = load.num()
+    table = mem.take(n * 2) as **fr.Var
+    for i in 0..n {
+        let ty = type()
+        let m = load.byte()
+        var name: *u8 = null
+        if m & 128 != 0 { name = 1 as *u8 }
+        let v = fr.declare(name, ty, m & 63)
+        if m & 64 != 0 { fr.result = v }
+        if m & fr.VRANGE != 0 {
+            v.lo = load.word()
+            v.hi = load.word()
+        }
+        table[i] = v
+    }
+    let end = load.here()
+    load.go(body)
+    let b = block()
+    load.go(end)
+    low.function(b)
+}
+fn main(args: []*u8) -> u8 {
+    if args.len < 3 {
+        con.puts("ku6 IN OUT\n")
+        return 1
+    }
+    mem.start(0xd000)
+    load.open(args[1])
+    save.open(args[2], load.word())
+    loop {
+        let k = load.byte()
+        if k == 0 { break }
+        let m = mem.high
+        let l = mem.low
+        load.origin()
+        if k == 'O' {
+            check.function()
+            mem.high = m
+            mem.low = l
+            mem.code = mem.keep(0)
+            continue
+        }
+        save.byte(k)
+        save.num(load.num())
+        let name = load.text()
+        save.text(name, load.size)
+        say.where = name
+        say.wlen = u8(load.size)
+        match k {
+            'G' => save.word(load.word())
+            'D' => {
+                save.word(load.word())
+                loop {
+                    let c = load.byte()
+                    save.byte(c)
+                    if c == 0 { break }
+                    if c == 255 { save.num(load.num()) } else { for i in 0..c { save.byte(load.byte()) } }
+                }
+            }
+            'X' => {
+                save.byte(load.byte())
+                let c = load.byte()
+                save.byte(c)
+                for i in 0..c { save.byte(load.byte()) }
+            }
+            'F' => function()
+            _ => {}
+        }
+        say.where = null
+        mem.high = m
+        mem.low = l
+        mem.code = mem.keep(0)
+    }
+    save.close()
+    load.close()
+    if next.at(args, 3) { next.go(args, 3) }
+    con.putn(mem.least)
+    con.puts(" bytes of the third stage were free\n")
+    return 0
+}

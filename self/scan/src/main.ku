@@ -1,0 +1,171 @@
+// The first stage of ku for FUZIX: from source files to one file of tokens.
+//
+//     ku0 OUT MAIN FOLDER...
+//
+// MAIN is the name of the first file, without .ku; files are looked for in the folders.
+// Behind the tokens come the files and the names, and where these start.
+use con
+use os
+use mem
+use next
+use save
+use long
+use lex
+use token
+use why
+
+// How much is written.
+var low: u16
+var high: u16
+fn b(x: u8) {
+    save.byte(x)
+    low += 1
+    if low == 0 { high += 1 }
+}
+fn w(x: u16) {
+    b(u8(x >> 8))
+    b(u8(x))
+}
+fn n(x: u16) { if x < 128 { b(u8(x)) } else { w(x | 0x8000) } }
+
+var count: u8                   // of files
+fn number(n: *lex.Name) -> u8 {
+    for f in 0..count { if lex.files[f] == n { return f } }
+    if count == token.FILES { lex.bad("too many files") }
+    lex.files[count] = n
+    count += 1
+    return count - 1
+}
+fn length(s: *u8) -> u8 {
+    var n: u8 = 0
+    while s[n] != 0 { n += 1 }
+    return n
+}
+fn end_of_line() {
+    if lex.tok != token.NL && lex.tok != token.EOF { lex.bad("expected end of statement") }
+    while lex.tok == token.NL { lex.next() }
+}
+// All tokens of a file.
+fn tokens() {
+    var said: u16 = 0           // the last line that was written
+    var was: u8 = 0             // the token before, and the one before that
+    var word: u8 = 0
+    var deep: u8 = 0
+    loop {
+        let t = lex.tok
+        if t == token.NL {
+            while lex.tok == token.NL { lex.next() }
+            b(token.NL)
+            said = lex.line
+            w(said)
+            was = t
+            continue
+        }
+        // Declarations are looked at from behind their name.
+        if lex.line != said || deep == 0 && was == token.NAME && word >= token.FN {
+            b(token.LINE)
+            said = lex.line
+            w(said)
+        }
+        word = was
+        was = t
+        if t == '{' { deep += 1 }
+        if t == '}' { deep -= 1 }
+        match t {
+            token.NAME => {
+                b(t)
+                n(lex.name.n)
+            }
+            token.NUM => {
+                if long.h != 0 {
+                    b(token.LONG)
+                    w(long.h)
+                } else { b(t) }
+                w(long.l)
+            }
+            token.STR => {
+                b(t)
+                b(lex.size)
+                for i in 0..lex.size { b(lex.text[i]) }
+            }
+            _ => b(t)
+        }
+        if t == token.EOF { return }
+        lex.next()
+    }
+}
+struct File { low: u16, high: u16, uses: u32 }
+var files: [32]File
+fn main(args: []*u8) -> u8 {
+    if args.len == 3 && args[1][0] == '-' {
+        // What the next stage wants to say.
+        con.puts(why.texts[args[2][0] - 1])
+        con.putc('\n')
+        return 1
+    }
+    if args.len < 4 {
+        con.puts("ku0 OUT MAIN FOLDER...\n")
+        return 1
+    }
+    mem.start(0xd800)
+    lex.start()
+    var k: u16 = 3
+    while k < args.len && !next.at(args, k) { k += 1 }
+    lex.dirs = args[3..k]
+    number(lex.intern("prelude", 7))
+    number(lex.intern(args[2], length(args[2])))
+    save.open(args[1], 0)
+    low = 4
+    var f: u8 = 0
+    while f < count {
+        lex.open(f)
+        lex.next()
+        while lex.tok == token.NL { lex.next() }
+        let to = &files[f]
+        to.uses = 0
+        while lex.tok == token.USE {
+            lex.next()
+            if lex.tok != token.NAME { lex.bad("expected a name") }
+            to.uses |= u32(1) << number(lex.name)
+            lex.next()
+            end_of_line()
+        }
+        to.low = low
+        to.high = high
+        tokens()
+        f += 1
+    }
+    let l = low
+    let h = high
+    b(count)
+    for i in 0..count {
+        w(lex.files[i].n)
+        w(files[i].high)
+        w(files[i].low)
+        w(u16(files[i].uses >> 16))
+        w(u16(files[i].uses))
+    }
+    // Where the text of each name starts, behind these numbers, and where the last one ends.
+    w(lex.count)
+    var p = lex.first
+    var at: u16 = 0
+    for i in 0..lex.count {
+        w(at)
+        at += u16(p.len)
+        p = (lex.text_of(p) + p.len) as *lex.Name
+    }
+    w(at)
+    p = lex.first
+    for i in 0..lex.count {
+        let t = lex.text_of(p)
+        for j in 0..p.len { b(t[j]) }
+        p = (t + p.len) as *lex.Name
+    }
+    w(h)
+    w(l)
+    save.close()
+    if next.at(args, k) { next.go(args, k) }
+    con.putn(mem.least)
+    con.puts(" bytes of the first stage were free\n")
+    return 0
+}

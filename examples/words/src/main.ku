@@ -1,0 +1,38 @@
+use con
+use arena
+use names
+use lex
+
+let keywords: [3][]u8 = ["let", "if", "while"]
+var heads: [16]*names.Name
+var room: [400]u8
+
+fn show(s: []u8) { for c in s { con.putc(c) } }
+
+fn main() {
+    var table = names.new(&heads, arena.new(&room))
+    for k in keywords {
+        match names.put(&table, k) {
+            Some(p) => p.value = 1000
+            None => panic("no room for the keywords")
+        }
+    }
+    var order: [..8]*names.Name
+    for t in lex.new("let sum = a + b let b = sum + 10") {
+        if t.kind != lex.Kind.Word { continue }
+        match names.put(&table, t.text) {
+            Some(p) => {
+                if p.value == 0 { assert(order.push(p)) }
+                p.value += 1
+            }
+            None => panic("no room for a name")
+        }
+    }
+    // Keywords started at 1000, so what is below was new.
+    for p in order {
+        show(p.text)
+        con.putc(' ')
+        con.putn(p.value)
+        con.putc('\n')
+    }
+}

@@ -1,0 +1,250 @@
+// Writes the file between the stages, from trees.
+use os
+use say
+use mem
+use tree
+
+var fd: u16
+var buf: [256]u8
+var k: u8
+pub fn byte(x: u8) {
+    buf[k] = x
+    k += 1
+    if k == 0 { send(256) }
+}
+fn send(n: u16) {
+    match os.sys(8, fd, (&buf) as u16, n) { Ok(m) => if m != n { say.bad("the disk is full") }, Err(_) => say.bad("cannot write") }
+}
+pub fn word(x: u16) {
+    byte(u8(x >> 8))
+    byte(u8(x))
+}
+pub fn num(x: u16) { if x < 128 { byte(u8(x)) } else { word(x | 0x8000) } }
+pub fn text(p: *u8, n: u16) {
+    num(n)
+    for i in 0..n { byte(p[i]) }
+}
+pub fn open(path: *u8, symbols: u16) {
+    match os.sys(1, path as u16, 0x501, 0x1ff) { Ok(f) => fd = f, Err(_) => say.bad("cannot open a file for the output") }
+    byte('K')
+    byte(1)
+    word(symbols)
+}
+pub fn close() {
+    byte(0)
+    if k != 0 { send(u16(k)) }
+    os.sys(2, fd, 0, 0)
+}
+
+// ---- trees; the number of a variable is in `off` ----
+fn local(e: *tree.Ex) { num((e as *tree.Var).off) }
+pub fn ex(e: *tree.Ex) {
+    var o = e.op
+    let w = e.w << 6
+    match o {
+        tree.INT => {
+            byte(o | w)
+            if e.w == 1 { byte(u8(e.val)) } else { word(e.val) }
+        }
+        tree.LOCAL => {
+            byte(o | w)
+            local(e)
+        }
+        tree.ADDR | tree.FRAME => at(e, 0)
+        tree.LOAD => {
+            byte(o | w)
+            at(e.a, e.val)
+        }
+        tree.ELEM | tree.ELEMS => {
+            byte(tree.ELEM | w)
+            byte(u8(o == tree.ELEMS))
+            word(e.val)
+            word(e.len)
+            ex(e.a)
+            ex(e.b)
+        }
+        tree.CALL => {
+            byte(o | w)
+            call(e)
+        }
+        tree.HELP => {
+            byte(o | w)
+            text(e.a as *u8, e.val)
+        }
+        _ => {
+            byte(o | w)
+            ex(e.a)
+            if tree.binary(o) { ex(e.b) }
+        }
+    }
+}
+// An address and some bytes more.
+fn at(e: *tree.Ex, more: u16) {
+    let v = e.val + more
+    if e.op == tree.ADDR {
+        if v == 0 { byte(tree.ADDR | 128) } else { byte(tree.ADDR + 1 | 128) }
+        num(e.a as u16)
+        if v != 0 { word(v) }
+    } else if e.op == tree.FRAME {
+        byte(tree.FRAME | 128)
+        local(e.a)
+        word(v)
+    } else {
+        if more != 0 { byte(tree.ADD | 128) }
+        ex(e)
+        if more != 0 {
+            byte(tree.INT | 128)
+            word(more)
+        }
+    }
+}
+fn call(e: *tree.Ex) {
+    byte(u8(e.val))
+    if e.val & tree.VIA == 0 { num(e.b as u16) }
+    num(count(e.a))
+    items(e.a)
+}
+fn count(l: *tree.Ex) -> u16 {
+    var n: u16 = 0
+    var i = l
+    while i != null {
+        n += 1
+        i = i.val as *tree.Ex
+    }
+    return n
+}
+fn items(l: *tree.Ex) {
+    var i = l
+    while i != null {
+        ex(i.a)
+        i = i.val as *tree.Ex
+    }
+}
+pub fn block(l: *tree.Ex) {
+    var s = l as *tree.St
+    while s != null {
+        stmt(s)
+        s = s.next
+    }
+    byte(0)
+}
+fn stmt(s: *tree.St) {
+    match s.op {
+        tree.SET => {
+            byte(1)
+            local(s.a)
+            ex(s.b)
+        }
+        tree.STORE => {
+            byte(2)
+            at(s.a.a, s.a.val)
+            ex(s.b)
+        }
+        tree.EXPR => {
+            byte(3)
+            ex(s.a)
+        }
+        tree.IF => {
+            byte(4)
+            ex(s.a)
+            block(s.b)
+            block(s.c)
+        }
+        tree.LOOP => {
+            byte(5)
+            byte(u8(s.a != null) | u8(s.d != null) << 1 | u8(s.count != null) << 2)
+            byte(s.k)
+            if s.count != null {
+                num(s.count.off)
+                word(s.n)
+            }
+            if s.a != null { ex(s.a) }
+            block(s.b)
+            block(s.c)
+            if s.d != null { ex(s.d) }
+        }
+        tree.SWITCH => {
+            byte(6)
+            byte(s.k)
+            ex(s.a)
+            var n: u16 = 0
+            var a = s.b as *tree.St
+            while a != null {
+                n += 1
+                a = a.next
+            }
+            num(n)
+            a = s.b as *tree.St
+            while a != null {
+                num(count(a.a))
+                var v = a.a
+                while v != null {
+                    word(v.a.val)
+                    v = v.val as *tree.Ex
+                }
+                block(a.b)
+                a = a.next
+            }
+            block(s.c)
+        }
+        tree.RET => {
+            if s.a == null { byte(9) } else {
+                byte(10)
+                ex(s.a)
+            }
+        }
+        tree.CALLE => {
+            byte(11)
+            local(s.a)
+            local(s.b)
+            call(s.c)
+        }
+        tree.RETE => {
+            byte(12 + u8(s.b != null))
+            ex(s.a)
+            if s.b != null { ex(s.b) }
+        }
+        tree.WIDE => {
+            byte(14)
+            byte(s.k)
+            byte(u8(s.n))
+            local(s.a)
+            local(s.b)
+            if s.k <= tree.WSUB { items(s.c) }
+        }
+        _ => byte(s.op)
+    }
+}
+// Behind the name of a function. Variables with `reg` 1 are left out.
+pub fn function(ret: u8, vars: *tree.Var, params: *tree.Ex, body: *tree.St) {
+    byte(ret)
+    var n: u16 = 0
+    var v = vars
+    while v != null {
+        if v.reg == 0 {
+            v.off = n
+            n += 1
+        }
+        v = v.next
+    }
+    num(n)
+    v = vars
+    while v != null {
+        if v.reg == 0 {
+            byte(v.w | v.flags & 0x7c)
+            if v.flags & tree.BLOCK != 0 { word(v.size) }
+            if v.flags & tree.RANGE != 0 {
+                word(v.lo)
+                word(v.hi)
+            }
+        }
+        v = v.next
+    }
+    num(count(params))
+    var p = params
+    while p != null {
+        local(p.a)
+        p = p.val as *tree.Ex
+    }
+    block(body as *tree.Ex)
+}

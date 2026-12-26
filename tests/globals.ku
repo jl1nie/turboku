@@ -1,0 +1,46 @@
+use con
+struct P { a: u16, b: u8, l: [..3]u8 }
+enum E { A, B(u16), C(u8, u8) }
+let name = "abc"
+var n = 5
+var m = 60000
+var big = 100000
+var neg = -100000
+let on = true
+var p: P
+var q: [2]P
+var es: [3]E
+var t: (u8, u16)
+fn inc(x: u16) -> u16 { return x + 1 }
+struct Count { at: u16, end: u16 }
+fn next(c: &mut Count) -> Option<u16> { if c.at == c.end { return None }
+ c.at += 1
+ return Some(c.at) }
+fn e(x: &E) -> u16 { match x { A => return 1, B(n) => return n, C(a, b) => return u16(a) * 10 + u16(b) } }
+fn main() {
+ es[1] = E.B(500)
+ es[2] = C(1, 2)
+ t = (3, 400)
+ q[1].l.push(8)
+ q[1].l.push(9)
+  con.puts(name)
+  n += 1
+  con.putn(u16(n))
+  con.putn(m / 7)
+  con.putn(u16(big / 100))
+  neg += 99999
+  con.putn(u16(neg))
+  if on { con.putc('y') }
+  p.l.push(1)
+  p.a += p.l.len
+  con.putn(p.a)
+  con.putn(q[1].a + u16(q[1].l[1]) + q[0].l.len)
+  for x in &es { con.putn(e(&x.*))
+    con.putc(' ') }
+  con.putn(t.1 + u16(t.0))
+  con.putn(inc(9))
+  var arr: [2]P
+  arr[1].l.push(5)
+  con.putn(arr[0].l.len * 10 + arr[1].l.len)
+  for i in Count(3, 6) { con.putn(i) }
+}

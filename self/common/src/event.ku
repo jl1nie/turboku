@@ -1,0 +1,19 @@
+// What happens to values with one owner, as the file between the stages has it.
+// Each of the first comes with the number of a variable. A list ends with 0.
+pub const LOOK: u8 = 1
+pub const TAKE: u8 = 2
+pub const MAYBE: u8 = 3         // taken, behind && or ||
+pub const HOLDS: u8 = 4         // gets a value
+pub const EMPTY: u8 = 5         // gets one like None, or turns out to hold nothing
+pub const BEGINS: u8 = 6        // is there from now on, without a value
+pub const OVER: u8 = 7          // is not there any more
+pub const NOW: u8 = 8           // the statement so far happens
+pub const LINE: u8 = 9          // a word
+pub const IF: u8 = 10           // two lists
+pub const LOOP: u8 = 11         // 1 if there may be no turn; a list for its condition, a list
+pub const CLOSURE: u8 = 12      // a list
+pub const MATCH: u8 = 13        // lists with a 1 before each, then 0
+pub const BREAK: u8 = 14
+pub const CONTINUE: u8 = 15
+pub const RETURN: u8 = 16
+pub const NEVER: u8 = 17

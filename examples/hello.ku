@@ -1,0 +1,40 @@
+use con
+
+fn gcd(a: u16, b: u16) -> u16 {
+    if b == 0 { return a }
+    return gcd(b, a % b)
+}
+fn find(p: *u8, n: u16, key: u8) -> Option<u16> {
+    for i in 0..n {
+        if p[i] == key { return Some(i) }
+    }
+    return None
+}
+enum Shape {
+    Dot
+    Circle(u8)
+    Rect(u8, u8)
+}
+fn area(s: *Shape) -> u16 {
+    match s {
+        Dot => return 0
+        Circle(r) => return u16(r) * u16(r) * 3
+        Rect(w, h) => return u16(w) * u16(h)
+    }
+}
+fn main() {
+    con.puts("Hello, 6809!\n")
+    con.putn(gcd(1071, 462))
+    con.putc('\n')
+    match find("hello", 5, 'l') {
+        Some(i) => con.putn(i)
+        None => con.puts("none")
+    }
+    con.putc('\n')
+    var s = Shape.Rect(6, 7)
+    con.putn(area(&s))
+    con.putc('\n')
+    s = Circle(5)
+    con.putn(area(&s))
+    con.putc('\n')
+}

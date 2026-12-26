@@ -1,0 +1,14 @@
+// Whole stretches of memory. The two may overlap in copy.
+pub fn copy(to: []u8, from: []u8) {
+    let n = min(to.len, from.len)
+    if &to[0] <= &from[0] {
+        for i in 0..n { to[i] = from[i] }
+    } else {
+        var i = n
+        while i != 0 {
+            i -= 1
+            to[i] = from[i]
+        }
+    }
+}
+pub fn fill(to: []u8, x: u8) { for p in &to { p.* = x } }

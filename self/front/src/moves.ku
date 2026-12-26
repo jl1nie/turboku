@@ -1,0 +1,313 @@
+// Values that have one owner: what happens to them, for the next stage to look at. Runs
+// over each function when all types are known, in programs with an own struct.
+use mem
+use lex
+use why
+use sy
+use fr
+use file
+use event
+
+var count: u16                  // of the variables with an owner
+var pos: u16                    // the line of the statement
+var said: u16                   // the last one that was written
+fn line() {
+    if pos == 0 { return }
+    lex.line = pos
+    if pos != said {
+        said = pos
+        byte(event.LINE)
+        byte(u8(pos >> 8))
+        byte(u8(pos))
+    }
+    pos = 0
+}
+fn byte(x: u8) { if count != 0 { file.byte(x) } }
+fn note(k: u8, v: *fr.Var) {
+    if v.id == 0 { return }
+    line()
+    byte(k)
+    file.num(v.id)
+}
+// The variable that `e` is or is a part of.
+fn variable(e: *fr.Node) -> *fr.Var {
+    var n = e
+    if n.op == fr.DEREF {
+        n = n.a
+        if n.op == fr.OFF { return n.b as *fr.Var }
+        if n.op == fr.DEREF && n.a.op == fr.OFF { n = n.a.b } else if n.op != fr.LOCAL { return null }
+        // A parameter that comes by its address, but belongs to the function.
+        let v = n as *fr.Var
+        if v.lo != 1 || v.flags & fr.VLENT == 0 { return null }
+        return v
+    }
+    if n.op != fr.LOCAL { return null }
+    return n.a as *fr.Var
+}
+fn type_of(v: *fr.Var) -> u8 {
+    if v.flags & fr.VLENT != 0 { return sy.ta[sy.res(v.ty)] }
+    return v.ty
+}
+fn whole(e: *fr.Node, v: *fr.Var) -> bool { return e.val == 0 && sy.unify(e.ty, type_of(v)) }
+fn items(l: *fr.Node, maybe: bool) {
+    var a = l
+    while a != null {
+        ex(a.a, true, maybe)
+        a = a.val as *fr.Node
+    }
+}
+// Closures of the statement at hand: they run after it.
+var queue: [16]*fr.Clo
+var from: u8
+var to: u8
+// Take: the value itself is wanted.
+fn ex(e: *fr.Node, take: bool, maybe: bool) {
+    let o = e.op
+    if o == fr.DO {
+        first(e.a, maybe)
+        ex(e.b, take, maybe)
+        return
+    }
+    if fr.is_place(e) {
+        let v = variable(e)
+        if v != null && v.id != 0 {
+            if take && whole(e, v) {
+                if maybe { note(event.MAYBE, v) } else { note(event.TAKE, v) }
+                return
+            }
+            note(event.LOOK, v)
+        }
+        if take && sy.has_owner(e.ty) && (v == null || v.name != null || e.val != 0) {
+            line()
+            fr.stuck(e)
+        }
+        if o == fr.DEREF { ex(e.a, true, maybe) }
+        return
+    }
+    match o {
+        fr.CONST | fr.STR | fr.HERE | fr.OFF => {}
+        fr.ADDR => {
+            if e.a.op == fr.GLOB && sy.k(e.ty) == sy.FUN {
+                var c = fr.closures
+                while c != null {
+                    if c.id + 1 == (e.a.a as *sy.Sym).val {
+                        if to == 16 { lex.bad(why.TOO_MANY_CLOSURES) }
+                        queue[to] = c
+                        to += 1
+                    }
+                    c = c.next
+                }
+            } else { ex(e.a, false, maybe) }
+        }
+        fr.CALL | fr.CALLV | fr.MAKE => items(e.a, maybe)
+        _ => {
+            ex(e.a, true, maybe)
+            if o >= fr.LAND || o == fr.PAIR { ex(e.b, true, maybe || o == fr.LAND || o == fr.LOR) }
+        }
+    }
+}
+// Statements that the compiler put before a value; their variables are its own.
+fn first(l: *fr.Node, maybe: bool) {
+    var s = l
+    while s != null {
+        match s.op {
+            fr.INIT => ex(s.b, s.val == 0, maybe)
+            fr.SET => {
+                ex(s.b, true, maybe)
+                ex(s.a, false, maybe)
+            }
+            fr.IF => {
+                ex(s.a, true, maybe)
+                first(s.b, true)
+                first(s.val as *fr.Node, true)
+            }
+            fr.EXPR | fr.PANIC => ex(s.a, true, maybe)
+            _ => {
+                // The loop of a chain, with whole statements in it.
+                byte(event.NOW)
+                stmt(s)
+            }
+        }
+        s = s.next
+    }
+}
+fn starts(l: *fr.Var) {
+    var v = l
+    while v != null {
+        if v.flags & fr.VPARAM != 0 {
+            note(event.BEGINS, v)
+            note(event.HOLDS, v)
+        }
+        v = v.more
+    }
+}
+fn ends(l: *fr.Var) {
+    var v = l
+    while v != null {
+        if v.flags & fr.VPARAM != 0 { note(event.OVER, v) }
+        v = v.more
+    }
+}
+fn now() {
+    byte(event.NOW)
+    let mine = from
+    from = to
+    for i in mine..from {
+        let c = queue[i]
+        byte(event.CLOSURE)
+        starts(c.all)
+        list(c.body)
+        ends(c.all)
+        byte(0)
+    }
+    to = mine
+    from = mine
+}
+fn value(e: *fr.Node) {
+    ex(e, true, false)
+    now()
+}
+// A value like None: of a type with an owner, with nothing in it.
+fn empty(e: *fr.Node) -> bool {
+    if e.op != fr.MAKE || e.val == 0 || sy.k(e.ty) != sy.ENUM { return false }
+    var a = e.a
+    while a != null {
+        if sy.has_owner(a.a.ty) && !empty(a.a) { return false }
+        a = a.val as *fr.Node
+    }
+    return true
+}
+fn gets(v: *fr.Var, e: *fr.Node) { if empty(e) { note(event.EMPTY, v) } else { note(event.HOLDS, v) } }
+fn part(l: *fr.Node) {
+    list(l)
+    byte(0)
+}
+fn list(l: *fr.Node) {
+    var s = l
+    while s != null {
+        stmt(s)
+        s = s.next
+    }
+}
+fn stmt(s: *fr.Node) {
+    match s.op {
+        fr.LINE => pos = s.val
+        fr.INIT => {
+            ex(s.b, s.val == 0, false)
+            now()
+            let v = s.a.a as *fr.Var
+            note(event.BEGINS, v)
+            gets(v, s.b)
+        }
+        fr.SET => {
+            let v = variable(s.a)
+            ex(s.b, true, false)
+            if v != null && v.id != 0 && whole(s.a, v) {
+                now()
+                gets(v, s.b)
+                return
+            }
+            ex(s.a, false, false)
+            now()
+            if sy.has_owner(s.a.ty) {
+                line()
+                lex.bad(why.WHAT_WAS_HERE)
+            }
+        }
+        fr.EXPR => {
+            value(s.a)
+            if sy.has_owner(s.a.ty) {
+                line()
+                lex.bad(why.WHAT_THIS_GIVES)
+            }
+        }
+        fr.PANIC => {
+            value(s.a)
+            byte(event.NEVER)
+        }
+        fr.RETURN => {
+            if s.a != null { value(s.a) }
+            line()
+            byte(event.RETURN)
+        }
+        fr.BREAK | fr.CONTINUE => {
+            line()
+            byte(s.op - fr.BREAK + event.BREAK)
+        }
+        fr.IF => {
+            if s.a == null {
+                list(s.b)
+                return
+            }
+            value(s.a)
+            byte(event.IF)
+            part(s.b)
+            part(s.val as *fr.Node)
+        }
+        fr.LOOP | fr.UNTIL => {
+            byte(event.LOOP)
+            byte(u8(s.a != null))
+            if s.a != null { value(s.a) }
+            byte(0)
+            part(s.b)
+        }
+        fr.MATCH => {
+            value(s.a)
+            byte(event.MATCH)
+            var a = s.b
+            while a != null {
+                byte(1)
+                part(a.b)
+                a = a.next
+            }
+            byte(0)
+        }
+        fr.GIVE => {
+            note(event.TAKE, s.a.a as *fr.Var)
+            byte(event.NOW)
+        }
+        fr.EMPTY => note(event.EMPTY, s.a.a as *fr.Var)
+        fr.BEGINS => note(event.BEGINS, s.a.a as *fr.Var)
+        fr.OVER => note(event.OVER, s.a.a as *fr.Var)
+        _ => {}
+    }
+}
+fn spell(n: *lex.Name) {
+    let t = lex.spell(n)
+    file.text(&t[0], t.len)
+}
+fn number(l: *fr.Var) {
+    var v = l
+    while v != null {
+        v.id = 0
+        if v.name != null && (v.flags & fr.VLENT == 0 || v.lo == 1) && sy.has_owner(type_of(v)) {
+            if count == 0 {
+                file.byte('O')
+                spell(lex.files[lex.file])
+            }
+            count += 1
+            v.id = count
+            spell(v.name)
+        }
+        v = v.more
+    }
+}
+pub fn check(body: *fr.Node) {
+    if !sy.owners { return }
+    count = 0
+    number(fr.all)
+    var c = fr.closures
+    while c != null {
+        number(c.all)
+        c = c.next
+    }
+    byte(0)
+    said = 0
+    let last = lex.line
+    pos = last
+    starts(fr.all)
+    list(body)
+    pos = last
+    ends(fr.all)
+    byte(0)
+}

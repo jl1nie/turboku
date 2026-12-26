@@ -1,0 +1,28 @@
+fn bench_run(seed: u16) -> u16 {
+    var data: [64]u16
+    let base = seed & 255
+    for i in 0..64 {
+        data[i] = base + i * 257
+    }
+    var sum = 0
+    for i in 0..96 {
+        let key = base + (((seed & 63) + i * 13) & 63) * 257 + (i & 1)
+        var low = 0
+        var high = 63
+        var found = 0
+        while low <= high {
+            let mid = (low + high) / 2
+            if data[mid] == key {
+                found = mid + 1
+                break
+            }
+            if data[mid] < key {
+                low = mid + 1
+            } else {
+                high = mid - 1
+            }
+        }
+        sum = sum * 3 + u16(found)
+    }
+    return sum
+}

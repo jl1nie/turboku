@@ -1,0 +1,11 @@
+fn bench_run(seed: u16) -> u16 {
+    var a = seed
+    var b = 257
+    var sum = 0
+    for i in 0..256 {
+        a += 4051
+        b += 257
+        sum += a * b
+    }
+    return sum
+}

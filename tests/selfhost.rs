@@ -1,0 +1,404 @@
+//! The compiler written in ku (self/), running on the imitated FUZIX, stage by stage: its
+//! programs do what those of the compiler written in Rust do.
+use ku::codegen::{Inline, Options};
+use ku::fuzix::{Disk, World};
+use ku::link::Image;
+use ku::project::{self, Project};
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::OnceLock;
+#[path = "common/programs.rs"]
+mod programs;
+#[path = "common/long.rs"]
+mod long;
+#[path = "common/closures.rs"]
+mod closures;
+#[path = "common/owned.rs"]
+mod owned;
+#[path = "common/collections.rs"]
+mod collections;
+#[path = "common/chains.rs"]
+mod chains;
+
+fn home() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+}
+fn small() -> Options {
+    Options { inline: Inline::Off, size: 30.0, ..Options::default() }
+}
+/// What is written in assembly.
+fn texts() -> std::collections::HashMap<String, std::rc::Rc<str>> {
+    [("os.sys".to_string(), include_str!("../targets/fuzix/os.s").split_once("sys:").unwrap().1.into())].into()
+}
+/// From source files to the file between the stages, and from there to a program.
+/// The middle one makes programs level and may be left out.
+struct Stages {
+    scan: Image,
+    front: Image,
+    low: Image,
+    middle: Image,
+    back: Image,
+    /// In place of `back` at -O2.
+    best: Image,
+    link: Image,
+}
+/// The compiler, and the files it needs.
+fn compiler() -> &'static (Stages, BTreeMap<String, Vec<u8>>) {
+    static C: OnceLock<(Stages, BTreeMap<String, Vec<u8>>)> = OnceLock::new();
+    C.get_or_init(|| {
+        let stage = |n: &str| Image::fuzix(Project::open(&home().join("self").join(n)).unwrap().build(&small()).unwrap().code);
+        let mut d = BTreeMap::new();
+        for f in ["self/lib", "targets/fuzix", "lib"] {
+            for e in std::fs::read_dir(home().join(f)).unwrap() {
+                let p = e.unwrap().path();
+                if p.extension().is_some_and(|e| e == "ku") {
+                    d.insert(format!("lib/{}", p.file_name().unwrap().to_str().unwrap()), std::fs::read(&p).unwrap());
+                }
+            }
+        }
+        d.insert("lib/parts".into(), ku::parts::file(&texts().into_iter().collect::<Vec<_>>()));
+        (Stages { scan: stage("scan"), front: stage("front"), low: stage("low"), middle: stage("middle"), back: stage("back"), best: stage("best"), link: stage("link") }, d)
+    })
+}
+fn step(i: &Image, d: BTreeMap<String, Vec<u8>>, args: &[&str]) -> Result<BTreeMap<String, Vec<u8>>, String> {
+    let mut w = World::new(Disk::Memory(d), b"");
+    let e = w.run(i, None, args, 8_000_000_000)?;
+    let Disk::Memory(d) = w.disk else { unreachable!() };
+    if e.b != 0 { Err(String::from_utf8_lossy(&e.said).into_owned()) } else { Ok(d) }
+}
+/// Compile files with a compiler for FUZIX: the program, or what it says.
+fn with(c: &Stages, files: &[(&str, &str)], level: u8) -> Result<Image, String> {
+    with_tree(c, files, level).map(|r| r.0)
+}
+fn with_tree(c: &Stages, files: &[(&str, &str)], level: u8) -> Result<(Image, Vec<u8>), String> {
+    let mut d = compiler().1.clone();
+    for (n, t) in files {
+        d.insert(format!("src/{n}.ku"), t.as_bytes().to_vec());
+    }
+    let mut d = step(&c.scan, d, &["ku0", "out.j", files[0].0, "src", "lib"])?;
+    d.insert("ku0".into(), c.scan.code.clone());
+    let d = step(&c.front, d, &["ku1", "out.j", "out.k0"])?;
+    let d = step(&c.low, d, &["ku6", "out.k0", "out.k"])?;
+    let (d, k) = if level > 0 { (step(&c.middle, d, &["ku3", "out.k", "out.k3"])?, "out.k3") } else { (d, "out.k") };
+    let d = step(if level > 1 { &c.best } else { &c.back }, d, &["ku2", k, "out"])?;
+    let mut d = step(&c.link, d, &["ku5", "out", "lib/parts"])?;
+    assert!(!d.contains_key("out.t") && !d.contains_key("out.r") && !d.contains_key("out.s"));
+    Ok((Image::fuzix(d.remove("out").unwrap()), d.remove("out.k").unwrap()))
+}
+fn run(i: &Image, args: &[&str]) -> Result<(u8, String), String> {
+    World::default().run(i, None, args, 60_000_000).map(|e| (e.b, String::from_utf8_lossy(&e.said).into_owned()))
+}
+fn same(name: &str, src: &str, args: &[&str]) {
+    let r = ku::compile_for(src, &small(), project::target("fuzix").unwrap()).unwrap();
+    for level in [0, 1, 2] {
+        let i = with(&compiler().0, &[(name, src)], level).unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!(run(&i, args), run(&r, args), "{name}")
+    }
+}
+#[test]
+fn examples() {
+    for f in ["hello", "files", "copy"] {
+        same(f, &std::fs::read_to_string(home().join(format!("examples/{f}.ku"))).unwrap(), &["x"])
+    }
+}
+fn one(seed: u64) -> Result<bool, String> {
+    let (src, params) = programs::program(seed);
+    let Ok(ir) = ku::front(&format!("use con\n{src}{}", programs::REST)) else { return Ok(false) };
+    let img = ku::link::build(&ir, &small(), &project::TARGETS[0]).unwrap();
+    let mut r = programs::Rng(seed ^ 0xabcdef | 1);
+    let mut calls = String::new();
+    for k in 0..3u16 {
+        let args: Vec<u16> = params.iter().map(|t| if t.ends_with('8') { r.n(256) as u16 } else if r.yes(50) { r.n(65536) as u16 } else { r.n(40) as u16 }).collect();
+        // Only what has a meaning: no division by zero, and an end.
+        let mut m = ku::run::load(&img);
+        ku::run::call(&img, &mut m, "setup", &[k])?;
+        let mut it = ku::interp::Interp::new(&ir, m.0.to_vec(), &img.syms);
+        let f = ir.funcs.iter().position(|f| f.name == "test").unwrap();
+        if it.call(f, &args.iter().map(|a| *a as i32).collect::<Vec<_>>()).is_err() {
+            continue;
+        }
+        let a: Vec<String> = args.iter().zip(&params).map(|(a, t)| format!("{t}({a})")).collect();
+        calls += &format!("    setup({k})\n    show(u16(test({})))\n    all()\n", a.join(", "));
+    }
+    if calls.is_empty() {
+        return Ok(false);
+    }
+    let src = format!("use con\n{src}{}fn main() {{\n{calls}}}\n", programs::REST);
+    let want = ku::compile_for(&src, &small(), project::target("fuzix").unwrap()).map_err(|e| format!("{e}\n{src}"))?;
+    let want = run(&want, &["x"])?;
+    let (i, tree) = match with_tree(&compiler().0, &[("main", &src)], (seed % 3) as u8) {
+        Ok(i) => i,
+        // These functions are longer than any a person writes.
+        Err(e) if e.contains("out of memory") || e.contains("too deep") => return Ok(false),
+        Err(e) => return Err(format!("{e}\n{src}")),
+    };
+    let got = run(&i, &["x"]).map_err(|e| format!("{e}\n{src}"))?;
+    if got != want {
+        let d = got.1.split(' ').zip(want.1.split(' ')).enumerate().filter(|(_, (a, b))| a != b).map(|(i, (a, b))| format!("{}.{}: {a:?} not {b:?}", got.1.split(' ').take(i).filter(|a| a.contains('\n')).count(), i)).take(6).collect::<Vec<_>>();
+        let ours = ku::irfile::read(&tree, &texts());
+        let ours = ku::link::build(&ours, &small(), project::target("fuzix").unwrap()).map(|i| run(&i, &["x"]) == Ok(want.clone()));
+        return Err(format!("{} {d:?} first stage: {ours:?} main.ku:{}\n{src}", got.0, src.lines().position(|l| l.starts_with("fn test")).unwrap()));
+    }
+    Ok(true)
+}
+#[test]
+fn random_programs() {
+    let env = |n: &str, d: u64| std::env::var(n).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
+    let (n, first) = (env("KU_SELF", 40), env("KU_SEED", 1));
+    let next = std::sync::atomic::AtomicU64::new(first);
+    let ran = std::sync::atomic::AtomicU64::new(0);
+    let bad = std::sync::Mutex::new(Vec::<(usize, u64, String)>::new());
+    use std::sync::atomic::Ordering::Relaxed;
+    compiler();
+    std::thread::scope(|s| {
+        for _ in 0..std::thread::available_parallelism().map_or(2, |n| n.get()) {
+            s.spawn(|| loop {
+                let k = next.fetch_add(1, Relaxed);
+                if k >= first + n || bad.lock().unwrap().len() > 8 {
+                    break;
+                }
+                match one(k) {
+                    Ok(r) => {
+                        ran.fetch_add(r as u64, Relaxed);
+                    }
+                    Err(e) => bad.lock().unwrap().push((e.len(), k, e)),
+                }
+            });
+        }
+    });
+    let mut b = bad.into_inner().unwrap();
+    b.sort();
+    for x in &b { let l = x.2.split(".ku:").nth(1).and_then(|l| l.split(":").next()?.parse::<usize>().ok()).and_then(|l| x.2.lines().nth(l + 1)); eprintln!("seed {}: {} | {}", x.1, x.2.lines().next().unwrap(), l.unwrap_or("")) }
+    eprintln!("{} programs compared", ran.load(Relaxed));
+    if let Some((_, k, e)) = b.first() {
+        std::fs::write(std::env::temp_dir().join("bad.txt"), e).unwrap();
+        for x in &b { std::fs::write(std::env::temp_dir().join(format!("bad{}.txt", x.1)), &x.2).unwrap() }
+        panic!("{} bad; seed {k}: {}", b.len(), &e[..e.len().min(300)])
+    }
+}
+
+/// One command that starts the stages in turn, from a folder with all of them.
+#[test]
+fn as_one_command() {
+    let to = std::env::temp_dir().join(format!("ku-kit-{}", std::process::id()));
+    ku::kit(&to).unwrap();
+    let mut d = BTreeMap::new();
+    for f in ["ku0", "ku1", "ku2", "ku3", "ku4", "ku5", "ku6", "parts", "lib/prelude.ku", "lib/con.ku", "lib/os.ku"] {
+        d.insert(format!("usr/{f}"), std::fs::read(to.join(f)).unwrap());
+    }
+    let ku = Image::fuzix(std::fs::read(to.join("ku")).unwrap());
+    std::fs::remove_dir_all(&to).unwrap();
+    let hello = std::fs::read_to_string(home().join("examples/hello.ku")).unwrap();
+    d.insert("a/hello.ku".into(), hello.clone().into());
+    let before = d.len();
+    let mut sizes = vec![];
+    for (level, n) in [("-O0", 0), ("-O1", 1), ("-O2", 2)] {
+        let mut after = step(&ku, d.clone(), &["ku", level, "-L", "usr", "-o", "b", "a/hello.ku"]).unwrap();
+        // Nothing else is left behind.
+        assert_eq!(after.len(), before + 1);
+        let b = after.remove("b").unwrap();
+        assert_eq!(b, with(&compiler().0, &[("hello", &hello)], n).unwrap().code);
+        sizes.push(b.len())
+    }
+    assert!(sizes[2] < sizes[0]);
+    assert_eq!(step(&ku, d.clone(), &["ku", "-L", "usr", "a/none.ku"]).unwrap_err(), "'none' is not in any of the folders\n");
+    assert_eq!(step(&ku, d, &["ku", "a/hello.ku"]).unwrap_err(), "cannot start the next stage\n")
+}
+const LONG: &str = "use con
+struct S { n: u8, v: u32, w: i32 }
+var g: u32
+var h: i32
+var arr: [4]u32
+var s: S
+fn id(x: u32) -> u32 { return x }
+fn mix(x: u32, k: u16, y: i32) -> u32 { return (x ^ u32(k)) + u32(y) }
+fn neg(x: i32) -> i32 { return -x }
+fn bump(x: &mut u32) -> u32 { x += 3
+ return x }
+fn bh(x: i32, y: i32) -> i32 { if x < y { return x }
+ return y }
+fn main() { f()
+ con.puthex(u16(g >> 16))
+ con.puthex(u16(g)) }
+";
+/// Programs with what they print, at the three levels in turn.
+fn random(count: &str, many: u64, make: impl Fn(u64) -> Option<(String, String)> + Sync) {
+    let env = |n: &str, d: u64| std::env::var(n).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
+    let (n, first) = (env(count, many), env("KU_SEED", 1));
+    let next = std::sync::atomic::AtomicU64::new(first);
+    compiler();
+    std::thread::scope(|s| {
+        for _ in 0..4 {
+            s.spawn(|| loop {
+                let k = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                if k >= first + n {
+                    break;
+                }
+                let Some((src, want)) = make(k) else { continue };
+                match with(&compiler().0, &[("main", &src)], (k % 3) as u8) {
+                    Ok(i) => assert_eq!(run(&i, &["x"]).unwrap_or_else(|e| panic!("seed {k}: {e}\n{src}")), (0, want), "seed {k}\n{src}"),
+                    Err(e) if e.contains("out of memory") || e.contains("too deep") => eprintln!("seed {k}: {e}"),
+                    Err(e) => panic!("seed {k}: {e}\n{src}"),
+                }
+            });
+        }
+    })
+}
+#[test]
+fn long_integers() {
+    random("KU_LONG", 60, |k| {
+        let (src, want) = long::program(LONG, k);
+        Some((src, format!("{want:08X}")))
+    })
+}
+const FUNCTIONS: &str = "use con
+struct P { a: u16, b: u16, c: u16 }
+fn inc(x: u16) -> u16 { return x + 1 }
+fn dbl(x: u16) -> u16 { return x + x }
+let table: [2]fn(u16) -> u16 = [inc, dbl]
+fn times(n: u16, f: &fn(u16)) { for i in 0..n { f(i) } }
+fn on(n: u16, f: &fn(u16)) { times(n, &f) }
+fn map(x: u16, f: &fn(u16) -> u16) -> u16 { return f(f(x)) }
+fn main() { con.putn(f()) }
+";
+#[test]
+fn collections() {
+    for (k, (extra, list)) in [collections::SLICES, collections::TRAVEL, collections::LISTS, collections::ITERATORS, collections::GIVEN].iter().enumerate() {
+        for (n, (b, want)) in list.iter().enumerate() {
+            let src = format!("use con\n{}{extra}fn f() -> u16 {{ {b} }}\nfn main() {{ con.putn(f()) }}\n", collections::PRE);
+            let i = with(&compiler().0, &[("main", &src)], ((k + n) % 3) as u8).unwrap_or_else(|e| panic!("{e}\n{b}"));
+            assert_eq!(run(&i, &["x"]), Ok((0, want.to_string())), "{b}")
+        }
+    }
+    same("globals", include_str!("globals.ku"), &["x"])
+}
+#[test]
+fn random_collections() {
+    random("KU_LISTS", 60, |k| {
+        let (src, h) = collections::program(k);
+        Some((format!("use con\n{src}\nfn main() {{ con.putn(f()) }}\n"), h.to_string()))
+    })
+}
+#[test]
+fn chains_work() {
+    let mut bad = vec![];
+    for (n, (b, want)) in chains::cases().into_iter().enumerate() {
+        let src = format!("use con\n{}fn f() -> u16 {{ {b} }}\nfn main() {{ con.putn(f()) }}\n", chains::PRE);
+        for level in if std::env::var("KU_ALL").is_ok() { 0..3 } else { let l = (n % 3) as u8; l..l + 1 } {
+            let r = with(&compiler().0, &[("main", &src)], level).and_then(|i| run(&i, &["x"]));
+            if r != Ok((0, want.to_string())) {
+                bad.push(format!("-O{level} {r:?} not {want}: {b}"));
+                break;
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n\n"));
+    for (b, _) in chains::WRONG {
+        let src = format!("use con\n{}fn main() {{ {b} }}\n", chains::PRE);
+        let e = with(&compiler().0, &[("main", &src)], 0).err().unwrap_or_else(|| panic!("accepted: {b}"));
+        println!("{} {e}", b.escape_debug());
+        assert!(e.starts_with("main.ku:"), "{e}")
+    }
+}
+#[test]
+fn random_chains() {
+    random("KU_CHAINS", 60, |k| {
+        let (src, h) = chains::program(k);
+        Some((format!("use con\n{src}\nfn main() {{ con.putn(f()) }}\n"), h.to_string()))
+    })
+}
+fn owner(items: &str, body: &str) -> String {
+    format!("use con\n{}{items}\nfn f() -> u16 {{ {body}\n return log }}\nfn main() {{ con.putn(f()) }}\n", owned::PRE)
+}
+#[test]
+fn owned_values() {
+    for (put, list) in [("", owned::WORK), (owned::PUT, owned::PLACES)] {
+        for (k, (b, want)) in list.iter().enumerate() {
+            let i = with(&compiler().0, &[("main", &owner(put, b))], (k % 3) as u8).unwrap_or_else(|e| panic!("{e}\n{b}"));
+            assert_eq!(run(&i, &["x"]), Ok((0, want.to_string())), "{b}")
+        }
+    }
+}
+/// Every mistake is found, at the line where the compiler written in Rust finds it.
+#[test]
+fn mistakes_with_owned_values() {
+    for (b, _) in owned::WRONG {
+        let src = owner("", b);
+        let e = with(&compiler().0, &[("main", &src)], 0).err().unwrap_or_else(|| panic!("accepted: {b}"));
+        let want = ku::front_for(&src, project::target("fuzix").unwrap()).err().unwrap();
+        // A return is where it stands, not where the variable was made.
+        assert!(e.starts_with(&format!("main.ku:{}: ", want.line)) || e.contains("may still hold"), "{e}{}: {}\n{b}", want.line, want.msg)
+    }
+    for (b, _) in owned::WRONG_ITEMS {
+        // Only what is used is looked at.
+        let g: String = b.split("fn ").skip(1).enumerate().map(|(n, g)| format!("var use{n}: *u8\nfn go{n}() {{ let g = {}\n }}\n", g.split('(').next().unwrap())).collect();
+        let goes: String = (0..b.matches("fn ").count()).map(|n| format!("go{n}()\n")).collect();
+        if b.starts_with("fn f()") {
+            continue;
+        }
+        with(&compiler().0, &[("main", &owner(&format!("{b}\n{g}"), &goes))], 0).err().unwrap_or_else(|| panic!("accepted: {b}"));
+    }
+}
+#[test]
+fn random_closures() {
+    random("KU_CLOSURES", 60, |k| closures::body(k).map(|(b, want)| (format!("{FUNCTIONS}fn f() -> u16 {{ {b} }}\n"), want.to_string())))
+}
+#[test]
+fn fixed_closures() {
+    same("functions", include_str!("functions.ku"), &["x"])
+}
+#[test]
+fn a_file_that_is_not_there() {
+    assert_eq!(with(&compiler().0, &[("a", "use nothing\nfn main() { }\n")], 0).err().unwrap(), "'nothing' is not in any of the folders\n")
+}
+#[test]
+fn tuples() {
+    same("tuples", &std::fs::read_to_string(home().join("tests/tuples.ku")).unwrap(), &["x"])
+}
+#[test]
+fn fixed_long_integers() {
+    same("wide", &std::fs::read_to_string(home().join("tests/wide.ku")).unwrap(), &["x"])
+}
+#[test]
+fn copies() {
+    let src = std::fs::read_to_string(home().join("tests/copies.ku")).unwrap();
+    for o in [Options::default(), small()] {
+        let i = ku::compile_for(&src, &o, project::target("fuzix").unwrap()).unwrap();
+        assert_eq!(run(&i, &["x"]).unwrap().1, "5 15 5 15 3 9 9 10 9 27 7 21 1 8 9")
+    }
+    same("copies", &src, &["x"])
+}
+/// The compiler compiles itself; what comes out does so too, and nothing changes any more.
+#[test]
+fn compiles_itself() {
+    let stage = &|c: &Stages, n: &str, level: u8| {
+        let mut files = vec![];
+        for d in [n, "common"] {
+            for e in std::fs::read_dir(home().join(format!("self/{d}/src"))).unwrap() {
+                let p = e.unwrap().path();
+                files.push((p.file_stem().unwrap().to_str().unwrap().to_string(), std::fs::read_to_string(&p).unwrap()))
+            }
+        }
+        files.sort_by_key(|f| f.0 != "main");
+        with(c, &files.iter().map(|(n, t)| (n.as_str(), t.as_str())).collect::<Vec<_>>(), level).unwrap()
+    };
+    let all = |c: &Stages, level: u8| std::thread::scope(|s| {
+        let [scan, front, low, middle, back, best, link] = ["scan", "front", "low", "middle", "back", "best", "link"].map(|n| s.spawn(move || stage(c, n, level))).map(|h| h.join().unwrap());
+        Stages { scan, front, low, middle, back, best, link }
+    });
+    let mut last = all(&compiler().0, 0);
+    for level in [0, 1, 2] {
+        let second = all(&last, level);
+        let third = if level > 0 { all(&second, level) } else { all(&last, level) };
+        for (n, a, b) in [("scan", &second.scan, &third.scan), ("front", &second.front, &third.front), ("low", &second.low, &third.low), ("middle", &second.middle, &third.middle), ("back", &second.back, &third.back), ("best", &second.best, &third.best), ("link", &second.link, &third.link)] {
+            assert_eq!(a.code, b.code, "{n}");
+            eprintln!("{n}: {} bytes{}", b.code.len(), if level > 0 { format!(", made with -O{level}") } else { String::new() })
+        }
+        last = third
+    }
+    let third = last;
+    for f in ["hello", "files", "copy"] {
+        let t = std::fs::read_to_string(home().join(format!("examples/{f}.ku"))).unwrap();
+        assert_eq!(with(&compiler().0, &[(f, &t)], 2).unwrap().code, with(&third, &[(f, &t)], 2).unwrap().code, "{f}")
+    }
+}

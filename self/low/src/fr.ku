@@ -1,0 +1,121 @@
+// Trees with types, as the stage before wrote them; its fr.ku has the same numbers.
+use mem
+use sy
+
+// ---- trees ----
+pub struct Node { op: u8, ty: u8, val: u16, a: *Node, b: *Node, next: *Node }
+// Values. Of a CONST, a: 1 below zero, 2 the end of a range; b: where it is.
+// Nodes are cut behind what they use: `b` is there for a CONST, CALL, PAIR, DO, from LAND
+// to SHR and for statements, `next` only for statements.
+pub const CONST: u8 = 1
+pub const STR: u8 = 2           // val: the text, a: its length
+pub const LOCAL: u8 = 3         // a: Var, val: offset
+pub const GLOB: u8 = 4          // a: Sym, val: offset
+pub const DEREF: u8 = 5         // a: address, val: offset
+pub const ADDR: u8 = 6          // of the place a
+pub const CALL: u8 = 7          // a: values, b: Sym
+pub const CAST: u8 = 8
+pub const MAKE: u8 = 9          // a: values, val: 0 for a struct, or 1 + the variant
+pub const PAIR: u8 = 10         // a slice; a: address, b: length
+pub const DO: u8 = 11           // statements a, then the value b
+pub const NEG: u8 = 12
+pub const NOT: u8 = 13
+pub const LNOT: u8 = 14
+pub const LAND: u8 = 15
+pub const LOR: u8 = 16
+pub const EQ: u8 = 17
+pub const NE: u8 = 18
+pub const LT: u8 = 19
+pub const GE: u8 = 20
+pub const LE: u8 = 21
+pub const GT: u8 = 22
+pub const ADD: u8 = 23
+pub const SUB: u8 = 24
+pub const AND: u8 = 25
+pub const OR: u8 = 26
+pub const XOR: u8 = 27
+pub const MUL: u8 = 28
+pub const DIV: u8 = 29
+pub const REM: u8 = 30
+pub const SHL: u8 = 31
+pub const SHR: u8 = 32
+pub const ITEM: u8 = 33         // one of some values; a: it, val: the next ITEM
+pub const ELEM: u8 = 34         // the address b times val behind a; next: how many there are, or 0
+// Statements.
+pub const SET: u8 = 40          // place a, value b
+pub const INIT: u8 = 41         // the same, for a place without a value yet
+pub const EXPR: u8 = 42
+pub const IF: u8 = 43           // a, then b, else val
+pub const LOOP: u8 = 44         // while a: b, and val after each turn
+pub const UNTIL: u8 = 45        // the same, but a is looked at after a turn
+pub const BREAK: u8 = 46
+pub const CONTINUE: u8 = 47
+pub const RETURN: u8 = 48
+pub const MATCH: u8 = 49        // a; b: arms
+pub const ARM: u8 = 50          // a: keys or null, b: statements
+pub const PANIC: u8 = 51
+
+// It starts like a node, and is the node of all its uses.
+pub struct Var {
+    op: u8
+    ty: u8
+    val: u16
+    me: *Var
+    name: *u8                   // null: made by the compiler
+    more: *Var
+    flags: u8
+    how: u8                     // for the next step
+    id: u16
+    lo: u16                     // while VRANGE
+    hi: u16
+}
+pub const END: u8 = 35          // only in the file: a CONST that ends a range
+pub const CALLV: u8 = 38        // the same: a CALL of the last value
+pub const VENV: u8 = 1          // of the last parameter: where outer variables are
+pub const VMUT: u8 = 1
+pub const VLENT: u8 = 2
+pub const VREAD: u8 = 4         // lent for reading
+pub const VADDR: u8 = 8         // must be in memory
+pub const VPARAM: u8 = 16
+pub const VRANGE: u8 = 32       // from lo to hi in its loop
+pub var all: *Var               // of the function, the oldest first
+var newest: *Var
+pub var ret: u8
+pub var result: *Var            // where the caller wants a large result
+
+pub fn node(op: u8, ty: u8, a: *Node, b: *Node) -> *Node {
+    var size: u16 = 6
+    if op >= LAND && op != ITEM || op == CONST || op == CALL || op == PAIR || op == DO { size = 8 }
+    if op >= ELEM { size = 10 }
+    let n = mem.take(size) as *Node
+    n.op = op
+    n.ty = ty
+    n.val = 0
+    n.a = a
+    if size != 6 { n.b = b }
+    if size == 10 { n.next = null }
+    return n
+}
+pub fn constant(v: u16, ty: u8) -> *Node {
+    let n = node(CONST, ty, null, null)
+    n.val = v
+    return n
+}
+pub fn is_place(n: *Node) -> bool { return n.op >= LOCAL && n.op <= DEREF }
+pub fn part(n: *Node, off: u16, ty: u8) -> *Node {
+    let r = node(n.op, ty, n.a, null)
+    r.val = n.val + off
+    return r
+}
+pub fn start() {
+    all = null
+    newest = null
+    result = null
+}
+pub fn declare(n: *u8, ty: u8, flags: u8) -> *Var {
+    let v = mem.take(sizeof(Var)) as *Var
+    v.* = Var(LOCAL, ty, 0, v, n, null, flags, 0, 0, 0, 0)
+    if all == null { all = v } else { newest.more = v }
+    newest = v
+    return v
+}

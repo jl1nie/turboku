@@ -1,0 +1,14 @@
+const N = 16
+var vin: [N]i16
+var vout: [N]i16
+
+fn scale_q8(factor: i16) {
+    for i in 0..N {
+        let p = i32(vin[i]) * i32(factor)
+        vout[i] = i16(p >> 8)
+    }
+}
+fn init() {
+    for i in 0..N { vin[i] = i * 300 - 2000 }
+}
+fn run() { scale_q8(0x0180) }

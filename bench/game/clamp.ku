@@ -1,0 +1,24 @@
+const M = 8
+var cxin: [M]i16
+var cyin: [M]i16
+var cxo: [M]i8
+var cyo: [M]i8
+
+fn clamp8(v: i16) -> i8 {
+    if v > 127 { return 127 }
+    if v < -128 { return -128 }
+    return i8(v)
+}
+fn clamp_vlist(xin: *i16, yin: *i16, xout: *i8, yout: *i8, n: u8) {
+    for i in 0..n {
+        xout[i] = clamp8(xin[i])
+        yout[i] = clamp8(yin[i])
+    }
+}
+fn init() {
+    for i in 0..M {
+        cxin[i] = i * 90 - 300
+        cyin[i] = 400 - i * 120
+    }
+}
+fn run() { clamp_vlist(&cxin, &cyin, &cxo, &cyo, M) }

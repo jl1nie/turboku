@@ -1,0 +1,3666 @@
+//! Type inference and checking, one function at a time, then lowering to `ir`.
+//!
+//! Every integer literal and every `var`/`let` without a type starts as an unknown;
+//! using it with a typed value fixes it. What is still unknown at the end of the
+//! function gets a default, so inference never crosses a function boundary.
+use crate::ast::{self, BinOp, EK, Expr, Item, Lend, SK, Stmt, TK, Top, TyE, UnOp};
+use crate::ir::{self, Base, Datum, Ex, K, Op, Rel, S, V};
+use crate::{Res, err, opt};
+use std::collections::HashMap;
+use std::rc::Rc;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Ty {
+    U8, I8, U16, I16, U32, I32, Bool, Void,
+    Ptr(Rc<Ty>),
+    Arr(u32, Rc<Ty>),
+    /// Address and number of elements, two words.
+    Slice(Rc<Ty>),
+    /// Up to so many elements in place: how many there are, then room for all.
+    List(u32, Rc<Ty>),
+    /// Address of a function; as the type of a lent parameter also the place of outer variables.
+    Fn(Rc<FnTy>),
+    Clo(Rc<FnTy>),
+    /// Definition and type arguments.
+    Struct(usize, Rc<Vec<Ty>>),
+    Enum(usize, Rc<Vec<Ty>>),
+    /// Type parameter, only inside a definition.
+    Param(usize),
+    /// Not known yet.
+    Var(usize),
+}
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FnTy {
+    pub params: Vec<Ty>,
+    /// A lent parameter has a pointer type here.
+    pub lent: Vec<Lend>,
+    pub ret: Ty,
+}
+impl Ty {
+    fn int(&self) -> bool {
+        matches!(self, Ty::U8 | Ty::I8 | Ty::U16 | Ty::I16 | Ty::U32 | Ty::I32)
+    }
+    pub(crate) fn signed(&self) -> bool {
+        matches!(self, Ty::I8 | Ty::I16 | Ty::I32)
+    }
+    /// Four bytes: worked on as two words.
+    fn wide(&self) -> bool {
+        matches!(self, Ty::U32 | Ty::I32)
+    }
+    /// Kept in two variables and passed as two words: high and low, or address and length.
+    pub(crate) fn pair(&self) -> bool {
+        self.wide() || matches!(self, Ty::Slice(_))
+    }
+    fn range(&self) -> (i64, i64) {
+        match self {
+            Ty::U8 => (0, 255),
+            Ty::I8 => (-128, 127),
+            Ty::U16 => (0, 65535),
+            Ty::U32 => (0, 0xffff_ffff),
+            Ty::I32 => (-0x8000_0000, 0x7fff_ffff),
+            _ => (-32768, 32767),
+        }
+    }
+}
+#[derive(Debug, Clone)]
+enum Slot {
+    Any,
+    Int,
+    Is(Ty),
+}
+#[derive(Debug, Clone)]
+pub(crate) struct StructDef {
+    pub name: String,
+    params: Vec<String>,
+    pub fields: Vec<(String, Ty)>,
+    pub own: bool,
+    module: usize,
+}
+/// In memory: a tag byte, then the values; the size is that of the largest variant.
+#[derive(Debug, Clone)]
+pub(crate) struct EnumDef {
+    pub name: String,
+    params: Vec<String>,
+    pub variants: Vec<(String, Vec<Ty>)>,
+    module: usize,
+}
+#[derive(Debug, Clone)]
+struct CVal {
+    v: i64,
+    ty: Option<Ty>,
+}
+#[derive(Debug, Clone)]
+pub(crate) struct TE {
+    pub k: TEK,
+    pub ty: Ty,
+    pub line: u32,
+}
+#[derive(Debug, Clone)]
+pub(crate) enum TEK {
+    Int(i64),
+    Local(V),
+    Global(usize),
+    Str(usize),
+    Deref(Box<TE>),
+    /// The bool tells whether the base is an array in place (else a pointer value).
+    Index(Box<TE>, Box<TE>, bool),
+    Field(Box<TE>, usize),
+    Bin(BinOp, Box<TE>, Box<TE>),
+    Un(UnOp, Box<TE>),
+    Cast(Box<TE>),
+    Call(usize, Vec<TE>),
+    Addr(Box<TE>),
+    /// Build an enum (variant number) or a struct from its values.
+    Make(Option<usize>, Vec<TE>),
+    /// Put a value in a place; what was there is the result.
+    Replace(Box<TE>, Box<TE>),
+    Func(usize),
+    CallP(Box<TE>, Vec<TE>),
+    /// Lent where a function is wanted.
+    Closure(usize),
+    Plain(Box<TE>),
+    /// A place whose address is known, only while lowering.
+    At(Ex),
+    /// Statements that come first, then the value.
+    Do(Vec<TS>, Box<TE>),
+    /// Address and length make a slice; the bool picks the address of one, or its length.
+    Slice(Box<TE>, Box<TE>),
+    Half(Box<TE>, bool),
+    /// A list with nothing in it.
+    Empty,
+    /// Show a text and stop.
+    Panic(Box<TE>),
+}
+#[derive(Debug, Clone)]
+pub(crate) enum TS {
+    /// l = l op r; calls in l happen once.
+    Update(TE, TE),
+    /// A new variable whose value is built in place.
+    Init(TE, TE),
+    Set(TE, TE),
+    Expr(TE),
+    If(TE, Vec<TS>, Vec<TS>),
+    While(TE, Vec<TS>),
+    Loop(Vec<TS>),
+    /// While the first holds (for the first turn too if the bool is set): body, and what
+    /// comes after each turn.
+    Steps(Option<TE>, bool, Vec<TS>, Vec<TS>),
+    For(V, TE, TE, Vec<TS>),
+    /// pointer variable, element variable (by value) or none, array, length
+    Each(V, Option<V>, TE, u32, Vec<TS>),
+    Match(TE, Vec<(Vec<i64>, Vec<TS>)>, Vec<TS>, bool),
+    /// Enum: tags, variables with the number of the value they take, body.
+    MatchE(TE, Vec<(Vec<i64>, Vec<(V, usize)>, Vec<TS>)>, Vec<TS>, bool),
+    Break,
+    Continue,
+    Return(Option<TE>),
+    /// Take a struct apart: variables with the number of their field.
+    Take(TE, Vec<(V, usize)>),
+    /// A variable without a value, and the end of variables.
+    Decl(V),
+    End(Vec<V>),
+}
+#[derive(Debug, Clone)]
+pub(crate) struct LVar {
+    pub name: String,
+    pub ty: Ty,
+    mutable: bool,
+    addr_taken: bool,
+    pub line: u32,
+    /// The name stands for what the pointer points to.
+    pub lent: Lend,
+    /// Number of the closure it belongs to, 0 for the function itself.
+    pub level: usize,
+    pub param: bool,
+    /// A closure inside uses it, so it lives in memory with the others of its kind.
+    pub caught: bool,
+}
+pub(crate) struct Clo {
+    parent: usize,
+    pub params: Vec<V>,
+    pub body: Vec<TS>,
+    ty: Rc<FnTy>,
+    /// The variable that holds the place of the outer variables.
+    env: V,
+    /// Outer variables it uses, with the line.
+    pub caught: Vec<(V, u32)>,
+}
+#[derive(Default)]
+pub(crate) struct Cx {
+    pub structs: Vec<StructDef>,
+    struct_ids: HashMap<String, usize>,
+    pub enums: Vec<EnumDef>,
+    enum_ids: HashMap<String, usize>,
+    /// Type parameters of the definition being read.
+    tparams: Vec<String>,
+    consts: HashMap<String, CVal>,
+    pub globals: Vec<(String, Ty, bool)>,
+    global_ids: HashMap<String, usize>,
+    pub sigs: Vec<Rc<FnTy>>,
+    /// Kinds of calls through values.
+    kinds: Vec<ir::Sig>,
+    /// Closures, numbered after the functions.
+    closures: Vec<ir::Func>,
+    funcs: usize,
+    fn_ids: HashMap<String, usize>,
+    strs: Vec<Vec<u8>>,
+    notes: Vec<crate::Error>,
+    /// File of the item at hand, its name, and functions that only their own file may call.
+    module: usize,
+    file: Rc<str>,
+    closed: std::collections::HashSet<String>,
+    /// Nesting of layouts, to stop at types that contain themselves.
+    depth: std::cell::Cell<u32>,
+}
+
+pub fn check(items: &[Top]) -> Res<ir::Program> {
+    let mut cx = Cx::default();
+    let mut file: Rc<str> = "".into();
+    let r = all(&mut cx, items, &mut file);
+    r.map_err(|e| e.in_file(&file))
+}
+fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
+    let mut seen: HashMap<&str, u32> = HashMap::new();
+    for top in items {
+        *file = top.file.clone();
+        cx.module = top.module;
+        cx.file = top.file.clone();
+        let it = &top.item;
+        let (n, l) = match it {
+            Item::Func(f) => (&f.name, f.line),
+            Item::Global { name, line, .. } | Item::Const { name, line, .. } | Item::Struct { name, line, .. } | Item::Enum { name, line, .. } => (name, *line),
+        };
+        if matches!(n.as_str(), "u8" | "i8" | "u16" | "i16" | "u32" | "i32" | "bool") {
+            return err(l, format!("'{n}' is a built-in type"));
+        }
+        if !top.public {
+            cx.closed.insert(n.clone());
+        }
+        if let Some(p) = seen.insert(n, l) {
+            return err(l, format!("'{n}' is already defined on line {p}"));
+        }
+        match it {
+            Item::Struct { name, params, own, .. } => {
+                cx.struct_ids.insert(name.clone(), cx.structs.len());
+                cx.structs.push(StructDef { name: name.clone(), params: params.clone(), fields: vec![], own: *own, module: top.module })
+            }
+            Item::Enum { name, params, variants, line } => {
+                if variants.is_empty() || variants.len() > 256 {
+                    return err(*line, "an enum has 1 to 256 variants");
+                }
+                cx.enum_ids.insert(name.clone(), cx.enums.len());
+                cx.enums.push(EnumDef { name: name.clone(), params: params.clone(), variants: vec![], module: top.module })
+            }
+            _ => (),
+        }
+    }
+    // Constants and structs in source order.
+    for top in items {
+        *file = top.file.clone();
+        cx.module = top.module;
+        cx.file = top.file.clone();
+        let it = &top.item;
+        match it {
+            Item::Const { name, ty, val, .. } => {
+                let mut c = cx.cval(val)?;
+                if let Some(t) = ty {
+                    let t = cx.ty(t)?;
+                    if t.int() && !(t.range().0..=t.range().1).contains(&c.v) {
+                        return err(val.line, format!("{} does not fit in {}", c.v, cx.show(&t)));
+                    }
+                    c.ty = Some(t)
+                }
+                cx.consts.insert(name.clone(), c);
+            }
+            Item::Struct { name, params, fields, .. } => {
+                cx.tparams = params.clone();
+                let mut v = Vec::new();
+                for (n, t) in fields {
+                    v.push((n.clone(), cx.ty(t)?))
+                }
+                cx.tparams.clear();
+                let id = cx.struct_ids[name];
+                cx.structs[id].fields = v
+            }
+            Item::Enum { name, params, variants, .. } => {
+                cx.tparams = params.clone();
+                let mut v: Vec<(String, Vec<Ty>)> = Vec::new();
+                for (n, tys, l) in variants {
+                    if v.iter().any(|v| v.0 == *n) {
+                        return err(*l, format!("variant '{n}' is there twice"));
+                    }
+                    v.push((n.clone(), tys.iter().map(|t| cx.ty(t)).collect::<Res<_>>()?))
+                }
+                cx.tparams.clear();
+                let id = cx.enum_ids[name];
+                cx.enums[id].variants = v
+            }
+            _ => (),
+        }
+    }
+    for top in items {
+        *file = top.file.clone();
+        cx.module = top.module;
+        cx.file = top.file.clone();
+        let it = &top.item;
+        if let Item::Func(f) = it {
+            let ret = f.ret.clone().map(Box::new);
+            let t = cx.fn_ty(&f.params.iter().map(|p| (p.1.clone(), p.2)).collect::<Vec<_>>(), &ret)?;
+            for t in t.params.iter().chain([&t.ret]).filter(|t| !matches!(t, Ty::Void | Ty::Clo(_))) {
+                cx.size(t, f.line)?;
+            }
+            if f.name == "main" {
+                let ok = match &t.params[..] {
+                    [] => true,
+                    [Ty::Slice(a)] => **a == Ty::Ptr(Rc::new(Ty::U8)),
+                    _ => false,
+                };
+                if !ok || !matches!(t.ret, Ty::Void | Ty::U8) {
+                    return err(f.line, "main is written fn main(), with (args: []*u8) for the arguments and -> u8 for a result if it needs them");
+                }
+            }
+            cx.fn_ids.insert(f.name.clone(), cx.sigs.len());
+            cx.sigs.push(t)
+        }
+    }
+    cx.funcs = cx.sigs.len();
+    let mut globals = Vec::new();
+    for top in items {
+        *file = top.file.clone();
+        cx.module = top.module;
+        cx.file = top.file.clone();
+        let it = &top.item;
+        if let Item::Global { name, mutable, ty, init, line } = it {
+            let (t, init) = cx.global(ty, init, *line)?;
+            let size = cx.size(&t, *line)?;
+            if cx.own(&t) && !cx.empty(&t) {
+                return err(*line, format!("a global starts as zeros, which would make a {} out of nothing; use Option<...>, which starts as None", cx.show(&t)));
+            }
+            cx.global_ids.insert(name.clone(), cx.globals.len());
+            cx.globals.push((name.clone(), t, *mutable));
+            globals.push(ir::Global { name: name.clone(), size, init })
+        }
+    }
+    let mut funcs = Vec::new();
+    for top in items {
+        *file = top.file.clone();
+        cx.module = top.module;
+        cx.file = top.file.clone();
+        let it = &top.item;
+        if let Item::Func(f) = it {
+            let mut g = FnCx::run(cx, f)?;
+            g.text = f.text.clone();
+            funcs.push(g)
+        }
+    }
+    funcs.append(&mut cx.closures);
+    // Calls through values are numbered after the last function.
+    let n = funcs.len();
+    for f in &mut funcs {
+        fn fix(e: &mut Ex, n: usize) {
+            if let K::Call(f, _) = &mut e.k
+                && *f >= ir::SIG
+            {
+                *f = *f - ir::SIG + n
+            }
+            for k in e.kids_mut() {
+                fix(k, n)
+            }
+        }
+        ir::each_ex_mut(&mut f.body, &mut |e| fix(e, n));
+        ir::each_s_mut(&mut f.body, &mut |s| {
+            if let S::CallE(f, ..) = s
+                && *f >= ir::SIG
+            {
+                *f = *f - ir::SIG + n
+            }
+        })
+    }
+    Ok(ir::Program { funcs, globals, sigs: std::mem::take(&mut cx.kinds), strs: std::mem::take(&mut cx.strs), notes: std::mem::take(&mut cx.notes) })
+}
+impl TE {
+    pub(crate) fn place(&self) -> bool {
+        matches!(self.k, TEK::Local(_) | TEK::Global(_) | TEK::Deref(_) | TEK::Index(..) | TEK::Field(..))
+    }
+    /// A value being made, not one that already has a place.
+    fn fresh(&self) -> bool {
+        matches!(self.k, TEK::Make(..) | TEK::Call(..) | TEK::CallP(..) | TEK::Replace(..) | TEK::Do(..) | TEK::Empty)
+    }
+    fn calls(&self) -> bool {
+        match &self.k {
+            TEK::Call(..) | TEK::CallP(..) | TEK::Replace(..) | TEK::Do(..) | TEK::Panic(_) => true,
+            TEK::Plain(a) | TEK::Half(a, _) => a.calls(),
+            TEK::Empty | TEK::At(_) | TEK::Func(_) | TEK::Closure(_) | TEK::Int(_) | TEK::Local(_) | TEK::Global(_) | TEK::Str(_) => false,
+            TEK::Deref(a) | TEK::Field(a, _) | TEK::Un(_, a) | TEK::Cast(a) | TEK::Addr(a) => a.calls(),
+            TEK::Index(a, b, _) | TEK::Bin(_, a, b) | TEK::Slice(a, b) => a.calls() || b.calls(),
+            TEK::Make(_, a) => a.iter().any(|a| a.calls()),
+        }
+    }
+    /// Built from constants and other such values only.
+    pub(crate) fn still(&self) -> bool {
+        match &self.k {
+            TEK::Int(_) | TEK::Str(_) | TEK::Empty => true,
+            TEK::Make(_, a) => a.iter().all(|a| a.still()),
+            _ => false,
+        }
+    }
+}
+impl Cx {
+    pub fn show(&self, t: &Ty) -> String {
+        match t {
+            Ty::U8 => "u8".into(),
+            Ty::I8 => "i8".into(),
+            Ty::U16 => "u16".into(),
+            Ty::I16 => "i16".into(),
+            Ty::U32 => "u32".into(),
+            Ty::I32 => "i32".into(),
+            Ty::Bool => "bool".into(),
+            Ty::Void => "nothing".into(),
+            Ty::Ptr(t) => format!("*{}", self.show(t)),
+            Ty::Arr(n, t) => format!("[{n}]{}", self.show(t)),
+            Ty::Slice(t) => format!("[]{}", self.show(t)),
+            Ty::List(n, t) => format!("[..{n}]{}", self.show(t)),
+            Ty::Struct(i, a) if self.structs[*i].name.starts_with('(') => format!("({})", a.iter().map(|t| self.show(t)).collect::<Vec<_>>().join(", ")),
+            Ty::Struct(i, a) => self.structs[*i].name.clone() + &self.show_args(a),
+            Ty::Enum(i, a) => self.enums[*i].name.clone() + &self.show_args(a),
+            Ty::Fn(f) | Ty::Clo(f) => {
+                let p: Vec<String> = f.params.iter().zip(&f.lent).map(|(t, l)| match t {
+                    Ty::Ptr(t) if *l != Lend::No => format!("&{}{}", if *l == Lend::Write { "mut " } else { "" }, self.show(t)),
+                    t => self.show(t),
+                }).collect();
+                let amp = if matches!(t, Ty::Clo(_)) { "&" } else { "" };
+                let ret = if f.ret == Ty::Void { String::new() } else { format!(" -> {}", self.show(&f.ret)) };
+                format!("{amp}fn({}){ret}", p.join(", "))
+            }
+            Ty::Param(i) => format!("parameter {i}"),
+            Ty::Var(_) => "an unknown type".into(),
+        }
+    }
+    fn size(&self, t: &Ty, line: u32) -> Res<u32> {
+        Ok(match t {
+            Ty::Arr(n, t) => {
+                let s = n * self.size(t, line)?;
+                if s > 0xffff {
+                    return err(line, "array is larger than the address space");
+                }
+                s
+            }
+            Ty::Struct(..) | Ty::Enum(..) | Ty::List(..) => self.layout(t, None, line)?.1,
+            Ty::Var(_) | Ty::Param(_) => return err(line, "the size of this type is not known here"),
+            Ty::Void => 0,
+            Ty::U8 | Ty::I8 | Ty::Bool => 1,
+            Ty::U16 | Ty::I16 | Ty::Ptr(_) | Ty::Fn(_) => 2,
+            Ty::Clo(_) | Ty::Slice(_) | Ty::U32 | Ty::I32 => 4,
+        })
+    }
+    fn fn_ty(&self, params: &[(TyE, Lend)], ret: &Option<Box<TyE>>) -> Res<Rc<FnTy>> {
+        let mut f = FnTy { params: vec![], lent: vec![], ret: Ty::Void };
+        for (t, lent) in params {
+            let t = self.ty(t)?;
+            f.lent.push(*lent);
+            f.params.push(match t {
+                Ty::Fn(f) if *lent != Lend::No => Ty::Clo(f),
+                t if *lent != Lend::No => Ty::Ptr(Rc::new(t)),
+                t => t,
+            })
+        }
+        if let Some(t) = ret {
+            f.ret = self.ty(t)?
+        }
+        Ok(Rc::new(f))
+    }
+    /// The kind of call for a function type; the result is a function number for `K::Call`.
+    fn kind(&mut self, f: &FnTy, env: bool) -> usize {
+        let mut params = Vec::new();
+        for t in &f.params {
+            match t {
+                Ty::Clo(_) => params.extend([(2, false), (2, true)]),
+                t if t.pair() => params.extend([(2, false), (2, !t.wide())]),
+                t if self.agg(t) => params.push((2, true)),
+                t => params.push((self.w(t), matches!(t, Ty::Ptr(_)))),
+            }
+        }
+        let ret_w = if f.ret.pair() { 4 } else { self.w(&f.ret) };
+        if ret_w == 0 && f.ret != Ty::Void {
+            params.push((2, true))
+        }
+        self.kind_of(ir::Sig { params, ret_w, ret_ptr: matches!(f.ret, Ty::Ptr(_)), env })
+    }
+    fn kind_of(&mut self, s: ir::Sig) -> usize {
+        let n = self.kinds.iter().position(|k| *k == s).unwrap_or_else(|| {
+            self.kinds.push(s);
+            self.kinds.len() - 1
+        });
+        ir::SIG + n
+    }
+    /// Offsets of the values of a struct or of one variant, and the size of the whole type.
+    fn layout(&self, t: &Ty, variant: Option<usize>, line: u32) -> Res<(Vec<u32>, u32)> {
+        let place = |f: &[Ty], start: u32, a: &[Ty]| -> Res<(Vec<u32>, u32)> {
+            let (mut o, mut at) = (Vec::new(), start);
+            for t in f {
+                o.push(at);
+                at += self.size(&subst(t, a), line)?
+            }
+            Ok((o, at))
+        };
+        if let Ty::List(n, e) = t {
+            let head = if *n < 256 { 1 } else { 2 };
+            let size = head + self.size(&Ty::Arr(*n, e.clone()), line)?;
+            return if size > 0xffff { err(line, "this list is larger than the address space") } else { Ok((vec![0, head], size)) };
+        }
+        let d = self.depth.get();
+        if d > 40 {
+            self.depth.set(0);
+            return err(line, "this type contains itself; use a pointer");
+        }
+        self.depth.set(d + 1);
+        let r = match t {
+            Ty::Struct(i, a) => {
+                let f: Vec<Ty> = self.structs[*i].fields.iter().map(|f| f.1.clone()).collect();
+                place(&f, 0, a).and_then(|r| if r.1 == 0 { err(line, format!("struct {} is empty", self.structs[*i].name)) } else { Ok(r) })
+            }
+            Ty::Enum(i, a) => {
+                let (mut size, mut off) = (1, vec![]);
+                let mut bad = None;
+                for (n, v) in self.enums[*i].variants.iter().enumerate() {
+                    match place(&v.1, 1, a) {
+                        Ok((o, s)) => {
+                            size = size.max(s);
+                            if Some(n) == variant {
+                                off = o
+                            }
+                        }
+                        Err(e) => bad = Some(e),
+                    }
+                }
+                match bad {
+                    Some(e) => Err(e),
+                    None => Ok((off, size)),
+                }
+            }
+            _ => unreachable!(),
+        };
+        self.depth.set(d);
+        r
+    }
+    /// Width of a value in registers: 1 (B), 2 (D), 3 (tag in B, the rest in X); 0 for memory only.
+    fn w(&self, t: &Ty) -> u8 {
+        match t {
+            Ty::U8 | Ty::I8 | Ty::Bool => 1,
+            Ty::U16 | Ty::I16 | Ty::Ptr(_) | Ty::Fn(_) => 2,
+            Ty::Enum(i, a) => match self.size(t, 0) {
+                Ok(n @ 1..=3) if self.enums[*i].variants.iter().all(|v| v.1.iter().all(|f| self.w(&subst(f, a)) != 0)) => n as u8,
+                _ => 0,
+            },
+            Ty::Struct(i, a) => match self.size(t, 0) {
+                Ok(n @ 1..=2) if self.structs[*i].fields.iter().all(|f| self.w(&subst(&f.1, a)) != 0) => n as u8,
+                _ => 0,
+            },
+            _ => 0,
+        }
+    }
+    /// More than a register: built and copied in memory.
+    /// Values of this type have one owner: an own struct, or anything that holds one.
+    pub fn own(&self, t: &Ty) -> bool {
+        match t {
+            Ty::Struct(i, a) => self.structs[*i].own || self.structs[*i].fields.iter().any(|f| self.own(&subst(&f.1, a))),
+            Ty::Enum(i, a) => self.enums[*i].variants.iter().any(|v| v.1.iter().any(|f| self.own(&subst(f, a)))),
+            Ty::Arr(_, t) | Ty::List(_, t) => self.own(t),
+            _ => false,
+        }
+    }
+    /// Zeros in memory are a value of this type that holds nothing owned.
+    fn empty(&self, t: &Ty) -> bool {
+        match t {
+            Ty::Enum(i, a) => self.enums[*i].variants[0].1.iter().all(|f| self.empty(&subst(f, a))),
+            Ty::Struct(i, a) => !self.structs[*i].own && self.structs[*i].fields.iter().all(|f| self.empty(&subst(&f.1, a))),
+            Ty::Arr(_, t) => self.empty(t),
+            Ty::Slice(_) => true,
+            _ => true,
+        }
+    }
+    /// The inside of an own struct belongs to the file that defines it.
+    fn inside(&self, id: usize, line: u32, what: &str) -> Res<()> {
+        let d = &self.structs[id];
+        if d.own && d.module != self.module {
+            return err(line, format!("only the file that defines {} can {what}", d.name));
+        }
+        Ok(())
+    }
+    pub(crate) fn agg(&self, t: &Ty) -> bool {
+        t.pair() || matches!(t, Ty::Arr(..) | Ty::List(..) | Ty::Struct(..) | Ty::Enum(..)) && !matches!(self.w(t), 1 | 2)
+    }
+    fn show_args(&self, a: &[Ty]) -> String {
+        if a.is_empty() {
+            return String::new();
+        }
+        format!("<{}>", a.iter().map(|t| self.show(t)).collect::<Vec<_>>().join(", "))
+    }
+    fn ty(&self, t: &TyE) -> Res<Ty> {
+        Ok(match &t.k {
+            TK::Name(n) => match n.as_str() {
+                "u8" => Ty::U8,
+                "i8" => Ty::I8,
+                "u16" => Ty::U16,
+                "i16" => Ty::I16,
+                "u32" => Ty::U32,
+                "i32" => Ty::I32,
+                "bool" => Ty::Bool,
+                _ => match (self.struct_ids.get(n), self.enum_ids.get(n)) {
+                    _ if self.tparams.contains(n) => Ty::Param(self.tparams.iter().position(|p| p == n).unwrap()),
+                    (Some(i), _) if self.structs[*i].params.is_empty() => Ty::Struct(*i, Rc::default()),
+                    (_, Some(i)) if self.enums[*i].params.is_empty() => Ty::Enum(*i, Rc::default()),
+                    (Some(_), _) | (_, Some(_)) => return err(t.line, format!("{n} needs its type arguments, like {n}<u16>")),
+                    _ => return err(t.line, format!("unknown type '{n}'")),
+                },
+            },
+            TK::Gen(n, a) => {
+                let a = Rc::new(a.iter().map(|t| self.ty(t)).collect::<Res<Vec<_>>>()?);
+                let (want, r) = match (self.struct_ids.get(n), self.enum_ids.get(n)) {
+                    (Some(i), _) => (self.structs[*i].params.len(), Ty::Struct(*i, a.clone())),
+                    (_, Some(i)) => (self.enums[*i].params.len(), Ty::Enum(*i, a.clone())),
+                    _ => return err(t.line, format!("unknown type '{n}'")),
+                };
+                if want != a.len() {
+                    return err(t.line, format!("{n} takes {want} type arguments, not {}", a.len()));
+                }
+                r
+            }
+            TK::Fn(p, r) => Ty::Fn(self.fn_ty(p, r)?),
+            TK::Ptr(p) => Ty::Ptr(Rc::new(self.ty(p)?)),
+            TK::Slice(e) => Ty::Slice(Rc::new(self.ty(e)?)),
+            TK::List(n, e) => {
+                let v = self.cval(n)?.v;
+                if !(1..=65535).contains(&v) {
+                    return err(t.line, "a list has room for 1 to 65535 elements");
+                }
+                let e = self.ty(e)?;
+                if self.own(&e) {
+                    return err(t.line, format!("a list cannot hold a {}, which has one owner; use an array of Option and replace", self.show(&e)));
+                }
+                Ty::List(v as u32, Rc::new(e))
+            }
+            TK::Arr(n, e) => {
+                let v = self.cval(n)?.v;
+                if !(1..=65535).contains(&v) {
+                    return err(t.line, "array length must be 1 to 65535");
+                }
+                Ty::Arr(v as u32, Rc::new(self.ty(e)?))
+            }
+        })
+    }
+    pub(crate) fn variant(&self, id: usize, v: &str, line: u32) -> Res<usize> {
+        let d = &self.enums[id];
+        match d.variants.iter().position(|x| x.0 == v) {
+            Some(i) => Ok(i),
+            None => err(line, format!("{} has no variant '{v}'", d.name)),
+        }
+    }
+    fn cval(&self, e: &Expr) -> Res<CVal> {
+        let ok = |v, ty| Ok(CVal { v, ty });
+        match &e.k {
+            EK::Int(v) => ok(*v, None),
+            EK::Bool(b) => ok(*b as i64, Some(Ty::Bool)),
+            EK::Name(n) => match self.consts.get(n) {
+                Some(c) => Ok(c.clone()),
+                None => err(e.line, format!("'{n}' is not a constant defined above")),
+            },
+            EK::Field(a, v) if matches!(&a.k, EK::Name(n) if self.enum_ids.contains_key(n)) => {
+                let EK::Name(n) = &a.k else { unreachable!() };
+                let id = self.enum_ids[n];
+                if self.enums[id].variants.iter().any(|v| !v.1.is_empty()) {
+                    return err(e.line, format!("{n} carries values and cannot be a constant"));
+                }
+                ok(self.variant(id, v, e.line)? as i64, Some(Ty::Enum(id, Rc::default())))
+            }
+            EK::SizeOf(t) => ok(self.size(&self.ty(t)?, e.line)? as i64, None),
+            EK::As(a, t) => {
+                let (a, t) = (self.cval(a)?, self.ty(t)?);
+                let v = match t {
+                    Ty::U8 => a.v as u8 as i64,
+                    Ty::I8 => a.v as i8 as i64,
+                    Ty::I16 => a.v as i16 as i64,
+                    Ty::U16 | Ty::Ptr(_) => a.v as u16 as i64,
+                    _ => return err(e.line, "cannot convert a constant to this type"),
+                };
+                ok(v, Some(t))
+            }
+            EK::Un(op, a) => {
+                let a = self.cval(a)?;
+                match op {
+                    UnOp::Neg => ok(-a.v, a.ty),
+                    UnOp::Not => ok(match a.ty {
+                        Some(Ty::U8) => !a.v & 0xff,
+                        Some(Ty::U32) => !a.v & 0xffff_ffff,
+                        Some(Ty::I32) => !a.v,
+                        _ => !a.v & 0xffff,
+                    }, a.ty),
+                    UnOp::LNot => ok((a.v == 0) as i64, Some(Ty::Bool)),
+                }
+            }
+            EK::Bin(op, a, b) => {
+                let (a, b) = (self.cval(a)?, self.cval(b)?);
+                let v = match op {
+                    BinOp::Add => a.v + b.v,
+                    BinOp::Sub => a.v - b.v,
+                    BinOp::Mul => a.v.saturating_mul(b.v),
+                    BinOp::Div | BinOp::Rem if b.v == 0 => return err(e.line, "division by zero"),
+                    BinOp::Div => a.v / b.v,
+                    BinOp::Rem => a.v % b.v,
+                    BinOp::And => a.v & b.v,
+                    BinOp::Or => a.v | b.v,
+                    BinOp::Xor => a.v ^ b.v,
+                    BinOp::Shl if (0..32).contains(&b.v) => a.v << b.v,
+                    BinOp::Shr if (0..32).contains(&b.v) => a.v >> b.v,
+                    _ => return err(e.line, "this operator is not allowed in a constant"),
+                };
+                if !(-0x8000_0000..=0xffff_ffff).contains(&v) {
+                    return err(e.line, format!("constant {v} does not fit in 32 bits"));
+                }
+                ok(v, a.ty.or(b.ty))
+            }
+            _ => err(e.line, "expected a constant"),
+        }
+    }
+    fn global(&mut self, ty: &Option<TyE>, init: &Option<Expr>, line: u32) -> Res<(Ty, Option<Vec<Datum>>)> {
+        let want = match ty {
+            Some(t) => Some(self.ty(t)?),
+            None => None,
+        };
+        let Some(e) = init else {
+            return match want {
+                Some(t) => Ok((t, None)),
+                None => err(line, "a global needs a type or an initial value"),
+            };
+        };
+        if let EK::List(v) = &e.k {
+            if let Some(w @ Ty::List(n, t)) = &want {
+                if v.len() > *n as usize {
+                    return err(e.line, format!("the list has room for {n} elements, here are {}", v.len()));
+                }
+                let k = v.len() as u16;
+                let mut out: Vec<Datum> = if *n < 256 { vec![Datum::Byte(k as u8)] } else { k.to_be_bytes().map(Datum::Byte).into() };
+                let t = (**t).clone();
+                for x in v {
+                    self.datum(x, &t, &mut out)?
+                }
+                let rest = (*n - k as u32) * self.size(&t, e.line)?;
+                out.extend((0..rest).map(|_| Datum::Byte(0)));
+                return Ok((w.clone(), Some(out)));
+            }
+            let (n, t) = match &want {
+                Some(Ty::Arr(n, t)) => (*n, (**t).clone()),
+                Some(_) => return err(e.line, "a list initialises an array"),
+                None => return err(e.line, "an array with a list needs its type, like [3]u8"),
+            };
+            if v.len() != n as usize {
+                return err(e.line, format!("the array holds {n} elements, the list has {}", v.len()));
+            }
+            let mut out = Vec::new();
+            for x in v {
+                self.datum(x, &t, &mut out)?
+            }
+            return Ok((want.unwrap(), Some(out)));
+        }
+        if let EK::Str(s) = &e.k {
+            // An array takes the bytes in place, a pointer refers to them.
+            if let Some(Ty::Arr(n, t)) = &want
+                && **t == Ty::U8
+            {
+                if s.len() > *n as usize {
+                    return err(e.line, "the string is longer than the array");
+                }
+                let mut o: Vec<Datum> = s.iter().map(|b| Datum::Byte(*b)).collect();
+                o.resize(*n as usize, Datum::Byte(0));
+                return Ok((want.unwrap(), Some(o)));
+            }
+        }
+        let t = match want {
+            Some(t) => t,
+            None => match &e.k {
+                EK::Str(_) => Ty::Ptr(Rc::new(Ty::U8)),
+                _ => {
+                    let c = self.cval(e)?;
+                    c.ty.unwrap_or(match c.v {
+                        ..-32768 => Ty::I32,
+                        ..=32767 => Ty::I16,
+                        ..=65535 => Ty::U16,
+                        _ => Ty::U32,
+                    })
+                }
+            },
+        };
+        let mut out = Vec::new();
+        self.datum(e, &t, &mut out)?;
+        Ok((t, Some(out)))
+    }
+    fn datum(&mut self, e: &Expr, t: &Ty, out: &mut Vec<Datum>) -> Res<()> {
+        if let (EK::Str(s), Ty::Ptr(p)) = (&e.k, t)
+            && **p == Ty::U8
+        {
+            self.strs.push(s.clone());
+            out.push(Datum::Str(self.strs.len() - 1));
+            return Ok(());
+        }
+        if let (EK::Str(s), Ty::Slice(p)) = (&e.k, t)
+            && **p == Ty::U8
+        {
+            self.strs.push(s.clone());
+            out.push(Datum::Str(self.strs.len() - 1));
+            out.extend((s.len() as u16).to_be_bytes().map(Datum::Byte));
+            return Ok(());
+        }
+        if let (EK::Name(n), Ty::Fn(want)) = (&e.k, t)
+            && let Some(&f) = self.fn_ids.get(n)
+        {
+            if self.sigs[f] != *want {
+                return err(e.line, format!("expected {}, found {}", self.show(t), self.show(&Ty::Fn(self.sigs[f].clone()))));
+            }
+            out.push(Datum::Func(f));
+            return Ok(());
+        }
+        if matches!(t, Ty::Fn(_)) {
+            return err(e.line, format!("expected the name of a {}", self.show(t)));
+        }
+        let c = self.cval(e)?;
+        let v = c.v;
+        if let Some(ct) = &c.ty
+            && ct != t
+        {
+            return err(e.line, format!("expected {}, found {}", self.show(t), self.show(ct)));
+        }
+        if t.int() && !(t.range().0..=t.range().1).contains(&v) {
+            return err(e.line, format!("{v} does not fit in {}", self.show(t)));
+        }
+        match self.w(t) {
+            1 => out.push(Datum::Byte(v as u8)),
+            2 => out.extend((v as u16).to_be_bytes().map(Datum::Byte)),
+            _ if t.wide() => out.extend((v as u32).to_be_bytes().map(Datum::Byte)),
+            _ => return err(e.line, "this type cannot be initialised here"),
+        }
+        Ok(())
+    }
+}
+/// Where a value that is not a register goes.
+#[derive(Debug, Clone)]
+enum Place {
+    /// At an address.
+    Mem(Ex),
+    /// Tag and value of a small enum, in two variables.
+    Split(V, V),
+}
+pub(crate) struct FnCx<'a> {
+    /// Statements an expression needs first.
+    pre: Vec<S>,
+    pub cx: &'a mut Cx,
+    slots: Vec<Slot>,
+    pub vars: Vec<LVar>,
+    pub(crate) scope: Vec<Vec<(String, V)>>,
+    /// Literals to check once types are known.
+    lits: Vec<(i64, Ty, u32)>,
+    /// `for` ranges with constant ends: type, first, end.
+    ranges: Vec<(Ty, i64, i64, u32)>,
+    pub(crate) loops: u32,
+    /// In a closure of a chain: 'return' stands only at its end.
+    pub(crate) chained: bool,
+    ret: Ty,
+    ivars: Vec<ir::Var>,
+    out: Option<V>,
+    /// Parameters that hold an address instead of the value.
+    boxed: Vec<bool>,
+    /// Tag and value variables of small enums.
+    split: Vec<Option<(V, V)>>,
+    /// Closures of this function; number n is level n + 1.
+    pub clos: Vec<Clo>,
+    /// Being checked or lowered: 0 for the function itself.
+    level: usize,
+    /// Target and place of a lent function.
+    pairs: HashMap<V, (V, V)>,
+    /// Where caught variables are in the block of their level.
+    caught: Vec<Option<u32>>,
+    /// The variable that holds the block of the level being lowered.
+    block_var: Option<V>,
+    /// Number of this function's first closure; variables with the blocks; enclosing levels.
+    first: usize,
+    envs: Vec<V>,
+    up: Vec<usize>,
+    /// Closures that use outer variables.
+    used: Vec<bool>,
+}
+impl LVar {
+    pub(crate) fn is_mutable(&self) -> bool {
+        self.mutable
+    }
+    pub(crate) fn freeze(&mut self) {
+        self.mutable = false
+    }
+}
+impl FnCx<'_> {
+    fn run(cx: &mut Cx, f: &ast::Func) -> Res<ir::Func> {
+        let sig = cx.sigs[cx.fn_ids[&f.name]].clone();
+        let mut c = FnCx {
+            pre: vec![],
+            cx, slots: vec![], vars: vec![], scope: vec![vec![]], lits: vec![], ranges: vec![],
+            loops: 0, chained: false, ret: sig.ret.clone(), ivars: vec![], out: None, boxed: vec![], split: vec![],
+            clos: vec![], level: 0, pairs: HashMap::new(), caught: vec![], block_var: None, first: 0, envs: vec![], up: vec![], used: vec![],
+        };
+        for ((n, _, lent), t) in f.params.iter().zip(&sig.params) {
+            let v = c.declare(n, t.clone(), true, f.line);
+            c.vars[v].lent = if matches!(t, Ty::Clo(_)) { Lend::No } else { *lent };
+            c.vars[v].param = true
+        }
+        let body = c.block(&f.body)?;
+        if sig.ret != Ty::Void && !returns(&body) {
+            return err(f.end_line, format!("'{}' can end without returning a value", f.name));
+        }
+        c.defaults()?;
+        for v in &c.vars {
+            if contains_var(&c.res(&v.ty)) {
+                return err(v.line, format!("the type of '{}' is not known", v.name));
+            }
+        }
+        let whole = crate::moves::check(&mut c, &body)?;
+        for v in 0..f.params.len() {
+            let t = c.res(&c.vars[v].ty);
+            if whole[v] || c.vars[v].lent != Lend::No || c.cx.own(&t) || !matches!(t, Ty::Struct(..) | Ty::Enum(..) | Ty::Arr(..) | Ty::List(..)) {
+                continue;
+            }
+            let n = c.cx.size(&t, f.line)?;
+            if n > 4 {
+                let msg = format!("each call copies the {n} bytes of '{0}', which is only read; '{0}: &{1}' lends it", c.vars[v].name, c.cx.show(&t));
+                let file = Some(c.cx.file.clone());
+                c.cx.notes.push(crate::Error { line: f.line, msg, file })
+            }
+        }
+        // Caught variables of each level share one block.
+        let mut size = vec![0; c.clos.len() + 1];
+        for v in 0..c.vars.len() {
+            c.caught.push(None);
+            if c.vars[v].caught {
+                let l = c.vars[v].level;
+                let t = c.res(&c.vars[v].ty);
+                c.caught[v] = Some(size[l]);
+                size[l] += if c.vars[v].param && c.agg(&t) && !t.pair() { 2 } else { c.cx.size(&t, f.line)? }
+            }
+        }
+        let clos = std::mem::take(&mut c.clos);
+        c.envs = clos.iter().map(|k| k.env).collect();
+        c.used = clos.iter().map(|k| !k.caught.is_empty()).collect();
+        c.up = clos.iter().map(|k| k.parent).collect();
+        let first = c.cx.funcs + c.cx.closures.len();
+        let me = c.function(f.name.clone(), 0, (0..sig.params.len()).collect(), &sig.ret, None, size[0], &body, first)?;
+        for (n, k) in clos.iter().enumerate() {
+            let g = c.function(format!("{}.{}fn", f.name, n + 1), n + 1, k.params.clone(), &k.ty.ret, Some(k.env), size[n + 1], &k.body, first)?;
+            c.cx.closures.push(g)
+        }
+        Ok(me)
+    }
+    /// Types and checks for what is still unknown at the end.
+    fn defaults(&mut self) -> Res<()> {
+        for (t, _, hi, _) in self.ranges.clone() {
+            if let Ty::Var(v) = self.res(&t)
+                && hi > 32768
+            {
+                self.slots[v] = Slot::Is(Ty::U16)
+            }
+        }
+        for (from, to, ty) in [(65536, i64::MAX, Ty::U32), (i64::MIN, -32769, Ty::I32), (32768, 65535, Ty::U16)] {
+            for (v, t, _) in self.lits.clone() {
+                if let Ty::Var(s) = self.res(&t)
+                    && (from..=to).contains(&v)
+                {
+                    self.slots[s] = Slot::Is(ty.clone())
+                }
+            }
+        }
+        for i in 0..self.slots.len() {
+            if matches!(self.slots[i], Slot::Int) {
+                self.slots[i] = Slot::Is(Ty::I16)
+            }
+        }
+        for (v, t, line) in &self.lits {
+            let t = self.res(t);
+            if t.int() && !(t.range().0..=t.range().1).contains(v) {
+                return err(*line, format!("{v} does not fit in {}", self.cx.show(&t)));
+            }
+        }
+        for (t, lo, hi, line) in &self.ranges {
+            let t = self.res(t);
+            if *lo < t.range().0 || *hi - 1 > t.range().1 {
+                return err(*line, format!("range {lo}..{hi} does not fit in {}", self.cx.show(&t)));
+            }
+        }
+        Ok(())
+    }
+    /// Lower one level: the function itself or one of its closures.
+    #[allow(clippy::too_many_arguments)]
+    fn function(&mut self, name: String, level: usize, params: Vec<V>, ret: &Ty, env: Option<V>, block: u32, body: &[TS], first: usize) -> Res<ir::Func> {
+        self.level = level;
+        self.first = first;
+        self.ivars.clear();
+        self.boxed.clear();
+        self.split.clear();
+        self.pairs.clear();
+        let mut list = Vec::new();
+        let mut wide = Vec::new();
+        for i in 0..self.vars.len() {
+            let ty = self.res(&self.vars[i].ty);
+            let v = &self.vars[i];
+            let w = if matches!(ty, Ty::Clo(_)) { 2 } else { self.cx.w(&ty) };
+            let scalar = matches!(w, 1 | 2);
+            // An argument in memory comes as the address of the caller's copy.
+            let boxed = v.param && !scalar && !ty.pair();
+            let agg = if scalar || boxed || v.caught { 0 } else { self.cx.size(&ty, v.line)? };
+            self.boxed.push(boxed);
+            self.ivars.push(ir::Var {
+                name: v.name.clone(), w: if boxed { 2 } else if scalar { w } else { 0 }, ptr: boxed || matches!(ty, Ty::Ptr(_)), agg,
+                addr_taken: !boxed && !v.caught && (v.addr_taken || !scalar), range: None, ty: self.cx.show(&ty),
+            });
+            self.split.push(None)
+        }
+        for &v in &params {
+            if self.vars[v].ty.pair() {
+                // Low word, high word.
+                let (l, h) = (self.temp(2, false), self.temp(2, !self.vars[v].ty.wide()));
+                list.extend([l, h]);
+                if self.vars[v].addr_taken || self.vars[v].caught {
+                    wide.push((v, l, h))
+                } else {
+                    self.ivars[v].agg = 0;
+                    self.split[v] = Some((l, h))
+                }
+                continue;
+            }
+            list.push(v);
+            if matches!(self.vars[v].ty, Ty::Clo(_)) {
+                let e = self.temp(2, true);
+                self.pairs.insert(v, (v, e));
+                list.push(e)
+            }
+        }
+        // A small enum with values lives in two variables as long as nobody needs its address.
+        for i in 0..self.vars.len() {
+            let ty = self.res(&self.vars[i].ty);
+            let small = self.cx.w(&ty) == 3;
+            if (small || ty.pair()) && !self.vars[i].addr_taken && !self.vars[i].caught && !self.vars[i].param && self.vars[i].level == level {
+                self.ivars[i].agg = 0;
+                self.split[i] = Some((self.temp(if small { 1 } else { 2 }, false), self.temp(2, matches!(ty, Ty::Slice(_)))))
+            }
+        }
+        let rw = if ret.pair() { 4 } else { self.cx.w(ret) };
+        self.out = None;
+        if rw == 0 && *ret != Ty::Void {
+            // The caller passes the place for the result as a last argument.
+            self.out = Some(self.temp(2, true))
+        }
+        list.extend(self.out);
+        list.extend(env);
+        self.block_var = None;
+        let mut start = Vec::new();
+        if block != 0 {
+            let b = self.temp(0, false);
+            self.ivars[b].agg = block;
+            self.ivars[b].addr_taken = true;
+            self.block_var = Some(b);
+            for v in params.iter().copied().chain(env) {
+                if self.vars[v].caught && !self.vars[v].ty.pair() {
+                    start.push(self.keep(v));
+                    if let Some((_, e)) = self.pairs.get(&v) {
+                        start.push(S::Store(opt::add_const(self.home(v), 2), Ex::local(2, *e)))
+                    }
+                }
+            }
+        }
+        for (v, l, h) in wide {
+            start.extend([S::Store(self.home(v), Ex::local(2, h)), S::Store(opt::add_const(self.home(v), 2), Ex::local(2, l))])
+        }
+        start.extend(self.low_block(body)?);
+        let mut f = ir::Func {
+            name, params: list, vars: std::mem::take(&mut self.ivars), ret_w: rw, ret_ptr: matches!(ret, Ty::Ptr(_)), env: env.is_some(), body: start, text: None,
+        };
+        ir::tidy(&mut f);
+        Ok(f)
+    }
+    /// Copy a variable that arrives in a register to its place in the block.
+    fn keep(&self, v: V) -> S {
+        S::Store(self.home(v), Ex::local(self.ivars[v].w, v))
+    }
+    /// The address of a variable that lives in memory.
+    fn home(&self, v: V) -> Ex {
+        match self.caught[v] {
+            None => Ex::new(2, K::Addr(Base::Local(v), 0)),
+            Some(o) => opt::add_const(self.shared(self.vars[v].level), o as i32),
+        }
+    }
+    /// The block of an enclosing level, or of this one.
+    fn shared(&self, level: usize) -> Ex {
+        if level == self.level {
+            return Ex::new(2, K::Addr(Base::Local(self.block_var.unwrap()), 0));
+        }
+        let mut m = self.level;
+        let mut e = Ex::local(2, self.envs[m - 1]);
+        while self.up[m - 1] != level {
+            m = self.up[m - 1];
+            e = Ex::load(2, opt::add_const(e, self.caught[self.envs[m - 1]].unwrap() as i32))
+        }
+        e
+    }
+    /// In a variable of its own, not in memory.
+    fn loose_var(&self, v: V) -> bool {
+        !self.ivars[v].addr_taken && self.caught[v].is_none()
+    }
+    // ---- inference ----
+    fn fresh(&mut self, s: Slot) -> Ty {
+        self.slots.push(s);
+        Ty::Var(self.slots.len() - 1)
+    }
+    /// Follow bindings; inner pointer and array types too.
+    pub fn res(&self, t: &Ty) -> Ty {
+        match t {
+            Ty::Var(v) => match &self.slots[*v] {
+                Slot::Is(t) => self.res(t),
+                _ => t.clone(),
+            },
+            Ty::Ptr(p) => Ty::Ptr(Rc::new(self.res(p))),
+            Ty::Arr(n, p) => Ty::Arr(*n, Rc::new(self.res(p))),
+            Ty::Slice(p) => Ty::Slice(Rc::new(self.res(p))),
+            Ty::List(n, p) => Ty::List(*n, Rc::new(self.res(p))),
+            Ty::Fn(f) => Ty::Fn(Rc::new(FnTy { params: f.params.iter().map(|t| self.res(t)).collect(), lent: f.lent.clone(), ret: self.res(&f.ret) })),
+            Ty::Struct(i, a) if !a.is_empty() => Ty::Struct(*i, Rc::new(a.iter().map(|t| self.res(t)).collect())),
+            Ty::Enum(i, a) if !a.is_empty() => Ty::Enum(*i, Rc::new(a.iter().map(|t| self.res(t)).collect())),
+            _ => t.clone(),
+        }
+    }
+    pub(crate) fn unify(&mut self, a: &Ty, b: &Ty) -> bool {
+        let (a, b) = (self.res(a), self.res(b));
+        match (&a, &b) {
+            (Ty::Var(x), Ty::Var(y)) => {
+                if x != y {
+                    if matches!(self.slots[*x], Slot::Any) {
+                        self.slots[*x] = Slot::Is(b.clone())
+                    } else {
+                        self.slots[*y] = Slot::Is(a.clone())
+                    }
+                }
+                true
+            }
+            (Ty::Var(x), t) | (t, Ty::Var(x)) => {
+                if matches!(self.slots[*x], Slot::Int) && !t.int() || *t == Ty::Void {
+                    return false;
+                }
+                self.slots[*x] = Slot::Is((*t).clone());
+                true
+            }
+            (Ty::Ptr(x), Ty::Ptr(y)) | (Ty::Slice(x), Ty::Slice(y)) => self.unify(x, y),
+            (Ty::List(n, x), Ty::List(m, y)) => n == m && self.unify(x, y),
+            (Ty::Arr(n, x), Ty::Arr(m, y)) => n == m && self.unify(x, y),
+            (Ty::Fn(x), Ty::Fn(y)) => {
+                x.lent == y.lent && x.params.len() == y.params.len() && x.params.iter().zip(&y.params).all(|(x, y)| self.unify(x, y)) && (x.ret == y.ret || self.unify(&x.ret, &y.ret))
+            }
+            (Ty::Struct(i, x), Ty::Struct(j, y)) | (Ty::Enum(i, x), Ty::Enum(j, y)) => {
+                std::mem::discriminant(&a) == std::mem::discriminant(&b) && i == j && x.iter().zip(y.iter()).all(|(x, y)| self.unify(x, y))
+            }
+            _ => a == b,
+        }
+    }
+    pub(crate) fn agg(&self, t: &Ty) -> bool {
+        self.cx.agg(&self.res(t))
+    }
+    fn is_int(&self, t: &Ty) -> bool {
+        match self.res(t) {
+            Ty::Var(v) => matches!(self.slots[v], Slot::Int),
+            t => t.int(),
+        }
+    }
+    pub(crate) fn need_int(&mut self, e: &TE) -> Res<()> {
+        let t = self.res(&e.ty);
+        if let Ty::Var(v) = t
+            && matches!(self.slots[v], Slot::Any)
+        {
+            self.slots[v] = Slot::Int;
+        }
+        if self.is_int(&e.ty) { Ok(()) } else { err(e.line, format!("expected an integer, found {}", self.cx.show(&t))) }
+    }
+    /// `e` used where `want` is expected. &array passes as a pointer to its first element.
+    pub(crate) fn fit(&mut self, e: TE, want: &Ty) -> Res<TE> {
+        let (have, w) = (self.res(&e.ty), self.res(want));
+        if let (Ty::Ptr(a), Ty::Ptr(b)) = (&have, &w)
+            && let Ty::Arr(_, t) = &**a
+            && !matches!(**b, Ty::Arr(..))
+            && self.unify(t, b)
+        {
+            return Ok(TE { ty: w, ..e });
+        }
+        if let Ty::Slice(t) = &w
+            && let Some(x) = self.as_slice(&e, t)?
+        {
+            return Ok(x);
+        }
+        if self.unify(&have, &w) {
+            return Ok(e);
+        }
+        let (h, w2) = (self.cx.show(&self.res(&have)), self.cx.show(&w));
+        let hint = if have.int() && w.int() { format!("; write {w2}(...) to convert") } else { String::new() };
+        err(e.line, format!("expected {w2}, found {h}{hint}"))
+    }
+    pub(crate) fn declare(&mut self, name: &str, ty: Ty, mutable: bool, line: u32) -> V {
+        self.vars.push(LVar { name: name.into(), ty, mutable, addr_taken: false, line, lent: Lend::No, level: self.level, param: false, caught: false });
+        let v = self.vars.len() - 1;
+        self.scope.last_mut().unwrap().push((name.into(), v));
+        v
+    }
+    fn lookup(&self, n: &str) -> Option<V> {
+        self.scope.iter().rev().flat_map(|s| s.iter().rev()).find(|(m, _)| m == n).map(|x| x.1)
+    }
+    fn block(&mut self, b: &[Stmt]) -> Res<Vec<TS>> {
+        self.scope.push(vec![]);
+        let mut out = Vec::new();
+        for s in b {
+            self.stmt(s, &mut out)?
+        }
+        self.end_scope(&mut out);
+        Ok(out)
+    }
+    pub(crate) fn end_scope(&mut self, out: &mut Vec<TS>) {
+        let v = self.scope.pop().unwrap();
+        if !v.is_empty() {
+            out.push(TS::End(v.into_iter().map(|v| v.1).collect()))
+        }
+    }
+    pub(crate) fn loop_block(&mut self, b: &[Stmt]) -> Res<Vec<TS>> {
+        self.loops += 1;
+        let r = self.block(b);
+        self.loops -= 1;
+        r
+    }
+    /// The ends of a range and the type of its values.
+    pub(crate) fn range(&mut self, lo: &Expr, hi: &Expr, line: u32) -> Res<(TE, TE, Ty)> {
+        let (a, b) = (self.expr(lo)?, self.expr(hi)?);
+        let t = self.fresh(Slot::Int);
+        // The end of a constant range is not a value of the variable.
+        let (a, b) = if let (TEK::Int(x), TEK::Int(y)) = (&a.k, &b.k) {
+            let (x, y) = (*x, *y);
+            for e in [&a, &b] {
+                if !matches!(self.res(&e.ty), Ty::Var(_)) && !self.unify(&t, &e.ty) {
+                    return err(line, "the ends of the range have different types");
+                }
+            }
+            self.ranges.push((t.clone(), x, y, line));
+            (TE { ty: t.clone(), ..a }, TE { ty: t.clone(), ..b })
+        } else {
+            let a = self.fit(a, &t)?;
+            (a, self.fit(b, &t)?)
+        };
+        Ok((a, b, t))
+    }
+    /// The function 'next' in the file of a struct, if it is one to go over.
+    pub(crate) fn next_of(&self, id: usize) -> Option<usize> {
+        let next = match self.cx.structs[id].name.rsplit_once('.') {
+            Some((m, _)) => format!("{m}.next"),
+            None => "next".into(),
+        };
+        if self.cx.closed.contains(&next) && self.cx.structs[id].module != self.cx.module {
+            return None;
+        }
+        self.cx.fn_ids.get(&next).copied().filter(|f| {
+            let s = &self.cx.sigs[*f];
+            s.lent == [Lend::Write] && matches!(&s.params[0], Ty::Ptr(t) if matches!(&**t, Ty::Struct(i, _) if *i == id)) && matches!(&s.ret, Ty::Enum(o, _) if self.cx.enums[*o].name == "Option")
+        })
+    }
+    fn cond(&mut self, e: &Expr) -> Res<TE> {
+        let c = self.expr(e)?;
+        if !self.unify(&c.ty, &Ty::Bool) {
+            return err(e.line, format!("a condition must be bool, found {}; compare it, like x != 0", self.cx.show(&self.res(&c.ty))));
+        }
+        Ok(c)
+    }
+    pub(crate) fn stmt(&mut self, s: &Stmt, out: &mut Vec<TS>) -> Res<()> {
+        let line = s.line;
+        match &s.k {
+            SK::Var { name, mutable, ty, init } => {
+                let t = match ty {
+                    Some(t) => self.cx.ty(t)?,
+                    None => self.fresh(Slot::Any),
+                };
+                let init = match init {
+                    Some(e) => {
+                        let e = self.wanted(e, &t)?;
+                        let r = self.res(&e.ty);
+                        if r == Ty::Void {
+                            return err(line, "this call returns nothing");
+                        }
+                        Some(self.fit(e, &t)?)
+                    }
+                    None if !*mutable => return err(line, "let needs a value"),
+                    None => None,
+                };
+                let v = self.declare(name, t.clone(), *mutable, line);
+                out.push(match init {
+                    Some(e) => TS::Init(TE { k: TEK::Local(v), ty: t, line }, e),
+                    None => TS::Decl(v),
+                })
+            }
+            SK::Take { mutable, name, parts, init } => {
+                let e = self.expr(init)?;
+                let Ty::Struct(id, targs) = self.res(&e.ty) else {
+                    return err(line, format!("only a struct or a tuple is taken apart like this, found {}; use match for an enum", self.cx.show(&self.res(&e.ty))));
+                };
+                self.cx.inside(id, line, "take one apart")?;
+                let d = &self.cx.structs[id];
+                if d.name != *name || d.fields.len() != parts.len() {
+                    let what = if d.name.starts_with('(') { self.cx.show(&self.res(&e.ty)) } else { d.name.clone() };
+                    return err(line, format!("expected {what} with {} names", d.fields.len()));
+                }
+                let f: Vec<Ty> = d.fields.iter().map(|f| subst(&f.1, &targs)).collect();
+                self.mark_place(&e);
+                let mut binds = Vec::new();
+                for (n, (p, t)) in parts.iter().zip(f).enumerate() {
+                    let EK::Name(x) = &p.k else { return err(p.line, "expected a name for the field") };
+                    if x != "_" {
+                        binds.push((self.declare(x, t, *mutable, p.line), n))
+                    }
+                }
+                out.push(TS::Take(e, binds))
+            }
+            SK::Assign(l, op, r) => {
+                let l = self.expr(l)?;
+                self.writable(&l)?;
+                self.mark_place(&l);
+                let r = self.wanted(r, &l.ty)?;
+                let v = match op {
+                    None => self.fit(r, &l.ty)?,
+                    Some(op) => self.bin(*op, l.clone(), r, line)?,
+                };
+                out.push(if op.is_some() { TS::Update(l, v) } else { TS::Set(l, v) })
+            }
+            SK::Expr(e) => {
+                let x = self.expr(e)?;
+                if !matches!(x.k, TEK::Call(..) | TEK::CallP(..) | TEK::Replace(..) | TEK::Do(..) | TEK::Panic(_)) {
+                    return err(line, "this expression has no effect");
+                }
+                out.push(TS::Expr(x))
+            }
+            SK::If(c, t, e) => {
+                let c = self.cond(c)?;
+                let t = self.block(t)?;
+                let e = self.block(e)?;
+                out.push(TS::If(c, t, e))
+            }
+            SK::While(c, b) => {
+                let c = self.cond(c)?;
+                let b = self.loop_block(b)?;
+                out.push(TS::While(c, b))
+            }
+            SK::Loop(b) => {
+                let b = self.loop_block(b)?;
+                out.push(TS::Loop(b))
+            }
+            SK::For { var, lo, hi, body } => {
+                let (a, b, t) = self.range(lo, hi, line)?;
+                self.scope.push(vec![]);
+                let v = self.declare(var, t, false, line);
+                let body = self.loop_block(body)?;
+                self.scope.pop();
+                out.push(TS::For(v, a, b, body))
+            }
+            SK::Chain { pat, over, body } => self.for_chain(pat, over, body, line, out)?,
+            SK::Each { var, by_ref: false, arr, body } if matches!(arr.k, EK::Range(..)) || {
+                let (base, steps) = crate::chain::steps(arr);
+                !steps.is_empty() && self.is_source(&base)
+            } => self.for_chain(&ast::Pat::Name(var.clone()), arr, body, line, out)?,
+            SK::Each { var, by_ref, arr, body } => {
+                let a = self.expr(arr)?;
+                let mut a = self.text(a)?;
+                let (n, t) = match self.res(&a.ty) {
+                    Ty::Arr(n, t) => (n, t),
+                    Ty::Slice(t) => (0, t),
+                    Ty::List(_, t) => {
+                        a = self.items(&a)?;
+                        (0, t)
+                    }
+                    Ty::Struct(id, _) => return self.iterate(id, var, *by_ref, arr, a.place(), body, line, out),
+                    t => return err(line, format!("'for' goes over a range, an array, a slice, a list or a struct with a 'next', found {}", self.cx.show(&t))),
+                };
+                self.scope.push(vec![]);
+                let pt = Ty::Ptr(t.clone());
+                let (p, v) = if *by_ref {
+                    (self.declare(var, pt, false, line), None)
+                } else {
+                    if self.agg(&t) && !t.pair() || matches!(*t, Ty::Struct(..)) {
+                        return err(line, format!("the elements are not copied; write 'for {var} in &...'"));
+                    }
+                    let p = self.declare(&format!("{var}$p"), pt, false, line);
+                    (p, Some(self.declare(var, (*t).clone(), false, line)))
+                };
+                self.mark_addr(&a);
+                let body = self.loop_block(body)?;
+                self.scope.pop();
+                out.push(TS::Each(p, v, a, n, body))
+            }
+            SK::Match(e, arms, other) => {
+                let mut e = self.expr(e)?;
+                if let Ty::Ptr(t) = self.res(&e.ty)
+                    && let Ty::Enum(..) = *t
+                {
+                    e = TE { k: TEK::Deref(Box::new(e)), ty: (*t).clone(), line }
+                }
+                if let Ty::Enum(id, _) = self.res(&e.ty) {
+                    self.mark_place(&e);
+                    return self.match_enum(e, id, arms, other, line, out);
+                }
+                if self.res(&e.ty) != Ty::Bool {
+                    self.need_int(&e)?
+                }
+                let mut v = Vec::new();
+                let mut seen = Vec::new();
+                for (keys, b) in arms {
+                    let mut ks = Vec::new();
+                    for k in keys {
+                        let c = self.cx.cval(k)?;
+                        if seen.contains(&c.v) {
+                            return err(k.line, format!("{} is matched twice", c.v));
+                        }
+                        seen.push(c.v);
+                        if let Some(t) = &c.ty
+                            && !self.unify(t, &e.ty)
+                        {
+                            return err(k.line, "the key has another type");
+                        }
+                        if self.res(&e.ty) != Ty::Bool {
+                            self.lits.push((c.v, e.ty.clone(), k.line))
+                        }
+                        ks.push(c.v)
+                    }
+                    v.push((ks, self.block(b)?))
+                }
+                let all = match self.res(&e.ty) {
+                    Ty::Bool => 2,
+                    Ty::U8 | Ty::I8 => 256,
+                    _ => usize::MAX,
+                };
+                let full = seen.len() == all;
+                let o = match other {
+                    Some(b) => self.block(b)?,
+                    None if full => vec![],
+                    None => return err(line, "match does not cover every value; add '_ => ...' ('_ => {}' to do nothing)"),
+                };
+                out.push(TS::Match(e, v, o, full))
+            }
+            SK::Break | SK::Continue => {
+                if self.loops == 0 {
+                    return err(line, "break and continue belong in a loop");
+                }
+                out.push(if matches!(s.k, SK::Break) { TS::Break } else { TS::Continue })
+            }
+            SK::Return(e) => {
+                if self.chained {
+                    return err(line, "in a chain a closure returns only at its end");
+                }
+                let ret = self.ret.clone();
+                let e = match (e, &ret) {
+                    (None, Ty::Void) => None,
+                    (None, _) => return err(line, format!("return needs a value of type {}", self.cx.show(&ret))),
+                    (Some(_), Ty::Void) => return err(line, "this function returns nothing"),
+                    (Some(e), _) => {
+                        let e = self.wanted(e, &ret)?;
+                        Some(self.fit(e, &ret)?)
+                    }
+                };
+                out.push(TS::Return(e))
+            }
+            SK::Block(b) => {
+                let b = self.block(b)?;
+                out.extend(b)
+            }
+        }
+        Ok(())
+    }
+    fn match_enum(&mut self, e: TE, id: usize, arms: &[(Vec<Expr>, ast::Block)], other: &Option<ast::Block>, line: u32, out: &mut Vec<TS>) -> Res<()> {
+        let mut v = Vec::new();
+        let mut seen: Vec<usize> = Vec::new();
+        for (keys, b) in arms {
+            let mut tags = Vec::new();
+            self.scope.push(vec![]);
+            let mut binds = Vec::new();
+            for k in keys {
+                // Variant, Variant(names) or Enum.Variant
+                let (n, args): (&str, &[Expr]) = match &k.k {
+                    EK::Name(n) => (n, &[]),
+                    EK::Call(n, a) | EK::Variant(_, n, a) => (n, a),
+                    EK::Field(_, n) => (n, &[]),
+                    _ => return err(k.line, format!("expected a variant of {}", self.cx.enums[id].name)),
+                };
+                if let EK::Variant(en, ..) = &k.k
+                    && *en != self.cx.enums[id].name
+                {
+                    return err(k.line, format!("expected a variant of {}", self.cx.enums[id].name));
+                }
+                if let EK::Field(b, _) = &k.k
+                    && !matches!(&b.k, EK::Name(en) if *en == self.cx.enums[id].name)
+                {
+                    return err(k.line, format!("expected a variant of {}", self.cx.enums[id].name));
+                }
+                let t = self.cx.variant(id, n, k.line)?;
+                if seen.contains(&t) {
+                    return err(k.line, format!("'{n}' is matched twice"));
+                }
+                seen.push(t);
+                tags.push(t as i64);
+                if !args.is_empty() {
+                    let Ty::Enum(_, targs) = self.res(&e.ty) else { unreachable!() };
+                    let f: Vec<Ty> = self.cx.enums[id].variants[t].1.iter().map(|x| subst(x, &targs)).collect();
+                    if f.len() != args.len() {
+                        return err(k.line, format!("'{n}' carries {} values, not {}", f.len(), args.len()));
+                    }
+                    if keys.len() > 1 {
+                        return err(k.line, "alternatives with '|' cannot name values");
+                    }
+                    for (at, (a, t)) in args.iter().zip(f).enumerate() {
+                        let EK::Name(x) = &a.k else { return err(a.line, "expected a name for the value") };
+                        if x != "_" {
+                            let var = self.declare(x, t, true, a.line);
+                            binds.push((var, at))
+                        }
+                    }
+                }
+            }
+            let mut b = self.block(b)?;
+            self.end_scope(&mut b);
+            v.push((tags, binds, b))
+        }
+        let d = &self.cx.enums[id];
+        let missing: Vec<&str> = d.variants.iter().enumerate().filter(|(i, _)| !seen.contains(i)).map(|x| x.1.0.as_str()).collect();
+        let full = missing.is_empty();
+        let o = match other {
+            Some(_) if full => return err(line, "every variant is matched, so '_' is never used"),
+            Some(b) => self.block(b)?,
+            None if full => vec![],
+            None => return err(line, format!("match on {} misses {}", d.name, missing.join(", "))),
+        };
+        out.push(TS::MatchE(e, v, o, full));
+        Ok(())
+    }
+    pub(crate) fn writable(&self, l: &TE) -> Res<()> {
+        match &l.k {
+            TEK::Local(v) if !self.vars[*v].mutable => {
+                err(l.line, format!("'{}' does not change; declare it with let mut, or var for short", self.vars[*v].name))
+            }
+            TEK::Global(g) if !self.cx.globals[*g].2 => {
+                err(l.line, format!("'{}' does not change; declare it with let mut, or var for short", self.cx.globals[*g].0))
+            }
+            TEK::Deref(p) if matches!(p.k, TEK::Local(v) if self.vars[v].lent == Lend::Read) => {
+                let TEK::Local(v) = p.k else { unreachable!() };
+                err(l.line, format!("'{0}' is only lent for reading; to change it, take it as '{0}: &mut {1}'", self.vars[v].name, self.cx.show(&self.res(&l.ty))))
+            }
+            TEK::Local(_) | TEK::Global(_) | TEK::Deref(_) => Ok(()),
+            TEK::Index(b, _, true) | TEK::Field(b, _) => self.writable(b),
+            TEK::Index(..) => Ok(()),
+            _ => err(l.line, "this cannot be assigned to"),
+        }
+    }
+    /// A place inside something else needs that something in memory.
+    fn mark_place(&mut self, e: &TE) {
+        if matches!(e.k, TEK::Index(..) | TEK::Field(..)) {
+            self.mark_addr(e)
+        }
+    }
+    pub(crate) fn mark_addr(&mut self, e: &TE) {
+        match &e.k {
+            TEK::Local(v) => self.vars[*v].addr_taken = true,
+            TEK::Index(b, _, true) | TEK::Field(b, _) => self.mark_addr(b),
+            _ => (),
+        }
+    }
+    pub(crate) fn expr(&mut self, e: &Expr) -> Res<TE> {
+        let line = e.line;
+        let te = |k, ty| Ok(TE { k, ty, line });
+        match &e.k {
+            EK::Int(v) => {
+                let t = self.fresh(Slot::Int);
+                self.lits.push((*v, t.clone(), line));
+                te(TEK::Int(*v), t)
+            }
+            EK::Bool(b) => te(TEK::Int(*b as i64), Ty::Bool),
+            EK::Null => {
+                let t = self.fresh(Slot::Any);
+                te(TEK::Int(0), Ty::Ptr(Rc::new(t)))
+            }
+            EK::Str(s) => {
+                let i = match self.cx.strs.iter().position(|x| x == s) {
+                    Some(i) => i,
+                    None => {
+                        self.cx.strs.push(s.clone());
+                        self.cx.strs.len() - 1
+                    }
+                };
+                te(TEK::Str(i), Ty::Ptr(Rc::new(Ty::U8)))
+            }
+            EK::Name(n) => {
+                if let Some(v) = self.find(n, line) {
+                    let ty = self.vars[v].ty.clone();
+                    if matches!(ty, Ty::Clo(_)) {
+                        return err(line, format!("'{n}' is only lent here: call it, or lend it on with &{n}"));
+                    }
+                    if self.vars[v].lent != Lend::No {
+                        let Ty::Ptr(t) = &ty else { unreachable!() };
+                        let t = (**t).clone();
+                        return te(TEK::Deref(Box::new(TE { k: TEK::Local(v), ty, line })), t);
+                    }
+                    return te(TEK::Local(v), ty);
+                }
+                if let Some(c) = self.cx.consts.get(n).cloned() {
+                    let t = match c.ty {
+                        Some(t) => t,
+                        None => {
+                            let t = self.fresh(Slot::Int);
+                            self.lits.push((c.v, t.clone(), line));
+                            t
+                        }
+                    };
+                    return te(TEK::Int(c.v), t);
+                }
+                if let Some(&g) = self.cx.global_ids.get(n) {
+                    return te(TEK::Global(g), self.cx.globals[g].1.clone());
+                }
+                if let Some(&f) = self.cx.fn_ids.get(n) {
+                    return te(TEK::Func(f), Ty::Fn(self.cx.sigs[f].clone()));
+                }
+                if let Some(id) = self.owner(n) {
+                    return self.build(id, n, &[], line);
+                }
+                err(line, format!("'{n}' is not defined"))
+            }
+            EK::SizeOf(t) => {
+                let v = self.cx.size(&self.cx.ty(t)?, line)? as i64;
+                let t = self.fresh(Slot::Int);
+                self.lits.push((v, t.clone(), line));
+                te(TEK::Int(v), t)
+            }
+            EK::Un(op, a) => {
+                let a = self.expr(a)?;
+                if let (UnOp::Neg, &TEK::Int(v), Ty::Var(_)) = (op, &a.k, self.res(&a.ty)) {
+                    self.unlit(v, &a.ty);
+                    self.lits.push((-v, a.ty.clone(), line));
+                    return te(TEK::Int(-v), a.ty);
+                }
+                if *op == UnOp::LNot {
+                    if !self.unify(&a.ty, &Ty::Bool) {
+                        return err(line, "'!' works on bool; use ~ for bits");
+                    }
+                } else {
+                    self.need_int(&a)?
+                }
+                let t = a.ty.clone();
+                te(TEK::Un(*op, Box::new(a)), t)
+            }
+            EK::Bin(op, a, b) => {
+                let (a, b) = (self.expr(a)?, self.expr(b)?);
+                self.bin(*op, a, b, line)
+            }
+            EK::Range(..) => err(line, "a range belongs in a 'for' or at the start of a chain"),
+            EK::Closure(..) => err(line, "a closure needs a place that says its type: a parameter of type &fn(...), or fn(...) if it uses no outer variables"),
+            EK::CallP(f, args) => {
+                if let EK::Field(r, n) = &f.k
+                    && let Some(x) = self.method(r, n, args, line)?
+                {
+                    return Ok(x);
+                }
+                let f = self.expr(f)?;
+                self.call_value(f, args, line)
+            }
+            EK::Call(n, args) if self.lookup(n).is_some() => {
+                let v = self.find(n, line).unwrap();
+                let ty = self.vars[v].ty.clone();
+                let f = if matches!(ty, Ty::Clo(_)) { TE { k: TEK::Local(v), ty, line } } else { self.expr(&Expr { k: EK::Name(n.clone()), line })? };
+                self.call_value(f, args, line)
+            }
+            EK::Call(n, args) => {
+                if !self.cx.fn_ids.contains_key(n) {
+                    if let Some(&id) = self.cx.struct_ids.get(n) {
+                        return self.make_struct(id, args, line);
+                    }
+                    if let Some(id) = self.owner(n) {
+                        return self.build(id, n, args, line);
+                    }
+                    if let Some(x) = self.builtin(n, args, line)? {
+                        return Ok(x);
+                    }
+                    if n == "replace" {
+                        let [p, v] = &args[..] else { return err(line, "replace takes a place and its new value") };
+                        let p = self.expr(p)?;
+                        self.writable(&p)?;
+                        self.mark_place(&p);
+                        let v = self.expr(v)?;
+                        let (v, t) = (self.fit(v, &p.ty)?, p.ty.clone());
+                        return te(TEK::Replace(Box::new(p), Box::new(v)), t);
+                    }
+                }
+                let Some(&f) = self.cx.fn_ids.get(n) else {
+                    if self.cx.global_ids.contains_key(n) {
+                        let f = self.expr(&Expr { k: EK::Name(n.clone()), line })?;
+                        return self.call_value(f, args, line);
+                    }
+                    return err(line, format!("function '{n}' is not defined"));
+                };
+                let sig = self.cx.sigs[f].clone();
+                let v = self.arguments(n, args, &sig, line)?;
+                te(TEK::Call(f, v), sig.ret.clone())
+            }
+            EK::Index(a, i) => {
+                let (a, i) = (self.expr(a)?, self.expr(i)?);
+                self.need_int(&i)?;
+                match self.res(&a.ty) {
+                    Ty::Arr(n, t) => {
+                        if let TEK::Int(v) = i.k
+                            && !(0..n as i64).contains(&v)
+                        {
+                            return err(line, format!("index {v} is outside the array of {n}"));
+                        }
+                        te(TEK::Index(Box::new(a), Box::new(i), true), (*t).clone())
+                    }
+                    Ty::Ptr(t) => match &*t {
+                        Ty::Arr(_, e) => {
+                            let ety = (**e).clone();
+                            let d = TE { k: TEK::Deref(Box::new(a)), ty: (*t).clone(), line };
+                            te(TEK::Index(Box::new(d), Box::new(i), true), ety)
+                        }
+                        Ty::List(..) => {
+                            let d = TE { k: TEK::Deref(Box::new(a)), ty: (*t).clone(), line };
+                            self.item(d, i)
+                        }
+                        _ => te(TEK::Index(Box::new(a), Box::new(i), false), (*t).clone()),
+                    },
+                    Ty::List(..) => self.item(a, i),
+                    Ty::Slice(t) => {
+                        let p = TE { k: TEK::Half(Box::new(a), true), ty: Ty::Ptr(t.clone()), line };
+                        te(TEK::Index(Box::new(p), Box::new(i), false), (*t).clone())
+                    }
+                    t => err(line, format!("[ ] works on arrays, slices, lists and pointers, found {}", self.cx.show(&t))),
+                }
+            }
+            EK::Slice(a, lo, hi) => {
+                let a = self.expr(a)?;
+                let a = self.text(a)?;
+                self.slice(a, lo.as_deref(), hi.as_deref(), line)
+            }
+            EK::Field(a, n) if self.enum_name(a).is_some() => {
+                let id = self.enum_name(a).unwrap();
+                self.build(id, n, &[], line)
+            }
+            // A function kept in a field.
+            EK::Variant(en, n, args) if self.lookup(en).is_some() || !self.cx.enum_ids.contains_key(en) && self.cx.global_ids.contains_key(en) => {
+                let r = Expr { k: EK::Name(en.clone()), line };
+                if let Some(x) = self.method(&r, n, args, line)? {
+                    return Ok(x);
+                }
+                let f = self.expr(&Expr { k: EK::Field(Box::new(r), n.clone()), line })?;
+                self.call_value(f, args, line)
+            }
+            EK::Variant(en, n, args) => match self.cx.enum_ids.get(en) {
+                Some(id) => self.build(*id, n, args, line),
+                None => err(line, format!("'{en}' is not an enum")),
+            },
+            EK::Field(a, n) => {
+                let mut a = self.expr(a)?;
+                if n == "len" {
+                    a = self.text(a)?
+                }
+                if let Ty::Ptr(t) = self.res(&a.ty) {
+                    a = TE { k: TEK::Deref(Box::new(a)), ty: (*t).clone(), line }
+                }
+                if n == "len" {
+                    match self.res(&a.ty) {
+                        Ty::Arr(n, _) => return self.expr(&Expr { k: EK::Int(n as i64), line }),
+                        Ty::Slice(_) => return te(TEK::Half(Box::new(a), false), Ty::U16),
+                        Ty::List(..) => return te(TEK::Cast(Box::new(self.count(&a))), Ty::U16),
+                        _ => (),
+                    }
+                }
+                let Ty::Struct(s, targs) = self.res(&a.ty) else {
+                    return err(line, format!("{} has no field '{n}'", self.cx.show(&self.res(&a.ty))));
+                };
+                self.cx.inside(s, line, "look into one")?;
+                let Some(at) = self.cx.structs[s].fields.iter().position(|f| f.0 == *n) else {
+                    return err(line, format!("{} has no field '{n}'", self.cx.show(&self.res(&a.ty))));
+                };
+                let t = subst(&self.cx.structs[s].fields[at].1, &targs);
+                te(TEK::Field(Box::new(a), at), t)
+            }
+            EK::Deref(a) => {
+                let a = self.expr(a)?;
+                let Ty::Ptr(t) = self.res(&a.ty) else {
+                    return err(line, format!(".* works on pointers, found {}", self.cx.show(&self.res(&a.ty))));
+                };
+                te(TEK::Deref(Box::new(a)), (*t).clone())
+            }
+            EK::Addr(a) => {
+                let a = self.expr(a)?;
+                if !a.place() {
+                    return err(line, "& needs something in memory");
+                }
+                self.mark_addr(&a);
+                let t = Ty::Ptr(Rc::new(a.ty.clone()));
+                te(TEK::Addr(Box::new(a)), t)
+            }
+            EK::As(a, t) => {
+                let (a, t) = (self.expr(a)?, self.cx.ty(t)?);
+                let from = self.res(&a.ty);
+                let width = |t: &Ty| if t.wide() { 2 } else { self.cx.w(t) };
+                let fw = if matches!(from, Ty::Var(_)) { 2 } else { width(&from) };
+                let plain = |t: &Ty, w: u8| !matches!(t, Ty::Struct(..)) && (!matches!(t, Ty::Enum(..)) || w == 1);
+                if !matches!(width(&t), 1 | 2) || !matches!(fw, 1 | 2) || !plain(&from, fw) || matches!(t, Ty::Enum(..) | Ty::Struct(..)) && t != from {
+                    return err(line, "only integers, bool, pointers and enums without values convert with 'as'");
+                }
+                if let Ty::Var(v) = from
+                    && matches!(self.slots[v], Slot::Any)
+                {
+                    self.slots[v] = Slot::Int
+                }
+                if t == Ty::Bool && from != Ty::Bool {
+                    return err(line, "to get a bool, compare: x != 0");
+                }
+                if matches!(t, Ty::Ptr(_) | Ty::Fn(_)) && self.is_int(&from) || matches!(from, Ty::Ptr(_) | Ty::Fn(_)) && t.int() {
+                    // Addresses are 16 bits.
+                    let int = if t.int() { &t } else { &from };
+                    if !matches!(int, Ty::U16 | Ty::Var(_)) {
+                        return err(line, "pointers convert to and from u16 only");
+                    }
+                }
+                if let TEK::Int(v) = a.k {
+                    // The literal itself takes the new type.
+                    let fits = matches!(from, Ty::Var(_));
+                    if fits {
+                        let target = if t.int() { t.clone() } else { Ty::U16 };
+                        // u8(-1) and u8(0x1234) keep the low bits, as at run time.
+                        self.unlit(v, &a.ty);
+                        let any = if v < 0 { Ty::I32 } else { Ty::U32 };
+                        self.unify(&from, if t.wide() { &t } else { &any });
+                        let v = match target {
+                            Ty::U32 => v as u32 as i64,
+                            Ty::I32 => v as i32 as i64,
+                            Ty::U8 => v as u8 as i64,
+                            Ty::I8 => v as i8 as i64,
+                            Ty::I16 => v as i16 as i64,
+                            _ => v as u16 as i64,
+                        };
+                        return te(TEK::Int(v), t);
+                    }
+                }
+                te(TEK::Cast(Box::new(a)), t)
+            }
+            EK::List(_) => err(line, "a list belongs in the definition of a global"),
+        }
+    }
+    fn arguments(&mut self, n: &str, args: &[Expr], sig: &FnTy, line: u32) -> Res<Vec<TE>> {
+        if sig.params.len() != args.len() {
+            return err(line, format!("'{n}' takes {} arguments, not {}", sig.params.len(), args.len()));
+        }
+        let mut v = Vec::new();
+        for ((a, t), lent) in args.iter().zip(&sig.params).zip(&sig.lent) {
+            if let Ty::Clo(f) = t {
+                v.push(self.lend_fn(n, a, f)?);
+                continue;
+            }
+            if *lent == Lend::No {
+                let a = self.wanted(a, t)?;
+                v.push(self.fit(a, t)?);
+                continue;
+            }
+            let Ty::Ptr(want) = t else { unreachable!() };
+            let write = *lent == Lend::Write;
+            let EK::Addr(x) = &a.k else {
+                return err(a.line, format!("'{n}' takes this as &{}{}; write & and the variable", if write { "mut " } else { "" }, self.cx.show(want)));
+            };
+            let x = self.expr(x)?;
+            if !self.unify(&x.ty, want) {
+                return err(a.line, format!("expected {}, found {}", self.cx.show(want), self.cx.show(&self.res(&x.ty))));
+            }
+            if !x.place() {
+                return err(a.line, "& needs something in memory");
+            }
+            if write {
+                self.writable(&x)?
+            }
+            self.mark_addr(&x);
+            v.push(TE { k: TEK::Addr(Box::new(x)), ty: t.clone(), line: a.line })
+        }
+        Ok(v)
+    }
+    // ---- slices, lists, iterators ----
+    /// How many elements a list has, as it is kept, and the room for them.
+    fn count(&self, l: &TE) -> TE {
+        let Ty::List(n, _) = self.res(&l.ty) else { unreachable!() };
+        TE { k: TEK::Field(Box::new(l.clone()), 0), ty: if n < 256 { Ty::U8 } else { Ty::U16 }, line: l.line }
+    }
+    fn room(&self, l: &TE) -> TE {
+        let Ty::List(n, t) = self.res(&l.ty) else { unreachable!() };
+        TE { k: TEK::Field(Box::new(l.clone()), 1), ty: Ty::Arr(n, t), line: l.line }
+    }
+    fn item(&mut self, l: TE, i: TE) -> Res<TE> {
+        let Ty::List(n, t) = self.res(&l.ty) else { unreachable!() };
+        if let TEK::Int(v) = i.k
+            && !(0..n as i64).contains(&v)
+        {
+            return err(l.line, format!("index {v} is outside the list of up to {n}"));
+        }
+        self.mark_addr(&l);
+        let line = l.line;
+        Ok(TE { k: TEK::Index(Box::new(self.room(&l)), Box::new(i), true), ty: (*t).clone(), line })
+    }
+    /// All elements of a list, or of an array, as a slice. `a` is the place itself.
+    pub(crate) fn items(&mut self, a: &TE) -> Res<TE> {
+        let line = a.line;
+        if !a.place() {
+            return err(line, "this has no place of its own yet; put it in a variable first");
+        }
+        self.mark_addr(a);
+        let (from, len, t) = match self.res(&a.ty) {
+            Ty::Arr(n, t) => (a.clone(), TE { k: TEK::Int(n as i64), ty: Ty::U16, line }, t),
+            Ty::List(_, t) => (self.room(a), TE { k: TEK::Cast(Box::new(self.count(a))), ty: Ty::U16, line }, t),
+            _ => unreachable!(),
+        };
+        let p = TE { k: TEK::Addr(Box::new(from)), ty: Ty::Ptr(t.clone()), line };
+        Ok(TE { k: TEK::Slice(Box::new(p), Box::new(len)), ty: Ty::Slice(t), line })
+    }
+    /// Where a slice of `t` is wanted: a text, or the address of an array or a list.
+    fn as_slice(&mut self, e: &TE, t: &Rc<Ty>) -> Res<Option<TE>> {
+        let line = e.line;
+        if let TEK::Str(n) = e.k
+            && self.unify(t, &Ty::U8)
+        {
+            let len = TE { k: TEK::Int(self.cx.strs[n].len() as i64), ty: Ty::U16, line };
+            return Ok(Some(TE { k: TEK::Slice(Box::new(e.clone()), Box::new(len)), ty: Ty::Slice(t.clone()), line }));
+        }
+        let Ty::Ptr(to) = self.res(&e.ty) else { return Ok(None) };
+        let (Ty::Arr(_, x) | Ty::List(_, x)) = &*to else { return Ok(None) };
+        if !self.unify(x, t) {
+            return Ok(None);
+        }
+        if let TEK::Addr(a) = &e.k {
+            return self.items(a).map(Some);
+        }
+        let mut first = Vec::new();
+        let p = self.once(e.clone(), &mut first);
+        let x = self.items(&TE { k: TEK::Deref(Box::new(p)), ty: (*to).clone(), line })?;
+        Ok(Some(after(first, x)))
+    }
+    /// A text where its length counts.
+    pub(crate) fn text(&mut self, e: TE) -> Res<TE> {
+        Ok(if let TEK::Str(_) = e.k { self.as_slice(&e, &Rc::new(Ty::U8))?.unwrap() } else { e })
+    }
+    /// A value to use more than once.
+    pub(crate) fn once(&mut self, e: TE, first: &mut Vec<TS>) -> TE {
+        if matches!(e.k, TEK::Int(_) | TEK::Local(_)) {
+            return e;
+        }
+        let (ty, line) = (e.ty.clone(), e.line);
+        self.fresh_var(e, ty, line, first)
+    }
+    pub(crate) fn fresh_var(&mut self, e: TE, ty: Ty, line: u32, first: &mut Vec<TS>) -> TE {
+        let v = self.declare(".t", ty.clone(), true, line);
+        let me = TE { k: TEK::Local(v), ty, line };
+        first.push(TS::Init(me.clone(), e));
+        me
+    }
+    /// A list or other place to use more than once.
+    fn place_once(&mut self, e: TE, first: &mut Vec<TS>) -> TE {
+        fn fixed(e: &TE) -> bool {
+            match &e.k {
+                TEK::Local(_) | TEK::Global(_) => true,
+                TEK::Field(a, _) => fixed(a),
+                TEK::Deref(p) => matches!(p.k, TEK::Local(_)),
+                _ => false,
+            }
+        }
+        self.mark_addr(&e);
+        if fixed(&e) {
+            return e;
+        }
+        let (ty, line) = (e.ty.clone(), e.line);
+        let p = TE { k: TEK::Addr(Box::new(e)), ty: Ty::Ptr(Rc::new(ty.clone())), line };
+        let p = self.once(p, first);
+        TE { k: TEK::Deref(Box::new(p)), ty, line }
+    }
+    /// A place in a slice, a u16.
+    fn end(&mut self, e: &Expr) -> Res<TE> {
+        let line = e.line;
+        let e = self.expr(e)?;
+        self.need_int(&e)?;
+        if let (&TEK::Int(v), Ty::Var(_)) = (&e.k, self.res(&e.ty)) {
+            if !(0..=65535).contains(&v) {
+                return err(line, format!("{v} is not a place in a slice"));
+            }
+            self.unlit(v, &e.ty);
+            self.unify(&e.ty, &Ty::U16);
+            return Ok(TE { k: TEK::Int(v), ty: Ty::U16, line });
+        }
+        Ok(if self.res(&e.ty) == Ty::U16 { e } else { TE { k: TEK::Cast(Box::new(e)), ty: Ty::U16, line } })
+    }
+    fn slice(&mut self, a: TE, lo: Option<&Expr>, hi: Option<&Expr>, line: u32) -> Res<TE> {
+        let mut first = Vec::new();
+        let te = |k, ty| TE { k, ty, line };
+        // The whole: an address and, unless it is a bare pointer, a length.
+        let (p, len, t) = match self.res(&a.ty) {
+            Ty::Slice(t) => {
+                let a = self.once(a, &mut first);
+                (te(TEK::Half(Box::new(a.clone()), true), Ty::Ptr(t.clone())), Some(te(TEK::Half(Box::new(a), false), Ty::U16)), t)
+            }
+            Ty::Ptr(t) if !matches!(*t, Ty::Arr(..) | Ty::List(..)) => (a, None, t),
+            Ty::Arr(..) | Ty::List(..) | Ty::Ptr(_) => {
+                let a = if let Ty::Ptr(t) = self.res(&a.ty) {
+                    let p = self.once(a, &mut first);
+                    te(TEK::Deref(Box::new(p)), (*t).clone())
+                } else {
+                    a
+                };
+                if !a.place() {
+                    return err(line, "this has no place of its own yet; put it in a variable first");
+                }
+                let a = self.place_once(a, &mut first);
+                let TE { k: TEK::Slice(p, n), ty: Ty::Slice(t), .. } = self.items(&a)? else { unreachable!() };
+                (*p, Some(*n), t)
+            }
+            t => return err(line, format!("[ .. ] takes a part of an array, a slice, a list or what a pointer points to, found {}", self.cx.show(&t))),
+        };
+        let lo = match lo {
+            Some(e) => {
+                let e = self.end(e)?;
+                Some(self.once(e, &mut first))
+            }
+            None => None,
+        };
+        let hi = match (hi, len) {
+            (Some(e), _) => self.end(e)?,
+            (None, Some(n)) => n,
+            (None, None) => return err(line, "a pointer does not know where its data ends; write [a..b]"),
+        };
+        if let (Some(&TEK::Int(x)), &TEK::Int(y)) = (lo.as_ref().map(|l| &l.k), &hi.k)
+            && x > y
+        {
+            return err(line, format!("{x}..{y} runs backwards"));
+        }
+        let (p, n) = match lo {
+            None | Some(TE { k: TEK::Int(0), .. }) => (p, hi),
+            Some(l) => {
+                let n = match (&hi.k, &l.k) {
+                    (TEK::Int(y), TEK::Int(x)) => te(TEK::Int(y - x), Ty::U16),
+                    _ => te(TEK::Bin(BinOp::Sub, Box::new(hi), Box::new(l.clone())), Ty::U16),
+                };
+                (te(TEK::Bin(BinOp::Add, Box::new(p), Box::new(l)), Ty::Ptr(t.clone())), n)
+            }
+        };
+        Ok(after(first, te(TEK::Slice(Box::new(p), Box::new(n)), Ty::Slice(t))))
+    }
+    /// push, pop and clear of a list.
+    fn method(&mut self, r: &Expr, n: &str, args: &[Expr], line: u32) -> Res<Option<TE>> {
+        if crate::chain::STEPS.contains(&n) || crate::chain::ENDS.contains(&n) {
+            return self.chain_value(r, n, args, line);
+        }
+        if !matches!(n, "push" | "pop" | "clear") {
+            return Ok(None);
+        }
+        let mut l = self.expr(r)?;
+        if let Ty::Ptr(t) = self.res(&l.ty) {
+            l = TE { k: TEK::Deref(Box::new(l)), ty: (*t).clone(), line }
+        }
+        let Ty::List(room, t) = self.res(&l.ty) else { return Ok(None) };
+        if args.len() != (n == "push") as usize {
+            return err(line, format!("{n} takes {}", if n == "push" { "one value" } else { "nothing" }));
+        }
+        if !l.place() {
+            return err(line, "this list has no place of its own; put it in a variable first");
+        }
+        self.writable(&l)?;
+        let te = |k, ty| TE { k, ty, line };
+        let mut b = Vec::new();
+        let l = self.place_once(l, &mut b);
+        let (count, all) = (self.count(&l), self.room(&l));
+        let small = |v| te(TEK::Int(v), count.ty.clone());
+        let step = |op| te(TEK::Bin(op, Box::new(count.clone()), Box::new(small(1))), count.ty.clone());
+        let next = te(TEK::Index(Box::new(all), Box::new(count.clone()), true), (*t).clone());
+        let has = |v| te(TEK::Bin(BinOp::Ne, Box::new(count.clone()), Box::new(small(v))), Ty::Bool);
+        Ok(Some(match n {
+            "clear" => {
+                b.push(TS::Set(count.clone(), small(0)));
+                te(TEK::Do(b, Box::new(te(TEK::Int(0), Ty::U8))), Ty::Void)
+            }
+            "push" => {
+                let x = self.wanted(&args[0], &t)?;
+                let x = self.fit(x, &t)?;
+                let x = if x.calls() { self.once(x, &mut b) } else { x };
+                let ok = self.fresh_var(te(TEK::Int(0), Ty::Bool), Ty::Bool, line, &mut b);
+                b.push(TS::If(has(room as i64), vec![TS::Set(next, x), TS::Set(count.clone(), step(BinOp::Add)), TS::Set(ok.clone(), te(TEK::Int(1), Ty::Bool))], vec![]));
+                te(TEK::Do(b, Box::new(ok)), Ty::Bool)
+            }
+            _ => {
+                let Some(&id) = self.cx.enum_ids.get("Option") else { unreachable!() };
+                let ty = Ty::Enum(id, Rc::new(vec![(*t).clone()]));
+                let (none, some) = (self.cx.variant(id, "None", line)?, self.cx.variant(id, "Some", line)?);
+                let r = self.fresh_var(te(TEK::Make(Some(none), vec![]), ty.clone()), ty.clone(), line, &mut b);
+                b.push(TS::If(has(0), vec![TS::Set(count.clone(), step(BinOp::Sub)), TS::Set(r.clone(), te(TEK::Make(Some(some), vec![next]), ty.clone()))], vec![]));
+                te(TEK::Do(b, Box::new(r)), ty)
+            }
+        }))
+    }
+    /// `for x in it`: call the 'next' of its file until it gives None.
+    #[allow(clippy::too_many_arguments)]
+    fn iterate(&mut self, id: usize, var: &str, by_ref: bool, arr: &Expr, place: bool, body: &[Stmt], line: u32, out: &mut Vec<TS>) -> Res<()> {
+        let name = self.cx.structs[id].name.clone();
+        let next = match name.rsplit_once('.') {
+            Some((m, _)) => format!("{m}.next"),
+            None => "next".into(),
+        };
+        let own = Ty::Struct(id, Rc::default());
+        let fits = self.cx.fn_ids.get(&next).map(|f| self.cx.sigs[*f].clone()).is_some_and(|s| {
+            s.lent == [Lend::Write] && matches!(&s.params[0], Ty::Ptr(t) if matches!(&**t, Ty::Struct(i, _) if *i == id)) && matches!(&s.ret, Ty::Enum(o, _) if self.cx.enums[*o].name == "Option")
+        });
+        if !fits {
+            return err(line, format!("'for' over a {} needs a function {next}(&mut {}) -> Option<...>", self.cx.show(&own), self.cx.show(&own)));
+        }
+        if self.cx.closed.contains(&next) && self.cx.structs[id].module != self.cx.module {
+            return err(line, format!("{next} is not pub"));
+        }
+        if by_ref {
+            return err(line, format!("write 'for {var} in it'; a {name} gives its values one by one"));
+        }
+        let ex = |k| Expr { k, line };
+        let st = |k| Stmt { k, line };
+        self.scope.push(vec![]);
+        let it = if place {
+            arr.clone()
+        } else {
+            self.stmt(&st(SK::Var { name: ".it".into(), mutable: true, ty: None, init: Some(arr.clone()) }), out)?;
+            ex(EK::Name(".it".into()))
+        };
+        let call = ex(EK::Call(next, vec![ex(EK::Addr(Box::new(it)))]));
+        let some = ex(EK::Call("Some".into(), vec![ex(EK::Name(var.into()))]));
+        let none = ex(EK::Name("None".into()));
+        self.stmt(&st(SK::Loop(vec![st(SK::Match(call, vec![(vec![some], body.to_vec()), (vec![none], vec![st(SK::Break)])], None))])), out)?;
+        self.end_scope(out);
+        Ok(())
+    }
+    /// Functions that need no 'use'. A function of the program with the same name comes first.
+    fn builtin(&mut self, n: &str, args: &[Expr], line: u32) -> Res<Option<TE>> {
+        let te = |k, ty| TE { k, ty, line };
+        let mut b = Vec::new();
+        Ok(Some(match (n, args) {
+            ("min" | "max", [x, y]) => {
+                let (x, y) = (self.expr(x)?, self.expr(y)?);
+                self.need_int(&x)?;
+                self.need_int(&y)?;
+                let y = self.fit(y, &x.ty)?;
+                if let (&TEK::Int(p), &TEK::Int(q)) = (&x.k, &y.k) {
+                    return Ok(Some(if (p < q) == (n == "min") { x } else { y }));
+                }
+                let (t, op) = (x.ty.clone(), if n == "min" { BinOp::Lt } else { BinOp::Gt });
+                let r = self.fresh_var(x, t.clone(), line, &mut b);
+                let y = if y.calls() || !matches!(y.k, TEK::Int(_) | TEK::Local(_)) { self.fresh_var(y, t.clone(), line, &mut b) } else { y };
+                b.push(TS::If(te(TEK::Bin(op, Box::new(y.clone()), Box::new(r.clone())), Ty::Bool), vec![TS::Set(r.clone(), y)], vec![]));
+                te(TEK::Do(b, Box::new(r)), t)
+            }
+            ("abs", [x]) => {
+                let x = self.expr(x)?;
+                self.need_int(&x)?;
+                let t = x.ty.clone();
+                let r = self.fresh_var(x, t.clone(), line, &mut b);
+                let c = te(TEK::Bin(BinOp::Lt, Box::new(r.clone()), Box::new(te(TEK::Int(0), t.clone()))), Ty::Bool);
+                b.push(TS::If(c, vec![TS::Set(r.clone(), te(TEK::Un(UnOp::Neg, Box::new(r.clone())), t.clone()))], vec![]));
+                te(TEK::Do(b, Box::new(r)), t)
+            }
+            ("panic", [x]) => {
+                let x = self.expr(x)?;
+                let x = self.fit(x, &Ty::Ptr(Rc::new(Ty::U8)))?;
+                te(TEK::Panic(Box::new(x)), Ty::Void)
+            }
+            ("assert", [c]) => {
+                let c = self.cond(c)?;
+                let file = self.cx.file.rsplit('/').next().unwrap();
+                let s = self.expr(&Expr { k: EK::Str(format!("{file}:{line}").into_bytes()), line })?;
+                b.push(TS::If(te(TEK::Un(UnOp::LNot, Box::new(c)), Ty::Bool), vec![TS::Expr(te(TEK::Panic(Box::new(s)), Ty::Void))], vec![]));
+                te(TEK::Do(b, Box::new(te(TEK::Int(0), Ty::U8))), Ty::Void)
+            }
+            ("min" | "max", _) => return err(line, format!("{n} takes two integers")),
+            ("abs", _) => return err(line, "abs takes one integer"),
+            ("panic", _) => return err(line, "panic takes a text, like panic(\"out of memory\")"),
+            ("assert", _) => return err(line, "assert takes one condition"),
+            _ => return Ok(None),
+        }))
+    }
+    fn call_value(&mut self, f: TE, args: &[Expr], line: u32) -> Res<TE> {
+        let (Ty::Fn(sig) | Ty::Clo(sig)) = self.res(&f.ty) else {
+            return err(line, format!("only functions can be called, this is {}", self.cx.show(&self.res(&f.ty))));
+        };
+        let v = self.arguments("this function", args, &sig, line)?;
+        Ok(TE { k: TEK::CallP(Box::new(f), v), ty: sig.ret.clone(), line })
+    }
+    /// An argument for a parameter of type &fn(...).
+    fn lend_fn(&mut self, n: &str, a: &Expr, f: &Rc<FnTy>) -> Res<TE> {
+        let line = a.line;
+        let ty = Ty::Clo(f.clone());
+        let x = match &a.k {
+            EK::Closure(..) => return Ok(TE { k: TEK::Closure(self.closure(a, f)?), ty, line }),
+            EK::Addr(x) => x,
+            _ => return err(line, format!("'{n}' takes a function here; write &name or |x| ...")),
+        };
+        if let EK::Name(x) = &x.k
+            && let Some(v) = self.lookup(x)
+            && let Ty::Clo(g) = self.vars[v].ty.clone()
+        {
+            if g != *f {
+                return err(line, format!("expected {}, found {}", self.cx.show(&ty), self.cx.show(&Ty::Clo(g))));
+            }
+            self.find(x, line);
+            return Ok(TE { k: TEK::Local(v), ty, line });
+        }
+        let x = self.expr(x)?;
+        let x = self.fit(x, &Ty::Fn(f.clone()))?;
+        Ok(TE { k: TEK::Plain(Box::new(x)), ty, line })
+    }
+    /// An expression where the type is known, so it may be a closure without outer variables.
+    fn wanted(&mut self, e: &Expr, want: &Ty) -> Res<TE> {
+        if let EK::Closure(..) = e.k
+            && let Ty::Fn(f) = self.res(want)
+        {
+            let n = self.closure(e, &f)?;
+            if let Some((v, l)) = self.clos[n].caught.first() {
+                return err(*l, format!("this closure uses '{}', so it can only be lent to a parameter of type &{}", self.vars[*v].name, self.cx.show(&Ty::Fn(f))));
+            }
+            return Ok(TE { k: TEK::Closure(n), ty: Ty::Fn(f), line: e.line });
+        }
+        if let EK::List(v) = &e.k
+            && v.is_empty()
+            && let t @ Ty::List(..) = self.res(want)
+        {
+            return Ok(TE { k: TEK::Empty, ty: t, line: e.line });
+        }
+        self.expr(e)
+    }
+    fn closure(&mut self, e: &Expr, f: &Rc<FnTy>) -> Res<usize> {
+        let EK::Closure(names, body, short) = &e.k else { unreachable!() };
+        if names.len() != f.params.len() {
+            return err(e.line, format!("{} takes {} values, this closure names {}", self.cx.show(&Ty::Fn(f.clone())), f.params.len(), names.len()));
+        }
+        let n = self.clos.len();
+        let (parent, loops, ret) = (std::mem::replace(&mut self.level, n + 1), std::mem::take(&mut self.loops), std::mem::replace(&mut self.ret, f.ret.clone()));
+        self.scope.push(vec![]);
+        let env = self.declare(".env", Ty::Ptr(Rc::new(Ty::U8)), false, e.line);
+        self.vars[env].param = true;
+        self.clos.push(Clo { parent, params: vec![], body: vec![], ty: f.clone(), env, caught: vec![] });
+        for ((x, t), lent) in names.iter().zip(&f.params).zip(&f.lent) {
+            let ast::Pat::Name(x) = x else { return err(e.line, "names for the parts of a value belong in a chain; take it apart with let") };
+            let v = self.declare(x, t.clone(), true, e.line);
+            self.vars[v].lent = if matches!(t, Ty::Clo(_)) { Lend::No } else { *lent };
+            self.vars[v].param = true;
+            self.clos[n].params.push(v)
+        }
+        let b = if *short && f.ret != Ty::Void {
+            let SK::Expr(x) = &body[0].k else { unreachable!() };
+            self.block(&[Stmt { k: SK::Return(Some(x.clone())), line: e.line }])?
+        } else {
+            self.block(body)?
+        };
+        if f.ret != Ty::Void && !returns(&b) {
+            return err(e.line, format!("this closure can end without returning a {}", self.cx.show(&f.ret)));
+        }
+        self.clos[n].body = b;
+        self.scope.pop();
+        (self.level, self.loops, self.ret) = (parent, loops, ret);
+        Ok(n)
+    }
+    /// A variable by name. One of an enclosing function is caught by the closures in between.
+    fn find(&mut self, n: &str, line: u32) -> Option<V> {
+        let v = self.lookup(n)?;
+        let home = self.vars[v].level;
+        let mut l = self.level;
+        while l != home {
+            self.vars[v].caught = true;
+            self.clos[l - 1].caught.push((v, line));
+            l = self.clos[l - 1].parent;
+            if l != home {
+                let e = self.clos[l - 1].env;
+                self.vars[e].caught = true
+            }
+        }
+        Some(v)
+    }
+    fn enum_name(&self, e: &Expr) -> Option<usize> {
+        match &e.k {
+            EK::Name(n) if self.lookup(n).is_none() => self.cx.enum_ids.get(n).copied(),
+            _ => None,
+        }
+    }
+    /// The enum that a bare variant name belongs to, when there is only one.
+    fn owner(&self, n: &str) -> Option<usize> {
+        let mut it = self.cx.enums.iter().enumerate().filter(|(_, e)| (e.module == self.cx.module || e.module == usize::MAX) && e.variants.iter().any(|v| v.0 == n));
+        match (it.next(), it.next()) {
+            (Some((i, _)), None) => Some(i),
+            _ => None,
+        }
+    }
+    fn build(&mut self, id: usize, n: &str, args: &[Expr], line: u32) -> Res<TE> {
+        let t = self.cx.variant(id, n, line)?;
+        let targs: Vec<Ty> = (0..self.cx.enums[id].params.len()).map(|_| self.fresh(Slot::Any)).collect();
+        let f = self.cx.enums[id].variants[t].1.clone();
+        if f.len() != args.len() {
+            return err(line, format!("'{n}' carries {} values, not {}", f.len(), args.len()));
+        }
+        let v = self.values(args, &f, &targs)?;
+        Ok(TE { k: TEK::Make(Some(t), v), ty: Ty::Enum(id, Rc::new(targs)), line })
+    }
+    fn make_struct(&mut self, id: usize, args: &[Expr], line: u32) -> Res<TE> {
+        self.cx.inside(id, line, "make one")?;
+        let targs: Vec<Ty> = (0..self.cx.structs[id].params.len()).map(|_| self.fresh(Slot::Any)).collect();
+        let f: Vec<Ty> = self.cx.structs[id].fields.iter().map(|f| f.1.clone()).collect();
+        if f.len() != args.len() {
+            return err(line, format!("{} has {} fields, not {}", self.cx.structs[id].name, f.len(), args.len()));
+        }
+        let v = self.values(args, &f, &targs)?;
+        Ok(TE { k: TEK::Make(None, v), ty: Ty::Struct(id, Rc::new(targs)), line })
+    }
+    fn values(&mut self, args: &[Expr], f: &[Ty], targs: &[Ty]) -> Res<Vec<TE>> {
+        let mut v = Vec::new();
+        for (a, want) in args.iter().zip(f) {
+            let want = subst(want, targs);
+            let a = self.wanted(a, &want)?;
+            v.push(self.fit(a, &want)?)
+        }
+        Ok(v)
+    }
+    /// This literal became part of another constant, which must fit in its place.
+    fn unlit(&mut self, v: i64, ty: &Ty) {
+        let t = self.res(ty);
+        if let Some(n) = self.lits.iter().rposition(|l| l.0 == v && self.res(&l.1) == t) {
+            self.lits.remove(n);
+        }
+    }
+    /// Constants of an undecided type are worked out exactly, within what 32 bits hold.
+    /// The result counts as a literal: it must fit the type in the end, and makes that
+    /// type large enough.
+    fn fold(&mut self, op: BinOp, x: i64, y: i64, ty: Ty, line: u32) -> Res<TE> {
+        let v = match op {
+            BinOp::Add => x + y,
+            BinOp::Sub => x - y,
+            BinOp::Mul => x.saturating_mul(y),
+            BinOp::Div | BinOp::Rem if y == 0 => return err(line, "division by zero"),
+            BinOp::Div => x / y,
+            BinOp::Rem => x % y,
+            BinOp::And => x & y,
+            BinOp::Or => x | y,
+            BinOp::Xor => x ^ y,
+            BinOp::Shl if (0..32).contains(&y) => x << y,
+            BinOp::Shr if (0..32).contains(&y) => x >> y,
+            _ => return err(line, format!("a shift by {y} leaves nothing")),
+        };
+        if !(i32::MIN as i64..=u32::MAX as i64).contains(&v) {
+            return err(line, format!("constant {v} does not fit in 32 bits"));
+        }
+        self.unlit(y, &ty);
+        self.unlit(x, &ty);
+        self.lits.push((v, ty.clone(), line));
+        Ok(TE { k: TEK::Int(v), ty, line })
+    }
+    pub(crate) fn bin(&mut self, op: BinOp, a: TE, b: TE, line: u32) -> Res<TE> {
+        use BinOp::*;
+        let mk = |a: TE, b: TE, ty| Ok(TE { k: TEK::Bin(op, Box::new(a), Box::new(b)), ty, line });
+        match op {
+            LAnd | LOr => {
+                for x in [&a, &b] {
+                    if !self.unify(&x.ty, &Ty::Bool) {
+                        return err(x.line, "&& and || work on bool; use & and | for bits");
+                    }
+                }
+                mk(a, b, Ty::Bool)
+            }
+            Shl | Shr => {
+                self.need_int(&a)?;
+                self.need_int(&b)?;
+                let t = a.ty.clone();
+                if let (TEK::Int(x), TEK::Int(y), Ty::Var(_)) = (&a.k, &b.k, self.res(&t)) {
+                    return self.fold(op, *x, *y, t, line);
+                }
+                mk(a, b, t)
+            }
+            _ => {
+                let ta = self.res(&a.ty);
+                if matches!(op, Add | Sub) && matches!(ta, Ty::Ptr(_)) {
+                    self.need_int(&b)?;
+                    return mk(a, b, ta);
+                }
+                let cmp = matches!(op, Eq | Ne | Lt | Le | Gt | Ge);
+                if !cmp {
+                    self.need_int(&a)?;
+                    self.need_int(&b)?;
+                } else if let Ty::Slice(_) = ta {
+                    return err(line, "slices are not compared with ==; 'use str' and str.eq(a, b) looks at the bytes");
+                } else if self.agg(&ta) && !ta.wide() || matches!(ta, Ty::Struct(..)) || ta == Ty::Void || matches!(ta, Ty::Enum(..)) && self.cx.w(&ta) != 1 {
+                    return err(line, format!("{} cannot be compared; use match or compare the parts", self.cx.show(&ta)));
+                }
+                if cmp && matches!(ta, Ty::Bool | Ty::Enum(..) | Ty::Fn(_)) && !matches!(op, Eq | Ne) {
+                    return err(line, "bool, enums and functions have no order");
+                }
+                if !self.unify(&a.ty, &b.ty) {
+                    let (x, y) = (self.res(&a.ty), self.res(&b.ty));
+                    let wide = if self.cx.size(&x, line).unwrap_or(0) < self.cx.size(&y, line).unwrap_or(0) { &y } else { &x };
+                    let hint = if x.int() && y.int() { format!("; convert one, like {}(x)", self.cx.show(wide)) } else { String::new() };
+                    return err(line, format!("the two sides differ: {} and {}{hint}", self.cx.show(&x), self.cx.show(&y)));
+                }
+                let t = if cmp { Ty::Bool } else { a.ty.clone() };
+                if !cmp && let (TEK::Int(x), TEK::Int(y), Ty::Var(_)) = (&a.k, &b.k, self.res(&t)) {
+                    return self.fold(op, *x, *y, t, line);
+                }
+                mk(a, b, t)
+            }
+        }
+    }
+    // ---- lowering ----
+    fn low_block(&mut self, b: &[TS]) -> Res<Vec<S>> {
+        let outer = std::mem::take(&mut self.pre);
+        for s in b {
+            self.low(s)?
+        }
+        Ok(std::mem::replace(&mut self.pre, outer))
+    }
+    /// Statements were added after `mark`: values made earlier that call something
+    /// go into variables before them, so that calls keep their order.
+    fn hold(&mut self, mark: usize, xs: &mut [Ex]) {
+        if self.pre.len() == mark {
+            return;
+        }
+        let mut at = mark;
+        for x in xs {
+            if x.has_call() {
+                let t = self.temp(x.w, false);
+                let old = std::mem::replace(x, Ex::local(x.w, t));
+                self.pre.insert(at, S::Set(t, old));
+                at += 1
+            }
+        }
+    }
+    /// Values of several expressions, their calls from left to right.
+    fn vals(&mut self, es: &[&TE]) -> Res<Vec<Ex>> {
+        let mut v = Vec::new();
+        for e in es {
+            let mark = self.pre.len();
+            let x = self.val(e)?;
+            self.hold(mark, &mut v);
+            v.push(x)
+        }
+        Ok(v)
+    }
+    fn temp(&mut self, w: u8, ptr: bool) -> V {
+        self.ivars.push(ir::Var {
+            name: format!("t{}", self.ivars.len()), w, ptr, agg: 0, addr_taken: false, range: None, ty: String::new(),
+        });
+        self.ivars.len() - 1
+    }
+    fn low(&mut self, s: &TS) -> Res<()> {
+        match s {
+            TS::Init(l, e) | TS::Set(l, e) if self.agg(&e.ty) => {
+                let new = matches!(s, TS::Init(..));
+                let mark = self.pre.len();
+                let mut at = self.place(l)?;
+                if let Place::Mem(a) = &mut at
+                    && (a.has_call() || a.has_load() && e.calls())
+                {
+                    // The value first, then the place, each once.
+                    let place = self.pre.split_off(mark);
+                    let v = self.temp_agg(&e.ty, e.line)?;
+                    self.into(v.clone(), e, true)?;
+                    self.pre.extend(place);
+                    let p = self.temp(2, true);
+                    self.pre.push(S::Set(p, a.clone()));
+                    return self.copy(Place::Mem(Ex::local(2, p)), v, &self.res(&e.ty), e.line);
+                }
+                self.pin(&mut at);
+                self.into(at, e, new)?
+            }
+            TS::Set(l, e) | TS::Init(l, e) => {
+                let v = self.val(e)?;
+                if let TEK::Local(x) = l.k
+                    && self.loose_var(x)
+                {
+                    self.pre.push(S::Set(x, v))
+                } else {
+                    let (mark, mut v) = (self.pre.len(), [v]);
+                    let a = self.addr(l)?;
+                    self.hold(mark, &mut v);
+                    let [v] = v;
+                    self.pre.push(S::Store(a, v))
+                }
+            }
+            TS::Update(l, e) if self.res(&l.ty).wide() => {
+                let TEK::Bin(op, _, r) = &e.k else { unreachable!() };
+                // The place once, then as an address.
+                let place = if let TEK::Local(_) = l.k { l.clone() } else {
+                    let Place::Mem(a) = self.seen(l)? else { unreachable!() };
+                    TE { k: TEK::At(a), ..l.clone() }
+                };
+                let v = TE { k: TEK::Bin(*op, Box::new(place.clone()), r.clone()), ..e.clone() };
+                let to = self.place(&place)?;
+                self.into(to, &v, false)?
+            }
+            TS::Update(l, e) => {
+                let v = self.val(e)?;
+                if let TEK::Local(x) = l.k
+                    && self.loose_var(x)
+                {
+                    self.pre.push(S::Set(x, v));
+                    return Ok(());
+                }
+                let a = self.addr(l)?;
+                if !a.has_call() {
+                    self.pre.push(S::Store(a, v));
+                    return Ok(());
+                }
+                let p = self.temp(2, true);
+                self.pre.push(S::Set(p, a.clone()));
+                fn swap(e: &Ex, a: &Ex, p: V) -> Ex {
+                    if e == a {
+                        return Ex::local(2, p);
+                    }
+                    let mut e = e.clone();
+                    for k in e.kids_mut() {
+                        *k = swap(k, a, p)
+                    }
+                    e
+                }
+                self.pre.push(S::Store(Ex::local(2, p), swap(&v, &a, p)))
+            }
+            TS::Expr(e) if self.agg(&e.ty) => {
+                let t = self.temp_agg(&e.ty, e.line)?;
+                self.into(t, e, true)?
+            }
+            TS::Expr(TE { k: TEK::Do(b, v), .. }) => {
+                b.iter().try_for_each(|s| self.low(s))?;
+                if v.calls() {
+                    let v = self.val(v)?;
+                    self.pre.push(S::Expr(v))
+                }
+            }
+            TS::Expr(TE { k: TEK::Panic(t), .. }) => {
+                let x = self.val(t)?;
+                let n = self.cx.kind_of(ir::Sig { params: vec![(2, true)], ret_w: 0, ret_ptr: false, env: false });
+                self.pre.push(S::Expr(Ex::new(0, K::Call(n, vec![x, Ex::new(2, K::Addr(Base::Help("panic."), 0))]))));
+                // It does not come back.
+                self.pre.push(S::Loop(ir::Loop { top: None, body: vec![], step: vec![], bot: None, trips: 1.0, count: None }))
+            }
+            TS::Expr(e) => {
+                let v = self.val(e)?;
+                self.pre.push(S::Expr(v))
+            }
+            TS::If(c, t, e) => {
+                let c = self.val(c)?;
+                let t = self.low_block(t)?;
+                let e = self.low_block(e)?;
+                self.pre.push(S::If(c, t, e))
+            }
+            TS::While(c, b) => {
+                let mark = self.pre.len();
+                let mut top = Some(self.val(c)?);
+                // What the condition needs first is done on every turn.
+                let mut first = self.pre.split_off(mark);
+                let mut body = self.low_block(b)?;
+                if !first.is_empty() {
+                    first.push(S::If(top.take().unwrap(), vec![], vec![S::Break]));
+                    first.append(&mut body);
+                    body = first
+                }
+                self.pre.push(S::Loop(ir::Loop { top, body, step: vec![], bot: None, trips: 10.0, count: None }))
+            }
+            TS::Steps(c, first, b, step) => {
+                let cond = match c {
+                    Some(c) => Some(self.val(c)?),
+                    None => None,
+                };
+                let body = self.low_block(b)?;
+                let step = self.low_block(step)?;
+                let (top, bot) = if *first { (cond, None) } else { (None, cond) };
+                self.pre.push(S::Loop(ir::Loop { top, body, step, bot, trips: 10.0, count: None }))
+            }
+            TS::Loop(b) => {
+                let body = self.low_block(b)?;
+                self.pre.push(S::Loop(ir::Loop { top: None, body, step: vec![], bot: None, trips: 10.0, count: None }))
+            }
+            TS::For(v, lo, hi, b) => {
+                let signed = self.res(&lo.ty).signed();
+                let w = self.ivars[*v].w;
+                let v2 = self.vals(&[lo, hi])?;
+                let (mut l, h) = (v2[0].clone(), v2[1].clone());
+                let me = Ex::local(w, *v);
+                let known = if let (TEK::Int(a), TEK::Int(b)) = (&lo.k, &hi.k) { Some((*a as i32, *b as i32)) } else { None };
+                if let Some((a, z)) = known {
+                    if a >= z {
+                        return Ok(());
+                    }
+                    self.ivars[*v].range = Some((a, z - 1))
+                }
+                let taken = self.ivars[*v].addr_taken;
+                let held = self.caught[*v].map(|_| self.keep(*v));
+                let set = |e| if taken { S::Store(Ex::new(2, K::Addr(Base::Local(*v), 0)), e) } else { S::Set(*v, e) };
+                let me = if taken { Ex::load(w, Ex::new(2, K::Addr(Base::Local(*v), 0))) } else { me };
+                // The end is worked out before the variable starts.
+                let mut end = None;
+                if known.is_none() {
+                    let fixed = matches!(h.k, K::Int(_)) || matches!(&hi.k, TEK::Local(x) if !self.vars[*x].mutable && !self.vars[*x].addr_taken && !self.vars[*x].caught);
+                    end = Some(if fixed {
+                        h
+                    } else {
+                        if l.has_call() {
+                            let t = self.temp(w, false);
+                            self.pre.push(S::Set(t, l));
+                            l = Ex::local(w, t)
+                        }
+                        let t = self.temp(w, false);
+                        self.pre.push(S::Set(t, h));
+                        Ex::local(w, t)
+                    })
+                }
+                self.pre.push(set(l));
+                let mut body = self.low_block(b)?;
+                body.splice(0..0, held);
+                let step = vec![set(Ex::bin(Op::Add, me.clone(), Ex::int(w, 1)))];
+                let lp = match known {
+                    Some((a, z)) => ir::Loop {
+                        top: None, body, step, bot: Some(Ex::cmp(Rel::Ne, me, Ex::int(w, z))),
+                        trips: (z - a) as f32, count: if taken { None } else { Some((*v, z - a)) },
+                    },
+                    None => {
+                        let r = if signed { Rel::LtS } else { Rel::LtU };
+                        ir::Loop { top: Some(Ex::cmp(r, me, end.unwrap())), body, step, bot: None, trips: 10.0, count: None }
+                    }
+                };
+                self.pre.push(S::Loop(lp))
+            }
+            TS::Each(p, v, a, n, b) => {
+                let (Ty::Arr(_, t) | Ty::Slice(t)) = self.res(&a.ty) else { unreachable!() };
+                let size = self.cx.size(&t, a.line)? as i32;
+                let tw = self.cx.w(&t);
+                let some = matches!(self.res(&a.ty), Ty::Slice(_));
+                let (base, len) = if some {
+                    let (p, n) = self.wide(a)?;
+                    (self.simple(p), Some(n))
+                } else {
+                    (self.addr(a)?, None)
+                };
+                // The end is fixed when the array has a fixed address.
+                let end = match &base.k {
+                    _ if some => {
+                        let e = Ex::new(2, K::Elem { base: Box::new(base.clone()), idx: Box::new(len.unwrap()), signed: false, scale: size, len: 0 });
+                        let t = self.temp(2, true);
+                        self.pre.push(S::Set(t, e));
+                        Ex::local(2, t)
+                    }
+                    K::Addr(b, o) => Ex::new(2, K::Addr(*b, o + *n as i32 * size)),
+                    _ => {
+                        let t = self.temp(2, true);
+                        self.pre.push(S::Set(t, Ex::bin(Op::Add, base.clone(), Ex::int(2, *n as i32 * size))));
+                        Ex::local(2, t)
+                    }
+                };
+                self.pre.push(S::Set(*p, base));
+                let me = Ex::local(2, *p);
+                let mut body = Vec::new();
+                if let Some(v) = v {
+                    if t.pair() {
+                        let start = self.pre.len();
+                        self.part(*v, me.clone(), a.line)?;
+                        body = self.pre.split_off(start)
+                    } else {
+                        body.push(S::Set(*v, Ex::load(tw, me.clone())))
+                    }
+                }
+                for v in [Some(*p), *v].into_iter().flatten().filter(|v| self.caught[*v].is_some() && !self.vars[*v].ty.pair()) {
+                    body.push(self.keep(v))
+                }
+                body.extend(self.low_block(b)?);
+                let step = vec![S::Set(*p, Ex::bin(Op::Add, me.clone(), Ex::int(2, size)))];
+                let more = Ex::cmp(Rel::Ne, me, end);
+                self.pre.push(S::Loop(if some {
+                    ir::Loop { top: Some(more), body, step, bot: None, trips: 10.0, count: None }
+                } else {
+                    ir::Loop { top: None, body, step, bot: Some(more), trips: *n as f32, count: Some((*p, *n as i32)) }
+                }))
+            }
+            TS::MatchE(e, arms, o, full) => {
+                let ty = self.res(&e.ty);
+                // Where the values are: nowhere, in a word, in two variables or in memory.
+                let mut word = None;
+                let mut at = None;
+                let tag = match self.cx.w(&ty) {
+                    1 => self.val(e)?,
+                    2 => {
+                        let v = self.val(e)?;
+                        let v = if matches!(v.k, K::Local(_) | K::Int(_)) {
+                            v
+                        } else {
+                            let t = self.temp(2, false);
+                            self.pre.push(S::Set(t, v));
+                            Ex::local(2, t)
+                        };
+                        let tag = opt::hi(v.clone());
+                        word = Some((v, 1));
+                        tag
+                    }
+                    _ => {
+                        let p = self.seen(e)?;
+                        match p {
+                            Place::Mem(a) => {
+                                let tag = Ex::load(1, a.clone());
+                                at = Some(a);
+                                tag
+                            }
+                            Place::Split(t, v) => {
+                                word = Some((Ex::local(2, v), 0));
+                                Ex::local(1, t)
+                            }
+                        }
+                    }
+                };
+                let mut v = Vec::new();
+                for (k, binds, b) in arms {
+                    let start = self.pre.len();
+                    let off = self.cx.layout(&ty, Some(k[0] as usize), e.line)?.0;
+                    for (x, n) in binds {
+                        let xt = self.res(&self.vars[*x].ty);
+                        if let Some(a) = &at {
+                            self.part(*x, opt::add_const(a.clone(), off[*n] as i32), e.line)?;
+                            continue;
+                        }
+                        // Part of a word: `skip` bytes of tag are in it.
+                        let (w, skip) = word.clone().unwrap();
+                        let val = match (self.cx.w(&xt), off[*n] - 1 + skip) {
+                            (2, _) => w,
+                            (_, 0) => opt::hi(w),
+                            _ => opt::lo(w),
+                        };
+                        self.pre.push(self.put(*x, val))
+                    }
+                    let mut body = self.pre.split_off(start);
+                    body.extend(self.low_block(b)?);
+                    v.push((k.iter().map(|k| *k as i32).collect(), body))
+                }
+                let o = self.low_block(o)?;
+                self.pre.push(S::Switch(tag, v, o, *full))
+            }
+            TS::Match(e, arms, o, full) => {
+                let e = self.val(e)?;
+                let mut v = Vec::new();
+                for (k, b) in arms {
+                    v.push((k.iter().map(|k| ir::mask(*k as i32, e.w)).collect(), self.low_block(b)?))
+                }
+                let o = self.low_block(o)?;
+                self.pre.push(S::Switch(e, v, o, *full))
+            }
+            TS::Take(e, binds) => {
+                let ty = self.res(&e.ty);
+                let off = self.cx.layout(&ty, None, e.line)?.0;
+                if !self.agg(&ty) {
+                    let mut v = self.val(e)?;
+                    if !matches!(v.k, K::Local(_) | K::Int(_)) {
+                        let t = self.temp(v.w, false);
+                        self.pre.push(S::Set(t, v));
+                        v = Ex::local(self.ivars[t].w, t)
+                    }
+                    for (x, n) in binds {
+                        let w = self.cx.w(&self.res(&self.vars[*x].ty));
+                        self.pre.push(self.put(*x, Self::cut(v.clone(), w, off[*n])))
+                    }
+                    return Ok(());
+                }
+                let Place::Mem(a) = self.seen(e)? else { unreachable!() };
+                for (x, n) in binds {
+                    self.part(*x, opt::add_const(a.clone(), off[*n] as i32), e.line)?
+                }
+            }
+            TS::Decl(v) => {
+                let t = self.res(&self.vars[*v].ty);
+                let (place, l) = (self.place_of(*v), self.vars[*v].line);
+                if let Place::Mem(a) = place {
+                    self.none(a, &t, l)?
+                }
+            }
+            TS::End(_) => (),
+            TS::Break => self.pre.push(S::Break),
+            TS::Continue => self.pre.push(S::Continue),
+            TS::Return(None) => self.pre.push(S::Ret(None)),
+            TS::Return(Some(e)) if self.out.is_some() => {
+                let a = Ex::local(2, self.out.unwrap());
+                self.into(Place::Mem(a), e, false)?;
+                self.pre.push(S::Ret(None))
+            }
+            TS::Return(Some(e)) if self.res(&e.ty).pair() => {
+                let (h, l) = self.wide(e)?;
+                self.pre.push(S::RetE(l, Some(h)))
+            }
+            TS::Return(Some(e)) if self.agg(&e.ty) => {
+                // Tag and value go back in B and X.
+                if let TEK::Make(Some(t), args) = &e.k {
+                    let off: Vec<u32> = self.cx.layout(&self.res(&e.ty), Some(*t), e.line)?.0.iter().map(|o| o - 1).collect();
+                    let w = self.word(args, &off)?;
+                    self.pre.push(S::RetE(Ex::int(1, *t as i32), w));
+                    return Ok(());
+                }
+                let (t, v) = (self.temp(1, false), self.temp(2, false));
+                self.into(Place::Split(t, v), e, true)?;
+                self.pre.push(S::RetE(Ex::local(1, t), Some(Ex::local(2, v))))
+            }
+            TS::Return(Some(e)) => {
+                let v = self.val(e)?;
+                self.pre.push(S::Ret(Some(v)))
+            }
+        }
+        Ok(())
+    }
+    /// Somewhere to build a value that is not a register.
+    fn temp_agg(&mut self, t: &Ty, line: u32) -> Res<Place> {
+        let t = self.res(t);
+        if self.cx.w(&t) == 3 {
+            return Ok(Place::Split(self.temp(1, false), self.temp(2, false)));
+        }
+        if t.pair() {
+            return Ok(Place::Split(self.temp(2, false), self.temp(2, !t.wide())));
+        }
+        let agg = self.cx.size(&t, line)?;
+        let v = self.temp(0, false);
+        self.ivars[v].agg = agg;
+        self.ivars[v].addr_taken = true;
+        Ok(Place::Mem(Ex::new(2, K::Addr(Base::Local(v), 0))))
+    }
+    /// Lists in a new variable start with nothing in them.
+    fn none(&mut self, a: Ex, t: &Ty, line: u32) -> Res<()> {
+        match t {
+            Ty::List(n, _) => self.pre.push(S::Store(a, Ex::int(if *n < 256 { 1 } else { 2 }, 0))),
+            Ty::Struct(i, args) => {
+                let off = self.cx.layout(t, None, line)?.0;
+                for (n, o) in off.into_iter().enumerate() {
+                    let f = subst(&self.cx.structs[*i].fields[n].1, args);
+                    self.none(opt::add_const(a.clone(), o as i32), &f, line)?
+                }
+            }
+            Ty::Arr(n, e) => {
+                let size = self.cx.size(e, line)? as i32;
+                let p = self.temp(2, true);
+                let mark = self.pre.len();
+                self.none(Ex::local(2, p), e, line)?;
+                let body = self.pre.split_off(mark);
+                if !body.is_empty() {
+                    let end = opt::add_const(a.clone(), *n as i32 * size);
+                    self.pre.extend([S::Set(p, a), S::Loop(ir::Loop {
+                        top: None, body, step: vec![S::Set(p, Ex::bin(Op::Add, Ex::local(2, p), Ex::int(2, size)))],
+                        bot: Some(Ex::cmp(Rel::Ne, Ex::local(2, p), end)), trips: *n as f32, count: Some((p, *n as i32)),
+                    })])
+                }
+            }
+            _ => (),
+        }
+        Ok(())
+    }
+    /// The place of a value to look at more than once.
+    fn seen(&mut self, e: &TE) -> Res<Place> {
+        if e.fresh() {
+            let t = self.temp_agg(&e.ty, e.line)?;
+            self.into(t.clone(), e, true)?;
+            return Ok(t);
+        }
+        Ok(match self.place(e)? {
+            Place::Mem(a) if !matches!(a.k, K::Addr(..) | K::Local(_)) => {
+                let p = self.temp(2, true);
+                self.pre.push(S::Set(p, a));
+                Place::Mem(Ex::local(2, p))
+            }
+            p => p,
+        })
+    }
+    /// Set a new variable from a part of something in memory.
+    fn part(&mut self, x: V, from: Ex, line: u32) -> Res<()> {
+        let t = self.res(&self.vars[x].ty);
+        if self.cx.agg(&t) {
+            return self.copy(self.place_of(x), Place::Mem(from), &t, line);
+        }
+        let val = Ex::load(self.cx.w(&t), from);
+        self.pre.push(self.put(x, val));
+        Ok(())
+    }
+    fn place_of(&self, v: V) -> Place {
+        match self.split.get(v).copied().flatten() {
+            Some((t, x)) => Place::Split(t, x),
+            None => Place::Mem(self.local_addr(v)),
+        }
+    }
+    fn place(&mut self, e: &TE) -> Res<Place> {
+        if let TEK::Local(v) = e.k {
+            return Ok(self.place_of(v));
+        }
+        Ok(Place::Mem(self.addr(e)?))
+    }
+    /// Set a scalar variable, wherever it lives.
+    fn put(&self, v: V, e: Ex) -> S {
+        if self.loose_var(v) { S::Set(v, e) } else { S::Store(self.home(v), e) }
+    }
+    /// The address of the value of a variable.
+    fn local_addr(&self, v: V) -> Ex {
+        match (self.boxed.get(v) == Some(&true), v < self.caught.len() && self.caught[v].is_some()) {
+            (true, false) => Ex::local(2, v),
+            (true, true) => Ex::load(2, self.home(v)),
+            _ => self.home(v),
+        }
+    }
+    /// A place to use more than once: what its address calls or reads is looked at once.
+    fn pin(&mut self, p: &mut Place) {
+        if let Place::Mem(a) = p
+            && (a.has_call() || a.has_load())
+        {
+            let t = self.temp(2, true);
+            self.pre.push(S::Set(t, a.clone()));
+            *a = Ex::local(2, t)
+        }
+    }
+    fn copy(&mut self, mut to: Place, mut from: Place, t: &Ty, line: u32) -> Res<()> {
+        let n = self.cx.size(t, line)? as i32;
+        if n > 2 || !matches!((&to, &from), (Place::Mem(_), Place::Mem(_))) {
+            self.pin(&mut to);
+            self.pin(&mut from)
+        }
+        let at = |a: &Ex, o: i32| opt::add_const(a.clone(), o);
+        if t.pair() {
+            // Low word and high word in variables; the high one first in memory.
+            match (to, from) {
+                (Place::Split(t, v), Place::Mem(a)) => self.pre.extend([S::Set(t, Ex::load(2, at(&a, 2))), S::Set(v, Ex::load(2, a.clone()))]),
+                (Place::Mem(a), Place::Split(t, v)) => self.pre.extend([S::Store(at(&a, 2), Ex::local(2, t)), S::Store(a, Ex::local(2, v))]),
+                (Place::Split(t, v), Place::Split(t2, v2)) => self.pre.extend([S::Set(t, Ex::local(2, t2)), S::Set(v, Ex::local(2, v2))]),
+                (Place::Mem(a), Place::Mem(b)) => self.pre.extend([S::Store(a.clone(), Ex::load(2, b.clone())), S::Store(at(&a, 2), Ex::load(2, at(&b, 2)))]),
+            }
+            return Ok(());
+        }
+        match (to, from) {
+            (Place::Split(t, v), Place::Split(t2, v2)) => self.pre.extend([S::Set(t, Ex::local(1, t2)), S::Set(v, Ex::local(2, v2))]),
+            (Place::Split(t, v), Place::Mem(a)) => self.pre.extend([S::Set(t, Ex::load(1, a.clone())), S::Set(v, Ex::load(2, at(&a, 1)))]),
+            (Place::Mem(a), Place::Split(t, v)) => self.pre.extend([S::Store(at(&a, 1), Ex::local(2, v)), S::Store(a, Ex::local(1, t))]),
+            (Place::Mem(a), Place::Mem(b)) => {
+                if n <= 8 {
+                    let mut o = 0;
+                    while o < n {
+                        let w = if n - o >= 2 { 2 } else { 1 };
+                        self.pre.push(S::Store(at(&a, o), Ex::load(w, at(&b, o))));
+                        o += w as i32
+                    }
+                    return Ok(());
+                }
+                // A loop over words, the odd byte first.
+                let (p, q, c) = (self.temp(2, true), self.temp(2, true), self.temp(if n / 2 > 256 { 2 } else { 1 }, false));
+                let cw = self.ivars[c].w;
+                if n & 1 != 0 {
+                    self.pre.push(S::Store(a.clone(), Ex::load(1, b.clone())))
+                }
+                self.pre.extend([S::Set(p, at(&b, n & 1)), S::Set(q, at(&a, n & 1)), S::Set(c, Ex::int(cw, n / 2))]);
+                let step = |v: V| S::Set(v, Ex::bin(Op::Add, Ex::local(2, v), Ex::int(2, 2)));
+                self.pre.push(S::Loop(ir::Loop {
+                    top: None,
+                    body: vec![S::Store(Ex::local(2, q), Ex::load(2, Ex::local(2, p))), step(p), step(q)],
+                    step: vec![S::Set(c, Ex::bin(Op::Add, Ex::local(cw, c), Ex::int(cw, -1)))],
+                    bot: Some(Ex::cmp(Rel::Ne, Ex::local(cw, c), Ex::int(cw, 0))),
+                    trips: (n / 2) as f32,
+                    count: None,
+                }))
+            }
+        }
+        Ok(())
+    }
+    /// Values at bytes 0 and 1 of a word.
+    fn word(&mut self, args: &[TE], off: &[u32]) -> Res<Option<Ex>> {
+        let mut w: Option<Ex> = None;
+        let v = self.vals(&args.iter().collect::<Vec<_>>())?;
+        for (x, o) in v.into_iter().zip(off) {
+            let x = match (x.w, o) {
+                (2, _) => x,
+                (_, 0) => Ex::bin(Op::Shl, opt::zext(x), Ex::int(1, 8)),
+                _ => opt::zext(x),
+            };
+            w = Some(match w {
+                None => x,
+                Some(h) => Ex::bin(Op::Or, h, x),
+            })
+        }
+        Ok(w)
+    }
+    /// Build, receive or copy a value that is not a register.
+    fn into(&mut self, to: Place, e: &TE, new: bool) -> Res<()> {
+        let ty = self.res(&e.ty);
+        match &e.k {
+            TEK::Do(b, v) => {
+                b.iter().try_for_each(|s| self.low(s))?;
+                self.into(to, v, new)?
+            }
+            TEK::Empty => {
+                let Place::Mem(a) = to else { unreachable!() };
+                self.none(a, &ty, e.line)?
+            }
+            TEK::Int(_) | TEK::Bin(..) | TEK::Un(..) | TEK::Cast(_) | TEK::Slice(..) if ty.pair() => {
+                let (h, l) = self.wide(e)?;
+                let mut h = [h];
+                // The first half that is written may still be read by the other.
+                match to {
+                    Place::Split(t, v) => {
+                        if h[0].uses(t) {
+                            let x = self.temp(2, false);
+                            self.pre.push(S::Set(x, h[0].clone()));
+                            h[0] = Ex::local(2, x)
+                        }
+                        let [h] = h;
+                        self.pre.extend([S::Set(t, l), S::Set(v, h)])
+                    }
+                    Place::Mem(a) => {
+                        if h[0].has_load() && !new {
+                            let x = self.temp(2, false);
+                            self.pre.push(S::Set(x, h[0].clone()));
+                            h[0] = Ex::local(2, x)
+                        }
+                        let [h] = h;
+                        self.pre.extend([S::Store(opt::add_const(a.clone(), 2), l), S::Store(a, h)])
+                    }
+                }
+            }
+            TEK::Make(tag, args) => {
+                let off = self.cx.layout(&ty, *tag, e.line)?.0;
+                let at = match &to {
+                    Place::Mem(a) => a.clone(),
+                    Place::Split(t, v) => {
+                        let off: Vec<u32> = off.iter().map(|o| o - 1).collect();
+                        if let Some(w) = self.word(args, &off)? {
+                            self.pre.push(S::Set(*v, w))
+                        }
+                        self.pre.push(S::Set(*t, Ex::int(1, tag.unwrap() as i32)));
+                        return Ok(());
+                    }
+                };
+                // Values taken from the place that changes: go through a copy.
+                if !new && args.iter().any(|a| self.agg(&a.ty) && !a.still()) {
+                    let t = self.temp_agg(&ty, e.line)?;
+                    self.into(t.clone(), e, true)?;
+                    return self.copy(to, t, &ty, e.line);
+                }
+                let mut vals = Vec::new();
+                for (a, o) in args.iter().zip(off) {
+                    let p = opt::add_const(at.clone(), o as i32);
+                    if self.agg(&a.ty) {
+                        self.into(Place::Mem(p), a, new)?;
+                        continue;
+                    }
+                    let v = self.val(a)?;
+                    if new || args.len() == 1 || matches!(v.k, K::Int(_) | K::Local(_)) {
+                        vals.push((p, v))
+                    } else {
+                        let t = self.temp(v.w, false);
+                        vals.push((p, Ex::local(v.w, t)));
+                        self.pre.push(S::Set(t, v))
+                    }
+                    if new {
+                        let (p, v) = vals.pop().unwrap();
+                        self.pre.push(S::Store(p, v))
+                    }
+                }
+                self.pre.extend(vals.into_iter().map(|(p, v)| S::Store(p, v)));
+                if let Some(t) = tag {
+                    self.pre.push(S::Store(at, Ex::int(1, *t as i32)))
+                }
+            }
+            TEK::Call(..) | TEK::CallP(..) => {
+                let small = self.cx.w(&ty) == 3 || ty.pair();
+                let out = match &to {
+                    Place::Mem(a) if !small => Some(a.clone()),
+                    _ => None,
+                };
+                let (f, v) = match &e.k {
+                    TEK::Call(f, args) => {
+                        let mut v = self.args(args)?;
+                        v.extend(out);
+                        (*f, v)
+                    }
+                    TEK::CallP(f, args) => self.through(f, args, out)?,
+                    _ => unreachable!(),
+                };
+                if small {
+                    let (t, x) = match to {
+                        Place::Split(t, x) => (t, x),
+                        Place::Mem(_) => (self.temp(if ty.pair() { 2 } else { 1 }, false), self.temp(2, matches!(ty, Ty::Slice(_)))),
+                    };
+                    self.pre.push(S::CallE(f, v, t, x));
+                    if let Place::Mem(_) = to {
+                        self.copy(to, Place::Split(t, x), &ty, e.line)?
+                    }
+                    return Ok(());
+                }
+                self.pre.push(S::Expr(Ex::new(0, K::Call(f, v))))
+            }
+            TEK::Replace(p, v) => {
+                let old = if new { to.clone() } else { self.temp_agg(&ty, e.line)? };
+                if v.calls() {
+                    let t = self.temp_agg(&ty, e.line)?;
+                    self.into(t.clone(), v, true)?;
+                    let at = self.seen(p)?;
+                    self.copy(old.clone(), at.clone(), &ty, e.line)?;
+                    self.copy(at, t, &ty, e.line)?
+                } else {
+                    let at = self.seen(p)?;
+                    self.copy(old.clone(), at.clone(), &ty, e.line)?;
+                    self.into(at, v, false)?
+                }
+                if !new {
+                    self.copy(to, old, &ty, e.line)?
+                }
+            }
+            _ => {
+                let from = self.place(e)?;
+                self.copy(to, from, &ty, e.line)?
+            }
+        }
+        Ok(())
+    }
+    /// Arguments; those in memory are passed as the address of a copy.
+    fn args(&mut self, args: &[TE]) -> Res<Vec<Ex>> {
+        let mut v = Vec::new();
+        for a in args {
+            let mark = self.pre.len();
+            if let Ty::Clo(_) = a.ty {
+                let (f, e) = self.lent_fn(a)?;
+                self.hold(mark, &mut v);
+                v.extend([f, e]);
+                continue;
+            }
+            if self.res(&a.ty).pair() {
+                let (h, l) = self.wide(a)?;
+                self.hold(mark, &mut v);
+                v.extend([l, h]);
+                continue;
+            }
+            if !self.agg(&a.ty) {
+                let x = self.val(a)?;
+                self.hold(mark, &mut v);
+                v.push(x);
+                continue;
+            }
+            let ty = self.res(&a.ty);
+            // An owned variable is given away, so its own place can go along.
+            if let TEK::Local(x) = a.k
+                && self.cx.own(&ty)
+                && let Place::Mem(p) = self.place_of(x)
+            {
+                v.push(p);
+                continue;
+            }
+            let t = self.temp(0, false);
+            self.ivars[t].agg = self.cx.size(&ty, a.line)?;
+            self.ivars[t].addr_taken = true;
+            let p = Ex::new(2, K::Addr(Base::Local(t), 0));
+            self.into(Place::Mem(p.clone()), a, true)?;
+            self.hold(mark, &mut v);
+            v.push(p)
+        }
+        Ok(v)
+    }
+    /// Target and place of outer variables of a lent function.
+    fn lent_fn(&mut self, a: &TE) -> Res<(Ex, Ex)> {
+        Ok(match &a.k {
+            TEK::Closure(n) => {
+                let place = if self.used[*n] { self.shared(self.level) } else { Ex::int(2, 0) };
+                (self.val(a)?, place)
+            }
+            TEK::Plain(f) => (self.val(f)?, Ex::int(2, 0)),
+            TEK::Local(v) => match self.pairs.get(v) {
+                Some((f, e)) if self.caught[*v].is_none() => (Ex::local(2, *f), Ex::local(2, *e)),
+                _ => (Ex::load(2, self.home(*v)), Ex::load(2, opt::add_const(self.home(*v), 2))),
+            },
+            _ => unreachable!(),
+        })
+    }
+    /// Function number and arguments of a call through a value.
+    fn through(&mut self, f: &TE, args: &[TE], out: Option<Ex>) -> Res<(usize, Vec<Ex>)> {
+        let (t, e) = match self.res(&f.ty) {
+            Ty::Clo(_) => {
+                let (t, e) = self.lent_fn(f)?;
+                (t, Some(e))
+            }
+            _ => (self.val(f)?, None),
+        };
+        let (Ty::Fn(ty) | Ty::Clo(ty)) = self.res(&f.ty) else { unreachable!() };
+        let aside = |s: &mut Self, x: Ex| {
+            if matches!(x.k, K::Local(_)) {
+                return x;
+            }
+            let t = s.temp(2, false);
+            s.pre.push(S::Set(t, x));
+            Ex::local(2, t)
+        };
+        // Arguments that call may change where the target is kept.
+        let t = if t.has_call() || args.iter().any(|a| a.calls()) && !matches!(t.k, K::Addr(..)) { aside(self, t) } else { t };
+        let e = e.map(|e| aside(self, e));
+        let mut v = self.args(args)?;
+        v.extend(out);
+        v.push(t);
+        let kind = self.cx.kind(&ty, e.is_some());
+        v.extend(e);
+        Ok((kind, v))
+    }
+    /// A word that can be read twice.
+    fn simple(&mut self, x: Ex) -> Ex {
+        if matches!(x.k, K::Int(_) | K::Local(_)) {
+            return x;
+        }
+        let t = self.temp(2, false);
+        self.pre.push(S::Set(t, x));
+        Ex::local(2, t)
+    }
+    /// High and low word of a 32-bit value, address and length of a slice.
+    fn wide(&mut self, e: &TE) -> Res<(Ex, Ex)> {
+        let ty = self.res(&e.ty);
+        debug_assert!(ty.pair());
+        let signed = ty.signed();
+        Ok(match &e.k {
+            TEK::Int(v) => (Ex::int(2, (*v >> 16) as i32), Ex::int(2, *v as i32)),
+            TEK::Do(b, v) => {
+                b.iter().try_for_each(|s| self.low(s))?;
+                return self.wide(v);
+            }
+            TEK::Slice(p, n) => {
+                let v = self.vals(&[p, n])?;
+                (v[0].clone(), v[1].clone())
+            }
+            TEK::Cast(a) => {
+                let from = self.res(&a.ty);
+                if from.wide() {
+                    return self.wide(a);
+                }
+                let x = self.val(a)?;
+                if !from.signed() {
+                    return Ok((Ex::int(2, 0), if x.w == 2 { x } else { opt::zext(x) }));
+                }
+                if x.w == 1 {
+                    let x = Ex::new(2, K::Sext(Box::new(x)));
+                    let x = self.simple(x);
+                    let h = opt::hi(x.clone());
+                    return Ok((Ex::new(2, K::Sext(Box::new(h))), x));
+                }
+                let x = self.simple(x);
+                (Ex::bin(Op::ShrS, x.clone(), Ex::int(1, 15)), x)
+            }
+            TEK::Un(op, a) => {
+                let (h, l) = self.wide(a)?;
+                match op {
+                    UnOp::Neg => self.carry(ir::W::Sub, [Ex::int(2, 0), Ex::int(2, 0), h, l]),
+                    _ => (Ex::new(2, K::Com(Box::new(h))), Ex::new(2, K::Com(Box::new(l)))),
+                }
+            }
+            TEK::Bin(op, a, b) => {
+                let (op, line) = (*op, e.line);
+                if matches!(op, BinOp::Shl | BinOp::Shr) {
+                    return self.wide_shift(op, a, b, signed);
+                }
+                // 16-bit operands made longer: one multiplication.
+                if op == BinOp::Mul
+                    && let (Some(x), Some(y)) = (self.short(a), self.short(b))
+                    && x.1 == y.1
+                {
+                    let v = self.vals(&[x.0, y.0])?;
+                    let ext = |x: Ex, s: bool| if x.w == 2 { x } else if s { Ex::new(2, K::Sext(Box::new(x))) } else { opt::zext(x) };
+                    let (s, t) = (self.res(&x.0.ty).signed(), self.res(&y.0.ty).signed());
+                    let [p, q] = [ext(v[0].clone(), s), ext(v[1].clone(), t)];
+                    return Ok(self.routine(if x.1 { "__smul32" } else { "__umul32" }, vec![p, q]));
+                }
+                let mark = self.pre.len();
+                let (ah, al) = self.wide(a)?;
+                let mid = self.pre.len();
+                let (bh, bl) = self.wide(b)?;
+                let mut x = [ah, al];
+                self.hold(mid.max(mark), &mut x);
+                let [ah, al] = x;
+                match op {
+                    BinOp::Add => self.carry(ir::W::Add, [ah, al, bh, bl]),
+                    BinOp::Sub => self.carry(ir::W::Sub, [ah, al, bh, bl]),
+                    BinOp::And => (Ex::bin(Op::And, ah, bh), Ex::bin(Op::And, al, bl)),
+                    BinOp::Or => (Ex::bin(Op::Or, ah, bh), Ex::bin(Op::Or, al, bl)),
+                    BinOp::Xor => (Ex::bin(Op::Xor, ah, bh), Ex::bin(Op::Xor, al, bl)),
+                    BinOp::Mul => {
+                        let [ah, al, bh, bl] = [ah, al, bh, bl].map(|x| self.simple(x));
+                        let (mut h, l) = self.routine("__umul32", vec![al.clone(), bl.clone()]);
+                        for (p, q) in [(ah, bl), (al, bh)] {
+                            if p.as_int() != Some(0) && q.as_int() != Some(0) {
+                                h = Ex::bin(Op::Add, h, Ex::bin(Op::Mul, p, q))
+                            }
+                        }
+                        (h, l)
+                    }
+                    BinOp::Div | BinOp::Rem => {
+                        let f = match (op == BinOp::Div, signed) {
+                            (true, false) => "__udiv32",
+                            (true, true) => "__sdiv32",
+                            (false, false) => "__urem32",
+                            (false, true) => "__srem32",
+                        };
+                        self.routine(f, vec![al, ah, bl, bh])
+                    }
+                    _ => return err(line, "this has no 32-bit result"),
+                }
+            }
+            TEK::Call(..) | TEK::CallP(..) | TEK::Replace(..) => {
+                let (l, h) = (self.temp(2, false), self.temp(2, !ty.wide()));
+                self.into(Place::Split(l, h), e, true)?;
+                (Ex::local(2, h), Ex::local(2, l))
+            }
+            _ => match self.seen(e)? {
+                Place::Split(l, h) => (Ex::local(2, h), Ex::local(2, l)),
+                Place::Mem(a) => (Ex::load(2, a.clone()), Ex::load(2, opt::add_const(a, 2))),
+            },
+        })
+    }
+    /// The 16-bit value that this 32-bit one was made from, and whether it is signed.
+    fn short<'a>(&self, e: &'a TE) -> Option<(&'a TE, bool)> {
+        let TEK::Cast(a) = &e.k else { return None };
+        let from = self.res(&a.ty);
+        // A u8 fits both kinds.
+        if from.wide() { None } else { Some((a, from.signed() || from == Ty::U8 && self.res(&e.ty).signed())) }
+    }
+    fn carry(&mut self, op: ir::W, a: [Ex; 4]) -> (Ex, Ex) {
+        let (h, l) = (self.temp(2, false), self.temp(2, false));
+        self.pre.push(S::Wide(op, h, l, Box::new(a)));
+        (Ex::local(2, h), Ex::local(2, l))
+    }
+    /// Call a routine of the runtime that gives 32 bits.
+    fn routine(&mut self, f: &'static str, mut args: Vec<Ex>) -> (Ex, Ex) {
+        let s = ir::Sig { params: vec![(2, false); args.len()], ret_w: 4, ret_ptr: false, env: false };
+        let n = self.cx.kind_of(s);
+        args.push(Ex::new(2, K::Addr(Base::Help(f), 0)));
+        let (l, h) = (self.temp(2, false), self.temp(2, false));
+        self.pre.push(S::CallE(n, args, l, h));
+        (Ex::local(2, h), Ex::local(2, l))
+    }
+    fn wide_shift(&mut self, op: BinOp, a: &TE, b: &TE, signed: bool) -> Res<(Ex, Ex)> {
+        let left = op == BinOp::Shl;
+        let mid = self.pre.len();
+        let (h, l) = self.wide(a)?;
+        let by = |n: u8| if left { ir::W::Shl(n) } else if signed { ir::W::ShrS(n) } else { ir::W::ShrU(n) };
+        let sign = |h: &Ex| if signed { Ex::bin(Op::ShrS, h.clone(), Ex::int(1, 15)) } else { Ex::int(2, 0) };
+        if let TEK::Int(n) = b.k {
+            let n = n.clamp(0, 32) as i32;
+            let (h, l) = (self.simple(h), self.simple(l));
+            // Whole words and bytes first.
+            let (h, l) = match (n / 8, left) {
+                (0, _) => (h, l),
+                (1, true) => (Ex::bin(Op::Or, Ex::bin(Op::Shl, h, Ex::int(1, 8)), opt::zext(opt::hi(l.clone()))), Ex::bin(Op::Shl, l, Ex::int(1, 8))),
+                (1, false) => {
+                    let low = Ex::bin(Op::Or, Ex::bin(Op::Shl, h.clone(), Ex::int(1, 8)), opt::zext(opt::hi(l)));
+                    (Ex::bin(if signed { Op::ShrS } else { Op::ShrU }, h, Ex::int(1, 8)), low)
+                }
+                (2 | 3, true) => return Ok((Ex::bin(Op::Shl, l, Ex::int(1, n - 16)), Ex::int(2, 0))),
+                (2 | 3, false) => return Ok((sign(&h), Ex::bin(if signed { Op::ShrS } else { Op::ShrU }, h, Ex::int(1, n - 16)))),
+                (_, true) => return Ok((Ex::int(2, 0), Ex::int(2, 0))),
+                (_, false) => return Ok((sign(&h), sign(&h))),
+            };
+            if n % 8 == 0 {
+                return Ok((h, l));
+            }
+            let (x, y) = (self.temp(2, false), self.temp(2, false));
+            let zero = Box::new([0; 4].map(|_| Ex::int(2, 0)));
+            self.pre.extend([S::Set(x, h), S::Set(y, l), S::Wide(by((n % 8) as u8), x, y, zero)]);
+            return Ok((Ex::local(2, x), Ex::local(2, y)));
+        }
+        let mark = self.pre.len();
+        let n = if self.res(&b.ty).wide() { self.wide(b)?.1 } else { self.val(b)? };
+        let mut v = [h, l];
+        self.hold(mark.max(mid), &mut v);
+        let [h, l] = v;
+        let (x, y, c) = (self.temp(2, false), self.temp(2, false), self.temp(1, false));
+        let zero = Box::new([0; 4].map(|_| Ex::int(2, 0)));
+        let n = if n.w == 2 { opt::lo(n) } else { n };
+        self.pre.extend([S::Set(c, n), S::Set(x, h), S::Set(y, l), S::Loop(ir::Loop {
+            top: Some(Ex::cmp(Rel::Ne, Ex::local(1, c), Ex::int(1, 0))),
+            body: vec![S::Wide(by(1), x, y, zero)],
+            step: vec![S::Set(c, Ex::bin(Op::Add, Ex::local(1, c), Ex::int(1, -1)))],
+            bot: None, trips: 8.0, count: None,
+        })]);
+        Ok((Ex::local(2, x), Ex::local(2, y)))
+    }
+    /// Compare two 32-bit values: the high words decide unless they are equal.
+    fn wide_cmp(&mut self, op: BinOp, a: &TE, b: &TE, signed: bool) -> Res<Ex> {
+        let (ah, al) = self.wide(a)?;
+        let mid = self.pre.len();
+        let (bh, bl) = self.wide(b)?;
+        let mut x = [ah, al];
+        self.hold(mid, &mut x);
+        let [ah, al] = x;
+        let and = |a: Ex, b: Ex| Ex::new(1, K::And(Box::new(a), Box::new(b)));
+        let or = |a: Ex, b: Ex| Ex::new(1, K::Or(Box::new(a), Box::new(b)));
+        let (strict, low) = match op {
+            BinOp::Eq => return Ok(and(Ex::cmp(Rel::Eq, al, bl), Ex::cmp(Rel::Eq, ah, bh))),
+            BinOp::Ne => return Ok(or(Ex::cmp(Rel::Ne, al, bl), Ex::cmp(Rel::Ne, ah, bh))),
+            BinOp::Lt => (Rel::LtS, Rel::LtU),
+            BinOp::Le => (Rel::LtS, Rel::LeU),
+            BinOp::Gt => (Rel::GtS, Rel::GtU),
+            _ => (Rel::GtS, Rel::GeU),
+        };
+        let strict = if signed { strict } else { strict.unsigned() };
+        // Against 0 the sign says it all.
+        if signed && bh.as_int() == Some(0) && bl.as_int() == Some(0) && matches!(op, BinOp::Lt | BinOp::Ge) {
+            return Ok(Ex::cmp(if op == BinOp::Lt { Rel::LtS } else { Rel::GeS }, ah, bh));
+        }
+        let (ah, bh) = (self.simple(ah), self.simple(bh));
+        Ok(or(Ex::cmp(strict, ah.clone(), bh.clone()), and(Ex::cmp(Rel::Eq, ah, bh), Ex::cmp(low, al, bl))))
+    }
+    fn addr(&mut self, e: &TE) -> Res<Ex> {
+        Ok(match &e.k {
+            TEK::At(a) => a.clone(),
+            TEK::Local(v) => self.local_addr(*v),
+            TEK::Global(g) => Ex::new(2, K::Addr(Base::Global(*g), 0)),
+            TEK::Deref(p) => self.val(p)?,
+            TEK::Field(a, n) => {
+                let off = self.cx.layout(&self.res(&a.ty), None, e.line)?.0[*n];
+                Ex::bin(Op::Add, self.addr(a)?, Ex::int(2, off as i32))
+            }
+            TEK::Index(b, i, place) => {
+                let (base, len) = if *place {
+                    let Ty::Arr(n, _) = self.res(&b.ty) else { unreachable!() };
+                    (self.addr(b)?, n)
+                } else {
+                    (self.val(b)?, 0)
+                };
+                let signed = self.res(&i.ty).signed();
+                let scale = self.cx.size(&self.res(&e.ty), e.line)? as i32;
+                let (mark, mut b) = (self.pre.len(), [base]);
+                let idx = self.val(i)?;
+                self.hold(mark, &mut b);
+                let [base] = b;
+                Ex::new(2, K::Elem { base: Box::new(base), idx: Box::new(idx), signed, scale, len })
+            }
+            _ => return err(e.line, "this has no address"),
+        })
+    }
+    /// A struct value that is not in memory.
+    fn loose(&self, e: &TE) -> bool {
+        match &e.k {
+            TEK::Local(v) => !self.agg(&e.ty) && self.loose_var(*v) && !self.boxed.get(*v).is_some_and(|b| *b),
+            TEK::Field(b, _) => self.loose(b),
+            _ => e.fresh() && !self.agg(&e.ty),
+        }
+    }
+    /// `w` bytes at `off` of a value of one or two bytes.
+    fn cut(x: Ex, w: u8, off: u32) -> Ex {
+        match (x.w, w, off) {
+            (a, b, _) if a == b => x,
+            (_, _, 0) => opt::hi(x),
+            _ => opt::lo(x),
+        }
+    }
+    fn val(&mut self, e: &TE) -> Res<Ex> {
+        let ty = self.res(&e.ty);
+        let w = if self.agg(&ty) { 0 } else { self.cx.w(&ty) };
+        if let Ty::Slice(_) = ty {
+            return err(e.line, format!("a {} cannot be used here; take .len or an element", self.cx.show(&ty)));
+        }
+        if ty.wide() {
+            return err(e.line, "a 32-bit value cannot be used here (index, range, match, pointer step); convert it, like u16(x)");
+        }
+        Ok(match &e.k {
+            TEK::Cast(a) if self.res(&a.ty).wide() => {
+                let (_, l) = self.wide(a)?;
+                if w == 1 { opt::lo(l) } else { l }
+            }
+            TEK::Bin(op, a, b) if self.res(&a.ty).wide() && !matches!(op, BinOp::LAnd | BinOp::LOr) => {
+                let signed = self.res(&a.ty).signed();
+                self.wide_cmp(*op, a, b, signed)?
+            }
+            TEK::Int(v) => Ex::int(w, *v as i32),
+            TEK::Func(f) => Ex::new(2, K::Addr(Base::Func(*f), 0)),
+            TEK::Closure(n) => Ex::new(2, K::Addr(Base::Func(self.first + n), 0)),
+            TEK::Plain(_) | TEK::At(_) => unreachable!(),
+            TEK::Do(b, v) => {
+                b.iter().try_for_each(|s| self.low(s))?;
+                self.val(v)?
+            }
+            TEK::Half(s, at) => {
+                let (p, n) = self.wide(s)?;
+                if *at { p } else { n }
+            }
+            TEK::Slice(..) | TEK::Empty => return err(e.line, "give this to a variable or a parameter"),
+            TEK::Panic(_) => return err(e.line, "panic gives no value; it stands on its own"),
+            TEK::CallP(f, args) => {
+                let (f, v) = self.through(f, args, None)?;
+                Ex::new(w, K::Call(f, v))
+            }
+            TEK::Str(i) => Ex::new(2, K::Addr(Base::Str(*i), 0)),
+            TEK::Local(v) if w != 0 && self.loose_var(*v) => Ex::local(w, *v),
+            TEK::Field(b, n) if w != 0 && self.loose(b) => {
+                let off = self.cx.layout(&self.res(&b.ty), None, e.line)?.0[*n];
+                let x = self.val(b)?;
+                Self::cut(x, w, off)
+            }
+            TEK::Local(_) | TEK::Global(_) | TEK::Deref(_) | TEK::Index(..) | TEK::Field(..) => {
+                if w == 0 {
+                    return err(e.line, "arrays and structs are not values; take a pointer with &");
+                }
+                Ex::load(w, self.addr(e)?)
+            }
+            TEK::Addr(a) => self.addr(a)?,
+            TEK::Call(f, args) => {
+                let v = self.args(args)?;
+                Ex::new(w, K::Call(*f, v))
+            }
+            TEK::Replace(p, v) => {
+                let v = self.val(v)?;
+                let (n, old) = (self.temp(w, false), self.temp(w, matches!(ty, Ty::Ptr(_))));
+                self.pre.push(S::Set(n, v));
+                if let TEK::Local(x) = p.k
+                    && self.loose_var(x)
+                {
+                    self.pre.extend([S::Set(old, Ex::local(w, x)), S::Set(x, Ex::local(w, n))]);
+                    return Ok(Ex::local(w, old));
+                }
+                let at = self.temp(2, true);
+                let a = self.addr(p)?;
+                self.pre.extend([S::Set(at, a), S::Set(old, Ex::load(w, Ex::local(2, at))), S::Store(Ex::local(2, at), Ex::local(w, n))]);
+                Ex::local(w, old)
+            }
+            // Tag and at most one byte make a word (or just the tag).
+            TEK::Make(Some(t), args) if w != 0 => {
+                if w == 1 {
+                    return Ok(Ex::int(1, *t as i32));
+                }
+                let tag = Ex::int(2, (*t as i32) << 8);
+                match args.first() {
+                    Some(a) => Ex::bin(Op::Or, opt::zext(self.val(a)?), tag),
+                    None => tag,
+                }
+            }
+            TEK::Make(None, args) if w != 0 => {
+                if let [a] = &args[..] {
+                    return self.val(a);
+                }
+                let off = self.cx.layout(&ty, None, e.line)?.0;
+                self.word(args, &off)?.unwrap()
+            }
+            TEK::Make(..) => {
+                // Used as a value in the middle of an expression: build it aside.
+                return err(e.line, "build this value in a variable first");
+            }
+            TEK::Un(op, a) => {
+                let a = Box::new(self.val(a)?);
+                Ex::new(w, match op {
+                    UnOp::Neg => K::Neg(a),
+                    UnOp::Not => K::Com(a),
+                    UnOp::LNot => K::Not(a),
+                })
+            }
+            TEK::Cast(a) => {
+                let from = self.res(&a.ty);
+                let x = self.val(a)?;
+                match (x.w, w) {
+                    (1, 2) if from.signed() => Ex::new(2, K::Sext(Box::new(x))),
+                    (1, 2) => Ex::new(2, K::Zext(Box::new(x))),
+                    (2, 1) => Ex::new(1, K::Lo(Box::new(x))),
+                    _ => x,
+                }
+            }
+            TEK::Bin(op, a, b) => {
+                let ta = self.res(&a.ty);
+                let sg = ta.signed();
+                let x = self.val(a)?;
+                let mid = self.pre.len();
+                let y = self.val(b)?;
+                if self.pre.len() > mid && matches!(op, BinOp::LAnd | BinOp::LOr) {
+                    // The right side needs statements of its own: only when it counts.
+                    let mut more = self.pre.split_off(mid);
+                    let t = self.temp(1, false);
+                    more.push(S::Set(t, y));
+                    self.pre.push(S::Set(t, x));
+                    let c = Ex::local(1, t);
+                    self.pre.push(if *op == BinOp::LAnd { S::If(c, more, vec![]) } else { S::If(c, vec![], more) });
+                    return Ok(Ex::local(1, t));
+                }
+                let mut h = [x];
+                self.hold(mid, &mut h);
+                let [x] = h;
+                if let Ty::Ptr(t) = &ta
+                    && matches!(op, BinOp::Add | BinOp::Sub)
+                {
+                    let scale = self.cx.size(t, e.line)? as i32;
+                    let signed = self.res(&b.ty).signed();
+                    if let K::Int(v) = y.k {
+                        let v = if signed { ir::sx(v, y.w) } else { v } * scale;
+                        return Ok(Ex::bin(Op::Add, x, Ex::int(2, if *op == BinOp::Add { v } else { -v })));
+                    }
+                    let y = if y.w == 1 { Ex::new(2, if signed { K::Sext(Box::new(y)) } else { K::Zext(Box::new(y)) }) } else { y };
+                    let y = if *op == BinOp::Sub { Ex::new(2, K::Neg(Box::new(y))) } else { y };
+                    return Ok(Ex::new(2, K::Elem { base: Box::new(x), idx: Box::new(y), signed: true, scale, len: 0 }));
+                }
+                let r = |u, s| if sg { s } else { u };
+                let o = match op {
+                    BinOp::Add => Op::Add,
+                    BinOp::Sub => Op::Sub,
+                    BinOp::Mul => Op::Mul,
+                    BinOp::Div => if sg { Op::DivS } else { Op::DivU },
+                    BinOp::Rem => if sg { Op::RemS } else { Op::RemU },
+                    BinOp::And => Op::And,
+                    BinOp::Or => Op::Or,
+                    BinOp::Xor => Op::Xor,
+                    BinOp::Shl => Op::Shl,
+                    BinOp::Shr => if sg { Op::ShrS } else { Op::ShrU },
+                    BinOp::Eq => return Ok(Ex::cmp(Rel::Eq, x, y)),
+                    BinOp::Ne => return Ok(Ex::cmp(Rel::Ne, x, y)),
+                    BinOp::Lt => return Ok(Ex::cmp(r(Rel::LtU, Rel::LtS), x, y)),
+                    BinOp::Le => return Ok(Ex::cmp(r(Rel::LeU, Rel::LeS), x, y)),
+                    BinOp::Gt => return Ok(Ex::cmp(r(Rel::GtU, Rel::GtS), x, y)),
+                    BinOp::Ge => return Ok(Ex::cmp(r(Rel::GeU, Rel::GeS), x, y)),
+                    BinOp::LAnd => return Ok(Ex::new(1, K::And(Box::new(x), Box::new(y)))),
+                    BinOp::LOr => return Ok(Ex::new(1, K::Or(Box::new(x), Box::new(y)))),
+                };
+                // A shift count is a byte.
+                let y = if matches!(o, Op::Shl | Op::ShrU | Op::ShrS) && y.w == 2 { Ex::new(1, K::Lo(Box::new(y))) } else { y };
+                Ex::bin(o, x, y)
+            }
+        })
+    }
+}
+pub(crate) fn subst(t: &Ty, a: &[Ty]) -> Ty {
+    let s = |v: &Vec<Ty>| Rc::new(v.iter().map(|t| subst(t, a)).collect::<Vec<_>>());
+    match t {
+        Ty::Param(i) => a[*i].clone(),
+        Ty::Ptr(t) => Ty::Ptr(Rc::new(subst(t, a))),
+        Ty::Slice(t) => Ty::Slice(Rc::new(subst(t, a))),
+        Ty::List(n, t) => Ty::List(*n, Rc::new(subst(t, a))),
+        Ty::Arr(n, t) => Ty::Arr(*n, Rc::new(subst(t, a))),
+        Ty::Fn(f) => Ty::Fn(Rc::new(FnTy { params: f.params.iter().map(|t| subst(t, a)).collect(), lent: f.lent.clone(), ret: subst(&f.ret, a) })),
+        Ty::Struct(i, v) => Ty::Struct(*i, s(v)),
+        Ty::Enum(i, v) => Ty::Enum(*i, s(v)),
+        t => t.clone(),
+    }
+}
+fn after(first: Vec<TS>, x: TE) -> TE {
+    let (ty, line) = (x.ty.clone(), x.line);
+    if first.is_empty() { x } else { TE { k: TEK::Do(first, Box::new(x)), ty, line } }
+}
+fn contains_var(t: &Ty) -> bool {
+    match t {
+        Ty::Var(_) => true,
+        Ty::Struct(_, a) | Ty::Enum(_, a) => a.iter().any(contains_var),
+        Ty::Ptr(t) | Ty::Slice(t) | Ty::Arr(_, t) | Ty::List(_, t) => contains_var(t),
+        Ty::Fn(f) => f.params.iter().any(contains_var) || contains_var(&f.ret),
+        _ => false,
+    }
+}
+fn returns(b: &[TS]) -> bool {
+    b.iter().any(|s| match s {
+        TS::Return(_) | TS::Expr(TE { k: TEK::Panic(_), .. }) => true,
+        TS::If(_, t, e) => returns(t) && returns(e),
+        TS::Loop(b) | TS::Steps(None, _, b, _) => !breaks(b),
+        TS::Match(_, a, o, full) => a.iter().all(|x| returns(&x.1)) && (*full || returns(o)),
+        TS::MatchE(_, a, o, full) => a.iter().all(|x| returns(&x.2)) && (*full || returns(o)),
+        _ => false,
+    })
+}
+fn breaks(b: &[TS]) -> bool {
+    b.iter().any(|s| match s {
+        TS::Break => true,
+        TS::If(_, t, e) => breaks(t) || breaks(e),
+        TS::Match(_, a, o, _) => a.iter().any(|x| breaks(&x.1)) || breaks(o),
+        TS::MatchE(_, a, o, _) => a.iter().any(|x| breaks(&x.2)) || breaks(o),
+        _ => false,
+    })
+}

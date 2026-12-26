@@ -1,0 +1,57 @@
+// Memory: what stays grows up from the start, what a function needs down from the end.
+use os
+use say
+
+var pool: *u8
+pub var low: u16
+pub var high: u16
+pub var least: u16
+// Bytes that grow behind what stays: the code of the function at hand.
+pub var code: *u8
+pub var n: u16
+
+// The stack comes down to here at most: below may be variables.
+var stack: u16
+pub fn room() {
+    var here: u8 = 0
+    if ((&here) as u16) < stack { say.bad("something is nested too deep") }
+    let r = high - low - n
+    if high < low + n || r < 16 { say.bad("out of memory") }
+    if r < least { least = r }
+}
+pub fn keep(k: u16) -> *u8 {
+    let p = &pool[low]
+    if n != 0 {
+        var i = n
+        while i != 0 {
+            i -= 1
+            p[i + k] = p[i]
+        }
+    }
+    low += k
+    code = p + k
+    room()
+    return p
+}
+pub fn take(k: u16) -> *u8 {
+    if k > high { say.bad("out of memory") }
+    high -= k
+    room()
+    return &pool[high]
+}
+// Takes all from behind the variables of the stage up to `end`.
+pub fn start(end: u16) {
+    stack = end + 80
+    var from = end
+    match os.sys(31, 0, 0, 0) { Ok(n) => from = n, Err(_) => {} }
+    match os.sys(30, end, 0, 0) { Ok(_) => {}, Err(_) => say.bad("out of memory") }
+    pool = from as *u8
+    high = end - from
+    least = high
+    code = &pool[0]
+}
+// What was free when a function began, and how much it has taken. Choices go by this, and
+// not by what is left, which depends on the size of the stage.
+pub var had: u16
+pub fn used() -> u16 { return had - (high - low) }
+pub fn at(k: u16) -> *u8 { return &pool[k] }

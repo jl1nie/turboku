@@ -1,0 +1,10 @@
+fn bench_run(seed: u16) -> u16 {
+    var value = seed
+    var sum = 0
+    for i in 0..192 {
+        value += 4051
+        let divisor = (i * 37 + (seed & 255)) % 255 + 1
+        sum += value / divisor + (value % divisor) * 17
+    }
+    return sum
+}

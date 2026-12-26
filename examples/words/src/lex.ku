@@ -1,0 +1,25 @@
+// Splits a text into words, numbers and marks: the first stage of a compiler.
+pub struct Lexer { src: []u8 }
+pub enum Kind { Word, Number, Mark }
+pub struct Token { kind: Kind, text: []u8 }
+
+pub fn new(src: []u8) -> Lexer { return Lexer(src) }
+
+fn kind(c: u8) -> Kind {
+    if c >= 'a' && c <= 'z' { return Word }
+    if c >= '0' && c <= '9' { return Number }
+    return Mark
+}
+// `for t in lexer` calls this until it gives None.
+pub fn next(l: &mut Lexer) -> Option<Token> {
+    while l.src.len != 0 && l.src[0] == ' ' { l.src = l.src[1..] }
+    if l.src.len == 0 { return None }
+    let k = kind(l.src[0])
+    var n: u16 = 1
+    if k != Kind.Mark {
+        while n < l.src.len && l.src[n] != ' ' && kind(l.src[n]) == k { n += 1 }
+    }
+    let t = Token(k, l.src[..n])
+    l.src = l.src[n..]
+    return Some(t)
+}

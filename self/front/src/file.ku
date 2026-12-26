@@ -1,0 +1,59 @@
+// The file between the stages, as it is written. SPEC 22 has its form.
+use os
+use mem
+use lex
+use why
+
+var fd: u16
+var buf: [256]u8
+var k: u8
+pub var ids: u16                // numbers given to symbols
+
+pub fn byte(x: u8) {
+    buf[k] = x
+    k += 1
+    if k == 0 { send(256) }
+}
+fn send(n: u16) {
+    match os.sys(8, fd, (&buf) as u16, n) { Ok(m) => if m != n { lex.bad(why.THE_DISK_IS) }, Err(_) => lex.bad(why.CANNOT_WRITE) }
+}
+pub fn word(x: u16) {
+    byte(u8(x >> 8))
+    byte(u8(x))
+}
+pub fn num(x: u16) {
+    if x < 128 { byte(u8(x)) } else { word(x | 0x8000) }
+}
+pub fn text(p: *u8, n: u16) {
+    num(n)
+    for i in 0..n { byte(p[i]) }
+}
+pub fn start(path: *u8) {
+    match os.sys(1, path as u16, 0x501, 0x1ff) { Ok(f) => fd = f, Err(_) => lex.bad(why.CANNOT_OPEN_A) }
+    byte('K')
+    byte(1)
+    word(0)
+}
+// A text of the program; gives its number.
+pub fn string(p: *u8, n: u16) -> u16 {
+    byte('S')
+    num(ids)
+    text(p, n)
+    ids += 1
+    return ids - 1
+}
+// What was put into memory in the meantime.
+pub fn body() {
+    for i in 0..mem.n { byte(mem.code[i]) }
+    mem.n = 0
+}
+pub fn end() {
+    byte(0)
+    if k != 0 { send(u16(k)) }
+    var to: [2]u16
+    to[0] = 0
+    to[1] = 2
+    os.sys(9, fd, (&to) as u16, 0)
+    os.sys(8, fd, (&ids) as u16, 2)
+    os.sys(2, fd, 0, 0)
+}

@@ -1,0 +1,5 @@
+name = "notes"
+target = "multicomp"
+
+[deps]
+ring = "../ring"

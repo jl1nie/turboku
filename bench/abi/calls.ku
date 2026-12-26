@@ -1,0 +1,24 @@
+// The same work through a direct call, a function pointer and a closure.
+var buf: [16]u8
+var total: u16
+fn add(x: u8) { total += u16(x) }
+fn loop1() { for i in 0..16 { add(buf[i]) } }
+fn loop2(f: fn(u8)) { for i in 0..16 { f(buf[i]) } }
+fn loop3(f: &fn(u8)) { for i in 0..16 { f(buf[i]) } }
+// One call and nothing else.
+fn nop(x: u8) { }
+fn one1() { nop(1) }
+fn one2(f: fn(u8)) { f(1) }
+fn one3(f: &fn(u8)) { f(1) }
+fn t_direct() { loop1() }
+fn t_pointer() { loop2(add) }
+fn t_lent() { loop3(&add) }
+fn t_closure() { var s = 0
+ loop3(|x| { s += u16(x) })
+ total = s }
+fn t_inline() { var s = 0
+ for i in 0..16 { s += u16(buf[i]) }
+ total = s }
+fn t_one1() { one1() }
+fn t_one2() { one2(nop) }
+fn t_one3() { one3(&nop) }

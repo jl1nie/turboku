@@ -1,0 +1,60 @@
+// What there is in a tree.
+use tree
+
+pub fn has_call(e: *tree.Ex) -> bool {
+    if e.op == tree.CALL { return true }
+    if e.op == tree.INT || e.op <= tree.FRAME || e.op == tree.HELP { return false }
+    return has_call(e.a) || tree.binary(e.op) && has_call(e.b)
+}
+// An address made from a number in the source: a device may be there.
+pub fn is_io(a: *tree.Ex) -> bool {
+    if a.op == tree.INT { return true }
+    if a.op == tree.ADD { return is_io(a.a) && is_io(a.b) }
+    return (a.op == tree.ELEM || a.op == tree.ELEMS) && is_io(a.a)
+}
+pub fn has_io(e: *tree.Ex) -> bool { return find(e, true) }
+pub fn has_load(e: *tree.Ex) -> bool { return find(e, false) }
+fn find(e: *tree.Ex, io: bool) -> bool {
+    if e.op == tree.LOAD { if !io || is_io(e.a) { return true } }
+    if e.op == tree.INT || e.op <= tree.FRAME || e.op == tree.HELP { return false }
+    if e.op == tree.CALL {
+        var i = e.a
+        while i != null {
+            if find(i.a, io) { return true }
+            i = i.val as *tree.Ex
+        }
+        return false
+    }
+    return find(e.a, io) || tree.binary(e.op) && find(e.b, io)
+}
+// It can go away.
+pub fn idle(e: *tree.Ex) -> bool { return !has_call(e) && !has_io(e) }
+pub fn same(x: *tree.Ex, y: *tree.Ex) -> bool {
+    if x == y { return true }
+    if x.op != y.op || x.w != y.w || x.op == tree.LOCAL || x.op == tree.CALL || x.op == tree.HELP || x.val != y.val { return false }
+    if x.op == tree.INT { return true }
+    if x.op <= tree.FRAME { return x.a == y.a }
+    return same(x.a, y.a) && (!tree.binary(x.op) || same(x.b, y.b))
+}
+pub fn copy(e: *tree.Ex) -> *tree.Ex {
+    if e.op == tree.LOCAL { return e }
+    let n = tree.node(e.op, e.w, e.val, e.a, null)
+    if e.op == tree.INT || e.op <= tree.FRAME || e.op == tree.HELP { return n }
+    if e.op == tree.CALL {
+        n.b = e.b
+        n.a = null
+        var last: *tree.Ex = null
+        var i = e.a
+        while i != null {
+            let m = tree.node(tree.ITEM, 0, 0, copy(i.a), null)
+            if last == null { n.a = m } else { last.val = m as u16 }
+            last = m
+            i = i.val as *tree.Ex
+        }
+        return n
+    }
+    n.a = copy(e.a)
+    if tree.binary(e.op) { n.b = copy(e.b) }
+    if e.op == tree.ELEM || e.op == tree.ELEMS { n.len = e.len }
+    return n
+}

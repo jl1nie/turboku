@@ -1,0 +1,5 @@
+name = "ku5"
+target = "fuzix"
+
+[deps]
+common = "../common"

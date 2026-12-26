@@ -1,0 +1,30 @@
+var mdst: [40]u8
+var msrc: [40]u8
+
+fn buf_copy(dst: *u8, src: *u8, n: u8) {
+    var d = dst
+    var s = src
+    var k = n
+    while k != 0 {
+        d.* = s.*
+        d += 1
+        s += 1
+        k -= 1
+    }
+}
+fn buf_set(dst: *u8, v: u8, n: u8) {
+    var d = dst
+    var k = n
+    while k != 0 {
+        d.* = v
+        d += 1
+        k -= 1
+    }
+}
+fn init() {
+    for i in 0..40 { msrc[i] = u8(i * 3) }
+}
+fn run() {
+    buf_copy(&mdst, &msrc, 40)
+    buf_set(&mdst, 0xAA, 40)
+}

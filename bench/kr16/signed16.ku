@@ -1,0 +1,14 @@
+fn bench_run(seed: u16) -> u16 {
+    var value = i16(seed & 2047) - 1024
+    var sum = 0
+    for i in 0..128 {
+        let delta = (i * 37) % 101 - 50
+        if value < 0 {
+            value = value + 97 + delta
+        } else {
+            value = value - 89 - delta
+        }
+        sum += u16(value)
+    }
+    return sum
+}

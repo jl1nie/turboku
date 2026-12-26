@@ -1,0 +1,18 @@
+const N = 16
+var keys: [N]i8
+
+fn isort() {
+    for i in 1..N {
+        let k = keys[i]
+        var j = u8(i)
+        while j > 0 && keys[j - 1] > k {
+            keys[j] = keys[j - 1]
+            j -= 1
+        }
+        keys[j] = k
+    }
+}
+fn init() {
+    for i in 0..N { keys[i] = i8(N - i) }
+}
+fn run() { isort() }

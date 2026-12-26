@@ -1,0 +1,28 @@
+fn bench_run(seed: u16) -> u16 {
+    var src: [64]u16
+    var dst: [64]u16
+    var state = seed
+    for i in 0..64 {
+        state = state * 109 + 89
+        src[i] = state
+    }
+    var p = &src[0]
+    var q = &dst[0]
+    for i in 0..64 {
+        q.* = p.*
+        q += 1
+        p += 1
+    }
+    p = &dst[1]
+    q = &dst[0]
+    for i in 0..63 {
+        q.* = p.*
+        q += 1
+        p += 1
+    }
+    var sum = 0
+    for i in 0..64 {
+        sum += dst[i] ^ (i * 257)
+    }
+    return sum
+}

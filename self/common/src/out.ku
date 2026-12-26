@@ -1,0 +1,154 @@
+// Code of one function until its jumps have their sizes, and the files it goes to.
+use mem
+use say
+use obj
+
+pub struct Label { at: u16, used: bool }
+// Places in the code, in order.
+struct Mark { next: *Mark, at: u16, what: u16, kind: u8 }
+struct Marks { head: *Mark, last: *Mark }
+var jumps: Marks                // what: to which Label, kind: 0 short, 1 long, 2 gone
+// Two bytes that become an address: of a symbol, or behind those of a part.
+var refs: Marks
+
+fn mark(l: &mut Marks, size: u16) -> *Mark {
+    let m = mem.take(size) as *Mark
+    m.next = null
+    m.at = mem.n
+    if l.head == null { l.head = m } else { l.last.next = m }
+    l.last = m
+    return m
+}
+pub fn byte(x: u8) {
+    mem.code[mem.n] = x
+    mem.n += 1
+    if mem.n & 15 == 0 { mem.room() }
+}
+pub fn word(x: u16) {
+    byte(u8(x >> 8))
+    byte(u8(x))
+}
+pub fn to_sym(s: u16, more: u16) {
+    let m = mark(&refs, 7)
+    m.what = s
+    m.kind = 0
+    word(more)
+}
+// The address of a place in this function.
+pub fn to_label(l: *Label) {
+    let m = mark(&refs, 7)
+    m.what = l as u16
+    m.kind = 1
+    word(0)
+}
+pub fn to_part(p: u8) {
+    to_sym(obj.symbols + u16(p), 0)
+}
+pub fn fresh() -> *Label {
+    let l = mem.take(sizeof(Label)) as *Label
+    l.used = false
+    return l
+}
+pub fn label(l: *Label) { l.at = mem.n }
+pub fn branch(op: u8, l: *Label) {
+    let j = mark(&jumps, 7)
+    j.kind = 0
+    j.what = l as u16
+    l.used = true
+    byte(op)
+    byte(0)
+}
+// Where a place is once the jumps before it have their sizes.
+fn moved(at: u16) -> u16 {
+    var d: u16 = 0
+    var j = jumps.head
+    while j != null && j.at < at {
+        d += grown(j)
+        j = j.next
+    }
+    return at + d
+}
+fn grown(j: *Mark) -> u16 {
+    if j.kind == 0 { return 0 }
+    if j.kind == 2 { return 0xfffe }
+    if mem.code[j.at] == 0x20 { return 1 }
+    return 2
+}
+
+// Complete: sizes the jumps and writes it.
+pub fn finish(sym: u16) {
+    let at = obj.here
+    let code = mem.code
+    let n = mem.n
+    obj.record('A', sym, at)
+    var change = true
+    while change {
+        change = false
+        // `d` is how far the jump at hand has moved.
+        var d: u16 = 0
+        var j = jumps.head
+        while j != null {
+            if j.kind == 0 {
+                let to = (j.what as *Label).at
+                if code[j.at] == 0x20 && to == j.at + 2 {
+                    j.kind = 2
+                    change = true
+                } else {
+                    let far = (moved(to) - (j.at + d + 2)) as i16
+                    if far < -128 || far > 127 {
+                        j.kind = 1
+                        change = true
+                    }
+                }
+            }
+            d += grown(j)
+            j = j.next
+        }
+    }
+    var r = refs.head
+    while r != null {
+        if r.kind != 0 {
+            let to = moved((r.what as *Label).at)
+            code[r.at] = u8(to >> 8)
+            code[r.at + 1] = u8(to)
+            r.what = sym
+        }
+        obj.word_to(obj.REFS, obj.here + moved(r.at))
+        obj.word_to(obj.REFS, r.what)
+        r = r.next
+    }
+    var i: u16 = 0
+    var j = jumps.head
+    while i < n {
+        if j != null && j.at == i {
+            let op = code[i]
+            let to = at + moved((j.what as *Label).at)
+            if j.kind == 0 {
+                obj.send(obj.CODE, op)
+                obj.send(obj.CODE, u8(to - (obj.here + 2)))
+                obj.here += 2
+            } else if j.kind == 1 {
+                if op == 0x20 {
+                    obj.send(obj.CODE, 0x16)
+                    obj.here += 3
+                } else {
+                    obj.send(obj.CODE, 0x10)
+                    obj.send(obj.CODE, op)
+                    obj.here += 4
+                }
+                let far = to - obj.here
+                obj.send(obj.CODE, u8(far >> 8))
+                obj.send(obj.CODE, u8(far))
+            }
+            i += 2
+            j = j.next
+        } else {
+            obj.send(obj.CODE, code[i])
+            obj.here += 1
+            i += 1
+        }
+    }
+    mem.n = 0
+    jumps = Marks(null, null)
+    refs = Marks(null, null)
+}

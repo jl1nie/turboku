@@ -1,0 +1,3 @@
+# A small library: a folder that other projects name in [deps].
+name = "ring"
+target = "multicomp"

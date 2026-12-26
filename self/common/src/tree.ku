@@ -1,0 +1,129 @@
+// The program between the stages, in memory. SPEC 22 has the form of the file.
+use mem
+
+// A value of one byte (w: 1) or two. Nodes are cut behind what they use.
+pub struct Ex { op: u8, w: u8, val: u16, a: *Ex, b: *Ex, len: u16 }
+pub const INT: u8 = 1           // val
+pub const LOCAL: u8 = 2         // the variable itself is the node of all its uses
+pub const ADDR: u8 = 3          // a: number of a symbol, val: offset
+pub const FRAME: u8 = 5         // a: variable, val: offset
+pub const LOAD: u8 = 6          // from the address a + val
+pub const NEG: u8 = 7
+pub const COM: u8 = 8
+pub const ZEXT: u8 = 9
+pub const SEXT: u8 = 10
+pub const LO: u8 = 11
+pub const HI: u8 = 12
+pub const NOT: u8 = 13
+pub const ELEM: u8 = 14         // a: base, b: index, val: bytes of an element, len: how many or 0
+pub const CALL: u8 = 15         // a: ITEMs, b: number of the symbol, val: see below
+pub const ADD: u8 = 16
+pub const SUB: u8 = 17
+pub const MUL: u8 = 18
+pub const DIVU: u8 = 19
+pub const DIVS: u8 = 20
+pub const REMU: u8 = 21
+pub const REMS: u8 = 22
+pub const AND: u8 = 23
+pub const OR: u8 = 24
+pub const XOR: u8 = 25
+pub const SHL: u8 = 26
+pub const SHRU: u8 = 27
+pub const SHRS: u8 = 28
+pub const EQ: u8 = 32           // then NE, and below, not below, not above, above:
+pub const NE: u8 = 33           // unsigned, then signed. An odd one is the contrary of the
+pub const LTU: u8 = 34          // even one before it.
+pub const GTU: u8 = 37
+pub const LTS: u8 = 38
+pub const GTS: u8 = 41
+pub const LAND: u8 = 42
+pub const LOR: u8 = 43
+pub const HELP: u8 = 44         // a routine: a: its name, val: length
+pub const ELEMS: u8 = 45        // ELEM with a signed index
+pub const ITEM: u8 = 46         // of a list; a: value, val: the next one
+// In val of a call: which value goes in X (from 1), and
+pub const RETX: u16 = 32        // the result is in X
+pub const ENV: u16 = 64         // the last value is the place of outer variables
+pub const VIA: u16 = 128        // the target is the last value, or the one before it
+
+pub struct Var {
+    op: u8
+    w: u8
+    val: u16
+    me: *Var
+    next: *Var
+    flags: u8
+    reg: u8
+    size: u16
+    off: u16
+    uses: u16
+    // Where it is needed, in numbers of statements.
+    first: u16
+    last: u16
+    home: *Span
+    until: *Span
+    lo: u16
+    hi: u16
+}
+pub const PTR: u8 = 4           // flags, as in the file
+pub const TAKEN: u8 = 8         // its address is known elsewhere
+pub const BLOCK: u8 = 16        // an array or a struct
+pub const RANGE: u8 = 32        // from lo to hi in a loop
+pub const NAMED: u8 = 64
+pub const BYTES: u8 = 128       // its bytes are used one by one: no register
+// A loop: the numbers of its first and last statement.
+pub struct Span { up: *Span, first: u16, last: u16, depth: u8, body: *u8 }
+
+pub struct St { op: u8, k: u8, next: *St, a: *Ex, b: *Ex, c: *Ex, d: *Ex, count: *Var, n: u16 }
+pub const SET: u8 = 1           // variable a, value b
+pub const STORE: u8 = 2         // into the LOAD a, value b
+pub const EXPR: u8 = 3          // a
+pub const IF: u8 = 4            // a, then b, else c
+pub const LOOP: u8 = 5          // a: before each turn (the first, if there is a d), b: body, c: step, d: after each turn; k: turns
+pub const SWITCH: u8 = 6        // a, b: ARMs, c: else; k: 1 when that never happens
+pub const BREAK: u8 = 7
+pub const CONTINUE: u8 = 8
+pub const RET: u8 = 10          // a or null
+pub const CALLE: u8 = 11        // byte or low word to a, word to b, CALL c
+pub const RETE: u8 = 12         // a, b or null
+pub const WIDE: u8 = 14         // k: WADD.., n: how far; high word a, low word b, c: ITEMs
+pub const ARM: u8 = 15          // a: ITEMs, b: statements
+pub const WADD: u8 = 0
+pub const WSUB: u8 = 1
+pub const WSHL: u8 = 2
+pub const WSHRU: u8 = 3
+pub const WSHRS: u8 = 4
+
+pub fn node(op: u8, w: u8, val: u16, a: *Ex, b: *Ex) -> *Ex {
+    var size: u16 = 6
+    if op == INT { size = 4 } else if op >= ELEM && op < HELP || op == ELEMS {
+        size = 8
+        if op == ELEM || op == ELEMS { size = 10 }
+    }
+    let n = mem.take(size) as *Ex
+    n.op = op
+    n.w = w
+    n.val = val
+    if size != 4 { n.a = a }
+    if size >= 8 { n.b = b }
+    return n
+}
+pub fn int(w: u8, v: u16) -> *Ex { return node(INT, w, v, null, null) }
+pub fn binary(op: u8) -> bool { return op >= ELEM && op <= LOR && op != CALL || op == ELEMS }
+pub fn statement(op: u8) -> *St {
+    var size: u16 = 10
+    if op == LOOP || op == WIDE { size = 16 }
+    let s = mem.take(size) as *St
+    s.op = op
+    s.k = 0
+    s.next = null
+    s.a = null
+    s.b = null
+    s.c = null
+    if size == 16 {
+        s.d = null
+        s.count = null
+        s.n = 0
+    }
+    return s
+}

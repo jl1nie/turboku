@@ -1,0 +1,32 @@
+// The same sum over an array in place, a slice that is passed, a list, and an iterator.
+struct Count { at: u16, end: u16 }
+fn next(c: &mut Count) -> Option<u16> {
+    if c.at == c.end { return None }
+    c.at += 1
+    return Some(c.at)
+}
+var buf: [16]u8
+var l: [..16]u8 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+var s: [..16]u8
+var total: u16
+fn sum(s: []u8) -> u16 {
+    var n: u16 = 0
+    for x in s { n += u16(x) }
+    return n
+}
+fn t_array() { var n: u16 = 0
+ for x in buf { n += u16(x) }
+ total = n }
+fn t_slice() { total = sum(&buf) }
+fn t_list() { total = sum(&l) }
+fn t_iter() { var n: u16 = 0
+ for i in Count(0, 16) { n += i }
+ total = n }
+fn t_count() { var n: u16 = 0
+ var i: u16 = 0
+ while i != 16 { i += 1
+ n += i }
+ total = n }
+fn t_pushpop() { s.push(5)
+ match s.pop() { Some(x) => total = u16(x), None => total = 0 } }
+fn t_min() { total = min(total, 300) }

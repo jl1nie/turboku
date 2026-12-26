@@ -1,0 +1,29 @@
+// Copies whose place is found by a call, or by what the copy changes.
+use con
+struct St { a: u8, b: u16, c: i16, d: i8 }
+var st: [16]St
+var k: u8
+fn bump() -> u16 { k += 1
+ return u16(k) }
+fn p(s: &St) { con.putn(u16(s.a))
+ con.putc(' ')
+ con.putn(s.b)
+ con.putc(' ') }
+fn main() {
+    for i in 0..16 { st[i] = St(u8(i), u16(i) * 3, 4, 5) }
+    st[st[0].a & 15] = st[5]
+    p(&st[0])
+    p(&st[5])
+    st[3] = st[st[3].a & 15]
+    p(&st[3])
+    k = 2
+    st[st[2].a & 15] = St(9, 10, 11, 12)
+    p(&st[2])
+    p(&st[9])
+    k = 7
+    st[k] = St(1, bump(), 1, 1)
+    p(&st[7])
+    p(&st[8])
+    st[1] = st[bump() & 15]
+    con.putn(u16(k))
+}

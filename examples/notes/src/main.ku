@@ -1,0 +1,30 @@
+use con
+use file
+use ring
+
+var keys: ring.Ring
+
+fn save(f: &mut file.File) -> u16 {
+    loop {
+        match ring.take(&keys) {
+            Some(c) => file.write(&f, c)
+            None => return file.length(&f)
+        }
+    }
+}
+fn main() {
+    for i in 0..5 { ring.put(&keys, 'a' + i) }
+    match file.open() {
+        Ok(f) => {
+            con.putn(save(&f))
+            con.puts(" bytes, ")
+            con.putn(u16(file.free()))
+            con.puts(" slots free\n")
+            file.close(f)
+        }
+        Err(e) => match e {
+            Full => con.puts("no slot\n")
+            Closed => con.puts("closed\n")
+        }
+    }
+}

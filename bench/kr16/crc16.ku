@@ -1,0 +1,14 @@
+fn bench_run(seed: u16) -> u16 {
+    var crc = seed
+    for byte in 0..256 {
+        crc ^= byte << 8
+        for bit in 0..8 {
+            if crc & 0x8000 != 0 {
+                crc = (crc << 1) ^ 0x1021
+            } else {
+                crc <<= 1
+            }
+        }
+    }
+    return crc
+}

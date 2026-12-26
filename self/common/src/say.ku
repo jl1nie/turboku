@@ -1,0 +1,16 @@
+// Mistakes that have no place in a source file.
+use con
+use os
+
+pub var where: *u8              // the function at hand, or null
+pub var wlen: u8
+
+pub fn bad(t: *u8) {
+    con.puts(t)
+    if where != null {
+        con.puts(" in ")
+        con.write(where[0..u16(wlen)])
+    }
+    con.putc('\n')
+    os.exit(1)
+}

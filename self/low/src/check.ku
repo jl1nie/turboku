@@ -1,0 +1,272 @@
+// Values with one owner: goes over what `moves` of the stage before wrote about a function.
+// Two bits a variable: the value may be gone, so using it is a mistake, and it may still be
+// there, so losing it is one.
+use con
+use os
+use mem
+use load
+use event
+
+const MOST: u16 = 80
+const GONE: u8 = 1
+const HELD: u8 = 2
+var many: u16                   // variables + 1
+var names: **u8
+var sizes: *u8
+var file: *u8
+var file_size: u16
+var line: u16
+var at: *u16                    // where each was given away, 0 while it had no value yet
+// What holds now, by variable. At 0: whether nothing gets here.
+var now: *u8
+var live: *u8                   // those that are there, and how many
+var lives: u16
+// Of the loop at hand: what holds where it is left and where a turn ends early; the first
+// variable inside, and the first one inside of the closure.
+var exits: *u8
+var back: *u8
+var inner: u16
+var outer: u16
+var calls: *u8                  // where the closure ends early, or null
+
+fn head() {
+    con.write(file[0..file_size])
+    con.puts(".ku:")
+    con.putn(line)
+    con.puts(": ")
+}
+fn bad(v: u16, t: *u8) {
+    head()
+    con.putc('\'')
+    con.write(names[v][0..u16(sizes[v])])
+    con.puts("' ")
+    con.puts(t)
+}
+fn end() {
+    con.putc('\n')
+    os.exit(1)
+}
+fn fresh() -> *u8 {
+    let p = mem.take(many)
+    for i in 0..many { p[i] = 0 }
+    p[0] = 1
+    return p
+}
+fn copy(s: *u8) -> *u8 {
+    let p = mem.take(many)
+    for i in 0..many { p[i] = s[i] }
+    return p
+}
+// What holds when both ways lead here.
+fn join(a: *u8, b: *u8) {
+    if b[0] != 0 { return }
+    if a[0] != 0 { for i in 0..many { a[i] = b[i] } } else { for i in 0..many { a[i] |= b[i] } }
+}
+fn same(a: *u8, b: *u8) -> bool {
+    for i in 0..many { if a[i] != b[i] { return false } }
+    return true
+}
+fn keeps(from: u16, t: *u8) {
+    if now[0] != 0 { return }
+    for i in from..lives {
+        if now[live[i]] & HELD != 0 {
+            bad(u16(live[i]), "may still hold a value with an owner ")
+            con.puts(t)
+            end()
+        }
+    }
+}
+fn begins(v: u16) {
+    live[lives] = u8(v)
+    lives += 1
+}
+fn used(v: u16) {
+    if now[v] & GONE == 0 || now[0] != 0 { return }
+    if at[v] == 0 { bad(v, "may have no value yet") } else {
+        bad(v, "was given away on line ")
+        con.putn(at[v])
+    }
+    end()
+}
+// The uses of one statement: a variable that is given away may not be there twice.
+var seen: [32]u8
+var taken: [32]u8
+var uses: u16
+fn use_(v: u16, how: u8) {
+    used(v)
+    for i in 0..uses {
+        if u16(seen[i]) == v && (how != event.LOOK || taken[i] != event.LOOK) {
+            bad(v, "is given away and used in the same expression")
+            end()
+        }
+    }
+    if uses == 32 { return }
+    seen[uses] = u8(v)
+    taken[uses] = how
+    uses += 1
+}
+fn happens() {
+    for i in 0..uses {
+        let v = u16(seen[i])
+        if taken[i] != event.LOOK {
+            at[v] = line
+            if taken[i] == event.TAKE { now[v] = GONE } else { now[v] |= GONE }
+        }
+    }
+    uses = 0
+}
+// Turns of a loop, or calls of a closure while it is lent.
+fn turns(cond: bool, zero: bool) {
+    let start = copy(now)
+    let from = load.here()
+    let there = lives
+    let e = exits
+    let b = back
+    let i = inner
+    let o = outer
+    let c = calls
+    var again = true
+    let first = copy(now)
+    loop {
+        now = copy(first)
+        load.go(from)
+        if cond { list() }
+        var out = fresh()
+        if zero { out = copy(now) }
+        exits = fresh()
+        back = fresh()
+        inner = there
+        if !cond {
+            outer = there
+            calls = back
+        }
+        list()
+        join(back, now)
+        for j in 0..there {
+            let v = u16(live[j])
+            if back[0] == 0 && back[v] & GONE != 0 && start[v] & GONE == 0 {
+                line = at[v]
+                if cond { bad(v, "is given away inside the loop, so the next turn would not have it") } else { bad(v, "is given away inside a closure, which may be called again") }
+                end()
+            }
+        }
+        now = out
+        if zero { join(now, back) }
+        join(now, exits)
+        // What a turn leaves behind can be lost by the next.
+        join(first, back)
+        if !again || same(first, start) { break }
+        again = false
+    }
+    exits = e
+    back = b
+    inner = i
+    outer = o
+    calls = c
+    lives = there
+}
+fn list() {
+    loop {
+        let k = load.byte()
+        if k == 0 { return }
+        if k <= event.OVER {
+            let v = load.num()
+            match k {
+                event.LOOK | event.TAKE | event.MAYBE => use_(v, k)
+                event.HOLDS => {
+                    if now[v] & HELD != 0 && now[0] == 0 {
+                        bad(v, "may still hold a value with an owner, which is lost here")
+                        end()
+                    }
+                    now[v] = HELD
+                }
+                event.EMPTY => now[v] = 0
+                event.BEGINS => {
+                    begins(v)
+                    now[v] = GONE
+                    at[v] = 0
+                }
+                _ => {
+                    lives -= 1
+                    // The last ones first.
+                    if now[v] & HELD != 0 && now[0] == 0 {
+                        bad(v, "may still hold a value with an owner at the end of its block")
+                        end()
+                    }
+                }
+            }
+            continue
+        }
+        match k {
+            event.NOW => happens()
+            event.LINE => line = load.word()
+            event.IF => {
+                let other = copy(now)
+                list()
+                let one = now
+                now = other
+                list()
+                join(now, one)
+            }
+            event.LOOP => {
+                let zero = load.byte() != 0
+                turns(true, zero)
+            }
+            event.CLOSURE => turns(false, true)
+            event.MATCH => {
+                let start = now
+                let all = fresh()
+                while load.byte() != 0 {
+                    now = copy(start)
+                    list()
+                    join(all, now)
+                }
+                now = all
+            }
+            event.BREAK | event.CONTINUE => {
+                keeps(inner, "when a turn of the loop ends early")
+                if k == event.BREAK { join(exits, now) } else { join(back, now) }
+                now[0] = 1
+            }
+            event.RETURN => {
+                keeps(outer, "at a return")
+                if calls != null { join(calls, now) }
+                now[0] = 1
+            }
+            _ => now[0] = 1
+        }
+    }
+}
+pub fn function() {
+    file = load.text()
+    file_size = u16(load.size)
+    names = mem.take(MOST * 2) as **u8
+    sizes = mem.take(MOST)
+    many = 1
+    loop {
+        let t = load.text()
+        if load.size == 0 { break }
+        if many == MOST {
+            head()
+            con.puts("too many variables with owners in one function")
+            end()
+        }
+        names[many] = t
+        sizes[many] = u8(load.size)
+        many += 1
+    }
+    at = mem.take(many * 2) as *u16
+    live = mem.take(many)
+    for i in 0..many { at[i] = 0 }
+    lives = 0
+    uses = 0
+    inner = 0
+    outer = 0
+    calls = null
+    line = 0
+    now = fresh()
+    now[0] = 0
+    exits = now
+    back = now
+    list()
+}

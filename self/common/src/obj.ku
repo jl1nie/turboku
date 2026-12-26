@@ -1,0 +1,116 @@
+// The code of a program whose addresses are still open, in files for the last stage.
+use os
+use say
+
+// OUT.t has the code, OUT.r where addresses are in it and of what, OUT.s what the symbols are.
+// The last stage makes the program from these.
+pub const CODE: u8 = 0
+pub const REFS: u8 = 1
+pub const SYMS: u8 = 2
+struct File { fd: u16, n: u8, buf: [128]u8 }
+var files: [3]File
+pub fn send(k: u8, x: u8) {
+    let f = &files[k]
+    f.buf[f.n] = x
+    f.n += 1
+    if f.n == 128 { flush(k) }
+}
+pub fn word_to(k: u8, x: u16) {
+    send(k, u8(x >> 8))
+    send(k, u8(x))
+}
+fn flush(k: u8) {
+    let f = &files[k]
+    let n = u16(f.n)
+    f.n = 0
+    if n != 0 {
+        match os.sys(8, f.fd, (&f.buf) as u16, n) { Ok(m) => if m != n { say.bad("the disk is full") }, Err(_) => say.bad("cannot write") }
+    }
+}
+pub var here: u16               // where the next byte is, from the first function on
+pub var symbols: u16
+pub fn start(name: *u8, n: u16) {
+    symbols = n
+    here = 0
+    var path: [84]u8
+    var i: u8 = 0
+    while name[i] != 0 && i < 80 {
+        path[i] = name[i]
+        i += 1
+    }
+    path[i] = '.'
+    path[i + 2] = 0
+    for k in 0..3 {
+        path[i + 1] = "trs"[k]
+        files[k].n = 0
+        match os.sys(1, (&path) as u16, 0x501, 0x1ff) { Ok(f) => files[k].fd = f, Err(_) => say.bad("cannot open a file for the output") }
+    }
+    record('C', n, 0)
+}
+pub fn record(k: u8, a: u16, b: u16) {
+    send(SYMS, k)
+    word_to(SYMS, a)
+    word_to(SYMS, b)
+}
+// `gives`: main has a result.
+pub fn end(main: u16, gives: bool) {
+    record('M', main, u16(gives))
+    record('E', here, 0)
+    send(SYMS, 0)
+    for k in 0..3 {
+        flush(k)
+        os.sys(2, files[k].fd, 0, 0)
+    }
+}
+// A variable without a value.
+pub fn space(sym: u16, size: u16) { record('G', sym, size) }
+
+// Routines written in assembly get a number when they are mentioned first.
+var names: [200]u8              // the length, then the name, and so on
+var end_of: u8
+pub fn find(s: *u8, n: u8) -> u8 {
+    var p: u8 = 0
+    var k: u8 = 0
+    while p != end_of {
+        if names[p] == n {
+            var i: u8 = 0
+            while i < n && names[p + 1 + i] == s[i] { i += 1 }
+            if i == n { return k }
+        }
+        p += names[p] + 1
+        k += 1
+    }
+    if u16(p) + u16(n) >= 199 { say.bad("too many routines") }
+    record('N', u16(n), 0)
+    names[p] = n
+    for i in 0..n {
+        names[p + 1 + i] = s[i]
+        send(SYMS, s[i])
+    }
+    end_of = p + n + 1
+    return k
+}
+// A function that is written in assembly.
+pub fn part_is(sym: u16, name: *u8, n: u16) {
+    record('X', sym, n)
+    for i in 0..n { send(SYMS, name[i]) }
+}
+
+// ---- code that is written at once ----
+pub var dry: bool               // only counted
+pub fn begin(sym: u16) { record('A', sym, here) }
+pub fn byte(x: u8) {
+    here += 1
+    if !dry { send(CODE, x) }
+}
+pub fn word(x: u16) {
+    byte(u8(x >> 8))
+    byte(u8(x))
+}
+pub fn to_sym(s: u16, more: u16) {
+    if !dry {
+        word_to(REFS, here)
+        word_to(REFS, s)
+    }
+    word(more)
+}

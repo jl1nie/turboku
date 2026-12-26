@@ -1,0 +1,41 @@
+// Stands in for files of an operating system: four slots in memory.
+const SLOTS = 4
+var used: [SLOTS]bool
+var size: [SLOTS]u16
+
+pub enum Fault { Full, Closed }
+
+// Only this file can make, look into or take apart a File.
+pub own struct File { slot: u8 }
+
+pub fn open() -> Result<File, Fault> {
+    for i in 0..SLOTS {
+        if !used[i] {
+            used[i] = true
+            size[i] = 0
+            return Ok(File(i))
+        }
+    }
+    return Err(Full)
+}
+pub fn write(f: &mut File, c: u8) { size[f.slot] += 1 }
+pub fn length(f: &File) -> u16 { return size[f.slot] }
+pub fn close(f: File) {
+    let File(slot) = f
+    used[slot] = false
+}
+pub fn free() -> u8 {
+    var n: u8 = 0
+    for u in used { if !u { n += 1 } }
+    return n
+}
+fn test_slots() -> bool {
+    match open() {
+        Ok(f) => {
+            let left = free()
+            close(f)
+            return left == 3 && free() == 4
+        }
+        Err(_) => return false
+    }
+}

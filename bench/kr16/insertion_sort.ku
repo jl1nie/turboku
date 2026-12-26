@@ -1,0 +1,22 @@
+fn bench_run(seed: u16) -> u16 {
+    var data: [64]u16
+    var state = seed
+    for i in 0..64 {
+        state = state * 109 + 89
+        data[i] = state >> 8
+    }
+    for i in 1..64 {
+        let value = data[i]
+        var j = i
+        while j > 0 && data[j - 1] > value {
+            data[j] = data[j - 1]
+            j -= 1
+        }
+        data[j] = value
+    }
+    var checksum = 0
+    for i in 0..64 {
+        checksum = checksum * 3 + data[i]
+    }
+    return checksum
+}

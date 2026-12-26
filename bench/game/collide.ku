@@ -1,0 +1,29 @@
+const NS = 12
+var sx: [NS]i8
+var sy: [NS]i8
+var sw: [NS]i8
+var sh: [NS]i8
+var csink: u8
+
+fn collide_count() -> u8 {
+    var n = 0
+    for i in 0..NS {
+        for j in i + 1..NS {
+            var dx = sx[i] - sx[j]
+            var dy = sy[i] - sy[j]
+            if dx < 0 { dx = -dx }
+            if dy < 0 { dy = -dy }
+            if dx < sw[i] + sw[j] && dy < sh[i] + sh[j] { n += 1 }
+        }
+    }
+    return n
+}
+fn init() {
+    for i in 0..NS {
+        sx[i] = i8(i * 7 - 40)
+        sy[i] = i8(i * 5 - 30)
+        sw[i] = 4
+        sh[i] = 4
+    }
+}
+fn run() { csink = collide_count() }

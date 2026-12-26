@@ -1,0 +1,13 @@
+fn gcdcalc(a: u16, b: u16) -> u16 {
+    if b == 0 { return a }
+    return gcdcalc(b, a % b)
+}
+fn bench_run(seed: u16) -> u16 {
+    var sum = 0
+    for i in 0..64 {
+        let a = seed + i * 257
+        let b = i * 37 + 1
+        sum += gcdcalc(a, b)
+    }
+    return sum
+}

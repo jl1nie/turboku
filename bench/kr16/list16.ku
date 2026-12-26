@@ -1,0 +1,18 @@
+struct Node {
+    value: u16
+    next: *Node
+}
+fn bench_run(seed: u16) -> u16 {
+    var nodes: [32]Node
+    for i in 0..32 {
+        nodes[i].value = seed + i * 4051
+        nodes[i].next = &nodes[(i + 17) & 31]
+    }
+    var p = &nodes[seed & 31]
+    var sum = 0
+    for i in 0..64 {
+        sum = (sum * 3) ^ p.value
+        p = p.next
+    }
+    return sum
+}

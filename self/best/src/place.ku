@@ -1,0 +1,126 @@
+// Which variables live in U and Y: some choices are tried, the best one is written.
+use mem
+use tree
+use load
+use ins
+use gen
+use peep
+
+const WORTH: u8 = 5
+struct Choice { v: *tree.Var, high: u16, low: u16 }
+var body: *tree.St
+var have: bool
+var high: u16
+var low: u16
+var best_u: *tree.Var
+var best_y: *tree.Var
+var fixed: *tree.Var            // comes in Y and stays there
+
+fn fits(v: *tree.Var) -> bool { return v.reg == 0 && v.w == 2 && v.uses > 0 && v.flags & (tree.TAKEN | tree.BLOCK | tree.BYTES) == 0 }
+fn none() {
+    var v = load.vars
+    while v != null {
+        v.reg = 0
+        v = v.next
+    }
+}
+// `v` in the register, and all others that go with it.
+fn give(v: *tree.Var, r: u8) {
+    if v == null { return }
+    v.reg = r
+    loop {
+        var best: *tree.Var = null
+        var o = load.vars
+        while o != null {
+            if fits(o) && (best == null || worth(o) > worth(best)) && free(o, r) { best = o }
+            o = o.next
+        }
+        if best == null { return }
+        best.reg = r
+    }
+}
+fn free(v: *tree.Var, r: u8) -> bool {
+    var o = load.vars
+    while o != null {
+        if o.reg == r && !peep.apart(o, v) { return false }
+        o = o.next
+    }
+    return true
+}
+fn worth(v: *tree.Var) -> u16 {
+    if v.flags & tree.PTR != 0 && v.uses < 30000 { return v.uses * 2 }
+    return v.uses
+}
+fn build(u: *tree.Var, y: *tree.Var) {
+    none()
+    if fixed != null { fixed.reg = ins.Y }
+    // The second one must not go with the first.
+    if y != null { y.reg = ins.Y }
+    give(u, ins.U)
+    give(y, ins.Y)
+    gen.build(body)
+    peep.tidy()
+}
+fn attempt(u: *tree.Var, y: *tree.Var) {
+    let m = mem.high
+    build(u, y)
+    mem.high = m
+    if !have || peep.high < high || peep.high == high && peep.low < low {
+        have = true
+        high = peep.high
+        low = peep.low
+        best_u = u
+        best_y = y
+    }
+}
+pub fn function(sym: u16, b: *tree.St) {
+    body = b
+    have = false
+    fixed = null
+    // With outer variables Y is not free.
+    let taken = load.ret & 16 != 0 || load.makes_env
+    if load.ret & 16 != 0 && !load.makes_env {
+        var p = load.params
+        while p.val != 0 { p = p.val as *tree.Ex }
+        fixed = p.a as *tree.Var
+    }
+    none()
+    var c: [WORTH]Choice
+    var n: u8 = 0
+    while n < WORTH {
+        var best: *tree.Var = null
+        var v = load.vars
+        while v != null {
+            if fits(v) && v != fixed && (best == null || worth(v) > worth(best)) { best = v }
+            v = v.next
+        }
+        if best == null { break }
+        c[n].v = best
+        best.reg = 1
+        n += 1
+    }
+    attempt(null, null)
+    for i in 0..n {
+        attempt(c[i].v, null)
+        c[i].high = peep.high
+        c[i].low = peep.low
+    }
+    if !taken && n > 1 {
+        // The best ones first.
+        for i in 1..n {
+            var j = i
+            let k = c[i]
+            while j != 0 && (k.high < c[j - 1].high || k.high == c[j - 1].high && k.low < c[j - 1].low) {
+                c[j] = c[j - 1]
+                j -= 1
+            }
+            c[j] = k
+        }
+        // Two at a time from the best three; then the best two the other way round.
+        n = min(n, 3)
+        for i in 1..n { for j in 0..i { attempt(c[j].v, c[i].v) } }
+        if best_y != null { attempt(best_y, best_u) }
+    }
+    build(best_u, best_y)
+    peep.write(sym)
+}

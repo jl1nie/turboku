@@ -1,0 +1,16 @@
+const N = 32
+var noise: [N]u8
+var rng_state = 0xACE1
+
+fn rng_fill() {
+    var x = rng_state
+    for i in 0..N {
+        x ^= x << 7
+        x ^= x >> 9
+        x ^= x << 8
+        noise[i] = u8(x)
+    }
+    rng_state = x
+}
+fn init() {}
+fn run() { rng_fill() }

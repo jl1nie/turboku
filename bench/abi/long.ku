@@ -1,0 +1,15 @@
+// 32-bit operations, one each; the call and the store of the result are in the count.
+var a: u32 = 0x12345678
+var b: u32 = 0x00012345
+var c: u32
+var k: u16 = 1234
+var s: u16
+fn t_add16() { s = k + 1000 }
+fn t_add() { c = a + b }
+fn t_inc() { c += 1 }
+fn t_less() { if a < b { s = 1 } }
+fn t_shr8() { c = a >> 8 }
+fn t_shr3() { c = a >> 3 }
+fn t_mul16() { c = u32(k) * u32(s) }
+fn t_mul() { c = a * b }
+fn t_div() { c = a / b }

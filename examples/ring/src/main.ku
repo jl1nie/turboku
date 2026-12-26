@@ -1,0 +1,16 @@
+// The library's own tests; a project that uses it reads ring.ku only.
+use ring
+
+var r: ring.Ring
+
+fn main() {}
+
+fn test_order() -> bool {
+    ring.put(&r, 5)
+    ring.put(&r, 6)
+    match ring.take(&r) { Some(x) => return x == 5, None => return false }
+}
+fn test_full() -> bool {
+    for i in 0..16 { ring.put(&r, i) }
+    return !ring.put(&r, 99)
+}

@@ -1,0 +1,40 @@
+// Functions as values, and closures that are lent for the length of a call.
+use con
+
+fn each(p: *u8, n: u16, f: &fn(u8)) {
+    for i in 0..n { f(p[i]) }
+}
+fn sort(a: *u8, n: u16, less: fn(u8, u8) -> bool) {
+    for i in 1..n {
+        let x = a[i]
+        var j = i
+        while j > 0 && less(x, a[j - 1]) {
+            a[j] = a[j - 1]
+            j -= 1
+        }
+        a[j] = x
+    }
+}
+fn upper(c: u8) -> u8 {
+    if c >= 'a' && c <= 'z' { return c - 32 }
+    return c
+}
+fn same(c: u8) -> u8 { return c }
+let modes: [2]fn(u8) -> u8 = [same, upper]
+var text: [6]u8 = "banana"
+
+fn main() {
+    var sum = 0
+    each(&text, 6, |c| { sum += u16(c) })       // reads and writes sum in place
+    con.putn(sum)
+    con.putc('\n')
+
+    sort(&text, 6, |a, b| a > b)                // uses nothing from outside: a plain pointer
+    for m in 0..2 {
+        let f = modes[m]
+        each(&text, 6, |c| con.putc(f(c)))
+        con.putc('\n')
+    }
+    each(&text, 6, &con.putc)                       // a named function is lent with &
+    con.putc('\n')
+}

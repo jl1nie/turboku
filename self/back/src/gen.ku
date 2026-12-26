@@ -1,0 +1,1522 @@
+// 6809 code for one function at a time, quickly.
+//
+// A byte is made in B, a word in D, an address in X. The two variables used most live in U
+// and Y, which a function gives back as they were. Of the values of a call the first number
+// goes in B or D, the first pointer in X (without one, the second word), and the others on
+// the stack, the first one lowest. Calls inside of an expression happen before the rest.
+use mem
+use say
+use tree
+use load
+use out
+use obj
+
+var depth: u16                  // bytes pushed since the frame was made
+var mode: u8                    // how a place is reached: X, Y, U, S or an address
+var off: u16
+var base: u16                   // the symbol, or NONE
+const NONE: u16 = 0xffff
+const X: u8 = 0
+const Y: u8 = 1
+const U: u8 = 2
+const S: u8 = 3
+const EXT: u8 = 4
+const FIXED: u8 = 9             // no register for this variable
+var held: *tree.Var             // X has the value of this variable
+var flags: bool                 // Z and N tell about the value
+var dead: bool                  // nothing comes here
+var saved: u8                   // registers to give back
+var frame: u16
+var ret_x: bool
+var leave: *out.Label           // the end
+var on_break: *out.Label
+var on_continue: *out.Label
+
+fn b(x: u8) { out.byte(x) }
+fn w(x: u16) { out.word(x) }
+fn b2(x: u8, y: u8) {
+    b(x)
+    b(y)
+}
+fn code(o: u16) {
+    if o > 255 { b(u8(o >> 8)) }
+    b(u8(o))
+}
+// The byte that says register and distance; `by` is 0x10 to go through the address there.
+fn from(r: u8, n: u16, by: u8) {
+    let k = r << 5 | by
+    let i = n as i16
+    if n == 0 { b(0x84 | k) } else if by == 0 && i >= -16 && i < 16 { b(k | u8(n) & 31) } else if i >= -128 && i < 128 { b2(0x88 | k, u8(n)) } else {
+        b(0x89 | k)
+        w(n)
+    }
+}
+fn address_word(more: u16) { if base == NONE { w(off + more) } else { out.to_sym(base, off + more) } }
+// An instruction on the place that `at` found, `more` bytes on; `o` is its immediate form.
+fn mem_(o: u16, more: u16) {
+    if mode == EXT {
+        code(o + 0x30)
+        address_word(more)
+    } else {
+        code(o + 0x20)
+        from(mode, off + more, 0)
+    }
+}
+// The same for those whose first form is another one: neg com lsr ror asr asl rol dec inc tst clr.
+fn one(o: u8) {
+    if mode == EXT {
+        b(o + 0x70)
+        address_word(0)
+    } else {
+        b(o + 0x60)
+        from(mode, off, 0)
+    }
+}
+fn lea_op(r: u8) { b(0x30 + r + r / 2) }
+fn lea(r: u8, from_: u8, n: u16) {
+    if r == from_ && n == 0 { return }
+    lea_op(r)
+    from(from_, n, 0)
+    if r == X { held = null }
+}
+fn stack(n: u16) {
+    // Up, or down for a number below zero.
+    if n != 0 {
+        b(0x32)
+        from(S, n, 0)
+        depth -= n
+    }
+}
+fn push(size: u8) {
+    if size == 1 { b2(0x34, 4) } else { b2(0x34, 6) }
+    depth += u16(size)
+}
+fn pull(size: u8) {
+    if size == 1 { b2(0x35, 4) } else { b2(0x35, 6) }
+    depth -= u16(size)
+}
+fn push_x() {
+    b2(0x34, 0x10)
+    depth += 2
+}
+fn pull_x() {
+    b2(0x35, 0x10)
+    depth -= 2
+    held = null
+}
+fn d_to_x() {
+    b2(0x1f, 1)
+    held = null
+}
+fn part(name: *u8, n: u8) {
+    b(0xbd)
+    out.to_part(obj.find(name, n))
+    held = null
+    flags = false
+}
+fn label(l: *out.Label) {
+    out.label(l)
+    held = null
+    flags = false
+    // Alive if something jumps here.
+    dead = dead && !l.used
+}
+fn jump(l: *out.Label) {
+    if !dead { out.branch(0x20, l) }
+    dead = true
+}
+
+// ---- what a value needs ----
+fn reg_of(e: *tree.Ex) -> u8 {
+    if e.op != tree.LOCAL { return 0 }
+    let r = (e as *tree.Var).reg
+    if r == FIXED { return 0 }
+    return r
+}
+fn calls(e: *tree.Ex) -> u8 {
+    // 0, 1, or 2 for more.
+    if e == null || e.op == tree.INT || e.op <= tree.FRAME || e.op == tree.HELP { return 0 }
+    if e.op == tree.CALL { return 1 }
+    if e.op == tree.ITEM { return min(calls(e.a) + calls(e.val as *tree.Ex), 2) }
+    let n = calls(e.a)
+    if !tree.binary(e.op) { return n }
+    let k = n + calls(e.b)
+    // The second side may not happen.
+    if e.op == tree.LAND || e.op == tree.LOR { return min(k, 1) }
+    return min(k, 2)
+}
+// Can be had in X, D untouched.
+fn only_x(e: *tree.Ex) -> bool {
+    match e.op {
+        tree.INT | tree.LOCAL | tree.ADDR | tree.FRAME => return true
+        tree.LOAD => return only_x(e.a)
+        tree.ADD => return e.b.op == tree.INT && only_x(e.a)
+        _ => return false
+    }
+}
+// Can stand behind an instruction, D untouched.
+fn soft(e: *tree.Ex) -> bool { return e.op == tree.INT || (e.op == tree.LOAD || e.op == tree.LOCAL) && reg_of(e) == 0 && only_x(e) }
+// The same, and X untouched too.
+fn easy(e: *tree.Ex) -> bool {
+    match e.op {
+        tree.INT => return true
+        tree.LOCAL => return reg_of(e) == 0
+        tree.LOAD => {
+            let a = e.a
+            return a.op == tree.ADDR || a.op == tree.FRAME || a.op == tree.INT || reg_of(a) != 0
+        }
+        _ => return false
+    }
+}
+// Something that is better made in X.
+fn address_like(e: *tree.Ex) -> bool {
+    match e.op {
+        tree.ADDR | tree.FRAME | tree.ELEM | tree.ELEMS => return true
+        tree.LOCAL => return (e as *tree.Var).flags & tree.PTR != 0
+        tree.ADD => return address_like(e.a)
+        tree.CALL => return e.val & tree.RETX != 0
+        _ => return false
+    }
+}
+// Nothing in it that a call could change.
+fn still(e: *tree.Ex) -> bool {
+    if e.op == tree.INT || e.op <= tree.FRAME { return true }
+    if e.op == tree.LOAD || e.op == tree.CALL { return false }
+    return still(e.a) && (!tree.binary(e.op) || still(e.b))
+}
+// The low or high byte of something in memory, in place.
+fn plain(e: *tree.Ex) -> *tree.Ex {
+    if e.op == tree.LO || e.op == tree.HI {
+        let a = e.a
+        let n = u16(e.op == tree.LO)
+        if a.op == tree.LOAD { return tree.node(tree.LOAD, 1, a.val + n, a.a, null) }
+        if a.op == tree.LOCAL && reg_of(a) == 0 {
+            // As if at its address: `at` knows.
+            return tree.node(tree.LOAD, 1, n, tree.node(tree.FRAME, 2, 0, a, null), null)
+        }
+        if a.op == tree.INT {
+            if n == 0 { return tree.int(1, a.val >> 8) }
+            return tree.int(1, a.val & 255)
+        }
+    }
+    return e
+}
+
+// ---- calls first ----
+// Makes the calls in `e` happen now, all but one that would come first anyway.
+fn ready(e: *tree.Ex) {
+    if calls(e) == 0 { return }
+    if calls(e) == 1 && spine(e) { return }
+    lift(e)
+}
+fn spine(e: *tree.Ex) -> bool {
+    var p = e
+    loop {
+        if p.op == tree.CALL || p.op == tree.LAND || p.op == tree.LOR { return true }
+        if tree.binary(p.op) {
+            if calls(p.a) == 0 { return false }
+            // The other side must be able to wait behind an instruction or on the stack.
+            if p.op == tree.ELEM || p.op == tree.ELEMS { return false }
+        }
+        if p.op == tree.LOAD { return true }
+        p = p.a
+    }
+    return false
+}
+fn lift(e: *tree.Ex) {
+    if calls(e) == 0 { return }
+    if e.op == tree.CALL || e.op == tree.LAND || e.op == tree.LOR {
+        val_now(e)
+        push(e.w)
+        let v = temp(e.w)
+        e.op = tree.LOAD
+        e.val = 0
+        e.a = tree.node(tree.FRAME, 2, 0, v as *tree.Ex, null)
+        return
+    }
+    if e.op == tree.ITEM {
+        lift(e.a)
+        lift(e.val as *tree.Ex)
+        return
+    }
+    lift(e.a)
+    if tree.binary(e.op) { lift(e.b) }
+}
+// What was just pushed, as a variable.
+fn temp(w: u8) -> *tree.Var {
+    let v = mem.take(sizeof(tree.Var)) as *tree.Var
+    v.op = tree.LOCAL
+    v.w = w
+    v.val = 0
+    v.flags = 0
+    v.reg = FIXED
+    v.off = 0 - depth
+    return v
+}
+
+// ---- addresses ----
+fn at(p: *tree.Ex) {
+    off = p.val
+    if p.op == tree.LOCAL {
+        mode = S
+        off = (p as *tree.Var).off + depth
+        return
+    }
+    var a = p.a
+    while a.op == tree.ADD && a.b.op == tree.INT {
+        off += a.b.val
+        a = a.a
+    }
+    match a.op {
+        tree.ADDR => {
+            mode = EXT
+            base = a.a as u16
+            off += a.val
+        }
+        tree.FRAME => {
+            mode = S
+            off += a.val + (a.a as *tree.Var).off + depth
+        }
+        tree.INT => {
+            mode = EXT
+            base = NONE
+            off += a.val
+        }
+        _ => {
+            let r = reg_of(a)
+            if r != 0 { mode = r } else {
+                let n = off
+                to_x(a)
+                mode = X
+                off = n
+            }
+        }
+    }
+}
+fn to_x(x: *tree.Ex) {
+    let e = plain(x)
+    match e.op {
+        tree.INT => {
+            b(0x8e)
+            w(e.val)
+        }
+        tree.LOCAL => {
+            let v = e as *tree.Var
+            let r = reg_of(e)
+            if r != 0 { lea(X, r, 0) } else {
+                if held == v { return }
+                at(e)
+                mem_(0x8e, 0)
+                held = v
+                return
+            }
+        }
+        tree.LOAD => {
+            at(e)
+            mem_(0x8e, 0)
+        }
+        tree.ADDR => {
+            b(0x8e)
+            out.to_sym(e.a as u16, e.val)
+        }
+        tree.FRAME => {
+            lea_op(X)
+            from(S, (e.a as *tree.Var).off + e.val + depth, 0)
+        }
+        tree.ADD => {
+            if e.b.op == tree.INT {
+                let r = reg_of(e.a)
+                if r != 0 { lea(X, r, e.b.val) } else {
+                    to_x(e.a)
+                    lea(X, X, e.b.val)
+                }
+                return
+            }
+            if address_like(e.b) && !address_like(e.a) { indexed(e.b, e.a, 1, false) } else { indexed(e.a, e.b, 1, false) }
+        }
+        tree.ELEM => indexed(e.a, e.b, e.val, false)
+        tree.ELEMS => indexed(e.a, e.b, e.val, true)
+        tree.CALL => {
+            call(e)
+            if e.val & tree.RETX == 0 { d_to_x() }
+        }
+        _ => {
+            val(e)
+            d_to_x()
+        }
+    }
+    held = null
+}
+// base + index * scale
+fn indexed(a: *tree.Ex, x: *tree.Ex, scale: u16, signed: bool) {
+    var i = plain(x)
+    if i.op == tree.INT {
+        to_x(a)
+        lea(X, X, i.val * scale)
+        return
+    }
+    if i.op == tree.ZEXT && scale == 1 { i = plain(i.a) }
+    let short = i.w == 1 && scale == 1 && !signed
+    val(i)
+    if i.w == 1 && !short {
+        if scale < 256 && !signed && power(scale) == 255 {
+            b2(0x86, u8(scale))
+            b(0x3d)
+        } else {
+            if signed { b(0x1d) } else { b(0x4f) }
+            scaled(scale)
+        }
+    } else if !short { scaled(scale) }
+    if only_x(a) {
+        let r = reg_of(a)
+        if r != 0 && !short {
+            b2(0x30, 0x8b | r << 5)
+            held = null
+            return
+        }
+        to_x(a)
+    } else {
+        push(2 - u8(short))
+        to_x(a)
+        pull(2 - u8(short))
+    }
+    if short { b(0x3a) } else { b2(0x30, 0x8b) }
+    held = null
+}
+fn scaled(n: u16) {
+    let p = power(n)
+    if p != 255 { left(p, 2) } else { times_word(n) }
+}
+
+// ---- values ----
+fn byte(v: u8) { if v == 0 { b(0x5f) } else { b2(0xc6, v) } }
+fn word(v: u16) {
+    if v == 0 { b2(0x4f, 0x5f) } else if v < 256 {
+        b(0x4f)
+        b2(0xc6, u8(v))
+    } else {
+        b(0xcc)
+        w(v)
+    }
+}
+// An instruction with a number or a place.
+fn with(o: u16, e: *tree.Ex) {
+    if e.op == tree.INT {
+        code(o)
+        // Words: subd addd cmpd cmpx ldd ldx ldu and their relatives.
+        let k = u8(o) & 0x3f
+        if k == 3 || k == 12 || k == 14 { w(e.val) } else { b(u8(e.val)) }
+    } else {
+        at(e)
+        mem_(o, 0)
+    }
+}
+fn val(x: *tree.Ex) {
+    let e = plain(x)
+    let n = e.w
+    flags = false
+    match e.op {
+        tree.INT => if n == 1 { byte(u8(e.val)) } else { word(e.val) }
+        tree.LOCAL | tree.LOAD => {
+            let r = reg_of(e)
+            if r != 0 {
+                b2(0x1f, (r + 1) << 4)
+                return
+            }
+            at(e)
+            if n == 1 { mem_(0xc6, 0) } else { mem_(0xcc, 0) }
+            flags = true
+        }
+        tree.ZEXT => {
+            val(e.a)
+            b(0x4f)
+            flags = false
+        }
+        tree.SEXT => {
+            val(e.a)
+            b(0x1d)
+            flags = true
+        }
+        tree.LO => {
+            val(e.a)
+            flags = false
+        }
+        tree.HI => {
+            val(e.a)
+            b2(0x1f, 0x89)
+            flags = false
+        }
+        tree.NEG => {
+            val(e.a)
+            if n == 1 { b(0x50) } else {
+                b2(0x40, 0x50)
+                b2(0x82, 0)
+            }
+            flags = false
+        }
+        tree.COM => {
+            val(e.a)
+            if n == 2 { b(0x43) }
+            b(0x53)
+            flags = false
+        }
+        tree.CALL => {
+            call(e)
+            if e.val & tree.RETX != 0 { b2(0x1f, 0x10) }
+        }
+        tree.MUL => multiply(e, n)
+        tree.DIVU | tree.DIVS | tree.REMU | tree.REMS => divide(e, n)
+        tree.SHL | tree.SHRU | tree.SHRS => shift(e, n)
+        tree.ADD | tree.SUB | tree.AND | tree.OR | tree.XOR => {
+            if n == 2 && address_like(e) {
+                to_x(e)
+                b2(0x1f, 0x10)
+            } else { arith(e, n) }
+        }
+        tree.ADDR | tree.FRAME | tree.ELEM | tree.ELEMS => {
+            to_x(e)
+            b2(0x1f, 0x10)
+        }
+        _ => {
+            if e.op == tree.NOT && e.a.op < tree.EQ {
+                val(e.a)
+                b2(0xc8, 1)
+                flags = true
+            } else {
+                let no = out.fresh()
+                let end = out.fresh()
+                cond(e, no, false)
+                b2(0xc6, 1)
+                jump(end)
+                label(no)
+                b(0x5f)
+                label(end)
+            }
+        }
+    }
+}
+// The same, calls included.
+fn val_now(e: *tree.Ex) {
+    let d = depth
+    ready(e)
+    val(e)
+    drop(d)
+}
+// Gives back what was pushed since the stack was that deep.
+fn drop(d: u16) {
+    if depth != d {
+        stack(depth - d)
+        flags = false
+    }
+}
+// Both values: one in its register, the other behind the instruction that `o` names, or on
+// the stack to be taken off by it.
+fn two(o: u16, a: *tree.Ex, y: *tree.Ex, n: u8, swap: bool) {
+    let c = plain(y)
+    if soft(c) {
+        val(a)
+        with(o, c)
+        return
+    }
+    let p = plain(a)
+    if swap && soft(p) {
+        val(c)
+        with(o, p)
+        return
+    }
+    let r = reg_of(c)
+    if r != 0 {
+        val(p)
+        b2(0x34, 0x10 << r)
+    } else if calls(p) != 0 {
+        // The call first: its value waits on the stack.
+        val(p)
+        push(n)
+        val(c)
+        if swap { depth -= u16(n) } else {
+            // Change places.
+            push(n)
+            mode = S
+            off = u16(n)
+            if n == 1 { mem_(0xc6, 0) } else { mem_(0xcc, 0) }
+            off = 0
+            mem_(o, 0)
+            stack(u16(n) * 2)
+            return
+        }
+    } else {
+        val(c)
+        push(n)
+        val(p)
+        depth -= u16(n)
+    }
+    code(o + 0x20)
+    b(0xdf + n)
+}
+fn arith(e: *tree.Ex, n: u8) {
+    let swap = e.op != tree.SUB
+    if n == 1 {
+        var o: u16 = 0xcb
+        match e.op {
+            tree.SUB => o = 0xc0
+            tree.AND => o = 0xc4
+            tree.OR => o = 0xca
+            tree.XOR => o = 0xc8
+            _ => {}
+        }
+        two(o, e.a, e.b, 1, swap)
+        flags = true
+        return
+    }
+    if e.op == tree.ADD || e.op == tree.SUB {
+        if e.op == tree.ADD { two(0xc3, e.a, e.b, 2, true) } else { two(0x83, e.a, e.b, 2, false) }
+        flags = true
+        return
+    }
+    // Bits, a byte at a time.
+    var o: u8 = 0xc4
+    if e.op == tree.OR { o = 0xca }
+    if e.op == tree.XOR { o = 0xc8 }
+    let c = plain(e.b)
+    if c.op == tree.INT {
+        val(e.a)
+        bits(o & 0xbf, u8(c.val >> 8))
+        bits(o, u8(c.val))
+    } else if soft(c) {
+        val(e.a)
+        at(c)
+        mem_(u16(o & 0xbf), 0)
+        mem_(u16(o), 1)
+    } else {
+        val(e.a)
+        push(2)
+        val(c)
+        b2((o & 0xbf) + 0x20, 0xe0)
+        b2(o + 0x20, 0xe0)
+        depth -= 2
+    }
+    flags = false
+}
+fn bits(o: u8, v: u8) {
+    let and = o & 15 == 4
+    if v == 0 {
+        if and { b(0x4f | (o & 0x40) >> 2) }
+        return
+    }
+    if v == 255 {
+        if and { return }
+        if o & 15 == 8 {
+            b(0x43 | (o & 0x40) >> 2)
+            return
+        }
+    }
+    b2(o, v)
+}
+// Which power of two, or 255.
+fn power(n: u16) -> u8 {
+    if n == 0 || n & (n - 1) != 0 { return 255 }
+    var v = n
+    var k: u8 = 0
+    while v != 1 {
+        v >>= 1
+        k += 1
+    }
+    return k
+}
+fn times_word(n: u16) {
+    b(0x8e)
+    w(n)
+    part("__mul16", 7)
+}
+fn multiply(e: *tree.Ex, n: u8) {
+    var x = plain(e.a)
+    var y = plain(e.b)
+    if x.op == tree.INT {
+        y = x
+        x = plain(e.b)
+    }
+    if y.op == tree.INT {
+        let p = power(y.val)
+        if p != 255 {
+            val(x)
+            left(p, n)
+            return
+        }
+    }
+    // Two bytes give a word.
+    if n == 2 && x.op == tree.ZEXT {
+        if y.op == tree.INT && y.val < 256 {
+            val(x.a)
+            b2(0x86, u8(y.val))
+            b(0x3d)
+            return
+        }
+        if y.op == tree.ZEXT {
+            times(plain(x.a), plain(y.a))
+            return
+        }
+    }
+    if n == 1 {
+        times(x, y)
+        return
+    }
+    if only_x(y) {
+        val(x)
+        to_x(y)
+    } else {
+        val(x)
+        push(2)
+        val(y)
+        pull_x()
+    }
+    part("__mul16", 7)
+}
+fn times(x: *tree.Ex, y: *tree.Ex) {
+    if soft(y) {
+        val(x)
+        with(0x86, y)
+    } else {
+        val(x)
+        push(1)
+        val(y)
+        b2(0xa6, 0xe0)
+        depth -= 1
+    }
+    b(0x3d)
+    flags = false
+}
+fn left(p: u8, n: u8) {
+    var k = p
+    if k >= n * 8 {
+        if n == 2 { b(0x4f) }
+        b(0x5f)
+    } else if n == 2 && k >= 8 {
+        b2(0x1f, 0x98)
+        b(0x5f)
+        k -= 8
+        for i in 0..k { b(0x48) }
+    } else {
+        for i in 0..k {
+            b(0x58)
+            if n == 2 { b(0x49) }
+        }
+    }
+    flags = false
+}
+fn right(p: u8, n: u8, signed: bool) {
+    var k = p
+    if k >= n * 8 {
+        if !signed {
+            if n == 2 { b(0x4f) }
+            b(0x5f)
+            flags = false
+            return
+        }
+        k = n * 8 - 1
+    }
+    if n == 2 && k >= 8 {
+        b2(0x1f, 0x89)
+        if signed { b(0x1d) } else { b(0x4f) }
+        k -= 8
+        for i in 0..k { if signed { b(0x57) } else { b(0x54) } }
+    } else {
+        for i in 0..k {
+            if n == 2 {
+                if signed { b(0x47) } else { b(0x44) }
+                b(0x56)
+            } else if signed { b(0x57) } else { b(0x54) }
+        }
+    }
+    flags = false
+}
+fn divide(e: *tree.Ex, n: u8) {
+    let y = plain(e.b)
+    let signed = e.op == tree.DIVS || e.op == tree.REMS
+    let rest = e.op >= tree.REMU
+    if y.op == tree.INT && !signed {
+        let p = power(y.val)
+        if p != 255 {
+            val(e.a)
+            if !rest { right(p, n, false) } else {
+                let m = y.val - 1
+                if n == 2 { bits(0x84, u8(m >> 8)) }
+                bits(0xc4, u8(m))
+            }
+            flags = false
+            return
+        }
+    }
+    if n == 1 && !signed {
+        if soft(y) {
+            val(e.a)
+            with(0x86, y)
+        } else {
+            val(e.a)
+            push(1)
+            val(y)
+            b2(0x1f, 0x98)
+            pull(1)
+        }
+        part("__div8", 6)
+        if rest { b2(0x1f, 0x89) }
+        return
+    }
+    if n == 1 {
+        // As words.
+        val(e.a)
+        b(0x1d)
+        push(2)
+        val(y)
+        b(0x1d)
+        d_to_x()
+        pull(2)
+    } else if only_x(y) {
+        val(e.a)
+        to_x(y)
+    } else {
+        val(e.a)
+        push(2)
+        val(y)
+        d_to_x()
+        pull(2)
+    }
+    if signed { part("__divs16", 8) } else { part("__div16", 7) }
+    if rest { b2(0x1f, 0x10) }
+}
+fn shift(e: *tree.Ex, n: u8) {
+    let y = plain(e.b)
+    if y.op == tree.INT {
+        val(e.a)
+        let k = u8(min(y.val, 16))
+        if e.op == tree.SHL { left(k, n) } else { right(k, n, e.op == tree.SHRS) }
+        return
+    }
+    val(e.a)
+    push(n)
+    val(y)
+    // The count goes below the value.
+    push(1)
+    mode = S
+    off = 1
+    if n == 1 { mem_(0xc6, 0) } else { mem_(0xcc, 0) }
+    let top = out.fresh()
+    let end = out.fresh()
+    label(top)
+    b2(0x6d, 0xe4)
+    out.branch(0x27, end)
+    if e.op == tree.SHL { left(1, n) } else { right(1, n, e.op == tree.SHRS) }
+    b2(0x6a, 0xe4)
+    out.branch(0x20, top)
+    label(end)
+    stack(u16(n) + 1)
+}
+
+// Jumps to `l` if the condition is `when`.
+fn cond(x: *tree.Ex, l: *out.Label, when: bool) {
+    let e = plain(x)
+    if e.op == tree.NOT {
+        cond(e.a, l, !when)
+        return
+    }
+    if e.op == tree.LAND || e.op == tree.LOR {
+        if (e.op == tree.LAND) == when {
+            let m = out.fresh()
+            cond_now(e.a, m, !when)
+            cond_now(e.b, l, when)
+            label(m)
+        } else {
+            cond_now(e.a, l, when)
+            cond_now(e.b, l, when)
+        }
+        return
+    }
+    if e.op == tree.INT {
+        if (e.val != 0) == when { jump(l) }
+        return
+    }
+    var o: u8 = 0x26
+    if e.op >= tree.EQ && e.op <= tree.GTS {
+        var a = plain(e.a)
+        var c = plain(e.b)
+        var op = e.op
+        if a.op == tree.INT && c.op != tree.INT {
+            let t = a
+            a = c
+            c = t
+            // Below becomes above.
+            if op >= tree.LTS { op = tree.LTS + tree.GTS - op } else if op >= tree.LTU { op = tree.LTU + tree.GTU - op }
+        }
+        let n = a.w
+        let r = reg_of(a)
+        if r != 0 && c.op == tree.INT && c.val == 0 && op <= tree.NE {
+            b(0x30)
+            from(r, 0, 0)
+            held = null
+        } else if r != 0 && soft(c) {
+            if r == U { with(0x1183, c) } else { with(0x108c, c) }
+        } else if c.op == tree.INT && c.val == 0 && (op <= tree.NE || op == tree.LTS || op == tree.LTS + 1) {
+            val(a)
+            if !flags { if n == 1 { b(0x5d) } else {
+                b(0x83)
+                w(0)
+            } }
+            // Minus is enough, whatever V says.
+            if op == tree.LTS { op = 50 }
+            if op == tree.LTS + 1 { op = 51 }
+        } else if n == 1 { two(0xc1, a, c, 1, op <= tree.NE) } else { two(0x1083, a, c, 2, op <= tree.NE) }
+        match op {
+            32 => o = 0x27
+            33 => o = 0x26
+            34 => o = 0x25
+            35 => o = 0x24
+            36 => o = 0x23
+            37 => o = 0x22
+            38 => o = 0x2d
+            39 => o = 0x2c
+            40 => o = 0x2f
+            41 => o = 0x2e
+            50 => o = 0x2b
+            _ => o = 0x2a
+        }
+    } else {
+        val(e)
+        if !flags { b(0x5d) }
+    }
+    if !when { o ^= 1 }
+    out.branch(o, l)
+}
+fn cond_now(e: *tree.Ex, l: *out.Label, when: bool) {
+    if calls(e) == 0 || e.op == tree.LAND || e.op == tree.LOR || e.op == tree.NOT {
+        cond(e, l, when)
+        return
+    }
+    let d = depth
+    ready(e)
+    if depth == d {
+        cond(e, l, when)
+        return
+    }
+    val(e)
+    drop(d)
+    b(0x5d)
+    if when { out.branch(0x26, l) } else { out.branch(0x27, l) }
+}
+
+// ---- calls ----
+fn call(e: *tree.Ex) {
+    let before = depth
+    let m = e.val
+    var a = e.a
+    // Calls among the values: one may stay if nothing that comes before it could change.
+    if calls(a) != 0 {
+        var others = calls(a) == 1
+        while a != null {
+            if calls(a.a) != 0 { others = others && spine(a.a) } else { others = others && still(a.a) }
+            a = a.val as *tree.Ex
+        }
+        if !others { lift(e.a) }
+    }
+    // Which goes where.
+    var acc: *tree.Ex = null
+    var x: *tree.Ex = null
+    var env: *tree.Ex = null
+    var to: *tree.Ex = null
+    var rest: *tree.Ex = null   // those for the stack, the last one first
+    let ptr = m & 31
+    var i: u16 = 0
+    var n: u16 = 0
+    a = e.a
+    while a != null {
+        n += 1
+        a = a.val as *tree.Ex
+    }
+    if m & tree.ENV != 0 { n -= 1 }
+    if m & tree.VIA != 0 { n -= 1 }
+    a = e.a
+    while a != null {
+        i += 1
+        let v = a.a
+        if i > n { if i == n + 1 && m & tree.VIA != 0 { to = v } else { env = v } } else if i == ptr { x = v } else if acc == null { acc = v } else { rest = tree.node(tree.ITEM, 0, rest as u16, v, null) }
+        a = a.val as *tree.Ex
+    }
+    if to != null && to.op != tree.HELP && to.op != tree.ADDR && to.op != tree.LOCAL && !easy(to) {
+        val(to)
+        push(2)
+        to = temp(2) as *tree.Ex
+    }
+    let args = depth
+    while rest != null {
+        let v = rest.a
+        let r = reg_of(v)
+        if r != 0 {
+            b2(0x34, 0x10 << r)
+            depth += 2
+        } else if address_like(v) {
+            to_x(v)
+            push_x()
+        } else {
+            val(v)
+            push(v.w)
+        }
+        rest = rest.val as *tree.Ex
+    }
+    if x == null { if acc != null { val(acc) } } else if acc == null { to_x(x) } else { pair(acc, x) }
+    if env != null {
+        if env.op == tree.FRAME {
+            b2(0x31, 0xe9)
+            w((env.a as *tree.Var).off + env.val + depth)
+        } else if reg_of(env) != Y { with(0x108e, env) }
+    }
+    if to == null {
+        b(0xbd)
+        out.to_sym(e.b as u16, 0)
+    } else {
+        match to.op {
+            tree.HELP => {
+                b(0xbd)
+                out.to_part(obj.find(to.a as *u8, u8(to.val)))
+            }
+            tree.ADDR => {
+                b(0xbd)
+                out.to_sym(to.a as u16, to.val)
+            }
+            tree.INT => {
+                b(0xbd)
+                w(to.val)
+            }
+            _ => {
+                b(0xad)
+                let r = reg_of(to)
+                if r != 0 { from(r, 0, 0) } else {
+                    at(to)
+                    if mode == EXT {
+                        b(0x9f)
+                        address_word(0)
+                    } else { from(mode, off, 0x10) }
+                }
+            }
+        }
+    }
+    held = null
+    flags = false
+    if depth != before { stack(depth - before) }
+}
+// A number in B or D and a word in X.
+fn pair(a: *tree.Ex, x: *tree.Ex) {
+    if only_x(x) {
+        val(a)
+        to_x(x)
+    } else if easy(plain(a)) {
+        to_x(x)
+        val(a)
+    } else {
+        val(a)
+        push(a.w)
+        to_x(x)
+        pull(a.w)
+    }
+    flags = false
+}
+
+// ---- statements ----
+fn same(x: *tree.Ex, y: *tree.Ex) -> bool {
+    if x == y { return true }
+    if x.op != y.op || x.w != y.w || x.val != y.val || x.op == tree.LOCAL || x.op == tree.CALL { return false }
+    if x.op == tree.INT { return true }
+    if x.op == tree.ADDR || x.op == tree.FRAME { return x.a == y.a }
+    return same(x.a, y.a) && (!tree.binary(x.op) || same(x.b, y.b))
+}
+// p = p + 1 and the like.
+fn step(e: *tree.Ex, p: *tree.Ex) -> bool {
+    if e.op != tree.ADD && e.op != tree.SUB || e.b.op != tree.INT || !same(e.a, p) { return false }
+    var v = e.b.val
+    if e.op == tree.SUB { v = 0 - v }
+    let r = reg_of(p)
+    if r != 0 {
+        lea(r, r, v)
+        return true
+    }
+    if p.w != 1 || u8(v) != 1 && u8(v) != 255 { return false }
+    at(p)
+    if u8(v) == 1 { one(12) } else { one(10) }
+    return true
+}
+fn forget(p: *tree.Ex) { if held as *tree.Ex == p { held = null } }
+fn set(p: *tree.Ex, x: *tree.Ex) {
+    let e = plain(x)
+    let r = reg_of(p)
+    if step(e, p) {
+        forget(p)
+        return
+    }
+    if r != 0 {
+        if address_like(e) || easy(e) || e.op == tree.LOAD {
+            // Straight into the register.
+            if soft(e) {
+                if r == U { with(0xce, e) } else { with(0x108e, e) }
+                return
+            }
+            if e.op == tree.FRAME {
+                lea_op(r)
+                from(S, (e.a as *tree.Var).off + e.val + depth, 0)
+                return
+            }
+            to_x(e)
+            lea_op(r)
+            b(0x84)
+            held = p as *tree.Var
+            return
+        }
+        val(e)
+        b2(0x1f, r + 1)
+        return
+    }
+    if p.w == 1 && e.op == tree.INT && e.val == 0 {
+        at(p)
+        one(15)
+        return
+    }
+    if e.w == 2 && (address_like(e) || p.op == tree.LOCAL && (p as *tree.Var).flags & tree.PTR != 0 && soft(e)) && easy(p) {
+        // A pointer by way of X.
+        to_x(e)
+        let h = held
+        at(p)
+        mem_(0x8f, 0)
+        held = h
+        if p.op == tree.LOCAL { held = p as *tree.Var }
+        return
+    }
+    if only_x(p) || easy(p) {
+        val(e)
+        at(p)
+    } else if easy(e) {
+        at(p)
+        let m = off
+        let h = held
+        val(e)
+        held = h
+        mode = X
+        off = m
+    } else {
+        val(e)
+        push(p.w)
+        at(p)
+        if mode == S { off += 0 }
+        pull_keep(p.w)
+    }
+    if p.w == 1 { mem_(0xc7, 0) } else { mem_(0xcd, 0) }
+    forget(p)
+}
+// Takes the value off the stack; the place found stays the same.
+fn pull_keep(n: u8) {
+    pull(n)
+    if mode == S { off -= u16(n) }
+}
+fn stmts(l: *tree.Ex) {
+    var s = l as *tree.St
+    while s != null {
+        if !dead { stmt(s) }
+        s = s.next
+    }
+}
+fn stmt(s: *tree.St) {
+    let d = depth
+    match s.op {
+        tree.SET => {
+            ready(s.b)
+            set(s.a, s.b)
+            drop(d)
+        }
+        tree.STORE => {
+            if calls(s.a) != 0 || calls(s.b) != 0 && !only_x(s.a) {
+                lift(s.b)
+                lift(s.a)
+            } else { ready(s.b) }
+            set(s.a, s.b)
+            drop(d)
+        }
+        tree.EXPR => {
+            // Only what happens in it counts.
+            if calls(s.a) != 0 {
+                if s.a.op == tree.CALL { call(s.a) } else {
+                    ready(s.a)
+                    val(s.a)
+                }
+                drop(d)
+            }
+        }
+        tree.IF => {
+            if s.b == null {
+                let end = out.fresh()
+                cond_now(s.a, end, true)
+                stmts(s.c)
+                label(end)
+                return
+            }
+            let other = out.fresh()
+            cond_now(s.a, other, false)
+            stmts(s.b)
+            if s.c != null {
+                let end = out.fresh()
+                jump(end)
+                label(other)
+                stmts(s.c)
+                label(end)
+            } else { label(other) }
+        }
+        tree.LOOP => {
+            let old_break = on_break
+            let old_continue = on_continue
+            let top = out.fresh()
+            let test = out.fresh()
+            on_break = out.fresh()
+            on_continue = out.fresh()
+            if s.a != null { if s.d == null { jump(test) } else { cond_now(s.a, on_break, false) } }
+            if !dead || test.used {
+                label(top)
+                dead = false
+                stmts(s.b)
+                label(on_continue)
+                stmts(s.c)
+                label(test)
+                if !dead {
+                    if s.d != null { cond_now(s.d, top, true) } else if s.a != null { cond_now(s.a, top, true) } else { jump(top) }
+                }
+            }
+            label(on_break)
+            on_break = old_break
+            on_continue = old_continue
+        }
+        tree.BREAK => jump(on_break)
+        tree.CONTINUE => jump(on_continue)
+        tree.RET | tree.RETE => {
+            if s.a != null {
+                if s.op == tree.RETE && s.b != null {
+                    if calls(s.a) + calls(s.b) != 0 {
+                        lift(s.a)
+                        lift(s.b)
+                    }
+                    pair(s.a, s.b)
+                } else {
+                    ready(s.a)
+                    if ret_x { to_x(s.a) } else { val(s.a) }
+                }
+                drop(d)
+            }
+            if saved == 0 && frame == 0 {
+                b(0x39)
+                dead = true
+            } else { jump(leave) }
+        }
+        tree.CALLE => {
+            call(s.c)
+            let v = s.a as *tree.Var
+            if v.w == 1 {
+                at(s.a)
+                mem_(0xc7, 0)
+            } else { from_d(s.a) }
+            let r = reg_of(s.b)
+            if r != 0 {
+                lea_op(r)
+                b(0x84)
+            } else {
+                at(s.b)
+                mem_(0x8f, 0)
+                held = s.b as *tree.Var
+            }
+        }
+        tree.SWITCH => switch(s)
+        tree.WIDE => wide(s)
+        _ => {}
+    }
+}
+fn from_d(p: *tree.Ex) {
+    let r = reg_of(p)
+    if r != 0 { b2(0x1f, r + 1) } else {
+        at(p)
+        mem_(0xcd, 0)
+    }
+}
+fn switch(s: *tree.St) {
+    let end = out.fresh()
+    let n = s.a.w
+    val_now(s.a)
+    var arm = s.b as *tree.St
+    var known = flags
+    while arm != null {
+        let next = out.fresh()
+        // The last one is what remains, if nothing else can be.
+        let sure = s.k != 0 && arm.next == null
+        if !sure {
+            let here = out.fresh()
+            var k = arm.a
+            while k != null {
+                let c = k.a.val
+                if n == 1 {
+                    if c == 0 { if !known { b(0x5d) } } else { b2(0xc1, u8(c)) }
+                } else {
+                    b(0x10)
+                    b(0x83)
+                    w(c)
+                }
+                known = false
+                k = k.val as *tree.Ex
+                if k != null { out.branch(0x27, here) } else { out.branch(0x26, next) }
+            }
+            label(here)
+        }
+        let h = held
+        stmts(arm.b)
+        arm = arm.next
+        if arm != null || s.k == 0 && s.c != null { jump(end) }
+        if !sure { label(next) }
+    }
+    if s.k == 0 { stmts(s.c) }
+    label(end)
+}
+// 32 bits in two variables.
+fn wide(s: *tree.St) {
+    let d = depth
+    let h = s.a
+    let l = s.b
+    if s.k <= tree.WSUB {
+        let e0 = s.c
+        let e1 = e0.val as *tree.Ex
+        let e2 = e1.val as *tree.Ex
+        let e3 = e2.val as *tree.Ex
+        lift(s.c)
+        settle(e0)
+        settle(e2)
+        settle(e3)
+        val(e1.a)
+        // Loads and stores leave the carry alone.
+        if s.k == tree.WADD { with(0xc3, e3.a) } else { with(0x83, e3.a) }
+        at(l)
+        mem_(0xcd, 0)
+        let x = e0.a
+        if x.op == tree.INT {
+            b(0xcc)
+            w(x.val)
+        } else { val(x) }
+        var o: u16 = 0xc9
+        if s.k == tree.WSUB { o = 0xc2 }
+        let y = e2.a
+        if y.op == tree.INT {
+            b2(u8(o), u8(y.val))
+            b2(u8(o) - 0x40, u8(y.val >> 8))
+        } else {
+            at(y)
+            mem_(o, 1)
+            mem_(o - 0x40, 0)
+        }
+        at(h)
+        mem_(0xcd, 0)
+        drop(d)
+        held = null
+        return
+    }
+    let up = s.k == tree.WSHL
+    // The half that moves first is in D, the other in memory.
+    var x = h
+    var y = l
+    if up {
+        x = l
+        y = h
+    }
+    val(x)
+    at(y)
+    for i in 0..s.n {
+        if up {
+            b2(0x58, 0x49)
+            off += 1
+            one(9)
+            off -= 1
+            one(9)
+        } else {
+            if s.k == tree.WSHRS { b(0x47) } else { b(0x44) }
+            b(0x56)
+            one(6)
+            off += 1
+            one(6)
+            off -= 1
+        }
+    }
+    at(x)
+    mem_(0xcd, 0)
+    held = null
+}
+// Something that can stand behind an instruction and needs neither D nor X.
+fn settle(i: *tree.Ex) {
+    let e = plain(i.a)
+    if e.op == tree.INT || e.op == tree.LOCAL && reg_of(e) == 0 || e.op == tree.LOAD && easy(e) {
+        i.a = e
+        return
+    }
+    val(e)
+    push(2)
+    i.a = temp(2) as *tree.Ex
+}
+
+// ---- functions ----
+fn apart(a: *tree.Var, v: *tree.Var) -> bool { return a.last < v.first || v.last < a.first }
+// The variables used most live in U and Y; those that are never needed together share one.
+fn choose(r: u8) {
+    var any = false
+    loop {
+        var best: *tree.Var = null
+        var v = load.vars
+        while v != null {
+            if v.reg == 0 && v.w == 2 && v.uses > 0 && v.flags & (tree.TAKEN | tree.BLOCK | tree.BYTES) == 0 && (any || v.uses > 2) && (best == null || v.uses > best.uses) && free(v, r) { best = v }
+            v = v.next
+        }
+        if best == null { break }
+        best.reg = r
+        any = true
+    }
+    if any { saved |= 0x10 << r }
+}
+fn free(v: *tree.Var, r: u8) -> bool {
+    var o = load.vars
+    while o != null {
+        if o.reg == r && !apart(o, v) { return false }
+        o = o.next
+    }
+    return true
+}
+// A place in the frame for each variable, the same for those that are never needed together.
+fn places() {
+    frame = 0
+    var v = load.vars
+    while v != null {
+        if v.reg == 0 && v.first != 0 {
+            v.off = 0
+            var again = true
+            while again {
+                again = false
+                var o = load.vars
+                while o != v {
+                    if o.reg == 0 && o.first != 0 && v.off < o.off + o.size && o.off < v.off + v.size && !apart(o, v) {
+                        v.off = o.off + o.size
+                        again = true
+                    }
+                    o = o.next
+                }
+            }
+            frame = max(frame, v.off + v.size)
+        }
+        v = v.next
+    }
+}
+pub fn function(sym: u16, body: *tree.St) {
+    ret_x = load.ret & 8 != 0
+    saved = 0
+    depth = 0
+    held = null
+    dead = false
+    leave = out.fresh()
+    // Where the values come from.
+    let env = load.ret & 16 != 0
+    var acc: *tree.Var = null
+    var x: *tree.Var = null
+    var outer: *tree.Var = null
+    var ptr: *tree.Ex = null
+    var p = load.params
+    while p != null {
+        if ptr == null && !(env && p.val == 0) && (p.a as *tree.Var).flags & tree.PTR != 0 { ptr = p }
+        p = p.val as *tree.Ex
+    }
+    if load.makes_env || env { saved = 0x20 }
+    p = load.params
+    while p != null {
+        let v = p.a as *tree.Var
+        if env && p.val == 0 { outer = v } else if p == ptr { x = v } else if acc == null { acc = v } else if ptr == null && x == null && v.w == 2 { x = v } else { v.reg = FIXED + 1 }
+        p = p.val as *tree.Ex
+    }
+    if outer != null && !load.makes_env { outer.reg = Y }
+    // Those on the stack may get a register too.
+    choose_all()
+    // The registers and the first two values go below the return address.
+    var m = saved
+    var n: u16 = 0
+    if acc != null && acc.reg == 0 && acc.last > 1 {
+        n = acc.size
+        if n == 1 { m |= 4 } else { m |= 6 }
+    }
+    if x != null && x.reg == 0 && x.last > 1 {
+        m |= 0x10
+        n += 2
+    }
+    if m != 0 { b2(0x34, m) }
+    if acc != null && (acc.reg == Y || acc.reg == U) { b2(0x1f, acc.reg + 1) }
+    if x != null && (x.reg == Y || x.reg == U) {
+        lea_op(x.reg)
+        b(0x84)
+    }
+    let ra = reg_if(acc)
+    let rx = reg_if(x)
+    if ra { acc.reg = FIXED }
+    if rx { x.reg = FIXED }
+    places()
+    stack(0 - frame)
+    depth = 0
+    var up = frame
+    if ra {
+        acc.off = up
+        if acc.last > 1 { up += acc.size }
+    }
+    if rx {
+        x.off = up
+        if x.last > 1 {
+            up += 2
+            held = x
+        }
+    }
+    frame += n
+    if saved & 0x20 != 0 { up += 2 }
+    if saved & 0x40 != 0 { up += 2 }
+    up += 2
+    if outer != null && outer.reg != Y {
+        // Y is needed for others.
+        if outer.reg == U { b2(0x33, 0xa4) } else {
+            at(outer as *tree.Ex)
+            mem_(0x108f, 0)
+        }
+    }
+    p = load.params
+    while p != null {
+        let v = p.a as *tree.Var
+        if v != acc && v != x && v != outer {
+            let r = v.reg
+            v.off = up
+            up += v.size
+            if r == U || r == Y {
+                mode = S
+                off = v.off
+                if r == U { mem_(0xce, 0) } else { mem_(0x108e, 0) }
+            } else { v.reg = FIXED }
+        }
+        p = p.val as *tree.Ex
+    }
+    stmts(body as *tree.Ex)
+    label(leave)
+    if !dead || leave.used {
+        stack_up()
+        if saved != 0 { b2(0x35, saved | 0x80) } else { b(0x39) }
+    }
+    out.finish(sym)
+}
+fn stack_up() {
+    depth = frame
+    stack(frame)
+}
+fn reg_if(v: *tree.Var) -> bool { return v != null && v.reg == 0 }
+fn choose_all() {
+    var p = load.params
+    while p != null {
+        let v = p.a as *tree.Var
+        if v.reg == FIXED + 1 { v.reg = 0 }
+        p = p.val as *tree.Ex
+    }
+    choose(U)
+    if saved & 0x20 == 0 { choose(Y) }
+}

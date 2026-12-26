@@ -1,0 +1,137 @@
+// The compiler as one command: puts together what the stages get, and starts the first one.
+//
+//     ku [-O0 | -O1 | -O2] [-L FOLDER] [-o OUT] FILE.ku
+//
+// -O1 is slower and makes faster programs, -O2 more so. FOLDER has the stages, the routines
+// in assembly and the files that every program can use.
+use con
+use os
+use next
+
+var text: [600]u8               // names that are made here
+var n: u16
+var list: [40]*u8
+var k: u16
+fn add(s: *u8) {
+    list[k] = s
+    k += 1
+}
+fn put(s: *u8) {
+    var i: u16 = 0
+    while s[i] != 0 {
+        if n == 590 {
+            con.puts("the names are too long\n")
+            os.exit(1)
+        }
+        text[n] = s[i]
+        n += 1
+        i += 1
+    }
+}
+fn end() {
+    text[n] = 0
+    n += 1
+}
+fn two(a: *u8, b: *u8) -> *u8 {
+    let s = &text[n]
+    put(a)
+    put(b)
+    end()
+    return s
+}
+fn help() {
+    con.puts("ku [-O0 | -O1 | -O2] [-L FOLDER] [-o OUT] FILE.ku\n")
+    os.exit(1)
+}
+fn main(args: []*u8) -> u8 {
+    var level: u8 = 0
+    var home: *u8 = "/usr/lib/ku"
+    var out: *u8 = null
+    var file: *u8 = null
+    var i: u16 = 1
+    while i < args.len {
+        let a = args[i]
+        i += 1
+        if a[0] == '-' {
+            match a[1] {
+                'O' => {
+                    level = a[2] - '0'
+                    if level > 2 { help() }
+                }
+                'L' | 'o' => {
+                    if i == args.len { help() }
+                    if a[1] == 'L' { home = args[i] } else { out = args[i] }
+                    i += 1
+                }
+                _ => help()
+            }
+        } else { file = a }
+    }
+    if file == null { help() }
+    // The folder of the file, and its name without .ku.
+    var base: u16 = 0
+    var last: u16 = 0
+    while file[last] != 0 {
+        last += 1
+        if file[last - 1] == '/' { base = last }
+    }
+    if last < base + 4 || file[last - 1] != 'u' || file[last - 2] != 'k' || file[last - 3] != '.' { help() }
+    let name = &text[n]
+    for j in base..last - 3 {
+        text[n] = file[j]
+        n += 1
+    }
+    end()
+    var folder: *u8 = "."
+    if base > 1 {
+        folder = &text[n]
+        for j in 0..base - 1 {
+            text[n] = file[j]
+            n += 1
+        }
+        end()
+    }
+    if out == null { out = name }
+    let tokens = two(out, ".j")
+    add("--")
+    add(two(home, "/ku0"))
+    add(tokens)
+    add(name)
+    add(folder)
+    add(two(home, "/lib"))
+    var from = two(out, ".k")
+    add("--")
+    add(two(home, "/ku1"))
+    add(tokens)
+    add(from)
+    let first = from
+    let low = two(out, ".k1")
+    add("--")
+    add(two(home, "/ku6"))
+    add(from)
+    add(low)
+    from = low
+    if level != 0 {
+        let better = two(out, ".k2")
+        add("--")
+        add(two(home, "/ku3"))
+        add(from)
+        add(better)
+        from = better
+    }
+    add("--")
+    if level == 2 { add(two(home, "/ku4")) } else { add(two(home, "/ku2")) }
+    add(from)
+    add(out)
+    add("--")
+    add(two(home, "/ku5"))
+    add(out)
+    add(two(home, "/parts"))
+    add(tokens)
+    add(first)
+    add(low)
+    if from != low { add(from) }
+    // Behind the last one is null already.
+    next.go(list[0..k], 0)
+    return 1
+}

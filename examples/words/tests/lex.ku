@@ -1,0 +1,13 @@
+use lex
+use str
+
+let want: [4][]u8 = ["ab", "12", "<", "c"]
+
+fn test_tokens() -> bool {
+    var n: u16 = 0
+    for t in lex.new("  ab12 <c ") {
+        if n == want.len || !str.eq(t.text, want[n]) { return false }
+        n += 1
+    }
+    return n == want.len
+}

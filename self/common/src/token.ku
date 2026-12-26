@@ -1,0 +1,83 @@
+// What a token is, and names with a meaning. For the stages that read a program.
+
+// A character stands for itself; with 128 added it has a '=' behind it.
+pub const EOF: u8 = 0
+pub const NAME: u8 = 1
+pub const NUM: u8 = 2
+pub const STR: u8 = 3
+pub const SHL: u8 = 4
+pub const SHR: u8 = 5
+pub const AND: u8 = 6
+pub const OR: u8 = 7
+pub const DOTS: u8 = 8
+pub const AT: u8 = 9            // .*
+pub const NL: u8 = 10
+pub const ARROW: u8 = 11        // ->
+pub const FAT: u8 = 12          // =>
+pub const EQ: u8 = 0xbd
+pub const NE: u8 = 0xa1
+pub const LE: u8 = 0xbc
+pub const GE: u8 = 0xbe
+// Words, in the order of the text below.
+pub const FN: u8 = 0xc0
+pub const LET: u8 = 0xc1
+pub const VAR: u8 = 0xc2
+pub const CONST: u8 = 0xc3
+pub const STRUCT: u8 = 0xc4
+pub const IF: u8 = 0xc5
+pub const ELSE: u8 = 0xc6
+pub const WHILE: u8 = 0xc7
+pub const LOOP: u8 = 0xc8
+pub const FOR: u8 = 0xc9
+pub const IN: u8 = 0xca
+pub const BREAK: u8 = 0xcb
+pub const CONTINUE: u8 = 0xcc
+pub const RETURN: u8 = 0xcd
+pub const MATCH: u8 = 0xce
+pub const TRUE: u8 = 0xcf
+pub const FALSE: u8 = 0xd0
+pub const NULL: u8 = 0xd1
+pub const AS: u8 = 0xd2
+pub const SIZEOF: u8 = 0xd3
+pub const ENUM: u8 = 0xd4
+pub const OWN: u8 = 0xd5
+pub const USE: u8 = 0xd6
+pub const PUB: u8 = 0xd7
+pub const MUT: u8 = 0xd8
+pub const EXTERN: u8 = 0xd9
+// The file of tokens. A new line comes with the number of the next one, in a word; so does
+// LINE, where a line begins that ends no statement. NAME: its number. NUM: a word, LONG:
+// two. STR: its length, a byte, and its text.
+pub const LONG: u8 = 13
+pub const LINE: u8 = 14
+
+// Names with a number of their own, in the order of the text in `names`.
+pub const MIN: u16 = 0
+pub const MAX: u16 = 1
+pub const ABS: u16 = 2
+pub const PANIC: u16 = 3
+pub const ASSERT: u16 = 4
+pub const REPLACE: u16 = 5
+pub const LEN: u16 = 6
+pub const MAIN: u16 = 7
+pub const NONE: u16 = 8         // _
+pub const PRELUDE: u16 = 9
+pub const TYPES: u16 = 10       // bool u8 i8 u16 i16 u32 i32
+pub const OPTION: u16 = 17
+pub const NEXT: u16 = 18
+pub const PUSH: u16 = 19
+pub const POP: u16 = 20
+pub const CLEAR: u16 = 21
+// Steps of a chain, then its ends.
+pub const MAP: u16 = 22
+pub const FILTER: u16 = 23
+pub const ENUMERATE: u16 = 24
+pub const ZIP: u16 = 25
+pub const REV: u16 = 26
+pub const STEP_BY: u16 = 27
+pub const SUM: u16 = 28
+pub const COUNT: u16 = 29
+pub const FOLD: u16 = 30
+pub const ANY: u16 = 31
+pub const ALL: u16 = 32
+pub const FILES: u8 = 32

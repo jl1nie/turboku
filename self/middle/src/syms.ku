@@ -1,0 +1,8 @@
+// What the first pass finds out about each symbol of the program.
+pub struct Sy { at: u16, size: u16, calls: u8, kind: u8, ret: u8, flags: u8 }
+pub const NEED: u8 = 1
+pub const DONE: u8 = 2
+pub const ACTIVE: u8 = 4        // its body is being put somewhere
+pub const NEVER: u8 = 8         // it does not fit elsewhere
+pub var all: *Sy
+pub fn of(n: *u8) -> *Sy { return &all[n as u16] }

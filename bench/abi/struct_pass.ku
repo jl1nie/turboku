@@ -1,0 +1,36 @@
+var out: u16
+struct P2 { a: u8, b: u8 }
+struct P4 { a: u16, b: u16 }
+struct P8 { a: u16, b: u16, c: u16, d: u16 }
+var g2: P2
+var g4: P4
+var g8: P8
+fn v2(p: P2) -> u8 { return p.a + p.b }
+fn r2(p: *P2) -> u8 { return p.a + p.b }
+fn v4(p: P4) -> u16 { return p.a + p.b }
+fn r4(p: *P4) -> u16 { return p.a + p.b }
+fn v8(p: P8) -> u16 { return p.a + p.d }
+fn r8(p: *P8) -> u16 { return p.a + p.d }
+fn m4(n: u16) -> P4 { return P4(n, n) }
+fn o4(n: u16, p: *P4) { p.a = n
+ p.b = n }
+fn t_v2() { out = u16(v2(g2)) }
+fn t_r2() { out = u16(r2(&g2)) }
+fn t_v4() { out = v4(g4) }
+fn t_r4() { out = r4(&g4) }
+fn t_v8() { out = v8(g8) }
+fn t_r8() { out = r8(&g8) }
+fn t_m4() { let p = m4(5)
+ out = p.a + p.b }
+fn t_o4() { var p: P4
+ o4(5, &p)
+ out = p.a + p.b }
+// Giving an owned value away passes the address of the variable; a plain one is copied.
+own struct O8 { a: u16, b: u16, c: u16, d: u16 }
+fn moved(p: O8) -> u16 { let O8(a, _, _, d) = p
+ return a + d }
+fn copied(p: P8) -> u16 { return p.a + p.d }
+fn t_moved() { let p = O8(1, 2, 3, 4)
+ out = moved(p) }
+fn t_copied() { let p = P8(1, 2, 3, 4)
+ out = copied(p) }

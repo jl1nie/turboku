@@ -1,0 +1,429 @@
+// What names mean, and types. A type is a number; equal types have equal numbers, unless
+// something in them is still unknown.
+use lex
+use token
+use why
+use con
+use mem
+
+pub const NOWHERE: u8 = 255
+// Kinds of types. Those without parts are their own number.
+pub const VOID: u8 = 0
+pub const BOOL: u8 = 1
+pub const U8: u8 = 2
+pub const I8: u8 = 3
+pub const U16: u8 = 4
+pub const I16: u8 = 5
+pub const U32: u8 = 6
+pub const I32: u8 = 7
+pub const PTR: u8 = 8           // a: to what
+pub const ARR: u8 = 9           // a: of what, n: how many
+pub const SLICE: u8 = 10        // a: of what
+pub const TUPLE: u8 = 11        // n: how many; a: the first, b: the last or a TUPLE of the rest
+pub const STRUCT: u8 = 12       // n: its Sym; a, b: types for its parameters
+pub const ENUM: u8 = 13
+pub const PARAM: u8 = 14        // n: 0 or 1, inside a definition
+pub const ANY: u8 = 15          // not known yet
+pub const INT: u8 = 16          // an integer, not known which; n: 1 if it must hold over
+                                // 32767, 2 over 65535, 4 below -32768
+pub const LINK: u8 = 17         // a: found out
+pub const NIL: u8 = 18
+pub const FUN: u8 = 19          // a: result, b: the first ARG or 0
+pub const ARG: u8 = 20          // a: its type, b: the next one or 0, n: READ or WRITE when lent
+pub const CLO: u8 = 21          // a function that is lent, with its outer variables; a: FUN
+pub const LIST: u8 = 22         // a: of what, n: how many at most
+pub const TYPES: u16 = 128
+pub var kind: [TYPES]u8
+pub var ta: [TYPES]u8
+pub var tb: [TYPES]u8
+pub var tn: [TYPES]u16
+// Those that stay grow up from the start, those of a function down from the end.
+var types: u8
+pub var temps: u8
+pub var brief: bool
+
+// Kinds of symbols, in Sym.kind.
+pub const FN: u8 = 1            // ty: result, list: parameters, val: address
+pub const GLOBAL: u8 = 2        // val: address
+pub const CONST: u8 = 3         // ty: VOID while no type is given
+pub const TYPE: u8 = 4          // ty; struct and enum
+// Flags.
+pub const PUB: u8 = 1
+pub const MUT: u8 = 2           // and of a constant: below zero
+pub const USED: u8 = 4
+pub const READY: u8 = 8
+pub const EXT: u8 = 16
+pub const OWN: u8 = 16         // of a struct
+pub const INIT: u8 = 32
+pub const PLACED: u8 = 64
+pub const LAST: u8 = 128
+
+// A parameter or value of a variant (to how), a field (to name), a variant (ty: its
+// number, list: its values).
+pub struct Field { next: *Field, ty: u8, how: u8, name: *lex.Name, list: *Field }
+pub const READ: u8 = 1          // how: &T
+pub const WRITE: u8 = 2         // how: &mut T
+
+pub struct Sym {
+    next: *Sym                  // of the same name in another file; its name if LAST
+    file: u8
+    kind: u8
+    flags: u8
+    ty: u8
+    pos: u16                    // of a constant that is READY: its value
+    val: u16                    // of a struct or enum: how many type parameters; of a
+                                // constant that is READY: the word above its value
+    // Not for constants.
+    list: *Field
+    more: *Sym                  // the next enum, or the next one to put into the program
+}
+pub var enums: *Sym
+
+pub fn find(n: *lex.Name, f: u8) -> *Sym {
+    var s = n.syms as *Sym
+    while s != null && s.file != f { if s.flags & LAST != 0 { s = null } else { s = s.next } }
+    return s
+}
+pub fn name(s: *Sym) -> *lex.Name {
+    var p = s
+    while p.flags & LAST == 0 { p = p.next }
+    return p.next as *lex.Name
+}
+pub fn add(n: *lex.Name, kind: u8) -> *Sym {
+    if find(n, lex.file) != null { lex.wrong(n, why.IS_ALREADY_DEFINED) }
+    var size = sizeof(Sym)
+    if kind == CONST { size -= 4 }
+    let s = mem.keep(size) as *Sym
+    s.next = n.syms as *Sym
+    s.flags = 0
+    if n.syms == 0 {
+        s.next = n as *Sym
+        s.flags = LAST
+    }
+    n.syms = s as u16
+    s.file = lex.file
+    s.kind = kind
+    s.ty = VOID
+    s.pos = lex.begin
+    s.val = 0
+    if kind != CONST {
+        s.list = null
+        s.more = null
+    }
+    return s
+}
+// A name of this file, or one that all files know.
+pub fn known(n: *lex.Name) -> *Sym {
+    let s = find(n, lex.file)
+    if s != null { return s }
+    return find(n, 0)
+}
+// The file of that name, if it is used here.
+pub fn file_of(n: *lex.Name) -> u8 {
+    var m = lex.uses[lex.file]
+    var f: u8 = 0
+    while m != 0 {
+        if m & 1 != 0 && lex.files[f] == n { return f }
+        m >>= 1
+        f += 1
+    }
+    return NOWHERE
+}
+// The name behind 'file.', which must be public.
+pub fn there(f: u8) -> *Sym {
+    let n = lex.id()
+    let s = find(n, f)
+    if s == null { lex.wrong(n, why.IS_NOT_IN) }
+    if s.flags & PUB == 0 { lex.wrong(n, why.IS_NOT_PUB) }
+    return s
+}
+
+// ---- types ----
+pub fn fresh(k: u8, a: u8, b: u8, n: u16) -> u8 {
+    if types == temps { lex.bad(why.TOO_MANY_TYPES) }
+    if brief { temps -= 1 }
+    var t = types
+    if brief { t = temps } else { types += 1 }
+    kind[t] = k
+    ta[t] = a
+    tb[t] = b
+    tn[t] = n
+    return t
+}
+pub fn make(k: u8, a: u8, b: u8, n: u16) -> u8 {
+    for t in 10..types {
+        if kind[t] == k && ta[t] == a && tb[t] == b && tn[t] == n { return t }
+    }
+    if brief {
+        for t in temps..u8(TYPES) {
+            if kind[t] == k && ta[t] == a && tb[t] == b && tn[t] == n { return t }
+        }
+    }
+    return fresh(k, a, b, n)
+}
+pub fn ptr(t: u8) -> u8 { return make(PTR, t, 0, 0) }
+pub fn res(t: u8) -> u8 {
+    var r = t
+    while kind[r] == LINK { r = ta[r] }
+    return r
+}
+pub fn k(t: u8) -> u8 { return kind[res(t)] }
+pub fn is_int(t: u8) -> bool {
+    let x = k(t)
+    return x >= U8 && x <= I32 || x == INT
+}
+// The same, with an answer for an integer that nothing decides.
+pub fn sure(t: u8) -> u8 {
+    let x = k(t)
+    if x != INT { return x }
+    let n = tn[res(t)]
+    if n & 4 != 0 { return I32 }
+    if n & 2 != 0 { return U32 }
+    if n != 0 { return U16 }
+    return I16
+}
+pub fn signed(t: u8) -> bool {
+    let x = sure(t)
+    return x == I8 || x == I16 || x == I32
+}
+pub fn long(t: u8) -> bool {
+    let x = sure(t)
+    return x == U32 || x == I32
+}
+pub fn unify(x: u8, y: u8) -> bool {
+    let a = res(x)
+    let b = res(y)
+    if a == b { return true }
+    let p = kind[a]
+    let q = kind[b]
+    if p == ANY || p == INT && q >= U8 && q <= I32 {
+        if b == VOID { return false }
+        kind[a] = LINK
+        ta[a] = b
+        return true
+    }
+    if q == ANY || q == INT && (p >= U8 && p <= I32 || p == INT) {
+        if a == VOID { return false }
+        if p == INT { tn[a] |= tn[b] }
+        kind[b] = LINK
+        ta[b] = a
+        return true
+    }
+    if p != q || p < PTR || tn[a] != tn[b] || p == PARAM { return false }
+    if !unify(ta[a], ta[b]) { return false }
+    return tb[a] == tb[b] || unify(tb[a], tb[b])
+}
+// A type inside a definition, with the types of `of` for its parameters.
+pub fn subst(t: u8, of: u8) -> u8 {
+    let q = kind[t]
+    if q == PARAM {
+        if tn[t] == 0 { return ta[of] }
+        return tb[of]
+    }
+    if q < PTR || ta[of] == 0 { return t }
+    let a = subst(ta[t], of)
+    let b = subst(tb[t], of)
+    if a == ta[t] && b == tb[t] { return t }
+    return make(q, a, b, tn[t])
+}
+pub fn sum(l: *Field, of: u8) -> u16 {
+    var n: u16 = 0
+    var f = l
+    while f != null {
+        n += size(subst(f.ty, of))
+        f = f.next
+    }
+    return n
+}
+// How a value travels: 1 in B, 2 in D, 3 a small enum in B and X, 4 a slice in D and X;
+// 5 a long number, its low word in D; 0 only in memory.
+pub fn width(x: u8) -> u8 {
+    let t = res(x)
+    let q = sure(t)
+    if q < U16 { return u8(q != VOID) }
+    if q <= I16 || q == PTR { return 2 }
+    if q <= I32 { return 5 }
+    if q == SLICE || q == CLO { return 4 }
+    if q == FUN { return 2 }
+    if q < TUPLE || q > ENUM { return 0 }
+    let n = size(t)
+    if n > 3 || n == 3 && q != ENUM { return 0 }
+    if q == TUPLE { if width(ta[t]) == 0 || width(tb[t]) == 0 { return 0 } } else {
+        let s = tn[t] as *Sym
+        if q == STRUCT { if !narrow(s.list, t) { return 0 } } else {
+            var v = s.list
+            while v != null {
+                if !narrow(v.list, t) { return 0 }
+                v = v.next
+            }
+        }
+    }
+    return u8(n)
+}
+fn narrow(l: *Field, of: u8) -> bool {
+    var f = l
+    while f != null {
+        if width(subst(f.ty, of)) == 0 { return false }
+        f = f.next
+    }
+    return true
+}
+var deep: u8
+pub fn size(x: u8) -> u16 {
+    let t = res(x)
+    let q = sure(t)
+    if q < U16 { return u16(q != VOID) }
+    if q <= I16 || q == PTR || q == FUN { return 2 }
+    if q <= I32 || q == SLICE || q == CLO { return 4 }
+    if q == ARR { return tn[t] * size(ta[t]) }
+    if q == TUPLE { return size(ta[t]) + size(tb[t]) }
+    if q == LIST { return tn[t] * size(ta[t]) + 1 + u16(tn[t] > 255) }
+    if q < STRUCT || q > ENUM { lex.bad(why.A_TYPE_IS) }
+    deep += 1
+    if deep > 20 { lex.bad(why.A_TYPE_CONTAINS) }
+    let s = tn[t] as *Sym
+    var n: u16 = 0
+    if q == STRUCT { n = sum(s.list, t) } else {
+        var v = s.list
+        while v != null {
+            n = max(n, sum(v.list, t))
+            v = v.next
+        }
+        n += 1
+    }
+    deep -= 1
+    return n
+}
+fn put(t: *u8) { con.puts(t) }
+pub var owners: bool            // there is an own struct in the program
+// Values of this type have one owner: an own struct, or what holds one.
+pub fn has_owner(x: u8) -> bool {
+    if !owners { return false }
+    let t = res(x)
+    let q = kind[t]
+    if q == ARR { return has_owner(ta[t]) }
+    if q == TUPLE { return has_owner(ta[t]) || has_owner(tb[t]) }
+    if q != STRUCT && q != ENUM { return false }
+    let s = tn[t] as *Sym
+    if q == STRUCT {
+        if s.flags & OWN != 0 { return true }
+        return owner_in(s.list, t)
+    }
+    var v = s.list
+    while v != null {
+        if owner_in(v.list, t) { return true }
+        v = v.next
+    }
+    return false
+}
+pub fn owner_in(l: *Field, of: u8) -> bool {
+    var f = l
+    while f != null {
+        if has_owner(subst(f.ty, of)) { return true }
+        f = f.next
+    }
+    return false
+}
+pub fn show(x: u8) {
+    let t = res(x)
+    match kind[t] {
+        VOID => put("nothing")
+        BOOL => put("bool")
+        U8 => put("u8")
+        I8 => put("i8")
+        U16 => put("u16")
+        I16 => put("i16")
+        U32 => put("u32")
+        I32 => put("i32")
+        PTR => {
+            con.putc('*')
+            show(ta[t])
+        }
+        SLICE => {
+            put("[]")
+            show(ta[t])
+        }
+        ARR => {
+            con.putc('[')
+            con.putn(tn[t])
+            con.putc(']')
+            show(ta[t])
+        }
+        TUPLE => {
+            con.putc('(')
+            var r = t
+            for i in 1..tn[t] {
+                show(ta[r])
+                put(", ")
+                r = tb[r]
+            }
+            show(r)
+            con.putc(')')
+        }
+        STRUCT | ENUM => {
+            let s = tn[t] as *Sym
+            let n = name(s)
+            con.write(lex.spell(n))
+            if s.val != 0 {
+                con.putc('<')
+                show(ta[t])
+                if s.val == 2 {
+                    put(", ")
+                    show(tb[t])
+                }
+                con.putc('>')
+            }
+        }
+        FUN => {
+            put("fn(")
+            var a = tb[t]
+            while a != 0 {
+                if tn[a] != 0 { con.putc('&') }
+                if tn[a] == u16(WRITE) { put("mut ") }
+                show(ta[a])
+                a = tb[a]
+                if a != 0 { put(", ") }
+            }
+            con.putc(')')
+            if ta[t] != VOID {
+                put(" -> ")
+                show(ta[t])
+            }
+        }
+        CLO => {
+            con.putc('&')
+            show(ta[t])
+        }
+        LIST => {
+            put("[..")
+            con.putn(tn[t])
+            con.putc(']')
+            show(ta[t])
+        }
+        INT => put("an integer")
+        NIL => put("null")
+        _ => put("an unknown type")
+    }
+}
+pub fn differ(want: u8, have: u8) {
+    lex.where()
+    put("expected ")
+    show(want)
+    put(", found ")
+    show(have)
+    lex.leave()
+}
+pub fn start() {
+    lex.file = 0
+    types = 0
+    temps = u8(TYPES)
+    for i in 0..8 { fresh(i, 0, 0, 0) }
+    // For numbers and null in trees; never bound.
+    fresh(INT, 0, 0, 0)
+    fresh(NIL, 0, 0, 0)
+    for i in 0..7 {
+        let s = add(lex.names + token.TYPES + i, TYPE)
+        s.ty = u8(i) + BOOL
+        s.flags |= READY | PUB
+    }
+}

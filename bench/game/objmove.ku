@@ -1,0 +1,26 @@
+const NOBJ = 16
+struct Obj {
+    x: i16, y: i16
+    dx: i8, dy: i8
+}
+var objs: [NOBJ]Obj
+
+fn obj_update() {
+    for o in &objs {
+        o.x += i16(o.dx)
+        o.y += i16(o.dy)
+        if o.x > 127 * 16 { o.x -= 256 * 16 }
+        if o.x < -128 * 16 { o.x += 256 * 16 }
+        if o.y > 127 * 16 { o.y -= 256 * 16 }
+        if o.y < -128 * 16 { o.y += 256 * 16 }
+    }
+}
+fn init() {
+    for i in 0..NOBJ {
+        objs[i].x = i * 200 - 1500
+        objs[i].y = i * 111
+        objs[i].dx = i8(i - 8)
+        objs[i].dy = i8(7 - i)
+    }
+}
+fn run() { obj_update() }

@@ -1,0 +1,295 @@
+// The last stage: from code whose addresses are open to a program for FUZIX.  ku5 OUT PARTS [FILE...]
+// Files behind that are no longer needed.
+use con
+use os
+use mem
+use say
+
+const ORG: u16 = 0x0100
+fn bad(t: *u8) { say.bad(t) }
+
+// ---- files ----
+struct File { fd: u16, n: u16, k: u16, buf: [256]u8 }
+var code: File
+var refs: File
+var syms: File
+var out: File
+var path: [84]u8
+fn set_path(name: *u8, end: u8) {
+    var k: u8 = 0
+    while name[k] != 0 && k < 80 {
+        path[k] = name[k]
+        k += 1
+    }
+    if end != 0 {
+        path[k] = '.'
+        path[k + 1] = end
+        k += 2
+    }
+    path[k] = 0
+}
+fn open(f: *File, name: *u8, end: u8, how: u16) {
+    set_path(name, end)
+    f.n = 0
+    f.k = 0
+    match os.sys(1, (&path) as u16, how, 0x1ff) { Ok(d) => f.fd = d, Err(_) => bad("cannot open a file") }
+}
+var over: bool                  // the file has no more
+fn get(f: *File) -> u8 {
+    if f.k == f.n {
+        f.k = 0
+        f.n = 0
+        match os.sys(7, f.fd, (&f.buf) as u16, 256) { Ok(n) => f.n = n, Err(_) => {} }
+        if f.n == 0 {
+            over = true
+            return 0
+        }
+    }
+    f.k += 1
+    return f.buf[f.k - 1]
+}
+fn word(f: *File) -> u16 {
+    let h = get(f)
+    return u16(h) << 8 | u16(get(f))
+}
+fn put(x: u8) {
+    out.buf[out.n] = x
+    out.n += 1
+    if out.n == 256 { flush() }
+}
+fn flush() {
+    let n = out.n
+    out.n = 0
+    if n != 0 {
+        match os.sys(8, out.fd, (&out.buf) as u16, n) { Ok(m) => if m != n { bad("the disk is full") }, Err(_) => bad("cannot write") }
+    }
+}
+fn close(f: *File, name: *u8, end: u8) {
+    os.sys(2, f.fd, 0, 0)
+    if end != 0 {
+        set_path(name, end)
+        os.sys(6, (&path) as u16, 0, 0)
+    }
+}
+
+// ---- parts ----
+// Written in assembly. The file has their number, then for each: the length of its name,
+// the name, the length of the code, how many addresses are in it, where these are and of
+// which part (from 1; 255: main), and the bytes. The first one is the header and what runs
+// before main.
+const PARTS: u8 = 60
+var parts: [PARTS]*u8           // behind the names
+var place: [PARTS]u16
+var need: [PARTS]bool
+var count: u8
+var first: *u8
+fn number(p: *u8) -> u16 { return u16(p[0]) << 8 | u16(p[1]) }
+fn length(i: u8) -> u16 { return number(parts[i]) }
+fn load(name: *u8) {
+    open(&code, name, 0, 0)
+    let size: u16 = 8000
+    let room = mem.keep(size)
+    var n: u16 = 0
+    match os.sys(7, code.fd, room as u16, size) { Ok(k) => n = k, Err(_) => {} }
+    if n == 0 || n == size { bad("cannot read the file with the parts") }
+    close(&code, name, 0)
+    count = room.*
+    if count >= PARTS { bad("too many parts") }
+    first = room + 1
+    var p = first
+    for i in 0..count {
+        p += u16(p.*) + 1
+        parts[i] = p
+        p += number(p) + u16(p[2]) * 3 + 3
+    }
+}
+// The part whose name comes next in the file of the symbols.
+fn find(n: u8) -> u8 {
+    var s: [40]u8
+    if n > 40 { bad("a name is too long") }
+    for i in 0..n { s[i] = get(&syms) }
+    var p = first
+    for i in 0..count {
+        if p.* == n {
+            var k: u8 = 0
+            while k < n && p[k + 1] == s[k] { k += 1 }
+            if k == n {
+                needed(i)
+                return i
+            }
+        }
+        p = parts[i]
+        p += number(p) + u16(p[2]) * 3 + 3
+    }
+    say.where = &s[0]
+    say.wlen = n
+    bad("there is no such part: it is wanted")
+    return 0
+}
+fn needed(k: u8) {
+    if need[k] { return }
+    need[k] = true
+    var r = parts[k] + 3
+    for j in 0..parts[k][2] {
+        if r[2] != 255 { needed(r[2] - 1) }
+        r += 3
+    }
+}
+
+// ---- symbols ----
+// For each its address, and what that is: ABS, or more to do.
+var where: *u16
+var how: *u8
+var symbols: u16
+const ABS: u8 = 1
+const REST: u8 = 2              // behind the code
+const PART: u8 = 3              // of this part
+var routines: [32]u8            // which part each routine is
+var rest: u16
+var top: u16
+fn address(w: u16) -> u16 {
+    if w >= symbols { return place[routines[w - symbols]] }
+    let a = where[w]
+    match how[w] {
+        ABS => return a
+        REST => return a + top
+        PART => return place[a]
+        _ => bad("something is mentioned that is not there")
+    }
+    return 0
+}
+fn too_much() { bad("the program needs too much memory") }
+fn put_part(i: u8, main: u16) {
+    let p = parts[i]
+    let k = p[2]
+    let body = p + 3 + u16(k) * 3
+    var r = p + 3
+    for j in 0..k {
+        let at = body + number(r)
+        var v = number(at)
+        if r[2] == 255 { v += main } else { v += place[r[2] - 1] }
+        at[0] = u8(v >> 8)
+        at[1] = u8(v)
+        r += 3
+    }
+    for j in 0..length(i) { put(body[j]) }
+}
+var pool: [24000]u8
+fn main(args: []*u8) -> u8 {
+    if args.len < 3 {
+        con.puts("ku5 OUT PARTS\n")
+        return 1
+    }
+    mem.start(0xd000)
+    let name = args[1]
+    load(args[2])
+    open(&syms, name, 's', 0)
+    get(&syms)
+    symbols = word(&syms)
+    word(&syms)
+    where = mem.keep(symbols * 2) as *u16
+    how = mem.keep(symbols)
+    for i in 0..symbols { how[i] = 0 }
+    let start = ORG + length(0)
+    var main: u16 = 0xffff
+    var gives = false
+    var r: u8 = 0
+    var here: u16 = 0
+    loop {
+        let k = get(&syms)
+        if k == 0 { break }
+        let a = word(&syms)
+        let b = word(&syms)
+        match k {
+            'A' => {
+                how[a] = ABS
+                where[a] = b + start
+            }
+            'G' => {
+                how[a] = REST
+                where[a] = rest
+                rest += b
+                if rest < b { too_much() }
+            }
+            'X' => {
+                how[a] = PART
+                where[a] = u16(find(u8(b)))
+            }
+            'N' => {
+                if r == 32 { bad("too many routines") }
+                routines[r] = find(u8(a))
+                r += 1
+            }
+            'M' => {
+                main = a
+                gives = b != 0
+            }
+            'E' => here = a + start
+            _ => bad("the file with the symbols is damaged")
+        }
+    }
+    close(&syms, name, 's')
+    if main == 0xffff { bad("there is no fn main") }
+    // Where everything is: the code of functions, the parts, variables without a value.
+    open(&code, name, 't', 0)
+    open(&refs, name, 'r', 0)
+    for i in 1..count {
+        if need[i] {
+            place[i] = here
+            here += length(i)
+        }
+    }
+    let full = here
+    here = max(here, ORG + 64)
+    top = here
+    let last = top + rest
+    if last < top || last > 0xdc00 { too_much() }
+    // The header, and whether main gives a number.
+    let p = parts[0]
+    let h = p + 3 + u16(p[2]) * 3
+    let size = here - ORG
+    h[6] = u8(size >> 8)
+    h[7] = u8(size)
+    h[10] = u8(rest >> 8)
+    h[11] = u8(rest)
+    if gives { h[length(0) - 6] = 0x12 }
+    let entry = address(main)
+    open(&out, name, 0, 0x501)
+    put_part(0, entry)
+    over = false
+    var next = word(&refs)
+    var at: u16 = 0
+    var more = !over
+    over = false
+    loop {
+        let x = get(&code)
+        if over { break }
+        if more && at == next {
+            let v = (u16(x) << 8 | u16(get(&code))) + address(word(&refs))
+            put(u8(v >> 8))
+            put(u8(v))
+            at += 2
+            next = word(&refs)
+            more = !over
+            over = false
+        } else {
+            put(x)
+            at += 1
+        }
+    }
+    for j in 1..count { if need[j] { put_part(j, entry) } }
+    for j in full..here { put(0) }
+    flush()
+    close(&out, name, 0)
+    close(&code, name, 't')
+    close(&refs, name, 'r')
+    for i in 3..args.len {
+        set_path(args[i], 0)
+        os.sys(6, (&path) as u16, 0, 0)
+    }
+    con.putn(size)
+    con.puts(" bytes, memory up to ")
+    con.puthex(last)
+    con.puts("\n")
+    return 0
+}

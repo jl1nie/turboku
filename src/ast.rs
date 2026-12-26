@@ -1,0 +1,131 @@
+#[derive(Debug, Clone)]
+pub struct Expr {
+    pub k: EK,
+    pub line: u32,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BinOp {
+    Add, Sub, Mul, Div, Rem, And, Or, Xor, Shl, Shr,
+    Eq, Ne, Lt, Le, Gt, Ge, LAnd, LOr,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UnOp { Neg, Not, LNot }
+/// How a parameter gets its value: its own, or the caller's variable for reading or changing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lend { No, Read, Write }
+#[derive(Debug, Clone)]
+pub enum EK {
+    Int(i64),
+    Bool(bool),
+    Null,
+    Str(Vec<u8>),
+    Name(String),
+    Un(UnOp, Box<Expr>),
+    Bin(BinOp, Box<Expr>, Box<Expr>),
+    Call(String, Vec<Expr>),
+    Index(Box<Expr>, Box<Expr>),
+    /// a[lo..hi], both ends optional.
+    Slice(Box<Expr>, Option<Box<Expr>>, Option<Box<Expr>>),
+    Field(Box<Expr>, String),
+    Deref(Box<Expr>),
+    Addr(Box<Expr>),
+    As(Box<Expr>, TyE),
+    SizeOf(TyE),
+    /// Enum.Variant(values)
+    Variant(String, String, Vec<Expr>),
+    /// Call of a value: table[i](x), (s.f)(x)
+    CallP(Box<Expr>, Vec<Expr>),
+    /// |x, y| ...; the bool tells that the body is one expression.
+    Closure(Vec<Pat>, Block, bool),
+    /// (a..b), where a chain starts.
+    Range(Box<Expr>, Box<Expr>),
+    /// The initial value of a global, or [] for an empty list.
+    List(Vec<Expr>),
+}
+/// A name for a value, or names for its parts: (i, x).
+#[derive(Debug, Clone)]
+pub enum Pat {
+    Name(String),
+    Both(Vec<Pat>),
+}
+impl Pat {
+    pub fn names(&self) -> Vec<String> {
+        match self {
+            Pat::Name(n) => vec![n.clone()],
+            Pat::Both(v) => v.iter().flat_map(Pat::names).collect(),
+        }
+    }
+}
+#[derive(Debug, Clone)]
+pub struct TyE {
+    pub k: TK,
+    pub line: u32,
+}
+#[derive(Debug, Clone)]
+pub enum TK {
+    Name(String),
+    /// Name<types>
+    Gen(String, Vec<TyE>),
+    Ptr(Box<TyE>),
+    Arr(Box<Expr>, Box<TyE>),
+    /// []T, and [..N]T: up to N elements in place.
+    Slice(Box<TyE>),
+    List(Box<Expr>, Box<TyE>),
+    /// Parameters (with how they are lent) and result.
+    Fn(Vec<(TyE, Lend)>, Option<Box<TyE>>),
+}
+#[derive(Debug, Clone)]
+pub struct Stmt {
+    pub k: SK,
+    pub line: u32,
+}
+pub type Block = Vec<Stmt>;
+#[derive(Debug, Clone)]
+pub enum SK {
+    Var { name: String, mutable: bool, ty: Option<TyE>, init: Option<Expr> },
+    /// let Name(a, _, b) = value
+    Take { mutable: bool, name: String, parts: Vec<Expr>, init: Expr },
+    Assign(Expr, Option<BinOp>, Expr),
+    Expr(Expr),
+    If(Expr, Block, Block),
+    While(Expr, Block),
+    Loop(Block),
+    For { var: String, lo: Expr, hi: Expr, body: Block },
+    Each { var: String, by_ref: bool, arr: Expr, body: Block },
+    /// for (i, x) in chain
+    Chain { pat: Pat, over: Expr, body: Block },
+    Match(Expr, Vec<(Vec<Expr>, Block)>, Option<Block>),
+    Break,
+    Continue,
+    Return(Option<Expr>),
+    Block(Block),
+}
+#[derive(Debug, Clone)]
+pub struct Func {
+    pub name: String,
+    /// Name, type, and whether the caller only lends it (`&T`, `&mut T`).
+    pub params: Vec<(String, TyE, Lend)>,
+    pub ret: Option<TyE>,
+    pub body: Block,
+    /// `extern fn`: its assembly text, from the .s file next to this one.
+    pub text: Option<std::rc::Rc<str>>,
+    pub line: u32,
+    pub end_line: u32,
+}
+/// An item of a file.
+#[derive(Debug, Clone)]
+pub struct Top {
+    pub item: Item,
+    pub public: bool,
+    /// Set when the files are joined.
+    pub module: usize,
+    pub file: std::rc::Rc<str>,
+}
+#[derive(Debug, Clone)]
+pub enum Item {
+    Func(Func),
+    Global { name: String, mutable: bool, ty: Option<TyE>, init: Option<Expr>, line: u32 },
+    Const { name: String, ty: Option<TyE>, val: Expr, line: u32 },
+    Struct { name: String, own: bool, params: Vec<String>, fields: Vec<(String, TyE)>, line: u32 },
+    Enum { name: String, params: Vec<String>, variants: Vec<(String, Vec<TyE>, u32)>, line: u32 },
+}

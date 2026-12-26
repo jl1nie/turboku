@@ -1,0 +1,12 @@
+[package]
+name = "ku"
+version = "0.0.1"
+edition = "2024"
+description = "Prototype compiler: a small, type-inferred language to native 6809 code (working name)"
+license = "MIT"
+
+[dependencies]
+rs6809 = { git = "https://github.com/jl1nie/rs6809", rev = "74b1c25b8801e1f64dc2ce7b9bbe6fa8d69d376f" }
+
+[profile.dev]
+opt-level = 1

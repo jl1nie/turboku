@@ -1,0 +1,16 @@
+// A queue of 16 bytes. Put and take keep their own place, so nothing moves.
+pub struct Ring { buf: [16]u8, first: u8, count: u8 }
+
+pub fn put(r: &mut Ring, x: u8) -> bool {
+    if r.count == 16 { return false }
+    r.buf[(r.first + r.count) & 15] = x
+    r.count += 1
+    return true
+}
+pub fn take(r: &mut Ring) -> Option<u8> {
+    if r.count == 0 { return None }
+    let x = r.buf[r.first]
+    r.first = (r.first + 1) & 15
+    r.count -= 1
+    return Some(x)
+}

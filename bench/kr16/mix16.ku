@@ -1,0 +1,9 @@
+fn bench_run(seed: u16) -> u16 {
+    var state = seed
+    for i in 0..1024 {
+        state ^= state << 7
+        state ^= state >> 9
+        state += 0x9e37
+    }
+    return state
+}

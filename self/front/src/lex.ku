@@ -1,0 +1,257 @@
+// The tokens of the program, from the file that the first stage wrote.
+use os
+use con
+use mem
+use long
+use token
+use why
+
+// One for each name, in the order of their numbers.
+pub struct Name { syms: u16 }
+pub var names: *Name
+pub var count: u16
+pub fn number(n: *Name) -> u16 { return u16((n as u16 - names as u16) / sizeof(Name)) }
+
+var fd: u16
+var text_at: [2]u16             // where the texts of the names start; the numbers before
+pub var files: [32]*Name
+var starts: [32][2]u16
+pub var uses: [32]u32           // files used, by file: a bit each
+pub var file: u8                // the one being read
+
+var buf: [256]u8
+var at: u16                     // in buf
+var end: u16
+var base: u16                   // where buf is in the part of the file
+fn read(to: *u8, n: u16) -> u16 {
+    match os.sys(7, fd, to as u16, n) { Ok(k) => return k, Err(_) => return 0 }
+}
+fn take() -> u8 {
+    if at == end {
+        base += end
+        at = 0
+        end = read(&buf, 256)
+        if end == 0 { bad(why.THE_FILE_OF) }
+    }
+    at += 1
+    return buf[at - 1]
+}
+fn word() -> u16 {
+    let h = take()
+    return u16(h) << 8 | u16(take())
+}
+fn num_() -> u16 {
+    let h = take()
+    if h < 128 { return u16(h) }
+    return u16(h & 127) << 8 | u16(take())
+}
+fn go_to(from: &[2]u16, pos: u16) {
+    var to: [2]u16
+    to[1] = from[1] + pos
+    to[0] = from[0] + u16(to[1] < pos)
+    os.sys(9, fd, (&to) as u16, 0)
+}
+fn seek(f: u8, pos: u16) {
+    file = f
+    base = pos
+    at = 0
+    end = 0
+    go_to(&starts[f], pos)
+}
+// Returns how many files there are.
+pub fn start(path: *u8) -> u8 {
+    match os.sys(1, path as u16, 0, 0) { Ok(n) => fd = n, Err(_) => {
+        con.puts("cannot open the file of tokens\n")
+        os.exit(1)
+    } }
+    var to: [2]u16
+    to[0] = 0xffff
+    to[1] = 0xfffb
+    os.sys(9, fd, (&to) as u16, 2)
+    read((&to) as *u8, 4)
+    text_at[0] = to[0]
+    text_at[1] = to[1]
+    to[0] = 0
+    to[1] = 0
+    go_to(&text_at, 0)
+    at = 0
+    end = 0
+    let n = take()
+    // The names are not known before the files.
+    for i in 0..n {
+        files[i] = word() as *Name
+        starts[i][0] = word()
+        starts[i][1] = word()
+        uses[i] = u32(word()) << 16
+        uses[i] |= u32(word())
+    }
+    count = word()
+    names = mem.keep(count * sizeof(Name)) as *Name
+    for i in 0..n { files[i] = names + files[i] as u16 }
+    // From here on: where the numbers for the texts are.
+    let more = u16(n) * 10 + 3
+    text_at[1] += more
+    if text_at[1] < more { text_at[0] += 1 }
+    return n
+}
+// The text of a name, until the next is asked for.
+var letters: [64]u8
+pub fn spell(n: *Name) -> []u8 {
+    let k = number(n)
+    var at: [2]u16
+    go_to(&text_at, k * 2)
+    read((&at) as *u8, 4)
+    let size = at[1] - at[0]
+    // Two steps, as it may be far.
+    go_to(&text_at, count * 2 + 2)
+    os.sys(9, fd, far(at[0]), 1)
+    read(&letters, size)
+    go_to(&starts[file], base + end)
+    return letters[..size]
+}
+var step: [2]u16
+fn far(n: u16) -> u16 {
+    step[0] = 0
+    step[1] = n
+    return (&step) as u16
+}
+
+// ---- mistakes ----
+pub fn where() {
+    con.write(spell(files[file]))
+    con.puts(".ku:")
+    con.putn(line)
+    con.puts(": ")
+}
+pub fn show(n: *Name) {
+    con.putc('\'')
+    con.write(spell(n))
+    con.puts("' ")
+}
+pub fn leave() {
+    con.putc('\n')
+    os.exit(1)
+}
+// The first stage has the texts.
+pub var me: *u8                 // the path of this one, which ends in 1
+fn say(n: u8) {
+    var i: u16 = 0
+    while me[i + 1] != 0 { i += 1 }
+    me[i] = '0'
+    var number: [2]u8
+    number[0] = n + 1
+    number[1] = 0
+    var args: [4]*u8
+    args[0] = me
+    args[1] = "-e"
+    args[2] = &number[0]
+    args[3] = null
+    os.sys(23, me as u16, (&args) as u16, (&args[3]) as u16)
+    con.puts("mistake ")
+    con.putn(u16(n))
+    leave()
+}
+pub fn bad(t: u8) {
+    where()
+    say(t)
+}
+pub fn wrong(n: *Name, t: u8) {
+    where()
+    show(n)
+    say(t)
+}
+
+// ---- tokens ----
+pub var tok: u8
+pub var num: u16
+pub var high: u16               // of a number: the word above it
+pub var name: *Name
+pub var text: [256]u8
+pub var size: u8
+pub var begin: u16              // where tok starts, behind the start of the file
+pub var line: u16
+var after: u16                  // the line behind a new line
+
+// Go on reading there.
+pub fn go(f: u8, pos: u16) {
+    after = 0
+    seek(f, pos)
+    next()
+}
+pub fn next() {
+    if after != 0 { line = after }
+    begin = base + at
+    tok = take()
+    if tok == token.LINE {
+        line = word()
+        after = 0
+        tok = take()
+    }
+    match tok {
+        token.NL => after = word()
+        token.NAME => name = names + num_()
+        token.NUM => {
+            high = 0
+            num = word()
+        }
+        token.LONG => {
+            high = word()
+            num = word()
+            tok = token.NUM
+        }
+        token.STR => {
+            size = take()
+            for i in 0..size { text[i] = take() }
+        }
+        _ => {}
+    }
+}
+// To look at something else for a while, behind a name.
+pub struct Place { file: u8, tok: u8, pos: u16, begin: u16, line: u16, after: u16 }
+pub fn here() -> Place { return Place(file, tok, base + at, begin, line, after) }
+pub fn return_to(p: &Place) {
+    seek(p.file, p.pos)
+    tok = p.tok
+    begin = p.begin
+    line = p.line
+    after = p.after
+}
+// Back to a new line that was passed.
+pub fn again(pos: u16) { go(file, pos) }
+
+// ---- small steps of a parser ----
+pub fn eat(t: u8) -> bool {
+    if tok != t { return false }
+    next()
+    return true
+}
+pub fn want(t: u8) {
+    if tok == t {
+        next()
+        return
+    }
+    where()
+    con.puts("expected ")
+    if t < 32 || t > 127 { con.puts("something else") } else {
+        con.putc('\'')
+        con.putc(t)
+        con.putc('\'')
+    }
+    leave()
+}
+pub fn id() -> *Name {
+    let n = name
+    if tok != token.NAME { bad(why.EXPECTED_A_NAME) }
+    next()
+    return n
+}
+pub fn lines() { while tok == token.NL || tok == ';' { next() } }
+pub fn stmt_end() {
+    if tok == '}' || tok == ',' || tok == token.EOF { return }
+    if tok != token.NL && tok != ';' { bad(why.EXPECTED_END_OF) }
+    lines()
+}
+// The '>' of type arguments may be the first half of '>>' or of '>='.
+pub fn close() {
+    if tok == token.SHR { tok = '>' } else if tok == token.GE { tok = '=' } else { want('>') }
+}

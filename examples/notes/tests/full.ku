@@ -1,0 +1,16 @@
+use file
+
+// The fifth file does not fit; the four others are closed again.
+fn fill(n: u8) -> bool {
+    match file.open() {
+        Ok(f) => {
+            let r = if_more(n)
+            file.close(f)
+            return r
+        }
+        Err(e) => return n == 4 && e == file.Fault.Full
+    }
+}
+fn if_more(n: u8) -> bool { return fill(n + 1) }
+
+fn test_fifth_file() -> bool { return fill(0) && file.free() == 4 }

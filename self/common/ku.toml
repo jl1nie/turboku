@@ -1,0 +1,4 @@
+name = "common"
+target = "fuzix"
+
+[deps]

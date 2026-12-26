@@ -1,0 +1,111 @@
+use con
+struct P { a: u16, b: u16, c: u16 }
+struct Ops { n: u8, go: fn(u16) -> u16 }
+var log: u16
+fn inc(x: u16) -> u16 { return x + 1 }
+fn dbl(x: u16) -> u16 { return x + x }
+let table: [2]fn(u16) -> u16 = [inc, dbl]
+fn times(n: u16, f: &fn(u16)) { for i in 0..n { f(i) } }
+fn on(n: u16, f: &fn(u16)) { times(n, &f) }
+fn map(x: u16, f: &fn(u16) -> u16) -> u16 { return f(f(x)) }
+fn both(f: &fn(u16) -> u16, g: &fn(u16) -> u16, x: u16) -> u16 { return f(g(x)) + g(f(x)) }
+fn pick(up: bool) -> fn(u16) -> u16 { if up { return inc }
+ return dbl }
+fn call(f: fn(u16) -> u16, x: u16) -> u16 { return f(x) }
+fn mk(f: &fn(u16) -> P, n: u16) -> u16 { let p = f(n)
+ return p.a * 100 + p.b * 10 + p.c }
+fn find(n: u16, f: &fn(u16) -> Option<u16>) -> u16 { for i in 0..n { match f(i) { Some(v) => return v, None => {} } }
+ return 99 }
+fn t(x: u16) { con.putn(x)
+ con.putc(' ') }
+fn a1() -> u16 { return call(inc, 4) * 10 + call(dbl, 4) }
+fn a2() -> u16 { let g = pick(false)
+ return g(7) + pick(true)(1) }
+fn a3() -> u16 { var r: u16 = 0
+ for i in 0..2 { r = r * 10 + table[i](4) }
+ return r }
+fn a4() -> u16 { let o = Ops(2, dbl)
+ return o.go(3) + u16(o.n) }
+fn a5() -> u16 { var g = inc
+ if g == inc { g = dbl }
+ return g(6) }
+fn a6() -> u16 { return call(|x| x * 3, 5) }
+fn a7() -> u16 { let g: fn(u16) -> u16 = |x| { return x ^ 5 }
+ return g(1) }
+fn a8() -> u16 { return map(3, &inc) * 10 + map(3, &table[1]) }
+fn b1() -> u16 { var s = 0
+ times(5, |i| { s += i })
+ return s }
+fn b2() -> u16 { var s = 0
+ on(5, |i| { s += i })
+ return s }
+fn b3() -> u16 { var a = 1
+ var b = 0
+ times(5, |i| { let t = a + b
+ b = a
+ a = t })
+ return a * 10 + b }
+fn b4() -> u16 { var s = 1
+ for k in 0..3 { s += k
+ times(2, |i| { s = s * 2 + k })
+ s -= 1 }
+ return s }
+fn b5() -> u16 { let k = 7
+ return map(1, |x| x * k) }
+fn b6() -> u16 { var p = P(1, 2, 3)
+ times(3, |i| { p.b += i
+ p.c = p.a })
+ return p.a * 100 + p.b * 10 + p.c }
+fn b7() -> u16 { return mk(|x| P(x, x + 1, x + 2), 3) }
+fn b8() -> u16 { return find(9, |x| { if x * x > 20 { return Some(x) }
+ return None }) }
+fn b9() -> u16 { var n = 0
+ return both(|x| { n += 1
+ return x + n }, |x| x * 2, 5) * 10 + n }
+fn c1() -> u16 { var s = 0
+ times(3, |i| times(2, |j| { s += i * 10 + j }))
+ return s }
+fn c2() -> u16 { var s = 0
+ let k = 2
+ times(2, |i| { var u = i
+ times(2, |j| times(2, |m| { u += j + k
+ s += u + m })) })
+ return s }
+fn g(n: u16, p: P) -> u16 { times(2, |i| { n += p.c
+ p.a += i })
+ return n * 10 + p.a }
+fn h(x: &mut u16) { times(3, |i| { x += i }) }
+fn j(g: &fn(u16) -> u16) -> u16 { var s = 0
+ times(3, |i| { s += g(i) })
+ return s }
+fn d1() -> u16 { var a = 5
+ h(&a)
+ return a }
+fn d2() -> u16 { var s = 0
+ for i in 0..3 { times(2, |j| { s += i * j + i }) }
+ return s }
+fn main() {
+  t(a1())
+  t(a2())
+  t(a3())
+  t(a4())
+  t(a5())
+  t(a6())
+  t(a7())
+  t(a8())
+  t(b1())
+  t(b2())
+  t(b3())
+  t(b4())
+  t(b5())
+  t(b6())
+  t(b7())
+  t(b8())
+  t(b9())
+  t(c1())
+  t(c2())
+  t(g(3, P(1, 2, 3)))
+  t(d1())
+  t(j(&inc))
+  t(d2())
+}

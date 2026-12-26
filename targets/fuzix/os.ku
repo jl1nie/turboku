@@ -1,0 +1,71 @@
+// Files and the end of a program, on FUZIX.
+// Errors are FUZIX's numbers; `why` has words for the common ones.
+pub const MISSING: u8 = 2
+pub const DENIED: u8 = 13
+pub const EXISTS: u8 = 17
+pub const FULL: u8 = 28
+pub const TOO_LONG: u8 = 37
+
+// Any call of FUZIX: its number and up to three values.
+pub extern fn sys(call: u16, a: u16, b: u16, c: u16) -> Result<u16, u8>
+
+pub own struct File { fd: u8 }
+
+fn start(name: []u8, how: u16) -> Result<File, u8> {
+    var path: [128]u8           // FUZIX wants a 0 at the end
+    if name.len >= 128 { return Err(TOO_LONG) }
+    for i in 0..name.len { path[i] = name[i] }
+    path[name.len] = 0
+    match sys(1, (&path) as u16, how, 0x1b6) {
+        Ok(fd) => return Ok(File(u8(fd)))
+        Err(e) => return Err(e)
+    }
+}
+pub fn open(name: []u8) -> Result<File, u8> { return start(name, 0) }
+// Empty, whether it was there or not.
+pub fn create(name: []u8) -> Result<File, u8> { return start(name, 0x501) }
+// To write behind what is there.
+pub fn append(name: []u8) -> Result<File, u8> { return start(name, 0x105) }
+// What every program starts with. Closing these does nothing.
+pub fn stdin() -> File { return File(0) }
+pub fn stdout() -> File { return File(1) }
+pub fn stderr() -> File { return File(2) }
+
+// Fills `to` from the start, as far as there is something; 0 bytes mean the end.
+pub fn read(f: &File, to: []u8) -> Result<u16, u8> {
+    return sys(7, u16(f.fd), (&to[0]) as u16, min(to.len, 0x7fff))
+}
+// How many bytes went.
+pub fn write(f: &File, from: []u8) -> Result<u16, u8> {
+    return sys(8, u16(f.fd), (&from[0]) as u16, min(from.len, 0x7fff))
+}
+// The next read or write is at this place.
+pub fn seek(f: &File, at: u32) -> Result<u16, u8> {
+    var place: [2]u16
+    place[0] = u16(at >> 16)
+    place[1] = u16(at)
+    return sys(9, u16(f.fd), (&place) as u16, 0)
+}
+pub fn close(f: File) {
+    let File(fd) = f
+    if fd > 2 { sys(2, u16(fd), 0, 0) }
+}
+pub fn remove(name: []u8) -> Result<u16, u8> {
+    var path: [128]u8
+    if name.len >= 128 { return Err(TOO_LONG) }
+    for i in 0..name.len { path[i] = name[i] }
+    path[name.len] = 0
+    return sys(6, (&path) as u16, 0, 0)
+}
+// Ends the program here. From main, returning the number is enough.
+pub fn exit(code: u8) { sys(0, u16(code), 0, 0) }
+pub fn why(e: u8) -> []u8 {
+    match e {
+        MISSING => return "no such file"
+        DENIED => return "not allowed"
+        EXISTS => return "it is there already"
+        FULL => return "the disk is full"
+        TOO_LONG => return "the name is too long"
+        _ => return "input or output failed"
+    }
+}

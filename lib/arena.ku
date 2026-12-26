@@ -1,0 +1,28 @@
+// Memory handed out piece by piece and given back all at once.
+pub struct Arena { at: *u8, end: *u8 }
+
+pub fn new(room: []u8) -> Arena {
+    let p = &room[0]
+    return Arena(p, p + room.len)
+}
+pub fn left(a: &Arena) -> u16 { return a.end as u16 - a.at as u16 }
+// n bytes, or nothing when the rest is too small.
+pub fn take(a: &mut Arena, n: u16) -> Option<*u8> {
+    if left(&a) < n { return None }
+    let p = a.at
+    a.at = p + n
+    return Some(p)
+}
+// The bytes of a text, kept.
+pub fn keep(a: &mut Arena, s: []u8) -> Option<[]u8> {
+    match take(&a, s.len) {
+        Some(p) => {
+            for i in 0..s.len { p[i] = s[i] }
+            return Some(p[0..s.len])
+        }
+        None => return None
+    }
+}
+// Everything taken after `mark` is given back.
+pub fn mark(a: &Arena) -> *u8 { return a.at }
+pub fn back(a: &mut Arena, m: *u8) { a.at = m }

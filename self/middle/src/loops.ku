@@ -1,0 +1,449 @@
+// Loops that walk through arrays with pointers and count in bytes.
+use mem
+use tree
+use load
+use simp
+use look
+use opt
+
+const MOST: u8 = 2              // pointers that walk at the same time: there are two registers
+var list: *tree.Ex              // where the loop stands
+
+pub fn better(b: *tree.St) -> *tree.St {
+    var v = load.vars
+    var any = false
+    while v != null {
+        // Small numbers in a byte.
+        if v.w == 2 && v.flags & (tree.RANGE | tree.PTR | tree.TAKEN) == tree.RANGE && v.lo < 256 && v.hi < 256 {
+            let n = opt.new(1, v.flags)
+            n.lo = v.lo
+            n.hi = v.hi
+            opt.stands(v, simp.zext(n as *tree.Ex))
+            any = true
+        }
+        v = v.next
+    }
+    var l = b as *tree.Ex
+    if any {
+        narrow(l)
+        opt.settle()
+        opt.map(l, opt.SIMPLE)
+    }
+    opt.recount(l)
+    top = b
+    l = walk_all(l)
+    return opt.clean(l as *tree.St)
+}
+var top: *tree.St
+// Statements that write to a variable whose place a byte takes, then all values.
+fn narrow(l: *tree.Ex) {
+    var s = l as *tree.St
+    while s != null {
+        match s.op {
+            tree.SET => {
+                let n = byte_of(s.a)
+                if n != null {
+                    s.a = n
+                    s.b = simp.lo(simp.simplify(opt.apply(s.b, opt.PUT)))
+                } else { s.b = opt.apply(s.b, opt.PUT) }
+            }
+            tree.LOOP => {
+                if s.count != null && byte_of(s.count as *tree.Ex) != null {
+                    // An end of 256 is 0.
+                    s.d = simp.two(tree.NE, 1, byte_of(s.count as *tree.Ex), simp.lo(simp.simplify(opt.apply(s.d.b, opt.PUT))))
+                    s.count = byte_of(s.count as *tree.Ex) as *tree.Var
+                } else if s.d != null { s.d = opt.apply(s.d, opt.PUT) }
+                if s.a != null { s.a = opt.apply(s.a, opt.PUT) }
+                narrow(s.b)
+                narrow(s.c)
+            }
+            tree.IF => {
+                s.a = opt.apply(s.a, opt.PUT)
+                narrow(s.b)
+                narrow(s.c)
+            }
+            tree.SWITCH => {
+                s.a = opt.apply(s.a, opt.PUT)
+                var a = s.b as *tree.St
+                while a != null {
+                    narrow(a.b)
+                    a = a.next
+                }
+                narrow(s.c)
+            }
+            _ => {
+                let next = s.next
+                s.next = null
+                opt.map(s as *tree.Ex, opt.PUT)
+                s.next = next
+            }
+        }
+        s = s.next
+    }
+}
+fn byte_of(v: *tree.Ex) -> *tree.Ex {
+    let h = (v as *tree.Var).home as *tree.Ex
+    if h == null { return null }
+    return h.a
+}
+
+// ---- pointers ----
+var walking: u8                 // pointers that inner loops have already
+fn walk_all(b: *tree.Ex) -> *tree.Ex {
+    var r = b
+    var s = b as *tree.St
+    var most: u8 = 0
+    while s != null {
+        walking = 0
+        match s.op {
+            tree.IF => {
+                s.b = walk_all(s.b)
+                let k = walking
+                s.c = walk_all(s.c)
+                walking = max(walking, k)
+            }
+            tree.SWITCH => {
+                var k: u8 = 0
+                var a = s.b as *tree.St
+                while a != null {
+                    a.b = walk_all(a.b)
+                    k = max(k, walking)
+                    a = a.next
+                }
+                s.c = walk_all(s.c)
+                walking = max(walking, k)
+            }
+            tree.LOOP => {
+                s.b = walk_all(s.b)
+                if s.k > 2 || s.k == 0 {
+                    list = r
+                    while walking < MOST && walk(s) { walking += 1 }
+                    count(s)
+                    r = list
+                }
+            }
+            _ => {}
+        }
+        most = max(most, walking)
+        s = s.next
+    }
+    walking = most
+    return r
+}
+// Puts `n` before the loop.
+fn insert(n: *tree.St, s: *tree.St) {
+    if list as *tree.St == s {
+        list = n as *tree.Ex
+    } else {
+        var p = list as *tree.St
+        while p.next != s { p = p.next }
+        p.next = n
+    }
+    n.next = s
+}
+// index = v or v + c, through widths that lose nothing.
+var iv: *tree.Var
+var ic: u16
+var iw: u8
+fn on_var(i: *tree.Ex) -> bool {
+    var e = i
+    while e.op == tree.ZEXT || e.op == tree.SEXT { e = e.a }
+    ic = 0
+    iw = e.w
+    if e.op == tree.ADD && e.b.op == tree.INT {
+        ic = e.b.val
+        if iw == 1 && ic > 127 { ic |= 0xff00 }
+        e = e.a
+    }
+    if e.op != tree.LOCAL { return false }
+    iv = e as *tree.Var
+    return true
+}
+fn fixed(s: *tree.St, e: *tree.Ex) -> bool {
+    if e.op == tree.LOCAL { return !opt.sets(s.b, e as *tree.Var) && !opt.sets(s.c, e as *tree.Var) }
+    if e.op == tree.INT || e.op <= tree.FRAME || e.op == tree.HELP { return true }
+    if e.op == tree.LOAD || e.op == tree.CALL { return false }
+    return fixed(s, e.a) && (!tree.binary(e.op) || fixed(s, e.b))
+}
+// All writes to `v` in the loop are steps; a pointer can follow them exactly.
+var writes: u8
+var down: bool
+fn steps(l: *tree.Ex, v: *tree.Var) -> bool {
+    var s = l as *tree.St
+    while s != null {
+        match s.op {
+            tree.SET => if s.a as *tree.Var == v {
+                let c = opt.stride(s, v)
+                if c == 0 { return false }
+                if c != 0xffff { down = false }
+                writes += 1
+            }
+            tree.IF | tree.LOOP => if !steps(s.b, v) || !steps(s.c, v) { return false }
+            tree.SWITCH => {
+                var a = s.b as *tree.St
+                while a != null {
+                    if !steps(a.b, v) { return false }
+                    a = a.next
+                }
+                if !steps(s.c, v) { return false }
+            }
+            _ => if opt.sets_here(s, v) { return false }
+        }
+        s = s.next
+    }
+    return true
+}
+fn above_zero(e: *tree.Ex, v: *tree.Var) -> bool {
+    if e.op == tree.LAND { return above_zero(e.a, v) || above_zero(e.b, v) }
+    return (e.op == tree.NE || e.op == tree.GTS) && e.a as *tree.Var == v && e.b.op == tree.INT && e.b.val == 0
+}
+fn follows(s: *tree.St, v: *tree.Var, w: u8) -> bool {
+    writes = 0
+    down = true
+    if !steps(s.b, v) || !steps(s.c, v) || writes == 0 { return false }
+    if w == 2 || v.flags & tree.RANGE != 0 { return true }
+    // A byte could go round: only `while v > 0 { ... v -= 1 }`.
+    return writes == 1 && down && s.a != null && above_zero(s.a, v) && (direct(s.b, v) || direct(s.c, v))
+}
+fn direct(l: *tree.Ex, v: *tree.Var) -> bool {
+    var s = l as *tree.St
+    while s != null {
+        if opt.stride(s, v) != 0 { return true }
+        s = s.next
+    }
+    return false
+}
+// An element that a pointer could walk to.
+var found: *tree.Ex
+fn seek(e: *tree.Ex, s: *tree.St) {
+    if e.op == tree.INT || e.op <= tree.FRAME || e.op == tree.HELP || found != null { return }
+    if e.op == tree.CALL {
+        var i = e.a
+        while i != null {
+            seek(i.a, s)
+            i = i.val as *tree.Ex
+        }
+        return
+    }
+    if (e.op == tree.ELEM || e.op == tree.ELEMS) && on_var(e.b) {
+        let v = iv
+        var ok = iw == 2 || ic == 0
+        if !ok && v.flags & tree.RANGE != 0 { ok = v.lo + ic < 256 && v.hi + ic < 256 && v.lo < 256 }
+        if !ok && ic > 32767 { ok = follows(s, v, 1) }
+        if ok && fixed(s, e.a) && follows(s, v, v.w) {
+            found = e
+            return
+        }
+    }
+    seek(e.a, s)
+    if tree.binary(e.op) { seek(e.b, s) }
+}
+fn look_all(l: *tree.Ex, s: *tree.St) {
+    var t = l as *tree.St
+    while t != null && found == null {
+        var i: u8 = 0
+        loop {
+            let x = opt.direct(t, i)
+            if x == null { break }
+            seek(x.*, s)
+            i += 1
+        }
+        match t.op {
+            tree.IF => {
+                look_all(t.b, s)
+                look_all(t.c, s)
+            }
+            tree.LOOP => {
+                if t.a != null { seek(t.a, s) }
+                look_all(t.b, s)
+                look_all(t.c, s)
+                if t.d != null { seek(t.d, s) }
+            }
+            tree.SWITCH => {
+                var a = t.b as *tree.St
+                while a != null {
+                    look_all(a.b, s)
+                    a = a.next
+                }
+                look_all(t.c, s)
+            }
+            _ => {}
+        }
+        t = t.next
+    }
+}
+var base: *tree.Ex
+var scale: u16
+var pointer: *tree.Var
+var index: *tree.Var
+fn walk(s: *tree.St) -> bool {
+    found = null
+    if s.a != null { seek(s.a, s) }
+    look_all(s.b, s)
+    if found == null { return false }
+    on_var(found.b)
+    index = iv
+    base = look.copy(found.a)
+    scale = found.val
+    pointer = opt.new(2, tree.PTR)
+    let first = tree.statement(tree.SET)
+    first.a = pointer as *tree.Ex
+    let k = opt.before(list, s, index)
+    if k != null && k.op == tree.INT { first.b = simp.plus(look.copy(base), k.val * scale) } else {
+        first.b = tree.node(tree.ELEM, 2, scale, look.copy(base), index as *tree.Ex)
+        first.b.len = 0
+    }
+    if s.a != null { s.a = replace(s.a) }
+    if s.d != null { s.d = replace(s.d) }
+    replace_all(s.b)
+    replace_all(s.c)
+    follow(s.b)
+    follow(s.c)
+    insert(first, s)
+    return true
+}
+fn replace(e: *tree.Ex) -> *tree.Ex {
+    if e.op == tree.INT || e.op <= tree.FRAME || e.op == tree.HELP { return e }
+    if e.op == tree.CALL {
+        var i = e.a
+        while i != null {
+            i.a = replace(i.a)
+            i = i.val as *tree.Ex
+        }
+        return e
+    }
+    if (e.op == tree.ELEM || e.op == tree.ELEMS) && e.val == scale && look.same(e.a, base) && on_var(e.b) && iv == index { return simp.plus(pointer as *tree.Ex, ic * scale) }
+    e.a = replace(e.a)
+    if tree.binary(e.op) { e.b = replace(e.b) }
+    return simp.simp(e)
+}
+fn replace_all(l: *tree.Ex) {
+    var s = l as *tree.St
+    while s != null {
+        var i: u8 = 0
+        loop {
+            let x = opt.direct(s, i)
+            if x == null { break }
+            x.* = replace(x.*)
+            i += 1
+        }
+        match s.op {
+            tree.STORE => s.a = simp.simp(s.a)
+            tree.IF => {
+                replace_all(s.b)
+                replace_all(s.c)
+            }
+            tree.LOOP => {
+                if s.a != null { s.a = replace(s.a) }
+                if s.d != null { s.d = replace(s.d) }
+                replace_all(s.b)
+                replace_all(s.c)
+            }
+            tree.SWITCH => {
+                var a = s.b as *tree.St
+                while a != null {
+                    replace_all(a.b)
+                    a = a.next
+                }
+                replace_all(s.c)
+            }
+            _ => {}
+        }
+        s = s.next
+    }
+}
+fn step(v: *tree.Var, c: u16) -> *tree.St {
+    let n = tree.statement(tree.SET)
+    n.a = v as *tree.Ex
+    n.b = simp.two(tree.ADD, v.w, v as *tree.Ex, simp.int(v.w, c))
+    return n
+}
+// Behind each step of the index one of the pointer.
+fn follow(l: *tree.Ex) {
+    var s = l as *tree.St
+    while s != null {
+        let c = opt.stride(s, index)
+        if c != 0 {
+            let n = step(pointer, c * scale)
+            n.next = s.next
+            s.next = n
+            s = n
+        }
+        match s.op {
+            tree.IF | tree.LOOP => {
+                follow(s.b)
+                follow(s.c)
+            }
+            tree.SWITCH => {
+                var a = s.b as *tree.St
+                while a != null {
+                    follow(a.b)
+                    a = a.next
+                }
+                follow(s.c)
+            }
+            _ => {}
+        }
+        s = s.next
+    }
+}
+
+// ---- counting ----
+// The variable of a loop with a known number of turns only counts: a pointer can tell the
+// end, or a number that goes down to zero.
+fn count(s: *tree.St) {
+    if s.count == null || s.d == null { return }
+    let v = s.count
+    opt.recount(s.b)
+    if v.uses != 0 || v.first != 0 { return }
+    // Without its own step, and used nowhere behind the loop.
+    var st = s.c as *tree.St
+    var mine: *tree.St = null
+    var p: *tree.St = null
+    while st != null {
+        if opt.stride(st, v) != 0 { mine = st } else if opt.stride(st, st.a as *tree.Var) != 0 && (st.a as *tree.Var).flags & tree.PTR != 0 && (st.a as *tree.Var).first == 0 {
+            let f = opt.before(list, s, st.a as *tree.Var)
+            if f != null && f.op == tree.ADDR { p = st }
+        }
+        st = st.next
+    }
+    if mine == null || behind(s.next as *tree.Ex, v) || opt.uses(s.d, v) != 1 { return }
+    if p != null {
+        let w = p.a as *tree.Var
+        let end = simp.plus(look.copy(opt.before(list, s, w)), opt.stride(p, w) * s.n)
+        s.d = simp.two(tree.NE, 1, p.a, end)
+        remove(s, mine)
+    } else {
+        var w: u8 = 1
+        if s.n > 256 { w = 2 }
+        let t = opt.new(w, 0)
+        let first = tree.statement(tree.SET)
+        first.a = t as *tree.Ex
+        first.b = simp.int(w, s.n)
+        insert(first, s)
+        remove(s, mine)
+        let n = step(t, 0xffff)
+        // Last, so that its flags can be used.
+        if s.c == null { s.c = n as *tree.Ex } else {
+            var e = s.c as *tree.St
+            while e.next != null { e = e.next }
+            e.next = n
+        }
+        s.d = simp.two(tree.NE, 1, t as *tree.Ex, simp.int(w, 0))
+    }
+    s.count = null
+}
+fn behind(l: *tree.Ex, v: *tree.Var) -> bool {
+    // Anywhere else in the function but in this loop and where it starts.
+    opt.recount(top as *tree.Ex)
+    return v.uses > 3
+}
+fn remove(s: *tree.St, x: *tree.St) {
+    if s.c as *tree.St == x {
+        s.c = x.next as *tree.Ex
+        return
+    }
+    var p = s.c as *tree.St
+    while p.next != x { p = p.next }
+    p.next = x.next
+}

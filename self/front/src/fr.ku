@@ -1,0 +1,2418 @@
+// From tokens to trees: declarations, expressions and statements, with their types.
+use mem
+use lex
+use token
+use why
+use sy
+use long
+use file
+
+// ---- trees ----
+pub struct Node { op: u8, ty: u8, val: u16, a: *Node, b: *Node, next: *Node }
+// Values. Of a CONST, a: 1 below zero, 2 the end of a range; b: where it is, next: the word
+// above.
+// Nodes are cut behind what they use: `b` is there for a CONST, CALL, PAIR, DO, from LAND
+// to SHR and for statements, `next` only for statements.
+pub const CONST: u8 = 1
+pub const STR: u8 = 2           // val: the text, a: its length
+pub const LOCAL: u8 = 3         // a: Var, val: offset
+pub const GLOB: u8 = 4          // a: Sym, val: offset
+pub const DEREF: u8 = 5         // a: address, val: offset
+pub const ADDR: u8 = 6          // of the place a
+pub const CALL: u8 = 7          // a: values, b: Sym
+pub const CAST: u8 = 8
+pub const MAKE: u8 = 9          // a: values, val: 0 for a struct, or 1 + the variant
+pub const PAIR: u8 = 10         // a slice; a: address, b: length
+pub const DO: u8 = 11           // statements a, then the value b
+pub const NEG: u8 = 12
+pub const NOT: u8 = 13
+pub const LNOT: u8 = 14
+pub const LAND: u8 = 15
+pub const LOR: u8 = 16
+pub const EQ: u8 = 17
+pub const NE: u8 = 18
+pub const LT: u8 = 19
+pub const GE: u8 = 20
+pub const LE: u8 = 21
+pub const GT: u8 = 22
+pub const ADD: u8 = 23
+pub const SUB: u8 = 24
+pub const AND: u8 = 25
+pub const OR: u8 = 26
+pub const XOR: u8 = 27
+pub const MUL: u8 = 28
+pub const DIV: u8 = 29
+pub const REM: u8 = 30
+pub const SHL: u8 = 31
+pub const SHR: u8 = 32
+pub const ITEM: u8 = 33         // one of some values; a: it, val: the next ITEM
+pub const ELEM: u8 = 34         // the address b times val behind a; next: how many there are, or 0
+// Statements.
+pub const SET: u8 = 40          // place a, value b
+pub const INIT: u8 = 41         // the same, for a place without a value yet; val: 1 when b stays what it is
+pub const EXPR: u8 = 42
+pub const IF: u8 = 43           // a, then b, else val
+pub const LOOP: u8 = 44         // while a: b, and val after each turn
+pub const UNTIL: u8 = 45        // the same, but a is looked at after a turn
+pub const BREAK: u8 = 46
+pub const CONTINUE: u8 = 47
+pub const RETURN: u8 = 48
+pub const MATCH: u8 = 49        // a; b: arms
+pub const ARM: u8 = 50          // a: keys or null, b: statements
+pub const PANIC: u8 = 51
+// Only in programs with an own struct, for `moves`; a: a variable.
+pub const LINE: u8 = 52         // val: the line where the next statement starts
+pub const GIVE: u8 = 53         // it is taken apart
+pub const EMPTY: u8 = 54        // it turned out to hold nothing with an owner
+pub const BEGINS: u8 = 55       // it has no value yet
+pub const OVER: u8 = 56         // its block ends
+pub const END: u8 = 35          // only in the file: a CONST that ends a range
+pub const OFF: u8 = 36          // address of the variable b of an outer function, whose are at a
+pub const HERE: u8 = 37         // where the variables of this function are that closures use
+pub const CALLV: u8 = 38        // a: values, then what is called
+// Never in the file: a..b in brackets, and a chain without its end; a: a Chain.
+const RANGE: u8 = 39
+const CHAIN: u8 = 57
+
+// It starts like a node, and is the node of all its uses.
+pub struct Var {
+    op: u8
+    ty: u8
+    val: u16
+    me: *Var
+    name: *lex.Name
+    next: *Var
+    more: *Var
+    flags: u8
+    how: u8                     // in how many closures it is
+    id: u16
+    lo: u16                     // while VRANGE
+    hi: u16
+}
+pub fn variable(n: *lex.Name, ty: u8, flags: u8) -> *Var {
+    let v = mem.take(sizeof(Var)) as *Var
+    v.* = Var(LOCAL, ty, 0, v, n, vars, null, flags, level, 0, 0, 0)
+    return v
+}
+pub const VMUT: u8 = 1
+pub const VLENT: u8 = 2
+pub const VREAD: u8 = 4         // lent for reading
+pub const VADDR: u8 = 8         // must be in memory
+pub const VPARAM: u8 = 16
+pub const VRANGE: u8 = 32       // from lo to hi in its loop
+pub const VCAUGHT: u8 = 64      // used by a closure; when all is known, hi: its place among those
+pub const VUSED: u8 = 128       // of the last parameter of a closure: where outer variables are
+// A closure of the function at hand.
+pub struct Clo { next: *Clo, body: *Node, all: *Var, result: *Var, env: *Var, id: u16, ret: u8 }
+pub var closures: *Clo
+var level: u8
+const LEVELS: u8 = 4
+var envs: [LEVELS]*Var
+struct List { head: *Node, last: *Node }
+pub var vars: *Var              // those in sight, the newest first
+pub var all: *Var               // of the function, the oldest first
+var newest: *Var
+var loops: u8
+pub var ret: u8
+pub var result: *Var            // where the caller wants a large result
+
+pub fn node(op: u8, ty: u8, a: *Node, b: *Node) -> *Node {
+    var size: u16 = 6
+    if op >= LAND && op != ITEM || op == CONST || op == CALL || op == PAIR || op == DO { size = 8 }
+    if op >= ELEM || op == CONST { size = 10 }
+    let n = mem.take(size) as *Node
+    n.op = op
+    n.ty = ty
+    n.val = 0
+    n.a = a
+    if size != 6 { n.b = b }
+    if size == 10 { n.next = null }
+    return n
+}
+fn add(l: &mut List, n: *Node) {
+    if l.head == null { l.head = n } else { l.last.next = n }
+    l.last = n
+}
+// Any number of statements.
+fn join(l: &mut List, n: *Node) {
+    if n == null { return }
+    add(&l, n)
+    while l.last.next != null { l.last = l.last.next }
+}
+fn item(l: &mut List, e: *Node) {
+    let n = node(ITEM, 0, e, null)
+    if l.head == null { l.head = n } else { l.last.val = n as u16 }
+    l.last = n
+}
+// Types of a number and of null that nothing has decided yet. Only nodes have them.
+const LIT: u8 = 8
+const NIL: u8 = 9
+fn number(v: u16, below: u16) -> *Node {
+    let n = node(CONST, LIT, below as *Node, lex.line as *Node)
+    n.val = v
+    if below != 0 { n.next = 0xffff as *Node }
+    return n
+}
+pub fn constant(v: u16, ty: u8) -> *Node {
+    let n = number(v, 0)
+    n.ty = ty
+    return n
+}
+fn big(n: *Node) -> u16 {
+    let h = n.next as u16
+    if n.a == null {
+        if h != 0 { return 3 }
+        return u16(n.val > 32767)
+    }
+    return u16(n.a == 1 as *Node && (h != 0xffff || n.val < 0x8000)) << 2
+}
+fn firm(n: *Node) {
+    if n.op == CHAIN || n.op == RANGE { lex.bad(why.A_CHAIN_IS) }
+    if n.ty == LIT { n.ty = sy.fresh(sy.INT, 0, 0, big(n)) }
+    if n.ty == NIL { n.ty = sy.fresh(sy.PTR, sy.fresh(sy.ANY, 0, 0, 0), 0, 0) }
+}
+fn agree(n: *Node, t: u8) -> bool {
+    let k = sy.k(t)
+    if k == sy.ANY { firm(n) }
+    if n.ty == LIT {
+        if !sy.is_int(t) { return false }
+        if k == sy.INT { sy.tn[sy.res(t)] |= big(n) }
+        n.ty = t
+        return true
+    }
+    if n.ty == NIL {
+        n.ty = t
+        return k == sy.PTR
+    }
+    return sy.unify(n.ty, t)
+}
+fn expect(n: *Node, t: u8) { if !agree(n, t) { sy.differ(t, n.ty) } }
+fn integer(n: *Node) {
+    if n.ty == LIT { return }
+    if sy.k(n.ty) == sy.ANY { sy.unify(n.ty, sy.fresh(sy.INT, 0, 0, 0)) }
+    if n.ty == NIL || !sy.is_int(n.ty) { lex.bad(why.EXPECTED_AN_INTEGER) }
+}
+
+// ---- places ----
+pub fn is_place(n: *Node) -> bool { return n.op >= LOCAL && n.op <= DEREF }
+pub fn part(n: *Node, off: u16, ty: u8) -> *Node {
+    let r = node(n.op, ty, n.a, null)
+    r.val = n.val + off
+    return r
+}
+pub fn local(v: *Var) -> *Node { return v as *Node }
+pub fn declare(n: *lex.Name, ty: u8, flags: u8) -> *Var {
+    let v = variable(n, ty, flags)
+    vars = v
+    if all == null { all = v } else { newest.more = v }
+    newest = v
+    return v
+}
+fn address(n: *Node) -> *Node {
+    if n.op == LOCAL { (n.a as *Var).flags |= VADDR }
+    if n.op == DEREF && n.val == 0 {
+        if n.a.op == LOCAL { return node(CAST, sy.ptr(n.ty), n.a, null) }
+        n.a.ty = sy.ptr(n.ty)
+        return n.a
+    }
+    return node(ADDR, sy.ptr(n.ty), n, null)
+}
+fn deref(p: *Node) -> *Node {
+    let t = sy.ta[sy.res(p.ty)]
+    if p.op == ADDR { return part(p.a, 0, t) }
+    if p.op == ADD && p.b.op == CONST {
+        let r = node(DEREF, t, p.a, null)
+        r.val = p.b.val
+        return r
+    }
+    return node(DEREF, t, p, null)
+}
+// A place with this value.
+fn placed(n: *Node) -> *Node {
+    if is_place(n) { return n }
+    firm(n)
+    let v = declare(null, n.ty, VADDR)
+    let s = node(INIT, 0, local(v), n)
+    return node(DEREF, n.ty, node(DO, sy.ptr(n.ty), s, node(ADDR, sy.ptr(n.ty), local(v), null)), null)
+}
+// What can be written down twice.
+fn simple(n: *Node) -> bool {
+    return n.op == LOCAL || n.op == GLOB || n.op == CONST || n.op == DEREF && (n.a.op == LOCAL || n.a.op == CONST || n.a.op == OFF && n.a.a.op == LOCAL)
+}
+// The same value for more than one use; statements go to `out`.
+fn once(n: *Node, out: &mut List) -> *Node {
+    if n.op == CONST || n.op == LOCAL && (n.a as *Var).flags & (VMUT | VADDR) == 0 { return n }
+    firm(n)
+    let v = declare(null, n.ty, 0)
+    add(&out, node(INIT, 0, local(v), n))
+    return local(v)
+}
+fn place_once(n: *Node, out: &mut List) -> *Node {
+    if simple(n) { return n }
+    if !is_place(n) {
+        firm(n)
+        let v = declare(null, n.ty, 0)
+        add(&out, node(INIT, 0, local(v), n))
+        return local(v)
+    }
+    let v = declare(null, sy.ptr(n.ty), 0)
+    add(&out, node(INIT, 0, local(v), address(n)))
+    return node(DEREF, n.ty, local(v), null)
+}
+fn after(l: &List, n: *Node) -> *Node {
+    if l.head == null { return n }
+    return node(DO, n.ty, l.head, n)
+}
+// A value with an owner cannot leave this place.
+pub fn stuck(n: *Node) {
+    if n.op == DEREF && n.a.op == LOCAL && (n.a.a as *Var).flags & VLENT != 0 && n.val == 0 { lex.wrong((n.a.a as *Var).name, why.IS_ONLY_LENT) }
+    lex.bad(why.THIS_HAS_AN)
+}
+fn inside(s: *sy.Sym) { if s.flags & sy.OWN != 0 && s.file != lex.file { lex.wrong(sy.name(s), why.IS_AN_OWN) } }
+// The variable that this is, if it is a whole one with a name.
+fn variable_of(n: *Node) -> *Node {
+    var v = n
+    if n.op == DEREF && n.a.op == LOCAL && (n.a.a as *Var).lo == 1 { v = n.a }
+    if v.op != LOCAL || n.val != 0 || (v.a as *Var).name == null || n != v && (v.a as *Var).flags & VLENT == 0 || n == v && v.ty != (v.a as *Var).ty { return null }
+    return v.a
+}
+// `e` is taken apart: into parts with owners that get a name, that get none, or with none.
+fn apart(l: &mut List, e: *Node, place: bool, named: bool, lost: bool, owns: bool) {
+    if !sy.owners { return }
+    let v = variable_of(e)
+    if named && v == null && place { stuck(e) }
+    if lost && (named || !place) { lex.bad(why.A_PART_OF) }
+    if v != null && (named || !owns) {
+        var op = GIVE
+        if !named { op = EMPTY }
+        add(&l, node(op, 0, v, null))
+    }
+}
+fn stay(l: &mut List, old: *Var) {
+    var v = vars
+    while sy.owners && v != old {
+        if v.name != null { add(&l, node(OVER, 0, v as *Node, null)) }
+        v = v.next
+    }
+    vars = old
+}
+fn writable(n: *Node) {
+    if n.op == LOCAL || n.op == DEREF && n.a.op == OFF {
+        var v = n.a as *Var
+        if n.op == DEREF { v = n.a.b as *Var }
+        if v.flags & VMUT == 0 { lex.wrong(v.name, why.DOES_NOT_CHANGE) }
+        // A part of it changes: that needs memory.
+        if n != v as *Node { v.flags |= VADDR }
+    }
+    if n.op == GLOB {
+        let s = n.a as *sy.Sym
+        if s.flags & sy.MUT == 0 { lex.wrong(sy.name(s), why.DOES_NOT_CHANGE) }
+    }
+    if n.op == DEREF && (n.a.op == LOCAL || n.a.op == DEREF && n.a.a.op == OFF) {
+        var v = n.a.a as *Var
+        if n.a.op == DEREF { v = n.a.a.b as *Var }
+        if v.flags & VREAD != 0 { lex.wrong(v.name, why.IS_ONLY_LENT_FOR) }
+    }
+    if !is_place(n) { lex.bad(why.THIS_CANNOT_BE) }
+}
+
+// ---- constants ----
+// Keeps the bits that the type has.
+fn cut(n: *Node, ty: u8) {
+    let k = sy.k(ty)
+    n.a = null
+    n.ty = ty
+    if k == sy.U32 { return }
+    if k == sy.U8 || k == sy.I8 || k == sy.BOOL { n.val &= 255 }
+    if k == sy.I8 && n.val > 127 { n.val |= 0xff00 }
+    if k == sy.I32 { if (n.next as u16) > 32767 { n.a = 1 as *Node } } else {
+        n.next = null
+        if (k == sy.I8 || k == sy.I16) && n.val > 32767 {
+            n.a = 1 as *Node
+            n.next = 0xffff as *Node
+        }
+    }
+}
+fn load(n: *Node) { long.is(n.next as u16, n.val) }
+// Without its sign.
+fn size_of(n: *Node) {
+    load(n)
+    if n.a != null { long.negate() }
+}
+fn fold(op: u8, a: *Node, b: *Node) -> *Node {
+    let p = a.a != null
+    let q = b.a != null
+    var neg = p != q
+    size_of(b)
+    let y = long.l
+    let yh = long.h
+    size_of(a)
+    long.over = false
+    match op {
+        ADD | SUB => {
+            neg = p
+            if p == (q != (op == SUB)) { long.add(yh, y) } else {
+                if long.below(yh, y) { neg = !p }
+                // What is below zero then has its sign the other way.
+                long.not()
+                long.add(yh, y)
+                long.not()
+                if neg != p { long.negate() }
+                long.over = false
+            }
+        }
+        MUL => long.multiply(yh, y)
+        DIV | REM => {
+            if y == 0 && yh == 0 { lex.bad(why.DIVISION_BY_ZERO) }
+            long.divide(yh, y)
+            if op == REM {
+                long.is(long.rh, long.rl)
+                neg = p
+            }
+        }
+        AND | OR | XOR => {
+            load(a)
+            let v = b.val
+            let w = b.next as u16
+            if op == AND {
+                long.is(long.h & w, long.l & v)
+                neg = p && q
+            } else if op == OR {
+                long.is(long.h | w, long.l | v)
+                neg = p || q
+            } else { long.is(long.h ^ w, long.l ^ v) }
+            if neg { long.negate() }
+        }
+        _ => {
+            if q || yh != 0 || y > 31 { lex.bad(why.SUCH_A_SHIFT) }
+            neg = p
+            if op == SHL { for i in 0..y { long.add(long.h, long.l) } } else {
+                // Rounds down.
+                load(a)
+                if p { long.not() }
+                for i in 0..y { long.half() }
+                if p { long.not() }
+                if p { long.negate() }
+            }
+        }
+    }
+    if a.ty == LIT && (b.ty == LIT || op >= SHL) && (long.over || neg && long.h > 0x7fff && (long.l != 0 || long.h != 0x8000)) { lex.bad(why.THIS_DOES_NOT) }
+    if long.h == 0 && long.l == 0 { neg = false }
+    if neg { long.negate() }
+    a.val = long.l
+    a.next = long.h as *Node
+    let any = a.a == 3 as *Node || b.a == 3 as *Node
+    a.a = u16(neg) as *Node
+    if neg && any { a.a = 3 as *Node }
+    if a.ty == LIT && op < SHL { a.ty = b.ty }
+    if a.ty != LIT { cut(a, a.ty) }
+    return a
+}
+fn cast(n: *Node, ty: u8) -> *Node {
+    let k = sy.k(ty)
+    if n.op == CONST && k != sy.STRUCT && (sy.size(ty) <= 2 || sy.long(ty)) {
+        cut(n, ty)
+        return n
+    }
+    firm(n)
+    if k == sy.BOOL && sy.k(n.ty) != sy.BOOL { lex.bad(why.TO_GET_A) }
+    let from = sy.k(n.ty)
+    if from == sy.ANY { sy.unify(n.ty, sy.fresh(sy.INT, 0, 0, 0)) }
+    if from >= sy.SLICE && from <= sy.STRUCT || from == sy.VOID || k >= sy.SLICE && k != sy.FUN { lex.bad(why.THIS_DOES_NOT_CONVERT) }
+    return node(CAST, ty, n, null)
+}
+fn short(n: *Node) { if n.ty != LIT && sy.long(n.ty) || n.op == CONST && n.a == null && n.next != null { lex.bad(why.A_32_BIT) } }
+fn wide(n: *Node) -> *Node {
+    integer(n)
+    short(n)
+    if n.op == CONST {
+        n.ty = sy.U16
+        return n
+    }
+    let k = sy.k(n.ty)
+    if k == sy.U16 || k == sy.I16 { return n }
+    return node(CAST, sy.U16, n, null)
+}
+
+// ---- operators ----
+// p plus or minus i elements.
+fn move(op: u8, p: *Node, i: *Node) -> *Node {
+    let s = sy.size(sy.ta[sy.res(p.ty)])
+    var n = wide(i)
+    if n.op == CONST {
+        n.val *= s
+        if op == SUB { n.val = 0 - n.val }
+        n.a = null
+        n.next = null
+        if n.val == 0 { return p }
+        if p.op == ADDR {
+            let r = node(ADDR, p.ty, part(p.a, n.val, p.a.ty), null)
+            return r
+        }
+        if p.op == ADD && p.b.op == CONST {
+            n.val += p.b.val
+            return node(ADD, p.ty, p.a, n)
+        }
+        return node(ADD, p.ty, p, n)
+    }
+    if op == SUB { n = node(NEG, sy.U16, n, null) }
+    let r = node(ELEM, p.ty, p, n)
+    r.val = s
+    return r
+}
+// How many elements a list has, and the room for them.
+fn count(l: *Node) -> *Node {
+    if l.op == LOCAL { (l.a as *Var).flags |= VADDR }
+    if sy.tn[sy.res(l.ty)] > 255 { return part(l, 0, sy.U16) }
+    return part(l, 0, sy.U8)
+}
+fn room(l: *Node) -> *Node {
+    let t = sy.res(l.ty)
+    return part(l, 1 + u16(sy.tn[t] > 255), sy.make(sy.ARR, sy.ta[t], 0, sy.tn[t]))
+}
+fn index(a: *Node, i: *Node) -> *Node {
+    let t = sy.res(a.ty)
+    let k = sy.kind[t]
+    if k == sy.LIST { return index(room(placed(a)), i) }
+    if k == sy.ARR {
+        if i.op == CONST && i.val >= sy.tn[t] { lex.bad(why.THE_INDEX_IS) }
+        let p = address(placed(a))
+        p.ty = sy.ptr(sy.ta[t])
+        let q = move(ADD, p, i)
+        if q.op == ELEM { q.next = sy.tn[t] as *Node }
+        return deref(q)
+    }
+    if k == sy.SLICE { return deref(move(ADD, part(placed(a), 0, sy.ptr(sy.ta[t])), i)) }
+    if k != sy.PTR || a.ty == NIL { lex.bad(why.WORKS_ON_ARRAYS) }
+    let e = sy.res(sy.ta[t])
+    if sy.kind[e] == sy.ARR {
+        let p = node(CAST, sy.ptr(sy.ta[e]), a, null)
+        return deref(move(ADD, p, i))
+    }
+    return deref(move(ADD, a, i))
+}
+// An array or a list.
+fn holds(t: u8) -> bool {
+    let k = sy.k(t)
+    return k == sy.ARR || k == sy.LIST
+}
+fn slice(x: *Node, lo: *Node, hi: *Node) -> *Node {
+    var l = List(null, null)
+    var p: *Node = null
+    var n: *Node = null
+    var a = x
+    var t = sy.res(a.ty)
+    if a.op == STR { n = constant(a.a as u16, sy.U16) }
+    if sy.kind[t] == sy.PTR && holds(sy.ta[t]) {
+        a = deref(a)
+        t = sy.res(a.ty)
+    }
+    match sy.kind[t] {
+        sy.PTR => p = a
+        sy.SLICE => {
+            let s = place_once(a, &l)
+            p = part(s, 0, sy.ptr(sy.ta[t]))
+            n = part(s, 2, sy.U16)
+        }
+        sy.ARR => {
+            p = address(placed(a))
+            p.ty = sy.ptr(sy.ta[t])
+            n = constant(sy.tn[t], sy.U16)
+        }
+        sy.LIST => {
+            let s = place_once(a, &l)
+            p = address(room(s))
+            p.ty = sy.ptr(sy.ta[t])
+            n = node(CAST, sy.U16, count(s), null)
+        }
+        _ => lex.bad(why.TAKES_A_PART)
+    }
+    if hi != null { n = wide(hi) }
+    if n == null { lex.bad(why.A_POINTER_DOES) }
+    if lo != null {
+        let from = once(wide(lo), &l)
+        if from.op == CONST && from.val == 0 { return after(&l, node(PAIR, sy.make(sy.SLICE, sy.ta[sy.res(p.ty)], 0, 0), p, n)) }
+        if n.op == CONST && from.op == CONST {
+            if from.val > n.val { lex.bad(why.THIS_PART_RUNS) }
+            n = constant(n.val - from.val, sy.U16)
+        } else { n = node(SUB, sy.U16, n, part_of(from)) }
+        p = move(ADD, p, part_of(from))
+    }
+    return after(&l, node(PAIR, sy.make(sy.SLICE, sy.ta[sy.res(p.ty)], 0, 0), p, n))
+}
+// The same small value again, in a node of its own.
+fn part_of(n: *Node) -> *Node {
+    let r = node(n.op, n.ty, n.a, n.b)
+    r.val = n.val
+    return r
+}
+// `n` where a `want` belongs: texts and arrays become slices, arrays pointers.
+pub fn fit(n: *Node, want: u8) -> *Node {
+    let w = sy.res(want)
+    let k = sy.kind[w]
+    let h = sy.res(n.ty)
+    if n.ty != NIL && sy.kind[h] == sy.PTR {
+        let e = sy.res(sy.ta[h])
+        if k == sy.SLICE && (n.op == STR || holds(e)) {
+            if !sy.unify(sy.ta[w], if_arr(e)) { sy.differ(want, n.ty) }
+            return slice(n, null, null)
+        }
+        if k == sy.PTR && sy.kind[e] == sy.ARR && sy.k(sy.ta[w]) != sy.ARR {
+            if !sy.unify(sy.ta[w], sy.ta[e]) { sy.differ(want, n.ty) }
+            return node(CAST, w, n, null)
+        }
+    }
+    expect(n, want)
+    return n
+}
+fn if_arr(e: u8) -> u8 {
+    if holds(e) { return sy.ta[e] }
+    return e
+}
+fn both(a: *Node, b: *Node) {
+    if a.ty == LIT || a.ty == NIL {
+        if b.ty == LIT { firm(b) }
+        expect(a, b.ty)
+    } else { expect(b, a.ty) }
+}
+fn binary(op: u8, a: *Node, b: *Node) -> *Node {
+    if op <= LOR {
+        expect(a, sy.BOOL)
+        expect(b, sy.BOOL)
+        return node(op, sy.BOOL, a, b)
+    }
+    if op <= GT {
+        both(a, b)
+        let k = sy.k(a.ty)
+        if k >= sy.ARR && k <= sy.STRUCT || k == sy.LIST { lex.bad(why.THIS_TYPE_CANNOT) }
+        if k == sy.ENUM && sy.size(a.ty) != 1 { lex.bad(why.AN_ENUM_WITH) }
+        return node(op, sy.BOOL, a, b)
+    }
+    if op <= SUB && a.ty != LIT && sy.k(a.ty) == sy.PTR { return move(op, a, b) }
+    integer(a)
+    integer(b)
+    let far = a.ty != LIT && sy.long(a.ty) || op < SHL && b.ty != LIT && sy.long(b.ty)
+    if a.op == CONST && b.op == CONST && !far { return fold(op, a, b) }
+    if op >= SHL {
+        firm(a)
+        if b.op != CONST && sy.long(b.ty) { return node(op, a.ty, a, node(CAST, sy.U8, b, null)) }
+        if b.op == CONST { b.ty = sy.U8 }
+        return node(op, a.ty, a, b)
+    }
+    both(a, b)
+    return node(op, a.ty, a, b)
+}
+
+// ---- types in the source ----
+var tparam: [2]*lex.Name
+// How many values the last tuple type has.
+var many: u16
+fn tuple(a: u8, b: u8) -> u8 {
+    many += 1
+    if many > 4 { lex.bad(why.A_TUPLE_HAS) }
+    return sy.make(sy.TUPLE, a, b, many)
+}
+fn types() -> u8 {
+    let a = ty()
+    if lex.eat(',') { return tuple(a, types()) }
+    lex.want(')')
+    many = 1
+    return a
+}
+// The values of a tuple from `e` on.
+fn several(e: *Node, l: &mut List) -> u8 {
+    firm(e)
+    item(&l, e)
+    if lex.eat(',') { return tuple(e.ty, several(expr(), &l)) }
+    lex.want(')')
+    many = 1
+    return e.ty
+}
+// `&` and a function type: what is lent.
+fn lent_type(how: *u8) -> u8 {
+    if lex.eat('&') { how.* = sy.READ + u8(lex.eat(token.MUT)) }
+    let t = ty()
+    if how.* != 0 && sy.k(t) == sy.FUN {
+        how.* = 0
+        return sy.make(sy.CLO, t, 0, 0)
+    }
+    return t
+}
+fn arg_types() -> u8 {
+    if lex.eat(')') { return 0 }
+    var how: u8 = 0
+    let t = lent_type(&how)
+    if !lex.eat(',') && lex.tok != ')' { lex.want(')') }
+    return sy.make(sy.ARG, t, arg_types(), u16(how))
+}
+fn args_of(f: *sy.Field) -> u8 {
+    if f == null { return 0 }
+    return sy.make(sy.ARG, f.ty, args_of(f.next), u16(f.how))
+}
+pub fn ty() -> u8 {
+    if lex.eat(token.FN) {
+        lex.want('(')
+        let a = arg_types()
+        var t = sy.VOID
+        if lex.eat(token.ARROW) { t = ty() }
+        return sy.make(sy.FUN, t, a, 0)
+    }
+    if lex.eat('*') { return sy.ptr(ty()) }
+    if lex.eat('(') { return types() }
+    if lex.eat('[') {
+        if lex.eat(']') { return sy.make(sy.SLICE, ty(), 0, 0) }
+        var k = sy.ARR
+        if lex.eat(token.DOTS) { k = sy.LIST }
+        let n = expr()
+        if n.op != CONST { lex.bad(why.EXPECTED_A_CONSTANT) }
+        lex.want(']')
+        let t = ty()
+        if k == sy.LIST && sy.has_owner(t) { lex.bad(why.A_LIST_CANNOT) }
+        return sy.make(k, t, 0, n.val)
+    }
+    let n = lex.id()
+    for i in 0..2 { if tparam[i] == n { return sy.make(sy.PARAM, 0, 0, i) } }
+    var s: *sy.Sym = null
+    if lex.eat('.') { s = sy.there(sy.file_of(n)) } else { s = sy.known(n) }
+    if s == null || s.kind != sy.TYPE { lex.wrong(n, why.IS_NOT_A) }
+    if s.val == 0 { return s.ty }
+    lex.want('<')
+    let a = ty()
+    var b: u8 = 0
+    if s.val == 2 {
+        lex.want(',')
+        b = ty()
+    }
+    lex.close()
+    return sy.make(sy.kind[s.ty], a, b, s as u16)
+}
+
+// ---- declarations ----
+fn skip_to(end: u8) {
+    var deep: u8 = 0
+    while deep != 0 || lex.tok != end {
+        if lex.tok == token.EOF { lex.bad(why.A_BRACKET_IS) }
+        if lex.tok == '{' || lex.tok == '(' || lex.tok == '[' { deep += 1 }
+        if lex.tok == '}' || lex.tok == ')' || lex.tok == ']' {
+            deep -= 1
+            if deep == 0 && end == '}' && lex.tok == '}' {
+                lex.next()
+                return
+            }
+        }
+        lex.next()
+    }
+}
+// The names of a file. What they are is looked at once all files are known.
+pub fn names() {
+    loop {
+        lex.lines()
+        if lex.tok == token.EOF { return }
+        var flags: u8 = 0
+        if lex.eat(token.PUB) { flags = sy.PUB }
+        if lex.eat(token.EXTERN) { flags |= sy.EXT }
+        if lex.eat(token.OWN) {
+            if lex.tok != token.STRUCT { lex.bad(why.OWN_GOES_BEFORE) }
+            flags |= sy.OWN
+            sy.owners = true
+        }
+        let t = lex.tok
+        lex.next()
+        var kind = sy.TYPE
+        match t {
+            token.FN => kind = sy.FN
+            token.VAR | token.LET => {
+                kind = sy.GLOBAL
+                if t == token.VAR || lex.eat(token.MUT) { flags |= sy.MUT }
+            }
+            token.CONST => kind = sy.CONST
+            token.STRUCT | token.ENUM => {}
+            _ => lex.bad(why.EXPECTED_FN_VAR)
+        }
+        let s = sy.add(lex.id(), kind)
+        s.flags |= flags
+        s.pos = lex.begin
+        if kind == sy.TYPE {
+            var k = sy.STRUCT
+            if t == token.ENUM {
+                k = sy.ENUM
+                s.more = sy.enums
+                sy.enums = s
+            }
+            s.ty = sy.make(k, 0, 0, s as u16)
+            if lex.tok == '<' {
+                s.val = 1
+                while lex.tok != '>' { if lex.tok == ',' { s.val = 2 }
+                    lex.next() }
+            }
+            skip_to('}')
+        } else if kind == sy.FN && flags & sy.EXT == 0 { skip_to('}') } else { skip_to(token.NL) }
+    }
+}
+fn field(at: **sy.Field, size: u16) -> *sy.Field {
+    let f = mem.keep(size) as *sy.Field
+    f.next = null
+    f.how = 0
+    at.* = f
+    return f
+}
+fn open(s: *sy.Sym) { lex.go(s.file, s.pos) }
+// The parts of a declaration that others may need.
+pub fn head(s: *sy.Sym) {
+    if s.flags & sy.READY != 0 { return }
+    s.flags |= sy.READY
+    open(s)
+    var at = &s.list
+    match s.kind {
+        sy.FN => {
+            lex.want('(')
+            while lex.tok != ')' {
+                let f = field(at, 4)
+                at = &f.next
+                lex.id()
+                lex.want(':')
+                f.ty = lent_type(&f.how)
+                if !lex.eat(',') { break }
+            }
+            lex.want(')')
+            if lex.eat(token.ARROW) { s.ty = ty() }
+            return
+        }
+        sy.GLOBAL => {
+            if lex.eat(':') { s.ty = ty() }
+            if lex.eat('=') { s.flags |= sy.INIT }
+            if s.ty == sy.VOID {
+                if s.flags & sy.INIT == 0 { lex.wrong(sy.name(s), why.NEEDS_A_TYPE) }
+                // The type is that of the value.
+                let m = mem.high
+                s.pos = lex.begin
+                let e = expr()
+                firm(e)
+                s.ty = sy.sure(e.ty)
+                if s.ty > sy.I32 { s.ty = sy.res(e.ty) }
+                mem.high = m
+                return
+            }
+        }
+        sy.CONST => {
+            var t = sy.VOID
+            if lex.eat(':') { t = ty() }
+            lex.want('=')
+            let m = mem.high
+            let n = expr()
+            if n.op != CONST { lex.bad(why.EXPECTED_A_CONSTANT) }
+            if t == sy.VOID { if n.ty != LIT { t = n.ty } } else { expect(n, t) }
+            s.ty = t
+            s.pos = n.val
+            s.val = n.next as u16
+            if n.a != null { s.flags |= sy.MUT }
+            mem.high = m
+            return
+        }
+        _ => {
+            if lex.eat('<') {
+                tparam[0] = lex.id()
+                if lex.eat(',') { tparam[1] = lex.id() }
+                lex.want('>')
+            }
+            lex.want('{')
+            var i: u8 = 0
+            loop {
+                lex.lines()
+                if lex.eat('}') { break }
+                let k = sy.kind[s.ty]
+                let f = field(at, u16(k - sy.STRUCT) * 2 + 6)
+                f.name = lex.id()
+                at = &f.next
+                if sy.kind[s.ty] == sy.STRUCT {
+                    lex.want(':')
+                    f.ty = ty()
+                } else {
+                    f.ty = i
+                    i += 1
+                    f.list = null
+                    var to = &f.list
+                    if lex.eat('(') {
+                        while lex.tok != ')' {
+                            let v = field(to, 4)
+                            to = &v.next
+                            v.ty = ty()
+                            if !lex.eat(',') { break }
+                        }
+                        lex.want(')')
+                    }
+                }
+                if !lex.eat(',') { lex.stmt_end() }
+            }
+            tparam[0] = null
+            tparam[1] = null
+        }
+    }
+    s.pos = lex.begin
+}
+// A constant may be needed before its turn has come.
+pub fn now(s: *sy.Sym) {
+    if s.flags & sy.READY != 0 { return }
+    let was = lex.here()
+    let brief = sy.brief
+    let seen = vars
+    vars = null
+    sy.brief = false
+    head(s)
+    sy.brief = brief
+    vars = seen
+    lex.return_to(&was)
+}
+// Functions and variables that the program needs, those still to do first.
+pub var todo: *sy.Sym
+pub fn use_(s: *sy.Sym) {
+    if s.flags & sy.USED == 0 {
+        s.flags |= sy.USED
+        s.more = todo
+        todo = s
+    }
+}
+
+// ---- expressions ----
+fn look(n: *lex.Name) -> *Var {
+    var v = vars
+    while v != null && v.name != n { v = v.next }
+    return v
+}
+fn values(l: *sy.Field, of: u8) -> *Node {
+    var r = List(null, null)
+    var f = l
+    if f != null || lex.tok == '(' {
+        lex.want('(')
+        while f != null {
+            if lex.tok == ')' { lex.bad(why.A_VALUE_IS) }
+            item(&r, given(sy.subst(f.ty, of)))
+            f = f.next
+            if f != null { lex.want(',') }
+        }
+        lex.want(')')
+    }
+    return r.head
+}
+// A type with unknown types for its parameters.
+fn opened(s: *sy.Sym) -> u8 {
+    if s.val == 0 { return s.ty }
+    let a = sy.fresh(sy.ANY, 0, 0, 0)
+    var b: u8 = 0
+    if s.val == 2 { b = sy.fresh(sy.ANY, 0, 0, 0) }
+    return sy.fresh(sy.kind[s.ty], a, b, s as u16)
+}
+fn variant(s: *sy.Sym, n: *lex.Name) -> *sy.Field {
+    var v = s.list
+    while v != null && v.name != n { v = v.next }
+    if v == null { lex.wrong(n, why.IS_NOT_IN_THAT) }
+    return v
+}
+fn build(s: *sy.Sym, n: *lex.Name) -> *Node {
+    let v = variant(s, n)
+    let t = opened(s)
+    let a = values(v.list, t)
+    if a == null && sy.kind[t] == sy.ENUM && s.val == 0 && sy.size(t) == 1 { return constant(u16(v.ty), t) }
+    let r = node(MAKE, t, a, null)
+    r.val = u16(v.ty) + 1
+    return r
+}
+// The enum that has this variant, among those of this file and the ones all files know.
+fn owner(n: *lex.Name) -> *sy.Sym {
+    var s = sy.enums
+    var r: *sy.Sym = null
+    while s != null {
+        if s.file == lex.file || s.file == 0 {
+            var v = s.list
+            while v != null {
+                if v.name == n {
+                    if r != null { lex.wrong(n, why.IS_IN_TWO) }
+                    r = s
+                }
+                v = v.next
+            }
+        }
+        s = s.more
+    }
+    return r
+}
+// A variable by its name. That of an outer function is reached by way of what it left.
+fn reach(v: *Var) -> *Node {
+    if v.how == level { return local(v) }
+    v.flags |= VCAUGHT | VADDR
+    let e = envs[v.how + 1]
+    e.flags |= VUSED
+    return node(DEREF, v.ty, node(OFF, sy.ptr(v.ty), reach(e), v as *Node), null)
+}
+fn is_closure() -> bool { return lex.tok == '|' || lex.tok == token.OR }
+// A value for a place whose type is known: that may be a closure.
+fn given(want: u8) -> *Node {
+    if lex.tok == '[' && sy.k(want) == sy.LIST {
+        // Only [].
+        lex.next()
+        lex.want(']')
+        var l = List(null, null)
+        let v = declare(null, want, 0)
+        nothing(&l, local(v))
+        return after(&l, local(v))
+    }
+    if is_closure() {
+        if sy.k(want) != sy.FUN { lex.bad(why.A_CLOSURE_NEEDS) }
+        return closure(sy.res(want), false)
+    }
+    return fit(expr(), want)
+}
+fn argument(ty: u8, how: u8) -> *Node {
+    let t = sy.res(ty)
+    if sy.kind[t] == sy.CLO {
+        if is_closure() { return closure(sy.ta[t], true) }
+        lex.want('&')
+        let e = unary()
+        if sy.k(e.ty) == sy.CLO {
+            expect(e, t)
+            return e
+        }
+        return node(PAIR, t, constant(0, sy.ptr(sy.U8)), fit(e, sy.ta[t]))
+    }
+    if how != 0 { return lent(ty, how) }
+    return given(ty)
+}
+fn parameter(n: *lex.Name, ty: u8, how: u8) {
+    var t = ty
+    var flags = VMUT | VPARAM
+    let w = sy.width(t)
+    if how != 0 || w == 0 || w == 3 {
+        t = sy.ptr(t)
+        flags = VLENT | VPARAM
+        if how == sy.READ { flags |= VREAD }
+    }
+    let v = declare(n, t, flags)
+    // A large one that comes by value.
+    if how == 0 { v.lo = 1 }
+}
+fn large_result() {
+    result = null
+    if ret != sy.VOID && sy.width(ret) == 0 { result = declare(null, sy.ptr(ret), VPARAM) }
+}
+fn function(s: *sy.Sym, t: u8) -> *Node {
+    return node(ADDR, t, node(GLOB, sy.VOID, s as *Node, null), null)
+}
+fn closure(t: u8, lend: bool) -> *Node {
+    let c = mem.take(sizeof(Clo)) as *Clo
+    // What belongs to the function around it.
+    let seen = vars
+    let first = all
+    let last = newest
+    let outer = loops
+    let r = ret
+    let to = result
+    level += 1
+    if level == LEVELS { lex.bad(why.CLOSURES_INSIDE_OF) }
+    all = null
+    loops = 0
+    ret = sy.ta[t]
+    var p = sy.tb[t]
+    if !lex.eat(token.OR) {
+        lex.want('|')
+        while lex.tok != '|' {
+            if p == 0 { lex.bad(why.THIS_CLOSURE_NAMES) }
+            parameter(lex.id(), sy.ta[p], u8(sy.tn[p]))
+            p = sy.tb[p]
+            if !lex.eat(',') { break }
+        }
+        lex.want('|')
+    }
+    if p != 0 { lex.bad(why.THIS_CLOSURE_GETS) }
+    large_result()
+    let env = declare(null, sy.ptr(sy.U8), VPARAM)
+    envs[level] = env
+    var b: *Node = null
+    if lex.tok == '{' { b = block() } else if ret == sy.VOID { b = node(EXPR, 0, expr(), null) } else { b = node(RETURN, 0, given(ret), null) }
+    // Without outer variables it is a function like any other.
+    if env.flags & VUSED == 0 { env.flags = 0 } else if !lend { lex.bad(why.THIS_CLOSURE_USES) }
+    let s = mem.take(sizeof(sy.Sym)) as *sy.Sym
+    file.ids += 1
+    s.val = file.ids
+    c.* = Clo(closures, b, all, result, env, file.ids - 1, ret)
+    closures = c
+    level -= 1
+    vars = seen
+    all = first
+    newest = last
+    loops = outer
+    ret = r
+    result = to
+    let f = function(s, t)
+    if !lend { return f }
+    var at = constant(0, sy.ptr(sy.U8))
+    if env.flags != 0 { at = node(HERE, sy.ptr(sy.U8), null, null) }
+    return node(PAIR, sy.make(sy.CLO, t, 0, 0), at, f)
+}
+// A function that is a value.
+fn call_value(e: *Node) -> *Node {
+    let t = sy.res(e.ty)
+    var f = t
+    if sy.kind[t] == sy.CLO { f = sy.ta[t] }
+    if e.ty == LIT || e.ty == NIL || sy.kind[f] != sy.FUN { lex.bad(why.ONLY_FUNCTIONS_CAN) }
+    var l = List(null, null)
+    var to = e
+    if sy.kind[t] == sy.FUN && !simple(e) { to = once(e, &l) }
+    var r = List(null, null)
+    lex.want('(')
+    var p = sy.tb[f]
+    while p != 0 {
+        if lex.tok == ')' { lex.bad(why.A_VALUE_IS) }
+        item(&r, argument(sy.ta[p], u8(sy.tn[p])))
+        p = sy.tb[p]
+        if p != 0 { lex.want(',') } else { lex.eat(',') }
+    }
+    lex.want(')')
+    item(&r, to)
+    return after(&l, node(CALLV, sy.ta[f], r.head, null))
+}
+fn lent(ty: u8, how: u8) -> *Node {
+    lex.want('&')
+    let e = unary()
+    if !is_place(e) { lex.bad(why.NEEDS_SOMETHING_IN) }
+    if how == sy.WRITE { writable(e) }
+    if !sy.unify(e.ty, ty) { sy.differ(ty, e.ty) }
+    return address(e)
+}
+fn call(s: *sy.Sym) -> *Node {
+    var r = List(null, null)
+    lex.want('(')
+    var p = s.list
+    while p != null {
+        if lex.tok == ')' { lex.wrong(sy.name(s), why.TAKES_MORE_THAN) }
+        item(&r, argument(p.ty, p.how))
+        p = p.next
+        if p != null { lex.want(',') } else { lex.eat(',') }
+    }
+    lex.want(')')
+    use_(s)
+    return node(CALL, s.ty, r.head, s as *Node)
+}
+fn symbol(s: *sy.Sym) -> *Node {
+    now(s)
+    match s.kind {
+        sy.CONST => {
+            let n = number(s.pos, u16(s.flags & sy.MUT != 0))
+            n.next = s.val as *Node
+            if s.ty != sy.VOID { n.ty = s.ty }
+            return n
+        }
+        sy.GLOBAL => {
+            use_(s)
+            return node(GLOB, s.ty, s as *Node, null)
+        }
+        sy.FN => {
+            if lex.tok == '(' { return call(s) }
+            use_(s)
+            return function(s, sy.make(sy.FUN, s.ty, args_of(s.list), 0))
+        }
+        _ => {}
+    }
+    if sy.kind[s.ty] == sy.ENUM {
+        lex.want('.')
+        return build(s, lex.id())
+    }
+    if sy.kind[s.ty] == sy.STRUCT {
+        inside(s)
+        let t = opened(s)
+        return node(MAKE, t, values(s.list, t), null)
+    }
+    lex.want('(')
+    let n = expr()
+    lex.want(')')
+    integer_or_bool(n)
+    return cast(n, s.ty)
+}
+fn integer_or_bool(n: *Node) { if sy.k(n.ty) > sy.ENUM && n.ty != LIT { integer(n) } }
+fn truth(n: *Node) -> *Node {
+    expect(n, sy.BOOL)
+    return n
+}
+fn name(n: *lex.Name) -> *Node {
+    let v = look(n)
+    if v != null {
+        let r = reach(v)
+        if v.flags & VLENT != 0 { return node(DEREF, sy.ta[v.ty], r, null) }
+        return r
+    }
+    if lex.tok == '.' {
+        let f = sy.file_of(n)
+        if f != sy.NOWHERE {
+            lex.next()
+            return symbol(sy.there(f))
+        }
+    }
+    let s = sy.known(n)
+    if s != null { return symbol(s) }
+    let e = owner(n)
+    if e != null { return build(e, n) }
+    let k = lex.number(n)
+    if k > token.REPLACE { lex.wrong(n, why.IS_NOT_DEFINED) }
+    lex.want('(')
+    var l = List(null, null)
+    let a = expr()
+    var r: *Node = null
+    match k {
+        token.MIN | token.MAX => {
+            lex.want(',')
+            let b = expr()
+            integer(a)
+            integer(b)
+            both(a, b)
+            let x = declare(null, a.ty, 0)
+            add(&l, node(INIT, 0, local(x), a))
+            let y = once(b, &l)
+            var op = LT
+            if k == token.MAX { op = GT }
+            add(&l, node(IF, 0, node(op, sy.BOOL, part_of(y), local(x)), node(SET, 0, local(x), y)))
+            r = local(x)
+        }
+        token.ABS => {
+            integer(a)
+            firm(a)
+            let x = declare(null, a.ty, 0)
+            add(&l, node(INIT, 0, local(x), a))
+            add(&l, node(IF, 0, node(LT, sy.BOOL, local(x), constant(0, a.ty)), node(SET, 0, local(x), node(NEG, a.ty, local(x), null))))
+            r = local(x)
+        }
+        token.PANIC => {
+            add(&l, node(PANIC, 0, fit(a, sy.ptr(sy.U8)), null))
+            r = node(CONST, sy.VOID, null, null)
+        }
+        token.ASSERT => {
+            let t = node(STR, sy.ptr(sy.U8), null, null)
+            t.val = where()
+            add(&l, node(IF, 0, node(LNOT, sy.BOOL, truth(a), null), node(PANIC, 0, t, null)))
+            r = node(CONST, sy.VOID, null, null)
+        }
+        _ => {
+            writable(a)
+            lex.want(',')
+            let p = place_once(a, &l)
+            let x = declare(null, p.ty, 0)
+            let b = given(p.ty)
+            let i = node(INIT, 0, local(x), p)
+            i.val = 1
+            add(&l, i)
+            add(&l, node(SET, 0, part(p, 0, p.ty), b))
+            r = local(x)
+        }
+    }
+    lex.want(')')
+    return after(&l, r)
+}
+// "file.ku:line" for assert.
+fn where() -> u16 {
+    let t = lex.spell(lex.files[lex.file])
+    let p = mem.take(t.len + 11)
+    var k: u16 = 0
+    for c in t {
+        p[k] = c
+        k += 1
+    }
+    let e: *u8 = ".ku:"
+    for i in 0..4 {
+        p[k] = e[i]
+        k += 1
+    }
+    let line = lex.line
+    var d: u16 = 10000
+    while d > line { d /= 10 }
+    while d != 0 {
+        p[k] = u8(line / d % 10) + '0'
+        k += 1
+        d /= 10
+    }
+    p[k] = 0
+    return p as u16
+}
+fn text() -> *Node {
+    let n = node(STR, sy.ptr(sy.U8), u16(lex.size) as *Node, null)
+    let p = mem.take(u16(lex.size) + 1)
+    for i in 0..lex.size { p[i] = lex.text[i] }
+    p[lex.size] = 0
+    n.val = p as u16
+    lex.next()
+    return n
+}
+fn primary() -> *Node {
+    var r: *Node = null
+    match lex.tok {
+        token.NUM => {
+            r = number(lex.num, 0)
+            r.next = lex.high as *Node
+        }
+        token.STR => return text()
+        token.TRUE => r = constant(1, sy.BOOL)
+        token.FALSE => r = constant(0, sy.BOOL)
+        token.NULL => r = constant(0, NIL)
+        token.SIZEOF => {
+            lex.next()
+            lex.want('(')
+            r = number(sy.size(ty()), 0)
+            lex.want(')')
+            return r
+        }
+        '(' => {
+            lex.next()
+            r = expr()
+            if lex.tok == ',' {
+                var l = List(null, null)
+                let t = several(r, &l)
+                return node(MAKE, t, l.head, null)
+            }
+            if lex.eat(token.DOTS) { r = node(RANGE, sy.VOID, r, expr()) }
+            lex.want(')')
+            return r
+        }
+        token.NAME => return name(lex.id())
+        _ => lex.bad(why.EXPECTED_AN_EXPRESSION)
+    }
+    lex.next()
+    return r
+}
+fn piece(n: *Node, off: u16, ty: u8) -> *Node {
+    if is_place(n) { return part(n, off, ty) }
+    var l = List(null, null)
+    return after(&l, part(once(n, &l), off, ty))
+}
+fn member(x: *Node, n: *lex.Name) -> *Node {
+    var a = x
+    if n == lex.names + token.LEN {
+        if a.op == STR { return number(a.a as u16, 0) }
+        var t = sy.res(a.ty)
+        if sy.kind[t] == sy.PTR && sy.k(sy.ta[t]) != sy.STRUCT {
+            a = deref(a)
+            t = sy.res(a.ty)
+        }
+        if sy.kind[t] == sy.ARR { return number(sy.tn[t], 0) }
+        if sy.kind[t] == sy.SLICE { return piece(a, 2, sy.U16) }
+        if sy.kind[t] == sy.LIST { return node(CAST, sy.U16, count(placed(a)), null) }
+    }
+    if a.ty != NIL && sy.k(a.ty) == sy.PTR { a = deref(a) }
+    let t = sy.res(a.ty)
+    if sy.kind[t] == sy.LIST { return list_call(a, lex.number(n)) }
+    if sy.kind[t] != sy.STRUCT { lex.wrong(n, why.IS_ASKED_OF) }
+    let s = sy.tn[t] as *sy.Sym
+    inside(s)
+    var f = s.list
+    var off: u16 = 0
+    while f != null {
+        let e = sy.subst(f.ty, t)
+        if f.name == n { return piece(a, off, e) }
+        off += sy.size(e)
+        f = f.next
+    }
+    lex.wrong(n, why.IS_NOT_IN_THAT_STRUCT)
+    return a
+}
+fn change(l: &mut List, n: *Node, op: u8, by: u16) {
+    var e = constant(by, n.ty)
+    if op != 0 { e = node(op, n.ty, part_of(n), e) }
+    add(&l, node(SET, 0, n, e))
+}
+// push, pop and clear.
+fn list_call(a: *Node, what: u16) -> *Node {
+    if what < token.PUSH || what > token.CLEAR { lex.bad(why.A_LIST_HAS) }
+    let t = sy.res(a.ty)
+    let of = sy.ta[t]
+    writable(a)
+    var l = List(null, null)
+    let p = place_once(a, &l)
+    let n = count(p)
+    lex.want('(')
+    var r = node(CONST, sy.VOID, null, null)
+    if what == token.CLEAR { change(&l, n, 0, 0) } else {
+        // How many there are for which it cannot be done.
+        var end: u16 = 0
+        var do = List(null, null)
+        let there = deref(move(ADD, address(part(room(p), 0, of)), n))
+        if what == token.PUSH {
+            end = sy.tn[t]
+            let x = once(given(of), &l)
+            r = local(declare(null, sy.BOOL, 0))
+            add(&l, node(INIT, 0, r, constant(0, sy.BOOL)))
+            add(&do, node(SET, 0, there, x))
+            change(&do, n, ADD, 1)
+            add(&do, node(SET, 0, r, constant(1, sy.BOOL)))
+        } else {
+            let s = sy.known(lex.names + token.OPTION)
+            let o = sy.make(sy.ENUM, of, 0, s as u16)
+            r = local(declare(null, o, 0))
+            let none = node(MAKE, o, null, null)
+            none.val = 1
+            add(&l, node(INIT, 0, r, none))
+            change(&do, n, SUB, 1)
+            var i = List(null, null)
+            item(&i, there)
+            let some = node(MAKE, o, i.head, null)
+            some.val = 2
+            add(&do, node(SET, 0, r, some))
+        }
+        add(&l, node(IF, 0, node(NE, sy.BOOL, part_of(n), constant(end, n.ty)), do.head))
+    }
+    lex.want(')')
+    return after(&l, r)
+}
+fn nth(x: *Node, n: u16) -> *Node {
+    var a = x
+    if a.ty != NIL && sy.k(a.ty) == sy.PTR { a = deref(a) }
+    var t = sy.res(a.ty)
+    var left = sy.tn[t]
+    if sy.kind[t] != sy.TUPLE || n >= left { lex.bad(why.THERE_IS_NO) }
+    var off: u16 = 0
+    left -= n
+    for i in 0..n {
+        off += sy.size(sy.ta[t])
+        t = sy.res(sy.tb[t])
+    }
+    if left != 1 { t = sy.ta[t] }
+    return piece(a, off, t)
+}
+fn unary() -> *Node {
+    let t = lex.tok
+    if t == '-' || t == '~' || t == '!' || t == '&' {
+        lex.next()
+        let e = unary()
+        if t == '&' {
+            if !is_place(e) { lex.bad(why.NEEDS_SOMETHING_IN) }
+            if sy.has_owner(e.ty) { lex.bad(why.THE_ADDRESS_OF) }
+            return address(e)
+        }
+        if t == '!' {
+            expect(e, sy.BOOL)
+            return node(LNOT, sy.BOOL, e, null)
+        }
+        integer(e)
+        if e.op == CONST {
+            load(e)
+            if t == '-' {
+                long.negate()
+                if long.l != 0 || long.h != 0 { e.a = u16(e.a == null) as *Node }
+            } else {
+                // 3: any type may cut it.
+                long.not()
+                if e.a == null { e.a = 3 as *Node } else { e.a = null }
+            }
+            e.val = long.l
+            e.next = long.h as *Node
+            if e.ty != LIT { cut(e, e.ty) }
+            return e
+        }
+        var op = NEG
+        if t == '~' { op = NOT }
+        return node(op, e.ty, e, null)
+    }
+    var e = primary()
+    loop {
+        match lex.tok {
+            token.AT => {
+                lex.next()
+                if e.ty == NIL || sy.k(e.ty) != sy.PTR { lex.bad(why.WORKS_ON_POINTERS) }
+                e = deref(e)
+            }
+            '.' => {
+                lex.next()
+                if lex.tok == token.NUM {
+                    e = nth(e, lex.num)
+                    lex.next()
+                } else {
+                    let n = lex.id()
+                    let k = lex.number(n)
+                    if k >= token.MAP && k <= token.ALL && lex.tok == '(' && goes(e) { e = chain_step(e, k) } else { e = member(e, n) }
+                }
+            }
+            '[' => {
+                lex.next()
+                var lo: *Node = null
+                if lex.tok != token.DOTS { lo = expr() }
+                if lex.eat(token.DOTS) {
+                    var hi: *Node = null
+                    if lex.tok != ']' { hi = expr() }
+                    e = slice(e, lo, hi)
+                } else { e = index(e, lo) }
+                lex.want(']')
+            }
+            token.AS => {
+                lex.next()
+                e = cast(e, ty())
+            }
+            '(' => e = call_value(e)
+            _ => return e
+        }
+    }
+}
+// Operators and how tight they bind, in the order of their numbers from LAND on.
+let signs: [18]u8 = [6, 7, 0xbd, 0xa1, '<', 0xbe, 0xbc, '>', '+', '-', '&', '|', '^', '*', '/', '%', 4, 5]
+let tight: [18]u8 = [2, 1, 3, 3, 3, 3, 3, 3, 8, 8, 6, 4, 5, 9, 9, 9, 7, 7]
+fn above(least: u8) -> *Node {
+    var a = unary()
+    loop {
+        var i: u8 = 0
+        while i < 18 && signs[i] != lex.tok { i += 1 }
+        if i == 18 || tight[i] <= least { return a }
+        lex.next()
+        let b = above(tight[i])
+        a = binary(LAND + i, a, b)
+    }
+}
+pub fn expr() -> *Node { return above(0) }
+
+// ---- statements ----
+fn block() -> *Node {
+    var l = List(null, null)
+    lex.want('{')
+    let v = vars
+    loop {
+        lex.lines()
+        if lex.eat('}') { break }
+        if lex.tok == token.EOF { lex.bad(why.IS_MISSING) }
+        stmt(&l)
+    }
+    stay(&l, v)
+    return l.head
+}
+fn turn() -> *Node {
+    loops += 1
+    let b = block()
+    loops -= 1
+    return b
+}
+// Lists in a new variable start with nothing in them.
+fn nothing(l: &mut List, n: *Node) {
+    let t = sy.res(n.ty)
+    let k = sy.kind[t]
+    if k == sy.LIST { change(&l, count(n), 0, 0) }
+    if k == sy.STRUCT {
+        var f = (sy.tn[t] as *sy.Sym).list
+        var off: u16 = 0
+        while f != null {
+            let q = sy.subst(f.ty, t)
+            nothing(&l, part(n, off, q))
+            off += sy.size(q)
+            f = f.next
+        }
+    }
+    if k == sy.ARR {
+        let e = sy.ta[t]
+        var b = List(null, null)
+        let p = declare(null, sy.ptr(e), 0)
+        nothing(&b, node(DEREF, e, local(p), null))
+        if b.head == null { return }
+        let from = address(n)
+        from.ty = p.ty
+        add(&l, node(INIT, 0, local(p), from))
+        let r = node(LOOP, 0, null, b.head)
+        r.a = node(NE, sy.BOOL, local(p), move(ADD, from, constant(sy.tn[t], sy.U16)))
+        r.val = node(SET, 0, local(p), move(ADD, local(p), constant(1, sy.U16))) as u16
+        add(&l, r)
+    }
+}
+// A name for a part of what is taken apart.
+fn bind(l: &mut List, v: *Var, e: *Node) {
+    let i = node(INIT, 0, local(v), e)
+    i.val = 1
+    add(&l, i)
+}
+fn binding(l: &mut List) {
+    var flags: u8 = 0
+    let short = lex.tok == token.VAR
+    lex.next()
+    if short || lex.eat(token.MUT) { flags = VMUT }
+    var n: *lex.Name = null
+    var f = lex.file
+    if lex.tok != '(' {
+        n = lex.id()
+        if lex.eat('.') {
+            f = sy.file_of(n)
+            n = lex.id()
+        }
+    }
+    if lex.eat('(') {
+        // A struct or a tuple taken apart.
+        var s: *sy.Sym = null
+        if n != null {
+            s = sy.find(n, f)
+            if s == null || s.kind != sy.TYPE || sy.kind[s.ty] != sy.STRUCT { lex.wrong(n, why.IS_NOT_A_STRUCT) }
+        }
+        var names: [16]*lex.Name
+        var k: u8 = 0
+        while lex.tok != ')' {
+            names[k] = lex.id()
+            k += 1
+            if !lex.eat(',') { break }
+        }
+        lex.want(')')
+        lex.want('=')
+        let e = expr()
+        let t = sy.res(e.ty)
+        var rest = t
+        var at: *sy.Field = null
+        if s == null {
+            if sy.kind[t] != sy.TUPLE || sy.tn[t] != u16(k) { lex.bad(why.THAT_IS_NOT) }
+        } else {
+            if sy.tn[t] != s as u16 { sy.differ(s.ty, t) }
+            inside(s)
+            at = s.list
+        }
+        let p = place_once(e, &l)
+        var lost = false
+        var off: u16 = 0
+        for i in 0..k {
+            var q = rest
+            if s != null {
+                if at == null { lex.bad(why.MORE_NAMES_THAN) }
+                q = sy.subst(at.ty, t)
+                at = at.next
+            } else if i + 1 != k {
+                q = sy.ta[q]
+                rest = sy.res(sy.tb[rest])
+            }
+            if names[i] != lex.names + token.NONE {
+                bind(&l, declare(names[i], q, flags), part(p, off, q))
+            } else { lost = lost || sy.has_owner(q) }
+            off += sy.size(q)
+        }
+        if at != null { lex.bad(why.A_NAME_IS) }
+        let mine = sy.has_owner(t)
+        apart(&l, p, is_place(e), mine, lost, mine)
+        return
+    }
+    var t = sy.VOID
+    if lex.eat(':') { t = ty() }
+    var e: *Node = null
+    if lex.eat('=') {
+        if t != sy.VOID { e = given(t) } else {
+            if is_closure() { lex.bad(why.A_CLOSURE_NEEDS) }
+            e = expr()
+            firm(e)
+            t = e.ty
+            if t == sy.VOID { lex.bad(why.THIS_GIVES_NOTHING) }
+        }
+    }
+    let v = declare(n, t, flags)
+    if e != null { add(&l, node(INIT, 0, local(v), e)) } else {
+        nothing(&l, local(v))
+        if sy.owners { add(&l, node(BEGINS, 0, local(v), null)) }
+    }
+}
+fn condition() -> *Node { return truth(expr()) }
+fn if_() -> *Node {
+    lex.next()
+    let c = condition()
+    let r = node(IF, 0, c, block())
+    // 'else' may be on the next line.
+    let f = lex.begin
+    let nl = lex.tok == token.NL
+    while lex.tok == token.NL { lex.next() }
+    if lex.eat(token.ELSE) {
+        if lex.tok == token.IF { r.val = if_() as u16 } else { r.val = block() as u16 }
+    } else if nl {
+        // The end of the statement is needed once more.
+        lex.again(f)
+    }
+    return r
+}
+// Counts from a to below b.
+fn count_up(n: *lex.Name, a: *Node, b: *Node, r: *Node, l: &mut List) -> *Var {
+    let t = a.ty
+    var from: u16 = 0
+    if a.op == CONST && b.op == CONST {
+        if b.a == null && b.val > 32768 && sy.k(t) == sy.INT { sy.tn[sy.res(t)] = 1 }
+        if a.a == null && b.a == null && a.val < b.val {
+            r.op = UNTIL
+            b.a = 2 as *Node
+            from = a.val
+        }
+    }
+    var end = b
+    if b.op != CONST { end = once(b, &l) }
+    let v = declare(n, t, 0)
+    add(&l, node(INIT, 0, local(v), a))
+    var op = LT
+    if r.op == UNTIL { op = NE }
+    r.a = node(op, sy.BOOL, local(v), end)
+    if r.op == UNTIL {
+        r.a.val = from
+        v.flags |= VRANGE
+        v.lo = from
+        v.hi = b.val - 1
+    }
+    r.val = steps(ADD, local(v), constant(1, t)) as u16
+    return v
+}
+fn steps(op: u8, v: *Node, by: *Node) -> *Node { return node(SET, 0, v, node(op, v.ty, v, by)) }
+fn ends(a: *Node, b: *Node) {
+    integer(a)
+    integer(b)
+    both(a, b)
+    short(a)
+    short(b)
+}
+// An address that goes from the first element to behind the last.
+fn walk(n: *lex.Name, s: *Node, r: *Node, l: &mut List) -> *Var {
+    let p = declare(n, s.a.ty, 0)
+    add(&l, node(INIT, 0, local(p), s.a))
+    let e = once(move(ADD, local(p), s.b), &l)
+    r.a = node(NE, sy.BOOL, local(p), e)
+    r.val = node(SET, 0, local(p), move(ADD, local(p), number(1, 0))) as u16
+    return p
+}
+fn copied(t: u8) {
+    if sy.has_owner(t) { lex.bad(why.THESE_ELEMENTS_HAVE) }
+    let k = sy.k(t)
+    let w = sy.width(t)
+    if w == 0 || w == 3 || k == sy.STRUCT || k == sy.TUPLE { lex.bad(why.THE_ELEMENTS_ARE) }
+}
+fn for_(l: &mut List) {
+    lex.next()
+    let at = lex.begin
+    var n: *lex.Name = null
+    if lex.tok == '(' { while lex.tok != token.IN { lex.next() } } else { n = lex.id() }
+    lex.want(token.IN)
+    let seen = vars
+    let r = node(LOOP, 0, null, null)
+    if lex.eat('&') {
+        // The elements themselves.
+        let a = unary()
+        if sy.k(a.ty) == sy.STRUCT { lex.bad(why.THIS_GIVES_ITS) }
+        walk(n, slice_of(a, &l), r, &l)
+        r.b = turn()
+    } else {
+        let a = expr()
+        if lex.eat(token.DOTS) {
+            let b = expr()
+            ends(a, b)
+            count_up(n, a, b, r, &l)
+            r.b = turn()
+        } else {
+            let c = chain_of(a)
+            flush(c)
+            let here = lex.here()
+            let mark = known_as
+            lex.go(lex.file, at)
+            pattern(c, c.item)
+            lex.return_to(&here)
+            let b = turn()
+            forget(mark)
+            finish(c, b)
+            vars = seen
+            join(&l, c.before.head)
+            return
+        }
+    }
+    vars = seen
+    add(&l, r)
+}
+
+// ---- chains ----
+// Each step works on what the turn has at hand, so all of them become one loop. Until the
+// first closure only the sources are known: they decide how the loop goes.
+struct Cur { kind: u8, back: bool, by: u16, a: *Node, b: *Node }
+const NUMBERS: u8 = 0           // 0, 1, 2 and so on
+const BETWEEN: u8 = 1           // from a to below b
+const ITEMS: u8 = 2             // b elements from a on
+const ASKED: u8 = 3             // a: the place of a struct with next
+// An IF that a filter opened, and what was before it.
+struct Level { up: *Level, at: *Node, head: *Node, last: *Node }
+struct Chain {
+    before: List                // before the loop
+    cur: List                   // in a turn, as far as it is known
+    loop_: *Node
+    step: *Node                 // what comes after a turn
+    level: *Level
+    open: bool
+    many: u8                    // sources
+    swapped: u8                 // a bit for each that goes in front
+    item: *Node                 // a value, or a MAKE of two
+    from: [4]Cur
+}
+var chained: bool
+// Names that stand for variables of a chain.
+var known: [16]*Var
+var known_as: u8
+fn forget(mark: u8) {
+    while known_as != mark {
+        known_as -= 1
+        known[known_as].name = null
+    }
+}
+fn of_next(t: u8) -> *sy.Sym {
+    let f = sy.find(lex.names + token.NEXT, (sy.tn[t] as *sy.Sym).file)
+    if f == null { return null }
+    now(f)
+    if f.kind != sy.FN || f.list == null || f.list.next != null || f.list.how != sy.WRITE || sy.res(f.list.ty) != t || sy.k(f.ty) != sy.ENUM || f.flags & sy.PUB == 0 && f.file != lex.file { return null }
+    return f
+}
+// Whether a chain can start here.
+fn goes(e: *Node) -> bool {
+    if e.op == CHAIN || e.op == RANGE || e.op == STR { return true }
+    let k = sy.k(e.ty)
+    return k == sy.ARR || k == sy.SLICE || k == sy.LIST || k == sy.STRUCT && of_next(sy.res(e.ty)) != null
+}
+fn source(c: *Chain, e: *Node) {
+    let t = sy.res(e.ty)
+    var s = Cur(BETWEEN, false, 1, e.a, null)
+    if e.op == RANGE {
+        s.b = e.b
+        ends(s.a, s.b)
+        firm(s.a)
+        firm(s.b)
+    } else if sy.kind[t] == sy.STRUCT {
+        s.kind = ASKED
+        if of_next(t) == null { lex.bad(why.FOR_OVER_THIS) }
+        s.a = e
+        if is_place(e) { writable(e) } else {
+            if sy.has_owner(t) { lex.bad(why.THIS_HAS_AN_OWNER) }
+            let v = declare(null, t, VADDR)
+            add(&c.before, node(INIT, 0, local(v), e))
+            s.a = local(v)
+        }
+    } else {
+        let p = slice_of(e, &c.before)
+        copied(sy.ta[sy.res(p.ty)])
+        s.kind = ITEMS
+        s.a = p.a
+        s.b = once(p.b, &c.before)
+    }
+    if c.many == 4 { lex.bad(why.TOO_MANY_AT) }
+    c.from[c.many] = s
+    c.many += 1
+}
+fn chain_of(e: *Node) -> *Chain {
+    if e.op == CHAIN { return e.a as *Chain }
+    let c = mem.take(sizeof(Chain)) as *Chain
+    c.before.head = null
+    c.cur.head = null
+    c.loop_ = node(LOOP, 0, null, null)
+    c.step = null
+    c.level = null
+    c.open = true
+    c.many = 0
+    c.swapped = 0
+    source(c, e)
+    return c
+}
+fn word(n: u16) -> *Node { return constant(n, sy.U16) }
+// How many values it has.
+fn length(s: &Cur, l: &mut List) -> *Node {
+    var n = s.b
+    if s.kind == BETWEEN {
+        if s.a.op == CONST && s.b.op == CONST && s.a.a == null && s.b.a == null {
+            n = word(0)
+            if s.b.val > s.a.val { n.val = s.b.val - s.a.val }
+        } else {
+            n = local(declare(null, sy.U16, 0))
+            add(&l, node(INIT, 0, n, word(0)))
+            var d = node(CAST, sy.U16, node(SUB, s.a.ty, part_of(s.b), part_of(s.a)), null)
+            if sy.k(s.a.ty) == sy.I8 { d = node(AND, sy.U16, d, word(255)) }
+            add(&l, node(IF, 0, node(LT, sy.BOOL, part_of(s.a), part_of(s.b)), node(SET, 0, n, d)))
+        }
+    }
+    if s.by == 1 { return n }
+    return once(binary(DIV, binary(ADD, part_of(n), word(s.by - 1)), word(s.by)), &l)
+}
+fn after_turn(c: *Chain, n: *Node) {
+    n.next = c.step
+    c.step = n
+}
+// Sets a source off; gives what it has in a turn. With n it goes that many turns, or as far
+// as it can without; `more` is left where the loop looks. `alone`: n is all it has.
+var more: *Node
+fn start(c: *Chain, s: &Cur, n: *Node, alone: bool) -> *Node {
+    more = null
+    if s.kind == NUMBERS {
+        let i = local(declare(null, sy.U16, 0))
+        add(&c.before, node(INIT, 0, i, word(0)))
+        after_turn(c, steps(ADD, i, word(1)))
+        return i
+    }
+    var op = ADD
+    if s.back { op = SUB }
+    let v = local(declare(null, s.a.ty, 0))
+    var by = steps(op, v, word(s.by))
+    var item = v
+    if s.kind == ITEMS {
+        by = node(SET, 0, v, move(op, v, word(s.by)))
+        let far = binary(MUL, part_of(n), word(s.by))
+        var from = s.a
+        var end: *Node = null
+        if s.back {
+            if alone && s.by == 1 {
+                from = once(from, &c.before)
+                end = from
+            }
+            from = move(ADD, from, binary(ADD, part_of(s.b), word(s.by - 1)))
+        }
+        add(&c.before, node(INIT, 0, v, from))
+        if end == null { end = once(move(op, v, far), &c.before) }
+        more = node(NE, sy.BOOL, v, end)
+        item = deref(v)
+    } else {
+        by.b.b.ty = s.a.ty
+        var from = s.a
+        var end = s.b
+        op = LT
+        if s.back {
+            from = s.b
+            end = s.a
+            op = GT
+        }
+        if n != null {
+            let left = local(declare(null, sy.U16, 0))
+            add(&c.before, node(INIT, 0, left, n))
+            more = node(NE, sy.BOOL, left, word(0))
+            after_turn(c, steps(SUB, left, word(1)))
+        } else { more = node(op, sy.BOOL, v, once(end, &c.before)) }
+        add(&c.before, node(INIT, 0, v, from))
+        if s.back && s.by != 1 { add(&c.before, steps(ADD, v, constant(s.by - 1, s.a.ty))) }
+    }
+    if s.back { add(&c.cur, by) } else { after_turn(c, by) }
+    return item
+}
+fn two(a: *Node, b: *Node) -> *Node {
+    var l = List(null, null)
+    item(&l, a)
+    item(&l, b)
+    return node(MAKE, tuple2(a.ty, b.ty), l.head, null)
+}
+fn tuple2(a: u8, b: u8) -> u8 { return sy.make(sy.TUPLE, a, b, 2) }
+// Asks a struct for its next value; without one the loop ends.
+fn ask(c: *Chain, s: &Cur) -> *Node {
+    let f = of_next(sy.res(s.a.ty))
+    let q = sy.ta[sy.res(f.ty)]
+    if sy.has_owner(q) { lex.bad(why.ITS_VALUES_HAVE) }
+    use_(f)
+    var i = List(null, null)
+    item(&i, address(s.a))
+    let o = local(declare(null, f.ty, VADDR))
+    add(&c.cur, node(INIT, 0, o, node(CALL, f.ty, i.head, f as *Node)))
+    leave_if(c, node(EQ, sy.BOOL, part(o, 0, sy.U8), constant(0, sy.U8)))
+    return hold(c, part(o, 1, q))
+}
+fn leave_if(c: *Chain, e: *Node) { add(&c.cur, node(IF, 0, e, node(BREAK, 0, null, null))) }
+// In a variable of the turn that does not change.
+fn hold(c: *Chain, e: *Node) -> *Node {
+    firm(e)
+    let v = local(declare(null, e.ty, 0))
+    add(&c.cur, node(INIT, 0, v, e))
+    return v
+}
+fn least(a: *Node, b: *Node, l: &mut List) -> *Node {
+    if a == null { return b }
+    if a.op == CONST && b.op == CONST {
+        if a.val < b.val { return a }
+        return b
+    }
+    let y = once(part_of(b), &l)
+    let r = local(declare(null, sy.U16, 0))
+    add(&l, node(INIT, 0, r, part_of(a)))
+    add(&l, node(IF, 0, node(LT, sy.BOOL, part_of(y), r), node(SET, 0, r, part_of(y))))
+    return r
+}
+// The first closure is there: the loop starts.
+fn flush(c: *Chain) {
+    if !c.open { return }
+    c.open = false
+    let s = &c.from[0]
+    let r = c.loop_
+    if s.kind != ASKED && c.many == 1 && s.by == 1 && !s.back {
+        // Like a plain `for`.
+        if s.kind == BETWEEN { c.item = local(count_up(null, s.a, s.b, r, &c.before)) } else { c.item = hold(c, node(DEREF, sy.ta[sy.res(s.a.ty)], local(walk(null, node(PAIR, 0, s.a, s.b), r, &c.before)), null)) }
+        c.step = r.val as *Node
+        return
+    }
+    // The one that says when it is over: one with elements, if there is any.
+    var lead: u8 = 0
+    var limits: u8 = 0
+    for i in 0..c.many {
+        let k = c.from[i].kind
+        if k == BETWEEN || k == ITEMS { limits += 1 }
+    }
+    while lead + 1 < c.many && c.from[lead].kind != ITEMS { lead += 1 }
+    if c.from[lead].kind != ITEMS { lead = 0 }
+    var n: *Node = null
+    if limits != 1 || c.from[lead].kind == ITEMS || c.from[lead].by != 1 {
+        for i in 0..c.many {
+            let k = c.from[i].kind
+            if k == BETWEEN || k == ITEMS { n = least(n, length(&c.from[i], &c.before), &c.before) }
+        }
+    }
+    var got: [4]*Node
+    for i in 0..c.many {
+        let x = &c.from[i]
+        if x.kind == ASKED { got[i] = ask(c, &x.*) } else {
+            var m = n
+            if x.kind == BETWEEN && i != lead { m = null }
+            got[i] = start(c, &x.*, m, limits == 1)
+            if i == lead { r.a = more }
+        }
+    }
+    for i in 0..c.many {
+        var x = got[i]
+        if x.op != LOCAL { x = hold(c, x) }
+        if i == 0 { c.item = x } else if c.swapped >> i & 1 != 0 { c.item = two(x, c.item) } else { c.item = two(c.item, x) }
+    }
+}
+// Names for what is at hand: one, or in brackets one for each part.
+fn pattern(c: *Chain, e: *Node) {
+    if lex.eat('(') {
+        var i: u16 = 0
+        loop {
+            var x: *Node = null
+            if e.op == MAKE {
+                x = e.a
+                for j in 0..i { if x != null { x = x.val as *Node } }
+                if x == null { lex.bad(why.THERE_ARE_2) }
+                x = x.a
+            } else { x = nth(e, i) }
+            pattern(c, x)
+            i += 1
+            if !lex.eat(',') { break }
+        }
+        lex.want(')')
+        return
+    }
+    let n = lex.id()
+    if n == lex.names + token.NONE { return }
+    firm(e)
+    var x = once(e, &c.cur)
+    if x.op != LOCAL || x.val != 0 { x = hold(c, x) }
+    let v = x.a as *Var
+    if v.name != null { x = hold(c, x) }
+    (x.a as *Var).name = n
+    if known_as == 16 { lex.bad(why.TOO_MANY_NAMES) }
+    known[known_as] = x.a as *Var
+    known_as += 1
+}
+// What a closure or a function gives for `e`, with `acc` in front of it for a fold.
+fn apply(c: *Chain, acc: *Node, e: *Node) -> *Node {
+    if !is_closure() {
+        // A function.
+        let f = expr()
+        let t = sy.res(f.ty)
+        if f.ty == LIT || sy.kind[t] != sy.FUN { lex.bad(why.A_STEP_TAKES) }
+        var l = List(null, null)
+        var p = sy.tb[t]
+        var x = acc
+        if x == null { x = e }
+        loop {
+            if p == 0 || sy.tn[p] != 0 { lex.bad(why.THIS_FUNCTION_DOES) }
+            item(&l, fit(x, sy.ta[p]))
+            p = sy.tb[p]
+            if x == e { break }
+            x = e
+        }
+        if p != 0 { lex.bad(why.THIS_FUNCTION_TAKES) }
+        item(&l, f)
+        return node(CALLV, sy.ta[t], l.head, null)
+    }
+    let mark = known_as
+    let seen = vars
+    lex.want('|')
+    if acc != null {
+        pattern(c, acc)
+        lex.want(',')
+    }
+    pattern(c, e)
+    lex.want('|')
+    var x: *Node = null
+    if lex.eat('{') {
+        let was = chained
+        let outer = loops
+        chained = true
+        loops = 0
+        loop {
+            lex.lines()
+            if lex.tok == '}' || lex.tok == token.EOF { lex.bad(why.IN_A_CHAIN) }
+            if lex.eat(token.RETURN) { break }
+            stmt(&c.cur)
+        }
+        chained = was
+        loops = outer
+        x = hold(c, expr())
+        lex.lines()
+        if lex.tok != '}' { lex.bad(why.IN_A_CHAIN_A) }
+        lex.next()
+        // Its own variables end here; this one goes on.
+        stay(&c.cur, seen)
+        vars = x.a as *Var
+        vars.next = seen
+    } else { x = expr() }
+    forget(mark)
+    return x
+}
+fn zip(c: *Chain) {
+    let o = chain_of(expr())
+    if !o.open || o.many != 1 { lex.bad(why.WHAT_ZIP_TAKES) }
+    join(&c.before, o.before.head)
+    let s = o.from[0]
+    if c.open && s.kind != ASKED && c.from[0].kind != ASKED {
+        if c.many == 4 { lex.bad(why.TOO_MANY_AT) }
+        c.from[c.many] = s
+        c.many += 1
+    } else {
+        flush(c)
+        if s.kind == ASKED { c.item = two(c.item, ask(c, &s)) } else {
+            var n: *Node = null
+            if s.kind == ITEMS || s.by != 1 { n = length(&s, &c.before) }
+            // Its steps go into the turn, behind the value.
+            let was = c.step
+            c.step = null
+            let x = start_here(c, &s, n)
+            join(&c.cur, c.step)
+            c.step = was
+            c.item = two(c.item, x)
+        }
+    }
+}
+// An end: the variable with what the chain comes to.
+fn ended(c: *Chain, k: u16) -> *Node {
+    let v = declare(null, sy.U16, 0) as *Node
+    var first = word(0)
+    match k {
+        token.SUM => {
+            let x = c.item
+            if x.op == MAKE { lex.bad(why.SUM_ADDS_NUMBERS) }
+            integer(x)
+            firm(x)
+            let q = sy.k(x.ty)
+            if q > sy.I8 { v.ty = x.ty } else { v.ty = q + 2 }
+            first.ty = v.ty
+            if q > sy.I8 { add(&c.cur, steps(ADD, v, x)) } else { add(&c.cur, steps(ADD, v, node(CAST, v.ty, x, null))) }
+        }
+        token.COUNT => add(&c.cur, steps(ADD, v, word(1)))
+        token.FOLD => {
+            first = expr()
+            firm(first)
+            v.ty = first.ty
+            lex.want(',')
+            let x = apply(c, v, c.item)
+            add(&c.cur, node(SET, 0, v, fit(x, v.ty)))
+        }
+        _ => {
+            var x = truth(apply(c, null, c.item))
+            let all_ = k == token.ALL
+            if all_ { x = node(LNOT, sy.BOOL, x, null) }
+            v.ty = sy.BOOL
+            first = constant(u16(all_), sy.BOOL)
+            let set = node(SET, 0, v, constant(u16(!all_), sy.BOOL))
+            set.next = node(BREAK, 0, null, null)
+            add(&c.cur, node(IF, 0, x, set))
+        }
+    }
+    add(&c.before, node(INIT, 0, v, first))
+    return v
+}
+fn chain_step(e: *Node, k: u16) -> *Node {
+    let c = chain_of(e)
+    lex.want('(')
+    if k != token.REV && k != token.STEP_BY && k != token.ENUMERATE && k != token.ZIP { flush(c) }
+    let r = node(CHAIN, sy.VOID, c as *Node, null)
+    var v: *Node = null
+    match k {
+        token.REV | token.STEP_BY => {
+            let s = &c.from[0]
+            if !c.open || c.many != 1 || s.kind == ASKED { lex.bad(why.REV_AND_STEP) }
+            if k == token.REV {
+                if s.back || s.by != 1 { lex.bad(why.REV_GOES_ONCE) }
+                s.back = true
+            } else {
+                let n = expr()
+                if n.op != CONST { lex.bad(why.STEP_BY_TAKES) }
+                if n.a != null || n.val == 0 || n.val > 255 || s.by != 1 { lex.bad(why.STEP_BY_TAKES_1) }
+                s.by = n.val
+            }
+        }
+        token.ENUMERATE => {
+            if c.open {
+                c.swapped |= 1 << c.many
+                if c.many == 4 { lex.bad(why.TOO_MANY_AT) }
+                c.from[c.many] = Cur(NUMBERS, false, 1, null, null)
+                c.many += 1
+            } else {
+                let i = local(declare(null, sy.U16, 0))
+                add(&c.before, node(INIT, 0, i, word(0)))
+                let x = hold(c, i)
+                add(&c.cur, steps(ADD, i, word(1)))
+                c.item = two(x, c.item)
+            }
+        }
+        token.ZIP => zip(c)
+        token.MAP => {
+            let x = apply(c, null, c.item)
+            if x.ty == sy.VOID { lex.bad(why.WHAT_MAP_GETS) }
+            c.item = once(x, &c.cur)
+        }
+        token.FILTER => {
+            let i = node(IF, 0, truth(apply(c, null, c.item)), null)
+            add(&c.cur, i)
+            let l = mem.take(sizeof(Level)) as *Level
+            l.* = Level(c.level, i, c.cur.head, c.cur.last)
+            c.level = l
+            c.cur.head = null
+        }
+        _ => v = ended(c, k)
+    }
+    lex.want(')')
+    if v == null { return r }
+    finish(c, null)
+    return node(DO, v.ty, c.before.head, v)
+}
+// In the middle of a turn: one more of it, or the loop ends.
+fn start_here(c: *Chain, s: &Cur, n: *Node) -> *Node {
+    let was = c.cur
+    c.cur = List(null, null)
+    let x = start(c, &s, n, true)
+    let front = c.cur.head
+    c.cur = was
+    leave_if(c, node(LNOT, sy.BOOL, more, null))
+    join(&c.cur, front)
+    return hold(c, x)
+}
+// The loop with all that is in it, behind what comes before it. `b`: the body of a `for`.
+fn finish(c: *Chain, b: *Node) {
+    join(&c.cur, b)
+    while c.level != null {
+        let l = c.level
+        l.at.b = c.cur.head
+        c.cur = List(l.head, l.last)
+        c.level = l.up
+    }
+    let r = c.loop_
+    r.b = c.cur.head
+    r.val = c.step as u16
+    add(&c.before, r)
+}
+// All of an array or a slice: a PAIR, its statements in `l`.
+fn slice_of(a: *Node, l: &mut List) -> *Node {
+    let k = sy.k(a.ty)
+    if k != sy.ARR && k != sy.LIST && k != sy.SLICE && a.op != PAIR && a.op != STR { lex.bad(why.FOR_GOES_OVER) }
+    var s = a
+    if a.op != PAIR { s = slice(a, null, null) }
+    if s.op == DO {
+        var p = s.a
+        while p != null {
+            let q = p.next
+            p.next = null
+            add(&l, p)
+            p = q
+        }
+        s = s.b
+    }
+    return s
+}
+fn match_(l: &mut List) {
+    lex.next()
+    var e = expr()
+    let seen = vars
+    if e.ty != LIT && sy.k(e.ty) == sy.PTR && sy.k(sy.ta[sy.res(e.ty)]) == sy.ENUM { e = deref(e) }
+    firm(e)
+    let t = sy.res(e.ty)
+    var s: *sy.Sym = null
+    var left: u16 = 0
+    var owns: u8 = 0            // variants with owners that are left
+    let place = is_place(e)
+    if sy.kind[t] == sy.ENUM {
+        s = sy.tn[t] as *sy.Sym
+        e = place_once(e, &l)
+        var v = s.list
+        while v != null {
+            left += 1
+            owns += u8(sy.owners && sy.owner_in(v.list, t))
+            v = v.next
+        }
+    } else if sy.kind[t] == sy.BOOL { left = 2 } else {
+        integer(e)
+        short(e)
+        if sy.kind[t] == sy.U8 || sy.kind[t] == sy.I8 { left = 256 }
+    }
+    let r = node(MATCH, 0, e, null)
+    if s != null { r.a = part(e, 0, sy.U8) }
+    lex.want('{')
+    var arms = List(null, null)
+    var other: *Node = null
+    loop {
+        lex.lines()
+        if lex.eat('}') { break }
+        let arm = node(ARM, 0, null, null)
+        var keys = List(null, null)
+        var binds = List(null, null)
+        let mine = vars
+        var wild = false
+        var named = false
+        var lost = false
+        var has = false
+        loop {
+            if lex.tok == token.NAME && lex.name == lex.names + token.NONE {
+                lex.next()
+                wild = true
+                has = has || owns != 0
+                lost = lost || owns != 0
+            } else {
+                left -= 1
+                if s == null {
+                    let k = above(4)
+                    if k.op != CONST { lex.bad(why.EXPECTED_A_CONSTANT) }
+                    expect(k, e.ty)
+                    item(&keys, k)
+                } else {
+                    var n = lex.id()
+                    while lex.eat('.') { n = lex.id() }
+                    let v = variant(s, n)
+                    item(&keys, constant(u16(v.ty), sy.U8))
+                    if sy.owners && sy.owner_in(v.list, t) {
+                        has = true
+                        owns -= 1
+                    }
+                    if lex.eat('(') {
+                        var f = v.list
+                        var off: u16 = 1
+                        while f != null {
+                            let q = sy.subst(f.ty, t)
+                            let x = lex.id()
+                            if x != lex.names + token.NONE {
+                                bind(&binds, declare(x, q, VMUT), part(e, off, q))
+                                named = named || sy.has_owner(q)
+                            } else { lost = lost || sy.has_owner(q) }
+                            f = f.next
+                            if f != null {
+                                off += sy.size(q)
+                                lex.want(',')
+                            }
+                        }
+                        lex.want(')')
+                    } else if v.list != null { lex.wrong(n, why.CARRIES_VALUES_NAME) }
+                }
+            }
+            if !lex.eat('|') { break }
+        }
+        if s != null { apart(&binds, e, place, named, lost, has) }
+        lex.want(token.FAT)
+        if lex.tok == '{' {
+            let b = block()
+            join(&binds, b)
+        } else { stmt(&binds) }
+        stay(&binds, mine)
+        arm.a = keys.head
+        arm.b = binds.head
+        if wild { other = arm } else { add(&arms, arm) }
+        lex.eat(',')
+    }
+    if other != null { add(&arms, other) } else {
+        if left != 0 { lex.bad(why.MATCH_DOES_NOT) }
+        // The last one is what remains.
+        arms.last.a = null
+    }
+    r.b = arms.head
+    vars = seen
+    add(&l, r)
+}
+fn stmt(l: &mut List) {
+    if sy.owners {
+        let n = node(LINE, 0, null, null)
+        n.val = lex.line
+        add(&l, n)
+    }
+    match lex.tok {
+        token.VAR | token.LET => binding(&l)
+        token.IF => {
+            add(&l, if_())
+            return
+        }
+        token.WHILE => {
+            lex.next()
+            loops += 1
+            let c = condition()
+            loops -= 1
+            add(&l, node(LOOP, 0, c, turn()))
+            return
+        }
+        token.LOOP => {
+            lex.next()
+            add(&l, node(LOOP, 0, null, turn()))
+            return
+        }
+        token.FOR => {
+            for_(&l)
+            return
+        }
+        token.MATCH => {
+            match_(&l)
+            return
+        }
+        token.BREAK | token.CONTINUE => {
+            if loops == 0 { lex.bad(why.BREAK_AND_CONTINUE) }
+            var op = BREAK
+            if lex.tok == token.CONTINUE { op = CONTINUE }
+            lex.next()
+            add(&l, node(op, 0, null, null))
+        }
+        token.RETURN => {
+            if chained { lex.bad(why.IN_A_CHAIN_A) }
+            lex.next()
+            var e: *Node = null
+            if lex.tok != token.NL && lex.tok != '}' && lex.tok != ';' {
+                if ret == sy.VOID { lex.bad(why.THIS_FUNCTION_RETURNS) }
+                e = given(ret)
+            } else if ret != sy.VOID { lex.bad(why.RETURN_NEEDS_A) }
+            add(&l, node(RETURN, 0, e, null))
+        }
+        '{' => {
+            let b = block()
+            if b != null { 
+                let r = node(IF, 0, null, b)
+                add(&l, r)
+            }
+            return
+        }
+        _ => {
+            var e = expr()
+            let op = lex.tok
+            if op == '=' || op == 0x84 || op == 0x85 || op > 0xa1 && op < 0xc0 || op == 0xde || op == 0xfc {
+                lex.next()
+                writable(e)
+                if op == '=' {
+                    add(&l, node(SET, 0, e, given(e.ty)))
+                } else {
+                    e = place_once(e, &l)
+                    var i: u8 = 8
+                    while i < 18 && signs[i] | 128 != op { i += 1 }
+                    if i == 18 { lex.bad(why.EXPECTED_END_OF) }
+                    add(&l, node(SET, 0, e, fit(binary(LAND + i, part(e, 0, e.ty), expr()), e.ty)))
+                }
+            } else {
+                if e.op != CALL && e.op != CALLV && e.op != DO { lex.bad(why.THIS_EXPRESSION_HAS) }
+                add(&l, node(EXPR, 0, e, null))
+            }
+        }
+    }
+    lex.stmt_end()
+}
+// The statements of a function. Its parameters are the first variables.
+pub fn body(s: *sy.Sym) -> *Node {
+    vars = null
+    all = null
+    loops = 0
+    level = 0
+    closures = null
+    ret = s.ty
+    var f = s.list
+    open(s)
+    lex.next()
+    while f != null {
+        parameter(lex.id(), f.ty, f.how)
+        lex.next()
+        if lex.eat('&') { lex.eat(token.MUT) }
+        ty()
+        lex.eat(',')
+        f = f.next
+    }
+    large_result()
+    while lex.tok != '{' { lex.next() }
+    return block()
+}

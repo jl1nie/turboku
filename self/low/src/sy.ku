@@ -1,0 +1,39 @@
+// Types, as far as this stage needs them: how a value travels, and its size.
+use say
+
+pub const VOID: u8 = 0
+pub const BOOL: u8 = 1
+pub const U8: u8 = 2
+pub const I8: u8 = 3
+pub const U16: u8 = 4
+pub const I16: u8 = 5
+pub const U32: u8 = 6
+pub const I32: u8 = 7
+pub const PTR: u8 = 8
+pub const SLICE: u8 = 9
+pub const SMALL: u8 = 10        // an enum of three bytes
+pub const MEMORY: u8 = 11       // from here on: a place in memory, by its size
+const TYPES: u8 = 80
+var sizes: [TYPES]u16
+var types: u8
+pub fn start() { types = 0 }
+pub fn memory(size: u16) -> u8 {
+    for i in 0..types { if sizes[i] == size { return MEMORY + i } }
+    if types == TYPES { say.bad("too many types") }
+    sizes[types] = size
+    types += 1
+    return MEMORY + types - 1
+}
+// 1 in B, 2 in D, 3 a small enum in B and X, 4 a slice in D and X,
+// 5 a long number, its low word in D; 0 only in memory.
+let widths: [11]u8 = [0, 1, 1, 1, 2, 2, 5, 5, 2, 4, 3]
+pub fn width(t: u8) -> u8 {
+    if t >= MEMORY { return 0 }
+    return widths[t]
+}
+pub fn size(t: u8) -> u16 {
+    if t >= MEMORY { return sizes[t - MEMORY] }
+    if t == U32 || t == I32 { return 4 }
+    return u16(widths[t])
+}
+pub fn signed(t: u8) -> bool { return t == I8 || t == I16 || t == I32 }

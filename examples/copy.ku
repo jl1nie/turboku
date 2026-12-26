@@ -1,0 +1,55 @@
+// Copies a file, on FUZIX:  ku run --target fuzix examples/copy.ku -- FROM TO
+use con
+use os
+use str
+
+fn fill(to: &os.File, from: &os.File) -> Result<u16, u8> {
+    var buf: [512]u8
+    var all: u16 = 0
+    loop {
+        match os.read(&from, &buf) {
+            Ok(n) => {
+                if n == 0 { return Ok(all) }
+                match os.write(&to, buf[..n]) { Ok(m) => all += m, Err(e) => return Err(e) }
+            }
+            Err(e) => return Err(e)
+        }
+    }
+}
+fn copy(from: []u8, to: []u8) -> Result<u16, u8> {
+    match os.open(from) {
+        Err(e) => return Err(e)
+        Ok(f) => match os.create(to) {
+            Err(e) => {
+                os.close(f)             // without this line it does not compile
+                return Err(e)
+            }
+            Ok(t) => {
+                let r = fill(&t, &f)
+                os.close(t)
+                os.close(f)
+                return r
+            }
+        }
+    }
+}
+fn main(args: []*u8) -> u8 {
+    if args.len != 3 {
+        con.puts("copy FROM TO\n")
+        return 1
+    }
+    match copy(str.from(args[1]), str.from(args[2])) {
+        Ok(n) => {
+            con.putn(n)
+            con.puts(" bytes\n")
+            return 0
+        }
+        Err(e) => {
+            con.write(str.from(args[1]))
+            con.puts(": ")
+            con.write(os.why(e))
+            con.putc('\n')
+            return e
+        }
+    }
+}

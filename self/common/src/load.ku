@@ -1,0 +1,368 @@
+// Reads the file between the stages.
+use os
+use say
+use mem
+use tree
+
+var fd: u16
+var buf: [256]u8
+var at: u16
+var end: u16
+var base: u16                   // where buf is, counted from `from`
+var from: [2]u16
+pub fn open(name: *u8) {
+    match os.sys(1, name as u16, 0, 0) { Ok(f) => fd = f, Err(_) => say.bad("cannot open the file between the stages") }
+    at = 0
+    end = 0
+    byte()
+    byte()
+}
+// Places count from here on: the file may be longer than a word can say.
+pub fn origin() {
+    let n = base + at
+    from[1] += n
+    if from[1] < n { from[0] += 1 }
+    base = 0 - at
+}
+// Where the next byte is, and going there.
+pub fn here() -> u16 { return base + at }
+pub fn go(pos: u16) {
+    if pos - base < end { at = pos - base } else {
+        var to: [2]u16
+        to[1] = from[1] + pos
+        to[0] = from[0] + u16(to[1] < pos)
+        os.sys(9, fd, (&to) as u16, 0)
+        base = pos
+        at = 0
+        end = 0
+    }
+}
+pub fn close() { os.sys(2, fd, 0, 0) }
+pub fn byte() -> u8 {
+    if at == end {
+        base += end
+        if base < end && from[0] | from[1] == 0 { say.bad("the file between the stages is too long") }
+        at = 0
+        end = 0
+        match os.sys(7, fd, (&buf) as u16, 256) { Ok(n) => end = n, Err(_) => {} }
+        if end == 0 { say.bad("the file between the stages is not complete") }
+    }
+    at += 1
+    return buf[at - 1]
+}
+pub fn word() -> u16 {
+    let h = byte()
+    return u16(h) << 8 | u16(byte())
+}
+pub fn num() -> u16 {
+    let h = byte()
+    if h < 128 { return u16(h) }
+    return u16(h & 127) << 8 | u16(byte())
+}
+// Kept for good; its length is in `size`.
+pub var size: u16
+pub fn text() -> *u8 {
+    size = num()
+    let p = mem.keep(size)
+    for i in 0..size { p[i] = byte() }
+    return p
+}
+
+// ---- a function ----
+pub var vars: *tree.Var         // all, in the order of their numbers
+pub var params: *tree.Ex        // ITEMs
+pub var ret: u8                 // bytes of the result, 8: in X, 16: with outer variables
+pub var makes_env: bool         // calls something that wants a place of outer variables
+var table: **tree.Var
+var pos: u16                    // number of the statement
+var span: *tree.Span            // the innermost loop
+var fresh: bool                 // directly in the body of that loop
+var weight: u16
+
+fn use_of(n: u16, set: bool) -> *tree.Var {
+    let v = table[n]
+    let p = pos + u16(set)
+    if v.uses < 50000 { v.uses += weight }
+    if v.first != 0 { inner(v) } else if span == null { v.first = p } else if set && fresh {
+        // Set anew in each turn.
+        v.home = span
+        v.first = p
+    } else { v.first = outer(v) }
+    v.last = p
+    return v
+}
+// Seen before: in a loop inside of its home it lasts until the end of that.
+fn inner(v: *tree.Var) {
+    if span == v.home { return }
+    var s = span
+    while s != null && s.up != v.home { s = s.up }
+    if s == null && v.home != null {
+        // Used behind its loop: it is needed all through.
+        s = v.home
+        while s.up != null { s = s.up }
+        v.first = min(v.first, s.first)
+        v.home = null
+        v.until = s
+        s = span
+        while s != null && s.up != null { s = s.up }
+    }
+    if s != null { v.until = s }
+}
+// First seen inside of loops, and not as something new.
+fn outer(v: *tree.Var) -> u16 {
+    var s = span
+    while s.up != null { s = s.up }
+    v.until = s
+    return s.first
+}
+fn whole(v: *tree.Var) {
+    if v.first == 0 { v.first = outer(v) } else { inner(v) }
+    v.last = pos + 1
+}
+pub fn ex() -> *tree.Ex {
+    let o = byte()
+    let w = o >> 6
+    var op = o & 63
+    match op {
+        tree.INT => {
+            if w == 1 { return tree.int(w, u16(byte())) }
+            return tree.int(w, word())
+        }
+        tree.LOCAL => return use_of(num(), false) as *tree.Ex
+        3 | 4 => {
+            let n = num() as *tree.Ex
+            var v: u16 = 0
+            if op == 4 { v = word() }
+            return tree.node(tree.ADDR, 2, v, n, null)
+        }
+        tree.FRAME => {
+            let v = use_of(num(), false)
+            // Whoever has the address may use it at any time.
+            v.flags |= tree.TAKEN
+            return tree.node(tree.FRAME, 2, word(), v as *tree.Ex, null)
+        }
+        tree.LOAD => return place(w)
+        tree.ELEM => {
+            if byte() != 0 { op = tree.ELEMS }
+            let n = tree.node(op, 2, word(), null, null)
+            n.len = word()
+            n.a = ex()
+            n.b = ex()
+            return n
+        }
+        tree.CALL => return call(w)
+        tree.HELP => {
+            let p = text()
+            return tree.node(op, 2, size, p as *tree.Ex, null)
+        }
+        _ => {}
+    }
+    let a = ex()
+    var b: *tree.Ex = null
+    if tree.binary(op) { b = ex() }
+    return tree.node(op, w, 0, a, b)
+}
+// The address of something in memory, as a LOAD of `w` bytes.
+fn place(w: u8) -> *tree.Ex {
+    let a = ex()
+    if a.op == tree.ADD && a.b.op == tree.INT { return tree.node(tree.LOAD, w, a.b.val, a.a, null) }
+    return tree.node(tree.LOAD, w, 0, a, null)
+}
+fn call(w: u8) -> *tree.Ex {
+    let m = u16(byte())
+    if m & tree.ENV != 0 { makes_env = true }
+    var f: u16 = 0
+    if m & tree.VIA == 0 { f = num() }
+    return tree.node(tree.CALL, w, m, items(num()), f as *tree.Ex)
+}
+fn items(n: u16) -> *tree.Ex {
+    var first: *tree.Ex = null
+    var last: *tree.Ex = null
+    for i in 0..n {
+        let e = tree.node(tree.ITEM, 0, 0, ex(), null)
+        if first == null { first = e } else { last.val = e as u16 }
+        last = e
+    }
+    return first
+}
+pub fn block(inside: bool) -> *tree.St {
+    let was = fresh
+    if !inside { fresh = false }
+    var first: *tree.St = null
+    var last: *tree.St = null
+    loop {
+        let op = byte()
+        if op == 0 { break }
+        let s = stmt(op)
+        if first == null { first = s } else { last.next = s }
+        last = s
+    }
+    fresh = was
+    return first
+}
+fn stmt(o: u8) -> *tree.St {
+    pos += 2
+    var op = o
+    if op == 9 { op = tree.RET }
+    if op == 13 { op = tree.RETE }
+    let s = tree.statement(op)
+    match o {
+        tree.SET => {
+            // The variable stands first, but is set last.
+            let n = num()
+            s.b = ex()
+            s.a = use_of(n, true) as *tree.Ex
+        }
+        tree.STORE => {
+            s.a = place(0)
+            s.b = ex()
+            s.a.w = s.b.w
+        }
+        tree.EXPR | tree.RET | tree.RETE => s.a = ex()
+        tree.IF => {
+            s.a = ex()
+            s.b = block(false) as *tree.Ex
+            s.c = block(false) as *tree.Ex
+        }
+        tree.LOOP => loop_(s)
+        tree.SWITCH => {
+            s.k = byte()
+            s.a = ex()
+            var last: *tree.St = null
+            for i in 0..num() {
+                let a = tree.statement(tree.ARM)
+                var v: *tree.Ex = null
+                for j in 0..num() {
+                    let x = tree.node(tree.ITEM, 0, 0, tree.int(s.a.w, word()), null)
+                    if v == null { a.a = x } else { v.val = x as u16 }
+                    v = x
+                }
+                a.b = block(false) as *tree.Ex
+                if last == null { s.b = a as *tree.Ex } else { last.next = a }
+                last = a
+            }
+            s.c = block(false) as *tree.Ex
+        }
+        tree.CALLE => {
+            let t = num()
+            let x = num()
+            s.c = call(0)
+            s.a = use_of(t, true) as *tree.Ex
+            s.b = use_of(x, true) as *tree.Ex
+        }
+        13 => {
+            s.a = ex()
+            s.b = ex()
+        }
+        tree.WIDE => {
+            s.k = byte()
+            s.n = u16(byte())
+            let h = num()
+            let l = num()
+            if s.k <= tree.WSUB { s.c = items(4) }
+            // What it reads must not lie where it writes.
+            pos += 1
+            let x = use_of(h, true)
+            let y = use_of(l, true)
+            x.first = min(x.first, pos - 1)
+            y.first = min(y.first, pos - 1)
+            x.flags |= tree.BYTES
+            y.flags |= tree.BYTES
+            s.a = x as *tree.Ex
+            s.b = y as *tree.Ex
+            pos += 1
+        }
+        _ => {}
+    }
+    return s
+}
+fn loop_(s: *tree.St) {
+    let m = byte()
+    s.k = byte()
+    let l = mem.take(sizeof(tree.Span)) as *tree.Span
+    l.up = span
+    l.first = pos
+    span = l
+    let was = fresh
+    let w = weight
+    fresh = false
+    if weight < 200 { weight *= 5 }
+    if m & 4 != 0 {
+        let v = table[num()]
+        whole(v)
+        s.count = v
+        s.n = word()
+    }
+    if m & 1 != 0 { s.a = ex() }
+    fresh = true
+    s.b = block(true) as *tree.Ex
+    fresh = false
+    s.c = block(false) as *tree.Ex
+    pos += 2
+    if m & 2 != 0 { s.d = ex() }
+    pos += 1
+    l.last = pos
+    span = l.up
+    fresh = was
+    weight = w
+}
+// Behind its name. The body is what this gives.
+pub fn function() -> *tree.St {
+    ret = byte()
+    pos = 1
+    weight = 1
+    span = null
+    fresh = false
+    makes_env = false
+    let n = num()
+    table = mem.take(n * 2) as **tree.Var
+    vars = null
+    var last: *tree.Var = null
+    for i in 0..n {
+        let v = mem.take(sizeof(tree.Var)) as *tree.Var
+        let m = byte()
+        v.op = tree.LOCAL
+        v.w = m & 3
+        v.val = 0
+        v.me = v
+        v.next = null
+        v.flags = m & 0x7c
+        v.reg = 0
+        v.size = u16(v.w)
+        if m & tree.BLOCK != 0 { v.size = word() }
+        v.uses = 0
+        v.first = 0
+        v.last = 0
+        v.home = null
+        v.until = null
+        if m & tree.RANGE != 0 {
+            v.lo = word()
+            v.hi = word()
+        }
+        table[i] = v
+        if last == null { vars = v } else { last.next = v }
+        last = v
+    }
+    params = null
+    var p: *tree.Ex = null
+    for i in 0..num() {
+        let v = table[num()]
+        v.first = 1
+        v.last = 1
+        let x = tree.node(tree.ITEM, 0, 0, v as *tree.Ex, null)
+        if p == null { params = x } else { p.val = x as u16 }
+        p = x
+    }
+    let b = block(false)
+    // Now the ends of the loops are known.
+    var v = vars
+    while v != null {
+        if v.until != null { v.last = max(v.last, v.until.last) }
+        if v.flags & (tree.TAKEN | tree.BLOCK) != 0 && v.first != 0 {
+            v.first = 1
+            v.last = 0xffff
+        }
+        v = v.next
+    }
+    return b
+}

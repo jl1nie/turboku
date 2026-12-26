@@ -1,0 +1,19 @@
+var out: u16
+struct Big { ok: bool, v: u16, w: u16 }
+fn opt8(n: u8) -> Option<u8> { if n == 0 { return None }
+ return Some(n) }
+fn opt16(n: u16) -> Option<u16> { if n == 0 { return None }
+ return Some(n) }
+fn raw16(n: u16) -> u16 { return n }
+fn ptr16(n: u16, p: *u16) -> bool { if n == 0 { return false }
+ p.* = n
+ return true }
+fn big(n: u16) -> Big { return Big(n != 0, n, 0) }
+fn t_opt8() { match opt8(5) { Some(v) => out = u16(v), None => {} } }
+fn t_opt16() { match opt16(5) { Some(v) => out = v, None => {} } }
+fn t_raw16() { let v = raw16(5)
+ if v != 0 { out = v } }
+fn t_ptr16() { var v: u16
+ if ptr16(5, &v) { out = v } }
+fn t_big() { let b = big(5)
+ if b.ok { out = b.v } }
