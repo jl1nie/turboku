@@ -136,7 +136,7 @@ fn walk_all(b: Option<*tree.St>) -> Option<*tree.St> {
             p.body = walk_all(p.body)
             if s.k > 2 || s.k == 0 {
                 list = r
-                while walking < MOST && walk(p) { walking += 1 }
+                while walking < MOST && walk(p) {}
                 count(p)
                 still(p)
                 r = list
@@ -228,7 +228,7 @@ fn direct(l: Option<*tree.St>, v: *tree.Var) -> bool {
 // An element that a pointer could walk to.
 var found: Option<*tree.Ex>
 fn seek(e: *tree.Ex, s: *tree.Loop) {
-    if e.op == tree.INT || e.op <= tree.FRAME || e.op == tree.HELP || found != None && !counting { return }
+    if e.op == tree.INT || e.op <= tree.FRAME || e.op == tree.HELP || found != None { return }
     if e.op == tree.CALL {
         var rest = tree.args(e)
         while let Some(i) = rest {
@@ -237,10 +237,10 @@ fn seek(e: *tree.Ex, s: *tree.Loop) {
         }
         return
     }
-    if counting {
-        if (e.op == tree.ELEM || e.op == tree.ELEMS) && beside(e) && far != 0 && (kin == 0 || e.a.a != other) {
-            kin += 1
-            other = e.a.a
+    if product(e) {
+        if ic == 0 && follows(s, iv, iv.w) {
+            found = Some(e)
+            return
         }
     } else if (e.op == tree.ELEM || e.op == tree.ELEMS) && on_var(e.b) {
         let v = iv
@@ -257,7 +257,7 @@ fn seek(e: *tree.Ex, s: *tree.Loop) {
 }
 fn look_all(l: Option<*tree.St>, s: *tree.Loop) {
     var rest = l
-    while let Some(t) = rest && (found == None || counting) {
+    while let Some(t) = rest && found == None {
         var i: u8 = 0
         while let Some(x) = opt.direct(t, i) {
             seek(x.*, s)
@@ -270,10 +270,7 @@ fn look_all(l: Option<*tree.St>, s: *tree.Loop) {
         rest = t.next
     }
 }
-// Arrays with the same index that lie near each other: from three on one pointer is enough.
-var counting = false
-var kin: u8                     // others than the first, 2 for more
-var other = say.NOWHERE as *tree.Ex
+// Arrays with the same index that lie near each other: one pointer is enough.
 var far: u16                    // from the first
 fn beside(e: *tree.Ex) -> bool {
     let a = e.a
@@ -282,6 +279,14 @@ fn beside(e: *tree.Ex) -> bool {
     let y = syms.of(base.a as u16)
     far = x.size + a.val - y.size - base.val
     return x.kind == 'G' && y.kind == 'G' && far + ic * scale + 128 < 256
+}
+// A product with the index, for which there would be a call: it is added up instead.
+fn product(e: *tree.Ex) -> bool { return e.op == tree.MUL && e.w == 2 && e.b.op == tree.INT && hard(e.b.val) && on_var(e.a) }
+// More than a few shifts and additions.
+fn hard(c: u16) -> bool {
+    var ones: u8 = 0
+    for i in 0..16 { ones += u8(c >> i) & 1 }
+    return c > 255 && (ones > 4 || c > 1023)
 }
 var base: *tree.Ex = say.NOWHERE as *tree.Ex
 var scale: u16
@@ -292,21 +297,27 @@ fn walk(s: *tree.Loop) -> bool {
     if let Some(c) = s.top { seek(c, s) }
     look_all(s.body, s)
     let Some(e) = found else { return false }
-    on_var(e.b)
+    let times = e.op == tree.MUL
+    walking += u8(!times)
+    if times {
+        on_var(e.a)
+        base = simp.int(2, 0)
+        scale = e.b.val
+        pointer = opt.new(2, 0)
+    } else {
+        on_var(e.b)
+        base = look.copy(e.a)
+        scale = e.val
+        pointer = opt.new(2, tree.PTR)
+    }
     index = iv
-    base = look.copy(e.a)
-    scale = e.val
-    kin = 0
-    counting = true
-    if let Some(c) = s.top { seek(c, s) }
-    look_all(s.body, s)
-    counting = false
-    pointer = opt.new(2, tree.PTR)
     let first = tree.statement(tree.SET)
     first.a = pointer as *tree.Ex
     if let Some(k) = opt.before(list, s as *tree.St, index) && k.op == tree.INT { first.b = simp.plus(look.copy(base), k.val * scale) } else {
-        first.b = tree.node(tree.ELEM, 2, scale, look.copy(base), index as *tree.Ex)
-        first.b.len = 0
+        if times { first.b = look.copy(e) } else {
+            first.b = tree.node(tree.ELEM, 2, scale, look.copy(base), index as *tree.Ex)
+            first.b.len = 0
+        }
     }
     ends_of(s)
     replace_all(s.body)
@@ -330,9 +341,9 @@ fn replace(e: *tree.Ex) -> *tree.Ex {
         }
         return e
     }
-    if e.op == tree.ELEM || e.op == tree.ELEMS {
+    if pointer.flags == 0 { if product(e) && e.b.val == scale && iv == index && ic == 0 { return pointer as *tree.Ex } } else if e.op == tree.ELEM || e.op == tree.ELEMS {
         if e.val == scale && look.same(e.a, base) && on_var(e.b) && iv == index { return simp.plus(pointer as *tree.Ex, ic * scale) }
-        if kin > 1 && beside(e) { return simp.plus(pointer as *tree.Ex, far + ic * scale) }
+        if beside(e) { return simp.plus(pointer as *tree.Ex, far + ic * scale) }
     }
     e.a = replace(e.a)
     if tree.binary(e.op) { e.b = replace(e.b) }
