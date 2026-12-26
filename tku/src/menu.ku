@@ -8,7 +8,7 @@ let items: [34]Item = [
     Item("New", "", Do.New), Item("Open...", "F3", Do.Open), Item("Save", "F2", Do.Save), Item("Save as...", "", Do.SaveAs), Item("File before", "F6", Do.Back), Item("Exit", "Alt+X", Do.Quit),
     Item("Undo", "^U", Do.Undo), Item("Indent block or line", "^B", Do.Indent), Item("Block begin", "^K B", Do.Mark), Item("Block end", "^K K", Do.MarkEnd), Item("Copy block", "^K C", Do.Copy), Item("Move block", "^K V", Do.Move), Item("Delete block", "^K Y", Do.Delete), Item("Hide block", "^K H", Do.Hide), Item("Read block...", "^K R", Do.Read), Item("Write block...", "^K W", Do.Write),
     Item("Find...", "^Q F", Do.Find), Item("Find again", "^L", Do.Again), Item("Replace...", "^Q A", Do.Replace), Item("Go to line...", "^Q G", Do.Line),
-    Item("Run", "^F9, F4", Do.Run), Item("Arguments...", "", Do.Args), Item("User screen", "Alt+F5, F12", Do.Screen),
+    Item("Run", "F4, ^F9", Do.Run), Item("Arguments...", "", Do.Args), Item("User screen", "Alt+F5, F12", Do.Screen),
     Item("Compile", "F9", Do.Compile), Item("Next mistake", "F8", Do.Next), Item("Mistake before", "F7", Do.Before),
     Item("Fast to compile", "-O0", Do.Fast), Item("In between", "-O1", Do.Middle), Item("Fast to run", "-O2", Do.Best), Item("Primary file...", "", Do.Primary), Item("Zoom", "F5", Do.Zoom), Item("Save options", "", Do.Keep),
     Item("Keys", "F1", Do.Keys), Item("About TurboKu", "", Do.About),
@@ -55,7 +55,7 @@ pub fn hints() {
     hint("F3", "Open")
     hint("F8", "Next")
     hint("F9", "Compile")
-    hint("^F9", "Run")
+    hint("F4", "Run")
     hint("F10", "Menu")
     hint("Alt+X", "Exit")
 }

@@ -14,7 +14,7 @@ FUZIX（776bfc9）のMulticomp09版のソースと、rs6809-fpgaの資料を読�
 | 呼び出しの番号と渡し方、`fork`、`execve`、`pipe` | 合う |
 | フォルダを `read` で読む（`tku` のF3） | できる |
 | 画面（反転、行の一部の移動、コードページ437の枠） | HDMIと `tn20k-gui` は合う。コマンドの `tn20k` では、枠が `?` になる |
-| Ctrl+F9、Alt+F5 | `tn20k-gui` は送らない。F4とF12を使う |
+| Ctrl+F9、Alt+F5 | 2026年12月27日より前の `tn20k` と `tn20k-gui` は送らない。F4とF12を使う |
 | Ctrl+矢印、Ctrl+Home、Ctrl+End | `tn20k-gui` は、Ctrlの付かないキーとして送る。`^A` `^F`、`^Q R` `^Q C` を使う |
 | Ctrl+V | `tn20k-gui` では貼り付けになる。上書きと挿入の切り替えはInsを使う |
 | Delete | 127が来る。FUZIXの始めの設定（`erase` が `^H`）なら、そのまま使える |

@@ -554,7 +554,7 @@ let lines: [16][]u8 = [
     "^Q Y      to the end of the line       ^B           set the indent",
     "^V, Ins   write over                   ^U           undo",
     "F9 compile   F8, F7 next mistake, the one before",
-    "^F9, F4 run  ^C stops it   Alt+F5, F12 what the program wrote",
+    "F4, ^F9 run  ^C stops it   Alt+F5, F12 what the program wrote",
     "F2 save  F3 open  F6 file before  F5 zoom  F10, Alt+letter menus",
 ]
 fn help() {
