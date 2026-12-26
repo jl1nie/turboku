@@ -168,6 +168,32 @@ fn compiles_and_runs() {
     let e = play_all(&[("hello.ku", HELLO)], &["hello.ku"], &[RUN, " ", SCREEN, " "]);
     e.shows("fn main() {");
 }
+/// What is there is not compiled again to run it, unless something is different.
+#[test]
+fn runs_what_is_there() {
+    let long = |keys: &[&str]| {
+        let mut k = keys.to_vec();
+        k.push(EXIT);
+        let e = play_all(&[("hello.ku", HELLO), ("other.ku", "fn main() { print(\"other\\n\") }\n")], &["hello.ku"], &k);
+        assert_eq!(e.code, Some(0));
+        (e.cycles, e.shots)
+    };
+    let ran = |s: &[String], what: &str| s.iter().filter(|s| s.starts_with(what)).count();
+    let once = long(&[F9]).0;
+    let (n, s) = long(&[F9, RUN, " ", RUN, " "]);
+    assert!(n < once * 3 / 2, "{n} {once}");
+    assert_eq!(ran(&s, "Hello\n"), 2);
+    // F9 does it always; a change, another level and another file count.
+    assert!(long(&[F9, F9]).0 > once * 3 / 2);
+    let (n, s) = long(&[F9, " ", RUN, " "]);
+    assert!(n > once * 3 / 2 && ran(&s, "Hello\n") == 1, "{n} {once}");
+    let (n, s) = long(&[F9, " ", F2, RUN, " "]);
+    assert!(n > once * 3 / 2 && ran(&s, "Hello\n") == 1, "{n} {once}");
+    let (n, s) = long(&[F9, "\x1boi", RUN, " "]);
+    assert!(n > once * 3 / 2 && ran(&s, "Hello\n") == 1, "{n} {once}");
+    let (_, s) = long(&[RUN, " ", F3, "other.ku\r", RUN, " "]);
+    assert_eq!((ran(&s, "Hello\n"), ran(&s, "other\n")), (1, 1));
+}
 #[test]
 fn a_program_reads_keys_and_arguments() {
     let echo = "use con\nuse os\nuse str\nfn main(args: []*u8) -> u8 {\n    for a in args[1..] { print(\"[{str.from(a)}]\") }\n    var b: [20]u8\n    let Ok(n) = os.sys(7, 0, (&b) as u16, 20) else { return 1 }\n    print(\"{n} bytes\\n\")\n    return 7\n}\n";

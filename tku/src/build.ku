@@ -161,8 +161,15 @@ fn program() -> []u8 {
     if n > 3 && s[n - 3] == '.' { n -= 3 }
     return format(&out, "{s[files.folder(s)..n]}")
 }
+// What the program was made of the last time; empty when a file has changed since.
+var made: [PATH]u8
+var made_level: u8
+pub fn changed() { made[0] = 0 }
+// Whether it is there, and to compile it again would give the same.
+pub fn ready() -> bool { return str.eq(made[..length(&made)], source()) && made_level == level && os.is_there(program()) }
 // True when there is a program now. Otherwise the messages say why.
 pub fn compile() -> bool {
+    changed()
     let s = source()
     clear()
     known = 0
@@ -199,6 +206,10 @@ pub fn compile() -> bool {
     var file: [PATH]u8
     while place(many, &file) != 0 { many += 1 }
     if many != 0 || ok && project { learn() }
+    if ok {
+        format(&made, "{s}")
+        made_level = level
+    }
     return ok
 }
 // The file and the line that message m starts with, like "main.ku:12: ...".

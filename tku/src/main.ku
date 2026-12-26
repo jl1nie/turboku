@@ -261,6 +261,7 @@ fn write_block() {
     var file: [64]u8
     file[0] = 0
     if box.line("Write block to file", &file) {
+        build.changed()
         match pages.write(file[..length(&file)], text.marks[text.FROM], text.marks[text.TO]) {
             Ok(_) => {}
             Err(e) => box.say(str.from(e.text))
@@ -274,6 +275,7 @@ fn save() -> bool {
     match pages.save(name()) {
         Ok(_) => {
             text.changed = false
+            build.changed()
             return true
         }
         Err(e) => {
@@ -526,7 +528,8 @@ fn mistake_before() {
     mistake()
 }
 fn run() {
-    if !compile() { return }
+    build.level = menu.level
+    if text.changed || build.source().len == 0 || !build.ready() { if !compile() { return } }
     build.run()
     tty.out("\r\nPress a key for TurboKu")
     term.key()
