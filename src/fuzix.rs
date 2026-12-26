@@ -81,6 +81,8 @@ pub struct Tty {
     idle: bool,
     /// Control-C was typed.
     stop: bool,
+    /// The next character comes after the time of a read.
+    late: bool,
 }
 impl Tty {
     pub fn new(keys: &[&[u8]]) -> Tty {
@@ -88,7 +90,7 @@ impl Tty {
         // ICRNL and IXON; OPOST and ONLCR; 8 bits; ECHO, ECHOE, ECHOK, ICANON and ISIG.
         how[..8].copy_from_slice(&[0x10, 0x02, 0, 0x05, 0, 0xbe, 0, 0x57]);
         how[8..16].copy_from_slice(&[4, 0, 8, 3, 21, 28, 17, 19]);
-        Tty { screen: Screen::default(), keys: keys.iter().map(|k| k.to_vec()).collect(), shots: vec![], real: None, typed: VecDeque::new(), how, idle: false, stop: false }
+        Tty { screen: Screen::default(), keys: keys.iter().map(|k| k.to_vec()).collect(), shots: vec![], real: None, typed: VecDeque::new(), how, idle: false, stop: false, late: false }
     }
     /// What the terminal sends for Backspace, as stty tells the system: 8 at first.
     pub fn erase(&mut self, c: u8) {
@@ -159,6 +161,14 @@ impl Tty {
                 }
             }
         }
+        // FUZIX counts tenths of a second from the last one that began, so a time of 1 can be
+        // over at once, and it takes in one character every fiftieth of a second.
+        let short = self.real.is_none() && self.raw() && self.how[8] == 0 && self.how[9] == 1;
+        if short && std::mem::take(&mut self.late) {
+            return Some(Some(vec![]));
+        }
+        let n = if short { n.min(1) } else { n };
+        self.late = short && self.typed.len() > 1;
         let ready = if self.raw() { self.typed.len() } else { self.typed.iter().position(|c| *c == 10 || *c == 4).map_or(0, |k| k + 1) };
         if ready > 0 {
             self.idle = false;
@@ -858,7 +868,9 @@ fn load(p: &mut Proc, code: &[u8], args: &[&str]) -> Result<(), String> {
 /// Texts at the top, then the places of the environment and of the arguments, then argv
 /// and argc: what execve leaves.
 fn stack(m: &mut Mem, cpu: &mut Cpu, args: &[&str]) {
-    let mut p = TOP - 2;
+    // Folders have longer names on a real disk than in the tests, and all arguments are on
+    // the stack: what works here must work there.
+    let mut p = TOP - 2 - 160;
     let mut lists = [vec![], vec![]];
     for (l, texts) in lists.iter_mut().zip([args, &["TERM=vt100"]]) {
         for t in texts.iter().rev() {

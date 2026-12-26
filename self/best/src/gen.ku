@@ -1723,21 +1723,10 @@ fn block(l: Option<*tree.St>) {
 }
 struct Out { out: Option<*ins.Ins>, next: Option<*ins.Ins> }
 var loops: Out
+// Statements in statements: this is on the stack once for each level, so what the others need
+// is not in here.
 fn stmt(s: *tree.St) {
     match s.op {
-        tree.SET => set(s.a as *tree.Var, lift(s.b, true))
-        tree.STORE => {
-            // The value first, then the place.
-            let e = lift(s.b, !look.has_call(s.a.a))
-            let a = lift(s.a.a, false)
-            var t = s.a
-            if a != s.a.a { t = tree.one(tree.LOAD, s.a.w, s.a.val, a) }
-            store(t, e)
-        }
-        tree.EXPR => {
-            let e = lift(s.a, true)
-            if e.op == tree.CALL { call(e) } else { ev(e) }
-        }
         tree.IF => {
             let p = s as *tree.If
             let no = fresh()
@@ -1759,6 +1748,24 @@ fn stmt(s: *tree.St) {
         }
         tree.LOOP => loop_(s as *tree.Loop)
         tree.SWITCH => switch(s as *tree.Switch)
+        _ => simple(s)
+    }
+}
+fn simple(s: *tree.St) {
+    match s.op {
+        tree.SET => set(s.a as *tree.Var, lift(s.b, true))
+        tree.STORE => {
+            // The value first, then the place.
+            let e = lift(s.b, !look.has_call(s.a.a))
+            let a = lift(s.a.a, false)
+            var t = s.a
+            if a != s.a.a { t = tree.one(tree.LOAD, s.a.w, s.a.val, a) }
+            store(t, e)
+        }
+        tree.EXPR => {
+            let e = lift(s.a, true)
+            if e.op == tree.CALL { call(e) } else { ev(e) }
+        }
         tree.NEVER => live = false
         tree.BREAK => if let Some(l) = loops.out { branch(0x20, l) }
         tree.CONTINUE => if let Some(l) = loops.next { branch(0x20, l) }

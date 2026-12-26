@@ -1,0 +1,56 @@
+#!/bin/sh
+# disk.sh SYSTEM.img TOOLS OUT.img: FUZIX with ku and TurboKu on its disk.
+#   SYSTEM.img  fuzix6809-system.img of rs6809-fpga; it is not changed
+#   TOOLS       the folder with ucp and fsck (Standalone of FUZIX's source)
+# Run it in the folder of turboku after cargo build --release.
+set -eu
+[ $# = 3 ] || { echo "disk.sh SYSTEM.img TOOLS OUT.img" >&2; exit 1; }
+sys=$1 tools=$2 out=$3
+[ ! -e "$out" ] || { echo "$out is there already" >&2; exit 1; }
+ku=$PWD/target/release/ku
+w=$(mktemp -d)
+trap 'rm -rf "$w"' EXIT
+start=$((0x31000)) blocks=16384         # the root file system in the image
+
+"$ku" kit "$w/kit" > /dev/null
+(cd tku && "$ku" build --size --no-inline > /dev/null)
+
+# folder FROM TO: with everything below it but build
+folder() {
+	(cd "$1" && find . -type d ! -name build ! -path '*/build/*' | sort) | while read -r d; do
+		[ "$d" = . ] && echo "mkdir $2" || echo "mkdir $2/${d#./}"
+	done
+	(cd "$1" && find . -type f ! -path '*/build/*' | sort) | while read -r f; do
+		d=$(dirname "$2/${f#./}")
+		echo "cd $d"
+		echo "bget $1/${f#./}"
+	done
+}
+program() {
+	echo "cd $2"
+	echo "bget $1"
+	echo "chmod 0755 $(basename "$1")"
+}
+{
+	folder "$w/kit" /usr/lib/ku
+	echo "cd /usr/lib/ku"
+	for p in ku ku0 ku1 ku2 ku3 ku4 ku5 ku6 ku7; do echo "chmod 0755 $p"; done
+	program "$w/kit/ku" /usr/bin            # tku takes the one in /usr/lib/ku
+	program tku/build/tku /usr/bin
+	echo "mkdir /usr/src/ku"
+	folder self /usr/src/ku/self
+	folder tku /usr/src/ku/tku
+	folder examples /usr/src/ku/examples
+	program demo/selfhost.sh /usr/src/ku
+	echo "exit"
+} > "$w/list"
+
+dd if="$sys" of="$w/fs" bs=512 skip=$start count=$blocks status=none
+"$tools/ucp" "$w/fs" < "$w/list" > "$w/said" 2>&1
+! grep -i -E 'error|cannot|can.t|no space|not found|unable' "$w/said" || exit 1
+r=0; "$tools/fsck" -y "$w/fs" > "$w/said" 2>&1 || r=$?
+[ $r -le 1 ] || { cat "$w/said"; exit 1; }
+cp "$sys" "$out.new"
+dd if="$w/fs" of="$out.new" bs=512 seek=$start conv=notrunc status=none
+mv "$out.new" "$out"
+ls -l "$out"

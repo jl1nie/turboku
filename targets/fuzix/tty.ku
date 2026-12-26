@@ -16,7 +16,9 @@ pub fn start() -> bool {
     ours.oflag = 0
     ours.lflag = 0              // no echo, no lines, no signals
     ours.c[0] = 0               // a read gives what is there
-    ours.c[1] = 1               // after a tenth of a second at most
+    // Or waits for a tenth of a second or two. With 1 the time could be over at once, in
+    // the middle of what an arrow sends.
+    ours.c[1] = 2
     return true
 }
 // The character that Backspace sends, as the system knows it.
