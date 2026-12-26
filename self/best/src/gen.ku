@@ -363,7 +363,7 @@ fn cost_since(i: *ins.Ins) -> u16 {
     while let Some(k) = rest {
         c += u16(ins.cycles(k)) * 4 + u16(ins.bytes)
         // Reading a variable back may keep a store alive that could go.
-        if k.op <= ins.LDY && (k.mode == ins.SLOT || k.mode == ins.SLOTI) { c += 6 }
+        if ins.loads(k) && (k.mode == ins.SLOT || k.mode == ins.SLOTI) { c += 6 }
         rest = k.next
     }
     return c
@@ -1556,6 +1556,22 @@ fn compare(op: u8, a: *tree.Ex, b: *tree.Ex) {
         }
         jump0(op)
         return
+    }
+    if a.w == 2 && b.op == tree.INT && op >= tree.LTU && (has_d(a) || reg_of(a) == 0 && !has_x(a)) {
+        // Below a number that ends in 0: the high byte tells. Up to one that ends in 0xff is
+        // below the next.
+        var c = b.val
+        var o = op
+        if c & 255 == 255 && c & 0x7fff != 0x7fff && (op - tree.LTU) & 2 != 0 {
+            c += 1
+            o -= 2
+        }
+        if c & 255 == 0 && (o - tree.LTU) & 2 == 0 {
+            ev(a)
+            imm(ins.CMPA, c >> 8)
+            go(o)
+            return
+        }
     }
     if a.op == tree.HI && b.op == tree.INT && has_d(a.a) {
         imm(ins.CMPA, b.val)
