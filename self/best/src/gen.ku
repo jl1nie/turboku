@@ -1671,10 +1671,26 @@ fn keep(e: *tree.Ex) -> *tree.Ex {
     return t as *tree.Ex
 }
 var begin: Option<*tree.St>     // of the list that the statement at hand is in
+fn holds(op: u8, x: u16, y: u16, w: u8) -> bool {
+    var a = x
+    var b = y
+    if w == 1 {
+        a <<= 8
+        b <<= 8
+    }
+    if op >= tree.LTS - tree.EQ {
+        a ^= 0x8000
+        b ^= 0x8000
+    }
+    // Equal, below, not above; an odd one is the contrary.
+    var r = a == b
+    if op >= 2 { r = a < b || r && (op - 2) & 2 != 0 }
+    return r != (op & 1 != 0)
+}
 // Whether the condition of the loop holds before the first turn: a variable and an end that
 // is known, and what the variable got in the statements just before.
 fn sure(s: *tree.Loop, e: *tree.Ex) -> bool {
-    if e.op != tree.NE || e.a.op != tree.LOCAL || (e.a as *tree.Var).flags & tree.TAKEN != 0 { return false }
+    if e.op < tree.EQ || e.op > tree.GTS || e.a.op != tree.LOCAL || (e.a as *tree.Var).flags & tree.TAKEN != 0 { return false }
     var rest = begin
     var val: Option<*tree.Ex> = None
     var end = e.b
@@ -1689,7 +1705,9 @@ fn sure(s: *tree.Loop, e: *tree.Ex) -> bool {
         rest = t.next
     }
     let Some(v) = val else { return false }
-    return v.op == end.op && v.val != end.val && (v.op == tree.INT || (v.op == tree.ADDR || v.op == tree.FRAME) && v.a == end.a)
+    if v.op != end.op { return false }
+    if v.op == tree.INT { return holds(e.op - tree.EQ, v.val, end.val, e.a.w) }
+    return (v.op == tree.ADDR || v.op == tree.FRAME) && e.op == tree.NE && v.a == end.a && v.val != end.val
 }
 fn block(l: Option<*tree.St>) {
     var rest = l

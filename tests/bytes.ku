@@ -1,0 +1,39 @@
+var bad: u8
+var gu: u16
+var gs: i16
+fn u() -> u8 {
+    var r: u8 = 0
+    if gu < 0x300 { r |= 1 }
+    if gu >= 0x8000 { r |= 2 }
+    if gu <= 0x2ff { r |= 4 }
+    if gu > 0x7fff { r |= 8 }
+    if gu > 0xfeff { r |= 16 }
+    if gu <= 0xffff { r |= 32 }
+    return r
+}
+fn s() -> u8 {
+    var r: u8 = 0
+    if gs < 0x300 { r |= 1 }
+    if gs >= -0x800 { r |= 2 }
+    if gs <= -1 { r |= 4 }
+    if gs > 0x7ef { r |= 8 }
+    if gs > 0x6ff { r |= 16 }
+    if gs <= -0x101 { r |= 32 }
+    return r
+}
+fn below(a: u16, b: u16) -> bool { return a < b }
+fn sbelow(a: i16, b: i16) -> bool { return a < b }
+fn main() -> u8 {
+    for i in 0..768 {
+        // Next to each number that ends in 0.
+        let x: u16 = (i / 3 << 8) + i % 3 - 1
+        let w = u16(below(x, 0x300)) * 5 + u16(!below(x, 0x8000)) * 10 + u16(!below(x, 0xff00)) * 16 + 32
+        gu = x
+        if u16(u()) != w { bad |= 1 }
+        let y = x as i16
+        let v = u16(sbelow(y, 0x300)) + u16(!sbelow(y, -0x800)) * 2 + u16(sbelow(y, 0)) * 4 + u16(!sbelow(y, 0x7f0)) * 8 + u16(!sbelow(y, 0x700)) * 16 + u16(sbelow(y, -0x100)) * 32
+        gs = y
+        if u16(s()) != v { bad |= 2 }
+    }
+    return bad
+}

@@ -1,0 +1,41 @@
+var n: u8
+fn main() -> u8 {
+    var bad: u8 = 0
+    var i: i8 = 3
+    while i >= 0 { i -= 1
+        n += 1 }
+    if n != 4 { bad |= 1 }
+    n = 0
+    var j: i8 = -1
+    while j >= 0 { j -= 1
+        n += 1 }
+    if n != 0 { bad |= 2 }
+    var k: u8 = 200
+    while k > 198 { k -= 1
+        n += 1 }
+    if n != 2 { bad |= 4 }
+    n = 0
+    var l: i16 = -300
+    while l <= -298 { l += 1
+        n += 1 }
+    if n != 3 { bad |= 8 }
+    n = 0
+    var m: u16 = 5
+    while m < 5 { m += 1
+        n += 1 }
+    if n != 0 { bad |= 16 }
+    m = 5
+    while m <= 5 { m += 1
+        n += 1 }
+    if n != 1 { bad |= 32 }
+    n = 0
+    m = 5
+    while m == 6 { m += 1
+        n += 1 }
+    if n != 0 { bad |= 64 }
+    j = -128
+    while j > 127 { n += 1
+        j += 1 }
+    if n != 0 { bad |= 128 }
+    return bad
+}

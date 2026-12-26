@@ -423,12 +423,15 @@ fn copies() {
     same("copies", &src, &["x"])
 }
 /// The compiler compiles itself; what comes out does so too, and nothing changes any more.
-/// Bits turned round; the program answers with 0 when all are right.
+/// Bits turned round, comparisons by the high byte, loops that begin at once: each program
+/// answers with 0 when all is right.
 #[test]
-fn rotations() {
-    let src = std::fs::read_to_string(home().join("tests/turns.ku")).unwrap();
-    for level in 0..3 {
-        assert_eq!(run(&with(&compiler().0, &[("turns", &src)], level).unwrap(), &["x"]), Ok((0, String::new())), "-O{level}")
+fn rotations_and_bounds() {
+    for n in ["turns", "bytes", "entries"] {
+        let src = std::fs::read_to_string(home().join(format!("tests/{n}.ku"))).unwrap();
+        for level in 0..3 {
+            assert_eq!(run(&with(&compiler().0, &[(n, &src)], level).unwrap(), &["x"]), Ok((0, String::new())), "{n} -O{level}")
+        }
     }
 }
 /// A loop that waits for an interrupt reads its variable in every turn, with all compilers.
