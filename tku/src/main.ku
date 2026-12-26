@@ -631,9 +631,7 @@ fn do_(what: menu.Do) {
 }
 // ---- keys ----
 fn choose(first: u8) {
-    let d = menu.choose(first)
-    redraw()
-    do_(d)
+    do_(menu.choose(first))
 }
 // The second key behind ^K or ^Q, as a capital letter.
 fn second(c: []u8) -> u8 {
@@ -788,7 +786,6 @@ fn main(args: []*u8) -> u8 {
     }
     proc.stops(false)           // control-C ends the program that runs, not this one
     text.start(os.memory(1500))
-    menu.redraw = redraw
     options.load()
     build.project = os.is_there("ku.toml")
     term.begin()

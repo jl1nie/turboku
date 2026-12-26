@@ -373,6 +373,18 @@ fn the_menus() {
     m(&["\x1bebb\r", "\x1b[C"]).shows("Hello");
     // Another menu from an open one.
     m(&["\x1bf\x1bh"]).shows("About TurboKu");
+    // The text is there beside it, and again when it closes; the rest is not written again.
+    let text: String = (0..14).map(|i| format!("// line {i} {}\n", "-".repeat(66))).collect();
+    let go = |keys: &[&str]| play(&[("a.ku", &text)], &["a.ku"], keys);
+    let clean = go(&[DOWN]);
+    for keys in [&[DOWN, F10, RIGHT, RIGHT, ESC][..], &[DOWN, "\x1bh", RIGHT, RIGHT, RIGHT, "\x1be", ESC], &[DOWN, "\x1bf\x1b[C\x1b[C\x1b"]] {
+        let e = go(keys);
+        assert_eq!(e.last(), clean.last(), "{keys:?}");
+    }
+    let e = go(&[DOWN, F10, RIGHT]);
+    for (i, l) in e.last().lines().enumerate().skip(2).take(14) {
+        assert!(l.starts_with("│// li") && l.contains("----") && l.ends_with("│"), "{i}\n{}", e.last());
+    }
 }
 /// They are there again the next time.
 #[test]

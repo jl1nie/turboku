@@ -1,5 +1,5 @@
 //! A VT100 of 24 lines and 80 columns with the characters of code page 437: what a program
-//! would show. Sequences that a VT100 does not have are mistakes.
+//! would show. Sequences that a VT100 does not have are mistakes, except ESC [ n X (erase) of the VT220.
 pub const ROWS: usize = 24;
 pub const COLS: usize = 80;
 
@@ -114,6 +114,10 @@ impl Screen {
                         let (a, b) = if last == b'J' { (0, ROWS * COLS) } else { (self.row * COLS, (self.row + 1) * COLS) };
                         let r = match v[0] { 0 => at..b, 1 => a..at + 1, _ => a..b };
                         r.for_each(|i| self.cells[i / COLS][i % COLS] = (b' ', false))
+                    }
+                    (false, b'X') => {
+                        let end = (self.col + n(0).unwrap_or(1)).min(COLS);
+                        self.cells[self.row][self.col..end].fill((b' ', false))
                     }
                     (false, b'm') => for k in v {
                         match k { 0 => self.reverse = false, 7 => self.reverse = true, 1 | 4 | 5 => (), _ => say(self) }

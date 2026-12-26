@@ -1,5 +1,6 @@
 // The menus at the top, and the line at the bottom.
 use term
+use view
 
 pub enum Do { Nothing, New, Open, Save, SaveAs, Back, Quit, Mark, MarkEnd, Copy, Move, Delete, Indent, Hide, Read, Write, Undo, Find, Again, Replace, Line, Run, Args, Screen, Compile, Next, Before, Fast, Middle, Best, Primary, Keep, Zoom, Keys, About }
 struct Item { name: []u8, key: []u8, does: Do }
@@ -72,8 +73,13 @@ fn item(m: *Menu, c: u8, i: u8, here: bool) {
     term.put(' ')
     term.reverse(false)
 }
-// What is chosen, starting with one of the menus.
+// What is chosen, starting with one of the menus. The text is there again afterwards.
 pub fn choose(first: u8) -> Do {
+    let d = open(first)
+    bar(255)
+    return d
+}
+fn open(first: u8) -> Do {
     var m = first
     loop {
         bar(m)
@@ -89,8 +95,14 @@ pub fn choose(first: u8) -> Do {
             let k = term.key()
             item(t, c + 1, t.from + at, false)
             match k {
-                term.ESC | term.F0 + 10 => return Do.Nothing
-                13 | 10 => return items[t.from + at].does
+                term.ESC | term.F0 + 10 => {
+                    view.uncover(n + 1, c + WIDE - 1)
+                    return Do.Nothing
+                }
+                13 | 10 => {
+                    view.uncover(n + 1, c + WIDE - 1)
+                    return items[t.from + at].does
+                }
                 term.UP => if at == 0 { at = n - 1 } else { at -= 1 }
                 term.DOWN_ => {
                     at += 1
@@ -122,15 +134,16 @@ pub fn choose(first: u8) -> Do {
                         }
                     }
                     at = next
-                    if many == 1 { return items[t.from + at].does }
+                    if many == 1 {
+                        view.uncover(n + 1, c + WIDE - 1)
+                        return items[t.from + at].does
+                    }
                 }
             }
         }
-        redraw()
+        view.uncover(n + 1, c + WIDE - 1)
     }
 }
-pub var redraw: fn() = nothing  // what is below a menu that closes
-fn nothing() {}
 // The menu with this letter, as Alt opens it.
 pub fn with(letter: u8) -> u8 {
     for i in 0..COUNT { if menus[i].name[0] == letter { return i } }

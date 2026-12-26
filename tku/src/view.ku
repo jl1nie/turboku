@@ -280,13 +280,23 @@ fn status(x: u16) {
     if over { term.text("Over ") }
     term.times(term.ACROSS, 22 - u8(s.len) - u8(over) * 5)
 }
-// All of it, frame and text.
-pub fn draw() {
+fn title() {
     var n: u16 = 0
     while name[n] != 0 { n += 1 }
     var t: []u8 = "NONAME.ku"
     if n != 0 { t = name[..n] }
     term.edge(FIRST - 1, 1, term.COLS, 0xda, 0xbf, t)
+}
+// Something was over the title and the first lines, up to this column of the screen.
+pub fn uncover(lines: u8, column: u8) {
+    title()
+    for r in 0..lines { used[r] = max(used[r], column - 1) }
+    touch(0, lines - 1)
+    show()
+}
+// All of it, frame and text.
+pub fn draw() {
+    title()
     for r in 0..high {
         term.go(FIRST + r, 1)
         term.put(term.DOWN)

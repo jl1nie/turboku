@@ -55,7 +55,18 @@ pub fn scroll(top: u8, end: u8, up: bool) {
     }
     text("\x1b[r")
 }
-pub fn times(c: u8, k: u8) { for i in 0..k { put(c) } }
+pub fn times(c: u8, k: u8) {
+    if c == ' ' && k > 12 && !on {
+        // Erased, then stepped over: FUZIX takes long for every byte.
+        text("\x1b[")
+        number(k)
+        text("X\x1b[")
+        number(k)
+        put('C')
+        return
+    }
+    for i in 0..k { put(c) }
+}
 pub fn begin() {
     tty.raw()
     // Writing in the last column goes nowhere else.
