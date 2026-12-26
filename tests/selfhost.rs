@@ -619,6 +619,19 @@ fn random_flights() {
     println!("{yes} accepted, {no} refused");
     assert!(yes > 0 && no > 0, "{yes} {no}")
 }
+/// An array stays where it is while a loop goes over it, also when the turn is the last one.
+#[test]
+fn arrays_that_a_loop_goes_over() {
+    let src = |inside: &str, behind: &str| {
+        format!("own struct F {{ n: u8 }} drop c\nfn c(f: F) {{ let F(_) = f }}\nfn mk() -> [2]F {{ return mk() }}\nfn take(a: [2]F) {{ }}\nfn main() {{\n let b = mk()\n for x in &b {{\n let y = mk()\n for z in &y {{ }}\n {inside}\n break\n }}\n {behind}\n}}\n")
+    };
+    let t = project::target("fuzix").unwrap();
+    let (good, bad) = (src("take(y)", "take(b)"), src("take(b)", ""));
+    assert!(ku::front_for(&good, t).is_ok());
+    with(&compiler().0, &[("main", &good)], 0).unwrap();
+    let want = ku::front_for(&bad, t).err().unwrap();
+    assert_eq!(with(&compiler().0, &[("main", &bad)], 0).err().unwrap().trim(), format!("main.ku:{}: {}", want.line, want.msg))
+}
 /// A type with itself inside is a mistake, not the end of the compiler.
 #[test]
 fn types_without_an_end() {

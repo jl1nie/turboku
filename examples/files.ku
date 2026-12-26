@@ -42,6 +42,6 @@ fn main() {
     // What comes out of a global is ours again.
     if let Some(f) = replace(kept, None) {
         close(f)
-        // close(f)                 error: 'f' was given away on line 41
+        // close(f)                 error: 'f' was given away on line 44
     }
 }

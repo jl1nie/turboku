@@ -408,6 +408,22 @@ pub fn owner_in(l: Option<*Field>, of: u8) -> bool {
     }
     return false
 }
+fn show_fn(t: u8) {
+    put("fn(")
+    var a = tb[t]
+    while a != 0 {
+        if tn[a] != 0 { con.putc('&') }
+        if tn[a] == u16(WRITE) { put("mut ") }
+        show(ta[a])
+        a = tb[a]
+        if a != 0 { put(", ") }
+    }
+    con.putc(')')
+    if ta[t] != VOID {
+        put(" -> ")
+        show(ta[t])
+    }
+}
 pub fn show(x: u8) {
     let t = res(x)
     match kind[t] {
@@ -458,22 +474,7 @@ pub fn show(x: u8) {
                 con.putc('>')
             }
         }
-        FUN => {
-            put("fn(")
-            var a = tb[t]
-            while a != 0 {
-                if tn[a] != 0 { con.putc('&') }
-                if tn[a] == u16(WRITE) { put("mut ") }
-                show(ta[a])
-                a = tb[a]
-                if a != 0 { put(", ") }
-            }
-            con.putc(')')
-            if ta[t] != VOID {
-                put(" -> ")
-                show(ta[t])
-            }
-        }
+        FUN => show_fn(t)
         CLO => {
             con.putc('&')
             show(ta[t])

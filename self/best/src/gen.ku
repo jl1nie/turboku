@@ -1383,6 +1383,19 @@ fn nth(e: *tree.Ex, n: u16) -> *tree.Ex {
     }
     return e
 }
+// Calls what is at a place.
+fn goes(to: *tree.Ex, need: u8) {
+    match to.op {
+        tree.ADDR => put(ins.CALL, ins.IMMS, need, to.a as u16, to.val)
+        tree.HELP => put(ins.HELP, ins.NO, need, to.a as u16, to.val)
+        tree.INT => put(ins.CALL, ins.ABS, need, 0, to.val)
+        tree.LOCAL => {
+            let r = reg_of(to)
+            if r != 0 { put(ins.CALL, ins.IX, need | r, 0, u16(r)) } else { put(ins.CALL, ins.SLOTI, need, to as u16, 0) }
+        }
+        _ => if to.a.op == tree.ADDR { put(ins.CALL, ins.EXTI, need, to.a.a as u16, to.a.val + to.val) } else { put(ins.CALL, ins.SLOTI, need, to.a.a as u16, to.a.val + to.val) }
+    }
+}
 fn call(e: *tree.Ex) {
     let m = e.val
     var n: u16 = 0
@@ -1450,18 +1463,7 @@ fn call(e: *tree.Ex) {
         }
     }
     if live {
-        if let Some(to) = via {
-            match to.op {
-                tree.ADDR => put(ins.CALL, ins.IMMS, need, to.a as u16, to.val)
-                tree.HELP => put(ins.HELP, ins.NO, need, to.a as u16, to.val)
-                tree.INT => put(ins.CALL, ins.ABS, need, 0, to.val)
-                tree.LOCAL => {
-                    let r = reg_of(to)
-                    if r != 0 { put(ins.CALL, ins.IX, need | r, 0, u16(r)) } else { put(ins.CALL, ins.SLOTI, need, to as u16, 0) }
-                }
-                _ => if to.a.op == tree.ADDR { put(ins.CALL, ins.EXTI, need, to.a.a as u16, to.a.val + to.val) } else { put(ins.CALL, ins.SLOTI, need, to.a.a as u16, to.a.val + to.val) }
-            }
-        } else { put(ins.CALL, ins.IMMS, need, (e as *tree.Call).f, 0) }
+        if let Some(to) = via { goes(to, need) } else { put(ins.CALL, ins.IMMS, need, (e as *tree.Call).f, 0) }
         clear()
         nz = 0
     }
@@ -2152,6 +2154,54 @@ fn early(top: *ins.Ins) -> Option<*tree.Ex> {
 fn leave(over: Option<*ins.Ins>) { if let Some(l) = over { place(l) } }
 pub struct Table { next: Option<*Table>, label: *ins.Ins, n: u16, to: **ins.Ins }
 pub var tables: Option<*Table>
+// A table with where each value goes.
+fn jumps_to(s: *tree.Switch, to: **ins.Ins, arms: u16, most: u16, other: *ins.Ins) {
+    let t = mem.take(sizeof(Table)) as *Table
+    let list = mem.take(most * 2 + 2) as **ins.Ins
+    t.* = Table(tables, fresh(), most + 1, list)
+    tables = Some(t)
+    for i in 0..most + 1 { list[i] = other }
+    var i: u16 = 0
+    var arm = s.arms
+    while let Some(a) = arm {
+        var keys = a.keys
+        while let Some(k) = keys {
+            list[k.a.val] = to[i]
+            keys = k.next
+        }
+        i += 1
+        arm = a.next
+    }
+    e0(ins.ASLB)
+    emit(ins.LDX, ins.LAB, 0, t.label as u16, 0)
+    put(ins.JMP, ins.NO, 0, t as u16, 0)
+    for j in 0..arms { note(to[j]) }
+}
+// Compares with one value after the other; n: how many there are.
+fn compared(s: *tree.Switch, to: **ins.Ins, e: *tree.Ex, n: u16, all: bool) {
+    // Zero first: it needs no comparison.
+    var left = n
+    for zero in 0..2 {
+        var i: u16 = 0
+        var arm = s.arms
+        while let Some(a) = arm {
+            var keys = a.keys
+            while let Some(k) = keys {
+                let c = k.a.val
+                if (c != 0) == (zero != 0) {
+                    left -= 1
+                    if all && left == 0 { branch(0x20, to[i]) } else if !pure(e) {
+                        if e.w == 1 { imm(ins.CMPB, c) } else { imm(ins.CMPD, c) }
+                        branch(0x27, to[i])
+                    } else { cond(tree.node(tree.EQ, 1, 0, e, simp.int(e.w, c)), true, to[i]) }
+                }
+                keys = k.next
+            }
+            i += 1
+            arm = a.next
+        }
+    }
+}
 fn switch(s: *tree.Switch) {
     let end = fresh()
     let other = fresh()
@@ -2184,51 +2234,11 @@ fn switch(s: *tree.Switch) {
             if e.w == 1 { imm(ins.CMPB, most + 1) } else { imm(ins.CMPD, most + 1) }
             branch(0x24, other)
         }
-        let t = mem.take(sizeof(Table)) as *Table
-        let list = mem.take(most * 2 + 2) as **ins.Ins
-        t.* = Table(tables, fresh(), most + 1, list)
-        tables = Some(t)
-        for i in 0..most + 1 { list[i] = other }
-        var i: u16 = 0
-        arm = s.arms
-        while let Some(a) = arm {
-            var keys = a.keys
-            while let Some(k) = keys {
-                list[k.a.val] = to[i]
-                keys = k.next
-            }
-            i += 1
-            arm = a.next
-        }
-        e0(ins.ASLB)
-        emit(ins.LDX, ins.LAB, 0, t.label as u16, 0)
-        put(ins.JMP, ins.NO, 0, t as u16, 0)
-        for j in 0..arms { note(to[j]) }
+        jumps_to(s, to, arms, most, other)
         if !all { note(other) }
         live = false
     } else {
-        // Zero first: it needs no comparison.
-        var left = n
-        for zero in 0..2 {
-            var i: u16 = 0
-            arm = s.arms
-            while let Some(a) = arm {
-                var keys = a.keys
-                while let Some(k) = keys {
-                    let c = k.a.val
-                    if (c != 0) == (zero != 0) {
-                        left -= 1
-                        if all && left == 0 { branch(0x20, to[i]) } else if !pure(e) {
-                            if e.w == 1 { imm(ins.CMPB, c) } else { imm(ins.CMPD, c) }
-                            branch(0x27, to[i])
-                        } else { cond(tree.node(tree.EQ, 1, 0, e, simp.int(e.w, c)), true, to[i]) }
-                    }
-                    keys = k.next
-                }
-                i += 1
-                arm = a.next
-            }
-        }
+        compared(s, to, e, n, all)
         branch(0x20, other)
     }
     w = max(was / (arms + 1), 1)

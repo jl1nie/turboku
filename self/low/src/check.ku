@@ -96,6 +96,10 @@ pub fn away(v: u16) {
     bad(v, "is given away behind && or ||, which may not happen; use an if of its own")
     end()
 }
+pub fn goes_over(v: u16) {
+    bad(v, "cannot be given away while 'for' goes over it")
+    end()
+}
 pub fn stuck() {
     if quiet { return }
     head()

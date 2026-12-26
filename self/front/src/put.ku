@@ -217,27 +217,31 @@ fn outer_place(off: u16) {
     n(off)
     if sy.owns { b(0) }
 }
-fn ex(e: *fr.Node) {
-    let o = e.op
-    if o == fr.HERE {
+// Where the variables that closures use are, or one of them.
+fn caught(e: *fr.Node) {
+    if e.op == fr.HERE {
         b(fr.ADDR)
         b(sy.PTR)
         if sy.owns { b(0) }
         outer_place(0)
         return
     }
-    if o == fr.OFF {
-        // Its address, for whoever it is lent to.
-        if sy.owns && (e.b as *fr.Var).how != 0 {
-            b(fr.USED)
-            b((e.b as *fr.Var).how)
-        }
-        b(fr.ADD)
-        b(sy.PTR)
-        ex(e.a)
-        b(fr.CONST)
-        b(sy.U16)
-        w((e.b as *fr.Var).hi)
+    // Its address, for whoever it is lent to.
+    if sy.owns && (e.b as *fr.Var).how != 0 {
+        b(fr.USED)
+        b((e.b as *fr.Var).how)
+    }
+    b(fr.ADD)
+    b(sy.PTR)
+    ex(e.a)
+    b(fr.CONST)
+    b(sy.U16)
+    w((e.b as *fr.Var).hi)
+}
+fn ex(e: *fr.Node) {
+    let o = e.op
+    if o == fr.HERE || o == fr.OFF {
+        caught(e)
         return
     }
     if o == fr.MAKE && sy.niche(e.ty) != 0 {
@@ -423,6 +427,69 @@ pub fn function(s: *sy.Sym, body: Option<*fr.St>) {
 }
 var itself: Option<*sy.Sym>
 var place: u16                  // the number of the closure to write, when it is not the function itself
+fn table(first: Option<*fr.Var>, result: Option<*fr.Var>, env: Option<*fr.Var>) {
+    var rest = first
+    while let Some(v) = rest {
+        let param = v.flags & fr.VPARAM != 0
+        let caught = v.flags & fr.VCAUGHT != 0
+        if !caught || param {
+            type(v.ty)
+            var m = v.flags & 0x38
+            if caught { m &= 0x30 }
+            b(m | u8(v.name != None) << 7 | u8(rest == result) << 6 | u8(rest == env && param))
+            if v.flags & fr.VRANGE != 0 {
+                w(v.lo)
+                w(v.hi)
+            }
+        }
+        rest = v.more
+    }
+    if room != 0 {
+        b(MEMORY)
+        w(room)
+        b(fr.VADDR)
+    }
+}
+fn outer(first: Option<*fr.Var>) {
+    // Parameters that closures use come elsewhere first.
+    var rest = first
+    while let Some(v) = rest {
+        if v.flags & fr.VCAUGHT != 0 {
+            if v.flags & fr.VPARAM != 0 {
+                b(fr.INIT)
+                if sy.owns { b(1) }
+                b(fr.LOCAL)
+                type(v.ty)
+                n(shared)
+                n(v.hi)
+                if sy.owns { b(0) }
+                b(fr.LOCAL)
+                type(v.ty)
+                n(v.id)
+                n(0)
+                if sy.owns { b(0) }
+            }
+            v.id = shared
+        }
+        rest = v.more
+    }
+}
+fn kept(first: Option<*fr.Var>) {
+    // The variables that are looked after: their names and where they are.
+    var rest = first
+    while let Some(v) = rest {
+        if v.how != 0 {
+            b(v.how)
+            b(v.flags & fr.VPARAM)
+            if let Some(x) = v.name { spell(x) } else { b(0) }
+            var e = fr.local(v)
+            if v.flags & fr.VLENT != 0 { e = fr.one(fr.DEREF, type_of(v), e) }
+            ex(e)
+        }
+        rest = v.more
+    }
+    b(0)
+}
 fn one(first: Option<*fr.Var>, body: Option<*fr.St>, ret: u8, result: Option<*fr.Var>, env: Option<*fr.Var>) {
     var k: u16 = 0
     room = 0
@@ -449,65 +516,10 @@ fn one(first: Option<*fr.Var>, body: Option<*fr.St>, ret: u8, result: Option<*fr
         w(last)
     }
     n(k + u16(room != 0))
-    rest = first
-    while let Some(v) = rest {
-        let param = v.flags & fr.VPARAM != 0
-        let caught = v.flags & fr.VCAUGHT != 0
-        if !caught || param {
-            type(v.ty)
-            var m = v.flags & 0x38
-            if caught { m &= 0x30 }
-            b(m | u8(v.name != None) << 7 | u8(rest == result) << 6 | u8(rest == env && param))
-            if v.flags & fr.VRANGE != 0 {
-                w(v.lo)
-                w(v.hi)
-            }
-        }
-        rest = v.more
-    }
-    if room != 0 {
-        b(MEMORY)
-        w(room)
-        b(fr.VADDR)
-    }
-    // Parameters that closures use come elsewhere first.
-    rest = first
-    while let Some(v) = rest {
-        if v.flags & fr.VCAUGHT != 0 {
-            if v.flags & fr.VPARAM != 0 {
-                b(fr.INIT)
-                if sy.owns { b(1) }
-                b(fr.LOCAL)
-                type(v.ty)
-                n(shared)
-                n(v.hi)
-                if sy.owns { b(0) }
-                b(fr.LOCAL)
-                type(v.ty)
-                n(v.id)
-                n(0)
-                if sy.owns { b(0) }
-            }
-            v.id = shared
-        }
-        rest = v.more
-    }
+    table(first, result, env)
+    outer(first)
     block(body)
-    if !sy.owns { return }
-    // The variables that are looked after: their names and where they are.
-    rest = first
-    while let Some(v) = rest {
-        if v.how != 0 {
-            b(v.how)
-            b(v.flags & fr.VPARAM)
-            if let Some(x) = v.name { spell(x) } else { b(0) }
-            var e = fr.local(v)
-            if v.flags & fr.VLENT != 0 { e = fr.one(fr.DEREF, type_of(v), e) }
-            ex(e)
-        }
-        rest = v.more
-    }
-    b(0)
+    if sy.owns { kept(first) }
 }
 // One written in assembly.
 pub fn outside(s: *sy.Sym) {

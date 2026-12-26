@@ -232,6 +232,10 @@ fn uses(e: *fr.Node, take: bool, maybe: bool, later: bool) {
                 line()
                 check.away(v)
             }
+            if !prep && (0..loops).any(|i| u16(locked[i]) == v) {
+                line()
+                check.goes_over(v)
+            }
             note(event.TAKE, v)
             return
         }
@@ -379,6 +383,12 @@ fn part(l: *Option<*fr.St>) {
     if prep { return }
     byte(0)
 }
+// The arrays that `for x in &a` goes over at the moment, and the last pointer that got the
+// address of one.
+var locked: [16]u8
+var loops: u8
+var pointer: u16
+var array: u8
 // Gives where it ends.
 fn list(l: *Option<*fr.St>) -> *Option<*fr.St> {
     var at = l
@@ -416,6 +426,10 @@ fn stmt(s: *fr.St, point: u16) {
             flight = 0
             note(event.BEGINS, in_(s.a))
             gets(s.a, s.b)
+            if s.b.op == fr.ADDR && in_(s.b.a) != 0 {
+                pointer = s.a.a as u16
+                array = u8(in_(s.b.a))
+            }
         }
         fr.SET => {
             ex(s.b, true, false, false)
@@ -464,9 +478,17 @@ fn stmt(s: *fr.St, point: u16) {
             let l = s as *fr.Loop
             byte(event.LOOP)
             byte(u8(l.a != None))
-            if let Some(c) = l.a { value(c) }
+            let n = loops
+            if let Some(c) = l.a {
+                if l.ty != 0 && c.a.a as u16 == pointer && n < 16 {
+                    locked[n] = array
+                    loops += 1
+                }
+                value(c)
+            }
             byte(0)
             part(&l.body)
+            loops = n
         }
         fr.MATCH => {
             value(s.a)
@@ -678,6 +700,8 @@ pub fn look(all: *Fun, first_line: u16, last_line: u16) -> bool {
     flight = 0
     from = 0
     to = 0
+    loops = 0
+    pointer = 0
     for again_ in 0..2 {
         prep = again_ == 0
         here = all
