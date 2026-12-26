@@ -35,6 +35,7 @@ cargo run --release --bin dis FILE        # FUZIX向けの実行ファイルを�
 - `RESULTS.md`: Cコンパイラとの比較
 - `examples/`: 例題。`notes` は依存先（`ring`）つきのプロジェクト、`words` は字句と名前の表、`copy.ku` はFUZIX向けのファイルの写し
 - `self/`: kuで書いたコンパイラ（SPECの22章）。FUZIXの上で動き、自分自身を訳せる。`ku kit FOLDER` で必要なものが1つのフォルダに揃う
+- [FUZIX.md](FUZIX.md): 実機のFUZIXで `ku` と `tku` を試す手順
 - `tku/`: TurboKu。ソースを書いて訳して動かす画面。使い方は [tku/README.md](tku/README.md)
 - `OPTIMIZE.md`: `-O2` の段（ku4）の最適化の計画
 - `lib/`: 標準ライブラリ（`fmt` `str` `mem` `arena` `names`）。一覧はSPECの24章
