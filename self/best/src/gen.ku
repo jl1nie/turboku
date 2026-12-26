@@ -1298,6 +1298,11 @@ fn bits(op: u8, i: u8, c: u8) {
 fn mul2(k: u8, a: *tree.Ex, b: *tree.Ex) -> bool {
     let c = b.val
     if k == 0 { return times(a, c, 2) }
+    if k == 1 && c == 0x101 && a.op == tree.ZEXT {
+        ev(a.a)
+        tfr(ins.B, ins.A)
+        return true
+    }
     ev(a)
     if k == 1 {
         // 257: the byte once more, above.
@@ -1982,7 +1987,9 @@ fn loop_(s: *tree.Loop) {
 // `first`: begins with the test at the end.
 fn turns(s: *tree.Loop, over: Option<*ins.Ins>, first: bool) {
     // Starts from what holds before it; when a turn does not keep that, again with less.
+    // Each turn reads the memory again: an interrupt may be what the loop waits for.
     let at = hold()
+    forget(None, 0, 0, 0, true, 0)
     let start = hold()
     let was = w
     let outer = loops
@@ -2021,6 +2028,7 @@ fn turns(s: *tree.Loop, over: Option<*ins.Ins>, first: bool) {
             tables = old_tables
             ev(v)
             snap(at)
+            forget(None, 0, 0, 0, true, 0)
             start.f = f
             continue
         }
