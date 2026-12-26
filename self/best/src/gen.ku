@@ -1569,6 +1569,15 @@ fn compare_way(k: u8, o: u8, x: *tree.Ex, y: *tree.Ex) -> bool {
         op = simp.swapped(op)
     }
     let word = a.w == 2
+    if k == 2 && b.op == tree.FRAME && reg_of(a) != 0 {
+        to_x(b)
+        let t = temp()
+        slot(ins.STX, t, 0)
+        if reg_of(a) == ins.U { slot(ins.CMPU, t, 0) } else { slot(ins.CMPY, t, 0) }
+        free(t)
+        go(op)
+        return true
+    }
     if k >= 2 {
         ev(b)
         let t = temp()
@@ -1640,10 +1649,25 @@ fn keep(e: *tree.Ex) -> *tree.Ex {
     if e.w == 2 { slot(ins.STD, t, 0) } else { slot(ins.STB, t, 0) }
     return t as *tree.Ex
 }
+var begin: Option<*tree.St>     // of the list that the statement at hand is in
+// Whether the condition of the loop holds before the first turn: a variable and an end that
+// is known, and what the variable got in the statements just before.
+fn sure(s: *tree.Loop, e: *tree.Ex) -> bool {
+    if e.op != tree.NE || e.a.op != tree.LOCAL || (e.a as *tree.Var).flags & tree.TAKEN != 0 { return false }
+    var rest = begin
+    var val: Option<*tree.Ex> = None
+    while let Some(t) = rest && t != s as *tree.St {
+        if t.op == tree.SET { if t.a == e.a { val = Some(t.b) } } else if t.op != tree.STORE { val = None }
+        rest = t.next
+    }
+    let Some(v) = val else { return false }
+    return v.op == e.b.op && v.val != e.b.val && (v.op == tree.INT || (v.op == tree.ADDR || v.op == tree.FRAME) && v.a == e.b.a)
+}
 fn block(l: Option<*tree.St>) {
     var rest = l
     while let Some(s) = rest && live {
         let m = used
+        begin = l
         stmt(s)
         used = m
         rest = s.next
@@ -1943,15 +1967,20 @@ fn store_way(k: u8, p: *tree.Ex, e: *tree.Ex) -> bool {
 }
 fn loop_(s: *tree.Loop) {
     if !live { return }
-    if let Some(e) = s.top && s.bottom != None {
-        let over = fresh()
-        cond(e, false, over)
-        turns(s, Some(over))
-        return
+    var over: Option<*ins.Ins> = None
+    var test = false
+    if let Some(e) = s.top && !sure(s, e) {
+        test = s.bottom == None
+        if !test {
+            let l = fresh()
+            cond(e, false, l)
+            over = Some(l)
+        }
     }
-    turns(s, None)
+    turns(s, over, test)
 }
-fn turns(s: *tree.Loop, over: Option<*ins.Ins>) {
+// `first`: begins with the test at the end.
+fn turns(s: *tree.Loop, over: Option<*ins.Ins>, first: bool) {
     // Starts from what holds before it; when a turn does not keep that, again with less.
     let at = hold()
     let start = hold()
@@ -1967,7 +1996,6 @@ fn turns(s: *tree.Loop, over: Option<*ins.Ins>) {
         let next = fresh()
         let out = fresh()
         let test = fresh()
-        let first = s.top != None && s.bottom == None
         if first { branch(0x20, test) }
         f = start.f
         live = true
