@@ -28,6 +28,8 @@ pub fn start() -> bool {
     ours.c[1] = 1               // after a tenth of a second at most
     return true
 }
+// The character that Backspace sends, as the system knows it.
+pub fn erase() -> u8 { return first.c[2] }
 pub fn raw() { os.sys(IOCTL, 0, SET, (&ours) as u16) }
 pub fn normal() { os.sys(IOCTL, 0, SET, (&first) as u16) }
 // What was typed; nothing when the time is over.

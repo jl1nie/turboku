@@ -67,7 +67,9 @@ fn play_on(d: Files, args: &[&str], keys: &[&str], room: Option<usize>) -> End {
     w.room = room;
     // Code page 437 is written as Latin-1 here: one byte a character.
     let keys: Vec<Vec<u8>> = keys.iter().map(|k| k.chars().map(|c| c as u8).collect()).collect();
-    w.tty = Some(Tty::new(&keys.iter().map(|k| &k[..]).collect::<Vec<_>>()));
+    let mut t = Tty::new(&keys.iter().map(|k| &k[..]).collect::<Vec<_>>());
+    t.erase(ERASE.get());
+    w.tty = Some(t);
     let mut a = vec!["tku"];
     a.extend(args);
     let (code, cycles) = match w.run(tku(), None, &a, 30_000_000_000) {
@@ -89,6 +91,7 @@ fn play_on(d: Files, args: &[&str], keys: &[&str], room: Option<usize>) -> End {
     let Disk::Memory(files) = w.disk else { unreachable!() };
     End { shots, files, code, bytes: t.screen.bytes, cycles }
 }
+thread_local!(static ERASE: std::cell::Cell<u8> = const { std::cell::Cell::new(0x7f) });
 const HELLO: &str = "use con\n\nfn main() {\n    con.puts(\"Hello\\n\")\n}\n";
 const ESC: &str = "\x1b";
 const F2: &str = "\x1bOQ";
@@ -442,6 +445,21 @@ fn indents() {
     assert_eq!(e.file("a.ku"), "fn f() {\nif a {\nb()\n} else {\n      c()\n}\n  \n\td()\n}\n");
     let e = play(&[("a.ku", "fn f() {\nif a {\nb()\n} else {\n      c()\n}\n  \n\td()\n}\n")], &["a.ku"], &["\x02\x02\x02\x02\x02\x02\x02\x02\x02", F2]);
     assert_eq!(e.file("a.ku"), "fn f() {\n    if a {\n        b()\n    } else {\n        c()\n    }\n\n    d()\n}\n");
+}
+/// The keys as tn20k sends them: 8 for Backspace, 127 for Del, and no Ctrl or Alt with
+/// function keys.
+#[test]
+fn keys_of_the_board() {
+    let e = play_all(&[("hello.ku", HELLO)], &["hello.ku"], &["\x1bOS"]);
+    assert!(e.last().starts_with("Hello\n\nPress"), "{}", e.last());
+    let e = play_all(&[("hello.ku", HELLO)], &["hello.ku"], &["\x1bOS", " ", "\x1b[24~"]);
+    assert!(e.last().starts_with("Hello\n"), "{}", e.last());
+    ERASE.set(8);
+    let e = play(&[("a.ku", "abcd")], &["a.ku"], &["\x1b[C\x1b[C\x7f\x08", F2]);
+    ERASE.set(0x7f);
+    assert_eq!(e.file("a.ku"), "ad");
+    let e = play(&[("a.ku", "abcd")], &["a.ku"], &["\x1b[C\x1b[C\x7f\x08", F2]);
+    assert_eq!(e.file("a.ku"), "cd");
 }
 #[test]
 fn moves_and_deletes() {

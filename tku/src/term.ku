@@ -142,6 +142,7 @@ pub fn key() -> u16 {
     flush()
     var c = NOTHING
     while c == NOTHING { c = byte() }
+    if c == 127 && sys.erase() == 8 { return DEL }
     if c != ESC { return c }
     c = byte()
     if c == NOTHING { return ESC }

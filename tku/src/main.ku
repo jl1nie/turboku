@@ -553,7 +553,7 @@ let lines: [16][]u8 = [
     "^Q Y      to the end of the line       ^B           set the indent",
     "^V, Ins   write over                   ^U           undo",
     "F9 compile   F8, F7 next mistake, the one before",
-    "^F9 run      ^C stops it   Alt+F5 what the program wrote",
+    "^F9, F4 run  ^C stops it   Alt+F5, F12 what the program wrote",
     "F2 save  F3 open  F6 file before  F5 zoom  F10, Alt+letter menus",
 ]
 fn help() {
@@ -748,6 +748,7 @@ fn key(k: u16) {
         term.F0 + 1 => help()
         term.F0 + 2 => save()
         term.F0 + 3 => ask_open()
+        term.F0 + 4 => run()
         term.F0 + 5 => zoom()
         term.F0 + 6 => back()
         term.F0 + 7 => mistake_before()
@@ -755,7 +756,7 @@ fn key(k: u16) {
         term.F0 + 9 => compile()
         term.F0 + 10 => choose(0)
         term.CTRL_F9 => run()
-        term.ALT_F5 => screen()
+        term.ALT_F5 | term.F0 + 12 => screen()
         term.ALT_X => do_(menu.Do.Quit)
         _ => if k >= ' ' && k < 256 { character(u8(k)) } else if k & term.ALT != 0 {
             let m = menu.with(u8(k))

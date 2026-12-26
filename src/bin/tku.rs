@@ -71,6 +71,7 @@ fn main() {
     });
     let mut t = Tty::new(&[]);
     t.real = Some(from);
+    t.erase(0x7f);
     w.tty = Some(t);
     stty(&["raw", "-echo"]);
     let mut a = vec!["tku"];

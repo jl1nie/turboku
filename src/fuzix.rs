@@ -89,6 +89,10 @@ impl Tty {
         how[8..16].copy_from_slice(&[4, 0, 8, 3, 21, 28, 17, 19]);
         Tty { screen: Screen::default(), keys: keys.iter().map(|k| k.to_vec()).collect(), shots: vec![], real: None, typed: VecDeque::new(), how, idle: false, stop: false }
     }
+    /// What the terminal sends for Backspace, as stty tells the system: 8 at first.
+    pub fn erase(&mut self, c: u8) {
+        self.how[10] = c
+    }
     fn raw(&self) -> bool {
         self.how[7] & 0x10 == 0
     }
