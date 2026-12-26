@@ -23,6 +23,8 @@ ku run hello
 
 cargo test --release                      # コンパイラのテスト、乱数テスト
 cargo run --release --bin bench           # 比較用プログラムの測定
+cargo run --release --bin stages 0 1 2    # kuで書いたコンパイラの、最適化のレベルごとの速さ
+cargo run --release --bin dis FILE        # FUZIX向けの実行ファイルを逆アセンブルする
 ```
 
 `--size` は小ささ優先、`--plain` は置き方の探索なし、`--no-inline` は関数の埋め込みなし。入れずに使うなら `ku` を `cargo run --release --` に置き換える。
@@ -31,7 +33,8 @@ cargo run --release --bin bench           # 比較用プログラムの測定
 - `RESULTS.md`: Cコンパイラとの比較
 - `examples/`: 例題。`notes` は依存先（`ring`）つきのプロジェクト、`words` は字句と名前の表、`copy.ku` はFUZIX向けのファイルの写し
 - `self/`: kuで書いたコンパイラ（SPECの22章）。FUZIXの上で動き、自分自身を訳せる。`ku kit FOLDER` で必要なものが1つのフォルダに揃う
-- `lib/`: `use` で読むライブラリ（`str` `mem` `arena` `names`）
+- `OPTIMIZE.md`: `-O2` の段（ku4）の最適化の計画
+- `lib/`: 標準ライブラリ（`fmt` `str` `mem` `arena` `names`）。一覧はSPECの24章
 - `targets/`: 環境ごとの起動部分、コンソール、ファイル。`multicomp`（OSなし）と `fuzix`
 - `bench/`: 比較用プログラム
 
