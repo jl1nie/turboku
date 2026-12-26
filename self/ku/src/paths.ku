@@ -45,35 +45,51 @@ pub fn same(a: *u8, b: *u8) -> bool {
     return false
 }
 // A path as seen from a folder: "../b" from "x/a" is "x/b", and anything from "." is itself.
+// The same place always comes out the same.
 pub fn join(folder: *u8, path: *u8) -> *u8 {
-    var e = length(folder)
-    if same(folder, ".") { e = 0 }
-    var p = path
-    if p[0] == '/' { return p }
-    loop {
-        if p[0] != '.' { break }
-        if p[1] == '/' {
-            p += 2
+    let r = &text[n]
+    if path[0] != '/' {
+        put(folder[..length(folder)])
+        put("/")
+    }
+    put(path[..length(path)])
+    end()
+    // Parts go to `to` one by one, each with a / before it if there is something.
+    var from: u16 = 0
+    var to: u16 = 0
+    let root = u16(r[0] == '/')
+    to = root
+    var kept = root             // before here is nothing that a .. takes away
+    while r[from] != 0 {
+        if r[from] == '/' {
+            from += 1
             continue
         }
-        if p[1] == 0 {
-            p += 1
-            break
+        var e = from
+        while r[e] != 0 && r[e] != '/' { e += 1 }
+        let dots = r[from] == '.' && (e == from + 1 || r[from + 1] == '.' && e == from + 2)
+        let up = dots && e == from + 2
+        if up && to > kept {
+            while to > kept && r[to - 1] != '/' { to -= 1 }
+            if to > kept { to -= 1 }
+        } else if !dots || up && root == 0 {
+            if to > root {
+                r[to] = '/'
+                to += 1
+            }
+            while from != e {
+                r[to] = r[from]
+                to += 1
+                from += 1
+            }
+            if up { kept = to }
         }
-        if p[1] != '.' || p[2] != '/' && p[2] != 0 { break }
-        var s = e
-        while s != 0 && folder[s - 1] != '/' { s -= 1 }
-        if e == 0 || e == s + 2 && folder[s] == '.' && folder[s + 1] == '.' { break }
-        e = s
-        if e > 1 { e -= 1 }
-        p += 2
-        if p[0] == '/' { p += 1 }
+        from = e
     }
-    let r = &text[n]
-    put(folder[..e])
-    if e != 0 && folder[e - 1] != '/' && p[0] != 0 { put("/") }
-    put(p[..length(p)])
-    if r[0] == 0 && &text[n] == r { put(".") }
-    end()
+    if to == 0 {
+        r[0] = '.'
+        to = 1
+    }
+    r[to] = 0
     return r
 }

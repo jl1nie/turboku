@@ -99,26 +99,42 @@ pub fn open(f: u8) {
     around = 0
     inside = false
     part = 0
-    for d in dirs {
-        plen = 0
-        var n: u8 = 0
-        while d[n] != 0 { n += 1 }
-        put(d, n)
-        put("/", 1)
-        put(text_of(files[f]), files[f].len)
-        put(".ku", 3)
-        match os.sys(1, (&path) as u16, 0, 0) {
-            Ok(n) => {
-                fd = n
-                return
-            }
-            Err(_) => {}
+    for d in dirs { if there(d, f) { return } }
+    none(f, "' is not in any of the folders\n")
+}
+fn there(d: *u8, f: u8) -> bool {
+    plen = 0
+    var n: u8 = 0
+    while d[n] != 0 { n += 1 }
+    put(d, n)
+    put("/", 1)
+    put(text_of(files[f]), files[f].len)
+    put(".ku", 3)
+    match os.sys(1, (&path) as u16, 0, 0) {
+        Ok(n) => {
+            fd = n
+            return true
         }
+        Err(_) => return false
     }
+}
+fn none(f: u8, t: *u8) -> ! {
     con.putc('\'')
     con.write(text_of(files[f])[0..u16(files[f].len)])
-    con.puts("' is not in any of the folders\n")
+    con.puts(t)
     os.exit(1)
+}
+// A file may be in one of the folders only, but for the last one: that has those which come
+// with ku, and others go before them.
+pub fn alone(f: u8) {
+    var n: u8 = 0
+    for d in dirs[..dirs.len - 1] {
+        if there(d, f) {
+            os.sys(2, fd, 0, 0)
+            n += 1
+        }
+    }
+    if n > 1 { none(f, "' is in more than one of the folders\n") }
 }
 var buf: [256]u8
 var at: u16                     // in buf

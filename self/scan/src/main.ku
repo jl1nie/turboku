@@ -178,7 +178,11 @@ fn tokens(uses: u32) {
             if deep == 0 { variants = false }
         }
         match t {
-            token.NAME => if name(dot || variants, uses) { continue }
+            token.NAME => {
+                // A main that gives one goes through con.failed.
+                if lex.name.n == token.ERROR && lex.file == 1 { needs("con", 3) }
+                if name(dot || variants, uses) { continue }
+            }
             token.NUM => {
                 if long.h != 0 {
                     b(token.LONG)
@@ -255,6 +259,7 @@ fn begin(f: u8) {
     while lex.tok == token.NL { lex.next() }
 }
 fn uses(f: u8) {
+    lex.alone(f)
     begin(f)
     let to = &files[f]
     to.uses = 0

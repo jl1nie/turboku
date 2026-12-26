@@ -227,6 +227,18 @@ fn a_project_as_one_command() {
     assert!(wrong("w/app/ku.toml", "../ring\"", "../king\"").contains("king"));
     assert!(wrong("w/ring/src/ring.ku", "c() + 1", "c() + true").starts_with("ring.ku:2: "));
     assert!(step(&ku, d.clone(), &["ku", "-L", "usr", "w"]).unwrap_err().contains("ku.toml"));
+    let circle = "projects cannot need each other in a circle\n";
+    assert_eq!(wrong("w/deep/ku.toml", "\"fuzix\"\n", "\"fuzix\"\n[deps]\nring = \"../ring\"\n"), format!("w/deep/ku.toml: {circle}"));
+    assert_eq!(wrong("w/app/ku.toml", "../ring/../deep/\"", "../deep\"\napp = \".\""), format!("w/app/ku.toml: {circle}"));
+    // A name in two of the folders; one of those that come with ku may be there too.
+    let twice = |n: &str| {
+        let mut d = d.clone();
+        d.insert(n.into(), part.into());
+        step(&ku, d, &["ku", "-L", "usr", "w/app"])
+    };
+    assert_eq!(twice("w/deep/src/part.ku").unwrap_err(), "'part' is in more than one of the folders\n");
+    assert!(twice("usr/lib/part.ku").is_ok());
+    assert!(twice("w/deep/src/other.ku").is_ok());
 }
 /// One command that starts the stages in turn, from a folder with all of them.
 #[test]
@@ -442,6 +454,21 @@ fn random_failures() {
 #[test]
 fn random_texts() {
     random("KU_TEXTS", 60, |k| Some(options::texts(k)))
+}
+/// How main may look, said as by the other compiler.
+#[test]
+fn the_form_of_main() {
+    for (head, good) in [
+        ("main()", true), ("main() -> u8", true), ("main(args: []*u8)", true), ("main(args: []*u8) -> u8", true), ("main(args: []*u8) -> Result<u8, Error>", true),
+        ("main(n: u16)", false), ("main() -> u16", false), ("main() -> bool", false), ("main(args: []u8)", false), ("main(args: []*u16)", false), ("main(args: *u8)", false),
+        ("main(args: []*u8, n: u8)", false), ("main(a: u8, b: []*u8)", false), ("main(args: []*u8) -> i8", false), ("main(n: u8) -> Result<u8, Error>", false), ("main() -> Result<u16, Error>", false),
+    ] {
+        let src = format!("\nfn {head} {{ {} }}\n", if head.contains("Result") { "return Ok(0)" } else if head.contains("bool") { "return true" } else if head.contains("->") { "return 0" } else { "" });
+        let r = ku::compile_for(&src, &small(), project::target("fuzix").unwrap());
+        let i = with(&compiler().0, &[("m", &src)], 0);
+        assert_eq!((r.is_ok(), i.is_ok()), (good, good), "{head}: {:?} {:?}", r.err(), i.err());
+        if let Err(e) = i { assert!(e.starts_with("m.ku:2: main is written fn main(), with "), "{head}: {e}") }
+    }
 }
 #[test]
 fn a_file_that_is_not_there() {

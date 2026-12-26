@@ -118,7 +118,8 @@ pub const DOES_NOT_BECOME: u8 = 114
 pub const X_AND_C: u8 = 115
 pub const CANNOT_BE_WRITTEN: u8 = 116
 pub const TAKES_A_TEXT: u8 = 117
-pub let texts: [118]*u8 = [
+pub const MAIN_IS_WRITTEN: u8 = 118
+pub let texts: [119]*u8 = [
     "the file of tokens is not complete",
     "expected a name",
     "expected end of statement",
@@ -237,4 +238,5 @@ pub let texts: [118]*u8 = [
     "x and c are for integers",
     "this cannot be written in a text; integers, bool and texts can",
     "print and format take a text with the values in it, like print(\"n = {n}\\n\")",
+    "main is written fn main(), with (args: []*u8) for the arguments and -> u8 for a result if it needs them",
 ]

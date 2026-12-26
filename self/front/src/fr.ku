@@ -2979,9 +2979,15 @@ pub fn body(s: *sy.Sym) -> Option<*St> {
     sy.owns = false
     ret = s.ty
     fails = false
-    if s.file == 1 && lex.names + token.MAIN == sy.name(s) && sy.kind[ret] == sy.ENUM && is_error(ret) { fails = sy.k(sy.ta[ret]) == sy.U8 }
     var p = sy.params(s)
     open(s)
+    if s.file == 1 && lex.names + token.MAIN == sy.name(s) {
+        if sy.kind[ret] == sy.ENUM && is_error(ret) { fails = sy.k(sy.ta[ret]) == sy.U8 }
+        // Its arguments are there as a []*u8, and what it gives goes out in B.
+        let list = sy.res(p.*)
+        let text = sy.res(sy.ta[list])
+        if !fails && ret != sy.VOID && ret != sy.U8 || p.* != 0 && (p[1] != 0 || sy.kind[list] != sy.SLICE || sy.kind[text] != sy.PTR || sy.k(sy.ta[text]) != sy.U8) { lex.bad(why.MAIN_IS_WRITTEN) }
+    }
     lex.next()
     while p.* != 0 {
         p = sy.param(p)
