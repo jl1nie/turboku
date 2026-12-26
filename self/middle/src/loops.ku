@@ -32,22 +32,33 @@ pub fn better(b: Option<*tree.St>) -> Option<*tree.St> {
     }
     opt.recount(b)
     top = b
-    let r = opt.clean(walk_all(b))
-    near(r)
+    var r = opt.clean(walk_all(b))
+    near(&r)
     return r
 }
 // A value is used while it is still in a register:
 // x = ..; y = ..; if x ..   becomes   x = ..; if x ..; y = ..
-fn near(l: Option<*tree.St>) {
-    var rest = l
-    while let Some(a) = rest {
-        for l in lists.of(a) { near(l.*) }
+// and the end of an array on the stack is worked out once, before the loop that goes there.
+fn near(l: *Option<*tree.St>) {
+    var to = l
+    while let Some(a) = to.* {
+        for l in lists.of(a) { near(l) }
+        let p = a as *tree.Loop
+        if a.op == tree.LOOP && p.bottom == None && let Some(e) = p.top && e.op == tree.NE && e.b.op == tree.FRAME {
+            let n = tree.statement(tree.SET)
+            // To be compared with one in a register, so it stays in memory.
+            n.a = opt.new(2, tree.TAKEN) as *tree.Ex
+            n.b = e.b
+            e.b = n.a
+            n.next = to.*
+            to.* = Some(n)
+        }
         while a.op == tree.SET && let Some(b) = a.next && let Some(c) = b.next && passes(a, b, c) {
             b.next = c.next
             c.next = Some(b)
             a.next = Some(c)
         }
-        rest = a.next
+        to = &a.next
     }
 }
 fn passes(a: *tree.St, b: *tree.St, c: *tree.St) -> bool {

@@ -1677,12 +1677,19 @@ fn sure(s: *tree.Loop, e: *tree.Ex) -> bool {
     if e.op != tree.NE || e.a.op != tree.LOCAL || (e.a as *tree.Var).flags & tree.TAKEN != 0 { return false }
     var rest = begin
     var val: Option<*tree.Ex> = None
+    var end = e.b
     while let Some(t) = rest && t != s as *tree.St {
-        if t.op == tree.SET { if t.a == e.a { val = Some(t.b) } } else if t.op != tree.STORE { val = None }
+        if t.op == tree.SET {
+            if t.a == e.a { val = Some(t.b) }
+            if t.a == e.b { end = t.b }
+        } else if t.op != tree.STORE {
+            val = None
+            end = e.b
+        }
         rest = t.next
     }
     let Some(v) = val else { return false }
-    return v.op == e.b.op && v.val != e.b.val && (v.op == tree.INT || (v.op == tree.ADDR || v.op == tree.FRAME) && v.a == e.b.a)
+    return v.op == end.op && v.val != end.val && (v.op == tree.INT || (v.op == tree.ADDR || v.op == tree.FRAME) && v.a == end.a)
 }
 fn block(l: Option<*tree.St>) {
     var rest = l
