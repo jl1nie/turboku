@@ -7,10 +7,13 @@
 //! outside $0100-$dfff, or relying on what memory held before.
 use crate::link::Image;
 use crate::run::End;
+use crate::screen::{Screen, letter};
 use rs6809::{Bus, Cpu};
-use std::collections::BTreeMap;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, VecDeque};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Component, Path, PathBuf};
+use std::rc::Rc;
 
 const LOW: u16 = 0x0100;
 const TOP: u16 = 0xe000;
@@ -30,8 +33,15 @@ pub mod errno {
     pub const EINVAL: u16 = 22;
     pub const EMFILE: u16 = 24;
     pub const EIO: u16 = 5;
+    pub const ECHILD: u16 = 10;
+    pub const ENOTTY: u16 = 25;
+    pub const EPIPE: u16 = 32;
 }
 use errno::*;
+/// The call is made again later.
+const WAIT: u16 = 0xffff;
+/// What is said when there is a terminal and all its keys were typed.
+pub const LAST_KEY: &str = "no more keys";
 
 #[derive(Debug, Clone)]
 pub enum Disk {
@@ -45,6 +55,105 @@ enum Open {
     Err,
     Mem { name: String, at: usize },
     Real(std::fs::File),
+    /// What there is to read of a folder.
+    List(Vec<u8>, usize),
+    Pipe(Rc<RefCell<Vec<u8>>>),
+}
+/// A process and those that it forked share it.
+type Shared = Rc<RefCell<Handle>>;
+/// How much a pipe holds.
+const PIPE: usize = 512;
+/// A terminal: what is typed, and what shows.
+pub struct Tty {
+    pub screen: Screen,
+    /// What will be typed. Each part comes when the program has nothing to do but wait.
+    pub keys: VecDeque<Vec<u8>>,
+    /// What the screen showed each time before that.
+    pub shots: Vec<Screen>,
+    /// The terminal that ku runs in: what it sends comes from here.
+    pub real: Option<std::sync::mpsc::Receiver<Vec<u8>>>,
+    typed: VecDeque<u8>,
+    how: [u8; 20],
+    /// A read came back with nothing, and nobody did anything since.
+    idle: bool,
+}
+impl Tty {
+    pub fn new(keys: &[&[u8]]) -> Tty {
+        let mut how = [0; 20];
+        // ICRNL and IXON; OPOST and ONLCR; 8 bits; ECHO, ECHOE, ECHOK, ICANON and ISIG.
+        how[..8].copy_from_slice(&[0x10, 0x02, 0, 0x05, 0, 0xbe, 0, 0x57]);
+        how[8..16].copy_from_slice(&[4, 0, 8, 3, 21, 28, 17, 19]);
+        Tty { screen: Screen::default(), keys: keys.iter().map(|k| k.to_vec()).collect(), shots: vec![], real: None, typed: VecDeque::new(), how, idle: false }
+    }
+    fn raw(&self) -> bool {
+        self.how[7] & 0x10 == 0
+    }
+    fn show(&mut self, text: &[u8]) -> Result<(), u16> {
+        let mut v = vec![];
+        for c in text {
+            if *c == b'\n' && self.how[3] & 5 == 5 {
+                v.push(b'\r')
+            }
+            v.push(*c)
+        }
+        self.idle = false;
+        self.screen.put(&v);
+        if self.real.is_some() {
+            let s: String = v.iter().map(|c| letter(*c)).collect();
+            let mut o = std::io::stdout();
+            o.write_all(s.as_bytes()).and_then(|_| o.flush()).map_err(|_| EIO)?
+        }
+        Ok(())
+    }
+    fn type_(&mut self, keys: &[u8]) {
+        for c in keys {
+            let c = if *c == 13 && self.how[1] & 2 != 0 { 10 } else { *c };
+            if !self.raw() && (c == 8 || c == 127) {
+                if self.typed.back().is_some_and(|c| *c != 10) {
+                    self.typed.pop_back();
+                    let _ = self.show(b"\x08 \x08");
+                }
+                continue;
+            }
+            self.typed.push_back(c);
+            if self.how[7] & 1 != 0 {
+                let _ = self.show(&[c]);
+            }
+        }
+        self.idle = false
+    }
+    /// What a read gives now, None when it waits; the outer None when nothing will come.
+    fn read(&mut self, n: usize) -> Option<Option<Vec<u8>>> {
+        if let Some(r) = &self.real {
+            // The time is in tenths of a second.
+            let long = if self.raw() && self.how[8] == 0 { self.how[9] as u64 * 100 } else { 20 };
+            if self.typed.is_empty() || !self.raw() {
+                match r.recv_timeout(std::time::Duration::from_millis(long)) {
+                    Ok(k) => self.type_(&k),
+                    Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return None,
+                    _ => (),
+                }
+            }
+        }
+        let ready = if self.raw() { self.typed.len() } else { self.typed.iter().position(|c| *c == 10 || *c == 4).map_or(0, |k| k + 1) };
+        if ready > 0 {
+            self.idle = false;
+            let v: Vec<u8> = self.typed.drain(..ready.min(n)).collect();
+            return Some(Some(if v == [4] && !self.raw() { vec![] } else { v }));
+        }
+        let timed = self.raw() && self.how[8] == 0;
+        if self.real.is_some() {
+            return Some(if timed { Some(vec![]) } else { None });
+        }
+        if timed && !self.idle {
+            self.idle = true;
+            return Some(Some(vec![]));
+        }
+        self.shots.push(self.screen.clone());
+        let k = self.keys.pop_front()?;
+        self.type_(&k);
+        Some(None)
+    }
 }
 struct Handle {
     to: Open,
@@ -61,15 +170,27 @@ pub struct World {
     /// The standard output, and the error output.
     pub said: Vec<u8>,
     pub wrong: Vec<u8>,
-    open: Vec<Option<Handle>>,
-    /// Where the program's variables end.
+    /// With one, input and output are there.
+    pub tty: Option<Tty>,
+}
+/// What a program is doing.
+struct Proc {
+    id: u16,
+    parent: u16,
+    m: Mem,
+    cpu: Cpu,
+    open: Vec<Option<Shared>>,
+    /// Where its variables end.
     end: u16,
+    /// What it gave to _exit.
+    over: Option<u8>,
 }
 impl Default for World {
     fn default() -> World {
-        World { disk: Disk::Memory(BTreeMap::new()), input: vec![], live: false, said: vec![], wrong: vec![], open: vec![], end: 0 }
+        World { disk: Disk::Memory(BTreeMap::new()), input: vec![], live: false, said: vec![], wrong: vec![], tty: None }
     }
 }
+#[derive(Clone)]
 struct Mem {
     ram: Box<[u8; 65536]>,
     bad: Option<(u16, bool)>,
@@ -125,18 +246,18 @@ impl World {
     /// what the program gave to _exit, or the function returned.
     pub fn run(&mut self, i: &Image, f: Option<&str>, args: &[&str], max: u64) -> Result<End, String> {
         // Nobody clears what a program does not say it needs.
-        let mut m = Mem { ram: Box::new([0xa5; 65536]), bad: None, sp: 0 };
-        self.open = [Open::In, Open::Out, Open::Err].map(|to| {
+        let mut p = Proc { id: 1, parent: 0, m: Mem { ram: Box::new([0xa5; 65536]), bad: None, sp: 0 }, cpu: Cpu::default(), open: vec![], end: 0, over: None };
+        p.open = [Open::In, Open::Out, Open::Err].map(|to| {
             let read = matches!(to, Open::In);
-            Some(Handle { to, read, write: !read, append: false })
+            Some(Rc::new(RefCell::new(Handle { to, read, write: !read, append: false })))
         }).into();
-        let mut cpu = Cpu::default();
+        let (m, cpu) = (&mut p.m, &mut p.cpu);
         (cpu.a, cpu.b, cpu.x, cpu.y, cpu.u) = (0x5a, 0x5a, 0x5a5a, 0x5a5a, 0x5a5a);
         cpu.cc = 0;
         let at = i.org as usize;
         m.ram[at..at + i.code.len()].copy_from_slice(&i.code);
         match f {
-            None => self.load(&mut m, &mut cpu, &i.code, args)?,
+            None => load(&mut p, &i.code, args)?,
             Some(f) => {
                 m.ram[i.bss.0 as usize..i.bss.0 as usize + i.bss.1 as usize].fill(0);
                 cpu.s = TOP - 2;
@@ -144,83 +265,128 @@ impl World {
                 cpu.pc = *i.syms.get(f).ok_or(format!("no function {f}"))?
             }
         }
-        m.put(0xfffa, GATE);
-        m.ram[GATE as usize] = 0x3b;
-        let done = |w: &mut World, cpu: &Cpu, b: u8, halted: bool| Ok(End { said: std::mem::take(&mut w.said), cycles: cpu.cycles, b, halted });
+        p.m.put(0xfffa, GATE);
+        p.m.ram[GATE as usize] = 0x3b;
+        let mut all = vec![p];
+        let mut spent = 0;
+        // Whose turn it is, and how many could do nothing since somebody did something.
+        let (mut at, mut stuck) = (0, 0);
         loop {
-            if cpu.pc == GATE {
+            let before = all[at].cpu.cycles;
+            let more = self.turn(&mut all, at, f, max.saturating_sub(spent))?;
+            spent += all[at].cpu.cycles - before;
+            if let Some(b) = all[0].over {
+                return Ok(End { said: std::mem::take(&mut self.said), cycles: spent, b, halted: f.is_some() && all[0].cpu.pc == GATE });
+            }
+            stuck = if more { 0 } else { stuck + 1 };
+            if stuck > all.len() * 2 + 2 && self.tty.as_ref().is_none_or(|t| t.real.is_none()) {
+                return Err("every program waits for another one".into());
+            }
+            loop {
+                at = (at + 1) % all.len();
+                if all[at].over.is_none() {
+                    break;
+                }
+            }
+        }
+    }
+    /// One program until it waits, ends, or gives somebody something; false when it did
+    /// nothing at all.
+    fn turn(&mut self, all: &mut Vec<Proc>, at: usize, f: Option<&str>, max: u64) -> Result<bool, String> {
+        let first = all[at].cpu.cycles;
+        loop {
+            if all[at].cpu.pc == GATE {
                 // swi has put CC, A, B, DP, X, Y, U, PC on the stack; the return address of
                 // the routine around it comes next, then the other values.
-                let s = cpu.s;
-                let (call, x) = (m.word(s + 1), m.word(s + 4));
-                let more = [m.word(s + 14), m.word((s + 16).min(TOP)), m.word((s + 18).min(TOP))];
-                if call as u8 == 0 {
-                    return done(self, &cpu, x as u8, f.is_some());
-                }
-                let answer = if call as u8 == 23 {
-                    match self.exec(x, more[0], &mut m, &mut cpu)? {
+                let p = &mut all[at];
+                let s = p.cpu.s;
+                let (call, x) = (p.m.word(s + 1) as u8, p.m.word(s + 4));
+                let more = [p.m.word(s + 14), p.m.word((s + 16).min(TOP)), p.m.word((s + 18).min(TOP))];
+                p.m.sp = s;
+                let mut give = false;
+                let answer = match call {
+                    0 => {
+                        p.over = Some(x as u8);
+                        p.open.clear();
+                        let id = p.id;
+                        // Its children have nobody to tell any more.
+                        all.iter_mut().filter(|c| c.parent == id).for_each(|c| c.parent = 0);
+                        return Ok(true);
+                    }
+                    23 => match self.exec(x, more[0], p)? {
                         Ok(()) => continue,
                         Err(e) => Err(e),
+                    },
+                    32 if x != 0 => Err(EINVAL),
+                    32 => {
+                        let id = all.iter().map(|p| p.id).max().unwrap() + 1;
+                        let p = &all[at];
+                        let mut c = Proc { id, parent: p.id, m: p.m.clone(), cpu: p.cpu.clone(), open: p.open.clone(), end: p.end, over: None };
+                        c.m.put(s + 1, 0);
+                        c.m.put(s + 4, 0);
+                        step(&mut c)?;
+                        all.push(c);
+                        give = true;
+                        Ok(id)
                     }
-                } else {
-                    m.sp = cpu.s;
-                    self.call(call as u8, x, more, &mut m)?
+                    55 => {
+                        let id = p.id;
+                        let mine = |c: &Proc| c.parent == id && (x == 0xffff || c.id == x);
+                        match all.iter().position(|c| mine(c) && c.over.is_some()) {
+                            Some(k) => {
+                                let c = &mut all[k];
+                                c.parent = 0;
+                                let (gone, b) = (c.id, c.over.unwrap());
+                                if more[0] != 0 {
+                                    all[at].m.put(more[0], (b as u16) << 8)
+                                }
+                                Ok(gone)
+                            }
+                            None if all.iter().any(mine) => return Ok(all[at].cpu.cycles != first),
+                            None => Err(ECHILD),
+                        }
+                    }
+                    _ => {
+                        match self.call(call, x, more, p)? {
+                            Some(a) => {
+                                give = call == 8;
+                                a
+                            }
+                            None => return Ok(all[at].cpu.cycles != first),
+                        }
+                    }
                 };
                 // On a mistake X is -1.
                 let (d, x) = match answer {
                     Ok(v) => (0, v),
                     Err(e) => (e, 0xffff),
                 };
-                m.put(s + 1, d);
-                m.put(s + 4, x)
+                let p = &mut all[at];
+                p.m.put(s + 1, d);
+                p.m.put(s + 4, x);
+                if give && all.len() > 1 {
+                    step(&mut all[at])?;
+                    return Ok(true);
+                }
             }
-            if cpu.pc == BACK && f.is_some() {
-                return done(self, &cpu, cpu.b, false);
+            let p = &mut all[at];
+            if p.cpu.pc == BACK && f.is_some() {
+                p.over = Some(p.cpu.b);
+                return Ok(true);
             }
             // An interrupt may come at any time and use the stack: nothing below it lasts.
-            if (LOW + 12..TOP).contains(&cpu.s) {
-                m.ram[cpu.s as usize - 12..cpu.s as usize].fill(0xee)
+            if (LOW + 12..TOP).contains(&p.cpu.s) {
+                p.m.ram[p.cpu.s as usize - 12..p.cpu.s as usize].fill(0xee)
             }
-            let pc = cpu.pc;
-            cpu.step(&mut m).map_err(|e| e.to_string())?;
-            if let Some((a, w)) = m.bad.take() {
-                return Err(format!("the instruction at ${pc:04x} {} ${a:04x}, which is not the program's memory", if w { "writes" } else { "reads" }));
-            }
-            if cpu.cycles > max {
-                return Err(format!("no end after {max} cycles, pc ${pc:04x}"));
+            step(p)?;
+            if p.cpu.cycles - first > max {
+                return Err(format!("no end after {max} cycles, pc ${:04x}", p.cpu.pc));
             }
         }
-    }
-    /// Puts a program in the memory as execve does.
-    fn load(&mut self, m: &mut Mem, cpu: &mut Cpu, code: &[u8], args: &[&str]) -> Result<(), String> {
-        if code.len() < 64 {
-            return Err("FUZIX would not take this for a 6809 program".into());
-        }
-        let h = |n: usize| (code[n] as u16) << 8 | code[n + 1] as u16;
-        let (text, data, bss) = (h(6), h(8), h(10));
-        let (size, org) = (text as u32 + data as u32, (code[4] as u16) << 8);
-        if h(0) != 0x80a8 || code[2] != 4 || code[3] != 0 {
-            return Err("FUZIX would not take this for a 6809 program".into());
-        }
-        if size as usize != code.len() {
-            return Err("the header does not fit the file".into());
-        }
-        if org < LOW || size + bss as u32 + 1024 > (TOP - org) as u32 {
-            return Err("FUZIX would say there is not enough memory".into());
-        }
-        let at = org as usize;
-        m.ram[at..at + code.len()].copy_from_slice(code);
-        // Its own things take the place of the header.
-        m.ram[at..at + 16].fill(0x3f);
-        let b = at + size as usize;
-        m.ram[b..b + bss as usize].fill(0);
-        self.end = (b + bss as usize) as u16;
-        self.stack(m, cpu, args);
-        cpu.pc = org + code[12] as u16;
-        Ok(())
     }
     /// Another program in the place of this one; its open files stay open.
-    fn exec(&mut self, name: u16, argv: u16, m: &mut Mem, cpu: &mut Cpu) -> Result<Result<(), u16>, String> {
+    fn exec(&mut self, name: u16, argv: u16, p: &mut Proc) -> Result<Result<(), u16>, String> {
+        let (m, cpu) = (&mut p.m, &mut p.cpu);
         let get = |m: &Mem| {
             let mut v = vec![];
             for n in 0..64 {
@@ -233,62 +399,63 @@ impl World {
         };
         let (name, args) = match (m.text(name), get(m)) { (Ok(n), Ok(v)) => (n, v), (Err(e), _) | (_, Err(e)) => return Ok(Err(e)) };
         let code = match &self.disk {
-            Disk::Memory(d) => d.get(&name).cloned().ok_or(ENOENT),
+            Disk::Memory(d) => d.get(name.trim_start_matches("./")).cloned().ok_or(ENOENT),
             Disk::Folder(d) => Self::real(d, &name).and_then(|p| std::fs::read(p).map_err(|e| kind(&e))),
         };
         let code = match code { Ok(c) => c, Err(e) => return Ok(Err(e)) };
         m.ram.fill(0xa5);
         (m.ram[0xfffa], m.ram[0xfffb], m.ram[GATE as usize]) = ((GATE >> 8) as u8, GATE as u8, 0x3b);
         (cpu.a, cpu.b, cpu.x, cpu.y, cpu.u) = (0x5a, 0x5a, 0x5a5a, 0x5a5a, 0x5a5a);
-        self.load(m, cpu, &code, &args.iter().map(|a| a.as_str()).collect::<Vec<_>>()).map_err(|e| format!("{name}: {e}")).map(Ok)
-    }
-    /// Texts at the top, then the places of the environment and of the arguments, then argv
-    /// and argc: what execve leaves.
-    fn stack(&self, m: &mut Mem, cpu: &mut Cpu, args: &[&str]) {
-        let mut p = TOP - 2;
-        let mut lists = [vec![], vec![]];
-        for (l, texts) in lists.iter_mut().zip([args, &["TERM=vt52"]]) {
-            for t in texts.iter().rev() {
-                p -= t.len() as u16 + 1;
-                m.ram[p as usize..p as usize + t.len()].copy_from_slice(t.as_bytes());
-                m.ram[p as usize + t.len()] = 0;
-                l.insert(0, p)
-            }
-        }
-        let mut at = [0; 2];
-        for (n, l) in lists.iter().enumerate() {
-            p -= 2;
-            m.put(p, 0);
-            for a in l.iter().rev() {
-                p -= 2;
-                m.put(p, *a)
-            }
-            at[n] = p
-        }
-        m.put(p - 2, at[0]);
-        m.put(p - 4, args.len() as u16);
-        cpu.s = p - 4
+        load(p, &code, &args.iter().map(|a| a.as_str()).collect::<Vec<_>>()).map_err(|e| format!("{name}: {e}")).map(Ok)
     }
     /// A call's answer; the outer mistake is a call that is not imitated here.
-    fn call(&mut self, n: u8, a: u16, v: [u16; 3], m: &mut Mem) -> Result<Result<u16, u16>, String> {
-        Ok(match n {
-            1 => m.text(a).and_then(|t| self.start(&t, v[0])),
-            2 => match self.open.get_mut(a as usize).and_then(|h| h.take()) { Some(_) => Ok(0), None => Err(EBADF) },
+    /// None while the program has to wait.
+    fn call(&mut self, n: u8, a: u16, v: [u16; 3], p: &mut Proc) -> Result<Option<Result<u16, u16>>, String> {
+        let m = &mut p.m;
+        Ok(Some(match n {
+            1 => m.text(a).and_then(|t| self.start(&t, v[0], &mut p.open)),
+            2 => match p.open.get_mut(a as usize).and_then(|h| h.take()) { Some(_) => Ok(0), None => Err(EBADF) },
+            3 => m.text(a).and_then(|t| Ok((t, m.text(v[0])?))).and_then(|(a, b)| self.rename(&a, &b)),
             6 => m.text(a).and_then(|t| self.remove(&t)),
-            7 => self.read(a, v[0], v[1], m),
-            8 => self.write(a, v[0], v[1], m),
-            9 => self.seek(a, v[0], v[1], m),
+            7 | 8 => match if n == 7 { self.read(a, v[0], v[1], m, &p.open)? } else { self.write(a, v[0], v[1], m, &p.open) } {
+                Err(WAIT) => return Ok(None),
+                r => r,
+            },
+            9 => self.seek(a, v[0], v[1], m, &p.open),
+            17 | 36 => match p.open.get(a as usize).cloned().flatten() {
+                None => Err(EBADF),
+                Some(h) => {
+                    let to = if n == 36 { v[0] as usize } else { p.open.iter().position(|h| h.is_none()).unwrap_or(p.open.len()) };
+                    if to > 15 { Err(EMFILE) } else {
+                        p.open.resize(p.open.len().max(to + 1), None);
+                        p.open[to] = Some(h);
+                        Ok(to as u16)
+                    }
+                }
+            },
+            29 => self.ioctl(a, v[0], v[1], m, &p.open),
+            40 => {
+                let b = Rc::new(RefCell::new(vec![]));
+                for k in [0, 1] {
+                    let h = Handle { to: Open::Pipe(b.clone()), read: k == 0, write: k == 1, append: false };
+                    let to = p.open.iter().position(|h| h.is_none()).unwrap_or(p.open.len());
+                    p.open.resize(p.open.len().max(to + 1), None);
+                    p.open[to] = Some(Rc::new(RefCell::new(h)));
+                    m.put(a + k * 2, to as u16)
+                }
+                Ok(0)
+            }
             // brk and sbrk: up to 512 bytes below the stack.
             30 | 31 => {
-                let (was, to) = (self.end, if n == 31 { self.end.wrapping_add(a) } else { a });
+                let (was, to) = (p.end, if n == 31 { p.end.wrapping_add(a) } else { a });
                 if to < LOW { Err(EINVAL) } else if to as u32 + 512 > m.sp as u32 { Err(ENOMEM) } else {
                     if to > was { m.ram[was as usize..to as usize].fill(0) }
-                    self.end = to;
+                    p.end = to;
                     Ok(if n == 31 { was } else { 0 })
                 }
             }
             _ => return Err(format!("call {n} of FUZIX is not imitated here; the program may still be right")),
-        })
+        }))
     }
     /// A path inside the folder, or none.
     fn real(root: &Path, name: &str) -> Result<PathBuf, u16> {
@@ -302,21 +469,30 @@ impl World {
         let near = if full.symlink_metadata().is_ok() { full.canonicalize() } else { full.parent().unwrap_or(&root).canonicalize() }.map_err(|_| ENOENT)?;
         if near.starts_with(&root) { Ok(full) } else { Err(EACCES) }
     }
-    fn start(&mut self, name: &str, how: u16) -> Result<u16, u16> {
+    fn start(&mut self, name: &str, how: u16, open: &mut Vec<Option<Shared>>) -> Result<u16, u16> {
         let (read, write) = match how & 3 { 0 => (true, false), 1 => (false, true), 2 => (true, true), _ => return Err(EINVAL) };
         let (append, create, new, empty) = (how & 4 != 0, how & 256 != 0, how & 512 != 0, how & 1024 != 0);
-        let slot = match self.open.iter().position(|h| h.is_none()) {
+        let slot = match open.iter().position(|h| h.is_none()) {
             Some(n) => n,
-            None if self.open.len() < 16 => {
-                self.open.push(None);
-                self.open.len() - 1
+            None if open.len() < 16 => {
+                open.push(None);
+                open.len() - 1
             }
             None => return Err(EMFILE),
         };
         if name.is_empty() {
             return Err(ENOENT);
         }
+        let list = |names: Vec<String>| {
+            let mut v = vec![];
+            for (n, t) in [".".to_string(), "..".into()].into_iter().chain(names).enumerate() {
+                v.extend((n as u16 + 1).to_be_bytes());
+                v.extend(t.bytes().chain(std::iter::repeat(0)).take(30))
+            }
+            Open::List(v, 0)
+        };
         let to = match &mut self.disk {
+            Disk::Memory(files) if !write && matches!(name, "." | "./") => list(files.keys().map(|n| n.split('/').next().unwrap().to_string()).collect::<std::collections::BTreeSet<_>>().into_iter().collect()),
             Disk::Memory(files) => {
                 let name = name.trim_start_matches("./").to_string();
                 match files.get_mut(&name) {
@@ -332,7 +508,13 @@ impl World {
             Disk::Folder(d) => {
                 let p = World::real(d, name)?;
                 if p.is_dir() {
-                    return Err(if write { EISDIR } else { EACCES });
+                    if write {
+                        return Err(EISDIR);
+                    }
+                    let mut v: Vec<String> = std::fs::read_dir(&p).map_err(|e| kind(&e))?.filter_map(|e| e.ok()?.file_name().into_string().ok()).filter(|n| n.len() < 31).collect();
+                    v.sort();
+                    open[slot] = Some(Rc::new(RefCell::new(Handle { to: list(v), read, write, append })));
+                    return Ok(slot as u16);
                 }
                 let there = p.exists();
                 if there && create && new {
@@ -344,7 +526,7 @@ impl World {
                 Open::Real(std::fs::OpenOptions::new().read(read || !write).write(write || create || empty).create(create).truncate(empty).open(&p).map_err(|e| kind(&e))?)
             }
         };
-        self.open[slot] = Some(Handle { to, read, write, append });
+        open[slot] = Some(Rc::new(RefCell::new(Handle { to, read, write, append })));
         Ok(slot as u16)
     }
     fn remove(&mut self, name: &str) -> Result<u16, u16> {
@@ -353,7 +535,55 @@ impl World {
             Disk::Folder(d) => std::fs::remove_file(World::real(d, name)?).map(|_| 0).map_err(|e| kind(&e)),
         }
     }
-    fn read(&mut self, fd: u16, p: u16, n: u16, m: &mut Mem) -> Result<u16, u16> {
+    fn rename(&mut self, from: &str, to: &str) -> Result<u16, u16> {
+        match &mut self.disk {
+            Disk::Memory(f) => {
+                let v = f.remove(from.trim_start_matches("./")).ok_or(ENOENT)?;
+                f.insert(to.trim_start_matches("./").into(), v);
+                Ok(0)
+            }
+            Disk::Folder(d) => std::fs::rename(World::real(d, from)?, World::real(d, to)?).map(|_| 0).map_err(|e| kind(&e)),
+        }
+    }
+    /// Only what a terminal answers.
+    fn ioctl(&mut self, fd: u16, what: u16, p: u16, m: &mut Mem, open: &[Option<Shared>]) -> Result<u16, u16> {
+        let h = open.get(fd as usize).and_then(|h| h.as_ref()).ok_or(EBADF)?.borrow();
+        let Some(t) = self.tty.as_mut().filter(|_| matches!(h.to, Open::In | Open::Out | Open::Err)) else { return Err(ENOTTY) };
+        match what {
+            1 => {
+                let r = m.span(p, 20)?;
+                m.ram[r].copy_from_slice(&t.how)
+            }
+            2..=4 => t.how.copy_from_slice(&m.ram[m.span(p, 20)?]),
+            // The size of the window.
+            10 => {
+                m.put(p, crate::screen::ROWS as u16);
+                m.put(p + 2, crate::screen::COLS as u16)
+            }
+            _ => return Err(EINVAL),
+        }
+        Ok(0)
+    }
+    /// The outer mistake: the terminal has nothing more, and the program waits for it.
+    fn read(&mut self, fd: u16, p: u16, n: u16, m: &mut Mem, open: &[Option<Shared>]) -> Result<Result<u16, u16>, String> {
+        let is = |h: &Shared| matches!(h.borrow().to, Open::In) && h.borrow().read;
+        if n > 0
+            && let Some(t) = &mut self.tty
+            && open.get(fd as usize).and_then(|h| h.as_ref()).is_some_and(is)
+        {
+            let r = match m.span(p, n) { Ok(r) => r, Err(e) => return Ok(Err(e)) };
+            return match t.read(r.len()) {
+                None => Err(LAST_KEY.into()),
+                Some(None) => Ok(Err(WAIT)),
+                Some(Some(v)) => {
+                    m.ram[r][..v.len()].copy_from_slice(&v);
+                    Ok(Ok(v.len() as u16))
+                }
+            };
+        }
+        Ok(self.read_file(fd, p, n, m, open))
+    }
+    fn read_file(&mut self, fd: u16, p: u16, n: u16, m: &mut Mem, open: &[Option<Shared>]) -> Result<u16, u16> {
         if n == 0 {
             return Ok(0);
         }
@@ -361,7 +591,8 @@ impl World {
             return Err(EINVAL);
         }
         let r = m.span(p, n)?;
-        let h = self.open.get_mut(fd as usize).and_then(|h| h.as_mut()).filter(|h| h.read).ok_or(EBADF)?;
+        let mut h = open.get(fd as usize).and_then(|h| h.as_ref()).ok_or(EBADF)?.borrow_mut();
+        let h = Some(&mut *h).filter(|h| h.read).ok_or(EBADF)?;
         let to = &mut m.ram[r];
         let got = match &mut h.to {
             Open::In if self.live => std::io::stdin().read(to).map_err(|_| EIO)?,
@@ -383,11 +614,26 @@ impl World {
                 k
             }
             Open::Real(f) => f.read(to).map_err(|_| EIO)?,
+            Open::List(v, at) => {
+                let k = (v.len() - *at).min(to.len());
+                to[..k].copy_from_slice(&v[*at..*at + k]);
+                *at += k;
+                k
+            }
+            Open::Pipe(b) => {
+                let k = b.borrow().len().min(to.len());
+                // The other end counts as one as long as somebody can write there.
+                if k == 0 && Rc::strong_count(b) > 1 {
+                    return Err(WAIT);
+                }
+                b.borrow_mut().drain(..k).enumerate().for_each(|(i, c)| to[i] = c);
+                k
+            }
             _ => return Err(EBADF),
         };
         Ok(got as u16)
     }
-    fn write(&mut self, fd: u16, p: u16, n: u16, m: &mut Mem) -> Result<u16, u16> {
+    fn write(&mut self, fd: u16, p: u16, n: u16, m: &mut Mem, open: &[Option<Shared>]) -> Result<u16, u16> {
         if n == 0 {
             return Ok(0);
         }
@@ -395,8 +641,26 @@ impl World {
             return Err(EINVAL);
         }
         let from = &m.ram[m.span(p, n)?];
-        let h = self.open.get_mut(fd as usize).and_then(|h| h.as_mut()).filter(|h| h.write).ok_or(EBADF)?;
+        let mut h = open.get(fd as usize).and_then(|h| h.as_ref()).ok_or(EBADF)?.borrow_mut();
+        let h = Some(&mut *h).filter(|h| h.write).ok_or(EBADF)?;
+        if let Some(t) = &mut self.tty
+            && matches!(h.to, Open::Out | Open::Err)
+        {
+            t.show(from)?;
+            return Ok(from.len() as u16);
+        }
         match &mut h.to {
+            Open::Pipe(b) => {
+                if Rc::strong_count(b) < 2 {
+                    return Err(EPIPE);
+                }
+                let k = (PIPE - b.borrow().len()).min(from.len());
+                if k == 0 {
+                    return Err(WAIT);
+                }
+                b.borrow_mut().extend(&from[..k]);
+                return Ok(k as u16);
+            }
             Open::Out => {
                 self.said.extend(from);
                 if self.live {
@@ -426,15 +690,15 @@ impl World {
                 }
                 f.write_all(from).map_err(|_| EIO)?
             }
-            Open::In => return Err(EBADF),
+            Open::In | Open::List(..) => return Err(EBADF),
         }
         Ok(from.len() as u16)
     }
     /// The offset is read from memory, and the new place written there.
-    fn seek(&mut self, fd: u16, p: u16, from: u16, m: &mut Mem) -> Result<u16, u16> {
+    fn seek(&mut self, fd: u16, p: u16, from: u16, m: &mut Mem, open: &[Option<Shared>]) -> Result<u16, u16> {
         m.span(p, 4)?;
         let by = ((m.word(p) as i32) << 16 | m.word(p + 2) as i32) as i64;
-        let h = self.open.get_mut(fd as usize).and_then(|h| h.as_mut()).ok_or(EBADF)?;
+        let mut h = open.get(fd as usize).and_then(|h| h.as_ref()).ok_or(EBADF)?.borrow_mut();
         let now = match &mut h.to {
             Open::Mem { name, at } => {
                 let Disk::Memory(f) = &self.disk else { unreachable!() };
@@ -462,5 +726,70 @@ fn kind(e: &std::io::Error) -> u16 {
         std::io::ErrorKind::AlreadyExists => EEXIST,
         std::io::ErrorKind::PermissionDenied => EACCES,
         _ => EIO,
+    }
+}
+/// Puts a program in the memory as execve does.
+fn load(p: &mut Proc, code: &[u8], args: &[&str]) -> Result<(), String> {
+    if code.len() < 64 {
+        return Err("FUZIX would not take this for a 6809 program".into());
+    }
+    let (m, cpu) = (&mut p.m, &mut p.cpu);
+    let h = |n: usize| (code[n] as u16) << 8 | code[n + 1] as u16;
+    let (text, data, bss) = (h(6), h(8), h(10));
+    let (size, org) = (text as u32 + data as u32, (code[4] as u16) << 8);
+    if h(0) != 0x80a8 || code[2] != 4 || code[3] != 0 {
+        return Err("FUZIX would not take this for a 6809 program".into());
+    }
+    if size as usize != code.len() {
+        return Err("the header does not fit the file".into());
+    }
+    if org < LOW || size + bss as u32 + 1024 > (TOP - org) as u32 {
+        return Err("FUZIX would say there is not enough memory".into());
+    }
+    let at = org as usize;
+    m.ram[at..at + code.len()].copy_from_slice(code);
+    // Its own things take the place of the header.
+    m.ram[at..at + 16].fill(0x3f);
+    let b = at + size as usize;
+    m.ram[b..b + bss as usize].fill(0);
+    p.end = (b + bss as usize) as u16;
+    stack(m, cpu, args);
+    cpu.pc = org + code[12] as u16;
+    Ok(())
+}
+/// Texts at the top, then the places of the environment and of the arguments, then argv
+/// and argc: what execve leaves.
+fn stack(m: &mut Mem, cpu: &mut Cpu, args: &[&str]) {
+    let mut p = TOP - 2;
+    let mut lists = [vec![], vec![]];
+    for (l, texts) in lists.iter_mut().zip([args, &["TERM=vt100"]]) {
+        for t in texts.iter().rev() {
+            p -= t.len() as u16 + 1;
+            m.ram[p as usize..p as usize + t.len()].copy_from_slice(t.as_bytes());
+            m.ram[p as usize + t.len()] = 0;
+            l.insert(0, p)
+        }
+    }
+    let mut at = [0; 2];
+    for (n, l) in lists.iter().enumerate() {
+        p -= 2;
+        m.put(p, 0);
+        for a in l.iter().rev() {
+            p -= 2;
+            m.put(p, *a)
+        }
+        at[n] = p
+    }
+    m.put(p - 2, at[0]);
+    m.put(p - 4, args.len() as u16);
+    cpu.s = p - 4
+}
+/// One instruction.
+fn step(p: &mut Proc) -> Result<(), String> {
+    let pc = p.cpu.pc;
+    p.cpu.step(&mut p.m).map_err(|e| e.to_string())?;
+    match p.m.bad.take() {
+        Some((a, w)) => Err(format!("the instruction at ${pc:04x} {} ${a:04x}, which is not the program's memory", if w { "writes" } else { "reads" })),
+        None => Ok(()),
     }
 }

@@ -18,6 +18,7 @@ pub mod parts;
 pub mod parser;
 pub mod peephole;
 pub mod run;
+pub mod screen;
 pub mod runtime;
 pub mod sema;
 pub mod text;
@@ -27,12 +28,28 @@ pub struct Error {
     pub line: u32,
     pub msg: String,
     pub file: Option<std::rc::Rc<str>>,
+    /// Mistakes in other functions.
+    pub more: Vec<Error>,
 }
 impl Error {
     /// Say where, unless that is known already.
     pub fn in_file(mut self, f: &str) -> Error {
         self.file.get_or_insert_with(|| f.into());
+        self.more = self.more.into_iter().map(|e| e.in_file(f)).collect();
         self
+    }
+    /// The first ten, those of one file by their lines; nothing to say without any.
+    pub fn all(mut l: Vec<Error>) -> Res<()> {
+        l.truncate(10);
+        let files: Vec<_> = l.iter().map(|e| e.file.clone()).collect();
+        l.sort_by_key(|e| (files.iter().position(|f| *f == e.file), e.line));
+        l.dedup();
+        if l.is_empty() {
+            return Ok(());
+        }
+        let mut e = l.remove(0);
+        e.more = l;
+        Err(e)
     }
 }
 impl std::fmt::Display for Error {
@@ -42,13 +59,14 @@ impl std::fmt::Display for Error {
             Some(n) if !n.is_empty() => write!(f, "{n}: {}", self.msg),
             _ if self.line == 0 => write!(f, "{}", self.msg),
             _ => write!(f, "line {}: {}", self.line, self.msg),
-        }
+        }?;
+        self.more.iter().try_for_each(|e| write!(f, "\n{e}"))
     }
 }
 impl std::error::Error for Error {}
 pub type Res<T> = Result<T, Error>;
 pub fn err<T>(line: u32, msg: impl Into<String>) -> Res<T> {
-    Err(Error { line, msg: msg.into(), file: None })
+    Err(Error { line, msg: msg.into(), file: None, more: vec![] })
 }
 
 const PRELUDE: &str = "enum Option<T> { None, Some(T) }\nenum Result<T, E> { Ok(T), Err(E) }\n\
@@ -117,6 +135,5 @@ pub fn kit(to: &std::path::Path) -> Result<(), String> {
             }
         }
     }
-    let sys = include_str!("../targets/fuzix/os.s").split_once("sys:").unwrap().1;
-    std::fs::write(to.join("parts"), parts::file(&[("os.sys".into(), sys.into())])).map_err(bad)
+    std::fs::write(to.join("parts"), parts::file(&parts::ours())).map_err(bad)
 }

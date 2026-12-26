@@ -6,6 +6,12 @@ use std::collections::HashMap;
 
 const TEXT: &str = include_str!("../self/parts.s");
 
+/// What the compiler itself uses of other files: `os.sys`, and `catch` of the stages.
+pub fn ours() -> Vec<(String, std::rc::Rc<str>)> {
+    let part = |t: &str, n: &str| crate::modules::part(t, n).unwrap().into();
+    let (os, c) = (include_str!("../targets/fuzix/os.s"), include_str!("../self/common/src/catch.s"));
+    vec![("os.sys".into(), part(os, "sys")), ("catch.keep".into(), part(c, "keep")), ("catch.back".into(), part(c, "back"))]
+}
 /// `more`: functions written in assembly, by name.
 pub fn file(more: &[(String, std::rc::Rc<str>)]) -> Vec<u8> {
     let mut all: Vec<(String, String)> = vec![];

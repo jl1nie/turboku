@@ -3,6 +3,7 @@ use con
 use mem
 use next
 use say
+use oops
 use load
 use save
 use sy
@@ -151,6 +152,10 @@ fn function(number: u16, name: *u8, size: u16) {
     fr.start()
     sy.start()
     fr.ret = type()
+    if fr.ret != sy.VOID {
+        check.place()
+        check.line = load.word()
+    }
     let n = load.num()
     table = mem.take(n * 2) as **fr.Var
     for i in 0..n {
@@ -179,6 +184,8 @@ fn main(args: []*u8) -> u8 {
         return 1
     }
     mem.start(0xd000)
+    oops.me = args[0]
+    oops.out = args[2]
     load.open(args[1])
     save.open(args[2], load.word())
     loop {
@@ -226,6 +233,7 @@ fn main(args: []*u8) -> u8 {
     }
     save.close()
     load.close()
+    if oops.count != 0 { oops.finish() }
     if next.at(args, 3) { next.go(args, 3) }
     con.putn(mem.least)
     con.puts(" bytes of the third stage were free\n")

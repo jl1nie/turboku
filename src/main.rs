@@ -144,7 +144,7 @@ fn main() {
         }
         // Everything that the compiler for FUZIX needs, in one folder.
         ["kit", to] => ku::kit(Path::new(to)).unwrap_or_else(|e| fail(&e)),
-        ["parts", out] => std::fs::write(out, ku::parts::file(&[("os.sys".into(), include_str!("../targets/fuzix/os.s").split_once("sys:").unwrap().1.into())])).unwrap_or_else(|e| fail(&format!("{out}: {e}"))),
+        ["parts", out] => std::fs::write(out, ku::parts::file(&ku::parts::ours())).unwrap_or_else(|e| fail(&format!("{out}: {e}"))),
         _ => fail(USAGE),
     }
 }

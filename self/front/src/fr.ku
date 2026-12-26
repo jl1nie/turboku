@@ -906,6 +906,7 @@ pub fn head(s: *sy.Sym) {
         sy.GLOBAL => {
             if lex.eat(':') { s.ty = ty() }
             if lex.eat('=') { s.flags |= sy.INIT }
+            s.list = lex.line as Option<*sy.Field>      // where the value is
             if s.flags & sy.INIT == 0 && sy.points(s.ty) { lex.wrong(sy.name(s), why.HOLDS_POINTERS) }
             if s.ty == sy.VOID {
                 if s.flags & sy.INIT == 0 { lex.wrong(sy.name(s), why.NEEDS_A_TYPE) }
@@ -2749,6 +2750,39 @@ fn values_of(e: *Node, t: u8) -> u16 {
     if sy.kind[t] == sy.U8 || sy.kind[t] == sy.I8 { return 256 }
     return 0
 }
+// A match: what is left of the variants, and of those with owners.
+struct Left { of: Option<*sy.Sym>, many: u16, owns: u8, pointer: bool, full: bool }
+// What stands before the => of an arm. True when it takes all that is left.
+fn cases(m: &mut Left, e: *Node, keys: &mut Items, binds: &mut List, p: &mut Parts) -> bool {
+    var wild = false
+    loop {
+        if lex.tok == token.NAME && lex.name == lex.names + token.NONE {
+            lex.next()
+            m.full = true
+            if m.pointer { item(&keys, constant(0, sy.U16)) } else { wild = true }
+            p.owns = p.owns || m.owns != 0
+            p.lost = p.lost || m.owns != 0
+        } else {
+            m.many -= 1
+            if let Some(s) = m.of {
+                let t = sy.res(e.ty)
+                let v = found(s, e, VMUT, &binds, &p)
+                if sy.niche(t) == 0 { item(&keys, constant(u16(v.ty), sy.U8)) } else if v.list == None {
+                    // Only 0 has a number.
+                    item(&keys, constant(0, sy.U16))
+                } else {
+                    wild = true
+                    m.pointer = true
+                }
+                if sy.owner_in(v.list, t) {
+                    p.owns = true
+                    m.owns -= 1
+                }
+            } else { item(&keys, key(e.ty)) }
+        }
+        if !lex.eat('|') { return wild }
+    }
+}
 fn match_(l: &mut List) {
     lex.next()
     var e = expr()
@@ -2756,27 +2790,21 @@ fn match_(l: &mut List) {
     if e.ty != LIT && sy.k(e.ty) == sy.PTR && sy.k(sy.ta[sy.res(e.ty)]) == sy.ENUM { e = deref(e) }
     firm(e)
     let t = sy.res(e.ty)
-    var of: Option<*sy.Sym> = None
-    var left: u16 = 0
-    var owns: u8 = 0            // variants with owners that are left
+    var m = Left(None, 0, 0, false, false)
     let place = is_place(e)
     if sy.kind[t] == sy.ENUM {
-        of = Some(sy.tn[t] as *sy.Sym)
+        m.of = Some(sy.tn[t] as *sy.Sym)
         e = place_once(e, &l)
-        owns = owning(t)
-        left = variants
-    } else { left = values_of(e, t) }
+        m.owns = owning(t)
+        m.many = variants
+    } else { m.many = values_of(e, t) }
     let r = statement(MATCH) as *Match
     r.a = e
-    if of != None { r.a = part(e, 0, sy.U8) }
-    let some = sy.niche(t) != 0
-    if some { r.a = e }
+    if m.of != None && sy.niche(t) == 0 { r.a = part(e, 0, sy.U8) }
     lex.want('{')
     var other: Option<*Arm> = None
     var last: Option<*Arm> = None
     var to = &r.arms
-    var pointer = false         // its arm was there
-    var full = false
     loop {
         lex.lines()
         if lex.eat('}') { break }
@@ -2784,37 +2812,9 @@ fn match_(l: &mut List) {
         var keys = Items(None, None)
         var binds = List(None, None)
         let mine = vars
-        var wild = false
         var p = Parts(false, false, false)
-        loop {
-            if lex.tok == token.NAME && lex.name == lex.names + token.NONE {
-                lex.next()
-                full = true
-                if pointer { item(&keys, constant(0, sy.U16)) } else { wild = true }
-                p.owns = p.owns || owns != 0
-                p.lost = p.lost || owns != 0
-            } else {
-                left -= 1
-                if let Some(s) = of {
-                    let v = found(s, e, VMUT, &binds, &p)
-                    if some {
-                        // Only 0 has a number.
-                        if v.list == None { item(&keys, constant(0, sy.U16)) } else {
-                            wild = true
-                            pointer = true
-                        }
-                    } else { item(&keys, constant(u16(v.ty), sy.U8)) }
-                    if sy.owner_in(v.list, t) {
-                        p.owns = true
-                        owns -= 1
-                    }
-                } else {
-                    item(&keys, key(e.ty))
-                }
-            }
-            if !lex.eat('|') { break }
-        }
-        if of != None { apart(&binds, e, place, &p) }
+        let wild = cases(&m, e, &keys, &binds, &p)
+        if m.of != None { apart(&binds, e, place, &p) }
         lex.want(token.FAT)
         if lex.tok == '{' { join(&binds, block()) } else { stmt(&binds) }
         stay(&binds, mine)
@@ -2827,7 +2827,7 @@ fn match_(l: &mut List) {
         }
         lex.eat(',')
     }
-    if !full && left != 0 { lex.bad(why.MATCH_DOES_NOT) }
+    if !m.full && m.many != 0 { lex.bad(why.MATCH_DOES_NOT) }
     if other != None { to.* = other } else {
         // The last one is what remains.
         if let Some(a) = last { a.keys = None }
@@ -2941,6 +2941,13 @@ fn stmt(l: &mut List) {
     lex.stmt_end()
 }
 // The statements of a function. Its parameters are the first variables.
+// What a mistake may leave behind.
+pub fn again() {
+    sy.brief = true
+    sy.deep = 0
+    chained = false
+    known_as = 0
+}
 pub fn body(s: *sy.Sym) -> Option<*St> {
     vars = None
     all = None

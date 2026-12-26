@@ -2,6 +2,7 @@
 use os
 use mem
 use lex
+use oops
 use why
 
 var fd: u16
@@ -15,6 +16,7 @@ pub fn byte(x: u8) {
     if k == 0 { send(256) }
 }
 fn send(n: u16) {
+    if oops.count != 0 { return }
     match os.sys(8, fd, (&buf) as u16, n) { Ok(m) => if m != n { lex.bad(why.THE_DISK_IS) }, Err(_) => lex.bad(why.CANNOT_WRITE) }
 }
 pub fn word(x: u16) {

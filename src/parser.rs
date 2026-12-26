@@ -11,11 +11,11 @@ struct P {
 type File = (Vec<(String, u32)>, Vec<Top>);
 pub fn parse(toks: Vec<Tok>) -> Res<File> {
     let mut p = P { toks, i: 0 };
-    let (mut uses, mut out) = (Vec::new(), Vec::new());
+    let (mut uses, mut out, mut wrong) = (Vec::new(), Vec::new(), Vec::new());
     loop {
         p.newlines();
         if p.peek() == &T::Eof {
-            return Ok((uses, out));
+            return crate::Error::all(wrong).map(|_| (uses, out));
         }
         let line = p.line();
         if p.eat("use") {
@@ -27,10 +27,39 @@ pub fn parse(toks: Vec<Tok>) -> Res<File> {
             continue;
         }
         let public = p.eat("pub");
-        out.push(Top { item: p.item()?, public, module: 0, file: "".into() });
+        let start = p.i;
+        match p.item() {
+            Ok(item) => out.push(Top { item, public, module: 0, file: "".into() }),
+            Err(e) => {
+                // On with what comes behind this function, if there is an end of it.
+                wrong.push(e);
+                if !p.toks[start..].first().is_some_and(|t| t.t == T::P("fn")) || !p.skip(start) {
+                    return crate::Error::all(wrong).map(|_| (uses, out));
+                }
+            }
+        }
     }
 }
 impl P {
+    /// To behind the body of the function that starts there.
+    fn skip(&mut self, start: usize) -> bool {
+        let mut deep = 0;
+        for (i, t) in self.toks.iter().enumerate().skip(start) {
+            match &t.t {
+                T::P("{") => deep += 1,
+                T::P("}") => {
+                    deep -= 1;
+                    if deep == 0 {
+                        self.i = i + 1;
+                        return true;
+                    }
+                }
+                T::Nl if deep == 0 => return false,
+                _ => {}
+            }
+        }
+        false
+    }
     fn peek(&self) -> &T {
         &self.toks[self.i].t
     }

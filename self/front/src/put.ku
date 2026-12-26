@@ -273,7 +273,9 @@ fn offsets(first: Option<*fr.Var>) {
         rest = v.more
     }
 }
+var last: u16                   // its last line
 pub fn function(s: *sy.Sym, body: Option<*fr.St>) {
+    last = lex.line
     moves.check(body)
     offsets(fr.all)
     itself = Some(s)
@@ -314,6 +316,10 @@ fn one(first: Option<*fr.Var>, body: Option<*fr.St>, ret: u8, result: Option<*fr
     }
     itself = None
     type(ret)
+    if ret != sy.VOID {
+        moves.spell(lex.names + lex.files[lex.file])
+        w(last)
+    }
     n(k + u16(room != 0))
     rest = first
     while let Some(v) = rest {
@@ -378,6 +384,10 @@ pub fn outside(s: *sy.Sym) {
         } else { file.byte(w) }
     }
 }
+pub fn again() {
+    held = false
+    mem.n = 0
+}
 pub fn empty(s: *sy.Sym) {
     heading('G', s)
     file.word(sy.size(s.ty))
@@ -393,8 +403,8 @@ fn d(x: u8) {
     b(x)
 }
 fn data(ty: u8) {
-    var t = ty
-    var k = sy.kind[t]
+    let t = ty
+    let k = sy.kind[t]
     if k == sy.ARR && lex.eat('[') {
         let n = sy.tn[t]
         var i: u16 = 0
@@ -427,7 +437,27 @@ fn data(ty: u8) {
         for j in 0..(n - i) * sy.size(sy.ta[t]) { d(0) }
         return
     }
-    var e = fr.expr()
+    value(fr.expr(), t)
+}
+// A value that was read, for a place of type `ty`.
+fn value(v: *fr.Node, ty: u8) {
+    var e = v
+    var t = ty
+    var k = sy.kind[t]
+    if e.op == fr.MAKE && (k == sy.STRUCT || k == sy.TUPLE) {
+        if !sy.unify(e.ty, t) { sy.differ(t, e.ty) }
+        var rest = (e as *fr.Call).args
+        while let Some(a) = rest {
+            value(a.a, sy.res(a.a.ty))
+            rest = a.next
+        }
+        return
+    }
+    if e.op == fr.PAIR && e.a.op == fr.STR {
+        // A text for a slice in a struct.
+        k = sy.SLICE
+        e = e.a
+    }
     if e.op == fr.MAKE && sy.niche(t) != 0 {
         // A pointer, or none.
         if !sy.unify(e.ty, t) { sy.differ(t, e.ty) }
@@ -475,6 +505,7 @@ fn data(ty: u8) {
     d(u8(c.val))
 }
 pub fn variable(s: *sy.Sym) {
+    lex.line = s.list as u16
     lex.go(s.file, s.pos)
     run = 0xffff
     held = true

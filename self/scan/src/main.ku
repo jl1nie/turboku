@@ -268,11 +268,75 @@ fn uses(f: u8) {
     }
 }
 fn needs(s: *u8, n: u8) { files[lex.file].uses |= u32(1) << number(lex.intern(s, n)) }
+// The mistakes in a file, one a line like "name.ku:12: ...": those of one file together, by
+// their lines, and the same ones only once.
+struct Said { from: u16, size: u16, name: u16, line: u16 }
+var said: [12]Said
+fn same(a: *u8, b: *u8, n: u16) -> bool { return (0..n).all(|i| a[i] == b[i]) }
+fn show(path: *u8) {
+    mem.start(0xd800)
+    let Ok(f) = os.sys(1, path as u16, 0, 0) else { return }
+    let t = mem.take(4000)
+    var n: u16 = 0
+    while let Ok(k) = os.sys(7, f, (t + n) as u16, 4000 - n) {
+        if k == 0 { break }
+        n += k
+    }
+    os.sys(2, f, 0, 0)
+    os.sys(6, path as u16, 0, 0)
+    var k: u16 = 0
+    var i: u16 = 0
+    while i < n && k < said.len {
+        let s = &said[k]
+        s.* = Said(i, 0, 0, 0)
+        while i < n && t[i] != '\n' {
+            if t[i] == 1 { i += 1 }
+            if t[i] == ':' && s.name == 0 { s.name = i - s.from }
+            if s.name != 0 && s.line == 0 && t[i] >= '0' && t[i] <= '9' {
+                while t[i] >= '0' && t[i] <= '9' {
+                    s.line = s.line * 10 + u16(t[i]) - '0'
+                    i += 1
+                }
+            }
+            i += 1
+        }
+        i += 1
+        s.size = i - s.from
+        k += 1
+    }
+    for a in 0..k {
+        if said[a].size == 0 { continue }
+        loop {
+            // The first line of this file.
+            var best = a
+            var line: u16 = 0xffff
+            for b in a..k {
+                let s = &said[b]
+                if s.size != 0 && s.line < line && s.name == said[a].name && same(t + s.from, t + said[a].from, s.name) {
+                    best = b
+                    line = s.line
+                }
+            }
+            if line == 0xffff { break }
+            let s = &said[best]
+            for b in a..k { if b != best && said[b].size == s.size && same(t + s.from, t + said[b].from, s.size) { said[b].size = 0 } }
+            let end = s.from + s.size
+            var j = s.from
+            while j != end {
+                if t[j] == 1 {
+                    j += 1
+                    con.puts(why.texts[t[j] - 1])
+                } else { con.putc(t[j]) }
+                j += 1
+            }
+            s.size = 0
+        }
+    }
+}
 fn main(args: []*u8) -> u8 {
     if args.len == 3 && args[1][0] == '-' {
         // What the next stage wants to say.
-        con.puts(why.texts[args[2][0] - 1])
-        con.putc('\n')
+        show(args[2])
         return 1
     }
     if args.len < 4 {

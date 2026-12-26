@@ -1,0 +1,37 @@
+// Mistakes, of which there may be several. They are kept in the file that would be the output.
+// At the end the first stage shows them in order; some are only the number of a text it has.
+use con
+use os
+use say
+use catch
+
+pub var count: u8
+pub var caught: bool            // main goes on with the next function
+pub var me = say.NOWHERE as *u8 // the path of this stage, which ends in its number
+pub var out = say.NOWHERE as *u8
+// One begins.
+pub fn begin() {
+    if count == 0 {
+        if let Ok(s) = os.sys(17, 1, 0, 0) { say.screen = s }
+        if let Ok(f) = os.sys(1, out as u16, 0x501, 0x1ff) { os.sys(36, f, 1, 0) }
+    }
+}
+pub fn end() -> ! {
+    con.putc('\n')
+    count += 1
+    if caught && count < 10 { catch.back(&catch.place) }
+    finish()
+}
+pub fn finish() -> ! {
+    var i: u16 = 0
+    while me[i + 1] != 0 { i += 1 }
+    me[i] = '0'
+    var args: [4]Option<*u8>
+    args[0] = Some(me)
+    args[1] = Some("-e")
+    args[2] = Some(out)
+    args[3] = None
+    os.sys(36, say.screen, 1, 0)
+    os.sys(23, me as u16, (&args) as u16, (&args[3]) as u16)
+    say.bad("cannot start the first stage")
+}

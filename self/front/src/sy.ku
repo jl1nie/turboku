@@ -1,6 +1,7 @@
 // What names mean, and types. A type is a number; equal types have equal numbers, unless
 // something in them is still unknown.
 use lex
+use oops
 use token
 use why
 use con
@@ -317,7 +318,7 @@ fn narrow(l: Option<*Field>, of: u8) -> bool {
     }
     return true
 }
-var deep: u8
+pub var deep: u8
 pub fn size(x: u8) -> u16 {
     let t = res(x)
     let q = sure(t)
@@ -461,7 +462,7 @@ pub fn differ(want: u8, have: u8) -> ! {
     show(want)
     put(", found ")
     show(have)
-    lex.leave()
+    oops.end()
 }
 pub fn start() {
     lex.file = 0

@@ -1,0 +1,52 @@
+// A program that forks, waits, talks through a pipe, and starts another one.
+use con
+use os
+fn call(n: u16, a: u16, b: u16, c: u16) -> u16 {
+    match os.sys(n, a, b, c) {
+        Ok(v) => return v
+        Err(e) => {
+            print("error {e}\n")
+            os.exit(9)
+        }
+    }
+}
+var ends: [2]u16
+var buf: [20]u8
+fn main(args: []*u8) -> u8 {
+    if args.len == 2 {
+        print("in the other program\n")
+        return 7
+    }
+    call(40, (&ends) as u16, 0, 0)
+    let kid = call(32, 0, 0, 0)
+    if kid == 0 {
+        call(2, ends[0], 0, 0)
+        call(36, ends[1], 1, 0)
+        call(2, ends[1], 0, 0)
+        for i in 0..200 { print("{i} ") }
+        os.exit(3)
+    }
+    call(2, ends[1], 0, 0)
+    var sum: u16 = 0
+    var n: u16 = 0
+    loop {
+        let k = call(7, ends[0], (&buf) as u16, 20)
+        if k == 0 { break }
+        n += k
+        for c in buf[..k] { sum += u16(c) }
+    }
+    var how: u16 = 0
+    let who = call(55, 0xffff, (&how) as u16, 0)
+    print("{n} bytes, sum {sum}, {who == kid}, {how:x}\n")
+    if call(32, 0, 0, 0) == 0 {
+        var list: [3]Option<*u8>
+        list[0] = Some(args[0])
+        list[1] = Some("x")
+        call(23, args[0] as u16, (&list) as u16, (&list[2]) as u16)
+    }
+    call(55, 0xffff, (&how) as u16, 0)
+    print("it gave {how >> 8}\n")
+    match os.sys(55, 0xffff, 0, 0) { Ok(_) => print("?"), Err(e) => print("none left: {e}\n") }
+    match os.sys(29, 0, 1, (&buf) as u16) { Ok(_) => print("a terminal\n"), Err(e) => print("no terminal: {e}\n") }
+    return 0
+}

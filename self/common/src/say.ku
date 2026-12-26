@@ -8,7 +8,11 @@ pub const NOWHERE: u16 = 0xffff
 pub var where: Option<*u8>      // the function at hand
 pub var wlen: u8
 
+// Where the output went before it went into a file.
+pub var screen: u16
+
 pub fn bad(t: *u8) -> ! {
+    if screen != 0 { os.sys(36, screen, 1, 0) }
     con.puts(t)
     if let Some(name) = where {
         con.puts(" in ")

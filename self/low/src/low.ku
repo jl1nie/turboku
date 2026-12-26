@@ -7,6 +7,7 @@ use say
 use save
 use sy
 use fr
+use check
 
 fn b(x: u8) {
     mem.code[mem.n] = x
@@ -1069,7 +1070,7 @@ pub fn function(body: Option<*fr.St>) {
         rest = v.more
         many -= 1
     }
-    if fr.ret != sy.VOID && !ends(body) { say.bad("this can end without returning a value") }
+    if fr.ret != sy.VOID && !ends(body) { check.without() }
     block(body)
     result(fr.ret, last & fr.VENV)
     save.num(ids)

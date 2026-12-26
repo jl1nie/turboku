@@ -285,7 +285,7 @@ fn stmt(s: *fr.St) {
         _ => {}
     }
 }
-fn spell(n: *lex.Name) {
+pub fn spell(n: *lex.Name) {
     let t = lex.spell(n)
     file.text(&t[0], t.len)
 }

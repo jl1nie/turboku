@@ -11,6 +11,8 @@ use sy
 use fr
 use put
 use file
+use catch
+use oops
 
 // Looks at the declarations of all files: structs and enums first.
 fn heads(files: u8, types: bool) {
@@ -20,14 +22,16 @@ fn heads(files: u8, types: bool) {
         }
     }
 }
+var all: u16                    // where the memory for one function starts
 fn main(args: []*u8) -> u8 {
     if args.len < 3 {
         con.puts("ku1 IN OUT\n")
         return 1
     }
-    mem.start(0xd800)
-    lex.me = args[0]
+    mem.start(0xd8c0)
+    oops.me = args[0]
     let files = lex.start(args[1])
+    oops.out = args[2]
     sy.start()
     file.start(args[2])
     for f in 0..files {
@@ -38,17 +42,22 @@ fn main(args: []*u8) -> u8 {
     lex.file = 1
     let Some(main) = sy.find(lex.names + token.MAIN, 1) else { lex.bad(why.THERE_IS_NO_FN) }
     fr.now(main)
-    sy.brief = true
     fr.use_(main)
+    // Behind a mistake it goes on from here.
+    all = mem.high
+    oops.caught = true
+    catch.keep(&catch.place)
+    fr.again()
+    put.again()
     while let Some(s) = fr.todo {
         fr.todo = s.more
-        let m = mem.high
+        mem.high = all
+        sy.temps = u8(sy.TYPES)
         if s.kind == sy.FN {
             if s.flags & sy.EXT != 0 { put.outside(s) } else { put.function(s, fr.body(s)) }
         } else if s.flags & sy.INIT != 0 { put.variable(s) } else { put.empty(s) }
-        mem.high = m
-        sy.temps = u8(sy.TYPES)
     }
+    if oops.count != 0 { oops.finish() }
     file.end()
     if next.at(args, 3) { next.go(args, 3) }
     con.putn(mem.least)

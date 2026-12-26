@@ -30,7 +30,7 @@ fn small() -> Options {
 }
 /// What is written in assembly.
 fn texts() -> std::collections::HashMap<String, std::rc::Rc<str>> {
-    [("os.sys".to_string(), include_str!("../targets/fuzix/os.s").split_once("sys:").unwrap().1.into())].into()
+    ku::parts::ours().into_iter().collect()
 }
 /// From source files to the file between the stages, and from there to a program.
 /// The middle one makes programs level and may be left out.
@@ -349,6 +349,30 @@ fn random_closures() {
 fn fixed_closures() {
     same("functions", include_str!("functions.ku"), &["x"])
 }
+/// Several functions with mistakes: all are told, by their lines, and by both compilers.
+#[test]
+fn all_mistakes() {
+    let both = |src: &str, lines: &[u32]| {
+        let e = with(&compiler().0, &[("main", src)], 0).err().unwrap();
+        let mine = ku::front_for(src, project::target("fuzix").unwrap()).err().unwrap().in_file("main.ku").to_string();
+        for (n, e) in [("ku", &*e), ("rust", &*mine)] {
+            let at: Vec<u32> = e.lines().map(|l| l.strip_prefix("main.ku:").or(l.strip_prefix("line ")).and_then(|l| l.split(':').next()).and_then(|n| n.parse().ok()).unwrap_or_else(|| panic!("{n}: {l}"))).collect();
+            assert_eq!(at, lines, "{n}: {e}");
+        }
+    };
+    let main = |n: usize| format!("fn main() {{\n{} }}\n", (0..n).map(|i| format!("f{i}()\n")).collect::<String>());
+    // Types, names, and what stands after a mistake in the same function.
+    both(&format!("var g: u8\nfn f0() {{ g = true\n g = 1000 }}\nfn f1() {{ let x: u16 = 3 }}\nfn f2() {{ let y = none\n }}\nfn f3() {{ f1(5) }}\n{}", main(4)), &[2, 5, 7]);
+    // Mistakes of grammar.
+    both(&format!("fn f0() {{ let x = 1 +\n }}\nfn f1() {{ if {{ }} }}\nfn f2() {{ }}\nfn f3() {{ 5 5 }}\n{}", main(4)), &[2, 3, 5]);
+    // Owners, and values that are missing.
+    both(&format!("own struct F {{ n: u8 }}\nfn eat(f: F) {{ let F(n) = f }}\nfn f0() {{ let f = F(1)\n eat(f)\n eat(f) }}\nfn f1() -> u8 {{ }}\nfn f2() {{ let f = F(2)\n eat(f) }}\nfn f3() {{ let f = F(1)\n eat(f)\n eat(f) }}\n{}", main(4)), &[5, 6, 11]);
+    // Ten are enough.
+    let l: String = (0..14).map(|i| format!("fn f{i}() {{ no{i}() }}\n")).collect();
+    let src = format!("{l}{}", main(14));
+    assert_eq!(with(&compiler().0, &[("main", &src)], 0).err().unwrap().lines().count(), 10);
+    assert_eq!(ku::front(&src).err().unwrap().to_string().lines().count(), 10);
+}
 /// What may be missing or fail, and texts with values in them.
 #[test]
 fn options_work() {
@@ -406,6 +430,9 @@ fn compiles_itself() {
         for d in [n, "common"] {
             for e in std::fs::read_dir(home().join(format!("self/{d}/src"))).unwrap() {
                 let p = e.unwrap().path();
+                if p.extension().is_none_or(|e| e != "ku") {
+                    continue;
+                }
                 files.push((p.file_stem().unwrap().to_str().unwrap().to_string(), std::fs::read_to_string(&p).unwrap()))
             }
         }

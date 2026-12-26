@@ -222,3 +222,12 @@ start_of: ldx #bss.
     fs::write(m.0.join("low.s"), "sum: bra far\n").unwrap();
     refused("pub extern fn sum(s: []u8) -> u16", "use low\nfn main() { low.sum(\"x\") }", "'far' is not known");
 }
+/// fork, waitpid, pipe, dup2 and execve.
+#[test]
+fn processes() {
+    let i = ku::compile_for(include_str!("fuzix_fork.ku"), &Options::default(), project::target("fuzix").unwrap()).unwrap();
+    let mut w = World::new(Disk::Memory([("t".to_string(), i.code.clone())].into()), b"");
+    let e = w.run(&i, None, &["t"], 5_000_000).unwrap();
+    let sum: u32 = (0..200).map(|i| format!("{i} ").bytes().map(|c| c as u32).sum::<u32>()).sum();
+    assert_eq!(String::from_utf8_lossy(&e.said), format!("690 bytes, sum {sum}, true, 300\nin the other program\nit gave 7\nnone left: 10\nno terminal: 25\n"))
+}

@@ -160,6 +160,15 @@ var part: u8                    // what comes next: 1 the { of a value, 2 more o
 
 fn letter(c: u8) -> bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c == '_' }
 fn digit(c: u8) -> bool { return c >= '0' && c <= '9' }
+// A hexadecimal digit behind this place.
+fn nibble() -> u8 {
+    step()
+    let c = peek()
+    if digit(c) { return c - '0' }
+    let l = c | 32
+    if l < 'a' || l > 'f' { bad("\\x takes two hexadecimal digits") }
+    return l - 87
+}
 fn escape() -> u8 {
     step()
     let c = peek()
@@ -169,6 +178,10 @@ fn escape() -> u8 {
         't' => return 9
         '0' => return 0
         '\\' | '\'' | '"' => return c
+        'x' => {
+            let h = nibble()
+            return h << 4 | nibble()
+        }
         _ => bad("unknown escape")
     }
     return 0

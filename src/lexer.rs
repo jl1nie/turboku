@@ -35,7 +35,7 @@ fn text(s: &[u8], i: &mut usize, values: bool, line: u32) -> Res<(Vec<u8>, bool)
             Some(b'"') => return Ok((v, false)),
             Some(b'\\') => {
                 *i += 1;
-                escape(*s.get(*i).unwrap_or(&0), line)?
+                escape(s, i, line)?
             }
             Some(&c @ (b'{' | b'}')) if values => {
                 *i += 1;
@@ -79,8 +79,16 @@ fn shape(s: &[u8], i: &mut usize, line: u32) -> Res<i64> {
     }
     Ok(how << 8 | wide)
 }
-fn escape(c: u8, line: u32) -> Res<u8> {
+/// What is behind a \\, which `i` goes to the last character of.
+fn escape(s: &[u8], i: &mut usize, line: u32) -> Res<u8> {
+    let c = *s.get(*i).unwrap_or(&0);
     Ok(match c {
+        b'x' => {
+            let two = s.get(*i + 1..*i + 3).and_then(|t| std::str::from_utf8(t).ok()).filter(|t| t.bytes().all(|c| c.is_ascii_hexdigit()));
+            let Some(t) = two else { return err(line, "\\x takes two hexadecimal digits") };
+            *i += 2;
+            u8::from_str_radix(t, 16).unwrap()
+        }
         b'n' => 10,
         b'r' => 13,
         b't' => 9,
@@ -186,7 +194,11 @@ pub fn lex(src: &str) -> Res<Vec<Tok>> {
             }
             b'\'' => {
                 let (v, n) = match (s.get(i + 1), s.get(i + 2)) {
-                    (Some(b'\\'), Some(&e)) => (escape(e, line)?, 3),
+                    (Some(b'\\'), Some(_)) => {
+                        let mut k = i + 2;
+                        let v = escape(s, &mut k, line)?;
+                        (v, k + 1 - i)
+                    }
                     (Some(&v), _) if v != b'\n' && v < 128 => (v, 2),
                     _ => return err(line, "bad character"),
                 };

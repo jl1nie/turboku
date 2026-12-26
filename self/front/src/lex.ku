@@ -6,6 +6,7 @@ use long
 use token
 use why
 use say
+use oops
 
 // One for each name, in the order of their numbers.
 pub struct Name { syms: u16 }
@@ -118,6 +119,7 @@ fn far(n: u16) -> u16 {
 
 // ---- mistakes ----
 pub fn where() {
+    oops.begin()
     con.write(spell(names + files[file]))
     con.puts(".ku:")
     con.putn(line)
@@ -128,27 +130,10 @@ pub fn show(n: *Name) {
     con.write(spell(n))
     con.puts("' ")
 }
-pub fn leave() -> ! {
-    con.putc('\n')
-    os.exit(1)
-}
-// The first stage has the texts.
-pub var me = say.NOWHERE as *u8                 // the path of this one, which ends in 1
 fn tell(n: u8) -> ! {
-    var i: u16 = 0
-    while me[i + 1] != 0 { i += 1 }
-    me[i] = '0'
-    var number: [2]u8
-    number[0] = n + 1
-    number[1] = 0
-    var args: [4]Option<*u8>
-    args[0] = Some(me)
-    args[1] = Some("-e")
-    args[2] = Some(&number[0])
-    os.sys(23, me as u16, (&args) as u16, (&args[3]) as u16)
-    con.puts("mistake ")
-    con.putn(u16(n))
-    leave()
+    con.putc(1)
+    con.putc(n + 1)
+    oops.end()
 }
 pub fn bad(t: u8) -> ! {
     where()
@@ -245,7 +230,7 @@ pub fn want(t: u8) {
         con.putc(t)
         con.putc('\'')
     }
-    leave()
+    oops.end()
 }
 pub fn id() -> *Name {
     let n = name

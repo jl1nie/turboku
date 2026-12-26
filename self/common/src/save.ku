@@ -13,6 +13,7 @@ pub fn byte(x: u8) {
     if k == 0 { send(256) }
 }
 fn send(n: u16) {
+    if say.screen != 0 { return }      // mistakes go there now
     match os.sys(8, fd, (&buf) as u16, n) { Ok(m) => if m != n { say.bad("the disk is full") }, Err(_) => say.bad("cannot write") }
 }
 pub fn word(x: u16) {

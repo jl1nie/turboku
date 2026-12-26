@@ -353,18 +353,23 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
             globals.push(ir::Global { name: name.clone(), size, init })
         }
     }
-    let mut funcs = Vec::new();
+    let (mut funcs, mut wrong) = (Vec::new(), Vec::new());
     for top in items {
         *file = top.file.clone();
         cx.module = top.module;
         cx.file = top.file.clone();
         let it = &top.item;
         if let Item::Func(f) = it {
-            let mut g = FnCx::run(cx, f)?;
-            g.text = f.text.clone();
-            funcs.push(g)
+            match FnCx::run(cx, f) {
+                Ok(mut g) => {
+                    g.text = f.text.clone();
+                    funcs.push(g)
+                }
+                Err(e) => wrong.push(e.in_file(file)),
+            }
         }
     }
+    crate::Error::all(wrong)?;
     funcs.append(&mut cx.closures);
     // Calls through values are numbered after the last function.
     let n = funcs.len();
@@ -892,6 +897,24 @@ impl Cx {
         if matches!(t, Ty::Fn(_)) {
             return err(e.line, format!("expected the name of a {}", self.show(t)));
         }
+        if let (EK::Call(n, args), Ty::Struct(id, a)) = (&e.k, t)
+            && self.struct_ids.get(n) == Some(id)
+        {
+            let fields = self.structs[*id].fields.clone();
+            if args.len() != fields.len() {
+                return err(e.line, format!("{} has {} fields, here are {} values", self.show(t), fields.len(), args.len()));
+            }
+            if self.own(t) {
+                return err(e.line, format!("a {} has one owner and cannot be the first value of a global", self.show(t)));
+            }
+            return args.iter().zip(&fields).try_for_each(|(x, f)| self.datum(x, &subst(&f.1, a), out));
+        }
+        if let (EK::List(v), Ty::Arr(n, x)) = (&e.k, t) {
+            if v.len() != *n as usize {
+                return err(e.line, format!("the array holds {n} elements, the list has {}", v.len()));
+            }
+            return v.iter().try_for_each(|e| self.datum(e, x, out));
+        }
         let c = self.cval(e)?;
         let v = c.v;
         if let Some(ct) = &c.ty
@@ -1007,7 +1030,7 @@ impl FnCx<'_> {
             if n > 4 {
                 let msg = format!("each call copies the {n} bytes of '{0}', which is only read; '{0}: &{1}' lends it", c.vars[v].name, c.cx.show(&t));
                 let file = Some(c.cx.file.clone());
-                c.cx.notes.push(crate::Error { line: f.line, msg, file })
+                c.cx.notes.push(crate::Error { line: f.line, msg, file, more: vec![] })
             }
         }
         // Caught variables of each level share one block.
