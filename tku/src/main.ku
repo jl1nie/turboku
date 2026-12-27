@@ -44,7 +44,7 @@ fn tell(s: []u8) {
     box.say(s)
     redraw()
 }
-fn failed(e: Error) { tell(e.text) }
+fn failed(e: &Error) { tell(e.text) }
 // ---- typing ----
 fn full() { tell("There is no more memory for the text") }
 fn column() -> u16 { return view.column_of(view.cur) }
@@ -276,7 +276,7 @@ fn save() -> bool {
             return true
         }
         Err(e) => {
-            failed(e)
+            failed(&e)
             return false
         }
     }
@@ -304,7 +304,7 @@ fn open(file: []u8) -> bool {
         Err(e) => {
             view.name[0] = 0
             view.reset()
-            failed(e)
+            failed(&e)
             return false
         }
     }
@@ -613,7 +613,7 @@ fn do_(what: menu.Do) {
         Keep => {
             match options.save() {
                 Ok(_) => tell("The options are in tku.cfg now, for the next time in this folder")
-                Err(e) => failed(e)
+                Err(e) => failed(&e)
             }
         }
         Zoom => zoom()

@@ -1,0 +1,39 @@
+// The number of an Error is in it: later ones do not change it.
+use con
+enum Bad { Low, High }
+fn low(n: u8) -> Result<u16, u8> { return Err(n) }
+fn wide(n: u16) -> Result<u8, u16> { return Err(n) }
+fn high() -> Result<bool, Bad> { return Err(High) }
+fn none() -> Option<u8> { return None }
+fn a() -> Result<u16, Error> { return Ok(low(3)? "first") }
+fn b() -> Result<u8, Error> { return Ok(wide(4660)?) }
+fn c() -> Result<bool, Error> { return Ok(high()? "a name") }
+fn d() -> Result<u8, Error> { return Ok(none()? "nothing") }
+fn again() -> Result<u16, Error> { return Ok(a()? "in other words") }
+fn on() -> Result<u8, Error> {
+    let n = again()?
+    return Ok(u8(n))
+}
+fn mine(n: u16) -> Result<u8, Error> {
+    if n == 0 { return Err(Error("mine")) }
+    return Err(Error("mine too", n * 2))
+}
+fn say(e: &Error) { print("{e.text} {e.code}\n") }
+fn main() -> Result<u8, Error> {
+    let x = a()
+    let y = b()
+    let z = c()
+    let u = d()
+    let v = on()
+    let w = mine(0)
+    let o = mine(300)
+    if let Err(e) = o { say(&e) }
+    if let Err(e) = w { say(&e) }
+    if let Err(e) = v { say(&e) }
+    if let Err(e) = u { say(&e) }
+    if let Err(e) = z { say(&e) }
+    if let Err(e) = y { say(&e) }
+    if let Err(e) = x { say(&e) }
+    x? "the end"
+    return Ok(0)
+}

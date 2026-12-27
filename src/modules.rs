@@ -106,7 +106,7 @@ fn starter(m: &mut Module) -> Res<Vec<Top>> {
     f.name = "really_main".into();
     let (p, a) = if f.params.is_empty() { ("", "") } else { ("args: []*u8", "args") };
     let line = f.line;
-    let text = format!("fn main({p}) -> u8 {{ match really_main({a}) {{ Ok(n) => return n, Err(e) => return con.failed(e.text) }} }}");
+    let text = format!("fn main({p}) -> u8 {{ match really_main({a}) {{ Ok(n) => return n, Err(e) => return con.failed(e.text, e.code) }} }}");
     if !m.uses.iter().any(|u| u.0 == "con") {
         m.uses.push(("con".into(), line))
     }

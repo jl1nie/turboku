@@ -1104,7 +1104,8 @@ fn look(n: u16) -> Option<*Var> {
     while let Some(v) = rest && v.name != n { rest = v.next }
     return rest
 }
-fn values(l: Option<*sy.Field>, of: u8) -> Option<*Item> {
+// `short`: the last one may be missing, and is 0 then.
+fn values(l: Option<*sy.Field>, of: u8, short: bool) -> Option<*Item> {
     var r = Items(None, None)
     var rest = l
     if rest != None || lex.tok == '(' {
@@ -1113,6 +1114,10 @@ fn values(l: Option<*sy.Field>, of: u8) -> Option<*Item> {
             if lex.tok == ')' { lex.bad(why.A_VALUE_IS) }
             item(&r, given(sy.subst(f.ty, of)))
             rest = f.next
+            if short && rest != None && lex.tok == ')' {
+                item(&r, constant(0, sy.U16))
+                break
+            }
             if rest != None { lex.want(',') }
         }
         lex.want(')')
@@ -1138,7 +1143,7 @@ fn variant(s: *sy.Sym, n: u16) -> *sy.Field {
 fn build(s: *sy.Sym, n: u16) -> *Node {
     let v = variant(s, n)
     let t = opened(s)
-    let a = values(v.list, t)
+    let a = values(v.list, t, false)
     if a == None && sy.kind[t] == sy.ENUM && s.val == 0 && sy.size(t) == 1 { return constant(u16(v.ty), t) }
     return made(t, a, u16(v.ty) + 1)
 }
@@ -1219,7 +1224,8 @@ fn parameter(n: u16, ty: u8, how: u8) {
 }
 fn large_result() {
     result = None
-    if ret != sy.VOID && sy.width(ret) == 0 { result = Some(fresh(sy.ptr(ret), VPARAM)) }
+    // main gives a number, also when it is written with an Error.
+    if !fails && ret != sy.VOID && sy.width(ret) == 0 { result = Some(fresh(sy.ptr(ret), VPARAM)) }
 }
 fn function(s: *sy.Sym, t: u8) -> *Node { return one(ADDR, t, one(GLOB, sy.VOID, s as *Node)) }
 fn closure(t: u8, lend: bool) -> *Node {
@@ -1231,6 +1237,8 @@ fn closure(t: u8, lend: bool) -> *Node {
     let outer = loops
     let r = ret
     let to = result
+    let main = fails
+    fails = false
     let line = lex.line
     level += 1
     if level == LEVELS { lex.bad(why.CLOSURES_INSIDE_OF) }
@@ -1271,6 +1279,7 @@ fn closure(t: u8, lend: bool) -> *Node {
     loops = outer
     ret = r
     result = to
+    fails = main
     let f = function(s, t)
     if !lend { return f }
     var at = constant(0, sy.ptr(sy.U8))
@@ -1301,20 +1310,15 @@ fn prelude(name: u16) -> *sy.Sym {
     now(s)
     return s
 }
-fn errno(v: *Node) -> *St {
-    let s = prelude(token.ERRNO)
-    use_(s)
-    return set(one(GLOB, s.ty, s as *Node), v)
-}
 // main may give a Result<u8, Error>: then this is `return`.
-var fails: bool
+pub var fails: bool
 fn returns(l: &mut List, e: *Node) {
     if !fails {
         add(&l, back(Some(e)))
         return
     }
     let v = kept(e, &l)
-    add(&l, when(node(NE, sy.BOOL, part(v, 0, sy.U8), constant(0, sy.U8)), back(Some(calls_with(token.CON, token.FAILED, part(v, 1, sy.make(sy.SLICE, sy.U8, 0, 0)), None)))))
+    add(&l, when(node(NE, sy.BOOL, part(v, 0, sy.U8), constant(0, sy.U8)), back(Some(calls_with(token.CON, token.FAILED, part(v, 1, sy.make(sy.SLICE, sy.U8, 0, 0)), Some(part(v, 5, sy.U16)))))))
     add(&l, back(Some(part(v, 1, sy.U8))))
 }
 // A function that is a value.
@@ -1398,10 +1402,8 @@ fn symbol(s: *sy.Sym) -> *Node {
     if sy.kind[s.ty] == sy.STRUCT {
         inside(s)
         let t = opened(s)
-        let n = made(t, values(s.list, t), 0)
-        // A new Error has no number.
-        if s.what & sy.FILE == 0 && s.what & sy.KIND == sy.TYPE && sy.name(s) == token.ERROR { return behind(Some(errno(constant(0, sy.U16))), n) }
-        return n
+        // An Error may have a number behind its text.
+        return made(t, values(s.list, t, s.what & sy.FILE == 0 && s.what & sy.KIND == sy.TYPE && sy.name(s) == token.ERROR), 0)
     }
     lex.want('(')
     let n = expr()
@@ -2181,15 +2183,14 @@ fn is_error(r: u8) -> bool {
     let s = sy.sym(r)
     return s.what & sy.FILE == 0 && s.val == 2 && sy.res(sy.tb[r]) == prelude(token.ERROR).ty
 }
-// The Error that `v`, which has no value, becomes; its number is set in `l`.
-fn wrong(l: &mut List, v: *Node, option: bool, same: bool, with: Option<*Node>) -> *Node {
-    if !same {
-        var code = constant(0, sy.U16)
+// The Error that `v`, which has no value, becomes.
+fn wrong(v: *Node, option: bool, same: bool, with: Option<*Node>) -> *Node {
+    var code = constant(0, sy.U16)
+    if same { code = part(v, 5, sy.U16) } else {
         if !option {
             let w = sy.res(sy.tb[sy.res(v.ty)])
             if sy.is_int(w) || w == sy.BOOL || sy.kind[w] == sy.ENUM && sy.size(w) == 1 { code = cast(part(v, 1, w), sy.U16) } else if with == None { lex.bad(why.DOES_NOT_BECOME) }
         }
-        add(&l, errno(code))
     }
     var a = bare(STR, sy.ptr(sy.U8))
     if let Some(x) = with { a = x } else {
@@ -2199,6 +2200,7 @@ fn wrong(l: &mut List, v: *Node, option: bool, same: bool, with: Option<*Node>) 
     }
     var parts = Items(None, None)
     item(&parts, fit(a, sy.make(sy.SLICE, sy.U8, 0, 0)))
+    item(&parts, code)
     return made(prelude(token.ERROR).ty, parts.head, 0)
 }
 // `e?`: the value of Some or Ok; None and Err go back to the caller at once. With a text behind
@@ -2224,7 +2226,7 @@ fn failing(v: *Node, place: bool, option: bool, same: bool, with: Option<*Node>)
             item(&args, x)
         }
     } else {
-        item(&args, wrong(&no, v, option, same, with))
+        item(&args, wrong(v, option, same, with))
         n = 2
     }
     if rest {

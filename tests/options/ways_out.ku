@@ -1,0 +1,41 @@
+// Everything is dropped once, on every way out of a function, and main speaks last.
+use con
+own struct R { n: u8 } drop close
+var live: u8
+fn open(n: u8) -> R { live += 1
+ print("+{n} ")
+ return R(n) }
+fn close(r: R) { let R(n) = r
+ live -= 1
+ print("-{n} ") }
+fn low(n: u8) -> Result<u8, u8> { if n > 5 { return Err(n) }
+ return Ok(n) }
+fn work(k: u8) -> Result<u8, Error> {
+  let a = open(1)
+  let x = low(k)? "early"
+  let b = open(2)
+  if k == 1 { close(a)
+    return Err(Error("given", 7)) }
+  for i in 0..3 { let c = open(10 + i)
+    if i == k { return Err(Error("in the loop")) } }
+  let y = low(x + 3)?
+  return Ok(y) }
+fn both(r: R, n: u8) -> u8 { return r.n + n }
+fn args(k: u8) -> Result<u8, Error> { return Ok(both(open(4), low(k)? "between")) }
+fn made(k: u8) -> Result<R, Error> { let r = open(k)
+  low(k)? "made"
+  return Ok(r) }
+fn again(k: u8) -> Result<u8, Error> { let r = made(k)? "again"
+  return Ok(r.n) }
+fn show(r: Result<u8, Error>) { match r { Ok(n) => print("ok {n}"), Err(e) => print("{e.text} {e.code}") }
+  print(" live {live}\n") }
+fn main() -> Result<u8, Error> {
+  for k in 0..5 { show(work(k)) }
+  show(work(9))
+  show(args(2))
+  show(args(8))
+  show(again(3))
+  show(again(9))
+  let last = open(99)
+  low(6)? "main"
+  return Ok(0) }

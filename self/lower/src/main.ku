@@ -223,7 +223,11 @@ fn block() -> Option<*fr.St> {
                 s.b = ex(load.byte())
             }
             fr.EXPR | fr.PANIC => s.a = ex(load.byte())
-            fr.RETURN => (s as *fr.Ret).a = maybe()
+            fr.RETURN => {
+                // 1 when its value is worked out behind all that is dropped.
+                if fr.marks { s.ty = load.byte() }
+                (s as *fr.Ret).a = maybe()
+            }
             fr.IF | fr.LOOP | fr.UNTIL => {
                 // An IF looks the same.
                 let l = s as *fr.Loop

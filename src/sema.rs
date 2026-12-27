@@ -1587,15 +1587,13 @@ impl FnCx<'_> {
         self.mark_place(&e);
         Ok(e)
     }
-    /// errno = e, or 0.
-    fn number(&mut self, e: Option<TE>, line: u32) -> TS {
-        let g = self.cx.global_ids["errno"];
-        let v = match e {
+    /// The number in an Error: e, or 0.
+    fn number(&mut self, e: Option<TE>, line: u32) -> TE {
+        match e {
             Some(e) if self.res(&e.ty) == Ty::U16 => e,
             Some(e) => TE { k: TEK::Cast(Box::new(e)), ty: Ty::U16, line },
             None => TE { k: TEK::Int(0), ty: Ty::U16, line },
-        };
-        TS::Set(TE { k: TEK::Global(g), ty: Ty::U16, line }, v)
+        }
     }
     /// `e?`: the value of Some or Ok; None and Err go back to the caller at once. With a text
     /// they become an Error with it, and so do numbers without one where an Error is wanted.
@@ -1636,6 +1634,7 @@ impl FnCx<'_> {
         // What happens when it is not there, and the value that goes back.
         let mut first = vec![];
         let mut what = vec![];
+        let mut code = self.number(None, line);
         if !opt {
             let ty = self.res(&targs[1]);
             let plain = same && text.is_none();
@@ -1643,21 +1642,23 @@ impl FnCx<'_> {
             if !plain && !same && text.is_none() && !number {
                 return err(line, format!("a {} does not become an Error by itself; write a text behind the ?", self.cx.show(&ty)));
             }
-            if plain || !same && number {
+            if plain || same || number {
                 let w = self.declare(".t", targs[1].clone(), true, line);
                 arms.push((vec![bad as i64], vec![(w, 0)], vec![]));
                 let t = te(TEK::Local(w), targs[1].clone());
-                if plain { what.push(t) } else { first.push(self.number(Some(t), line)) }
-            } else if !same {
-                first.push(self.number(None, line))
+                if plain {
+                    what.push(t)
+                } else if same {
+                    code = te(TEK::Field(Box::new(t), 1), Ty::U16)
+                } else {
+                    code = self.number(Some(t), line)
+                }
             }
-        } else if fails {
-            first.push(self.number(None, line))
         }
         if fails && what.is_empty() {
             let t = self.expr(&Expr { k: EK::Str(text.cloned().unwrap_or_else(|| b"error".to_vec())), line })?;
             let t = self.fit(t, &Ty::Slice(Rc::new(Ty::U8), false))?;
-            what.push(te(TEK::Make(None, vec![t]), error.unwrap()))
+            what.push(te(TEK::Make(None, vec![t, code]), error.unwrap()))
         }
         let n = if what.is_empty() { bad } else { self.cx.variant(result.unwrap(), "Err", line)? };
         first.push(TS::Return(Some(te(TEK::Make(Some(n), what), ret))));
@@ -2923,17 +2924,16 @@ impl FnCx<'_> {
         self.cx.inside(id, line, "make one")?;
         let targs: Vec<Ty> = (0..self.cx.structs[id].params.len()).map(|_| self.fresh(Slot::Any)).collect();
         let f: Vec<Ty> = self.cx.structs[id].fields.iter().map(|f| f.1.clone()).collect();
-        if f.len() != args.len() {
+        // An Error may have a number behind its text.
+        let short = Some(id) == self.cx.error() && args.len() == 1;
+        if f.len() != args.len() + short as usize {
             return err(line, format!("{} has {} fields, not {}", self.cx.structs[id].name, f.len(), args.len()));
         }
-        let v = self.values(args, &f, &targs)?;
-        let made = TE { k: TEK::Make(None, v), ty: Ty::Struct(id, Rc::new(targs)), line };
-        if Some(id) == self.cx.error() {
-            // A new one has no number.
-            let ty = made.ty.clone();
-            return Ok(TE { k: TEK::Do(vec![self.number(None, line)], Box::new(made)), ty, line });
+        let mut v = self.values(args, &f, &targs)?;
+        if short {
+            v.push(self.number(None, line))
         }
-        Ok(made)
+        Ok(TE { k: TEK::Make(None, v), ty: Ty::Struct(id, Rc::new(targs)), line })
     }
     fn values(&mut self, args: &[Expr], f: &[Ty], targs: &[Ty]) -> Res<Vec<TE>> {
         let mut v = Vec::new();

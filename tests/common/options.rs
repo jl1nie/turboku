@@ -29,6 +29,9 @@ pub const WRONG: &[(&str, &str, &str)] = &[
     ("g = res(1)?\n return Some(1)", "Option<u8>", "? returns Err(u8)"),
     ("g = g?\n return Some(1)", "Option<u8>", "enum"),
     ("g = txt()?\n return Ok(1)", "Result<u8, Error>", "does not become an Error"),
+    ("return Err(Error(\"a\", \"b\"))", "Result<u8, Error>", ""),
+    ("return Err(Error(\"a\", 1, 2))", "Result<u8, Error>", ""),
+    ("return Err(Error())", "Result<u8, Error>", ""),
     ("g = opt(1)?\n return Ok(1)", "Result<u8, Error>", "None says nothing"),
     ("g = opt(1)? \"no\"\n return Some(1)", "Option<u8>", "a text behind ?"),
     ("g = res(1)? \"no\"\n return Ok(1)", "Result<u8, u8>", "a text behind ?"),
@@ -185,7 +188,7 @@ pub fn failing(seed: u64) -> (String, String) {
         match f.kind {
             Kind::Opt => s += "            Some(v) => print(\"{v} \")\n            None => print(\"none \")\n",
             Kind::Num => s += "            Ok(v) => print(\"{v} \")\n            Err(e) => print(\"e{e} \")\n",
-            Kind::Err => s += "            Ok(v) => print(\"{v} \")\n            Err(e) => print(\"{e.text}/{errno} \")\n",
+            Kind::Err => s += "            Ok(v) => print(\"{v} \")\n            Err(e) => print(\"{e.text}/{e.code} \")\n",
         }
         s += "        }\n    }\n    con.putc('\\n')\n";
         for x in 0..12 {

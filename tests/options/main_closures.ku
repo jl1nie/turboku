@@ -1,0 +1,19 @@
+// A closure in a main that may fail gives back what it says itself.
+use con
+fn each(s: []u8, f: &fn(u8) -> bool) -> u8 { var n: u8 = 0
+ for c in s { if f(c) { n += 1 } }
+ return n }
+fn low(n: u8) -> Result<u8, u8> { if n > 5 { return Err(n) }
+ return Ok(n) }
+fn pick(n: u8, f: &fn(u8) -> Result<u8, Error>) -> u8 { match f(n) { Ok(v) => return v, Err(e) => return u8(e.code) + 100 } }
+fn main(args: []*u8) -> Result<u8, Error> {
+ let k = u8(args.len)
+ let n = each("abcabc", |c| { if c == 'a' { return false }
+   return c != 'z' || k == 9 })
+ let a = pick(3, |x| { let v = low(x)?
+   return Ok(v + 1) })
+ let b = pick(8, |x| { let v = low(x)? "in it"
+   return Ok(v + 1) })
+ print("{n} {a} {b}\n")
+ low(n + 3)? "too many"
+ return Ok(n) }

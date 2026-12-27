@@ -1,0 +1,12 @@
++1 +2 +10 -10 -2 -1 in the loop 0 live 0
++1 +2 -1 -2 given 7 live 0
++1 +2 +10 -10 +11 -11 +12 -12 -2 -1 in the loop 0 live 0
++1 +2 +10 -10 +11 -11 +12 -12 -2 -1 error 6 live 0
++1 +2 +10 -10 +11 -11 +12 -12 -2 -1 error 7 live 0
++1 -1 early 9 live 0
++4 -4 ok 6 live 0
++4 -4 between 8 live 0
++3 -3 ok 3 live 0
++9 -9 again 9 live 0
++99 -99 main (6)
+[1]

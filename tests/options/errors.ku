@@ -28,7 +28,7 @@ fn show(r: Result<u16, Error>) {
         Err(e) => {
             con.write(e.text)
             con.putc(' ')
-            con.putn(errno)
+            con.putn(e.code)
         }
     }
     con.putc('\n')

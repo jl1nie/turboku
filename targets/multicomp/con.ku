@@ -23,11 +23,11 @@ pub fn puthex(n: u16) {
     }
 }
 // What a program says when its main gives an Error back; not for programs.
-pub fn failed(text: []u8) -> u8 {
+pub fn failed(text: []u8, code: u16) -> u8 {
     write(text)
-    if errno != 0 {
+    if code != 0 {
         write(" (")
-        putn(errno)
+        putn(code)
         putc(')')
     }
     putc('\n')

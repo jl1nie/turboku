@@ -72,7 +72,7 @@ pub fn err<T>(line: u32, msg: impl Into<String>) -> Res<T> {
 }
 
 const PRELUDE: &str = "enum Option<T> { None, Some(T) }\nenum Result<T, E> { Ok(T), Err(E) }\n\
-    struct Error { text: []u8 }\nvar errno: u16\n\
+    struct Error { text: []u8, code: u16 }\n\
     struct T2<A, B> { a: A, b: B }\nstruct T3<A, B, C> { a: A, b: B, c: C }\nstruct T4<A, B, C, D> { a: A, b: B, c: C, d: D }\n";
 
 /// The struct behind (a, b).

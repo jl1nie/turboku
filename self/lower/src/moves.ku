@@ -402,10 +402,10 @@ fn list(l: *Option<*fr.St>) -> *Option<*fr.St> {
             if s.op == fr.LINE || s.op == fr.OVER { at = over(at, mark) }
             if s.op == fr.OVER && last != fr.OVER || s.op >= fr.LOOP && s.op <= fr.CONTINUE { at = point(at) }
             if s.op == fr.RETURN || s.op == fr.SET && sy.has_owner(s.a.ty) {
-                // The value of the statement comes before what is dropped.
+                // The value of the statement comes before what is dropped, but for what main says.
                 let before = at
                 at = point(at)
-                if let Some(p) = before.* { p.ty = 1 }
+                if s.op == fr.SET || s.ty == 0 { if let Some(p) = before.* { p.ty = 1 } }
             }
         }
         if s.op == fr.POINT { p = s.val }

@@ -395,6 +395,11 @@ fn gone(v: *fr.Var) {
     n(sy.size(v.ty))
 }
 fn maybe(a: Option<*fr.Node>) { if let Some(e) = a { ex(e) } else { b(0) } }
+// main says what is wrong when all else is done.
+fn tells(a: Option<*fr.Node>) -> bool {
+    let Some(e) = a else { return false }
+    return e.op == fr.CALL && sy.name((e as *fr.Call).what) == token.FAILED
+}
 fn stmt(s: *fr.St) {
     b(s.op)
     match s.op {
@@ -404,7 +409,11 @@ fn stmt(s: *fr.St) {
             ex(s.b)
         }
         fr.EXPR | fr.PANIC => ex(s.a)
-        fr.RETURN => maybe((s as *fr.Ret).a)
+        fr.RETURN => {
+            let r = (s as *fr.Ret).a
+            if sy.owns { b(u8(fr.fails && tells(r))) }
+            maybe(r)
+        }
         fr.IF | fr.LOOP | fr.UNTIL => {
             // An IF looks the same.
             let l = s as *fr.Loop
