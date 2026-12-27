@@ -1,5 +1,9 @@
 // Writes the file between the stages, from trees.
 unsafe
+use tree_arms
+use tree_items
+use tree_sts
+use tree_vars
 use os
 use disk
 use str
@@ -122,25 +126,19 @@ fn call(e: *tree.Ex) {
 }
 fn count(l: Option<*tree.Item>) -> u16 {
     var n: u16 = 0
-    var rest = l
-    while let Some(i) = rest {
+    for i in tree_items.of(l) {
         n += 1
-        rest = i.next
     }
     return n
 }
 fn items(l: Option<*tree.Item>) {
-    var rest = l
-    while let Some(i) = rest {
+    for i in tree_items.of(l) {
         ex(i.a)
-        rest = i.next
     }
 }
 pub fn block(l: Option<*tree.St>) {
-    var rest = l
-    while let Some(s) = rest {
+    for s in tree_sts.of(l) {
         stmt(s)
-        rest = s.next
     }
     byte(0)
 }
@@ -174,22 +172,16 @@ fn stmt(s: *tree.St) {
             ex(s.a)
             let q = s as *tree.Switch
             var n: u16 = 0
-            var rest = q.arms
-            while let Some(a) = rest {
+            for a in tree_arms.of(q.arms) {
                 n += 1
-                rest = a.next
             }
             num(n)
-            rest = q.arms
-            while let Some(a) = rest {
+            for a in tree_arms.of(q.arms) {
                 num(count(a.keys))
-                var key = a.keys
-                while let Some(k) = key {
+                for k in tree_items.of(a.keys) {
                     word(k.a.val)
-                    key = k.next
                 }
                 block(a.body)
-                rest = a.next
             }
             block(q.other)
         }
@@ -240,17 +232,14 @@ fn loop_(s: *tree.Loop) {
 pub fn function(ret: u8, vars: Option<*tree.Var>, params: Option<*tree.Item>, body: Option<*tree.St>) {
     byte(ret)
     var n: u16 = 0
-    var rest = vars
-    while let Some(v) = rest {
+    for v in tree_vars.of(vars) {
         if v.reg == 0 {
             v.off = n
             n += 1
         }
-        rest = v.next
     }
     num(n)
-    rest = vars
-    while let Some(v) = rest {
+    for v in tree_vars.of(vars) {
         if v.reg == 0 {
             byte(v.w | v.flags & 0x7c)
             if v.flags & tree.BLOCK != 0 { word(v.size) }
@@ -259,13 +248,10 @@ pub fn function(ret: u8, vars: Option<*tree.Var>, params: Option<*tree.Item>, bo
                 word(v.hi)
             }
         }
-        rest = v.next
     }
     num(count(params))
-    var more = params
-    while let Some(p) = more {
+    for p in tree_items.of(params) {
         local(p.a)
-        more = p.next
     }
     block(body)
 }

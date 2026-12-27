@@ -420,7 +420,7 @@ impl In<'_> {
                     let count = (m & 4 != 0).then(|| (self.n(), self.w()));
                     let top = (m & 1 != 0).then(|| self.ex());
                     let (body, step) = (self.block(), self.block());
-                    S::Loop(Loop { top, body, step, bot: (m & 2 != 0).then(|| self.ex()), trips, count })
+                    S::Loop(Loop { top, body, step, bot: (m & 2 != 0).then(|| self.ex()), trips, guess: 0.0, count })
                 }
                 6 => {
                     let full = self.b() != 0;

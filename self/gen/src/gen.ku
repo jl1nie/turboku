@@ -5,6 +5,9 @@
 // goes in B or D, the first pointer in X (without one, the second word), and the others on
 // the stack, the first one lowest. Calls inside of an expression happen before the rest.
 unsafe
+use tree_items
+use tree_sts
+use tree_vars
 use mem
 use say
 use tree
@@ -25,6 +28,12 @@ const S: u8 = 3
 const EXT: u8 = 4
 const FIXED: u8 = 9             // no register for this variable
 var held: Option<*tree.Var>     // X has the value of this variable
+// What was just written is still in D or B, as long as the code is no longer than `there`.
+var written = say.NOWHERE as *tree.Ex
+var there: u16
+// The same for a short `leas`, and how far it goes.
+var moved: u16
+var moved_by: u16
 var flags: bool                 // Z and N tell about the value
 var dead: bool                  // nothing comes here
 var saved: u8                   // registers to give back
@@ -83,10 +92,21 @@ fn lea(r: u8, from_: u8, n: u16) {
 }
 fn stack(n: u16) {
     // Up, or down for a number below zero.
-    if n != 0 {
-        b(0x32)
-        from(S, n, 0)
-        depth -= n
+    if n == 0 { return }
+    depth -= n
+    var k = n
+    if moved != 0 && moved == mem.n {
+        // Together with the one right before.
+        mem.n -= 2
+        k += moved_by
+    }
+    moved = 0
+    if k == 0 { return }
+    b(0x32)
+    from(S, k, 0)
+    if k + 16 < 32 {
+        moved = mem.n
+        moved_by = k
     }
 }
 fn push(size: u8) {
@@ -116,8 +136,14 @@ fn part(name: *u8, n: u8) {
     held = None
     flags = false
 }
+fn wrote(p: *tree.Ex) {
+    written = p
+    there = mem.n
+}
 fn label(l: *out.Label) {
     out.label(l)
+    there = 0
+    moved = 0
     held = None
     flags = false
     // Alive if something jumps here.
@@ -187,10 +213,8 @@ fn still(e: *tree.Ex) -> bool {
 }
 fn calls_in(l: Option<*tree.Item>) -> u8 {
     var n: u8 = 0
-    var rest = l
-    while let Some(i) = rest {
+    for i in tree_items.of(l) {
         n = min(n + calls(i.a), 2)
-        rest = i.next
     }
     return n
 }
@@ -248,10 +272,8 @@ fn lift(e: *tree.Ex) {
     if tree.binary(e.op) { lift(e.b) }
 }
 fn lift_all(l: Option<*tree.Item>) {
-    var rest = l
-    while let Some(i) = rest {
+    for i in tree_items.of(l) {
         lift(i.a)
-        rest = i.next
     }
 }
 // What was just pushed, as a variable.
@@ -315,13 +337,13 @@ fn to_x(x: *tree.Ex) {
         tree.LOCAL => {
             let v = e as *tree.Var
             let r = reg_of(e)
+            if held == Some(v) { return }
             if r != 0 { lea(X, r, 0) } else {
-                if held == Some(v) { return }
                 at(e)
                 mem_(0x8e, 0)
-                held = Some(v)
-                return
             }
+            held = Some(v)
+            return
         }
         tree.LOAD => {
             at(e)
@@ -431,10 +453,13 @@ fn val(x: *tree.Ex) {
         tree.INT => if n == 1 { byte(u8(e.val)) } else { word(e.val) }
         tree.LOCAL | tree.LOAD => {
             let r = reg_of(e)
+            let here = there != 0 && there == mem.n && same(e, written)
             if r != 0 {
-                b2(0x1f, (r + 1) << 4)
+                if !here { b2(0x1f, (r + 1) << 4) }
                 return
             }
+            flags = true
+            if here { return }
             at(e)
             if n == 1 { mem_(0xc6, 0) } else { mem_(0xcc, 0) }
             flags = true
@@ -518,7 +543,6 @@ fn val_now(e: *tree.Ex) {
 fn drop(d: u16) {
     if depth != d {
         stack(depth - d)
-        flags = false
     }
 }
 // Both values: one in its register, the other behind the instruction that `o` names, or on
@@ -863,7 +887,7 @@ fn cond(x: *tree.Ex, l: *out.Label, when: bool) {
         if r != 0 && c.op == tree.INT && c.val == 0 && op <= tree.NE {
             b(0x30)
             from(r, 0, 0)
-            held = None
+            held = Some(a as *tree.Var)
         } else if r != 0 && soft(c) {
             if r == U { with(0x1183, c) } else { with(0x108c, c) }
         } else if r != 0 && c.op == tree.ADDR {
@@ -927,10 +951,8 @@ fn call(e: *tree.Ex) {
     let many = calls_in(args)
     if many != 0 {
         var others = many == 1
-        var all = args
-        while let Some(i) = all {
+        for i in tree_items.of(args) {
             if calls(i.a) != 0 { others = others && spine(i.a) } else { others = others && still(i.a) }
-            all = i.next
         }
         if !others { lift_all(args) }
     }
@@ -943,19 +965,15 @@ fn call(e: *tree.Ex) {
     let ptr = m & 31
     var i: u16 = 0
     var n: u16 = 0
-    var all = args
-    while let Some(a) = all {
+    for a in tree_items.of(args) {
         n += 1
-        all = a.next
     }
     if m & tree.ENV != 0 { n -= 1 }
     if m & tree.VIA != 0 { n -= 1 }
-    all = args
-    while let Some(a) = all {
+    for a in tree_items.of(args) {
         i += 1
         let v = Some(a.a)
         if i > n { if i == n + 1 && m & tree.VIA != 0 { to = v } else { env = v } } else if i == ptr { x = v } else if acc == None { acc = v } else { rest = Some(tree.item(a.a, rest)) }
-        all = a.next
     }
     if let Some(f) = to && f.op != tree.HELP && f.op != tree.ADDR && f.op != tree.LOCAL && !easy(f) {
         val(f)
@@ -1072,11 +1090,13 @@ fn set(p: *tree.Ex, x: *tree.Ex) {
             // Straight into the register.
             if soft(e) {
                 if r == U { with(0xce, e) } else { with(0x108e, e) }
+                forget(p)
                 return
             }
             if e.op == tree.FRAME {
                 lea_op(r)
                 from(S, (e.a as *tree.Var).off + e.val + depth, 0)
+                forget(p)
                 return
             }
             to_x(e)
@@ -1087,6 +1107,8 @@ fn set(p: *tree.Ex, x: *tree.Ex) {
         }
         val(e)
         b2(0x1f, r + 1)
+        forget(p)
+        wrote(p)
         return
     }
     // `clr` reads before it writes, which a device would notice.
@@ -1125,6 +1147,8 @@ fn set(p: *tree.Ex, x: *tree.Ex) {
     }
     if p.w == 1 { mem_(0xc7, 0) } else { mem_(0xcd, 0) }
     forget(p)
+    // Of a[a[0]] the place itself may have changed.
+    if p.op == tree.LOCAL || p.a.op == tree.ADDR || p.a.op == tree.FRAME { wrote(p) }
 }
 // Takes the value off the stack; the place found stays the same.
 fn pull_keep(n: u8) {
@@ -1132,11 +1156,17 @@ fn pull_keep(n: u8) {
     if mode == S { off -= u16(n) }
 }
 fn stmts(l: Option<*tree.St>) {
-    var rest = l
-    while let Some(s) = rest {
+    for s in tree_sts.of(l) {
         if !dead { stmt(s) }
-        rest = s.next
     }
+}
+// Where a list goes that does nothing else.
+fn away(l: Option<*tree.St>) -> Option<*out.Label> {
+    let Some(s) = l else { return None }
+    if s.op == tree.BREAK { return Some(on_break) }
+    if s.op == tree.CONTINUE { return Some(on_continue) }
+    if s.op == tree.RET && (s as *tree.Ret).a == None && (saved != 0 || frame != 0) { return Some(leave) }
+    return None
 }
 fn stmt(s: *tree.St) {
     let d = depth
@@ -1166,6 +1196,19 @@ fn stmt(s: *tree.St) {
         }
         tree.IF => {
             let i = s as *tree.If
+            var way = away(i.then)
+            var rest = i.other
+            let on = way != None
+            if !on {
+                way = away(i.other)
+                rest = i.then
+            }
+            if let Some(l) = way {
+                cond_now(s.a, l, on)
+                flags = false
+                stmts(rest)
+                return
+            }
             if i.then == None {
                 let end = out.fresh()
                 cond_now(s.a, end, true)
@@ -1222,8 +1265,8 @@ fn stmt(s: *tree.St) {
             } else {
                 at(s.b)
                 mem_(0x8f, 0)
-                held = Some(s.b as *tree.Var)
             }
+            held = Some(s.b as *tree.Var)
         }
         tree.SWITCH => switch(s as *tree.Switch)
         tree.WIDE => wide(s as *tree.Wide)
@@ -1254,6 +1297,7 @@ fn loop_(s: *tree.Loop) {
     on_continue = old_continue
 }
 fn from_d(p: *tree.Ex) {
+    forget(p)
     let r = reg_of(p)
     if r != 0 { b2(0x1f, r + 1) } else {
         at(p)
@@ -1388,13 +1432,11 @@ fn choose(r: u8) {
     loop {
         var best: Option<*tree.Var> = None
         var most: u16 = 0
-        var rest = load.vars
-        while let Some(v) = rest {
+        for v in tree_vars.of(load.vars) {
             if v.reg == 0 && v.w == 2 && v.uses > 0 && v.flags & (tree.TAKEN | tree.BLOCK | tree.BYTES) == 0 && (any || v.uses > 2) && v.uses > most && free(v, r) {
                 best = Some(v)
                 most = v.uses
             }
-            rest = v.next
         }
         let Some(v) = best else { break }
         v.reg = r
@@ -1403,18 +1445,15 @@ fn choose(r: u8) {
     if any { saved |= 0x10 << r }
 }
 fn free(v: *tree.Var, r: u8) -> bool {
-    var rest = load.vars
-    while let Some(o) = rest {
+    for o in tree_vars.of(load.vars) {
         if o.reg == r && !apart(o, v) { return false }
-        rest = o.next
     }
     return true
 }
 // A place in the frame for each variable, the same for those that are never needed together.
 fn places() {
     frame = 0
-    var all = load.vars
-    while let Some(v) = all {
+    for v in tree_vars.of(load.vars) {
         if v.reg == 0 && v.first != 0 {
             v.off = 0
             var again = true
@@ -1431,10 +1470,11 @@ fn places() {
             }
             frame = max(frame, v.off + v.size)
         }
-        all = v.next
     }
 }
 pub fn function(sym: u16, body: Option<*tree.St>) {
+    there = 0
+    moved = 0
     ret_x = load.ret & 8 != 0
     saved = 0
     depth = 0
@@ -1478,6 +1518,7 @@ pub fn function(sym: u16, body: Option<*tree.St>) {
     if let Some(v) = x && (v.reg == Y || v.reg == U) {
         lea_op(v.reg)
         b(0x84)
+        held = x
     }
     let d_low = saved_below(acc)
     let x_low = saved_below(x)
@@ -1523,7 +1564,7 @@ pub fn function(sym: u16, body: Option<*tree.St>) {
         rest = p.next
     }
     stmts(body)
-    label(leave)
+    if leave.used { label(leave) }
     if !dead || leave.used {
         stack_up()
         if saved != 0 { b2(0x35, saved | 0x80) } else { b(0x39) }
@@ -1543,11 +1584,9 @@ fn saved_below(v: Option<*tree.Var>) -> Option<*tree.Var> {
     return None
 }
 fn choose_all() {
-    var rest = load.params
-    while let Some(p) = rest {
+    for p in tree_items.of(load.params) {
         let v = p.a as *tree.Var
         if v.reg == FIXED + 1 { v.reg = 0 }
-        rest = p.next
     }
     choose(U)
     if saved & 0x20 == 0 { choose(Y) }

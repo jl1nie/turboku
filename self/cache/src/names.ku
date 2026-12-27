@@ -28,8 +28,7 @@ pub fn start(n: u16) {
     for l in &lists { l.* = None }
     if !room(n * sizeof(Sy)) { return }
     all = mem.keep(n * sizeof(Sy)) as *Sy
-    for i in 0..n {
-        let s = &all[i]
+    for s in &all[..n] {
         s.kind = 0
         s.met = false
         s.old[0] = 0

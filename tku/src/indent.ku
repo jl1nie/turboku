@@ -87,14 +87,9 @@ pub fn of_closing(p: u16) -> Option<u16> { return opener(p, 1) }
 fn set(p: u16, n: u16) -> bool {
     let q = letter(p)
     var was = q - p
-    var i = p
-    while i != q {
-        if text.at(i) == '\t' {
-            text.delete(p, was)
-            was = 0
-            break
-        }
-        i += 1
+    if (p..q).any(|i| text.at(i) == '\t') {
+        text.delete(p, was)
+        was = 0
     }
     if was > n { text.delete(p, was - n) }
     while was < n {

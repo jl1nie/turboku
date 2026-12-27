@@ -1,5 +1,6 @@
 // The stage of ku for FUZIX that makes programs better:  ku-opt IN OUT
 unsafe
+use tree_vars
 use con
 use mem
 use next
@@ -23,7 +24,7 @@ fn main(args: []mut *u8) -> u8 {
     load.open(args[1])
     let n = load.word()
     syms.all = mem.keep(n * sizeof(syms.Sy)) as *syms.Sy
-    for i in 0..n { syms.all[i] = syms.Sy(0, 0, 0, 0, 0, 0) }
+    for i in 0..n { syms.all[i] = syms.Sy(0, 0, 0, 0, 0, 0, 0) }
     // Where everything is, and who calls whom.
     loop {
         let k = load.byte()
@@ -53,7 +54,10 @@ fn main(args: []mut *u8) -> u8 {
                 if str.eq(name, "main") { s.flags = syms.NEED }
                 say.where = name
                 let start = load.here()
-                opt.map(load.function(), opt.CALLS)
+                let b = load.function()
+                opt.lent = 0
+                opt.map(b, opt.CALLS)
+                s.lent = opt.lent
                 s.ret = load.ret
                 s.size = load.here() - start
             }
@@ -142,10 +146,8 @@ fn symbol(s: *syms.Sy, i: u16) {
             opt.map(b, opt.FINISH)
             opt.map(b, opt.NEEDED)
             opt.recount(b)
-            var rest = load.vars
-            while let Some(v) = rest {
+            for v in tree_vars.of(load.vars) {
                 v.reg = u8(v.uses == 0 && v.first == 0 && !opt.is_param(v))
-                rest = v.next
             }
             s.flags &= ~syms.ACTIVE
             save.function(load.ret, load.vars, load.params, b)

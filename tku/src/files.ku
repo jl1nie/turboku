@@ -29,9 +29,8 @@ fn before(a: []u8, b: []u8) -> bool {
     // Folders come first.
     let x = a[str.until(a, 0).len - 1] == '/'
     if x != (b[str.until(b, 0).len - 1] == '/') { return x }
-    var i: u16 = 0
-    while i < NAME && a[i] == b[i] { i += 1 }
-    return i != NAME && a[i] < b[i]
+    for (c, d) in a.zip(b) { if c != d { return c < d } }
+    return false
 }
 // The folders, .ku and .toml files of a folder (its path ends with a slash, or is empty),
 // in NAME bytes each and in order.

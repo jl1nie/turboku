@@ -612,7 +612,9 @@ pub fn clean(p: &Program, f: &mut Func) {
         let whole = f.clone();
         hit |= forward(&mut f.body, &mut f.vars, &whole);
         hit |= counted(&mut f.body, &mut f.vars, &whole);
-        hit |= thread(&mut f.body);
+        hit |= turns(f);
+        let whole = f.clone();
+        hit |= thread(&mut f.body, &whole);
         if !hit {
             break;
         }
@@ -638,6 +640,32 @@ fn consts(f: &mut Func) -> bool {
     for (v, x) in to.iter_mut().enumerate() {
         if n[v] != 1 {
             *x = None
+        }
+    }
+    // Or to another variable that is set once: then both are the same for good.
+    let plain = |v: V| !f.vars[v].addr_taken && f.vars[v].agg == 0;
+    let copies: Vec<Option<Ex>> = {
+        let mut c = vec![None; n.len()];
+        each_s(&f.body, &mut |s| {
+            if let S::Set(v, e @ Ex { k: K::Local(u), .. }) = s
+                && n[*v] == 1
+                && n[*u] == 1 + f.params.contains(u) as i32
+                && f.vars[*u].w == f.vars[*v].w
+                && plain(*v)
+                && plain(*u)
+            {
+                c[*v] = Some(e.clone())
+            }
+        });
+        c
+    };
+    for v in 0..n.len() {
+        // Not of one that goes away itself.
+        if let Some(Ex { k: K::Local(u), .. }) = &copies[v]
+            && copies[*u].is_none()
+            && to[*u].is_none()
+        {
+            to[v] = copies[v].clone()
         }
     }
     if to.iter().all(|x| x.is_none()) {
@@ -915,20 +943,40 @@ fn maybe(e: &Ex, v: V) -> bool {
     }
 }
 /// `if c { t = 1 } else { t = 0 }  match t { ... }`: each side goes on into its own arm.
-fn thread(b: &mut Vec<S>) -> bool {
+fn thread(b: &mut Vec<S>, f: &Func) -> bool {
     let mut hit = false;
     let mut i = 0;
     while i < b.len() {
         match &mut b[i] {
-            S::If(_, t, e) => hit |= thread(t) | thread(e),
-            S::Loop(l) => hit |= thread(&mut l.body),
+            S::If(_, t, e) => hit |= thread(t, f) | thread(e, f),
+            S::Loop(l) => hit |= thread(&mut l.body, f),
             S::Switch(_, a, o, _) => {
                 for (_, b) in a {
-                    hit |= thread(b)
+                    hit |= thread(b, f)
                 }
-                hit |= thread(o)
+                hit |= thread(o, f)
             }
             _ => (),
+        }
+        // A copy of what both sides have set: they set the copy.
+        if let [S::If(_, t, e), S::Set(x, Ex { k: K::Local(v), .. }), ..] = &mut b[i..]
+            && f.vars[*x].w == f.vars[*v].w
+            && !f.vars[*x].addr_taken
+            && !f.vars[*v].addr_taken
+            && !f.params.contains(x)
+            && (sets(&f.body, *v), uses(&f.body, *v), sets(&f.body, *x)) == (2, 1, 1)
+            && [&*t, &*e].iter().all(|b| b.iter().any(|s| matches!(s, S::Set(y, _) if y == v)))
+        {
+            for s in t.iter_mut().chain(e.iter_mut()) {
+                if let S::Set(y, _) = s
+                    && *y == *v
+                {
+                    *y = *x
+                }
+            }
+            b.remove(i + 1);
+            hit = true;
+            continue;
         }
         if i + 1 < b.len()
             && matches!(b[i], S::If(..) | S::Switch(..))
@@ -940,11 +988,23 @@ fn thread(b: &mut Vec<S>) -> bool {
                 _ => None,
             }).flatten();
             let mut n = Vec::new();
-            if arms(&b[i..=i], v, &before, &b[i + 1], &mut n).is_some() && n.iter().enumerate().all(|(k, a)| nodes(pick(&b[i + 1], *a)) <= 6 || !n[..k].contains(a)) {
+            if arms(&b[i..=i], v, &before, &b[i + 1], None, &mut n).is_some() && n.iter().enumerate().all(|(k, a)| nodes(pick(&b[i + 1], *a)) <= 6 || !n[..k].contains(a)) {
                 let next = b.remove(i + 1);
                 let mut one = vec![b.remove(i)];
                 let mut n = n.into_iter();
                 put_arms(&mut one, &next, &mut n);
+                // Where nobody reads it, it need not be set.
+                if uses(&one, v) + 1 == uses(&f.body, v)
+                    && !f.vars[v].addr_taken
+                    && !hidden(&f.body, v)
+                    && let Some(S::If(_, t, e)) = one.first_mut()
+                {
+                    for b in [t, e] {
+                        if uses(b, v) == 0 {
+                            drop_sets(b, &|x| x == v)
+                        }
+                    }
+                }
                 b.splice(i..i, one);
                 hit = true;
                 continue;
@@ -972,7 +1032,7 @@ fn asks(s: &S) -> Option<V> {
     v.filter(|_| !other)
 }
 /// Which way `next` goes at each end of the list, in order; None where one is not known.
-fn arms(b: &[S], v: V, before: &Option<Ex>, next: &S, out: &mut Vec<usize>) -> Option<()> {
+fn arms(b: &[S], v: V, before: &Option<Ex>, next: &S, some: Option<V>, out: &mut Vec<usize>) -> Option<()> {
     if ends(b) {
         return Some(());
     }
@@ -981,16 +1041,21 @@ fn arms(b: &[S], v: V, before: &Option<Ex>, next: &S, out: &mut Vec<usize>) -> O
     {
         let old = value_at(&b[..b.len() - 1], v, before);
         match s {
-            S::If(_, t, e) => {
-                arms(t, v, &old, next, out)?;
-                arms(e, v, &old, next, out)?
+            S::If(c, t, e) => {
+                // What was compared with 0 is not 0 on one of the sides.
+                let (x, y) = match &c.k {
+                    K::Cmp(r @ (Rel::Eq | Rel::Ne), a, z) if z.as_int() == Some(0) && let K::Local(n) = a.k => if *r == Rel::Ne { (Some(n), None) } else { (None, Some(n)) },
+                    _ => (None, None),
+                };
+                arms(t, v, &old, next, x, out)?;
+                arms(e, v, &old, next, y, out)?
             }
             S::Switch(_, a, o, all) => {
                 for (_, b) in a {
-                    arms(b, v, &old, next, out)?
+                    arms(b, v, &old, next, None, out)?
                 }
                 if !*all {
-                    arms(o, v, &old, next, out)?
+                    arms(o, v, &old, next, None, out)?
                 }
             }
             _ => unreachable!(),
@@ -1008,13 +1073,48 @@ fn arms(b: &[S], v: V, before: &Option<Ex>, next: &S, out: &mut Vec<usize>) -> O
         c.kids_mut().into_iter().for_each(|k| put(k, v, e))
     }
     put(&mut c, v, &e);
-    let k = opt::simplify(c).as_int()?;
+    let k = match (&c.k, opt::simplify(c.clone()).as_int()) {
+        (_, Some(k)) => k,
+        (K::Cmp(r @ (Rel::Eq | Rel::Ne), a, z), None) if z.as_int() == Some(0) && *a.as_ref() == e && not_0(b, v, &e, some) => (*r == Rel::Ne) as i32,
+        _ => return None,
+    };
     out.push(match next {
         S::If(..) => (k == 0) as usize,
         S::Switch(_, a, ..) => a.iter().position(|a| a.0.contains(&k)).unwrap_or(a.len()),
         _ => unreachable!(),
     });
     Some(())
+}
+/// Whether something reads it that `uses` does not see: a shift, or a loop that counts by it.
+fn hidden(b: &[S], v: V) -> bool {
+    let mut r = false;
+    each_s(b, &mut |s| match s {
+        S::Wide(_, x, y, _) => r |= *x == v || *y == v,
+        S::Loop(l) => r |= l.count.is_some_and(|c| c.0 == v),
+        _ => (),
+    });
+    r
+}
+/// Whether what the list puts into `v`, `e`, is an address or what was in `some` before it.
+fn not_0(b: &[S], v: V, e: &Ex, some: Option<V>) -> bool {
+    let (K::Local(u), Some(n)) = (&e.k, some) else { return matches!(e.k, K::Addr(..)) };
+    // Whether u has that value, and whether n still has it.
+    let (mut same, mut old) = (*u == n, true);
+    for s in b {
+        match s {
+            S::Set(x, _) if *x == v => return same && sets(b, v) == 1,
+            S::Set(x, y) if x == u => {
+                same = old && y.k == K::Local(n);
+                old &= *u != n
+            }
+            _ => {
+                let s = std::slice::from_ref(s);
+                old &= sets(s, n) == 0;
+                same &= sets(s, *u) == 0
+            }
+        }
+    }
+    false
 }
 fn value_at(b: &[S], v: V, before: &Option<Ex>) -> Option<Ex> {
     for s in b.iter().rev() {
@@ -1060,6 +1160,187 @@ fn put_arms(b: &mut Vec<S>, next: &S, n: &mut dyn Iterator<Item = usize>) {
     }
     b.extend_from_slice(pick(next, n.next().unwrap()))
 }
+/// A loop that starts with `if on { ... }` and `on = true`, where `on` is false before it: that is
+/// what is done after each turn. An iterator that goes on when it is asked again is made so.
+fn begun(b: &[S], i: usize, f: &Func) -> Option<Loop> {
+    let S::Loop(l) = &b[i] else { return None };
+    let (None, None, [S::If(c, then, other), S::Set(v, on), ..]) = (&l.top, &l.bot, &l.body[..]) else { return None };
+    let asks = match &c.k {
+        K::Cmp(Rel::Ne, x, n) if n.as_int() == Some(0) => &x.k,
+        k => k,
+    };
+    let plain = !f.vars[*v].addr_taken && f.vars[*v].agg == 0 && !f.params.contains(v);
+    if *asks != K::Local(*v) || !other.is_empty() || on.as_int().is_none_or(|n| n == 0) || !plain || sets(&f.body, *v) != 2 || uses(&f.body, *v) != 1 || breaks(then) || goes_on(then) {
+        return None;
+    }
+    let first = b[..i].iter().rev().find_map(|s| match s {
+        S::Set(x, e) if x == v => Some(e.as_int()),
+        S::Loop(_) | S::If(..) | S::Switch(..) if sets(std::slice::from_ref(s), *v) != 0 => Some(None),
+        _ => None,
+    })?;
+    if first != Some(0) {
+        return None;
+    }
+    let mut l = l.clone();
+    l.step.extend(then.iter().cloned());
+    l.body.drain(..2);
+    Some(l)
+}
+/// A continue of this loop itself, not of one inside.
+fn goes_on(b: &[S]) -> bool {
+    b.iter().any(|s| match s {
+        S::Continue => true,
+        S::If(_, t, e) => goes_on(t) || goes_on(e),
+        S::Switch(_, a, o, _) => a.iter().any(|a| goes_on(&a.1)) || goes_on(o),
+        _ => false,
+    })
+}
+/// A turn that ends early when v is 0 need not ask again behind it.
+fn asked(l: &mut Loop, f: &Func) -> bool {
+    let zero = |e: &Ex, r: Rel| match &e.k {
+        K::Cmp(q, x, n) if *q == r && n.as_int() == Some(0) => if let K::Local(v) = x.k { Some(v) } else { None },
+        _ => None,
+    };
+    let (Some(S::If(c, a, b)), Some(S::If(d, then, other))) = (l.body.first(), l.step.first()) else { return false };
+    let (v, b) = match (zero(c, Rel::Eq), zero(c, Rel::Ne)) {
+        (Some(v), _) => (v, a),
+        (_, Some(v)) => (v, b),
+        _ => return false,
+    };
+    if zero(d, Rel::Ne) != Some(v) || !matches!(b[..], [S::Break, ..]) || !other.is_empty() || f.vars[v].addr_taken || sets(&l.body, v) != 0 {
+        return false;
+    }
+    let then = then.clone();
+    l.step.splice(..1, then);
+    true
+}
+/// v is read nowhere in b where u has changed since. `kept`: it has not, so far; `left`: how
+/// often v is read behind this.
+fn stays(b: &[S], v: V, u: V, kept: &mut bool, left: &mut usize) -> bool {
+    for s in b {
+        if *left == 0 {
+            return true;
+        }
+        let one = std::slice::from_ref(s);
+        let changes = sets(one, u) != 0;
+        let lists: Vec<&[S]> = match s {
+            S::If(_, t, e) if changes && *kept => vec![t, e],
+            S::Switch(_, a, o, _) if changes && *kept => a.iter().map(|a| &a.1[..]).chain([&o[..]]).collect(),
+            _ => vec![],
+        };
+        if lists.is_empty() {
+            let n = uses(one, v);
+            if n != 0 && (!*kept || changes && matches!(s, S::Loop(_))) {
+                return false;
+            }
+            *left -= n;
+            *kept &= !changes;
+            continue;
+        }
+        // What it asks comes first, then one of the lists.
+        *left -= uses(one, v) - lists.iter().map(|b| uses(b, v)).sum::<usize>();
+        let mut all = true;
+        for b in lists {
+            *kept = true;
+            if !stays(b, v, u, kept, left) {
+                return false;
+            }
+            all &= *kept
+        }
+        *kept = all
+    }
+    true
+}
+/// The first `v = u` where v is only another name.
+fn name(b: &mut Vec<S>, f: &Func) -> Option<(V, V)> {
+    for i in 0..b.len() {
+        if let S::Set(v, Ex { k: K::Local(u), w }) = &b[i] {
+            let (v, u) = (*v, *u);
+            let plain = |v: V| !f.vars[v].addr_taken && f.vars[v].agg == 0 && f.vars[v].w == *w;
+            let mut left = uses(&f.body, v);
+            if v != u && plain(v) && plain(u) && !f.params.contains(&v) && sets(&f.body, v) == 1 && f.vars[v].range.is_none() && stays(&b[i + 1..], v, u, &mut true, &mut left) && left == 0 {
+                b.remove(i);
+                return Some((v, u));
+            }
+        }
+        let r = match &mut b[i] {
+            S::If(_, t, e) => name(t, f).or_else(|| name(e, f)),
+            S::Loop(l) => name(&mut l.body, f).or_else(|| name(&mut l.step, f)),
+            S::Switch(_, a, o, _) => a.iter_mut().find_map(|a| name(&mut a.1, f)).or_else(|| name(o, f)),
+            _ => None,
+        };
+        if r.is_some() {
+            return r;
+        }
+    }
+    None
+}
+/// `t = a`, `if t { ...; t = b }`, `if t { ... }`, where t is needed for nothing else: what
+/// `a && let ...` becomes. One inside the other they need no t.
+fn nested(b: &mut Vec<S>, i: usize, f: &Func) -> bool {
+    let S::Set(t, a) = &b[i] else { return false };
+    let t = *t;
+    let on = |c: &Ex| match &c.k {
+        K::Cmp(Rel::Ne, x, n) => x.k == K::Local(t) && n.as_int() == Some(0),
+        k => *k == K::Local(t),
+    };
+    let n = b[i + 1..].iter().take_while(|s| matches!(s, S::If(c, _, o) if on(c) && o.is_empty())).count();
+    if n < 2 || f.vars[t].addr_taken || f.params.contains(&t) || uses(&f.body, t) != n || sets(&f.body, t) != n {
+        return false;
+    }
+    let mut asks = vec![a.clone()];
+    let mut then = Vec::new();
+    for (k, s) in b[i + 1..=i + n].iter().enumerate() {
+        let S::If(_, l, _) = s else { return false };
+        let mut l = l.clone();
+        if k + 1 < n {
+            let Some(S::Set(v, e)) = l.pop() else { return false };
+            if v != t {
+                return false;
+            }
+            asks.push(e)
+        }
+        then.push(l)
+    }
+    let mut inner = Vec::new();
+    while let (Some(c), Some(mut l)) = (asks.pop(), then.pop()) {
+        l.append(&mut inner);
+        inner.push(S::If(c, l, vec![]))
+    }
+    b.splice(i..=i + n, inner);
+    true
+}
+fn turns(f: &mut Func) -> bool {
+    fn go(b: &mut Vec<S>, f: &Func) -> bool {
+        let mut hit = false;
+        let mut i = 0;
+        while i < b.len() {
+            hit |= nested(b, i, f);
+            if let Some(l) = begun(b, i, f) {
+                b[i] = S::Loop(l);
+                hit = true
+            }
+            match &mut b[i] {
+                S::If(_, t, e) => hit |= go(t, f) | go(e, f),
+                S::Loop(l) => hit |= asked(l, f) | go(&mut l.body, f) | go(&mut l.step, f),
+                S::Switch(_, a, o, _) => hit |= a.iter_mut().fold(false, |h, a| go(&mut a.1, f) | h) | go(o, f),
+                _ => (),
+            }
+            i += 1
+        }
+        hit
+    }
+    let whole = f.clone();
+    let mut hit = go(&mut f.body, &whole);
+    loop {
+        let whole = f.clone();
+        let Some((v, u)) = name(&mut f.body, &whole) else { return hit };
+        let mut map: Vec<To> = (0..f.vars.len()).map(To::Var).collect();
+        map[v] = To::Var(u);
+        each_ex_mut(&mut f.body, &mut |e| move_ex(e, &map));
+        hit = true
+    }
+}
 /// Loops whose ends became constants.
 fn counted(b: &mut Vec<S>, vars: &mut [Var], all: &Func) -> bool {
     let mut hit = false;
@@ -1078,7 +1359,14 @@ fn counted(b: &mut Vec<S>, vars: &mut [Var], all: &Func) -> bool {
             }
             S::Loop(l) => {
                 hit |= counted(&mut l.body, vars, all);
-                hit |= counted(&mut l.step, vars, all)
+                hit |= counted(&mut l.step, vars, all);
+                // In the loop that counts by it, the ends of a variable are known.
+                if let Some((v, _)) = l.count
+                    && let Some((lo, hi)) = vars[v].range
+                    && lo >= 0
+                {
+                    each_ex_mut(&mut l.body, &mut |e| hit |= below(e, v, hi))
+                }
             }
             _ => (),
         }
@@ -1107,6 +1395,9 @@ fn counted(b: &mut Vec<S>, vars: &mut [Var], all: &Func) -> bool {
                 continue;
             }
             l.bot = Some(Ex::cmp(Rel::Ne, Ex::local(w, v), Ex::int(w, z)));
+            if l.guess == 0.0 {
+                l.guess = l.trips
+            }
             l.trips = (z - a) as f32;
             l.count = Some((v, z - a));
             vars[v].range = (sets(&all.body, v) == 2 && !all.params.contains(&v)).then_some((a, z - 1))
@@ -1115,7 +1406,38 @@ fn counted(b: &mut Vec<S>, vars: &mut [Var], all: &Func) -> bool {
     }
     hit
 }
+/// i < n, or its contrary, where no i of the loop comes to n.
+fn below(e: &mut Ex, v: V, hi: i32) -> bool {
+    if let K::Cmp(r @ (Rel::LtU | Rel::GeU), a, n) = &e.k
+        && a.k == K::Local(v)
+        && n.as_int().is_some_and(|n| hi < n)
+    {
+        *e = Ex::int(1, (*r == Rel::LtU) as i32);
+        return true;
+    }
+    e.kids_mut().into_iter().fold(false, |hit, k| below(k, v, hi) | hit)
+}
 // ---- what to put where ----
+/// Goes over all loops.
+fn each_loop(b: &mut [S], f: &mut dyn FnMut(&mut Loop)) {
+    for s in b {
+        match s {
+            S::If(_, t, e) => {
+                each_loop(t, f);
+                each_loop(e, f)
+            }
+            S::Switch(_, a, o, _) => {
+                a.iter_mut().for_each(|a| each_loop(&mut a.1, f));
+                each_loop(o, f)
+            }
+            S::Loop(l) => {
+                f(l);
+                each_loop(&mut l.body, f)
+            }
+            _ => (),
+        }
+    }
+}
 /// Worth a try, and where a caller is large enough.
 const LIMIT: usize = 120;
 const FULL: usize = 1500;
@@ -1189,6 +1511,8 @@ pub fn program(p: &Program, on: &[bool], roots: &[String], o: &Options) -> Progr
         let mut h = p.funcs[g].clone();
         clean(&p, &mut h);
         let old = std::mem::replace(&mut p.funcs[g], h);
+        // From here on these numbers are the known ones.
+        let known = |b: &mut Vec<S>| each_loop(b, &mut |l| l.guess = 0.0);
         let then = codegen::measure(&p, &abis, g, &quick, &cyc);
         let env = |f: &Func| {
             let mut r = false;
@@ -1200,6 +1524,7 @@ pub fn program(p: &Program, on: &[bool], roots: &[String], o: &Options) -> Progr
         } else {
             p.funcs[g] = old
         }
+        known(&mut p.funcs[g].body);
         let mut tried = Vec::new();
         loop {
             // The first call that has not been tried.
@@ -1224,10 +1549,22 @@ pub fn program(p: &Program, on: &[bool], roots: &[String], o: &Options) -> Progr
             loop {
                 let after = refs(&p, g);
                 let gone: Vec<usize> = before.iter().copied().filter(|k| !after.contains(k) && only(&p, &on, roots, g, *k)).collect();
+                // A loop may be known to go around more often than was thought. That makes nothing
+                // slower: both sides are counted with the old number.
+                let real = p.funcs[g].clone();
+                let mut news = false;
+                each_loop(&mut p.funcs[g].body, &mut |l| {
+                    if l.guess != 0.0 {
+                        l.trips = l.guess;
+                        news = true
+                    }
+                });
                 let then = codegen::measure(&p, &abis, g, &quick, &cyc);
+                p.funcs[g] = real;
                 let saved: f32 = gone.iter().map(|k| cyc[*k].1).sum();
                 if o.inline == Inline::All || then.0 + (then.1 - saved) * o.size < now.0 + now.1 * o.size {
-                    now = then;
+                    known(&mut p.funcs[g].body);
+                    now = if news { codegen::measure(&p, &abis, g, &quick, &cyc) } else { then };
                     gone.iter().for_each(|k| on[*k] = false);
                     old = p.funcs[g].clone()
                 }

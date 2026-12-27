@@ -123,9 +123,7 @@ fn line(k: u8) -> []u8 {
         if where[at] == '\n' { left -= 1 }
         at += 1
     }
-    var end = at
-    while end < known && where[end] != '\n' { end += 1 }
-    return where[at..end]
+    return str.until(where[at..known], '\n')
 }
 // Puts the folder before the name of a file with a mistake.
 pub fn found(name: []mut u8) -> bool {

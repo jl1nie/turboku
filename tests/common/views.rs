@@ -247,6 +247,30 @@ let x = a[..3]
     ("chain changes", r#"var a: [8]u8
  var b: [8]u8
 for c in a.map(|c| c + 1) { a[0] = c }"#, "is used later"),
+    ("rev changes what it goes over", r#"var a: [8]u8
+ var b: [8]u8
+for c in a.rev() { a[1] = c }"#, "is used later"),
+    ("step_by changes what it goes over", r#"var a: [8]u8
+ var b: [8]u8
+for c in a.step_by(2) { a[1] = c }"#, "is used later"),
+    ("enumerate changes what it goes over", r#"var a: [8]u8
+ var b: [8]u8
+for (i, c) in a.enumerate() { a[1] = c }"#, "is used later"),
+    ("zip, the first changes what it goes over", r#"var a: [8]u8
+ var b: [8]u8
+for (c, d) in a.zip(b) { a[1] = c }"#, "is used later"),
+    ("zip, the second changes what it goes over", r#"var a: [8]u8
+ var b: [8]u8
+for (d, c) in b.zip(a) { a[1] = c }"#, "is used later"),
+    ("zip behind a map changes what it goes over", r#"var a: [8]u8
+ var b: [8]u8
+for (d, c) in b.map(|x| x + 1).zip(a) { a[1] = c }"#, "is used later"),
+    ("rev and enumerate changes what it goes over", r#"var a: [8]u8
+ var b: [8]u8
+for (i, c) in a.rev().enumerate() { a[1] = c }"#, "is used later"),
+    ("enumerate and another one changes", r#"var a: [8]u8
+ var b: [8]u8
+for (i, c) in a.enumerate() { b[i] = c }"#, ""),
     ("taken from an option", r#"var a: [8]u8
  var b: [8]u8
 let o: Option<[]u8> = Some(a[..2])

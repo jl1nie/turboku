@@ -3,6 +3,7 @@
 //
 // It only reads the trees. OUT is where mistakes go.
 unsafe
+use event_funs
 use con
 use mem
 use next
@@ -42,16 +43,12 @@ fn fun(trusted: bool, k: u16, name: []u8) {
 fn done() {
     let Some(m) = first else { return }
     for i in 0..3 {
-        var rest = m.next
-        while let Some(c) = rest {
+        for c in event_funs.of(m.next) {
             judge.share(c)
-            rest = c.next
         }
     }
-    var rest = first
-    while let Some(f) = rest {
+    for f in event_funs.of(first) {
         judge.function(f)
-        rest = f.next
     }
     first = None
     judge.tell()

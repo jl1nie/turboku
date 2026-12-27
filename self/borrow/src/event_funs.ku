@@ -1,0 +1,12 @@
+// The functions from l on, for a `for`. The next one is looked for when it is asked for: what a
+// turn puts behind its own comes too.
+unsafe
+use event
+
+pub struct Walk { at: Option<*event.Fun>, on: bool }
+pub fn of(l: Option<*event.Fun>) -> Walk { return Walk(l, false) }
+pub fn next(w: &mut Walk) -> Option<*event.Fun> {
+    if w.on && let Some(x) = w.at { w.at = x.next }
+    w.on = true
+    return w.at
+}

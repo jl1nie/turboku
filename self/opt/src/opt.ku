@@ -1,5 +1,9 @@
 // Going through the statements of a function, and what makes them fewer.
 unsafe
+use tree_arms
+use tree_items
+use tree_sts
+use tree_vars
 use mem
 use tree
 use load
@@ -35,18 +39,14 @@ pub fn join(v: *tree.Var) {
     to.* = Some(v)
 }
 pub fn settle() {
-    var rest = load.vars
-    while let Some(v) = rest {
+    for v in tree_vars.of(load.vars) {
         v.home = None
         v.until = None
-        rest = v.next
     }
 }
 pub fn is_param(v: *tree.Var) -> bool {
-    var rest = load.params
-    while let Some(p) = rest {
+    for p in tree_items.of(load.params) {
         if p.a as *tree.Var == v { return true }
-        rest = p.next
     }
     return false
 }
@@ -127,12 +127,12 @@ pub fn kids(e: *tree.Ex, how: u8) {
     if tree.binary(e.op) { e.b = apply(e.b, how) }
 }
 fn items(l: Option<*tree.Item>, how: u8) {
-    var rest = l
-    while let Some(i) = rest {
+    for i in tree_items.of(l) {
         i.a = apply(i.a, how)
-        rest = i.next
     }
 }
+pub var lent: u8
+fn through(p: *tree.Ex) { if p.a.op == tree.LOCAL && lent != 255 && is_param(p.a as *tree.Var) { lent += 1 } }
 fn count(e: *tree.Ex, how: u8) {
     if how == COUNT {
         if e.op == tree.LOCAL { (e as *tree.Var).uses += 1 }
@@ -140,6 +140,7 @@ fn count(e: *tree.Ex, how: u8) {
     } else {
         if e.op == tree.CALL && e.val & tree.VIA == 0 { mark((e as *tree.Call).f, how, 1) }
         if e.op == tree.ADDR { mark(e.a as u16, how, 100) }
+        if e.op == tree.LOAD { through(e) }
     }
     kids(e, how)
 }
@@ -148,8 +149,7 @@ pub fn mark(n: u16, how: u8, k: u8) {
     if how == NEEDED { s.flags |= syms.NEED } else if s.calls < 150 { s.calls += k }
 }
 pub fn map(l: Option<*tree.St>, how: u8) {
-    var rest = l
-    while let Some(s) = rest {
+    for s in tree_sts.of(l) {
         match s.op {
             tree.STORE => store(s, how)
             tree.SET => {
@@ -198,7 +198,6 @@ pub fn map(l: Option<*tree.St>, how: u8) {
             }
             _ => {}
         }
-        rest = s.next
     }
 }
 fn part(e: *Option<*tree.Ex>, how: u8) { if let Some(x) = e.* { e.* = Some(apply(x, how)) } }
@@ -212,6 +211,7 @@ fn store(s: *tree.St, how: u8) {
         s.op = tree.SET
         s.a = v as *tree.Ex
     } else {
+        if how == CALLS { through(p) }
         p.a = apply(p.a, how)
         if how == SIMPLE || how == FINISH || how == PUT { s.a = simp.simp(p) }
     }
@@ -222,11 +222,9 @@ fn other(e: *tree.Ex) -> *tree.Ex {
     return e
 }
 pub fn recount(l: Option<*tree.St>) {
-    var rest = load.vars
-    while let Some(v) = rest {
+    for v in tree_vars.of(load.vars) {
         v.uses = 0
         v.first = 0
-        rest = v.next
     }
     map(l, COUNT)
 }
@@ -237,10 +235,8 @@ pub fn uses(e: *tree.Ex, v: *tree.Var) -> u8 {
     if e.op == tree.INT || e.op <= tree.FRAME || e.op == tree.HELP { return 0 }
     var n: u8 = 0
     if e.op == tree.CALL {
-        var rest = tree.args(e)
-        while let Some(i) = rest {
+        for i in tree_items.of(tree.args(e)) {
             n = min(n + uses(i.a, v), 9)
-            rest = i.next
         }
         return n
     }
@@ -250,10 +246,8 @@ pub fn uses(e: *tree.Ex, v: *tree.Var) -> u8 {
 }
 // The list never reaches its end.
 pub fn ends(l: Option<*tree.St>) -> bool {
-    var rest = l
-    while let Some(s) = rest {
+    for s in tree_sts.of(l) {
         if ends_here(s) { return true }
-        rest = s.next
     }
     return false
 }
@@ -263,10 +257,8 @@ pub fn ends_here(s: *tree.St) -> bool {
         tree.IF => {}
         tree.LOOP => return forever(s as *tree.Loop)
         tree.SWITCH => {
-            var arms = (s as *tree.Switch).arms
-            while let Some(a) = arms {
+            for a in tree_arms.of((s as *tree.Switch).arms) {
                 if !ends(a.body) { return false }
-                arms = a.next
             }
             return s.k != 0 || ends((s as *tree.Switch).other)
         }
@@ -276,20 +268,16 @@ pub fn ends_here(s: *tree.St) -> bool {
 }
 pub fn forever(s: *tree.Loop) -> bool { return s.top == None && s.bottom == None && !breaks(s.body) }
 fn breaks(l: Option<*tree.St>) -> bool {
-    var rest = l
-    while let Some(s) = rest {
+    for s in tree_sts.of(l) {
         if s.op == tree.BREAK { return true }
         if s.op != tree.LOOP { for l in lists.of(s) { if breaks(l.*) { return true } } }
-        rest = s.next
     }
     return false
 }
 // Whether these statements write to it.
 pub fn sets(l: Option<*tree.St>, v: *tree.Var) -> bool {
-    var rest = l
-    while let Some(s) = rest {
+    for s in tree_sts.of(l) {
         if sets_here(s, v) { return true }
-        rest = s.next
     }
     return false
 }
@@ -310,6 +298,133 @@ pub fn add(l: &mut Lst, more: Option<*tree.St>) {
     while let Some(n) = e.next { e = n }
     l.last = Some(e)
 }
+// ---- an IF about what the one before it has found out ----
+fn plain(v: *tree.Var) -> bool { return v.flags & (tree.TAKEN | tree.BLOCK) == 0 }
+// The value that a list leaves in `v`, if it is plain to see.
+fn given(l: Option<*tree.St>, v: *tree.Var) -> Option<*tree.Ex> {
+    var r: Option<*tree.Ex> = None
+    for s in tree_sts.of(l) {
+        if s.op == tree.SET && s.a as *tree.Var == v { r = Some(s.b) } else {
+            if sets_here(s, v) { return None }
+            if let Some(e) = r && e.op == tree.LOCAL && sets_here(s, e as *tree.Var) { r = None }
+        }
+    }
+    return r
+}
+// Whether the list leaves in `e` what was in `of` before it.
+fn is_it(l: Option<*tree.St>, e: *tree.Ex, of: Option<*tree.Ex>) -> bool {
+    let Some(o) = of else { return false }
+    for s in tree_sts.of(l) {
+        if s.op == tree.SET && s.a == e { return s.b == o && (e as *tree.Var).first == 1 }
+        if sets_here(s, o as *tree.Var) { return false }
+    }
+    return e == o
+}
+// Whether `c`, about v, holds behind the list: 0, 1, or 2 when nobody knows. `some` is not 0.
+fn holds(c: *tree.Ex, v: *tree.Var, l: Option<*tree.St>, some: Option<*tree.Ex>) -> u8 {
+    if let Some(e) = given(l, v) {
+        if c.op == tree.LOCAL {
+            if e.op == tree.INT { return u8(e.val != 0) }
+            return 2
+        }
+        if e.op == tree.INT { return u8(simp.cmp(c.op, simp.int(v.w, e.val), simp.int(v.w, c.b.val)).val) }
+        if c.op <= tree.NE && c.b.val == 0 && (e.op == tree.ADDR || e.op == tree.FRAME || e.op == tree.LOCAL && is_it(l, e, some)) { return c.op & 1 }
+    }
+    return 2
+}
+fn behind(l: *Option<*tree.St>, more: Option<*tree.St>) {
+    var to = l
+    while let Some(s) = to.* { to = &s.next }
+    to.* = more
+}
+fn renamed(l: Option<*tree.St>, v: *tree.Ex, to: *tree.Ex) {
+    for s in tree_sts.of(l) {
+        if s.op == tree.SET && s.a == v {
+            s.a = to
+            // Nobody reads it there.
+            if to == v {
+                s.op = tree.EXPR
+                s.a = s.b
+            }
+        }
+    }
+}
+// `if a { ... v = b } else { v = 0 }` and `if v { ... }`: b is asked where it is worked out.
+// n: how often v is read.
+fn within(l: Option<*tree.St>, s: *tree.St, v: *tree.Var, n: u16) -> bool {
+    let Some(first) = l else { return false }
+    var last = first
+    while let Some(n) = last.next { last = n }
+    if last.op != tree.SET || last.a as *tree.Var != v || v.uses != n || v.first != 2 || (s as *tree.If).other != None { return false }
+    s.a = move(s.a, v, last.b)
+    last.op = tree.EXPR
+    last.a = tree.int(1, 0)
+    last.next = Some(s)
+    return true
+}
+fn joined(p: *tree.If, s: *tree.St) -> bool {
+    if s.op == tree.SET {
+        // A copy of what both have set: they set the copy.
+        let v = s.b as *tree.Var
+        let x = s.a as *tree.Var
+        if s.b.op != tree.LOCAL || v.first != 2 || v.uses != 1 || x.first != 1 || v.w != x.w || !plain(v) || !plain(x) || is_param(x) || given(p.then, v) == None || given(p.other, v) == None { return false }
+        renamed(p.then, s.b, s.a)
+        renamed(p.other, s.b, s.a)
+        x.first = 2
+        return true
+    }
+    let c = s.a
+    if s.op != tree.IF { return false }
+    // A comparison with a number, or a bool as it is.
+    var x = c
+    if c.op >= tree.EQ && c.op <= tree.GTS && c.b.op == tree.INT { x = c.a }
+    if x.op != tree.LOCAL { return false }
+    let v = x as *tree.Var
+    if !plain(v) { return false }
+    var yes: Option<*tree.Ex> = None
+    var no: Option<*tree.Ex> = None
+    let d = p.a
+    if d.op <= tree.NE && d.op >= tree.EQ && d.a.op == tree.LOCAL && d.b.op == tree.INT && d.b.val == 0 {
+        if d.op == tree.NE { yes = Some(d.a) } else { no = Some(d.a) }
+    }
+    let y = holds(c, v, p.then, yes)
+    var n = holds(c, v, p.other, no)
+    var many: u16 = 1
+    if c == x && d == c && n == 2 && p.other == None {
+        // It was asked for the same just before.
+        n = 0
+        many = 2
+    }
+    if y == 2 && n == 0 { return within(p.then, s, v, many) }
+    if n == 2 && y == 0 { return within(p.other, s, v, 1) }
+    if y == 2 || n == 2 || y == n { return false }
+    let i = s as *tree.If
+    var a = i.then
+    var b = i.other
+    if y == 0 {
+        a = i.other
+        b = i.then
+    }
+    let all = v.uses
+    v.uses = 0
+    map(a, COUNT)
+    let first = v.uses
+    v.uses = 0
+    map(b, COUNT)
+    if all == v.uses + 1 { renamed(p.then, x, x) } else if all == first + 1 { renamed(p.other, x, x) }
+    v.uses = all
+    behind(&p.then, a)
+    behind(&p.other, b)
+    return true
+}
+// The answer of i < n, or its contrary, where no i of the loop comes to n.
+fn below(c: *tree.Ex) -> Option<*tree.Ex> {
+    if c.op & 254 != tree.LTU || c.a.op != tree.LOCAL || c.b.op != tree.INT { return None }
+    let v = c.a as *tree.Var
+    if v.reg == 0 || v.lo > v.hi || v.hi >= c.b.val { return None }
+    hit = true
+    return Some(tree.int(1, u16(c.op & 1 == 0)))
+}
 // Conditions that are known, and statements that do nothing.
 fn fold(b: Option<*tree.St>) -> Option<*tree.St> {
     var l = Lst(None, None)
@@ -318,7 +433,12 @@ fn fold(b: Option<*tree.St>) -> Option<*tree.St> {
         rest = s.next
         s.next = None
         var keep = true
-        for l in lists.of(s) { l.* = fold(l.*) }
+        // In the loop that counts by it, the ends of a variable are known.
+        if s.op == tree.LOOP && let Some(v) = (s as *tree.Loop).count && v.flags & tree.RANGE != 0 {
+            v.reg = 1
+            for l in lists.of(s) { l.* = fold(l.*) }
+            v.reg = 0
+        } else { for l in lists.of(s) { l.* = fold(l.*) } }
         match s.op {
             tree.SET => if (s.a as *tree.Var).uses == 0 {
                 // Never read.
@@ -330,6 +450,7 @@ fn fold(b: Option<*tree.St>) -> Option<*tree.St> {
             tree.EXPR => keep = !look.idle(s.a)
             tree.IF => {
                 let i = s as *tree.If
+                if let Some(c) = below(s.a) { s.a = c }
                 if s.a.op == tree.INT {
                     keep = false
                     if s.a.val != 0 { add(&l, i.then) } else { add(&l, i.other) }
@@ -357,6 +478,10 @@ fn fold(b: Option<*tree.St>) -> Option<*tree.St> {
             }
             _ => {}
         }
+        if let Some(p) = l.last && p.op == tree.IF && joined(p as *tree.If, s) {
+            hit = true
+            keep = false
+        }
         if keep { add(&l, Some(s)) }
         // What follows is never reached.
         if let Some(e) = l.last && ends_here(e) { break }
@@ -366,33 +491,171 @@ fn fold(b: Option<*tree.St>) -> Option<*tree.St> {
 pub fn chosen(s: *tree.Switch, v: u16) -> Option<*tree.St> {
     var arms = s.arms
     while let Some(a) = arms {
-        var keys = a.keys
-        while let Some(k) = keys {
+        for k in tree_items.of(a.keys) {
             if k.a.val == v { return a.body }
-            keys = k.next
         }
         arms = a.next
         if s.k != 0 && arms == None { return a.body }
     }
     return s.other
 }
-// Variables that are set once, to a number or an address.
-fn constants(l: Option<*tree.St>) -> bool {
-    var any = false
+// ---- two names for one value ----
+// How often a statement reads `v` and writes to it, all in it.
+var reads: u16
+var writes: u16
+fn touch(s: *tree.St, v: *tree.Var) {
+    match s.op {
+        tree.SET => {
+            if s.a as *tree.Var == v { writes += 1 }
+            reads += u16(uses(s.b, v))
+            return
+        }
+        tree.EXPR | tree.IF | tree.SWITCH => reads += u16(uses(s.a, v))
+        tree.LOOP => {
+            let p = s as *tree.Loop
+            if let Some(c) = p.top { reads += u16(uses(c, v)) }
+            if let Some(c) = p.bottom { reads += u16(uses(c, v)) }
+            if p.count == Some(v) { writes += 1 }
+        }
+        _ => {
+            var i: u8 = 0
+            while let Some(e) = direct(s, i) {
+                reads += u16(uses(e.*, v))
+                i += 1
+            }
+            if sets_here(s, v) { writes += 1 }
+            return
+        }
+    }
+    if s.op == tree.EXPR { return }
+    for l in lists.of(s) {
+        for t in tree_sts.of(l.*) {
+            touch(t, v)
+        }
+    }
+}
+// Whether it may end the turn of a loop around it.
+fn leaves(s: *tree.St) -> bool {
+    if s.op == tree.BREAK || s.op == tree.CONTINUE { return true }
+    if s.op == tree.LOOP { return false }
+    for l in lists.of(s) {
+        for t in tree_sts.of(l.*) {
+            if leaves(t) { return true }
+        }
+    }
+    return false
+}
+// Whether v is read where u has changed since; `kept`: it has not, so far. `left`: how often it
+// is read behind this.
+var kept: bool
+var left: u16
+fn late(l: Option<*tree.St>, v: *tree.Var, u: *tree.Var) -> bool {
     var rest = l
-    while let Some(s) = rest {
+    while let Some(s) = rest && left != 0 {
+        writes = 0
+        touch(s, u)
+        let changes = writes != 0
+        if changes && kept && (s.op == tree.IF || s.op == tree.SWITCH) {
+            // What it asks comes first, then one of the lists.
+            if let Some(e) = direct(s, 0) { left -= u16(uses(e.*, v)) }
+            var all = true
+            for b in lists.of(s) {
+                kept = true
+                if late(b.*, v, u) { return true }
+                all = all && kept
+            }
+            kept = all
+        } else {
+            reads = 0
+            touch(s, v)
+            if reads != 0 && (!kept || changes && s.op == tree.LOOP) { return true }
+            left -= reads
+            if changes { kept = false }
+        }
+        rest = s.next
+    }
+    return false
+}
+// What is done behind the end of a list: `rest`, and then what `up` says. None in the lists of a
+// loop, which go on from their start.
+struct After { rest: Option<*tree.St>, up: Option<*After>, inside: bool }
+// v = u stands before the list. Whether u can be v: it keeps its value as long as v is needed,
+// or v changes and nobody needs u any more.
+fn merges(l: Option<*tree.St>, v: *tree.Var, u: *tree.Var, end: *After) -> bool {
+    if v.first == 1 {
+        kept = true
+        left = v.uses
+        return !late(l, v, u) && left == 0
+    }
+    let last = u.uses == 1 && !end.inside
+    if (u.flags | v.flags) & tree.RANGE != 0 || !last && u.first == 0 { return false }
+    var r: u16 = 0
+    var w: u16 = 1
+    var stays = true
+    var rest = l
+    while r != v.uses || w != v.first {
+        let Some(s) = rest else { return false }
+        reads = 0
+        writes = 0
+        touch(s, v)
+        r += reads
+        w += writes
+        reads = 0
+        writes = 0
+        touch(s, u)
+        if reads | writes != 0 { return false }
+        stays = stays && !leaves(s)
+        rest = s.next
+    }
+    if last { return true }
+    var then = Some(end)
+    while stays {
+        while let Some(s) = rest && stays {
+            reads = 0
+            writes = 0
+            touch(s, u)
+            if reads != 0 { return false }
+            if writes != 0 { return s.op == tree.SET }
+            stays = !leaves(s)
+            rest = s.next
+        }
+        let Some(a) = then else { return stays && !end.inside }
+        if a.inside && a.up == None && a.rest == None { return false }
+        rest = a.rest
+        then = a.up
+    }
+    return false
+}
+// Something else than another name: worth one more round.
+var more: bool
+// Variables that are set once, to a number or an address, and those that are only another name.
+fn constants(l: Option<*tree.St>, end: *After) -> bool {
+    var any = false
+    for s in tree_sts.of(l) {
         if s.op == tree.SET {
             let v = s.a as *tree.Var
             let e = s.b
-            if v.first == 1 && (e.op == tree.INT || e.op == tree.ADDR || e.op == tree.FRAME) && e.w == v.w && !is_param(v) {
+            let u = e as *tree.Var
+            let one = e.op == tree.LOCAL && u.first == u16(!is_param(u)) && plain(u) && plain(v) && u.home == None
+            if one && v.first == 1 { u.first = 9 }
+            if v.first == 1 && (one || e.op == tree.INT || e.op == tree.ADDR || e.op == tree.FRAME) && e.w == v.w && !is_param(v) {
+                more = true
+                stands(v, e)
+                s.op = tree.EXPR
+                s.a = e
+                any = true
+            } else if e.op == tree.LOCAL && e.w == v.w && u.home == None && v.home == None && u != v && u.first != 9 && v.first != 9 && plain(u) && plain(v) && !is_param(v) && merges(s.next, v, u, end) {
+                u.first = 9
+                u.flags |= v.flags & tree.PTR
                 stands(v, e)
                 s.op = tree.EXPR
                 s.a = e
                 any = true
             }
         }
-        for l in lists.of(s) { any = constants(l.*) || any }
-        rest = s.next
+        var a = After(s.next, Some(end), end.inside)
+        if s.op == tree.LOOP { a = After(None, None, true) }
+        for l in lists.of(s) { any = constants(l.*, &a) || any }
     }
     return any
 }
@@ -533,10 +796,8 @@ fn count_calls(e: *tree.Ex) -> u8 {
     var n: u8 = 0
     if e.op == tree.CALL {
         n = 1
-        var rest = tree.args(e)
-        while let Some(i) = rest {
+        for i in tree_items.of(tree.args(e)) {
             n += count_calls(i.a)
-            rest = i.next
         }
         return min(n, 9)
     }
@@ -554,10 +815,8 @@ fn in_values(e: *tree.Ex, v: *tree.Var) -> bool {
 fn maybe(e: *tree.Ex, v: *tree.Var) -> bool {
     if e.op == tree.INT || e.op <= tree.FRAME || e.op == tree.HELP { return false }
     if e.op == tree.CALL {
-        var rest = tree.args(e)
-        while let Some(i) = rest {
+        for i in tree_items.of(tree.args(e)) {
             if maybe(i.a, v) { return true }
-            rest = i.next
         }
         return false
     }
@@ -638,10 +897,8 @@ fn move(e: *tree.Ex, v: *tree.Var, to: *tree.Ex) -> *tree.Ex {
     if e as *tree.Var == v { return to }
     if e.op == tree.INT || e.op <= tree.FRAME || e.op == tree.HELP { return e }
     if e.op == tree.CALL {
-        var rest = tree.args(e)
-        while let Some(i) = rest {
+        for i in tree_items.of(tree.args(e)) {
             i.a = move(i.a, v, to)
-            rest = i.next
         }
         return e
     }
@@ -669,12 +926,48 @@ pub fn stride(s: *tree.St, v: *tree.Var) -> u16 {
     if v.w == 1 && e.b.val > 127 { return e.b.val | 0xff00 }
     return e.b.val
 }
+// A loop that starts with `if on { ... }` and `on = true`, where `on` is false before it: that is
+// what is done after each turn. An iterator that goes on when it is asked again is made so.
+fn begun(l: Option<*tree.St>, p: *tree.Loop) {
+    let Some(i) = p.body else { return }
+    if p.top != None || p.bottom != None || i.op != tree.IF || (i as *tree.If).other != None { return }
+    let Some(s) = i.next else { return }
+    let v = s.a as *tree.Var
+    var c = i.a
+    if c.op == tree.NE && c.b.op == tree.INT && c.b.val == 0 { c = c.a }
+    if s.op != tree.SET || c != s.a || s.b.op != tree.INT || s.b.val == 0 || v.first != 2 || v.uses != 1 || !plain(v) || is_param(v) { return }
+    let Some(e) = before(l, p as *tree.St, v) else { return }
+    if e.op != tree.INT || e.val != 0 { return }
+    for t in tree_sts.of((i as *tree.If).then) {
+        if t.op > tree.EXPR && (t.op != tree.IF || leaves(t)) { return }
+    }
+    behind(&p.step, (i as *tree.If).then)
+    p.body = s.next
+    hit = true
+}
+// A turn that ends early when v is 0 need not ask again behind it.
+fn asked(p: *tree.Loop) {
+    let Some(i) = p.body else { return }
+    let Some(s) = p.step else { return }
+    let c = i.a
+    let d = s.a
+    if i.op != tree.IF || s.op != tree.IF || (s as *tree.If).other != None || c.op != tree.EQ || d.op != tree.NE || c.a != d.a || c.a.op != tree.LOCAL || c.b.op != tree.INT || c.b.val != 0 || d.b.op != tree.INT || d.b.val != 0 { return }
+    let Some(b) = (i as *tree.If).then else { return }
+    let v = c.a as *tree.Var
+    if b.op != tree.BREAK || !plain(v) || sets(p.body, v) { return }
+    let more = s.next
+    p.step = (s as *tree.If).then
+    behind(&p.step, more)
+    hit = true
+}
 fn counted(l: Option<*tree.St>) {
-    var rest = l
-    while let Some(s) = rest {
+    for s in tree_sts.of(l) {
         for l in lists.of(s) { counted(l.*) }
-        if s.op == tree.LOOP { one(l, s as *tree.Loop) }
-        rest = s.next
+        if s.op == tree.LOOP {
+            begun(l, s as *tree.Loop)
+            asked(s as *tree.Loop)
+            one(l, s as *tree.Loop)
+        }
     }
 }
 fn one(l: Option<*tree.St>, s: *tree.Loop) {
@@ -722,12 +1015,14 @@ pub fn clean(b: Option<*tree.St>) -> Option<*tree.St> {
         hit = false
         map(l, SIMPLE)
         recount(l)
-        if constants(l) {
+        more = false
+        var end = After(None, None, false)
+        if constants(l, &end) {
             map(l, PUT)
             settle()
-            map(l, SIMPLE)
+            if more { map(l, SIMPLE) }
             recount(l)
-            hit = true
+            hit = hit || more
         }
         l = fold(l)
         slots(l)

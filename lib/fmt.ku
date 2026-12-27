@@ -79,12 +79,8 @@ pub fn yes(b: bool) -> []u8 {
 // A character, with blanks behind it.
 pub fn one(c: u8, wide: u16) -> []u8 {
     room[0] = c
-    var n: u16 = 1
-    while n < wide {
-        room[n] = ' '
-        n += 1
-    }
-    return room[..n]
+    for i in 1..wide { room[i] = ' ' }
+    return room[..max(wide, 1)]
 }
 // Blanks behind a text, until it is as wide as that.
 pub fn fill(s: []u8, wide: u16) -> []u8 {

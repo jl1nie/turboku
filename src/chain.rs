@@ -340,6 +340,42 @@ impl FnCx<'_> {
             out.push(TS::Steps(None, false, body, step));
             return Ok(true);
         }
+        // With numbers beside elements that come in their order, the number finds the elements:
+        // then all that is known of the number in a plain `for` is known here too.
+        if all.iter().any(|c| matches!(c.src, Src::Numbers))
+            && all.iter().all(|c| matches!(c.src, Src::Numbers | Src::Items(..)) && !c.back && c.by == 1)
+            && let Some(n) = n.clone()
+        {
+            let v = self.declare(".i", Ty::U16, false, line);
+            let i = te(TEK::Local(v), Ty::U16, line);
+            let mut body = vec![];
+            let mut item = None;
+            for (k, c) in all.iter().enumerate() {
+                let x = match &c.src {
+                    Src::Items(p, t, len) => {
+                        let base = match &p.k {
+                            _ if *len != 0 => p.clone(),
+                            TEK::Slice(p, _) => (**p).clone(),
+                            _ => te(TEK::Half(Box::new(p.clone()), true), Ty::Ptr(t.clone()), line),
+                        };
+                        // A variable has it, also of an array: it looks at that as long as the loop goes.
+                        let base = self.hidden(base, out);
+                        let e = te(TEK::Index(Box::new(base), Box::new(i.clone()), false), (**t).clone(), line);
+                        self.hidden_const(e, &mut body)
+                    }
+                    _ => i.clone(),
+                };
+                let x = Item::One(x);
+                item = Some(match item {
+                    None => x,
+                    Some(o) if shape[k - 1] => Item::Two(Box::new(x), Box::new(o)),
+                    Some(o) => Item::Two(Box::new(o), Box::new(x)),
+                })
+            }
+            self.rest(item.unwrap(), steps, end, out, &mut body)?;
+            out.push(TS::For(v, num(0, line), n, body));
+            return Ok(true);
+        }
         // The first one that watches its own end does so for all; ranges need a count.
         let lead = all.iter().position(|c| matches!(c.src, Src::Items(..))).unwrap_or(0);
         let mut body = vec![];

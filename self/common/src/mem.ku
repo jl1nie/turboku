@@ -24,11 +24,7 @@ pub fn room() {
 pub fn keep(k: u16) -> *u8 {
     let p = &pool[low]
     if n != 0 {
-        var i = n
-        while i != 0 {
-            i -= 1
-            p[i + k] = p[i]
-        }
+        for i in (0..n).rev() { p[i + k] = p[i] }
     }
     low += k
     code = p + k

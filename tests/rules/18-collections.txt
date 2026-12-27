@@ -256,6 +256,220 @@ fn next(c: &mut C) -> Option<u8> {
     return Some(c.n)
 }
 fn main() { for (i, (x, y)) in c(1, 5).zip(c(2, 1)).enumerate() { print("{i}{x}{y} ") } }
+# 18.3 リストをたどる。途中で書き換えても、次はもう読んである
+= 1 2 3 ; 1 2 3 ; 2 2
+unsafe
+struct N { v: u8, next: Option<*N> }
+struct It { at: Option<*N> }
+fn next(i: &mut It) -> Option<*N> {
+    let n = i.at?
+    i.at = n.next
+    return Some(n)
+}
+fn main() {
+    var c = N(3, None)
+    var b = N(2, Some(&c))
+    var a = N(1, Some(&b))
+    for n in It(Some(&a)) { print("{n.v} ") }
+    print("; ")
+    for n in It(Some(&a)) {
+        print("{n.v} ")
+        if let Some(m) = n.next { n.next = m.next }
+    }
+    print("; {It(Some(&b)).map(|n| n.v + 1).fold(-1, |s, x| s + i16(x))} {It(Some(&a)).count()}")
+}
+# 18.3 0 と比べたあとで変わったものは、0 かもしれない
+= none 5 none none 5
+unsafe
+struct N { v: u8, next: Option<*N> }
+struct It { at: Option<*N> }
+fn next(i: &mut It) -> Option<*N> {
+    let n = i.at?
+    i.at = n.next
+    return Some(n)
+}
+var none: Option<*N> = None
+fn first(l: Option<*N>, how: u8) -> Option<*N> {
+    var p = l
+    let was = p
+    if how == 1 { p = none }
+    if p == None { return was }
+    if how == 2 { p = none }
+    return p
+}
+fn show(p: Option<*N>) { if let Some(n) = p { print("{n.v} ") } else { print("none ") } }
+fn main() {
+    var a = N(5, None)
+    for i in 0..1 { show(first(None, 0)) }
+    for i in 0..1 { show(first(Some(&a), 0)) }
+    for i in 0..1 { show(first(None, 1)) }
+    for i in 0..1 { show(first(Some(&a), 2)) }
+    for i in 0..1 { show(first(Some(&a), 1)) }
+}
+# 18.4 enumerate の番号で、ほかの配列も読み書きできる
+= 5 7 9 | 0 3 6 | 9 18 | 2-c 1-b 0-a | 0ax 1by
+var a: [3]u8 = [5, 6, 7]
+let words: [2]u16 = [9, 17]
+fn add(to: []mut u8, from: []u8) { for (i, x) in from.enumerate() { to[i] = x + u8(i) } }
+fn main() {
+    var b: [3]u8
+    add(&b, &a)
+    for x in b { print("{x} ") }
+    print("| ")
+    for (i, x) in a.enumerate() {
+        b[2] = 9
+        b[i] = u8(i) * 3
+    }
+    for x in b { print("{x} ") }
+    print("|")
+    for (i, w) in words.enumerate() { print(" {w + i}") }
+    print(" |")
+    let t: []u8 = "abc"
+    for (i, c) in t.enumerate().map(|(i, c)| (2 - i, t[2 - i])) { print(" {i}-{c:c}") }
+    print(" |")
+    for (i, (x, y)) in t.zip("xy").enumerate() { print(" {i}{x:c}{y:c}") }
+}
+# 18.4 回している間は、回している配列を変えられない
+! 3 borrow
+fn main() {
+    var a: [3]u8
+    for (i, x) in a.enumerate() { a[i] = x + 1 }
+}
+# 18.4 ループのあとでは、番号は長さになっている
+= 3 end 4 $ [255]
+var a: [3]u8 = [1, 2, 3]
+fn at(i: u16) -> u8 { return a[i] }
+fn main() {
+    var i: u16 = 0
+    while i < 3 { i += 1 }
+    print("{i} ")
+    if i < 3 { print("in ") } else { print("end ") }
+    var k: u16 = 1
+    while k < 4 { k += 1 }
+    print("{k} $")
+    print("{at(k)}")
+}
+# 18.4 組を渡していくチェイン
+= 0-10 1-11 2-12 | 7
+let a: [3]u8 = [10, 11, 12]
+fn main() {
+    for (i, c) in a.enumerate().map(|(i, c)| (i, u16(c))) { print("{i}-{c} ") }
+    print("| {a.map(|x| (x, 1)).filter(|(x, n)| x != 11).map(|(x, n)| x / 4 + n).sum()}")
+}
+# 18.3 次を、聞かれたときに読むイテレータ。途中でつないだものも出てくる
+= 1 2 9 3 ; 2 3 ; 1 ; 0 ; 3 3
+unsafe
+struct N { v: u8, next: Option<*N> }
+struct It { at: Option<*N>, on: bool }
+fn of(l: Option<*N>) -> It { return It(l, false) }
+fn next(i: &mut It) -> Option<*N> {
+    if i.on && let Some(n) = i.at { i.at = n.next }
+    i.on = true
+    return i.at
+}
+fn main() {
+    var c = N(3, None)
+    var b = N(2, Some(&c))
+    var a = N(1, Some(&b))
+    var x = N(9, Some(&c))
+    for n in of(Some(&a)) {
+        print("{n.v} ")
+        if n.v == 2 { n.next = Some(&x) }
+    }
+    b.next = Some(&c)
+    print("; ")
+    for n in of(Some(&a)) {
+        if n.v == 1 { continue }
+        print("{n.v} ")
+    }
+    print("; ")
+    for n in of(Some(&a)) {
+        print("{n.v} ")
+        if n.v == 1 { break }
+    }
+    print("; {of(None).count()} ; ")
+    var i = of(Some(&a))
+    for n in i { if n.v == 2 { break } }
+    if let Some(n) = next(&i) { print("{n.v} ") }
+    for k in 0..1 { if let Some(n) = i.at { print("{n.v}") } }
+}
+# 7 写した値は、元が変わっても、写しが変わっても、元のまま
+= 1 1 2 3 5 8 | 5 0 | 3 4 5 | 10 9 8 7 | 2 7 | 1 3 6
+var g: u16
+let few: [5]u8 = [1, 2, 3, 0, 9]
+fn seen(x: u16) { g += x }
+fn fib(n: u8) {
+    var a: u16 = 1
+    var b: u16 = 1
+    for i in 0..n {
+        print("{a} ")
+        let c = a
+        a = b
+        b = c + a
+    }
+}
+fn down(n: u16) {
+    var k = n
+    while k != 0 {
+        seen(k)
+        k -= 1
+    }
+    print("| {n} {k} ")
+}
+fn later(from: u16) {
+    var x = from
+    print("| ")
+    for t in 0..3 {
+        var y = x
+        while y & 7 != 0 { y += 1 }
+        seen(y)
+        x += 1
+        print("{x} ")
+    }
+}
+fn early(from: u16) {
+    var x = from
+    print("|")
+    loop {
+        var q = x
+        while q > 6 {
+            q -= 1
+            if q == 6 && x < 8 {
+                print(" {x} ")
+                return
+            }
+        }
+        print(" {x}")
+        x = x - 1
+    }
+}
+fn swap(a: u16, b: u16) {
+    var x = a
+    var y = b
+    if g != 0 {
+        let t = x
+        x = y
+        y = t
+    }
+    print("| {x} {y} |")
+}
+fn either(l: []u8) {
+    var sum: u16 = 0
+    for c in l {
+        let was = sum
+        sum += u16(c)
+        if was == sum { return }
+        print(" {sum}")
+    }
+}
+fn main() {
+    fib(6)
+    down(5)
+    later(2)
+    early(10)
+    swap(7, 2)
+    either(&few)
+}
 # 19.1 min max abs replace assert panic
 = 2 9 3 5 6
 var x: u8 = 5

@@ -1,5 +1,6 @@
 // Reads the file between the stages.
 unsafe
+use tree_vars
 use os
 use disk
 use rooms
@@ -165,8 +166,10 @@ pub fn ex() -> *tree.Ex {
         }
         tree.CALL => return call(w)
         tree.HELP => {
-            let s = text()
-            return tree.one(op, 2, s.len, (&s[0]) as *tree.Ex)
+            let k = num()
+            let p = mem.take(k)
+            for i in 0..k { p[i] = byte() }
+            return tree.one(op, 2, k, p as *tree.Ex)
         }
         _ => {}
     }
@@ -348,7 +351,8 @@ pub fn function() -> Option<*tree.St> {
     fresh = false
     makes_env = false
     let n = num()
-    table = mem.take(n * 2) as **tree.Var
+    // Only needed until all is read, so it stands on the other side.
+    table = mem.keep(n * 2) as **tree.Var
     vars = None
     var to = &vars
     for i in 0..n {
@@ -387,15 +391,14 @@ pub fn function() -> Option<*tree.St> {
         p = &x.next
     }
     let b = block(false)
+    mem.give(n * 2)
     // Now the ends of the loops are known.
-    var rest = vars
-    while let Some(v) = rest {
+    for v in tree_vars.of(vars) {
         if let Some(l) = v.until { v.last = max(v.last, l.last) }
         if v.flags & (tree.TAKEN | tree.BLOCK) != 0 && v.first != 0 {
             v.first = 1
             v.last = 0xffff
         }
-        rest = v.next
     }
     return b
 }

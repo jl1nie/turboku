@@ -1,5 +1,8 @@
 // Small functions, and those used only once, put into the place of their calls.
 unsafe
+use tree_items
+use tree_sts
+use tree_vars
 use mem
 use tree
 use load
@@ -11,6 +14,9 @@ use lists
 
 const SMALL: u16 = 12           // bytes in the file between the stages
 pub var inner: u16 = 40         // the same inside of a loop; less in a large program
+const MOST: u16 = 40            // with lent variables
+const LENT: u16 = 20
+const GONE: u16 = 5             // bytes of a function for each time that it goes through them
 const ONCE: u16 = 400
 const DEEP: u8 = 6
 // Calls of the statement at hand that are still to come, and how many of them go away.
@@ -24,8 +30,19 @@ fn fits(e: *tree.Ex) -> bool {
     if e.op != tree.CALL || e.val & tree.VIA != 0 || deep >= DEEP { return false }
     let s = syms.of((e as *tree.Call).f)
     if s.kind != 'F' || s.flags & (syms.ACTIVE | syms.NEVER) != 0 || mem.used() > 6000 { return false }
-    if loops != 0 && s.size <= inner { return true }
-    return s.size <= SMALL || s.calls == 1 && s.size <= ONCE
+    // A variable that is only lent needs no address any more, and what goes through it is a move.
+    var room = inner
+    var size = s.size
+    var small = SMALL
+    for i in tree_items.of(tree.args(e)) {
+        if i.a.op == tree.FRAME {
+            room += LENT
+            small = SMALL + LENT / 2
+            size = s.size - min(u16(s.lent) * GONE, s.size)
+        }
+    }
+    if loops != 0 && size <= min(room, MOST) { return true }
+    return size <= small || s.calls == 1 && s.size <= ONCE
 }
 fn leaf(e: *tree.Ex) -> bool { return e.op == tree.INT || e.op <= tree.FRAME || e.op == tree.HELP }
 // Adds the calls in it to `left` and `todo`, or takes them away.
@@ -34,10 +51,8 @@ fn tally(e: *tree.Ex, by: u8) {
     if e.op == tree.CALL {
         left += by
         if fits(e) { todo += by }
-        var rest = tree.args(e)
-        while let Some(i) = rest {
+        for i in tree_items.of(tree.args(e)) {
             tally(i.a, by)
-            rest = i.next
         }
         return
     }
@@ -177,10 +192,8 @@ fn stmt(s: *tree.St) {
 }
 // The values of a call that is about to go away itself.
 fn values(e: *tree.Ex) {
-    var rest = tree.args(e)
-    while let Some(i) = rest {
+    for i in tree_items.of(tree.args(e)) {
         i.a = calls(i.a)
-        rest = i.next
     }
     left -= 1
     todo -= 1
@@ -204,10 +217,8 @@ fn calls(e: *tree.Ex) -> *tree.Ex {
                 values(e)
                 if let Some(v) = body(e, VALUE, None, None) { return v }
             } else {
-                var rest = tree.args(e)
-                while let Some(i) = rest {
+                for i in tree_items.of(tree.args(e)) {
                     i.a = calls(i.a)
-                    rest = i.next
                 }
                 left -= 1
             }
@@ -250,11 +261,9 @@ fn read(e: *tree.Ex) -> Other {
     return r
 }
 fn count(l: Option<*tree.St>, v: Option<*tree.Ex>, vars: Option<*tree.Var>) {
-    var rest = vars
-    while let Some(x) = rest {
+    for x in tree_vars.of(vars) {
         x.uses = 0
         x.first = 0
-        rest = x.next
     }
     if let Some(e) = v { opt.apply(e, opt.COUNT) } else { opt.map(l, opt.COUNT) }
 }
@@ -305,10 +314,8 @@ fn body(e: *tree.Ex, how: u8, t: Option<*tree.Ex>, y: Option<*tree.Ex>) -> Optio
         args = a.next
     }
     if let Some(x) = v { v = Some(opt.apply(x, opt.PUT)) } else { opt.map(list, opt.PUT) }
-    var vars = o.vars
-    while let Some(x) = vars {
+    for x in tree_vars.of(o.vars) {
         x.home = None
-        vars = x.next
     }
     s.flags |= syms.ACTIVE
     deep += 1
@@ -360,10 +367,8 @@ fn as_value(l: Option<*tree.St>, rest: Option<*tree.St>) -> Option<*tree.Ex> {
 fn small(e: *tree.Ex) -> *tree.Ex {
     if leaf(e) { return e }
     if e.op == tree.CALL {
-        var rest = tree.args(e)
-        while let Some(i) = rest {
+        for i in tree_items.of(tree.args(e)) {
             i.a = small(i.a)
-            rest = i.next
         }
         if fits(e) && let Some(v) = value(e) { return v }
         return e
@@ -389,11 +394,9 @@ fn value(e: *tree.Ex) -> Option<*tree.Ex> {
         params = p.next
         args = a.next
     }
-    var rest = o.vars
-    while let Some(x) = rest {
+    for x in tree_vars.of(o.vars) {
         // Variables of its own have no place here.
         if x.uses != 0 { ok = false }
-        rest = x.next
     }
     if !ok { return None }
     return Some(opt.apply(v, opt.PUT))
@@ -404,10 +407,8 @@ fn has_ret(s: *tree.St) -> bool {
     return s.op == tree.RET || s.op == tree.RETE || lists.of(s).any(|l| any_ret(l.*))
 }
 fn any_ret(l: Option<*tree.St>) -> bool {
-    var rest = l
-    while let Some(s) = rest {
+    for s in tree_sts.of(l) {
         if has_ret(s) { return true }
-        rest = s.next
     }
     return false
 }
@@ -421,11 +422,9 @@ fn result(s: *tree.St) -> Option<*tree.St> {
 }
 fn short(l: Option<*tree.St>) -> bool {
     var n: u8 = 0
-    var rest = l
-    while let Some(s) = rest {
+    for s in tree_sts.of(l) {
         n += 1
         if n > 2 || s.op >= tree.IF && s.op <= tree.SWITCH || s.op == tree.WIDE { return false }
-        rest = s.next
     }
     return true
 }
@@ -515,8 +514,7 @@ fn copied(e: Option<*tree.Ex>) -> Option<*tree.Ex> {
 // Only simple statements: `short` has looked.
 fn copy(l: Option<*tree.St>) -> Option<*tree.St> {
     var r = opt.Lst(None, None)
-    var rest = l
-    while let Some(s) = rest {
+    for s in tree_sts.of(l) {
         let n = tree.statement(s.op)
         match s.op {
             tree.SET => {
@@ -540,7 +538,6 @@ fn copy(l: Option<*tree.St>) -> Option<*tree.St> {
             }
         }
         opt.add(&r, Some(n))
-        rest = s.next
     }
     return r.head
 }

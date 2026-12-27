@@ -7,6 +7,7 @@ use why
 use sy
 use file
 use say
+use sy_fields
 
 // ---- trees ----
 // Values and places begin with op, ty and a; statements with op, ty and next. Behind that each has
@@ -153,11 +154,7 @@ pub fn bare(op: u8, ty: u8) -> *Node {
     (n as *St).next = None
     n.val = 0
     // What is behind these.
-    var i = size
-    while i != 6 {
-        i -= 1
-        (n as *u8)[i] = 0
-    }
+    for i in (6..size).rev() { (n as *u8)[i] = 0 }
     return n
 }
 fn bytes(op: u8) -> u16 {
@@ -1210,10 +1207,8 @@ fn opened(s: *sy.Sym) -> u8 {
     return sy.fresh(sy.kind[s.ty], a, b, s as u16)
 }
 fn variant(s: *sy.Sym, n: u16) -> *sy.Field {
-    var rest = s.list
-    while let Some(v) = rest {
+    for v in sy_fields.of(s.list) {
         if v.name == n { return v }
-        rest = v.next
     }
     lex.wrong(n, why.IS_NOT_IN_THAT)
 }
@@ -1230,13 +1225,11 @@ fn owner(n: u16) -> Option<*sy.Sym> {
     var r: Option<*sy.Sym> = None
     while let Some(s) = enums {
         if s.what & sy.FILE == lex.file || s.what & sy.FILE == 0 {
-            var rest = s.list
-            while let Some(v) = rest {
+            for v in sy_fields.of(s.list) {
                 if v.name == n {
                     if r != None { lex.wrong(n, why.IS_IN_TWO) }
                     r = enums
                 }
-                rest = v.next
             }
         }
         enums = s.more
@@ -2151,10 +2144,8 @@ fn is_there(at: u16, e: *Node, flags: u8, l: &mut List) -> *Node {
     if sy.has_owner(x.ty) {
         // The others may have one.
         var others = false
-        var rest = s.list
-        while let Some(o) = rest {
+        for o in sy_fields.of(s.list) {
             others = others || o != v && sy.owner_in(o.list, x.ty)
-            rest = o.next
         }
         p = Parts(false, others)
         apart(&gone, x, place, &p)
@@ -2451,10 +2442,13 @@ fn ends(a: *Node, b: *Node) {
     short(b)
 }
 // An address that goes from the first element to behind the last.
-fn walk(n: u16, s: *Node, r: *Loop, l: &mut List) -> *Node {
+// The type of a variable that has where slice s begins: the next stage takes it as a slice.
+fn begins(s: *Node) -> u8 {
     let t = sy.res(s.a.ty)
-    // The next stage takes it as the start of a slice.
-    let p = local(declare(n, sy.make(sy.PTR, sy.ta[t], 0, 3 - u16(sy.n(t) == 2)), 0))
+    return sy.make(sy.PTR, sy.ta[t], 0, 3 - u16(sy.n(t) == 2))
+}
+fn walk(n: u16, s: *Node, r: *Loop, l: &mut List) -> *Node {
+    let p = local(declare(n, begins(s), 0))
     add(&l, init(p, s.a))
     // The end is only compared: nobody looks at what is there.
     let q = move(ADD, p, (s as *Two).b)
@@ -2583,6 +2577,7 @@ fn source(c: *Chain, e: *Node) {
         copied(sy.ta[sy.res(p.ty)])
         s.kind = ITEMS
         s.a = p.a
+        s.a.ty = begins(p)
         s.b = once((p as *Two).b, &c.before)
     }
     sourced(c, s)
@@ -2725,6 +2720,23 @@ fn from(c: *Chain, i: u8) -> *Cur {
     return s
 }
 fn limited(s: *Cur) -> bool { return s.kind == BETWEEN || s.kind == ITEMS }
+// With numbers beside elements that come in their order, the number finds the elements: then
+// all that is known of the number in a plain `for` is known here too.
+var counter: Option<*Node>
+fn numbered(c: *Chain) -> bool {
+    var any = false
+    for i in 0..c.many {
+        let s = from(c, i)
+        if s.kind == NUMBERS { any = true } else if s.kind != ITEMS || s.back || s.by != 1 { return false }
+    }
+    return any
+}
+fn element(c: *Chain, s: *Cur, i: *Node) -> *Node {
+    if s.kind == NUMBERS { return i }
+    let q = move(ADD, kept(s.a, &c.before), i)
+    if s.b.op == CONST { (q as *Two).len = s.b.val }
+    return deref(q)
+}
 // The first closure is there: the loop starts.
 // What each of them has for a turn. n: how many turns there are, if that is known.
 fn fetch(c: *Chain, n: Option<*Node>, lead: u8, one_limit: bool) {
@@ -2732,7 +2744,7 @@ fn fetch(c: *Chain, n: Option<*Node>, lead: u8, one_limit: bool) {
     var got: [4]Option<*Node>
     for i in 0..c.many {
         let x = from(c, i)
-        if x.kind == ASKED { got[i] = Some(ask(c, x)) } else {
+        if let Some(k) = counter { got[i] = Some(element(c, x, k)) } else if x.kind == ASKED { got[i] = Some(ask(c, x)) } else {
             var m = n
             if x.kind == BETWEEN && i != lead { m = None }
             got[i] = Some(start(c, x, m, one_limit))
@@ -2752,9 +2764,9 @@ fn flush(c: *Chain) {
     c.open = false
     let s = from(c, 0)
     let r = c.loop_
-    if s.kind != ASKED && c.many == 1 && s.by == 1 && !s.back {
+    if s.kind == BETWEEN && c.many == 1 && s.by == 1 && !s.back {
         // Like a plain `for`.
-        if s.kind == BETWEEN { c.item = count_up(0, s.a, s.b, r, &c.before) } else { c.item = kept(one(DEREF, sy.ta[sy.res(s.a.ty)], walk(0, node(PAIR, 0, s.a, s.b), r, &c.before)), &c.cur) }
+        c.item = count_up(0, s.a, s.b, r, &c.before)
         return
     }
     // The one that says when it is over: one with elements, if there is any.
@@ -2770,6 +2782,8 @@ fn flush(c: *Chain) {
             if limited(x) { n = Some(least(n, length(x, &c.before), &c.before)) }
         }
     }
+    counter = None
+    if numbered(c) && let Some(k) = n { counter = Some(count_up(0, word(0), k, r, &c.before)) }
     fetch(c, n, lead, limits == 1)
 }
 // Names for what is at hand: one, or in brackets one for each part.
@@ -2795,7 +2809,8 @@ fn pattern(c: *Chain, e: *Node) {
     if n == token.NONE { return }
     firm(e)
     var x = once(e, &c.cur)
-    if x.op != LOCAL || x.val != 0 || (x.a as *Var).name != 0 { x = kept(x, &c.cur) }
+    // The first part of a pair begins where the pair does, but is not the variable.
+    if x.op != LOCAL || x.a != x || (x.a as *Var).name != 0 { x = kept(x, &c.cur) }
     let v = x.a as *Var
     v.name = n
     if known_as == 16 { lex.bad(why.TOO_MANY_NAMES) }
@@ -3020,11 +3035,9 @@ var variants: u16               // of the enum that was looked at last
 fn owning(t: u8) -> u8 {
     var n: u8 = 0
     variants = 0
-    var rest = sy.sym(t).list
-    while let Some(v) = rest {
+    for v in sy_fields.of(sy.sym(t).list) {
         variants += 1
         n += u8(sy.owner_in(v.list, t))
-        rest = v.next
     }
     return n
 }

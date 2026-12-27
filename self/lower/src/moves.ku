@@ -3,6 +3,9 @@
 // for values that nobody has named, then to write down what happens for `check`. When that
 // has found what is dropped at each point, the calls are put in there.
 unsafe
+use fr_arms
+use fr_items
+use fr_sts
 use mem
 use say
 use sy
@@ -189,10 +192,8 @@ fn items(l: Option<*fr.Item>, maybe: bool, later: bool) {
         rest = a.next
         // Does a `?` behind it leave the function? It may, if there is more than a name.
         var more = later
-        var r = rest
-        while let Some(b) = r {
+        for b in fr_items.of(rest) {
             more = more || b.a.op > fr.GLOB
-            r = b.next
         }
         let e = a.a
         if prep && more && (e.op == fr.CALL || e.op == fr.MAKE && new(e)) && sy.has_owner(e.ty) {
@@ -371,10 +372,8 @@ fn value(e: *fr.Node) {
 // A value like None: of a type with an owner, with nothing in it.
 fn empty(e: *fr.Node) -> bool {
     if e.op != fr.MAKE || e.val == 0 { return false }
-    var rest = fr.args(e)
-    while let Some(a) = rest {
+    for a in fr_items.of(fr.args(e)) {
         if sy.has_owner(a.a.ty) && !empty(a.a) { return false }
-        rest = a.next
     }
     return true
 }
@@ -500,11 +499,9 @@ fn stmt(s: *fr.St, point: u16) {
         fr.MATCH => {
             value(s.a)
             byte(event.MATCH)
-            var rest = (s as *fr.Match).arms
-            while let Some(a) = rest {
+            for a in fr_arms.of((s as *fr.Match).arms) {
                 byte(1)
                 part(&a.body)
-                rest = a.next
             }
             byte(0)
         }
@@ -661,15 +658,12 @@ fn plain(e: *fr.Node) -> *fr.Node {
     return e
 }
 fn plain_items(l: Option<*fr.Item>) {
-    var rest = l
-    while let Some(a) = rest {
+    for a in fr_items.of(l) {
         a.a = plain(a.a)
-        rest = a.next
     }
 }
 fn plain_list(l: Option<*fr.St>) {
-    var rest = l
-    while let Some(s) = rest {
+    for s in fr_sts.of(l) {
         match s.op {
             fr.SET | fr.INIT => {
                 s.a = plain(s.a)
@@ -685,15 +679,12 @@ fn plain_list(l: Option<*fr.St>) {
             }
             fr.MATCH => {
                 s.a = plain(s.a)
-                var arms = (s as *fr.Match).arms
-                while let Some(a) = arms {
+                for a in fr_arms.of((s as *fr.Match).arms) {
                     plain_list(a.body)
-                    arms = a.next
                 }
             }
             _ => {}
         }
-        rest = s.next
     }
 }
 

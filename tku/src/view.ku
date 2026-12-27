@@ -80,10 +80,7 @@ fn put(r: u8, start: u16) {
         } else if c < ' ' { c = 0xfe }
         if to > first {
             term.reverse(block && p >= text.marks[text.FROM] && p < text.marks[text.TO])
-            while x < to {
-                if x >= first && x < lim { term.putc(c) }
-                x += 1
-            }
+            for q in x..to { if q >= first && q < lim { term.putc(c) } }
         }
         x = to
         p += 1

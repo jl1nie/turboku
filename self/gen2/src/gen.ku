@@ -1,6 +1,8 @@
 // Good 6809 code for one function: many ways to say the same are tried, and what is in the
 // registers already is used again.
 unsafe
+use tree_arms
+use tree_items
 use mem
 use say
 use tree
@@ -30,7 +32,18 @@ var nv: bool                    // and V is clear
 var push: u8
 pub var head = say.NOWHERE as *ins.Ins
 var last = say.NOWHERE as *ins.Ins
+// How often what is made now runs. An instruction has only the place of that number in a list:
+// in one byte, as a large function has hundreds of them.
 var w: u16
+var place_of_w: u8
+pub var often: [32]u16
+fn runs(k: u16) {
+    w = k
+    var i: u8 = 0
+    while i < 31 && often[i] != 0 && often[i] != k { i += 1 }
+    if often[i] == 0 { often[i] = k }
+    place_of_w = i
+}
 var depth: u8
 pub const TEMPS: u8 = 12
 pub var temps = say.NOWHERE as *tree.Var
@@ -158,10 +171,8 @@ fn uses(e: *tree.Ex, v: *tree.Var) -> bool {
     if e.op == tree.LOCAL { return e as *tree.Var == v }
     if e.op == tree.INT || e.op <= tree.FRAME || e.op == tree.HELP { return false }
     if e.op == tree.CALL {
-        var rest = tree.args(e)
-        while let Some(i) = rest {
+        for i in tree_items.of(tree.args(e)) {
             if uses(i.a, v) { return true }
-            rest = i.next
         }
         return false
     }
@@ -244,7 +255,7 @@ fn kill_mem(b: *tree.Ex, o: u16, n: u8) {
 // ---- instructions ----
 fn put(op: u8, mode: u8, r: u8, s: u16, o: u16) {
     let i = mem.take(sizeof(ins.Ins)) as *ins.Ins
-    i.* = ins.Ins(None, op, mode, r, push, s, o, w)
+    i.* = ins.Ins(None, op, mode, r, push, place_of_w, s, o)
     last.next = Some(i)
     last = i
 }
@@ -430,7 +441,7 @@ fn place(l: *ins.Ins) {
     }
     if !live { return }
     nz = 0
-    l.w = w
+    l.w = place_of_w
     last.next = Some(l)
     last = l
 }
@@ -523,8 +534,7 @@ fn temp() -> *tree.Var {
 }
 pub fn start() {
     temps = mem.keep(u16(TEMPS) * sizeof(tree.Var)) as *tree.Var
-    for i in 0..TEMPS {
-        let t = &temps[i]
+    for t in &temps[..TEMPS] {
         t.op = tree.LOCAL
         t.me = t
         t.flags = TMP
@@ -683,11 +693,7 @@ fn shl(e: *tree.Ex, n: u16) -> *tree.Ex {
     return tree.node(tree.SHL, e.w, 0, e, by)
 }
 fn scaled(i: *tree.Ex, n: u16) -> *tree.Ex {
-    var k: u16 = 0
-    while k < 9 {
-        if n == u16(1) << u8(k) { return shl(i, k) }
-        k += 1
-    }
+    for k in 0..9 { if n == u16(1) << u8(k) { return shl(i, k) } }
     return tree.node(tree.MUL, i.w, 0, i, simp.int(i.w, n))
 }
 // Index times size into B, or into D if `wide`.
@@ -1132,9 +1138,7 @@ fn times(a: *tree.Ex, c: u16, k: u8) -> bool {
             ad = ins.ADDD
         }
         if mine { slot(st, t, 0) }
-        var i = top
-        while i != low {
-            i -= 1
+        for i in (low..top).rev() {
             aslw(k)
             if (c >> i) & 1 != 0 { slot(ad, t, o) }
         }
@@ -1154,12 +1158,12 @@ fn shift(i: u8, j: u8, a: *tree.Ex, n: *tree.Ex) {
     branch(0x27, end)
     place(top)
     let was = w
-    w = heavier(w, 4)
+    runs(heavier(w, 4))
     if i != 0 { e0(i) }
     if j != 0 { e0(j) }
     slot(ins.DEC_, t, 0)
     branch(0x26, top)
-    w = was
+    runs(was)
     place(end)
     clear()
     free(t)
@@ -1437,10 +1441,8 @@ fn acc(e: *tree.Ex) -> u8 {
 fn call(e: *tree.Ex) {
     let m = e.val
     var n: u16 = 0
-    var rest = tree.args(e)
-    while let Some(i) = rest {
+    for i in tree_items.of(tree.args(e)) {
         n += 1
-        rest = i.next
     }
     var outer: Option<*tree.Ex> = None
     var via: Option<*tree.Ex> = None
@@ -1678,12 +1680,10 @@ fn lift(e: *tree.Ex, top: bool) -> *tree.Ex {
             c.args = None
             c.f = (e as *tree.Call).f
             var end = &c.args
-            var rest = tree.args(e)
-            while let Some(i) = rest {
+            for i in tree_items.of(tree.args(e)) {
                 let m = tree.item(lift(i.a, false), None)
                 end.* = Some(m)
                 end = &m.next
-                rest = i.next
             }
             if top { return n }
             return keep(n)
@@ -1766,17 +1766,17 @@ fn stmt(s: *tree.St) {
             let no = fresh()
             cond(s.a, false, no)
             let was = w
-            w = max(w / 2, 1)
+            runs(max(w / 2, 1))
             block(p.then)
             if p.other == None {
-                w = was
+                runs(was)
                 place(no)
             } else {
                 let end = fresh()
                 branch(0x20, end)
                 place(no)
                 block(p.other)
-                w = was
+                runs(was)
                 place(end)
             }
         }
@@ -1878,9 +1878,9 @@ fn set(v: *tree.Var, e: *tree.Ex) {
         kill_var(v)
         branch(0x26, l)
         let was = w
-        w = max(w / 256, 1)
+        runs(max(w / 256, 1))
         slot(ins.INC_, v, 0)
-        w = was
+        runs(was)
         place(l)
         return
     }
@@ -2097,8 +2097,8 @@ fn turns(s: *tree.Loop, over: Option<*ins.Ins>, first: bool) {
         last.next = Some(top)
         last = top
         nz = 0
-        w = heavier(was, s.k)
-        top.w = w
+        runs(heavier(was, s.k))
+        top.w = place_of_w
         loops = Out(Some(out), Some(next))
         block(s.body)
         loops = outer
@@ -2114,7 +2114,7 @@ fn turns(s: *tree.Loop, over: Option<*ins.Ins>, first: bool) {
         }
         // The label itself is behind us: what comes back to it is looked at below.
         if let Some(e) = s.bottom { cond(e, true, top) } else if let Some(e) = s.top { cond(e, true, top) } else { branch(0x20, top) }
-        w = was
+        runs(was)
         let again = top.r != 0
         if pass == 0 && again && !first && let Some(v) = early(top) {
             // What comes round in a register is loaded before the first turn too.
@@ -2191,15 +2191,11 @@ fn jumps_to(s: *tree.Switch, to: **ins.Ins, arms: u16, most: u16, other: *ins.In
     tables = Some(t)
     for i in 0..most + 1 { list[i] = other }
     var i: u16 = 0
-    var arm = s.arms
-    while let Some(a) = arm {
-        var keys = a.keys
-        while let Some(k) = keys {
+    for a in tree_arms.of(s.arms) {
+        for k in tree_items.of(a.keys) {
             list[k.a.val] = to[i]
-            keys = k.next
         }
         i += 1
-        arm = a.next
     }
     e0(ins.ASLB)
     emit(ins.LDX, ins.LAB, 0, t.label as u16, 0)
@@ -2212,10 +2208,8 @@ fn compared(s: *tree.Switch, to: **ins.Ins, e: *tree.Ex, n: u16, all: bool) {
     var left = n
     for zero in 0..2 {
         var i: u16 = 0
-        var arm = s.arms
-        while let Some(a) = arm {
-            var keys = a.keys
-            while let Some(k) = keys {
+        for a in tree_arms.of(s.arms) {
+            for k in tree_items.of(a.keys) {
                 let c = k.a.val
                 if (c != 0) == (zero != 0) {
                     left -= 1
@@ -2224,10 +2218,8 @@ fn compared(s: *tree.Switch, to: **ins.Ins, e: *tree.Ex, n: u16, all: bool) {
                         branch(0x27, to[i])
                     } else { cond(tree.node(tree.EQ, 1, 0, e, simp.int(e.w, c)), true, to[i]) }
                 }
-                keys = k.next
             }
             i += 1
-            arm = a.next
         }
     }
 }
@@ -2238,16 +2230,12 @@ fn switch(s: *tree.Switch) {
     var n: u16 = 0
     var arms: u16 = 0
     var most: u16 = 0
-    var arm = s.arms
-    while let Some(a) = arm {
+    for a in tree_arms.of(s.arms) {
         arms += 1
-        var keys = a.keys
-        while let Some(k) = keys {
+        for k in tree_items.of(a.keys) {
             n += 1
             most = max(most, k.a.val)
-            keys = k.next
         }
-        arm = a.next
     }
     let to = mem.take(arms * 2) as **ins.Ins
     for i in 0..arms { to[i] = fresh() }
@@ -2270,22 +2258,20 @@ fn switch(s: *tree.Switch) {
         compared(s, to, e, n, all)
         branch(0x20, other)
     }
-    w = max(was / (arms + 1), 1)
+    runs(max(was / (arms + 1), 1))
     var i: u16 = 0
-    arm = s.arms
-    while let Some(a) = arm {
+    for a in tree_arms.of(s.arms) {
         live = false
         place(to[i])
         block(a.body)
         branch(0x20, end)
         i += 1
-        arm = a.next
     }
     live = false
     place(other)
     block(s.other)
     branch(0x20, end)
-    w = was
+    runs(was)
     place(end)
 }
 // 32 bits in two variables. What stays where it is while the carry is in use:
@@ -2301,11 +2287,9 @@ fn wide(s: *tree.Wide) {
     if s.k <= tree.WSUB {
         var parts: [4]u16       // *tree.Ex
         var n: u8 = 0
-        var rest = s.from
-        while let Some(i) = rest {
+        for i in tree_items.of(s.from) {
             parts[n] = settle(lift(i.a, false)) as u16
             n += 1
-            rest = i.next
         }
         // The low words first; loads and stores leave the carry alone.
         ev(parts[1] as *tree.Ex)
@@ -2378,14 +2362,15 @@ pub fn build(body: Option<*tree.St>) {
     live = true
     nz = 0
     push = 0
-    w = 8
+    for i in 0..32 { often[i] = 0 }
+    runs(8)
     depth = 0
     used = 0
     target = None
     wish = false
     tables = None
     head = mem.take(sizeof(ins.Ins)) as *ins.Ins
-    head.* = ins.Ins(None, ins.ENTER, ins.NO, 0, 0, 0, 0, w)
+    head.* = ins.Ins(None, ins.ENTER, ins.NO, 0, 0, place_of_w, 0, 0)
     last = head
     // Where the values come from.
     let env = load.ret & 16 != 0

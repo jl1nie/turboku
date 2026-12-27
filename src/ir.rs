@@ -211,6 +211,8 @@ pub struct Loop {
     pub bot: Option<Ex>,
     /// Estimated passes, for the cost model.
     pub trips: f32,
+    /// What they were taken for before they were known, or 0.
+    pub guess: f32,
     /// Known passes of a counting loop and its variable.
     pub count: Option<(V, i32)>,
 }

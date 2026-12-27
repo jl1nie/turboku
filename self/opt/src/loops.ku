@@ -1,5 +1,7 @@
 // Loops that walk through arrays with pointers and count in bytes.
 unsafe
+use tree_items
+use tree_sts
 use mem
 use tree
 use load
@@ -71,19 +73,16 @@ fn passes(a: *tree.St, b: *tree.St, c: *tree.St) -> bool {
 }
 // Only sets variables that have nothing to do with `b`.
 fn free(l: Option<*tree.St>, b: *tree.St, y: *tree.Var) -> bool {
-    var rest = l
-    while let Some(s) = rest {
+    for s in tree_sts.of(l) {
         let v = s.a as *tree.Var
         if s.op != tree.SET || v == y || v.flags & tree.TAKEN != 0 || !look.pure(s.b) || opt.uses(s.b, y) != 0 || opt.uses(b.b, v) != 0 { return false }
-        rest = s.next
     }
     return true
 }
 var top: Option<*tree.St>
 // Statements that write to a variable whose place a byte takes, then all values.
 fn narrow(l: Option<*tree.St>) {
-    var rest = l
-    while let Some(s) = rest {
+    for s in tree_sts.of(l) {
         match s.op {
             tree.SET => {
                 let v = s.a as *tree.Var
@@ -116,7 +115,6 @@ fn narrow(l: Option<*tree.St>) {
                 s.next = next
             }
         }
-        rest = s.next
     }
 }
 fn byte_of(v: *tree.Var) -> Option<*tree.Var> {
@@ -192,8 +190,7 @@ fn fixed(s: *tree.Loop, e: *tree.Ex) -> bool {
 var writes: u8
 var down: bool
 fn steps(l: Option<*tree.St>, v: *tree.Var) -> bool {
-    var rest = l
-    while let Some(s) = rest {
+    for s in tree_sts.of(l) {
         if s.op == tree.SET {
             if s.a as *tree.Var == v {
                 let c = opt.stride(s, v)
@@ -202,7 +199,6 @@ fn steps(l: Option<*tree.St>, v: *tree.Var) -> bool {
                 writes += 1
             }
         } else if s.op == tree.CALLE || s.op == tree.WIDE { if opt.sets_here(s, v) { return false } } else if !lists.of(s).all(|l| steps(l.*, v)) { return false }
-        rest = s.next
     }
     return true
 }
@@ -235,10 +231,8 @@ fn follows(s: *tree.Loop, v: *tree.Var, w: u8) -> bool {
     return writes == 1 && down && above_zero(c, v) && (direct(s.body, v) || direct(s.step, v))
 }
 fn direct(l: Option<*tree.St>, v: *tree.Var) -> bool {
-    var rest = l
-    while let Some(s) = rest {
+    for s in tree_sts.of(l) {
         if opt.stride(s, v) != 0 { return true }
-        rest = s.next
     }
     return false
 }
@@ -247,10 +241,8 @@ var found: Option<*tree.Ex>
 fn seek(e: *tree.Ex, s: *tree.Loop) {
     if e.op == tree.INT || e.op <= tree.FRAME || e.op == tree.HELP || found != None { return }
     if e.op == tree.CALL {
-        var rest = tree.args(e)
-        while let Some(i) = rest {
+        for i in tree_items.of(tree.args(e)) {
             seek(i.a, s)
-            rest = i.next
         }
         return
     }
@@ -351,10 +343,8 @@ fn ends_of(s: *tree.Loop) {
 fn replace(e: *tree.Ex) -> *tree.Ex {
     if e.op == tree.INT || e.op <= tree.FRAME || e.op == tree.HELP { return e }
     if e.op == tree.CALL {
-        var rest = tree.args(e)
-        while let Some(i) = rest {
+        for i in tree_items.of(tree.args(e)) {
             i.a = replace(i.a)
-            rest = i.next
         }
         return e
     }
@@ -367,8 +357,7 @@ fn replace(e: *tree.Ex) -> *tree.Ex {
     return simp.simp(e)
 }
 fn replace_all(l: Option<*tree.St>) {
-    var rest = l
-    while let Some(s) = rest {
+    for s in tree_sts.of(l) {
         var i: u8 = 0
         while let Some(x) = opt.direct(s, i) {
             x.* = replace(x.*)
@@ -377,7 +366,6 @@ fn replace_all(l: Option<*tree.St>) {
         if s.op == tree.STORE { s.a = simp.simp(s.a) }
         if s.op == tree.LOOP { ends_of(s as *tree.Loop) }
         for l in lists.of(s) { replace_all(l.*) }
-        rest = s.next
     }
 }
 fn step(v: *tree.Var, c: u16) -> *tree.St {
@@ -405,8 +393,7 @@ fn follow(l: Option<*tree.St>) {
 // Elements that no turn changes are read once, before the loop: where nothing is written or
 // called, and where the loop does not wait for the memory.
 fn quiet(l: Option<*tree.St>) -> bool {
-    var rest = l
-    while let Some(s) = rest {
+    for s in tree_sts.of(l) {
         if s.op == tree.STORE || s.op == tree.CALLE || s.op == tree.WIDE { return false }
         var i: u8 = 0
         while let Some(x) = opt.direct(s, i) {
@@ -414,7 +401,6 @@ fn quiet(l: Option<*tree.St>) -> bool {
             i += 1
         }
         if s.op == tree.LOOP && !calm(s as *tree.Loop) || !lists.of(s).all(|l| quiet(l.*)) { return false }
-        rest = s.next
     }
     return true
 }
@@ -435,15 +421,13 @@ fn still(s: *tree.Loop) {
 }
 var first: *tree.St = say.NOWHERE as *tree.St
 fn take(l: Option<*tree.St>, s: *tree.Loop) {
-    var rest = l
-    while let Some(t) = rest {
+    for t in tree_sts.of(l) {
         var i: u8 = 0
         while let Some(x) = opt.direct(t, i) {
             x.* = taken(x.*, s)
             i += 1
         }
         for l in lists.of(t) { take(l.*, s) }
-        rest = t.next
     }
 }
 // The first one becomes a variable, and so do all that are the same.

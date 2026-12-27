@@ -70,8 +70,7 @@ pub fn start(path: *u8) -> u8 {
     let n = take()
     // The names are not known before the files.
     files = mem.keep(u16(n) * sizeof(File)) as *File
-    for i in 0..n {
-        let f = &files[i]
+    for f in &files[..n] {
         f.name = word()
         f.start = long_()
         f.uses = long_()

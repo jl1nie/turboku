@@ -3369,7 +3369,7 @@ impl FnCx<'_> {
                 let n = self.cx.kind_of(ir::Sig { params: vec![(2, true)], ret_w: 0, ret_ptr: false, env: false });
                 self.pre.push(S::Expr(Ex::new(0, K::Call(n, vec![x, Ex::new(2, K::Addr(Base::Help("panic."), 0))]))));
                 // It does not come back.
-                self.pre.push(S::Loop(ir::Loop { top: None, body: vec![], step: vec![], bot: None, trips: 1.0, count: None }))
+                self.pre.push(S::Loop(ir::Loop { top: None, body: vec![], step: vec![], bot: None, trips: 1.0, guess: 0.0, count: None }))
             }
             TS::Expr(e) => {
                 let v = self.val(e)?;
@@ -3392,7 +3392,7 @@ impl FnCx<'_> {
                     first.append(&mut body);
                     body = first
                 }
-                self.pre.push(S::Loop(ir::Loop { top, body, step: vec![], bot: None, trips: 10.0, count: None }))
+                self.pre.push(S::Loop(ir::Loop { top, body, step: vec![], bot: None, trips: 10.0, guess: 0.0, count: None }))
             }
             TS::Steps(c, first, b, step) => {
                 let cond = match c {
@@ -3402,11 +3402,11 @@ impl FnCx<'_> {
                 let body = self.low_block(b)?;
                 let step = self.low_block(step)?;
                 let (top, bot) = if *first { (cond, None) } else { (None, cond) };
-                self.pre.push(S::Loop(ir::Loop { top, body, step, bot, trips: 10.0, count: None }))
+                self.pre.push(S::Loop(ir::Loop { top, body, step, bot, trips: 10.0, guess: 0.0, count: None }))
             }
             TS::Loop(b) => {
                 let body = self.low_block(b)?;
-                self.pre.push(S::Loop(ir::Loop { top: None, body, step: vec![], bot: None, trips: 10.0, count: None }))
+                self.pre.push(S::Loop(ir::Loop { top: None, body, step: vec![], bot: None, trips: 10.0, guess: 0.0, count: None }))
             }
             TS::For(v, lo, hi, b) => {
                 let signed = self.res(&lo.ty).signed();
@@ -3449,11 +3449,11 @@ impl FnCx<'_> {
                 let lp = match known {
                     Some((a, z)) => ir::Loop {
                         top: None, body, step, bot: Some(Ex::cmp(Rel::Ne, me, Ex::int(w, z))),
-                        trips: (z - a) as f32, count: if taken { None } else { Some((*v, z - a)) },
+                        trips: (z - a) as f32, guess: 0.0, count: if taken { None } else { Some((*v, z - a)) },
                     },
                     None => {
                         let r = if signed { Rel::LtS } else { Rel::LtU };
-                        ir::Loop { top: Some(Ex::cmp(r, me, end.unwrap())), body, step, bot: None, trips: 10.0, count: None }
+                        ir::Loop { top: Some(Ex::cmp(r, me, end.unwrap())), body, step, bot: None, trips: 10.0, guess: 0.0, count: None }
                     }
                 };
                 self.pre.push(S::Loop(lp))
@@ -3503,9 +3503,9 @@ impl FnCx<'_> {
                 let step = vec![S::Set(*p, Ex::bin(Op::Add, me.clone(), Ex::int(2, size)))];
                 let more = Ex::cmp(Rel::Ne, me, end);
                 self.pre.push(S::Loop(if some {
-                    ir::Loop { top: Some(more), body, step, bot: None, trips: 10.0, count: None }
+                    ir::Loop { top: Some(more), body, step, bot: None, trips: 10.0, guess: 0.0, count: None }
                 } else {
-                    ir::Loop { top: None, body, step, bot: Some(more), trips: *n as f32, count: Some((*p, *n as i32)) }
+                    ir::Loop { top: None, body, step, bot: Some(more), trips: *n as f32, guess: 0.0, count: Some((*p, *n as i32)) }
                 }))
             }
             TS::MatchE(e, arms, o, full) => {
@@ -3699,7 +3699,7 @@ impl FnCx<'_> {
                     let end = opt::add_const(a.clone(), *n as i32 * size);
                     self.pre.extend([S::Set(p, a), S::Loop(ir::Loop {
                         top: None, body, step: vec![S::Set(p, Ex::bin(Op::Add, Ex::local(2, p), Ex::int(2, size)))],
-                        bot: Some(Ex::cmp(Rel::Ne, Ex::local(2, p), end)), trips: *n as f32, count: Some((p, *n as i32)),
+                        bot: Some(Ex::cmp(Rel::Ne, Ex::local(2, p), end)), trips: *n as f32, guess: 0.0, count: Some((p, *n as i32)),
                     })])
                 }
             }
@@ -3811,7 +3811,7 @@ impl FnCx<'_> {
                     body: vec![S::Store(Ex::local(2, q), Ex::load(2, Ex::local(2, p))), step(p), step(q)],
                     step: vec![S::Set(c, Ex::bin(Op::Add, Ex::local(cw, c), Ex::int(cw, -1)))],
                     bot: Some(Ex::cmp(Rel::Ne, Ex::local(cw, c), Ex::int(cw, 0))),
-                    trips: (n / 2) as f32,
+                    trips: (n / 2) as f32, guess: 0.0,
                     count: None,
                 }))
             }
@@ -4235,7 +4235,7 @@ impl FnCx<'_> {
             top: Some(Ex::cmp(Rel::Ne, Ex::local(1, c), Ex::int(1, 0))),
             body: vec![S::Wide(by(1), x, y, zero)],
             step: vec![S::Set(c, Ex::bin(Op::Add, Ex::local(1, c), Ex::int(1, -1)))],
-            bot: None, trips: 8.0, count: None,
+            bot: None, trips: 8.0, guess: 0.0, count: None,
         })]);
         Ok((Ex::local(2, x), Ex::local(2, y)))
     }
@@ -4364,7 +4364,7 @@ impl FnCx<'_> {
                 };
                 let k = self.cx.kind_of(ir::Sig { params: vec![], ret_w: 0, ret_ptr: false, env: false });
                 let stop = S::Expr(Ex::new(0, K::Call(k, vec![Ex::new(2, K::Addr(Base::Help("range."), 0))])));
-                let never = S::Loop(ir::Loop { top: None, body: vec![], step: vec![], bot: None, trips: 1.0, count: None });
+                let never = S::Loop(ir::Loop { top: None, body: vec![], step: vec![], bot: None, trips: 1.0, guess: 0.0, count: None });
                 self.pre.push(S::If(Ex::cmp(if *le { Rel::GtU } else { Rel::GeU }, a, b), vec![stop, never], vec![]));
                 x
             }

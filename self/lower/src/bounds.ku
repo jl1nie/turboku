@@ -6,6 +6,9 @@
 // change, or 0. A slice stands for its length. Values are those of mathematics: a sum
 // that may not fit in its type is not known.
 unsafe
+use fr_arms
+use fr_items
+use fr_sts
 use mem
 use sy
 use fr
@@ -54,8 +57,7 @@ fn forget(v: Option<*fr.Var>) {
 // a + d <= b from now on.
 fn add(a: Option<*fr.Var>, b: Option<*fr.Var>, d: i16) {
     if a == b || d == BIG || d == LEAST { return }
-    for i in 0..now.n {
-        let f = &now.facts[i]
+    for f in &now.facts[..now.n] {
         if f.a == a && f.b == b {
             if d > f.d { f.d = d }
             return
@@ -67,8 +69,7 @@ fn add(a: Option<*fr.Var>, b: Option<*fr.Var>, d: i16) {
 }
 fn direct(a: Option<*fr.Var>, b: Option<*fr.Var>) -> i16 {
     if a == b { return 0 }
-    for i in 0..now.n {
-        let f = &now.facts[i]
+    for f in &now.facts[..now.n] {
         if f.a == a && f.b == b { return f.d }
     }
     return LEAST
@@ -77,8 +78,7 @@ fn direct(a: Option<*fr.Var>, b: Option<*fr.Var>) -> i16 {
 fn apart(a: Option<*fr.Var>, b: Option<*fr.Var>) -> i16 {
     var best = direct(a, b)
     if a == b { return best }
-    for i in 0..now.n {
-        let f = &now.facts[i]
+    for f in &now.facts[..now.n] {
         if f.a == a && f.b != b {
             let d = direct(f.b, b)
             if d != LEAST { best = larger(best, sum(f.d, d)) }
@@ -120,8 +120,7 @@ fn join(s: *State) {
         return
     }
     // What it says may follow here too.
-    for i in 0..s.n {
-        let f = &s.facts[i]
+    for f in &s.facts[..s.n] {
         if direct(f.a, f.b) == LEAST { add(f.a, f.b, apart(f.a, f.b)) }
     }
     let here = now
@@ -306,8 +305,7 @@ fn made(e: *fr.Node, r: *Value) {
 }
 // Below something of its type there is room for as much.
 fn room(x: *Value, d: i16, ty: u8) -> bool {
-    for i in 0..now.n {
-        let f = &now.facts[i]
+    for f in &now.facts[..now.n] {
         if f.a == x.v && f.d >= sum(x.d, d) && let Some(b) = f.b { if ty == sy.U16 || b.ty == ty { return true } }
     }
     return false
@@ -388,10 +386,8 @@ fn assume(e: *fr.Node, yes: bool) {
 fn plain(e: *fr.Node) -> bool {
     if e.op == fr.DO { return false }
     if e.op == fr.CALL || e.op == fr.MAKE {
-        var rest = fr.args(e)
-        while let Some(a) = rest {
+        for a in fr_items.of(fr.args(e)) {
             if !plain(a.a) { return false }
-            rest = a.next
         }
         return true
     }
@@ -401,10 +397,8 @@ fn two(op: u8) -> bool { return op >= fr.LAND && op <= fr.SHR || op == fr.ELEM |
 
 // ---- the way through ----
 fn items(l: Option<*fr.Item>) {
-    var rest = l
-    while let Some(a) = rest {
+    for a in fr_items.of(l) {
         visit(a.a)
-        rest = a.next
     }
 }
 fn visit(e: *fr.Node) {
@@ -464,8 +458,7 @@ fn give(to: *fr.Node, from: *fr.Node) {
     } else { value(e, &t) }
     if t.v == v {
         // It moves: so does what is known.
-        for i in 0..now.n {
-            let f = &now.facts[i]
+        for f in &now.facts[..now.n] {
             var d = t.d
             if f.a == v { d = 0 - d }
             if f.a == v || f.b == v { f.d = smaller(sum(f.d, d), BIG - 1) }
@@ -496,8 +489,7 @@ fn give(to: *fr.Node, from: *fr.Node) {
 }
 // What a loop changes is not known in it, but for the side from which it moves away.
 fn changes(l: Option<*fr.St>) {
-    var rest = l
-    while let Some(s) = rest {
+    for s in fr_sts.of(l) {
         match s.op {
             fr.SET | fr.INIT => if s.a.op == fr.LOCAL {
                 let v = Some(s.a.a as *fr.Var)
@@ -522,15 +514,12 @@ fn changes(l: Option<*fr.St>) {
                 changes((s as *fr.Loop).step)
             }
             fr.MATCH => {
-                var arms = (s as *fr.Match).arms
-                while let Some(a) = arms {
+                for a in fr_arms.of((s as *fr.Match).arms) {
                     changes(a.body)
-                    arms = a.next
                 }
             }
             _ => {}
         }
-        rest = s.next
     }
 }
 fn loop_(s: *fr.Loop) {
@@ -582,10 +571,8 @@ fn test(c: Option<*fr.Node>, no: *State) {
     mem.high = h
 }
 fn block(l: Option<*fr.St>) {
-    var rest = l
-    while let Some(s) = rest {
+    for s in fr_sts.of(l) {
         stmt(s)
-        rest = s.next
     }
 }
 fn stmt(s: *fr.St) {
@@ -623,13 +610,11 @@ fn stmt(s: *fr.St) {
             let was = saved()
             let end = dead()
             var others = false
-            var arms = (s as *fr.Match).arms
-            while let Some(a) = arms {
+            for a in fr_arms.of((s as *fr.Match).arms) {
                 if a.keys == None { others = true }
                 copy(now, was)
                 block(a.body)
                 join_to(end)
-                arms = a.next
             }
             if others { copy(now, end) } else {
                 copy(now, was)

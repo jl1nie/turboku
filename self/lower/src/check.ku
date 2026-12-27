@@ -172,11 +172,7 @@ fn drop(v: u16) {
 }
 // Those from there on end, the last ones first.
 fn leave(from: u16) {
-    var i = lives
-    while i > from {
-        i -= 1
-        drop(u16(live[i]))
-    }
+    for i in (from..lives).rev() { drop(u16(live[i])) }
 }
 
 // ---- uses ----

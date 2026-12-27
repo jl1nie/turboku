@@ -1,6 +1,9 @@
 // Writes what this stage found out: typed trees of the functions, and everything else in the
 // form that the later stages want. SPEC 22 has both.
 unsafe
+use fr_arms
+use fr_items
+use fr_sts
 use mem
 use lex
 use token
@@ -9,6 +12,7 @@ use sy
 use fr
 use file
 use say
+use sy_fields
 
 var held: bool                  // the value of a variable, which is put together in memory
 fn b(x: u8) {
@@ -123,12 +127,10 @@ fn part(off: u16, ty: u8) {
 }
 fn parts(l: Option<*sy.Field>, of: u8, from: u16) {
     var off = from
-    var rest = l
-    while let Some(f) = rest {
+    for f in sy_fields.of(l) {
         let q = sy.subst(f.ty, of)
         part(off, q)
         off += sy.size(q)
-        rest = f.next
     }
     b(0)
 }
@@ -164,11 +166,9 @@ fn owner(t: u8) {
             b(0)
         }
         sy.ENUM => {
-            var rest = s.list
-            while let Some(v) = rest {
+            for v in sy_fields.of(s.list) {
                 b(1 + u8(sy.owner_in(v.list, t)))
                 parts(v.list, t, 1)
-                rest = v.next
             }
             b(0)
         }
@@ -207,16 +207,12 @@ pub fn spell(n: u16) {
 }
 fn items(l: Option<*fr.Item>) {
     var k: u16 = 0
-    var rest = l
-    while let Some(a) = rest {
+    for a in fr_items.of(l) {
         k += 1
-        rest = a.next
     }
     n(k)
-    rest = l
-    while let Some(a) = rest {
+    for a in fr_items.of(l) {
         ex(a.a)
-        rest = a.next
     }
 }
 // The variables that closures use are together, in a variable of their own.
@@ -258,13 +254,11 @@ fn field(e: *fr.Node, t: u8) -> u8 {
     if sy.kind[t] != sy.STRUCT || q == t { return 0 }
     var i: u8 = 0
     var off = e.val
-    var rest = sy.sym(t).list
-    while let Some(f) = rest {
+    for f in sy_fields.of(sy.sym(t).list) {
         i += 1
         let n = sy.size(sy.subst(f.ty, t))
         if off < n { return i }
         off -= n
-        rest = f.next
     }
     return i
 }
@@ -371,8 +365,7 @@ fn ex(e: *fr.Node) {
     }
 }
 fn block(l: Option<*fr.St>) {
-    var rest = l
-    while let Some(s) = rest {
+    for s in fr_sts.of(l) {
         if s.ty != 0 && s.ty != fr.NEW {
             b(fr.LINE)
             b(s.ty)
@@ -383,7 +376,6 @@ fn block(l: Option<*fr.St>) {
         }
         if s.op <= fr.NEVER || sy.owns && (s.a.a as *fr.Var).how != 0 { stmt(s) }
         if s.op == fr.OVER { gone(s.a.a as *fr.Var) }
-        rest = s.next
     }
     b(0)
 }
@@ -425,12 +417,10 @@ fn stmt(s: *fr.St) {
         }
         fr.MATCH => {
             ex(s.a)
-            var rest = (s as *fr.Match).arms
-            while let Some(a) = rest {
+            for a in fr_arms.of((s as *fr.Match).arms) {
                 b(1)
                 items(a.keys)
                 block(a.body)
-                rest = a.next
             }
             b(0)
         }
@@ -706,10 +696,8 @@ fn value(v: *fr.Node, ty: u8) {
     var k = sy.kind[t]
     if e.op == fr.MAKE && (k == sy.STRUCT || k == sy.TUPLE) {
         if !sy.unify(e.ty, t) { sy.differ(t, e.ty) }
-        var rest = (e as *fr.Call).args
-        while let Some(a) = rest {
+        for a in fr_items.of((e as *fr.Call).args) {
             value(a.a, sy.res(a.a.ty))
-            rest = a.next
         }
         return
     }

@@ -5,6 +5,9 @@
 // variable that has it. For one variable at a time it is found where it is still used, going
 // backward; then for each value it gets, going forward, what comes across it.
 unsafe
+use event_funs
+use event_uses
+use event_vars
 use con
 use mem
 use say
@@ -128,10 +131,8 @@ fn span(v: *event.Var, i: u16) {
     v.last = i
 }
 fn closure(id: u16) -> *event.Fun {
-    var rest = Some(f)
-    while let Some(c) = rest {
+    for c in event_funs.of(Some(f)) {
         if c.id == id { return c }
-        rest = c.next
     }
     return f
 }
@@ -145,10 +146,8 @@ fn has(e: *event.Ev, v: *event.Var) -> bool {
     return false
 }
 fn in_closure(id: u16, v: *event.Var) -> bool {
-    var rest = closure(id).uses
-    while let Some(u) = rest {
+    for u in event_uses.of(closure(id).uses) {
         if u.v == v { return true }
-        rest = u.next
     }
     return false
 }
@@ -172,9 +171,7 @@ fn backward(v: *event.Var) {
     loop {
         var more = false
         var back = false
-        var i = v.last + 1
-        while i != v.first {
-            i -= 1
+        for i in (v.first..v.last + 1).rev() {
             let e = all + i
             if e.op == event.GOTO && e.x < i { back = true }
             if bits[i] & LIVE == 0 && (uses(e, v) || !ends(e, v) && after(i, v)) {
@@ -228,8 +225,7 @@ struct Row { n: u8, all: [LOANS]Loan }
 var mine: Row
 var theirs: Row
 fn loan(to: *Row, kind: u8, v: u16, part: u8, change: bool, at: u16) {
-    for i in 0..to.n {
-        let l = &to.all[i]
+    for l in &to.all[..to.n] {
         if l.v == v && l.kind == kind && l.part == part {
             l.change = l.change || change
             return
@@ -255,8 +251,7 @@ fn sum(i: u16, to: *Row) {
         if e.op == event.DEF {
             if how == event.AS_IT_WAS { how = e.how }
             let s = srcs(e)
-            for j in 0..e.n {
-                let x = &s[j]
+            for x in &s[..e.n] {
                 if x.kind == event.CLOSURE { inside(x.v, to, e.line) } else if x.kind != event.VALUE && x.kind != event.ROOM {
                     var c = x.how
                     if how != event.AS_IT_WAS { c = how }
@@ -279,27 +274,21 @@ fn sum(i: u16, to: *Row) {
 }
 // What a closure has.
 fn inside(id: u16, to: *Row, at: u16) {
-    var rest = closure(id).uses
-    while let Some(u) = rest {
+    for u in event_uses.of(closure(id).uses) {
         var kind = event.LOCAL
         if u.v.flags & event.LENT != 0 && u.v.ty & 96 != 32 { kind = event.BEHIND }
         loan(to, kind, u.v as u16, 0, u.change, at)
-        rest = u.next
     }
 }
 
 // ---- what comes across ----
 // Whether v is one of those that the event does it with, or that they were made from.
 fn family(e: *event.Ev, v: *event.Var) -> bool {
-    var rest = f.vars
-    while let Some(x) = rest {
+    for x in event_vars.of(f.vars) {
         x.how &= ~event.MARK
-        rest = x.next
     }
-    var more_ = f.uses
-    while let Some(u) = more_ {
+    for u in event_uses.of(f.uses) {
         u.v.how &= ~event.MARK
-        more_ = u.next
     }
     if e.op == event.AT || e.op == event.DEF { var_(e.v).how |= event.MARK }
     if e.op == event.DEF { mark(e) }
@@ -319,10 +308,8 @@ fn mark(e: *event.Ev) -> bool {
     for i in 0..e.n {
         if s[i].kind == event.VALUE && one(var_(s[i].v)) { more = true }
         if s[i].kind == event.CLOSURE {
-            var rest = closure(s[i].v).uses
-            while let Some(u) = rest {
+            for u in event_uses.of(closure(s[i].v).uses) {
                 if one(u.v) { more = true }
-                rest = u.next
             }
         }
     }
@@ -361,15 +348,13 @@ fn meets(i: u16, e: *event.Ev) {
 fn row(i: u16, e: *event.Ev) {
     if e.mask & mask == 0 || e.v == here as u16 { return }
     sum(i, &theirs)
-    for k in 0..theirs.n {
-        let l = &theirs.all[k]
+    for l in &theirs.all[..theirs.n] {
         against(e, l.kind, l.v, l.part, l.change && (e.op == event.DEF || e.how != 0) || e.op == event.AT && e.how != 0)
     }
 }
 fn against(e: *event.Ev, kind_: u8, v: u16, part: u8, change: bool) {
     if kind_ == event.BEHIND && v == here as u16 { return }
-    for k in 0..mine.n {
-        let l = &mine.all[k]
+    for l in &mine.all[..mine.n] {
         if l.v == v && l.kind == kind_ && (change || l.change) && part != event.WITHIN && l.part != event.WITHIN && (part == 0 || l.part == 0 || part == l.part) {
             if kind != NONE && e.line >= line { return }
             // Who was made from another one does it in the name of that.
@@ -399,11 +384,9 @@ fn look(l: *Loan, e: *event.Ev) {
 
 // ---- a function ----
 fn spans() {
-    var rest = f.vars
-    while let Some(v) = rest {
+    for v in event_vars.of(f.vars) {
         v.first = event.NOBODY
         v.made = 0
-        rest = v.next
     }
     for i in 0..f.count {
         let e = all + i
@@ -415,20 +398,16 @@ fn spans() {
             for k in 0..e.n {
                 if s[k].kind == event.VALUE { span(var_(s[k].v), i) }
                 if s[k].kind == event.CLOSURE {
-                    var u = closure(s[k].v).uses
-                    while let Some(x) = u {
+                    for x in event_uses.of(closure(s[k].v).uses) {
                         span(x.v, i)
-                        u = x.next
                     }
                 }
             }
         }
         if e.op == event.USE || e.op == event.RETURN || e.op == event.KEEP || e.op == event.AT && (e.kind == event.VIA || e.kind == event.BEHIND) { span(var_(e.v), i) }
     }
-    rest = f.vars
-    while let Some(v) = rest {
+    for v in event_vars.of(f.vars) {
         if v.first != event.NOBODY && v.how & event.TEMP == 0 { longer(v) }
-        rest = v.next
     }
 }
 // What was there before a loop, and is used in it, is needed until its end.
@@ -507,8 +486,7 @@ fn masks() {
         let e = all + i
         if e.op == event.AT && e.kind != event.VIA { e.mask = bit(e.kind, e.v) } else if e.op == event.DEAD { e.mask = bit(event.LOCAL, e.v) } else if e.op == event.DEF || e.op == event.AT {
             sum(i, &mine)
-            for k in 0..mine.n {
-                let l = &mine.all[k]
+            for l in &mine.all[..mine.n] {
                 e.mask |= bit(l.kind, l.v)
                 if e.op == event.DEF && l.change { e.kind = 1 }
                 if l.kind == event.GLOBAL && (l.change && e.op == event.DEF || e.op == event.AT && e.how != 0) { facts.changes(l.v) }
@@ -538,25 +516,21 @@ fn leaves(e: *event.Ev, l: *Loan) {
 fn header() {
     if !f.gives || f.up != None { return }
     var n: u8 = 0
-    var rest = f.vars
-    while let Some(v) = rest {
+    for v in event_vars.of(f.vars) {
         if v.no != 0 && v.off == event.NOBODY {
             let t = v.ty & 111
             let some = v.flags & event.LENT != 0 && t != 40 || t & 79 == 75 || t & 15 == 9 && t & 32 == 0
             n += u8(some)
             if !some && f.from != 255 && v.no < 9 && f.from >> (v.no - 1) & 1 != 0 && found(NOT_LENT, f.first) { who = Some(v) }
         }
-        rest = v.next
     }
     if f.from == 255 && n > 1 { found(FROM, f.first) }
 }
 // A closure that uses variables of the function two around it needs the one between for that.
 pub fn share(c: *event.Fun) {
     let Some(up) = c.up else { return }
-    var rest = c.uses
-    while let Some(u) = rest {
+    for u in event_uses.of(c.uses) {
         if u.v.of != up { event.used(up, u.v, u.change) }
-        rest = u.next
     }
 }
 pub fn function(x: *event.Fun) {

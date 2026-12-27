@@ -2,7 +2,7 @@
 unsafe
 pub fn eq(a: []u8, b: []u8) -> bool {
     if a.len != b.len { return false }
-    for i in 0..a.len { if a[i] != b[i] { return false } }
+    for (x, y) in a.zip(b) { if x != y { return false } }
     return true
 }
 pub fn starts(s: []u8, with: []u8) -> bool {
@@ -10,14 +10,13 @@ pub fn starts(s: []u8, with: []u8) -> bool {
 }
 // Where a byte is first.
 pub fn find(s: []u8, c: u8) -> Option<u16> {
-    for i in 0..s.len { if s[i] == c { return Some(i) } }
+    for (i, x) in s.enumerate() { if x == c { return Some(i) } }
     return None
 }
 // What is before the first such byte, or all: until(&name, 0) is a text that is kept in an array.
 pub fn until(s: []u8, c: u8) -> []u8 {
-    var n: u16 = 0
-    while n < s.len && s[n] != c { n += 1 }
-    return s[..n]
+    for (i, x) in s.enumerate() { if x == c { return s[..i] } }
+    return s
 }
 // A text that ends in 0, as a slice without the 0.
 pub fn from(p: *u8) -> []u8 {

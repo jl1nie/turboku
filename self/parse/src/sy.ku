@@ -116,12 +116,13 @@ pub fn param(p: *u8) -> *u8 {
     return p + 2
 }
 
-// Most names are only those of variables in functions: symbols hang on the low half of the number
-// of their name.
-var heads: [256]Option<*Sym>
+// Most names are only those of variables in functions: symbols hang on the low 7 bits of the
+// number of their name; `high` has the next 8.
+const HEADS: u16 = 128
+var heads: [HEADS]Option<*Sym>
 pub fn find(n: u16, f: u8) -> Option<*Sym> {
-    var rest = heads[n & 255]
-    let high = u8(n >> 8)
+    var rest = heads[n & (HEADS - 1)]
+    let high = u8(n >> 7)
     while let Some(s) = rest && (s.what & FILE != f || s.high != high) {
         rest = Some(s.next)
         if s.flags & LAST != 0 { rest = None }
@@ -131,18 +132,18 @@ pub fn find(n: u16, f: u8) -> Option<*Sym> {
 pub fn name(s: *Sym) -> u16 {
     var p = s
     while p.flags & LAST == 0 { p = p.next }
-    return u16(s.high) << 8 | p.next as u16
+    return u16(s.high) << 7 | p.next as u16
 }
 pub fn add(n: u16, kind: u8) -> *Sym {
     if find(n, lex.file) != None { lex.wrong(n, why.IS_ALREADY_DEFINED) }
     let s = mem.at(mem.low) as *Sym
     s.what = kind | lex.file
     mem.keep(room(s))
-    s.high = u8(n >> 8)
+    s.high = u8(n >> 7)
     s.flags = 0
-    let head = &heads[n & 255]
+    let head = &heads[n & (HEADS - 1)]
     if let Some(k) = head.* { s.next = k } else {
-        s.next = (n & 255) as *Sym
+        s.next = (n & (HEADS - 1)) as *Sym
         s.flags = LAST
     }
     head.* = Some(s)

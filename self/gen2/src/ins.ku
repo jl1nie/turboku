@@ -9,9 +9,9 @@ pub struct Ins {
     mode: u8
     r: u8                       // a register, or what a call, a return or a branch needs to know
     push: u8                    // bytes on the stack below the frame
+    w: u8                       // how often it runs, as its place in gen.often
     s: u16                      // a variable, a label, or the number of a symbol
     o: u16                      // number or distance; of a label its position
-    w: u16                      // how often it runs
 }
 // Registers, also as sets.
 pub const A: u8 = 1

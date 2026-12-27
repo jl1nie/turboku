@@ -81,8 +81,7 @@ fn through(i: *ins.Ins) {
     }
 }
 fn liveness() {
-    for k in 0..n {
-        let i = list[k]
+    for i in list[..n] {
         if i.op == ins.LABEL {
             empty(i.s as *Need)
             i.push = 0
@@ -92,10 +91,7 @@ fn liveness() {
     while again {
         again = false
         empty(&now)
-        var k = n
-        while k != 0 {
-            k -= 1
-            let i = list[k]
+        for i in list[..n].rev() {
             if i.op == ins.LABEL {
                 let o = i.s as *Need
                 var differ = o.r != now.r
@@ -117,9 +113,7 @@ fn dead() -> bool {
     liveness()
     empty(&now)
     var hit = false
-    var k = n
-    while k != 1 {
-        k -= 1
+    for k in (1..n).rev() {
         let i = list[k]
         behind(i)
         if i.op < ins.LABEL && i.op != ins.PSHS && i.op != ins.LEAS && i.mode != ins.ABS && useless(i, list[k - 1]) {
@@ -178,11 +172,9 @@ fn can(i: *ins.Ins, r: u8) -> bool {
 fn steps() -> bool {
     var hit = false
     empty(&now)
-    var j = n
     // Whether X is needed behind the next one.
     var after = true
-    while j != 1 {
-        j -= 1
+    for j in (1..n).rev() {
         let l = list[j]
         behind(l)
         if j + 1 < n && direct(l, list[j + 1], after) { hit = true }
@@ -202,10 +194,7 @@ fn steps() -> bool {
         if !up { size = 0 - d }
         // Back to the earliest use with the right distance; the later ones can be adjusted.
         var best: Option<*ins.Ins> = None
-        var k = j
-        while k > 1 {
-            k -= 1
-            let i = list[k]
+        for i in list[1..j].rev() {
             if i.op == GONE { continue }
             if stops(i) || ins.defs(i) & r != 0 { break }
             if ins.uses(i) & r != 0 {
@@ -228,9 +217,7 @@ fn steps() -> bool {
         }
         if !up {
             // On to the next use without a distance.
-            k = j + 1
-            while k < n {
-                let i = list[k]
+            for i in list[j + 1..n] {
                 if i.op != GONE {
                     if stops(i) { break }
                     if (ins.uses(i) | ins.defs(i)) & r != 0 {
@@ -243,7 +230,6 @@ fn steps() -> bool {
                         break
                     }
                 }
-                k += 1
             }
         }
     }
@@ -445,15 +431,14 @@ fn frame() {
         rest = next(rest)
     }
     saved = 0
-    for k in 0..n {
-        let i = list[k]
+    for i in list[..n] {
         if i.op < ins.LABEL {
             let d = ins.defs(i)
             saved |= d & (ins.Y | ins.U) | ins.uses(i) & ins.U
         }
         if i.mode == ins.SLOT || i.mode == ins.SLOTI {
             let v = i.s as *tree.Var
-            if v.hi < 60000 { v.hi += i.w }
+            if v.hi < 60000 { v.hi += gen.often[i.w] }
         }
     }
     pushed = saved
@@ -572,15 +557,14 @@ pub fn tidy() {
     low = 0
     if pushed != 0 { add(5 + bytes_in(pushed), 8, 2) }
     if locals != 0 { add(5, 8, 2) }
-    for j in 0..n {
-        let i = list[j]
+    for i in list[..n] {
         if i.op == ins.RET {
             var m = pulls(i.r) | saved
-            if locals + values != 0 && m == saved { add(5, i.w, 2) }
-            if m != 0 { add(7 + bytes_in(m), i.w, 2) } else { add(5, i.w, 1) }
+            if locals + values != 0 && m == saved { add(5, gen.often[i.w], 2) }
+            if m != 0 { add(7 + bytes_in(m), gen.often[i.w], 2) } else { add(5, gen.often[i.w], 1) }
         } else if i.op != GONE {
             let c = ins.cycles(i)
-            add(c, i.w, ins.bytes)
+            add(c, gen.often[i.w], ins.bytes)
         }
     }
 }
@@ -668,8 +652,7 @@ pub fn write(sym: u16) {
         obj.here = start
         all_bytes(sym, start)
         again = false
-        for k in 0..n {
-            let i = list[k]
+        for i in list[..n] {
             if i.op == ins.BR && i.push == 0 {
                 let far = ((i.s as *ins.Ins).o - i.o) as i16
                 if far < -128 || far > 127 {
