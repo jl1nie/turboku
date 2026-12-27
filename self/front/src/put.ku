@@ -434,8 +434,8 @@ fn table(first: Option<*fr.Var>, result: Option<*fr.Var>, env: Option<*fr.Var>) 
         let caught = v.flags & fr.VCAUGHT != 0
         if !caught || param {
             type(v.ty)
-            var m = v.flags & 0x38
-            if caught { m &= 0x30 }
+            var m = v.flags & 0x38 | (v.flags & fr.VMUT) << 1
+            if caught { m &= 0x32 }
             b(m | u8(v.name != None) << 7 | u8(rest == result) << 6 | u8(rest == env && param))
             if v.flags & fr.VRANGE != 0 {
                 w(v.lo)

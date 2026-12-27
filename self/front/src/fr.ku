@@ -157,7 +157,9 @@ pub fn node(op: u8, ty: u8, a: *Node, b: *Node) -> *Node {
     n.b = b
     return n
 }
+var acts: u8                    // calls and DOs, for who asks if there is one more
 fn call_of(op: u8, ty: u8, args: Option<*Item>) -> *Call {
+    acts += 1
     let c = bare(op, ty) as *Call
     c.args = args
     return c
@@ -251,7 +253,7 @@ fn agree(n: *Node, t: u8) -> bool {
 fn expect(n: *Node, t: u8) { if !agree(n, t) { sy.differ(t, n.ty) } }
 fn integer(n: *Node) {
     if n.ty == LIT { return }
-    if sy.k(n.ty) == sy.ANY { sy.unify(n.ty, sy.fresh(sy.INT, 0, 0, 0)) }
+    if sy.k(n.ty) == sy.ANY { sy.unify(sy.fresh(sy.INT, 0, 0, 0), n.ty) }
     if !sy.is_int(n.ty) { lex.bad(why.EXPECTED_AN_INTEGER) }
 }
 
@@ -297,6 +299,7 @@ fn after(l: &List, n: *Node) -> *Node {
 }
 fn behind(l: Option<*St>, n: *Node) -> *Node {
     let d = bare(DO, n.ty) as *Do
+    acts += 1
     d.first = l
     d.b = n
     return d as *Node
@@ -569,7 +572,7 @@ fn cast(n: *Node, ty: u8) -> *Node {
     firm(n)
     if k == sy.BOOL && sy.k(n.ty) != sy.BOOL { lex.bad(why.TO_GET_A) }
     let from = sy.k(n.ty)
-    if from == sy.ANY { sy.unify(n.ty, sy.fresh(sy.INT, 0, 0, 0)) }
+    if from == sy.ANY { sy.unify(sy.fresh(sy.INT, 0, 0, 0), n.ty) }
     if from >= sy.SLICE && from <= sy.STRUCT || from == sy.VOID || k >= sy.SLICE && k != sy.FUN && !some { lex.bad(why.THIS_DOES_NOT_CONVERT) }
     if (k == sy.PTR || k == sy.FUN) && sy.niche(n.ty) != 0 { lex.bad(why.IT_MAY_BE) }
     return one(CAST, ty, n)
@@ -1360,7 +1363,7 @@ fn symbol(s: *sy.Sym) -> *Node {
         let t = opened(s)
         let n = made(t, values(s.list, t), 0)
         // A new Error has no number.
-        if s.what & sy.FILE == 0 && s.what & sy.KIND == sy.TYPE && lex.names + token.ERROR == sy.name(s) { return behind(Some(errno(constant(0, sy.U16))), n) }
+        if s.what & sy.FILE == 0 && s.what & sy.KIND == sy.TYPE && sy.name(s) == lex.names + token.ERROR { return behind(Some(errno(constant(0, sy.U16))), n) }
         return n
     }
     lex.want('(')
@@ -3038,11 +3041,15 @@ fn a_value(l: &mut List) {
             if global(e) { stays(x, why.GONE_WITH_FUNCTION) }
             add(&l, set(e, x))
         } else {
-            e = place_once(e, &l)
             var i: u8 = 8
             while i < 18 && signs[i] | 128 != op { i += 1 }
             if i == 18 { lex.bad(why.EXPECTED_END_OF) }
-            add(&l, set(e, fit(binary(LAND + i, part(e, 0, e.ty), expr()), e.ty)))
+            // The value first, then the place and what it holds.
+            let before = acts
+            var x = expr()
+            if acts != before { x = kept(x, &l) }
+            e = place_once(e, &l)
+            add(&l, set(e, fit(binary(LAND + i, part(e, 0, e.ty), x), e.ty)))
         }
     } else {
         if e.op != CALL && e.op != CALLV && e.op != DO { lex.bad(why.THIS_EXPRESSION_HAS) }
@@ -3129,7 +3136,7 @@ pub fn body(s: *sy.Sym) -> Option<*St> {
     losts = 0
     open(s)
     first = lex.line
-    if s.what & sy.FILE == 1 && lex.names + token.MAIN == sy.name(s) {
+    if s.what & sy.FILE == 1 && sy.name(s) == lex.names + token.MAIN {
         if sy.kind[ret] == sy.ENUM && is_error(ret) { fails = sy.k(sy.ta[ret]) == sy.U8 }
         // Its arguments are there as a []*u8, and what it gives goes out in B.
         let list = sy.res(p.*)

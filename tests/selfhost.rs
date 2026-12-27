@@ -959,3 +959,18 @@ fn mistakes_with_integers() {
         assert!(e.contains(own) && e.starts_with("m.ku:4:"), "{line}: {e}")
     }
 }
+/// An expression looks at things from left to right (SPEC 7): every line of the program says
+/// what it must give, and shows a dot when it does.
+#[test]
+fn left_to_right() {
+    let src = std::fs::read_to_string(home().join("tests/left_to_right.ku")).unwrap();
+    let mut said = vec![];
+    for (n, o) in [("rust", Options::default()), ("small", small()), ("plain", Options { search: false, ..Options::default() })] {
+        said.push((n, run(&ku::compile_for(&src, &o, project::target("fuzix").unwrap()).unwrap(), &["x"])))
+    }
+    for (n, l) in [("O0", 0), ("O1", 1), ("O2", 2)] {
+        said.push((n, with(&compiler().0, &[("order", &src)], l).and_then(|i| run(&i, &["x"]))))
+    }
+    let bad = said.iter().filter(|s| s.1.as_ref().map_or(true, |s| s.0 != 0 || s.1.contains('[') || !s.1.ends_with("\n1 0 2\n"))).map(|(n, s)| format!("{n}: {}", s.as_ref().map_or_else(|e| e.clone(), |s| s.1.clone()))).collect::<Vec<_>>();
+    assert!(bad.is_empty(), "{}", bad.join("\n"))
+}

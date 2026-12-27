@@ -268,10 +268,10 @@ fn devices_are_not_cached() {
 }
 #[test]
 fn evaluation_order() {
-    // Calls first, left to right; a compound assignment finds its place once.
+    // From left to right; a compound assignment finds its place once.
     let s = "var g: u8\nvar a: [4]u8\nfn next() -> u8 { g += 1\n return g }\n";
     assert_eq!(value(&format!("{s}fn f() -> u8 {{ return next() * 10 + next() }}"), &[]), 12);
-    assert_eq!(value(&format!("{s}fn f() -> u8 {{ return g + next() }}"), &[]), 2);
+    assert_eq!(value(&format!("{s}fn f() -> u8 {{ return g + next() }}"), &[]), 1);
     assert_eq!(value(&format!("{s}fn f() -> u8 {{ a[next()] += 5\n return a[1] * 10 + g }}"), &[]), 51);
     assert_eq!(value(&format!("{s}fn f(n: u8) -> u8 {{ if n > 3 && next() == 1 {{ return g + 10 }}\n return g }}"), &[1]), 0);
 }

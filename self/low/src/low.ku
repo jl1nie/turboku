@@ -240,17 +240,38 @@ fn has_b(o: u8) -> bool { return o >= fr.LAND && o <= fr.SHR || o == fr.ELEM || 
 fn of_long(e: *fr.Node) -> bool { return (e.op == fr.CAST || e.op >= fr.EQ && e.op <= fr.GT) && width(e.a) == 5 }
 fn has_a(o: u8) -> bool { return o >= fr.DEREF && o != fr.DO }
 // Something in it calls a function.
-fn calls(e: *fr.Node) -> bool {
-    if e.op == fr.CALL || e.op == fr.DO { return true }
-    if e.op == fr.MAKE {
-        var rest = fr.args(e)
-        while let Some(a) = rest {
-            if calls(a.a) { return true }
-            rest = a.next
-        }
-        return false
+fn calls(e: *fr.Node) -> bool { return has(e, fr.CALL) }
+// There is an `o` or a DO in it.
+fn has(e: *fr.Node, o: u8) -> bool {
+    if e.op == o || e.op == fr.DO { return true }
+    if e.op == fr.MAKE || e.op == fr.CALL { return among(e, o) }
+    return has_a(e.op) && has(e.a, o) || has_b(e.op) && has(e.b, o)
+}
+fn among(e: *fr.Node, o: u8) -> bool {
+    var rest = fr.args(e)
+    while let Some(a) = rest {
+        if has(a.a, o) { return true }
+        rest = a.next
     }
-    return has_a(e.op) && calls(e.a) || has_b(e.op) && calls(e.b)
+    return false
+}
+// Behind `pre`: it looks at something that a call could change, or with d a DO.
+fn reads(e: *fr.Node, d: bool) -> bool {
+    if e.op == fr.LOCAL {
+        let v = e.a as *fr.Var
+        return v.how == BLOCK || d && v.flags & fr.VCHANGES != 0
+    }
+    // A call has looked at all it needs when the next one is made.
+    if e.op == fr.CALL { return false }
+    if e.op == fr.ADDR { return e.a.op == fr.DEREF && reads(e.a.a, d) }
+    if e.op == fr.GLOB || e.op == fr.DEREF { return true }
+    return has_a(e.op) && reads(e.a, d) || has_b(e.op) && reads(e.b, d)
+}
+// Everything is looked at from left to right: x comes before y, which `pre` has not seen. In
+// what stays together calls are made first, and memory is read then.
+fn keep(x: *fr.Node, y: *fr.Node) -> *fr.Node {
+    if calls(x) && busy(y) || calls(y) && reads(x, has(y, fr.DO)) { return aside(x) }
+    return x
 }
 fn loads(e: *fr.Node) -> bool {
     if e.op == fr.LOCAL { return (e.a as *fr.Var).how == BLOCK }
@@ -258,19 +279,22 @@ fn loads(e: *fr.Node) -> bool {
     if e.op == fr.GLOB || e.op == fr.DEREF || e.op == fr.CALL || e.op == fr.DO || e.op == fr.MAKE { return true }
     return has_a(e.op) && loads(e.a) || has_b(e.op) && loads(e.b)
 }
-// Something has to happen before it.
+// Something has to happen before it, if only that `keep` puts a value aside.
 fn busy(e: *fr.Node) -> bool {
     if e.op == fr.DO || of_long(e) { return true }
     if e.op == fr.CALL || e.op == fr.MAKE {
-        if e.ty != sy.VOID && !small(e) { return true }
+        if e.ty != sy.VOID && !small(e) || through(e) { return true }
+        var before = false
         var rest = fr.args(e)
         while let Some(a) = rest {
             let k = width(a.a)
-            if k == 0 || k == 3 || busy(a.a) { return true }
+            if k == 0 || k == 3 || busy(a.a) || before && calls(a.a) { return true }
+            before = before || loads(a.a)
             rest = a.next
         }
         return false
     }
+    if e.op != fr.LAND && e.op != fr.LOR && has_b(e.op) && loads(e.a) && calls(e.b) { return true }
     return has_a(e.op) && busy(e.a) || has_b(e.op) && busy(e.b)
 }
 fn uses(e: *fr.Node, v: *fr.Var) -> bool {
@@ -314,29 +338,53 @@ fn pre(e: *fr.Node) -> *fr.Node {
             }
             e.a = pre(e.a)
             if has_b(e.op) {
-                if calls(e.a) && busy(e.b) { e.a = aside(e.a) }
+                e.a = keep(e.a, e.b)
                 e.b = pre(e.b)
             }
         }
     }
     return e
 }
-// Before the statements of the value at `end`: those before it that call something.
-fn hold(first: Option<*fr.Item>, end: *fr.Item) {
+// The same as `keep` for all values before the one at `end`; busy: that has statements.
+fn hold(first: Option<*fr.Item>, end: *fr.Item, busy: bool) {
+    let c = calls(end.a)
+    if !c && !busy { return }
+    let d = c && has(end.a, fr.DO)
+    var last: Option<*fr.Item> = None
     var rest = first
     while let Some(a) = rest && a != end {
-        if calls(a.a) { a.a = aside(a.a) }
+        if busy && calls(a.a) || c && reads(a.a, d) { last = rest }
+        rest = a.next
+    }
+    let Some(l) = last else { return }
+    rest = first
+    while let Some(a) = rest {
+        if calls(a.a) || c && reads(a.a, d) { a.a = aside(a.a) }
+        if a == l { return }
         rest = a.next
     }
 }
+// A call through a value, with calls for its arguments.
+fn through(e: *fr.Node) -> bool { return e.op == fr.CALL && (e as *fr.Call).what == VALUE && among(e, fr.CALL) }
 fn arguments(e: *fr.Node) {
     let all = fr.args(e)
     var rest = all
+    if through(e) {
+        // What is called comes last, but is looked at first. A lent function stays what it is.
+        while let Some(f) = rest {
+            rest = f.next
+            if rest == None && small(f.a) {
+                f.a = pre(f.a)
+                if calls(f.a) || reads(f.a, true) { f.a = aside(f.a) }
+            }
+        }
+        rest = all
+    }
     while let Some(a) = rest {
         let x = a.a
         let k = width(x)
         rest = a.next
-        if k == 0 || k == 3 || busy(x) { hold(all, a) }
+        hold(all, a, k == 0 || k == 3 || busy(x))
         if k >= 4 {
             // Two of them: length and address, or low and high.
             let s = both(x)
@@ -359,12 +407,9 @@ fn unsigned(e: *fr.Node) -> *fr.Node {
 fn word(l: *fr.Item) -> *fr.Node {
     let x = pre(l.a)
     if width(x) == 2 { return x }
-    let r = fr.node(fr.SHL, sy.U16, unsigned(x), fr.constant(8, sy.U8))
+    var r = fr.node(fr.SHL, sy.U16, unsigned(x), fr.constant(8, sy.U8))
     let Some(more) = l.next else { return r }
-    if busy(more.a) && calls(x) {
-        let y = aside(r)
-        return fr.node(fr.OR, sy.U16, y, unsigned(pre(more.a)))
-    }
+    r = keep(r, more.a)
     return fr.node(fr.OR, sy.U16, r, unsigned(pre(more.a)))
 }
 // A small struct or enum.
@@ -387,8 +432,7 @@ fn both(e: *fr.Node) -> Both {
         return both(e.b)
     }
     if e.op == fr.PAIR {
-        var p = pre(e.a)
-        if calls(p) && busy(e.b) { p = aside(p) }
+        let p = keep(pre(e.a), e.b)
         return Both(p, pre(e.b))
     }
     let p = seen(e)
@@ -411,13 +455,14 @@ fn sign(h: *fr.Node, signed: bool) -> *fr.Node {
     if signed { return two(fr.SHR, sy.I16, as_(h, sy.I16), fr.constant(15, sy.U8)) }
     return zero()
 }
-// Both sides, their calls in order.
+// The first side, with the second one still to come.
+fn left(e: *fr.Node) -> Both {
+    let x = both(e.a)
+    let h = keep(x.at, e.b)
+    return Both(h, keep(x.len, e.b))
+}
 fn sides(e: *fr.Node, y: &mut Both) -> Both {
-    var x = both(e.a)
-    if busy(e.b) || calls(e.b) {
-        if calls(x.at) { x.at = aside(x.at) }
-        if calls(x.len) { x.len = aside(x.len) }
-    }
+    let x = left(e)
     y = both(e.b)
     return x
 }
@@ -497,8 +542,7 @@ fn long(e: *fr.Node) -> Both {
         if let Some(p) = short(e.a) && let Some(q) = short(e.b) {
             let s = sy.signed(p.ty) || p.ty == sy.U8 && signed
             if s == (sy.signed(q.ty) || q.ty == sy.U8 && signed) {
-                var x = pre(p)
-                if calls(x) && (busy(q) || calls(q)) { x = aside(x) }
+                let x = keep(pre(p), q)
                 let y = pre(q)
                 var f: *u8 = "__umul32"
                 if s { f = "__smul32" }
@@ -535,10 +579,10 @@ fn longer(x: *fr.Node, from: u8) -> *fr.Node {
     if sy.signed(from) { return as_(x, sy.I16) }
     return as_(x, sy.U16)
 }
-fn shift(e: *fr.Node, left: bool, signed: bool) -> Both {
-    var x = both(e.a)
+fn shift(e: *fr.Node, up: bool, signed: bool) -> Both {
+    var x = left(e)
     var k = tree.WSHL
-    if !left { k = tree.WSHRU + u8(signed) }
+    if !up { k = tree.WSHRU + u8(signed) }
     if e.b.op == fr.CONST {
         let by = min(e.b.val, 32)
         var h = once(x.at)
@@ -547,17 +591,17 @@ fn shift(e: *fr.Node, left: bool, signed: bool) -> Both {
         if signed { word = sy.I16 }
         let eight = fr.constant(8, sy.U8)
         if by >= 32 {
-            if left { return Both(zero(), zero()) }
+            if up { return Both(zero(), zero()) }
             return Both(sign(h, signed), sign(h, signed))
         }
         if by >= 16 {
             let rest = fr.constant(by - 16, sy.U8)
-            if left { return Both(two(fr.SHL, sy.U16, l, rest), zero()) }
+            if up { return Both(two(fr.SHL, sy.U16, l, rest), zero()) }
             return Both(sign(h, signed), two(fr.SHR, word, as_(h, word), rest))
         }
         if by >= 8 {
             // A byte moves over.
-            if left {
+            if up {
                 h = two(fr.OR, sy.U16, two(fr.SHL, sy.U16, h, eight), two(fr.SHR, sy.U16, l, eight))
                 l = two(fr.SHL, sy.U16, l, eight)
             } else {
@@ -572,10 +616,6 @@ fn shift(e: *fr.Node, left: bool, signed: bool) -> Both {
         set(r.len, l)
         wide(k, u8(by & 7), r, r, r)
         return r
-    }
-    if calls(e.b) || busy(e.b) {
-        if calls(x.at) { x.at = aside(x.at) }
-        if calls(x.len) { x.len = aside(x.len) }
     }
     let c = temp(sy.U8, 0)
     set(c, pre(e.b))
@@ -653,8 +693,8 @@ fn into(to: *fr.Node, e: *fr.Node, new: bool) {
             if k == 0 {
                 // The caller says where the result goes.
                 arguments(e)
-                let c = e as *fr.Call
                 let where = fr.one(fr.ADDR, sy.PTR, to)
+                let c = e as *fr.Call
                 // Before what is called.
                 var behind: u16 = 0
                 if c.what == VALUE { behind = 1 + env_of(e) }
@@ -790,7 +830,7 @@ fn stmt(s: *fr.St) {
             if small(e) {
                 var v = pre(e)
                 if p.op == fr.DEREF {
-                    if busy(p.a) && calls(v) { v = aside(v) }
+                    v = keep(v, p.a)
                     p.a = pre(p.a)
                 }
                 set(p, v)

@@ -123,6 +123,8 @@ pub(crate) enum TEK {
     Plain(Box<TE>),
     /// A place whose address is known, only while lowering.
     At(Ex),
+    /// A value that was worked out, only while lowering; the high word of one with two.
+    Is(Ex, Ex),
     /// Statements that come first, then the value.
     Do(Vec<TS>, Box<TE>),
     /// Address and length make a slice; the bool picks the address of one, or its length.
@@ -440,7 +442,7 @@ impl TE {
         match &self.k {
             TEK::Call(..) | TEK::CallP(..) | TEK::Replace(..) | TEK::Do(..) | TEK::Panic(_) | TEK::Show(..) => true,
             TEK::Plain(a) | TEK::Half(a, _) => a.calls(),
-            TEK::Empty | TEK::At(_) | TEK::Func(_) | TEK::Closure(_) | TEK::Int(_) | TEK::Local(_) | TEK::Global(_) | TEK::Str(_) => false,
+            TEK::Empty | TEK::At(_) | TEK::Is(..) | TEK::Func(_) | TEK::Closure(_) | TEK::Int(_) | TEK::Local(_) | TEK::Global(_) | TEK::Str(_) => false,
             TEK::Deref(a) | TEK::Field(a, _) | TEK::Un(_, a) | TEK::Cast(a) | TEK::Addr(a) => a.calls(),
             TEK::Index(a, b, _) | TEK::Bin(_, a, b) | TEK::Slice(a, b) => a.calls() || b.calls(),
             TEK::Make(_, a) => a.iter().any(|a| a.calls()),
@@ -453,6 +455,15 @@ impl TE {
             TEK::Make(_, a) => a.iter().all(|a| a.still()),
             _ => false,
         }
+    }
+}
+/// The variable in memory that an address belongs to.
+fn root(a: &Ex) -> Option<V> {
+    match &a.k {
+        K::Addr(Base::Local(v), _) => Some(*v),
+        K::Elem { base, .. } => root(base),
+        K::Bin(Op::Add, a, _) => root(a),
+        _ => None,
     }
 }
 impl Cx {
@@ -1005,6 +1016,8 @@ enum Place {
 pub(crate) struct FnCx<'a> {
     /// Statements an expression needs first.
     pre: Vec<S>,
+    /// The left side of the next operator is what a place holds, read after the right side.
+    late: bool,
     pub cx: &'a mut Cx,
     slots: Vec<Slot>,
     pub vars: Vec<LVar>,
@@ -1059,6 +1072,7 @@ impl FnCx<'_> {
         let sig = cx.sigs[cx.fn_ids[&f.name]].clone();
         let mut c = FnCx {
             pre: vec![],
+            late: false,
             cx, slots: vec![], vars: vec![], scope: vec![vec![]], lits: vec![], ranges: vec![],
             loops: 0, chained: false, ret: sig.ret.clone(), ivars: vec![], out: None, boxed: vec![], split: vec![],
             clos: vec![], level: 0, pairs: HashMap::new(), caught: vec![], block_var: None, first: 0, envs: vec![], up: vec![], used: vec![],
@@ -2878,19 +2892,72 @@ impl FnCx<'_> {
         }
         Ok(std::mem::replace(&mut self.pre, outer))
     }
-    /// Statements were added after `mark`: values made earlier that call something
-    /// go into variables before them, so that calls keep their order.
-    fn hold(&mut self, mark: usize, xs: &mut [Ex]) {
-        if self.pre.len() == mark {
-            return;
+    /// The values `ys` came after `xs`, with statements from `mark` on: what of `xs` they could
+    /// change goes into variables before them, so that everything is looked at from left to right.
+    /// In what remains, calls are made first and memory is read then.
+    fn hold(&mut self, mark: usize, xs: &mut [Ex], ys: &[&Ex]) {
+        let more = self.pre.len() > mark;
+        let mut set = Vec::new();
+        let mut changes = ys.iter().any(|y| y.has_call());
+        for s in &self.pre[mark..] {
+            changes |= self.changes(s, &mut set)
         }
+        let late = |x: &Ex| changes && self.reads(x) || !set.is_empty() && x.any(&mut |e| matches!(e.k, K::Local(v) if set.contains(&v)));
+        let last = xs.iter().rposition(|x| more && x.has_call() || late(x));
+        let Some(last) = last else { return };
+        let which = xs[..=last].iter().map(|x| x.has_call() || late(x)).collect::<Vec<_>>();
         let mut at = mark;
-        for x in xs {
-            if x.has_call() {
-                let t = self.temp(x.w, false);
-                let old = std::mem::replace(x, Ex::local(x.w, t));
-                self.pre.insert(at, S::Set(t, old));
-                at += 1
+        for (x, _) in xs.iter_mut().zip(which).filter(|x| x.1) {
+            let t = self.temp(x.w, false);
+            let old = std::mem::replace(x, Ex::local(x.w, t));
+            self.pre.insert(at, S::Set(t, old));
+            at += 1
+        }
+    }
+    /// Reads memory that a call or a statement could change.
+    fn reads(&self, x: &Ex) -> bool {
+        // A constant.
+        fn fixed(cx: &Cx, a: &Ex) -> bool {
+            match &a.k {
+                K::Addr(Base::Str(_), _) => true,
+                K::Addr(Base::Global(g), _) => !cx.globals[*g].2,
+                K::Elem { base, .. } => fixed(cx, base),
+                K::Bin(Op::Add, a, _) => fixed(cx, a),
+                _ => false,
+            }
+        }
+        x.any(&mut |e| matches!(&e.k, K::Load(a) if !fixed(self.cx, a) && !self.own_temp(a)))
+    }
+    /// In memory that the compiler took for a value on its way.
+    fn own_temp(&self, a: &Ex) -> bool {
+        matches!(root(a), Some(v) if v >= self.vars.len() && Some(v) != self.block_var)
+    }
+    /// Whether a statement can change memory that has a name; the variables it sets are added.
+    fn changes(&self, s: &S, set: &mut Vec<V>) -> bool {
+        let call = |e: &Ex| e.has_call();
+        let all = |b: &[S], set: &mut Vec<V>| b.iter().fold(false, |c, s| self.changes(s, set) || c);
+        match s {
+            S::Set(v, e) => {
+                set.push(*v);
+                call(e)
+            }
+            S::Store(a, e) => {
+                !self.own_temp(a) || call(a) || call(e)
+            }
+            S::Expr(e) => call(e),
+            S::If(c, a, b) => all(a, set) | all(b, set) | call(c),
+            S::Loop(l) => all(&l.body, set) | all(&l.step, set) | l.top.iter().chain(&l.bot).any(call),
+            S::Switch(e, a, o, _) => a.iter().fold(false, |c, a| all(&a.1, set) || c) | all(o, set) | call(e),
+            S::Break | S::Continue => false,
+            S::Ret(_) | S::RetE(..) => false,
+            S::CallE(_, a, x, y) => {
+                set.extend([*x, *y]);
+                // A routine of the runtime changes nothing.
+                a.iter().any(call) || !matches!(a.last(), Some(Ex { k: K::Addr(Base::Help(_), _), .. }))
+            }
+            S::Wide(_, x, y, a) => {
+                set.extend([*x, *y]);
+                a.iter().any(call)
             }
         }
     }
@@ -2900,7 +2967,7 @@ impl FnCx<'_> {
         for e in es {
             let mark = self.pre.len();
             let x = self.val(e)?;
-            self.hold(mark, &mut v);
+            self.hold(mark, &mut v, &[&x]);
             v.push(x)
         }
         Ok(v)
@@ -2941,24 +3008,47 @@ impl FnCx<'_> {
                 } else {
                     let (mark, mut v) = (self.pre.len(), [v]);
                     let a = self.addr(l)?;
-                    self.hold(mark, &mut v);
+                    self.hold(mark, &mut v, &[&a]);
                     let [v] = v;
                     self.pre.push(S::Store(a, v))
                 }
             }
+            // The value first, then the place and what it holds.
+            TS::Update(l, e) if l.calls() && matches!(&e.k, TEK::Bin(_, _, r) if r.calls()) => {
+                let TEK::Bin(op, a, r) = &e.k else { unreachable!() };
+                let v = if self.res(&r.ty).wide() {
+                    let (h, l) = self.wide(r)?;
+                    (self.simple(l), self.simple(h))
+                } else {
+                    let x = self.val(r)?;
+                    let t = self.temp(x.w, false);
+                    self.pre.push(S::Set(t, x.clone()));
+                    (Ex::local(x.w, t), Ex::int(2, 0))
+                };
+                let r = Box::new(TE { k: TEK::Is(v.0, v.1), ..(**r).clone() });
+                self.low(&TS::Update(l.clone(), TE { k: TEK::Bin(*op, a.clone(), r), ..e.clone() }))?
+            }
             TS::Update(l, e) if self.res(&l.ty).wide() => {
                 let TEK::Bin(op, _, r) = &e.k else { unreachable!() };
                 // The place once, then as an address.
+                let r = if r.calls() && !matches!(l.k, TEK::Local(_)) {
+                    let (h, l) = self.wide(r)?;
+                    let (l, h) = (self.simple(l), self.simple(h));
+                    &Box::new(TE { k: TEK::Is(l, h), ..(**r).clone() })
+                } else { r };
                 let place = if let TEK::Local(_) = l.k { l.clone() } else {
                     let Place::Mem(a) = self.seen(l)? else { unreachable!() };
                     TE { k: TEK::At(a), ..l.clone() }
                 };
                 let v = TE { k: TEK::Bin(*op, Box::new(place.clone()), r.clone()), ..e.clone() };
                 let to = self.place(&place)?;
+                self.late = !matches!(op, BinOp::Shl | BinOp::Shr);
                 self.into(to, &v, false)?
             }
             TS::Update(l, e) => {
+                self.late = true;
                 let v = self.val(e)?;
+                self.late = false;
                 if let TEK::Local(x) = l.k
                     && self.loose_var(x)
                 {
@@ -3533,7 +3623,11 @@ impl FnCx<'_> {
                         self.into(Place::Mem(p), a, new)?;
                         continue;
                     }
+                    let mark = self.pre.len();
                     let v = self.val(a)?;
+                    let mut old = vals.iter().map(|v: &(Ex, Ex)| v.1.clone()).collect::<Vec<_>>();
+                    self.hold(mark, &mut old, &[&v]);
+                    vals.iter_mut().zip(old).for_each(|(v, x)| v.1 = x);
                     if new || args.len() == 1 || matches!(v.k, K::Int(_) | K::Local(_)) {
                         vals.push((p, v))
                     } else {
@@ -3610,19 +3704,19 @@ impl FnCx<'_> {
             let mark = self.pre.len();
             if let Ty::Clo(_) = a.ty {
                 let (f, e) = self.lent_fn(a)?;
-                self.hold(mark, &mut v);
+                self.hold(mark, &mut v, &[&f, &e]);
                 v.extend([f, e]);
                 continue;
             }
             if self.res(&a.ty).pair() {
                 let (h, l) = self.wide(a)?;
-                self.hold(mark, &mut v);
+                self.hold(mark, &mut v, &[&h, &l]);
                 v.extend([l, h]);
                 continue;
             }
             if !self.agg(&a.ty) {
                 let x = self.val(a)?;
-                self.hold(mark, &mut v);
+                self.hold(mark, &mut v, &[&x]);
                 v.push(x);
                 continue;
             }
@@ -3640,7 +3734,7 @@ impl FnCx<'_> {
             self.ivars[t].addr_taken = true;
             let p = Ex::new(2, K::Addr(Base::Local(t), 0));
             self.into(Place::Mem(p.clone()), a, true)?;
-            self.hold(mark, &mut v);
+            self.hold(mark, &mut v, &[]);
             v.push(p)
         }
         Ok(v)
@@ -3678,10 +3772,13 @@ impl FnCx<'_> {
             s.pre.push(S::Set(t, x));
             Ex::local(2, t)
         };
-        // Arguments that call may change where the target is kept.
-        let t = if t.has_call() || args.iter().any(|a| a.calls()) && !matches!(t.k, K::Addr(..)) { aside(self, t) } else { t };
+        let t = if t.has_call() { aside(self, t) } else { t };
         let e = e.map(|e| aside(self, e));
+        let mark = self.pre.len();
         let mut v = self.args(args)?;
+        let mut t = [t];
+        self.hold(mark, &mut t, &v.iter().collect::<Vec<_>>());
+        let [t] = t;
         v.extend(out);
         v.push(t);
         let kind = self.cx.kind(&ty, e.is_some());
@@ -3704,6 +3801,7 @@ impl FnCx<'_> {
         let signed = ty.signed();
         Ok(match &e.k {
             TEK::Int(v) => (Ex::int(2, (*v >> 16) as i32), Ex::int(2, *v as i32)),
+            TEK::Is(l, h) => (h.clone(), l.clone()),
             TEK::Do(b, v) => {
                 b.iter().try_for_each(|s| self.low(s))?;
                 return self.wide(v);
@@ -3754,11 +3852,12 @@ impl FnCx<'_> {
                     return Ok(self.routine(if x.1 { "__smul32" } else { "__umul32" }, vec![p, q]));
                 }
                 let mark = self.pre.len();
+                let late = std::mem::take(&mut self.late);
                 let (ah, al) = self.wide(a)?;
                 let mid = self.pre.len();
                 let (bh, bl) = self.wide(b)?;
                 let mut x = [ah, al];
-                self.hold(mid.max(mark), &mut x);
+                if !late { self.hold(mid.max(mark), &mut x, &[&bh, &bl]) }
                 let [ah, al] = x;
                 match op {
                     BinOp::Add => self.carry(ir::W::Add, [ah, al, bh, bl]),
@@ -3853,7 +3952,7 @@ impl FnCx<'_> {
         let mark = self.pre.len();
         let n = self.val(b)?;
         let mut v = [h, l];
-        self.hold(mark.max(mid), &mut v);
+        self.hold(mark.max(mid), &mut v, &[&n]);
         let [h, l] = v;
         let (x, y, c) = (self.temp(2, false), self.temp(2, false), self.temp(1, false));
         let zero = Box::new([0; 4].map(|_| Ex::int(2, 0)));
@@ -3871,7 +3970,7 @@ impl FnCx<'_> {
         let mid = self.pre.len();
         let (bh, bl) = self.wide(b)?;
         let mut x = [ah, al];
-        self.hold(mid, &mut x);
+        self.hold(mid, &mut x, &[&bh, &bl]);
         let [ah, al] = x;
         let and = |a: Ex, b: Ex| Ex::new(1, K::And(Box::new(a), Box::new(b)));
         let or = |a: Ex, b: Ex| Ex::new(1, K::Or(Box::new(a), Box::new(b)));
@@ -3912,7 +4011,7 @@ impl FnCx<'_> {
                 let scale = self.cx.size(&self.res(&e.ty), e.line)? as i32;
                 let (mark, mut b) = (self.pre.len(), [base]);
                 let idx = self.val(i)?;
-                self.hold(mark, &mut b);
+                self.hold(mark, &mut b, &[&idx]);
                 let [base] = b;
                 Ex::new(2, K::Elem { base: Box::new(base), idx: Box::new(idx), signed, scale, len })
             }
@@ -3961,6 +4060,7 @@ impl FnCx<'_> {
                 return self.val(&e);
             }
             TEK::Plain(_) | TEK::At(_) => unreachable!(),
+            TEK::Is(x, _) => x.clone(),
             TEK::Do(b, v) => {
                 b.iter().try_for_each(|s| self.low(s))?;
                 self.val(v)?
@@ -4054,6 +4154,7 @@ impl FnCx<'_> {
             TEK::Bin(op, a, b) => {
                 let ta = self.res(&a.ty);
                 let sg = ta.signed();
+                let late = std::mem::take(&mut self.late);
                 let x = self.val(a)?;
                 let mid = self.pre.len();
                 let y = self.val(b)?;
@@ -4068,7 +4169,9 @@ impl FnCx<'_> {
                     return Ok(Ex::local(1, t));
                 }
                 let mut h = [x];
-                self.hold(mid, &mut h);
+                if !late && !matches!(op, BinOp::LAnd | BinOp::LOr) {
+                    self.hold(mid, &mut h, &[&y]);
+                }
                 let [x] = h;
                 if let Ty::Ptr(t) = &ta
                     && matches!(op, BinOp::Add | BinOp::Sub)

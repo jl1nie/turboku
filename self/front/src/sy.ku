@@ -346,9 +346,9 @@ pub fn size(x: u8) -> u16 {
     if q < U16 { return u16(q != VOID) }
     if q <= I16 || q == PTR || q == FUN { return 2 }
     if q <= I32 || q == SLICE || q == CLO { return 4 }
-    if q == ARR { return tn[t] * size(ta[t]) }
+    if q == ARR { return size(ta[t]) * tn[t] }
     if q == TUPLE { return size(ta[t]) + size(tb[t]) }
-    if q == LIST { return tn[t] * size(ta[t]) + 1 + u16(tn[t] > 255) }
+    if q == LIST { return size(ta[t]) * tn[t] + 1 + u16(tn[t] > 255) }
     if q < STRUCT || q > ENUM { lex.bad(why.A_TYPE_IS) }
     if niche(t) != 0 { return 2 }
     deep += 1

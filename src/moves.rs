@@ -142,7 +142,7 @@ pub(crate) fn inside_of<'a>(s: &'a mut TS) -> (Vec<&'a mut TE>, Vec<&'a mut Vec<
 /// The expressions right inside of one, in the order they are worked out.
 pub(crate) fn parts_of(e: &mut TE) -> Vec<&mut TE> {
     match &mut e.k {
-        TEK::Int(_) | TEK::Local(_) | TEK::Global(_) | TEK::Str(_) | TEK::Func(_) | TEK::Closure(_) | TEK::At(_) | TEK::Empty => vec![],
+        TEK::Int(_) | TEK::Local(_) | TEK::Global(_) | TEK::Str(_) | TEK::Func(_) | TEK::Closure(_) | TEK::At(_) | TEK::Is(..) | TEK::Empty => vec![],
         TEK::Deref(a) | TEK::Field(a, _) | TEK::Un(_, a) | TEK::Cast(a) | TEK::Addr(a) | TEK::Plain(a) | TEK::Half(a, _) | TEK::Panic(a) | TEK::Do(_, a) => vec![a],
         TEK::Index(a, b, _) | TEK::Bin(_, a, b) | TEK::Replace(a, b) | TEK::Slice(a, b) => vec![a, b],
         TEK::Call(_, a) | TEK::Make(_, a) => a.iter_mut().collect(),
@@ -624,7 +624,7 @@ impl Ck<'_, '_> {
             Ok(())
         };
         match &e.k {
-            TEK::Int(_) | TEK::Str(_) | TEK::Func(_) | TEK::At(_) | TEK::Empty => (),
+            TEK::Int(_) | TEK::Str(_) | TEK::Func(_) | TEK::At(_) | TEK::Is(..) | TEK::Empty => (),
             TEK::Do(b, x) => {
                 self.first(b, maybe, u)?;
                 self.ex(x, take, maybe, u)?

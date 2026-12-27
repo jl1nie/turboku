@@ -72,7 +72,7 @@ fn behind(i: *ins.Ins) {
 }
 // and to that before it.
 fn through(i: *ins.Ins) {
-    now.r = now.r & ~ins.defs(i) | ins.uses(i)
+    now.r = ~ins.defs(i) & now.r | ins.uses(i)
     if i.mode >= ins.SLOT && let Some(v) = known(i) {
         let b = u8(1) << (u8(v.lo) & 7)
         let at = u8(v.lo) >> 3
@@ -571,7 +571,7 @@ pub fn tidy() {
     for j in 0..n {
         let i = list[j]
         if i.op == ins.RET {
-            var m = saved | pulls(i.r)
+            var m = pulls(i.r) | saved
             if locals + values != 0 && m == saved { add(5, i.w, 2) }
             if m != 0 { add(7 + bytes_in(m), i.w, 2) } else { add(5, i.w, 1) }
         } else if i.op != GONE {
@@ -636,14 +636,14 @@ fn operand(i: *ins.Ins, idx: u8, ext: u8) {
                 ins.IX => indexed(i.r, i.o, 0)
                 ins.IXB => obj.byte(0x85 | reg_bits(i.r))
                 ins.IXD => obj.byte(0x8b | reg_bits(i.r))
-                ins.INC => obj.byte(0x7f + u8(i.o) | reg_bits(i.r))
-                _ => obj.byte(0x81 + u8(i.o) | reg_bits(i.r))
+                ins.INC => obj.byte(reg_bits(i.r) | 0x7f + u8(i.o))
+                _ => obj.byte(reg_bits(i.r) | 0x81 + u8(i.o))
             }
         }
     }
 }
 fn gives_back(r: u8) {
-    let m = saved | pulls(r)
+    let m = pulls(r) | saved
     if locals + values != 0 && m == saved {
         obj.byte(0x32)
         indexed(ins.S, locals + values, 0)

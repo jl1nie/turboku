@@ -1,0 +1,230 @@
+// In which order an expression looks at things: from left to right (SPEC 7).
+// Each line says what it must give.
+struct P { a: u16, b: u16 }
+struct Q { p: P, n: u8 }
+enum E { One(u16), Two(u16, u16) }
+var x: u16 = 1
+var c: u8 = 1
+var l: u32 = 1
+var g: P
+var s: []u8 = "abcd"
+var arr: [4]u16
+var fun: fn(u16) -> u16 = same
+var few: [..4]u16
+var o: Option<u16>
+fn same(n: u16) -> u16 { return n }
+fn more(n: u16) -> u16 { return n + 100 }
+// Changes everything, gives 0.
+fn all() -> u16 {
+    x = 2
+    c = 2
+    l = 2
+    g.a = 2
+    g.b = 2
+    s = "xyz"
+    arr[1] = 2
+    fun = more
+    o = Some(2)
+    return 0
+}
+fn all8() -> u8 { return u8(all()) }
+fn all32() -> u32 { return u32(all()) }
+fn all_p() -> P { return P(all(), 0) }
+fn maybe() -> Result<u16, u8> { return Ok(all()) }
+fn fresh() {
+    x = 1
+    c = 1
+    l = 1
+    g = P(1, 1)
+    s = "abcd"
+    for i in 0..4 { arr[i] = 1 }
+    fun = same
+    o = Some(1)
+}
+fn two(a: u16, b: u16) -> u16 { return a * 10 + b }
+fn three(a: u16, b: u16, d: u16) -> u16 { return a * 100 + b * 10 + d }
+fn long(a: u32, b: u16) -> u16 { return u16(a) * 10 + b }
+fn whole(p: P, b: u16) -> u16 { return p.a * 100 + p.b * 10 + b }
+fn wholes(p: P, q: P) -> u16 { return p.a * 100 + p.b * 10 + q.b }
+fn text(t: []u8, b: u16) -> u16 { return t.len * 10 + b }
+fn small(a: u8, b: u8, d: u8) -> u16 { return u16(a) * 100 + u16(b) * 10 + u16(d) }
+fn opt(a: Option<u16>, b: u16) -> u16 {
+    match a {
+        Some(v) => return v * 10 + b
+        None => return 90 + b
+    }
+}
+fn first(e: E) -> u16 {
+    match e {
+        One(v) => return v
+        Two(v, _) => return v
+    }
+}
+fn bump(p: &mut u16) -> u16 {
+    p += 1
+    return 0
+}
+fn apply(f: &fn(u16) -> u16) -> u16 { return f(1) }
+fn show(n: u16, want: u16) {
+    if n == want { print(".") } else { print("[{n} for {want}]") }
+    fresh()
+}
+fn plain() {
+    let ptr = &g
+    show(x + all(), 1)
+    show(all() + x, 2)
+    show(x * 10 + all() + x, 12)
+    show(all() + x * 10 + x, 22)
+    show((x + all()) * 10 + x, 12)
+    show(x - (all() + x), 65535)
+    show(u16(c) * 10 + all() + u16(c), 12)
+    show(u16(c - all8()), 1)
+    show(u16(l + all32()), 1)
+    show(u16(l * 10 + all32() + l), 12)
+    show(u16(l) + all(), 1)
+    show(g.a + all(), 1)
+    show(ptr.a + all(), 1)
+    show(ptr.a * 10 + all() + ptr.a, 12)
+    show(arr[1] + all(), 1)
+    show(arr[x] * 10 + all() + arr[x], 11)
+    show(u16(s[0]) + all(), 97)
+    show(s.len + all(), 4)
+    show(-x + all(), 65535)
+    show((x << 3) + all(), 8)
+    show(x << (all8() + 3), 8)
+}
+fn compared() {
+    show(u16(x == all() + 1), 1)
+    show(u16(x < all() + 2), 1)
+    show(u16(l == all32() + 1), 1)
+    show(u16(c == all8() + 1), 1)
+    show(u16(x == 1 && all() == 0 && x == 2), 1)
+    show(u16(x == 2 || all() == 0 && x == 2), 1)
+    show(u16((x == 1) == (all() == 0)), 1)
+    if x == all() + 1 { show(1, 1) } else { show(0, 1) }
+    var n: u16 = 0
+    while x == all() + 1 { n += 1 }
+    show(n, 1)
+}
+fn given() {
+    let ptr = &g
+    show(two(x, all()), 10)
+    show(two(all(), x), 2)
+    show(three(x, all(), x), 102)
+    show(three(all(), x, all()), 20)
+    show(three(x, x + all(), x), 112)
+    show(two(two(x, all()), x), 102)
+    show(long(l, all()), 10)
+    show(whole(g, all()), 110)
+    show(whole(ptr.*, all()), 110)
+    show(whole(P(x, x), all()), 110)
+    show(whole(P(x, all()), x), 102)
+    show(wholes(g, all_p()), 110)
+    show(text(s, all()), 40)
+    show(text(s[x..], all()), 30)
+    show(small(c, all8(), c), 102)
+    show(opt(o, all()), 10)
+    show(opt(Some(x), all()), 10)
+    show(fun(x + all()), 1)
+    show(fun(3) + all(), 3)
+}
+fn built() {
+    let p = P(x, all())
+    show(p.a, 1)
+    let q = Q(P(x, x), all8())
+    show(q.p.b, 1)
+    let r = Q(g, all8())
+    show(r.p.b, 1)
+    let (a, b) = (x, all() + x)
+    show(a * 10 + b, 12)
+    show(first(E.Two(x, all())), 1)
+    g = P(x, all() + x)
+    show(g.a * 10 + g.b, 12)
+}
+fn places() {
+    let ptr = &g
+    show(u16(s[all()]), 97)
+    show(s[x..all() + 3].len, 2)
+    show(s[x..][all()] as u16, 98)
+    show(ptr.a + arr[all()], 2)
+    show(arr[x + all()] * 10 + x, 22)
+}
+// What is assigned is worked out before the place, and before what the place holds.
+fn assigned() {
+    let ptr = &g
+    x += all() + 5
+    show(x, 7)
+    x = x + all() + 5
+    show(x, 6)
+    arr[x] = all() + 5
+    show(arr[2], 5)
+    ptr.a = all() + 5
+    show(g.a, 5)
+    arr[x] += all() + 5
+    show(arr[2], 6)
+    l += all32() + 5
+    show(u16(l), 7)
+    x = x * 10 + all() + x
+    show(x, 12)
+}
+fn locals() {
+    var n: u16 = 1
+    show(n + bump(&n), 1)
+    n = 1
+    show(n * 10 + bump(&n) + n, 12)
+    n = 1
+    show(two(n, bump(&n)), 10)
+    var p = P(1, 1)
+    show(p.a * 10 + bump(&p.a) + p.a, 12)
+    var a: [3]u16
+    for y in &a { y.* = 1 }
+    show(a[1] * 10 + bump(&a[1]) + a[1], 12)
+    n = 1
+    show(n * 10 + apply(|m| {
+        n += m
+        return 0
+    }) + n, 12)
+    n = 1
+    show(two(n, apply(|m| {
+        n += m
+        return 0
+    })), 10)
+    n = 1
+    show(n * 10 + replace(n, 5) * 0 + n, 15)
+    n = 1
+    show(two(n, replace(n, 5)), 11)
+    n = 1
+    show(n * 100 + arr.map(|v| {
+        n = 3
+        return v
+    }).sum() * 10 + n, 143)
+}
+fn failing() -> Result<u16, u8> {
+    show(x + maybe()?, 1)
+    show(two(x, maybe()?), 10)
+    show(maybe()? + x, 2)
+    show(x * 10 + maybe()? + x, 12)
+    show(u16(l + u32(maybe()?)), 1)
+    show(whole(g, maybe()?), 110)
+    return Ok(0)
+}
+fn main() -> u8 {
+    fresh()
+    plain()
+    print("\n")
+    compared()
+    print("\n")
+    given()
+    print("\n")
+    built()
+    print("\n")
+    places()
+    print("\n")
+    assigned()
+    print("\n")
+    locals()
+    print("\n")
+    failing()
+    print("\n{x} {all()} {x}\n")
+    return 0
+}

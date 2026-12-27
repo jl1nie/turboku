@@ -679,7 +679,8 @@ fn high(e: *tree.Ex) -> *tree.Ex {
 }
 fn shl(e: *tree.Ex, n: u16) -> *tree.Ex {
     if n == 0 { return e }
-    return tree.node(tree.SHL, e.w, 0, e, simp.int(1, n))
+    let by = simp.int(1, n)
+    return tree.node(tree.SHL, e.w, 0, e, by)
 }
 fn scaled(i: *tree.Ex, n: u16) -> *tree.Ex {
     var k: u16 = 0
@@ -1692,7 +1693,8 @@ fn lift(e: *tree.Ex, top: bool) -> *tree.Ex {
         }
         _ => {}
     }
-    let n = tree.one(e.op, e.w, e.val, lift(e.a, false))
+    let a = lift(e.a, false)
+    let n = tree.one(e.op, e.w, e.val, a)
     if tree.binary(e.op) { n.b = lift(e.b, false) }
     if is_elem(e) { n.len = e.len }
     return n
