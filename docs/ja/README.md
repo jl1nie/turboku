@@ -2,6 +2,8 @@
 
 [English](../../README.md)
 
+![Tang Nano 20KのFUZIXで動くTurboKu](../tku.jpg)
+
 8ビットと16ビットのCPUの機械語を直接出す、型推論つきの小さな言語 `ku`（名前と書き方は仮）と、そのコンパイラの試作。いまの対象は6809で、68000版はこれから作る。kuで書いた、Turbo Pascal風の画面（`tku`）もある。
 
 コンパイラは2つある。Rustで書いたもの（依存は [rs6809](https://github.com/jl1nie/rs6809) だけ）と、ku自身で書いた、64KBのメモリの6809で動くもの。

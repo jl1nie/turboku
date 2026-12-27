@@ -2,6 +2,8 @@
 
 [日本語](docs/ja/README.md)
 
+![TurboKu on FUZIX, on the Tang Nano 20K board](docs/tku.jpg)
+
 A small language with type inference, `ku` (the name and the syntax are provisional), that is compiled directly to machine code for 8-bit and 16-bit CPUs, and its prototype compilers. The target now is the 6809; a version for the 68000 is to come. There is also an editor in the style of Turbo Pascal, `tku`, written in ku.
 
 There are two compilers: one written in Rust (it depends only on [rs6809](https://github.com/jl1nie/rs6809)), and one written in ku itself that runs on a 6809 with 64KB of memory.
