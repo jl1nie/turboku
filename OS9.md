@@ -16,9 +16,9 @@ Way A below **is built and runs** (2026-12-28), on NitrOS-9 Level 2 for the Mult
 | Memory | 56KB of data + 8KB for the stand (shared among processes) | The program part can be shared among processes |
 | How much it feels like OS-9 | One stand module is needed for each name typed in the shell | Can be put in `CMDS` as it is |
 
-**A is recommended.** Both ku and tku run without being made again, and the optimizations under way in `main` work on both OSes as they are. B is needed when programs made with ku are to be distributed without the stand. A is not wasted even then (the compiler itself can stay with A).
+**A was chosen and built.** Both ku and tku run without being made again, and every optimization works on both OSes. B is needed when programs made with ku are to be distributed without the stand. A is not wasted even then (the compiler itself can stay with A).
 
-What follows is the design of A.
+What follows is about A. B has not been built.
 
 ## 2. Why it works
 
@@ -157,7 +157,7 @@ A folder in OS-9 is a sequence of 32-byte records: 29 bytes of name (the last ch
 | `selfhost` | the compiler compiles itself and tku, and compares |
 
 - On the real NitrOS-9 in the emulator of rs6809: the compiler compiles itself and tku at `-O2`, and all 11 files are the same, byte for byte, as those made on FUZIX. In tku: typing, saving, the list of files, F9 and Ctrl+F9. `tests/os9.rs` goes through the calls of the standard library when `KU_OS9` and `KU_RS6809` are set.
-- On the board (Tang Nano 20K): compiling, and the race: C 36.6 s, ku 18.4 s. On FUZIX it was 34.0 s and 16.2 s, but there it is the time of the processor in the program; here it is all of the time that goes by, with the loading.
+- On the board (Tang Nano 20K): tku, the compiler (`ku-lex`, compiled there, is the same byte for byte), and the race: C 36.6 s, ku 18.4 s. On FUZIX it was 34.0 s and 16.2 s, but there it is the time of the processor in the program; here it is all of the time that goes by, with the loading.
 
 Two things in the system were needed, which `scripts/build-level2-disk.py` of rs6809 puts right:
 

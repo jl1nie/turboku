@@ -10,7 +10,7 @@ The chapter numbers are numbers of topics, shared with the other documents that 
 
 - Machine code for the 6809 directly from a statically typed language with type inference. No virtual machine at run time, no garbage collector, no resident library.
 - A program is as large as what it uses. The routines for multiplication and division, too, are included only if used.
-- In time, to be rewritten in itself and to compile on FUZIX and OS-9 Level 2 (chapter 11).
+- To be rewritten in itself and to compile on FUZIX and OS-9 Level 2 (chapter 11). **Done**: it compiles itself on FUZIX, and the same executables run on NitrOS-9 Level 2 (`OS9.md`).
 
 ## 3. Types on other machines (open)
 
@@ -36,7 +36,13 @@ The reason: nothing spreads outside a function, so only the information for one 
 
 The answer to "are structs references only?": **they can be passed and returned by value. For large ones, passing `*T` is recommended.**
 
-## 10. OS-9 Level 2 (candidate)
+## 10. OS-9 Level 2
+
+**Programs run on NitrOS-9 Level 2** with the executables for FUZIX as they are: a small module, `kur`, loads them and answers their calls. How, and what was checked, is in `OS9.md`.
+
+### Modules of OS-9 made by the compiler (candidate)
+
+The other way would be to produce ordinary modules, which need no `kur`. That has not been built. What would be different:
 
 | | OS-9 Level 2 (NitrOS-9) |
 |---|---|
@@ -47,9 +53,7 @@ The answer to "are structs references only?": **they can be passed and returned 
 | Form of the file | A module header ($87CD) and a 24-bit CRC |
 | OS calls | `swi2` and a one-byte number, arguments in registers |
 
-For FUZIX it was enough to add a header and start-up code to the existing code with absolute addresses (chapter 20). For OS-9, reading and writing global variables changes, and U can no longer hold a variable, so it will be a little slower (how much has not been measured).
-
-OS-9 has not been implemented.
+For FUZIX it was enough to add a header and start-up code to the existing code with absolute addresses (chapter 20). For modules of OS-9, reading and writing global variables would change, and U could no longer hold a variable, so they would be a little slower (how much has not been measured).
 
 ## 12. Forks in the design (decided)
 
@@ -57,7 +61,7 @@ On 2026-12-26 these were decided as recommended, except that number 7 was moved 
 
 | | Decided | Why |
 |---|---|---|
-| 1. First target | FUZIX, then OS-9 Level 2 | The existing code runs almost as it is |
+| 1. First target | FUZIX, then OS-9 Level 2. **Both done** (chapter 10) | The existing code runs almost as it is |
 | 2. How output is made | Our own code generation | LLVM for the 6809 is under active development but does not run on the board |
 | 3. Strings | Slices with a length are added too. **Done** (chapter 18) | Needed for writing a compiler. The `*u8` that ends in 0 stays as well |
 | 4. Reach of inference | Within functions only | Needs little memory, and shows where a mistake is |
@@ -92,9 +96,9 @@ To know about a failure to close, write `os.close(f)?` yourself and look at the 
 
 ## 14. Closures on FUZIX and OS-9
 
-They work on both (OS-9 has not been implemented).
+They work on both: through `kur` a program on OS-9 is the same as on FUZIX.
 
-- **OS-9**: if the address of a function is made with `leax name,pcr` and not `ldx #name`, the call is the same. A table of function addresses contains addresses, so either the place where the program was loaded is added at start-up, or differences are stored and added when used. U is the data area and Y the place of the closure's variables, so in a function that calls a closure, loop variables cannot be in registers, and it is slower by that much.
+- **If the compiler made modules of OS-9** (chapter 10, not built): if the address of a function is made with `leax name,pcr` and not `ldx #name`, the call is the same. A table of function addresses contains addresses, so either the place where the program was loaded is added at start-up, or differences are stored and added when used. U is the data area and Y the place of the closure's variables, so in a function that calls a closure, loop variables cannot be in registers, and it is slower by that much.
 
 ## 16. Compiling one file at a time on the board (candidate)
 
@@ -179,10 +183,12 @@ Measured on an expression tree of 25 nodes. All are compiled in the same way and
 
 It is worth thinking about again when a program has trees of more than 256 nodes and the slowness of numbers becomes a problem.
 
-## 20. Calls on OS-9 (candidate)
+## 20. Calls on OS-9
 
-It was made for FUZIX. For OS-9, only that it can be written in the same way has been checked.
+The standard library is written for the calls of FUZIX. On OS-9, `kur` turns them into those of OS-9 (`OS9.md`), so `os`, `proc`, `tty` and `term` are used there as they are.
 
-It can. OS-9 puts the number right after the `swi2` and passes values in registers, so calls cannot be gathered into one as with `sys`, and an `extern fn` is written for each. Even so, the public parts of `open`, `read`, `seek` and `close` could be written in the same form, with 3 to 15 instructions each. This was run with only the passing through `swi2` imitated, up to turning the end of a file (error 211 on OS-9) into 0 bytes.
+### Calling OS-9 directly (candidate)
 
-On OS-9 the arguments at start-up come as one string. If the start-up code splits it at spaces and makes an address table, it should give the same `args` (not checked). The remaining differences are those in the table of chapter 10: position-independent code, and variables counted from U.
+Modules made by the compiler (chapter 10) would need a library of their own. That it can be written in the same way has been checked. OS-9 puts the number right after the `swi2` and passes values in registers, so calls cannot be gathered into one as with `sys`, and an `extern fn` is written for each. Even so, the public parts of `open`, `read`, `seek` and `close` could be written in the same form, with 3 to 15 instructions each. This was run with only the passing through `swi2` imitated, up to turning the end of a file (error 211 on OS-9) into 0 bytes.
+
+On OS-9 the arguments at start-up come as one string. Split at spaces and with an address table they give the same `args`, as `kur` does it. The remaining differences are those in the table of chapter 10: position-independent code, and variables counted from U.

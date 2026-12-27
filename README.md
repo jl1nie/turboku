@@ -12,7 +12,7 @@ Back in the day I was in love with the Motorola 6809. I built my own single-boar
 
 TurboKu is my apology to them. In Japan we have *kuyō*, a memorial service held even for worn-out tools, to thank them for their work. This is mine for the 6809: the environment I wish it had had. Write a program, hit **F9** to compile, **F4** to run. Made a mistake? The cursor is already sitting on the line. And all of it happens on the 6809 itself, in 64KB.
 
-- **The whole toolchain lives on the machine.** The editor and the compiler run on a 6809 (in an FPGA) under FUZIX, a small UNIX-like OS. No cross-compiling and no PC in the loop.
+- **The whole toolchain lives on the machine.** The editor and the compiler run on a 6809 (in an FPGA) under FUZIX, a small UNIX-like OS, or under NitrOS-9 Level 2. No cross-compiling and no PC in the loop.
 - **It compiles itself.** Both are written in their own language, `ku`. The 6809 rebuilt its entire compiler from source, used the result to rebuild it again, and got the same thing down to the last byte, all in 17 minutes.
 - **Native code, and it's quick.** No interpreter, no P-code. Across six old favourites (the BYTE sieve, eight queens, Life, Shell sort, CRC-32 and Mandelbrot), ku took 16.2 seconds on the board. The same programs in C, built with GCC 4.6.4 `-O2`, took 34.0 ([RESULTS.md](RESULTS.md)).
 - **Modern language, vintage footprint.** Type inference, `enum` and `match`, no null pointers, bounds-checked arrays, and files that close themselves. No garbage collector and no runtime to drag along: you only pay for what you use, and `hello.ku` compiles to 640 bytes with `-O2`.

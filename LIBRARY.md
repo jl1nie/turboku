@@ -114,9 +114,9 @@ All are ordinary `.ku` files read with `use`. Text is passed as `[]u8`; a `*u8` 
 | File | Contents | Where |
 |---|---|---|
 | `con` | Screen and keys. `putc` `write` `putn` `puthex`, and `getc`, which waits for a key (`Option<u8>`; `None` is the end of the input) | `targets/`, per environment |
-| `os` | Files, folders, OS calls (chapter 20). Only for `fuzix` | `targets/fuzix` |
-| `proc` | Starts other programs, reads their output, waits for them (chapter 20). Only for `fuzix` | `targets/fuzix` |
-| `tty` `term` | Setting the terminal to read key by key, a VT100 screen, arrow and function keys (chapter 20). Only for `fuzix` | `targets/fuzix` |
+| `os` | Files, folders, OS calls (chapter 20). Only for `fuzix`, whose programs run on OS-9 too (`OS9.md`) | `targets/fuzix` |
+| `proc` | Starts other programs, reads their output, waits for them (chapter 20). Only for `fuzix`, whose programs run on OS-9 too (`OS9.md`) | `targets/fuzix` |
+| `tty` `term` | Setting the terminal to read key by key, a VT100 screen, arrow and function keys (chapter 20). Only for `fuzix`, whose programs run on OS-9 too (`OS9.md`) | `targets/fuzix` |
 | `fmt` | The parts behind `print` and `format`. Not used directly | `lib/` |
 | `str` `mem` `arena` `names` | Strings, memory, a region thrown away as a whole, a name table (chapter 18) | `lib/` |
 

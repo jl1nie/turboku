@@ -114,9 +114,9 @@ let e = proc.wait(c)                    // e.code と e.signal
 | ファイル | 内容 | 場所 |
 |---|---|---|
 | `con` | 画面とキーボード。`putc` `write` `putn` `puthex` と、キー入力を待つ `getc`（`Option<u8>` を返し、入力の終わりは `None`） | `targets/` の環境ごとのフォルダ |
-| `os` | ファイル、フォルダ、システムコール（20章）。`fuzix` だけ | `targets/fuzix` |
-| `proc` | 子プロセスの起動、出力の読み取り、終了待ち（20章）。`fuzix` だけ | `targets/fuzix` |
-| `tty` `term` | キーを1つずつ読むための端末設定、VT100の画面制御、矢印やファンクションキー（20章）。`fuzix` だけ | `targets/fuzix` |
+| `os` | ファイル、フォルダ、システムコール（20章）。`fuzix` だけ（そのプログラムはOS-9でも動く。`OS9.md`） | `targets/fuzix` |
+| `proc` | 子プロセスの起動、出力の読み取り、終了待ち（20章）。`fuzix` だけ（そのプログラムはOS-9でも動く。`OS9.md`） | `targets/fuzix` |
+| `tty` `term` | キーを1つずつ読むための端末設定、VT100の画面制御、矢印やファンクションキー（20章）。`fuzix` だけ（そのプログラムはOS-9でも動く。`OS9.md`） | `targets/fuzix` |
 | `fmt` | `print` と `format` の内部で使う関数。直接は使わない | `lib/` |
 | `str` `mem` `arena` `names` | 文字列、メモリ、まとめて破棄できる領域、名前表（18章） | `lib/` |
 
