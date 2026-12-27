@@ -1,4 +1,5 @@
 // The stage of ku for FUZIX that makes programs better:  ku3 IN OUT
+unsafe
 use con
 use mem
 use next
@@ -13,7 +14,7 @@ use inline
 use loops
 
 var pool: [25000]u8
-fn main(args: []*u8) -> u8 {
+fn main(args: []mut *u8) -> u8 {
     if args.len < 3 {
         con.puts("ku3 IN OUT\n")
         return 1

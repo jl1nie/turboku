@@ -1,4 +1,5 @@
 // Code of one function until its jumps have their sizes, and the files it goes to.
+unsafe
 use mem
 use say
 use obj

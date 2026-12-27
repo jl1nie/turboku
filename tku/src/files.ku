@@ -12,7 +12,7 @@ pub fn folder(path: []u8) -> u16 {
     return n
 }
 // "a/b/../" is "a/". Gives the length.
-pub fn shorten(path: []u8, len: u16) -> u16 {
+pub fn shorten(path: []mut u8, len: u16) -> u16 {
     var n = len
     if n > 3 && str.eq(path[n - 3..n], "../") {
         let up = folder(path[..n - 4])
@@ -35,7 +35,7 @@ fn before(a: []u8, b: []u8) -> bool {
 }
 // The folders, .ku and .toml files of a folder (its path ends with a slash, or is empty),
 // in NAME bytes each and in order.
-pub fn list(path: []u8, to: []u8) -> u16 {
+pub fn list(path: []u8, to: []mut u8) -> u16 {
     var n: u16 = 0
     var at: []u8 = "."
     if path.len != 0 { at = path }
@@ -51,7 +51,7 @@ pub fn list(path: []u8, to: []u8) -> u16 {
         // To its place.
         var i = n
         while i != 0 && before(&one, to[(i - 1) * NAME..i * NAME]) {
-            mem.copy(to[i * NAME..i * NAME + NAME], to[(i - 1) * NAME..i * NAME])
+            mem.move(to, i * NAME, (i - 1) * NAME, NAME)
             i -= 1
         }
         mem.copy(to[i * NAME..i * NAME + NAME], &one)

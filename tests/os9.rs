@@ -48,14 +48,14 @@ seek:   pshs u
         fcb $88
         puls u,pc
 ";
-const LOW: &str = "
+const LOW: &str = "unsafe
 extern fn open(name: *u8, how: u8) -> Result<u8, u8>
 extern fn read(path: u8, to: *u8, n: u16) -> Result<u16, u8>
 extern fn seek(path: u8, at: u32)
 extern fn close(path: u8)
 pub own struct File { path: u8 } drop end
 pub fn start(name: *u8) -> Result<File, u8> { match open(name, 1) { Ok(p) => return Ok(File(p)), Err(e) => return Err(e) } }
-pub fn get(f: &File, to: []u8) -> Result<u16, u8> { return read(f.path, &to[0], to.len) }
+pub fn get(f: &File, to: []mut u8) -> Result<u16, u8> { return read(f.path, &to[0], to.len) }
 pub fn go(f: &File, at: u32) { seek(f.path, at) }
 pub fn end(f: File) { let File(p) = f
  close(p) }

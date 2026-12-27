@@ -1,0 +1,973 @@
+//! Views: where slices lead, and what may not happen while they are used.
+//!
+//! A function becomes a row of events in the order things happen, with ways between them.
+//! Going forward, every variable has the loans that are in its value; going backward, every
+//! event knows which variables are still used. A loan counts up to the last use of whoever has
+//! it: until then what it is of may be read (if it is a loan to read) but not changed.
+use crate::ast::{self, BinOp, Lend};
+use crate::ir::V;
+use crate::moves::{inside_of, parts_of};
+use crate::sema::{Cx, FnCx, TE, TEK, TS, Ty, subst};
+use crate::{Error, Res, err};
+use std::collections::{BTreeSet, HashMap, HashSet};
+
+/// Whose memory it is.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+enum Root {
+    Local(V),
+    /// What the caller has lent by this parameter, or what a `[]mut T` leads to.
+    Behind(V),
+    Global(usize),
+    /// Some global, seen by a function that was called.
+    Static(usize),
+    /// All that the loans of this variable are of.
+    Via(V),
+}
+/// A part that is not there itself: what the slices in it lead to.
+const WITHIN: usize = usize::MAX;
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+struct Loan {
+    of: Root,
+    /// Only this field of it, counted from the outside.
+    part: Option<usize>,
+    change: bool,
+    line: u32,
+}
+#[derive(Clone, Copy, Debug)]
+enum Src {
+    Loan(Loan),
+    Var(V),
+}
+#[derive(Debug)]
+enum K {
+    Join,
+    Use(V),
+    /// The sources, whether what was there is gone, and whether it may change what it leads to.
+    Def(V, Vec<Src>, bool, Option<bool>),
+    At(Root, Option<usize>, bool),
+    /// The number of the function, if it is known.
+    Call(Option<usize>),
+    Dead(Vec<V>),
+    Return(V),
+    /// Into a global (None) or into what a parameter leads to.
+    Keep(Option<V>, V),
+}
+struct Ev {
+    k: K,
+    line: u32,
+    to: Vec<usize>,
+}
+/// What is wrong with views of globals is known only with the whole program.
+#[derive(Default)]
+pub(crate) struct Flows {
+    /// By function: globals it changes, functions it calls, globals its result may lead to.
+    sets: HashMap<usize, BTreeSet<usize>>,
+    calls: HashMap<usize, BTreeSet<Option<usize>>>,
+    gives: HashMap<usize, BTreeSet<Root>>,
+    /// What a call of a value may reach: functions used as values and those with closures.
+    pub values: BTreeSet<usize>,
+    /// A view of a global that is used again behind a call: file, line, name, what it is of, the call.
+    over: Vec<(std::rc::Rc<str>, u32, String, Root, Option<usize>)>,
+}
+
+/// The number of the n-th closure in a function: behind all that functions have.
+fn inner(me: usize, n: usize) -> usize {
+    1 << 40 | me << 16 | n
+}
+
+/// Into which parameters the result leads.
+pub(crate) fn leads(cx: &Cx, f: &ast::Func, t: &crate::sema::FnTy) -> Res<Option<Vec<usize>>> {
+    let some: Vec<usize> = (0..t.params.len()).filter(|i| t.lent[*i] != Lend::No && !matches!(t.params[*i], Ty::Clo(_)) || views(cx, &t.params[*i])).collect();
+    if let Some(v) = &f.from {
+        if !views(cx, &t.ret) {
+            return err(f.line, "'from' stands behind a result that is a slice or has one in it");
+        }
+        let mut out = vec![];
+        for (n, l) in v {
+            let Some(i) = f.params.iter().position(|p| p.0 == *n) else { return err(*l, format!("'{n}' is not a parameter")) };
+            if !some.contains(&i) {
+                return err(*l, format!("nothing can lead into '{n}': it is neither lent nor a slice"));
+            }
+            out.push(i)
+        }
+        return Ok(Some(out));
+    }
+    if !views(cx, &t.ret) {
+        return Ok(Some(vec![]));
+    }
+    if some.len() > 1 {
+        let n: Vec<&str> = some.iter().map(|i| f.params[*i].0.as_str()).collect();
+        cx.view(f.line, format!("'{}' has to say into which of {} it leads", f.name, n.join(", ")))
+    }
+    Ok(Some(some))
+}
+/// Whether there is a slice in it.
+fn views(cx: &Cx, t: &Ty) -> bool {
+    match t {
+        Ty::Slice(..) | Ty::Clo(_) => true,
+        Ty::Struct(i, a) => a.iter().any(|t| views(cx, t)) || cx.structs[*i].fields.iter().any(|f| !matches!(f.1, Ty::Param(_)) && views(cx, &subst(&f.1, a))),
+        Ty::Enum(i, a) => a.iter().any(|t| views(cx, t)) || cx.enums[*i].variants.iter().any(|v| v.1.iter().any(|f| !matches!(f, Ty::Param(_)) && views(cx, &subst(f, a)))),
+        Ty::Arr(_, t) | Ty::List(_, t) => views(cx, t),
+        _ => false,
+    }
+}
+struct Make<'a, 'b> {
+    f: &'a FnCx<'b>,
+    evs: Vec<Ev>,
+    /// What the next event comes after.
+    cur: Vec<usize>,
+    /// Variables and, behind them, values on their way.
+    vars: usize,
+    /// Of the loops around: where the next turn starts, and who leaves.
+    loops: Vec<(usize, Vec<usize>)>,
+    /// The function around it, and what stands for this body in `Flows`: a closure is one of its own.
+    me: usize,
+    id: usize,
+    part: bool,
+}
+type Vals = Vec<Src>;
+impl Make<'_, '_> {
+    fn ev(&mut self, k: K, line: u32) -> usize {
+        let n = self.evs.len();
+        for c in std::mem::take(&mut self.cur) {
+            self.evs[c].to.push(n)
+        }
+        self.evs.push(Ev { k, line, to: vec![] });
+        self.cur = vec![n];
+        n
+    }
+    fn temp(&mut self) -> V {
+        self.vars += 1;
+        self.vars - 1
+    }
+    fn views(&self, t: &Ty) -> bool {
+        views(self.f.cx, &self.f.res(t))
+    }
+    fn mine(&self, v: V) -> bool {
+        let x = &self.f.vars[v];
+        x.name.starts_with('.') || x.name.ends_with("$p") || x.view != 0 || x.lent != Lend::No || self.views(&x.ty)
+    }
+    fn is_mut(&self, t: &Ty) -> Option<bool> {
+        if let Ty::Slice(_, m) = self.f.res(t) { Some(m) } else { None }
+    }
+    /// A value gets a name while the rest of the expression is worked out.
+    fn named(&mut self, s: Vals, how: Option<bool>, line: u32) -> V {
+        let t = self.temp();
+        self.ev(K::Def(t, s, true, how), line);
+        t
+    }
+    fn vals<'a>(&mut self, all: impl IntoIterator<Item = &'a mut TE>, line: u32) -> Vals {
+        let mut t = vec![];
+        for e in all {
+            let how = self.is_mut(&e.ty);
+            let s = self.val(e);
+            if !s.is_empty() {
+                t.push(self.named(s, how, line))
+            }
+        }
+        for v in &t {
+            self.ev(K::Use(*v), line);
+        }
+        t.into_iter().map(Src::Var).collect()
+    }
+    /// A value is worked out; what is in it comes back.
+    fn val(&mut self, e: &mut TE) -> Vals {
+        let line = e.line;
+        // A pointer that lies in memory is raw; one just made knows what it is of.
+        let raw = matches!(e.k, TEK::Global(_) | TEK::Field(..) | TEK::Index(..) | TEK::Deref(_));
+        let keeps = self.views(&e.ty) || matches!(self.f.res(&e.ty), Ty::Ptr(_)) && !raw;
+        let own = self.f.cx.own(&self.f.res(&e.ty));
+        let how = self.is_mut(&e.ty);
+        match &mut e.k {
+            TEK::Func(n) => {
+                self.f.cx.flows.borrow_mut().values.insert(*n);
+                vec![]
+            }
+            TEK::Int(_) | TEK::Str(_) | TEK::Empty | TEK::At(_) | TEK::Is(..) => vec![],
+            TEK::Local(_) | TEK::Global(_) | TEK::Field(..) | TEK::Index(..) | TEK::Deref(_) => {
+                let (root, mut src) = self.place(e);
+                if let Some((r, part)) = root {
+                    self.ev(K::At(r, part, own), line);
+                    // Another way to change the same.
+                    if how == Some(true) {
+                        src.push(Src::Loan(Loan { of: Self::behind(r), part, change: true, line }))
+                    }
+                }
+                if keeps { src } else { vec![] }
+            }
+            TEK::Closure(n) => {
+                let n = *n;
+                self.f.cx.flows.borrow_mut().values.insert(inner(self.me, n));
+                let mut out = vec![];
+                for (v, _) in self.f.clos[n].caught.clone() {
+                    let change = changed(self.f, &self.f.clos[n].body, v);
+                    self.ev(K::Use(v), line);
+                    let of = if self.f.vars[v].lent != Lend::No { Root::Behind(v) } else { Root::Local(v) };
+                    out.push(Src::Loan(Loan { of, part: None, change, line }));
+                    if self.mine(v) {
+                        out.push(Src::Var(v))
+                    }
+                }
+                out
+            }
+            TEK::Addr(p) => {
+                let (root, mut src) = self.place(p);
+                if let Some((r, part)) = root
+                    && !matches!(r, Root::Via(_))
+                {
+                    src.push(Src::Loan(Loan { of: r, part, change: false, line }))
+                }
+                src
+            }
+            TEK::Half(a, first) => {
+                let first = *first;
+                let s = self.val(a);
+                if first { s } else { vec![] }
+            }
+            TEK::Slice(p, n) => {
+                let s = self.val(p);
+                self.val(n);
+                match how {
+                    Some(h) if !s.is_empty() => {
+                        let t = self.named(s, Some(h), line);
+                        vec![Src::Var(t)]
+                    }
+                    _ => s,
+                }
+            }
+            TEK::Cast(a) | TEK::Plain(a) => {
+                let s = self.val(a);
+                if keeps { s } else { vec![] }
+            }
+            TEK::Un(_, a) | TEK::Panic(a) => {
+                self.val(a);
+                vec![]
+            }
+            TEK::Bin(BinOp::LAnd | BinOp::LOr, a, b) => {
+                self.val(a);
+                let skip = self.cur.clone();
+                self.val(b);
+                self.cur.extend(skip);
+                self.ev(K::Join, line);
+                vec![]
+            }
+            TEK::Bin(_, a, b) => {
+                let mut s = self.val(a);
+                s.extend(self.val(b));
+                if keeps { s } else { vec![] }
+            }
+            TEK::Make(_, a) => self.vals(a, line),
+            TEK::Replace(p, v) => {
+                let h = self.is_mut(&v.ty);
+                let s = self.val(v);
+                let t = self.named(s, h, line);
+                let (root, src) = self.place(p);
+                let old = self.named(src, how, line);
+                if let Some((r, part)) = root {
+                    self.ev(K::At(r, part, true), line);
+                }
+                self.store(p, t, root, false, line);
+                if keeps { vec![Src::Var(old)] } else { vec![] }
+            }
+            TEK::Do(b, x) => {
+                // A part of a slice: whether it is to change is said by the part.
+                let was = std::mem::replace(&mut self.part, matches!(x.k, TEK::Slice(..)));
+                self.block(b);
+                self.part = was;
+                self.val(x)
+            }
+            TEK::Show(x, _, to) => {
+                self.val(x);
+                for v in to {
+                    self.val(v);
+                }
+                vec![]
+            }
+            TEK::Call(..) | TEK::CallP(..) => {
+                let (lent, from, id, args): (Vec<Lend>, Option<Vec<usize>>, Option<usize>, &mut Vec<TE>) = match &mut e.k {
+                    TEK::Call(f, a) => (self.f.cx.sigs[*f].lent.clone(), self.f.cx.froms[*f].clone(), Some(*f), a),
+                    TEK::CallP(f, a) => {
+                        self.val(f);
+                        let l = match self.f.res(&f.ty) {
+                            Ty::Fn(t) | Ty::Clo(t) => t.lent.clone(),
+                            _ => vec![Lend::No; a.len()],
+                        };
+                        (l, None, None, a)
+                    }
+                    _ => unreachable!(),
+                };
+                let (mut t, mut later) = (vec![], vec![]);
+                for (i, a) in args.iter_mut().enumerate() {
+                    let h = match lent.get(i) {
+                        Some(Lend::Read) => Some(false),
+                        Some(Lend::Write) => Some(true),
+                        _ => self.is_mut(&a.ty),
+                    };
+                    let h = if matches!(a.k, TEK::Closure(_)) { None } else { h };
+                    let s = self.val(a);
+                    // Of what is lent only the address was taken; it counts from the call on.
+                    if lent.get(i).is_some_and(|l| *l != Lend::No) && matches!(a.k, TEK::Addr(_)) {
+                        later.push((i, s, h));
+                        t.push(None);
+                        continue;
+                    }
+                    t.push(if s.is_empty() { None } else { Some(self.named(s, h, line)) })
+                }
+                for (i, s, h) in later {
+                    if !s.is_empty() {
+                        t[i] = Some(self.named(s, h, line))
+                    }
+                }
+                for v in t.iter().flatten() {
+                    self.ev(K::Use(*v), line);
+                }
+                self.ev(K::Call(id), line);
+                if !self.views(&e.ty) {
+                    return vec![];
+                }
+                let from = from.unwrap_or_else(|| (0..t.len()).collect());
+                let mut out: Vals = from.iter().filter_map(|i| t[*i]).map(Src::Var).collect();
+                if let Some(f) = id {
+                    out.push(Src::Loan(Loan { of: Root::Static(f), part: None, change: false, line }))
+                }
+                let r = self.named(out, how, line);
+                vec![Src::Var(r)]
+            }
+        }
+    }
+    fn behind(r: Root) -> Root {
+        if let Root::Local(v) = r { Root::Behind(v) } else { r }
+    }
+    /// Whose memory this place is in, and what a value there may have in it.
+    fn place(&mut self, e: &mut TE) -> (Option<(Root, Option<usize>)>, Vals) {
+        match &mut e.k {
+            TEK::Local(v) => {
+                let v = *v;
+                self.ev(K::Use(v), e.line);
+                (Some((Root::Local(v), None)), if self.mine(v) { vec![Src::Var(v)] } else { vec![] })
+            }
+            TEK::Global(g) => {
+                let g = *g;
+                let t = &self.f.cx.globals[g];
+                (Some((Root::Global(g), None)), if t.2 && !matches!(t.1, Ty::Slice(_, false)) && self.views(&t.1) { vec![Src::Loan(Loan { of: Root::Global(g), part: None, change: false, line: e.line })] } else { vec![] })
+            }
+            TEK::Field(b, n) if b.place() => {
+                let n = *n;
+                let top = matches!(b.k, TEK::Local(_) | TEK::Global(_) | TEK::Deref(_)) && matches!(self.f.res(&b.ty), Ty::Struct(..));
+                let (r, src) = self.place(b);
+                (r.map(|r| if top { (r.0, Some(n)) } else { r }), src)
+            }
+            TEK::Field(b, _) => (None, self.val(b)),
+            TEK::Index(b, i, true) => {
+                let r = if b.place() { self.place(b) } else { (None, self.val(b)) };
+                self.val(i);
+                r
+            }
+            TEK::Index(..) | TEK::Deref(_) => {
+                let (b, i) = match &mut e.k {
+                    TEK::Index(b, i, _) => (b, Some(i)),
+                    TEK::Deref(b) => (b, None),
+                    _ => unreachable!(),
+                };
+                let r = match &mut b.k {
+                    TEK::Half(a, _) if a.place() => {
+                        let change = self.is_mut(&a.ty) == Some(true);
+                        let (root, src) = self.place(a);
+                        if let Some((r, part)) = root {
+                            self.ev(K::At(r, part, false), e.line);
+                        }
+                        (if change { root.map(|r| (Self::behind(r.0), r.1)) } else { None }, src)
+                    }
+                    TEK::Local(v) if self.mine(*v) => {
+                        let v = *v;
+                        self.ev(K::Use(v), e.line);
+                        (Some((if self.f.vars[v].lent != Lend::No { Root::Behind(v) } else { Root::Via(v) }, None)), vec![Src::Var(v)])
+                    }
+                    _ => (None, self.val(b)),
+                };
+                if let Some(i) = i {
+                    self.val(i);
+                }
+                r
+            }
+            _ => (None, self.val(e)),
+        }
+    }
+    /// The value `t` goes to this place.
+    fn store(&mut self, l: &TE, t: V, root: Option<(Root, Option<usize>)>, whole: bool, line: u32) {
+        match root.map(|r| r.0) {
+            Some(Root::Local(v)) if self.mine(v) => {
+                let whole = whole && matches!(l.k, TEK::Local(_));
+                self.ev(K::Def(v, vec![Src::Var(t)], whole, None), line);
+            }
+            Some(Root::Global(_)) => {
+                self.ev(K::Keep(None, t), line);
+            }
+            Some(Root::Behind(v)) => {
+                self.ev(K::Keep(Some(v), t), line);
+            }
+            _ => (),
+        }
+    }
+    fn block(&mut self, b: &mut [TS]) {
+        for s in b {
+            self.stmt(s)
+        }
+    }
+    fn turn(&mut self, line: u32, f: impl FnOnce(&mut Self)) {
+        let head = self.ev(K::Join, line);
+        self.loops.push((head, vec![]));
+        f(self);
+        for c in std::mem::take(&mut self.cur) {
+            self.evs[c].to.push(head)
+        }
+        self.cur = self.loops.pop().unwrap().1;
+        self.ev(K::Join, line);
+    }
+    fn stmt(&mut self, s: &mut TS) {
+        match s {
+            TS::Init(l, e) => {
+                let TEK::Local(v) = l.k else { return self.set(l, e) };
+                let line = e.line;
+                let how = if self.part && e.place() { self.is_mut(&l.ty).map(|_| false) } else { self.is_mut(&l.ty) };
+                let s = self.val(e);
+                if self.mine(v) {
+                    self.ev(K::Def(v, s, true, how), line);
+                }
+            }
+            TS::Set(l, e) => self.set(l, e),
+            TS::Update(l, e) => {
+                self.val(e);
+                let (r, _) = self.place(l);
+                if let Some((r, part)) = r {
+                    self.ev(K::At(r, part, true), l.line);
+                }
+            }
+            TS::Expr(e) => {
+                self.val(e);
+            }
+            TS::If(c, a, b) => {
+                let line = c.line;
+                self.val(c);
+                let from = self.cur.clone();
+                self.block(a);
+                let end = std::mem::replace(&mut self.cur, from);
+                self.block(b);
+                self.cur.extend(end);
+                self.ev(K::Join, line);
+            }
+            TS::While(c, b) => {
+                let line = c.line;
+                self.turn(line, |s| {
+                    s.val(c);
+                    let out = s.cur.clone();
+                    s.loops.last_mut().unwrap().1.extend(out);
+                    s.block(b)
+                })
+            }
+            TS::Loop(b) => self.turn(0, |s| s.block(b)),
+            TS::Steps(c, _, b, step) => {
+                // What comes after a turn is seen by `continue` too; a turn that starts there does.
+                let step2 = &mut step.clone();
+                let head = self.ev(K::Join, 0);
+                self.loops.push((head, vec![]));
+                if let Some(c) = c {
+                    self.val(c);
+                    let out = self.cur.clone();
+                    self.loops.last_mut().unwrap().1.extend(out)
+                }
+                self.block(b);
+                self.block(step2);
+                for c in std::mem::take(&mut self.cur) {
+                    self.evs[c].to.push(head)
+                }
+                self.cur = self.loops.pop().unwrap().1;
+                self.ev(K::Join, 0);
+            }
+            TS::For(_, a, b, body) => {
+                self.val(a);
+                self.val(b);
+                self.turn(0, |s| {
+                    let out = s.cur.clone();
+                    s.loops.last_mut().unwrap().1.extend(out);
+                    s.block(body)
+                })
+            }
+            TS::Each(p, _, a, _, body) => {
+                let (p, line) = (*p, a.line);
+                // What is done through it counts where it is done.
+                let src = if matches!(self.f.res(&a.ty), Ty::Slice(..)) { self.val(a) } else {
+                    let (r, mut src) = if a.place() { self.place(a) } else { (None, self.val(a)) };
+                    if let Some((r, part)) = r
+                        && !matches!(r, Root::Via(_))
+                    {
+                        src.push(Src::Loan(Loan { of: r, part, change: false, line }))
+                    }
+                    src
+                };
+                self.ev(K::Def(p, src, true, Some(false)), line);
+                self.turn(line, |s| {
+                    s.ev(K::Use(p), line);
+                    let out = s.cur.clone();
+                    s.loops.last_mut().unwrap().1.extend(out);
+                    s.block(body)
+                })
+            }
+            TS::Match(e, arms, o, full) => {
+                self.val(e);
+                let line = e.line;
+                let from = self.cur.clone();
+                let mut ends = vec![];
+                for (_, b) in arms {
+                    self.cur = from.clone();
+                    self.block(b);
+                    ends.append(&mut self.cur)
+                }
+                if !*full {
+                    self.cur = from;
+                    self.block(o);
+                    ends.append(&mut self.cur)
+                }
+                self.cur = ends;
+                self.ev(K::Join, line);
+            }
+            TS::MatchE(e, arms, o, full) => {
+                let line = e.line;
+                let (root, src) = if e.place() { self.place(e) } else { (None, self.val(e)) };
+                let given = arms.iter().any(|a| a.1.iter().any(|b| self.f.cx.own(&self.f.res(&self.f.vars[b.0].ty))));
+                if let Some((r, part)) = root {
+                    self.ev(K::At(r, part, given), line);
+                }
+                let from = self.cur.clone();
+                let mut ends = vec![];
+                for (_, binds, b) in arms {
+                    self.cur = from.clone();
+                    for (v, _) in binds.iter() {
+                        if self.mine(*v) {
+                            let how = self.is_mut(&self.f.vars[*v].ty);
+                            self.ev(K::Def(*v, src.clone(), true, how), line);
+                        }
+                    }
+                    self.block(b);
+                    ends.append(&mut self.cur)
+                }
+                if !*full {
+                    self.cur = from;
+                    self.block(o);
+                    ends.append(&mut self.cur)
+                }
+                self.cur = ends;
+                self.ev(K::Join, line);
+            }
+            TS::Take(e, binds) => {
+                let line = e.line;
+                let (root, src) = if e.place() { self.place(e) } else { (None, self.val(e)) };
+                if let Some((r, part)) = root {
+                    let own = self.f.cx.own(&self.f.res(&e.ty));
+                    self.ev(K::At(r, part, own), line);
+                }
+                for (v, _) in binds.iter() {
+                    if self.mine(*v) {
+                        let how = self.is_mut(&self.f.vars[*v].ty);
+                        self.ev(K::Def(*v, src.clone(), true, how), line);
+                    }
+                }
+            }
+            TS::Break => {
+                let c = std::mem::take(&mut self.cur);
+                if let Some(l) = self.loops.last_mut() {
+                    l.1.extend(c)
+                }
+            }
+            TS::Continue => {
+                let c = std::mem::take(&mut self.cur);
+                if let Some(h) = self.loops.last().map(|l| l.0) {
+                    for c in c {
+                        self.evs[c].to.push(h)
+                    }
+                }
+            }
+            TS::Return(e) => {
+                if let Some(e) = e {
+                    let how = self.is_mut(&e.ty);
+                    let line = e.line;
+                    let keeps = self.views(&e.ty);
+                    let s = self.val(e);
+                    if keeps {
+                        let t = self.named(s, how, line);
+                        self.ev(K::Return(t), line);
+                    }
+                }
+                self.cur.clear()
+            }
+            TS::Never => self.cur.clear(),
+            TS::End(v) => {
+                self.ev(K::Dead(v.clone()), 0);
+            }
+            TS::Decl(_) | TS::Point(_) => (),
+        }
+    }
+    fn set(&mut self, l: &mut TE, e: &mut TE) {
+        let line = l.line;
+        let how = self.is_mut(&l.ty);
+        let s = self.val(e);
+        let t = self.named(s, how, line);
+        // A variable as a whole is not used by getting a value.
+        let (root, _) = if let TEK::Local(v) = l.k { (Some((Root::Local(v), None)), vec![]) } else { self.place(l) };
+        if let Some((r, part)) = root {
+            self.ev(K::At(r, part, true), line);
+        }
+        if self.views(&l.ty) || matches!(l.k, TEK::Local(v) if self.mine(v)) {
+            self.store(l, t, root, true, line)
+        }
+    }
+}
+/// Whether something in these statements changes the variable, or what it leads to.
+fn changed(f: &FnCx, b: &[TS], v: V) -> bool {
+    fn root(e: &TE, v: V) -> bool {
+        match &e.k {
+            TEK::Local(x) => *x == v,
+            TEK::Field(b, _) | TEK::Index(b, ..) | TEK::Deref(b) | TEK::Half(b, _) => root(b, v),
+            _ => false,
+        }
+    }
+    fn ex(f: &FnCx, e: &mut TE, v: V) -> bool {
+        match &mut e.k {
+            TEK::Replace(p, _) if root(p, v) => return true,
+            TEK::Closure(n) => {
+                let mut b = f.clos[*n].body.clone();
+                return st(f, &mut b, v);
+            }
+            TEK::Slice(p, _) if matches!(f.res(&e.ty), Ty::Slice(_, true)) => {
+                let mut p = &**p;
+                while let TEK::Bin(_, a, _) = &p.k {
+                    p = a
+                }
+                if matches!(&p.k, TEK::Addr(a) | TEK::Half(a, _) if root(a, v)) {
+                    return true;
+                }
+            }
+            TEK::Call(g, a) => {
+                for (a, l) in a.iter().zip(&f.cx.sigs[*g].lent) {
+                    if *l == Lend::Write && matches!(&a.k, TEK::Addr(p) if root(p, v)) {
+                        return true;
+                    }
+                }
+            }
+            TEK::Do(b, _) => {
+                if st(f, b, v) {
+                    return true;
+                }
+            }
+            _ => (),
+        }
+        parts_of(e).into_iter().any(|e| ex(f, e, v))
+    }
+    fn st(f: &FnCx, b: &mut [TS], v: V) -> bool {
+        b.iter_mut().any(|s| {
+            if let TS::Set(l, _) | TS::Update(l, _) = s
+                && root(l, v)
+            {
+                return true;
+            }
+            let (e, b) = inside_of(s);
+            e.into_iter().any(|e| ex(f, e, v)) || b.into_iter().any(|b| st(f, b, v))
+        })
+    }
+    st(f, &mut b.to_vec(), v)
+}
+type State = HashMap<V, BTreeSet<Loan>>;
+/// What the value has in it, coming from these.
+fn sum(s: &State, src: &[Src], how: Option<bool>) -> BTreeSet<Loan> {
+    let mut out = BTreeSet::new();
+    for x in src {
+        match x {
+            Src::Loan(l) => {
+                out.insert(*l);
+            }
+            Src::Var(v) => out.extend(s.get(v).into_iter().flatten().copied()),
+        }
+    }
+    match how {
+        Some(c) => out.into_iter().map(|l| Loan { change: c, ..l }).collect(),
+        None => out,
+    }
+}
+pub(crate) fn check(f: &mut FnCx, body: &mut Vec<TS>, me: usize) {
+    if f.cx.is_extern(me) {
+        return;
+    }
+    let mut start = State::new();
+    for (v, x) in f.vars.iter().enumerate().filter(|x| x.1.param && x.1.level == 0) {
+        let t = f.res(&x.ty);
+        // What is lent itself gets its loan where its address is taken; this is what is in it.
+        if views(f.cx, if let (Ty::Ptr(t), true) = (&t, x.lent != Lend::No) { t } else { &t }) {
+            let change = matches!(t, Ty::Slice(_, true));
+            let part = if x.lent != Lend::No { Some(WITHIN) } else { None };
+            start.insert(v, [Loan { of: Root::Behind(v), part, change, line: x.line }].into());
+        }
+    }
+    let mut bodies = vec![(body.clone(), start)];
+    for c in &f.clos {
+        let mut s = State::new();
+        for v in &c.params {
+            if f.vars[*v].lent != Lend::No || views(f.cx, &f.res(&f.vars[*v].ty)) {
+                let part = if f.vars[*v].lent != Lend::No { Some(WITHIN) } else { None };
+                s.insert(*v, [Loan { of: Root::Behind(*v), part, change: f.vars[*v].lent == Lend::Write, line: f.vars[*v].line }].into());
+            }
+        }
+        bodies.push((c.body.clone(), s))
+    }
+    for (n, (mut b, start)) in bodies.into_iter().enumerate() {
+        let mut m = Make { f, evs: vec![], cur: vec![], vars: f.vars.len(), loops: vec![], me, id: if n == 0 { me } else { inner(me, n - 1) }, part: false };
+        m.ev(K::Join, 0);
+        m.block(&mut b);
+        look(&m, start, n > 0)
+    }
+}
+fn look(m: &Make, start: State, inner: bool) {
+    let (f, evs) = (m.f, &m.evs);
+    let n = evs.len();
+    // Backward: who is still used behind an event.
+    let mut from = vec![vec![]; n];
+    for (i, e) in evs.iter().enumerate() {
+        for t in &e.to {
+            from[*t].push(i)
+        }
+    }
+    let mut live: Vec<HashSet<V>> = vec![HashSet::new(); n]; // before it
+    let mut todo: Vec<usize> = (0..n).collect();
+    let after = |live: &Vec<HashSet<V>>, i: usize| -> HashSet<V> { evs[i].to.iter().flat_map(|t| live[*t].iter().copied()).collect() };
+    while let Some(i) = todo.pop() {
+        let mut l = after(&live, i);
+        match &evs[i].k {
+            K::Def(v, s, whole, _) => {
+                if *whole {
+                    l.remove(v);
+                }
+                l.extend(s.iter().filter_map(|s| if let Src::Var(v) = s { Some(*v) } else { None }))
+            }
+            K::Use(v) | K::Return(v) | K::Keep(_, v) => {
+                l.insert(*v);
+            }
+            _ => (),
+        }
+        if l != live[i] {
+            live[i] = l;
+            todo.extend(&from[i])
+        }
+    }
+    // Forward: what everyone has.
+    let mut has: Vec<Option<State>> = vec![None; n];
+    has[0] = Some(start);
+    let mut todo = vec![0];
+    while let Some(i) = todo.pop() {
+        let mut s = has[i].clone().unwrap();
+        if let K::Def(v, src, whole, how) = &evs[i].k {
+            let mut x = sum(&s, src, *how);
+            if !*whole {
+                x.extend(s.get(v).into_iter().flatten().copied())
+            }
+            s.insert(*v, x);
+        }
+        for t in &evs[i].to {
+            let new = match &mut has[*t] {
+                x @ None => {
+                    *x = Some(s.clone());
+                    true
+                }
+                Some(old) => {
+                    let mut more = false;
+                    for (v, l) in &s {
+                        let o = old.entry(*v).or_default();
+                        let k = o.len();
+                        o.extend(l.iter().copied());
+                        more |= o.len() != k
+                    }
+                    more
+                }
+            };
+            if new {
+                todo.push(*t)
+            }
+        }
+    }
+    let name = |v: V| match f.vars.get(v) {
+        Some(x) if !x.name.starts_with('.') => format!("'{}'", x.name.trim_end_matches("$p")),
+        _ => "a value on its way".to_string(),
+    };
+    let what = |r: Root| match r {
+        Root::Local(v) => name(v),
+        Root::Behind(v) => format!("what {} leads to", name(v)),
+        Root::Global(g) => format!("'{}'", f.cx.globals[g].0),
+        Root::Static(g) => format!("what '{}' gave", f.cx.fn_name(g)),
+        Root::Via(v) => format!("what {} leads to", name(v)),
+    };
+    // Where a view was made from: what is done through it is done in the name of those.
+    let mut made: HashMap<V, HashSet<V>> = HashMap::new();
+    for e in evs {
+        if let K::Def(v, src, ..) = &e.k {
+            made.entry(*v).or_default().extend(src.iter().filter_map(|s| if let Src::Var(v) = s { Some(*v) } else { None }))
+        }
+    }
+    let before = |v: &[V]| {
+        let (mut all, mut todo) = (HashSet::new(), v.to_vec());
+        while let Some(v) = todo.pop() {
+            if all.insert(v) {
+                todo.extend(made.get(&v).into_iter().flatten())
+            }
+        }
+        all
+    };
+    let mut flows = f.cx.flows.borrow_mut();
+    let mut said: HashSet<(u32, String)> = HashSet::new();
+    let mut tell = |line: u32, text: String| {
+        if said.insert((line, text.clone())) {
+            f.cx.view(line, text)
+        }
+    };
+    for (i, e) in evs.iter().enumerate() {
+        let Some(s) = &has[i] else { continue };
+        let out = after(&live, i);
+        // Something is done with `r`, by those in `by`.
+        let done = |r: Root, part: Option<usize>, change: bool, by: &[V], line: u32, tell: &mut dyn FnMut(u32, String)| {
+            let by = before(by);
+            for x in &out {
+                if by.contains(x) || matches!(r, Root::Behind(v) | Root::Via(v) if v == *x) {
+                    continue;
+                }
+                if let Some(l) = s.get(x).into_iter().flatten().find(|l| l.of == r && (change || l.change) && part != Some(WITHIN) && l.part != Some(WITHIN) && (part.is_none() || l.part.is_none() || part == l.part)) {
+                    let (a, b) = if change { ("changes", if l.change { "changed" } else { "looked at" }) } else { ("is looked at", "changed") };
+                    tell(line, format!("{} {a}, but {} from line {} is used later, by which it is {b}", what(r), name(*x), l.line))
+                }
+            }
+        };
+        match &e.k {
+            K::At(r, part, change) => {
+                if let (Root::Global(g), true) = (r, change) {
+                    flows.sets.entry(m.id).or_default().insert(*g);
+                }
+                if let Root::Via(v) = r {
+                    for l in s.get(v).cloned().unwrap_or_default() {
+                        if let (Root::Global(g), true) = (l.of, change) {
+                            flows.sets.entry(m.id).or_default().insert(g);
+                        }
+                        done(l.of, l.part, *change, &[*v], e.line, &mut tell)
+                    }
+                } else {
+                    if let (Root::Behind(v), true) = (r, change) {
+                        for l in s.get(v).into_iter().flatten() {
+                            if let Root::Global(g) = l.of {
+                                flows.sets.entry(m.id).or_default().insert(g);
+                            }
+                        }
+                    }
+                    done(*r, *part, *change, &[], e.line, &mut tell)
+                }
+            }
+            K::Def(v, src, _, how) => {
+                let mut by: Vec<V> = src.iter().filter_map(|s| if let Src::Var(v) = s { Some(*v) } else { None }).collect();
+                by.push(*v);
+                for l in sum(s, src, *how) {
+                    if let (Root::Global(g), true) = (l.of, l.change) {
+                        flows.sets.entry(m.id).or_default().insert(g);
+                    }
+                    done(l.of, l.part, l.change, &by, e.line, &mut tell)
+                }
+            }
+            K::Dead(v) => {
+                for x in &out {
+                    if let Some(l) = s.get(x).into_iter().flatten().find(|l| matches!(l.of, Root::Local(y) if v.contains(&y))) {
+                        tell(l.line, format!("{} is gone where {} is still used", what(l.of), name(*x)))
+                    }
+                }
+            }
+            K::Return(v) if !inner => {
+                let from = f.cx.froms[m.me].as_deref().unwrap_or(&[]);
+                for l in s.get(v).into_iter().flatten() {
+                    match l.of {
+                        Root::Local(x) => tell(e.line, format!("this leads to {}, which is gone after the return", name(x))),
+                        Root::Behind(x) if f.vars[x].param && !from.contains(&x) => tell(e.line, format!("this leads into {}, which 'from' does not name", name(x))),
+                        r @ (Root::Global(_) | Root::Static(_)) => {
+                            flows.gives.entry(m.id).or_default().insert(r);
+                        }
+                        _ => (),
+                    }
+                }
+            }
+            K::Keep(to, v) => {
+                for l in s.get(v).into_iter().flatten() {
+                    let place = match to {
+                        None => "a global".to_string(),
+                        Some(p) => format!("what {} leads to", name(*p)),
+                    };
+                    match l.of {
+                        Root::Local(x) => tell(e.line, format!("{place} would keep a view of {}, which is gone after the return", name(x))),
+                        // What main gets is there until the end; in an unsafe file who writes it knows.
+                        Root::Behind(x) if Some(x) != *to && !f.cx.trusts() && f.cx.fn_ids.get("main") != Some(&m.me) => tell(e.line, format!("{place} would keep a view of what {} leads to, and nobody said that it lives long enough", name(x))),
+                        _ => (),
+                    }
+                }
+            }
+            K::Call(g) => {
+                flows.calls.entry(m.id).or_default().insert(*g);
+                for x in &out {
+                    for l in s.get(x).into_iter().flatten() {
+                        if matches!(l.of, Root::Global(_) | Root::Static(_)) {
+                            flows.over.push((f.cx.file(), e.line, name(*x), l.of, *g))
+                        }
+                    }
+                }
+            }
+            _ => (),
+        }
+    }
+}
+/// Views of globals that are used again behind a call which changes those in the end.
+pub(crate) fn over(cx: &Cx) -> Vec<Error> {
+    let w = cx.flows.borrow();
+    // To the end of all calls.
+    let reach = |g: Option<usize>| -> BTreeSet<usize> {
+        let mut seen = HashSet::new();
+        let mut todo: Vec<usize> = g.map_or_else(|| w.values.iter().copied().collect(), |g| vec![g]);
+        let mut out = BTreeSet::new();
+        while let Some(g) = todo.pop() {
+            if !seen.insert(g) {
+                continue;
+            }
+            out.extend(w.sets.get(&g).into_iter().flatten().copied());
+            for c in w.calls.get(&g).into_iter().flatten() {
+                match c {
+                    Some(c) => todo.push(*c),
+                    None => todo.extend(&w.values),
+                }
+            }
+        }
+        out
+    };
+    let of = |r: Root| -> BTreeSet<usize> {
+        let (mut seen, mut todo, mut out) = (HashSet::new(), vec![r], BTreeSet::new());
+        while let Some(r) = todo.pop() {
+            match r {
+                Root::Global(g) => {
+                    out.insert(g);
+                }
+                Root::Static(f) if seen.insert(f) => todo.extend(w.gives.get(&f).into_iter().flatten()),
+                _ => (),
+            }
+        }
+        out
+    };
+    let mut out: Vec<Error> = vec![];
+    for (file, line, name, r, g) in &w.over {
+        let sets = reach(*g);
+        let Some(x) = of(*r).into_iter().find(|x| sets.contains(x)) else { continue };
+        if out.iter().any(|e| e.line == *line && e.file.as_ref() == Some(file)) {
+            continue;
+        }
+        let call = g.map_or("a function that is a value".to_string(), |g| format!("'{}'", cx.fn_name(g)));
+        let msg = format!("{call} changes '{}', but {name} looks at that and is used later", cx.globals[x].0);
+        out.push(Error { line: *line, msg, file: Some(file.clone()), more: vec![] })
+    }
+    out
+}

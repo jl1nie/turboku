@@ -1,5 +1,5 @@
-// Whole stretches of memory. The two may overlap in copy.
-pub fn copy(to: []u8, from: []u8) {
+// Whole stretches of memory. For two in the same array there is move.
+pub fn copy(to: []mut u8, from: []u8) {
     let n = min(to.len, from.len)
     if &to[0] <= &from[0] {
         for i in 0..n { to[i] = from[i] }
@@ -11,4 +11,16 @@ pub fn copy(to: []u8, from: []u8) {
         }
     }
 }
-pub fn fill(to: []u8, x: u8) { for p in &to { p.* = x } }
+pub fn fill(to: []mut u8, x: u8) { for p in &to { p.* = x } }
+// n bytes from one place of `all` to another; the two may overlap.
+pub fn move(all: []mut u8, to: u16, from: u16, n: u16) {
+    if to <= from {
+        for i in 0..n { all[to + i] = all[from + i] }
+    } else {
+        var i = n
+        while i != 0 {
+            i -= 1
+            all[to + i] = all[from + i]
+        }
+    }
+}

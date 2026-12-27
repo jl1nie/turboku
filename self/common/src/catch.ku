@@ -1,4 +1,5 @@
 // The way back from a function at any depth to a place that was kept.
+unsafe
 pub var place: [4]u16
 // False now, and true each time that `back` leads here again.
 pub extern fn keep(p: *u16) -> bool

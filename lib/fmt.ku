@@ -1,5 +1,6 @@
 // What print("..{x}..") and format(&buf, "..{x}..") are made of.
 // A shape is a word: the low byte says how wide the value is at least, the high byte is
+unsafe
 const HEX: u8 = 1
 const ZEROS: u8 = 2             // filled with 0 instead of blanks
 const SIGNED: u8 = 4
@@ -72,9 +73,15 @@ pub fn yes(b: bool) -> []u8 {
     if b { return "true" }
     return "false"
 }
-pub fn one(c: u8) -> []u8 {
+// A character, with blanks behind it.
+pub fn one(c: u8, wide: u16) -> []u8 {
     room[0] = c
-    return room[..1]
+    var n: u16 = 1
+    while n < wide {
+        room[n] = ' '
+        n += 1
+    }
+    return room[..n]
 }
 // A text that ends in 0, as a slice without the 0.
 pub fn from(p: *u8) -> []u8 {
@@ -92,7 +99,7 @@ pub fn fill(s: []u8, wide: u16) -> []u8 {
     return room[..wide]
 }
 // Puts a text at `at` in `to`, as much of it as fits. One byte stays free for the 0 at the end.
-pub fn add(to: []u8, at: u16, s: []u8) -> u16 {
+pub fn add(to: []mut u8, at: u16, s: []u8) -> u16 {
     var n = at
     for c in s {
         if n + 1 >= to.len { break }
@@ -101,7 +108,7 @@ pub fn add(to: []u8, at: u16, s: []u8) -> u16 {
     }
     return n
 }
-pub fn end(to: []u8, at: u16) -> []u8 {
+pub fn end(to: []mut u8, at: u16) -> []u8 {
     if at < to.len { to[at] = 0 }
     return to[..at]
 }

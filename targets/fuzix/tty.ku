@@ -27,7 +27,7 @@ pub fn erase() -> u8 { return first.c[2] }
 pub fn raw() { os.sys(IOCTL, 0, SET, (&ours) as u16) }
 pub fn normal() { os.sys(IOCTL, 0, SET, (&first) as u16) }
 // What was typed; nothing when the time is over.
-pub fn typed(to: []u8) -> u16 {
+pub fn typed(to: []mut u8) -> u16 {
     if let Ok(n) = os.sys(7, 0, (&to[0]) as u16, to.len) { return n }
     return 0
 }

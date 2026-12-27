@@ -12,6 +12,12 @@ type File = (Vec<(String, u32)>, Vec<Top>);
 pub fn parse(toks: Vec<Tok>) -> Res<File> {
     let mut p = P { toks, i: 0 };
     let (mut uses, mut out, mut wrong) = (Vec::new(), Vec::new(), Vec::new());
+    p.newlines();
+    let trusted = matches!(p.peek(), T::Id(s) if s == "unsafe");
+    if trusted {
+        p.next();
+        p.end()?
+    }
     loop {
         p.newlines();
         if p.peek() == &T::Eof {
@@ -29,7 +35,7 @@ pub fn parse(toks: Vec<Tok>) -> Res<File> {
         let public = p.eat("pub");
         let start = p.i;
         match p.item() {
-            Ok(item) => out.push(Top { item, public, module: 0, file: "".into() }),
+            Ok(item) => out.push(Top { item, public, trusted, module: 0, file: "".into() }),
             Err(e) => {
                 // On with what comes behind this function, if there is an end of it.
                 wrong.push(e);
@@ -151,6 +157,23 @@ impl P {
                     ret = Some(self.ty()?)
                 }
             }
+            let mut from = None;
+            if ret.is_some() && matches!(self.peek(), T::Id(s) if s == "from") {
+                self.next();
+                let l = self.line();
+                let all = self.eat("(");
+                let mut v = vec![(self.id()?, l)];
+                while all && self.eat(",") {
+                    v.push((self.id()?, l))
+                }
+                if all {
+                    self.want(")")?
+                }
+                if v[0].0 == "static" {
+                    v.clear()
+                }
+                from = Some(v)
+            }
             if outside {
                 if self.is("{") {
                     return err(self.line(), format!("'{name}' is extern: its body is in the .s file of the same name"));
@@ -158,11 +181,11 @@ impl P {
                 self.end()?;
                 // As for anything seen from outside only: a body that says nothing.
                 let body = vec![Stmt { k: SK::Loop(vec![]), line }];
-                return Ok(Item::Func(Func { name, params, ret, never, body, text: Some("".into()), line, end_line: line }));
+                return Ok(Item::Func(Func { name, params, ret, from, never, body, text: Some("".into()), line, end_line: line }));
             }
             let body = self.block()?;
             let end_line = self.toks[self.i - 1].line;
-            return Ok(Item::Func(Func { name, params, ret, never, body, text: None, line, end_line }));
+            return Ok(Item::Func(Func { name, params, ret, from, never, body, text: None, line, end_line }));
         }
         if self.is("var") || self.is("let") {
             let mutable = self.binding();
@@ -290,7 +313,10 @@ impl P {
             TK::Ptr(Box::new(self.ty()?))
         } else if self.eat("[") {
             if self.eat("]") {
-                TK::Slice(Box::new(self.ty()?))
+                {
+                let m = self.eat("mut");
+                TK::Slice(Box::new(self.ty()?), m)
+            }
             } else {
                 let up_to = self.eat("..");
                 let n = Box::new(self.expr()?);

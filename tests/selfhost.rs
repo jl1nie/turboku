@@ -23,6 +23,8 @@ mod chains;
 mod options;
 #[path = "common/lives.rs"]
 mod lives;
+#[path = "common/views.rs"]
+mod views;
 
 fn home() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -40,6 +42,7 @@ struct Stages {
     keep: Image,
     scan: Image,
     front: Image,
+    views: Image,
     low: Image,
     middle: Image,
     back: Image,
@@ -62,7 +65,7 @@ fn compiler() -> &'static (Stages, BTreeMap<String, Vec<u8>>) {
             }
         }
         d.insert("lib/parts".into(), ku::parts::file(&texts().into_iter().collect::<Vec<_>>()));
-        (Stages { scan: stage("scan"), front: stage("front"), low: stage("low"), middle: stage("middle"), back: stage("back"), best: stage("best"), link: stage("link"), keep: stage("keep") }, d)
+        (Stages { scan: stage("scan"), front: stage("front"), views: stage("views"), low: stage("low"), middle: stage("middle"), back: stage("back"), best: stage("best"), link: stage("link"), keep: stage("keep") }, d)
     })
 }
 fn step(i: &Image, d: BTreeMap<String, Vec<u8>>, args: &[&str]) -> Result<BTreeMap<String, Vec<u8>>, String> {
@@ -83,6 +86,7 @@ fn with_tree(c: &Stages, files: &[(&str, &str)], level: u8) -> Result<(Image, Ve
     let mut d = step(&c.scan, d, &["ku0", "out.j", files[0].0, "src", "lib"])?;
     d.insert("ku0".into(), c.scan.code.clone());
     let d = step(&c.front, d, &["ku1", "out.j", "out.k0"])?;
+    let d = step(&c.views, d, &["ku8", "out.k0", "out.j", "out.k"])?;
     let d = step(&c.low, d, &["ku6", "out.k0", "out.k"])?;
     let (d, k) = if level > 0 { (step(&c.middle, d, &["ku3", "out.k", "out.k3"])?, "out.k3") } else { (d, "out.k") };
     let d = step(if level > 1 { &c.best } else { &c.back }, d, &["ku2", k, "out"])?;
@@ -189,7 +193,7 @@ fn whole_kit() -> (Image, BTreeMap<String, Vec<u8>>) {
     let to = std::env::temp_dir().join(format!("ku-kit-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
     ku::kit(&to).unwrap();
     let mut d = BTreeMap::new();
-    for f in ["ku0", "ku1", "ku2", "ku3", "ku4", "ku5", "ku6", "ku7", "parts"] {
+    for f in ["ku0", "ku1", "ku2", "ku3", "ku4", "ku5", "ku6", "ku7", "ku8", "parts"] {
         d.insert(format!("usr/{f}"), std::fs::read(to.join(f)).unwrap());
     }
     for f in std::fs::read_dir(to.join("lib")).unwrap() {
@@ -278,9 +282,9 @@ fn functions_from_before() {
         let e = w.run(&ku, None, &["ku", "-O2", "-L", "usr", "m.ku"], 8_000_000_000).unwrap();
         let said = String::from_utf8_lossy(&e.said).into_owned();
         let Disk::Memory(d) = w.disk else { unreachable!() };
+        if e.b != 0 { return Err(said) }
         // How many of them: none when nothing is said.
-        let used = said.split_once(" of ").map_or(0, |x| x.0.parse::<u32>().unwrap());
-        if e.b == 0 { Ok((d, used)) } else { Err(said) }
+        Ok((d, said.split_once(" of ").map_or(0, |x| x.0.parse::<u32>().unwrap())))
     };
     let first = "use con
 var a: [10]u16
@@ -594,6 +598,29 @@ fn mistakes_with_options() {
         assert!(e.starts_with(&format!("main.ku:{}: ", want.line)), "{e}{}: {}\n{b}", want.line, want.msg)
     }
 }
+/// Both compilers find the same, at the same line.
+#[test]
+fn views_of_what_changes() {
+    compiler();
+    let t = project::target("fuzix").unwrap();
+    let bad: Vec<String> = std::thread::scope(|s| {
+        let all: Vec<_> = views::ALL.chunks(views::ALL.len().div_ceil(4)).map(|c| s.spawn(move || {
+            c.iter().filter_map(|(name, body, _)| {
+                let src = views::program(body);
+                let want = ku::front_for(&src, t).err();
+                let got = with(&compiler().0, &[("main", &src)], 0).err();
+                let same = match (&want, &got) {
+                    (None, None) => true,
+                    (Some(w), Some(g)) => g.starts_with(&format!("main.ku:{}: ", w.line)),
+                    _ => false,
+                };
+                (!same).then(|| format!("{name}: {want:?} and {got:?}"))
+            }).collect::<Vec<_>>()
+        })).collect();
+        all.into_iter().flat_map(|h| h.join().unwrap()).collect()
+    });
+    assert!(bad.is_empty(), "{}", bad.join("\n"))
+}
 /// Both compilers accept the same, and nothing that has an owner is left behind.
 #[test]
 fn random_flights() {
@@ -800,14 +827,14 @@ fn compiles_itself() {
         with(c, &files.iter().map(|(n, t)| (n.as_str(), t.as_str())).collect::<Vec<_>>(), level).unwrap()
     };
     let all = |c: &Stages, level: u8| std::thread::scope(|s| {
-        let [scan, front, low, middle, back, best, link, keep] = ["scan", "front", "low", "middle", "back", "best", "link", "keep"].map(|n| s.spawn(move || stage(c, n, level))).map(|h| h.join().unwrap());
-        Stages { scan, front, low, middle, back, best, link, keep }
+        let [scan, front, views, low, middle, back, best, link, keep] = ["scan", "front", "views", "low", "middle", "back", "best", "link", "keep"].map(|n| s.spawn(move || stage(c, n, level))).map(|h| h.join().unwrap());
+        Stages { scan, front, views, low, middle, back, best, link, keep }
     });
     let mut last = all(&compiler().0, 0);
     for level in [0, 1, 2] {
         let second = all(&last, level);
         let third = if level > 0 { all(&second, level) } else { all(&last, level) };
-        for (n, a, b) in [("scan", &second.scan, &third.scan), ("front", &second.front, &third.front), ("low", &second.low, &third.low), ("middle", &second.middle, &third.middle), ("back", &second.back, &third.back), ("best", &second.best, &third.best), ("link", &second.link, &third.link), ("keep", &second.keep, &third.keep)] {
+        for (n, a, b) in [("scan", &second.scan, &third.scan), ("front", &second.front, &third.front), ("views", &second.views, &third.views), ("low", &second.low, &third.low), ("middle", &second.middle, &third.middle), ("back", &second.back, &third.back), ("best", &second.best, &third.best), ("link", &second.link, &third.link), ("keep", &second.keep, &third.keep)] {
             assert_eq!(a.code, b.code, "{n}");
             eprintln!("{n}: {} bytes{}", b.code.len(), if level > 0 { format!(", made with -O{level}") } else { String::new() })
         }
@@ -821,7 +848,7 @@ fn compiles_itself() {
     // As a command, twice: what was made the first time is taken by the one that it made too.
     let (ku, d) = whole_kit();
     let mut own = d.clone();
-    for (n, i) in [("ku0", &third.scan), ("ku1", &third.front), ("ku6", &third.low), ("ku3", &third.middle), ("ku4", &third.best), ("ku5", &third.link), ("ku7", &third.keep)] {
+    for (n, i) in [("ku0", &third.scan), ("ku1", &third.front), ("ku8", &third.views), ("ku6", &third.low), ("ku3", &third.middle), ("ku4", &third.best), ("ku5", &third.link), ("ku7", &third.keep)] {
         own.insert(format!("usr/{n}"), i.code.clone());
     }
     let hello = std::fs::read(home().join("examples/files.ku")).unwrap();

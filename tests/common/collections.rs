@@ -29,12 +29,12 @@ pub const SLICES: (&str, &[(&str, u16)]) = ("", &[
     ("return sum(\"ab\") + \"four\".len + sum(\"abc\"[1..])", 396),
     ("let p = &g[1]\n return sum(p[0..3])", 9),
     ("return wide(&w, 1) + wide(w[1..3], 0)", 151),
-    ("var s = g[1..5]\n s[0] = 100\n s = s[..2]\n return sum(s) + u16(g[1])", 203),
+    ("var s: []mut u8 = g[1..5]\n s[0] = 100\n s = s[..2]\n return sum(s) + u16(g[1])", 203),
     ("var n: u16 = 0\n for p in &g[1..3] { p.* *= 10 }\n for x in g { n += u16(x) }\n return n", 66),
     ("var n: u16 = 0\n for s in words { n = n * 10 + s.len }\n return n * 1000 + u16(words[1][3])", 48493),
 ]);
 /// Behind PRE, then the bodies.
-pub const TRAVEL: (&str, &[(&str, u16)]) = ("struct H { name: []u8, n: u8 }\nfn pick(a: []u8, b: []u8, first: bool) -> []u8 { if first { return a }\n return b }\nfn find(c: u8) -> Option<[]u8> { for s in words { if s[0] == c { return Some(s) } }\n return None }\n", &[
+pub const TRAVEL: (&str, &[(&str, u16)]) = ("struct H { name: []u8, n: u8 }\nfn pick(a: []u8, b: []u8, first: bool) -> []u8 from (a, b) { if first { return a }\n return b }\nfn find(c: u8) -> Option<[]u8> { for s in words { if s[0] == c { return Some(s) } }\n return None }\n", &[
     ("return sum(pick(&g, g[..1], false)) * 100 + pick(\"four\", \"\", true).len", 104),
     ("let h = H(\"name\", 3)\n var j = h\n j.name = j.name[1..]\n return j.name.len * 100 + h.name.len * 10 + u16(j.name[0] - 'a')", 340),
     ("match find('w') { Some(s) => return s.len, None => return 9 }", 5),
@@ -93,6 +93,8 @@ struct M {
     k: Vec<u16>,
     /// The slice s: a part of g, of l's room, or of a text.
     s: (u8, usize, usize),
+    /// Whether s may be in l, whichever way was taken: then l must not change.
+    in_l: bool,
     x: u16,
     y: u16,
     room: [u8; 5],
@@ -105,6 +107,12 @@ impl M {
     }
     fn sync(&mut self) {
         self.room[..self.l.len()].copy_from_slice(&self.l)
+    }
+    /// What stands before a change of l.
+    fn away(&mut self) -> &'static str {
+        if !std::mem::take(&mut self.in_l) { return "" }
+        self.s = (2, 0, TEXT.len());
+        "s = text[..]\n "
     }
     /// A u16 value.
     fn ex(&mut self, d: u32) -> (String, u16) {
@@ -132,10 +140,11 @@ impl M {
             2 => { let (e, v) = self.ex(2); self.y = self.y.wrapping_mul(3).wrapping_add(v); format!("y = y * 3 + {e}") }
             3 | 4 => {
                 let (e, v) = self.ex(1);
-                if self.l.len() < 5 { self.l.push(v as u8); self.sync(); format!("l.push(u8({e}))") } else { self.y = self.y.wrapping_add(1); format!("if !l.push(u8({e})) {{ y += 1 }}") }
+                let away = self.away();
+                if self.l.len() < 5 { self.l.push(v as u8); self.sync(); format!("it = {e}\n {away}l.push(u8(it))") } else { self.y = self.y.wrapping_add(1); format!("it = {e}\n {away}if !l.push(u8(it)) {{ y += 1 }}") }
             }
             5 => { let (e, v) = self.ex(1); if self.k.len() < 4 { self.k.push(v) } format!("k.push({e})") }
-            6 => { let v = self.l.pop(); self.x = v.map_or(self.x, |v| v as u16); if v.is_none() { self.y ^= 9 } "match l.pop() { Some(v) => x = u16(v), None => y ^= 9 }".into() }
+            6 => { let away = self.away(); let v = self.l.pop(); self.x = v.map_or(self.x, |v| v as u16); if v.is_none() { self.y ^= 9 } format!("{away}match l.pop() {{ Some(v) => x = u16(v), None => y ^= 9 }}") }
             7 => { self.x = self.k.pop().unwrap_or(5); "x = or(k.pop(), 5)".into() }
             8 => {
                 let w = self.r.n(3) as u8;
@@ -143,6 +152,7 @@ impl M {
                 let a = self.r.n(n + 1);
                 let b = a + self.r.n(n - a + 1);
                 self.s = (w, a as usize, b as usize);
+                self.in_l = w == 1;
                 let of = ["g", "l", "text"][w as usize];
                 if b == n && self.r.n(2) == 0 { format!("s = {of}[{a}..]") } else if a == 0 && self.r.n(2) == 0 { format!("s = {of}[..{b}]") } else { self.x = b as u16; format!("x = {b}\n s = {of}[{a}..x]") }
             }
@@ -157,9 +167,11 @@ impl M {
                 let (e, v) = self.ex(1);
                 let (w, at) = (self.s.0, self.s.1 + i);
                 if w == 0 { self.g[at] = v as u8 } else { self.room[at] = v as u8; if at < self.l.len() { self.l[at] = v as u8 } }
-                format!("s[{i}] = u8({e})")
+                self.in_l = w == 1;
+                let of = format!("{}[{}..{}]", ["g", "l"][w as usize], self.s.1, self.s.2);
+                format!("it = {e}\n s = text[..]\n put({of}, {i}, u8(it))\n s = {of}")
             }
-            11 if self.r.n(3) == 0 => { self.l.clear(); "l.clear()".into() }
+            11 if self.r.n(3) == 0 => { let away = self.away(); self.l.clear(); format!("{away}l.clear()") }
             12 => {
                 // Every element, with a way out and a way to skip.
                 let (skip, stop) = (self.r.n(256) as u8, self.r.n(256) as u8);
@@ -183,15 +195,18 @@ impl M {
                 let c = v < v2;
                 // Only one side happens; the other must not count.
                 let keep = (self.g, self.l.clone(), self.k.clone(), self.s, self.x, self.y, self.room);
+                let before = self.in_l;
                 let t = self.stmt(d - 1);
                 let done = (self.g, self.l.clone(), self.k.clone(), self.s, self.x, self.y, self.room);
                 (self.g, self.l, self.k, self.s, self.x, self.y, self.room) = keep;
+                let there = std::mem::replace(&mut self.in_l, before);
                 let f = self.stmt(d - 1);
                 if c { (self.g, self.l, self.k, self.s, self.x, self.y, self.room) = done }
+                self.in_l |= there;
                 format!("if {e} < {e2} {{ {t} }} else {{ {f} }}")
             }
             15 => { let b: u16 = self.bytes().iter().map(|b| *b as u16).sum(); self.x = self.x.wrapping_add(b); "each(s, |b| { x += u16(b) })".into() }
-            16 => { for v in &mut self.l { *v = v.wrapping_add(1) } self.sync(); "for p in &l { p.* += 1 }".into() }
+            16 => { let away = self.away(); for v in &mut self.l { *v = v.wrapping_add(1) } self.sync(); format!("{away}for p in &l {{ p.* += 1 }}") }
             _ => { self.y ^= self.l.len() as u16; "y ^= l.len".into() }
         }
     }
@@ -200,7 +215,7 @@ impl M {
 pub fn program(seed: u64) -> (String, u16) {
     let mut r = Rng(seed.wrapping_mul(0x9E3779B97F4A7C15) | 1);
     for _ in 0..5 { r.n(2); }
-    let mut m = M { r, g: [1, 2, 3, 4, 5, 6], l: vec![], k: vec![], s: (0, 0, 6), x: 7, y: 1, room: [0; 5] };
+    let mut m = M { r, g: [1, 2, 3, 4, 5, 6], l: vec![], k: vec![], s: (0, 0, 6), in_l: false, x: 7, y: 1, room: [0; 5] };
     let b: Vec<String> = (0..10).map(|_| m.stmt(2)).collect();
     let h = m.g.iter().map(|b| *b as u16).chain(m.l.iter().map(|b| *b as u16)).chain(m.k.iter().copied()).chain(m.bytes().iter().map(|b| *b as u16)).chain([m.x, m.y]).fold(0u16, |h, x| h.wrapping_mul(31).wrapping_add(x));
     let src = format!("{}struct Count {{ at: u16, end: u16 }}
@@ -213,6 +228,8 @@ fn or(o: Option<u16>, d: u16) -> u16 {{ match o {{ Some(v) => return v, None => 
 fn wide(s: []u16) -> u16 {{ var n: u16 = 0
  for x in s {{ n += x }}
  return n }}
+var it: u16
+fn put(s: []mut u8, i: u16, v: u8) {{ s[i] = v }}
 let text: [12]u8 = \"hello, world\"
 fn f() -> u16 {{ var s = g[..]
  var x: u16 = 7

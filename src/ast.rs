@@ -74,7 +74,8 @@ pub enum TK {
     Ptr(Box<TyE>),
     Arr(Box<Expr>, Box<TyE>),
     /// []T, and [..N]T: up to N elements in place.
-    Slice(Box<TyE>),
+    /// The bool: []mut T.
+    Slice(Box<TyE>, bool),
     List(Box<Expr>, Box<TyE>),
     /// Parameters (with how they are lent) and result.
     Fn(Vec<(TyE, Lend)>, Option<Box<TyE>>),
@@ -113,6 +114,8 @@ pub struct Func {
     /// Name, type, and whether the caller only lends it (`&T`, `&mut T`).
     pub params: Vec<(String, TyE, Lend)>,
     pub ret: Option<TyE>,
+    /// `from a`: parameters whose memory the result leads into; `static`: none of them.
+    pub from: Option<Vec<(String, u32)>>,
     /// `-> !`: it does not come back.
     pub never: bool,
     pub body: Block,
@@ -126,6 +129,8 @@ pub struct Func {
 pub struct Top {
     pub item: Item,
     pub public: bool,
+    /// In a file that begins with `unsafe`.
+    pub trusted: bool,
     /// Set when the files are joined.
     pub module: usize,
     pub file: std::rc::Rc<str>,

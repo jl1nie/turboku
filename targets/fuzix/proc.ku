@@ -52,7 +52,7 @@ fn begin(args: []Option<*u8>, listens: bool) -> Result<Child, u8> {
     return Ok(Child(id, u8(ends[0])))
 }
 // Waits for output; 0 bytes mean its end.
-pub fn read(c: &Child, to: []u8) -> u16 {
+pub fn read(c: &Child, to: []mut u8) -> u16 {
     if c.from == NOTHING { return 0 }
     if let Ok(n) = os.sys(7, u16(c.from), (&to[0]) as u16, to.len) { return n }
     return 0

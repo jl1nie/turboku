@@ -87,7 +87,7 @@ impl Stays<'_, '_> {
     }
     fn points(&self, t: &Ty) -> bool {
         match t {
-            Ty::Ptr(_) | Ty::Slice(_) => true,
+            Ty::Ptr(_) | Ty::Slice(..) => true,
             Ty::Struct(i, a) => self.f.cx.structs[*i].fields.iter().any(|f| self.points(&subst(&f.1, a))),
             Ty::Enum(i, a) => self.f.cx.enums[*i].variants.iter().any(|v| v.1.iter().any(|f| self.points(&subst(f, a)))),
             Ty::Arr(_, t) | Ty::List(_, t) => self.points(t),

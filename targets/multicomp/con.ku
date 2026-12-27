@@ -1,4 +1,5 @@
 // The console of the Multicomp board: the ACIA at $FFD0.
+unsafe
 const STATUS = 0xFFD0 as *u8
 const DATA = 0xFFD1 as *u8
 

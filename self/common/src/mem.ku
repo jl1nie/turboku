@@ -1,4 +1,5 @@
 // Memory: what stays grows up from the start, what a function needs down from the end.
+unsafe
 use os
 use say
 

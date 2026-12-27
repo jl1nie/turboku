@@ -1,3 +1,4 @@
+unsafe
 var out: u16
 struct Big { ok: bool, v: u16, w: u16 }
 fn opt8(n: u8) -> Option<u8> { if n == 0 { return None }

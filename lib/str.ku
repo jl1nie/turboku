@@ -1,4 +1,5 @@
 // Texts and other bytes, by address and length.
+unsafe
 pub fn eq(a: []u8, b: []u8) -> bool {
     if a.len != b.len { return false }
     for i in 0..a.len { if a[i] != b[i] { return false } }

@@ -61,7 +61,7 @@ pub fn hints() {
     hint("Alt+X", "Exit")
 }
 const WIDE: u8 = 28
-fn item(m: *Menu, c: u8, i: u8, here: bool) {
+fn item(m: &Menu, c: u8, i: u8, here: bool) {
     let t = &items[i]
     term.go(3 + i - m.from, c)
     term.reverse(here)
@@ -87,13 +87,13 @@ fn open(first: u8) -> Do {
         let c = min(column(m) - 1, term.COLS - WIDE)
         let n = t.to - t.from
         term.frame(2, c, n + 2, WIDE, "")
-        for i in t.from..t.to { item(t, c + 1, i, false) }
+        for i in t.from..t.to { item(&t.*, c + 1, i, false) }
         var at: u8 = 0
         loop {
-            item(t, c + 1, t.from + at, true)
+            item(&t.*, c + 1, t.from + at, true)
             term.go(3 + at, c + 1)
             let k = term.key()
-            item(t, c + 1, t.from + at, false)
+            item(&t.*, c + 1, t.from + at, false)
             match k {
                 term.ESC | term.F0 + 10 => {
                     view.uncover(n + 1, c + WIDE - 1)

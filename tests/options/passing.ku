@@ -1,3 +1,4 @@
+unsafe
 use con
 struct P { x: i16, y: i16 }
 own struct File { n: u8 } drop done

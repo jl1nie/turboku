@@ -1,5 +1,6 @@
 // Mistakes, of which there may be several. They are kept in the file that would be the output.
 // At the end the first stage shows them in order; some are only the number of a text it has.
+unsafe
 use con
 use os
 use str

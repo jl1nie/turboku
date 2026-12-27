@@ -1,4 +1,5 @@
 // Mistakes that have no place in a source file.
+unsafe
 use con
 use os
 

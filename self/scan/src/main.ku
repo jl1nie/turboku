@@ -4,6 +4,7 @@
 //
 // MAIN is the name of the first file, without .ku; files are looked for in the folders.
 // Behind the tokens come the files and the names, and where these start.
+unsafe
 use con
 use os
 use str
@@ -127,6 +128,34 @@ fn head(public: bool, m: *lex.Name, free: bool, at: Option<*lex.Name>) {
     if let Some(t) = at { named(t) }
 }
 
+// `from a`, `from (a, b)` or `from static`, behind the result of a function.
+var params: [8]u16              // their names, by number
+var many: u8
+fn leads() {
+    lex.next()
+    let all = lex.tok == '('
+    if all { lex.next() }
+    var mask: u8 = 0
+    loop {
+        if lex.tok != token.NAME { lex.bad("behind from comes the name of a parameter, or static") }
+        if lex.name.n != token.STATIC {
+            var i: u8 = 0
+            while i != many && params[i] != lex.name.n { i += 1 }
+            if i == many { lex.bad("behind from comes the name of a parameter, one of the first eight") }
+            mask |= 1 << i
+        }
+        lex.next()
+        if !all { break }
+        if lex.tok == ')' {
+            lex.next()
+            break
+        }
+        if lex.tok != ',' { lex.bad("expected ',' or ')'") }
+        lex.next()
+    }
+    b(token.LEADS)
+    b(mask)
+}
 // All tokens of a file.
 fn tokens(uses: u32) {
     var said: u16 = 0           // the last line that was written
@@ -177,6 +206,19 @@ fn tokens(uses: u32) {
         if t == '}' {
             deep -= 1
             if deep == 0 { variants = false }
+        }
+        if deep == 0 {
+            if t == token.FN && lex.deep == 0 { many = 0 }
+            if t == token.NAME {
+                if lex.name.n == token.FROM && (word == token.NAME || word == '>' || word == ')') {
+                    leads()
+                    continue
+                }
+                if lex.deep == 1 && (word == '(' || word == ',') && many < 8 {
+                    params[many] = lex.name.n
+                    many += 1
+                }
+            }
         }
         match t {
             token.NAME => {
@@ -259,11 +301,18 @@ fn begin(f: u8) {
     lex.next()
     while lex.tok == token.NL { lex.next() }
 }
+// Whether it begins with `unsafe`: then its uses have the bit of the prelude.
+fn marked() -> bool {
+    if lex.tok != token.NAME || lex.name.n != token.UNSAFE { return false }
+    lex.next()
+    end_of_line()
+    return true
+}
 fn uses(f: u8) {
     lex.alone(f)
     begin(f)
     let to = &files[f]
-    to.uses = 0
+    to.uses = u32(marked())
     to.done = false
     while lex.tok == token.USE {
         lex.next()
@@ -339,7 +388,7 @@ fn show(path: *u8) {
         }
     }
 }
-fn main(args: []*u8) -> u8 {
+fn main(args: []mut *u8) -> u8 {
     if args.len == 3 && args[1][0] == '-' {
         // What the next stage wants to say.
         show(args[2])
@@ -383,6 +432,7 @@ fn main(args: []*u8) -> u8 {
         to.done = true
         done |= u32(1) << f
         begin(f)
+        marked()
         while lex.tok == token.USE {
             lex.next()
             lex.next()

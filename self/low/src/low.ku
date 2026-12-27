@@ -1,6 +1,7 @@
 // From typed trees to the form between the stages: only bytes and words are left. What
 // does not fit in a register becomes loads and stores, and what has to happen before a
 // value becomes statements before it.
+unsafe
 use mem
 use tree
 use say

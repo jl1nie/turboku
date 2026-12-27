@@ -1,5 +1,6 @@
 // Cleaning up instructions: results that nobody uses, steps of pointers, jumps. Then the
 // places of the variables, and the bytes.
+unsafe
 use mem
 use tree
 use load

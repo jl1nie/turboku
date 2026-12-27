@@ -4,6 +4,7 @@
 // and Y, which a function gives back as they were. Of the values of a call the first number
 // goes in B or D, the first pointer in X (without one, the second word), and the others on
 // the stack, the first one lowest. Calls inside of an expression happen before the rest.
+unsafe
 use mem
 use say
 use tree

@@ -1,4 +1,5 @@
 // Writes the file between the stages, from trees.
+unsafe
 use os
 use disk
 use str

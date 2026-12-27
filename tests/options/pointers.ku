@@ -1,3 +1,4 @@
+unsafe
 use con
 fn f(n: Option<*u8>, t: u8, k: u8) -> u8 { if n == None { return t } return k }
 fn g(t: u8, n: Option<*u8>) -> Option<*u8> { if t == 1 { return None } return n }

@@ -14,12 +14,12 @@ fn box(high: u8, wide: u8, title: []u8) -> u8 {
 }
 const WIDE: u8 = 60
 // One line of text that ends with 0; false when it is given up. Starts with what is there.
-pub fn line(title: []u8, to: []u8) -> bool {
+pub fn line(title: []u8, to: []mut u8) -> bool {
     let row = box(3, WIDE, title) + 1
     return edit(row, to, 0) == 13
 }
 // Edits it in this row, and gives the key that ends it.
-fn edit(row: u8, to: []u8, files: u8) -> u16 {
+fn edit(row: u8, to: []mut u8, files: u8) -> u16 {
     var n = str.until(to, 0).len
     // The first character takes the place of the old text, but goes behind a folder.
     var fresh = n == 0 || to[n - 1] != '/'
@@ -104,7 +104,7 @@ pub fn yes(s: []u8, more: []u8) -> u8 {
 const SHOWN: u8 = 10
 // The name of a file from the lists of folders, or one that is typed. Starts in the folder
 // that is there.
-pub fn file(title: []u8, to: []u8) -> bool {
+pub fn file(title: []u8, to: []mut u8) -> bool {
     let names = text.spare()
     let row = box(SHOWN + 5, WIDE, title)
     loop {

@@ -1,4 +1,5 @@
 // The tokens of the program, from the file that the first stage wrote.
+unsafe
 use os
 use disk
 use con
@@ -22,7 +23,7 @@ pub struct File { name: u16, start: u32, uses: u32 }
 pub var files = say.NOWHERE as *File
 pub var file: u8                // the one being read
 
-var buf: [256]u8
+var buf: [128]u8
 var at: u16                     // in buf
 var end: u16
 var held: u8                    // buf is of this file, which may be another than `file`
@@ -85,8 +86,7 @@ pub fn start(path: *u8) -> u8 {
     end = 0
     return n
 }
-// The text of a name, until the next is asked for.
-var letters: [64]u8
+// The text of a name, until the next is asked for or the next token comes.
 pub fn spell(n: *Name) -> []u8 {
     // What is in buf stays.
     var at: [2]u16
@@ -95,9 +95,9 @@ pub fn spell(n: *Name) -> []u8 {
     let size = at[1] - at[0]
     // The first stage had all of them in memory: it is not far.
     disk.go(&tokens, text_at, count * 2 + 2 + at[0])
-    disk.read(&tokens, letters[..size])
+    disk.read(&tokens, text[..size])
     disk.go(&tokens, files[held].start, base + end)
-    return letters[..size]
+    return text[..size]
 }
 
 // ---- mistakes ----
@@ -175,6 +175,7 @@ pub fn next() {
             num = word()
             tok = token.NUM
         }
+        token.LEADS => num = u16(take())
         token.STR => {
             size = take()
             for i in 0..size { text[i] = take() }
@@ -194,6 +195,9 @@ pub fn return_to(p: &Place) {
 }
 // Back to a new line that was passed.
 pub fn again(pos: u16) { go(file, pos) }
+
+// Whether this file begins with `unsafe`.
+pub fn trusted() -> bool { return files[file].uses & 1 != 0 }
 
 // ---- small steps of a parser ----
 pub fn eat(t: u8) -> bool {

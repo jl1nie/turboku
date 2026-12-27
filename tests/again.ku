@@ -1,4 +1,5 @@
 // Loops whose test leaves something in the registers for the turn, and counters that go down.
+unsafe
 use con
 var flag: u8
 var words: [10]u16

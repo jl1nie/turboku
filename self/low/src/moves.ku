@@ -2,6 +2,7 @@
 // and its closures twice: first to put in the points where values may be dropped, and names
 // for values that nobody has named, then to write down what happens for `check`. When that
 // has found what is dropped at each point, the calls are put in there.
+unsafe
 use mem
 use say
 use sy
@@ -16,6 +17,7 @@ pub struct Fun {
     name: *u8
     size: u16
     ret: u8
+    first: u16                  // its lines
     line: u16
     all: Option<*fr.Var>
     result: Option<*fr.Var>

@@ -1,4 +1,5 @@
 // Which variables live in U and Y: some choices are tried, the best one is written.
+unsafe
 use mem
 use tree
 use load

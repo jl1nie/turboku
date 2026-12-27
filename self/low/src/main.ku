@@ -1,10 +1,12 @@
 // The third stage of ku for FUZIX: from trees with types to bytes and words.  ku6 IN OUT
+unsafe
 use con
 use mem
 use next
 use say
 use oops
 use load
+use lines
 use save
 use sy
 use fr
@@ -13,10 +15,14 @@ use check
 use moves
 
 // ---- the trees ----
+var views: bool                 // there is a slice in the last type
 fn type() -> u8 {
     let t = load.byte()
-    var ty = t & 127
-    if ty >= sy.MEMORY { ty = sy.memory(load.word()) }
+    // The two bits between are for the stage that looks after slices.
+    var ty = t & 15
+    let v = ty == 9 || ty == sy.MEMORY && t & 64 != 0
+    if ty == sy.MEMORY { ty = sy.memory(load.word()) }
+    views = v
     if t < 128 { return ty }
     // One with an owner has a number, and is told once.
     let i = load.byte()
@@ -24,6 +30,7 @@ fn type() -> u8 {
         sy.kinds += 1
         sy.real[i] = ty
         sy.shape[i] = Some(shape())
+        views = v
     }
     return i + 128
 }
@@ -83,7 +90,14 @@ fn items() -> Option<*fr.Item> {
     }
     return first
 }
-fn ex(op: u8) -> *fr.Node {
+fn ex(what: u8) -> *fr.Node {
+    var op = what
+    // Which field of a struct it is.
+    if op & 64 != 0 {
+        op &= 63
+        load.byte()
+    }
+    if op == fr.FIXED { op = fr.GLOB }
     if op == fr.USED {
         let v = load.byte()
         let e = ex(load.byte())
@@ -140,7 +154,12 @@ fn ex(op: u8) -> *fr.Node {
             return e
         }
         fr.CALLV => return call(ty, low.VALUE)
-        fr.CALL => return call(ty, load.num())
+        fr.CALL => {
+            let v = views
+            let f = load.num()
+            if v { load.byte() }
+            return call(ty, f)
+        }
         fr.MAKE => {
             let e = fr.bare(op, ty, load.num()) as *fr.Call
             e.args = items()
@@ -188,6 +207,12 @@ fn block() -> Option<*fr.St> {
     loop {
         let op = load.byte()
         if op == 0 { return first }
+        if op == fr.SCOPE {
+            for i in 0..3 { load.num() }
+            continue
+        }
+        if op == fr.LINE { lines.next() }
+        if op == fr.LINE && !fr.marks { continue }
         let s = fr.statement(op)
         to.* = Some(s)
         to = &s.next
@@ -220,8 +245,8 @@ fn block() -> Option<*fr.St> {
                     arm = &a.next
                 }
             }
-            fr.LINE => s.val = load.word()
             fr.GIVE | fr.EMPTY | fr.BEGINS | fr.OVER => s.val = u16(load.byte())
+            fr.LINE => s.val = lines.line
             _ => {}
         }
     }
@@ -233,10 +258,11 @@ fn read(f: *moves.Fun) {
     fr.start()
     fr.ret = type()
     f.ret = fr.ret
-    if f.ret != sy.VOID {
-        check.place()
-        f.line = load.word()
-    }
+    if views { load.byte() }
+    lines.of(f.name, f.size)
+    f.first = load.word()
+    lines.begin(f.first)
+    f.line = load.word()
     let n = load.num()
     table = mem.take(n * 2) as **fr.Var
     for i in 0..n {
@@ -248,7 +274,15 @@ fn read(f: *moves.Fun) {
             v.lo = load.word()
             v.hi = load.word()
         }
+        if m & 128 != 0 { load.num() }
         table[i] = v
+    }
+    loop {
+        let m = load.byte()
+        if m == 0 { break }
+        type()
+        load.num()
+        if m & 128 != 0 { load.num() }
     }
     f.body = block()
     f.all = fr.all
@@ -267,9 +301,6 @@ fn write(f: *moves.Fun) {
 // A function and its closures, with values that have an owner.
 fn group() {
     let many = load.num()
-    check.place()
-    let first = load.word()
-    let last = load.word()
     moves.start()
     fr.marks = true
     let funs = mem.take((many + 1) * sizeof(moves.Fun)) as *moves.Fun
@@ -290,7 +321,7 @@ fn group() {
             moves.keeps(v, name, size, param, ex(load.byte()), f)
         }
     }
-    let good = moves.look(funs, first, last)
+    let good = moves.look(funs, funs.first, funs.line)
     fr.marks = false
     if !good { return }
     for i in 0..many + 1 {
@@ -303,7 +334,7 @@ fn heading(k: u8, number: u16, name: *u8, size: u16) {
     save.num(number)
     save.text(name, size)
 }
-fn main(args: []*u8) -> u8 {
+fn main(args: []mut *u8) -> u8 {
     if args.len < 3 {
         con.puts("ku6 IN OUT\n")
         return 1
@@ -313,6 +344,7 @@ fn main(args: []*u8) -> u8 {
     oops.out = args[2]
     load.open(args[1])
     save.open(args[2], load.word())
+    lines.start()
     loop {
         let k = load.byte()
         if k == 0 { break }
@@ -330,7 +362,7 @@ fn main(args: []*u8) -> u8 {
         }
         let number = load.num()
         let name = load.text()
-        if k != 'F' { heading(k, number, name, load.size) }
+        if k != 'F' && k != 'U' { heading(k, number, name, load.size) }
         say.where = Some(name)
         say.wlen = u8(load.size)
         match k {
@@ -350,7 +382,7 @@ fn main(args: []*u8) -> u8 {
                 save.byte(c)
                 for i in 0..c { save.byte(load.byte()) }
             }
-            'F' => {
+            'F' | 'U' => {
                 let f = mem.take(sizeof(moves.Fun)) as *moves.Fun
                 f.number = number
                 f.name = name

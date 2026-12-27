@@ -1,4 +1,5 @@
 // Loops that walk through arrays with pointers and count in bytes.
+unsafe
 use mem
 use tree
 use load

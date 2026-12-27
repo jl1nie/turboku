@@ -1,5 +1,6 @@
 // The lists of statements inside of a statement, for a `for`: what an IF or a LOOP does, or
 // the arms of a SWITCH and then what it does else. Each comes as the place where it hangs.
+unsafe
 use tree
 
 pub struct Lists { s: *tree.If, arms: Option<*tree.Arm>, left: u8 }

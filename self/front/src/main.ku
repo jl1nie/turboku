@@ -1,6 +1,7 @@
 // The second stage of ku for FUZIX: from tokens to the file between the stages.
 //
 //     ku1 IN OUT
+unsafe
 use con
 use mem
 use say
@@ -18,7 +19,7 @@ use oops
 // The one at hand; not in main, as a mistake leads back there.
 var at = say.NOWHERE as *sy.Sym
 var all: u16                    // where the memory for one function starts
-fn main(args: []*u8) -> u8 {
+fn main(args: []mut *u8) -> u8 {
     if args.len < 3 {
         con.puts("ku1 IN OUT\n")
         return 1
@@ -29,6 +30,7 @@ fn main(args: []*u8) -> u8 {
     oops.out = args[2]
     sy.start()
     file.start(args[2])
+    put.spell(lex.names + lex.files[1].name)
     for f in 0..files {
         lex.go(f, 0)
         fr.names()

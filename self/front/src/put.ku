@@ -1,5 +1,6 @@
 // Writes what this stage found out: typed trees of the functions, and everything else in the
 // form that the later stages want. SPEC 22 has both.
+unsafe
 use mem
 use lex
 use token
@@ -78,7 +79,9 @@ fn type(ty: u8) {
         return
     }
     if sy.is_ptr(t) {
-        b(sy.PTR)
+        var p = sy.PTR
+        if k == p { p |= u8(sy.tn[t]) << 5 } // see sy.PTR
+        b(p)
         return
     }
     var o: u8 = 0
@@ -87,13 +90,24 @@ fn type(ty: u8) {
         1 => b(sy.U8 | o)
         2 => b(sy.U16 | o)
         3 => b(SMALL | o)
-        4 => b(SLICE)
+        4 => if k == sy.CLO { b(SLICE | 32) } else { b(SLICE | u8(sy.tn[t]) << 6) }
         _ => {
-            b(MEMORY | o)
+            b(MEMORY | o | u8(sy.has(t, sy.VIEW)) << 6)
             w(sy.size(t))
         }
     }
     if o != 0 { owner(t) }
+}
+// Into which parameters the result of a function leads, if there is a slice in it.
+fn leads(s: *sy.Sym) {
+    if !sy.has(s.ty, sy.VIEW) { return }
+    var said: u8 = 255
+    if s.flags & sy.SAID != 0 {
+        var p = sy.params(s)
+        while p.* != 0 { p = sy.param(p) }
+        said = p[1]
+    }
+    b(said)
 }
 // ---- values with an owner ----
 // The next stage looks after them. In functions that have to do with such values, or with
@@ -189,7 +203,7 @@ fn which(e: *fr.Node) {
     if !sy.owns { return }
     if let Some(v) = fr.holder(e) && v.how != 0 { n(u16(v.how) << 1 | u16(e.val == 0 && sy.unify(e.ty, type_of(v)))) } else { b(0) }
 }
-fn spell(n: *lex.Name) {
+pub fn spell(n: *lex.Name) {
     let t = lex.spell(n)
     file.text(&t[0], t.len)
 }
@@ -212,7 +226,7 @@ var shared: u16                 // its number
 var room: u16                   // its size
 fn outer_place(off: u16) {
     b(fr.LOCAL)
-    b(MEMORY)
+    b(MEMORY | 32)
     w(room)
     n(shared)
     n(off)
@@ -239,6 +253,47 @@ fn caught(e: *fr.Node) {
     b(sy.U16)
     w((e.b as *fr.Var).hi)
 }
+// Which field of a struct of type t this place is in, from 1 on; 0 when it is all of it.
+fn field(e: *fr.Node, t: u8) -> u8 {
+    var q = sy.res(e.ty)
+    if e.op == fr.CAST && sy.kind[q] == sy.PTR { q = sy.res(sy.ta[q]) }
+    if sy.kind[t] != sy.STRUCT || q == t { return 0 }
+    var i: u8 = 0
+    var off = e.val
+    var rest = (sy.tn[t] as *sy.Sym).list
+    while let Some(f) = rest {
+        i += 1
+        let n = sy.size(sy.subst(f.ty, t))
+        if off < n { return i }
+        off -= n
+        rest = f.next
+    }
+    return i
+}
+// What it is, and its type.
+fn first(e: *fr.Node, o: u8) {
+    // The end of a range is known by its number.
+    var op = o
+    if o == fr.CONST && fr.how(e) == 2 { op = fr.END }
+    var root = sy.VOID
+    match o {
+        fr.GLOB => {
+            let s = e.a as *sy.Sym
+            if s.flags & sy.MUT == 0 { op = fr.FIXED }
+            root = s.ty
+        }
+        fr.LOCAL => root = (e.a as *fr.Var).ty
+        fr.DEREF | fr.CAST => if sy.k(e.a.ty) == sy.PTR { root = sy.ta[sy.res(e.a.ty)] }
+        _ => {}
+    }
+    let f = field(e, sy.res(root))
+    if f != 0 {
+        b(op | 64)
+        op = f
+    }
+    b(op)
+    type(e.ty)
+}
 fn ex(e: *fr.Node) {
     let o = e.op
     if o == fr.HERE || o == fr.OFF {
@@ -253,9 +308,7 @@ fn ex(e: *fr.Node) {
         ex(fr.shown(e))
         return
     }
-    // The end of a range is known by its number.
-    if o == fr.CONST && fr.how(e) == 2 { b(fr.END) } else { b(o) }
-    type(e.ty)
+    first(e, o)
     match o {
         fr.CONST => {
             check(e)
@@ -294,6 +347,7 @@ fn ex(e: *fr.Node) {
         fr.CALLV => items((e as *fr.Call).args)
         fr.CALL => {
             n(id((e as *fr.Call).what))
+            leads((e as *fr.Call).what)
             items((e as *fr.Call).args)
         }
         fr.MAKE => {
@@ -320,10 +374,22 @@ fn ex(e: *fr.Node) {
 fn block(l: Option<*fr.St>) {
     var rest = l
     while let Some(s) = rest {
-        if s.op <= fr.NEVER || sy.owns && (s.op == fr.LINE || (s.a.a as *fr.Var).how != 0) { stmt(s) }
+        if s.ty != 0 && s.ty != fr.NEW {
+            b(fr.LINE)
+            b(s.ty)
+        }
+        if s.op <= fr.NEVER || sy.owns && (s.a.a as *fr.Var).how != 0 { stmt(s) }
+        if s.op == fr.OVER { gone(s.a.a as *fr.Var) }
         rest = s.next
     }
     b(0)
+}
+fn gone(v: *fr.Var) {
+    if v.flags & fr.VADDR == 0 { return }
+    b(fr.SCOPE)
+    n(v.id)
+    if v.flags & fr.VCAUGHT != 0 { n(v.hi) } else { b(0) }
+    n(sy.size(v.ty))
 }
 fn maybe(a: Option<*fr.Node>) { if let Some(e) = a { ex(e) } else { b(0) } }
 fn stmt(s: *fr.St) {
@@ -339,7 +405,7 @@ fn stmt(s: *fr.St) {
         fr.IF | fr.LOOP | fr.UNTIL => {
             // An IF looks the same.
             let l = s as *fr.Loop
-            if sy.owns { b(s.ty) }
+            if sy.owns { b(u8(s.ty == fr.NEW)) }
             maybe(l.a)
             if s.op == fr.UNTIL && let Some(c) = l.a { w(c.val) }
             block(l.body)
@@ -356,7 +422,6 @@ fn stmt(s: *fr.St) {
             }
             b(0)
         }
-        fr.LINE => w(s.val)
         fr.GIVE | fr.EMPTY | fr.BEGINS | fr.OVER => b((s.a.a as *fr.Var).how)
         _ => {}
     }
@@ -412,14 +477,13 @@ pub fn function(s: *sy.Sym, body: Option<*fr.St>) {
         // All that follows belongs together.
         b('O')
         n(many)
-        spell(lex.names + lex.files[lex.file].name)
-        w(fr.first)
-        w(last)
     }
+    line = fr.first
     one(fr.all, body, fr.ret, fr.result, None)
     rest = fr.closures
     while let Some(c) = rest {
         place = c.id
+        line = c.line
         one(c.all, c.body, c.ret, c.result, Some(c.env))
         rest = c.next
     }
@@ -427,6 +491,7 @@ pub fn function(s: *sy.Sym, body: Option<*fr.St>) {
     sy.owns = false
 }
 var itself: Option<*sy.Sym>
+var line: u16                   // where it starts
 var place: u16                  // the number of the closure to write, when it is not the function itself
 fn table(first: Option<*fr.Var>, result: Option<*fr.Var>, env: Option<*fr.Var>) {
     var rest = first
@@ -437,11 +502,13 @@ fn table(first: Option<*fr.Var>, result: Option<*fr.Var>, env: Option<*fr.Var>) 
             type(v.ty)
             var m = v.flags & 0x38 | (v.flags & fr.VMUT) << 1
             if caught { m &= 0x32 }
+            m |= (v.flags & fr.VLENT) << 1
             b(m | u8(v.name != None) << 7 | u8(rest == result) << 6 | u8(rest == env && param))
             if v.flags & fr.VRANGE != 0 {
                 w(v.lo)
                 w(v.hi)
             }
+            if let Some(x) = v.name { n(lex.number(x)) }
         }
         rest = v.more
     }
@@ -450,6 +517,18 @@ fn table(first: Option<*fr.Var>, result: Option<*fr.Var>, env: Option<*fr.Var>) 
         w(room)
         b(fr.VADDR)
     }
+    // Then those that are in there.
+    rest = first
+    while let Some(v) = rest {
+        if v.flags & fr.VCAUGHT != 0 {
+            b(1 | (v.flags & 3) << 1 | u8(v.name != None) << 7 | u8(rest == env) << 3)
+            type(v.ty)
+            n(v.hi)
+            if let Some(x) = v.name { n(lex.number(x)) }
+        }
+        rest = v.more
+    }
+    b(0)
 }
 fn outer(first: Option<*fr.Var>) {
     // Parameters that closures use come elsewhere first.
@@ -505,17 +584,19 @@ fn one(first: Option<*fr.Var>, body: Option<*fr.St>, ret: u8, result: Option<*fr
         rest = v.more
     }
     shared = k
-    if let Some(s) = itself { heading('F', s) } else {
-        file.byte('F')
+    // A function of a file that may do anything has another letter.
+    var letter: u8 = 'F'
+    if lex.trusted() { letter = 'U' }
+    if let Some(s) = itself { heading(letter, s) } else {
+        file.byte(letter)
         file.num(place)
         file.text(".f", 2)
     }
-    itself = None
     type(ret)
-    if ret != sy.VOID {
-        spell(lex.names + lex.files[lex.file].name)
-        w(last)
-    }
+    if let Some(s) = itself { leads(s) } else if sy.has(ret, sy.VIEW) { b(255) }
+    itself = None
+    w(line)
+    w(last)
     n(k + u16(room != 0))
     table(first, result, env)
     outer(first)

@@ -6,6 +6,7 @@
 //     ring = "../ring"
 //
 // Those of the projects that it needs are read too.
+unsafe
 use con
 use os
 use str

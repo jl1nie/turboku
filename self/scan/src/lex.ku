@@ -1,4 +1,5 @@
 // Source files as tokens, and the names in them.
+unsafe
 use os
 use disk
 use con
@@ -8,7 +9,7 @@ use token
 use say
 
 let given: *u8 = "min max abs panic assert replace len main _ prelude bool u8 i8 u16 i16 u32 i32 Option next push pop clear map filter enumerate zip rev step_by sum count fold any all con fmt putc puts putn write digits long yes one from fill add end Error errno failed "
-let more: *u8 = "drop "
+let more: *u8 = "drop unsafe static "
 let words: *u8 = "fn let var const struct if else while loop for in break continue return match true false null as sizeof enum own use pub mut extern print format "
 
 // The text follows the struct.
@@ -161,7 +162,7 @@ pub var size: u8
 pub var line: u16
 var ends: bool                  // a new line here ends a statement
 pub var nest: u16               // a bit for each open bracket, 1 when lines do not count
-var deep: u8                    // how many there are
+pub var deep: u8                // how many there are
 // The text of print and format has values in it.
 var around: u8                  // how deep in their brackets it stands, 0 without one
 pub var inside: bool            // in a value

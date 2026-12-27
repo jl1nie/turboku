@@ -131,7 +131,7 @@ fn line(k: u8) -> []u8 {
     return where[at..end]
 }
 // Puts the folder before the name of a file with a mistake.
-pub fn found(name: []u8) -> bool {
+pub fn found(name: []mut u8) -> bool {
     let n = str.until(name, 0).len
     var path: [PATH]u8
     if files.folder(name[..n]) == 0 {
@@ -212,7 +212,7 @@ pub fn compile() -> bool {
     return ok
 }
 // The file and the line that message m starts with, like "main.ku:12: ...".
-pub fn place(m: u8, name: []u8) -> u16 {
+pub fn place(m: u8, name: []mut u8) -> u16 {
     let at = start(m)
     var k = at
     while k < count && said[k] != ':' && said[k] != ' ' && said[k] != '\n' { k += 1 }

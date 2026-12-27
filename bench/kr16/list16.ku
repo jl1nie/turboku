@@ -1,3 +1,4 @@
+unsafe
 struct Node {
     value: u16
     next: Option<*Node>

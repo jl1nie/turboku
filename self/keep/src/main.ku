@@ -18,6 +18,7 @@
 //         that are added to its address, 254 with the name of a routine, and 0
 //     how many symbols there are, for each its number, kind and name, with F also where its
 //         tree begins; and an end: the number 0 and the kind 0
+unsafe
 use con
 use mem
 use next
@@ -338,7 +339,7 @@ fn write(out: *u8) -> bool {
     // Only now it is one.
     return files.finish(&head)
 }
-fn main(args: []*u8) -> u8 {
+fn main(args: []mut *u8) -> u8 {
     if args.len < 3 {
         con.puts("ku7 OUT.k2 -r or -w\n")
         return 1

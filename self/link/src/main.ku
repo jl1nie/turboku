@@ -1,5 +1,6 @@
 // The last stage: from code whose addresses are open to a program for FUZIX.  ku5 OUT PARTS [-]
 // With - the files of the other stages, OUT.j, OUT.k, OUT.k1 and OUT.k2, go as well.
+unsafe
 use con
 use os
 use disk

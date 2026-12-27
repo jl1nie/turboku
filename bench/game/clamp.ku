@@ -1,3 +1,4 @@
+unsafe
 const M = 8
 var cxin: [M]i16
 var cyin: [M]i16

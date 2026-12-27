@@ -1,5 +1,6 @@
 // Good 6809 code for one function: many ways to say the same are tried, and what is in the
 // registers already is used again.
+unsafe
 use mem
 use say
 use tree

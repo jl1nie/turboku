@@ -1,4 +1,5 @@
 // The Mandelbrot set in numbers with 12 bits behind the point.
+unsafe
 use con
 const WIDE = 78
 const HIGH = 22

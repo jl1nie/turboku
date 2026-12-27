@@ -1,4 +1,5 @@
 // The file between the stages, as it is written. SPEC 22 has its form.
+unsafe
 use os
 use disk
 use str

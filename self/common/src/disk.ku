@@ -11,21 +11,26 @@ pub fn create(name: []u8) -> Option<os.File> {
     let Ok(f) = os.create(name) else { say.bad("cannot open a file for the output") }
     return Some(f)
 }
-// Reads or writes, and gives back how much.
-pub fn pass(file: &mut Option<os.File>, s: []u8, out: bool) -> Result<u16, u8> {
-    let Some(f) = replace(file, None) else { return Err(os.MISSING) }
-    var r: Result<u16, u8> = Ok(0)
-    if out { r = os.write(&f, s) } else { r = os.read(&f, s) }
-    file = Some(f)
-    return r
-}
 // How much came; 0 at the end.
-pub fn read(file: &mut Option<os.File>, to: []u8) -> u16 {
-    if let Ok(n) = pass(&file, to, false) { return n }
+pub fn read(file: &mut Option<os.File>, to: []mut u8) -> u16 {
+    var r: Result<u16, u8> = Err(os.MISSING)
+    if let Some(f) = replace(file, None) {
+        r = os.read(&f, to)
+        file = Some(f)
+    }
+    if let Ok(n) = r { return n }
     return 0
 }
+pub fn write(file: &mut Option<os.File>, s: []u8) -> Result<u16, u8> {
+    var r: Result<u16, u8> = Err(os.MISSING)
+    if let Some(f) = replace(file, None) {
+        r = os.write(&f, s)
+        file = Some(f)
+    }
+    return r
+}
 pub fn send(file: &mut Option<os.File>, s: []u8) {
-    if let Ok(n) = pass(&file, s, true) { if n == s.len { return } }
+    if let Ok(n) = write(&file, s) { if n == s.len { return } }
     say.bad("cannot write; the disk may be full")
 }
 // To the place `at`, counted from `from`.

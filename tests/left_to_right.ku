@@ -1,5 +1,7 @@
 // In which order an expression looks at things: from left to right (SPEC 7).
 // Each line says what it must give.
+// Unsafe, for `ptr`: it looks at what `all` changes.
+unsafe
 struct P { a: u16, b: u16 }
 struct Q { p: P, n: u8 }
 enum E { One(u16), Two(u16, u16) }

@@ -1,4 +1,5 @@
 // Values with one owner: a file is closed once, and never used after that.
+unsafe
 use con
 
 own struct File { id: u8, pos: u16 } drop close

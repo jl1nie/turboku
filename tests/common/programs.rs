@@ -48,6 +48,10 @@ var ai8: [16]i8
 var a16: [16]u16
 var ai16: [16]i16
 var st: [16]St
+var w8: [16]u8
+var wi8: [16]i8
+var w16: [16]u16
+var wi16: [16]i16
 var g8: u8
 var gi8: i8
 var g16: u16
@@ -271,7 +275,8 @@ impl G {
                         self.v.push(Var { n: i, t, mutable: false, small: true });
                     }
                     _ => {
-                        let a = *self.r.of(&[("a8", "u8"), ("ai8", "i8"), ("a16", "u16"), ("ai16", "i16")]);
+                        // Only what nothing changes meanwhile.
+                        let a = *self.r.of(&[("w8", "u8"), ("wi8", "i8"), ("w16", "u16"), ("wi16", "i16")]);
                         self.line(&format!("for {i} in {} {{", a.0));
                         self.v.push(Var { n: i, t: a.1, mutable: false, small: false });
                     }
@@ -445,6 +450,10 @@ fn setup(k: u16) {
         ai8[i] = i8(v >> 3)
         a16[i] = v * 5
         ai16[i] = i16(v * 9)
+        w8[i] = u8(v)
+        wi8[i] = i8(v >> 3)
+        w16[i] = v * 5
+        wi16[i] = i16(v * 9)
         st[i] = St(u8(v >> 1), v, i16(v) - 300, i8(v >> 2))
     }
     g8 = u8(k * 31)

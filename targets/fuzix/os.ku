@@ -1,5 +1,6 @@
 // Files and the end of a program, on FUZIX.
 // Errors are FUZIX's numbers; `why` has words for the common ones.
+unsafe
 pub const MISSING: u8 = 2
 pub const DENIED: u8 = 13
 pub const EXISTS: u8 = 17
@@ -37,7 +38,7 @@ pub fn stdout() -> File { return File(1) }
 pub fn stderr() -> File { return File(2) }
 
 // Fills `to` from the start, as far as there is something; 0 bytes mean the end.
-pub fn read(f: &File, to: []u8) -> Result<u16, u8> {
+pub fn read(f: &File, to: []mut u8) -> Result<u16, u8> {
     return sys(7, u16(f.fd), (&to[0]) as u16, min(to.len, 0x7fff))
 }
 // How many bytes went.
@@ -98,7 +99,7 @@ pub fn is_folder(name: []u8) -> bool {
 // The next name in a folder that was opened like a file; "." and ".." are there too. It is
 // put into `to`, and what is left of that is 0.
 pub const NAME: u16 = 32
-pub fn entry(d: &File, to: &mut [NAME]u8) -> Option<[]u8> {
+pub fn entry(d: &File, to: &mut [NAME]u8) -> Option<[]u8> from to {
     loop {
         let Ok(k) = read(&d, &to) else { return None }
         if k < NAME { return None }
@@ -115,7 +116,7 @@ pub fn entry(d: &File, to: &mut [NAME]u8) -> Option<[]u8> {
 }
 // ---- memory ----
 // All that is free, but for a stack of `keep` bytes. Only once.
-pub fn memory(keep: u16) -> []u8 {
+pub fn memory(keep: u16) -> []mut u8 {
     var here: u8 = 0
     let end = (&here) as u16 - keep
     if let Ok(from) = sys(31, 0, 0, 0) {

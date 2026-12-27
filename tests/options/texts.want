@@ -1,7 +1,7 @@
 x = 5, y = -7
 {braces} 42 true false
 [    -300] [-0000300] [    -1234567] [FED4] [FFED2979] [-1234567]
-65 A 41    | -1 FF 00FF
+65 A 41 A  | -1 FF 00FF
 [conf5.txt] 9 [conf5.txt   ] [conf5.txt]
 conf07.txt
 [    5-7] 7

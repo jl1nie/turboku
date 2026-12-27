@@ -101,7 +101,7 @@ impl FnCx<'_> {
                 let p = te(TEK::Addr(Box::new(a)), Ty::Ptr(t.clone()), e.line);
                 Src::Items(p, t, n)
             }
-            Ty::Slice(t) => {
+            Ty::Slice(t, _) => {
                 let s = if matches!(a.k, TEK::Slice(..)) { a } else { self.once(a, out) };
                 Src::Items(s, t, 0)
             }
@@ -121,7 +121,7 @@ impl FnCx<'_> {
         }
         let Ok(a) = self.expr(e) else { return false };
         match self.res(&a.ty) {
-            Ty::Arr(..) | Ty::Slice(_) | Ty::List(..) => true,
+            Ty::Arr(..) | Ty::Slice(..) | Ty::List(..) => true,
             Ty::Struct(id, _) => self.next_of(id).is_some(),
             _ => matches!(a.k, TEK::Str(_)),
         }

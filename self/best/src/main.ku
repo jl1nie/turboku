@@ -1,4 +1,5 @@
 // From the file between the stages to code whose addresses are open:  ku4 IN OUT
+unsafe
 use con
 use os
 use mem
@@ -30,7 +31,7 @@ fn data(sym: u16, old: bool) {
         } else { for i in 0..n { obj.byte(load.byte()) } }
     }
 }
-fn main(args: []*u8) -> u8 {
+fn main(args: []mut *u8) -> u8 {
     if args.len < 3 { say.bad("ku4 IN OUT") }
     mem.start(1120)
     gen.start()

@@ -1,3 +1,4 @@
+unsafe
 use con
 struct N { v: u8, next: Option<*N> }
 var pool: [5]N

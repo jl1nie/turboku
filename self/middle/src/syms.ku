@@ -1,4 +1,5 @@
 // What the first pass finds out about each symbol of the program.
+unsafe
 use say
 
 // size: of a function its text; of a variable without a value how far it is from the first one.

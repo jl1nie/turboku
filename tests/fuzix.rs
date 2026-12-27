@@ -119,7 +119,7 @@ fn a_real_folder() {
 #[test]
 fn memory_of_its_own() {
     for (b, why) in [("let p = 0xe000 as *u8\n p.* = 1", "writes $e000"), ("let p = 0xff as *u8\n return p.*", "reads $00ff")] {
-        let i = build(&format!("fn main() -> u8 {{ {b}\n return 0 }}"), &Options::default());
+        let i = build(&format!("unsafe\nfn main() -> u8 {{ {b}\n return 0 }}"), &Options::default());
         let e = World::default().run(&i, None, &["t"], 10_000).err().unwrap();
         assert!(e.contains(why), "{e}")
     }
@@ -138,7 +138,7 @@ fn both_targets() {
 fn a_project() {
     let d = folder("project").join("tool");
     project::new(&d, fuzix()).unwrap();
-    fs::write(d.join("src/main.ku"), "use os\nextern fn swap(n: u16) -> u16\nfn main() -> u8 { return u8(swap(0x0503)) }\nfn test_swap() -> bool { return swap(0x1234) == 0x3412 }\nfn test_disk() -> bool { match os.open(\"x\") { Ok(f) => { os.close(f)\n return false }, Err(e) => {} }\n match os.create(\"x\") { Ok(f) => { os.close(f)\n return true }, Err(e) => return false } }\nfn test_exit() -> bool { os.exit(1)\n return true }\n").unwrap();
+    fs::write(d.join("src/main.ku"), "unsafe\nuse os\nextern fn swap(n: u16) -> u16\nfn main() -> u8 { return u8(swap(0x0503)) }\nfn test_swap() -> bool { return swap(0x1234) == 0x3412 }\nfn test_disk() -> bool { match os.open(\"x\") { Ok(f) => { os.close(f)\n return false }, Err(e) => {} }\n match os.create(\"x\") { Ok(f) => { os.close(f)\n return true }, Err(e) => return false } }\nfn test_exit() -> bool { os.exit(1)\n return true }\n").unwrap();
     fs::write(d.join("src/main.s"), "; high and low byte change places\nswap:   exg a,b\n        rts\n").unwrap();
     let p = Project::open(&d).unwrap();
     let i = p.build(&Options::default()).unwrap();
@@ -200,7 +200,7 @@ half:   lsra
 start_of: ldx #bss.
         rts
 ");
-    let low = "pub extern fn sub3(a: u16, b: u16, c: u16) -> u16\npub extern fn sum(s: []u8) -> u16\npub extern fn half(n: u16) -> Option<u16>\npub extern fn start_of() -> *u8\n";
+    let low = "unsafe\npub extern fn sub3(a: u16, b: u16, c: u16) -> u16\npub extern fn sum(s: []u8) -> u16\npub extern fn half(n: u16) -> Option<u16>\npub extern fn start_of() -> *u8\n";
     // An Option is None (0) or Some (1), so 'half' above gives Some for odd numbers.
     let main = "use low\nvar buf: [4]u8\nfn call(f: fn(u16, u16, u16) -> u16) -> u16 { return f(100, 20, 3) }\nfn f() -> u16 { var n: u16 = 0\n for i in 0..4 { buf[i] = u8(i) * 100 }\n n += low.sub3(1000, 200, 30)\n n += low.sum(&buf)\n n += call(low.sub3)\n if low.start_of() == &buf[0] { n += 1 }\n match low.half(9) { Some(_) => n += 10000, None => n += 20000 }\n match low.half(8) { Some(_) => n += 10000, None => n += 20000 }\n return n }";
     let p = m.front(low, main).unwrap();
@@ -212,15 +212,15 @@ start_of: ldx #bss.
         let e = m.front(low, main).and_then(|p| ku::link::build(&p, &Options::default(), &project::TARGETS[0]).map_err(|e| e.to_string())).err().unwrap_or_else(|| panic!("accepted: {low}"));
         assert!(e.contains(why), "{e}")
     };
-    refused("extern fn other()", "use low\nfn main() { }", "there is no 'other:'");
-    refused("extern fn sum(s: []u8) -> u16 { return 1 }", "use low\nfn main() { }", "its body is in the .s file");
+    refused("unsafe\nextern fn other()", "use low\nfn main() { }", "there is no 'other:'");
+    refused("unsafe\nextern fn sum(s: []u8) -> u16 { return 1 }", "use low\nfn main() { }", "its body is in the .s file");
     refused("extern var x: u8", "use low\nfn main() { }", "'extern' goes before fn");
-    refused("extern fn sum(s: []u8) -> u16", "use low\nfn main() { low.sum(\"x\") }", "is not pub");
-    refused("", "extern fn sum(s: []u8) -> u16\nfn main() { }", "belongs in main.s");
+    refused("unsafe\nextern fn sum(s: []u8) -> u16", "use low\nfn main() { low.sum(\"x\") }", "is not pub");
+    refused("", "unsafe\nextern fn sum(s: []u8) -> u16\nfn main() { }", "belongs in main.s");
     fs::write(m.0.join("low.s"), "sum: frob\n").unwrap();
-    refused("pub extern fn sum(s: []u8) -> u16", "use low\nfn main() { low.sum(\"x\") }", "assembly text of low.sum");
+    refused("unsafe\npub extern fn sum(s: []u8) -> u16", "use low\nfn main() { low.sum(\"x\") }", "assembly text of low.sum");
     fs::write(m.0.join("low.s"), "sum: bra far\n").unwrap();
-    refused("pub extern fn sum(s: []u8) -> u16", "use low\nfn main() { low.sum(\"x\") }", "'far' is not known");
+    refused("unsafe\npub extern fn sum(s: []u8) -> u16", "use low\nfn main() { low.sum(\"x\") }", "'far' is not known");
 }
 /// fork, waitpid, pipe, dup2 and execve.
 #[test]

@@ -1,4 +1,5 @@
 // Going through the statements of a function, and what makes them fewer.
+unsafe
 use mem
 use tree
 use load

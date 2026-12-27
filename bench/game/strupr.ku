@@ -1,3 +1,4 @@
+unsafe
 var sdst: [32]u8
 let ssrc = "Hello Vectrex World 123"
 

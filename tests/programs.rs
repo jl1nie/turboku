@@ -159,7 +159,7 @@ fn hello_on_the_machine() {
 fn value(src: &str, args: &[u16]) -> u16 {
     let mut r = None;
     for o in all_options() {
-        let i = ku::compile(src, &o).unwrap_or_else(|e| panic!("{e}: {src}"));
+        let i = ku::compile(&format!("unsafe\n{src}"), &o).unwrap_or_else(|e| panic!("{e}: {src}"));
         let v = call(&i, &mut load(&i), "f", args).unwrap().ret;
         assert!(r.is_none_or(|r| r == v));
         r = Some(v)
@@ -261,7 +261,7 @@ fn mistakes_are_reported() {
 }
 #[test]
 fn devices_are_not_cached() {
-    let s = "const S = 0xFFD0 as *u8\nfn f() -> u8 { let a = S.*\n let b = S.*\n S.* = 1\n S.* = 1\n return a + b }";
+    let s = "unsafe\nconst S = 0xFFD0 as *u8\nfn f() -> u8 { let a = S.*\n let b = S.*\n S.* = 1\n S.* = 1\n return a + b }";
     let i = ku::compile(s, &Options::default()).unwrap();
     let t = i.list();
     assert_eq!((t.matches("ldb   $ffd0").count() + t.matches("addb  $ffd0").count(), t.matches("stb   $ffd0").count()), (2, 2), "{t}");

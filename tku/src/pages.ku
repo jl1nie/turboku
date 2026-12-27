@@ -18,7 +18,7 @@ var below: u32
 var there: bool                 // they are on the disk
 pub var trouble: bool           // it could not be written
 
-fn temp(which: []u8, to: []u8) -> []u8 {
+fn temp(which: []u8, to: []mut u8) -> []u8 from to {
     return format(to, "tku{proc.id()}.{which}")
 }
 pub fn more() -> bool { return rest || below != 0 }
@@ -76,7 +76,7 @@ fn part(f: &os.File, s: []u8) -> bool {
     }
     return true
 }
-fn fill(f: &os.File, to: []u8) -> u16 {
+fn fill(f: &os.File, to: []mut u8) -> u16 {
     var n: u16 = 0
     while n < to.len {
         let Ok(k) = os.read(&f, to[n..min(n + 512, to.len)]) else { break }
@@ -108,7 +108,7 @@ fn all(f: &os.File, s: []u8) -> bool {
     if let Ok(n) = os.write(&f, s) { return n == s.len }
     return false
 }
-fn get(name: []u8, at: u32, to: []u8) -> u16 {
+fn get(name: []u8, at: u32, to: []mut u8) -> u16 {
     let Ok(f) = os.open(name) else { return 0 }
     os.seek(&f, at)
     return fill(&f, to)
@@ -143,7 +143,7 @@ fn piece() -> u16 {
     return u16(size[0]) << 8 | u16(size[1])
 }
 fn end_comes(n: u16) -> bool {
-    let to = text.room_behind()[..n]
+    let to: []mut u8 = text.room_behind()[..n]
     var b: [16]u8
     if below != 0 {
         if get(temp("b", &b), below - u32(n) - 2, to) != n { return false }

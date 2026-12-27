@@ -47,7 +47,7 @@ pub const WRONG: &[(&str, &str, &str)] = &[
     ("print(\"{g == 1:c}\")", "", "for integers"),
     ("print(g)", "", "text with the values"),
     ("format(\"{g}\")", "", "expected"),
-    ("let t = format(&g, \"{g}\")", "", "expected []u8"),
+    ("let t = format(&g, \"{g}\")", "", "expected []mut u8"),
     ("var a: [3]u8\n return a[..]", "[]u8", "the address of 'a'"),
     ("let n: u8 = 1\n return &n", "*u8", "the address of 'n'"),
     ("let n: u8 = 1\n return Some(&n)", "Option<*u8>", "the address of 'n'"),
@@ -57,7 +57,7 @@ pub const WRONG: &[(&str, &str, &str)] = &[
     ("let n: u8 = 1\n where = Some(&n)", "", "a global would keep the address of 'n'"),
 ];
 pub fn wrong(body: &str, ret: &str) -> String {
-    let main = if ret.is_empty() { "try_()" } else { "match try_() { _ => {} }" };
+    let main = if ret.is_empty() { "try_()" } else { "let _ = try_()" };
     format!("{PRE}fn try_(){} {{ {body} }}\nfn main() {{ {main} }}\n", if ret.is_empty() { String::new() } else { format!(" -> {ret}") })
 }
 

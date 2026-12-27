@@ -1,3 +1,4 @@
+unsafe
 var mdst: [40]u8
 var msrc: [40]u8
 

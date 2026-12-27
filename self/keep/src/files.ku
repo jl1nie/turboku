@@ -1,4 +1,5 @@
 // The files of this stage: up to three that are read at once, and OUT.o.
+unsafe
 use os
 use disk
 use str
@@ -81,7 +82,7 @@ pub fn put(x: u8) {
     if k == 256 { send() }
 }
 fn send() {
-    match disk.pass(&out, buf[..k], true) { Ok(n) => if n != k { failed = true }, Err(_) => failed = true }
+    match disk.write(&out, buf[..k]) { Ok(n) => if n != k { failed = true }, Err(_) => failed = true }
     k = 0
 }
 pub fn put_word(x: u16) {

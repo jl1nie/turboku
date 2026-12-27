@@ -1,4 +1,5 @@
 // The program between the stages, in memory. SPEC 22 has the form of the file.
+unsafe
 use mem
 
 // A value of one byte (w: 1) or two. Nodes are cut behind what they use.

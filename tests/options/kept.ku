@@ -1,3 +1,4 @@
+unsafe
 use con
 struct L { head: Option<*u8>, last: Option<*u8> }
 fn add(l: &mut L, p: *u8) {

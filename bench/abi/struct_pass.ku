@@ -1,3 +1,4 @@
+unsafe
 var out: u16
 struct P2 { a: u8, b: u8 }
 struct P4 { a: u16, b: u16 }

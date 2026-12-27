@@ -1,4 +1,5 @@
 // Small functions, and those used only once, put into the place of their calls.
+unsafe
 use mem
 use tree
 use load

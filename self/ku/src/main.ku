@@ -8,6 +8,7 @@
 //
 // -O1 is slower and makes faster programs, -O2 more so. FOLDER has the stages, the routines
 // in assembly and the files that every program can use.
+unsafe
 use con
 use os
 use str
@@ -103,6 +104,8 @@ fn main(args: []*u8) -> u8 {
     for j in 0..project.count { add(paths.join(project.folder(j), inside)) }
     add(lib)
     three("*ku1", "*.j", "*.k")
+    three("*ku8", "*.k", "*.j")
+    add("*.k1")
     three("*ku6", "*.k", "*.k1")
     var tree = "*.k1"
     if level != 0 {

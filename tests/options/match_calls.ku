@@ -1,3 +1,4 @@
+unsafe
 use con
 fn both(a: *u8, b: *u8) { con.puts("both ") }
 struct N { op: u8, ty: u8 }

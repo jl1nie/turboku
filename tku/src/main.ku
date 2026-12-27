@@ -768,7 +768,7 @@ fn main(args: []*u8) -> u8 {
     var i: u16 = 1
     var file: Option<*u8> = None
     while i < args.len {
-        if args[i][0] == '-' && args[i][1] == 'L' && i + 1 < args.len {
+        if str.eq(str.from(args[i]), "-L") && i + 1 < args.len {
             i += 1
             build.home = args[i]
         } else { file = Some(args[i]) }

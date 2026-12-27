@@ -1,0 +1,571 @@
+// Goes over the events of a function: nothing changes while somebody still looks at it, and
+// nobody has a view of what is gone.
+//
+// Each value that leads somewhere counts from where it was made to the last use of the
+// variable that has it. For one variable at a time it is found where it is still used, going
+// backward; then for each value it gets, going forward, what comes across it.
+unsafe
+use con
+use mem
+use say
+use oops
+use lines
+use names
+use event
+use facts
+
+// ---- mistakes ----
+// The first one of a function, by its line, is said once all is known.
+const NONE: u8 = 0
+const ONLY: u8 = 1
+const UNSAFE: u8 = 2
+const CHANGED: u8 = 3
+const SEEN: u8 = 4
+const OUTLIVES: u8 = 5
+const GONE: u8 = 6
+const NOT_NAMED: u8 = 7
+const KEPT: u8 = 8
+const KEPT_LENT: u8 = 9
+const FROM: u8 = 10
+const NOT_LENT: u8 = 11
+var kind: u8
+var line: u16
+var who: Option<*event.Var>
+var other: event.Src
+var since: u16
+pub fn start() {
+    kind = NONE
+    looks = None
+}
+fn found(k: u8, at: u16) -> bool {
+    if kind != NONE && at >= line { return false }
+    kind = k
+    line = at
+    who = None
+    other.kind = event.RAW
+    return true
+}
+pub fn only() { found(ONLY, lines.line) }
+pub fn unsafe_() { found(UNSAFE, lines.line) }
+fn name(v: Option<*event.Var>) {
+    if let Some(x) = v && x.name != event.NOBODY {
+        names.show(x.name)
+        return
+    }
+    con.puts("a value on its way")
+}
+fn thing() {
+    match other.kind {
+        event.LOCAL => name(Some(other.v as *event.Var))
+        event.BEHIND => {
+            con.puts("what ")
+            name(Some(other.v as *event.Var))
+            con.puts(" leads to")
+        }
+        _ => con.puts("a global")
+    }
+}
+pub fn tell() {
+    if kind == NONE { return }
+    lines.say_(line)
+    match kind {
+        ONLY => con.puts("this is only a view to read; to write through it takes a []mut")
+        UNSAFE => con.puts("what a pointer leads to is only for a file that begins with unsafe")
+        CHANGED | SEEN => {
+            thing()
+            if kind == CHANGED { con.puts(" changes here, but ") } else { con.puts(" is used here, but ") }
+            name(who)
+            con.puts(" from line ")
+            con.putn(since)
+            if kind == CHANGED { con.puts(" still looks at it and is used later") } else { con.puts(" may change it and is used later") }
+        }
+        OUTLIVES => {
+            thing()
+            con.puts(" ends before ")
+            name(who)
+            con.puts(", which looks at it and is used later")
+        }
+        GONE => {
+            con.puts("this leads to ")
+            thing()
+            con.puts(", which is gone after the return")
+        }
+        NOT_NAMED => {
+            con.puts("this leads into ")
+            thing()
+            con.puts(", which is not behind 'from'")
+        }
+        KEPT => {
+            thing()
+            con.puts(" is gone when the function ends, but a view of it is kept")
+        }
+        KEPT_LENT => {
+            con.puts("a view of ")
+            thing()
+            con.puts(" is kept, and nobody knows how long that is there")
+        }
+        FROM => con.puts("the result may lead into more than one parameter; say into which with from")
+        _ => {
+            name(who)
+            con.puts(" is behind from, but neither lent nor a slice")
+        }
+    }
+    oops.end()
+}
+
+// ---- events ----
+var f = say.NOWHERE as *event.Fun
+var all = say.NOWHERE as *event.Ev
+// For each event: whether the variable at hand is used behind the start of it, and whether it
+// was passed.
+var bits: *u8 = say.NOWHERE as *u8
+const LIVE: u8 = 1
+const PASSED: u8 = 2
+fn srcs(e: *event.Ev) -> *event.Src { return e.x as *event.Src }
+fn var_(v: u16) -> *event.Var { return v as *event.Var }
+fn span(v: *event.Var, i: u16) {
+    if v.first == event.NOBODY { v.first = i }
+    v.last = i
+}
+fn closure(id: u16) -> *event.Fun {
+    var rest = Some(f)
+    while let Some(c) = rest {
+        if c.id == id { return c }
+        rest = c.next
+    }
+    return f
+}
+// The variables in a value count as used there.
+fn has(e: *event.Ev, v: *event.Var) -> bool {
+    let s = srcs(e)
+    for i in 0..e.n {
+        if s[i].v == v as u16 && s[i].kind == event.VALUE { return true }
+        if s[i].kind == event.CLOSURE && in_closure(s[i].v, v) { return true }
+    }
+    return false
+}
+fn in_closure(id: u16, v: *event.Var) -> bool {
+    var rest = closure(id).uses
+    while let Some(u) = rest {
+        if u.v == v { return true }
+        rest = u.next
+    }
+    return false
+}
+fn uses(e: *event.Ev, v: *event.Var) -> bool {
+    let op = e.op
+    if op == event.DEF { return has(e, v) }
+    if op == event.USE || op == event.RETURN || op == event.KEEP { return e.v == v as u16 }
+    return op == event.AT && e.v == v as u16 && (e.kind == event.VIA || e.kind == event.BEHIND)
+}
+fn ends(e: *event.Ev, v: *event.Var) -> bool { return e.op == event.DEF && e.part != 0 && e.v == v as u16 }
+fn live(i: u16, v: *event.Var) -> bool { return i >= v.first && i <= v.last && bits[i] & LIVE != 0 }
+// Whether v is still used behind this event.
+fn after(i: u16, v: *event.Var) -> bool {
+    let e = all + i
+    if e.op == event.GOTO { return live(e.x, v) }
+    if e.op == event.STOP { return false }
+    return live(i + 1, v) || e.op == event.BRANCH && live(e.x, v)
+}
+fn backward(v: *event.Var) {
+    for i in v.first..v.last + 1 { bits[i] = 0 }
+    loop {
+        var more = false
+        var back = false
+        var i = v.last + 1
+        while i != v.first {
+            i -= 1
+            let e = all + i
+            if e.op == event.GOTO && e.x < i { back = true }
+            if bits[i] & LIVE == 0 && (uses(e, v) || !ends(e, v) && after(i, v)) {
+                bits[i] |= LIVE
+                more = true
+            }
+        }
+        if !more || !back { return }
+    }
+}
+// The events that the value made at d comes to.
+const MOST: u8 = 60
+var ways: [MOST]u16
+var open: u8
+fn way(i: u16) {
+    if open == MOST { say.bad("a function has too many ways") }
+    ways[open] = i
+    open += 1
+}
+var here: *event.Var = say.NOWHERE as *event.Var
+fn forward(d: u16, judge: bool) {
+    let v = here
+    open = 0
+    way(d + 1)
+    var low = v.last
+    var high = v.first
+    while open != 0 {
+        open -= 1
+        var i = ways[open]
+        loop {
+            if !live(i, v) || bits[i] & PASSED != 0 { break }
+            bits[i] |= PASSED
+            low = min(low, i)
+            high = max(high, i)
+            let e = all + i
+            if judge { meets(i, e) } else if uses(e, v) {
+                came(e, d)
+            }
+            if ends(e, v) || e.op == event.STOP { break }
+            if e.op == event.BRANCH { way(e.x) }
+            if e.op == event.GOTO { i = e.x } else { i += 1 }
+        }
+    }
+    if low <= high { for i in low..high + 1 { bits[i] &= ~PASSED } }
+}
+
+// ---- what a value leads to ----
+struct Loan { kind: u8, part: u8, change: bool, v: u16, line: u16 }
+const LOANS: u8 = 60
+struct Row { n: u8, all: [LOANS]Loan }
+var mine: Row
+var theirs: Row
+fn loan(to: *Row, kind: u8, v: u16, part: u8, change: bool, at: u16) {
+    for i in 0..to.n {
+        let l = &to.all[i]
+        if l.v == v && l.kind == kind && l.part == part {
+            l.change = l.change || change
+            return
+        }
+    }
+    if to.n == LOANS { say.bad("a value leads to too many places") }
+    to.all[to.n] = Loan(kind, part, change, v, at)
+    to.n += 1
+}
+struct Step { at: u16, how: u8 }
+const STEPS: u8 = 120
+var steps: [STEPS]Step
+// Of the value that is made at event i, or is in v when that is not where it is made.
+fn sum(i: u16, to: *Row) {
+    to.n = 0
+    var n: u8 = 1
+    var k: u8 = 0
+    steps[0] = Step(i, event.AS_IT_WAS)
+    while k != n {
+        let e = all + steps[k].at
+        var how = steps[k].how
+        k += 1
+        if e.op == event.DEF {
+            if how == event.AS_IT_WAS { how = e.how }
+            let s = srcs(e)
+            for j in 0..e.n {
+                let x = &s[j]
+                if x.kind == event.CLOSURE { inside(x.v, to, e.line) } else if x.kind != event.VALUE && x.kind != event.ROOM {
+                    var c = x.how
+                    if how != event.AS_IT_WAS { c = how }
+                    loan(to, x.kind, x.v, x.part, c == event.WRITES, e.line)
+                }
+            }
+        }
+        var rest = e.from
+        while let Some(p) = rest {
+            var j: u8 = 0
+            while j != n && (steps[j].at != p.at || steps[j].how != how) { j += 1 }
+            if j == n {
+                if n == STEPS { say.bad("a value comes from too many places") }
+                steps[n] = Step(p.at, how)
+                n += 1
+            }
+            rest = p.next
+        }
+    }
+}
+// What a closure has.
+fn inside(id: u16, to: *Row, at: u16) {
+    var rest = closure(id).uses
+    while let Some(u) = rest {
+        var kind = event.LOCAL
+        if u.v.flags & event.LENT != 0 && u.v.ty & 96 != 32 { kind = event.BEHIND }
+        loan(to, kind, u.v as u16, 0, u.change, at)
+        rest = u.next
+    }
+}
+
+// ---- what comes across ----
+// Whether v is one of those that the event does it with, or that they were made from.
+fn family(e: *event.Ev, v: *event.Var) -> bool {
+    var rest = f.vars
+    while let Some(x) = rest {
+        x.how &= ~event.MARK
+        rest = x.next
+    }
+    var more_ = f.uses
+    while let Some(u) = more_ {
+        u.v.how &= ~event.MARK
+        more_ = u.next
+    }
+    if e.op == event.AT || e.op == event.DEF { var_(e.v).how |= event.MARK }
+    if e.op == event.DEF { mark(e) }
+    loop {
+        if v.how & event.MARK != 0 { return true }
+        var more = false
+        for i in 0..f.count {
+            let d = all + i
+            if d.op == event.DEF && var_(d.v).how & event.MARK != 0 && mark(d) { more = true }
+        }
+        if !more { return false }
+    }
+}
+fn mark(e: *event.Ev) -> bool {
+    var more = false
+    let s = srcs(e)
+    for i in 0..e.n {
+        if s[i].kind == event.VALUE && one(var_(s[i].v)) { more = true }
+        if s[i].kind == event.CLOSURE {
+            var rest = closure(s[i].v).uses
+            while let Some(u) = rest {
+                if one(u.v) { more = true }
+                rest = u.next
+            }
+        }
+    }
+    return more
+}
+fn one(v: *event.Var) -> bool {
+    if v.how & event.MARK != 0 { return false }
+    v.how |= event.MARK
+    return true
+}
+fn bit(kind: u8, v: u16) -> u8 { return 1 << (u8(v >> 1) + kind & 7) }
+var mask: u8                    // of `mine`
+fn meets(i: u16, e: *event.Ev) {
+    let v = here
+    let op = e.op
+    if op < event.DEF || op > event.DEAD || !after(i, v) { return }
+    match op {
+        event.AT => if e.kind != event.VIA {
+            if e.mask & mask == 0 { return }
+            against(e, e.kind, e.v, e.part, e.how != 0)
+        } else { row(i, e) }
+        event.DEF => row(i, e)
+        event.CALL => for k in 0..mine.n {
+            let l = &mine.all[k]
+            if l.kind == event.GLOBAL || l.kind == event.STATIC { look(l, e) }
+        }
+        _ => for k in 0..mine.n {
+            let l = &mine.all[k]
+            if l.kind == event.LOCAL && l.v == e.v && found(OUTLIVES, l.line) {
+                who = Some(v)
+                other = event.Src(l.kind, 0, 0, l.v)
+            }
+        }
+    }
+}
+fn row(i: u16, e: *event.Ev) {
+    if e.mask & mask == 0 || e.v == here as u16 { return }
+    sum(i, &theirs)
+    for k in 0..theirs.n {
+        let l = &theirs.all[k]
+        against(e, l.kind, l.v, l.part, l.change && (e.op == event.DEF || e.how != 0) || e.op == event.AT && e.how != 0)
+    }
+}
+fn against(e: *event.Ev, kind_: u8, v: u16, part: u8, change: bool) {
+    if kind_ == event.BEHIND && v == here as u16 { return }
+    for k in 0..mine.n {
+        let l = &mine.all[k]
+        if l.v == v && l.kind == kind_ && (change || l.change) && part != event.WITHIN && l.part != event.WITHIN && (part == 0 || l.part == 0 || part == l.part) {
+            if kind != NONE && e.line >= line { return }
+            // Who was made from another one does it in the name of that.
+            if (e.op == event.DEF || e.kind == event.VIA) && family(e, here) { return }
+            var what = SEEN
+            if change { what = CHANGED }
+            if found(what, e.line) {
+                who = Some(here)
+                other = event.Src(kind_, part, 0, v)
+                since = l.line
+            }
+            return
+        }
+    }
+}
+pub var looks: Option<*facts.Look>  // of this function; they stay when it is all right
+fn look(l: *Loan, e: *event.Ev) {
+    var rest = looks
+    while let Some(x) = rest {
+        if x.line == e.line && x.of == l.v && x.what == e.v && x.name == here.name { return }
+        rest = x.next
+    }
+    let x = mem.take(sizeof(facts.Look)) as *facts.Look
+    x.* = facts.Look(looks, l.kind == event.STATIC, l.v, e.v, here.name, e.line, say.NOWHERE as *u8, 0)
+    looks = Some(x)
+}
+
+// ---- a function ----
+fn spans() {
+    var rest = f.vars
+    while let Some(v) = rest {
+        v.first = event.NOBODY
+        v.made = 0
+        rest = v.next
+    }
+    for i in 0..f.count {
+        let e = all + i
+        if e.op == event.DEF {
+            let v = var_(e.v)
+            span(v, i)
+            if v.made < 2 { v.made += 1 }
+            let s = srcs(e)
+            for k in 0..e.n {
+                if s[k].kind == event.VALUE { span(var_(s[k].v), i) }
+                if s[k].kind == event.CLOSURE {
+                    var u = closure(s[k].v).uses
+                    while let Some(x) = u {
+                        span(x.v, i)
+                        u = x.next
+                    }
+                }
+            }
+        }
+        if e.op == event.USE || e.op == event.RETURN || e.op == event.KEEP || e.op == event.AT && (e.kind == event.VIA || e.kind == event.BEHIND) { span(var_(e.v), i) }
+    }
+    rest = f.vars
+    while let Some(v) = rest {
+        if v.first != event.NOBODY && v.how & event.TEMP == 0 { longer(v) }
+        rest = v.next
+    }
+}
+// What was there before a loop, and is used in it, is needed until its end.
+fn longer(v: *event.Var) {
+    loop {
+        var more = false
+        var rest = f.loops
+        while let Some(l) = rest {
+            if v.first < l.from && v.last > l.from && v.last < l.to {
+                v.last = l.to
+                more = true
+            }
+            rest = l.next
+        }
+        if !more { return }
+    }
+}
+// Most get one value only: that is what is there wherever they are used.
+fn once(v: *event.Var) -> bool {
+    let e = all + v.first
+    if v.made != 1 || e.op != event.DEF || e.v != v as u16 { return false }
+    for i in v.first + 1..v.last + 1 { if uses(all + i, v) { came(all + i, v.first) } }
+    return true
+}
+fn came(e: *event.Ev, from: u16) {
+    let n = mem.take(sizeof(event.Edge)) as *event.Edge
+    n.* = event.Edge(e.from, from)
+    e.from = Some(n)
+}
+// Whether anything happens there that may matter to who has `mine`.
+fn quiet(v: *event.Var, changes: bool) -> bool {
+    var global = false
+    for k in 0..mine.n { if mine.all[k].kind == event.GLOBAL || mine.all[k].kind == event.STATIC { global = true } }
+    for i in v.first..v.last + 1 {
+        let e = all + i
+        if e.mask & mask != 0 {
+            if e.op == event.AT && (changes || e.how != 0) || e.op == event.DEAD { return false }
+            if e.op == event.DEF && e.v != v as u16 && (changes || e.kind != 0) { return false }
+        }
+        if global && e.op == event.CALL { return false }
+    }
+    return true
+}
+fn passing(v: *event.Var) -> bool {
+    return v.name == event.NOBODY && v.how & event.TEMP == 0 && v.flags & event.LENT == 0 && v.ty & (15 | 64) == 8
+}
+fn each(judge: bool) {
+    var rest = f.vars
+    while let Some(v) = rest {
+        rest = v.next
+        if v.first == event.NOBODY || v.first == v.last || v.of != f { continue }
+        here = v
+        if !judge && once(v) { continue }
+        // Where the value of `a[i()] = f()` goes: what f does there is done before that.
+        if judge && passing(v) { continue }
+        var ready = false
+        for i in v.first..v.last {
+            let e = all + i
+            if e.op != event.DEF || e.v != v as u16 { continue }
+            if judge {
+                if e.mask == 0 { continue }
+                sum(i, &mine)
+                mask = e.mask
+                if quiet(v, e.kind != 0) { continue }
+            }
+            if !ready {
+                backward(v)
+                ready = true
+            }
+            forward(i, judge)
+        }
+    }
+}
+fn masks() {
+    for i in 0..f.count {
+        let e = all + i
+        if e.op == event.AT && e.kind != event.VIA { e.mask = bit(e.kind, e.v) } else if e.op == event.DEAD { e.mask = bit(event.LOCAL, e.v) } else if e.op == event.DEF || e.op == event.AT {
+            sum(i, &mine)
+            for k in 0..mine.n {
+                let l = &mine.all[k]
+                e.mask |= bit(l.kind, l.v)
+                if e.op == event.DEF && l.change { e.kind = 1 }
+                if l.kind == event.GLOBAL && (l.change && e.op == event.DEF || e.op == event.AT && e.how != 0) { facts.changes(l.v) }
+            }
+        } else if e.op == event.RETURN || e.op == event.KEEP {
+            sum(i, &mine)
+            for k in 0..mine.n { leaves(e, &mine.all[k]) }
+        }
+    }
+}
+// It goes to the caller, or to where it stays.
+fn leaves(e: *event.Ev, l: *Loan) {
+    if e.op == event.RETURN && (l.kind == event.GLOBAL || l.kind == event.STATIC) && f.up == None { facts.gives(l.v) }
+    if l.kind != event.LOCAL && (l.kind != event.BEHIND || e.how == 0) { return }
+    let v = var_(l.v)
+    var k = NONE
+    if l.kind == event.LOCAL {
+        if v.of != f { return }
+        k = GONE
+        if e.op == event.KEEP { k = KEPT }
+    } else if e.op == event.RETURN {
+        if f.up == None && v.no != 0 && f.from != 255 && (v.no > 8 || f.from >> (v.no - 1) & 1 == 0) { k = NOT_NAMED }
+    } else if !f.trusted && !f.is_main && !(e.part != 0 && e.x == l.v) { k = KEPT_LENT }
+    if k != NONE && found(k, e.line) { other = event.Src(l.kind, 0, 0, l.v) }
+}
+// What `from` says, and whether it has to.
+fn header() {
+    if !f.gives || f.up != None { return }
+    var n: u8 = 0
+    var rest = f.vars
+    while let Some(v) = rest {
+        if v.no != 0 && v.off == event.NOBODY {
+            let t = v.ty & 111
+            let some = v.flags & event.LENT != 0 && t != 40 || t & 79 == 75 || t & 15 == 9 && t & 32 == 0
+            n += u8(some)
+            if !some && f.from != 255 && v.no < 9 && f.from >> (v.no - 1) & 1 != 0 && found(NOT_LENT, f.first) { who = Some(v) }
+        }
+        rest = v.next
+    }
+    if f.from == 255 && n > 1 { found(FROM, f.first) }
+}
+// A closure that uses variables of the function two around it needs the one between for that.
+pub fn share(c: *event.Fun) {
+    let Some(up) = c.up else { return }
+    var rest = c.uses
+    while let Some(u) = rest {
+        if u.v.of != up { event.used(up, u.v, u.change) }
+        rest = u.next
+    }
+}
+pub fn function(x: *event.Fun) {
+    f = x
+    all = f.events
+    header()
+    bits = mem.take(f.count + 1)
+    spans()
+    each(false)
+    masks()
+    each(true)
+}

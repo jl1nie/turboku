@@ -1,4 +1,5 @@
 // Reads the file between the stages.
+unsafe
 use os
 use disk
 use rooms

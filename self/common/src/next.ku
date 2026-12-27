@@ -3,13 +3,14 @@
 // FUZIX takes 494 bytes of arguments, so names can be short: `*ku6` is in the same folder as
 // this program, and `*.k` as an argument is the first one of this stage with .k in place of
 // what is behind the last dot.
+unsafe
 use os
 use say
 use mem
 
 // Whether argument k is where that begins.
 pub fn at(args: []*u8, k: u16) -> bool { return k < args.len && args[k][0] == '-' && args[k][1] == '-' && args[k][2] == 0 }
-pub fn go(args: []*u8, k: u16) -> ! {
+pub fn go(args: []mut *u8, k: u16) -> ! {
     // What was in memory is no longer needed.
     var p = mem.at(0)
     // The first name is in the folder of this program.

@@ -1,4 +1,5 @@
 // The same names as on the bare board, on the standard output and input of FUZIX.
+unsafe
 use os
 
 pub fn write(s: []u8) { os.sys(8, 1, (&s[0]) as u16, s.len) }

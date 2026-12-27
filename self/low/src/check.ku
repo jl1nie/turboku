@@ -5,10 +5,12 @@
 // only one has given the value away, the other one drops it at its end. So nothing has to be
 // remembered at run time, but for a loop that ends by itself or by a break that has given a
 // value away.
+unsafe
 use con
 use os
 use mem
 use load
+use lines
 use event
 use say
 use oops
@@ -20,8 +22,6 @@ pub var many: u16               // variables + 1
 var quiet: bool                 // one mistake in a function is enough
 var names: **u8 = say.NOWHERE as **u8
 var sizes: *u8 = say.NOWHERE as *u8
-var file: *u8 = say.NOWHERE as *u8
-var file_size: u16
 pub var line: u16
 var at: *u16 = say.NOWHERE as *u16 // where each was given away, 0 while it had no value yet
 // What holds now, by variable. At 0: whether nothing gets here.
@@ -57,11 +57,7 @@ fn clear(p: u16) {
 }
 // ---- mistakes ----
 fn head() {
-    oops.begin()
-    con.write(file[0..file_size])
-    con.puts(".ku:")
-    con.putn(line)
-    con.puts(": ")
+    lines.say_(line)
 }
 fn bad(v: u16, t: *u8) {
     if quiet { return }
@@ -461,11 +457,6 @@ fn list() {
             _ => none(now)
         }
     }
-}
-// The file and the line of what comes.
-pub fn place() {
-    file = load.text()
-    file_size = u16(load.size)
 }
 // Before the variables come.
 pub fn start() {

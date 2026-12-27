@@ -1,5 +1,6 @@
 // The symbols of the program at hand by their numbers and names, and the numbers that they
 // have in OUT.o. Two may have the same name, like texts: then the first goes with the first.
+unsafe
 use mem
 use say
 use files

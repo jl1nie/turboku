@@ -4,9 +4,9 @@ fn gcd(a: u16, b: u16) -> u16 {
     if b == 0 { return a }
     return gcd(b, a % b)
 }
-fn find(p: *u8, n: u16, key: u8) -> Option<u16> {
-    for i in 0..n {
-        if p[i] == key { return Some(i) }
+fn find(s: []u8, key: u8) -> Option<u16> {
+    for i in 0..s.len {
+        if s[i] == key { return Some(i) }
     }
     return None
 }
@@ -15,7 +15,7 @@ enum Shape {
     Circle(u8)
     Rect(u8, u8)
 }
-fn area(s: *Shape) -> u16 {
+fn area(s: &Shape) -> u16 {
     match s {
         Dot => return 0
         Circle(r) => return u16(r) * u16(r) * 3
@@ -25,7 +25,7 @@ fn area(s: *Shape) -> u16 {
 fn main() {
     print("Hello, 6809!\n")
     print("gcd(1071, 462) = {gcd(1071, 462)}\n")
-    match find("hello", 5, 'l') {
+    match find("hello", 'l') {
         Some(i) => print("the first l in hello: at {i}\n")
         None => print("there is no l in hello\n")
     }

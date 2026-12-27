@@ -1,4 +1,5 @@
 // Instructions of a function as a list, before variables have their places.
+unsafe
 use mem
 use tree
 

@@ -1,6 +1,6 @@
 //! Large values that a function only reads: said, but not an error.
 fn notes(src: &str) -> Vec<String> {
-    let head = "struct S { a: u16, b: u16, c: u16 }\nown struct F { a: u16, b: u16, c: u16 } drop end\nfn end(f: F) { let F(_, _, _) = f }\nvar g: S\nvar p: Option<*S>\nvar t: u16\nfn add(s: &mut S) { s.a += 1 }\nfn see(s: &S) { t += s.a }\n";
+    let head = "unsafe\nstruct S { a: u16, b: u16, c: u16 }\nown struct F { a: u16, b: u16, c: u16 } drop end\nfn end(f: F) { let F(_, _, _) = f }\nvar g: S\nvar p: Option<*S>\nvar t: u16\nfn add(s: &mut S) { s.a += 1 }\nfn see(s: &S) { t += s.a }\n";
     ku::front(&format!("{head}{src}\nfn main() {{ }}\n")).unwrap_or_else(|e| panic!("{e}\n{src}")).notes.into_iter().map(|n| n.msg).collect()
 }
 fn said(src: &str) -> bool {

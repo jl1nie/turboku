@@ -61,15 +61,15 @@ fn stopping() {
 }
 #[test]
 fn library() {
-    let t = |b: &str, want: u16| assert_eq!(run(&format!("use str\nuse mem\nuse arena\nuse names\nvar room: [100]u8\nvar heads: [8]Option<*names.Name>\nvar buf: [8]u8 = \"abcdefgh\"\nfn n(o: Option<u16>) -> u16 {{ match o {{ Some(x) => return x, None => return 60000 }} }}\nfn b(x: bool) -> u16 {{ if x {{ return 1 }}\n return 0 }}\nfn f() -> u16 {{ {b} }}")), want, "{b}");
+    let t = |b: &str, want: u16| assert_eq!(run(&format!("unsafe\nuse str\nuse mem\nuse arena\nuse names\nvar room: [100]u8\nvar heads: [8]Option<*names.Name>\nvar buf: [8]u8 = \"abcdefgh\"\nfn n(o: Option<u16>) -> u16 {{ match o {{ Some(x) => return x, None => return 60000 }} }}\nfn b(x: bool) -> u16 {{ if x {{ return 1 }}\n return 0 }}\nfn f() -> u16 {{ {b} }}")), want, "{b}");
     t("return b(str.eq(\"abc\", \"abc\")) * 100 + b(str.eq(\"abc\", \"abd\")) * 10 + b(str.eq(\"ab\", \"abc\"))", 100);
     t("return b(str.starts(\"while\", \"wh\")) * 100 + b(str.starts(\"wh\", \"while\")) * 10 + b(str.starts(\"x\", \"\"))", 101);
     t("return n(str.find(\"abc\", 'c')) * 10 + str.from(\"hello\").len", 25);
     t("return str.until(\"ab=c\", '=').len * 100 + str.until(\"abc\", '=').len * 10 + str.until(\"\", 0).len", 230);
     t("return n(str.number(\"65535\")) - n(str.number(\"65500\"))", 35);
     t("return n(str.number(\"65536\")) - n(str.number(\"12a\")) + n(str.number(\"\"))", 60000);
-    t("mem.copy(buf[2..], buf[..4])\n return u16(buf[2] - 'a') * 1000 + u16(buf[5] - 'a') * 100 + u16(buf[6] - 'a')", 306);
-    t("mem.copy(buf[..4], buf[2..])\n return u16(buf[0] - 'a') * 1000 + u16(buf[3] - 'a') * 100 + u16(buf[4] - 'a')", 2504);
+    t("mem.move(&buf, 2, 0, 4)\n return u16(buf[2] - 'a') * 1000 + u16(buf[5] - 'a') * 100 + u16(buf[6] - 'a')", 306);
+    t("mem.move(&buf, 0, 2, 4)\n return u16(buf[0] - 'a') * 1000 + u16(buf[3] - 'a') * 100 + u16(buf[4] - 'a')", 2504);
     t("mem.fill(buf[1..3], 'z')\n return u16(buf[0]) + u16(buf[2]) + u16(buf[3])", 97 + 122 + 100);
     t("var a = arena.new(&room)\n let m = arena.mark(&a)\n var k: u16 = 0\n loop { match arena.take(&a, 30) { Some(p) => k += 1, None => break } }\n let l = arena.left(&a)\n arena.back(&a, m)\n return (k * 100 + l) * 10 + b(arena.left(&a) == 100)", 3101);
     t("var a = arena.new(&room)\n match arena.keep(&a, \"xyz\") { Some(s) => return b(str.eq(s, \"xyz\") && &s[0] == &room[0]) * 100 + arena.left(&a), None => return 0 }", 197);

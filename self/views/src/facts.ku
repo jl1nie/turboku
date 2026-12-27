@@ -1,0 +1,142 @@
+// What each function does with globals, for the whole program: which ones it changes, what it
+// calls, and what its results may lead to. Whoever looks at a global while a function is
+// called must know whether it changes that.
+unsafe
+use mem
+use say
+
+// How many words, and these.
+struct Fact { n: u16 }
+const CHANGE: u16 = 0x8000      // a global; without it a function that is called
+const GIVES: u16 = 0x4000       // the result leads to this global, or to what this function gives
+pub const VALUE: u16 = 0x3fff   // who is called is only known when it runs
+var places: *u16 = say.NOWHERE as *u16 // of each function, where they are and 1
+struct Node { next: Option<*Node>, w: u16 }
+var list: Option<*Node>         // of the function at hand
+var seen: *u8 = say.NOWHERE as *u8 // a byte for each symbol: 1 changes, 2 calls, 4 gives
+var values: Option<*Node>       // functions that are used as values
+pub fn start(ids: u16) {
+    seen = mem.take(ids)
+    for i in 0..ids { seen[i] = 0 }
+    places = mem.take(ids * 2) as *u16
+    for i in 0..ids { places[i] = 0 }
+}
+fn note(id: u16, bit: u8, w: u16) {
+    if seen[id] & bit != 0 { return }
+    seen[id] |= bit
+    let n = mem.take(sizeof(Node)) as *Node
+    n.* = Node(list, w)
+    list = Some(n)
+}
+pub fn changes(g: u16) { note(g, 1, g | CHANGE) }
+pub fn calls(f: u16) { if f == VALUE { unknown() } else { note(f, 2, f) } }
+pub fn gives(g: u16) { note(g, 4, g | GIVES) }
+var any: bool
+fn unknown() {
+    if any { return }
+    any = true
+    let n = mem.take(sizeof(Node)) as *Node
+    n.* = Node(list, VALUE)
+    list = Some(n)
+}
+// Those that are values stay in the symbols: bit 8.
+pub fn value(f: u16) { seen[f] |= 8 }
+// All is known about this function; the memory below `mem.low` is free again.
+pub fn done(id: u16) {
+    places[id] = mem.low + 1
+    let f = mem.keep(sizeof(Fact)) as *Fact
+    f.n = 0
+    var rest = list
+    while let Some(n) = rest {
+        let p = mem.keep(2) as *u16
+        p.* = n.w
+        f.n += 1
+        if n.w != VALUE { seen[n.w & 0x3fff] &= 8 }
+        rest = n.next
+    }
+    again()
+}
+// A mistake may have left something.
+pub fn again() {
+    var rest = list
+    while let Some(n) = rest {
+        if n.w != VALUE { seen[n.w & 0x3fff] &= 8 }
+        rest = n.next
+    }
+    list = None
+    any = false
+}
+
+// ---- looks at globals while something is called ----
+pub struct Look { next: Option<*Look>, kind: bool, of: u16, what: u16, name: u16, line: u16, file: *u8, size: u16 }
+pub var looks: Option<*Look>
+fn find(id: u16) -> Option<*Fact> {
+    if places[id] == 0 { return None }
+    return Some(mem.at(places[id] - 1) as *Fact)
+}
+// Bits in `seen`: 16 a global that is looked at, 32 a function whose result was followed, 64 one
+// that is called in the end.
+fn follow(kind: bool, id: u16) {
+    if !kind {
+        seen[id] |= 16
+        return
+    }
+    if seen[id] & 32 != 0 { return }
+    seen[id] |= 32
+    let Some(f) = find(id) else { return }
+    let w = (f + 1) as *u16
+    for i in 0..f.n {
+        // Functions and globals share their numbers: who has facts is a function.
+        let g = w[i] & 0x3fff
+        if w[i] & 0xc000 == GIVES { follow(find(g) != None, g) }
+    }
+}
+// The global that it changes, or 0xffff.
+fn reach(id: u16, ids: u16) -> u16 {
+    if id == VALUE {
+        for i in 0..ids {
+            if seen[i] & 8 != 0 {
+                let g = reach(i, ids)
+                if g != 0xffff { return g }
+            }
+        }
+        return 0xffff
+    }
+    if seen[id] & 64 != 0 { return 0xffff }
+    seen[id] |= 64
+    let Some(f) = find(id) else { return 0xffff }
+    let w = (f + 1) as *u16
+    for i in 0..f.n {
+        let k = w[i] & 0xc000
+        if k == CHANGE { if seen[w[i] & 0x3fff] & 16 != 0 { return w[i] & 0x3fff } }
+        if k == 0 {
+            let g = reach(w[i], ids)
+            if g != 0xffff { return g }
+        }
+    }
+    return 0xffff
+}
+// Those that are wrong stay in `looks`. The ones at the same global go together: what is known
+// not to change it is not followed again.
+pub fn sift(ids: u16) {
+    var rest = looks
+    looks = None
+    while let Some(l) = rest {
+        for i in 0..ids { seen[i] &= 8 }
+        follow(l.kind, l.of)
+        var others: Option<*Look> = None
+        var next = rest
+        while let Some(x) = next {
+            next = x.next
+            if x.kind != l.kind || x.of != l.of {
+                x.next = others
+                others = Some(x)
+            } else if reach(x.what, ids) != 0xffff {
+                x.next = looks
+                looks = Some(x)
+                for i in 0..ids { seen[i] &= ~64 }
+            }
+        }
+        rest = others
+    }
+}

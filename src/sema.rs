@@ -15,7 +15,7 @@ pub enum Ty {
     Ptr(Rc<Ty>),
     Arr(u32, Rc<Ty>),
     /// Address and number of elements, two words.
-    Slice(Rc<Ty>),
+    Slice(Rc<Ty>, bool),
     /// Up to so many elements in place: how many there are, then room for all.
     List(u32, Rc<Ty>),
     /// Address of a function; as the type of a lent parameter also the place of outer variables.
@@ -35,6 +35,30 @@ pub struct FnTy {
     /// A lent parameter has a pointer type here.
     pub lent: Vec<Lend>,
     pub ret: Ty,
+}
+impl Cx {
+    pub(crate) fn fn_name(&self, f: usize) -> String {
+        self.fn_ids.iter().find(|x| *x.1 == f).map_or("?".into(), |x| x.0.clone())
+    }
+    pub(crate) fn file(&self) -> Rc<str> {
+        self.file.clone()
+    }
+    pub(crate) fn is_extern(&self, f: usize) -> bool {
+        self.outside.contains(&f)
+    }
+    /// A mistake with views. They are told when there are no others; of a function only the first.
+    pub(crate) fn view(&self, line: u32, msg: impl Into<String>) {
+        self.found.borrow_mut().push(crate::Error { line, msg: msg.into(), file: Some(self.file.clone()), more: vec![] })
+    }
+    pub(crate) fn trusts(&self) -> bool {
+        self.trusted.contains(&self.module)
+    }
+    /// Raw memory, which only a file that begins with `unsafe` may touch.
+    fn raw(&self, line: u32, what: &str) {
+        if !self.trusts() {
+            self.view(line, format!("{what} is only for a file that begins with unsafe"))
+        }
+    }
 }
 impl Ty {
     /// What is left of the value in this type.
@@ -61,7 +85,7 @@ impl Ty {
     }
     /// Kept in two variables and passed as two words: high and low, or address and length.
     pub(crate) fn pair(&self) -> bool {
-        self.wide() || matches!(self, Ty::Slice(_))
+        self.wide() || matches!(self, Ty::Slice(..))
     }
     fn range(&self) -> (i64, i64) {
         match self {
@@ -198,6 +222,8 @@ pub(crate) struct LVar {
     pub param: bool,
     /// A closure inside uses it, so it lives in memory with the others of its kind.
     pub caught: bool,
+    /// Of `for p in &...`: 1 when what it goes over is only read, 2 when it may be written.
+    pub view: u8,
 }
 pub(crate) struct Clo {
     parent: usize,
@@ -226,7 +252,7 @@ pub(crate) struct Cx {
     /// Closures, numbered after the functions.
     closures: Vec<ir::Func>,
     funcs: usize,
-    fn_ids: HashMap<String, usize>,
+    pub fn_ids: HashMap<String, usize>,
     /// Functions that do not come back.
     never: std::collections::HashSet<usize>,
     strs: Vec<Vec<u8>>,
@@ -235,6 +261,14 @@ pub(crate) struct Cx {
     module: usize,
     file: Rc<str>,
     closed: std::collections::HashSet<String>,
+    /// Files that begin with `unsafe`.
+    trusted: std::collections::HashSet<usize>,
+    outside: std::collections::HashSet<usize>,
+    /// Into which parameters what a function gives may lead; `None`: nothing was said.
+    pub froms: Vec<Option<Vec<usize>>>,
+    /// Mistakes with views, of the function at hand.
+    pub found: std::cell::RefCell<Vec<crate::Error>>,
+    pub flows: std::cell::RefCell<crate::borrow::Flows>,
     /// Nesting of layouts, to stop at types that contain themselves.
     depth: std::cell::Cell<u32>,
 }
@@ -352,7 +386,7 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
             if f.name == "main" {
                 let ok = match &t.params[..] {
                     [] => true,
-                    [Ty::Slice(a)] => **a == Ty::Ptr(Rc::new(Ty::U8)),
+                    [Ty::Slice(a, _)] => **a == Ty::Ptr(Rc::new(Ty::U8)),
                     _ => false,
                 };
                 if !ok || !matches!(t.ret, Ty::Void | Ty::U8) {
@@ -362,6 +396,15 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
             if f.never {
                 cx.never.insert(cx.sigs.len());
             }
+            if top.trusted {
+                cx.trusted.insert(top.module);
+            }
+            if f.text.is_some() {
+                cx.raw(f.line, "a function in assembly");
+                cx.outside.insert(cx.sigs.len());
+            }
+            let from = crate::borrow::leads(cx, f, &t)?;
+            cx.froms.push(from);
             cx.fn_ids.insert(f.name.clone(), cx.sigs.len());
             cx.sigs.push(t)
         }
@@ -406,6 +449,8 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
         }
     }
     let (mut funcs, mut wrong) = (Vec::new(), Vec::new());
+    // Of the headings each one counts.
+    let mut viewed = cx.found.take();
     for top in items {
         *file = top.file.clone();
         cx.module = top.module;
@@ -419,9 +464,12 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
                 }
                 Err(e) => wrong.push(e.in_file(file)),
             }
+            viewed.extend(cx.found.take().into_iter().min_by_key(|e| e.line))
         }
     }
     crate::Error::all(wrong)?;
+    viewed.extend(crate::borrow::over(cx));
+    crate::Error::all(viewed)?;
     funcs.append(&mut cx.closures);
     // Calls through values are numbered after the last function.
     let n = funcs.len();
@@ -496,7 +544,7 @@ impl Cx {
             Ty::Void => "nothing".into(),
             Ty::Ptr(t) => format!("*{}", self.show(t)),
             Ty::Arr(n, t) => format!("[{n}]{}", self.show(t)),
-            Ty::Slice(t) => format!("[]{}", self.show(t)),
+            Ty::Slice(t, m) => format!("[]{}{}", if *m { "mut " } else { "" }, self.show(t)),
             Ty::List(n, t) => format!("[..{n}]{}", self.show(t)),
             Ty::Struct(i, a) if self.structs[*i].name.starts_with('(') => format!("({})", a.iter().map(|t| self.show(t)).collect::<Vec<_>>().join(", ")),
             Ty::Struct(i, a) => self.structs[*i].name.clone() + &self.show_args(a),
@@ -528,7 +576,7 @@ impl Cx {
             Ty::Void => 0,
             Ty::U8 | Ty::I8 | Ty::Bool => 1,
             Ty::U16 | Ty::I16 | Ty::Ptr(_) | Ty::Fn(_) => 2,
-            Ty::Clo(_) | Ty::Slice(_) | Ty::U32 | Ty::I32 => 4,
+            Ty::Clo(_) | Ty::Slice(..) | Ty::U32 | Ty::I32 => 4,
         })
     }
     fn fn_ty(&self, params: &[(TyE, Lend)], ret: &Option<Box<TyE>>) -> Res<Rc<FnTy>> {
@@ -712,7 +760,7 @@ impl Cx {
             Ty::Enum(i, a) => self.enums[*i].variants[0].1.iter().all(|f| self.empty(&subst(f, a))),
             Ty::Struct(i, a) => !self.structs[*i].own && self.structs[*i].fields.iter().all(|f| self.empty(&subst(&f.1, a))),
             Ty::Arr(_, t) => self.empty(t),
-            Ty::Slice(_) => true,
+            Ty::Slice(..) => true,
             _ => true,
         }
     }
@@ -772,7 +820,7 @@ impl Cx {
             }
             TK::Fn(p, r) => Ty::Fn(self.fn_ty(p, r)?),
             TK::Ptr(p) => Ty::Ptr(Rc::new(self.ty(p)?)),
-            TK::Slice(e) => Ty::Slice(Rc::new(self.ty(e)?)),
+            TK::Slice(e, m) => Ty::Slice(Rc::new(self.ty(e)?), *m),
             TK::List(n, e) => {
                 let v = self.cval(n)?.v;
                 if !(1..=65535).contains(&v) {
@@ -965,7 +1013,7 @@ impl Cx {
             out.push(Datum::Str(self.strs.len() - 1));
             return Ok(());
         }
-        if let (EK::Str(s), Ty::Slice(p)) = (&e.k, t)
+        if let (EK::Str(s), Ty::Slice(p, _)) = (&e.k, t)
             && **p == Ty::U8
         {
             self.strs.push(s.clone());
@@ -1091,7 +1139,7 @@ pub(crate) struct FnCx<'a> {
 }
 impl LVar {
     pub fn new(name: &str, ty: Ty, line: u32, level: usize) -> LVar {
-        LVar { name: name.into(), ty, mutable: true, addr_taken: false, line, lent: Lend::No, level, param: false, caught: false }
+        LVar { name: name.into(), ty, mutable: true, addr_taken: false, line, lent: Lend::No, level, param: false, caught: false, view: 0 }
     }
     pub fn in_memory(&self) -> bool {
         self.addr_taken || self.caught
@@ -1132,6 +1180,8 @@ impl FnCx<'_> {
             }
         }
         crate::stays::check(&mut c, &mut body)?;
+        let me = c.cx.fn_ids[&f.name];
+        crate::borrow::check(&mut c, &mut body, me);
         let whole = {
             let me = c.cx.fn_ids[&f.name];
             crate::moves::check(&mut c, &mut body, me)?
@@ -1260,7 +1310,7 @@ impl FnCx<'_> {
             let small = self.cx.w(&ty) == 3;
             if (small || ty.pair()) && !self.vars[i].addr_taken && !self.vars[i].caught && !self.vars[i].param && self.vars[i].level == level {
                 self.ivars[i].agg = 0;
-                self.split[i] = Some((self.temp(if small { 1 } else { 2 }, false), self.temp(2, matches!(ty, Ty::Slice(_)))))
+                self.split[i] = Some((self.temp(if small { 1 } else { 2 }, false), self.temp(2, matches!(ty, Ty::Slice(..)))))
             }
         }
         let rw = if ret.pair() { 4 } else { self.cx.w(ret) };
@@ -1339,7 +1389,7 @@ impl FnCx<'_> {
             },
             Ty::Ptr(p) => Ty::Ptr(Rc::new(self.res(p))),
             Ty::Arr(n, p) => Ty::Arr(*n, Rc::new(self.res(p))),
-            Ty::Slice(p) => Ty::Slice(Rc::new(self.res(p))),
+            Ty::Slice(p, m) => Ty::Slice(Rc::new(self.res(p)), *m),
             Ty::List(n, p) => Ty::List(*n, Rc::new(self.res(p))),
             Ty::Fn(f) => Ty::Fn(Rc::new(FnTy { params: f.params.iter().map(|t| self.res(t)).collect(), lent: f.lent.clone(), ret: self.res(&f.ret) })),
             Ty::Struct(i, a) if !a.is_empty() => Ty::Struct(*i, Rc::new(a.iter().map(|t| self.res(t)).collect())),
@@ -1367,7 +1417,7 @@ impl FnCx<'_> {
                 self.slots[*x] = Slot::Is((*t).clone());
                 true
             }
-            (Ty::Ptr(x), Ty::Ptr(y)) | (Ty::Slice(x), Ty::Slice(y)) => self.unify(x, y),
+            (Ty::Ptr(x), Ty::Ptr(y)) | (Ty::Slice(x, _), Ty::Slice(y, _)) => self.unify(x, y),
             (Ty::List(n, x), Ty::List(m, y)) => n == m && self.unify(x, y),
             (Ty::Arr(n, x), Ty::Arr(m, y)) => n == m && self.unify(x, y),
             (Ty::Fn(x), Ty::Fn(y)) => {
@@ -1407,20 +1457,49 @@ impl FnCx<'_> {
         {
             return Ok(TE { ty: w, ..e });
         }
-        if let Ty::Slice(t) = &w
-            && let Some(x) = self.as_slice(&e, t)?
-        {
-            return Ok(x);
+        if let Ty::Slice(t, m) = &w {
+            let x = match self.as_slice(&e, t)? {
+                Some(x) => x,
+                None if self.unify(&have, &w) => e,
+                None => return self.differ(e, &have, &w),
+            };
+            if *m && !self.may_change(&x) {
+                self.cx.view(x.line, "this is only a view to read; to write through it takes a []mut")
+            }
+            return Ok(TE { ty: w, ..x });
         }
         if self.unify(&have, &w) {
             return Ok(e);
         }
-        let (h, w2) = (self.cx.show(&self.res(&have)), self.cx.show(&w));
+        self.differ(e, &have, &w)
+    }
+    /// Whether what this slice shows may be written through it.
+    fn may_change(&self, e: &TE) -> bool {
+        fn from(c: &FnCx, e: &TE, b: &[TS]) -> bool {
+            match &e.k {
+                TEK::Do(b, x) => from(c, x, b),
+                TEK::Slice(p, _) | TEK::Bin(_, p, _) | TEK::Half(p, _) => from(c, p, b),
+                // Nothing can be written into nothing.
+                TEK::Str(n) => c.cx.strs[*n].is_empty(),
+                TEK::Addr(a) => c.writable(a).is_ok(),
+                TEK::Local(v) => {
+                    if let Some(x) = b.iter().find_map(|s| match s { TS::Init(TE { k: TEK::Local(x), .. }, e) if x == v => Some(e), _ => None }) {
+                        return from(c, x, b);
+                    }
+                    !matches!(c.res(&e.ty), Ty::Slice(_, false))
+                }
+                _ => !matches!(c.res(&e.ty), Ty::Slice(_, false)),
+            }
+        }
+        matches!(self.res(&e.ty), Ty::Slice(_, true)) || from(self, e, &[])
+    }
+    fn differ(&self, e: TE, have: &Ty, w: &Ty) -> Res<TE> {
+        let (h, w2) = (self.cx.show(&self.res(have)), self.cx.show(w));
         let hint = if have.int() && w.int() { format!("; write {w2}(...) to convert") } else { String::new() };
         err(e.line, format!("expected {w2}, found {h}{hint}"))
     }
     pub(crate) fn declare(&mut self, name: &str, ty: Ty, mutable: bool, line: u32) -> V {
-        self.vars.push(LVar { name: name.into(), ty, mutable, addr_taken: false, line, lent: Lend::No, level: self.level, param: false, caught: false });
+        self.vars.push(LVar { name: name.into(), ty, mutable, addr_taken: false, line, lent: Lend::No, level: self.level, param: false, caught: false, view: 0 });
         let v = self.vars.len() - 1;
         self.scope.last_mut().unwrap().push((name.into(), v));
         v
@@ -1679,6 +1758,7 @@ impl FnCx<'_> {
                     Some(t) => self.cx.ty(t)?,
                     None => self.fresh(Slot::Any),
                 };
+                let to = !*mutable && ty.is_none() && matches!(init, Some(Expr { k: EK::Addr(_), .. })) && !self.cx.trusted.contains(&self.cx.module);
                 let init = match init {
                     Some(e) => {
                         let e = self.wanted(e, &t)?;
@@ -1693,6 +1773,11 @@ impl FnCx<'_> {
                     None => None,
                 };
                 let v = self.declare(name, t.clone(), *mutable, line);
+                if to
+                    && let Some(TE { k: TEK::Addr(a), .. }) = &init
+                {
+                    self.vars[v].view = 1 + self.writable(a).is_ok() as u8
+                }
                 out.push(match init {
                     Some(e) => TS::Init(TE { k: TEK::Local(v), ty: t, line }, e),
                     None => TS::Decl(v),
@@ -1799,7 +1884,7 @@ impl FnCx<'_> {
                 let mut a = self.text(a)?;
                 let (n, t) = match self.res(&a.ty) {
                     Ty::Arr(n, t) => (n, t),
-                    Ty::Slice(t) => (0, t),
+                    Ty::Slice(t, _) => (0, t),
                     Ty::List(_, t) => {
                         a = self.items(&a)?;
                         (0, t)
@@ -1810,7 +1895,10 @@ impl FnCx<'_> {
                 self.scope.push(vec![]);
                 let pt = Ty::Ptr(t.clone());
                 let (p, v) = if *by_ref {
-                    (self.declare(var, pt, false, line), None)
+                    let w = if a.place() && !matches!(self.res(&a.ty), Ty::Slice(..)) { self.writable(&a).is_ok() } else { self.may_change(&a) };
+                    let p = self.declare(var, pt, false, line);
+                    self.vars[p].view = 1 + w as u8;
+                    (p, None)
                 } else {
                     if self.agg(&t) && !t.pair() || matches!(*t, Ty::Struct(..)) {
                         return err(line, format!("the elements are not copied; write 'for {var} in &...'"));
@@ -1948,9 +2036,20 @@ impl FnCx<'_> {
                 let TEK::Local(v) = p.k else { unreachable!() };
                 err(l.line, format!("'{0}' is only lent for reading; to change it, take it as '{0}: &mut {1}'", self.vars[v].name, self.cx.show(&self.res(&l.ty))))
             }
+            TEK::Deref(p) if matches!(p.k, TEK::Local(v) if self.vars[v].view == 1) => {
+                self.cx.view(l.line, "this is only a view to read; to write through it takes a []mut");
+                Ok(())
+            }
             TEK::Local(_) | TEK::Global(_) | TEK::Deref(_) => Ok(()),
             TEK::Index(b, _, true) | TEK::Field(b, _) => self.writable(b),
-            TEK::Index(..) => Ok(()),
+            TEK::Index(b, ..) => {
+                if let TEK::Half(a, _) = &b.k
+                    && !self.may_change(a)
+                {
+                    self.cx.view(l.line, "this is only a view to read; to write through it takes a []mut")
+                }
+                Ok(())
+            }
             _ => err(l.line, "this cannot be assigned to"),
         }
     }
@@ -2113,7 +2212,7 @@ impl FnCx<'_> {
                         }
                         te(TEK::Index(Box::new(a), Box::new(i), true), (*t).clone())
                     }
-                    Ty::Ptr(t) => match &*t {
+                    Ty::Ptr(t) => match (self.raw_at(&a), &*t).1 {
                         Ty::Arr(_, e) => {
                             let ety = (**e).clone();
                             let d = TE { k: TEK::Deref(Box::new(a)), ty: (*t).clone(), line };
@@ -2126,7 +2225,7 @@ impl FnCx<'_> {
                         _ => te(TEK::Index(Box::new(a), Box::new(i), false), (*t).clone()),
                     },
                     Ty::List(..) => self.item(a, i),
-                    Ty::Slice(t) => {
+                    Ty::Slice(t, _) => {
                         let p = TE { k: TEK::Half(Box::new(a), true), ty: Ty::Ptr(t.clone()), line };
                         te(TEK::Index(Box::new(p), Box::new(i), false), (*t).clone())
                     }
@@ -2161,12 +2260,13 @@ impl FnCx<'_> {
                     a = self.text(a)?
                 }
                 if let Ty::Ptr(t) = self.res(&a.ty) {
+                    self.raw_at(&a);
                     a = TE { k: TEK::Deref(Box::new(a)), ty: (*t).clone(), line }
                 }
                 if n == "len" {
                     match self.res(&a.ty) {
                         Ty::Arr(n, _) => return self.expr(&Expr { k: EK::Int(n as i64), line }),
-                        Ty::Slice(_) => return te(TEK::Half(Box::new(a), false), Ty::U16),
+                        Ty::Slice(..) => return te(TEK::Half(Box::new(a), false), Ty::U16),
                         Ty::List(..) => return te(TEK::Cast(Box::new(self.count(&a))), Ty::U16),
                         _ => (),
                     }
@@ -2186,6 +2286,7 @@ impl FnCx<'_> {
                 let Ty::Ptr(t) = self.res(&a.ty) else {
                     return err(line, format!(".* works on pointers, found {}", self.cx.show(&self.res(&a.ty))));
                 };
+                self.raw_at(&a);
                 te(TEK::Deref(Box::new(a)), (*t).clone())
             }
             EK::Addr(a) => {
@@ -2229,6 +2330,9 @@ impl FnCx<'_> {
                         return err(line, "pointers convert to and from u16 only");
                     }
                 }
+                if far(&t) {
+                    self.cx.raw(line, "a pointer made with `as`")
+                }
                 if let TEK::Int(v) = a.k {
                     // The literal itself takes the new type.
                     let fits = matches!(from, Ty::Var(_));
@@ -2252,6 +2356,12 @@ impl FnCx<'_> {
                 te(TEK::Cast(Box::new(a)), t)
             }
             EK::List(_) => err(line, "a list belongs in the definition of a global"),
+        }
+    }
+    /// What this pointer leads to is looked at or changed.
+    fn raw_at(&self, p: &TE) {
+        if !matches!(p.k, TEK::Local(v) if self.vars[v].lent != Lend::No || self.vars[v].view != 0) {
+            self.cx.raw(p.line, "what a pointer leads to")
         }
     }
     fn arguments(&mut self, n: &str, args: &[Expr], sig: &FnTy, line: u32) -> Res<Vec<TE>> {
@@ -2323,7 +2433,7 @@ impl FnCx<'_> {
             _ => unreachable!(),
         };
         let p = TE { k: TEK::Addr(Box::new(from)), ty: Ty::Ptr(t.clone()), line };
-        Ok(TE { k: TEK::Slice(Box::new(p), Box::new(len)), ty: Ty::Slice(t), line })
+        Ok(TE { k: TEK::Slice(Box::new(p), Box::new(len)), ty: Ty::Slice(t, false), line })
     }
     /// Where a slice of `t` is wanted: a text, or the address of an array or a list.
     fn as_slice(&mut self, e: &TE, t: &Rc<Ty>) -> Res<Option<TE>> {
@@ -2332,7 +2442,7 @@ impl FnCx<'_> {
             && self.unify(t, &Ty::U8)
         {
             let len = TE { k: TEK::Int(self.cx.strs[n].len() as i64), ty: Ty::U16, line };
-            return Ok(Some(TE { k: TEK::Slice(Box::new(e.clone()), Box::new(len)), ty: Ty::Slice(t.clone()), line }));
+            return Ok(Some(TE { k: TEK::Slice(Box::new(e.clone()), Box::new(len)), ty: Ty::Slice(t.clone(), false), line }));
         }
         let Ty::Ptr(to) = self.res(&e.ty) else { return Ok(None) };
         let (Ty::Arr(_, x) | Ty::List(_, x)) = &*to else { return Ok(None) };
@@ -2404,11 +2514,11 @@ impl FnCx<'_> {
         let te = |k, ty| TE { k, ty, line };
         // The whole: an address and, unless it is a bare pointer, a length.
         let (p, len, t) = match self.res(&a.ty) {
-            Ty::Slice(t) => {
+            Ty::Slice(t, _) => {
                 let a = self.once(a, &mut first);
                 (te(TEK::Half(Box::new(a.clone()), true), Ty::Ptr(t.clone())), Some(te(TEK::Half(Box::new(a), false), Ty::U16)), t)
             }
-            Ty::Ptr(t) if !matches!(*t, Ty::Arr(..) | Ty::List(..)) => (a, None, t),
+            Ty::Ptr(t) if !matches!(*t, Ty::Arr(..) | Ty::List(..)) => (self.raw_at(&a), (a, None, t)).1,
             Ty::Arr(..) | Ty::List(..) | Ty::Ptr(_) => {
                 let a = if let Ty::Ptr(t) = self.res(&a.ty) {
                     let p = self.once(a, &mut first);
@@ -2420,7 +2530,7 @@ impl FnCx<'_> {
                     return err(line, "this has no place of its own yet; put it in a variable first");
                 }
                 let a = self.place_once(a, &mut first);
-                let TE { k: TEK::Slice(p, n), ty: Ty::Slice(t), .. } = self.items(&a)? else { unreachable!() };
+                let TE { k: TEK::Slice(p, n), ty: Ty::Slice(t, _), .. } = self.items(&a)? else { unreachable!() };
                 (*p, Some(*n), t)
             }
             t => return err(line, format!("[ .. ] takes a part of an array, a slice, a list or what a pointer points to, found {}", self.cx.show(&t))),
@@ -2452,7 +2562,7 @@ impl FnCx<'_> {
                 (te(TEK::Bin(BinOp::Add, Box::new(p), Box::new(l)), Ty::Ptr(t.clone())), n)
             }
         };
-        Ok(after(first, te(TEK::Slice(Box::new(p), Box::new(n)), Ty::Slice(t))))
+        Ok(after(first, te(TEK::Slice(Box::new(p), Box::new(n)), Ty::Slice(t, false))))
     }
     /// push, pop and clear of a list.
     fn method(&mut self, r: &Expr, n: &str, args: &[Expr], line: u32) -> Res<Option<TE>> {
@@ -2549,7 +2659,7 @@ impl FnCx<'_> {
         let to = match buf {
             None => vec![],
             Some(e) => {
-                let bytes = Ty::Slice(Rc::new(Ty::U8));
+                let bytes = Ty::Slice(Rc::new(Ty::U8), true);
                 let e = self.expr(e)?;
                 let e = self.fit(e, &bytes)?;
                 vec![self.fresh_var(e, bytes, line, &mut b), self.fresh_var(te(TEK::Int(0), Ty::U16), Ty::U16, line, &mut b)]
@@ -2580,7 +2690,7 @@ impl FnCx<'_> {
             Ok(TE { k: TEK::Call(f, args), ty: self.cx.sigs[f].ret.clone(), line })
         };
         let word = |v: i64| TE { k: TEK::Int(v), ty: Ty::U16, line };
-        let bytes = matches!(&ty, Ty::Slice(t) if self.res(t) == Ty::U8);
+        let bytes = matches!(&ty, Ty::Slice(t, _) if self.res(t) == Ty::U8);
         let text = matches!(&ty, Ty::Ptr(t) if self.res(t) == Ty::U8);
         let h = how.unwrap_or(0);
         let (mark, wide) = (h >> 8, h & 255);
@@ -2593,7 +2703,7 @@ impl FnCx<'_> {
             if how.is_none() && to.is_empty() && !s.contains(&0) {
                 return call("con.puts", vec![x.clone()]);
             }
-            let s = TE { k: TEK::Slice(Box::new(x.clone()), Box::new(word(s.len() as i64))), ty: Ty::Slice(Rc::new(Ty::U8)), line };
+            let s = TE { k: TEK::Slice(Box::new(x.clone()), Box::new(word(s.len() as i64))), ty: Ty::Slice(Rc::new(Ty::U8), false), line };
             return self.shown(&s, how, to);
         }
         let fill = |s: TE| if wide == 0 { Ok(s) } else { call("fmt.fill", vec![s, word(wide)]) };
@@ -2605,7 +2715,7 @@ impl FnCx<'_> {
                 if to.is_empty() && wide == 0 {
                     return call("con.putc", vec![c]);
                 }
-                fill(call("fmt.one", vec![c])?)?
+                call("fmt.one", vec![c, word(wide)])?
             } else if to.is_empty() && h == 0 && !long && !ty.signed() {
                 return call("con.putn", vec![short(x, Ty::U16)]);
             } else {
@@ -2898,7 +3008,7 @@ impl FnCx<'_> {
                 if !cmp {
                     self.need_int(&a)?;
                     self.need_int(&b)?;
-                } else if let Ty::Slice(_) = ta {
+                } else if let Ty::Slice(..) = ta {
                     return err(line, "slices are not compared with ==; 'use str' and str.eq(a, b) looks at the bytes");
                 } else if self.agg(&ta) && !ta.wide() || matches!(ta, Ty::Struct(..)) || ta == Ty::Void || matches!(ta, Ty::Enum(..)) && self.cx.w(&ta) != 1 && self.cx.niche(&ta).is_none() {
                     return err(line, format!("{} cannot be compared; use match or compare the parts", self.cx.show(&ta)));
@@ -3220,10 +3330,10 @@ impl FnCx<'_> {
                 self.pre.push(S::Loop(lp))
             }
             TS::Each(p, v, a, n, b) => {
-                let (Ty::Arr(_, t) | Ty::Slice(t)) = self.res(&a.ty) else { unreachable!() };
+                let (Ty::Arr(_, t) | Ty::Slice(t, _)) = self.res(&a.ty) else { unreachable!() };
                 let size = self.cx.size(&t, a.line)? as i32;
                 let tw = self.cx.w(&t);
-                let some = matches!(self.res(&a.ty), Ty::Slice(_));
+                let some = matches!(self.res(&a.ty), Ty::Slice(..));
                 let (base, len) = if some {
                     let (p, n) = self.wide(a)?;
                     (self.simple(p), Some(n))
@@ -3699,7 +3809,7 @@ impl FnCx<'_> {
                 if small {
                     let (t, x) = match to {
                         Place::Split(t, x) => (t, x),
-                        Place::Mem(_) => (self.temp(if ty.pair() { 2 } else { 1 }, false), self.temp(2, matches!(ty, Ty::Slice(_)))),
+                        Place::Mem(_) => (self.temp(if ty.pair() { 2 } else { 1 }, false), self.temp(2, matches!(ty, Ty::Slice(..)))),
                     };
                     self.pre.push(S::CallE(f, v, t, x));
                     if let Place::Mem(_) = to {
@@ -4073,7 +4183,7 @@ impl FnCx<'_> {
     fn val(&mut self, e: &TE) -> Res<Ex> {
         let ty = self.res(&e.ty);
         let w = if self.agg(&ty) { 0 } else { self.cx.w(&ty) };
-        if let Ty::Slice(_) = ty {
+        if let Ty::Slice(..) = ty {
             return err(e.line, format!("a {} cannot be used here; take .len or an element", self.cx.show(&ty)));
         }
         if ty.wide() {
@@ -4253,7 +4363,7 @@ pub(crate) fn subst(t: &Ty, a: &[Ty]) -> Ty {
     match t {
         Ty::Param(i) => a[*i].clone(),
         Ty::Ptr(t) => Ty::Ptr(Rc::new(subst(t, a))),
-        Ty::Slice(t) => Ty::Slice(Rc::new(subst(t, a))),
+        Ty::Slice(t, m) => Ty::Slice(Rc::new(subst(t, a)), *m),
         Ty::List(n, t) => Ty::List(*n, Rc::new(subst(t, a))),
         Ty::Arr(n, t) => Ty::Arr(*n, Rc::new(subst(t, a))),
         Ty::Fn(f) => Ty::Fn(Rc::new(FnTy { params: f.params.iter().map(|t| subst(t, a)).collect(), lent: f.lent.clone(), ret: subst(&f.ret, a) })),
@@ -4270,7 +4380,7 @@ fn contains_var(t: &Ty) -> bool {
     match t {
         Ty::Var(_) => true,
         Ty::Struct(_, a) | Ty::Enum(_, a) => a.iter().any(contains_var),
-        Ty::Ptr(t) | Ty::Slice(t) | Ty::Arr(_, t) | Ty::List(_, t) => contains_var(t),
+        Ty::Ptr(t) | Ty::Slice(t, _) | Ty::Arr(_, t) | Ty::List(_, t) => contains_var(t),
         Ty::Fn(f) => f.params.iter().any(contains_var) || contains_var(&f.ret),
         _ => false,
     }

@@ -1,7 +1,8 @@
 // Memory handed out piece by piece and given back all at once.
+unsafe
 pub struct Arena { at: *u8, end: *u8 }
 
-pub fn new(room: []u8) -> Arena {
+pub fn new(room: []mut u8) -> Arena {
     let p = &room[0]
     return Arena(p, p + room.len)
 }
@@ -14,7 +15,7 @@ pub fn take(a: &mut Arena, n: u16) -> Option<*u8> {
     return Some(p)
 }
 // The bytes of a text, kept.
-pub fn keep(a: &mut Arena, s: []u8) -> Option<[]u8> {
+pub fn keep(a: &mut Arena, s: []u8) -> Option<[]u8> from a {
     match take(&a, s.len) {
         Some(p) => {
             for i in 0..s.len { p[i] = s[i] }

@@ -1,7 +1,8 @@
 // The text: one piece of memory with a gap in it, which is where the text changes.
+unsafe
 use mem
 
-var room: []u8 = ""
+var room: []mut u8 = ""
 var gap: u16                    // where it starts
 pub var free: u16                   // how long it is
 pub var len: u16                // of the text
@@ -13,7 +14,7 @@ pub const TO: u8 = 2
 pub const WRONG: u8 = 3         // the lines with mistakes from the last compile; 0: not in memory
 pub var marks: [13]u16
 
-pub fn start(m: []u8) {
+pub fn start(m: []mut u8) {
     room = m
     empty()
 }
@@ -58,7 +59,7 @@ fn move_to(p: u16) {
     gap = p
 }
 // Memory that nobody uses until the text changes.
-pub fn spare() -> []u8 { return room[gap..gap + free] }
+pub fn spare() -> []mut u8 { return room[gap..gap + free] }
 // False when it does not fit.
 pub fn insert(p: u16, s: []u8) -> bool {
     if s.len >= free { return false }
@@ -79,10 +80,10 @@ pub fn again(p: u16, from: u16, n: u16) -> bool {
     // Out of the way of the gap: at its end.
     move_to(p)
     var a = from
-    if from >= p { mem.copy(room[gap..gap + n], room[from + free..from + free + n]) } else {
+    if from >= p { mem.move(room, gap, from + free, n) } else {
         let front = min(n, p - from)
-        mem.copy(room[gap..gap + front], room[a..a + front])
-        mem.copy(room[gap + front..gap + n], room[p + free..p + free + n - front])
+        mem.move(room, gap, a, front)
+        mem.move(room, gap + front, p + free, n - front)
     }
     gap += n
     free -= n
@@ -138,7 +139,7 @@ fn note(p: u16, n: u16, gone: u8) {
         // Only the newest ones stay.
         var a = used
         while a != 0 && used - start_of(a) + need <= LOG / 4 * 3 { a = start_of(a) }
-        mem.copy(log[..used - a], log[a..used])
+        mem.move(&log, 0, a, used - a)
         used -= a
     }
     if gone != 0 {
@@ -234,11 +235,11 @@ pub fn behind(p: u16) -> []u8 {
     move_to(p)
     return room[p + free..]
 }
-pub fn room_behind() -> []u8 {
+pub fn room_behind() -> []mut u8 {
     move_to(len)
     return room[gap..]
 }
-pub fn room_before(n: u16) -> []u8 {
+pub fn room_before(n: u16) -> []mut u8 {
     move_to(0)
     return room[free - n..free]
 }
@@ -295,7 +296,7 @@ pub fn went(n: u16, before: bool) {
         u = start_of(u)
     }
     if u != 0 {
-        mem.copy(log[..used - u], log[u..used])
+        mem.move(&log, 0, u, used - u)
         used -= u
     }
 }

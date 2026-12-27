@@ -1,6 +1,6 @@
 struct P { x: i16, y: i32 }
 fn twice(n: u16) -> u16 { return n * 2 }
-fn name(buf: []u8, n: u8) -> []u8 { return format(buf, "conf{n:02}.txt") }
+fn name(buf: []mut u8, n: u8) -> []u8 { return format(buf, "conf{n:02}.txt") }
 fn main() {
     let x = 5
     let y = 0 - 7

@@ -1,4 +1,5 @@
 // What there is in a tree.
+unsafe
 use tree
 
 pub fn has_call(e: *tree.Ex) -> bool {

@@ -1,0 +1,57 @@
+// Where in the sources the tree at hand comes from.
+unsafe
+use con
+use load
+use say
+use oops
+
+pub var line: u16
+var phase: u8
+var main = say.NOWHERE as *u8   // the name of the first file
+var main_size: u16
+pub var file = say.NOWHERE as *u8
+pub var size: u16
+
+// Once, behind the head of the file.
+pub fn start() {
+    main = load.text()
+    main_size = load.size
+}
+// The name of a function has that of its file in front, but in the first one; a closure is
+// where the last function was.
+pub fn of(name: *u8, n: u16) {
+    var k: u16 = 0
+    while k != n && name[k] != '.' { k += 1 }
+    if k == 0 { return }
+    file = name
+    size = k
+    if k == n {
+        file = main
+        size = main_size
+    }
+}
+// A function begins in this line.
+pub fn begin(first: u16) {
+    line = first
+    phase = 0
+}
+// The line of the next statement. How far it is behind the first of the function is known but
+// for 254, or that many times; it is not far from the last one.
+pub fn next() {
+    let at = load.byte() - 1
+    if at >= phase {
+        line += u16(at - phase)
+        if at - phase > 127 { line -= 254 }
+    } else {
+        line -= u16(phase - at)
+        if phase - at > 127 { line += 254 }
+    }
+    phase = at
+}
+pub fn say_(at: u16) {
+    oops.begin()
+    con.write(file[0..size])
+    con.puts(".ku:")
+    con.putn(at)
+    con.puts(": ")
+}

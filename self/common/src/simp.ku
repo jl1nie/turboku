@@ -1,5 +1,6 @@
 // Simpler trees that mean the same. What is given in may be changed or become a part of
 // what comes out, so a tree is never handed over twice.
+unsafe
 use tree
 use look
 
