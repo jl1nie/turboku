@@ -1,0 +1,72 @@
+# 18.1 スライスは番地と長さ。配列、リスト、文字列から作れる
+= 6 5 3 0
+var a: [3]u8 = [1, 2, 3]
+fn sum(s: []u8) -> u8 {
+    var n: u8 = 0
+    for x in s { n += x }
+    return n
+}
+fn main() {
+    let s: []u8 = "abc"
+    print("{sum(&a)} {sum(a[1..])} {s.len} {sum(a[1..1])}")
+}
+= 91
+var a: [3]u8 = [1, 1, 1]
+fn f(s: []mut u8) { s[0] = 9 }
+fn main() { f(a[..2])
+    print("{a[0]}{a[1]}") }
+! 4 compare
+fn main() {
+    let a: []u8 = "a"
+    let b: []u8 = "a"
+    if a == b { }
+}
+# 18.2 リストは N 個まで。いっぱいなら push は false
+= true true false 2 12 2 1 none
+var l: [..2]u8 = []
+print("{l.push(1)} {l.push(2)} {l.push(3)} {l.len} ")
+for x in l { print("{x}") }
+while let Some(x) = l.pop() { print(" {x}") }
+if let Some(x) = l.pop() { } else { print(" none") }
+! 4 owned
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f }
+fn main() {
+    var l: [..4]F = []
+}
+# 18.3 next がある構造体は for で回せる
+= 012
+struct C { n: u8 }
+fn next(c: &mut C) -> Option<u8> {
+    if c.n == 3 { return None }
+    c.n += 1
+    return Some(c.n - 1)
+}
+fn main() { for i in C(0) { print("{i}") } }
+# 18.4 チェイン
+= 21 3 9 true false 4 0-3 1-2 2-1
+let a: [3]u8 = [1, 2, 3]
+fn main() { print("{a[..].map(|x| x * 3).filter(|x| x > 3).fold(6, |s, x| s + x)} {a[..].count()} {(2..5).sum()} {a[..].any(|x| x == 2)} {a[..].all(|x| x == 2)} {a[..].step_by(2).sum()}")
+for (i, x) in a[..].rev().enumerate() { print(" {i}-{x}") } }
+# 19.1 min max abs replace assert panic
+= 2 9 3 5 6
+var x: u8 = 5
+print("{min(2, 9)} {max(2, 9)} {abs(-3)} {replace(x, 6)} {x}")
+= stop\n [255]
+panic("stop")
+! 3 type
+let a: u8 = 1
+let b: u16 = 2
+print("{min(a, b)}")
+# 21.1 タプル
+= 123 4 5 7
+fn divmod(a: u16, b: u16) -> (u16, u16) { return (a / b, a % b) }
+fn main() {
+    let (q, r) = divmod(1234, 10)
+    var p = (r + 1, true)
+    p.0 += 2
+    print("{q} {r} {5} {p.0}")
+}
+! 2 type
+fn f() -> (u8, u16) { return (1, 2) }
+fn main() { let p: (u16, u8) = f() }

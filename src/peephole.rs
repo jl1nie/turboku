@@ -114,7 +114,9 @@ fn dead(c: &mut Code) -> bool {
             continue;
         }
         let gone = match f.mem {
-            MemUse::None | MemUse::Read => true,
+            MemUse::None => true,
+            // Behind a pointer there may be a device.
+            MemUse::Read => !matches!(i.arg, Arg::Ix(r, _) | Arg::IxR(r, _) if r != R::S) && !matches!(i.arg, Arg::IxInd(..) | Arg::IxRInd(..) | Arg::ExtInd(..) | Arg::SlotInd(..)),
             MemUse::Write | MemUse::Both => match i.arg {
                 Arg::Slot(s, _) => !c.slots[s].taken && !l.has(s),
                 _ => false,

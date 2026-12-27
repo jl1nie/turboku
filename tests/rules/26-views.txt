@@ -1,0 +1,86 @@
+# 26.1 見ている間は、元を変えない
+! 4 borrow
+var b: [8]u8
+fn main() {
+    let x = format(&b, "one")
+    let y = format(&b, "two")
+    print("{x}")
+}
+= one two
+var b: [8]u8
+fn main() {
+    let x = format(&b, "one")
+    print("{x} ")
+    let y = format(&b, "two")
+    print("{y}")
+}
+! 4 borrow
+fn main() {
+    var a: [3]u8
+    let s = a[..]
+    a[0] = 9
+    print("{s[0]}")
+}
+# 26.2 窓は、元より長く残らない
+! 3 escape
+fn f() -> []u8 {
+    var a: [3]u8
+    return a[..]
+}
+fn main() { }
+! 4 escape
+var g: []u8 = ""
+fn f() {
+    var a: [3]u8
+    g = a[..]
+}
+fn main() { }
+# 26.3 読むだけの窓からは書けない
+! 1 constant
+fn f(s: []u8) { s[0] = 1 }
+fn main() { }
+! 1 constant
+let s: []mut u8 = "abc"
+# 26.4 受け取ったスライスをグローバル変数にしまわない
+! 2 escape
+var g: []u8 = ""
+fn f(s: []u8) { g = s }
+fn main() { }
+# 26.5 元になりうる引数が 2 つあれば from を書く
+! 1 from
+fn f(a: []u8, b: []u8) -> []u8 { return a }
+fn main() { }
+! 1 from
+fn f(a: []u8, b: []u8) -> []u8 from b { return a }
+fn main() { }
+= x
+var b: [4]u8
+fn f(a: []u8, b: []u8) -> []u8 from a { return a }
+fn main() {
+    let r = f("x", &b)
+    b[0] = 1
+    print("{r}")
+}
+# 26.6 ポインタの先は unsafe のファイルだけ
+! 1 unsafe
+fn f(p: *u8) -> u8 { return p.* }
+fn main() { }
+! 1 unsafe
+fn f(p: *u8) -> u8 { return p[1] }
+fn main() { }
+! 1 unsafe
+let p = 0x1234 as *u8
+= 7
+unsafe
+var n: u8 = 7
+fn f(p: *u8) -> u8 { return p.* }
+fn main() { print("{f(&n)}") }
+# 26.7 unsafe でも、スライスの検査は働く
+! 5 borrow
+unsafe
+var b: [8]u8
+fn main() {
+    let x = format(&b, "one")
+    let y = format(&b, "two")
+    print("{x}")
+}

@@ -487,7 +487,7 @@ impl Into<'_> {
         for (p, a) in c.params.iter().zip(a) {
             let n = count(&v, *p);
             let cheap = matches!(a.k, K::Int(_) | K::Local(_) | K::Addr(..));
-            if !(cheap || n == 1 && !a.has_call() && !a.has_io() || n == 0 && !a.has_call() && !a.has_io()) || a.w != c.vars[*p].w {
+            if !(cheap || n == 1 && !a.has_call() && !a.has_io() || n == 0 && a.idle()) || a.w != c.vars[*p].w {
                 return None;
             }
             // A load must not move behind a call.
@@ -527,7 +527,7 @@ impl Into<'_> {
             }
             let fixed = sets(&c.body, *p) == 0 && a.w == c.vars[*p].w;
             let n = uses(&c.body, *p);
-            if fixed && (matches!(a.k, K::Int(_) | K::Local(_) | K::Addr(..)) || n == 0 && !a.has_call() && !a.has_io()) {
+            if fixed && (matches!(a.k, K::Int(_) | K::Local(_) | K::Addr(..)) || n == 0 && a.idle()) {
                 to[*p] = To::Ex(a);
                 continue;
             }
@@ -652,7 +652,7 @@ fn drop_sets(b: &mut Vec<S>, f: &dyn Fn(V) -> bool) {
     b.retain_mut(|s| {
         match s {
             S::Set(v, e) if f(*v) => {
-                if !e.has_call() && !e.has_io() {
+                if e.idle() {
                     return false;
                 }
                 *s = S::Expr(e.clone())

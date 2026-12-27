@@ -151,10 +151,15 @@ impl Project {
         let short = file.strip_prefix(&self.dir).unwrap_or(file).display().to_string();
         modules::load(&short, &src, &self.places).map_err(|e| e.to_string())
     }
-    pub fn build(&self, o: &Options) -> R<Image> {
+    /// Looks for mistakes in all functions, whether they are used or not.
+    pub fn check(&self, o: &Options) -> R<crate::ir::Program> {
         let m = self.load(&self.dir.join("src/main.ku"))?;
         let p = check_with(&m, o.range).map_err(|e| e.to_string())?;
         show_notes(&p, &mut vec![]);
+        Ok(p)
+    }
+    pub fn build(&self, o: &Options) -> R<Image> {
+        let p = self.check(o)?;
         let main = p.funcs.iter().any(|f| f.name == "main");
         if !main {
             return Err("src/main.ku has no fn main()".into());

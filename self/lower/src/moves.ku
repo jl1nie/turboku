@@ -177,6 +177,12 @@ fn ready(at: *Option<*fr.St>, s: *fr.St) -> bool {
 }
 
 // ---- values ----
+// An owner that is made on the spot: it is there from then on, and not only when it is used.
+fn new(e: *fr.Node) -> bool {
+    if e.ty < 128 { return false }
+    let Some(s) = sy.shape[e.ty - 128] else { return false }
+    return s.kind == sy.OWN
+}
 fn items(l: Option<*fr.Item>, maybe: bool, later: bool) {
     var rest = l
     while let Some(a) = rest {
@@ -189,7 +195,7 @@ fn items(l: Option<*fr.Item>, maybe: bool, later: bool) {
             r = b.next
         }
         let e = a.a
-        if prep && more && e.op == fr.CALL && sy.has_owner(e.ty) {
+        if prep && more && (e.op == fr.CALL || e.op == fr.MAKE && new(e)) && sy.has_owner(e.ty) {
             let v = hidden(e.ty)
             let d = fr.bare(fr.DO, e.ty, 0) as *fr.Do
             d.first = Some(fr.does(fr.INIT, v, e))

@@ -2,34 +2,52 @@
 unsafe
 use tree
 
-pub fn has_call(e: *tree.Ex) -> bool {
-    if e.op == tree.CALL { return true }
-    if e.op == tree.INT || e.op <= tree.FRAME || e.op == tree.HELP { return false }
-    return has_call(e.a) || tree.binary(e.op) && has_call(e.b)
+// What an address is made from.
+fn root(e: *tree.Ex) -> u8 {
+    var a = e
+    loop {
+        if a.op == tree.ADD && a.a.op == tree.INT { a = a.b } else if a.op == tree.ADD || a.op == tree.ELEM || a.op == tree.ELEMS { a = a.a } else { return a.op }
+    }
 }
-// An address made from a number in the source: a device may be there.
-pub fn is_io(a: *tree.Ex) -> bool {
-    if a.op == tree.INT { return true }
-    if a.op == tree.ADD { return is_io(a.a) && is_io(a.b) }
-    return (a.op == tree.ELEM || a.op == tree.ELEMS) && is_io(a.a)
+// A number in the source: a device may be there.
+pub fn is_io(a: *tree.Ex) -> bool { return root(a) == tree.INT }
+// A variable of the program, or something in it.
+pub fn is_ours(a: *tree.Ex) -> bool {
+    let r = root(a)
+    return r == tree.ADDR || r == tree.FRAME
 }
-pub fn has_io(e: *tree.Ex) -> bool { return find(e, true) }
-pub fn has_load(e: *tree.Ex) -> bool { return find(e, false) }
-fn find(e: *tree.Ex, io: bool) -> bool {
-    if e.op == tree.LOAD { if !io || is_io(e.a) { return true } }
-    if e.op == tree.INT || e.op <= tree.FRAME || e.op == tree.HELP { return false }
+// What happens when it is worked out.
+const OURS: u8 = 1              // a variable is read
+const OTHER: u8 = 2             // something behind a pointer: there may be a device
+const DEVICE: u8 = 4
+const CALLS: u8 = 8
+fn acts(e: *tree.Ex) -> u8 {
+    if e.op == tree.INT || e.op <= tree.FRAME || e.op == tree.HELP { return 0 }
+    var r: u8 = 0
     if e.op == tree.CALL {
+        r = CALLS
         var rest = tree.args(e)
         while let Some(i) = rest {
-            if find(i.a, io) { return true }
+            r |= acts(i.a)
             rest = i.next
         }
-        return false
+        return r
     }
-    return find(e.a, io) || tree.binary(e.op) && find(e.b, io)
+    if e.op == tree.LOAD {
+        r = OTHER
+        if is_io(e.a) { r = DEVICE } else if is_ours(e.a) { r = OURS }
+    }
+    r |= acts(e.a)
+    if tree.binary(e.op) { r |= acts(e.b) }
+    return r
 }
-// It can go away.
-pub fn idle(e: *tree.Ex) -> bool { return !has_call(e) && !has_io(e) }
+pub fn has_call(e: *tree.Ex) -> bool { return acts(e) & CALLS != 0 }
+pub fn has_io(e: *tree.Ex) -> bool { return acts(e) & DEVICE != 0 }
+pub fn has_load(e: *tree.Ex) -> bool { return acts(e) & (OURS | OTHER | DEVICE) != 0 }
+// It may be worked out elsewhere.
+pub fn pure(e: *tree.Ex) -> bool { return acts(e) & (CALLS | DEVICE) == 0 }
+// It can go away: nothing is read but from variables.
+pub fn idle(e: *tree.Ex) -> bool { return acts(e) & (CALLS | DEVICE | OTHER) == 0 }
 pub fn same(x: *tree.Ex, y: *tree.Ex) -> bool {
     if x == y { return true }
     if x.op != y.op || x.w != y.w || x.op == tree.LOCAL || x.op == tree.CALL || x.op == tree.HELP || x.val != y.val { return false }

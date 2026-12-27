@@ -1,0 +1,35 @@
+# 15.1 u32 と i32 の計算
+= 100000 4294967295 -1 305419896
+var t: u32 = 0
+t += 100000
+var m: u32 = 0
+m -= 1
+let n: i32 = -1
+let b: u32 = 0x1234
+print("{t} {m} {n} {b << 16 | 0x5678}")
+= 30000 1000000 -3 -1
+var a: i16 = 1000
+let k: i32 = -7
+print("{i16(i32(a) * 30000 / 1000)} {u32(a) * 1000} {k / 2} {k % 2}")
+# 15.2 添字、範囲、整数の match には使えない
+! 3 type
+let a: [3]u8 = [1, 2, 3]
+fn main() { var n: u32 = 1
+print("{a[n]}") }
+! 2 type
+var n: u32 = 1
+for i in 0..n { }
+! 2 type
+var n: u32 = 1
+match n { _ => {} }
+# 15.3 定数の計算は、結果が型に入らなければエラー
+! 2 number
+const A: u16 = 300
+const B: u32 = A * A
+fn main() { print("{B}") }
+= 90000
+const A: u16 = 300
+const B: u32 = u32(A) * u32(A)
+fn main() { print("{B}") }
+! 1 number
+let x: u16 = 5 - 7

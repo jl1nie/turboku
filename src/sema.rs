@@ -226,6 +226,8 @@ pub(crate) struct LVar {
     pub caught: bool,
     /// Of `for p in &...`: 1 when what it goes over is only read, 2 when it may be written.
     pub view: u8,
+    /// A pointer that stays what it is: a number in the source.
+    number: Option<u16>,
 }
 pub(crate) struct Clo {
     parent: usize,
@@ -247,7 +249,7 @@ pub(crate) struct Cx {
     /// Type parameters of the definition being read.
     tparams: Vec<String>,
     consts: HashMap<String, CVal>,
-    pub globals: Vec<(String, Ty, bool)>,
+    pub globals: Vec<(String, Ty, bool, Option<u16>)>,
     global_ids: HashMap<String, usize>,
     pub sigs: Vec<Rc<FnTy>>,
     /// Kinds of calls through values.
@@ -447,7 +449,13 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
                 return err(*line, cx.unset(name, &t))
             }
             cx.global_ids.insert(name.clone(), cx.globals.len());
-            cx.globals.push((name.clone(), t, *mutable));
+            // A pointer that never changes and is a number in the source may lead to a device:
+            // who follows it has to see that.
+            let to = match init.as_deref() {
+                Some([Datum::Byte(h), Datum::Byte(l)]) if !mutable && matches!(t, Ty::Ptr(_)) => Some((*h as u16) << 8 | *l as u16),
+                _ => None,
+            };
+            cx.globals.push((name.clone(), t, *mutable, to));
             globals.push(ir::Global { name: name.clone(), size, init })
         }
     }
@@ -887,7 +895,10 @@ impl Cx {
             EK::As(a, t) => {
                 let (a, t) = (self.cval(a)?, self.ty(t)?);
                 if matches!(t, Ty::Ptr(_)) {
-                    self.raw(e.line, "a pointer made with `as`")
+                    self.raw(e.line, "a pointer made with `as`");
+                    if a.v as u16 == 0 {
+                        return err(e.line, "nothing is at address 0; what may be missing is an Option<*T>");
+                    }
                 }
                 let v = match t {
                     Ty::U8 => a.v as u8 as i64,
@@ -1155,7 +1166,7 @@ pub(crate) struct FnCx<'a> {
 }
 impl LVar {
     pub fn new(name: &str, ty: Ty, line: u32, level: usize) -> LVar {
-        LVar { name: name.into(), ty, mutable: true, addr_taken: false, line, lent: Lend::No, level, param: false, caught: false, view: 0 }
+        LVar { name: name.into(), ty, mutable: true, addr_taken: false, line, lent: Lend::No, level, param: false, caught: false, view: 0, number: None }
     }
     pub fn in_memory(&self) -> bool {
         self.addr_taken || self.caught
@@ -1520,7 +1531,7 @@ impl FnCx<'_> {
         err(e.line, format!("expected {w2}, found {h}{hint}"))
     }
     pub(crate) fn declare(&mut self, name: &str, ty: Ty, mutable: bool, line: u32) -> V {
-        self.vars.push(LVar { name: name.into(), ty, mutable, addr_taken: false, line, lent: Lend::No, level: self.level, param: false, caught: false, view: 0 });
+        self.vars.push(LVar { name: name.into(), ty, mutable, addr_taken: false, line, lent: Lend::No, level: self.level, param: false, caught: false, view: 0, number: None });
         let v = self.vars.len() - 1;
         self.scope.last_mut().unwrap().push((name.into(), v));
         v
@@ -3249,6 +3260,14 @@ impl FnCx<'_> {
             }
             TS::Set(l, e) | TS::Init(l, e) => {
                 let v = self.val(e)?;
+                if let (TEK::Local(x), K::Int(n), TS::Init(..)) = (&l.k, &v.k, s)
+                    && matches!(self.res(&l.ty), Ty::Ptr(_))
+                {
+                    let x = &mut self.vars[*x];
+                    if !x.mutable && !x.addr_taken && x.name.starts_with(char::is_alphabetic) {
+                        x.number = Some(*n as u16)
+                    }
+                }
                 if let TEK::Local(x) = l.k
                     && self.loose_var(x)
                 {
@@ -4348,6 +4367,7 @@ impl FnCx<'_> {
                 Ex::new(w, K::Call(f, v))
             }
             TEK::Str(i) => Ex::new(2, K::Addr(Base::Str(*i), 0)),
+            TEK::Local(v) if self.vars[*v].number.is_some() => Ex::int(2, self.vars[*v].number.unwrap() as i32),
             TEK::Local(v) if w != 0 && self.loose_var(*v) => Ex::local(w, *v),
             TEK::Field(b, n) if w != 0 && self.loose(b) => {
                 let off = self.cx.layout(&self.res(&b.ty), None, e.line)?.0[*n];
@@ -4357,6 +4377,11 @@ impl FnCx<'_> {
             TEK::Local(_) | TEK::Global(_) | TEK::Deref(_) | TEK::Index(..) | TEK::Field(..) => {
                 if w == 0 {
                     return err(e.line, "arrays and structs are not values; take a pointer with &");
+                }
+                if let TEK::Global(g) = &e.k
+                    && let Some(n) = self.cx.globals[*g].3
+                {
+                    return Ok(Ex::int(2, n as i32));
                 }
                 Ex::load(w, self.addr(e)?)
             }

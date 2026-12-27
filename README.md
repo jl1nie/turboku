@@ -24,6 +24,7 @@ ku run hello
 cargo run --release --bin tku hello.ku    # TurboKuの画面を、この端末で試す
 
 cargo test --release                      # コンパイラのテスト、乱数テスト
+cargo test --release --test rules         # 言語の規則を1つずつ（tests/rules）
 cargo run --release --bin bench           # 比較用プログラムの測定
 cargo run --release --bin stages 0 1 2    # kuで書いたコンパイラの、最適化のレベルごとの速さ
 cargo run --release --bin dis FILE        # FUZIX向けの実行ファイルを逆アセンブルする

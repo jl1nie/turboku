@@ -1,0 +1,108 @@
+//! The rules of SPEC, each with programs: what they write, or where they are wrong. The answers
+//! come from SPEC and not from a compiler. How the files look is in tests/rules/README.md.
+use std::path::PathBuf;
+
+/// What has to come out.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Want {
+    /// What it writes, up to a `$`, and the number it ends with.
+    Says(String, u8),
+    /// The file, the line and the kind of mistake.
+    Wrong(String, u32, String),
+}
+pub struct Case {
+    pub rule: String,
+    /// Where it stands.
+    pub place: String,
+    pub want: Want,
+    /// The first one is the program.
+    pub files: Vec<(String, String)>,
+}
+/// The kinds of mistakes, and words that one of the compilers says then.
+#[allow(dead_code)]
+pub const KINDS: &[(&str, &[&str])] = &[
+    ("args", &["arguments", "expected ','"]),
+    ("borrow", &["still", "is used"]),
+    ("circle", &["circle"]),
+    ("compare", &["not compared", "cannot be compared"]),
+    ("constant", &["does not change", "only lent for reading", "only a view to read"]),
+    ("drop", &["what drops it"]),
+    ("escape", &["outlive", "gone", "long"]),
+    ("from", &["has to say", "from"]),
+    ("lent", &["lent"]),
+    ("list", &["a list belongs in", "expected an expression"]),
+    ("missing", &["misses", "does not cover"]),
+    ("moved", &["given away", "moved out"]),
+    ("name", &["not defined", "already"]),
+    ("never", &["can be reached", "without returning", "must leave"]),
+    ("number", &["does not fit", "leaves nothing"]),
+    ("owned", &["one owner", "values with owners"]),
+    ("pointer", &["Option<", "is 0"]),
+    ("private", &["not pub", "which is not", "only the file"]),
+    ("range", &["is outside the", "is more than the", "runs backwards", "ends behind the last"]),
+    ("syntax", &["expected", "needs a type", "belong in a loop", "do not chain"]),
+    ("type", &["expected", "must be bool", "differ", "cannot be used here", "u8", "?"]),
+    ("unsafe", &["unsafe"]),
+    ("unset", &["no value yet", "needs a value"]),
+    ("zero", &["by 0", "by zero"]),
+];
+
+pub fn all() -> Vec<Case> {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/rules");
+    let mut names: Vec<_> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|e| e == "txt")).collect();
+    names.sort();
+    let mut out: Vec<Case> = vec![];
+    for p in names {
+        let name = p.file_name().unwrap().to_str().unwrap().to_string();
+        let mut rule = String::new();
+        for (i, l) in std::fs::read_to_string(&p).unwrap().lines().enumerate() {
+            let place = format!("tests/rules/{name}:{}", i + 1);
+            if let Some(r) = l.strip_prefix("# ") {
+                rule = r.into()
+            } else if let Some(w) = l.strip_prefix("= ") {
+                let (t, n) = match w.strip_suffix(']').and_then(|w| w.rsplit_once('[')).and_then(|(t, n)| Some((t.strip_suffix(' ').unwrap_or(t), n.parse().ok()?))) {
+                    Some((t, n)) => (t, n),
+                    None => (w, 0),
+                };
+                out.push(Case { rule: rule.clone(), place, want: Want::Says(t.replace("\\n", "\n"), n), files: vec![("main".into(), String::new())] })
+            } else if let Some(w) = l.strip_prefix("! ") {
+                let (at, kind) = w.split_once(' ').unwrap_or_else(|| panic!("{place}: a line and a kind"));
+                let (f, n) = at.split_once(':').unwrap_or(("main", at));
+                out.push(Case { rule: rule.clone(), place, want: Want::Wrong(f.into(), n.parse().unwrap(), kind.into()), files: vec![("main".into(), String::new())] })
+            } else {
+                let c = out.last_mut().unwrap_or_else(|| panic!("{place}: what is this?"));
+                match l.strip_prefix("@ ") {
+                    Some(n) => c.files.push((n.into(), String::new())),
+                    None => {
+                        let t = &mut c.files.last_mut().unwrap().1;
+                        *t += l;
+                        *t += "\n"
+                    }
+                }
+            }
+        }
+    }
+    for c in &mut out {
+        // Only what stands in main, on one line with its head so that lines keep their numbers.
+        let t = &mut c.files[0].1;
+        if !t.contains("fn main(") {
+            let at = if t.starts_with("unsafe\n") { 7 } else { 0 };
+            t.insert_str(at, "fn main() { ");
+            *t += "}\n"
+        }
+    }
+    out
+}
+/// Whether that is what should come out; if not, what is wrong.
+#[allow(dead_code)]
+pub fn judge(c: &Case, got: &Result<(u8, String), String>) -> Option<String> {
+    let bad = match (&c.want, got) {
+        (Want::Says(t, n), Ok((b, said))) => (b, said.trim_end_matches(' ')) != (n, t.trim_end_matches(' ')) && (*b, said.split_inclusive('$').next().unwrap_or("")) != (*n, &**t),
+        (Want::Wrong(f, n, kind), Err(e)) => {
+            let words = KINDS.iter().find(|k| k.0 == kind).map_or(&[][..], |k| k.1);
+            !e.starts_with(&format!("{f}.ku:{n}: ")) || !words.iter().any(|w| e.lines().next().unwrap().contains(w))
+        }
+        _ => true,
+    };
+    bad.then(|| format!("{}: {}\n  wanted {:?}\n  got    {:?}", c.place, c.rule, c.want, got))
+}

@@ -238,13 +238,26 @@ fn functions() {
         }
     }
 }
+// What the stages have left for each other.
+fn clean(name: *u8) {
+    remove(name, 'j', 0)
+    remove(name, 'k', 0)
+    remove(name, 'k', '1')
+    remove(name, 'k', '2')
+}
 fn main(args: []*u8) -> u8 {
     if args.len < 3 {
         con.write("ku-link OUT PARTS\n")
         return 1
     }
-    mem.start(3840)
     let name = args[1]
+    if str.eq(str.from(args[2]), "-") {
+        // Nothing was made: it was only checked.
+        clean(name)
+        con.write("no mistakes\n")
+        return 0
+    }
+    mem.start(3840)
     load(args[2])
     open(&syms, name, 's')
     get(&syms)
@@ -291,12 +304,7 @@ fn main(args: []*u8) -> u8 {
     os.chmod(str.from(name), 0x1ed)
     close(&code, name, 't')
     close(&refs, name, 'r')
-    if args.len > 3 {
-        remove(name, 'j', 0)
-        remove(name, 'k', 0)
-        remove(name, 'k', '1')
-        remove(name, 'k', '2')
-    }
+    if args.len > 3 { clean(name) }
     con.putn(size)
     con.write(" bytes, memory up to ")
     con.puthex(last)

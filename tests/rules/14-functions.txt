@@ -1,0 +1,40 @@
+# 14.1 関数の値は変数や表に入れられる
+= 7 65
+fn same(c: u8) -> u8 { return c }
+fn up(c: u8) -> u8 { return c - 32 }
+let modes: [2]fn(u8) -> u8 = [same, up]
+fn main() {
+    let f = same
+    print("{f(7)} {modes[1]('a')}")
+}
+# 14.2 クロージャは外の変数をその場で読み書きする
+= 6
+fn each(s: []u8, f: &fn(u8)) { for x in s { f(x) } }
+let a: [3]u8 = [1, 2, 3]
+fn main() {
+    var sum: u8 = 0
+    each(&a, |x| { sum += x })
+    print("{sum}")
+}
+# 14.3 外の変数を使うクロージャは、しまえない
+! 2 lent
+var s: u8 = 0
+let f: fn(u8) -> u8 = |x| x + s
+! 1 lent
+fn f(g: &fn(u8)) { let h = g }
+fn main() { }
+# 14.4 クロージャの return はクロージャから戻る
+= 2 .
+fn ask(f: &fn(u8) -> u8) -> u8 { return f(1) }
+fn main() {
+    print("{ask(|x| { return x + 1 })} ")
+    print(".")
+}
+# 14.5 クロージャは所有する値を渡せない
+! 5 moved
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f }
+fn run(f: &fn()) { f() }
+fn main() { let f = F(1)
+    run(|| { end(f) })
+}

@@ -360,6 +360,53 @@ fn variable(k: u8, v: u16) {
         }
     }
 }
+// The arms of an IF or a MATCH, each from what holds before it.
+fn arms(k: u8) {
+    let m = mem.high
+    let start = copied(now)
+    var all: Option<*Way> = None
+    if k == event.IF {
+        list()
+        one_more(&all)
+        copy(now, start)
+        list()
+        one_more(&all)
+    } else {
+        while byte() != 0 {
+            copy(now, start)
+            list()
+            one_more(&all)
+        }
+    }
+    merge(all)
+    mem.high = m
+}
+// Statements inside of an expression.
+fn within() {
+    // What is given away around it is still there.
+    let old = pends
+    var n = old
+    loop {
+        let v = byte()
+        if v == 0 { break }
+        if n == 64 { say.bad("too many values with owners in one expression") }
+        pending[n] = v
+        n += 1
+        var j: u16 = 0
+        while j != uses {
+            if seen[j] == v && taken[j] {
+                uses -= 1
+                seen[j] = seen[uses]
+                taken[j] = taken[uses]
+            } else { j += 1 }
+        }
+    }
+    happens()
+    pends = n
+    list()
+    pends = old
+    for i in old..n { use_(u16(pending[i]), true) }
+}
 fn list() {
     loop {
         let k = byte()
@@ -376,57 +423,14 @@ fn list() {
                 clear(point)
                 for i in 0..count { if acts[i].point == AFTER { acts[i].point = point } }
             }
-            event.IF | event.MATCH => {
-                let m = mem.high
-                let start = copied(now)
-                var all: Option<*Way> = None
-                if k == event.IF {
-                    list()
-                    one_more(&all)
-                    copy(now, start)
-                    list()
-                    one_more(&all)
-                } else {
-                    while byte() != 0 {
-                        copy(now, start)
-                        list()
-                        one_more(&all)
-                    }
-                }
-                merge(all)
-                mem.high = m
-            }
+            event.IF | event.MATCH => arms(k)
             event.LOOP => turns(byte() != 0, false)
             event.CLOSURE => {
                 let p = point
                 turns(true, true)
                 point = p
             }
-            event.INNER => {
-                // What is given away around it is still there.
-                let old = pends
-                var n = old
-                loop {
-                    let v = byte()
-                    if v == 0 { break }
-                    if n == 64 { say.bad("too many values with owners in one expression") }
-                    pending[n] = v
-                    n += 1
-                    var j: u16 = 0
-                    while j != uses {
-                        if seen[j] == v && taken[j] {
-                            uses -= 1
-                            seen[j] = seen[uses]
-                            taken[j] = taken[uses]
-                        } else { j += 1 }
-                    }
-                }
-                happens()
-                pends = n
-                list()
-                pends = old
-                for i in old..n { use_(u16(pending[i]), true) }
-            }
+            event.INNER => within()
             event.MAYBE => {
                 let there = lives
                 list()

@@ -612,7 +612,10 @@ fn one(first: Option<*fr.Var>, body: Option<*fr.St>, ret: u8, result: Option<*fr
     // What main gives is a number, also when it is written with an Error.
     if sy.has(ret, sy.VIEW) { if let Some(s) = itself { leads(s) } else { b(255) } }
     itself = None
-    w(line)
+    // The lines in it are told from that of the function, less 254 as often as that goes.
+    var at = fr.first
+    while at + 127 < line { at += 254 }
+    w(at)
     w(last)
     n(k + u16(room != 0))
     table(first, result, env)
@@ -763,10 +766,7 @@ fn value(v: *fr.Node, ty: u8) {
     d(u8(c.val))
 }
 pub fn variable(s: *sy.Sym) {
-    fr.open(s)
-    // The last of a type may be `>=`.
-    while lex.tok != '=' && lex.tok != token.GE { lex.next() }
-    lex.next()
+    fr.first_value(s)
     run = 0xffff
     held = true
     fr.strict = true

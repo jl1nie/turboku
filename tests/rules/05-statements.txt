@@ -1,0 +1,111 @@
+# 5.1 let は変えられない。var と let mut は変えられる
+! 2 constant
+let x = 1
+x = 2
+= 5 6
+let mut a: u8 = 1
+var b: u8 = 2
+a += 4
+b *= 3
+print("{a} {b}")
+! 1 constant
+for i in 0..3 { i = 1 }
+= 8
+fn f(n: u8) -> u8 {
+    n += 1
+    return n
+}
+fn main() { print("{f(7)}") }
+# 5.2 for a..b は b の手前まで。逆なら一度も回らない
+= 234.
+for i in 2..5 { print("{i}") }
+for i in 5..2 { print("x") }
+for i in 3..3 { print("x") }
+print(".")
+# 5.3 配列の for は値、&配列 は要素へのポインタ
+= 246 6
+var a: [3]u8 = [1, 2, 3]
+fn main() {
+    for p in &a { p.* *= 2 }
+    for v in a { print("{v}") }
+    print(" {a[2]}")
+}
+! 1 list
+let a: [3]u8 = [1, 2, 3]
+# 5.4 break と continue は内側のループ
+= 0 2 0 2 .
+for j in 0..2 {
+    for i in 0..9 {
+        if i == 1 { continue }
+        if i == 3 { break }
+        print("{i} ")
+    }
+}
+print(".")
+! 1 syntax
+break
+# 5.5 戻らない関数は、終わりまで届くとエラー
+! 1 never
+fn stop() -> ! { }
+fn main() { }
+! 3 never
+fn f(n: u8) -> u8 {
+    if n == 0 { return 1 }
+}
+fn main() { }
+= 7
+fn f(n: u8) -> u8 {
+    if n == 0 { return 1 }
+    panic("no")
+}
+fn main() { print("{f(0) + 6}") }
+# 5.6 使う前に、どの道でも値が入っていなければならない
+! 3 unset
+var x: u8
+if true { x = 1 }
+print("{x}")
+= 3
+fn f(b: bool) -> u8 {
+    var x: u8
+    if b { x = 1 } else { x = 2 }
+    return x
+}
+fn main() { print("{f(true) + f(false)}") }
+! 2 unset
+var x: Option<*u8>
+if x == None { }
+! 3 unset
+var x: u8
+while true {
+    if x == 1 { break }
+    x = 1
+}
+# 5.7 グローバル変数は 0 から始まる
+= 0 0 true 0
+var n: u16
+var a: [3]u8
+var o: Option<*u8>
+var l: [..4]u8
+fn main() { print("{n} {a[2]} {o == None} {l.len}") }
+# 5.8 グローバル変数の最初の値に、配列、構造体、関数の名前を並べられる
+= F3 9
+struct Key { name: []u8, act: fn() -> u8 }
+let keys: [2]Key = [Key("F2", one), Key("F3", nine)]
+fn one() -> u8 { return 1 }
+fn nine() -> u8 { return 9 }
+fn main() { print("{keys[1].name} {keys[1].act()}") }
+# 5.9 文字列の中の \x と波かっこ
+= A"\{}
+print("\x41\"\\{{}}")
+# 5.10 名前は 1 つの範囲に 1 つ。知らない名前はエラー
+! 1 name
+print("{nobody}")
+! 1 name
+nobody()
+! 2 name
+fn f() { }
+fn f() { }
+fn main() { }
+! 2 args
+fn f(a: u8, b: u8) { }
+fn main() { f(1) }

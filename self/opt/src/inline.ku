@@ -383,7 +383,7 @@ fn value(e: *tree.Ex) -> Option<*tree.Ex> {
     while let Some(p) = params && let Some(a) = args {
         let x = p.a as *tree.Var
         let g = a.a
-        if g.w != x.w || x.flags & tree.TAKEN != 0 || !cheap(g) && (x.uses > 1 || !look.idle(g)) || has_call && look.has_load(g) { ok = false }
+        if g.w != x.w || x.flags & tree.TAKEN != 0 || !cheap(g) && (x.uses > 1 || !look.pure(g) || x.uses == 0 && !look.idle(g)) || has_call && look.has_load(g) { ok = false }
         x.uses = 0
         opt.stands(x, g)
         params = p.next

@@ -1,0 +1,60 @@
+# 3.1 整数の変換は書く。混ぜるとエラー
+! 3 type
+var a: u8 = 1
+var b: u16 = 2
+b = a
+! 3 type
+let a: i16 = 1
+let b: u16 = 2
+let c = a + b
+= 200 65535 65236 -56
+let a: u8 = 200
+let b: i8 = -1
+print("{u16(a)} {u16(b)} {u16(i16(-300))} {i8(a)}")
+= 44 1
+print("{u8(u16(300) + 0)} {u16(true)}")
+# 3.2 bool は整数とは別の型
+! 2 type
+var a: bool = true
+a = 1
+! 2 type
+let n: u8 = 1
+if n { }
+! 1 type
+while 1 { }
+# 3.3 ポインタは必ず何かを指す。値なしでは宣言できない
+! 1 unset
+var p: *u8
+! 1 pointer
+var p: *u8
+fn main() { }
+! 2 pointer
+unsafe
+let p = 0 as *u8
+fn main() { }
+! 2 pointer
+unsafe
+fn main() { let p = 0 as *u8 }
+= true
+var p: Option<*u8>
+fn main() { print("{p == None}") }
+# 3.4 enum と構造体の大きさ
+= 1 3 2 5 4 2
+enum C { A, B }
+enum D { E, F(u16) }
+struct P { a: u8, b: u32 }
+fn main() { print("{sizeof(C)} {sizeof(D)} {sizeof(Option<*u8>)} {sizeof(P)} {sizeof([]u8)} {sizeof(fn(u8) -> bool)}") }
+= 5 7 3
+fn main() { print("{sizeof([..4]u8)} {sizeof((u8, u16, u32))} {sizeof([3]u8)}") }
+# 3.5 すべての型は値として代入、引数、戻り値に使える
+= 1 2 9 2
+struct P { a: u8, b: (u8, u8) }
+fn set(p: P) -> P {
+    p.a = 9
+    return p
+}
+fn main() {
+    let x = P(1, (2, 3))
+    let y = set(x)
+    print("{x.a} {x.b.0} {y.a} {y.b.0}")
+}

@@ -8,6 +8,7 @@ const USAGE: &str = "ku (working name): a small typed language for the 6809
 
   ku new NAME              make a project: NAME/ku.toml and NAME/src/main.ku
   ku build [FILE] [-o OUT] write the image (a project's goes to build/)
+  ku check [FILE]          only look for mistakes, in all functions
   ku run [FILE] [-- ARGS]  compile and run here (or run a finished program for fuzix): for multicomp on rs6809's Multicomp machine,
                            for fuzix with its system calls imitated; files are those of
                            this folder
@@ -69,6 +70,13 @@ fn main() {
         ["new", name] => {
             project::new(Path::new(name), target.unwrap_or(&project::TARGETS[0])).unwrap_or_else(|e| fail(&e));
             eprintln!("made {name}; try: cd {name}, then ku run")
+        }
+        ["check", f @ ..] if f.len() < 2 => {
+            match f.first() {
+                Some(f) => checked(f, &o, target.unwrap_or(&project::TARGETS[0])),
+                None => here().check(&o),
+            }.unwrap_or_else(|e| fail(&e));
+            println!("no mistakes")
         }
         ["build", f @ ..] if f.len() < 2 => {
             let (img, t, name) = image(f.first());
@@ -153,12 +161,15 @@ fn main() {
 }
 /// A single file, with the files next to it and those of the target.
 fn one(file: &str, o: &Options, t: &'static Target) -> Result<link::Image, String> {
+    link::build(&checked(file, o, t)?, o, t).map_err(|e| e.to_string())
+}
+fn checked(file: &str, o: &Options, t: &'static Target) -> Result<ku::ir::Program, String> {
     let src = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
     let places = modules::Places { dirs: vec![modules::folder(file)], target: t.files, ..Default::default() };
     let m = modules::load(file, &src, &places).map_err(|e| e.to_string())?;
     let p = ku::check_with(&m, o.range).map_err(|e| e.to_string())?;
     project::show_notes(&p, &mut vec![]);
-    link::build(&p, o, t).map_err(|e| e.to_string())
+    Ok(p)
 }
 fn fail(m: &str) -> ! {
     eprintln!("{m}");

@@ -326,6 +326,25 @@ fn uses(f: u8) {
         end_of_line()
     }
 }
+// Files that are left wait for each other: this goes from one to the next until it meets
+// one again.
+fn circle() -> ! {
+    var seen: u32 = 0
+    var f: u8 = 1
+    loop {
+        seen |= u32(1) << f
+        begin(f)
+        marked()
+        loop {
+            lex.next()
+            f = number(lex.name)
+            if !files[f].done { break }
+            lex.next()
+            end_of_line()
+        }
+        if seen >> f & 1 != 0 { lex.bad("files cannot use each other in a circle") }
+    }
+}
 fn needs(s: *u8, n: u8) { files[lex.file].uses |= u32(1) << number(lex.intern(s, n)) }
 // The mistakes in a file, one a line like "name.ku:12: ...": those of one file together, by
 // their lines, and the same ones only once.
@@ -431,13 +450,10 @@ fn main(args: []mut *u8) -> u8 {
             known += 1
         }
         var f: u8 = 0
-        while f < count && files[f].done { f += 1 }
-        if f == count { break }
-        for j in f..count {
-            if !files[j].done && files[j].uses & ~done == 0 {
-                f = j
-                break
-            }
+        while f < count && (files[f].done || files[f].uses & ~done != 0) { f += 1 }
+        if f == count {
+            if (0..count).all(|j| files[j].done) { break }
+            circle()
         }
         let to = &files[f]
         to.done = true

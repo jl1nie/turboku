@@ -1,0 +1,94 @@
+# 7.1 優先順位: 比較は & や | より弱い
+= true false 7 14
+let x: u8 = 5
+print("{x & 2 == 0} {x & 4 == 0} {1 | 2 + 4} {2 + 3 * 4}")
+= 10 -5
+let a: i16 = 5
+print("{1 << 3 | 2} {-a}")
+! 1 syntax
+if 1 < 2 < 3 { }
+# 7.2 式は左から順に見る
+= 1 1 10
+var x: u16 = 1
+fn change() -> u16 {
+    x = 2
+    return 0
+}
+fn two(a: u16, b: u16) -> u16 { return a * 10 + b }
+fn main() {
+    print("{x + change()} ")
+    x = 1
+    print("{change() + x - 1} ")
+    x = 1
+    print("{two(x, change())}")
+}
+= abc 6
+fn say(c: u8, n: u8) -> u8 {
+    print("{c:c}")
+    return n
+}
+fn main() {
+    let r = say('a', 1) + say('b', 2) + say('c', 3)
+    print(" {r}")
+}
+# 7.3 && と || は、結果が決まれば右を見ない
+= a.ab.a.ab.
+fn say(c: u8, r: bool) -> bool {
+    print("{c:c}")
+    return r
+}
+fn main() {
+    if say('a', false) && say('b', true) { }
+    print(".")
+    if say('a', true) && say('b', true) { }
+    print(".")
+    if say('a', true) || say('b', true) { }
+    print(".")
+    if say('a', false) || say('b', true) { }
+    print(".")
+}
+# 7.4 代入は右辺が先、置き場所はそのあとで 1 度だけ
+= 0 5 gf
+var a: [3]u8
+var i: u8
+fn f() -> u8 {
+    i = 1
+    return 5
+}
+fn g(c: u8, n: u8) -> u8 {
+    print("{c:c}")
+    return n
+}
+fn main() {
+    a[i] = f()
+    print("{a[0]} {a[1]} ")
+    a[g('f', 2)] += g('g', 1)
+}
+= 7 5
+var x: u16 = 1
+fn f() -> u16 {
+    x = 5
+    return 2
+}
+fn main() {
+    x += f()
+    print("{x} ")
+    x = 3
+    x = x + f()
+    print("{x}")
+}
+# 7.5 引数、構造体、配列の値も左から
+= 12 12 123
+struct P { a: u8, b: u8 }
+fn three(a: u8, b: u8, c: u8) { }
+fn say(n: u8) -> u8 {
+    print("{n}")
+    return n
+}
+fn main() {
+    let t = (say(1), say(2))
+    print(" ")
+    let p = P(say(1), say(2))
+    print(" ")
+    three(say(1), say(2), say(3))
+}

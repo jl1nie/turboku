@@ -1125,6 +1125,8 @@ impl Gen<'_> {
     fn mul_add(&mut self, a: &Ex, c: i32, w: u8) -> bool {
         let c = mask(c, w);
         if c == 0 {
+            // It is still here because of what happens in it.
+            self.ev(a);
             self.ev(&Ex::int(w, 0));
             return true;
         }
@@ -2277,7 +2279,8 @@ impl Gen<'_> {
                     (Op::ShrU, Some(1)) => "lsr",
                     _ => return false,
                 },
-                K::Int(0) if !a.is_io() => "clr",
+                // It reads before it writes, which a device would notice.
+                K::Int(0) if a.is_ours() => "clr",
                 _ => return false,
             };
             let Some(m) = m(g) else { return false };

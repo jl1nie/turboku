@@ -7,6 +7,10 @@ use ku::project::{self, Project};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::OnceLock;
+#[path = "common/device.rs"]
+mod device;
+#[path = "common/rules.rs"]
+mod rules;
 #[path = "common/programs.rs"]
 mod programs;
 #[path = "common/long.rs"]
@@ -72,7 +76,9 @@ fn compiler() -> &'static (Stages, BTreeMap<String, Vec<u8>>) {
 }
 fn step(i: &Image, d: BTreeMap<String, Vec<u8>>, args: &[&str]) -> Result<BTreeMap<String, Vec<u8>>, String> {
     let mut w = World::new(Disk::Memory(d), b"");
-    let e = w.run(i, None, args, 8_000_000_000)?;
+    // Only stages that say where are watched.
+    w.fences = true;
+    let e = w.run(i, None, args, 8_000_000_000).map_err(|e| format!("{}: {e}", args[0]))?;
     let Disk::Memory(d) = w.disk else { unreachable!() };
     if e.b != 0 { Err(String::from_utf8_lossy(&e.said).into_owned()) } else { Ok(d) }
 }
@@ -414,6 +420,133 @@ fn as_one_command() {
     assert_eq!(step(&ku, d.clone(), &["ku", "-L", "usr", "a/none.ku"]).unwrap_err(), "'none' is not in any of the folders\n");
     assert_eq!(step(&ku, d, &["ku", "a/hello.ku"]).unwrap_err(), "cannot start the next stage\n")
 }
+/// The stages with a gap behind every piece of memory they take, which the emulator watches:
+/// they are `unsafe`, so nothing else tells when one runs over an end.
+fn fenced() -> &'static Stages {
+    static C: OnceLock<Stages> = OnceLock::new();
+    C.get_or_init(with_fences)
+}
+fn with_fences() -> Stages {
+    fn copy(from: &std::path::Path, to: &std::path::Path) {
+        std::fs::create_dir_all(to).unwrap();
+        for e in std::fs::read_dir(from).unwrap() {
+            let e = e.unwrap().path();
+            let t = to.join(e.file_name().unwrap());
+            if e.is_dir() { copy(&e, &t) } else { std::fs::copy(&e, &t).map(|_| ()).unwrap() }
+        }
+    }
+    let dir = std::env::temp_dir().join(format!("ku-fences-{}", std::process::id()));
+    copy(&home().join("self"), &dir);
+    let p = dir.join("common/src/mem.ku");
+    let t = std::fs::read_to_string(&p).unwrap();
+    let t = t.replace("pub fn take(", "fn take_(").replace("pub fn start(", "fn start_(");
+    std::fs::write(&p, t + &std::fs::read_to_string(home().join("tests/common/fences.ku")).unwrap()).unwrap();
+    let stage = |n: &str| Image::fuzix(Project::open(&dir.join(n)).unwrap().build(&small()).unwrap().code);
+    let c = Stages { lex: stage("lex"), parse: stage("parse"), borrow: stage("borrow"), lower: stage("lower"), opt: stage("opt"), gen1: stage("gen"), gen2: stage("gen2"), link: stage("link"), cache: stage("cache") };
+    std::fs::remove_dir_all(&dir).unwrap();
+    c
+}
+/// The rules of SPEC, one by one, at every level. Mistakes are looked for as `ku -c` does.
+#[test]
+fn what_the_spec_says() {
+    the_rules(&compiler().0)
+}
+#[test]
+fn devices() {
+    for l in 0..3 { device::check(&format!("-O{l}"), |s| with(&compiler().0, &[("main", s)], l)) }
+}
+/// The eye itself: a program that hands out memory in the same way and steps over an end.
+#[test]
+fn an_end_is_seen() {
+    let own = std::fs::read_to_string(home().join("self/common/src/mem.ku")).unwrap().replace("pub fn take(", "fn take_(").replace("pub fn start(", "fn start_(");
+    let own = own + &std::fs::read_to_string(home().join("tests/common/fences.ku")).unwrap();
+    let say = std::fs::read_to_string(home().join("self/common/src/say.ku")).unwrap();
+    for (what, good) in [
+        ("p[9] = 1", true), ("p[10] = 1", false), ("p[13] = 1", false), ("q[9] = p[9]", true), ("q[0] = p[10]", false),
+        // Behind what stays, where nothing is.
+        ("k[4] = 1", true), ("k[200] = 1", false),
+        // Given back, and taken again in one piece.
+        ("pool.high = m\n let r = pool.take(30)\n for i in 0..30 { r[i] = 0 }", true),
+        ("pool.high = m\n p[0] = 1", false),
+    ] {
+        let src = format!("unsafe\nuse pool\nfn main() {{ pool.start(2000)\n let k = pool.keep(5)\n let m = pool.high\n let q = pool.take(10)\n let p = pool.take(10)\n for i in 0..10 {{ p[i] = 0 }}\n {what}\n }}\n");
+        let i = with(&compiler().0, &[("main", &src), ("pool", &own), ("say", &say)], 0).unwrap();
+        let mut w = World { fences: true, ..World::default() };
+        let r = w.run(&i, None, &["x"], 60_000_000).map(|e| e.b);
+        assert_eq!(r.is_ok(), good, "{what}: {r:?}")
+    }
+}
+/// The same with an eye on the memory.
+#[test]
+fn nothing_beyond_an_end() {
+    the_rules(fenced())
+}
+fn the_rules(c: &Stages) {
+    let all = rules::all();
+    let one = |r: &rules::Case, level: u8| {
+        let mut d = compiler().1.clone();
+        for (n, t) in &r.files {
+            d.insert(format!("src/{n}.ku"), t.as_bytes().to_vec());
+        }
+        let mut d = step(&c.lex, d, &["ku-lex", "out.j", "main", "src", "lib"])?;
+        d.insert("ku-lex".into(), c.lex.code.clone());
+        if matches!(r.want, rules::Want::Wrong(..)) {
+            let d = step(&c.parse, d, &["ku-parse", "out.j", "out.k0", "-c"])?;
+            let d = step(&c.borrow, d, &["ku-borrow", "out.k0", "out.j", "out.k"])?;
+            step(&c.lower, d, &["ku-lower", "out.k0", "out.k"])?;
+            return Ok((0, "no mistakes".into()));
+        }
+        let files: Vec<_> = r.files.iter().map(|(n, t)| (&**n, &**t)).collect();
+        run(&with(c, &files, level)?, &["x"])
+    };
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let bad = std::sync::Mutex::new(vec![]);
+    std::thread::scope(|s| {
+        for _ in 0..8 {
+            s.spawn(|| {
+                while let Some(r) = all.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+                    let levels = if matches!(r.want, rules::Want::Wrong(..)) { 0..1 } else { 0..3 };
+                    if let Some(b) = levels.into_iter().find_map(|l| rules::judge(r, &one(r, l)).map(|b| format!("[-O{l}] {b}"))) {
+                        bad.lock().unwrap().push(b)
+                    }
+                }
+            });
+        }
+    });
+    let mut bad = bad.into_inner().unwrap();
+    bad.sort();
+    assert!(bad.is_empty(), "{} of {}\n{}", bad.len(), all.len(), bad.join("\n"))
+}
+/// `ku -c`: what nobody uses is looked at too, as our own compiler always does, and nothing is made.
+#[test]
+fn everything_is_checked() {
+    let (ku, mut d) = whole_kit();
+    let check = |d: &BTreeMap<String, Vec<u8>>, what: &str| step(&ku, d.clone(), &["ku", "-c", "-L", "usr", what]);
+    let before = d.len();
+    // All that comes with it.
+    let lib: Vec<String> = d.keys().filter_map(|k| k.strip_prefix("usr/lib/")?.strip_suffix(".ku")).filter(|n| *n != "prelude").map(|n| format!("use {n}\n")).collect();
+    assert!(lib.len() > 8);
+    d.insert("a/all.ku".into(), format!("{}fn main() {{ }}\n", lib.concat()).into());
+    assert_eq!(check(&d, "a/all.ku").map_err(|e| panic!("{e}")).unwrap().len(), before + 1);
+    // Each of them is fine as long as nobody looks.
+    for (b, line) in [
+        ("fn f() -> u8 { return true }", 1), ("fn f() { let x: u8 = 300 }", 1), ("fn f() { nobody() }", 1), ("let k: u8 = true", 1), ("const K = L", 1),
+        ("fn f(s: []mut u8) {\n let a = s[..]\n s[0] = 1\n g(a)\n}\nfn g(s: []u8) { }", 3),
+        ("own struct F { n: u8 } drop end\nfn end(f: F) { let F(_) = f }\nfn f() {\n let f = F(1)\n end(f)\n end(f)\n}", 6),
+        ("var a: [4]u8\nfn f() -> u8 { return a[4] }", 2), ("fn f(n: u8) { }\nfn g() {\n f(1)\n f(1, 2)\n}", 4),
+    ] {
+        let src = format!("{b}\nfn main() {{ }}\n");
+        let mine = ku::front_for(&src, project::target("fuzix").unwrap()).err().unwrap_or_else(|| panic!("ours takes {b}"));
+        assert_eq!(mine.line, line, "{b}");
+        d.insert("a/m.ku".into(), src.clone().into());
+        let e = check(&d, "a/m.ku").err().unwrap_or_else(|| panic!("accepted: {b}"));
+        assert!(e.starts_with(&format!("m.ku:{line}: ")), "{b}: {e}")
+    }
+    // Several, in the order of their lines.
+    d.insert("a/m.ku".into(), "fn a() { no() }\nfn b() { }\nfn main() { b(1) }\nfn c() { let x: u8 = 256 }\n".into());
+    let e = check(&d, "a/m.ku").unwrap_err();
+    assert_eq!(e.lines().map(|l| l.split(':').nth(1).unwrap()).collect::<Vec<_>>(), ["1", "3", "4"], "{e}")
+}
 const LONG: &str = "use con
 struct S { n: u8, v: u32, w: i32 }
 var g: u32
@@ -445,7 +578,7 @@ fn random(count: &str, many: u64, make: impl Fn(u64) -> Option<(String, String)>
                     break;
                 }
                 let Some((src, want)) = make(k) else { continue };
-                match with(&compiler().0, &[("main", &src)], (k % 3) as u8) {
+                match with(fenced(), &[("main", &src)], (k % 3) as u8) {
                     Ok(i) => assert_eq!(run(&i, &["x"]).unwrap_or_else(|e| panic!("seed {k}: {e}\n{src}")), (0, want), "seed {k}\n{src}"),
                     Err(e) if e.contains("out of memory") || e.contains("too deep") => eprintln!("seed {k}: {e}"),
                     Err(e) => panic!("seed {k}: {e}\n{src}"),
@@ -723,7 +856,7 @@ fn random_ranges() {
                 }
                 let src = ranges::program(seed);
                 let r = ku::compile_for(&src, &Options { range: ku::codegen::Range::All, ..small() }, project::target("fuzix").unwrap());
-                let i = with(&compiler().0, &[("main", &src)], (seed % 3) as u8);
+                let i = with(fenced(), &[("main", &src)], (seed % 3) as u8);
                 match (r, i) {
                     // This one works out more numbers before the program runs.
                     (Ok(r), Ok(i)) => assert_eq!(said(&r).unwrap(), said(&i).unwrap_or_else(|e| panic!("seed {seed}: {e}\n{src}")), "seed {seed}\n{src}"),

@@ -212,6 +212,48 @@ pub struct World {
     pub wrong: Vec<u8>,
     /// With one, input and output are there.
     pub tty: Option<Tty>,
+    /// Programs may put fences into their memory, see `Fences`.
+    pub fences: bool,
+    /// With one, there is a device from $FE80 to $FE8F: what was done to it, in order. What is
+    /// read is how often it was used before.
+    pub device: Option<Vec<Use>>,
+}
+/// An address of the device, a byte, and whether it was written.
+pub type Use = (u16, u8, bool);
+const DEVICE: std::ops::Range<u16> = 0xfe80..0xfe90;
+/// Memory that nobody may touch, for programs that hand it out themselves: between two pieces
+/// there is a gap, and who runs over the end of one is caught there. A program says so with
+/// words that it writes to addresses that are no memory:
+/// $FE00 an address, $FE02 a length, $FE04 1 for a fence or 0 to open it;
+/// $FE06 the start of its pool, $FE08 where it keeps how long its lower part is, $FE0A where
+/// the upper one starts, $FE0C how long the piece is that grows behind the lower one. What is
+/// between is free: old fences there do not count, and but for 16 bytes nobody may write there.
+#[derive(Clone)]
+struct Fences {
+    said: [u8; 14],
+    at: Box<[bool; 65536]>,
+}
+impl Fences {
+    fn word(&self, n: usize) -> u16 {
+        (self.said[n] as u16) << 8 | self.said[n + 1] as u16
+    }
+    fn say(&mut self, n: usize, v: u8) {
+        self.said[n] = v;
+        if n == 5 {
+            let a = self.word(0) as usize;
+            let end = (a + self.word(2) as usize).min(65536);
+            self.at[a..end].fill(v != 0)
+        }
+    }
+    fn stops(&self, ram: &[u8; 65536], a: u16, write: bool) -> bool {
+        let pool = self.word(6);
+        if pool == 0 || a < pool {
+            return self.at[a as usize];
+        }
+        let of = |n: usize| (ram[self.word(n) as usize] as usize) << 8 | ram[self.word(n) as usize + 1] as usize;
+        let at = a as usize - pool as usize;
+        if at >= of(10) { self.at[a as usize] } else { write && at >= of(8) + of(12) + 16 }
+    }
 }
 /// What a program is doing.
 struct Proc {
@@ -230,7 +272,7 @@ struct Proc {
 }
 impl Default for World {
     fn default() -> World {
-        World { lib: None, disk: Disk::Memory(BTreeMap::new()), room: None, here: String::new(), input: vec![], live: false, said: vec![], wrong: vec![], tty: None }
+        World { lib: None, disk: Disk::Memory(BTreeMap::new()), room: None, here: String::new(), input: vec![], live: false, said: vec![], wrong: vec![], tty: None, fences: false, device: None }
     }
 }
 #[derive(Clone)]
@@ -238,6 +280,8 @@ struct Mem {
     ram: Box<[u8; 65536]>,
     bad: Option<(u16, bool)>,
     sp: u16,
+    fences: Option<Box<Fences>>,
+    device: Option<Vec<Use>>,
 }
 impl Mem {
     fn text(&self, a: u16) -> Result<String, u16> {
@@ -268,12 +312,36 @@ impl Mem {
 }
 impl Bus for Mem {
     fn read(&mut self, a: u16) -> u8 {
+        if let Some(d) = &mut self.device
+            && DEVICE.contains(&a)
+        {
+            d.push((a, d.len() as u8, false));
+            return d.len() as u8 - 1;
+        }
         if !(LOW..TOP).contains(&a) && a < GATE {
+            self.bad.get_or_insert((a, false));
+        }
+        if let Some(f) = &self.fences
+            && f.stops(&self.ram, a, false)
+        {
             self.bad.get_or_insert((a, false));
         }
         self.ram[a as usize]
     }
     fn write(&mut self, a: u16, v: u8) {
+        if let Some(d) = &mut self.device
+            && DEVICE.contains(&a)
+        {
+            return d.push((a, v, true));
+        }
+        if let Some(f) = &mut self.fences {
+            if (0xfe00..0xfe0e).contains(&a) {
+                return f.say(a as usize - 0xfe00, v);
+            }
+            if f.stops(&self.ram, a, true) {
+                self.bad.get_or_insert((a, true));
+            }
+        }
         if !(LOW..TOP).contains(&a) {
             self.bad.get_or_insert((a, true));
             return;
@@ -289,7 +357,7 @@ impl World {
     /// what the program gave to _exit, or the function returned.
     pub fn run(&mut self, i: &Image, f: Option<&str>, args: &[&str], max: u64) -> Result<End, String> {
         // Nobody clears what a program does not say it needs.
-        let mut p = Proc { id: 1, parent: 0, m: Mem { ram: Box::new([0xa5; 65536]), bad: None, sp: 0 }, cpu: Cpu::default(), open: vec![], end: 0, over: None, signal: 0, deaf: false };
+        let mut p = Proc { id: 1, parent: 0, m: Mem { ram: Box::new([0xa5; 65536]), bad: None, sp: 0, fences: self.fences.then(|| Box::new(Fences { said: [0; 14], at: Box::new([false; 65536]) })), device: self.device.clone() }, cpu: Cpu::default(), open: vec![], end: 0, over: None, signal: 0, deaf: false };
         p.open = [Open::In, Open::Out, Open::Err].map(|to| {
             let read = matches!(to, Open::In);
             Some(Rc::new(RefCell::new(Handle { to, read, write: !read, append: false })))
@@ -325,6 +393,7 @@ impl World {
                 }
             }
             if let Some(b) = all[0].over {
+                self.device = all[0].m.device.take();
                 return Ok(End { said: std::mem::take(&mut self.said), cycles: spent, b, halted: f.is_some() && all[0].cpu.pc == GATE });
             }
             stuck = if more { 0 } else { stuck + 1 };
@@ -870,6 +939,10 @@ fn flat(p: &str) -> String {
 }
 /// Puts a program in the memory as execve does.
 fn load(p: &mut Proc, code: &[u8], args: &[&str]) -> Result<(), String> {
+    // Another program knows nothing of the fences of the one before.
+    if let Some(f) = &mut p.m.fences {
+        **f = Fences { said: [0; 14], at: Box::new([false; 65536]) }
+    }
     if code.len() < 64 {
         return Err("FUZIX would not take this for a 6809 program".into());
     }

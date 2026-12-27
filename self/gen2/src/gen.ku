@@ -104,13 +104,12 @@ fn know_b(e: *tree.Ex) {
     f.b[f.nb] = Some(e)
     f.nb += 1
 }
-fn pure(e: *tree.Ex) -> bool { return !look.has_io(e) && !look.has_call(e) }
 fn learn(e: *tree.Ex) {
-    if !pure(e) { return }
+    if !look.pure(e) { return }
     if e.w == 2 { know_d(e) } else { know_b(e) }
 }
 fn flags(e: *tree.Ex) {
-    if live && pure(e) {
+    if live && look.pure(e) {
         f.z = Some(e)
         f.only = false
     }
@@ -755,7 +754,7 @@ fn to_x(e: *tree.Ex) {
         ev(e)
         tfr(ins.D, ins.X)
     }
-    if pure(e) { know_x(e) }
+    if look.pure(e) { know_x(e) }
 }
 
 // ---- values ----
@@ -1073,7 +1072,7 @@ fn turned(e: *tree.Ex) -> bool {
     var from = r.a
     if m != 0 { from = from.a }
     m += r.b.val
-    if n == 0 || m == 0 || n + m != u16(e.w) * 8 || min(n, m) > 4 || !look.same(l.a, from) || !pure(l.a) { return false }
+    if n == 0 || m == 0 || n + m != u16(e.w) * 8 || min(n, m) > 4 || !look.same(l.a, from) || !look.pure(l.a) { return false }
     ev(from)
     if n <= 4 {
         for i in 0..n {
@@ -1101,6 +1100,8 @@ fn aslw(k: u8) {
 // By shifts and sums; false when that is long.
 fn times(a: *tree.Ex, c: u16, k: u8) -> bool {
     if c == 0 {
+        // It is still here because of what happens in it.
+        ev(a)
         ev(simp.int(k, 0))
         return true
     }
@@ -1974,7 +1975,7 @@ fn store(p: *tree.Ex, e: *tree.Ex) {
     let o = ro
     let any = rany
     forget(None, k, s, o, any, e.w)
-    if (i == ins.STB || i == ins.STD) && pure(p) && !reads(p.a, k, s, o, any, e.w) {
+    if (i == ins.STB || i == ins.STD) && look.pure(p) && !reads(p.a, k, s, o, any, e.w) {
         if p.w != e.w { p.w = e.w }
         learn(p)
     }
@@ -1997,7 +1998,7 @@ fn store_way(k: u8, p: *tree.Ex, e: *tree.Ex) -> bool {
             // One instruction on memory.
             if word || k == 1 && direct_too(p) { return false }
             var i: u8 = 0
-            if e.op == tree.INT { if e.val == 0 && !look.is_io(p.a) { i = ins.CLR } } else if e.op > tree.FRAME && e.op != tree.CALL && e.op != tree.LOAD && e.op != tree.HELP && look.same(e.a, p) { i = on_memory(e) }
+            if e.op == tree.INT { if e.val == 0 && look.is_ours(p.a) { i = ins.CLR } } else if e.op > tree.FRAME && e.op != tree.CALL && e.op != tree.LOAD && e.op != tree.HELP && look.same(e.a, p) { i = on_memory(e) }
             if i == 0 { return false }
             if k == 0 { if !direct(p.a, p.val) { return false } } else { reach(p.a, p.val) }
             em(i)
@@ -2218,7 +2219,7 @@ fn compared(s: *tree.Switch, to: **ins.Ins, e: *tree.Ex, n: u16, all: bool) {
                 let c = k.a.val
                 if (c != 0) == (zero != 0) {
                     left -= 1
-                    if all && left == 0 { branch(0x20, to[i]) } else if !pure(e) {
+                    if all && left == 0 { branch(0x20, to[i]) } else if !look.pure(e) {
                         if e.w == 1 { imm(ins.CMPB, c) } else { imm(ins.CMPD, c) }
                         branch(0x27, to[i])
                     } else { cond(tree.node(tree.EQ, 1, 0, e, simp.int(e.w, c)), true, to[i]) }

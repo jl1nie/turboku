@@ -8,6 +8,7 @@ unsafe
 use mem
 use say
 use tree
+use look
 use load
 use out
 use obj
@@ -1088,7 +1089,8 @@ fn set(p: *tree.Ex, x: *tree.Ex) {
         b2(0x1f, r + 1)
         return
     }
-    if p.w == 1 && e.op == tree.INT && e.val == 0 {
+    // `clr` reads before it writes, which a device would notice.
+    if p.w == 1 && e.op == tree.INT && e.val == 0 && (p.op != tree.LOAD || look.is_ours(p.a)) {
         at(p)
         one(15)
         return
@@ -1154,7 +1156,7 @@ fn stmt(s: *tree.St) {
         }
         tree.EXPR => {
             // Only what happens in it counts.
-            if calls(s.a) != 0 {
+            if !look.idle(s.a) {
                 if s.a.op == tree.CALL { call(s.a) } else {
                     ready(s.a)
                     val(s.a)

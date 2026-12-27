@@ -138,7 +138,10 @@ fn useless(i: *ins.Ins, p: *ins.Ins) -> bool {
         plain = true
         idle = writes && !wanted(v)
     }
-    if ins.defs(i) & now.r == 0 && (!writes || idle) { return true }
+    if ins.defs(i) & now.r == 0 && (!writes || idle) {
+        // Behind a pointer there may be a device.
+        return i.mode < ins.IX || i.mode > ins.EXTI || ins.is_lea(i.op)
+    }
     if idle && now.r & ins.C == 0 {
         // It only serves to set the flags.
         if i.op == ins.STB {

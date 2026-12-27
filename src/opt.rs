@@ -162,7 +162,7 @@ fn simp_bin(w: u8, op: Op, a: Ex, b: Ex) -> Ex {
             Op::Sub => return simp_bin(w, Op::Add, a, Ex::int(w, -c)),
             Op::Add | Op::Or | Op::Xor | Op::Shl | Op::ShrU | Op::ShrS if c == 0 => return a,
             Op::And if c == all => return a,
-            Op::And | Op::Mul if c == 0 && !a.has_call() && !a.has_io() => return Ex::int(w, 0),
+            Op::And | Op::Mul if c == 0 && a.idle() => return Ex::int(w, 0),
             Op::Mul | Op::DivU | Op::DivS if c == 1 => return a,
             Op::Mul if c & (c - 1) == 0 && c > 0 => return simp_bin(w, Op::Shl, a, Ex::int(1, c.trailing_zeros() as i32)),
             Op::DivU if c & (c - 1) == 0 && c > 0 => return simp_bin(w, Op::ShrU, a, Ex::int(1, c.trailing_zeros() as i32)),
@@ -247,7 +247,7 @@ fn simp_cmp(r: Rel, a: Ex, b: Ex) -> Ex {
                 if (0..256).contains(&sc) {
                     return simp_cmp(r.unsigned(), (**x).clone(), Ex::int(1, c));
                 }
-                if !x.has_call() && !x.has_io() {
+                if x.idle() {
                     // Any value from 0 to 255 answers the same.
                     return Ex::int(1, match r { Eq => 0, Ne => 1, LtU | LeU | LtS | LeS => (sc > 0) as i32, _ => (sc < 0) as i32 });
                 }
@@ -269,10 +269,10 @@ fn simp_cmp(r: Rel, a: Ex, b: Ex) -> Ex {
             LeU if c == 0 => (Eq, 0),
             LtU if c == 1 => (Eq, 0),
             GeU if c == 1 => (Ne, 0),
-            LtU if c == 0 && !a.has_call() && !a.has_io() => return Ex::int(1, 0),
-            GeU if c == 0 && !a.has_call() && !a.has_io() => return Ex::int(1, 1),
-            GtU if c == max && !a.has_call() && !a.has_io() => return Ex::int(1, 0),
-            LeU if c == max && !a.has_call() && !a.has_io() => return Ex::int(1, 1),
+            LtU if c == 0 && a.idle() => return Ex::int(1, 0),
+            GeU if c == 0 && a.idle() => return Ex::int(1, 1),
+            GtU if c == max && a.idle() => return Ex::int(1, 0),
+            LeU if c == max && a.idle() => return Ex::int(1, 1),
             GtS if sc == -1 => (GeS, 0),
             LeS if sc == -1 => (LtS, 0),
             GeS if sc == 1 => (GtS, 0),

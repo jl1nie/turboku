@@ -121,9 +121,10 @@ pub const THIS_IS_ONLY: u8 = 117
 pub const NEEDS_UNSAFE: u8 = 118
 pub const FROM_STANDS: u8 = 119
 pub const THIS_PART_ENDS: u8 = 120
-pub const EXPECTED: u8 = 121
-pub const FOUND: u8 = 122
-pub let texts: [123]*u8 = [
+pub const CALL_OR_LEND: u8 = 121
+pub const EXPECTED: u8 = 122
+pub const FOUND: u8 = 123
+pub let texts: [124]*u8 = [
     "the file of tokens is not complete",
     "expected a name",
     "expected end of statement",
@@ -245,6 +246,7 @@ pub let texts: [123]*u8 = [
     "this needs a file that begins with unsafe",
     "'from' stands behind a result that is a slice or has one in it",
     "this part ends behind the last one there is",
+    "is only lent here: call it, or lend it on with &",
     "expected ",
     ", found ",
 ]

@@ -1,0 +1,46 @@
+# 4.1 型を書かない整数は、使われたところで決まる
+= 144
+fn f(n: u8) -> u8 { return n }
+fn main() {
+    var x = 100
+    x += 300 - 256
+    print("{f(x)}")
+}
+! 4 type
+fn f(n: u8) { }
+fn g(n: u16) { }
+fn main() { let x = 1
+    f(x); g(x)
+}
+# 4.2 最後まで決まらない整数は i16、大きければ u16、u32、i32
+= -32768
+var x = 32767
+x += 1
+print("{x}")
+= 0
+var x = 65535
+x += 1
+print("{x}")
+= 65536
+var x = 65535
+x = 65536
+print("{x}")
+= -40000
+let x = -40000
+print("{x}")
+# 4.3 リテラルは型に入らなければエラー
+! 1 number
+let x: u8 = 256
+! 1 number
+let x: i8 = 128
+= -128 255
+let a: i8 = -128
+let b: u8 = 255
+print("{a} {b}")
+! 2 number
+var a: u8 = 1
+a += 300
+# 4.4 引数と戻り値の型は書く
+! 1 syntax
+fn f(n) { }
+fn main() { }

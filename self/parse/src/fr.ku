@@ -111,7 +111,8 @@ pub struct Var {
     flags: u8
     how: u8                     // in how many closures it is
     id: u16
-    lo: u16                     // while VRANGE; 1: given by its address, 2: made without a value
+    lo: u16                     // while VRANGE; 1: given by its address, 2: made without a value,
+                                // 3: a pointer that stays the number `hi`
     hi: u16
 }
 pub fn variable(n: u16, ty: u8, flags: u8) -> *Var {
@@ -298,7 +299,33 @@ fn address(n: *Node) -> *Node {
     }
     return one(ADDR, sy.ptr(n.ty), n)
 }
-fn deref(p: *Node) -> *Node {
+// Where a pointer leads that never changes, if a number in the source says so: there may be a
+// device, and the next stages have to see that.
+fn leads_to(e: *Node) -> *Node {
+    if e.op == LOCAL {
+        let v = e.a as *Var
+        if v.lo == 3 { return constant(v.hi, v.ty) }
+    }
+    if e.op != GLOB { return e }
+    let s = e.a as *sy.Sym
+    if s.flags & (sy.MUT | sy.INIT) != sy.INIT || sy.k(s.ty) != sy.PTR { return e }
+    let was = lex.here()
+    var r = e
+    first_value(s)
+    if lex.tok == token.NUM || lex.tok == token.TYPED { r = exact(s.ty) }
+    lex.return_to(&was)
+    return r
+}
+// Goes to the first value of a variable.
+pub fn first_value(s: *sy.Sym) {
+    open(s)
+    // The last of a type may be `>=`.
+    while lex.tok != '=' && lex.tok != token.GE { lex.next() }
+    lex.next()
+}
+fn deref(e: *Node) -> *Node {
+    let p = leads_to(e)
+    if p.op == ADD || p.op == ELEM { p.a = leads_to(p.a) }
     let t = sy.ta[sy.res(p.ty)]
     if p.op == ADDR { return part(p.a, 0, t) }
     if p.op == ADD && (p as *Two).b.op == CONST {
@@ -884,6 +911,7 @@ pub fn ty() -> u8 {
     if lex.eat('.') { found = Some(sy.there(sy.file_of(n))) }
     let Some(s) = found else { lex.wrong(n, why.IS_NOT_A) }
     if s.what & sy.KIND != sy.TYPE { lex.wrong(n, why.IS_NOT_A) }
+    if open_ && s.flags & sy.PUB == 0 && s.what & sy.FILE == lex.file { lex.wrong(n, why.IS_NOT_PUB) }
     if s.val == 0 { return s.ty }
     lex.want('<')
     let a = ty()
@@ -1047,9 +1075,17 @@ pub var lists = say.NOWHERE as *u8
 // The constant just looked at.
 var said: u16
 var said_high: u16
+var open_: bool                 // others see the types that are read now
 pub fn head(s: *sy.Sym) {
     if s.flags & sy.READY != 0 { return }
-    s.flags |= sy.READY
+    let was = open_
+    open_ = s.flags & sy.PUB != 0 && (s.what & sy.KIND == sy.FN || s.what & sy.KIND == sy.GLOBAL)
+    types_of(s)
+    open_ = was
+}
+fn types_of(s: *sy.Sym) {
+    // A function is ready at the end: behind a mistake in here nobody may use it.
+    if s.what & sy.KIND != sy.FN { s.flags |= sy.READY }
     open(s)
     match s.what & sy.KIND {
         sy.FN => {
@@ -1072,6 +1108,7 @@ pub fn head(s: *sy.Sym) {
                 mem.keep(1).* = u8(lex.num)
             }
             s.list = shared(list) as u16 as Option<*sy.Field>
+            s.flags |= sy.READY
             return
         }
         sy.GLOBAL => {
@@ -1237,6 +1274,7 @@ fn argument(ty: u8, how: u8) -> *Node {
     if sy.kind[t] == sy.CLO {
         if is_closure() { return closure(sy.ta[t], true) }
         lex.want('&')
+        lending = true
         let e = unary()
         if sy.k(e.ty) == sy.CLO {
             expect(e, t)
@@ -1470,9 +1508,13 @@ fn replaced(a: *Node, l: &mut List) -> *Node {
     add(&l, s)
     return r
 }
+var lending: bool               // what comes is lent on
 fn name(n: u16) -> *Node {
+    let may = lending || lex.tok == '('
+    lending = false
     if let Some(v) = look(n) {
         let r = reach(v)
+        if !may && sy.k(v.ty) == sy.CLO { lex.wrong(n, why.CALL_OR_LEND) }
         if v.flags & VLENT != 0 { return one(DEREF, sy.ta[v.ty], r) }
         return r
     }
@@ -1991,14 +2033,20 @@ fn binding(l: &mut List) {
                 return
             }
             firm(e)
-            value = Some(e)
+            value = Some(leads_to(e))
             t = e.ty
             if t == sy.VOID { lex.bad(why.THIS_GIVES_NOTHING) }
         }
     }
     if named != 0 && value == None && sy.points(t) { lex.wrong(named, why.HOLDS_POINTERS) }
     let v = local(declare(named, t, flags))
-    if let Some(e) = value { add(&l, init(v, e)) } else {
+    if let Some(e) = value {
+        add(&l, init(v, e))
+        if e.op == CONST && flags & VMUT == 0 && sy.k(t) == sy.PTR {
+            (v as *Var).lo = 3
+            (v as *Var).hi = e.val
+        }
+    } else {
         if sy.has(t, sy.ARRAY) && !sy.has_owner(t) { nothing(&l, v) } else {
             // It may not be used before it has one.
             (v as *Var).lo = 2
@@ -3021,6 +3069,7 @@ fn cases(m: &mut Left, e: *Node, keys: &mut Items, binds: &mut List, p: &mut Par
     }
 }
 fn match_(l: &mut List) {
+    let line = lex.line
     lex.next()
     var e = expr()
     let seen = vars
@@ -3065,7 +3114,10 @@ fn match_(l: &mut List) {
         }
         lex.eat(',')
     }
-    if !m.full && m.many != 0 { lex.bad(why.MATCH_DOES_NOT) }
+    if !m.full && m.many != 0 {
+        lex.line = line
+        lex.bad(why.MATCH_DOES_NOT)
+    }
     if other != None { to.* = other } else {
         // The last one is what remains.
         if let Some(a) = last { a.keys = None }

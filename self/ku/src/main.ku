@@ -1,7 +1,10 @@
 // The compiler as one command: puts together what the stages get, and starts the first one.
 //
 //     ku [-O0 | -O1 | -O2] [-R] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]
+//     ku -c [-L FOLDER] [FILE.ku | PROJECT]
 //     ku -p [PROJECT]
+//
+// -c makes nothing. It looks for mistakes in all functions, also in those that nobody calls.
 //
 // PROJECT is a folder with a ku.toml, and the one at hand when nothing is given. What comes
 // out is build/NAME there. -p only tells which file that is, and the folders with sources.
@@ -29,7 +32,7 @@ fn three(stage: *u8, a: *u8, b: *u8) {
     add(b)
 }
 fn help() -> ! {
-    con.write("ku [-O0 | -O1 | -O2] [-R] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]\nku -p [PROJECT]\n")
+    con.write("ku [-O0 | -O1 | -O2] [-R] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]\nku -c [-L FOLDER] [FILE.ku | PROJECT]\nku -p [PROJECT]\n")
     os.exit(1)
 }
 fn tell(s: *u8) {
@@ -50,6 +53,7 @@ var to: Option<*u8>
 var file: *u8 = "."
 var only: bool
 var free: bool
+var check: bool
 fn options(args: []*u8) {
     var i: u16 = 1
     while i < args.len {
@@ -68,6 +72,7 @@ fn options(args: []*u8) {
                 }
                 'p' => only = true
                 'R' => free = true
+                'c' => check = true
                 _ => help()
             }
         } else { file = args[i - 1] }
@@ -83,10 +88,15 @@ fn stages(out: *u8, name: *u8, inside: *u8, lib: *u8) {
     for j in 0..project.count { add(paths.join(project.folder(j), inside)) }
     add(lib)
     three("*ku-parse", "*.j", "*.k")
+    if check { add("-c") }
     three("*ku-borrow", "*.k", "*.j")
     add("*.k1")
     three("*ku-lower", "*.k", "*.k1")
     if free { add("-R") }
+    if check {
+        three("*ku-link", "*", "-")
+        return
+    }
     var tree = "*.k1"
     if level != 0 {
         three("*ku-opt", tree, "*.k2")

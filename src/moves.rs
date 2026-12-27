@@ -398,7 +398,9 @@ impl Prepare<'_, '_> {
         for (n, e) in p.into_iter().enumerate() {
             self.ex(e, r[n + 1..].contains(&true) || made && later)?
         }
-        if later && self.is_own(&e.ty) && matches!(e.k, TEK::Call(..) | TEK::CallP(..) | TEK::Replace(..)) {
+        // One that is made on the spot is there from now on too.
+        let new = matches!(e.k, TEK::Make(..)) && matches!(self.f.res(&e.ty), Ty::Struct(i, _) if self.f.cx.structs[i].own);
+        if later && (new || self.is_own(&e.ty) && matches!(e.k, TEK::Call(..) | TEK::CallP(..) | TEK::Replace(..))) {
             let (ty, line) = (e.ty.clone(), e.line);
             let v = self.name(&ty, line);
             self.temps.push(v);

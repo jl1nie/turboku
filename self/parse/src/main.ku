@@ -1,6 +1,8 @@
 // The second stage of ku for FUZIX: from tokens to the file between the stages.
 //
-//     ku-parse IN OUT
+//     ku-parse IN OUT [-c]
+//
+// With -c what nobody uses is looked at too.
 unsafe
 use con
 use mem
@@ -19,9 +21,10 @@ use oops
 // The one at hand; not in main, as a mistake leads back there.
 var at = say.NOWHERE as *sy.Sym
 var all: u16                    // where the memory for one function starts
+var whole: u8                   // on the way through what may be unused: turns that are left
 fn main(args: []mut *u8) -> u8 {
     if args.len < 3 {
-        con.write("ku-parse IN OUT\n")
+        con.write("ku-parse IN OUT [-c]\n")
         return 1
     }
     mem.start(1376)
@@ -49,15 +52,27 @@ fn main(args: []mut *u8) -> u8 {
     fr.use_(main)
     at = main
     // Behind a mistake it goes on from here.
+    // The first function in the file has to be main, so the first turn begins behind it.
+    if args.len > 3 && args[3][1] == 'c' { whole = 2 }
+    let next_ = 3 + u16(whole != 0)
     all = mem.high
     oops.caught = true
     catch.keep(&catch.place)
     fr.again()
     put.again()
-    while fr.todo != 0 {
+    while fr.todo != 0 || whole != 0 {
         let s = at
+        let first = whole != 0
         at = sy.after(s)
-        if at == last { at = sy.first }
+        if at == last {
+            at = sy.first
+            if whole != 0 { whole -= 1 }
+        }
+        if first && s.what & sy.KIND != sy.TYPE {
+            mem.high = all
+            fr.now(s)
+            if s.what & sy.KIND != sy.CONST { fr.use_(s) }
+        }
         if s.flags & (sy.USED | sy.DONE) != sy.USED { continue }
         s.flags |= sy.DONE
         fr.todo -= 1
@@ -69,7 +84,7 @@ fn main(args: []mut *u8) -> u8 {
     }
     if oops.count != 0 { oops.finish() }
     file.end()
-    if next.at(args, 3) { next.go(args, 3) }
+    if next.at(args, next_) { next.go(args, next_) }
     con.putn(mem.least)
     con.write(" bytes of the second stage were free\n")
     return 0

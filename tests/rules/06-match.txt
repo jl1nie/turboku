@@ -1,0 +1,81 @@
+# 6.1 match は書き漏れを許さない
+! 4 missing
+enum C { A, B, D }
+fn main() {
+    let c = C.A
+    match c {
+        A => {}
+        B => {}
+    }
+}
+! 2 missing
+let n: u8 = 1
+match n { 1 => {} }
+= other
+let n: u8 = 7
+match n {
+    1 | 2 => print("low")
+    _ => print("other")
+}
+# 6.2 パターンで中身に名前をつける
+= 42 0 7
+enum S { Dot, Line(u16), Rect(u8, u8) }
+fn f(s: S) -> u16 {
+    match s {
+        Dot => return 0
+        Line(n) => return n
+        Rect(a, b) => return u16(a) * u16(b)
+    }
+}
+fn main() { print("{f(S.Rect(6, 7))} {f(S.Dot)} {f(S.Line(7))}") }
+# 6.3 match の中で名前をつけた値は写し
+= 5 1
+enum S { N(u8) }
+fn main() {
+    let s = S.N(1)
+    match s { N(n) => {
+        n += 4
+        print("{n}")
+    } }
+    match s { N(n) => print(" {n}") }
+}
+# 6.4 条件の中の let は && でつなげる
+= 34
+fn f(n: u8) -> Option<u8> {
+    if n > 2 { return Some(n) }
+    return None
+}
+fn main() {
+    for i in 0..6 { if let Some(x) = f(i) && x < 5 { print("{x}") } }
+}
+# 6.5 let else は、合わなければそこを出る
+= none 8
+fn f(o: Option<u8>) -> u8 {
+    let Some(x) = o else { return 0 }
+    return x
+}
+fn main() {
+    if f(None) == 0 { print("none ") }
+    print("{f(Some(8))}")
+}
+! 2 never
+let o: Option<u8> = None
+let Some(x) = o else { }
+# 6.6 while let
+= 321
+fn next(n: &mut u8) -> Option<u8> {
+    if n == 0 { return None }
+    n -= 1
+    return Some(n + 1)
+}
+fn main() {
+    var n: u8 = 3
+    while let Some(x) = next(&n) { print("{x}") }
+}
+# 6.7 enum の型引数は使われ方で決まる
+= 300 5
+struct Pair<A, B> { a: A, b: B }
+fn main() {
+    let p: Pair<u16, u8> = Pair(300, 5)
+    print("{p.a} {p.b}")
+}

@@ -1,0 +1,52 @@
+# 23.1 ? は中身を取り出すか、すぐに戻る
+= 6 none
+fn half(n: u8) -> Option<u8> {
+    if n % 2 == 1 { return None }
+    return Some(n / 2)
+}
+fn f(n: u8) -> Option<u8> { return Some(half(half(n)?)? + 1) }
+fn main() {
+    if let Some(x) = f(20) { print("{x}") }
+    if let Some(x) = f(6) { } else { print(" none") }
+}
+! 2 type
+fn no() -> Option<u8> { return None }
+fn f() -> u8 { return no()? }
+fn main() { }
+# 23.2 Error は文章と番号を持つ
+= bad 7 bad 0
+fn f(n: u8) -> Result<u8, Error> { return Err(Error("bad", 7)) }
+fn g(o: Option<u8>) -> Result<u8, Error> { return Ok(o? "bad") }
+fn main() {
+    match f(1) { Err(e) => print("{e.text} {e.code}"), Ok(_) => {} }
+    match g(None) { Err(e) => print(" {e.text} {e.code}"), Ok(_) => {} }
+}
+! 2 type
+fn no() -> Option<u8> { return None }
+fn f() -> Result<u8, Error> { return Ok(no()?) }
+fn main() { }
+# 23.3 番号は、後の失敗で変わらない
+= 1 2
+fn f(n: u16) -> Result<u8, u16> { return Err(n) }
+fn g(n: u16) -> Result<u8, Error> { return Ok(f(n)? "no") }
+fn main() {
+    let a = g(1)
+    let b = g(2)
+    if let Err(e) = a { print("{e.code}") }
+    if let Err(e) = b { print(" {e.code}") }
+}
+# 23.4 main が Err を返すと、文章と番号を出して 1 で終わる
+= no such thing (5)\n [1]
+fn main() -> Result<u8, Error> { return Err(Error("no such thing", 5)) }
+= [3]
+fn main() -> Result<u8, Error> { return Ok(3) }
+# 24.1 値を埋めた文章の書き方
+= |   42|00042|2A|002A|*|ab   |
+let n: u8 = 42
+let s: []u8 = "ab"
+print("|{n:5}|{n:05}|{n:x}|{n:04x}|{n:c}|{s:5}|")
+# 24.2 format は入りきらない分を切り捨てる
+= abc 3
+var b: [4]u8
+let s = format(&b, "abcdef")
+print("{s} {s.len}")

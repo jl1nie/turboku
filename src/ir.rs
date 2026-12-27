@@ -140,6 +140,24 @@ impl Ex {
     pub fn has_io(&self) -> bool {
         self.any(&mut |e| matches!(&e.k, K::Load(a) if a.is_io()))
     }
+    /// Nothing is missing when it is not worked out: no call, and nothing is read but from
+    /// variables. Behind any other pointer there may be a device.
+    pub fn idle(&self) -> bool {
+        !self.any(&mut |e| match &e.k {
+            K::Call(..) => true,
+            K::Load(a) => !a.is_ours(),
+            _ => false,
+        })
+    }
+    /// The address of a variable of the program, or something in it.
+    pub fn is_ours(&self) -> bool {
+        match &self.k {
+            K::Addr(..) => true,
+            K::Bin(Op::Add | Op::Sub, a, b) => a.is_ours() || b.is_ours(),
+            K::Elem { base, .. } => base.is_ours(),
+            _ => false,
+        }
+    }
     /// An address made from a number in the source.
     pub fn is_io(&self) -> bool {
         match &self.k {

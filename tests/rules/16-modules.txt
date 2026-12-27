@@ -1,0 +1,80 @@
+# 16.1 ほかのファイルのものは、ファイル名をつけて使う
+= 12
+use a
+fn main() { print("{a.f() + a.N}") }
+@ a
+pub const N = 2
+pub fn f() -> i16 { return 10 }
+! 2 name
+use a
+fn main() { f() }
+@ a
+pub fn f() { }
+# 16.2 外から見えるのは pub だけ
+! 2 private
+use a
+fn main() { a.f() }
+@ a
+fn f() { }
+! 2 private
+use a
+fn main() { print("{a.n}") }
+@ a
+var n: u8
+! a:2 private
+use a
+fn main() { a.f() }
+@ a
+struct P { n: u8 }
+pub fn f() -> P { return P(1) }
+# 16.3 own struct の中は、定義したファイルだけが触れる
+! 2 private
+use a
+fn main() { let x = a.F(1) }
+@ a
+pub own struct F { n: u8 } drop end
+pub fn end(f: F) { let F(n) = f }
+! 3 private
+use a
+fn main() { let x = a.make()
+    print("{x.n}") }
+@ a
+pub own struct F { n: u8 } drop end
+pub fn end(f: F) { let F(n) = f }
+pub fn make() -> F { return F(1) }
+= -1 .
+use a
+fn f() { let x = a.make() }
+fn main() { f()
+    print(".") }
+@ a
+pub own struct F { n: u8 } drop end
+pub fn end(f: F) { let F(n) = f
+    print("-{n} ") }
+pub fn make() -> F { return F(1) }
+# 16.4 互いに use しあえない
+! b:1 circle
+use a
+fn main() { a.f() }
+@ a
+use b
+pub fn f() { b.g() }
+@ b
+use a
+pub fn g() { }
+# 16.5 match では、よそのファイルの変種も名前だけで書ける
+= closed
+use a
+fn main() { match a.f() {
+    Full => print("full")
+    Closed => print("closed") } }
+@ a
+pub enum E { Full, Closed }
+pub fn f() -> E { return E.Closed }
+# 16.6 ファイル名と同じ名前の変数は、その中でファイルを隠す
+= 6
+use a
+fn main() { let a = 5
+    print("{a + 1}") }
+@ a
+pub fn f() { }

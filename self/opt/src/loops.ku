@@ -65,7 +65,7 @@ fn near(l: *Option<*tree.St>) {
 }
 fn passes(a: *tree.St, b: *tree.St, c: *tree.St) -> bool {
     let y = b.a as *tree.Var
-    if b.op != tree.SET || c.op != tree.IF || y.flags & tree.TAKEN != 0 || !look.idle(b.b) || !look.idle(c.a) { return false }
+    if b.op != tree.SET || c.op != tree.IF || y.flags & tree.TAKEN != 0 || !look.pure(b.b) || !look.pure(c.a) { return false }
     let x = a.a as *tree.Var
     return opt.uses(c.a, x) != 0 && opt.uses(b.b, x) == 0 && opt.uses(c.a, y) == 0 && lists.of(c).all(|l| free(l.*, b, y))
 }
@@ -74,7 +74,7 @@ fn free(l: Option<*tree.St>, b: *tree.St, y: *tree.Var) -> bool {
     var rest = l
     while let Some(s) = rest {
         let v = s.a as *tree.Var
-        if s.op != tree.SET || v == y || v.flags & tree.TAKEN != 0 || !look.idle(s.b) || opt.uses(s.b, y) != 0 || opt.uses(b.b, v) != 0 { return false }
+        if s.op != tree.SET || v == y || v.flags & tree.TAKEN != 0 || !look.pure(s.b) || opt.uses(s.b, y) != 0 || opt.uses(b.b, v) != 0 { return false }
         rest = s.next
     }
     return true

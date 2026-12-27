@@ -1,0 +1,47 @@
+# 27.1 範囲の外の添字は、どのレベルでも止まる
+= index out of range at $ [255]
+fn f(s: []u8, n: u16) -> u8 { return s[n] }
+let a: [3]u8 = [1, 2, 3]
+fn main() { print("{f(&a, 3)}") }
+= index out of range at $ [255]
+fn f(s: []u8, n: i8) -> u8 { return s[n] }
+let a: [3]u8 = [1, 2, 3]
+fn main() { print("{f(&a, -1)}") }
+= 1index out of range at $ [255]
+fn main() { var l: [..4]u8 = []
+    l.push(1)
+    print("{l[0]}")
+    print("{l[1]}") }
+= index out of range at $ [255]
+fn f(s: []u8) -> u8 { return s[0] }
+let a: [3]u8 = [1, 2, 3]
+fn main() { print("{f(a[1..1])}") }
+# 27.2 切り出しの両端も調べる
+= index out of range at $ [255]
+fn f(s: []u8, a: u16, b: u16) -> u16 { return s[a..b].len }
+let a: [3]u8 = [1, 2, 3]
+fn main() { print("{f(&a, 2, 1)}") }
+= index out of range at $ [255]
+fn f(s: []u8, a: u16, b: u16) -> u16 { return s[a..b].len }
+let a: [3]u8 = [1, 2, 3]
+fn main() { print("{f(&a, 2, 4)}") }
+= 0 1
+fn f(s: []u8, a: u16, b: u16) -> u16 { return s[a..b].len }
+let a: [3]u8 = [1, 2, 3]
+fn main() { print("{f(&a, 3, 3)} {f(&a, 2, 3)}") }
+# 27.3 外れると分かるものは、訳すときのエラー
+! 2 range
+var a: [3]u8 = [1, 2, 3]
+fn main() { print("{a[3]}") }
+! 2 range
+var a: [3]u8 = [1, 2, 3]
+fn main() { print("{a[..4].len}") }
+! 2 range
+var a: [3]u8 = [1, 2, 3]
+fn main() { print("{a[2..1].len}") }
+# 27.4 使われた値が捨てられても、検査は消えない
+= index out of range at $ [255]
+fn f(s: []u8, n: u16) { let x = s[n] }
+let a: [3]u8 = [1, 2, 3]
+fn main() { f(&a, 5)
+    print("on") }
