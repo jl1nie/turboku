@@ -241,7 +241,10 @@ fn tokens(uses: u32) {
             }
             _ => {
                 if t == token.PRINT { needs("con", 3) }
-                if t == token.PRINT || t == token.FORMAT { needs("fmt", 3) }
+                if t == token.PRINT || t == token.FORMAT {
+                    needs("fmt", 3)
+                    needs("str", 3)
+                }
                 b(t)
             }
         }
@@ -331,7 +334,7 @@ var said: [12]Said
 fn same(a: *u8, b: *u8, n: u16) -> bool { return (0..n).all(|i| a[i] == b[i]) }
 fn show(path: *u8) {
     mem.start(1792)
-    let Ok(f) = os.open(str.from(path)) else { return }
+    let Ok(f) = os.open(str.from(path), os.READ) else { return }
     let t = mem.take(4000)
     var n: u16 = 0
     while let Ok(k) = os.read(&f, t[n..4000]) {
@@ -339,7 +342,7 @@ fn show(path: *u8) {
         n += k
     }
     os.close(f)
-    os.remove(str.from(path))
+    os.unlink(str.from(path))
     var k: u16 = 0
     var i: u16 = 0
     while i < n && k < said.len {
@@ -381,11 +384,11 @@ fn show(path: *u8) {
             while j != end {
                 if t[j] == 1 {
                     j += 1
-                    con.puts(why.texts[t[j] - 1])
+                    con.write(str.from(why.texts[t[j] - 1]))
                 } else if t[j] == 2 {
                     // What had to come.
                     j += 1
-                    if t[j] > 126 { con.puts("something else") } else { print("'{t[j]:c}'") }
+                    if t[j] > 126 { con.write("something else") } else { print("'{t[j]:c}'") }
                 } else if t[j] >= 128 {
                     j += types.show(t[j..end])
                     continue
@@ -403,7 +406,7 @@ fn main(args: []mut *u8) -> u8 {
         return 1
     }
     if args.len < 4 {
-        con.puts("ku-lex OUT MAIN FOLDER...\n")
+        con.write("ku-lex OUT MAIN FOLDER...\n")
         return 1
     }
     mem.start(1792)
@@ -479,6 +482,6 @@ fn main(args: []mut *u8) -> u8 {
     save.close_with(u32(h) << 16 | u32(l))
     if next.at(args, k) { next.go(args, k) }
     con.putn(mem.least)
-    con.puts(" bytes of the first stage were free\n")
+    con.write(" bytes of the first stage were free\n")
     return 0
 }

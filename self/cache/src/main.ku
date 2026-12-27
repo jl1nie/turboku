@@ -27,33 +27,34 @@ use save
 use files
 use names
 use walk
+use str
 
 const FORM: u8 = 1
 const HEAD: u16 = 13
 var head: [HEAD]u8
 var sum: [2]u16
 var path: [84]u8
+// Puts a name there; gives how long it is.
+fn kept(s: *u8) -> u16 {
+    let t = str.from(s)
+    let n = min(t.len, 82)
+    for i in 0..n { path[i] = t[i] }
+    path[n] = 0
+    return n
+}
 // The same as OUT.k2 with another end.
-fn named(out: *u8, end: *u8) -> *u8 {
-    var k: u8 = 0
-    while out[k] != 0 && k < 81 {
-        path[k] = out[k]
-        k += 1
-    }
+fn named(out: *u8, end: []u8) -> *u8 {
+    let k = kept(out)
     if k < 3 { say.bad("ku-cache OUT.k2 -r or -w") }
     path[k - 2] = end[0]
-    path[k - 1] = end[1]
+    path[k - 1] = 0
+    if end.len > 1 { path[k - 1] = end[1] }
     path[k] = 0
     return &path[0]
 }
 // Another ku-gen2 may translate in another way.
 fn sum_up(me: *u8) -> bool {
-    var k: u8 = 0
-    while me[k] != 0 && k < 83 {
-        path[k] = me[k]
-        k += 1
-    }
-    path[k] = 0
+    kept(me)
     next.beside(&path[0], "ku-gen2")
     if !files.open(&files.a, &path[0]) { return false }
     var x: u16 = 0
@@ -161,7 +162,7 @@ fn choose(out: *u8) -> bool {
                 old += 1
                 save.byte('O')
                 save.num(n)
-                save.text(s.name, s.len)
+                save.text(s.name)
                 save.byte(walk.ret)
                 code()
                 continue
@@ -170,15 +171,15 @@ fn choose(out: *u8) -> bool {
         }
         save.byte('F')
         save.num(n)
-        save.text(s.name, s.len)
+        save.text(s.name)
         for i in 0..s.size { save.byte(files.byte(&files.a)) }
     }
     save.close()
     if files.b.short { say.bad("OUT.o is damaged: remove it") }
     con.putn(old)
-    con.puts(" of ")
+    con.write(" of ")
     con.putn(all)
-    con.puts(" functions are as before\n")
+    con.write(" functions are as before\n")
     return true
 }
 // From OUT.o, with the numbers that the symbols have now.
@@ -204,8 +205,7 @@ fn code() {
 
 // ---- behind ku-gen2 ----
 // What ku-gen2 says about the symbols: where they begin and end, and the names of routines.
-struct Routine { name: Option<*u8>, len: u16 }
-var routines: [32]Routine
+var routines: [32][]u8
 fn places(count: u16) -> bool {
     var last: Option<*names.Sy> = None
     var r: u8 = 0
@@ -229,7 +229,7 @@ fn places(count: u16) -> bool {
             'X' => for i in 0..y { files.byte(&files.b) }
             'N' => {
                 if r == 32 || !names.room(x) { return false }
-                routines[r] = Routine(Some(names.text(&files.b, x)), x)
+                routines[r] = names.text(&files.b, x)
                 r += 1
             }
             _ => {}
@@ -256,9 +256,8 @@ fn encode(end: u16, count: u16) {
                 files.put_num(what)
                 files.put_word(add)
             } else {
-                let r = &routines[what - count]
                 files.put(254)
-                if let Some(p) = r.name { files.put_text(p, r.len) }
+                files.put_text(routines[what - count])
             }
             next_ref()
             continue
@@ -325,7 +324,7 @@ fn write(out: *u8) -> bool {
         if s.kind != 0 {
             files.put_num(i)
             files.put(s.kind)
-            files.put_text(s.name, s.len)
+            files.put_text(s.name)
             if s.kind == 'F' {
                 files.put_word(s.old[0])
                 files.put_word(s.old[1])
@@ -340,13 +339,13 @@ fn write(out: *u8) -> bool {
 }
 fn main(args: []mut *u8) -> u8 {
     if args.len < 3 {
-        con.puts("ku-cache OUT.k2 -r or -w\n")
+        con.write("ku-cache OUT.k2 -r or -w\n")
         return 1
     }
     mem.start(3840)
     let good = sum_up(args[0])
     let out = args[1]
-    if args[2][1] == 'w' {
+    if str.eq(str.from(args[2]), "-w") {
         if !good || !write(out) { files.remove(named(out, "o")) }
         files.remove(named(out, "k3"))
     } else if good && choose(out) && next.at(args, 3) && args.len > 5 {
@@ -357,6 +356,6 @@ fn main(args: []mut *u8) -> u8 {
     files.close(&files.b)
     if next.at(args, 3) { next.go(args, 3) }
     con.putn(mem.least)
-    con.puts(" bytes of the stage that keeps were free\n")
+    con.write(" bytes of the stage that keeps were free\n")
     return 0
 }

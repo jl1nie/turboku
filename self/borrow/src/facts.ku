@@ -68,7 +68,7 @@ pub fn again() {
 }
 
 // ---- looks at globals while something is called ----
-pub struct Look { next: Option<*Look>, kind: bool, of: u16, what: u16, name: u16, line: u16, file: *u8, size: u16 }
+pub struct Look { next: Option<*Look>, kind: bool, of: u16, what: u16, name: u16, line: u16, file: []u8 }
 pub var looks: Option<*Look>
 fn find(id: u16) -> Option<*Fact> {
     if places[id] == 0 { return None }

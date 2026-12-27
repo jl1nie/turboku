@@ -489,6 +489,14 @@ impl World {
                 Disk::Memory(d) => d.contains_key(&flat(&n)).then_some(0).ok_or(ENOENT),
                 Disk::Folder(d) => Self::real(&self.lib, d, &self.here, &n).and_then(|p| p.metadata().map(|_| 0).map_err(|e| kind(&e))),
             }),
+            // What it is, how many bytes it has, and nothing else.
+            15 => m.text(a).and_then(|t| self.what(&t)).and_then(|(mode, size)| {
+                m.span(v[0], 34)?;
+                for i in 0..17 {
+                    m.put(v[0] + i * 2, match i { 2 => mode, 3 => 1, 7 => (size >> 16) as u16, 8 => size as u16, _ => 0 })
+                }
+                Ok(0)
+            }),
             17 | 36 => match p.open.get(a as usize).cloned().flatten() {
                 None => Err(EBADF),
                 Some(h) => {
@@ -529,6 +537,25 @@ impl World {
             }
             _ => return Err(format!("call {n} of FUZIX is not imitated here; the program may still be right")),
         }))
+    }
+    /// The mode and the size of a file or a folder.
+    fn what(&self, name: &str) -> Result<(u16, u32), u16> {
+        let (folder, size) = match &self.disk {
+            Disk::Memory(d) => {
+                let n = flat(name);
+                let within = if n.is_empty() { n.clone() } else { format!("{n}/") };
+                match d.get(&n) {
+                    Some(f) => (false, f.len()),
+                    None if n.is_empty() || d.keys().any(|k| k.starts_with(&within)) => (true, 0),
+                    None => return Err(ENOENT),
+                }
+            }
+            Disk::Folder(d) => {
+                let i = Self::real(&self.lib, d, &self.here, name).and_then(|p| p.metadata().map_err(|e| kind(&e)))?;
+                (i.is_dir(), i.len() as usize)
+            }
+        };
+        Ok((if folder { 0x41ed } else { 0x81ed }, size as u32))
     }
     /// A path inside the folder, or none. Names start at `here` in it.
     fn real(lib: &Option<PathBuf>, root: &Path, here: &str, name: &str) -> Result<PathBuf, u16> {

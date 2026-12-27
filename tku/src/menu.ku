@@ -1,5 +1,6 @@
 // The menus at the top, and the line at the bottom.
 use term
+use frame
 use view
 
 pub enum Do { Nothing, New, Open, Save, SaveAs, Back, Quit, Mark, MarkEnd, Copy, Move, Delete, Indent, Hide, Read, Write, Undo, Find, Again, Replace, Line, Run, Args, Screen, Compile, Next, Before, Fast, Middle, Best, Primary, Keep, Zoom, Keys, About }
@@ -26,28 +27,28 @@ fn column(m: u8) -> u8 {
 pub fn bar(open: u8) {
     term.go(1, 1)
     term.reverse(true)
-    term.put(' ')
+    term.putc(' ')
     for i in 0..COUNT {
-        term.put(' ')
+        term.putc(' ')
         term.reverse(i != open)
-        term.put(' ')
-        term.text(menus[i].name)
-        term.put(' ')
+        term.putc(' ')
+        term.write(menus[i].name)
+        term.putc(' ')
         term.reverse(true)
     }
     let c = column(COUNT) - 1
     term.times(' ', term.COLS - c - 10)
-    term.text(" TurboKu  ")
-    term.put(' ')
+    term.write(" TurboKu  ")
+    term.putc(' ')
     term.reverse(false)
 }
 fn hint(key: []u8, name: []u8) {
     term.reverse(true)
-    term.text(key)
+    term.write(key)
     term.reverse(false)
-    term.put(' ')
-    term.text(name)
-    term.text("  ")
+    term.putc(' ')
+    term.write(name)
+    term.write("  ")
 }
 pub fn hints() {
     term.go(term.ROWS, 1)
@@ -66,11 +67,11 @@ fn item(m: &Menu, c: u8, i: u8, here: bool) {
     term.go(3 + i - m.from, c)
     term.reverse(here)
     let mark = t.does as u8 == Do.Fast as u8 + level
-    if mark { term.put('*') } else { term.put(' ') }
-    term.text(t.name)
+    if mark { term.putc('*') } else { term.putc(' ') }
+    term.write(t.name)
     term.times(' ', WIDE - 4 - u8(t.name.len) - u8(t.key.len))
-    term.text(t.key)
-    term.put(' ')
+    term.write(t.key)
+    term.putc(' ')
     term.reverse(false)
 }
 // What is chosen, starting with one of the menus. The text is there again afterwards.
@@ -86,7 +87,7 @@ fn open(first: u8) -> Do {
         let t = &menus[m]
         let c = min(column(m) - 1, term.COLS - WIDE)
         let n = t.to - t.from
-        term.frame(2, c, n + 2, WIDE, "")
+        frame.frame(2, c, n + 2, WIDE, "")
         for i in t.from..t.to { item(&t.*, c + 1, i, false) }
         var at: u8 = 0
         loop {
@@ -104,7 +105,7 @@ fn open(first: u8) -> Do {
                     return items[t.from + at].does
                 }
                 term.UP => if at == 0 { at = n - 1 } else { at -= 1 }
-                term.DOWN_ => {
+                term.DOWN => {
                     at += 1
                     if at == n { at = 0 }
                 }

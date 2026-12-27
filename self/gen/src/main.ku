@@ -1,5 +1,4 @@
 // From the file between the stages to code whose addresses are open:  ku-gen IN OUT
-unsafe
 use con
 use os
 use mem
@@ -24,7 +23,7 @@ fn data(sym: u16) {
 }
 fn main(args: []mut *u8) -> u8 {
     if args.len < 3 {
-        con.puts("ku-gen IN OUT\n")
+        con.write("ku-gen IN OUT\n")
         return 1
     }
     mem.start(3840)
@@ -43,13 +42,12 @@ fn main(args: []mut *u8) -> u8 {
         if k == 'S' {
             mem.low = l
             mem.code = mem.keep(0)
-            for i in 0..load.size { out.byte(name[i]) }
+            for c in name { out.byte(c) }
             out.byte(0)
             out.finish(sym)
             continue
         }
-        say.where = Some(name)
-        say.wlen = u8(load.size)
+        say.where = name
         match k {
             'G' => obj.space(sym, load.word())
             'D' => {
@@ -57,19 +55,19 @@ fn main(args: []mut *u8) -> u8 {
                 data(sym)
             }
             'X' => {
-                obj.part_is(sym, name, load.size)
+                obj.part_is(sym, name)
                 load.byte()
                 for i in 0..load.num() { load.byte() }
             }
             'F' => {
-                if str.eq(name[0..load.size], "main") { main = sym }
+                if str.eq(name, "main") { main = sym }
                 let body = load.function()
                 if main == sym { gives = load.ret & 7 != 0 }
                 gen.function(sym, body)
             }
             _ => say.bad("the file between the stages is damaged")
         }
-        say.where = None
+        say.where = ""
         mem.high = m
         mem.low = l
         mem.code = mem.keep(0)
@@ -79,6 +77,6 @@ fn main(args: []mut *u8) -> u8 {
     obj.end(main, gives)
     if next.at(args, 3) { next.go(args, 3) }
     con.putn(mem.least)
-    con.puts(" bytes of the last stage were free\n")
+    con.write(" bytes of the last stage were free\n")
     return 0
 }

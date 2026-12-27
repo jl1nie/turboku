@@ -7,7 +7,7 @@ var bytes: [20]u8
 var calls: u16
 fn show(x: u16) {
     con.putn(x)
-    con.puts(" ")
+    con.write(" ")
 }
 fn fill(k: u16) {
     for i in 0..10 { words[i] = (i * 7919 + k) & 1023 }

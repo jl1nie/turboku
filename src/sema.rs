@@ -285,6 +285,9 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
         *file = top.file.clone();
         cx.module = top.module;
         cx.file = top.file.clone();
+        if top.trusted {
+            cx.trusted.insert(top.module);
+        }
         let it = &top.item;
         let (n, l) = match it {
             Item::Func(f) => (&f.name, f.line),
@@ -396,9 +399,6 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
             if f.never {
                 cx.never.insert(cx.sigs.len());
             }
-            if top.trusted {
-                cx.trusted.insert(top.module);
-            }
             if f.text.is_some() {
                 cx.raw(f.line, "a function in assembly");
                 cx.outside.insert(cx.sigs.len());
@@ -449,7 +449,7 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
         }
     }
     let (mut funcs, mut wrong) = (Vec::new(), Vec::new());
-    // Of the headings each one counts.
+    // Of the headings, and of what globals begin with, each one counts.
     let mut viewed = cx.found.take();
     for top in items {
         *file = top.file.clone();
@@ -873,6 +873,9 @@ impl Cx {
             EK::SizeOf(t) => ok(self.size(&self.ty(t)?, e.line)? as i64, None),
             EK::As(a, t) => {
                 let (a, t) = (self.cval(a)?, self.ty(t)?);
+                if matches!(t, Ty::Ptr(_)) {
+                    self.raw(e.line, "a pointer made with `as`")
+                }
                 let v = match t {
                     Ty::U8 => a.v as u8 as i64,
                     Ty::I8 => a.v as i8 as i64,
@@ -1653,6 +1656,7 @@ impl FnCx<'_> {
         }
         if fails && what.is_empty() {
             let t = self.expr(&Expr { k: EK::Str(text.cloned().unwrap_or_else(|| b"error".to_vec())), line })?;
+            let t = self.fit(t, &Ty::Slice(Rc::new(Ty::U8), false))?;
             what.push(te(TEK::Make(None, vec![t]), error.unwrap()))
         }
         let n = if what.is_empty() { bad } else { self.cx.variant(result.unwrap(), "Err", line)? };
@@ -1711,6 +1715,8 @@ impl FnCx<'_> {
         }
         let mut first = Vec::new();
         let ok = self.fresh_var(te(TEK::Int(0), Ty::Bool), Ty::Bool, line, &mut first);
+        // In a loop, what they had the last time is over, also when the pattern does not fit now.
+        first.push(TS::End(binds.iter().map(|b| b.0).collect()));
         first.push(TS::MatchE(x, vec![(vec![k as i64], binds, vec![TS::Set(ok.clone(), te(TEK::Int(1), Ty::Bool))])], vec![], false));
         Ok(te(TEK::Do(first, Box::new(ok)), Ty::Bool))
     }
@@ -2699,11 +2705,7 @@ impl FnCx<'_> {
             return err(line, format!("x and c are for integers, found {}", self.cx.show(&ty)));
         }
         if let TEK::Str(n) = x.k {
-            let s = &self.cx.strs[n];
-            if how.is_none() && to.is_empty() && !s.contains(&0) {
-                return call("con.puts", vec![x.clone()]);
-            }
-            let s = TE { k: TEK::Slice(Box::new(x.clone()), Box::new(word(s.len() as i64))), ty: Ty::Slice(Rc::new(Ty::U8), false), line };
+            let s = TE { k: TEK::Slice(Box::new(x.clone()), Box::new(word(self.cx.strs[n].len() as i64))), ty: Ty::Slice(Rc::new(Ty::U8), false), line };
             return self.shown(&s, how, to);
         }
         let fill = |s: TE| if wide == 0 { Ok(s) } else { call("fmt.fill", vec![s, word(wide)]) };
@@ -2733,10 +2735,7 @@ impl FnCx<'_> {
         } else if bytes {
             fill(x.clone())?
         } else if text {
-            if to.is_empty() && wide == 0 {
-                return call("con.puts", vec![x.clone()]);
-            }
-            fill(call("fmt.from", vec![x.clone()])?)?
+            fill(call("str.from", vec![x.clone()])?)?
         } else {
             return err(line, format!("a {} cannot be written in a text; integers, bool and texts can", self.cx.show(&ty)));
         };

@@ -47,6 +47,7 @@ cargo run --release --bin dis FILE        # FUZIX向けの実行ファイルを�
 | `src/lexer.rs` `parser.rs` `ast.rs` | 字句と構文。先読みは1語 |
 | `src/modules.rs` `project.rs` | `use` の解決、`ku.toml` とkuコマンド |
 | `src/sema.rs` | 型推論、検査、中間表現への変換 |
+| `src/moves.rs` `borrow.rs` | 所有する値と、スライスなど「見えるもの」の検査 |
 | `src/inline.rs` | 小さい関数とクロージャの埋め込み |
 | `src/opt.rs` | 中間表現の最適化 |
 | `src/codegen.rs` `peephole.rs` | 6809のコード生成 |

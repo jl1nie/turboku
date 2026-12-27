@@ -26,11 +26,11 @@ fn name(k: u16, a: *u16, b: *u16) -> *u16 {
             con.putn(u16(op) + y.*)
         }
         2 => { r = kept(b, &l) }
-        3 => { con.puts("three")
+        3 => { con.write("three")
             r = b }
-        _ => con.puts("other")
+        _ => con.write("other")
     }
-    if l.head == None { con.puts("none") }
+    if l.head == None { con.write("none") }
     return r
 }
 fn main() {

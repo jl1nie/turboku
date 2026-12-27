@@ -1,5 +1,4 @@
 // The names in the program, from the file of tokens.
-unsafe
 use con
 use os
 use disk
@@ -9,27 +8,30 @@ use str
 var file: Option<os.File>
 var texts: u32                  // where they start; numbers come first
 var many: u16
+fn word() -> u16 {
+    var b: [2]u8
+    disk.read(&file, &b)
+    return u16(b[0]) << 8 | u16(b[1])
+}
 pub fn start(path: *u8) {
     file = disk.open(str.from(path))
-    var w: [3]u16
-    disk.read(&file, ((&w) as *u8)[..6])
-    texts = u32(w[1]) << 16 | u32(w[2])
+    word()
+    texts = u32(word()) << 16
+    texts |= u32(word())
     disk.go(&file, texts, 0)
     var n: [1]u8
     disk.read(&file, &n)
     texts += u32(n[0]) * 10 + 1
     disk.go(&file, texts, 0)
-    disk.read(&file, ((&w) as *u8)[..2])
-    many = w[0]
+    many = word()
     texts += 2
 }
 pub fn show(k: u16) {
-    var w: [2]u16
     disk.go(&file, texts, k * 2)
-    disk.read(&file, ((&w) as *u8)[..4])
-    disk.go(&file, texts, many * 2 + 2 + w[0])
+    let from = word()
+    let n = word() - from
+    disk.go(&file, texts, many * 2 + 2 + from)
     var t: [64]u8
-    let n = w[1] - w[0]
     disk.read(&file, t[..n])
     con.putc('\'')
     con.write(t[..n])

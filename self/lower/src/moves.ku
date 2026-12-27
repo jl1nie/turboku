@@ -14,8 +14,7 @@ use event
 pub struct Fun {
     next: Option<*Fun>
     number: u16
-    name: *u8
-    size: u16
+    name: []u8
     ret: u8
     first: u16                  // its lines
     line: u16
@@ -35,13 +34,13 @@ pub fn start() {
     kept = mem.take(check.MOST * sizeof(Kept)) as *Kept
 }
 // For the one that is read: a variable, its name, and its place.
-pub fn keeps(v: u8, name: *u8, size: u16, param: bool, place: *fr.Node, of: *Fun) {
+pub fn keeps(v: u8, name: []u8, param: bool, place: *fr.Node, of: *Fun) {
     var how: u8 = 0
-    if size == 0 { how = HIDDEN }
+    if name.len == 0 { how = HIDDEN }
     if param { how |= PARAM }
     place.b = (u16(v) << 1 | 1) as *fr.Node
     kept[v] = Kept(place, of, how)
-    check.name(v, name, size)
+    check.name(v, name)
 }
 // The variable that a place is in, or 0, and whether it is all of it.
 fn in_(e: *fr.Node) -> u16 { return e.b as u16 >> 1 }
@@ -63,7 +62,7 @@ fn declare(ty: u8) -> *fr.Var {
 fn hidden(ty: u8) -> *fr.Node {
     let p = fr.one(fr.LOCAL, ty, declare(ty) as *fr.Node)
     let v = check.many
-    keeps(u8(v), ".", 0, false, p, here)
+    keeps(u8(v), "", false, p, here)
     return again(p)
 }
 

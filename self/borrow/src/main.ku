@@ -25,7 +25,7 @@ var first: Option<*event.Fun>   // a function, and its closures behind it
 var last: Option<*event.Fun>
 var number: u16                 // of the function
 var seen: bool                  // the first of all is main
-fn fun(trusted: bool, k: u16, name: *u8, size: u16) {
+fn fun(trusted: bool, k: u16, name: []u8) {
     let f = mem.take(sizeof(event.Fun)) as *event.Fun
     f.* = event.Fun(None, None, k, 0, 255, false, trusted, !seen, None, None, None, f as u16 as *event.Ev, 0, None, None)
     seen = true
@@ -33,9 +33,9 @@ fn fun(trusted: bool, k: u16, name: *u8, size: u16) {
         first = Some(f)
         number = k
     }
-    if size != 0 && name[0] == '.' && let Some(m) = first { f.up = Some(walk.around(k, m)) }
+    if name.len != 0 && name[0] == '.' && let Some(m) = first { f.up = Some(walk.around(k, m)) }
     last = Some(f)
-    lines.of(name, size)
+    lines.of(name)
     walk.function(f)
 }
 // All of a function was read.
@@ -67,12 +67,12 @@ fn keep() {
     if rest == None { return }
     let old = mem.high
     mem.high = all
-    let n = lines.size
-    let t = mem.take(n)
-    for i in 0..n { t[i] = lines.file[i] }
+    let file = lines.file
+    let t = mem.take(file.len)
+    for i in 0..file.len { t[i] = file[i] }
     while let Some(l) = rest {
         rest = l.next
-        let c = facts.Look(facts.looks, l.kind, l.of, l.what, l.name, l.line, t, n)
+        let c = facts.Look(facts.looks, l.kind, l.of, l.what, l.name, l.line, t[0..file.len])
         let to = mem.take(sizeof(facts.Look)) as *facts.Look
         to.* = c
         facts.looks = Some(to)
@@ -89,7 +89,7 @@ fn clear() {
 }
 fn main(args: []mut *u8) -> u8 {
     if args.len < 4 {
-        con.puts("ku-borrow IN TOKENS OUT\n")
+        con.write("ku-borrow IN TOKENS OUT\n")
         return 1
     }
     mem.start(3840)
@@ -138,14 +138,13 @@ fn main(args: []mut *u8) -> u8 {
     if oops.count != 0 { oops.finish() }
     if next.at(args, 4) { next.go(args, 4) }
     con.putn(mem.least)
-    con.puts(" bytes of the stage for views were free\n")
+    con.write(" bytes of the stage for views were free\n")
     return 0
 }
 fn say_(l: *facts.Look) {
     lines.file = l.file
-    lines.size = l.size
     lines.say_(l.line)
-    con.puts("a view of a global is used behind this call, which changes that\n")
+    con.write("a view of a global is used behind this call, which changes that\n")
     oops.count += 1
 }
 // How the next record begins.
@@ -178,7 +177,7 @@ fn record() {
         return
     }
     for i in 0..held { called[i] = text[i] }
-    fun(letter == 'U', id, &called[0], held)
+    fun(letter == 'U', id, called[..held])
 }
 fn skip(k: u8) {
     match k {

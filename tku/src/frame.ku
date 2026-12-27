@@ -1,0 +1,29 @@
+// Frames of the lines that code page 437 has.
+use term
+
+pub const ACROSS: u8 = 0xc4
+pub const DOWN: u8 = 0xb3
+// The line above or below a frame, with a title in it.
+pub fn edge(row: u8, col: u8, wide: u8, left: u8, right: u8, title: []u8) {
+    term.go(row, col)
+    term.putc(left)
+    if title.len == 0 { term.times(ACROSS, wide - 2) } else {
+        term.putc(ACROSS)
+        term.putc(' ')
+        term.write(title)
+        term.putc(' ')
+        term.times(ACROSS, wide - 5 - u8(title.len))
+    }
+    term.putc(right)
+}
+// An empty box.
+pub fn frame(row: u8, col: u8, high: u8, wide: u8, title: []u8) {
+    edge(row, col, wide, 0xda, 0xbf, title)
+    for i in 1..high - 1 {
+        term.go(row + i, col)
+        term.putc(DOWN)
+        term.times(' ', wide - 2)
+        term.putc(DOWN)
+    }
+    edge(row + high - 1, col, wide, 0xc0, 0xd9, "")
+}

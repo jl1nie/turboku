@@ -6,7 +6,6 @@
 //     ring = "../ring"
 //
 // Those of the projects that it needs are read too.
-unsafe
 use con
 use os
 use str
@@ -28,22 +27,22 @@ var line: u16
 var here: *u8 = ""              // the folder at hand
 fn bad(t: *u8) -> ! {
     let p = paths.join(here, "ku.toml")
-    con.puts(p)
+    con.write(str.from(p))
     if line != 0 {
         con.putc(':')
         con.putn(line)
     }
-    con.puts(": ")
-    con.puts(t)
+    con.write(": ")
+    con.write(str.from(t))
     con.putc('\n')
     os.exit(1)
 }
 fn read(folder: *u8) {
     here = folder
     line = 0
-    match os.open(str.from(paths.join(folder, "ku.toml"))) {
+    match os.open(str.from(paths.join(folder, "ku.toml")), os.READ) {
         Ok(f) => take(f)
-        Err(e) => if e == os.TOO_LONG { bad("the name of this file is too long") } else { bad("this file is not there") }
+        Err(e) => if e == os.ENAMETOOLONG { bad("the name of this file is too long") } else { bad("this file is not there") }
     }
     at = 0
     line = 1
@@ -124,7 +123,7 @@ fn settings() -> *u8 {
         line += 1
     }
     line = 0
-    if called[0] == 0 { bad("the name is missing") }
+    if paths.length(called) == 0 { bad("the name is missing") }
     if !paths.same(target, "fuzix") { bad("this is not for the target fuzix") }
     return called
 }

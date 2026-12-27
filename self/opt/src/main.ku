@@ -16,7 +16,7 @@ use loops
 var pool: [25000]u8
 fn main(args: []mut *u8) -> u8 {
     if args.len < 3 {
-        con.puts("ku-opt IN OUT\n")
+        con.write("ku-opt IN OUT\n")
         return 1
     }
     mem.start(3840)
@@ -50,9 +50,8 @@ fn main(args: []mut *u8) -> u8 {
                 for i in 0..load.num() { load.byte() }
             }
             'F' => {
-                if str.eq(name[0..load.size], "main") { s.flags = syms.NEED }
-                say.where = Some(name)
-                say.wlen = u8(load.size)
+                if str.eq(name, "main") { s.flags = syms.NEED }
+                say.where = name
                 let start = load.here()
                 opt.map(load.function(), opt.CALLS)
                 s.ret = load.ret
@@ -92,7 +91,7 @@ fn main(args: []mut *u8) -> u8 {
     load.close()
     if next.at(args, 3) { next.go(args, 3) }
     con.putn(mem.least)
-    con.puts(" bytes of the middle stage were free\n")
+    con.write(" bytes of the middle stage were free\n")
     return 0
 }
 fn write(i: u16) {
@@ -110,7 +109,7 @@ fn symbol(s: *syms.Sy, i: u16) {
     save.byte(load.byte())
     save.num(load.num())
     let name = load.text()
-    save.text(name, load.size)
+    save.text(name)
     match s.kind {
         'G' => save.word(load.word())
         'D' => {
@@ -133,8 +132,7 @@ fn symbol(s: *syms.Sy, i: u16) {
             for i in 0..k { save.byte(load.byte()) }
         }
         'F' => {
-            say.where = Some(name)
-            say.wlen = u8(load.size)
+            say.where = name
             s.flags |= syms.ACTIVE
             var b = load.function()
             opt.settle()

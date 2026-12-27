@@ -60,7 +60,7 @@ fn seek(f: u8, pos: u16) {
 }
 // Returns how many files there are.
 pub fn start(path: *u8) -> u8 {
-    let Ok(f) = os.open(str.from(path)) else { say.bad("cannot open the tokens") }
+    let Ok(f) = os.open(str.from(path), os.READ) else { say.bad("cannot open the tokens") }
     tokens = Some(f)
     word()
     text_at = long_()
@@ -100,14 +100,14 @@ pub fn spell(n: u16) -> []u8 {
 pub fn where() {
     oops.begin()
     con.write(spell(files[file].name))
-    con.puts(".ku:")
+    con.write(".ku:")
     con.putn(line)
-    con.puts(": ")
+    con.write(": ")
 }
 pub fn show(n: u16) {
     con.putc('\'')
     con.write(spell(n))
-    con.puts("' ")
+    con.write("' ")
 }
 pub fn tell(n: u8) {
     con.putc(1)

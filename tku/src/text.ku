@@ -1,6 +1,6 @@
 // The text: one piece of memory with a gap in it, which is where the text changes.
-unsafe
 use mem
+use os
 
 var room: []mut u8 = ""
 var gap: u16                    // where it starts
@@ -14,8 +14,9 @@ pub const TO: u8 = 2
 pub const WRONG: u8 = 3         // the lines with mistakes from the last compile; 0: not in memory
 pub var marks: [13]u16
 
-pub fn start(m: []mut u8) {
-    room = m
+// Leaves so much memory for the stack.
+pub fn start(stack: u16) {
+    room = os.memory(stack)
     empty()
 }
 pub fn empty() {
@@ -31,31 +32,9 @@ pub fn at(p: u16) -> u8 {
     if p < gap { return room[p] }
     return room[p + free]
 }
-// It takes as long as the way: two bytes at a time.
+// It takes as long as the way.
 fn move_to(p: u16) {
-    if p < gap {
-        var n = gap - p
-        var from = &room[gap]
-        var to = &room[gap + free]
-        while n >= 2 {
-            from -= 2
-            to -= 2
-            (to as *u16).* = (from as *u16).*
-            n -= 2
-        }
-        if n != 0 { room[p + free] = room[p] }
-    } else if p > gap {
-        var n = p - gap
-        var from = &room[gap + free]
-        var to = &room[gap]
-        while n >= 2 {
-            (to as *u16).* = (from as *u16).*
-            from += 2
-            to += 2
-            n -= 2
-        }
-        if n != 0 { room[p - 1] = room[p + free - 1] }
-    }
+    if p < gap { mem.move(room, p + free, p, gap - p) } else { mem.move(room, gap, gap + free, p - gap) }
     gap = p
 }
 // Memory that nobody uses until the text changes.

@@ -26,7 +26,7 @@ fn show(r: Result<u16, Error>) {
     match r {
         Ok(n) => con.putn(n)
         Err(e) => {
-            con.puts(e.text)
+            con.write(e.text)
             con.putc(' ')
             con.putn(errno)
         }

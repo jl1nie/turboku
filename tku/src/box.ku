@@ -1,6 +1,7 @@
 // Boxes in the middle of the screen, with a question or a word to write.
 use str
 use term
+use frame
 use text
 use files
 
@@ -9,7 +10,7 @@ pub var drawn: bool             // over the text
 fn box(high: u8, wide: u8, title: []u8) -> u8 {
     drawn = true
     let row = 10 - high / 2
-    term.frame(row, 41 - wide / 2, high, wide, title)
+    frame.frame(row, 41 - wide / 2, high, wide, title)
     return row
 }
 const WIDE: u8 = 60
@@ -28,14 +29,14 @@ fn edit(row: u8, to: []mut u8, files: u8) -> u16 {
         let from = max(n, u16(WIDE) - 5) + 5 - u16(WIDE)
         term.go(row, col)
         term.reverse(fresh && n != 0)
-        term.text(to[from..n])
+        term.write(to[from..n])
         term.reverse(false)
         term.times(' ', WIDE - 4 - u8(n - from))
         term.go(row, col + u8(n - from))
         let k = term.key()
         match k {
             13 | 10 | term.ESC => return k
-            term.UP | term.DOWN_ => if files != 0 { return k }
+            term.UP | term.DOWN => if files != 0 { return k }
             8 | 127 => {
                 if fresh { n = 0 } else if n != 0 { n -= 1 }
                 fresh = false
@@ -58,22 +59,22 @@ pub fn splash() {
     let row = box(9, 36, "")
     term.go(row + 2, 31)
     term.reverse(true)
-    term.text("    TurboKu 0.0.1    ")     // the version of tku, not of the compiler in Rust
+    term.write("    TurboKu 0.0.1    ")     // the version of tku, not of the compiler in Rust
     term.reverse(false)
     term.go(row + 4, 27)
-    term.text("an editor and compiler for ku")
+    term.write("an editor and compiler for ku")
     term.go(row + 6, 38)
-    term.text("JL1NIE")
+    term.write("JL1NIE")
 }
 // Something to read; any key goes on.
 pub fn say(s: []u8) {
     let wide = max(u8(min(s.len, 70)) + 4, 24)
     let row = box(5, wide, "")
     term.go(row + 1, 43 - wide / 2)
-    term.text(s[..min(s.len, 70)])
+    term.write(s[..min(s.len, 70)])
     term.go(row + 3, 36)
     term.reverse(true)
-    term.text(" Press a key ")
+    term.write(" Press a key ")
     term.reverse(false)
     term.key()
 }
@@ -82,17 +83,17 @@ pub fn yes(s: []u8, more: []u8) -> u8 {
     let wide = max(u8(s.len) + 4, 40)
     let row = box(5, wide, "")
     term.go(row + 1, 43 - wide / 2)
-    term.text(s)
+    term.write(s)
     term.go(row + 3, 43 - wide / 2)
     term.reverse(true)
-    term.text(" Y ")
+    term.write(" Y ")
     term.reverse(false)
-    term.text("es  ")
+    term.write("es  ")
     term.reverse(true)
-    term.text(" N ")
+    term.write(" N ")
     term.reverse(false)
-    term.text("o  ")
-    term.text(more)
+    term.write("o  ")
+    term.write(more)
     loop {
         let k = term.key()
         if k == term.ESC { return 27 }
@@ -126,15 +127,15 @@ pub fn file(title: []u8, to: []mut u8) -> bool {
                 if k < count {
                     let s = names[k * files.NAME..k * files.NAME + files.NAME]
                     n = u8(str.until(s, 0).len)
-                    term.text(s[..u16(n)])
+                    term.write(s[..u16(n)])
                 }
                 term.reverse(false)
                 term.times(' ', 32 - n)
             }
             term.go(row + 3, 80 - WIDE / 2)
-            if top != 0 { term.text("more above") } else { term.times(' ', 10) }
+            if top != 0 { term.write("more above") } else { term.times(' ', 10) }
             term.go(row + 2 + SHOWN, 80 - WIDE / 2)
-            if top + u16(SHOWN) < count { term.text("more below") } else { term.times(' ', 10) }
+            if top + u16(SHOWN) < count { term.write("more below") } else { term.times(' ', 10) }
             let k = edit(row + 1, to, 1)
             if k == term.ESC { return false }
             let l = str.until(to, 0).len

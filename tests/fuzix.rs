@@ -57,7 +57,7 @@ fn begin_and_end() {
     assert_eq!(r(all, &["name", "one", "", "two words"]), (0, "name|one||two words|".into()));
     // Variables start as zeros, whatever memory held.
     assert_eq!(r("var g: [300]u8\nvar s: u8\nfn main() -> u8 { for x in g { s |= x }\n return s }", &["x"]), (0, "".into()));
-    assert_eq!(r("use os\nuse con\nfn deep() { con.puts(\"a\")\n os.exit(9) }\nfn main() -> u8 { deep()\n con.puts(\"b\")\n return 1 }", &["x"]), (9, "a".into()));
+    assert_eq!(r("use os\nuse con\nfn deep() { con.write(\"a\")\n os.exit(9) }\nfn main() -> u8 { deep()\n con.write(\"b\")\n return 1 }", &["x"]), (9, "a".into()));
     assert_eq!(r("fn main() { panic(\"no way\") }", &["x"]), (255, "no way\n".into()));
     assert_eq!(r("fn main() -> u8 { assert(1 == 2)\n return 1 }", &["x"]).0, 255);
     // The board gives no arguments, and takes the number.
@@ -69,25 +69,54 @@ fn begin_and_end() {
 }
 #[test]
 fn files() {
-    let t = |b: &str, files: &[(&str, &str)]| { let r = run(&format!("use os\nuse con\nvar buf: [10]u8\nfn say(r: Result<u16, u8>) {{ match r {{ Ok(n) => con.putn(n), Err(e) => {{ con.putc('E')\n con.putn(u16(e)) }} }}\n con.putc(' ') }}\nfn go(f: os.File) {{ {b}\n os.close(f) }}\nfn main(args: []*u8) -> u8 {{ match os.open(\"in\") {{ Ok(f) => go(f), Err(e) => return e }}\n return 0 }}"), &["t"], "", files); (r.0, r.1, r.2) };
+    let t = |b: &str, files: &[(&str, &str)]| { let r = run(&format!("use os\nuse con\nvar buf: [10]u8\nfn far(r: Result<u32, u8>) {{ match r {{ Ok(n) => print(\"{{n}}\"), Err(e) => con.putn(u16(e)) }}\n con.putc(' ') }}\nfn say(r: Result<u16, u8>) {{ match r {{ Ok(n) => con.putn(n), Err(e) => {{ con.putc('E')\n con.putn(u16(e)) }} }}\n con.putc(' ') }}\nfn go(f: os.File) {{ {b}\n os.close(f) }}\nfn main(args: []*u8) -> u8 {{ match os.open(\"in\", os.READ) {{ Ok(f) => go(f), Err(e) => return e }}\n return 0 }}"), &["t"], "", files); (r.0, r.1, r.2) };
     let one = |s: &str| vec![("in".to_string(), s.to_string())];
     assert_eq!(t("", &[]), (2, "".into(), vec![]));
     assert_eq!(t("say(os.read(&f, &buf))\n con.write(&buf)\n say(os.read(&f, &buf))\n con.write(buf[..3])\n say(os.read(&f, &buf))", &[("in", "0123456789abc")]), (0, "10 01234567893 abc0 ".into(), one("0123456789abc")));
-    assert_eq!(t("say(os.seek(&f, 5))\n say(os.read(&f, buf[..2]))\n con.write(buf[..2])\n say(os.read(&f, buf[..0]))", &[("in", "0123456789abc")]), (0, "0 2 560 ".into(), one("0123456789abc")));
+    assert_eq!(t("far(os.lseek(&f, 5, os.SEEK_SET))\n say(os.read(&f, buf[..2]))\n con.write(buf[..2])\n say(os.read(&f, buf[..0]))", &[("in", "0123456789abc")]), (0, "5 2 560 ".into(), one("0123456789abc")));
     // Open for reading only.
     assert_eq!(t("say(os.write(&f, \"x\"))", &[("in", "")]).1, "E9 ");
-    let w = "match os.create(\"out\") { Ok(o) => { say(os.write(&o, \"hello\"))\n say(os.seek(&o, 70000))\n say(os.seek(&o, 1))\n say(os.write(&o, \"E\"))\n os.close(o) }, Err(e) => con.write(os.why(e)) }\n match os.append(\"out\") { Ok(o) => { say(os.write(&o, \"!\"))\n os.close(o) }, Err(e) => con.write(os.why(e)) }\n say(os.remove(\"in\"))\n say(os.remove(\"in\"))";
-    assert_eq!(t(w, &[("in", ""), ("out", "something long")]), (0, "5 0 0 1 1 0 E2 ".into(), vec![("out".into(), "hEllo!".into())]));
+    let w = "match os.creat(\"out\") { Ok(o) => { say(os.write(&o, \"hello\"))\n far(os.lseek(&o, 70000, os.SEEK_SET))\n far(os.lseek(&o, 1, os.SEEK_SET))\n say(os.write(&o, \"E\"))\n os.close(o) }, Err(e) => con.write(os.strerror(e)) }\n match os.open(\"out\", os.APPEND) { Ok(o) => { say(os.write(&o, \"!\"))\n os.close(o) }, Err(e) => con.write(os.strerror(e)) }\n say(os.unlink(\"in\"))\n say(os.unlink(\"in\"))";
+    assert_eq!(t(w, &[("in", ""), ("out", "something long")]), (0, "5 70000 1 1 1 0 E2 ".into(), vec![("out".into(), "hEllo!".into())]));
     // Names that FUZIX could not take; more files than a program may have open.
-    assert_eq!(t("var long: [128]u8\n for p in &long { p.* = 'a' }\n match os.open(&long) { Ok(x) => os.close(x), Err(e) => con.write(os.why(e)) }", &[("in", "")]).1, "the name is too long");
-    let many = "fn more(n: u8) -> u8 { match os.open(\"in\") { Ok(f) => { let r = more(n + 1)\n os.close(f)\n return r }, Err(e) => { con.putn(u16(e))\n return n } } }";
+    assert_eq!(t("var long: [128]u8\n for p in &long { p.* = 'a' }\n match os.open(&long, os.READ) { Ok(x) => os.close(x), Err(e) => con.write(os.strerror(e)) }", &[("in", "")]).1, "the name is too long");
+    let many = "fn more(n: u8) -> u8 { match os.open(\"in\", os.READ) { Ok(f) => { let r = more(n + 1)\n os.close(f)\n return r }, Err(e) => { con.putn(u16(e))\n return n } } }";
     assert_eq!(run(&format!("use os\nuse con\n{many}\nfn main() -> u8 {{ return more(3) + more(3) }}"), &["t"], "", &[("in", "")]).0, 32);
 }
 #[test]
 fn input() {
-    let s = "use os\nuse con\nfn main() -> u8 { var b: [4]u8\n let f = os.stdin()\n loop { match os.read(&f, &b) { Ok(n) => { if n == 0 { break }\n con.putn(n)\n con.write(b[..n]) }, Err(e) => { break } } }\n os.close(f)\n let e = os.stderr()\n os.write(&e, \"done\")\n os.close(e)\n con.putc('.')\n return con.getc() }";
+    let s = "use os\nuse con\nfn main() -> u8 { var b: [4]u8\n let f = os.stdin()\n loop { match os.read(&f, &b) { Ok(n) => { if n == 0 { break }\n con.putn(n)\n con.write(b[..n]) }, Err(e) => { break } } }\n os.close(f)\n let e = os.stderr()\n os.write(&e, \"done\")\n os.close(e)\n con.putc('.')\n match con.getc() { Some(c) => return c, None => return 4 } }";
     let r = run(s, &["t"], "abcdef\nx\n", &[]);
     assert_eq!((r.0, r.1.as_str()), (4, "4abcd3ef\n2x\ndone."));
+}
+/// What the system knows of a file and a folder, and a file under another number.
+#[test]
+fn what_a_file_is() {
+    let s = r#"use os
+var s: os.Stat
+fn is(n: []u8) { match os.stat(n, &s) {
+  Ok(_) => print("{s.mode >> 12:x} {s.size}, ")
+  Err(e) => print("E{e}, ") } }
+fn there(n: []u8) { print("{os.is_there(n)} {os.is_folder(n)}, ") }
+fn main() -> Result<u8, Error> {
+    is("d/in")
+    is("d")
+    is("no")
+    there("d/in")
+    there("d")
+    there("no")
+    let f = os.open("d/in", os.READ)?
+    let g = os.dup(&f)?
+    os.close(f)
+    var b: [2]u8
+    print("{os.lseek(&g, -2, os.SEEK_END)?} ")
+    os.read(&g, &b)?
+    print("{b[..2]} ")
+    os.open("no", os.READ)? "it is not there"
+    return Ok(0)
+}"#;
+    let r = run(s, &["t"], "", &[("d/in", "abcde")]);
+    assert_eq!((r.0, r.1.as_str()), (1, "8 5, 4 0, E2, true false, true true, false false, 3 de it is not there (2)\n"));
 }
 /// A tool of the usual kind, on real files, and nothing outside their folder.
 #[test]
@@ -138,7 +167,7 @@ fn both_targets() {
 fn a_project() {
     let d = folder("project").join("tool");
     project::new(&d, fuzix()).unwrap();
-    fs::write(d.join("src/main.ku"), "unsafe\nuse os\nextern fn swap(n: u16) -> u16\nfn main() -> u8 { return u8(swap(0x0503)) }\nfn test_swap() -> bool { return swap(0x1234) == 0x3412 }\nfn test_disk() -> bool { match os.open(\"x\") { Ok(f) => { os.close(f)\n return false }, Err(e) => {} }\n match os.create(\"x\") { Ok(f) => { os.close(f)\n return true }, Err(e) => return false } }\nfn test_exit() -> bool { os.exit(1)\n return true }\n").unwrap();
+    fs::write(d.join("src/main.ku"), "unsafe\nuse os\nextern fn swap(n: u16) -> u16\nfn main() -> u8 { return u8(swap(0x0503)) }\nfn test_swap() -> bool { return swap(0x1234) == 0x3412 }\nfn test_disk() -> bool { match os.open(\"x\", os.READ) { Ok(f) => { os.close(f)\n return false }, Err(e) => {} }\n match os.creat(\"x\") { Ok(f) => { os.close(f)\n return true }, Err(e) => return false } }\nfn test_exit() -> bool { os.exit(1)\n return true }\n").unwrap();
     fs::write(d.join("src/main.s"), "; high and low byte change places\nswap:   exg a,b\n        rts\n").unwrap();
     let p = Project::open(&d).unwrap();
     let i = p.build(&Options::default()).unwrap();

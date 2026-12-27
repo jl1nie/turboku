@@ -11,6 +11,7 @@ struct Box { s: []u8, n: u8 }
 fn boxed(s: []u8) -> Box { return Box(s, 1) }
 var g: [8]u8
 var kept: []u8 = ""
+fn some(b: &mut [8]u8) -> Option<[]u8> { return Some(b[..2]) }
 fn view() -> []u8 { return g[..3] }
 fn touch() { g[0] = 9 }
 fn calm() { print(".") }
@@ -26,6 +27,8 @@ let x = format(&a, "one")
  let y = format(&a, "two")
  use_(x)
  use_(y)"#, "is used later"),
+    ("in a loop, behind a pattern", r#"var a: [8]u8
+while let Some(s) = some(&a) && s.len != 0 { use_(s) }"#, ""),
     ("last use", r#"var a: [8]u8
  var b: [8]u8
 let x = format(&a, "one")

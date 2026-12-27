@@ -1,26 +1,49 @@
-// Whole stretches of memory. For two in the same array there is move.
+// Whole stretches of memory, two bytes at a time.
+unsafe
+fn bytes(to: *u8, from: *u8, n: u16) {
+    var a = to
+    var b = from
+    var k = n
+    if a <= b {
+        if k & 1 != 0 {
+            a.* = b.*
+            a += 1
+            b += 1
+            k -= 1
+        }
+        while k != 0 {
+            (a as *u16).* = (b as *u16).*
+            a += 2
+            b += 2
+            k -= 2
+        }
+        return
+    }
+    // The two may overlap: from the end then.
+    a += k
+    b += k
+    if k & 1 != 0 {
+        a -= 1
+        b -= 1
+        a.* = b.*
+        k -= 1
+    }
+    while k != 0 {
+        a -= 2
+        b -= 2
+        (a as *u16).* = (b as *u16).*
+        k -= 2
+    }
+}
+// As much as fits. For two places in the same array there is move.
 pub fn copy(to: []mut u8, from: []u8) {
     let n = min(to.len, from.len)
-    if &to[0] <= &from[0] {
-        for i in 0..n { to[i] = from[i] }
-    } else {
-        var i = n
-        while i != 0 {
-            i -= 1
-            to[i] = from[i]
-        }
-    }
+    if n != 0 { bytes(&to[0], &from[0], n) }
 }
 pub fn fill(to: []mut u8, x: u8) { for p in &to { p.* = x } }
 // n bytes from one place of `all` to another; the two may overlap.
 pub fn move(all: []mut u8, to: u16, from: u16, n: u16) {
-    if to <= from {
-        for i in 0..n { all[to + i] = all[from + i] }
-    } else {
-        var i = n
-        while i != 0 {
-            i -= 1
-            all[to + i] = all[from + i]
-        }
-    }
+    if n == 0 { return }
+    let p = &all[0]
+    bytes(p + to, p + from, n)
 }

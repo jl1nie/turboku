@@ -1,5 +1,4 @@
 // The file between the stages, as it is written. SPEC 22 has its form.
-unsafe
 use os
 use disk
 use str
@@ -30,9 +29,9 @@ pub fn word(x: u16) {
 pub fn num(x: u16) {
     if x < 128 { byte(u8(x)) } else { word(x | 0x8000) }
 }
-pub fn text(p: *u8, n: u16) {
-    num(n)
-    for i in 0..n { byte(p[i]) }
+pub fn text(s: []u8) {
+    num(s.len)
+    for c in s { byte(c) }
 }
 pub fn start(path: *u8) {
     file = disk.create(str.from(path))
@@ -41,16 +40,16 @@ pub fn start(path: *u8) {
     word(0)
 }
 // A text of the program; gives its number.
-pub fn string(p: *u8, n: u16) -> u16 {
+pub fn string(s: []u8) -> u16 {
     byte('S')
     num(ids)
-    text(p, n)
+    text(s)
     ids += 1
     return ids - 1
 }
 // What was put into memory in the meantime.
 pub fn body() {
-    for i in 0..mem.n { byte(mem.code[i]) }
+    for c in mem.made() { byte(c) }
     mem.n = 0
 }
 pub fn end() {
@@ -58,6 +57,8 @@ pub fn end() {
     if k != 0 { send(u16(k)) }
     // The place for this was left at the start.
     disk.go(&file, 0, 2)
-    disk.send(&file, ((&ids) as *u8)[0..2])
+    buf[0] = u8(ids >> 8)
+    buf[1] = u8(ids)
+    disk.send(&file, buf[..2])
     file = None
 }

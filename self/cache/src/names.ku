@@ -4,9 +4,10 @@ unsafe
 use mem
 use say
 use files
+use str
 
 // at, size: of a function its tree, and later its code; old: where its tree is in OUT.o, or 0.
-pub struct Sy { kind: u8, met: bool, name: *u8, len: u16, next: Option<*Sy>, at: u16, size: u16, old: [2]u16 }
+pub struct Sy { kind: u8, met: bool, name: []u8, next: Option<*Sy>, at: u16, size: u16, old: [2]u16 }
 pub var all: *Sy = say.NOWHERE as *Sy
 pub var count: u16
 var lists: [64]Option<*Sy>
@@ -46,7 +47,7 @@ pub fn start_old(n: u16) {
 }
 var hash: u8
 // Reads as many bytes. Without room they are only passed over.
-pub fn text(f: &mut files.In, n: u16) -> *u8 {
+pub fn text(f: &mut files.In, n: u16) -> []u8 {
     let p = mem.at(mem.low)
     let good = room(n)
     hash = u8(n)
@@ -56,16 +57,14 @@ pub fn text(f: &mut files.In, n: u16) -> *u8 {
         if good { p[i] = c }
     }
     if good { mem.keep(n) }
-    return p
+    return p[0..n]
 }
 pub fn add(n: u16, kind: u8, f: &mut files.In) -> *Sy {
-    let len = files.num(&f)
-    let p = text(&f, len)
+    let p = text(&f, files.num(&f))
     if n >= count { say.bad("the file between the stages is damaged") }
     let s = &all[n]
     s.kind = kind
     s.name = p
-    s.len = len
     // At the end of its list.
     var to = &lists[hash & 63]
     while let Some(o) = to.* { to = &o.next }
@@ -75,14 +74,13 @@ pub fn add(n: u16, kind: u8, f: &mut files.In) -> *Sy {
 }
 // Number `n` of OUT.o: which one it is now, if there is one.
 pub fn look(n: u16, kind: u8, f: &mut files.In) -> Option<*Sy> {
-    let len = files.num(&f)
     let m = mem.low
-    let p = text(&f, len)
+    let p = text(&f, files.num(&f))
     mem.low = m
     if !enough || n >= most { return None }
     var rest = lists[hash & 63]
     while let Some(s) = rest {
-        if !s.met && s.kind == kind && s.len == len && (0..len).all(|i| s.name[i] == p[i]) {
+        if !s.met && s.kind == kind && str.eq(s.name, p) {
             s.met = true
             now[n] = (s as u16 - all as u16) / sizeof(Sy)
             return rest

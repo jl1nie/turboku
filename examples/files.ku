@@ -1,23 +1,23 @@
 // Values with one owner: a file is closed once, and never used after that.
-unsafe
 use con
 
 own struct File { id: u8, pos: u16 } drop close
 
 fn open(id: u8) -> Result<File, u8> {
     if id > 3 { return Err(id) }
-    con.puts("open ")
+    con.write("open ")
     con.putc('0' + id)
     con.putc('\n')
     return Ok(File(id, 0))
 }
+let letters: [8]u8 = "abcdefgh"
 fn read(f: &mut File) -> u8 {       // lent: the caller keeps it
     f.pos += 1
-    return "abcdefgh"[f.pos] + f.id
+    return letters[f.pos] + f.id
 }
 fn close(f: File) {                 // given: it ends here
     let File(id, _) = f
-    con.puts("close ")
+    con.write("close ")
     con.putc('0' + id)
     con.putc('\n')
 }
@@ -31,14 +31,14 @@ fn main() {
             con.putc('\n')
             // Here f ends, and so it is closed.
         }
-        Err(_) => con.puts("no file\n")
+        Err(_) => con.write("no file\n")
     }
     match open(2) {
         Ok(f) => {
             kept = Some(f)
-            con.puts("kept\n")
+            con.write("kept\n")
         }
-        Err(_) => con.puts("no file\n")
+        Err(_) => con.write("no file\n")
     }
     // What comes out of a global is ours again.
     if let Some(f) = replace(kept, None) {

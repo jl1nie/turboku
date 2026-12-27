@@ -9,7 +9,7 @@ fn half(n: u16) -> Option<u16> {
 fn quarter(n: u16) -> Option<u16> { return Some(half(half(n)?)?) }
 fn sum(a: u16, b: u16) -> Option<u16> {
     let r = half(a)? + quarter(b)? * 2
-    con.puts("sum ")
+    con.write("sum ")
     return Some(r)
 }
 fn parse(s: *u8) -> Result<u8, u8> {

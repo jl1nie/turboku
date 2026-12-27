@@ -8,110 +8,83 @@ pub const COLS: u8 = 80
 var buf: [200]u8
 var n: u8
 pub fn flush() {
-    if n != 0 { tty.out(buf[..u16(n)]) }
+    if n != 0 { tty.write(buf[..u16(n)]) }
     n = 0
 }
-pub fn put(c: u8) {
+pub fn putc(c: u8) {
     buf[n] = c
     n += 1
     if n == 200 { flush() }
 }
-pub fn text(s: []u8) { for c in s { put(c) } }
+pub fn write(s: []u8) { for c in s { putc(c) } }
 fn number(k: u8) {
-    if k >= 10 { put(k / 10 + '0') }
-    put(k % 10 + '0')
+    if k >= 10 { putc(k / 10 + '0') }
+    putc(k % 10 + '0')
 }
 // Lines and columns count from 1.
 pub fn go(row: u8, col: u8) {
-    text("\x1b[")
+    write("\x1b[")
     number(row)
-    put(';')
+    putc(';')
     number(col)
-    put('H')
+    putc('H')
 }
 var on: bool
 pub fn reverse(yes: bool) {
     if yes == on { return }
     on = yes
-    if yes { text("\x1b[7m") } else { text("\x1b[m") }
+    if yes { write("\x1b[7m") } else { write("\x1b[m") }
 }
 pub fn clear() {
     reverse(false)
-    text("\x1b[H\x1b[2J")
+    write("\x1b[H\x1b[2J")
 }
 // The lines from `top` to `end` go up or down by one.
 pub fn scroll(top: u8, end: u8, up: bool) {
-    text("\x1b[")
+    write("\x1b[")
     number(top)
-    put(';')
+    putc(';')
     number(end)
-    put('r')
+    putc('r')
     if up {
         go(end, 1)
-        text("\x1bD")
+        write("\x1bD")
     } else {
         go(top, 1)
-        text("\x1bM")
+        write("\x1bM")
     }
-    text("\x1b[r")
+    write("\x1b[r")
 }
 pub fn times(c: u8, k: u8) {
     if c == ' ' && k > 12 && !on {
         // Erased, then stepped over: FUZIX takes long for every byte.
-        text("\x1b[")
+        write("\x1b[")
         number(k)
-        text("X\x1b[")
+        write("X\x1b[")
         number(k)
-        put('C')
+        putc('C')
         return
     }
-    for i in 0..k { put(c) }
+    for i in 0..k { putc(c) }
 }
 pub fn begin() {
     tty.raw()
     // Writing in the last column goes nowhere else.
-    text("\x1b[?7l\x1b[r")
+    write("\x1b[?7l\x1b[r")
     on = true
     reverse(false)
 }
 pub fn end() {
     clear()
-    text("\x1b[?7h")
+    write("\x1b[?7h")
     flush()
     tty.normal()
-}
-// ---- frames ----
-pub const ACROSS: u8 = 0xc4
-pub const DOWN: u8 = 0xb3
-// The line above or below a frame, with a title in it.
-pub fn edge(row: u8, col: u8, wide: u8, left: u8, right: u8, title: []u8) {
-    go(row, col)
-    put(left)
-    if title.len == 0 { times(ACROSS, wide - 2) } else {
-        put(ACROSS)
-        put(' ')
-        text(title)
-        put(' ')
-        times(ACROSS, wide - 5 - u8(title.len))
-    }
-    put(right)
-}
-// An empty box.
-pub fn frame(row: u8, col: u8, high: u8, wide: u8, title: []u8) {
-    edge(row, col, wide, 0xda, 0xbf, title)
-    for i in 1..high - 1 {
-        go(row + i, col)
-        put(DOWN)
-        times(' ', wide - 2)
-        put(DOWN)
-    }
-    edge(row + high - 1, col, wide, 0xc0, 0xd9, "")
 }
 // ---- keys ----
 // Characters are themselves. With CTRL and ALT: a letter for ALT is a capital one.
 pub const ESC: u16 = 27
 pub const UP: u16 = 0x101
-pub const DOWN_: u16 = 0x102
+pub const DOWN: u16 = 0x102
 pub const RIGHT: u16 = 0x103
 pub const LEFT: u16 = 0x104
 pub const HOME: u16 = 0x105
@@ -123,13 +96,6 @@ pub const PGDN: u16 = 0x10a
 pub const F0: u16 = 0x110       // F1 is one more
 pub const CTRL: u16 = 0x1000
 pub const ALT: u16 = 0x2000
-pub const CTRL_LEFT: u16 = 0x1104
-pub const CTRL_RIGHT: u16 = 0x1103
-pub const CTRL_HOME: u16 = 0x1105
-pub const CTRL_END: u16 = 0x1106
-pub const CTRL_F9: u16 = 0x1119
-pub const ALT_F5: u16 = 0x2115
-pub const ALT_X: u16 = 0x2058
 const NOTHING: u16 = 0xffff
 var keys: [32]u8
 var from: u8
@@ -144,7 +110,7 @@ pub fn more() -> bool {
 }
 // One byte; NOTHING when no one comes in time.
 fn byte() -> u16 {
-    if !more() { to = u8(tty.typed(&keys)) }
+    if !more() { if let Ok(n) = tty.read(&keys) { to = u8(n) } }
     if from == to { return NOTHING }
     from += 1
     return u16(keys[from - 1])

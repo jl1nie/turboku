@@ -1,5 +1,5 @@
 //! Files as modules: finds them, puts them in order, and gives every name its full form
-//! ("con.puts"), so that the rest of the compiler sees one list of items.
+//! ("con.write"), so that the rest of the compiler sees one list of items.
 //!
 //! What another file may see is decided here from its `pub` items alone. Bodies are never
 //! looked at from outside, so a file can be translated knowing only the public parts of
@@ -33,7 +33,7 @@ fn read(name: &str, file: &str, src: &str, places: &Places) -> Res<Module> {
     let toks = lexer::lex(src).map_err(at)?;
     // print and format are written with these.
     let has = |p: &str| toks.iter().find(|t| t.t == lexer::T::P(if p == "print" { "print" } else { "format" })).map(|t| t.line);
-    let more = [("con", has("print")), ("fmt", has("print").or(has("format")))];
+    let more = [("con", has("print")), ("fmt", has("print").or(has("format"))), ("str", has("print").or(has("format")))];
     let (mut uses, mut items) = parser::parse(toks).map_err(at)?;
     for (n, line) in more {
         if let Some(line) = line

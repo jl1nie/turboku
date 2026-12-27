@@ -13,7 +13,7 @@ var wd: [N]u16
 let known: [N]u8 = [3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5, 8]
 fn show(x: u16) {
     con.putn(x)
-    con.puts(" ")
+    con.write(" ")
 }
 fn fill() {
     for i in 0..N {

@@ -58,13 +58,12 @@ pub fn num() -> u16 {
     if h < 128 { return u16(h) }
     return u16(h & 127) << 8 | u16(byte())
 }
-// Kept for good; its length is in `size`.
-pub var size: u16
-pub fn text() -> *u8 {
-    size = num()
+// Kept for good.
+pub fn text() -> []u8 {
+    let size = num()
     let p = mem.keep(size)
     for i in 0..size { p[i] = byte() }
-    return p
+    return p[0..size]
 }
 
 // ---- a function ----
@@ -166,8 +165,8 @@ pub fn ex() -> *tree.Ex {
         }
         tree.CALL => return call(w)
         tree.HELP => {
-            let p = text()
-            return tree.one(op, 2, size, p as *tree.Ex)
+            let s = text()
+            return tree.one(op, 2, s.len, (&s[0]) as *tree.Ex)
         }
         _ => {}
     }

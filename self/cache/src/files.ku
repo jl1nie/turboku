@@ -1,5 +1,4 @@
 // The files of this stage: up to three that are read at once, and OUT.o.
-unsafe
 use os
 use disk
 use str
@@ -70,7 +69,7 @@ var failed: bool
 pub var high: u16               // how much is written
 pub var low: u16
 pub fn create(name: *u8) -> bool {
-    let Ok(f) = os.create(str.from(name)) else { return false }
+    let Ok(f) = os.creat(str.from(name)) else { return false }
     out = Some(f)
     return true
 }
@@ -90,9 +89,9 @@ pub fn put_word(x: u16) {
     put(u8(x))
 }
 pub fn put_num(x: u16) { if x < 128 { put(u8(x)) } else { put_word(x | 0x8000) } }
-pub fn put_text(p: *u8, n: u16) {
-    put_num(n)
-    for i in 0..n { put(p[i]) }
+pub fn put_text(s: []u8) {
+    put_num(s.len)
+    for c in s { put(c) }
 }
 // Puts this at the start: before, the file says nothing.
 pub fn finish(head: []u8) -> bool {
@@ -104,4 +103,4 @@ pub fn finish(head: []u8) -> bool {
     out = None
     return !failed
 }
-pub fn remove(name: *u8) { os.remove(str.from(name)) }
+pub fn remove(name: *u8) { os.unlink(str.from(name)) }

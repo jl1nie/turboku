@@ -19,7 +19,7 @@ var there: bool                 // they are on the disk
 pub var trouble: bool           // it could not be written
 
 fn temp(which: []u8, to: []mut u8) -> []u8 from to {
-    return format(to, "tku{proc.id()}.{which}")
+    return format(to, "tku{os.getpid()}.{which}")
 }
 pub fn more() -> bool { return rest || below != 0 }
 // Whether some of the text is not in memory.
@@ -34,11 +34,11 @@ pub fn forget() {
     if !there { return }
     there = false
     var b: [16]u8
-    os.remove(temp("a", &b))
-    os.remove(temp("b", &b))
+    os.unlink(temp("a", &b))
+    os.unlink(temp("b", &b))
 }
 pub fn load(name: []u8) -> Result<u16, Error> {
-    let f = os.open(name)? "The file cannot be opened"
+    let f = os.open(name, os.READ)? "The file cannot be opened"
     forget()
     format(&origin, "{name}")
     let to = text.room_behind()
@@ -92,15 +92,15 @@ fn put(which: []u8, at: u32, s: []u8, more: []u8) -> bool {
     let name = temp(which, &b)
     if !there {
         var c: [16]u8
-        let Ok(f) = os.create(temp("a", &c)) else { return false }
+        let Ok(f) = os.creat(temp("a", &c)) else { return false }
         os.close(f)
-        let Ok(g) = os.create(temp("b", &c)) else { return false }
+        let Ok(g) = os.creat(temp("b", &c)) else { return false }
         os.close(g)
         there = true
     }
     // Into what is there.
-    let Ok(f) = os.update(name) else { return false }
-    if let Ok(_) = os.seek(&f, at) { return all(&f, s) && all(&f, more) }
+    let Ok(f) = os.open(name, os.WRITE) else { return false }
+    if let Ok(_) = os.lseek(&f, i32(at), os.SEEK_SET) { return all(&f, s) && all(&f, more) }
     return false
 }
 fn all(f: &os.File, s: []u8) -> bool {
@@ -109,8 +109,8 @@ fn all(f: &os.File, s: []u8) -> bool {
     return false
 }
 fn get(name: []u8, at: u32, to: []mut u8) -> u16 {
-    let Ok(f) = os.open(name) else { return 0 }
-    os.seek(&f, at)
+    let Ok(f) = os.open(name, os.READ) else { return 0 }
+    os.lseek(&f, i32(at), os.SEEK_SET)
     return fill(&f, to)
 }
 fn front_goes(most: u16) -> u16 {
@@ -209,8 +209,8 @@ pub fn turn(cur: u16) -> Option<u16> {
 }
 // ---- writing ----
 fn all_of(f: &os.File, name: []u8, from: u32, n: u32) -> u32 {
-    let Ok(g) = os.open(name) else { return 0 }
-    os.seek(&g, from)
+    let Ok(g) = os.open(name, os.READ) else { return 0 }
+    os.lseek(&g, i32(from), os.SEEK_SET)
     var b: [512]u8
     var done: u32 = 0
     while done < n {
@@ -228,7 +228,7 @@ fn text_part(f: &os.File, from: u16, to: u16) -> bool {
 }
 // The text from one place to another as a file.
 pub fn write(name: []u8, from: u16, to: u16) -> Result<u16, Error> {
-    let f = os.create(name)? "The file cannot be written"
+    let f = os.creat(name)? "The file cannot be written"
     let ok = text_part(&f, from, to)
     os.close(f)
     if !ok { return Err(Error("The disk is full")) }
@@ -241,7 +241,7 @@ pub fn save(name: []u8) -> Result<u16, Error> {
     var b: [16]u8
     let last = temp("c", &b)
     let s = format(&new, "{name[..files.folder(name)]}{last}")
-    let f = os.create(s)? "The file cannot be written"
+    let f = os.creat(s)? "The file cannot be written"
     var ok = all_of(&f, temp("a", &b), 0, above) == above && text_part(&f, 0, text.len)
     var size = above + u32(text.len)
     let was = below
@@ -260,7 +260,7 @@ pub fn save(name: []u8) -> Result<u16, Error> {
     os.close(f)
     if ok { match os.rename(s, name) { Ok(_) => {}, Err(_) => ok = false } }
     if !ok {
-        os.remove(s)
+        os.unlink(s)
         return Err(Error("The disk is full"))
     }
     format(&origin, "{name}")

@@ -5,8 +5,8 @@ use str
 
 // Both files are closed wherever this ends.
 fn copy(from: []u8, to: []u8) -> Result<u16, u8> {
-    let f = os.open(from)?
-    let t = os.create(to)?
+    let f = os.open(from, os.READ)?
+    let t = os.creat(to)?
     var buf: [512]u8
     var all: u16 = 0
     loop {
@@ -20,19 +20,19 @@ fn copy(from: []u8, to: []u8) -> Result<u16, u8> {
 }
 fn main(args: []*u8) -> u8 {
     if args.len != 3 {
-        con.puts("copy FROM TO\n")
+        con.write("copy FROM TO\n")
         return 1
     }
     match copy(str.from(args[1]), str.from(args[2])) {
         Ok(n) => {
             con.putn(n)
-            con.puts(" bytes\n")
+            con.write(" bytes\n")
             return 0
         }
         Err(e) => {
             con.write(str.from(args[1]))
-            con.puts(": ")
-            con.write(os.why(e))
+            con.write(": ")
+            con.write(os.strerror(e))
             con.putc('\n')
             return e
         }

@@ -4,16 +4,16 @@ use os
 use say
 
 pub fn open(name: []u8) -> Option<os.File> {
-    let Ok(f) = os.open(name) else { return None }
+    let Ok(f) = os.open(name, os.READ) else { return None }
     return Some(f)
 }
 pub fn create(name: []u8) -> Option<os.File> {
-    let Ok(f) = os.create(name) else { say.bad("cannot open a file for the output") }
+    let Ok(f) = os.creat(name) else { say.bad("cannot open a file for the output") }
     return Some(f)
 }
 // How much came; 0 at the end.
 pub fn read(file: &mut Option<os.File>, to: []mut u8) -> u16 {
-    var r: Result<u16, u8> = Err(os.MISSING)
+    var r: Result<u16, u8> = Err(os.ENOENT)
     if let Some(f) = replace(file, None) {
         r = os.read(&f, to)
         file = Some(f)
@@ -22,7 +22,7 @@ pub fn read(file: &mut Option<os.File>, to: []mut u8) -> u16 {
     return 0
 }
 pub fn write(file: &mut Option<os.File>, s: []u8) -> Result<u16, u8> {
-    var r: Result<u16, u8> = Err(os.MISSING)
+    var r: Result<u16, u8> = Err(os.ENOENT)
     if let Some(f) = replace(file, None) {
         r = os.write(&f, s)
         file = Some(f)
@@ -36,6 +36,6 @@ pub fn send(file: &mut Option<os.File>, s: []u8) {
 // To the place `at`, counted from `from`.
 pub fn go(file: &mut Option<os.File>, from: u32, at: u16) {
     let Some(f) = replace(file, None) else { return }
-    os.seek(&f, from + u32(at))
+    os.lseek(&f, i32(from + u32(at)), os.SEEK_SET)
     file = Some(f)
 }

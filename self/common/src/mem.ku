@@ -10,6 +10,7 @@ pub var least: u16
 // Bytes that grow behind what stays: the code of the function at hand.
 pub var code: *u8 = say.NOWHERE as *u8
 pub var n: u16
+pub fn made() -> []u8 { return code[0..n] }
 
 // The stack comes down to here at most: below may be variables.
 var stack: u16
@@ -34,6 +35,8 @@ pub fn keep(k: u16) -> *u8 {
     room()
     return p
 }
+// The same as a slice.
+pub fn bytes(k: u16) -> []mut u8 { return keep(k)[0..k] }
 // Gives the last of what was kept back.
 pub fn give(k: u16) {
     low -= k

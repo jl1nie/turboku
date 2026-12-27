@@ -8,6 +8,8 @@ use str
 use proc
 use tty
 use term
+use frame
+use keys
 use text
 use view
 use box
@@ -42,7 +44,7 @@ fn tell(s: []u8) {
     box.say(s)
     redraw()
 }
-fn failed(e: Error) { tell(str.from(e.text)) }
+fn failed(e: Error) { tell(e.text) }
 // ---- typing ----
 fn full() { tell("There is no more memory for the text") }
 fn column() -> u16 { return view.column_of(view.cur) }
@@ -233,13 +235,13 @@ fn read_block() {
                 view.block = true
                 view.settle()
             }
-            Err(e) => box.say(str.from(e.text))
+            Err(e) => box.say(e.text)
         }
     }
     redraw()
 }
 fn include(file: []u8) -> Result<u16, Error> {
-    let f = os.open(file)? "The file cannot be opened"
+    let f = os.open(file, os.READ)? "The file cannot be opened"
     var buf: [128]u8
     var n: u16 = 0
     loop {
@@ -259,7 +261,7 @@ fn write_block() {
         build.changed()
         match pages.write(str.until(&file, 0), text.marks[text.FROM], text.marks[text.TO]) {
             Ok(_) => {}
-            Err(e) => box.say(str.from(e.text))
+            Err(e) => box.say(e.text)
         }
     }
     redraw()
@@ -525,7 +527,7 @@ fn run() {
     build.level = menu.level
     if text.changed || build.source().len == 0 || !build.ready() { if !compile() { return } }
     build.run()
-    tty.out("\r\nPress a key for TurboKu")
+    tty.write("\r\nPress a key for TurboKu")
     term.key()
     redraw()
 }
@@ -556,11 +558,11 @@ let lines: [16][]u8 = [
 ]
 fn help() {
     box.drawn = true
-    term.frame(3, 6, 18, 70, "Keys")
+    frame.frame(3, 6, 18, 70, "Keys")
     var r: u8 = 4
     for l in lines {
         term.go(r, 8)
-        term.text(l)
+        term.write(l)
         r += 1
     }
     term.key()
@@ -631,7 +633,7 @@ fn choose(first: u8) {
 fn second(c: []u8) -> u8 {
     term.go(term.ROWS, 74)
     term.reverse(true)
-    term.text(c)
+    term.write(c)
     term.reverse(false)
     let k = term.key()
     menu.hints()
@@ -705,23 +707,23 @@ fn up() { if view.line > 1 { view.go_line(view.line - 1) } }
 fn key(k: u16) {
     match k {
         term.UP | 5 => up()
-        term.DOWN_ | 24 => view.go_line(view.line + 1)
+        term.DOWN | 24 => view.go_line(view.line + 1)
         term.LEFT | 19 => left()
         term.RIGHT | 4 => right()
         term.HOME => home()
         term.END => end()
         term.PGUP | 18 => view.go_line(view.page(false))
         term.PGDN | 3 => view.go_line(view.page(true))
-        term.CTRL_LEFT | 1 => {
+        keys.CTRL_LEFT | 1 => {
             view.go(word_left())
             moved()
         }
-        term.CTRL_RIGHT | 6 => {
+        keys.CTRL_RIGHT | 6 => {
             view.go(word_right())
             moved()
         }
-        term.CTRL_HOME => to_start()
-        term.CTRL_END => to_end()
+        keys.CTRL_HOME => to_start()
+        keys.CTRL_END => to_end()
         23 => {
             view.roll(false)
             if view.line >= view.top_line() + u16(view.high) { up() }
@@ -755,9 +757,9 @@ fn key(k: u16) {
         term.F0 + 8 => next_mistake()
         term.F0 + 9 => compile()
         term.F0 + 10 => choose(0)
-        term.CTRL_F9 => run()
-        term.ALT_F5 | term.F0 + 12 => screen()
-        term.ALT_X => do_(menu.Do.Quit)
+        keys.CTRL_F9 => run()
+        keys.ALT_F5 | term.F0 + 12 => screen()
+        keys.ALT_X => do_(menu.Do.Quit)
         _ => if k >= ' ' && k < 256 { character(u8(k)) } else if k & term.ALT != 0 {
             let m = menu.with(u8(k))
             if m != 255 { choose(m) }
@@ -774,12 +776,12 @@ fn main(args: []*u8) -> u8 {
         } else { file = Some(args[i]) }
         i += 1
     }
-    if !tty.start() {
+    if let Err(_) = tty.start() {
         print("tku needs a terminal\n")
         return 1
     }
     proc.stops(false)           // control-C ends the program that runs, not this one
-    text.start(os.memory(1500))
+    text.start(1500)
     options.load()
     build.project = os.is_there("ku.toml")
     term.begin()

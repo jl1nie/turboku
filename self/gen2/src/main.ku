@@ -1,5 +1,4 @@
 // From the file between the stages to code whose addresses are open:  ku-gen2 IN OUT
-unsafe
 use con
 use os
 use mem
@@ -22,8 +21,7 @@ fn data(sym: u16, old: bool) {
         if n == 255 || old && n == 254 {
             var s = obj.symbols
             if n == 255 { s = load.num() } else {
-                let p = load.text()
-                s += u16(obj.find(p[0..load.size]))
+                s += u16(obj.find(load.text()))
             }
             var more: u16 = 0
             if old && n == 255 { more = load.word() }
@@ -50,12 +48,11 @@ fn main(args: []mut *u8) -> u8 {
         if k == 'S' {
             mem.low = l
             obj.begin(sym)
-            for i in 0..load.size { obj.byte(name[i]) }
+            for c in name { obj.byte(c) }
             obj.byte(0)
             continue
         }
-        say.where = Some(name)
-        say.wlen = u8(load.size)
+        say.where = name
         match k {
             'G' => obj.space(sym, load.word())
             'D' => {
@@ -63,12 +60,12 @@ fn main(args: []mut *u8) -> u8 {
                 data(sym, false)
             }
             'X' => {
-                obj.part_is(sym, name, load.size)
+                obj.part_is(sym, name)
                 load.byte()
                 for i in 0..load.num() { load.byte() }
             }
             'F' | 'O' => {
-                if str.eq(name[0..load.size], "main") { main = sym }
+                if str.eq(name, "main") { main = sym }
                 if k == 'O' {
                     load.ret = load.byte()
                     data(sym, true)
@@ -77,7 +74,7 @@ fn main(args: []mut *u8) -> u8 {
             }
             _ => say.bad("the file between the stages is damaged")
         }
-        say.where = None
+        say.where = ""
         mem.high = m
         mem.low = l
         mem.code = mem.keep(0)
@@ -87,6 +84,6 @@ fn main(args: []mut *u8) -> u8 {
     obj.end(main, gives)
     if next.at(args, 3) { next.go(args, 3) }
     con.putn(mem.least)
-    con.puts(" bytes of the last stage were free\n")
+    con.write(" bytes of the last stage were free\n")
     return 0
 }

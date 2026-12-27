@@ -770,6 +770,9 @@ fn look(m: &Make, start: State, inner: bool) {
             }
             s.insert(*v, x);
         }
+        if let K::Dead(v) = &evs[i].k {
+            s.retain(|x, _| !v.contains(x))
+        }
         for t in &evs[i].to {
             let new = match &mut has[*t] {
                 x @ None => {

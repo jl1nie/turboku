@@ -1,6 +1,6 @@
 // What print("..{x}..") and format(&buf, "..{x}..") are made of.
-// A shape is a word: the low byte says how wide the value is at least, the high byte is
-unsafe
+// They are not for programs. A shape is a word: the low byte says how wide the value is at
+// least, the high byte is made of these.
 const HEX: u8 = 1
 const ZEROS: u8 = 2             // filled with 0 instead of blanks
 const SIGNED: u8 = 4
@@ -30,7 +30,10 @@ fn shaped(from: u8, minus: bool, shape: u16) -> []u8 {
     }
     return room[u16(at)..]
 }
-fn hex(n: u8) -> u8 { return "0123456789ABCDEF"[n & 15] }
+let hexes: [16]u8 = "0123456789ABCDEF"
+fn hex(n: u8) -> u8 {
+    return hexes[n & 15]
+}
 pub fn digits(n: u16, shape: u16) -> []u8 {
     var at: u8 = 40
     var rest = n
@@ -82,12 +85,6 @@ pub fn one(c: u8, wide: u16) -> []u8 {
         n += 1
     }
     return room[..n]
-}
-// A text that ends in 0, as a slice without the 0.
-pub fn from(p: *u8) -> []u8 {
-    var n: u16 = 0
-    while p[n] != 0 { n += 1 }
-    return p[0..n]
 }
 // Blanks behind a text, until it is as wide as that.
 pub fn fill(s: []u8, wide: u16) -> []u8 {

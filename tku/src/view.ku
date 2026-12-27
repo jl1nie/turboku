@@ -1,6 +1,7 @@
 // The window with the text: what of it is seen, and how it gets to the screen.
 use str
 use term
+use frame
 use text
 
 pub const FIRST: u8 = 3         // its first line on the screen
@@ -80,7 +81,7 @@ fn put(r: u8, start: u16) {
         if to > first {
             term.reverse(block && p >= text.marks[text.FROM] && p < text.marks[text.TO])
             while x < to {
-                if x >= first && x < lim { term.put(c) }
+                if x >= first && x < lim { term.putc(c) }
                 x += 1
             }
         }
@@ -121,9 +122,9 @@ pub fn broken(gone: bool) {
 fn frame_row(r: u8) {
     used[r] = 0
     term.go(FIRST + r, 1)
-    term.put(term.DOWN)
+    term.putc(frame.DOWN)
     term.go(FIRST + r, term.COLS)
-    term.put(term.DOWN)
+    term.putc(frame.DOWN)
 }
 // The window starts with this line.
 fn start_with(n: u16) {
@@ -276,15 +277,15 @@ fn status(x: u16) {
     var b: [24]u8
     term.go(FIRST + high, 4)
     let s = format(&b, " {line}:{x + 1} ")
-    if text.changed { term.put('*') } else { term.put(term.ACROSS) }
-    term.text(s)
-    if over { term.text("Over ") }
-    term.times(term.ACROSS, 22 - u8(s.len) - u8(over) * 5)
+    if text.changed { term.putc('*') } else { term.putc(frame.ACROSS) }
+    term.write(s)
+    if over { term.write("Over ") }
+    term.times(frame.ACROSS, 22 - u8(s.len) - u8(over) * 5)
 }
 fn title() {
     var t = str.until(&name, 0)
     if t.len == 0 { t = "NONAME.ku" }
-    term.edge(FIRST - 1, 1, term.COLS, 0xda, 0xbf, t)
+    frame.edge(FIRST - 1, 1, term.COLS, 0xda, 0xbf, t)
 }
 // Something was over the title and the first lines, up to this column of the screen.
 pub fn uncover(lines: u8, column: u8) {
@@ -298,11 +299,11 @@ pub fn draw() {
     title()
     for r in 0..high {
         term.go(FIRST + r, 1)
-        term.put(term.DOWN)
+        term.putc(frame.DOWN)
         term.times(' ', WIDE)
-        term.put(term.DOWN)
+        term.putc(frame.DOWN)
         used[r] = 0
     }
-    term.edge(FIRST + high, 1, term.COLS, 0xc0, 0xd9, "")
+    frame.edge(FIRST + high, 1, term.COLS, 0xc0, 0xd9, "")
     all()
 }

@@ -39,10 +39,11 @@ pub fn list(path: []u8, to: []mut u8) -> u16 {
     var n: u16 = 0
     var at: []u8 = "."
     if path.len != 0 { at = path }
-    let Ok(d) = os.open(at) else { return 0 }
+    let Ok(d) = os.open(at, os.READ) else { return 0 }
     var one: [NAME]u8
     while (n + 1) * NAME <= to.len {
-        let Some(s) = os.entry(&d, &one) else { break }
+        let Ok(s) = os.readdir(&d, &one) else { break }
+        if s.len == 0 { break }
         let l = s.len
         let up = str.eq(s, "..")
         var dot: u16 = l

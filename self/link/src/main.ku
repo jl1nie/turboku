@@ -1,6 +1,5 @@
 // The last stage: from code whose addresses are open to a program for FUZIX.  ku-link OUT PARTS [-]
 // With - the files of the other stages, OUT.j, OUT.k, OUT.k1 and OUT.k2, go as well.
-unsafe
 use con
 use os
 use disk
@@ -9,7 +8,7 @@ use say
 use str
 
 const ORG: u16 = 0x0100
-fn bad(t: *u8) -> ! { say.bad(t) }
+fn bad(t: []u8) -> ! { say.bad(t) }
 
 // ---- files ----
 struct File { file: Option<os.File>, n: u16, k: u16, buf: [256]u8 }
@@ -19,11 +18,9 @@ var syms: File
 var out: File
 var path: [84]u8
 fn set_path(name: *u8, end: u8) -> u8 {
-    var k: u8 = 0
-    while name[k] != 0 && k < 80 {
-        path[k] = name[k]
-        k += 1
-    }
+    let s = str.from(name)
+    var k = u8(min(s.len, 80))
+    for i in 0..k { path[i] = s[i] }
     if end != 0 {
         path[k] = '.'
         path[k + 1] = end
@@ -69,7 +66,7 @@ fn flush() {
 fn remove(name: *u8, end: u8, more: u8) {
     let k = u16(set_path(name, end))
     path[k] = more
-    os.remove(path[..k + u16(more != 0)])
+    os.unlink(path[..k + u16(more != 0)])
 }
 fn close(f: &mut File, name: *u8, end: u8) {
     f.file = None
@@ -82,29 +79,29 @@ fn close(f: &mut File, name: *u8, end: u8) {
 // which part (from 1; 255: main), and the bytes. The first one is the header and what runs
 // before main.
 const PARTS: u8 = 60
-var parts = say.NOWHERE as **u8  // behind the names
+var data: []mut u8 = ""          // the file
+var parts: [PARTS]u16            // where in it, behind the names
 var place: [PARTS]u16
 var need: [PARTS]bool
 var count: u8
-var first = say.NOWHERE as *u8
-fn number(p: *u8) -> u16 { return u16(p[0]) << 8 | u16(p[1]) }
+fn number(p: u16) -> u16 { return u16(data[p]) << 8 | u16(data[p + 1]) }
+// Where the next one begins.
+fn behind(p: u16) -> u16 { return p + number(p) + u16(data[p + 2]) * 3 + 3 }
 fn length(i: u8) -> u16 { return number(parts[i]) }
 fn load(name: *u8) {
     open(&code, name, 0)
     let size: u16 = 8000
-    let room = mem.keep(size)
-    let n = disk.read(&code.file, room[0..size])
+    data = mem.bytes(size)
+    let n = disk.read(&code.file, data)
     if n == 0 || n == size { bad("cannot read the file with the parts") }
     close(&code, name, 0)
-    count = room.*
+    count = data[0]
     if count >= PARTS { bad("too many parts") }
-    first = room + 1
-    parts = mem.keep(u16(count) * 2) as **u8
-    var p = first
+    var p: u16 = 1
     for i in 0..count {
-        p += u16(p.*) + 1
+        p += u16(data[p]) + 1
         parts[i] = p
-        p += number(p) + u16(p[2]) * 3 + 3
+        p = behind(p)
     }
 }
 // The part whose name comes next in the file of the symbols.
@@ -112,37 +109,36 @@ var s: [40]u8
 fn find(n: u8) -> u8 {
     if n > 40 { bad("a name is too long") }
     for i in 0..n { s[i] = get(&syms) }
-    var p = first
+    let name = s[..u16(n)]
+    var p: u16 = 1
     for i in 0..count {
-        if p.* == n {
-            var k: u8 = 0
-            while k < n && p[k + 1] == s[k] { k += 1 }
-            if k == n {
-                needed(i)
-                return i
-            }
+        if data[p] == n && str.eq(data[p + 1..p + 1 + u16(n)], name) {
+            needed(i)
+            return i
         }
-        p = parts[i]
-        p += number(p) + u16(p[2]) * 3 + 3
+        p = behind(parts[i])
     }
-    say.where = Some(&s[0])
-    say.wlen = n
+    say.where = name
     bad("there is no such part: it is wanted")
 }
 fn needed(k: u8) {
     if need[k] { return }
     need[k] = true
     var r = parts[k] + 3
-    for j in 0..parts[k][2] {
-        if r[2] != 255 { needed(r[2] - 1) }
+    for j in 0..data[parts[k] + 2] {
+        if data[r + 2] != 255 { needed(data[r + 2] - 1) }
         r += 3
     }
 }
 
 // ---- symbols ----
 // For each its address, and what that is: ABS, or more to do.
-var where = say.NOWHERE as *u16
-var how = say.NOWHERE as *u8
+var where: []mut u8 = ""
+var how: []mut u8 = ""
+fn is_at(w: u16, a: u16) {
+    where[w * 2] = u8(a >> 8)
+    where[w * 2 + 1] = u8(a)
+}
 var symbols: u16
 const ABS: u8 = 1
 const REST: u8 = 2              // behind the code
@@ -152,7 +148,7 @@ var rest: u16
 var top: u16
 fn address(w: u16) -> u16 {
     if w >= symbols { return place[routines[w - symbols]] }
-    let a = where[w]
+    let a = u16(where[w * 2]) << 8 | u16(where[w * 2 + 1])
     match how[w] {
         ABS => return a
         REST => return a + top
@@ -163,23 +159,24 @@ fn address(w: u16) -> u16 {
 fn too_much() -> ! { bad("the program needs too much memory") }
 fn put_part(i: u8, main: u16) {
     let p = parts[i]
-    let k = p[2]
+    let k = data[p + 2]
     let body = p + 3 + u16(k) * 3
     var r = p + 3
     for j in 0..k {
         let at = body + number(r)
         var v = number(at)
-        if r[2] == 255 { v += main } else { v += place[r[2] - 1] }
-        at[0] = u8(v >> 8)
-        at[1] = u8(v)
+        let of = data[r + 2]
+        if of == 255 { v += main } else { v += place[of - 1] }
+        data[at] = u8(v >> 8)
+        data[at + 1] = u8(v)
         r += 3
     }
-    for j in 0..length(i) { put(body[j]) }
+    for c in data[body..body + length(i)] { put(c) }
 }
 var pool: [24000]u8
 fn main(args: []*u8) -> u8 {
     if args.len < 3 {
-        con.puts("ku-link OUT PARTS\n")
+        con.write("ku-link OUT PARTS\n")
         return 1
     }
     mem.start(3840)
@@ -189,9 +186,9 @@ fn main(args: []*u8) -> u8 {
     get(&syms)
     symbols = word(&syms)
     word(&syms)
-    where = mem.keep(symbols * 2) as *u16
-    how = mem.keep(symbols)
-    for i in 0..symbols { how[i] = 0 }
+    where = mem.bytes(symbols * 2)
+    how = mem.bytes(symbols)
+    for h in &how { h.* = 0 }
     let start = ORG + length(0)
     var main: u16 = 0xffff
     var gives = false
@@ -205,17 +202,17 @@ fn main(args: []*u8) -> u8 {
         match k {
             'A' => {
                 how[a] = ABS
-                where[a] = b + start
+                is_at(a, b + start)
             }
             'G' => {
                 how[a] = REST
-                where[a] = rest
+                is_at(a, rest)
                 rest += b
                 if rest < b { too_much() }
             }
             'X' => {
                 how[a] = PART
-                where[a] = u16(find(u8(b)))
+                is_at(a, u16(find(u8(b))))
             }
             'N' => {
                 if r == 32 { bad("too many routines") }
@@ -248,13 +245,13 @@ fn main(args: []*u8) -> u8 {
     if last < top || last > 0xdc00 { too_much() }
     // The header, and whether main gives a number.
     let p = parts[0]
-    let h = p + 3 + u16(p[2]) * 3
+    let h = p + 3 + u16(data[p + 2]) * 3
     let size = here - ORG
-    h[6] = u8(size >> 8)
-    h[7] = u8(size)
-    h[10] = u8(rest >> 8)
-    h[11] = u8(rest)
-    if gives { h[length(0) - 6] = 0x12 }
+    data[h + 6] = u8(size >> 8)
+    data[h + 7] = u8(size)
+    data[h + 10] = u8(rest >> 8)
+    data[h + 11] = u8(rest)
+    if gives { data[h + length(0) - 6] = 0x12 }
     let entry = address(main)
     out.file = disk.create(str.from(name))
     put_part(0, entry)
@@ -283,7 +280,7 @@ fn main(args: []*u8) -> u8 {
     for j in full..here { put(0) }
     flush()
     close(&out, name, 0)
-    os.executable(str.from(name))
+    os.chmod(str.from(name), 0x1ed)
     close(&code, name, 't')
     close(&refs, name, 'r')
     if args.len > 3 {
@@ -293,8 +290,8 @@ fn main(args: []*u8) -> u8 {
         remove(name, 'k', '2')
     }
     con.putn(size)
-    con.puts(" bytes, memory up to ")
+    con.write(" bytes, memory up to ")
     con.puthex(last)
-    con.puts("\n")
+    con.write("\n")
     return 0
 }

@@ -16,13 +16,13 @@ const COND: u8 = 146
 const FUN: u8 = 147
 const CLO: u8 = 149
 const LIST: u8 = 150
-let simple: [8]*u8 = ["nothing", "bool", "u8", "i8", "u16", "i16", "u32", "i32"]
+let simple: [8][]u8 = ["nothing", "bool", "u8", "i8", "u16", "i16", "u32", "i32"]
 
 // Shows the one at the start of `t`; gives where the text goes on.
 pub fn show(t: []u8) -> u16 {
     let k = t[0]
     if k < PTR {
-        con.puts(simple[k - VOID])
+        con.write(simple[k - VOID])
         return 1
     }
     var at: u16 = 1
@@ -30,10 +30,10 @@ pub fn show(t: []u8) -> u16 {
     let more = t[1..at]
     match k {
         PTR => con.putc('*')
-        SLICE => if more[0] == '0' { con.puts("[]") } else { con.puts("[]mut ") }
+        SLICE => if more[0] == '0' { con.write("[]") } else { con.write("[]mut ") }
         ARR | LIST => {
             con.putc('[')
-            if k == LIST { con.puts("..") }
+            if k == LIST { con.write("..") }
             con.write(more)
             con.putc(']')
         }
@@ -43,7 +43,7 @@ pub fn show(t: []u8) -> u16 {
             for i in '1'..more[0] {
                 if i != '1' { at += 2 }
                 at += show(t[at..])
-                con.puts(", ")
+                con.write(", ")
             }
             at += show(t[at..])
             con.putc(')')
@@ -55,30 +55,30 @@ pub fn show(t: []u8) -> u16 {
             con.putc('<')
             at += show(t[at..])
             if t[at] == VOID { at += 1 } else {
-                con.puts(", ")
+                con.write(", ")
                 at += show(t[at..])
             }
             con.putc('>')
             return at
         }
         FUN => {
-            con.puts("fn(")
+            con.write("fn(")
             while t[at] != VOID {
                 // How it is lent: not, to read or to write.
                 if t[at + 1] != '0' { con.putc('&') }
-                if t[at + 1] == '2' { con.puts("mut ") }
+                if t[at + 1] == '2' { con.write("mut ") }
                 at += 2
                 at += show(t[at..])
-                if t[at] != VOID { con.puts(", ") }
+                if t[at] != VOID { con.write(", ") }
             }
             con.putc(')')
             at += 1
             if t[at] == VOID { return at + 1 }
-            con.puts(" -> ")
+            con.write(" -> ")
             return at + show(t[at..])
         }
         _ => {
-            if k == INT { con.puts("an integer") } else if k == COND { con.puts("a let") } else { con.puts("an unknown type") }
+            if k == INT { con.write("an integer") } else if k == COND { con.write("a let") } else { con.write("an unknown type") }
             return at + 2
         }
     }

@@ -3,6 +3,7 @@ use os
 use proc
 use tty
 use term
+use frame
 use text
 use view
 use files
@@ -44,9 +45,9 @@ pub fn say(s: []u8) {
 pub fn draw() {
     let row = view.FIRST + view.high
     if row >= term.ROWS - 1 { return }
-    term.edge(row + 1, 1, term.COLS, 0xda, 0xbf, "Messages")
+    frame.edge(row + 1, 1, term.COLS, 0xda, 0xbf, "Messages")
     show()
-    term.edge(row + 2 + LINES, 1, term.COLS, 0xc0, 0xd9, "")
+    frame.edge(row + 2 + LINES, 1, term.COLS, 0xc0, 0xd9, "")
 }
 pub fn show() {
     let row = view.FIRST + view.high
@@ -57,23 +58,23 @@ pub fn show() {
     var i = start(k)
     for r in 0..LINES {
         term.go(row + 2 + r, 1)
-        term.put(term.DOWN)
+        term.putc(frame.DOWN)
         term.reverse(many > 1 && k == now)
         k += 1
-        term.put(' ')
+        term.putc(' ')
         var n: u8 = 0
         while i < count {
             let c = said[i]
             i += 1
             if c == '\n' { break }
             if n < 76 {
-                term.put(c)
+                term.putc(c)
                 n += 1
             }
         }
         term.times(' ', 77 - n)
         term.reverse(false)
-        term.put(term.DOWN)
+        term.putc(frame.DOWN)
     }
     term.flush()
 }
@@ -92,11 +93,7 @@ fn learn() -> bool {
     list[0] = Some("-p")
     known = 0
     let Ok(c) = start_ku(&list, 1) else { return false }
-    while known < where.len {
-        let n = proc.read(&c, where[known..])
-        if n == 0 { break }
-        known += n
-    }
+    while known < where.len && let Ok(n) = proc.read(&c, where[known..]) && n != 0 { known += n }
     return proc.wait(c).code == 0
 }
 // Runs ku with these, the folder of the compiler and the source.
@@ -195,11 +192,7 @@ pub fn compile() -> bool {
     }
     clear()
     var got: [64]u8
-    loop {
-        let n = proc.read(&c, &got)
-        if n == 0 { break }
-        say(got[..n])
-    }
+    while let Ok(n) = proc.read(&c, &got) && n != 0 { say(got[..n]) }
     let end = proc.wait(c)
     let ok = end.code == 0 && end.signal == 0
     var file: [PATH]u8
@@ -245,8 +238,8 @@ fn keep(s: []u8) {
 }
 pub fn screen() {
     tty.normal()
-    if full { tty.out(kept[at..]) }
-    tty.out(kept[..at])
+    if full { tty.write(kept[at..]) }
+    tty.write(kept[..at])
     tty.raw()
 }
 pub fn run() {
@@ -277,10 +270,8 @@ pub fn run() {
         return
     }
     var got: [64]u8
-    loop {
-        let k = proc.read(&c, &got)
-        if k == 0 { break }
-        tty.out(got[..k])
+    while let Ok(k) = proc.read(&c, &got) && k != 0 {
+        tty.write(got[..k])
         keep(got[..k])
     }
     let end = proc.wait(c)

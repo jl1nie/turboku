@@ -1,5 +1,4 @@
 // The code of a program whose addresses are still open, in files for the last stage.
-unsafe
 use os
 use disk
 use rooms
@@ -31,6 +30,7 @@ fn flush(k: u8) {
 }
 pub var here: u16               // where the next byte is, from the first function on
 pub var symbols: u16
+let ends: [3]u8 = "trs"
 pub fn start(name: *u8, n: u16) {
     symbols = n
     here = 0
@@ -40,7 +40,7 @@ pub fn start(name: *u8, n: u16) {
     for j in 0..i { path[j] = s[j] }
     path[i] = '.'
     for k in 0..3 {
-        path[i + 1] = "trs"[k]
+        path[i + 1] = ends[k]
         outs[k].n = 0
         files[k] = disk.create(path[..i + 2])
     }
@@ -65,31 +65,33 @@ pub fn end(main: u16, gives: bool) {
 pub fn space(sym: u16, size: u16) { record('G', sym, size) }
 
 // Routines written in assembly get a number when they are mentioned first.
-var names: [200]u8              // the length, then the name, and so on
+// There are 12 that the compiler knows, with about 100 bytes.
+var names: [120]u8              // the length, then the name, and so on
 var end_of: u8
 pub fn find(s: []u8) -> u8 {
-    var p = &names[0]
+    var p: u8 = 0
     var k: u8 = 0
-    while p != &names[end_of] {
-        if str.eq((p + 1)[0..u16(p.*)], s) { return k }
-        p += u16(p.*) + 1
+    while p != end_of {
+        let from = u16(p) + 1
+        if str.eq(names[from..from + u16(names[p])], s) { return k }
+        p += names[p] + 1
         k += 1
     }
-    if u16(end_of) + s.len >= 199 { say.bad("too many routines") }
+    if u16(end_of) + s.len >= names.len { say.bad("too many routines") }
     record('N', s.len, 0)
-    p.* = u8(s.len)
+    names[p] = u8(s.len)
     for c in s {
         p += 1
-        p.* = c
+        names[p] = c
         send(SYMS, c)
     }
-    end_of += u8(s.len) + 1
+    end_of = p + 1
     return k
 }
 // A function that is written in assembly.
-pub fn part_is(sym: u16, name: *u8, n: u16) {
-    record('X', sym, n)
-    for i in 0..n { send(SYMS, name[i]) }
+pub fn part_is(sym: u16, name: []u8) {
+    record('X', sym, name.len)
+    for c in name { send(SYMS, c) }
 }
 
 // ---- code that is written at once ----

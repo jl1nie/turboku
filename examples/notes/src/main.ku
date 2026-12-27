@@ -17,14 +17,14 @@ fn main() {
     match file.open() {
         Ok(f) => {
             con.putn(save(&f))
-            con.puts(" bytes, ")
+            con.write(" bytes, ")
             con.putn(u16(file.free()))
-            con.puts(" slots free\n")
+            con.write(" slots free\n")
             file.close(f)
         }
         Err(e) => match e {
-            Full => con.puts("no slot\n")
-            Closed => con.puts("closed\n")
+            Full => con.write("no slot\n")
+            Closed => con.write("closed\n")
         }
     }
 }

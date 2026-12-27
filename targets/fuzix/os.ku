@@ -1,11 +1,11 @@
-// Files and the end of a program, on FUZIX.
-// Errors are FUZIX's numbers; `why` has words for the common ones.
+// The calls of FUZIX, under the names that UNIX has for them.
+// Errors are its numbers too; `strerror` has words for the common ones.
 unsafe
-pub const MISSING: u8 = 2
-pub const DENIED: u8 = 13
-pub const EXISTS: u8 = 17
-pub const FULL: u8 = 28
-pub const TOO_LONG: u8 = 37
+pub const ENOENT: u8 = 2
+pub const EACCES: u8 = 13
+pub const EEXIST: u8 = 17
+pub const ENOSPC: u8 = 28
+pub const ENAMETOOLONG: u8 = 37
 
 // Any call of FUZIX: its number and up to three values.
 pub extern fn sys(call: u16, a: u16, b: u16, c: u16) -> Result<u16, u8>
@@ -16,22 +16,21 @@ pub own struct File { fd: u8 } drop close
 // A call that gets a name first: the system wants a 0 at its end.
 fn named(call: u16, name: []u8, b: u16, c: u16) -> Result<u16, u8> {
     var text: [128]u8
-    if name.len >= 128 { return Err(TOO_LONG) }
+    if name.len >= 128 { return Err(ENAMETOOLONG) }
     for i in 0..name.len { text[i] = name[i] }
     text[name.len] = 0
     return sys(call, (&text) as u16, b, c)
 }
-fn start(name: []u8, how: u16) -> Result<File, u8> {
+// How a file is opened.
+pub const READ: u16 = 0
+pub const WRITE: u16 = 1        // into what is there: see lseek
+pub const APPEND: u16 = 0x105   // behind what is there; a new one when there is none
+pub fn open(name: []u8, how: u16) -> Result<File, u8> {
     let fd = named(1, name, how, 0x1b6)?
     return Ok(File(u8(fd)))
 }
-pub fn open(name: []u8) -> Result<File, u8> { return start(name, 0) }
-// Empty, whether it was there or not.
-pub fn create(name: []u8) -> Result<File, u8> { return start(name, 0x501) }
-// To write into what is there: see seek.
-pub fn update(name: []u8) -> Result<File, u8> { return start(name, 1) }
-// To write behind what is there.
-pub fn append(name: []u8) -> Result<File, u8> { return start(name, 0x105) }
+// To write. Empty, whether it was there or not.
+pub fn creat(name: []u8) -> Result<File, u8> { return open(name, 0x501) }
 // What every program starts with. Closing these does nothing.
 pub fn stdin() -> File { return File(0) }
 pub fn stdout() -> File { return File(1) }
@@ -45,19 +44,30 @@ pub fn read(f: &File, to: []mut u8) -> Result<u16, u8> {
 pub fn write(f: &File, from: []u8) -> Result<u16, u8> {
     return sys(8, u16(f.fd), (&from[0]) as u16, min(from.len, 0x7fff))
 }
-// The next read or write is at this place.
-pub fn seek(f: &File, at: u32) -> Result<u16, u8> {
-    var place: [2]u16
-    place[0] = u16(at >> 16)
-    place[1] = u16(at)
-    return sys(9, u16(f.fd), (&place) as u16, 0)
+// The next read or write is `at` bytes behind the start, this place, or the end. Gives how far
+// that is from the start.
+pub const SEEK_SET: u16 = 0
+pub const SEEK_CUR: u16 = 1
+pub const SEEK_END: u16 = 2
+pub fn lseek(f: &File, at: i32, base: u16) -> Result<u32, u8> {
+    var place = at
+    sys(9, u16(f.fd), (&place) as u16, base)?
+    return Ok(u32(place))
 }
+// The same file once more.
+pub fn dup(f: &File) -> Result<File, u8> {
+    let fd = sys(17, u16(f.fd), 0, 0)?
+    return Ok(File(u8(fd)))
+}
+// `to` is that file from now on.
+pub fn dup2(f: &File, to: &File) -> Result<u16, u8> { return sys(36, u16(f.fd), u16(to.fd), 0) }
 // What this program writes on the screen goes there from now on, and so does that of those
 // it starts. Gives back where it went before.
-pub fn output(f: &File) -> Result<File, u8> {
-    let was = sys(17, 1, 0, 0)?
-    sys(36, u16(f.fd), 1, 0)?
-    return Ok(File(u8(was)))
+pub fn redirect(f: &File) -> Result<File, u8> {
+    let screen = stdout()
+    let was = dup(&screen)?
+    dup2(&f, &screen)?
+    return Ok(was)
 }
 // Only a call of it can tell that the last bytes did not go.
 pub fn close(f: File) -> Result<u16, u8> {
@@ -65,44 +75,52 @@ pub fn close(f: File) -> Result<u16, u8> {
     if fd > 2 { return sys(2, u16(fd), 0, 0) }
     return Ok(0)
 }
-pub fn remove(name: []u8) -> Result<u16, u8> { return named(6, name, 0, 0) }
+pub fn unlink(name: []u8) -> Result<u16, u8> { return named(6, name, 0, 0) }
 // What was called `to` before is gone.
 pub fn rename(from: []u8, to: []u8) -> Result<u16, u8> {
     var text: [128]u8
-    if to.len >= 128 { return Err(TOO_LONG) }
+    if to.len >= 128 { return Err(ENAMETOOLONG) }
     for i in 0..to.len { text[i] = to[i] }
     text[to.len] = 0
     return named(3, from, (&text) as u16, 0)
 }
-// From now on this file can be started like a program.
-pub fn executable(name: []u8) -> Result<u16, u8> { return named(13, name, 0x1ed, 0) }
+// Who may do what: 0x100 the owner reads, 0x80 writes, 0x40 starts it; the next three bits
+// are for the group, the last three for all others. 0x1ed is usual for a program.
+pub fn chmod(name: []u8, mode: u16) -> Result<u16, u8> { return named(13, name, mode, 0) }
+// What the system knows of a file or a folder. Times are seconds since 1970.
+pub struct Stat {
+    dev: u16
+    ino: u16
+    mode: u16                   // who may do what, and above that what it is: see is_folder
+    nlink: u16
+    uid: u16
+    gid: u16
+    rdev: u16
+    size: u32
+    atime: u32                  // when it was read
+    mtime: u32                  // when it was written
+    ctime: u32
+    high: u32                   // of the times
+}
+pub fn stat(name: []u8, s: &mut Stat) -> Result<u16, u8> { return named(15, name, (&s) as u16, 0) }
+// The short form for the two questions that are asked most: what it is, or 0 when it is not there.
+fn kind(name: []u8) -> u16 {
+    var s: [sizeof(Stat) / 2]u16
+    if let Ok(_) = named(15, name, (&s) as u16, 0) { return s[2] & 0xf000 }
+    return 0
+}
+pub fn is_there(name: []u8) -> bool { return kind(name) != 0 }
+pub fn is_folder(name: []u8) -> bool { return kind(name) == 0x4000 }
 // ---- folders ----
-pub fn make_folder(name: []u8) -> Result<u16, u8> { return named(51, name, 0x1ff, 0) }
-// A file or a folder.
-pub fn is_there(name: []u8) -> bool {
-    match open(name) {
-        Ok(f) => {
-            close(f)
-            return true
-        }
-        Err(_) => return false
-    }
-}
-pub fn is_folder(name: []u8) -> bool {
-    var b: [128]u8
-    if name.len > 125 { return false }
-    for i in 0..name.len { b[i] = name[i] }
-    b[name.len] = '/'
-    b[name.len + 1] = '.'
-    return is_there(b[..name.len + 2])
-}
-// The next name in a folder that was opened like a file; "." and ".." are there too. It is
-// put into `to`, and what is left of that is 0.
+// 0x1ff is usual for `mode`: see chmod.
+pub fn mkdir(name: []u8, mode: u16) -> Result<u16, u8> { return named(51, name, mode, 0) }
+// The next name in a folder that was opened like a file; "." and ".." are there too. An empty
+// one is the end. It is put into `to`, and what is left of that is 0.
 pub const NAME: u16 = 32
-pub fn entry(d: &File, to: &mut [NAME]u8) -> Option<[]u8> from to {
+pub fn readdir(d: &File, to: &mut [NAME]u8) -> Result<[]u8, u8> from to {
     loop {
-        let Ok(k) = read(&d, &to) else { return None }
-        if k < NAME { return None }
+        let k = read(&d, &to)?
+        if k < NAME { return Ok(to[..0]) }
         // The number of the file is before it, 0 when it was removed.
         if to[0] | to[1] == 0 { continue }
         var n: u16 = 0
@@ -111,7 +129,7 @@ pub fn entry(d: &File, to: &mut [NAME]u8) -> Option<[]u8> from to {
             n += 1
         }
         for i in n..NAME { to[i] = 0 }
-        if n != 0 { return Some(to[..n]) }
+        if n != 0 { return Ok(to[..n]) }
     }
 }
 // ---- memory ----
@@ -124,23 +142,27 @@ pub fn memory(keep: u16) -> []mut u8 {
     }
     return ""
 }
-// Puts another program in the place of this one: `args` has its name first, and None at its
-// end. It only comes back when that cannot be done.
-pub fn exec(args: []Option<*u8>) -> Result<u16, u8> {
-    let Some(p) = args[0] else { return Err(MISSING) }
-    return sys(23, p as u16, (&args[0]) as u16, (&args[args.len - 1]) as u16)
+// ---- programs ----
+pub fn getpid() -> u16 {
+    if let Ok(n) = sys(18, 0, 0, 0) { return n }
+    return 0
+}
+// Puts another program in the place of this one: `args` has what it is called first, and None
+// at its end. It only comes back when that cannot be done.
+pub fn execv(name: []u8, args: []Option<*u8>) -> Result<u16, u8> {
+    return named(23, name, (&args[0]) as u16, (&args[args.len - 1]) as u16)
 }
 // Ends the program here. From main, returning the number is enough.
 pub fn exit(code: u8) -> ! {
     loop { sys(0, u16(code), 0, 0) }
 }
-pub fn why(e: u8) -> []u8 {
+pub fn strerror(e: u8) -> []u8 {
     match e {
-        MISSING => return "no such file"
-        DENIED => return "not allowed"
-        EXISTS => return "it is there already"
-        FULL => return "the disk is full"
-        TOO_LONG => return "the name is too long"
+        ENOENT => return "no such file"
+        EACCES => return "not allowed"
+        EEXIST => return "it is there already"
+        ENOSPC => return "the disk is full"
+        ENAMETOOLONG => return "the name is too long"
         _ => return "input or output failed"
     }
 }

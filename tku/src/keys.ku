@@ -1,0 +1,8 @@
+// Keys that are pressed together, as term.key gives them.
+pub const CTRL_LEFT: u16 = 0x1104
+pub const CTRL_RIGHT: u16 = 0x1103
+pub const CTRL_HOME: u16 = 0x1105
+pub const CTRL_END: u16 = 0x1106
+pub const CTRL_F9: u16 = 0x1119
+pub const ALT_F5: u16 = 0x2115
+pub const ALT_X: u16 = 0x2058

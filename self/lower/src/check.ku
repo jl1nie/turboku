@@ -59,13 +59,13 @@ fn clear(p: u16) {
 fn head() {
     lines.say_(line)
 }
-fn bad(v: u16, t: *u8) {
+fn bad(v: u16, t: []u8) {
     if quiet { return }
     head()
     con.putc('\'')
     con.write(names[v][0..u16(sizes[v])])
-    con.puts("' ")
-    con.puts(t)
+    con.write("' ")
+    con.write(t)
 }
 fn end() {
     if quiet { return }
@@ -77,14 +77,15 @@ fn end() {
 pub fn without() {
     quiet = false
     head()
-    if let Some(n) = say.where {
-        if n[0] == '.' { con.puts("this closure") } else {
+    let n = say.where
+    if n.len != 0 {
+        if n[0] == '.' { con.write("this closure") } else {
             con.putc('\'')
-            con.write(n[0..u16(say.wlen)])
+            con.write(n)
             con.putc('\'')
         }
     }
-    con.puts(" can end without returning a value")
+    con.write(" can end without returning a value")
     end()
 }
 
@@ -99,7 +100,7 @@ pub fn goes_over(v: u16) {
 pub fn stuck() {
     if quiet { return }
     head()
-    con.puts("this has an owner and cannot be moved out of its place; use replace(place, new value), or take the whole apart")
+    con.write("this has an owner and cannot be moved out of its place; use replace(place, new value), or take the whole apart")
     end()
 }
 
@@ -433,7 +434,7 @@ fn list() {
                     let v = live[i]
                     if now[v] == HELD && !(0..uses).any(|j| seen[j] == v && taken[j]) && !quiet {
                         head()
-                        con.puts("a value with an owner behind && or || may never be there; use an if of its own")
+                        con.write("a value with an owner behind && or || may never be there; use an if of its own")
                         end()
                     }
                 }
@@ -466,14 +467,14 @@ pub fn start() {
     many = 1
     line = 0
 }
-pub fn name(v: u8, name: *u8, size: u16) {
+pub fn name(v: u8, name: []u8) {
     if u16(v) + 1 >= MOST {
         head()
-        con.puts("too many variables with owners in one function")
+        con.write("too many variables with owners in one function")
         oops.end()
     }
-    names[v] = name
-    sizes[v] = u8(size)
+    names[v] = &name[0]
+    sizes[v] = u8(name.len)
     many = max(many, u16(v) + 1)
 }
 // It: the parameter whose type this function drops. False when there is a mistake.

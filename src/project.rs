@@ -262,5 +262,5 @@ pub fn new(dir: &Path, t: &Target) -> R<()> {
     let put = |p: &str, t: &str| fs::write(dir.join(p), t).map_err(|e| format!("{p}: {e}"));
     fs::create_dir_all(dir.join("src")).map_err(|e| format!("{}: {e}", dir.display()))?;
     put(FILE, &conf)?;
-    put("src/main.ku", "use con\n\nfn double(n: u16) -> u16 { return n * 2 }\n\nfn main() {\n    con.puts(\"Hello from ku: \")\n    con.putn(double(21))\n    con.putc('\\n')\n}\n\nfn test_double() -> bool { return double(21) == 42 }\n")
+    put("src/main.ku", "use con\n\nfn double(n: u16) -> u16 { return n * 2 }\n\nfn main() {\n    con.write(\"Hello from ku: \")\n    con.putn(double(21))\n    con.putc('\\n')\n}\n\nfn test_double() -> bool { return double(21) == 42 }\n")
 }

@@ -7,19 +7,12 @@ pub fn putc(c: u8) {
     while STATUS.* & 2 == 0 {}
     DATA.* = c
 }
-// Waits for a key.
-pub fn getc() -> u8 {
+// Waits for a key. Here the input has no end.
+pub fn getc() -> Option<u8> {
     while STATUS.* & 1 == 0 {}
-    return DATA.*
+    return Some(DATA.*)
 }
 pub fn write(s: []u8) { for c in s { putc(c) } }
-pub fn puts(s: *u8) {
-    var p = s
-    while p.* != 0 {
-        putc(p.*)
-        p += 1
-    }
-}
 pub fn putn(n: u16) {
     if n >= 10 { putn(n / 10) }
     putc(u8(n % 10) + '0')
@@ -29,11 +22,11 @@ pub fn puthex(n: u16) {
         putc("0123456789ABCDEF"[(n >> (12 - i * 4)) & 15])
     }
 }
-// What a program says when its main gives an Error back.
-pub fn failed(text: *u8) -> u8 {
-    puts(text)
+// What a program says when its main gives an Error back; not for programs.
+pub fn failed(text: []u8) -> u8 {
+    write(text)
     if errno != 0 {
-        puts(" (")
+        write(" (")
         putn(errno)
         putc(')')
     }

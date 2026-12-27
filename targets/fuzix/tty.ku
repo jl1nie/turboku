@@ -8,9 +8,9 @@ const SET: u16 = 3
 struct Mode { iflag: u16, oflag: u16, cflag: u16, lflag: u16, c: [12]u8 }
 var first: Mode
 var ours: Mode
-// Looks at how it is set. False when there is no terminal.
-pub fn start() -> bool {
-    match os.sys(IOCTL, 0, GET, (&first) as u16) { Ok(_) => {}, Err(_) => return false }
+// Looks at how it is set. An error when there is no terminal.
+pub fn start() -> Result<u16, u8> {
+    os.sys(IOCTL, 0, GET, (&first) as u16)?
     ours = first
     ours.iflag = 0              // nothing is changed, and ^S and ^Q are keys
     ours.oflag = 0
@@ -19,19 +19,16 @@ pub fn start() -> bool {
     // Or waits for a tenth of a second or two. With 1 the time could be over at once, in
     // the middle of what an arrow sends.
     ours.c[1] = 2
-    return true
+    return Ok(0)
 }
 // The character that Backspace sends, as the system knows it.
 pub fn erase() -> u8 { return first.c[2] }
 // Key by key, and as it was.
 pub fn raw() { os.sys(IOCTL, 0, SET, (&ours) as u16) }
 pub fn normal() { os.sys(IOCTL, 0, SET, (&first) as u16) }
-// What was typed; nothing when the time is over.
-pub fn typed(to: []mut u8) -> u16 {
-    if let Ok(n) = os.sys(7, 0, (&to[0]) as u16, to.len) { return n }
-    return 0
-}
-pub fn out(s: []u8) {
+// How much was typed; 0 when the time is over.
+pub fn read(to: []mut u8) -> Result<u16, u8> { return os.sys(7, 0, (&to[0]) as u16, to.len) }
+pub fn write(s: []u8) {
     var rest = s
     while rest.len != 0 {
         let Ok(n) = os.sys(8, 1, (&rest[0]) as u16, rest.len) else { return }

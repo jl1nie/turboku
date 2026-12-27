@@ -8,7 +8,6 @@
 //
 // -O1 is slower and makes faster programs, -O2 more so. FOLDER has the stages, the routines
 // in assembly and the files that every program can use.
-unsafe
 use con
 use os
 use str
@@ -29,11 +28,11 @@ fn three(stage: *u8, a: *u8, b: *u8) {
     add(b)
 }
 fn help() -> ! {
-    con.puts("ku [-O0 | -O1 | -O2] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]\nku -p [PROJECT]\n")
+    con.write("ku [-O0 | -O1 | -O2] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]\nku -p [PROJECT]\n")
     os.exit(1)
 }
 fn tell(s: *u8) {
-    con.puts(s)
+    con.write(str.from(s))
     con.putc('\n')
 }
 // FUZIX takes no more than this, with a 0 behind each.
@@ -51,13 +50,13 @@ fn main(args: []*u8) -> u8 {
     var only = false
     var i: u16 = 1
     while i < args.len {
-        let a = args[i]
+        let a = str.from(args[i])
         i += 1
-        if a[0] == '-' {
+        if a.len > 1 && a[0] == '-' {
             match a[1] {
                 'O' => {
+                    if a.len != 3 || a[2] < '0' || a[2] > '2' { help() }
                     level = a[2] - '0'
-                    if level > 2 { help() }
                 }
                 'L' | 'o' => {
                     if i == args.len { help() }
@@ -67,25 +66,26 @@ fn main(args: []*u8) -> u8 {
                 'p' => only = true
                 _ => help()
             }
-        } else { file = a }
+        } else { file = args[i - 1] }
     }
     let lib = paths.two(home, "/lib")
     // The first file without .ku, the folders with sources, and what comes out.
     var name: *u8 = "main"
     var out: *u8 = ""
     var inside: *u8 = "."
-    let last = paths.length(file)
-    if last > 3 && paths.same(&file[last - 3], ".ku") {
+    let f = str.from(file)
+    let last = f.len
+    if last > 3 && str.eq(f[last - 3..], ".ku") {
         var base = last
-        while base != 0 && file[base - 1] != '/' { base -= 1 }
-        name = paths.keep(file[base..last - 3])
+        while base != 0 && f[base - 1] != '/' { base -= 1 }
+        name = paths.keep(f[base..last - 3])
         out = name
-        if base == 0 { project.single(".") } else if base == 1 { project.single("/") } else { project.single(paths.keep(file[..base - 1])) }
+        if base == 0 { project.single(".") } else if base == 1 { project.single("/") } else { project.single(paths.keep(f[..base - 1])) }
     } else {
         project.open(file)
         inside = "src"
         let build = paths.join(file, "build")
-        if !only { os.make_folder(str.from(build)) }
+        if !only { os.mkdir(str.from(build), 0x1ff) }
         out = paths.two(paths.two(build, "/"), project.name)
     }
     if let Some(o) = to { out = o }
@@ -122,8 +122,8 @@ fn main(args: []*u8) -> u8 {
     add("-")
     // The stages have room for 80 letters.
     if !fits() || paths.length(out) > 76 {
-        con.puts("the names of the folders are too long; go to the folder of the project first\n")
+        con.write("the names of the folders are too long; go to the folder of the project first\n")
         return 1
     }
-    next.go(((&list[0]) as **u8)[0..k], 0)
+    next.first(list[..k + 1])
 }

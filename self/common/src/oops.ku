@@ -1,6 +1,5 @@
 // Mistakes, of which there may be several. They are kept in the file that would be the output.
 // At the end the first stage shows them in order; some are only the number of a text it has.
-unsafe
 use con
 use os
 use str
@@ -10,12 +9,12 @@ use next
 
 pub var count: u8
 pub var caught: bool            // main goes on with the next function
-pub var me = say.NOWHERE as *u8 // the path of this stage
-pub var out = say.NOWHERE as *u8
+pub var me: *u8 = ""            // the path of this stage
+pub var out: *u8 = ""
 // One begins.
 pub fn begin() {
     if count == 0 {
-        if let Ok(f) = os.create(str.from(out)) { say.into(&f) }
+        if let Ok(f) = os.creat(str.from(out)) { say.into(&f) }
     }
 }
 pub fn end() -> ! {
@@ -33,6 +32,6 @@ pub fn finish() -> ! {
     args[2] = Some(out)
     args[3] = None
     say.restore()
-    os.exec(&args)
+    os.execv(str.from(me), &args)
     say.bad("cannot start the first stage")
 }

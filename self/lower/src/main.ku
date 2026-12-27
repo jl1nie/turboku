@@ -134,7 +134,7 @@ fn ex(what: u8) -> *fr.Node {
             let l = mem.low
             save.byte('S')
             save.num(k)
-            save.text(load.text(), load.size)
+            save.text(load.text())
             mem.low = l
             mem.code = mem.keep(0)
             return fr.bare(op, ty, k)
@@ -259,7 +259,7 @@ fn read(f: *moves.Fun) {
     fr.ret = type()
     f.ret = fr.ret
     if views { load.byte() }
-    lines.of(f.name, f.size)
+    lines.of(f.name)
     f.first = load.word()
     lines.begin(f.first)
     f.line = load.word()
@@ -289,13 +289,12 @@ fn read(f: *moves.Fun) {
     f.result = fr.result
 }
 fn write(f: *moves.Fun) {
-    say.where = Some(f.name)
-    say.wlen = u8(f.size)
+    say.where = f.name
     fr.go_on(f.all)
     fr.ret = f.ret
     fr.result = f.result
     check.line = f.line
-    heading('F', f.number, f.name, f.size)
+    heading('F', f.number, f.name)
     low.function(f.body)
 }
 // A function and its closures, with values that have an owner.
@@ -309,7 +308,6 @@ fn group() {
         load.byte()
         f.number = load.num()
         f.name = load.text()
-        f.size = load.size
         read(f)
         if i != 0 { funs[i - 1].next = Some(f) }
         loop {
@@ -317,8 +315,7 @@ fn group() {
             if v == 0 { break }
             let param = load.byte() != 0
             let name = load.text()
-            let size = load.size
-            moves.keeps(v, name, size, param, ex(load.byte()), f)
+            moves.keeps(v, name, param, ex(load.byte()), f)
         }
     }
     let good = moves.look(funs, funs.first, funs.line)
@@ -329,14 +326,14 @@ fn group() {
         write(&funs[i])
     }
 }
-fn heading(k: u8, number: u16, name: *u8, size: u16) {
+fn heading(k: u8, number: u16, name: []u8) {
     save.byte(k)
     save.num(number)
-    save.text(name, size)
+    save.text(name)
 }
 fn main(args: []mut *u8) -> u8 {
     if args.len < 3 {
-        con.puts("ku-lower IN OUT\n")
+        con.write("ku-lower IN OUT\n")
         return 1
     }
     mem.start(3840)
@@ -354,7 +351,7 @@ fn main(args: []mut *u8) -> u8 {
         sy.start()
         if k == 'O' {
             group()
-            say.where = None
+            say.where = ""
             mem.high = m
             mem.low = l
             mem.code = mem.keep(0)
@@ -362,9 +359,8 @@ fn main(args: []mut *u8) -> u8 {
         }
         let number = load.num()
         let name = load.text()
-        if k != 'F' && k != 'U' { heading(k, number, name, load.size) }
-        say.where = Some(name)
-        say.wlen = u8(load.size)
+        if k != 'F' && k != 'U' { heading(k, number, name) }
+        say.where = name
         match k {
             'G' => save.word(load.word())
             'D' => {
@@ -386,13 +382,12 @@ fn main(args: []mut *u8) -> u8 {
                 let f = mem.take(sizeof(moves.Fun)) as *moves.Fun
                 f.number = number
                 f.name = name
-                f.size = load.size
                 read(f)
                 write(f)
             }
             _ => {}
         }
-        say.where = None
+        say.where = ""
         mem.high = m
         mem.low = l
         mem.code = mem.keep(0)
@@ -402,6 +397,6 @@ fn main(args: []mut *u8) -> u8 {
     if oops.count != 0 { oops.finish() }
     if next.at(args, 3) { next.go(args, 3) }
     con.putn(mem.least)
-    con.puts(" bytes of the third stage were free\n")
+    con.write(" bytes of the third stage were free\n")
     return 0
 }

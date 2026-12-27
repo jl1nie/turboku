@@ -1,5 +1,6 @@
 // Other programs. `args` has the name of the program first, and None at its end.
 use os
+use str
 
 const FORK: u16 = 32
 const SIGNAL: u16 = 35
@@ -41,7 +42,7 @@ fn begin(args: []Option<*u8>, listens: bool) -> Result<Child, u8> {
             close(ends[0])
             close(ends[1])
         }
-        os.exec(args)
+        if let Some(p) = args[0] { os.execv(str.from(p), args) }
         let e = os.stderr()
         os.write(&e, "cannot start it\n")
         os.close(e)
@@ -52,10 +53,9 @@ fn begin(args: []Option<*u8>, listens: bool) -> Result<Child, u8> {
     return Ok(Child(id, u8(ends[0])))
 }
 // Waits for output; 0 bytes mean its end.
-pub fn read(c: &Child, to: []mut u8) -> u16 {
-    if c.from == NOTHING { return 0 }
-    if let Ok(n) = os.sys(7, u16(c.from), (&to[0]) as u16, to.len) { return n }
-    return 0
+pub fn read(c: &Child, to: []mut u8) -> Result<u16, u8> {
+    if c.from == NOTHING { return Ok(0) }
+    return os.sys(7, u16(c.from), (&to[0]) as u16, to.len)
 }
 pub fn wait(c: Child) -> End {
     let Child(id, from) = c
@@ -66,7 +66,3 @@ pub fn wait(c: Child) -> End {
 }
 // Whether control-C ends this program too. One that is started hears it always.
 pub fn stops(yes: bool) { os.sys(SIGNAL, INT, u16(!yes), 0) }
-pub fn id() -> u16 {
-    if let Ok(n) = os.sys(18, 0, 0, 0) { return n }
-    return 0
-}

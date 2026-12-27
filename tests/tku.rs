@@ -92,7 +92,7 @@ fn play_on(d: Files, args: &[&str], keys: &[&str], room: Option<usize>) -> End {
     End { shots, files, code, bytes: t.screen.bytes, cycles }
 }
 thread_local!(static ERASE: std::cell::Cell<u8> = const { std::cell::Cell::new(0x7f) });
-const HELLO: &str = "use con\n\nfn main() {\n    con.puts(\"Hello\\n\")\n}\n";
+const HELLO: &str = "use con\n\nfn main() {\n    con.write(\"Hello\\n\")\n}\n";
 const ESC: &str = "\x1b";
 const F2: &str = "\x1bOQ";
 const F3: &str = "\x1bOR";
@@ -130,7 +130,7 @@ fn starts_and_ends() {
     e.shows("JL1NIE");
     let e = play(&[("hello.ku", HELLO)], &["hello.ku"], &["x"]);
     e.shows("│xuse con   ");
-    e.shows("│    con.puts(\"Hello\\n\")   ");
+    e.shows("│    con.write(\"Hello\\n\")   ");
     assert!(!e.last().contains("JL1NIE"));
     // Help, About TurboKu shows it again; there the key only closes it.
     let about = "\x1bh\x1b[B\r";
@@ -251,7 +251,7 @@ fn from_mistake_to_mistake() {
 }
 #[test]
 fn a_level_and_a_primary_file() {
-    let two = [("main.ku", "use part\n\nfn main() { part.go() }\n"), ("part.ku", "use con\npub fn go() { con.puts(\"part\") }\n")];
+    let two = [("main.ku", "use part\n\nfn main() { part.go() }\n"), ("part.ku", "use con\npub fn go() { con.write(\"part\") }\n")];
     // The third of the levels, and main.ku as the file to compile while part.ku is in the window.
     let e = play_all(&two, &["part.ku"], &["\x1bo", DOWN, DOWN, "\r", "\x1bo", "p", "main.ku\r", RUN]);
     assert!(e.last().starts_with("part\nPress"), "{}", e.last());
@@ -262,7 +262,7 @@ fn a_level_and_a_primary_file() {
 const PROJECT: [(&str, &str); 6] = [
     ("ku.toml", "# all of it\nname = \"prog\"\ntarget = \"fuzix\"\n\n[deps]\nring = \"libs/ring\"\n"),
     ("src/main.ku", "use con\nuse part\nuse round\n\nfn main() {\n    part.go()\n    print(\"{round.up(5)}\\n\")\n}\n"),
-    ("src/part.ku", "use con\npub fn go() { con.puts(\"part \") }\n"),
+    ("src/part.ku", "use con\npub fn go() { con.write(\"part \") }\n"),
     ("src/old/part.ku", "nothing"),
     ("libs/ring/ku.toml", "name = \"ring\"\ntarget = \"fuzix\"\n"),
     ("libs/ring/src/round.ku", "// a file of another project\npub fn up(n: u16) -> u16 { return n + 1 }\n"),
@@ -277,7 +277,7 @@ fn a_project() {
     e.shows("build/prog ended with 0");
     // Mistakes are found in the folder where they are, those of other projects too.
     let mut wrong = PROJECT;
-    wrong[2].1 = "use con\npub fn go() { con.puts(5) }\n";
+    wrong[2].1 = "use con\npub fn go() { con.putn(true) }\n";
     wrong[5].1 = "\n\npub fn up(n: u16) -> u16 { return true }\n";
     let e = play_all(&wrong, &["src/main.ku"], &[F9]);
     let both = [e.last().contains("┌─ src/part.ku ─"), e.last().contains("┌─ libs/ring/src/round.ku ─")];
@@ -630,7 +630,7 @@ fn a_long_file() {
 #[test]
 fn mistakes_in_a_big_file() {
     let many = |a: u32, b: u32| (a..b).map(|i| format!("// line {i} says nothing at all, but it is there\n")).collect::<String>();
-    let text = format!("use con\nfn one() -> u8 {{ return true }}\n{}fn two() {{ con.puts(3) }}\n{}fn main() {{\n    one()\n    two()\n}}\n", many(3, 1500), many(1501, 2000));
+    let text = format!("use con\nfn one() -> u8 {{ return true }}\n{}fn two() {{ con.putn(true) }}\n{}fn main() {{\n    one()\n    two()\n}}\n", many(3, 1500), many(1501, 2000));
     let e = play_all(&[("a.ku", &text)], &["a.ku"], &[F9]);
     e.shows("a.ku:2: expected u8, found bool");
     e.shows("─ 2:1 ─");

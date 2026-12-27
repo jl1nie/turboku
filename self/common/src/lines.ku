@@ -4,31 +4,23 @@ use con
 use load
 use say
 use oops
+use str
 
 pub var line: u16
 var phase: u8
-var main = say.NOWHERE as *u8   // the name of the first file
-var main_size: u16
-pub var file = say.NOWHERE as *u8
-pub var size: u16
+var main: []u8 = ""             // the name of the first file
+pub var file: []u8 = ""
 
 // Once, behind the head of the file.
 pub fn start() {
     main = load.text()
-    main_size = load.size
 }
 // The name of a function has that of its file in front, but in the first one; a closure is
 // where the last function was.
-pub fn of(name: *u8, n: u16) {
-    var k: u16 = 0
-    while k != n && name[k] != '.' { k += 1 }
-    if k == 0 { return }
-    file = name
-    size = k
-    if k == n {
-        file = main
-        size = main_size
-    }
+pub fn of(name: []u8) {
+    let f = str.until(name, '.')
+    if f.len == 0 { return }
+    if f.len == name.len { file = main } else { file = f }
 }
 // A function begins in this line.
 pub fn begin(first: u16) {
@@ -50,8 +42,8 @@ pub fn next() {
 }
 pub fn say_(at: u16) {
     oops.begin()
-    con.write(file[0..size])
-    con.puts(".ku:")
+    con.write(file)
+    con.write(".ku:")
     con.putn(at)
-    con.puts(": ")
+    con.write(": ")
 }

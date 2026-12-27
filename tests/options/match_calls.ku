@@ -1,6 +1,6 @@
 unsafe
 use con
-fn both(a: *u8, b: *u8) { con.puts("both ") }
+fn both(a: *u8, b: *u8) { con.write("both ") }
 struct N { op: u8, ty: u8 }
 fn name(n: u16, a: *N, b: *N) -> u8 {
     var r = a
@@ -11,7 +11,7 @@ fn name(n: u16, a: *N, b: *N) -> u8 {
             if n == 1 { op = 22 }
             con.putn(u16(op))
         }
-        _ => { con.puts("x") }
+        _ => { con.write("x") }
     }
     return r.ty
 }

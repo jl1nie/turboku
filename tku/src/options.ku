@@ -7,14 +7,14 @@ use menu
 pub fn save() -> Result<u16, Error> {
     var b: [240]u8
     let s = format(&b, "-O{menu.level}\nprimary {str.until(&build.primary, 0)}\narguments {str.until(&build.args, 0)}\n")
-    let f = os.create("tku.cfg")? "The options cannot be written"
+    let f = os.creat("tku.cfg")? "The options cannot be written"
     let r = os.write(&f, s)
     os.close(f)
     if let Ok(n) = r && n == s.len { return Ok(n) }
     return Err(Error("The disk is full"))
 }
 pub fn load() {
-    let Ok(f) = os.open("tku.cfg") else { return }
+    let Ok(f) = os.open("tku.cfg", os.READ) else { return }
     var b: [240]u8
     var n: u16 = 0
     if let Ok(k) = os.read(&f, &b) { n = k }

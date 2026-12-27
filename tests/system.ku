@@ -6,17 +6,17 @@ use str
 fn say(what: []u8, r: Result<u16, u8>) {
     match r {
         Ok(_) => print("{what}: ok\n")
-        Err(e) => print("{what}: {os.why(e)}\n")
+        Err(e) => print("{what}: {os.strerror(e)}\n")
     }
 }
 fn put(name: []u8, s: []u8) {
-    let Ok(f) = os.create(name) else { return }
+    let Ok(f) = os.creat(name) else { return }
     os.write(&f, s)
     os.close(f)
 }
 fn show(name: []u8) {
     var b: [40]u8
-    let Ok(f) = os.open(name) else {
+    let Ok(f) = os.open(name, os.READ) else {
         print("{name} is not there\n")
         return
     }
@@ -24,11 +24,11 @@ fn show(name: []u8) {
     os.close(f)
 }
 fn files() {
-    say("folder", os.make_folder("d"))
+    say("folder", os.mkdir("d", 0x1ff))
     put("d/one", "hello, world")
-    match os.update("d/one") {
+    match os.open("d/one", os.WRITE) {
         Ok(f) => {
-            os.seek(&f, 7)
+            os.lseek(&f, 7, os.SEEK_SET)
             os.write(&f, "there")
             os.close(f)
         }
@@ -45,13 +45,17 @@ fn files() {
     let c = os.is_folder("d")
     let file = os.is_folder("d/two")
     print("{a} {b} {c} {file}\n")
-    let Ok(d) = os.open("d") else { return }
+    let Ok(d) = os.open("d", os.READ) else { return }
     var name: [os.NAME]u8
-    while let Some(s) = os.entry(&d, &name) { print("[{s}]") }
+    loop {
+        let Ok(s) = os.readdir(&d, &name) else { break }
+        if s.len == 0 { break }
+        print("[{s}]")
+    }
     print("\n")
     os.close(d)
-    say("remove", os.remove("d/two"))
-    say("remove", os.remove("d/two"))
+    say("remove", os.unlink("d/two"))
+    say("remove", os.unlink("d/two"))
 }
 fn others(me: *u8) {
     var list: [3]Option<*u8>
@@ -61,11 +65,7 @@ fn others(me: *u8) {
     let Ok(c) = proc.listen(&list) else { return }
     var b: [10]u8
     var n: u16 = 0
-    loop {
-        let k = proc.read(&c, &b)
-        if k == 0 { break }
-        n += k
-    }
+    while let Ok(k) = proc.read(&c, &b) && k != 0 { n += k }
     let e = proc.wait(c)
     print("{n} bytes, {e.code} {e.signal}\n")
     let Ok(d) = proc.start(&list) else { return }
@@ -73,19 +73,19 @@ fn others(me: *u8) {
     print("{g.code}\n")
     list[0] = Some("nothing")
     let Ok(h) = proc.listen(&list) else { return }
-    let k = proc.read(&h, &b)
+    let Ok(k) = proc.read(&h, &b) else { return }
     print("{b[..k]} {proc.wait(h).code}\n")
 }
 // What it writes goes into a file for a while.
 fn into_a_file() {
-    let Ok(f) = os.create("said") else { return }
-    let Ok(was) = os.output(&f) else { return }
+    let Ok(f) = os.creat("said") else { return }
+    let Ok(was) = os.redirect(&f) else { return }
     print("not on the screen")
-    let Ok(_) = os.output(&was) else { return }
+    let Ok(_) = os.redirect(&was) else { return }
     print("back\n")
     show("said")
-    say("executable", os.executable("said"))
-    say("executable", os.executable("missing"))
+    say("executable", os.chmod("said", 0x1ed))
+    say("executable", os.chmod("missing", 0x1ed))
 }
 fn main(args: []*u8) -> u8 {
     if args.len == 2 {
@@ -98,16 +98,16 @@ fn main(args: []*u8) -> u8 {
         list[0] = Some("nothing")
         list[1] = Some("child")
         list[2] = None
-        say("exec", os.exec(&list))
+        say("exec", os.execv("nothing", &list))
         list[0] = Some(args[0])
-        os.exec(&list)
+        os.execv(str.from(args[0]), &list)
         return 9
     }
     files()
     into_a_file()
-    let first = proc.id()
+    let first = os.getpid()
     others(args[0])
-    print("{first == proc.id()}\n")
+    print("{first == os.getpid()}\n")
     let m = os.memory(1000)
     for x in &m { x.* = 7 }
     print("{m.len > 30000}\n")

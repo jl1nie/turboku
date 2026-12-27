@@ -24,9 +24,9 @@ pub fn word(x: u16) {
     byte(u8(x))
 }
 pub fn num(x: u16) { if x < 128 { byte(u8(x)) } else { word(x | 0x8000) } }
-pub fn text(p: *u8, n: u16) {
-    num(n)
-    for i in 0..n { byte(p[i]) }
+pub fn text(s: []u8) {
+    num(s.len)
+    for c in s { byte(c) }
 }
 pub fn open(path: *u8, symbols: u16) {
     file = disk.create(str.from(path))
@@ -84,7 +84,7 @@ pub fn ex(e: *tree.Ex) {
         }
         tree.HELP => {
             byte(o | w)
-            text(e.a as *u8, e.val)
+            text((e.a as *u8)[0..e.val])
         }
         _ => {
             byte(o | w)

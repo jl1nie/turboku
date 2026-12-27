@@ -1,60 +1,50 @@
 // Names of files and other texts that are put together here. Each ends in 0.
-unsafe
 use con
 use os
+use str
 
 var text: [1500]u8
 var n: u16
 pub fn put(s: []u8) {
     for c in s {
         if n == text.len - 1 {
-            con.puts("the names are too long\n")
+            con.write("the names are too long\n")
             os.exit(1)
         }
         text[n] = c
         n += 1
     }
 }
-pub fn length(s: *u8) -> u16 {
-    var k: u16 = 0
-    while s[k] != 0 { k += 1 }
-    return k
-}
+pub fn length(s: *u8) -> u16 { return str.from(s).len }
 fn end() {
     text[n] = 0
     n += 1
 }
 pub fn keep(s: []u8) -> *u8 {
-    let p = &text[n]
+    let start = n
     put(s)
     end()
-    return p
+    return &text[start]
 }
 pub fn two(a: *u8, b: *u8) -> *u8 {
-    let p = &text[n]
-    put(a[..length(a)])
-    put(b[..length(b)])
+    let start = n
+    put(str.from(a))
+    put(str.from(b))
     end()
-    return p
+    return &text[start]
 }
-pub fn same(a: *u8, b: *u8) -> bool {
-    var k: u16 = 0
-    while a[k] == b[k] {
-        if a[k] == 0 { return true }
-        k += 1
-    }
-    return false
-}
+pub fn same(a: *u8, b: *u8) -> bool { return str.eq(str.from(a), str.from(b)) }
 // A path as seen from a folder: "../b" from "x/a" is "x/b", and anything from "." is itself.
 // The same place always comes out the same.
 pub fn join(folder: *u8, path: *u8) -> *u8 {
-    let r = &text[n]
-    if path[0] != '/' {
-        put(folder[..length(folder)])
+    let start = n
+    if !str.starts(str.from(path), "/") {
+        put(str.from(folder))
         put("/")
     }
-    put(path[..length(path)])
+    put(str.from(path))
     end()
+    let r: []mut u8 = text[start..]
     // Parts go to `to` one by one, each with a / before it if there is something.
     var from: u16 = 0
     var to: u16 = 0
@@ -92,5 +82,5 @@ pub fn join(folder: *u8, path: *u8) -> *u8 {
         to = 1
     }
     r[to] = 0
-    return r
+    return &text[start]
 }

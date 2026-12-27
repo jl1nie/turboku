@@ -1,19 +1,13 @@
 // The same names as on the bare board, on the standard output and input of FUZIX.
-unsafe
 use os
 
 pub fn write(s: []u8) { os.sys(8, 1, (&s[0]) as u16, s.len) }
 pub fn putc(c: u8) { os.sys(8, 1, (&c) as u16, 1) }
-// Waits for a byte. At the end of the input it is 4, control-D.
-pub fn getc() -> u8 {
-    var c: u8 = 4
-    os.sys(7, 0, (&c) as u16, 1)
-    return c
-}
-pub fn puts(s: *u8) {
-    var n: u16 = 0
-    while s[n] != 0 { n += 1 }
-    write(s[0..n])
+// Waits for a byte. None is the end of the input.
+pub fn getc() -> Option<u8> {
+    var c: u8 = 0
+    if let Ok(n) = os.sys(7, 0, (&c) as u16, 1) { if n == 1 { return Some(c) } }
+    return None
 }
 pub fn putn(n: u16) {
     var text: [5]u8
@@ -27,16 +21,17 @@ pub fn putn(n: u16) {
     }
     write(text[at..])
 }
+let hexes: [16]u8 = "0123456789ABCDEF"
 pub fn puthex(n: u16) {
     var text: [4]u8
-    for i in 0..4 { text[i] = "0123456789ABCDEF"[(n >> (12 - i * 4)) & 15] }
+    for i in 0..4 { text[i] = hexes[(n >> (12 - i * 4)) & 15] }
     write(&text)
 }
-// What a program says when its main gives an Error back.
-pub fn failed(text: *u8) -> u8 {
-    puts(text)
+// What a program says when its main gives an Error back; not for programs.
+pub fn failed(text: []u8) -> u8 {
+    write(text)
     if errno != 0 {
-        puts(" (")
+        write(" (")
         putn(errno)
         putc(')')
     }

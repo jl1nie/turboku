@@ -1,4 +1,4 @@
-//! What may not happen while a view is used (SPEC 27).
+//! What may not happen while a view is used (SPEC 26).
 #[path = "common/views.rs"]
 mod views;
 use ku::project;

@@ -1,5 +1,6 @@
 unsafe
 use con
+use str
 struct N { v: u8, next: Option<*N> }
 var pool: [5]N
 var head: Option<*N>
@@ -39,21 +40,21 @@ fn main() {
     var c = head
     while let Some(p) = c { con.putn(u16(p.v))
         c = p.next }
-    if find(3) == None { con.puts("no") } else { con.puts("yes") }
-    if let Some(p) = find(9) { con.putn(u16(p.v)) } else { con.puts("none") }
+    if find(3) == None { con.write("no") } else { con.write("yes") }
+    if let Some(p) = find(9) { con.putn(u16(p.v)) } else { con.write("none") }
     if let Some(p) = next_of(2) && p.v == 1 && let Some(q) = p.next { con.putn(u16(q.v)) }
-    if let None = next_of(0) { con.puts("end") }
+    if let None = next_of(0) { con.write("end") }
     con.putn(u16(skip(1)))
-    if let Ok(x) = half(6) && x > 2 { con.putn(u16(x)) } else { con.puts("bad") }
-    if let Ok(x) = half(7) { con.putn(u16(x)) } else { con.puts("odd") }
+    if let Ok(x) = half(6) && x > 2 { con.putn(u16(x)) } else { con.write("bad") }
+    if let Ok(x) = half(7) { con.putn(u16(x)) } else { con.write("odd") }
     let Ok(y) = half(8) else { return }
     con.putn(u16(y))
-    match word { Some(s) => con.puts(s)
+    match word { Some(s) => con.write(str.from(s))
         None => {} }
     var all: [4]Option<*N>
-    for a in all { if a != None { con.puts("?") } }
+    for a in all { if a != None { con.write("?") } }
     let r = find(4) as u16
-    if r == (&pool[4]) as u16 { con.puts("same") }
+    if r == (&pool[4]) as u16 { con.write("same") }
     con.putn(u16(sizeof(Option<*u8>)))
     con.putn(u16(get(2)))
     get(77)

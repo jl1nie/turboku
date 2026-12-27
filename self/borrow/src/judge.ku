@@ -52,62 +52,62 @@ fn name(v: Option<*event.Var>) {
         names.show(x.name)
         return
     }
-    con.puts("a value on its way")
+    con.write("a value on its way")
 }
 fn thing() {
     match other.kind {
         event.LOCAL => name(Some(other.v as *event.Var))
         event.BEHIND => {
-            con.puts("what ")
+            con.write("what ")
             name(Some(other.v as *event.Var))
-            con.puts(" leads to")
+            con.write(" leads to")
         }
-        _ => con.puts("a global")
+        _ => con.write("a global")
     }
 }
 pub fn tell() {
     if kind == NONE { return }
     lines.say_(line)
     match kind {
-        ONLY => con.puts("this is only a view to read; to write through it takes a []mut")
-        UNSAFE => con.puts("what a pointer leads to is only for a file that begins with unsafe")
+        ONLY => con.write("this is only a view to read; to write through it takes a []mut")
+        UNSAFE => con.write("what a pointer leads to is only for a file that begins with unsafe")
         CHANGED | SEEN => {
             thing()
-            if kind == CHANGED { con.puts(" changes here, but ") } else { con.puts(" is used here, but ") }
+            if kind == CHANGED { con.write(" changes here, but ") } else { con.write(" is used here, but ") }
             name(who)
-            con.puts(" from line ")
+            con.write(" from line ")
             con.putn(since)
-            if kind == CHANGED { con.puts(" still looks at it and is used later") } else { con.puts(" may change it and is used later") }
+            if kind == CHANGED { con.write(" still looks at it and is used later") } else { con.write(" may change it and is used later") }
         }
         OUTLIVES => {
             thing()
-            con.puts(" ends before ")
+            con.write(" ends before ")
             name(who)
-            con.puts(", which looks at it and is used later")
+            con.write(", which looks at it and is used later")
         }
         GONE => {
-            con.puts("this leads to ")
+            con.write("this leads to ")
             thing()
-            con.puts(", which is gone after the return")
+            con.write(", which is gone after the return")
         }
         NOT_NAMED => {
-            con.puts("this leads into ")
+            con.write("this leads into ")
             thing()
-            con.puts(", which is not behind 'from'")
+            con.write(", which is not behind 'from'")
         }
         KEPT => {
             thing()
-            con.puts(" is gone when the function ends, but a view of it is kept")
+            con.write(" is gone when the function ends, but a view of it is kept")
         }
         KEPT_LENT => {
-            con.puts("a view of ")
+            con.write("a view of ")
             thing()
-            con.puts(" is kept, and nobody knows how long that is there")
+            con.write(" is kept, and nobody knows how long that is there")
         }
-        FROM => con.puts("the result may lead into more than one parameter; say into which with from")
+        FROM => con.write("the result may lead into more than one parameter; say into which with from")
         _ => {
             name(who)
-            con.puts(" is behind from, but neither lent nor a slice")
+            con.write(" is behind from, but neither lent nor a slice")
         }
     }
     oops.end()
@@ -393,7 +393,7 @@ fn look(l: *Loan, e: *event.Ev) {
         rest = x.next
     }
     let x = mem.take(sizeof(facts.Look)) as *facts.Look
-    x.* = facts.Look(looks, l.kind == event.STATIC, l.v, e.v, here.name, e.line, say.NOWHERE as *u8, 0)
+    x.* = facts.Look(looks, l.kind == event.STATIC, l.v, e.v, here.name, e.line, "")
     looks = Some(x)
 }
 

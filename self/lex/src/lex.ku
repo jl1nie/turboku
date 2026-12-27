@@ -8,7 +8,7 @@ use long
 use token
 use say
 
-let given: *u8 = "? min max abs panic assert replace len main _ prelude bool u8 i8 u16 i16 u32 i32 Option next push pop clear map filter enumerate zip rev step_by sum count fold any all con fmt putc puts putn write digits long yes one from fill add end Error errno failed "
+let given: *u8 = "? min max abs panic assert replace len main _ prelude bool u8 i8 u16 i16 u32 i32 Option next push pop clear map filter enumerate zip rev step_by sum count fold any all con fmt putc str putn write digits long yes one from fill add end Error errno failed "
 let more: *u8 = "drop unsafe static "
 let words: *u8 = "fn let var const struct if else while loop for in break continue return match true false null as sizeof enum own use pub mut extern print format "
 
@@ -116,12 +116,12 @@ fn in_(d: *u8, f: u8) -> Result<os.File, u8> {
     put("/", 1)
     put(text_of(files[f]), files[f].len)
     put(".ku", 3)
-    return os.open(path[..u16(plen)])
+    return os.open(path[..u16(plen)], os.READ)
 }
-fn none(f: u8, t: *u8) -> ! {
+fn none(f: u8, t: []u8) -> ! {
     con.putc('\'')
     con.write(text_of(files[f])[0..u16(files[f].len)])
-    con.puts(t)
+    con.write(t)
     os.exit(1)
 }
 // A file may be in one of the folders only, but for the last one: that has those which come
@@ -144,12 +144,12 @@ pub fn peek() -> u8 {
 }
 fn step() { if at != end { at += 1 } }
 
-pub fn bad(t: *u8) -> ! {
+pub fn bad(t: []u8) -> ! {
     con.write(text_of(files[file])[0..u16(files[file].len)])
-    con.puts(".ku:")
+    con.write(".ku:")
     con.putn(line)
-    con.puts(": ")
-    con.puts(t)
+    con.write(": ")
+    con.write(t)
     con.putc('\n')
     os.exit(1)
 }

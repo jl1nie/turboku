@@ -1,13 +1,11 @@
 // Mistakes that have no place in a source file.
-unsafe
 use con
 use os
 
 // Where pointers of the program lead until they are set.
 pub const NOWHERE: u16 = 0xffff
 
-pub var where: Option<*u8>      // the function at hand
-pub var wlen: u8
+pub var where: []u8 = ""        // the function at hand
 
 // Where the output went before it went into a file.
 var screen: Option<os.File>
@@ -15,15 +13,15 @@ pub var back: Option<fn()>              // only the stages that call `into` have
 
 pub fn into(f: &os.File) {
     back = Some(restore)
-    if let Ok(s) = os.output(&f) { screen = Some(s) }
+    if let Ok(s) = os.redirect(&f) { screen = Some(s) }
 }
-pub fn restore() { if let Some(f) = replace(screen, None) { os.output(&f) } }
-pub fn bad(t: *u8) -> ! {
+pub fn restore() { if let Some(f) = replace(screen, None) { os.redirect(&f) } }
+pub fn bad(t: []u8) -> ! {
     if let Some(b) = back { b() }
-    con.puts(t)
-    if let Some(name) = where {
-        con.puts(" in ")
-        con.write(name[0..u16(wlen)])
+    con.write(t)
+    if where.len != 0 {
+        con.write(" in ")
+        con.write(where)
     }
     con.putc('\n')
     os.exit(1)

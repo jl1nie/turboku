@@ -203,8 +203,7 @@ fn which(e: *fr.Node) {
     if let Some(v) = fr.holder(e) && v.how != 0 { n(u16(v.how) << 1 | u16(e.val == 0 && sy.unify(e.ty, type_of(v)))) } else { b(0) }
 }
 pub fn spell(n: u16) {
-    let t = lex.spell(n)
-    file.text(&t[0], t.len)
+    file.text(lex.spell(n))
 }
 fn items(l: Option<*fr.Item>) {
     var k: u16 = 0
@@ -318,7 +317,7 @@ fn ex(e: *fr.Node) {
             // Its text is right here.
             n(file.ids)
             file.ids += 1
-            file.text(e.val as *u8, (e as *fr.Text).len)
+            file.text((e.val as *u8)[0..(e as *fr.Text).len])
         }
         fr.LOCAL => {
             let v = e.a as *fr.Var
@@ -437,7 +436,7 @@ fn heading(kind: u8, s: *sy.Sym) {
     file.num(id(s))
     let x = sy.name(s)
     let t = lex.spell(x)
-    if s.what & sy.FILE == 1 { file.text(&t[0], t.len) } else {
+    if s.what & sy.FILE == 1 { file.text(t) } else {
         // The name comes last, as only one text is there at a time.
         let n = t.len
         let f = lex.spell(lex.files[s.what & sy.FILE].name)
@@ -595,10 +594,11 @@ fn one(first: Option<*fr.Var>, body: Option<*fr.St>, ret: u8, result: Option<*fr
     if let Some(s) = itself { heading(letter, s) } else {
         file.byte(letter)
         file.num(place)
-        file.text(".f", 2)
+        file.text(".f")
     }
     type(ret)
-    if let Some(s) = itself { leads(s) } else if sy.has(ret, sy.VIEW) { b(255) }
+    // What main gives is a number, also when it is written with an Error.
+    if sy.has(ret, sy.VIEW) { if let Some(s) = itself { leads(s) } else { b(255) } }
     itself = None
     w(line)
     w(last)
@@ -730,7 +730,7 @@ fn value(v: *fr.Node, ty: u8) {
             for i in 0..sy.n(t) { if i < l { d(p[i]) } else { d(0) } }
             return
         }
-        let i = file.string(p, l)
+        let i = file.string(p[0..l])
         b(255)
         n(i)
         run = 0xffff

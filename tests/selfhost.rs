@@ -287,6 +287,7 @@ fn functions_from_before() {
         Ok((d, said.split_once(" of ").map_or(0, |x| x.0.parse::<u32>().unwrap())))
     };
     let first = "use con
+use str
 var a: [10]u16
 var b: [20]u8
 let names: [3]*u8 = [\"x\", \"y\", \"x\"]
@@ -299,7 +300,7 @@ fn fill() { for i in 0..10 { a[i] = i * 3
 fn main() {
     fill()
     con.putn(uses(a[4]))
-    for k in 0..9 { con.puts(text(k)) }
+    for k in 0..9 { con.write(str.from(text(k))) }
     con.puthex(u16(long(9) >> 8))
     more()
     more()
@@ -307,8 +308,8 @@ fn main() {
 fn more() {
     fill()
     con.putn(uses(3) + uses(a[2]))
-    con.puts(text(2))
-    con.puts(text(5))
+    con.write(str.from(text(2)))
+    con.write(str.from(text(5)))
     con.puthex(u16(long(u32(a[3])) >> 4))
 }
 ";
@@ -361,7 +362,7 @@ fn more() {
         assert!(x == two && n == 0, "{k}")
     }
     let bad = build(two.clone(), &first.replace("return x + 3", "return y")).unwrap_err();
-    assert!(bad.starts_with("m.ku:5: "), "{bad}");
+    assert!(bad.starts_with("m.ku:6: "), "{bad}");
     // Programs that have nothing to do with each other, but for the names in them.
     let env = |n: &str, d: u64| std::env::var(n).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
     let (n, from) = (env("KU_AGAIN", 24), env("KU_SEED", 1));
