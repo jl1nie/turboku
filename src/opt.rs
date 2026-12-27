@@ -703,6 +703,8 @@ pub fn apply(f: &Func, c: &Change) -> Option<Func> {
                 follow(&mut l.step, v, scale, p);
                 b.insert(i, S::Set(p, start))
             })?;
+            // What was the address of an element is only another name for the pointer now.
+            crate::inline::names(&mut f);
         }
         Change::Down(n) => {
             let mut n = *n;

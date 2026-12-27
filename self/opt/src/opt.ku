@@ -132,7 +132,12 @@ fn items(l: Option<*tree.Item>, how: u8) {
     }
 }
 pub var lent: u8
-fn through(p: *tree.Ex) { if p.a.op == tree.LOCAL && lent != 255 && is_param(p.a as *tree.Var) { lent += 1 } }
+// p reads or writes where a variable points to.
+fn through(p: *tree.Ex, how: u8) {
+    if p.a.op != tree.LOCAL { return }
+    let v = p.a as *tree.Var
+    if how == COUNT { v.last += 1 } else if how == CALLS && lent != 255 && is_param(v) { lent += 1 }
+}
 fn count(e: *tree.Ex, how: u8) {
     if how == COUNT {
         if e.op == tree.LOCAL { (e as *tree.Var).uses += 1 }
@@ -140,8 +145,8 @@ fn count(e: *tree.Ex, how: u8) {
     } else {
         if e.op == tree.CALL && e.val & tree.VIA == 0 { mark((e as *tree.Call).f, how, 1) }
         if e.op == tree.ADDR { mark(e.a as u16, how, 100) }
-        if e.op == tree.LOAD { through(e) }
     }
+    if e.op == tree.LOAD { through(e, how) }
     kids(e, how)
 }
 pub fn mark(n: u16, how: u8, k: u8) {
@@ -211,7 +216,7 @@ fn store(s: *tree.St, how: u8) {
         s.op = tree.SET
         s.a = v as *tree.Ex
     } else {
-        if how == CALLS { through(p) }
+        through(p, how)
         p.a = apply(p.a, how)
         if how == SIMPLE || how == FINISH || how == PUT { s.a = simp.simp(p) }
     }
@@ -225,6 +230,7 @@ pub fn recount(l: Option<*tree.St>) {
     for v in tree_vars.of(fun.vars) {
         v.uses = 0
         v.first = 0
+        v.last = 0
     }
     map(l, COUNT)
 }
@@ -628,6 +634,15 @@ fn merges(l: Option<*tree.St>, v: *tree.Var, u: *tree.Var, end: *After) -> bool 
 }
 // Something else than another name: worth one more round.
 var more: bool
+// Something near where another pointer goes, and only read and written there: an instruction
+// adds as little as that itself.
+fn beside(v: *tree.Var, e: *tree.Ex) -> bool {
+    if e.op != tree.ADD || e.a.op != tree.LOCAL || e.b.op != tree.INT || e.b.val > 15 || v.last != v.uses || !plain(v) { return false }
+    let u = e.a as *tree.Var
+    if u.first != u16(!is_param(u)) || u.uses < 2 || !plain(u) || u.home != None { return false }
+    u.first = 9
+    return true
+}
 // Variables that are set once, to a number or an address, and those that are only another name.
 fn constants(l: Option<*tree.St>, end: *After) -> bool {
     var any = false
@@ -638,7 +653,7 @@ fn constants(l: Option<*tree.St>, end: *After) -> bool {
             let u = e as *tree.Var
             let one = e.op == tree.LOCAL && u.first == u16(!is_param(u)) && plain(u) && plain(v) && u.home == None
             if one && v.first == 1 { u.first = 9 }
-            if v.first == 1 && (one || e.op == tree.INT || e.op == tree.ADDR || e.op == tree.FRAME) && e.w == v.w && !is_param(v) {
+            if v.first == 1 && (one || e.op == tree.INT || e.op == tree.ADDR || e.op == tree.FRAME || beside(v, e)) && e.w == v.w && !is_param(v) {
                 more = true
                 stands(v, e)
                 s.op = tree.EXPR

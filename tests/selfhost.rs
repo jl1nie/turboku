@@ -785,6 +785,23 @@ fn random_flights() {
     println!("{yes} accepted, {no} refused");
     assert!(yes > 0 && no > 0, "{yes} {no}")
 }
+/// To change a number in an enum where it is takes no longer than to put a new one there.
+#[test]
+fn a_value_changed_where_it_is() {
+    let src = |arm: &str| format!("enum X {{ Num(u16), Neg(u8) }}\nstruct T {{ is: X, up: u8 }}\nvar pool: [16]T\nfn main() {{\n for i in 0..16 {{ pool[i] = T(Num(i as u16), 0) }}\n for k in 0..50 {{ for i in 0..16 {{ match pool[i].is {{ {arm}\n _ => {{}} }} }} }}\n if let Num(n) = pool[3].is {{ print(\"{{n}}\") }}\n}}\n");
+    let t = project::target("fuzix").unwrap();
+    let both = |arm: &str| {
+        let s = src(arm);
+        let theirs = ku::compile_for(&s, &ku::codegen::Options::default(), t).unwrap();
+        [theirs, with(&compiler().0, &[("main", &s)], 2).unwrap()].map(|i| {
+            let e = World::default().run(&i, None, &["x"], 60_000_000).unwrap();
+            assert_eq!(String::from_utf8_lossy(&e.said), "53");
+            e.cycles
+        })
+    };
+    let (there, new) = (both("Num(&mut n) => n += 1"), both("Num(n) => pool[i].is = Num(n + 1)"));
+    assert!(there[0] <= new[0] && there[1] <= new[1], "{there:?} {new:?}")
+}
 /// An array stays where it is while a loop goes over it, also when the turn is the last one.
 #[test]
 fn arrays_that_a_loop_goes_over() {

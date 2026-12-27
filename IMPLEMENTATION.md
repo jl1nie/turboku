@@ -373,15 +373,15 @@ Sizes when compiled by itself (bytes), and cycles to compile (all stages togethe
 
 | Stage | `-O0` | `-O1` | `-O2` | To compile with `-O0` | With `-O1` | With `-O2` |
 |---|---|---|---|---|---|---|
-| `ku-lex` | 17,251 | 16,614 | 15,851 | 112 | 174 | 373 |
-| `ku-parse` | 43,499 | 41,559 | 39,836 | 425 | 679 | 1,327 |
-| `ku-borrow` | 20,079 | 18,532 | 17,377 | 187 | 313 | 753 |
-| `ku-lower` | 35,916 | 33,711 | 32,516 | 344 | 570 | 1,113 |
-| `ku-opt` | 31,984 | 29,698 | 28,460 | 327 | 571 | 1,138 |
-| `ku-gen` | 18,889 | 17,930 | 16,764 | 189 | 308 | 579 |
-| `ku-gen2` | 36,985 | 35,283 | 33,261 | 372 | 591 | 1,196 |
-| `ku-link` | 5,472 | 5,266 | 4,529 | 53 | 81 | 183 |
-| `ku-cache` | 7,534 | 7,210 | 6,553 | 81 | 125 | 275 |
+| `ku-lex` | 17,251 | 16,614 | 15,851 | 112 | 174 | 374 |
+| `ku-parse` | 43,499 | 41,548 | 39,827 | 424 | 682 | 1,330 |
+| `ku-borrow` | 20,079 | 18,521 | 17,368 | 186 | 315 | 755 |
+| `ku-lower` | 35,916 | 33,711 | 32,516 | 343 | 573 | 1,117 |
+| `ku-opt` | 32,151 | 29,869 | 28,624 | 328 | 578 | 1,149 |
+| `ku-gen` | 18,889 | 17,930 | 16,764 | 189 | 309 | 580 |
+| `ku-gen2` | 36,985 | 35,283 | 33,261 | 372 | 594 | 1,199 |
+| `ku-link` | 5,472 | 5,260 | 4,525 | 53 | 81 | 184 |
+| `ku-cache` | 7,534 | 7,199 | 6,545 | 81 | 125 | 275 |
 
 - At every level, compiling again gives the same result to the byte.
 - These are for a first compilation, without an earlier result. `-O2` includes what is kept for the next time.
@@ -395,7 +395,7 @@ Sizes when compiled by itself (bytes), and cycles to compile (all stages togethe
 
 A name that a pattern has with `&` is a pointer to the value inside the enum, set where the arm begins; the enum itself is not copied. For the check it is a view of what was matched. So that two names of one pattern, or a name and another field of the same struct, do not get in each other's way, each view also has the way that leads to it: which pattern and which value in it, or which variable and which field. Where two ways part at the same pattern or the same variable, they are two places. Up to four steps are kept; beyond that they count as the same place, which may refuse something that is right but never lets a mistake pass.
 
-It pays where the values are large: looking at one byte of an array of 40 bytes in an enum takes about a ninth of the time (14,963 cycles against 134,540 for 200 times). Adding 1 to a `u16` takes as long as putting in a new value.
+It pays where the values are large: looking at one byte of an array of 40 bytes in an enum takes about a ninth of the time (14,963 cycles against 134,540 for 200 times). Adding 1 to a `u16` is also faster than putting in a new value, by about a seventh in a loop over 16 enums: a pointer that is only read and written a few bytes behind another one gets no register of its own, since `ldd 1,x` adds the distance itself (`beside` in `self/opt/src/opt.ku`, `consts` in `src/inline.rs`).
 
 ## 27. When range checks disappear
 

@@ -659,13 +659,53 @@ fn consts(f: &mut Func) -> bool {
         });
         c
     };
+    // Something near where another pointer goes, and only read and written there: an instruction
+    // adds as little as that itself.
+    let near = {
+        let mut at = vec![0; n.len()];
+        let mut see = |a: &Ex| match &a.k {
+            K::Local(v) => at[*v] += 1,
+            K::Bin(Op::Add, x, c) if let (K::Local(v), Some(_)) = (&x.k, c.as_int()) => at[*v] += 1,
+            _ => (),
+        };
+        each_ex(&f.body, &mut |e| {
+            e.any(&mut |e| {
+                if let K::Load(a) = &e.k {
+                    see(a)
+                }
+                false
+            });
+        });
+        each_s(&f.body, &mut |s| if let S::Store(a, _) = s { see(a) });
+        let mut c = vec![None; n.len()];
+        each_s(&f.body, &mut |s| {
+            if let S::Set(v, e @ Ex { k: K::Bin(Op::Add, a, k), w: 2 }) = s
+                && let K::Local(u) = a.k
+                && k.as_int().is_some_and(|k| k < 16)
+                && n[*v] == 1
+                && n[u] == 1 + f.params.contains(&u) as i32
+                && f.vars[*v].w == 2
+                && plain(*v)
+                && plain(u)
+                && at[*v] == uses(&f.body, *v)
+                && uses(&f.body, u) > 1
+            {
+                c[*v] = Some((e.clone(), u))
+            }
+        });
+        c
+    };
     for v in 0..n.len() {
         // Not of one that goes away itself.
+        let gone = |u: V, to: &[Option<Ex>]| copies[u].is_some() || near[u].is_some() || to[u].is_some();
         if let Some(Ex { k: K::Local(u), .. }) = &copies[v]
-            && copies[*u].is_none()
-            && to[*u].is_none()
+            && !gone(*u, &to)
         {
             to[v] = copies[v].clone()
+        } else if let Some((e, u)) = &near[v]
+            && !gone(*u, &to)
+        {
+            to[v] = Some(e.clone())
         }
     }
     if to.iter().all(|x| x.is_none()) {
@@ -1331,7 +1371,11 @@ fn turns(f: &mut Func) -> bool {
         hit
     }
     let whole = f.clone();
-    let mut hit = go(&mut f.body, &whole);
+    go(&mut f.body, &whole) | names(f)
+}
+/// Variables that are only another name for one.
+pub fn names(f: &mut Func) -> bool {
+    let mut hit = false;
     loop {
         let whole = f.clone();
         let Some((v, u)) = name(&mut f.body, &whole) else { return hit };
