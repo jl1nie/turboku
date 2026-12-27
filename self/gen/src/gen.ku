@@ -659,10 +659,45 @@ fn power(n: u16) -> u8 {
     }
     return k
 }
+// D times n, which is no power of two. Arrays of structs need this for each index.
 fn times_word(n: u16) {
-    b(0x8e)
-    w(n)
-    part("__mul16", 7)
+    if n > 255 {
+        b(0x8e)
+        w(n)
+        part("__mul16", 7)
+        return
+    }
+    let c = u8(n)
+    var ones: u8 = 0
+    var v = c
+    while v != 0 {
+        ones += v & 1
+        v >>= 1
+    }
+    if c < 32 && ones - 2 < 2 {
+        // Twice, and once more for each 1 behind the first.
+        b2(0x34, 6)
+        v = 128
+        while v > c { v >>= 1 }
+        while v != 1 {
+            v >>= 1
+            left(1, 2)
+            if c & v != 0 {
+                ones -= 1
+                b2(0xe3, 0xe1 + u8(ones != 1) * 3)
+            }
+        }
+        return
+    }
+    // The low byte of high times n is added above low times n.
+    b2(0x34, 4)
+    b2(0xc6, c)
+    b(0x3d)
+    b2(0xa6, 0xe4)
+    b2(0xe7, 0xe4)
+    b2(0xc6, c)
+    b(0x3d)
+    b2(0xab, 0xe0)
 }
 fn multiply(e: *tree.Ex, n: u8) {
     var x = plain(e.a)
@@ -694,6 +729,12 @@ fn multiply(e: *tree.Ex, n: u8) {
     }
     if n == 1 {
         times(x, y)
+        return
+    }
+    if y.op == tree.INT && y.val < 256 {
+        val(x)
+        times_word(y.val)
+        flags = false
         return
     }
     if only_x(y) {
