@@ -4,7 +4,47 @@
 
 ![TurboKu on FUZIX, on the Tang Nano 20K board](docs/tku.jpg)
 
-A small language with type inference, `ku` (the name and the syntax are provisional), that is compiled directly to machine code for 8-bit and 16-bit CPUs, and its prototype compilers. The target now is the 6809; a version for the 68000 is to come. There is also an editor in the style of Turbo Pascal, `tku`, written in ku.
+**What if the 6809 had had its own Turbo Pascal?**
+
+Back in the day I loved the 6809, and built single-board computers around it to play with. Then came Turbo Pascal on CP/M. It ran on the other processor, the Z80, and it was so convenient that my 6809 boards were left to gather dust.
+
+TurboKu is my way of making it up to them. (In Japan we hold a *kuyō*, a memorial service, even for old tools that served us well. This is one.) It is the thing I would have wanted then: write a program, press **F9** to compile it, **F4** to run it, and if there is a mistake, the cursor is on the line. All of it on the 6809 itself, in 64KB.
+
+- **An editor and a compiler that live on the machine.** They run on FUZIX, a UNIX-like system, on a 6809 in an FPGA. No PC is involved once the disk is made.
+- **It compiles itself.** The editor and the compiler are written in their own language, `ku`. On the board, the 6809 rebuilt its whole compiler twice in 17 minutes, and the two came out identical to the byte.
+- **Real machine code, and fast.** No interpreter, no P-code. Over six classic benchmarks (the BYTE sieve, eight queens, Life, a Shell sort, CRC-32, Mandelbrot) the programs take half the time of the same ones in C from GCC 4.6.4 `-O2`: 16.4 seconds against 34.0 on the board ([RESULTS.md](RESULTS.md)).
+- **A language from today, at the size of then.** Type inference, `enum` and `match`, no `null`, files that close themselves, array indexes that are checked. No garbage collector and no runtime system: a program has only what it uses, and `hello.ku` is 630 bytes.
+
+```
+fn gcd(a: u16, b: u16) -> u16 {
+    if b == 0 { return a }
+    return gcd(b, a % b)
+}
+fn main() {
+    print("gcd(1071, 462) = {gcd(1071, 462)}\n")
+}
+```
+
+## Try it
+
+**On a 6809.** The [releases of rs6809-fpga](https://github.com/jl1nie/rs6809-fpga/releases) have a FUZIX disk with TurboKu on it, for the Tang Nano 20K FPGA board. Log in as `root`, then:
+
+```
+# cd /usr/src/ku/examples
+# tku hello.ku
+```
+
+[DEMO.md](DEMO.md) is a tour, from the first F9 to the compiler compiling itself.
+
+**On a PC,** with Rust installed (Linux or macOS for the editor), the same TurboKu runs in your terminal on an emulated 6809:
+
+```
+cargo run --release --bin tku hello.ku
+```
+
+## About the project
+
+`ku` (the name and the syntax are provisional) is a small language with type inference that is compiled directly to machine code. The target now is the 6809; a version for the 68000 is to come.
 
 There are two compilers: one written in Rust (it depends only on [rs6809](https://github.com/jl1nie/rs6809)), and one written in ku itself that runs on a 6809 with 64KB of memory.
 
