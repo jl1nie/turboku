@@ -37,6 +37,18 @@ pub struct FnTy {
     pub ret: Ty,
 }
 impl Ty {
+    /// What is left of the value in this type.
+    fn cut(&self, v: i64) -> i64 {
+        match self {
+            Ty::U8 => v as u8 as i64,
+            Ty::I8 => v as i8 as i64,
+            Ty::U16 => v as u16 as i64,
+            Ty::I16 => v as i16 as i64,
+            Ty::U32 => v as u32 as i64,
+            Ty::I32 => v as i32 as i64,
+            _ => v,
+        }
+    }
     fn int(&self) -> bool {
         matches!(self, Ty::U8 | Ty::I8 | Ty::U16 | Ty::I16 | Ty::U32 | Ty::I32)
     }
@@ -90,6 +102,8 @@ pub(crate) struct EnumDef {
 struct CVal {
     v: i64,
     ty: Option<Ty>,
+    /// From a `~` of a literal: the type it gets may cut it.
+    any: bool,
 }
 #[derive(Debug, Clone)]
 pub(crate) struct TE {
@@ -277,6 +291,9 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
                 let mut c = cx.cval(val)?;
                 if let Some(t) = ty {
                     let t = cx.ty(t)?;
+                    if c.any {
+                        c = CVal { v: t.cut(c.v), ty: None, any: false }
+                    }
                     if t.int() && !(t.range().0..=t.range().1).contains(&c.v) {
                         return err(val.line, format!("{} does not fit in {}", c.v, cx.show(&t)));
                     }
@@ -784,7 +801,12 @@ impl Cx {
         }
     }
     fn cval(&self, e: &Expr) -> Res<CVal> {
-        let ok = |v, ty| Ok(CVal { v, ty });
+        let ok = |v, ty| Ok(CVal { v, ty, any: false });
+        // Every step must fit the type, once there is one.
+        let fits = |v: i64, ty: Option<Ty>| match &ty {
+            Some(t) if t.int() && !(t.range().0..=t.range().1).contains(&v) => err(e.line, format!("{v} does not fit in {}", self.show(t))),
+            _ => ok(v, ty),
+        };
         match &e.k {
             EK::Int(v) => ok(*v, None),
             EK::Bool(b) => ok(*b as i64, Some(Ty::Bool)),
@@ -808,6 +830,8 @@ impl Cx {
                     Ty::I8 => a.v as i8 as i64,
                     Ty::I16 => a.v as i16 as i64,
                     Ty::U16 | Ty::Ptr(_) => a.v as u16 as i64,
+                    Ty::U32 => a.v as u32 as i64,
+                    Ty::I32 => a.v as i32 as i64,
                     _ => return err(e.line, "cannot convert a constant to this type"),
                 };
                 ok(v, Some(t))
@@ -815,7 +839,8 @@ impl Cx {
             EK::Un(op, a) => {
                 let a = self.cval(a)?;
                 match op {
-                    UnOp::Neg => ok(-a.v, a.ty),
+                    UnOp::Neg => fits(-a.v, a.ty),
+                    UnOp::Not if a.ty.is_none() => Ok(CVal { v: !a.v, ty: None, any: !a.any }),
                     UnOp::Not => ok(match a.ty {
                         Some(Ty::U8) => !a.v & 0xff,
                         Some(Ty::U32) => !a.v & 0xffff_ffff,
@@ -844,7 +869,17 @@ impl Cx {
                 if !(-0x8000_0000..=0xffff_ffff).contains(&v) {
                     return err(e.line, format!("constant {v} does not fit in 32 bits"));
                 }
-                ok(v, a.ty.or(b.ty))
+                if let (Some(x), Some(y)) = (&a.ty, &b.ty)
+                    && x != y
+                    && !matches!(op, BinOp::Shl | BinOp::Shr)
+                {
+                    return err(e.line, format!("the two sides differ: {} and {}; convert one, like {}(x)", self.show(x), self.show(y), self.show(x)));
+                }
+                let any = v < 0 && (a.any || b.any);
+                match a.ty.or(b.ty) {
+                    Some(t) => fits(if any { t.cut(v) } else { v }, Some(t)),
+                    None => Ok(CVal { v, ty: None, any }),
+                }
             }
             _ => err(e.line, "expected a constant"),
         }
@@ -906,6 +941,7 @@ impl Cx {
             Some(t) => t,
             None => match &e.k {
                 EK::Str(_) => Ty::Ptr(Rc::new(Ty::U8)),
+                EK::Call(n, _) if self.struct_ids.get(n).is_some_and(|i| self.structs[*i].params.is_empty()) => Ty::Struct(self.struct_ids[n], Rc::default()),
                 _ => {
                     let c = self.cval(e)?;
                     c.ty.unwrap_or(match c.v {
@@ -982,7 +1018,7 @@ impl Cx {
             return v.iter().try_for_each(|e| self.datum(e, x, out));
         }
         let c = self.cval(e)?;
-        let v = c.v;
+        let v = if c.any { t.cut(c.v) } else { c.v };
         if let Some(ct) = &c.ty
             && ct != t
         {

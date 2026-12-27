@@ -671,7 +671,9 @@ pub fn variable(s: *sy.Sym) {
     lex.next()
     run = 0xffff
     held = true
+    fr.strict = true
     data(s.ty)
+    fr.strict = false
     b(0)
     held = false
     heading('D', s)

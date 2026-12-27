@@ -990,6 +990,11 @@ const I = E >> 3
 const J = E % 7
 const LOW = -5
 const EDGE = 65535
+const MASK: u8 = ~5
+const BYTE = u8(BIG) | ~2
+const MOST: u32 = u32(MASK) * 1000
+struct Pair { t: []u8, n: u16 }
+let P = Pair("gh", 300)
 struct Box<T> { v: T }
 var a = 5
 var b: Box<u8>= Box(7)
@@ -1004,10 +1009,11 @@ var e: u16
 fn main() {
     e = 9
     print("{A} {B} {F} {G} {H} {I} {J} {LOW} {EDGE} {BIG * BIG} {BIG - 100001} {~BIG} {BIG % 7}\n")
+    print("{MASK} {BYTE} {MOST} {P.t} {P.n}\n")
     print("{a} {b.v} {c[0]} {c[1]} {c[2]} {d} {n} {e}\n")
 }
 "#;
-    let want = "365535 100005 -33333 700000 3200001 -12500 -5 -5 65535 1410065408 4294967295 4294867295 5\n5 7 100000 365535 7 text -100000 9\n";
+    let want = "365535 100005 -33333 700000 3200001 -12500 -5 -5 65535 1410065408 4294967295 4294867295 5\n250 253 250000 gh 300\n5 7 100000 365535 7 text -100000 9\n";
     for o in [Options::default(), small()] {
         assert_eq!(run(&ku::compile_for(src, &o, project::target("fuzix").unwrap()).unwrap(), &["x"]).unwrap().1, want)
     }
@@ -1017,6 +1023,14 @@ fn main() {
     for (src, line) in [
         ("var c: [2]u16 = [\n    1,\n    \"x\",\n]\nfn main() { print(\"{c[1]}\") }\n", 3),
         ("const A: u8 = 5\nconst B: u16 = 6\nfn main() { print(\"{A + B}\") }\n", 3),
+        ("const U: u16 = 300\nconst B: u8 = 5\nconst Z: u32 = U * U\nfn main() { print(\"{Z}\") }\n", 3),
+        ("const U: u16 = 300\nconst B: u8 = 5\nconst Z = -U\nfn main() { print(\"{Z}\") }\n", 3),
+        ("const U: u16 = 300\nconst B: u8 = 5\nconst Z = B << 7\nfn main() { print(\"{Z}\") }\n", 3),
+        ("const U: u16 = 300\nconst B: u8 = 5\nconst Z: u16 = U - 301 + 5\nfn main() { print(\"{Z}\") }\n", 3),
+        ("const U: u16 = 300\nconst B: u8 = 5\nconst Z: u16 = 65535 + 1\nfn main() { print(\"{Z}\") }\n", 3),
+        ("const U: u16 = 300\nconst B: u8 = 5\nconst Z: u8 = 9 * 60\nfn main() { print(\"{Z}\") }\n", 3),
+        ("const U: u16 = 300\nconst B: u8 = 5\nconst Z = B + U\nfn main() { print(\"{Z}\") }\n", 3),
+        ("const U: u16 = 300\nconst B: u8 = 5\nlet Z: u16 = U * 300\nfn main() { print(\"{Z}\") }\n", 3),
     ] {
         assert_eq!(ku::compile_for(src, &Options::default(), project::target("fuzix").unwrap()).err().map(|e| e.line), Some(line), "{src}");
         let e = with(&compiler().0, &[("m", src)], 0).err().unwrap_or_else(|| panic!("{src}: taken by ku"));

@@ -489,6 +489,15 @@ fn cut(e: *Node, ty: u8) {
         }
     }
 }
+// In a constant every step must fit its type; elsewhere what is too much is cut off.
+pub var strict: bool
+fn settle(e: *Node) {
+    let v = e.val
+    let h = high(e)
+    let w = how(e)
+    cut(e, e.ty)
+    if strict && w != 3 && (v != e.val || h != high(e) || (w != 0) != (how(e) != 0)) { lex.bad(why.THIS_NUMBER_DOES) }
+}
 fn whole(n: *Node) -> u32 { return u32(high(n)) << 16 | u32(n.val) }
 fn becomes(c: *Const, x: u32) {
     c.val = u16(x)
@@ -551,14 +560,14 @@ fn fold(op: u8, a: *Node, b: *Node) -> *Node {
             } else if p { x = ((x - 1) >> k) + 1 } else { x >>= k }      // rounds down
         }
     }
-    if a.ty == LIT && (b.ty == LIT || op >= SHL) && (over || neg && x > 0x80000000) { lex.bad(why.THIS_DOES_NOT) }
+    if (strict || a.ty == LIT && (b.ty == LIT || op >= SHL)) && (over || neg && x > 0x80000000) { lex.bad(why.THIS_DOES_NOT) }
     if x == 0 { neg = false }
     if neg { x = 0 - x }
     becomes(c, x)
     c.how = u16(neg)
     if neg && any { c.how = 3 }
     if a.ty == LIT && op < SHL { a.ty = b.ty }
-    if a.ty != LIT { cut(a, a.ty) }
+    if a.ty != LIT { settle(a) }
     return a
 }
 fn cast(n: *Node, ty: u8) -> *Node {
@@ -833,8 +842,8 @@ pub fn ty() -> u8 {
         if lex.eat(']') { return sy.make(sy.SLICE, ty(), 0, 0) }
         var k = sy.ARR
         if lex.eat(token.DOTS) { k = sy.LIST }
-        let n = expr()
-        if n.op != CONST { lex.bad(why.EXPECTED_A_CONSTANT) }
+        let n = exact(sy.VOID)
+        if high(n) != 0 || n.val == 0 { lex.bad(why.THIS_NUMBER_DOES) }
         lex.want(']')
         let t = ty()
         if k == sy.LIST && sy.has_owner(t) { lex.bad(why.A_LIST_CANNOT) }
@@ -1050,9 +1059,8 @@ pub fn head(s: *sy.Sym) {
             if lex.eat(':') { t = ty() }
             lex.want('=')
             let m = mem.high
-            let n = expr()
-            if n.op != CONST { lex.bad(why.EXPECTED_A_CONSTANT) }
-            if t == sy.VOID { if n.ty != LIT { t = n.ty } } else { expect(n, t) }
+            let n = exact(t)
+            if t == sy.VOID && n.ty != LIT { t = n.ty }
             s.ty = t
             said = n.val
             said_high = high(n)
@@ -1772,7 +1780,7 @@ fn unary() -> *Node {
                 if c.how == 0 { c.how = 3 } else { c.how = 0 }
             }
             becomes(c, x)
-            if c.ty != LIT { cut(e, c.ty) }
+            if c.ty != LIT { settle(e) }
             return e
         }
         var op = NEG
@@ -1838,6 +1846,19 @@ fn on(first: *Node, least: u8) -> *Node {
     }
 }
 pub fn expr() -> *Node { return above(0) }
+// A constant, of type `t` if that is given.
+fn exact(t: u8) -> *Node {
+    let was = strict
+    strict = true
+    let n = expr()
+    if n.op != CONST { lex.bad(why.EXPECTED_A_CONSTANT) }
+    if t != sy.VOID {
+        expect(n, t)
+        settle(n)
+    }
+    strict = was
+    return n
+}
 
 // ---- statements ----
 fn block() -> Option<*St> {
@@ -3145,6 +3166,7 @@ fn a_stmt(l: &mut List) {
 // The statements of a function. Its parameters are the first variables.
 // What a mistake may leave behind.
 pub fn again() {
+    strict = false
     sy.brief = true
     sy.deep = 0
     chained = false
