@@ -32,14 +32,20 @@ cargo run --release --bin dis FILE        # FUZIX向けの実行ファイルを�
 
 `--size` は小ささ優先、`--plain` は置き方の探索なし、`--no-inline` は関数の埋め込みなし、`--no-range-checks` は添字の範囲検査なし（普段は、外れるかもしれない添字だけを調べる）。入れずに使うなら `ku` を `cargo run --release --` に置き換える。
 
-- `SPEC.md`: 言語仕様の案、対象環境、設計の分かれ道
+- [SPEC.md](SPEC.md): 仕様の入口と、章の索引
+  - [LANGUAGE.md](LANGUAGE.md): 言語の規則
+  - [ABI-6809.md](ABI-6809.md): 6809での大きさ、置き方、渡し方、OSとの約束
+  - [LIBRARY.md](LIBRARY.md): 標準ライブラリの関数
+  - [IMPLEMENTATION.md](IMPLEMENTATION.md): コンパイラの作り、制限、測定
+  - [DESIGN.md](DESIGN.md): 決めたことの理由、候補、未定のこと
+  - [CONFORMANCE.md](CONFORMANCE.md): 2つのコンパイラが守る共通の仕様と、その試験
 - `RESULTS.md`: Cコンパイラとの比較
 - `examples/`: 例題。`notes` は依存先（`ring`）つきのプロジェクト、`words` は字句と名前の表、`copy.ku` はFUZIX向けのファイルの写し
-- `self/`: kuで書いたコンパイラ（SPECの22章）。FUZIXの上で動き、自分自身を訳せる。`ku kit FOLDER` で必要なものが1つのフォルダに揃う
+- `self/`: kuで書いたコンパイラ（`IMPLEMENTATION.md` の22章）。FUZIXの上で動き、自分自身を訳せる。`ku kit FOLDER` で必要なものが1つのフォルダに揃う
 - [FUZIX.md](FUZIX.md): 実機のFUZIXで `ku` と `tku` を試す手順
 - `tku/`: TurboKu。ソースを書いて訳して動かす画面。使い方は [tku/README.md](tku/README.md)
 - `OPTIMIZE.md`: `-O2` の段（ku-gen2）の最適化の計画
-- `lib/`: 標準ライブラリ（`fmt` `str` `mem` `arena` `names`）。一覧はSPECの24章
+- `lib/`: 標準ライブラリ（`fmt` `str` `mem` `arena` `names`）。一覧は `LIBRARY.md` の24章
 - `targets/`: 環境ごとの起動部分、コンソール、ファイル。`multicomp`（OSなし）と `fuzix`
 - `bench/`: 比較用プログラム
 

@@ -1,6 +1,6 @@
 # 規則の例
 
-`SPEC.md` の規則を1つずつ、短いプログラムで確かめる。答えは `SPEC.md` から決める。コンパイラの出力を写してはいけない。合わなければ、コンパイラか `SPEC.md` のどちらかを直す。
+`LANGUAGE.md` の規則を1つずつ、短いプログラムで確かめる。答えは `LANGUAGE.md` から決める。コンパイラの出力を写してはいけない。合わなければ、コンパイラか `LANGUAGE.md` のどちらかを直す。
 
 ```
 cargo test --release --test rules                        # Rust版、4通りの設定
@@ -11,7 +11,7 @@ cargo test --release --test selfhost what_the_spec_says  # ku版、-O0 -O1 -O2
 
 ## 書き方
 
-ファイル名の頭の数は `SPEC.md` の章。中身は次の行の並び。
+ファイル名の頭の数は `LANGUAGE.md` の章。中身は次の行の並び。
 
 | 行 | 意味 |
 |---|---|
@@ -24,7 +24,7 @@ cargo test --release --test selfhost what_the_spec_says  # ku版、-O0 -O1 -O2
 
 間違いは行と種類だけを比べる。文章はコンパイラごとに違ってよい。種類と、それぞれが使う言葉の対応は `rules.rs` の `KINDS`。
 
-違ってよいものの一覧は `SPEC.md` の22章「Rust版との違い」。
+違ってよいものの一覧は `CONFORMANCE.md` の22章。
 
 ## ここにない規則
 
