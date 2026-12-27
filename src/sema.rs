@@ -2046,6 +2046,10 @@ impl FnCx<'_> {
                 self.cx.view(l.line, "this is only a view to read; to write through it takes a []mut");
                 Ok(())
             }
+            TEK::Deref(p) | TEK::Index(p, _, false) if matches!(p.k, TEK::Str(_)) => {
+                self.cx.view(l.line, "this is only a view to read; to write through it takes a []mut");
+                Ok(())
+            }
             TEK::Local(_) | TEK::Global(_) | TEK::Deref(_) => Ok(()),
             TEK::Index(b, _, true) | TEK::Field(b, _) => self.writable(b),
             TEK::Index(b, ..) => {
@@ -2218,6 +2222,11 @@ impl FnCx<'_> {
                         }
                         te(TEK::Index(Box::new(a), Box::new(i), true), (*t).clone())
                     }
+                    Ty::Ptr(_) if let (TEK::Str(n), TEK::Int(v)) = (&a.k, &i.k)
+                        && !(0..self.cx.strs[*n].len() as i64).contains(v) =>
+                    {
+                        err(line, format!("index {v} is outside the text of {}", self.cx.strs[*n].len()))
+                    }
                     Ty::Ptr(t) => match (self.raw_at(&a), &*t).1 {
                         Ty::Arr(_, e) => {
                             let ety = (**e).clone();
@@ -2366,7 +2375,8 @@ impl FnCx<'_> {
     }
     /// What this pointer leads to is looked at or changed.
     fn raw_at(&self, p: &TE) {
-        if !matches!(p.k, TEK::Local(v) if self.vars[v].lent != Lend::No || self.vars[v].view != 0) {
+        // A text in the source is there for ever, and `index` knows its length.
+        if !matches!(p.k, TEK::Str(_)) && !matches!(p.k, TEK::Local(v) if self.vars[v].lent != Lend::No || self.vars[v].view != 0) {
             self.cx.raw(p.line, "what a pointer leads to")
         }
     }

@@ -620,6 +620,7 @@ fn index(a: *Node, i: *Node) -> *Node {
     }
     if k == sy.SLICE { return deref(move(ADD, half(placed(a)), i)) }
     if k != sy.PTR { lex.bad(why.WORKS_ON_ARRAYS) }
+    if a.op == STR && i.op == CONST && i.val >= (a as *Text).len { lex.bad(why.THE_INDEX_IS) }
     let e = sy.res(sy.ta[t])
     if sy.kind[e] == sy.ARR {
         let p = one(CAST, sy.ptr(sy.ta[e]), a)

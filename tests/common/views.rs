@@ -198,6 +198,15 @@ fn main() { let n = size("x", "y")
  assert(n == 2) }"#, "stands behind a result"),
     ("from what is no view", r#"!fn temp(w: []u8, n: u8) -> []u8 from n { return w }
 fn main() { use_(temp("x", 1)) }"#, "neither lent nor a slice"),
+    ("letters of a text", r#"!fn at(i: u8) -> u8 { return "abcd"[i] }
+fn main() { assert(at(2) == 'c' && "xyz"[0] == 'x') }"#, ""),
+    ("letter behind a text", r#"let c = "abc"[3]
+ assert(c == 0)"#, "outside the"),
+    ("change of a letter", r#""abc"[1] = 5"#, "only a view to read"),
+    ("letter lent to change", r#"!fn set(x: &mut u8) { x = 3 }
+fn main() { set(&"abc"[1]) }"#, "only a view to read"),
+    ("letter behind a pointer", r#"let p = "abc"
+ assert(p[1] == 'b')"#, "begins with unsafe"),
     ("from missing", r#"!fn temp(w: []u8, to: []u8) -> []u8 { return w }
 fn main() { var b: [4]u8
  use_(temp("x", &b)) }"#, "has to say into which"),
