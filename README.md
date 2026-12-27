@@ -6,6 +6,8 @@
 
 **What if the 6809 had had its own Turbo Pascal?**
 
+TurboKu brings the feel of Turbo Pascal, the one we all envied, to the 6809, with a modern programming language that is compiled on the machine itself and can compile its own compiler.
+
 Back in the day I was in love with the Motorola 6809. I built my own single-board computers around it, just for fun. Then Turbo Pascal came out for CP/M. That was Z80 territory, but it was so good to work in that my 6809 boards ended up gathering dust.
 
 TurboKu is my apology to them. In Japan we have *kuyō*, a memorial service held even for worn-out tools, to thank them for their work. This is mine for the 6809: the environment I wish it had had. Write a program, hit **F9** to compile, **F4** to run. Made a mistake? The cursor is already sitting on the line. And all of it happens on the 6809 itself, in 64KB.
