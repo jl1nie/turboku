@@ -260,8 +260,14 @@ impl FnCx<'_> {
                     shape.push(true)
                 }
                 "zip" => {
+                    // One with a 'next' is asked in the loop: the step makes it, not this look.
+                    if matches!(all[0].src, Src::Next(..)) {
+                        break;
+                    }
+                    let was = out.len();
                     let c = self.other(args, *l, out)?;
-                    if matches!(c.src, Src::Next(..)) || matches!(all[0].src, Src::Next(..)) {
+                    if matches!(c.src, Src::Next(..)) {
+                        out.truncate(was);
                         break;
                     }
                     all.push(c);

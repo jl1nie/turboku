@@ -48,6 +48,133 @@ fn main() { for i in C(0) { print("{i}") } }
 let a: [3]u8 = [1, 2, 3]
 fn main() { print("{a[..].map(|x| x * 3).filter(|x| x > 3).fold(6, |s, x| s + x)} {a[..].count()} {(2..5).sum()} {a[..].any(|x| x == 2)} {a[..].all(|x| x == 2)} {a[..].step_by(2).sum()}")
 for (i, x) in a[..].rev().enumerate() { print(" {i}-{x}") } }
+# 18.3 変数のイテレータは、break のあと続きから回る
+= m1 n1 n1 ; n1 3 n1 4 n1
+struct C { id: u8, n: u8, end: u8 }
+fn c(id: u8, end: u8) -> C {
+    print("m{id} ")
+    return C(id, 0, end)
+}
+fn next(c: &mut C) -> Option<u8> {
+    print("n{c.id} ")
+    if c.n == c.end { return None }
+    c.n += 1
+    return Some(c.n)
+}
+fn main() {
+    var i = c(1, 4)
+    for x in i { if x == 2 { break } }
+    print("; ")
+    for x in i { print("{x} ") }
+}
+# 18.4 any は決まったところで止まる
+= m1 n1 n1 true ; n1 n1 n1 2
+struct C { id: u8, n: u8, end: u8 }
+fn c(id: u8, end: u8) -> C {
+    print("m{id} ")
+    return C(id, 0, end)
+}
+fn next(c: &mut C) -> Option<u8> {
+    print("n{c.id} ")
+    if c.n == c.end { return None }
+    c.n += 1
+    return Some(c.n)
+}
+fn main() {
+    var i = c(1, 4)
+    print("{i.any(|x| x == 2)} ; ")
+    print("{i.count()}")
+}
+# 18.4 1回ごとに左から。filter が落とせば後ろはしない
+= m1 n1 a1 f1 b1 n1 a2 f2 n1 a3 f3 b3 n1 4
+struct C { id: u8, n: u8, end: u8 }
+fn c(id: u8, end: u8) -> C {
+    print("m{id} ")
+    return C(id, 0, end)
+}
+fn next(c: &mut C) -> Option<u8> {
+    print("n{c.id} ")
+    if c.n == c.end { return None }
+    c.n += 1
+    return Some(c.n)
+}
+fn t(k: u8, x: u8) -> u8 {
+    print("{k:c}{x} ")
+    return x
+}
+fn main() { print("{c(1, 3).map(|x| t('a', x)).filter(|x| t('f', x) != 2).map(|x| t('b', x)).sum()}") }
+# 18.4 zip は左から。左がなくなれば右は取り出さない
+= m1 m2 n1 n2 11 n1
+struct C { id: u8, n: u8, end: u8 }
+fn c(id: u8, end: u8) -> C {
+    print("m{id} ")
+    return C(id, 0, end)
+}
+fn next(c: &mut C) -> Option<u8> {
+    print("n{c.id} ")
+    if c.n == c.end { return None }
+    c.n += 1
+    return Some(c.n)
+}
+fn main() { for (x, y) in c(1, 1).zip(c(2, 5)) { print("{x}{y} ") } }
+# 18.4 zip は右がなくなっても終わる
+= m1 m2 n1 n2 11 n1 n2
+struct C { id: u8, n: u8, end: u8 }
+fn c(id: u8, end: u8) -> C {
+    print("m{id} ")
+    return C(id, 0, end)
+}
+fn next(c: &mut C) -> Option<u8> {
+    print("n{c.id} ")
+    if c.n == c.end { return None }
+    c.n += 1
+    return Some(c.n)
+}
+fn main() { for (x, y) in c(1, 5).zip(c(2, 1)) { print("{x}{y} ") } }
+# 18.4 zip は配列の横でもイテレータを1度だけ作る
+= m2 n2 71 n2 82 n2
+struct C { id: u8, n: u8, end: u8 }
+fn c(id: u8, end: u8) -> C {
+    print("m{id} ")
+    return C(id, 0, end)
+}
+fn next(c: &mut C) -> Option<u8> {
+    print("n{c.id} ")
+    if c.n == c.end { return None }
+    c.n += 1
+    return Some(c.n)
+}
+let a: [3]u8 = [7, 8, 9]
+fn main() { for (x, y) in a[..].zip(c(2, 2)) { print("{x}{y} ") } }
+# 18.4 イテレータの横の配列も
+= m1 n1 17 n1 28 n1
+struct C { id: u8, n: u8, end: u8 }
+fn c(id: u8, end: u8) -> C {
+    print("m{id} ")
+    return C(id, 0, end)
+}
+fn next(c: &mut C) -> Option<u8> {
+    print("n{c.id} ")
+    if c.n == c.end { return None }
+    c.n += 1
+    return Some(c.n)
+}
+let a: [3]u8 = [7, 8, 9]
+fn main() { for (x, y) in c(1, 2).zip(a[..]) { print("{x}{y} ") } }
+# 18.4 番号と一緒に
+= m1 m2 n1 n2 011 n1 n2
+struct C { id: u8, n: u8, end: u8 }
+fn c(id: u8, end: u8) -> C {
+    print("m{id} ")
+    return C(id, 0, end)
+}
+fn next(c: &mut C) -> Option<u8> {
+    print("n{c.id} ")
+    if c.n == c.end { return None }
+    c.n += 1
+    return Some(c.n)
+}
+fn main() { for (i, (x, y)) in c(1, 5).zip(c(2, 1)).enumerate() { print("{i}{x}{y} ") } }
 # 19.1 min max abs replace assert panic
 = 2 9 3 5 6
 var x: u8 = 5
