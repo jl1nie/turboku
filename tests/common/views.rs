@@ -193,6 +193,11 @@ fn main() { use_(name()) }"#, "this leads"),
     ("wrong from", r#"!fn temp(w: []u8, to: []mut u8) -> []u8 from to { return w }
 fn main() { var b: [4]u8
  use_(temp("x", &b)) }"#, "this leads"),
+    ("from without a view", r#"!fn size(w: []u8, to: []u8) -> u16 from to { return w.len + to.len }
+fn main() { let n = size("x", "y")
+ assert(n == 2) }"#, "stands behind a result"),
+    ("from what is no view", r#"!fn temp(w: []u8, n: u8) -> []u8 from n { return w }
+fn main() { use_(temp("x", 1)) }"#, "neither lent nor a slice"),
     ("from missing", r#"!fn temp(w: []u8, to: []u8) -> []u8 { return w }
 fn main() { var b: [4]u8
  use_(temp("x", &b)) }"#, "has to say into which"),

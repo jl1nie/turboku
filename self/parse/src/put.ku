@@ -591,7 +591,10 @@ fn one(first: Option<*fr.Var>, body: Option<*fr.St>, ret: u8, result: Option<*fr
     // A function of a file that may do anything has another letter.
     var letter: u8 = 'F'
     if lex.trusted() { letter = 'U' }
-    if let Some(s) = itself { heading(letter, s) } else {
+    if let Some(s) = itself {
+        if s.flags & sy.SAID != 0 && !sy.has(s.ty, sy.VIEW) { lex.bad(why.FROM_STANDS) }
+        heading(letter, s)
+    } else {
         file.byte(letter)
         file.num(place)
         file.text(".f")
