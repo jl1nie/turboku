@@ -660,7 +660,7 @@ impl Ck<'_, '_> {
             TEK::Deref(p) => {
                 self.ex(p, true, maybe, u)?;
                 no(self, match p.k {
-                    TEK::Local(v) if self.f.vars[v].lent != Lend::No => format!("'{}', which is only lent here; take the parameter by value or use replace", self.name(v)),
+                    TEK::Local(v) if self.f.vars[v].lent != Lend::No => format!("'{}', which is only lent here; {} or use replace", self.name(v), if self.f.vars[v].param { "take the parameter by value" } else { "write it without & in the pattern" }),
                     _ => "what a pointer points to; use replace(place, new value)".into(),
                 })?
             }
@@ -1078,6 +1078,9 @@ impl Ck<'_, '_> {
                 self.live = all
             }
             TS::MatchE(e, arms, o, full) => {
+                if arms.iter().any(|a| a.1.iter().any(|b| self.f.vars[b.0].lent == Lend::Write)) {
+                    self.touch(e)
+                }
                 let from = self.source(e)?.filter(|v| self.own[*v]);
                 let Ty::Enum(id, targs) = self.f.res(&e.ty) else { unreachable!() };
                 let all: Vec<Vec<Ty>> = self.f.cx.enums[id].variants.iter().map(|v| v.1.iter().map(|t| subst(t, &targs)).collect()).collect();

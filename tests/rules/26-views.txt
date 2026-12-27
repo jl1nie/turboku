@@ -84,3 +84,83 @@ fn main() {
     let y = format(&b, "two")
     print("{x}")
 }
+# rust: 26.9 for p in & で借りた要素にも、先に消えるものは入れられない
+! 6 escape
+var g: [2][]u8
+fn main() { f() }
+fn f() {
+    var a: [4]u8
+    a[0] = 1
+    for p in &g { p.* = a[..] }
+}
+# rust: 26.10 クロージャーは、自分が見ているものを変えられない
+! 5 borrow
+fn each(f: &fn(u8)) { f(1) }
+fn main() { var a: [4]u8
+ a[0] = 1
+ let s: []u8 = a[..]
+ each(|i| { a[0] = 9
+   print("{s[0]}") }) }
+# rust: 26.11 貸している間に、呼んだ先が元のグローバルを変えてはいけない
+! 6 borrow
+enum E { N(u16), S([]u8) }
+var g: E
+fn h(n: &mut u16) { g = S("abc")
+  n = 77 }
+fn main() { g = N(1)
+ if let N(&mut n) = g { h(&n) }
+ if let S(s) = g { print("{s.len}") } }
+! 7 borrow
+enum E { N(u16), S([]u8) }
+var g: E
+fn other() { g = S("abc") }
+fn h(a: &mut E) { if let N(&mut n) = a { other()
+  n = 77 } }
+fn main() { g = N(1)
+ h(&g)
+ if let S(s) = g { print("{s.len}") } }
+! 7 borrow
+enum E { N(u16), S([]u8) }
+var g: [2]E
+fn other() { g[0] = S("abc") }
+fn h(a: []mut E) { if let N(&mut n) = a[0] { other()
+  n = 77 } }
+fn main() { g[0] = N(1)
+ h(&g)
+ if let S(s) = g[0] { print("{s.len}") } }
+! 8 borrow
+var g: Option<u8>
+fn each(f: &fn(u8)) { f(1)
+  g = None
+  f(2) }
+fn main() {
+    g = Some(1)
+    if let Some(&mut n) = g {
+        each(|i| { n += i })
+    }
+}
+! 5 borrow
+enum E { N(u16), S([]u8) }
+fn h(a: &mut E, b: &mut E) { if let N(&mut n) = a { b = S("abc")
+  n = 77 } }
+fn main() { var e = N(1)
+ h(&e, &e)
+ if let S(s) = e { print("{s.len}") } }
+= 3 5
+struct P { v: u8 }
+var g: P
+fn other() { g.v += 1 }
+fn f(p: &P) -> u8 {
+    other()
+    return p.v
+}
+fn main() {
+    g = P(2)
+    print("{f(&g)} ")
+    var o: Option<u8> = Some(4)
+    if let Some(&mut n) = o {
+        other()
+        n += 1
+    }
+    if let Some(n) = o { print("{n}") }
+}

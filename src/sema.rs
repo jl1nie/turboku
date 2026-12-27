@@ -1782,7 +1782,7 @@ impl<'a> FnCx<'a> {
     fn test(&mut self, e: &Expr) -> Res<Test> {
         if let EK::Let(p, v) = &e.k {
             let x = self.looked(v)?;
-            if self.cx.niche(&self.res(&x.ty)).is_none() {
+            if self.cx.niche(&self.res(&x.ty)).is_none() || p.lends() {
                 let (k, binds) = self.pattern(p, &x, true)?;
                 return Ok(Test::Find(x, k, binds));
             }
@@ -1809,7 +1809,7 @@ impl<'a> FnCx<'a> {
     /// Whether the variant is there, as a value; then its names have their values.
     fn found(&mut self, p: &Expr, x: TE, line: u32) -> Res<TE> {
         let te = |k, ty| TE { k, ty, line };
-        let some = self.cx.niche(&self.res(&x.ty));
+        let some = self.cx.niche(&self.res(&x.ty)).filter(|_| !p.lends());
         let (k, binds) = self.pattern(p, &x, true)?;
         if let Some(n) = some {
             // The pointer may be 0 in the variable, as long as nothing asks for it.
@@ -1861,13 +1861,44 @@ impl<'a> FnCx<'a> {
                 return err(k.line, format!("'{n}' carries {} values, not {}", f.len(), args.len()));
             }
             for (at, (a, t)) in args.iter().zip(f).enumerate() {
-                let EK::Name(x) = &a.k else { return err(a.line, "expected a name for the value") };
-                if x != "_" {
+                let Some((x, lent)) = a.named() else { return err(a.line, "expected a name for the value") };
+                if lent != Lend::No {
+                    self.lend_part(e, x, lent, a.line)?;
+                    let v = self.declare(x, Ty::Ptr(Rc::new(t)), mutable, a.line);
+                    self.vars[v].lent = lent;
+                    binds.push((v, at))
+                } else if x != "_" {
                     binds.push((self.declare(x, t, mutable, a.line), at))
                 }
             }
+            if k.lends()
+                && let Some(b) = binds.iter().find(|b| self.vars[b.0].lent == Lend::No && self.cx.own(&self.res(&self.vars[b.0].ty)))
+            {
+                return err(k.line, format!("'{}' would be moved out of what the other names are lent from; write &{0} for it too", self.vars[b.0].name));
+            }
         }
         Ok((t, binds))
+    }
+    /// Whether a part of `e` can be lent to the name `x` of a pattern.
+    fn lend_part(&mut self, e: &TE, x: &str, lent: Lend, line: u32) -> Res<()> {
+        fn stays(e: &TE) -> bool {
+            match &e.k {
+                TEK::Local(_) | TEK::Global(_) | TEK::Deref(_) | TEK::Index(_, _, false) => true,
+                TEK::Field(b, _) | TEK::Index(b, _, true) => stays(b),
+                _ => false,
+            }
+        }
+        if x == "_" {
+            return err(line, "expected a name behind &; '_' alone takes nothing");
+        }
+        if !stays(e) {
+            return err(line, format!("'{x}' cannot be lent from a value that has no place of its own; put it in a variable first, or write {x} without &"));
+        }
+        if lent == Lend::Write {
+            self.writable(e).map_err(|e| crate::Error { line, ..e })?
+        }
+        self.mark_addr(e);
+        Ok(())
     }
     pub(crate) fn stmt(&mut self, s: &Stmt, out: &mut Vec<TS>) -> Res<()> {
         let line = s.line;
@@ -2164,6 +2195,9 @@ impl<'a> FnCx<'a> {
             }
             TEK::Deref(p) if matches!(p.k, TEK::Local(v) if self.vars[v].lent == Lend::Read) => {
                 let TEK::Local(v) = p.k else { unreachable!() };
+                if !self.vars[v].param {
+                    return err(l.line, format!("'{0}' is only lent for reading; to change it, write &mut {0} in the pattern", self.vars[v].name));
+                }
                 err(l.line, format!("'{0}' is only lent for reading; to change it, take it as '{0}: &mut {1}'", self.vars[v].name, self.cx.show(&self.res(&l.ty))))
             }
             TEK::Deref(p) if matches!(p.k, TEK::Local(v) if self.vars[v].view == 1) => {
@@ -2212,6 +2246,7 @@ impl<'a> FnCx<'a> {
             EK::Bool(b) => te(TEK::Int(*b as i64), Ty::Bool),
             EK::Print(b, v) => return self.print(b.as_deref(), v, line),
             EK::Try(a, text) => return self.pass_on(a, text.as_ref(), line),
+            EK::AddrMut(_) => err(line, "expected & alone: &mut stands in front of a name in a pattern and in the type of a parameter"),
             EK::Let(..) => err(line, "let ... = ... stands in the condition of an if or a while, alone or joined with &&"),
             EK::Str(s) => {
                 let i = match self.cx.strs.iter().position(|x| x == s) {
@@ -3596,11 +3631,19 @@ impl<'a> FnCx<'a> {
                 // Where the values are: nowhere, in a word, in two variables or in memory.
                 let mut word = None;
                 let mut at = None;
+                let lent = |c: &Self, x: V| c.vars[x].lent != Lend::No;
+                // Where it is, if a name is to lead there.
+                let here = if arms.iter().any(|a| a.1.iter().any(|b| lent(self, b.0))) {
+                    let Place::Mem(a) = self.seen(e)? else { unreachable!() };
+                    Some(a)
+                } else {
+                    None
+                };
                 let tag = match self.cx.w(&ty) {
                     1 => self.val(e)?,
                     2 if let Some(n) = self.cx.niche(&ty) => {
                         // A pointer, or 0.
-                        let mut v = self.val(e)?;
+                        let mut v = if let Some(a) = &here { Ex::load(2, a.clone()) } else { self.val(e)? };
                         if !matches!(v.k, K::Local(_) | K::Int(_)) {
                             let t = self.temp(2, true);
                             self.pre.push(S::Set(t, v));
@@ -3610,7 +3653,8 @@ impl<'a> FnCx<'a> {
                         for (k, binds, b) in arms {
                             let start = self.pre.len();
                             for (x, _) in binds {
-                                self.pre.push(self.put(*x, v.clone()))
+                                let v = if lent(self, *x) { here.clone().unwrap() } else { v.clone() };
+                                self.pre.push(self.put(*x, v))
                             }
                             let mut body = self.pre.split_off(start);
                             body.extend(self.low_block(b)?);
@@ -3623,7 +3667,7 @@ impl<'a> FnCx<'a> {
                         return Ok(());
                     }
                     2 => {
-                        let v = self.val(e)?;
+                        let v = if let Some(a) = &here { Ex::load(2, a.clone()) } else { self.val(e)? };
                         let v = if matches!(v.k, K::Local(_) | K::Int(_)) {
                             v
                         } else {
@@ -3636,7 +3680,7 @@ impl<'a> FnCx<'a> {
                         tag
                     }
                     _ => {
-                        let p = self.seen(e)?;
+                        let p = if let Some(a) = &here { Place::Mem(a.clone()) } else { self.seen(e)? };
                         match p {
                             Place::Mem(a) => {
                                 let tag = Ex::load(1, a.clone());
@@ -3656,6 +3700,11 @@ impl<'a> FnCx<'a> {
                     let off = self.cx.layout(&ty, Some(k[0] as usize), e.line)?.0;
                     for (x, n) in binds {
                         let xt = self.res(&self.vars[*x].ty);
+                        if lent(self, *x) {
+                            let a = opt::add_const(here.clone().unwrap(), off[*n] as i32);
+                            self.pre.push(self.put(*x, a));
+                            continue;
+                        }
                         if let Some(a) = &at {
                             self.part(*x, opt::add_const(a.clone(), off[*n] as i32), e.line)?;
                             continue;

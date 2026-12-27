@@ -18,6 +18,7 @@ The number at the start of a file name is the chapter of `LANGUAGE.md`. The cont
 | Line | Meaning |
 |---|---|
 | `# 13.9 ...` | The rule that the examples from here on check |
+| `# rust: 6.8 ...` | The same, for a rule that only the Rust version has so far |
 | `= text [3]` | It compiles and runs, writes `text` and ends with 3. `[0]` can be left out. `\n` is a new line. If there is a `$`, only what comes before it is compared |
 | `! 4 moved` | There is a mistake of the kind `moved` on line 4 |
 | `! a:2 private` | There is a mistake on line 2 of the file `a.ku` |

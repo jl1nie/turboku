@@ -631,6 +631,9 @@ impl P {
         } else if self.eat("!") {
             EK::Un(UnOp::LNot, Box::new(self.unary()?))
         } else if self.eat("&") {
+            if self.eat("mut") {
+                return Ok(Expr { k: EK::AddrMut(Box::new(self.unary()?)), line });
+            }
             EK::Addr(Box::new(self.unary()?))
         } else {
             let mut e = self.primary()?;

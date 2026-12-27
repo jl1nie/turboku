@@ -454,7 +454,7 @@ impl Names2<'_> {
             EK::Call(_, a) | EK::Variant(_, _, a) | EK::CallP(_, a) => std::mem::take(a),
             _ => vec![],
         };
-        let v = args.iter().filter_map(|a| if let EK::Name(n) = &a.k { Some(n.clone()) } else { None }).collect();
+        let v = args.iter().filter_map(|a| a.named().map(|n| n.0.to_string())).collect();
         if !matches!(&k.k, EK::Call(..)) {
             self.ex(k)?
         }
@@ -477,7 +477,7 @@ impl Names2<'_> {
                 }
                 self.plain(n)
             }
-            EK::Un(_, a) | EK::Deref(a) | EK::Try(a, _) | EK::Addr(a) => self.ex(a)?,
+            EK::Un(_, a) | EK::Deref(a) | EK::Try(a, _) | EK::Addr(a) | EK::AddrMut(a) => self.ex(a)?,
             EK::Bin(_, a, b) | EK::Index(a, b) => {
                 self.ex(a)?;
                 self.ex(b)?

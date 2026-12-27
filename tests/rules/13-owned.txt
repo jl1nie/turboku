@@ -158,3 +158,85 @@ fn f() -> Option<u8> {
     return Some(1)
 }
 fn main() { match f() { None => print("none"), Some(_) => {} } }
+# rust: 13.12 貸した名前では、所有する値は元の場所に残る
+= 3 4 end drop4
+own struct F { n: u8 } drop close
+fn close(f: F) {
+    let F(n) = f
+    print("drop{n}")
+}
+fn look(f: &F) { print("{f.n} ") }
+fn main() {
+    var o = Some(F(3))
+    if let Some(&f) = o { look(&f) }
+    if let Some(&mut f) = o {
+        f.n = 4
+        look(&f)
+    }
+    print("end ")
+}
+# rust: 13.12 グローバルの中の、所有する値
+= 1 2 drop2 0
+own struct F { n: u8 } drop close
+fn close(f: F) {
+    let F(n) = f
+    print("drop{n} ")
+}
+var g: Option<F>
+fn main() {
+    g = Some(F(1))
+    match g {
+        Some(&mut f) => {
+            print("{f.n} ")
+            f.n += 1
+            print("{f.n} ")
+        }
+        None => {}
+    }
+    g = None
+    if let Some(&f) = g { print("{f.n}") } else { print("0") }
+}
+# rust: 13.12 入れ替えると、前の値は捨てられる
+= drop1 end drop2
+own struct F { n: u8 } drop close
+fn close(f: F) {
+    let F(n) = f
+    print("drop{n} ")
+}
+fn main() {
+    var o = Some(F(1))
+    if let Some(&mut f) = o { f = F(2) }
+    print("end ")
+}
+# rust: 13.12 貸した名前からは持ち出せない
+! 6 lent
+own struct F { n: u8 } drop close
+fn close(f: F) { let F(n) = f }
+fn main() {
+    var o = Some(F(1))
+    if let Some(&f) = o {
+        close(f)
+    }
+}
+! 6 borrow
+own struct F { n: u8 } drop close
+fn close(f: F) { let F(n) = f }
+fn main() {
+    var o = Some(F(1))
+    if let Some(&f) = o {
+        let p = o
+        print("{f.n}")
+    }
+}
+# rust: 13.12 ほかの名前で持ち出すこともできない
+! 7 moved
+own struct F { n: u8 } drop close
+fn close(f: F) { let F(n) = f }
+enum T { Two(F, u8), No }
+fn main() {
+    var o = Two(F(1), 2)
+    match o {
+        Two(f, &mut n) => n = 1
+        No => {}
+    }
+}

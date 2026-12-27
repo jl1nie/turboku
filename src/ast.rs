@@ -3,6 +3,21 @@ pub struct Expr {
     pub k: EK,
     pub line: u32,
 }
+impl Expr {
+    /// The name of a value in a pattern, and whether it is only lent.
+    pub fn named(&self) -> Option<(&str, Lend)> {
+        let (e, lent) = match &self.k {
+            EK::Addr(e) => (&**e, Lend::Read),
+            EK::AddrMut(e) => (&**e, Lend::Write),
+            _ => (self, Lend::No),
+        };
+        if let EK::Name(n) = &e.k { Some((n, lent)) } else { None }
+    }
+    /// Whether this pattern lends something.
+    pub fn lends(&self) -> bool {
+        matches!(&self.k, EK::Call(_, a) | EK::Variant(_, _, a) if a.iter().any(|a| matches!(a.k, EK::Addr(_) | EK::AddrMut(_))))
+    }
+}
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BinOp {
     Add, Sub, Mul, Div, Rem, And, Or, Xor, Shl, Shr,
@@ -32,6 +47,8 @@ pub enum EK {
     /// x?: the value in it; without one, back to the caller, with this text as an Error.
     Try(Box<Expr>, Option<Vec<u8>>),
     Addr(Box<Expr>),
+    /// `&mut n`, which stands only in a pattern.
+    AddrMut(Box<Expr>),
     As(Box<Expr>, TyE),
     SizeOf(TyE),
     /// Enum.Variant(values)

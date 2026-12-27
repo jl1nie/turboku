@@ -86,7 +86,7 @@ let half = n / 2       // the same type as n
 - The first value of a global variable can be a constant, a string, the name of a function, or an array, struct or tuple of those (`let keys: [2]Key = [Key("F2", save), Key("F3", open)]`). This is the only place where values can be listed with `[ , ]`; inside a function, put them in one by one
 - `let x = expr` (cannot change), `let mut x = expr` (can change), `let mut x: type` (no first value; give it one before use, see the end of this chapter)
 - `var x` is short for `let mut x` and means the same. The examples and the library use `var`. It also works for global variables, and for taking apart, as in `var File(id, _) = f`
-- Parameters and values named by `match` are copies that belong to the function, so they can be changed without a mark. The variable of a `for` cannot be changed
+- Parameters and values named by `match` (without `&`, chapter 6) are copies that belong to the function, so they can be changed without a mark. The variable of a `for` cannot be changed
 - `x = expr`, `+= -= *= /= %= &= |= ^= <<= >>=`. `p += 1` moves on by one element
 - `if cond { } else if cond { } else { }`, `while cond { }`, `loop { }`, `break`, `continue`, `return expr`
 - `for i in a..b { }` stops before b. `for v in array { }` gives the values of the elements, `for p in &array { }` pointers to them. Slices, lists, and structs that have a `next` can be looped over too (chapter 18)
@@ -133,6 +133,28 @@ let Some(p) = find(3) else { return None }     // no match: leave here
 - The `else` of a `let ... else` ends in `return`, `break`, `continue`, or a call that does not return.
 - An owned value (chapter 13) cannot be taken out by a `let` that is joined with `&&`. Give it an `if` of its own.
 - `== None` works. An `Option` of a pointer is the same size as the pointer itself (its representation is in chapter 6 of `ABI-6809.md`).
+
+### Using a value where it is: `&n` and `&mut n`
+
+A name in a pattern gets a copy. With `&` in front it stands for the value inside the enum itself.
+
+```
+match pool[e].is {
+    Num(&mut n) => n += 1            // changes the enum
+    Text(&line, _) => show(&line)    // reads it without a copy
+    _ => {}
+}
+if let Some(&f) = disk { con.write(name(&f)) }   // the file stays in `disk`
+```
+
+- `&n` is for reading, `&mut n` for changing, as with the parameters `&T` and `&mut T` (chapter 13). It works in `match`, `if let`, `while let` and `let ... else`.
+- Such a name cannot be kept, returned or given away. It can be lent on with `f(&n)`.
+- **Until its last use, the enum around it may not change** (chapter 26), so it never turns into another variant under the name. Two names of one pattern are two places, and both may be written.
+- An owned value stays where it is. Another name of the same pattern cannot take an owned value out.
+- What is matched has to have a place: a variable, a field, an element. The result of a function has none.
+- `&mut n` needs something that can change, not a `let` variable or something lent with `&`.
+
+What an arm works out may itself change the enum: `Neg(&mut a) => a = fold(a)` is an error if `fold` adds to the pool. Take the value by name first and store the result afterwards.
 
 ## 7. Expressions
 
@@ -206,8 +228,7 @@ You can also write `close(f)` yourself. A value given away is not closed twice. 
 
 ### What gets past the checks
 
-- If a global variable is lent with `&` and a function called meanwhile does a `replace` on it, the borrower sees the value after the swap. Memory is not damaged, but a closed file may be used.
-- The same variable can be lent twice in one call (`swap(&a, &a)`). Unlike Rust, this is not forbidden. An owned value never becomes two.
+- If a global variable without an enum in it is lent with `&` and a function called meanwhile changes it, the borrower sees the new value. Memory is not damaged. With an enum it is an error (chapter 26).
 - What is behind a `*T` is not checked, and neither is a pointer made from a number, as in `0x1234 as *File`. So both can be used only in files that say `unsafe` (chapter 26).
 
 The hole that anybody could make a value with `File(3)` was closed when programs of several files came in. Making it, taking it apart and looking inside can be done **only in the file that defines the type** (chapter 16). It is the same for global variables: `var g: File` would be a value "just filled with zeros" that exists from the start, so it is an error. An `Option<File>` starts as `None`.
@@ -549,6 +570,7 @@ con.write(x)                    // error: x is still used
 2. **A window does not outlive the original.** A slice that views a local variable cannot be returned or stored in a global variable.
 3. **A window you can write through is `[]mut T`; one you can only read is `[]T`.** From strings and `let` arrays only `[]T` can be made. A `[]mut T` can be passed as a `[]T`. While a writable window is in use, the original cannot even be read.
 4. A slice received as a parameter is not stored in a global variable, because the receiver does not know how long it will last.
+5. When a function is lent something in a global variable that a pattern has named with `&`, or that has an enum with values in it, neither it nor what it calls may change that global variable. The enum could become another variant while the function still uses the first one.
 
 Different fields of a struct are treated as different places. Elements of an array are not told apart. For global variables, changes made inside the functions called are followed too, through all the calls beyond them.
 

@@ -1,6 +1,7 @@
 //! The address of a variable must not outlive it: it is not returned, and not put into a
 //! global. Only what can be seen in the function itself is looked at: an address or a slice
 //! made here, one that a `let` has kept, and values made of them. What a call gives is not.
+use crate::ast::Lend;
 use crate::ir::V;
 use crate::moves::{inside_of, parts_of};
 use crate::sema::{FnCx, TE, TEK, TS, Ty, subst};
@@ -31,6 +32,12 @@ impl Stays<'_, '_> {
                 && let Some(x) = self.place(a)
             {
                 self.kept.insert(*p, x);
+            }
+            if let TS::MatchE(e, arms, ..) = s
+                && let Some(x) = self.place(e)
+            {
+                let lent = arms.iter().flat_map(|a| &a.1).filter(|b| self.f.vars[b.0].lent != Lend::No);
+                self.kept.extend(lent.map(|b| (b.0, x)))
             }
             let (e, b) = inside_of(s);
             for e in e {
