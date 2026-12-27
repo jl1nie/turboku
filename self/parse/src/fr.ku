@@ -987,10 +987,14 @@ pub fn names() {
         } else if kind == sy.FN && flags & sy.EXT == 0 { skip_to('}') } else { skip_to(token.NL) }
     }
 }
-fn field(at: *Option<*sy.Field>, size: u16) -> *sy.Field {
+fn field(last: Option<*sy.Field>, size: u16) -> *sy.Field {
     let f = mem.keep(size) as *sy.Field
-    f.next = None
-    at.* = Some(f)
+    f.step = 0
+    if let Some(l) = last {
+        let far = f as u16 - l as u16
+        if far > 255 { lex.bad(why.TOO_MANY_AT) }
+        l.step |= u8(far)
+    }
     return f
 }
 pub fn open(s: *sy.Sym) { lex.go(s.what & sy.FILE, s.pos) }
@@ -1003,7 +1007,7 @@ fn dropped() -> bool {
 // The parts of a declaration that others may need.
 // What is in a struct or an enum.
 fn members(s: *sy.Sym) {
-    var at = &s.list
+    var last: Option<*sy.Field> = None
     if lex.eat('<') {
         tparam[0] = lex.id()
         if lex.eat(',') { tparam[1] = lex.id() }
@@ -1015,22 +1019,23 @@ fn members(s: *sy.Sym) {
         lex.lines()
         if lex.eat('}') { break }
         let k = sy.kind[s.ty]
-        let f = field(at, u16(k - sy.STRUCT) * 2 + 6)
+        let f = field(last, sizeof(sy.Field))
         f.name = lex.id()
-        at = &f.next
+        if last == None { s.list = Some(f) }
+        last = Some(f)
         if k == sy.STRUCT {
             lex.want(':')
             f.ty = ty()
         } else {
             f.ty = i
             i += 1
-            f.list = None
-            var to = &f.list
             if lex.eat('(') {
+                var value: Option<*sy.Field> = None
                 while lex.tok != ')' {
-                    let v = field(to, 3)
-                    to = &v.next
+                    let v = field(value, sizeof(sy.Field) - 2)
+                    value = Some(v)
                     v.ty = ty()
+                    f.step = sy.VALUES
                     if !lex.eat(',') { break }
                 }
                 lex.want(')')
@@ -1146,6 +1151,8 @@ fn types_of(s: *sy.Sym) {
         }
         _ => {
             members(s)
+            s.pos = 0
+            return
         }
     }
     s.pos = lex.begin
@@ -1187,7 +1194,7 @@ fn values(l: Option<*sy.Field>, of: u8, short: bool) -> Option<*Item> {
         while let Some(f) = rest {
             if lex.tok == ')' { lex.bad(why.A_VALUE_IS) }
             item(&r, given(sy.subst(f.ty, of)))
-            rest = f.next
+            rest = sy.behind(f)
             if short && rest != None && lex.tok == ')' {
                 item(&r, constant(0, sy.U16))
                 break
@@ -1215,7 +1222,7 @@ fn variant(s: *sy.Sym, n: u16) -> *sy.Field {
 fn build(s: *sy.Sym, n: u16) -> *Node {
     let v = variant(s, n)
     let t = opened(s)
-    let a = values(v.list, t, false)
+    let a = values(sy.values(v), t, false)
     if a == None && sy.kind[t] == sy.ENUM && s.val == 0 && sy.size(t) == 1 { return constant(u16(v.ty), t) }
     return made(t, a, u16(v.ty) + 1)
 }
@@ -1586,11 +1593,14 @@ fn where() -> u16 {
 }
 fn text() -> *Node {
     let n = bare(STR, sy.ptr(sy.U8)) as *Text
-    let p = mem.take(u16(lex.size) + 1)
-    for i in 0..lex.size { p[i] = lex.text[i] }
+    // With room for both, so that neither lies on the other.
+    let k = u16(lex.size)
+    let p = mem.take(k + 1)
+    let from = mem.spare(k)
+    for i in 0..lex.size { p[i] = from[i] }
     p[lex.size] = 0
     n.val = p as u16
-    n.len = u16(lex.size)
+    n.len = k
     lex.next()
     return n as *Node
 }
@@ -1756,7 +1766,7 @@ fn member(x: *Node, n: u16) -> *Node {
         let e = sy.subst(f.ty, t)
         if f.name == n { return piece(a, off, e) }
         off += sy.size(e)
-        rest = f.next
+        rest = sy.behind(f)
     }
     lex.wrong(n, why.IS_NOT_IN_THAT_STRUCT)
 }
@@ -1962,7 +1972,7 @@ fn nothing(l: &mut List, n: *Node) {
             let q = sy.subst(f.ty, t)
             nothing(&l, part(n, off, q))
             off += sy.size(q)
-            rest = f.next
+            rest = sy.behind(f)
         }
     }
     if k == sy.ARR {
@@ -2085,7 +2095,7 @@ fn taken_apart(l: &mut List, name: u16, f: u8, flags: u8) {
         if of != None {
             let Some(at) = fields else { lex.bad(why.MORE_NAMES_THAN) }
             q = sy.subst(at.ty, t)
-            fields = at.next
+            fields = sy.behind(at)
         } else if i + 1 != k {
             q = sy.ta[q]
             rest = sy.res(sy.tb[rest])
@@ -2135,17 +2145,17 @@ fn is_there(at: u16, e: *Node, flags: u8, l: &mut List) -> *Node {
     if some != 0 {
         // The pointer may be 0 in the variable, as long as nothing asks for it.
         var op = EQ
-        if v.list != None { op = NE }
+        if sy.values(v) != None { op = NE }
         if binds.head != None && let Some(k) = vars { x = local(k) }
         return node(op, sy.BOOL, x, constant(0, x.ty))
     }
-    p.owns = sy.owner_in(v.list, x.ty)
+    p.owns = sy.owner_in(sy.values(v), x.ty)
     apart(&there, x, place, &p)
     if sy.has_owner(x.ty) {
         // The others may have one.
         var others = false
         for o in sy_fields.of(s.list) {
-            others = others || o != v && sy.owner_in(o.list, x.ty)
+            others = others || o != v && sy.owner_in(sy.values(o), x.ty)
         }
         p = Parts(false, others)
         apart(&gone, x, place, &p)
@@ -3037,7 +3047,7 @@ fn owning(t: u8) -> u8 {
     variants = 0
     for v in sy_fields.of(sy.sym(t).list) {
         variants += 1
-        n += u8(sy.owner_in(v.list, t))
+        n += u8(sy.owner_in(sy.values(v), t))
     }
     return n
 }
@@ -3065,14 +3075,14 @@ fn cases(m: &mut Left, e: *Node, keys: &mut Items, binds: &mut List, p: &mut Par
             if let Some(s) = m.of {
                 let t = sy.res(e.ty)
                 let v = found(s, e, VMUT, &binds, &p)
-                if sy.niche(t) == 0 { item(&keys, constant(u16(v.ty), sy.U8)) } else if v.list == None {
+                if sy.niche(t) == 0 { item(&keys, constant(u16(v.ty), sy.U8)) } else if sy.values(v) == None {
                     // Only 0 has a number.
                     item(&keys, constant(0, sy.U16))
                 } else {
                     wild = true
                     m.pointer = true
                 }
-                if sy.owner_in(v.list, t) {
+                if sy.owner_in(sy.values(v), t) {
                     p.owns = true
                     m.owns -= 1
                 }
@@ -3145,7 +3155,7 @@ fn found(s: *sy.Sym, e: *Node, flags: u8, binds: &mut List, p: &mut Parts) -> *s
     while lex.eat('.') { n = lex.id() }
     let v = variant(s, n)
     if lex.eat('(') {
-        var rest = v.list
+        var rest = sy.values(v)
         var off: u16 = 1
         while let Some(f) = rest {
             let q = sy.subst(f.ty, t)
@@ -3154,14 +3164,14 @@ fn found(s: *sy.Sym, e: *Node, flags: u8, binds: &mut List, p: &mut Parts) -> *s
                 if sy.niche(t) != 0 { bind(&binds, local(declare(x, q, flags)), one(CAST, q, e)) } else { bind(&binds, local(declare(x, q, flags)), part(e, off, q)) }
                 p.named = p.named || sy.has_owner(q)
             } else { loses(off, q) }
-            rest = f.next
+            rest = sy.behind(f)
             if rest != None {
                 off += sy.size(q)
                 lex.want(',')
             }
         }
         lex.want(')')
-    } else if v.list != None { lex.wrong(n, why.CARRIES_VALUES_NAME) }
+    } else if sy.values(v) != None { lex.wrong(n, why.CARRIES_VALUES_NAME) }
     return v
 }
 fn stmt(l: &mut List) {

@@ -90,9 +90,10 @@ pub fn spell(n: u16) -> []u8 {
     let size = at[1] - at[0]
     // The first stage had all of them in memory: it is not far.
     disk.go(&tokens, text_at, count * 2 + 2 + at[0])
-    disk.read(&tokens, text[..size])
+    let p = mem.spare(size)
+    disk.read(&tokens, p[0..size])
     disk.go(&tokens, files[held].start, base + end)
-    return text[..size]
+    return p[0..size]
 }
 
 // ---- mistakes ----
@@ -130,8 +131,7 @@ pub var num: u16
 pub var kind: u8                // of a number: its type, or 8
 pub var high: u16               // of a number: the word above it
 pub var name: u16
-pub var text: [256]u8
-pub var size: u8
+pub var size: u8                // of a text, which is in mem.spare
 pub var begin: u16              // where tok starts, behind the start of the file
 pub var line: u16
 var after: u16                  // the line behind a new line
@@ -174,7 +174,8 @@ pub fn next() {
         token.LEADS => num = u16(take())
         token.STR => {
             size = take()
-            for i in 0..size { text[i] = take() }
+            let p = mem.spare(u16(size))
+            for i in 0..size { p[i] = take() }
         }
         _ => {}
     }
@@ -183,8 +184,12 @@ pub fn next() {
 pub struct Place { file: u8, tok: u8, pos: u16, begin: u16, line: u16, after: u16 }
 pub fn here() -> Place { return Place(file, tok, base + at, begin, line, after) }
 pub fn return_to(p: &Place) {
-    seek(p.file, p.pos)
     tok = p.tok
+    if tok == token.STR {
+        // What it says may be written over by now.
+        seek(p.file, p.begin)
+        next()
+    } else { seek(p.file, p.pos) }
     begin = p.begin
     line = p.line
     after = p.after

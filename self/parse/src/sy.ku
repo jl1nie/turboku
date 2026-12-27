@@ -67,11 +67,22 @@ pub const DONE: u8 = 64         // of a function or variable: it is in the progr
 pub const LAST: u8 = 128
 const FREE: u8 = 32             // of a struct or enum: nothing in it has an owner
 
-// A value of a variant (to ty), a field (to name), a variant (ty: its number, list: its
-// values).
-pub struct Field { next: Option<*Field>, ty: u8, how: u8, name: u16, list: Option<*Field> }
+// A value of a variant (to step), a field, or a variant (ty: its number). They lie one behind
+// the other, a variant right before its values. step: how far the next one is, always even, 0
+// for the last; and VALUES.
+pub struct Field { ty: u8, step: u8, name: u16 }
+pub const VALUES: u8 = 1
 pub const READ: u8 = 1          // how: &T
 pub const WRITE: u8 = 2         // how: &mut T
+pub fn behind(f: *Field) -> Option<*Field> {
+    let n = f.step & ~VALUES
+    if n == 0 { return None }
+    return Some((f as *u8 + u16(n)) as *Field)
+}
+pub fn values(v: *Field) -> Option<*Field> {
+    if v.step & VALUES == 0 { return None }
+    return Some(&v[1])
+}
 
 pub struct Sym {
     next: *Sym                  // see heads; if LAST, which of them it hangs on
@@ -79,7 +90,8 @@ pub struct Sym {
     flags: u8
     high: u8                    // of the number of its name; the low half is that of the head
     ty: u8
-    pos: u16                    // of a constant that is READY: its value
+    pos: u16                    // of a constant that is READY: its value; of a struct or enum
+                                // without type parameters: its size, once that is known
     // Not for constants.
     val: u16                    // of a struct or enum: how many type parameters
     // Not for variables.
@@ -276,7 +288,7 @@ pub fn sum(l: Option<*Field>, of: u8) -> u16 {
     var rest = l
     while let Some(f) = rest {
         n += size(subst(f.ty, of))
-        rest = f.next
+        rest = behind(f)
     }
     return n
 }
@@ -287,12 +299,12 @@ pub fn niche(x: u8) -> u8 {
     if kind[t] != ENUM { return 0 }
     let s = sym(t)
     let Some(a) = s.list else { return 0 }
-    let Some(b) = a.next else { return 0 }
-    var l = a.list
-    if l == None { l = b.list } else if b.list != None { return 0 }
+    let Some(b) = behind(a) else { return 0 }
+    var l = values(a)
+    if l == None { l = values(b) } else if values(b) != None { return 0 }
     let Some(f) = l else { return 0 }
     let q = k(subst(f.ty, t))
-    if b.next != None || f.next != None || q != PTR && q != FUN { return 0 }
+    if behind(b) != None || behind(f) != None || q != PTR && q != FUN { return 0 }
     return q
 }
 pub fn is_ptr(x: u8) -> bool { return k(x) == PTR || niche(x) == PTR }
@@ -304,10 +316,10 @@ pub fn points(x: u8) -> bool {
     if q == TUPLE { return points(ta[t]) || points(tb[t]) }
     if q != STRUCT && q != ENUM || niche(t) != 0 { return q == PTR || q == FUN }
     var rest = sym(t).list
-    if q == ENUM && let Some(v) = rest { rest = v.list }
+    if q == ENUM && let Some(v) = rest { rest = values(v) }
     while let Some(f) = rest {
         if points(subst(f.ty, t)) { return true }
-        rest = f.next
+        rest = behind(f)
     }
     return false
 }
@@ -330,8 +342,8 @@ pub fn width(x: u8) -> u8 {
         if q == STRUCT { if !narrow(s.list, t) { return 0 } } else {
             var rest = s.list
             while let Some(v) = rest {
-                if !narrow(v.list, t) { return 0 }
-                rest = v.next
+                if !narrow(values(v), t) { return 0 }
+                rest = behind(v)
             }
         }
     }
@@ -341,7 +353,7 @@ fn narrow(l: Option<*Field>, of: u8) -> bool {
     var rest = l
     while let Some(f) = rest {
         if width(subst(f.ty, of)) == 0 { return false }
-        rest = f.next
+        rest = behind(f)
     }
     return true
 }
@@ -356,20 +368,22 @@ pub fn size(x: u8) -> u16 {
     if q == TUPLE { return size(ta[t]) + size(tb[t]) }
     if q == LIST { return size(ta[t]) * n(t) + 1 + u16(n(t) > 255) }
     if q < STRUCT || q > ENUM { lex.bad(why.A_TYPE_IS) }
+    let s = sym(t)
+    if brief && s.pos != 0 { return s.pos }
     if niche(t) != 0 { return 2 }
     deep += 1
     if deep > 20 { lex.bad(why.A_TYPE_CONTAINS) }
-    let s = sym(t)
     var n: u16 = 0
     if q == STRUCT { n = sum(s.list, t) } else {
         var rest = s.list
         while let Some(v) = rest {
-            n = max(n, sum(v.list, t))
-            rest = v.next
+            n = max(n, sum(values(v), t))
+            rest = behind(v)
         }
         n += 1
     }
     deep -= 1
+    if brief && s.val == 0 { s.pos = n }
     return n
 }
 pub var owners: bool            // there is an own struct in the program
@@ -396,8 +410,8 @@ pub fn has(x: u8, what: u8) -> bool {
     if q == STRUCT { some = any_in(s.list, t, what) } else {
         var rest = s.list
         while let Some(v) = rest && !some {
-            some = any_in(v.list, t, what)
-            rest = v.next
+            some = any_in(values(v), t, what)
+            rest = behind(v)
         }
     }
     deep -= 1
@@ -407,7 +421,7 @@ pub fn has(x: u8, what: u8) -> bool {
 }
 fn any_in(l: Option<*Field>, of: u8, what: u8) -> bool {
     var rest = l
-    while let Some(f) = rest && !has(subst(f.ty, of), what) { rest = f.next }
+    while let Some(f) = rest && !has(subst(f.ty, of), what) { rest = behind(f) }
     return rest != None
 }
 pub var owns: bool              // the function at hand has to do with values that have an owner

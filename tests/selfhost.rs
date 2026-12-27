@@ -439,7 +439,7 @@ fn with_fences() -> Stages {
     copy(&home().join("self"), &dir);
     let p = dir.join("common/src/mem.ku");
     let t = std::fs::read_to_string(&p).unwrap();
-    let t = t.replace("pub fn take(", "fn take_(").replace("pub fn start(", "fn start_(");
+    let t = t.replace("pub fn take(", "fn take_(").replace("pub fn start(", "fn start_(").replace("pub fn spare(", "fn spare_(");
     std::fs::write(&p, t + &std::fs::read_to_string(home().join("tests/common/fences.ku")).unwrap()).unwrap();
     let stage = |n: &str| Image::fuzix(Project::open(&dir.join(n)).unwrap().build(&small()).unwrap().code);
     let c = Stages { lex: stage("lex"), parse: stage("parse"), borrow: stage("borrow"), lower: stage("lower"), opt: stage("opt"), gen1: stage("gen"), gen2: stage("gen2"), link: stage("link"), cache: stage("cache") };
@@ -458,13 +458,14 @@ fn devices() {
 /// The eye itself: a program that hands out memory in the same way and steps over an end.
 #[test]
 fn an_end_is_seen() {
-    let own = std::fs::read_to_string(home().join("self/common/src/mem.ku")).unwrap().replace("pub fn take(", "fn take_(").replace("pub fn start(", "fn start_(");
+    let own = std::fs::read_to_string(home().join("self/common/src/mem.ku")).unwrap().replace("pub fn take(", "fn take_(").replace("pub fn start(", "fn start_(").replace("pub fn spare(", "fn spare_(");
     let own = own + &std::fs::read_to_string(home().join("tests/common/fences.ku")).unwrap();
     let say = std::fs::read_to_string(home().join("self/common/src/say.ku")).unwrap();
     for (what, good) in [
         ("p[9] = 1", true), ("p[10] = 1", false), ("p[13] = 1", false), ("q[9] = p[9]", true), ("q[0] = p[10]", false),
         // Behind what stays, where nothing is.
         ("k[4] = 1", true), ("k[200] = 1", false),
+        ("let s = pool.spare(40)\n s[39] = 1", true), ("let s = pool.spare(40)\n s[40] = 1", false),
         // Given back, and taken again in one piece.
         ("pool.high = m\n let r = pool.take(30)\n for i in 0..30 { r[i] = 0 }", true),
         ("pool.high = m\n p[0] = 1", false),

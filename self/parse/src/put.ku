@@ -167,8 +167,8 @@ fn owner(t: u8) {
         }
         sy.ENUM => {
             for v in sy_fields.of(s.list) {
-                b(1 + u8(sy.owner_in(v.list, t)))
-                parts(v.list, t, 1)
+                b(1 + u8(sy.owner_in(sy.values(v), t)))
+                parts(sy.values(v), t, 1)
             }
             b(0)
         }

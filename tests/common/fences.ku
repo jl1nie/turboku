@@ -1,4 +1,4 @@
-// In place of the ends of `take` and `start` in self/common/src/mem.ku: a gap behind each piece
+// In place of the ends of `take`, `spare` and `start` in self/common/src/mem.ku: a gap behind each piece
 // that nobody may touch. The emulator watches it (`Fences` in src/fuzix.rs).
 const GAP: u16 = 4
 fn tell(at: u16, v: u16) { (at as *u16).* = v }
@@ -14,6 +14,11 @@ pub fn take(k: u16) -> *u8 {
     fence(pool as u16 + high, k, 0)
     fence(pool as u16 + high + k, GAP, 1)
     return &pool[high]
+}
+pub fn spare(k: u16) -> *u8 {
+    let p = spare_(k)
+    tell(0xfe0e, p as u16 + k)
+    return p
 }
 pub fn start(keep: u16) {
     start_(keep)

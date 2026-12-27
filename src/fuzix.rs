@@ -227,10 +227,11 @@ const DEVICE: std::ops::Range<u16> = 0xfe80..0xfe90;
 /// $FE00 an address, $FE02 a length, $FE04 1 for a fence or 0 to open it;
 /// $FE06 the start of its pool, $FE08 where it keeps how long its lower part is, $FE0A where
 /// the upper one starts, $FE0C how long the piece is that grows behind the lower one. What is
-/// between is free: old fences there do not count, and but for 16 bytes nobody may write there.
+/// between is free: old fences there do not count, and but for 16 bytes nobody may write there,
+/// or up to the address in $FE0E, where a piece ends that is lent for a short time.
 #[derive(Clone)]
 struct Fences {
-    said: [u8; 14],
+    said: [u8; 16],
     at: Box<[bool; 65536]>,
 }
 impl Fences {
@@ -252,7 +253,7 @@ impl Fences {
         }
         let of = |n: usize| (ram[self.word(n) as usize] as usize) << 8 | ram[self.word(n) as usize + 1] as usize;
         let at = a as usize - pool as usize;
-        if at >= of(10) { self.at[a as usize] } else { write && at >= of(8) + of(12) + 16 }
+        if at >= of(10) { self.at[a as usize] } else { write && at >= of(8) + of(12) + 16 && a >= self.word(14) }
     }
 }
 /// What a program is doing.
@@ -335,7 +336,7 @@ impl Bus for Mem {
             return d.push((a, v, true));
         }
         if let Some(f) = &mut self.fences {
-            if (0xfe00..0xfe0e).contains(&a) {
+            if (0xfe00..0xfe10).contains(&a) {
                 return f.say(a as usize - 0xfe00, v);
             }
             if f.stops(&self.ram, a, true) {
@@ -357,7 +358,7 @@ impl World {
     /// what the program gave to _exit, or the function returned.
     pub fn run(&mut self, i: &Image, f: Option<&str>, args: &[&str], max: u64) -> Result<End, String> {
         // Nobody clears what a program does not say it needs.
-        let mut p = Proc { id: 1, parent: 0, m: Mem { ram: Box::new([0xa5; 65536]), bad: None, sp: 0, fences: self.fences.then(|| Box::new(Fences { said: [0; 14], at: Box::new([false; 65536]) })), device: self.device.clone() }, cpu: Cpu::default(), open: vec![], end: 0, over: None, signal: 0, deaf: false };
+        let mut p = Proc { id: 1, parent: 0, m: Mem { ram: Box::new([0xa5; 65536]), bad: None, sp: 0, fences: self.fences.then(|| Box::new(Fences { said: [0; 16], at: Box::new([false; 65536]) })), device: self.device.clone() }, cpu: Cpu::default(), open: vec![], end: 0, over: None, signal: 0, deaf: false };
         p.open = [Open::In, Open::Out, Open::Err].map(|to| {
             let read = matches!(to, Open::In);
             Some(Rc::new(RefCell::new(Handle { to, read, write: !read, append: false })))
@@ -941,7 +942,7 @@ fn flat(p: &str) -> String {
 fn load(p: &mut Proc, code: &[u8], args: &[&str]) -> Result<(), String> {
     // Another program knows nothing of the fences of the one before.
     if let Some(f) = &mut p.m.fences {
-        **f = Fences { said: [0; 14], at: Box::new([false; 65536]) }
+        **f = Fences { said: [0; 16], at: Box::new([false; 65536]) }
     }
     if code.len() < 64 {
         return Err("FUZIX would not take this for a 6809 program".into());

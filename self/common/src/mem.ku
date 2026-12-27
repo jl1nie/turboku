@@ -45,6 +45,13 @@ pub fn take(k: u16) -> *u8 {
     room()
     return &pool[high]
 }
+// The start of what is free, with room for k bytes: for something short that is not kept.
+pub fn spare(k: u16) -> *u8 {
+    let was = high
+    take(k)
+    high = was
+    return &pool[low + n]
+}
 // Takes all from behind the variables of the stage, but for a stack of `keep` bytes.
 pub fn start(keep: u16) {
     let all = os.memory(keep)
