@@ -758,7 +758,10 @@ fn binary(op: u8, a: *Node, b: *Node) -> *Node {
     }
     if (op == DIV || op == REM) && b.op == CONST && high(b) | b.val == 0 { lex.bad(why.DIVISION_BY_ZERO) }
     let far = a.ty != LIT && sy.long(a.ty) || b.ty != LIT && sy.long(b.ty)
-    if a.op == CONST && b.op == CONST && !far { return fold(op, a, b) }
+    if a.op == CONST && b.op == CONST {
+        if op < SHL && a.ty != LIT && b.ty != LIT { both(a, b) }
+        return fold(op, a, b)
+    }
     if op >= SHL {
         firm(a)
         return node(op, a.ty, a, b)
@@ -924,7 +927,7 @@ fn field(at: *Option<*sy.Field>, size: u16) -> *sy.Field {
     at.* = Some(f)
     return f
 }
-fn open(s: *sy.Sym) { lex.go(s.what & sy.FILE, s.pos) }
+pub fn open(s: *sy.Sym) { lex.go(s.what & sy.FILE, s.pos) }
 // `drop` is a name everywhere else.
 fn dropped() -> bool {
     if lex.tok != token.NAME || lex.name != lex.names + token.DROP { return false }
@@ -981,6 +984,28 @@ fn members(s: *sy.Sym) {
     if f.what & sy.KIND != sy.FN || p.* == 0 || sy.param(p).* != 0 || sy.phow != 0 || sy.pty != s.ty { lex.wrong(n, why.TAKES_THAT_STRUCT) }
     s.more = Some(f)
 }
+// The same parameters are kept once: those before `list` that are like it, or itself.
+fn shared(list: *u8) -> *u8 {
+    let n = mem.at(mem.low) as u16 - list as u16
+    var p = lists
+    while p < list {
+        var i: u16 = 0
+        while p[i] == list[i] {
+            i += 1
+            if i == n {
+                mem.give(n)
+                return p
+            }
+        }
+        p += 1
+    }
+    return list
+}
+// Behind the symbols and what is in the types there are only parameters.
+pub var lists = say.NOWHERE as *u8
+// The constant just looked at.
+var said: u16
+var said_high: u16
 pub fn head(s: *sy.Sym) {
     if s.flags & sy.READY != 0 { return }
     s.flags |= sy.READY
@@ -994,14 +1019,12 @@ pub fn head(s: *sy.Sym) {
                 lex.want(':')
                 var how: u8 = 0
                 let t = lent_type(&how)
-                if how != 0 {
-                    mem.keep(1).* = t | 128
-                    mem.keep(1).* = how
-                } else { mem.keep(1).* = t }
+                if how != 0 { mem.keep(1).* = sy.LENT + how }
+                mem.keep(1).* = t
                 if !lex.eat(',') { break }
             }
             mem.keep(1).* = 0
-            s.list = list as u16 as Option<*sy.Field>
+            s.list = shared(list) as u16 as Option<*sy.Field>
             lex.want(')')
             if lex.eat(token.ARROW) { if lex.eat('!') { s.flags |= sy.NEVER } else { s.ty = ty() } }
             return
@@ -1009,20 +1032,18 @@ pub fn head(s: *sy.Sym) {
         sy.GLOBAL => {
             if lex.eat(':') { s.ty = ty() }
             if lex.eat('=') { s.flags |= sy.INIT }
-            s.list = lex.line as Option<*sy.Field>      // where the value is
             if s.flags & sy.INIT == 0 && sy.points(s.ty) { lex.wrong(sy.name(s), why.HOLDS_POINTERS) }
             if s.ty == sy.VOID {
                 if s.flags & sy.INIT == 0 { lex.wrong(sy.name(s), why.NEEDS_A_TYPE) }
                 // The type is that of the value.
                 let m = mem.high
-                s.pos = lex.begin
                 let e = expr()
                 firm(e)
                 s.ty = sy.sure(e.ty)
                 if s.ty > sy.I32 { s.ty = sy.res(e.ty) }
                 mem.high = m
-                return
             }
+            return
         }
         sy.CONST => {
             var t = sy.VOID
@@ -1033,9 +1054,15 @@ pub fn head(s: *sy.Sym) {
             if n.op != CONST { lex.bad(why.EXPECTED_A_CONSTANT) }
             if t == sy.VOID { if n.ty != LIT { t = n.ty } } else { expect(n, t) }
             s.ty = t
-            s.pos = n.val
-            s.val = high(n)
-            if how(n) != 0 { s.flags |= sy.MUT }
+            said = n.val
+            said_high = high(n)
+            var more = said_high
+            if how(n) != 0 {
+                s.flags |= sy.MUT
+                more += 1
+            }
+            // One of more than 16 bits is worked out where it is used.
+            if more == 0 { s.pos = said } else { s.flags &= ~sy.READY }
             mem.high = m
             return
         }
@@ -1058,13 +1085,12 @@ pub fn now(s: *sy.Sym) {
     vars = seen
     lex.return_to(&was)
 }
-// Functions and variables that the program needs, those still to do first.
-pub var todo: Option<*sy.Sym>
+// How many functions and variables the program needs that are still to do.
+pub var todo: u16
 pub fn use_(s: *sy.Sym) {
     if s.flags & sy.USED == 0 {
         s.flags |= sy.USED
-        s.more = todo
-        todo = Some(s)
+        todo += 1
     }
 }
 
@@ -1339,7 +1365,10 @@ fn symbol(s: *sy.Sym) -> *Node {
     match s.what & sy.KIND {
         sy.CONST => {
             let n = number(s.pos, u16(s.flags & sy.MUT != 0))
-            (n as *Const).high = s.val
+            if s.flags & sy.READY == 0 {
+                n.val = said
+                (n as *Const).high = said_high
+            }
             if s.ty != sy.VOID { n.ty = s.ty }
             return n
         }

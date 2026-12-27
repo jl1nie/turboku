@@ -974,3 +974,52 @@ fn left_to_right() {
     let bad = said.iter().filter(|s| s.1.as_ref().map_or(true, |s| s.0 != 0 || s.1.contains('[') || !s.1.ends_with("\n1 0 2\n"))).map(|(n, s)| format!("{n}: {}", s.as_ref().map_or_else(|e| e.clone(), |s| s.1.clone()))).collect::<Vec<_>>();
     assert!(bad.is_empty(), "{}", bad.join("\n"))
 }
+/// Constants of 32 bits, also made from others, and variables that begin with a value: the
+/// first stage of a program keeps only what fits in 16 bits and works out the rest again.
+#[test]
+fn constants_and_first_values() {
+    let src = r#"
+const BIG: u32 = 100000
+const A: u32 = BIG * 3 + 65535
+const B: u32 = 5 + BIG
+const E: i32 = -100000
+const F = E / 3
+const G = E * -7
+const H: u32 = BIG << 5 | 1
+const I = E >> 3
+const J = E % 7
+const LOW = -5
+const EDGE = 65535
+struct Box<T> { v: T }
+var a = 5
+var b: Box<u8>= Box(7)
+var c: [3]u32 = [
+    BIG,
+    A,
+    7,
+]
+let d = "text"
+var n: i32 = E
+var e: u16
+fn main() {
+    e = 9
+    print("{A} {B} {F} {G} {H} {I} {J} {LOW} {EDGE} {BIG * BIG} {BIG - 100001} {~BIG} {BIG % 7}\n")
+    print("{a} {b.v} {c[0]} {c[1]} {c[2]} {d} {n} {e}\n")
+}
+"#;
+    let want = "365535 100005 -33333 700000 3200001 -12500 -5 -5 65535 1410065408 4294967295 4294867295 5\n5 7 100000 365535 7 text -100000 9\n";
+    for o in [Options::default(), small()] {
+        assert_eq!(run(&ku::compile_for(src, &o, project::target("fuzix").unwrap()).unwrap(), &["x"]).unwrap().1, want)
+    }
+    for l in 0..3 {
+        assert_eq!(run(&with(&compiler().0, &[("m", src)], l).unwrap(), &["x"]).unwrap().1, want, "O{l}")
+    }
+    for (src, line) in [
+        ("var c: [2]u16 = [\n    1,\n    \"x\",\n]\nfn main() { print(\"{c[1]}\") }\n", 3),
+        ("const A: u8 = 5\nconst B: u16 = 6\nfn main() { print(\"{A + B}\") }\n", 3),
+    ] {
+        assert_eq!(ku::compile_for(src, &Options::default(), project::target("fuzix").unwrap()).err().map(|e| e.line), Some(line), "{src}");
+        let e = with(&compiler().0, &[("m", src)], 0).err().unwrap_or_else(|| panic!("{src}: taken by ku"));
+        assert!(e.starts_with(&format!("m.ku:{line}:")), "{src}: {e}")
+    }
+}

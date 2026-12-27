@@ -2,6 +2,7 @@
 // form that the later stages want. SPEC 22 has both.
 use mem
 use lex
+use token
 use why
 use sy
 use fr
@@ -636,6 +637,7 @@ fn value(v: *fr.Node, ty: u8) {
         return
     }
     if e.op == fr.STR {
+        if k < sy.PTR || k > sy.SLICE || sy.k(sy.ta[t]) != sy.U8 { sy.differ(t, e.ty) }
         let l = (e as *fr.Text).len
         let p = e.val as *u8
         if k == sy.ARR {
@@ -663,8 +665,10 @@ fn value(v: *fr.Node, ty: u8) {
     d(u8(c.val))
 }
 pub fn variable(s: *sy.Sym) {
-    lex.line = s.list as u16
-    lex.go(s.what & sy.FILE, s.pos)
+    fr.open(s)
+    // The last of a type may be `>=`.
+    while lex.tok != '=' && lex.tok != token.GE { lex.next() }
+    lex.next()
     run = 0xffff
     held = true
     data(s.ty)

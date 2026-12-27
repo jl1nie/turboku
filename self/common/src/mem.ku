@@ -33,6 +33,12 @@ pub fn keep(k: u16) -> *u8 {
     room()
     return p
 }
+// Gives the last of what was kept back.
+pub fn give(k: u16) {
+    low -= k
+    code = &pool[low]
+    for i in 0..n { code[i] = code[i + k] }
+}
 pub fn take(k: u16) -> *u8 {
     if k > high { say.bad("out of memory") }
     high -= k

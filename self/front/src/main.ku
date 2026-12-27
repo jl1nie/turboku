@@ -3,6 +3,7 @@
 //     ku1 IN OUT
 use con
 use mem
+use say
 use next
 use lex
 use token
@@ -14,14 +15,8 @@ use file
 use catch
 use oops
 
-// Looks at the declarations of all files: structs and enums first.
-fn heads(files: u8, types: bool) {
-    for f in 0..files {
-        for i in 0..lex.count {
-            if let Some(s) = sy.find(lex.names + i, f) && (s.what & sy.KIND == sy.TYPE) == types { fr.head(s) }
-        }
-    }
-}
+// The one at hand; not in main, as a mistake leads back there.
+var at = say.NOWHERE as *sy.Sym
 var all: u16                    // where the memory for one function starts
 fn main(args: []*u8) -> u8 {
     if args.len < 3 {
@@ -38,19 +33,32 @@ fn main(args: []*u8) -> u8 {
         lex.go(f, 0)
         fr.names()
     }
-    heads(files, true)
+    // What is in the structs and enums. The rest is looked at when it is used.
+    let last = mem.at(mem.low) as *sy.Sym
+    at = sy.first
+    while at != last {
+        if at.what & sy.KIND == sy.TYPE { fr.head(at) }
+        at = sy.after(at)
+    }
+    fr.lists = mem.at(mem.low)
     lex.file = 1
     let Some(main) = sy.find(lex.names + token.MAIN, 1) else { lex.bad(why.THERE_IS_NO_FN) }
     fr.now(main)
     fr.use_(main)
+    at = main
     // Behind a mistake it goes on from here.
     all = mem.high
     oops.caught = true
     catch.keep(&catch.place)
     fr.again()
     put.again()
-    while let Some(s) = fr.todo {
-        fr.todo = s.more
+    while fr.todo != 0 {
+        let s = at
+        at = sy.after(s)
+        if at == last { at = sy.first }
+        if s.flags & (sy.USED | sy.DONE) != sy.USED { continue }
+        s.flags |= sy.DONE
+        fr.todo -= 1
         mem.high = all
         sy.temps = u8(sy.TYPES)
         if s.what & sy.KIND == sy.FN {
