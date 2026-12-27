@@ -36,7 +36,7 @@ pub const KINDS: &[(&str, &[&str])] = &[
     ("name", &["not defined", "already"]),
     ("never", &["can be reached", "without returning", "must leave"]),
     ("number", &["does not fit", "leaves nothing"]),
-    ("owned", &["one owner", "values with owners"]),
+    ("owned", &["one owner", "values with owners", "values have owners", "has an owner"]),
     ("pointer", &["Option<", "is 0"]),
     ("private", &["not pub", "which is not", "only the file"]),
     ("range", &["is outside the", "is more than the", "runs backwards", "ends behind the last"]),

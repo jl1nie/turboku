@@ -107,6 +107,9 @@ impl FnCx<'_> {
             }
             Ty::List(_, t) => Src::Items(self.items(&a)?, t, 0),
             Ty::Struct(id, _) if self.next_of(id).is_some() => {
+                if !a.place() && self.cx.own(&a.ty) {
+                    return err(e.line, "this has an owner; put it in a variable first");
+                }
                 let it = if a.place() { a } else { let (ty, l) = (a.ty.clone(), a.line); self.fresh_var(a, ty, l, out) };
                 self.writable(&it)?;
                 Src::Next(it, id)
@@ -446,7 +449,7 @@ impl FnCx<'_> {
         let ret = self.cx.sigs[f].ret.clone();
         let Ty::Enum(o, args) = &ret else { unreachable!() };
         if self.cx.own(&args[0]) {
-            return err(line, "its values have owners; go over them with a 'for' alone");
+            return err(line, "its values have owners; go over them with loop and match");
         }
         self.mark_addr(&it);
         let ty = it.ty.clone();

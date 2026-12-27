@@ -2757,6 +2757,14 @@ impl FnCx<'_> {
         if by_ref {
             return err(line, format!("write 'for {var} in it'; a {name} gives its values one by one"));
         }
+        if let Ty::Enum(_, args) = &self.cx.sigs[self.cx.fn_ids[&next]].ret
+            && self.cx.own(&args[0])
+        {
+            return err(line, format!("its values have owners; write 'while let Some({var}) = {next}(&it)'"));
+        }
+        if !place && self.cx.own(&own) {
+            return err(line, "this has an owner; put it in a variable first");
+        }
         let ex = |k| Expr { k, line };
         let st = |k| Stmt { k, line };
         self.scope.push(vec![]);

@@ -67,6 +67,87 @@ fn main() {
     print("; ")
     for x in i { print("{x} ") }
 }
+# 18.3 所有する値を返すものは while let で
+= 1 e1 2 e2 ;
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("e{n} ") }
+struct C { n: u8 }
+fn next(c: &mut C) -> Option<F> {
+    if c.n == 2 { return None }
+    c.n += 1
+    return Some(F(c.n))
+}
+fn main() {
+    var i = C(0)
+    while let Some(x) = next(&i) { print("{x.n} ") }
+    print(";")
+}
+! 11 owned
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("e{n} ") }
+struct C { n: u8 }
+fn next(c: &mut C) -> Option<F> {
+    if c.n == 2 { return None }
+    c.n += 1
+    return Some(F(c.n))
+}
+fn main() {
+    for x in C(0) { }
+}
+! 11 owned
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("e{n} ") }
+struct C { n: u8 }
+fn next(c: &mut C) -> Option<F> {
+    if c.n == 2 { return None }
+    c.n += 1
+    return Some(F(c.n))
+}
+fn main() {
+    print("{C(0).count()}")
+}
+# 18.3 所有する型のイテレータは変数に入れてから
+= 1 2 3 ; e3
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("e{n} ") }
+fn next(c: &mut F) -> Option<u8> {
+    if c.n == 3 { return None }
+    c.n += 1
+    return Some(c.n)
+}
+fn main() {
+    var f = F(0)
+    for x in f { print("{x} ") }
+    print("; ")
+}
+! 10 owned
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("e{n} ") }
+fn next(c: &mut F) -> Option<u8> {
+    if c.n == 3 { return None }
+    c.n += 1
+    return Some(c.n)
+}
+fn main() {
+    for x in F(0) { }
+}
+! 10 owned
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("e{n} ") }
+fn next(c: &mut F) -> Option<u8> {
+    if c.n == 3 { return None }
+    c.n += 1
+    return Some(c.n)
+}
+fn main() {
+    print("{F(0).map(|x| x + 1).sum()}")
+}
 # 18.4 any は決まったところで止まる
 = m1 n1 n1 true ; n1 n1 n1 2
 struct C { id: u8, n: u8, end: u8 }
