@@ -18,6 +18,7 @@ mod moves;
 mod stays;
 pub mod opt;
 pub mod parts;
+pub mod os9;
 pub mod parser;
 pub mod peephole;
 pub mod run;

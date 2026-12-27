@@ -1,4 +1,4 @@
-//! OS-9 is not a target yet. This shows that the way FUZIX is reached fits it too: the
+//! OS-9 is not a target of the compiler. This shows that the way FUZIX is reached fits it too: the
 //! same public functions, with other assembly text behind them. Calls are answered as the
 //! OS-9 manual says: `swi2` and the number behind it, values in registers, carry and B
 //! for mistakes. (Position-independent code and variables behind U are another matter.)
@@ -134,5 +134,64 @@ fn the_same_way_in() {
         // 216, then "2345" and "6".
         assert_eq!((c.d(), closed), (216 + 4000 + b'2' as u16 + 1000 + b'6' as u16, 1));
         assert_eq!((c.y, c.u, c.s), (0x5a5a, 0xa5a5, 0xfe00))
+    }
+}
+
+// ---- kur, which runs programs for FUZIX: OS9.md ----
+/// The check that OS-9 makes over all of a module, with its CRC: always the same then.
+fn crc(m: &[u8]) -> u32 {
+    m.iter().fold(0xffffff, |c, b| {
+        (0..8).fold(c ^ (*b as u32) << 16, |c, _| if c & 0x800000 != 0 { c << 1 ^ 0x800063 } else { c << 1 } & 0xffffff)
+    })
+}
+#[test]
+fn the_modules_are_what_os9_takes() {
+    for name in ["kur", "ku", "tku"] {
+        let m = ku::os9::module(name).unwrap();
+        let word = |k: usize| u16::from_be_bytes([m[k], m[k + 1]]) as usize;
+        assert_eq!((word(0), word(2)), (0x87cd, m.len()));
+        assert!(m.len() <= 0x1e00, "it has to fit below $FE00");
+        assert_eq!(m[..9].iter().fold(0, |a, b| a ^ b), 0xff);
+        assert_eq!(word(11), 0xe000);
+        let n = &m[word(4)..][..name.len()];
+        assert_eq!(n.iter().map(|b| (b & 0x7f) as char).collect::<String>(), name);
+        assert!(n[n.len() - 1] & 0x80 != 0 && n[..n.len() - 1].iter().all(|b| b & 0x80 == 0));
+        assert_eq!(crc(&m), 0x800fe3);
+    }
+    assert!(ku::os9::module("").is_err() && ku::os9::module("a/b").is_err());
+}
+/// On the real NitrOS-9. KU_OS9: what demo/os9.sh made; KU_RS6809: the folder of rs6809 with
+/// its program and its starter kit. Without them there is nothing to run it on.
+#[test]
+fn calls_on_nitros9() {
+    let (Ok(image), Ok(rs)) = (std::env::var("KU_OS9"), std::env::var("KU_RS6809")) else {
+        eprintln!("not run: KU_OS9 and KU_RS6809 are not set");
+        return;
+    };
+    let script = std::env::temp_dir().join(format!("ku-os9-{}.tsv", std::process::id()));
+    let lines = ["chd /d1/tests", "ku -O2 calls.ku", "ku -O2 /d1/examples/hello.ku", "kur calls a \"b c\"", "kur nothing", "echo ALL-DONE"];
+    fs::write(&script, "Time ?\t2026/12/28 10:00:00\n".to_string() + &lines.map(|l| format!("OS9:\t{l}\n")).concat()).unwrap();
+    let out = std::process::Command::new(format!("{rs}/target/release/rs6809"))
+        .args(["--rom", &format!("{rs}/reference/nitros9-basic09-starter-kit/nitros9-runtime/6809M.bin"), "--disk", &image])
+        .args(["--volatile-disk", "--ram-kb", "1024", "--boot", "--until", "\r\nALL-DONE\r\n", "--max-cycles", "20000000000", "--script"])
+        .arg(&script)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .unwrap();
+    fs::remove_file(&script).unwrap();
+    let said = String::from_utf8_lossy(&out.stdout).replace('\r', "");
+    assert!(out.status.success(), "{said}");
+    assert!(!said.contains("BAD"), "{said}");
+    for s in [
+        "<calls><a><b c>\npid is there: true\nat 11\n16: abXYefghij\nmore\nend 0\n5: more\n",
+        "one.txt: mode 8124 size 16 links 1",
+        "rename 0\none.txt: no such file\na-longer-name.txt: mode 81B6 size 16",
+        "rename over 0\nother: mode 81B6 size 16",
+        "folder true false there true false\n[..][.][in]\nunlink 0\nunlink 0\nother: no such file\n6: l1\nl2\nback on the screen\nout: mode 81B6 size 14",
+        "memory true\nHello, 6809!\n",
+        "code 0 signal 0\nheard 107 bytes, code 0\ncannot start it\nnot there: 127\ndone\n",
+        "ERROR #216",
+    ] {
+        assert!(said.contains(s), "{s:?} is not in\n{said}");
     }
 }

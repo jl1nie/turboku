@@ -1,8 +1,8 @@
-# A design for running on OS-9 Level 2
+# Running on OS-9 Level 2
 
 [日本語](docs/ja/OS9.md)
 
-The design as of 2026-12-26. **Nothing has been built yet.** What is stated as fact was checked by reading the source of NitrOS-9 (`main` of `nitros9project/nitros9`, the same day); which files is summarized at the end. Nothing has been checked by running, on a real machine or in an imitated environment.
+Way A below **is built and runs** (2026-12-28), on NitrOS-9 Level 2 for the Multicomp: `ku`, `tku` and the programs that ku makes, with the same executables as on FUZIX. The stand is `targets/os9/kur.s`. Section 6 has what was checked and how to make a disk, section 7 what does not work. Other machines, such as a CoCo 3, have not been tried.
 
 ## 1. The decision: two ways to do it
 
@@ -31,7 +31,7 @@ $0000  the stand's variables and stack (256 bytes; ku programs do not use them)
 $0100  the executable: instructions, variables, the area taken by brk
        ...
 $DFFF  the stack, and above it the argument strings
-$E000  the stand's module (about 2KB; blocks are 8KB)
+$E000  the stand's module (3.5KB; blocks are 8KB)
 $FE00  the area common to the kernel
 ```
 
@@ -41,7 +41,7 @@ $FE00  the area common to the kernel
 
 ## 3. The stand module
 
-A small position-independent module in assembly, expected to be about 2KB.
+A small position-independent module in assembly, 3.5KB.
 
 - Its type is `Prgrm+Objct`, reentrant. The size of the data (`M$Mem`) is `$E000`, which includes the stack and the arguments.
 - Values on entry: U is the start of the data area (0), DP is 0, X is the argument string, D its length, Y the end of the data area.
@@ -50,8 +50,8 @@ A small position-independent module in assembly, expected to be about 2KB.
 
 1. Move the stack to the page at `$0000`.
 2. Decide what to run. If the module's name is `kur`, the first argument is the executable; otherwise it is the module's own name under `/dd/lib/ku/`.
-3. Split the argument string (which ends in CR) at spaces, and build the same form as FUZIX (count, address table, environment) at the top of the stack.
-4. Open the executable, check the `$80A8` at its start and the size, read it to `$0100`, and fill the variables with 0.
+3. Split the argument string (which ends in CR) at spaces, and build the same form as FUZIX (count, address table, environment) at the top of the stack. Words between `"` stay together.
+4. Open the executable, check the `$80A8` at its start and the size, read it to `$0100` (its address goes into Y, for programs from GCC that move themselves), and fill the variables with 0.
 5. Point `swi` at itself with `F$SSWI` and jump to `$0110`.
 
 ### Where things go
@@ -61,29 +61,35 @@ A small position-independent module in assembly, expected to be about 2KB.
 | The modules `ku`, `tku` and `kur` (the same inside, only the names differ) | `/dd/CMDS` |
 | Everything made by `ku kit`, and the executable of `tku` | `/dd/lib/ku` |
 
-- The stand turns `/usr/lib/ku` in a program into `/dd/lib/ku`. A `./` at the start of a name is removed.
-- A program you made yourself is run with `kur hello arguments`.
+- The stand turns a name that starts with `/usr/` into one with `/dd/`, for as long as the call takes. OS-9 takes `./` and `..` as they are.
+- A program you made yourself is run with `kur hello arguments`. One from GCC for FUZIX runs, too, if the calls below are enough for it.
 
 ## 4. How the calls correspond
 
-These 17 are all the calls that ku and tku actually use.
+The stand answers these 23 calls: all that the standard library uses, and `times` for the race.
 
 | FUZIX | OS-9 | What to watch |
 |---|---|---|
 | 0 `_exit` | `F$Exit` | |
 | 1 `open` | `I$Open`, `I$Create` | To make a file anew, try `I$Create` first; on `E$CEF`, `I$Open` and set `SS.Size` to 0. For a folder, add `DIR.` to the mode |
 | 2 `close` | `I$Close` | |
+| 3 `rename` | None | Look up where the entry of the file is (`SS.Opt`), delete what has the new name, and write the new name into the folder. Only within one folder; otherwise error 18 |
 | 6 `unlink` | `I$Delete` | |
 | 7 `read` | `I$Read`, `I$ReadLn` | Section 5 |
 | 8 `write` | `I$Write` | On a terminal in line mode, put a CR before each LF |
 | 9 `lseek` | `I$Seek` | From the present position, use `SS.Pos`; from the end, `SS.Size` |
+| 13 `chmod` | `SS.Attr` | |
+| 15 `stat` | `SS.FD` | Rights, size, links and the time of the last change |
 | 17 `dup`, 36 `dup2` | `I$Dup` | The stand has a table of numbers (16) |
+| 18 `getpid` | `F$ID` | |
 | 23 `execve` | None | The stand reads the next executable within the same process. `F$Chain` is not needed |
 | 29 `ioctl` | `SS.Opt` | Section 5 |
 | 30 `brk`, 31 `sbrk` | None | The stand counts, up to 512 bytes below the stack |
 | 32 `fork` | `F$Fork` | Section 5 |
 | 35 `signal` | `F$Icpt` | Section 5 |
 | 40 `pipe` | `I$Open "/pipe"`, `I$Dup` | One path is used under two numbers |
+| 42 `times` | `F$CpyMem`, `F$Time` | OS-9 does not count the time of each process, so all of the times are the clock's. Its ticks of 1/50 s are only in the system's memory; without `F$CpyMem` there are whole seconds |
+| 51 `mkdir` | `I$MakDir` | |
 | 55 `waitpid` | `F$Wait` | The exit value comes in B. When ended by a signal its number comes in the same place, so the two cannot be told apart |
 
 Only the common error numbers are translated: 216→2 (not there), 214→13 (not permitted), 218→17 (already there), 248→28 (full), 226→10 (no child). 211 (end of file) becomes "0 bytes were read".
@@ -114,7 +120,7 @@ Only this fixed pattern is supported, as follows. tku does not change.
 ### The terminal
 
 - **Reading one character at a time (while editing in tku):** when `ioctl` says "leave line mode", set everything from `PD.UPC` on in the 32 bytes of `SS.Opt` to 0: echo, automatic line feed, stopping at each page, interrupt characters and so on. Keep the original values and write them back at "return to line mode".
-- **Reading with a wait of 0.1 seconds:** `I$Read` does not return until it has as many as were asked for. Look with `SS.Ready` how many have arrived; if none, `F$Sleep` 1 or 2 ticks at a time for 0.1 seconds in all. If there are some, read just that many.
+- **Reading with a wait of 0.1 seconds:** `I$Read` does not return until it has as many as were asked for. Look with `SS.Ready` how many have arrived; if none, `F$Sleep` 2 ticks at a time (with 1 it does not wait at all) for about 0.2 seconds in all. If there are some, read just that many.
 - **In line mode:** read with `I$ReadLn` and replace the CR at the end by LF.
 - Whether it is a terminal is shown by the first byte of `SS.Opt` (0 terminal, 1 disk, 2 pipe).
 - Line-drawing characters and function keys need a driver that passes 8 bits unchanged.
@@ -134,29 +140,38 @@ When a signal arrives, a waiting `I$Read` or `F$Sleep` also returns early. The s
 
 In OS-9 texts, lines end in CR. The sources of ku have LF. `ku-lex` skips CR as a space, so a text with only CR looks like a single line.
 
-Only for files whose name ends in `.ku`, the stand changes CR to LF when reading and LF to CR when writing. One character replaces one, so neither lengths nor positions change. OS-9's `list` and other editors can read them as they are. Files brought from FUZIX, with lines ending in LF, can be read too.
+Only for files whose name ends in `.ku` or `.toml`, the stand changes CR to LF when reading and LF to CR when writing. One character replaces one, so neither lengths nor positions change. OS-9's `list` and other editors can read them as they are. Files brought from FUZIX, with lines ending in LF, can be read too.
 
 ### Folders
 
 A folder in OS-9 is a sequence of 32-byte records: 29 bytes of name (the last character has its top bit set) and 3 of location. In FUZIX it is 2 bytes of number and 30 of name, 32 as well. The stand rearranges each record.
 
-## 6. The order of building
+## 6. What was checked, and how to make a disk
 
-1. **An imitated environment.** It branches on the number after `swi2` and answers the calls in the table above. It also imitates `F$SSWI`, the limit of 7 blocks, and the destruction below the stack at every `swi2`. As in `src/fuzix.rs` for FUZIX, it stops on reads and writes at wrong addresses.
-2. **Loading and the basic calls of the stand** (0, 1, 2, 6, 7, 8, 9, 30, 31). Run just `ku-lex`.
-3. **`execve`.** Check that `ku -O0 hello.ku` goes through to the end and does not differ by a single byte from what is compiled on FUZIX. Then `-O2`, and compiling itself.
-4. **The terminal, folders, `fork`, pipes, signals.** The tests of keys and screen in `tests/tku.rs` should pass unchanged on the imitation of OS-9.
-5. **Add the layout for OS-9 to `ku kit`.** Write the module under its three names, with the check value of the header and the CRC (24 bits) at the end.
-6. **The real machine.**
+`ku os9 FOLDER` writes the three modules. `demo/os9.sh` puts them with the compiler, tku, the sources, the examples and the race on a disk of NitrOS-9; its first lines say what it needs. The disk is between 80 and 96 MiB of the card, and FUZIX behind that, so one card can have both. At the prompt of CamelForth, `NITROS9` or `FUZIX` chooses.
 
-1 to 4 can be done without touching the files of the compiler. 5 touches only `kit` in `src/lib.rs`.
+| On `/d1` | |
+|---|---|
+| `examples` | `tku hello.ku`, or `ku -O2 hello.ku` and `kur hello` |
+| `race/race.sh` | compiles the six programs and lets them run against those from GCC |
+| `selfhost` | the compiler compiles itself and tku, and compares |
 
-## 7. What to check first on the real machine
+- On the real NitrOS-9 in the emulator of rs6809: the compiler compiles itself and tku at `-O2`, and all 11 files are the same, byte for byte, as those made on FUZIX. In tku: typing, saving, the list of files, F9 and Ctrl+F9. `tests/os9.rs` goes through the calls of the standard library when `KU_OS9` and `KU_RS6809` are set.
+- On the board (Tang Nano 20K): compiling, and the race: C 36.6 s, ku 18.4 s. On FUZIX it was 34.0 s and 16.2 s, but there it is the time of the processor in the program; here it is all of the time that goes by, with the loading.
 
-- **Whether the block at `$E000` can be used for a module.** On some machines the kernel uses the top block and does not give it to processes. The data area is then 48KB, and the present `ku-parse` does not fit even when made with `-O2`. Ask `F$Mem` for `$E000` and see whether it succeeds.
-- Whether 128KB or more of memory is free (when compiling from inside tku).
-- Whether the terminal driver passes 8-bit characters and ESC unchanged and returns a count for `SS.Ready`.
-- Whether `/pipe`, and the `pipeman` that handles it, are installed.
+Two things in the system were needed, which `scripts/build-level2-disk.py` of rs6809 puts right:
+
+- `SS.Ready` of the serial driver never saw a key, because the driver takes no interrupt here and it looked only at the buffer.
+- `F$CpyMem` was missing in the kernel for the 6809.
+
+## 7. What does not work, and what another machine needs
+
+- **Ctrl+C does not stop a program that computes.** The driver of the Multicomp looks at the keys only when somebody reads.
+- `rename` into another folder, and a `fork` that is not followed by `execve`.
+- **The block at `$E000` must be free for a module.** On some machines the kernel uses the top block and does not give it to processes. The data area is then 48KB, and the present `ku-parse` does not fit even when made with `-O2`.
+- 128KB or more of free memory, to compile from inside tku.
+- A driver for the terminal that passes 8-bit characters and ESC unchanged and returns a count for `SS.Ready`, and a terminal that knows the sequences of a VT100.
+- `/pipe`, and the `pipeman` that handles it.
 
 ## 8. Files that were read
 

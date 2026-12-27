@@ -176,6 +176,12 @@ pub fn parse(src: &str, scope: &str) -> Result<Vec<Item>, String> {
             o if o.starts_with("jb") => o[1..].to_string(),
             o => o.to_string(),
         };
+        // A call of OS-9: swi2 and its number.
+        if op == "os9" {
+            out.push(Item::Ins(Ins::new("swi2", Arg::No)));
+            out.push(Item::Ins(Ins::new("fcb", operand("fcb", a.trim()).map_err(&fail)?)));
+            continue;
+        }
         let name = intern(&op).ok_or_else(|| fail("unknown instruction".into()))?;
         // The operand ends at a blank, except in LLVM's "a, b".
         let a = a.trim();
@@ -190,6 +196,10 @@ pub fn parse(src: &str, scope: &str) -> Result<Vec<Item>, String> {
         {
             let k = seen.get(d).copied().unwrap_or(0) + (dir == "f") as usize;
             out.push(Item::Ins(Ins::new(name, Arg::To(Sym::Name(format!("{scope}.{d}.{k}"))))));
+            continue;
+        }
+        if op == "rmb" {
+            out.push(Item::Skip(value(&a).map_err(&fail)?.1 as usize));
             continue;
         }
         if op == "fcb" || op == "fdb" {

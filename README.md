@@ -44,7 +44,7 @@ fn main() {
 cargo run --release --bin tku hello.ku
 ```
 
-**On a CoCo, or under OS-9?** Not yet. FUZIX is the only OS it runs on today. There is a design for OS-9 Level 2 ([OS9.md](OS9.md)), but nothing has been built.
+**Under OS-9, or on a CoCo?** Under NitrOS-9 Level 2 on the Multicomp, yes: the same executables as on FUZIX run there, the compiler and TurboKu too ([OS9.md](OS9.md)). A CoCo 3 has not been tried.
 
 ## About the project
 
@@ -94,7 +94,7 @@ cargo run --release --bin dis FILE        # disassemble an executable for FUZIX
 - [DEMO.md](DEMO.md): a demo in which the compiler compiles itself on FUZIX, and how long it takes
 - [tku/](tku): TurboKu, a screen for writing, compiling and running source. How to use it is in [tku/README.md](tku/README.md)
 - [OPTIMIZE.md](OPTIMIZE.md): the plan for optimizing the stage of `-O2` (ku-gen2)
-- [OS9.md](OS9.md): a design for running on OS-9 Level 2 (nothing built yet)
+- [OS9.md](OS9.md): running on OS-9 Level 2
 - [lib/](lib): the standard library (`fmt` `str` `mem` `arena` `names`), listed in [LIBRARY.md](LIBRARY.md)
 - [targets/](targets): start-up code, console and files per environment: `multicomp` (no OS) and `fuzix`
 - [bench/](bench): the comparison programs

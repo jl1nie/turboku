@@ -44,7 +44,7 @@ fn main() {
 cargo run --release --bin tku hello.ku
 ```
 
-**CoCoやOS-9には未対応。** 現在動くOSはFUZIXだけ。OS-9 Level 2への対応は、設計（[OS9.md](OS9.md)）があるだけで、実装はこれから。
+**OS-9でも動く。** Multicomp用のNitrOS-9 Level 2で、コンパイラもTurboKuも、FUZIXと同じ実行ファイルのまま動く（[OS9.md](OS9.md)）。CoCo 3では試していない。
 
 ## このプロジェクトについて
 
@@ -103,7 +103,7 @@ cargo run --release --bin dis FILE        # FUZIX向けの実行ファイルを�
 - [DEMO.md](DEMO.md): FUZIXでのセルフコンパイルのデモと所要時間
 - [tku/](../../tku): TurboKu本体。編集、コンパイル、実行ができる統合開発環境。使い方は [tku.md](tku.md)
 - [OPTIMIZE.md](OPTIMIZE.md): `-O2` 用のコード生成（ku-gen2）の最適化計画
-- [OS9.md](OS9.md): OS-9 Level 2対応の設計（未実装）
+- [OS9.md](OS9.md): OS-9 Level 2での動作
 - [lib/](../../lib): 標準ライブラリ（`fmt` `str` `mem` `arena` `names`）。一覧は [LIBRARY.md](LIBRARY.md)
 - [targets/](../../targets): 動作環境ごとのスタートアップコード、コンソール、ファイル入出力。`multicomp`（OSなし）と `fuzix` がある
 - [bench/](../../bench): ベンチマークプログラム

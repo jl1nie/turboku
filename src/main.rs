@@ -15,6 +15,8 @@ const USAGE: &str = "ku (working name): a small typed language for the 6809
   ku test                  run every fn test_...() -> bool of the project
   ku list [FILE]           print the generated code
   ku kit FOLDER            write the compiler for fuzix and all it needs into a folder
+  ku os9 FOLDER            write the modules that run ku, tku and other programs for fuzix
+                           under NitrOS-9 Level 2
 Without FILE the command is for the project this folder is in.
 Options: --target NAME (multicomp or fuzix; a project says it in ku.toml), --size (prefer small
 code), --plain (no search), --no-inline, --no-range-checks
@@ -155,6 +157,8 @@ fn main() {
         }
         // Everything that the compiler for FUZIX needs, in one folder.
         ["kit", to] => ku::kit(Path::new(to)).unwrap_or_else(|e| fail(&e)),
+        // What runs it under NitrOS-9 Level 2.
+        ["os9", to] => ku::os9::write(Path::new(to)).unwrap_or_else(|e| fail(&e)),
         ["parts", out] => std::fs::write(out, ku::parts::file(&ku::parts::ours())).unwrap_or_else(|e| fail(&format!("{out}: {e}"))),
         _ => fail(USAGE),
     }
