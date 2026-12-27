@@ -155,16 +155,16 @@ It compiles the six and the program that runs the race (also in ku), then runs t
 | | Board: GCC `-O2` | Board: ku `-O2` | Times as fast | 1MHz: GCC `-O2` | 1MHz: ku `-O2` | Times as fast |
 |---|---|---|---|---|---|---|
 | `sieve` of primes, 10 times (the BYTE benchmark) | 2.3 | **1.4** | 1.7 | 16.2 | **8.9** | 1.8 |
-| `queens`, all solutions for 8 queens, 5 times | 1.0 | **1.0** | 1.0 | 6.3 | **5.4** | 1.2 |
+| `queens`, all solutions for 8 queens, 5 times | 1.0 | **0.8** | 1.2 | 6.3 | **4.7** | 1.3 |
 | `life`, 32×32, 40 generations | 2.9 | **2.3** | 1.3 | 18.5 | **15.2** | 1.2 |
 | `sort`, Shell sort of 2,000, 5 times | 5.7 | **3.6** | 1.6 | 35.2 | **22.3** | 1.6 |
-| `crc`, CRC-32 of 16KB (32-bit arithmetic) | 3.0 | **2.1** | 1.5 | 19.1 | **13.8** | 1.4 |
-| `mandel`, the Mandelbrot set (fixed point) | 19.0 | **6.1** | 3.1 | 131.2 | **39.9** | 3.3 |
-| Total | 34.0 | **16.4** | 2.1 | 226.5 | **105.5** | 2.1 |
+| `crc`, CRC-32 of 16KB (32-bit arithmetic) | 3.0 | **2.0** | 1.5 | 19.1 | **13.8** | 1.4 |
+| `mandel`, the Mandelbrot set (fixed point) | 19.1 | **6.0** | 3.2 | 131.2 | **39.8** | 3.3 |
+| Total | 34.0 | **16.2** | 2.1 | 226.5 | **104.8** | 2.2 |
 
-In seconds. This is the time of the program itself (`user`), measured on the real FUZIX in both cases. "Board" is a Tang Nano 20K started from the v0.1.3 image on a microSD card (2026-12-27). "1MHz" is the same image in the emulator, converted to 1MHz. The board is about 6 to 7 times as fast. Times come in steps of 0.1 seconds, so the ratio for the short `queens` is rough.
+In seconds. This is the time of the program itself (`user`), measured on the real FUZIX in both cases. "Board" is a Tang Nano 20K started from a microSD card (2026-12-27), with the v0.1.3 image but a newer compiler (`df55bca`); with that of v0.1.3 itself `queens` takes 1.0 seconds. "1MHz" is the same image in the emulator, converted to 1MHz. The board is about 6 to 7 times as fast. Times come in steps of 0.1 seconds, so the ratio for the short `queens` is rough.
 
-With GCC at `-O3`, `queens` alone takes 3.0 seconds and is faster than ku, because the recursion is inlined several levels deep. In the other five ku is faster even against `-O3`.
+With GCC at `-O3`, `queens` alone takes 3.0 seconds at 1MHz and is faster than ku, because the recursion is inlined several levels deep. In the other five ku is faster even against `-O3`.
 
 **Worth noticing**: compare `mandel` by eye. The same picture comes down from the top at different speeds.
 

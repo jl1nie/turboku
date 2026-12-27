@@ -30,16 +30,17 @@ Apart from the table above, six pairs doing the same calculation were run on FUZ
 | | Board: GCC `-O2` | Board: ku `-O2` | Times as fast | 1MHz: GCC `-O2` | 1MHz: ku `-O2` | Times as fast |
 |---|---|---|---|---|---|---|
 | `sieve` of primes, 10 times (the BYTE benchmark) | 2.3 | **1.4** | 1.7 | 16.2 | **8.9** | 1.8 |
-| `queens`, all solutions for 8 queens, 5 times | 1.0 | **1.0** | 1.0 | 6.3 | **5.4** | 1.2 |
+| `queens`, all solutions for 8 queens, 5 times | 1.0 | **0.8** | 1.2 | 6.3 | **4.7** | 1.3 |
 | `life`, 32×32, 40 generations | 2.9 | **2.3** | 1.3 | 18.5 | **15.2** | 1.2 |
 | `sort`, Shell sort of 2,000, 5 times | 5.7 | **3.6** | 1.6 | 35.2 | **22.3** | 1.6 |
-| `crc`, CRC-32 of 16KB (32-bit arithmetic) | 3.0 | **2.1** | 1.5 | 19.1 | **13.8** | 1.4 |
-| `mandel`, the Mandelbrot set (fixed point) | 19.0 | **6.1** | 3.1 | 131.2 | **39.9** | 3.3 |
-| Total | 34.0 | **16.4** | 2.1 | 226.5 | **105.5** | 2.1 |
+| `crc`, CRC-32 of 16KB (32-bit arithmetic) | 3.0 | **2.0** | 1.5 | 19.1 | **13.8** | 1.4 |
+| `mandel`, the Mandelbrot set (fixed point) | 19.1 | **6.0** | 3.2 | 131.2 | **39.8** | 3.3 |
+| Total | 34.0 | **16.2** | 2.1 | 226.5 | **104.8** | 2.2 |
 
-- The board is a Tang Nano 20K started from the v0.1.3 image on a microSD card. The 1MHz columns are the same image run in the emulator.
+- The board is a Tang Nano 20K started from a microSD card with the v0.1.3 image, but with the compiler of `df55bca`, which is newer. The 1MHz columns are the same image run in the emulator.
 - Over all six, ku takes about half the time of GCC. The ratio is nearly the same on the board and in the emulator.
-- `queens` is a tie. With GCC at `-O3`, `queens` is the one program where GCC is faster. The compiler of v0.1.3, used here, leaves six range checks in it. The present one removes them all (chapter 27 of `IMPLEMENTATION.md`): 5.22 million cycles become 4.57 million. That has not been measured on the board yet. The C version does not check ranges.
+- With the compiler of v0.1.3, `queens` takes 1.0 seconds, the same as C, and all six 16.4. It leaves six range checks in `queens`; the newer one shows that none of them is needed (chapter 27 of `IMPLEMENTATION.md`). The C version does not check ranges.
+- With GCC at `-O3`, `queens` is the one program where GCC is faster.
 - How to run it is in [DEMO.md](DEMO.md).
 
 ## Without the search (closer to running on the board)
