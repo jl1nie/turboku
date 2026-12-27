@@ -57,6 +57,7 @@ const MEMORY: u8 = 11
 const TO_READ: u8 = 32          // of a slice: it is a function that is lent
 const VIEWS: u8 = 64
 const HALF: u8 = 64             // of a PTR: where a slice begins; and 32 when that may change
+const TURNS: u8 = 16            // what it leads to has values that may become of another kind
 const OWNS: u8 = 128
 pub var kinds: u8               // with owners, told so far in this function
 var size: u16                   // of the last type, when it is in memory
@@ -106,7 +107,7 @@ var table: *Option<*event.Var> = say.NOWHERE as *Option<*event.Var>
 var shared: u16                 // the number of the one that has all that closures use
 fn variable(ty: u8, flags: u8) -> *event.Var {
     let v = mem.take(sizeof(event.Var)) as *event.Var
-    v.* = event.Var(event.now.vars, None, event.NOBODY, ty, flags, 0, 0, event.now, event.NOBODY, size, 0, 0, 0)
+    v.* = event.Var(event.now.vars, None, event.NOBODY, ty, flags, 0, 0, event.now, event.NOBODY, size, 0, 0, 0, None)
     event.now.vars = Some(v)
     if views(ty) || pointer(ty) && (flags & event.NAMED == 0 || flags & event.LENT != 0 || ty & HALF != 0) { v.how = event.TRACKED }
     return v
@@ -166,6 +167,7 @@ fn foreign(v: *event.Var, change: bool) { if v.of != event.now { event.used(even
 struct Place { kind: u8, part: u8, solid: bool, whole: bool, v: u16 }
 var it: Place                   // the last one
 var field: u8
+var offset: u16                 // where it is in what the variable or pointer leads to
 var still: bool                 // only to know which one it is
 fn var_of(p: &Place) -> *event.Var { return p.v as *event.Var }
 fn touch(p: &Place, change: bool) {
@@ -180,6 +182,17 @@ fn touch(p: &Place, change: bool) {
     let e = event.add(event.AT, u8(change), p.v)
     e.kind = p.kind
     e.part = p.part
+    // A closure knows nothing of the pointer, but where it leads.
+    if p.kind == event.VIA && var_of(&p).of != event.now {
+        let was = it
+        it = p
+        known()
+        e.kind = it.kind
+        e.v = it.v
+        e.part = it.part
+        if it.kind == event.GLOBAL && change { facts.changes(it.v) }
+        it = was
+    }
 }
 fn head(op: u8) -> u8 {
     field = 0
@@ -201,6 +214,7 @@ fn at(op: u8, part: u8) -> u8 {
         let k = load.num()
         let off = load.num()
         if marks { load.num() }
+        offset = off
         if t & (KIND | TO_READ) == MEMORY | TO_READ {
             it = Place(event.ROOM, 0, false, true, event.now as u16)
             return t
@@ -218,6 +232,7 @@ fn at(op: u8, part: u8) -> u8 {
         let off = load.word()
         if marks { load.num() }
         address(load.byte())
+        offset = off
         if it.kind == event.ROOM {
             let v = inside(it.v as *event.Fun, off)
             own_place(v, off - v.off, part, t, n)
@@ -229,7 +244,7 @@ fn at(op: u8, part: u8) -> u8 {
         return t
     }
     let id = load.num()
-    load.num()
+    offset = load.num()
     it = Place(event.GLOBAL, part, op == FIXED, false, id)
     if op == FIXED { it.kind = event.SOLID }
     if t & 127 == 0 {
@@ -305,6 +320,15 @@ fn moved(op: u8, t: u8) -> u8 {
     it = p
     return t
 }
+// A place that was VIA a variable is where that leads, if anybody knows.
+fn known() {
+    if it.kind == event.VIA && let Some(l) = var_of(&it).leads && l.kind != event.RAW {
+        it.kind = l.kind
+        it.v = l.v
+        it.part = l.part
+        it.whole = false
+    }
+}
 // From the place of a pointer to where it leads.
 fn follow(t: u8) {
     if it.kind == event.ROOM { return }
@@ -315,7 +339,7 @@ fn follow(t: u8) {
                 it = Place(event.ROOM, 0, false, false, f as u16)
                 return
             }
-            if v.how & event.TRACKED == 0 { it.kind = event.RAW } else if given(v) { it.solid = false } else if lent(v) { it.kind = event.BEHIND } else { it.kind = event.VIA }
+            if v.how & event.TRACKED == 0 { it.kind = event.RAW } else if given(v) { it.solid = false } else if lent(v) && v.leads == None { it.kind = event.BEHIND } else { it.kind = event.VIA }
             if !given(v) { it.solid = v.how & event.FIXED != 0 || v.ty & (HALF | 32) == HALF }
             it.part = 0
             return
@@ -336,6 +360,10 @@ fn follow(t: u8) {
 var solid: bool                 // what the last value leads to does not change
 var direct: bool                // it is an address as it was made, without `as`
 var made: bool                  // an address that was made there
+var source: u8                  // where the last value is from
+const OTHER: u8 = 0
+const LEND: u8 = 1              // the address of `it`
+const COPY: u8 = 2              // the value of `it`
 var fun: u16                    // the function that it is, or 0xffff
 var empty: bool                 // a text without letters
 var last: u16                   // the last number
@@ -346,6 +374,8 @@ fn drop(op: u8) {
 }
 // An address as a value: who has it looks at what is there.
 fn lend(t: u8) -> u8 {
+    source = LEND
+    if it.kind == event.VIA && var_of(&it).of != event.now { known() }
     made = it.kind == event.LOCAL || it.kind == event.BEHIND || it.kind == event.GLOBAL
     if made { push(it.kind, it.v, it.part, event.LOOKS) }
     if it.kind == event.ROOM { push(event.ROOM, 0, 0, 0) }
@@ -364,6 +394,7 @@ fn ex(what: u8) -> u8 {
     fun = 0xffff
     empty = false
     made = false
+    source = OTHER
     if op == USED {
         load.byte()
         return ex(load.byte())
@@ -394,6 +425,7 @@ fn ex(what: u8) -> u8 {
                 return t
             }
             address(next)
+            offset = 0
             if part != 0 { it.part = part }
             lend(t)
             // `&p.*` is made of p alone; all else was written with `as`.
@@ -462,6 +494,7 @@ fn loaded(from: u8, op: u8, part: u8) -> u8 {
         if t & (KIND | HALF | 32) == PTR | HALF | 32 || how(t) == event.WRITES { through(&p) }
     }
     direct = keeps
+    source = COPY
     if !keeps { top = from }
     return t
 }
@@ -505,7 +538,7 @@ fn pair(t: u8) -> u8 {
     }
     return t
 }
-struct Arg { next: Option<*Arg>, v: Option<*event.Var>, from: u8, to: u8, how: u8, leads: bool }
+struct Arg { next: Option<*Arg>, v: Option<*event.Var>, from: u8, to: u8, how: u8, leads: bool, turns: bool }
 fn call(op: u8) -> u8 {
     let from = top
     let t = type()
@@ -524,7 +557,7 @@ fn call(op: u8) -> u8 {
         let was = top
         let u = ex(load.byte())
         let a = mem.take(sizeof(Arg)) as *Arg
-        a.* = Arg(None, None, was, top, how(u), views(u) && u & (KIND | TO_READ) != SLICE | TO_READ)
+        a.* = Arg(None, None, was, top, how(u), views(u) && u & (KIND | TO_READ) != SLICE | TO_READ, u & TURNS != 0)
         to.* = Some(a)
         to = &a.next
         if pointer(u) {
@@ -554,13 +587,18 @@ fn call(op: u8) -> u8 {
     top = from
     rest = first
     while let Some(a) = rest {
-        if let Some(v) = a.v { use_(v) }
+        if let Some(v) = a.v {
+            let e = event.add(event.USE, 0, v as u16)
+            e.part = 1 | u8(a.turns) << 1
+            e.x = what
+        }
         rest = a.next
     }
     event.add(event.CALL, 0, what)
     facts.calls(what)
     solid = how(t) == event.LOOKS
     made = false
+    source = OTHER
     if !views(t) { return t }
     rest = first
     var bit = mask
@@ -591,6 +629,36 @@ fn all_here(first: u16) {
         k = next
     }
 }
+var pattern: u16                // the one whose names come one behind the other, or 0
+// `v` is a pointer that was made just now, by this.
+fn leading(v: *event.Var) {
+    let own_ = v.flags & event.LENT != 0 && v.no == 0 && !given(v)
+    if source == OTHER || v.off != event.NOBODY && !own_ { return }
+    var l = event.Leads(event.RAW, 0, 0, 0, offset, it.v, 0)
+    if source == COPY {
+        // A copy of another pointer.
+        if it.kind != event.LOCAL || !pointer(var_of(&it).ty) { return }
+        let Some(m) = var_of(&it).leads else { return }
+        l = m.*
+        l.id = 0
+    } else {
+        if it.kind == event.VIA { l.field = it.part }
+        known()
+        if it.kind == event.LOCAL || it.kind == event.BEHIND || it.kind == event.GLOBAL {
+            l.kind = it.kind
+            l.part = it.part
+            l.v = it.v
+        }
+        if own_ {
+            if pattern == 0 { pattern = event.now.count }
+            l.id = pattern
+            event.lends = true
+        }
+    }
+    let to = mem.take(sizeof(event.Leads)) as *event.Leads
+    to.* = l
+    v.leads = Some(to)
+}
 fn assign(op: u8) {
     if marks { load.byte() }
     // Which place it is comes first, but it gets the value at the end.
@@ -599,7 +667,7 @@ fn assign(op: u8) {
     still = next & 63 != DEREF
     let t = place(next)
     still = false
-    let p = it
+    var p = it
     top = from
     ex(load.byte())
     if p.kind == event.LOCAL {
@@ -609,6 +677,7 @@ fn assign(op: u8) {
                 // Where all is allowed, one with a name is as it is.
                 if v.how & event.TRACKED == 0 && v.flags & event.MUT == 0 && direct && !event.now.trusted { v.how |= event.TRACKED }
                 if solid && direct { v.how |= event.FIXED }
+                leading(v)
             }
             if v.how & event.TRACKED != 0 {
                 var h = how(v.ty)
@@ -628,6 +697,10 @@ fn assign(op: u8) {
     var x: Option<*event.Var> = None
     if had { x = Some(named(from, how(t))) }
     touch(&p, true)
+    it = p
+    known()
+    let through_ = p.kind != it.kind
+    p = it
     let Some(v) = x else {
         if p.kind == event.LOCAL && var_of(&p).how & event.TRACKED != 0 { define(var_of(&p), from, event.AS_IT_WAS, p.whole) }
         return
@@ -637,7 +710,7 @@ fn assign(op: u8) {
         push(event.VALUE, v as u16, 0, 0)
         if var_of(&p).of != event.now {
             // Out of a closure: only what the function around it has may go there.
-            foreign(var_of(&p), true)
+            if !through_ { foreign(var_of(&p), true) }
             let e = event.add(event.KEEP, 0, v as u16)
             e.part = 1
             e.x = p.v
@@ -656,6 +729,7 @@ fn block() {
         let op = load.byte()
         if op == 0 { return }
         let was = top
+        if op != INIT && op != LINE { pattern = 0 }
         match op {
             SET | INIT => assign(op)
             EXPR | PANIC => {

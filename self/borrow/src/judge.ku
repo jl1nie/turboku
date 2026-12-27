@@ -219,23 +219,60 @@ fn forward(d: u16, judge: bool) {
 }
 
 // ---- what a value leads to ----
-struct Loan { kind: u8, part: u8, change: bool, v: u16, line: u16 }
+struct Loan { kind: u8, part: u8, change: bool, v: u16, line: u16, way: Option<*Way> }
+// The part of what a variable leads to, from the outside in: the pattern and where the value is in
+// it, or the variable that leads to a struct and the number of the field. Two of one pattern, or by
+// one variable, are two places, also when it leads elsewhere by now: both times it was the same
+// type, and nothing can be inside of another thing of its own type.
+struct Way { next: Option<*Way>, rest: Option<*Way>, id: u16, at: u16 }
+var known: Option<*Way>
+fn inside_of(id: u16, at: u16, rest: Option<*Way>) -> Option<*Way> {
+    var n: u8 = 0
+    var r = rest
+    while let Some(w) = r {
+        n += 1
+        r = w.rest
+    }
+    // In a loop it could go on without an end.
+    if n == 4 { return rest }
+    r = known
+    while let Some(w) = r {
+        if w.id == id && w.at == at && w.rest == rest { return r }
+        r = w.next
+    }
+    let w = mem.take(sizeof(Way)) as *Way
+    w.* = Way(known, rest, id, at)
+    known = Some(w)
+    return known
+}
+fn apart(a: Option<*Way>, b: Option<*Way>) -> bool {
+    var x = a
+    var y = b
+    while let Some(v) = x {
+        let Some(w) = y else { return false }
+        if v.id != w.id { return false }
+        if v.at != w.at { return true }
+        x = v.rest
+        y = w.rest
+    }
+    return false
+}
 const LOANS: u8 = 60
 struct Row { n: u8, all: [LOANS]Loan }
 var mine: Row
 var theirs: Row
-fn loan(to: *Row, kind: u8, v: u16, part: u8, change: bool, at: u16) {
+fn loan(to: *Row, kind: u8, v: u16, part: u8, change: bool, at: u16, way: Option<*Way>) {
     for l in &to.all[..to.n] {
-        if l.v == v && l.kind == kind && l.part == part {
+        if l.v == v && l.kind == kind && l.part == part && l.way == way {
             l.change = l.change || change
             return
         }
     }
     if to.n == LOANS { say.bad("a value leads to too many places") }
-    to.all[to.n] = Loan(kind, part, change, v, at)
+    to.all[to.n] = Loan(kind, part, change, v, at, way)
     to.n += 1
 }
-struct Step { at: u16, how: u8 }
+struct Step { at: u16, how: u8, way: Option<*Way> }
 const STEPS: u8 = 120
 var steps: [STEPS]Step
 // Of the value that is made at event i, or is in v when that is not where it is made.
@@ -243,29 +280,36 @@ fn sum(i: u16, to: *Row) {
     to.n = 0
     var n: u8 = 1
     var k: u8 = 0
-    steps[0] = Step(i, event.AS_IT_WAS)
+    steps[0] = Step(i, event.AS_IT_WAS, None)
+    let first = all + i
+    if first.op == event.AT && first.kind == event.VIA && first.part != 0 { steps[0].way = inside_of(first.v, u16(first.part), None) }
     while k != n {
         let e = all + steps[k].at
         var how = steps[k].how
+        var way = steps[k].way
         k += 1
         if e.op == event.DEF {
+            if let Some(l) = var_(e.v).leads && l.id != 0 {
+                way = inside_of(l.id, l.at, way)
+                if l.field != 0 { way = inside_of(l.base, u16(l.field), way) }
+            }
             if how == event.AS_IT_WAS { how = e.how }
             let s = srcs(e)
             for x in &s[..e.n] {
                 if x.kind == event.CLOSURE { inside(x.v, to, e.line) } else if x.kind != event.VALUE && x.kind != event.ROOM {
                     var c = x.how
                     if how != event.AS_IT_WAS { c = how }
-                    loan(to, x.kind, x.v, x.part, c == event.WRITES, e.line)
+                    loan(to, x.kind, x.v, x.part, c == event.WRITES, e.line, way)
                 }
             }
         }
         var rest = e.from
         while let Some(p) = rest {
             var j: u8 = 0
-            while j != n && (steps[j].at != p.at || steps[j].how != how) { j += 1 }
+            while j != n && (steps[j].at != p.at || steps[j].how != how || steps[j].way != way) { j += 1 }
             if j == n {
                 if n == STEPS { say.bad("a value comes from too many places") }
-                steps[n] = Step(p.at, how)
+                steps[n] = Step(p.at, how, way)
                 n += 1
             }
             rest = p.next
@@ -275,23 +319,32 @@ fn sum(i: u16, to: *Row) {
 // What a closure has.
 fn inside(id: u16, to: *Row, at: u16) {
     for u in event_uses.of(closure(id).uses) {
-        var kind = event.LOCAL
-        if u.v.flags & event.LENT != 0 && u.v.ty & 96 != 32 { kind = event.BEHIND }
-        loan(to, kind, u.v as u16, 0, u.change, at)
+        one_of(u, to, at)
     }
 }
 
+fn one_of(u: *event.Use, to: *Row, at: u16) {
+    if let Some(l) = u.v.leads && l.kind != event.RAW {
+        loan(to, l.kind, l.v, l.part, u.change, at, None)
+        return
+    }
+    var kind = event.LOCAL
+    if u.v.flags & event.LENT != 0 && u.v.ty & 96 != 32 { kind = event.BEHIND }
+    loan(to, kind, u.v as u16, 0, u.change, at, None)
+}
+
 // ---- what comes across ----
-// Whether v is one of those that the event does it with, or that they were made from.
-fn family(e: *event.Ev, v: *event.Var) -> bool {
+// Whether v is one of those that the event does it with, or `by` when it is that alone, or that
+// they were made from.
+fn family(e: *event.Ev, v: *event.Var, by: Option<*event.Var>) -> bool {
     for x in event_vars.of(f.vars) {
         x.how &= ~event.MARK
     }
     for u in event_uses.of(f.uses) {
         u.v.how &= ~event.MARK
     }
-    if e.op == event.AT || e.op == event.DEF { var_(e.v).how |= event.MARK }
-    if e.op == event.DEF { mark(e) }
+    if let Some(x) = by { x.how |= event.MARK } else if e.op == event.AT || e.op == event.DEF { var_(e.v).how |= event.MARK }
+    if by == None && e.op == event.DEF { mark(e) }
     loop {
         if v.how & event.MARK != 0 { return true }
         var more = false
@@ -325,16 +378,17 @@ var mask: u8                    // of `mine`
 fn meets(i: u16, e: *event.Ev) {
     let v = here
     let op = e.op
+    if op == event.DEF && e.mask & mask != 0 { itself(e) }
     if op < event.DEF || op > event.DEAD || !after(i, v) { return }
     match op {
         event.AT => if e.kind != event.VIA {
             if e.mask & mask == 0 { return }
-            against(e, e.kind, e.v, e.part, e.how != 0)
+            against(e, e.kind, e.v, e.part, e.how != 0, None, None)
         } else { row(i, e) }
         event.DEF => row(i, e)
         event.CALL => for k in 0..mine.n {
             let l = &mine.all[k]
-            if l.kind == event.GLOBAL || l.kind == event.STATIC { look(l, e) }
+            if l.kind == event.GLOBAL || l.kind == event.STATIC { look(l, e.v, e.line, here.name) }
         }
         _ => for k in 0..mine.n {
             let l = &mine.all[k]
@@ -349,16 +403,35 @@ fn row(i: u16, e: *event.Ev) {
     if e.mask & mask == 0 || e.v == here as u16 { return }
     sum(i, &theirs)
     for l in &theirs.all[..theirs.n] {
-        against(e, l.kind, l.v, l.part, l.change && (e.op == event.DEF || e.how != 0) || e.op == event.AT && e.how != 0)
+        against(e, l.kind, l.v, l.part, l.change && (e.op == event.DEF || e.how != 0) || e.op == event.AT && e.how != 0, l.way, None)
     }
 }
-fn against(e: *event.Ev, kind_: u8, v: u16, part: u8, change: bool) {
+// What a closure changes may not be what something else in it looks at.
+fn itself(e: *event.Ev) {
+    let s = srcs(e)
+    for i in 0..e.n {
+        if s[i].kind != event.CLOSURE || !in_closure(s[i].v, here) { continue }
+        for u in event_uses.of(closure(s[i].v).uses) {
+            if !u.change || u.v == here { continue }
+            theirs.n = 0
+            if u.v.leads == None { one_of(u, &theirs, 0) } else {
+                var rest = e.from
+                while let Some(p) = rest {
+                    if (all + p.at).v == u.v as u16 { sum(p.at, &theirs) }
+                    rest = p.next
+                }
+            }
+            for l in &theirs.all[..theirs.n] { against(e, l.kind, l.v, l.part, true, l.way, Some(u.v)) }
+        }
+    }
+}
+fn against(e: *event.Ev, kind_: u8, v: u16, part: u8, change: bool, way: Option<*Way>, by: Option<*event.Var>) {
     if kind_ == event.BEHIND && v == here as u16 { return }
     for l in &mine.all[..mine.n] {
-        if l.v == v && l.kind == kind_ && (change || l.change) && part != event.WITHIN && l.part != event.WITHIN && (part == 0 || l.part == 0 || part == l.part) {
+        if l.v == v && l.kind == kind_ && (change || l.change) && part != event.WITHIN && l.part != event.WITHIN && (part == 0 || l.part == 0 || part == l.part) && !apart(way, l.way) {
             if kind != NONE && e.line >= line { return }
             // Who was made from another one does it in the name of that.
-            if (e.op == event.DEF || e.kind == event.VIA) && family(e, here) { return }
+            if (e.op == event.DEF || e.kind == event.VIA) && family(e, here, by) { return }
             var what = SEEN
             if change { what = CHANGED }
             if found(what, e.line) {
@@ -371,14 +444,14 @@ fn against(e: *event.Ev, kind_: u8, v: u16, part: u8, change: bool) {
     }
 }
 pub var looks: Option<*facts.Look>  // of this function; they stay when it is all right
-fn look(l: *Loan, e: *event.Ev) {
+fn look(l: *Loan, what: u16, at: u16, name_: u16) {
     var rest = looks
     while let Some(x) = rest {
-        if x.line == e.line && x.of == l.v && x.what == e.v && x.name == here.name { return }
+        if x.line == at && x.of == l.v && x.what == what && x.name == name_ { return }
         rest = x.next
     }
     let x = mem.take(sizeof(facts.Look)) as *facts.Look
-    x.* = facts.Look(looks, l.kind == event.STATIC, l.v, e.v, here.name, e.line, "")
+    x.* = facts.Look(looks, l.kind == event.STATIC, l.v, what, name_, at, "")
     looks = Some(x)
 }
 
@@ -491,6 +564,12 @@ fn masks() {
                 if e.op == event.DEF && l.change { e.kind = 1 }
                 if l.kind == event.GLOBAL && (l.change && e.op == event.DEF || e.op == event.AT && e.how != 0) { facts.changes(l.v) }
             }
+        } else if e.op == event.USE && e.part != 0 && (e.part == 3 || event.lends) {
+            // What is lent of a global may become something else, if the function changes that.
+            sum(i, &mine)
+            for l in &mine.all[..mine.n] {
+                if (l.kind == event.GLOBAL || l.kind == event.STATIC) && (e.part == 3 || l.way != None) { look(l, e.x, e.line, event.NOBODY) }
+            }
         } else if e.op == event.RETURN || e.op == event.KEEP {
             sum(i, &mine)
             for k in 0..mine.n { leaves(e, &mine.all[k]) }
@@ -504,7 +583,7 @@ fn leaves(e: *event.Ev, l: *Loan) {
     let v = var_(l.v)
     var k = NONE
     if l.kind == event.LOCAL {
-        if v.of != f { return }
+        if v.of != f && (e.op == event.RETURN || e.part != 0) { return }
         k = GONE
         if e.op == event.KEEP { k = KEPT }
     } else if e.op == event.RETURN {
@@ -538,6 +617,7 @@ pub fn function(x: *event.Fun) {
     all = f.events
     header()
     bits = mem.take(f.count + 1)
+    known = None
     spans()
     each(false)
     masks()

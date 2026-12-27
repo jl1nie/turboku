@@ -20,7 +20,8 @@ pub const I16: u8 = 5
 pub const U32: u8 = 6
 pub const I32: u8 = 7
 pub const PTR: u8 = 8           // a: to what, n: 1 when that is lent to be changed; 2 for the
-                                // first half of a slice, 3 of one to write through
+                                // first half of a slice, 3 of one to write through; 4 when lent to
+                                // be read
 pub const ARR: u8 = 9           // a: of what, n: how many
 pub const SLICE: u8 = 10        // a: of what, n: 1 when it may be written through
 pub const TUPLE: u8 = 11        // n: how many; a: the first, b: the last or a TUPLE of the rest
@@ -222,6 +223,8 @@ pub fn res(t: u8) -> u8 {
     while kind[r] == LINK { r = ta[r] }
     return r
 }
+// What a pointer or slice leads to.
+pub fn to(t: u8) -> u8 { return ta[res(t)] }
 pub fn k(t: u8) -> u8 { return kind[res(t)] }
 pub fn is_int(t: u8) -> bool {
     let x = k(t)
@@ -393,10 +396,12 @@ pub fn has_owner(x: u8) -> bool { return owners && has(x, OWNER) }
 const OWNER: u8 = 0
 pub const VIEW: u8 = 1          // a slice, or a function that is lent
 pub const ARRAY: u8 = 2
+pub const TURNS: u8 = 3         // an enum with values: they may become something else
 pub fn has(x: u8, what: u8) -> bool {
     let t = res(x)
     let q = kind[t]
     if q == TUPLE { return has(ta[t], what) || has(tb[t], what) }
+    if what == TURNS && (q == SLICE || q == LIST) { return has(ta[t], what) }
     if q == ARR || q == LIST { return what == ARRAY || (what == VIEW || q == ARR) && has(ta[t], what) }
     if q != STRUCT && q != ENUM { return what == VIEW && (q == SLICE || q == CLO) }
     let s = sym(t)
@@ -410,7 +415,7 @@ pub fn has(x: u8, what: u8) -> bool {
     if q == STRUCT { some = any_in(s.list, t, what) } else {
         var rest = s.list
         while let Some(v) = rest && !some {
-            some = any_in(values(v), t, what)
+            some = what == TURNS && values(v) != None || any_in(values(v), t, what)
             rest = behind(v)
         }
     }

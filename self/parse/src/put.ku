@@ -72,6 +72,8 @@ fn check(e: *fr.Node) {
 const SLICE: u8 = 9
 const SMALL: u8 = 10            // an enum of three bytes
 const MEMORY: u8 = 11           // its size follows
+// Whether what is lent has values that may become of another kind.
+fn turns(t: u8) -> u8 { return u8(sy.has(t, sy.TURNS)) << 4 }
 fn type(ty: u8) {
     let t = sy.res(ty)
     let k = sy.sure(t)
@@ -85,7 +87,11 @@ fn type(ty: u8) {
     }
     if sy.is_ptr(t) {
         var p = sy.PTR
-        if k == p { p |= u8(sy.n(t)) << 5 } // see sy.PTR
+        if k == p {
+            // See sy.PTR.
+            p |= u8(sy.n(t) & 3) << 5
+            if sy.n(t) & 5 != 0 { p |= turns(sy.ta[t]) }
+        }
         b(p)
         return
     }
@@ -95,13 +101,14 @@ fn type(ty: u8) {
         1 => b(sy.U8 | o)
         2 => b(sy.U16 | o)
         3 => b(SMALL | o)
-        4 => if k == sy.CLO { b(SLICE | 32) } else { b(SLICE | u8(sy.n(t)) << 6) }
+        4 => if k == sy.CLO { b(SLICE | 32) } else { b(SLICE | u8(sy.n(t)) << 6 | turns(t)) }
         _ => {
-            b(MEMORY | o | u8(sy.has(t, sy.VIEW)) << 6)
+            if sy.has(t, sy.VIEW) { o |= 64 | turns(t) }
+            b(MEMORY | o)
             w(sy.size(t))
         }
     }
-    if o != 0 { owner(t) }
+    if o & 128 != 0 { owner(t) }
 }
 // Into which parameters the result of a function leads, if there is a slice in it.
 fn leads(s: *sy.Sym) {
@@ -183,7 +190,7 @@ fn owner(t: u8) {
 }
 fn is_owned(v: *fr.Var) -> bool { return (v.flags & fr.VLENT == 0 || v.lo == 1) && sy.has_owner(type_of(v)) }
 fn type_of(v: *fr.Var) -> u8 {
-    if v.flags & fr.VLENT != 0 { return sy.ta[sy.res(v.ty)] }
+    if v.flags & fr.VLENT != 0 { return sy.to(v.ty) }
     return v.ty
 }
 // Gives a number to each that is looked after.
@@ -278,7 +285,7 @@ fn first(e: *fr.Node, o: u8) {
         }
         fr.LOCAL => root = (e.a as *fr.Var).ty
         fr.CALL => if closed((e as *fr.Call).what) { op = fr.CALLO }
-        fr.DEREF | fr.CAST => if sy.k(e.a.ty) == sy.PTR { root = sy.ta[sy.res(e.a.ty)] }
+        fr.DEREF | fr.CAST => if sy.k(e.a.ty) == sy.PTR { root = sy.to(e.a.ty) }
         _ => {}
     }
     let f = field(e, sy.res(root))
@@ -699,7 +706,7 @@ fn value(v: *fr.Node, ty: u8) {
     var t = ty
     var k = sy.kind[t]
     if e.op == fr.MAKE && (k == sy.STRUCT || k == sy.TUPLE) {
-        if !sy.unify(e.ty, t) { sy.differ(t, e.ty) }
+        fr.same(e, t)
         for a in fr_items.of((e as *fr.Call).args) {
             value(a.a, sy.res(a.a.ty))
         }
@@ -712,7 +719,7 @@ fn value(v: *fr.Node, ty: u8) {
     }
     if e.op == fr.MAKE && sy.niche(t) != 0 {
         // A pointer, or none.
-        if !sy.unify(e.ty, t) { sy.differ(t, e.ty) }
+        fr.same(e, t)
         let Some(a) = (e as *fr.Call).args else {
             d(0)
             d(0)
@@ -723,7 +730,7 @@ fn value(v: *fr.Node, ty: u8) {
         k = sy.kind[t]
     }
     if e.op == fr.ADDR && sy.k(e.ty) == sy.FUN {
-        if !sy.unify(e.ty, t) { sy.differ(t, e.ty) }
+        fr.same(e, t)
         b(254)
         n(id(e.a.a as *sy.Sym))
         run = 0xffff

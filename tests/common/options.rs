@@ -356,7 +356,7 @@ pub fn flights(seed: u64) -> String {
             self.maybe.retain(|v| d.contains(v))
         }
         fn stmt(&mut self, deep: usize) {
-            let most = if deep > 3 { 12 } else { 20 };
+            let most = if deep > 3 { 12 } else { 21 };
             match self.r.n(most) {
                 0 | 1 => {
                     let (e, v) = (self.owned(2), self.name());
@@ -456,6 +456,24 @@ pub fn flights(seed: u64) -> String {
                     if v != "_" {
                         self.one.push(v)
                     }
+                }
+                20 if !self.maybe.is_empty() => {
+                    // Where it is: read, or another one put there. Nobody else touches it meanwhile.
+                    let k = self.r.n(self.maybe.len() as u64) as usize;
+                    let (o, v) = (self.maybe.remove(k), self.name());
+                    if self.r.yes(40) {
+                        self.line(deep, &format!("if let Some(&{v}) = {o} {{"));
+                        self.ways(deep, &format!("s += {v}.n\n}} else {{"))
+                    } else {
+                        self.line(deep, &format!("match {o} {{\nSome(&mut {v}) => {{"));
+                        let e = self.owned(1);
+                        self.line(deep + 1, &format!("s += {v}.n"));
+                        self.line(deep + 1, &format!("{v} = {e}"));
+                        self.ways(deep + 1, &format!("s += {v}.n\n}}\nNone => {{"));
+                        self.line(deep + 1, "}")
+                    }
+                    self.line(deep, "}");
+                    self.maybe.push(o)
                 }
                 17 if self.loops > 0 => {
                     let n = self.r.n(8);

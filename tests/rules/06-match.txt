@@ -79,7 +79,7 @@ fn main() {
     let p: Pair<u16, u8> = Pair(300, 5)
     print("{p.a} {p.b}")
 }
-# rust: 6.8 &mut で書き換えると、元の enum が変わる
+# 6.8 &mut で書き換えると、元の enum が変わる
 = 6 6 9
 enum S { Dot, N(u8), R(u8, u16) }
 var g: S
@@ -104,7 +104,7 @@ fn main() {
     let R(_, &b) = s else { return }
     print("{b}")
 }
-# rust: 6.8 & は写さずに読む
+# 6.8 & は写さずに読む
 = 7 40 3
 enum B { Empty, Full([40]u8, u8) }
 fn sum(a: &[40]u8) -> u8 {
@@ -123,7 +123,7 @@ fn main() {
     if let Full(&mut a, _) = b { a[5] = 3 }
     if let Full(&a, _) = b { print("{a[5]}") }
 }
-# rust: 6.8 while let と let else でも使える
+# 6.8 while let と let else でも使える
 = 012 3
 fn main() {
     var o: Option<u8> = Some(0)
@@ -135,7 +135,7 @@ fn main() {
     let Some(&n) = o else { return }
     print(" {n}")
 }
-# rust: 6.8 && でつないでも使える
+# 6.8 && でつないでも使える
 = 5 6
 fn main() {
     var o: Option<u16> = Some(5)
@@ -145,7 +145,7 @@ fn main() {
     }
     if let Some(&n) = o && n == 6 { print("{n}") }
 }
-# rust: 6.8 小さい enum でも元が変わる
+# 6.8 小さい enum でも元が変わる
 = 3 true
 enum E { A(u8), B(bool) }
 fn main() {
@@ -162,7 +162,7 @@ fn main() {
     }
     if let B(b) = e { print("{b}") }
 }
-# rust: 6.8 配列の要素やポインタの Option でも
+# 6.8 配列の要素やポインタの Option でも
 = 9 2
 struct Node { v: u8, is: Option<u16> }
 fn at(i: u8) -> u8 {
@@ -179,7 +179,7 @@ fn main() {
     if let Some(n) = p[2].is { print("{n} ") }
     print("{p[2].v}")
 }
-# rust: 6.8 関数に貸せる
+# 6.8 関数に貸せる
 = 11
 fn more(n: &mut u8) { n += 1 }
 fn twice(n: &mut u8) {
@@ -191,7 +191,7 @@ fn main() {
     if let Some(&mut n) = o { twice(&n) }
     if let Some(n) = o { print("{n}") }
 }
-# rust: 6.8 中の enum をさらに調べる
+# 6.8 中の enum をさらに調べる
 = 8 4
 enum In { P(u8, u8), Q }
 enum Out { X(In, u8), Y }
@@ -215,7 +215,7 @@ fn main() {
         if let P(a, _) = i { print("{a} {k}") }
     }
 }
-# rust: 6.8 変わらない変数の中は書き換えられない
+# 6.8 変わらない変数の中は書き換えられない
 ! 2 constant
 let o: Option<u8> = Some(1)
 if let Some(&mut n) = o { n = 2 }
@@ -230,11 +230,11 @@ fn f(o: &Option<u8>) {
 }
 fn main() { let o: Option<u8> = Some(1)
     f(&o) }
-# rust: 6.8 場所のない値からは借りられない
+# 6.8 場所のない値からは借りられない
 ! 2 lent
 fn f() -> Option<u8> { return Some(1) }
 fn main() { if let Some(&n) = f() { print("{n}") } }
-# rust: 6.8 名前だけに & をつける
+# 6.8 名前だけに & をつける
 ! 2 syntax
 var o: Option<u8> = Some(1)
 if let Some(&_) = o { print("x") }
@@ -244,7 +244,7 @@ if let Some(&1) = o { print("x") }
 ! 2 syntax
 var o: u8 = 1
 let p = &mut o
-# rust: 6.8 使い終わるまで元は変えられない
+# 6.8 使い終わるまで元は変えられない
 ! 4 borrow
 var o: Option<u8> = Some(1)
 match o {
@@ -294,7 +294,7 @@ fn main() {
         }
     }
 }
-# rust: 6.8 返すことはできない
+# 6.8 返すことはできない
 ! 4 escape
 enum B { E, F([4]u8) }
 fn f() -> []u8 {
@@ -315,7 +315,7 @@ fn main() {
     let b = F(a)
     print("{f(&b)}")
 }
-# rust: 6.8 貸された所に、先に消えるものは入れられない
+# 6.8 貸された所に、先に消えるものは入れられない
 ! 4 escape
 var kept: Option<[]u8>
 fn main() { f() }
@@ -336,7 +336,7 @@ fn main() {
     var o: Option<[]u8> = None
     f(&o)
 }
-# rust: 6.8 for や関数の値、タプル、ポインタの中でも
+# 6.8 for や関数の値、タプル、ポインタの中でも
 = xyz 3 7
 enum E { N(u16), S([]u8) }
 fn main() {
@@ -419,7 +419,7 @@ fn main() { var a: [9]u8
  for i in 0..9 { a[i] = i }
  let b = F(a)
  print("{f(b)} {f(b)}") }
-# rust: 6.8 同じパターンの別の名前、別の欄は、別の場所
+# 6.8 同じパターンの別の名前、別の欄は、別の場所
 = 3
 enum I { P([4]u8, u8), Q }
 enum O { X(I, I), Y }
@@ -511,7 +511,7 @@ fn main() {
         _ => {}
     }
 }
-# rust: 6.8 クロージャーの中から使う
+# 6.8 クロージャーの中から使う
 = 8 6 8 8
 enum B { E, F([4]u8, u8) }
 fn each(f: &fn(u8)) { f(1)
@@ -544,7 +544,7 @@ fn main() {
         print("{n}")
     }
 }
-# rust: 6.8 貸された所に、先に消えるものは入れられない
+# 6.8 貸された所に、先に消えるものは入れられない
 ! 6 escape
 enum E { N(u16), S([]u8) }
 var l: [..8]E
@@ -580,7 +580,7 @@ var g: Option<*u8>
 fn main() { f() }
 fn f() { var o: Option<u8> = Some(3)
  if let Some(&n) = o { g = Some(&n) } }
-# rust: 6.8 関数が変えるときも同じ
+# 6.8 関数が変えるときも同じ
 ! 3 borrow
 fn clr(o: &mut Option<u16>) { o = None }
 fn main() { var a: Option<u16> = Some(1)

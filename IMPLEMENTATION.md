@@ -373,25 +373,29 @@ Sizes when compiled by itself (bytes), and cycles to compile (all stages togethe
 
 | Stage | `-O0` | `-O1` | `-O2` | To compile with `-O0` | With `-O1` | With `-O2` |
 |---|---|---|---|---|---|---|
-| `ku-lex` | 17,236 | 16,586 | 15,809 | 113 | 176 | 379 |
-| `ku-parse` | 43,396 | 41,451 | 39,738 | 422 | 675 | 1,326 |
-| `ku-borrow` | 18,608 | 17,148 | 15,979 | 171 | 290 | 773 |
-| `ku-lower` | 36,059 | 33,842 | 32,643 | 344 | 572 | 1,115 |
-| `ku-opt` | 32,127 | 29,836 | 28,583 | 327 | 573 | 1,145 |
-| `ku-gen` | 18,987 | 18,022 | 16,849 | 190 | 309 | 584 |
-| `ku-gen2` | 37,083 | 35,375 | 33,346 | 372 | 592 | 1,201 |
-| `ku-link` | 5,570 | 5,345 | 4,606 | 54 | 82 | 187 |
-| `ku-cache` | 7,677 | 7,343 | 6,667 | 82 | 127 | 283 |
+| `ku-lex` | 17,251 | 16,614 | 15,851 | 112 | 174 | 373 |
+| `ku-parse` | 43,499 | 41,559 | 39,836 | 425 | 679 | 1,327 |
+| `ku-borrow` | 20,079 | 18,532 | 17,377 | 187 | 313 | 753 |
+| `ku-lower` | 35,916 | 33,711 | 32,516 | 344 | 570 | 1,113 |
+| `ku-opt` | 31,984 | 29,698 | 28,460 | 327 | 571 | 1,138 |
+| `ku-gen` | 18,889 | 17,930 | 16,764 | 189 | 308 | 579 |
+| `ku-gen2` | 36,985 | 35,283 | 33,261 | 372 | 591 | 1,196 |
+| `ku-link` | 5,472 | 5,266 | 4,529 | 53 | 81 | 183 |
+| `ku-cache` | 7,534 | 7,210 | 6,553 | 81 | 125 | 275 |
 
 - At every level, compiling again gives the same result to the byte.
 - These are for a first compilation, without an earlier result. `-O2` includes what is kept for the next time.
 - The cycles were measured in the environment that imitates the calls of FUZIX, running the stages as compiled by the Rust version with `--size --no-inline`. Time for reading and writing the disk is not included. Most of the time of `-O2` is spent in `ku-gen2`.
-- Memory is shortest when `ku-parse` compiles `ku-gen2`, itself or `ku-lower`. A `ku-parse` made with `-O2` has about 4.2KB left, with `-O1` about 2.5KB, with `-O0` about 0.5KB (the one distributed is about as small as `-O2`). Declarations have only the fields their kind needs (constant 7, variable 9, function 11, type 13 bytes), and identical parameter lists are stored once. Fields of a struct and variants of an enum lie side by side (4 bytes each, 2 for a value a variant holds), and where the next one is is remembered as a distance. Strings are read into the start of the free memory and then copied into the tree. There can be up to 160 types while compiling one function. The marks for following owned values (line numbers and the like) are attached only to functions that touch such values. For `ku-gen2` it is short when compiling `ku-parse`: about 4.2KB left when made with `-O2`, 2.2KB with `-O1`, 0.6KB with `-O0`. An instruction takes 11 bytes, and a large function has more than 700. `ku-lower` has 5.9KB or more left at every level.
+- Memory is shortest when `ku-parse` compiles `ku-gen2`, itself or `ku-lower`. A `ku-parse` made with `-O2` has about 4.0KB left, with `-O1` about 2.3KB, with `-O0` about 0.35KB (the one distributed is about as small as `-O2`). Declarations have only the fields their kind needs (constant 7, variable 9, function 11, type 13 bytes), and identical parameter lists are stored once. Fields of a struct and variants of an enum lie side by side (4 bytes each, 2 for a value a variant holds), and where the next one is is remembered as a distance. Strings are read into the start of the free memory and then copied into the tree. There can be up to 160 types while compiling one function. The marks for following owned values (line numbers and the like) are attached only to functions that touch such values. For `ku-gen2` it is short when compiling `ku-parse`: about 4.2KB left when made with `-O2`, 2.2KB with `-O1`, 0.6KB with `-O0`. An instruction takes 11 bytes, and a large function has more than 700. `ku-lower` has 5.9KB or more left at every level.
 - FUZIX guarantees 1KB of stack. Expressions nest deeply in `ku-gen2`, so its variables were reduced to give it about 1.4KB. Compiled by itself with `-O2`, it uses about 1.0KB of that (the length of the paths in the arguments uses the same space). An expression too deep even for that stops with "something is nested too deep".
 
 ## 26. How views are checked
 
 `src/borrow.rs` in the Rust version and `ku-borrow` in the ku version line up the events of each function (make, use, change, call, end of scope) and follow them along the branches. One mistake is given per function, the one on the topmost line. Only changes to global variables made further down in calls are given together at the end.
+
+A name that a pattern has with `&` is a pointer to the value inside the enum, set where the arm begins; the enum itself is not copied. For the check it is a view of what was matched. So that two names of one pattern, or a name and another field of the same struct, do not get in each other's way, each view also has the way that leads to it: which pattern and which value in it, or which variable and which field. Where two ways part at the same pattern or the same variable, they are two places. Up to four steps are kept; beyond that they count as the same place, which may refuse something that is right but never lets a mistake pass.
+
+It pays where the values are large: looking at one byte of an array of 40 bytes in an enum takes about a ninth of the time (14,963 cycles against 134,540 for 200 times). Adding 1 to a `u16` takes as long as putting in a new value.
 
 ## 27. When range checks disappear
 

@@ -483,8 +483,7 @@ fn nothing_beyond_an_end() {
     the_rules(fenced())
 }
 fn the_rules(c: &Stages) {
-    // What only our own compiler has so far.
-    let all: Vec<_> = rules::all().into_iter().filter(|r| !r.rule.starts_with("rust: ")).collect();
+    let all = rules::all();
     let one = |r: &rules::Case, level: u8| {
         let mut d = compiler().1.clone();
         for (n, t) in &r.files {

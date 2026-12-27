@@ -41,7 +41,8 @@ type Spot = (Root, Option<usize>);
 enum Src {
     Loan(Loan),
     Var(V),
-    /// Inside of what the variable leads to: the pattern or the type of a struct, and the number in it.
+    /// Inside of what the first variable leads to: the pattern or the variable that leads to a
+    /// struct (`field_of`), and the number in it.
     Part(V, usize, usize),
 }
 impl Src {
@@ -49,9 +50,10 @@ impl Src {
         if let Src::Var(v) | Src::Part(v, ..) = self { Some(*v) } else { None }
     }
 }
-/// Parts of what variables lead to: inside of which other part, the pattern or the type of a
-/// struct, and the number of the value or field in it. Two of one pattern, or of one type, are
-/// two places: something cannot be inside of another thing of its own type. Number 0 is no part.
+/// Parts of what variables lead to: inside of which other part, the pattern or the variable
+/// that leads to a struct, and the number of the value or field in it. Two of one pattern, or by
+/// one variable, are two places, also when it leads elsewhere by now: both times it was the same
+/// type, and nothing can be inside of another thing of its own type. Number 0 is no part.
 struct Picks(Vec<(usize, usize, usize)>);
 impl Picks {
     /// From the outside in.
@@ -67,7 +69,7 @@ impl Picks {
     }
     fn inside(&mut self, up: usize, id: usize, at: usize) -> usize {
         // In a loop it could go on without an end.
-        if self.way(up).len() > 7 {
+        if self.way(up).len() > 3 {
             return up;
         }
         let new = (up, id, at);
@@ -87,8 +89,8 @@ enum K {
     /// The sources, whether what was there is gone, and whether it may change what it leads to.
     Def(V, Vec<Src>, bool, Option<bool>),
     At(Root, Option<usize>, bool),
-    /// The same for a field of what a variable leads to: the type and the number of the field.
-    In(V, usize, usize, bool),
+    /// The same for a field of what a variable leads to.
+    In(V, usize, bool),
     /// The number of the function, if it is known, and what it gets: whether in what that leads
     /// to a value may become one of another kind.
     Call(Option<usize>, Vec<(V, bool)>),
@@ -166,6 +168,10 @@ fn turns(cx: &Cx, t: &Ty) -> bool {
         _ => false,
     }
 }
+/// Stands for the struct that `v` leads to: patterns have small numbers.
+fn field_of(v: V) -> usize {
+    usize::MAX - v
+}
 struct Make<'a, 'b> {
     f: &'a FnCx<'b>,
     evs: Vec<Ev>,
@@ -179,8 +185,6 @@ struct Make<'a, 'b> {
     me: usize,
     id: usize,
     part: bool,
-    /// Types of structs that have a number: the last one is `usize::MAX`.
-    types: Vec<Ty>,
     /// Where names of patterns and variables of `for p in &...` lead.
     leads: HashMap<V, Spot>,
 }
@@ -246,7 +250,7 @@ impl Make<'_, '_> {
             TEK::Local(_) | TEK::Global(_) | TEK::Field(..) | TEK::Index(..) | TEK::Deref(_) => {
                 let (root, mut src) = self.place(e);
                 if let Some((r, part)) = root {
-                    self.done_in(e, r, part, own, line);
+                    self.done_in(r, part, own, line);
                     // Another way to change the same.
                     if how == Some(true) {
                         src.push(Src::Loan(Loan { of: Self::behind(r), part, change: true, line, pick: 0 }))
@@ -463,27 +467,9 @@ impl Make<'_, '_> {
             _ => (None, self.val(e)),
         }
     }
-    /// The number of the type of the struct that a place is the field of, counted from the outside.
-    fn field(&mut self, e: &TE) -> Option<usize> {
-        match &e.k {
-            TEK::Field(b, _) if matches!(b.k, TEK::Deref(_)) => {
-                let t = self.f.res(&b.ty);
-                let n = self.types.iter().position(|x| *x == t).unwrap_or_else(|| {
-                    self.types.push(t);
-                    self.types.len() - 1
-                });
-                Some(usize::MAX - n)
-            }
-            TEK::Field(b, _) | TEK::Index(b, _, true) => self.field(b),
-            _ => None,
-        }
-    }
     /// Something is done in this place.
-    fn done_in(&mut self, e: &TE, r: Root, part: Option<usize>, change: bool, line: u32) {
-        let k = match (r, part, self.field(e)) {
-            (Root::Via(v), Some(n), Some(t)) => K::In(v, t, n, change),
-            _ => K::At(r, part, change),
-        };
+    fn done_in(&mut self, r: Root, part: Option<usize>, change: bool, line: u32) {
+        let k = if let (Root::Via(v), Some(n)) = (r, part) { K::In(v, n, change) } else { K::At(r, part, change) };
         self.ev(k, line);
     }
     /// `v` leads to this place, or to where the variable leads that the place is behind.
@@ -541,7 +527,7 @@ impl Make<'_, '_> {
                 self.val(e);
                 let (r, _) = self.place(l);
                 if let Some((r, part)) = r {
-                    self.done_in(l, r, part, true, l.line);
+                    self.done_in(r, part, true, l.line);
                 }
             }
             TS::Expr(e) => {
@@ -638,11 +624,10 @@ impl Make<'_, '_> {
                 let (root, src) = if e.place() { self.place(e) } else { (None, self.val(e)) };
                 let given = arms.iter().any(|a| a.1.iter().any(|b| self.f.cx.own(&self.f.res(&self.f.vars[b.0].ty))));
                 if let Some((r, part)) = root {
-                    self.done_in(e, r, part, given, line);
+                    self.done_in(r, part, given, line);
                 }
                 let from = self.cur.clone();
                 let mut ends = vec![];
-                let field = self.field(e);
                 let id = self.evs.len();
                 for (_, binds, b) in arms {
                     self.cur = from.clone();
@@ -656,8 +641,8 @@ impl Make<'_, '_> {
                                 src.push(Src::Loan(Loan { of, part, change: false, line, pick: 0 }))
                             }
                             let mut all = self.named(src, Some(false), line);
-                            if let (Some((Root::Via(_), Some(n))), Some(t)) = (root, field) {
-                                all = self.named(vec![Src::Part(all, t, n)], Some(false), line)
+                            if let Some((Root::Via(w), Some(n))) = root {
+                                all = self.named(vec![Src::Part(all, field_of(w), n)], Some(false), line)
                             }
                             // What is done through it counts where it is done.
                             self.ev(K::Def(*v, vec![Src::Part(all, id, *at)], true, Some(false)), line);
@@ -733,7 +718,7 @@ impl Make<'_, '_> {
         // A variable as a whole is not used by getting a value.
         let (root, _) = if let TEK::Local(v) = l.k { (Some((Root::Local(v), None)), vec![]) } else { self.place(l) };
         if let Some((r, part)) = root {
-            self.done_in(l, r, part, true, line);
+            self.done_in(r, part, true, line);
         }
         if self.views(&l.ty) || matches!(l.k, TEK::Local(v) if self.mine(v)) {
             self.store(l, t, root, true, line)
@@ -839,7 +824,7 @@ pub(crate) fn check(f: &mut FnCx, body: &mut Vec<TS>, me: usize) {
     }
     let mut leads = HashMap::new();
     for (n, (mut b, start)) in bodies.into_iter().enumerate() {
-        let mut m = Make { f, evs: vec![], cur: vec![], vars: f.vars.len(), loops: vec![], me, id: if n == 0 { me } else { inner(me, n - 1) }, part: false, types: vec![], leads: std::mem::take(&mut leads) };
+        let mut m = Make { f, evs: vec![], cur: vec![], vars: f.vars.len(), loops: vec![], me, id: if n == 0 { me } else { inner(me, n - 1) }, part: false, leads: std::mem::take(&mut leads) };
         m.ev(K::Join, 0);
         m.block(&mut b);
         look(&m, start, n > 0);
@@ -969,12 +954,12 @@ fn look(m: &Make, start: State, inner: bool) {
             }
         };
         match &e.k {
-            K::In(v, t, n, change) => {
+            K::In(v, n, change) => {
                 for l in s.get(v).cloned().unwrap_or_default() {
                     if let (Root::Global(g), true) = (l.of, change) {
                         flows.sets.entry(m.id).or_default().insert(g);
                     }
-                    let pick = picks.borrow_mut().inside(l.pick, *t, *n);
+                    let pick = picks.borrow_mut().inside(l.pick, field_of(*v), *n);
                     done(l.of, l.part, pick, *change, &[*v], e.line, &mut tell)
                 }
             }

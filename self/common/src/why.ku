@@ -122,9 +122,11 @@ pub const NEEDS_UNSAFE: u8 = 118
 pub const FROM_STANDS: u8 = 119
 pub const THIS_PART_ENDS: u8 = 120
 pub const CALL_OR_LEND: u8 = 121
-pub const EXPECTED: u8 = 122
-pub const FOUND: u8 = 123
-pub let texts: [124]*u8 = [
+pub const ONLY_WHAT_HAS: u8 = 122
+pub const IT_WOULD_BE: u8 = 123
+pub const EXPECTED: u8 = 124
+pub const FOUND: u8 = 125
+pub let texts: [126]*u8 = [
     "the file of tokens is not complete",
     "expected a name",
     "expected end of statement",
@@ -205,7 +207,7 @@ pub let texts: [124]*u8 = [
     "is only lent here; take it by value or use replace",
     "is an own struct: only the file that defines it can look inside",
     "does not change; declare it with let mut",
-    "is only lent for reading; take it as &mut to change it",
+    "is only lent for reading; write &mut there to change it",
     "is not a type",
     "needs a type or a value",
     "is not in that enum",
@@ -247,6 +249,8 @@ pub let texts: [124]*u8 = [
     "'from' stands behind a result that is a slice or has one in it",
     "this part ends behind the last one there is",
     "is only lent here: call it, or lend it on with &",
+    "only what has a place of its own can be lent; put it in a variable first",
+    "it would be moved out of what the other names are lent from; write & for it too",
     "expected ",
     ", found ",
 ]

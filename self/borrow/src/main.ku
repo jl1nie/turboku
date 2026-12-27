@@ -77,6 +77,7 @@ fn keep() {
     all = mem.high
 }
 fn clear() {
+    event.lends = false
     mem.high = all
     mem.low = base
     first = None
@@ -141,7 +142,7 @@ fn main(args: []mut *u8) -> u8 {
 fn say_(l: *facts.Look) {
     lines.file = l.file
     lines.say_(l.line)
-    con.write("a view of a global is used behind this call, which changes that\n")
+    con.write("a view of a global is used in or behind this call, which changes that\n")
     oops.count += 1
 }
 // How the next record begins.

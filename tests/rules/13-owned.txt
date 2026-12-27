@@ -158,7 +158,7 @@ fn f() -> Option<u8> {
     return Some(1)
 }
 fn main() { match f() { None => print("none"), Some(_) => {} } }
-# rust: 13.12 貸した名前では、所有する値は元の場所に残る
+# 13.12 貸した名前では、所有する値は元の場所に残る
 = 3 4 end drop4
 own struct F { n: u8 } drop close
 fn close(f: F) {
@@ -175,7 +175,7 @@ fn main() {
     }
     print("end ")
 }
-# rust: 13.12 グローバルの中の、所有する値
+# 13.12 グローバルの中の、所有する値
 = 1 2 drop2 0
 own struct F { n: u8 } drop close
 fn close(f: F) {
@@ -196,7 +196,7 @@ fn main() {
     g = None
     if let Some(&f) = g { print("{f.n}") } else { print("0") }
 }
-# rust: 13.12 入れ替えると、前の値は捨てられる
+# 13.12 入れ替えると、前の値は捨てられる
 = drop1 end drop2
 own struct F { n: u8 } drop close
 fn close(f: F) {
@@ -208,8 +208,8 @@ fn main() {
     if let Some(&mut f) = o { f = F(2) }
     print("end ")
 }
-# rust: 13.12 貸した名前からは持ち出せない
-! 6 lent
+# 13.12 貸した名前からは持ち出せない
+! 6 moved
 own struct F { n: u8 } drop close
 fn close(f: F) { let F(n) = f }
 fn main() {
@@ -228,7 +228,7 @@ fn main() {
         print("{f.n}")
     }
 }
-# rust: 13.12 ほかの名前で持ち出すこともできない
+# 13.12 ほかの名前で持ち出すこともできない
 ! 7 moved
 own struct F { n: u8 } drop close
 fn close(f: F) { let F(n) = f }

@@ -18,7 +18,19 @@ pub struct Var {
     first: u16                  // the events between which it is of interest
     last: u16
     made: u8                    // how often it gets a value; 2 stands for more
+    leads: Option<*Leads>
 }
+// Where a variable leads that a pattern or `for p in &` has made.
+pub struct Leads {
+    kind: u8                    // of the place, RAW when nobody knows; as in a Src
+    part: u8
+    v: u16
+    id: u16                     // of the pattern, or 0
+    at: u16                     // where the value is in there
+    base: u16                   // the variable that led there
+    field: u8                   // and which field that was, or 0
+}
+pub var lends: bool             // a pattern of the function does it
 pub const NOBODY: u16 = 0xffff
 // Flags.
 pub const ENV: u8 = 1           // where the variables of the function around are
@@ -103,7 +115,7 @@ pub struct Ev {
 // The value that is used there was made here.
 pub struct Edge { next: Option<*Edge>, at: u16 }
 pub const JOIN: u8 = 0
-pub const USE: u8 = 1
+pub const USE: u8 = 1           // part: 1 when the function x gets it, 3 when it has an enum in it
 pub const DEF: u8 = 2
 pub const AT: u8 = 3
 pub const CALL: u8 = 4          // v: the number of the function, or 0xffff

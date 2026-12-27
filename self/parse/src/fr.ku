@@ -264,6 +264,8 @@ fn agree(n: *Node, t: u8) -> bool {
     }
     return sy.unify(n.ty, t)
 }
+// The type is known, and has to be this.
+pub fn same(n: *Node, t: u8) { if !sy.unify(n.ty, t) { sy.differ(t, n.ty) } }
 fn expect(n: *Node, t: u8) { if !agree(n, t) { sy.differ(t, n.ty) } }
 fn integer(n: *Node) {
     if n.ty == LIT { return }
@@ -324,7 +326,7 @@ pub fn first_value(s: *sy.Sym) {
 fn deref(e: *Node) -> *Node {
     let p = leads_to(e)
     if p.op == ADD || p.op == ELEM { p.a = leads_to(p.a) }
-    let t = sy.ta[sy.res(p.ty)]
+    let t = sy.to(p.ty)
     if p.op == ADDR { return part(p.a, 0, t) }
     if p.op == ADD && (p as *Two).b.op == CONST {
         let r = one(DEREF, t, p.a)
@@ -603,7 +605,7 @@ fn wide(n: *Node) -> *Node {
 // ---- operators ----
 // p plus or minus i elements.
 fn move(op: u8, p: *Node, i: *Node) -> *Node {
-    let s = sy.size(sy.ta[sy.res(p.ty)])
+    let s = sy.size(sy.to(p.ty))
     var n = wide(i)
     if n.op == CONST {
         n.val *= s
@@ -692,7 +694,7 @@ fn half(s: *Node) -> *Node {
     let t = sy.res(s.ty)
     return part(s, 0, sy.make(sy.PTR, sy.ta[t], 0, sy.n(t) + 2))
 }
-fn pair(p: *Node, n: *Node) -> *Node { return node(PAIR, sy.make(sy.SLICE, sy.ta[sy.res(p.ty)], 0, 0), p, n) }
+fn pair(p: *Node, n: *Node) -> *Node { return node(PAIR, sy.make(sy.SLICE, sy.to(p.ty), 0, 0), p, n) }
 fn slice(x: *Node, lo: Option<*Node>, hi: Option<*Node>) -> *Node {
     var l = List(None, None)
     var a = x
@@ -856,8 +858,12 @@ fn several(e: *Node, l: &mut Items) -> u8 {
     return e.ty
 }
 // `&` and a function type: what is lent.
+fn by() -> u8 {
+    if !lex.eat('&') { return 0 }
+    return sy.READ + u8(lex.eat(token.MUT))
+}
 fn lent_type(how: *u8) -> u8 {
-    if lex.eat('&') { how.* = sy.READ + u8(lex.eat(token.MUT)) }
+    how.* = by()
     let t = ty()
     if how.* != 0 && sy.k(t) == sy.FUN {
         how.* = 0
@@ -1426,11 +1432,15 @@ fn lent(ty: u8, how: u8) -> *Node {
     lex.want('&')
     let e = unary()
     if !is_place(e) { lex.bad(why.NEEDS_SOMETHING_IN) }
-    if how == sy.WRITE { writable(e) }
-    if !sy.unify(e.ty, ty) { sy.differ(ty, e.ty) }
-    let p = address(e)
-    p.ty = sy.make(sy.PTR, e.ty, 0, u16(how - sy.READ))
-    return p
+    same(e, ty)
+    return where_is(e, e, how, u16(how == sy.READ) * 3 + 1)
+}
+// The address of `p`, a part of `of`, as a pointer of kind n.
+fn where_is(p: *Node, of: *Node, how: u8, n: u16) -> *Node {
+    if how == sy.WRITE { writable(of) }
+    let a = address(p)
+    a.ty = sy.make(sy.PTR, p.ty, 0, n)
+    return a
 }
 fn call(s: *sy.Sym) -> *Node {
     var r = Items(None, None)
@@ -1684,9 +1694,9 @@ pub fn shown(e: *Node) -> *Node {
             x = calls_with(token.FMT, f, cast(x, t), Some(constant(u16(how) << 8 | wide, sy.U16)))
             fill = false
         }
-    } else if k == sy.BOOL { x = calls_with(token.FMT, token.YES, x, None) } else if k == sy.PTR && sy.k(sy.ta[sy.res(x.ty)]) == sy.U8 {
+    } else if k == sy.BOOL { x = calls_with(token.FMT, token.YES, x, None) } else if k == sy.PTR && sy.k(sy.to(x.ty)) == sy.U8 {
         x = calls_with(token.TEXTS, token.FROM, x, None)
-    } else if k != sy.SLICE || sy.k(sy.ta[sy.res(x.ty)]) != sy.U8 { lex.bad(why.CANNOT_BE_WRITTEN) }
+    } else if k != sy.SLICE || sy.k(sy.to(x.ty)) != sy.U8 { lex.bad(why.CANNOT_BE_WRITTEN) }
     if fill { x = calls_with(token.FMT, token.FILL, x, Some(constant(wide, sy.U16))) }
     if into { return x }
     return calls_with(token.CON, token.WRITE, x, None)
@@ -2119,10 +2129,14 @@ fn to_value() {
     }
 }
 // Something with variants, itself for its address.
-fn with_variants(x: *Node) -> *Node {
+fn led(x: *Node) -> *Node {
     var e = x
-    if x.ty != LIT && sy.k(x.ty) == sy.PTR && sy.k(sy.ta[sy.res(x.ty)]) == sy.ENUM { e = deref(x) }
+    if x.ty != LIT && sy.k(x.ty) == sy.PTR && sy.k(sy.to(x.ty)) == sy.ENUM { e = deref(x) }
     firm(e)
+    return e
+}
+fn with_variants(x: *Node) -> *Node {
+    let e = led(x)
     if sy.k(e.ty) != sy.ENUM { lex.bad(why.ONLY_AN_ENUM) }
     return e
 }
@@ -2139,7 +2153,7 @@ fn is_there(at: u16, e: *Node, flags: u8, l: &mut List) -> *Node {
     var binds = List(None, None)
     let here = lex.here()
     lex.go(lex.file, at)
-    let v = found(s, x, flags, &binds, &p)
+    let v = found(s, x, e, flags, &binds, &p)
     lex.return_to(&here)
     there = binds
     gone = List(None, None)
@@ -2147,7 +2161,10 @@ fn is_there(at: u16, e: *Node, flags: u8, l: &mut List) -> *Node {
         // The pointer may be 0 in the variable, as long as nothing asks for it.
         var op = EQ
         if sy.values(v) != None { op = NE }
-        if binds.head != None && let Some(k) = vars { x = local(k) }
+        if binds.head != None && let Some(k) = vars {
+            x = local(k)
+            if k.flags & VLENT != 0 { x = one(DEREF, e.ty, x) }
+        }
         return node(op, sy.BOOL, x, constant(0, x.ty))
     }
     p.owns = sy.owner_in(sy.values(v), x.ty)
@@ -2585,7 +2602,7 @@ fn source(c: *Chain, e: *Node) {
         }
     } else {
         let p = slice_of(e, &c.before)
-        copied(sy.ta[sy.res(p.ty)])
+        copied(sy.to(p.ty))
         s.kind = ITEMS
         s.a = p.a
         s.a.ty = begins(p)
@@ -2697,7 +2714,7 @@ fn two(a: *Node, b: *Node) -> *Node {
 // Asks a struct for its next value; without one the loop ends.
 fn ask(c: *Chain, s: *Cur) -> *Node {
     let Some(f) = of_next(sy.res(s.a.ty)) else { return s.a }
-    let q = sy.ta[sy.res(f.ty)]
+    let q = sy.to(f.ty)
     if sy.has_owner(q) { lex.bad(why.ITS_VALUES_HAVE) }
     var i = Items(None, None)
     item(&i, address(s.a))
@@ -3061,7 +3078,7 @@ fn values_of(e: *Node, t: u8) -> u16 {
     return 0
 }
 // A match: what is left of the variants, and of those with owners.
-struct Left { of: Option<*sy.Sym>, many: u16, owns: u8, pointer: bool, full: bool }
+struct Left { of: Option<*sy.Sym>, from: *Node, many: u16, owns: u8, pointer: bool, full: bool }
 // What stands before the => of an arm. True when it takes all that is left.
 fn cases(m: &mut Left, e: *Node, keys: &mut Items, binds: &mut List, p: &mut Parts) -> bool {
     var wild = false
@@ -3075,7 +3092,7 @@ fn cases(m: &mut Left, e: *Node, keys: &mut Items, binds: &mut List, p: &mut Par
             m.many -= 1
             if let Some(s) = m.of {
                 let t = sy.res(e.ty)
-                let v = found(s, e, VMUT, &binds, &p)
+                let v = found(s, e, m.from, VMUT, &binds, &p)
                 if sy.niche(t) == 0 { item(&keys, constant(u16(v.ty), sy.U8)) } else if sy.values(v) == None {
                     // Only 0 has a number.
                     item(&keys, constant(0, sy.U16))
@@ -3095,12 +3112,10 @@ fn cases(m: &mut Left, e: *Node, keys: &mut Items, binds: &mut List, p: &mut Par
 fn match_(l: &mut List) {
     let line = lex.line
     lex.next()
-    var e = expr()
+    var e = led(expr())
     let seen = vars
-    if e.ty != LIT && sy.k(e.ty) == sy.PTR && sy.k(sy.ta[sy.res(e.ty)]) == sy.ENUM { e = deref(e) }
-    firm(e)
     let t = sy.res(e.ty)
-    var m = Left(None, 0, 0, false, false)
+    var m = Left(None, e, 0, 0, false, false)
     let place = is_place(e)
     if sy.kind[t] == sy.ENUM {
         m.of = Some(sy.sym(t))
@@ -3149,20 +3164,37 @@ fn match_(l: &mut List) {
     vars = seen
     add(&l, r as *St)
 }
-// A variant and names for its values, which come from `e`.
-fn found(s: *sy.Sym, e: *Node, flags: u8, binds: &mut List, p: &mut Parts) -> *sy.Field {
+// `x` is to stand for a part of `from`, whose place `p` is.
+fn lend_part(l: &mut List, x: u16, p: *Node, from: *Node, how: u8) {
+    if x == token.NONE { lex.bad(why.EXPECTED_A_NAME) }
+    if !is_place(from) || from.op == LOCAL && (from.a as *Var).name == 0 { lex.bad(why.ONLY_WHAT_HAS) }
+    // VREAD is twice as much as 2, which is what the type has then.
+    let read = u8(how == sy.READ) * 2
+    let a = where_is(p, from, how, u16(read))
+    bind(&l, local(declare(x, a.ty, VLENT | read * 2)), a)
+}
+// A variant and names for its values, which come from `e`: that is `from`, looked for once.
+fn found(s: *sy.Sym, e: *Node, from: *Node, flags: u8, binds: &mut List, p: &mut Parts) -> *sy.Field {
     let t = sy.res(e.ty)
     var n = lex.id()
     while lex.eat('.') { n = lex.id() }
     let v = variant(s, n)
     if lex.eat('(') {
         var rest = sy.values(v)
-        var off: u16 = 1
+        // A pointer has no tag in front of it.
+        var off = u16(sy.niche(t) == 0)
+        var lends = false
         while let Some(f) = rest {
             let q = sy.subst(f.ty, t)
+            let how = by()
             let x = lex.id()
-            if x != token.NONE {
-                if sy.niche(t) != 0 { bind(&binds, local(declare(x, q, flags)), one(CAST, q, e)) } else { bind(&binds, local(declare(x, q, flags)), part(e, off, q)) }
+            var a = part(e, off, q)
+            if how != 0 {
+                lends = true
+                lend_part(&binds, x, a, from, how)
+            } else if x != token.NONE {
+                if off == 0 { a = one(CAST, q, e) }
+                bind(&binds, local(declare(x, q, flags)), a)
                 p.named = p.named || sy.has_owner(q)
             } else { loses(off, q) }
             rest = sy.behind(f)
@@ -3172,6 +3204,7 @@ fn found(s: *sy.Sym, e: *Node, flags: u8, binds: &mut List, p: &mut Parts) -> *s
             }
         }
         lex.want(')')
+        if lends && p.named { lex.bad(why.IT_WOULD_BE) }
     } else if sy.values(v) != None { lex.wrong(n, why.CARRIES_VALUES_NAME) }
     return v
 }
@@ -3306,7 +3339,7 @@ pub fn body(s: *sy.Sym) -> Option<*St> {
         p = sy.param(p)
         parameter(lex.id(), sy.pty, sy.phow)
         lex.next()
-        if lex.eat('&') { lex.eat(token.MUT) }
+        by()
         ty()
         lex.eat(',')
     }
