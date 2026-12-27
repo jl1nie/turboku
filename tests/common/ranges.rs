@@ -301,3 +301,68 @@ pub fn small(body: &str) -> String {
 pub fn checks(code: &[u8]) -> bool {
     code.windows(12).any(|w| w == b"index out of")
 }
+/// Functions that call each other and themselves with numbers and slices made from their own;
+/// `pub` functions may be among them. What a parameter can be follows from all the calls.
+#[allow(dead_code)]
+pub fn calling(seed: u64) -> String {
+    let mut r = Rng(seed * 0x9E37_79B9_7F4A_7C15 | 1);
+    for _ in 0..7 {
+        r.n(2);
+    }
+    let types: Vec<[&str; 2]> = (0..3).map(|_| [r.of(&["u8", "u8", "u16", "i8", "i16"]), r.of(&["u8", "u16", "u16", "i16"])]).collect();
+    fn value(r: &mut Rng, t: &str, own: &[&str; 2]) -> String {
+        let (v, vt) = [("i", own[0]), ("j", own[1])][r.n(2) as usize];
+        let v = if vt == t { v.to_string() } else { format!("{t}({v})") };
+        match r.n(10) {
+            0 | 1 => r.of(&["0", "1", "2", "3", "5", "7", "8"]).into(),
+            2 | 3 => format!("{v} + 1"),
+            4 => format!("{v} - 1"),
+            5 => format!("({v} & 7)"),
+            6 => format!("{v} >> 1"),
+            7 => format!("{v} + {}", r.of(&["2", "3"])),
+            _ => v,
+        }
+    }
+    fn part(r: &mut Rng) -> &'static str {
+        r.of(&["s", "s", "&a", "a[..]", "a[2..6]", "if1", "a[1..]"])
+    }
+    let mut out = String::from("use con\nvar a: [8]u8 = [3, 1, 4, 1, 5, 9, 2, 6]\nvar sum: u16\n");
+    for (n, own) in types.iter().enumerate() {
+        let [ti, tj] = own;
+        writeln!(out, "{}fn f{n}(i: {ti}, j: {tj}, s: []u8, deep: u8) {{\n    if deep == 0 {{ return }}", if r.n(5) == 0 { "pub " } else { "" }).unwrap();
+        let stop = r.of(&["i == 8", "i >= 8", "i > 7", "i == 7", "j == 8", "j >= 5", "s.len == 0", "s.len < 3", "i == 3 || j == 8", "j > i_"]).replace("i_", &if ti == tj { "i".into() } else { format!("{tj}(i)") });
+        writeln!(out, "    if {stop} {{ return }}").unwrap();
+        for _ in 0..2 + r.n(3) {
+            let mut line = match r.n(5) {
+                0 | 1 => {
+                    let p = r.of(&["a", "a", "s"]);
+                    let i = value(&mut r, "u16", own);
+                    let i = if i.parse::<u16>().is_ok_and(|n| n > 7) { "7".into() } else { i };
+                    format!("sum = sum * 3 + u16({p}[{i}])")
+                }
+                _ => {
+                    let g = r.n(3) as usize;
+                    let (x, y) = (value(&mut r, types[g][0], own), value(&mut r, types[g][1], own));
+                    let p = part(&mut r);
+                    if p == "if1" { format!("if s.len != 0 {{ f{g}({x}, {y}, s[1..], deep - 1) }}") } else { format!("f{g}({x}, {y}, {p}, deep - 1)") }
+                }
+            };
+            line = match r.n(6) {
+                0 => format!("if i < 8 {{ {line} }}"),
+                1 => format!("if j < 8 && j >= 0 {{ {line} }}"),
+                2 => format!("if i != 0 {{ {line} }}"),
+                3 => format!("each(&a, |c| {{ if c == 9 {{ {line} }} }})"),
+                _ => line,
+            };
+            writeln!(out, "    {line}").unwrap()
+        }
+        out += "}\n"
+    }
+    out += "fn each(s: []u8, g: &fn(u8)) { for c in s { g(c) } }\n";
+    out += "fn main() {\n";
+    for _ in 0..1 + r.n(3) {
+        let g = r.n(3);
+        writeln!(out, "    f{g}({}, {}, {}, 4)", r.n(8), r.n(8), r.of(&["&a", "a[2..6]", "a[..5]"])).unwrap()
+    }
+    out + "    con.putn(sum)\n}\n"
+}

@@ -409,10 +409,28 @@ let n = min(s.len, 8); for i in 0..n { a[i] = s[i] }
 
 (The `;` stands for the end of a line, to make it easier to read.)
 
-The following is not known, so the check remains: an index that uses a global variable, a variable whose address was passed, or one used by a closure; a promise that a parameter is always within the range; a comparison with the count of a list (including the same index again after the first check); an expression whose addition might overflow its type.
+The following is not known, so the check remains: an index that uses a global variable, a variable whose address was passed, or one used by a closure; a promise that a parameter is always within the range (the Rust version knows some of these, see "Ranges of parameters" below); a comparison with the count of a list (including the same index again after the first check); an expression whose addition might overflow its type.
 
 A check that remains is 7 to 12 bytes: a comparison, a branch and a call. If even one remains, the routine that writes the address and stops is added, about 130 bytes (about 50 of them shared with `panic`).
 
 ### How it is done
 
 Marking and removing are separate stages. `ku-parse` marks every index that is not a number, in files that are not `unsafe`, with kind 62 (less than) or 63 (at most). `bounds.ku` in `ku-lower` decides for each whether it is needed. For a loop, it verifies whether what is known at the start still holds after one turn, throws away what does not, and goes over it again. Up to 16 facts are remembered at a place; any more are taken as not known (which only leaves a check in). In the Rust version it is `src/bounds.rs`.
+
+### Ranges of parameters (only in the Rust version for now)
+
+A function that is not `pub` can be called only from its own file, so all its calls can be seen. The least and the most that any call gives for each number, and for the length of each slice, are collected and taken as known at the start of the function.
+
+```
+fn place(row: u8) {
+    if row == 8 { return }
+    for c in 0..8 { if !up[row + c] { ... place(row + 1) } }      // up is a [15]bool
+}
+fn main() { place(0) }
+```
+
+It begins with `place(0)`, and each time a call passes something new the range is widened, until it no longer grows. If it keeps growing, it goes straight to the next number written in the function (or one beside it), and if that is not enough, to the end of the type. The example settles at 0 to 8, and the check of `up[row + c]` disappears.
+
+- Functions whose address is used as a value, those called by `drop`, `main`, and those that are `pub` are taken to receive anything. The contents of other files are not looked at, so compiling one file at a time gives the same result.
+- Relations between parameters (such as `i` always being less than `s.len`) are not remembered.
+- In eight queens (`demo/race/queens.ku`) all six checks that had remained are gone, and it takes 4.56 million cycles, the same as without range checks. The ku version does not have this yet (5.22 million).

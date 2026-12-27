@@ -5,7 +5,7 @@ use ku::fuzix::World;
 use ku::project;
 #[path = "common/ranges.rs"]
 mod ranges;
-use ranges::{GONE, STOP, checks, program, small};
+use ranges::{GONE, STOP, calling, checks, program, small};
 
 /// What it writes, without the address where it stopped.
 fn run(src: &str, o: &Options) -> Result<String, String> {
@@ -15,6 +15,13 @@ fn run(src: &str, o: &Options) -> Result<String, String> {
 }
 #[test]
 fn checks_go_away_only_where_they_never_fail() {
+    by_chance(program)
+}
+#[test]
+fn what_calls_give_is_known_and_no_more() {
+    by_chance(calling)
+}
+fn by_chance(program: fn(u64) -> String) {
     let count: u64 = std::env::var("KU_RANGES").ok().and_then(|n| n.parse().ok()).unwrap_or(1500);
     let part = |k: u64| {
         let (mut stopped, mut fine) = (0, 0);

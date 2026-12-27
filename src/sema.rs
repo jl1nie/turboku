@@ -462,20 +462,41 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
     let (mut funcs, mut wrong) = (Vec::new(), Vec::new());
     // Of the headings, and of what globals begin with, each one counts.
     let mut viewed = cx.found.take();
-    for top in items {
+    let mut spare: Vec<Cx> = items.iter().map(|_| Cx::default()).collect();
+    let mut read = Vec::new();
+    for (top, own) in items.iter().zip(&mut spare) {
         *file = top.file.clone();
         cx.module = top.module;
         cx.file = top.file.clone();
-        let it = &top.item;
-        if let Item::Func(f) = it {
-            match FnCx::run(cx, f) {
-                Ok(mut g) => {
-                    g.text = f.text.clone();
-                    funcs.push(g)
-                }
+        if let Item::Func(f) = &top.item {
+            // It is put aside until all are read, and leaves what is common to all of them.
+            std::mem::swap(cx, own);
+            let mut c = FnCx::new(own);
+            let body = c.read(f);
+            std::mem::swap(cx, c.cx);
+            match body {
+                Ok(body) => read.push((top, f, c, body)),
                 Err(e) => wrong.push(e.in_file(file)),
             }
             viewed.extend(cx.found.take().into_iter().min_by_key(|e| e.line))
+        }
+    }
+    let reach = match cx.range {
+        crate::codegen::Range::Open if wrong.is_empty() => reach(cx, &mut read, &globals),
+        _ => Default::default(),
+    };
+    for (top, f, mut c, body) in read {
+        cx.module = top.module;
+        cx.file = top.file.clone();
+        std::mem::swap(cx, c.cx);
+        let g = c.finish(f, body, &reach);
+        std::mem::swap(cx, c.cx);
+        match g {
+            Ok(mut g) => {
+                g.text = f.text.clone();
+                funcs.push(g)
+            }
+            Err(e) => wrong.push(e.in_file(&top.file)),
         }
     }
     crate::Error::all(wrong)?;
@@ -505,6 +526,55 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
         })
     }
     Ok(ir::Program { funcs, globals, sigs: std::mem::take(&mut cx.kinds), strs: std::mem::take(&mut cx.strs), notes: std::mem::take(&mut cx.notes) })
+}
+/// What the parameters can be of functions that are called by nobody but the functions of their
+/// own file.
+fn reach(cx: &Cx, read: &mut [(&Top, &ast::Func, FnCx, Vec<TS>)], globals: &[ir::Global]) -> crate::bounds::Reach {
+    fn values(b: &mut [TS], out: &mut std::collections::HashSet<usize>) {
+        fn ex(e: &mut TE, out: &mut std::collections::HashSet<usize>) {
+            if let TEK::Func(f) = e.k {
+                out.insert(f);
+            }
+            if let TEK::Do(b, _) = &mut e.k {
+                values(b, out)
+            }
+            crate::moves::parts_of(e).into_iter().for_each(|e| ex(e, out))
+        }
+        for s in b {
+            let (e, b) = crate::moves::inside_of(s);
+            e.into_iter().for_each(|e| ex(e, out));
+            b.into_iter().for_each(|b| values(b, out))
+        }
+    }
+    // Somebody has the address of these, or calls them without saying so.
+    let mut open: std::collections::HashSet<usize> = cx.structs.iter().filter_map(|s| s.drop).collect();
+    open.extend(globals.iter().filter_map(|g| g.init.as_ref()).flatten().filter_map(|d| match d { Datum::Func(f) => Some(*f), _ => None }));
+    for (_, _, c, body) in read.iter_mut() {
+        c.clos.iter_mut().for_each(|k| values(&mut k.body, &mut open));
+        values(body, &mut open)
+    }
+    let mut all = vec![];
+    let mut closed = std::collections::HashSet::new();
+    for (top, f, c, body) in read.iter_mut() {
+        // Files that begin with `unsafe` have no checks.
+        if top.trusted {
+            continue;
+        }
+        let id = cx.fn_ids[&f.name];
+        if !top.public && f.name != "main" && f.text.is_none() && !open.contains(&id) {
+            closed.insert(id);
+        }
+        all.push((id, f, c, body))
+    }
+    // The closures of a function are looked at apart from what it is made of.
+    let mut clos: Vec<Vec<Clo>> = all.iter_mut().map(|a| std::mem::take(&mut a.2.clos)).collect();
+    let mut parts: Vec<_> = all.iter_mut().zip(&mut clos).map(|((id, _, c, body), k)| (*id, &**c, k.iter_mut().map(|k| &mut k.body).chain([&mut **body]).collect())).collect();
+    let r = crate::bounds::Reach::new(&mut parts, &closed);
+    drop(parts);
+    for (a, k) in all.iter_mut().zip(clos) {
+        a.2.clos = k
+    }
+    r
 }
 impl TE {
     pub(crate) fn place(&self) -> bool {
@@ -1178,16 +1248,21 @@ impl LVar {
         self.mutable = false
     }
 }
-impl FnCx<'_> {
-    fn run(cx: &mut Cx, f: &ast::Func) -> Res<ir::Func> {
-        let sig = cx.sigs[cx.fn_ids[&f.name]].clone();
-        let mut c = FnCx {
+impl<'a> FnCx<'a> {
+    fn new(cx: &'a mut Cx) -> FnCx<'a> {
+        FnCx {
             pre: vec![],
             late: false,
             cx, slots: vec![], vars: vec![], scope: vec![vec![]], lits: vec![], ranges: vec![],
-            loops: 0, chained: false, ret: sig.ret.clone(), ivars: vec![], out: None, boxed: vec![], split: vec![],
+            loops: 0, chained: false, ret: Ty::Void, ivars: vec![], out: None, boxed: vec![], split: vec![],
             clos: vec![], level: 0, pairs: HashMap::new(), caught: vec![], block_var: None, first: 0, envs: vec![], up: vec![], used: vec![],
-        };
+        }
+    }
+    /// Types, and all that can be wrong.
+    fn read(&mut self, f: &ast::Func) -> Res<Vec<TS>> {
+        let c = self;
+        let sig = c.cx.sigs[c.cx.fn_ids[&f.name]].clone();
+        c.ret = sig.ret.clone();
         for ((n, _, lent), t) in f.params.iter().zip(&sig.params) {
             let v = c.declare(n, t.clone(), true, f.line);
             c.vars[v].lent = if matches!(t, Ty::Clo(_)) { Lend::No } else { *lent };
@@ -1206,12 +1281,12 @@ impl FnCx<'_> {
                 return err(v.line, format!("the type of '{}' is not known", v.name));
             }
         }
-        crate::stays::check(&mut c, &mut body)?;
+        crate::stays::check(c, &mut body)?;
         let me = c.cx.fn_ids[&f.name];
-        crate::borrow::check(&mut c, &mut body, me);
+        crate::borrow::check(c, &mut body, me);
         let whole = {
             let me = c.cx.fn_ids[&f.name];
-            crate::moves::check(&mut c, &mut body, me)?
+            crate::moves::check(c, &mut body, me)?
         };
         for v in 0..f.params.len() {
             let t = c.res(&c.vars[v].ty);
@@ -1225,10 +1300,18 @@ impl FnCx<'_> {
                 c.cx.notes.push(crate::Error { line: f.line, msg, file, more: vec![] })
             }
         }
+        Ok(body)
+    }
+    /// What `ir` has of it. `reach`: what is known of all calls.
+    fn finish(&mut self, f: &ast::Func, mut body: Vec<TS>, reach: &crate::bounds::Reach) -> Res<ir::Func> {
+        let c = self;
+        let id = c.cx.fn_ids[&f.name];
+        let sig = c.cx.sigs[id].clone();
         let mut clos = std::mem::take(&mut c.clos);
-        for b in clos.iter_mut().map(|k| &mut k.body).chain([&mut body]) {
-            crate::bounds::clear(&c, b, c.cx.range)
+        for k in &mut clos {
+            crate::bounds::clear(c, &mut k.body, c.cx.range, &[])
         }
+        crate::bounds::clear(c, &mut body, c.cx.range, reach.of(id));
         c.clos = clos;
         // Caught variables of each level share one block.
         let mut size = vec![0; c.clos.len() + 1];
@@ -4174,7 +4257,7 @@ impl FnCx<'_> {
         })
     }
     /// The 16-bit value that this 32-bit one was made from, and whether it is signed.
-    fn short<'a>(&self, e: &'a TE) -> Option<(&'a TE, bool)> {
+    fn short<'e>(&self, e: &'e TE) -> Option<(&'e TE, bool)> {
         let TEK::Cast(a) = &e.k else { return None };
         let from = self.res(&a.ty);
         // A u8 fits both kinds.

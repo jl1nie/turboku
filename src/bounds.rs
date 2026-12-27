@@ -5,11 +5,14 @@
 //! Known are, for integers and the lengths of slices in local variables, the least and the most
 //! that they can be, and of two of them how far apart they are at least (`Gap`). Values here are
 //! those of mathematics: a sum that may not fit in its type is not known.
-use crate::ast::{BinOp, UnOp};
+//!
+//! What a parameter can be is known of functions that only their own file can call (`Reach`):
+//! all calls are there. So a file is still translated with nothing but the public parts of others.
+use crate::ast::{BinOp, Lend, UnOp};
 use crate::codegen::Range;
 use crate::ir::V;
-use crate::sema::{FnCx, TE, TEK, TS, Ty};
-use std::collections::HashMap;
+use crate::sema::{FnCx, LVar, TE, TEK, TS, Ty};
+use std::collections::{HashMap, HashSet};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Key {
@@ -34,18 +37,130 @@ struct Bounds<'a, 'b> {
     f: &'a FnCx<'b>,
     st: At,
     turns: Vec<Turn>,
-    /// The last time through: checks go away.
+    /// The last time through: checks go away, and calls count.
     last: bool,
+    /// Only the calls are wanted.
+    calls: Option<Vec<(usize, Vec<Span>)>>,
 }
-/// Take away the checks of a function that are not needed, or all.
-pub(crate) fn clear(f: &FnCx, body: &mut Vec<TS>, which: Range) {
+/// The least and the most that a number or the length of a slice can be; `None`: no matter what.
+type Span = Option<(i64, i64)>;
+
+/// Take away the checks of a function that are not needed, or all. `given`: what its parameters
+/// can be; nothing for a closure.
+pub(crate) fn clear(f: &FnCx, body: &mut Vec<TS>, which: Range, given: &[Span]) {
     match which {
         Range::All => return,
         Range::None => return strip(body),
         Range::Open => (),
     }
-    let mut b = Bounds { f, st: Some(State::default()), turns: vec![], last: true };
-    b.block(body)
+    Bounds { f, st: Some(State::given(f, given)), turns: vec![], last: true, calls: None }.block(body)
+}
+/// The calls in it that can happen, and what they give.
+fn calls(f: &FnCx, body: &mut Vec<TS>, given: &[Span]) -> Vec<(usize, Vec<Span>)> {
+    let mut b = Bounds { f, st: Some(State::given(f, given)), turns: vec![], last: true, calls: Some(vec![]) };
+    b.block(body);
+    b.calls.unwrap()
+}
+/// A function whose calls are all known.
+#[derive(Default)]
+struct Known {
+    /// Nothing calls it, as far as is known.
+    idle: bool,
+    given: Vec<Span>,
+    /// Numbers in it, where what grows may stop, and how often it grew.
+    stops: Vec<i64>,
+    grew: u32,
+}
+/// What the parameters of the functions of a program can be.
+#[derive(Default)]
+pub(crate) struct Reach(HashMap<usize, Known>);
+impl Reach {
+    /// `all`: every function with its number; `closed`: those that only calls in `all` can reach.
+    pub fn new(all: &mut [(usize, &FnCx, Vec<&mut Vec<TS>>)], closed: &HashSet<usize>) -> Reach {
+        let mut r = Reach::default();
+        for (id, f, bodies) in all.iter_mut() {
+            if closed.contains(id) && f.vars.iter().any(|v| v.param && v.level == 0 && counts(f, v)) {
+                let mut stops = vec![];
+                bodies.iter_mut().for_each(|b| numbers(b, &mut stops));
+                stops.sort();
+                stops.dedup();
+                r.0.insert(*id, Known { idle: true, stops, ..Known::default() });
+            }
+        }
+        if r.0.is_empty() {
+            return r;
+        }
+        let mut todo: Vec<usize> = (0..all.len()).filter(|n| !r.0.contains_key(&all[*n].0)).collect();
+        let at: HashMap<usize, usize> = all.iter().enumerate().map(|(n, f)| (f.0, n)).collect();
+        loop {
+            while let Some(n) = todo.pop() {
+                let (id, f, bodies) = &mut all[n];
+                let given = r.of(*id).to_vec();
+                let last = bodies.len() - 1;
+                for (k, b) in bodies.iter_mut().enumerate() {
+                    for (g, v) in calls(f, b, if k == last { &given } else { &[] }) {
+                        if r.0.get_mut(&g).is_some_and(|k| k.called(v)) && !todo.contains(&at[&g]) {
+                            todo.push(at[&g])
+                        }
+                    }
+                }
+            }
+            // What nothing calls may still be called from somewhere else.
+            let Some((id, k)) = r.0.iter_mut().filter(|k| k.1.idle).min_by_key(|k| *k.0) else { return r };
+            k.idle = false;
+            todo.push(at[id])
+        }
+    }
+    pub fn of(&self, id: usize) -> &[Span] {
+        self.0.get(&id).map_or(&[], |k| &k.given)
+    }
+}
+impl Known {
+    /// One more call; whether it says something new.
+    fn called(&mut self, v: Vec<Span>) -> bool {
+        if std::mem::take(&mut self.idle) {
+            self.given = v;
+            return true;
+        }
+        let was = self.given.clone();
+        self.grew += 1;
+        let far = self.grew > 4;
+        for (a, b) in self.given.iter_mut().zip(v) {
+            let (Some(x), Some(y)) = (*a, b) else {
+                *a = None;
+                continue;
+            };
+            let lo = if y.0 >= x.0 { Some(x.0) } else if far { self.stops.iter().rev().find(|n| **n <= y.0).copied() } else { Some(y.0) };
+            let hi = if y.1 <= x.1 { Some(x.1) } else if far { self.stops.iter().find(|n| **n >= y.1).copied() } else { Some(y.1) };
+            *a = match (lo, hi) {
+                (None, None) => None,
+                (lo, hi) => Some((lo.unwrap_or(ANY.0), hi.unwrap_or(ANY.1))),
+            }
+        }
+        self.given != was
+    }
+}
+/// Whether something is known of such a parameter.
+fn counts(f: &FnCx, v: &LVar) -> bool {
+    let t = f.res(&v.ty);
+    v.lent == Lend::No && (t.int() && !t.wide() || matches!(t, Ty::Slice(..)))
+}
+/// All numbers in it, and those next to them.
+fn numbers(b: &mut [TS], out: &mut Vec<i64>) {
+    fn ex(e: &mut TE, out: &mut Vec<i64>) {
+        if let TEK::Int(n) = e.k {
+            out.extend([n - 1, n, n + 1])
+        }
+        if let TEK::Do(b, _) = &mut e.k {
+            numbers(b, out)
+        }
+        crate::moves::parts_of(e).into_iter().for_each(|e| ex(e, out))
+    }
+    for s in b {
+        let (e, b) = crate::moves::inside_of(s);
+        e.into_iter().for_each(|e| ex(e, out));
+        b.into_iter().for_each(|b| numbers(b, out))
+    }
 }
 fn strip(b: &mut [TS]) {
     fn ex(e: &mut TE) {
@@ -104,6 +219,16 @@ fn flip(op: BinOp) -> BinOp {
     }
 }
 impl State {
+    /// At the start of a function.
+    fn given(f: &FnCx, given: &[Span]) -> State {
+        let mut s = State::default();
+        for (v, r) in given.iter().enumerate() {
+            if let Some(r) = r {
+                s.span.insert(if f.res(&f.vars[v].ty).int() { Var(v) } else { Len(v) }, *r);
+            }
+        }
+        s
+    }
     fn forget(&mut self, k: Key) {
         // What its numbers say of others stays true.
         if let Some(x) = self.span.remove(&k) {
@@ -297,15 +422,19 @@ impl Bounds<'_, '_> {
             self.st = None
         }
     }
+    /// The least and the most elements of a slice.
+    fn length(&self, e: &TE) -> (i64, i64) {
+        match &e.k {
+            TEK::Slice(_, n) => self.span(n),
+            TEK::Local(v) if self.mine(*v) => self.span_of(Len(*v)),
+            _ => (0, 65535),
+        }
+    }
     /// The variable gets this value.
     fn give(&mut self, k: Key, e: &TE) {
         let n = match k {
             Var(_) => self.span(e),
-            Len(_) => match &e.k {
-                TEK::Slice(_, n) => self.span(n),
-                TEK::Local(v) if self.mine(*v) => self.span_of(Len(*v)),
-                _ => (0, 65535),
-            },
+            Len(_) => self.length(e),
         };
         let (t, op) = match (k, &e.k) {
             (Var(_), TEK::Bin(op @ (BinOp::Shr | BinOp::And | BinOp::Div | BinOp::Rem), a, b)) => {
@@ -377,8 +506,9 @@ impl Bounds<'_, '_> {
                 self.ex(v);
                 self.ex(n);
                 let le = *le;
+                // Where nothing gets, nothing fails.
                 if self.st.is_none() || self.inside(v, n, le) {
-                    if self.last && self.st.is_some() {
+                    if self.last && self.calls.is_none() {
                         *e = (**v).clone()
                     }
                     return;
@@ -395,6 +525,21 @@ impl Bounds<'_, '_> {
             TEK::Panic(a) => {
                 self.ex(a);
                 self.st = None
+            }
+            TEK::Call(g, a) => {
+                // What a variable can be at its turn: a later one may change it.
+                let mut v = vec![];
+                for a in a {
+                    self.ex(a);
+                    v.push(match self.f.res(&a.ty) {
+                        t if t.int() && !t.wide() => Some(self.span(a)),
+                        Ty::Slice(..) => Some(self.length(a)),
+                        _ => None,
+                    })
+                }
+                if self.last && self.st.is_some() && let Some(c) = &mut self.calls {
+                    c.push((*g, v))
+                }
             }
             _ => crate::moves::parts_of(e).into_iter().for_each(|e| self.ex(e)),
         }
