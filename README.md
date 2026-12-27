@@ -6,14 +6,14 @@
 
 **What if the 6809 had had its own Turbo Pascal?**
 
-Back in the day I loved the 6809, and built single-board computers around it to play with. Then came Turbo Pascal on CP/M. It ran on the other processor, the Z80, and it was so convenient that my 6809 boards were left to gather dust.
+Back in the day I was in love with the Motorola 6809. I built my own single-board computers around it, just for fun. Then Turbo Pascal came out for CP/M. That was Z80 territory, but it was so good to work in that my 6809 boards ended up gathering dust.
 
-TurboKu is my way of making it up to them. (In Japan we hold a *kuyō*, a memorial service, even for old tools that served us well. This is one.) It is the thing I would have wanted then: write a program, press **F9** to compile it, **F4** to run it, and if there is a mistake, the cursor is on the line. All of it on the 6809 itself, in 64KB.
+TurboKu is my apology to them. In Japan we have *kuyō*, a memorial service held even for worn-out tools, to thank them for their work. This is mine for the 6809: the environment I wish it had had. Write a program, hit **F9** to compile, **F4** to run. Made a mistake? The cursor is already sitting on the line. And all of it happens on the 6809 itself, in 64KB.
 
-- **An editor and a compiler that live on the machine.** They run on FUZIX, a UNIX-like system, on a 6809 in an FPGA. No PC is involved once the disk is made.
-- **It compiles itself.** The editor and the compiler are written in their own language, `ku`. On the board, the 6809 rebuilt its whole compiler twice in 17 minutes, and the two came out identical to the byte.
-- **Real machine code, and fast.** No interpreter, no P-code. Over six classic benchmarks (the BYTE sieve, eight queens, Life, a Shell sort, CRC-32, Mandelbrot) the programs take half the time of the same ones in C from GCC 4.6.4 `-O2`: 16.4 seconds against 34.0 on the board ([RESULTS.md](RESULTS.md)).
-- **A language from today, at the size of then.** Type inference, `enum` and `match`, no `null`, files that close themselves, array indexes that are checked. No garbage collector and no runtime system: a program has only what it uses, and `hello.ku` is 630 bytes.
+- **The whole toolchain lives on the machine.** The editor and the compiler run on a 6809 (in an FPGA) under FUZIX, a small UNIX-like OS. No cross-compiling and no PC in the loop.
+- **It compiles itself.** Both are written in their own language, `ku`. The 6809 rebuilt its entire compiler from source, used the result to rebuild it again, and got the same thing down to the last byte, all in 17 minutes.
+- **Native code, and it's quick.** No interpreter, no P-code. Across six old favourites (the BYTE sieve, eight queens, Life, Shell sort, CRC-32 and Mandelbrot), ku took 16.4 seconds on the board. The same programs in C, built with GCC 4.6.4 `-O2`, took 34.0 ([RESULTS.md](RESULTS.md)).
+- **Modern language, vintage footprint.** Type inference, `enum` and `match`, no null pointers, bounds-checked arrays, and files that close themselves. No garbage collector and no runtime to drag along: you only pay for what you use, and `hello.ku` compiles to 630 bytes.
 
 ```
 fn gcd(a: u16, b: u16) -> u16 {
@@ -27,26 +27,28 @@ fn main() {
 
 ## Try it
 
-**On a 6809.** The [releases of rs6809-fpga](https://github.com/jl1nie/rs6809-fpga/releases) have a FUZIX disk with TurboKu on it, for the Tang Nano 20K FPGA board. Log in as `root`, then:
+**On a 6809.** You need a Tang Nano 20K, a small FPGA board. The [rs6809-fpga releases](https://github.com/jl1nie/rs6809-fpga/releases) turn it into a 6809 machine and include a FUZIX disk with TurboKu already installed. Log in as `root`, then:
 
 ```
 # cd /usr/src/ku/examples
 # tku hello.ku
 ```
 
-[DEMO.md](DEMO.md) is a tour, from the first F9 to the compiler compiling itself.
+[DEMO.md](DEMO.md) is a guided tour, from your first F9 to the compiler compiling itself.
 
-**On a PC,** with Rust installed (Linux or macOS for the editor), the same TurboKu runs in your terminal on an emulated 6809:
+**No board?** With Rust installed on Linux or macOS, the very same 6809 program runs in your terminal, on an emulated CPU:
 
 ```
 cargo run --release --bin tku hello.ku
 ```
 
+**On a CoCo, or under OS-9?** Not yet. FUZIX is the only OS it runs on today. There is a design for OS-9 Level 2 ([OS9.md](OS9.md)), but nothing has been built.
+
 ## About the project
 
-`ku` (the name and the syntax are provisional) is a small language with type inference that is compiled directly to machine code. The target now is the 6809; a version for the 68000 is to come.
+`ku` is a small, type-inferred language that compiles straight to machine code. The name and the syntax may still change. It targets the 6809 today, and a 68000 version is planned.
 
-There are two compilers: one written in Rust (it depends only on [rs6809](https://github.com/jl1nie/rs6809)), and one written in ku itself that runs on a 6809 with 64KB of memory.
+There are two compilers. One is written in Rust and runs on a PC; its only dependency is the [rs6809](https://github.com/jl1nie/rs6809) emulator. The other is written in ku and runs on the 6809 itself.
 
 ```
 cargo install --path .                    # install the ku command
@@ -74,9 +76,9 @@ cargo run --release --bin stages 0 1 2    # speed of the compiler written in ku,
 cargo run --release --bin dis FILE        # disassemble an executable for FUZIX
 ```
 
-`--size` prefers small to fast, `--plain` does not search for placements, `--no-inline` does not inline functions, and `--no-range-checks` leaves out the range checks on indexes (normally only the indexes that might fail are checked). To use it without installing, replace `ku` with `cargo run --release --`.
+`--size` favours small code over fast code, `--plain` skips the search for the best register placement, `--no-inline` does not inline functions, and `--no-range-checks` leaves out the range checks on indexes (normally, only indexes that could actually be out of range are checked). To use it without installing, replace `ku` with `cargo run --release --`.
 
-- [SPEC.md](SPEC.md): the way into the specification, and an index of its chapters
+- [SPEC.md](SPEC.md): start here for the specification; an index of its chapters
   - [LANGUAGE.md](LANGUAGE.md): the rules of the language
   - [ABI-6809.md](ABI-6809.md): sizes, layout, passing and agreements with the OS on the 6809
   - [LIBRARY.md](LIBRARY.md): the functions of the standard library
