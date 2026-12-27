@@ -1,5 +1,6 @@
 // From the file between the stages to code whose addresses are open:  ku-gen IN OUT
 use con
+use fun
 use os
 use mem
 use next
@@ -61,8 +62,8 @@ fn main(args: []mut *u8) -> u8 {
             }
             'F' => {
                 if str.eq(name, "main") { main = sym }
-                let body = load.function()
-                if main == sym { gives = load.ret & 7 != 0 }
+                let body = fun.function()
+                if main == sym { gives = fun.ret & 7 != 0 }
                 gen.function(sym, body)
             }
             _ => say.bad("the file between the stages is damaged")

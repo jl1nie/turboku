@@ -39,7 +39,7 @@ Apart from the table above, six pairs doing the same calculation were run on FUZ
 
 - The board is a Tang Nano 20K started from the v0.1.3 image on a microSD card. The 1MHz columns are the same image run in the emulator.
 - Over all six, ku takes about half the time of GCC. The ratio is nearly the same on the board and in the emulator.
-- `queens` is a tie. With GCC at `-O3`, `queens` is the one program where GCC is faster. On ku's side six range checks remain that could not be removed (chapter 27 of `IMPLEMENTATION.md`); without them (`-R`), 5.22 million cycles become 4.57 million. The C version does not check ranges.
+- `queens` is a tie. With GCC at `-O3`, `queens` is the one program where GCC is faster. The compiler of v0.1.3, used here, leaves six range checks in it. The present one removes them all (chapter 27 of `IMPLEMENTATION.md`): 5.22 million cycles become 4.57 million. That has not been measured on the board yet. The C version does not check ranges.
 - How to run it is in [DEMO.md](DEMO.md).
 
 ## Without the search (closer to running on the board)

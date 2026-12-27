@@ -1,6 +1,7 @@
 // Small functions, and those used only once, put into the place of their calls.
 unsafe
 use tree_items
+use fun
 use tree_sts
 use tree_vars
 use mem
@@ -243,21 +244,21 @@ const KEEP: u8 = 2              // its returns stay
 const PAIR: u8 = 3              // its results go to two variables
 struct Other { list: Option<*tree.St>, vars: Option<*tree.Var>, params: Option<*tree.Item>, ret: u8 }
 fn read(e: *tree.Ex) -> Other {
-    let vars = load.vars
-    let params = load.params
-    let ret = load.ret
-    let env = load.makes_env
+    let vars = fun.vars
+    let params = fun.params
+    let ret = fun.ret
+    let env = fun.makes_env
     load.go(syms.of((e as *tree.Call).f).at)
     load.byte()
     load.num()
     for i in 0..load.num() { load.byte() }
-    let l = load.function()
+    let l = fun.function()
     opt.settle()
-    let r = Other(l, load.vars, load.params, load.ret)
-    load.vars = vars
-    load.params = params
-    load.ret = ret
-    load.makes_env = load.makes_env || env
+    let r = Other(l, fun.vars, fun.params, fun.ret)
+    fun.vars = vars
+    fun.params = params
+    fun.ret = ret
+    fun.makes_env = fun.makes_env || env
     return r
 }
 fn count(l: Option<*tree.St>, v: Option<*tree.Ex>, vars: Option<*tree.Var>) {

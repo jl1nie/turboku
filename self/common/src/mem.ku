@@ -23,12 +23,13 @@ pub fn room() {
 }
 pub fn keep(k: u16) -> *u8 {
     let p = &pool[low]
+    low += k
+    code = p + k
+    // Not before it is known that there is room.
+    room()
     if n != 0 {
         for i in (0..n).rev() { p[i + k] = p[i] }
     }
-    low += k
-    code = p + k
-    room()
     return p
 }
 // The same as a slice.

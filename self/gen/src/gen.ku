@@ -6,13 +6,13 @@
 // the stack, the first one lowest. Calls inside of an expression happen before the rest.
 unsafe
 use tree_items
+use fun
 use tree_sts
 use tree_vars
 use mem
 use say
 use tree
 use look
-use load
 use out
 use obj
 
@@ -1473,7 +1473,7 @@ fn choose(r: u8) {
     loop {
         var best: Option<*tree.Var> = None
         var most: u16 = 0
-        for v in tree_vars.of(load.vars) {
+        for v in tree_vars.of(fun.vars) {
             if v.reg == 0 && v.w == 2 && v.uses > 0 && v.flags & (tree.TAKEN | tree.BLOCK | tree.BYTES) == 0 && (any || v.uses > 2) && v.uses > most && free(v, r) {
                 best = Some(v)
                 most = v.uses
@@ -1486,7 +1486,7 @@ fn choose(r: u8) {
     if any { saved |= 0x10 << r }
 }
 fn free(v: *tree.Var, r: u8) -> bool {
-    for o in tree_vars.of(load.vars) {
+    for o in tree_vars.of(fun.vars) {
         if o.reg == r && !apart(o, v) { return false }
     }
     return true
@@ -1494,13 +1494,13 @@ fn free(v: *tree.Var, r: u8) -> bool {
 // A place in the frame for each variable, the same for those that are never needed together.
 fn places() {
     frame = 0
-    for v in tree_vars.of(load.vars) {
+    for v in tree_vars.of(fun.vars) {
         if v.reg == 0 && v.first != 0 {
             v.off = 0
             var again = true
             while again {
                 again = false
-                var rest = load.vars
+                var rest = fun.vars
                 while let Some(o) = rest && o != v {
                     if o.reg == 0 && o.first != 0 && v.off < o.off + o.size && o.off < v.off + v.size && !apart(o, v) {
                         v.off = o.off + o.size
@@ -1516,31 +1516,31 @@ fn places() {
 pub fn function(sym: u16, body: Option<*tree.St>) {
     there = 0
     moved = 0
-    ret_x = load.ret & 8 != 0
+    ret_x = fun.ret & 8 != 0
     saved = 0
     depth = 0
     held = None
     dead = false
     leave = out.fresh()
     // Where the values come from.
-    let env = load.ret & 16 != 0
+    let env = fun.ret & 16 != 0
     var acc: Option<*tree.Var> = None
     var x: Option<*tree.Var> = None
     var outer: Option<*tree.Var> = None
     var ptr: Option<*tree.Item> = None
-    var rest = load.params
+    var rest = fun.params
     while let Some(p) = rest {
         if ptr == None && !(env && p.next == None) && (p.a as *tree.Var).flags & tree.PTR != 0 { ptr = rest }
         rest = p.next
     }
-    if load.makes_env || env { saved = 0x20 }
-    rest = load.params
+    if fun.makes_env || env { saved = 0x20 }
+    rest = fun.params
     while let Some(p) = rest {
         let v = p.a as *tree.Var
         if env && p.next == None { outer = Some(v) } else if rest == ptr { x = Some(v) } else if acc == None { acc = Some(v) } else if ptr == None && x == None && v.w == 2 { x = Some(v) } else { v.reg = FIXED + 1 }
         rest = p.next
     }
-    if let Some(v) = outer && !load.makes_env { v.reg = Y }
+    if let Some(v) = outer && !fun.makes_env { v.reg = Y }
     // Those on the stack may get a register too.
     choose_all()
     // The registers and the first two values go below the return address.
@@ -1589,7 +1589,7 @@ pub fn function(sym: u16, body: Option<*tree.St>) {
             mem_(0x108f, 0)
         }
     }
-    rest = load.params
+    rest = fun.params
     while let Some(p) = rest {
         let v = p.a as *tree.Var
         if Some(v) != acc && Some(v) != x && Some(v) != outer {
@@ -1625,7 +1625,7 @@ fn saved_below(v: Option<*tree.Var>) -> Option<*tree.Var> {
     return None
 }
 fn choose_all() {
-    for p in tree_items.of(load.params) {
+    for p in tree_items.of(fun.params) {
         let v = p.a as *tree.Var
         if v.reg == FIXED + 1 { v.reg = 0 }
     }

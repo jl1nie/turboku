@@ -97,6 +97,7 @@ pub const FIXED: u8 = 36        // the same: a GLOB that does not change
 pub const SCOPE: u8 = 59        // the same: a variable in memory ends, not for this stage
 pub const END: u8 = 35          // only in the file: a CONST that ends a range
 pub const CALLV: u8 = 38        // the same: a CALL of the last value
+pub const CALLO: u8 = 39        // the same: a CALL of what only its own file can call; val of the CALL: see `reach`
 pub const VENV: u8 = 1          // of the last parameter: where outer variables are
 pub const VMUT: u8 = 1
 pub const VCHANGES: u8 = 2       // it may get another value

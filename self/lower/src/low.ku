@@ -566,34 +566,14 @@ fn long(e: *fr.Node) -> Both {
             return Both(fr.one(fr.NOT, sy.U16, x.at), fr.one(fr.NOT, sy.U16, x.len))
         }
         fr.SHL | fr.SHR => return shift(e, o == fr.SHL, signed)
+        fr.MUL => return product(e, signed)
         _ => {}
-    }
-    if o == fr.MUL {
-        // From 16-bit values one multiplication is enough. A u8 is of both kinds.
-        if let Some(p) = short(e.a) && let Some(q) = short(e.b) {
-            let s = sy.signed(p.ty) || p.ty == sy.U8 && signed
-            if s == (sy.signed(q.ty) || q.ty == sy.U8 && signed) {
-                let x = keep(pre(p), q)
-                let y = pre(q)
-                var f: *u8 = "__umul32"
-                if s { f = "__smul32" }
-                return routine(f, longer(x, p.ty), longer(y, q.ty), None)
-            }
-        }
     }
     var y = Both(e, e)
     var x = sides(e, &y)
     match o {
         fr.ADD => return carry(tree.WADD, x, y)
         fr.SUB => return carry(tree.WSUB, x, y)
-        fr.MUL => {
-            x = Both(once(x.at), once(x.len))
-            y = Both(once(y.at), once(y.len))
-            var r = routine("__umul32", x.len, y.len, None)
-            if !is(x.at, 0) && !is(y.len, 0) { r.at = two(fr.ADD, sy.U16, r.at, two(fr.MUL, sy.U16, x.at, y.len)) }
-            if !is(x.len, 0) && !is(y.at, 0) { r.at = two(fr.ADD, sy.U16, r.at, two(fr.MUL, sy.U16, x.len, y.at)) }
-            return r
-        }
         fr.DIV | fr.REM => {
             var f: *u8 = "__udiv32"
             if o == fr.REM {
@@ -605,6 +585,27 @@ fn long(e: *fr.Node) -> Both {
         _ => {}
     }
     return Both(two(o, sy.U16, x.at, y.at), two(o, sy.U16, x.len, y.len))
+}
+fn product(e: *fr.Node, signed: bool) -> Both {
+    // From 16-bit values one multiplication is enough. A u8 is of both kinds.
+    if let Some(p) = short(e.a) && let Some(q) = short(e.b) {
+        let s = sy.signed(p.ty) || p.ty == sy.U8 && signed
+        if s == (sy.signed(q.ty) || q.ty == sy.U8 && signed) {
+            let x = keep(pre(p), q)
+            let y = pre(q)
+            var f: *u8 = "__umul32"
+            if s { f = "__smul32" }
+            return routine(f, longer(x, p.ty), longer(y, q.ty), None)
+        }
+    }
+    var y = Both(e, e)
+    var x = sides(e, &y)
+    x = Both(once(x.at), once(x.len))
+    y = Both(once(y.at), once(y.len))
+    var r = routine("__umul32", x.len, y.len, None)
+    if !is(x.at, 0) && !is(y.len, 0) { r.at = two(fr.ADD, sy.U16, r.at, two(fr.MUL, sy.U16, x.at, y.len)) }
+    if !is(x.len, 0) && !is(y.at, 0) { r.at = two(fr.ADD, sy.U16, r.at, two(fr.MUL, sy.U16, x.len, y.at)) }
+    return r
 }
 fn longer(x: *fr.Node, from: u8) -> *fr.Node {
     if sy.signed(from) { return as_(x, sy.I16) }
@@ -813,6 +814,9 @@ fn copy(to: *fr.Node, from: *fr.Node) {
         }
         return
     }
+    words(to, from, size)
+}
+fn words(to: *fr.Node, from: *fr.Node, size: u16) {
     var o: u16 = 0
     // A loop over words, an odd byte first.
     if size & 1 != 0 {
@@ -848,29 +852,28 @@ fn stmts(l: Option<*fr.St>) {
         stmt(s)
     }
 }
+fn store(p: *fr.Node, e: *fr.Node, new: bool) {
+    if small(e) {
+        var v = pre(e)
+        if p.op == fr.DEREF {
+            v = keep(v, p.a)
+            p.a = pre(p.a)
+        }
+        set(p, v)
+    } else if p.op == fr.DEREF && (calls(p.a) || loads(p.a) && calls(e)) {
+        // The value first, then the place.
+        let t = temp(e.ty, 0)
+        into(t, e, true)
+        pin(p)
+        copy(p, t)
+    } else {
+        pin(p)
+        into(p, e, new)
+    }
+}
 fn stmt(s: *fr.St) {
     match s.op {
-        fr.SET | fr.INIT => {
-            let p = s.a
-            let e = s.b
-            if small(e) {
-                var v = pre(e)
-                if p.op == fr.DEREF {
-                    v = keep(v, p.a)
-                    p.a = pre(p.a)
-                }
-                set(p, v)
-            } else if p.op == fr.DEREF && (calls(p.a) || loads(p.a) && calls(e)) {
-                // The value first, then the place.
-                let t = temp(e.ty, 0)
-                into(t, e, true)
-                pin(p)
-                copy(p, t)
-            } else {
-                pin(p)
-                into(p, e, s.op == fr.INIT)
-            }
-        }
+        fr.SET | fr.INIT => store(s.a, s.b, s.op == fr.INIT)
         fr.EXPR => effect(s.a)
         fr.IF => {
             let i = s as *fr.If
@@ -1087,6 +1090,35 @@ fn breaks(l: Option<*fr.St>) -> bool {
     return false
 }
 // The heading is written already.
+fn variables() {
+    save.num(ids)
+    var rest = fr.all
+    while let Some(v) = rest {
+        let w = sy.width(v.ty)
+        let ptr = u8(is_ptr(v.ty)) << 2
+        if v.how == SPLIT {
+            if w == 3 {
+                save.byte(1)
+                save.byte(2)
+            } else {
+                save.byte(2)
+                save.byte(2 | u8(w == 4) << 2)
+            }
+        } else if w == 1 || w == 2 {
+            var m = w | ptr | u8(v.how == BLOCK) << 3
+            let r = v.how == LOOSE && v.flags & fr.VRANGE != 0
+            save.byte(m | u8(r) << 5 | u8(v.named) << 6)
+            if r {
+                save.word(v.lo)
+                save.word(v.hi)
+            }
+        } else {
+            save.byte(24)
+            save.word(sy.size(v.ty))
+        }
+        rest = v.more
+    }
+}
 pub fn function(body: Option<*fr.St>) {
     ids = 0
     var rest = fr.all
@@ -1126,33 +1158,7 @@ pub fn function(body: Option<*fr.St>) {
     if fr.ret != sy.VOID && !ends(body) { check.without() }
     block(body)
     result(fr.ret, last & fr.VENV)
-    save.num(ids)
-    rest = fr.all
-    while let Some(v) = rest {
-        let w = sy.width(v.ty)
-        let ptr = u8(is_ptr(v.ty)) << 2
-        if v.how == SPLIT {
-            if w == 3 {
-                save.byte(1)
-                save.byte(2)
-            } else {
-                save.byte(2)
-                save.byte(2 | u8(w == 4) << 2)
-            }
-        } else if w == 1 || w == 2 {
-            var m = w | ptr | u8(v.how == BLOCK) << 3
-            let r = v.how == LOOSE && v.flags & fr.VRANGE != 0
-            save.byte(m | u8(r) << 5 | u8(v.named) << 6)
-            if r {
-                save.word(v.lo)
-                save.word(v.hi)
-            }
-        } else {
-            save.byte(24)
-            save.word(sy.size(v.ty))
-        }
-        rest = v.more
-    }
+    variables()
     save.num(u16(k))
     for i in 0..k { save.num(list[i]) }
     for i in 0..mem.n { save.byte(mem.code[i]) }

@@ -30,6 +30,7 @@ const ELEM: u8 = 34
 const END: u8 = 35
 const FIXED: u8 = 36
 const CALLV: u8 = 38
+const CALLO: u8 = 39
 const SET: u8 = 40
 const INIT: u8 = 41
 const EXPR: u8 = 42
@@ -182,6 +183,7 @@ fn touch(p: &Place, change: bool) {
 }
 fn head(op: u8) -> u8 {
     field = 0
+    if op == CALLO { return CALL }
     if op & 64 == 0 { return op }
     field = load.byte()
     return op & 63

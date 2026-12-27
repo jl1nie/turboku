@@ -1,5 +1,5 @@
 // Goes through the trees of the file between the stages without keeping them. The form is
-// that of load.ku.
+// that of fun.ku.
 use mem
 use tree
 use save

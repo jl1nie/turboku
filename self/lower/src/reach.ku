@@ -1,0 +1,160 @@
+// What the calls of a function give it. Only of those that nobody outside of their file can
+// call, and that is no file that may do anything: then all calls are seen.
+//
+// Such a function is not looked at for good before all others were read. Until then only
+// which ones it calls is kept. At the end, those with an index that is not sure yet, and all
+// that lead to them, are read again, until what they get does not grow any more.
+unsafe
+use mem
+use sy
+
+pub struct Span { lo: i16, hi: i16 }
+pub struct Fun {
+    next: Option<*Fun>
+    id: u16
+    place: u32                  // in the file
+    state: u8
+    n: u8                       // how many numbers and slices it gets; what they can be is behind this
+    grew: u8
+    many: u8                    // how many it calls
+    calls: **Fun                // they are behind each other: all are found in one go
+}
+pub const CALLED: u8 = 1
+pub const OPEN: u8 = 2          // it may get anything
+pub const WAITS: u8 = 4         // it is not written yet
+pub const MATTERS: u8 = 8       // this or one that it calls waits
+pub const TODO: u8 = 16
+pub const LEAST: i16 = -32767 - 1
+pub const BIG: i16 = 32767
+const ROOM: u16 = 2048          // for all this
+pub var first: Option<*Fun>
+var newest: Option<*Fun>
+var left: u16
+pub fn start(on: bool) { if on { left = ROOM } }
+
+fn room(k: u16) -> bool {
+    // Once it is full nothing is added, or it would not be known what is missing.
+    if k > left { left = 0 } else { left -= k }
+    return left != 0
+}
+pub fn span(f: *Fun, i: u8) -> *Span { return &(((f as *u8) + sizeof(Fun)) as *Span)[i] }
+// The one with this number, a new one if need be.
+pub fn of(id: u16, n: u8) -> Option<*Fun> {
+    var rest = first
+    while let Some(f) = rest {
+        if f.id == id {
+            if f.n != n { f.state |= OPEN }
+            return rest
+        }
+        rest = f.next
+    }
+    let k = sizeof(Fun) + u16(n) * sizeof(Span)
+    if n == 0 || !room(k) { return None }
+    let f = mem.keep(k) as *Fun
+    f.* = Fun(None, id, 0, 0, n, 0, 0, 0xffff as **Fun)
+    for i in 0..n { span(f, i).* = Span(BIG, LEAST) }
+    if let Some(l) = newest { l.next = Some(f) } else { first = Some(f) }
+    newest = Some(f)
+    return newest
+}
+// Its address is somewhere.
+pub fn open(id: u16) {
+    if let Some(f) = of(id, 1) { f.state |= OPEN }
+}
+pub fn counts(ty: u8) -> bool { return ty >= sy.U8 && ty <= sy.I16 || ty == sy.SLICE }
+pub fn calls(f: *Fun, to: *Fun) {
+    for c in f.calls[..f.many] { if c == to { return } }
+    if f.many == 255 || !room(2) {
+        to.state |= OPEN
+        return
+    }
+    let p = mem.keep(2) as **Fun
+    p.* = to
+    if f.many == 0 { f.calls = p }
+    f.many += 1
+}
+// One more call gives this as number i.
+pub fn gives(f: *Fun, i: u8, lo: i16, hi: i16) {
+    if i >= f.n { return }
+    let s = span(f, i)
+    if lo >= s.lo && hi <= s.hi { return }
+    if s.lo <= s.hi && f.grew < 5 { f.grew += 1 }
+    s.lo = min(s.lo, lo)
+    s.hi = max(s.hi, hi)
+    f.state |= TODO
+}
+
+// What still grows after some times goes on to the next number that is in the function.
+var stops: Option<*Fun>
+var ends: *Span = 0xffff as *Span
+pub fn grows(f: *Fun) {
+    stops = None
+    if f.grew < 5 { return }
+    stops = Some(f)
+    ends = mem.take(u16(f.n) * sizeof(Span)) as *Span
+    for i in 0..f.n { ends[i] = Span(LEAST, BIG) }
+}
+pub fn number(v: u16) {
+    let Some(f) = stops else { return }
+    let k = v as i16
+    if k > BIG - 2 || k < LEAST + 2 { return }
+    for i in 0..f.n {
+        let s = span(f, i)
+        let e = &ends[i]
+        for c in k - 1..k + 2 {
+            if c <= s.lo && c > e.lo { e.lo = c }
+            if c >= s.hi && c < e.hi { e.hi = c }
+        }
+    }
+}
+pub fn grown() {
+    let Some(f) = stops else { return }
+    for i in 0..f.n { span(f, i).* = ends[i] }
+    stops = None
+}
+// Behind the last function: whether one waits, and which ones have to do with that.
+pub fn sort() -> bool {
+    var some = false
+    var more = true
+    while more {
+        more = false
+        var rest = first
+        while let Some(f) = rest {
+            rest = f.next
+            if f.state & MATTERS != 0 { continue }
+            var yes = f.state & WAITS != 0
+            for c in f.calls[..f.many] { yes = yes || c.state & MATTERS != 0 }
+            if yes {
+                f.state |= MATTERS
+                some = true
+                more = true
+            }
+        }
+    }
+    var rest = first
+    while let Some(f) = rest {
+        // All that are called are to be seen once.
+        f.state &= ~TODO
+        if f.state & (CALLED | OPEN) != 0 { f.state |= TODO }
+        rest = f.next
+    }
+    return some
+}
+// The next one to look at.
+pub fn next() -> Option<*Fun> {
+    var rest = first
+    var idle: Option<*Fun> = None
+    while let Some(f) = rest {
+        if f.state & MATTERS != 0 {
+            if f.state & TODO != 0 {
+                f.state &= ~TODO
+                return rest
+            }
+            if idle == None && f.state & (CALLED | OPEN) == 0 { idle = rest }
+        }
+        rest = f.next
+    }
+    // What nothing calls may still be called from somewhere else.
+    if let Some(f) = idle { f.state |= OPEN }
+    return idle
+}

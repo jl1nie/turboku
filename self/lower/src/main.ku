@@ -1,6 +1,7 @@
 // The third stage of ku for FUZIX: from trees with types to bytes and words.  ku-lower IN OUT
 unsafe
 use con
+use fr_items
 use mem
 use next
 use say
@@ -14,6 +15,7 @@ use low
 use check
 use moves
 use bounds
+use reach
 
 // ---- the trees ----
 var views: bool                 // there is a slice in the last type
@@ -42,6 +44,7 @@ fn shape() -> *sy.Shape {
             if load.byte() != 0 {
                 s.kind = sy.OWN
                 s.n = load.num()
+                reach.open(s.n)
                 s.ty = type()
             } else { s.parts = parts() }
         }
@@ -109,41 +112,15 @@ fn ex(what: u8) -> *fr.Node {
     }
     let ty = type()
     match op {
-        fr.CONST | fr.END => {
-            var high: u16 = 0
-            if sy.width(ty) == 5 { high = load.word() }
-            let e = fr.constant(load.word(), ty)
-            let c = e as *fr.Const
-            c.high = high
-            if op == fr.END { c.how = 2 }
-            return e
-        }
-        fr.LOCAL => {
-            let v = table[load.num()]
-            let off = load.num()
-            if fr.marks {
-                let e = fr.one(op, ty, v as *fr.Node)
-                e.val = off
-                e.b = load.num() as *fr.Node
-                return e
-            }
-            if off == 0 && ty == v.ty { return v as *fr.Node }
-            return fr.part(v as *fr.Node, off, ty)
-        }
-        fr.STR => {
-            // The text itself, for the file at once.
-            let k = load.num()
-            let l = mem.low
-            save.byte('S')
-            save.num(k)
-            save.text(load.text())
-            mem.low = l
-            mem.code = mem.keep(0)
-            return fr.bare(op, ty, k)
-        }
+        fr.CONST | fr.END => return constant(op, ty)
+        fr.LOCAL => return local(ty)
+        fr.STR => return string(ty)
         fr.GLOB => {
-            let e = fr.one(op, ty, load.num() as *fr.Node)
+            let k = load.num()
+            let e = fr.one(op, ty, k as *fr.Node)
             e.val = load.num()
+            // The address of a function.
+            if ty == sy.VOID { reach.open(k) }
             return e
         }
         fr.DEREF => {
@@ -155,13 +132,7 @@ fn ex(what: u8) -> *fr.Node {
             if fr.marks { e.b = mark as *fr.Node }
             return e
         }
-        fr.CALLV => return call(ty, low.VALUE)
-        fr.CALL => {
-            let v = views
-            let f = load.num()
-            if v { load.byte() }
-            return call(ty, f)
-        }
+        fr.CALL | fr.CALLO | fr.CALLV => return call(op, ty)
         fr.MAKE => {
             let e = fr.bare(op, ty, load.num()) as *fr.Call
             e.args = items()
@@ -199,10 +170,60 @@ fn ex(what: u8) -> *fr.Node {
     e.val = u16(raw)
     return e
 }
-fn call(ty: u8, what: u16) -> *fr.Node {
+fn local(ty: u8) -> *fr.Node {
+    let v = table[load.num()]
+    let off = load.num()
+    if fr.marks {
+        let e = fr.one(fr.LOCAL, ty, v as *fr.Node)
+        e.val = off
+        e.b = load.num() as *fr.Node
+        return e
+    }
+    if off == 0 && ty == v.ty { return v as *fr.Node }
+    return fr.part(v as *fr.Node, off, ty)
+}
+fn constant(op: u8, ty: u8) -> *fr.Node {
+    var high: u16 = 0
+    if sy.width(ty) == 5 { high = load.word() }
+    let e = fr.constant(load.word(), ty)
+    let c = e as *fr.Const
+    c.high = high
+    reach.number(e.val)
+    if op == fr.END { c.how = 2 }
+    return e
+}
+// The text itself is for the file at once.
+fn string(ty: u8) -> *fr.Node {
+    let k = load.num()
+    let l = mem.low
+    let t = load.text()
+    if turn == FIRST {
+        save.byte('S')
+        save.num(k)
+        save.text(t)
+    }
+    mem.low = l
+    mem.code = mem.keep(0)
+    return fr.bare(fr.STR, ty, k)
+}
+fn call(op: u8, ty: u8) -> *fr.Node {
+    let v = views
+    var what = low.VALUE
+    if op != fr.CALLV {
+        what = load.num()
+        if v { load.byte() }
+    }
     let e = fr.bare(fr.CALL, ty, 0) as *fr.Call
     e.what = what
     e.args = items()
+    if op == fr.CALLO {
+        var n: u8 = 0
+        for a in fr_items.of(e.args) { n += u8(reach.counts(a.a.ty)) }
+        if let Some(r) = reach.of(what, n) {
+            e.val = r as u16
+            bounds.found = true
+        }
+    }
     return e as *fr.Node
 }
 fn maybe() -> Option<*fr.Node> {
@@ -298,8 +319,55 @@ fn read(f: *moves.Fun) {
         if m & 128 != 0 { load.num() }
     }
     f.body = block()
+    reach.grown()
     f.all = fr.all
     f.result = fr.result
+}
+// A name of the function at hand. What is kept for longer lies low.
+fn text() -> []u8 {
+    let l = mem.low
+    let t = load.text()
+    let p = mem.take(t.len)
+    for i in 0..t.len { p[i] = t[i] }
+    mem.low = l
+    mem.code = mem.keep(0)
+    return p[0..t.len]
+}
+// The functions are gone over once. Those with an index that depends on what others give them
+// are read again to see what they give, and at last to be written.
+const FIRST: u8 = 0
+const AGAIN: u8 = 1
+const LAST: u8 = 2
+var turn: u8
+var begun: bool                 // not the first function, which is main
+// Who has what this function gets, if that is known or will be.
+fn known(f: *moves.Fun, letter: u8) -> Option<*reach.Fun> {
+    let main = !begun
+    begun = true
+    if letter != 'L' { return None }
+    var n: u8 = 0
+    var rest = f.all
+    while let Some(v) = rest {
+        n += u8(v.flags & fr.VPARAM != 0 && reach.counts(v.ty))
+        rest = v.more
+    }
+    let r = reach.of(f.number, n)
+    if let Some(k) = r {
+        k.place = load.began()
+        if main { k.state |= reach.OPEN }
+        if k.state & reach.OPEN != 0 { return None }
+    }
+    return r
+}
+// Whether the function is ready to be written.
+fn look(f: *moves.Fun, by: Option<*reach.Fun>) -> bool {
+    fr.go_on(f.all)
+    bounds.look(f.body, by, turn == FIRST)
+    if turn == FIRST && bounds.unsure && let Some(k) = by {
+        k.state |= reach.WAITS
+        return false
+    }
+    return turn != AGAIN
 }
 fn write(f: *moves.Fun) {
     say.where = f.name
@@ -308,7 +376,6 @@ fn write(f: *moves.Fun) {
     fr.result = f.result
     check.line = f.line
     heading('F', f.number, f.name)
-    bounds.look(f.body)
     low.function(f.body)
 }
 // A function and its closures, with values that have an owner.
@@ -316,25 +383,34 @@ fn group() {
     let many = load.num()
     moves.start()
     fr.marks = true
+    var by: Option<*reach.Fun> = None
     let funs = mem.take((many + 1) * sizeof(moves.Fun)) as *moves.Fun
     for i in 0..many + 1 {
         let f = &funs[i]
-        load.byte()
+        let letter = load.byte()
         f.number = load.num()
-        f.name = load.text()
+        f.name = text()
         read(f)
+        if i == 0 { by = known(f, letter) }
         if i != 0 { funs[i - 1].next = Some(f) }
         loop {
             let v = load.byte()
             if v == 0 { break }
             let param = load.byte() != 0
-            let name = load.text()
+            let name = text()
             moves.keeps(v, name, param, ex(load.byte()), f)
         }
     }
     let good = moves.look(funs, funs.first, funs.line)
     fr.marks = false
     if !good { return }
+    var ready = true
+    for i in 0..many + 1 {
+        // Closures may be called with anything.
+        if !look(&funs[i], by) { ready = false }
+        by = None
+    }
+    if !ready { return }
     for i in 0..many + 1 {
         mem.code = mem.keep(0)
         write(&funs[i])
@@ -358,56 +434,17 @@ fn main(args: []mut *u8) -> u8 {
     load.open(args[1])
     save.open(args[2], load.word())
     lines.start()
-    loop {
-        let k = load.byte()
-        if k == 0 { break }
-        let m = mem.high
-        let l = mem.low
-        load.origin()
-        sy.start()
-        bounds.found = false
-        if k == 'O' {
-            group()
-            say.where = ""
-            mem.high = m
-            mem.low = l
-            mem.code = mem.keep(0)
-            continue
+    reach.start(!unchecked)
+    while record() {}
+    if oops.count == 0 && reach.sort() {
+        turn = AGAIN
+        while let Some(f) = reach.next() { again(f) }
+        turn = LAST
+        var rest = reach.first
+        while let Some(f) = rest {
+            if f.state & reach.WAITS != 0 { again(f) }
+            rest = f.next
         }
-        let number = load.num()
-        let name = load.text()
-        if k != 'F' && k != 'U' { heading(k, number, name) }
-        say.where = name
-        match k {
-            'G' => save.word(load.word())
-            'D' => {
-                save.word(load.word())
-                loop {
-                    let c = load.byte()
-                    save.byte(c)
-                    if c == 0 { break }
-                    if c == 255 { save.num(load.num()) } else { for i in 0..c { save.byte(load.byte()) } }
-                }
-            }
-            'X' => {
-                save.byte(load.byte())
-                let c = load.byte()
-                save.byte(c)
-                for i in 0..c { save.byte(load.byte()) }
-            }
-            'F' | 'U' => {
-                let f = mem.take(sizeof(moves.Fun)) as *moves.Fun
-                f.number = number
-                f.name = name
-                read(f)
-                write(f)
-            }
-            _ => {}
-        }
-        say.where = ""
-        mem.high = m
-        mem.low = l
-        mem.code = mem.keep(0)
     }
     save.close()
     load.close()
@@ -417,4 +454,68 @@ fn main(args: []mut *u8) -> u8 {
     con.putn(mem.least)
     con.write(" bytes of the third stage were free\n")
     return 0
+}
+fn again(f: *reach.Fun) {
+    let m = mem.high
+    // Not by the numbers in its closures.
+    reach.grows(f)
+    load.back(f.place - 1)
+    record()
+    mem.high = m
+}
+// One of the file: a function, a variable, a text.
+fn record() -> bool {
+    let k = load.byte()
+    if k == 0 { return false }
+    let m = mem.high
+    load.origin()
+    sy.start()
+    bounds.found = false
+    if k == 'O' {
+        group()
+        say.where = ""
+        mem.high = m
+        return true
+    }
+    let number = load.num()
+    let name = text()
+    if k != 'F' && k != 'U' && k != 'L' { heading(k, number, name) }
+    say.where = name
+    match k {
+        'G' => save.word(load.word())
+        'D' => {
+            save.word(load.word())
+            loop {
+                // 254: the same, of a function.
+                let c = load.byte()
+                if c == 254 {
+                    let f = load.num()
+                    reach.open(f)
+                    save.byte(255)
+                    save.num(f)
+                    continue
+                }
+                save.byte(c)
+                if c == 0 { break }
+                if c == 255 { save.num(load.num()) } else { for i in 0..c { save.byte(load.byte()) } }
+            }
+        }
+        'X' => {
+            save.byte(load.byte())
+            let c = load.byte()
+            save.byte(c)
+            for i in 0..c { save.byte(load.byte()) }
+        }
+        'F' | 'U' | 'L' => {
+            let f = mem.take(sizeof(moves.Fun)) as *moves.Fun
+            f.number = number
+            f.name = name
+            read(f)
+            if look(f, known(f, k)) { write(f) }
+        }
+        _ => {}
+    }
+    say.where = ""
+    mem.high = m
+    return true
 }

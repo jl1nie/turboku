@@ -109,7 +109,7 @@ fn main(args: []mut *u8) -> u8 {
     loop {
         if !ready { heading() }
         // What comes is of the function before only when it is a closure.
-        if letter != 'F' && letter != 'U' || held == 0 || text[0] != '.' { done() }
+        if !code() || held == 0 || text[0] != '.' { done() }
         ready = false
         if letter == 0 { break }
         if letter != 'O' {
@@ -168,8 +168,9 @@ fn heading() {
         }
     }
 }
+fn code() -> bool { return letter == 'F' || letter == 'U' || letter == 'L' }
 fn record() {
-    if letter != 'F' && letter != 'U' {
+    if !code() {
         skip(letter)
         return
     }
@@ -184,7 +185,7 @@ fn skip(k: u8) {
             loop {
                 let c = load.byte()
                 if c == 0 { break }
-                if c == 255 { load.num() } else { for i in 0..c { load.byte() } }
+                if c >= 254 { load.num() } else { for i in 0..c { load.byte() } }
             }
         }
         'X' => {

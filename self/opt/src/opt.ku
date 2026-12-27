@@ -1,12 +1,12 @@
 // Going through the statements of a function, and what makes them fewer.
 unsafe
 use tree_arms
+use fun
 use tree_items
 use tree_sts
 use tree_vars
 use mem
 use tree
-use load
 use simp
 use look
 use syms
@@ -34,18 +34,18 @@ pub fn new(w: u8, flags: u8) -> *tree.Var {
 }
 // Puts it, and those behind it, behind all others.
 pub fn join(v: *tree.Var) {
-    var to = &load.vars
+    var to = &fun.vars
     while let Some(l) = to.* { to = &l.next }
     to.* = Some(v)
 }
 pub fn settle() {
-    for v in tree_vars.of(load.vars) {
+    for v in tree_vars.of(fun.vars) {
         v.home = None
         v.until = None
     }
 }
 pub fn is_param(v: *tree.Var) -> bool {
-    for p in tree_items.of(load.params) {
+    for p in tree_items.of(fun.params) {
         if p.a as *tree.Var == v { return true }
     }
     return false
@@ -222,7 +222,7 @@ fn other(e: *tree.Ex) -> *tree.Ex {
     return e
 }
 pub fn recount(l: Option<*tree.St>) {
-    for v in tree_vars.of(load.vars) {
+    for v in tree_vars.of(fun.vars) {
         v.uses = 0
         v.first = 0
     }
@@ -704,7 +704,7 @@ fn apart(e: *tree.Ex) -> *tree.Ex {
     return e
 }
 fn slots(l: Option<*tree.St>) {
-    var rest = load.vars
+    var rest = fun.vars
     while let Some(v) = rest {
         v.until = None
         v.last = 0
@@ -712,7 +712,7 @@ fn slots(l: Option<*tree.St>) {
     }
     map(l, SEE)
     var any = false
-    rest = load.vars
+    rest = fun.vars
     while let Some(v) = rest {
         rest = v.next
         if let Some(p) = parts(v) && v.last == 0 && v.flags & (tree.BLOCK | tree.TAKEN) != 0 {
@@ -729,7 +729,7 @@ fn slots(l: Option<*tree.St>) {
         map(l, APART)
         hit = true
     }
-    rest = load.vars
+    rest = fun.vars
     while let Some(v) = rest {
         v.until = None
         rest = v.next

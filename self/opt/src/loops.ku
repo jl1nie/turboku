@@ -1,10 +1,10 @@
 // Loops that walk through arrays with pointers and count in bytes.
 unsafe
 use tree_items
+use fun
 use tree_sts
 use mem
 use tree
-use load
 use simp
 use look
 use opt
@@ -16,7 +16,7 @@ const MOST: u8 = 2              // pointers that walk at the same time: there ar
 var list: Option<*tree.St>      // where the loop stands
 
 pub fn better(b: Option<*tree.St>) -> Option<*tree.St> {
-    var rest = load.vars
+    var rest = fun.vars
     var any = false
     while let Some(v) = rest {
         // Small numbers in a byte.

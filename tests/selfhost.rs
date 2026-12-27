@@ -844,6 +844,13 @@ fn outside_stops_and_inside_costs_nothing() {
 /// An index outside stops at the same place, whatever each compiler knows of it.
 #[test]
 fn random_ranges() {
+    ranges_agree(1_000_000, ranges::program)
+}
+#[test]
+fn random_calls() {
+    ranges_agree(2_000_000, ranges::calling)
+}
+fn ranges_agree(from: u64, program: fn(u64) -> String) {
     let count: u64 = std::env::var("KU_RANGES").ok().and_then(|n| n.parse().ok()).unwrap_or(120);
     let next = std::sync::atomic::AtomicU64::new(0);
     let said = |i: &Image| run(i, &["x"]).map(|r| (r.0, r.1.split('$').next().unwrap().to_string()));
@@ -851,11 +858,11 @@ fn random_ranges() {
     std::thread::scope(|s| {
         for _ in 0..8 {
             s.spawn(|| loop {
-                let seed = 1_000_000 + next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                if seed >= 1_000_000 + count {
+                let seed = from + next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                if seed >= from + count {
                     break;
                 }
-                let src = ranges::program(seed);
+                let src = program(seed);
                 let r = ku::compile_for(&src, &Options { range: ku::codegen::Range::All, ..small() }, project::target("fuzix").unwrap());
                 let i = with(fenced(), &[("main", &src)], (seed % 3) as u8);
                 match (r, i) {

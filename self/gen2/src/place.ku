@@ -1,10 +1,10 @@
 // Which variables live in U and Y: some choices are tried, the best one is written.
 unsafe
 use tree_items
+use fun
 use tree_vars
 use mem
 use tree
-use load
 use ins
 use gen
 use peep
@@ -29,7 +29,7 @@ var fixed: Option<*tree.Var>    // comes in Y and stays there
 var out: Option<*tree.Var>      // is no good in a register: only the others with it were
 fn fits(v: *tree.Var) -> bool { return Some(v) != out && v.reg == 0 && v.w == 2 && v.uses > 0 && v.flags & (tree.TAKEN | tree.BLOCK | tree.BYTES) == 0 }
 fn none() {
-    for v in tree_vars.of(load.vars) {
+    for v in tree_vars.of(fun.vars) {
         v.reg = 0
     }
 }
@@ -37,7 +37,7 @@ fn none() {
 fn most(r: u8) -> Option<*tree.Var> {
     var best: Option<*tree.Var> = None
     var high: u16 = 0
-    var rest = load.vars
+    var rest = fun.vars
     while let Some(v) = rest {
         if fits(v) && worth(v) > high && (r == 0 && rest != fixed || r != 0 && free(v, r)) {
             best = rest
@@ -56,7 +56,7 @@ fn give(v: Option<*tree.Var>, r: u8) {
     }
 }
 fn free(v: *tree.Var, r: u8) -> bool {
-    for o in tree_vars.of(load.vars) {
+    for o in tree_vars.of(fun.vars) {
         if o.reg == r && !peep.apart(o, v) { return false }
     }
     return true
@@ -67,7 +67,7 @@ fn worth(v: *tree.Var) -> u16 {
 }
 fn key() -> u16 {
     var k: u16 = 1
-    for v in tree_vars.of(load.vars) {
+    for v in tree_vars.of(fun.vars) {
         k = (k << 5) ^ (k >> 11) ^ (k << 2) ^ u16(v.reg)
     }
     return k
@@ -134,7 +134,7 @@ fn likely() {
 }
 // Whether another one is in U too.
 fn shared(u: Option<*tree.Var>) -> bool {
-    var rest = load.vars
+    var rest = fun.vars
     while let Some(v) = rest {
         if v.reg == ins.U && rest != u { return true }
         rest = v.next
@@ -148,9 +148,9 @@ pub fn function(sym: u16, b: Option<*tree.St>) {
     fixed = None
     out = None
     // With outer variables Y is not free.
-    let taken = load.ret & 16 != 0 || load.makes_env
-    if load.ret & 16 != 0 && !load.makes_env {
-        for p in tree_items.of(load.params) {
+    let taken = fun.ret & 16 != 0 || fun.makes_env
+    if fun.ret & 16 != 0 && !fun.makes_env {
+        for p in tree_items.of(fun.params) {
             // The last one.
             fixed = Some(p.a as *tree.Var)
         }

@@ -313,7 +313,7 @@ Inside `-O2`:
 - In a short loop, if A is free, the count is kept in A and not on the stack.
 - Comparing with a number whose low byte is 0 looks only at the high byte.
 - The variables for U and Y are chosen from the two most used. First only the first is placed; if that is better, the second is placed with it. If not, it is compared with only the second, and with neither. If the first is a pointer it is assumed to pay, and the form with neither is not tried first. If a counter in U is compared with 0, the pair with U and Y swapped is tried as well. Once one is chosen, variables not needed at the same time go into the same register. If a different choice leads to the same placement, it is not compiled again.
-- The stretch in which a variable is used is remembered by statement number. A variable that first gets its value in a branch of an `if` or `match` inside a loop, and is used only in that branch, lasts to the end of the branch. If it is used elsewhere too, it is taken to last through the whole outermost loop (`load.ku`; the same for `-O0` and `-O1`).
+- The stretch in which a variable is used is remembered by statement number. A variable that first gets its value in a branch of an `if` or `match` inside a loop, and is used only in that branch, lasts to the end of the branch. If it is used elsewhere too, it is taken to last through the whole outermost loop (`fun.ku`; the same for `-O0` and `-O1`).
 - When counting uses, the right side of arithmetic and comparisons is not counted (except for multiplication and division). It can be used straight from memory, as in `addd 2,s`, so putting it in a register would be slower.
 - If a number is first and other variables go into the same register, the choice without the first is tried too; otherwise there is no telling which of them brings the gain. If leaving it out is better but only by up to about 4%, the first is tried in the other register.
 - In an expression with four or more additions or logical operations in a row, only the inner three are tried in various ways; the rest are added from left to right. Trying at every level would use 90 bytes of stack each, and time as well.
@@ -340,7 +340,7 @@ Mistakes found are collected in the file that would have been the output. At the
 
 From `ku-lex` to `ku-parse` goes a file of tokens. Names are numbers, and a line number appears only where the line changes. A constant becomes `TYPED` (type and value). The numbers are in `self/common/src/token.ku`. The first two bytes (`K` and the version) are followed by four that say where the table of names is (known only at the end, so it is filled in before closing).
 
-From `ku-parse` to `ku-lower` goes a tree with types. For each function: `F`, its number, its name, the type of the result, for one that returns a value the name of the file and the last line, the table of variables, and the statements. Strings go in where they are used. The numbers of statements and expressions are at the top of `self/parse/src/fr.ku`.
+From `ku-parse` to `ku-lower` goes a tree with types. For each function: `F` (`U` in a file with `unsafe`, `L` if only its own file can call it), its number, its name, the type of the result, for one that returns a value the name of the file and the last line, the table of variables, and the statements. Strings go in where they are used. The numbers of statements and expressions are at the top of `self/parse/src/fr.ku`.
 
 A function that touches owned values, or has variables without a value, is preceded by an `O` record and forms one unit with the closures in it: `O`, the number of closures, the name of the file, the first line, the last line, and then the `F` records. Within it, there is more:
 
@@ -373,20 +373,20 @@ Sizes when compiled by itself (bytes), and cycles to compile (all stages togethe
 
 | Stage | `-O0` | `-O1` | `-O2` | To compile with `-O0` | With `-O1` | With `-O2` |
 |---|---|---|---|---|---|---|
-| `ku-lex` | 17,236 | 16,586 | 15,814 | 123 | 186 | 389 |
-| `ku-parse` | 43,299 | 41,361 | 39,664 | 420 | 673 | 1,323 |
-| `ku-borrow` | 18,587 | 17,127 | 15,963 | 183 | 302 | 785 |
-| `ku-lower` | 33,499 | 31,719 | 30,676 | 331 | 534 | 1,041 |
-| `ku-opt` | 32,127 | 29,836 | 28,588 | 324 | 569 | 1,142 |
-| `ku-gen` | 18,987 | 18,022 | 16,854 | 188 | 307 | 583 |
-| `ku-gen2` | 37,083 | 35,375 | 33,351 | 369 | 590 | 1,198 |
-| `ku-link` | 5,579 | 5,354 | 4,618 | 49 | 78 | 183 |
-| `ku-cache` | 7,677 | 7,343 | 6,672 | 87 | 132 | 289 |
+| `ku-lex` | 17,236 | 16,586 | 15,809 | 113 | 176 | 379 |
+| `ku-parse` | 43,396 | 41,451 | 39,738 | 422 | 675 | 1,326 |
+| `ku-borrow` | 18,608 | 17,148 | 15,979 | 171 | 290 | 773 |
+| `ku-lower` | 36,059 | 33,842 | 32,643 | 344 | 572 | 1,115 |
+| `ku-opt` | 32,127 | 29,836 | 28,583 | 327 | 573 | 1,145 |
+| `ku-gen` | 18,987 | 18,022 | 16,849 | 190 | 309 | 584 |
+| `ku-gen2` | 37,083 | 35,375 | 33,346 | 372 | 592 | 1,201 |
+| `ku-link` | 5,570 | 5,345 | 4,606 | 54 | 82 | 187 |
+| `ku-cache` | 7,677 | 7,343 | 6,667 | 82 | 127 | 283 |
 
 - At every level, compiling again gives the same result to the byte.
 - These are for a first compilation, without an earlier result. `-O2` includes what is kept for the next time.
 - The cycles were measured in the environment that imitates the calls of FUZIX, running the stages as compiled by the Rust version with `--size --no-inline`. Time for reading and writing the disk is not included. Most of the time of `-O2` is spent in `ku-gen2`.
-- Memory is shortest when `ku-parse` compiles `ku-lower`. A `ku-parse` made with `-O2` has about 4.2KB left, with `-O1` about 2.4KB, with `-O0` about 0.5KB (the one distributed is about as small as `-O2`). Declarations have only the fields their kind needs (constant 7, variable 9, function 11, type 13 bytes), and identical parameter lists are stored once. Fields of a struct and variants of an enum lie side by side (4 bytes each, 2 for a value a variant holds), and where the next one is is remembered as a distance. Strings are read into the start of the free memory and then copied into the tree. There can be up to 160 types while compiling one function. The marks for following owned values (line numbers and the like) are attached only to functions that touch such values. For `ku-gen2` it is short when compiling `ku-parse`: about 4.2KB left when made with `-O2`, 2.2KB with `-O1`, 0.6KB with `-O0`. An instruction takes 11 bytes, and a large function has more than 700. `ku-lower` has 3.3KB or more left at every level.
+- Memory is shortest when `ku-parse` compiles `ku-gen2`, itself or `ku-lower`. A `ku-parse` made with `-O2` has about 4.2KB left, with `-O1` about 2.5KB, with `-O0` about 0.5KB (the one distributed is about as small as `-O2`). Declarations have only the fields their kind needs (constant 7, variable 9, function 11, type 13 bytes), and identical parameter lists are stored once. Fields of a struct and variants of an enum lie side by side (4 bytes each, 2 for a value a variant holds), and where the next one is is remembered as a distance. Strings are read into the start of the free memory and then copied into the tree. There can be up to 160 types while compiling one function. The marks for following owned values (line numbers and the like) are attached only to functions that touch such values. For `ku-gen2` it is short when compiling `ku-parse`: about 4.2KB left when made with `-O2`, 2.2KB with `-O1`, 0.6KB with `-O0`. An instruction takes 11 bytes, and a large function has more than 700. `ku-lower` has 5.9KB or more left at every level.
 - FUZIX guarantees 1KB of stack. Expressions nest deeply in `ku-gen2`, so its variables were reduced to give it about 1.4KB. Compiled by itself with `-O2`, it uses about 1.0KB of that (the length of the paths in the arguments uses the same space). An expression too deep even for that stops with "something is nested too deep".
 
 ## 26. How views are checked
@@ -409,7 +409,7 @@ let n = min(s.len, 8); for i in 0..n { a[i] = s[i] }
 
 (The `;` stands for the end of a line, to make it easier to read.)
 
-The following is not known, so the check remains: an index that uses a global variable, a variable whose address was passed, or one used by a closure; a promise that a parameter is always within the range (the Rust version knows some of these, see "Ranges of parameters" below); a comparison with the count of a list (including the same index again after the first check); an expression whose addition might overflow its type.
+The following is not known, so the check remains: an index that uses a global variable, a variable whose address was passed, or one used by a closure; a promise that a parameter is always within the range, unless all calls can be seen (see "Ranges of parameters" below); a comparison with the count of a list (including the same index again after the first check); an expression whose addition might overflow its type.
 
 A check that remains is 7 to 12 bytes: a comparison, a branch and a call. If even one remains, the routine that writes the address and stops is added, about 130 bytes (about 50 of them shared with `panic`).
 
@@ -417,7 +417,7 @@ A check that remains is 7 to 12 bytes: a comparison, a branch and a call. If eve
 
 Marking and removing are separate stages. `ku-parse` marks every index that is not a number, in files that are not `unsafe`, with kind 62 (less than) or 63 (at most). `bounds.ku` in `ku-lower` decides for each whether it is needed. For a loop, it verifies whether what is known at the start still holds after one turn, throws away what does not, and goes over it again. Up to 16 facts are remembered at a place; any more are taken as not known (which only leaves a check in). In the Rust version it is `src/bounds.rs`.
 
-### Ranges of parameters (only in the Rust version for now)
+### Ranges of parameters
 
 A function that is not `pub` can be called only from its own file, so all its calls can be seen. The least and the most that any call gives for each number, and for the length of each slice, are collected and taken as known at the start of the function.
 
@@ -433,4 +433,12 @@ It begins with `place(0)`, and each time a call passes something new the range i
 
 - Functions whose address is used as a value, those called by `drop`, `main`, and those that are `pub` are taken to receive anything. The contents of other files are not looked at, so compiling one file at a time gives the same result.
 - Relations between parameters (such as `i` always being less than `s.len`) are not remembered.
-- In eight queens (`demo/race/queens.ku`) all six checks that had remained are gone, and it takes 4.56 million cycles, the same as without range checks. The ku version does not have this yet (5.22 million).
+- In eight queens (`demo/race/queens.ku`) all six checks that had remained are gone, and it runs as fast as without range checks: with the ku version 4.57 million cycles (5.22 million before), with the Rust version 4.56 million.
+
+In the ku version `ku-lower` reads one function at a time and keeps no trees, so it does this in three steps (`self/lower/src/reach.ku`).
+
+1. It goes over the file once, as before. A function that only its own file can call is put off if one of its checks remains. The others are written at once. What functions that can get anything pass on is collected; of the rest only which functions they call is kept.
+2. If any were put off, those and all functions that lead to them are read again from the file, until no range grows any more.
+3. Those that were put off are read once more and written.
+
+`ku-parse` marks such functions (`L` instead of `F`), the calls of them (kind 39), and the addresses of functions in the first values of variables (254 instead of 255). The table for all this has at most 2KB; what does not fit is taken as unknown. tku needs 1.4KB. `ku-lower` takes 41% longer to compile tku, which is 2% of the whole compilation with `-O2`; `queens` itself compiles faster than before, as there is less code.

@@ -91,6 +91,7 @@ pub const FIXED: u8 = 36        // only in the file: a GLOB that does not change
 pub const HERE: u8 = 37         // where the variables of this function are that closures use
 pub const USED: u8 = 61         // only in the file: a variable, and a value that has its address
 pub const CALLV: u8 = 38        // args, then what is called
+pub const CALLO: u8 = 39        // only in the file: a CALL of what only its own file can call
 // Never in the file: a..b in brackets, and a chain without its end; a: a Chain.
 const RANGE: u8 = 39
 const CHAIN: u8 = 58

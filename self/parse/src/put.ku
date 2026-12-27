@@ -37,6 +37,8 @@ pub fn id(s: *sy.Sym) -> u16 {
     }
     return s.val - 1
 }
+// Only its own file can call it, and there all is checked.
+fn closed(s: *sy.Sym) -> bool { return s.flags & (sy.PUB | sy.EXT) == 0 && lex.files[s.what & sy.FILE].uses & 1 == 0 }
 fn check(e: *fr.Node) {
     var v = e.val
     let h = fr.high(e)
@@ -275,6 +277,7 @@ fn first(e: *fr.Node, o: u8) {
             root = s.ty
         }
         fr.LOCAL => root = (e.a as *fr.Var).ty
+        fr.CALL => if closed((e as *fr.Call).what) { op = fr.CALLO }
         fr.DEREF | fr.CAST => if sy.k(e.a.ty) == sy.PTR { root = sy.ta[sy.res(e.a.ty)] }
         _ => {}
     }
@@ -592,6 +595,7 @@ fn one(first: Option<*fr.Var>, body: Option<*fr.St>, ret: u8, result: Option<*fr
     if lex.trusted() { letter = 'U' }
     if let Some(s) = itself {
         if s.flags & sy.SAID != 0 && !sy.has(s.ty, sy.VIEW) { lex.bad(why.FROM_STANDS) }
+        if closed(s) { letter = 'L' }
         heading(letter, s)
     } else {
         file.byte(letter)
@@ -645,7 +649,7 @@ pub fn empty(s: *sy.Sym) {
 // The first value of a variable: runs of bytes with their length before them.
 var run: u16
 fn d(x: u8) {
-    if run == 0xffff || mem.code[run] == 254 {
+    if run == 0xffff || mem.code[run] == 253 {
         run = mem.n
         b(0)
     }
@@ -720,7 +724,7 @@ fn value(v: *fr.Node, ty: u8) {
     }
     if e.op == fr.ADDR && sy.k(e.ty) == sy.FUN {
         if !sy.unify(e.ty, t) { sy.differ(t, e.ty) }
-        b(255)
+        b(254)
         n(id(e.a.a as *sy.Sym))
         run = 0xffff
         return

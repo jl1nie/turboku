@@ -2,8 +2,8 @@
 // places of the variables, and the bytes.
 unsafe
 use mem
+use fun
 use tree
-use load
 use obj
 use ins
 use gen
@@ -344,7 +344,7 @@ fn mask(r: u8) -> u8 {
 }
 // Goes through all variables and temporaries.
 fn next(from: Option<*tree.Var>) -> Option<*tree.Var> {
-    var n = load.vars
+    var n = fun.vars
     if let Some(v) = from {
         if v.flags & gen.TMP != 0 {
             if v == &gen.temps[gen.TEMPS - 1] { return None }

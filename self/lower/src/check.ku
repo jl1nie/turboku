@@ -9,7 +9,6 @@ unsafe
 use con
 use os
 use mem
-use load
 use lines
 use event
 use say
@@ -35,25 +34,29 @@ pub const DROP: u8 = 1
 pub const FLAG: u8 = 2          // the loop at the point `turns` begins: v is not given away
 pub const MARK: u8 = 3          // it is, before a break
 pub const UNLESS: u8 = 4        // dropped if it is not
-const MOST_ACTS: u16 = 800
 const AFTER: u16 = 0xffff       // the point behind the loop, which comes next
-pub var acts: *Act = say.NOWHERE as *Act
+// They lie behind what is kept, and move with that.
+pub fn acts() -> *Act { return mem.code as *Act }
 pub var count: u16
 var point: u16                  // the last one
 fn act(p: u16, how: u8, v: u16, turns: u16) {
-    if count == MOST_ACTS { say.bad("too many values with owners in one function") }
-    acts[count] = Act(p, turns, u8(v), how)
+    let a = &acts()[count]
     count += 1
+    mem.n += sizeof(Act)
+    mem.room()
+    a.* = Act(p, turns, u8(v), how)
 }
 fn clear(p: u16) {
+    let a = acts()
     var k: u16 = 0
     for i in 0..count {
-        if acts[i].point != p {
-            acts[k] = acts[i]
+        if a[i].point != p {
+            a[k] = a[i]
             k += 1
         }
     }
     count = k
+    mem.n = k * sizeof(Act)
 }
 // ---- mistakes ----
 fn head() {
@@ -284,7 +287,7 @@ fn turns(zero: bool, closure: bool) {
         if out[0] == 0 { ended(out, there, before) }
         merge(exits)
         if back[0] == 0 { for j in 0..there { first[live[j]] |= back[live[j]] & HELD } }
-        mem.low = l
+        mem.give(mem.low - l)
         lives = there
         if !more || same(first, start) { break }
         more = false
@@ -417,7 +420,7 @@ fn list() {
             event.POINT => {
                 point = word()
                 clear(point)
-                for i in 0..count { if acts[i].point == AFTER { acts[i].point = point } }
+                for i in 0..count { if acts()[i].point == AFTER { acts()[i].point = point } }
             }
             event.IF | event.MATCH => arms(k)
             event.LOOP => turns(byte() != 0, false)
@@ -484,7 +487,6 @@ pub fn function(it: u16, first_line: u16) -> bool {
     mem.n = 0
     text = mem.keep(n)
     pos = 0
-    acts = mem.take(MOST_ACTS * sizeof(Act)) as *Act
     count = 0
     point = 0
     at = mem.take(many * 2) as *u16
@@ -504,7 +506,7 @@ pub fn function(it: u16, first_line: u16) -> bool {
     starts = now
     list()
     leave(0)
-    if it != 0 && (0..count).any(|i| u16(acts[i].v) == it) {
+    if it != 0 && (0..count).any(|i| u16(acts()[i].v) == it) {
         line = first_line
         bad(it, "has to be taken apart here, as this is what drops it")
         end()

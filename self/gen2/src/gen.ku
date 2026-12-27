@@ -2,11 +2,11 @@
 // registers already is used again.
 unsafe
 use tree_arms
+use fun
 use tree_items
 use mem
 use say
 use tree
-use load
 use simp
 use look
 use ins
@@ -1806,7 +1806,7 @@ fn simple(s: *tree.St) {
         tree.RET => {
             if let Some(a) = (s as *tree.Ret).a {
                 let e = lift(a, true)
-                if load.ret & 8 != 0 { to_x(e) } else { ev(e) }
+                if fun.ret & 8 != 0 { to_x(e) } else { ev(e) }
             }
             ret()
         }
@@ -1835,12 +1835,12 @@ fn call_two(s: *tree.St) {
 fn ret() {
     if !live { return }
     var m = ins.D
-    match load.ret & 7 {
+    match fun.ret & 7 {
         0 => m = 0
         1 => m = ins.B
         3 => m = ins.B | ins.X
         4 => m = ins.D | ins.X
-        _ => if load.ret & 8 != 0 { m = ins.X }
+        _ => if fun.ret & 8 != 0 { m = ins.X }
     }
     put(ins.RET, ins.NO, m, 0, 0)
     live = false
@@ -2373,18 +2373,18 @@ pub fn build(body: Option<*tree.St>) {
     head.* = ins.Ins(None, ins.ENTER, ins.NO, 0, 0, place_of_w, 0, 0)
     last = head
     // Where the values come from.
-    let env = load.ret & 16 != 0
+    let env = fun.ret & 16 != 0
     var in_d: Option<*tree.Var> = None
     var in_x: Option<*tree.Var> = None
     var in_y: Option<*tree.Var> = None
     var ptr: Option<*tree.Item> = None
-    var rest = load.params
+    var rest = fun.params
     while let Some(p) = rest {
         if ptr == None && !(env && p.next == None) && (p.a as *tree.Var).flags & tree.PTR != 0 { ptr = rest }
         rest = p.next
     }
     var off: u16 = 0
-    rest = load.params
+    rest = fun.params
     while let Some(p) = rest {
         let v = p.a as *tree.Var
         if env && p.next == None { in_y = Some(v) } else if rest == ptr { in_x = Some(v) } else if in_d == None { in_d = Some(v) } else if ptr == None && in_x == None && v.w == 2 { in_x = Some(v) } else {
@@ -2403,7 +2403,7 @@ pub fn build(body: Option<*tree.St>) {
     if let Some(v) = in_y && v.reg != ins.Y {
         if v.reg != 0 { tfr(ins.Y, ins.U) } else { slot(ins.STY, v, 0) }
     }
-    rest = load.params
+    rest = fun.params
     while let Some(p) = rest {
         let v = p.a as *tree.Var
         if v.flags & STACKED != 0 && v.reg != 0 { slot(ld(v.reg), v, 0) }

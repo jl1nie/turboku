@@ -1,0 +1,342 @@
+// Reads a function of the file between the stages, as a tree.
+unsafe
+use tree_vars
+use say
+use mem
+use tree
+use load
+
+pub var vars: Option<*tree.Var> // all, in the order of their numbers
+pub var params: Option<*tree.Item>
+pub var ret: u8                 // bytes of the result, 8: in X, 16: with outer variables
+pub var makes_env: bool         // calls something that wants a place of outer variables
+var table: **tree.Var = say.NOWHERE as **tree.Var
+var pos: u16                    // number of the statement
+var span: Option<*tree.Span>    // the innermost loop, or branch with something of its own
+var fresh: bool                 // directly in the body of that loop, or of a branch in it
+var mine: bool                  // and the span is that of this block
+var weight: u16
+
+fn use_of(n: u16, set: bool) -> *tree.Var {
+    let v = table[n]
+    let p = pos + u16(set)
+    if v.uses < 50000 { v.uses += weight }
+    if v.first != 0 { inner(v) } else if span == None { v.first = p } else if set && fresh {
+        // Set anew in each turn; in a branch it lasts no longer than that, unless it is seen
+        // elsewhere too.
+        if !mine {
+            let l = mem.take(sizeof(tree.Span)) as *tree.Span
+            l.up = span
+            l.first = 0
+            span = Some(l)
+            mine = true
+        }
+        v.home = span
+        v.first = p
+    } else { v.first = outer(v) }
+    v.last = p
+    return v
+}
+// Seen before: in a loop inside of its home it lasts until the end of that.
+fn inner(v: *tree.Var) {
+    if span == v.home { return }
+    var loop_: Option<*tree.Span> = None
+    var s = span
+    while let Some(p) = s && s != v.home {
+        if p.first != 0 { loop_ = s }
+        s = p.up
+    }
+    if s == None && let Some(h) = v.home {
+        // Used behind its loop or branch: it is needed all through.
+        let all = outermost(h)
+        v.first = min(v.first, all.first)
+        v.home = None
+        v.until = Some(all)
+    }
+    if loop_ != None { v.until = loop_ }
+}
+fn outermost(l: *tree.Span) -> *tree.Span {
+    var s = l
+    while let Some(p) = s.up { s = p }
+    return s
+}
+// First seen inside of loops, and not as something new.
+fn outer(v: *tree.Var) -> u16 {
+    let Some(l) = span else { return pos }
+    let s = outermost(l)
+    v.until = Some(s)
+    return s.first
+}
+fn whole(v: *tree.Var) {
+    if v.first == 0 { v.first = outer(v) } else { inner(v) }
+    v.last = pos + 1
+}
+pub fn ex() -> *tree.Ex {
+    let o = load.byte()
+    let w = o >> 6
+    var op = o & 63
+    match op {
+        tree.INT => {
+            if w == 1 { return tree.int(w, u16(load.byte())) }
+            return tree.int(w, load.word())
+        }
+        tree.LOCAL => return use_of(load.num(), false) as *tree.Ex
+        3 | 4 => {
+            let n = load.num() as *tree.Ex
+            var v: u16 = 0
+            if op == 4 { v = load.word() }
+            return tree.one(tree.ADDR, 2, v, n)
+        }
+        tree.FRAME => {
+            let v = use_of(load.num(), false)
+            // Whoever has the address may use it at any time.
+            v.flags |= tree.TAKEN
+            return tree.one(tree.FRAME, 2, load.word(), v as *tree.Ex)
+        }
+        tree.LOAD => return place(w)
+        tree.ELEM => {
+            if load.byte() != 0 { op = tree.ELEMS }
+            let n = tree.bare(op, 2, load.word())
+            n.len = load.word()
+            n.a = ex()
+            n.b = ex()
+            return n
+        }
+        tree.CALL => return call(w)
+        tree.HELP => {
+            let k = load.num()
+            let p = mem.take(k)
+            for i in 0..k { p[i] = load.byte() }
+            return tree.one(op, 2, k, p as *tree.Ex)
+        }
+        _ => {}
+    }
+    let a = ex()
+    if tree.binary(op) {
+        let b = ex()
+        // Behind an instruction a variable is best in memory: that is no reason for a register.
+        // What multiplies or divides goes to X.
+        if b.op == tree.LOCAL && (op < tree.MUL || op > tree.REMS) {
+            let v = b as *tree.Var
+            v.uses -= min(weight, v.uses)
+        }
+        return tree.node(op, w, 0, a, b)
+    }
+    return tree.one(op, w, 0, a)
+}
+// The address of something in memory, as a LOAD of `w` bytes.
+fn place(w: u8) -> *tree.Ex {
+    let a = ex()
+    if a.op == tree.ADD && a.b.op == tree.INT { return tree.one(tree.LOAD, w, a.b.val, a.a) }
+    return tree.one(tree.LOAD, w, 0, a)
+}
+fn call(w: u8) -> *tree.Ex {
+    let m = u16(load.byte())
+    if m & tree.ENV != 0 { makes_env = true }
+    var f: u16 = 0
+    if m & tree.VIA == 0 { f = load.num() }
+    let a = items(load.num())
+    let e = tree.bare(tree.CALL, w, m) as *tree.Call
+    e.args = a
+    e.f = f
+    return e as *tree.Ex
+}
+fn items(n: u16) -> Option<*tree.Item> {
+    var first: Option<*tree.Item> = None
+    var to = &first
+    for i in 0..n {
+        let e = tree.item(ex(), None)
+        to.* = Some(e)
+        to = &e.next
+    }
+    return first
+}
+pub fn block(inside: bool) -> Option<*tree.St> {
+    let was = fresh
+    let had = mine
+    let out = span
+    mine = inside
+    fresh = inside || span != None
+    var first: Option<*tree.St> = None
+    var to = &first
+    loop {
+        let op = load.byte()
+        if op == 0 { break }
+        let s = stmt(op)
+        to.* = Some(s)
+        to = &s.next
+    }
+    fresh = was
+    mine = had
+    span = out
+    return first
+}
+fn stmt(o: u8) -> *tree.St {
+    pos += 2
+    var op = o
+    if op == 9 { op = tree.RET }
+    if op == 13 { op = tree.RETE }
+    let s = tree.statement(op)
+    match o {
+        tree.SET => {
+            // The variable stands first, but is set last.
+            let n = load.num()
+            s.b = ex()
+            s.a = use_of(n, true) as *tree.Ex
+        }
+        tree.STORE => {
+            s.a = place(0)
+            s.b = ex()
+            s.a.w = s.b.w
+        }
+        tree.EXPR | tree.RET | tree.RETE => s.a = ex()
+        tree.IF => {
+            s.a = ex()
+            let i = s as *tree.If
+            i.then = block(false)
+            i.other = block(false)
+        }
+        tree.LOOP => loop_(s as *tree.Loop)
+        tree.SWITCH => {
+            s.k = load.byte()
+            s.a = ex()
+            let q = s as *tree.Switch
+            var to = &q.arms
+            for i in 0..load.num() {
+                let a = tree.statement(tree.ARM) as *tree.Arm
+                var key = &a.keys
+                for j in 0..load.num() {
+                    let x = tree.item(tree.int(s.a.w, load.word()), None)
+                    key.* = Some(x)
+                    key = &x.next
+                }
+                a.body = block(false)
+                to.* = Some(a)
+                to = &a.next
+            }
+            q.other = block(false)
+        }
+        tree.CALLE => {
+            let t = load.num()
+            let x = load.num()
+            s.c = call(0)
+            s.a = use_of(t, true) as *tree.Ex
+            s.b = use_of(x, true) as *tree.Ex
+        }
+        13 => {
+            s.a = ex()
+            s.b = ex()
+        }
+        tree.WIDE => {
+            let d = s as *tree.Wide
+            d.k = load.byte()
+            d.n = u16(load.byte())
+            let h = load.num()
+            let l = load.num()
+            if d.k <= tree.WSUB { d.from = items(4) }
+            // What it reads must not lie where it writes.
+            pos += 1
+            let x = use_of(h, true)
+            let y = use_of(l, true)
+            x.first = min(x.first, pos - 1)
+            y.first = min(y.first, pos - 1)
+            x.flags |= tree.BYTES
+            y.flags |= tree.BYTES
+            d.h = x
+            d.l = y
+            pos += 1
+        }
+        _ => {}
+    }
+    return s
+}
+fn loop_(s: *tree.Loop) {
+    let m = load.byte()
+    s.k = load.byte()
+    let l = mem.take(sizeof(tree.Span)) as *tree.Span
+    l.up = span
+    l.first = pos
+    span = Some(l)
+    let was = fresh
+    let w = weight
+    fresh = false
+    if weight < 200 { weight *= 5 }
+    if m & 4 != 0 {
+        let v = table[load.num()]
+        whole(v)
+        s.count = Some(v)
+        s.n = load.word()
+    }
+    if m & 1 != 0 { s.top = Some(ex()) }
+    fresh = true
+    s.body = block(true)
+    fresh = false
+    s.step = block(false)
+    pos += 2
+    if m & 2 != 0 { s.bottom = Some(ex()) }
+    pos += 1
+    l.last = pos
+    span = l.up
+    fresh = was
+    weight = w
+}
+// Behind its name. The body is what this gives.
+pub fn function() -> Option<*tree.St> {
+    ret = load.byte()
+    pos = 1
+    weight = 1
+    span = None
+    fresh = false
+    makes_env = false
+    let n = load.num()
+    // Only needed until all is read, so it stands on the other side.
+    table = mem.keep(n * 2) as **tree.Var
+    vars = None
+    var to = &vars
+    for i in 0..n {
+        let v = mem.take(sizeof(tree.Var)) as *tree.Var
+        let m = load.byte()
+        v.op = tree.LOCAL
+        v.w = m & 3
+        v.val = 0
+        v.me = v
+        v.next = None
+        v.flags = m & 0x7c
+        v.reg = 0
+        v.size = u16(v.w)
+        if m & tree.BLOCK != 0 { v.size = load.word() }
+        v.uses = 0
+        v.first = 0
+        v.last = 0
+        v.home = None
+        v.until = None
+        if m & tree.RANGE != 0 {
+            v.lo = load.word()
+            v.hi = load.word()
+        }
+        table[i] = v
+        to.* = Some(v)
+        to = &v.next
+    }
+    params = None
+    var p = &params
+    for i in 0..load.num() {
+        let v = table[load.num()]
+        v.first = 1
+        v.last = 1
+        let x = tree.item(v as *tree.Ex, None)
+        p.* = Some(x)
+        p = &x.next
+    }
+    let b = block(false)
+    mem.give(n * 2)
+    // Now the ends of the loops are known.
+    for v in tree_vars.of(vars) {
+        if let Some(l) = v.until { v.last = max(v.last, l.last) }
+        if v.flags & (tree.TAKEN | tree.BLOCK) != 0 && v.first != 0 {
+            v.first = 1
+            v.last = 0xffff
+        }
+    }
+    return b
+}

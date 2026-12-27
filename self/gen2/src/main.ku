@@ -1,5 +1,6 @@
 // From the file between the stages to code whose addresses are open:  ku-gen2 IN OUT
 use con
+use fun
 use os
 use mem
 use next
@@ -67,10 +68,10 @@ fn main(args: []mut *u8) -> u8 {
             'F' | 'O' => {
                 if str.eq(name, "main") { main = sym }
                 if k == 'O' {
-                    load.ret = load.byte()
+                    fun.ret = load.byte()
                     data(sym, true)
-                } else { place.function(sym, load.function()) }
-                if main == sym { gives = load.ret & 7 != 0 }
+                } else { place.function(sym, fun.function()) }
+                if main == sym { gives = fun.ret & 7 != 0 }
             }
             _ => say.bad("the file between the stages is damaged")
         }

@@ -12,6 +12,7 @@ use fr_sts
 use mem
 use sy
 use fr
+use reach
 
 struct Fact { a: Option<*fr.Var>, b: Option<*fr.Var>, d: i16 }
 const MOST: u8 = 16
@@ -401,6 +402,28 @@ fn items(l: Option<*fr.Item>) {
         visit(a.a)
     }
 }
+fn call(e: *fr.Node) {
+    if e.val == 0 {
+        items(fr.args(e))
+        return
+    }
+    let to = e.val as *reach.Fun
+    var i: u8 = 0
+    for a in fr_items.of(fr.args(e)) {
+        visit(a.a)
+        if reach.counts(a.a.ty) {
+            // What it is right now: the next one may change it.
+            if only == None && !now.dead {
+                var v: Value
+                if a.a.ty == sy.SLICE { length(a.a, &v) } else { value(a.a, &v) }
+                reach.gives(to, i, v.lo, v.hi)
+            }
+            i += 1
+        }
+    }
+    if now.dead { return }
+    if let Some(f) = only { reach.calls(f, to) } else { to.state |= reach.CALLED }
+}
 fn visit(e: *fr.Node) {
     match e.op {
         fr.DO => {
@@ -408,7 +431,11 @@ fn visit(e: *fr.Node) {
             visit(e.b)
             return
         }
-        fr.CALL | fr.MAKE => {
+        fr.CALL => {
+            call(e)
+            return
+        }
+        fr.MAKE => {
             items(fr.args(e))
             return
         }
@@ -434,11 +461,19 @@ fn visit(e: *fr.Node) {
     var n: Value
     value(e.a, &x)
     value(e.b, &n)
-    e.val = u16(!now.dead && x.lo >= 0 && under(e.a, &n, more))
+    // Where nothing gets, nothing is to be checked.
+    e.val = u16(now.dead || x.lo >= 0 && under(e.a, &n, more))
     if e.val == 0 {
+        unsure = true
         if x.v != None { add(None, x.v, 0 - x.d) }
         learn(e.a, e.b, more)
     }
+}
+// How long a slice is.
+fn length(s: *fr.Node, r: *Value) {
+    var e = s
+    while e.op == fr.DO { e = e.b }
+    if e.op == fr.PAIR { value(e.b, r) } else if e.op == fr.LOCAL && e.val == 0 && mine(e.a as *fr.Var) { holds(e.a as *fr.Var, r) } else { all(sy.SLICE, r) }
 }
 // The place gets this value.
 fn give(to: *fr.Node, from: *fr.Node) {
@@ -453,9 +488,7 @@ fn give(to: *fr.Node, from: *fr.Node) {
     var e = from
     while e.op == fr.DO { e = e.b }
     var t: Value
-    if w.ty == sy.SLICE {
-        if e.op == fr.PAIR { value(e.b, &t) } else if e.op == fr.LOCAL && e.val == 0 && mine(e.a as *fr.Var) { holds(e.a as *fr.Var, &t) } else { all(w.ty, &t) }
-    } else { value(e, &t) }
+    if w.ty == sy.SLICE { length(e, &t) } else { value(e, &t) }
     if t.v == v {
         // It moves: so does what is known.
         for f in &now.facts[..now.n] {
@@ -575,6 +608,22 @@ fn block(l: Option<*fr.St>) {
         stmt(s)
     }
 }
+fn match_(s: *fr.Match) {
+    visit(s.a)
+    let was = saved()
+    let end = dead()
+    var others = false
+    for a in fr_arms.of(s.arms) {
+        if a.keys == None { others = true }
+        copy(now, was)
+        block(a.body)
+        join_to(end)
+    }
+    if others { copy(now, end) } else {
+        copy(now, was)
+        join(end)
+    }
+}
 fn stmt(s: *fr.St) {
     let h = mem.high
     match s.op {
@@ -605,22 +654,7 @@ fn stmt(s: *fr.St) {
             join(end)
         }
         fr.LOOP | fr.UNTIL => loop_(s as *fr.Loop)
-        fr.MATCH => {
-            visit(s.a)
-            let was = saved()
-            let end = dead()
-            var others = false
-            for a in fr_arms.of((s as *fr.Match).arms) {
-                if a.keys == None { others = true }
-                copy(now, was)
-                block(a.body)
-                join_to(end)
-            }
-            if others { copy(now, end) } else {
-                copy(now, was)
-                join(end)
-            }
-        }
+        fr.MATCH => match_(s as *fr.Match)
         fr.BREAK => {
             join_to(leave)
             now.dead = true
@@ -638,11 +672,34 @@ fn stmt(s: *fr.St) {
     }
     mem.high = h
 }
-pub fn look(body: Option<*fr.St>) {
+pub var unsure: bool            // some of them stay
+var only: Option<*reach.Fun>    // it is not known yet what this one gets
+// given: who has what the parameters can be.
+pub fn look(body: Option<*fr.St>, given: Option<*reach.Fun>, early: bool) {
+    unsure = false
     if !found { return }
     let h = mem.high
     now = dead()
     now.dead = false
+    only = None
+    if let Some(f) = given {
+        if early { only = given } else { gets(f) }
+    }
     block(body)
     mem.high = h
+}
+fn gets(f: *reach.Fun) {
+    var i: u8 = 0
+    var rest = fr.all
+    while let Some(v) = rest {
+        if v.flags & fr.VPARAM != 0 && reach.counts(v.ty) {
+            let s = reach.span(f, i)
+            if mine(v) {
+                if s.lo > 0 || sy.signed(v.ty) { add(None, rest, s.lo) }
+                if s.hi != BIG { add(rest, None, 0 - s.hi) }
+            }
+            i += 1
+        }
+        rest = v.more
+    }
 }

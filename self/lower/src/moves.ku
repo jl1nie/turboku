@@ -423,36 +423,53 @@ fn list(l: *Option<*fr.St>) -> *Option<*fr.St> {
     return over(at, mark)
 }
 // Point: the one before it.
+fn begins(s: *fr.St) {
+    ex(s.b, s.val == 0, false, false)
+    now()
+    flight = 0
+    note(event.BEGINS, in_(s.a))
+    gets(s.a, s.b)
+    if s.b.op == fr.ADDR && in_(s.b.a) != 0 {
+        pointer = s.a.a as u16
+        array = u8(in_(s.b.a))
+    }
+}
+fn changes(s: *fr.St, point: u16) {
+    ex(s.b, true, false, false)
+    let v = mine(s.a)
+    if v != 0 {
+        now()
+        if s.val == 0 && sy.has_owner(s.a.ty) {
+            note(event.LOST, v)
+            word(point)
+        }
+        gets(s.a, s.b)
+    } else {
+        ex(s.a, false, false, false)
+        now()
+    }
+    flight = 0
+}
+fn loop_(l: *fr.Loop) {
+    byte(event.LOOP)
+    byte(u8(l.a != None))
+    let n = loops
+    if let Some(c) = l.a {
+        if l.ty != 0 && c.a.a as u16 == pointer && n < 16 {
+            locked[n] = array
+            loops += 1
+        }
+        value(c)
+    }
+    byte(0)
+    part(&l.body)
+    loops = n
+}
 fn stmt(s: *fr.St, point: u16) {
     match s.op {
         fr.LINE => pos = s.val
-        fr.INIT => {
-            ex(s.b, s.val == 0, false, false)
-            now()
-            flight = 0
-            note(event.BEGINS, in_(s.a))
-            gets(s.a, s.b)
-            if s.b.op == fr.ADDR && in_(s.b.a) != 0 {
-                pointer = s.a.a as u16
-                array = u8(in_(s.b.a))
-            }
-        }
-        fr.SET => {
-            ex(s.b, true, false, false)
-            let v = mine(s.a)
-            if v != 0 {
-                now()
-                if s.val == 0 && sy.has_owner(s.a.ty) {
-                    note(event.LOST, v)
-                    word(point)
-                }
-                gets(s.a, s.b)
-            } else {
-                ex(s.a, false, false, false)
-                now()
-            }
-            flight = 0
-        }
+        fr.INIT => begins(s)
+        fr.SET => changes(s, point)
         fr.EXPR => value(s.a)
         fr.PANIC => {
             value(s.a)
@@ -480,22 +497,7 @@ fn stmt(s: *fr.St, point: u16) {
             part(&i.then)
             part(&i.other)
         }
-        fr.LOOP | fr.UNTIL => {
-            let l = s as *fr.Loop
-            byte(event.LOOP)
-            byte(u8(l.a != None))
-            let n = loops
-            if let Some(c) = l.a {
-                if l.ty != 0 && c.a.a as u16 == pointer && n < 16 {
-                    locked[n] = array
-                    loops += 1
-                }
-                value(c)
-            }
-            byte(0)
-            part(&l.body)
-            loops = n
-        }
+        fr.LOOP | fr.UNTIL => loop_(s as *fr.Loop)
         fr.MATCH => {
             value(s.a)
             byte(event.MATCH)
@@ -611,7 +613,7 @@ fn fill() {
         var to = &p.next
         var any = false
         for i in 0..check.count {
-            let a = &check.acts[i]
+            let a = &check.acts()[i]
             if a.point != p.val { continue }
             if !any && p.ty != 0 && let Some(s) = p.next {
                 // The value is there before anything is dropped.
@@ -717,8 +719,14 @@ pub fn look(all: *Fun, first_line: u16, last_line: u16) -> bool {
             if sy.has_owner(t) && let Some(s) = sy.shape[t - 128] && s.kind == sy.OWN && s.n == all.number { it = v }
         }
     }
-    if !check.function(it, first_line) { return false }
-    fill()
+    let l = mem.low
+    let good = check.function(it, first_line)
+    if good { fill() }
+    // Nobody needs what was written any more, nor what is done where.
+    mem.n = 0
+    mem.low = l
+    mem.code = mem.keep(0)
+    if !good { return false }
     var rest = funs
     while let Some(f) = rest {
         plain_list(f.body)
