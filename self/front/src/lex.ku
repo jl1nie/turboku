@@ -1,12 +1,13 @@
 // The tokens of the program, from the file that the first stage wrote.
 use os
+use disk
 use con
 use mem
-use long
 use token
 use why
 use say
 use oops
+use str
 
 // One for each name, in the order of their numbers.
 pub struct Name { syms: u16 }
@@ -14,25 +15,23 @@ pub var names = say.NOWHERE as *Name
 pub var count: u16
 pub fn number(n: *Name) -> u16 { return u16((n as u16 - names as u16) / sizeof(Name)) }
 
-var fd: u16
-var text_at: [2]u16             // where the texts of the names start; the numbers before
+var tokens: Option<os.File>
+var text_at: u32                // where the texts of the names start; the numbers before
 // The number of its name, where it starts, and the files used: a bit each.
-pub struct File { name: u16, start: [2]u16, uses: u32 }
+pub struct File { name: u16, start: u32, uses: u32 }
 pub var files = say.NOWHERE as *File
 pub var file: u8                // the one being read
 
 var buf: [256]u8
 var at: u16                     // in buf
 var end: u16
-var base: u16                   // where buf is in the part of the file
-fn read(to: *u8, n: u16) -> u16 {
-    match os.sys(7, fd, to as u16, n) { Ok(k) => return k, Err(_) => return 0 }
-}
+var held: u8                    // buf is of this file, which may be another than `file`
+var base: u16                   // and there it begins in it
 fn take() -> u8 {
     if at == end {
         base += end
         at = 0
-        end = read(&buf, 256)
+        end = disk.read(&tokens, &buf)
         if end == 0 { bad(why.THE_FILE_OF) }
     }
     at += 1
@@ -47,35 +46,27 @@ fn num_() -> u16 {
     if h < 128 { return u16(h) }
     return u16(h & 127) << 8 | u16(take())
 }
-fn go_to(from: &[2]u16, pos: u16) {
-    var to: [2]u16
-    to[1] = from[1] + pos
-    to[0] = from[0] + u16(to[1] < pos)
-    os.sys(9, fd, (&to) as u16, 0)
+fn long_() -> u32 {
+    let h = word()
+    return u32(h) << 16 | u32(word())
 }
 fn seek(f: u8, pos: u16) {
     file = f
-    base = pos
-    at = 0
-    end = 0
-    go_to(&files[f].start, pos)
+    if f != held || pos - base >= end {
+        held = f
+        base = pos
+        end = 0
+        disk.go(&tokens, files[f].start, pos)
+    }
+    at = pos - base
 }
 // Returns how many files there are.
 pub fn start(path: *u8) -> u8 {
-    match os.sys(1, path as u16, 0, 0) { Ok(n) => fd = n, Err(_) => {
-        con.puts("cannot open the file of tokens\n")
-        os.exit(1)
-    } }
-    var to: [2]u16
-    to[0] = 0xffff
-    to[1] = 0xfffb
-    os.sys(9, fd, (&to) as u16, 2)
-    read((&to) as *u8, 4)
-    text_at[0] = to[0]
-    text_at[1] = to[1]
-    to[0] = 0
-    to[1] = 0
-    go_to(&text_at, 0)
+    let Ok(f) = os.open(str.from(path)) else { say.bad("cannot open the tokens") }
+    tokens = Some(f)
+    word()
+    text_at = long_()
+    disk.go(&tokens, text_at, 0)
     at = 0
     end = 0
     let n = take()
@@ -84,39 +75,29 @@ pub fn start(path: *u8) -> u8 {
     for i in 0..n {
         let f = &files[i]
         f.name = word()
-        f.start[0] = word()
-        f.start[1] = word()
-        f.uses = u32(word()) << 16
-        f.uses |= u32(word())
+        f.start = long_()
+        f.uses = long_()
     }
     count = word()
     names = mem.keep(count * sizeof(Name)) as *Name
     // From here on: where the numbers for the texts are.
-    let more = u16(n) * 10 + 3
-    text_at[1] += more
-    if text_at[1] < more { text_at[0] += 1 }
+    text_at += u32(u16(n) * 10 + 3)
+    end = 0
     return n
 }
 // The text of a name, until the next is asked for.
 var letters: [64]u8
 pub fn spell(n: *Name) -> []u8 {
-    let k = number(n)
+    // What is in buf stays.
     var at: [2]u16
-    go_to(&text_at, k * 2)
-    read((&at) as *u8, 4)
+    disk.go(&tokens, text_at, number(n) * 2)
+    disk.read(&tokens, ((&at) as *u8)[0..4])
     let size = at[1] - at[0]
-    // Two steps, as it may be far.
-    go_to(&text_at, count * 2 + 2)
-    os.sys(9, fd, far(at[0]), 1)
-    read(&letters, size)
-    go_to(&files[file].start, base + end)
+    // The first stage had all of them in memory: it is not far.
+    disk.go(&tokens, text_at, count * 2 + 2 + at[0])
+    disk.read(&tokens, letters[..size])
+    disk.go(&tokens, files[held].start, base + end)
     return letters[..size]
-}
-var step: [2]u16
-fn far(n: u16) -> u16 {
-    step[0] = 0
-    step[1] = n
-    return (&step) as u16
 }
 
 // ---- mistakes ----

@@ -4,6 +4,7 @@ use os
 use mem
 use next
 use say
+use str
 use tree
 use load
 use out
@@ -25,7 +26,7 @@ fn main(args: []*u8) -> u8 {
         con.puts("ku2 IN OUT\n")
         return 1
     }
-    mem.start(0xd000)
+    mem.start(3840)
     load.open(args[1])
     let n = load.word()
     obj.start(args[2], n)
@@ -60,7 +61,7 @@ fn main(args: []*u8) -> u8 {
                 for i in 0..load.num() { load.byte() }
             }
             'F' => {
-                if load.size == 4 && name[0] == 'm' && name[1] == 'a' && name[2] == 'i' && name[3] == 'n' { main = sym }
+                if str.eq(name[0..load.size], "main") { main = sym }
                 let body = load.function()
                 if main == sym { gives = load.ret & 7 != 0 }
                 gen.function(sym, body)

@@ -367,10 +367,10 @@ fn heading(kind: u8, s: *sy.Sym) {
     file.num(id(s))
     let x = sy.name(s)
     let t = lex.spell(x)
-    if s.file == 1 { file.text(&t[0], t.len) } else {
+    if s.what & sy.FILE == 1 { file.text(&t[0], t.len) } else {
         // The name comes last, as only one text is there at a time.
         let n = t.len
-        let f = lex.spell(lex.names + lex.files[s.file].name)
+        let f = lex.spell(lex.names + lex.files[s.what & sy.FILE].name)
         file.num(f.len + 1 + n)
         bytes(f)
         file.byte('.')
@@ -664,7 +664,7 @@ fn value(v: *fr.Node, ty: u8) {
 }
 pub fn variable(s: *sy.Sym) {
     lex.line = s.list as u16
-    lex.go(s.file, s.pos)
+    lex.go(s.what & sy.FILE, s.pos)
     run = 0xffff
     held = true
     data(s.ty)

@@ -45,21 +45,21 @@ pub fn start_old(n: u16) {
 }
 var hash: u8
 // Reads as many bytes. Without room they are only passed over.
-pub fn text(f: *files.In, n: u16) -> *u8 {
+pub fn text(f: &mut files.In, n: u16) -> *u8 {
     let p = mem.at(mem.low)
     let good = room(n)
     hash = u8(n)
     for i in 0..n {
-        let c = files.byte(f)
+        let c = files.byte(&f)
         hash = (hash << 1 | hash >> 7) ^ c
         if good { p[i] = c }
     }
     if good { mem.keep(n) }
     return p
 }
-pub fn add(n: u16, kind: u8, f: *files.In) -> *Sy {
-    let len = files.num(f)
-    let p = text(f, len)
+pub fn add(n: u16, kind: u8, f: &mut files.In) -> *Sy {
+    let len = files.num(&f)
+    let p = text(&f, len)
     if n >= count { say.bad("the file between the stages is damaged") }
     let s = &all[n]
     s.kind = kind
@@ -73,10 +73,10 @@ pub fn add(n: u16, kind: u8, f: *files.In) -> *Sy {
     return s
 }
 // Number `n` of OUT.o: which one it is now, if there is one.
-pub fn look(n: u16, kind: u8, f: *files.In) -> Option<*Sy> {
-    let len = files.num(f)
+pub fn look(n: u16, kind: u8, f: &mut files.In) -> Option<*Sy> {
+    let len = files.num(&f)
     let m = mem.low
-    let p = text(f, len)
+    let p = text(&f, len)
     mem.low = m
     if !enough || n >= most { return None }
     var rest = lists[hash & 63]

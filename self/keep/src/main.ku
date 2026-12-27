@@ -82,9 +82,9 @@ fn make_head() {
     put_head(5, sum[0])
     put_head(7, sum[1])
 }
-fn begin(f: *files.In) -> u16 {
-    files.word(f)
-    return files.word(f)
+fn begin(f: &mut files.In) -> u16 {
+    files.word(&f)
+    return files.word(&f)
 }
 
 // ---- before ku4 ----
@@ -343,7 +343,7 @@ fn main(args: []*u8) -> u8 {
         con.puts("ku7 OUT.k2 -r or -w\n")
         return 1
     }
-    mem.start(0xd000)
+    mem.start(3840)
     let good = sum_up(args[0])
     let out = args[1]
     if args[2][1] == 'w' {

@@ -1,10 +1,12 @@
 // Writes the file between the stages, from trees.
 use os
+use disk
+use str
 use say
 use mem
 use tree
 
-var fd: u16
+var file: Option<os.File>
 var buf: [256]u8
 var k: u8
 pub fn byte(x: u8) {
@@ -13,8 +15,8 @@ pub fn byte(x: u8) {
     if k == 0 { send(256) }
 }
 fn send(n: u16) {
-    if say.screen != 0 { return }      // mistakes go there now
-    match os.sys(8, fd, (&buf) as u16, n) { Ok(m) => if m != n { say.bad("the disk is full") }, Err(_) => say.bad("cannot write") }
+    if say.back != None { return }            // mistakes go there now
+    disk.send(&file, buf[..n])
 }
 pub fn word(x: u16) {
     byte(u8(x >> 8))
@@ -26,15 +28,26 @@ pub fn text(p: *u8, n: u16) {
     for i in 0..n { byte(p[i]) }
 }
 pub fn open(path: *u8, symbols: u16) {
-    match os.sys(1, path as u16, 0x501, 0x1ff) { Ok(f) => fd = f, Err(_) => say.bad("cannot open a file for the output") }
+    file = disk.create(str.from(path))
     byte('K')
     byte(1)
     word(symbols)
 }
 pub fn close() {
+    finish()
+    file = None
+}
+fn finish() {
     byte(0)
     if k != 0 { send(u16(k)) }
-    os.sys(2, fd, 0, 0)
+}
+// Writes this number behind the first two bytes, where its place was left.
+pub fn close_with(start: u32) {
+    finish()
+    var n = start
+    disk.go(&file, 0, 2)
+    disk.send(&file, ((&n) as *u8)[0..4])
+    file = None
 }
 
 // ---- trees; the number of a variable is in `off` ----

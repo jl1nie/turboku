@@ -1,11 +1,11 @@
 // The file between the stages, as it is written. SPEC 22 has its form.
 use os
+use disk
+use str
 use mem
-use lex
 use oops
-use why
 
-var fd: u16
+var file: Option<os.File>
 var buf: [128]u8
 var k: u8
 pub var ids: u16                // numbers given to symbols
@@ -20,7 +20,7 @@ pub fn byte(x: u8) {
 }
 fn send(n: u16) {
     if oops.count != 0 { return }
-    match os.sys(8, fd, (&buf) as u16, n) { Ok(m) => if m != n { lex.bad(why.THE_DISK_IS) }, Err(_) => lex.bad(why.CANNOT_WRITE) }
+    disk.send(&file, buf[..n])
 }
 pub fn word(x: u16) {
     byte(u8(x >> 8))
@@ -34,7 +34,7 @@ pub fn text(p: *u8, n: u16) {
     for i in 0..n { byte(p[i]) }
 }
 pub fn start(path: *u8) {
-    match os.sys(1, path as u16, 0x501, 0x1ff) { Ok(f) => fd = f, Err(_) => lex.bad(why.CANNOT_OPEN_A) }
+    file = disk.create(str.from(path))
     byte('K')
     byte(1)
     word(0)
@@ -55,10 +55,8 @@ pub fn body() {
 pub fn end() {
     byte(0)
     if k != 0 { send(u16(k)) }
-    var to: [2]u16
-    to[0] = 0
-    to[1] = 2
-    os.sys(9, fd, (&to) as u16, 0)
-    os.sys(8, fd, (&ids) as u16, 2)
-    os.sys(2, fd, 0, 0)
+    // The place for this was left at the start.
+    disk.go(&file, 0, 2)
+    disk.send(&file, ((&ids) as *u8)[0..2])
+    file = None
 }

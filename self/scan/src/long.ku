@@ -1,0 +1,21 @@
+// Numbers of 32 bits for constants, in two words: `h` and `l` are the one at hand.
+pub var h: u16
+pub var l: u16
+pub var over: bool              // something did not fit
+
+pub fn is(high: u16, low: u16) {
+    h = high
+    l = low
+}
+// Times r (up to 256) plus c (up to 255).
+pub fn times(r: u16, c: u16) {
+    var t = (l & 255) * r + c
+    let a = t & 255
+    t = (l >> 8) * r + (t >> 8)
+    l = t << 8 | a
+    t = (h & 255) * r + (t >> 8)
+    let b = t & 255
+    t = (h >> 8) * r + (t >> 8)
+    h = t << 8 | b
+    if t > 255 { over = true }
+}

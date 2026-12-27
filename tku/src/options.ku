@@ -1,11 +1,12 @@
 // What is chosen in the menus, kept in a file of the folder at hand.
+use str
 use os
 use build
 use menu
 
 pub fn save() -> Result<u16, Error> {
     var b: [240]u8
-    let s = format(&b, "-O{menu.level}\nprimary {build.primary[..build.length(&build.primary)]}\narguments {build.args[..build.length(&build.args)]}\n")
+    let s = format(&b, "-O{menu.level}\nprimary {str.until(&build.primary, 0)}\narguments {str.until(&build.args, 0)}\n")
     let f = os.create("tku.cfg")? "The options cannot be written"
     let r = os.write(&f, s)
     os.close(f)
@@ -27,15 +28,10 @@ pub fn load() {
         if from < end { from += 1 }
         match b[at] {
             '-' => if at + 2 < end && b[at + 2] >= '0' && b[at + 2] <= '2' { menu.level = b[at + 2] - '0' }
-            'p' => take(&build.primary, b[from..end])
-            'a' => take(&build.args, b[from..end])
+            'p' => format(&build.primary, "{b[from..end]}")
+            'a' => format(&build.args, "{b[from..end]}")
             _ => {}
         }
         at = end + 1
     }
-}
-fn take(to: []u8, s: []u8) {
-    let n = min(s.len, to.len - 1)
-    for i in 0..n { to[i] = s[i] }
-    to[n] = 0
 }

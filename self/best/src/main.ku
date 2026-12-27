@@ -4,6 +4,7 @@ use os
 use mem
 use next
 use say
+use str
 use tree
 use load
 use obj
@@ -21,7 +22,7 @@ fn data(sym: u16, old: bool) {
             var s = obj.symbols
             if n == 255 { s = load.num() } else {
                 let p = load.text()
-                s += u16(obj.find(p, u8(load.size)))
+                s += u16(obj.find(p[0..load.size]))
             }
             var more: u16 = 0
             if old && n == 255 { more = load.word() }
@@ -31,7 +32,7 @@ fn data(sym: u16, old: bool) {
 }
 fn main(args: []*u8) -> u8 {
     if args.len < 3 { say.bad("ku4 IN OUT") }
-    mem.start(0xda80)
+    mem.start(1120)
     gen.start()
     load.open(args[1])
     let n = load.word()
@@ -66,7 +67,7 @@ fn main(args: []*u8) -> u8 {
                 for i in 0..load.num() { load.byte() }
             }
             'F' | 'O' => {
-                if load.size == 4 && name[0] == 'm' && name[1] == 'a' && name[2] == 'i' && name[3] == 'n' { main = sym }
+                if str.eq(name[0..load.size], "main") { main = sym }
                 if k == 'O' {
                     load.ret = load.byte()
                     data(sym, true)

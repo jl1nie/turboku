@@ -5,11 +5,6 @@ use mem
 
 pub const NAME: u16 = os.NAME
 // The end of a name in a list. Folders end with a slash.
-pub fn length(b: []u8) -> u16 {
-    var n: u16 = 0
-    while n < b.len && b[n] != 0 { n += 1 }
-    return n
-}
 // The part of a path up to its last slash.
 pub fn folder(path: []u8) -> u16 {
     var n = path.len
@@ -32,8 +27,8 @@ fn is_folder(path: []u8, one: []u8) -> bool {
 }
 fn before(a: []u8, b: []u8) -> bool {
     // Folders come first.
-    let x = a[length(a) - 1] == '/'
-    if x != (b[length(b) - 1] == '/') { return x }
+    let x = a[str.until(a, 0).len - 1] == '/'
+    if x != (b[str.until(b, 0).len - 1] == '/') { return x }
     var i: u16 = 0
     while i < NAME && a[i] == b[i] { i += 1 }
     return i != NAME && a[i] < b[i]
@@ -62,6 +57,5 @@ pub fn list(path: []u8, to: []u8) -> u16 {
         mem.copy(to[i * NAME..i * NAME + NAME], &one)
         n += 1
     }
-    os.close(d)
     return n
 }

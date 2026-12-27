@@ -9,10 +9,16 @@ pub var where: Option<*u8>      // the function at hand
 pub var wlen: u8
 
 // Where the output went before it went into a file.
-pub var screen: u16
+var screen: Option<os.File>
+pub var back: Option<fn()>              // only the stages that call `into` have that code
 
+pub fn into(f: &os.File) {
+    back = Some(restore)
+    if let Ok(s) = os.output(&f) { screen = Some(s) }
+}
+pub fn restore() { if let Some(f) = replace(screen, None) { os.output(&f) } }
 pub fn bad(t: *u8) -> ! {
-    if screen != 0 { os.sys(36, screen, 1, 0) }
+    if let Some(b) = back { b() }
     con.puts(t)
     if let Some(name) = where {
         con.puts(" in ")

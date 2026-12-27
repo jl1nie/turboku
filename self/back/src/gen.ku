@@ -110,7 +110,7 @@ fn d_to_x() {
 }
 fn part(name: *u8, n: u8) {
     b(0xbd)
-    out.to_part(obj.find(name, n))
+    out.to_part(obj.find(name[0..u16(n)]))
     held = None
     flags = false
 }
@@ -987,7 +987,7 @@ fn call(e: *tree.Ex) {
         match to.op {
             tree.HELP => {
                 b(0xbd)
-                out.to_part(obj.find(to.a as *u8, u8(to.val)))
+                out.to_part(obj.find((to.a as *u8)[0..to.val]))
             }
             tree.ADDR => {
                 b(0xbd)

@@ -1,85 +1,76 @@
 // The files of this stage: up to three that are read at once, and OUT.o.
 use os
+use disk
+use str
 
-pub struct In { fd: u16, n: u16, k: u16, high: u16, low: u16, some: bool, short: bool, buf: [256]u8 }
+pub struct In { file: Option<os.File>, n: u16, k: u16, high: u16, low: u16, short: bool, buf: [256]u8 }
 pub var a: In
 pub var b: In
 pub var r: In
-pub fn open(f: *In, name: *u8) -> bool {
-    close(f)
+pub fn open(f: &mut In, name: *u8) -> bool {
     f.n = 0
     f.k = 0
     f.high = 0
     f.low = 0
     f.short = false
-    match os.sys(1, name as u16, 0, 0) {
-        Ok(d) => f.fd = d
-        Err(_) => return false
-    }
-    f.some = true
+    let Some(d) = disk.open(str.from(name)) else { return false }
+    f.file = Some(d)
     return true
 }
-pub fn close(f: *In) {
-    if f.some { os.sys(2, f.fd, 0, 0) }
-    f.some = false
+pub fn close(f: &mut In) {
+    f.file = None
 }
 // The next 256 bytes. False at the end.
-pub fn fill(f: *In) -> bool {
+pub fn fill(f: &mut In) -> bool {
     f.low += f.n
     if f.low < f.n { f.high += 1 }
     f.k = 0
-    f.n = 0
-    match os.sys(7, f.fd, (&f.buf) as u16, 256) { Ok(n) => f.n = n, Err(_) => {} }
+    f.n = disk.read(&f.file, &f.buf)
     return f.n != 0
 }
 // Behind the end there are zeros, and `short` says so.
-pub fn byte(f: *In) -> u8 {
-    if f.k == f.n && !fill(f) {
+pub fn byte(f: &mut In) -> u8 {
+    if f.k == f.n && !fill(&f) {
         f.short = true
         return 0
     }
     f.k += 1
     return f.buf[f.k - 1]
 }
-pub fn word(f: *In) -> u16 {
-    let h = byte(f)
-    return u16(h) << 8 | u16(byte(f))
+pub fn word(f: &mut In) -> u16 {
+    let h = byte(&f)
+    return u16(h) << 8 | u16(byte(&f))
 }
-pub fn num(f: *In) -> u16 {
-    let h = byte(f)
+pub fn num(f: &mut In) -> u16 {
+    let h = byte(&f)
     if h < 128 { return u16(h) }
-    return u16(h & 127) << 8 | u16(byte(f))
+    return u16(h & 127) << 8 | u16(byte(&f))
 }
-pub fn go(f: *In, high: u16, low: u16) {
+pub fn go(f: &mut In, high: u16, low: u16) {
     let on = low - f.low
     if high == f.high && low >= f.low && on < f.n {
         f.k = on
         return
     }
-    var to: [2]u16
-    to[0] = high
-    to[1] = low
-    os.sys(9, f.fd, (&to) as u16, 0)
+    disk.go(&f.file, u32(high) << 16, low)
     f.high = high
     f.low = low
     f.n = 0
     f.k = 0
 }
 // Of a file of at most 64 KB.
-pub fn here(f: *In) -> u16 { return f.low + f.k }
+pub fn here(f: &mut In) -> u16 { return f.low + f.k }
 
 // ---- OUT.o ----
-var fd: u16
+var out: Option<os.File>
 var k: u16
 var buf: [256]u8
 var failed: bool
 pub var high: u16               // how much is written
 pub var low: u16
 pub fn create(name: *u8) -> bool {
-    match os.sys(1, name as u16, 0x501, 0x1ff) {
-        Ok(d) => fd = d
-        Err(_) => return false
-    }
+    let Ok(f) = os.create(str.from(name)) else { return false }
+    out = Some(f)
     return true
 }
 pub fn put(x: u8) {
@@ -90,7 +81,7 @@ pub fn put(x: u8) {
     if k == 256 { send() }
 }
 fn send() {
-    match os.sys(8, fd, (&buf) as u16, k) { Ok(m) => if m != k { failed = true }, Err(_) => failed = true }
+    match disk.pass(&out, buf[..k], true) { Ok(n) => if n != k { failed = true }, Err(_) => failed = true }
     k = 0
 }
 pub fn put_word(x: u16) {
@@ -106,13 +97,10 @@ pub fn put_text(p: *u8, n: u16) {
 pub fn finish(head: []u8) -> bool {
     send()
     if failed { return false }
-    var to: [2]u16
-    to[0] = 0
-    to[1] = 0
-    os.sys(9, fd, (&to) as u16, 0)
+    disk.go(&out, 0, 0)
     for c in head { put(c) }
     send()
-    os.sys(2, fd, 0, 0)
+    out = None
     return !failed
 }
-pub fn remove(name: *u8) { os.sys(6, name as u16, 0, 0) }
+pub fn remove(name: *u8) { os.remove(str.from(name)) }

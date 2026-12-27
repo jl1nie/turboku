@@ -1,17 +1,21 @@
 // Reads the file between the stages.
 use os
+use disk
+use rooms
+use str
 use say
 use mem
 use tree
 
-var fd: u16
-var buf: [256]u8
+var file: Option<os.File>
+var buf: [rooms.IN]u8
 var at: u16
 var end: u16
 var base: u16                   // where buf is, counted from `from`
-var from: [2]u16
+var from: u32
 pub fn open(name: *u8) {
-    match os.sys(1, name as u16, 0, 0) { Ok(f) => fd = f, Err(_) => say.bad("cannot open the file between the stages") }
+    let Some(f) = disk.open(str.from(name)) else { say.bad("cannot open the file between the stages") }
+    file = Some(f)
     at = 0
     end = 0
     byte()
@@ -19,33 +23,27 @@ pub fn open(name: *u8) {
 }
 // Places count from here on: the file may be longer than a word can say.
 pub fn origin() {
-    let n = base + at
-    from[1] += n
-    if from[1] < n { from[0] += 1 }
+    from += u32(base + at)
     base = 0 - at
 }
 // Where the next byte is, and going there.
 pub fn here() -> u16 { return base + at }
 pub fn go(pos: u16) {
     if pos - base < end { at = pos - base } else {
-        var to: [2]u16
-        to[1] = from[1] + pos
-        to[0] = from[0] + u16(to[1] < pos)
-        os.sys(9, fd, (&to) as u16, 0)
+        disk.go(&file, from, pos)
         base = pos
         at = 0
         end = 0
     }
 }
-pub fn close() { os.sys(2, fd, 0, 0) }
+pub fn close() { file = None }
 pub fn byte() -> u8 {
     if at == end {
         base += end
-        if base < end && from[0] | from[1] == 0 { say.bad("the file between the stages is too long") }
+        if base < end && from == 0 { say.bad("the file between the stages is too long") }
         at = 0
-        end = 0
-        match os.sys(7, fd, (&buf) as u16, 256) { Ok(n) => end = n, Err(_) => {} }
-        if end == 0 { say.bad("the file between the stages is not complete") }
+        end = disk.read(&file, &buf)
+        if end == 0 { say.bad("the file between the stages is damaged") }
     }
     at += 1
     return buf[at - 1]

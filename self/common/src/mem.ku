@@ -39,14 +39,13 @@ pub fn take(k: u16) -> *u8 {
     room()
     return &pool[high]
 }
-// Takes all from behind the variables of the stage up to `end`.
-pub fn start(end: u16) {
-    stack = end + 80
-    var from = end
-    match os.sys(31, 0, 0, 0) { Ok(n) => from = n, Err(_) => {} }
-    match os.sys(30, end, 0, 0) { Ok(_) => {}, Err(_) => say.bad("out of memory") }
-    pool = from as *u8
-    high = end - from
+// Takes all from behind the variables of the stage, but for a stack of `keep` bytes.
+pub fn start(keep: u16) {
+    let all = os.memory(keep)
+    if all.len == 0 { say.bad("out of memory") }
+    pool = &all[0]
+    high = all.len
+    stack = pool as u16 + high + 80
     least = high
     code = &pool[0]
 }

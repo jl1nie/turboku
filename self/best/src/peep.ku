@@ -714,7 +714,7 @@ fn all_bytes(sym: u16, start: u16) {
             ins.RET => gives_back(i.r)
             ins.HELP => {
                 obj.byte(0xbd)
-                obj.to_sym(obj.symbols + u16(obj.find(i.s as *u8, u8(i.o))), 0)
+                obj.to_sym(obj.symbols + u16(obj.find((i.s as *u8)[0..i.o])), 0)
             }
             ins.CALL => {
                 // The last call can take over the return address.

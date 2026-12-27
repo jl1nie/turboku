@@ -1,5 +1,8 @@
 // The code of a program whose addresses are still open, in files for the last stage.
 use os
+use disk
+use rooms
+use str
 use say
 
 // OUT.t has the code, OUT.r where addresses are in it and of what, OUT.s what the symbols are.
@@ -7,26 +10,23 @@ use say
 pub const CODE: u8 = 0
 pub const REFS: u8 = 1
 pub const SYMS: u8 = 2
-const ROOM: u8 = 96
-struct File { fd: u16, n: u8, buf: [ROOM]u8 }
-var files: [3]File
+struct Out { n: u8, buf: [rooms.OUT]u8 }
+var outs: [3]Out
+var files: [3]Option<os.File>
 pub fn send(k: u8, x: u8) {
-    let f = &files[k]
+    let f = &outs[k]
     f.buf[f.n] = x
     f.n += 1
-    if f.n == ROOM { flush(k) }
+    if f.n == rooms.OUT { flush(k) }
 }
 pub fn word_to(k: u8, x: u16) {
     send(k, u8(x >> 8))
     send(k, u8(x))
 }
 fn flush(k: u8) {
-    let f = &files[k]
-    let n = u16(f.n)
+    let f = &outs[k]
+    disk.send(&files[k], f.buf[..u16(f.n)])
     f.n = 0
-    if n != 0 {
-        match os.sys(8, f.fd, (&f.buf) as u16, n) { Ok(m) => if m != n { say.bad("the disk is full") }, Err(_) => say.bad("cannot write") }
-    }
 }
 pub var here: u16               // where the next byte is, from the first function on
 pub var symbols: u16
@@ -34,17 +34,14 @@ pub fn start(name: *u8, n: u16) {
     symbols = n
     here = 0
     var path: [84]u8
-    var i: u8 = 0
-    while name[i] != 0 && i < 80 {
-        path[i] = name[i]
-        i += 1
-    }
+    let s = str.from(name)
+    let i = min(s.len, 80)
+    for j in 0..i { path[j] = s[j] }
     path[i] = '.'
-    path[i + 2] = 0
     for k in 0..3 {
         path[i + 1] = "trs"[k]
-        files[k].n = 0
-        match os.sys(1, (&path) as u16, 0x501, 0x1ff) { Ok(f) => files[k].fd = f, Err(_) => say.bad("cannot open a file for the output") }
+        outs[k].n = 0
+        files[k] = disk.create(path[..i + 2])
     }
     record('C', n, 0)
 }
@@ -60,7 +57,7 @@ pub fn end(main: u16, gives: bool) {
     send(SYMS, 0)
     for k in 0..3 {
         flush(k)
-        os.sys(2, files[k].fd, 0, 0)
+        files[k] = None
     }
 }
 // A variable without a value.
@@ -69,26 +66,23 @@ pub fn space(sym: u16, size: u16) { record('G', sym, size) }
 // Routines written in assembly get a number when they are mentioned first.
 var names: [200]u8              // the length, then the name, and so on
 var end_of: u8
-pub fn find(s: *u8, n: u8) -> u8 {
-    var p: u8 = 0
+pub fn find(s: []u8) -> u8 {
+    var p = &names[0]
     var k: u8 = 0
-    while p != end_of {
-        if names[p] == n {
-            var i: u8 = 0
-            while i < n && names[p + 1 + i] == s[i] { i += 1 }
-            if i == n { return k }
-        }
-        p += names[p] + 1
+    while p != &names[end_of] {
+        if str.eq((p + 1)[0..u16(p.*)], s) { return k }
+        p += u16(p.*) + 1
         k += 1
     }
-    if u16(p) + u16(n) >= 199 { say.bad("too many routines") }
-    record('N', u16(n), 0)
-    names[p] = n
-    for i in 0..n {
-        names[p + 1 + i] = s[i]
-        send(SYMS, s[i])
+    if u16(end_of) + s.len >= 199 { say.bad("too many routines") }
+    record('N', s.len, 0)
+    p.* = u8(s.len)
+    for c in s {
+        p += 1
+        p.* = c
+        send(SYMS, c)
     }
-    end_of = p + n + 1
+    end_of += u8(s.len) + 1
     return k
 }
 // A function that is written in assembly.

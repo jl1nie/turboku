@@ -65,6 +65,7 @@ fn library() {
     t("return b(str.eq(\"abc\", \"abc\")) * 100 + b(str.eq(\"abc\", \"abd\")) * 10 + b(str.eq(\"ab\", \"abc\"))", 100);
     t("return b(str.starts(\"while\", \"wh\")) * 100 + b(str.starts(\"wh\", \"while\")) * 10 + b(str.starts(\"x\", \"\"))", 101);
     t("return n(str.find(\"abc\", 'c')) * 10 + str.from(\"hello\").len", 25);
+    t("return str.until(\"ab=c\", '=').len * 100 + str.until(\"abc\", '=').len * 10 + str.until(\"\", 0).len", 230);
     t("return n(str.number(\"65535\")) - n(str.number(\"65500\"))", 35);
     t("return n(str.number(\"65536\")) - n(str.number(\"12a\")) + n(str.number(\"\"))", 60000);
     t("mem.copy(buf[2..], buf[..4])\n return u16(buf[2] - 'a') * 1000 + u16(buf[5] - 'a') * 100 + u16(buf[6] - 'a')", 306);

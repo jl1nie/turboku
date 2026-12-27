@@ -8,6 +8,7 @@
 // Those of the projects that it needs are read too.
 use con
 use os
+use str
 use paths
 
 const MOST: u8 = 12
@@ -39,16 +40,20 @@ fn bad(t: *u8) -> ! {
 fn read(folder: *u8) {
     here = folder
     line = 0
-    let Ok(f) = os.sys(1, paths.join(folder, "ku.toml") as u16, 0, 0) else { bad("this file is not there") }
+    match os.open(str.from(paths.join(folder, "ku.toml"))) {
+        Ok(f) => take(f)
+        Err(e) => if e == os.TOO_LONG { bad("the name of this file is too long") } else { bad("this file is not there") }
+    }
+    at = 0
+    line = 1
+}
+fn take(f: os.File) {
     size = 0
-    while let Ok(n) = os.sys(7, f, (&file[size]) as u16, file.len - size) {
+    while let Ok(n) = os.read(&f, file[size..]) {
         if n == 0 { break }
         size += n
         if size == file.len { bad("this file is too long") }
     }
-    os.sys(2, f, 0, 0)
-    at = 0
-    line = 1
 }
 fn peek() -> u8 {
     if at == size { return '\n' }

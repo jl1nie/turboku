@@ -76,12 +76,35 @@ fn others(me: *u8) {
     let k = proc.read(&h, &b)
     print("{b[..k]} {proc.wait(h).code}\n")
 }
+// What it writes goes into a file for a while.
+fn into_a_file() {
+    let Ok(f) = os.create("said") else { return }
+    let Ok(was) = os.output(&f) else { return }
+    print("not on the screen")
+    let Ok(_) = os.output(&was) else { return }
+    print("back\n")
+    show("said")
+    say("executable", os.executable("said"))
+    say("executable", os.executable("missing"))
+}
 fn main(args: []*u8) -> u8 {
     if args.len == 2 {
         print("the child says this\n")
         return 5
     }
+    if args.len == 3 {
+        // Becomes the child.
+        var list: [3]Option<*u8>
+        list[0] = Some("nothing")
+        list[1] = Some("child")
+        list[2] = None
+        say("exec", os.exec(&list))
+        list[0] = Some(args[0])
+        os.exec(&list)
+        return 9
+    }
     files()
+    into_a_file()
     let first = proc.id()
     others(args[0])
     print("{first == proc.id()}\n")

@@ -6,6 +6,7 @@
 // Behind the tokens come the files and the names, and where these start.
 use con
 use os
+use str
 use mem
 use next
 use save
@@ -279,16 +280,16 @@ struct Said { from: u16, size: u16, name: u16, line: u16 }
 var said: [12]Said
 fn same(a: *u8, b: *u8, n: u16) -> bool { return (0..n).all(|i| a[i] == b[i]) }
 fn show(path: *u8) {
-    mem.start(0xd800)
-    let Ok(f) = os.sys(1, path as u16, 0, 0) else { return }
+    mem.start(1792)
+    let Ok(f) = os.open(str.from(path)) else { return }
     let t = mem.take(4000)
     var n: u16 = 0
-    while let Ok(k) = os.sys(7, f, (t + n) as u16, 4000 - n) {
+    while let Ok(k) = os.read(&f, t[n..4000]) {
         if k == 0 { break }
         n += k
     }
-    os.sys(2, f, 0, 0)
-    os.sys(6, path as u16, 0, 0)
+    os.close(f)
+    os.remove(str.from(path))
     var k: u16 = 0
     var i: u16 = 0
     while i < n && k < said.len {
@@ -348,7 +349,7 @@ fn main(args: []*u8) -> u8 {
         con.puts("ku0 OUT MAIN FOLDER...\n")
         return 1
     }
-    mem.start(0xd800)
+    mem.start(1792)
     lex.start()
     var k: u16 = 3
     while k < args.len && !next.at(args, k) { k += 1 }
@@ -357,6 +358,8 @@ fn main(args: []*u8) -> u8 {
     number(lex.intern(args[2], length(args[2])))
     save.open(args[1], 0)
     low = 4
+    // Behind these: where the names are.
+    w(0)
     // Their tokens, those of a file behind those of the files that it uses: its constants
     // are known then.
     var done: u32 = 0
@@ -415,9 +418,7 @@ fn main(args: []*u8) -> u8 {
         for j in 0..p.len { b(t[j]) }
         p = (t + p.len) as *lex.Name
     }
-    w(h)
-    w(l)
-    save.close()
+    save.close_with(u32(h) << 16 | u32(l))
     if next.at(args, k) { next.go(args, k) }
     con.putn(mem.least)
     con.puts(" bytes of the first stage were free\n")

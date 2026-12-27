@@ -484,6 +484,11 @@ impl World {
                 r => r,
             },
             9 => self.seek(a, v[0], v[1], m, &p.open),
+            // Who may do what is not imitated: only whether the file is there.
+            13 => m.text(a).and_then(|n| match &self.disk {
+                Disk::Memory(d) => d.contains_key(&flat(&n)).then_some(0).ok_or(ENOENT),
+                Disk::Folder(d) => Self::real(&self.lib, d, &self.here, &n).and_then(|p| p.metadata().map(|_| 0).map_err(|e| kind(&e))),
+            }),
             17 | 36 => match p.open.get(a as usize).cloned().flatten() {
                 None => Err(EBADF),
                 Some(h) => {

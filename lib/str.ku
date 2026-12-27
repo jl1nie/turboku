@@ -12,6 +12,12 @@ pub fn find(s: []u8, c: u8) -> Option<u16> {
     for i in 0..s.len { if s[i] == c { return Some(i) } }
     return None
 }
+// What is before the first such byte, or all: until(&name, 0) is a text that is kept in an array.
+pub fn until(s: []u8, c: u8) -> []u8 {
+    var n: u16 = 0
+    while n < s.len && s[n] != c { n += 1 }
+    return s[..n]
+}
 // A text that ends in 0, as a slice without the 0.
 pub fn from(p: *u8) -> []u8 {
     var n: u16 = 0

@@ -43,11 +43,13 @@ var types: u8
 pub var temps: u8
 pub var brief: bool
 
-// Kinds of symbols, in Sym.kind.
-pub const FN: u8 = 1            // ty: result, list: parameters, val: address
-pub const GLOBAL: u8 = 2        // val: address
-pub const CONST: u8 = 3         // ty: VOID while no type is given
-pub const TYPE: u8 = 4          // ty; struct and enum
+// Kinds of symbols, in Sym.what, above the number of the file.
+pub const FN: u8 = 32           // ty: result, list: parameters, val: address
+pub const GLOBAL: u8 = 64       // val: address
+pub const CONST: u8 = 96        // ty: VOID while no type is given
+pub const TYPE: u8 = 128        // ty; struct and enum
+pub const KIND: u8 = 0xe0
+pub const FILE: u8 = 31
 // Flags.
 pub const PUB: u8 = 1
 pub const MUT: u8 = 2           // and of a constant: below zero
@@ -69,8 +71,7 @@ pub const WRITE: u8 = 2         // how: &mut T
 
 pub struct Sym {
     next: *Sym                  // of the same name in another file; its name if LAST
-    file: u8
-    kind: u8
+    what: u8                    // KIND and FILE: symbols are many, so they share a byte
     flags: u8
     ty: u8
     pos: u16                    // of a constant that is READY: its value
@@ -98,7 +99,7 @@ pub fn param(p: *u8) -> *u8 {
 
 pub fn find(n: *lex.Name, f: u8) -> Option<*Sym> {
     var rest = n.syms as Option<*Sym>
-    while let Some(s) = rest && s.file != f {
+    while let Some(s) = rest && s.what & FILE != f {
         rest = Some(s.next)
         if s.flags & LAST != 0 { rest = None }
     }
@@ -121,8 +122,7 @@ pub fn add(n: *lex.Name, kind: u8) -> *Sym {
         s.flags = LAST
     }
     n.syms = s as u16
-    s.file = lex.file
-    s.kind = kind
+    s.what = kind | lex.file
     s.ty = VOID
     s.pos = lex.begin
     s.val = 0

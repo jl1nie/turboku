@@ -18,7 +18,7 @@ use oops
 fn heads(files: u8, types: bool) {
     for f in 0..files {
         for i in 0..lex.count {
-            if let Some(s) = sy.find(lex.names + i, f) && (s.kind == sy.TYPE) == types { fr.head(s) }
+            if let Some(s) = sy.find(lex.names + i, f) && (s.what & sy.KIND == sy.TYPE) == types { fr.head(s) }
         }
     }
 }
@@ -28,7 +28,7 @@ fn main(args: []*u8) -> u8 {
         con.puts("ku1 IN OUT\n")
         return 1
     }
-    mem.start(0xd980)
+    mem.start(1376)
     oops.me = args[0]
     let files = lex.start(args[1])
     oops.out = args[2]
@@ -53,7 +53,7 @@ fn main(args: []*u8) -> u8 {
         fr.todo = s.more
         mem.high = all
         sy.temps = u8(sy.TYPES)
-        if s.kind == sy.FN {
+        if s.what & sy.KIND == sy.FN {
             if s.flags & sy.EXT != 0 { put.outside(s) } else { put.function(s, fr.body(s)) }
         } else if s.flags & sy.INIT != 0 { put.variable(s) } else { put.empty(s) }
     }

@@ -1,4 +1,5 @@
 // The window with the text: what of it is seen, and how it gets to the screen.
+use str
 use term
 use text
 
@@ -281,10 +282,8 @@ fn status(x: u16) {
     term.times(term.ACROSS, 22 - u8(s.len) - u8(over) * 5)
 }
 fn title() {
-    var n: u16 = 0
-    while name[n] != 0 { n += 1 }
-    var t: []u8 = "NONAME.ku"
-    if n != 0 { t = name[..n] }
+    var t = str.until(&name, 0)
+    if t.len == 0 { t = "NONAME.ku" }
     term.edge(FIRST - 1, 1, term.COLS, 0xda, 0xbf, t)
 }
 // Something was over the title and the first lines, up to this column of the screen.

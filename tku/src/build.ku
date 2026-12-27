@@ -77,13 +77,12 @@ pub fn show() {
     }
     term.flush()
 }
-pub fn length(s: []u8) -> u16 { return files.length(s) }
 // What is compiled: a file, or "." for the project of this folder.
 pub var project: bool
 pub fn source() -> []u8 {
-    if primary[0] != 0 { return primary[..length(&primary)] }
+    if primary[0] != 0 { return str.until(&primary, 0) }
     if project { return "." }
-    return view.name[..length(&view.name)]
+    return str.until(&view.name, 0)
 }
 // The name of the program, a line, and the folders with sources, each on a line.
 var where: [400]u8
@@ -133,7 +132,7 @@ fn line(k: u8) -> []u8 {
 }
 // Puts the folder before the name of a file with a mistake.
 pub fn found(name: []u8) -> bool {
-    let n = length(name)
+    let n = str.until(name, 0).len
     var path: [PATH]u8
     if files.folder(name[..n]) == 0 {
         for k in 1..13 {
@@ -166,7 +165,7 @@ var made: [PATH]u8
 var made_level: u8
 pub fn changed() { made[0] = 0 }
 // Whether it is there, and to compile it again would give the same.
-pub fn ready() -> bool { return str.eq(made[..length(&made)], source()) && made_level == level && os.is_there(program()) }
+pub fn ready() -> bool { return str.eq(str.until(&made, 0), source()) && made_level == level && os.is_there(program()) }
 // True when there is a program now. Otherwise the messages say why.
 pub fn compile() -> bool {
     changed()
@@ -258,7 +257,7 @@ pub fn run() {
     list[0] = Some(&path[0])
     var n: u16 = 1
     var inside = false
-    for i in 0..length(&args) {
+    for i in 0..str.until(&args, 0).len {
         let c = args[i]
         words[i] = c
         words[i + 1] = 0

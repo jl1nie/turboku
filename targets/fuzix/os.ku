@@ -12,21 +12,17 @@ pub extern fn sys(call: u16, a: u16, b: u16, c: u16) -> Result<u16, u8>
 // Closed where its variable ends, unless it was given away.
 pub own struct File { fd: u8 } drop close
 
-// A name for the system, which wants a 0 at the end.
-struct Path { text: [128]u8 }
-fn path(p: &mut Path, name: []u8) -> bool {
-    if name.len >= 128 { return false }
-    for i in 0..name.len { p.text[i] = name[i] }
-    p.text[name.len] = 0
-    return true
+// A call that gets a name first: the system wants a 0 at its end.
+fn named(call: u16, name: []u8, b: u16, c: u16) -> Result<u16, u8> {
+    var text: [128]u8
+    if name.len >= 128 { return Err(TOO_LONG) }
+    for i in 0..name.len { text[i] = name[i] }
+    text[name.len] = 0
+    return sys(call, (&text) as u16, b, c)
 }
 fn start(name: []u8, how: u16) -> Result<File, u8> {
-    var p: Path
-    if !path(&p, name) { return Err(TOO_LONG) }
-    match sys(1, (&p) as u16, how, 0x1b6) {
-        Ok(fd) => return Ok(File(u8(fd)))
-        Err(e) => return Err(e)
-    }
+    let fd = named(1, name, how, 0x1b6)?
+    return Ok(File(u8(fd)))
 }
 pub fn open(name: []u8) -> Result<File, u8> { return start(name, 0) }
 // Empty, whether it was there or not.
@@ -55,30 +51,32 @@ pub fn seek(f: &File, at: u32) -> Result<u16, u8> {
     place[1] = u16(at)
     return sys(9, u16(f.fd), (&place) as u16, 0)
 }
+// What this program writes on the screen goes there from now on, and so does that of those
+// it starts. Gives back where it went before.
+pub fn output(f: &File) -> Result<File, u8> {
+    let was = sys(17, 1, 0, 0)?
+    sys(36, u16(f.fd), 1, 0)?
+    return Ok(File(u8(was)))
+}
 // Only a call of it can tell that the last bytes did not go.
 pub fn close(f: File) -> Result<u16, u8> {
     let File(fd) = f
     if fd > 2 { return sys(2, u16(fd), 0, 0) }
     return Ok(0)
 }
-pub fn remove(name: []u8) -> Result<u16, u8> {
-    var p: Path
-    if !path(&p, name) { return Err(TOO_LONG) }
-    return sys(6, (&p) as u16, 0, 0)
-}
+pub fn remove(name: []u8) -> Result<u16, u8> { return named(6, name, 0, 0) }
 // What was called `to` before is gone.
 pub fn rename(from: []u8, to: []u8) -> Result<u16, u8> {
-    var p: Path
-    var q: Path
-    if !path(&p, from) || !path(&q, to) { return Err(TOO_LONG) }
-    return sys(3, (&p) as u16, (&q) as u16, 0)
+    var text: [128]u8
+    if to.len >= 128 { return Err(TOO_LONG) }
+    for i in 0..to.len { text[i] = to[i] }
+    text[to.len] = 0
+    return named(3, from, (&text) as u16, 0)
 }
+// From now on this file can be started like a program.
+pub fn executable(name: []u8) -> Result<u16, u8> { return named(13, name, 0x1ed, 0) }
 // ---- folders ----
-pub fn make_folder(name: []u8) -> Result<u16, u8> {
-    var p: Path
-    if !path(&p, name) { return Err(TOO_LONG) }
-    return sys(51, (&p) as u16, 0x1ff, 0)
-}
+pub fn make_folder(name: []u8) -> Result<u16, u8> { return named(51, name, 0x1ff, 0) }
 // A file or a folder.
 pub fn is_there(name: []u8) -> bool {
     match open(name) {
@@ -119,11 +117,17 @@ pub fn entry(d: &File, to: &mut [NAME]u8) -> Option<[]u8> {
 // All that is free, but for a stack of `keep` bytes. Only once.
 pub fn memory(keep: u16) -> []u8 {
     var here: u8 = 0
-    let Ok(from) = sys(31, 0, 0, 0) else { return "" }
     let end = (&here) as u16 - keep
-    if end <= from { return "" }
-    match sys(30, end, 0, 0) { Ok(_) => {}, Err(_) => return "" }
-    return (from as *u8)[0..end - from]
+    if let Ok(from) = sys(31, 0, 0, 0) {
+        if end > from { if let Ok(_) = sys(30, end, 0, 0) { return (from as *u8)[0..end - from] } }
+    }
+    return ""
+}
+// Puts another program in the place of this one: `args` has its name first, and None at its
+// end. It only comes back when that cannot be done.
+pub fn exec(args: []Option<*u8>) -> Result<u16, u8> {
+    let Some(p) = args[0] else { return Err(MISSING) }
+    return sys(23, p as u16, (&args[0]) as u16, (&args[args.len - 1]) as u16)
 }
 // Ends the program here. From main, returning the number is enough.
 pub fn exit(code: u8) -> ! {

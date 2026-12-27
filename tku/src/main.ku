@@ -24,12 +24,7 @@ var before: [64]u8              // the file that was here before
 var before_line: u16
 var going = true
 
-fn length(s: []u8) -> u16 {
-    var n: u16 = 0
-    while s[n] != 0 { n += 1 }
-    return n
-}
-fn name() -> []u8 { return view.name[..length(&view.name)] }
+fn name() -> []u8 { return str.until(&view.name, 0) }
 // ---- the screen ----
 fn redraw() {
     menu.bar(255)
@@ -231,7 +226,7 @@ fn read_block() {
     var file: [64]u8
     file[0] = 0
     if box.line("Read block from file", &file) {
-        match include(file[..length(&file)]) {
+        match include(str.until(&file, 0)) {
             Ok(n) => {
                 text.marks[text.FROM] = view.cur
                 text.marks[text.TO] = view.cur + n
@@ -262,7 +257,7 @@ fn write_block() {
     file[0] = 0
     if box.line("Write block to file", &file) {
         build.changed()
-        match pages.write(file[..length(&file)], text.marks[text.FROM], text.marks[text.TO]) {
+        match pages.write(str.until(&file, 0), text.marks[text.FROM], text.marks[text.TO]) {
             Ok(_) => {}
             Err(e) => box.say(str.from(e.text))
         }
@@ -302,8 +297,7 @@ fn may_go() -> bool {
 fn open(file: []u8) -> bool {
     match pages.load(file) {
         Ok(_) => {
-            for i in 0..64 { view.name[i] = 0 }
-            for i in 0..min(file.len, 63) { view.name[i] = file[i] }
+            format(&view.name, "{file}")
         }
         Err(e) => {
             view.name[0] = 0
@@ -329,19 +323,19 @@ fn ask_open() {
         format(&file, "src/")
         file[4] = 0
     }
-    file[files.folder(file[..length(&file)])] = 0
+    file[files.folder(str.until(&file, 0))] = 0
     let ok = box.file("Open", &file)
     redraw()
     if !ok || !may_go() { return }
     remember()
-    open(file[..length(&file)])
+    open(str.until(&file, 0))
 }
 fn back() {
     if before[0] == 0 || !may_go() { return }
     let file = before
     let line = before_line
     remember()
-    if open(file[..length(&file)]) { to_line(line) }
+    if open(str.until(&file, 0)) { to_line(line) }
 }
 fn new() {
     if !may_go() { return }
@@ -394,7 +388,7 @@ fn search(from: u16) -> Option<u16> {
     let x = column()
     view.go(min(from, text.len))
     loop {
-        if let Some(p) = text.find(view.cur, word[..length(&word)]) { return Some(p) }
+        if let Some(p) = text.find(view.cur, str.until(&word, 0)) { return Some(p) }
         if !pages.more() { break }
         view.go(text.len)
         if !near() { break }
@@ -407,7 +401,7 @@ fn search(from: u16) -> Option<u16> {
 fn found(p: u16) {
     view.go(p)
     text.marks[text.FROM] = p
-    text.marks[text.TO] = p + length(&word)
+    text.marks[text.TO] = p + str.until(&word, 0).len
     view.block = true
     view.all()
     moved()
@@ -427,8 +421,8 @@ fn replace_() {
     redraw()
     if !ok || word[0] == 0 { return }
     var all = false
-    let n = length(&word)
-    let m = length(&other)
+    let n = str.until(&word, 0).len
+    let m = str.until(&other, 0).len
     while let Some(p) = search(view.cur) {
         found(p)
         view.show()
@@ -458,7 +452,7 @@ fn go_to() {
     number[0] = 0
     let ok = box.line("Go to line", &number)
     redraw()
-    if ok && let Some(n) = str.number(number[..length(&number)]) {
+    if ok && let Some(n) = str.number(str.until(&number, 0)) {
         view.want = 0
         to_line(max(n, 1))
     }
@@ -489,7 +483,7 @@ fn lines_with_mistakes() -> u8 {
     for k in 0..build.many {
         let line = build.place(k, &file)
         text.marks[text.WRONG + k] = 0
-        if !build.found(&file) || !str.eq(file[..length(&file)], name()) { continue }
+        if !build.found(&file) || !str.eq(str.until(&file, 0), name()) { continue }
         if first == 255 { first = k }
         while at < line && p != text.len {
             p = text.next_line(p)
@@ -507,7 +501,7 @@ fn mistake() {
     let line = build.place(build.now, &file)
     build.show()
     if !build.found(&file) { return }
-    let f = file[..length(&file)]
+    let f = str.until(&file, 0)
     if !str.eq(f, name()) {
         if !may_go() { return }
         remember()

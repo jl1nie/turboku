@@ -4,7 +4,6 @@ use lex
 use token
 use why
 use sy
-use long
 use file
 use say
 
@@ -366,7 +365,7 @@ fn leads(e: *Node) -> Option<*Var> {
             if e.op == CALL {
                 // What `format` ends with.
                 let s = (e as *Call).what
-                if sy.name(s) != lex.names + token.FINISH || lex.files[s.file].name != token.FMT { return None }
+                if sy.name(s) != lex.names + token.FINISH || lex.files[s.what & sy.FILE].name != token.FMT { return None }
             }
             var rest = (e as *Call).args
             while let Some(a) = rest {
@@ -397,7 +396,7 @@ fn stuck(n: *Node) -> ! {
     if n.op == DEREF && n.a.op == LOCAL && (n.a.a as *Var).flags & VLENT != 0 && n.val == 0 { refuse(n.a.a as *Var, why.IS_ONLY_LENT) }
     lex.bad(why.THIS_HAS_AN)
 }
-fn inside(s: *sy.Sym) { if s.flags & sy.OWN != 0 && s.file != lex.file { lex.wrong(sy.name(s), why.IS_AN_OWN) } }
+fn inside(s: *sy.Sym) { if s.flags & sy.OWN != 0 && s.what & sy.FILE != lex.file { lex.wrong(sy.name(s), why.IS_AN_OWN) } }
 // The variable that this is, if it is a whole one.
 fn variable_of(n: *Node) -> Option<*Node> {
     var v = n
@@ -487,76 +486,74 @@ fn cut(e: *Node, ty: u8) {
         }
     }
 }
-fn load(n: *Node) { long.is(high(n), n.val) }
+fn whole(n: *Node) -> u32 { return u32(high(n)) << 16 | u32(n.val) }
+fn becomes(c: *Const, x: u32) {
+    c.val = u16(x)
+    c.high = u16(x >> 16)
+}
 // Without its sign.
-fn size_of(n: *Node) {
-    load(n)
-    if how(n) != 0 { long.negate() }
+fn size_of(n: *Node) -> u32 {
+    let x = whole(n)
+    if how(n) != 0 { return 0 - x }
+    return x
+}
+fn bits(op: u8, x: u16, y: u16) -> u16 {
+    if op == AND { return x & y }
+    if op == OR { return x | y }
+    return x ^ y
 }
 fn fold(op: u8, a: *Node, b: *Node) -> *Node {
     let p = how(a) != 0
     let q = how(b) != 0
+    let c = a as *Const
+    let any = c.how == 3 || how(b) == 3
     var neg = p != q
-    size_of(b)
-    let y = long.l
-    let yh = long.h
-    size_of(a)
-    long.over = false
+    var over = false
+    var x = size_of(a)
+    let y = size_of(b)
     match op {
         ADD | SUB => {
             neg = p
-            if p == (q != (op == SUB)) { long.add(yh, y) } else {
-                if long.below(yh, y) { neg = !p }
-                // What is below zero then has its sign the other way.
-                long.not()
-                long.add(yh, y)
-                long.not()
-                if neg != p { long.negate() }
-                long.over = false
-            }
+            if p == (q != (op == SUB)) {
+                x += y
+                over = x < y
+            } else if x < y {
+                neg = !p
+                x = y - x
+            } else { x -= y }
         }
-        MUL => long.multiply(yh, y)
+        MUL => {
+            over = y != 0 && x > 0xffffffff / y
+            x *= y
+        }
         DIV | REM => {
-            if y == 0 && yh == 0 { lex.bad(why.DIVISION_BY_ZERO) }
-            long.divide(yh, y)
+            if y == 0 { lex.bad(why.DIVISION_BY_ZERO) }
             if op == REM {
-                long.is(long.rh, long.rl)
+                x %= y
                 neg = p
-            }
+            } else { x /= y }
         }
         AND | OR | XOR => {
-            load(a)
-            let v = b.val
-            let w = high(b)
-            if op == AND {
-                long.is(long.h & w, long.l & v)
-                neg = p && q
-            } else if op == OR {
-                long.is(long.h | w, long.l | v)
-                neg = p || q
-            } else { long.is(long.h ^ w, long.l ^ v) }
-            if neg { long.negate() }
+            c.val = bits(op, c.val, b.val)
+            c.high = bits(op, c.high, high(b))
+            neg = bits(op, u16(p), u16(q)) != 0
+            c.how = u16(neg)
+            x = size_of(a)
         }
         _ => {
-            if q || yh != 0 || y > 31 { lex.bad(why.SUCH_A_SHIFT) }
+            if q || y > 31 { lex.bad(why.SUCH_A_SHIFT) }
             neg = p
-            if op == SHL { for i in 0..y { long.add(long.h, long.l) } } else {
-                // Rounds down.
-                load(a)
-                if p { long.not() }
-                for i in 0..y { long.half() }
-                if p { long.not() }
-                if p { long.negate() }
-            }
+            let k = u16(y)
+            if op == SHL {
+                over = x > (0xffffffff >> k)
+                x <<= k
+            } else if p { x = ((x - 1) >> k) + 1 } else { x >>= k }      // rounds down
         }
     }
-    if a.ty == LIT && (b.ty == LIT || op >= SHL) && (long.over || neg && long.h > 0x7fff && (long.l != 0 || long.h != 0x8000)) { lex.bad(why.THIS_DOES_NOT) }
-    if long.h == 0 && long.l == 0 { neg = false }
-    if neg { long.negate() }
-    let c = a as *Const
-    c.val = long.l
-    c.high = long.h
-    let any = c.how == 3 || how(b) == 3
+    if a.ty == LIT && (b.ty == LIT || op >= SHL) && (over || neg && x > 0x80000000) { lex.bad(why.THIS_DOES_NOT) }
+    if x == 0 { neg = false }
+    if neg { x = 0 - x }
+    becomes(c, x)
     c.how = u16(neg)
     if neg && any { c.how = 3 }
     if a.ty == LIT && op < SHL { a.ty = b.ty }
@@ -842,7 +839,7 @@ pub fn ty() -> u8 {
     var found = sy.known(n)
     if lex.eat('.') { found = Some(sy.there(sy.file_of(n))) }
     let Some(s) = found else { lex.wrong(n, why.IS_NOT_A) }
-    if s.kind != sy.TYPE { lex.wrong(n, why.IS_NOT_A) }
+    if s.what & sy.KIND != sy.TYPE { lex.wrong(n, why.IS_NOT_A) }
     if s.val == 0 { return s.ty }
     lex.want('<')
     let a = ty()
@@ -924,7 +921,7 @@ fn field(at: *Option<*sy.Field>, size: u16) -> *sy.Field {
     at.* = Some(f)
     return f
 }
-fn open(s: *sy.Sym) { lex.go(s.file, s.pos) }
+fn open(s: *sy.Sym) { lex.go(s.what & sy.FILE, s.pos) }
 // `drop` is a name everywhere else.
 fn dropped() -> bool {
     if lex.tok != token.NAME || lex.name != lex.names + token.DROP { return false }
@@ -975,17 +972,17 @@ fn members(s: *sy.Sym) {
     if !dropped() { lex.wrong(sy.name(s), why.NAMES_WHAT_DROPS) }
     if s.val != 0 { lex.wrong(sy.name(s), why.NO_PARAMETERS) }
     let n = lex.name
-    let Some(f) = sy.find(n, s.file) else { lex.wrong(n, why.IS_NOT_DEFINED) }
+    let Some(f) = sy.find(n, s.what & sy.FILE) else { lex.wrong(n, why.IS_NOT_DEFINED) }
     now(f)
     let p = sy.params(f)
-    if f.kind != sy.FN || p.* == 0 || sy.param(p).* != 0 || sy.phow != 0 || sy.pty != s.ty { lex.wrong(n, why.TAKES_THAT_STRUCT) }
+    if f.what & sy.KIND != sy.FN || p.* == 0 || sy.param(p).* != 0 || sy.phow != 0 || sy.pty != s.ty { lex.wrong(n, why.TAKES_THAT_STRUCT) }
     s.more = Some(f)
 }
 pub fn head(s: *sy.Sym) {
     if s.flags & sy.READY != 0 { return }
     s.flags |= sy.READY
     open(s)
-    match s.kind {
+    match s.what & sy.KIND {
         sy.FN => {
             lex.want('(')
             var list = mem.at(mem.low)
@@ -1117,7 +1114,7 @@ fn owner(n: *lex.Name) -> Option<*sy.Sym> {
     var enums = sy.enums
     var r: Option<*sy.Sym> = None
     while let Some(s) = enums {
-        if s.file == lex.file || s.file == 0 {
+        if s.what & sy.FILE == lex.file || s.what & sy.FILE == 0 {
             var rest = s.list
             while let Some(v) = rest {
                 if v.name == n {
@@ -1336,7 +1333,7 @@ fn calls(s: *sy.Sym, args: Option<*Item>) -> *Node {
 }
 fn symbol(s: *sy.Sym) -> *Node {
     now(s)
-    match s.kind {
+    match s.what & sy.KIND {
         sy.CONST => {
             let n = number(s.pos, u16(s.flags & sy.MUT != 0))
             (n as *Const).high = s.val
@@ -1363,7 +1360,7 @@ fn symbol(s: *sy.Sym) -> *Node {
         let t = opened(s)
         let n = made(t, values(s.list, t), 0)
         // A new Error has no number.
-        if s.file == 0 && s.kind == sy.TYPE && lex.names + token.ERROR == sy.name(s) { return behind(Some(errno(constant(0, sy.U16))), n) }
+        if s.what & sy.FILE == 0 && s.what & sy.KIND == sy.TYPE && lex.names + token.ERROR == sy.name(s) { return behind(Some(errno(constant(0, sy.U16))), n) }
         return n
     }
     lex.want('(')
@@ -1734,17 +1731,15 @@ fn unary() -> *Node {
         integer(e)
         if e.op == CONST {
             let c = e as *Const
-            load(e)
+            var x = ~whole(e)
             if t == '-' {
-                long.negate()
-                if long.l != 0 || long.h != 0 { c.how = u16(c.how == 0) }
+                x += 1
+                if x != 0 { c.how = u16(c.how == 0) }
             } else {
                 // 3: any type may cut it.
-                long.not()
                 if c.how == 0 { c.how = 3 } else { c.how = 0 }
             }
-            c.val = long.l
-            c.high = long.h
+            becomes(c, x)
             if c.ty != LIT { cut(e, c.ty) }
             return e
         }
@@ -1927,7 +1922,7 @@ fn binding(l: &mut List) {
 }
 fn is_struct(of: Option<*sy.Sym>) -> bool {
     let Some(s) = of else { return false }
-    return s.kind == sy.TYPE && sy.kind[s.ty] == sy.STRUCT
+    return s.what & sy.KIND == sy.TYPE && sy.kind[s.ty] == sy.STRUCT
 }
 // A struct or a tuple, from behind the '(' on.
 fn taken_apart(l: &mut List, name: Option<*lex.Name>, f: u8, flags: u8) {
@@ -2142,7 +2137,7 @@ fn or_else(l: &mut List, at: u16, flags: u8, x: *Node) {
 fn is_error(r: u8) -> bool {
     if sy.kind[r] != sy.ENUM { return false }
     let s = sy.tn[r] as *sy.Sym
-    return s.file == 0 && s.val == 2 && sy.res(sy.tb[r]) == prelude(token.ERROR).ty
+    return s.what & sy.FILE == 0 && s.val == 2 && sy.res(sy.tb[r]) == prelude(token.ERROR).ty
 }
 // The Error that `v`, which has no value, becomes; its number is set in `l`.
 fn wrong(l: &mut List, v: *Node, option: bool, same: bool, with: Option<*Node>) -> *Node {
@@ -2204,7 +2199,7 @@ fn pass_on(x: *Node) -> *Node {
     let t = sy.res(e.ty)
     let r = sy.res(ret)
     let s = sy.tn[t] as *sy.Sym
-    if s.file != 0 { lex.bad(why.IS_FOR_OPTION) }
+    if s.what & sy.FILE != 0 { lex.bad(why.IS_FOR_OPTION) }
     // An Option has None first, a Result Ok.
     let option = s.val == 1
     let gives = is_error(r)
@@ -2412,9 +2407,9 @@ fn forget(mark: u8) {
     }
 }
 fn of_next(t: u8) -> Option<*sy.Sym> {
-    let Some(f) = sy.find(lex.names + token.NEXT, (sy.tn[t] as *sy.Sym).file) else { return None }
+    let Some(f) = sy.find(lex.names + token.NEXT, (sy.tn[t] as *sy.Sym).what & sy.FILE) else { return None }
     now(f)
-    if f.kind != sy.FN || sy.param(sy.params(f)).* != 0 || sy.phow != sy.WRITE || sy.res(sy.pty) != t || sy.k(f.ty) != sy.ENUM || f.flags & sy.PUB == 0 && f.file != lex.file { return None }
+    if f.what & sy.KIND != sy.FN || sy.param(sy.params(f)).* != 0 || sy.phow != sy.WRITE || sy.res(sy.pty) != t || sy.k(f.ty) != sy.ENUM || f.flags & sy.PUB == 0 && f.what & sy.FILE != lex.file { return None }
     return Some(f)
 }
 // Whether a chain can start here.
@@ -3134,7 +3129,7 @@ pub fn body(s: *sy.Sym) -> Option<*St> {
     losts = 0
     open(s)
     first = lex.line
-    if s.file == 1 && lex.names + token.MAIN == sy.name(s) {
+    if s.what & sy.FILE == 1 && lex.names + token.MAIN == sy.name(s) {
         if sy.kind[ret] == sy.ENUM && is_error(ret) { fails = sy.k(sy.ta[ret]) == sy.U8 }
         // Its arguments are there as a []*u8, and what it gives goes out in B.
         let list = sy.res(p.*)

@@ -95,31 +95,28 @@ pub const THIS_NUMBER_DOES: u8 = 91
 pub const THE_ARRAY_HAS: u8 = 92
 pub const THE_LIST_HAS: u8 = 93
 pub const THERE_IS_NO_FN: u8 = 94
-pub const THE_DISK_IS: u8 = 95
-pub const CANNOT_WRITE: u8 = 96
-pub const CANNOT_OPEN_A: u8 = 97
-pub const GONE_WITH_FUNCTION: u8 = 98
-pub const NO_PARAMETERS: u8 = 99
-pub const TAKES_THAT_STRUCT: u8 = 100
-pub const A_CHAIN_IS: u8 = 101
-pub const THERE_IS_NO_NULL: u8 = 102
-pub const HOLDS_POINTERS: u8 = 103
-pub const IT_MAY_BE: u8 = 104
-pub const NOTHING_IS_AT: u8 = 105
-pub const ONLY_AN_ENUM: u8 = 106
-pub const THE_BLOCK_MUST: u8 = 107
-pub const A_LET_WITH: u8 = 108
-pub const IS_FOR_OPTION: u8 = 109
-pub const THIS_FUNCTION_CANNOT: u8 = 110
-pub const NEVER_COMES_BACK: u8 = 111
-pub const A_TEXT_BEHIND: u8 = 112
-pub const NONE_SAYS: u8 = 113
-pub const DOES_NOT_BECOME: u8 = 114
-pub const X_AND_C: u8 = 115
-pub const CANNOT_BE_WRITTEN: u8 = 116
-pub const TAKES_A_TEXT: u8 = 117
-pub const MAIN_IS_WRITTEN: u8 = 118
-pub let texts: [119]*u8 = [
+pub const GONE_WITH_FUNCTION: u8 = 95
+pub const NO_PARAMETERS: u8 = 96
+pub const TAKES_THAT_STRUCT: u8 = 97
+pub const A_CHAIN_IS: u8 = 98
+pub const THERE_IS_NO_NULL: u8 = 99
+pub const HOLDS_POINTERS: u8 = 100
+pub const IT_MAY_BE: u8 = 101
+pub const NOTHING_IS_AT: u8 = 102
+pub const ONLY_AN_ENUM: u8 = 103
+pub const THE_BLOCK_MUST: u8 = 104
+pub const A_LET_WITH: u8 = 105
+pub const IS_FOR_OPTION: u8 = 106
+pub const THIS_FUNCTION_CANNOT: u8 = 107
+pub const NEVER_COMES_BACK: u8 = 108
+pub const A_TEXT_BEHIND: u8 = 109
+pub const NONE_SAYS: u8 = 110
+pub const DOES_NOT_BECOME: u8 = 111
+pub const X_AND_C: u8 = 112
+pub const CANNOT_BE_WRITTEN: u8 = 113
+pub const TAKES_A_TEXT: u8 = 114
+pub const MAIN_IS_WRITTEN: u8 = 115
+pub let texts: [116]*u8 = [
     "the file of tokens is not complete",
     "expected a name",
     "expected end of statement",
@@ -215,9 +212,6 @@ pub let texts: [119]*u8 = [
     "the array has another length",
     "the list has no room for so many",
     "there is no fn main",
-    "the disk is full",
-    "cannot write",
-    "cannot open a file for the output",
     "is gone when the function ends, but a global would keep its address",
     "is an own struct, which cannot have type parameters",
     "has to be a fn that takes this struct and nothing else",

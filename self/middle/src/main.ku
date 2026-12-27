@@ -3,6 +3,7 @@ use con
 use mem
 use next
 use say
+use str
 use tree
 use load
 use save
@@ -17,7 +18,7 @@ fn main(args: []*u8) -> u8 {
         con.puts("ku3 IN OUT\n")
         return 1
     }
-    mem.start(0xd000)
+    mem.start(3840)
     load.open(args[1])
     let n = load.word()
     syms.all = mem.keep(n * sizeof(syms.Sy)) as *syms.Sy
@@ -48,7 +49,7 @@ fn main(args: []*u8) -> u8 {
                 for i in 0..load.num() { load.byte() }
             }
             'F' => {
-                if load.size == 4 && name[0] == 'm' && name[1] == 'a' && name[2] == 'i' && name[3] == 'n' { s.flags = syms.NEED }
+                if str.eq(name[0..load.size], "main") { s.flags = syms.NEED }
                 say.where = Some(name)
                 say.wlen = u8(load.size)
                 let start = load.here()

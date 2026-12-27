@@ -1,6 +1,7 @@
 // The file of the text. When it is longer than the memory, the text in memory is a part of
 // it that goes along with the cursor. What was before it is in a file of its own, what was
 // behind it in another one, piece by piece, and the rest is still where it was.
+use str
 use os
 use text
 use files
@@ -39,8 +40,7 @@ pub fn forget() {
 pub fn load(name: []u8) -> Result<u16, Error> {
     let f = os.open(name)? "The file cannot be opened"
     forget()
-    for i in 0..64 { origin[i] = 0 }
-    for i in 0..min(name.len, 63) { origin[i] = name[i] }
+    format(&origin, "{name}")
     let to = text.room_behind()
     var n: u16 = 0
     loop {
@@ -49,7 +49,6 @@ pub fn load(name: []u8) -> Result<u16, Error> {
             break
         }
         let Ok(k) = os.read(&f, to[n..n + 512]) else {
-            os.close(f)
             return Err(Error("The file cannot be read"))
         }
         if k == 0 { break }
@@ -101,10 +100,8 @@ fn put(which: []u8, at: u32, s: []u8, more: []u8) -> bool {
     }
     // Into what is there.
     let Ok(f) = os.update(name) else { return false }
-    var ok = false
-    if let Ok(_) = os.seek(&f, at) { ok = all(&f, s) && all(&f, more) }
-    os.close(f)
-    return ok
+    if let Ok(_) = os.seek(&f, at) { return all(&f, s) && all(&f, more) }
+    return false
 }
 fn all(f: &os.File, s: []u8) -> bool {
     if s.len == 0 { return true }
@@ -114,9 +111,7 @@ fn all(f: &os.File, s: []u8) -> bool {
 fn get(name: []u8, at: u32, to: []u8) -> u16 {
     let Ok(f) = os.open(name) else { return 0 }
     os.seek(&f, at)
-    let n = fill(&f, to)
-    os.close(f)
-    return n
+    return fill(&f, to)
 }
 fn front_goes(most: u16) -> u16 {
     var n = text.begin_of(most)
@@ -156,7 +151,7 @@ fn end_comes(n: u16) -> bool {
         text.came(n, false)
         return true
     }
-    var k = get(origin[..files.length(&origin)], tail, to)
+    var k = get(str.until(&origin, 0), tail, to)
     if k < n { rest = false } else { k = whole(to) }
     tail += u32(k)
     text.came(k, false)
@@ -225,7 +220,6 @@ fn all_of(f: &os.File, name: []u8, from: u32, n: u32) -> u32 {
         if k == 0 || !part(&f, b[..k]) { break }
         done += u32(k)
     }
-    os.close(g)
     return done
 }
 fn text_part(f: &os.File, from: u16, to: u16) -> bool {
@@ -260,7 +254,7 @@ pub fn save(name: []u8) -> Result<u16, Error> {
     below = was
     if ok && rest {
         // To the end of it, wherever that is.
-        let n = all_of(&f, origin[..files.length(&origin)], tail, 0xffffffff)
+        let n = all_of(&f, str.until(&origin, 0), tail, 0xffffffff)
         ok = n != 0
     }
     os.close(f)
@@ -269,8 +263,7 @@ pub fn save(name: []u8) -> Result<u16, Error> {
         os.remove(s)
         return Err(Error("The disk is full"))
     }
-    for i in 0..64 { origin[i] = 0 }
-    for i in 0..min(name.len, 63) { origin[i] = name[i] }
+    format(&origin, "{name}")
     tail = size
     return Ok(0)
 }

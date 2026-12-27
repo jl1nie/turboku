@@ -2,14 +2,16 @@
 // With - the files of the other stages, OUT.j, OUT.k, OUT.k1 and OUT.k2, go as well.
 use con
 use os
+use disk
 use mem
 use say
+use str
 
 const ORG: u16 = 0x0100
 fn bad(t: *u8) -> ! { say.bad(t) }
 
 // ---- files ----
-struct File { fd: u16, n: u16, k: u16, buf: [256]u8 }
+struct File { file: Option<os.File>, n: u16, k: u16, buf: [256]u8 }
 var code: File
 var refs: File
 var syms: File
@@ -29,18 +31,18 @@ fn set_path(name: *u8, end: u8) -> u8 {
     path[k] = 0
     return k
 }
-fn open(f: *File, name: *u8, end: u8, how: u16) {
-    set_path(name, end)
+fn open(f: &mut File, name: *u8, end: u8) {
+    let k = set_path(name, end)
     f.n = 0
     f.k = 0
-    match os.sys(1, (&path) as u16, how, 0x1ff) { Ok(d) => f.fd = d, Err(_) => bad("cannot open a file") }
+    let Some(d) = disk.open(path[..u16(k)]) else { bad("cannot open a file") }
+    f.file = Some(d)
 }
 var over: bool                  // the file has no more
-fn get(f: *File) -> u8 {
+fn get(f: &mut File) -> u8 {
     if f.k == f.n {
         f.k = 0
-        f.n = 0
-        match os.sys(7, f.fd, (&f.buf) as u16, 256) { Ok(n) => f.n = n, Err(_) => {} }
+        f.n = disk.read(&f.file, &f.buf)
         if f.n == 0 {
             over = true
             return 0
@@ -49,9 +51,9 @@ fn get(f: *File) -> u8 {
     f.k += 1
     return f.buf[f.k - 1]
 }
-fn word(f: *File) -> u16 {
-    let h = get(f)
-    return u16(h) << 8 | u16(get(f))
+fn word(f: &mut File) -> u16 {
+    let h = get(&f)
+    return u16(h) << 8 | u16(get(&f))
 }
 fn put(x: u8) {
     out.buf[out.n] = x
@@ -61,18 +63,15 @@ fn put(x: u8) {
 fn flush() {
     let n = out.n
     out.n = 0
-    if n != 0 {
-        match os.sys(8, out.fd, (&out.buf) as u16, n) { Ok(m) => if m != n { bad("the disk is full") }, Err(_) => bad("cannot write") }
-    }
+    if n != 0 { disk.send(&out.file, out.buf[..n]) }
 }
 fn remove(name: *u8, end: u8, more: u8) {
-    let k = set_path(name, end)
+    let k = u16(set_path(name, end))
     path[k] = more
-    path[k + 1] = 0
-    os.sys(6, (&path) as u16, 0, 0)
+    os.remove(path[..k + u16(more != 0)])
 }
-fn close(f: *File, name: *u8, end: u8) {
-    os.sys(2, f.fd, 0, 0)
+fn close(f: &mut File, name: *u8, end: u8) {
+    f.file = None
     if end != 0 { remove(name, end, 0) }
 }
 
@@ -90,11 +89,10 @@ var first = say.NOWHERE as *u8
 fn number(p: *u8) -> u16 { return u16(p[0]) << 8 | u16(p[1]) }
 fn length(i: u8) -> u16 { return number(parts[i]) }
 fn load(name: *u8) {
-    open(&code, name, 0, 0)
+    open(&code, name, 0)
     let size: u16 = 8000
     let room = mem.keep(size)
-    var n: u16 = 0
-    match os.sys(7, code.fd, room as u16, size) { Ok(k) => n = k, Err(_) => {} }
+    let n = disk.read(&code.file, room[0..size])
     if n == 0 || n == size { bad("cannot read the file with the parts") }
     close(&code, name, 0)
     count = room.*
@@ -183,10 +181,10 @@ fn main(args: []*u8) -> u8 {
         con.puts("ku5 OUT PARTS\n")
         return 1
     }
-    mem.start(0xd000)
+    mem.start(3840)
     let name = args[1]
     load(args[2])
-    open(&syms, name, 's', 0)
+    open(&syms, name, 's')
     get(&syms)
     symbols = word(&syms)
     word(&syms)
@@ -234,8 +232,8 @@ fn main(args: []*u8) -> u8 {
     close(&syms, name, 's')
     if main == 0xffff { bad("there is no fn main") }
     // Where everything is: the code of functions, the parts, variables without a value.
-    open(&code, name, 't', 0)
-    open(&refs, name, 'r', 0)
+    open(&code, name, 't')
+    open(&refs, name, 'r')
     for i in 1..count {
         if need[i] {
             place[i] = here
@@ -257,7 +255,7 @@ fn main(args: []*u8) -> u8 {
     h[11] = u8(rest)
     if gives { h[length(0) - 6] = 0x12 }
     let entry = address(main)
-    open(&out, name, 0, 0x501)
+    out.file = disk.create(str.from(name))
     put_part(0, entry)
     over = false
     var next = word(&refs)
@@ -284,6 +282,7 @@ fn main(args: []*u8) -> u8 {
     for j in full..here { put(0) }
     flush()
     close(&out, name, 0)
+    os.executable(str.from(name))
     close(&code, name, 't')
     close(&refs, name, 'r')
     if args.len > 3 {

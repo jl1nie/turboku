@@ -1,7 +1,6 @@
 // Other programs. `args` has the name of the program first, and None at its end.
 use os
 
-const EXEC: u16 = 23
 const FORK: u16 = 32
 const SIGNAL: u16 = 35
 const DUP2: u16 = 36
@@ -42,7 +41,7 @@ fn begin(args: []Option<*u8>, listens: bool) -> Result<Child, u8> {
             close(ends[0])
             close(ends[1])
         }
-        if let Some(p) = args[0] { os.sys(EXEC, p as u16, (&args[0]) as u16, (&args[args.len - 1]) as u16) }
+        os.exec(args)
         let e = os.stderr()
         os.write(&e, "cannot start it\n")
         os.close(e)
