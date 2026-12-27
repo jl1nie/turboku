@@ -8,13 +8,13 @@ set -eu
 [ $# = 3 ] || [ $# = 4 ] || { echo "disk.sh SYSTEM.img TOOLS OUT.img [C]" >&2; exit 1; }
 sys=$1 tools=$2 out=$3 race=${4:+$(cd "$4" && pwd)}
 [ ! -e "$out" ] || { echo "$out is there already" >&2; exit 1; }
-ku=$PWD/target/release/ku
 w=$(mktemp -d)
 trap 'rm -rf "$w"' EXIT
 start=$((0x31000)) blocks=16384         # the root file system in the image
 
-"$ku" kit "$w/kit" > /dev/null
-(cd tku && "$ku" build --size --no-inline > /dev/null)
+# The compiler as it makes itself, and tku as it makes that.
+sh demo/self.sh "$w/kit"
+mv "$w/kit/tku" "$w/tku"
 
 # folder FROM TO: with everything below it but build
 folder() {
@@ -37,7 +37,7 @@ program() {
 	echo "cd /usr/lib/ku"
 	for p in ku ku-lex ku-parse ku-borrow ku-lower ku-opt ku-gen ku-gen2 ku-cache ku-link; do echo "chmod 0755 $p"; done
 	program "$w/kit/ku" /usr/bin            # tku takes the one in /usr/lib/ku
-	program tku/build/tku /usr/bin
+	program "$w/tku" /usr/bin
 	echo "mkdir /usr/src/ku"
 	folder self /usr/src/ku/self
 	folder tku /usr/src/ku/tku
