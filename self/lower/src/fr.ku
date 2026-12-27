@@ -52,6 +52,8 @@ pub const SHL: u8 = 31
 pub const SHR: u8 = 32
 pub const ITEM: u8 = 33         // one of some values
 pub const ELEM: u8 = 34         // the address b times val behind a; len: how many there are, or 0
+pub const CHECK: u8 = 62        // a, which has to be less than b; val: 1 when it is for sure
+pub const UPTO: u8 = 63         // the same, but it may be b too
 // Statements.
 pub const SET: u8 = 40          // place a, value b
 pub const INIT: u8 = 41         // the same, for a place without a value yet; val: 1 when b stays what it is
@@ -113,7 +115,7 @@ pub var marks: bool
 pub fn bare(op: u8, ty: u8, val: u16) -> *Node {
     var size: u16 = 6
     if op >= LAND && op != ITEM || op == CONST || op == CALL || op == PAIR || op == DO { size = 8 }
-    if op >= ELEM { size = 10 }
+    if op >= ELEM && op < CHECK { size = 10 }
     let mark = marks && size == 6
     if mark { size = 8 }
     let n = mem.take(size) as *Node

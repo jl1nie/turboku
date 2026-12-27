@@ -33,10 +33,21 @@ pub struct Options {
     /// Only to see what a change is worth.
     pub trial: bool,
     pub inline: Inline,
+    pub range: Range,
+}
+/// Which checks of indexes stay in the program.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Range {
+    /// Those that may fail as far as is known.
+    #[default]
+    Open,
+    /// All, to see whether the others really never fail.
+    All,
+    None,
 }
 impl Default for Options {
     fn default() -> Self {
-        Options { org: None, size: 4.0, search: true, effort: 200_000, trial: false, inline: Inline::Pays }
+        Options { org: None, size: 4.0, search: true, effort: 200_000, trial: false, inline: Inline::Pays, range: Range::Open }
     }
 }
 /// What the caller and the callee agree on.

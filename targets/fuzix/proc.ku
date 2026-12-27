@@ -55,6 +55,7 @@ fn begin(args: []Option<*u8>, listens: bool) -> Result<Child, u8> {
 // Waits for output; 0 bytes mean its end.
 pub fn read(c: &Child, to: []mut u8) -> Result<u16, u8> {
     if c.from == NOTHING { return Ok(0) }
+    if to.len == 0 { return Ok(0) }
     return os.sys(7, u16(c.from), (&to[0]) as u16, to.len)
 }
 pub fn wait(c: Child) -> End {

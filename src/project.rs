@@ -8,7 +8,7 @@
 use crate::codegen::Options;
 use crate::link::{self, Image, Start};
 use crate::modules::{self, Module, Places};
-use crate::{ast, check, fuzix};
+use crate::{ast, check_with, fuzix};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -153,7 +153,7 @@ impl Project {
     }
     pub fn build(&self, o: &Options) -> R<Image> {
         let m = self.load(&self.dir.join("src/main.ku"))?;
-        let p = check(&m).map_err(|e| e.to_string())?;
+        let p = check_with(&m, o.range).map_err(|e| e.to_string())?;
         show_notes(&p, &mut vec![]);
         let main = p.funcs.iter().any(|f| f.name == "main");
         if !main {
@@ -196,7 +196,7 @@ impl Project {
             if names.is_empty() {
                 continue;
             }
-            let p = check(&m).map_err(|e| e.to_string())?;
+            let p = check_with(&m, o.range).map_err(|e| e.to_string())?;
             show_notes(&p, &mut said);
             let i = link::build_for(&p, o, &Start { target: self.target, code: STOP, roots: &names }).map_err(|e| e.to_string())?;
             for n in names {

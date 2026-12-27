@@ -120,9 +120,10 @@ pub const HOW_FAR_TO: u8 = 116
 pub const THIS_IS_ONLY: u8 = 117
 pub const NEEDS_UNSAFE: u8 = 118
 pub const FROM_STANDS: u8 = 119
-pub const EXPECTED: u8 = 120
-pub const FOUND: u8 = 121
-pub let texts: [122]*u8 = [
+pub const THIS_PART_ENDS: u8 = 120
+pub const EXPECTED: u8 = 121
+pub const FOUND: u8 = 122
+pub let texts: [123]*u8 = [
     "the file of tokens is not complete",
     "expected a name",
     "expected end of statement",
@@ -243,6 +244,7 @@ pub let texts: [122]*u8 = [
     "this is only a view to read; to write through it takes a []mut",
     "this needs a file that begins with unsafe",
     "'from' stands behind a result that is a slice or has one in it",
+    "this part ends behind the last one there is",
     "expected ",
     ", found ",
 ]

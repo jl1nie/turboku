@@ -162,7 +162,7 @@ pub fn build_for(p: &Program, o: &Options, start: &Start) -> Res<Image> {
     let mut k = 0;
     while k < help.len() {
         let t = text_of(help[k]);
-        for (n, _) in runtime::HELPERS {
+        for n in runtime::HELPERS.iter().map(|h| &h.0).chain(&["panic."]) {
             if t.split_whitespace().any(|w| w == *n) && !help.contains(n) {
                 help.push(n)
             }

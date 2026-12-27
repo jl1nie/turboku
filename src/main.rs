@@ -1,4 +1,4 @@
-use ku::codegen::{Inline, Options};
+use ku::codegen::{Inline, Options, Range};
 use ku::fuzix::{Disk, World};
 use ku::project::{self, Kind, Project, Target};
 use ku::{check, link, modules};
@@ -16,7 +16,8 @@ const USAGE: &str = "ku (working name): a small typed language for the 6809
   ku kit FOLDER            write the compiler for fuzix and all it needs into a folder
 Without FILE the command is for the project this folder is in.
 Options: --target NAME (multicomp or fuzix; a project says it in ku.toml), --size (prefer small
-code), --plain (no search), --no-inline, --org HEX, --max CYCLES";
+code), --plain (no search), --no-inline, --no-range-checks
+(an index outside no longer stops the program), --org HEX, --max CYCLES";
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let (mut words, mut out, mut max) = (vec![], None, 2_000_000_000u64);
@@ -34,6 +35,8 @@ fn main() {
             "--plain" => o.search = false,
             "--no-inline" => o.inline = Inline::Off,
             "--all-inline" => o.inline = Inline::All,
+            "--no-range-checks" => o.range = Range::None,
+            "--all-range-checks" => o.range = Range::All,
             "--org" => o.org = Some(u16::from_str_radix(&next(&mut i), 16).unwrap_or_else(|_| fail("bad address"))),
             "--max" => max = next(&mut i).parse().unwrap_or_else(|_| fail("bad number")),
             "--target" => target = Some(project::target(&next(&mut i)).unwrap_or_else(|e| fail(&e))),
@@ -153,7 +156,7 @@ fn one(file: &str, o: &Options, t: &'static Target) -> Result<link::Image, Strin
     let src = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
     let places = modules::Places { dirs: vec![modules::folder(file)], target: t.files, ..Default::default() };
     let m = modules::load(file, &src, &places).map_err(|e| e.to_string())?;
-    let p = check(&m).map_err(|e| e.to_string())?;
+    let p = ku::check_with(&m, o.range).map_err(|e| e.to_string())?;
     project::show_notes(&p, &mut vec![]);
     link::build(&p, o, t).map_err(|e| e.to_string())
 }

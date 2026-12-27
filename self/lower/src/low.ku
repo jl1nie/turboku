@@ -282,7 +282,7 @@ fn loads(e: *fr.Node) -> bool {
 }
 // Something has to happen before it, if only that `keep` puts a value aside.
 fn busy(e: *fr.Node) -> bool {
-    if e.op == fr.DO || of_long(e) { return true }
+    if e.op == fr.DO || of_long(e) || e.op >= fr.CHECK && e.val == 0 { return true }
     if e.op == fr.CALL || e.op == fr.MAKE {
         if e.ty != sy.VOID && !small(e) || through(e) { return true }
         var before = false
@@ -338,6 +338,10 @@ fn pre(e: *fr.Node) -> *fr.Node {
                 return compare(e)
             }
             e.a = pre(e.a)
+            if e.op >= fr.CHECK {
+                if e.val != 0 { return e.a }
+                return inside(e)
+            }
             if has_b(e.op) {
                 e.a = keep(e.a, e.b)
                 e.b = pre(e.b)
@@ -345,6 +349,35 @@ fn pre(e: *fr.Node) -> *fr.Node {
         }
     }
     return e
+}
+// Stops the program when an index is outside.
+fn inside(e: *fr.Node) -> *fr.Node {
+    let x = once(e.a)
+    let n = pre(e.b)
+    var a = x
+    var c = n
+    let all = n.val + u16(e.op == fr.UPTO)
+    let signed = sy.signed(x.ty)
+    if width(x) == 1 && n.op == fr.CONST && all < 257 - 128 * u16(signed) {
+        // All that fits in a byte is inside.
+        if all == 256 { return x }
+        a = as_(x, sy.U8)
+        c = fr.constant(n.val, sy.U8)
+    } else {
+        // Below 0 is a large number.
+        if signed && width(x) == 1 { a = as_(x, sy.I16) }
+        a = as_(a, sy.U16)
+        c = as_(n, sy.U16)
+    }
+    var op = fr.GE
+    if e.op == fr.UPTO { op = fr.GT }
+    b(tree.IF)
+    ex(fr.node(op, sy.BOOL, a, c))
+    b(tree.EXPR)
+    stops("range.", None)
+    b(0)
+    b(0)
+    return x
 }
 // The same as `keep` for all values before the one at `end`; busy: that has statements.
 fn hold(first: Option<*fr.Item>, end: *fr.Item, busy: bool) {
@@ -869,19 +902,22 @@ fn stmt(s: *fr.St) {
         fr.PANIC => {
             let e = pre(s.a)
             b(tree.EXPR)
-            op(tree.CALL, 0)
-            b(129)
-            n(2)
-            ex(e)
-            op(tree.HELP, 2)
-            n(6)
-            let t: *u8 = "panic."
-            for i in 0..6 { b(t[i]) }
-            b(tree.NEVER)
+            stops("panic.", Some(e))
         }
         fr.NEVER => b(tree.NEVER)
         _ => {}
     }
+}
+// A routine that does not come back.
+fn stops(name: *u8, what: Option<*fr.Node>) {
+    op(tree.CALL, 0)
+    b(128 | u8(what != None))
+    n(1 + u16(what != None))
+    if let Some(e) = what { ex(e) }
+    op(tree.HELP, 2)
+    n(6)
+    for i in 0..6 { b(name[i]) }
+    b(tree.NEVER)
 }
 fn loop_(s: *fr.Loop) {
     b(tree.LOOP)

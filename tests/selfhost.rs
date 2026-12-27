@@ -23,6 +23,8 @@ mod chains;
 mod options;
 #[path = "common/lives.rs"]
 mod lives;
+#[path = "common/ranges.rs"]
+mod ranges;
 #[path = "common/views.rs"]
 mod views;
 
@@ -682,6 +684,56 @@ fn random_failures() {
 #[test]
 fn random_texts() {
     random("KU_TEXTS", 60, |k| Some(options::texts(k)))
+}
+#[test]
+fn outside_stops_and_inside_costs_nothing() {
+    for level in 0..3 {
+        let make = |b: &str| with(&compiler().0, &[("m", &ranges::small(b))], level).unwrap_or_else(|e| panic!("{b}: {e}"));
+        std::thread::scope(|s| {
+            s.spawn(|| for b in ranges::STOP {
+                let r = run(&make(b), &["x"]).unwrap_or_else(|e| panic!("{b}: {e}"));
+                assert!(r.0 == 255 && r.1.starts_with("index out of range at $"), "-O{level} {b}: {r:?}");
+                let i = with(&compiler().0, &[("m", &format!("unsafe\n{}", ranges::small(b)))], level).unwrap();
+                assert!(!ranges::checks(&i.code), "{b}")
+            });
+            for (b, want) in ranges::GONE {
+                let i = make(b);
+                assert_eq!((ranges::checks(&i.code), run(&i, &["x"]).unwrap()), (false, (*want, String::new())), "-O{level} {b}")
+            }
+        })
+    }
+    for b in ["return a[8]", "return a[..9][0]", "return \"abc\"[3]", "return a[5..3][0]"] {
+        let e = with(&compiler().0, &[("m", &ranges::small(b))], 0).err().unwrap_or_else(|| panic!("accepted: {b}"));
+        assert!(e.starts_with("m.ku:7: "), "{b}: {e}")
+    }
+}
+/// An index outside stops at the same place, whatever each compiler knows of it.
+#[test]
+fn random_ranges() {
+    let count: u64 = std::env::var("KU_RANGES").ok().and_then(|n| n.parse().ok()).unwrap_or(120);
+    let next = std::sync::atomic::AtomicU64::new(0);
+    let said = |i: &Image| run(i, &["x"]).map(|r| (r.0, r.1.split('$').next().unwrap().to_string()));
+    compiler();
+    std::thread::scope(|s| {
+        for _ in 0..8 {
+            s.spawn(|| loop {
+                let seed = 1_000_000 + next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                if seed >= 1_000_000 + count {
+                    break;
+                }
+                let src = ranges::program(seed);
+                let r = ku::compile_for(&src, &Options { range: ku::codegen::Range::All, ..small() }, project::target("fuzix").unwrap());
+                let i = with(&compiler().0, &[("main", &src)], (seed % 3) as u8);
+                match (r, i) {
+                    // This one works out more numbers before the program runs.
+                    (Ok(r), Ok(i)) => assert_eq!(said(&r).unwrap(), said(&i).unwrap_or_else(|e| panic!("seed {seed}: {e}\n{src}")), "seed {seed}\n{src}"),
+                    (Err(_), Err(_)) => (),
+                    (_, Err(e)) if ["too many types", "too many ways", "out of memory", "outside the array", "ends behind", "does not fit"].iter().any(|t| e.contains(t)) => (),
+                    (r, i) => panic!("seed {seed}: {:?} {:?}\n{src}", r.err(), i.err()),
+                }
+            });
+        }
+    })
 }
 /// How main may look, said as by the other compiler.
 #[test]

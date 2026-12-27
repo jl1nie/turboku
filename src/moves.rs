@@ -144,7 +144,7 @@ pub(crate) fn parts_of(e: &mut TE) -> Vec<&mut TE> {
     match &mut e.k {
         TEK::Int(_) | TEK::Local(_) | TEK::Global(_) | TEK::Str(_) | TEK::Func(_) | TEK::Closure(_) | TEK::At(_) | TEK::Is(..) | TEK::Empty => vec![],
         TEK::Deref(a) | TEK::Field(a, _) | TEK::Un(_, a) | TEK::Cast(a) | TEK::Addr(a) | TEK::Plain(a) | TEK::Half(a, _) | TEK::Panic(a) | TEK::Do(_, a) => vec![a],
-        TEK::Index(a, b, _) | TEK::Bin(_, a, b) | TEK::Replace(a, b) | TEK::Slice(a, b) => vec![a, b],
+        TEK::Index(a, b, _) | TEK::Bin(_, a, b) | TEK::Replace(a, b) | TEK::Slice(a, b) | TEK::Check(a, b, _) => vec![a, b],
         TEK::Call(_, a) | TEK::Make(_, a) => a.iter_mut().collect(),
         TEK::CallP(f, a) => [&mut **f].into_iter().chain(a).collect(),
         TEK::Show(a, _, b) => [&mut **a].into_iter().chain(b).collect(),
@@ -675,7 +675,7 @@ impl Ck<'_, '_> {
                 self.ex(a, true, maybe, u)?;
                 self.ex(b, true, maybe || matches!(op, BinOp::LAnd | BinOp::LOr), u)?
             }
-            TEK::Un(_, a) | TEK::Cast(a) => self.ex(a, true, maybe, u)?,
+            TEK::Un(_, a) | TEK::Cast(a) | TEK::Check(a, ..) => self.ex(a, true, maybe, u)?,
             TEK::Call(..) | TEK::CallP(..) => {
                 let (args, ty) = match &e.k {
                     TEK::Call(f, args) => (args, self.f.cx.sigs[*f].clone()),

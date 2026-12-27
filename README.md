@@ -29,7 +29,7 @@ cargo run --release --bin stages 0 1 2    # kuで書いたコンパイラの、�
 cargo run --release --bin dis FILE        # FUZIX向けの実行ファイルを逆アセンブルする
 ```
 
-`--size` は小ささ優先、`--plain` は置き方の探索なし、`--no-inline` は関数の埋め込みなし。入れずに使うなら `ku` を `cargo run --release --` に置き換える。
+`--size` は小ささ優先、`--plain` は置き方の探索なし、`--no-inline` は関数の埋め込みなし、`--no-range-checks` は添字の範囲検査なし（普段は、外れるかもしれない添字だけを調べる）。入れずに使うなら `ku` を `cargo run --release --` に置き換える。
 
 - `SPEC.md`: 言語仕様の案、対象環境、設計の分かれ道
 - `RESULTS.md`: Cコンパイラとの比較

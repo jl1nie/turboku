@@ -63,6 +63,8 @@ pub const REM: u8 = 30
 pub const SHL: u8 = 31
 pub const SHR: u8 = 32
 pub const ELEM: u8 = 34         // the address b times val behind a; len: how many there are, or 0
+pub const CHECK: u8 = 62        // a, which has to be less than b
+pub const UPTO: u8 = 63         // the same, but it may be b too
 // Statements.
 pub const SET: u8 = 40          // place a, value b
 pub const INIT: u8 = 41         // the same, for a place without a value yet; val: 1 when b stays what it is
@@ -606,27 +608,54 @@ fn room(l: *Node) -> *Node {
     let t = sy.res(l.ty)
     return part(l, 1 + u16(sy.n(t) > 255), sy.make(sy.ARR, sy.ta[t], 0, sy.n(t)))
 }
-fn index(a: *Node, i: *Node) -> *Node {
+// i, which has to be less than n, or no more: the next but one stage finds out where it is.
+fn checked(op: u8, i: *Node, n: *Node) -> *Node {
+    if lex.trusted() { return i }
+    integer(i)
+    short(i)
+    if i.op == CONST {
+        i.ty = sy.U16
+        if n.op == CONST { return i }
+    }
+    return node(op, i.ty, i, n)
+}
+// acting: i has calls or statements in it.
+fn index(x: *Node, i: *Node, acting: bool) -> *Node {
+    var a = x
     let t = sy.res(a.ty)
     let k = sy.kind[t]
-    if k == sy.LIST { return index(room(placed(a)), i) }
-    if k == sy.ARR {
+    if k == sy.ARR || k == sy.LIST {
         if i.op == CONST && i.val >= sy.n(t) { lex.bad(why.THE_INDEX_IS) }
-        let p = address(placed(a))
+        var l = List(None, None)
+        a = placed(a)
+        var n = i
+        if k == sy.LIST {
+            if !lex.trusted() { a = place_once(a, &l) }
+            n = checked(CHECK, i, count(a))
+            a = room(a)
+        } else { n = checked(CHECK, i, constant(sy.n(t), sy.U16)) }
+        let p = address(a)
         p.ty = sy.ptr(sy.ta[t])
-        let q = move(ADD, p, i)
+        let q = move(ADD, after(&l, p), n)
         if q.op == ELEM { (q as *Two).len = sy.n(t) }
         return deref(q)
     }
-    if k == sy.SLICE { return deref(move(ADD, half(placed(a)), i)) }
-    if k != sy.PTR { lex.bad(why.WORKS_ON_ARRAYS) }
-    if a.op == STR && i.op == CONST && i.val >= (a as *Text).len { lex.bad(why.THE_INDEX_IS) }
-    let e = sy.res(sy.ta[t])
-    if sy.kind[e] == sy.ARR {
-        let p = one(CAST, sy.ptr(sy.ta[e]), a)
-        return deref(move(ADD, p, i))
+    if k == sy.SLICE {
+        if lex.trusted() { return deref(move(ADD, half(placed(a)), i)) }
+        // Its address and its length belong together, whatever the index does.
+        var l = List(None, None)
+        if !simple(a) || acting && a.op != LOCAL { a = kept(a, &l) }
+        return deref(move(ADD, after(&l, half(a)), checked(CHECK, i, part(a, 2, sy.U16))))
     }
-    return deref(move(ADD, a, i))
+    if k != sy.PTR { lex.bad(why.WORKS_ON_ARRAYS) }
+    var n = i
+    if a.op == STR {
+        if i.op == CONST && i.val >= (a as *Text).len { lex.bad(why.THE_INDEX_IS) }
+        n = checked(CHECK, i, constant((a as *Text).len, sy.U16))
+    }
+    let e = sy.res(sy.ta[t])
+    if sy.kind[e] == sy.ARR { a = one(CAST, sy.ptr(sy.ta[e]), a) }
+    return deref(move(ADD, a, n))
 }
 // An array or a list.
 fn holds(t: u8) -> bool {
@@ -670,7 +699,14 @@ fn slice(x: *Node, lo: Option<*Node>, hi: Option<*Node>) -> *Node {
         }
         _ => lex.bad(why.TAKES_A_PART)
     }
-    if let Some(h) = hi { end = Some(wide(h)) }
+    if let Some(h) = hi {
+        var x = wide(h)
+        if let Some(e) = end {
+            if x.op == CONST && e.op == CONST && x.val > e.val && !lex.trusted() { lex.bad(why.THIS_PART_ENDS) }
+            x = checked(UPTO, x, e)
+        }
+        end = Some(x)
+    }
     let Some(e) = end else { lex.bad(why.A_POINTER_DOES) }
     var n = e
     if let Some(i) = lo {
@@ -679,8 +715,12 @@ fn slice(x: *Node, lo: Option<*Node>, hi: Option<*Node>) -> *Node {
         if n.op == CONST && from.op == CONST {
             if from.val > n.val { lex.bad(why.THIS_PART_RUNS) }
             n = constant(n.val - from.val, sy.U16)
-        } else { n = node(SUB, sy.U16, n, part_of(from)) }
-        p = move(ADD, p, part_of(from))
+            p = move(ADD, p, part_of(from))
+        } else {
+            if !lex.trusted() && !simple(n) { n = kept(n, &l) }
+            p = move(ADD, p, checked(UPTO, part_of(from), n))
+            n = node(SUB, sy.U16, n, part_of(from))
+        }
     }
     return after(&l, pair(p, n))
 }
@@ -1801,13 +1841,14 @@ fn unary() -> *Node {
             }
             '[' => {
                 lex.next()
+                let before = acts
                 var lo: Option<*Node> = None
                 if lex.tok != token.DOTS { lo = Some(expr()) }
                 if lex.eat(token.DOTS) {
                     var hi: Option<*Node> = None
                     if lex.tok != ']' { hi = Some(expr()) }
                     e = slice(e, lo, hi)
-                } else if let Some(i) = lo { e = index(e, i) }
+                } else if let Some(i) = lo { e = index(e, i, acts != before) }
                 lex.want(']')
             }
             token.AS => {

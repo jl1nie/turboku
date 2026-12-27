@@ -174,29 +174,15 @@ fn put_part(i: u8, main: u16) {
     for c in data[body..body + length(i)] { put(c) }
 }
 var pool: [24000]u8
-fn main(args: []*u8) -> u8 {
-    if args.len < 3 {
-        con.write("ku-link OUT PARTS\n")
-        return 1
-    }
-    mem.start(3840)
-    let name = args[1]
-    load(args[2])
-    open(&syms, name, 's')
-    get(&syms)
-    symbols = word(&syms)
-    word(&syms)
-    where = mem.bytes(symbols * 2)
-    how = mem.bytes(symbols)
-    for h in &how { h.* = 0 }
+var main_: u16 = 0xffff
+var gives: bool                 // it has a result
+// What the symbols are. Gives where the code of the functions ends.
+fn record_all() -> u16 {
     let start = ORG + length(0)
-    var main: u16 = 0xffff
-    var gives = false
     var r: u8 = 0
-    var here: u16 = 0
     loop {
         let k = get(&syms)
-        if k == 0 { break }
+        if k == 0 { bad("the file with the symbols is damaged") }
         let a = word(&syms)
         let b = word(&syms)
         match k {
@@ -220,41 +206,16 @@ fn main(args: []*u8) -> u8 {
                 r += 1
             }
             'M' => {
-                main = a
+                main_ = a
                 gives = b != 0
             }
-            'E' => here = a + start
+            'E' => return a + start
             _ => bad("the file with the symbols is damaged")
         }
     }
-    close(&syms, name, 's')
-    if main == 0xffff { bad("there is no fn main") }
-    // Where everything is: the code of functions, the parts, variables without a value.
-    open(&code, name, 't')
-    open(&refs, name, 'r')
-    for i in 1..count {
-        if need[i] {
-            place[i] = here
-            here += length(i)
-        }
-    }
-    let full = here
-    here = max(here, ORG + 64)
-    top = here
-    let last = top + rest
-    if last < top || last > 0xdc00 { too_much() }
-    // The header, and whether main gives a number.
-    let p = parts[0]
-    let h = p + 3 + u16(data[p + 2]) * 3
-    let size = here - ORG
-    data[h + 6] = u8(size >> 8)
-    data[h + 7] = u8(size)
-    data[h + 10] = u8(rest >> 8)
-    data[h + 11] = u8(rest)
-    if gives { data[h + length(0) - 6] = 0x12 }
-    let entry = address(main)
-    out.file = disk.create(str.from(name))
-    put_part(0, entry)
+}
+// Their code, with the addresses in it.
+fn functions() {
     over = false
     var next = word(&refs)
     var at: u16 = 0
@@ -276,6 +237,53 @@ fn main(args: []*u8) -> u8 {
             at += 1
         }
     }
+}
+fn main(args: []*u8) -> u8 {
+    if args.len < 3 {
+        con.write("ku-link OUT PARTS\n")
+        return 1
+    }
+    mem.start(3840)
+    let name = args[1]
+    load(args[2])
+    open(&syms, name, 's')
+    get(&syms)
+    symbols = word(&syms)
+    word(&syms)
+    where = mem.bytes(symbols * 2)
+    how = mem.bytes(symbols)
+    for h in &how { h.* = 0 }
+    let end = record_all()
+    close(&syms, name, 's')
+    if main_ == 0xffff { bad("there is no fn main") }
+    // Where everything is: the code of functions, the parts, variables without a value.
+    open(&code, name, 't')
+    open(&refs, name, 'r')
+    var here = end
+    for i in 1..count {
+        if need[i] {
+            place[i] = here
+            here += length(i)
+        }
+    }
+    let full = here
+    here = max(here, ORG + 64)
+    top = here
+    let last = top + rest
+    if last < top || last > 0xdc00 { too_much() }
+    // The header, and whether main gives a number.
+    let p = parts[0]
+    let h = p + 3 + u16(data[p + 2]) * 3
+    let size = here - ORG
+    data[h + 6] = u8(size >> 8)
+    data[h + 7] = u8(size)
+    data[h + 10] = u8(rest >> 8)
+    data[h + 11] = u8(rest)
+    if gives { data[h + length(0) - 6] = 0x12 }
+    let entry = address(main_)
+    out.file = disk.create(str.from(name))
+    put_part(0, entry)
+    functions()
     for j in 1..count { if need[j] { put_part(j, entry) } }
     for j in full..here { put(0) }
     flush()

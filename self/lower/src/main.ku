@@ -13,6 +13,7 @@ use fr
 use low
 use check
 use moves
+use bounds
 
 // ---- the trees ----
 var views: bool                 // there is a slice in the last type
@@ -90,6 +91,7 @@ fn items() -> Option<*fr.Item> {
     }
     return first
 }
+var unchecked: bool              // nobody wants to know of an index outside
 fn ex(what: u8) -> *fr.Node {
     var op = what
     // Which field of a struct it is.
@@ -185,7 +187,14 @@ fn ex(what: u8) -> *fr.Node {
     var raw: u8 = 0
     if op == fr.ADDR && fr.marks { raw = load.byte() }
     let a = ex(load.byte())
-    if op >= fr.LAND || op == fr.PAIR { return fr.node(op, ty, a, ex(load.byte())) }
+    if op >= fr.LAND || op == fr.PAIR {
+        let c = ex(load.byte())
+        if op >= fr.CHECK {
+            if unchecked { return a }
+            bounds.found = true
+        }
+        return fr.node(op, ty, a, c)
+    }
     let e = fr.one(op, ty, a)
     e.val = u16(raw)
     return e
@@ -299,6 +308,7 @@ fn write(f: *moves.Fun) {
     fr.result = f.result
     check.line = f.line
     heading('F', f.number, f.name)
+    bounds.look(f.body)
     low.function(f.body)
 }
 // A function and its closures, with values that have an owner.
@@ -337,9 +347,11 @@ fn heading(k: u8, number: u16, name: []u8) {
 }
 fn main(args: []mut *u8) -> u8 {
     if args.len < 3 {
-        con.write("ku-lower IN OUT\n")
+        con.write("ku-lower IN OUT [-R]\n")
         return 1
     }
+    // The next stage begins behind a `--`.
+    if args.len > 3 && args[3][1] == 'R' { unchecked = true }
     mem.start(3840)
     oops.me = args[0]
     oops.out = args[2]
@@ -353,6 +365,7 @@ fn main(args: []mut *u8) -> u8 {
         let l = mem.low
         load.origin()
         sy.start()
+        bounds.found = false
         if k == 'O' {
             group()
             say.where = ""
@@ -399,7 +412,8 @@ fn main(args: []mut *u8) -> u8 {
     save.close()
     load.close()
     if oops.count != 0 { oops.finish() }
-    if next.at(args, 3) { next.go(args, 3) }
+    let k = 3 + u16(unchecked)
+    if next.at(args, k) { next.go(args, k) }
     con.putn(mem.least)
     con.write(" bytes of the third stage were free\n")
     return 0

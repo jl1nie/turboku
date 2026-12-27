@@ -73,21 +73,21 @@ impl Ty {
             _ => v,
         }
     }
-    fn int(&self) -> bool {
+    pub(crate) fn int(&self) -> bool {
         matches!(self, Ty::U8 | Ty::I8 | Ty::U16 | Ty::I16 | Ty::U32 | Ty::I32)
     }
     pub(crate) fn signed(&self) -> bool {
         matches!(self, Ty::I8 | Ty::I16 | Ty::I32)
     }
     /// Four bytes: worked on as two words.
-    fn wide(&self) -> bool {
+    pub(crate) fn wide(&self) -> bool {
         matches!(self, Ty::U32 | Ty::I32)
     }
     /// Kept in two variables and passed as two words: high and low, or address and length.
     pub(crate) fn pair(&self) -> bool {
         self.wide() || matches!(self, Ty::Slice(..))
     }
-    fn range(&self) -> (i64, i64) {
+    pub(crate) fn range(&self) -> (i64, i64) {
         match self {
             Ty::U8 => (0, 255),
             Ty::I8 => (-128, 127),
@@ -172,6 +172,8 @@ pub(crate) enum TEK {
     Empty,
     /// Show a text and stop.
     Panic(Box<TE>),
+    /// A value that has to be less than another, or no more if the bool is set; else the program stops.
+    Check(Box<TE>, Box<TE>, bool),
     /// A text or a value written by print, or put into the buffer of format at a place in it.
     Show(Box<TE>, Option<i64>, Vec<TE>),
 }
@@ -213,7 +215,7 @@ pub(crate) struct LVar {
     pub name: String,
     pub ty: Ty,
     mutable: bool,
-    addr_taken: bool,
+    pub addr_taken: bool,
     pub line: u32,
     /// The name stands for what the pointer points to.
     pub lent: Lend,
@@ -237,6 +239,7 @@ pub(crate) struct Clo {
 }
 #[derive(Default)]
 pub(crate) struct Cx {
+    range: crate::codegen::Range,
     pub structs: Vec<StructDef>,
     struct_ids: HashMap<String, usize>,
     pub enums: Vec<EnumDef>,
@@ -273,8 +276,8 @@ pub(crate) struct Cx {
     depth: std::cell::Cell<u32>,
 }
 
-pub fn check(items: &[Top]) -> Res<ir::Program> {
-    let mut cx = Cx::default();
+pub fn check(items: &[Top], range: crate::codegen::Range) -> Res<ir::Program> {
+    let mut cx = Cx { range, ..Cx::default() };
     let mut file: Rc<str> = "".into();
     let r = all(&mut cx, items, &mut file);
     r.map_err(|e| e.in_file(&file))
@@ -505,12 +508,22 @@ impl TE {
     }
     fn calls(&self) -> bool {
         match &self.k {
-            TEK::Call(..) | TEK::CallP(..) | TEK::Replace(..) | TEK::Do(..) | TEK::Panic(_) | TEK::Show(..) => true,
+            TEK::Call(..) | TEK::CallP(..) | TEK::Replace(..) | TEK::Do(..) | TEK::Panic(_) | TEK::Check(..) | TEK::Show(..) => true,
             TEK::Plain(a) | TEK::Half(a, _) => a.calls(),
             TEK::Empty | TEK::At(_) | TEK::Is(..) | TEK::Func(_) | TEK::Closure(_) | TEK::Int(_) | TEK::Local(_) | TEK::Global(_) | TEK::Str(_) => false,
             TEK::Deref(a) | TEK::Field(a, _) | TEK::Un(_, a) | TEK::Cast(a) | TEK::Addr(a) => a.calls(),
             TEK::Index(a, b, _) | TEK::Bin(_, a, b) | TEK::Slice(a, b) => a.calls() || b.calls(),
             TEK::Make(_, a) => a.iter().any(|a| a.calls()),
+        }
+    }
+    /// The same, but for checks, which only look.
+    fn acts(&self) -> bool {
+        match &self.k {
+            TEK::Check(a, b, _) => a.acts() || b.acts(),
+            TEK::Plain(a) | TEK::Half(a, _) | TEK::Deref(a) | TEK::Field(a, _) | TEK::Un(_, a) | TEK::Cast(a) | TEK::Addr(a) => a.acts(),
+            TEK::Index(a, b, _) | TEK::Bin(_, a, b) | TEK::Slice(a, b) => a.acts() || b.acts(),
+            TEK::Make(_, a) => a.iter().any(|a| a.acts()),
+            _ => self.calls(),
         }
     }
     /// Built from constants and other such values only.
@@ -1201,6 +1214,11 @@ impl FnCx<'_> {
                 c.cx.notes.push(crate::Error { line: f.line, msg, file, more: vec![] })
             }
         }
+        let mut clos = std::mem::take(&mut c.clos);
+        for b in clos.iter_mut().map(|k| &mut k.body).chain([&mut body]) {
+            crate::bounds::clear(&c, b, c.cx.range)
+        }
+        c.clos = clos;
         // Caught variables of each level share one block.
         let mut size = vec![0; c.clos.len() + 1];
         for v in 0..c.vars.len() {
@@ -1825,7 +1843,15 @@ impl FnCx<'_> {
                 let l = self.expr(l)?;
                 self.writable(&l)?;
                 self.mark_place(&l);
-                let r = self.wanted(r, &l.ty)?;
+                let mut r = self.wanted(r, &l.ty)?;
+                let l = if op.is_some() && checked(&l) {
+                    // The value first, then the index, once.
+                    if r.calls() {
+                        r = self.once(r, out)
+                    }
+                    let l = self.steady(l, out);
+                    if l.calls() && !level(&l) { self.place_once(l, out) } else { l }
+                } else { l };
                 let v = match op {
                     None => self.fit(r, &l.ty)?,
                     Some(op) => self.bin(*op, l.clone(), r, line)?,
@@ -1913,7 +1939,10 @@ impl FnCx<'_> {
                     let p = self.declare(&format!("{var}$p"), pt, false, line);
                     (p, Some(self.declare(var, (*t).clone(), false, line)))
                 };
-                self.mark_addr(&a);
+                // Of a slice only its value is read.
+                if !matches!((&a.k, self.res(&a.ty)), (TEK::Local(_), Ty::Slice(..))) {
+                    self.mark_addr(&a)
+                }
                 let body = self.loop_block(body)?;
                 self.scope.pop();
                 out.push(TS::Each(p, v, a, n, body))
@@ -2214,6 +2243,7 @@ impl FnCx<'_> {
             EK::Index(a, i) => {
                 let (a, i) = (self.expr(a)?, self.expr(i)?);
                 self.need_int(&i)?;
+                let free = self.cx.trusts();
                 match self.res(&a.ty) {
                     Ty::Arr(n, t) => {
                         if let TEK::Int(v) = i.k
@@ -2221,12 +2251,17 @@ impl FnCx<'_> {
                         {
                             return err(line, format!("index {v} is outside the array of {n}"));
                         }
+                        let i = if free { i } else { below(i, made(TEK::Int(n as i64), Ty::U16, line), false) };
                         te(TEK::Index(Box::new(a), Box::new(i), true), (*t).clone())
                     }
                     Ty::Ptr(_) if let (TEK::Str(n), TEK::Int(v)) = (&a.k, &i.k)
                         && !(0..self.cx.strs[*n].len() as i64).contains(v) =>
                     {
                         err(line, format!("index {v} is outside the text of {}", self.cx.strs[*n].len()))
+                    }
+                    Ty::Ptr(t) if !free && let TEK::Str(n) = a.k => {
+                        let i = below(i, made(TEK::Int(self.cx.strs[n].len() as i64), Ty::U16, line), false);
+                        te(TEK::Index(Box::new(a), Box::new(i), false), (*t).clone())
                     }
                     Ty::Ptr(t) => match (self.raw_at(&a), &*t).1 {
                         Ty::Arr(_, e) => {
@@ -2242,6 +2277,15 @@ impl FnCx<'_> {
                     },
                     Ty::List(..) => self.item(a, i),
                     Ty::Slice(t, _) => {
+                        // Its address and its length belong together, whatever the index does.
+                        let (a, i) = if free { (a, i) } else {
+                            let (a, again) = if !a.calls() && !i.calls() || matches!(a.k, TEK::Local(v) if !self.vars[v].addr_taken && !self.vars[v].caught) { (a.clone(), a) } else {
+                                let mut first = vec![];
+                                let v = self.fresh_var(a, Ty::Slice(t.clone(), false), line, &mut first);
+                                (after(first, v.clone()), v)
+                            };
+                            (a, below(i, made(TEK::Half(Box::new(again), false), Ty::U16, line), false))
+                        };
                         let p = TE { k: TEK::Half(Box::new(a), true), ty: Ty::Ptr(t.clone()), line };
                         te(TEK::Index(Box::new(p), Box::new(i), false), (*t).clone())
                     }
@@ -2435,7 +2479,20 @@ impl FnCx<'_> {
         }
         self.mark_addr(&l);
         let line = l.line;
-        Ok(TE { k: TEK::Index(Box::new(self.room(&l)), Box::new(i), true), ty: (*t).clone(), line })
+        if self.cx.trusts() {
+            return Ok(TE { k: TEK::Index(Box::new(self.room(&l)), Box::new(i), true), ty: (*t).clone(), line });
+        }
+        let mut first = vec![];
+        let l = if l.calls() { self.place_once(l, &mut first) } else { l };
+        let n = made(TEK::Cast(Box::new(self.count(&l))), Ty::U16, line);
+        // Statements in front go with the index, which comes behind the address.
+        let i = below(i, n, false);
+        if first.is_empty() {
+            return Ok(made(TEK::Index(Box::new(self.room(&l)), Box::new(i), true), (*t).clone(), line));
+        }
+        let p = made(TEK::Addr(Box::new(self.room(&l))), Ty::Ptr(Rc::new(self.room(&l).ty)), line);
+        let all = made(TEK::Deref(Box::new(after(first, p))), self.room(&l).ty, line);
+        Ok(made(TEK::Index(Box::new(all), Box::new(i), true), (*t).clone(), line))
     }
     /// All elements of a list, or of an array, as a slice. `a` is the place itself.
     pub(crate) fn items(&mut self, a: &TE) -> Res<TE> {
@@ -2491,6 +2548,23 @@ impl FnCx<'_> {
         let me = TE { k: TEK::Local(v), ty, line };
         first.push(TS::Init(me.clone(), e));
         me
+    }
+    /// A place whose indexes are plain values, worked out before.
+    fn steady(&mut self, mut e: TE, first: &mut Vec<TS>) -> TE {
+        match e.k {
+            TEK::Index(b, i, place) => {
+                let b = Box::new(self.steady(*b, first));
+                let i = match i.k {
+                    TEK::Check(v, n, le) => TE { k: TEK::Check(Box::new(self.once(*v, first)), n, le), ..*i },
+                    _ if i.calls() => self.once(*i, first),
+                    _ => *i,
+                };
+                e.k = TEK::Index(b, Box::new(i), place)
+            }
+            TEK::Field(b, n) => e.k = TEK::Field(Box::new(self.steady(*b, first)), n),
+            _ => (),
+        }
+        e
     }
     /// A list or other place to use more than once.
     fn place_once(&mut self, e: TE, first: &mut Vec<TS>) -> TE {
@@ -2559,7 +2633,17 @@ impl FnCx<'_> {
             }
             None => None,
         };
+        let whole = len.clone().filter(|_| !self.cx.trusts());
         let hi = match (hi, len) {
+            (Some(e), Some(n)) if whole.is_some() => {
+                let e = self.end(e)?;
+                if let (TEK::Int(x), TEK::Int(n)) = (&e.k, &n.k)
+                    && x > n
+                {
+                    return err(line, format!("a part up to {x} is more than the {n} there are"));
+                }
+                below(e, n, true)
+            }
             (Some(e), _) => self.end(e)?,
             (None, Some(n)) => n,
             (None, None) => return err(line, "a pointer does not know where its data ends; write [a..b]"),
@@ -2569,6 +2653,15 @@ impl FnCx<'_> {
         {
             return err(line, format!("{x}..{y} runs backwards"));
         }
+        let (lo, hi) = match lo {
+            Some(l) if whole.is_some() && !matches!(l.k, TEK::Int(0)) => {
+                let l = self.once(l, &mut first);
+                let hi = self.once(hi, &mut first);
+                let l = below(l, hi.clone(), true);
+                (Some(self.once(l, &mut first)), hi)
+            }
+            l => (l, hi),
+        };
         let (p, n) = match lo {
             None | Some(TE { k: TEK::Int(0), .. }) => (p, hi),
             Some(l) => {
@@ -3140,7 +3233,7 @@ impl FnCx<'_> {
                 let mark = self.pre.len();
                 let mut at = self.place(l)?;
                 if let Place::Mem(a) = &mut at
-                    && (a.has_call() || a.has_load() && e.calls())
+                    && (a.has_call() || (a.has_load() || self.pre.len() > mark) && e.calls() || self.pre.len() > mark && l.acts())
                 {
                     // The value first, then the place, each once.
                     let place = self.pre.split_off(mark);
@@ -4224,6 +4317,30 @@ impl FnCx<'_> {
                 let (p, n) = self.wide(s)?;
                 if *at { p } else { n }
             }
+            TEK::Check(v, n, le) => {
+                let x = self.val(v)?;
+                let x = if matches!(v.k, TEK::Local(_) | TEK::Int(_)) && matches!(x.k, K::Local(_) | K::Int(_)) { x } else {
+                    let t = self.temp(x.w, false);
+                    self.pre.push(S::Set(t, x.clone()));
+                    Ex::local(x.w, t)
+                };
+                let signed = self.res(&v.ty).signed();
+                let (a, b) = match n.k {
+                    TEK::Int(n) if x.w == 1 && n + (*le as i64) < if signed { 129 } else { 256 } => (x.clone(), Ex::int(1, n as i32)),
+                    // All that fits in a byte is inside.
+                    TEK::Int(_) if x.w == 1 && !signed => return Ok(x),
+                    _ => {
+                        let n = self.val(n)?;
+                        let y = if x.w == 2 { x.clone() } else if signed { Ex::new(2, K::Sext(Box::new(x.clone()))) } else { opt::zext(x.clone()) };
+                        (y, if n.w == 2 { n } else { opt::zext(n) })
+                    }
+                };
+                let k = self.cx.kind_of(ir::Sig { params: vec![], ret_w: 0, ret_ptr: false, env: false });
+                let stop = S::Expr(Ex::new(0, K::Call(k, vec![Ex::new(2, K::Addr(Base::Help("range."), 0))])));
+                let never = S::Loop(ir::Loop { top: None, body: vec![], step: vec![], bot: None, trips: 1.0, count: None });
+                self.pre.push(S::If(Ex::cmp(if *le { Rel::GtU } else { Rel::GeU }, a, b), vec![stop, never], vec![]));
+                x
+            }
             TEK::Slice(..) | TEK::Empty => return err(e.line, "give this to a variable or a parameter"),
             TEK::Panic(_) => return err(e.line, "panic gives no value; it stands on its own"),
             TEK::CallP(f, args) => {
@@ -4380,6 +4497,37 @@ pub(crate) fn subst(t: &Ty, a: &[Ty]) -> Ty {
         Ty::Enum(i, v) => Ty::Enum(*i, s(v)),
         t => t.clone(),
     }
+}
+/// Whether an index of this place is checked.
+fn checked(e: &TE) -> bool {
+    match &e.k {
+        TEK::Index(b, i, _) => matches!(i.k, TEK::Check(..)) || checked(b),
+        TEK::Field(b, _) | TEK::Deref(b) | TEK::Half(b, _) | TEK::Addr(b) => checked(b),
+        TEK::Do(..) => true,
+        _ => false,
+    }
+}
+/// Whether only its checks make it more than a plain place.
+fn level(e: &TE) -> bool {
+    match &e.k {
+        TEK::Index(b, i, _) => level(b) && match &i.k {
+            TEK::Check(v, n, _) => !v.calls() && !n.calls(),
+            _ => !i.calls(),
+        },
+        TEK::Field(b, _) | TEK::Deref(b) | TEK::Half(b, _) => level(b),
+        _ => !e.calls(),
+    }
+}
+fn made(k: TEK, ty: Ty, line: u32) -> TE {
+    TE { k, ty, line }
+}
+/// i, which has to be less than n, or no more with `le`.
+fn below(i: TE, n: TE, le: bool) -> TE {
+    if matches!((&i.k, &n.k), (TEK::Int(i), TEK::Int(n)) if (0..n + le as i64).contains(i)) {
+        return i;
+    }
+    let (ty, line) = (i.ty.clone(), i.line);
+    made(TEK::Check(Box::new(i), Box::new(n), le), ty, line)
 }
 fn after(first: Vec<TS>, x: TE) -> TE {
     let (ty, line) = (x.ty.clone(), x.line);

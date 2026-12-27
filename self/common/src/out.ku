@@ -114,8 +114,7 @@ pub fn finish(sym: u16) {
             code[r.at + 1] = u8(to)
             r.what = sym
         }
-        obj.word_to(obj.REFS, obj.here + moved(r.at))
-        obj.word_to(obj.REFS, r.what)
+        obj.open_at(obj.here + moved(r.at), r.what)
         rest = r.next
     }
     var i: u16 = 0
@@ -125,26 +124,26 @@ pub fn finish(sym: u16) {
             let op = code[i]
             let to = at + moved((j.what as *Label).at)
             if j.kind == 0 {
-                obj.send(obj.CODE, op)
-                obj.send(obj.CODE, u8(to - (obj.here + 2)))
+                obj.put(op)
+                obj.put(u8(to - (obj.here + 2)))
                 obj.here += 2
             } else if j.kind == 1 {
                 if op == 0x20 {
-                    obj.send(obj.CODE, 0x16)
+                    obj.put(0x16)
                     obj.here += 3
                 } else {
-                    obj.send(obj.CODE, 0x10)
-                    obj.send(obj.CODE, op)
+                    obj.put(0x10)
+                    obj.put(op)
                     obj.here += 4
                 }
                 let far = to - obj.here
-                obj.send(obj.CODE, u8(far >> 8))
-                obj.send(obj.CODE, u8(far))
+                obj.put(u8(far >> 8))
+                obj.put(u8(far))
             }
             i += 2
             rest = j.next
         } else {
-            obj.send(obj.CODE, code[i])
+            obj.put(code[i])
             obj.here += 1
             i += 1
         }

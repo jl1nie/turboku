@@ -2,6 +2,7 @@
 pub mod asm;
 pub mod ast;
 mod borrow;
+mod bounds;
 mod chain;
 pub mod codegen;
 pub mod fuzix;
@@ -81,6 +82,9 @@ pub fn tuple(n: usize) -> String {
 }
 /// Check the files of a program, already in order.
 pub fn check(mods: &[modules::Module]) -> Res<ir::Program> {
+    check_with(mods, codegen::Range::Open)
+}
+pub fn check_with(mods: &[modules::Module], range: codegen::Range) -> Res<ir::Program> {
     let mut prog = modules::join(mods)?;
     let own: Vec<&str> = prog.iter().filter_map(|t| match &t.item {
         ast::Item::Enum { name, .. } | ast::Item::Struct { name, .. } => Some(name.as_str()),
@@ -102,21 +106,24 @@ pub fn check(mods: &[modules::Module]) -> Res<ir::Program> {
         }
     }
     prog.append(&mut std);
-    sema::check(&prog)
+    sema::check(&prog, range)
 }
 /// Parse and check a source text of one file, with the files of the board.
 pub fn front(src: &str) -> Res<ir::Program> {
     front_for(src, &project::TARGETS[0])
 }
 pub fn front_for(src: &str, t: &'static project::Target) -> Res<ir::Program> {
-    check(&modules::load("", src, &modules::Places { target: t.files, ..Default::default() })?)
+    front_with(src, codegen::Range::Open, t)
+}
+pub fn front_with(src: &str, range: codegen::Range, t: &'static project::Target) -> Res<ir::Program> {
+    check_with(&modules::load("", src, &modules::Places { target: t.files, ..Default::default() })?, range)
 }
 /// Compile a source text to a linked image.
 pub fn compile(src: &str, opt: &codegen::Options) -> Res<link::Image> {
     compile_for(src, opt, &project::TARGETS[0])
 }
 pub fn compile_for(src: &str, opt: &codegen::Options, t: &'static project::Target) -> Res<link::Image> {
-    link::build(&front_for(src, t)?, opt, t)
+    link::build(&front_with(src, opt.range, t)?, opt, t)
 }
 
 /// The compiler written in ku for FUZIX: `ku`, its stages, the routines in assembly and the

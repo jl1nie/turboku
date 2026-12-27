@@ -315,6 +315,42 @@ pub const HELPERS: &[(&str, &str)] = &[
         std 2,x
         rts
     "),
+    // An index is outside: says so, with the address of the call.
+    ("range.", "
+        puls d
+        subd #1
+        leas -30,s
+        leau ,s
+        pshs d
+        leax idx.,pcr
+1:      lda ,x+
+        beq 2f
+        sta ,u+
+        bra 1b
+2:      lda ,s
+        bsr 3f
+        lda 1,s
+        bsr 3f
+        clr ,u
+        leas 2,s
+        leax ,s
+        jsr panic.
+3:      pshs a
+        lsra
+        lsra
+        lsra
+        lsra
+        bsr 4f
+        puls a
+        anda #15
+4:      adda #$90
+        daa
+        adca #$40
+        daa
+        sta ,u+
+        rts
+idx.:   fcb 105,110,100,101,120,32,111,117,116,32,111,102,32,114,97,110,103,101,32,97,116,32,36,0
+    "),
 ];
 /// Routines that work like functions: see `Base::Help`.
-pub const WIDE: &[&str] = &["__umul32", "__smul32", "__udiv32", "__urem32", "__sdiv32", "__srem32", "panic."];
+pub const WIDE: &[&str] = &["__umul32", "__smul32", "__udiv32", "__urem32", "__sdiv32", "__srem32", "panic.", "range."];

@@ -153,7 +153,10 @@ fn public_parts_are_enough() {
             if b.is_empty() && t.ends_with(':') && roots.contains(&t.trim_end_matches(':').to_string()) {
                 v.push((t.clone(), vec![]))
             } else if let Some(l) = v.last_mut() {
-                l.1.push(if t.contains("str.") { "a string".into() } else { t.clone() })
+                l.1.push(if t.contains("str.") { "a string".into() } else {
+                    // How far away a routine is depends on the whole.
+                    t.replace("lbsr ", "bsr  ")
+                })
             }
         }
         v
@@ -169,7 +172,7 @@ fn public_parts_are_enough() {
             let get = |v: &[(String, Vec<String>)]| v.iter().find(|x| x.0 == full).unwrap().1.clone();
             // The last function is followed by constants, which differ.
             let cut = |mut v: Vec<String>| {
-                if let Some(k) = v.iter().position(|l| l.starts_with("__") || l.starts_with("const.")) { v.truncate(k) }
+                if let Some(k) = v.iter().position(|l| ["__", "const.", "range."].iter().any(|n| l.starts_with(n))) { v.truncate(k) }
                 v
             };
             assert_eq!(cut(get(&mine)), cut(get(&whole)), "{full}");

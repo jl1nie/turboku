@@ -239,7 +239,8 @@ impl Make<'_, '_> {
                 let s = self.val(a);
                 if keeps { s } else { vec![] }
             }
-            TEK::Un(_, a) | TEK::Panic(a) => {
+            // The length is read together with the address.
+            TEK::Un(_, a) | TEK::Panic(a) | TEK::Check(a, ..) => {
                 self.val(a);
                 vec![]
             }

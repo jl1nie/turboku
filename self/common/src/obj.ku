@@ -7,30 +7,30 @@ use say
 
 // OUT.t has the code, OUT.r where addresses are in it and of what, OUT.s what the symbols are.
 // The last stage makes the program from these.
-pub const CODE: u8 = 0
-pub const REFS: u8 = 1
-pub const SYMS: u8 = 2
-struct Out { n: u8, buf: [rooms.OUT]u8 }
-var outs: [3]Out
-var files: [3]Option<os.File>
-pub fn send(k: u8, x: u8) {
-    let f = &outs[k]
-    f.buf[f.n] = x
-    f.n += 1
-    if f.n == rooms.OUT { flush(k) }
+struct Out { file: Option<os.File>, n: u8, buf: [rooms.OUT]u8 }
+var code: Out
+var refs: Out
+var syms: Out
+fn send(f: &mut Out, x: u8) {
+    var n = f.n
+    if n >= rooms.OUT {
+        flush(&f)
+        n = 0
+    }
+    f.buf[n] = x
+    f.n = n + 1
 }
-pub fn word_to(k: u8, x: u16) {
-    send(k, u8(x >> 8))
-    send(k, u8(x))
+fn word_to(f: &mut Out, x: u16) {
+    send(&f, u8(x >> 8))
+    send(&f, u8(x))
 }
-fn flush(k: u8) {
-    let f = &outs[k]
-    disk.send(&files[k], f.buf[..u16(f.n)])
+fn flush(f: &mut Out) {
+    let n = f.n
+    if n <= rooms.OUT { disk.send(&f.file, f.buf[..u16(n)]) }
     f.n = 0
 }
 pub var here: u16               // where the next byte is, from the first function on
 pub var symbols: u16
-let ends: [3]u8 = "trs"
 pub fn start(name: *u8, n: u16) {
     symbols = n
     here = 0
@@ -39,59 +39,71 @@ pub fn start(name: *u8, n: u16) {
     let i = min(s.len, 80)
     for j in 0..i { path[j] = s[j] }
     path[i] = '.'
-    for k in 0..3 {
-        path[i + 1] = ends[k]
-        outs[k].n = 0
-        files[k] = disk.create(path[..i + 2])
-    }
+    path[i + 1] = 't'
+    code.file = disk.create(path[..i + 2])
+    path[i + 1] = 'r'
+    refs.file = disk.create(path[..i + 2])
+    path[i + 1] = 's'
+    syms.file = disk.create(path[..i + 2])
     record('C', n, 0)
 }
 pub fn record(k: u8, a: u16, b: u16) {
-    send(SYMS, k)
-    word_to(SYMS, a)
-    word_to(SYMS, b)
+    send(&syms, k)
+    word_to(&syms, a)
+    word_to(&syms, b)
 }
 // `gives`: main has a result.
 pub fn end(main: u16, gives: bool) {
     record('M', main, u16(gives))
     record('E', here, 0)
-    send(SYMS, 0)
-    for k in 0..3 {
-        flush(k)
-        files[k] = None
-    }
+    send(&syms, 0)
+    close(&code)
+    close(&refs)
+    close(&syms)
+}
+fn close(f: &mut Out) {
+    flush(&f)
+    f.file = None
 }
 // A variable without a value.
 pub fn space(sym: u16, size: u16) { record('G', sym, size) }
 
 // Routines written in assembly get a number when they are mentioned first.
 // There are 12 that the compiler knows, with about 100 bytes.
-var names: [120]u8              // the length, then the name, and so on
-var end_of: u8
+var names: [120]u8              // each with a 0 behind it
+var end_of: u16
 pub fn find(s: []u8) -> u8 {
-    var p: u8 = 0
     var k: u8 = 0
-    while p != end_of {
-        let from = u16(p) + 1
-        if str.eq(names[from..from + u16(names[p])], s) { return k }
-        p += names[p] + 1
-        k += 1
+    var at: u16 = 0
+    var same = true
+    for c in names[..] {
+        if c != 0 {
+            if at >= s.len || s[at] != c { same = false }
+            at += 1
+        } else {
+            if at == 0 { break }
+            if same && at == s.len { return k }
+            k += 1
+            at = 0
+            same = true
+        }
     }
-    if u16(end_of) + s.len >= names.len { say.bad("too many routines") }
     record('N', s.len, 0)
-    names[p] = u8(s.len)
+    at = end_of
     for c in s {
-        p += 1
-        names[p] = c
-        send(SYMS, c)
+        // Two times 0 have to be left.
+        if at >= names.len - 2 { say.bad("too many routines") }
+        names[at] = c
+        at += 1
+        send(&syms, c)
     }
-    end_of = p + 1
+    end_of = at + 1
     return k
 }
 // A function that is written in assembly.
 pub fn part_is(sym: u16, name: []u8) {
     record('X', sym, name.len)
-    for c in name { send(SYMS, c) }
+    for c in name { send(&syms, c) }
 }
 
 // ---- code that is written at once ----
@@ -99,16 +111,20 @@ pub var dry: bool               // only counted
 pub fn begin(sym: u16) { record('A', sym, here) }
 pub fn byte(x: u8) {
     here += 1
-    if !dry { send(CODE, x) }
+    if !dry { send(&code, x) }
 }
 pub fn word(x: u16) {
     byte(u8(x >> 8))
     byte(u8(x))
 }
+// A byte that is not counted here.
+pub fn put(x: u8) { send(&code, x) }
+// At this place comes the address of a symbol.
+pub fn open_at(at: u16, s: u16) {
+    word_to(&refs, at)
+    word_to(&refs, s)
+}
 pub fn to_sym(s: u16, more: u16) {
-    if !dry {
-        word_to(REFS, here)
-        word_to(REFS, s)
-    }
+    if !dry { open_at(here, s) }
     word(more)
 }
