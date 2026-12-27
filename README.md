@@ -39,15 +39,16 @@ cargo run --release --bin dis FILE        # FUZIX向けの実行ファイルを�
   - [IMPLEMENTATION.md](IMPLEMENTATION.md): コンパイラの作り、制限、測定
   - [DESIGN.md](DESIGN.md): 決めたことの理由、候補、未定のこと
   - [CONFORMANCE.md](CONFORMANCE.md): 2つのコンパイラが守る共通の仕様と、その試験
-- `RESULTS.md`: Cコンパイラとの比較
-- `examples/`: 例題。`notes` は依存先（`ring`）つきのプロジェクト、`words` は字句と名前の表、`copy.ku` はFUZIX向けのファイルの写し
-- `self/`: kuで書いたコンパイラ（`IMPLEMENTATION.md` の22章）。FUZIXの上で動き、自分自身を訳せる。`ku kit FOLDER` で必要なものが1つのフォルダに揃う
+- [RESULTS.md](RESULTS.md): Cコンパイラとの比較
+- [examples/](examples): 例題。`notes` は依存先（`ring`）つきのプロジェクト、`words` は字句と名前の表、`copy.ku` はFUZIX向けのファイルの写し
+- [self/](self): kuで書いたコンパイラ（[IMPLEMENTATION.md](IMPLEMENTATION.md) の22章）。FUZIXの上で動き、自分自身を訳せる。`ku kit FOLDER` で必要なものが1つのフォルダに揃う
 - [FUZIX.md](FUZIX.md): 実機のFUZIXで `ku` と `tku` を試す手順
-- `tku/`: TurboKu。ソースを書いて訳して動かす画面。使い方は [tku/README.md](tku/README.md)
-- `OPTIMIZE.md`: `-O2` の段（ku-gen2）の最適化の計画
-- `lib/`: 標準ライブラリ（`fmt` `str` `mem` `arena` `names`）。一覧は `LIBRARY.md` の24章
-- `targets/`: 環境ごとの起動部分、コンソール、ファイル。`multicomp`（OSなし）と `fuzix`
-- `bench/`: 比較用プログラム
+- [DEMO.md](DEMO.md): FUZIXの上で、コンパイラが自分自身を訳すデモと、かかる時間
+- [tku/](tku): TurboKu。ソースを書いて訳して動かす画面。使い方は [tku/README.md](tku/README.md)
+- [OPTIMIZE.md](OPTIMIZE.md): `-O2` の段（ku-gen2）の最適化の計画
+- [lib/](lib): 標準ライブラリ（`fmt` `str` `mem` `arena` `names`）。一覧は [LIBRARY.md](LIBRARY.md)
+- [targets/](targets): 環境ごとの起動部分、コンソール、ファイル。`multicomp`（OSなし）と `fuzix`
+- [bench/](bench): 比較用プログラム
 
 | ファイル | 役割 |
 |---|---|
