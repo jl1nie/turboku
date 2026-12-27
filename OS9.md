@@ -16,7 +16,7 @@ The design as of 2026-12-26. **Nothing has been built yet.** What is stated as f
 | Memory | 56KB of data + 8KB for the stand (shared among processes) | The program part can be shared among processes |
 | How much it feels like OS-9 | One stand module is needed for each name typed in the shell | Can be put in `CMDS` as it is |
 
-**A is recommended.** Both ku and tku run without being made again, and the optimizations under way in `null-free` work on both OSes as they are. B is needed when programs made with ku are to be distributed without the stand. A is not wasted even then (the compiler itself can stay with A).
+**A is recommended.** Both ku and tku run without being made again, and the optimizations under way in `main` work on both OSes as they are. B is needed when programs made with ku are to be distributed without the stand. A is not wasted even then (the compiler itself can stay with A).
 
 What follows is the design of A.
 

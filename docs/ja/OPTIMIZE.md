@@ -2,7 +2,7 @@
 
 [English](../../OPTIMIZE.md)
 
-2026-12-26。作業はブランチ `null-free` の `self/gen2/src` で行う。段の間のファイルの形は変えない。ほかの段で変えたのは、項目5の `self/opt/src/loops.ku` だけ。
+2026-12-26。作業は `self/gen2/src` で行う。段の間のファイルの形は変えない。ほかの段で変えたのは、項目5の `self/opt/src/loops.ku` だけ。
 
 ## いまの位置
 

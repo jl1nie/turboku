@@ -2,7 +2,7 @@
 
 [日本語](docs/ja/OPTIMIZE.md)
 
-2026-12-26. The work is in `self/gen2/src` on the branch `null-free`. The format of the files between the stages does not change. The only other stage changed was `self/opt/src/loops.ku`, for item 5.
+2026-12-26. The work is in `self/gen2/src`. The format of the files between the stages does not change. The only other stage changed was `self/opt/src/loops.ku`, for item 5.
 
 ## Where it stands
 
