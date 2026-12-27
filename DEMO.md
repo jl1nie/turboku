@@ -12,7 +12,7 @@ Tang Nano 20K（[rs6809-fpga](https://github.com/jl1nie/rs6809-fpga)）のFUZIX�
 | ディスクの中 | |
 |---|---|
 | `/usr/bin/ku` `/usr/bin/tku` | コンパイラと、TurboKu |
-| `/usr/lib/ku` | コンパイラの各段（`ku0`〜`ku7`）と、標準ライブラリ |
+| `/usr/lib/ku` | コンパイラの各段（`ku-lex` など）と、標準ライブラリ |
 | `/usr/src/ku/examples` | 例題 |
 | `/usr/src/ku/tku` | TurboKuのソース |
 | `/usr/src/ku/self` | コンパイラのソース。全部kuで書いてある |
@@ -109,7 +109,7 @@ area of Circle(5) = 75
 # cd /usr/src/ku
 # time sh selfhost.sh
 === 1: made by /usr/lib/ku
-ku0 (self/scan)
+ku-lex (self/lex)
 14038 bytes, memory up to 3D5E
 ...
 === 2: made by /usr/src/ku/new1
@@ -117,14 +117,14 @@ ku0 (self/scan)
 === are they the same?
 ku
 Files are identical
-ku0
+ku-lex
 Files are identical
 ...
 ```
 
-1. ディスクにあるコンパイラが、9つのプログラムを全部訳して `new1` に置く。
+1. ディスクにあるコンパイラが、10個のプログラムを全部訳して `new1` に置く。
 2. **いまできたコンパイラ**が、同じソースをもう一度訳して `new2` に置く。
-3. 2つを比べる。9つとも `Files are identical` と出れば、成功。
+3. 2つを比べる。10個とも `Files are identical` と出れば、成功。
 
 **見どころ**: ディスクに初めからあるコンパイラは、PCのRust版が作ったもの。`new2` は、6809の上でできたコンパイラだけで作った。それが `new1` と同じになるので、もうPCは要らない。
 
@@ -176,7 +176,7 @@ Tang Nano 20Kで、microSDから動かしたとき。測ったのは「実測」
 | | `-O0` | `-O1` | `-O2` |
 |---|---|---|---|
 | `tku` を訳す | **1分12秒**（実測） | 約1分40秒 | 約3分30秒。2回目からは約1分50秒 |
-| `ku` の9つを訳す（1回分） | 約8分半 | 約11分 | 約19分 |
+| `ku` の9つを訳す（1回分。`ku-borrow` ができる前） | 約8分半 | 約11分 | 約19分 |
 | `selfhost.sh`（2回分と比較） | **16分55秒**（実測） | 約22分 | 約38分 |
 
 （実測は、範囲の終わりでの片づけと、標準ライブラリでのファイルの読み書きを入れる前の版。いまの版は計算が約1割多い。）

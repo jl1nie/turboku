@@ -6,10 +6,11 @@ use os
 use str
 use say
 use catch
+use next
 
 pub var count: u8
 pub var caught: bool            // main goes on with the next function
-pub var me = say.NOWHERE as *u8 // the path of this stage, which ends in its number
+pub var me = say.NOWHERE as *u8 // the path of this stage
 pub var out = say.NOWHERE as *u8
 // One begins.
 pub fn begin() {
@@ -24,7 +25,8 @@ pub fn end() -> ! {
     finish()
 }
 pub fn finish() -> ! {
-    me[str.from(me).len - 1] = '0'
+    // Its name is the shortest of all, so there is room.
+    next.beside(me, "ku-lex")
     var args: [4]Option<*u8>
     args[0] = Some(me)
     args[1] = Some("-e")

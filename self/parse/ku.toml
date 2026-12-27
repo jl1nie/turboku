@@ -1,0 +1,5 @@
+name = "ku-parse"
+target = "fuzix"
+
+[deps]
+common = "../common"

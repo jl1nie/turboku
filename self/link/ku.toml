@@ -1,4 +1,4 @@
-name = "ku5"
+name = "ku-link"
 target = "fuzix"
 
 [deps]

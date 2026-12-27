@@ -28,9 +28,9 @@ fn main() {
     let t = project::target("fuzix").unwrap();
     let small = Options { inline: Inline::Off, size: 30.0, ..Options::default() };
     let stage = |n: &str| Project::open(&home.join("self").join(n)).ok().map(|p| Image::fuzix(p.build(&small).unwrap().code));
-    let (scan, front, back, link) = (stage("scan").unwrap(), stage("front").unwrap(), stage("back").unwrap(), stage("link").unwrap());
-    let low = stage("low").unwrap();
-    let (middle, best) = (stage("middle"), stage("best"));
+    let (lex, parse, gen1, link) = (stage("lex").unwrap(), stage("parse").unwrap(), stage("gen").unwrap(), stage("link").unwrap());
+    let lower = stage("lower").unwrap();
+    let (opt, gen2) = (stage("opt"), stage("gen2"));
     let mut d = Files::new();
     d.insert("lib/prelude.ku".into(), std::fs::read(home.join("self/lib/prelude.ku")).unwrap());
     d.insert("lib/parts".into(), ku::parts::file(&[]));
@@ -43,7 +43,7 @@ fn main() {
     list.extend(kr.into_iter().map(|k| ("kr16", k)));
     let rows: Vec<_> = std::thread::scope(|s| {
         let all: Vec<_> = list.iter().map(|(dir, n)| {
-            let (scan, low, d, levels, front, back, link, middle, best) = (&scan, &low, &d, &levels, &front, &back, &link, &middle, &best);
+            let (lex, lower, d, levels, parse, gen1, link, opt, gen2) = (&lex, &lower, &d, &levels, &parse, &gen1, &link, &opt, &gen2);
             s.spawn(move || {
                 let src = std::fs::read_to_string(home.join(format!("bench/{dir}/{n}.ku"))).unwrap();
                 let (first, then) = if *dir == "game" { ("init()", "run()") } else { ("", "bench_run(0)\n bench_run(1)\n bench_run(0x1234)\n bench_run(0xffff)") };
@@ -57,7 +57,7 @@ fn main() {
                     both(&|s| {
                         let mut d = d.clone();
                         d.insert("src/a.ku".into(), s.as_bytes().to_vec());
-                        let mut d = match step(scan, d.clone(), &["ku0", "j", "a", "src", "lib"]).and_then(|d| step(front, d, &["ku1", "j", "k0"])).and_then(|d| step(low, d, &["ku6", "k0", "k"])) {
+                        let mut d = match step(lex, d.clone(), &["ku-lex", "j", "a", "src", "lib"]).and_then(|d| step(parse, d, &["ku-parse", "j", "k0"])).and_then(|d| step(lower, d, &["ku-lower", "k0", "k"])) {
                             Ok(d) => d,
                             Err(_) => {
                                 d.insert("k".into(), ku::irfile::write(&ku::front_for(s, t).unwrap(), &["main".into()]));
@@ -95,11 +95,11 @@ fn main() {
                                 return ku::link::build(&p, &o, t).map_err(|e| e.to_string());
                             }
                         } else if l != "0" {
-                            d = step(middle.as_ref().unwrap(), d, &["ku3", "k", "k2"])?;
+                            d = step(opt.as_ref().unwrap(), d, &["ku-opt", "k", "k2"])?;
                             d.insert("k".into(), d["k2"].clone());
                         }
-                        let b = if l == "2" { best.as_ref().unwrap() } else { back };
-                        Ok(Image::fuzix(step(link, step(b, d, &["ku2", "k", "out"])?, &["ku5", "out", "lib/parts"])?.remove("out").unwrap()))
+                        let b = if l == "2" { gen2.as_ref().unwrap() } else { gen1 };
+                        Ok(Image::fuzix(step(link, step(b, d, &["ku-gen", "k", "out"])?, &["ku-link", "out", "lib/parts"])?.remove("out").unwrap()))
                     })
                 }).collect();
                 (n.clone(), *dir, ours, theirs)

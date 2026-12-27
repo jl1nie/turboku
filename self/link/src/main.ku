@@ -1,4 +1,4 @@
-// The last stage: from code whose addresses are open to a program for FUZIX.  ku5 OUT PARTS [-]
+// The last stage: from code whose addresses are open to a program for FUZIX.  ku-link OUT PARTS [-]
 // With - the files of the other stages, OUT.j, OUT.k, OUT.k1 and OUT.k2, go as well.
 unsafe
 use con
@@ -179,7 +179,7 @@ fn put_part(i: u8, main: u16) {
 var pool: [24000]u8
 fn main(args: []*u8) -> u8 {
     if args.len < 3 {
-        con.puts("ku5 OUT PARTS\n")
+        con.puts("ku-link OUT PARTS\n")
         return 1
     }
     mem.start(3840)

@@ -1,0 +1,200 @@
+// Between the second and the third stage of ku for FUZIX: nobody changes what others still look
+// at, and no view outlives what it is of.  ku-borrow IN TOKENS OUT
+//
+// It only reads the trees. OUT is where mistakes go.
+unsafe
+use con
+use mem
+use next
+use say
+use oops
+use catch
+use load
+use lines
+use names
+use event
+use facts
+use walk
+use judge
+
+// Not in main, as a mistake leads back there.
+var all: u16                    // where the memory for one function starts
+var base: u16                   // and up to where facts are
+var ids: u16
+var first: Option<*event.Fun>   // a function, and its closures behind it
+var last: Option<*event.Fun>
+var number: u16                 // of the function
+var seen: bool                  // the first of all is main
+fn fun(trusted: bool, k: u16, name: *u8, size: u16) {
+    let f = mem.take(sizeof(event.Fun)) as *event.Fun
+    f.* = event.Fun(None, None, k, 0, 255, false, trusted, !seen, None, None, None, f as u16 as *event.Ev, 0, None, None)
+    seen = true
+    if let Some(l) = last { l.next = Some(f) } else {
+        first = Some(f)
+        number = k
+    }
+    if size != 0 && name[0] == '.' && let Some(m) = first { f.up = Some(walk.around(k, m)) }
+    last = Some(f)
+    lines.of(name, size)
+    walk.function(f)
+}
+// All of a function was read.
+fn done() {
+    let Some(m) = first else { return }
+    for i in 0..3 {
+        var rest = m.next
+        while let Some(c) = rest {
+            judge.share(c)
+            rest = c.next
+        }
+    }
+    var rest = first
+    while let Some(f) = rest {
+        judge.function(f)
+        rest = f.next
+    }
+    first = None
+    judge.tell()
+    mem.low = base
+    facts.done(number)
+    base = mem.low
+    keep()
+    clear()
+}
+// Those who look at a global while something is called wait for the end of the program.
+fn keep() {
+    var rest = judge.looks
+    if rest == None { return }
+    let old = mem.high
+    mem.high = all
+    let n = lines.size
+    let t = mem.take(n)
+    for i in 0..n { t[i] = lines.file[i] }
+    while let Some(l) = rest {
+        rest = l.next
+        let c = facts.Look(facts.looks, l.kind, l.of, l.what, l.name, l.line, t, n)
+        let to = mem.take(sizeof(facts.Look)) as *facts.Look
+        to.* = c
+        facts.looks = Some(to)
+    }
+    all = mem.high
+}
+fn clear() {
+    mem.high = all
+    mem.low = base
+    first = None
+    last = None
+    walk.links = None
+    judge.start()
+}
+fn main(args: []mut *u8) -> u8 {
+    if args.len < 4 {
+        con.puts("ku-borrow IN TOKENS OUT\n")
+        return 1
+    }
+    mem.start(3840)
+    oops.me = args[0]
+    oops.out = args[3]
+    names.start(args[2])
+    load.open(args[1])
+    ids = load.word()
+    lines.start()
+    facts.start(ids)
+    base = mem.low
+    all = mem.high
+    oops.caught = true
+    clear()
+    // Behind a mistake it goes on from here.
+    if catch.keep(&catch.place) {
+        facts.again()
+        clear()
+    }
+    loop {
+        if !ready { heading() }
+        // What comes is of the function before only when it is a closure.
+        if letter != 'F' && letter != 'U' || held == 0 || text[0] != '.' { done() }
+        ready = false
+        if letter == 0 { break }
+        if letter != 'O' {
+            record()
+            continue
+        }
+        walk.marks = true
+        for i in 0..load.num() + 1 {
+            heading()
+            ready = false
+            record()
+            walk.rest()
+        }
+        walk.marks = false
+    }
+    facts.sift(ids)
+    var rest = facts.looks
+    while let Some(l) = rest {
+        say_(l)
+        rest = l.next
+    }
+    load.close()
+    if oops.count != 0 { oops.finish() }
+    if next.at(args, 4) { next.go(args, 4) }
+    con.putn(mem.least)
+    con.puts(" bytes of the stage for views were free\n")
+    return 0
+}
+fn say_(l: *facts.Look) {
+    lines.file = l.file
+    lines.size = l.size
+    lines.say_(l.line)
+    con.puts("a view of a global is used behind this call, which changes that\n")
+    oops.count += 1
+}
+// How the next record begins.
+var ready: bool                 // it was read, but not what follows
+var letter: u8
+var id: u16
+var text: [128]u8               // its name
+var held: u16
+var called: [128]u8             // the function at hand
+fn heading() {
+    ready = true
+    letter = load.byte()
+    held = 0
+    if letter == 0 { return }
+    if !walk.marks { load.origin() }
+    if letter == 'O' { return }
+    id = load.num()
+    let n = load.num()
+    for i in 0..n {
+        let c = load.byte()
+        if i < text.len {
+            text[i] = c
+            held = i + 1
+        }
+    }
+}
+fn record() {
+    if letter != 'F' && letter != 'U' {
+        skip(letter)
+        return
+    }
+    for i in 0..held { called[i] = text[i] }
+    fun(letter == 'U', id, &called[0], held)
+}
+fn skip(k: u8) {
+    match k {
+        'G' => load.word()
+        'D' => {
+            load.word()
+            loop {
+                let c = load.byte()
+                if c == 0 { break }
+                if c == 255 { load.num() } else { for i in 0..c { load.byte() } }
+            }
+        }
+        'X' => {
+            load.byte()
+            for i in 0..load.byte() { load.byte() }
+        }
+        _ => {}
+    }
+}

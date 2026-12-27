@@ -1,5 +1,0 @@
-name = "ku3"
-target = "fuzix"
-
-[deps]
-common = "../common"

@@ -37,17 +37,17 @@ fn texts() -> std::collections::HashMap<String, std::rc::Rc<str>> {
     ku::parts::ours().into_iter().collect()
 }
 /// From source files to the file between the stages, and from there to a program.
-/// The middle one makes programs level and may be left out.
+/// `opt` makes programs level and may be left out.
 struct Stages {
-    keep: Image,
-    scan: Image,
-    front: Image,
-    views: Image,
-    low: Image,
-    middle: Image,
-    back: Image,
-    /// In place of `back` at -O2.
-    best: Image,
+    cache: Image,
+    lex: Image,
+    parse: Image,
+    borrow: Image,
+    lower: Image,
+    opt: Image,
+    gen1: Image,
+    /// In place of `gen` at -O2.
+    gen2: Image,
     link: Image,
 }
 /// The compiler, and the files it needs.
@@ -65,7 +65,7 @@ fn compiler() -> &'static (Stages, BTreeMap<String, Vec<u8>>) {
             }
         }
         d.insert("lib/parts".into(), ku::parts::file(&texts().into_iter().collect::<Vec<_>>()));
-        (Stages { scan: stage("scan"), front: stage("front"), views: stage("views"), low: stage("low"), middle: stage("middle"), back: stage("back"), best: stage("best"), link: stage("link"), keep: stage("keep") }, d)
+        (Stages { lex: stage("lex"), parse: stage("parse"), borrow: stage("borrow"), lower: stage("lower"), opt: stage("opt"), gen1: stage("gen"), gen2: stage("gen2"), link: stage("link"), cache: stage("cache") }, d)
     })
 }
 fn step(i: &Image, d: BTreeMap<String, Vec<u8>>, args: &[&str]) -> Result<BTreeMap<String, Vec<u8>>, String> {
@@ -83,14 +83,14 @@ fn with_tree(c: &Stages, files: &[(&str, &str)], level: u8) -> Result<(Image, Ve
     for (n, t) in files {
         d.insert(format!("src/{n}.ku"), t.as_bytes().to_vec());
     }
-    let mut d = step(&c.scan, d, &["ku0", "out.j", files[0].0, "src", "lib"])?;
-    d.insert("ku0".into(), c.scan.code.clone());
-    let d = step(&c.front, d, &["ku1", "out.j", "out.k0"])?;
-    let d = step(&c.views, d, &["ku8", "out.k0", "out.j", "out.k"])?;
-    let d = step(&c.low, d, &["ku6", "out.k0", "out.k"])?;
-    let (d, k) = if level > 0 { (step(&c.middle, d, &["ku3", "out.k", "out.k3"])?, "out.k3") } else { (d, "out.k") };
-    let d = step(if level > 1 { &c.best } else { &c.back }, d, &["ku2", k, "out"])?;
-    let mut d = step(&c.link, d, &["ku5", "out", "lib/parts"])?;
+    let mut d = step(&c.lex, d, &["ku-lex", "out.j", files[0].0, "src", "lib"])?;
+    d.insert("ku-lex".into(), c.lex.code.clone());
+    let d = step(&c.parse, d, &["ku-parse", "out.j", "out.k0"])?;
+    let d = step(&c.borrow, d, &["ku-borrow", "out.k0", "out.j", "out.k"])?;
+    let d = step(&c.lower, d, &["ku-lower", "out.k0", "out.k"])?;
+    let (d, k) = if level > 0 { (step(&c.opt, d, &["ku-opt", "out.k", "out.k3"])?, "out.k3") } else { (d, "out.k") };
+    let d = step(if level > 1 { &c.gen2 } else { &c.gen1 }, d, &["ku-gen", k, "out"])?;
+    let mut d = step(&c.link, d, &["ku-link", "out", "lib/parts"])?;
     assert!(!d.contains_key("out.t") && !d.contains_key("out.r") && !d.contains_key("out.s"));
     Ok((Image::fuzix(d.remove("out").unwrap()), d.remove("out.k").unwrap()))
 }
@@ -193,7 +193,7 @@ fn whole_kit() -> (Image, BTreeMap<String, Vec<u8>>) {
     let to = std::env::temp_dir().join(format!("ku-kit-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
     ku::kit(&to).unwrap();
     let mut d = BTreeMap::new();
-    for f in ["ku0", "ku1", "ku2", "ku3", "ku4", "ku5", "ku6", "ku7", "ku8", "parts"] {
+    for f in ["ku-lex", "ku-parse", "ku-gen", "ku-opt", "ku-gen2", "ku-link", "ku-lower", "ku-cache", "ku-borrow", "parts"] {
         d.insert(format!("usr/{f}"), std::fs::read(to.join(f)).unwrap());
     }
     for f in std::fs::read_dir(to.join("lib")).unwrap() {
@@ -341,9 +341,9 @@ fn more() {
         // And back.
         assert!(build(x, first).unwrap().0 == two, "{to}")
     }
-    // Another ku4, a file that is not complete, one of something else, and a mistake between.
+    // Another ku-gen2, a file that is not complete, one of something else, and a mistake between.
     let mut other = two.clone();
-    let k4 = other.get_mut("usr/ku4").unwrap();
+    let k4 = other.get_mut("usr/ku-gen2").unwrap();
     let at = k4.windows(10).position(|w| w == b"last stage").unwrap();
     k4[at] = b'L';
     let (x, n) = build(other, first).unwrap();
@@ -827,14 +827,14 @@ fn compiles_itself() {
         with(c, &files.iter().map(|(n, t)| (n.as_str(), t.as_str())).collect::<Vec<_>>(), level).unwrap()
     };
     let all = |c: &Stages, level: u8| std::thread::scope(|s| {
-        let [scan, front, views, low, middle, back, best, link, keep] = ["scan", "front", "views", "low", "middle", "back", "best", "link", "keep"].map(|n| s.spawn(move || stage(c, n, level))).map(|h| h.join().unwrap());
-        Stages { scan, front, views, low, middle, back, best, link, keep }
+        let [lex, parse, borrow, lower, opt, gen1, gen2, link, cache] = ["lex", "parse", "borrow", "lower", "opt", "gen", "gen2", "link", "cache"].map(|n| s.spawn(move || stage(c, n, level))).map(|h| h.join().unwrap());
+        Stages { lex, parse, borrow, lower, opt, gen1, gen2, link, cache }
     });
     let mut last = all(&compiler().0, 0);
     for level in [0, 1, 2] {
         let second = all(&last, level);
         let third = if level > 0 { all(&second, level) } else { all(&last, level) };
-        for (n, a, b) in [("scan", &second.scan, &third.scan), ("front", &second.front, &third.front), ("views", &second.views, &third.views), ("low", &second.low, &third.low), ("middle", &second.middle, &third.middle), ("back", &second.back, &third.back), ("best", &second.best, &third.best), ("link", &second.link, &third.link), ("keep", &second.keep, &third.keep)] {
+        for (n, a, b) in [("lex", &second.lex, &third.lex), ("parse", &second.parse, &third.parse), ("borrow", &second.borrow, &third.borrow), ("lower", &second.lower, &third.lower), ("opt", &second.opt, &third.opt), ("gen", &second.gen1, &third.gen1), ("gen2", &second.gen2, &third.gen2), ("link", &second.link, &third.link), ("cache", &second.cache, &third.cache)] {
             assert_eq!(a.code, b.code, "{n}");
             eprintln!("{n}: {} bytes{}", b.code.len(), if level > 0 { format!(", made with -O{level}") } else { String::new() })
         }
@@ -848,7 +848,7 @@ fn compiles_itself() {
     // As a command, twice: what was made the first time is taken by the one that it made too.
     let (ku, d) = whole_kit();
     let mut own = d.clone();
-    for (n, i) in [("ku0", &third.scan), ("ku1", &third.front), ("ku8", &third.views), ("ku6", &third.low), ("ku3", &third.middle), ("ku4", &third.best), ("ku5", &third.link), ("ku7", &third.keep)] {
+    for (n, i) in [("ku-lex", &third.lex), ("ku-parse", &third.parse), ("ku-borrow", &third.borrow), ("ku-lower", &third.lower), ("ku-opt", &third.opt), ("ku-gen2", &third.gen2), ("ku-link", &third.link), ("ku-cache", &third.cache)] {
         own.insert(format!("usr/{n}"), i.code.clone());
     }
     let hello = std::fs::read(home().join("examples/files.ku")).unwrap();

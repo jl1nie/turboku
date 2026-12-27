@@ -64,7 +64,7 @@ prog() {
 $tools/mkfs -X $img 32 8192
 {
     tree kit kit
-    for p in ku ku0 ku1 ku2 ku3 ku4 ku5 ku6 ku7; do echo "cd /kit"; echo "chmod 0755 $p"; done
+    for p in ku ku-lex ku-parse ku-borrow ku-lower ku-opt ku-gen ku-gen2 ku-cache ku-link; do echo "cd /kit"; echo "chmod 0755 $p"; done
     prog kit/ku /
     prog tku/build/tku /
     prog hello /
@@ -126,7 +126,7 @@ cd /usr/games/src/self/link
 /usr/games/ku -L /usr/games/kit
 ```
 
-`3515 bytes` と出て、`build/ku5` ができる。コンパイラの最後の段を、実機で訳したことになる。
+`3515 bytes` と出て、`build/ku-link` ができる。コンパイラの最後の段を、実機で訳したことになる。
 
 **5. TurboKu**
 

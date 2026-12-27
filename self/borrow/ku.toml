@@ -1,0 +1,5 @@
+name = "ku-borrow"
+target = "fuzix"
+
+[deps]
+common = "../common"

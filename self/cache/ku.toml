@@ -1,0 +1,5 @@
+name = "ku-cache"
+target = "fuzix"
+
+[deps]
+common = "../common"

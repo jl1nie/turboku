@@ -17,18 +17,11 @@ from=/usr/lib/ku
 for n in 1 2
 do
 	echo "=== $n: made by $from"
-	for p in scan front low middle back best keep link ku
+	for p in lex parse borrow lower opt gen gen2 cache link ku
 	do
 		case $p in
-		scan) name=ku0;;
-		front) name=ku1;;
-		low) name=ku6;;
-		middle) name=ku3;;
-		back) name=ku2;;
-		best) name=ku4;;
-		keep) name=ku7;;
-		link) name=ku5;;
 		ku) name=ku;;
+		*) name=ku-$p;;
 		esac
 		echo "$name (self/$p)"
 		cd $top/self/$p
@@ -43,7 +36,7 @@ do
 	ku=$from/ku
 done
 echo "=== are they the same?"
-for p in ku ku0 ku1 ku2 ku3 ku4 ku5 ku6 ku7
+for p in ku ku-lex ku-parse ku-borrow ku-lower ku-opt ku-gen ku-gen2 ku-cache ku-link
 do
 	echo "$p"
 	cmp $top/new1/$p $top/new2/$p || exit 1

@@ -98,27 +98,27 @@ fn main(args: []*u8) -> u8 {
     // All stages, what they get, and `--` before each. How the short names are meant is in
     // next.ku.
     add("--")
-    add(paths.two(home, "/ku0"))
+    add(paths.two(home, "/ku-lex"))
     add(paths.two(out, ".j"))
     add(name)
     for j in 0..project.count { add(paths.join(project.folder(j), inside)) }
     add(lib)
-    three("*ku1", "*.j", "*.k")
-    three("*ku8", "*.k", "*.j")
+    three("*ku-parse", "*.j", "*.k")
+    three("*ku-borrow", "*.k", "*.j")
     add("*.k1")
-    three("*ku6", "*.k", "*.k1")
+    three("*ku-lower", "*.k", "*.k1")
     var tree = "*.k1"
     if level != 0 {
-        three("*ku3", tree, "*.k2")
+        three("*ku-opt", tree, "*.k2")
         tree = "*.k2"
     }
     // What was made of the same functions the last time is in OUT.o.
     if level == 2 {
-        three("*ku7", tree, "-r")
-        three("*ku4", tree, "*")
-        three("*ku7", tree, "-w")
-    } else { three("*ku2", tree, "*") }
-    three("*ku5", "*", paths.two(home, "/parts"))
+        three("*ku-cache", tree, "-r")
+        three("*ku-gen2", tree, "*")
+        three("*ku-cache", tree, "-w")
+    } else { three("*ku-gen", tree, "*") }
+    three("*ku-link", "*", paths.two(home, "/parts"))
     add("-")
     // The stages have room for 80 letters.
     if !fits() || paths.length(out) > 76 {

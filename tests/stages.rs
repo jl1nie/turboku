@@ -1,4 +1,4 @@
-//! The later stages of the compiler written in ku (self/middle, self/back, self/best, self/link), on what our own
+//! The later stages of the compiler written in ku (self/opt, self/gen, self/gen2, self/link), on what our own
 //! first stage gives: programs do the same as with our own later ones.
 use ku::codegen::{Inline, Options};
 use ku::fuzix::{Disk, World};
@@ -17,10 +17,10 @@ fn home() -> PathBuf {
 fn small() -> Options {
     Options { inline: Inline::Off, size: 30.0, ..Options::default() }
 }
-/// The middle one, the back, the one in its place at -O2, and the last one.
+/// The one that makes trees better, the one that makes code, the one in its place at -O2, and the last one.
 fn stages() -> &'static [Image; 4] {
     static C: OnceLock<[Image; 4]> = OnceLock::new();
-    C.get_or_init(|| ["middle", "back", "best", "link"].map(|n| Image::fuzix(Project::open(&home().join("self").join(n)).unwrap().build(&small()).unwrap().code)))
+    C.get_or_init(|| ["opt", "gen", "gen2", "link"].map(|n| Image::fuzix(Project::open(&home().join("self").join(n)).unwrap().build(&small()).unwrap().code)))
 }
 fn step(i: &Image, d: BTreeMap<String, Vec<u8>>, args: &[&str]) -> Result<BTreeMap<String, Vec<u8>>, String> {
     let mut w = World::new(Disk::Memory(d), b"");
@@ -40,17 +40,17 @@ fn one(src: &str) -> Result<bool, String> {
     let mut d = BTreeMap::new();
     d.insert("k".to_string(), irfile::write(&p, &["main".into()]));
     d.insert("parts".to_string(), ku::parts::file(&more));
-    let [middle, back, best, link] = stages();
-    // The last one is not a level: -O2 without the middle stage.
+    let [opt, gen1, gen2, link] = stages();
+    // The last one is not a level: -O2 without that stage.
     let levels = std::env::var("KU_LEVELS").unwrap_or("0123".into());
     for level in levels.bytes().map(|b| b - b'0') {
         let mut d = d.clone();
         if level == 1 || level == 2 {
-            d = step(middle, d, &["ku3", "k", "k2"])?;
+            d = step(opt, d, &["ku-opt", "k", "k2"])?;
             d.insert("k".into(), d["k2"].clone());
         }
-        let d = step(if level >= 2 { best } else { back }, d, &["ku2", "k", "out"])?;
-        let mut d = step(link, d, &["ku5", "out", "parts"])?;
+        let d = step(if level >= 2 { gen2 } else { gen1 }, d, &["ku-gen", "k", "out"])?;
+        let mut d = step(link, d, &["ku-link", "out", "parts"])?;
         let got = run(&Image::fuzix(d.remove("out").unwrap())).map_err(|e| format!("-O{level}: {e}"))?;
         if got != want {
             let d = got.1.split(' ').zip(want.1.split(' ')).enumerate().filter(|(_, (a, b))| a != b).map(|(i, (a, b))| format!("{i}: {a:?} not {b:?}")).take(6).collect::<Vec<_>>();
