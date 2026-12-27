@@ -2790,15 +2790,14 @@ impl FnCx<'_> {
             BinOp::Add => x + y,
             BinOp::Sub => x - y,
             BinOp::Mul => x.saturating_mul(y),
-            BinOp::Div | BinOp::Rem if y == 0 => return err(line, "division by zero"),
             BinOp::Div => x / y,
             BinOp::Rem => x % y,
             BinOp::And => x & y,
             BinOp::Or => x | y,
             BinOp::Xor => x ^ y,
-            BinOp::Shl if (0..32).contains(&y) => x << y,
-            BinOp::Shr if (0..32).contains(&y) => x >> y,
-            _ => return err(line, format!("a shift by {y} leaves nothing")),
+            BinOp::Shl => x << y,
+            BinOp::Shr => x >> y,
+            _ => unreachable!(),
         };
         if !(i32::MIN as i64..=u32::MAX as i64).contains(&v) {
             return err(line, format!("constant {v} does not fit in 32 bits"));
@@ -2822,10 +2821,17 @@ impl FnCx<'_> {
             }
             Shl | Shr => {
                 self.need_int(&a)?;
-                self.need_int(&b)?;
                 let t = a.ty.clone();
-                if let (TEK::Int(x), TEK::Int(y), Ty::Var(_)) = (&a.k, &b.k, self.res(&t)) {
-                    return self.fold(op, *x, *y, t, line);
+                if let TEK::Int(y) = b.k {
+                    if !(0..32).contains(&y) {
+                        return err(line, format!("a shift by {y} leaves nothing"));
+                    }
+                    if let (TEK::Int(x), Ty::Var(_)) = (&a.k, self.res(&t)) {
+                        return self.fold(op, *x, y, t, line);
+                    }
+                }
+                if !self.unify(&b.ty, &Ty::U8) {
+                    return err(line, format!("how far to shift is a u8, not {}; convert it, like u8(n)", self.cx.show(&self.res(&b.ty))));
                 }
                 mk(a, b, t)
             }
@@ -2834,6 +2840,9 @@ impl FnCx<'_> {
                 if matches!(op, Add | Sub) && matches!(ta, Ty::Ptr(_)) {
                     self.need_int(&b)?;
                     return mk(a, b, ta);
+                }
+                if matches!(op, Div | Rem) && matches!(b.k, TEK::Int(0)) {
+                    return err(line, "division by zero");
                 }
                 let cmp = matches!(op, Eq | Ne | Lt | Le | Gt | Ge);
                 if !cmp {
@@ -3842,13 +3851,12 @@ impl FnCx<'_> {
             return Ok((Ex::local(2, x), Ex::local(2, y)));
         }
         let mark = self.pre.len();
-        let n = if self.res(&b.ty).wide() { self.wide(b)?.1 } else { self.val(b)? };
+        let n = self.val(b)?;
         let mut v = [h, l];
         self.hold(mark.max(mid), &mut v);
         let [h, l] = v;
         let (x, y, c) = (self.temp(2, false), self.temp(2, false), self.temp(1, false));
         let zero = Box::new([0; 4].map(|_| Ex::int(2, 0)));
-        let n = if n.w == 2 { opt::lo(n) } else { n };
         self.pre.extend([S::Set(c, n), S::Set(x, h), S::Set(y, l), S::Loop(ir::Loop {
             top: Some(Ex::cmp(Rel::Ne, Ex::local(1, c), Ex::int(1, 0))),
             body: vec![S::Wide(by(1), x, y, zero)],
@@ -4096,8 +4104,6 @@ impl FnCx<'_> {
                     BinOp::LAnd => return Ok(Ex::new(1, K::And(Box::new(x), Box::new(y)))),
                     BinOp::LOr => return Ok(Ex::new(1, K::Or(Box::new(x), Box::new(y)))),
                 };
-                // A shift count is a byte.
-                let y = if matches!(o, Op::Shl | Op::ShrU | Op::ShrS) && y.w == 2 { Ex::new(1, K::Lo(Box::new(y))) } else { y };
                 Ex::bin(o, x, y)
             }
         })

@@ -178,9 +178,9 @@ fn both(op: u8, w: u8, x: u16, y: u16) -> *tree.Ex {
         tree.AND => v = x & y
         tree.OR => v = x | y
         tree.XOR => v = x ^ y
-        tree.SHL => if y < 16 { v = x << y }
-        tree.SHRU => if y < 16 { v = x >> y }
-        tree.SHRS => v = (a >> min(y, 15)) as u16
+        tree.SHL => if y < 16 { v = x << u8(y) }
+        tree.SHRU => if y < 16 { v = x >> u8(y) }
+        tree.SHRS => v = (a >> u8(min(y, 15))) as u16
         _ => {
             if y == 0 { return two(op, w, int(w, x), int(w, y)) }
             match op {

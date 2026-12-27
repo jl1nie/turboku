@@ -527,7 +527,6 @@ fn fold(op: u8, a: *Node, b: *Node) -> *Node {
             x *= y
         }
         DIV | REM => {
-            if y == 0 { lex.bad(why.DIVISION_BY_ZERO) }
             if op == REM {
                 x %= y
                 neg = p
@@ -541,9 +540,8 @@ fn fold(op: u8, a: *Node, b: *Node) -> *Node {
             x = size_of(a)
         }
         _ => {
-            if q || y > 31 { lex.bad(why.SUCH_A_SHIFT) }
             neg = p
-            let k = u16(y)
+            let k = u8(y)
             if op == SHL {
                 over = x > (0xffffffff >> k)
                 x <<= k
@@ -751,13 +749,15 @@ fn binary(op: u8, a: *Node, b: *Node) -> *Node {
     }
     if op <= SUB && a.ty != LIT && sy.k(a.ty) == sy.PTR { return move(op, a, b) }
     integer(a)
-    integer(b)
-    let far = a.ty != LIT && sy.long(a.ty) || op < SHL && b.ty != LIT && sy.long(b.ty)
+    if op < SHL { integer(b) } else {
+        if b.op == CONST && (high(b) != 0 || b.val > 31) { lex.bad(why.SUCH_A_SHIFT) }
+        if !agree(b, sy.U8) { lex.bad(why.HOW_FAR_TO) }
+    }
+    if (op == DIV || op == REM) && b.op == CONST && high(b) | b.val == 0 { lex.bad(why.DIVISION_BY_ZERO) }
+    let far = a.ty != LIT && sy.long(a.ty) || b.ty != LIT && sy.long(b.ty)
     if a.op == CONST && b.op == CONST && !far { return fold(op, a, b) }
     if op >= SHL {
         firm(a)
-        if b.op != CONST && sy.long(b.ty) { return node(op, a.ty, a, one(CAST, sy.U8, b)) }
-        if b.op == CONST { b.ty = sy.U8 }
         return node(op, a.ty, a, b)
     }
     both(a, b)

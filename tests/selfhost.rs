@@ -838,3 +838,124 @@ fn compiles_itself() {
     assert!(said.contains(" functions are as before"), "{said}");
     assert_eq!((said, code), twice(d));
 }
+/// The edges of every integer type (SPEC 25), each worked out in three ways: by a function that
+/// knows nothing of the values, with variables whose values can be seen, and as constants.
+#[test]
+fn edges_of_integers() {
+    let texts = [("u8", 8, false), ("i8", 8, true), ("u16", 16, false), ("i16", 16, true), ("u32", 32, false), ("i32", 32, true)].map(|(t, bits, signed)| {
+        let cut = |v: i64| if signed { v << (64 - bits) >> (64 - bits) } else { v & ((1 << bits) - 1) };
+        let (min, max) = if signed { (-1i64 << (bits - 1), (1i64 << (bits - 1)) - 1) } else { (0, (1i64 << bits) - 1) };
+        let values = if signed { vec![min, -7, -1, 0, 2, max] } else { vec![0, 1, 7, max / 2 + 1, max] };
+        let mut src = String::new();
+        let mut calls = vec![];
+        let mut want = vec![];
+        for (n, op) in [("add", "+"), ("sub", "-"), ("mul", "*"), ("div", "/"), ("rem", "%")] {
+            src += &format!("fn {n}(a: {t}, b: {t}) -> {t} {{ return a {op} b }}\n");
+            for a in &values {
+                for b in &values {
+                    let v = match (n, *b) {
+                        ("add", b) => a + b,
+                        ("sub", b) => a - b,
+                        ("mul", b) => a.wrapping_mul(b),
+                        // All ones for how often it goes in, then the sign.
+                        ("div", 0) => if *a < 0 { 1 } else { -1 },
+                        ("rem", 0) => *a,
+                        ("div", b) => a / b,
+                        (_, b) => a % b,
+                    };
+                    want.push(cut(v));
+                    calls.push((format!("{n}({a}, {b})"), format!("var a: {t} = {a}\n var b: {t} = {b}\n show(i32(a {op} b))"), (*b != 0 || op.len() == 1 && !"/%".contains(op)).then(|| format!("{t}({a}) {op} {t}({b})"))));
+                }
+            }
+        }
+        for (n, op) in [("left", "<<"), ("right", ">>")] {
+            src += &format!("fn {n}(a: {t}, b: u8) -> {t} {{ return a {op} b }}\n");
+            for a in &values {
+                for b in [0, 1, 7, 8, 9, 15, 16, 17, 31, 32, 255] {
+                    let v = if n == "left" { if b < 32 { a << b } else { 0 } } else { a >> b.min(63) };
+                    want.push(cut(v));
+                    calls.push((format!("{n}({a}, {b})"), format!("var a: {t} = {a}\n var b: u8 = {b}\n show(i32(a {op} b))"), (b < 32).then(|| format!("{t}({a}) {op} {b}"))));
+                }
+            }
+        }
+        for a in signed.then_some(&values).into_iter().flatten() {
+            want.extend([cut(-a), cut(a.abs())]);
+            calls.push((format!("neg({a})"), format!("var a: {t} = {a}\n show(i32(-a))"), Some(format!("-{t}({a})"))));
+            calls.push((format!("size({a})"), format!("var a: {t} = {a}\n show(i32(abs(a)))"), None));
+        }
+        if signed {
+            src += &format!("fn neg(a: {t}) -> {t} {{ return -a }}\nfn size(a: {t}) -> {t} {{ return abs(a) }}\n");
+        }
+        (t, src, calls, want.into_iter().map(|v| v as i32).collect::<Vec<_>>())
+    });
+    let mut all = vec![];
+    for (t, src, calls, want) in &texts {
+        for way in 0..3 {
+            let lines = calls.iter().zip(want).filter_map(|(c, w)| Some((match way {
+                0 => format!("show(i32({}))", c.0),
+                1 => c.1.clone(),
+                _ => format!("show(i32({}))", c.2.as_ref()?),
+            }, *w))).collect::<Vec<_>>();
+            for part in lines.chunks(60) {
+                let mut s = src.clone() + "fn show(n: i32) { print(\"{n} \") }\n";
+                for (i, l) in part.iter().enumerate() {
+                    s += &format!("fn f{i}() {{ {} }}\n", l.0);
+                }
+                s += &format!("fn main() {{\n{} }}\n", (0..part.len()).map(|i| format!("f{i}()\n")).collect::<String>());
+                all.push((format!("{t} {way}"), s, part.to_vec()));
+            }
+        }
+    }
+    let check = |(name, src, part): &(String, String, Vec<(String, i32)>)| {
+        let fuzix = || project::target("fuzix").unwrap();
+        let mut made = vec![("rust", ku::compile_for(src, &Options::default(), fuzix())), ("small", ku::compile_for(src, &small(), fuzix()))]
+            .into_iter().map(|(n, i)| (n, i.map_err(|e| format!("{e:?}")))).collect::<Vec<_>>();
+        made.extend([("O0", 0), ("O1", 1), ("O2", 2)].map(|(n, l)| (n, with(&compiler().0, &[("edges", src)], l))));
+        made.into_iter().flat_map(|(how, i)| {
+            let got = i.and_then(|i| run(&i, &["x"])).unwrap_or_else(|e| panic!("{name} {how}: {e}\n{src}")).1;
+            let got = got.split_whitespace().map(|n| n.parse::<i32>().unwrap()).collect::<Vec<_>>();
+            assert_eq!(got.len(), part.len());
+            got.iter().zip(part).filter(|(g, p)| **g != p.1).map(|(g, p)| format!("{name} {how}: {} is {g}, not {}", p.0, p.1)).collect::<Vec<_>>()
+        }).collect::<Vec<_>>()
+    };
+    compiler();
+    let wrong = std::thread::scope(|s| {
+        let n = all.len().div_ceil(6);
+        let t = all.chunks(n).map(|c| s.spawn(move || c.iter().flat_map(check).collect::<Vec<_>>())).collect::<Vec<_>>();
+        t.into_iter().flat_map(|t| t.join().unwrap()).collect::<Vec<_>>()
+    });
+    assert!(wrong.is_empty(), "{} wrong\n{}", wrong.len(), wrong.iter().take(60).cloned().collect::<Vec<_>>().join("\n"))
+}
+/// What both compilers must refuse about them.
+#[test]
+fn mistakes_with_integers() {
+    for (line, rust, own) in [
+        ("print(\"{a << n}\")", "how far to shift is a u8", "how far to shift is a u8"),
+        ("print(\"{a >> i8(1)}\")", "how far to shift is a u8", "how far to shift is a u8"),
+        ("print(\"{a >> u32(n)}\")", "how far to shift is a u8", "how far to shift is a u8"),
+        ("a <<= n", "how far to shift is a u8", "how far to shift is a u8"),
+        ("print(\"{a << 32}\")", "leaves nothing", "leaves nothing"),
+        ("print(\"{a >> 256}\")", "leaves nothing", "leaves nothing"),
+        ("print(\"{a << -1}\")", "leaves nothing", "leaves nothing"),
+        ("print(\"{1 << 32}\")", "leaves nothing", "leaves nothing"),
+        ("print(\"{u32(a) << 32}\")", "leaves nothing", "leaves nothing"),
+        ("print(\"{a / 0}\")", "division by zero", "division by zero"),
+        ("print(\"{a % 0}\")", "division by zero", "division by zero"),
+        ("print(\"{7 / 0}\")", "division by zero", "division by zero"),
+        ("print(\"{u32(a) / 0}\")", "division by zero", "division by zero"),
+        ("a /= 0", "division by zero", "division by zero"),
+        ("let b: u8 = 256", "does not fit", "does not fit"),
+        ("let b: i8 = -129", "does not fit", "does not fit"),
+        ("let b: u16 = 5 - 7", "does not fit", "does not fit"),
+        ("var b = 40000; b = -1", "does not fit", "does not fit"),
+        ("var b = 3000000000; b = -1", "does not fit", "does not fit"),
+    ] {
+        let src = format!("fn main(args: []*u8) {{\n    let n: u16 = args.len\n    var a: u16 = n\n    {line}\n    print(\"{{a}}\")\n}}\n");
+        for o in [Options::default(), small()] {
+            let e = ku::compile_for(&src, &o, project::target("fuzix").unwrap()).err().unwrap_or_else(|| panic!("{line}: taken"));
+            assert!(e.msg.contains(rust) && e.line == 4, "{line}: {e:?}")
+        }
+        let e = with(&compiler().0, &[("m", &src)], 0).err().unwrap_or_else(|| panic!("{line}: taken by ku"));
+        assert!(e.contains(own) && e.starts_with("m.ku:4:"), "{line}: {e}")
+    }
+}

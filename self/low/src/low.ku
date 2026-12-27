@@ -169,8 +169,6 @@ fn ex(e: *fr.Node) {
             }
             op(o, k)
             ex(e.a)
-            // How far to shift is a byte.
-            if e.op >= fr.SHL && width(e.b) == 2 && e.b.op != fr.CONST { op(tree.LO, 1) }
             if e.op >= fr.SHL && e.b.op == fr.CONST { int(1, min(e.b.val, 16)) } else { ex(e.b) }
         }
     }
@@ -580,7 +578,7 @@ fn shift(e: *fr.Node, left: bool, signed: bool) -> Both {
         if calls(x.len) { x.len = aside(x.len) }
     }
     let c = temp(sy.U8, 0)
-    set(c, as_(pre(e.b), sy.U8))
+    set(c, pre(e.b))
     let r = new_pair()
     set(r.at, x.at)
     set(r.len, x.len)

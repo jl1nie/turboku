@@ -543,7 +543,7 @@ fn aside(e: *tree.Ex) -> *tree.Var {
 }
 fn free(t: *tree.Var) {
     let k = (t as u16 - (&temps[0]) as u16) / sizeof(tree.Var)
-    used &= ~(u16(1) << k)
+    used &= ~(u16(1) << u8(k))
 }
 fn free_since(m: u16) { used = m }
 
@@ -684,7 +684,7 @@ fn shl(e: *tree.Ex, n: u16) -> *tree.Ex {
 fn scaled(i: *tree.Ex, n: u16) -> *tree.Ex {
     var k: u16 = 0
     while k < 9 {
-        if n == u16(1) << k { return shl(i, k) }
+        if n == u16(1) << u8(k) { return shl(i, k) }
         k += 1
     }
     return tree.node(tree.MUL, i.w, 0, i, simp.int(i.w, n))
@@ -1025,7 +1025,7 @@ fn bin1(e: *tree.Ex) {
             if n > 5 && op != tree.SHRS {
                 // Rotated round, and the rest cut off.
                 for k in 0..9 - n { if op == tree.SHL { e0(ins.RORB) } else { e0(ins.ROLB) } }
-                if op == tree.SHL { imm(ins.ANDB, (0xff << n) & 255) } else { imm(ins.ANDB, 0xff >> n) }
+                if op == tree.SHL { imm(ins.ANDB, (0xff << u8(n)) & 255) } else { imm(ins.ANDB, 0xff >> u8(n)) }
                 return
             }
             for k in 0..n { e0(i) }

@@ -50,11 +50,18 @@ pub const HELPERS: &[(&str, &str)] = &[
         clra
         cmpb 3,s
         blo 4f          ; high quotient is 0
+        leax ,x
+        beq 9f
         bsr 8f
         stb ,s
         ldb 1,s
         bsr 8f
         bra 3f
+        ; by zero: all ones, and D remains
+9:      ldx ,s
+        ldd #-1
+        leas 4,s
+        rts
 4:      clr ,s
         tfr b,a
         ldb 1,s
