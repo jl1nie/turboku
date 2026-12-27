@@ -157,7 +157,7 @@ A folder in OS-9 is a sequence of 32-byte records: 29 bytes of name (the last ch
 | `selfhost` | the compiler compiles itself and tku, and compares |
 
 - On the real NitrOS-9 in the emulator of rs6809: the compiler compiles itself and tku at `-O2`, and all 11 files are the same, byte for byte, as those made on FUZIX. In tku: typing, saving, the list of files, F9 and Ctrl+F9. `tests/os9.rs` goes through the calls of the standard library when `KU_OS9` and `KU_RS6809` are set.
-- On the board (Tang Nano 20K): tku, the compiler (`ku-lex`, compiled there, is the same byte for byte), and the race: C 36.6 s, ku 18.4 s. On FUZIX it was 34.0 s and 16.2 s, but there it is the time of the processor in the program; here it is all of the time that goes by, with the loading.
+- On the board (Tang Nano 20K): tku; `selfhost`, where the compiler compiled itself and tku and all 11 files came out the same, byte for byte (2026-12-28); and the race: C 36.6 s, ku 18.4 s. On FUZIX it was 34.0 s and 16.2 s, but there it is the time of the processor in the program; here it is all of the time that goes by, with the loading.
 
 Two things in the system were needed, which `scripts/build-level2-disk.py` of rs6809 puts right:
 

@@ -10,7 +10,7 @@ The chapter numbers are numbers of topics, shared with the other documents that 
 
 - Machine code for the 6809 directly from a statically typed language with type inference. No virtual machine at run time, no garbage collector, no resident library.
 - A program is as large as what it uses. The routines for multiplication and division, too, are included only if used.
-- To be rewritten in itself and to compile on FUZIX and OS-9 Level 2 (chapter 11). **Done**: it compiles itself on FUZIX, and the same executables run on NitrOS-9 Level 2 (`OS9.md`).
+- To be rewritten in itself and to compile on FUZIX and OS-9 Level 2 (chapter 11). **Done**: it compiles itself on FUZIX, and with the same executables on NitrOS-9 Level 2 (`OS9.md`), both on the board.
 
 ## 3. Types on other machines (open)
 
