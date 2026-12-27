@@ -1,61 +1,63 @@
-# Cコンパイラとの比較（2026-12-26）
+# Comparison with C compilers (2026-12-26)
 
-同じ計算をするプログラム23本を `ku`（仮の名前）で書き、rs6809で測った。Cの側は、公開されている測定値と生成アセンブリを使った。この23本では、Cコンパイラは動かしていない。FUZIXの上でGCCと走らせた6組は「実機での競走」にある。
+[日本語](docs/ja/RESULTS.md)
 
-## まとめ
+23 programs that do the same calculations were written in `ku` (a working name) and measured in rs6809. For C, published measurements and published generated assembly were used; no C compiler was run for these 23. The six pairs that were run against GCC on FUZIX are under "The race on the board".
 
-サイクル数はCコンパイラの値 ÷ kuの値の幾何平均。1より大きいほどkuが速い、または小さい。
+## Summary
 
-| 相手 | サイクル（ゲーム系11本） | 命令数（12本） | 大きさ（12本、ルーチン込み） |
+Cycles are the geometric mean of the C compiler's value ÷ ku's value. The further above 1, the faster, or smaller, ku is.
+
+| Against | Cycles (11 game kernels) | Instructions (12 programs) | Size (12 programs, with routines) |
 |---|---|---|---|
-| CMOC | 2.39（0.1.67） | 2.43（0.1.101 -O2） | 1.67 |
-| vbcc | 1.83（0.9g） | 2.04（0.9i -O2） | 1.36 |
-| gcc6809 | 1.13（4.3.6、fixmulを除く10本） | 1.80（16.2 -O2） | 2.91 |
-| LLVM-MC6809 1.1.0 | 値なし | 1.12（-O2） | 1.84 |
-| C3 | 値なし | 2.95 | 2.30 |
+| CMOC | 2.39 (0.1.67) | 2.43 (0.1.101 -O2) | 1.67 |
+| vbcc | 1.83 (0.9g) | 2.04 (0.9i -O2) | 1.36 |
+| gcc6809 | 1.13 (4.3.6, 10 programs without fixmul) | 1.80 (16.2 -O2) | 2.91 |
+| LLVM-MC6809 1.1.0 | no figures | 1.12 (-O2) | 1.84 |
+| C3 | no figures | 2.95 | 2.30 |
 
-- 速さはgcc6809よりわずかに上、CMOCの約2.4倍。大きさはどれよりも小さい。
-- ただしゲーム系のうち5本（objmove、collide、memops、checksum、bcdscore）はgccのほうが速い。
-- 埋め込みを切った値（`--no-inline`）は、サイクルがCMOC 2.29、vbcc 1.75、gcc 1.07。差が出たのは `clamp`、`calls16`、`memops` の3本だけ。`calls16` は呼び出しの重さを見るための題材で、kuは呼ばれる関数を1つ埋め込んでいるので、呼び出しどうしの比較としては `--no-inline` の77バイト、82,576サイクルを見るほうがよい。
-- LLVMとの差は命令数で1割あまりで、題材の選び方で入れ替わる程度の差。
+- In speed it is slightly ahead of gcc6809 and about 2.4 times CMOC. In size it is smaller than any of them.
+- However, gcc is faster in 5 of the game kernels (objmove, collide, memops, checksum, bcdscore).
+- Without inlining (`--no-inline`), the cycles are CMOC 2.29, vbcc 1.75, gcc 1.07. Only `clamp`, `calls16` and `memops` differ. `calls16` is meant to show what calls cost, and ku inlines one of the functions called, so for comparing calls with calls it is better to look at the `--no-inline` figures of 77 bytes and 82,576 cycles.
+- The difference from LLVM is a little over 10% in instructions, small enough to be reversed by the choice of programs.
 
-- `list16` は、ポインタから `null` をなくしたときに36,168から46,852サイクルになった。32個の `Option<*T>` を最初に `None` で埋める分と、たどるたびに確かめる分で、Cの版はどちらもしていない。ほかの22本は変わらないか、わずかに速い。
+- `list16` went from 36,168 to 46,852 cycles when `null` was removed from pointers. This is the cost of first filling 32 `Option<*T>` with `None` and of testing at every step along the list; the C version does neither. The other 22 did not change or became slightly faster.
 
-## 実機での競走（2026-12-27）
+## The race on the board (2026-12-27)
 
-上の表とは別に、FUZIXの上で同じ計算の6組を走らせて測った。Cは **GCC 4.6.4の `-O2`** でPCの上で訳し、kuは6809で動くkuコンパイラが `-O2` で訳した。単位は秒。
+Apart from the table above, six pairs doing the same calculation were run on FUZIX and timed. The C was compiled on a PC with **GCC 4.6.4 `-O2`**, the ku with `-O2` by the ku compiler running on the 6809. Times are in seconds.
 
-| | 実機: GCC `-O2` | 実機: ku `-O2` | 何倍速いか | 1MHz: GCC `-O2` | 1MHz: ku `-O2` | 何倍速いか |
+| | Board: GCC `-O2` | Board: ku `-O2` | Times as fast | 1MHz: GCC `-O2` | 1MHz: ku `-O2` | Times as fast |
 |---|---|---|---|---|---|---|
-| `sieve` 素数のふるい、10回（BYTE誌のベンチマーク） | 2.3 | **1.4** | 1.7 | 16.2 | **8.9** | 1.8 |
-| `queens` 8クイーンの全部の解、5回 | 1.0 | **1.0** | 1.0 | 6.3 | **5.4** | 1.2 |
-| `life` 32×32のライフゲーム、40世代 | 2.9 | **2.3** | 1.3 | 18.5 | **15.2** | 1.2 |
-| `sort` 2,000個のシェルソート、5回 | 5.7 | **3.6** | 1.6 | 35.2 | **22.3** | 1.6 |
-| `crc` 16KBのCRC-32（32ビットの計算） | 3.0 | **2.1** | 1.5 | 19.1 | **13.8** | 1.4 |
-| `mandel` マンデルブロ集合（固定小数点） | 19.0 | **6.1** | 3.1 | 131.2 | **39.9** | 3.3 |
-| 合計 | 34.0 | **16.4** | 2.1 | 226.5 | **105.5** | 2.1 |
+| `sieve` of primes, 10 times (the BYTE benchmark) | 2.3 | **1.4** | 1.7 | 16.2 | **8.9** | 1.8 |
+| `queens`, all solutions for 8 queens, 5 times | 1.0 | **1.0** | 1.0 | 6.3 | **5.4** | 1.2 |
+| `life`, 32×32, 40 generations | 2.9 | **2.3** | 1.3 | 18.5 | **15.2** | 1.2 |
+| `sort`, Shell sort of 2,000, 5 times | 5.7 | **3.6** | 1.6 | 35.2 | **22.3** | 1.6 |
+| `crc`, CRC-32 of 16KB (32-bit arithmetic) | 3.0 | **2.1** | 1.5 | 19.1 | **13.8** | 1.4 |
+| `mandel`, the Mandelbrot set (fixed point) | 19.0 | **6.1** | 3.1 | 131.2 | **39.9** | 3.3 |
+| Total | 34.0 | **16.4** | 2.1 | 226.5 | **105.5** | 2.1 |
 
-- 実機は、v0.1.3のイメージをmicroSDから起動したTang Nano 20K。1MHzの列は、同じイメージをエミュレータで動かした値。
-- 6つの合計で、kuはGCCの約半分の時間。実機とエミュレータで、比はほぼ同じになった。
-- `queens` は差がない。GCCを `-O3` にすると、`queens` だけはGCCのほうが速い。
-- 走らせ方は [DEMO.md](DEMO.md) にある。
+- The board is a Tang Nano 20K started from the v0.1.3 image on a microSD card. The 1MHz columns are the same image run in the emulator.
+- Over all six, ku takes about half the time of GCC. The ratio is nearly the same on the board and in the emulator.
+- `queens` is a tie. With GCC at `-O3`, `queens` is the one program where GCC is faster. On ku's side six range checks remain that could not be removed (chapter 27 of `IMPLEMENTATION.md`); without them (`-R`), 5.22 million cycles become 4.57 million. The C version does not check ranges.
+- How to run it is in [DEMO.md](DEMO.md).
 
-## 探索なしの場合（基板の上で動かすときに近い）
+## Without the search (closer to running on the board)
 
-既定では、変数の置き方を何通りも試して一番速いものを選ぶ。1通りだけにすると次のようになる（`null` をなくす前に測った値）。
+By default many placements of the variables are tried and the fastest is chosen. With only one, it is as follows (measured before `null` was removed).
 
-| 相手 | サイクル（11本） | 命令数（12本） | 大きさ（12本） |
+| Against | Cycles (11 programs) | Instructions (12 programs) | Size (12 programs) |
 |---|---|---|---|
 | CMOC | 1.88 | 1.96 | 1.35 |
 | vbcc | 1.44 | 1.64 | 1.10 |
-| gcc6809 | 0.87（10本） | 1.45 | 2.35 |
-| LLVM -O2 | 値なし | 0.90 | 1.49 |
+| gcc6809 | 0.87 (10 programs) | 1.45 | 2.35 |
+| LLVM -O2 | no figures | 0.90 | 1.49 |
 
-gccとLLVMより遅くなるが、CMOCとvbccよりは速い。
+It becomes slower than gcc and LLVM, but is faster than CMOC and vbcc.
 
-## 生の数字
+## The raw figures
 
-単位はサイクル、命令数、バイト。`ku` の列は `cargo run --release --bin bench` で出し直せる。
+In cycles, instructions and bytes. The `ku` columns can be produced again with `cargo run --release --bin bench`.
 
 ```
 == game kernels: cycles, bytes (kernel only)
@@ -137,35 +139,35 @@ list16              46852            -            -        45084        40044   
 geo. mean / ku       1.00            -     2.20 (2)     1.40 (5)     1.73 (5)     2.07 (3)     2.08 (3)     2.19 (3)     2.00 (2)
 ```
 
-## 値の渡し方と返し方
+## Passing and returning values
 
-構造体の値渡しと参照渡し、`Option` の返し方の測定は、仕様の9章にある。
+The measurements of passing structs by value and by reference, and of returning `Option`, are in chapter 9 of `IMPLEMENTATION.md`.
 
-## 読むときの注意
+## What to keep in mind when reading this
 
-- **プログラムは私が移植した。** 計算の手順は同じにしたが、言語が違うので一字一句同じではない。コンパイラを作るときに、これらを見ながら最適化を足した。知らないプログラムでは差が縮むと見るのが安全。
-- CMOCは `& 0xffff` のような何もしない計算をそのまま実行する。元のCのソースにこれが入っているので、CMOCには少し不利。
-- kr16の命令数は公開された値。公開されたアセンブリを自分のアセンブラで組み、rs6809で動かして、答えが同じで命令数の差が16以内なのを確かめた。コンパイラ付属のライブラリが要るものは動かしていない（表の `-`）。
-- gccのcrc16は512バイトの表を引く形に変えていて、kuより速い代わりに617バイトある（kuは50）。
-- LLVMのmul16は、ループを消して答えの式に置き換えている。
-- 「実機での競走」のほかのサイクル数は、rs6809の値。基板のcpu09pはサイクル単位で同じではないので、実機では比が変わりうる。
+- **The author of the compiler ported the programs.** The steps of the calculation are the same, but the languages differ, so they do not match word for word. Optimizations were added while looking at these programs. For unknown programs it is safer to expect a smaller difference.
+- CMOC carries out calculations that do nothing, such as `& 0xffff`. The original C source has these, which puts CMOC at a slight disadvantage.
+- The instruction counts of kr16 are the published ones. The published assembly was assembled with our own assembler and run in rs6809, and it was checked that the answers are the same and the counts differ by 16 at most. Those that need the compiler's own library were not run (`-` in the table).
+- gcc's crc16 has been turned into a lookup in a 512-byte table; it is faster than ku but takes 617 bytes (ku takes 50).
+- LLVM's mul16 has had its loop replaced by a formula for the answer.
+- All cycles other than "The race on the board" are those of rs6809. The board's cpu09p is not the same cycle for cycle, so the ratios may differ there.
 
-## 比べられなかったもの
+## What could not be compared
 
-- **gccのfixmul**: 公開された測定に、ライブラリの掛け算が含まれていないため値がない（大きさだけは89バイトと公開されている）。kuは4,903サイクル、CMOCは15,096、vbccは44,611。
-- **C3とLLVMのサイクル数**: C3は全部、LLVMは9本が付属ライブラリを必要とし、手元で動かせない。
-- **Microware C、最新のCMOC**: 公開された同じ題材の測定がない。CMOCの新しい版は0.1.67より少し速い。
-- **コンパイルにかかる時間とメモリ**: Rust版の数字は基板の参考にならない。
+- **fixmul with gcc**: the published measurement does not include the library's multiplication, so there is no value (only the size, 89 bytes, is published). ku takes 4,903 cycles, CMOC 15,096, vbcc 44,611.
+- **Cycles of C3 and LLVM**: all of C3 and 9 programs of LLVM need their own libraries and cannot be run here.
+- **Microware C, the latest CMOC**: there are no published measurements of the same programs. Newer versions of CMOC are slightly faster than 0.1.67.
+- **Time and memory needed to compile**: the figures of the Rust version say nothing about the board.
 
-## 正しさの確認
+## Checking that it is right
 
-- 12本は、別に書いた手本の計算と結果を比べた（最適化の設定3通り）。
-- 乱数で作ったプログラム1,300本を、単純なインタプリタの結果と比べて全部一致した（設定3通り、入力3通りずつ）。埋め込みを入れたあと、ほかの乱数テストと合わせて約2,000本を、埋め込みの有無を含む5通りの設定でもう一度比べた。
-- **このインタプリタは中間表現から始まるので、その手前の間違いは見つけられなかった。** 実際、構造体の値渡しを `if` や `while` の条件や入れ子の呼び出しで使うと、コピーの場所や順番を間違えていた。直したうえで、結果をRustで直接計算して比べる乱数テスト（`tests/order.rs`）を足し、900本で一致した。比較用のプログラムは構造体の値渡しを使わないので、上の数字は変わらない。
-- 同じやり方の乱数テストを、クロージャ（1,350本）と32ビット整数（2,000本）でも行い、全部一致した。所有する値の検査は、正しいプログラムと間違ったプログラムを合わせて約90通りで確かめた。
+- The 12 programs were compared with the results of reference calculations written separately (3 settings of optimization).
+- 1,300 random programs were compared with the results of a simple interpreter, and all agreed (3 settings, 3 inputs each). After inlining was added, about 2,000, including the other random tests, were compared again with 5 settings, with and without inlining.
+- **That interpreter starts from the intermediate representation, so it could not find mistakes made before it.** In fact, when structs passed by value were used in the condition of an `if` or `while` or in nested calls, the place or the order of the copies was wrong. This was fixed, and a random test that compares with results calculated directly in Rust (`tests/order.rs`) was added; 900 programs agreed. The comparison programs do not pass structs by value, so the figures above do not change.
+- Random tests of the same kind were done for closures (1,350 programs) and 32-bit integers (2,000), and all agreed. The checks on owned values were tested with about 90 programs, right and wrong.
 
-## 出どころ
+## Sources
 
-- ゲーム系11本: rogerboesch/vectreC の bench
-- 12本とアセンブリ: DrPitre/6809-c-benchmarks の llvm-1.1.0（2026-12-03の測定）
+- The 11 game kernels: bench of rogerboesch/vectreC
+- The 12 programs and their assembly: llvm-1.1.0 of DrPitre/6809-c-benchmarks (measured 2026-12-03)
 - rs6809: 74b1c25

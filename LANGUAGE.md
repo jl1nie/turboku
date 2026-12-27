@@ -1,12 +1,14 @@
-# ku 言語の規則
+# The rules of the ku language
 
-ここにあるのは、`ku` のプログラムの意味。どの機械、どのコンパイラでも同じで、合わなければコンパイラの間違い。大きさ、置き方、渡し方のような機械ごとの約束は `ABI-6809.md`、どう作ってあるかと速さは `IMPLEMENTATION.md`、なぜそう決めたかと、まだ決めていないことは `DESIGN.md` にある。
+[日本語](docs/ja/LANGUAGE.md)
 
-この文書の章の番号は話題の番号で、`SPEC.md` から分けたほかの文書と共通。同じ話題なら同じ番号になる。飛んでいる番号の話題は、ほかの文書にある（`SPEC.md` の索引）。
+This is what a `ku` program means. It is the same on every machine and in every compiler; a compiler that differs is wrong. What depends on the machine, such as sizes, layout and how values are passed, is in `ABI-6809.md`. How the compilers are made, and how fast they are, is in `IMPLEMENTATION.md`. Why things were decided this way, and what is still open, is in `DESIGN.md`.
 
-`ku` は仮の名前。版はまだ0で、規則は変わることがある。
+The chapter numbers are numbers of topics, shared with the other documents that were split from `SPEC.md`: the same topic has the same number everywhere. A topic whose number is missing here is in another document (see the index in `SPEC.md`).
 
-## 2. 例
+`ku` is a working name. The version is still 0 and rules may change.
+
+## 2. An example
 
 ```
 fn gcd(a: u16, b: u16) -> u16 {
@@ -36,111 +38,111 @@ fn area(s: *Shape) -> u16 {
 }
 ```
 
-## 3. 型
+## 3. Types
 
-| 型 | 説明 |
+| Type | What it is |
 |---|---|
-| `u8` `i8` | 8ビットの整数。計算はあふれたら回り込む |
-| `u16` `i16` | 16ビット。同上 |
-| `u32` `i32` | 32ビット。同上（15章） |
-| `bool` | `true` / `false`。整数とは別の型 |
-| `*T` | ポインタ。必ず何かを指す。`null` はない |
-| `Option<*T>` | ないかもしれないポインタ（6章） |
-| `[N]T` | 配列。長さは定数 |
-| `[]T` `[]mut T` | スライス。番地と長さ（18章、26章） |
-| `[..N]T` | N個まで入るリスト（18章） |
-| `struct` | 名前のついた値の組 |
-| `(A, B)` | タプル。2つから4つの値（21章） |
-| `fn(u8) -> bool` | 関数の値（14章） |
-| `enum` | いくつかの形のどれか1つ（6章） |
+| `u8` `i8` | 8-bit integers. Arithmetic wraps around on overflow |
+| `u16` `i16` | 16 bits, likewise |
+| `u32` `i32` | 32 bits, likewise (chapter 15) |
+| `bool` | `true` / `false`. Not an integer type |
+| `*T` | A pointer. It always points at something; there is no `null` |
+| `Option<*T>` | A pointer that may be missing (chapter 6) |
+| `[N]T` | An array. The length is a constant |
+| `[]T` `[]mut T` | A slice: an address and a length (chapters 18 and 26) |
+| `[..N]T` | A list that holds up to N (chapter 18) |
+| `struct` | A group of named values |
+| `(A, B)` | A tuple of two to four values (chapter 21) |
+| `fn(u8) -> bool` | A function as a value (chapter 14) |
+| `enum` | One of several shapes (chapter 6) |
 
-整数の幅は、どの機械でもこのとおり。ポインタの幅と、ほかの型の大きさと並べ方は対象ごとに決まる（6809は `ABI-6809.md` の3章）。`sizeof(T)` は、訳している対象での大きさ。
+Integers have these widths on every machine. The width of a pointer, and the size and layout of the other types, are decided per target (for the 6809, chapter 3 of `ABI-6809.md`). `sizeof(T)` is the size on the target being compiled for.
 
-- 整数どうしの変換は自動ではしない。`u16(x)` と書く（`x as u16` と同じ）。広げるときは、元の型が符号つきなら符号も広げる。
-- `*T` の変数、それを含む構造体や配列は、値を入れずに宣言できない。`Option<*T>` のグローバル変数と配列なら `None` から始まる。`0 as *T` はエラー。
-- ポインタと `u16` は `as` で行き来できる（番地の幅が16ビットの対象で）。`Option<*T>` から `*T` へは `as` では変えられず、`if let` か `match` で中を見る。
-- `0xFFD0 as *u8` のように数から作った番地はデバイスとみなし、読み書きを省いたり、まとめたり、並べ替えたりしない。それを入れた `let` の変数（関数の中でも外でも）を通しても同じ。引数や `var`、構造体の中のポインタは、どこを指すか訳すときに分からないので、保証は次の2つになる。
-  - 使わない値でも、書いた読み取りはする。書くだけのときに、余計に読むことはない。
-  - 間に何も書かずに同じ場所を2度読むと、1度にまとめることがある。書いたばかりの値を読むときも同じ。回るたびに読む `while p.* & 1 == 0 {}` は、まとめない。
-- すべての型は値として代入、引数、戻り値に使える。渡し方は `ABI-6809.md` の9章。
+- Integers are never converted to one another automatically. Write `u16(x)` (the same as `x as u16`). When widening, the sign is extended if the original type is signed.
+- A variable of type `*T`, or a struct or array that contains one, cannot be declared without a value. Global variables and arrays of `Option<*T>` start as `None`. `0 as *T` is an error.
+- `as` converts between pointers and `u16` (on targets whose addresses are 16 bits wide). It does not turn `Option<*T>` into `*T`: look inside with `if let` or `match`.
+- An address made from a number, such as `0xFFD0 as *u8`, is taken to be a device: its reads and writes are not left out, merged or reordered. The same holds through a `let` variable that holds it, inside a function or outside. For a pointer in a parameter, a `var` or a struct, the compiler cannot know where it points, so the promise is these two:
+  - A read that is written is done, even if the value is not used. When you only write, nothing is read in addition.
+  - Two reads of the same place with no write between them may become one. So may a read of a value just written. A read on every turn, as in `while p.* & 1 == 0 {}`, is not merged.
+- A value of any type can be assigned, passed and returned. How it is passed is in chapter 9 of `ABI-6809.md`.
 
-## 4. 型推論
+## 4. Type inference
 
-推論は**関数の中だけ**で働く。引数と戻り値の型は書く。
+Inference works **only within a function**. The types of parameters and results are written.
 
-- 整数リテラルと、型を書かない `var` / `let` は「未定の型」から始まり、型の決まった値と一緒に使われたところで決まる。後ろの行で決まってもよい。
-- 定数どうしの計算（`300 * 200`）は、結果を1つのリテラルとして扱う。
-- シフトの回数は、左の値の型に関係なく `u8`（25章）。
-- 最後まで決まらない整数は `i16`。32767を超える値があれば `u16`、65535を超える値があれば `u32`、-32768より小さい値があれば `i32`。40000と-1のように、`u16` か `u32` になる値と負の値が混ざると、負の値が入らないのでエラーになる。そのときは `i32` と書く（-32768より小さい値もあれば、書かなくても `i32`）。
-- `enum` の型引数も同じように決まる（`let r = Some(x)`）。
-
-```
-var count = 0          // return count から u16 に決まる
-let half = n / 2       // n と同じ型
-```
-
-## 5. 文
-
-- グローバル変数の最初の値には、定数、文字列、関数の名前のほか、それらを並べた配列、構造体、タプルも書ける（`let keys: [2]Key = [Key("F2", save), Key("F3", open)]`）。`[ , ]` で値を並べられるのはここだけで、関数の中では1つずつ入れる
-- `let x = 式`（変えられない）、`let mut x = 式`（変えられる）、`let mut x: 型`（初期値なし。使う前に値を入れる。この章の終わりを参照）
-- `var x` は `let mut x` の短い書き方で、意味は同じ。例題とライブラリは `var` で書いている。グローバル変数でも、`var File(id, _) = f` のような分解でも使える
-- 引数、`match` で名前をつけた値は、その関数だけの写しなので、印なしで変えられる。`for` の変数は変えられない
-- `x = 式`、`+= -= *= /= %= &= |= ^= <<= >>=`。`p += 1` は要素1つ分進む
-- `if 条件 { } else if 条件 { } else { }`、`while 条件 { }`、`loop { }`、`break`、`continue`、`return 式`
-- `for i in a..b { }` は b の手前まで。`for v in 配列 { }` は要素の値、`for p in &配列 { }` は要素へのポインタ。スライス、リスト、`next` を持つ構造体も回せる（18章）
-- `match 式 { パターン => 文, ... }`
-- `if let`、`while let`、`let ... else`（6章）、失敗を返す `?`（23章）
-- 文字と文字列の中の `\` は、`\n` `\r` `\t` `\0` `\\` `\'` `\"` と、2桁の16進の `\x1b`
-- 条件は `bool` だけ。`if x != 0` と書く
-- `fn stop(n: u8) -> ! { ... }` は、呼んだら戻らない関数。終わりまで届くように書くとエラー
-- 文は行末で終わる。`;` は1行に2つ以上並べるときだけ使う
-- 定数と同じ名前の引数や変数は、同じファイルの中では使えない
-
-値を入れずに宣言した変数は、**使う前に、どの道を通っても値が入っていなければならない**。分岐の片方だけで入れたものを読むと `'x' may have no value yet` というエラーになる。`Option<*T>` も同じで、`None` を入れるなら `= None` と書く。例外は次の3つ。
-
-- グローバル変数は、0で埋めた値（`Option` なら `None`）から始まる。
-- 配列と、配列を含む構造体は、要素を1つずつ入れて使うものなので調べない。中身は不定。ポインタになる要素だけは `None` にしておく。所有する値の配列は調べる。
-- リストは空から始まる。
-
-ローカル変数の番地（`&x`、`&x.n`、ローカルの配列のスライス）は、**その関数が終わると使えない**。`return` で返すことと、グローバル変数にしまうことはエラーになる。番地をいったん別の変数や構造体に入れても、ほかの関数を通しても追いかける（26章）。
-
-## 6. enum と match
+- Integer literals, and `var` / `let` without a type, start out as "not yet decided" and are decided where they are used together with a value of a known type. A later line may decide.
+- Arithmetic between constants (`300 * 200`) is treated as one literal with that result.
+- A shift count is `u8`, whatever the type of the left side (chapter 25).
+- An integer that is never decided is `i16`. If any of its values is above 32767 it is `u16`; above 65535, `u32`; below -32768, `i32`. If a value that calls for `u16` or `u32` is mixed with a negative one, such as 40000 and -1, it is an error because the negative value does not fit. Write `i32` then (if there is also a value below -32768, it is `i32` without being written).
+- Type arguments of an `enum` are decided in the same way (`let r = Some(x)`).
 
 ```
-enum Option<T> { None, Some(T) }          // 標準で入っている
-enum Result<T, E> { Ok(T), Err(E) }       // 標準で入っている
+var count = 0          // u16, decided by return count
+let half = n / 2       // the same type as n
+```
+
+## 5. Statements
+
+- The first value of a global variable can be a constant, a string, the name of a function, or an array, struct or tuple of those (`let keys: [2]Key = [Key("F2", save), Key("F3", open)]`). This is the only place where values can be listed with `[ , ]`; inside a function, put them in one by one
+- `let x = expr` (cannot change), `let mut x = expr` (can change), `let mut x: type` (no first value; give it one before use, see the end of this chapter)
+- `var x` is short for `let mut x` and means the same. The examples and the library use `var`. It also works for global variables, and for taking apart, as in `var File(id, _) = f`
+- Parameters and values named by `match` are copies that belong to the function, so they can be changed without a mark. The variable of a `for` cannot be changed
+- `x = expr`, `+= -= *= /= %= &= |= ^= <<= >>=`. `p += 1` moves on by one element
+- `if cond { } else if cond { } else { }`, `while cond { }`, `loop { }`, `break`, `continue`, `return expr`
+- `for i in a..b { }` stops before b. `for v in array { }` gives the values of the elements, `for p in &array { }` pointers to them. Slices, lists, and structs that have a `next` can be looped over too (chapter 18)
+- `match expr { pattern => statement, ... }`
+- `if let`, `while let`, `let ... else` (chapter 6), and `?`, which returns a failure (chapter 23)
+- `\` in characters and strings: `\n` `\r` `\t` `\0` `\\` `\'` `\"`, and `\x1b` with two hexadecimal digits
+- A condition is a `bool` and nothing else. Write `if x != 0`
+- `fn stop(n: u8) -> ! { ... }` is a function that never returns. It is an error if its end can be reached
+- A statement ends at the end of the line. `;` is only for putting two or more on one line
+- Within a file, a parameter or variable cannot have the name of a constant
+
+A variable declared without a value **must have been given one before it is used, on every path**. Reading something that only one side of a branch has set is the error `'x' may have no value yet`. `Option<*T>` is no different: to start with `None`, write `= None`. There are three exceptions.
+
+- Global variables start filled with zeros (`None` for an `Option`).
+- Arrays, and structs that contain arrays, are filled element by element, so they are not checked. Their content is undefined, except that elements that are optional pointers are set to `None`. Arrays of owned values are checked.
+- Lists start empty.
+
+The address of a local variable (`&x`, `&x.n`, a slice of a local array) **cannot be used once the function has ended**. Returning it, or storing it in a global variable, is an error. The compiler follows the address through other variables, structs and functions (chapter 26).
+
+## 6. enum and match
+
+```
+enum Option<T> { None, Some(T) }          // built in
+enum Result<T, E> { Ok(T), Err(E) }       // built in
 struct Pair<A, B> { a: A, b: B }
 ```
 
-- 作り方は `Shape.Rect(6, 7)`。その名前の変種が1つのenumにしかなければ `Rect(6, 7)` と省ける。構造体は `Point(3, 4)`。
-- `match` は**書き漏れをコンパイル時に検査**する。enumは全部の変種か `_` が要る。整数は `_` が要る（`u8` で256個すべて書いた場合などを除く）。
-- パターンは `Circle(r)`、`Circle(_)`、`Dot | Circle`、整数なら `0`、`1 | 2`、定数名。
-- **ジェネリクスは型だけ。** 型ごとに大きさとタグの位置を決めるだけなので、機械語は増えない。関数のジェネリクスは後回し、トレイトは入れない。
-- 整数や定数で分けるmatchも使える。
+- A value is made with `Shape.Rect(6, 7)`. If only one enum has a variant of that name, `Rect(6, 7)` is enough. For a struct, `Point(3, 4)`.
+- `match` is **checked for missing cases at compile time**. For an enum, every variant or `_` is needed. For an integer, `_` is needed (unless, for example, all 256 values of a `u8` are written).
+- Patterns are `Circle(r)`, `Circle(_)`, `Dot | Circle`, and for integers `0`, `1 | 2`, or the name of a constant.
+- **Only types are generic.** All that happens per type is deciding the size and where the tag is, so no machine code is added. Generic functions are left for later; there will be no traits.
+- `match` can also branch on integers and constants.
 
-### ないかもしれない値
+### Values that may be missing
 
 ```
 if let Some(p) = find(3) && p.v > 1 { ... } else { ... }
 while let Some(p) = rest { ...
     rest = p.next }
-let Some(p) = find(3) else { return None }     // 合わなければ、ここを出る
+let Some(p) = find(3) else { return None }     // no match: leave here
 ```
 
-- 条件の中の `let` は、`&&` でいくつでも普通の条件とつなげる。名前は、その後ろの条件と `{ }` の中で使える。
-- `let ... else` の `else` は、`return`、`break`、`continue`、戻らない呼び出しのどれかで終わる。
-- 所有する値（13章）は、`&&` でつないだ `let` では取り出せない。それだけの `if` にする。
-- `== None` で比べられる。ポインタの `Option` は、ポインタそのものと同じ大きさになる（表現は `ABI-6809.md` の6章）。
+- A `let` in a condition can be joined to ordinary conditions with `&&`, as many as you like. The name can be used in the conditions after it and inside the `{ }`.
+- The `else` of a `let ... else` ends in `return`, `break`, `continue`, or a call that does not return.
+- An owned value (chapter 13) cannot be taken out by a `let` that is joined with `&&`. Give it an `if` of its own.
+- `== None` works. An `Option` of a pointer is the same size as the pointer itself (its representation is in chapter 6 of `ABI-6809.md`).
 
-## 7. 式
+## 7. Expressions
 
-優先順位（強い順）: `f(x) a[i] s.f p.* e? as` → `- ~ ! &` → `* / %` → `+ -` → `<< >>` → `&` → `^` → `|` → `== != < <= > >=` → `&&` → `||`
+Precedence, strongest first: `f(x) a[i] s.f p.* e? as` → `- ~ ! &` → `* / %` → `+ -` → `<< >>` → `&` → `^` → `|` → `== != < <= > >=` → `&&` → `||`
 
-比較は `&` や `|` より弱い（Cと違い `x & 2 == 0` がそのまま書ける）。比較は連ねられない。
+Comparison is weaker than `&` and `|`, so unlike in C, `x & 2 == 0` means what it says. Comparisons cannot be chained.
 
-### 評価の順番
+### Order of evaluation
 
-**式は左から順に見る。** 値を読むのも、関数を呼ぶのも、書いた順。後ろの呼び出しが変数を変えても、前で読んだ値は変わらない。
+**An expression is worked out from left to right.** Values are read and functions are called in the order they are written. If a later call changes a variable, a value read earlier does not change.
 
 ```
 var x: u16 = 1
@@ -153,64 +155,64 @@ x + change()            // 1
 change() + x            // 2
 two(x, change())        // two(1, 0)
 P(x, change())          // P(1, 0)
-s[x..][change()]        // 変える前の x から
+s[x..][change()]        // from x before the change
 ```
 
-- 演算、比較、引数、構造体やenumやタプルの値、添字、切り出しの両端、`for` の範囲の両端が、どれもこの順。関数の値を通した呼び出しでは、呼ぶ相手が引数より先。
-- `&&` と `||` は左が先で、結果が決まれば右は見ない。
-- **代入は右辺が先で、置き場所はそのあと。** `a[i] = f()` の `i` は、`f` が変えたあとの値。`x += f()` も `f()` が先で、`x` はそのあとに読む。`x = x + f()` なら、式の中なので `x` が先。`a[f()] += g()` は `g`、`f` の順で呼び、置き場所は一度だけ求める。`replace(場所, 値)` も値が先。
-- `?` で抜けるときは、その左にあるものだけが済んでいる。
+- Arithmetic, comparisons, arguments, the values of structs, enums and tuples, indexes, both ends of a slice and both ends of a `for` range all follow this order. In a call through a function value, the function comes before the arguments.
+- `&&` and `||` do the left side first, and do not look at the right side if the result is already known.
+- **In an assignment the right side comes first, and the place after it.** The `i` in `a[i] = f()` is the value after `f` has changed it. `x += f()` also calls `f()` first and reads `x` after that. In `x = x + f()` the `x` is inside the expression, so `x` is first. `a[f()] += g()` calls `g`, then `f`, and works out the place once. `replace(place, value)` also does the value first.
+- When `?` leaves, only what is to its left has been done.
 
-## 9. 引数で貸す
+## 9. Lending in parameters
 
-`*T` の代わりに `&T`（読むだけ）や `&mut T`（書き換える）と書くと、しまえない参照になる（13章）。速さは同じ。
+Writing `&T` (read only) or `&mut T` (to change it) in place of `*T` makes a reference that cannot be kept (chapter 13). The speed is the same.
 
-## 13. 所有する型（アフィン型）
+## 13. Owned types (affine types)
 
-ファイルのように「1回だけ閉じる」ものを、コンパイラに任せる。閉じる関数を型に書いておくと、**持ったまま範囲を抜けた値は、その関数で自動的に片づく**。渡したあとの使用はコンパイル時にエラーになる。
+Things that must be "closed exactly once", such as files, are left to the compiler. The type names the function that closes it, and **a value that is still held when it leaves its scope is cleaned up by that function automatically**. Using a value after giving it away is an error at compile time.
 
 ```
 own struct File { id: u8, pos: u16 } drop close
 
-fn size(f: &File) -> u16 { ... }        // 読むだけ借りる。呼んだ側に残る
-fn read(f: &mut File) -> u8 { ... }     // 借りて、中身を書き換える
-fn close(f: File) { let File(id, _) = f ... }   // もらう。ここで終わる
+fn size(f: &File) -> u16 { ... }        // borrows to read; the caller keeps it
+fn read(f: &mut File) -> u8 { ... }     // borrows, and changes it
+fn close(f: File) { let File(id, _) = f ... }   // takes it; it ends here
 
 fn first(name: *u8) -> Result<u8, u8> {
     let f = open(name)?
-    let size = check(&f)?   // 失敗して戻るときも f は閉じる
-    if size == 0 { return Err(1) }          // ここでも
-    return Ok(read(&f))                     // ここでも。読んでから閉じる
+    let size = check(&f)?   // f is closed too when this fails and returns
+    if size == 0 { return Err(1) }          // and here
+    return Ok(read(&f))                     // and here, after the read
 }
 ```
 
-自分で `close(f)` と書いてもよい。渡した値は二重には閉じない。渡したあとで `f` を使えば `'f' was given away on line 42` というエラーになる。
+You can also write `close(f)` yourself. A value given away is not closed twice. Using `f` after that is the error `'f' was given away on line 42`.
 
-### 規則
+### Rules
 
-1. `own struct` の値は、代入、引数、戻り値で**渡すと元の変数は使えなくなる**。`var` なら入れ直せば、また使える。
-2. 所有する型を中に持つ型も所有する型になる（`Option<File>`、`File` を持つ構造体や配列）。書き足す印は要らない。
-3. 借りる引数は、読むだけなら `&T`、書き換えるなら `&mut T` と書く。**引数にだけ**書ける。呼ぶ側はどちらも `read(&f)` で、`f` が `let` の変数なら `&mut T` には貸せない。中では `f` がそのまま中身を指すので、`&mut` なら `f.pos += 1` が呼んだ側の値を変え、`&` ならエラーになる。もう一度貸すときも同じ（`&` で借りたものを `&mut` には貸せない）。しまう、返す、渡してしまうことはできない。所有しない型にも使える。
-4. フィールド、配列の要素、グローバル、ポインタの先からは、直接持ち出せない。**`replace(場所, 新しい値)`** で入れ替えて、前の値を受け取る。
-5. 構造体は `let File(id, _) = f` で分解する。`match` で値に名前をつけると、その値は名前のほうへ移る。`Some(_)` なら移らない。
-6. 片方の分岐だけで渡した変数は、合流したあとは使えない。ループの外の変数を中で渡せるのは、その回でループを抜けるか、入れ直すときだけ。
-7. 1つの式の中で、渡す変数をもう一度使うことはできない（`g(f, read(&f))` はエラー。2行に分ける）。
-8. `own struct` には、片づける関数を `drop 関数名` で必ず書く。同じファイルにあり、その型の値を1つだけ受け取る関数に限る。結果は捨てられる（所有する値は返せない）。型引数は持てない。
-9. **持ったまま変数の範囲を抜けた値は、その関数で片づける。** ブロックの終わり、`return`、`?`、`let ... else`、`break`、`continue` のどれで抜けても同じ。片づける順番は、作ったのと逆。1つの値の中にいくつもあるときは、フィールドや要素の並んだ順。値で受け取った引数も同じで、`fn f(x: File) {}` に渡せばそこで閉じる。
-10. 上書きした値と、誰も受け取らなかった戻り値も片づける。上書きは、新しい値を計算してから前の値を片づける。`return` の値も、計算してから片づける。
-11. 式の途中で抜けるときも同じ。`take(f, g()?)` が `?` で戻るときは、まだ渡っていない `f` を片づける。
-12. 片づける関数そのものは、受け取った値を分解して終わらせる（`let File(id, _) = f`）。そのままにすると自分をまた呼ぶことになるので、エラーになる。
-13. `os.exit` と `panic` では片づけない。グローバル変数に入れた値も、プログラムの終わりには片づけない。どちらも、ファイルはOSが閉じる。
+1. When a value of an `own struct` is assigned, passed or returned it is **given away, and the original variable can no longer be used**. A `var` can be used again after it is given a new value.
+2. A type that contains an owned type is itself owned (`Option<File>`, a struct or array that holds a `File`). It needs no extra mark.
+3. A parameter that borrows is written `&T` to read and `&mut T` to change. These can be written **only for parameters**. The caller writes `read(&f)` for both; if `f` is a `let` variable it cannot be lent to a `&mut T`. Inside, `f` stands for the thing itself: with `&mut`, `f.pos += 1` changes the caller's value; with `&` it is an error. Lending it again follows the same rule (what was borrowed with `&` cannot be lent to a `&mut`). It cannot be kept, returned or given away. This works for types that are not owned, too.
+4. A value cannot be taken straight out of a field, an array element, a global variable, or through a pointer. Swap it with **`replace(place, new value)`** and receive the old value.
+5. A struct is taken apart with `let File(id, _) = f`. When `match` names a value, the value moves to that name. With `Some(_)` it does not move.
+6. A variable given away on only one side of a branch cannot be used after the branches meet. A variable from outside a loop can be given away inside it only if that turn leaves the loop or gives the variable a new value.
+7. A variable that is given away cannot be used again in the same expression (`g(f, read(&f))` is an error; use two lines).
+8. An `own struct` must name the function that cleans it up with `drop name`. That function must be in the same file and take exactly one value of the type. Its result is thrown away (it cannot return an owned value). The type cannot have type parameters.
+9. **A value still held when its variable goes out of scope is cleaned up by that function.** It does not matter whether the scope is left by the end of the block, `return`, `?`, `let ... else`, `break` or `continue`. The order is the reverse of the order of creation. When one value contains several, they go in the order of the fields or elements. The same holds for a parameter taken by value: give a file to `fn f(x: File) {}` and it is closed there.
+10. A value that is overwritten, and a result that nobody receives, are cleaned up too. When overwriting, the new value is worked out first and then the old one is cleaned up. The value of a `return` is also worked out before the cleaning.
+11. The same holds when an expression is left halfway. If `take(f, g()?)` returns at the `?`, `f` has not been given away yet and is cleaned up.
+12. The cleaning function itself must end its value by taking it apart (`let File(id, _) = f`). Leaving it whole would call the function again, so it is an error.
+13. `os.exit` and `panic` do not clean up. Values in global variables are not cleaned up at the end of the program. In both cases the OS closes the files.
 
-### 検査をすり抜けるもの
+### What gets past the checks
 
-- グローバル変数を `&` で貸している間に、呼ばれた関数が同じ変数を `replace` すると、借りた側は入れ替わった後の値を見る。メモリは壊れないが、閉じたファイルを使うことはありうる。
-- 同じ変数を1つの呼び出しで2回貸せる（`swap(&a, &a)`）。Rustと違って禁止していない。所有する値が二重になることはない。
-- `*T` の先は検査しない。`0x1234 as *File` のように数から作ったポインタも同じ。だから、どちらも `unsafe` と書いたファイルでしか使えない（26章）。
+- If a global variable is lent with `&` and a function called meanwhile does a `replace` on it, the borrower sees the value after the swap. Memory is not damaged, but a closed file may be used.
+- The same variable can be lent twice in one call (`swap(&a, &a)`). Unlike Rust, this is not forbidden. An owned value never becomes two.
+- What is behind a `*T` is not checked, and neither is a pointer made from a number, as in `0x1234 as *File`. So both can be used only in files that say `unsafe` (chapter 26).
 
-`File(3)` のように誰でも作れてしまう穴は、複数のファイルを入れたときに閉じた。作る、分解する、中を見るの3つは、**その型を定義したファイルの中だけ**でできる（16章）。グローバル変数も同じで、`var g: File` は「0で埋めただけの値」が最初から1つあることになるのでエラーになる。`Option<File>` なら `None` から始まる。
+The hole that anybody could make a value with `File(3)` was closed when programs of several files came in. Making it, taking it apart and looking inside can be done **only in the file that defines the type** (chapter 16). It is the same for global variables: `var g: File` would be a value "just filled with zeros" that exists from the start, so it is an error. An `Option<File>` starts as `None`.
 
-## 14. 関数ポインタと、渡すだけのクロージャ
+## 14. Function pointers, and closures that can only be passed
 
 ```
 fn each(p: *u8, n: u16, f: &fn(u8)) {
@@ -218,46 +220,46 @@ fn each(p: *u8, n: u16, f: &fn(u8)) {
 }
 
 var sum = 0
-each(&text, 6, |c| { sum += u16(c) })     // 外の sum をその場で読み書きする
-each(&text, 6, &putc)                     // 名前のある関数は & をつけて貸す
+each(&text, 6, |c| { sum += u16(c) })     // reads and writes the outer sum in place
+each(&text, 6, &putc)                     // a named function is lent with &
 
-let modes: [2]fn(u8) -> u8 = [same, upper]    // 表にできる
+let modes: [2]fn(u8) -> u8 = [same, upper]    // tables work
 putc(modes[1]('a'))
 ```
 
 | | `fn(u8) -> bool` | `&fn(u8) -> bool` |
 |---|---|---|
-| 書ける場所 | どこでも。変数、表、構造体、戻り値 | 引数だけ |
-| 渡せるもの | 関数の名前、外の変数を使わない `\|x\| ...` | `&名前`、`\|x\| ...`、`&` で借りたものをもう一度貸す |
+| Where it can be written | Anywhere: variables, tables, structs, results | Parameters only |
+| What can be passed | The name of a function, or `\|x\| ...` that uses no outer variable | `&name`, `\|x\| ...`, or lending again what was borrowed with `&` |
 
-- `|x| 式` は式の値を返す。`|x| { ... }` の `return` はクロージャから戻る。引数の型は、渡す先の宣言から決まる。
-- `&fn` で受け取ったものは、呼ぶか、もう一度貸すことしかできない。だから、外の変数がなくなった後に呼ばれることはない。
-- 数から作った番地も呼べる。`(0xF800 as fn())()` でROMのルーチンに飛べる。
-- 関数のジェネリクスはないので、`each` は `u8` 用、`u16` 用と型ごとに書く。
+- `|x| expr` returns the value of the expression. A `return` in `|x| { ... }` returns from the closure. The parameter types come from the declaration of what it is passed to.
+- Something received as `&fn` can only be called or lent again. So it is never called after the outer variables are gone.
+- An address made from a number can be called too: `(0xF800 as fn())()` jumps to a ROM routine.
+- There are no generic functions, so `each` is written once for `u8`, once for `u16`, and so on.
 
-### 所有とムーブ
+### Ownership and moves
 
-- クロージャは外の変数を**借りる**だけ。読み書きと `&` で貸すことはできるが、所有する値を渡してしまうことはできない（何回呼ばれるか分からないため）。
-- 渡す変数を、同じ呼び出しのクロージャの中で使うのもエラー。
-- 引数で受け取った所有する値は、普通の関数と同じに扱う。
+- A closure only **borrows** outer variables. It can read and write them and lend them with `&`, but it cannot give an owned value away (nobody knows how often it will be called).
+- Using a variable inside a closure of the same call that gives it away is an error.
+- Owned values that a closure receives as parameters are treated as in any function.
 
-## 15. 32ビット整数
+## 15. 32-bit integers
 
 ```
 fn scale(x: i16, factor: i16) -> i16 {
-    return i16(i32(x) * i32(factor) >> 8)      // 固定小数点の掛け算
+    return i16(i32(x) * i32(factor) >> 8)      // fixed-point multiplication
 }
 var total: u32 = 0
 total += 100000
 ```
 
-- 型は `u32` と `i32`。四則、余り、ビット演算、シフト、比較、`-` と `~`、配列や構造体やenumの中、引数と戻り値、クロージャからの読み書きが使える。
-- 16ビットとの混ぜ書きは、ほかの整数と同じくエラー。`u32(x)` と書く。
-- **添字、`for` の範囲、整数の `match` には使えない。** 番地が16ビットなので、`u16(x)` に直して使う。
-- `const` の値、配列の長さ、グローバル変数の最初の値では、型のある定数の計算も、1回ごとに結果がその型に入らなければエラー。`const A: u16 = 300` のとき、`const B: u32 = A * A` は90000が `u16` に入らないのでエラーになり、`u32(A) * u32(A)` と書く。ふつうの式の中では今までどおり下の桁だけが残る。
-- 型の決まらない定数だけの計算は、先に正確に計算してから型を決める。`7 << 18` は1835008なので `u32` になる。`let x: u16 = 7 << 18` や `let x: u16 = 5 - 7` は、黙って下の桁だけ残すのではなく「入らない」というエラーになる。途中の結果も32ビットに入ることが条件（基板の上でも同じ計算ができる）。折り返しがほしいときは `u16(5) - 7` と型を書く。
+- The types are `u32` and `i32`. The four operations, remainder, bit operations, shifts, comparisons, `-` and `~`, use inside arrays, structs and enums, as parameters and results, and reading and writing from closures all work.
+- Mixing with 16 bits is an error, as with other integers. Write `u32(x)`.
+- **They cannot be used as indexes, in `for` ranges, or in a `match` on integers.** Addresses are 16 bits, so convert with `u16(x)`.
+- In the value of a `const`, the length of an array and the first value of a global variable, arithmetic on constants that have a type is also an error if any step does not fit that type. With `const A: u16 = 300`, `const B: u32 = A * A` is an error because 90000 does not fit in `u16`; write `u32(A) * u32(A)`. In ordinary expressions only the low digits remain, as always.
+- Arithmetic on constants without a type is first done exactly and then given a type. `7 << 18` is 1835008, so it is a `u32`. `let x: u16 = 7 << 18` and `let x: u16 = 5 - 7` do not quietly keep the low digits; they are errors saying the value does not fit. Results on the way must also fit in 32 bits (so that the same calculation can be done on the board). If you want wrap-around, write the type: `u16(5) - 7`.
 
-## 16. 複数のファイル
+## 16. Several files
 
 ```
 // file.ku
@@ -265,7 +267,7 @@ pub own struct File { slot: u8 }
 pub enum Fault { Full, Closed }
 pub fn open() -> Result<File, Fault> { ... }
 pub fn write(f: &File, c: u8) { size[f.slot] += 1 }
-fn helper() { ... }              // pub がないので、このファイルの中だけ
+fn helper() { ... }              // no pub, so only in this file
 
 // main.ku
 use con
@@ -280,20 +282,20 @@ fn main() {
 }
 ```
 
-### 規則
+### Rules
 
-1. **1ファイルが1モジュール。** `use con` は `con.ku` を読み、中身は `con.write` のように必ずファイル名をつけて呼ぶ。`use` はファイルの先頭にまとめて書く。
-2. 外から見えるのは `pub` をつけたものだけ。関数、`const`、`var`、`let`、`struct`、`enum` につけられる。`pub` の関数の型に、`pub` でない型は出せない。
-3. `pub struct` のフィールドはすべて見える。`own struct` だけは別で、作る、分解する、フィールドを見るのは定義したファイルの中だけ。外からは、そのファイルの関数を通して使う。
-4. **互いに `use` しあうことはできない**（`a -> b -> a` はエラー）。使われる側から順に、1ファイルずつ訳せるようにするため。困るときは、両方が使うものを3つ目のファイルへ出す。
-5. `match` では、値の型からどの `enum` か分かるので、`Full` とだけ書ける。値を作るときは `file.Fault.Full` と書く。
-6. ファイル名と同じ名前のローカル変数は、その中でファイルを隠す。ファイル名と同じ名前の関数やグローバル変数は作れない。
+1. **One file is one module.** `use con` reads `con.ku`, and what is in it is always called with the name of the file, as in `con.write`. The `use` lines go together at the top of the file.
+2. Only what is marked `pub` can be seen from outside: functions, `const`, `var`, `let`, `struct` and `enum`. The type of a `pub` function cannot mention a type that is not `pub`.
+3. All fields of a `pub struct` can be seen. An `own struct` is different: only the file that defines it can make it, take it apart, or see its fields. From outside it is used through the functions of that file.
+4. **Files cannot `use` each other in a circle** (`a -> b -> a` is an error). This lets files be compiled one at a time, the used ones first. If it gets in the way, move what both need to a third file.
+5. In a `match`, the type of the value tells which `enum` is meant, so `Full` is enough. To make a value, write `file.Fault.Full`.
+6. A local variable with the name of a file hides the file while it is in scope. A function or global variable cannot have the name of a file.
 
-## 18. コレクションとイテレータ
+## 18. Collections and iterators
 
-### スライス `[]T`
+### Slices, `[]T`
 
-番地と長さの組。
+An address and a length.
 
 ```
 fn sum(s: []u8) -> u16 {
@@ -302,61 +304,61 @@ fn sum(s: []u8) -> u16 {
     return n
 }
 
-sum(&buf)            // 配列やリストの全部
-sum(buf[2..5])       // 2番から4番まで。[..5] [2..] [..] とも書ける
-sum(p[0..n])         // ポインタからは、終わりを必ず書く
-sum("abc")           // 文字列の3文字。最後の0は数えない
+sum(&buf)            // all of an array or list
+sum(buf[2..5])       // elements 2 to 4; [..5] [2..] [..] work too
+sum(p[0..n])         // from a pointer, the end must be written
+sum("abc")           // the 3 characters; the 0 at the end is not counted
 ```
 
-- `s.len` は長さ（`u16`）、`s[i]` は要素で、読み書きできる。`s[1..]` でさらに切り出せる。
-- `for x in s` は値、`for p in &s` は要素へのポインタ。長さは始めるときに一度だけ見る。
-- `==` では比べられない。番地を比べるのか中身を比べるのか紛らわしいので、エラーにして `str.eq(a, b)` を案内する。
-- 文字列の表が書ける: `let words: [3][]u8 = ["if", "else", "while"]`。
-- `*u8` の文字列も残る。`"abc"` は、使われる場所の型でどちらになるかが決まる。
-- ポインタと同じで、指す先がまだあるかは、26章の規則で訳すときに調べる。添字と切り出しの両端が範囲の中かは、動かすときに調べる（27章）。
+- `s.len` is the length (`u16`), and `s[i]` an element that can be read and written. `s[1..]` cuts it further.
+- `for x in s` gives values, `for p in &s` pointers to the elements. The length is looked at once, at the start.
+- Slices cannot be compared with `==`. It would not be clear whether the addresses or the contents are compared, so it is an error that points to `str.eq(a, b)`.
+- Tables of strings can be written: `let words: [3][]u8 = ["if", "else", "while"]`.
+- Strings as `*u8` remain. Which of the two `"abc"` is depends on the type wanted where it is used.
+- As with pointers, whether what it points at still exists is checked at compile time by the rules of chapter 26. Whether an index, or either end of a cut, is within the range is checked at run time (chapter 27).
 
-### リスト `[..N]T`
+### Lists, `[..N]T`
 
-N個まで入る入れ物。個数と、N個分の場所をその場に持つ。Nが255以下なら個数は1バイト。
+A container for up to N. It holds a count and room for N elements in place. If N is 255 or less the count is one byte.
 
 ```
-var stack: [..16]u8             // 空から始まる
+var stack: [..16]u8             // starts empty
 
-if !stack.push(5) { ... }       // いっぱいなら false で、何も変わらない
-match stack.pop() {             // 最後に入れたものから
+if !stack.push(5) { ... }       // false if full, and nothing changes
+match stack.pop() {             // the last one in comes first
     Some(x) => ...
-    None => ...                 // 空
+    None => ...                 // empty
 }
 ```
 
-- ほかに `stack.clear()`、`stack.len`、`stack[i]`、`for x in stack`、`stack[1..]`。`&stack` はスライスとして渡せる。
-- 場所はコンパイル時に決まり、足りなくなっても伸びない。
-- 所有する型は入れられない。`push` に失敗した値の行き場がないため。`[4]Option<File>` と `replace` を使う。
-- `for` の途中で `push` しても、その回では回らない。
+- There are also `stack.clear()`, `stack.len`, `stack[i]`, `for x in stack` and `stack[1..]`. `&stack` can be passed as a slice.
+- The room is decided at compile time and does not grow.
+- Owned types cannot be put in: a value whose `push` failed would have nowhere to go. Use `[4]Option<File>` and `replace`.
+- A `push` during a `for` does not add turns to that loop.
 
-### 自作のイテレータ
+### Your own iterators
 
-構造体を定義したファイルに `next` があれば、その値を `for` で回せる。
+If the file that defines a struct has a `next`, values of the struct can be looped over with `for`.
 
 ```
 pub struct Lexer { src: []u8 }
-pub fn next(l: &mut Lexer) -> Option<Token> { ... } // None で終わり
+pub fn next(l: &mut Lexer) -> Option<Token> { ... } // None ends it
 
 for t in lex.new("let a = 1") { ... }
 ```
 
-これは、`next` を呼んで `None` なら抜ける `loop` と同じ意味になる。トレイトは使わず、名前と形だけで決まる。1つのファイルに置けるイテレータは1種類。
+This means the same as a `loop` that calls `next` and leaves on `None`. There are no traits; the name and the shape decide. A file can have one kind of iterator.
 
-- `None` が出たら終わりで、そのループの中では二度と `next` を呼ばない。
-- 変数に入れたイテレータを回すと、その変数が進む。`break` で抜けてからもう一度回せば、続きから始まる。`any` や `all` が途中で決まったときも同じ。
-- **所有する値を返す `next` は `for` とチェインでは使えない。** `while let Some(x) = next(&it) { ... }` と書く。1つずつ、その回の終わりに片づく。
-- 所有する型のイテレータは、変数に入れてから回す。その場で作ったものを回すとエラー。
+- `None` is the end, and `next` is never called again in that loop.
+- Looping over an iterator held in a variable moves that variable on. After a `break`, another loop goes on from there. The same holds when `any` or `all` is decided early.
+- **A `next` that returns owned values cannot be used in `for` or in a chain.** Write `while let Some(x) = next(&it) { ... }`. Each one is cleaned up at the end of its turn.
+- An iterator of an owned type must be put in a variable before it is looped over. Looping over one made on the spot is an error.
 
-1つの関数を何度も呼ぶ形では、`each(s, |x| ...)` のようにクロージャを貸す関数でも書ける。
+Where one function is to be called many times, a function that borrows a closure, as in `each(s, |x| ...)`, does it too.
 
-### チェイン
+### Chains
 
-配列、スライス、リスト、`(a..b)`、自作のイテレータの後ろに、処理をつなげる。
+Steps can be joined after an array, a slice, a list, `(a..b)`, or an iterator of your own.
 
 ```
 let n = xs.filter(|x| x > 2).map(|x| u16(x) * 3).sum()
@@ -364,51 +366,51 @@ for (i, x) in xs.rev().enumerate() { ... }
 if parts.any(|p| p.len == 0) { ... }
 ```
 
-| 途中 | 終わり |
+| In the middle | At the end |
 |---|---|
-| `map` `filter` `enumerate` `zip` `rev` `step_by`（定数、1〜255） | `sum` `count` `fold(初めの値, \|a, x\| ...)` `any` `all`、または `for` |
+| `map` `filter` `enumerate` `zip` `rev` `step_by` (a constant, 1 to 255) | `sum` `count` `fold(first value, \|a, x\| ...)` `any` `all`, or a `for` |
 
-- 回すものは、左から順に、ループの前に1度だけ作る。`xs.zip(ys)` なら `xs` が先。
-- 1回ごとに、左の処理から順に働く。`filter` が落とした値には、その後ろの処理をしない。1回分が終わってから、次の値を取り出す。
-- `zip` は、左から取り出し、あれば右から取り出す。どちらかがなくなれば終わり。左が先になくなったら、右は取り出さない。
-- 全部が1つのループに訳される。途中の値の置き場所も、クロージャの呼び出しも残らない。
-- `rev` と `step_by` は、配列、スライス、リスト、範囲のすぐ後ろに置く。
-- チェインそのものは値ではなく、変数に入れられない。
-- 中のクロージャの `return` は最後の1か所だけ。
+- What is looped over is made once, before the loop, from left to right. In `xs.zip(ys)`, `xs` is first.
+- On each turn the steps work from left to right. A value that `filter` drops does not reach the steps after it. The next value is taken only when the turn is over.
+- `zip` takes from the left, and if there was one, from the right. It ends when either runs out. If the left runs out first, nothing is taken from the right.
+- The whole chain becomes one loop. No storage for values in between and no closure calls remain.
+- `rev` and `step_by` go directly after an array, slice, list or range.
+- A chain is not a value and cannot be put in a variable.
+- A closure in a chain can have a `return` in one place only, at its end.
 
-## 19. useなしで使えるもの
+## 19. What can be used without use
 
-**増やさない。** 名前が増えるほど、自分でつけた名前とぶつかるため。同じ名前の関数を自分で書けば、そちらが使われる。
+**No more will be added**, because each name can collide with one of yours. If you write a function of the same name, yours is used.
 
-| 名前 | 働き |
+| Name | What it does |
 |---|---|
-| `Option` `Result` | 6章 |
-| `Error` | 23章 |
-| `print("...")` `format(&buf, "...")` | 24章 |
-| `replace(場所, 値)` | 13章 |
-| `min(a, b)` `max(a, b)` `abs(x)` | どの整数の型でも使える。2つの型は同じにする |
-| `panic("...")` | 文字を出して、そこで止まる |
-| `assert(条件)` | 成り立たなければ `main.ku:12` のように場所を出して止まる |
+| `Option` `Result` | Chapter 6 |
+| `Error` | Chapter 23 |
+| `print("...")` `format(&buf, "...")` | Chapter 24 |
+| `replace(place, value)` | Chapter 13 |
+| `min(a, b)` `max(a, b)` `abs(x)` | For any integer type. The two types must be the same |
+| `panic("...")` | Writes the text and stops there |
+| `assert(cond)` | If it does not hold, writes the place, as in `main.ku:12`, and stops |
 
-- `panic` のあとには何も書かなくてよい。値を返す関数の終わりにも使える。持ったままの所有する値は片づけない。
-- `ku test` で止まったテストは失敗になり、出した文字も見える。
+- Nothing needs to be written after a `panic`. It can end a function that returns a value. Owned values still held are not cleaned up.
+- A test that stops under `ku test` has failed, and the text it wrote is shown.
 
-## 20. `main` と、アセンブリで書いた関数
+## 20. `main`, and functions written in assembly
 
-### 起動時の引数と終了コード
+### Arguments and the exit code
 
 ```
 fn main(args: []*u8) -> u8 {
     if args.len < 2 { return 1 }
-    let name = str.from(args[1])        // 0で終わる文字列を、長さつきに
+    let name = str.from(args[1])        // a string ending in 0 becomes one with a length
     ...
-    return 0                            // 終了コード
+    return 0                            // exit code
 }
 ```
 
-- `args` も `-> u8` も、要らなければ書かなくてよい。`fn main()` の終了コードは0。
-- `-> Result<u8, Error>` と書くと、`main` の中でも `?` が使える（23章）。
-- `args[0]` はプログラムの名前。OSなしの環境では `args.len` が0になる。
+- Leave out `args` and `-> u8` if you do not need them. The exit code of `fn main()` is 0.
+- With `-> Result<u8, Error>`, `?` can be used in `main` too (chapter 23).
+- `args[0]` is the name of the program. Without an OS, `args.len` is 0.
 
 ### `extern fn`
 
@@ -417,35 +419,35 @@ fn main(args: []*u8) -> u8 {
 pub extern fn swap(n: u16) -> u16
 ```
 ```
-; low.s（同じ名前のファイル）
+; low.s (a file of the same name)
 swap:   exg a,b
         rts
 ```
 
-- 宣言だけを `.ku` に書き、中身は同じ名前の `.s` に書く。行の先頭の `名前:` から次の名前までが1つの関数。使わないものは入らない。
-- 1つの関数は、それだけで完結させる。ほかの関数は呼べない。飛び先は `1:` と `1b` `1f`。
-- 呼ぶ側から見ると普通の関数で、関数ポインタにもできる。埋め込みはされない。
+- Only the declaration goes in the `.ku`; the body goes in the `.s` of the same name. One function runs from `name:` at the start of a line to the next name. Those not used are not included.
+- A function must be complete in itself; it cannot call others. Jump targets are `1:` with `1b` and `1f`.
+- To the caller it is an ordinary function, and it can be a function pointer. It is never inlined.
 
-## 21. タプル
+## 21. Tuples
 
-名前を付けるほどでもない値の組。2つから4つまで。それより多いときは `struct` にする。
+A group of values not worth a name, two to four of them. For more, use a `struct`.
 
 ```
 fn divmod(a: u16, b: u16) -> (u16, u16) { return (a / b, a % b) }
 
-let (q, r) = divmod(1234, 10)     // 分けて受ける
-let (n, _) = divmod(1234, 100)    // 要らないものは _
-var p = (3, true)                 // そのまま持つ。(i16, bool)
-p.0 += 1                          // 番号で読み書きする
+let (q, r) = divmod(1234, 10)     // receive them apart
+let (n, _) = divmod(1234, 100)    // _ for what is not needed
+var p = (3, true)                 // keep it whole: (i16, bool)
+p.0 += 1                          // read and write by number
 ```
 
-- 中身は名前のない構造体で、大きさ、渡し方、速さは同じ値を持つ `struct` と変わらない（9章）。
-- 同じ並びの型なら同じ型。`(u8, u16)` と `(u16, u8)` は別の型。
-- 引数、戻り値、構造体や配列の中、`Option<(u8, u16)>` のような型の引数に使える。入れ子にすると `p.0.1` と読む。
-- 所有する値を入れたタプルは、それ自身も所有する値になる（13章）。`let (a, b) = p` で取り出す。取り出さなければ、範囲を抜けるときに中身を片づける。
-- ないもの: `(a, b) = (b, a)` のような代入、`match` での分解、入れ子のまま受ける `let (a, (b, c))`、`==` での比較。
+- Underneath it is a struct without names: its size, passing and speed are those of a `struct` with the same values (chapter 9).
+- The same sequence of types is the same type. `(u8, u16)` and `(u16, u8)` are different.
+- It can be a parameter or a result, be inside a struct or array, and be a type argument, as in `Option<(u8, u16)>`. A nested one is read as `p.0.1`.
+- A tuple with an owned value in it is itself owned (chapter 13). Take the values out with `let (a, b) = p`. If they are not taken out, they are cleaned up when it leaves its scope.
+- Not there: assignment such as `(a, b) = (b, a)`, taking apart in `match`, receiving nested ones as in `let (a, (b, c))`, and comparing with `==`.
 
-## 23. 失敗を返す: `?` と `Error`
+## 23. Returning failure: `?` and `Error`
 
 ```
 fn load(name: []u8) -> Result<u16, Error> {
@@ -461,146 +463,146 @@ fn main(args: []*u8) -> Result<u8, Error> {
 }
 ```
 
-`e?` は、`Some` か `Ok` ならその中身になり、`None` か `Err` なら、すぐに関数から戻る。
+`e?` is the value inside if it is `Some` or `Ok`; if it is `None` or `Err`, the function returns at once.
 
-| 前の値 | 関数の戻り値 | `e?` | `e? "文章"` |
+| Value before `?` | Result of the function | `e?` | `e? "text"` |
 |---|---|---|---|
-| `Option` | `Option` | `None` を返す | エラー |
-| `Result<_, E>` | 同じ `E` の `Result` | そのまま返す | `E` が `Error` のときだけ。文章を置き換え、番号は残す |
-| `Result<_, 整数や値なしのenum>` | `Result<_, Error>` | 文章は `error`、番号はその値 | その文章と番号 |
-| ほかの `Result` | `Result<_, Error>` | エラー | その文章。番号は0 |
-| `Option` | `Result<_, Error>` | エラー（文章がないと何も分からない） | その文章。番号は0 |
+| `Option` | `Option` | Returns `None` | Error |
+| `Result<_, E>` | A `Result` with the same `E` | Returns it as it is | Only if `E` is `Error`: the text is replaced, the number stays |
+| `Result<_, integer or enum without values>` | `Result<_, Error>` | The text is `error`, the number is that value | That text and the number |
+| Any other `Result` | `Result<_, Error>` | Error | That text, number 0 |
+| `Option` | `Result<_, Error>` | Error (without a text nobody would know anything) | That text, number 0 |
 
-- `Error` は、文章（`e.text`、`[]u8`）と番号（`e.code`、`u16`）を持つ6バイトの構造体。`Error("文章")` か `Error("文章", 番号)` で作り、書かなかった番号は0。文章はソースに書いた決まったものだけで、組み立てない。
-- 番号は値の中にあるので、失敗した結果をいくつ取っておいても、後の失敗で変わらない。
-- `main` が `Err` を返すと、`文章 (番号)` を出して終了コード1で終わる。番号が0なら文章だけ。
-- 所有する値を持ったまま `?` で抜けると、`return` と同じように片づける（13章）。同じ式の中で、もう渡したがまだ受け取られていない値も片づける。
-- チェインの中のクロージャでは使えない。普通のクロージャでは、そのクロージャから戻る。
-- 例外と違い、追加の仕組みは要らない。`e?` は、比べて、違えば値を返す数命令になる。
+- `Error` is a 6-byte struct with a text (`e.text`, `[]u8`) and a number (`e.code`, `u16`). It is made with `Error("text")` or `Error("text", number)`; a number not written is 0. The text is always a fixed one from the source and is never put together.
+- The number is inside the value, so however many failed results you keep, a later failure does not change them.
+- When `main` returns `Err`, the program writes `text (number)` and ends with exit code 1. If the number is 0, only the text.
+- Leaving through `?` while holding owned values cleans them up as `return` does (chapter 13). Values already handed over in the same expression but not yet received are cleaned up too.
+- It cannot be used in the closures of a chain. In an ordinary closure it returns from the closure.
+- Unlike exceptions it needs no extra machinery. `e?` becomes a few instructions that compare and, if it failed, return the value.
 
-どんな型の値でも入る `Error`（Rustのanyhowの形）は、値を置く場所と型の番号が要るので入れていない。後から足しても `?` の書き方は変わらない。
+An `Error` that can hold a value of any type (as Rust's anyhow does) is not there, because it needs somewhere to put the value and a number for the type. If it is added later, the way `?` is written does not change.
 
-## 24. 値を埋めた文章
+## 24. Text with values in it
 
 ```
 print("x = {x}, y = {y}\n")
 var buf: [16]u8
-let name = format(&buf, "conf{n:02}.txt")     // []u8。後ろに0も置く
+let name = format(&buf, "conf{n:02}.txt")     // []u8, with a 0 after it as well
 ```
 
-- `print` は画面に出す。`format` は渡したバッファに書き、書いた分をスライスで返す。メモリの確保はしない。
-- `{ }` の中は式。中に入れられるのは、整数、`bool`、文字列（`[]u8` と、0で終わる `*u8`）。ほかの型はコンパイル時にエラーになる。
-- 波かっこそのものは `{{` と `}}`。
+- `print` writes to the screen. `format` writes into the buffer it is given and returns the part it wrote as a slice. No memory is allocated.
+- Inside `{ }` is an expression. It can be an integer, a `bool`, or a string (`[]u8`, or a `*u8` that ends in 0). Any other type is an error at compile time.
+- For the braces themselves, `{{` and `}}`.
 
-| 書き方 | 意味 |
+| Written | Meaning |
 |---|---|
-| `{x:5}` | 少なくとも5文字。数は右、文字列は左に寄せる。40まで |
-| `{x:05}` | 空いたところを0で埋める |
-| `{x:x}` `{x:04x}` | 16進。文字は大文字（`2A`） |
-| `{c:c}` | 数を1文字として出す |
+| `{x:5}` | At least 5 characters. Numbers to the right, strings to the left. Up to 40 |
+| `{x:05}` | Fill the gap with 0 |
+| `{x:x}` `{x:04x}` | Hexadecimal, in capitals (`2A`) |
+| `{c:c}` | The number as one character |
 
-- バッファに入りきらない分は切り捨てる。最後の1バイトはいつも0のために空けるので、0で終わる文字列としても渡せる。`os.open` にはスライスのまま渡す。
-- 文字列はコンパイル時に切り分けるので、`print("x = {x}\n")` は `con.write("x = ")`、`con.putn(x)`、`con.write("\n")` と手で書いたのと同じ機械語になる。コンパイラがするのは切り分けと、型に合う関数を選ぶことだけで、残りは `con`、`fmt`、`str` の関数。
-- 使うファイルでは、`con`、`fmt`、`str` が自動で `use` される。`print` と `format` は、後ろに `(` が続くときだけこの意味になる。
+- What does not fit in the buffer is cut off. The last byte is always kept free for a 0, so the result can also be passed as a string that ends in 0. Pass the slice as it is to `os.open`.
+- The text is split at compile time, so `print("x = {x}\n")` becomes the same machine code as writing `con.write("x = ")`, `con.putn(x)`, `con.write("\n")` by hand. All the compiler does is split it and choose the function that fits the type; the rest are functions in `con`, `fmt` and `str`.
+- In a file that uses them, `con`, `fmt` and `str` are `use`d automatically. `print` and `format` have this meaning only when a `(` follows.
 
-## 25. 整数の境界
+## 25. The edges of integers
 
-どの場合も結果は決まっていて、「何が起きるか分からない」計算はない。値が見えているかどうか、最適化の段階、処理系（Rust版とku版）によって変わらない。`w` は型のビット数、「全ビット1」は符号なしなら最大値、符号つきなら-1。
+The result is defined in every case; there is no arithmetic where "anything may happen". It does not depend on whether the value is visible, on the level of optimization, or on the implementation (the Rust version or the ku version). `w` is the number of bits of the type; "all bits 1" is the largest value if unsigned and -1 if signed.
 
-| 計算 | `u8` `u16` `u32` | `i8` `i16` `i32` |
+| Operation | `u8` `u16` `u32` | `i8` `i16` `i32` |
 |---|---|---|
-| `+` `-` `*` があふれる | 下のwビットが残る | 同じ |
-| `a / 0`（実行時） | 全ビット1 | `a` が0以上なら-1、負なら1 |
-| `a % 0`（実行時） | `a` | `a` |
-| `a / b` の端数 | 切り捨て | 0の方へ切り捨て。余りの符号は `a` と同じ |
-| 最小値 `/ -1` | | 最小値（回り込む）。余りは0 |
-| `-a`、`abs(a)` で `a` が最小値 | | 最小値（回り込む） |
-| `a << n` で `n >= w` | 0 | 0 |
-| `a >> n` で `n >= w` | 0 | 負なら-1、ほかは0 |
-| `a >> n` | 上から0が入る | 符号が入る |
+| `+` `-` `*` overflow | The low w bits remain | The same |
+| `a / 0` (at run time) | All bits 1 | -1 if `a` is 0 or more, 1 if negative |
+| `a % 0` (at run time) | `a` | `a` |
+| Fraction of `a / b` | Cut off | Cut off toward 0. The remainder has the sign of `a` |
+| Smallest value `/ -1` | | The smallest value (wraps). The remainder is 0 |
+| `-a`, `abs(a)` when `a` is the smallest value | | The smallest value (wraps) |
+| `a << n` with `n >= w` | 0 | 0 |
+| `a >> n` with `n >= w` | 0 | -1 if negative, otherwise 0 |
+| `a >> n` | 0 comes in from the top | The sign comes in |
 
-コンパイル時のエラーになるもの:
+These are errors at compile time:
 
-- 数で書いた0で割る（`a / 0`、`a % 0`、`a /= 0`）。
-- **シフトの回数が `u8` でない。** 回数は6809の命令の都合で1バイト。`u16` の回数を黙って下の1バイトにすると `a << 256` が `a` になるので、縮めるなら `a << u8(n)` と書く。負の回数はない。
-- 数で書いた回数が0から31の外（`a << 32`、`a << -1`）。
-- 型に入らないリテラルや、型の決まらない定数の計算結果（4章、15章）。
+- Dividing by a 0 written as a number (`a / 0`, `a % 0`, `a /= 0`).
+- **A shift count that is not `u8`.** The count is one byte because of the 6809's instructions. Quietly taking the low byte of a `u16` count would make `a << 256` into `a`, so if you want to narrow it, write `a << u8(n)`. There are no negative counts.
+- A count written as a number outside 0 to 31 (`a << 32`, `a << -1`).
+- A literal, or a result of arithmetic on constants without a type, that does not fit the type (chapters 4 and 15).
 
-型の変換は、狭めるときは下の桁を残し、広げるときは元の型が符号つきなら符号を、そうでなければ0を上に入れる。
+Converting to a narrower type keeps the low digits. Converting to a wider one fills the top with the sign if the original type is signed, and with 0 otherwise.
 
-0での割り算を実行時に止めないのは、割り算のたびに比べる分だけ遅くなるため。調べたいときは `assert(b != 0)` と書く。
+Division by 0 is not stopped at run time because every division would be slower by one comparison. If you want to check, write `assert(b != 0)`.
 
-## 26. 見えるものの検査と `unsafe`
+## 26. Checking views, and `unsafe`
 
-スライスや `&x` は、ほかの場所のメモリを見る窓でしかない。元が書き換わったり消えたりしたあとに窓を使うと、黙って違う値を読む。kuは、それをコンパイル時に見つける。実行時の仕組みは何も足さないので、速さも大きさも変わらない。
+A slice or a `&x` is only a window onto memory somewhere else. If the window is used after the original has been changed or is gone, it quietly reads a different value. ku finds this at compile time. Nothing is added at run time, so speed and size do not change.
 
-### 規則
+### Rules
 
-1. **見ている間は、元を変えない。** 「見ている間」は、窓を作ってから最後に使う所まで。変数の範囲の終わりまでではない。
+1. **While it is being viewed, the original is not changed.** "While" runs from the making of the window to its last use, not to the end of the variable's scope.
 
 ```
 let x = format(&buf, "one")
-let y = format(&buf, "two")     // ここで buf が変わる
-con.write(x)                    // エラー: x はまだ使われる
+let y = format(&buf, "two")     // buf changes here
+con.write(x)                    // error: x is still used
 ```
 
-2. **窓は、元より長く残らない。** ローカル変数を見るスライスは、返せないし、グローバル変数にもしまえない。
-3. **書ける窓は `[]mut T`、読むだけの窓は `[]T`。** 文字列や `let` の配列からは `[]T` しか作れない。`[]mut T` は `[]T` として渡せる。書ける窓を使っている間は、元を読むこともできない。
-4. 引数で受け取ったスライスを、グローバル変数にしまわない。どれだけ長く残るものなのか、受け取った側には分からないため。
+2. **A window does not outlive the original.** A slice that views a local variable cannot be returned or stored in a global variable.
+3. **A window you can write through is `[]mut T`; one you can only read is `[]T`.** From strings and `let` arrays only `[]T` can be made. A `[]mut T` can be passed as a `[]T`. While a writable window is in use, the original cannot even be read.
+4. A slice received as a parameter is not stored in a global variable, because the receiver does not know how long it will last.
 
-構造体の別々の欄は、別の場所として扱う。配列の要素どうしは区別しない。グローバル変数は、呼んだ関数の中で変わる場合も、その先の呼び出しまでたどって調べる。
+Different fields of a struct are treated as different places. Elements of an array are not told apart. For global variables, changes made inside the functions called are followed too, through all the calls beyond them.
 
-### `from`: 結果がどの引数を見るか
+### `from`: which parameter the result views
 
-スライス（か、それを含む型）を返す関数で、元になりうる引数が2つ以上あるときは、どれなのかを結果の後ろに書く。
+If a function returns a slice (or a type that contains one) and two or more parameters could be its source, write which one after the result.
 
 ```
 fn temp(word: []u8, to: []mut u8) -> []u8 from to { return format(to, "{word}") }
 ```
 
-| 書き方 | 意味 |
+| Written | Meaning |
 |---|---|
-| `from to` | `to` を見る。呼んだ側では、結果を使い終わるまで `to` を変えられない。`word` は変えてよい |
-| `from (a, b)` | どちらかを見る |
-| `from static` | 引数は見ない。グローバル変数か、決まった文字列 |
+| `from to` | It views `to`. The caller cannot change `to` until it has finished with the result; `word` may change |
+| `from (a, b)` | It views one of them |
+| `from static` | It views no parameter: a global variable or a fixed string |
 
-候補が1つか0のときは書かなくてよい。関数の中身が書いたとおりかも調べる。呼ぶ側が見るのは宣言だけなので、1つの関数を直したときに調べ直すのは、その関数と呼び方だけで済む。
+With one candidate or none, it need not be written. The body is checked against what is written. Callers look only at the declaration, so after a change to one function, only that function and the way it is called need checking again.
 
-`Error` はスライスを持つので、`Result<_, Error>` を返す関数も対象になる。文章が決まった文字列だけなら `from static` と書く。
+`Error` contains a slice, so functions that return `Result<_, Error>` are covered as well. If the text is always a fixed string, write `from static`.
 
 ### `unsafe`
 
-ファイルの最初の行（注釈は除く）に `unsafe` と書くと、そのファイルでは次のことができる。
+If the first line of a file (comments aside) is `unsafe`, that file can do the following.
 
-- ポインタの先を読み書きする（`p.*`、`p[i]`、`p.x`）。`for p in &x` や `let p = &x` で、いま作ったばかりのポインタは、どのファイルでも使える。`"0123456789"[i]` のように、文字列をその場で添字で読むのにも要らない。長さが見えているので、数で書いた添字が外に出ればエラーになる。`let p = "abc"` と一度変数に入れたものは、ただのポインタなので要る。
-- `as` でポインタを作る。
-- アセンブリの関数を宣言する。
-- 引数で受け取ったスライスを、グローバル変数にしまう。
-- 添字と切り出しの範囲を調べない（27章）。
+- Read and write through pointers (`p.*`, `p[i]`, `p.x`). A pointer that was only just made, by `for p in &x` or `let p = &x`, can be used in any file. Indexing a string on the spot, as in `"0123456789"[i]`, does not need it either: the length is visible, so an index written as a number that falls outside is an error. Once put in a variable with `let p = "abc"`, it is a plain pointer and needs it.
+- Make pointers with `as`.
+- Declare assembly functions.
+- Store a slice received as a parameter in a global variable.
+- Go without range checks on indexes and cuts (chapter 27).
 
-関数やブロックではなくファイルの単位にしたのは、調べ直すべき所が `grep -l '^unsafe'` で分かり、普通のファイルでは考えなくてよくなるから。`unsafe` のファイルでも、スライスについての検査はほかと同じように働く。ポインタの先が正しいことは、書いた人が受け持つ。
+It is per file, not per function or block, so that `grep -l '^unsafe'` shows what has to be looked over, and ordinary files need not think about it. The checks on slices work in `unsafe` files as in any other. That what is behind a pointer is right is up to whoever writes it.
 
-0で終わる文字列（`args[i]` など）は `str.from` でスライスにすれば、`unsafe` なしで読める。
+A string that ends in 0 (such as `args[i]`) can be read without `unsafe` once `str.from` has made it a slice.
 
-**所有する型の値を、arenaなどの生のメモリに置かない。** 片づけるのは変数と、その中にある値だけなので、`arena.back` で捨てたメモリの中の値は片づけられない。また、`p.* = v` は上書きなので、前にそこにあったものを先に片づける。まだ何も入れていないメモリでは、でたらめな値を片づけることになる。
+**Do not put values of owned types in raw memory such as an arena.** Only variables and the values inside them are cleaned up, so values in memory thrown away by `arena.back` are not. Also, `p.* = v` overwrites, so it first cleans up what was there before; in memory where nothing has been put yet, that would clean up a garbage value.
 
-## 27. 範囲の検査
+## 27. Range checks
 
-配列、スライス、リスト、文字列の添字と、切り出し `[a..b]` の両端は、範囲の外なら必ずプログラムが止まる。
+If an index into an array, slice, list or string, or either end of a cut `[a..b]`, is out of range, the program always stops.
 
 ```
 index out of range at $0146
 ```
 
-番地は、外れた場所にある呼び出しのもの。`ku list` の表示と比べれば、どの関数のどこかが分かる。終了の番号は、`panic` と同じ255。
+The address is that of the call at the place that failed. Compare it with the output of `ku list` to see which function it is and where. The exit code is 255, the same as for `panic`.
 
-1. 普通のファイルでは、最適化のレベルがどれでも検査する。`-O2` にしても消えない。
-2. 範囲の中だと訳すときに分かるものには、検査を付けない。
-3. `unsafe` で始まるファイルでは検査しない。
-4. 訳すときに外れると分かるもの（`a[8]`、`a[..9]`、`a[5..3]`）は、動かす前にエラーになる。
+1. In an ordinary file the checks are made at every level of optimization. `-O2` does not remove them.
+2. Where the compiler can tell that it is within the range, there is no check.
+3. In a file that starts with `unsafe` there are no checks.
+4. What is known at compile time to be out of range (`a[8]`, `a[..9]`, `a[5..3]`) is an error before anything runs.
 
-`s[i]` は `i < s.len`、`s[a..b]` は `a <= b` かつ `b <= s.len`。`i8` や `i16` の負の添字も外と数える。リストは、入る数ではなく、いま入っている個数と比べる。空のスライスでは `&s[0]` も外なので、OSに番地を渡す前に長さが0でないことを確かめる。値を入れていない配列の中身までは調べない。
+`s[i]` needs `i < s.len`; `s[a..b]` needs `a <= b` and `b <= s.len`. A negative index of type `i8` or `i16` counts as outside. For a list, the comparison is with the number of elements in it now, not with how many it can hold. In an empty slice `&s[0]` is outside too, so make sure the length is not 0 before giving the address to the OS. The contents of an array that has not been filled are not checked.
 
-### 検査を外す
+### Turning the checks off
 
-`ku -R`（Rust版は `--no-range-checks`）で訳すと、すべてのファイルの検査がなくなる。レベルとは別に、書いたときだけ効く。そうして作ったプログラムでは、範囲の外の読み書きは何が起きるか分からない。訳すときに分かる間違いは、このときもエラーになる。
+Compiling with `ku -R` (`--no-range-checks` in the Rust version) removes the checks from all files. It is separate from the levels and applies only when written. In a program made this way, anything may happen on a read or write out of range. Mistakes that can be seen at compile time are still errors.

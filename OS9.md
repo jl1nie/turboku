@@ -1,171 +1,173 @@
-# OS-9 Level 2で動かす設計
+# A design for running on OS-9 Level 2
 
-2026-12-26の時点の設計。**まだ何も作っていない。** 事実として書いたことは、NitrOS-9のソース（`nitros9project/nitros9` の `main`、同じ日）を読んで確かめた。どのファイルかは最後にまとめた。実機でも、まねた環境でも、動かして確かめてはいない。
+[日本語](docs/ja/OS9.md)
 
-## 1. 決めること: 2つの作り方
+The design as of 2026-12-26. **Nothing has been built yet.** What is stated as fact was checked by reading the source of NitrOS-9 (`main` of `nitros9project/nitros9`, the same day); which files is summarized at the end. Nothing has been checked by running, on a real machine or in an imitated environment.
 
-| | A. FUZIX用の実行ファイルをそのまま動かす | B. OS-9の普通のモジュールを出す |
+## 1. The decision: two ways to do it
+
+| | A. Run the FUZIX executables as they are | B. Produce ordinary OS-9 modules |
 |---|---|---|
-| しくみ | 小さなモジュール（以下「台」）が実行ファイルを番地 `$0100` に読み込み、FUZIXの呼び出しをOS-9の呼び出しに訳す | コンパイラが、位置独立のコードと、Uから数える変数を出す |
-| コンパイラ | 変えない | ku-gen、ku-gen2、ku-linkとRust版の生成部、部品の命令列を変える |
-| できたファイル | 両方のOSで同じもの | OS-9専用 |
-| 計算の速さ | FUZIXと同じ | 遅くなる。変数の読み書きが1つ数サイクル増え、Uを変数の置き場に使えなくなる |
-| 大きさ | 同じ | `ku-parse` で約1KB増える見込み（番地を直接使う命令が約700、番地を値として使う命令が約300あり、どれも1バイトほど長くなる）。Uが使えなくなる分は別 |
-| メモリ | データ56KB＋台の8KB（台はプロセスの間で共有） | プログラムの部分をプロセスの間で共有できる |
-| OS-9らしさ | シェルから打つ名前ごとに、台のモジュールが1つ要る | そのまま `CMDS` に置ける |
+| How | A small module (the "stand" below) reads the executable to address `$0100` and translates the calls of FUZIX to those of OS-9 | The compiler produces position-independent code and variables counted from U |
+| Compiler | Not changed | ku-gen, ku-gen2, ku-link, the generator of the Rust version, and the instructions of the parts all change |
+| The files made | The same for both OSes | For OS-9 only |
+| Speed of calculation | As on FUZIX | Slower. Each read or write of a variable takes a few cycles more, and U can no longer hold a variable |
+| Size | The same | About 1KB more is expected for `ku-parse` (about 700 instructions use an address directly and about 300 use one as a value, and each gets about one byte longer). The loss of U comes on top |
+| Memory | 56KB of data + 8KB for the stand (shared among processes) | The program part can be shared among processes |
+| How much it feels like OS-9 | One stand module is needed for each name typed in the shell | Can be put in `CMDS` as it is |
 
-**Aを勧める。** kuもtkuも作り直さずに動き、`null-free` で進めている最適化がそのまま両方のOSで効く。Bが要るのは、kuで作ったプログラムを、台なしで配りたくなったとき。そのときもAは無駄にならない（コンパイラ自身はAのままでよい）。
+**A is recommended.** Both ku and tku run without being made again, and the optimizations under way in `null-free` work on both OSes as they are. B is needed when programs made with ku are to be distributed without the stand. A is not wasted even then (the compiler itself can stay with A).
 
-以下はAの設計。
+What follows is the design of A.
 
-## 2. なぜ動くか
+## 2. Why it works
 
-1. **データ領域は番地0から始まる。** Level 2ではプロセスごとに64KBの空間があり、`F$Fork` と `F$Chain` は、まずモジュールを一番上の空いた8KBブロックに置き、次にデータ領域を番地0から取る。モジュールが8KB以内なら、データ領域は7ブロック、`$0000`〜`$DFFF` の56KB取れる。
-2. **FUZIXの配置と同じになる。** FUZIXの6809版は、`$0100` から読み込み、`$E000` までを使う。番地を直接使うコードが、そのまま正しく動く。
-3. **`swi` をプロセスが受け取れる。** OS-9の呼び出しは `swi2`。`swi` はプロセスごとに行き先を決められ（`F$SSWI`、A=1）、決めておけばカーネルはそこへ飛ぶだけで、ほかのことはしない。kuのプログラムは、FUZIXの呼び出しに `swi` を使っている。
+1. **The data area starts at address 0.** In Level 2 every process has a space of 64KB. `F$Fork` and `F$Chain` first put the module in the highest free 8KB block, then take the data area from address 0 up. If the module is within 8KB, the data area can have 7 blocks, the 56KB from `$0000` to `$DFFF`.
+2. **It is the same layout as FUZIX.** The 6809 version of FUZIX loads from `$0100` and uses up to `$E000`. Code that uses addresses directly runs correctly as it is.
+3. **A process can receive `swi`.** OS-9's calls are `swi2`. Where `swi` goes can be set per process (`F$SSWI`, A=1), and once set, the kernel just jumps there and does nothing else. Programs in ku use `swi` for the calls of FUZIX.
 
 ```
-$0000  台の変数とスタック（256バイト。kuのプログラムは使わない）
-$0100  実行ファイル: 命令、変数、brkで取る領域
+$0000  the stand's variables and stack (256 bytes; ku programs do not use them)
+$0100  the executable: instructions, variables, the area taken by brk
        ...
-$DFFF  スタック。その上に引数の文字列
-$E000  台のモジュール（約2KB。ブロックは8KB単位）
-$FE00  カーネルの共通の場所
+$DFFF  the stack, and above it the argument strings
+$E000  the stand's module (about 2KB; blocks are 8KB)
+$FE00  the area common to the kernel
 ```
 
-- 台の変数を `$0000` に置けるのは、kuが直接ページを使っていないから。使うように変えるときは、台と分け合う。
-- 実行ファイルの終わりの上限は、FUZIXと同じ `$DC00`。
-- 1つのプロセスで物理メモリを56KB使う。tkuの中から訳すときは2つ分の112KBと、台の8KB。
+- The stand's variables can be at `$0000` because ku does not use the direct page. If that changes, it has to be shared with the stand.
+- The limit for the end of an executable is `$DC00`, the same as on FUZIX.
+- One process uses 56KB of physical memory. Compiling from inside tku takes two of them, 112KB, plus the 8KB of the stand.
 
-## 3. 台のモジュール
+## 3. The stand module
 
-位置独立で書く、アセンブリの小さなモジュール。大きさは2KBほどの見込み。
+A small position-independent module in assembly, expected to be about 2KB.
 
-- 種類は `Prgrm+Objct`、再入可能。データの大きさ（`M$Mem`）は `$E000`。スタックと引数もこの中に入る。
-- 入口での値: Uはデータ領域の始まり（0）、DPは0、Xは引数の文字列、Dはその長さ、Yはデータ領域の終わり。
+- Its type is `Prgrm+Objct`, reentrant. The size of the data (`M$Mem`) is `$E000`, which includes the stack and the arguments.
+- Values on entry: U is the start of the data area (0), DP is 0, X is the argument string, D its length, Y the end of the data area.
 
-### 起動
+### Start-up
 
-1. スタックを `$0000` のページに移す。
-2. 自分の名前を決める。モジュールの名前が `kur` なら引数の1つ目が実行ファイル、それ以外は `/dd/lib/ku/` に自分の名前を付けたもの。
-3. 引数の文字列（終わりはCR）を空白で分け、FUZIXと同じ形（個数、番地の表、環境）をスタックの上に作る。
-4. 実行ファイルを開き、先頭の `$80A8` と大きさを確かめて `$0100` に読み、変数の場所を0で埋める。
-5. `F$SSWI` で `swi` を自分に向け、`$0110` へ飛ぶ。
+1. Move the stack to the page at `$0000`.
+2. Decide what to run. If the module's name is `kur`, the first argument is the executable; otherwise it is the module's own name under `/dd/lib/ku/`.
+3. Split the argument string (which ends in CR) at spaces, and build the same form as FUZIX (count, address table, environment) at the top of the stack.
+4. Open the executable, check the `$80A8` at its start and the size, read it to `$0100`, and fill the variables with 0.
+5. Point `swi` at itself with `F$SSWI` and jump to `$0110`.
 
-### 置き場所
+### Where things go
 
-| 何 | どこ |
+| What | Where |
 |---|---|
-| `ku`、`tku`、`kur` のモジュール（中身は同じで、名前だけ違う） | `/dd/CMDS` |
-| `ku kit` が作るもの全部と、`tku` の実行ファイル | `/dd/lib/ku` |
+| The modules `ku`, `tku` and `kur` (the same inside, only the names differ) | `/dd/CMDS` |
+| Everything made by `ku kit`, and the executable of `tku` | `/dd/lib/ku` |
 
-- プログラムの中の `/usr/lib/ku` は、台が `/dd/lib/ku` に読み替える。名前の先頭の `./` は取る。
-- 自分で作ったプログラムは `kur hello 引数` で動かす。
+- The stand turns `/usr/lib/ku` in a program into `/dd/lib/ku`. A `./` at the start of a name is removed.
+- A program you made yourself is run with `kur hello arguments`.
 
-## 4. 呼び出しの対応
+## 4. How the calls correspond
 
-kuとtkuが実際に使う呼び出しは、次の17個だけ。
+These 17 are all the calls that ku and tku actually use.
 
-| FUZIX | OS-9 | 気をつける点 |
+| FUZIX | OS-9 | What to watch |
 |---|---|---|
 | 0 `_exit` | `F$Exit` | |
-| 1 `open` | `I$Open`、`I$Create` | 作り直すときは、まず `I$Create`。`E$CEF` なら `I$Open` して `SS.Size` を0にする。フォルダはモードに `DIR.` を足す |
+| 1 `open` | `I$Open`, `I$Create` | To make a file anew, try `I$Create` first; on `E$CEF`, `I$Open` and set `SS.Size` to 0. For a folder, add `DIR.` to the mode |
 | 2 `close` | `I$Close` | |
 | 6 `unlink` | `I$Delete` | |
-| 7 `read` | `I$Read`、`I$ReadLn` | 5章 |
-| 8 `write` | `I$Write` | 端末で、行単位のときは、LFの前にCRを足す |
-| 9 `lseek` | `I$Seek` | 今の位置からは `SS.Pos`、終わりからは `SS.Size` で番地を求める |
-| 17 `dup`、36 `dup2` | `I$Dup` | 台が、番号の対応表（16個）を持つ |
-| 23 `execve` | なし | 台が、同じプロセスの中で次の実行ファイルを読み込む。`F$Chain` は要らない |
-| 29 `ioctl` | `SS.Opt` | 5章 |
-| 30 `brk`、31 `sbrk` | なし | 台が数える。スタックの下512バイトまで |
-| 32 `fork` | `F$Fork` | 5章 |
-| 35 `signal` | `F$Icpt` | 5章 |
-| 40 `pipe` | `I$Open "/pipe"`、`I$Dup` | 1つのパスを2つの番号で使う |
-| 55 `waitpid` | `F$Wait` | 終わった値がBに来る。シグナルで終わったときも同じ場所に番号が来るので、区別できない |
+| 7 `read` | `I$Read`, `I$ReadLn` | Section 5 |
+| 8 `write` | `I$Write` | On a terminal in line mode, put a CR before each LF |
+| 9 `lseek` | `I$Seek` | From the present position, use `SS.Pos`; from the end, `SS.Size` |
+| 17 `dup`, 36 `dup2` | `I$Dup` | The stand has a table of numbers (16) |
+| 23 `execve` | None | The stand reads the next executable within the same process. `F$Chain` is not needed |
+| 29 `ioctl` | `SS.Opt` | Section 5 |
+| 30 `brk`, 31 `sbrk` | None | The stand counts, up to 512 bytes below the stack |
+| 32 `fork` | `F$Fork` | Section 5 |
+| 35 `signal` | `F$Icpt` | Section 5 |
+| 40 `pipe` | `I$Open "/pipe"`, `I$Dup` | One path is used under two numbers |
+| 55 `waitpid` | `F$Wait` | The exit value comes in B. When ended by a signal its number comes in the same place, so the two cannot be told apart |
 
-間違いの番号は、よく使うものだけ読み替える: 216→2（ない）、214→13（許可がない）、218→17（もうある）、248→28（いっぱい）、226→10（子がいない）。211（ファイルの終わり）は、0バイト読めたことにする。
+Only the common error numbers are translated: 216→2 (not there), 214→13 (not permitted), 218→17 (already there), 248→28 (full), 226→10 (no child). 211 (end of file) becomes "0 bytes were read".
 
-### 台の中身の流れ
+### How the stand works inside
 
-`swi` の行き先に来たとき、Sは、`swi` が積んだ12バイト（CC、A、B、DP、X、Y、U、PC）を指している。割り込みは止まっていて、ほかのレジスタの中身は決まっていない。
+When it arrives at the destination of a `swi`, S points at the 12 bytes the `swi` pushed (CC, A, B, DP, X, Y, U, PC). Interrupts are off, and the contents of the other registers are not defined.
 
-1. DPを0にし、割り込みを許す。Sを自分のスタックに替える。`swi2` のたびにカーネルが使うスタックも、これで `$0000` のページに収まる。
-2. 積まれたDを番号として表を引き、X と、戻り番地の上にある残りの値を使って呼ぶ。
-3. 積まれたDに間違いの番号（なければ0）、Xに値を書き、`rti` で戻る。
+1. Set DP to 0 and allow interrupts. Change S to its own stack. The stack the kernel uses at every `swi2` then also stays within the page at `$0000`.
+2. Look up the pushed D in a table as the number, and make the call with X and the remaining values above the return address.
+3. Write the error number (0 if none) into the pushed D and the value into X, and return with `rti`.
 
-## 5. そのままでは合わないところ
+## 5. What does not fit as it is
 
-### `fork` と `execve`
+### `fork` and `execve`
 
-OS-9には、いまのプロセスを写す呼び出しがない。kuのコンパイラは段から段へ `execve` で移るだけなので困らない。困るのはtkuで、`fork` のあと、子が `dup2` と `close` をして `execve` する。
+OS-9 has no call that copies the present process. The compiler of ku only moves from stage to stage with `execve`, so it has no trouble. The trouble is with tku: after a `fork`, the child does `dup2` and `close`, and then `execve`.
 
-この決まった形だけを、次のように通す。tkuは変えない。
+Only this fixed pattern is supported, as follows. tku does not change.
 
-1. `fork` では、戻り先のスタック（128バイトほど）と番号の対応表を写しておき、「子になった」と答える（0を返す）。
-2. そのあとの `dup2`、`close`、`signal` は、対応表の写しだけを変える。
-3. `execve` が来たら、パス0、1、2を対応表のとおりに差し替えて、`F$Fork` で台（`kur`）を起動し、元に戻す。スタックと対応表を戻し、`fork` の続きとして、子の番号を返す。
-4. `execve` が失敗したときの `_exit` は、その値で終わった子がいたことにする。
+1. At `fork`, save the stack to be returned to (about 128 bytes) and the table of numbers, and answer "you are the child" (return 0).
+2. The `dup2`, `close` and `signal` that follow change only the copy of the table.
+3. When `execve` comes, swap paths 0, 1 and 2 as the table says, start a stand (`kur`) with `F$Fork`, and swap them back. Restore the stack and the table and return the number of the child, as the continuation of the `fork`.
+4. The `_exit` after a failed `execve` is treated as if there had been a child that ended with that value.
 
-`F$Fork` は、親のパス0、1、2だけを子に渡す。差し替えは、空いている一番小さい番号が使われる（`I$Dup`）ことを利用する。
+`F$Fork` gives the child only paths 0, 1 and 2 of the parent. The swapping relies on the lowest free number being used (`I$Dup`).
 
-### 端末
+### The terminal
 
-- **1文字ずつ読む形（tkuの編集中）:** `ioctl` で「行単位をやめる」と言われたら、`SS.Opt` の32バイトのうち、`PD.UPC` から後ろの、エコー、自動の改行、1画面ごとの停止、割り込みの文字などを全部0にする。元の値は取っておき、「行単位に戻す」で書き戻す。
-- **0.1秒待つ読み方:** `I$Read` は、頼んだ数がそろうまで戻らない。`SS.Ready` で来ている数を調べ、なければ `F$Sleep` で1〜2刻みずつ、合わせて0.1秒待つ。あれば、その数だけ読む。
-- **行単位のとき:** `I$ReadLn` で読み、終わりのCRをLFに替える。
-- 端末かどうかは、`SS.Opt` の最初の1バイトで分かる（0なら端末、1ならディスク、2ならパイプ）。
-- 線の文字とファンクションキーは、ドライバが8ビットをそのまま通すことが条件。
+- **Reading one character at a time (while editing in tku):** when `ioctl` says "leave line mode", set everything from `PD.UPC` on in the 32 bytes of `SS.Opt` to 0: echo, automatic line feed, stopping at each page, interrupt characters and so on. Keep the original values and write them back at "return to line mode".
+- **Reading with a wait of 0.1 seconds:** `I$Read` does not return until it has as many as were asked for. Look with `SS.Ready` how many have arrived; if none, `F$Sleep` 1 or 2 ticks at a time for 0.1 seconds in all. If there are some, read just that many.
+- **In line mode:** read with `I$ReadLn` and replace the CR at the end by LF.
+- Whether it is a terminal is shown by the first byte of `SS.Opt` (0 terminal, 1 disk, 2 pipe).
+- Line-drawing characters and function keys need a driver that passes 8 bits unchanged.
 
-### パイプ
+### Pipes
 
-- 書く側がみんな閉じると、読む側に `E$EOF` が来る。tkuの読み方と合う。
-- `I$Read` は、パイプでも、頼んだ数がそろうか書く側がいなくなるまで戻らない。tkuは64バイトずつ読むので、動かしたプログラムの出力が、64バイトたまるまで画面に出ない。パイプの `SS.Ready` は数を教えないので、台がパイプからは1バイトずつ読んで返す。
+- When all writers have closed it, the reader gets `E$EOF`. This matches how tku reads.
+- `I$Read` waits on a pipe, too, until it has as many as were asked for or there are no writers left. tku reads 64 bytes at a time, so the output of a program would not appear on the screen until 64 bytes had gathered. `SS.Ready` of a pipe does not give the count, so the stand reads from a pipe one byte at a time and returns it.
 
 ### Ctrl+C
 
-端末は、割り込みの文字が来ると、**最後にその端末を使ったプロセス**にシグナルを送る。tkuの中で動かしたプログラムの出力はパイプを通り、画面にはtkuが書くので、シグナルはプログラムではなくtkuに来ることがある。台は、`signal` で「無視する」と言われていて、動いている子がいれば、`F$Send` で子に渡す。
+When the interrupt character arrives, a terminal sends a signal to **the process that used the terminal last**. The output of a program run from tku goes through a pipe and tku writes to the screen, so the signal may come to tku and not to the program. If the stand has been told by `signal` to ignore it and a child is running, it passes it on to the child with `F$Send`.
 
-シグナルが来ると、待っていた `I$Read` や `F$Sleep` も途中で戻る。台は同じ呼び出しをやり直す。
+When a signal arrives, a waiting `I$Read` or `F$Sleep` also returns early. The stand makes the same call again.
 
-### ファイルの改行
+### Line ends in files
 
-OS-9の文章は、行の終わりがCR。kuのソースはLF。`ku-lex` は、CRを空白として読み飛ばすので、CRだけの文章は全体が1行に見える。
+In OS-9 texts, lines end in CR. The sources of ku have LF. `ku-lex` skips CR as a space, so a text with only CR looks like a single line.
 
-名前が `.ku` で終わるファイルに限り、台が読むときにCRをLFに、書くときにLFをCRに替える。1文字ずつの置き換えなので、長さも番地も変わらない。OS-9の `list` やほかのエディタでも、そのまま読める。FUZIXから持ってきた、行の終わりがLFのファイルも読める。
+Only for files whose name ends in `.ku`, the stand changes CR to LF when reading and LF to CR when writing. One character replaces one, so neither lengths nor positions change. OS-9's `list` and other editors can read them as they are. Files brought from FUZIX, with lines ending in LF, can be read too.
 
-### フォルダ
+### Folders
 
-OS-9のフォルダは、32バイトの記録の並び。名前が29バイト（最後の文字は最上位ビットが立つ）、場所が3バイト。FUZIXは、番号2バイトと名前30バイトで、同じ32バイト。台が、記録ごとに並べ替える。
+A folder in OS-9 is a sequence of 32-byte records: 29 bytes of name (the last character has its top bit set) and 3 of location. In FUZIX it is 2 bytes of number and 30 of name, 32 as well. The stand rearranges each record.
 
-## 6. 作る順番
+## 6. The order of building
 
-1. **まねる環境。** `swi2` の後ろの番号で分けて、上の表の呼び出しに答える。`F$SSWI`、7ブロックまでの制限、`swi2` のたびにスタックの下を壊すこともまねる。FUZIX用の `src/fuzix.rs` と同じように、間違った番地を読み書きしたら止める。
-2. **台の、読み込みと基本の呼び出し**（0、1、2、6、7、8、9、30、31）。`ku-lex` を1つだけ動かす。
-3. **`execve`。** `ku -O0 hello.ku` が最後まで通り、FUZIXで訳したものと1バイトも違わないことを確かめる。`-O2` と、自分自身の翻訳も。
-4. **端末、フォルダ、`fork`、パイプ、シグナル。** `tests/tku.rs` のキーと画面の試験を、OS-9のまねの上でもそのまま通す。
-5. **`ku kit` にOS-9用の置き方を足す。** モジュールの見出しの検査値と、終わりのCRC（24ビット）を付けて、3つの名前で書き出す。
-6. **実機。**
+1. **An imitated environment.** It branches on the number after `swi2` and answers the calls in the table above. It also imitates `F$SSWI`, the limit of 7 blocks, and the destruction below the stack at every `swi2`. As in `src/fuzix.rs` for FUZIX, it stops on reads and writes at wrong addresses.
+2. **Loading and the basic calls of the stand** (0, 1, 2, 6, 7, 8, 9, 30, 31). Run just `ku-lex`.
+3. **`execve`.** Check that `ku -O0 hello.ku` goes through to the end and does not differ by a single byte from what is compiled on FUZIX. Then `-O2`, and compiling itself.
+4. **The terminal, folders, `fork`, pipes, signals.** The tests of keys and screen in `tests/tku.rs` should pass unchanged on the imitation of OS-9.
+5. **Add the layout for OS-9 to `ku kit`.** Write the module under its three names, with the check value of the header and the CRC (24 bits) at the end.
+6. **The real machine.**
 
-1から4までは、コンパイラのファイルに触らずにできる。5で触るのは `src/lib.rs` の `kit` だけ。
+1 to 4 can be done without touching the files of the compiler. 5 touches only `kit` in `src/lib.rs`.
 
-## 7. 実機で先に確かめること
+## 7. What to check first on the real machine
 
-- **`$E000` のブロックがモジュールに使えるか。** 機種によっては、一番上のブロックをカーネルが使い、プロセスに渡さない。その場合データ領域は48KBになり、いまの `ku-parse` は `-O2` で作っても入らない。`F$Mem` に `$E000` を頼んで、通るかどうかで分かる。
-- 空きメモリが128KB以上あるか（tkuの中から訳すとき）。
-- 端末のドライバが、8ビットの文字とESCをそのまま通し、`SS.Ready` に数を返すか。
-- `/pipe` と、それを扱う `pipeman` が組み込まれているか。
+- **Whether the block at `$E000` can be used for a module.** On some machines the kernel uses the top block and does not give it to processes. The data area is then 48KB, and the present `ku-parse` does not fit even when made with `-O2`. Ask `F$Mem` for `$E000` and see whether it succeeds.
+- Whether 128KB or more of memory is free (when compiling from inside tku).
+- Whether the terminal driver passes 8-bit characters and ESC unchanged and returns a count for `SS.Ready`.
+- Whether `/pipe`, and the `pipeman` that handles it, are installed.
 
-## 8. 読んだファイル
+## 8. Files that were read
 
-| 確かめたこと | NitrOS-9のファイル |
+| What was checked | File of NitrOS-9 |
 |---|---|
-| `swi` の行き先と、飛ぶときのスタック | `level1/modules/kernel/fsswi.asm`、`level2/modules/kernel/krn.asm` |
-| モジュールとデータ領域を置く順番、入口での値 | `level1/modules/kernel/fchain.asm`、`ffork.asm`、`fmem.asm`、`level2/modules/kernel/ffreehb.asm` |
-| 待つ、終わりの値、シグナル | `fwait.asm`、`fsleep.asm`、`ficpt.asm` |
-| パイプの終わりと、読む数 | `level1/modules/pipeman.asm` |
-| 端末の書き方と、最後に使ったプロセス | `level1/modules/scf.asm`、`defs/scf.d` |
-| `SS.Opt` と `I$Dup` | `level1/modules/ioman.asm` |
-| 番号 | `defs/os9.d` |
+| Where `swi` goes, and the stack at the jump | `level1/modules/kernel/fsswi.asm`, `level2/modules/kernel/krn.asm` |
+| The order of placing module and data area, values on entry | `level1/modules/kernel/fchain.asm`, `ffork.asm`, `fmem.asm`, `level2/modules/kernel/ffreehb.asm` |
+| Waiting, exit values, signals | `fwait.asm`, `fsleep.asm`, `ficpt.asm` |
+| The end of a pipe, and how much is read | `level1/modules/pipeman.asm` |
+| Writing to a terminal, and the process that used it last | `level1/modules/scf.asm`, `defs/scf.d` |
+| `SS.Opt` and `I$Dup` | `level1/modules/ioman.asm` |
+| Numbers | `defs/os9.d` |
 
-AとBの大きさの見込みは、`-O2` ではなくRust版で作った `ku-parse`（35.5KB）を逆アセンブルし、番地を使う命令を数えたもの。
+The expected sizes for A and B come from disassembling a `ku-parse` made with the Rust version, not with `-O2` (35.5KB), and counting the instructions that use addresses.

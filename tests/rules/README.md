@@ -1,38 +1,40 @@
-# 規則の例
+# Examples of the rules
 
-`LANGUAGE.md` の規則を1つずつ、短いプログラムで確かめる。答えは `LANGUAGE.md` から決める。コンパイラの出力を写してはいけない。合わなければ、コンパイラか `LANGUAGE.md` のどちらかを直す。
+[日本語](../../docs/ja/rules.md)
+
+The rules of `LANGUAGE.md` are checked one by one with short programs. The answers are decided from `LANGUAGE.md`; never copy the output of a compiler. If they do not match, fix either the compiler or `LANGUAGE.md`.
 
 ```
-cargo test --release --test rules                        # Rust版、4通りの設定
-cargo test --release --test selfhost what_the_spec_says  # ku版、-O0 -O1 -O2
+cargo test --release --test rules                        # Rust version, 4 settings
+cargo test --release --test selfhost what_the_spec_says  # ku version, -O0 -O1 -O2
 ```
 
-どのコンパイラも使える。読む部分は `tests/common/rules.rs`。
+Any compiler can use them. The part that reads them is `tests/common/rules.rs`.
 
-## 書き方
+## How they are written
 
-ファイル名の頭の数は `LANGUAGE.md` の章。中身は次の行の並び。
+The number at the start of a file name is the chapter of `LANGUAGE.md`. The contents are a sequence of these lines.
 
-| 行 | 意味 |
+| Line | Meaning |
 |---|---|
-| `# 13.9 ...` | ここからの例が確かめる規則 |
-| `= 文字 [3]` | 訳せて動き、`文字` を書いて3で終わる。`[0]` は省ける。`\n` は改行。`$` があれば、そこまでを比べる |
-| `! 4 moved` | 4行目に、`moved` という種類の間違いがある |
-| `! a:2 private` | ファイル `a.ku` の2行目に間違いがある |
-| `@ a` | ここからはファイル `a.ku` |
-| ほかの行 | プログラム。`fn main(` がなければ、全体を `fn main() { }` で包む（行番号は変わらない） |
+| `# 13.9 ...` | The rule that the examples from here on check |
+| `= text [3]` | It compiles and runs, writes `text` and ends with 3. `[0]` can be left out. `\n` is a new line. If there is a `$`, only what comes before it is compared |
+| `! 4 moved` | There is a mistake of the kind `moved` on line 4 |
+| `! a:2 private` | There is a mistake on line 2 of the file `a.ku` |
+| `@ a` | From here on it is the file `a.ku` |
+| Any other line | The program. If there is no `fn main(`, the whole is wrapped in `fn main() { }` (line numbers do not change) |
 
-間違いは行と種類だけを比べる。文章はコンパイラごとに違ってよい。種類と、それぞれが使う言葉の対応は `rules.rs` の `KINDS`。
+Of a mistake, only the line and the kind are compared. The text may differ between compilers. The kinds, and the words each compiler uses for them, are in `KINDS` in `rules.rs`.
 
-違ってよいものの一覧は `CONFORMANCE.md` の22章。
+What may differ is listed in chapter 22 of `CONFORMANCE.md`.
 
-## ここにない規則
+## Rules that are not here
 
-| 規則 | 確かめるところ |
+| Rule | Where it is checked |
 |---|---|
-| デバイスの読み書き（3章） | `tests/common/device.rs` |
-| 整数の境界のすべての組み合わせ（25章） | `tests/selfhost.rs` の `edges_of_integers`、`tests/programs.rs` |
-| 見えるものの検査（26章）の細かい例 | `tests/common/views.rs` |
-| 範囲の検査が消えるとき（27章） | `tests/ranges.rs`、`tests/common/ranges.rs` |
-| OSの呼び出し（20章） | `tests/fuzix.rs` |
-| 自分自身を訳して同じになること（11章） | `tests/selfhost.rs` の `compiles_itself` |
+| Reading and writing devices (chapter 3) | `tests/common/device.rs` |
+| All combinations at the edges of integers (chapter 25) | `edges_of_integers` in `tests/selfhost.rs`, `tests/programs.rs` |
+| Detailed examples of checking views (chapter 26) | `tests/common/views.rs` |
+| When range checks disappear (chapter 27) | `tests/ranges.rs`, `tests/common/ranges.rs` |
+| OS calls (chapter 20) | `tests/fuzix.rs` |
+| Compiling itself gives the same (chapter 11) | `compiles_itself` in `tests/selfhost.rs` |

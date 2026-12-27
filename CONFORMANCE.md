@@ -1,80 +1,82 @@
-# 2つのコンパイラが同じであること
+# The two compilers are the same
 
-コンパイラは2つある。Rustで書いたもの（`src/`）と、kuで書いたもの（`self/`）。受け取るプログラム、その答え、間違いの行は同じでなければならない。安全の保証に違いがあれば、どちらかの間違いとして直す。
+[日本語](docs/ja/CONFORMANCE.md)
 
-この文書の章の番号は話題の番号で、`SPEC.md` から分けたほかの文書と共通。同じ話題なら同じ番号になる。飛んでいる番号の話題は、ほかの文書にある（`SPEC.md` の索引）。
+There are two compilers, one written in Rust (`src/`) and one written in ku (`self/`). The programs they accept, the answers those give, and the lines of mistakes must be the same. If what they guarantee about safety differs, one of them is wrong and is fixed.
 
-## 規則と、確かめるところ
+The chapter numbers are numbers of topics, shared with the other documents that were split from `SPEC.md`: the same topic has the same number everywhere. A topic whose number is missing here is in another document (see the index in `SPEC.md`).
 
-`tests/rules/` に、`LANGUAGE.md` の規則ごとの例がある（書き方は `tests/rules/README.md`）。答えは規則から決めたもので、コンパイラの出力を写したものではない。
+## The rules, and where they are checked
+
+`tests/rules/` has examples for each rule of `LANGUAGE.md` (how they are written is in `tests/rules/README.md`). The answers were decided from the rules, not copied from the output of a compiler.
 
 ```
-cargo test --release                                      # 全部
-cargo test --release --test rules                         # 規則の例、Rust版、4通りの設定
-cargo test --release --test selfhost what_the_spec_says   # 規則の例、ku版、-O0 -O1 -O2
+cargo test --release                                      # everything
+cargo test --release --test rules                         # examples of the rules, Rust version, 4 settings
+cargo test --release --test selfhost what_the_spec_says   # examples of the rules, ku version, -O0 -O1 -O2
 ```
 
-## 22. 違ってよいもの
+## 22. What may differ
 
-違ってよいのは次のものだけ。
+Only the following may differ.
 
-| 違い | 理由 |
+| Difference | Why |
 |---|---|
-| 間違いの文章 | ku版は文章に使えるメモリが少ないので短い。行と種類は同じ |
-| 使われない関数の間違いは、ku版では `-c` のときだけ出る | 普段の訳す時間を増やさないため |
-| 大きいコピーの注意（`IMPLEMENTATION.md` の9章）はRust版だけが出す | 間違いではない |
-| 型は1つの関数で160個まで、式の入れ子の深さ、メモリの不足 | 64KBに収めるため。超えれば理由を言って止まり、間違ったものは作らない |
-| 出来上がりの命令 | 探し方が違う。答えは同じ |
-| `extern fn` は `os.sys` と、コンパイラ自身が使う `catch` の2つだけ | ku版にはアセンブラがない |
+| The texts of mistakes | The ku version has less memory for texts, so they are short. The line and the kind are the same |
+| Mistakes in unused functions appear in the ku version only with `-c` | To keep ordinary compilation from taking longer |
+| Only the Rust version gives the note about large copies (chapter 9 of `IMPLEMENTATION.md`) | It is not a mistake |
+| Up to 160 types in one function, how deep expressions nest, running out of memory | To fit in 64KB. Beyond that it says why and stops; it never makes something wrong |
+| The instructions in the result | They are searched for differently. The answers are the same |
+| `extern fn` is only `os.sys` and the `catch` used by the compiler itself | The ku version has no assembler |
 
-### 確かめ方
+### How it is checked
 
-- 乱数で作ったプログラムと例題を、Rust版の前の段で木にし、kuの後ろの段で訳して、動かした結果を比べる（`tests/stages.rs`）。
-- ソースから全部kuの段で訳して比べ、3つのレベルで自分自身を2回ずつ訳して同じになることを確かめる。1つのコマンドとしても動かす（`tests/selfhost.rs`）。
-- 規則ごとの例を、両方の版で訳して動かす。答えは `LANGUAGE.md` から決めたもので、片方の版の出力を写したものではない。例と規則の対応は `tests/rules/`（書き方は `tests/rules/README.md`）。
-- デバイスの読み書きは、まねた環境に置いたデバイスが見た順番で確かめる（`tests/common/device.rs`）。
-- コンパイラの段は `unsafe` なので、確保したメモリの外に触れても普通は分からない。試験では、確保するたびに隙間を空けた段を作り、隙間に触れたらその場で止める（`tests/common/fences.ku`）。規則の例と乱数のプログラムを、これで訳す。
-- この比較で、Rust版の間違いが1つ見つかった。構造体のコピーで、`st[f()] = st[g()]` の番地を2バイトごとに計算し直していた。直して試験に加えた。
+- Random programs and the examples are turned into trees by the early stages of the Rust version and compiled by the later stages in ku, and the results of running them are compared (`tests/stages.rs`).
+- They are also compiled from source entirely by the stages in ku and compared, and each of the three levels compiles itself twice to check that the result is the same. It is run as a single command too (`tests/selfhost.rs`).
+- The examples for each rule are compiled and run with both versions. The answers were decided from `LANGUAGE.md`, not copied from the output of one version. Which example goes with which rule is in `tests/rules/` (how they are written is in `tests/rules/README.md`).
+- Reads and writes of devices are checked by the order seen by a device placed in the imitated environment (`tests/common/device.rs`).
+- The stages of the compiler are `unsafe`, so touching memory outside what was allocated would normally go unnoticed. For the tests, stages are made that leave a gap at each allocation and stop on the spot when a gap is touched (`tests/common/fences.ku`). The examples of the rules and the random programs are compiled with these.
+- This comparison found one mistake in the Rust version: when copying a struct, `st[f()] = st[g()]` worked out the address again for every two bytes. It was fixed and added to the tests.
 
-## 7. 評価の順番
+## 7. Order of evaluation
 
-`tests/left_to_right.ku` が、約80通りの式を両処理系のすべての設定で確かめる。
+`tests/left_to_right.ku` checks about 80 expressions in both implementations with all settings.
 
-## 14. クロージャ
+## 14. Closures
 
-- **FUZIX**: 固定番地なので、そのまま使える。例題 `closures.ku` の出力が、OSなしの環境と同じになることを確かめた。
+- **FUZIX**: the address is fixed, so they work as they are. The output of the example `closures.ku` was checked to be the same as without an OS.
 
-## 17. 埋め込み
+## 17. Inlining
 
-乱数で作ったプログラムを、埋め込みなし、得なら使う、可能な限り全部、の3通りを含む5通りの設定で訳し、結果が同じことを確かめた（4種類の乱数テストで合計約2,000本）。途中で、32ビットの足し算の結果が変数に残らない誤りが1つ見つかり、直した。
+Random programs were compiled with 5 settings, among them no inlining, inlining where it pays, and inlining everything possible, and the results were checked to be the same (about 2,000 programs in all, in 4 kinds of random tests). Along the way one mistake was found, where the result of a 32-bit addition was not kept in its variable, and fixed.
 
-## 18. コレクションとイテレータ
+## 18. Collections and iterators
 
-スライス、リスト、イテレータ、`min` などを混ぜた乱数プログラムを、Rustで同じ計算をした結果と比べた（520本、5通りの設定）。ほかに、機能ごとの例が約55、間違った使い方が約15。
+Random programs mixing slices, lists, iterators, `min` and others were compared with the results of the same calculation in Rust (520 programs, 5 settings). There are also about 55 examples of single features and about 15 of wrong use.
 
-## 20. FUZIXの呼び出し
+## 20. The calls of FUZIX
 
-`ku run` と `ku test` は、FUZIXの呼び出しをまねる環境で動かす。FUZIXのソースから、見出しの検査、起動時のスタック、`swi` の受け渡し、番号とエラーを写した。
+`ku run` and `ku test` run programs in an environment that imitates the calls of FUZIX. The check of the header, the stack at start-up, passing through `swi`, and the numbers and errors were taken from the source of FUZIX.
 
-- 実機なら気づきにくい間違いも止める。プログラムの外への読み書き、0にしてもらえない場所の使用。1命令ごとに、スタックの下の12バイトも壊す（割り込みがいつ来てもよいことの確認）。
-- `ku run` のファイルは、いまいるフォルダの中だけ。`..` や、外へ出るリンクは「許可がない」になる。
-- `ku test` のファイルはメモリの中だけにあり、テストごとに空から始まる。
-- まねているのは、`LIBRARY.md` の20章の表の関数が使うもの。ほかの番号を `sys` で呼ぶと、まねできないと言って止まる。
+- It also stops on mistakes that would be hard to notice on the real machine: reads and writes outside the program, and use of places that nobody sets to 0. After every instruction it destroys the 12 bytes below the stack as well (to check that an interrupt may come at any time).
+- For `ku run`, files are only those inside the current folder. `..`, and links that lead outside, give "not permitted".
+- For `ku test`, files exist only in memory and each test starts with none.
+- What is imitated is what the functions in the tables of chapter 20 of `LIBRARY.md` use. Calling any other number with `sys` stops, saying that it cannot be imitated.
 
-本物のFUZIX（Multicomp09版、`rs6809-fpga` のもの）の上でも、エミュレータの `rs6809` で動かして確かめた。`ku` が自分自身を `-O0`、`-O1`、`-O2` で2回ずつ訳し、2回とも同じものになる。やり方は [DEMO.md](DEMO.md) に。実機（Tang Nano 20K）でも `ku` と `tku` が動き、`-O0` の自己コンパイルは2回とも同じ9つのファイルになった（16分55秒）。
+It was checked on the real FUZIX too (the Multicomp09 version from `rs6809-fpga`), running in the `rs6809` emulator. `ku` compiles itself twice each with `-O0`, `-O1` and `-O2`, and both times give the same. How to do it is in [DEMO.md](DEMO.md). On the board (Tang Nano 20K), too, `ku` and `tku` run, and compiling itself with `-O0` gave the same 9 files both times (16 minutes 55 seconds).
 
-## 23. 失敗を返す式と、値を埋めた文章
+## 23. Expressions that return failure, and text with values in it
 
-乱数で作った、失敗を返し合う関数の組と、いろいろな型と幅の `print`、`format` を、Rustで同じ計算をした結果と比べた。Rust版は3通りの設定、kuで書いた版は3つのレベル（`tests/options.rs`、`tests/selfhost.rs`）。間違った使い方は37通りで、どちらの版も同じ行を指す。
+Random sets of functions that return failures to each other, and `print` and `format` with various types and widths, were compared with the results of the same calculation in Rust: 3 settings for the Rust version, 3 levels for the one written in ku (`tests/options.rs`, `tests/selfhost.rs`). There are 37 kinds of wrong use, and both versions point at the same line.
 
-## 25. 整数の境界
+## 25. The edges of integers
 
-`tests/selfhost.rs` の `edges_of_integers` が、6つの型の境界の値を、関数に渡した値、値の見えている変数、定数の3通りで計算し、別に求めた答えと、両処理系のすべての設定で比べる。
+`edges_of_integers` in `tests/selfhost.rs` works out values at the edges of the 6 types in 3 ways (passed to a function, in variables whose value is visible, and as constants) and compares them with answers obtained separately, in both implementations with all settings.
 
-## 26. 見えるものの検査
+## 26. Checking views
 
-`tests/borrow.rs` に、正しい例と間違った例がある。
+`tests/borrow.rs` has right and wrong examples.
 
-## 27. 範囲の検査
+## 27. Range checks
 
-`tests/ranges.rs` と `tests/selfhost.rs` に、止まる例と検査が消える例の表がある。そのほかに、乱数で作ったプログラムを、検査を全部残したものと並べて動かし、同じになることを確かめる。
+`tests/ranges.rs` and `tests/selfhost.rs` have tables of examples that stop, and of examples whose checks disappear. In addition, random programs are run side by side with ones where all checks were left in, to check that they do the same.

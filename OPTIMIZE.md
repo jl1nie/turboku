@@ -1,12 +1,14 @@
-# ku-gen2（`-O2` の段）の最適化の計画
+# The plan for optimizing ku-gen2 (the stage of `-O2`)
 
-2026-12-26。作業はブランチ `null-free` の `self/gen2/src` で行う。段の間のファイルの形は変えない。ほかの段で変えたのは、項目5の `self/opt/src/loops.ku` だけ。
+[日本語](docs/ja/OPTIMIZE.md)
 
-## いまの位置
+2026-12-26. The work is in `self/gen2/src` on the branch `null-free`. The format of the files between the stages does not change. The only other stage changed was `self/opt/src/loops.ku`, for item 5.
 
-項目1〜7と、その後の追加を終えた。項目8は、測ってやめた（2026-12-26）。`cargo run --release --bin stages 2` の値（サイクル数）。`始め` は、この計画を書いたときの `-O2`。
+## Where it stands
 
-| | Rust版 | gcc 4.3.6 | 始め | `-O2` |
+Items 1 to 7, and the later additions, are finished. Item 8 was measured and given up (2026-12-26). These are the values of `cargo run --release --bin stages 2` (cycles). `Start` is `-O2` when this plan was written.
+
+| | Rust version | gcc 4.3.6 | Start | `-O2` |
 |---|---|---|---|---|
 | objmove | 1,667 | 1,509 | 1,772 | 1,500 |
 | collide | 10,180 | 7,644 | 11,020 | 6,419 |
@@ -25,175 +27,175 @@
 | mix16 | 262,210 |  | 278,655 | 262,275 |
 | switch16 | 63,726 |  | 51,691 | 52,403 |
 
-幾何平均はRust版の0.86倍、gccの0.69倍。上の表のgccは、公開されている4.3.6の `-O2` の値で、これに負けているものはない。`list16` と `switch16` の「始め」は、置き方の候補を2つに減らした後に測った値。
+The geometric mean is 0.86 of the Rust version and 0.69 of gcc. The gcc in the table is the published `-O2` of 4.3.6, and none of the programs is slower than it. The `Start` of `list16` and `switch16` was measured after the candidates for placement were reduced to 2.
 
-gcc 4.6.4で最適化の設定を変えて測った値と比べると、次のとおり（`ku` のサイクル数 ÷ gccのサイクル数の幾何平均。`checksum` はgccの答えが違うので外した。`-O3` の `bcdscore` は測れていない）。
+Compared with measurements of gcc 4.6.4 at different settings, it is as follows (geometric mean of the cycles of `ku` ÷ those of gcc; `checksum` is left out because gcc's answer differs; `bcdscore` at `-O3` could not be measured).
 
-| gcc 4.6.4 | `bench/game` | `bench/kr16` | `ku` が遅いもの |
+| gcc 4.6.4 | `bench/game` | `bench/kr16` | Where `ku` is slower |
 |---|---|---|---|
-| `-O1` | 0.46 | 0.61 | なし |
-| `-O2` | 0.54 | 0.63 | なし |
-| `-O3` | 0.70 | 0.62 | `objmove` 1.20、`clamp` 1.33、`list16` 1.11 |
+| `-O1` | 0.46 | 0.61 | None |
+| `-O2` | 0.54 | 0.63 | None |
+| `-O3` | 0.70 | 0.62 | `objmove` 1.20, `clamp` 1.33, `list16` 1.11 |
 | `-Os` | 0.45 | 0.61 | `insertion_sort` 1.08 |
 
-`clamp` と `objmove` の `-O3` は、ループを全部展開したもの。展開はコードを大きくするので、しない。
+At `-O3`, `clamp` and `objmove` have all their loops unrolled. Unrolling makes the code larger, so we do not do it.
 
-**目標と結果:** gccに負けていた5本のすべてで追いつき、`crc16` はRust版を抜いた。幾何平均の目標（gccの0.80倍）も越えた。
+**Aim and result:** all 5 programs that were behind gcc have caught up, and `crc16` has passed the Rust version. The aim for the geometric mean (0.80 of gcc) was also exceeded.
 
-## 進める順番
+## The order of work
 
-効きそうな順で、上のものほど手間も小さい。「見積り」は、始める前に、下の命令の並びからサイクル数を数えただけのもので、測っていない。
+In order of likely effect; those higher up also take less work. The "estimate" was made before starting, only by counting cycles in the instruction sequences below, and was not measured.
 
-### 1. `inc` `dec` の直後の読み直しをなくす
+### 1. Do not read again right after `inc` and `dec`
 
-**済み。** フラグの知識は `Facts` の `z` にあり、ラベルも越える。戻ってきたときにDやBにある変数は、ループの前で1回読む（`early`）。
+**Done.** What is known of the flags is in `z` of `Facts` and carries across labels. A variable that is in D or B when a turn comes back is read once before the loop (`early`).
 
 ```
         dec   3,s
-        ldb   3,s        ; Zはdecがもう立てている
+        ldb   3,s        ; dec has already set Z
         bne   loop
 ```
 
-- `crc16`、`list16`、`memops` など、カウンタをスタックに置いたループのほとんどに出る。
-- `gen.ku` は `nz` で「フラグがBかDの値を表している」ことだけを覚えている。これに「フラグが変数 v の値を表している」を足し、`cond` で0と比べるときに使う。`inc` `dec` はVも変えるので、使えるのは等しいかどうかと、負かどうかだけ。
-- 本当の効き目は、Bを壊さなくなること。`crc16` の内側のループでは `crc` がDに残り、`ldb ,s` と `ldd ,s` も消える。初期値の `ldb #8`、`stb 3,s` は、`ldd` より前に置くか、`clr` やXで書く必要がある。
-- 見積り: `crc16` は1周で約12サイクル、全体で25%ほど。Rust版との差がほぼ埋まる。
+- It appears in almost every loop whose counter is on the stack, such as `crc16`, `list16` and `memops`.
+- `gen.ku` remembers in `nz` only that "the flags stand for the value of B or D". Add "the flags stand for the value of variable v", and use it when `cond` compares with 0. `inc` and `dec` also change V, so it can be used only for equality and for whether it is negative.
+- The real gain is that B is no longer destroyed. In the inner loop of `crc16`, `crc` stays in D, and `ldb ,s` and `ldd ,s` go away too. The `ldb #8`, `stb 3,s` for the first value has to be placed before the `ldd` or written with `clr` or X.
+- Estimate: about 12 cycles per turn in `crc16`, about 25% overall. It nearly closes the gap to the Rust version.
 
-### 2. 書いた直後の値を覚える
+### 2. Remember a value just written
 
-**済み。** `store` が、番地ではなく値の式を調べていた。`objmove` は1,772から1,596。
+**Done.** `store` was looking at the expression of the value and not at the address. `objmove` went from 1,772 to 1,596.
 
 ```
         std   ,u
-L:      ldd   ,u         ; どちらの道から来ても、Dは ,u と同じ
+L:      ldd   ,u         ; whichever way it comes from, D is the same as ,u
         cmpd  #$f800
 ```
 
-- `objmove` に4か所。合流点の `meet` は両方で分かっていることだけを残すので、片方が「読んだ」、もう片方が「書いた」のとき、同じ式として覚えていないと消えない。`store_way` が書いたあとに `LOAD` の式を `learn` しているか、木の比べ方（`look.same`）が合っているかを見る。
-- 数から作った番地（デバイス）は覚えてはいけない。`look.is_io` で除く。
-- 見積り: `objmove` は1周で最大20サイクル、全体で最大18%。gccに追いつく。
+- There are 4 places in `objmove`. `meet`, where paths join, keeps only what is known on both. If one side "read" and the other "wrote", it does not go away unless both are remembered as the same expression. See whether `store_way` does `learn` with a `LOAD` expression after writing, and whether trees are compared properly (`look.same`).
+- Addresses made from numbers (devices) must not be remembered. Exclude them with `look.is_io`.
+- Estimate: up to 20 cycles per turn in `objmove`, up to 18% overall. It catches up with gcc.
 
-### 3. `ldu` `ldy` のフラグを使う
+### 3. Use the flags of `ldu` and `ldy`
 
-**済み。** `peep.ku` ではなく、`gen.ku` のフラグの知識で行う。「逆の組」は、`leau` のすぐ後で0と比べるときだけ試す（`gen.wish`）。
+**Done.** Not in `peep.ku` but with the knowledge of flags in `gen.ku`. The "swapped pair" is tried only when comparing with 0 right after a `leau` (`gen.wish`).
 
 ```
         ldu   2,y
-        leax  ,u         ; ldu がもうZを立てている
+        leax  ,u         ; ldu has already set Z
         beq   none
 ```
 
-- `null` をなくしたので、`Option<*T>` の判定はすべてこの形になる。コンパイラ自身にも多い。
-- `peep.ku` で、`LDU`/`LDY`/`LEAY` のすぐ後の `LEAX ,r` と `BEQ`/`BNE` を見る。Xがその後で使われないときだけ消す。
-- `leau` はフラグを変えない。`leau -1,u`、`leax ,u`、`bne` の形（`checksum`、`memops`）は、カウンタをYに、ポインタをUに置けば `leay -1,y`、`bne` になる。`place.ku` の「逆の組」の試しは、訳す時間を減らすために消した。0と比べるカウンタがある関数でだけ、また行う。
-- 見積り: 1か所4サイクル。`checksum` で5%。
+- Since `null` was removed, every test of an `Option<*T>` has this form. There are many in the compiler itself.
+- In `peep.ku`, look for `LEAX ,r` and `BEQ`/`BNE` right after `LDU`/`LDY`/`LEAY`. Remove it only when X is not used after that.
+- `leau` does not change the flags. The form `leau -1,u`, `leax ,u`, `bne` (`checksum`, `memops`) becomes `leay -1,y`, `bne` if the counter is in Y and the pointer in U. The trial of the "swapped pair" in `place.ku` had been removed to save time in compiling. Do it again only in functions that have a counter compared with 0.
+- Estimate: 4 cycles each. 5% for `checksum`.
 
-### 4. 回転の形を見つける
+### 4. Recognize rotations
 
-**済み。** `gen.ku` の `turned`。`checksum` は4,745から3,592。
+**Done.** `turned` in `gen.ku`. `checksum` went from 4,745 to 3,592.
 
-`(h << 1) | (h >> 7)` は `aslb`、`adcb #0`。`>>` と `<<` が逆なら `lsrb`、`bcc`、`orb #$80`。16ビットなら `aslb`、`rola`、`adcb #0`。
+`(h << 1) | (h >> 7)` is `aslb`, `adcb #0`. With `>>` and `<<` the other way round it is `lsrb`, `bcc`, `orb #$80`. For 16 bits, `aslb`, `rola`, `adcb #0`.
 
-- `bin1` と `bin2` の `OR`、`XOR`、`ADD` で、両側が同じ値のずらしで、ずらす数の合計が8か16のとき。
-- 見積り: `checksum` は1周で約20サイクル、全体で25%ほど。gccを抜く。
+- For `OR`, `XOR` and `ADD` in `bin1` and `bin2`, when both sides shift the same value and the counts add up to 8 or 16.
+- Estimate: about 20 cycles per turn in `checksum`, about 25% overall. It passes gcc.
 
-### 5. ループの中で変わらない番地
+### 5. Addresses that do not change in a loop
 
-**済み。** 変わらない要素を前に出すのは `ku-opt` の `still`。書き込みも呼び出しもないループで、添字が1バイトのものだけ。`collide` は11,020から9,949。フレームの番地はXから一時変数に置いて比べる。終わりの番地も、`ku-opt` の `near` がループの前で1回だけ作る。
+**Done.** Moving elements that do not change in front of the loop is done by `still` in `ku-opt`, only for loops with neither writes nor calls and for one-byte indexes. `collide` went from 11,020 to 9,949. An address in the frame goes from X to a temporary for comparing. The address of the end is also made only once before the loop, by `near` in `ku-opt`.
 
 ```
         ldb   ,s
         ldx   #sx
-        ldb   b,x        ; iは内側のループで変わらない
+        ldb   b,x        ; i does not change in the inner loop
 ```
 
-- `collide` の `sx[i]`、`sw[i]`、`list16` の配列の終わり（毎回 `leax 133,s`、`tfr x,d`、`std 3,s`、`tfr u,d`、`cmpd 3,s`）。
-- 値をループの前に出すのは木の仕事で、`ku-opt`（`self/opt/src/loops.ku`）に近い。まず `ku-gen2` でできる分として、フレームの番地との比較を、Dを通さず `cmpu`/`cmpy` にする。終わりの番地はループの前に1回だけ作る。
-- `ku-opt` を変えるときは、`-O1` にも効くので分けて測る。
+- `sx[i]` and `sw[i]` in `collide`; the end of the array in `list16` (`leax 133,s`, `tfr x,d`, `std 3,s`, `tfr u,d`, `cmpd 3,s` every time).
+- Moving a value in front of a loop is work on the tree and belongs near `ku-opt` (`self/opt/src/loops.ku`). First, as the part that `ku-gen2` can do, compare with an address in the frame by `cmpu`/`cmpy` without going through D, and make the end address only once before the loop.
+- Changes to `ku-opt` also affect `-O1`, so measure them separately.
 
-### 6. 必ず1回は回るループ
+### 6. Loops that always run at least once
 
-**済み。** `gen.ku` の `sure`。
+**Done.** `sure` in `gen.ku`.
 
-始めの値と終わりの値が定数で、最初の判定が必ず成り立つなら、`bra test` を出さない。`objmove`、`memops`、`checksum` の入口。効き目は小さい（1回のループにつき3サイクルと2バイト）。
+If the first and last values are constants and the first test always holds, leave out the `bra test`. It is the entry of `objmove`, `memops` and `checksum`. The effect is small (3 cycles and 2 bytes per loop).
 
-### 7. 2つの値だけの `SWITCH`
+### 7. A `SWITCH` with only two cases
 
-**何もしなかった。** `peep.ku` の分岐の整理が、すでに `IF` と同じ並びにしている。
+**Nothing was done.** The tidying of branches in `peep.ku` already makes the same sequence as for an `IF`.
 
-`match` で `Option<*T>` を分けると、`ku-lower` は `SWITCH` を作る。場合が1つと「それ以外」だけなら、`gen.ku` の `switch` で `IF` と同じ出し方をする。
+When a `match` separates an `Option<*T>`, `ku-lower` makes a `SWITCH`. If there is only one case and "anything else", `switch` in `gen.ku` writes it as it would an `IF`.
 
-### 8. 直接ページ
+### 8. The direct page
 
-**やめた。** `-O2` の時間に占める分を、7つの段のうち6つを実際に動かして数えた。すべての変数を移せたとしても2〜5%（`ku-gen2` で5.1%）で、それにはプログラム全体の呼び出しの木が要る。木が要らない「ほかの関数を呼ばない関数だけ」なら0.02〜1.2%。`ku-gen2` に残っている3.6KBのメモリと、本物のFUZIXで確かめる手間に見合わない。
+**Given up.** Its share of the time of `-O2` was counted by actually running 6 of the 7 stages. Even if every variable could be moved it is 2 to 5% (5.1% for `ku-gen2`), and that needs the call tree of the whole program. "Only functions that call no others", which needs no tree, gives 0.02 to 1.2%. It is not worth the 3.6KB of memory left in `ku-gen2` and the work of checking on the real FUZIX.
 
-UとYに置けなかった変数のうち、よく使うものを直接ページに置く。`ldb <v` は4サイクルで、`ldb n,s` の5より1つ速く、`inc` `dec` も1つ速い。
+Of the variables that could not go in U and Y, put those used most in the direct page. `ldb <v` takes 4 cycles, one less than the 5 of `ldb n,s`, and `inc` and `dec` also gain one.
 
-- 自分自身を測ると、スタック上の変数への出し入れは全体の7〜9%。移して縮むのは最大5%ほどなので、ここまで後にした。
-- FUZIXの6809版はDPを保存するが、割り込みの処理が番地0の `$7E` を確かめる。使うときは直接ページの先頭に `$7E` を置く。**本物のFUZIXでは確かめていない。**
-- 再帰する関数と、呼び出しをまたぐ変数には使えない。呼び出しの木をたどって、重ならない置き場所を決める必要がある。
+- Measured on the compiler itself, moving variables to and from the stack is 7 to 9% of the whole. At most about 5% would be saved, so it was left until last.
+- The 6809 version of FUZIX saves DP, but its interrupt handler checks for the `$7E` at address 0. When using it, put a `$7E` at the start of the direct page. **This has not been checked on the real FUZIX.**
+- It cannot be used for recursive functions or for variables that live across calls. Places that do not overlap have to be chosen by following the call tree.
 
-### 追加でしたこと
+### What was done in addition
 
-| したこと | 場所 | 効いたもの |
+| What | Where | What it helped |
 |---|---|---|
-| 変数を読む命令すべてに、同じ重みをつける | `gen.ku` の `cost_since` | 10本ほどが1〜3% |
-| 下位バイトが0の数とは、上位バイトだけで比べる | `gen.ku` の `compare` | `objmove` 6% |
-| 入口の判定を省くのを、大小の比較にも広げる | `gen.ku` の `holds` | `bcdscore` 7% |
-| `for j in i + 1..N` を1バイトで数える | `opt.ku` の `one` | `collide` 8% |
-| `x = ..; y = ..; if x` を `x = ..; if x; y = ..` に並べ替える | `loops.ku` の `near` | `collide` 7% |
-| U・Yの試しを有望な順にし、よくならなければやめる | `place.ku` | 訳す時間が24%減る |
-| 近くに並ぶ配列を1つのポインタで読む。ループの終わりもポインタで見る | `loops.ku` の `beside` と `ended` | `collide` 24% |
-| 並んだ配列が2本でも、ポインタを共有する | `loops.ku` の `beside` | `clamp` 37% |
-| ルーチンを呼ぶ掛け算を、1周ごとの足し算にする | `loops.ku` の `product` | `list16` 36% |
-| 条件が読んだ値と、カウンタのフラグを、作り直さずに使う | `gen.ku` の `turns`、`loops.ku` の `to_zero` | `insertion_sort` 15%、`isort` 13% |
-| 短いループの回数をAで数える | `peep.ku` の `in_a` | `memops` 21% |
+| Give the same weight to every instruction that reads a variable | `cost_since` in `gen.ku` | About 10 programs by 1 to 3% |
+| Compare only the high byte with a number whose low byte is 0 | `compare` in `gen.ku` | `objmove` 6% |
+| Leave out the test at the entry for greater and less too | `holds` in `gen.ku` | `bcdscore` 7% |
+| Count `for j in i + 1..N` in one byte | `one` in `opt.ku` | `collide` 8% |
+| Reorder `x = ..; y = ..; if x` to `x = ..; if x; y = ..` | `near` in `loops.ku` | `collide` 7% |
+| Try likely choices for U and Y first, and stop when it gets no better | `place.ku` | 24% less time to compile |
+| Read arrays that lie close together with one pointer, and test the end of the loop by the pointer too | `beside` and `ended` in `loops.ku` | `collide` 24% |
+| Share a pointer even between only two such arrays | `beside` in `loops.ku` | `clamp` 37% |
+| Turn a multiplication that calls a routine into an addition per turn | `product` in `loops.ku` | `list16` 36% |
+| Use the value read by the condition, and the flags of the counter, without making them again | `turns` in `gen.ku`, `to_zero` in `loops.ku` | `insertion_sort` 15%, `isort` 13% |
+| Count short loops in A | `in_a` in `peep.ku` | `memops` 21% |
 
-### まだ残っていること
+### What remains
 
-遅い理由のほとんどは、もう持っている値を捨てて、作り直していること。命令ごとのサイクルを数えて、余分な分から直すのがよい。
+Most of what is slow is slow because a value already at hand is thrown away and made again. It is best to count the cycles per instruction and start with those that are superfluous.
 
-- `insertion_sort` の内側のループの外では、ポインタが指している `data[j]` の番地をもう一度作っている。
-- `objmove` は、書いたばかりの `o.x` と `o.y` を読み直す（12%）。消すには、メモリへ書く順番を変えることになる。周辺装置への書き込みを入れ替えないと分かる場合だけにしなければならない。
-- `insertion_sort` は3番目の候補を試すと1割速くなるが、全体の時間が3割増える。
+- Outside the inner loop of `insertion_sort`, the address of `data[j]`, which a pointer already points at, is made once more.
+- `objmove` reads back the `o.x` and `o.y` it has just written (12%). Removing that changes the order of writes to memory. It must be done only where it is certain that no writes to a device change places.
+- `insertion_sort` becomes 10% faster if a third candidate is tried, but the total time grows by 30%.
 
-## 気をつけること
+## What to watch
 
-- **自分自身を訳せること。** `ku-gen2` は32,845バイトで、大きい関数を訳すときのメモリの残りは4.1KB。ただし `-O1` で作った `ku-gen2` では約1.1KBしかなく、`compiles_itself` の試験はそれも通る必要がある。足りなくなったら、いちばん大きい関数を分ける（`simp.bin` を分けて1.4KB以上増えた）。`-O0` で作った `ku-parse` が `ku-gen2` を訳すときの残りは1.1KB（いちばん大きい関数は `switch` と `call`）。1つの最適化で増やしてよいのは500バイトくらいまで。`mem.start(0xda80)` とスタックの深さ（FUZIXの保証は1KB、いま約1.4KB）も動かさない。
-- **`ku-gen2` 自身の速さ。** 全段を `-O2` で訳すと41億サイクル（`ku-cache` を除く7つの段）で、ほとんどが `ku-gen2`。置き方を2〜5通り試すたびに `gen.build` と `peep.tidy` が最初から走る。試す回数を増やす変更は、時間も測る。
-- **使えない書き方。** 1つのファイルに `next` という名前の関数は1つ。`own` は予約語。文法の全部は `LANGUAGE.md`。
-- 消してよい読み書きは、デバイス（`look.is_io`）でないものだけ。
-- **割り込みを待つループ。** `while flag == 0 { }` は毎回読み直す。メモリから読んだ値を、ループの先頭を越えて覚えてはいけない（`turns`、テストは `selfhost` の `waiting`）。
+- **It must be able to compile itself.** `ku-gen2` is 32,845 bytes and has 4.1KB of memory left when compiling a large function. A `ku-gen2` made with `-O1`, however, has only about 1.1KB, and the `compiles_itself` test must pass with that too. If it runs short, split the largest function (splitting `simp.bin` gained more than 1.4KB). A `ku-parse` made with `-O0` has 1.1KB left when compiling `ku-gen2` (the largest functions are `switch` and `call`). One optimization may add about 500 bytes at most. Do not move `mem.start(0xda80)` or the depth of the stack (FUZIX guarantees 1KB; it is about 1.4KB now) either.
+- **The speed of `ku-gen2` itself.** Compiling all stages with `-O2` takes 4.1 billion cycles (the 7 stages without `ku-cache`), most of it in `ku-gen2`. For each of the 2 to 5 placements tried, `gen.build` and `peep.tidy` run from the start. A change that adds trials has to be timed as well.
+- **What cannot be written.** One function named `next` per file. `own` is a reserved word. The whole grammar is in `LANGUAGE.md`.
+- Only reads and writes that are not of a device (`look.is_io`) may be removed.
+- **Loops that wait for an interrupt.** `while flag == 0 { }` reads it again every time. A value read from memory must not be remembered across the head of a loop (`turns`; the test is `waiting` in `selfhost`).
 
-## 測り方と確かめ方
+## How to measure and check
 
 ```
 cargo build --release
-cargo run --release --bin stages 2            # 比較用プログラム
-cargo test --release --test stages            # 乱数プログラムを、後ろの段だけで
-cargo test --release --test selfhost          # 全部の段で。compiles_itself が自分自身を2回訳す
+cargo run --release --bin stages 2            # comparison programs
+cargo test --release --test stages            # random programs, the later stages only
+cargo test --release --test selfhost          # all stages; compiles_itself compiles itself twice
 KU_SEED=1000 KU_SELF=500 cargo test --release --test stages random
 ```
 
-1つのプログラムの出来上がりを見るには:
+To look at what comes out for one program:
 
 ```
-ku kit k                                      # 段を作り直して k/ に置く
+ku kit k                                      # make the stages again, in k/
 ku run --max 9000000000 k/ku -- -O2 -L k -o out FILE.ku
-cargo run --release --bin dis out             # 逆アセンブル
-ku list --target fuzix FILE.ku                # Rust版が出すもの
+cargo run --release --bin dis out             # disassemble
+ku list --target fuzix FILE.ku                # what the Rust version makes
 ```
 
-`dis` は関数の境目もデータも区別しない。最初の `$0110` からが起動部分で、`jsr` の先が `main`。
+`dis` tells apart neither functions nor data. The start-up code begins at the first `$0110`, and `main` is where its `jsr` goes.
 
-コミットは、最適化1つにつき1つ。前と後の `stages 2` の値と `ku-gen2` の大きさを、コミットの文章に書いておくと、後で効き目を比べやすい。
+One commit per optimization. Writing the values of `stages 2` before and after, and the size of `ku-gen2`, in the commit message makes it easier to compare effects later.
 
-## ku-gen2の中
+## Inside ku-gen2
 
-| ファイル | 役割 |
+| File | Job |
 |---|---|
-| `main.ku` | 木を読み、関数を1つずつ渡す |
-| `place.ku` | UとYに置く変数の組を試し、一番よいものを書く |
-| `gen.ku` | 式と文を命令の並びにする。`best` が作り方を順に試し、`f`（Facts）がレジスタの中身を覚える。`turns` はループの先頭で分かっていることを、戻ってきたときにも成り立つものだけに減らして訳し直す |
-| `peep.ku` | 使われない結果を消す、ポインタの移動をまとめる、分岐をつなぐ、フレームを決める、バイトを書く |
-| `ins.ku` | 命令の表。大きさとサイクル数もここ |
+| `main.ku` | Reads the tree and hands over the functions one by one |
+| `place.ku` | Tries the choices of variables for U and Y and writes the best |
+| `gen.ku` | Turns expressions and statements into instructions. `best` tries the ways in turn, and `f` (Facts) remembers what is in the registers. `turns` cuts what is known at the head of a loop down to what still holds when a turn comes back, and compiles it again |
+| `peep.ku` | Removes unused results, joins pointer moves, links branches, decides the frame, writes the bytes |
+| `ins.ku` | The table of instructions, with their sizes and cycles |

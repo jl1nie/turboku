@@ -1,48 +1,52 @@
-# ku の仕様: 索引
+# The specification of ku: index
 
-中身は、読む目的ごとに6つに分かれている。
+[日本語](docs/ja/SPEC.md)
 
-| 文書 | 中身 | 変わるとき |
+It is split into six documents by what you read them for.
+
+| Document | Contents | Changes when |
 |---|---|---|
-| [LANGUAGE.md](LANGUAGE.md) | 言語の規則。どの機械、どのコンパイラでも同じ | 規則を決め直したとき |
-| [ABI-6809.md](ABI-6809.md) | 6809での大きさ、置き方、渡し方、OSとの約束 | つなぐ約束を変えたとき |
-| [LIBRARY.md](LIBRARY.md) | 標準ライブラリの関数 | 関数を足したとき |
-| [IMPLEMENTATION.md](IMPLEMENTATION.md) | コンパイラの作り、制限、測った速さと大きさ | いつでも |
-| [DESIGN.md](DESIGN.md) | 決めたことの理由と経緯、候補、未定のこと | 決めたとき |
-| [CONFORMANCE.md](CONFORMANCE.md) | 2つのコンパイラが守る共通の仕様、違ってよいもの、試験 | 試験や違いが増えたとき |
+| [LANGUAGE.md](LANGUAGE.md) | The rules of the language, the same on every machine and in every compiler | A rule is decided anew |
+| [ABI-6809.md](ABI-6809.md) | Sizes, layout, passing and agreements with the OS on the 6809 | An agreement for connecting changes |
+| [LIBRARY.md](LIBRARY.md) | The functions of the standard library | A function is added |
+| [IMPLEMENTATION.md](IMPLEMENTATION.md) | How the compilers are made, limits, measured speed and size | Any time |
+| [DESIGN.md](DESIGN.md) | Why and how things were decided, candidates, open questions | Something is decided |
+| [CONFORMANCE.md](CONFORMANCE.md) | The specification both compilers keep, what may differ, tests | Tests or differences are added |
 
-食い違っていたら `LANGUAGE.md` が正しい。
+If they disagree, `LANGUAGE.md` is right.
 
-## 章の番号
+These are the English versions. The originals, in Japanese, are in [docs/ja](docs/ja). A change goes into both.
 
-番号は話題につけたもので、分ける前の `SPEC.md` と同じ。どの文書でも同じ話題は同じ番号なので、ソースやテストにある「SPEC 13」は、下の表の13の行を見る。`tests/rules` の「13.9」は、`LANGUAGE.md` の13章の規則。
+## Chapter numbers
 
-| 章 | [言語の規則](LANGUAGE.md) | [6809での表現](ABI-6809.md) | [ライブラリ](LIBRARY.md) | [作りと測定](IMPLEMENTATION.md) | [決定と候補](DESIGN.md) | [適合](CONFORMANCE.md) |
+The numbers are given to topics and are the same as in the `SPEC.md` from before the split. The same topic has the same number in every document, so for a "SPEC 13" in the sources or tests, look at row 13 of the table below. "13.9" in `tests/rules` is rule 9 of chapter 13 of `LANGUAGE.md`.
+
+| Chapter | [Rules](LANGUAGE.md) | [On the 6809](ABI-6809.md) | [Library](LIBRARY.md) | [How it is made](IMPLEMENTATION.md) | [Decisions](DESIGN.md) | [Conformance](CONFORMANCE.md) |
 |---|---|---|---|---|---|---|
-| 1. 狙い |  |  |  |  | ● |  |
-| 2. 例 | ● |  |  |  |  |  |
-| 3. 型 | ● | ● |  |  | ● |  |
-| 4. 型推論 | ● |  |  |  | ● |  |
-| 5. 文 | ● |  |  |  |  |  |
-| 6. enum と match | ● | ● |  | ● |  |  |
-| 7. 式 | ● |  |  | ● |  | ● |
-| 8. 外したもの |  |  |  |  | ● |  |
-| 9. 引数と戻り値の渡し方 | ● | ● |  | ● | ● |  |
-| 10. 対象環境 |  | ● |  | ● | ● |  |
-| 11. セルフコンパイル |  |  |  | ● |  |  |
-| 12. 設計の分かれ道（決まったこと） |  |  |  |  | ● |  |
-| 13. 所有する型（アフィン型） | ● |  |  | ● | ● |  |
-| 14. 関数ポインタと、渡すだけのクロージャ | ● | ● |  | ● | ● | ● |
-| 15. 32ビット整数 | ● | ● |  | ● |  |  |
-| 16. 複数のファイルとkuコマンド | ● |  |  | ● | ● |  |
-| 17. 関数の埋め込み |  |  |  | ● |  | ● |
-| 18. コレクションとイテレータ | ● |  | ● | ● | ● | ● |
-| 19. useなしで使えるもの | ● | ● |  | ● |  |  |
-| 20. OSの呼び出しと起動時の引数 | ● | ● | ● |  | ● | ● |
-| 21. タプル | ● |  |  |  |  |  |
-| 22. kuで書いたコンパイラ |  |  |  | ● |  | ● |
-| 23. 失敗を返す: `?` と `Error` | ● |  |  |  |  | ● |
-| 24. 標準ライブラリと、値を埋めた文章 | ● |  | ● |  |  |  |
-| 25. 整数の境界 | ● |  |  |  |  | ● |
-| 26. 見えるものの検査と `unsafe` | ● |  |  | ● |  | ● |
-| 27. 範囲の検査 | ● |  |  | ● |  | ● |
+| 1. Aims |  |  |  |  | ● |  |
+| 2. An example | ● |  |  |  |  |  |
+| 3. Types | ● | ● |  |  | ● |  |
+| 4. Type inference | ● |  |  |  | ● |  |
+| 5. Statements | ● |  |  |  |  |  |
+| 6. enum and match | ● | ● |  | ● |  |  |
+| 7. Expressions | ● |  |  | ● |  | ● |
+| 8. What was left out |  |  |  |  | ● |  |
+| 9. Passing parameters and results | ● | ● |  | ● | ● |  |
+| 10. Target environments |  | ● |  | ● | ● |  |
+| 11. Self-hosting |  |  |  | ● |  |  |
+| 12. Forks in the design (decided) |  |  |  |  | ● |  |
+| 13. Owned types (affine types) | ● |  |  | ● | ● |  |
+| 14. Function pointers, and closures that can only be passed | ● | ● |  | ● | ● | ● |
+| 15. 32-bit integers | ● | ● |  | ● |  |  |
+| 16. Several files and the ku command | ● |  |  | ● | ● |  |
+| 17. Inlining |  |  |  | ● |  | ● |
+| 18. Collections and iterators | ● |  | ● | ● | ● | ● |
+| 19. What can be used without use | ● | ● |  | ● |  |  |
+| 20. OS calls and arguments at start-up | ● | ● | ● |  | ● | ● |
+| 21. Tuples | ● |  |  |  |  |  |
+| 22. The compiler written in ku |  |  |  | ● |  | ● |
+| 23. Returning failure: `?` and `Error` | ● |  |  |  |  | ● |
+| 24. The standard library, and text with values in it | ● |  | ● |  |  |  |
+| 25. The edges of integers | ● |  |  |  |  | ● |
+| 26. Checking views, and `unsafe` | ● |  |  | ● |  | ● |
+| 27. Range checks | ● |  |  | ● |  | ● |

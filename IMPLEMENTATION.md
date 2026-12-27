@@ -1,110 +1,112 @@
-# コンパイラの作りと測定
+# How the compilers are made, and measurements
 
-いまのコンパイラがどう作ってあるか、何が速くて何が重いか。ここは約束ではなく、変わる。数字は、断りがなければ `rs6809` のエミュレータで測ったサイクル数で、書いたときの版のもの。
+[日本語](docs/ja/IMPLEMENTATION.md)
 
-この文書の章の番号は話題の番号で、`SPEC.md` から分けたほかの文書と共通。同じ話題なら同じ番号になる。飛んでいる番号の話題は、ほかの文書にある（`SPEC.md` の索引）。
+How the compilers are made now, what is fast and what is costly. Nothing here is a promise; it changes. Unless stated otherwise, the numbers are cycles measured in the `rs6809` emulator, for the version at the time of writing.
+
+The chapter numbers are numbers of topics, shared with the other documents that were split from `SPEC.md`: the same topic has the same number everywhere. A topic whose number is missing here is in another document (see the index in `SPEC.md`).
 
 ## 6. match
 
-連続した値で分ける `match` は、番地表で飛ぶ。
+A `match` on consecutive values jumps through a table of addresses.
 
-## 7. 評価の順番を守る費用
+## 7. What keeping the order of evaluation costs
 
-コンパイラは、後ろに呼び出しがあって、前に「変わるかもしれないもの」があるときだけ、前の値を変数にとっておく。変わるかもしれないのは、グローバル変数、ポインタの先、番地を取った変数や外側から捕まえた変数。それ以外は今までどおりの命令になる。23本の比較用プログラムの速さは変わらず、コンパイラの各段と `tku` の大きさは1%ほど増えた。順番がどちらでもよく、呼び出しを含む側を左に書けるなら（`f() + p.n`）、とっておく命令は要らない。
+The compiler saves an earlier value in a variable only when a call comes later and the earlier value "might change". What might change is a global variable, anything behind a pointer, and a variable whose address was taken or that was captured from outside. Everything else compiles to the same instructions as before. The speed of the 23 comparison programs did not change; the stages of the compiler and `tku` grew by about 1%. If the order does not matter and the side with the call can be written on the left (`f() + p.n`), nothing has to be saved.
 
-## 9. 渡し方の速さ
+## 9. Speed of passing
 
-試作で測ったサイクル（呼ぶ側と受け取りの処理込み）:
+Cycles measured in the prototype (including the work of caller and receiver):
 
-| 構造体の大きさ | 値で渡す | `*T` で渡す |
+| Size of the struct | By value | By `*T` |
 |---|---|---|
-| 2バイト | 46 | 37 |
-| 4バイト | 73 | 38 |
-| 8バイト | 96 | 38 |
+| 2 bytes | 46 | 37 |
+| 4 bytes | 73 | 38 |
+| 8 bytes | 96 | 38 |
 
-4バイトの構造体を返すと64サイクルで、呼ぶ側が `*T` を渡して書かせる64と変わらない。だから**返すほうは値で書いてよく、渡すほうは参照がよい**。
+Returning a 4-byte struct takes 64 cycles, no different from the 64 for passing a `*T` and having it filled in. So **returning by value is fine, and for passing a reference is better**.
 
-| 失敗するかもしれない値の返し方 | サイクル | 返す側 + 受ける側のバイト |
+| Ways to return a value that may fail | Cycles | Bytes, returning + receiving side |
 |---|---|---|
-| 素の `u16`（0を失敗とみなす） | 33 | 1 + 14 |
+| A plain `u16` (0 taken as failure) | 33 | 1 + 14 |
 | `Option<u8>` | 39 | 10 + 13 |
 | `Option<u16>` | 46 | 12 + 13 |
-| ポインタに書いて `bool` を返す（Cの書き方） | 63 | 12 + 19 |
-| 5バイトの構造体で返す | 100 | 25 + 21 |
+| Write through a pointer and return `bool` (the C way) | 63 | 12 + 19 |
+| Return a 5-byte struct | 100 | 25 + 21 |
 
-`Option<u16>` はタグと値で3バイトなのでDには入らない。BとXに分けると、Cでよくある書き方より速い。
+`Option<u16>` is 3 bytes with its tag and does not fit in D. Split between B and X, it is faster than the usual way in C.
 
-### 大きいコピーの注意（Rust版だけ）
+### A note about large copies (Rust version only)
 
-値で渡すのが既定なので、大きいコピーに気づきにくい。そこで、**4バイトを超える構造体、タプル、enum、配列を値で受け取り、読むだけの関数には注意を出す。** 訳すのは止めない。
+Passing by value is the default, so large copies are easy to miss. **A function that takes a struct, tuple, enum or array of more than 4 bytes by value and only reads it gets a note.** Compilation goes on.
 
 ```
 note: main.ku:9: each call copies the 6 bytes of 's', which is only read; 's: &S' lends it
 ```
 
-注意を出さないのは、コピーに使い道があるとき。受け取った値を書き換える、しまう、返す、ほかへ値のまま渡す、番地を取る場合。所有する型はもともとコピーしない。
+There is no note where the copy is of use: when the value received is changed, stored, returned or passed on by value, or its address is taken. Owned types are never copied anyway.
 
-## 10. 環境の違いを置いたところ
+## 10. Where the differences between environments are
 
-コード生成のうち環境で変わるのは、変数の番地、文字列の番地、`match` の番地表、出力形式の4か所に集めてある。起動部分とコンソールは、環境ごとのファイルに分けた（16章）。対応しているのは `multicomp` と `fuzix` の2つで、どちらも固定番地に置いた1つの塊を作る。
+The parts of code generation that depend on the environment are gathered in four places: addresses of variables, addresses of strings, the address tables of `match`, and the output format. The start-up code and the console are in files per environment (chapter 16). Two are supported, `multicomp` and `fuzix`; both make a single block at a fixed address.
 
-## 11. セルフコンパイル
+## 11. Self-hosting
 
-いまのコンパイラはRustで約14,000行あり、そのままは載らない。最適な置き方を探す部分と先読みの多い最適化が大きいので、基板の上では**探索なしの1回通し**にする。言語の側は、関数の中だけの推論と1語の先読みで済む文法なので妨げにならない。
+The present compiler is about 14,000 lines of Rust and does not fit as it is. The search for the best placement and the optimizations that look far ahead are the large parts, so on the board it is **one pass without a search**. The language does not get in the way: inference stays within a function and the grammar needs one token of lookahead.
 
-**できた（2026-12-26）。** kuで書いたコンパイラが、FUZIXの呼び出しをまねる環境の中で自分自身を訳し、できたものがもう一度同じものを作る。中身、大きさ、まだ足りない文法は22章。
+**Done (2026-12-26).** The compiler written in ku compiles itself in an environment that imitates the calls of FUZIX, and the result makes the same thing again. What is in it, its size, and the grammar still missing are in chapter 22.
 
-## 13. 片づけの速さ
+## 13. Speed of cleaning up
 
-**速さと大きさは、自分で `close` を書くのと変わらない。** 片方の分岐だけで値を渡したときは、規則6で合流後はその変数を使えないので、渡さなかった側の分岐の終わりで片づける。だから「まだ持っているか」を実行時に覚える旗は、ほとんどの場合に要らない。例外は、値を渡して `break` する道と、自分で終わる道の両方があるループで、このときだけ1バイトの旗を使う。
+**Speed and size are the same as writing `close` yourself.** When a value is given away on only one side of a branch, rule 6 says the variable cannot be used after the branches meet, so it is cleaned up at the end of the other side. A flag to remember at run time "is it still held?" is therefore almost never needed. The exception is a loop that has both a way out that gives the value away and does `break`, and a way to end by itself; only then is a one-byte flag used.
 
-所有する8バイトの構造体を渡すのは、受け取った側の分解まで入れて103サイクル、コピーすると132。
+Giving away an owned struct of 8 bytes takes 103 cycles including the taking apart by the receiver; copying it would take 132.
 
-## 14. 関数ポインタとクロージャの速さ
+## 14. Speed of function pointers and closures
 
-16個の `u8` を足すループ全体のサイクル:
+Cycles for a whole loop that adds 16 `u8`:
 
-| 書き方 | サイクル | 1個あたりの差 |
+| Written as | Cycles | Difference per element |
 |---|---|---|
-| ループに直接書く | 284 | |
-| 関数を直接呼ぶ | 726 | 0 |
-| 関数ポインタ | 739 | +1 |
-| `&fn` に普通の関数を貸す | 792 | +4 |
-| クロージャ | 798 | +5 |
+| Directly in the loop | 284 | |
+| A direct call of a function | 726 | 0 |
+| A function pointer | 739 | +1 |
+| An ordinary function lent to `&fn` | 792 | +4 |
+| A closure | 798 | +5 |
 
-これは埋め込み（17章）を切ったときの値。呼び方の差は小さく、重いのは呼び出しそのもので、1個ごとに28サイクルほどかかる。埋め込みを使うと、クロージャの行は284サイクルになり、手で書いたループと同じになる。
+These are with inlining (chapter 17) turned off. The ways of calling differ little; the call itself is what costs, about 28 cycles per element. With inlining, the closure row becomes 284 cycles, the same as the loop by hand.
 
-## 15. 32ビット整数の速さ
+## 15. Speed of 32-bit integers
 
-| 計算（グローバル変数どうし、読み書き込み） | サイクル |
+| Operation (between global variables, including reads and writes) | Cycles |
 |---|---|
-| 16ビットの足し算（比べるため） | 21 |
-| 足し算 | 46 |
+| 16-bit addition (for comparison) | 21 |
+| Addition | 46 |
 | `c += 1` | 37 |
-| 比較して分岐 | 51 |
-| 8ビットのシフト | 62 |
-| 3ビットのシフト | 140 |
-| 16 × 16 → 32の掛け算 | 205 |
-| 32 × 32の掛け算 | 551 |
-| 32 ÷ 32の割り算 | 2,875 |
+| Compare and branch | 51 |
+| Shift by 8 bits | 62 |
+| Shift by 3 bits | 140 |
+| 16 × 16 → 32 multiplication | 205 |
+| 32 × 32 multiplication | 551 |
+| 32 ÷ 32 division | 2,875 |
 
-割り算は1ビットずつ引く素直な方法で、速くする余地がある。
+Division is the plain method of subtracting one bit at a time and could be made faster.
 
-使わないプログラムへの影響はない。先に作った比較用の22本は、サイクル数も大きさも、32ビットを入れる前とまったく同じだった。
+Programs that do not use it are not affected. The 22 comparison programs made earlier had exactly the same cycles and sizes as before 32 bits came in.
 
-## 16. kuコマンド
+## 16. The ku command
 
 ```
-ku new hello      # hello/ku.toml と hello/src/main.ku を作る
-ku run            # 訳して、その場で動かす
-ku run -- a b     # 起動時の引数を渡す（FUZIX向けのとき）
-ku test           # テストを全部動かす
-ku build          # build/ に書き出す
+ku new hello      # makes hello/ku.toml and hello/src/main.ku
+ku run            # compile and run on the spot
+ku run -- a b     # pass arguments (when for FUZIX)
+ku test           # run all tests
+ku build          # write to build/
 ```
 
-`ku new hello --target fuzix` とすると、FUZIX向けになる。`ku run FILE` のように1ファイルだけでも使え、環境は `--target fuzix` で選ぶ（書かなければ `multicomp`）。`use` は、同じフォルダと環境のファイルから探す。
+`ku new hello --target fuzix` makes one for FUZIX. A single file works too, as in `ku run FILE`; choose the environment with `--target fuzix` (`multicomp` if not written). `use` looks in the same folder and in the files of the environment.
 
-設定は `ku.toml` 1つで、項目は3つだけ。
+The only settings file is `ku.toml`, with three items.
 
 ```
 name = "hello"
@@ -114,34 +116,34 @@ target = "multicomp"
 ring = "../ring"
 ```
 
-- **依存は手元のフォルダだけ。** そのフォルダも `ku.toml` を持つプロジェクトで、`src` のファイルを `use ring` で使える。ネットワークからは何も取ってこない。依存どうしの循環と、対象環境の違う依存はエラー。
-- 探す順は、自分の `src`、依存先の `src`、環境のファイル。プロジェクトどうしで同じ名前のファイルがあれば、黙って片方を選ばずエラーにする。環境のファイル（`con.ku` など）だけは、同じ名前のファイルを置いて差し替えられる。
-- テストは `fn test_名前() -> bool` と書く。`main.ku` から使っているファイルと `tests` フォルダから集め、1つずつまっさらな機械で動かし、`false` なら出力した文字も見せる。
-- 出来上がりには、`main` から届く関数、変数、文字列だけを入れる。使わないライブラリの関数とテストは大きさに響かない。
+- **Dependencies are local folders only.** Such a folder is itself a project with a `ku.toml`, and the files in its `src` can be used with `use ring`. Nothing is fetched from a network. Circles among dependencies, and dependencies for a different target, are errors.
+- The order of search is your own `src`, the `src` of the dependencies, then the files of the environment. If two projects have a file of the same name, it is an error; neither is chosen quietly. Only the files of the environment (such as `con.ku`) can be replaced by putting a file of the same name in place.
+- A test is written `fn test_name() -> bool`. Tests are gathered from the files used by `main.ku` and from the `tests` folder and run one by one on a fresh machine. For one that returns `false`, the text it wrote is shown.
+- Only functions, variables and strings that can be reached from `main` go into the result. Unused library functions and tests do not add to the size.
 
-### 環境ごとのファイル
+### Files per environment
 
-環境で変わるものは `targets/環境名/` に置く。いまあるのは `multicomp` と `fuzix`。
+What depends on the environment is in `targets/NAME/`. There are `multicomp` and `fuzix` now.
 
-| ファイル | 中身 |
+| File | Contents |
 |---|---|
-| `start.s` | `main` を呼ぶまでと、終わったあと |
-| `panic.s` | `panic` の文字を出して止まる |
-| `con.ku` | `putc` `getc` `write`（スライス）`putn` `puthex`。ACIAの番地や標準出力を知っているのはここだけ |
-| `os.ku` `os.s` | ファイルと終了（`fuzix` だけ。20章） |
+| `start.s` | Up to the call of `main`, and after it ends |
+| `panic.s` | Writes the text of a `panic` and stops |
+| `con.ku` | `putc` `getc` `write` (a slice) `putn` `puthex`. Only this file knows the address of the ACIA, or standard output |
+| `os.ku` `os.s` | Files and exit (`fuzix` only; chapter 20) |
 
-`con` だけを使うプログラムは、書き直さずに両方で動く。例題3本で、出力が同じになることを確かめている。
+A program that uses only `con` runs on both without being rewritten. Three examples are checked to give the same output.
 
-## 17. 関数の埋め込み
+## 17. Inlining
 
-小さい関数は、呼び出しの代わりに中身を置く。その場で書いたクロージャを渡すと、渡し先の `each` のような関数ごと置く。言語の意味は変わらず、書き方も変わらない。
+A small function is put in place of its call. When a closure written on the spot is passed, the function it is passed to, such as `each`, is put in place as well. The meaning of the program and the way it is written do not change.
 
 ```
 var sum = 0
 each(&text, 6, |c| { sum += u16(c) })
 ```
 
-これは、`sum` をレジスタに置いた次のループになる。クロージャも `each` も残らない。
+This becomes the following loop with `sum` in a register. Neither the closure nor `each` remains.
 
 ```
 main.1: addb  ,y+
@@ -150,73 +152,73 @@ main.1: addb  ,y+
         bne   main.1
 ```
 
-### 埋め込むかどうかの決め方
+### How it is decided
 
-**試しに訳して、得なら使う。** 埋め込んだ形と呼び出す形の両方を訳し、見積もったサイクル数とバイト数の合計で比べる。1か所からしか使わない関数は、元の関数が消える分も得として数える。
+**Try it, and use it if it pays.** Both the inlined form and the calling form are compiled, and the totals of estimated cycles and bytes are compared. For a function used in one place only, the disappearance of the original counts as a gain.
 
-置いたあとで、次の整理をする。
+After putting it in place, the following is tidied up.
 
-- 値の分かった引数を式に入れ、回数の分かったループを数え上げの形に直す。
-- 関数ポインタの行き先が分かったら、直接の呼び出しに直し、さらに埋め込めるか試す。
-- 貸した変数と、構造体のフィールドのうち番地を取られていないものを、普通の変数に戻す。
-- 同時には使わない変数どうしに、同じ場所と同じレジスタを使わせる。
+- Known arguments are put into expressions, and loops with a known count are turned into counting form.
+- When the target of a function pointer is known, it becomes a direct call, and inlining that is tried in turn.
+- Variables that were lent, and fields of structs whose address is not taken, go back to being ordinary variables.
+- Variables not in use at the same time share a place and a register.
 
-自分を呼ぶ関数は埋め込まない。戻り値の返し方が複雑で途中から抜ける必要がある関数は、`return f(x)` の形で使ったときだけ埋め込む。
+A function that calls itself is not inlined. A function that returns in a complicated way and has to leave from the middle is inlined only when used as `return f(x)`.
 
-### 速さと大きさ
+### Speed and size
 
-小さな測定（サイクル。大きさは、渡し先とクロージャは含まず、呼ぶ側だけ）:
+Small measurements (cycles; the size is of the caller only, without the function passed to or the closure):
 
-| | 埋め込みなし | あり |
+| | Without inlining | With |
 |---|---|---|
-| 16個を足す、クロージャ | 798 | 284（手書きのループも284） |
-| 16個を足す、名前のある関数を渡す | 739 | 467 |
-| 8バイトの構造体を値で渡して使う | 96 | 24 |
-| 所有する値を渡して分解する | 103 | 14 |
+| Add 16, with a closure | 798 | 284 (the loop by hand is also 284) |
+| Add 16, passing a named function | 739 | 467 |
+| Pass an 8-byte struct by value and use it | 96 | 24 |
+| Give away an owned value and take it apart | 103 | 14 |
 
-例題の全体:
+Whole examples:
 
-| 例題 | なし | あり | `--size` |
+| Example | Without | With | `--size` |
 |---|---|---|---|
-| closures | 6,363サイクル、457バイト | 4,122、401 | 4,592、356 |
-| notes（2つのプロジェクト） | 4,020、508 | 3,134、456 | 3,478、439 |
-| hello | 6,143、423 | 5,657、467 | 6,031、406 |
-| files | 2,918、381 | 2,183、425 | 2,714、377 |
+| closures | 6,363 cycles, 457 bytes | 4,122, 401 | 4,592, 356 |
+| notes (two projects) | 4,020, 508 | 3,134, 456 | 3,478, 439 |
+| hello | 6,143, 423 | 5,657, 467 | 6,031, 406 |
+| files | 2,918, 381 | 2,183, 425 | 2,714, 377 |
 
-比較用の23本では、効いたのは3本だけだった。もともと1つの関数で書いてあるため。`clamp` は35%、`calls16` は25%、`memops` は7%速くなり、`clamp` は50バイト、`calls16` は22バイト大きくなった。
+Of the 23 comparison programs only 3 gained, because the others are written as one function to begin with. `clamp` became 35% faster, `calls16` 25% and `memops` 7%; `clamp` grew by 50 bytes and `calls16` by 22.
 
-### 大きさ優先の設定は要るか
+### Is a setting for size needed?
 
-**新しい設定は足さない。** 前からある `--size` が、埋め込みの判断にもそのまま効く。例題4本はどれも、`--size` で埋め込みなしより小さくなった。まったく埋め込まない `--no-inline` は、比べるためと、デバッグで1関数ずつ追うために残す。
+**No new setting is added.** The existing `--size` applies to the decision about inlining as it is. All four examples became smaller with `--size` than without inlining. `--no-inline`, which never inlines, stays for comparing and for following one function at a time when debugging.
 
-### 基板の上で動かすとき
+### When running on the board
 
-埋め込みは、検査とコード生成の間の独立した1段（`src/inline.rs`）で、**外しても同じプログラムが同じ結果になる**。関数の中身を覚えておくメモリがなければ、丸ごと省ける。
+Inlining is a separate stage between checking and code generation (`src/inline.rs`), and **without it the same program gives the same result**. If there is no memory to remember function bodies, it can be left out entirely.
 
-16章の「1ファイルずつ訳す」とも両立する。そのときに埋め込めるのは、同じファイルの中の関数だけになる。ファイルをまたいで埋め込むには、小さい関数の中身も公開部分に書き出す必要がある。`each` のような関数を別のファイルに置くなら、これが効く。
+It also goes together with "compiling one file at a time" of chapter 16. Then only functions in the same file can be inlined. To inline across files, the bodies of small functions would have to be written into the public part as well. That would pay if a function like `each` is in another file.
 
-## 18. コレクションとイテレータの速さ
+## 18. Speed of collections and iterators
 
-16個を足す（または16まで数えて足す）全体のサイクル:
+Cycles for adding 16 elements (or counting to 16 and adding):
 
-| 書き方 | 埋め込みあり | なし |
+| Written as | With inlining | Without |
 |---|---|---|
-| 配列を直接 `for` で回す | 284 | 417 |
-| `sum(&buf)` とスライスで渡す | 295 | 548 |
-| `sum(&list)` とリストを渡す | 518 | 552 |
-| イテレータ（`for i in Count(0, 16)`） | 404 | 1,244 |
-| 同じことを手で書いた `while` | 359 | 359 |
-| `push` して `pop` する | 70 | 106 |
+| `for` directly over an array | 284 | 417 |
+| `sum(&buf)`, passed as a slice | 295 | 548 |
+| `sum(&list)`, passing a list | 518 | 552 |
+| An iterator (`for i in Count(0, 16)`) | 404 | 1,244 |
+| The same as a `while` by hand | 359 | 359 |
+| `push` and then `pop` | 70 | 106 |
 
-2行目と3行目の差は、`sum` が埋め込まれたかどうかだけ。埋め込むかは、大きさとの釣り合いで場所ごとに決まる。
+Rows 2 and 3 differ only in whether `sum` was inlined. That is decided per place, in balance with the size.
 
-コンパイラ自身のソースでも、9か所をチェインに書き換えて比べた。短く書けて損のない5か所を残し、大きさは19バイト増、速さの差は0.01%ほど。`if xs.any(...) { return }` の形は、結果を一度変数に入れる分だけ手で書くより10〜20バイト大きい。
+Nine places in the compiler's own source were rewritten as chains for comparison. The five that became shorter at no loss were kept; the size grew by 19 bytes, and the speed changed by about 0.01%. The form `if xs.any(...) { return }` is 10 to 20 bytes larger than by hand because the result goes into a variable first.
 
-イテレータが速いのは、`next` を埋め込んだあと、「`Some` を作ってすぐ見分ける」という往復を消すようにしたため。`Option` は残らず、番地も使わない普通のループになる。
+Iterators are fast because, after `next` is inlined, the round trip of "making a `Some` and at once telling it apart" is removed. No `Option` remains, and it becomes an ordinary loop that uses no addresses.
 
-### リストをたどるイテレータ
+### An iterator that walks a list
 
-次の値は、返すときではなく、もう一度聞かれたときに読む。ループの本体が `x.next` をつなぎ替えても、つなぎ替えた先へ進む。
+The next value is read not when returning but when asked again. If the body of the loop links `x.next` to something else, the walk follows the new link.
 
 ```
 pub struct Walk { at: Option<*St>, on: bool }
@@ -228,24 +230,24 @@ pub fn next(w: &mut Walk) -> Option<*St> {
 }
 ```
 
-`on` は最初の1回だけを見分ける印で、出来上がりには残らない。埋め込んだあと、どちらのコンパイラも次の4つを順に行い、手で書いた `while let` と同じ命令になる。
+`on` is a mark that only tells the first time apart, and it does not remain in the result. After inlining, both compilers do the following four in order, and it becomes the same instructions as a `while let` by hand.
 
-1. `a && let Some(x) = b` は、答えを0か1で覚えず、`if` の中の `if` にする。
-2. ループの先頭が `if on { ... }` と `on = true` で、ループの前で `on` が偽なら、`{ ... }` を1周の終わりの処理に移す。`continue` もそこを通る。
-3. `v = u` のあと、`v` が要らなくなるまで `u` が変わらなければ、1つの変数にする。ku版は、`u` がもう要らない場合もまとめる。
-4. `v` が `None` なら抜けるループで、本体が `v` を変えなければ、1周の終わりではもう調べない。
+1. `a && let Some(x) = b` becomes an `if` inside an `if`, without remembering the answer as 0 or 1.
+2. If a loop starts with `if on { ... }` and `on = true`, and `on` is false before the loop, `{ ... }` moves to the end of the turn. `continue` passes through it as well.
+3. After `v = u`, if `u` does not change until `v` is no longer needed, they become one variable. The ku version also joins them when `u` is no longer needed.
+4. In a loop that leaves when `v` is `None`, if the body does not change `v`, it is not tested again at the end of the turn.
 
-次の値を先に読んで持っておく書き方は、本体の間ずっと変数が1つ余分に要るので遅い。
+Reading the next value ahead and holding it is slower, because one more variable is needed all through the body.
 
-ku版が小さい関数を埋め込むかは、木の大きさで決める。`&mut` で貸した構造体の読み書きは、埋め込めば普通の変数になって縮むので、その分を引いて比べる。
+The ku version decides whether to inline a small function by the size of its tree. Reads and writes of a struct lent with `&mut` become ordinary variables when inlined and shrink, so that much is subtracted before comparing.
 
-## 19. assertの大きさ
+## 19. The size of assert
 
-- `assert` は1か所あたり、条件のほかに10バイトほどと、場所を示す文字列の分だけ大きくなる。
+- Each `assert` adds, besides the condition, about 10 bytes and the string that names the place.
 
-## 22. kuで書いたコンパイラ
+## 22. The compiler written in ku
 
-`self/` にある。64KBに余裕を持って収めるため、順に起動する小さなプログラム（段）に分かれている。Rust版で1回訳せば、その後は自分だけで作り直せる。
+It is in `self/`. To fit in 64KB with room to spare it is split into small programs (stages) that run one after another. Once compiled with the Rust version, it can rebuild itself from then on.
 
 ```
 ku [-O0 | -O1 | -O2] [-R] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]
@@ -253,123 +255,123 @@ ku -c [-L FOLDER] [FILE.ku | PROJECT]
 ku -p [PROJECT]
 ```
 
-`PROJECT` は `ku.toml` のあるフォルダ（16章と同じ書き方）で、何も書かなければ、いまのフォルダ。依存先とその依存先をたどって全部を訳し、`PROJECT/build/名前` に置く。`target` は `fuzix` だけ。`-R` は範囲の検査を外す（27章）。`-c` は間違いを探すだけで、何も作らない。普段は `main` から使われる関数だけを調べるが、`-c` は使われない関数や変数も、使っているライブラリの中まで全部調べる（Rust版は `ku check`）。`-p` は訳さずに、できるファイルの名前、ソースのフォルダ、ライブラリのフォルダを1行ずつ出す（`tku` が間違いのファイルを探すのに使う）。コンパイラの段も `ku self/parse` のように、この形で訳せる。
+`PROJECT` is a folder with a `ku.toml` (written as in chapter 16), or the current folder if nothing is given. It follows the dependencies and their dependencies, compiles everything, and puts the result at `PROJECT/build/NAME`. The only `target` is `fuzix`. `-R` removes the range checks (chapter 27). `-c` only looks for mistakes and makes nothing. Normally only functions used from `main` are checked; `-c` checks all functions and variables, used or not, including those inside the libraries in use (`ku check` in the Rust version). `-p` compiles nothing and prints, one per line, the name of the file that would be made, the source folder, and the library folders (`tku` uses it to find the file of a mistake). The stages of the compiler can be compiled in this form too, as in `ku self/parse`.
 
-`FOLDER` は段と部品とライブラリの置き場所で、書かなければ `/usr/lib/ku`。Rust版の `ku kit FOLDER` で中身をすべて用意できる。
+`FOLDER` is where the stages, parts and library are, `/usr/lib/ku` if not given. `ku kit FOLDER` in the Rust version prepares all of it.
 
-| プログラム | フォルダ | 役割 | 大きさ（`-O2` で訳したとき） |
+| Program | Folder | Job | Size (compiled with `-O2`) |
 |---|---|---|---|
-| `ku` | `self/ku` | 引数と `ku.toml` を読み、最初の段を起動する | 5KB |
-| `ku-lex` | `self/lex` | ソースを字句に分け、`use` をたどり、数の定数を値に置き換える。間違いの文章もここにある | 15KB |
-| `ku-parse` | `self/parse` | 文法を読み、型を決め、木をファイルに書く | 38KB |
-| `ku-borrow` | `self/borrow` | スライスなどの「見えるもの」が生きている間に元が変わらないか、元より長く残らないかを調べる（26章） | 16KB |
-| `ku-lower` | `self/lower` | 所有する値の動きを調べて片づける呼び出しを入れ、`match`、32ビット、大きい値を、後ろの段が知っている形に直す | 30KB |
-| `ku-opt` | `self/opt` | 木を簡単にする。`-O1` と `-O2` のとき | 28KB |
-| `ku-gen` | `self/gen` | 木から命令を作る。速く訳す | 16KB |
-| `ku-gen2` | `self/gen2` | 木から命令を作る。よいコードを探す。`-O2` のとき `ku-gen` の代わり | 33KB |
-| `ku-cache` | `self/cache` | 変わっていない関数に、前に訳した結果を使う。`-O2` のとき `ku-gen2` の前と後ろ | 7KB |
-| `ku-link` | `self/link` | 番地を埋めて実行ファイルにする | 4KB |
+| `ku` | `self/ku` | Reads the arguments and `ku.toml`, and starts the first stage | 5KB |
+| `ku-lex` | `self/lex` | Splits the source into tokens, follows `use`, and replaces numeric constants by their values. The texts of the error messages are here too | 15KB |
+| `ku-parse` | `self/parse` | Reads the grammar, decides types, writes the tree to a file | 38KB |
+| `ku-borrow` | `self/borrow` | Checks that the original does not change while a view of it, such as a slice, is alive, and that no view outlives it (chapter 26) | 16KB |
+| `ku-lower` | `self/lower` | Follows owned values and adds the calls that clean them up; turns `match`, 32 bits and large values into forms the later stages know | 30KB |
+| `ku-opt` | `self/opt` | Simplifies the tree. With `-O1` and `-O2` | 28KB |
+| `ku-gen` | `self/gen` | Makes instructions from the tree. Compiles fast | 16KB |
+| `ku-gen2` | `self/gen2` | Makes instructions from the tree. Searches for good code. Takes the place of `ku-gen` with `-O2` | 33KB |
+| `ku-cache` | `self/cache` | Uses the earlier result for functions that did not change. Before and after `ku-gen2` with `-O2` | 7KB |
+| `ku-link` | `self/link` | Fills in addresses and makes the executable | 4KB |
 
-共通の部分（木、読み書き、メモリの管理）は `self/common`。段は `execve` で次の段に置き換わるので、同時にメモリにあるのは1つだけ。コマンドの形は `ku-lex t main FOLDER... -- ku-parse t k -- ku-borrow k t k1 -- ku-lower k k1 -- ku-gen k out -- ku-link out parts` で、`--` の後ろが次に起動するもの。1つずつ手で動かすこともできる。
+What they share (trees, reading and writing, memory management) is in `self/common`. A stage replaces itself with the next through `execve`, so only one is in memory at a time. The commands have the form `ku-lex t main FOLDER... -- ku-parse t k -- ku-borrow k t k1 -- ku-lower k k1 -- ku-gen k out -- ku-link out parts`; what follows a `--` is what is started next. They can also be run by hand one at a time.
 
-FUZIXが `execve` で受け取る引数は、合わせて494バイトまで。そこで `ku` は、後ろの段の引数を短く書く。`--` のすぐ後ろの `*ku-lower` は「いまの段と同じフォルダの `ku-lower`」、ほかの場所の `*.k1` は「いまの段の1つ目の引数の、最後の点から後ろを `.k1` にしたもの」。段を起動する側（`self/common/src/next.ku`）が元の名前に戻す。出来上がりの名前は76文字まで。
+FUZIX accepts up to 494 bytes of arguments in all for `execve`. So `ku` writes the arguments of the later stages in short form. `*ku-lower` right after a `--` means "`ku-lower` in the same folder as the present stage"; `*.k1` elsewhere means "the first argument of the present stage with everything after its last dot replaced by `.k1`". The side that starts a stage (`self/common/src/next.ku`) turns them back into the full names. The name of the result can be up to 76 characters.
 
-### 前に訳した結果を使う
+### Using the earlier result
 
-`-O2` で訳すと、出来上がりの隣に `NAME.o` が残る。次に `-O2` で訳すとき、変わっていない関数は `ku-gen2` を通さず、そこから命令を写す。
+Compiling with `-O2` leaves a `NAME.o` next to the result. At the next `-O2`, functions that did not change skip `ku-gen2`, and their instructions are copied from there.
 
-- 比べるのは、`ku-gen2` が読む木そのもの。番号ではなく名前で記号を結びつけて、1バイトずつ比べる。小さい関数の埋め込みは `ku-opt` で済んでいるので、埋め込まれた関数を直せば、使っている側も訳し直しになる。
-- **出来上がりは、最初から全部訳したときと1バイトも変わらない。** `NAME.o` は消してもよい。なければ全部訳す。
-- `ku-gen2` が前と違うとき、書きかけのとき、形の版が違うときは使わない。
-- 1つの関数だけを直した場合、`ku-parse` は10.7億サイクルが4.9億、`ku-opt` は8.7億が3.7億になる。初めて訳すときは、残すための分だけ3〜6%増える。
-- `NAME.o` の大きさは、`ku-parse` で104KB、`ku-link` で8KB。
-- `-O0` と `-O1` では作らないし、使わない。
+- What is compared is the very tree that `ku-gen2` reads, byte by byte, with symbols matched by name and not by number. Small functions have already been inlined by `ku-opt`, so if one that was inlined is changed, its users are compiled again too.
+- **The result does not differ by a single byte from compiling everything from the start.** `NAME.o` can be deleted; without it, everything is compiled.
+- It is not used if `ku-gen2` is not the same as before, if the file is incomplete, or if its format has another version.
+- When only one function was changed, `ku-parse` goes from 1.07 billion cycles to 490 million, and `ku-opt` from 870 million to 370 million. The first compilation takes 3 to 6% longer because of what it keeps.
+- `NAME.o` is 104KB for `ku-parse` and 8KB for `ku-link`.
+- `-O0` and `-O1` neither make it nor use it.
 
-形は `self/cache/src/main.ku` の先頭にある。記号は名前で持ち、関数ごとに独立しているので、ファイルごとに訳してつなぐ仕組みを作るときにも使える。
+The format is described at the top of `self/cache/src/main.ku`. Symbols are held by name and each function stands alone, so it can also serve when compiling and linking file by file is built.
 
-### 最適化のレベル
+### Levels of optimization
 
-| | すること | 速さ（gcc 4.3.6のサイクル数を1とする） |
+| | What it does | Speed (cycles, with gcc 4.3.6 as 1) |
 |---|---|---|
-| `-O0` | そのまま命令にする。よく使う変数2つはUとYに置く。書いたばかりの値は読み直さない。255までの定数を掛けるときはルーチンを呼ばず、その場でずらして足すか、`mul` を2回使う（構造体の配列の添字に多い） | 1.42 |
-| `-O1` | 定数の計算、使われない代入の除去、小さい関数の埋め込み、配列の添字をポインタの移動に変える。ループの中で変わらない配列の要素は、前で1回だけ読む。計算した値は、レジスタにあるうちに使うように文を並べる | 1.02 |
-| `-O2` | さらに、式ごとに何通りもの命令の並びを作って一番速いものを選び、U・Yに置く変数の組も、有望な順に2〜5通り試す | 0.69 |
+| `-O0` | Turns things into instructions as they are. The two most used variables go in U and Y. A value just written is not read again. Multiplying by a constant up to 255 calls no routine: it shifts and adds on the spot, or uses `mul` twice (common when indexing arrays of structs) | 1.42 |
+| `-O1` | Arithmetic on constants, removal of unused assignments, inlining of small functions, turning array indexes into moving pointers. An array element that does not change in a loop is read once before it. Statements are ordered so that a value is used while it is in a register | 1.02 |
+| `-O2` | In addition, makes several sequences of instructions for each expression and picks the fastest, and tries 2 to 5 choices of variables for U and Y, the likely ones first | 0.69 |
 
-比べたのは、gccの値が公開されている10個の小さなプログラム（`bench/game`）の幾何平均。`cargo run --release --bin stages 0 1 2` で測り直せる。Rust版の普通の設定と比べると、`-O2` は0.86倍で、少し速い。
+The comparison is the geometric mean over the 10 small programs whose gcc figures are published (`bench/game`). `cargo run --release --bin stages 0 1 2` measures it again. Against the normal settings of the Rust version, `-O2` is 0.86, a little faster.
 
-`-O2` の中身:
+Inside `-O2`:
 
-- 命令は先に「変数の番号のまま」の並びとして作り、最後に置き場所を決める。
-- 式ごとに、足す順番、アドレスをXで持つかDで持つか、値を一度よけるか、などの作り方を順に試し、サイクル数（と、少しだけバイト数）の合計が小さいものを残す。
-- レジスタに何が入っているかを覚えておき、同じ値を読み直さない。フラグがどの値を表しているかも覚えるので、`dec 3,s` のすぐ後に `bne` が来る。ただし、メモリから読んだ値はループの先頭で忘れる。割り込みが書き換えるのを待つループが、毎回読み直すようにするため。
-- `(x << 1) | (x >> 7)` のような回転は `aslb`、`adcb #0` にする。
-- できた並びから、結果が使われない命令を消し、`ldb ,x` と `leax 1,x` を `ldb ,x+` にまとめ、分岐を短くつなぐ。
-- 最初に保存する引数は、戻り番地の下に `pshs` でまとめて積む。
-- 初期値のない変数は、`ku-opt` が先にまとめて書く。`ku-link` はその順に並べるので、変数どうしの距離が `ku-opt` で分かる。同じ添字で読む配列が127バイト以内に並んでいれば、1つのポインタで読む（`sw[j]` は `24,u` になる）。
-- 添字に大きい数を掛ける式（`i * 4051` など、ルーチンを呼ぶもの）は、1周ごとに足していく（`ku-opt`）。
-- ループの条件が読んだ値は、その周の始めでも使う。条件そのものは毎周読み直すので、割り込みを待つループは止まらない。カウンタを減らしたときのフラグも、次の条件で使う。
-- 短いループでAが空いていれば、回数はスタックでなくAで数える。
-- 下位バイトが0の数との大小は、上位バイトだけで比べる。
-- U・Yに置く変数は、よく使う2つから選ぶ。まず1番目を1つだけ置き、よくなったら2番目も一緒に置く。よくならなければ、2番目だけや、どちらも空の形と比べる。1番目がポインタなら得をするとみて、空の形は先には試さない。Uに入ったカウンタを0と比べているときは、UとYを逆にした組も試す。1つ決めると、同時に要らない変数も同じレジスタに入る。違う選び方が同じ置き方になったら訳し直さない。
-- 変数を使う区間は、文の番号で覚える。ループの中の `if` や `match` の枝で初めて値が入り、その枝でしか使わない変数は、枝の終わりまで。ほかでも使うなら、いちばん外のループ全体とみなす（`load.ku`。`-O0` と `-O1` も同じ）。
-- 使う回数を数えるとき、演算や比較の右側は数えない（掛け算と割り算は別）。`addd 2,s` のようにメモリのまま使えるので、レジスタに置くとかえって遅い。
-- 数が1番目で、同じレジスタに入る変数がほかにもあるときは、1番目を除いた組も試す。得をしているのがどちらなのかは、そうしないと分からない。除いたほうがよくても差が4%ほどまでなら、1番目はもう片方のレジスタに置いてみる。
-- 足し算や論理演算が4つ以上続く式は、内側の3つだけをいろいろ試し、残りは左から順に足す。1段ごとに試すと、スタックを90バイトずつ使い、時間もかかる。
+- Instructions are first made as a sequence that still names variables by number; their places are decided at the end.
+- For each expression, ways of making it are tried in turn (the order of adding, whether an address is held in X or D, whether a value is set aside first), and the one with the smallest total of cycles (and, with a small weight, bytes) is kept.
+- It remembers what is in the registers and does not read the same value again. It also remembers which value the flags stand for, so a `bne` comes right after `dec 3,s`. Values read from memory, however, are forgotten at the head of a loop, so that a loop waiting for an interrupt to change something reads it on every turn.
+- Rotations such as `(x << 1) | (x >> 7)` become `aslb`, `adcb #0`.
+- From the finished sequence, instructions whose results are not used are removed, `ldb ,x` and `leax 1,x` are joined into `ldb ,x+`, and branches are made short.
+- Parameters saved at the start are pushed together under the return address with `pshs`.
+- Variables without a first value are written out together, first, by `ku-opt`. `ku-link` lays them out in that order, so `ku-opt` knows the distances between them. If arrays read with the same index lie within 127 bytes of each other, one pointer reads them all (`sw[j]` becomes `24,u`).
+- An index multiplied by a large number (such as `i * 4051`, which would call a routine) is added to on each turn (`ku-opt`).
+- A value read by the condition of a loop is used at the start of that turn too. The condition itself is read again on every turn, so a loop waiting for an interrupt does not hang. The flags from decrementing a counter are used by the next condition.
+- In a short loop, if A is free, the count is kept in A and not on the stack.
+- Comparing with a number whose low byte is 0 looks only at the high byte.
+- The variables for U and Y are chosen from the two most used. First only the first is placed; if that is better, the second is placed with it. If not, it is compared with only the second, and with neither. If the first is a pointer it is assumed to pay, and the form with neither is not tried first. If a counter in U is compared with 0, the pair with U and Y swapped is tried as well. Once one is chosen, variables not needed at the same time go into the same register. If a different choice leads to the same placement, it is not compiled again.
+- The stretch in which a variable is used is remembered by statement number. A variable that first gets its value in a branch of an `if` or `match` inside a loop, and is used only in that branch, lasts to the end of the branch. If it is used elsewhere too, it is taken to last through the whole outermost loop (`load.ku`; the same for `-O0` and `-O1`).
+- When counting uses, the right side of arithmetic and comparisons is not counted (except for multiplication and division). It can be used straight from memory, as in `addd 2,s`, so putting it in a register would be slower.
+- If a number is first and other variables go into the same register, the choice without the first is tried too; otherwise there is no telling which of them brings the gain. If leaving it out is better but only by up to about 4%, the first is tried in the other register.
+- In an expression with four or more additions or logical operations in a row, only the inner three are tried in various ways; the rest are added from left to right. Trying at every level would use 90 bytes of stack each, and time as well.
 
-`ku-gen2` の時間のほとんどは、この試しの回数で決まる。コンパイラ自身の7つの段を `-O2` で訳すサイクル数の合計は、候補を5つにして9通り試していたときが114億、候補を2つに減らして50億、上の順番にして38億（どれも、同じ時点のソースを訳して比べた値）。最後の変更でできたプログラムが遅くなったのは、比較用の23本の幾何平均で0.05%。3番目の候補も試すと0.5%速くなるが、時間が3割増えるので入れていない（`insertion_sort` だけは、これで1割速くなる）。
+Almost all the time of `ku-gen2` depends on the number of these trials. The total cycles for compiling the seven stages of the compiler with `-O2` were 11.4 billion when 9 choices from 5 candidates were tried, 5.0 billion with 2 candidates, and 3.8 billion with the order above (all compiling the source of the same moment). The last change made the resulting programs slower by 0.05% in the geometric mean of the 23 comparison programs. Trying a third candidate would make them 0.5% faster but take 30% more time, so it is not included (`insertion_sort` alone would become 10% faster).
 
-直接ページは使っていない。自分自身を動かして測ると、直接ページに移して縮むのは、すべての変数を移せたとしても2〜5%。ほかの関数を呼ばない関数だけなら0.02〜1.2%しかない。FUZIXの6809版はDPを保存するが、割り込みの処理が番地0の `$7E` を確かめるので、使うときは直接ページの先頭に `$7E` を置く必要がある。
+The direct page is not used. Measured on the compiler itself, moving to the direct page would save 2 to 5% even if every variable could be moved, and only 0.02 to 1.2% if limited to functions that call no others. The 6809 version of FUZIX saves DP, but its interrupt handler checks for the `$7E` at address 0, so using it would need a `$7E` at the start of the direct page.
 
-### 前の段の進み方
+### How the early stages proceed
 
-1. `ku-lex` が、`main` から `use` をたどって全部のファイルを字句に分け、1つのファイルに書く。使われるファイルが先で、使うファイルが後。値が数の定数はここで値に置き換わり、名前は後ろに残らない。`print` と `format` の文字列もここで切り分ける。
-2. `ku-parse` は、関数や型の名前と、それがどこにあるかだけを覚え、構造体とenumの中身を読む。
-3. `main` から始めて、使われた関数だけを1つずつ、元の場所に戻って読む。木を書き出したら、その関数のために使ったメモリをすべて捨てる。使われない関数の中身は調べない。`-c` をつけると、使われるものとみなして全部読む。
+1. `ku-lex` follows `use` from `main`, splits all the files into tokens, and writes them to one file, used files before their users. Numeric constants are replaced by their values here, and their names do not remain. The strings of `print` and `format` are split here as well.
+2. `ku-parse` remembers only the names of functions and types and where they are, and reads the contents of structs and enums.
+3. Starting from `main`, only the functions used are read, one by one, by going back to where they are. When the tree has been written, all the memory used for that function is thrown away. The bodies of unused functions are not checked. With `-c`, everything is read as if it were used.
 
-間違いは `ファイル.ku:行: 理由` と出す。関数の中の間違いなら、その関数を捨てて次の関数へ進むので、関数ごとに1つずつ、10個までまとめて出る。関数の中身は1つずつ調べ、ほかの関数からは引数と戻り値の型しか見ないので、つられて出る偽の間違いはほとんどない。次の場合はそこで止まる。
+A mistake is reported as `file.ku:line: reason`. If it is inside a function, that function is dropped and the next one is read, so there is one per function and up to 10 together. Each body is checked alone, and only the types of parameters and results of other functions are looked at, so there are hardly any false mistakes caused by another. In these cases it stops there:
 
-- 関数の外の宣言の間違いと、字句の間違い（文字列が閉じていない、など）。
-- かっこの数が合わず、関数の終わりが分からないとき。
-- 所有する値の間違い、値を入れる前に使う変数、値を返さずに終わる関数は `ku-lower` が調べる。型と文法の間違いが1つも残っていないときだけ、そこへ進む。
+- Mistakes in declarations outside functions, and mistakes in tokens (such as an unclosed string).
+- When the brackets do not match and the end of the function cannot be found.
+- Mistakes with owned values, variables used before they have a value, and functions that end without returning one are checked by `ku-lower`. It is reached only if no mistake of type or grammar remains.
 
-見つけた間違いは、出力になるはずだったファイルにためておく。最後に `ku-lex` を `-e` で起動し、行の順に並べて出す。文章は `ku-lex` だけが持ち、ほかの段は番号を書く。関数の途中から戻る道は `self/common/src/catch.ku`。
+Mistakes found are collected in the file that would have been the output. At the end `ku-lex` is started with `-e`, sorts them by line and prints them. Only `ku-lex` has the texts; the other stages write numbers. The way back out of the middle of a function is `self/common/src/catch.ku`.
 
-### 段の間のファイル
+### Files between the stages
 
-`ku-lex` から `ku-parse` へは字句のファイル。名前は番号で、行が変わるところにだけ行番号が入る。定数は `TYPED`（型と値）になる。番号は `self/common/src/token.ku` にある。先頭の2バイト（`K` と版の番号）の後ろの4バイトは、名前の表がある場所（最後に決まるので、閉じる前に戻って埋める）。
+From `ku-lex` to `ku-parse` goes a file of tokens. Names are numbers, and a line number appears only where the line changes. A constant becomes `TYPED` (type and value). The numbers are in `self/common/src/token.ku`. The first two bytes (`K` and the version) are followed by four that say where the table of names is (known only at the end, so it is filled in before closing).
 
-`ku-parse` から `ku-lower` へは、型のついた木。関数ごとに、`F`、番号、名前、結果の型、値を返す関数ならファイルの名前と最後の行、変数の表、文の並び。文字列は使う場所にそのまま入る。文と式の番号は `self/parse/src/fr.ku` の先頭にある。
+From `ku-parse` to `ku-lower` goes a tree with types. For each function: `F`, its number, its name, the type of the result, for one that returns a value the name of the file and the last line, the table of variables, and the statements. Strings go in where they are used. The numbers of statements and expressions are at the top of `self/parse/src/fr.ku`.
 
-所有する値に触れる関数と、値のない変数を持つ関数は、前に `O` の記録が付き、中のクロージャとひとまとまりになる。`O`、クロージャの数、ファイルの名前、最初の行、最後の行の順で、そのあとに `F` の記録が並ぶ。この中では、次のものが増える。
+A function that touches owned values, or has variables without a value, is preceded by an `O` record and forms one unit with the closures in it: `O`, the number of closures, the name of the file, the first line, the last line, and then the `F` records. Within it, there is more:
 
-- 所有する型は、種類の先頭のビットを立て、番号を続ける。初めて出てきた番号には、中身（片づける関数か、所有する値のある場所の並び）を1回だけ書く。
-- 変数の場所には、どの変数の全体か、その一部かを付ける。
-- 文には、行番号、変数の始まりと終わり、分解した印が加わる。
-- `F` の最後に、見張る変数の番号、名前、場所の表が付く。
+- An owned type has the top bit of its kind set and is followed by a number. The first time a number appears, its contents (the function that cleans up, or the list of places where there are owned values) are written once.
+- The place of a variable says which variable it is the whole of, or a part of.
+- Statements have line numbers, the beginning and end of variables, and a mark for taking apart.
+- At the end of `F` is a table of the numbers, names and places of the variables to watch.
 
-`ku-lower` は木を2回たどる（`self/lower/src/moves.ku`）。1回目で、片づけてよい場所に番号を付け、名前のない値に変数を作る。2回目で、出来事の列（持つ、渡す、見る、分かれる）を書き出す。`check.ku` がその列だけを見て、間違いと、どの場所で何を片づけるかを決める。最後に、その場所へ呼び出しを入れる。`ku-parse` ではなく `ku-lower` で行うのは、メモリに余裕があるため。
+`ku-lower` goes over the tree twice (`self/lower/src/moves.ku`). The first time it numbers the places where cleaning up may be done and makes variables for values without names. The second time it writes a sequence of events (hold, give, look, branch). `check.ku` looks only at that sequence and decides the mistakes, and what is cleaned up where. Finally the calls are put in at those places. This is done in `ku-lower` and not in `ku-parse` because there is more memory to spare.
 
-`ku-lower` から後ろは、次の形の木。
+After `ku-lower` it is a tree of the following form.
 
-`K`、版の番号1、記号の数（2バイト）で始まり、記号ごとの記録が続いて、0で終わる。数は127までは1バイト、それより大きいものは先頭のビットを立てた2バイト（以下「数」）。記録はどれも、種類、記号の番号（数）、名前（長さと文字）で始まる。
+It starts with `K`, the version number 1 and the number of symbols (2 bytes), followed by a record per symbol, and ends with 0. A number is one byte up to 127, and above that two bytes with the top bit set ("number" below). Every record starts with its kind, the number of the symbol (number), and the name (length and characters).
 
-| 種類 | 続くもの |
+| Kind | What follows |
 |---|---|
-| `S` 文字列 | なし。名前の場所に文字列そのもの |
-| `G` 値のない変数 | 大きさ（2バイト） |
-| `D` 値のある変数 | 大きさ、かたまりの並び。長さ1〜254とそのバイト、または255と記号の番号（その番地が入る）。0で終わる |
-| `X` 命令列で書いた関数 | 結果の種類、引数の並び |
-| `F` 関数 | 結果の種類、変数の表、引数になる変数、文の並び |
+| `S` string | Nothing. The string itself is in the place of the name |
+| `G` variable without a value | The size (2 bytes) |
+| `D` variable with a value | The size and a sequence of blocks: a length of 1 to 254 and that many bytes, or 255 and the number of a symbol (whose address goes there). Ends with 0 |
+| `X` function written as instructions | The kind of the result, the parameters |
+| `F` function | The kind of the result, the table of variables, the variables that are parameters, the statements |
 
-式は、種類（下6ビット）と大きさ（上2ビット、1か2）の1バイトのあとに、値と子を順に並べる。種類の番号は `self/common/src/tree.ku` にある。戻らない呼び出しの後ろには `NEVER`（16）が入り、後ろの段はそこから先を作らない。32ビットの値は、この形ではもう2つの16ビットに分かれている。Rust版も同じファイルを読み書きできるので（`src/irfile.rs`）、段を1つずつ入れ替えて確かめられる。
+An expression is one byte with the kind (low 6 bits) and the size (high 2 bits, 1 or 2), followed by its value and children in order. The numbers of the kinds are in `self/common/src/tree.ku`. After a call that does not return comes `NEVER` (16), and the later stages make nothing beyond it. In this form 32-bit values are already split into two of 16 bits. The Rust version can read and write the same file (`src/irfile.rs`), so the stages can be swapped one at a time for checking.
 
-最後の段に渡すのは3つのファイル。`OUT.t` は命令、`OUT.r` は番地を埋める場所と相手の組、`OUT.s` は記号ごとの番地や大きさ。`ku-link` が読み終えると消す。
+The last stage is given three files. `OUT.t` has the instructions, `OUT.r` the pairs of a place to fill and what it refers to, and `OUT.s` the address, size and so on of each symbol. `ku-link` deletes them when it has read them.
 
-### 測った結果
+### Measurements
 
-自分自身を訳したときの大きさ（バイト）と、訳すサイクル数（全段の合計、単位は百万）。
+Sizes when compiled by itself (bytes), and cycles to compile (all stages together, in millions).
 
-| 段 | `-O0` | `-O1` | `-O2` | `-O0` で訳す | `-O1` で訳す | `-O2` で訳す |
+| Stage | `-O0` | `-O1` | `-O2` | To compile with `-O0` | With `-O1` | With `-O2` |
 |---|---|---|---|---|---|---|
 | `ku-lex` | 17,236 | 16,586 | 15,814 | 123 | 186 | 389 |
 | `ku-parse` | 43,299 | 41,361 | 39,664 | 420 | 673 | 1,323 |
@@ -381,36 +383,36 @@ FUZIXが `execve` で受け取る引数は、合わせて494バイトまで。�
 | `ku-link` | 5,579 | 5,354 | 4,618 | 49 | 78 | 183 |
 | `ku-cache` | 7,677 | 7,343 | 6,672 | 87 | 132 | 289 |
 
-- どのレベルでも、訳し直した結果は1バイトも変わらない。
-- 前の結果がない、初めて訳すときの値。`-O2` には、次のために残す分も入っている。
-- サイクル数は、FUZIXの呼び出しをまねた環境で、Rust版が `--size --no-inline` で訳した段を動かした値。ディスクを読み書きする時間は入っていない。`-O2` の時間のほとんどは `ku-gen2` が使う。
-- メモリの残りがいちばん少ないのは、`ku-parse` が `ku-lower` を訳すとき。`-O2` で作った `ku-parse` なら約4.2KB、`-O1` なら約2.4KB、`-O0` なら約0.5KB（配るものは `-O2` と同じくらい小さい）。宣言は種類ごとに要る欄だけを持ち（定数7、変数9、関数11、型13バイト）、引数の並びは同じものを1つだけ置く。構造体の欄やenumの変種は並べて置き（1つ4バイト、変種が持つ値は2バイト）、次がどこかは距離で覚える。文字列は、空いているメモリの先頭に読んでから木に写す。型は、1つの関数を訳す間に160個まで。所有する値の動きを調べるための印（行番号など）は、その値に触れる関数にだけ付ける。`ku-gen2` では、`ku-parse` を訳すときに少なく、`-O2` で作ると約4.2KB、`-O1` で約2.2KB、`-O0` で約0.6KB。命令は1つ11バイトで、大きい関数では700を超える。`ku-lower` は、どのレベルで作っても3.3KB以上残る。
-- スタックはFUZIXが1KBを保証する。`ku-gen2` は式の入れ子が深いので、変数を減らして約1.4KBにしてある。自分で自分を `-O2` で訳したものは、そのうち約1.0KBを使う（引数のパスの長さも同じ場所を使う）。それでも足りないほど深い式は「something is nested too deep」と言って止まる。
+- At every level, compiling again gives the same result to the byte.
+- These are for a first compilation, without an earlier result. `-O2` includes what is kept for the next time.
+- The cycles were measured in the environment that imitates the calls of FUZIX, running the stages as compiled by the Rust version with `--size --no-inline`. Time for reading and writing the disk is not included. Most of the time of `-O2` is spent in `ku-gen2`.
+- Memory is shortest when `ku-parse` compiles `ku-lower`. A `ku-parse` made with `-O2` has about 4.2KB left, with `-O1` about 2.4KB, with `-O0` about 0.5KB (the one distributed is about as small as `-O2`). Declarations have only the fields their kind needs (constant 7, variable 9, function 11, type 13 bytes), and identical parameter lists are stored once. Fields of a struct and variants of an enum lie side by side (4 bytes each, 2 for a value a variant holds), and where the next one is is remembered as a distance. Strings are read into the start of the free memory and then copied into the tree. There can be up to 160 types while compiling one function. The marks for following owned values (line numbers and the like) are attached only to functions that touch such values. For `ku-gen2` it is short when compiling `ku-parse`: about 4.2KB left when made with `-O2`, 2.2KB with `-O1`, 0.6KB with `-O0`. An instruction takes 11 bytes, and a large function has more than 700. `ku-lower` has 3.3KB or more left at every level.
+- FUZIX guarantees 1KB of stack. Expressions nest deeply in `ku-gen2`, so its variables were reduced to give it about 1.4KB. Compiled by itself with `-O2`, it uses about 1.0KB of that (the length of the paths in the arguments uses the same space). An expression too deep even for that stops with "something is nested too deep".
 
-## 26. 見えるものの検査の調べ方
+## 26. How views are checked
 
-Rust版は `src/borrow.rs`、ku版は `ku-borrow` が、関数ごとに出来事（作る、使う、変える、呼ぶ、範囲が終わる）を並べ、道の分かれ方に沿ってたどる。間違いは関数ごとに1つ、いちばん上の行のものを出す。グローバル変数を呼び出しの先で変えるものだけは、最後にまとめて出す。
+`src/borrow.rs` in the Rust version and `ku-borrow` in the ku version line up the events of each function (make, use, change, call, end of scope) and follow them along the branches. One mistake is given per function, the one on the topmost line. Only changes to global variables made further down in calls are given together at the end.
 
-## 27. 範囲の検査が消えるとき
+## 27. When range checks disappear
 
-関数の中の、ほかから変えられない整数とスライスの長さについて、「`a + 数 <= b`」の形で分かることを、文の順にたどる。`if`、`while`、`&&`、`||` の条件、代入、通った検査そのものから分かることが増え、変数が変わると忘れる。次の添字はどれも検査なしになる。
+For integers in a function that nothing else can change, and for lengths of slices, what is known in the form "`a + number <= b`" is followed in the order of the statements. Knowledge grows with the conditions of `if`, `while`, `&&` and `||`, with assignments, and with the checks that were passed; it is forgotten when a variable changes. None of the following indexes has a check.
 
 ```
 for i in 0..s.len { t += s[i] }
 while i < s.len { t += s[i]; i += 1 }
-while j > 0 && a[j - 1] > k { a[j] = a[j - 1]; j -= 1 }    // jの始まりがaの中なら
-while lo < hi { let m = (lo + hi) / 2 ... a[m] ... }       // aが配列なら
+while j > 0 && a[j - 1] > k { a[j] = a[j - 1]; j -= 1 }    // if j starts inside a
+while lo < hi { let m = (lo + hi) / 2 ... a[m] ... }       // if a is an array
 a[n & 7]   a[n % 8]   if n < s.len { s[n] = 0 }
 if i >= s.len || s[i] != c { ... }
 let n = min(s.len, 8); for i in 0..n { a[i] = s[i] }
 ```
 
-（読みやすいように、行の終わりを `;` で書いた。）
+(The `;` stands for the end of a line, to make it easier to read.)
 
-次は分からないので、検査が残る。グローバル変数や、番地を渡した変数、クロージャが使う変数を使った添字。関数の引数がいつも範囲の中だという約束。リストの個数との比較（1つ目の検査のあとの同じ添字も含む）。足し算が型からあふれるかもしれない式。
+The following is not known, so the check remains: an index that uses a global variable, a variable whose address was passed, or one used by a closure; a promise that a parameter is always within the range; a comparison with the count of a list (including the same index again after the first check); an expression whose addition might overflow its type.
 
-残った検査は、比較、分岐、ルーチンの呼び出しで7〜12バイト。1つでも残ると、番地を書いて止まるルーチンが約130バイト付く（そのうち約50バイトは `panic` と共通）。
+A check that remains is 7 to 12 bytes: a comparison, a branch and a call. If even one remains, the routine that writes the address and stops is added, about 130 bytes (about 50 of them shared with `panic`).
 
-### 調べ方
+### How it is done
 
-印を付けるのと消すのは別の段。`ku-parse` は、`unsafe` でないファイルの数でない添字すべてに、種類62（より小さい）か63（以下）の印を付ける。`ku-lower` の `bounds.ku` が、それぞれいらないかを決める。ループは、始まりで分かっていることが1周しても正しいかを確かめ、正しくないものを捨ててたどり直す。1か所で覚えるのは16個まで、あふれた分は知らないことにする（検査が残るだけ）。Rust版は `src/bounds.rs`。
+Marking and removing are separate stages. `ku-parse` marks every index that is not a number, in files that are not `unsafe`, with kind 62 (less than) or 63 (at most). `bounds.ku` in `ku-lower` decides for each whether it is needed. For a loop, it verifies whether what is known at the start still holds after one turn, throws away what does not, and goes over it again. Up to 16 facts are remembered at a place; any more are taken as not known (which only leaves a check in). In the Rust version it is `src/bounds.rs`.

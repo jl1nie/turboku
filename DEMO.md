@@ -1,29 +1,31 @@
-# デモ: 6809が、自分のコンパイラを自分で訳す
+# Demo: a 6809 compiles its own compiler
 
-Tang Nano 20K（[rs6809-fpga](https://github.com/jl1nie/rs6809-fpga)）のFUZIXで、`ku` と TurboKu を使い、最後にコンパイラ自身を訳すまでの筋書き。上から順にやっても、好きな場面だけでもよい。
+[日本語](docs/ja/DEMO.md)
 
-画面の表示は、同じディスクをエミュレータ `rs6809` で動かし、本物のFUZIXのカーネルの上で確かめたもの。実機では、microSDとUSBのどちらからも起動し、`ku` と `tku` が動いた。5の自己コンパイルも、`-O0` で9つとも一致した（2026年12月27日）。
+A script for FUZIX on the Tang Nano 20K ([rs6809-fpga](https://github.com/jl1nie/rs6809-fpga)): use `ku` and TurboKu, and at the end compile the compiler itself. Follow it from the top, or do only the scenes you like.
 
-## 用意するもの
+What the screen shows here was checked by running the same disk in the `rs6809` emulator, on the real FUZIX kernel. On the board it starts from both microSD and USB, and `ku` and `tku` run. The self-compilation of scene 5 gave the same for all 9 programs with `-O0` there as well (27 December 2026).
 
-- 書き込みの済んだ Tang Nano 20K と、`tn20k-gui`（2026年12月26日の夜より新しいもの。前のものはファンクションキーを送らない）
-- `ku` の入ったFUZIXのディスク `fuzix6809-turboku.img`。作り方は[最後](#ディスクの作り方)に
+## What you need
 
-| ディスクの中 | |
+- A Tang Nano 20K that has been written, and `tn20k-gui` (newer than the evening of 26 December 2026; earlier ones do not send function keys)
+- A FUZIX disk with `ku` on it, `fuzix6809-turboku.img`. How to make it is [at the end](#making-the-disk). The release of rs6809-fpga (v0.1.3 or later) has one ready, `fuzix6809-system.img`
+
+| On the disk | |
 |---|---|
-| `/usr/bin/ku` `/usr/bin/tku` | コンパイラと、TurboKu |
-| `/usr/lib/ku` | コンパイラの各段（`ku-lex` など）と、標準ライブラリ |
-| `/usr/src/ku/examples` | 例題 |
-| `/usr/src/ku/tku` | TurboKuのソース |
-| `/usr/src/ku/self` | コンパイラのソース。全部kuで書いてある |
-| `/usr/src/ku/selfhost.sh` | コンパイラを2回訳して比べる |
-| `/usr/src/ku/race` | Cとの競走 |
+| `/usr/bin/ku` `/usr/bin/tku` | The compiler, and TurboKu |
+| `/usr/lib/ku` | The stages of the compiler (`ku-lex` and so on) and the standard library |
+| `/usr/src/ku/examples` | Examples |
+| `/usr/src/ku/tku` | The source of TurboKu |
+| `/usr/src/ku/self` | The source of the compiler, all written in ku |
+| `/usr/src/ku/selfhost.sh` | Compiles the compiler twice and compares |
+| `/usr/src/ku/race` | The race against C |
 
-## 0. 起動
+## 0. Start
 
-`tn20k-gui` で **Add...** からディスクを選び、**Boot**。`login:` に `root` と打つ。パスワードはない。
+In `tn20k-gui`, choose the disk with **Add...** and press **Boot**. At `login:` type `root`. There is no password.
 
-## 1. コマンドで訳す
+## 1. Compile from the command line
 
 ```
 # cd /usr/src/ku/examples
@@ -39,58 +41,58 @@ area of Circle(5) = 75
 630 bytes, memory up to 0376
 ```
 
-**見どころ**: 全部6809の上で起きている。64KBに入らないので、コンパイラは8つのプログラムに分かれ、順に入れ替わって動く。
+**Worth noticing**: all of this happens on the 6809. The compiler does not fit in 64KB, so it is split into 8 programs that take each other's place in turn.
 
-| 使い方 | |
+| Usage | |
 |---|---|
-| `ku FILE.ku` | 訳す。プログラムは `.ku` を取った名前になる |
-| `ku` | `ku.toml` のあるフォルダで、プロジェクトを訳す。`build/` にできる |
-| `-O0` `-O1` `-O2` | 訳すのが速い（何も書かないとき）、中間、できるものが速い |
-| `-o NAME` | できるものの名前 |
-| `-R` | 添字が範囲の外でも止まらないようにする |
+| `ku FILE.ku` | Compile. The program gets the name without `.ku` |
+| `ku` | In a folder with a `ku.toml`, compile the project. The result goes to `build/` |
+| `-O0` `-O1` `-O2` | Compiles fast (the default), in between, makes fast programs |
+| `-o NAME` | The name of the result |
+| `-R` | Do not stop when an index is out of range |
 
-## 2. TurboKuで直しながら動かす
+## 2. Edit and run in TurboKu
 
 ```
 # tku hello.ku
 ```
 
-1. 名前の窓が出る。何かキーを押すと消える。
-2. **F9** で訳す。下の窓に `743 bytes ...` と出る。
-3. **F4** で動かす。何かキーを押すと、編集の画面へ戻る。
-4. 5行目の `return gcd(b, a % b)` を `return gcd(b, true)` に直して **F9**。`hello.ku:5: expected u16, found bool` と出て、カーソルがその行へ飛ぶ。
-5. 元に戻して、もう一度 **F9**。
-6. **Alt+X** で終わる。
+1. A window with its name appears. Any key removes it.
+2. **F9** compiles. The window below says `743 bytes ...`.
+3. **F4** runs. Any key goes back to the editor.
+4. Change `return gcd(b, a % b)` on line 5 to `return gcd(b, true)` and press **F9**. It says `hello.ku:5: expected u16, found bool`, and the cursor jumps to that line.
+5. Change it back and press **F9** again.
+6. **Alt+X** ends it.
 
-| キー | |
+| Key | |
 |---|---|
-| F2 / F3 | 保存 / 開く |
-| F9 / F4 | 訳す / 動かす |
-| F8 | 次の間違いへ |
-| F10 か Alt+頭文字 | メニュー |
-| F1 | キーの一覧 |
+| F2 / F3 | Save / open |
+| F9 / F4 | Compile / run |
+| F8 | To the next mistake |
+| F10 or Alt+first letter | Menu |
+| F1 | List of keys |
 
-## 3. TurboKuで、TurboKuを訳す
+## 3. Compile TurboKu in TurboKu
 
 ```
 # cd /usr/src/ku/tku
 # tku
 ```
 
-`ku.toml` のあるフォルダなので、プロジェクト全体が相手になる。
+This folder has a `ku.toml`, so the whole project is what it works on.
 
-1. **F3** で `src/box.ku` を開き、`^Q F` で `an editor` を探す。
-2. その文を、同じ長さまでの好きな文に書きかえる（例: `made on this very machine`）。
-3. **F9**。`31461 bytes ...` と出れば（文によって少し変わる）、`build/tku` ができている。
-4. **Alt+X** で終わり、できたものを動かす。
+1. Open `src/box.ku` with **F3**, and look for `an editor` with `^Q F`.
+2. Change that text to any other of at most the same length (for example `made on this very machine`).
+3. **F9**. When it says `31461 bytes ...` (it varies a little with the text), `build/tku` has been made.
+4. End with **Alt+X** and run what was made.
 
 ```
 # build/tku
 ```
 
-**見どころ**: 起動の窓に、いま書いた文が出る。エディタが、自分の新しい版を作った。
+**Worth noticing**: the window at the start shows the text you just wrote. The editor has made a new version of itself.
 
-## 4. 変えたところだけ訳す
+## 4. Compile only what changed
 
 ```
 # ku -O2
@@ -100,11 +102,11 @@ area of Circle(5) = 75
 27438 bytes, memory up to 7BE2
 ```
 
-`src/box.ku` の文をもう一度変えてから `ku -O2` とすると、`189 of 190 functions are as before` になる。
+Change the text in `src/box.ku` once more and run `ku -O2`: it says `189 of 190 functions are as before`.
 
-**見どころ**: 2回目からは、変わった関数だけを訳す。できるものは、最初から全部訳したときと1バイトも違わない。
+**Worth noticing**: from the second time on, only the functions that changed are compiled. The result does not differ by a single byte from compiling everything from the start.
 
-## 5. コンパイラが、自分自身を訳す
+## 5. The compiler compiles itself
 
 ```
 # cd /usr/src/ku
@@ -123,13 +125,13 @@ Files are identical
 ...
 ```
 
-1. ディスクにあるコンパイラが、10個のプログラムを全部訳して `new1` に置く。
-2. **いまできたコンパイラ**が、同じソースをもう一度訳して `new2` に置く。
-3. 2つを比べる。10個とも `Files are identical` と出れば、成功。
+1. The compiler on the disk compiles all 10 programs and puts them in `new1`.
+2. **The compiler just made** compiles the same source again into `new2`.
+3. The two are compared. If all 10 say `Files are identical`, it has worked.
 
-**見どころ**: ディスクに初めからあるコンパイラは、PCのRust版が作ったもの。`new2` は、6809の上でできたコンパイラだけで作った。それが `new1` と同じになるので、もうPCは要らない。
+**Worth noticing**: the compiler that was on the disk at first was made by the Rust version on a PC. `new2` was made only by a compiler that was itself made on the 6809. Since it is the same as `new1`, the PC is no longer needed.
 
-新しいコンパイラは、そのまま使える。
+The new compiler can be used as it is.
 
 ```
 # cd examples
@@ -137,67 +139,67 @@ Files are identical
 # ./h2
 ```
 
-`sh selfhost.sh -O2` とすると、最適化した版で同じことをする。
+`sh selfhost.sh -O2` does the same with the optimized version.
 
-## 6. Cと競走する
+## 6. Race against C
 
-同じ計算を、kuとCで書いた6組。Cは、FUZIX自身を作るのに使うGCC 4.6.4の `-O2` で、PCの上で訳したもの（GCCは6809の64KBでは動かない）。kuは、**その場で6809が訳す**。
+Six pairs of the same calculation in ku and in C. The C was compiled on a PC with GCC 4.6.4 `-O2`, the compiler used to build FUZIX itself (GCC cannot run in the 6809's 64KB). The ku is **compiled on the spot by the 6809**.
 
 ```
 # cd /usr/src/ku/race
 # sh race.sh
 ```
 
-6つと、競走させるプログラム（これもku）を訳してから、1組ずつ走らせ、棒で比べる。2つの答えが同じかどうかも見る。
+It compiles the six and the program that runs the race (also in ku), then runs them pair by pair and compares them with bars. It also checks that the two answers are the same.
 
-| | 実機: GCC `-O2` | 実機: ku `-O2` | 何倍速いか | 1MHz: GCC `-O2` | 1MHz: ku `-O2` | 何倍速いか |
+| | Board: GCC `-O2` | Board: ku `-O2` | Times as fast | 1MHz: GCC `-O2` | 1MHz: ku `-O2` | Times as fast |
 |---|---|---|---|---|---|---|
-| `sieve` 素数のふるい、10回（BYTE誌のベンチマーク） | 2.3 | **1.4** | 1.7 | 16.2 | **8.9** | 1.8 |
-| `queens` 8クイーンの全部の解、5回 | 1.0 | **1.0** | 1.0 | 6.3 | **5.4** | 1.2 |
-| `life` 32×32のライフゲーム、40世代 | 2.9 | **2.3** | 1.3 | 18.5 | **15.2** | 1.2 |
-| `sort` 2,000個のシェルソート、5回 | 5.7 | **3.6** | 1.6 | 35.2 | **22.3** | 1.6 |
-| `crc` 16KBのCRC-32（32ビットの計算） | 3.0 | **2.1** | 1.5 | 19.1 | **13.8** | 1.4 |
-| `mandel` マンデルブロ集合（固定小数点） | 19.0 | **6.1** | 3.1 | 131.2 | **39.9** | 3.3 |
-| 合計 | 34.0 | **16.4** | 2.1 | 226.5 | **105.5** | 2.1 |
+| `sieve` of primes, 10 times (the BYTE benchmark) | 2.3 | **1.4** | 1.7 | 16.2 | **8.9** | 1.8 |
+| `queens`, all solutions for 8 queens, 5 times | 1.0 | **1.0** | 1.0 | 6.3 | **5.4** | 1.2 |
+| `life`, 32×32, 40 generations | 2.9 | **2.3** | 1.3 | 18.5 | **15.2** | 1.2 |
+| `sort`, Shell sort of 2,000, 5 times | 5.7 | **3.6** | 1.6 | 35.2 | **22.3** | 1.6 |
+| `crc`, CRC-32 of 16KB (32-bit arithmetic) | 3.0 | **2.1** | 1.5 | 19.1 | **13.8** | 1.4 |
+| `mandel`, the Mandelbrot set (fixed point) | 19.0 | **6.1** | 3.1 | 131.2 | **39.9** | 3.3 |
+| Total | 34.0 | **16.4** | 2.1 | 226.5 | **105.5** | 2.1 |
 
-単位は秒。プログラム自身の時間（`user`）で、どちらも本物のFUZIXの上で測った。「実機」は、v0.1.3のイメージをmicroSDから起動したTang Nano 20K（2026-12-27）。「1MHz」は、同じイメージをエミュレータで動かし、1MHzに直した値。実機はその約6〜7倍速い。時間は0.1秒刻みなので、短い `queens` の比は粗い。
+In seconds. This is the time of the program itself (`user`), measured on the real FUZIX in both cases. "Board" is a Tang Nano 20K started from the v0.1.3 image on a microSD card (2026-12-27). "1MHz" is the same image in the emulator, converted to 1MHz. The board is about 6 to 7 times as fast. Times come in steps of 0.1 seconds, so the ratio for the short `queens` is rough.
 
-GCCを `-O3` にすると、`queens` だけは3.0秒でkuより速い。再帰を何段も埋め込むため。ほかの5つは `-O3` でもkuが速い。
+With GCC at `-O3`, `queens` alone takes 3.0 seconds and is faster than ku, because the recursion is inlined several levels deep. In the other five ku is faster even against `-O3`.
 
-**見どころ**: `mandel` を、目で比べる。同じ絵が、上から出てくる速さが違う。
+**Worth noticing**: compare `mandel` by eye. The same picture comes down from the top at different speeds.
 
 ```
 # time ./c/mandel
 # time ./mandel
 ```
 
-## かかる時間
+## How long it takes
 
-Tang Nano 20Kで、microSDから動かしたとき。測ったのは「実測」の2つで、ほかは、`tku` を訳したその速さ（計算は毎秒約610万サイクル、FUZIXの処理は約460万サイクル）と、下の表の計算の量から出した見積もり。
+On the Tang Nano 20K, running from microSD. Only the two marked "measured" were measured. The others are estimates from the speed seen when compiling `tku` (about 6.1 million cycles per second for calculation, about 4.6 million for the work of FUZIX) and the amounts of calculation in the table below.
 
 | | `-O0` | `-O1` | `-O2` |
 |---|---|---|---|
-| `tku` を訳す | **1分12秒**（実測） | 約1分40秒 | 約3分30秒。2回目からは約1分50秒 |
-| `ku` の9つを訳す（1回分。`ku-borrow` ができる前） | 約8分半 | 約11分 | 約19分 |
-| `selfhost.sh`（2回分と比較） | **16分55秒**（実測） | 約22分 | 約38分 |
+| Compile `tku` | **1 min 12 s** (measured) | about 1 min 40 s | about 3 min 30 s; from the second time about 1 min 50 s |
+| Compile the 9 programs of `ku` (once; before there was a `ku-borrow`) | about 8.5 min | about 11 min | about 19 min |
+| `selfhost.sh` (twice, and comparing) | **16 min 55 s** (measured) | about 22 min | about 38 min |
 
-（実測は、範囲の終わりでの片づけと、標準ライブラリでのファイルの読み書きを入れる前の版。いまの版は計算が約1割多い。）
+(The measurements are of the version before cleaning up at the end of scopes, and reading and writing files through the standard library, came in. The present version calculates about 10% more.)
 
-`selfhost.sh` の実測は `real 16:55.0`、`user 8:13.4`、`sys 8:20.3`。`time` を付けて動かすと測れる。`user` は計算、`sys` はFUZIXの処理で、`real` との差がディスクなどの待ち時間になる。
+The measurement of `selfhost.sh` was `real 16:55.0`, `user 8:13.4`, `sys 8:20.3`. Run it with `time` to measure. `user` is calculation, `sys` is the work of FUZIX, and the rest of `real` is waiting, for the disk and so on.
 
-エミュレータで数えた計算の量（FUZIXの処理も含む、100万サイクル）と、ディスクの読み書き（512バイトのセクタ）:
+Amounts of calculation counted in the emulator (including the work of FUZIX, in millions of cycles), and disk reads and writes (512-byte sectors):
 
-| | サイクル | 読む | 書く |
+| | Cycles | Read | Written |
 |---|---|---|---|
 | `ku hello.ku` | 23 | 420 | 86 |
-| `ku`（`self/link`） | 58 | 669 | 153 |
-| `ku`（`tku`） | 379 | 2,644 | 775 |
-| `ku -O2`（`tku`、初めて） | 1,182 | 3,551 | 1,016 |
+| `ku` (`self/link`) | 58 | 669 | 153 |
+| `ku` (`tku`) | 379 | 2,644 | 775 |
+| `ku -O2` (`tku`, first time) | 1,182 | 3,551 | 1,016 |
 | `sh selfhost.sh` | 5,829 | 39,840 | 10,665 |
 | `sh selfhost.sh -O1` | 7,791 | 44,686 | 11,837 |
 | `sh selfhost.sh -O2` | 14,423 | 52,262 | 13,622 |
 
-急ぐときは、5の代わりに、いちばん小さい段だけを訳す。
+If you are in a hurry, compile only the smallest stage in place of scene 5.
 
 ```
 # cd /usr/src/ku/self/link
@@ -205,23 +207,23 @@ Tang Nano 20Kで、microSDから動かしたとき。測ったのは「実測」
 3515 bytes, memory up to 1412
 ```
 
-## 終わり方
+## Ending
 
 ```
 # reboot
 ```
 
-`CamelForth` が出たら **Stop** を押す。書いたものはディスクに残る。始めからやり直すときは、元のイメージをコピーし直す。
+When `CamelForth` appears, press **Stop**. What you wrote stays on the disk. To start over, copy the original image again.
 
-## ディスクの作り方
+## Making the disk
 
-LinuxかWSLで行う。`ucp` と `fsck` の作り方は [FUZIX.md](FUZIX.md) の1にある。
+Do this on Linux or WSL. How to make `ucp` and `fsck` is in section 1 of [FUZIX.md](FUZIX.md).
 
 ```
 cargo build --release
 sh demo/disk.sh fuzix6809-system.img ../fuzix6809-source/Standalone fuzix6809-turboku.img
 ```
 
-Cとの競走も入れるときは、`rs6809-fpga` の `fuzix6809/build.sh` でFUZIXを作ったあと、`sh demo/race/c/build.sh FUZIXのソース race-c` とし、`disk.sh` の最後に `race-c` を付ける。
+To include the race against C, build FUZIX with `fuzix6809/build.sh` of `rs6809-fpga`, run `sh demo/race/c/build.sh FUZIX_SOURCE race-c`, and add `race-c` at the end of the `disk.sh` command.
 
-元のイメージは変えない。`ku` とソースで約0.9MBを使い、4.6MBが空いている。
+The original image is not changed. `ku` and the sources use about 0.9MB, and 4.6MB are free.

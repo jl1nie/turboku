@@ -1,38 +1,40 @@
-# 実機のFUZIXで試す手順
+# Trying it on FUZIX on the board
 
-Tang Nano 20K（[rs6809-fpga](https://github.com/jl1nie/rs6809-fpga)）のFUZIXで、`ku` と `tku` を動かすまでの手順。小さいものから順に試し、どこで止まったかが分かるようにしてある。
+[日本語](docs/ja/FUZIX.md)
 
-ここに書いた「出るはずのもの」は、FUZIXの呼び出しをまねた環境で確かめた値。本物のFUZIXと実機では、まだ動かしていない。
+The steps to get `ku` and `tku` running on FUZIX on the Tang Nano 20K ([rs6809-fpga](https://github.com/jl1nie/rs6809-fpga)). They start with small things, one after another, so that you can tell where it stopped.
 
-## 資料で確かめたこと
+What "should appear" here was checked in an environment that imitates the calls of FUZIX; sizes change a little from version to version. On the board, both `ku` and `tku` run from the single disk with `ku` on it ([DEMO.md](DEMO.md)) (27 December 2026).
 
-FUZIX（776bfc9）のMulticomp09版のソースと、rs6809-fpgaの資料を読んで、kuの前提と比べた。
+## What was checked in the documents
 
-| | 結果 |
+The source of the Multicomp09 version of FUZIX (776bfc9) and the documents of rs6809-fpga were read and compared with what ku assumes.
+
+| | Result |
 |---|---|
-| 実行ファイルの形、`$0100` から `$E000` まで | 合う |
-| 呼び出しの番号と渡し方、`fork`、`execve`、`pipe` | 合う |
-| フォルダを `read` で読む（`tku` のF3） | できる |
-| 画面（反転、行の一部の移動、コードページ437の枠） | HDMIと `tn20k-gui` は合う。コマンドの `tn20k` では、枠が `?` になる |
-| Ctrl+F9、Alt+F5 | 2026年12月27日より前の `tn20k` と `tn20k-gui` は送らない。F4とF12を使う |
-| Ctrl+矢印、Ctrl+Home、Ctrl+End | `tn20k-gui` は、Ctrlの付かないキーとして送る。`^A` `^F`、`^Q R` `^Q C` を使う |
-| Ctrl+V | `tn20k-gui` では貼り付けになる。上書きと挿入の切り替えはInsを使う |
-| Delete | 127が来る。FUZIXの始めの設定（`erase` が `^H`）なら、そのまま使える |
+| Form of executables, from `$0100` to `$E000` | Fits |
+| Numbers of the calls and how values are passed, `fork`, `execve`, `pipe` | Fits |
+| Reading a folder with `read` (F3 in `tku`) | Works |
+| The screen (reverse, moving part of the lines, frames of code page 437) | HDMI and `tn20k-gui` fit. In the command `tn20k` the frames become `?` |
+| Ctrl+F9, Alt+F5 | `tn20k` and `tn20k-gui` from before 27 December 2026 do not send them. Use F4 and F12 |
+| Ctrl+arrows, Ctrl+Home, Ctrl+End | `tn20k-gui` sends them as the keys without Ctrl. Use `^A` `^F`, `^Q R` `^Q C` |
+| Ctrl+V | Pastes in `tn20k-gui`. Use Ins to switch between overwriting and inserting |
+| Delete | Sends 127. With FUZIX's initial setting (`erase` is `^H`) it works as it is |
 
-キーの読み取りで1つ気になる点がある。このカーネルは、キーを20ミリ秒の割り込みごとに1バイトだけ取り込む。矢印は3バイトなので、押し続けると1秒に16回くらいが上限で、離した後もしばらく動き続けるかもしれない。
+One thing about reading keys is a concern. This kernel takes in one byte per 20-millisecond interrupt. An arrow is 3 bytes, so holding one down gives about 16 per second at most, and it may go on moving for a while after it is released.
 
-## 1. ディスクを作る
+## 1. Make a disk
 
-2枚目のディスク（`/dev/hda2`）に入れる。FUZIXが起動のときに `/usr/games` へつなぐので、カーネルや1枚目のディスクは変えなくてよい。LinuxかWSLで行う。
+It goes on a second disk (`/dev/hda2`). FUZIX mounts that at `/usr/games` when it starts, so neither the kernel nor the first disk has to change. Do this on Linux or WSL.
 
-FUZIXのディスクを作る道具は、`rs6809-fpga` のリリースにある `fuzix6809-source.tar.gz` に入っている。
+The tools that make FUZIX disks are in `fuzix6809-source.tar.gz`, in the releases of `rs6809-fpga`.
 
 ```
 tar xzf fuzix6809-source.tar.gz
 make -C fuzix6809-source/Standalone mkfs ucp fsck
 ```
 
-`turboku` のフォルダで、入れるものを用意する。
+In the folder of `turboku`, prepare what goes on it.
 
 ```
 cargo build --release
@@ -42,13 +44,13 @@ $ku kit kit
 $ku build --target fuzix examples/hello.ku -o hello
 ```
 
-次を `mkdisk.sh` という名前で保存し、同じフォルダで `sh mkdisk.sh ku.img ../fuzix6809-source/Standalone` のように動かす。2つ目は、上で作った道具の場所。
+Save the following as `mkdisk.sh` and run it in the same folder, as in `sh mkdisk.sh ku.img ../fuzix6809-source/Standalone`. The second argument is where the tools made above are.
 
 ```
 set -e
 img=$1
 tools=$2
-# 手元のフォルダを、名前を付けてディスクに写す
+# copy a local folder to the disk under a name
 tree() {
     (cd $1 && find . -type d ! -path '*/build*') | sed "s|^\.|mkdir /$2|"
     (cd $1 && find . -type f ! -path '*/build/*') | sed 's|^\./||' | while read f; do
@@ -80,27 +82,27 @@ $tools/ucp $img < $img.txt
 $tools/fsck $img
 ```
 
-`fsck` が何も直さずに終われば、できている。
+If `fsck` ends without repairing anything, the disk is ready.
 
-## 2. 起動する
+## 2. Start
 
-`tn20k-gui` で、`fuzix6809-system.img` に、2枚目として `ku.img` を選んで起動する。`root` でログインし、`ls /usr/games` に `ku`、`tku`、`hello`、`kit`、`demo`、`src` が並べば、つながっている。
+In `tn20k-gui`, start with `fuzix6809-system.img` and with `ku.img` as the second disk. Log in as `root`. If `ls /usr/games` shows `ku`, `tku`, `hello`, `kit`, `demo` and `src`, it is mounted.
 
-見えないときは `mount /dev/hda2 /usr/games` と打つ。
+If they are not there, type `mount /dev/hda2 /usr/games`.
 
-## 3. 小さいものから試す
+## 3. Try the small things first
 
-どれも、前のものが動いてから次へ進む。
+Go on to each one only when the one before it works.
 
-**1. PCで訳したプログラム**
+**1. A program compiled on the PC**
 
 ```
 /usr/games/hello
 ```
 
-`Hello, 6809!` のあとに、最大公約数、文字の位置、2つの面積（`21`、`2`、`42`、`75`）が、説明つきで1行ずつ出る。実行ファイルの形と、呼び出しの基本が合っていることが分かる。
+After `Hello, 6809!` come a greatest common divisor, the position of a letter and two areas (`21`, `2`, `42`, `75`), one per line with a description. This shows that the form of the executable and the basics of the calls are right.
 
-**2. FUZIXの上で訳す**
+**2. Compile on FUZIX**
 
 ```
 cd /usr/games/demo
@@ -108,25 +110,25 @@ cd /usr/games/demo
 ./hello0
 ```
 
-`743 bytes` で始まる1行が出て、`./hello0` は1と同じものを出す。5つのプログラムが順に入れ替わりながら動くので、`execve` とファイルの読み書きを広く確かめられる。
+One line starting with `743 bytes` appears, and `./hello0` writes the same as 1. The stages run one after another, each taking the place of the last, so this tests `execve` and file reading and writing widely.
 
-**3. 最適化の段**
+**3. The optimizing stages**
 
 ```
 /usr/games/ku -O1 -L /usr/games/kit -o hello1 hello.ku
 /usr/games/ku -O2 -L /usr/games/kit -o hello2 hello.ku
 ```
 
-それぞれ `705 bytes` と `630 bytes`。`-O2` では `hello2.o` もできる。もう一度同じように打つと、`... functions are as before` と出て、前に訳した結果が使われる。
+`705 bytes` and `630 bytes`. `-O2` also makes `hello2.o`. Type the same again and it says `... functions are as before`: the earlier result is used.
 
-**4. プロジェクト**
+**4. A project**
 
 ```
 cd /usr/games/src/self/link
 /usr/games/ku -L /usr/games/kit
 ```
 
-`3515 bytes` と出て、`build/ku-link` ができる。コンパイラの最後の段を、実機で訳したことになる。
+It says `3515 bytes` and makes `build/ku-link`. You have compiled the last stage of the compiler on the board.
 
 **5. TurboKu**
 
@@ -135,14 +137,14 @@ cd /usr/games/demo
 /usr/games/tku -L /usr/games/kit hello.ku
 ```
 
-1. 枠と文字がくずれずに出るか。
-2. 矢印、PgDn、BackSpace、Deleteが、思ったとおりに働くか。
-3. F9で訳し、F4で動かす。キーを押すと画面が戻る。
-4. わざと間違いを1つ書いてF9を押し、その行へ飛ぶか。
-5. F3でフォルダを移れるか。
-6. Alt+Xで終わり、シェルで普通に打てるか。
+1. Do the frames and characters appear without being garbled?
+2. Do the arrows, PgDn, BackSpace and Delete do what you expect?
+3. Compile with F9 and run with F4. A key brings the screen back.
+4. Make a mistake on purpose and press F9. Does it jump to that line?
+5. Can you move between folders in F3?
+6. End with Alt+X. Can you type normally in the shell?
 
-**6. いつも使う場所へ移す**（ここまで動いてから）
+**6. Move it to where it will be used** (once everything so far works)
 
 ```
 mkdir /usr/lib/ku
@@ -153,21 +155,21 @@ cp /usr/games/ku /usr/games/tku /usr/bin
 sync
 ```
 
-これで、どのフォルダでも `ku` と `tku` だけで動く。2枚目のディスクもなくてよい。
+Now `ku` and `tku` alone work in any folder, and the second disk is no longer needed.
 
-終わるときは、`reboot` と打って、`CamelForth` が出てから止める。
+To end, type `reboot`, and stop after `CamelForth` appears.
 
-## 4. 止まったとき
+## 4. When it stops
 
-| 出たもの、起きたこと | 考えられること |
+| What appears or happens | Likely reason |
 |---|---|
-| `hello` が `exec format error` や `not found` | ディスクに写したときに壊れたか、`chmod` が抜けた。`ls -l` で大きさ（607バイト）と `x` を見る |
-| `cannot start the next stage` | `-L` の場所が違うか、`kit` のプログラムに `x` が付いていない |
-| `out of memory by` | カーネルが、メモリを広げるのを断った。出た数字と、どの手順かを控える |
-| `cannot open a file` | 書けない場所。`/usr/games` が読み出しだけでつながっていないか、`mount` で見る |
-| `tku needs a terminal` | 端末の設定を読めない。`stty` が動くか見る |
-| 画面がくずれる | `tn20k-gui` かHDMIで見ているか。くずれる直前に押したキーを控える |
-| シェルに戻っても、打った文字が見えない | `tku` が途中で終わり、設定が戻っていない。見えないまま `stty sane` と打つ |
-| 途中で黙ったまま | `tn20k` とrs6809の `--fpga` で、止まっている番地を見られる |
+| `hello` gives `exec format error` or `not found` | It was damaged when copied to the disk, or the `chmod` is missing. Look at the size (607 bytes) and the `x` with `ls -l` |
+| `cannot start the next stage` | The folder for `-L` is wrong, or the programs in `kit` have no `x` |
+| `out of memory by` | The kernel refused to extend the memory. Note the number and which step it was |
+| `cannot open a file` | A place that cannot be written. See with `mount` whether `/usr/games` is mounted read-only |
+| `tku needs a terminal` | The settings of the terminal cannot be read. See whether `stty` works |
+| The screen is garbled | Are you looking at `tn20k-gui` or HDMI? Note the key pressed just before |
+| Back in the shell, what you type is not visible | `tku` ended halfway and the settings were not put back. Type `stty sane` even though you cannot see it |
+| It goes silent in the middle | `tn20k`, and `--fpga` of rs6809, show the address where it is stopped |
 
-止まったら、手順の番号、出た文字、使った `ku.img` を作ったときのコミットの3つが分かれば、同じことをまねた環境で追える。
+When it stops, three things are enough to follow it in the imitated environment: the number of the step, what appeared, and the commit from which the `ku.img` was made.

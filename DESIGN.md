@@ -1,148 +1,150 @@
-# 決めたこと、その理由、これから
+# What was decided, why, and what comes next
 
-`LANGUAGE.md` の規則がなぜそうなったかと、まだ決めていないこと。見出しの後ろの印は、**決定**が決まったこと、**候補**が案だけでまだ作っていないこと、**未定**が答えの要ること。
+[日本語](docs/ja/DESIGN.md)
 
-この文書の章の番号は話題の番号で、`SPEC.md` から分けたほかの文書と共通。同じ話題なら同じ番号になる。飛んでいる番号の話題は、ほかの文書にある（`SPEC.md` の索引）。
+Why the rules of `LANGUAGE.md` are as they are, and what is not decided yet. The mark after a heading: **decided**; **candidate**, a proposal that has not been built; **open**, a question that needs an answer.
 
-## 1. 狙い（決定）
+The chapter numbers are numbers of topics, shared with the other documents that were split from `SPEC.md`: the same topic has the same number everywhere. A topic whose number is missing here is in another document (see the index in `SPEC.md`).
 
-- 型推論つきの静的型言語から、6809の機械語を直接出す。実行時の仮想マシン、GC、常駐ライブラリは持たない。
-- 使った分だけの大きさにする。掛け算や割り算のルーチンも、使ったものだけを付ける。
-- いずれ自分自身で書き直し、FUZIXとOS-9 Level 2の上でコンパイルできるようにする（11章）。
+## 1. Aims (decided)
 
-## 3. ほかの機械での型（未定）
+- Machine code for the 6809 directly from a statically typed language with type inference. No virtual machine at run time, no garbage collector, no resident library.
+- A program is as large as what it uses. The routines for multiplication and division, too, are included only if used.
+- In time, to be rewritten in itself and to compile on FUZIX and OS-9 Level 2 (chapter 11).
 
-- `s.len`、`sizeof`、リストの個数、添字は、いま `u16`。番地が32ビットの機械で `u32` にするのか、機械ごとの幅の型を足すのかは決めていない。
-- ポインタと整数の `as` は、番地の幅が `u16` と同じことを前提にしている。
+## 3. Types on other machines (open)
 
-## 4. 推論は関数の中だけ（決定）
+- `s.len`, `sizeof`, the count of a list and indexes are `u16` now. Whether they become `u32` on a machine with 32-bit addresses, or a type with the machine's own width is added, is not decided.
+- `as` between pointers and integers assumes that an address is as wide as a `u16`.
 
-理由: 関数の外に波及しないので、1関数分の情報だけ覚えればよく、小さい機械でも訳せる。間違いの場所も分かりやすい。
+## 4. Inference only within functions (decided)
 
-## 8. 外したもの（決定）
+The reason: nothing spreads outside a function, so only the information for one function has to be remembered, and a small machine can compile it. It is also easier to see where a mistake is.
 
-| 外したもの | 理由 |
+## 8. What was left out (decided)
+
+| Left out | Why |
 |---|---|
-| GC、例外 | 実行時の仕組みが大きい。失敗は `?` で返す（23章） |
-| `null` | 実行してから落ちる元になる。`Option<*T>` で同じ大きさと速さになる |
-| しまえるクロージャ | ヒープと後始末が要る。渡すだけのクロージャはある（14章） |
-| 小数 | ソフトで計算するルーチンが数KB。固定小数点で足りる例が多い |
-| 自動の型変換 | 6809では幅の違いがそのまま遅さになるので、見えるようにする |
-| メソッド、トレイト、関数のジェネリクス | 解決の規則とコードの複製が大きい。リストの `push` などは言語の一部で、自分では足せない |
+| Garbage collection, exceptions | The machinery at run time is large. Failure is returned with `?` (chapter 23) |
+| `null` | It leads to crashes at run time. `Option<*T>` has the same size and speed |
+| Closures that can be stored | They need a heap and cleaning up. There are closures that can only be passed (chapter 14) |
+| Floating point | The routines to do it in software are several KB. In many cases fixed point is enough |
+| Automatic type conversion | On the 6809 a difference in width is directly a difference in speed, so it should be visible |
+| Methods, traits, generic functions | The rules for resolving them, and the duplicated code, are large. `push` and the like on lists are part of the language and you cannot add your own |
 
-## 9. 値で渡せて、返せる（決定）
+## 9. Can be passed and returned by value (decided)
 
-「構造体は参照のみか」への答え: **値でも渡せて、返せる。大きいものは `*T` で渡すのを勧める。**
+The answer to "are structs references only?": **they can be passed and returned by value. For large ones, passing `*T` is recommended.**
 
-## 10. OS-9 Level 2（候補）
+## 10. OS-9 Level 2 (candidate)
 
-| | OS-9 Level 2（NitrOS-9） |
+| | OS-9 Level 2 (NitrOS-9) |
 |---|---|
-| 置き場所 | どこでも動く位置独立。プログラムは書き換え禁止で、複数の実行が共有する |
-| 使える広さ | 64KBからOSが見える分を引いた残り。ブロック単位 |
-| グローバル変数 | 起動時にUが指すデータ領域からの距離。先頭256バイトはDPで届く |
-| 文字列、番地表 | PCからの距離（`leax 名前,pcr`） |
-| ファイルの形 | モジュール見出し（$87CD）と24ビットのCRC |
-| OSの呼び出し | `swi2` と番号1バイト、引数はレジスタ |
+| Where it is placed | Position independent, runs anywhere. The program is read-only and shared by several processes |
+| Room | 64KB less what the OS shows, in blocks |
+| Global variables | An offset from the data area that U points to at start-up. The first 256 bytes can be reached through DP |
+| Strings, address tables | An offset from the PC (`leax name,pcr`) |
+| Form of the file | A module header ($87CD) and a 24-bit CRC |
+| OS calls | `swi2` and a one-byte number, arguments in registers |
 
-FUZIXは、いまの絶対番地のコードに見出しと起動部分を足すだけで済んだ（20章）。OS-9はグローバル変数の読み書きが変わり、Uを変数の置き場に使えなくなるので少し遅くなる（どれだけかは未測定）。
+For FUZIX it was enough to add a header and start-up code to the existing code with absolute addresses (chapter 20). For OS-9, reading and writing global variables changes, and U can no longer hold a variable, so it will be a little slower (how much has not been measured).
 
-OS-9はまだ実装していない。
+OS-9 has not been implemented.
 
-## 12. 設計の分かれ道（決定）
+## 12. Forks in the design (decided)
 
-2026-12-26に、7番を早める以外はおすすめどおりと決まった。
+On 2026-12-26 these were decided as recommended, except that number 7 was moved forward.
 
-| | 決まった形 | 理由 |
+| | Decided | Why |
 |---|---|---|
-| 1. 最初の対象 | FUZIX。OS-9 Level 2はその次 | いまのコードがほぼそのまま動く |
-| 2. 出力の作り方 | 自前のコード生成 | 6809用のLLVMは開発が活発だが、基板の上では動かない |
-| 3. 文字列 | 長さつきのスライスも足す。**入った**（18章） | コンパイラを書くには要る。0終わりの `*u8` も残す |
-| 4. 推論の範囲 | 関数の中だけ | メモリが少なくて済み、間違いの場所が分かる |
-| 5. 型の決まらない整数 | `i16` | 引き算で負になっても驚かない |
-| 6. 範囲検査 | **いつもする**。外れない添字の検査は消し、`unsafe` のファイルとオプションでは外せる（27章）。初めは「普段はなし」だった | 検査が残るのは、外れるかもしれない添字だけ。`for` や `while i < s.len` のループは遅くならない |
-| 7. 32ビット整数 | セルフコンパイルの前に入れる。**入った**（15章） | 早めに使いたいという希望 |
-| 8. 後始末の自動化（drop） | **入れる**。持ったままの値は、変数の範囲を抜けるときに片づける。初めは閉じ忘れをエラーにしていたが、2026-12-27に変えた | `?` の途中で抜ける道まで人が書くのは無理がある。速さは同じ（13章） |
+| 1. First target | FUZIX, then OS-9 Level 2 | The existing code runs almost as it is |
+| 2. How output is made | Our own code generation | LLVM for the 6809 is under active development but does not run on the board |
+| 3. Strings | Slices with a length are added too. **Done** (chapter 18) | Needed for writing a compiler. The `*u8` that ends in 0 stays as well |
+| 4. Reach of inference | Within functions only | Needs little memory, and shows where a mistake is |
+| 5. Integers without a type | `i16` | No surprise when a subtraction goes negative |
+| 6. Range checks | **Always**. Checks on indexes that cannot fail are removed, and files with `unsafe` and an option go without (chapter 27). At first it was "normally none" | Checks remain only on indexes that might fail. Loops with `for` or `while i < s.len` do not become slower |
+| 7. 32-bit integers | Before self-hosting. **Done** (chapter 15) | The wish to use them early |
+| 8. Automatic cleaning up (drop) | **Yes**. A value still held is cleaned up when its variable goes out of scope. At first forgetting to close was an error; changed on 2026-12-27 | It is too much to ask people to write even the path that leaves halfway at a `?`. The speed is the same (chapter 13) |
 
-## 13. 所有する型（決定）
+## 13. Owned types (decided)
 
-### 最初の案から変えたところ
+### What changed from the first proposal
 
-| 最初の案 | 変えた形 | 理由 |
+| First proposal | Changed to | Why |
 |---|---|---|
-| `own struct` だけを検査 | 中に持つ型にも広げる | `Option<File>` をコピーすればファイルが2つになる |
-| `&T` は型の1つ | 引数の渡し方。名前が中身を指す | 値として存在しないので、しまう、返すという抜け穴がそもそも書けない |
-| 変数ごとに1ビット | 2ビット（もうないかも、まだ持っているかも） | 2つ目のビットで、どこで片づけるかが決まる |
-| ループの中で外の変数を渡したらエラー | 抜けるか入れ直すなら許す | `loop` の中で閉じて抜ける書き方は普通に使う |
-| 捨て忘れは見ない | 範囲を抜けるときに片づける。引数も同じ | 閉じ忘れが起きない |
-| 指定なし | `replace` を足す | ないと、グローバルや配列に入れた値を二度と取り出せない |
-| 指定なし | 1つの式での二重の使用を禁止 | 計算の順番を知らなくても安全と分かる |
-| `&T` 1種類で、いつでも書き換えられる | `&T` と `&mut T` に分ける。呼ぶ側はどちらも `&f` | `let` の変数を貸すと書き換えられる穴があった |
+| Only `own struct` is checked | Types that contain one as well | Copying an `Option<File>` would make two files |
+| `&T` is a type | It is a way of passing a parameter; the name stands for the thing itself | It does not exist as a value, so the loopholes of storing or returning it cannot even be written |
+| One bit per variable | Two bits (may be gone, may still be held) | The second bit decides where to clean up |
+| Giving away an outer variable in a loop is an error | Allowed if the loop is left or the variable is given a new value | Closing and leaving inside a `loop` is quite usual |
+| Forgetting to dispose is not looked at | Cleaned up on leaving the scope; the same for parameters | Nothing is left open |
+| Not specified | `replace` is added | Without it, a value put in a global variable or an array could never be taken out again |
+| Not specified | Using a variable twice in one expression with a move is forbidden | It is clear that it is safe without knowing the order of evaluation |
+| One kind of `&T`, always writable | Split into `&T` and `&mut T`; the caller writes `&f` for both | There was a hole: lending a `let` variable let it be changed |
 
-### エラーにせず、自動で片づける理由
+### Why it is cleaned up automatically and not an error
 
-初めは、持ったままの値をすべてエラーにしていた（2026-12-26）。閉じる場所が目に見え、閉じるときの失敗も見落とさない。それをやめたのは、次の理由による。
+At first every value still held was an error (2026-12-26). The place where it closes is visible, and a failure to close is not missed. This was given up for the following reasons.
 
-- `?` で抜ける道は目に見えない。`take(f, g()?)` のように、渡しかけの値を持って抜ける道まで人が書くと、同じ `close` が何度も並ぶ。
-- 片づけを忘れると直すまで動かないのに、直し方はいつも同じ1行だった。
+- The path that leaves at a `?` is not visible. If people had to write even the path that leaves holding a value half handed over, as in `take(f, g()?)`, the same `close` would appear again and again.
+- Forgetting to clean up stopped everything until it was fixed, and yet the fix was always the same single line.
 
-閉じるときの失敗を知りたいときは、自分で `os.close(f)?` と書いて結果を見る。`close` は、失敗しても値を受け取って消すので、もう一度は試せない。いまのFUZIXの `close` が失敗を返すのは、開いていない番号のときだけで、書き残しをディスクに書くときの失敗は返さない。書き込みの失敗は `write` の結果で確かめる。自動の片づけは、失敗を捨てる。`?` で抜ける途中の片づけが失敗しても、返すのは元の失敗。
+To know about a failure to close, write `os.close(f)?` yourself and look at the result. `close` takes the value and ends it even if it fails, so it cannot be tried again. FUZIX's `close` now returns a failure only for a number that is not open; it does not report failures in writing the remaining data to the disk. Failures to write are checked in the result of `write`. Automatic cleaning throws failures away. If cleaning up fails on the way out through a `?`, what is returned is the original failure.
 
-## 14. FUZIXとOS-9でのクロージャ
+## 14. Closures on FUZIX and OS-9
 
-どちらでも成り立つ（OS-9はまだ実装していない）。
+They work on both (OS-9 has not been implemented).
 
-- **OS-9**: 関数の番地を `ldx #名前` ではなく `leax 名前,pcr` で作れば、呼び出しは同じ。関数の番地を並べた表は、中身が番地なので、起動時に置かれた場所の分を足すか、差を入れておいて使うときに足す。Uがデータ領域、Yがクロージャの置き場になるので、クロージャを呼ぶ関数ではループ変数をレジスタに置けなくなり、その分遅くなる。
+- **OS-9**: if the address of a function is made with `leax name,pcr` and not `ldx #name`, the call is the same. A table of function addresses contains addresses, so either the place where the program was loaded is added at start-up, or differences are stored and added when used. U is the data area and Y the place of the closure's variables, so in a function that calls a closure, loop variables cannot be in registers, and it is slower by that much.
 
-## 16. 基板の上で1ファイルずつ訳す（候補）
+## 16. Compiling one file at a time on the board (candidate)
 
-**言語の決まりとしては訳せる。** いまの試作は全部まとめて訳しているが、あるファイルを訳すのに必要なのは、使う相手の「公開部分」だけになっている。
+**As far as the rules of the language go, it can be done.** The present prototype compiles everything together, but all that is needed to compile a file is the "public part" of the files it uses.
 
-- 関数は引数と戻り値の型だけ。推論が関数の外に出ないので、中身を見なくてよい。
-- 渡した値を閉じるか、借りるだけかも、型（`File` か `&File`）に書いてある。
-- `const` は値、`struct` と `enum` は形が要る。これも公開部分にある。
-- 型引数を取る関数はないので、使う側で関数を作り直すことがない。
+- Of functions, only the types of parameters and results. Inference does not leave the function, so the body need not be seen.
+- Whether a value passed is closed or only borrowed is also written in the type (`File` or `&File`).
+- Of a `const` the value is needed, of a `struct` and `enum` the shape. These are in the public part too.
+- No function takes type parameters, so no function has to be made again on the side that uses it.
 
-テストで、相手のファイルを公開部分だけに削って訳し、生成されるコードが全部まとめて訳したときと**1命令も違わない**ことを確かめている（例の `notes` の全ファイル）。
+A test cuts the other files down to their public parts, compiles, and checks that the code **does not differ by a single instruction** from compiling everything together (for all files of the example `notes`).
 
-基板の上では、訳すたびに公開部分を小さいファイルに書き出し、最後に番地をつなぐ形になる。使わない関数を省くのはつなぐときにできる。この書き出しとつなぎ役はまだ作っていない。
+On the board, the public part would be written to a small file each time a file is compiled, and the addresses joined at the end. Leaving out unused functions can be done when joining. This writing out and the linker for it have not been made.
 
-## 18. 何を言語に入れたか（決定）
+## 18. What went into the language (decided)
 
-メモリの確保が要らないものだけを言語に入れ、残りは ku で書いたライブラリにした。コンパイラを書くのに要る部品を基準に選んだ。
+Only what needs no memory allocation is in the language; the rest is a library written in ku. The choice was guided by the parts needed to write a compiler.
 
-### 1つのファイルに2種類以上のイテレータ（候補）
+### More than one kind of iterator in a file (candidate)
 
-いまは、構造体と同じファイルの `next` だけを見るので、1つのファイルに1種類。増やす案を2つ試作し、いまのままと比べた（2026-12-27、issue #7）。
+Now only the `next` in the same file as the struct is looked at, so a file has one kind. Two ways to allow more were tried out and compared with leaving it alone (2026-12-27, issue #7).
 
-| | いまのまま | 登録する | 型から探す |
+| | As it is | Register it | Find it by type |
 |---|---|---|---|
-| 書き方 | ファイルを分ける | `struct Up { ... } next up` | `(&mut Up) -> Option<...>` の形の関数を、名前に関係なく使う |
-| `ku-parse` の大きさ（`-O2`） | 39,514 | +25 | +52 |
-| 訳すとき | `next` の頭だけを読む | 登録した関数の頭だけを読む | ファイルの関数の頭を全部読む。時間とメモリが増える |
-| 間違えやすさ | 名前の決まりだけ | `own struct` の `drop close` と同じ形で、見れば分かる | 同じ形の関数を足すと、離れた `for` が動かなくなる |
-| 出来上がりの速さと大きさ | | 同じ | 同じ |
+| Written | Separate files | `struct Up { ... } next up` | A function of the form `(&mut Up) -> Option<...>` is used, whatever its name |
+| Size of `ku-parse` (`-O2`) | 39,514 | +25 | +52 |
+| When compiling | Reads only the head of `next` | Reads only the head of the registered function | Reads the heads of all functions in the file. More time and memory |
+| Room for mistakes | Only the rule about the name | The same form as `drop close` of an `own struct`; clear when seen | Adding a function of the same form breaks a `for` far away |
+| Speed and size of the result | | The same | The same |
 
-どの案でも `for` とチェインの訳し方は変わらず、ループにまとめる働きもそのまま使える。
+In every case the way `for` and chains are compiled stays the same, and so does joining them into a loop.
 
-**要る場面。** コンパイラには、連結リストを `while let Some(v) = rest { ... rest = v.next }` とたどる所が287あり、多くは同じファイル（`tree`）の4つの型のもの。イテレータが型ごとに要る例はこれだけだった。このうち131か所を、ファイルを分ける今の書き方（`for s in tree_sts.of(l)`）に置き換えた。残りは、途中でつなぎ替えるものや、2つのリストを同時に進めるものなど。
+**Where it is needed.** The compiler has 287 places that walk a linked list with `while let Some(v) = rest { ... rest = v.next }`, most of them over four types in one file (`tree`). This was the only case where an iterator per type was needed. 131 of them were replaced in the way available today, with separate files (`for s in tree_sts.of(l)`). The rest relink the list on the way, advance two lists at once, and so on.
 
-はじめに試したときは遅くなった（`ku-opt` で8.6%、`ku-gen` で4.2%）。いまは、手で書いたループと同じになる。イテレータを「聞かれたときに次へ進む」形で書き、コンパイラが「最初の1回」の印と余分な写しを消すため（`IMPLEMENTATION.md` の18章）。
+When first tried it was slower (8.6% for `ku-opt`, 4.2% for `ku-gen`). Now it is the same as a loop by hand, because the iterator is written to "move on when asked", and the compiler removes the mark for "the first time" and the extra copies (chapter 18 of `IMPLEMENTATION.md`).
 
-| | 手で書いたループ | イテレータ |
+| | Loop by hand | Iterator |
 |---|---|---|
-| 1要素あたり（40個のリストを足す、`-O2`） | 27サイクル | 27サイクル（前の書き方と前のコンパイラでは40） |
-| 3つの段を訳す、`ku-lex` から `ku-gen2` までの合計 | 24.77億 | 24.80億（+0.14%） |
-| 段と `tku` の大きさの合計（`-O2`） | 220,698 | 220,961 |
-| 段と `tku` を `-O2` で訳す時間 | 80.8億 | 82.4億（+2.0%） |
+| Per element (adding a list of 40, `-O2`) | 27 cycles | 27 cycles (40 with the earlier form and compiler) |
+| Compiling three stages, `ku-lex` to `ku-gen2` in total | 2.477 billion | 2.480 billion (+0.14%) |
+| Total size of the stages and `tku` (`-O2`) | 220,698 | 220,961 |
+| Time to compile the stages and `tku` with `-O2` | 8.08 billion | 8.24 billion (+2.0%) |
 
-**すすめ: 種類の数は、いまは増やさない。** 要るようになったら「登録する」を選ぶ。目安は、`str` に行ごとと単語ごとのように、1つのライブラリに2種類を置きたくなったとき。
+**Recommendation: do not add more kinds for now.** When it is needed, choose "register it". The sign would be wanting two kinds in one library, such as by line and by word in `str`.
 
-### 木をつなぐ参照 `Ref` と `new`（見送り）
+### `Ref` and `new`, references that link trees (put off)
 
-木やリストのノードを配列から切り出し、`unsafe` なしにポインタでつなぐ案。`new(&pool, 値)` だけが `Ref<T>` を作り、`e.欄` や `match` で読み書きする。あとの段階で、enumを変種ごとの大きさで置くことも考えた。
+A proposal to cut the nodes of trees and lists out of an array and link them by pointers without `unsafe`. Only `new(&pool, value)` makes a `Ref<T>`, which is read and written through `e.field` and `match`. As a later step, storing each variant of an enum at its own size was considered.
 
-**いまは入れない。** 同じものは、リストと番号で、いまの言語のまま `unsafe` なしに書ける。
+**It is not added for now.** The same can be written with a list and numbers, in the language as it is and without `unsafe`.
 
 ```
 struct Ex { w: u8, is: What }
@@ -155,32 +157,32 @@ fn node(is: What) -> u8 {
 }
 ```
 
-`Ref` を入れるには、次の規則が要る。どれも `Ref` のためだけのもので、ほかでは使わない。
+Adding `Ref` needs the following rules. All of them are for `Ref` alone and are used nowhere else.
 
-- 配列を空にしたあとに参照が残らないように、グローバル変数にも `from` を書く。
-- ノードに入れられるのは、同じ配列の参照だけ。
-- 参照の先へ、値を丸ごとは代入できない。enumの種類もあとから変えられない。
+- `from` is written on global variables too, so that no reference remains after the array has been emptied.
+- A node can hold references only into the same array.
+- A whole value cannot be assigned through a reference, and the kind of an enum cannot be changed afterwards.
 
-25ノードの式の木で測った。どれも訳し方は同じで、つなぎ方だけが違う。`Ref` の中身はポインタなので、入れたとしても速さはポインタの列と同じくらいになる見込み。
+Measured on an expression tree of 25 nodes. All are compiled in the same way and only the links differ. A `Ref` is a pointer inside, so if it were added, its speed should be about that of the pointer column.
 
-| 木1つあたり（`-O2`、サイクル） | 番号 `u8` | 番号 `u16` | ポインタ（`unsafe`） |
+| Per tree (`-O2`, cycles) | Number, `u8` | Number, `u16` | Pointer (`unsafe`) |
 |---|---|---|---|
-| 文字列から作る | 10,231 | 11,956 | 10,306 |
-| 値を計算する | 3,560（+26%） | 3,957（+41%） | 2,815 |
-| 定数をまとめて、数える | 8,140（+21%） | 9,821（+47%） | 6,703 |
-| プログラムの大きさ（バイト） | 1,203 | 1,272 | 1,062 |
-| ノード1つ（バイト） | 5 | 7 | 7 |
+| Build from a string | 10,231 | 11,956 | 10,306 |
+| Work out the value | 3,560 (+26%) | 3,957 (+41%) | 2,815 |
+| Fold constants, and count | 8,140 (+21%) | 9,821 (+47%) | 6,703 |
+| Size of the program (bytes) | 1,203 | 1,272 | 1,062 |
+| One node (bytes) | 5 | 7 | 7 |
 
-- 番号が `u8` なら、ノードはいちばん小さい。この木では、ポインタに変種ごとの大きさを足したとき（計算で125バイト）と同じになる。
-- 得るのは2割から3割の速さだけ。そのために規則を増やすより、添字を速くするほうが、普通の配列にも効く。
-- コンパイラ自身のノードを書き換えるには、場所をポインタで持って回る所など、約80か所を直すことになる。
+- With `u8` numbers the nodes are smallest. For this tree it is the same as pointers with a size per variant (125 bytes, by calculation).
+- All it gains is 20 to 30% in speed. Making indexes faster is better than adding rules for that, since it also helps ordinary arrays.
+- Rewriting the nodes of the compiler itself would mean changing about 80 places, such as those that carry a place around as a pointer.
 
-考え直す目安は、256個を超えるノードの木を使うプログラムで、番号の遅さが困るほどになったとき。
+It is worth thinking about again when a program has trees of more than 256 nodes and the slowness of numbers becomes a problem.
 
-## 20. OS-9での呼び出し（候補）
+## 20. Calls on OS-9 (candidate)
 
-FUZIX向けに作った。OS-9は、同じ書き方で済むことだけを確かめてある。
+It was made for FUZIX. For OS-9, only that it can be written in the same way has been checked.
 
-なる。OS-9は `swi2` のすぐ後ろに番号を置き、値をレジスタで渡すので、`sys` のように1つにまとめられず、呼び出しごとに `extern fn` を書く。それでも `open`、`read`、`seek`、`close` の公開部分は同じ形で書け、3から15命令で済んだ。`swi2` の受け渡しだけをまねて動かし、ファイルの終わり（OS-9ではエラー211）を0バイトに読み替えるところまで確かめた。
+It can. OS-9 puts the number right after the `swi2` and passes values in registers, so calls cannot be gathered into one as with `sys`, and an `extern fn` is written for each. Even so, the public parts of `open`, `read`, `seek` and `close` could be written in the same form, with 3 to 15 instructions each. This was run with only the passing through `swi2` imitated, up to turning the end of a file (error 211 on OS-9) into 0 bytes.
 
-起動時の引数は、OS-9では1本の文字列で渡る。起動部分で空白ごとに分け、番地表を作れば同じ `args` になる見込み（未確認）。残る違いは10章の表のとおりで、位置独立のコードと、Uから数える変数。
+On OS-9 the arguments at start-up come as one string. If the start-up code splits it at spaces and makes an address table, it should give the same `args` (not checked). The remaining differences are those in the table of chapter 10: position-independent code, and variables counted from U.

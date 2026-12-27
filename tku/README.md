@@ -1,6 +1,8 @@
 # TurboKu (`tku`)
 
-kuのソースを書いて、その場で訳して動かすための画面。Turbo Pascalにならい、上にメニュー、中に編集の窓、下にメッセージ、一番下にキーの案内がある。kuで書いてあり、FUZIXで動く。
+[日本語](../docs/ja/tku.md)
+
+A screen for writing ku source, compiling it on the spot and running it. After Turbo Pascal, it has a menu at the top, an editing window in the middle, messages below, and a line of keys at the bottom. It is written in ku and runs on FUZIX.
 
 ```
    File   Edit   Search   Run   Compile   Options   Help              TurboKu
@@ -19,145 +21,145 @@ kuのソースを書いて、その場で訳して動かすための画面。Tur
 F1 Help  F2 Save  F3 Open  F8 Next  F9 Compile  F4 Run  F10 Menu  Alt+X Exit
 ```
 
-（窓は15行、メッセージは3行。ここでは縮めてある）
+(The window has 15 lines and the messages 3; it is shortened here.)
 
-## 起動
+## Starting
 
 ```
 tku [-L FOLDER] [FILE.ku]
 ```
 
-`FOLDER` は `ku kit` で作ったコンパイラの置き場所で、書かなければ `/usr/lib/ku`。FUZIX用の `tku` は、このフォルダで `ku build --size --no-inline` とすると `build/tku` にできる。
+`FOLDER` is where the compiler made by `ku kit` is, `/usr/lib/ku` if not given. To make the `tku` for FUZIX, run `ku build --size --no-inline` in this folder; it is then at `build/tku`.
 
-起動すると、真ん中に名前とバージョン、説明、作者（JL1NIE）の窓が出る。最初のキーで消え、そのキーもそのまま効く。HelpのAbout TurboKuでも同じ窓が出る。
+At the start a window in the middle shows its name and version, what it is, and the author (JL1NIE). The first key removes it and also does what it normally does. About TurboKu in the Help menu shows the same window.
 
-PCの端末でも試せる（`stty` があるLinuxとmacOS）。FUZIXの呼び出しをまねて、同じプログラムを動かす。ファイルは、いまいるフォルダと、`ku.toml` の依存先が入る一番近いフォルダの中だけが見える。初めの1回はコンパイラを用意するので数秒かかる。
+It can be tried in a terminal on a PC too (Linux and macOS, where there is `stty`). It imitates the calls of FUZIX and runs the same program. Only files inside the current folder, and inside the nearest folder that contains the dependencies in `ku.toml`, can be seen. The first time takes a few seconds because the compiler is prepared.
 
 ```
 cargo run --release --bin tku hello.ku
 ```
 
-## プロジェクト
+## Projects
 
-`ku.toml` のあるフォルダで起動すると、そのプロジェクト全体が相手になる。
+Started in a folder with a `ku.toml`, it works on the whole project.
 
-- F9は、どのファイルを見ていても、`ku.toml` の依存先まで含めて全部を訳す。できたものは `build/名前` に入り、Ctrl+F9はそれを動かす。
-- 間違いが別のファイルにあれば、依存先のフォルダのものでも開いて、その行へ行く。`ku.toml` の書き間違いでも同じ。
-- F3は `src` のフォルダから始まる。フォルダは名前の終わりに `/` が付き、Enterで中へ、`../` で上へ移る。
-- メニューのOptionsのPrimary fileに名前を入れると、プロジェクトの代わりに、その1つのファイルを訳す。空に戻すと元に戻る。
+- F9 compiles everything, including the dependencies in `ku.toml`, whichever file you are looking at. The result is `build/NAME`, and Ctrl+F9 runs it.
+- If a mistake is in another file, even one in the folder of a dependency, that file is opened at the line. It is the same for a mistake in `ku.toml`.
+- F3 starts from the `src` folder. Folders have a `/` at the end of the name; Enter goes in, `../` goes up.
+- With a name in Primary file in the Options menu, that one file is compiled in place of the project. Empty it to go back.
 
-`tku` 自身も、`tku` のフォルダでF9を押せば訳せる。
+`tku` itself can be compiled by pressing F9 in the `tku` folder.
 
-## キー
+## Keys
 
-`^` はCtrl。`^K B` は、Ctrl+Kの次にB。
+`^` is Ctrl. `^K B` is Ctrl+K, then B.
 
-| キー | すること |
+| Key | What it does |
 |---|---|
-| F9 | 保存して訳す。間違いがあれば、その行へ行く |
-| F8、F7 | 次の間違い、前の間違い。別のファイルにあれば開く |
-| F4、Ctrl+F9 | 動かす。変わったところがあれば、先に保存して訳す。動いている間はCtrl+Cで止められる |
-| Alt+F5、F12 | 動かしたプログラムが書いたもの（終わりの1KB） |
-| F2、F3 | 保存、開く |
-| F6 | 前に見ていたファイルに戻る |
-| F5 | メッセージを隠して、窓を広げる。もう一度で戻る |
-| F10、Alt+頭文字 | メニュー |
-| F1 | キーの一覧 |
-| Alt+X | 終わる |
+| F9 | Save and compile. If there is a mistake, go to its line |
+| F8, F7 | Next mistake, previous mistake. Opens another file if it is there |
+| F4, Ctrl+F9 | Run. If something changed, save and compile first. While it runs, Ctrl+C stops it |
+| Alt+F5, F12 | What the program wrote (the last 1KB) |
+| F2, F3 | Save, open |
+| F6 | Back to the file you looked at before |
+| F5 | Hide the messages and enlarge the window. Again to go back |
+| F10, Alt+first letter | Menu |
+| F1 | List of keys |
+| Alt+X | End |
 
-| 動く | キー |
+| Move | Key |
 |---|---|
-| 1つ | 矢印、`^S` `^D` `^E` `^X` |
-| 1語 | `^A` `^F`、Ctrl+左右 |
-| 行の端 | Home（最初の文字、もう一度で左端）、End、`^Q S` `^Q D` |
-| 1画面 | PgUp、PgDn、`^R` `^C` |
-| 画面だけ動かす | `^W` `^Z` |
-| 窓の上と下 | `^Q E` `^Q X` |
-| 文章の始めと終わり | `^Q R` `^Q C`、Ctrl+Home、Ctrl+End |
-| 行の番号 | `^Q G` |
+| By one | Arrows, `^S` `^D` `^E` `^X` |
+| By a word | `^A` `^F`, Ctrl+left and right |
+| To the ends of the line | Home (the first character; again for the left edge), End, `^Q S` `^Q D` |
+| By a screen | PgUp, PgDn, `^R` `^C` |
+| Only the screen | `^W` `^Z` |
+| To the top and bottom of the window | `^Q E` `^Q X` |
+| To the start and end of the text | `^Q R` `^Q C`, Ctrl+Home, Ctrl+End |
+| To a line number | `^Q G` |
 
-| 直す | キー |
+| Edit | Key |
 |---|---|
-| 1文字消す | BackSpace、Del、`^G` |
-| 1語、1行、行の終わりまで消す | `^T`、`^Y`、`^Q Y` |
-| 字下げを整え直す（ブロック全部か、いまの行） | `^B` |
-| 取り消す | `^U` |
-| 上書きと挿入を切り替える | Ins、`^V` |
-| 探す、もう一度、置き換える | `^Q F`、`^L`、`^Q A` |
-| ブロックの始めと終わり | `^K B` `^K K` |
-| ブロックを写す、動かす、消す、隠す | `^K C` `^K V` `^K Y` `^K H` |
-| ブロックをファイルから読む、書く | `^K R` `^K W` |
-| 保存、保存して終わる | `^K S` か `^K D`、`^K X` |
+| Delete one character | BackSpace, Del, `^G` |
+| Delete a word, a line, to the end of the line | `^T`, `^Y`, `^Q Y` |
+| Correct the indentation (the whole block, or this line) | `^B` |
+| Undo | `^U` |
+| Switch between overwriting and inserting | Ins, `^V` |
+| Find, again, replace | `^Q F`, `^L`, `^Q A` |
+| Start and end of a block | `^K B` `^K K` |
+| Copy, move, delete, hide the block | `^K C` `^K V` `^K Y` `^K H` |
+| Read a block from a file, write it to one | `^K R` `^K W` |
+| Save, save and end | `^K S` or `^K D`, `^K X` |
 
-- Enterは、前の行と同じだけ字下げする。`{`、`(`、`[` が開いたままなら4つ深くする。行の初めに閉じかっこを打つと、それを開いた行の深さに揃う。文字列、文字、コメントの中のかっこは数えない。
-- `^B` は、いまの行をかっこから決まる深さに直して、次の行へ進む。ブロックが見えていれば、その全部を直す。ほかから写してきたソースに使う。15KBのソース全部で824万サイクル。
-- Tabは次の4の倍数まで空白を入れ、字下げの中のBackSpaceは4つずつ戻る。
-- 取り消しは、直した内容を1KBまで覚える。それより大きい削除は戻せない。
-- `ku.toml` を使わずに、いくつものファイルからなるプログラムを書くときは、メニューのOptionsのPrimary fileに `main.ku` のある名前を入れておくと、どのファイルを見ていてもF9でそれを訳す。
+- Enter indents as much as the line before. If a `{`, `(` or `[` is still open, 4 deeper. A closing bracket typed at the start of a line moves to the depth of the line that opened it. Brackets in strings, characters and comments are not counted.
+- `^B` corrects the current line to the depth decided by the brackets and goes on to the next. If a block is visible, all of it is corrected. It is meant for source copied from elsewhere. A whole source of 15KB takes 8.24 million cycles.
+- Tab inserts spaces up to the next multiple of 4, and BackSpace within the indentation goes back 4 at a time.
+- Undo remembers up to 1KB of changes. A larger deletion cannot be undone.
+- To write a program of several files without a `ku.toml`, put the name of the file with `main` in Primary file in the Options menu. F9 then compiles that, whichever file you are looking at.
 
-## メニュー
+## Menus
 
-| | 中身 |
+| | Contents |
 |---|---|
-| File | 新しい文章、開く、保存、別の名前で保存、前のファイル、終わる |
-| Edit | 取り消す、字下げ、ブロック |
-| Search | 探す、置き換える、行へ飛ぶ |
-| Run | 訳して動かす、渡す引数、動かしたプログラムの画面 |
-| Compile | 訳す、次の間違い、前の間違い |
-| Options | 訳し方（`-O0`、`-O1`、`-O2`。`*` がいまのもの）、Primary file、窓の広さ、Save options |
-| Help | キーの一覧 |
+| File | New text, open, save, save under another name, previous file, end |
+| Edit | Undo, indentation, blocks |
+| Search | Find, replace, go to a line |
+| Run | Compile and run, arguments to pass, the screen of the program |
+| Compile | Compile, next mistake, previous mistake |
+| Options | How to compile (`-O0`, `-O1`, `-O2`; `*` marks the current one), Primary file, size of the window, Save options |
+| Help | List of keys |
 
-Alt+頭文字で開き、矢印とEnterか、項目の頭文字で選ぶ。同じ頭文字の項目が2つ以上あれば、押すたびに次へ移る。
+Open one with Alt+first letter, and choose with the arrows and Enter, or with the first letter of an item. If several items have the same first letter, each press moves to the next.
 
-訳し方は、始めは `-O0`（訳すのが一番速い）。Save optionsを選ぶと、訳し方、Primary file、引数を、起動したフォルダの `tku.cfg` に書き、次からはそれで始まる。
+The way to compile is `-O0` at first (it compiles fastest). Save options writes the way to compile, the Primary file and the arguments to `tku.cfg` in the folder where it was started, and they are used from the next time on.
 
-## 端末
+## The terminal
 
-- VT100の80桁24行。色は使わず、反転だけ。長い空白は、文字を並べずに `ESC [ n X` で消す（VT100にはなく、VT220、xterm、`tn20k` にはある）。行の一部を動かす命令（`ESC [ 上 ; 下 r`、`ESC D`、`ESC M`）も使う。
-- 枠の線は、コードページ437の文字をそのまま送る（`0xC4` `0xB3` `0xDA` `0xBF` `0xC0` `0xD9`）。
-- 矢印やファンクションキーは、xtermの送るコードで受ける（`ESC [ A`、F9は `ESC [ 2 0 ~`、Ctrl+F9は `ESC [ 2 0 ; 5 ~`、Alt+Xは `ESC x`）。CtrlやAltの付いたファンクションキーを送れない端末では、F4とF12を使う。127は、ふつうはBackSpaceとして働き、`stty` の `erase` が `^H` のとき（FUZIXの始めの設定）はDelとして働く。8はいつもBackSpace。ESCだけが来て0.1秒続きがなければ、Escキーとみなす。
+- 80 columns and 24 lines of a VT100. No colours, only reverse. Long blanks are erased with `ESC [ n X` and not by writing spaces (the VT100 does not have it; the VT220, xterm and `tn20k` do). It also uses the commands that move part of the lines (`ESC [ top ; bottom r`, `ESC D`, `ESC M`).
+- The lines of the frames are sent as the characters of code page 437 (`0xC4` `0xB3` `0xDA` `0xBF` `0xC0` `0xD9`).
+- Arrows and function keys are received as the codes that xterm sends (`ESC [ A`; F9 is `ESC [ 2 0 ~`, Ctrl+F9 `ESC [ 2 0 ; 5 ~`, Alt+X `ESC x`). On a terminal that cannot send function keys with Ctrl or Alt, use F4 and F12. 127 normally works as BackSpace, and as Del when `erase` in `stty` is `^H` (FUZIX's initial setting). 8 is always BackSpace. If an ESC comes alone and nothing follows for 0.1 seconds, it is taken as the Esc key.
 
-## 大きさと速さ
+## Size and speed
 
-プログラムは約26KB、変数は4KB。約22KBまでの文章は、まるごとメモリに入る。1行55文字、20KBの文章で測った値（ディスクを読み書きする時間は入っていない）。
+The program is about 26KB and its variables 4KB. A text of up to about 22KB is held in memory whole. Measured with a text of 20KB with 55 characters per line (without the time for reading and writing the disk):
 
-| すること | サイクル数 | 端末へ送るバイト数 |
+| What | Cycles | Bytes sent to the terminal |
 |---|---|---|
-| 1文字打つ | 1.7万 | 45 |
-| Enter | 4.4万 | 193 |
-| 1行下へ | 1.4万 | 36 |
-| 1画面下へ | 41万 | 976 |
-| 終わりへ飛ぶ | 72万 | 1,137 |
-| 終わりから始めへ飛んで、1文字打つ | 32万 | 100 |
-| 100KBの文章で、始めから終わりへ飛ぶ | 898万 | 1,137 |
+| Type one character | 17,000 | 45 |
+| Enter | 44,000 | 193 |
+| One line down | 14,000 | 36 |
+| One screen down | 410,000 | 976 |
+| Jump to the end | 720,000 | 1,137 |
+| Jump from the end to the start and type one character | 320,000 | 100 |
+| Jump from start to end in a text of 100KB | 8,980,000 | 1,137 |
 
-文章は1つのかたまりで持ち、直す場所にすき間を置く。離れた所を直すときだけ、そのすき間を動かす時間がかかる。
+The text is held in one piece with a gap where it is being edited. Only when editing somewhere far away does it take time to move the gap.
 
-## 大きいファイル
+## Large files
 
-メモリに入りきらないファイルも開いて直せる（行の番号は65,535まで）。メモリにあるのはカーソルのまわりの一部で、端に近づくと8KBずつ入れ替わる。外に出た部分は、起動したフォルダの `tku番号.a` と `tku番号.b` に置き、終わるときに消す。まだ読んでいない後ろの部分は、元のファイルから読む。
+Files that do not fit in memory can be opened and edited too (line numbers go up to 65,535). What is in memory is a part around the cursor, exchanged 8KB at a time as you get near its edge. The parts outside are kept in `tkuNUMBER.a` and `tkuNUMBER.b` in the folder where it was started, and deleted at the end. The part further on that has not been read yet is read from the original file.
 
-- 保存は、新しいファイルを全部書き終えてから、元のファイルと取り替える。ディスクには、ファイルの大きさの2倍ほどの空きが要る。
-- ブロックは、全部がメモリにある間だけ使える。離れた所へ動いて一部が外に出ると、隠れる。
-- 取り消せるのは、メモリにある部分の変更だけ。
-- 書いている間に、ほかのプログラムで元のファイルを書き換えてはいけない。
+- Saving writes a complete new file first and then puts it in the place of the original. The disk needs free space of about twice the size of the file.
+- A block can be used only while all of it is in memory. When you move far away and part of it goes out, it is hidden.
+- Only changes to the part in memory can be undone.
+- While you are editing, no other program may change the original file.
 
-訳すときは、`tku` とは別のプログラムとして `ku` を起動し、書いたものをパイプで受け取る。その間も文章はメモリにある。
+To compile, `tku` starts `ku` as a separate program and receives what it writes through a pipe. The text stays in memory meanwhile.
 
-## 部品
+## The parts
 
-| ファイル | 中身 |
+| File | Contents |
 |---|---|
-| `src/main.ku` | 打たれたキーと、すること |
-| `src/text.ku` | メモリにある文章、取り消し |
-| `src/pages.ku` | 文章のファイルと、メモリに入りきらない部分 |
-| `src/files.ku` | フォルダの中身と、ファイルの名前 |
-| `src/indent.ku` | かっこから決まる字下げ |
+| `src/main.ku` | The keys typed, and what they do |
+| `src/text.ku` | The text in memory, undo |
+| `src/pages.ku` | The files of the text, and the parts that do not fit in memory |
+| `src/files.ku` | The contents of folders, and file names |
+| `src/indent.ku` | Indentation decided by brackets |
 | `src/options.ku` | `tku.cfg` |
-| `src/view.ku` | 編集の窓。変わった所だけを書き直す |
-| `src/box.ku` | 真ん中に出る箱 |
-| `src/menu.ku` | メニューとキーの案内 |
-| `src/build.ku` | 訳す、動かす、メッセージ |
-| `term` `tty` `proc` `os`（`targets/fuzix`） | 端末、ほかのプログラム、ファイル。標準ライブラリのもの |
+| `src/view.ku` | The editing window. Rewrites only what changed |
+| `src/box.ku` | The boxes in the middle |
+| `src/menu.ku` | The menus and the line of keys |
+| `src/build.ku` | Compiling, running, messages |
+| `term` `tty` `proc` `os` (`targets/fuzix`) | The terminal, other programs, files. From the standard library |
 
-`tests/tku.rs` が、キーを打って画面とファイルを調べる。乱数で選んだキーを打ち続け、文章、カーソル、画面の全部の行が、別に計算したものと合うことも確かめる。`KU_TKU=ファイル` で、ほかの作り方をした `tku` を同じように試せる。
+`tests/tku.rs` types keys and looks at the screen and the files. It also goes on typing keys chosen at random and checks that the text, the cursor and every line of the screen agree with what was calculated separately. `KU_TKU=FILE` tests a `tku` made in another way in the same manner.

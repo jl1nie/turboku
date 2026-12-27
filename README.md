@@ -1,65 +1,68 @@
 # TurboKu
 
-8ビットと16ビットのCPUの機械語を直接出す、型推論つきの小さな言語 `ku`（名前と書き方は仮）と、そのコンパイラの試作。いまの対象は6809で、68000版はこれから作る。kuで書いた、Turbo Pascal風の画面（`tku`）もある。
+[日本語](docs/ja/README.md)
 
-コンパイラは2つある。Rustで書いたもの（依存は [rs6809](https://github.com/jl1nie/rs6809) だけ）と、ku自身で書いた、64KBのメモリの6809で動くもの。
+A small language with type inference, `ku` (the name and the syntax are provisional), that is compiled directly to machine code for 8-bit and 16-bit CPUs, and its prototype compilers. The target now is the 6809; a version for the 68000 is to come. There is also an editor in the style of Turbo Pascal, `tku`, written in ku.
+
+There are two compilers: one written in Rust (it depends only on [rs6809](https://github.com/jl1nie/rs6809)), and one written in ku itself that runs on a 6809 with 64KB of memory.
 
 ```
-cargo install --path .                    # ku コマンドを入れる
-ku new hello && cd hello && ku run        # プロジェクトを作って、rs6809で動かす
-ku test                                   # プロジェクトのテスト
-ku build                                  # build/ に実行ファイルを作る
-ku new tool --target fuzix                # FUZIX向けのプロジェクト
+cargo install --path .                    # install the ku command
+ku new hello && cd hello && ku run        # make a project and run it in rs6809
+ku test                                   # the tests of the project
+ku build                                  # make an executable in build/
+ku new tool --target fuzix                # a project for FUZIX
 
-ku run examples/hello.ku                  # 1ファイルだけ動かす
-ku list examples/hello.ku                 # 生成したコードを見る
-ku run --target fuzix examples/copy.ku -- FROM TO    # FUZIXの呼び出しをまねて動かす
+ku run examples/hello.ku                  # run a single file
+ku list examples/hello.ku                 # see the code it makes
+ku run --target fuzix examples/copy.ku -- FROM TO    # run it with the calls of FUZIX imitated
 ku build examples/hello.ku -o hello.bin --org 1000
 
-# kuで書いたコンパイラを、FUZIXの呼び出しをまねた環境で動かす
+# run the compiler written in ku in an environment that imitates the calls of FUZIX
 ku kit k
 ku run --max 9000000000 k/ku -- -O2 -L k -o hello examples/hello.ku
 ku run hello
 
-cargo run --release --bin tku hello.ku    # TurboKuの画面を、この端末で試す
+cargo run --release --bin tku hello.ku    # try TurboKu in this terminal
 
-cargo test --release                      # コンパイラのテスト、乱数テスト
-cargo test --release --test rules         # 言語の規則を1つずつ（tests/rules）
-cargo run --release --bin bench           # 比較用プログラムの測定
-cargo run --release --bin stages 0 1 2    # kuで書いたコンパイラの、最適化のレベルごとの速さ
-cargo run --release --bin dis FILE        # FUZIX向けの実行ファイルを逆アセンブルする
+cargo test --release                      # tests of the compilers, random tests
+cargo test --release --test rules         # the rules of the language one by one (tests/rules)
+cargo run --release --bin bench           # measure the comparison programs
+cargo run --release --bin stages 0 1 2    # speed of the compiler written in ku, per level of optimization
+cargo run --release --bin dis FILE        # disassemble an executable for FUZIX
 ```
 
-`--size` は小ささ優先、`--plain` は置き方の探索なし、`--no-inline` は関数の埋め込みなし、`--no-range-checks` は添字の範囲検査なし（普段は、外れるかもしれない添字だけを調べる）。入れずに使うなら `ku` を `cargo run --release --` に置き換える。
+`--size` prefers small to fast, `--plain` does not search for placements, `--no-inline` does not inline functions, and `--no-range-checks` leaves out the range checks on indexes (normally only the indexes that might fail are checked). To use it without installing, replace `ku` with `cargo run --release --`.
 
-- [SPEC.md](SPEC.md): 仕様の入口と、章の索引
-  - [LANGUAGE.md](LANGUAGE.md): 言語の規則
-  - [ABI-6809.md](ABI-6809.md): 6809での大きさ、置き方、渡し方、OSとの約束
-  - [LIBRARY.md](LIBRARY.md): 標準ライブラリの関数
-  - [IMPLEMENTATION.md](IMPLEMENTATION.md): コンパイラの作り、制限、測定
-  - [DESIGN.md](DESIGN.md): 決めたことの理由、候補、未定のこと
-  - [CONFORMANCE.md](CONFORMANCE.md): 2つのコンパイラが守る共通の仕様と、その試験
-- [RESULTS.md](RESULTS.md): Cコンパイラとの比較
-- [examples/](examples): 例題。`notes` は依存先（`ring`）つきのプロジェクト、`words` は字句と名前の表、`copy.ku` はFUZIX向けのファイルの写し
-- [self/](self): kuで書いたコンパイラ（[IMPLEMENTATION.md](IMPLEMENTATION.md) の22章）。FUZIXの上で動き、自分自身を訳せる。`ku kit FOLDER` で必要なものが1つのフォルダに揃う
-- [FUZIX.md](FUZIX.md): 実機のFUZIXで `ku` と `tku` を試す手順
-- [DEMO.md](DEMO.md): FUZIXの上で、コンパイラが自分自身を訳すデモと、かかる時間
-- [tku/](tku): TurboKu。ソースを書いて訳して動かす画面。使い方は [tku/README.md](tku/README.md)
-- [OPTIMIZE.md](OPTIMIZE.md): `-O2` の段（ku-gen2）の最適化の計画
-- [lib/](lib): 標準ライブラリ（`fmt` `str` `mem` `arena` `names`）。一覧は [LIBRARY.md](LIBRARY.md)
-- [targets/](targets): 環境ごとの起動部分、コンソール、ファイル。`multicomp`（OSなし）と `fuzix`
-- [bench/](bench): 比較用プログラム
+- [SPEC.md](SPEC.md): the way into the specification, and an index of its chapters
+  - [LANGUAGE.md](LANGUAGE.md): the rules of the language
+  - [ABI-6809.md](ABI-6809.md): sizes, layout, passing and agreements with the OS on the 6809
+  - [LIBRARY.md](LIBRARY.md): the functions of the standard library
+  - [IMPLEMENTATION.md](IMPLEMENTATION.md): how the compilers are made, limits, measurements
+  - [DESIGN.md](DESIGN.md): why things were decided, candidates, open questions
+  - [CONFORMANCE.md](CONFORMANCE.md): the specification both compilers keep, and its tests
+- [RESULTS.md](RESULTS.md): comparison with C compilers
+- [examples/](examples): examples. `notes` is a project with a dependency (`ring`), `words` has tokens and a name table, `copy.ku` copies a file on FUZIX
+- [self/](self): the compiler written in ku (chapter 22 of [IMPLEMENTATION.md](IMPLEMENTATION.md)). It runs on FUZIX and can compile itself. `ku kit FOLDER` puts everything it needs in one folder
+- [FUZIX.md](FUZIX.md): steps for trying `ku` and `tku` on FUZIX on the board
+- [DEMO.md](DEMO.md): a demo in which the compiler compiles itself on FUZIX, and how long it takes
+- [tku/](tku): TurboKu, a screen for writing, compiling and running source. How to use it is in [tku/README.md](tku/README.md)
+- [OPTIMIZE.md](OPTIMIZE.md): the plan for optimizing the stage of `-O2` (ku-gen2)
+- [OS9.md](OS9.md): a design for running on OS-9 Level 2 (nothing built yet)
+- [lib/](lib): the standard library (`fmt` `str` `mem` `arena` `names`), listed in [LIBRARY.md](LIBRARY.md)
+- [targets/](targets): start-up code, console and files per environment: `multicomp` (no OS) and `fuzix`
+- [bench/](bench): the comparison programs
 
-| ファイル | 役割 |
+| File | Job |
 |---|---|
-| `src/lexer.rs` `parser.rs` `ast.rs` | 字句と構文。先読みは1語 |
-| `src/modules.rs` `project.rs` | `use` の解決、`ku.toml` とkuコマンド |
-| `src/sema.rs` | 型推論、検査、中間表現への変換 |
-| `src/moves.rs` `borrow.rs` | 所有する値と、スライスなど「見えるもの」の検査 |
-| `src/inline.rs` | 小さい関数とクロージャの埋め込み |
-| `src/opt.rs` | 中間表現の最適化 |
-| `src/codegen.rs` `peephole.rs` | 6809のコード生成 |
-| `src/asm.rs` `link.rs` `runtime.rs` | 機械語への変換、配置、掛け算と割り算 |
-| `src/run.rs` | rs6809での実行 |
-| `src/fuzix.rs` `screen.rs` | FUZIXの呼び出しと端末をまねる環境 |
-| `src/interp.rs` `text.rs` | テストと比較のためのインタプリタ、アセンブラ |
+| `src/lexer.rs` `parser.rs` `ast.rs` | Tokens and syntax, with one token of lookahead |
+| `src/modules.rs` `project.rs` | Resolving `use`; `ku.toml` and the ku command |
+| `src/sema.rs` | Type inference, checks, translation to the intermediate representation |
+| `src/moves.rs` `borrow.rs` | Checks on owned values, and on views such as slices |
+| `src/inline.rs` | Inlining of small functions and closures |
+| `src/opt.rs` | Optimization of the intermediate representation |
+| `src/codegen.rs` `peephole.rs` | Code generation for the 6809 |
+| `src/asm.rs` `link.rs` `runtime.rs` | Translation to machine code, placement, multiplication and division |
+| `src/run.rs` | Running in rs6809 |
+| `src/fuzix.rs` `screen.rs` | An environment that imitates the calls of FUZIX and a terminal |
+| `src/interp.rs` `text.rs` | An interpreter and an assembler for tests and comparisons |
