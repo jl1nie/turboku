@@ -30,7 +30,7 @@ fn main(args: []mut *u8) -> u8 {
     oops.out = args[2]
     sy.start()
     file.start(args[2])
-    put.spell(lex.names + lex.files[1].name)
+    put.spell(lex.files[1].name)
     for f in 0..files {
         lex.go(f, 0)
         fr.names()
@@ -44,7 +44,7 @@ fn main(args: []mut *u8) -> u8 {
     }
     fr.lists = mem.at(mem.low)
     lex.file = 1
-    let Some(main) = sy.find(lex.names + token.MAIN, 1) else { lex.bad(why.THERE_IS_NO_FN) }
+    let Some(main) = sy.find(token.MAIN, 1) else { lex.bad(why.THERE_IS_NO_FN) }
     fr.now(main)
     fr.use_(main)
     at = main

@@ -15,6 +15,7 @@ use long
 use lex
 use token
 use why
+use types
 
 // How much is written.
 var low: u16
@@ -345,7 +346,7 @@ fn show(path: *u8) {
         let s = &said[k]
         s.* = Said(i, 0, 0, 0)
         while i < n && t[i] != '\n' {
-            if t[i] == 1 { i += 1 }
+            if t[i] == 1 || t[i] == 2 { i += 1 }
             if t[i] == ':' && s.name == 0 { s.name = i - s.from }
             if s.name != 0 && s.line == 0 && t[i] >= '0' && t[i] <= '9' {
                 while t[i] >= '0' && t[i] <= '9' {
@@ -381,6 +382,13 @@ fn show(path: *u8) {
                 if t[j] == 1 {
                     j += 1
                     con.puts(why.texts[t[j] - 1])
+                } else if t[j] == 2 {
+                    // What had to come.
+                    j += 1
+                    if t[j] > 126 { con.puts("something else") } else { print("'{t[j]:c}'") }
+                } else if t[j] >= 128 {
+                    j += types.show(t[j..end])
+                    continue
                 } else { con.putc(t[j]) }
                 j += 1
             }

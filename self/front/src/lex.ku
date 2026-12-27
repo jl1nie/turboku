@@ -10,11 +10,8 @@ use say
 use oops
 use str
 
-// One for each name, in the order of their numbers.
-pub struct Name { syms: u16 }
-pub var names = say.NOWHERE as *Name
+// A name is its number everywhere; 0 is none.
 pub var count: u16
-pub fn number(n: *Name) -> u16 { return u16((n as u16 - names as u16) / sizeof(Name)) }
 
 var tokens: Option<os.File>
 var text_at: u32                // where the texts of the names start; the numbers before
@@ -80,17 +77,16 @@ pub fn start(path: *u8) -> u8 {
         f.uses = long_()
     }
     count = word()
-    names = mem.keep(count * sizeof(Name)) as *Name
     // From here on: where the numbers for the texts are.
     text_at += u32(u16(n) * 10 + 3)
     end = 0
     return n
 }
 // The text of a name, until the next is asked for or the next token comes.
-pub fn spell(n: *Name) -> []u8 {
+pub fn spell(n: u16) -> []u8 {
     // What is in buf stays.
     var at: [2]u16
-    disk.go(&tokens, text_at, number(n) * 2)
+    disk.go(&tokens, text_at, n * 2)
     disk.read(&tokens, ((&at) as *u8)[0..4])
     let size = at[1] - at[0]
     // The first stage had all of them in memory: it is not far.
@@ -103,29 +99,30 @@ pub fn spell(n: *Name) -> []u8 {
 // ---- mistakes ----
 pub fn where() {
     oops.begin()
-    con.write(spell(names + files[file].name))
+    con.write(spell(files[file].name))
     con.puts(".ku:")
     con.putn(line)
     con.puts(": ")
 }
-pub fn show(n: *Name) {
+pub fn show(n: u16) {
     con.putc('\'')
     con.write(spell(n))
     con.puts("' ")
 }
-fn tell(n: u8) -> ! {
+pub fn tell(n: u8) {
     con.putc(1)
     con.putc(n + 1)
-    oops.end()
 }
 pub fn bad(t: u8) -> ! {
     where()
     tell(t)
+    oops.end()
 }
-pub fn wrong(n: *Name, t: u8) -> ! {
+pub fn wrong(n: u16, t: u8) -> ! {
     where()
     show(n)
     tell(t)
+    oops.end()
 }
 
 // ---- tokens ----
@@ -133,7 +130,7 @@ pub var tok: u8
 pub var num: u16
 pub var kind: u8                // of a number: its type, or 8
 pub var high: u16               // of a number: the word above it
-pub var name = say.NOWHERE as *Name
+pub var name: u16
 pub var text: [256]u8
 pub var size: u8
 pub var begin: u16              // where tok starts, behind the start of the file
@@ -157,7 +154,7 @@ pub fn next() {
     }
     match tok {
         token.NL => after = word()
-        token.NAME => name = names + num_()
+        token.NAME => name = num_()
         token.NUM => {
             high = 0
             kind = 8
@@ -211,15 +208,12 @@ pub fn want(t: u8) {
         return
     }
     where()
-    con.puts("expected ")
-    if t < 32 || t > 127 { con.puts("something else") } else {
-        con.putc('\'')
-        con.putc(t)
-        con.putc('\'')
-    }
+    tell(why.EXPECTED)
+    con.putc(2)
+    if t < 32 { con.putc(127) } else { con.putc(t) }
     oops.end()
 }
-pub fn id() -> *Name {
+pub fn id() -> u16 {
     let n = name
     if tok != token.NAME { bad(why.EXPECTED_A_NAME) }
     next()

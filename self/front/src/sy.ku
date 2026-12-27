@@ -69,14 +69,15 @@ const FREE: u8 = 32             // of a struct or enum: nothing in it has an own
 
 // A value of a variant (to ty), a field (to name), a variant (ty: its number, list: its
 // values).
-pub struct Field { next: Option<*Field>, ty: u8, how: u8, name: *lex.Name, list: Option<*Field> }
+pub struct Field { next: Option<*Field>, ty: u8, how: u8, name: u16, list: Option<*Field> }
 pub const READ: u8 = 1          // how: &T
 pub const WRITE: u8 = 2         // how: &mut T
 
 pub struct Sym {
-    next: *Sym                  // of the same name in another file; its name if LAST
+    next: *Sym                  // see heads; if LAST, which of them it hangs on
     what: u8                    // KIND and FILE: symbols are many, so they share a byte
     flags: u8
+    high: u8                    // of the number of its name; the low half is that of the head
     ty: u8
     pos: u16                    // of a constant that is READY: its value
     // Not for constants.
@@ -115,31 +116,36 @@ pub fn param(p: *u8) -> *u8 {
     return p + 2
 }
 
-pub fn find(n: *lex.Name, f: u8) -> Option<*Sym> {
-    var rest = n.syms as Option<*Sym>
-    while let Some(s) = rest && s.what & FILE != f {
+// Most names are only those of variables in functions: symbols hang on the low half of the number
+// of their name.
+var heads: [256]Option<*Sym>
+pub fn find(n: u16, f: u8) -> Option<*Sym> {
+    var rest = heads[n & 255]
+    let high = u8(n >> 8)
+    while let Some(s) = rest && (s.what & FILE != f || s.high != high) {
         rest = Some(s.next)
         if s.flags & LAST != 0 { rest = None }
     }
     return rest
 }
-pub fn name(s: *Sym) -> *lex.Name {
+pub fn name(s: *Sym) -> u16 {
     var p = s
     while p.flags & LAST == 0 { p = p.next }
-    return p.next as *lex.Name
+    return u16(s.high) << 8 | p.next as u16
 }
-pub fn add(n: *lex.Name, kind: u8) -> *Sym {
+pub fn add(n: u16, kind: u8) -> *Sym {
     if find(n, lex.file) != None { lex.wrong(n, why.IS_ALREADY_DEFINED) }
     let s = mem.at(mem.low) as *Sym
     s.what = kind | lex.file
     mem.keep(room(s))
-    s.next = n.syms as *Sym
+    s.high = u8(n >> 8)
     s.flags = 0
-    if n.syms == 0 {
-        s.next = n as *Sym
+    let head = &heads[n & 255]
+    if let Some(k) = head.* { s.next = k } else {
+        s.next = (n & 255) as *Sym
         s.flags = LAST
     }
-    n.syms = s as u16
+    head.* = Some(s)
     s.ty = VOID
     if kind != CONST { s.val = 0 }
     if kind == FN || kind == TYPE { s.list = None }
@@ -147,18 +153,17 @@ pub fn add(n: *lex.Name, kind: u8) -> *Sym {
     return s
 }
 // A name of this file, or one that all files know.
-pub fn known(n: *lex.Name) -> Option<*Sym> {
+pub fn known(n: u16) -> Option<*Sym> {
     let s = find(n, lex.file)
     if s != None { return s }
     return find(n, 0)
 }
 // The file of that name, if it is used here.
-pub fn file_of(n: *lex.Name) -> u8 {
+pub fn file_of(n: u16) -> u8 {
     var m = lex.files[lex.file].uses
-    let k = lex.number(n)
     var f: u8 = 0
     while m != 0 {
-        if m & 1 != 0 && lex.files[f].name == k { return f }
+        if m & 1 != 0 && lex.files[f].name == n { return f }
         m >>= 1
         f += 1
     }
@@ -195,6 +200,9 @@ pub fn make(k: u8, a: u8, b: u8, n: u16) -> u8 {
     }
     return fresh(k, a, b, n)
 }
+// What is read in many places: how many or how, and the symbol of a struct or enum.
+pub fn n(t: u8) -> u16 { return tn[t] }
+pub fn sym(t: u8) -> *Sym { return tn[t] as *Sym }
 pub fn ptr(t: u8) -> u8 { return make(PTR, t, 0, 0) }
 pub fn res(t: u8) -> u8 {
     var r = t
@@ -245,7 +253,7 @@ pub fn unify(x: u8, y: u8) -> bool {
         ta[b] = a
         return true
     }
-    if p != q || p < PTR || p != PTR && tn[a] != tn[b] || p == PARAM { return false }
+    if p != q || p < PTR || p != PTR && n(a) != n(b) || p == PARAM { return false }
     if !unify(ta[a], ta[b]) { return false }
     return tb[a] == tb[b] || unify(tb[a], tb[b])
 }
@@ -253,14 +261,14 @@ pub fn unify(x: u8, y: u8) -> bool {
 pub fn subst(t: u8, of: u8) -> u8 {
     let q = kind[t]
     if q == PARAM {
-        if tn[t] == 0 { return ta[of] }
+        if n(t) == 0 { return ta[of] }
         return tb[of]
     }
     if q < PTR || ta[of] == 0 { return t }
     let a = subst(ta[t], of)
     let b = subst(tb[t], of)
     if a == ta[t] && b == tb[t] { return t }
-    return make(q, a, b, tn[t])
+    return make(q, a, b, n(t))
 }
 pub fn sum(l: Option<*Field>, of: u8) -> u16 {
     var n: u16 = 0
@@ -276,7 +284,7 @@ pub fn sum(l: Option<*Field>, of: u8) -> u16 {
 pub fn niche(x: u8) -> u8 {
     let t = res(x)
     if kind[t] != ENUM { return 0 }
-    let s = tn[t] as *Sym
+    let s = sym(t)
     let Some(a) = s.list else { return 0 }
     let Some(b) = a.next else { return 0 }
     var l = a.list
@@ -294,7 +302,7 @@ pub fn points(x: u8) -> bool {
     if q == ARR { return points(ta[t]) }
     if q == TUPLE { return points(ta[t]) || points(tb[t]) }
     if q != STRUCT && q != ENUM || niche(t) != 0 { return q == PTR || q == FUN }
-    var rest = (tn[t] as *Sym).list
+    var rest = sym(t).list
     if q == ENUM && let Some(v) = rest { rest = v.list }
     while let Some(f) = rest {
         if points(subst(f.ty, t)) { return true }
@@ -317,7 +325,7 @@ pub fn width(x: u8) -> u8 {
     let n = size(t)
     if n > 3 || n == 3 && q != ENUM { return 0 }
     if q == TUPLE { if width(ta[t]) == 0 || width(tb[t]) == 0 { return 0 } } else {
-        let s = tn[t] as *Sym
+        let s = sym(t)
         if q == STRUCT { if !narrow(s.list, t) { return 0 } } else {
             var rest = s.list
             while let Some(v) = rest {
@@ -343,14 +351,14 @@ pub fn size(x: u8) -> u16 {
     if q < U16 { return u16(q != VOID) }
     if q <= I16 || q == PTR || q == FUN { return 2 }
     if q <= I32 || q == SLICE || q == CLO { return 4 }
-    if q == ARR { return size(ta[t]) * tn[t] }
+    if q == ARR { return size(ta[t]) * n(t) }
     if q == TUPLE { return size(ta[t]) + size(tb[t]) }
-    if q == LIST { return size(ta[t]) * tn[t] + 1 + u16(tn[t] > 255) }
+    if q == LIST { return size(ta[t]) * n(t) + 1 + u16(n(t) > 255) }
     if q < STRUCT || q > ENUM { lex.bad(why.A_TYPE_IS) }
     if niche(t) != 0 { return 2 }
     deep += 1
     if deep > 20 { lex.bad(why.A_TYPE_CONTAINS) }
-    let s = tn[t] as *Sym
+    let s = sym(t)
     var n: u16 = 0
     if q == STRUCT { n = sum(s.list, t) } else {
         var rest = s.list
@@ -363,7 +371,6 @@ pub fn size(x: u8) -> u16 {
     deep -= 1
     return n
 }
-fn put(t: *u8) { con.puts(t) }
 pub var owners: bool            // there is an own struct in the program
 // Values of this type have one owner: an own struct, or what holds one.
 pub fn has_owner(x: u8) -> bool { return owners && has(x, OWNER) }
@@ -377,7 +384,7 @@ pub fn has(x: u8, what: u8) -> bool {
     if q == TUPLE { return has(ta[t], what) || has(tb[t], what) }
     if q == ARR || q == LIST { return what == ARRAY || (what == VIEW || q == ARR) && has(ta[t], what) }
     if q != STRUCT && q != ENUM { return what == VIEW && (q == SLICE || q == CLO) }
-    let s = tn[t] as *Sym
+    let s = sym(t)
     if what == OWNER {
         if s.flags & FREE != 0 { return false }
         if q == STRUCT && s.flags & OWN != 0 { return true }
@@ -410,94 +417,23 @@ pub fn seen(t: u8) {
     if !owns { owns = has_owner(t) }
 }
 pub fn owner_in(l: Option<*Field>, of: u8) -> bool { return owners && any_in(l, of, OWNER) }
-fn show_fn(t: u8) {
-    put("fn(")
-    var a = tb[t]
-    while a != 0 {
-        if tn[a] != 0 { con.putc('&') }
-        if tn[a] == u16(WRITE) { put("mut ") }
-        show(ta[a])
-        a = tb[a]
-        if a != 0 { put(", ") }
-    }
-    con.putc(')')
-    if ta[t] != VOID {
-        put(" -> ")
-        show(ta[t])
-    }
-}
+// The first stage makes a text of it.
 pub fn show(x: u8) {
     let t = res(x)
-    match kind[t] {
-        VOID => put("nothing")
-        BOOL => put("bool")
-        U8 => put("u8")
-        I8 => put("i8")
-        U16 => put("u16")
-        I16 => put("i16")
-        U32 => put("u32")
-        I32 => put("i32")
-        PTR => {
-            con.putc('*')
-            show(ta[t])
-        }
-        SLICE => {
-            put("[]")
-            if tn[t] != 0 { put("mut ") }
-            show(ta[t])
-        }
-        ARR => {
-            con.putc('[')
-            con.putn(tn[t])
-            con.putc(']')
-            show(ta[t])
-        }
-        TUPLE => {
-            con.putc('(')
-            var r = t
-            for i in 1..tn[t] {
-                show(ta[r])
-                put(", ")
-                r = tb[r]
-            }
-            show(r)
-            con.putc(')')
-        }
-        STRUCT | ENUM => {
-            let s = tn[t] as *Sym
-            let n = name(s)
-            con.write(lex.spell(n))
-            if s.val != 0 {
-                con.putc('<')
-                show(ta[t])
-                if s.val == 2 {
-                    put(", ")
-                    show(tb[t])
-                }
-                con.putc('>')
-            }
-        }
-        FUN => show_fn(t)
-        CLO => {
-            con.putc('&')
-            show(ta[t])
-        }
-        LIST => {
-            put("[..")
-            con.putn(tn[t])
-            con.putc(']')
-            show(ta[t])
-        }
-        INT => put("an integer")
-        COND => put("a let")
-        _ => put("an unknown type")
-    }
+    let k = kind[t]
+    con.putc(k + 128)
+    if k < PTR { return }
+    if k == STRUCT || k == ENUM { con.write(lex.spell(name(sym(t)))) } else { con.putn(n(t)) }
+    // What a function gets comes before its result.
+    if k == FUN { show(tb[t]) }
+    show(ta[t])
+    if k != FUN { show(tb[t]) }
 }
 pub fn differ(want: u8, have: u8) -> ! {
     lex.where()
-    put("expected ")
+    lex.tell(why.EXPECTED)
     show(want)
-    put(", found ")
+    lex.tell(why.FOUND)
     show(have)
     oops.end()
 }
@@ -511,7 +447,7 @@ pub fn start() {
     fresh(COND, 0, 0, 0)
     first = mem.at(mem.low) as *Sym
     for i in 0..7 {
-        let s = add(lex.names + token.TYPES + i, TYPE)
+        let s = add(token.TYPES + i, TYPE)
         s.ty = u8(i) + BOOL
         s.flags |= READY | PUB
     }

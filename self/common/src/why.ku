@@ -119,7 +119,9 @@ pub const MAIN_IS_WRITTEN: u8 = 115
 pub const HOW_FAR_TO: u8 = 116
 pub const THIS_IS_ONLY: u8 = 117
 pub const NEEDS_UNSAFE: u8 = 118
-pub let texts: [119]*u8 = [
+pub const EXPECTED: u8 = 119
+pub const FOUND: u8 = 120
+pub let texts: [121]*u8 = [
     "the file of tokens is not complete",
     "expected a name",
     "expected end of statement",
@@ -239,4 +241,6 @@ pub let texts: [119]*u8 = [
     "how far to shift is a u8; convert it, like u8(n)",
     "this is only a view to read; to write through it takes a []mut",
     "this needs a file that begins with unsafe",
+    "expected ",
+    ", found ",
 ]

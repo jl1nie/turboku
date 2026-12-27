@@ -1,0 +1,86 @@
+// Types in mistakes, from what the second stage writes about them: a byte of 128 or more is a
+// type. It is its kind; most have something behind it, a number or a name, and then the two
+// types that it is made of. See `show` in its sy.ku.
+use con
+
+// The kinds, as they are there.
+const VOID: u8 = 128
+const PTR: u8 = 136
+const ARR: u8 = 137
+const SLICE: u8 = 138
+const TUPLE: u8 = 139
+const STRUCT: u8 = 140
+const ENUM: u8 = 141
+const INT: u8 = 144
+const COND: u8 = 146
+const FUN: u8 = 147
+const CLO: u8 = 149
+const LIST: u8 = 150
+let simple: [8]*u8 = ["nothing", "bool", "u8", "i8", "u16", "i16", "u32", "i32"]
+
+// Shows the one at the start of `t`; gives where the text goes on.
+pub fn show(t: []u8) -> u16 {
+    let k = t[0]
+    if k < PTR {
+        con.puts(simple[k - VOID])
+        return 1
+    }
+    var at: u16 = 1
+    while t[at] < VOID { at += 1 }
+    let more = t[1..at]
+    match k {
+        PTR => con.putc('*')
+        SLICE => if more[0] == '0' { con.puts("[]") } else { con.puts("[]mut ") }
+        ARR | LIST => {
+            con.putc('[')
+            if k == LIST { con.puts("..") }
+            con.write(more)
+            con.putc(']')
+        }
+        CLO => con.putc('&')
+        TUPLE => {
+            con.putc('(')
+            for i in '1'..more[0] {
+                if i != '1' { at += 2 }
+                at += show(t[at..])
+                con.puts(", ")
+            }
+            at += show(t[at..])
+            con.putc(')')
+            return at
+        }
+        STRUCT | ENUM => {
+            con.write(more)
+            if t[at] == VOID { return at + 2 }
+            con.putc('<')
+            at += show(t[at..])
+            if t[at] == VOID { at += 1 } else {
+                con.puts(", ")
+                at += show(t[at..])
+            }
+            con.putc('>')
+            return at
+        }
+        FUN => {
+            con.puts("fn(")
+            while t[at] != VOID {
+                // How it is lent: not, to read or to write.
+                if t[at + 1] != '0' { con.putc('&') }
+                if t[at + 1] == '2' { con.puts("mut ") }
+                at += 2
+                at += show(t[at..])
+                if t[at] != VOID { con.puts(", ") }
+            }
+            con.putc(')')
+            at += 1
+            if t[at] == VOID { return at + 1 }
+            con.puts(" -> ")
+            return at + show(t[at..])
+        }
+        _ => {
+            if k == INT { con.puts("an integer") } else if k == COND { con.puts("a let") } else { con.puts("an unknown type") }
+            return at + 2
+        }
+    }
+    return at + show(t[at..]) + 1
+}

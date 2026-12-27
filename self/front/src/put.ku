@@ -57,7 +57,6 @@ fn check(e: *fr.Node) {
         _ => {}
     }
     if !ok {
-        lex.line = (e as *fr.Const).line
         lex.bad(why.THIS_NUMBER_DOES)
     }
 }
@@ -80,7 +79,7 @@ fn type(ty: u8) {
     }
     if sy.is_ptr(t) {
         var p = sy.PTR
-        if k == p { p |= u8(sy.tn[t]) << 5 } // see sy.PTR
+        if k == p { p |= u8(sy.n(t)) << 5 } // see sy.PTR
         b(p)
         return
     }
@@ -90,7 +89,7 @@ fn type(ty: u8) {
         1 => b(sy.U8 | o)
         2 => b(sy.U16 | o)
         3 => b(SMALL | o)
-        4 => if k == sy.CLO { b(SLICE | 32) } else { b(SLICE | u8(sy.tn[t]) << 6) }
+        4 => if k == sy.CLO { b(SLICE | 32) } else { b(SLICE | u8(sy.n(t)) << 6) }
         _ => {
             b(MEMORY | o | u8(sy.has(t, sy.VIEW)) << 6)
             w(sy.size(t))
@@ -143,7 +142,7 @@ fn owner(t: u8) {
     shapes[i] = t
     kinds += 1
     let k = sy.kind[t]
-    let s = sy.tn[t] as *sy.Sym
+    let s = sy.sym(t)
     b(k)
     if k == sy.STRUCT && s.flags & sy.OWN != 0 && let Some(f) = s.more {
         // Not before all types are known.
@@ -174,7 +173,7 @@ fn owner(t: u8) {
             b(0)
         }
         _ => {
-            n(sy.tn[t])
+            n(sy.n(t))
             n(sy.size(sy.ta[t]))
             type(sy.ta[t])
         }
@@ -203,7 +202,7 @@ fn which(e: *fr.Node) {
     if !sy.owns { return }
     if let Some(v) = fr.holder(e) && v.how != 0 { n(u16(v.how) << 1 | u16(e.val == 0 && sy.unify(e.ty, type_of(v)))) } else { b(0) }
 }
-pub fn spell(n: *lex.Name) {
+pub fn spell(n: u16) {
     let t = lex.spell(n)
     file.text(&t[0], t.len)
 }
@@ -242,16 +241,16 @@ fn caught(e: *fr.Node) {
         return
     }
     // Its address, for whoever it is lent to.
-    if sy.owns && (e.b as *fr.Var).how != 0 {
+    if sy.owns && ((e as *fr.Two).b as *fr.Var).how != 0 {
         b(fr.USED)
-        b((e.b as *fr.Var).how)
+        b(((e as *fr.Two).b as *fr.Var).how)
     }
     b(fr.ADD)
     b(sy.PTR)
     ex(e.a)
     b(fr.CONST)
     b(sy.U16)
-    w((e.b as *fr.Var).hi)
+    w(((e as *fr.Two).b as *fr.Var).hi)
 }
 // Which field of a struct of type t this place is in, from 1 on; 0 when it is all of it.
 fn field(e: *fr.Node, t: u8) -> u8 {
@@ -260,7 +259,7 @@ fn field(e: *fr.Node, t: u8) -> u8 {
     if sy.kind[t] != sy.STRUCT || q == t { return 0 }
     var i: u8 = 0
     var off = e.val
-    var rest = (sy.tn[t] as *sy.Sym).list
+    var rest = sy.sym(t).list
     while let Some(f) = rest {
         i += 1
         let n = sy.size(sy.subst(f.ty, t))
@@ -337,7 +336,7 @@ fn ex(e: *fr.Node) {
             var off = e.val
             var a = e.a
             if a.op == fr.OFF {
-                off += (a.b as *fr.Var).hi
+                off += ((a as *fr.Two).b as *fr.Var).hi
                 a = a.a
             }
             w(off)
@@ -356,18 +355,19 @@ fn ex(e: *fr.Node) {
         }
         fr.DO => {
             block((e as *fr.Do).first)
-            ex(e.b)
+            ex((e as *fr.Do).b)
         }
         fr.ELEM => {
-            n(e.val)
-            n(e.len)
-            ex(e.a)
-            ex(e.b)
+            let t = e as *fr.Two
+            n(t.val)
+            n(t.len)
+            ex(t.a)
+            ex(t.b)
         }
         _ => {
             if o == fr.ADDR && sy.owns { b(u8(e.val)) }
             ex(e.a)
-            if o >= fr.LAND || o == fr.PAIR { ex(e.b) }
+            if o >= fr.LAND || o == fr.PAIR { ex((e as *fr.Two).b) }
         }
     }
 }
@@ -377,6 +377,10 @@ fn block(l: Option<*fr.St>) {
         if s.ty != 0 && s.ty != fr.NEW {
             b(fr.LINE)
             b(s.ty)
+            // Of mistakes that are found here.
+            var at = fr.first + u16(s.ty) - 1
+            while at + 127 < lex.line { at += 254 }
+            lex.line = at
         }
         if s.op <= fr.NEVER || sy.owns && (s.a.a as *fr.Var).how != 0 { stmt(s) }
         if s.op == fr.OVER { gone(s.a.a as *fr.Var) }
@@ -396,7 +400,7 @@ fn stmt(s: *fr.St) {
     b(s.op)
     match s.op {
         fr.SET | fr.INIT => {
-            if sy.owns { b(u8(s.val)) }
+            if sy.owns { b(s.val) }
             ex(s.a)
             ex(s.b)
         }
@@ -407,7 +411,7 @@ fn stmt(s: *fr.St) {
             let l = s as *fr.Loop
             if sy.owns { b(u8(s.ty == fr.NEW)) }
             maybe(l.a)
-            if s.op == fr.UNTIL && let Some(c) = l.a { w(c.val) }
+            if s.op == fr.UNTIL && let Some(c) = l.a { w((c.a.a as *fr.Var).lo) }
             block(l.body)
             block(l.step)
         }
@@ -436,7 +440,7 @@ fn heading(kind: u8, s: *sy.Sym) {
     if s.what & sy.FILE == 1 { file.text(&t[0], t.len) } else {
         // The name comes last, as only one text is there at a time.
         let n = t.len
-        let f = lex.spell(lex.names + lex.files[s.what & sy.FILE].name)
+        let f = lex.spell(lex.files[s.what & sy.FILE].name)
         file.num(f.len + 1 + n)
         bytes(f)
         file.byte('.')
@@ -503,12 +507,12 @@ fn table(first: Option<*fr.Var>, result: Option<*fr.Var>, env: Option<*fr.Var>) 
             var m = v.flags & 0x38 | (v.flags & fr.VMUT) << 1
             if caught { m &= 0x32 }
             m |= (v.flags & fr.VLENT) << 1
-            b(m | u8(v.name != None) << 7 | u8(rest == result) << 6 | u8(rest == env && param))
+            b(m | u8(v.name != 0) << 7 | u8(rest == result) << 6 | u8(rest == env && param))
             if v.flags & fr.VRANGE != 0 {
                 w(v.lo)
                 w(v.hi)
             }
-            if let Some(x) = v.name { n(lex.number(x)) }
+            if v.name != 0 { n(v.name) }
         }
         rest = v.more
     }
@@ -521,10 +525,10 @@ fn table(first: Option<*fr.Var>, result: Option<*fr.Var>, env: Option<*fr.Var>) 
     rest = first
     while let Some(v) = rest {
         if v.flags & fr.VCAUGHT != 0 {
-            b(1 | (v.flags & 3) << 1 | u8(v.name != None) << 7 | u8(rest == env) << 3)
+            b(1 | (v.flags & 3) << 1 | u8(v.name != 0) << 7 | u8(rest == env) << 3)
             type(v.ty)
             n(v.hi)
-            if let Some(x) = v.name { n(lex.number(x)) }
+            if v.name != 0 { n(v.name) }
         }
         rest = v.more
     }
@@ -561,7 +565,7 @@ fn kept(first: Option<*fr.Var>) {
         if v.how != 0 {
             b(v.how)
             b(v.flags & fr.VPARAM)
-            if let Some(x) = v.name { spell(x) } else { b(0) }
+            if v.name != 0 { spell(v.name) } else { b(0) }
             var e = fr.local(v)
             if v.flags & fr.VLENT != 0 { e = fr.one(fr.DEREF, type_of(v), e) }
             ex(e)
@@ -584,6 +588,7 @@ fn one(first: Option<*fr.Var>, body: Option<*fr.St>, ret: u8, result: Option<*fr
         rest = v.more
     }
     shared = k
+    lex.line = line
     // A function of a file that may do anything has another letter.
     var letter: u8 = 'F'
     if lex.trusted() { letter = 'U' }
@@ -646,7 +651,7 @@ fn data(ty: u8) {
     let t = ty
     let k = sy.kind[t]
     if k == sy.ARR && lex.eat('[') {
-        let n = sy.tn[t]
+        let n = sy.n(t)
         var i: u16 = 0
         while lex.tok != ']' {
             data(sy.ta[t])
@@ -659,7 +664,7 @@ fn data(ty: u8) {
     }
     if k == sy.LIST && lex.eat('[') {
         // How many there are comes first, and is known last.
-        let n = sy.tn[t]
+        let n = sy.n(t)
         run = 0xffff
         if n > 255 { d(0) }
         d(0)
@@ -722,7 +727,7 @@ fn value(v: *fr.Node, ty: u8) {
         let l = (e as *fr.Text).len
         let p = e.val as *u8
         if k == sy.ARR {
-            for i in 0..sy.tn[t] { if i < l { d(p[i]) } else { d(0) } }
+            for i in 0..sy.n(t) { if i < l { d(p[i]) } else { d(0) } }
             return
         }
         let i = file.string(p, l)

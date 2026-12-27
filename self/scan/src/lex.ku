@@ -8,7 +8,7 @@ use long
 use token
 use say
 
-let given: *u8 = "min max abs panic assert replace len main _ prelude bool u8 i8 u16 i16 u32 i32 Option next push pop clear map filter enumerate zip rev step_by sum count fold any all con fmt putc puts putn write digits long yes one from fill add end Error errno failed "
+let given: *u8 = "? min max abs panic assert replace len main _ prelude bool u8 i8 u16 i16 u32 i32 Option next push pop clear map filter enumerate zip rev step_by sum count fold any all con fmt putc puts putn write digits long yes one from fill add end Error errno failed "
 let more: *u8 = "drop unsafe static "
 let words: *u8 = "fn let var const struct if else while loop for in break continue return match true false null as sizeof enum own use pub mut extern print format "
 
