@@ -115,7 +115,7 @@ cargo run --release --bin dis FILE        # FUZIX向けの実行ファイルを�
 | `src/lexer.rs` `parser.rs` `ast.rs` | 字句解析と構文解析（先読みは1トークン） |
 | `src/modules.rs` `project.rs` | `use` の解決、`ku.toml` の処理、`ku` コマンド |
 | `src/sema.rs` | 型推論、型チェック、中間表現への変換 |
-| `src/moves.rs` `borrow.rs` | 所有権のチェックと、スライスなどの借用のチェック |
+| `src/moves.rs` `borrow.rs` | 所有権のチェックと、ビューの検査（借用チェック） |
 | `src/inline.rs` | 小さい関数とクロージャのインライン展開 |
 | `src/opt.rs` | 中間表現の最適化 |
 | `src/codegen.rs` `peephole.rs` | 6809のコード生成 |

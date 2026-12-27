@@ -110,7 +110,7 @@ cd /usr/games/demo
 ./hello0
 ```
 
-One line starting with `743 bytes` appears, and `./hello0` writes the same as 1. The stages run one after another, each taking the place of the last, so this tests `execve` and file reading and writing widely.
+One line starting with `725 bytes` appears, and `./hello0` writes the same as 1. The stages run one after another, each taking the place of the last, so this tests `execve` and file reading and writing widely.
 
 **3. The optimizing stages**
 
@@ -119,7 +119,7 @@ One line starting with `743 bytes` appears, and `./hello0` writes the same as 1.
 /usr/games/ku -O2 -L /usr/games/kit -o hello2 hello.ku
 ```
 
-`705 bytes` and `630 bytes`. `-O2` also makes `hello2.o`. Type the same again and it says `... functions are as before`: the earlier result is used.
+`681 bytes` and `640 bytes`. `-O2` also makes `hello2.o`. Type the same again and it says `... functions are as before`: the earlier result is used.
 
 **4. A project**
 
@@ -128,7 +128,7 @@ cd /usr/games/src/self/link
 /usr/games/ku -L /usr/games/kit
 ```
 
-It says `3515 bytes` and makes `build/ku-link`. You have compiled the last stage of the compiler on the board.
+It says `5472 bytes` and makes `build/ku-link`. You have compiled the last stage of the compiler on the board.
 
 **5. TurboKu**
 
@@ -163,7 +163,7 @@ To end, type `reboot`, and stop after `CamelForth` appears.
 
 | What appears or happens | Likely reason |
 |---|---|
-| `hello` gives `exec format error` or `not found` | It was damaged when copied to the disk, or the `chmod` is missing. Look at the size (607 bytes) and the `x` with `ls -l` |
+| `hello` gives `exec format error` or `not found` | It was damaged when copied to the disk, or the `chmod` is missing. Look at the size (628 bytes) and the `x` with `ls -l` |
 | `cannot start the next stage` | The folder for `-L` is wrong, or the programs in `kit` have no `x` |
 | `out of memory by` | The kernel refused to extend the memory. Note the number and which step it was |
 | `cannot open a file` | A place that cannot be written. See with `mount` whether `/usr/games` is mounted read-only |
