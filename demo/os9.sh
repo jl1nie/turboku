@@ -52,7 +52,6 @@ for f in kur ku tku; do
 	do_ attr -q -pe -pr -e -r "$dd,CMDS/$f"
 done
 "$os9" makdir "$dd,LIB" > /dev/null 2>&1 || true
-rm -r "$w/kit/wait"                      # nothing can stay in memory there
 folder "$w/kit" "$dd,LIB/ku"
 
 folder self "$d1,self"

@@ -28,24 +28,12 @@ pub fn beside(path: *u8, name: *u8) {
 // Whether argument k is where that begins.
 pub fn at(args: []*u8, k: u16) -> bool { return k < args.len && args[k][0] == '-' && args[k][1] == '-' && args[k][2] == 0 }
 // The same with None at the end, for the program that starts them all.
-pub fn first(args: []mut Option<*u8>) -> ! { go(all(args), 0) }
-pub fn all(args: []mut Option<*u8>) -> []mut *u8 { return ((&args[0]) as **u8)[0..args.len - 1] }
+pub fn first(args: []mut Option<*u8>) -> ! { go(((&args[0]) as **u8)[0..args.len - 1], 0) }
 pub fn go(args: []mut *u8, k: u16) -> ! {
     // What was in memory is no longer needed.
-    let me = args[0]
-    let first = args[1]
-    whole(args, k, me, first, mem.at(0))
-    // Behind the last one there is a 0.
-    os.execv(str.from(args[k + 1]), ((&args[k + 1]) as *Option<*u8>)[0..args.len - k])
-    say.where = ""
-    say.bad("cannot start the next stage")
-}
-// Writes out the short names of the stage behind the `--` at k: `me` and `first` are the name of
-// the one before and the first that it got. They are put at p; gives what is behind them.
-pub fn whole(args: []mut *u8, k: u16, me: *u8, first: *u8, to: *u8) -> *u8 {
-    var p = to
+    var p = mem.at(0)
     // The first name is in the folder of this program.
-    var from = me
+    var from = args[0]
     var c: u8 = '/'
     for i in k + 1..args.len {
         var rest = args[i]
@@ -70,8 +58,11 @@ pub fn whole(args: []mut *u8, k: u16, me: *u8, first: *u8, to: *u8) -> *u8 {
                 if rest.* == 0 { break }
             }
         }
-        from = first
+        from = args[1]
         c = '.'
     }
-    return p
+    // Behind the last one there is a 0.
+    os.execv(str.from(args[k + 1]), ((&args[k + 1]) as *Option<*u8>)[0..args.len - k])
+    say.where = ""
+    say.bad("cannot start the next stage")
 }

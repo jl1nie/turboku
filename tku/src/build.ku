@@ -8,14 +8,12 @@ use text
 use view
 use files
 use str
-use stages
 
 pub const PATH: u16 = 64
 pub var home: *u8 = "/usr/lib/ku"
 pub var primary: [PATH]u8       // compiled in place of what is in the window
 pub var args: [PATH]u8
 pub var level: u8
-pub var stay: bool              // the compiler may wait in memory
 pub const LINES: u8 = 3
 // The window with messages below the text.
 pub var said: [640]u8
@@ -163,48 +161,6 @@ var made_level: u8
 pub fn changed() { made[0] = 0 }
 // Whether it is there, and to compile it again would give the same.
 pub fn ready() -> bool { return str.eq(str.until(&made, 0), source()) && made_level == level && os.is_there(program()) }
-// What the plan of the stages is for.
-var planned: [PATH]u8
-var planned_level: u8
-// Nothing of the compiler stays in memory.
-pub fn free() { stages.free() }
-// A new file may take the place of one in the library, and ku.toml says what belongs together.
-pub fn new_file() { stages.forget() }
-// With the stages that wait: what the last one ended with. None when ku has to do it.
-fn by_stages(list: []Option<*u8>, n: u16) -> Option<u8> {
-    if !stay || stages.useless { return None }
-    let s = source()
-    if stages.size == 0 || planned_level != level || !str.eq(str.until(&planned, 0), s) {
-        // Where none can wait there is nothing to gain.
-        var path: [PATH + 16]u8
-        if !os.is_there(format(&path, "{home}/wait/ku-lex")) {
-            stages.useless = true
-            return None
-        }
-        var ask: [4]Option<*u8>
-        ask[0] = Some("-n")
-        for i in 0..n { ask[i + 1] = list[i] }
-        stages.forget()
-        let Ok(c) = start_ku(&ask, n + 1) else {
-            give_up()
-            return None
-        }
-        var k: u16 = 0
-        while k < stages.plan.len && let Ok(m) = proc.read(&c, stages.plan[k..]) && m != 0 { k += m }
-        // What is wrong with the project is told by ku itself.
-        if proc.wait(c).code != 0 || k == stages.plan.len { return None }
-        stages.learn(k, str.from(home))
-        format(&planned, "{s}")
-        planned_level = level
-    }
-    let end = stages.run(str.from(home))
-    if let None = end { give_up() }
-    return end
-}
-fn give_up() {
-    stages.free()
-    stages.useless = true
-}
 // True when there is a program now. Otherwise the messages say why.
 pub fn compile() -> bool {
     changed()
@@ -227,22 +183,16 @@ pub fn compile() -> bool {
         list[2] = Some(&out[0])
         n = 3
     }
-    let done = by_stages(&list, n)
-    clear()
-    var ok = false
-    if let Some(code) = done {
-        say(stages.said[..stages.length])
-        ok = code == 0
-    } else {
-        let Ok(c) = start_ku(&list, n) else {
-            say("There is no room for another program")
-            return false
-        }
-        var got: [64]u8
-        while let Ok(n) = proc.read(&c, &got) && n != 0 { say(got[..n]) }
-        let end = proc.wait(c)
-        ok = end.code == 0 && end.signal == 0
+    let Ok(c) = start_ku(&list, n) else {
+        clear()
+        say("There is no room for another program")
+        return false
     }
+    clear()
+    var got: [64]u8
+    while let Ok(n) = proc.read(&c, &got) && n != 0 { say(got[..n]) }
+    let end = proc.wait(c)
+    let ok = end.code == 0 && end.signal == 0
     var file: [PATH]u8
     while place(many, &file) != 0 { many += 1 }
     if many != 0 || ok && project { learn() }
@@ -312,16 +262,7 @@ pub fn run() {
     term.end()
     at = 0
     full = false
-    // It may make files, and it gets the memory of the compiler when it cannot begin otherwise.
-    stages.forget()
-    var begun = proc.listen(list[..n + 1])
-    if stages.any() {
-        if let Err(_) = begun {
-            stages.free()
-            begun = proc.listen(list[..n + 1])
-        }
-    }
-    let Ok(c) = begun else {
+    let Ok(c) = proc.listen(list[..n + 1]) else {
         term.begin()
         say("There is no room for another program")
         return

@@ -205,7 +205,7 @@ fn whole_kit() -> (Image, BTreeMap<String, Vec<u8>>) {
         d.insert(format!("usr/{f}"), std::fs::read(to.join(f)).unwrap());
     }
     for n in ["code", "facts"] { d.insert(format!("usr/{n}"), std::fs::read(to.join(n)).unwrap()); }
-    for n in ["lib", "heads", "wait"] {
+    for n in ["lib", "heads"] {
         for f in std::fs::read_dir(to.join(n)).unwrap() {
             let f = f.unwrap();
             d.insert(format!("usr/{n}/{}", f.file_name().to_str().unwrap()), std::fs::read(f.path()).unwrap());
@@ -433,22 +433,13 @@ fn as_one_command() {
 fn the_library_made_ahead() {
     let (ku, all) = whole_kit();
     let mut d = all.clone();
-    d.retain(|k, _| !k.starts_with("usr/heads/") && !k.starts_with("usr/wait/") && k != "usr/code" && k != "usr/facts");
+    d.retain(|k, _| !k.starts_with("usr/heads/") && k != "usr/code" && k != "usr/facts");
     let after = step(&ku, d.clone(), &["ku", "-l", "-L", "usr"]).unwrap();
     assert!(after == all);
     let made: Vec<&String> = after.keys().filter(|k| !d.contains_key(*k)).collect();
-    assert!(made.iter().all(|k| k.starts_with("usr/heads/") || k.starts_with("usr/wait/") || *k == "usr/code" || *k == "usr/facts"), "{made:?}");
+    assert!(made.iter().all(|k| k.starts_with("usr/heads/") || *k == "usr/code" || *k == "usr/facts"), "{made:?}");
     let files: Vec<&str> = d.keys().filter_map(|k| k.strip_prefix("usr/lib/")).collect();
-    assert_eq!(made.len(), files.len() + 2 + 4);
-    // Those that can stay in memory: the same but for how much of it they get.
-    for n in ["ku-lex", "ku-parse", "ku-borrow", "ku-gen"] {
-        let (mut a, b) = (after[&format!("usr/{n}")].clone(), &after[&format!("usr/wait/{n}")]);
-        let word = |i: usize| u16::from_be_bytes([b[i], b[i + 1]]) as usize;
-        let (end, top) = (0x100 + word(6) + word(10), (b[4] as usize + b[13] as usize) << 8);
-        assert!([0x6000, 0xa000, 0xe000].contains(&top) && end + 5632 <= top && (top == 0x6000 || end + 5632 > top - 0x4000), "{n}: {end} {top}");
-        a[13] = b[13];
-        assert!(a == *b)
-    }
+    assert_eq!(made.len(), files.len() + 2);
     let head = |n: &str| String::from_utf8(after[&format!("usr/heads/{n}.ku")].clone()).unwrap();
     assert!(head("con").starts_with("unsafe\npub extern fn write(s: []u8)\n"));
     assert!(head("os").contains("\npub extern fn exit(code: u8) -> !\npub extern fn strerror"));
@@ -530,83 +521,6 @@ fn when_the_library_made_ahead_is_taken() {
     assert_eq!(make(&far, &[]).unwrap(), ahead);
     far.insert("a/con.ku".into(), own["a/con.ku"].clone());
     assert_eq!(says(make(&far, &[]).unwrap()), "own")
-}
-/// The stages that `ku -n` tells.
-fn plan(ku: &Image, d: &BTreeMap<String, Vec<u8>>, args: &[&str]) -> Vec<Vec<String>> {
-    let e = World::new(Disk::Memory(d.clone()), b"").run(ku, None, &[&["ku", "-n", "-L", "usr"], args].concat(), 60_000_000).unwrap();
-    let said = String::from_utf8(e.said).unwrap();
-    assert_eq!(e.b, 0, "{said}");
-    said.strip_prefix("--\n").unwrap().trim_end().split("\n--\n").map(|s| s.split('\n').map(|a| a.to_string()).collect()).collect()
-}
-/// Stages that wait for work: each does what it does when it is started for that alone, however
-/// often and whatever came before.
-#[test]
-fn stages_that_wait() {
-    let (ku, mut d) = whole_kit();
-    let sources = [
-        ("one", "use con\nvar n: u16 = 3\nfn main() {\n    for i in 0..n { con.putn(i) }\n}\n"),
-        ("two", "use con\nuse fmt\nstruct P { a: u16, b: u8 }\nfn sum(p: P) -> u16 { return p.a + u16(p.b) }\nfn main() -> u8 {\n    var t: [9]u8\n    con.write(format(&t, \"<{sum(P(40, 2))}>\"))\n    return 7\n}\n"),
-        ("wrong", "use con\nfn main() {\n    con.putn(none)\n    con.putn(\"a\")\n}\n"),
-        ("three", "fn main() -> u8 { return 5 }\n"),
-        ("one", "use con\nvar n: u16 = 3\nfn main() {\n    for i in 0..n { con.putn(i) }\n}\n"),
-    ];
-    for (n, t) in sources { d.insert(format!("a/{n}.ku"), t.into()); }
-    let before = d.clone();
-    let mut plans: Vec<_> = sources.iter().enumerate().map(|(i, (n, _))| Some(plan(&ku, &d, &["-o", &format!("b{i}"), &format!("a/{n}.ku")]))).collect();
-    let names: Vec<String> = plans[0].as_ref().unwrap().iter().map(|s| s[0].clone()).collect();
-    assert_eq!(names, ["ku-lex", "ku-parse", "ku-borrow", "ku-lower", "ku-gen", "ku-link"].map(|n| format!("usr/{n}")));
-    let mut told = vec![String::new(); plans.len()];
-    for (k, name) in names.iter().enumerate() {
-        let waits = !["usr/ku-lower", "usr/ku-link"].contains(&name.as_str());
-        let i = Image::fuzix(d[&if waits { name.replace("usr/", "usr/wait/") } else { name.clone() }].clone());
-        let mut work = vec![];
-        for p in plans.iter().flatten() {
-            let w: Vec<u8> = p[k].iter().flat_map(|a| a.bytes().chain([0])).collect();
-            work.extend((w.len() as u16).to_be_bytes());
-            work.extend(w)
-        }
-        if waits {
-            let mut w = World::new(Disk::Memory(d), &work);
-            let e = w.run(&i, None, &[name, "-w"], 8_000_000_000).unwrap();
-            assert_eq!(e.b, 0);
-            let Disk::Memory(after) = w.disk else { unreachable!() };
-            d = after;
-            // What it says of each, a 0, and how that ended.
-            let mut said = &e.said[..];
-            for (p, told) in plans.iter_mut().zip(&mut told).filter(|(p, _)| p.is_some()) {
-                let n = said.iter().position(|&c| c == 0).unwrap();
-                if said[n + 1] != 0 {
-                    assert_eq!(said[n + 1], 1);
-                    *told = String::from_utf8(said[..n].to_vec()).unwrap();
-                    *p = None
-                }
-                said = &said[n + 2..]
-            }
-            assert!(said.is_empty())
-        } else {
-            for p in plans.iter().flatten() { d = step(&i, d, &p[k].iter().map(|a| a.as_str()).collect::<Vec<_>>()).unwrap() }
-        }
-    }
-    // As when ku starts them: what they say, and all files.
-    let mut alone = before;
-    for (i, (n, _)) in sources.iter().enumerate() {
-        let mut w = World::new(Disk::Memory(alone), b"");
-        let e = w.run(&ku, None, &["ku", "-L", "usr", "-o", &format!("b{i}"), &format!("a/{n}.ku")], 8_000_000_000).unwrap();
-        if e.b != 0 { assert_eq!(told[i].as_bytes(), e.said, "{n}") } else { assert!(told[i].is_empty(), "{n}") }
-        let Disk::Memory(after) = w.disk else { unreachable!() };
-        alone = after
-    }
-    assert!(alone.contains_key("b0") && alone.contains_key("b3") && !alone.contains_key("b2"));
-    assert!(d == alone);
-    // One that has no room says so with its own number; what is no work ends it.
-    let lex = Image::fuzix(d["usr/ku-lex"].clone());
-    let mut big = d.clone();
-    big.insert("a/big.ku".into(), (0..9000).map(|i| format!("const a{i}: u16 = 1\n")).collect::<String>().into());
-    let what = b"usr/ku-lex\0o.j\0big\0a\0usr/lib\0";
-    let work = [&(what.len() as u16).to_be_bytes()[..], what].concat();
-    let e = World::new(Disk::Memory(big), &work).run(&lex, None, &["usr/ku-lex", "-w"], 8_000_000_000).unwrap();
-    assert!(e.said.ends_with(&[b'\n', 0, 3]), "{}", String::from_utf8_lossy(&e.said));
-    for bad in [&b"\0\0"[..], b"\xff\xff"] { assert_eq!(World::new(Disk::Memory(d.clone()), bad).run(&lex, None, &["usr/ku-lex", "-w"], 60_000_000).unwrap().b, 1) }
 }
 /// A program that has only the headings, with the code from the library made ahead: it does the
 /// same as one from the sources.

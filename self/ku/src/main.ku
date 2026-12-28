@@ -3,7 +3,6 @@
 //     ku [-O0 | -O1 | -O2] [-R] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]
 //     ku -c [-L FOLDER] [FILE.ku | PROJECT]
 //     ku -p [PROJECT]
-//     ku -n ...
 //     ku -l [-L FOLDER]
 //
 // -c makes nothing. It looks for mistakes in all functions, also in those that nobody calls.
@@ -11,16 +10,12 @@
 // PROJECT is a folder with a ku.toml, and the one at hand when nothing is given. What comes
 // out is build/NAME there. -p only tells which file that is, and the folders with sources.
 //
-// -n only tells what would be started: a line for each stage and each thing it gets, and `--` before
-// each stage.
-//
 // -O1 is slower and makes faster programs, -O2 more so. With -R an index outside does not
 // stop the program any more. FOLDER has the stages, the routines
 // in assembly and the files that every program can use.
 //
 // -l makes these files ready ahead: FOLDER/heads has what a program sees of them, FOLDER/code
-// what they do, and FOLDER/facts what ku-borrow has to know of that. FOLDER/wait has the stages
-// that can stay in memory. -O0 takes these when they
+// what they do, and FOLDER/facts what ku-borrow has to know of that. -O0 takes these when they
 // are there; -O1 and -O2 put small functions into others and so need the sources. When a file
 // in lib changes, -l has to be done again.
 use con
@@ -44,7 +39,7 @@ fn three(stage: *u8, a: *u8, b: *u8) {
     add(b)
 }
 fn help() -> ! {
-    con.write("ku [-O0 | -O1 | -O2] [-R] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]\nku -c [-L FOLDER] [FILE.ku | PROJECT]\nku -p [PROJECT]\nku -n ...\nku -l [-L FOLDER]\n")
+    con.write("ku [-O0 | -O1 | -O2] [-R] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]\nku -c [-L FOLDER] [FILE.ku | PROJECT]\nku -p [PROJECT]\nku -l [-L FOLDER]\n")
     os.exit(1)
 }
 fn tell(s: *u8) {
@@ -67,7 +62,6 @@ var only: bool
 var free: bool
 var check: bool
 var ahead: bool
-var plan: bool
 fn options(args: []*u8) {
     var i: u16 = 1
     while i < args.len {
@@ -85,7 +79,6 @@ fn options(args: []*u8) {
                     i += 1
                 }
                 'p' => only = true
-                'n' => plan = true
                 'R' => free = true
                 'c' => check = true
                 'l' => ahead = true
@@ -161,25 +154,6 @@ fn library(lib: *u8) {
     three("*ku-gen2", "*.k2", "*")
     three("*ku-pack", "*", "*.k2")
     add(paths.two(home, "/code"))
-    three("*ku-pack", "-w", home)
-}
-// Starts the first one, or tells them all.
-fn begin() -> u8 {
-    if !plan { next.first(list[..k + 1]) }
-    let room = os.memory(1024)
-    let args = next.all(list[..k + 1])
-    var p: *u8 = &room[0]
-    var me = args[1]
-    var first = args[2]
-    for i in 0..k {
-        if next.at(args, i) {
-            p = next.whole(args, i, me, first, p)
-            me = args[i + 1]
-            first = args[i + 2]
-        }
-        tell(args[i])
-    }
-    return 0
 }
 fn main(args: []*u8) -> u8 {
     options(args)
@@ -190,7 +164,7 @@ fn main(args: []*u8) -> u8 {
             con.write("the name of the folder is too long\n")
             return 1
         }
-        return begin()
+        next.first(list[..k + 1])
     }
     // The first file without .ku, the folders with sources, and what comes out.
     var name: *u8 = "main"
@@ -224,5 +198,5 @@ fn main(args: []*u8) -> u8 {
         con.write("the names of the folders are too long; go to the folder of the project first\n")
         return 1
     }
-    return begin()
+    next.first(list[..k + 1])
 }

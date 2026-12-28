@@ -25,7 +25,6 @@ const BACK: u16 = 0xff10;
 pub mod errno {
     pub const ENOENT: u16 = 2;
     pub const E2BIG: u16 = 7;
-    pub const ENOEXEC: u16 = 8;
     pub const EBADF: u16 = 9;
     pub const EACCES: u16 = 13;
     pub const ENOMEM: u16 = 12;
@@ -204,9 +203,6 @@ pub struct World {
     pub here: String,
     /// How many bytes the disk in memory can hold, if there is a limit.
     pub room: Option<usize>,
-    /// How many pages of 16KB there are for programs, if that counts. A board with 512KB has 20
-    /// besides those of FUZIX, of the first program and of the shell.
-    pub pages: Option<u16>,
     /// What there is to read on the standard input.
     pub input: Vec<u8>,
     /// Take the standard input from here and show the output at once.
@@ -274,28 +270,15 @@ struct Proc {
     signal: u8,
     /// It does not end by control-C.
     deaf: bool,
-    /// Files that are closed when another program takes its place: a bit for each.
-    shut: u16,
-}
-impl Proc {
-    /// Its memory in pages of 16KB: the last one has 8KB for it, and 8 for the system.
-    fn pages(&self) -> u16 {
-        if self.over.is_some() { 0 } else { pages(self.m.top) }
-    }
-}
-fn pages(top: u16) -> u16 {
-    (top + 0x1fff) / 0x4000 + 1
 }
 impl Default for World {
     fn default() -> World {
-        World { lib: None, disk: Disk::Memory(BTreeMap::new()), room: None, pages: None, here: String::new(), input: vec![], live: false, said: vec![], wrong: vec![], tty: None, fences: false, device: None }
+        World { lib: None, disk: Disk::Memory(BTreeMap::new()), room: None, here: String::new(), input: vec![], live: false, said: vec![], wrong: vec![], tty: None, fences: false, device: None }
     }
 }
 #[derive(Clone)]
 struct Mem {
     ram: Box<[u8; 65536]>,
-    /// Where the memory of the program ends: its header can ask for less than all.
-    top: u16,
     bad: Option<(u16, bool)>,
     sp: u16,
     fences: Option<Box<Fences>>,
@@ -306,7 +289,7 @@ impl Mem {
         let mut v = Vec::new();
         for n in 0..512 {
             let p = a.wrapping_add(n);
-            if !(LOW..self.top).contains(&p) {
+            if !(LOW..TOP).contains(&p) {
                 return Err(EFAULT);
             }
             match self.ram[p as usize] {
@@ -318,7 +301,7 @@ impl Mem {
     }
     /// The bytes a call may use, as FUZIX's valaddr cuts them.
     fn span(&self, a: u16, n: u16) -> Result<std::ops::Range<usize>, u16> {
-        if !(LOW..self.top).contains(&a) { Err(EFAULT) } else { Ok(a as usize..(a as usize + n as usize).min(self.top as usize)) }
+        if !(LOW..TOP).contains(&a) { Err(EFAULT) } else { Ok(a as usize..(a as usize + n as usize).min(TOP as usize)) }
     }
     fn word(&self, a: u16) -> u16 {
         (self.ram[a as usize] as u16) << 8 | self.ram[a as usize + 1] as u16
@@ -336,7 +319,7 @@ impl Bus for Mem {
             d.push((a, d.len() as u8, false));
             return d.len() as u8 - 1;
         }
-        if !(LOW..self.top).contains(&a) && a < GATE {
+        if !(LOW..TOP).contains(&a) && a < GATE {
             self.bad.get_or_insert((a, false));
         }
         if let Some(f) = &self.fences
@@ -360,7 +343,7 @@ impl Bus for Mem {
                 self.bad.get_or_insert((a, true));
             }
         }
-        if !(LOW..self.top).contains(&a) {
+        if !(LOW..TOP).contains(&a) {
             self.bad.get_or_insert((a, true));
             return;
         }
@@ -375,7 +358,7 @@ impl World {
     /// what the program gave to _exit, or the function returned.
     pub fn run(&mut self, i: &Image, f: Option<&str>, args: &[&str], max: u64) -> Result<End, String> {
         // Nobody clears what a program does not say it needs.
-        let mut p = Proc { id: 1, parent: 0, m: Mem { ram: Box::new([0xa5; 65536]), top: TOP, bad: None, sp: 0, fences: self.fences.then(|| Box::new(Fences { said: [0; 16], at: Box::new([false; 65536]) })), device: self.device.clone() }, cpu: Cpu::default(), open: vec![], end: 0, over: None, signal: 0, deaf: false, shut: 0 };
+        let mut p = Proc { id: 1, parent: 0, m: Mem { ram: Box::new([0xa5; 65536]), bad: None, sp: 0, fences: self.fences.then(|| Box::new(Fences { said: [0; 16], at: Box::new([false; 65536]) })), device: self.device.clone() }, cpu: Cpu::default(), open: vec![], end: 0, over: None, signal: 0, deaf: false };
         p.open = [Open::In, Open::Out, Open::Err].map(|to| {
             let read = matches!(to, Open::In);
             Some(Rc::new(RefCell::new(Handle { to, read, write: !read, append: false })))
@@ -434,7 +417,6 @@ impl World {
             if all[at].cpu.pc == GATE {
                 // swi has put CC, A, B, DP, X, Y, U, PC on the stack; the return address of
                 // the routine around it comes next, then the other values.
-                let used: u16 = all.iter().map(|p| p.pages()).sum();
                 let p = &mut all[at];
                 let s = p.cpu.s;
                 let (call, x) = (p.m.word(s + 1) as u8, p.m.word(s + 4));
@@ -450,20 +432,15 @@ impl World {
                         all.iter_mut().filter(|c| c.parent == id).for_each(|c| c.parent = 0);
                         return Ok(true);
                     }
-                    23 => {
-                        let others = used - p.pages();
-                        let left = self.pages.map_or(u16::MAX, |n| n - others);
-                        match self.exec(x, more[0], p, left)? {
-                            Ok(()) => continue,
-                            Err(e) => Err(e),
-                        }
-                    }
+                    23 => match self.exec(x, more[0], p)? {
+                        Ok(()) => continue,
+                        Err(e) => Err(e),
+                    },
                     32 if x != 0 => Err(EINVAL),
-                    32 if self.pages.is_some_and(|n| used + p.pages() > n) => Err(ENOMEM),
                     32 => {
                         let id = all.iter().map(|p| p.id).max().unwrap() + 1;
                         let p = &all[at];
-                        let mut c = Proc { id, parent: p.id, m: p.m.clone(), cpu: p.cpu.clone(), open: p.open.clone(), end: p.end, over: None, signal: 0, deaf: p.deaf, shut: p.shut };
+                        let mut c = Proc { id, parent: p.id, m: p.m.clone(), cpu: p.cpu.clone(), open: p.open.clone(), end: p.end, over: None, signal: 0, deaf: p.deaf };
                         c.m.put(s + 1, 0);
                         c.m.put(s + 4, 0);
                         step(&mut c)?;
@@ -536,7 +513,7 @@ impl World {
         }
     }
     /// Another program in the place of this one; its open files stay open.
-    fn exec(&mut self, name: u16, argv: u16, p: &mut Proc, left: u16) -> Result<Result<(), u16>, String> {
+    fn exec(&mut self, name: u16, argv: u16, p: &mut Proc) -> Result<Result<(), u16>, String> {
         let (m, cpu) = (&mut p.m, &mut p.cpu);
         let get = |m: &Mem| {
             let mut v = vec![];
@@ -558,17 +535,6 @@ impl World {
             Disk::Folder(d) => Self::real(&self.lib, d, &self.here, &name).and_then(|p| std::fs::read(p).map_err(|e| kind(&e))),
         };
         let code = match code { Ok(c) => c, Err(e) => return Ok(Err(e)) };
-        if code.len() < 64 || code[..4] != [0x80, 0xa8, 4, 0] {
-            return Ok(Err(ENOEXEC));
-        }
-        // As much as it asks for, or all there can be.
-        if pages(top(&code)) > left {
-            return Ok(Err(ENOMEM));
-        }
-        for k in 0..16 {
-            if p.shut >> k & 1 != 0 && let Some(h) = p.open.get_mut(k) { *h = None }
-        }
-        p.shut = 0;
         m.ram.fill(0xa5);
         (m.ram[0xfffa], m.ram[0xfffb], m.ram[GATE as usize]) = ((GATE >> 8) as u8, GATE as u8, 0x3b);
         (cpu.a, cpu.b, cpu.x, cpu.y, cpu.u) = (0x5a, 0x5a, 0x5a5a, 0x5a5a, 0x5a5a);
@@ -580,12 +546,7 @@ impl World {
         let m = &mut p.m;
         Ok(Some(match n {
             1 => m.text(a).and_then(|t| self.start(&t, v[0], &mut p.open)),
-            2 => { p.shut &= !(1u32 << a.min(16)) as u16; match p.open.get_mut(a as usize).and_then(|h| h.take()) { Some(_) => Ok(0), None => Err(EBADF) } }
-            // fcntl, only F_SETFD.
-            47 if v[0] == 3 => {
-                if v[1] & 4096 != 0 { p.shut |= 1 << a } else { p.shut &= !(1 << a) }
-                Ok(0)
-            }
+            2 => match p.open.get_mut(a as usize).and_then(|h| h.take()) { Some(_) => Ok(0), None => Err(EBADF) },
             3 => m.text(a).and_then(|t| Ok((t, m.text(v[0])?))).and_then(|(a, b)| self.rename(&a, &b)),
             6 => m.text(a).and_then(|t| self.remove(&t)),
             7 | 8 => match if n == 7 { self.read(a, v[0], v[1], m, &p.open)? } else { self.write(a, v[0], v[1], m, &p.open) } {
@@ -996,8 +957,7 @@ fn load(p: &mut Proc, code: &[u8], args: &[&str]) -> Result<(), String> {
     if size as usize != code.len() {
         return Err("the header does not fit the file".into());
     }
-    m.top = top(code);
-    if org < LOW || size + bss as u32 + 1024 > (m.top - org) as u32 {
+    if org < LOW || size + bss as u32 + 1024 > (TOP - org) as u32 {
         return Err("FUZIX would say there is not enough memory".into());
     }
     let at = org as usize;
@@ -1011,16 +971,12 @@ fn load(p: &mut Proc, code: &[u8], args: &[&str]) -> Result<(), String> {
     cpu.pc = org + code[12] as u16;
     Ok(())
 }
-/// Where the memory ends that a program asks for.
-fn top(code: &[u8]) -> u16 {
-    if code[13] == 0 { TOP } else { ((code[4] as u16 + code[13] as u16) << 8).min(TOP) }
-}
 /// Texts at the top, then the places of the environment and of the arguments, then argv
 /// and argc: what execve leaves.
 fn stack(m: &mut Mem, cpu: &mut Cpu, args: &[&str]) {
     // Folders have longer names on a real disk than in the tests, and all arguments are on
     // the stack: what works here must work there.
-    let mut p = m.top - 2 - 160;
+    let mut p = TOP - 2 - 160;
     let mut lists = [vec![], vec![]];
     for (l, texts) in lists.iter_mut().zip([args, &["TERM=vt100"]]) {
         for t in texts.iter().rev() {

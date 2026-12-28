@@ -6,9 +6,7 @@ use menu
 
 pub fn save() -> Result<u16, Error> {
     var b: [240]u8
-    var stay = "yes"
-    if !menu.stay { stay = "no" }
-    let s = format(&b, "-O{menu.level}\nprimary {str.until(&build.primary, 0)}\narguments {str.until(&build.args, 0)}\nmemory {stay}\n")
+    let s = format(&b, "-O{menu.level}\nprimary {str.until(&build.primary, 0)}\narguments {str.until(&build.args, 0)}\n")
     let f = os.creat("tku.cfg")? "The options cannot be written"
     let r = os.write(&f, s)
     os.close(f)
@@ -31,7 +29,6 @@ pub fn load() {
         match b[at] {
             '-' => if at + 2 < end && b[at + 2] >= '0' && b[at + 2] <= '2' { menu.level = b[at + 2] - '0' }
             'p' => format(&build.primary, "{b[from..end]}")
-            'm' => menu.stay = from < end && b[from] == 'y'
             'a' => format(&build.args, "{b[from..end]}")
             _ => {}
         }

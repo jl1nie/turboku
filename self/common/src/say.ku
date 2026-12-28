@@ -16,11 +16,7 @@ pub fn into(f: &os.File) {
     if let Ok(s) = os.redirect(&f) { screen = Some(s) }
 }
 pub fn restore() { if let Some(f) = replace(screen, None) { os.redirect(&f) } }
-pub fn bad(t: []u8) -> ! { end(t, 1) }
-// With more memory it could go well.
-pub const NO_ROOM: u8 = 3
-pub fn no_room(t: []u8) -> ! { end(t, NO_ROOM) }
-fn end(t: []u8, code: u8) -> ! {
+pub fn bad(t: []u8) -> ! {
     if let Some(b) = back { b() }
     con.write(t)
     if where.len != 0 {
@@ -28,5 +24,5 @@ fn end(t: []u8, code: u8) -> ! {
         con.write(where)
     }
     con.putc('\n')
-    os.exit(code)
+    os.exit(1)
 }

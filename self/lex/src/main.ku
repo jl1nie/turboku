@@ -15,7 +15,6 @@ use save
 use long
 use lex
 use token
-use wait
 use why
 use types
 use say
@@ -347,14 +346,6 @@ fn show(path: *u8) {
     }
 }
 fn main(args: []mut *u8) -> u8 {
-    if wait.asked(args) { return waiting() }
-    return stage(args)
-}
-fn waiting() -> u8 {
-    var room: [wait.ROOM]u8
-    return stage(wait.next(&room))
-}
-fn stage(args: []mut *u8) -> u8 {
     if args.len == 3 && args[1][0] == '-' {
         // What the next stage wants to say.
         show(args[2])

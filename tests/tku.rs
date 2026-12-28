@@ -39,10 +39,6 @@ fn play(files: &[(&str, &str)], args: &[&str], keys: &[&str]) -> End {
 }
 /// With the compiler for FUZIX in the folder "L".
 fn play_all(files: &[(&str, &str)], args: &[&str], keys: &[&str]) -> End {
-    play_with(files, args, keys, |_| ())
-}
-/// After something was done to the files of the compiler.
-fn play_with(files: &[(&str, &str)], args: &[&str], keys: &[&str], change: impl Fn(&mut Files)) -> End {
     static KIT: OnceLock<Files> = OnceLock::new();
     fn add(d: &mut Files, at: &std::path::Path, name: &str) {
         for f in std::fs::read_dir(at).unwrap() {
@@ -62,7 +58,6 @@ fn play_with(files: &[(&str, &str)], args: &[&str], keys: &[&str], change: impl 
         .clone();
     d.extend(files.iter().map(|(n, t)| (n.to_string(), t.as_bytes().to_vec())));
     d.insert("tku".into(), tku().code.clone());
-    change(&mut d);
     let mut a = vec!["-L", "L"];
     a.extend(args);
     play_on(d, &a, keys, None)
@@ -70,7 +65,6 @@ fn play_with(files: &[(&str, &str)], args: &[&str], keys: &[&str], change: impl 
 fn play_on(d: Files, args: &[&str], keys: &[&str], room: Option<usize>) -> End {
     let mut w = World::new(Disk::Memory(d), b"");
     w.room = room;
-    w.pages = Some(PAGES.get());
     // Code page 437 is written as Latin-1 here: one byte a character.
     let keys: Vec<Vec<u8>> = keys.iter().map(|k| k.chars().map(|c| c as u8).collect()).collect();
     let mut t = Tty::new(&keys.iter().map(|k| &k[..]).collect::<Vec<_>>());
@@ -98,8 +92,6 @@ fn play_on(d: Files, args: &[&str], keys: &[&str], room: Option<usize>) -> End {
     End { shots, files, code, bytes: t.screen.bytes, cycles }
 }
 thread_local!(static ERASE: std::cell::Cell<u8> = const { std::cell::Cell::new(0x7f) });
-// As on the board, where the shell is there too.
-thread_local!(static PAGES: std::cell::Cell<u16> = const { std::cell::Cell::new(20) });
 const HELLO: &str = "use con\n\nfn main() {\n    con.write(\"Hello\\n\")\n}\n";
 const ESC: &str = "\x1b";
 const F2: &str = "\x1bOQ";
@@ -325,7 +317,7 @@ fn the_menus() {
         ("s", vec!["Find...", "Find again", "Replace...", "Go to line..."]),
         ("r", vec!["Run", "Arguments...", "User screen"]),
         ("c", vec!["Compile", "Next mistake", "Mistake before"]),
-        ("o", vec!["Fast to compile", "In between", "Fast to run", "Primary file...", "Zoom", "Compiler in memory", "Save options"]),
+        ("o", vec!["Fast to compile", "In between", "Fast to run", "Primary file...", "Zoom", "Save options"]),
         ("h", vec!["Keys", "About TurboKu"]),
     ] {
         let e = m(&[&format!("\x1b{menu}")]);
@@ -400,7 +392,7 @@ fn keeps_the_options() {
     let files = [("a.ku", "fn main(a: []*u8) {\n    print(\"{a[1]}\\n\")\n}\n"), ("b.ku", "b\n")];
     let e = play_all(&files, &["b.ku"], &["\x1bo\x1b[B\x1b[B\r", "\x1bop", "a.ku\r", "\x1bra", "one\r", "\x1bos", " ", RUN]);
     assert!(e.last().starts_with("one\n"), "{}", e.last());
-    assert_eq!(e.file("tku.cfg"), "-O2\nprimary a.ku\narguments one\nmemory no\n");
+    assert_eq!(e.file("tku.cfg"), "-O2\nprimary a.ku\narguments one\n");
     let size = e.files["a"].len();
     let mut again = files.to_vec();
     again.push(("tku.cfg", "-O2\nprimary a.ku\narguments one\n"));
@@ -979,82 +971,4 @@ fn keys_by_hand() {
         println!("{s}")
     }
     println!("code {:?}, {} bytes to the screen\n{}", e.code, e.bytes, e.files.iter().filter(|f| f.0.ends_with(".ku") && !f.0.starts_with("L/")).map(|f| format!("== {}\n{}", f.0, String::from_utf8_lossy(f.1))).collect::<String>())
-}
-
-const YES: (&str, &str) = ("tku.cfg", "memory yes\n");
-/// The compiler waits in memory: only the stages in L/wait are used where there are some, ku only
-/// tells what to do, and what comes out is the same.
-#[test]
-fn the_compiler_waits() {
-    let other = "fn main() { print(\"other\\n\") }\n";
-    let files = [("hello.ku", HELLO), ("other.ku", other), YES];
-    let off = [files[0], files[1]];
-    let keys = [F9, F3, "other.ku\r", F9, F3, "hello.ku\r", F9];
-    let made = |e: &End| [e.files["hello"].clone(), e.files["other"].clone()];
-    let alone = made(&play_all(&off, &["hello.ku"], &keys));
-    let broken = |d: &mut Files| for n in ["ku-lex", "ku-parse", "ku-borrow", "ku-gen"] { d.insert(format!("L/{n}"), b"no program".to_vec()); };
-    let e = play_with(&files, &["hello.ku"], &keys, broken);
-    e.shows("bytes, memory up to");
-    assert!(made(&e) == alone);
-    play_with(&off, &["hello.ku"], &[F9], broken).shows("cannot start the next stage");
-    // -O2 has other stages behind the first ones.
-    assert!(play_with(&files, &["hello.ku"], &["\x1boi", F9, F9], |d| for n in ["ku-lex", "ku-parse", "ku-borrow"] { d.insert(format!("L/{n}"), vec![]); }).files.contains_key("hello"));
-    // Without them, with one that is no program, and where there is no room for them.
-    let gone = |d: &mut Files| d.retain(|k, _| !k.starts_with("L/wait/"));
-    assert!(made(&play_with(&files, &["hello.ku"], &keys, gone)) == alone);
-    for n in ["ku-lex", "ku-borrow", "ku-gen"] {
-        let e = play_with(&files, &["hello.ku"], &keys, |d| { d.insert(format!("L/wait/{n}"), b"no program".to_vec()); });
-        assert!(made(&e) == alone, "{n}")
-    }
-    // Names of another length: what each stage gets is at other places then.
-    let e = play_with(&[files[0], ("a_longer_name.ku", other), YES], &["hello.ku"], &[F9, F3, "a_longer_name.ku\r", F9, F9], broken);
-    e.shows("bytes, memory up to");
-    assert!(e.files["a_longer_name"] == alone[1]);
-    for n in 8..20 {
-        PAGES.set(n);
-        assert!(made(&play_all(&files, &["hello.ku"], &keys)) == alone, "{n} pages")
-    }
-    PAGES.set(20);
-    // Mistakes, more than once, and then it is right.
-    let e = play_all(&[("a.ku", "fn main() { x }\n"), YES], &["a.ku"], &[F9, F9]);
-    e.shows("a.ku:1: ");
-    let e = play_all(&[("a.ku", "fn main() { }\n"), YES], &["a.ku"], &["x", F9, "\x07", F9, "x", F9, "\x07", F9]);
-    e.shows("bytes, memory up to");
-}
-/// A stage that waits has less memory: when that is not enough the usual one does it.
-#[test]
-fn a_long_program_with_the_compiler_in_memory() {
-    let long = std::fs::read_to_string(home().join("tests/left_to_right.ku")).unwrap();
-    let off = play_all(&[("a.ku", &long)], &["a.ku"], &[F9]);
-    let on = play_all(&[("a.ku", &long), YES], &["a.ku"], &[F9, F9]);
-    on.shows("bytes, memory up to");
-    assert!(on.files["a"] == off.files["a"]);
-    // It was indeed too little.
-    let e = play_with(&[("a.ku", &long), YES], &["a.ku"], &[F9], |d| { d.insert("L/ku-gen".into(), vec![]); });
-    e.shows("cannot start the next stage");
-}
-/// What ku said once is not used when a file has come that changes it.
-#[test]
-fn a_new_file_with_the_compiler_in_memory() {
-    let own = "use os\npub fn write(s: []u8) {\n    let f = os.stdout()\n    os.write(&f, \"own\\n\")\n}\n";
-    let e = play_all(&[("hello.ku", HELLO), ("part.ku", own), YES], &["hello.ku"], &[F9, F3, "part.ku\r", F10, DOWN, DOWN, DOWN, "\r", "con.ku\r", F3, "hello.ku\r", RUN]);
-    assert!(e.files.contains_key("con.ku"), "{}", e.last());
-    assert!(e.last().starts_with("own\n"), "{}", e.last());
-    // The settings of a project.
-    let mut project = PROJECT.to_vec();
-    project.push(YES);
-    let e = play_all(&project, &["ku.toml"], &[F9, "\x1b[B", "\x1b[C\x1b[C\x1b[C\x1b[C\x1b[C\x1b[C\x1b[C\x1b[C", "x", F9]);
-    assert!(e.files.contains_key("build/xprog"), "{}\n{}", e.file("ku.toml"), e.last());
-}
-/// A program that starts others needs the memory of the compiler.
-#[test]
-fn a_program_that_starts_another() {
-    let two = "use os\nfn main() -> u8 {\n    let Ok(id) = os.sys(32, 0, 0, 0) else { return 9 }\n    if id == 0 { return 0 }\n    os.sys(55, id, 0, 0)\n    return 4\n}\n";
-    play_all(&[("two.ku", two)], &["two.ku"], &[RUN, " "]).shows("two ended with 4");
-    let e = play_all(&[("two.ku", two)], &["two.ku"], &["\x1boc", RUN, " "]);
-    e.shows("two ended with 9");
-    let e = play_all(&[("two.ku", two), YES], &["two.ku"], &[RUN, " ", "\x1boc", RUN, " "]);
-    e.shows("two ended with 4");
-    play_all(&[("two.ku", two)], &["two.ku"], &["\x1boc", "\x1bo"]).shows("*Compiler in memory");
-    play_all(&[("two.ku", two)], &["two.ku"], &["\x1bo"]).shows(" Compiler in memory");
 }

@@ -59,7 +59,7 @@ A small position-independent module in assembly, 3.5KB.
 | What | Where |
 |---|---|
 | The modules `ku`, `tku` and `kur` (the same inside, only the names differ) | `/dd/CMDS` |
-| Everything made by `ku kit` but `wait` (the compiler cannot stay in memory here, and `tku` does not try), and the executable of `tku` | `/dd/lib/ku` |
+| Everything made by `ku kit`, and the executable of `tku` | `/dd/lib/ku` |
 
 - The stand turns a name that starts with `/usr/` into one with `/dd/`, for as long as the call takes. OS-9 takes `./` and `..` as they are.
 - A program you made yourself is run with `kur hello arguments`. One from GCC for FUZIX runs, too, if the calls below are enough for it.
