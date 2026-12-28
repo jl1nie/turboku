@@ -66,7 +66,7 @@ A small position-independent module in assembly, 3.5KB.
 
 ## 4. How the calls correspond
 
-The stand answers these 23 calls: all that the standard library uses, and `times` for the race.
+The stand answers these 23 calls: all that the standard library uses.
 
 | FUZIX | OS-9 | What to watch |
 |---|---|---|
@@ -88,7 +88,7 @@ The stand answers these 23 calls: all that the standard library uses, and `times
 | 32 `fork` | `F$Fork` | Section 5 |
 | 35 `signal` | `F$Icpt` | Section 5 |
 | 40 `pipe` | `I$Open "/pipe"`, `I$Dup` | One path is used under two numbers |
-| 42 `times` | `F$CpyMem`, `F$Time` | OS-9 does not count the time of each process, so all of the times are the clock's. Its ticks of 1/50 s are only in the system's memory; without `F$CpyMem` there are whole seconds |
+| 42 `times` | `F$CpyMem`, `F$Time` | OS-9 does not count the time of each process, so the clock's time is given as the program's, and 0 as the system's. Its ticks of 1/50 s are only in the system's memory; without `F$CpyMem` there are whole seconds |
 | 51 `mkdir` | `I$MakDir` | |
 | 55 `waitpid` | `F$Wait` | The exit value comes in B. When ended by a signal its number comes in the same place, so the two cannot be told apart |
 
@@ -190,3 +190,26 @@ More than half of the time of `ku -O0` goes into reading the card. When the mach
 | Numbers | `defs/os9.d` |
 
 The expected sizes for A and B come from disassembling a `ku-parse` made with the Rust version, not with `-O2` (35.5KB), and counting the instructions that use addresses.
+
+## 9. BASIC09 and ku
+
+`examples/reversi.ku` and `examples/reversi.b09` do the same search: the computer plays a whole game of reversi against itself, looking 2 moves ahead. Both make the same moves, look at 2,070 positions and end 48 to 16.
+
+| | Time | Against BASIC09 |
+|---|---|---|
+| BASIC09, also after `pack` | 54 s | 1 |
+| `ku` (`-O0`) | 2.3 s | 23 times as fast |
+| `ku -O2` | 1.8 s | 30 times as fast |
+
+Measured on 2026-12-28 in the model of the FPGA board, not on the board itself; a 6809 at 2 MHz takes longer for all three. BASIC09's clock has whole seconds. Its version has the turning of the stones inside the search, as a call costs much there; that of ku calls a function and checks its indexes.
+
+```
+OS9:chd /d1/examples
+OS9:ku -O2 reversi.ku
+OS9:kur reversi 2 60
+OS9:basic09 #24k
+B:load reversi.b09
+B:run reversi(2,60)
+```
+
+`kur reversi` without numbers is the game.

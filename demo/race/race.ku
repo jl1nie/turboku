@@ -11,7 +11,7 @@ struct Clock { mine: u32, system: u32, below: u32, below_system: u32, now: u32 }
 
 fn used() -> u32 {
     var c: Clock
-    os.sys(TIMES, (&c) as u16, 0, 0)
+    let _ = os.sys(TIMES, (&c) as u16, 0, 0)
     return c.below
 }
 // How long it takes, in ticks of 1/50 s; what it writes goes to `said`.

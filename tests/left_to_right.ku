@@ -226,7 +226,7 @@ fn main() -> u8 {
     print("\n")
     locals()
     print("\n")
-    failing()
+    let _ = failing()
     print("\n{x} {all()} {x}\n")
     return 0
 }

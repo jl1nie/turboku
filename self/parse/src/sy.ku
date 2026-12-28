@@ -37,7 +37,7 @@ pub const FUN: u8 = 19          // a: result, b: the first ARG or 0
 pub const ARG: u8 = 20          // a: its type, b: the next one or 0, n: READ or WRITE when lent
 pub const CLO: u8 = 21          // a function that is lent, with its outer variables; a: FUN
 pub const LIST: u8 = 22         // a: of what, n: how many at most
-pub const TYPES: u16 = 160
+pub const TYPES: u16 = 200           // less than NOWHERE; each has 5 bytes
 pub var kind: [TYPES]u8
 pub var ta: [TYPES]u8
 pub var tb: [TYPES]u8

@@ -9,7 +9,7 @@ pub fn save() -> Result<u16, Error> {
     let s = format(&b, "-O{menu.level}\nprimary {str.until(&build.primary, 0)}\narguments {str.until(&build.args, 0)}\n")
     let f = os.creat("tku.cfg")? "The options cannot be written"
     let r = os.write(&f, s)
-    os.close(f)
+    let _ = os.close(f)
     if let Ok(n) = r && n == s.len { return Ok(n) }
     return Err(Error("The disk is full"))
 }
@@ -18,7 +18,7 @@ pub fn load() {
     var b: [240]u8
     var n: u16 = 0
     if let Ok(k) = os.read(&f, &b) { n = k }
-    os.close(f)
+    let _ = os.close(f)
     var at: u16 = 0
     while at < n {
         var end = at

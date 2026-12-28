@@ -60,11 +60,14 @@ pub fn is_there(e: *fr.Node, flags: u8, l: &mut fr.List) -> *fr.Node {
     gone = none
     return fr.against(fr.EQ, fr.tag(x), u16(v.ty))
 }
-// Whether it is a Result<..., Error>.
-pub fn is_error(r: u8) -> bool {
+pub fn is_result(r: u8) -> bool {
     if sy.k(r) != sy.ENUM { return false }
     let s = sy.sym(r)
-    return s.what & sy.FILE == 0 && s.val == 2 && sy.res(sy.other(r)) == ops.prelude(token.ERROR).ty
+    return s.what & sy.FILE == 0 && s.val == 2
+}
+// Whether it is a Result<..., Error>.
+pub fn is_error(r: u8) -> bool {
+    return is_result(r) && sy.res(sy.other(r)) == ops.prelude(token.ERROR).ty
 }
 // The Error that `v`, which has no value, becomes.
 fn wrong(v: *fr.Node, option: bool, same: bool, with: Option<*fr.Node>) -> *fr.Node {

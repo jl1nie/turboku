@@ -533,6 +533,8 @@ fn main(args: []*u8) -> Result<u8, Error> {
 
 An `Error` that can hold a value of any type (as Rust's anyhow does) is not there, because it needs somewhere to put the value and a number for the type. If it is added later, the way `?` is written does not change.
 
+**A `Result` must not get lost.** An expression that stands as a statement and gives a `Result` is an error: `os.write(&f, s)` alone would hide that the disk is full. Look at it with `match`, `if let` or `?`, or write `let _ = os.write(&f, s)` to let it go. An `Option` may be left alone, since `None` need not be a failure.
+
 ## 24. Text with values in it
 
 ```

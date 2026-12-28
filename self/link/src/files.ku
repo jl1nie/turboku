@@ -73,7 +73,7 @@ pub fn flush() {
 pub fn remove(name: *u8, end: u8, more: u8) {
     let k = u16(set_path(name, end))
     path[k] = more
-    os.unlink(path[..k + u16(more != 0)])
+    let _ = os.unlink(path[..k + u16(more != 0)])
 }
 pub fn close(f: &mut File, name: *u8, end: u8) {
     f.file = None

@@ -32,6 +32,6 @@ pub fn finish() -> ! {
     args[2] = Some(out)
     args[3] = None
     say.restore()
-    os.execv(str.from(me), &args)
+    let _ = os.execv(str.from(me), &args)
     say.bad("cannot start the first stage")
 }

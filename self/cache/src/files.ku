@@ -103,4 +103,4 @@ pub fn finish(head: []u8) -> bool {
     out = None
     return !failed
 }
-pub fn remove(name: *u8) { os.unlink(str.from(name)) }
+pub fn remove(name: *u8) { let _ = os.unlink(str.from(name)) }

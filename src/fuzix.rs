@@ -605,6 +605,18 @@ impl World {
                     Ok(if n == 31 { was } else { 0 })
                 }
             }
+            // times, as if this were a 6809 at 2 MHz: what the program used in ticks of 1/50 s,
+            // three that are 0 here, and the clock, which has tenths of a second.
+            42 => {
+                let t = |cycles: u64| ((p.cpu.cycles / cycles) as u32).to_be_bytes();
+                let mut all = [0; 20];
+                all[..4].copy_from_slice(&t(40_000));
+                all[16..].copy_from_slice(&t(200_000));
+                m.span(a, 20).map(|r| {
+                    m.ram[r].copy_from_slice(&all);
+                    0
+                })
+            }
             _ => return Err(format!("call {n} of FUZIX is not imitated here; the program may still be right")),
         }))
     }

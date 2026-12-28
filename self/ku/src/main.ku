@@ -182,7 +182,7 @@ fn main(args: []*u8) -> u8 {
         project.open(file)
         inside = "src"
         let build = paths.join(file, "build")
-        if !only { os.mkdir(str.from(build), 0x1ff) }
+        if !only { let _ = os.mkdir(str.from(build), 0x1ff) }
         out = paths.two(paths.two(build, "/"), project.name)
     }
     if let Some(o) = to { out = o }

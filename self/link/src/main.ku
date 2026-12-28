@@ -188,7 +188,7 @@ fn main(args: []*u8) -> u8 {
     for j in full..here { files.put(0) }
     files.flush()
     files.close(&files.out, name, 0)
-    os.chmod(str.from(name), 0x1ed)
+    let _ = os.chmod(str.from(name), 0x1ed)
     files.close(&files.code, name, 't')
     files.close(&files.refs, name, 'r')
     if tidy { clean(name) }

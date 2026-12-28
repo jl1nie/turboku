@@ -11,8 +11,8 @@ fn say(what: []u8, r: Result<u16, u8>) {
 }
 fn put(name: []u8, s: []u8) {
     let Ok(f) = os.creat(name) else { return }
-    os.write(&f, s)
-    os.close(f)
+    let _ = os.write(&f, s)
+    let _ = os.close(f)
 }
 fn show(name: []u8) {
     var b: [40]u8
@@ -21,16 +21,16 @@ fn show(name: []u8) {
         return
     }
     if let Ok(n) = os.read(&f, &b) { print("{name}: {b[..n]}\n") }
-    os.close(f)
+    let _ = os.close(f)
 }
 fn files() {
     say("folder", os.mkdir("d", 0x1ff))
     put("d/one", "hello, world")
     match os.open("d/one", os.WRITE) {
         Ok(f) => {
-            os.lseek(&f, 7, os.SEEK_SET)
-            os.write(&f, "there")
-            os.close(f)
+            let _ = os.lseek(&f, 7, os.SEEK_SET)
+            let _ = os.write(&f, "there")
+            let _ = os.close(f)
         }
         Err(_) => print("?\n")
     }
@@ -53,7 +53,7 @@ fn files() {
         print("[{s}]")
     }
     print("\n")
-    os.close(d)
+    let _ = os.close(d)
     say("remove", os.unlink("d/two"))
     say("remove", os.unlink("d/two"))
 }
@@ -100,7 +100,7 @@ fn main(args: []*u8) -> u8 {
         list[2] = None
         say("exec", os.execv("nothing", &list))
         list[0] = Some(args[0])
-        os.execv(str.from(args[0]), &list)
+        let _ = os.execv(str.from(args[0]), &list)
         return 9
     }
     files()

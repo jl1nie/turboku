@@ -511,7 +511,7 @@ fn when_the_library_made_ahead_is_taken() {
     own.insert("a/os.ku".into(), os.clone().into());
     assert_eq!(make(&own, &[]).unwrap(), source);
     own.remove("a/os.ku");
-    own.insert("a/con.ku".into(), "use os\npub fn write(s: []u8) {\n    let f = os.stdout()\n    os.write(&f, \"own\")\n}\n".into());
+    own.insert("a/con.ku".into(), "use os\npub fn write(s: []u8) {\n    let f = os.stdout()\n    let _ = os.write(&f, \"own\")\n}\n".into());
     assert_eq!(says(make(&own, &[]).unwrap()), "own");
     // More names than are read at once, before it and behind it; one that only begins like it.
     let mut far = d.clone();
@@ -600,12 +600,12 @@ fn main(args: []*u8) -> u8 {
     mem.move(&b, 1, 0, 5)
     con.write(b[..6])
     con.write(os.strerror(2))
-    if let Ok(f) = os.creat("zz") { os.write(&f, "hello") }
+    if let Ok(f) = os.creat("zz") { let _ = os.write(&f, "hello") }
     if let Ok(f) = os.open("zz", os.READ) {
         var r: [9]u8
         if let Ok(n) = os.read(&f, &r) { con.write(r[..n]) }
     }
-    os.unlink("zz")
+    let _ = os.unlink("zz")
     if !os.is_there("zz") { con.write(" gone") }
     if !os.is_folder("kit") { con.write(" no folder") }
     con.putc('\n')

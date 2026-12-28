@@ -69,6 +69,7 @@ On 2026-12-26 these were decided as recommended, except that number 7 was moved 
 | 6. Range checks | **Always**. Checks on indexes that cannot fail are removed, and files with `unsafe` and an option go without (chapter 27). At first it was "normally none" | Checks remain only on indexes that might fail. Loops with `for` or `while i < s.len` do not become slower |
 | 7. 32-bit integers | Before self-hosting. **Done** (chapter 15) | The wish to use them early |
 | 8. Automatic cleaning up (drop) | **Yes**. A value still held is cleaned up when its variable goes out of scope. At first forgetting to close was an error; changed on 2026-12-27 | It is too much to ask people to write even the path that leaves halfway at a `?`. The speed is the same (chapter 13) |
+| 9. A `Result` that nobody looks at | **An error** (chapter 23, 2026-12-28); `let _ =` lets it go | A forgotten `os.write` hides a full disk. About 40 places in the compiler, tku and the library dropped one, nearly all on purpose, and now say so. There are no warnings in ku, and the sooner it comes, the fewer programs it breaks |
 
 ## 13. Owned types (decided)
 
@@ -207,6 +208,12 @@ A heap does not help either.
 | Counted references | A block has about 11 bytes on average. With 4 more each, the largest function would need about 22,500 bytes (calculated) |
 
 What makes it hard is the same each time: nodes are shared, many are thrown away at once, and there is no memory to spare. It is worth thinking about again when one of these three no longer holds.
+
+### A type for no value, `()` (candidate)
+
+A function that returns nothing has no type to write, so one that can only fail or not has to say `Result<u16, u8>` and give a number that means nothing. In the library these are `tty.start` and, in `os`, `close`, `unlink`, `rename`, `chmod`, `stat`, `mkdir`, `dup2` and `execv`. `Option<u8>` with the error in `Some` is no way out: `?` leaves at `None`, so it would leave when all went well and go on after a failure.
+
+If it is added, then as a type like the others and not only inside `Result`: an exception would be one more rule. What it means for `Ok(())`, for patterns and for the layout is open, and so is what it costs: most of these functions hand on what `os.sys` gives as it is.
 
 ## 20. Calls on OS-9
 

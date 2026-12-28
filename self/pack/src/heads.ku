@@ -187,7 +187,7 @@ fn one(from: []u8, to: []u8, i: u8) {
 }
 pub fn make(all: []u8, from: []u8, to: []u8) {
     list(from)
-    os.mkdir(to, 0x1ff)
+    let _ = os.mkdir(to, 0x1ff)
     for i in 0..count { one(from, to, i) }
     // The prelude is there without being asked for.
     room.start(1000)

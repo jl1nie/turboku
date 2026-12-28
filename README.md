@@ -88,7 +88,7 @@ cargo run --release --bin dis FILE        # disassemble an executable for FUZIX
   - [DESIGN.md](DESIGN.md): why things were decided, candidates, open questions
   - [CONFORMANCE.md](CONFORMANCE.md): the specification both compilers keep, and its tests
 - [RESULTS.md](RESULTS.md): comparison with C compilers
-- [examples/](examples): examples. `notes` is a project with a dependency (`ring`), `words` has tokens and a name table, `copy.ku` copies a file on FUZIX
+- [examples/](examples): examples. `notes` is a project with a dependency (`ring`), `words` has tokens and a name table, `copy.ku` copies a file on FUZIX. For the screen of FUZIX and NitrOS-9: `reversi.ku` plays against you (`reversi.b09` is its search in BASIC09, compared in [OS9.md](OS9.md)), and `chip8.ku` runs CHIP-8 programs, with a small game in it
 - [self/](self): the compiler written in ku (chapter 22 of [IMPLEMENTATION.md](IMPLEMENTATION.md)). It runs on FUZIX and can compile itself. `ku kit FOLDER` puts everything it needs in one folder
 - [FUZIX.md](FUZIX.md): steps for trying `ku` and `tku` on FUZIX on the board
 - [DEMO.md](DEMO.md): a demo in which the compiler compiles itself on FUZIX, and how long it takes

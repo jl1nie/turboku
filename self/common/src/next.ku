@@ -62,7 +62,7 @@ pub fn go(args: []mut *u8, k: u16) -> ! {
         c = '.'
     }
     // Behind the last one there is a 0.
-    os.execv(str.from(args[k + 1]), ((&args[k + 1]) as *Option<*u8>)[0..args.len - k])
+    let _ = os.execv(str.from(args[k + 1]), ((&args[k + 1]) as *Option<*u8>)[0..args.len - k])
     say.where = ""
     say.bad("cannot start the next stage")
 }
