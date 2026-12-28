@@ -20,22 +20,29 @@ pub struct File { name: u16, start: u32, uses: u32 }
 pub var files = say.NOWHERE as *File
 pub var file: u8                // the one being read
 
-var buf: [128]u8
-var at: u16                     // in buf
-var end: u16
+var buf: [256]u8
+var at: *u8 = say.NOWHERE as *u8 // in buf
+var end: *u8 = say.NOWHERE as *u8
 var held: u8                    // buf is of this file, which may be another than `file`
-var base: u16                   // and there it begins in it
-fn take() -> u8 {
-    if at == end {
-        base += end
-        at = 0
-        end = disk.read(&tokens, &buf)
-        if end == 0 { bad(why.THE_FILE_OF) }
-    }
-    at += 1
-    return buf[at - 1]
+var base: u16                   // where it begins in it, less the address of buf
+pub fn take() -> u8 {
+    if at == end { more() }
+    let p = at
+    at = p + 1
+    return p.*
 }
-fn word() -> u16 {
+fn more() {
+    base += end as u16
+    empty()
+    base -= at as u16
+    end = at + disk.read(&tokens, &buf)
+    if end == at { bad(why.THE_FILE_OF) }
+}
+fn empty() {
+    at = &buf[0]
+    end = at
+}
+pub fn word() -> u16 {
     let h = take()
     return u16(h) << 8 | u16(take())
 }
@@ -48,38 +55,47 @@ fn long_() -> u32 {
     let h = word()
     return u32(h) << 16 | u32(word())
 }
-fn seek(f: u8, pos: u16) {
+pub fn seek(f: u8, pos: u16) {
     file = f
-    if f != held || pos - base >= end {
+    let start = &buf[0]
+    if f != held || pos - base - start as u16 >= end as u16 - start as u16 {
         held = f
-        base = pos
-        end = 0
+        empty()
+        base = pos - start as u16
         disk.go(&tokens, files[f].start, pos)
     }
-    at = pos - base
+    at = start + (pos - base - start as u16)
 }
-// Returns how many files there are.
-pub fn start(path: *u8) -> u8 {
+// Where declarations are said to be: the file, and where in it.
+pub struct Table { file: u8, at: u16 }
+pub var tables = say.NOWHERE as *Table // until the memory for functions is used
+pub var parts: u8
+pub var many: u8               // files
+pub fn start(path: *u8) {
     let Ok(f) = os.open(str.from(path), os.READ) else { say.bad("cannot open the tokens") }
     tokens = Some(f)
     word()
     text_at = long_()
     disk.go(&tokens, text_at, 0)
-    at = 0
-    end = 0
+    empty()
     let n = take()
-    // The names are not known before the files.
+    many = n
     files = mem.keep(u16(n) * sizeof(File)) as *File
     for f in &files[..n] {
         f.name = word()
         f.start = long_()
         f.uses = long_()
     }
+    parts = take()
+    tables = mem.take(u16(parts) * sizeof(Table)) as *Table
+    for t in &tables[..parts] {
+        t.file = take()
+        t.at = word()
+    }
     count = word()
     // From here on: where the numbers for the texts are.
-    text_at += u32(u16(n) * 10 + 3)
-    end = 0
-    return n
+    text_at += u32(u16(n) * 10 + u16(parts) * 3 + 4)
+    empty()
 }
 // The text of a name, until the next is asked for or the next token comes.
 pub fn spell(n: u16) -> []u8 {
@@ -92,7 +108,7 @@ pub fn spell(n: u16) -> []u8 {
     disk.go(&tokens, text_at, count * 2 + 2 + at[0])
     let p = mem.spare(size)
     disk.read(&tokens, p[0..size])
-    disk.go(&tokens, files[held].start, base + end)
+    disk.go(&tokens, files[held].start, base + end as u16)
     return p[0..size]
 }
 
@@ -135,6 +151,13 @@ pub var size: u8                // of a text, which is in mem.spare
 pub var begin: u16              // where tok starts, behind the start of the file
 pub var line: u16
 var after: u16                  // the line behind a new line
+pub var last: bool              // a statement begins here that is the last of its block
+// What the function or variable is called in the program whose tokens are read. With `keep`
+// it stays when others are looked at.
+var title: [124]u8
+var titled: u8
+pub var keep: bool
+pub fn called() -> []u8 { return title[..u16(titled)] }
 
 // Go on reading there.
 pub fn go(f: u8, pos: u16) {
@@ -144,13 +167,26 @@ pub fn go(f: u8, pos: u16) {
 }
 pub fn next() {
     if after != 0 { line = after }
-    begin = base + at
-    tok = take()
-    if tok == token.LINE {
-        line = word()
-        after = 0
+    begin = base + at as u16
+    last = false
+    loop {
         tok = take()
+        if tok == token.LINE {
+            line = word()
+            after = 0
+        } else if tok == token.LAST { last = true } else if tok == token.TITLE {
+            let n = take()
+            for i in 0..n {
+                let c = take()
+                if !keep { title[i] = c }
+            }
+            if !keep { titled = n }
+        } else if tok == token.WRONG {
+            let what = take()
+            expected(what, take())
+        } else { break }
     }
+    if tok > token.WRONG { return }          // that is all of it
     match tok {
         token.NL => after = word()
         token.NAME => name = num_()
@@ -173,7 +209,7 @@ pub fn next() {
 }
 // To look at something else for a while, behind a name.
 pub struct Place { file: u8, tok: u8, pos: u16, begin: u16, line: u16, after: u16 }
-pub fn here() -> Place { return Place(file, tok, base + at, begin, line, after) }
+pub fn here() -> Place { return Place(file, tok, base + at as u16, begin, line, after) }
 pub fn return_to(p: &Place) {
     tok = p.tok
     if tok == token.STR {
@@ -185,8 +221,6 @@ pub fn return_to(p: &Place) {
     line = p.line
     after = p.after
 }
-// Back to a new line that was passed.
-pub fn again(pos: u16) { go(file, pos) }
 
 // Whether this file begins with `unsafe`.
 pub fn trusted() -> bool { return files[file].uses & 1 != 0 }
@@ -202,8 +236,12 @@ pub fn want(t: u8) {
         next()
         return
     }
+    expected(why.EXPECTED, t)
+}
+fn expected(what: u8, t: u8) -> ! {
     where()
-    tell(why.EXPECTED)
+    tell(what)
+    if what != why.EXPECTED { oops.end() }
     con.putc(2)
     if t < 32 { con.putc(127) } else { con.putc(t) }
     oops.end()
@@ -228,3 +266,8 @@ pub fn close() {
 pub fn left() { want('(') }
 pub fn right() { want(')') }
 pub fn comma() { want(',') }
+// Behind values in brackets: the last may have a comma, too.
+pub fn closes() {
+    eat(',')
+    right()
+}

@@ -13,6 +13,18 @@ pub fn byte(x: u8) {
     k += 1
     if k == 0 { send(256) }
 }
+pub fn bytes(s: []u8) {
+    var rest = s
+    while rest.len != 0 {
+        var n = 256 - u16(k)
+        if n > rest.len { n = rest.len }
+        let to = &buf[k]
+        for i in 0..n { to[i] = rest[i] }
+        k += u8(n)
+        if k == 0 { send(256) }
+        rest = rest[n..]
+    }
+}
 fn send(n: u16) {
     if say.back != None { return }            // mistakes go there now
     disk.send(&file, buf[..n])

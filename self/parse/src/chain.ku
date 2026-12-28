@@ -371,31 +371,6 @@ pub fn pattern(c: *Chain, e: *fr.Node) {
     known_as += 1
 }
 // What a closure or a function gives for `e`, with `acc` in front of it for a fold.
-// Whether the statement that begins here is the last of its block.
-pub fn is_last() -> bool {
-    let here = lex.here()
-    var deep: u8 = 0
-    var last = false
-    loop {
-        let t = lex.tok
-        if t == token.EOF { break }
-        if t == '{' || t == '(' || t == '[' { deep += 1 }
-        if t == '}' || t == ')' || t == ']' {
-            if deep == 0 {
-                last = true
-                break
-            }
-            deep -= 1
-        }
-        if deep == 0 && (t == token.NL || t == ';') {
-            lex.lines()
-            last = lex.tok == '}'
-            if lex.tok != token.ELSE { break }
-        } else { lex.next() }
-    }
-    lex.return_to(&here)
-    return last
-}
 fn apply(c: *Chain, acc: Option<*fr.Node>, e: *fr.Node) -> *fr.Node {
     if !ops.is_closure() {
         // A function.
@@ -431,7 +406,7 @@ fn apply(c: *Chain, acc: Option<*fr.Node>, e: *fr.Node) -> *fr.Node {
     loop {
         lex.lines()
         if lex.tok == '}' || lex.tok == token.EOF { lex.bad(why.IN_A_CHAIN) }
-        if lex.eat(token.RETURN) || is_last() { break }
+        if lex.eat(token.RETURN) || lex.last { break }
         fr.stmt(&c.cur)
     }
     fr.chained = was
@@ -558,12 +533,12 @@ pub fn chain_step(e: *fr.Node, k: u16) -> *fr.Node {
         }
         _ => {
             let v = ended(c, k)
-            lex.right()
+            lex.closes()
             finish(c, None)
             return fr.behind(c.before.head, v)
         }
     }
-    lex.right()
+    lex.closes()
     return fr.one(fr.CHAIN, sy.VOID, c as *fr.Node)
 }
 // In the middle of a turn: one more of it, or the loop ends.

@@ -13,7 +13,7 @@ let more: *u8 = "drop unsafe static "
 let words: *u8 = "fn let var const struct if else while loop for in break continue return match true false null as sizeof enum own use pub mut extern print format "
 
 // The text follows the struct.
-pub struct Name { next: Option<*Name>, consts: Option<*Const>, n: u16, tok: u8, len: u8, used: u8 }
+pub struct Name { next: Option<*Name>, consts: Option<*Const>, n: u16, tok: u8, len: u8, used: u8, file: u8 }
 // A constant whose value is a number, in the file `file`.
 pub struct Const { next: Option<*Const>, file: u8, public: bool, ty: u8, val: u16 }
 var heads: [64]Option<*Name>
@@ -21,31 +21,41 @@ pub var first = say.NOWHERE as *Name //  they are one behind the other
 pub var count: u16
 
 // ---- names ----
-fn same(a: *u8, b: *u8, n: u8) -> bool {
-    var p = a
-    var q = b
-    var k = n
-    while k != 0 {
-        if p.* != q.* { return false }
-        p += 1
-        q += 1
-        k -= 1
-    }
-    return true
-}
 pub fn text_of(n: *Name) -> *u8 { return (n + 1) as *u8 }
 pub fn intern(s: *u8, n: u8) -> *Name {
-    var h = n
+    var h: u8 = 0
     for i in 0..n { h = h + h + s[i] }
+    return known(s, n, h)
+}
+// With h from all of its characters.
+fn known(s: *u8, n: u8, h: u8) -> *Name {
     let at = &heads[h & 63]
-    var rest = at.*
-    while let Some(p) = rest {
-        if p.len == n && same(text_of(p), s, n) { return p }
-        rest = p.next
+    var from = at               // what leads to p
+    while let Some(p) = from.* {
+        if p.len == n {
+            var a = text_of(p)
+            var b = s
+            var k = n
+            while k != 0 && a.* == b.* {
+                a += 1
+                b += 1
+                k -= 1
+            }
+            if k == 0 {
+                if from != at {
+                    // It goes in front: who was here comes again.
+                    from.* = p.next
+                    p.next = at.*
+                    at.* = Some(p)
+                }
+                return p
+            }
+        }
+        from = &p.next
     }
     let p = mem.keep(sizeof(Name) + u16(n)) as *Name
     if count == 0 { first = p }
-    p.* = Name(at.*, None, count, token.NAME, n, 0)
+    p.* = Name(at.*, None, count, token.NAME, n, 0, 0)
     count += 1
     let t = text_of(p)
     for i in 0..n { t[i] = s[i] }
@@ -92,8 +102,9 @@ fn put(s: *u8, n: u8) {
 pub fn open(f: u8) {
     file = f
     line = 1
-    at = 0
-    end = 0
+    at = &buf[FRONT]
+    end = at
+    end.* = 0
     ends = false
     nest = 0
     deep = 0
@@ -131,24 +142,36 @@ pub fn alone(f: u8) {
     for d in dirs[..dirs.len - 1] { if let Ok(_) = in_(d, f) { n += 1 } }
     if n > 1 { none(f, "' is in more than one of the folders\n") }
 }
-var buf: [256]u8
-var at: u16                     // in buf
-var end: u16
+// Behind what was read is a 0, so only that needs a look at where the end is. In front is
+// room for a name that began in what was read before.
+const FRONT: u16 = 64
+var buf: [321]u8
+var at = say.NOWHERE as *u8     // in buf
+var end = say.NOWHERE as *u8
+// At a 0: whether there is more now.
+fn more_() -> bool {
+    if at != end { return false }
+    let n = disk.read(&source, buf[FRONT..320])
+    if n == 0 { return false }
+    at = &buf[FRONT]
+    end = at + n
+    end.* = 0
+    return true
+}
 pub fn peek() -> u8 {
-    if at == end {
-        at = 0
-        end = disk.read(&source, &buf)
-        if end == 0 { buf[0] = 0 }
-    }
-    return buf[at]
+    if at.* == 0 { more_() }
+    return at.*
 }
 fn step() { if at != end { at += 1 } }
 
-pub fn bad(t: []u8) -> ! {
+pub fn place() {
     con.write(text_of(files[file])[0..u16(files[file].len)])
     con.write(".ku:")
     con.putn(line)
     con.write(": ")
+}
+pub fn bad(t: []u8) -> ! {
+    place()
     con.write(t)
     con.putc('\n')
     os.exit(1)
@@ -168,8 +191,58 @@ var around: u8                  // how deep in their brackets it stands, 0 witho
 pub var inside: bool            // in a value
 var part: u8                    // what comes next: 1 the { of a value, 2 more of the text
 
-fn letter(c: u8) -> bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c == '_' }
-fn digit(c: u8) -> bool { return c >= '0' && c <= '9' }
+// 1 for letters, 2 for digits.
+let kinds: [256]u8 = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0,
+    0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1,
+    0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+]
+fn letter(c: u8) -> bool { return kinds[c] == 1 }
+fn digit(c: u8) -> bool { return kinds[c] == 2 }
+fn word() {
+    var from = at
+    var p = from
+    var h: u8 = 0
+    loop {
+        let d = p.*
+        if kinds[d] == 0 {
+            if p != end { break }
+            let n = p as u16 - from as u16
+            if n >= 60 { break }
+            // What there is of it goes in front of what comes.
+            let to = &buf[FRONT - n]
+            for i in 0..n { to[i] = from[i] }
+            at = p
+            if !more_() { break }
+            p = at
+            from = to
+            continue
+        }
+        h = h + h + d
+        p += 1
+    }
+    at = p
+    let n = p as u16 - from as u16
+    if n >= 60 { bad("this name is too long") }
+    name = known(from, u8(n), h)
+}
+fn comment() {
+    var p = at
+    loop {
+        while p.* != '\n' && p.* != 0 { p += 1 }
+        at = p
+        if p.* != 0 { return }
+        if p == end {
+            if !more_() { return }
+            p = at
+        } else { p += 1 }
+    }
+}
 // A hexadecimal digit behind this place.
 fn nibble() -> u8 {
     step()
@@ -286,8 +359,9 @@ pub fn next() {
         return
     }
     loop {
-        let c = peek()
-        if c == ' ' || c == '\t' || c == '\r' { step() } else if c == '\n' {
+        var c = at.*
+        if c == 0 { c = peek() }
+        if c == ' ' || c == '\t' || c == '\r' { at += 1 } else if c == '\n' {
             if inside { bad("a value in a text ends with a }") }
             step()
             line += 1
@@ -303,10 +377,10 @@ pub fn next() {
                 equals()
                 return
             }
-            while peek() != '\n' && at != end { step() }
+            comment()
         } else { break }
     }
-    let c = peek()
+    let c = at.*
     ends = true
     if inside {
         if c == '\\' || c == '"' { bad("a value in a text ends with a }") }
@@ -324,16 +398,7 @@ pub fn next() {
         }
     }
     if letter(c) {
-        size = 0
-        loop {
-            let d = peek()
-            if !letter(d) && !digit(d) { break }
-            text[size] = d
-            size += 1
-            if size == 60 { bad("this name is too long") }
-            step()
-        }
-        name = intern(&text, size)
+        word()
         tok = name.tok
         if tok >= token.PRINT {
             if peek() != '(' || around != 0 || before == '.' || before == token.FN { tok = token.NAME } else { around = deep + 1 }

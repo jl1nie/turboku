@@ -32,7 +32,7 @@ fn main(args: []mut *u8) -> u8 {
     }
     mem.start(1376)
     oops.me = args[0]
-    let files = lex.start(args[1])
+    lex.start(args[1])
     oops.out = args[2]
     sy.start()
     fr.expr = expr.expr
@@ -41,10 +41,16 @@ fn main(args: []mut *u8) -> u8 {
     fr.value = stmt.value
     file.start(args[2])
     put.spell(lex.files[1].name)
-    for f in 0..files {
-        lex.go(f, 0)
-        decl.names()
+    let top = mem.high
+    for f in 0..lex.many {
+        for t in &lex.tables[..lex.parts] {
+            if t.file == f {
+                lex.seek(f, t.at)
+                decl.names()
+            }
+        }
     }
+    mem.high = top + u16(lex.parts) * sizeof(lex.Table)
     // What is in the structs and enums. The rest is looked at when it is used.
     let last = mem.at(mem.low) as *sy.Sym
     at = sy.first
@@ -85,6 +91,10 @@ fn main(args: []mut *u8) -> u8 {
         decl.todo -= 1
         mem.high = all
         sy.temps = u8(sy.TYPES)
+        decl.now(s)
+        lex.keep = false
+        fr.open(s)
+        lex.keep = true
         if s.what & sy.KIND == sy.FN {
             if s.flags & sy.EXT != 0 { put.outside(s) } else { put.function(s, stmt.body(s)) }
         } else if s.flags & sy.INIT != 0 { put.variable(s) } else { put.empty(s) }

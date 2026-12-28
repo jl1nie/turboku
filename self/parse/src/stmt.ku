@@ -77,7 +77,10 @@ fn binding(l: &mut fr.List) {
     let short = lex.tok == token.VAR
     lex.next()
     if short || lex.eat(token.MUT) { flags = fr.VMUT }
-    let at = lex.begin
+    if lex.eat(token.ELSE) {
+        or_else(&l, flags)
+        return
+    }
     var named: u16 = 0
     var f = lex.file
     if lex.tok != '(' {
@@ -90,11 +93,13 @@ fn binding(l: &mut fr.List) {
     if lex.eat('(') {
         if named != 0 && (f == sy.NOWHERE || !take.is_struct(sy.find(f, named))) {
             // A variant.
-            take.to_value()
-            or_else(&l, at, flags, expr.expr())
+            while !lex.eat('=') { lex.next() }
+            take.with_variants(expr.expr())
+            lex.want(token.ELSE)
         } else { taken_apart(&l, named, f, flags) }
         return
     }
+    if f != lex.file { lex.left() }
     var t = sy.VOID
     if lex.eat(':') { t = decl.ty() }
     var value: Option<*fr.Node> = None
@@ -102,10 +107,6 @@ fn binding(l: &mut fr.List) {
         if t != sy.VOID { value = Some(expr.given(t)) } else {
             if ops.is_closure() { lex.bad(why.A_CLOSURE_NEEDS) }
             let e = expr.expr()
-            if lex.tok == token.ELSE {
-                or_else(&l, at, flags, e)
-                return
-            }
             fr.firm(e)
             value = Some(fr.leads_to(e))
             t = e.ty
@@ -188,16 +189,7 @@ fn if_() -> *fr.St {
     fr.join(&then, block())
     fr.stay(&then, seen)
     r.then = then.head
-    // 'else' may be on the next line.
-    let f = lex.begin
-    let nl = lex.tok == token.NL
-    while lex.tok == token.NL { lex.next() }
-    if lex.eat(token.ELSE) {
-        if lex.tok == token.IF { fr.add(&other, if_()) } else { fr.join(&other, block()) }
-    } else if nl {
-        // The end of the statement is needed once more.
-        lex.again(f)
-    }
+    if lex.eat(token.ELSE) { if lex.tok == token.IF { fr.add(&other, if_()) } else { fr.join(&other, block()) } }
     r.other = other.head
     return r as *fr.St
 }
@@ -230,13 +222,12 @@ fn while_(l: &mut fr.List) {
     r.body = body.head
     fr.add(&l, r as *fr.St)
 }
-// let P = e else { ... }
-fn or_else(l: &mut fr.List, at: u16, flags: u8, x: *fr.Node) {
-    let e = take.with_variants(x)
-    lex.want(token.ELSE)
+// let P = e else { ... }: the pattern is last.
+fn or_else(l: &mut fr.List, flags: u8) {
+    let e = take.with_variants(expr.expr())
     let b = block()
     if !leaves(b, true) { lex.bad(why.THE_BLOCK_MUST) }
-    let c = take.is_there(at, e, flags, &l)
+    let c = take.is_there(e, flags, &l)
     let r = fr.if_of(c)
     if sy.niche(e.ty) != 0 {
         fr.join(&l, take.there.head)
@@ -280,17 +271,14 @@ fn leaves(l: Option<*fr.St>, turns: bool) -> bool {
 }
 fn for_(l: &mut fr.List) {
     lex.next()
-    let at = lex.begin
-    var n: u16 = 0
-    if lex.tok == '(' { while lex.tok != token.IN { lex.next() } } else { n = lex.id() }
-    lex.want(token.IN)
     let seen = fr.fun.vars
     let r = fr.looping(None)
     if lex.eat('&') {
         // The elements themselves.
         let a = expr.unary()
         if fr.kind(a) == sy.STRUCT { lex.bad(why.THIS_GIVES_ITS) }
-        chain.walk(n, chain.slice_of(a, &l), r, &l)
+        lex.want(token.IN)
+        chain.walk(lex.id(), chain.slice_of(a, &l), r, &l)
         r.ty = fr.NEW
         r.body = turn()
     } else {
@@ -298,16 +286,15 @@ fn for_(l: &mut fr.List) {
         if lex.eat(token.DOTS) {
             let b = expr.expr()
             chain.ends(a, b)
-            chain.count_up(n, a, b, r, &l)
+            lex.want(token.IN)
+            chain.count_up(lex.id(), a, b, r, &l)
             r.body = turn()
         } else {
             let c = chain.chain_of(a)
             chain.flush(c)
-            let here = lex.here()
             let mark = chain.known_as
-            lex.go(lex.file, at)
+            lex.want(token.IN)
             chain.pattern(c, c.item)
-            lex.return_to(&here)
             let b = turn()
             chain.forget(mark)
             chain.finish(c, b)
@@ -446,7 +433,7 @@ fn a_value(l: &mut fr.List, want: u8, alone: bool) {
             fr.sets(&l, e, expr.given(e.ty))
         } else {
             var i: u8 = 8
-            while i < 18 && expr.signs[i] | 128 != op { i += 1 }
+            while i < 18 && token.signs[i] | 128 != op { i += 1 }
             if i == 18 { lex.bad(why.EXPECTED_END_OF) }
             // The value first, then the place and what it holds.
             let before = fr.acts
@@ -480,7 +467,7 @@ fn a_value(l: &mut fr.List, want: u8, alone: bool) {
 fn a_stmt(l: &mut fr.List, want: u8) {
     let alone = single
     single = false
-    if want != sy.VOID && expr.is_value(lex.tok) && (alone || chain.is_last()) { fr.fun.sink = want }
+    if want != sy.VOID && expr.is_value(lex.tok) && (alone || lex.last) { fr.fun.sink = want }
     match lex.tok {
         token.VAR | token.LET => binding(&l)
         token.IF => {

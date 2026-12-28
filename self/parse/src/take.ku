@@ -19,13 +19,6 @@ pub fn is_struct(of: Option<*sy.Sym>) -> bool {
     let Some(s) = of else { return false }
     return s.what & sy.KIND == sy.TYPE && sy.k(s.ty) == sy.STRUCT
 }
-// From a pattern to behind its '='.
-pub fn to_value() {
-    while !lex.eat('=') {
-        if lex.tok == token.NL || lex.tok == token.EOF { lex.want('=') }
-        lex.next()
-    }
-}
 // Something with variants, itself for its address.
 pub fn led(x: *fr.Node) -> *fr.Node {
     var e = x
@@ -38,19 +31,16 @@ pub fn with_variants(x: *fr.Node) -> *fr.Node {
     if fr.kind(e) != sy.ENUM { lex.bad(why.ONLY_AN_ENUM) }
     return e
 }
-// Whether the variant at `at` is there; its names are variables in `there` then.
+// Whether the variant is there whose pattern comes; its names are variables in `there` then.
 pub var there: fr.List
 pub var gone: fr.List                  // what is to do when it is not
-pub fn is_there(at: u16, e: *fr.Node, flags: u8, l: &mut fr.List) -> *fr.Node {
+pub fn is_there(e: *fr.Node, flags: u8, l: &mut fr.List) -> *fr.Node {
     let s = sy.sym(fr.typed(e))
     let some = sy.niche(e.ty)
     var x = e
     if some == 0 { x = fr.place_once(e, &l) }
     var binds = fr.List(None, None)
-    let here = lex.here()
-    lex.go(lex.file, at)
     let v = found(s, x, e, flags, &binds)
-    lex.return_to(&here)
     there = binds
     gone = fr.List(None, None)
     if some != 0 {
@@ -207,7 +197,7 @@ pub fn found(s: *sy.Sym, e: *fr.Node, from: *fr.Node, flags: u8, binds: &mut fr.
                 lex.comma()
             }
         }
-        lex.right()
+        lex.closes()
         if lends && named { lex.bad(why.IT_WOULD_BE) }
     } else if sy.values(v) != None { lex.wrong(why.CARRIES_VALUES_NAME, n) }
     return v

@@ -715,6 +715,41 @@ fn all_mistakes() {
     assert_eq!(with(&compiler().0, &[("main", &src)], 0).err().unwrap().lines().count(), 10);
     assert_eq!(ku::front(&src).err().unwrap().to_string().lines().count(), 10);
 }
+/// The grammar is that of the Rust version, also where nobody calls: both refuse the same lines.
+#[test]
+fn the_grammar_is_the_same() {
+    let given = "struct S { a: u8, b: u8 }\nenum E { A(u8), B }\nfn g(a: u8) -> u8 { return a }\n";
+    let cases = [
+        // The last value in brackets may have a comma.
+        "fn main() { let s = S(1, 2,)\nlet S(a, b,) = s\nprint(\"{a}{b}\") }",
+        "fn main() { let e = E.A(1,)\nif let A(n,) = e { print(\"{n}\") } }",
+        "fn main() { let o: Option<u8> = Some(1,)\nassert(true,)\nprint(\"{max(g(1,), u8(2,),)}\") }",
+        "fn main() { g(,) }",
+        "fn main() { let s = S(1,) }",
+        // The heading and the body of a function that is not used.
+        "fn f(a: u8 { }\nfn main() { }",
+        "fn f(a u8) { }\nfn main() { }",
+        "fn f() u8 { }\nfn main() { }",
+        "fn f()\nfn main() { }",
+        "fn f() -> u8\n{ return 1 }\nfn main() { }",
+        "fn f() { let x = 1 +\n}\nfn main() { }",
+        "fn f() { let con.b = 5 }\nfn main() { }",
+        "fn f() { if let Some(1) = g(1) { } }\nfn main() { }",
+        // No end: what was found before is said, too.
+        "fn main() { let x = 1\nfn",
+        "fn f() { x = }\nfn h() { y( }\nfn main() { }",
+    ];
+    let lines = |e: &str| -> Vec<u32> { e.lines().map(|l| l.strip_prefix("main.ku:").or(l.strip_prefix("line ")).and_then(|l| l.split(':').next()).and_then(|n| n.parse().ok()).unwrap_or_else(|| panic!("{l}"))).collect() };
+    for c in cases {
+        let src = format!("{given}{c}\n");
+        let mine = ku::compile_for(&src, &small(), project::target("fuzix").unwrap());
+        match (with(&compiler().0, &[("main", &src)], 0), mine) {
+            (Ok(i), Ok(r)) => assert_eq!(run(&i, &["x"]), run(&r, &["x"]), "{c}"),
+            (Err(e), Err(r)) => assert_eq!(lines(&e), lines(&r.in_file("main.ku").to_string()), "{c}: {e}"),
+            (a, b) => panic!("{c}: ku {:?}, rust {:?}", a.err(), b.err().map(|e| e.to_string())),
+        }
+    }
+}
 /// What may be missing or fail, and texts with values in them.
 #[test]
 fn options_work() {
