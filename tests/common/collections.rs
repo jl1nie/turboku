@@ -59,7 +59,7 @@ pub const LISTS: (&str, &[(&str, u16)]) = ("", &[
     ("var n: u16 = 0\n each(&g, |x| { if x & 1 == 1 { l.push(x) } })\n loop { match l.pop() { Some(x) => n = n * 10 + u16(x), None => break } }\n return n", 531),
 ]);
 /// Behind PRE, then the bodies.
-pub const ITERATORS: (&str, &[(&str, u16)]) = ("struct Count { at: u16, end: u16 }\nfn next(c: &mut Count) -> Option<u16> { if c.at == c.end { return None }\n c.at += 1\n return Some(c.at) }\nfn upto(n: u16) -> Count { return Count(0, n) }\n", &[
+pub const ITERATORS: (&str, &[(&str, u16)]) = ("struct Count { at: u16, end: u16 } next next\nfn next(c: &mut Count) -> Option<u16> { if c.at == c.end { return None }\n c.at += 1\n return Some(c.at) }\nfn upto(n: u16) -> Count { return Count(0, n) }\n", &[
     ("var n: u16 = 0\n for i in upto(4) { n = n * 10 + i }\n return n", 1234),
     ("var c = Count(2, 9)\n for i in c { if i == 5 { break } }\n var n: u16 = 0\n for i in c { if i == 7 { continue }\n n = n * 10 + i }\n return n", 689),
     ("var n: u16 = 0\n for i in upto(3) { for j in upto(i) { n += j } }\n return n", 10),
@@ -218,7 +218,7 @@ pub fn program(seed: u64) -> (String, u16) {
     let mut m = M { r, g: [1, 2, 3, 4, 5, 6], l: vec![], k: vec![], s: (0, 0, 6), in_l: false, x: 7, y: 1, room: [0; 5] };
     let b: Vec<String> = (0..10).map(|_| m.stmt(2)).collect();
     let h = m.g.iter().map(|b| *b as u16).chain(m.l.iter().map(|b| *b as u16)).chain(m.k.iter().copied()).chain(m.bytes().iter().map(|b| *b as u16)).chain([m.x, m.y]).fold(0u16, |h, x| h.wrapping_mul(31).wrapping_add(x));
-    let src = format!("{}struct Count {{ at: u16, end: u16 }}
+    let src = format!("{}struct Count {{ at: u16, end: u16 }} next next
 fn next(c: &mut Count) -> Option<u16> {{ if c.at == c.end {{ return None }}
  c.at += 1
  return Some(c.at - 1) }}

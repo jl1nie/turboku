@@ -1,5 +1,5 @@
 // The same sum over an array in place, a slice that is passed, a list, and an iterator.
-struct Count { at: u16, end: u16 }
+struct Count { at: u16, end: u16 } next next
 fn next(c: &mut Count) -> Option<u16> {
     if c.at == c.end { return None }
     c.at += 1

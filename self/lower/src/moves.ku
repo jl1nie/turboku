@@ -3,9 +3,6 @@
 // for values that nobody has named, then to write down what happens for `check`. When that
 // has found what is dropped at each point, the calls are put in there.
 unsafe
-use fr_arms
-use fr_items
-use fr_sts
 use mem
 use say
 use sy
@@ -28,6 +25,7 @@ pub struct Fun {
 // The variables that are looked after, by their numbers: how one is written, and whose.
 const PARAM: u8 = 1             // how
 const HIDDEN: u8 = 2            // without a name
+const FILLED: u8 = 4            // by the statement that is a value, inside of it
 struct Kept { place: *fr.Node, of: *Fun, how: u8 }
 var kept: *Kept = say.NOWHERE as *Kept
 var here: *Fun = say.NOWHERE as *Fun // the function or closure at hand
@@ -134,7 +132,10 @@ fn over(at: *Option<*fr.St>, from: u8) -> *Option<*fr.St> {
 }
 fn made(s: *fr.St) {
     let v = in_(s.a)
-    if v != 0 && kept[v].how & HIDDEN != 0 && sy.has_owner(s.a.ty) {
+    if kept[v].how & FILLED == 0 && sy.has_owner(s.a.ty) { goes_with(v) }
+}
+fn goes_with(v: u16) {
+    if v != 0 && kept[v].how & HIDDEN != 0 {
         if many == 32 { say.bad("too many values with owners in one statement") }
         temps[many] = u8(v)
         many += 1
@@ -179,6 +180,128 @@ fn ready(at: *Option<*fr.St>, s: *fr.St) -> bool {
     return true
 }
 
+// ---- what is taken apart ----
+// The parts with owners that got a name in the statements just before: where they are in it.
+var named: [16]u16
+var names: u8
+var whose: u16                  // the variable
+// The variant that is there, when only one can be, and whether any that can has an owner in it.
+var variant: Option<*sy.Shape>
+var some: bool
+fn names_part(s: *fr.St) {
+    if s.op == fr.LINE { return }
+    if s.op != fr.INIT || s.val == 0 {
+        names = 0
+        return
+    }
+    if !sy.has_owner(s.a.ty) || !fr.is_place(s.b) || in_(s.b) == 0 || whole(s.b) { return }
+    if in_(s.b) != whose {
+        whose = in_(s.b)
+        names = 0
+    }
+    if names == 16 { say.bad("too many names for parts") }
+    named[names] = s.b.val - kept[whose].place.val
+    names += 1
+}
+// An APART: those without a name are dropped at once, if any has one. True when there is
+// something before it now.
+fn taken(at: *Option<*fr.St>, s: *fr.St) -> bool {
+    let e = kept[s.val].place
+    if whose != s.val { names = 0 }
+    var any = names != 0
+    var h: Option<*sy.Shape> = None
+    s.op = fr.EMPTY
+    if sy.has_owner(e.ty) { h = sy.shape[e.ty - 128] }
+    let Some(all) = h else { return false }
+    if all.kind == sy.ENUM { h = variant } else {
+        // One that has no place goes with all its parts.
+        any = any || all.kind == sy.OWN || kept[s.val].how & HIDDEN != 0
+        some = true
+    }
+    if !any {
+        if some { s.val = 0 }
+        return false
+    }
+    s.op = fr.GIVE
+    let Some(l) = h else { return false }
+    var to = at
+    var rest = l.parts
+    // Behind the first one of a tuple are the others, as a tuple while there are more.
+    var more: u16 = 0
+    if l.kind == sy.TUPLE { more = l.n }
+    var base: u16 = 0
+    while let Some(p) = rest {
+        rest = p.next
+        let off = base + p.off
+        if more > 2 && p.off != 0 && let Some(t) = sy.shape[p.ty - 128] {
+            more -= 1
+            base = off
+            rest = t.parts
+            continue
+        }
+        if (0..names).any(|i| named[i] == off) { continue }
+        let x = hidden(p.ty)
+        let i = fr.does(fr.INIT, x, fr.part(e, off, p.ty))
+        i.b.b = (s.val << 1) as *fr.Node
+        i.val = 1
+        to = put(to, i)
+        let o = fr.statement(fr.OVER)
+        o.val = in_(x)
+        put(&s.next, o)
+    }
+    return to != at
+}
+// The enum whose tag this is, when it is all of a variable.
+fn tag_of(e: *fr.Node) -> Option<*sy.Shape> {
+    if !fr.is_place(e) || e.ty != sy.U8 || in_(e) == 0 { return None }
+    let p = kept[in_(e)].place
+    if p.op != e.op || p.val != e.val || !sy.has_owner(p.ty) { return None }
+    let Some(s) = sy.shape[p.ty - 128] else { return None }
+    if s.kind != sy.ENUM { return None }
+    return Some(s)
+}
+fn has(l: Option<*fr.Item>, tag: u16) -> bool {
+    for a in fr.items(l) { if a.a.val == tag { return true } }
+    return false
+}
+fn may(v: *sy.Shape) {
+    variant = Some(v)
+    some = some || v.parts != None
+}
+// In this arm; without keys it has what the others leave.
+fn in_arm(h: *sy.Shape, m: *fr.Match, a: *fr.Arm) {
+    var tag: u16 = 0
+    some = false
+    var rest = h.next
+    while let Some(v) = rest {
+        var it = has(a.keys, tag)
+        if a.keys == None {
+            it = true
+            for b in fr.arms(m.arms) { it = it && !has(b.keys, tag) }
+        }
+        if it { may(v) }
+        tag += 1
+        rest = v.next
+    }
+}
+// Behind a test of the tag that went this way.
+fn behind(c: *fr.Node, yes: bool) {
+    variant = None
+    some = true
+    var t = c
+    while t.op == fr.DO { t = t.b }
+    if t.op != fr.EQ && t.op != fr.NE { return }
+    let Some(h) = tag_of(t.a) else { return }
+    some = false
+    var tag: u16 = 0
+    var rest = h.next
+    while let Some(v) = rest {
+        if (tag == t.b.val) == (yes == (t.op == fr.EQ)) { may(v) }
+        tag += 1
+        rest = v.next
+    }
+}
+
 // ---- values ----
 // An owner that is made on the spot: it is there from then on, and not only when it is used.
 fn new(e: *fr.Node) -> bool {
@@ -192,7 +315,7 @@ fn items(l: Option<*fr.Item>, maybe: bool, later: bool) {
         rest = a.next
         // Does a `?` behind it leave the function? It may, if there is more than a name.
         var more = later
-        for b in fr_items.of(rest) {
+        for b in fr.items(rest) {
             more = more || b.a.op > fr.GLOB
         }
         let e = a.a
@@ -292,6 +415,7 @@ fn first(l: *Option<*fr.St>, maybe: bool) {
     let n = flight
     while let Some(s) = at.* {
         flight = n
+        if prep && s.op == fr.APART && taken(at, s) { continue }
         let turns = s.op == fr.LOOP || s.op == fr.UNTIL
         if turns { point(at) }
         match s.op {
@@ -317,6 +441,13 @@ fn first(l: *Option<*fr.St>, maybe: bool) {
             fr.POINT => stmt(s, 0)
             // With a return in it, or the loop of a chain, with whole statements.
             _ => inner(s)
+        }
+        if prep {
+            names_part(s)
+            if s.op == fr.BEGINS && sy.has_owner(kept[s.val].place.ty) {
+                goes_with(s.val)
+                kept[s.val].how |= FILLED
+            }
         }
         at = &s.next
         if turns { point(at) }
@@ -372,7 +503,7 @@ fn value(e: *fr.Node) {
 // A value like None: of a type with an owner, with nothing in it.
 fn empty(e: *fr.Node) -> bool {
     if e.op != fr.MAKE || e.val == 0 { return false }
-    for a in fr_items.of(fr.args(e)) {
+    for a in fr.items(fr.args(e)) {
         if sy.has_owner(a.a.ty) && !empty(a.a) { return false }
     }
     return true
@@ -403,7 +534,7 @@ fn list(l: *Option<*fr.St>) -> *Option<*fr.St> {
     var p: u16 = 0
     while let Some(s) = at.* {
         if prep {
-            if ready(at, s) { continue }
+            if s.op == fr.APART && taken(at, s) || ready(at, s) { continue }
             if s.op == fr.LINE || s.op == fr.OVER { at = over(at, mark) }
             if s.op == fr.OVER && last != fr.OVER || s.op >= fr.LOOP && s.op <= fr.CONTINUE { at = point(at) }
             if s.op == fr.RETURN || s.op == fr.SET && sy.has_owner(s.a.ty) {
@@ -418,7 +549,10 @@ fn list(l: *Option<*fr.St>) -> *Option<*fr.St> {
         last = s.op
         at = &s.next
         if last == fr.LOOP || last == fr.UNTIL { point(at) }
-        if prep && last == fr.INIT { made(s) }
+        if prep {
+            if last == fr.INIT { made(s) }
+            names_part(s)
+        }
     }
     return over(at, mark)
 }
@@ -427,7 +561,7 @@ fn begins(s: *fr.St) {
     ex(s.b, s.val == 0, false, false)
     now()
     flight = 0
-    note(event.BEGINS, in_(s.a))
+    if kept[in_(s.a)].how & FILLED == 0 { note(event.BEGINS, in_(s.a)) }
     gets(s.a, s.b)
     if s.b.op == fr.ADDR && in_(s.b.a) != 0 {
         pointer = s.a.a as u16
@@ -494,15 +628,21 @@ fn stmt(s: *fr.St, point: u16) {
             }
             value(c)
             byte(event.IF)
+            behind(c, true)
             part(&i.then)
+            behind(c, false)
             part(&i.other)
+            behind(c, false)
         }
         fr.LOOP | fr.UNTIL => loop_(s as *fr.Loop)
         fr.MATCH => {
             value(s.a)
             byte(event.MATCH)
-            for a in fr_arms.of((s as *fr.Match).arms) {
+            let m = s as *fr.Match
+            let h = tag_of(s.a)
+            for a in fr.arms(m.arms) {
                 byte(1)
+                if let Some(x) = h { in_arm(x, m, a) }
                 part(&a.body)
             }
             byte(0)
@@ -660,12 +800,12 @@ fn plain(e: *fr.Node) -> *fr.Node {
     return e
 }
 fn plain_items(l: Option<*fr.Item>) {
-    for a in fr_items.of(l) {
+    for a in fr.items(l) {
         a.a = plain(a.a)
     }
 }
 fn plain_list(l: Option<*fr.St>) {
-    for s in fr_sts.of(l) {
+    for s in fr.sts(l) {
         match s.op {
             fr.SET | fr.INIT => {
                 s.a = plain(s.a)
@@ -681,7 +821,7 @@ fn plain_list(l: Option<*fr.St>) {
             }
             fr.MATCH => {
                 s.a = plain(s.a)
-                for a in fr_arms.of((s as *fr.Match).arms) {
+                for a in fr.arms((s as *fr.Match).arms) {
                     plain_list(a.body)
                 }
             }

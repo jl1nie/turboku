@@ -167,3 +167,56 @@ pub fn statement(op: u8) -> *St {
     }
     return s as *St
 }
+
+// Going over lists with `for`, from l on. The next one is looked for when it is asked for: what a
+// turn puts behind its own comes too.
+pub struct EachSt { at: Option<*St>, on: bool } next next_st
+pub fn sts(l: Option<*St>) -> EachSt { return EachSt(l, false) }
+fn next_st(w: &mut EachSt) -> Option<*St> {
+    if w.on && let Some(x) = w.at { w.at = x.next }
+    w.on = true
+    return w.at
+}
+pub struct EachItem { at: Option<*Item>, on: bool } next next_item
+pub fn items(l: Option<*Item>) -> EachItem { return EachItem(l, false) }
+fn next_item(w: &mut EachItem) -> Option<*Item> {
+    if w.on && let Some(x) = w.at { w.at = x.next }
+    w.on = true
+    return w.at
+}
+pub struct EachArm { at: Option<*Arm>, on: bool } next next_arm
+pub fn arms(l: Option<*Arm>) -> EachArm { return EachArm(l, false) }
+fn next_arm(w: &mut EachArm) -> Option<*Arm> {
+    if w.on && let Some(x) = w.at { w.at = x.next }
+    w.on = true
+    return w.at
+}
+pub struct EachVar { at: Option<*Var>, on: bool } next next_var
+pub fn vars(l: Option<*Var>) -> EachVar { return EachVar(l, false) }
+fn next_var(w: &mut EachVar) -> Option<*Var> {
+    if w.on && let Some(x) = w.at { w.at = x.next }
+    w.on = true
+    return w.at
+}
+// The lists of statements inside of a statement: what an IF or a LOOP does, or the arms of a
+// SWITCH and then what it does else. Each comes as the place where it hangs.
+pub struct Lists { s: *If, arms: Option<*Arm>, left: u8 } next next_list
+pub fn lists(s: *St) -> Lists {
+    // A LOOP and a SWITCH have their last list where an IF has it.
+    var l = Lists(s as *If, None, 0)
+    if s.op == SWITCH {
+        l.arms = (s as *Switch).arms
+        l.left = 1
+    } else if s.op == IF || s.op == LOOP { l.left = 2 }
+    return l
+}
+fn next_list(l: &mut Lists) -> Option<*Option<*St>> {
+    if let Some(a) = l.arms {
+        l.arms = a.next
+        return Some(&a.body)
+    }
+    if l.left == 0 { return None }
+    l.left -= 1
+    if l.left != 0 { return Some(&l.s.then) }
+    return Some(&l.s.other)
+}

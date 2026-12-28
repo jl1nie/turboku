@@ -1,9 +1,6 @@
 // Small functions, and those used only once, put into the place of their calls.
 unsafe
-use tree_items
 use fun
-use tree_sts
-use tree_vars
 use mem
 use tree
 use load
@@ -11,7 +8,6 @@ use simp
 use look
 use syms
 use opt
-use lists
 
 const SMALL: u16 = 12           // bytes in the file between the stages
 pub var inner: u16 = 40         // the same inside of a loop; less in a large program
@@ -35,7 +31,7 @@ fn fits(e: *tree.Ex) -> bool {
     var room = inner
     var size = s.size
     var small = SMALL
-    for i in tree_items.of(tree.args(e)) {
+    for i in tree.items(tree.args(e)) {
         if i.a.op == tree.FRAME {
             room += LENT
             small = SMALL + LENT / 2
@@ -52,7 +48,7 @@ fn tally(e: *tree.Ex, by: u8) {
     if e.op == tree.CALL {
         left += by
         if fits(e) { todo += by }
-        for i in tree_items.of(tree.args(e)) {
+        for i in tree.items(tree.args(e)) {
             tally(i.a, by)
         }
         return
@@ -188,12 +184,12 @@ fn stmt(s: *tree.St) {
             i += 1
         }
     }
-    for l in lists.of(s) { l.* = block(l.*) }
+    for l in tree.lists(s) { l.* = block(l.*) }
     push(s)
 }
 // The values of a call that is about to go away itself.
 fn values(e: *tree.Ex) {
-    for i in tree_items.of(tree.args(e)) {
+    for i in tree.items(tree.args(e)) {
         i.a = calls(i.a)
     }
     left -= 1
@@ -218,7 +214,7 @@ fn calls(e: *tree.Ex) -> *tree.Ex {
                 values(e)
                 if let Some(v) = body(e, VALUE, None, None) { return v }
             } else {
-                for i in tree_items.of(tree.args(e)) {
+                for i in tree.items(tree.args(e)) {
                     i.a = calls(i.a)
                 }
                 left -= 1
@@ -262,7 +258,7 @@ fn read(e: *tree.Ex) -> Other {
     return r
 }
 fn count(l: Option<*tree.St>, v: Option<*tree.Ex>, vars: Option<*tree.Var>) {
-    for x in tree_vars.of(vars) {
+    for x in tree.vars(vars) {
         x.uses = 0
         x.first = 0
     }
@@ -315,7 +311,7 @@ fn body(e: *tree.Ex, how: u8, t: Option<*tree.Ex>, y: Option<*tree.Ex>) -> Optio
         args = a.next
     }
     if let Some(x) = v { v = Some(opt.apply(x, opt.PUT)) } else { opt.map(list, opt.PUT) }
-    for x in tree_vars.of(o.vars) {
+    for x in tree.vars(o.vars) {
         x.home = None
     }
     s.flags |= syms.ACTIVE
@@ -368,7 +364,7 @@ fn as_value(l: Option<*tree.St>, rest: Option<*tree.St>) -> Option<*tree.Ex> {
 fn small(e: *tree.Ex) -> *tree.Ex {
     if leaf(e) { return e }
     if e.op == tree.CALL {
-        for i in tree_items.of(tree.args(e)) {
+        for i in tree.items(tree.args(e)) {
             i.a = small(i.a)
         }
         if fits(e) && let Some(v) = value(e) { return v }
@@ -395,7 +391,7 @@ fn value(e: *tree.Ex) -> Option<*tree.Ex> {
         params = p.next
         args = a.next
     }
-    for x in tree_vars.of(o.vars) {
+    for x in tree.vars(o.vars) {
         // Variables of its own have no place here.
         if x.uses != 0 { ok = false }
     }
@@ -405,10 +401,10 @@ fn value(e: *tree.Ex) -> Option<*tree.Ex> {
 
 // ---- without returns ----
 fn has_ret(s: *tree.St) -> bool {
-    return s.op == tree.RET || s.op == tree.RETE || lists.of(s).any(|l| any_ret(l.*))
+    return s.op == tree.RET || s.op == tree.RETE || tree.lists(s).any(|l| any_ret(l.*))
 }
 fn any_ret(l: Option<*tree.St>) -> bool {
-    for s in tree_sts.of(l) {
+    for s in tree.sts(l) {
         if has_ret(s) { return true }
     }
     return false
@@ -423,7 +419,7 @@ fn result(s: *tree.St) -> Option<*tree.St> {
 }
 fn short(l: Option<*tree.St>) -> bool {
     var n: u8 = 0
-    for s in tree_sts.of(l) {
+    for s in tree.sts(l) {
         n += 1
         if n > 2 || s.op >= tree.IF && s.op <= tree.SWITCH || s.op == tree.WIDE { return false }
     }
@@ -455,13 +451,13 @@ fn rets(l: Option<*tree.St>) -> Option<*tree.St> {
         match s.op {
             tree.IF | tree.SWITCH => {
                 var open: u8 = 0
-                for l in lists.of(s) { if !opt.ends(l.*) { open += 1 } }
+                for l in tree.lists(s) { if !opt.ends(l.*) { open += 1 } }
                 // What a SWITCH never does counts for nothing.
                 let sure = s.op == tree.SWITCH && s.k != 0
                 if sure && !opt.ends((s as *tree.Switch).other) { open -= 1 }
                 if open > 1 && !few { fail = true }
                 if fail { return None }
-                for l in lists.of(s) { if !sure || l != &(s as *tree.Switch).other { l.* = rets(with(l.*, rest, few)) } }
+                for l in tree.lists(s) { if !sure || l != &(s as *tree.Switch).other { l.* = rets(with(l.*, rest, few)) } }
                 opt.add(&r, Some(s))
             }
             tree.LOOP => {
@@ -502,7 +498,7 @@ fn leave(l: Option<*tree.St>) -> Option<*tree.St> {
                 opt.add(&r, Some(tree.statement(tree.BREAK)))
                 return r.head
             }
-            if s.op == tree.LOOP { fail = true } else { for l in lists.of(s) { l.* = leave(l.*) } }
+            if s.op == tree.LOOP { fail = true } else { for l in tree.lists(s) { l.* = leave(l.*) } }
         }
         opt.add(&r, Some(s))
     }
@@ -515,7 +511,7 @@ fn copied(e: Option<*tree.Ex>) -> Option<*tree.Ex> {
 // Only simple statements: `short` has looked.
 fn copy(l: Option<*tree.St>) -> Option<*tree.St> {
     var r = opt.Lst(None, None)
-    for s in tree_sts.of(l) {
+    for s in tree.sts(l) {
         let n = tree.statement(s.op)
         match s.op {
             tree.SET => {

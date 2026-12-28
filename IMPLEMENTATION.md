@@ -221,9 +221,9 @@ Iterators are fast because, after `next` is inlined, the round trip of "making a
 The next value is read not when returning but when asked again. If the body of the loop links `x.next` to something else, the walk follows the new link.
 
 ```
-pub struct Walk { at: Option<*St>, on: bool }
-pub fn of(l: Option<*St>) -> Walk { return Walk(l, false) }
-pub fn next(w: &mut Walk) -> Option<*St> {
+pub struct EachSt { at: Option<*St>, on: bool } next next_st
+pub fn sts(l: Option<*St>) -> EachSt { return EachSt(l, false) }
+fn next_st(w: &mut EachSt) -> Option<*St> {
     if w.on && let Some(x) = w.at { w.at = x.next }
     w.on = true
     return w.at
@@ -236,6 +236,8 @@ pub fn next(w: &mut Walk) -> Option<*St> {
 2. If a loop starts with `if on { ... }` and `on = true`, and `on` is false before the loop, `{ ... }` moves to the end of the turn. `continue` passes through it as well.
 3. After `v = u`, if `u` does not change until `v` is no longer needed, they become one variable. The ku version also joins them when `u` is no longer needed.
 4. In a loop that leaves when `v` is `None`, if the body does not change `v`, it is not tested again at the end of the turn.
+
+In the compiler these stand in the file that defines the list (`for s in tree.sts(l)`). A stage that uses the file but not the iterator still has its names in the table while it is compiled, about 15 bytes for each type and 11 for each function; nothing of it is in the result.
 
 Reading the next value ahead and holding it is slower, because one more variable is needed all through the body.
 
@@ -265,7 +267,7 @@ ku -p [PROJECT]
 | `ku-lex` | `self/lex` | Splits the source into tokens, follows `use`, and replaces numeric constants by their values. The texts of the error messages are here too | 15KB |
 | `ku-parse` | `self/parse` | Reads the grammar, decides types, writes the tree to a file | 38KB |
 | `ku-borrow` | `self/borrow` | Checks that the original does not change while a view of it, such as a slice, is alive, and that no view outlives it (chapter 26) | 16KB |
-| `ku-lower` | `self/lower` | Follows owned values and adds the calls that clean them up; turns `match`, 32 bits and large values into forms the later stages know | 30KB |
+| `ku-lower` | `self/lower` | Follows owned values and adds the calls that clean them up; turns `match`, 32 bits and large values into forms the later stages know | 33KB |
 | `ku-opt` | `self/opt` | Simplifies the tree. With `-O1` and `-O2` | 28KB |
 | `ku-gen` | `self/gen` | Makes instructions from the tree. Compiles fast | 16KB |
 | `ku-gen2` | `self/gen2` | Makes instructions from the tree. Searches for good code. Takes the place of `ku-gen` with `-O2` | 33KB |
@@ -344,12 +346,13 @@ From `ku-parse` to `ku-lower` goes a tree with types. For each function: `F` (`U
 
 A function that touches owned values, or has variables without a value, is preceded by an `O` record and forms one unit with the closures in it: `O`, the number of closures, the name of the file, the first line, the last line, and then the `F` records. Within it, there is more:
 
-- An owned type has the top bit of its kind set and is followed by a number. The first time a number appears, its contents (the function that cleans up, or the list of places where there are owned values) are written once.
+- An owned type has the top bit of its kind set and is followed by a number. The first time a number appears, its contents (the function that cleans up, the list of places where there are owned values, for a tuple also how many it has) are written once.
 - The place of a variable says which variable it is the whole of, or a part of.
-- Statements have line numbers, the beginning and end of variables, and a mark for taking apart.
+- Statements have line numbers, the beginning and end of variables, and a mark where a variable is taken apart. The names given to its parts are the statements just before the mark. What becomes of the parts without a name is not said.
+- An `if` or the like that is a value has a variable that takes it: its beginning, the statement with an `INIT` of the variable on each way, and then the variable, all in one `DO`. `ku-parse` finds out which statement is the last one of its block by looking ahead. The Rust version declares a variable and assigns to it.
 - At the end of `F` is a table of the numbers, names and places of the variables to watch.
 
-`ku-lower` goes over the tree twice (`self/lower/src/moves.ku`). The first time it numbers the places where cleaning up may be done and makes variables for values without names. The second time it writes a sequence of events (hold, give, look, branch). `check.ku` looks only at that sequence and decides the mistakes, and what is cleaned up where. Finally the calls are put in at those places. This is done in `ku-lower` and not in `ku-parse` because there is more memory to spare.
+`ku-lower` goes over the tree twice (`self/lower/src/moves.ku`). The first time it numbers the places where cleaning up may be done and makes variables for values without names, also for the parts that got none when a value was taken apart. Which variant is there it sees from the `match` or `if` around the mark. The second time it writes a sequence of events (hold, give, look, branch). `check.ku` looks only at that sequence and decides the mistakes, and what is cleaned up where. Finally the calls are put in at those places. This is done in `ku-lower` and not in `ku-parse` because there is more memory to spare.
 
 After `ku-lower` it is a tree of the following form.
 
@@ -373,20 +376,20 @@ Sizes when compiled by itself (bytes), and cycles to compile (all stages togethe
 
 | Stage | `-O0` | `-O1` | `-O2` | To compile with `-O0` | With `-O1` | With `-O2` |
 |---|---|---|---|---|---|---|
-| `ku-lex` | 17,251 | 16,614 | 15,851 | 112 | 174 | 374 |
-| `ku-parse` | 43,499 | 41,548 | 39,827 | 424 | 682 | 1,330 |
-| `ku-borrow` | 20,079 | 18,521 | 17,368 | 186 | 315 | 755 |
-| `ku-lower` | 35,916 | 33,711 | 32,516 | 343 | 573 | 1,117 |
-| `ku-opt` | 32,151 | 29,869 | 28,624 | 328 | 578 | 1,149 |
-| `ku-gen` | 18,889 | 17,930 | 16,764 | 189 | 309 | 580 |
-| `ku-gen2` | 36,985 | 35,283 | 33,261 | 372 | 594 | 1,199 |
-| `ku-link` | 5,472 | 5,260 | 4,525 | 53 | 81 | 184 |
-| `ku-cache` | 7,534 | 7,199 | 6,545 | 81 | 125 | 275 |
+| `ku-lex` | 17,315 | 16,678 | 15,915 | 114 | 176 | 393 |
+| `ku-parse` | 42,239 | 40,511 | 38,743 | 443 | 694 | 1,385 |
+| `ku-borrow` | 20,080 | 18,523 | 17,368 | 188 | 316 | 780 |
+| `ku-lower` | 37,237 | 35,030 | 33,778 | 361 | 599 | 1,209 |
+| `ku-opt` | 32,151 | 29,869 | 28,624 | 331 | 581 | 1,188 |
+| `ku-gen` | 18,889 | 17,930 | 16,764 | 191 | 312 | 605 |
+| `ku-gen2` | 36,985 | 35,283 | 33,261 | 376 | 599 | 1,245 |
+| `ku-link` | 5,472 | 5,260 | 4,525 | 54 | 82 | 193 |
+| `ku-cache` | 7,534 | 7,199 | 6,545 | 84 | 128 | 290 |
 
 - At every level, compiling again gives the same result to the byte.
 - These are for a first compilation, without an earlier result. `-O2` includes what is kept for the next time.
 - The cycles were measured in the environment that imitates the calls of FUZIX, running the stages as compiled by the Rust version with `--size --no-inline`. Time for reading and writing the disk is not included. Most of the time of `-O2` is spent in `ku-gen2`.
-- Memory is shortest when `ku-parse` compiles `ku-gen2`, itself or `ku-lower`. A `ku-parse` made with `-O2` has about 4.0KB left, with `-O1` about 2.3KB, with `-O0` about 0.35KB (the one distributed is about as small as `-O2`). Declarations have only the fields their kind needs (constant 7, variable 9, function 11, type 13 bytes), and identical parameter lists are stored once. Fields of a struct and variants of an enum lie side by side (4 bytes each, 2 for a value a variant holds), and where the next one is is remembered as a distance. Strings are read into the start of the free memory and then copied into the tree. There can be up to 160 types while compiling one function. The marks for following owned values (line numbers and the like) are attached only to functions that touch such values. For `ku-gen2` it is short when compiling `ku-parse`: about 4.2KB left when made with `-O2`, 2.2KB with `-O1`, 0.6KB with `-O0`. An instruction takes 11 bytes, and a large function has more than 700. `ku-lower` has 5.9KB or more left at every level.
+- Memory is shortest when `ku-parse` compiles `ku-gen2`, itself or `ku-lower`. A `ku-parse` made with `-O2` has about 4.9KB left, with `-O1` about 3.2KB, with `-O0` about 1.4KB (the one distributed is about as small as `-O2`). Declarations have only the fields their kind needs (constant 8, variable 10, function 12, type 14, `own struct` 16 bytes), and identical parameter lists are stored once. Fields of a struct and variants of an enum lie side by side (4 bytes each, 2 for a value a variant holds), and where the next one is is remembered as a distance. Strings are read into the start of the free memory and then copied into the tree. There can be up to 160 types while compiling one function. The marks for following owned values (line numbers and the like) are attached only to functions that touch such values. For `ku-gen2` it is short when compiling `ku-parse`: about 4.2KB left when made with `-O2`, 2.2KB with `-O1`, 0.6KB with `-O0`. An instruction takes 11 bytes, and a large function has more than 700. `ku-lower` has 4.7KB or more left at every level.
 - FUZIX guarantees 1KB of stack. Expressions nest deeply in `ku-gen2`, so its variables were reduced to give it about 1.4KB. Compiled by itself with `-O2`, it uses about 1.0KB of that (the length of the paths in the arguments uses the same space). An expression too deep even for that stops with "something is nested too deep".
 
 ## 26. How views are checked

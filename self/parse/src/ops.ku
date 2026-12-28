@@ -1,0 +1,507 @@
+// What is made of values that are there: constants worked out, operators, parts, calls.
+unsafe
+use mem
+use lex
+use token
+use why
+use sy
+use fr
+use decl
+
+pub fn whole(n: *fr.Node) -> u32 { return u32(fr.high(n)) << 16 | u32(n.val) }
+pub fn becomes(c: *fr.Const, x: u32) {
+    c.val = u16(x)
+    c.high = u16(x >> 16)
+}
+// Without its sign.
+fn size_of(n: *fr.Node) -> u32 {
+    let x = whole(n)
+    if fr.how(n) != 0 { return 0 - x }
+    return x
+}
+fn bits(op: u8, x: u16, y: u16) -> u16 {
+    if op == fr.AND { return x & y }
+    if op == fr.OR { return x | y }
+    return x ^ y
+}
+fn fold(op: u8, a: *fr.Node, b: *fr.Node) -> *fr.Node {
+    let p = fr.how(a) != 0
+    let q = fr.how(b) != 0
+    let c = a as *fr.Const
+    let any = c.how == 3 || fr.how(b) == 3
+    var neg = p != q
+    var over = false
+    var x = size_of(a)
+    let y = size_of(b)
+    match op {
+        fr.ADD | fr.SUB => {
+            neg = p
+            if p == (q != (op == fr.SUB)) {
+                x += y
+                over = x < y
+            } else if x < y {
+                neg = !p
+                x = y - x
+            } else { x -= y }
+        }
+        fr.MUL => {
+            over = y != 0 && x > 0xffffffff / y
+            x *= y
+        }
+        fr.DIV | fr.REM => {
+            if op == fr.REM {
+                x %= y
+                neg = p
+            } else { x /= y }
+        }
+        fr.AND | fr.OR | fr.XOR => {
+            c.val = bits(op, c.val, b.val)
+            c.high = bits(op, c.high, fr.high(b))
+            neg = bits(op, u16(p), u16(q)) != 0
+            c.how = u8(neg)
+            x = size_of(a)
+        }
+        _ => {
+            neg = p
+            let k = u8(y)
+            if op == fr.SHL {
+                over = x > (0xffffffff >> k)
+                x <<= k
+            } else if p { x = ((x - 1) >> k) + 1 } else { x >>= k }      // rounds down
+        }
+    }
+    if (fr.strict || a.ty == fr.LIT && (b.ty == fr.LIT || op >= fr.SHL)) && (over || neg && x > 0x80000000) { lex.bad(why.THIS_DOES_NOT) }
+    if x == 0 { neg = false }
+    if neg { x = 0 - x }
+    becomes(c, x)
+    c.how = u8(neg)
+    if neg && any { c.how = 3 }
+    if a.ty == fr.LIT && op < fr.SHL { a.ty = b.ty }
+    if a.ty != fr.LIT { fr.settle(a) }
+    return a
+}
+pub fn cast(n: *fr.Node, ty: u8) -> *fr.Node {
+    let k = sy.k(ty)
+    let some = sy.niche(ty) != 0
+    if (k == sy.PTR || k == sy.FUN || some) && !lex.trusted() { lex.bad(why.NEEDS_UNSAFE) }
+    if n.op == fr.CONST && (k != sy.STRUCT && k != sy.ENUM || some) && (sy.size(ty) <= 2 || sy.long(ty)) {
+        if n.val == 0 && (k == sy.PTR || k == sy.FUN) { lex.bad(why.NOTHING_IS_AT) }
+        fr.cut(n, ty)
+        return n
+    }
+    fr.firm(n)
+    if k == sy.BOOL && fr.kind(n) != sy.BOOL { lex.bad(why.TO_GET_A) }
+    let from = fr.kind(n)
+    if from == sy.ANY { sy.unify(sy.unknown(sy.INT), n.ty) }
+    if from >= sy.SLICE && from <= sy.STRUCT || from == sy.VOID || k >= sy.SLICE && k != sy.FUN && !some { lex.bad(why.THIS_DOES_NOT_CONVERT) }
+    if (k == sy.PTR || k == sy.FUN) && sy.niche(n.ty) != 0 { lex.bad(why.IT_MAY_BE) }
+    return fr.taken_as(ty, n)
+}
+pub fn short(n: *fr.Node) { if n.ty != fr.LIT && sy.long(n.ty) || n.op == fr.CONST && fr.how(n) == 0 && fr.high(n) != 0 { lex.bad(why.A_32_BIT) } }
+fn wide(n: *fr.Node) -> *fr.Node {
+    fr.integer(n)
+    short(n)
+    if n.op == fr.CONST {
+        n.ty = sy.U16
+        return n
+    }
+    let k = fr.kind(n)
+    if k == sy.U16 || k == sy.I16 { return n }
+    return fr.taken_as(sy.U16, n)
+}
+// p plus or minus i elements.
+pub fn move(op: u8, p: *fr.Node, i: *fr.Node) -> *fr.Node {
+    let s = sy.size(sy.to(p.ty))
+    var n = wide(i)
+    if n.op == fr.CONST {
+        n.val *= s
+        if op == fr.SUB { n.val = 0 - n.val }
+        (n as *fr.Const).how = 0
+        (n as *fr.Const).high = 0
+        if n.val == 0 { return p }
+        if p.op == fr.ADDR { return fr.one(fr.ADDR, p.ty, fr.part(p.a, n.val, p.a.ty)) }
+        if p.op == fr.ADD && (p as *fr.Two).b.op == fr.CONST {
+            n.val += (p as *fr.Two).b.val
+            return fr.node(fr.ADD, p.ty, p.a, n)
+        }
+        return fr.node(fr.ADD, p.ty, p, n)
+    }
+    if op == fr.SUB { n = fr.one(fr.NEG, sy.U16, n) }
+    let r = fr.node(fr.ELEM, p.ty, p, n) as *fr.Two
+    r.val = s
+    return r as *fr.Node
+}
+pub fn ahead(p: *fr.Node, i: *fr.Node) -> *fr.Node { return move(fr.ADD, p, i) }
+// How many elements a list has, and the room for them.
+pub fn count(l: *fr.Node) -> *fr.Node {
+    if l.op == fr.LOCAL { (l.a as *fr.Var).flags |= fr.VADDR }
+    if sy.tn[fr.typed(l)] > 255 { return fr.part(l, 0, sy.U16) }
+    return fr.tag(l)
+}
+pub fn room(l: *fr.Node) -> *fr.Node {
+    let t = fr.typed(l)
+    return fr.part(l, 1 + u16(sy.n(t) > 255), sy.make(sy.ARR, sy.to(t), 0, sy.n(t)))
+}
+// Where the first element of `a` is, an array of what t has.
+fn elements(a: *fr.Node, t: u8) -> *fr.Node {
+    let p = fr.address(a)
+    p.ty = sy.ptr(sy.to(t))
+    return p
+}
+// i, which has to be less than n, or no more: the next but one stage finds out where it is.
+fn checked(op: u8, i: *fr.Node, n: *fr.Node) -> *fr.Node {
+    if lex.trusted() { return i }
+    fr.integer(i)
+    short(i)
+    if i.op == fr.CONST {
+        i.ty = sy.U16
+        if n.op == fr.CONST { return i }
+    }
+    return fr.node(op, i.ty, i, n)
+}
+fn inside(i: *fr.Node, n: *fr.Node) -> *fr.Node { return checked(fr.CHECK, i, n) }
+// acting: i has calls or statements in it.
+pub fn index(x: *fr.Node, i: *fr.Node, acting: bool) -> *fr.Node {
+    var a = x
+    let t = fr.typed(a)
+    let k = sy.k(t)
+    if k == sy.ARR || k == sy.LIST {
+        if i.op == fr.CONST && i.val >= sy.n(t) { lex.bad(why.THE_INDEX_IS) }
+        var l = fr.List(None, None)
+        a = fr.placed(a)
+        var n = i
+        if k == sy.LIST {
+            if !lex.trusted() { a = fr.place_once(a, &l) }
+            n = inside(i, count(a))
+            a = room(a)
+        } else { n = inside(i, fr.word(sy.n(t))) }
+        let q = ahead(fr.after(&l, elements(a, t)), n)
+        if q.op == fr.ELEM { (q as *fr.Two).len = sy.n(t) }
+        return fr.deref(q)
+    }
+    if k == sy.SLICE {
+        if lex.trusted() { return fr.deref(ahead(half(fr.placed(a)), i)) }
+        // Its address and its length belong together, whatever the index does.
+        var l = fr.List(None, None)
+        if !fr.simple(a) || acting && a.op != fr.LOCAL { a = fr.kept(a, &l) }
+        return fr.deref(ahead(fr.after(&l, half(a)), inside(i, fr.part(a, 2, sy.U16))))
+    }
+    if k != sy.PTR { lex.bad(why.WORKS_ON_ARRAYS) }
+    var n = i
+    if a.op == fr.STR {
+        if i.op == fr.CONST && i.val >= (a as *fr.Text).len { lex.bad(why.THE_INDEX_IS) }
+        n = inside(i, fr.word((a as *fr.Text).len))
+    }
+    let e = sy.res(sy.to(t))
+    if sy.k(e) == sy.ARR { a = fr.taken_as(sy.ptr(sy.to(e)), a) }
+    return fr.deref(ahead(a, n))
+}
+// An array or a list.
+fn holds(t: u8) -> bool {
+    let k = sy.k(t)
+    return k == sy.ARR || k == sy.LIST
+}
+// Where a slice begins.
+fn half(s: *fr.Node) -> *fr.Node {
+    let t = sy.res(s.ty)
+    return fr.part(s, 0, sy.make(sy.PTR, sy.to(t), 0, sy.n(t) + 2))
+}
+// The type []u8, or with 1 []mut u8.
+pub fn bytes_as(how: u16) -> u8 { return sy.make(sy.SLICE, sy.U8, 0, how) }
+fn pair(p: *fr.Node, n: *fr.Node) -> *fr.Node { return fr.node(fr.PAIR, sy.make(sy.SLICE, sy.to(p.ty), 0, 0), p, n) }
+pub fn slice(x: *fr.Node, lo: Option<*fr.Node>, hi: Option<*fr.Node>) -> *fr.Node {
+    var l = fr.List(None, None)
+    var a = x
+    var t = fr.typed(a)
+    var end: Option<*fr.Node> = None
+    if a.op == fr.STR { end = Some(fr.word((a as *fr.Text).len)) }
+    if sy.k(t) == sy.PTR && holds(sy.to(t)) {
+        a = fr.deref(a)
+        t = fr.typed(a)
+    }
+    var p = a
+    match sy.k(t) {
+        sy.PTR => {}
+        sy.SLICE => {
+            let s = fr.place_once(a, &l)
+            p = half(s)
+            end = Some(fr.part(s, 2, sy.U16))
+        }
+        sy.ARR => {
+            p = elements(fr.placed(a), t)
+            end = Some(fr.word(sy.n(t)))
+        }
+        sy.LIST => {
+            let s = fr.place_once(a, &l)
+            p = elements(room(s), t)
+            end = Some(fr.taken_as(sy.U16, count(s)))
+        }
+        _ => lex.bad(why.TAKES_A_PART)
+    }
+    if let Some(h) = hi {
+        var x = wide(h)
+        if let Some(e) = end {
+            if x.op == fr.CONST && e.op == fr.CONST && x.val > e.val && !lex.trusted() { lex.bad(why.THIS_PART_ENDS) }
+            x = checked(fr.UPTO, x, e)
+        }
+        end = Some(x)
+    }
+    let Some(e) = end else { lex.bad(why.A_POINTER_DOES) }
+    var n = e
+    if let Some(i) = lo {
+        let from = fr.once(wide(i), &l)
+        if from.op == fr.CONST && from.val == 0 { return fr.after(&l, pair(p, n)) }
+        if n.op == fr.CONST && from.op == fr.CONST {
+            if from.val > n.val { lex.bad(why.THIS_PART_RUNS) }
+            n = fr.word(n.val - from.val)
+            p = ahead(p, part_of(from))
+        } else {
+            if !lex.trusted() && !fr.simple(n) { n = fr.kept(n, &l) }
+            p = ahead(p, checked(fr.UPTO, part_of(from), n))
+            n = fr.node(fr.SUB, sy.U16, n, part_of(from))
+        }
+    }
+    return fr.after(&l, pair(p, n))
+}
+// The same small value again, in a node of its own.
+pub fn part_of(n: *fr.Node) -> *fr.Node {
+    let r = fr.bare(n.op, n.ty)
+    for i in 2..fr.bytes(n.op) { (r as *u8)[i] = (n as *u8)[i] }
+    return r
+}
+// `n` where a `want` belongs: texts and arrays become slices, arrays pointers.
+pub fn fit(n: *fr.Node, want: u8) -> *fr.Node {
+    let w = sy.res(want)
+    let k = sy.k(w)
+    let h = fr.typed(n)
+    if sy.k(h) == sy.PTR {
+        let e = sy.res(sy.to(h))
+        if k == sy.SLICE && (n.op == fr.STR || holds(e)) {
+            if !sy.unify(sy.to(w), if_arr(e)) { sy.differ(want, n.ty) }
+            return fit(slice(n, None, None), want)
+        }
+        if k == sy.PTR && sy.k(e) == sy.ARR && sy.k(sy.to(w)) != sy.ARR {
+            if !sy.unify(sy.to(w), sy.to(e)) { sy.differ(want, n.ty) }
+            return fr.taken_as(w, n)
+        }
+    }
+    if k == sy.SLICE && sy.k(h) == k && (sy.n(w) == 0 || n.op == fr.PAIR || n.op == fr.DO && (n as *fr.Do).b.op == fr.PAIR) && sy.unify(sy.to(w), sy.to(h)) {
+        // A part that was just taken is one to write through if that is wanted.
+        if sy.n(w) != 0 {
+            n.ty = w
+            if n.op == fr.DO { (n as *fr.Do).b.ty = w }
+        }
+        return n
+    }
+    fr.expect(n, want)
+    return n
+}
+fn if_arr(e: u8) -> u8 {
+    if holds(e) { return sy.to(e) }
+    return e
+}
+pub fn both(a: *fr.Node, b: *fr.Node) {
+    if a.ty == fr.LIT {
+        if b.ty == fr.LIT { fr.firm(b) }
+        fr.expect(a, b.ty)
+    } else { fr.expect(b, a.ty) }
+}
+pub fn binary(op: u8, a: *fr.Node, b: *fr.Node) -> *fr.Node {
+    if op == fr.LAND && (a.ty == fr.COND || b.ty == fr.COND) {
+        if a.ty != fr.COND { fr.expect(a, sy.BOOL) }
+        if b.ty != fr.COND { fr.expect(b, sy.BOOL) }
+        return fr.node(op, fr.COND, a, b)
+    }
+    if op <= fr.LOR {
+        fr.expect(a, sy.BOOL)
+        fr.expect(b, sy.BOOL)
+        return fr.compare(op, a, b)
+    }
+    if op <= fr.GT {
+        both(a, b)
+        let k = fr.kind(a)
+        if k >= sy.ARR && k <= sy.STRUCT || k == sy.LIST { lex.bad(why.THIS_TYPE_CANNOT) }
+        if k == sy.ENUM && sy.niche(a.ty) == 0 && sy.size(a.ty) != 1 { lex.bad(why.AN_ENUM_WITH) }
+        return fr.compare(op, a, b)
+    }
+    if op <= fr.SUB && a.ty != fr.LIT && fr.kind(a) == sy.PTR { return move(op, a, b) }
+    fr.integer(a)
+    if op < fr.SHL { fr.integer(b) } else {
+        if b.op == fr.CONST && (fr.high(b) != 0 || b.val > 31) { lex.bad(why.SUCH_A_SHIFT) }
+        if !fr.agree(b, sy.U8) { lex.bad(why.HOW_FAR_TO) }
+    }
+    if (op == fr.DIV || op == fr.REM) && b.op == fr.CONST && fr.high(b) | b.val == 0 { lex.bad(why.DIVISION_BY_ZERO) }
+    let far = a.ty != fr.LIT && sy.long(a.ty) || b.ty != fr.LIT && sy.long(b.ty)
+    if a.op == fr.CONST && b.op == fr.CONST {
+        if op < fr.SHL && a.ty != fr.LIT && b.ty != fr.LIT { both(a, b) }
+        return fold(op, a, b)
+    }
+    if op >= fr.SHL {
+        fr.firm(a)
+        return fr.node(op, a.ty, a, b)
+    }
+    both(a, b)
+    return fr.node(op, a.ty, a, b)
+}
+// A type with unknown types for its parameters.
+pub fn opened(s: *sy.Sym) -> u8 {
+    if s.val == 0 { return s.ty }
+    let a = sy.unknown(sy.ANY)
+    var b: u8 = 0
+    if s.val == 2 { b = sy.unknown(sy.ANY) }
+    return sy.fresh(sy.k(s.ty), a, b, s as u16)
+}
+pub fn variant(s: *sy.Sym, n: u16) -> *sy.Field {
+    for v in sy.fields(s.list) {
+        if v.name == n { return v }
+    }
+    lex.wrong(why.IS_NOT_IN_THAT, n)
+}
+// The enum that has this variant, among those of this file and the ones all files know.
+pub fn owner(n: u16) -> Option<*sy.Sym> {
+    var enums = sy.enums
+    var r: Option<*sy.Sym> = None
+    while let Some(s) = enums {
+        if s.what & sy.FILE == lex.file || s.what & sy.FILE == 0 {
+            for v in sy.fields(s.list) {
+                if v.name == n {
+                    if r != None { lex.wrong(why.IS_IN_TWO, n) }
+                    r = enums
+                }
+            }
+        }
+        enums = s.more
+    }
+    return r
+}
+// A function or a closure that gives a `ret`. What is in sight stays.
+pub fn begins(ret: u8) { fr.fun = fr.Fun(fr.fun.vars, None, None, None, None, ret, ret, 0, false) }
+pub fn is_closure() -> bool { return lex.tok == '|' || lex.tok == token.OR }
+pub fn function(s: *sy.Sym, t: u8) -> *fr.Node { return fr.one(fr.ADDR, t, fr.one(fr.GLOB, sy.VOID, s as *fr.Node)) }
+pub fn back(e: Option<*fr.Node>) -> *fr.St {
+    let s = fr.statement(fr.RETURN) as *fr.Ret
+    s.a = e
+    return s as *fr.St
+}
+// A function of a file that comes with ku; the first stage has put it among those used here.
+pub fn given_by(f: u16, name: u16) -> *sy.Sym {
+    var i: u8 = 1
+    while lex.files[i].name != f { i += 1 }
+    let Some(s) = sy.find(i, name) else { lex.wrong(why.IS_NOT_IN, name) }
+    decl.now(s)
+    return s
+}
+// One value or two, for a call or a MAKE.
+pub fn these(a: *fr.Node, b: Option<*fr.Node>) -> Option<*fr.Item> {
+    var l = fr.Items(None, None)
+    fr.item(&l, a)
+    if let Some(x) = b { fr.item(&l, x) }
+    return l.head
+}
+// of: the name of the file and of the function in it.
+pub fn calls_with(of: u16, a: *fr.Node, b: Option<*fr.Node>) -> *fr.Node {
+    return calls(given_by(of >> 8, of & 255), these(a, b))
+}
+pub fn prelude(name: u16) -> *sy.Sym {
+    let Some(s) = sy.find(0, name) else { lex.bad(why.THE_FILE_OF) }
+    decl.now(s)
+    return s
+}
+pub fn returns(l: &mut fr.List, e: *fr.Node) {
+    if !fr.fun.fails {
+        fr.add(&l, back(Some(e)))
+        return
+    }
+    let v = fr.kept(e, &l)
+    fr.add(&l, fr.when(fr.against(fr.NE, fr.tag(v), 0), back(Some(calls_with(token.CON << 8 | token.FAILED, fr.part(v, 1, bytes_as(0)), Some(fr.part(v, 5, sy.U16)))))))
+    fr.add(&l, back(Some(fr.part(v, 1, sy.U8))))
+}
+pub fn calls(s: *sy.Sym, args: Option<*fr.Item>) -> *fr.Node {
+    decl.use_(s)
+    let c = fr.call_of(fr.CALL, s.ty, args)
+    c.what = s
+    return c as *fr.Node
+}
+pub fn integer_or_bool(n: *fr.Node) { if fr.kind(n) > sy.ENUM && n.ty != fr.LIT { fr.integer(n) } }
+pub fn truth(n: *fr.Node) -> *fr.Node {
+    fr.expect(n, sy.BOOL)
+    return n
+}
+pub fn text() -> *fr.Node {
+    let n = fr.bare(fr.STR, sy.ptr(sy.U8)) as *fr.Text
+    // With room for both, so that neither lies on the other.
+    let k = u16(lex.size)
+    let p = mem.take(k + 1)
+    let from = mem.spare(k)
+    for i in 0..lex.size { p[i] = from[i] }
+    p[lex.size] = 0
+    n.val = p as u16
+    n.len = k
+    lex.next()
+    return n as *fr.Node
+}
+pub fn piece(n: *fr.Node, off: u16, ty: u8) -> *fr.Node {
+    // Made just now for this: nobody else has it, and it can be that part.
+    if n.op == fr.DEREF && n as *u8 == mem.at(mem.high) {
+        n.val += off
+        n.ty = ty
+        return n
+    }
+    if fr.is_place(n) { return fr.part(n, off, ty) }
+    if n.op == fr.DO && fr.is_place((n as *fr.Do).b) { return fr.behind((n as *fr.Do).first, fr.part((n as *fr.Do).b, off, ty)) }
+    var l = fr.List(None, None)
+    let p = fr.part(fr.once(n, &l), off, ty)
+    return fr.after(&l, p)
+}
+// One more or less in a list; without op nothing at all.
+pub fn change(l: &mut fr.List, n: *fr.Node, op: u8) {
+    var e = fr.constant(n.ty, u16(op != 0))
+    if op != 0 { e = fr.node(op, n.ty, part_of(n), e) }
+    fr.sets(&l, n, e)
+}
+pub fn nth(x: *fr.Node, n: u16) -> *fr.Node {
+    var a = x
+    if fr.kind(a) == sy.PTR { a = fr.deref(a) }
+    var t = fr.typed(a)
+    var left = sy.n(t)
+    if sy.k(t) != sy.TUPLE || n >= left { lex.bad(why.THERE_IS_NO) }
+    var off: u16 = 0
+    left -= n
+    for i in 0..n {
+        off += sy.size(sy.to(t))
+        t = sy.res(sy.other(t))
+    }
+    if left != 1 { t = sy.to(t) }
+    return piece(a, off, t)
+}
+// Lists in a new variable start with nothing in them.
+pub fn nothing(l: &mut fr.List, n: *fr.Node) {
+    let t = fr.typed(n)
+    let k = sy.k(t)
+    if k == sy.LIST { change(&l, count(n), 0) }
+    if sy.niche(t) != 0 { fr.sets(&l, n, fr.made(t, None, 1)) }
+    if k == sy.STRUCT {
+        var rest = sy.sym(t).list
+        var off: u16 = 0
+        while let Some(f) = rest {
+            let q = sy.subst(f.ty, t)
+            nothing(&l, fr.part(n, off, q))
+            off += sy.size(q)
+            rest = sy.behind(f)
+        }
+    }
+    if k == sy.ARR {
+        let e = sy.to(t)
+        var b = fr.List(None, None)
+        let p = fr.temp(sy.ptr(e))
+        nothing(&b, fr.one(fr.DEREF, e, p))
+        if b.head == None { return }
+        let from = fr.address(n)
+        from.ty = p.ty
+        fr.starts(&l, p, from)
+        let r = fr.looping(b.head)
+        r.a = Some(fr.compare(fr.NE, p, ahead(from, fr.word(sy.n(t)))))
+        r.step = Some(fr.set(p, ahead(p, fr.word(1))))
+        fr.add(&l, r as *fr.St)
+    }
+}

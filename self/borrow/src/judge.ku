@@ -5,9 +5,6 @@
 // variable that has it. For one variable at a time it is found where it is still used, going
 // backward; then for each value it gets, going forward, what comes across it.
 unsafe
-use event_funs
-use event_uses
-use event_vars
 use con
 use mem
 use say
@@ -131,7 +128,7 @@ fn span(v: *event.Var, i: u16) {
     v.last = i
 }
 fn closure(id: u16) -> *event.Fun {
-    for c in event_funs.of(Some(f)) {
+    for c in event.funs(Some(f)) {
         if c.id == id { return c }
     }
     return f
@@ -146,7 +143,7 @@ fn has(e: *event.Ev, v: *event.Var) -> bool {
     return false
 }
 fn in_closure(id: u16, v: *event.Var) -> bool {
-    for u in event_uses.of(closure(id).uses) {
+    for u in event.uses(closure(id).uses) {
         if u.v == v { return true }
     }
     return false
@@ -318,7 +315,7 @@ fn sum(i: u16, to: *Row) {
 }
 // What a closure has.
 fn inside(id: u16, to: *Row, at: u16) {
-    for u in event_uses.of(closure(id).uses) {
+    for u in event.uses(closure(id).uses) {
         one_of(u, to, at)
     }
 }
@@ -337,10 +334,10 @@ fn one_of(u: *event.Use, to: *Row, at: u16) {
 // Whether v is one of those that the event does it with, or `by` when it is that alone, or that
 // they were made from.
 fn family(e: *event.Ev, v: *event.Var, by: Option<*event.Var>) -> bool {
-    for x in event_vars.of(f.vars) {
+    for x in event.vars(f.vars) {
         x.how &= ~event.MARK
     }
-    for u in event_uses.of(f.uses) {
+    for u in event.uses(f.uses) {
         u.v.how &= ~event.MARK
     }
     if let Some(x) = by { x.how |= event.MARK } else if e.op == event.AT || e.op == event.DEF { var_(e.v).how |= event.MARK }
@@ -361,7 +358,7 @@ fn mark(e: *event.Ev) -> bool {
     for i in 0..e.n {
         if s[i].kind == event.VALUE && one(var_(s[i].v)) { more = true }
         if s[i].kind == event.CLOSURE {
-            for u in event_uses.of(closure(s[i].v).uses) {
+            for u in event.uses(closure(s[i].v).uses) {
                 if one(u.v) { more = true }
             }
         }
@@ -411,7 +408,7 @@ fn itself(e: *event.Ev) {
     let s = srcs(e)
     for i in 0..e.n {
         if s[i].kind != event.CLOSURE || !in_closure(s[i].v, here) { continue }
-        for u in event_uses.of(closure(s[i].v).uses) {
+        for u in event.uses(closure(s[i].v).uses) {
             if !u.change || u.v == here { continue }
             theirs.n = 0
             if u.v.leads == None { one_of(u, &theirs, 0) } else {
@@ -457,7 +454,7 @@ fn look(l: *Loan, what: u16, at: u16, name_: u16) {
 
 // ---- a function ----
 fn spans() {
-    for v in event_vars.of(f.vars) {
+    for v in event.vars(f.vars) {
         v.first = event.NOBODY
         v.made = 0
     }
@@ -471,7 +468,7 @@ fn spans() {
             for k in 0..e.n {
                 if s[k].kind == event.VALUE { span(var_(s[k].v), i) }
                 if s[k].kind == event.CLOSURE {
-                    for x in event_uses.of(closure(s[k].v).uses) {
+                    for x in event.uses(closure(s[k].v).uses) {
                         span(x.v, i)
                     }
                 }
@@ -479,7 +476,7 @@ fn spans() {
         }
         if e.op == event.USE || e.op == event.RETURN || e.op == event.KEEP || e.op == event.AT && (e.kind == event.VIA || e.kind == event.BEHIND) { span(var_(e.v), i) }
     }
-    for v in event_vars.of(f.vars) {
+    for v in event.vars(f.vars) {
         if v.first != event.NOBODY && v.how & event.TEMP == 0 { longer(v) }
     }
 }
@@ -595,7 +592,7 @@ fn leaves(e: *event.Ev, l: *Loan) {
 fn header() {
     if !f.gives || f.up != None { return }
     var n: u8 = 0
-    for v in event_vars.of(f.vars) {
+    for v in event.vars(f.vars) {
         if v.no != 0 && v.off == event.NOBODY {
             let t = v.ty & 111
             let some = v.flags & event.LENT != 0 && t != 40 || t & 79 == 75 || t & 15 == 9 && t & 32 == 0
@@ -608,7 +605,7 @@ fn header() {
 // A closure that uses variables of the function two around it needs the one between for that.
 pub fn share(c: *event.Fun) {
     let Some(up) = c.up else { return }
-    for u in event_uses.of(c.uses) {
+    for u in event.uses(c.uses) {
         if u.v.of != up { event.used(up, u.v, u.change) }
     }
 }

@@ -112,6 +112,8 @@ pub(crate) struct StructDef {
     pub own: bool,
     /// What is called with a value that nobody has taken when its variable ends.
     pub drop: Option<usize>,
+    /// What a `for` calls to get the next value.
+    pub next: Option<usize>,
     module: usize,
 }
 /// In memory: a tag byte, then the values; the size is that of the largest variant.
@@ -187,7 +189,8 @@ pub(crate) enum TS {
     Expr(TE),
     If(TE, Vec<TS>, Vec<TS>),
     While(TE, Vec<TS>),
-    Loop(Vec<TS>),
+    /// The bool: no `break` leaves it, but for those that give the caller a value.
+    Loop(Vec<TS>, bool),
     /// While the first holds (for the first turn too if the bool is set): body, and what
     /// comes after each turn.
     Steps(Option<TE>, bool, Vec<TS>, Vec<TS>),
@@ -265,7 +268,6 @@ pub(crate) struct Cx {
     /// File of the item at hand, its name, and functions that only their own file may call.
     module: usize,
     file: Rc<str>,
-    closed: std::collections::HashSet<String>,
     /// Files that begin with `unsafe`.
     trusted: std::collections::HashSet<usize>,
     outside: std::collections::HashSet<usize>,
@@ -301,16 +303,13 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
         if matches!(n.as_str(), "u8" | "i8" | "u16" | "i16" | "u32" | "i32" | "bool") {
             return err(l, format!("'{n}' is a built-in type"));
         }
-        if !top.public {
-            cx.closed.insert(n.clone());
-        }
         if let Some(p) = seen.insert(n, l) {
             return err(l, format!("'{n}' is already defined on line {p}"));
         }
         match it {
             Item::Struct { name, params, own, .. } => {
                 cx.struct_ids.insert(name.clone(), cx.structs.len());
-                cx.structs.push(StructDef { name: name.clone(), params: params.clone(), fields: vec![], own: *own, drop: None, module: top.module })
+                cx.structs.push(StructDef { name: name.clone(), params: params.clone(), fields: vec![], own: *own, drop: None, next: None, module: top.module })
             }
             Item::Enum { name, params, variants, line } => {
                 if variants.is_empty() || variants.len() > 256 {
@@ -418,20 +417,31 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
     for top in items {
         *file = top.file.clone();
         cx.file = top.file.clone();
-        let Item::Struct { name, own: true, params, drop, line, .. } = &top.item else { continue };
+        let Item::Struct { name, own, params, drop, next, line, .. } = &top.item else { continue };
         let id = cx.struct_ids[name];
-        let Some((d, at)) = drop else {
+        if *own && drop.is_none() {
             return err(*line, format!("an own struct names what drops it: own struct {name} {{ ... }} drop close"));
-        };
-        if !params.is_empty() {
-            return err(*line, "an own struct cannot have type parameters");
         }
-        let Some(&f) = cx.fn_ids.get(d) else { return err(*at, format!("there is no fn '{d}'")) };
-        let s = &cx.sigs[f];
-        if s.lent != [Lend::No] || !matches!(&s.params[0], Ty::Struct(i, _) if *i == id) || cx.own(&s.ret) {
-            return err(*at, format!("'{d}' has to be a fn that takes a {name} and nothing else"));
+        if !params.is_empty() && (*own || next.is_some()) {
+            return err(*line, "a struct that names its drop or next cannot have type parameters");
         }
-        cx.structs[id].drop = Some(f)
+        let this = |t: &Ty| matches!(t, Ty::Struct(i, _) if *i == id);
+        if let Some((d, at)) = drop {
+            let Some(&f) = cx.fn_ids.get(d) else { return err(*at, format!("there is no fn '{d}'")) };
+            let s = &cx.sigs[f];
+            if s.lent != [Lend::No] || !this(&s.params[0]) || cx.own(&s.ret) {
+                return err(*at, format!("'{d}' has to be a fn that takes a {name} and nothing else"));
+            }
+            cx.structs[id].drop = Some(f)
+        }
+        if let Some((n, at)) = next {
+            let Some(&f) = cx.fn_ids.get(n) else { return err(*at, format!("there is no fn '{n}'")) };
+            let s = &cx.sigs[f];
+            if s.lent != [Lend::Write] || !matches!(&s.params[0], Ty::Ptr(t) if this(t)) || !matches!(&s.ret, Ty::Enum(o, _) if cx.enums[*o].name == "Option") {
+                return err(*at, format!("'{n}' has to be a fn(&mut {name}) -> Option<...>"));
+            }
+            cx.structs[id].next = Some(f)
+        }
     }
     let mut globals = Vec::new();
     for top in items {
@@ -1211,6 +1221,13 @@ pub(crate) struct FnCx<'a> {
     /// In a closure of a chain: 'return' stands only at its end.
     pub(crate) chained: bool,
     ret: Ty,
+    /// What the last statement of the next block has to give, if anything, and where that goes:
+    /// into a variable, or back to the caller.
+    sink: Option<Ty>,
+    goal: Option<V>,
+    /// The same for `break` in the loop at hand, and whether there was one without a value.
+    outlet: Option<(Ty, Option<V>)>,
+    left: bool,
     ivars: Vec<ir::Var>,
     out: Option<V>,
     /// Parameters that hold an address instead of the value.
@@ -1254,7 +1271,7 @@ impl<'a> FnCx<'a> {
             pre: vec![],
             late: false,
             cx, slots: vec![], vars: vec![], scope: vec![vec![]], lits: vec![], ranges: vec![],
-            loops: 0, chained: false, ret: Ty::Void, ivars: vec![], out: None, boxed: vec![], split: vec![],
+            loops: 0, chained: false, ret: Ty::Void, sink: None, goal: None, outlet: None, left: false, ivars: vec![], out: None, boxed: vec![], split: vec![],
             clos: vec![], level: 0, pairs: HashMap::new(), caught: vec![], block_var: None, first: 0, envs: vec![], up: vec![], used: vec![],
         }
     }
@@ -1268,7 +1285,8 @@ impl<'a> FnCx<'a> {
             c.vars[v].lent = if matches!(t, Ty::Clo(_)) { Lend::No } else { *lent };
             c.vars[v].param = true
         }
-        let mut body = c.block(&f.body)?;
+        let ret = c.ret.clone();
+        let mut body = c.arm(&f.body, &Some(ret).filter(|t| *t != Ty::Void))?;
         if f.never && !returns(&body) {
             return err(f.end_line, format!("'{}' never comes back, but its end can be reached", f.name));
         }
@@ -1609,7 +1627,8 @@ impl<'a> FnCx<'a> {
         matches!(self.res(&e.ty), Ty::Slice(_, true)) || from(self, e, &[])
     }
     fn differ(&self, e: TE, have: &Ty, w: &Ty) -> Res<TE> {
-        let (h, w2) = (self.cx.show(&self.res(have)), self.cx.show(w));
+        let show = |t: &Ty| if matches!(t, Ty::Var(_)) && self.is_int(t) { "an integer".into() } else { self.cx.show(t) };
+        let (h, w2) = (show(&self.res(have)), show(&self.res(w)));
         let hint = if have.int() && w.int() { format!("; write {w2}(...) to convert") } else { String::new() };
         err(e.line, format!("expected {w2}, found {h}{hint}"))
     }
@@ -1625,11 +1644,41 @@ impl<'a> FnCx<'a> {
     fn block(&mut self, b: &[Stmt]) -> Res<Vec<TS>> {
         self.scope.push(vec![]);
         let mut out = Vec::new();
-        for s in b {
+        let want = self.sink.take();
+        for (n, s) in b.iter().enumerate() {
+            if n + 1 == b.len() {
+                self.sink = want.clone()
+            }
             self.stmt(s, &mut out)?
         }
         self.end_scope(&mut out);
         Ok(out)
+    }
+    /// A block whose last statement gives a value, if one is wanted.
+    fn arm(&mut self, b: &[Stmt], want: &Option<Ty>) -> Res<Vec<TS>> {
+        self.sink = want.clone();
+        let r = self.block(b);
+        self.sink = None;
+        r
+    }
+    fn give(&mut self, e: TE, out: &mut Vec<TS>) {
+        out.push(match self.goal {
+            Some(v) => TS::Set(TE { k: TEK::Local(v), ty: self.vars[v].ty.clone(), line: e.line }, e),
+            None => TS::Return(Some(e)),
+        })
+    }
+    /// An if, a match, a block or a loop that is a value.
+    fn value(&mut self, s: &Stmt, want: Ty) -> Res<TE> {
+        let v = self.declare(".v", want.clone(), true, s.line);
+        let goal = self.goal.replace(v);
+        self.sink = Some(want.clone());
+        let mut b = vec![TS::Decl(v)];
+        self.stmt(s, &mut b)?;
+        self.goal = goal;
+        if !leaves(&b, Some(v)) {
+            return err(s.line, "this gives nothing");
+        }
+        Ok(TE { k: TEK::Do(b, Box::new(TE { k: TEK::Local(v), ty: want.clone(), line: s.line })), ty: want, line: s.line })
     }
     pub(crate) fn end_scope(&mut self, out: &mut Vec<TS>) {
         let v = self.scope.pop().unwrap();
@@ -1638,9 +1687,15 @@ impl<'a> FnCx<'a> {
         }
     }
     pub(crate) fn loop_block(&mut self, b: &[Stmt]) -> Res<Vec<TS>> {
+        self.in_loop(|c| c.block(b))
+    }
+    /// Where `break` and `continue` are those of another loop.
+    fn in_loop<T>(&mut self, f: impl FnOnce(&mut Self) -> Res<T>) -> Res<T> {
+        let (out, left) = (self.outlet.take(), self.left);
         self.loops += 1;
-        let r = self.block(b);
+        let r = f(self);
         self.loops -= 1;
+        (self.outlet, self.left) = (out, left);
         r
     }
     /// The ends of a range and the type of its values.
@@ -1663,19 +1718,9 @@ impl<'a> FnCx<'a> {
         };
         Ok((a, b, t))
     }
-    /// The function 'next' in the file of a struct, if it is one to go over.
+    /// What gives the next value of a struct that says so.
     pub(crate) fn next_of(&self, id: usize) -> Option<usize> {
-        let next = match self.cx.structs[id].name.rsplit_once('.') {
-            Some((m, _)) => format!("{m}.next"),
-            None => "next".into(),
-        };
-        if self.cx.closed.contains(&next) && self.cx.structs[id].module != self.cx.module {
-            return None;
-        }
-        self.cx.fn_ids.get(&next).copied().filter(|f| {
-            let s = &self.cx.sigs[*f];
-            s.lent == [Lend::Write] && matches!(&s.params[0], Ty::Ptr(t) if matches!(&**t, Ty::Struct(i, _) if *i == id)) && matches!(&s.ret, Ty::Enum(o, _) if self.cx.enums[*o].name == "Option")
-        })
+        self.cx.structs[id].next
     }
     fn cond(&mut self, e: &Expr) -> Res<TE> {
         let c = self.expr(e)?;
@@ -1902,6 +1947,7 @@ impl<'a> FnCx<'a> {
     }
     pub(crate) fn stmt(&mut self, s: &Stmt, out: &mut Vec<TS>) -> Res<()> {
         let line = s.line;
+        let want = self.sink.take();
         match &s.k {
             SK::Var { name, mutable, ty, init } => {
                 let t = match ty {
@@ -1958,7 +2004,7 @@ impl<'a> FnCx<'a> {
             SK::LetElse { mutable, pat, init, other } => {
                 let e = self.looked(init)?;
                 let other = self.block(other)?;
-                if !leaves(&other) {
+                if !leaves(&other, None) {
                     return err(line, "the block after else must leave: return, break, continue, or a call that never comes back");
                 }
                 let (k, binds) = self.pattern(pat, &e, *mutable)?;
@@ -1984,7 +2030,17 @@ impl<'a> FnCx<'a> {
                 out.push(if op.is_some() { TS::Update(l, v) } else { TS::Set(l, v) })
             }
             SK::Expr(e) => {
-                let x = self.expr(e)?;
+                let x = match &want {
+                    Some(t) => self.wanted(e, t)?,
+                    None => self.expr(e)?,
+                };
+                if let Some(t) = want
+                    && self.res(&x.ty) != Ty::Void
+                {
+                    let x = self.fit(x, &t)?;
+                    self.give(x, out);
+                    return Ok(());
+                }
                 if !matches!(x.k, TEK::Call(..) | TEK::CallP(..) | TEK::Replace(..) | TEK::Do(..) | TEK::Panic(_)) {
                     return err(line, "this expression has no effect");
                 }
@@ -1998,31 +2054,36 @@ impl<'a> FnCx<'a> {
                 self.scope.push(vec![]);
                 let s = match self.test(c)? {
                     Test::Is(c) => {
-                        let mut t = self.block(t)?;
+                        let mut t = self.arm(t, &want)?;
                         self.end_scope(&mut t);
-                        TS::If(c, t, self.block(e)?)
+                        TS::If(c, t, self.arm(e, &want)?)
                     }
                     Test::Find(x, k, binds) => {
-                        let mut t = self.block(t)?;
+                        let mut t = self.arm(t, &want)?;
                         self.end_scope(&mut t);
-                        TS::MatchE(x, vec![(vec![k as i64], binds, t)], self.block(e)?, false)
+                        TS::MatchE(x, vec![(vec![k as i64], binds, t)], self.arm(e, &want)?, false)
                     }
                 };
                 out.push(s)
             }
             SK::While(c, b) => {
                 self.scope.push(vec![]);
-                let c = self.test(c)?;
+                let c = self.in_loop(|x| x.test(c))?;
                 let mut b = self.loop_block(b)?;
                 self.end_scope(&mut b);
                 out.push(match c {
                     Test::Is(c) => TS::While(c, b),
-                    Test::Find(x, k, binds) => TS::Loop(vec![TS::MatchE(x, vec![(vec![k as i64], binds, b)], vec![TS::Break], false)]),
+                    Test::Find(x, k, binds) => TS::Loop(vec![TS::MatchE(x, vec![(vec![k as i64], binds, b)], vec![TS::Break], false)], false),
                 })
             }
             SK::Loop(b) => {
-                let b = self.loop_block(b)?;
-                out.push(TS::Loop(b))
+                let goal = self.goal;
+                let (b, stays) = self.in_loop(|c| {
+                    c.outlet = want.map(|t| (t, goal));
+                    c.left = false;
+                    Ok((c.block(b)?, !c.left))
+                })?;
+                out.push(TS::Loop(b, stays))
             }
             SK::For { var, lo, hi, body } => {
                 let (a, b, t) = self.range(lo, hi, line)?;
@@ -2081,7 +2142,7 @@ impl<'a> FnCx<'a> {
                 }
                 if let Ty::Enum(id, _) = self.res(&e.ty) {
                     self.mark_place(&e);
-                    return self.match_enum(e, id, arms, other, line, out);
+                    return self.match_enum(e, id, arms, other, line, &want, out);
                 }
                 if self.res(&e.ty) != Ty::Bool {
                     self.need_int(&e)?
@@ -2106,7 +2167,7 @@ impl<'a> FnCx<'a> {
                         }
                         ks.push(c.v)
                     }
-                    v.push((ks, self.block(b)?))
+                    v.push((ks, self.arm(b, &want)?))
                 }
                 let all = match self.res(&e.ty) {
                     Ty::Bool => 2,
@@ -2115,17 +2176,33 @@ impl<'a> FnCx<'a> {
                 };
                 let full = seen.len() == all;
                 let o = match other {
-                    Some(b) => self.block(b)?,
+                    Some(b) => self.arm(b, &want)?,
                     None if full => vec![],
                     None => return err(line, "match does not cover every value; add '_ => ...' ('_ => {}' to do nothing)"),
                 };
                 out.push(TS::Match(e, v, o, full))
             }
-            SK::Break | SK::Continue => {
+            SK::Break(_) | SK::Continue => {
                 if self.loops == 0 {
                     return err(line, "break and continue belong in a loop");
                 }
-                out.push(if matches!(s.k, SK::Break) { TS::Break } else { TS::Continue })
+                if let SK::Break(Some(e)) = &s.k {
+                    let Some((t, to)) = self.outlet.clone() else { return err(line, "this loop is no value, so break stands alone") };
+                    let x = self.wanted(e, &t)?;
+                    if self.res(&x.ty) == Ty::Void {
+                        return err(line, "this gives nothing");
+                    }
+                    let x = self.fit(x, &t)?;
+                    let goal = std::mem::replace(&mut self.goal, to);
+                    self.give(x, out);
+                    self.goal = goal;
+                    if to.is_none() {
+                        return Ok(());
+                    }
+                } else if let SK::Break(None) = s.k {
+                    self.left = true
+                }
+                out.push(if matches!(s.k, SK::Continue) { TS::Continue } else { TS::Break })
             }
             SK::Return(e) => {
                 if self.chained {
@@ -2144,13 +2221,13 @@ impl<'a> FnCx<'a> {
                 out.push(TS::Return(e))
             }
             SK::Block(b) => {
-                let b = self.block(b)?;
+                let b = self.arm(b, &want)?;
                 out.extend(b)
             }
         }
         Ok(())
     }
-    fn match_enum(&mut self, e: TE, id: usize, arms: &[(Vec<Expr>, ast::Block)], other: &Option<ast::Block>, line: u32, out: &mut Vec<TS>) -> Res<()> {
+    fn match_enum(&mut self, e: TE, id: usize, arms: &[(Vec<Expr>, ast::Block)], other: &Option<ast::Block>, line: u32, want: &Option<Ty>, out: &mut Vec<TS>) -> Res<()> {
         let mut v = Vec::new();
         let mut seen: Vec<usize> = Vec::new();
         for (keys, b) in arms {
@@ -2169,7 +2246,7 @@ impl<'a> FnCx<'a> {
                 tags.push(t as i64);
                 binds.extend(found)
             }
-            let mut b = self.block(b)?;
+            let mut b = self.arm(b, want)?;
             self.end_scope(&mut b);
             v.push((tags, binds, b))
         }
@@ -2178,7 +2255,7 @@ impl<'a> FnCx<'a> {
         let full = missing.is_empty();
         let o = match other {
             Some(_) if full => return err(line, "every variant is matched, so '_' is never used"),
-            Some(b) => self.block(b)?,
+            Some(b) => self.arm(b, want)?,
             None if full => vec![],
             None => return err(line, format!("match on {} misses {}", d.name, missing.join(", "))),
         };
@@ -2319,6 +2396,10 @@ impl<'a> FnCx<'a> {
             EK::Bin(op, a, b) => {
                 let (a, b) = (self.expr(a)?, self.expr(b)?);
                 self.bin(*op, a, b, line)
+            }
+            EK::Stmt(s) => {
+                let t = self.fresh(Slot::Any);
+                return self.value(s, t);
             }
             EK::Range(..) => err(line, "a range belongs in a 'for' or at the start of a chain"),
             EK::Closure(..) => err(line, "a closure needs a place that says its type: a parameter of type &fn(...), or fn(...) if it uses no outer variables"),
@@ -2858,20 +2939,11 @@ impl<'a> FnCx<'a> {
     #[allow(clippy::too_many_arguments)]
     fn iterate(&mut self, id: usize, var: &str, by_ref: bool, arr: &Expr, place: bool, body: &[Stmt], line: u32, out: &mut Vec<TS>) -> Res<()> {
         let name = self.cx.structs[id].name.clone();
-        let next = match name.rsplit_once('.') {
-            Some((m, _)) => format!("{m}.next"),
-            None => "next".into(),
-        };
         let own = Ty::Struct(id, Rc::default());
-        let fits = self.cx.fn_ids.get(&next).map(|f| self.cx.sigs[*f].clone()).is_some_and(|s| {
-            s.lent == [Lend::Write] && matches!(&s.params[0], Ty::Ptr(t) if matches!(&**t, Ty::Struct(i, _) if *i == id)) && matches!(&s.ret, Ty::Enum(o, _) if self.cx.enums[*o].name == "Option")
-        });
-        if !fits {
-            return err(line, format!("'for' over a {} needs a function {next}(&mut {}) -> Option<...>", self.cx.show(&own), self.cx.show(&own)));
-        }
-        if self.cx.closed.contains(&next) && self.cx.structs[id].module != self.cx.module {
-            return err(line, format!("{next} is not pub"));
-        }
+        let Some(f) = self.next_of(id) else {
+            return err(line, format!("'for' over a {name} needs to know what gives the next one: struct {name} {{ ... }} next step"));
+        };
+        let next = self.cx.fn_ids.iter().find(|n| *n.1 == f).unwrap().0.clone();
         if by_ref {
             return err(line, format!("write 'for {var} in it'; a {name} gives its values one by one"));
         }
@@ -2895,7 +2967,7 @@ impl<'a> FnCx<'a> {
         let call = ex(EK::Call(next, vec![ex(EK::Addr(Box::new(it)))]));
         let some = ex(EK::Call("Some".into(), vec![ex(EK::Name(var.into()))]));
         let none = ex(EK::Name("None".into()));
-        self.stmt(&st(SK::Loop(vec![st(SK::Match(call, vec![(vec![some], body.to_vec()), (vec![none], vec![st(SK::Break)])], None))])), out)?;
+        self.stmt(&st(SK::Loop(vec![st(SK::Match(call, vec![(vec![some], body.to_vec()), (vec![none], vec![st(SK::Break(None))])], None))])), out)?;
         self.end_scope(out);
         Ok(())
     }
@@ -3076,6 +3148,9 @@ impl<'a> FnCx<'a> {
         {
             return Ok(TE { k: TEK::Empty, ty: t, line: e.line });
         }
+        if let EK::Stmt(s) = &e.k {
+            return self.value(s, want.clone());
+        }
         self.expr(e)
     }
     fn closure(&mut self, e: &Expr, f: &Rc<FnTy>) -> Res<usize> {
@@ -3085,6 +3160,7 @@ impl<'a> FnCx<'a> {
         }
         let n = self.clos.len();
         let (parent, loops, ret) = (std::mem::replace(&mut self.level, n + 1), std::mem::take(&mut self.loops), std::mem::replace(&mut self.ret, f.ret.clone()));
+        let goal = self.goal.take();
         self.scope.push(vec![]);
         let env = self.declare(".env", Ty::Ptr(Rc::new(Ty::U8)), false, e.line);
         self.vars[env].param = true;
@@ -3100,14 +3176,14 @@ impl<'a> FnCx<'a> {
             let SK::Expr(x) = &body[0].k else { unreachable!() };
             self.block(&[Stmt { k: SK::Return(Some(x.clone())), line: e.line }])?
         } else {
-            self.block(body)?
+            self.arm(body, &Some(f.ret.clone()).filter(|t| *t != Ty::Void))?
         };
         if f.ret != Ty::Void && !returns(&b) {
             return err(e.line, format!("this closure can end without returning a {}", self.cx.show(&f.ret)));
         }
         self.clos[n].body = b;
         self.scope.pop();
-        (self.level, self.loops, self.ret) = (parent, loops, ret);
+        (self.level, self.loops, self.ret, self.goal) = (parent, loops, ret, goal);
         Ok(n)
     }
     /// A variable by name. One of an enclosing function is caught by the closures in between.
@@ -3522,7 +3598,7 @@ impl<'a> FnCx<'a> {
                 let (top, bot) = if *first { (cond, None) } else { (None, cond) };
                 self.pre.push(S::Loop(ir::Loop { top, body, step, bot, trips: 10.0, guess: 0.0, count: None }))
             }
-            TS::Loop(b) => {
+            TS::Loop(b, _) => {
                 let body = self.low_block(b)?;
                 self.pre.push(S::Loop(ir::Loop { top: None, body, step: vec![], bot: None, trips: 10.0, guess: 0.0, count: None }))
             }
@@ -4711,19 +4787,21 @@ fn returns(b: &[TS]) -> bool {
     b.iter().any(|s| match s {
         TS::Return(_) | TS::Never | TS::Expr(TE { k: TEK::Panic(_), .. }) => true,
         TS::If(_, t, e) => returns(t) && returns(e),
-        TS::Loop(b) | TS::Steps(None, _, b, _) => !breaks(b),
+        TS::Loop(_, stays) => *stays,
+        TS::Steps(None, _, b, _) => !breaks(b),
         TS::Match(_, a, o, full) => a.iter().all(|x| returns(&x.1)) && (*full || returns(o)),
         TS::MatchE(_, a, o, full) => a.iter().all(|x| returns(&x.2)) && (*full || returns(o)),
         _ => false,
     })
 }
-/// Control does not get past the end of these.
-fn leaves(b: &[TS]) -> bool {
+/// Control does not get past the end of these, or they give this variable its value.
+fn leaves(b: &[TS], v: Option<V>) -> bool {
     returns(b) || b.iter().any(|s| match s {
         TS::Break | TS::Continue => true,
-        TS::If(_, t, e) => leaves(t) && leaves(e),
-        TS::Match(_, a, o, full) => a.iter().all(|x| leaves(&x.1)) && (*full || leaves(o)),
-        TS::MatchE(_, a, o, full) => a.iter().all(|x| leaves(&x.2)) && (*full || leaves(o)),
+        TS::Set(TE { k: TEK::Local(x), .. }, _) => v == Some(*x),
+        TS::If(_, t, e) => leaves(t, v) && leaves(e, v),
+        TS::Match(_, a, o, full) => a.iter().all(|x| leaves(&x.1, v)) && (*full || leaves(o, v)),
+        TS::MatchE(_, a, o, full) => a.iter().all(|x| leaves(&x.2, v)) && (*full || leaves(o, v)),
         _ => false,
     })
 }

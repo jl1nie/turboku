@@ -1,0 +1,650 @@
+// Expressions, from their tokens.
+unsafe
+use mem
+use lex
+use token
+use why
+use sy
+use file
+use fr
+use decl
+use ops
+use take
+use chain
+
+fn look(n: u16) -> Option<*fr.Var> {
+    var rest = fr.fun.vars
+    while let Some(v) = rest && v.name != n { rest = v.next }
+    return rest
+}
+// `short`: the last one may be missing, and is 0 then.
+fn values(l: Option<*sy.Field>, of: u8, short: bool) -> Option<*fr.Item> {
+    var r = fr.Items(None, None)
+    var rest = l
+    if rest != None || lex.tok == '(' {
+        lex.left()
+        while let Some(f) = rest {
+            if lex.tok == ')' { lex.bad(why.A_VALUE_IS) }
+            fr.item(&r, given(sy.subst(f.ty, of)))
+            rest = sy.behind(f)
+            if short && rest != None && lex.tok == ')' {
+                fr.item(&r, fr.word(0))
+                break
+            }
+            if rest != None { lex.comma() }
+        }
+        lex.right()
+    }
+    return r.head
+}
+fn build(s: *sy.Sym, n: u16) -> *fr.Node {
+    let v = ops.variant(s, n)
+    let t = ops.opened(s)
+    let a = values(sy.values(v), t, false)
+    if a == None && sy.k(t) == sy.ENUM && s.val == 0 && sy.size(t) == 1 { return fr.constant(t, u16(v.ty)) }
+    return fr.made(t, a, u16(v.ty) + 1)
+}
+// A variable by its name. That of an outer function is reached by way of what it left.
+fn reach(v: *fr.Var) -> *fr.Node {
+    let Some(e) = fr.envs[v.how + 1] else { return fr.local(v) }
+    if v.how == fr.level { return fr.local(v) }
+    v.flags |= fr.VCAUGHT | fr.VADDR
+    e.flags |= fr.VUSED
+    return fr.one(fr.DEREF, v.ty, fr.node(fr.OFF, sy.ptr(v.ty), reach(e), v as *fr.Node))
+}
+// A value for a place whose type is known: that may be a closure.
+pub fn given(want: u8) -> *fr.Node {
+    if lex.tok == '[' && sy.k(want) == sy.LIST {
+        // Only [].
+        lex.next()
+        lex.want(']')
+        var l = fr.List(None, None)
+        let v = fr.temp(want)
+        ops.nothing(&l, v)
+        return fr.after(&l, v)
+    }
+    if ops.is_closure() {
+        if sy.k(want) != sy.FUN { lex.bad(why.A_CLOSURE_NEEDS) }
+        return closure(sy.res(want), false)
+    }
+    if is_value(lex.tok) { return fr.value(want) }
+    return ops.fit(expr(), want)
+}
+// These are statements, too.
+pub fn is_value(t: u8) -> bool { return t == token.IF || t == token.MATCH || t == '{' || t == token.LOOP }
+fn argument(ty: u8, how: u8) -> *fr.Node {
+    let t = sy.res(ty)
+    if sy.k(t) == sy.CLO {
+        if ops.is_closure() { return closure(sy.to(t), true) }
+        lex.want('&')
+        lending = true
+        let e = unary()
+        if fr.kind(e) == sy.CLO {
+            fr.expect(e, t)
+            return e
+        }
+        return fr.node(fr.PAIR, t, fr.constant(sy.ptr(sy.U8), 0), ops.fit(e, sy.to(t)))
+    }
+    if how != 0 { return lent(ty, how) }
+    return given(ty)
+}
+pub fn parameter(n: u16, ty: u8, how: u8) {
+    var t = ty
+    sy.seen(t)
+    var flags = fr.VMUT | fr.VPARAM
+    let w = sy.width(t)
+    if how != 0 || w == 0 || w == 3 {
+        // For the next stage: 0 when it may be changed, 1 when it is given, 2 when it is to read.
+        t = sy.make(sy.PTR, t, 0, u16(how == 0) + u16(how == sy.READ) * 2)
+        flags = fr.VLENT | fr.VPARAM
+        if how == sy.READ { flags |= fr.VREAD }
+    }
+    let v = fr.declare(t, n, flags)
+    // A large one that comes by value.
+    if how == 0 { v.lo = 1 }
+}
+pub fn large_result() {
+    fr.fun.result = None
+    // main gives a number, also when it is written with an Error.
+    if !fr.fun.fails && fr.fun.ret != sy.VOID && sy.width(fr.fun.ret) == 0 { fr.fun.result = Some(fr.fresh(sy.ptr(fr.fun.ret), fr.VPARAM)) }
+}
+fn closure(t: u8, lend: bool) -> *fr.Node {
+    let c = mem.take(sizeof(fr.Clo)) as *fr.Clo
+    // What belongs to the function around it.
+    let outer = fr.fun
+    let line = lex.line
+    fr.level += 1
+    if fr.level == fr.LEVELS { lex.bad(why.CLOSURES_INSIDE_OF) }
+    ops.begins(sy.to(t))
+    var p = sy.other(t)
+    if !lex.eat(token.OR) {
+        lex.want('|')
+        while lex.tok != '|' {
+            if p == 0 { lex.bad(why.THIS_CLOSURE_NAMES) }
+            parameter(lex.id(), sy.to(p), u8(sy.n(p)))
+            p = sy.other(p)
+            if !lex.eat(',') { break }
+        }
+        lex.want('|')
+    }
+    if p != 0 { lex.bad(why.THIS_CLOSURE_GETS) }
+    large_result()
+    let env = fr.fresh(sy.ptr(sy.U8), fr.VPARAM)
+    fr.envs[fr.level] = Some(env)
+    var b = fr.List(None, None)
+    if lex.tok == '{' { b.head = fr.block() } else if fr.fun.ret == sy.VOID { fr.add(&b, fr.does(fr.EXPR, expr())) } else { ops.returns(&b, given(fr.fun.ret)) }
+    // Without outer variables it is a function like any other.
+    if env.flags & fr.VUSED == 0 { env.flags = 0 } else if !lend { lex.bad(why.THIS_CLOSURE_USES) }
+    let s = mem.take(sizeof(sy.Sym)) as *sy.Sym
+    file.ids += 1
+    s.val = file.ids
+    s.flags = 0
+    s.ty = sy.VOID
+    c.* = fr.Clo(fr.closures, b.head, fr.fun.all, fr.fun.result, env, file.ids - 1, fr.fun.ret, line)
+    fr.closures = Some(c)
+    fr.level -= 1
+    fr.fun = outer
+    let f = ops.function(s, t)
+    if !lend { return f }
+    var at = fr.constant(sy.ptr(sy.U8), 0)
+    if env.flags != 0 { at = fr.bare(fr.HERE, sy.ptr(sy.U8)) }
+    return fr.node(fr.PAIR, sy.make(sy.CLO, t, 0, 0), at, f)
+}
+// A function that is a value.
+fn call_value(e: *fr.Node) -> *fr.Node {
+    let t = fr.typed(e)
+    var f = t
+    if sy.k(t) == sy.CLO { f = sy.to(t) }
+    if e.ty == fr.LIT || sy.k(f) != sy.FUN { lex.bad(why.ONLY_FUNCTIONS_CAN) }
+    var l = fr.List(None, None)
+    var to = e
+    if sy.k(t) == sy.FUN && !fr.simple(e) { to = fr.once(e, &l) }
+    var r = fr.Items(None, None)
+    lex.left()
+    var p = sy.other(f)
+    while p != 0 {
+        if lex.tok == ')' { lex.bad(why.A_VALUE_IS) }
+        fr.item(&r, argument(sy.to(p), u8(sy.n(p))))
+        p = sy.other(p)
+        if p != 0 { lex.comma() } else { lex.eat(',') }
+    }
+    lex.right()
+    fr.item(&r, to)
+    return fr.after(&l, fr.call_of(fr.CALLV, sy.to(f), r.head) as *fr.Node)
+}
+fn lent(ty: u8, how: u8) -> *fr.Node {
+    lex.want('&')
+    let e = unary()
+    if !fr.is_place(e) { lex.bad(why.NEEDS_SOMETHING_IN) }
+    fr.same(e, ty)
+    return take.where_is(e, e, how, u16(how == sy.READ) * 3 + 1)
+}
+fn call(s: *sy.Sym) -> *fr.Node {
+    var r = fr.Items(None, None)
+    lex.left()
+    var p = sy.params(s)
+    while p.* != 0 {
+        if lex.tok == ')' { lex.wrong(why.TAKES_MORE_THAN, sy.name(s)) }
+        p = sy.param(p)
+        fr.item(&r, argument(sy.pty, sy.phow))
+        if p.* != 0 { lex.comma() } else { lex.eat(',') }
+    }
+    lex.right()
+    return ops.calls(s, r.head)
+}
+fn symbol(s: *sy.Sym) -> *fr.Node {
+    decl.now(s)
+    match s.what & sy.KIND {
+        sy.CONST => {
+            let n = fr.number(u8(s.flags & sy.MUT != 0), s.pos)
+            if s.flags & sy.READY == 0 {
+                n.val = decl.said
+                (n as *fr.Const).high = decl.said_high
+            }
+            if s.ty != sy.VOID { n.ty = s.ty }
+            return n
+        }
+        sy.GLOBAL => {
+            decl.use_(s)
+            return fr.one(fr.GLOB, s.ty, s as *fr.Node)
+        }
+        sy.FN => {
+            if lex.tok == '(' { return call(s) }
+            decl.use_(s)
+            return ops.function(s, sy.make(sy.FUN, s.ty, decl.args_of(sy.params(s)), 0))
+        }
+        _ => {}
+    }
+    if sy.k(s.ty) == sy.ENUM {
+        lex.want('.')
+        return build(s, lex.id())
+    }
+    if sy.k(s.ty) == sy.STRUCT {
+        fr.inside(s)
+        let t = ops.opened(s)
+        // An Error may have a number behind its text.
+        return fr.made(t, values(s.list, t, s.what & sy.FILE == 0 && s.what & sy.KIND == sy.TYPE && sy.name(s) == token.ERROR), 0)
+    }
+    lex.left()
+    let n = expr()
+    lex.right()
+    ops.integer_or_bool(n)
+    return ops.cast(n, s.ty)
+}
+fn replaced(a: *fr.Node, l: &mut fr.List) -> *fr.Node {
+    fr.writable(a)
+    lex.comma()
+    // The new value is there before its place is looked for.
+    var b = given(a.ty)
+    if (b.op != fr.LOCAL || sy.has_owner(a.ty)) && b.op != fr.CONST && (b.op != fr.MAKE || (b as *fr.Call).args != None) { b = fr.kept(b, &l) }
+    let p = fr.place_once(a, &l)
+    let r = fr.temp(p.ty)
+    fr.bind(&l, r, p)
+    let s = fr.set(fr.part(p, 0, p.ty), b)
+    s.val = 1
+    fr.add(&l, s)
+    return r
+}
+var lending: bool               // what comes is lent on
+fn name(n: u16) -> *fr.Node {
+    let may = lending || lex.tok == '('
+    lending = false
+    if let Some(v) = look(n) {
+        let r = reach(v)
+        if !may && sy.k(v.ty) == sy.CLO { lex.wrong(why.CALL_OR_LEND, n) }
+        if v.flags & fr.VLENT != 0 { return fr.one(fr.DEREF, sy.to(v.ty), r) }
+        return r
+    }
+    if lex.tok == '.' {
+        let f = sy.file_of(n)
+        if f != sy.NOWHERE {
+            lex.next()
+            return symbol(sy.there(f))
+        }
+    }
+    if let Some(s) = sy.known(n) { return symbol(s) }
+    if let Some(e) = ops.owner(n) { return build(e, n) }
+    if n > token.REPLACE { lex.wrong(why.IS_NOT_DEFINED, n) }
+    lex.left()
+    var l = fr.List(None, None)
+    let a = expr()
+    var r = a
+    match n {
+        token.MIN | token.MAX => {
+            lex.comma()
+            let b = expr()
+            fr.integer(a)
+            fr.integer(b)
+            ops.both(a, b)
+            r = fr.kept(a, &l)
+            let y = fr.once(b, &l)
+            var op = fr.LT
+            if n == token.MAX { op = fr.GT }
+            fr.add(&l, fr.when(fr.compare(op, ops.part_of(y), r), fr.set(r, y)))
+        }
+        token.ABS => {
+            fr.integer(a)
+            r = fr.kept(a, &l)
+            fr.add(&l, fr.when(fr.against(fr.LT, r, 0), fr.set(r, fr.one(fr.NEG, a.ty, r))))
+        }
+        token.PANIC => {
+            fr.add(&l, fr.does(fr.PANIC, ops.fit(a, sy.ptr(sy.U8))))
+            r = fr.constant(sy.VOID, 0)
+        }
+        token.ASSERT => {
+            let t = fr.bare(fr.STR, sy.ptr(sy.U8)) as *fr.Text
+            t.val = where()
+            t.len = 0
+            fr.add(&l, fr.when(fr.unless(ops.truth(a)), fr.does(fr.PANIC, t as *fr.Node)))
+            r = fr.constant(sy.VOID, 0)
+        }
+        _ => r = replaced(a, &l)
+    }
+    lex.right()
+    return fr.after(&l, r)
+}
+// "file.ku:line" for assert.
+fn where() -> u16 {
+    let t = lex.spell(lex.files[lex.file].name)
+    let p = mem.take(t.len + 11)
+    var k: u16 = 0
+    for c in t {
+        p[k] = c
+        k += 1
+    }
+    let e: *u8 = ".ku:"
+    for i in 0..4 {
+        p[k] = e[i]
+        k += 1
+    }
+    let line = lex.line
+    var d: u16 = 10000
+    while d > line { d /= 10 }
+    while d != 0 {
+        p[k] = u8(line / d % 10) + '0'
+        k += 1
+        d /= 10
+    }
+    p[k] = 0
+    return p as u16
+}
+// print and format: a call for each text and each value.
+fn written(into: bool) -> *fr.Node {
+    var l = fr.List(None, None)
+    let bytes = ops.bytes_as(0)
+    var to = fr.nothing_at_all()
+    var at = to
+    lex.next()
+    lex.left()
+    if into {
+        to = fr.kept(ops.fit(expr(), ops.bytes_as(1)), &l)
+        at = fr.kept(fr.word(0), &l)
+        lex.comma()
+    }
+    while !lex.eat(')') {
+        var e = to
+        if lex.tok == token.STR {
+            e = ops.text()
+            if (e as *fr.Text).len == 0 { continue }
+            e = ops.fit(e, bytes)
+            if !into { e = ops.calls_with(token.CON << 8 | token.WRITE, e, None) }
+        } else {
+            if lex.tok != '{' { lex.bad(why.TAKES_A_TEXT) }
+            lex.next()
+            let x = expr()
+            fr.firm(x)
+            e = fr.one(fr.SHOW, sy.VOID, x)
+            if into {
+                e.ty = bytes
+                e.val = fr.FORMAT
+            }
+            if lex.tok == token.NUM {
+                e.val |= lex.num
+                lex.next()
+            }
+            lex.want('}')
+        }
+        if into {
+            var r = fr.Items(None, None)
+            fr.item(&r, to)
+            fr.item(&r, at)
+            fr.item(&r, e)
+            fr.sets(&l, at, ops.calls(ops.given_by(token.FMT, token.ADD), r.head))
+        } else { fr.add(&l, fr.does(fr.EXPR, e)) }
+    }
+    if into { return fr.behind(l.head, ops.calls_with(token.FMT << 8 | token.FINISH, to, Some(at))) }
+    return fr.behind(l.head, to)
+}
+// The call for a SHOW, now that all types are known.
+pub fn shown(e: *fr.Node) -> *fr.Node {
+    let into = e.val & fr.FORMAT != 0
+    var how = u8(e.val >> 8) & 127
+    let wide = e.val & 255
+    let plain = !into && wide == 0
+    var x = e.a
+    let k = sy.sure(x.ty)
+    let int = k >= sy.U8 && k <= sy.I32
+    if !int && how & 9 != 0 { lex.bad(why.X_AND_C) }
+    var fill = wide != 0
+    if int {
+        if how & 8 != 0 {
+            x = ops.cast(x, sy.U8)
+            if plain { return ops.calls_with(token.CON << 8 | token.PUTC, x, None) }
+            x = ops.calls_with(token.FMT << 8 | token.SINGLE, x, Some(fr.word(wide)))
+            fill = false
+        } else {
+            let sign = sy.signed(x.ty)
+            if plain && how == 0 && !sign && !sy.long(x.ty) { return ops.calls_with(token.CON << 8 | token.PUTN, ops.cast(x, sy.U16), None) }
+            if sign && how & 1 == 0 { how |= 4 }
+            // In hex a negative byte has two digits.
+            if k == sy.I8 && how & 1 != 0 { x = ops.cast(x, sy.U8) }
+            var f = token.DIGITS
+            var t = sy.U16
+            if sy.long(x.ty) {
+                f = token.WIDE
+                t = sy.U32
+            }
+            x = ops.calls_with(token.FMT << 8 | f, ops.cast(x, t), Some(fr.word(u16(how) << 8 | wide)))
+            fill = false
+        }
+    } else if k == sy.BOOL { x = ops.calls_with(token.FMT << 8 | token.YES, x, None) } else if k == sy.PTR && sy.k(sy.to(x.ty)) == sy.U8 {
+        x = ops.calls_with(token.TEXTS << 8 | token.FROM, x, None)
+    } else if k != sy.SLICE || sy.k(sy.to(x.ty)) != sy.U8 { lex.bad(why.CANNOT_BE_WRITTEN) }
+    if fill { x = ops.calls_with(token.FMT << 8 | token.FILL, x, Some(fr.word(wide))) }
+    if into { return x }
+    return ops.calls_with(token.CON << 8 | token.WRITE, x, None)
+}
+fn primary() -> *fr.Node {
+    let t = lex.tok
+    match t {
+        token.NUM | token.TRUE | token.FALSE => {}
+        token.NULL => lex.bad(why.THERE_IS_NO_NULL)
+        token.STR => return ops.text()
+        token.PRINT | token.FORMAT => return written(t == token.FORMAT)
+        token.SIZEOF => {
+            lex.next()
+            lex.left()
+            let r = fr.number(0, sy.size(decl.ty()))
+            lex.right()
+            return r
+        }
+        '(' => {
+            lex.next()
+            var r = expr()
+            if lex.tok == ',' {
+                var l = fr.Items(None, None)
+                let t = decl.several(r, &l)
+                return fr.made(t, l.head, 0)
+            }
+            if lex.eat(token.DOTS) { r = fr.node(fr.RANGE, sy.VOID, r, expr()) }
+            lex.right()
+            return r
+        }
+        token.NAME => return name(lex.id())
+        _ => {
+            if is_value(t) { return fr.value(sy.unknown(sy.ANY)) }
+            lex.bad(why.EXPECTED_AN_EXPRESSION)
+        }
+    }
+    let r = fr.number(0, lex.num)
+    (r as *fr.Const).high = lex.high
+    if t == token.NUM { r.ty = lex.kind } else {
+        fr.cut(r, sy.BOOL)
+        r.val = u16(t == token.TRUE)
+    }
+    lex.next()
+    return r
+}
+fn member(x: *fr.Node, n: u16) -> *fr.Node {
+    var a = x
+    if n == token.LEN {
+        if a.op == fr.STR { return fr.number(0, (a as *fr.Text).len) }
+        var t = fr.typed(a)
+        if sy.k(t) == sy.PTR && sy.k(sy.to(t)) != sy.STRUCT {
+            a = fr.deref(a)
+            t = fr.typed(a)
+        }
+        if sy.k(t) == sy.ARR { return fr.number(0, sy.n(t)) }
+        if sy.k(t) == sy.SLICE { return ops.piece(a, 2, sy.U16) }
+        if sy.k(t) == sy.LIST { return fr.taken_as(sy.U16, ops.count(fr.placed(a))) }
+    }
+    if fr.kind(a) == sy.PTR { a = fr.deref(a) }
+    let t = fr.typed(a)
+    if sy.k(t) == sy.LIST { return list_call(a, n) }
+    if sy.k(t) != sy.STRUCT { lex.wrong(why.IS_ASKED_OF, n) }
+    let s = sy.sym(t)
+    fr.inside(s)
+    var rest = s.list
+    var off: u16 = 0
+    while let Some(f) = rest {
+        let e = sy.subst(f.ty, t)
+        if f.name == n { return ops.piece(a, off, e) }
+        off += sy.size(e)
+        rest = sy.behind(f)
+    }
+    lex.wrong(why.IS_NOT_IN_THAT_STRUCT, n)
+}
+// push, pop and clear.
+fn list_call(a: *fr.Node, what: u16) -> *fr.Node {
+    if what < token.PUSH || what > token.CLEAR { lex.bad(why.A_LIST_HAS) }
+    let t = fr.typed(a)
+    let of = sy.to(t)
+    fr.writable(a)
+    var l = fr.List(None, None)
+    let p = fr.place_once(a, &l)
+    let n = ops.count(p)
+    lex.left()
+    var r = fr.constant(sy.VOID, 0)
+    if what == token.CLEAR { ops.change(&l, n, 0) } else {
+        // How many there are for which it cannot be done.
+        var end: u16 = 0
+        var do = fr.List(None, None)
+        let there = fr.deref(ops.ahead(fr.address(fr.part(ops.room(p), 0, of)), n))
+        if what == token.PUSH {
+            end = sy.n(t)
+            let x = fr.once(given(of), &l)
+            r = fr.temp(sy.BOOL)
+            fr.starts(&l, r, fr.constant(sy.BOOL, 0))
+            fr.sets(&do, there, x)
+            ops.change(&do, n, fr.ADD)
+            fr.sets(&do, r, fr.constant(sy.BOOL, 1))
+        } else if let Some(s) = sy.known(token.OPTION) {
+            let o = sy.make(sy.ENUM, of, 0, s as u16)
+            r = fr.temp(o)
+            fr.starts(&l, r, fr.made(o, None, 1))
+            ops.change(&do, n, fr.SUB)
+            fr.sets(&do, r, fr.made(o, ops.these(there, None), 2))
+        }
+        let i = fr.if_of(fr.against(fr.NE, ops.part_of(n), end))
+        i.then = do.head
+        fr.add(&l, i as *fr.St)
+    }
+    lex.right()
+    return fr.after(&l, r)
+}
+pub fn unary() -> *fr.Node {
+    let t = lex.tok
+    if t == '-' || t == '~' || t == '!' || t == '&' {
+        lex.next()
+        let e = unary()
+        if t == '&' {
+            if !fr.is_place(e) { lex.bad(why.NEEDS_SOMETHING_IN) }
+            if sy.has_owner(e.ty) { lex.bad(why.THE_ADDRESS_OF) }
+            let p = fr.address(e)
+            if p.op == fr.ADDR { p.val = 1 }
+            return p
+        }
+        if t == '!' {
+            fr.expect(e, sy.BOOL)
+            return fr.unless(e)
+        }
+        fr.integer(e)
+        if e.op == fr.CONST {
+            let c = e as *fr.Const
+            var x = ~ops.whole(e)
+            if t == '-' {
+                x += 1
+                if x != 0 { c.how = u8(c.how == 0) }
+            } else {
+                // 3: any type may cut it.
+                if c.how == 0 { c.how = 3 } else { c.how = 0 }
+            }
+            ops.becomes(c, x)
+            if c.ty != fr.LIT { fr.settle(e) }
+            return e
+        }
+        var op = fr.NEG
+        if t == '~' { op = fr.NOT }
+        return fr.one(op, e.ty, e)
+    }
+    var e = primary()
+    loop {
+        match lex.tok {
+            token.AT => {
+                lex.next()
+                if fr.kind(e) != sy.PTR { lex.bad(why.WORKS_ON_POINTERS) }
+                e = fr.deref(e)
+            }
+            '.' => {
+                lex.next()
+                if lex.tok == token.NUM {
+                    e = ops.nth(e, lex.num)
+                    lex.next()
+                } else {
+                    let n = lex.id()
+                    if n >= token.MAP && n <= token.ALL && lex.tok == '(' && chain.goes(e) { e = chain.chain_step(e, n) } else { e = member(e, n) }
+                }
+            }
+            '[' => {
+                lex.next()
+                let before = fr.acts
+                var lo: Option<*fr.Node> = None
+                if lex.tok != token.DOTS { lo = Some(expr()) }
+                if lex.eat(token.DOTS) {
+                    var hi: Option<*fr.Node> = None
+                    if lex.tok != ']' { hi = Some(expr()) }
+                    e = ops.slice(e, lo, hi)
+                } else if let Some(i) = lo { e = ops.index(e, i, fr.acts != before) }
+                lex.want(']')
+            }
+            token.AS => {
+                lex.next()
+                e = ops.cast(e, decl.ty())
+            }
+            '(' => e = call_value(e)
+            '?' => {
+                lex.next()
+                e = take.pass_on(e)
+            }
+            _ => return e
+        }
+    }
+}
+// Operators and how tight they bind, in the order of their numbers from LAND on.
+pub let signs: [18]u8 = [6, 7, 0xbd, 0xa1, '<', 0xbe, 0xbc, '>', '+', '-', '&', '|', '^', '*', '/', '%', 4, 5]
+let tight: [18]u8 = [2, 1, 3, 3, 3, 3, 3, 3, 8, 8, 6, 4, 5, 9, 9, 9, 7, 7]
+pub fn above(least: u8) -> *fr.Node { return on(unary(), least) }
+fn on(first: *fr.Node, least: u8) -> *fr.Node {
+    var a = first
+    loop {
+        var i: u8 = 0
+        while i < 18 && signs[i] != lex.tok { i += 1 }
+        if i == 18 || tight[i] <= least { return a }
+        lex.next()
+        // `let` may stand behind an && that nothing is around.
+        if i == 0 && least == 0 && lex.tok == token.LET { a = ops.binary(fr.LAND, a, let_(false)) } else { a = ops.binary(fr.LAND + i, a, above(tight[i])) }
+    }
+}
+pub fn expr() -> *fr.Node { return above(0) }
+// Behind `let` in a condition. When that is all of it, and no pointer, the test goes to
+// `find`, for an IF of its own.
+pub var find: bool
+fn let_(alone: bool) -> *fr.Node {
+    lex.next()
+    let at = lex.begin
+    take.to_value()
+    let e = take.with_variants(above(2))
+    find = alone && lex.tok != token.AND && sy.niche(e.ty) == 0
+    var l = fr.List(None, None)
+    var c = take.is_there(at, e, fr.VMUT, &l)
+    let there = take.there
+    if sy.niche(e.ty) != 0 { c = fr.after(&there, c) } else if !find {
+        if sy.has_owner(e.ty) { lex.bad(why.A_LET_WITH) }
+        if there.head != None { c = fr.compare(fr.LAND, c, fr.after(&there, fr.constant(sy.BOOL, 1))) }
+    }
+    c = fr.after(&l, c)
+    c.ty = fr.COND
+    return c
+}
+pub fn condition() -> *fr.Node {
+    find = false
+    var c = expr_or_let()
+    if c.ty != fr.COND { fr.expect(c, sy.BOOL) }
+    return c
+}
+fn expr_or_let() -> *fr.Node {
+    if lex.tok != token.LET { return expr() }
+    let c = let_(true)
+    if find { return c }
+    return on(c, 0)
+}

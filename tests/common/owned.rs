@@ -61,6 +61,10 @@ pub const WORK: &[(&str, u16)] = &[
     ("match try(1) { Ok(_) => note(3), Err(_) => {} }", 135),
     ("match try(1) { Err(_) => {}, _ => note(3) }", 135),
     ("let p = Pair(open(1), open(2), 3)\n let Pair(a, _, _) = p\n close(a)", 1265),
+    // Names for parts without an owner stand between, and tuples of more than two.
+    ("let p = Pair(open(1), open(2), 3)\n let Pair(_, b, n) = p\n note(n)\n close(b)", 12536),
+    ("let (_, b, _, d) = (1, open(1), open(2), 4)\n close(b)\n note(u16(d))", 12654),
+    ("let t = (open(1), 3, open(2), 4)\n let (_, n, c, _) = t\n note(u16(n))\n close(c)", 12536),
     ("let p = Pair(open(1), open(2), 3)", 12653),
     ("var a: Option<File> = None\n for i in 0..2 { a = Some(open(i + 1)) }\n match a { Some(f) => close(f), None => {} }", 1256),
     ("for i in 0..2 { let a = open(i + 1)\n if log == 1 { continue }\n close(a) }", 1526),

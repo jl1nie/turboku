@@ -61,6 +61,8 @@ pub enum EK {
     Range(Box<Expr>, Box<Expr>),
     /// let Some(p) = x, in the condition of if or while.
     Let(Box<Expr>, Box<Expr>),
+    /// An if, a match, a block or a loop that is a value.
+    Stmt(Box<Stmt>),
     /// The initial value of a global, or [] for an empty list.
     List(Vec<Expr>),
 }
@@ -120,7 +122,8 @@ pub enum SK {
     /// for (i, x) in chain
     Chain { pat: Pat, over: Expr, body: Block },
     Match(Expr, Vec<(Vec<Expr>, Block)>, Option<Block>),
-    Break,
+    /// With the value of its loop, if that is one.
+    Break(Option<Expr>),
     Continue,
     Return(Option<Expr>),
     Block(Block),
@@ -157,6 +160,6 @@ pub enum Item {
     Func(Func),
     Global { name: String, mutable: bool, ty: Option<TyE>, init: Option<Expr>, line: u32 },
     Const { name: String, ty: Option<TyE>, val: Expr, line: u32 },
-    Struct { name: String, own: bool, params: Vec<String>, fields: Vec<(String, TyE)>, drop: Option<(String, u32)>, line: u32 },
+    Struct { name: String, own: bool, params: Vec<String>, fields: Vec<(String, TyE)>, drop: Option<(String, u32)>, next: Option<(String, u32)>, line: u32 },
     Enum { name: String, params: Vec<String>, variants: Vec<(String, Vec<TyE>, u32)>, line: u32 },
 }

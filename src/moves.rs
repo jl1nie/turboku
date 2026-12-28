@@ -130,7 +130,7 @@ pub(crate) fn inside_of<'a>(s: &'a mut TS) -> (Vec<&'a mut TE>, Vec<&'a mut Vec<
         TS::Return(a) => (a.iter_mut().collect(), vec![]),
         TS::If(c, a, b) => (vec![c], vec![a, b]),
         TS::While(c, b) => (vec![c], vec![b]),
-        TS::Loop(b) => (vec![], vec![b]),
+        TS::Loop(b, _) => (vec![], vec![b]),
         TS::Steps(c, _, b, d) => (c.iter_mut().collect(), vec![b, d]),
         TS::For(_, a, b, c) => (vec![a, b], vec![c]),
         TS::Each(_, _, a, _, b) => (vec![a], vec![b]),
@@ -281,11 +281,11 @@ impl Prepare<'_, '_> {
                 out.append(&mut b)
             }
             s => {
-                if matches!(s, TS::Return(_) | TS::Break | TS::Continue | TS::End(_) | TS::Set(..) | TS::While(..) | TS::Loop(_) | TS::Steps(..) | TS::For(..) | TS::Each(..)) {
+                if matches!(s, TS::Return(_) | TS::Break | TS::Continue | TS::End(_) | TS::Set(..) | TS::While(..) | TS::Loop(..) | TS::Steps(..) | TS::For(..) | TS::Each(..)) {
                     let p = self.point();
                     out.push(p)
                 }
-                let turns = matches!(s, TS::While(..) | TS::Loop(_) | TS::Steps(..) | TS::For(..) | TS::Each(..));
+                let turns = matches!(s, TS::While(..) | TS::Loop(..) | TS::Steps(..) | TS::For(..) | TS::Each(..));
                 out.push(s);
                 if turns {
                     let p = self.point();
@@ -731,9 +731,13 @@ impl Ck<'_, '_> {
     /// Statements the compiler put before a value; their variables are its own.
     fn first(&mut self, b: &[TS], maybe: bool, u: &mut Vec<Use>) -> Res<()> {
         let n = self.flight.len();
+        // Those of an if or a match that is a value were written by somebody: whole statements.
+        let written = b.iter().any(|s| matches!(s, TS::Decl(_)));
+        let before = (maybe && written).then(|| self.st.v.clone());
         for s in b {
             self.flight.truncate(n);
             match s {
+                _ if written && !matches!(s, TS::Point(_)) => self.whole(s, u)?,
                 TS::Init(l, _) if maybe && self.is_own(&l.ty) => return err(l.line, format!("a {} behind && or || may never be there; use an if of its own", self.ty(&l.ty))),
                 TS::Init(l, e) if !self.is_own(&l.ty) => self.ex(e, true, maybe, u)?,
                 TS::Expr(e) => self.ex(e, true, maybe, u)?,
@@ -752,19 +756,27 @@ impl Ck<'_, '_> {
                 }
                 TS::Point(_) => self.stmt(s)?,
                 // A chain or a ?: whole statements.
-                s => {
-                    let (kept, so_far): (Vec<Use>, Vec<Use>) = std::mem::take(u).into_iter().partition(|x| x.taken && self.flight.contains(&x.v));
-                    self.happen(&so_far)?;
-                    let (n, flight) = (self.pending.len(), std::mem::take(&mut self.flight));
-                    self.pending.extend(&flight);
-                    self.stmt(s)?;
-                    self.flight = flight;
-                    self.pending.truncate(n);
-                    *u = kept
-                }
+                s => self.whole(s, u)?,
             }
         }
         self.flight.truncate(n);
+        if let Some(b) = before
+            && let Some(v) = (0..b.len()).find(|v| self.own[*v] && b[*v].held && self.st.v[*v].gone)
+        {
+            return err(self.at[v], format!("'{}' is given away behind && or ||, which may not happen; use an if of its own", self.name(v)));
+        }
+        Ok(())
+    }
+    /// A whole statement in an expression. What is on its way there is still where it was.
+    fn whole(&mut self, s: &TS, u: &mut Vec<Use>) -> Res<()> {
+        let (kept, so_far): (Vec<Use>, Vec<Use>) = std::mem::take(u).into_iter().partition(|x| x.taken && self.flight.contains(&x.v));
+        self.happen(&so_far)?;
+        let (n, flight) = (self.pending.len(), std::mem::take(&mut self.flight));
+        self.pending.extend(&flight);
+        self.stmt(s)?;
+        self.flight = flight;
+        self.pending.truncate(n);
+        *u = kept;
         Ok(())
     }
     /// The uses of one statement happen. A variable that is given away may not be
@@ -1044,7 +1056,7 @@ impl Ck<'_, '_> {
                 self.live = all
             }
             TS::While(c, b) => self.turns(Some(c), true, b, None)?,
-            TS::Loop(b) => self.turns(None, false, b, None)?,
+            TS::Loop(b, _) => self.turns(None, false, b, None)?,
             TS::Steps(c, _, body, _) => self.turns(c.as_ref(), c.is_some(), body, None)?,
             TS::For(_, a, b, body) => {
                 self.value(a)?;

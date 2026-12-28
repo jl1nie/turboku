@@ -144,3 +144,27 @@ pub fn add(op: u8, how: u8, v: u16) -> *Ev {
     now.count += 1
     return e
 }
+
+// Going over lists with `for`, from l on. The next one is looked for when it is asked for: what a
+// turn puts behind its own comes too.
+pub struct EachUse { at: Option<*Use>, on: bool } next next_use
+pub fn uses(l: Option<*Use>) -> EachUse { return EachUse(l, false) }
+fn next_use(w: &mut EachUse) -> Option<*Use> {
+    if w.on && let Some(x) = w.at { w.at = x.next }
+    w.on = true
+    return w.at
+}
+pub struct EachFun { at: Option<*Fun>, on: bool } next next_fun
+pub fn funs(l: Option<*Fun>) -> EachFun { return EachFun(l, false) }
+fn next_fun(w: &mut EachFun) -> Option<*Fun> {
+    if w.on && let Some(x) = w.at { w.at = x.next }
+    w.on = true
+    return w.at
+}
+pub struct EachVar { at: Option<*Var>, on: bool } next next_var
+pub fn vars(l: Option<*Var>) -> EachVar { return EachVar(l, false) }
+fn next_var(w: &mut EachVar) -> Option<*Var> {
+    if w.on && let Some(x) = w.at { w.at = x.next }
+    w.on = true
+    return w.at
+}

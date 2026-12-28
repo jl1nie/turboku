@@ -29,11 +29,12 @@ pub const KINDS: &[(&str, &[&str])] = &[
     ("drop", &["what drops it"]),
     ("escape", &["outlive", "gone", "long"]),
     ("from", &["has to say", "from"]),
+    ("iterator", &["what gives the next one", "fn(&mut", "drop or next"]),
     ("lent", &["lent"]),
     ("list", &["a list belongs in", "expected an expression"]),
     ("missing", &["misses", "does not cover"]),
     ("moved", &["given away", "moved out"]),
-    ("name", &["not defined", "already"]),
+    ("name", &["not defined", "already", "there is no fn"]),
     ("never", &["can be reached", "without returning", "must leave"]),
     ("number", &["does not fit", "leaves nothing"]),
     ("owned", &["one owner", "values with owners", "values have owners", "has an owner"]),
@@ -44,6 +45,7 @@ pub const KINDS: &[(&str, &[&str])] = &[
     ("type", &["expected", "must be bool", "differ", "cannot be used here", "u8", "?"]),
     ("unsafe", &["unsafe"]),
     ("unset", &["no value yet", "needs a value"]),
+    ("value", &["gives nothing", "has no effect"]),
     ("zero", &["by 0", "by zero"]),
 ];
 

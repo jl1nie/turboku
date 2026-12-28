@@ -88,8 +88,8 @@ let half = n / 2       // the same type as n
 - `var x` is short for `let mut x` and means the same. The examples and the library use `var`. It also works for global variables, and for taking apart, as in `var File(id, _) = f`
 - Parameters and values named by `match` (without `&`, chapter 6) are copies that belong to the function, so they can be changed without a mark. The variable of a `for` cannot be changed
 - `x = expr`, `+= -= *= /= %= &= |= ^= <<= >>=`. `p += 1` moves on by one element
-- `if cond { } else if cond { } else { }`, `while cond { }`, `loop { }`, `break`, `continue`, `return expr`
-- `for i in a..b { }` stops before b. `for v in array { }` gives the values of the elements, `for p in &array { }` pointers to them. Slices, lists, and structs that have a `next` can be looped over too (chapter 18)
+- `if cond { } else if cond { } else { }`, `while cond { }`, `loop { }`, `break`, `continue`, `return expr`. `if`, `match`, `loop` and a block `{ }` can also be values (chapter 7)
+- `for i in a..b { }` stops before b. `for v in array { }` gives the values of the elements, `for p in &array { }` pointers to them. Slices, lists, and structs that name a `next` can be looped over too (chapter 18)
 - `match expr { pattern => statement, ... }`
 - `if let`, `while let`, `let ... else` (chapter 6), and `?`, which returns a failure (chapter 23)
 - `\` in characters and strings: `\n` `\r` `\t` `\0` `\\` `\'` `\"`, and `\x1b` with two hexadecimal digits
@@ -161,6 +161,32 @@ What an arm works out may itself change the enum: `Neg(&mut a) => a = fold(a)` i
 Precedence, strongest first: `f(x) a[i] s.f p.* e? as` → `- ~ ! &` → `* / %` → `+ -` → `<< >>` → `&` → `^` → `|` → `== != < <= > >=` → `&&` → `||`
 
 Comparison is weaker than `&` and `|`, so unlike in C, `x & 2 == 0` means what it says. Comparisons cannot be chained.
+
+### `if`, `match`, blocks and `loop` as values
+
+They can stand wherever a value can. **The value of a block is the expression that is its last statement.**
+
+```
+let x = if a > 2 { 10 } else { 20 }
+let t: []u8 = match n { 0 => "zero", 1 => "one", _ => "many" }
+let y = {
+    let b = a * 2
+    b + 1
+}
+let n = loop {
+    i += 1
+    if i > 6 { break i }        // the value of the loop
+}
+fn area(w: u8, h: u8) -> u16 { u16(w) * u16(h) }    // no return needed
+```
+
+- The body of a function that returns something, and of such a closure, gives its last expression back. `return` still works, at the end too.
+- Every way through has to give a value, so an `if` needs its `else`. All the values have the same type. A way that leaves instead (`return`, `break`, `continue`, `panic`, a function that never returns) needs none.
+- A `loop` gets its value from `break value`. In a loop that is a value, each `break` has one. `while` and `for` are no values.
+- What stands before the last expression are statements, and an expression without an effect is an error there.
+- When nobody wants the value, they are statements as before: `if a { f() } else { g() }` throws away what `f` and `g` return.
+- Variables of a block end with it. An owned value (chapter 13) that is the value of the block moves out of it; the others are cleaned up at its end.
+- Behind `&&` and `||`, a block cannot give away an owned variable from outside, because it may not run.
 
 ### Order of evaluation
 
@@ -253,7 +279,7 @@ putc(modes[1]('a'))
 | Where it can be written | Anywhere: variables, tables, structs, results | Parameters only |
 | What can be passed | The name of a function, or `\|x\| ...` that uses no outer variable | `&name`, `\|x\| ...`, or lending again what was borrowed with `&` |
 
-- `|x| expr` returns the value of the expression. A `return` in `|x| { ... }` returns from the closure. The parameter types come from the declaration of what it is passed to.
+- `|x| expr` returns the value of the expression, and `|x| { ... }` that of its last one (chapter 7). A `return` in `|x| { ... }` returns from the closure. The parameter types come from the declaration of what it is passed to.
 - Something received as `&fn` can only be called or lent again. So it is never called after the outer variables are gone.
 - An address made from a number can be called too: `(0xF800 as fn())()` jumps to a ROM routine.
 - There are no generic functions, so `each` is written once for `u8`, once for `u16`, and so on.
@@ -359,20 +385,24 @@ match stack.pop() {             // the last one in comes first
 
 ### Your own iterators
 
-If the file that defines a struct has a `next`, values of the struct can be looped over with `for`.
+A struct that names a function with `next name` behind its fields can be looped over with `for`, and chains can start from it.
 
 ```
-pub struct Lexer { src: []u8 }
-pub fn next(l: &mut Lexer) -> Option<Token> { ... } // None ends it
+pub struct Lexer { src: []u8 } next token
+fn token(l: &mut Lexer) -> Option<Token> { ... }    // None ends it
 
 for t in lex.new("let a = 1") { ... }
 ```
 
-This means the same as a `loop` that calls `next` and leaves on `None`. There are no traits; the name and the shape decide. A file can have one kind of iterator.
+This means the same as a `loop` that calls the function and leaves on `None`. A file can have any number of iterators.
 
-- `None` is the end, and `next` is never called again in that loop.
+- The function must be in the same file, take exactly one `&mut` of the struct, and return an `Option<...>`. If not, the declaration is an error even when no `for` uses it.
+- Only the declaration counts. A function that happens to be called `next` makes no iterator. Everywhere else `next` is an ordinary name.
+- The function need not be `pub`. Where the struct can be used, so can `for`.
+- The struct cannot have type parameters. For an `own struct`, `next` goes behind `drop`: `own struct Dir { ... } drop close next entry`.
+- `None` is the end, and the function is never called again in that loop.
 - Looping over an iterator held in a variable moves that variable on. After a `break`, another loop goes on from there. The same holds when `any` or `all` is decided early.
-- **A `next` that returns owned values cannot be used in `for` or in a chain.** Write `while let Some(x) = next(&it) { ... }`. Each one is cleaned up at the end of its turn.
+- **An iterator that gives owned values cannot be used in `for` or in a chain.** Write `while let Some(x) = entry(&it) { ... }`. Each one is cleaned up at the end of its turn.
 - An iterator of an owned type must be put in a variable before it is looped over. Looping over one made on the spot is an error.
 
 Where one function is to be called many times, a function that borrows a closure, as in `each(s, |x| ...)`, does it too.
@@ -397,7 +427,7 @@ if parts.any(|p| p.len == 0) { ... }
 - The whole chain becomes one loop. No storage for values in between and no closure calls remain.
 - `rev` and `step_by` go directly after an array, slice, list or range.
 - A chain is not a value and cannot be put in a variable.
-- A closure in a chain can have a `return` in one place only, at its end.
+- A closure in a chain ends with its value. A `return` can only stand there, in front of it.
 
 ## 19. What can be used without use
 

@@ -1,6 +1,5 @@
 // The stage of ku for FUZIX that makes programs better:  ku-opt IN OUT
 unsafe
-use tree_vars
 use store
 use fun
 use con
@@ -148,7 +147,7 @@ fn symbol(s: *syms.Sy, i: u16) {
             opt.map(b, opt.FINISH)
             opt.map(b, opt.NEEDED)
             opt.recount(b)
-            for v in tree_vars.of(fun.vars) {
+            for v in tree.vars(fun.vars) {
                 v.reg = u8(v.uses == 0 && v.first == 0 && !opt.is_param(v))
             }
             s.flags &= ~syms.ACTIVE

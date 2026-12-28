@@ -4,7 +4,7 @@
 //! its closures inside, so it is what a careful person would write by hand: pointers that
 //! move along in place of an index, one comparison a turn, and values that go from step to
 //! step in variables.
-use crate::ast::{self, BinOp, EK, Expr, Pat, SK, Stmt};
+use crate::ast::{self, BinOp, EK, Expr, Pat, SK};
 use crate::sema::{FnCx, TE, TEK, TS, Ty};
 use crate::{Res, err};
 use std::rc::Rc;
@@ -589,8 +589,13 @@ impl FnCx<'_> {
             let SK::Expr(x) = &body[0].k else { unreachable!() };
             self.expr(x)?
         } else {
-            let Some((Stmt { k: SK::Return(Some(x)), .. }, b)) = body.split_last() else {
-                return err(f.line, "in a chain a closure ends with 'return' and its value");
+            let Some((last, b)) = body.split_last() else {
+                return err(f.line, "in a chain a closure ends with its value");
+            };
+            let x = &match &last.k {
+                SK::Return(Some(x)) | SK::Expr(x) => x.clone(),
+                SK::If(..) | SK::Match(..) | SK::Block(_) | SK::Loop(_) => Expr { k: EK::Stmt(Box::new(last.clone())), line: last.line },
+                _ => return err(last.line, "in a chain a closure ends with its value"),
             };
             let was = std::mem::replace(&mut self.chained, true);
             let loops = std::mem::take(&mut self.loops);

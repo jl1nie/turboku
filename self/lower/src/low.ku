@@ -2,9 +2,6 @@
 // does not fit in a register becomes loads and stores, and what has to happen before a
 // value becomes statements before it.
 unsafe
-use fr_arms
-use fr_items
-use fr_sts
 use mem
 use tree
 use say
@@ -216,7 +213,7 @@ fn call(e: *fr.Node) {
 }
 fn env_of(e: *fr.Node) -> u16 {
     var last = false
-    for a in fr_items.of(fr.args(e)) {
+    for a in fr.items(fr.args(e)) {
         last = is_ptr(a.a.ty)
     }
     return u16(last)
@@ -250,7 +247,7 @@ fn has(e: *fr.Node, o: u8) -> bool {
     return has_a(e.op) && has(e.a, o) || has_b(e.op) && has(e.b, o)
 }
 fn among(e: *fr.Node, o: u8) -> bool {
-    for a in fr_items.of(fr.args(e)) {
+    for a in fr.items(fr.args(e)) {
         if has(a.a, o) { return true }
     }
     return false
@@ -285,7 +282,7 @@ fn busy(e: *fr.Node) -> bool {
     if e.op == fr.CALL || e.op == fr.MAKE {
         if e.ty != sy.VOID && !small(e) || through(e) { return true }
         var before = false
-        for a in fr_items.of(fr.args(e)) {
+        for a in fr.items(fr.args(e)) {
             let k = width(a.a)
             if k == 0 || k == 3 || busy(a.a) || before && calls(a.a) { return true }
             before = before || loads(a.a)
@@ -731,7 +728,7 @@ fn into(to: *fr.Node, e: *fr.Node, new: bool) {
                 var behind: u16 = 0
                 if c.what == VALUE { behind = 1 + env_of(e) }
                 var many: u16 = 0
-                for a in fr_items.of(c.args) {
+                for a in fr.items(c.args) {
                     many += 1
                 }
                 var at = &c.args
@@ -848,7 +845,7 @@ fn up(p: *fr.Node) -> *fr.St { return fr.set(p, fr.node(fr.ADD, p.ty, p, fr.cons
 
 // ---- statements ----
 fn stmts(l: Option<*fr.St>) {
-    for s in fr_sts.of(l) {
+    for s in fr.sts(l) {
         stmt(s)
     }
 }
@@ -958,21 +955,21 @@ fn match_(s: *fr.Match) {
     let e = pre(s.a)
     var k: u16 = 0
     var other: Option<*fr.St> = None
-    for a in fr_arms.of(s.arms) {
+    for a in fr.arms(s.arms) {
         if a.keys == None { other = a.body } else { k += 1 }
     }
     b(tree.SWITCH)
     b(0)
     ex(e)
     n(k)
-    for a in fr_arms.of(s.arms) {
+    for a in fr.arms(s.arms) {
         if a.keys != None {
             k = 0
-            for v in fr_items.of(a.keys) {
+            for v in fr.items(a.keys) {
                 k += 1
             }
             n(k)
-            for v in fr_items.of(a.keys) {
+            for v in fr.items(a.keys) {
                 if width(e) == 1 { w(v.a.val & 255) } else { w(v.a.val) }
             }
             block(a.body)
@@ -1050,7 +1047,7 @@ fn give(e: *fr.Node) {
 fn result(ty: u8, env: u8) { save.byte(env << 4 | min(sy.width(ty), 4) | u8(is_ptr(ty)) << 3) }
 // Nothing gets behind these statements.
 fn ends(l: Option<*fr.St>) -> bool {
-    for s in fr_sts.of(l) {
+    for s in fr.sts(l) {
         match s.op {
             fr.RETURN | fr.PANIC | fr.NEVER | fr.BREAK | fr.CONTINUE => return true
             fr.IF => {
@@ -1059,30 +1056,12 @@ fn ends(l: Option<*fr.St>) -> bool {
             }
             fr.LOOP => {
                 let l = s as *fr.Loop
-                if l.a == None && !breaks(l.body) { return true }
+                if l.a == None && s.ty & 2 == 0 { return true }
             }
             fr.MATCH => {
                 var arms = (s as *fr.Match).arms
                 while let Some(a) = arms && ends(a.body) { arms = a.next }
                 if arms == None { return true }
-            }
-            _ => {}
-        }
-    }
-    return false
-}
-fn breaks(l: Option<*fr.St>) -> bool {
-    for s in fr_sts.of(l) {
-        match s.op {
-            fr.BREAK => return true
-            fr.IF => {
-                let i = s as *fr.If
-                if breaks(i.then) || breaks(i.other) { return true }
-            }
-            fr.MATCH => {
-                for a in fr_arms.of((s as *fr.Match).arms) {
-                    if breaks(a.body) { return true }
-                }
             }
             _ => {}
         }

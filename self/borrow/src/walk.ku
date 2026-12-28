@@ -46,6 +46,7 @@ const NEVER: u8 = 52
 const LINE: u8 = 53
 const BEGINS: u8 = 56
 const OVER: u8 = 57
+const APART: u8 = 54
 const SCOPE: u8 = 59
 const USED: u8 = 61
 
@@ -78,8 +79,12 @@ fn shape() {
         12 => if load.byte() != 0 {
             load.num()
             type()
+            parts()
         } else { parts() }
-        11 => parts()
+        11 => {
+            load.num()
+            parts()
+        }
         13 => while load.byte() != 0 { parts() }
         _ => {
             load.num()
@@ -805,7 +810,7 @@ fn block() {
                 load.num()
                 if k == shared { event.add(event.DEAD, 0, inside(event.now, off) as u16) } else if let Some(v) = table[k] { event.add(event.DEAD, 0, v as u16) }
             }
-            BEGINS | OVER | 54 | 55 => load.byte()
+            BEGINS | OVER | APART => load.byte()
             _ => say.bad("the file between the stages is damaged")
         }
         top = was

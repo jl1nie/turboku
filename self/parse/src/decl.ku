@@ -1,0 +1,370 @@
+// Types as they are written, and declarations: a name is looked at when it is used first.
+unsafe
+use mem
+use lex
+use token
+use why
+use sy
+use say
+use fr
+
+var tparam: [2]u16
+// How many values the last tuple type has.
+var many: u16
+fn tuple(a: u8, b: u8) -> u8 {
+    many += 1
+    if many > 4 { lex.bad(why.A_TUPLE_HAS) }
+    return sy.make(sy.TUPLE, a, b, many)
+}
+fn types() -> u8 {
+    let a = ty()
+    if lex.eat(',') { return tuple(a, types()) }
+    lex.right()
+    many = 1
+    return a
+}
+// The values of a tuple from `e` on.
+pub fn several(e: *fr.Node, l: &mut fr.Items) -> u8 {
+    fr.firm(e)
+    fr.item(&l, e)
+    if lex.eat(',') { return tuple(e.ty, several(fr.expr(), &l)) }
+    lex.right()
+    many = 1
+    return e.ty
+}
+// `&` and a function type: what is lent.
+pub fn by() -> u8 {
+    if !lex.eat('&') { return 0 }
+    return sy.READ + u8(lex.eat(token.MUT))
+}
+fn lent_type(how: *u8) -> u8 {
+    how.* = by()
+    let t = ty()
+    if how.* != 0 && sy.k(t) == sy.FUN {
+        how.* = 0
+        return sy.make(sy.CLO, t, 0, 0)
+    }
+    return t
+}
+fn arg_types() -> u8 {
+    if lex.eat(')') { return 0 }
+    var how: u8 = 0
+    let t = lent_type(&how)
+    if !lex.eat(',') && lex.tok != ')' { lex.right() }
+    return sy.make(sy.ARG, t, arg_types(), u16(how))
+}
+pub fn args_of(p: *u8) -> u8 {
+    if p.* == 0 { return 0 }
+    let next = sy.param(p)
+    let t = sy.pty
+    let how = sy.phow
+    return sy.make(sy.ARG, t, args_of(next), u16(how))
+}
+pub fn ty() -> u8 {
+    if lex.eat(token.FN) {
+        lex.left()
+        let a = arg_types()
+        var t = sy.VOID
+        if lex.eat(token.ARROW) { t = ty() }
+        return sy.make(sy.FUN, t, a, 0)
+    }
+    if lex.eat('*') { return sy.ptr(ty()) }
+    if lex.eat('(') { return types() }
+    if lex.eat('[') {
+        if lex.eat(']') {
+            let change = lex.eat(token.MUT)
+            return sy.make(sy.SLICE, ty(), 0, u16(change))
+        }
+        var k = sy.ARR
+        if lex.eat(token.DOTS) { k = sy.LIST }
+        let n = fr.exact(sy.VOID)
+        if fr.high(n) != 0 || n.val == 0 { lex.bad(why.THIS_NUMBER_DOES) }
+        lex.want(']')
+        let t = ty()
+        if k == sy.LIST && sy.has_owner(t) { lex.bad(why.A_LIST_CANNOT) }
+        return sy.make(k, t, 0, n.val)
+    }
+    let n = lex.id()
+    for i in 0..2 { if tparam[i] == n { return sy.make(sy.PARAM, 0, 0, i) } }
+    var found = sy.known(n)
+    if lex.eat('.') { found = Some(sy.there(sy.file_of(n))) }
+    let Some(s) = found else { lex.wrong(why.IS_NOT_A, n) }
+    if s.what & sy.KIND != sy.TYPE { lex.wrong(why.IS_NOT_A, n) }
+    if open_ && s.flags & sy.PUB == 0 && s.what & sy.FILE == lex.file { lex.wrong(why.IS_NOT_PUB, n) }
+    if s.val == 0 { return s.ty }
+    lex.want('<')
+    let a = ty()
+    var b: u8 = 0
+    if s.val == 2 {
+        lex.comma()
+        b = ty()
+    }
+    lex.close()
+    return sy.make(sy.k(s.ty), a, b, s as u16)
+}
+fn skip_to(end: u8) {
+    var deep: u8 = 0
+    while deep != 0 || lex.tok != end {
+        if lex.tok == token.EOF { lex.bad(why.A_BRACKET_IS) }
+        if lex.tok == '{' || lex.tok == '(' || lex.tok == '[' { deep += 1 }
+        if lex.tok == '}' || lex.tok == ')' || lex.tok == ']' {
+            deep -= 1
+            if deep == 0 && end == '}' && lex.tok == '}' {
+                lex.next()
+                return
+            }
+        }
+        lex.next()
+    }
+}
+// The names of a file. What they are is looked at once all files are known.
+pub fn names() {
+    loop {
+        lex.lines()
+        if lex.tok == token.EOF { return }
+        var flags: u8 = 0
+        if lex.eat(token.PUB) { flags = sy.PUB }
+        if lex.eat(token.EXTERN) {
+            flags |= sy.EXT
+            if !lex.trusted() { lex.bad(why.NEEDS_UNSAFE) }
+        }
+        if lex.eat(token.OWN) {
+            if lex.tok != token.STRUCT { lex.bad(why.OWN_GOES_BEFORE) }
+            flags |= sy.OWN
+            sy.owners = true
+        }
+        let t = lex.tok
+        lex.next()
+        var kind = sy.TYPE
+        match t {
+            token.FN => kind = sy.FN
+            token.VAR | token.LET => {
+                kind = sy.GLOBAL
+                if t == token.VAR || lex.eat(token.MUT) { flags |= sy.MUT }
+            }
+            token.CONST => kind = sy.CONST
+            token.STRUCT | token.ENUM => {}
+            _ => lex.bad(why.EXPECTED_FN_VAR)
+        }
+        let s = sy.add(lex.id(), kind, flags)
+        s.pos = lex.begin
+        if kind == sy.TYPE {
+            var k = sy.STRUCT
+            if t == token.ENUM {
+                k = sy.ENUM
+                s.more = sy.enums
+                sy.enums = Some(s)
+            }
+            s.ty = sy.make(k, 0, 0, s as u16)
+            if lex.tok == '<' {
+                s.val = 1
+                while lex.tok != '>' { if lex.tok == ',' { s.val = 2 }
+                    lex.next() }
+            }
+            skip_to('}')
+            if flags & sy.OWN != 0 && told(token.DROP) { lex.id() }
+            if k == sy.STRUCT && told(token.NEXT) { lex.id() }
+        } else if kind == sy.FN && flags & sy.EXT == 0 { skip_to('}') } else { skip_to(token.NL) }
+    }
+}
+fn field(last: Option<*sy.Field>, size: u16) -> *sy.Field {
+    let f = mem.keep(size) as *sy.Field
+    f.step = 0
+    if let Some(l) = last {
+        let far = f as u16 - l as u16
+        if far > 255 { lex.bad(why.TOO_MANY_AT) }
+        l.step |= u8(far)
+    }
+    return f
+}
+// `drop` and `next` are names everywhere else.
+fn told(n: u16) -> bool {
+    if lex.tok != token.NAME || lex.name != n { return false }
+    lex.next()
+    return true
+}
+// The parts of a declaration that others may need.
+// What is in a struct or an enum.
+fn members(s: *sy.Sym) {
+    var last: Option<*sy.Field> = None
+    if lex.eat('<') {
+        tparam[0] = lex.id()
+        if lex.eat(',') { tparam[1] = lex.id() }
+        lex.want('>')
+    }
+    lex.want('{')
+    var i: u8 = 0
+    loop {
+        lex.lines()
+        if lex.eat('}') { break }
+        let k = sy.k(s.ty)
+        let f = field(last, sizeof(sy.Field))
+        f.name = lex.id()
+        if last == None { s.list = Some(f) }
+        last = Some(f)
+        if k == sy.STRUCT {
+            lex.want(':')
+            f.ty = ty()
+        } else {
+            f.ty = i
+            i += 1
+            if lex.eat('(') {
+                var value: Option<*sy.Field> = None
+                while lex.tok != ')' {
+                    let v = field(value, sizeof(sy.Field) - 2)
+                    value = Some(v)
+                    v.ty = ty()
+                    f.step = sy.VALUES
+                    if !lex.eat(',') { break }
+                }
+                lex.right()
+            }
+        }
+        if !lex.eat(',') { lex.stmt_end() }
+    }
+    tparam[0] = 0
+    tparam[1] = 0
+    if sy.k(s.ty) != sy.STRUCT { return }
+    var drops: u16 = 0
+    if s.flags & sy.OWN != 0 {
+        if !told(token.DROP) { lex.wrong(why.NAMES_WHAT_DROPS, sy.name(s)) }
+        drops = lex.id()
+    }
+    if told(token.NEXT) { s.more = Some(given(s, lex.id(), sy.WRITE)) }
+    if drops != 0 { s.drops = Some(given(s, drops, 0)) }
+}
+// The function n of the same file, which takes that struct and nothing else.
+fn given(s: *sy.Sym, n: u16, how: u8) -> *sy.Sym {
+    if s.val != 0 { lex.wrong(why.NO_PARAMETERS, sy.name(s)) }
+    let Some(f) = sy.find(s.what & sy.FILE, n) else { lex.wrong(why.IS_NOT_DEFINED, n) }
+    now(f)
+    let p = sy.params(f)
+    if f.what & sy.KIND == sy.FN && p.* != 0 && sy.param(p).* == 0 && sy.phow == how {
+        if how == 0 { if sy.pty == s.ty { return f } }
+        else if sy.res(sy.pty) == s.ty && sy.k(f.ty) == sy.ENUM && sy.name(sy.sym(f.ty)) == token.OPTION { return f }
+    }
+    lex.wrong(why.TAKES_THAT_STRUCT + u8(how != 0), n)
+}
+// The same parameters are kept once: those before `list` that are like it, or itself.
+fn shared(list: *u8) -> *u8 {
+    let n = mem.at(mem.low) as u16 - list as u16
+    var p = lists
+    while p < list {
+        var i: u16 = 0
+        while p[i] == list[i] {
+            i += 1
+            if i == n {
+                mem.give(n)
+                return p
+            }
+        }
+        p += 1
+    }
+    return list
+}
+// Behind the symbols and what is in the types there are only parameters.
+pub var lists = say.NOWHERE as *u8
+// The constant just looked at.
+pub var said: u16
+pub var said_high: u16
+var open_: bool                 // others see the types that are read now
+pub fn head(s: *sy.Sym) {
+    if s.flags & sy.READY != 0 { return }
+    let was = open_
+    open_ = s.flags & sy.PUB != 0 && (s.what & sy.KIND == sy.FN || s.what & sy.KIND == sy.GLOBAL)
+    types_of(s)
+    open_ = was
+}
+fn types_of(s: *sy.Sym) {
+    // A function is ready at the end: behind a mistake in here nobody may use it.
+    if s.what & sy.KIND != sy.FN { s.flags |= sy.READY }
+    fr.open(s)
+    match s.what & sy.KIND {
+        sy.FN => {
+            lex.left()
+            var list = mem.at(mem.low)
+            while lex.tok != ')' {
+                lex.id()
+                lex.want(':')
+                var how: u8 = 0
+                let t = lent_type(&how)
+                if how != 0 { mem.keep(1).* = sy.LENT + how }
+                mem.keep(1).* = t
+                if !lex.eat(',') { break }
+            }
+            mem.keep(1).* = 0
+            lex.right()
+            if lex.eat(token.ARROW) { if lex.eat('!') { s.flags |= sy.NEVER } else { s.ty = ty() } }
+            if lex.tok == token.LEADS {
+                s.flags |= sy.SAID
+                mem.keep(1).* = u8(lex.num)
+            }
+            s.list = shared(list) as u16 as Option<*sy.Field>
+            s.flags |= sy.READY
+            return
+        }
+        sy.GLOBAL => {
+            if lex.eat(':') { s.ty = ty() }
+            if lex.eat('=') { s.flags |= sy.INIT }
+            if s.flags & sy.INIT == 0 && sy.points(s.ty) { lex.wrong(why.HOLDS_POINTERS, sy.name(s)) }
+            if s.ty == sy.VOID {
+                if s.flags & sy.INIT == 0 { lex.wrong(why.NEEDS_A_TYPE, sy.name(s)) }
+                // The type is that of the value.
+                let m = mem.high
+                let e = fr.expr()
+                fr.firm(e)
+                s.ty = sy.sure(e.ty)
+                if s.ty > sy.I32 { s.ty = fr.typed(e) }
+                mem.high = m
+            }
+            return
+        }
+        sy.CONST => {
+            var t = sy.VOID
+            if lex.eat(':') { t = ty() }
+            lex.want('=')
+            let m = mem.high
+            let n = fr.exact(t)
+            if t == sy.VOID && n.ty != fr.LIT { t = n.ty }
+            s.ty = t
+            said = n.val
+            said_high = fr.high(n)
+            var more = said_high
+            if fr.how(n) != 0 {
+                s.flags |= sy.MUT
+                more += 1
+            }
+            // One of more than 16 bits is worked out where it is used.
+            if more == 0 { s.pos = said } else { s.flags &= ~sy.READY }
+            mem.high = m
+            return
+        }
+        _ => {
+            members(s)
+            s.pos = 0
+            return
+        }
+    }
+    s.pos = lex.begin
+}
+// A constant may be needed before its turn has come.
+pub fn now(s: *sy.Sym) {
+    if s.flags & sy.READY != 0 { return }
+    let was = lex.here()
+    let brief = sy.brief
+    let seen = fr.fun.vars
+    fr.fun.vars = None
+    sy.brief = false
+    head(s)
+    sy.brief = brief
+    fr.fun.vars = seen
+    lex.return_to(&was)
+}
+// How many functions and variables the program needs that are still to do.
+pub var todo: u16
+pub fn use_(s: *sy.Sym) {
+    if s.flags & sy.USED == 0 {
+        s.flags |= sy.USED
+        todo += 1
+    }
+}

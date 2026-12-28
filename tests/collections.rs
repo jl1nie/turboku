@@ -36,12 +36,12 @@ fn lists() {
 #[test]
 fn iterators() {
     all(&cases::ITERATORS);
-    let it = format!("{PRE}struct Count {{ at: u16, end: u16 }}\nfn next(c: &mut Count) -> Option<u16> {{ if c.at == c.end {{ return None }}\n c.at += 1\n return Some(c.at) }}\nfn upto(n: u16) -> Count {{ return Count(0, n) }}\n");
+    let it = format!("{PRE}struct Count {{ at: u16, end: u16 }} next next\nfn next(c: &mut Count) -> Option<u16> {{ if c.at == c.end {{ return None }}\n c.at += 1\n return Some(c.at) }}\nfn upto(n: u16) -> Count {{ return Count(0, n) }}\n");
     let e = |src: &str, why: &str| {
         let m = ku::front(&format!("{it}{src}")).err().unwrap_or_else(|| panic!("accepted: {src}")).msg;
         assert!(m.contains(why), "{m}")
     };
-    e("fn f() { for i in P(1, 2) { } }", "'for' over a P needs a function next(&mut P) -> Option<...>");
+    e("fn f() { for i in P(1, 2) { } }", "'for' over a P needs to know what gives the next one");
     e("fn f() { var c = upto(3)\n for i in &c { } }", "gives its values one by one");
 }
 #[test]

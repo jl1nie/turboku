@@ -1,7 +1,6 @@
 // The third stage of ku for FUZIX: from trees with types to bytes and words.  ku-lower IN OUT
 unsafe
 use con
-use fr_items
 use mem
 use next
 use say
@@ -46,9 +45,13 @@ fn shape() -> *sy.Shape {
                 s.n = load.num()
                 reach.open(s.n)
                 s.ty = type()
-            } else { s.parts = parts() }
+            }
+            s.parts = parts()
         }
-        sy.TUPLE => s.parts = parts()
+        sy.TUPLE => {
+            s.n = load.num()
+            s.parts = parts()
+        }
         sy.ENUM => {
             var to = &s.next
             while load.byte() != 0 {
@@ -218,7 +221,7 @@ fn call(op: u8, ty: u8) -> *fr.Node {
     e.args = items()
     if op == fr.CALLO {
         var n: u8 = 0
-        for a in fr_items.of(e.args) { n += u8(reach.counts(a.a.ty)) }
+        for a in fr.items(e.args) { n += u8(reach.counts(a.a.ty)) }
         if let Some(r) = reach.of(what, n) {
             e.val = r as u16
             bounds.found = true
@@ -231,6 +234,7 @@ fn maybe() -> Option<*fr.Node> {
     if op == 0 { return None }
     return Some(ex(op))
 }
+var left: bool                  // there was a break for the loop at hand
 fn block() -> Option<*fr.St> {
     var first: Option<*fr.St> = None
     var to = &first
@@ -264,8 +268,14 @@ fn block() -> Option<*fr.St> {
                 if fr.marks { s.ty = load.byte() }
                 l.a = maybe()
                 if op == fr.UNTIL && let Some(c) = l.a { c.val = load.word() }
+                let was = left
+                if op != fr.IF { left = false }
                 l.body = block()
                 l.step = block()
+                if op != fr.IF {
+                    if left && l.a == None { s.ty |= 2 }
+                    left = was
+                }
             }
             fr.MATCH => {
                 let m = s as *fr.Match
@@ -279,8 +289,9 @@ fn block() -> Option<*fr.St> {
                     arm = &a.next
                 }
             }
-            fr.GIVE | fr.EMPTY | fr.BEGINS | fr.OVER => s.val = u16(load.byte())
+            fr.APART | fr.BEGINS | fr.OVER => s.val = u16(load.byte())
             fr.LINE => s.val = lines.line
+            fr.BREAK => left = true
             _ => {}
         }
     }
