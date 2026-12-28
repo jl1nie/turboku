@@ -197,11 +197,11 @@ The expected sizes for A and B come from disassembling a `ku-parse` made with th
 
 | | Time | Against BASIC09 |
 |---|---|---|
-| BASIC09, also after `pack` | 54 s | 1 |
-| `ku` (`-O0`) | 2.3 s | 23 times as fast |
-| `ku -O2` | 1.8 s | 30 times as fast |
+| BASIC09 | 51 s | 1 |
+| `ku` (`-O0`) | 2.3 s | 22 times as fast |
+| `ku -O2` | 1.8 s | 28 times as fast |
 
-Measured on 2026-12-28 in the model of the FPGA board, not on the board itself; a 6809 at 2 MHz takes longer for all three. BASIC09's clock has whole seconds. Its version has the turning of the stones inside the search, as a call costs much there; that of ku calls a function and checks its indexes.
+Measured on 2026-12-28 on the FPGA board under NitrOS-9, `-O0` under FUZIX, where `-O2` takes 1.8 s as well; a 6809 at 2 MHz takes longer for all three. BASIC09's clock has whole seconds. In the model of the board BASIC09 took 54 s, also after `pack`. Its version has the turning of the stones inside the search, as a call costs much there; that of ku calls a function and checks its indexes.
 
 ```
 OS9:chd /d1/examples
