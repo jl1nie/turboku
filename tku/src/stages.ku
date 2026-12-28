@@ -1,0 +1,205 @@
+// The compiler stage by stage, without `ku` in between. To load them takes longer than what they
+// do, so those that have a place in FOLDER/wait are loaded once and wait there for more: how to
+// speak with them is in self/common/src/wait.ku. Which stages there are, and what each gets, only
+// ku knows: it tells that when asked with -n, and as long as nothing changes that is kept.
+//
+// When anything of this cannot be done, free() ends all of them, and ku does it as always.
+unsafe
+use os
+use str
+
+pub const NO_ROOM: u8 = 3       // a stage ends with this when more memory could help
+const NOT_DONE: u8 = 255        // it could not even begin
+const SIGNAL: u16 = 35
+const DUP2: u16 = 36
+const FORK: u16 = 32
+const PIPE: u16 = 40
+const FCNTL: u16 = 47
+const WAIT: u16 = 55
+const MOST: u8 = 4
+
+// Each stage and each thing it gets, with a 0 behind it, and "--" before each stage, or a 1 in
+// place of the second one when it can wait: to ask for a file costs a lot, so that is done once.
+pub var plan: [768]u8
+pub var size: u16
+struct One { name: [12]u8, id: u16, to: u16 }
+var ones: [MOST]One             // `to` is where its work goes
+var many: u8
+var from: u16                   // what they all answer to; both 0 when there is none
+var into: u16
+pub var said: [640]u8           // what the last one wrote, as far as there is a place to show it
+pub var length: u16
+pub var useless: bool           // that did not go: not again
+
+pub fn forget() { size = 0 }
+// What stands at i, and whether a stage begins there.
+fn word(i: u16) -> []u8 { return str.until(plan[i..size], 0) }
+fn begins(i: u16) -> bool { return plan[i] == '-' && (plan[i + 1] == '-' || plan[i + 1] == 1) && plan[i + 2] == 0 }
+// Where the name of the stage begins that has its path at i.
+fn bare(i: u16) -> u16 {
+    var k = i
+    for j in i..i + word(i).len { if plan[j] == '/' { k = j + 1 } }
+    return k
+}
+// The first k bytes are what ku -n said.
+pub fn learn(k: u16, home: []u8) {
+    for i in 0..k { if plan[i] == '\n' { plan[i] = 0 } }
+    size = k
+    var i: u16 = 0
+    while i < size {
+        if begins(i) {
+            var path: [100]u8
+            let name = word(bare(i + 3))
+            if name.len < 12 && os.is_there(format(&path, "{home}/wait/{name}")) { plan[i + 1] = 1 }
+        }
+        i += word(i).len + 1
+    }
+}
+fn close(fd: u16) { os.sys(2, fd, 0, 0) }
+// Those that wait end when nobody can give them work any more.
+pub fn free() {
+    for i in 0..many { close(ones[i].to) }
+    for i in 0..many { os.sys(WAIT, ones[i].id, 0, 0) }
+    many = 0
+    if into != 0 {
+        close(from)
+        close(into)
+    }
+    from = 0
+    into = 0
+}
+pub fn any() -> bool { return many != 0 }
+// Two ends of a pipe that no other program gets. The stand for NitrOS-9 does not know the second
+// call, and there a copy of a program cannot work on its own: so nothing waits there.
+fn pipe(ends: &mut [2]u16) -> bool {
+    if let Err(_) = os.sys(PIPE, (&ends[0]) as u16, 0, 0) { return false }
+    var ok = true
+    for i in 0..2 { if let Err(_) = os.sys(FCNTL, ends[i], 3, 4096) { ok = false } }
+    if !ok {
+        close(ends[0])
+        close(ends[1])
+    }
+    return ok
+}
+// What is in place of this program from here on, or an answer that it could not begin.
+fn become(list: []Option<*u8>, input: u16) -> ! {
+    os.sys(SIGNAL, 2, 0, 0)
+    if input != 0 { os.sys(DUP2, input, 0, 0) }
+    os.sys(DUP2, into, 1, 0)
+    os.sys(DUP2, into, 2, 0)
+    if let Some(p) = list[0] { os.execv(str.from(p), list) }
+    // For one that waits nobody else says so.
+    if input != 0 { tell(NOT_DONE) }
+    os.exit(NOT_DONE)
+}
+// Until a 0 and the byte behind it.
+fn answer() -> u8 {
+    length = 0
+    var ends = false
+    var b: [32]u8
+    loop {
+        let Ok(n) = os.sys(7, from, (&b) as u16, b.len) else { return NOT_DONE }
+        if n == 0 { return NOT_DONE }
+        for c in b[..n] {
+            if ends { return c }
+            ends = c == 0
+            if !ends && length < said.len {
+                said[length] = c
+                length += 1
+            }
+        }
+    }
+}
+fn tell(code: u8) {
+    var end: [2]u8
+    end[0] = 0
+    end[1] = code
+    os.sys(8, into, (&end) as u16, 2)
+}
+// Starts the stage at..end of the plan, for this only.
+fn once(at: u16, end: u16) -> u8 {
+    let Ok(id) = os.sys(FORK, 0, 0, 0) else { return NOT_DONE }
+    if id == 0 {
+        var list: [33]Option<*u8>
+        var k: u16 = 0
+        var i = at
+        while i < end && k < 32 {
+            list[k] = Some(&plan[i])
+            k += 1
+            i += word(i).len + 1
+        }
+        list[k] = None
+        become(list[..k + 1], 0)
+    }
+    var how: u16 = 0
+    os.sys(WAIT, id, (&how) as u16, 0)
+    // Its words are in the pipe, which has room for more than any stage says.
+    if how & 127 != 0 { tell(1) } else { tell(u8(how >> 8)) }
+    return answer()
+}
+// The work for that one, or for a new one of this name.
+fn waiting(at: u16, end: u16, path: []u8, last: u16) -> u8 {
+    // Its length, and its arguments, where the name has the folder in it.
+    var work: [500]u8
+    let more = path.len - (last - at)
+    let n = end - at + more
+    if n + 2 > work.len { return NOT_DONE }
+    work[0] = u8(n >> 8)
+    work[1] = u8(n)
+    for i in 0..path.len { work[2 + i] = path[i] }
+    for i in last..end { work[2 + i - at + more] = plan[i] }
+    for i in 0..many {
+        if str.eq(str.until(&ones[i].name, 0), word(last)) {
+            if let Ok(k) = os.sys(8, ones[i].to, (&work) as u16, n + 2) && k == n + 2 { return answer() }
+            return NOT_DONE
+        }
+    }
+    if many == MOST { return NOT_DONE }
+    // The work goes first: as long as this program can read it too, nothing happens when the
+    // new one cannot begin.
+    var ends: [2]u16
+    if !pipe(&ends) { return NOT_DONE }
+    os.sys(8, ends[1], (&work) as u16, n + 2)
+    if let Ok(id) = os.sys(FORK, 0, 0, 0) {
+        if id == 0 {
+            var list: [3]Option<*u8>
+            list[0] = Some(&work[2])
+            list[1] = Some("-w")
+            list[2] = None
+            become(&list, ends[0])
+        }
+        close(ends[0])
+        ones[many].id = id
+        ones[many].to = ends[1]
+        format(&ones[many].name, "{word(last)}")
+        many += 1
+        return answer()
+    }
+    close(ends[0])
+    close(ends[1])
+    return NOT_DONE
+}
+// All stages of the plan: what the last one ended with, and in `said` what it wrote. None when it
+// has to be done in another way.
+pub fn run(home: []u8) -> Option<u8> {
+    if into == 0 {
+        var ends: [2]u16
+        if !pipe(&ends) { return None }
+        from = ends[0]
+        into = ends[1]
+    }
+    var at: u16 = 3
+    while at < size {
+        var end = at
+        while end < size && !begins(end) { end += word(end).len + 1 }
+        var path: [100]u8
+        var code = NO_ROOM
+        if plan[at - 2] == 1 { code = waiting(at, end, format(&path, "{home}/wait/"), bare(at)) }
+        // Also when there is more memory for one that does not wait.
+        if code == NO_ROOM { code = once(at, end) }
+        if code == NOT_DONE { return None }
+        if code != 0 { return Some(code) }
+        at = end + 3
+    }
+    return Some(0)
+}

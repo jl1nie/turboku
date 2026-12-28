@@ -106,12 +106,14 @@ Started in a folder with a `ku.toml`, it works on the whole project.
 | Search | Find, replace, go to a line |
 | Run | Compile and run, arguments to pass, the screen of the program |
 | Compile | Compile, next mistake, previous mistake |
-| Options | How to compile (`-O0`, `-O1`, `-O2`; `*` marks the current one), Primary file, size of the window, Save options |
+| Options | How to compile (`-O0`, `-O1`, `-O2`; `*` marks the current one), Primary file, size of the window, Compiler in memory, Save options |
 | Help | List of keys |
 
 Open one with Alt+first letter, and choose with the arrows and Enter, or with the first letter of an item. If several items have the same first letter, each press moves to the next.
 
-The way to compile is `-O0` at first (it compiles fastest). Save options writes the way to compile, the Primary file and the arguments to `tku.cfg` in the folder where it was started, and they are used from the next time on.
+The way to compile is `-O0` at first (it compiles fastest). Save options writes the way to compile, the Primary file, the arguments and Compiler in memory to `tku.cfg` in the folder where it was started, and they are used from the next time on.
+
+Compiler in memory (off at first; `*` when it is on) keeps four parts of the compiler in memory after they were first needed. Compiling again and again takes less time then, but the first time takes more, and so does the first time after the program ran. They have 192KB. A program that starts other programs may find no memory for them: leave this off then. A long source may not fit in the smaller memory that such a part has; then it is loaded once more in the usual way, without a word.
 
 ## The terminal
 
@@ -155,6 +157,7 @@ To compile, `tku` starts `ku` as a separate program and receives what it writes 
 | `src/pages.ku` | The files of the text, and the parts that do not fit in memory |
 | `src/files.ku` | The contents of folders, and file names |
 | `src/indent.ku` | Indentation decided by brackets |
+| `src/stages.ku` | The compiler stage by stage, with those that wait in memory |
 | `src/options.ku` | `tku.cfg` |
 | `src/view.ku` | The editing window. Rewrites only what changed |
 | `src/box.ku` | The boxes in the middle |

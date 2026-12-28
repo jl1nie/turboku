@@ -259,6 +259,7 @@ fn write_block() {
     file[0] = 0
     if box.line("Write block to file", &file) {
         build.changed()
+        build.new_file()
         match pages.write(str.until(&file, 0), text.marks[text.FROM], text.marks[text.TO]) {
             Ok(_) => {}
             Err(e) => box.say(e.text)
@@ -269,7 +270,9 @@ fn write_block() {
 // ---- files ----
 fn save() -> bool {
     if view.name[0] == 0 { return save_as() }
-    match pages.save(name()) {
+    let n = name()
+    if !os.is_there(n) || n.len >= 7 && str.eq(n[n.len - 7..], "ku.toml") { build.new_file() }
+    match pages.save(n) {
         Ok(_) => {
             text.changed = false
             build.changed()
@@ -617,6 +620,11 @@ fn do_(what: menu.Do) {
             }
         }
         Zoom => zoom()
+        Stay => {
+            menu.stay = !menu.stay
+            build.stay = menu.stay
+            if !menu.stay { build.free() }
+        }
         Keys => help()
         About => {
             box.splash()
@@ -783,6 +791,7 @@ fn main(args: []*u8) -> u8 {
     proc.stops(false)           // control-C ends the program that runs, not this one
     text.start(1500)
     options.load()
+    build.stay = menu.stay
     build.project = os.is_there("ku.toml")
     term.begin()
     term.clear()
@@ -801,6 +810,7 @@ fn main(args: []*u8) -> u8 {
         key(k)
     }
     term.end()
+    build.free()
     pages.forget()
     return 0
 }
