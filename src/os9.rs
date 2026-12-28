@@ -27,6 +27,32 @@ pub fn write(to: &std::path::Path) -> Result<(), String> {
     std::fs::create_dir_all(to).map_err(|e| e.to_string())?;
     ["kur", "ku", "tku"].iter().try_for_each(|n| std::fs::write(to.join(n), module(n)?).map_err(|e| e.to_string()))
 }
+/// The same with a program for FUZIX in it, which then needs nothing else: what ku-link writes
+/// under OS-9. None when both do not fit into memory together.
+pub fn with(name: &str, program: &[u8]) -> Result<Option<Vec<u8>>, String> {
+    let mut m = module("kur")?;
+    m.truncate(m.len() - 3);
+    let at = m.len();
+    m.extend(program);
+    let named = m.len();
+    m.extend(name.bytes());
+    *m.last_mut().unwrap() |= 0x80;
+    let size = m.len() + 3;
+    // The module is at the top, in blocks of 8 KB, and the last 512 bytes belong to the kernel.
+    let high = 0x10000usize.saturating_sub((size + 0x200).next_multiple_of(0x2000));
+    let word = |k: usize| u16::from_be_bytes([program[k], program[k + 1]]) as usize;
+    if word(6) + word(10) + 0x500 > high {
+        return Ok(None);
+    }
+    for (k, v) in [(2, size), (4, named), (11, high), (14, at)] {
+        m[k..k + 2].copy_from_slice(&(v as u16).to_be_bytes())
+    }
+    m[13] = 0;
+    m[8] = !m[..8].iter().fold(0, |a, b| a ^ b);
+    let c = !crc(&m);
+    m.extend(&c.to_be_bytes()[1..]);
+    Ok(Some(m))
+}
 /// The check of OS-9 over a module: 24 bits.
 fn crc(m: &[u8]) -> u32 {
     m.iter().fold(0xffffff, |mut c, b| {

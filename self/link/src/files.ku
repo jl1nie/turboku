@@ -68,7 +68,52 @@ pub fn put(x: u8) {
 pub fn flush() {
     let n = out.n
     out.n = 0
+    if checks { for x in out.buf[..n] { count(x) } }
     if n != 0 { disk.send(&out.file, out.buf[..n]) }
+}
+// ---- the check of OS-9 over what is written ----
+// 24 bits, a byte at a time: what the highest eight do to the others is in a table.
+var checks: bool
+var c0: u8 = 0xff
+var c1: u8 = 0xff
+var c2: u8 = 0xff
+var t0: [256]u8
+var t1: [256]u8
+var t2: [256]u8
+fn count(x: u8) {
+    let i = c0 ^ x
+    c0 = c1 ^ t0[i]
+    c1 = c2 ^ t1[i]
+    c2 = t2[i]
+}
+pub fn check() {
+    checks = true
+    t0[1] = 0x80
+    t2[1] = 0x63
+    // Entry 2i is entry i one bit further.
+    for i in 1..128 {
+        let j = i * 2
+        var a = t0[i] << 1 | t1[i] >> 7
+        let b = t1[i] << 1 | t2[i] >> 7
+        var c = t2[i] << 1
+        if t0[i] >= 0x80 {
+            a ^= 0x80
+            c ^= 0x63
+        }
+        t0[j] = a
+        t1[j] = b
+        t2[j] = c
+        t0[j + 1] = a ^ 0x80
+        t1[j + 1] = b
+        t2[j + 1] = c ^ 0x63
+    }
+}
+pub fn checked() {
+    flush()
+    checks = false
+    put(~c0)
+    put(~c1)
+    put(~c2)
 }
 pub fn remove(name: *u8, end: u8, more: u8) {
     let k = u16(set_path(name, end))

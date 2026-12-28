@@ -1,0 +1,56 @@
+// A program in one file with `kur`, which runs it under NitrOS-9: OS9.md, 3.
+//
+// That file is a module of OS-9: kur without its last three bytes, the program, the name of the
+// module, whose last letter has bit 7, and the check over all of it.
+use files
+use str
+
+var length: u16                 // of kur
+var size: u16                   // of the module
+var high: u16                   // where the memory of the program ends
+var h: [16]u8                   // the start of kur
+fn word(k: u16, v: u16) {
+    h[k] = u8(v >> 8)
+    h[k + 1] = u8(v)
+}
+// The name of the file without its folder.
+fn base(path: *u8) -> []u8 {
+    let s = str.from(path)
+    var k = s.len
+    while k != 0 && s[k - 1] != '/' { k -= 1 }
+    return s[k..]
+}
+// Whether a program of n bytes that needs memory up to `last` can be in one file with this kur.
+pub fn fits(kur: *u8, path: *u8, n: u16, last: u16) -> bool {
+    files.open(&files.syms, kur, 0)
+    for b in &h { b.* = files.get(&files.syms) }
+    length = (u16(h[2]) << 8 | u16(h[3])) - 3
+    // The module is at the top, in blocks of 8 KB, and the last 512 bytes belong to the kernel.
+    if n > 0xb000 { return false }
+    size = length + n + base(path).len + 3
+    high = 0 - ((size + 0x21ff) & 0xe000)
+    return high >= 0x400 && last <= high - 0x400
+}
+// What comes before the program.
+pub fn begin(n: u16) {
+    word(2, size)
+    word(4, length + n)
+    word(11, high)
+    h[13] = 0
+    word(14, length)
+    var x: u8 = 0xff
+    for i in 0..8 { x ^= h[i] }
+    h[8] = x
+    files.check()
+    for b in h { files.put(b) }
+    for i in 16..length { files.put(files.get(&files.syms)) }
+    files.close(&files.syms, "", 0)
+}
+// And behind it.
+pub fn end(path: *u8) {
+    let s = base(path)
+    for i in 0..s.len - 1 { files.put(s[i]) }
+    files.put(s[s.len - 1] | 0x80)
+    files.checked()
+}
+pub fn bytes() -> u16 { return size }

@@ -1,6 +1,6 @@
 // The compiler as one command: puts together what the stages get, and starts the first one.
 //
-//     ku [-O0 | -O1 | -O2] [-R] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]
+//     ku [-O0 | -O1 | -O2] [-R] [-k] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]
 //     ku -c [-L FOLDER] [FILE.ku | PROJECT]
 //     ku -p [PROJECT]
 //     ku -l [-L FOLDER]
@@ -13,6 +13,10 @@
 // -O1 is slower and makes faster programs, -O2 more so. With -R an index outside does not
 // stop the program any more. FOLDER has the stages, the routines
 // in assembly and the files that every program can use.
+//
+// Under NitrOS-9 what comes out is one file with kur, the module that runs programs for FUZIX
+// there, so that nothing else is needed. With -k it is only the program, as FUZIX has it. FOLDER
+// has kur there, and has it nowhere else: that is how this program knows.
 //
 // -l makes these files ready ahead: FOLDER/heads has what a program sees of them, FOLDER/code
 // what they do, and FOLDER/facts what ku-borrow has to know of that. -O0 takes these when they
@@ -39,7 +43,7 @@ fn three(stage: *u8, a: *u8, b: *u8) {
     add(b)
 }
 fn help() -> ! {
-    con.write("ku [-O0 | -O1 | -O2] [-R] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]\nku -c [-L FOLDER] [FILE.ku | PROJECT]\nku -p [PROJECT]\nku -l [-L FOLDER]\n")
+    con.write("ku [-O0 | -O1 | -O2] [-R] [-k] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]\nku -c [-L FOLDER] [FILE.ku | PROJECT]\nku -p [PROJECT]\nku -l [-L FOLDER]\n")
     os.exit(1)
 }
 fn tell(s: *u8) {
@@ -62,6 +66,7 @@ var only: bool
 var free: bool
 var check: bool
 var ahead: bool
+var alone: bool
 fn options(args: []*u8) {
     var i: u16 = 1
     while i < args.len {
@@ -82,6 +87,7 @@ fn options(args: []*u8) {
                 'R' => free = true
                 'c' => check = true
                 'l' => ahead = true
+                'k' => alone = true
                 _ => help()
             }
         } else { file = args[i - 1] }
@@ -130,6 +136,11 @@ fn stages(out: *u8, name: *u8, inside: *u8, lib: *u8) {
     } else { three("*ku-gen", tree, "*") }
     three("*ku-link", "*", paths.two(home, "/parts"))
     add("-")
+    let kur = paths.two(home, "/kur")
+    if !alone && os.is_there(str.from(kur)) {
+        add("-m")
+        add(kur)
+    }
     if made { add(paths.two(home, "/code")) }
 }
 // The library: its headings, all stages over all of it, and its code.

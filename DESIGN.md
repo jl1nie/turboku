@@ -38,11 +38,11 @@ The answer to "are structs references only?": **they can be passed and returned 
 
 ## 10. OS-9 Level 2
 
-**Programs run on NitrOS-9 Level 2** with the executables for FUZIX as they are: a small module, `kur`, loads them and answers their calls. How, and what was checked, is in `OS9.md`.
+**Programs run on NitrOS-9 Level 2** with the executables for FUZIX as they are: a small module, `kur`, loads them and answers their calls. `ku` can put `kur` and a program into one file, which is an ordinary command of OS-9 then. How, and what was checked, is in `OS9.md`.
 
 ### Modules of OS-9 made by the compiler (candidate)
 
-The other way would be to produce ordinary modules, which need no `kur`. That has not been built. What would be different:
+The other way would be to produce ordinary modules, with code of their own for OS-9 and no `kur` in them. That has not been built. What would be different:
 
 | | OS-9 Level 2 (NitrOS-9) |
 |---|---|

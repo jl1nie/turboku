@@ -468,6 +468,7 @@ fn compile() -> bool {
     }
     view.show()
     build.level = menu.level
+    build.alone = menu.alone
     let ok = build.compile()
     build.show()
     if ok { return true }
@@ -525,6 +526,7 @@ fn mistake_before() {
 }
 fn run() {
     build.level = menu.level
+    build.alone = menu.alone
     if text.changed || build.source().len == 0 || !build.ready() { if !compile() { return } }
     build.run()
     tty.write("\r\nPress a key for TurboKu")
@@ -606,6 +608,7 @@ fn do_(what: menu.Do) {
         Fast => menu.level = 0
         Middle => menu.level = 1
         Best => menu.level = 2
+        One => menu.alone = !menu.alone
         Primary => {
             box.line("Primary file (empty: the one in the window)", &build.primary)
             redraw()
@@ -783,6 +786,8 @@ fn main(args: []*u8) -> u8 {
     proc.stops(false)           // control-C ends the program that runs, not this one
     text.start(1500)
     options.load()
+    var kur: [build.PATH]u8
+    menu.os9 = os.is_there(format(&kur, "{build.home}/kur"))
     build.project = os.is_there("ku.toml")
     term.begin()
     term.clear()

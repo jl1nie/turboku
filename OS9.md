@@ -31,7 +31,7 @@ $0000  the stand's variables and stack (256 bytes; ku programs do not use them)
 $0100  the executable: instructions, variables, the area taken by brk
        ...
 $DFFF  the stack, and above it the argument strings
-$E000  the stand's module (3.5KB; blocks are 8KB)
+$E000  the stand's module (3.6KB; blocks are 8KB)
 $FE00  the area common to the kernel
 ```
 
@@ -41,7 +41,7 @@ $FE00  the area common to the kernel
 
 ## 3. The stand module
 
-A small position-independent module in assembly, 3.5KB.
+A small position-independent module in assembly, 3.6KB.
 
 - Its type is `Prgrm+Objct`, reentrant. The size of the data (`M$Mem`) is `$E000`, which includes the stack and the arguments.
 - Values on entry: U is the start of the data area (0), DP is 0, X is the argument string, D its length, Y the end of the data area.
@@ -59,10 +59,22 @@ A small position-independent module in assembly, 3.5KB.
 | What | Where |
 |---|---|
 | The modules `ku`, `tku` and `kur` (the same inside, only the names differ) | `/dd/CMDS` |
-| Everything made by `ku kit`, and the executable of `tku` | `/dd/lib/ku` |
+| Everything made by `ku kit`, the executable of `tku`, and `kur` once more, for the next section | `/dd/lib/ku` |
 
 - The stand turns a name that starts with `/usr/` into one with `/dd/`, for as long as the call takes. OS-9 takes `./` and `..` as they are.
-- A program you made yourself is run with `kur hello arguments`. One from GCC for FUZIX runs, too, if the calls below are enough for it.
+- A program you made yourself is a command of its own (next section). `kur hello arguments` runs it too. One from GCC for FUZIX runs, too, if the calls below are enough for it.
+
+### A program and `kur` in one file
+
+Under OS-9 `ku` and `tku` put `kur` in front of every program that they make. The file is one module of OS-9 with the name of the program, and needs nothing else: neither `kur` nor the compiler has to be on the disk where it runs.
+
+- **Starting it:** the shell looks for commands in `/dd/CMDS`. `ku -o /dd/CMDS/hello hello.ku` puts it there, and `hello` starts it. Anywhere else the shell wants the whole name, `/d1/examples/hello`; `./hello` does not work.
+- **The other form:** `ku -k`, or in `tku` Options, "One file with kur", makes the executable for FUZIX alone. FUZIX itself only takes this one.
+- **How `ku` knows where it is:** by the file `kur` in the folder of the compiler. The disk for FUZIX does not have it, so `ku` makes there what it always made.
+- **Memory:** `kur` copies the program from the module to `$0100`, so the speed is the same. The module takes blocks of 8KB from the top, and what is left for the program is less than with `kur`: 56KB up to a program of about 4KB, 48KB up to 12KB, 40KB up to 20KB. When the program and its variables do not fit, `ku` says so and makes the other form, which `kur` runs. A program that asks for memory while it runs can find less than with `kur NAME`.
+- A program that starts others with `fork` and `execve` still needs `kur` in `/dd/CMDS`, for those.
+
+`ku-link` makes the module: `kur` with another header, the program, the name, and the check over all of it (24 bits). `own.` in `kur` begins with 0 then, and says where the program is. `kur` and `tku` also run such a file; they skip the first part of it.
 
 ## 4. How the calls correspond
 
@@ -152,7 +164,7 @@ A folder in OS-9 is a sequence of 32-byte records: 29 bytes of name (the last ch
 
 | On `/d1` | |
 |---|---|
-| `examples` | `tku hello.ku`, or `ku -O2 hello.ku` and `kur hello` |
+| `examples` | `tku hello.ku`, or `ku -O2 hello.ku` and `/d1/examples/hello` |
 | `race/race.sh` | compiles the six programs and lets them run against those from GCC |
 | `selfhost` | the compiler compiles itself and tku, and compares |
 
