@@ -21,6 +21,8 @@ cp "$lv2/nitros9-level2.dsk" "$dd"
 # The compiler as it makes itself, tku as it makes that, and the modules that run them.
 sh demo/self.sh "$w/kit"
 target/release/ku os9 "$w/cmds"
+# ku puts this one in front of the programs that it makes.
+cp "$w/cmds/kur" "$w/kit/kur"
 
 # os9 ends with 0 whatever happens, so what it says counts.
 do_() {
@@ -68,7 +70,7 @@ folder tests/os9 "$d1,tests"
 		esac
 		echo "echo $n"
 		echo "chd /d1/$d"
-		echo "ku -O2"
+		echo "ku -O2 -k"
 		echo "cmp build/$n /dd/lib/ku/$n"
 		echo "del build/$n.j build/$n.r build/$n.o"
 	done

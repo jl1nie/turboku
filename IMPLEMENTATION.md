@@ -252,13 +252,13 @@ The ku version decides whether to inline a small function by the size of its tre
 It is in `self/`. To fit in 64KB with room to spare it is split into small programs (stages) that run one after another. Once compiled with the Rust version, it can rebuild itself from then on.
 
 ```
-ku [-O0 | -O1 | -O2] [-R] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]
+ku [-O0 | -O1 | -O2] [-R] [-k] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]
 ku -c [-L FOLDER] [FILE.ku | PROJECT]
 ku -p [PROJECT]
 ku -l [-L FOLDER]
 ```
 
-`PROJECT` is a folder with a `ku.toml` (written as in chapter 16), or the current folder if nothing is given. It follows the dependencies and their dependencies, compiles everything, and puts the result at `PROJECT/build/NAME`. The only `target` is `fuzix`. `-R` removes the range checks (chapter 27). `-c` only looks for mistakes and makes nothing. Normally only functions used from `main` are checked; `-c` checks all functions and variables, used or not, including those inside the libraries in use (`ku check` in the Rust version). `-p` compiles nothing and prints, one per line, the name of the file that would be made, the source folder, and the library folders (`tku` uses it to find the file of a mistake). The stages of the compiler can be compiled in this form too, as in `ku self/parse`.
+`PROJECT` is a folder with a `ku.toml` (written as in chapter 16), or the current folder if nothing is given. It follows the dependencies and their dependencies, compiles everything, and puts the result at `PROJECT/build/NAME`. The only `target` is `fuzix`. `-R` removes the range checks (chapter 27). `-c` only looks for mistakes and makes nothing. Normally only functions used from `main` are checked; `-c` checks all functions and variables, used or not, including those inside the libraries in use (`ku check` in the Rust version). `-p` compiles nothing and prints, one per line, the name of the file that would be made, the source folder, and the library folders (`tku` uses it to find the file of a mistake). The stages of the compiler can be compiled in this form too, as in `ku self/parse`. `-k` only matters under NitrOS-9: without it the program is in one file with `kur` there (`OS9.md`, 3).
 
 `FOLDER` is where the stages, parts and library are, `/usr/lib/ku` if not given. `ku kit FOLDER` in the Rust version prepares all of it.
 

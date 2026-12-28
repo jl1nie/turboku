@@ -7,6 +7,9 @@
 ;   kur PROGRAM words...     any program
 ;   NAME words...            /dd/lib/ku/NAME, when the module has another name than kur
 ;
+; ku-link can put a program behind it, and that is one module with the name of the program.
+; own. begins with 0 there, and then says where in the module the program is.
+;
 ; $0000 is ours: variables, then the stack that is used while a call is answered.
 map     equ 0           ; 16: for each number of FUZIX the path of OS-9 and what it is, or $ff
 kid     equ 16          ; 16: the same for a child that was forked and has not begun
@@ -32,6 +35,9 @@ size    equ 97          ; of the file
 mul     equ 99
 last    equ 100
 vtime   equ 101         ; 0: a read of keys only takes what is there
+high    equ 102         ; the end of what is ours: the module is above
+image   equ 104         ; the program is in the module, here; or 0
+from    equ 106         ; where in its file it is
 top     equ 256
 ; what a path is, above its number
 DIR     equ $10
@@ -61,6 +67,9 @@ start.: lds #top
 1:      sta ,x+
         cmpx #map+16
         bne 1b
+        clra
+        ldd mod.+11,pcr
+        std <high
         clra
 1:      lbsr kind
         bcs 2f
@@ -99,18 +108,22 @@ start.: lds #top
         subd ,s++
         bra run.
 ; From the shell: words up to a CR.
-words.: leay own.,pcr
+words.: pshs x
+        ldd mod.+4,pcr
+        leay mod.,pcr
+        leay d,y        ; our name
+        tst own.,pcr
+        beq 2f
         ldd ,y
         cmpd #$6b75     ; "ku"
         bne 1f
         lda 2,y
         cmpa #$f2       ; "r", the last letter
-        beq 3f
-1:      pshs x
-        leax at.,pcr
-2:      lda ,x+
+        beq 4f
+1:      leax at.,pcr
+1:      lda ,x+
         sta ,u+
-        bne 2b
+        bne 1b
         leau -1,u
 2:      lda ,y+
         pshs a
@@ -120,7 +133,7 @@ words.: leay own.,pcr
         tsta
         bpl 2b
         clr ,u+
-        puls x
+4:      puls x
 3:      cmpx <p2        ; the next word
         beq 7f
         lda ,x+
@@ -157,8 +170,16 @@ words.: leay own.,pcr
         ldb #216        ; nothing to run
         bra die.
 1:      pshs d
-        lbsr look
-        bcs die.
+        tst own.,pcr
+        bne 1f
+        ldd own.+1,pcr
+        leax mod.,pcr
+        leax d,x
+        stx <image
+        lbsr check
+        bra 2f
+1:      lbsr look
+2:      bcs die.
         puls d
         ldx #$100
 run.:   lbsr args
@@ -1301,7 +1322,7 @@ born:   ldx <back
         pshs a
 1:      ldu ,y++
         stu ,x++
-        cmpx #$e000
+        cmpx <high
         bhs 2f
         dec ,s
         bne 1b
@@ -1322,7 +1343,7 @@ fork:   ldd <frame
         pshs a
 1:      ldu ,x++
         stu ,y++
-        cmpx #$e000
+        cmpx <high
         bhs 2f
         dec ,s
         bne 1b
@@ -1421,6 +1442,9 @@ pipe.:  fcb $2f,$70,$69,$70,$65,0
 kur.:   fcb $6b,$75,$f2,13
 ; X: the name of a program. Opens it: pn, head, size.
 look:   lbsr usr
+        ldd #0
+        std <image
+        std <from
         lda #1
         os9 $84
         pshs d,cc
@@ -1429,13 +1453,45 @@ look:   lbsr usr
         bcs 9f
         sta <pn
         leas -16,s
-        tfr s,x
+1:      tfr s,x
         ldy #16
         os9 $89
         bcs 7f
         cmpy #16
         bne 6f
         ldd ,x
+        cmpd #$87cd
+        bne 2f
+        ldd <from       ; a module with a program in it
+        bne 6f
+        tst 13,x
+        bne 6f
+        ldd 14,x
+        beq 6f
+        std <from
+        pshs u
+        tfr d,u
+        ldx #0
+        lda <pn
+        os9 $88
+        puls u
+        bcs 7f
+        bra 1b
+2:      bsr check
+        bcs 7f
+        leas 16,s
+        andcc #$fe
+9:      rts
+6:      ldb #8
+7:      pshs b
+        lda <pn
+        os9 $8f
+        puls b
+        leas 16,s
+        orcc #1
+        rts
+; X: the start of a program: head, size.
+check:  ldd ,x
         cmpd #$80a8
         bne 6f
         ldd 2,x
@@ -1444,26 +1500,23 @@ look:   lbsr usr
         lda 4,x         ; 0: it can be anywhere, and moves itself
         cmpa #1
         bhi 6f
+        lda 12,x
+        sta <head
         ldd 6,x
         addd 8,x
         std <size
         addd 10,x
-        cmpd #$db00
-        bhi 5f
         std <head+10
-        lda 12,x
-        sta <head
-        leas 16,s
+        ldd <high       ; room for the stack
+        subd #$500
+        cmpd <head+10
+        blo 5f
         andcc #$fe
-9:      rts
+        rts
 5:      ldb #207
-        bra 7f
+        orcc #1
+        rts
 6:      ldb #8          ; no program for a 6809
-7:      pshs b
-        lda <pn
-        os9 $8f
-        puls b
-        leas 16,s
         orcc #1
         rts
 exec:   bsr look
@@ -1517,7 +1570,7 @@ word:   ldd <frame
 ; frame.
 args:   pshs d
         leay d,x        ; the end
-        ldu #$e000
+        ldu <high
         ldd ,s
         beq 2f
 1:      lda ,-y
@@ -1537,14 +1590,14 @@ args:   pshs d
 1:      leau -2,u       ; a place for each word
 2:      lda ,y+
         bne 2b
-        cmpy #$e000
+        cmpy <high
         bne 1b
         stu <p2
         ldy <p3
 3:      sty ,u++        ; where it is
 5:      lda ,y+
         bne 5b
-        cmpy #$e000
+        cmpy <high
         bne 3b
         ldu <p2
 4:      stu <p2
@@ -1560,10 +1613,22 @@ args:   pshs d
         pshu d
         stu <frame
         rts
-; The file that look has opened, in the place of what was there.
-load:   lda <pn
+; The program in the module, or the file that look has opened, in the place of what was there.
+load:   ldx <image
+        beq 1f
+        ldd <size
+        addd #$100
+        pshs d
+        ldu #$100
+2:      ldd ,x++
+        std ,u++
+        cmpu ,s
+        blo 2b
+        leas 2,s
+        bra 3f
+1:      lda <pn
         ldx #0
-        ldu #0
+        ldu <from
         os9 $88
         bcs 9f
         ldx #$100
@@ -1573,7 +1638,7 @@ load:   lda <pn
         cmpy <size
         bne 9f
         os9 $8f
-        ldd <head+10
+3:      ldd <head+10
         addd #$100
         std <brk
         ldd <size

@@ -158,6 +158,21 @@ fn the_modules_are_what_os9_takes() {
         assert!(n[n.len() - 1] & 0x80 != 0 && n[..n.len() - 1].iter().all(|b| b & 0x80 == 0));
         assert_eq!(crc(&m), 0x800fe3);
     }
+    // With a program in it: how much memory is left depends on how long it is.
+    for (n, bss, high) in [(100, 0xd900u16, Some(0xe000)), (100, 0xdb00, None), (0x1200, 0, Some(0xc000)), (0x2e00, 0x8d00, Some(0xc000)), (0x2e00, 0x8d01, None), (0x4c00, 10, Some(0xa000)), (0xc000, 0, None)] {
+        let mut p = vec![0x12; n];
+        p[..14].copy_from_slice(&[0x80, 0xa8, 4, 0, 1, 0, (n >> 8) as u8, n as u8, 0, 0, (bss >> 8) as u8, bss as u8, 1, 0]);
+        let m = ku::os9::with("prog", &p).unwrap();
+        assert_eq!(m.is_some(), high.is_some(), "{n} {bss}");
+        let (Some(m), Some(high)) = (m, high) else { continue };
+        let word = |k: usize| u16::from_be_bytes([m[k], m[k + 1]]) as usize;
+        assert_eq!((word(0), word(2), word(11)), (0x87cd, m.len(), high));
+        assert!(high + m.len() <= 0xfe00);
+        assert_eq!(m[..9].iter().fold(0, |a, b| a ^ b), 0xff);
+        assert_eq!(m[word(4)..m.len() - 3], *b"pro\xe7");
+        assert_eq!((m[13], &m[word(14)..word(4)]), (0, &p[..]));
+        assert_eq!(crc(&m), 0x800fe3);
+    }
     assert!(ku::os9::module("").is_err() && ku::os9::module("a/b").is_err());
 }
 /// On the real NitrOS-9. KU_OS9: what demo/os9.sh made; KU_RS6809: the folder of rs6809 with
@@ -169,7 +184,7 @@ fn calls_on_nitros9() {
         return;
     };
     let script = std::env::temp_dir().join(format!("ku-os9-{}.tsv", std::process::id()));
-    let lines = ["chd /d1/tests", "ku -O2 calls.ku", "ku -O2 /d1/examples/hello.ku", "kur calls a \"b c\"", "kur nothing", "echo ALL-DONE"];
+    let lines = ["chd /d1/tests", "ku -O2 calls.ku", "ku -O2 /d1/examples/hello.ku", "/d1/tests/calls a \"b c\"", "kur hello", "ku -k /d1/examples/hello.ku", "kur hello", "kur nothing", "echo ALL-DONE"];
     fs::write(&script, "Time ?\t2026/12/28 10:00:00\n".to_string() + &lines.map(|l| format!("OS9:\t{l}\n")).concat()).unwrap();
     let out = std::process::Command::new(format!("{rs}/target/release/rs6809"))
         .args(["--rom", &format!("{rs}/reference/nitros9-basic09-starter-kit/nitros9-runtime/6809M.bin"), "--disk", &image])
@@ -182,6 +197,9 @@ fn calls_on_nitros9() {
     let said = String::from_utf8_lossy(&out.stdout).replace('\r', "");
     assert!(out.status.success(), "{said}");
     assert!(!said.contains("BAD"), "{said}");
+    // In one file with kur: started by calls, and by kur. And without it.
+    assert_eq!(said.matches("Hello, 6809!\n").count(), 3, "{said}");
+    assert_eq!(said.matches("; with kur ").count(), 2, "{said}");
     for s in [
         "<calls><a><b c>\npid is there: true\nat 11\n16: abXYefghij\nmore\nend 0\n5: more\n",
         "one.txt: mode 8124 size 16 links 1",

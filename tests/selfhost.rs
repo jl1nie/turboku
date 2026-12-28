@@ -282,6 +282,49 @@ fn a_project_as_one_command() {
     many.insert("w/app/src/main.ku".into(), format!("{all}{main}").into());
     assert_eq!(step(&ku, many, &["ku", "-L", "usr", "w/app"]).map(|d| d.contains_key("w/app/build/app")), Ok(true));
 }
+/// Where kur is with the compiler, a program is in one file with it: a module of OS-9.
+#[test]
+fn one_file_with_kur() {
+    let (ku, mut d) = whole_kit();
+    // More than 8 KB with kur, less, and too much.
+    let lots = std::fs::read_to_string(home().join("examples/reversi.ku")).unwrap();
+    let big = "var a: [55000]u8\nfn main(w: []*u8) { a[w.len * 1000] = 1 }\n";
+    let sources = [("w/hello.ku", LOTS), ("w/x.ku", "fn main() {}\n"), ("w/yy.ku", "fn main() -> u8 { return 3 }\n"), ("w/a-long_name.of.it.ku", &lots), ("w/big.ku", big)];
+    for (n, s) in sources { d.insert(n.into(), s.into()); }
+    let make = |d: &BTreeMap<String, Vec<u8>>, args: &[&str]| {
+        let mut w = World::new(Disk::Memory(d.clone()), b"");
+        let e = w.run(&ku, None, args, 8_000_000_000).unwrap();
+        let said = String::from_utf8_lossy(&e.said).into_owned();
+        assert_eq!(e.b, 0, "{said}");
+        let Disk::Memory(d) = w.disk else { unreachable!() };
+        (d, said)
+    };
+    let kur = ku::os9::module("kur").unwrap();
+    for (n, _) in sources {
+        let name = n.strip_prefix("w/").unwrap().strip_suffix(".ku").unwrap();
+        for level in ["-O0", "-O2"] {
+            let out = format!("w/{name}");
+            let args = ["ku", level, "-L", "usr", "-o", &out, n];
+            let plain = make(&d, &args).0[&out].clone();
+            let mut with = d.clone();
+            with.insert("usr/kur".into(), kur.clone());
+            let (after, said) = make(&with, &args);
+            match ku::os9::with(name, &plain).unwrap() {
+                Some(m) => {
+                    assert!(after[&out] == m, "{name} {level}");
+                    assert!(said.contains(&format!("; with kur {}\n", m.len())), "{said}")
+                }
+                None => {
+                    assert!(name == "big" && after[&out] == plain);
+                    assert!(said.contains("too big for one file"), "{said}")
+                }
+            }
+            let mut args = args.to_vec();
+            args.insert(1, "-k");
+            assert!(make(&with, &args).0[&out] == plain, "{name} {level}")
+        }
+    }
+}
 /// What was made of a function is used again as long as it stays the same: the program is
 /// always the one that comes out when nothing is there from before.
 #[test]

@@ -404,6 +404,20 @@ fn keeps_the_options() {
     wrong.push(("tku.cfg", "-O7\n\nx\n-\nprimary"));
     play_all(&wrong, &["b.ku"], &["\x1bo"]).shows("*Fast to compile");
 }
+/// Where kur is with the compiler there is one more option.
+#[test]
+fn one_file_with_kur() {
+    let kur = String::from("\0");
+    let files = [("a.ku", HELLO), ("L/kur", &kur)];
+    play_all(&files, &["a.ku"], &["\x1bo"]).shows("*One file with kur");
+    assert!(!play_all(&files[..1], &["a.ku"], &["\x1bo"]).last().contains("kur"));
+    let e = play_all(&files, &["a.ku"], &["\x1boo", "\x1bos", " ", F9, "\x1bo"]);
+    e.shows(" One file with kur");
+    assert_eq!(e.file("tku.cfg"), "-O0\n-k\nprimary \narguments \n");
+    assert_eq!(e.files["a"][..2], [0x80, 0xa8]);
+    let again = [files[0], files[1], ("tku.cfg", "-O0\n-k\nprimary \narguments \n")];
+    play_all(&again, &["a.ku"], &["\x1bo"]).shows(" One file with kur");
+}
 #[test]
 fn goes_through_folders() {
     // It starts where the sources of a project are, or where the file in the window is.

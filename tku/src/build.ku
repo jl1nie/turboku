@@ -14,6 +14,7 @@ pub var home: *u8 = "/usr/lib/ku"
 pub var primary: [PATH]u8       // compiled in place of what is in the window
 pub var args: [PATH]u8
 pub var level: u8
+pub var alone: bool             // without kur: see menu.ku
 pub const LINES: u8 = 3
 // The window with messages below the text.
 pub var said: [640]u8
@@ -158,9 +159,10 @@ fn program() -> []u8 {
 // What the program was made of the last time; empty when a file has changed since.
 var made: [PATH]u8
 var made_level: u8
+var made_alone: bool
 pub fn changed() { made[0] = 0 }
 // Whether it is there, and to compile it again would give the same.
-pub fn ready() -> bool { return str.eq(str.until(&made, 0), source()) && made_level == level && os.is_there(program()) }
+pub fn ready() -> bool { return str.eq(str.until(&made, 0), source()) && made_level == level && made_alone == alone && os.is_there(program()) }
 // True when there is a program now. Otherwise the messages say why.
 pub fn compile() -> bool {
     changed()
@@ -174,14 +176,18 @@ pub fn compile() -> bool {
     show()
     var how: [4]u8
     format(&how, "-O{level}")
-    var list: [3]Option<*u8>
+    var list: [4]Option<*u8>
     list[0] = Some(&how[0])
     var n: u16 = 1
+    if alone {
+        list[1] = Some("-k")
+        n = 2
+    }
     if !str.eq(s, ".") {
         program()
-        list[1] = Some("-o")
-        list[2] = Some(&out[0])
-        n = 3
+        list[n] = Some("-o")
+        list[n + 1] = Some(&out[0])
+        n += 2
     }
     let Ok(c) = start_ku(&list, n) else {
         clear()
@@ -199,6 +205,7 @@ pub fn compile() -> bool {
     if ok {
         format(&made, "{s}")
         made_level = level
+        made_alone = alone
     }
     return ok
 }

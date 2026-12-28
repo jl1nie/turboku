@@ -1,9 +1,10 @@
 // The last stage: from code whose addresses are open to a program for FUZIX.
 //
-//     ku-link OUT PARTS [-] [CODE]
+//     ku-link OUT PARTS [-] [-m KUR] [CODE]
 //
 // With - the files of the other stages, OUT.j, OUT.k, OUT.k1 and OUT.k2, go as well. CODE is the
-// library made ahead, for a program that has only its headings.
+// library made ahead, for a program that has only its headings. With -m the program is in one
+// file with KUR, which runs it under NitrOS-9, if both fit into memory.
 use con
 use os
 use mem
@@ -12,6 +13,7 @@ use str
 use files
 use parts
 use ahead
+use os9
 
 const ORG: u16 = 0x0100
 fn bad(t: []u8) -> ! { say.bad(t) }
@@ -130,7 +132,7 @@ fn clean(name: *u8) {
 }
 fn main(args: []*u8) -> u8 {
     if args.len < 3 {
-        con.write("ku-link OUT PARTS [-] [CODE]\n")
+        con.write("ku-link OUT PARTS [-] [-m KUR] [CODE]\n")
         return 1
     }
     let name = args[1]
@@ -143,7 +145,16 @@ fn main(args: []*u8) -> u8 {
     mem.start(3840)
     parts.load(args[2])
     var tidy = false
-    for a in args[3..] { if str.starts(str.from(a), "-") { tidy = true } else { ahead.load(a) } }
+    var kur: Option<*u8> = None
+    var i: u16 = 3
+    while i < args.len {
+        let a = str.from(args[i])
+        if str.eq(a, "-m") && i + 1 < args.len {
+            i += 1
+            kur = Some(args[i])
+        } else if str.eq(a, "-") { tidy = true } else { ahead.load(args[i]) }
+        i += 1
+    }
     files.open(&files.syms, name, 's')
     files.get(&files.syms)
     symbols = files.word(&files.syms)
@@ -180,12 +191,16 @@ fn main(args: []*u8) -> u8 {
     parts.data[h + 11] = u8(rest)
     if gives { parts.data[h + parts.length(0) - 6] = 0x12 }
     let entry = address(main_)
+    var one = false
+    if let Some(k) = kur { one = os9.fits(k, name, size, last) }
     files.create(name)
+    if one { os9.begin(size) }
     parts.write(0, entry)
     functions()
     for j in 1..parts.count { if parts.need[j] { parts.write(j, entry) } }
     ahead.write()
     for j in full..here { files.put(0) }
+    if one { os9.end(name) }
     files.flush()
     files.close(&files.out, name, 0)
     let _ = os.chmod(str.from(name), 0x1ed)
@@ -195,6 +210,10 @@ fn main(args: []*u8) -> u8 {
     con.putn(size)
     con.write(" bytes, memory up to ")
     con.puthex(last)
+    if one {
+        con.write("; with kur ")
+        con.putn(os9.bytes())
+    } else if let Some(_) = kur { con.write("; too big for one file with kur") }
     con.write("\n")
     return 0
 }
