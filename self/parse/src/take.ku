@@ -1,0 +1,229 @@
+// Variants: whether one is there and what it holds, `let` with one, and `?`.
+unsafe
+use lex
+use token
+use why
+use sy
+use sy_fields
+use fr
+use decl
+use ops
+
+// The address of `p`, a part of `of`, as a pointer of kind n.
+pub fn where_is(p: *fr.Node, of: *fr.Node, how: u8, n: u16) -> *fr.Node {
+    if how == sy.WRITE { fr.writable(of) }
+    let a = fr.address(p)
+    a.ty = sy.make(sy.PTR, p.ty, 0, n)
+    return a
+}
+pub fn is_struct(of: Option<*sy.Sym>) -> bool {
+    let Some(s) = of else { return false }
+    return s.what & sy.KIND == sy.TYPE && sy.k(s.ty) == sy.STRUCT
+}
+// From a pattern to behind its '='.
+pub fn to_value() {
+    while !lex.eat('=') {
+        if lex.tok == token.NL || lex.tok == token.EOF { lex.want('=') }
+        lex.next()
+    }
+}
+// Something with variants, itself for its address.
+pub fn led(x: *fr.Node) -> *fr.Node {
+    var e = x
+    if x.ty != fr.LIT && fr.kind(x) == sy.PTR && sy.k(sy.to(x.ty)) == sy.ENUM { e = fr.deref(x) }
+    fr.firm(e)
+    return e
+}
+pub fn with_variants(x: *fr.Node) -> *fr.Node {
+    let e = led(x)
+    if fr.kind(e) != sy.ENUM { lex.bad(why.ONLY_AN_ENUM) }
+    return e
+}
+// Whether the variant at `at` is there; its names are variables in `there` then.
+pub var there: fr.List
+pub var gone: fr.List                  // what is to do when it is not
+pub fn is_there(at: u16, e: *fr.Node, flags: u8, l: &mut fr.List) -> *fr.Node {
+    let s = sy.sym(fr.typed(e))
+    let some = sy.niche(e.ty)
+    let place = fr.is_place(e)
+    var x = e
+    if some == 0 { x = fr.place_once(e, &l) }
+    var p = fr.Parts(false, false)
+    var binds = fr.List(None, None)
+    let here = lex.here()
+    lex.go(lex.file, at)
+    let v = found(s, x, e, flags, &binds, &p)
+    lex.return_to(&here)
+    there = binds
+    gone = fr.List(None, None)
+    if some != 0 {
+        // The pointer may be 0 in the variable, as long as nothing asks for it.
+        var op = fr.EQ
+        if sy.values(v) != None { op = fr.NE }
+        if binds.head != None && let Some(k) = fr.vars {
+            x = fr.local(k)
+            if k.flags & fr.VLENT != 0 { x = fr.one(fr.DEREF, e.ty, x) }
+        }
+        return fr.compare(op, x, fr.constant(0, x.ty))
+    }
+    p.owns = sy.owner_in(sy.values(v), x.ty)
+    fr.apart(&binds, x, place, &p)
+    there = binds
+    if sy.has_owner(x.ty) {
+        // The others may have one.
+        var others = false
+        for o in sy_fields.of(s.list) {
+            others = others || o != v && sy.owner_in(sy.values(o), x.ty)
+        }
+        p = fr.Parts(false, others)
+        var none = fr.List(None, None)
+        fr.apart(&none, x, place, &p)
+        gone = none
+    }
+    return fr.compare(fr.EQ, fr.part(x, 0, sy.U8), fr.constant(u16(v.ty), sy.U8))
+}
+// Whether it is a Result<..., Error>.
+pub fn is_error(r: u8) -> bool {
+    if sy.k(r) != sy.ENUM { return false }
+    let s = sy.sym(r)
+    return s.what & sy.FILE == 0 && s.val == 2 && sy.res(sy.tb[r]) == ops.prelude(token.ERROR).ty
+}
+// The Error that `v`, which has no value, becomes.
+fn wrong(v: *fr.Node, option: bool, same: bool, with: Option<*fr.Node>) -> *fr.Node {
+    var code = fr.word(0)
+    if same { code = fr.part(v, 5, sy.U16) } else {
+        if !option {
+            let w = sy.res(sy.tb[sy.res(v.ty)])
+            if sy.is_int(w) || w == sy.BOOL || sy.k(w) == sy.ENUM && sy.size(w) == 1 { code = ops.cast(fr.part(v, 1, w), sy.U16) } else if with == None { lex.bad(why.DOES_NOT_BECOME) }
+        }
+    }
+    var a = fr.bare(fr.STR, sy.ptr(sy.U8))
+    if let Some(x) = with { a = x } else {
+        let p: *u8 = "error"
+        a.val = p as u16
+        (a as *fr.Text).len = 5
+    }
+    return fr.made(ops.prelude(token.ERROR).ty, ops.these(ops.fit(a, ops.bytes_as(0)), Some(code)), 0)
+}
+// `e?`: the value of Some or Ok; None and Err go back to the caller at once. With a text behind
+// it they become an Error with it, and so do numbers without one where an Error is wanted.
+// What happens without a value in v; same: the function gives the same kind of error.
+fn failing(v: *fr.Node, place: bool, option: bool, same: bool, with: Option<*fr.Node>) -> Option<*fr.St> {
+    let t = sy.res(v.ty)
+    var args = fr.Items(None, None)
+    var no = fr.List(None, None)
+    var n = u16(!option) + 1
+    var rest = true
+    if with == None && same {
+        if !option {
+            var x = fr.part(v, 1, sy.tb[t])
+            if sy.has_owner(x.ty) {
+                let k = fr.temp(x.ty)
+                fr.bind(&no, k, x)
+                x = k
+                let p = fr.Parts(true, true)
+                fr.apart(&no, v, place, &p)
+                rest = false
+            }
+            fr.item(&args, x)
+        }
+    } else {
+        fr.item(&args, wrong(v, option, same, with))
+        n = 2
+    }
+    if rest {
+        // What was asked holds nothing with an owner.
+        let p = fr.Parts(false, !option && sy.has_owner(sy.tb[t]))
+        fr.apart(&no, v, place, &p)
+    }
+    ops.returns(&no, fr.made(sy.res(fr.ret), args.head, n))
+    return no.head
+}
+pub fn pass_on(x: *fr.Node) -> *fr.Node {
+    if fr.chained { lex.bad(why.IN_A_CHAIN_A) }
+    let e = with_variants(x)
+    let t = fr.typed(e)
+    let r = sy.res(fr.ret)
+    let s = sy.sym(t)
+    if s.what & sy.FILE != 0 { lex.bad(why.IS_FOR_OPTION) }
+    // An Option has None first, a Result Ok.
+    let option = s.val == 1
+    let gives = is_error(r)
+    var with: Option<*fr.Node> = None
+    if lex.tok == token.STR {
+        if !gives { lex.bad(why.A_TEXT_BEHIND) }
+        with = Some(ops.text())
+    }
+    let same = sy.k(r) == sy.ENUM && sy.n(r) == s as u16 && (option || sy.unify(sy.tb[t], sy.tb[r]))
+    if !same && !gives { lex.bad(why.THIS_FUNCTION_CANNOT) }
+    if option && gives && with == None { lex.bad(why.NONE_SAYS) }
+    var l = fr.List(None, None)
+    let place = fr.is_place(e)
+    let v = fr.place_once(e, &l)
+    var c = v
+    var y = v
+    let q = sy.to(t)
+    if sy.niche(t) != 0 {
+        y = fr.part(v, 0, q)
+        c = fr.compare(fr.EQ, y, fr.constant(0, q))
+    } else {
+        y = fr.part(v, 1, q)
+        c = fr.compare(fr.NE, fr.part(v, 0, sy.U8), fr.constant(u16(option), sy.U8))
+    }
+    let i = fr.if_of(c)
+    i.then = failing(v, place, option, same, with)
+    i.ty = fr.NEW
+    fr.add(&l, i as *fr.St)
+    if sy.has_owner(q) {
+        let k = fr.temp(q)
+        fr.bind(&l, k, y)
+        y = k
+        let p = fr.Parts(true, true)
+        fr.apart(&l, v, place, &p)
+    }
+    return fr.after(&l, y)
+}
+// `x` is to stand for a part of `from`, whose place `p` is.
+fn lend_part(l: &mut fr.List, x: u16, p: *fr.Node, from: *fr.Node, how: u8) {
+    if x == token.NONE { lex.bad(why.EXPECTED_A_NAME) }
+    if !fr.is_place(from) || from.op == fr.LOCAL && (from.a as *fr.Var).name == 0 { lex.bad(why.ONLY_WHAT_HAS) }
+    // VREAD is twice as much as 2, which is what the type has then.
+    let read = u8(how == sy.READ) * 2
+    let a = where_is(p, from, how, u16(read))
+    fr.bind(&l, fr.local(fr.declare(x, a.ty, fr.VLENT | read * 2)), a)
+}
+// A variant and names for its values, which come from `e`: that is `from`, looked for once.
+pub fn found(s: *sy.Sym, e: *fr.Node, from: *fr.Node, flags: u8, binds: &mut fr.List, p: &mut fr.Parts) -> *sy.Field {
+    let t = fr.typed(e)
+    var n = lex.id()
+    while lex.eat('.') { n = lex.id() }
+    let v = ops.variant(s, n)
+    if lex.eat('(') {
+        var rest = sy.values(v)
+        // A pointer has no tag in front of it.
+        var off = u16(sy.niche(t) == 0)
+        var lends = false
+        while let Some(f) = rest {
+            let q = sy.subst(f.ty, t)
+            let how = decl.by()
+            let x = lex.id()
+            var a = fr.part(e, off, q)
+            if how != 0 {
+                lends = true
+                lend_part(&binds, x, a, from, how)
+            } else if x != token.NONE {
+                if off == 0 { a = fr.one(fr.CAST, q, e) }
+                fr.bind(&binds, fr.local(fr.declare(x, q, flags)), a)
+                p.named = p.named || sy.has_owner(q)
+            } else { fr.loses(off, q) }
+            rest = sy.behind(f)
+            if rest != None {
+                off += sy.size(q)
+                lex.want(',')
+            }
+        }
+        lex.right()
+        if lends && p.named { lex.bad(why.IT_WOULD_BE) }
+    } else if sy.values(v) != None { lex.wrong(n, why.CARRIES_VALUES_NAME) }
+    return v
+}

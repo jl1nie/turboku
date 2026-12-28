@@ -13,6 +13,9 @@ use token
 use why
 use sy
 use fr
+use decl
+use expr
+use stmt
 use put
 use file
 use catch
@@ -32,24 +35,27 @@ fn main(args: []mut *u8) -> u8 {
     let files = lex.start(args[1])
     oops.out = args[2]
     sy.start()
+    fr.expr = expr.expr
+    fr.stmt = stmt.stmt
+    fr.block = stmt.block
     file.start(args[2])
     put.spell(lex.files[1].name)
     for f in 0..files {
         lex.go(f, 0)
-        fr.names()
+        decl.names()
     }
     // What is in the structs and enums. The rest is looked at when it is used.
     let last = mem.at(mem.low) as *sy.Sym
     at = sy.first
     while at != last {
-        if at.what & sy.KIND == sy.TYPE { fr.head(at) }
+        if at.what & sy.KIND == sy.TYPE { decl.head(at) }
         at = sy.after(at)
     }
-    fr.lists = mem.at(mem.low)
+    decl.lists = mem.at(mem.low)
     lex.file = 1
     let Some(main) = sy.find(token.MAIN, 1) else { lex.bad(why.THERE_IS_NO_FN) }
-    fr.now(main)
-    fr.use_(main)
+    decl.now(main)
+    decl.use_(main)
     at = main
     // Behind a mistake it goes on from here.
     // The first function in the file has to be main, so the first turn begins behind it.
@@ -58,9 +64,9 @@ fn main(args: []mut *u8) -> u8 {
     all = mem.high
     oops.caught = true
     catch.keep(&catch.place)
-    fr.again()
+    stmt.again()
     put.again()
-    while fr.todo != 0 || whole != 0 {
+    while decl.todo != 0 || whole != 0 {
         let s = at
         let first = whole != 0
         at = sy.after(s)
@@ -70,16 +76,16 @@ fn main(args: []mut *u8) -> u8 {
         }
         if first && s.what & sy.KIND != sy.TYPE {
             mem.high = all
-            fr.now(s)
-            if s.what & sy.KIND != sy.CONST { fr.use_(s) }
+            decl.now(s)
+            if s.what & sy.KIND != sy.CONST { decl.use_(s) }
         }
         if s.flags & (sy.USED | sy.DONE) != sy.USED { continue }
         s.flags |= sy.DONE
-        fr.todo -= 1
+        decl.todo -= 1
         mem.high = all
         sy.temps = u8(sy.TYPES)
         if s.what & sy.KIND == sy.FN {
-            if s.flags & sy.EXT != 0 { put.outside(s) } else { put.function(s, fr.body(s)) }
+            if s.flags & sy.EXT != 0 { put.outside(s) } else { put.function(s, stmt.body(s)) }
         } else if s.flags & sy.INIT != 0 { put.variable(s) } else { put.empty(s) }
     }
     if oops.count != 0 { oops.finish() }

@@ -10,6 +10,9 @@ use token
 use why
 use sy
 use fr
+use decl
+use ops
+use expr
 use file
 use say
 use sy_fields
@@ -160,7 +163,7 @@ fn owner(t: u8) {
     if k == sy.STRUCT && s.flags & sy.OWN != 0 && let Some(f) = s.more {
         // Not before all types are known.
         if sy.has_owner(f.ty) { lex.wrong(sy.name(f), why.TAKES_THAT_STRUCT) }
-        fr.use_(f)
+        decl.use_(f)
         b(1)
         n(id(f))
         type(f.ty)
@@ -309,7 +312,7 @@ fn ex(e: *fr.Node) {
         return
     }
     if o == fr.SHOW {
-        ex(fr.shown(e))
+        ex(expr.shown(e))
         return
     }
     first(e, o)
@@ -705,7 +708,7 @@ fn data(ty: u8) {
         for j in 0..(n - i) * sy.size(sy.to(t)) { d(0) }
         return
     }
-    value(fr.expr(), t)
+    value(expr.expr(), t)
 }
 // A value that was read, for a place of type `ty`.
 fn value(v: *fr.Node, ty: u8) {
@@ -759,7 +762,7 @@ fn value(v: *fr.Node, ty: u8) {
         }
         return
     }
-    let c = fr.fit(e, t)
+    let c = ops.fit(e, t)
     if c.op != fr.CONST { lex.bad(why.EXPECTED_A_CONSTANT) }
     check(c)
     if sy.size(t) == 4 {
