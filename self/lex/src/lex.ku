@@ -98,8 +98,9 @@ fn put(s: *u8, n: u8) {
     }
     path[plen] = 0
 }
-// Opens NAME.ku in one of the folders.
-pub fn open(f: u8) {
+var place_of: [token.FILES]u8     // the folder in which it is
+// Opens NAME.ku. Each file is read twice; only the first time is it looked for.
+pub fn open(f: u8, first: bool) {
     file = f
     line = 1
     at = &buf[FRONT]
@@ -111,13 +112,9 @@ pub fn open(f: u8) {
     around = 0
     inside = false
     part = 0
-    for d in dirs {
-        if let Ok(s) = in_(d, f) {
-            source = Some(s)
-            return
-        }
-    }
-    none(f, "' is not in any of the folders\n")
+    if first && look(f) { return }
+    let Ok(s) = in_(dirs[u16(place_of[f])], f) else { none(f, "' is not in any of the folders\n") }
+    source = Some(s)
 }
 fn in_(d: *u8, f: u8) -> Result<os.File, u8> {
     plen = 0
@@ -136,11 +133,18 @@ fn none(f: u8, t: []u8) -> ! {
     os.exit(1)
 }
 // A file may be in one of the folders only, but for the last one: that has those which come
-// with ku, and others go before them.
-pub fn alone(f: u8) {
-    var n: u8 = 0
-    for d in dirs[..dirs.len - 1] { if let Ok(_) = in_(d, f) { n += 1 } }
-    if n > 1 { none(f, "' is in more than one of the folders\n") }
+// with ku, and others go before them. Whether it is in one of those others; it is open then.
+fn look(f: u8) -> bool {
+    let last = u8(dirs.len) - 1
+    place_of[f] = last
+    for i in 0..last {
+        if let Ok(s) = in_(dirs[u16(i)], f) {
+            if place_of[f] != last { none(f, "' is in more than one of the folders\n") }
+            place_of[f] = i
+            source = Some(s)
+        }
+    }
+    return place_of[f] != last
 }
 // Behind what was read is a 0, so only that needs a look at where the end is. In front is
 // room for a name that began in what was read before.

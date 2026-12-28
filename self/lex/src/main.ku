@@ -230,8 +230,8 @@ fn declarations() {
 }
 struct File { low: u16, high: u16, uses: u32, done: bool }
 var files: [32]File
-fn begin(f: u8) {
-    lex.open(f)
+fn begin(f: u8, first: bool) {
+    lex.open(f, first)
     lex.next()
     while lex.tok == token.NL { lex.next() }
 }
@@ -243,8 +243,7 @@ fn marked() -> bool {
     return true
 }
 fn uses(f: u8) {
-    lex.alone(f)
-    begin(f)
+    begin(f, true)
     let to = &files[f]
     to.uses = u32(marked())
     to.done = false
@@ -263,7 +262,7 @@ fn circle() -> ! {
     var f: u8 = 1
     loop {
         seen |= u32(1) << f
-        begin(f)
+        begin(f, false)
         marked()
         loop {
             lex.next()
@@ -395,7 +394,7 @@ fn stage(args: []mut *u8) -> u8 {
         let to = &files[f]
         to.done = true
         done |= u32(1) << f
-        begin(f)
+        begin(f, false)
         marked()
         while lex.tok == token.USE {
             lex.next()
