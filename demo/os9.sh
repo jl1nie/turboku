@@ -23,6 +23,13 @@ sh demo/self.sh "$w/kit"
 target/release/ku os9 "$w/cmds"
 # ku puts this one in front of the programs that it makes.
 cp "$w/cmds/kur" "$w/kit/kur"
+# The games are there ready to run, as the compiler in the kit makes them.
+ku=$PWD/target/release/ku games="reversi chip8"
+for g in $games; do
+	cp examples/$g.ku "$w/"
+	(cd "$w" && "$ku" run --max 20000000000 kit/ku -- -O2 -L kit -o $g $g.ku) > "$w/said" 2>&1 || { cat "$w/said" >&2; exit 1; }
+done
+for g in $games; do cp "$w/$g" "$w/cmds/"; done
 
 # os9 ends with 0 whatever happens, so what it says counts.
 do_() {
@@ -49,7 +56,7 @@ for d in DEFS SOURCES; do
 	"$os9" dir "$dd,$d" | tail -n +3 | tr -s ' \t' '\n\n' | grep . > "$w/old" || true
 	while read -r f; do do_ del "$dd,$d/$f"; done < "$w/old"
 done
-for f in kur ku tku; do
+for f in kur ku tku $games; do
 	do_ copy "$w/cmds/$f" "$dd,CMDS/$f"
 	do_ attr -q -pe -pr -e -r "$dd,CMDS/$f"
 done
