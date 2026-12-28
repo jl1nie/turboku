@@ -30,7 +30,7 @@ Tang Nano 20K（[rs6809-fpga](https://github.com/jl1nie/rs6809-fpga)）で動く
 ```
 # cd /usr/src/ku/examples
 # ku hello.ku
-725 bytes, memory up to 03D5
+691 bytes, memory up to 03B3
 # ./hello
 Hello, 6809!
 gcd(1071, 462) = 21
@@ -38,7 +38,7 @@ the first l in hello: at 2
 area of Rect(6, 7) = 42
 area of Circle(5) = 75
 # ku -O2 hello.ku
-640 bytes, memory up to 0380
+635 bytes, memory up to 037B
 ```
 
 **見どころ**: すべてが6809の上で動いている。コンパイラ全体は64KBに収まらないので、9つのプログラムに分け、必要なものを順に入れ替えながら実行する。
@@ -58,7 +58,7 @@ area of Circle(5) = 75
 ```
 
 1. 起動画面が出る。何かキーを押すと消える。
-2. **F9** でコンパイルする。下のウィンドウに `725 bytes ...` と表示される。
+2. **F9** でコンパイルする。下のウィンドウに `691 bytes ...` と表示される。
 3. **F4** で実行する。何かキーを押すと編集画面に戻る。
 4. 5行目の `return gcd(b, a % b)` を `return gcd(b, true)` に書き換えて **F9** を押す。`hello.ku:5: expected u16, found bool` と表示され、カーソルがその行に飛ぶ。
 5. 元に戻して、もう一度 **F9** を押す。

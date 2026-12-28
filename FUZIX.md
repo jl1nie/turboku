@@ -110,7 +110,7 @@ cd /usr/games/demo
 ./hello0
 ```
 
-One line starting with `725 bytes` appears, and `./hello0` writes the same as 1. The stages run one after another, each taking the place of the last, so this tests `execve` and file reading and writing widely.
+One line starting with `691 bytes` appears, and `./hello0` writes the same as 1. The stages run one after another, each taking the place of the last, so this tests `execve` and file reading and writing widely.
 
 **3. The optimizing stages**
 
@@ -119,7 +119,7 @@ One line starting with `725 bytes` appears, and `./hello0` writes the same as 1.
 /usr/games/ku -O2 -L /usr/games/kit -o hello2 hello.ku
 ```
 
-`681 bytes` and `640 bytes`. `-O2` also makes `hello2.o`. Type the same again and it says `... functions are as before`: the earlier result is used.
+`681 bytes` and `635 bytes`. `-O2` also makes `hello2.o`. Type the same again and it says `... functions are as before`: the earlier result is used.
 
 **4. A project**
 

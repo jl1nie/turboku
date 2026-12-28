@@ -24,11 +24,8 @@ target/release/ku os9 "$w/cmds"
 # ku puts this one in front of the programs that it makes.
 cp "$w/cmds/kur" "$w/kit/kur"
 # The games are there ready to run, as the compiler in the kit makes them.
-ku=$PWD/target/release/ku games="reversi chip8"
-for g in $games; do
-	cp examples/$g.ku "$w/"
-	(cd "$w" && "$ku" run --max 20000000000 kit/ku -- -O2 -L kit -o $g $g.ku) > "$w/said" 2>&1 || { cat "$w/said" >&2; exit 1; }
-done
+games="reversi chip8"
+sh demo/games.sh "$w/kit" "$w" $games
 for g in $games; do cp "$w/$g" "$w/cmds/"; done
 
 # os9 ends with 0 whatever happens, so what it says counts.
