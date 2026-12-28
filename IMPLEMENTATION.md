@@ -282,7 +282,7 @@ FUZIX accepts up to 494 bytes of arguments in all for `execve`. So `ku` writes t
 
 ### The library made ahead
 
-`ku -l` compiles the files in `FOLDER/lib` at `-O2`, all functions of them, and leaves three things. `ku` does not use them yet.
+`ku -l` compiles the files in `FOLDER/lib` at `-O2`, all functions of them, and leaves three things. `ku kit` does this too. `-O0` takes them in place of the sources when they are there, which takes about two thirds off the work for a small program that prints something. `-O1` and `-O2` need the sources, because small functions are put into others. So does `-c`, and a program with a file of the same name as one in `lib`: the others in the library may use that one. The code in there has range checks, with `-R` too. When a file in `lib` changes, `ku -l` has to be done again.
 
 - `FOLDER/heads` has the headings: a file for each in `lib`, with what others see of it. A `pub fn` is there as a `pub extern fn`, without what it does. Types and constants are there as they are. Variables, functions of its own and remarks are not, and a `use` only if a heading mentions that file.
 - `FOLDER/code` has the code of all functions, with the addresses open and the names of the functions. The format is described at the top of `self/pack/src/code.ku`. `ku-link OUT PARTS CODE` reads the names and the addresses in it, and of the code only the functions that the program calls and those that they call.

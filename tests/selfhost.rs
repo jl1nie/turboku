@@ -204,9 +204,12 @@ fn whole_kit() -> (Image, BTreeMap<String, Vec<u8>>) {
     for f in ["ku-lex", "ku-parse", "ku-gen", "ku-opt", "ku-gen2", "ku-link", "ku-lower", "ku-cache", "ku-borrow", "ku-pack", "parts"] {
         d.insert(format!("usr/{f}"), std::fs::read(to.join(f)).unwrap());
     }
-    for f in std::fs::read_dir(to.join("lib")).unwrap() {
-        let f = f.unwrap();
-        d.insert(format!("usr/lib/{}", f.file_name().to_str().unwrap()), std::fs::read(f.path()).unwrap());
+    for n in ["code", "facts"] { d.insert(format!("usr/{n}"), std::fs::read(to.join(n)).unwrap()); }
+    for n in ["lib", "heads"] {
+        for f in std::fs::read_dir(to.join(n)).unwrap() {
+            let f = f.unwrap();
+            d.insert(format!("usr/{n}/{}", f.file_name().to_str().unwrap()), std::fs::read(f.path()).unwrap());
+        }
     }
     let ku = Image::fuzix(std::fs::read(to.join("ku")).unwrap());
     std::fs::remove_dir_all(&to).unwrap();
@@ -413,7 +416,12 @@ fn as_one_command() {
         assert_eq!(after.remove("b.o").is_some(), n == 2);
         assert_eq!(after.len(), before + 1);
         let b = after.remove("b").unwrap();
-        assert_eq!(b, with(&compiler().0, &[("hello", &hello)], n).unwrap().code);
+        let whole = with(&compiler().0, &[("hello", &hello)], n).unwrap();
+        // At -O0 the library was made ahead: the same is done, by better code.
+        if n == 0 {
+            assert!(b.len() < whole.code.len());
+            assert_eq!(run(&Image::fuzix(b.clone()), &["b"]).unwrap(), run(&whole, &["b"]).unwrap())
+        } else { assert_eq!(b, whole.code) }
         sizes.push(b.len())
     }
     assert!(sizes[2] < sizes[0]);
@@ -423,8 +431,11 @@ fn as_one_command() {
 /// `ku -l`: what others see of the library, and the code of all of its functions.
 #[test]
 fn the_library_made_ahead() {
-    let (ku, mut d) = whole_kit();
+    let (ku, all) = whole_kit();
+    let mut d = all.clone();
+    d.retain(|k, _| !k.starts_with("usr/heads/") && k != "usr/code" && k != "usr/facts");
     let after = step(&ku, d.clone(), &["ku", "-l", "-L", "usr"]).unwrap();
+    assert!(after == all);
     let made: Vec<&String> = after.keys().filter(|k| !d.contains_key(*k)).collect();
     assert!(made.iter().all(|k| k.starts_with("usr/heads/") || *k == "usr/code" || *k == "usr/facts"), "{made:?}");
     let files: Vec<&str> = d.keys().filter_map(|k| k.strip_prefix("usr/lib/")).collect();
@@ -470,6 +481,38 @@ fn the_library_made_ahead() {
     };
     assert_eq!(wrong("pub var x: u8\n"), "a variable for others cannot be made ahead in own.ku\n");
     assert_eq!(wrong("pub fn id<T>(x: T) -> T { return x }\n"), "a function for any type cannot be made ahead in own.ku\n");
+}
+/// `ku -O0` takes the library made ahead, but not when the program has a file in place of one of it.
+#[test]
+fn when_the_library_made_ahead_is_taken() {
+    let (ku, mut d) = whole_kit();
+    let main = "use con\nfn main() { con.write(\"a\") }\n";
+    d.insert("a/main.ku".into(), main.into());
+    let make = |d: &BTreeMap<String, Vec<u8>>, more: &[&str]| step(&ku, d.clone(), &[&["ku", "-L", "usr", "-o", "b"], more, &["a/main.ku"]].concat()).map(|mut d| d.remove("b").unwrap_or_default());
+    let says = |b: Vec<u8>| run(&Image::fuzix(b), &["b"]).unwrap().1;
+    let source = with(&compiler().0, &[("main", main)], 0).unwrap().code;
+    let ahead = make(&d, &[]).unwrap();
+    assert!(ahead != source && says(ahead.clone()) == "a");
+    let without = |n: &str| {
+        let mut d = d.clone();
+        d.remove(n);
+        d
+    };
+    assert_eq!(make(&without("usr/code"), &[]).unwrap(), source);
+    // The sources are not looked at, but by the others.
+    let mut none = d.clone();
+    none.retain(|k, _| !k.starts_with("usr/lib/"));
+    assert_eq!(make(&none, &[]).unwrap(), ahead);
+    for more in ["-O1", "-O2", "-c"] { assert!(make(&none, &[more]).is_err(), "{more}") }
+    assert_eq!(says(make(&d, &["-R"]).unwrap()), "a");
+    // con uses os, so its own os counts although the program does not name it.
+    let os = String::from_utf8(d["usr/lib/os.ku"].clone()).unwrap();
+    let mut own = d.clone();
+    own.insert("a/os.ku".into(), os.clone().into());
+    assert_eq!(make(&own, &[]).unwrap(), source);
+    own.remove("a/os.ku");
+    own.insert("a/con.ku".into(), "use os\npub fn write(s: []u8) {\n    let f = os.stdout()\n    os.write(&f, \"own\")\n}\n".into());
+    assert_eq!(says(make(&own, &[]).unwrap()), "own")
 }
 /// A program that has only the headings, with the code from the library made ahead: it does the
 /// same as one from the sources.

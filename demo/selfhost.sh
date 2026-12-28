@@ -8,10 +8,12 @@ if test -d $top/new1
 then
 	rm -rf $top/new1 $top/new2
 fi
-mkdir $top/new1 $top/new2 $top/new1/lib
+mkdir $top/new1 $top/new2 $top/new1/lib $top/new1/heads
 # What is not a program is the same for both.
 cp /usr/lib/ku/parts $top/new1
+cp /usr/lib/ku/code /usr/lib/ku/facts $top/new1
 cp /usr/lib/ku/lib/* $top/new1/lib
+cp /usr/lib/ku/heads/* $top/new1/heads
 ku=/usr/bin/ku
 from=/usr/lib/ku
 for n in 1 2

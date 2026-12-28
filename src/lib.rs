@@ -145,5 +145,10 @@ pub fn kit(to: &std::path::Path) -> Result<(), String> {
             }
         }
     }
-    std::fs::write(to.join("parts"), parts::file(&parts::ours())).map_err(bad)
+    std::fs::write(to.join("parts"), parts::file(&parts::ours())).map_err(bad)?;
+    // The library made ahead, by the compiler that is there now.
+    let ku = link::Image::fuzix(std::fs::read(to.join("ku")).map_err(bad)?);
+    let mut w = fuzix::World::new(fuzix::Disk::Folder(to.into()), b"");
+    let e = w.run(&ku, None, &["ku", "-l", "-L", "."], 8_000_000_000)?;
+    if e.b != 0 { Err(format!("the library: {}", String::from_utf8_lossy(&e.said))) } else { Ok(()) }
 }

@@ -38,6 +38,8 @@ all() {
 		pids="$pids $!"
 	done
 	for p in $pids; do wait "$p"; done
+	# the library made ahead, by these
+	(cd "$2" && "$ku" run --max 20000000000 ku -- -l -L .) > "$2.log" 2>&1 || { cat "$2.log" >&2; return 1; }
 }
 all "$w/kit" "$w/new1"
 all "$w/new1" "$w/new2"

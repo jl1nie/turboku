@@ -33,6 +33,16 @@ pub fn two(a: *u8, b: *u8) -> *u8 {
     end()
     return &text[start]
 }
+// Whether there is a file of that name in the folder.
+pub fn there(folder: *u8, name: []u8) -> bool {
+    let start = n
+    put(str.from(folder))
+    put("/")
+    put(name)
+    let r = os.is_there(text[start..n])
+    n = start
+    return r
+}
 pub fn same(a: *u8, b: *u8) -> bool { return str.eq(str.from(a), str.from(b)) }
 // A path as seen from a folder: "../b" from "x/a" is "x/b", and anything from "." is itself.
 // The same place always comes out the same.
