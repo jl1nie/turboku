@@ -254,7 +254,7 @@ fn other(x: u8, low: u8) -> bool {
 struct Clock { mine: u32, system: u32, others: [3]u32 }
 fn ticks() -> u32 {
     var c: Clock
-    os.sys(42, (&c) as u16, 0, 0)
+    let _ = os.sys(42, (&c) as u16, 0, 0)
     return c.mine + c.system
 }
 fn count_down(n: u8) {

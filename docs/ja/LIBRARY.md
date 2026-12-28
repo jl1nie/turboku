@@ -46,7 +46,7 @@ match os.open("data", os.READ) {
             Ok(n) => con.write(buf[..n])    // 0ならファイルの終わり
             Err(e) => con.write(os.strerror(e))
         }
-        os.close(f)
+        let _ = os.close(f)
     }
     Err(e) => return e
 }

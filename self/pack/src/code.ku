@@ -185,5 +185,5 @@ pub fn make(out: *u8, trees: *u8, to: []u8) {
 fn remove(name: []u8, end: u8, more: u8) {
     let n = put(name, end)
     path[n] = more
-    os.unlink(path[..n + u16(more != 0)])
+    let _ = os.unlink(path[..n + u16(more != 0)])
 }

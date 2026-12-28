@@ -2044,6 +2044,9 @@ impl<'a> FnCx<'a> {
                 if !matches!(x.k, TEK::Call(..) | TEK::CallP(..) | TEK::Replace(..) | TEK::Do(..) | TEK::Panic(_)) {
                     return err(line, "this expression has no effect");
                 }
+                if matches!(self.res(&x.ty), Ty::Enum(o, _) if self.cx.enum_ids.get("Result") == Some(&o)) {
+                    return err(line, "this may have failed; use what it gives, or write let _ = in front to let it go");
+                }
                 let never = matches!(x.k, TEK::Call(f, _) if self.cx.never.contains(&f));
                 out.push(TS::Expr(x));
                 if never {

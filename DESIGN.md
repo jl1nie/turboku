@@ -69,6 +69,7 @@ On 2026-12-26 these were decided as recommended, except that number 7 was moved 
 | 6. Range checks | **Always**. Checks on indexes that cannot fail are removed, and files with `unsafe` and an option go without (chapter 27). At first it was "normally none" | Checks remain only on indexes that might fail. Loops with `for` or `while i < s.len` do not become slower |
 | 7. 32-bit integers | Before self-hosting. **Done** (chapter 15) | The wish to use them early |
 | 8. Automatic cleaning up (drop) | **Yes**. A value still held is cleaned up when its variable goes out of scope. At first forgetting to close was an error; changed on 2026-12-27 | It is too much to ask people to write even the path that leaves halfway at a `?`. The speed is the same (chapter 13) |
+| 9. A `Result` that nobody looks at | **An error** (chapter 23, 2026-12-28); `let _ =` lets it go | A forgotten `os.write` hides a full disk. About 40 places in the compiler, tku and the library dropped one, nearly all on purpose, and now say so. There are no warnings in ku, and the sooner it comes, the fewer programs it breaks |
 
 ## 13. Owned types (decided)
 

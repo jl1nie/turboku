@@ -127,7 +127,8 @@ pub const ONLY_WHAT_HAS: u8 = 123
 pub const IT_WOULD_BE: u8 = 124
 pub const EXPECTED: u8 = 125
 pub const FOUND: u8 = 126
-pub let texts: [127]*u8 = [
+pub const THIS_MAY_HAVE: u8 = 127
+pub let texts: [128]*u8 = [
     "the file of tokens is not complete",
     "expected a name",
     "expected end of statement",
@@ -255,4 +256,5 @@ pub let texts: [127]*u8 = [
     "it would be moved out of what the other names are lent from; write & for it too",
     "expected ",
     ", found ",
+    "this may have failed; use what it gives, or write let _ = in front to let it go",
 ]

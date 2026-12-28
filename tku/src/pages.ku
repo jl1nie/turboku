@@ -34,8 +34,8 @@ pub fn forget() {
     if !there { return }
     there = false
     var b: [16]u8
-    os.unlink(temp("a", &b))
-    os.unlink(temp("b", &b))
+    let _ = os.unlink(temp("a", &b))
+    let _ = os.unlink(temp("b", &b))
 }
 pub fn load(name: []u8) -> Result<u16, Error> {
     let f = os.open(name, os.READ)? "The file cannot be opened"
@@ -54,7 +54,7 @@ pub fn load(name: []u8) -> Result<u16, Error> {
         if k == 0 { break }
         n += k
     }
-    os.close(f)
+    let _ = os.close(f)
     if rest { n = whole(to[..n]) }
     tail = u32(n)
     text.came(n, false)
@@ -93,9 +93,9 @@ fn put(which: []u8, at: u32, s: []u8, more: []u8) -> bool {
     if !there {
         var c: [16]u8
         let Ok(f) = os.creat(temp("a", &c)) else { return false }
-        os.close(f)
+        let _ = os.close(f)
         let Ok(g) = os.creat(temp("b", &c)) else { return false }
-        os.close(g)
+        let _ = os.close(g)
         there = true
     }
     // Into what is there.
@@ -110,7 +110,7 @@ fn all(f: &os.File, s: []u8) -> bool {
 }
 fn get(name: []u8, at: u32, to: []mut u8) -> u16 {
     let Ok(f) = os.open(name, os.READ) else { return 0 }
-    os.lseek(&f, i32(at), os.SEEK_SET)
+    let Ok(_) = os.lseek(&f, i32(at), os.SEEK_SET) else { return 0 }
     return fill(&f, to)
 }
 fn front_goes(most: u16) -> u16 {
@@ -209,7 +209,7 @@ pub fn turn(cur: u16) -> Option<u16> {
 // ---- writing ----
 fn all_of(f: &os.File, name: []u8, from: u32, n: u32) -> u32 {
     let Ok(g) = os.open(name, os.READ) else { return 0 }
-    os.lseek(&g, i32(from), os.SEEK_SET)
+    let Ok(_) = os.lseek(&g, i32(from), os.SEEK_SET) else { return 0 }
     var b: [512]u8
     var done: u32 = 0
     while done < n {
@@ -229,13 +229,16 @@ fn text_part(f: &os.File, from: u16, to: u16) -> bool {
 pub fn write(name: []u8, from: u16, to: u16) -> Result<u16, Error> {
     let f = os.creat(name)? "The file cannot be written"
     let ok = text_part(&f, from, to)
-    os.close(f)
+    let _ = os.close(f)
     if !ok { return Err(Error("The disk is full")) }
     return Ok(to - from)
 }
-// All of it. The old file stays until the new one is complete.
+// All of it. The old file stays until the new one is complete. The number in Ok means nothing.
 pub fn save(name: []u8) -> Result<u16, Error> {
-    if !any() { return write(name, 0, text.len) }
+    if !any() {
+        write(name, 0, text.len)?
+        return Ok(0)
+    }
     var new: [100]u8
     var b: [16]u8
     let last = temp("c", &b)
@@ -256,10 +259,10 @@ pub fn save(name: []u8) -> Result<u16, Error> {
         let n = all_of(&f, str.until(&origin, 0), tail, 0xffffffff)
         ok = n != 0
     }
-    os.close(f)
+    let _ = os.close(f)
     if ok { match os.rename(s, name) { Ok(_) => {}, Err(_) => ok = false } }
     if !ok {
-        os.unlink(s)
+        let _ = os.unlink(s)
         return Err(Error("The disk is full"))
     }
     format(&origin, "{name}")

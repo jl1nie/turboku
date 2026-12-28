@@ -250,7 +250,7 @@ fn include(file: []u8) -> Result<u16, Error> {
         if k == 0 || !text.insert(view.cur + n, buf[..k]) { break }
         n += k
     }
-    os.close(f)
+    let _ = os.close(f)
     return Ok(n)
 }
 fn write_block() {

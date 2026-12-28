@@ -14,7 +14,7 @@ const NOTHING: u8 = 255
 pub own struct Child { id: u16, from: u8 } drop wait
 // code: what its main gives; signal: 0, or what has stopped it.
 pub struct End { code: u8, signal: u8 }
-fn close(fd: u16) { os.sys(2, fd, 0, 0) }
+fn close(fd: u16) { let _ = os.sys(2, fd, 0, 0) }
 // Starts one that uses the screen and the keys of this one.
 pub fn start(args: []Option<*u8>) -> Result<Child, u8> { return begin(args, false) }
 // Starts one whose output comes to read().
@@ -35,17 +35,17 @@ fn begin(args: []Option<*u8>, listens: bool) -> Result<Child, u8> {
     }
     if id == 0 {
         // Here is the new one.
-        os.sys(SIGNAL, INT, 0, 0)
+        let _ = os.sys(SIGNAL, INT, 0, 0)
         if listens {
-            os.sys(DUP2, ends[1], 1, 0)
-            os.sys(DUP2, ends[1], 2, 0)
+            let _ = os.sys(DUP2, ends[1], 1, 0)
+            let _ = os.sys(DUP2, ends[1], 2, 0)
             close(ends[0])
             close(ends[1])
         }
-        if let Some(p) = args[0] { os.execv(str.from(p), args) }
+        if let Some(p) = args[0] { let _ = os.execv(str.from(p), args) }
         let e = os.stderr()
-        os.write(&e, "cannot start it\n")
-        os.close(e)
+        let _ = os.write(&e, "cannot start it\n")
+        let _ = os.close(e)
         os.exit(127)
     }
     if !listens { return Ok(Child(id, NOTHING)) }
@@ -62,8 +62,8 @@ pub fn wait(c: Child) -> End {
     let Child(id, from) = c
     if from != NOTHING { close(u16(from)) }
     var how: u16 = 0
-    os.sys(WAIT, id, (&how) as u16, 0)
+    let _ = os.sys(WAIT, id, (&how) as u16, 0)
     return End(u8(how >> 8), u8(how) & 127)
 }
 // Whether control-C ends this program too. One that is started hears it always.
-pub fn stops(yes: bool) { os.sys(SIGNAL, INT, u16(!yes), 0) }
+pub fn stops(yes: bool) { let _ = os.sys(SIGNAL, INT, u16(!yes), 0) }

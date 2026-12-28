@@ -444,6 +444,7 @@ fn a_value(l: &mut fr.List, want: u8, alone: bool) {
         }
     } else {
         let acts = e.op == fr.CALL || e.op == fr.CALLV || e.op == fr.DO
+        let lost = take.is_result(sy.res(e.ty))
         if want != sy.VOID && e.ty != sy.VOID {
             let line = lex.line
             lex.lines()
@@ -451,9 +452,10 @@ fn a_value(l: &mut fr.List, want: u8, alone: bool) {
                 give(&l, ops.fit(e, want))
                 return
             }
-            if !acts { lex.line = line }
+            if !acts || lost { lex.line = line }
         }
         if !acts { lex.bad(why.THIS_EXPRESSION_HAS) }
+        if lost { lex.bad(why.THIS_MAY_HAVE) }
         if e.op == fr.DO && (e as *fr.Do).b.op == fr.CONST { fr.join(&l, (e as *fr.Do).first) } else { fr.add(&l, fr.does(fr.EXPR, e)) }
         if e.op == fr.CALL && (e as *fr.Call).what.flags & sy.NEVER != 0 { fr.add(&l, fr.statement(fr.NEVER) as *fr.St) }
         // The end of its line is behind it already.

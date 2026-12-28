@@ -154,7 +154,7 @@ pub fn execv(name: []u8, args: []Option<*u8>) -> Result<u16, u8> {
 }
 // Ends the program here. From main, returning the number is enough.
 pub fn exit(code: u8) -> ! {
-    loop { sys(0, u16(code), 0, 0) }
+    loop { let _ = sys(0, u16(code), 0, 0) }
 }
 pub fn strerror(e: u8) -> []u8 {
     match e {

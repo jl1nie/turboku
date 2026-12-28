@@ -287,8 +287,8 @@ fn show(path: *u8) {
         if k == 0 { break }
         n += k
     }
-    os.close(f)
-    os.unlink(str.from(path))
+    let _ = os.close(f)
+    let _ = os.unlink(str.from(path))
     var k: u16 = 0
     var i: u16 = 0
     while i < n && k < said.len {

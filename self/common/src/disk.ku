@@ -27,5 +27,5 @@ pub fn send(file: &mut Option<os.File>, s: []u8) {
 // To the place `at`, counted from `from`.
 pub fn go(file: &mut Option<os.File>, from: u32, at: u16) {
     let Some(&f) = file else { return }
-    os.lseek(&f, i32(from + u32(at)), os.SEEK_SET)
+    let _ = os.lseek(&f, i32(from + u32(at)), os.SEEK_SET)
 }

@@ -24,8 +24,8 @@ pub fn start() -> Result<u16, u8> {
 // The character that Backspace sends, as the system knows it.
 pub fn erase() -> u8 { return first.c[2] }
 // Key by key, and as it was.
-pub fn raw() { os.sys(IOCTL, 0, SET, (&ours) as u16) }
-pub fn normal() { os.sys(IOCTL, 0, SET, (&first) as u16) }
+pub fn raw() { let _ = os.sys(IOCTL, 0, SET, (&ours) as u16) }
+pub fn normal() { let _ = os.sys(IOCTL, 0, SET, (&first) as u16) }
 // Whether a read waits a moment for a key, or only takes what is there, for a program that has
 // other things to do. Before `raw`.
 pub fn waits(yes: bool) { ours.c[1] = if yes { 2 } else { 0 } }
