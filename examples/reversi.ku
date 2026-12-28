@@ -1,0 +1,348 @@
+// Reversi against the computer. Whoever has more stones when nobody can move wins.
+//
+//     reversi                 to play: arrows, Enter; + and - change how far it looks ahead
+//     reversi DEPTH MOVES     the computer against itself, and how long it took
+//
+// reversi.b09 does the second in BASIC09, with the same moves.
+use con
+use os
+use str
+use term
+use tty
+
+const EMPTY: u8 = 0
+const BLACK: u8 = 1             // begins
+const WHITE: u8 = 2
+const EDGE: u8 = 3
+// ---- the board ----
+// A square is ROW * 10 + COLUMN, both from 1 to 8; around them is an edge.
+var board: [100]u8
+var stones: u8
+var score: i16                  // for black: the worth of all stones
+let ways: [8]i8 = [-11, -10, -9, -1, 1, 9, 10, 11]
+// Corners are never lost. Next to one is bad, as it helps the other to get there.
+let worth: [100]i16 = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 50, -12, 6, 3, 3, 6, -12, 50, 0,
+    0, -12, -25, -2, -1, -1, -2, -25, -12, 0,
+    0, 6, -2, 3, 1, 1, 3, -2, 6, 0,
+    0, 3, -1, 1, 1, 1, 1, -1, 3, 0,
+    0, 3, -1, 1, 1, 1, 1, -1, 3, 0,
+    0, 6, -2, 3, 1, 1, 3, -2, 6, 0,
+    0, -12, -25, -2, -1, -1, -2, -25, -12, 0,
+    0, 50, -12, 6, 3, 3, 6, -12, 50, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+]
+// The best squares first: then much of the rest need not be looked at.
+let order: [60]u8 = [
+    11, 18, 81, 88, 13, 16, 31, 38, 61, 68, 83, 86, 14, 15, 41, 48, 51, 58, 84, 85,
+    33, 36, 63, 66, 34, 35, 43, 46, 53, 56, 64, 65, 24, 25, 42, 47, 52, 57, 74, 75,
+    23, 26, 32, 37, 62, 67, 73, 76, 12, 17, 21, 28, 71, 78, 82, 87, 22, 27, 72, 77,
+]
+var turned: [250]u8             // stones that changed, to change them back
+var top: u8
+
+fn start() {
+    for i in 0..100 {
+        let col = i % 10
+        board[i] = if i < 10 || i > 89 || col == 0 || col == 9 { EDGE } else { EMPTY }
+    }
+    board[44] = WHITE
+    board[55] = WHITE
+    board[45] = BLACK
+    board[54] = BLACK
+    stones = 4
+    score = 0
+    top = 0
+}
+// Puts a stone there and turns those between it and others of `me`. Gives what that is worth;
+// None when it turns nothing, which is not allowed.
+fn put(at: u8, me: u8) -> Option<i16> {
+    let other = 3 - me
+    let was = top
+    var gain: i16 = 0
+    for w in ways {
+        let step = u8(w)
+        var p = at + step
+        if board[p] != other { continue }
+        while board[p] == other { p += step }
+        if board[p] != me { continue }
+        p -= step
+        while p != at {
+            board[p] = me
+            turned[top] = p
+            top += 1
+            gain += worth[p]
+            p -= step
+        }
+    }
+    if top == was { return None }
+    board[at] = me
+    stones += 1
+    gain = gain + gain + worth[at]
+    if me == WHITE { gain = -gain }
+    score += gain
+    return Some(gain)
+}
+fn take_back(at: u8, me: u8, gain: i16, was: u8) {
+    while top != was {
+        top -= 1
+        board[turned[top]] = 3 - me
+    }
+    board[at] = EMPTY
+    stones -= 1
+    score -= gain
+}
+fn count(me: u8) -> u8 {
+    var n: u8 = 0
+    for c in board { if c == me { n += 1 } }
+    return n
+}
+fn allowed(at: u8, me: u8) -> bool {
+    if board[at] != EMPTY { return false }
+    let was = top
+    let Some(gain) = put(at, me) else { return false }
+    take_back(at, me, gain, was)
+    return true
+}
+fn can_move(me: u8) -> bool {
+    for at in order { if allowed(at, me) { return true } }
+    return false
+}
+// ---- the computer ----
+const MUCH: i16 = 30000
+var seen: u32                   // positions looked at
+// How good it is for `me`, whose turn it is, when both do their best. Only what is between
+// `low` and `high` matters: outside of that one of the two would not let it come so far.
+fn look(me: u8, depth: u8, low: i16, high: i16, passed: bool) -> i16 {
+    seen += 1
+    if depth == 0 { return if me == BLACK { score } else { -score } }
+    var best = -MUCH
+    for at in order {
+        if board[at] != EMPTY { continue }
+        let was = top
+        if let Some(gain) = put(at, me) {
+            let v = -look(3 - me, depth - 1, -high, -max(low, best), false)
+            take_back(at, me, gain, was)
+            if v > best {
+                best = v
+                if best >= high { return best }
+            }
+        }
+    }
+    if best != -MUCH { return best }
+    // Nobody can move: now only the stones count.
+    if passed { return (i16(count(me)) - i16(count(3 - me))) * 256 }
+    return -look(3 - me, depth, -high, -low, true)
+}
+fn choose(me: u8, depth: u8) -> u8 {
+    // At the end it looks at everything.
+    let left = 64 - stones
+    let far = if left <= depth + 2 { left + 1 } else { depth }
+    var best = -MUCH
+    var move: u8 = 0
+    seen = 0
+    for at in order {
+        if board[at] != EMPTY { continue }
+        let was = top
+        if let Some(gain) = put(at, me) {
+            let v = -look(3 - me, far - 1, -MUCH, -best, false)
+            take_back(at, me, gain, was)
+            if v > best {
+                best = v
+                move = at
+            }
+        }
+    }
+    return move
+}
+// ---- the clock ----
+// What the program has used, in 1/50 s.
+struct Clock { mine: u32, system: u32, others: [3]u32 }
+fn ticks() -> u32 {
+    var c: Clock
+    os.sys(42, (&c) as u16, 0, 0)
+    return c.mine + c.system
+}
+// ---- against itself ----
+fn number(s: []u8) -> u8 {
+    var n: u8 = 0
+    for c in s { if c >= '0' && c <= '9' { n = n * 10 + c - '0' } }
+    return n
+}
+fn itself(depth: u8, moves: u8) {
+    start()
+    var me = BLACK
+    var all: u32 = 0
+    let from = ticks()
+    for i in 0..moves {
+        if !can_move(me) { me = 3 - me }
+        if !can_move(me) { break }
+        let at = choose(me, depth)
+        all += seen
+        put(at, me)
+        top = 0
+        con.putc('`' + at % 10)
+        con.putc('0' + at / 10)
+        con.putc(' ')
+        me = 3 - me
+    }
+    let t = ticks() - from
+    print("\n{all} positions, black {count(BLACK)}, white {count(WHITE)}\n")
+    print("{t / 50}.{t % 50 / 5} s, {all * 50 / max(t, 1)} positions a second\n")
+}
+// ---- on the screen ----
+const ROW: u8 = 4
+const COL: u8 = 6
+const SIDE: u8 = 52
+fn say(row: u8, s: []u8) {
+    term.go(row, SIDE)
+    term.write(s)
+    term.times(' ', 28 - u8(s.len))
+}
+fn line(left: u8, mid: u8, right: u8) {
+    term.putc(left)
+    for i in 1..9 {
+        term.times(0xc4, 4)
+        term.putc(if i == 8 { right } else { mid })
+    }
+}
+fn frame() {
+    term.clear()
+    term.go(2, COL)
+    for c in 'a'..'i' {
+        term.write("  ")
+        term.putc(c)
+        term.write("  ")
+    }
+    term.go(ROW - 1, COL)
+    line(0xda, 0xc2, 0xbf)
+    for r in 1..9 {
+        term.go(ROW + r * 2 - 2, COL - 2)
+        term.putc('0' + r)
+        term.putc(' ')
+        for i in 0..8 {
+            term.putc(0xb3)
+            term.write("    ")
+        }
+        term.putc(0xb3)
+        term.go(ROW + r * 2 - 1, COL)
+        if r == 8 { line(0xc0, 0xc1, 0xd9) } else { line(0xc3, 0xc5, 0xb4) }
+    }
+    say(3, "R E V E R S I")
+    say(5, "() you      \xdb\xdb the computer")
+    say(17, "arrows, Enter   your stone")
+    say(18, "+ -             looks ahead")
+    say(19, "n               a new game")
+    say(20, "q               the end")
+}
+fn cell(at: u8, marked: bool) {
+    term.go(ROW + (at / 10) * 2 - 2, COL + (at % 10) * 5 - 4)
+    term.reverse(marked)
+    match board[at] {
+        BLACK => term.write(" () ")
+        WHITE => term.write(" \xdb\xdb ")
+        _ => term.write(if allowed(at, BLACK) { " \xfa  " } else { "    " })
+    }
+    term.reverse(false)
+}
+var shown: [100]u8              // what is on the screen, so that only changes are sent
+fn draw(at: u8) {
+    for sq in order { redraw(sq, at) }
+    for sq in 44..46 { redraw(sq, at) }
+    for sq in 54..56 { redraw(sq, at) }
+    var t: [28]u8
+    say(7, format(&t, "you {count(BLACK)}   computer {count(WHITE)}"))
+}
+fn redraw(sq: u8, at: u8) {
+    var now = board[sq]
+    if now == EMPTY && allowed(sq, BLACK) { now = 4 }
+    if sq == at { now += 8 }
+    if now == shown[sq] { return }
+    shown[sq] = now
+    cell(sq, sq == at)
+}
+fn level(depth: u8) {
+    var t: [28]u8
+    say(9, format(&t, "looks {depth} moves ahead"))
+}
+fn answer(depth: u8) {
+    say(15, "thinking ...")
+    term.flush()
+    let from = ticks()
+    let move = choose(WHITE, depth)
+    let t = max(ticks() - from, 1)
+    put(move, WHITE)
+    top = 0
+    var s: [28]u8
+    var where: [2]u8
+    where[0] = '`' + move % 10
+    where[1] = '0' + move / 10
+    say(11, format(&s, "its move: {where[..]}"))
+    say(12, format(&s, "{seen} positions"))
+    say(13, format(&s, "in {t / 50}.{t % 50 / 5} s, {seen * 50 / t} a second"))
+    say(15, "")
+}
+fn play() {
+    term.begin()
+    var depth: u8 = 3
+    loop {
+        start()
+        for i in 0..100 { shown[i] = 255 }
+        frame()
+        level(depth)
+        var at: u8 = 34
+        loop {
+            draw(at)
+            let you = can_move(BLACK)
+            if !you && can_move(WHITE) {
+                answer(depth)
+                continue
+            }
+            if !you {
+                let b = count(BLACK)
+                let w = count(WHITE)
+                say(15, if b > w { "You win!" } else if b < w { "The computer wins." } else { "Nobody wins." })
+            }
+            let k = term.key()
+            match k {
+                term.UP => if at > 20 { at -= 10 }
+                term.DOWN => if at < 80 { at += 10 }
+                term.LEFT => if at % 10 != 1 { at -= 1 }
+                term.RIGHT => if at % 10 != 8 { at += 1 }
+                13 | 10 | 32 => if you && allowed(at, BLACK) {
+                    put(at, BLACK)
+                    top = 0
+                    draw(at)
+                    if can_move(WHITE) { answer(depth) }
+                }
+                43 => if depth < 8 {
+                    depth += 1
+                    level(depth)
+                }
+                45 => if depth > 1 {
+                    depth -= 1
+                    level(depth)
+                }
+                110 => break
+                113 => {
+                    term.end()
+                    return
+                }
+                _ => {}
+            }
+        }
+    }
+}
+fn main(args: []*u8) -> u8 {
+    if args.len == 3 {
+        itself(number(str.from(args[1])), number(str.from(args[2])))
+        return 0
+    }
+    if let Err(_) = tty.start() {
+        con.write("this needs a terminal\n")
+        return 1
+    }
+    play()
+    return 0
+}

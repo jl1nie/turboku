@@ -73,6 +73,8 @@ match os.open("data", os.READ) {
 | `strerror(番号)` | エラー番号を短いメッセージに変換する |
 | `sys(番号, a, b, c)` | FUZIXのほかのシステムコールを直接呼ぶ |
 
+`close`、`unlink`、`rename`、`chmod`、`stat`、`mkdir`、`dup2`、`execv` と `tty.start` が `Result<u16, u8>` を返すのは、失敗を知らせるためだけで、`Ok` の中の数に意味はない。
+
 関数名と引数は、UNIXのシステムコールに合わせてある。UNIXにないのは `is_there`、`is_folder`、`redirect`、`memory` の4つだけで、よく使う組み合わせを簡単に書けるようにしたもの。
 
 エラーには、OSのエラー番号をそのまま使う。番号はOSごとに違うので、`os.ENOENT`（存在しない）、`os.EACCES`（権限がない）、`os.EEXIST`（すでに存在する）、`os.ENOSPC`（空き容量がない）、`os.ENAMETOOLONG`（名前が長すぎる）の定数と比べる。ファイル名は127バイトまで。
@@ -103,7 +105,7 @@ let e = proc.wait(c)                    // e.code と e.signal
 
 ### 端末
 
-`tty` は、端末の設定だけを担当する。`start()` で現在の設定を保存し（端末でなければ `Err`）、`raw()` でキーを1つずつ読むモードに切り替え、`normal()` で元に戻す。`read(バッファ)` は入力されたバイト数を返し、0.1〜0.2秒間入力がなければ0を返す。`write(データ)` は画面に出力する。`term` は `tty` を利用した画面制御のライブラリで、`begin()` と `end()` の間で、`go(行, 桁)`、`putc`、`write`、`reverse`、`clear`、`scroll`、`key()` などが使える。TurboKuの画面も、これを使って描いている。ウィンドウの枠と、修飾キーとの組み合わせの名前は、TurboKu側で定義している（`tku/src/frame.ku`、`keys.ku`）。文字コードはコードページ437、キーのコードはxtermに合わせている。
+`tty` は、端末の設定だけを担当する。`start()` で現在の設定を保存し（端末でなければ `Err`）、`raw()` でキーを1つずつ読むモードに切り替え、`normal()` で元に戻す。`read(バッファ)` は入力されたバイト数を返し、0.1〜0.2秒間入力がなければ0を返す。`raw()` の前に `waits(false)` を呼ぶと、まったく待たない。`write(データ)` は画面に出力する。`term` は `tty` を利用した画面制御のライブラリで、`begin()` と `end()` の間で、`go(行, 桁)`、`putc`、`write`、`reverse`、`clear`、`scroll`、`key()` などが使える。TurboKuの画面も、これを使って描いている。ウィンドウの枠と、修飾キーとの組み合わせの名前は、TurboKu側で定義している（`tku/src/frame.ku`、`keys.ku`）。文字コードはコードページ437、キーのコードはxtermに合わせている。
 
 サンプルの `copy.ku` は、512バイトずつファイルをコピーするツール。ヘッダとメッセージを含めて994バイトになる。
 

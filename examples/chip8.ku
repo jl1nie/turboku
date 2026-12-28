@@ -1,0 +1,485 @@
+// A CHIP-8: the small computer of 1977 that only ever was a program. It has 4096 bytes, 16
+// registers of a byte, a stack, two timers and 64 by 32 points; its programs are games.
+//
+//     chip8 [FILE]        plays that one, or the bricks below; ESC ends it
+//     chip8 -t [FILE]     how many instructions it does in a second when nothing holds it back
+//
+// The 16 keys are 1234, qwer, asdf and zxcv; the arrows are the 2, 4, 6 and 8 of its own.
+use con
+use os
+use str
+use term
+use tty
+
+const START: u16 = 0x200
+var mem: [4096]u8
+var v: [16]u8
+var at: u16                     // the address register
+var pc: u16
+var stack: [16]u16
+var depth: u8
+var delay: u8                   // the timers count down
+var sound: u8
+var wrong: bool                 // that was no instruction
+
+let digits: [80]u8 = [
+    0xf0, 0x90, 0x90, 0x90, 0xf0, 0x20, 0x60, 0x20, 0x20, 0x70, 0xf0, 0x10, 0xf0, 0x80, 0xf0, 0xf0, 0x10, 0xf0, 0x10, 0xf0,
+    0x90, 0x90, 0xf0, 0x10, 0x10, 0xf0, 0x80, 0xf0, 0x10, 0xf0, 0xf0, 0x80, 0xf0, 0x90, 0xf0, 0xf0, 0x10, 0x20, 0x40, 0x40,
+    0xf0, 0x90, 0xf0, 0x90, 0xf0, 0xf0, 0x90, 0xf0, 0x10, 0xf0, 0xf0, 0x90, 0xf0, 0x90, 0x90, 0xe0, 0x90, 0xe0, 0x90, 0xe0,
+    0xf0, 0x80, 0x80, 0x80, 0xf0, 0xe0, 0x90, 0x90, 0x90, 0xe0, 0xf0, 0x80, 0xf0, 0x80, 0xf0, 0xf0, 0x80, 0xf0, 0x80, 0x80,
+]
+// ---- points ----
+var bits: [256]u8               // 32 lines of 8 bytes
+var shown: [256]u8              // the same as the terminal has it
+var touched: [16]bool           // two lines of points are one of text
+fn wipe() {
+    for i in 0..256 { bits[i] = 0 }
+    for i in 0..16 { touched[i] = true }
+}
+// Turns the points of a picture over, n lines of 8. Whether one of them was on.
+fn picture(x: u8, y: u8, n: u8) -> bool {
+    let col = (x & 63) >> 3
+    let shift = x & 7
+    var row = y & 31
+    var hit = false
+    var from = at
+    for i in 0..n {
+        if row == 32 { break }
+        let b = mem[from & 4095]
+        from += 1
+        let k = row * 8 + col
+        let left = b >> shift
+        if bits[k] & left != 0 { hit = true }
+        bits[k] ^= left
+        if shift != 0 && col != 7 {
+            let right = b << (8 - shift)
+            if bits[k + 1] & right != 0 { hit = true }
+            bits[k + 1] ^= right
+        }
+        touched[row >> 1] = true
+        row += 1
+    }
+    return hit
+}
+const TOP: u8 = 4
+const LEFT: u8 = 9
+let blocks: [4]u8 = " \xdc\xdf\xdb"
+// Sends what has changed.
+fn show() {
+    for r in 0..16 {
+        if !touched[r] { continue }
+        touched[r] = false
+        var next: u8 = 255      // where the terminal is
+        for c in 0..8 {
+            let k = r * 16 + c
+            var up = bits[k]
+            var down = bits[k + 8]
+            if up == shown[k] && down == shown[k + 8] { continue }
+            shown[k] = up
+            shown[k + 8] = down
+            if next != c { term.go(TOP + r, LEFT + c * 8) }
+            next = c + 1
+            for i in 0..8 {
+                term.putc(blocks[(up >> 7) * 2 + (down >> 7)])
+                up += up
+                down += down
+            }
+        }
+    }
+    term.flush()
+}
+// ---- keys ----
+// A terminal tells that a key went down, and then again and again, but never that it came up.
+const HELD: u8 = 9              // ticks
+var held: [16]u8
+var pressed: u8 = 16            // the last one, for who waits; 16: none
+let pad: [16]u8 = "x123qweasdzc4rfv"
+var after: u8                   // 1: ESC was there, 2: and what follows it
+var speed: u8 = 12              // instructions in a tick
+fn down(k: u8) {
+    for i in 0..16 { held[i] = 0 }
+    held[k] = HELD
+    pressed = k
+}
+// False when it shall end.
+fn keys() -> bool {
+    for i in 0..16 { if held[i] != 0 { held[i] -= 1 } }
+    var b: [16]u8
+    var n: u16 = 0
+    if let Ok(k) = tty.read(&b) { n = k }
+    if n == 0 && after == 1 { return false }
+    for c in b[..n] {
+        if after == 1 {
+            after = if c == '[' || c == 'O' { 2 } else { 0 }
+            continue
+        }
+        if after == 2 {
+            after = 0
+            match c {
+                'A' => down(2)
+                'B' => down(8)
+                'C' => down(6)
+                'D' => down(4)
+                _ => {}
+            }
+            continue
+        }
+        if c == 27 { after = 1 }
+        if c == '+' && speed < 250 { speed += 1 + speed / 4 }
+        if c == '-' && speed > 4 { speed -= speed / 4 }
+        for i in 0..16 { if pad[i] == c { down(i) } }
+    }
+    return true
+}
+// ---- instructions ----
+var seed: u16 = 1
+fn random() -> u8 {
+    seed = seed * 25173 + 13849
+    return u8(seed >> 8)
+}
+fn flag(yes: bool) { v[15] = u8(yes) }
+// One instruction. False when there is nothing more to do in this tick.
+fn step() -> bool {
+    let high = mem[pc & 4095]
+    let low = mem[(pc + 1) & 4095]
+    pc += 2
+    let to = u16(high & 15) << 8 | u16(low)
+    let x = high & 15
+    let y = low >> 4
+    match high >> 4 {
+        0 => {
+            if low == 0xe0 { wipe() } else if low == 0xee && depth != 0 {
+                depth -= 1
+                pc = stack[depth]
+            } else { wrong = true }
+        }
+        1 => {
+            // A jump to itself is the end of some programs.
+            if to == pc - 2 {
+                pc = to
+                return false
+            }
+            pc = to
+        }
+        2 => {
+            if depth == 16 { wrong = true } else {
+                stack[depth] = pc
+                depth += 1
+                pc = to
+            }
+        }
+        3 => if v[x] == low { pc += 2 }
+        4 => if v[x] != low { pc += 2 }
+        5 => if v[x] == v[y] { pc += 2 }
+        6 => v[x] = low
+        7 => v[x] += low
+        8 => sum(x, y, low & 15)
+        9 => if v[x] != v[y] { pc += 2 }
+        10 => at = to
+        11 => pc = to + u16(v[0])
+        12 => v[x] = random() & low
+        13 => flag(picture(v[x], v[y], low & 15))
+        14 => {
+            let is = held[v[x] & 15] != 0
+            if low == 0x9e { if is { pc += 2 } } else if low == 0xa1 { if !is { pc += 2 } } else { wrong = true }
+        }
+        _ => return other(x, low)
+    }
+    return !wrong
+}
+fn sum(x: u8, y: u8, how: u8) {
+    let a = v[x]
+    let b = v[y]
+    match how {
+        0 => v[x] = b
+        1 => v[x] = a | b
+        2 => v[x] = a & b
+        3 => v[x] = a ^ b
+        4 => {
+            v[x] = a + b
+            flag(v[x] < a)
+        }
+        5 => {
+            v[x] = a - b
+            flag(a >= b)
+        }
+        6 => {
+            v[x] = a >> 1
+            v[15] = a & 1
+        }
+        7 => {
+            v[x] = b - a
+            flag(b >= a)
+        }
+        14 => {
+            v[x] = a << 1
+            v[15] = a >> 7
+        }
+        _ => wrong = true
+    }
+}
+fn other(x: u8, low: u8) -> bool {
+    match low {
+        0x07 => v[x] = delay
+        0x0a => {
+            // Until a key goes down it is this one again.
+            if pressed == 16 {
+                pc -= 2
+                return false
+            }
+            v[x] = pressed
+            pressed = 16
+        }
+        0x15 => delay = v[x]
+        0x18 => {
+            if sound == 0 && v[x] > 1 { term.putc(7) }
+            sound = v[x]
+        }
+        0x1e => at += u16(v[x])
+        0x29 => at = u16(v[x] & 15) * 5
+        0x33 => {
+            mem[at & 4095] = v[x] / 100
+            mem[(at + 1) & 4095] = v[x] / 10 % 10
+            mem[(at + 2) & 4095] = v[x] % 10
+        }
+        0x55 => for i in 0..x + 1 { mem[(at + u16(i)) & 4095] = v[i] }
+        0x65 => for i in 0..x + 1 { v[i] = mem[(at + u16(i)) & 4095] }
+        _ => wrong = true
+    }
+    return !wrong
+}
+// ---- time ----
+// What the program has used, in 1/50 s. As it never waits, that goes on like a clock. The
+// timers of a real one had 1/60 s.
+struct Clock { mine: u32, system: u32, others: [3]u32 }
+fn ticks() -> u32 {
+    var c: Clock
+    os.sys(42, (&c) as u16, 0, 0)
+    return c.mine + c.system
+}
+fn count_down(n: u8) {
+    delay = if delay > n { delay - n } else { 0 }
+    sound = if sound > n { sound - n } else { 0 }
+}
+fn play(name: []u8) -> bool {
+    if let Err(_) = tty.start() {
+        con.write("this needs a terminal\n")
+        return false
+    }
+    tty.waits(false)
+    term.begin()
+    term.clear()
+    term.go(TOP - 2, LEFT)
+    term.write(name)
+    term.go(TOP + 18, LEFT)
+    term.write("ESC the end   + - the speed   1234 qwer asdf zxcv and arrows")
+    edge(TOP - 1, 0xda, 0xbf)
+    for r in 0..16 {
+        term.go(TOP + r, LEFT - 1)
+        term.putc(0xb3)
+        term.go(TOP + r, LEFT + 64)
+        term.putc(0xb3)
+    }
+    edge(TOP + 16, 0xc0, 0xd9)
+    var was = ticks()
+    seed = u16(was)
+    while !wrong && keys() {
+        for i in 0..speed { if !step() { break } }
+        show()
+        var now = ticks()
+        while now == was { now = ticks() }
+        count_down(u8(min(now - was, 255)))
+        was = now
+    }
+    term.end()
+    return true
+}
+fn edge(row: u8, left: u8, right: u8) {
+    term.go(row, LEFT - 1)
+    term.putc(left)
+    term.times(0xc4, 64)
+    term.putc(right)
+}
+const MANY: u16 = 50000
+fn test() {
+    let from = ticks()
+    var left = MANY
+    while left != 0 && !wrong {
+        // No one is there to press a key.
+        pressed = 5
+        let n = min(left, 12)
+        for i in 0..n { step() }
+        left -= n
+        count_down(1)
+    }
+    let t = max(ticks() - from, 1)
+    var on: u16 = 0
+    for b in bits {
+        var c = b
+        while c != 0 {
+            on += u16(c & 1)
+            c >>= 1
+        }
+    }
+    print("{MANY} instructions in {t / 50}.{t % 50 / 5} s: {u32(MANY) * 50 / t} a second\n")
+    print("{on} points are on\n")
+}
+// Gives how many bytes it has.
+fn load(name: []u8) -> Result<u16, u8> {
+    let f = os.open(name, os.READ)?
+    var to = START
+    while to < mem.len {
+        let n = os.read(&f, mem[to..])?
+        if n == 0 { break }
+        to += n
+    }
+    return Ok(to - START)
+}
+fn main(args: []*u8) -> u8 {
+    for i in 0..80 { mem[i] = digits[i] }
+    for i in 0..bricks.len {
+        mem[START + i * 2] = u8(bricks[i] >> 8)
+        mem[START + i * 2 + 1] = u8(bricks[i])
+    }
+    pc = START
+    let testing = args.len > 1 && str.eq(str.from(args[1]), "-t")
+    let k = 1 + u16(testing)
+    var name: []u8 = "BRICKS"
+    if args.len > k {
+        name = str.from(args[k])
+        if let Err(e) = load(name) { return con.failed(name, u16(e)) }
+    }
+    if testing { test() } else if !play(name) { return 1 }
+    if wrong {
+        con.write("no instruction of CHIP-8 at ")
+        con.puthex(pc - 2)
+        con.putc('\n')
+        return 1
+    }
+    return 0
+}
+// ---- a game ----
+// 32 bricks, three balls. The left column is where it is in memory.
+let bricks: [121]u16 = [
+    0x00e0,     // 200 start:  CLS                 ; the bricks: four rows of eight
+    0x6800,     // 202         LD V8, 0            ; points
+    0x6b03,     // 204         LD VB, 3            ; balls
+    0x6106,     // 206         LD V1, 6
+    0x6000,     // 208 rows:   LD V0, 0
+    0xa2e8,     // 20a row:    LD I, brick
+    0xd011,     // 20c         DRW V0, V1, 1
+    0x7008,     // 20e         ADD V0, 8
+    0x3040,     // 210         SE V0, 64
+    0x120a,     // 212         JP row
+    0x7102,     // 214         ADD V1, 2
+    0x310e,     // 216         SE V1, 14
+    0x1208,     // 218         JP rows
+    0x661c,     // 21a         LD V6, 28           ; the bat
+    0x671e,     // 21c         LD V7, 30
+    0xa2ea,     // 21e         LD I, bar
+    0xd671,     // 220         DRW V6, V7, 1
+    0x22d2,     // 222         CALL score
+    0xc91f,     // 224 serve:  RND V9, 31          ; a ball somewhere in the middle, going down
+    0x7910,     // 226         ADD V9, 16
+    0x6a10,     // 228         LD VA, 16
+    0x6401,     // 22a         LD V4, 1
+    0x6501,     // 22c         LD V5, 1
+    0xa2ec,     // 22e         LD I, ball
+    0xd9a1,     // 230         DRW V9, VA, 1
+    0x6314,     // 232         LD V3, 20           ; it waits for so many steps
+    0xf007,     // 234 step:   LD V0, DT           ; one step each time the timer is at 0
+    0x3000,     // 236         SE V0, 0
+    0x1234,     // 238         JP step
+    0x6002,     // 23a         LD V0, 2
+    0xf015,     // 23c         LD DT, V0
+    0xa2ea,     // 23e         LD I, bar
+    0x6004,     // 240         LD V0, 4            ; key 4: the bat to the left
+    0xe09e,     // 242         SKP V0
+    0x1250,     // 244         JP right
+    0x4600,     // 246         SNE V6, 0
+    0x1250,     // 248         JP right
+    0xd671,     // 24a         DRW V6, V7, 1
+    0x76fe,     // 24c         ADD V6, 254
+    0xd671,     // 24e         DRW V6, V7, 1
+    0x6006,     // 250 right:  LD V0, 6            ; key 6: to the right
+    0xe09e,     // 252         SKP V0
+    0x1260,     // 254         JP fly
+    0x4638,     // 256         SNE V6, 56
+    0x1260,     // 258         JP fly
+    0xd671,     // 25a         DRW V6, V7, 1
+    0x7602,     // 25c         ADD V6, 2
+    0xd671,     // 25e         DRW V6, V7, 1
+    0x4300,     // 260 fly:    SNE V3, 0
+    0x1268,     // 262         JP go
+    0x73ff,     // 264         ADD V3, 255
+    0x1234,     // 266         JP step
+    0xa2ec,     // 268 go:     LD I, ball          ; the ball goes on; VC: it hit something
+    0xd9a1,     // 26a         DRW V9, VA, 1
+    0x8944,     // 26c         ADD V9, V4
+    0x8a54,     // 26e         ADD VA, V5
+    0xd9a1,     // 270         DRW V9, VA, 1
+    0x8cf0,     // 272         LD VC, VF
+    0x4900,     // 274         SNE V9, 0           ; the walls
+    0x6401,     // 276         LD V4, 1
+    0x493f,     // 278         SNE V9, 63
+    0x64ff,     // 27a         LD V4, 255
+    0x4a05,     // 27c         SNE VA, 5
+    0x6501,     // 27e         LD V5, 1
+    0x4a1f,     // 280         SNE VA, 31
+    0x12c0,     // 282         JP lost
+    0x4c00,     // 284         SNE VC, 0
+    0x1234,     // 286         JP step
+    0x3a1e,     // 288         SE VA, 30
+    0x129e,     // 28a         JP hit
+    0x65ff,     // 28c         LD V5, 255          ; the bat: its half says where the ball goes
+    0x8090,     // 28e         LD V0, V9
+    0x8065,     // 290         SUB V0, V6
+    0x64ff,     // 292         LD V4, 255
+    0x6104,     // 294         LD V1, 4
+    0x8012,     // 296         AND V0, V1
+    0x3000,     // 298         SE V0, 0
+    0x6401,     // 29a         LD V4, 1
+    0x1234,     // 29c         JP step
+    0x8090,     // 29e hit:    LD V0, V9           ; a brick goes, and the ball turns back
+    0x61f8,     // 2a0         LD V1, 248
+    0x8012,     // 2a2         AND V0, V1
+    0xa2e8,     // 2a4         LD I, brick
+    0xd0a1,     // 2a6         DRW V0, VA, 1
+    0x6000,     // 2a8         LD V0, 0
+    0x8055,     // 2aa         SUB V0, V5
+    0x8500,     // 2ac         LD V5, V0
+    0x22d2,     // 2ae         CALL score
+    0x7801,     // 2b0         ADD V8, 1
+    0x22d2,     // 2b2         CALL score
+    0x6002,     // 2b4         LD V0, 2
+    0xf018,     // 2b6         LD ST, V0
+    0x3820,     // 2b8         SE V8, 32
+    0x1234,     // 2ba         JP step
+    0xf00a,     // 2bc         LD V0, K            ; all of them: again
+    0x1200,     // 2be         JP start
+    0xa2ec,     // 2c0 lost:   LD I, ball
+    0xd9a1,     // 2c2         DRW V9, VA, 1
+    0x600a,     // 2c4         LD V0, 10
+    0xf018,     // 2c6         LD ST, V0
+    0x7bff,     // 2c8         ADD VB, 255
+    0x3b00,     // 2ca         SE VB, 0
+    0x1224,     // 2cc         JP serve
+    0xf00a,     // 2ce         LD V0, K            ; the end, until a key
+    0x1200,     // 2d0         JP start
+    0xa2ee,     // 2d2 score:  LD I, digits        ; shows or removes the points
+    0xf833,     // 2d4         LD B, V8
+    0xf265,     // 2d6         LD V2, [I]
+    0x6d35,     // 2d8         LD VD, 53
+    0x6e00,     // 2da         LD VE, 0
+    0xf129,     // 2dc         LD F, V1
+    0xdde5,     // 2de         DRW VD, VE, 5
+    0x6d3a,     // 2e0         LD VD, 58
+    0xf229,     // 2e2         LD F, V2
+    0xdde5,     // 2e4         DRW VD, VE, 5
+    0x00ee,     // 2e6         RET
+    0xfe00,     // 2e8 brick:  DB 254, 0
+    0xff00,     // 2ea bar:    DB 255, 0
+    0x8000,     // 2ec ball:   DB 128, 0
+    0x0000,     // 2ee digits: DB 0, 0
+    0x0000,     // 2f0         DB 0, 0
+]

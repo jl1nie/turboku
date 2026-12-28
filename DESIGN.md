@@ -208,6 +208,12 @@ A heap does not help either.
 
 What makes it hard is the same each time: nodes are shared, many are thrown away at once, and there is no memory to spare. It is worth thinking about again when one of these three no longer holds.
 
+### A type for no value, `()` (candidate)
+
+A function that returns nothing has no type to write, so one that can only fail or not has to say `Result<u16, u8>` and give a number that means nothing. In the library these are `tty.start` and, in `os`, `close`, `unlink`, `rename`, `chmod`, `stat`, `mkdir`, `dup2` and `execv`. `Option<u8>` with the error in `Some` is no way out: `?` leaves at `None`, so it would leave when all went well and go on after a failure.
+
+If it is added, then as a type like the others and not only inside `Result`: an exception would be one more rule. What it means for `Ok(())`, for patterns and for the layout is open, and so is what it costs: most of these functions hand on what `os.sys` gives as it is.
+
 ## 20. Calls on OS-9
 
 The standard library is written for the calls of FUZIX. On OS-9, `kur` turns them into those of OS-9 (`OS9.md`), so `os`, `proc`, `tty` and `term` are used there as they are.

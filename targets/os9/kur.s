@@ -31,6 +31,7 @@ head    equ 85          ; 12: the start of the file
 size    equ 97          ; of the file
 mul     equ 99
 last    equ 100
+vtime   equ 101         ; 0: a read of keys only takes what is there
 top     equ 256
 ; what a path is, above its number
 DIR     equ $10
@@ -745,13 +746,16 @@ rtty:   tst <raw
         ldb #1          ; SS.Ready
         os9 $8d
         bcc 3f
+        lda <vmin
+        ora <vtime
+        beq 5f
         ldx #2          ; 1 would not wait at all
         os9 $0a
         tst <vmin
         bne 2b
         dec ,s
         bne 2b
-        leas 1,s
+5:      leas 1,s
         lbra ok
 3:      leas 1,s
         clra
@@ -899,9 +903,9 @@ stat:   lbsr usr
         std 28,x
 7:      leas 16,s
         lbra ok
-; OS-9 does not know who has used the processor, so all of the times are the clock's, in
-; ticks of 1/50 s. The ticks are only in the memory of the system, at D.Time. Without
-; F$CpyMem there are whole seconds.
+; OS-9 does not know who has used the processor: the clock's time is given as the program's
+; own, in ticks of 1/50 s, and 0 as that of the system. The ticks are only in the memory
+; of the system, at D.Time. Without F$CpyMem there are whole seconds.
 times:  leas -7,s
         tfr s,u
         ldb #8
@@ -931,10 +935,14 @@ times:  leas -7,s
         ldx <frame
         ldx 4,x
         ldb #5
-3:      ldu <t
-        stu ,x++
-        ldu <t+2
-        stu ,x++
+3:      ldu #0          ; the second and the fourth are the system's
+        ldy #0
+        bitb #1
+        beq 4f
+        ldu <t
+        ldy <t+2
+4:      stu ,x++
+        sty ,x++
         decb
         bne 3b
         lbra ok
@@ -1253,6 +1261,8 @@ ioctl:  lbsr path
         lbra ok
 4:      lda 8,x
         sta <vmin
+        lda 9,x
+        sta <vtime
         lda 7,x
         anda #$10
         bne 6f

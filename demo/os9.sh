@@ -34,7 +34,7 @@ folder() {
 	(cd "$1" && find . -type f ! -path '*/build/*' | sort) > "$w/files"
 	while read -r f; do
 		case $f in
-		*.ku | *.toml | *.s | *.c | *.md) do_ copy -l "$1/$f" "$2${f#.}" ;;
+		*.ku | *.toml | *.s | *.c | *.md | *.b09) do_ copy -l "$1/$f" "$2${f#.}" ;;
 		*) do_ copy "$1/$f" "$2${f#.}" ;;
 		esac
 	done < "$w/files"

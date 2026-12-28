@@ -97,7 +97,7 @@ cargo run --release --bin dis FILE        # FUZIX向けの実行ファイルを�
   - [DESIGN.md](DESIGN.md): 設計上の判断とその理由、検討中の案、未決事項
   - [CONFORMANCE.md](CONFORMANCE.md): 2つのコンパイラが共通して守る仕様と、そのテスト
 - [RESULTS.md](RESULTS.md): Cコンパイラとの比較
-- [examples/](../../examples): サンプルプログラム。`notes` は別のプロジェクト（`ring`）に依存する例、`words` は字句解析と名前表の例、`copy.ku` はFUZIX用のファイルコピー
+- [examples/](../../examples): サンプルプログラム。`notes` は別のプロジェクト（`ring`）に依存する例、`words` は字句解析と名前表の例、`copy.ku` はFUZIX用のファイルコピー。FUZIXとNitrOS-9の画面で遊べるものは、コンピューターと対戦するオセロの `reversi.ku`（同じ探索をBASIC09で書いた `reversi.b09` との比較は [OS9.md](OS9.md)）と、CHIP-8のプログラムを動かす `chip8.ku`（小さなゲーム入り）
 - [self/](../../self): kuで書いたコンパイラ（[IMPLEMENTATION.md](IMPLEMENTATION.md) の22章）。FUZIXで動き、セルフコンパイルできる。`ku kit FOLDER` を実行すると、必要なファイルが1つのフォルダに揃う
 - [FUZIX.md](FUZIX.md): 実機のFUZIXで `ku` と `tku` を使う手順
 - [DEMO.md](DEMO.md): FUZIXでのセルフコンパイルのデモと所要時間

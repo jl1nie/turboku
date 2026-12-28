@@ -1,0 +1,227 @@
+PROCEDURE look
+(* The best for who, dep moves ahead: the same steps as look in reversi.ku.
+(* What place does stands in the loop here, as a call costs much in BASIC09.
+PARAM board(100),worth(100),order(60),ways(8),turned(250):INTEGER
+PARAM top,stones,score,seen:INTEGER
+PARAM who,dep,low,high,passed,value,move:INTEGER
+DIM i,w,at,p,stp,was,gain,other,best,v,dummy:INTEGER
+BASE 0
+seen=seen+1
+IF dep=0 THEN
+  IF who=1 THEN
+    value=score
+  ELSE
+    value=-score
+  ENDIF
+  END
+ENDIF
+best=-30000
+other=3-who
+FOR i=0 TO 59
+  at=order(i)
+  IF board(at)=0 THEN
+    was=top
+    gain=0
+    FOR w=0 TO 7
+      stp=ways(w)
+      p=at+stp
+      IF board(p)=other THEN
+        REPEAT
+          p=p+stp
+        UNTIL board(p)<>other
+        IF board(p)=who THEN
+          p=p-stp
+          WHILE p<>at DO
+            board(p)=who
+            turned(top)=p
+            top=top+1
+            gain=gain+worth(p)
+            p=p-stp
+          ENDWHILE
+        ENDIF
+      ENDIF
+    NEXT w
+    IF top<>was THEN
+      board(at)=who
+      stones=stones+1
+      gain=gain+gain+worth(at)
+      IF who=2 THEN
+        gain=-gain
+      ENDIF
+      score=score+gain
+      IF best>low THEN
+        v=best
+      ELSE
+        v=low
+      ENDIF
+      RUN look(board,worth,order,ways,turned,top,stones,score,seen,other,dep-1,-high,-v,0,v,dummy)
+      v=-v
+      WHILE top<>was DO
+        top=top-1
+        board(turned(top))=other
+      ENDWHILE
+      board(at)=0
+      stones=stones-1
+      score=score-gain
+      IF v>best THEN
+        best=v
+        move=at
+        IF best>=high THEN
+          value=best
+          END
+        ENDIF
+      ENDIF
+    ENDIF
+  ENDIF
+NEXT i
+IF best<>-30000 THEN
+  value=best
+  END
+ENDIF
+IF passed=1 THEN
+  v=0
+  FOR i=0 TO 99
+    IF board(i)=who THEN
+      v=v+1
+    ENDIF
+    IF board(i)=other THEN
+      v=v-1
+    ENDIF
+  NEXT i
+  value=v*256
+  END
+ENDIF
+RUN look(board,worth,order,ways,turned,top,stones,score,seen,other,dep,-high,-low,1,v,dummy)
+value=-v
+END
+
+PROCEDURE place
+(* Puts a stone for good, or only looks whether that is allowed: n is how many it turns.
+PARAM board(100),worth(100),ways(8):INTEGER
+PARAM stones,score,at,who,n:INTEGER
+PARAM try:BOOLEAN
+DIM w,p,stp,gain,other:INTEGER
+BASE 0
+n=0
+gain=0
+other=3-who
+IF board(at)<>0 THEN
+  END
+ENDIF
+FOR w=0 TO 7
+  stp=ways(w)
+  p=at+stp
+  IF board(p)=other THEN
+    REPEAT
+      p=p+stp
+    UNTIL board(p)<>other
+    IF board(p)=who THEN
+      p=p-stp
+      WHILE p<>at DO
+        n=n+1
+        gain=gain+worth(p)
+        IF NOT(try) THEN
+          board(p)=who
+        ENDIF
+        p=p-stp
+      ENDWHILE
+    ENDIF
+  ENDIF
+NEXT w
+IF try OR n=0 THEN
+  END
+ENDIF
+gain=gain+gain+worth(at)
+IF who=2 THEN
+  gain=-gain
+ENDIF
+board(at)=who
+stones=stones+1
+score=score+gain
+END
+
+PROCEDURE reversi
+(* The computer against itself: run reversi(DEPTH,MOVES). See reversi.ku.
+PARAM depth,moves:INTEGER
+DIM board(100),worth(100),order(60),ways(8),turned(250):INTEGER
+DIM top,stones,score,seen,i,j,k,who,far,value,move,n,black,white:INTEGER
+DIM all:REAL
+DIM from:STRING[20]
+BASE 0
+FOR i=0 TO 7
+  READ ways(i)
+NEXT i
+FOR i=0 TO 99
+  worth(i)=0
+  board(i)=3
+NEXT i
+FOR i=1 TO 8
+  FOR j=1 TO 8
+    READ worth(i*10+j)
+    board(i*10+j)=0
+  NEXT j
+NEXT i
+FOR i=0 TO 59
+  READ order(i)
+NEXT i
+board(44)=2
+board(55)=2
+board(45)=1
+board(54)=1
+stones=4
+score=0
+top=0
+all=0
+who=1
+from=DATE$
+FOR k=1 TO moves
+  n=0
+  FOR j=1 TO 2
+    FOR i=0 TO 59
+      RUN place(board,worth,ways,stones,score,order(i),who,n,TRUE)
+      EXITIF n>0 THEN
+      ENDEXIT
+    NEXT i
+    EXITIF n>0 THEN
+    ENDEXIT
+    who=3-who
+  NEXT j
+  EXITIF n=0 THEN
+  ENDEXIT
+  far=depth
+  IF 64-stones<=depth+2 THEN
+    far=65-stones
+  ENDIF
+  seen=-1
+  RUN look(board,worth,order,ways,turned,top,stones,score,seen,who,far,-30000,30000,0,value,move)
+  all=all+seen
+  RUN place(board,worth,ways,stones,score,move,who,n,FALSE)
+  PRINT CHR$(96+MOD(move,10)); CHR$(48+move/10); " ";
+  who=3-who
+NEXT k
+black=0
+white=0
+FOR i=0 TO 99
+  IF board(i)=1 THEN
+    black=black+1
+  ENDIF
+  IF board(i)=2 THEN
+    white=white+1
+  ENDIF
+NEXT i
+PRINT
+PRINT all; " positions, black "; black; ", white "; white
+PRINT from; " to "; DATE$
+END
+DATA -11,-10,-9,-1,1,9,10,11
+DATA 50,-12,6,3,3,6,-12,50
+DATA -12,-25,-2,-1,-1,-2,-25,-12
+DATA 6,-2,3,1,1,3,-2,6
+DATA 3,-1,1,1,1,1,-1,3
+DATA 3,-1,1,1,1,1,-1,3
+DATA 6,-2,3,1,1,3,-2,6
+DATA -12,-25,-2,-1,-1,-2,-25,-12
+DATA 50,-12,6,3,3,6,-12,50
+DATA 11,18,81,88,13,16,31,38,61,68,83,86,14,15,41,48,51,58,84,85
+DATA 33,36,63,66,34,35,43,46,53,56,64,65,24,25,42,47,52,57,74,75
+DATA 23,26,32,37,62,67,73,76,12,17,21,28,71,78,82,87,22,27,72,77

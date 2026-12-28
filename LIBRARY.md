@@ -73,6 +73,8 @@ match os.open("data", os.READ) {
 | `strerror(number)` | A few words for an error number |
 | `sys(number, a, b, c)` | Calls any other function of FUZIX directly |
 
+`close`, `unlink`, `rename`, `chmod`, `stat`, `mkdir`, `dup2`, `execv` and `tty.start` return a `Result<u16, u8>` only to tell a failure: the number in `Ok` means nothing.
+
 Names and arguments follow the UNIX calls. Only four are not in UNIX: `is_there`, `is_folder`, `redirect` and `memory`, which are short forms of common combinations.
 
 Errors are the OS's own numbers. The numbers differ between OSes, so compare with the names: `os.ENOENT` (not there), `os.EACCES` (not permitted), `os.EEXIST` (already there), `os.ENOSPC` (full), `os.ENAMETOOLONG` (name too long). A file name can be up to 127 bytes.
@@ -103,7 +105,7 @@ let e = proc.wait(c)                    // e.code and e.signal
 
 ### The terminal
 
-`tty` handles only the settings. `start()` remembers the current ones (`Err` if there is no terminal), `raw()` switches to reading key by key, and `normal()` goes back. `read(place)` returns the number of bytes typed, or 0 if there were none for 0.1 to 0.2 seconds. `write(contents)` writes to the screen. `term` is built on it: between `begin()` and `end()` you can use `go(row, column)`, `putc`, `write`, `reverse`, `clear`, `scroll`, `key()` and others. The screen of TurboKu is written with it. The frames and the names of key combinations belong to TurboKu (`tku/src/frame.ku`, `keys.ku`). Characters are those of code page 437, key sequences those of xterm.
+`tty` handles only the settings. `start()` remembers the current ones (`Err` if there is no terminal), `raw()` switches to reading key by key, and `normal()` goes back. `read(place)` returns the number of bytes typed, or 0 if there were none for 0.1 to 0.2 seconds; after `waits(false)`, called before `raw()`, it does not wait at all. `write(contents)` writes to the screen. `term` is built on it: between `begin()` and `end()` you can use `go(row, column)`, `putc`, `write`, `reverse`, `clear`, `scroll`, `key()` and others. The screen of TurboKu is written with it. The frames and the names of key combinations belong to TurboKu (`tku/src/frame.ku`, `keys.ku`). Characters are those of code page 437, key sequences those of xterm.
 
 The example `copy.ku` is a tool that copies 512 bytes at a time. With the header and its messages it is 994 bytes.
 

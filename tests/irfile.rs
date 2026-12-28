@@ -14,9 +14,16 @@ fn same(name: &str, src: &str, t: &'static project::Target) {
     };
     let b = irfile::write(&p, &roots);
     let q = irfile::read(&b, &texts);
-    assert_eq!(irfile::write(&q, &roots).len(), b.len(), "{name}");
+    let c = irfile::write(&q, &roots);
+    assert!(irfile::write(&irfile::read(&c, &texts), &roots) == c, "{name}");
+    // A number from 128 on has two bytes. What nobody needs is gone from `q`, so its numbers
+    // are smaller, and it can be shorter; then the code has to tell.
+    let n = |p: &ku::ir::Program| p.funcs.len() + p.globals.len() + p.strs.len();
+    let shorter = n(&p) >= 128 && n(&q) < 128;
+    if !shorter { assert_eq!(c.len(), b.len(), "{name}") }
     for o in [Options::default(), Options { inline: Inline::Off, search: false, ..Options::default() }] {
         let (x, y) = (link::build(&p, &o, t).unwrap(), link::build(&q, &o, t).unwrap());
+        assert!(!shorter || x.code.len() == y.code.len(), "{name}");
         if x.code.len() != y.code.len() {
             let l = |i: &link::Image| i.sizes.iter().map(|s| s.clone()).filter(|s| !s.0.contains("const.")).collect::<HashMap<_, _>>();
             let (a, b) = (l(&x), l(&y));
