@@ -89,6 +89,15 @@ fn input() {
     let r = run(s, &["t"], "abcdef\nx\n", &[]);
     assert_eq!((r.0, r.1.as_str()), (4, "4abcd3ef\n2x\ndone."));
 }
+/// The time it has used, in 1/50 s of a 6809 at 2 MHz.
+#[test]
+fn ticks() {
+    let s = "use os\nfn main() {\n let a = os.ticks()\n var b = a\n while b < a + 3 { b = os.ticks() }\n print(\"{b - a}\") }";
+    let e = World::default().run(&build(s, &Options::default()), None, &["t"], 1_000_000).unwrap();
+    assert_eq!(e.said, b"3");
+    // Three ticks, and then the print.
+    assert!((120_000..130_000).contains(&e.cycles), "{}", e.cycles)
+}
 /// What the system knows of a file and a folder, and a file under another number.
 #[test]
 fn what_a_file_is() {

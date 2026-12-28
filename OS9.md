@@ -66,7 +66,7 @@ A small position-independent module in assembly, 3.5KB.
 
 ## 4. How the calls correspond
 
-The stand answers these 23 calls: all that the standard library uses, and `times` for the race.
+The stand answers these 23 calls: all that the standard library uses.
 
 | FUZIX | OS-9 | What to watch |
 |---|---|---|

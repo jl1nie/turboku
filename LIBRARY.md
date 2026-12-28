@@ -68,6 +68,7 @@ match os.open("data", os.READ) {
 | `dup(&f)` `dup2(&f, &to)` | Hold the same file under one more number; make `to` that file |
 | `redirect(&f)` | From here on, output to the screen goes to `f`, including that of programs started. Returns the former destination as a `File`; pass that in to go back |
 | `getpid()` | The number of this program |
+| `ticks()` | How long this program has used the processor, in 1/50 s (`u32`); take the difference of two. FUZIX does not count while it waits. On OS-9 it is the clock |
 | `execv(name, args)` | Replaces this program with another. Returns only if it could not. `args` has the same form as in `proc` |
 | `exit(code)` | Ends on the spot |
 | `strerror(number)` | A few words for an error number |

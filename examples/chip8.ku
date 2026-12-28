@@ -249,14 +249,8 @@ fn other(x: u8, low: u8) -> bool {
     return !wrong
 }
 // ---- time ----
-// What the program has used, in 1/50 s. As it never waits, that goes on like a clock. The
-// timers of a real one had 1/60 s.
-struct Clock { mine: u32, system: u32, others: [3]u32 }
-fn ticks() -> u32 {
-    var c: Clock
-    let _ = os.sys(42, (&c) as u16, 0, 0)
-    return c.mine + c.system
-}
+// As this never waits, os.ticks goes on like a clock of 1/50 s. The timers of a real one had
+// 1/60 s.
 fn count_down(n: u8) {
     delay = if delay > n { delay - n } else { 0 }
     sound = if sound > n { sound - n } else { 0 }
@@ -281,13 +275,13 @@ fn play(name: []u8) -> bool {
         term.putc(0xb3)
     }
     edge(TOP + 16, 0xc0, 0xd9)
-    var was = ticks()
+    var was = os.ticks()
     seed = u16(was)
     while !wrong && keys() {
         for i in 0..speed { if !step() { break } }
         show()
-        var now = ticks()
-        while now == was { now = ticks() }
+        var now = os.ticks()
+        while now == was { now = os.ticks() }
         count_down(u8(min(now - was, 255)))
         was = now
     }
@@ -302,7 +296,7 @@ fn edge(row: u8, left: u8, right: u8) {
 }
 const MANY: u16 = 50000
 fn test() {
-    let from = ticks()
+    let from = os.ticks()
     var left = MANY
     while left != 0 && !wrong {
         // No one is there to press a key.
@@ -312,7 +306,7 @@ fn test() {
         left -= n
         count_down(1)
     }
-    let t = max(ticks() - from, 1)
+    let t = max(os.ticks() - from, 1)
     var on: u16 = 0
     for b in bits {
         var c = b

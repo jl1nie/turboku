@@ -143,6 +143,14 @@ pub fn memory(keep: u16) -> []mut u8 {
     return ""
 }
 // ---- programs ----
+// How long this program has used the processor, in 1/50 s; on OS-9 it is the clock. While it
+// waits, for a key or for the disk, FUZIX does not count.
+pub fn ticks() -> u32 {
+    // Its own time, that of the system for it, the same two of those it started, the clock.
+    var t: [5]u32
+    if let Ok(_) = sys(42, (&t) as u16, 0, 0) { return t[0] + t[1] }
+    return 0
+}
 pub fn getpid() -> u16 {
     if let Ok(n) = sys(18, 0, 0, 0) { return n }
     return 0

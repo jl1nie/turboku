@@ -156,14 +156,6 @@ fn choose(me: u8, depth: u8) -> u8 {
     }
     return move
 }
-// ---- the clock ----
-// What the program has used, in 1/50 s.
-struct Clock { mine: u32, system: u32, others: [3]u32 }
-fn ticks() -> u32 {
-    var c: Clock
-    let _ = os.sys(42, (&c) as u16, 0, 0)
-    return c.mine + c.system
-}
 // ---- against itself ----
 fn number(s: []u8) -> u8 {
     var n: u8 = 0
@@ -174,7 +166,7 @@ fn itself(depth: u8, moves: u8) {
     start()
     var me = BLACK
     var all: u32 = 0
-    let from = ticks()
+    let from = os.ticks()
     for i in 0..moves {
         if !can_move(me) { me = 3 - me }
         if !can_move(me) { break }
@@ -187,7 +179,7 @@ fn itself(depth: u8, moves: u8) {
         con.putc(' ')
         me = 3 - me
     }
-    let t = ticks() - from
+    let t = os.ticks() - from
     print("\n{all} positions, black {count(BLACK)}, white {count(WHITE)}\n")
     print("{t / 50}.{t % 50 / 5} s, {all * 50 / max(t, 1)} positions a second\n")
 }
@@ -269,9 +261,9 @@ fn level(depth: u8) {
 fn answer(depth: u8) {
     say(15, "thinking ...")
     term.flush()
-    let from = ticks()
+    let from = os.ticks()
     let move = choose(WHITE, depth)
-    let t = max(ticks() - from, 1)
+    let t = max(os.ticks() - from, 1)
     put(move, WHITE)
     top = 0
     var s: [28]u8
