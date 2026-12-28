@@ -1,0 +1,49 @@
+// Whether the library made ahead can be taken: not when the program has a file in place of one of
+// it, as others of the library may use that.
+//
+// A call of the system costs a lot, and each path is walked from its start. So every folder is
+// opened once and read in large pieces: 32 bytes for each file, 2 with its number, or 0 when it
+// was removed, and its name with zeros behind it.
+use os
+use str
+
+const ONE: u16 = os.NAME
+var ours: [1024]u8              // the names in the library: ku-pack makes no more than 30
+var many: u16                   // bytes of that
+var theirs: [512]u8
+fn is_file(all: []u8, at: u16) -> bool { return all[at] | all[at + 1] != 0 && all[at + 2] != '.' }
+fn is_ours(at: u16) -> bool {
+    let c = theirs[at + 2]
+    var k: u16 = 0
+    while k != many {
+        // Most of them differ in the first letter.
+        if ours[k + 2] == c && is_file(&ours, k) && str.eq(ours[k + 2..k + ONE], theirs[at + 2..at + ONE]) { return true }
+        k += ONE
+    }
+    return false
+}
+pub fn start(heads: []u8) -> bool {
+    let Ok(d) = os.open(heads, os.READ) else { return false }
+    while let Ok(n) = os.read(&d, ours[many..]) {
+        // As long as that is whole files.
+        if n & ONE - 1 != 0 { return false }
+        if n == 0 { return many != 0 }
+        many += n
+        if many == ours.len { return false }
+    }
+    return false
+}
+// Nothing in that folder is in the way.
+pub fn beside(folder: []u8) -> bool {
+    let Ok(d) = os.open(folder, os.READ) else { return false }
+    while let Ok(n) = os.read(&d, &theirs) {
+        if n & ONE - 1 != 0 { return false }
+        if n == 0 { return true }
+        var at: u16 = 0
+        while at != n {
+            if is_file(&theirs, at) && is_ours(at) { return false }
+            at += ONE
+        }
+    }
+    return false
+}

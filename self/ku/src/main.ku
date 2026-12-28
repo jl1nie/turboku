@@ -24,6 +24,7 @@ use str
 use next
 use paths
 use project
+use ready
 
 var list: [64]Option<*u8>       // behind the last one is None
 var k: u16
@@ -86,22 +87,14 @@ fn options(args: []*u8) {
         } else { file = args[i - 1] }
     }
 }
-// Whether the library made ahead can be taken. Not when the program has a file in place of one
-// of these: others of the library may use that.
+// Whether the library made ahead can be taken.
 fn is_ready(inside: *u8, heads: *u8) -> bool {
-    if level != 0 || check || !os.is_there(str.from(paths.two(home, "/code"))) { return false }
-    let Ok(d) = os.open(str.from(heads), os.READ) else { return false }
-    var one: [os.NAME]u8
-    while let Ok(s) = os.readdir(&d, &one) {
-        if s.len == 0 { return true }
-        if s[0] == '.' { continue }
-        for j in 0..project.count { if paths.there(paths.join(project.folder(j), inside), s) { return false } }
-    }
-    return false
+    if level != 0 || check || !os.is_there(str.from(paths.two(home, "/code"))) || !ready.start(str.from(heads)) { return false }
+    return (0..project.count).all(|j| ready.beside(str.from(paths.join(project.folder(j), inside))))
 }
 fn stages(out: *u8, name: *u8, inside: *u8, lib: *u8) {
     let heads = paths.two(home, "/heads")
-    let ready = is_ready(inside, heads)
+    let made = is_ready(inside, heads)
     // All stages, what they get, and `--` before each. How the short names are meant is in
     // next.ku.
     add("--")
@@ -109,12 +102,12 @@ fn stages(out: *u8, name: *u8, inside: *u8, lib: *u8) {
     add(paths.two(out, ".j"))
     add(name)
     for j in 0..project.count { add(paths.join(project.folder(j), inside)) }
-    if ready { add(heads) } else { add(lib) }
+    if made { add(heads) } else { add(lib) }
     three("*ku-parse", "*.j", "*.k")
     if check { add("-c") }
     three("*ku-borrow", "*.k", "*.j")
     add("*.k1")
-    if ready {
+    if made {
         add("-a")
         add(paths.two(home, "/facts"))
     }
@@ -137,7 +130,7 @@ fn stages(out: *u8, name: *u8, inside: *u8, lib: *u8) {
     } else { three("*ku-gen", tree, "*") }
     three("*ku-link", "*", paths.two(home, "/parts"))
     add("-")
-    if ready { add(paths.two(home, "/code")) }
+    if made { add(paths.two(home, "/code")) }
 }
 // The library: its headings, all stages over all of it, and its code.
 fn library(lib: *u8) {

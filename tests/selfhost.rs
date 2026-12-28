@@ -512,7 +512,15 @@ fn when_the_library_made_ahead_is_taken() {
     assert_eq!(make(&own, &[]).unwrap(), source);
     own.remove("a/os.ku");
     own.insert("a/con.ku".into(), "use os\npub fn write(s: []u8) {\n    let f = os.stdout()\n    os.write(&f, \"own\")\n}\n".into());
-    assert_eq!(says(make(&own, &[]).unwrap()), "own")
+    assert_eq!(says(make(&own, &[]).unwrap()), "own");
+    // More names than are read at once, before it and behind it; one that only begins like it.
+    let mut far = d.clone();
+    for i in 0..40 { far.insert(format!("a/{}{i}.ku", if i < 25 { "a" } else { "z" }), "\n".into()); }
+    far.insert("a/con.kuu".into(), "".into());
+    far.insert("a/co.ku".into(), "".into());
+    assert_eq!(make(&far, &[]).unwrap(), ahead);
+    far.insert("a/con.ku".into(), own["a/con.ku"].clone());
+    assert_eq!(says(make(&far, &[]).unwrap()), "own")
 }
 /// A program that has only the headings, with the code from the library made ahead: it does the
 /// same as one from the sources.
