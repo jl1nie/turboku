@@ -117,11 +117,11 @@ On the board, the public part would be written to a small file each time a file 
 
 Only what needs no memory allocation is in the language; the rest is a library written in ku. The choice was guided by the parts needed to write a compiler.
 
-### More than one kind of iterator in a file (candidate)
+### The function a `for` calls is named by the struct (decided)
 
-Now only the `next` in the same file as the struct is looked at, so a file has one kind. Two ways to allow more were tried out and compared with leaving it alone (2026-12-27, issue #7).
+At first the function called `next` in the same file as the struct was used, so a file had one kind of iterator. Two ways to allow more were tried out and compared with leaving it alone (2026-12-27, issue #7), and "register it" was taken (2026-12-28).
 
-| | As it is | Register it | Find it by type |
+| | As it was | Register it | Find it by type |
 |---|---|---|---|
 | Written | Separate files | `struct Up { ... } next up` | A function of the form `(&mut Up) -> Option<...>` is used, whatever its name |
 | Size of `ku-parse` (`-O2`) | 39,514 | +25 | +52 |
@@ -131,7 +131,7 @@ Now only the `next` in the same file as the struct is looked at, so a file has o
 
 In every case the way `for` and chains are compiled stays the same, and so does joining them into a loop.
 
-**Where it is needed.** The compiler has 287 places that walk a linked list with `while let Some(v) = rest { ... rest = v.next }`, most of them over four types in one file (`tree`). This was the only case where an iterator per type was needed. 131 of them were replaced in the way available today, with separate files (`for s in tree_sts.of(l)`). The rest relink the list on the way, advance two lists at once, and so on.
+**Where it is needed.** The compiler has 287 places that walk a linked list with `while let Some(v) = rest { ... rest = v.next }`, most of them over four types in one file (`tree`). This was the only case where an iterator per type was needed. 131 of them were replaced, at first with 12 separate files that were there only because of the rule. Now they are where the types are (`for s in tree.sts(l)`). The rest relink the list on the way, advance two lists at once, and so on.
 
 When first tried it was slower (8.6% for `ku-opt`, 4.2% for `ku-gen`). Now it is the same as a loop by hand, because the iterator is written to "move on when asked", and the compiler removes the mark for "the first time" and the extra copies (chapter 18 of `IMPLEMENTATION.md`).
 
@@ -142,7 +142,11 @@ When first tried it was slower (8.6% for `ku-opt`, 4.2% for `ku-gen`). Now it is
 | Total size of the stages and `tku` (`-O2`) | 220,698 | 220,961 |
 | Time to compile the stages and `tku` with `-O2` | 8.08 billion | 8.24 billion (+2.0%) |
 
-**Recommendation: do not add more kinds for now.** When it is needed, choose "register it". The sign would be wanting two kinds in one library, such as by line and by word in `str`.
+**What it cost.** `ku-parse` grew by 53 bytes with `-O2` and 56 with `-O0`, with the checks of the form. Its least free memory at `-O0` went from 563 to 433 bytes, because each type has a place for the function. Moving the iterators together gave almost nothing back: a stage that uses `tree` now has the names of all of them in its table.
+
+**The old rule is gone.** With both, there would be two ways to write the same, and a function that happens to be called `next` would still decide something.
+
+**Only functions whose call is not seen in the source are named this way**: `drop`, at the end of a scope, and `next`, in a `for`. It is not to be widened to things like `eq` or `show`; that would be traits, bit by bit.
 
 ### `Ref` and `new`, references that link trees (put off)
 

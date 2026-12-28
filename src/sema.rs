@@ -112,6 +112,8 @@ pub(crate) struct StructDef {
     pub own: bool,
     /// What is called with a value that nobody has taken when its variable ends.
     pub drop: Option<usize>,
+    /// What a `for` calls to get the next value.
+    pub next: Option<usize>,
     module: usize,
 }
 /// In memory: a tag byte, then the values; the size is that of the largest variant.
@@ -266,7 +268,6 @@ pub(crate) struct Cx {
     /// File of the item at hand, its name, and functions that only their own file may call.
     module: usize,
     file: Rc<str>,
-    closed: std::collections::HashSet<String>,
     /// Files that begin with `unsafe`.
     trusted: std::collections::HashSet<usize>,
     outside: std::collections::HashSet<usize>,
@@ -302,16 +303,13 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
         if matches!(n.as_str(), "u8" | "i8" | "u16" | "i16" | "u32" | "i32" | "bool") {
             return err(l, format!("'{n}' is a built-in type"));
         }
-        if !top.public {
-            cx.closed.insert(n.clone());
-        }
         if let Some(p) = seen.insert(n, l) {
             return err(l, format!("'{n}' is already defined on line {p}"));
         }
         match it {
             Item::Struct { name, params, own, .. } => {
                 cx.struct_ids.insert(name.clone(), cx.structs.len());
-                cx.structs.push(StructDef { name: name.clone(), params: params.clone(), fields: vec![], own: *own, drop: None, module: top.module })
+                cx.structs.push(StructDef { name: name.clone(), params: params.clone(), fields: vec![], own: *own, drop: None, next: None, module: top.module })
             }
             Item::Enum { name, params, variants, line } => {
                 if variants.is_empty() || variants.len() > 256 {
@@ -419,20 +417,31 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
     for top in items {
         *file = top.file.clone();
         cx.file = top.file.clone();
-        let Item::Struct { name, own: true, params, drop, line, .. } = &top.item else { continue };
+        let Item::Struct { name, own, params, drop, next, line, .. } = &top.item else { continue };
         let id = cx.struct_ids[name];
-        let Some((d, at)) = drop else {
+        if *own && drop.is_none() {
             return err(*line, format!("an own struct names what drops it: own struct {name} {{ ... }} drop close"));
-        };
-        if !params.is_empty() {
-            return err(*line, "an own struct cannot have type parameters");
         }
-        let Some(&f) = cx.fn_ids.get(d) else { return err(*at, format!("there is no fn '{d}'")) };
-        let s = &cx.sigs[f];
-        if s.lent != [Lend::No] || !matches!(&s.params[0], Ty::Struct(i, _) if *i == id) || cx.own(&s.ret) {
-            return err(*at, format!("'{d}' has to be a fn that takes a {name} and nothing else"));
+        if !params.is_empty() && (*own || next.is_some()) {
+            return err(*line, "a struct that names its drop or next cannot have type parameters");
         }
-        cx.structs[id].drop = Some(f)
+        let this = |t: &Ty| matches!(t, Ty::Struct(i, _) if *i == id);
+        if let Some((d, at)) = drop {
+            let Some(&f) = cx.fn_ids.get(d) else { return err(*at, format!("there is no fn '{d}'")) };
+            let s = &cx.sigs[f];
+            if s.lent != [Lend::No] || !this(&s.params[0]) || cx.own(&s.ret) {
+                return err(*at, format!("'{d}' has to be a fn that takes a {name} and nothing else"));
+            }
+            cx.structs[id].drop = Some(f)
+        }
+        if let Some((n, at)) = next {
+            let Some(&f) = cx.fn_ids.get(n) else { return err(*at, format!("there is no fn '{n}'")) };
+            let s = &cx.sigs[f];
+            if s.lent != [Lend::Write] || !matches!(&s.params[0], Ty::Ptr(t) if this(t)) || !matches!(&s.ret, Ty::Enum(o, _) if cx.enums[*o].name == "Option") {
+                return err(*at, format!("'{n}' has to be a fn(&mut {name}) -> Option<...>"));
+            }
+            cx.structs[id].next = Some(f)
+        }
     }
     let mut globals = Vec::new();
     for top in items {
@@ -1709,19 +1718,9 @@ impl<'a> FnCx<'a> {
         };
         Ok((a, b, t))
     }
-    /// The function 'next' in the file of a struct, if it is one to go over.
+    /// What gives the next value of a struct that says so.
     pub(crate) fn next_of(&self, id: usize) -> Option<usize> {
-        let next = match self.cx.structs[id].name.rsplit_once('.') {
-            Some((m, _)) => format!("{m}.next"),
-            None => "next".into(),
-        };
-        if self.cx.closed.contains(&next) && self.cx.structs[id].module != self.cx.module {
-            return None;
-        }
-        self.cx.fn_ids.get(&next).copied().filter(|f| {
-            let s = &self.cx.sigs[*f];
-            s.lent == [Lend::Write] && matches!(&s.params[0], Ty::Ptr(t) if matches!(&**t, Ty::Struct(i, _) if *i == id)) && matches!(&s.ret, Ty::Enum(o, _) if self.cx.enums[*o].name == "Option")
-        })
+        self.cx.structs[id].next
     }
     fn cond(&mut self, e: &Expr) -> Res<TE> {
         let c = self.expr(e)?;
@@ -2940,20 +2939,11 @@ impl<'a> FnCx<'a> {
     #[allow(clippy::too_many_arguments)]
     fn iterate(&mut self, id: usize, var: &str, by_ref: bool, arr: &Expr, place: bool, body: &[Stmt], line: u32, out: &mut Vec<TS>) -> Res<()> {
         let name = self.cx.structs[id].name.clone();
-        let next = match name.rsplit_once('.') {
-            Some((m, _)) => format!("{m}.next"),
-            None => "next".into(),
-        };
         let own = Ty::Struct(id, Rc::default());
-        let fits = self.cx.fn_ids.get(&next).map(|f| self.cx.sigs[*f].clone()).is_some_and(|s| {
-            s.lent == [Lend::Write] && matches!(&s.params[0], Ty::Ptr(t) if matches!(&**t, Ty::Struct(i, _) if *i == id)) && matches!(&s.ret, Ty::Enum(o, _) if self.cx.enums[*o].name == "Option")
-        });
-        if !fits {
-            return err(line, format!("'for' over a {} needs a function {next}(&mut {}) -> Option<...>", self.cx.show(&own), self.cx.show(&own)));
-        }
-        if self.cx.closed.contains(&next) && self.cx.structs[id].module != self.cx.module {
-            return err(line, format!("{next} is not pub"));
-        }
+        let Some(f) = self.next_of(id) else {
+            return err(line, format!("'for' over a {name} needs to know what gives the next one: struct {name} {{ ... }} next step"));
+        };
+        let next = self.cx.fn_ids.iter().find(|n| *n.1 == f).unwrap().0.clone();
         if by_ref {
             return err(line, format!("write 'for {var} in it'; a {name} gives its values one by one"));
         }

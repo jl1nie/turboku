@@ -323,9 +323,9 @@ impl Names2<'_> {
                 }
                 self.ex(val)?
             }
-            Item::Struct { name, params, fields, drop, .. } => {
+            Item::Struct { name, params, fields, drop, next, .. } => {
                 *name = full;
-                if let Some((d, line)) = drop {
+                for (d, line) in drop.iter_mut().chain(next) {
                     if !self.own.contains_key(d) {
                         return err(*line, format!("there is no fn '{d}' in this file"));
                     }

@@ -89,7 +89,7 @@ let half = n / 2       // the same type as n
 - Parameters and values named by `match` (without `&`, chapter 6) are copies that belong to the function, so they can be changed without a mark. The variable of a `for` cannot be changed
 - `x = expr`, `+= -= *= /= %= &= |= ^= <<= >>=`. `p += 1` moves on by one element
 - `if cond { } else if cond { } else { }`, `while cond { }`, `loop { }`, `break`, `continue`, `return expr`. `if`, `match`, `loop` and a block `{ }` can also be values (chapter 7)
-- `for i in a..b { }` stops before b. `for v in array { }` gives the values of the elements, `for p in &array { }` pointers to them. Slices, lists, and structs that have a `next` can be looped over too (chapter 18)
+- `for i in a..b { }` stops before b. `for v in array { }` gives the values of the elements, `for p in &array { }` pointers to them. Slices, lists, and structs that name a `next` can be looped over too (chapter 18)
 - `match expr { pattern => statement, ... }`
 - `if let`, `while let`, `let ... else` (chapter 6), and `?`, which returns a failure (chapter 23)
 - `\` in characters and strings: `\n` `\r` `\t` `\0` `\\` `\'` `\"`, and `\x1b` with two hexadecimal digits
@@ -385,20 +385,24 @@ match stack.pop() {             // the last one in comes first
 
 ### Your own iterators
 
-If the file that defines a struct has a `next`, values of the struct can be looped over with `for`.
+A struct that names a function with `next name` behind its fields can be looped over with `for`, and chains can start from it.
 
 ```
-pub struct Lexer { src: []u8 }
-pub fn next(l: &mut Lexer) -> Option<Token> { ... } // None ends it
+pub struct Lexer { src: []u8 } next token
+fn token(l: &mut Lexer) -> Option<Token> { ... }    // None ends it
 
 for t in lex.new("let a = 1") { ... }
 ```
 
-This means the same as a `loop` that calls `next` and leaves on `None`. There are no traits; the name and the shape decide. A file can have one kind of iterator.
+This means the same as a `loop` that calls the function and leaves on `None`. A file can have any number of iterators.
 
-- `None` is the end, and `next` is never called again in that loop.
+- The function must be in the same file, take exactly one `&mut` of the struct, and return an `Option<...>`. If not, the declaration is an error even when no `for` uses it.
+- Only the declaration counts. A function that happens to be called `next` makes no iterator. Everywhere else `next` is an ordinary name.
+- The function need not be `pub`. Where the struct can be used, so can `for`.
+- The struct cannot have type parameters. For an `own struct`, `next` goes behind `drop`: `own struct Dir { ... } drop close next entry`.
+- `None` is the end, and the function is never called again in that loop.
 - Looping over an iterator held in a variable moves that variable on. After a `break`, another loop goes on from there. The same holds when `any` or `all` is decided early.
-- **A `next` that returns owned values cannot be used in `for` or in a chain.** Write `while let Some(x) = next(&it) { ... }`. Each one is cleaned up at the end of its turn.
+- **An iterator that gives owned values cannot be used in `for` or in a chain.** Write `while let Some(x) = entry(&it) { ... }`. Each one is cleaned up at the end of its turn.
 - An iterator of an owned type must be put in a variable before it is looped over. Looping over one made on the spot is an error.
 
 Where one function is to be called many times, a function that borrows a closure, as in `each(s, |x| ...)`, does it too.

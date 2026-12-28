@@ -36,7 +36,7 @@ fn main() {
 }
 # 18.3 next がある構造体は for で回せる
 = 012
-struct C { n: u8 }
+struct C { n: u8 } next next
 fn next(c: &mut C) -> Option<u8> {
     if c.n == 3 { return None }
     c.n += 1
@@ -50,7 +50,7 @@ fn main() { print("{a[..].map(|x| x * 3).filter(|x| x > 3).fold(6, |s, x| s + x)
 for (i, x) in a[..].rev().enumerate() { print(" {i}-{x}") } }
 # 18.3 変数のイテレータは、break のあと続きから回る
 = m1 n1 n1 ; n1 3 n1 4 n1
-struct C { id: u8, n: u8, end: u8 }
+struct C { id: u8, n: u8, end: u8 } next next
 fn c(id: u8, end: u8) -> C {
     print("m{id} ")
     return C(id, 0, end)
@@ -72,7 +72,7 @@ fn main() {
 own struct F { n: u8 } drop end
 fn end(f: F) { let F(n) = f
     print("e{n} ") }
-struct C { n: u8 }
+struct C { n: u8 } next next
 fn next(c: &mut C) -> Option<F> {
     if c.n == 2 { return None }
     c.n += 1
@@ -87,7 +87,7 @@ fn main() {
 own struct F { n: u8 } drop end
 fn end(f: F) { let F(n) = f
     print("e{n} ") }
-struct C { n: u8 }
+struct C { n: u8 } next next
 fn next(c: &mut C) -> Option<F> {
     if c.n == 2 { return None }
     c.n += 1
@@ -100,7 +100,7 @@ fn main() {
 own struct F { n: u8 } drop end
 fn end(f: F) { let F(n) = f
     print("e{n} ") }
-struct C { n: u8 }
+struct C { n: u8 } next next
 fn next(c: &mut C) -> Option<F> {
     if c.n == 2 { return None }
     c.n += 1
@@ -111,7 +111,7 @@ fn main() {
 }
 # 18.3 所有する型のイテレータは変数に入れてから
 = 1 2 3 ; e3
-own struct F { n: u8 } drop end
+own struct F { n: u8 } drop end next next
 fn end(f: F) { let F(n) = f
     print("e{n} ") }
 fn next(c: &mut F) -> Option<u8> {
@@ -125,7 +125,7 @@ fn main() {
     print("; ")
 }
 ! 10 owned
-own struct F { n: u8 } drop end
+own struct F { n: u8 } drop end next next
 fn end(f: F) { let F(n) = f
     print("e{n} ") }
 fn next(c: &mut F) -> Option<u8> {
@@ -137,7 +137,7 @@ fn main() {
     for x in F(0) { }
 }
 ! 10 owned
-own struct F { n: u8 } drop end
+own struct F { n: u8 } drop end next next
 fn end(f: F) { let F(n) = f
     print("e{n} ") }
 fn next(c: &mut F) -> Option<u8> {
@@ -150,7 +150,7 @@ fn main() {
 }
 # 18.4 any は決まったところで止まる
 = m1 n1 n1 true ; n1 n1 n1 2
-struct C { id: u8, n: u8, end: u8 }
+struct C { id: u8, n: u8, end: u8 } next next
 fn c(id: u8, end: u8) -> C {
     print("m{id} ")
     return C(id, 0, end)
@@ -168,7 +168,7 @@ fn main() {
 }
 # 18.4 1回ごとに左から。filter が落とせば後ろはしない
 = m1 n1 a1 f1 b1 n1 a2 f2 n1 a3 f3 b3 n1 4
-struct C { id: u8, n: u8, end: u8 }
+struct C { id: u8, n: u8, end: u8 } next next
 fn c(id: u8, end: u8) -> C {
     print("m{id} ")
     return C(id, 0, end)
@@ -186,7 +186,7 @@ fn t(k: u8, x: u8) -> u8 {
 fn main() { print("{c(1, 3).map(|x| t('a', x)).filter(|x| t('f', x) != 2).map(|x| t('b', x)).sum()}") }
 # 18.4 zip は左から。左がなくなれば右は取り出さない
 = m1 m2 n1 n2 11 n1
-struct C { id: u8, n: u8, end: u8 }
+struct C { id: u8, n: u8, end: u8 } next next
 fn c(id: u8, end: u8) -> C {
     print("m{id} ")
     return C(id, 0, end)
@@ -200,7 +200,7 @@ fn next(c: &mut C) -> Option<u8> {
 fn main() { for (x, y) in c(1, 1).zip(c(2, 5)) { print("{x}{y} ") } }
 # 18.4 zip は右がなくなっても終わる
 = m1 m2 n1 n2 11 n1 n2
-struct C { id: u8, n: u8, end: u8 }
+struct C { id: u8, n: u8, end: u8 } next next
 fn c(id: u8, end: u8) -> C {
     print("m{id} ")
     return C(id, 0, end)
@@ -214,7 +214,7 @@ fn next(c: &mut C) -> Option<u8> {
 fn main() { for (x, y) in c(1, 5).zip(c(2, 1)) { print("{x}{y} ") } }
 # 18.4 zip は配列の横でもイテレータを1度だけ作る
 = m2 n2 71 n2 82 n2
-struct C { id: u8, n: u8, end: u8 }
+struct C { id: u8, n: u8, end: u8 } next next
 fn c(id: u8, end: u8) -> C {
     print("m{id} ")
     return C(id, 0, end)
@@ -229,7 +229,7 @@ let a: [3]u8 = [7, 8, 9]
 fn main() { for (x, y) in a[..].zip(c(2, 2)) { print("{x}{y} ") } }
 # 18.4 イテレータの横の配列も
 = m1 n1 17 n1 28 n1
-struct C { id: u8, n: u8, end: u8 }
+struct C { id: u8, n: u8, end: u8 } next next
 fn c(id: u8, end: u8) -> C {
     print("m{id} ")
     return C(id, 0, end)
@@ -244,7 +244,7 @@ let a: [3]u8 = [7, 8, 9]
 fn main() { for (x, y) in c(1, 2).zip(a[..]) { print("{x}{y} ") } }
 # 18.4 番号と一緒に
 = m1 m2 n1 n2 011 n1 n2
-struct C { id: u8, n: u8, end: u8 }
+struct C { id: u8, n: u8, end: u8 } next next
 fn c(id: u8, end: u8) -> C {
     print("m{id} ")
     return C(id, 0, end)
@@ -260,7 +260,7 @@ fn main() { for (i, (x, y)) in c(1, 5).zip(c(2, 1)).enumerate() { print("{i}{x}{
 = 1 2 3 ; 1 2 3 ; 2 2
 unsafe
 struct N { v: u8, next: Option<*N> }
-struct It { at: Option<*N> }
+struct It { at: Option<*N> } next next
 fn next(i: &mut It) -> Option<*N> {
     let n = i.at?
     i.at = n.next
@@ -282,7 +282,7 @@ fn main() {
 = none 5 none none 5
 unsafe
 struct N { v: u8, next: Option<*N> }
-struct It { at: Option<*N> }
+struct It { at: Option<*N> } next next
 fn next(i: &mut It) -> Option<*N> {
     let n = i.at?
     i.at = n.next
@@ -360,7 +360,7 @@ fn main() {
 = 1 2 9 3 ; 2 3 ; 1 ; 0 ; 3 3
 unsafe
 struct N { v: u8, next: Option<*N> }
-struct It { at: Option<*N>, on: bool }
+struct It { at: Option<*N>, on: bool } next next
 fn of(l: Option<*N>) -> It { return It(l, false) }
 fn next(i: &mut It) -> Option<*N> {
     if i.on && let Some(n) = i.at { i.at = n.next }
@@ -492,3 +492,75 @@ fn main() {
 ! 2 type
 fn f() -> (u8, u16) { return (1, 2) }
 fn main() { let p: (u16, u8) = f() }
+# 18.3 どの関数が次の値を返すかは struct に書く。1つのファイルに何種類あってもよい
+= 1 2 3 / 2 1 0 / 12
+struct A { n: u8 } next up
+struct B {
+    n: u8
+} next down
+fn up(a: &mut A) -> Option<u8> {
+    if a.n == 3 { return None }
+    a.n += 1
+    Some(a.n)
+}
+fn down(b: &mut B) -> Option<u16> {
+    if b.n == 0 { return None }
+    b.n -= 1
+    Some(u16(b.n))
+}
+fn main() {
+    for i in A(0) { print("{i} ") }
+    print("/ ")
+    for i in B(3) { print("{i} ") }
+    print("/ {A(0).map(|x| x * 2).sum()}")
+}
+# 18.3 own struct では drop の後。ほかの場所では next は普通の名前
+= 2 1 0 -0
+own struct C { next: u8 } drop end next step
+fn end(c: C) { let C(n) = c
+    print("-{n}") }
+fn step(c: &mut C) -> Option<u8> {
+    if c.next == 0 { return None }
+    c.next -= 1
+    Some(c.next)
+}
+fn main() {
+    var next = C(3)
+    for i in next { print("{i} ") }
+}
+# 18.3 名前が next でも、書かなければ for では使えない
+! 3 iterator
+struct A { n: u8 }
+fn next(a: &mut A) -> Option<u8> { None }
+fn main() { for i in A(1) { print("{i}") } }
+# 18.3 使わなくても、書いた関数がなければ、形が違えば、誤り
+! 1 name
+struct A { n: u8 } next up
+fn main() { let a = A(1)
+    print("{a.n}") }
+! 1 iterator
+struct A { n: u8 } next up
+fn up(a: &A) -> Option<u8> { None }
+fn main() { let a = A(1)
+    print("{a.n}") }
+! 1 iterator
+struct A { n: u8 } next up
+fn up(a: &mut A) -> u8 { 1 }
+fn main() { let a = A(1)
+    print("{a.n}") }
+! 1 iterator
+struct A { n: u8 } next up
+fn up(a: &mut A) -> Result<u8, u8> { Ok(1) }
+fn main() { let a = A(1)
+    print("{a.n}") }
+! 1 iterator
+struct A { n: u8 } next up
+struct B { n: u8 }
+fn up(a: &mut B) -> Option<u8> { None }
+fn main() { let a = A(1)
+    print("{a.n}") }
+! 1 iterator
+struct A<T> { n: T } next up
+fn up(a: &mut A<u8>) -> Option<u8> { None }
+fn main() { let a = A(1)
+    print("{a.n}") }

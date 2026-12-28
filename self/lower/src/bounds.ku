@@ -6,9 +6,6 @@
 // change, or 0. A slice stands for its length. Values are those of mathematics: a sum
 // that may not fit in its type is not known.
 unsafe
-use fr_arms
-use fr_items
-use fr_sts
 use mem
 use sy
 use fr
@@ -387,7 +384,7 @@ fn assume(e: *fr.Node, yes: bool) {
 fn plain(e: *fr.Node) -> bool {
     if e.op == fr.DO { return false }
     if e.op == fr.CALL || e.op == fr.MAKE {
-        for a in fr_items.of(fr.args(e)) {
+        for a in fr.items(fr.args(e)) {
             if !plain(a.a) { return false }
         }
         return true
@@ -398,7 +395,7 @@ fn two(op: u8) -> bool { return op >= fr.LAND && op <= fr.SHR || op == fr.ELEM |
 
 // ---- the way through ----
 fn items(l: Option<*fr.Item>) {
-    for a in fr_items.of(l) {
+    for a in fr.items(l) {
         visit(a.a)
     }
 }
@@ -409,7 +406,7 @@ fn call(e: *fr.Node) {
     }
     let to = e.val as *reach.Fun
     var i: u8 = 0
-    for a in fr_items.of(fr.args(e)) {
+    for a in fr.items(fr.args(e)) {
         visit(a.a)
         if reach.counts(a.a.ty) {
             // What it is right now: the next one may change it.
@@ -522,7 +519,7 @@ fn give(to: *fr.Node, from: *fr.Node) {
 }
 // What a loop changes is not known in it, but for the side from which it moves away.
 fn changes(l: Option<*fr.St>) {
-    for s in fr_sts.of(l) {
+    for s in fr.sts(l) {
         match s.op {
             fr.SET | fr.INIT => if s.a.op == fr.LOCAL {
                 let v = Some(s.a.a as *fr.Var)
@@ -547,7 +544,7 @@ fn changes(l: Option<*fr.St>) {
                 changes((s as *fr.Loop).step)
             }
             fr.MATCH => {
-                for a in fr_arms.of((s as *fr.Match).arms) {
+                for a in fr.arms((s as *fr.Match).arms) {
                     changes(a.body)
                 }
             }
@@ -604,7 +601,7 @@ fn test(c: Option<*fr.Node>, no: *State) {
     mem.high = h
 }
 fn block(l: Option<*fr.St>) {
-    for s in fr_sts.of(l) {
+    for s in fr.sts(l) {
         stmt(s)
     }
 }
@@ -613,7 +610,7 @@ fn match_(s: *fr.Match) {
     let was = saved()
     let end = dead()
     var others = false
-    for a in fr_arms.of(s.arms) {
+    for a in fr.arms(s.arms) {
         if a.keys == None { others = true }
         copy(now, was)
         block(a.body)

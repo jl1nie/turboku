@@ -1,7 +1,6 @@
 // The third stage of ku for FUZIX: from trees with types to bytes and words.  ku-lower IN OUT
 unsafe
 use con
-use fr_items
 use mem
 use next
 use say
@@ -222,7 +221,7 @@ fn call(op: u8, ty: u8) -> *fr.Node {
     e.args = items()
     if op == fr.CALLO {
         var n: u8 = 0
-        for a in fr_items.of(e.args) { n += u8(reach.counts(a.a.ty)) }
+        for a in fr.items(e.args) { n += u8(reach.counts(a.a.ty)) }
         if let Some(r) = reach.of(what, n) {
             e.val = r as u16
             bounds.found = true

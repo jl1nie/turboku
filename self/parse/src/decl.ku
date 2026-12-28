@@ -163,7 +163,8 @@ pub fn names() {
                     lex.next() }
             }
             skip_to('}')
-            if dropped() { lex.id() }
+            if flags & sy.OWN != 0 && told(token.DROP) { lex.id() }
+            if k == sy.STRUCT && told(token.NEXT) { lex.id() }
         } else if kind == sy.FN && flags & sy.EXT == 0 { skip_to('}') } else { skip_to(token.NL) }
     }
 }
@@ -177,9 +178,9 @@ fn field(last: Option<*sy.Field>, size: u16) -> *sy.Field {
     }
     return f
 }
-// `drop` is a name everywhere else.
-fn dropped() -> bool {
-    if lex.tok != token.NAME || lex.name != token.DROP { return false }
+// `drop` and `next` are names everywhere else.
+fn told(n: u16) -> bool {
+    if lex.tok != token.NAME || lex.name != n { return false }
     lex.next()
     return true
 }
@@ -224,15 +225,26 @@ fn members(s: *sy.Sym) {
     }
     tparam[0] = 0
     tparam[1] = 0
-    if s.flags & sy.OWN == 0 || sy.k(s.ty) != sy.STRUCT { return }
-    if !dropped() { lex.wrong(sy.name(s), why.NAMES_WHAT_DROPS) }
+    if sy.k(s.ty) != sy.STRUCT { return }
+    var drops: u16 = 0
+    if s.flags & sy.OWN != 0 {
+        if !told(token.DROP) { lex.wrong(sy.name(s), why.NAMES_WHAT_DROPS) }
+        drops = lex.id()
+    }
+    if told(token.NEXT) { s.step = Some(given(s, lex.id(), sy.WRITE)) }
+    if drops != 0 { s.more = Some(given(s, drops, 0)) }
+}
+// The function n of the same file, which takes that struct and nothing else.
+fn given(s: *sy.Sym, n: u16, how: u8) -> *sy.Sym {
     if s.val != 0 { lex.wrong(sy.name(s), why.NO_PARAMETERS) }
-    let n = lex.name
     let Some(f) = sy.find(n, s.what & sy.FILE) else { lex.wrong(n, why.IS_NOT_DEFINED) }
     now(f)
     let p = sy.params(f)
-    if f.what & sy.KIND != sy.FN || p.* == 0 || sy.param(p).* != 0 || sy.phow != 0 || sy.pty != s.ty { lex.wrong(n, why.TAKES_THAT_STRUCT) }
-    s.more = Some(f)
+    if f.what & sy.KIND == sy.FN && p.* != 0 && sy.param(p).* == 0 && sy.phow == how {
+        if how == 0 { if sy.pty == s.ty { return f } }
+        else if sy.res(sy.pty) == s.ty && sy.k(f.ty) == sy.ENUM && sy.name(sy.sym(f.ty)) == token.OPTION { return f }
+    }
+    lex.wrong(n, why.TAKES_THAT_STRUCT + u8(how != 0))
 }
 // The same parameters are kept once: those before `list` that are like it, or itself.
 fn shared(list: *u8) -> *u8 {

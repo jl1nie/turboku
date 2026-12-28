@@ -5,7 +5,6 @@ use lex
 use token
 use why
 use sy
-use sy_fields
 use fr
 use decl
 
@@ -351,7 +350,7 @@ pub fn opened(s: *sy.Sym) -> u8 {
     return sy.fresh(sy.k(s.ty), a, b, s as u16)
 }
 pub fn variant(s: *sy.Sym, n: u16) -> *sy.Field {
-    for v in sy_fields.of(s.list) {
+    for v in sy.fields(s.list) {
         if v.name == n { return v }
     }
     lex.wrong(n, why.IS_NOT_IN_THAT)
@@ -362,7 +361,7 @@ pub fn owner(n: u16) -> Option<*sy.Sym> {
     var r: Option<*sy.Sym> = None
     while let Some(s) = enums {
         if s.what & sy.FILE == lex.file || s.what & sy.FILE == 0 {
-            for v in sy_fields.of(s.list) {
+            for v in sy.fields(s.list) {
                 if v.name == n {
                     if r != None { lex.wrong(n, why.IS_IN_TWO) }
                     r = enums

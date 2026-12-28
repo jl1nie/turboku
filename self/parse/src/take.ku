@@ -4,7 +4,6 @@ use lex
 use token
 use why
 use sy
-use sy_fields
 use fr
 use decl
 use ops

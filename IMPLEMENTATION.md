@@ -221,9 +221,9 @@ Iterators are fast because, after `next` is inlined, the round trip of "making a
 The next value is read not when returning but when asked again. If the body of the loop links `x.next` to something else, the walk follows the new link.
 
 ```
-pub struct Walk { at: Option<*St>, on: bool }
-pub fn of(l: Option<*St>) -> Walk { return Walk(l, false) }
-pub fn next(w: &mut Walk) -> Option<*St> {
+pub struct EachSt { at: Option<*St>, on: bool } next next_st
+pub fn sts(l: Option<*St>) -> EachSt { return EachSt(l, false) }
+fn next_st(w: &mut EachSt) -> Option<*St> {
     if w.on && let Some(x) = w.at { w.at = x.next }
     w.on = true
     return w.at
@@ -236,6 +236,8 @@ pub fn next(w: &mut Walk) -> Option<*St> {
 2. If a loop starts with `if on { ... }` and `on = true`, and `on` is false before the loop, `{ ... }` moves to the end of the turn. `continue` passes through it as well.
 3. After `v = u`, if `u` does not change until `v` is no longer needed, they become one variable. The ku version also joins them when `u` is no longer needed.
 4. In a loop that leaves when `v` is `None`, if the body does not change `v`, it is not tested again at the end of the turn.
+
+In the compiler these stand in the file that defines the list (`for s in tree.sts(l)`). A stage that uses the file but not the iterator still has its names in the table while it is compiled, about 15 bytes for each type and 11 for each function; nothing of it is in the result.
 
 Reading the next value ahead and holding it is slower, because one more variable is needed all through the body.
 
@@ -374,20 +376,20 @@ Sizes when compiled by itself (bytes), and cycles to compile (all stages togethe
 
 | Stage | `-O0` | `-O1` | `-O2` | To compile with `-O0` | With `-O1` | With `-O2` |
 |---|---|---|---|---|---|---|
-| `ku-lex` | 17,238 | 16,601 | 15,838 | 114 | 176 | 393 |
-| `ku-parse` | 43,060 | 41,314 | 39,639 | 447 | 698 | 1,380 |
-| `ku-borrow` | 20,080 | 18,523 | 17,368 | 189 | 318 | 781 |
-| `ku-lower` | 37,237 | 35,030 | 33,778 | 361 | 599 | 1,209 |
-| `ku-opt` | 32,151 | 29,869 | 28,624 | 335 | 585 | 1,191 |
-| `ku-gen` | 18,889 | 17,930 | 16,764 | 192 | 312 | 606 |
-| `ku-gen2` | 36,985 | 35,283 | 33,261 | 378 | 600 | 1,246 |
+| `ku-lex` | 17,315 | 16,678 | 15,915 | 114 | 176 | 393 |
+| `ku-parse` | 43,116 | 41,370 | 39,692 | 444 | 695 | 1,381 |
+| `ku-borrow` | 20,080 | 18,523 | 17,368 | 188 | 316 | 780 |
+| `ku-lower` | 37,237 | 35,030 | 33,778 | 360 | 599 | 1,208 |
+| `ku-opt` | 32,151 | 29,869 | 28,624 | 331 | 581 | 1,187 |
+| `ku-gen` | 18,889 | 17,930 | 16,764 | 191 | 311 | 605 |
+| `ku-gen2` | 36,985 | 35,283 | 33,261 | 376 | 599 | 1,245 |
 | `ku-link` | 5,472 | 5,260 | 4,525 | 54 | 82 | 193 |
-| `ku-cache` | 7,534 | 7,199 | 6,545 | 82 | 126 | 288 |
+| `ku-cache` | 7,534 | 7,199 | 6,545 | 84 | 128 | 289 |
 
 - At every level, compiling again gives the same result to the byte.
 - These are for a first compilation, without an earlier result. `-O2` includes what is kept for the next time.
 - The cycles were measured in the environment that imitates the calls of FUZIX, running the stages as compiled by the Rust version with `--size --no-inline`. Time for reading and writing the disk is not included. Most of the time of `-O2` is spent in `ku-gen2`.
-- Memory is shortest when `ku-parse` compiles `ku-gen2`, itself or `ku-lower`. A `ku-parse` made with `-O2` has about 4.0KB left, with `-O1` about 2.3KB, with `-O0` about 0.55KB (the one distributed is about as small as `-O2`). Declarations have only the fields their kind needs (constant 7, variable 9, function 11, type 13 bytes), and identical parameter lists are stored once. Fields of a struct and variants of an enum lie side by side (4 bytes each, 2 for a value a variant holds), and where the next one is is remembered as a distance. Strings are read into the start of the free memory and then copied into the tree. There can be up to 160 types while compiling one function. The marks for following owned values (line numbers and the like) are attached only to functions that touch such values. For `ku-gen2` it is short when compiling `ku-parse`: about 4.2KB left when made with `-O2`, 2.2KB with `-O1`, 0.6KB with `-O0`. An instruction takes 11 bytes, and a large function has more than 700. `ku-lower` has 4.7KB or more left at every level.
+- Memory is shortest when `ku-parse` compiles `ku-gen2`, itself or `ku-lower`. A `ku-parse` made with `-O2` has about 3.9KB left, with `-O1` about 2.2KB, with `-O0` about 0.43KB (the one distributed is about as small as `-O2`). Declarations have only the fields their kind needs (constant 7, variable 9, function 11, type 15 bytes), and identical parameter lists are stored once. Fields of a struct and variants of an enum lie side by side (4 bytes each, 2 for a value a variant holds), and where the next one is is remembered as a distance. Strings are read into the start of the free memory and then copied into the tree. There can be up to 160 types while compiling one function. The marks for following owned values (line numbers and the like) are attached only to functions that touch such values. For `ku-gen2` it is short when compiling `ku-parse`: about 4.2KB left when made with `-O2`, 2.2KB with `-O1`, 0.6KB with `-O0`. An instruction takes 11 bytes, and a large function has more than 700. `ku-lower` has 4.7KB or more left at every level.
 - FUZIX guarantees 1KB of stack. Expressions nest deeply in `ku-gen2`, so its variables were reduced to give it about 1.4KB. Compiled by itself with `-O2`, it uses about 1.0KB of that (the length of the paths in the arguments uses the same space). An expression too deep even for that stops with "something is nested too deep".
 
 ## 26. How views are checked

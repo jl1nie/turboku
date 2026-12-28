@@ -5,10 +5,7 @@
 // goes in B or D, the first pointer in X (without one, the second word), and the others on
 // the stack, the first one lowest. Calls inside of an expression happen before the rest.
 unsafe
-use tree_items
 use fun
-use tree_sts
-use tree_vars
 use mem
 use say
 use tree
@@ -213,7 +210,7 @@ fn still(e: *tree.Ex) -> bool {
 }
 fn calls_in(l: Option<*tree.Item>) -> u8 {
     var n: u8 = 0
-    for i in tree_items.of(l) {
+    for i in tree.items(l) {
         n = min(n + calls(i.a), 2)
     }
     return n
@@ -272,7 +269,7 @@ fn lift(e: *tree.Ex) {
     if tree.binary(e.op) { lift(e.b) }
 }
 fn lift_all(l: Option<*tree.Item>) {
-    for i in tree_items.of(l) {
+    for i in tree.items(l) {
         lift(i.a)
     }
 }
@@ -992,7 +989,7 @@ fn call(e: *tree.Ex) {
     let many = calls_in(args)
     if many != 0 {
         var others = many == 1
-        for i in tree_items.of(args) {
+        for i in tree.items(args) {
             if calls(i.a) != 0 { others = others && spine(i.a) } else { others = others && still(i.a) }
         }
         if !others { lift_all(args) }
@@ -1006,12 +1003,12 @@ fn call(e: *tree.Ex) {
     let ptr = m & 31
     var i: u16 = 0
     var n: u16 = 0
-    for a in tree_items.of(args) {
+    for a in tree.items(args) {
         n += 1
     }
     if m & tree.ENV != 0 { n -= 1 }
     if m & tree.VIA != 0 { n -= 1 }
-    for a in tree_items.of(args) {
+    for a in tree.items(args) {
         i += 1
         let v = Some(a.a)
         if i > n { if i == n + 1 && m & tree.VIA != 0 { to = v } else { env = v } } else if i == ptr { x = v } else if acc == None { acc = v } else { rest = Some(tree.item(a.a, rest)) }
@@ -1197,7 +1194,7 @@ fn pull_keep(n: u8) {
     if mode == S { off -= u16(n) }
 }
 fn stmts(l: Option<*tree.St>) {
-    for s in tree_sts.of(l) {
+    for s in tree.sts(l) {
         if !dead { stmt(s) }
     }
 }
@@ -1473,7 +1470,7 @@ fn choose(r: u8) {
     loop {
         var best: Option<*tree.Var> = None
         var most: u16 = 0
-        for v in tree_vars.of(fun.vars) {
+        for v in tree.vars(fun.vars) {
             if v.reg == 0 && v.w == 2 && v.uses > 0 && v.flags & (tree.TAKEN | tree.BLOCK | tree.BYTES) == 0 && (any || v.uses > 2) && v.uses > most && free(v, r) {
                 best = Some(v)
                 most = v.uses
@@ -1486,7 +1483,7 @@ fn choose(r: u8) {
     if any { saved |= 0x10 << r }
 }
 fn free(v: *tree.Var, r: u8) -> bool {
-    for o in tree_vars.of(fun.vars) {
+    for o in tree.vars(fun.vars) {
         if o.reg == r && !apart(o, v) { return false }
     }
     return true
@@ -1494,7 +1491,7 @@ fn free(v: *tree.Var, r: u8) -> bool {
 // A place in the frame for each variable, the same for those that are never needed together.
 fn places() {
     frame = 0
-    for v in tree_vars.of(fun.vars) {
+    for v in tree.vars(fun.vars) {
         if v.reg == 0 && v.first != 0 {
             v.off = 0
             var again = true
@@ -1625,7 +1622,7 @@ fn saved_below(v: Option<*tree.Var>) -> Option<*tree.Var> {
     return None
 }
 fn choose_all() {
-    for p in tree_items.of(fun.params) {
+    for p in tree.items(fun.params) {
         let v = p.a as *tree.Var
         if v.reg == FIXED + 1 { v.reg = 0 }
     }

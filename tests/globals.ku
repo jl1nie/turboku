@@ -13,7 +13,7 @@ var q: [2]P
 var es: [3]E
 var t: (u8, u16)
 fn inc(x: u16) -> u16 { return x + 1 }
-struct Count { at: u16, end: u16 }
+struct Count { at: u16, end: u16 } next next
 fn next(c: &mut Count) -> Option<u16> { if c.at == c.end { return None }
  c.at += 1
  return Some(c.at) }

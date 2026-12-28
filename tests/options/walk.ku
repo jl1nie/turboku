@@ -1,7 +1,7 @@
 unsafe
 use con
 pub struct N { v: u8, next: Option<*N> }
-pub struct It { at: Option<*N> }
+pub struct It { at: Option<*N> } next next
 pub fn next(i: &mut It) -> Option<*N> {
     let n = i.at?
     i.at = n.next

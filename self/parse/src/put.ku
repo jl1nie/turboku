@@ -1,9 +1,6 @@
 // Writes what this stage found out: typed trees of the functions, and everything else in the
 // form that the later stages want. SPEC 22 has both.
 unsafe
-use fr_arms
-use fr_items
-use fr_sts
 use mem
 use lex
 use token
@@ -15,7 +12,6 @@ use ops
 use expr
 use file
 use say
-use sy_fields
 
 var held: bool                  // the value of a variable, which is put together in memory
 fn b(x: u8) {
@@ -141,7 +137,7 @@ fn part(off: u16, ty: u8) {
 }
 fn parts(l: Option<*sy.Field>, of: u8, from: u16) {
     var off = from
-    for f in sy_fields.of(l) {
+    for f in sy.fields(l) {
         let q = sy.subst(f.ty, of)
         part(off, q)
         off += sy.size(q)
@@ -182,7 +178,7 @@ fn owner(t: u8) {
             b(0)
         }
         sy.ENUM => {
-            for v in sy_fields.of(s.list) {
+            for v in sy.fields(s.list) {
                 b(1 + u8(sy.owner_in(sy.values(v), t)))
                 parts(sy.values(v), t, 1)
             }
@@ -223,11 +219,11 @@ pub fn spell(n: u16) {
 }
 fn items(l: Option<*fr.Item>) {
     var k: u16 = 0
-    for a in fr_items.of(l) {
+    for a in fr.items(l) {
         k += 1
     }
     n(k)
-    for a in fr_items.of(l) {
+    for a in fr.items(l) {
         ex(a.a)
     }
 }
@@ -270,7 +266,7 @@ fn field(e: *fr.Node, t: u8) -> u8 {
     if sy.k(t) != sy.STRUCT || q == t { return 0 }
     var i: u8 = 0
     var off = e.val
-    for f in sy_fields.of(sy.sym(t).list) {
+    for f in sy.fields(sy.sym(t).list) {
         i += 1
         let n = sy.size(sy.subst(f.ty, t))
         if off < n { return i }
@@ -382,7 +378,7 @@ fn ex(e: *fr.Node) {
     }
 }
 fn block(l: Option<*fr.St>) {
-    for s in fr_sts.of(l) {
+    for s in fr.sts(l) {
         if s.ty != 0 && s.ty != fr.NEW {
             b(fr.LINE)
             b(s.ty)
@@ -434,7 +430,7 @@ fn stmt(s: *fr.St) {
         }
         fr.MATCH => {
             ex(s.a)
-            for a in fr_arms.of((s as *fr.Match).arms) {
+            for a in fr.arms((s as *fr.Match).arms) {
                 b(1)
                 items(a.keys)
                 block(a.body)
@@ -719,7 +715,7 @@ fn value(v: *fr.Node, ty: u8) {
     var k = sy.k(t)
     if e.op == fr.MAKE && (k == sy.STRUCT || k == sy.TUPLE) {
         fr.same(e, t)
-        for a in fr_items.of((e as *fr.Call).args) {
+        for a in fr.items((e as *fr.Call).args) {
             value(a.a, sy.res(a.a.ty))
         }
         return

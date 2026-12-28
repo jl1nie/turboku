@@ -98,35 +98,36 @@ pub const THERE_IS_NO_FN: u8 = 94
 pub const GONE_WITH_FUNCTION: u8 = 95
 pub const NO_PARAMETERS: u8 = 96
 pub const TAKES_THAT_STRUCT: u8 = 97
-pub const A_CHAIN_IS: u8 = 98
-pub const THERE_IS_NO_NULL: u8 = 99
-pub const HOLDS_POINTERS: u8 = 100
-pub const IT_MAY_BE: u8 = 101
-pub const NOTHING_IS_AT: u8 = 102
-pub const ONLY_AN_ENUM: u8 = 103
-pub const THE_BLOCK_MUST: u8 = 104
-pub const A_LET_WITH: u8 = 105
-pub const IS_FOR_OPTION: u8 = 106
-pub const THIS_FUNCTION_CANNOT: u8 = 107
-pub const NEVER_COMES_BACK: u8 = 108
-pub const A_TEXT_BEHIND: u8 = 109
-pub const NONE_SAYS: u8 = 110
-pub const DOES_NOT_BECOME: u8 = 111
-pub const X_AND_C: u8 = 112
-pub const CANNOT_BE_WRITTEN: u8 = 113
-pub const TAKES_A_TEXT: u8 = 114
-pub const MAIN_IS_WRITTEN: u8 = 115
-pub const HOW_FAR_TO: u8 = 116
-pub const THIS_IS_ONLY: u8 = 117
-pub const NEEDS_UNSAFE: u8 = 118
-pub const FROM_STANDS: u8 = 119
-pub const THIS_PART_ENDS: u8 = 120
-pub const CALL_OR_LEND: u8 = 121
-pub const ONLY_WHAT_HAS: u8 = 122
-pub const IT_WOULD_BE: u8 = 123
-pub const EXPECTED: u8 = 124
-pub const FOUND: u8 = 125
-pub let texts: [126]*u8 = [
+pub const GIVES_THE_NEXT: u8 = 98  // must be one more
+pub const A_CHAIN_IS: u8 = 99
+pub const THERE_IS_NO_NULL: u8 = 100
+pub const HOLDS_POINTERS: u8 = 101
+pub const IT_MAY_BE: u8 = 102
+pub const NOTHING_IS_AT: u8 = 103
+pub const ONLY_AN_ENUM: u8 = 104
+pub const THE_BLOCK_MUST: u8 = 105
+pub const A_LET_WITH: u8 = 106
+pub const IS_FOR_OPTION: u8 = 107
+pub const THIS_FUNCTION_CANNOT: u8 = 108
+pub const NEVER_COMES_BACK: u8 = 109
+pub const A_TEXT_BEHIND: u8 = 110
+pub const NONE_SAYS: u8 = 111
+pub const DOES_NOT_BECOME: u8 = 112
+pub const X_AND_C: u8 = 113
+pub const CANNOT_BE_WRITTEN: u8 = 114
+pub const TAKES_A_TEXT: u8 = 115
+pub const MAIN_IS_WRITTEN: u8 = 116
+pub const HOW_FAR_TO: u8 = 117
+pub const THIS_IS_ONLY: u8 = 118
+pub const NEEDS_UNSAFE: u8 = 119
+pub const FROM_STANDS: u8 = 120
+pub const THIS_PART_ENDS: u8 = 121
+pub const CALL_OR_LEND: u8 = 122
+pub const ONLY_WHAT_HAS: u8 = 123
+pub const IT_WOULD_BE: u8 = 124
+pub const EXPECTED: u8 = 125
+pub const FOUND: u8 = 126
+pub let texts: [127]*u8 = [
     "the file of tokens is not complete",
     "expected a name",
     "expected end of statement",
@@ -180,7 +181,7 @@ pub let texts: [126]*u8 = [
     "these elements have owners and are not copied; write 'for x in &...'",
     "the elements are not copied; write 'for x in &...'",
     "this gives its values one by one; write 'for x in it'",
-    "'for' over this needs a function next(&mut T) -> Option<...> in its file",
+    "'for' over this needs a struct that names what gives the next one: struct X { ... } next step",
     "this has an owner; put it in a variable first",
     "too many at once",
     "its values have owners; go over them with loop and match",
@@ -223,8 +224,9 @@ pub let texts: [126]*u8 = [
     "the list has no room for so many",
     "there is no fn main",
     "is gone when the function ends, but a global would keep its address",
-    "is an own struct, which cannot have type parameters",
+    "names its drop or next, so it cannot have type parameters",
     "has to be a fn that takes this struct and nothing else",
+    "has to be a fn(&mut this struct) -> Option<...>",
     "a chain is no value of its own: go over it with 'for', or end it with sum, count, fold, any or all",
     "there is no null: what may be missing is an Option<*T>, with None or Some(p)",
     "holds pointers, so it needs a value; those that may be missing are an Option<*T>",

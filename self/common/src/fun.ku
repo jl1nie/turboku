@@ -1,6 +1,5 @@
 // Reads a function of the file between the stages, as a tree.
 unsafe
-use tree_vars
 use say
 use mem
 use tree
@@ -331,7 +330,7 @@ pub fn function() -> Option<*tree.St> {
     let b = block(false)
     mem.give(n * 2)
     // Now the ends of the loops are known.
-    for v in tree_vars.of(vars) {
+    for v in tree.vars(vars) {
         if let Some(l) = v.until { v.last = max(v.last, l.last) }
         if v.flags & (tree.TAKEN | tree.BLOCK) != 0 && v.first != 0 {
             v.first = 1

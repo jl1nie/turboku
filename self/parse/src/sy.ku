@@ -99,15 +99,16 @@ pub struct Sym {
     list: Option<*Field>        // of a function: see params
     // Only for types.
     more: Option<*Sym>          // the next enum; of an own struct: the function that drops it
+    step: Option<*Sym>          // of a struct: the function that gives the next one
 }
 // They lie one behind the other, from here on.
 pub var first = say.NOWHERE as *Sym
 fn room(s: *Sym) -> u16 {
     let k = s.what & KIND
-    if k == CONST { return sizeof(Sym) - 6 }
+    if k == CONST { return sizeof(Sym) - 8 }
     // One more part each: variables, functions, types.
-    if k == GLOBAL { return sizeof(Sym) - 4 }
-    if k == FN { return sizeof(Sym) - 2 }
+    if k == GLOBAL { return sizeof(Sym) - 6 }
+    if k == FN { return sizeof(Sym) - 4 }
     return sizeof(Sym)
 }
 pub fn after(s: *Sym) -> *Sym { return (s as u16 + room(s)) as *Sym }
@@ -163,7 +164,10 @@ pub fn add(n: u16, kind: u8) -> *Sym {
     s.ty = VOID
     if kind != CONST { s.val = 0 }
     if kind == FN || kind == TYPE { s.list = None }
-    if kind == TYPE { s.more = None }
+    if kind == TYPE {
+        s.more = None
+        s.step = None
+    }
     return s
 }
 // A name of this file, or one that all files know.
@@ -471,4 +475,14 @@ pub fn start() {
         s.ty = u8(i) + BOOL
         s.flags |= READY | PUB
     }
+}
+
+// Going over lists with `for`, from l on. The next one is looked for when it is asked for: what a
+// turn puts behind its own comes too.
+pub struct EachField { at: Option<*Field>, on: bool } next next_field
+pub fn fields(l: Option<*Field>) -> EachField { return EachField(l, false) }
+fn next_field(w: &mut EachField) -> Option<*Field> {
+    if w.on && let Some(x) = w.at { w.at = behind(x) }
+    w.on = true
+    return w.at
 }

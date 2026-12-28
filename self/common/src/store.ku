@@ -1,10 +1,6 @@
 // Writes a function to the file between the stages, from its tree; the number of a variable
 // is in `off`.
 unsafe
-use tree_vars
-use tree_arms
-use tree_items
-use tree_sts
 use tree
 use save
 
@@ -78,18 +74,18 @@ fn call(e: *tree.Ex) {
 }
 fn count(l: Option<*tree.Item>) -> u16 {
     var n: u16 = 0
-    for i in tree_items.of(l) {
+    for i in tree.items(l) {
         n += 1
     }
     return n
 }
 fn items(l: Option<*tree.Item>) {
-    for i in tree_items.of(l) {
+    for i in tree.items(l) {
         ex(i.a)
     }
 }
 pub fn block(l: Option<*tree.St>) {
-    for s in tree_sts.of(l) {
+    for s in tree.sts(l) {
         stmt(s)
     }
     save.byte(0)
@@ -124,13 +120,13 @@ fn stmt(s: *tree.St) {
             ex(s.a)
             let q = s as *tree.Switch
             var n: u16 = 0
-            for a in tree_arms.of(q.arms) {
+            for a in tree.arms(q.arms) {
                 n += 1
             }
             save.num(n)
-            for a in tree_arms.of(q.arms) {
+            for a in tree.arms(q.arms) {
                 save.num(count(a.keys))
-                for k in tree_items.of(a.keys) {
+                for k in tree.items(a.keys) {
                     save.word(k.a.val)
                 }
                 block(a.body)
@@ -184,14 +180,14 @@ fn loop_(s: *tree.Loop) {
 pub fn function(ret: u8, vars: Option<*tree.Var>, params: Option<*tree.Item>, body: Option<*tree.St>) {
     save.byte(ret)
     var n: u16 = 0
-    for v in tree_vars.of(vars) {
+    for v in tree.vars(vars) {
         if v.reg == 0 {
             v.off = n
             n += 1
         }
     }
     save.num(n)
-    for v in tree_vars.of(vars) {
+    for v in tree.vars(vars) {
         if v.reg == 0 {
             save.byte(v.w | v.flags & 0x7c)
             if v.flags & tree.BLOCK != 0 { save.word(v.size) }
@@ -202,7 +198,7 @@ pub fn function(ret: u8, vars: Option<*tree.Var>, params: Option<*tree.Item>, bo
         }
     }
     save.num(count(params))
-    for p in tree_items.of(params) {
+    for p in tree.items(params) {
         local(p.a)
     }
     block(body)

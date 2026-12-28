@@ -518,3 +518,27 @@ fn no_expr() -> *Node { lex.bad(why.EXPECTED_AN_EXPRESSION) }
 fn no_stmt(l: &mut List) { no_expr() }
 fn no_value(t: u8) -> *Node { lex.bad(why.EXPECTED_AN_EXPRESSION) }
 fn no_block() -> Option<*St> { lex.bad(why.EXPECTED_AN_EXPRESSION) }
+
+// Going over lists with `for`, from l on. The next one is looked for when it is asked for: what a
+// turn puts behind its own comes too.
+pub struct EachSt { at: Option<*St>, on: bool } next next_st
+pub fn sts(l: Option<*St>) -> EachSt { return EachSt(l, false) }
+fn next_st(w: &mut EachSt) -> Option<*St> {
+    if w.on && let Some(x) = w.at { w.at = x.next }
+    w.on = true
+    return w.at
+}
+pub struct EachItem { at: Option<*Item>, on: bool } next next_item
+pub fn items(l: Option<*Item>) -> EachItem { return EachItem(l, false) }
+fn next_item(w: &mut EachItem) -> Option<*Item> {
+    if w.on && let Some(x) = w.at { w.at = x.next }
+    w.on = true
+    return w.at
+}
+pub struct EachArm { at: Option<*Arm>, on: bool } next next_arm
+pub fn arms(l: Option<*Arm>) -> EachArm { return EachArm(l, false) }
+fn next_arm(w: &mut EachArm) -> Option<*Arm> {
+    if w.on && let Some(x) = w.at { w.at = x.next }
+    w.on = true
+    return w.at
+}

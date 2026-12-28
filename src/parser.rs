@@ -228,13 +228,18 @@ impl P {
                     self.end()?
                 }
             }
-            let mut drop = None;
-            if own && matches!(self.peek(), T::Id(s) if s == "drop") {
+            // What the language calls without a call in the source; names everywhere else.
+            let mut told = |word: &str| -> Res<Option<(String, u32)>> {
+                if !matches!(self.peek(), T::Id(s) if s == word) {
+                    return Ok(None);
+                }
                 self.id()?;
                 let line = self.line();
-                drop = Some((self.id()?, line))
-            }
-            return Ok(Item::Struct { name, own, params, fields, drop, line });
+                Ok(Some((self.id()?, line)))
+            };
+            let drop = if own { told("drop")? } else { None };
+            let next = told("next")?;
+            return Ok(Item::Struct { name, own, params, fields, drop, next, line });
         }
         if self.eat("enum") {
             let name = self.id()?;

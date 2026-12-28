@@ -6,7 +6,7 @@ var w: [4]u16 = [10, 20, 30, 40]
 var l: [..5]u8 = [7, 8, 9]
 let words: [3][]u8 = [\"if\", \"else\", \"while\"]
 var log: u16
-struct Count { at: u16, end: u16 }
+struct Count { at: u16, end: u16 } next next
 fn next(c: &mut Count) -> Option<u16> { if c.at == c.end { return None }
  c.at += 1
  return Some(c.at) }

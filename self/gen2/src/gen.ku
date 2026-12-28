@@ -1,9 +1,7 @@
 // Good 6809 code for one function: many ways to say the same are tried, and what is in the
 // registers already is used again.
 unsafe
-use tree_arms
 use fun
-use tree_items
 use mem
 use say
 use tree
@@ -171,7 +169,7 @@ fn uses(e: *tree.Ex, v: *tree.Var) -> bool {
     if e.op == tree.LOCAL { return e as *tree.Var == v }
     if e.op == tree.INT || e.op <= tree.FRAME || e.op == tree.HELP { return false }
     if e.op == tree.CALL {
-        for i in tree_items.of(tree.args(e)) {
+        for i in tree.items(tree.args(e)) {
             if uses(i.a, v) { return true }
         }
         return false
@@ -1441,7 +1439,7 @@ fn acc(e: *tree.Ex) -> u8 {
 fn call(e: *tree.Ex) {
     let m = e.val
     var n: u16 = 0
-    for i in tree_items.of(tree.args(e)) {
+    for i in tree.items(tree.args(e)) {
         n += 1
     }
     var outer: Option<*tree.Ex> = None
@@ -1680,7 +1678,7 @@ fn lift(e: *tree.Ex, top: bool) -> *tree.Ex {
             c.args = None
             c.f = (e as *tree.Call).f
             var end = &c.args
-            for i in tree_items.of(tree.args(e)) {
+            for i in tree.items(tree.args(e)) {
                 let m = tree.item(lift(i.a, false), None)
                 end.* = Some(m)
                 end = &m.next
@@ -2191,8 +2189,8 @@ fn jumps_to(s: *tree.Switch, to: **ins.Ins, arms: u16, most: u16, other: *ins.In
     tables = Some(t)
     for i in 0..most + 1 { list[i] = other }
     var i: u16 = 0
-    for a in tree_arms.of(s.arms) {
-        for k in tree_items.of(a.keys) {
+    for a in tree.arms(s.arms) {
+        for k in tree.items(a.keys) {
             list[k.a.val] = to[i]
         }
         i += 1
@@ -2208,8 +2206,8 @@ fn compared(s: *tree.Switch, to: **ins.Ins, e: *tree.Ex, n: u16, all: bool) {
     var left = n
     for zero in 0..2 {
         var i: u16 = 0
-        for a in tree_arms.of(s.arms) {
-            for k in tree_items.of(a.keys) {
+        for a in tree.arms(s.arms) {
+            for k in tree.items(a.keys) {
                 let c = k.a.val
                 if (c != 0) == (zero != 0) {
                     left -= 1
@@ -2230,9 +2228,9 @@ fn switch(s: *tree.Switch) {
     var n: u16 = 0
     var arms: u16 = 0
     var most: u16 = 0
-    for a in tree_arms.of(s.arms) {
+    for a in tree.arms(s.arms) {
         arms += 1
-        for k in tree_items.of(a.keys) {
+        for k in tree.items(a.keys) {
             n += 1
             most = max(most, k.a.val)
         }
@@ -2260,7 +2258,7 @@ fn switch(s: *tree.Switch) {
     }
     runs(max(was / (arms + 1), 1))
     var i: u16 = 0
-    for a in tree_arms.of(s.arms) {
+    for a in tree.arms(s.arms) {
         live = false
         place(to[i])
         block(a.body)
@@ -2287,7 +2285,7 @@ fn wide(s: *tree.Wide) {
     if s.k <= tree.WSUB {
         var parts: [4]u16       // *tree.Ex
         var n: u8 = 0
-        for i in tree_items.of(s.from) {
+        for i in tree.items(s.from) {
             parts[n] = settle(lift(i.a, false)) as u16
             n += 1
         }

@@ -5,7 +5,6 @@ use lex
 use token
 use why
 use sy
-use sy_fields
 use fr
 use decl
 use ops
@@ -372,7 +371,7 @@ fn match_(l: &mut fr.List) {
     if sy.k(t) == sy.ENUM {
         m.of = Some(sy.sym(t))
         e = fr.place_once(e, &l)
-        for v in sy_fields.of(sy.sym(t).list) { m.many += 1 }
+        for v in sy.fields(sy.sym(t).list) { m.many += 1 }
     } else { m.many = values_of(e, t) }
     let r = fr.statement(fr.MATCH) as *fr.Match
     r.a = e

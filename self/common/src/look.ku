@@ -1,6 +1,5 @@
 // What there is in a tree.
 unsafe
-use tree_items
 use tree
 
 // What an address is made from.
@@ -27,7 +26,7 @@ fn acts(e: *tree.Ex) -> u8 {
     var r: u8 = 0
     if e.op == tree.CALL {
         r = CALLS
-        for i in tree_items.of(tree.args(e)) {
+        for i in tree.items(tree.args(e)) {
             r |= acts(i.a)
         }
         return r
@@ -63,7 +62,7 @@ pub fn copy(e: *tree.Ex) -> *tree.Ex {
         c.f = (e as *tree.Call).f
         c.args = None
         var to = &c.args
-        for i in tree_items.of(tree.args(e)) {
+        for i in tree.items(tree.args(e)) {
             let m = tree.item(copy(i.a), None)
             to.* = Some(m)
             to = &m.next

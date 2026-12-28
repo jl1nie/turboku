@@ -1,7 +1,6 @@
 // Simpler trees that mean the same. What is given in may be changed or become a part of
 // what comes out, so a tree is never handed over twice.
 unsafe
-use tree_items
 use tree
 use look
 
@@ -367,7 +366,7 @@ fn if_(c: bool, a: u8, b: u8) -> u8 {
 pub fn simplify(e: *tree.Ex) -> *tree.Ex {
     if e.op == tree.INT || e.op <= tree.FRAME || e.op == tree.HELP { return e }
     if e.op == tree.CALL {
-        for i in tree_items.of(tree.args(e)) {
+        for i in tree.items(tree.args(e)) {
             i.a = simplify(i.a)
         }
         return e
@@ -388,7 +387,7 @@ fn range(e: *tree.Ex) -> Option<*tree.Var> {
 pub fn finish(e: *tree.Ex) -> *tree.Ex {
     if e.op == tree.INT || e.op <= tree.FRAME || e.op == tree.HELP { return e }
     if e.op == tree.CALL {
-        for i in tree_items.of(tree.args(e)) {
+        for i in tree.items(tree.args(e)) {
             i.a = finish(i.a)
         }
         return e

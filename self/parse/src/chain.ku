@@ -100,10 +100,9 @@ pub fn forget(mark: u8) {
     }
 }
 fn of_next(t: u8) -> Option<*sy.Sym> {
-    let Some(f) = sy.find(token.NEXT, sy.sym(t).what & sy.FILE) else { return None }
-    decl.now(f)
-    if f.what & sy.KIND != sy.FN || sy.param(sy.params(f)).* != 0 || sy.phow != sy.WRITE || sy.res(sy.pty) != t || sy.k(f.ty) != sy.ENUM || f.flags & sy.PUB == 0 && f.what & sy.FILE != lex.file { return None }
-    return Some(f)
+    let s = sy.sym(t)
+    decl.now(s)
+    return s.step
 }
 // Whether a chain can start here.
 pub fn goes(e: *fr.Node) -> bool {

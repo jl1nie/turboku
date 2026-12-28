@@ -3,9 +3,6 @@
 // for values that nobody has named, then to write down what happens for `check`. When that
 // has found what is dropped at each point, the calls are put in there.
 unsafe
-use fr_arms
-use fr_items
-use fr_sts
 use mem
 use say
 use sy
@@ -264,7 +261,7 @@ fn tag_of(e: *fr.Node) -> Option<*sy.Shape> {
     return Some(s)
 }
 fn has(l: Option<*fr.Item>, tag: u16) -> bool {
-    for a in fr_items.of(l) { if a.a.val == tag { return true } }
+    for a in fr.items(l) { if a.a.val == tag { return true } }
     return false
 }
 fn may(v: *sy.Shape) {
@@ -280,7 +277,7 @@ fn in_arm(h: *sy.Shape, m: *fr.Match, a: *fr.Arm) {
         var it = has(a.keys, tag)
         if a.keys == None {
             it = true
-            for b in fr_arms.of(m.arms) { it = it && !has(b.keys, tag) }
+            for b in fr.arms(m.arms) { it = it && !has(b.keys, tag) }
         }
         if it { may(v) }
         tag += 1
@@ -318,7 +315,7 @@ fn items(l: Option<*fr.Item>, maybe: bool, later: bool) {
         rest = a.next
         // Does a `?` behind it leave the function? It may, if there is more than a name.
         var more = later
-        for b in fr_items.of(rest) {
+        for b in fr.items(rest) {
             more = more || b.a.op > fr.GLOB
         }
         let e = a.a
@@ -506,7 +503,7 @@ fn value(e: *fr.Node) {
 // A value like None: of a type with an owner, with nothing in it.
 fn empty(e: *fr.Node) -> bool {
     if e.op != fr.MAKE || e.val == 0 { return false }
-    for a in fr_items.of(fr.args(e)) {
+    for a in fr.items(fr.args(e)) {
         if sy.has_owner(a.a.ty) && !empty(a.a) { return false }
     }
     return true
@@ -643,7 +640,7 @@ fn stmt(s: *fr.St, point: u16) {
             byte(event.MATCH)
             let m = s as *fr.Match
             let h = tag_of(s.a)
-            for a in fr_arms.of(m.arms) {
+            for a in fr.arms(m.arms) {
                 byte(1)
                 if let Some(x) = h { in_arm(x, m, a) }
                 part(&a.body)
@@ -803,12 +800,12 @@ fn plain(e: *fr.Node) -> *fr.Node {
     return e
 }
 fn plain_items(l: Option<*fr.Item>) {
-    for a in fr_items.of(l) {
+    for a in fr.items(l) {
         a.a = plain(a.a)
     }
 }
 fn plain_list(l: Option<*fr.St>) {
-    for s in fr_sts.of(l) {
+    for s in fr.sts(l) {
         match s.op {
             fr.SET | fr.INIT => {
                 s.a = plain(s.a)
@@ -824,7 +821,7 @@ fn plain_list(l: Option<*fr.St>) {
             }
             fr.MATCH => {
                 s.a = plain(s.a)
-                for a in fr_arms.of((s as *fr.Match).arms) {
+                for a in fr.arms((s as *fr.Match).arms) {
                     plain_list(a.body)
                 }
             }

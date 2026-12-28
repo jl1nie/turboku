@@ -1,5 +1,5 @@
 // Splits a text into words, numbers and marks: the first stage of a compiler.
-pub struct Lexer { src: []u8 }
+pub struct Lexer { src: []u8 } next next
 pub enum Kind { Word, Number, Mark }
 pub struct Token { kind: Kind, text: []u8 }
 
