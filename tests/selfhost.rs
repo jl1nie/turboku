@@ -201,7 +201,7 @@ fn whole_kit() -> (Image, BTreeMap<String, Vec<u8>>) {
     let to = std::env::temp_dir().join(format!("ku-kit-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
     ku::kit(&to).unwrap();
     let mut d = BTreeMap::new();
-    for f in ["ku-lex", "ku-parse", "ku-gen", "ku-opt", "ku-gen2", "ku-link", "ku-lower", "ku-cache", "ku-borrow", "parts"] {
+    for f in ["ku-lex", "ku-parse", "ku-gen", "ku-opt", "ku-gen2", "ku-link", "ku-lower", "ku-cache", "ku-borrow", "ku-pack", "parts"] {
         d.insert(format!("usr/{f}"), std::fs::read(to.join(f)).unwrap());
     }
     for f in std::fs::read_dir(to.join("lib")).unwrap() {
@@ -419,6 +419,56 @@ fn as_one_command() {
     assert!(sizes[2] < sizes[0]);
     assert_eq!(step(&ku, d.clone(), &["ku", "-L", "usr", "a/none.ku"]).unwrap_err(), "'none' is not in any of the folders\n");
     assert_eq!(step(&ku, d, &["ku", "a/hello.ku"]).unwrap_err(), "cannot start the next stage\n")
+}
+/// `ku -l`: what others see of the library, and the code of all of its functions.
+#[test]
+fn the_library_made_ahead() {
+    let (ku, mut d) = whole_kit();
+    let after = step(&ku, d.clone(), &["ku", "-l", "-L", "usr"]).unwrap();
+    let made: Vec<&String> = after.keys().filter(|k| !d.contains_key(*k)).collect();
+    assert!(made.iter().all(|k| k.starts_with("usr/heads/") || *k == "usr/code"), "{made:?}");
+    let files: Vec<&str> = d.keys().filter_map(|k| k.strip_prefix("usr/lib/")).collect();
+    assert_eq!(made.len(), files.len() + 1);
+    let head = |n: &str| String::from_utf8(after[&format!("usr/heads/{n}.ku")].clone()).unwrap();
+    assert!(head("con").starts_with("unsafe\npub extern fn write(s: []u8)\n"));
+    assert!(head("os").contains("\npub extern fn exit(code: u8) -> !\npub extern fn strerror"));
+    assert!(head("prelude").starts_with("pub enum Option<T>"));
+    // Every function in the headings is in the code, and all of the file is accounted for.
+    let c = &after["usr/code"];
+    let word = |i: usize| u16::from_be_bytes([c[i], c[i + 1]]) as usize;
+    assert_eq!(c[..2], *b"L\x01");
+    let (n, mut i, mut names, mut code) = (word(2), 4, vec![], vec![]);
+    for _ in 0..n {
+        let k = c[i];
+        i += 1;
+        if k == b'C' { code.push((word(i), word(i + 2))) }
+        i += match k { b'C' => 4, b'G' => 2, b'X' | 0 => 0, _ => panic!("{k}") };
+        if k == b'C' || k == b'X' {
+            names.push(String::from_utf8(c[i + 1..i + 1 + c[i] as usize].to_vec()).unwrap());
+            i += 1 + c[i] as usize
+        }
+    }
+    for (size, open) in code {
+        for j in 0..open { assert!(word(i + 4 * j) + 2 <= size && word(i + 4 * j + 2) < n) }
+        i += open * 4 + size
+    }
+    assert_eq!(i, c.len());
+    for f in files {
+        let f = f.strip_suffix(".ku").unwrap();
+        for l in head(f).lines().filter_map(|l| l.strip_prefix("pub extern fn ")) {
+            let name = format!("{f}.{}", l.split('(').next().unwrap());
+            assert!(names.contains(&name), "{name}")
+        }
+    }
+    // The same comes out when it is made again.
+    assert!(step(&ku, after.clone(), &["ku", "-l", "-L", "usr"]).unwrap() == after);
+    // What cannot be made ahead.
+    let mut wrong = |t: &str| {
+        d.insert("usr/lib/own.ku".into(), t.into());
+        step(&ku, d.clone(), &["ku", "-l", "-L", "usr"]).unwrap_err()
+    };
+    assert_eq!(wrong("pub var x: u8\n"), "a variable for others cannot be made ahead in own.ku\n");
+    assert_eq!(wrong("pub fn id<T>(x: T) -> T { return x }\n"), "a function for any type cannot be made ahead in own.ku\n");
 }
 /// A line can end behind `-> !`, where nothing follows because the function is written elsewhere.
 #[test]

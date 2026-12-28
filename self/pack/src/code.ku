@@ -1,0 +1,187 @@
+// The code of all functions in the library, as one file. ku-link takes from it what a program
+// needs. Numbers are words.
+//
+//     'L', the form
+//     how many symbols, and for each what it is, and
+//         'C'  code, or a variable with a value: its size, how many addresses are in it, and its
+//              name; a variable and a text have none
+//         'G'  a variable without a value: its size
+//         'X'  a routine in assembly: its name, as it is in the file with the parts
+//         0    nothing: that was main
+//     and behind these for each 'C', in the same order: for each address where it is and of which
+//     symbol, and the bytes. What is there already is added to the address.
+//
+// A name is its length, a byte, and its letters.
+use fun
+use load
+use mem
+use os
+use say
+use str
+use room
+
+const FORM: u8 = 1
+const MOST: u16 = 500
+struct Sym { kind: u8, at: u16, size: u16, refs: u16, from: u16, name: []u8 }
+var all: [MOST]Sym
+var count: u16
+
+// ---- what the last stage would read ----
+var s: []u8 = ""
+var at: u16
+fn byte() -> u8 {
+    if at == s.len { say.bad("the file with the symbols is damaged") }
+    at += 1
+    return s[at - 1]
+}
+fn word() -> u16 {
+    let h = byte()
+    return u16(h) << 8 | u16(byte())
+}
+fn text(n: u16) -> []u8 {
+    if n > s.len - at { say.bad("the file with the symbols is damaged") }
+    at += n
+    return s[at - n..at]
+}
+fn number(t: []u8, k: u16) -> u16 { return u16(t[k]) << 8 | u16(t[k + 1]) }
+var path: [84]u8
+fn put(name: []u8, end: u8) -> u16 {
+    let n = min(name.len, 80)
+    for i in 0..n { path[i] = name[i] }
+    path[n] = '.'
+    path[n + 1] = end
+    return n + 2
+}
+fn part(name: []u8, end: u8, most: u16) -> []u8 {
+    let n = put(name, end)
+    return room.all(path[..n], most)
+}
+fn ok(i: u16) -> u16 {
+    if i >= MOST { say.bad("the library has too many symbols") }
+    return i
+}
+// What the symbols are; those of code come in the order of their places. Gives where it ends.
+fn symbols() -> u16 {
+    byte()
+    count = word()
+    word()
+    var last: Option<u16> = None
+    var main: u16 = 0xffff
+    loop {
+        let k = byte()
+        let a = word()
+        let b = word()
+        if k == 'A' || k == 'E' {
+            // The end has its place first.
+            var here = b
+            if k == 'E' { here = a }
+            if let Some(l) = last { all[l].size = here - all[l].at }
+            if k == 'E' {
+                all[ok(main)].kind = 0
+                return a
+            }
+            all[ok(a)].kind = 'C'
+            all[ok(a)].at = b
+            last = Some(a)
+        } else if k == 'G' {
+            all[ok(a)].kind = 'G'
+            all[ok(a)].size = b
+        } else if k == 'X' {
+            all[ok(a)].kind = 'X'
+            all[ok(a)].name = text(b)
+        } else if k == 'N' {
+            // These are numbered behind all others.
+            all[ok(count)].kind = 'X'
+            all[ok(count)].name = text(a)
+            count += 1
+        } else if k == 'M' { main = a } else { say.bad("the file with the symbols is damaged") }
+    }
+}
+// Only the trees know the names of functions.
+fn names(trees: *u8) {
+    load.open(trees)
+    load.word()
+    loop {
+        let k = load.byte()
+        if k == 0 { break }
+        let i = load.num()
+        let name = load.text()
+        let high = mem.high
+        let low = mem.low
+        match k {
+            'G' => load.word()
+            'D' => {
+                load.word()
+                loop {
+                    let c = load.byte()
+                    if c == 0 { break }
+                    if c == 255 { load.num() } else { for j in 0..c { load.byte() } }
+                }
+            }
+            'X' => {
+                load.byte()
+                for j in 0..load.num() { load.byte() }
+            }
+            'F' => {
+                all[ok(i)].name = name
+                fun.function()
+            }
+            'S' => {}
+            _ => say.bad("the file between the stages is damaged")
+        }
+        mem.high = high
+        mem.low = low
+    }
+    load.close()
+}
+pub fn make(out: *u8, trees: *u8, to: []u8) {
+    names(trees)
+    let base = str.from(out)
+    s = part(base, 's', 8000)
+    let end = symbols()
+    let t = part(base, 't', 16000)
+    let r = part(base, 'r', 12000)
+    if t.len != end { say.bad("the file with the code is damaged") }
+    // Whose each address is: both are in the order of the places.
+    for y in &all[..count] {
+        if y.kind != 'C' { continue }
+        var k: u16 = 0
+        while k < r.len && number(r, k) < y.at { k += 4 }
+        y.from = k
+        while k < r.len && number(r, k) - y.at < y.size { k += 4 }
+        y.refs = (k - y.from) / 4
+    }
+    room.start(16000)
+    room.byte('L')
+    room.byte(FORM)
+    room.word(count)
+    for y in &all[..count] {
+        room.byte(y.kind)
+        if y.kind == 'C' || y.kind == 'G' { room.word(y.size) }
+        if y.kind == 'C' { room.word(y.refs) }
+        if y.kind == 'C' || y.kind == 'X' {
+            room.byte(u8(y.name.len))
+            room.bytes(y.name)
+        }
+    }
+    for y in &all[..count] {
+        if y.kind != 'C' { continue }
+        for j in 0..y.refs {
+            let p = y.from + j * 4
+            room.word(number(r, p) - y.at)
+            room.word(number(r, p + 2))
+        }
+        room.bytes(t[y.at..y.at + y.size])
+    }
+    room.write(to)
+    // What the stages have left.
+    for c in "strjk" { remove(base, c, 0) }
+    remove(base, 'k', '1')
+    remove(base, 'k', '2')
+    remove(base, 'k', 'u')
+}
+fn remove(name: []u8, end: u8, more: u8) {
+    let n = put(name, end)
+    path[n] = more
+    os.unlink(path[..n + u16(more != 0)])
+}

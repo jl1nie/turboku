@@ -1,0 +1,203 @@
+// The headings of a file: what others can see of it. Functions are there as if they were written
+// in assembly, without what they do; so are types and constants. Variables, functions of its
+// own and remarks are not, and of the files that it uses only those that a heading mentions.
+use con
+use os
+use mem
+use say
+use str
+use room
+
+const MOST: u8 = 30             // ku-lex takes 32, with ALL.ku and one of the user
+var names: [MOST][os.NAME]u8
+var count: u8
+var path: [84]u8
+// Puts that there; gives how long it is.
+fn joined(folder: []u8, name: []u8) -> u16 {
+    if folder.len + name.len + 5 > path.len { say.bad("the name of a folder is too long") }
+    var n: u16 = 0
+    for c in folder {
+        path[n] = c
+        n += 1
+    }
+    path[n] = '/'
+    n += 1
+    for c in name {
+        path[n] = c
+        n += 1
+    }
+    return n
+}
+fn before(a: []u8, b: []u8) -> bool {
+    for (x, y) in a.zip(b) { if x != y { return x < y } }
+    return a.len < b.len
+}
+// In the order of their letters, so that the same always comes out.
+fn list(folder: []u8) {
+    let Ok(d) = os.open(folder, os.READ) else { say.bad("cannot open the folder with the library") }
+    var one: [os.NAME]u8
+    while let Ok(s) = os.readdir(&d, &one) {
+        if s.len == 0 { break }
+        if s.len < 4 || !str.eq(s[s.len - 3..], ".ku") { continue }
+        if count == MOST { say.bad("too many files in the library") }
+        var k = count
+        while k != 0 && before(s, str.until(&names[k - 1], 0)) {
+            names[k] = names[k - 1]
+            k -= 1
+        }
+        for c in &names[k] { c.* = 0 }
+        for i in 0..s.len { names[k][i] = s[i] }
+        count += 1
+    }
+}
+
+// ---- one file ----
+var t: []u8 = ""
+var at: u16
+fn here() -> u8 {
+    if at < t.len { return t[at] }
+    return 0
+}
+fn remark() -> bool { return here() == '/' && at + 1 < t.len && t[at + 1] == '/' }
+fn over() { while at < t.len && t[at] != '\n' { at += 1 } }
+fn letter(c: u8) -> bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' }
+fn word() -> []u8 {
+    while here() == ' ' { at += 1 }
+    let from = at
+    while letter(here()) { at += 1 }
+    return t[from..at]
+}
+// Up to the end of the line where no bracket is open, or to where that begins which a function
+// does. `keep`: it is written.
+fn go(keep: bool, head: bool) {
+    var deep: u8 = 0
+    while at < t.len {
+        let c = here()
+        if remark() {
+            over()
+            continue
+        }
+        if deep == 0 && (c == '\n' || head && c == '{') { return }
+        if c == '(' || c == '[' || c == '{' { deep += 1 }
+        if c == ')' || c == ']' || c == '}' { deep -= 1 }
+        let from = at
+        at += 1
+        if c == '"' || c == '\'' {
+            while at < t.len && t[at] != c { at += 1 + u16(t[at] == '\\') }
+            at += 1
+        }
+        if at > t.len { say.bad("a text has no end") }
+        if keep { room.bytes(t[from..at]) }
+    }
+}
+struct Use { from: u16, to: u16, kept: bool }
+var uses: [32]Use
+var many: u8
+var given: bool                 // there was a function
+fn line() {
+    room.trim()
+    room.byte('\n')
+}
+fn declaration() {
+    let start = at
+    var w = word()
+    if str.eq(w, "unsafe") { return }
+    if str.eq(w, "use") {
+        w = word()
+        if many == 32 { say.bad("it uses too many files") }
+        uses[many] = Use(at - w.len, at, false)
+        many += 1
+        return
+    }
+    let public = str.eq(w, "pub")
+    if public { w = word() }
+    if str.eq(w, "fn") {
+        word()
+        if here() == '<' { say.bad("a function for any type cannot be made ahead") }
+        let end = at
+        if public {
+            room.bytes("pub extern fn")
+            at = start + 6
+            go(true, true)
+            line()
+            given = true
+        }
+        at = max(at, end)
+        go(false, false)
+        return
+    }
+    if str.eq(w, "var") || str.eq(w, "let") {
+        if public { say.bad("a variable for others cannot be made ahead") }
+        go(false, false)
+        return
+    }
+    at = start
+    go(true, false)
+    line()
+}
+// Whether `name.` is in what was kept.
+fn mentions(s: []u8, name: []u8) -> bool {
+    var i: u16 = 0
+    while i + name.len < s.len {
+        if s[i + name.len] == '.' && (i == 0 || !letter(s[i - 1])) && str.starts(s[i..], name) { return true }
+        i += 1
+    }
+    return false
+}
+// All of the file once.
+fn go_over() {
+    many = 0
+    at = 0
+    given = false
+    loop {
+        while here() == '\n' || here() == ' ' || here() == '\r' || here() == ';' { at += 1 }
+        if remark() {
+            over()
+            continue
+        }
+        if at >= t.len { return }
+        declaration()
+    }
+}
+fn one(from: []u8, to: []u8, i: u8) {
+    say.where = str.until(&names[i], 0)
+    let low = mem.low
+    let n = joined(from, str.until(&names[i], 0))
+    t = room.all(path[..n], 12000)
+    // The first time only to know what is mentioned.
+    room.start(12000)
+    go_over()
+    for u in &uses[..many] { u.kept = mentions(room.made(), t[u.from..u.to]) }
+    room.n = 0
+    // Only that may have functions from outside; the prelude must not say it.
+    if given { room.bytes("unsafe\n") }
+    for u in &uses[..many] {
+        if u.kept {
+            room.bytes("use ")
+            room.bytes(t[u.from..u.to])
+            room.byte('\n')
+        }
+    }
+    go_over()
+    let k = joined(to, str.until(&names[i], 0))
+    room.write(path[..k])
+    t = ""
+    mem.low = low
+    say.where = ""
+}
+pub fn make(all: []u8, from: []u8, to: []u8) {
+    list(from)
+    os.mkdir(to, 0x1ff)
+    for i in 0..count { one(from, to, i) }
+    // The prelude is there without being asked for.
+    room.start(1000)
+    for i in 0..count {
+        let n = str.until(&names[i], 0)
+        if str.eq(n, "prelude.ku") { continue }
+        room.bytes("use ")
+        room.bytes(n[..n.len - 3])
+        room.byte('\n')
+    }
+    room.bytes("fn main() { }\n")
+    room.write(all)
+}

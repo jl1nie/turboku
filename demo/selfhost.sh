@@ -17,7 +17,7 @@ from=/usr/lib/ku
 for n in 1 2
 do
 	echo "=== $n: made by $from"
-	for p in lex parse borrow lower opt gen gen2 cache link ku
+	for p in lex parse borrow lower opt gen gen2 cache link pack ku
 	do
 		case $p in
 		ku) name=ku;;
@@ -36,7 +36,7 @@ do
 	ku=$from/ku
 done
 echo "=== are they the same?"
-for p in ku ku-lex ku-parse ku-borrow ku-lower ku-opt ku-gen ku-gen2 ku-cache ku-link
+for p in ku ku-lex ku-parse ku-borrow ku-lower ku-opt ku-gen ku-gen2 ku-cache ku-link ku-pack
 do
 	echo "$p"
 	cmp $top/new1/$p $top/new2/$p || exit 1

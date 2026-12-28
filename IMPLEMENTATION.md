@@ -255,6 +255,7 @@ It is in `self/`. To fit in 64KB with room to spare it is split into small progr
 ku [-O0 | -O1 | -O2] [-R] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]
 ku -c [-L FOLDER] [FILE.ku | PROJECT]
 ku -p [PROJECT]
+ku -l [-L FOLDER]
 ```
 
 `PROJECT` is a folder with a `ku.toml` (written as in chapter 16), or the current folder if nothing is given. It follows the dependencies and their dependencies, compiles everything, and puts the result at `PROJECT/build/NAME`. The only `target` is `fuzix`. `-R` removes the range checks (chapter 27). `-c` only looks for mistakes and makes nothing. Normally only functions used from `main` are checked; `-c` checks all functions and variables, used or not, including those inside the libraries in use (`ku check` in the Rust version). `-p` compiles nothing and prints, one per line, the name of the file that would be made, the source folder, and the library folders (`tku` uses it to find the file of a mistake). The stages of the compiler can be compiled in this form too, as in `ku self/parse`.
@@ -273,10 +274,20 @@ ku -p [PROJECT]
 | `ku-gen2` | `self/gen2` | Makes instructions from the tree. Searches for good code. Takes the place of `ku-gen` with `-O2` | 33KB |
 | `ku-cache` | `self/cache` | Uses the earlier result for functions that did not change. Before and after `ku-gen2` with `-O2` | 7KB |
 | `ku-link` | `self/link` | Fills in addresses and makes the executable | 4KB |
+| `ku-pack` | `self/pack` | Makes the headings and the code of the library ahead. Only with `ku -l` | 10KB |
 
 What they share (trees, reading and writing, memory management) is in `self/common`. A stage replaces itself with the next through `execve`, so only one is in memory at a time. The commands have the form `ku-lex t main FOLDER... -- ku-parse t k -- ku-borrow k t k1 -- ku-lower k k1 -- ku-gen k out -- ku-link out parts`; what follows a `--` is what is started next. They can also be run by hand one at a time.
 
 FUZIX accepts up to 494 bytes of arguments in all for `execve`. So `ku` writes the arguments of the later stages in short form. `*ku-lower` right after a `--` means "`ku-lower` in the same folder as the present stage"; `*.k1` elsewhere means "the first argument of the present stage with everything after its last dot replaced by `.k1`". The side that starts a stage (`self/common/src/next.ku`) turns them back into the full names. The name of the result can be up to 76 characters.
+
+### The library made ahead
+
+`ku -l` compiles the files in `FOLDER/lib` at `-O2`, all functions of them, and leaves two things. No stage uses them yet.
+
+- `FOLDER/heads` has the headings: a file for each in `lib`, with what others see of it. A `pub fn` is there as a `pub extern fn`, without what it does. Types and constants are there as they are. Variables, functions of its own and remarks are not, and a `use` only if a heading mentions that file.
+- `FOLDER/code` has the code of all functions, with the addresses open and the names of the functions. The format is described at the top of `self/pack/src/code.ku`.
+
+A `pub var` or `pub let`, or a function with type parameters, cannot be made ahead; `ku-pack` says so.
 
 ### Using the earlier result
 

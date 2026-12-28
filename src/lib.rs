@@ -134,7 +134,7 @@ pub fn kit(to: &std::path::Path) -> Result<(), String> {
     let bad = |e: std::io::Error| e.to_string();
     std::fs::create_dir_all(to.join("lib")).map_err(bad)?;
     let o = codegen::Options { inline: codegen::Inline::Off, size: 30.0, ..Default::default() };
-    for (d, n) in [("ku", "ku"), ("lex", "ku-lex"), ("parse", "ku-parse"), ("borrow", "ku-borrow"), ("lower", "ku-lower"), ("opt", "ku-opt"), ("gen", "ku-gen"), ("gen2", "ku-gen2"), ("cache", "ku-cache"), ("link", "ku-link")] {
+    for (d, n) in [("ku", "ku"), ("lex", "ku-lex"), ("parse", "ku-parse"), ("borrow", "ku-borrow"), ("lower", "ku-lower"), ("opt", "ku-opt"), ("gen", "ku-gen"), ("gen2", "ku-gen2"), ("cache", "ku-cache"), ("link", "ku-link"), ("pack", "ku-pack")] {
         std::fs::write(to.join(n), project::Project::open(&home.join("self").join(d))?.build(&o)?.code).map_err(bad)?
     }
     for d in ["self/lib", "targets/fuzix", "lib"] {

@@ -1,4 +1,6 @@
-// The stage of ku for FUZIX that makes programs better:  ku-opt IN OUT
+// The stage of ku for FUZIX that makes programs better:  ku-opt IN OUT [-l]
+//
+// With -l all functions stay, also those that nobody calls: a library is made.
 unsafe
 use store
 use fun
@@ -18,10 +20,12 @@ use loops
 var pool: [25000]u8
 fn main(args: []mut *u8) -> u8 {
     if args.len < 3 {
-        con.write("ku-opt IN OUT\n")
+        con.write("ku-opt IN OUT [-l]\n")
         return 1
     }
     mem.start(3840)
+    let whole = args.len > 3 && args[3][1] == 'l'
+    let next_ = 3 + u16(whole)
     load.open(args[1])
     let n = load.word()
     syms.all = mem.keep(n * sizeof(syms.Sy)) as *syms.Sy
@@ -52,7 +56,7 @@ fn main(args: []mut *u8) -> u8 {
                 for i in 0..load.num() { load.byte() }
             }
             'F' => {
-                if str.eq(name, "main") { s.flags = syms.NEED }
+                if whole || str.eq(name, "main") { s.flags = syms.NEED }
                 say.where = name
                 let start = load.here()
                 let b = fun.function()
@@ -94,7 +98,7 @@ fn main(args: []mut *u8) -> u8 {
     }
     save.close()
     load.close()
-    if next.at(args, 3) { next.go(args, 3) }
+    if next.at(args, next_) { next.go(args, next_) }
     con.putn(mem.least)
     con.write(" bytes of the middle stage were free\n")
     return 0

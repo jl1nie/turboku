@@ -66,7 +66,7 @@ prog() {
 $tools/mkfs -X $img 32 8192
 {
     tree kit kit
-    for p in ku ku-lex ku-parse ku-borrow ku-lower ku-opt ku-gen ku-gen2 ku-cache ku-link; do echo "cd /kit"; echo "chmod 0755 $p"; done
+    for p in ku ku-lex ku-parse ku-borrow ku-lower ku-opt ku-gen ku-gen2 ku-cache ku-link ku-pack; do echo "cd /kit"; echo "chmod 0755 $p"; done
     prog kit/ku /
     prog tku/build/tku /
     prog hello /

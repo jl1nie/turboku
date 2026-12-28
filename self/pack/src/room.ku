@@ -1,0 +1,45 @@
+// A whole file in memory, to be read or to be written.
+use disk
+use mem
+use say
+
+pub fn all(name: []u8, most: u16) -> []u8 from static {
+    let to = mem.bytes(most)
+    let Some(f) = disk.open(name) else { say.bad("cannot open a file") }
+    var file = Some(f)
+    var n: u16 = 0
+    while n < most {
+        let k = disk.read(&file, to[n..])
+        if k == 0 {
+            mem.give(most - n)
+            return to[..n]
+        }
+        n += k
+    }
+    say.bad("a file is too long")
+}
+
+// What is to be written.
+var out: []mut u8 = ""
+pub var n: u16
+pub fn start(most: u16) {
+    out = mem.bytes(most)
+    n = 0
+}
+pub fn byte(x: u8) {
+    if n == out.len { say.bad("a file is too long") }
+    out[n] = x
+    n += 1
+}
+pub fn word(x: u16) {
+    byte(u8(x >> 8))
+    byte(u8(x))
+}
+pub fn bytes(s: []u8) { for c in s { byte(c) } }
+// No blanks at the end.
+pub fn trim() { while n != 0 && out[n - 1] == ' ' { n -= 1 } }
+pub fn write(name: []u8) {
+    var file = disk.create(name)
+    disk.send(&file, out[..n])
+}
+pub fn made() -> []u8 { return out[..n] }
