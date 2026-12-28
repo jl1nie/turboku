@@ -495,7 +495,11 @@ pub fn next() {
             ends = false
             return
         }
-        '!' | '+' | '*' | '%' | '^' => {}
+        '!' => if before == token.ARROW {
+            // The type of what never returns.
+            return
+        }
+        '+' | '*' | '%' | '^' => {}
         '~' | ',' | ':' | ';' => {
             ends = false
             return

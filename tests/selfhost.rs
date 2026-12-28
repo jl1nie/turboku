@@ -420,6 +420,13 @@ fn as_one_command() {
     assert_eq!(step(&ku, d.clone(), &["ku", "-L", "usr", "a/none.ku"]).unwrap_err(), "'none' is not in any of the folders\n");
     assert_eq!(step(&ku, d, &["ku", "a/hello.ku"]).unwrap_err(), "cannot start the next stage\n")
 }
+/// A line can end behind `-> !`, where nothing follows because the function is written elsewhere.
+#[test]
+fn a_line_ends_behind_never() {
+    let src = "unsafe\nuse con\nextern fn stop(c: u8) -> !\nfn five() -> u16 { return 5 }\nfn main() { con.putn(five()) }\n";
+    assert_eq!(run(&with(&compiler().0, &[("main", src)], 0).unwrap(), &["main"]).unwrap(), (0, "5".into()));
+    assert!(ku::lexer::lex("extern fn stop() -> !\n").unwrap().iter().any(|t| t.t == ku::lexer::T::Nl))
+}
 /// The stages with a gap behind every piece of memory they take, which the emulator watches:
 /// they are `unsafe`, so nothing else tells when one runs over an end.
 fn fenced() -> &'static Stages {
