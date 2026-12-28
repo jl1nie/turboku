@@ -502,8 +502,9 @@ impl P {
             }
             T::P("break") => {
                 self.next();
+                let e = if self.peek() == &T::Nl || self.is("}") || self.is(";") || self.is(",") { None } else { Some(self.expr()?) };
                 self.end()?;
-                SK::Break
+                SK::Break(e)
             }
             T::P("continue") => {
                 self.next();
@@ -756,6 +757,7 @@ impl P {
                 return Ok(e);
             }
             T::P("[") => return self.list(),
+            T::P("if" | "match" | "{" | "loop") => EK::Stmt(Box::new(self.stmt()?)),
             T::P("|") | T::P("||") => {
                 let mut v = Vec::new();
                 if !self.eat("||") {

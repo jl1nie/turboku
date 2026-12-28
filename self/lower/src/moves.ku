@@ -28,6 +28,7 @@ pub struct Fun {
 // The variables that are looked after, by their numbers: how one is written, and whose.
 const PARAM: u8 = 1             // how
 const HIDDEN: u8 = 2            // without a name
+const FILLED: u8 = 4            // by the statement that is a value, inside of it
 struct Kept { place: *fr.Node, of: *Fun, how: u8 }
 var kept: *Kept = say.NOWHERE as *Kept
 var here: *Fun = say.NOWHERE as *Fun // the function or closure at hand
@@ -134,7 +135,10 @@ fn over(at: *Option<*fr.St>, from: u8) -> *Option<*fr.St> {
 }
 fn made(s: *fr.St) {
     let v = in_(s.a)
-    if v != 0 && kept[v].how & HIDDEN != 0 && sy.has_owner(s.a.ty) {
+    if kept[v].how & FILLED == 0 && sy.has_owner(s.a.ty) { goes_with(v) }
+}
+fn goes_with(v: u16) {
+    if v != 0 && kept[v].how & HIDDEN != 0 {
         if many == 32 { say.bad("too many values with owners in one statement") }
         temps[many] = u8(v)
         many += 1
@@ -441,7 +445,13 @@ fn first(l: *Option<*fr.St>, maybe: bool) {
             // With a return in it, or the loop of a chain, with whole statements.
             _ => inner(s)
         }
-        if prep { names_part(s) }
+        if prep {
+            names_part(s)
+            if s.op == fr.BEGINS && sy.has_owner(kept[s.val].place.ty) {
+                goes_with(s.val)
+                kept[s.val].how |= FILLED
+            }
+        }
         at = &s.next
         if turns { point(at) }
     }
@@ -554,7 +564,7 @@ fn begins(s: *fr.St) {
     ex(s.b, s.val == 0, false, false)
     now()
     flight = 0
-    note(event.BEGINS, in_(s.a))
+    if kept[in_(s.a)].how & FILLED == 0 { note(event.BEGINS, in_(s.a)) }
     gets(s.a, s.b)
     if s.b.op == fr.ADDR && in_(s.b.a) != 0 {
         pointer = s.a.a as u16

@@ -44,6 +44,7 @@ pub const KINDS: &[(&str, &[&str])] = &[
     ("type", &["expected", "must be bool", "differ", "cannot be used here", "u8", "?"]),
     ("unsafe", &["unsafe"]),
     ("unset", &["no value yet", "needs a value"]),
+    ("value", &["gives nothing", "has no effect"]),
     ("zero", &["by 0", "by zero"]),
 ];
 

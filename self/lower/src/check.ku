@@ -432,7 +432,17 @@ fn list() {
             event.INNER => within()
             event.MAYBE => {
                 let there = lives
+                let m = mem.high
+                let before = copied(now)
                 list()
+                for i in 0..there {
+                    let v = live[i]
+                    if before[v] == HELD && now[v] & GONE != 0 {
+                        line = at[v]
+                        away(u16(v))
+                    }
+                }
+                mem.high = m
                 for i in there..lives {
                     let v = live[i]
                     if now[v] == HELD && !(0..uses).any(|j| seen[j] == v && taken[j]) && !quiet {

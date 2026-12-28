@@ -67,8 +67,11 @@ pub fn given(want: u8) -> *fr.Node {
         if sy.k(want) != sy.FUN { lex.bad(why.A_CLOSURE_NEEDS) }
         return closure(sy.res(want), false)
     }
+    if is_value(lex.tok) { return fr.value(want) }
     return ops.fit(expr(), want)
 }
+// These are statements, too.
+pub fn is_value(t: u8) -> bool { return t == token.IF || t == token.MATCH || t == '{' || t == token.LOOP }
 fn argument(ty: u8, how: u8) -> *fr.Node {
     let t = sy.res(ty)
     if sy.k(t) == sy.CLO {
@@ -115,6 +118,8 @@ fn closure(t: u8, lend: bool) -> *fr.Node {
     let r = fr.ret
     let to = fr.result
     let main = fr.fails
+    let sink = fr.sink
+    let goal = fr.goal
     fr.fails = false
     let line = lex.line
     fr.level += 1
@@ -139,6 +144,8 @@ fn closure(t: u8, lend: bool) -> *fr.Node {
     let env = fr.fresh(sy.ptr(sy.U8), fr.VPARAM)
     fr.envs[fr.level] = Some(env)
     var b = fr.List(None, None)
+    fr.sink = fr.ret
+    fr.goal = None
     if lex.tok == '{' { b.head = fr.block() } else if fr.ret == sy.VOID { fr.add(&b, fr.does(fr.EXPR, expr())) } else { ops.returns(&b, given(fr.ret)) }
     // Without outer variables it is a function like any other.
     if env.flags & fr.VUSED == 0 { env.flags = 0 } else if !lend { lex.bad(why.THIS_CLOSURE_USES) }
@@ -157,6 +164,8 @@ fn closure(t: u8, lend: bool) -> *fr.Node {
     fr.ret = r
     fr.result = to
     fr.fails = main
+    fr.sink = sink
+    fr.goal = goal
     let f = ops.function(s, t)
     if !lend { return f }
     var at = fr.constant(0, sy.ptr(sy.U8))
@@ -454,7 +463,10 @@ fn primary() -> *fr.Node {
             return r
         }
         token.NAME => return name(lex.id())
-        _ => lex.bad(why.EXPECTED_AN_EXPRESSION)
+        _ => {
+            if is_value(t) { return fr.value(sy.fresh(sy.ANY, 0, 0, 0)) }
+            lex.bad(why.EXPECTED_AN_EXPRESSION)
+        }
     }
     let r = fr.number(lex.num, 0)
     (r as *fr.Const).high = lex.high

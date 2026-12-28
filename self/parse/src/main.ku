@@ -38,6 +38,7 @@ fn main(args: []mut *u8) -> u8 {
     fr.expr = expr.expr
     fr.stmt = stmt.stmt
     fr.block = stmt.block
+    fr.value = stmt.value
     file.start(args[2])
     put.spell(lex.files[1].name)
     for f in 0..files {

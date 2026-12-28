@@ -403,7 +403,7 @@ impl Names2<'_> {
                 self.ex(l)?;
                 self.ex(r)?
             }
-            SK::Expr(e) | SK::Return(Some(e)) => self.ex(e)?,
+            SK::Expr(e) | SK::Return(Some(e)) | SK::Break(Some(e)) => self.ex(e)?,
             SK::If(c, t, e) => {
                 self.scope.push(vec![]);
                 self.ex(c)?;
@@ -444,7 +444,7 @@ impl Names2<'_> {
                     self.block(b)?
                 }
             }
-            SK::Break | SK::Continue | SK::Return(None) => (),
+            SK::Break(None) | SK::Continue | SK::Return(None) => (),
         }
         Ok(())
     }
@@ -545,6 +545,7 @@ impl Names2<'_> {
                 self.ex(a)?;
                 self.ex(b)?
             }
+            EK::Stmt(s) => self.stmt(s)?,
             EK::List(v) => v.iter_mut().try_for_each(|a| self.ex(a))?,
         }
         Ok(())

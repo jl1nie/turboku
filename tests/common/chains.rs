@@ -99,7 +99,7 @@ pub const WRONG: &[(&str, &str)] = &[
     ("let c = (0..4)", "at the start of a chain"),
     ("for i in g.filter(|x| x > 1).rev() { }", "belongs right behind"),
     ("for i in g.map(|x| { if x > 1 { return 1 }\n return 2 }) { }", "only at its end"),
-    ("for i in g.map(|x| { log = 1 }) { }", "ends with 'return'"),
+    ("for i in g.map(|x| { log = 1 }) { }", "ends with its value"),
     ("for i in g.map(|x, y| x) { }", "gives its closure 1 value, this one names 2"),
     ("for i in g.filter(|x| x + 1) { }", "must give a bool"),
     ("for (i, x) in g.map(|x| x + 1) { }", "0"),

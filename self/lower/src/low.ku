@@ -1059,30 +1059,12 @@ fn ends(l: Option<*fr.St>) -> bool {
             }
             fr.LOOP => {
                 let l = s as *fr.Loop
-                if l.a == None && !breaks(l.body) { return true }
+                if l.a == None && s.ty & 2 == 0 { return true }
             }
             fr.MATCH => {
                 var arms = (s as *fr.Match).arms
                 while let Some(a) = arms && ends(a.body) { arms = a.next }
                 if arms == None { return true }
-            }
-            _ => {}
-        }
-    }
-    return false
-}
-fn breaks(l: Option<*fr.St>) -> bool {
-    for s in fr_sts.of(l) {
-        match s.op {
-            fr.BREAK => return true
-            fr.IF => {
-                let i = s as *fr.If
-                if breaks(i.then) || breaks(i.other) { return true }
-            }
-            fr.MATCH => {
-                for a in fr_arms.of((s as *fr.Match).arms) {
-                    if breaks(a.body) { return true }
-                }
             }
             _ => {}
         }

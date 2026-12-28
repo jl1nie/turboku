@@ -23,7 +23,7 @@ pub struct St { op: u8, ty: u8, next: Option<*St>, a: *Node, b: *Node, val: u8 }
 // not the first of a statement in the source.
 pub const NEW: u8 = 255         // the same, of an IF or LOOP whose variables get no line of their own
 pub struct If { op: u8, ty: u8, next: Option<*St>, a: Option<*Node>, then: Option<*St>, other: Option<*St> }
-pub struct Loop { op: u8, ty: u8, next: Option<*St>, a: Option<*Node>, body: Option<*St>, step: Option<*St> }
+pub struct Loop { op: u8, ty: u8, next: Option<*St>, a: Option<*Node>, body: Option<*St>, step: Option<*St>, stays: bool } // no break leaves it
 pub struct Match { op: u8, ty: u8, next: Option<*St>, a: *Node, arms: Option<*Arm> }
 pub struct Arm { next: Option<*Arm>, keys: Option<*Item>, body: Option<*St> } // without keys: all the others
 pub struct Ret { op: u8, ty: u8, next: Option<*St>, a: Option<*Node> }
@@ -154,7 +154,7 @@ pub fn bare(op: u8, ty: u8) -> *Node {
 }
 pub fn bytes(op: u8) -> u16 {
     if op < ELEM { return 6 + u16(op == CONST) }
-    if op == ELEM || op >= IF && op <= UNTIL { return 10 }
+    if op == ELEM || op >= IF && op <= UNTIL { return 10 + u16(op == LOOP) }
     if op == SET || op == INIT { return 9 }
     return 6 + u16(op == MATCH) * 2
 }
@@ -503,11 +503,18 @@ pub var chained: bool
 pub fn word(n: u16) -> *Node { return constant(n, sy.U16) }
 pub var first: u16              // its first line
 
+// Where the value goes that the last statement of a block gives: into the variable `goal`, or
+// back to the caller. sink: its type, VOID when nobody wants it.
+pub var sink: u8
+pub var goal: Option<*Node>
+
 // An expression has closures in it, a closure statements, and a statement expressions: these go
 // round, and files cannot. Who is below them calls them through here; `main` says what they are.
 pub var expr: fn() -> *Node = no_expr
 pub var stmt: fn(&mut List) = no_stmt
 pub var block: fn() -> Option<*St> = no_block
+pub var value: fn(u8) -> *Node = no_value
 fn no_expr() -> *Node { lex.bad(why.EXPECTED_AN_EXPRESSION) }
 fn no_stmt(l: &mut List) { no_expr() }
+fn no_value(t: u8) -> *Node { lex.bad(why.EXPECTED_AN_EXPRESSION) }
 fn no_block() -> Option<*St> { lex.bad(why.EXPECTED_AN_EXPRESSION) }

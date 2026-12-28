@@ -235,6 +235,7 @@ fn maybe() -> Option<*fr.Node> {
     if op == 0 { return None }
     return Some(ex(op))
 }
+var left: bool                  // there was a break for the loop at hand
 fn block() -> Option<*fr.St> {
     var first: Option<*fr.St> = None
     var to = &first
@@ -268,8 +269,14 @@ fn block() -> Option<*fr.St> {
                 if fr.marks { s.ty = load.byte() }
                 l.a = maybe()
                 if op == fr.UNTIL && let Some(c) = l.a { c.val = load.word() }
+                let was = left
+                if op != fr.IF { left = false }
                 l.body = block()
                 l.step = block()
+                if op != fr.IF {
+                    if left && l.a == None { s.ty |= 2 }
+                    left = was
+                }
             }
             fr.MATCH => {
                 let m = s as *fr.Match
@@ -285,6 +292,7 @@ fn block() -> Option<*fr.St> {
             }
             fr.APART | fr.BEGINS | fr.OVER => s.val = u16(load.byte())
             fr.LINE => s.val = lines.line
+            fr.BREAK => left = true
             _ => {}
         }
     }

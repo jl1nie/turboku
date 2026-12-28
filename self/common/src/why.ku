@@ -189,7 +189,7 @@ pub let texts: [126]*u8 = [
     "a step takes a closure or a function",
     "this function does not fit here",
     "this function takes more than that",
-    "in a chain a closure ends with 'return' and its value",
+    "in a chain a closure ends with its value",
     "in a chain a closure returns only at its end",
     "rev and step_by belong right behind a range, an array, a slice or a list",
     "rev goes once, before step_by",

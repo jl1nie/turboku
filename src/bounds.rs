@@ -676,7 +676,7 @@ impl Bounds<'_, '_> {
                 s.again();
                 no
             }),
-            TS::Loop(b) => self.loops(&mut |s| {
+            TS::Loop(b, _) => self.loops(&mut |s| {
                 s.block(b);
                 s.again();
                 None

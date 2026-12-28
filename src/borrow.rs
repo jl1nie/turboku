@@ -552,7 +552,7 @@ impl Make<'_, '_> {
                     s.block(b)
                 })
             }
-            TS::Loop(b) => self.turn(0, |s| s.block(b)),
+            TS::Loop(b, _) => self.turn(0, |s| s.block(b)),
             TS::Steps(c, _, b, step) => {
                 // What comes after a turn is seen by `continue` too; a turn that starts there does.
                 let step2 = &mut step.clone();

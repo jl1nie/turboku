@@ -92,3 +92,219 @@ fn main() {
     print(" ")
     three(say(1), say(2), say(3))
 }
+# 7.6 if、match、ブロック、loop は値になる。ブロックの値は最後の式
+= 20 20 1 / 20 11 2 / 20 20 3 / 7 10 4 / 
+fn f(a: u8) -> u8 { if a > 2 { 10 } else if a == 1 { 11 } else { 20 } }
+fn g(a: u8) -> u8 { a + 1 }
+fn main() {
+    for a in 0..4 {
+        let x = if a > 2 {
+            let b = a * 2
+            b + 1
+        } else { 20 }
+        print("{x} {f(a)} {g(a)} / ")
+    }
+}
+= 30 12 0 zero one many 
+enum S { Circle(u8), Rect(u8, u8), Nil }
+fn area(s: S) -> u16 {
+    match s {
+        Circle(r) => {
+            let d = u16(r) * 2
+            d * 3
+        }
+        Rect(w, h) => u16(w) * u16(h)
+        Nil => 0
+    }
+}
+fn main() {
+    print("{area(Circle(5))} {area(Rect(3, 4))} {area(Nil)} ")
+    for i in 0..3 {
+        let t: []u8 = match i { 0 => "zero", 1 => "one", _ => "many" }
+        print("{t} ")
+    }
+}
+= 7 10
+fn f() -> u8 {
+    var i: u8 = 0
+    loop {
+        i += 1
+        for k in 0..3 { if k == 1 { break } }
+        if i == 5 { break i * 2 }
+    }
+}
+fn main() {
+    var i: u8 = 0
+    let n = loop {
+        i += 1
+        if i > 6 { break i }
+    }
+    print("{n} {f()}")
+}
+= 1 7 9 300 80 34 12 012
+struct P { a: u8, b: u16 }
+let tab: [3]u8 = [5, 6, 7]
+var g: u16
+fn two(q: bool) -> (u8, u8) { if q { (1, 2) } else { (3, 4) } }
+fn main() {
+    let q = tab[0] == 5
+    print("{if q { 1 } else { 2 }} {tab[if q { 2 } else { 0 }]} ")
+    let p = P(if q { 9 } else { 8 }, match q { true => 300, false => 2 })
+    print("{p.a} {p.b} ")
+    g = if q { 77 } else { 78 }
+    g += if q { 3 } else { 4 }
+    let (a, b) = two(!q)
+    print("{g} {a}{b} ")
+    var arr: [4]u16
+    arr[{
+        g = 1
+        g
+    }] = if g == 1 { 11 } else { 12 }
+    print("{arr[1]} ")
+    for i in 0..if q { 3 } else { 5 } { print("{i}") }
+}
+# 7.6 左から順なのは同じ
+= 122
+fn add(a: u8, b: u8, c: u8) -> u8 { a * 100 + b * 10 + c }
+fn main() {
+    var x: u8 = 1
+    let r = add(x, {
+        x += 1
+        x
+    }, x)
+    print("{r}")
+}
+# 7.6 クロージャの本体も、最後の式が値になる
+= 8 5 15 3 true
+fn ap(f: fn(u8) -> u8, x: u8) -> u8 { f(x) }
+fn main() {
+    let a = ap(|x| {
+        let y = x * 2
+        if y > 5 { y } else { 0 }
+    }, 4)
+    let b = ap(|x| x + 1, 4)
+    let xs: []u8 = "\x01\x02\x03"
+    let c = xs.map(|x| if x > 1 { x * 3 } else { 0 }).sum()
+    let m = xs.fold(0, |a, x| { if a > x { a } else { x } })
+    print("{a} {b} {c} {m} {xs.any(|x| match x { 2 => true, _ => false })}")
+}
+# 7.6 どの道にも値が要る。抜ける道には要らない
+= 7 9 7 50
+fn f(a: u8) -> u16 {
+    let y: u16 = if a == 0 { return 7 } else if a == 1 { return 9 } else { 5 }
+    var n: u16 = 0
+    for i in 0..10 {
+        let k = if i == 3 { break } else if i == 1 { continue } else { i }
+        n += k
+    }
+    y + n
+}
+fn main() {
+    var i: u8 = 0
+    let n = loop {
+        i += 1
+        while if i < 3 { true } else { break } { i += 1 }
+        if i > 4 { break i * 10 }
+    }
+    print("{f(0)} {f(1)} {f(2)} {n}")
+}
+! 3 value
+fn main() {
+    let a = 3
+    let x = if a > 2 { 1 }
+}
+! 3 value
+fn main() {
+    let a = 3
+    let x = if a > 2 { 1 } else { print("no") }
+}
+! 1 value
+let n = loop { break }
+! 1 never
+fn f(a: u8) -> u8 { if a > 2 { 1 } }
+fn main() { print("{f(1)}") }
+! 6 never
+fn f(a: u8) -> u8 {
+    loop {
+        let k = if a == 1 { break } else { 1 }
+        if a == 2 { return k }
+    }
+}
+fn main() { print("{f(1)}") }
+! 3 type
+fn main() {
+    let a = 3
+    let x = if a > 2 { 1 } else { true }
+}
+! 2 value
+fn f(a: u8) -> u8 {
+    a + 1
+    a
+}
+fn main() { print("{f(1)}") }
+! 1 value
+fn f(a: u8) { if a == 1 { 5 } else { 6 } }
+fn main() { f(1) }
+# 7.6 値を使わなければ、これまでどおりの文
+= n e n 
+fn n() -> u8 {
+    print("n ")
+    1
+}
+fn main() {
+    for a in 1..3 { if a == 1 { n() } else { print("e ") } }
+    { n() }
+}
+# 7.6 所有する値は、ブロックの値になると外に移る。ほかはブロックの終わりで片づける
+= -2 got1 -1 
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("-{n} ") }
+fn pick(a: bool) -> F {
+    let p = F(1)
+    let q = F(2)
+    if a { p } else { q }
+}
+fn main() {
+    let x = pick(true)
+    print("got{x.n} ")
+}
+= -2 -1 1 -3 40 
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("-{n} ") }
+enum E { A(F, F), B(F) }
+fn num(e: E) -> u8 {
+    let k = if let A(x, _) = e { x.n } else { 40 }
+    k
+}
+fn main() {
+    print("{num(A(F(1), F(2)))} ")
+    print("{num(B(F(3)))} ")
+}
+= -5 7 -7 
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("-{n} ") }
+fn main() {
+    let w = loop {
+        let v = F(5)
+        break F(7)
+    }
+    print("{w.n} ")
+}
+! 7 moved
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(_) = f }
+fn main() {
+    let p = F(1)
+    let q = if p.n == 1 {
+        p } else { F(2) }
+    print("{q.n} {p.n}")
+}
+! 4 moved
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(_) = f }
+fn eat(f: F) -> bool { f.n > 0 }
+fn t(q: bool, f: F) { if q && { eat(f) } { print("y") } }
+fn main() { t(true, F(1)) }
