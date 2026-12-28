@@ -164,7 +164,7 @@ A folder in OS-9 is a sequence of 32-byte records: 29 bytes of name (the last ch
 
 | On `/d1` | |
 |---|---|
-| `examples` | `tku hello.ku`, or `ku -O2 hello.ku` and `/d1/examples/hello` |
+| `examples` | `tku hello.ku`, or `ku -O2 hello.ku` and `/d1/examples/hello`. `reversi` and `chip8` are in `/dd/CMDS` too, ready to play |
 | `race/race.sh` | compiles the six programs and lets them run against those from GCC |
 | `selfhost` | the compiler compiles itself and tku, and compares |
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# disk.sh SYSTEM.img TOOLS OUT.img [C]: FUZIX with ku and TurboKu on its disk.
+# disk.sh SYSTEM.img TOOLS OUT.img [C]: FUZIX with ku and TurboKu on its disk, and two games.
 #   SYSTEM.img  fuzix6809-system.img of rs6809-fpga; it is not changed
 #   TOOLS       the folder with ucp and fsck (Standalone of FUZIX's source)
 #   C           what demo/race/c/build.sh made: then the race against C is there too
@@ -15,6 +15,12 @@ start=$((0x31000)) blocks=16384         # the root file system in the image
 # The compiler as it makes itself, and tku as it makes that.
 sh demo/self.sh "$w/kit"
 mv "$w/kit/tku" "$w/tku"
+# The games are there ready to run, as the compiler in the kit makes them.
+ku=$PWD/target/release/ku games="reversi chip8"
+for g in $games; do
+	cp examples/$g.ku "$w/"
+	(cd "$w" && "$ku" run --max 20000000000 kit/ku -- -O2 -L kit -o $g $g.ku) > "$w/said" 2>&1 || { cat "$w/said" >&2; exit 1; }
+done
 
 # folder FROM TO: with everything below it but build
 folder() {
@@ -38,6 +44,7 @@ program() {
 	for p in ku ku-lex ku-parse ku-borrow ku-lower ku-opt ku-gen ku-gen2 ku-cache ku-link ku-pack; do echo "chmod 0755 $p"; done
 	program "$w/kit/ku" /usr/bin            # tku takes the one in /usr/lib/ku
 	program "$w/tku" /usr/bin
+	for g in $games; do program "$w/$g" /usr/bin; done
 	echo "mkdir /usr/src/ku"
 	folder self /usr/src/ku/self
 	folder tku /usr/src/ku/tku

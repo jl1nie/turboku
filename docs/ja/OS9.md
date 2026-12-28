@@ -164,7 +164,7 @@ OS-9のフォルダは、32バイトのレコードの並びで、名前が29バ
 
 | `/d1` の中 | |
 |---|---|
-| `examples` | `tku hello.ku`、または `ku -O2 hello.ku` と `/d1/examples/hello` |
+| `examples` | `tku hello.ku`、または `ku -O2 hello.ku` と `/d1/examples/hello`。`reversi` と `chip8` は、コンパイル済みのものが `/dd/CMDS` にもある |
 | `race/race.sh` | 6つのプログラムをコンパイルし、GCC製のものと速さを比べる |
 | `selfhost` | コンパイラが自分自身と `tku` をコンパイルし、元のファイルと比較する |
 
