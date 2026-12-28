@@ -406,6 +406,7 @@ fn stage(args: []mut *u8) -> u8 {
         put.begin()
         put.uses = to.uses
         declarations()
+        lex.close(f)
         to.uses = put.uses
     }
     let l = put.low

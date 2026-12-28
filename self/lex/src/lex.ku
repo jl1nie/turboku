@@ -86,7 +86,11 @@ pub fn start() {
 pub var files = say.NOWHERE as **Name
 pub var file: u8                // the one being read
 pub var dirs: []*u8
-var source: Option<os.File>
+// The first files stay open for the second time, as opening one costs a lot. Those behind them
+// take turns in the last place: only so many can be open.
+const HELD: u8 = 8
+var sources: [HELD + 1]Option<os.File>
+fn slot(f: u8) -> u16 { return u16(if f < HELD { f } else { HELD }) }
 var path: [80]u8
 var plen: u8
 fn put(s: *u8, n: u8) {
@@ -99,7 +103,7 @@ fn put(s: *u8, n: u8) {
     path[plen] = 0
 }
 var place_of: [token.FILES]u8     // the folder in which it is
-// Opens NAME.ku. Each file is read twice; only the first time is it looked for.
+// Each file is read twice; only the first time is it looked for.
 pub fn open(f: u8, first: bool) {
     file = f
     line = 1
@@ -112,10 +116,15 @@ pub fn open(f: u8, first: bool) {
     around = 0
     inside = false
     part = 0
-    if first && look(f) { return }
+    if first { if look(f) { return } } else if f < HELD {
+        disk.go(&sources[u16(f)], 0, 0)
+        return
+    }
     let Ok(s) = in_(dirs[u16(place_of[f])], f) else { none(f, "' is not in any of the folders\n") }
-    source = Some(s)
+    sources[slot(f)] = Some(s)
 }
+// After the second time: what comes behind this stage has no use for it.
+pub fn close(f: u8) { sources[slot(f)] = None }
 fn in_(d: *u8, f: u8) -> Result<os.File, u8> {
     plen = 0
     var n: u8 = 0
@@ -141,7 +150,7 @@ fn look(f: u8) -> bool {
         if let Ok(s) = in_(dirs[u16(i)], f) {
             if place_of[f] != last { none(f, "' is in more than one of the folders\n") }
             place_of[f] = i
-            source = Some(s)
+            sources[slot(f)] = Some(s)
         }
     }
     return place_of[f] != last
@@ -155,7 +164,7 @@ var end = say.NOWHERE as *u8
 // At a 0: whether there is more now.
 fn more_() -> bool {
     if at != end { return false }
-    let n = disk.read(&source, buf[FRONT..320])
+    let n = disk.read(&sources[slot(file)], buf[FRONT..320])
     if n == 0 { return false }
     at = &buf[FRONT]
     end = at + n
