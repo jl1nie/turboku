@@ -437,7 +437,7 @@ fn the_library_made_ahead() {
     let c = &after["usr/code"];
     let word = |i: usize| u16::from_be_bytes([c[i], c[i + 1]]) as usize;
     assert_eq!(c[..2], *b"L\x01");
-    let (n, mut i, mut names, mut code) = (word(2), 4, vec![], vec![]);
+    let (n, mut i, mut names, mut code) = (word(4), 6, vec![], vec![]);
     for _ in 0..n {
         let k = c[i];
         i += 1;
@@ -448,11 +448,12 @@ fn the_library_made_ahead() {
             i += 1 + c[i] as usize
         }
     }
-    for (size, open) in code {
-        for j in 0..open { assert!(word(i + 4 * j) + 2 <= size && word(i + 4 * j + 2) < n) }
-        i += open * 4 + size
+    for (size, open) in &code {
+        for j in 0..*open { assert!(word(i + 4 * j) + 2 <= *size && word(i + 4 * j + 2) < n) }
+        i += open * 4
     }
-    assert_eq!(i, c.len());
+    assert_eq!(i, word(2));
+    assert_eq!(i + code.iter().map(|c| c.0).sum::<usize>(), c.len());
     for f in files {
         let f = f.strip_suffix(".ku").unwrap();
         for l in head(f).lines().filter_map(|l| l.strip_prefix("pub extern fn ")) {
@@ -470,6 +471,74 @@ fn the_library_made_ahead() {
     assert_eq!(wrong("pub var x: u8\n"), "a variable for others cannot be made ahead in own.ku\n");
     assert_eq!(wrong("pub fn id<T>(x: T) -> T { return x }\n"), "a function for any type cannot be made ahead in own.ku\n");
 }
+/// A program that has only the headings, with the code from the library made ahead: it does the
+/// same as one from the sources.
+#[test]
+fn programs_with_the_library_made_ahead() {
+    let (ku, d) = whole_kit();
+    let c = &compiler().0;
+    let d = step(&ku, d, &["ku", "-l", "-L", "usr"]).unwrap();
+    let make = |src: &str, code: Option<Vec<u8>>| {
+        let mut d = d.clone();
+        d.insert("a/main.ku".into(), src.into());
+        if let Some(c) = code { d.insert("usr/code".into(), c); }
+        let before = d.len();
+        for (i, args) in [(&c.lex, "ku-lex t main a usr/heads"), (&c.parse, "usr/ku-parse t out.k"), (&c.borrow, "usr/ku-borrow out.k t out.k1"), (&c.lower, "ku-lower out.k out.k1"), (&c.gen1, "ku-gen out.k1 out")] {
+            d = step(i, d, &args.split(' ').collect::<Vec<_>>())?
+        }
+        d.remove("t");
+        d = step(&c.link, d, &["ku-link", "out", "usr/parts", "-", "usr/code"])?;
+        assert_eq!(d.len(), before + 1);
+        Ok::<_, String>(d.remove("out").unwrap())
+    };
+    let lots = LOTS;
+    let hello = std::fs::read_to_string(home().join("examples/hello.ku")).unwrap();
+    // Its own variables, those of the library, and both in one.
+    let vars = "use con\nuse fmt\nvar a: [300]u8\nvar b: u16\nfn main() {\n    for i in 0..300 { a[i] = u8(i) }\n    b = 7\n    con.write(fmt.digits(12345, 0))\n    print(\"{b} {a[299]} {a[0]}\\n\")\n}\n";
+    // Nothing of the library at all.
+    let none = "fn main() -> u8 { return 3 }\n";
+    for src in [lots, &hello, vars, none] {
+        let there = run(&Image::fuzix(make(src, None).unwrap()), &["main"]).unwrap();
+        assert_eq!(there, run(&with(c, &[("main", src)], 0).unwrap(), &["main"]).unwrap());
+    }
+    // A file that is not what it should be.
+    let good = &d["usr/code"];
+    let mut other = good.clone();
+    other[1] += 1;
+    assert_eq!(make(lots, Some(other)).unwrap_err(), "the code of the library has another form\n");
+    for n in [0, 3] { assert_eq!(make(lots, Some(good[..n].to_vec())).unwrap_err(), "the code of the library has another form\n") }
+    for n in [10, 2000, good.len() - 2500] { assert_eq!(make(lots, Some(good[..n].to_vec())).unwrap_err(), "the code of the library is damaged\n", "{n}") }
+}
+const LOTS: &str = r#"use con
+use os
+use str
+use fmt
+use mem
+fn main(args: []*u8) -> u8 {
+    let q: u8 = 65
+    let z: []u8 = "ab"
+    print("{args.len} {-5:4} {0xbeef:04x} {70000} {true} {q:c} {z:5}|\n")
+    var b: [20]u8
+    let t = format(&b, "{12}+{34}")
+    con.write(t)
+    con.putn(65535)
+    con.puthex(0x1a2b)
+    if let Some(n) = str.number("1234") { con.putn(n) }
+    mem.move(&b, 1, 0, 5)
+    con.write(b[..6])
+    con.write(os.strerror(2))
+    if let Ok(f) = os.creat("zz") { os.write(&f, "hello") }
+    if let Ok(f) = os.open("zz", os.READ) {
+        var r: [9]u8
+        if let Ok(n) = os.read(&f, &r) { con.write(r[..n]) }
+    }
+    os.unlink("zz")
+    if !os.is_there("zz") { con.write(" gone") }
+    if !os.is_folder("kit") { con.write(" no folder") }
+    con.putc('\n')
+    return 7
+}
+"#;
 /// A line can end behind `-> !`, where nothing follows because the function is written elsewhere.
 #[test]
 fn a_line_ends_behind_never() {

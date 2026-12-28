@@ -1,0 +1,81 @@
+// Routines written in assembly, from one file.
+use disk
+use files
+use mem
+use say
+use str
+
+// The file has their number, then for each: the length of its name,
+// the name, the length of the code, how many addresses are in it, where these are and of
+// which part (from 1; 255: main), and the bytes. The first one is the header and what runs
+// before main.
+const PARTS: u8 = 60
+pub var data: []mut u8 = ""      // the file
+var parts: [PARTS]u16           // where in it, behind the names
+pub var place: [PARTS]u16
+pub var need: [PARTS]bool
+pub var count: u8
+fn number(p: u16) -> u16 { return u16(data[p]) << 8 | u16(data[p + 1]) }
+// Where the next one begins.
+fn behind(p: u16) -> u16 { return p + number(p) + u16(data[p + 2]) * 3 + 3 }
+pub fn length(i: u8) -> u16 { return number(parts[i]) }
+pub fn load(name: *u8) {
+    files.open(&files.code, name, 0)
+    let size: u16 = 8000
+    data = mem.bytes(size)
+    let n = disk.read(&files.code.file, data)
+    if n == 0 || n == size { say.bad("cannot read the file with the parts") }
+    files.close(&files.code, name, 0)
+    count = data[0]
+    if count >= PARTS { say.bad("too many parts") }
+    var p: u16 = 1
+    for i in 0..count {
+        p += u16(data[p]) + 1
+        parts[i] = p
+        p = behind(p)
+    }
+}
+var wanted: [40]u8
+// The part of that name; it is needed then.
+pub fn find(name: []u8) -> u8 {
+    var p: u16 = 1
+    for i in 0..count {
+        if u16(data[p]) == name.len && str.eq(data[p + 1..p + 1 + name.len], name) {
+            needed(i)
+            return i
+        }
+        p = behind(parts[i])
+    }
+    let n = min(name.len, wanted.len)
+    for i in 0..n { wanted[i] = name[i] }
+    say.where = wanted[..n]
+    say.bad("there is no such part: it is wanted")
+}
+fn needed(k: u8) {
+    if need[k] { return }
+    need[k] = true
+    var r = parts[k] + 3
+    for j in 0..data[parts[k] + 2] {
+        if data[r + 2] != 255 { needed(data[r + 2] - 1) }
+        r += 3
+    }
+}
+// Where its bytes are.
+pub fn body(i: u8) -> u16 { return parts[i] + 3 + u16(data[parts[i] + 2]) * 3 }
+// With the addresses in it; that of main too.
+pub fn write(i: u8, main: u16) {
+    let p = parts[i]
+    let k = data[p + 2]
+    let from = body(i)
+    var r = p + 3
+    for j in 0..k {
+        let at = from + number(r)
+        var v = number(at)
+        let of = data[r + 2]
+        if of == 255 { v += main } else { v += place[of - 1] }
+        data[at] = u8(v >> 8)
+        data[at + 1] = u8(v)
+        r += 3
+    }
+    for c in data[from..from + length(i)] { files.put(c) }
+}

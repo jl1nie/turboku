@@ -35,6 +35,11 @@ pub fn word(x: u16) {
     byte(u8(x >> 8))
     byte(u8(x))
 }
+// In a place that was left for it.
+pub fn at(k: u16, x: u16) {
+    out[k] = u8(x >> 8)
+    out[k + 1] = u8(x)
+}
 pub fn bytes(s: []u8) { for c in s { byte(c) } }
 // No blanks at the end.
 pub fn trim() { while n != 0 && out[n - 1] == ' ' { n -= 1 } }

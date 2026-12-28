@@ -273,7 +273,7 @@ ku -l [-L FOLDER]
 | `ku-gen` | `self/gen` | Makes instructions from the tree. Compiles fast | 16KB |
 | `ku-gen2` | `self/gen2` | Makes instructions from the tree. Searches for good code. Takes the place of `ku-gen` with `-O2` | 33KB |
 | `ku-cache` | `self/cache` | Uses the earlier result for functions that did not change. Before and after `ku-gen2` with `-O2` | 7KB |
-| `ku-link` | `self/link` | Fills in addresses and makes the executable | 4KB |
+| `ku-link` | `self/link` | Fills in addresses and makes the executable. Takes what is needed from the library made ahead | 6KB |
 | `ku-pack` | `self/pack` | Makes the headings and the code of the library ahead. Only with `ku -l` | 10KB |
 
 What they share (trees, reading and writing, memory management) is in `self/common`. A stage replaces itself with the next through `execve`, so only one is in memory at a time. The commands have the form `ku-lex t main FOLDER... -- ku-parse t k -- ku-borrow k t k1 -- ku-lower k k1 -- ku-gen k out -- ku-link out parts`; what follows a `--` is what is started next. They can also be run by hand one at a time.
@@ -282,10 +282,10 @@ FUZIX accepts up to 494 bytes of arguments in all for `execve`. So `ku` writes t
 
 ### The library made ahead
 
-`ku -l` compiles the files in `FOLDER/lib` at `-O2`, all functions of them, and leaves two things. No stage uses them yet.
+`ku -l` compiles the files in `FOLDER/lib` at `-O2`, all functions of them, and leaves two things. `ku` does not use them yet.
 
 - `FOLDER/heads` has the headings: a file for each in `lib`, with what others see of it. A `pub fn` is there as a `pub extern fn`, without what it does. Types and constants are there as they are. Variables, functions of its own and remarks are not, and a `use` only if a heading mentions that file.
-- `FOLDER/code` has the code of all functions, with the addresses open and the names of the functions. The format is described at the top of `self/pack/src/code.ku`.
+- `FOLDER/code` has the code of all functions, with the addresses open and the names of the functions. The format is described at the top of `self/pack/src/code.ku`. `ku-link OUT PARTS CODE` reads the names and the addresses in it, and of the code only the functions that the program calls and those that they call.
 
 A `pub var` or `pub let`, or a function with type parameters, cannot be made ahead; `ku-pack` says so.
 
