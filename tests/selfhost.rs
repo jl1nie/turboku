@@ -561,6 +561,29 @@ fn main(args: []*u8) -> u8 {
     return 7
 }
 "#;
+/// What an Option had in an earlier turn of a loop: only one statement writes to the value in it, and
+/// yet it is not another name for what stands there. Both compilers were wrong in the same way.
+#[test]
+fn values_of_an_earlier_turn() {
+    let head = "unsafe\nuse con\nstruct P { a: u16, b: u16 }\nvar n: u16\nvar all: [8]P\nfn word() -> u16 {\n    n += 1\n    return n * 10\n}\nfn at() -> *P {\n    n += 1\n    all[n].a = n\n    all[n].b = n * 10\n    return &all[n]\n}\nfn say(x: u16) {\n    con.putn(x)\n    con.putc(' ')\n}\n";
+    for (body, out) in [
+        // It is read before it is written.
+        ("    var last: Option<u16> = None\n    loop {\n        let a = word()\n        if let Some(l) = last { say(l) }\n        if a > 50 { return }\n        last = Some(a)\n    }\n", "10 20 30 40 50 "),
+        // With others between them.
+        ("    var last: Option<u16> = None\n    loop {\n        let a = word()\n        let b = word()\n        if let Some(l) = last { say(l) }\n        if a > 80 { return }\n        say(b)\n        last = Some(a)\n    }\n", "20 10 40 30 60 50 80 70 "),
+        // Written in some turns only, and read behind that.
+        ("    var last: Option<u16> = None\n    loop {\n        let a = word()\n        if a % 30 == 10 { last = Some(a) }\n        if let Some(l) = last { say(l) }\n        if a > 60 { return }\n    }\n", "10 10 10 40 40 40 70 "),
+        // A pointer a few bytes behind another one.
+        ("    var last: Option<*u16> = None\n    loop {\n        let p = at()\n        if let Some(l) = last { say(l.*) }\n        if p.a > 4 { return }\n        last = Some(&p.b)\n    }\n", "10 20 30 40 "),
+        // The one it was given stays the same.
+        ("    let k = word()\n    var last: Option<u16> = None\n    for i in 0..3 {\n        if let Some(l) = last { say(l) }\n        last = Some(k)\n    }\n", "10 10 "),
+    ] {
+        let src = format!("{head}fn main() {{\n{body}}}\n");
+        for level in 0..3 { assert_eq!(run(&with(&compiler().0, &[("main", &src)], level).unwrap(), &["main"]).unwrap().1, out, "ku -O{level}: {body}") }
+        let whole = ku::compile_for(&src, &Options::default(), project::target("fuzix").unwrap()).unwrap();
+        assert_eq!(run(&whole, &["main"]).unwrap().1, out, "Rust: {body}")
+    }
+}
 /// A line can end behind `-> !`, where nothing follows because the function is written elsewhere.
 #[test]
 fn a_line_ends_behind_never() {

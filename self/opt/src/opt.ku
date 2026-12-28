@@ -577,17 +577,26 @@ fn late(l: Option<*tree.St>, v: *tree.Var, u: *tree.Var) -> bool {
     }
     return false
 }
+// v = u stands before the list, and nothing else writes to v: whether all that reads v is in the
+// list, with nothing there that changes u before.
+fn follows(l: Option<*tree.St>, v: *tree.Var, u: *tree.Var) -> bool {
+    kept = true
+    left = v.uses
+    return !late(l, v, u) && left == 0
+}
+// The same where only one statement writes to u. In a loop that one gives another value in each
+// turn, while v may still be asked for that of a turn before: the value in an Option is only
+// written where there is one.
+fn lasts(l: Option<*tree.St>, v: *tree.Var, u: *tree.Var, end: *After) -> bool {
+    return is_param(u) && u.first == 0 || !end.inside || follows(l, v, u)
+}
 // What is done behind the end of a list: `rest`, and then what `up` says. None in the lists of a
 // loop, which go on from their start.
 struct After { rest: Option<*tree.St>, up: Option<*After>, inside: bool }
 // v = u stands before the list. Whether u can be v: it keeps its value as long as v is needed,
 // or v changes and nobody needs u any more.
 fn merges(l: Option<*tree.St>, v: *tree.Var, u: *tree.Var, end: *After) -> bool {
-    if v.first == 1 {
-        kept = true
-        left = v.uses
-        return !late(l, v, u) && left == 0
-    }
+    if v.first == 1 { return follows(l, v, u) }
     let last = u.uses == 1 && !end.inside
     if (u.flags | v.flags) & tree.RANGE != 0 || !last && u.first == 0 { return false }
     var r: u16 = 0
@@ -631,10 +640,10 @@ fn merges(l: Option<*tree.St>, v: *tree.Var, u: *tree.Var, end: *After) -> bool 
 var more: bool
 // Something near where another pointer goes, and only read and written there: an instruction
 // adds as little as that itself.
-fn beside(v: *tree.Var, e: *tree.Ex) -> bool {
+fn beside(l: Option<*tree.St>, v: *tree.Var, e: *tree.Ex, end: *After) -> bool {
     if e.op != tree.ADD || e.a.op != tree.LOCAL || e.b.op != tree.INT || e.b.val > 15 || v.last != v.uses || !plain(v) { return false }
     let u = e.a as *tree.Var
-    if u.first != u16(!is_param(u)) || u.uses < 2 || !plain(u) || u.home != None { return false }
+    if u.first != u16(!is_param(u)) || u.uses < 2 || !plain(u) || u.home != None || !lasts(l, v, u, end) { return false }
     u.first = 9
     return true
 }
@@ -646,9 +655,9 @@ fn constants(l: Option<*tree.St>, end: *After) -> bool {
             let v = s.a as *tree.Var
             let e = s.b
             let u = e as *tree.Var
-            let one = e.op == tree.LOCAL && u.first == u16(!is_param(u)) && plain(u) && plain(v) && u.home == None
+            let one = e.op == tree.LOCAL && u.first == u16(!is_param(u)) && plain(u) && plain(v) && u.home == None && (v.first != 1 || lasts(s.next, v, u, end))
             if one && v.first == 1 { u.first = 9 }
-            if v.first == 1 && (one || e.op == tree.INT || e.op == tree.ADDR || e.op == tree.FRAME || beside(v, e)) && e.w == v.w && !is_param(v) {
+            if v.first == 1 && (one || e.op == tree.INT || e.op == tree.ADDR || e.op == tree.FRAME || beside(s.next, v, e, end)) && e.w == v.w && !is_param(v) {
                 more = true
                 stands(v, e)
                 s.op = tree.EXPR
