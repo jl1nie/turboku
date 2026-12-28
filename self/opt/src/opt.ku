@@ -650,9 +650,15 @@ fn beside(l: Option<*tree.St>, v: *tree.Var, e: *tree.Ex, end: *After) -> bool {
 // Variables that are set once, to a number or an address, and those that are only another name.
 fn constants(l: Option<*tree.St>, end: *After) -> bool {
     var any = false
+    var last: Option<*tree.St> = None
     for s in tree.sts(l) {
         if s.op == tree.SET {
             let v = s.a as *tree.Var
+            // Where a walk through an array ends: p = array; end = p + bytes.
+            if s.b.op == tree.ADD && s.b.b.op == tree.INT && let Some(p) = last && p.op == tree.SET && p.a == s.b.a && p.b.op == tree.ADDR {
+                s.b.a = tree.one(tree.ADDR, 2, p.b.val, p.b.a)
+                s.b = simp.simplify(s.b)
+            }
             let e = s.b
             let u = e as *tree.Var
             let one = e.op == tree.LOCAL && u.first == u16(!is_param(u)) && plain(u) && plain(v) && u.home == None && (v.first != 1 || lasts(s.next, v, u, end))
@@ -672,6 +678,7 @@ fn constants(l: Option<*tree.St>, end: *After) -> bool {
                 any = true
             }
         }
+        last = Some(s)
         var a = After(s.next, Some(end), end.inside)
         if s.op == tree.LOOP { a = After(None, None, true) }
         for l in tree.lists(s) { any = constants(l.*, &a) || any }
@@ -991,6 +998,15 @@ fn counted(l: Option<*tree.St>) {
 }
 fn one(l: Option<*tree.St>, s: *tree.Loop) {
     let Some(c) = s.top else { return }
+    // From one place in an array to another: there is a first turn.
+    if s.bottom == None && c.op == tree.NE && c.a.op == tree.LOCAL && c.b.op == tree.ADDR {
+        if let Some(e) = before(l, s as *tree.St, c.a as *tree.Var) && e.op == tree.ADDR && e.a == c.b.a && e.val != c.b.val {
+            s.top = None
+            s.bottom = Some(c)
+            hit = true
+        }
+        return
+    }
     if s.bottom != None || c.op != tree.LTU && c.op != tree.LTS || c.a.op != tree.LOCAL || c.b.op != tree.INT { return }
     let v = c.a as *tree.Var
     let Some(st) = s.step else { return }
