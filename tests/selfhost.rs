@@ -118,6 +118,45 @@ fn examples() {
         same(f, &std::fs::read_to_string(home().join(format!("examples/{f}.ku"))).unwrap(), &["x"])
     }
 }
+/// The end of an array with a fixed address is a number in the program: a loop compares with
+/// that, and not with a word on the stack. There is a first turn, so it is not asked before that.
+#[test]
+fn ends_of_arrays_are_known() {
+    let src = "use con
+struct P { a: u8, b: u16 }
+let ways: [8]i8 = [-11, -10, -9, -1, 1, 9, 10, 11]
+var b: [30]u8
+var w: [7]u16
+var p: [3]P
+var m: [2][3]u8
+fn sum(k: u8) -> u8 {
+    var n: u8 = 0
+    for x in ways { if u8(x) == k { continue }
+        if x == 10 { break }
+        n += u8(x) }
+    return n
+}
+fn main() {
+    for x in &b { x.* = 3 }
+    for x in &w { x.* += 500 }
+    for x in &p { x.b += u16(x.a) + 7 }
+    for r in &m { for x in &r.* { x.* += 2 } }
+    for i in 0..2 { for x in m[i] { con.putn(u16(x)) } }
+    var here: [5]u8
+    for x in &here { x.* = 9 }
+    for x in here { con.putn(u16(x)) }
+    for x in b[4..9] { con.putn(u16(x)) }
+    for (x, y) in b.zip(ways) { con.putn(u16(x) + u16(u8(y))) }
+    for x in w { con.putn(x) }
+    for x in w.rev() { con.putn(x) }
+    con.putn(u16(sum(9)) + u16(sum(3)) + p[2].b)
+}
+";
+    same("main", src, &["x"]);
+    let i = with(&compiler().0, &[("main", "use con\nvar b: [30]u8\nfn main() {\n    for x in &b { x.* = 3 }\n    con.putn(u16(b[7]))\n}\n")], 2).unwrap();
+    // cmpu #
+    assert!(i.code.windows(2).any(|w| w == [0x11, 0x83]));
+}
 fn one(seed: u64) -> Result<bool, String> {
     let (src, params) = programs::program(seed);
     let Ok(ir) = ku::front(&format!("use con\n{src}{}", programs::REST)) else { return Ok(false) };
