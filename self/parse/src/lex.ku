@@ -233,3 +233,6 @@ pub fn stmt_end() {
 pub fn close() {
     if tok == token.SHR { tok = '>' } else if tok == token.GE { tok = '=' } else { want('>') }
 }
+// The brackets that most things are in: a call of its own is shorter.
+pub fn left() { want('(') }
+pub fn right() { want(')') }

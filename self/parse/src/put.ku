@@ -24,6 +24,8 @@ fn b(x: u8) {
     mem.n += 1
     if mem.n & 15 == 0 { mem.room() }
 }
+// Only where owners are looked after.
+fn more(x: u8) { if sy.owns { b(x) } }
 fn w(x: u16) {
     b(u8(x >> 8))
     b(u8(x))
@@ -90,7 +92,7 @@ fn type(ty: u8) {
         if k == p {
             // See sy.PTR.
             p |= u8(sy.n(t) & 3) << 5
-            if sy.n(t) & 5 != 0 { p |= turns(sy.ta[t]) }
+            if sy.n(t) & 5 != 0 { p |= turns(sy.to(t)) }
         }
         b(p)
         return
@@ -152,7 +154,7 @@ fn owner(t: u8) {
     if i == 32 { lex.bad(why.TOO_MANY_AT) }
     shapes[i] = t
     kinds += 1
-    let k = sy.kind[t]
+    let k = sy.k(t)
     let s = sy.sym(t)
     b(k)
     if k == sy.STRUCT && s.flags & sy.OWN != 0 && let Some(f) = s.more {
@@ -170,8 +172,8 @@ fn owner(t: u8) {
             parts(s.list, t, 0)
         }
         sy.TUPLE => {
-            part(0, sy.ta[t])
-            part(sy.size(sy.ta[t]), sy.tb[t])
+            part(0, sy.to(t))
+            part(sy.size(sy.to(t)), sy.tb[t])
             b(0)
         }
         sy.ENUM => {
@@ -183,8 +185,8 @@ fn owner(t: u8) {
         }
         _ => {
             n(sy.n(t))
-            n(sy.size(sy.ta[t]))
-            type(sy.ta[t])
+            n(sy.size(sy.to(t)))
+            type(sy.to(t))
         }
     }
 }
@@ -233,14 +235,14 @@ fn outer_place(off: u16) {
     w(room)
     n(shared)
     n(off)
-    if sy.owns { b(0) }
+    more(0)
 }
 // Where the variables that closures use are, or one of them.
 fn caught(e: *fr.Node) {
     if e.op == fr.HERE {
         b(fr.ADDR)
         b(sy.PTR)
-        if sy.owns { b(0) }
+        more(0)
         outer_place(0)
         return
     }
@@ -259,8 +261,8 @@ fn caught(e: *fr.Node) {
 // Which field of a struct of type t this place is in, from 1 on; 0 when it is all of it.
 fn field(e: *fr.Node, t: u8) -> u8 {
     var q = sy.res(e.ty)
-    if e.op == fr.CAST && sy.kind[q] == sy.PTR { q = sy.res(sy.ta[q]) }
-    if sy.kind[t] != sy.STRUCT || q == t { return 0 }
+    if e.op == fr.CAST && sy.k(q) == sy.PTR { q = sy.res(sy.to(q)) }
+    if sy.k(t) != sy.STRUCT || q == t { return 0 }
     var i: u8 = 0
     var off = e.val
     for f in sy_fields.of(sy.sym(t).list) {
@@ -406,20 +408,20 @@ fn stmt(s: *fr.St) {
     b(s.op)
     match s.op {
         fr.SET | fr.INIT => {
-            if sy.owns { b(s.val) }
+            more(s.val)
             ex(s.a)
             ex(s.b)
         }
         fr.EXPR | fr.PANIC => ex(s.a)
         fr.RETURN => {
             let r = (s as *fr.Ret).a
-            if sy.owns { b(u8(fr.fails && tells(r))) }
+            more(u8(fr.fails && tells(r)))
             maybe(r)
         }
         fr.IF | fr.LOOP | fr.UNTIL => {
             // An IF looks the same.
             let l = s as *fr.Loop
-            if sy.owns { b(u8(s.ty == fr.NEW)) }
+            more(u8(s.ty == fr.NEW))
             maybe(l.a)
             if s.op == fr.UNTIL && let Some(c) = l.a { w((c.a.a as *fr.Var).lo) }
             block(l.body)
@@ -549,17 +551,17 @@ fn outer(first: Option<*fr.Var>) {
         if v.flags & fr.VCAUGHT != 0 {
             if v.flags & fr.VPARAM != 0 {
                 b(fr.INIT)
-                if sy.owns { b(1) }
+                more(1)
                 b(fr.LOCAL)
                 type(v.ty)
                 n(shared)
                 n(v.hi)
-                if sy.owns { b(0) }
+                more(0)
                 b(fr.LOCAL)
                 type(v.ty)
                 n(v.id)
                 n(0)
-                if sy.owns { b(0) }
+                more(0)
             }
             v.id = shared
         }
@@ -663,14 +665,19 @@ fn d(x: u8) {
     mem.code[run] += 1
     b(x)
 }
+// Two of them.
+fn dd(x: u16) {
+    d(u8(x >> 8))
+    d(u8(x))
+}
 fn data(ty: u8) {
     let t = ty
-    let k = sy.kind[t]
+    let k = sy.k(t)
     if k == sy.ARR && lex.eat('[') {
         let n = sy.n(t)
         var i: u16 = 0
         while lex.tok != ']' {
-            data(sy.ta[t])
+            data(sy.to(t))
             i += 1
             if !lex.eat(',') { break }
         }
@@ -688,14 +695,14 @@ fn data(ty: u8) {
         var i: u16 = 0
         while lex.tok != ']' {
             if i == n { lex.bad(why.THE_LIST_HAS) }
-            data(sy.ta[t])
+            data(sy.to(t))
             i += 1
             if !lex.eat(',') { break }
         }
         lex.want(']')
         mem.code[at] = u8(i)
         if n > 255 { mem.code[at - 1] = u8(i >> 8) }
-        for j in 0..(n - i) * sy.size(sy.ta[t]) { d(0) }
+        for j in 0..(n - i) * sy.size(sy.to(t)) { d(0) }
         return
     }
     value(fr.expr(), t)
@@ -704,7 +711,7 @@ fn data(ty: u8) {
 fn value(v: *fr.Node, ty: u8) {
     var e = v
     var t = ty
-    var k = sy.kind[t]
+    var k = sy.k(t)
     if e.op == fr.MAKE && (k == sy.STRUCT || k == sy.TUPLE) {
         fr.same(e, t)
         for a in fr_items.of((e as *fr.Call).args) {
@@ -721,13 +728,12 @@ fn value(v: *fr.Node, ty: u8) {
         // A pointer, or none.
         fr.same(e, t)
         let Some(a) = (e as *fr.Call).args else {
-            d(0)
-            d(0)
+            dd(0)
             return
         }
         e = a.a
         t = sy.res(e.ty)
-        k = sy.kind[t]
+        k = sy.k(t)
     }
     if e.op == fr.ADDR && sy.k(e.ty) == sy.FUN {
         fr.same(e, t)
@@ -737,7 +743,7 @@ fn value(v: *fr.Node, ty: u8) {
         return
     }
     if e.op == fr.STR {
-        if k < sy.PTR || k > sy.SLICE || sy.k(sy.ta[t]) != sy.U8 { sy.differ(t, e.ty) }
+        if k < sy.PTR || k > sy.SLICE || sy.k(sy.to(t)) != sy.U8 { sy.differ(t, e.ty) }
         let l = (e as *fr.Text).len
         let p = e.val as *u8
         if k == sy.ARR {
@@ -749,8 +755,7 @@ fn value(v: *fr.Node, ty: u8) {
         n(i)
         run = 0xffff
         if k == sy.SLICE {
-            d(u8(l >> 8))
-            d(u8(l))
+            dd(l)
         }
         return
     }
@@ -758,11 +763,9 @@ fn value(v: *fr.Node, ty: u8) {
     if c.op != fr.CONST { lex.bad(why.EXPECTED_A_CONSTANT) }
     check(c)
     if sy.size(t) == 4 {
-        d(u8(fr.high(c) >> 8))
-        d(u8(fr.high(c)))
+        dd(fr.high(c))
     }
-    if sy.size(t) >= 2 { d(u8(c.val >> 8)) }
-    d(u8(c.val))
+    if sy.size(t) >= 2 { dd(c.val) } else { d(u8(c.val)) }
 }
 pub fn variable(s: *sy.Sym) {
     fr.first_value(s)
