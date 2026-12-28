@@ -1736,7 +1736,7 @@ impl<'a> FnCx<'a> {
         if let Ty::Ptr(t) = self.res(&e.ty)
             && let Ty::Enum(..) = *t
         {
-            e = TE { k: TEK::Deref(Box::new(e)), ty: (*t).clone(), line }
+            e = self.behind(e, &t, line)
         }
         if !matches!(self.res(&e.ty), Ty::Enum(..)) {
             return err(line, format!("only an enum has variants to look for, found {}", self.cx.show(&self.res(&e.ty))));
@@ -2138,7 +2138,7 @@ impl<'a> FnCx<'a> {
                 if let Ty::Ptr(t) = self.res(&e.ty)
                     && let Ty::Enum(..) = *t
                 {
-                    e = TE { k: TEK::Deref(Box::new(e)), ty: (*t).clone(), line }
+                    e = self.behind(e, &t, line)
                 }
                 if let Ty::Enum(id, _) = self.res(&e.ty) {
                     self.mark_place(&e);
@@ -2530,7 +2530,10 @@ impl<'a> FnCx<'a> {
                     a = self.text(a)?
                 }
                 if let Ty::Ptr(t) = self.res(&a.ty) {
-                    self.raw_at(&a);
+                    // How long an array is stands in its type: nothing is read.
+                    if n != "len" || !matches!(*t, Ty::Arr(..)) {
+                        self.raw_at(&a)
+                    }
                     a = TE { k: TEK::Deref(Box::new(a)), ty: (*t).clone(), line }
                 }
                 if n == "len" {
@@ -2556,8 +2559,7 @@ impl<'a> FnCx<'a> {
                 let Ty::Ptr(t) = self.res(&a.ty) else {
                     return err(line, format!(".* works on pointers, found {}", self.cx.show(&self.res(&a.ty))));
                 };
-                self.raw_at(&a);
-                te(TEK::Deref(Box::new(a)), (*t).clone())
+                Ok(self.behind(a, &t, line))
             }
             EK::Addr(a) => {
                 let a = self.expr(a)?;
@@ -2634,6 +2636,11 @@ impl<'a> FnCx<'a> {
         if !matches!(p.k, TEK::Str(_)) && !matches!(p.k, TEK::Local(v) if self.vars[v].lent != Lend::No || self.vars[v].view != 0) {
             self.cx.raw(p.line, "what a pointer leads to")
         }
+    }
+    /// What this pointer leads to, as a place.
+    fn behind(&self, p: TE, t: &Ty, line: u32) -> TE {
+        self.raw_at(&p);
+        TE { k: TEK::Deref(Box::new(p)), ty: t.clone(), line }
     }
     fn arguments(&mut self, n: &str, args: &[Expr], sig: &FnTy, line: u32) -> Res<Vec<TE>> {
         if sig.params.len() != args.len() {
@@ -2736,6 +2743,7 @@ impl<'a> FnCx<'a> {
         if let TEK::Addr(a) = &e.k {
             return self.items(a).map(Some);
         }
+        self.raw_at(e);
         let mut first = Vec::new();
         let p = self.once(e.clone(), &mut first);
         let x = self.items(&TE { k: TEK::Deref(Box::new(p)), ty: (*to).clone(), line })?;
@@ -2822,6 +2830,7 @@ impl<'a> FnCx<'a> {
             Ty::Ptr(t) if !matches!(*t, Ty::Arr(..) | Ty::List(..)) => (self.raw_at(&a), (a, None, t)).1,
             Ty::Arr(..) | Ty::List(..) | Ty::Ptr(_) => {
                 let a = if let Ty::Ptr(t) = self.res(&a.ty) {
+                    self.raw_at(&a);
                     let p = self.once(a, &mut first);
                     te(TEK::Deref(Box::new(p)), (*t).clone())
                 } else {
@@ -2894,7 +2903,7 @@ impl<'a> FnCx<'a> {
         }
         let mut l = self.expr(r)?;
         if let Ty::Ptr(t) = self.res(&l.ty) {
-            l = TE { k: TEK::Deref(Box::new(l)), ty: (*t).clone(), line }
+            l = self.behind(l, &t, line)
         }
         let Ty::List(room, t) = self.res(&l.ty) else { return Ok(None) };
         if args.len() != (n == "push") as usize {

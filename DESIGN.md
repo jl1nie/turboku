@@ -187,6 +187,27 @@ Measured on an expression tree of 25 nodes. All are compiled in the same way and
 
 It is worth thinking about again when a program has trees of more than 256 nodes and the slowness of numbers becomes a problem.
 
+### Arenas and a heap for the trees of the compiler (rejected)
+
+The aim was a compiler whose trees need no `unsafe`. In the arena proposal, `arena tree { types }` declares nodes that live and go together, `new` makes one, `ref T` leads to it, and `tree.clear()` throws all of them away; the checker refuses what is used afterwards. It was tried out in the Rust version.
+
+**It is not added. The trees of the compiler stay with `*T` and `unsafe`.** The rules are too many for what they give.
+
+- **What it gives.** 53 files begin with `unsafe`. The five that read, simplify and write trees (`tree`, `look`, `simp`, `store`, `fun`) were rewritten without it. On ten programs of the compiler their output was the same byte for byte, with 6 to 8% fewer cycles, but 2.7 KB more code. About eight more files could follow (an estimate). The other stages have nodes of their own and would need arenas of their own.
+- **`clear` is not enough.** `ku-gen2` tries several ways to say the same and gives back the memory of those that lose. When it keeps them until the whole attempt is over, 19 of 1,464 functions do not fit in the 21,000 bytes there are (the largest needs more than 54,000, today at most 16,630), and six of the ten programs cannot be compiled.
+- **Giving back a part needs still more rules**: a block that keeps or drops what was made in it, no links from older nodes to newer ones inside of it, also in functions that are called, and global variables that become empty.
+- **Not half of it either.** The stages share the files for trees. `ku-gen2` alone cannot stay with pointers without having these files twice.
+
+A heap does not help either.
+
+| Heap | Why not |
+|---|---|
+| `alloc` and `free` | Pointers can be stale as before |
+| One owner for each node | Gives back by itself, but variables and labels are shared by many nodes |
+| Counted references | A block has about 11 bytes on average. With 4 more each, the largest function would need about 22,500 bytes (calculated) |
+
+What makes it hard is the same each time: nodes are shared, many are thrown away at once, and there is no memory to spare. It is worth thinking about again when one of these three no longer holds.
+
 ## 20. Calls on OS-9
 
 The standard library is written for the calls of FUZIX. On OS-9, `kur` turns them into those of OS-9 (`OS9.md`), so `os`, `proc`, `tty` and `term` are used there as they are.

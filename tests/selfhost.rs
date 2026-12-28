@@ -758,6 +758,104 @@ fn views_of_what_changes() {
     });
     assert!(bad.is_empty(), "{}", bad.join("\n"))
 }
+/// Many calls while a global is looked at: what is kept of them must not be written over.
+#[test]
+fn many_calls_during_a_view() {
+    let t = project::target("fuzix").unwrap();
+    let program = |calls: usize, wrong: Option<usize>| {
+        let mut s = String::from("use con\nvar g: [4]u8 = [65, 66, 67, 68]\nfn bad() { g[0] = 1 }\n");
+        (0..calls).for_each(|i| s += &format!("fn f{i}() {{ con.putn({i}) }}\n"));
+        // Two functions: what is kept of the first one is still needed behind the second.
+        for f in 0..2 {
+            s += &format!("fn t{f}() {{\nlet s = g[..]\n");
+            (0..calls).for_each(|i| s += &if f == 0 && wrong == Some(i) { "bad()\n".into() } else { format!("f{i}()\n") });
+            s += "con.write(s)\n}\n";
+        }
+        s + "fn main() {\nt0()\nt1()\n}\n"
+    };
+    for name in ["m", "a_rather_long_name_for_a_file_of_a_program"] {
+        for calls in [1, 8, 12, 16, 24, 32, 40] {
+            same(name, &program(calls, None), &["x"]);
+            for wrong in [0, calls / 2, calls - 1] {
+                let src = program(calls, Some(wrong));
+                let want = ku::front_for(&src, t).err().unwrap().line;
+                let got = with(&compiler().0, &[(name, &src)], 0).err().unwrap_or_else(|| panic!("{name}, {calls} calls, {wrong}: not found"));
+                assert!(got.starts_with(&format!("{name}.ku:{want}: ")), "{name}, {calls} calls, {wrong}: line {want}, but {got}")
+            }
+        }
+    }
+}
+/// Whatever goes behind a pointer needs `unsafe`, also where no `.*` is written. What was only
+/// lent, or just made with `&`, does not.
+#[test]
+fn behind_a_pointer() {
+    let t = project::target("fuzix").unwrap();
+    let head = "enum E { A(u16), B }\nstruct S { e: E, n: u16 }\nvar g: E\nvar s: S\nvar o: Option<u16>\nvar l: [..4]u8\nvar a: [4]u8\nfn take(s: []u8) -> u16 { return s.len }\n";
+    let raw = [
+        "fn f(p: *E) -> u16 {\nmatch p { A(n) => return n, B => return 0 }\n}",
+        "fn f(p: *E) -> u16 {\nmatch p.* { A(n) => return n, B => return 0 }\n}",
+        "fn f(p: *E) {\nmatch p { A(&mut n) => n = 3, B => {} }\n}",
+        "fn f(p: *S) -> u16 {\nmatch p.e { A(n) => return n, B => return 0 }\n}",
+        "fn f(p: *E) -> u16 {\nif let A(n) = p { return n }\nreturn 0\n}",
+        "fn f(p: *E) -> u16 {\nlet A(n) = p else { return 0 }\nreturn n\n}",
+        "fn f(p: *E) {\nwhile let A(n) = p { g = A(n) }\n}",
+        "fn f(p: *Option<u16>) -> u16 {\nif let Some(n) = p { return n }\nreturn 0\n}",
+        "fn f(p: *[4]u8) -> u16 {\nlet s = p[..]\nreturn s.len\n}",
+        "fn f(p: *[4]u8) -> u16 {\nlet s = p[1..3]\nreturn s.len\n}",
+        "fn f(p: *u8) -> u16 {\nlet s = p[0..3]\nreturn s.len\n}",
+        "fn f(p: *[..4]u8) -> u16 {\nlet s = p[..]\nreturn s.len\n}",
+        "fn f(p: *[4]u8) -> u16 {\nreturn take(p)\n}",
+        "fn f(p: *[..4]u8) -> u16 {\nreturn take(p)\n}",
+        "fn f(p: *[..4]u8) {\np.push(3)\n}",
+        "fn f(p: *[..4]u8) {\np.clear()\n}",
+        "fn f(p: *[..4]u8) -> u16 {\nif let Some(n) = p.pop() { return u16(n) }\nreturn 0\n}",
+        "fn f(p: *[..4]u8) -> u16 {\nreturn p.len\n}",
+        "fn f(p: *u8) -> u8 {\nreturn p[1]\n}",
+        "fn f(p: *S) {\np.n = 1\n}",
+        "fn f(p: *S) -> *u16 {\nreturn &p.n\n}",
+        "fn f(p: *u8) -> *u8 {\nreturn &p[1]\n}",
+    ];
+    let safe = [
+        "fn f(p: &E) -> u16 {\nmatch p { A(n) => return n, B => return 0 }\n}",
+        "fn f(p: &mut E) {\nmatch p { A(&mut n) => n = 3, B => {} }\n}",
+        "fn f(p: &E) -> u16 {\nif let A(n) = p { return n }\nreturn 0\n}",
+        "fn f(p: &[4]u8) -> u16 {\nlet s = p[..]\nreturn s.len\n}",
+        "fn f(p: &mut [..4]u8) {\np.push(3)\n}",
+        "fn f() -> u16 {\nlet p = &g\nmatch p { A(n) => return n, B => return 0 }\n}",
+        "fn f() -> u16 {\nlet p = &a\nlet s = p[..]\nreturn s.len\n}",
+        "fn f() -> u16 {\nreturn take(&a) + take(&l) + take(a[1..]) + take(\"abc\")\n}",
+        "fn f() {\nlet p = &l\np.push(3)\n}",
+        "fn f(p: *[4]u8) -> u16 {\nreturn p.len\n}",
+        "fn f() -> u16 {\nlet p = &g\nlet s = format(&a, \"x\")\nreturn s.len + take(s[..1])\n}",
+    ];
+    let bad: Vec<String> = std::thread::scope(|s| {
+        let all: Vec<_> = raw.iter().map(|b| (*b, true)).chain(safe.iter().map(|b| (*b, false))).collect();
+        let parts: Vec<_> = all.chunks(all.len().div_ceil(4)).map(|c| {
+            let c = c.to_vec();
+            s.spawn(move || c.into_iter().filter_map(|(b, raw)| {
+                let mut wrong = vec![];
+                for trusted in [false, true] {
+                    // Only what is called is looked at.
+                    let of = [("()", ""), ("[4]u8", "a"), ("[..4]u8", "l"), ("Option<", "o"), ("u8", "a[0]"), ("E", "g"), ("S", "s")];
+                    let (_, given) = of.iter().find(|(t, _)| ["fn f(p: *", "fn f(p: &", "fn f(p: &mut ", "fn f"].iter().any(|h| b.starts_with(&format!("{h}{t}")))).unwrap();
+                    let given = if given.is_empty() { String::new() } else { format!("&{given}") };
+                    let src = format!("{}{head}{b}\nfn main() {{ f({given}) }}\n", if trusted { "unsafe\n" } else { "" });
+                    let line = src[..src.find("fn f(").unwrap()].lines().count() + 2;
+                    let ours = ku::front_for(&src, t).err().map(|e| format!("main.ku:{}: {}", e.line, e.msg));
+                    let own = with(&compiler().0, &[("main", &src)], 0).err();
+                    let ok = |e: &Option<String>| match e {
+                        Some(e) => raw && !trusted && e.starts_with(&format!("main.ku:{line}: ")) && e.contains("begins with unsafe"),
+                        None => !raw || trusted,
+                    };
+                    if !ok(&ours) || !ok(&own) { wrong.push(format!("unsafe {trusted}: {ours:?} and {own:?}\n{b}")) }
+                }
+                (!wrong.is_empty()).then(|| wrong.join("\n"))
+            }).collect::<Vec<_>>())
+        }).collect();
+        parts.into_iter().flat_map(|h| h.join().unwrap()).collect()
+    });
+    assert!(bad.is_empty(), "{}", bad.join("\n\n"))
+}
 /// Both compilers accept the same, and nothing that has an owner is left behind.
 #[test]
 fn random_flights() {

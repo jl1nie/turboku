@@ -517,7 +517,10 @@ pub fn around(id: u16, or: *event.Fun) -> *event.Fun {
 var reading: bool               // in what is done for a slice that is only read
 fn pair(t: u8) -> u8 {
     let from = top
-    ex(load.byte())
+    let op = load.byte()
+    direct = false
+    // A part of what a pointer leads to: nothing is read yet, but later nobody could tell.
+    if pointer(ex(op)) && !direct && op != STR && t & TO_READ == 0 { raw() }
     let s = solid
     let text = empty
     last = 1

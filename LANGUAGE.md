@@ -626,7 +626,7 @@ With one candidate or none, it need not be written. The body is checked against 
 
 If the first line of a file (comments aside) is `unsafe`, that file can do the following.
 
-- Read and write through pointers (`p.*`, `p[i]`, `p.x`). A pointer that was only just made, by `for p in &x` or `let p = &x`, can be used in any file. Indexing a string on the spot, as in `"0123456789"[i]`, does not need it either: the length is visible, so an index written as a number that falls outside is an error. Once put in a variable with `let p = "abc"`, it is a plain pointer and needs it.
+- Read and write through pointers (`p.*`, `p[i]`, `p.x`), also where it is not written out: `match p`, `if let A(n) = p`, `p.push(x)`. Taking a part as a slice (`p[a..b]`) counts too, since nobody could tell later where the slice came from. A pointer that was only just made, by `for p in &x` or `let p = &x`, can be used in any file. Indexing a string on the spot, as in `"0123456789"[i]`, does not need it either: the length is visible, so an index written as a number that falls outside is an error. Once put in a variable with `let p = "abc"`, it is a plain pointer and needs it.
 - Make pointers with `as`.
 - Declare assembly functions.
 - Store a slice received as a parameter in a global variable.
