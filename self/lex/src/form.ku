@@ -1,0 +1,472 @@
+// The grammar inside of functions. No types here, and one token at hand is enough: what a thing
+// is stands in how it is written. Tokens go out in the order in which the next stage needs
+// them, see common/token. A mistake is one of them, for that stage says it where it gets there;
+// from here the way leads back to `main`, which leaves out the rest of the function.
+unsafe
+use os
+use con
+use str
+use mem
+use catch
+use lex
+use token
+use why
+use put
+
+const NOWHERE: u16 = 0xffff
+var pattern_at = NOWHERE        // where the one begins that is read
+// Those found so far, for when they have to be said here.
+struct Wrong { file: u8, line: u16, what: u8, which: u8 }
+var wrong: [10]Wrong
+var many_wrong: u8
+fn fail(what: u8, t: u8) -> ! {
+    // At the end of a line the next one is counted already.
+    let at = lex.line - u16(lex.tok == token.NL)
+    if many_wrong < 10 {
+        wrong[many_wrong] = Wrong(lex.file, at, what, t)
+        many_wrong += 1
+    }
+    // It would be taken for what belongs in front of it.
+    if pattern_at != NOWHERE {
+        mem.n = pattern_at
+        put.said = 0
+    }
+    put.b(token.LINE)
+    put.w(at)
+    put.b(token.WRONG)
+    put.b(what)
+    put.b(t)
+    catch.back(&catch.place)
+    os.exit(1)
+}
+// Says all of them. For a function without an end: with it everything behind is lost.
+pub fn say() -> ! {
+    for w in &wrong[..many_wrong] {
+        lex.file = w.file
+        lex.line = w.line
+        lex.place()
+        con.write(str.from(why.texts[w.what]))
+        if w.what == why.EXPECTED { if w.which < 32 { con.write("something else") } else { print("'{w.which:c}'") } }
+        con.putc('\n')
+    }
+    os.exit(1)
+}
+fn eat(t: u8) -> bool {
+    if lex.tok != t { return false }
+    put.take()
+    return true
+}
+fn want(t: u8) { if !eat(t) { missing(t) } }
+fn missing(t: u8) -> ! {
+    if t == token.NAME { fail(why.EXPECTED_A_NAME, 0) }
+    fail(why.EXPECTED, t)
+}
+// The same, but nobody needs it.
+fn leave(t: u8) {
+    if lex.tok != t { missing(t) }
+    put.next()
+}
+
+// ---- what is written first and needed last ----
+struct Part { at: u16, size: u16, line: u16 }
+fn part() -> Part {
+    put.line()
+    pattern_at = mem.n
+    return Part(mem.n, 0, put.said)
+}
+fn ends(p: &mut Part) {
+    p.size = mem.n - p.at
+    pattern_at = NOWHERE
+    // It goes over several lines: the next token says its own.
+    if put.said != p.line { put.said = 0 }
+}
+// Takes it from where it is to the end.
+fn last(p: &Part) {
+    if put.said != p.line {
+        put.b(token.LINE)
+        put.w(p.line)
+    }
+    put.said = 0
+    for i in 0..p.size { put.b(mem.code[p.at + i]) }
+    mem.n -= p.size
+    for i in p.at..mem.n { mem.code[i] = mem.code[i + p.size] }
+}
+
+// ---- types ----
+var half: bool                  // the first > of a >> is used
+pub fn begin() {
+    half = false
+    pattern_at = NOWHERE
+}
+fn ty() {
+    match lex.tok {
+        token.FN => {
+            put.take()
+            want('(')
+            while lex.tok != ')' {
+                if eat('&') { eat(token.MUT) }
+                ty()
+                if !eat(',') { break }
+            }
+            want(')')
+            if eat(token.ARROW) { ty() }
+        }
+        '*' => {
+            put.take()
+            ty()
+        }
+        '(' => {
+            loop {
+                put.take()
+                ty()
+                if lex.tok != ',' { break }
+            }
+            want(')')
+        }
+        '[' => {
+            put.take()
+            if eat(']') { eat(token.MUT) } else {
+                eat(token.DOTS)
+                expr()
+                want(']')
+            }
+            ty()
+        }
+        _ => {
+            want(token.NAME)
+            if eat('.') { want(token.NAME) }
+            if eat('<') {
+                ty()
+                if eat(',') { ty() }
+                // The last may have a = behind it, which is for others.
+                if lex.tok == token.SHR && !half { half = true } else if lex.tok != token.GE {
+                    if lex.tok == token.SHR { put.take() } else { want('>') }
+                    half = false
+                }
+            }
+        }
+    }
+}
+
+// ---- the head of a function ----
+// `from a`, `from (a, b)` or `from static`, behind the result of a function.
+var params: [8]u16              // their names, by number
+var many: u8
+fn leads() {
+    lex.next()
+    let all = lex.tok == '('
+    if all { lex.next() }
+    var mask: u8 = 0
+    loop {
+        if lex.tok != token.NAME { lex.bad("behind from comes the name of a parameter, or static") }
+        if lex.name.n != token.STATIC {
+            var i: u8 = 0
+            while i != many && params[i] != lex.name.n { i += 1 }
+            if i == many { lex.bad("behind from comes the name of a parameter, one of the first eight") }
+            mask |= 1 << i
+        }
+        lex.next()
+        if !all { break }
+        if lex.tok == ')' {
+            lex.next()
+            break
+        }
+        if lex.tok != ',' { lex.bad("expected ',' or ')'") }
+        lex.next()
+    }
+    put.b(token.LEADS)
+    put.b(mask)
+}
+// To the { of the body.
+pub fn head() {
+    many = 0
+    want('(')
+    while lex.tok != ')' {
+        if lex.tok == token.NAME && many < 8 {
+            params[many] = lex.name.n
+            many += 1
+        }
+        want(token.NAME)
+        want(':')
+        if eat('&') { eat(token.MUT) }
+        ty()
+        if !eat(',') { break }
+    }
+    want(')')
+    if eat(token.ARROW) && !eat('!') {
+        ty()
+        if lex.tok == token.NAME && lex.name.n == token.FROM { leads() }
+    }
+}
+
+// ---- patterns ----
+// A name; with a file or an enum in front of it, 1; with names for its values, 2.
+fn pattern() -> u8 {
+    var r: u8 = 0
+    if lex.tok != '(' {
+        let from = mem.n
+        want(token.NAME)
+        // `file.NAME` went at once.
+        if mem.n - from > 3 { r = 1 }
+        while eat('.') {
+            want(token.NAME)
+            r = 1
+        }
+    }
+    if eat('(') {
+        while lex.tok != ')' {
+            if eat('&') { eat(token.MUT) }
+            want(token.NAME)
+            if !eat(',') { break }
+        }
+        want(')')
+        r = 2
+    }
+    return r
+}
+fn names() {
+    if eat('(') {
+        loop {
+            names()
+            if !eat(',') { break }
+        }
+        want(')')
+    } else { want(token.NAME) }
+}
+
+// ---- expressions ----
+// Up to the ')'.
+fn list(end: u8) {
+    while lex.tok != end {
+        expr()
+        if !eat(',') { break }
+    }
+    want(end)
+}
+fn primary() {
+    let t = lex.tok
+    match t {
+        token.NAME | token.NUM | token.STR | token.TRUE | token.FALSE | token.NULL => put.take()
+        '(' => {
+            put.take()
+            expr()
+            if eat(token.DOTS) { expr() } else { while eat(',') { expr() } }
+            want(')')
+        }
+        '[' => {
+            put.take()
+            list(']')
+        }
+        '|' | token.OR => {
+            put.take()
+            if t == '|' {
+                while lex.tok != '|' {
+                    names()
+                    if !eat(',') { break }
+                }
+                want('|')
+            }
+            if lex.tok == '{' { block(true) } else { expr() }
+        }
+        token.PRINT | token.FORMAT => {
+            put.take()
+            want('(')
+            if t == token.FORMAT {
+                expr()
+                want(',')
+            }
+            while !eat(')') {
+                if !eat(token.STR) {
+                    want('{')
+                    expr()
+                    eat(token.NUM)
+                    want('}')
+                }
+            }
+        }
+        token.SIZEOF => {
+            put.take()
+            want('(')
+            ty()
+            want(')')
+        }
+        token.IF | token.MATCH | token.LOOP | '{' => whole(true)
+        _ => fail(why.EXPECTED_AN_EXPRESSION, 0)
+    }
+}
+fn unary() {
+    while lex.tok == '-' || lex.tok == '~' || lex.tok == '!' || lex.tok == '&' {
+        // `&mut` only stands in front of a =>, which the next stage knows.
+        if eat('&') { eat(token.MUT) } else { put.take() }
+    }
+    primary()
+    loop {
+        match lex.tok {
+            token.AT => put.take()
+            '.' => {
+                put.take()
+                if !eat(token.NUM) { want(token.NAME) }
+            }
+            '[' => {
+                put.take()
+                if lex.tok != token.DOTS { expr() }
+                if eat(token.DOTS) && lex.tok != ']' { expr() }
+                want(']')
+            }
+            '(' => {
+                put.take()
+                list(')')
+            }
+            '?' => {
+                put.take()
+                eat(token.STR)
+            }
+            token.AS => {
+                put.take()
+                ty()
+            }
+            _ => return
+        }
+    }
+}
+fn on(least: u8) {
+    loop {
+        let i = token.sign(lex.tok)
+        if i == 18 || token.tight[i] <= least { return }
+        put.take()
+        if i == 0 && least == 0 && lex.tok == token.LET { let_() } else { above(token.tight[i]) }
+    }
+}
+fn above(least: u8) {
+    unary()
+    on(least)
+}
+fn expr() { above(0) }
+fn let_() {
+    put.take()
+    var p = part()
+    pattern()
+    ends(&p)
+    leave('=')
+    above(2)
+    put.b('=')
+    last(&p)
+}
+fn condition() {
+    if lex.tok == token.LET { let_() } else { unary() }
+    on(0)
+}
+
+// ---- statements ----
+fn lines() { while lex.tok == token.NL || lex.tok == ';' { put.take() } }
+// `valued`: what the last one gives may be wanted.
+pub fn block(valued: bool) {
+    want('{')
+    lines()
+    while !eat('}') {
+        let at = mem.n
+        stmt(valued)
+        lines()
+        if valued && lex.tok == '}' {
+            put.b(0)
+            for i in (at + 1..mem.n).rev() { mem.code[i] = mem.code[i - 1] }
+            mem.code[at] = token.LAST
+        }
+    }
+}
+fn binding() {
+    put.take()
+    eat(token.MUT)
+    var p = part()
+    let how = pattern()
+    ends(&p)
+    var typed = false
+    if how == 0 && eat(':') {
+        typed = true
+        ty()
+    }
+    if lex.tok != '=' && lex.tok != token.GE {
+        if how != 0 { missing('=') }
+        return
+    }
+    put.take()
+    let sign = mem.n - 1
+    expr()
+    if lex.tok == token.ELSE && !typed {
+        mem.code[sign] = token.ELSE
+        put.next()
+        block(false)
+        last(&p)
+    } else if how == 1 { missing('(') }
+}
+// Those that begin with a word and end with a block.
+fn whole(valued: bool) {
+    let t = lex.tok
+    if t == '{' {
+        block(valued)
+        return
+    }
+    put.take()
+    match t {
+        token.IF => {
+            condition()
+            block(valued)
+            if put.otherwise() {
+                put.take()
+                if lex.tok == token.IF { whole(valued) } else { block(valued) }
+            }
+        }
+        token.WHILE => {
+            condition()
+            block(false)
+        }
+        token.LOOP => block(false)
+        token.FOR => {
+            var p = part()
+            names()
+            ends(&p)
+            leave(token.IN)
+            expr()
+            if eat(token.DOTS) { expr() }
+            put.b(token.IN)
+            last(&p)
+            block(false)
+        }
+        _ => {
+            expr()
+            want('{')
+            lines()
+            while !eat('}') {
+                loop {
+                    above(4)
+                    if !eat('|') { break }
+                }
+                want(token.FAT)
+                if lex.tok == '{' { block(valued) } else { stmt(valued) }
+                eat(',')
+                lines()
+            }
+        }
+    }
+}
+fn stmt(valued: bool) {
+    let t = lex.tok
+    match t {
+        token.LET | token.VAR => binding()
+        token.IF | token.WHILE | token.LOOP | token.FOR | token.MATCH | '{' => {
+            whole(valued)
+            return
+        }
+        token.BREAK | token.RETURN | token.CONTINUE => {
+            put.take()
+            if t != token.CONTINUE && lex.tok != token.NL && lex.tok != '}' && lex.tok != ';' && lex.tok != ',' { expr() }
+        }
+        _ => {
+            expr()
+            // = and those with one behind them, which are no operators.
+            if lex.tok == '=' || lex.tok >= 128 && lex.tok < token.FN || lex.tok == 0xde || lex.tok == 0xfc { put.take()
+                expr() }
+        }
+    }
+    if lex.tok == token.NL || lex.tok == ';' { lines() } else if lex.tok != '}' && lex.tok != ',' { fail(why.EXPECTED_END_OF, 0) }
+}

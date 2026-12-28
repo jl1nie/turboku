@@ -6,17 +6,14 @@ use mem
 use oops
 
 var file: Option<os.File>
-var buf: [128]u8
+var buf: [256]u8
 var k: u8
 pub var ids: u16                // numbers given to symbols
 
 pub fn byte(x: u8) {
     buf[k] = x
     k += 1
-    if k == 128 {
-        k = 0
-        send(128)
-    }
+    if k == 0 { send(256) }
 }
 fn send(n: u16) {
     if oops.count != 0 { return }
@@ -49,7 +46,16 @@ pub fn string(s: []u8) -> u16 {
 }
 // What was put into memory in the meantime.
 pub fn body() {
-    for c in mem.made() { byte(c) }
+    var rest = mem.made()
+    while rest.len != 0 {
+        var n = 256 - u16(k)
+        if n > rest.len { n = rest.len }
+        let to = &buf[k]
+        for i in 0..n { to[i] = rest[i] }
+        k += u8(n)
+        if k == 0 { send(256) }
+        rest = rest[n..]
+    }
     mem.n = 0
 }
 pub fn end() {

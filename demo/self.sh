@@ -29,7 +29,7 @@ all() {
 	mkdir "$2"
 	cp -r "$w/kit/lib" "$w/kit/parts" "$2/"
 	pids=
-	for p in ku lex parse borrow lower opt gen gen2 cache link tku; do
+	for p in ku lex parse borrow lower opt gen gen2 cache link pack tku; do
 		case $p in
 		ku) one "$1" "$2" self/ku ku & ;;
 		tku) one "$1" "$2" tku tku & ;;
@@ -38,6 +38,8 @@ all() {
 		pids="$pids $!"
 	done
 	for p in $pids; do wait "$p"; done
+	# the library made ahead, by these
+	(cd "$2" && "$ku" run --max 20000000000 ku -- -l -L .) > "$2.log" 2>&1 || { cat "$2.log" >&2; return 1; }
 }
 all "$w/kit" "$w/new1"
 all "$w/new1" "$w/new2"

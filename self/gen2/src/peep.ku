@@ -10,34 +10,47 @@ use gen
 use say
 
 const GONE: u8 = 255
-var list = say.NOWHERE as **ins.Ins
-var n: u16
 // What is needed at a place: registers, and a bit for each variable. Kept for the labels, in
 // their `s`.
 const BITS: u8 = 6
 struct Need { r: u8, v: [BITS]u8 }
 var now: Need
-var before: u16
 
-// The list as an array.
-fn collect() {
-    n = 1
-    var i = gen.head
-    loop {
-        while let Some(k) = i.next && k.op == GONE { i.next = k.next }
-        let Some(k) = i.next else { break }
-        i = k
-        n += 1
+// Goes down the list. The one after this is taken first, so this one may go away.
+struct Each { at: Option<*ins.Ins> } next next_ins
+fn next_ins(w: &mut Each) -> Option<*ins.Ins> {
+    let i = w.at
+    if let Some(k) = i { w.at = k.next }
+    return i
+}
+fn from(i: Option<*ins.Ins>) -> Each { return Each(i) }
+fn all() -> Each { return Each(Some(gen.head)) }
+// And up, without a second list: `turn` makes each lead to the one before it, and `up` gives
+// the last of these and puts it right again. So from where it is, `next` leads down as ever,
+// and `above` leads up. It has to go up to the end.
+var above: Option<*ins.Ins>
+var below: Option<*ins.Ins>
+fn turn() {
+    above = None
+    below = None
+    for i in all() {
+        i.next = above
+        above = Some(i)
     }
-    mem.high = before
-    list = mem.take(n * 2) as **ins.Ins
-    n = 0
-    var rest: Option<*ins.Ins> = Some(gen.head)
-    while let Some(i) = rest {
-        list[n] = i
-        if i.op == ins.LABEL { i.s = mem.take(sizeof(Need)) as u16 }
-        n += 1
-        rest = i.next
+}
+fn up() -> Option<*ins.Ins> {
+    let l = above
+    if let Some(i) = l {
+        above = i.next
+        i.next = below
+        below = l
+    }
+    return l
+}
+// Takes out those that are gone.
+fn clean() {
+    for i in all() {
+        while let Some(k) = i.next && k.op == GONE { i.next = k.next }
     }
 }
 fn empty(o: *Need) {
@@ -81,7 +94,7 @@ fn through(i: *ins.Ins) {
     }
 }
 fn liveness() {
-    for i in list[..n] {
+    for i in all() {
         if i.op == ins.LABEL {
             empty(i.s as *Need)
             i.push = 0
@@ -91,7 +104,8 @@ fn liveness() {
     while again {
         again = false
         empty(&now)
-        for i in list[..n].rev() {
+        turn()
+        while let Some(i) = up() {
             if i.op == ins.LABEL {
                 let o = i.s as *Need
                 var differ = o.r != now.r
@@ -109,22 +123,25 @@ fn liveness() {
         }
     }
 }
+// Without a jump back all that is needed behind a place is known when the walk comes to it,
+// so what nobody needs can go at once. Only with one it has to be found out before.
+var backs: bool
 fn dead() -> bool {
-    liveness()
+    if backs { liveness() }
     empty(&now)
     var hit = false
-    for k in (1..n).rev() {
-        let i = list[k]
+    turn()
+    while let Some(i) = up() {
         behind(i)
-        if i.op < ins.LABEL && i.op != ins.PSHS && i.op != ins.LEAS && i.mode != ins.ABS && useless(i, list[k - 1]) {
+        if i.op == ins.LABEL { (i.s as *Need).* = now } else if i.op < ins.LABEL && i.op != ins.PSHS && i.op != ins.LEAS && i.mode != ins.ABS && useless(i) {
             i.op = GONE
             hit = true
         } else { through(i) }
     }
-    if hit { collect() }
+    if hit { clean() }
     return hit
 }
-fn useless(i: *ins.Ins, p: *ins.Ins) -> bool {
+fn useless(i: *ins.Ins) -> bool {
     let writes = ins.stores(i) || ins.both(i)
     var idle = false
     var plain = false
@@ -149,6 +166,7 @@ fn useless(i: *ins.Ins, p: *ins.Ins) -> bool {
         }
     }
     // Read back at once.
+    let Some(p) = above else { return false }
     return plain && i.op <= ins.LDY && p.op == i.op + ins.STA && p.mode == ins.SLOT && p.s == i.s && p.o == i.o
 }
 fn lea_reg(op: u8) -> u8 {
@@ -174,10 +192,10 @@ fn steps() -> bool {
     empty(&now)
     // Whether X is needed behind the next one.
     var after = true
-    for j in (1..n).rev() {
-        let l = list[j]
+    turn()
+    while let Some(l) = up() {
         behind(l)
-        if j + 1 < n && direct(l, list[j + 1], after) { hit = true }
+        if let Some(k) = l.next && direct(l, k, after) { hit = true }
         after = now.r & ins.X != 0
         let flags = now.r & ins.NZV != 0
         // As it stands: what follows only makes less of it.
@@ -194,7 +212,7 @@ fn steps() -> bool {
         if !up { size = 0 - d }
         // Back to the earliest use with the right distance; the later ones can be adjusted.
         var best: Option<*ins.Ins> = None
-        for i in list[1..j].rev() {
+        for i in from(above) {
             if i.op == GONE { continue }
             if stops(i) || ins.defs(i) & r != 0 { break }
             if ins.uses(i) & r != 0 {
@@ -203,10 +221,9 @@ fn steps() -> bool {
             }
         }
         if let Some(b) = best {
-            var rest = b.next
-            while let Some(i) = rest && i != l {
+            for i in from(above) {
+                if i == b { break }
                 if i.op != GONE && i.mode == ins.IX && i.r == r { i.o -= d }
-                rest = i.next
             }
             b.mode = ins.DEC
             if up { b.mode = ins.INC }
@@ -217,7 +234,7 @@ fn steps() -> bool {
         }
         if !up {
             // On to the next use without a distance.
-            for i in list[j + 1..n] {
+            for i in from(l.next) {
                 if i.op != GONE {
                     if stops(i) { break }
                     if (ins.uses(i) | ins.defs(i)) & r != 0 {
@@ -233,7 +250,7 @@ fn steps() -> bool {
             }
         }
     }
-    if hit { collect() }
+    if hit { clean() }
     return hit
 }
 // `ldx slot` and `op ,x` without X afterwards: `op [slot]`. `after`: X is needed.
@@ -257,6 +274,10 @@ fn real(l: *ins.Ins) -> *ins.Ins {
     }
     return r
 }
+fn goes(l: *ins.Ins) {
+    l.r = 1
+    if l.push != 0 { backs = true }
+}
 fn jumps() -> bool {
     var hit = false
     var rest: Option<*ins.Ins> = Some(gen.head)
@@ -273,7 +294,10 @@ fn jumps() -> bool {
                 i.s = t as u16
             }
         }
-        if i.op == ins.LABEL { i.r = 0 }
+        if i.op == ins.LABEL {
+            i.r = 0
+            i.push = 0
+        }
         rest = i.next
     }
     var tables = gen.tables
@@ -311,15 +335,15 @@ fn jumps() -> bool {
             }
         }
     }
-    // Labels that nobody uses.
-    rest = Some(gen.head)
-    while let Some(i) = rest {
-        if i.op == ins.BR { (i.s as *ins.Ins).r = 1 }
+    // Labels that nobody uses, and whether somebody goes to one that is above.
+    backs = false
+    for i in all() {
+        if i.op == ins.LABEL { i.push = 1 }
+        if i.op == ins.BR { goes(i.s as *ins.Ins) }
         if i.op == ins.JMP {
             let q = i.s as *gen.Table
-            for j in 0..q.n { q.to[j].r = 1 }
+            for j in 0..q.n { goes(q.to[j]) }
         }
-        rest = i.next
     }
     rest = Some(gen.head)
     while let Some(i) = rest {
@@ -329,7 +353,6 @@ fn jumps() -> bool {
         }
         rest = i.next
     }
-    if hit { collect() }
     return hit
 }
 
@@ -355,10 +378,9 @@ fn next(from: Option<*tree.Var>) -> Option<*tree.Var> {
     if n == None { return Some(&gen.temps[0]) }
     return n
 }
-// Whether the flags are needed at instruction k, as far as that is easy to see.
-fn flags_used(k: u16) -> bool {
-    for j in k..n {
-        let i = list[j]
+// Whether the flags are needed from there on, as far as that is easy to see.
+fn flags_used(k: Option<*ins.Ins>) -> bool {
+    for i in from(k) {
         if i.op == GONE { continue }
         if ins.uses(i) & ins.NZV != 0 || stops(i) { return true }
         if ins.defs(i) & ins.NZV != 0 { return false }
@@ -367,9 +389,8 @@ fn flags_used(k: u16) -> bool {
 }
 // Short loops that count in memory though nobody needs A: `dec n,s`, `bne` becomes `deca`, `bne`.
 fn in_a() -> bool {
-    for k in 4..n {
-        let d = list[k - 1]
-        if list[k].op == ins.BR && list[k].r == 0x26 && d.op == ins.DEC_ && let Some(v) = known(d) && count_in_a(k, v) {
+    for d in all() {
+        if d.op == ins.DEC_ && let Some(k) = d.next && k.op == ins.BR && k.r == 0x26 && let Some(v) = known(d) && count_in_a(d, k, v) {
             d.op = ins.DECA
             d.mode = ins.NO
             return true
@@ -377,29 +398,35 @@ fn in_a() -> bool {
     }
     return false
 }
-fn count_in_a(k: u16, v: *tree.Var) -> bool {
-    let top = list[k].s as *ins.Ins
+fn count_in_a(d: *ins.Ins, b: *ins.Ins, v: *tree.Var) -> bool {
+    let top = b.s as *ins.Ins
     if (top.s as *Need).r & ins.A != 0 { return false }
     // From where it gets its number to the end of the loop: one label, no A. Nobody else
     // looks at it or comes to the label.
-    var m: u16 = 0
+    var m: Option<*ins.Ins> = None
+    var l = gen.head            // the one before that
+    var p = l
+    var ahead = true            // not at the end of the loop yet
     var begun = false
     // Whether something looks at the flags of the store.
     var asked = (top.s as *Need).r & ins.NZV != 0
-    for q in 1..n {
-        let i = list[q]
+    for i in all() {
+        if i == b { ahead = false }
         if i.mode >= ins.SLOT && i.s as *tree.Var == v && known(i) != None {
-            if m == 0 && i.op == ins.STB { m = q } else if q != k - 1 { return false }
+            if m == None && i.op == ins.STB {
+                m = Some(i)
+                l = p
+            } else if i != d { return false }
         }
-        if i.op == ins.BR && i.s as *ins.Ins == top && q != k { return false }
-        if m != 0 && q < k {
+        if i.op == ins.BR && i.s as *ins.Ins == top && i != b { return false }
+        if m != None && ahead {
             if i.op == ins.BR && !begun { asked = true }
             if i == top { begun = true } else if stops(i) && i.op != ins.BR || (ins.uses(i) | ins.defs(i)) & ins.A != 0 { return false }
         }
+        p = i
     }
     if !begun { return false }
-    let l = list[m - 1]
-    let from = list[m]
+    let Some(from) = m else { return false }
     if l.op == ins.LDB && l.mode == ins.IMM {
         from.op = ins.LDA
         from.mode = ins.IMM
@@ -431,7 +458,7 @@ fn frame() {
         rest = next(rest)
     }
     saved = 0
-    for i in list[..n] {
+    for i in all() {
         if i.op < ins.LABEL {
             let d = ins.defs(i)
             saved |= d & (ins.Y | ins.U) | ins.uses(i) & ins.U
@@ -445,9 +472,7 @@ fn frame() {
     values = 0
     // Values saved first of all are pushed together with the registers.
     var touched: u8 = 0
-    var k: u16 = 1
-    while k < n {
-        let i = list[k]
+    for i in from(gen.head.next) {
         if stops(i) { break }
         if i.mode == ins.SLOT && (i.op == ins.STB || i.op == ins.STD || i.op == ins.STX) && i.o == 0 {
             let v = i.s as *tree.Var
@@ -455,19 +480,17 @@ fn frame() {
             if i.op == ins.STD { r = ins.D }
             if i.op == ins.STX { r = ins.X }
             if v.flags & gen.STACKED == 0 && v.off == FREE && u16(width(i)) == v.size && (pushed | touched) & r == 0 {
-                if !flags_used(k + 1) {
+                if !flags_used(i.next) {
                     pushed |= r
                     values += v.size
                     v.off = u16(r)
                     i.op = GONE
-                    k += 1
                     continue
                 }
             }
         }
         if i.mode >= ins.ABS || i.op == ins.LEAS || i.op == ins.PSHS { break }
         touched |= ins.defs(i)
-        k += 1
     }
     // The most used next to the stack pointer, large ones last.
     locals = 0
@@ -509,6 +532,199 @@ fn frame() {
         rest = next(rest)
     }
 }
+// ---- the frame where it is needed ----
+// All that is done first (push Y and U, make room, put the parameters where they belong) goes
+// to where something needs it. Ways that end before that have none of it, and the others do the
+// same as ever, only later, so none is slower. It can wait until
+// - somebody uses Y, U or the stack; but what only looks through the pointer that came in X
+//   and belongs in U or Y does it with X,
+// - a register changes in which a parameter came that is still wanted, or
+// - a way joins on which the frame is there already.
+// Where a way without it joins and nobody needs it any more, it goes away before that. This
+// alone costs something: a return would take it away at once. It is less than the others gain.
+const MAKE: u8 = 0x80           // in `w`: in front of this the frame is made,
+const DROP: u8 = 0x40           // or taken away
+var moved: bool
+var settled: bool               // what is known of the labels is true
+// The first instructions, which put parameters where they belong: from which register, and to
+// which, or 0 for the stack.
+struct Move { from: u8, to: u8 }
+const MOVES: u8 = 4
+var moves: [MOVES]Move
+var first: u8                   // how many
+var begin: Option<*ins.Ins>     // the one behind them
+var home: u8                    // what the pointer in X is put into: Y, U or 0
+var fixed: bool                 // somebody has the address of what is in the frame
+var early: bool                 // it ends somewhere without a frame
+// What is known of a label, in its `push`:
+const LATE: u8 = 1              // the frame is there
+const MORE: u8 = 2              // somebody behind it needs the frame
+const FREE_: u8 = 4             // a way comes there on which nobody did
+fn is(l: *ins.Ins, what: u8) -> bool { return l.push & what != 0 }
+// True when that is news.
+fn tell(l: *ins.Ins, what: u8) -> bool {
+    let news = !is(l, what)
+    l.push |= what
+    return news
+}
+// Where a jump may go: the labels one by one.
+fn target(i: *ins.Ins, j: u8) -> Option<*ins.Ins> {
+    if i.op == ins.BR && j == 0 { return Some(i.s as *ins.Ins) }
+    if i.op == ins.JMP {
+        let t = i.s as *gen.Table
+        if j < u8(t.n) { return Some(t.to[j]) }
+    }
+    return None
+}
+// Tells it to all of them, or asks (`tells` false) whether one has it.
+fn targets(i: *ins.Ins, what: u8, tells: bool) -> bool {
+    var j: u8 = 0
+    var r = false
+    while let Some(l) = target(i, j) {
+        if tells { r = tell(l, what) || r } else { r = is(l, what) || r }
+        j += 1
+    }
+    return r
+}
+fn entry() {
+    first = 0
+    home = 0
+    begin = gen.head.next
+    while first < MOVES && let Some(i) = begin {
+        var to: u8 = 0
+        if i.mode == ins.IX && i.r == ins.X && i.o == 0 && (i.op == ins.LEAU || i.op == ins.LEAY) {
+            to = ins.defs(i) & (ins.Y | ins.U)
+            home = to
+        } else if i.op == ins.TFR && i.r != ins.Y && u8(i.o) & (ins.Y | ins.U) != 0 { to = u8(i.o) } else if i.mode != ins.SLOT || i.op != ins.STB && i.op != ins.STD && i.op != ins.STX { return }
+        moves[first] = Move(ins.uses(i), to)
+        first += 1
+        begin = i.next
+    }
+}
+// Whether somebody from there on may want the parameter.
+fn lives(k: Option<*ins.Ins>, to: u8) -> bool {
+    for i in from(k) {
+        if i.op == GONE { continue }
+        if i.op == ins.RET { return false }
+        if to == 0 && (i.op == ins.LABEL || i.op == ins.BR || i.mode == ins.SLOT || i.mode == ins.SLOTI) || ins.uses(i) & to != 0 || i.op == ins.JMP { return true }
+        if ins.defs(i) & to != 0 { return false }
+        if i.op == ins.LABEL { return (i.s as *Need).r & to != 0 }
+        if i.op == ins.BR {
+            if ((i.s as *ins.Ins).s as *Need).r & to != 0 { return true }
+            if ends(i) { return false }
+        }
+    }
+    return true
+}
+// Whether it needs the frame for what it does itself.
+fn framed(i: *ins.Ins) -> bool { return i.op == ins.PSHS || i.op == ins.LEAS || i.mode == ins.SLOT || i.mode == ins.SLOTI || (ins.defs(i) | ins.uses(i)) & saved != 0 }
+// leax ,u
+fn no_step(i: *ins.Ins) -> bool { return i.op == ins.LEAX && i.mode == ins.IX && i.r == home && i.o == 0 }
+// Whether X does instead of `home`.
+fn by_x(i: *ins.Ins) -> bool {
+    if home == 0 || i.op >= ins.LABEL || i.r != home || ins.defs(i) & saved != 0 { return false }
+    if i.op == ins.TFR { return true }
+    return i.mode >= ins.IX && i.mode <= ins.IXD && i.op != ins.STU && i.op != ins.STY && i.op != ins.CMPU && i.op != ins.CMPY
+}
+fn needs(i: *ins.Ins) -> bool {
+    if framed(i) && !by_x(i) { return true }
+    if no_step(i) { return false }
+    for m in &moves[..first] { if ins.defs(i) & m.from != 0 && lives(i.next, m.to) { return true } }
+    return false
+}
+// Finds out behind which labels, and behind which jumps (in `o`), the frame is needed.
+fn wants() -> bool {
+    var news = false
+    var more = false
+    turn()
+    while let Some(i) = up() {
+        if i.op == GONE { continue }
+        if i.op == ins.LABEL {
+            if more && tell(i, MORE) { news = true }
+            more = is(i, MORE)
+            continue
+        }
+        if ends(i) { more = false }
+        if i.op == ins.BR { i.o = u16(more) }
+        more = more || framed(i) || targets(i, MORE, false)
+    }
+    return news
+}
+// And where a way comes on which nobody needed it.
+fn ways() -> bool {
+    var news = false
+    var free = true
+    for i in from(begin) {
+        if i.op == GONE { continue }
+        if i.op == ins.LABEL {
+            if free { tell(i, FREE_) }
+            free = is(i, FREE_)
+        } else if free {
+            if targets(i, FREE_, true) { news = true }
+            free = !ends(i) && (i.op == ins.BR || !needs(i))
+        }
+    }
+    return news
+}
+// Goes through it once. With `do` it is changed, too.
+fn sweep(do: bool) -> bool {
+    var news = false
+    var late = false
+    var live = true
+    early = false
+    for i in from(begin) {
+        if i.op == GONE { continue }
+        var mark: u8 = 0
+        if i.op == ins.LABEL {
+            if live && late != is(i, LATE) {
+                if !late { mark = MAKE } else if !fixed && i.push == FREE_ { mark = DROP } else {
+                    tell(i, LATE)
+                    news = true
+                }
+            }
+            late = is(i, LATE)
+            live = true
+        } else {
+            if late {
+                if i.op == ins.BR && i.o == 0 && !fixed && (i.s as *ins.Ins).push == FREE_ { mark = DROP }
+            } else if targets(i, LATE, false) || i.op != ins.BR && needs(i) { mark = MAKE } else if do && by_x(i) {
+                if no_step(i) && !flags_used(i.next) { i.op = GONE } else { i.r = ins.X }
+            }
+            if mark != 0 { late = !late }
+            if late && targets(i, LATE, true) { news = true }
+            if i.op == ins.RET {
+                if !late { early = true }
+                if do { i.push = u8(!late) }
+            }
+            if ends(i) { live = false }
+        }
+        if do { i.w |= mark }
+    }
+    return news
+}
+fn move() {
+    moved = false
+    if !settled || pushed == 0 && locals == 0 { return }
+    // Stores change the flags, which somebody may look at where the frame is made. And what is
+    // pushed has to be among the moves.
+    var size: u16 = 0
+    for i in from(gen.head.next) {
+        if Some(i) == begin { break }
+        if i.op == GONE { size += (i.s as *tree.Var).size } else if i.mode == ins.SLOT { return }
+    }
+    if size != values { return }
+    fixed = false
+    for i in all() {
+        if i.op == ins.LABEL { i.push = 0 }
+        if ins.is_lea(i.op) && i.mode == ins.SLOT { fixed = true }
+    }
+    while wants() { }
+    while ways() { }
+    while sweep(false) { }
+    if !early { return }
+    sweep(true)
+    moved = true
+}
 // Registers that a return can pull to give back the frame, and whether it takes a `leas`.
 fn pulls(gives: u8) -> u8 {
     let size = locals + values
@@ -534,8 +750,13 @@ fn bytes_in(m: u8) -> u8 {
     for i in 0..5 { if (m >> i) & 1 != 0 { k += 1 + u8(i >= 2) } }
     return k
 }
+// The jumps, as long as there is something to do.
+fn straight() -> bool {
+    var hit = false
+    while jumps() { hit = true }
+    return hit
+}
 pub fn tidy() {
-    before = mem.high
     var rest = next(None)
     var k: u16 = 0
     while let Some(v) = rest {
@@ -543,21 +764,25 @@ pub fn tidy() {
         k += 1
         rest = next(rest)
     }
-    collect()
+    // What was known at the labels is not needed any more.
+    for i in all() { if i.op == ins.LABEL { i.s = mem.take(sizeof(Need)) as u16 } }
+    settled = false
     for i in 0..12 {
-        var more = true
-        while more {
-            more = jumps()
-            more = dead() || more
+        // One walk finds all that is of no use, unless there is a jump back.
+        straight()
+        while dead() { if !straight() && !backs { break } }
+        if !steps() && !in_a() {
+            settled = true
+            break
         }
-        if !steps() && !in_a() { break }
     }
+    entry()
     frame()
     high = 0
     low = 0
     if pushed != 0 { add(5 + bytes_in(pushed), 8, 2) }
     if locals != 0 { add(5, 8, 2) }
-    for i in list[..n] {
+    for i in all() {
         if i.op == ins.RET {
             var m = pulls(i.r) | saved
             if locals + values != 0 && m == saved { add(5, gen.often[i.w], 2) }
@@ -641,9 +866,64 @@ fn gives_back(r: u8) {
         obj.byte(mask(m) | 0x80)
     } else { obj.byte(0x39) }
 }
+// Those that only do something to registers and memory.
+fn other(i: *ins.Ins, sym: u16, start: u16) {
+    match i.op {
+        ins.TFR => {
+            obj.byte(0x1f)
+            obj.byte(tfr_code(i.r) << 4 | tfr_code(u8(i.o)))
+        }
+        ins.PSHS => {
+            obj.byte(0x34)
+            obj.byte(mask(i.r))
+        }
+        _ => {
+            if i.op >= ins.CLRA { obj.byte(ins.first(i.op)) } else if ins.is_lea(i.op) { operand(i, 0, 0) } else if i.op >= ins.NEG { operand(i, 0x20, 0x30) } else if i.mode == ins.LAB {
+                code(i.op, 0)
+                obj.to_sym(sym, (i.s as *ins.Ins).o - start)
+            } else if i.mode == ins.IMM {
+                code(i.op, 0)
+                if ins.is_word(i.op) { obj.word(i.o) } else { obj.byte(u8(i.o)) }
+            } else if i.mode == ins.IMMS {
+                code(i.op, 0)
+                obj.to_sym(i.s, i.o)
+            } else { operand(i, 0x20, 0x30) }
+        }
+    }
+}
+// Pushes the registers and makes room.
+fn make() {
+    if pushed != 0 {
+        obj.byte(0x34)
+        obj.byte(mask(pushed))
+    }
+    if locals != 0 {
+        obj.byte(0x32)
+        indexed(ins.S, 0 - locals, 0)
+    }
+    if !moved { return }
+    for i in from(gen.head.next) {
+        if Some(i) == begin { break }
+        if i.op == ins.LEAY {
+            // tfr x,y: it leaves the flags as they are.
+            obj.word(0x1f12)
+        } else if i.op != GONE { other(i, 0, 0) }
+    }
+}
+fn drop_() {
+    if locals + values != 0 {
+        obj.byte(0x32)
+        indexed(ins.S, locals + values, 0)
+    }
+    if saved != 0 {
+        obj.byte(0x35)
+        obj.byte(mask(saved))
+    }
+}
 // The bytes, once to count them and again as long as a jump turns out to be too far for its
 // short form; then for good.
 pub fn write(sym: u16) {
+    move()
     obj.begin(sym)
     let start = obj.here
     obj.dry = true
@@ -652,7 +932,7 @@ pub fn write(sym: u16) {
         obj.here = start
         all_bytes(sym, start)
         again = false
-        for i in list[..n] {
+        for i in all() {
             if i.op == ins.BR && i.push == 0 {
                 let far = ((i.s as *ins.Ins).o - i.o) as i16
                 if far < -128 || far > 127 {
@@ -680,25 +960,17 @@ fn branch(i: *ins.Ins) {
     obj.word((i.s as *ins.Ins).o - obj.here - 2)
 }
 fn all_bytes(sym: u16, start: u16) {
-    var j: u16 = 0
-    while j < n {
-        let i = list[j]
-        j += 1
+    var rest: Option<*ins.Ins> = Some(gen.head)
+    while let Some(i) = rest {
+        rest = i.next
+        if i.w & MAKE != 0 { make() }
+        if i.w & DROP != 0 { drop_() }
         match i.op {
             GONE => {}
-            ins.ENTER => {
-                if pushed != 0 {
-                    obj.byte(0x34)
-                    obj.byte(mask(pushed))
-                }
-                if locals != 0 {
-                    obj.byte(0x32)
-                    indexed(ins.S, 0 - locals, 0)
-                }
-            }
+            ins.ENTER => if moved { rest = begin } else { make() }
             ins.LABEL => i.o = obj.here
             ins.BR => branch(i)
-            ins.RET => gives_back(i.r)
+            ins.RET => if moved && i.push != 0 { obj.byte(0x39) } else { gives_back(i.r) }
             ins.HELP => {
                 obj.byte(0xbd)
                 obj.to_sym(obj.symbols + u16(obj.find((i.s as *u8)[0..i.o])), 0)
@@ -706,9 +978,9 @@ fn all_bytes(sym: u16, start: u16) {
             ins.CALL => {
                 // The last call can take over the return address.
                 var jump: u8 = 0
-                if i.mode == ins.IMMS && pushed == 0 && locals == 0 && j < n && list[j].op == ins.RET {
+                if i.mode == ins.IMMS && let Some(k) = rest && k.op == ins.RET && (pushed == 0 && locals == 0 || moved && k.push != 0 && k.w & DROP == 0) {
                     jump = 0x3f
-                    j += 1
+                    rest = k.next
                 }
                 match i.mode {
                     ins.IMMS => {
@@ -738,32 +1010,13 @@ fn all_bytes(sym: u16, start: u16) {
                 obj.byte(0x6e)
                 obj.byte(0x95)
             }
-            ins.TFR => {
-                obj.byte(0x1f)
-                obj.byte(tfr_code(i.r) << 4 | tfr_code(u8(i.o)))
-            }
-            ins.PSHS => {
-                obj.byte(0x34)
-                obj.byte(mask(i.r))
-            }
-            _ => {
-                if i.op >= ins.CLRA { obj.byte(ins.first(i.op)) } else if ins.is_lea(i.op) { operand(i, 0, 0) } else if i.op >= ins.NEG { operand(i, 0x20, 0x30) } else if i.mode == ins.LAB {
-                    code(i.op, 0)
-                    obj.to_sym(sym, (i.s as *ins.Ins).o - start)
-                } else if i.mode == ins.IMM {
-                    code(i.op, 0)
-                    if ins.is_word(i.op) { obj.word(i.o) } else { obj.byte(u8(i.o)) }
-                } else if i.mode == ins.IMMS {
-                    code(i.op, 0)
-                    obj.to_sym(i.s, i.o)
-                } else { operand(i, 0x20, 0x30) }
-            }
+            _ => other(i, sym, start)
         }
     }
-    var rest = gen.tables
-    while let Some(t) = rest {
+    var tables = gen.tables
+    while let Some(t) = tables {
         t.label.o = obj.here
         for k in 0..t.n { obj.to_sym(sym, t.to[k].o - start) }
-        rest = t.next
+        tables = t.next
     }
 }

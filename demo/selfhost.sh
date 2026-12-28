@@ -8,16 +8,18 @@ if test -d $top/new1
 then
 	rm -rf $top/new1 $top/new2
 fi
-mkdir $top/new1 $top/new2 $top/new1/lib
+mkdir $top/new1 $top/new2 $top/new1/lib $top/new1/heads
 # What is not a program is the same for both.
 cp /usr/lib/ku/parts $top/new1
+cp /usr/lib/ku/code /usr/lib/ku/facts $top/new1
 cp /usr/lib/ku/lib/* $top/new1/lib
+cp /usr/lib/ku/heads/* $top/new1/heads
 ku=/usr/bin/ku
 from=/usr/lib/ku
 for n in 1 2
 do
 	echo "=== $n: made by $from"
-	for p in lex parse borrow lower opt gen gen2 cache link ku
+	for p in lex parse borrow lower opt gen gen2 cache link pack ku
 	do
 		case $p in
 		ku) name=ku;;
@@ -36,7 +38,7 @@ do
 	ku=$from/ku
 done
 echo "=== are they the same?"
-for p in ku ku-lex ku-parse ku-borrow ku-lower ku-opt ku-gen ku-gen2 ku-cache ku-link
+for p in ku ku-lex ku-parse ku-borrow ku-lower ku-opt ku-gen ku-gen2 ku-cache ku-link ku-pack
 do
 	echo "$p"
 	cmp $top/new1/$p $top/new2/$p || exit 1

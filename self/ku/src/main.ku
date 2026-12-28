@@ -3,6 +3,7 @@
 //     ku [-O0 | -O1 | -O2] [-R] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]
 //     ku -c [-L FOLDER] [FILE.ku | PROJECT]
 //     ku -p [PROJECT]
+//     ku -l [-L FOLDER]
 //
 // -c makes nothing. It looks for mistakes in all functions, also in those that nobody calls.
 //
@@ -12,12 +13,18 @@
 // -O1 is slower and makes faster programs, -O2 more so. With -R an index outside does not
 // stop the program any more. FOLDER has the stages, the routines
 // in assembly and the files that every program can use.
+//
+// -l makes these files ready ahead: FOLDER/heads has what a program sees of them, FOLDER/code
+// what they do, and FOLDER/facts what ku-borrow has to know of that. -O0 takes these when they
+// are there; -O1 and -O2 put small functions into others and so need the sources. When a file
+// in lib changes, -l has to be done again.
 use con
 use os
 use str
 use next
 use paths
 use project
+use ready
 
 var list: [64]Option<*u8>       // behind the last one is None
 var k: u16
@@ -32,7 +39,7 @@ fn three(stage: *u8, a: *u8, b: *u8) {
     add(b)
 }
 fn help() -> ! {
-    con.write("ku [-O0 | -O1 | -O2] [-R] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]\nku -c [-L FOLDER] [FILE.ku | PROJECT]\nku -p [PROJECT]\n")
+    con.write("ku [-O0 | -O1 | -O2] [-R] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]\nku -c [-L FOLDER] [FILE.ku | PROJECT]\nku -p [PROJECT]\nku -l [-L FOLDER]\n")
     os.exit(1)
 }
 fn tell(s: *u8) {
@@ -54,6 +61,7 @@ var file: *u8 = "."
 var only: bool
 var free: bool
 var check: bool
+var ahead: bool
 fn options(args: []*u8) {
     var i: u16 = 1
     while i < args.len {
@@ -73,12 +81,20 @@ fn options(args: []*u8) {
                 'p' => only = true
                 'R' => free = true
                 'c' => check = true
+                'l' => ahead = true
                 _ => help()
             }
         } else { file = args[i - 1] }
     }
 }
+// Whether the library made ahead can be taken.
+fn is_ready(inside: *u8, heads: *u8) -> bool {
+    if level != 0 || check || !os.is_there(str.from(paths.two(home, "/code"))) || !ready.start(str.from(heads)) { return false }
+    return (0..project.count).all(|j| ready.beside(str.from(paths.join(project.folder(j), inside))))
+}
 fn stages(out: *u8, name: *u8, inside: *u8, lib: *u8) {
+    let heads = paths.two(home, "/heads")
+    let made = is_ready(inside, heads)
     // All stages, what they get, and `--` before each. How the short names are meant is in
     // next.ku.
     add("--")
@@ -86,11 +102,15 @@ fn stages(out: *u8, name: *u8, inside: *u8, lib: *u8) {
     add(paths.two(out, ".j"))
     add(name)
     for j in 0..project.count { add(paths.join(project.folder(j), inside)) }
-    add(lib)
+    if made { add(heads) } else { add(lib) }
     three("*ku-parse", "*.j", "*.k")
     if check { add("-c") }
     three("*ku-borrow", "*.k", "*.j")
     add("*.k1")
+    if made {
+        add("-a")
+        add(paths.two(home, "/facts"))
+    }
     three("*ku-lower", "*.k", "*.k1")
     if free { add("-R") }
     if check {
@@ -110,10 +130,42 @@ fn stages(out: *u8, name: *u8, inside: *u8, lib: *u8) {
     } else { three("*ku-gen", tree, "*") }
     three("*ku-link", "*", paths.two(home, "/parts"))
     add("-")
+    if made { add(paths.two(home, "/code")) }
+}
+// The library: its headings, all stages over all of it, and its code.
+fn library(lib: *u8) {
+    add("--")
+    add(paths.two(home, "/ku-pack"))
+    add(paths.two(home, "/all.ku"))
+    add(lib)
+    add(paths.two(home, "/heads"))
+    three("*ku-lex", "*.j", "all")
+    add(home)
+    add(lib)
+    three("*ku-parse", "*.j", "*.k")
+    add("-c")
+    three("*ku-borrow", "*.k", "*.j")
+    add("*.k1")
+    add("-l")
+    add(paths.two(home, "/facts"))
+    three("*ku-lower", "*.k", "*.k1")
+    three("*ku-opt", "*.k1", "*.k2")
+    add("-l")
+    three("*ku-gen2", "*.k2", "*")
+    three("*ku-pack", "*", "*.k2")
+    add(paths.two(home, "/code"))
 }
 fn main(args: []*u8) -> u8 {
     options(args)
     let lib = paths.two(home, "/lib")
+    if ahead {
+        library(lib)
+        if !fits() {
+            con.write("the name of the folder is too long\n")
+            return 1
+        }
+        next.first(list[..k + 1])
+    }
     // The first file without .ku, the folders with sources, and what comes out.
     var name: *u8 = "main"
     var out: *u8 = ""

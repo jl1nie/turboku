@@ -134,7 +134,7 @@ pub fn kit(to: &std::path::Path) -> Result<(), String> {
     let bad = |e: std::io::Error| e.to_string();
     std::fs::create_dir_all(to.join("lib")).map_err(bad)?;
     let o = codegen::Options { inline: codegen::Inline::Off, size: 30.0, ..Default::default() };
-    for (d, n) in [("ku", "ku"), ("lex", "ku-lex"), ("parse", "ku-parse"), ("borrow", "ku-borrow"), ("lower", "ku-lower"), ("opt", "ku-opt"), ("gen", "ku-gen"), ("gen2", "ku-gen2"), ("cache", "ku-cache"), ("link", "ku-link")] {
+    for (d, n) in [("ku", "ku"), ("lex", "ku-lex"), ("parse", "ku-parse"), ("borrow", "ku-borrow"), ("lower", "ku-lower"), ("opt", "ku-opt"), ("gen", "ku-gen"), ("gen2", "ku-gen2"), ("cache", "ku-cache"), ("link", "ku-link"), ("pack", "ku-pack")] {
         std::fs::write(to.join(n), project::Project::open(&home.join("self").join(d))?.build(&o)?.code).map_err(bad)?
     }
     for d in ["self/lib", "targets/fuzix", "lib"] {
@@ -145,5 +145,10 @@ pub fn kit(to: &std::path::Path) -> Result<(), String> {
             }
         }
     }
-    std::fs::write(to.join("parts"), parts::file(&parts::ours())).map_err(bad)
+    std::fs::write(to.join("parts"), parts::file(&parts::ours())).map_err(bad)?;
+    // The library made ahead, by the compiler that is there now.
+    let ku = link::Image::fuzix(std::fs::read(to.join("ku")).map_err(bad)?);
+    let mut w = fuzix::World::new(fuzix::Disk::Folder(to.into()), b"");
+    let e = w.run(&ku, None, &["ku", "-l", "-L", "."], 8_000_000_000)?;
+    if e.b != 0 { Err(format!("the library: {}", String::from_utf8_lossy(&e.said))) } else { Ok(()) }
 }

@@ -255,6 +255,7 @@ It is in `self/`. To fit in 64KB with room to spare it is split into small progr
 ku [-O0 | -O1 | -O2] [-R] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]
 ku -c [-L FOLDER] [FILE.ku | PROJECT]
 ku -p [PROJECT]
+ku -l [-L FOLDER]
 ```
 
 `PROJECT` is a folder with a `ku.toml` (written as in chapter 16), or the current folder if nothing is given. It follows the dependencies and their dependencies, compiles everything, and puts the result at `PROJECT/build/NAME`. The only `target` is `fuzix`. `-R` removes the range checks (chapter 27). `-c` only looks for mistakes and makes nothing. Normally only functions used from `main` are checked; `-c` checks all functions and variables, used or not, including those inside the libraries in use (`ku check` in the Rust version). `-p` compiles nothing and prints, one per line, the name of the file that would be made, the source folder, and the library folders (`tku` uses it to find the file of a mistake). The stages of the compiler can be compiled in this form too, as in `ku self/parse`.
@@ -264,19 +265,30 @@ ku -p [PROJECT]
 | Program | Folder | Job | Size (compiled with `-O2`) |
 |---|---|---|---|
 | `ku` | `self/ku` | Reads the arguments and `ku.toml`, and starts the first stage | 5KB |
-| `ku-lex` | `self/lex` | Splits the source into tokens, follows `use`, and replaces numeric constants by their values. The texts of the error messages are here too | 15KB |
-| `ku-parse` | `self/parse` | Reads the grammar, decides types, writes the tree to a file | 38KB |
+| `ku-lex` | `self/lex` | Splits the source into tokens, checks the grammar, follows `use`, and replaces numeric constants by their values. The texts of the error messages are here too | 19KB |
+| `ku-parse` | `self/parse` | Finds what names mean, decides types, writes the tree to a file | 38KB |
 | `ku-borrow` | `self/borrow` | Checks that the original does not change while a view of it, such as a slice, is alive, and that no view outlives it (chapter 26) | 16KB |
 | `ku-lower` | `self/lower` | Follows owned values and adds the calls that clean them up; turns `match`, 32 bits and large values into forms the later stages know | 33KB |
 | `ku-opt` | `self/opt` | Simplifies the tree. With `-O1` and `-O2` | 28KB |
 | `ku-gen` | `self/gen` | Makes instructions from the tree. Compiles fast | 16KB |
 | `ku-gen2` | `self/gen2` | Makes instructions from the tree. Searches for good code. Takes the place of `ku-gen` with `-O2` | 33KB |
 | `ku-cache` | `self/cache` | Uses the earlier result for functions that did not change. Before and after `ku-gen2` with `-O2` | 7KB |
-| `ku-link` | `self/link` | Fills in addresses and makes the executable | 4KB |
+| `ku-link` | `self/link` | Fills in addresses and makes the executable. Takes what is needed from the library made ahead | 6KB |
+| `ku-pack` | `self/pack` | Makes the headings and the code of the library ahead. Only with `ku -l` | 10KB |
 
 What they share (trees, reading and writing, memory management) is in `self/common`. A stage replaces itself with the next through `execve`, so only one is in memory at a time. The commands have the form `ku-lex t main FOLDER... -- ku-parse t k -- ku-borrow k t k1 -- ku-lower k k1 -- ku-gen k out -- ku-link out parts`; what follows a `--` is what is started next. They can also be run by hand one at a time.
 
 FUZIX accepts up to 494 bytes of arguments in all for `execve`. So `ku` writes the arguments of the later stages in short form. `*ku-lower` right after a `--` means "`ku-lower` in the same folder as the present stage"; `*.k1` elsewhere means "the first argument of the present stage with everything after its last dot replaced by `.k1`". The side that starts a stage (`self/common/src/next.ku`) turns them back into the full names. The name of the result can be up to 76 characters.
+
+### The library made ahead
+
+`ku -l` compiles the files in `FOLDER/lib` at `-O2`, all functions of them, and leaves three things. `ku kit` does this too. `-O0` takes them in place of the sources when they are there, which takes about two thirds off the work for a small program that prints something. `-O1` and `-O2` need the sources, because small functions are put into others. So does `-c`, and a program with a file of the same name as one in `lib`: the others in the library may use that one. The code in there has range checks, with `-R` too. When a file in `lib` changes, `ku -l` has to be done again.
+
+- `FOLDER/heads` has the headings: a file for each in `lib`, with what others see of it. A `pub fn` is there as a `pub extern fn`, without what it does. Types and constants are there as they are. Variables, functions of its own and remarks are not, and a `use` only if a heading mentions that file.
+- `FOLDER/code` has the code of all functions, with the addresses open and the names of the functions. The format is described at the top of `self/pack/src/code.ku`. `ku-link OUT PARTS CODE` reads the names and the addresses in it, and of the code only the functions that the program calls and those that they call.
+- `FOLDER/facts` has for each function of the library which of its variables it changes, itself or in what it calls, and which ones its result leads to. A heading does not say that, but without it `ku-borrow` would miss that `fmt.digits` changes what an earlier result of it still shows. `ku-borrow IN TOKENS OUT -a FACTS` reads it. The format is described at the top of `self/borrow/src/given.ku`.
+
+A `pub var` or `pub let`, or a function with type parameters, cannot be made ahead; `ku-pack` says so.
 
 ### Using the earlier result
 
@@ -309,6 +321,7 @@ Inside `-O2`:
 - Rotations such as `(x << 1) | (x >> 7)` become `aslb`, `adcb #0`.
 - From the finished sequence, instructions whose results are not used are removed, `ldb ,x` and `leax 1,x` are joined into `ldb ,x+`, and branches are made short.
 - Parameters saved at the start are pushed together under the return address with `pshs`.
+- What a function does first (push U and Y, make room on the stack, put the parameters in their places) is moved to where it is first needed. A way that ends before that has only its `rts`, and reads through the pointer that came in X; the other ways do the same as ever, only later, so none is slower. It can wait until something uses U, Y or the stack, or changes a register with a parameter in it that is still wanted, or until a way joins on which it is done already. Where a way without it joins and nobody needs it any more, it is undone before that (the only case in which a way becomes a little slower). The variables for U and Y are chosen before this, as if everything were done at the start.
 - Variables without a first value are written out together, first, by `ku-opt`. `ku-link` lays them out in that order, so `ku-opt` knows the distances between them. If arrays read with the same index lie within 127 bytes of each other, one pointer reads them all (`sw[j]` becomes `24,u`).
 - An index multiplied by a large number (such as `i * 4051`, which would call a routine) is added to on each turn (`ku-opt`).
 - A value read by the condition of a loop is used at the start of that turn too. The condition itself is read again on every turn, so a loop waiting for an interrupt does not hang. The flags from decrementing a counter are used by the next condition.
@@ -326,14 +339,14 @@ The direct page is not used. Measured on the compiler itself, moving to the dire
 
 ### How the early stages proceed
 
-1. `ku-lex` follows `use` from `main`, splits all the files into tokens, and writes them to one file, used files before their users. Numeric constants are replaced by their values here, and their names do not remain. The strings of `print` and `format` are split here as well.
-2. `ku-parse` remembers only the names of functions and types and where they are, and reads the contents of structs and enums.
-3. Starting from `main`, only the functions used are read, one by one, by going back to where they are. When the tree has been written, all the memory used for that function is thrown away. The bodies of unused functions are not checked. With `-c`, everything is read as if it were used.
+1. `ku-lex` follows `use` from `main`, splits all the files into tokens, and writes them to one file, used files before their users. Numeric constants are replaced by their values here, and their names do not remain. The strings of `print` and `format` are split here as well. It also goes through the grammar of every function, used or not, with one token of look-ahead (`self/lex/src/form.ku`), and writes the tokens in the order in which the next stage needs them.
+2. `ku-parse` reads the tables of declarations, so it knows the names of functions and types and where they are, and then the contents of structs and enums.
+3. Starting from `main`, only the functions used are read, one by one, by going back to where they are. When the tree has been written, all the memory used for that function is thrown away. Of unused functions only the grammar is checked. With `-c`, everything is read as if it were used.
 
 A mistake is reported as `file.ku:line: reason`. If it is inside a function, that function is dropped and the next one is read, so there is one per function and up to 10 together. Each body is checked alone, and only the types of parameters and results of other functions are looked at, so there are hardly any false mistakes caused by another. In these cases it stops there:
 
 - Mistakes in declarations outside functions, and mistakes in tokens (such as an unclosed string).
-- When the brackets do not match and the end of the function cannot be found.
+- When the brackets do not match and the end of the function cannot be found. The mistakes of grammar found until then are said.
 - Mistakes with owned values, variables used before they have a value, and functions that end without returning one are checked by `ku-lower`. It is reached only if no mistake of type or grammar remains.
 
 Mistakes found are collected in the file that would have been the output. At the end `ku-lex` is started with `-e`, sorts them by line and prints them. Only `ku-lex` has the texts; the other stages write numbers. The way back out of the middle of a function is `self/common/src/catch.ku`.
@@ -342,6 +355,20 @@ Mistakes found are collected in the file that would have been the output. At the
 
 From `ku-lex` to `ku-parse` goes a file of tokens. Names are numbers, and a line number appears only where the line changes. A constant becomes `TYPED` (type and value). The numbers are in `self/common/src/token.ku`. The first two bytes (`K` and the version) are followed by four that say where the table of names is (known only at the end, so it is filled in before closing).
 
+What syntax alone can tell is decided in `ku-lex`, and what needs types in `ku-parse`. The form is still a row of tokens and not a tree, but in an order that lets `ku-parse` read it once, without looking ahead or going back:
+
+| Source | In the file |
+|---|---|
+| `let P = e else { B }` | `let`, `else`, `e`, `B`, `P` |
+| `if let P = e`, `while let`, `&& let` | `let`, `e`, `=`, `P` |
+| `for P in e { }` | `for`, `e`, `in`, `P`, the block |
+| The last statement of a block whose value may be wanted | `LAST` in front |
+| `else` on the next line | The new line is left out |
+| A function or variable | `TITLE` and its name in the program (`file.name`) in front, so nobody has to look the name up |
+| A mistake of grammar | `WRONG` and what was expected; the rest of the function is left out. `ku-parse` says it when it gets there |
+
+`ku-lex` keeps the tokens of one declaration in memory to change their order, under 2KB for the largest function of the compiler. The names declared are in tables of their own, each with what it is, where it goes on and its line.
+
 From `ku-parse` to `ku-lower` goes a tree with types. For each function: `F` (`U` in a file with `unsafe`, `L` if only its own file can call it), its number, its name, the type of the result, for one that returns a value the name of the file and the last line, the table of variables, and the statements. Strings go in where they are used. The numbers of statements and expressions are at the top of `self/parse/src/fr.ku`.
 
 A function that touches owned values, or has variables without a value, is preceded by an `O` record and forms one unit with the closures in it: `O`, the number of closures, the name of the file, the first line, the last line, and then the `F` records. Within it, there is more:
@@ -349,7 +376,7 @@ A function that touches owned values, or has variables without a value, is prece
 - An owned type has the top bit of its kind set and is followed by a number. The first time a number appears, its contents (the function that cleans up, the list of places where there are owned values, for a tuple also how many it has) are written once.
 - The place of a variable says which variable it is the whole of, or a part of.
 - Statements have line numbers, the beginning and end of variables, and a mark where a variable is taken apart. The names given to its parts are the statements just before the mark. What becomes of the parts without a name is not said.
-- An `if` or the like that is a value has a variable that takes it: its beginning, the statement with an `INIT` of the variable on each way, and then the variable, all in one `DO`. `ku-parse` finds out which statement is the last one of its block by looking ahead. The Rust version declares a variable and assigns to it.
+- An `if` or the like that is a value has a variable that takes it: its beginning, the statement with an `INIT` of the variable on each way, and then the variable, all in one `DO`. Which statement is the last one of its block, `ku-lex` has marked. The Rust version declares a variable and assigns to it.
 - At the end of `F` is a table of the numbers, names and places of the variables to watch.
 
 `ku-lower` goes over the tree twice (`self/lower/src/moves.ku`). The first time it numbers the places where cleaning up may be done and makes variables for values without names, also for the parts that got none when a value was taken apart. Which variant is there it sees from the `match` or `if` around the mark. The second time it writes a sequence of events (hold, give, look, branch). `check.ku` looks only at that sequence and decides the mistakes, and what is cleaned up where. Finally the calls are put in at those places. This is done in `ku-lower` and not in `ku-parse` because there is more memory to spare.
@@ -376,20 +403,20 @@ Sizes when compiled by itself (bytes), and cycles to compile (all stages togethe
 
 | Stage | `-O0` | `-O1` | `-O2` | To compile with `-O0` | With `-O1` | With `-O2` |
 |---|---|---|---|---|---|---|
-| `ku-lex` | 17,315 | 16,678 | 15,915 | 114 | 176 | 393 |
-| `ku-parse` | 42,239 | 40,511 | 38,743 | 443 | 694 | 1,385 |
-| `ku-borrow` | 20,153 | 18,598 | 17,420 | 189 | 317 | 783 |
-| `ku-lower` | 37,237 | 35,030 | 33,778 | 361 | 599 | 1,209 |
-| `ku-opt` | 32,151 | 29,869 | 28,624 | 331 | 581 | 1,188 |
-| `ku-gen` | 18,889 | 17,930 | 16,764 | 191 | 312 | 605 |
-| `ku-gen2` | 36,985 | 35,283 | 33,261 | 376 | 599 | 1,245 |
-| `ku-link` | 5,472 | 5,260 | 4,525 | 54 | 82 | 193 |
-| `ku-cache` | 7,534 | 7,199 | 6,545 | 84 | 128 | 290 |
+| `ku-lex` | 21,273 | 20,623 | 19,750 | 134 | 215 | 481 |
+| `ku-parse` | 41,824 | 40,093 | 38,344 | 378 | 629 | 1,341 |
+| `ku-borrow` | 20,283 | 18,782 | 17,571 | 167 | 297 | 801 |
+| `ku-lower` | 37,237 | 35,030 | 33,783 | 312 | 551 | 1,197 |
+| `ku-opt` | 32,151 | 29,869 | 28,635 | 290 | 540 | 1,189 |
+| `ku-gen` | 18,889 | 17,930 | 16,753 | 169 | 289 | 596 |
+| `ku-gen2` | 38,681 | 36,931 | 34,797 | 344 | 595 | 1,305 |
+| `ku-link` | 5,472 | 5,260 | 4,524 | 50 | 78 | 195 |
+| `ku-cache` | 7,534 | 7,199 | 6,540 | 74 | 118 | 291 |
 
 - At every level, compiling again gives the same result to the byte.
 - These are for a first compilation, without an earlier result. `-O2` includes what is kept for the next time.
 - The cycles were measured in the environment that imitates the calls of FUZIX, running the stages as compiled by the Rust version with `--size --no-inline`. Time for reading and writing the disk is not included. Most of the time of `-O2` is spent in `ku-gen2`.
-- Memory is shortest when `ku-parse` compiles `ku-gen2`, itself or `ku-lower`. A `ku-parse` made with `-O2` has about 4.9KB left, with `-O1` about 3.2KB, with `-O0` about 1.4KB (the one distributed is about as small as `-O2`). Declarations have only the fields their kind needs (constant 8, variable 10, function 12, type 14, `own struct` 16 bytes), and identical parameter lists are stored once. Fields of a struct and variants of an enum lie side by side (4 bytes each, 2 for a value a variant holds), and where the next one is is remembered as a distance. Strings are read into the start of the free memory and then copied into the tree. There can be up to 160 types while compiling one function. The marks for following owned values (line numbers and the like) are attached only to functions that touch such values. For `ku-gen2` it is short when compiling `ku-parse`: about 4.2KB left when made with `-O2`, 2.2KB with `-O1`, 0.6KB with `-O0`. An instruction takes 11 bytes, and a large function has more than 700. `ku-lower` has 4.7KB or more left at every level.
+- Memory is shortest when `ku-parse` compiles `ku-gen2`, itself or `ku-lower`. A `ku-parse` made with `-O2` has about 4.6KB left, with `-O1` about 2.9KB, with `-O0` about 1.1KB (the one distributed is about as small as `-O2`). Declarations have only the fields their kind needs (constant 8, variable 10, function 12, type 14, `own struct` 16 bytes), and identical parameter lists are stored once. Fields of a struct and variants of an enum lie side by side (4 bytes each, 2 for a value a variant holds), and where the next one is is remembered as a distance. Strings are read into the start of the free memory and then copied into the tree. There can be up to 160 types while compiling one function. The marks for following owned values (line numbers and the like) are attached only to functions that touch such values. For `ku-gen2` it is short when compiling `ku-parse`: about 4.2KB left when made with `-O2`, 2.2KB with `-O1`, 0.6KB with `-O0`. An instruction takes 11 bytes, and a large function has more than 700. `ku-lower` has 4.7KB or more left at every level.
 - FUZIX guarantees 1KB of stack. Expressions nest deeply in `ku-gen2`, so its variables were reduced to give it about 1.4KB. Compiled by itself with `-O2`, it uses about 1.0KB of that (the length of the paths in the arguments uses the same space). An expression too deep even for that stops with "something is nested too deep".
 
 ## 26. How views are checked

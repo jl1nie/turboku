@@ -102,69 +102,28 @@ pub fn ty() -> u8 {
     lex.close()
     return sy.make(sy.k(s.ty), a, b, s as u16)
 }
-fn skip_to(end: u8) {
-    var deep: u8 = 0
-    while deep != 0 || lex.tok != end {
-        if lex.tok == token.EOF { lex.bad(why.A_BRACKET_IS) }
-        if lex.tok == '{' || lex.tok == '(' || lex.tok == '[' { deep += 1 }
-        if lex.tok == '}' || lex.tok == ')' || lex.tok == ']' {
-            deep -= 1
-            if deep == 0 && end == '}' && lex.tok == '}' {
-                lex.next()
-                return
-            }
-        }
-        lex.next()
-    }
-}
-// The names of a file. What they are is looked at once all files are known.
+// The names in a table. What they are is looked at once all files are known.
 pub fn names() {
-    loop {
-        lex.lines()
-        if lex.tok == token.EOF { return }
-        var flags: u8 = 0
-        if lex.eat(token.PUB) { flags = sy.PUB }
-        if lex.eat(token.EXTERN) {
-            flags |= sy.EXT
-            if !lex.trusted() { lex.bad(why.NEEDS_UNSAFE) }
+    let n = lex.take()
+    for i in 0..n {
+        let flags = lex.take()
+        let kind = lex.take()
+        let name = lex.word()
+        let pos = lex.word()
+        lex.line = lex.word()
+        let s = sy.add(name, kind & sy.KIND, flags)
+        s.pos = pos
+        if flags & token.IS_WRONG != 0 { todo += 1 }
+        if kind < token.A_STRUCT { continue }
+        if flags & token.IS_OWN != 0 { sy.owners = true }
+        var k = sy.STRUCT
+        if kind >= token.AN_ENUM {
+            k = sy.ENUM
+            s.more = sy.enums
+            sy.enums = Some(s)
         }
-        if lex.eat(token.OWN) {
-            if lex.tok != token.STRUCT { lex.bad(why.OWN_GOES_BEFORE) }
-            flags |= sy.OWN
-            sy.owners = true
-        }
-        let t = lex.tok
-        lex.next()
-        var kind = sy.TYPE
-        match t {
-            token.FN => kind = sy.FN
-            token.VAR | token.LET => {
-                kind = sy.GLOBAL
-                if t == token.VAR || lex.eat(token.MUT) { flags |= sy.MUT }
-            }
-            token.CONST => kind = sy.CONST
-            token.STRUCT | token.ENUM => {}
-            _ => lex.bad(why.EXPECTED_FN_VAR)
-        }
-        let s = sy.add(lex.id(), kind, flags)
-        s.pos = lex.begin
-        if kind == sy.TYPE {
-            var k = sy.STRUCT
-            if t == token.ENUM {
-                k = sy.ENUM
-                s.more = sy.enums
-                sy.enums = Some(s)
-            }
-            s.ty = sy.make(k, 0, 0, s as u16)
-            if lex.tok == '<' {
-                s.val = 1
-                while lex.tok != '>' { if lex.tok == ',' { s.val = 2 }
-                    lex.next() }
-            }
-            skip_to('}')
-            if flags & sy.OWN != 0 && told(token.DROP) { lex.id() }
-            if k == sy.STRUCT && told(token.NEXT) { lex.id() }
-        } else if kind == sy.FN && flags & sy.EXT == 0 { skip_to('}') } else { skip_to(token.NL) }
+        s.ty = sy.make(k, 0, 0, s as u16)
+        s.val = u16(kind & 3)
     }
 }
 fn field(last: Option<*sy.Field>, size: u16) -> *sy.Field {

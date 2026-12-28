@@ -164,6 +164,10 @@ Two things in the system were needed, which `scripts/build-level2-disk.py` of rs
 - `SS.Ready` of the serial driver never saw a key, because the driver takes no interrupt here and it looked only at the buffer.
 - `F$CpyMem` was missing in the kernel for the 6809.
 
+### With a RAM disk
+
+More than half of the time of `ku -O0` goes into reading the card. When the machine has a RAM disk, put a copy of `/dd/lib/ku` on it, for example as `/r0/ku` (about 290KB), and tell where it is: `tku -L /r0/ku`, `ku -L /r0/ku FILE.ku`. In a model of the board F9 for the sieve then takes 4.1 s in place of 6.2 s, and 3.2 s when the source is on the RAM disk too; what is only there is gone after a reset. This was not tried on the board. NitrOS-9 has a driver for the CoCo 3 (`rammer`); the disk made here has none, and for the model its two places that switch the memory were changed for the Multicomp.
+
 ## 7. What does not work, and what another machine needs
 
 - **Ctrl+C does not stop a program that computes.** The driver of the Multicomp looks at the keys only when somebody reads.

@@ -621,6 +621,38 @@ pub fn clean(p: &Program, f: &mut Func) {
     }
     tidy(f)
 }
+/// `v = u` or `v = u + c`, where one statement alone writes to v, and one to u: whether v stays what
+/// u is. In a loop that one gives u another value in each turn, while v may still be asked for
+/// that of a turn before: the value in an Option is only written where there is one. So all that
+/// reads v has to stand behind, in the same list.
+fn lasting(b: &[S], inside: bool, f: &Func, n: &[i32], keeps: &mut [bool]) {
+    for (i, s) in b.iter().enumerate() {
+        match s {
+            S::Set(v, e) if n[*v] == 1 => {
+                let u = match &e.k {
+                    K::Local(u) => *u,
+                    K::Bin(Op::Add, a, _) if let K::Local(u) = a.k => u,
+                    _ => continue,
+                };
+                let mut left = uses(&f.body, *v);
+                keeps[*v] = !inside || f.params.contains(&u) || stays(&b[i + 1..], *v, u, &mut true, &mut left) && left == 0
+            }
+            S::If(_, t, e) => {
+                lasting(t, inside, f, n, keeps);
+                lasting(e, inside, f, n, keeps)
+            }
+            S::Switch(_, a, o, _) => {
+                a.iter().for_each(|a| lasting(&a.1, inside, f, n, keeps));
+                lasting(o, inside, f, n, keeps)
+            }
+            S::Loop(l) => {
+                lasting(&l.body, true, f, n, keeps);
+                lasting(&l.step, true, f, n, keeps)
+            }
+            _ => (),
+        }
+    }
+}
 /// Variables that are set once, to a constant.
 fn consts(f: &mut Func) -> bool {
     let mut n = vec![0; f.vars.len()];
@@ -642,13 +674,17 @@ fn consts(f: &mut Func) -> bool {
             *x = None
         }
     }
-    // Or to another variable that is set once: then both are the same for good.
+    // Or to another variable that is set once: then both are the same for good, but for what a
+    // loop does.
     let plain = |v: V| !f.vars[v].addr_taken && f.vars[v].agg == 0;
+    let mut keeps = vec![false; n.len()];
+    lasting(&f.body, false, f, &n, &mut keeps);
     let copies: Vec<Option<Ex>> = {
         let mut c = vec![None; n.len()];
         each_s(&f.body, &mut |s| {
             if let S::Set(v, e @ Ex { k: K::Local(u), .. }) = s
                 && n[*v] == 1
+                && keeps[*v]
                 && n[*u] == 1 + f.params.contains(u) as i32
                 && f.vars[*u].w == f.vars[*v].w
                 && plain(*v)
@@ -683,6 +719,7 @@ fn consts(f: &mut Func) -> bool {
                 && let K::Local(u) = a.k
                 && k.as_int().is_some_and(|k| k < 16)
                 && n[*v] == 1
+                && keeps[*v]
                 && n[u] == 1 + f.params.contains(&u) as i32
                 && f.vars[*v].w == 2
                 && plain(*v)

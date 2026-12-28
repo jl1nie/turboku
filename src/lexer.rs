@@ -135,7 +135,7 @@ pub fn lex(src: &str) -> Res<Vec<Tok>> {
                     Some(T::P(p)) => matches!(
                         *p,
                         ")" | "]" | "}" | ".*" | "?" | ">" | ">>" | "break" | "continue" | "return" | "true" | "false" | "null"
-                    ),
+                    ) || *p == "!" && out.len() > 1 && matches!(out[out.len() - 2].t, T::P("->")), // the type of what never returns
                     _ => false,
                 };
                 if ends && nest.last().is_none_or(|&b| b == b'{') {

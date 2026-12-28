@@ -1,4 +1,5 @@
-// The first stage of ku for FUZIX: from source files to one file of tokens.
+// The first stage of ku for FUZIX: from source files to one file of tokens, in the order in
+// which the next one needs them. What is wrong with the grammar is found here, but said there.
 //
 //     ku-lex OUT MAIN FOLDER...
 //
@@ -16,29 +17,11 @@ use lex
 use token
 use why
 use types
+use say
+use catch
+use put
+use form
 
-// How much is written.
-var low: u16
-var high: u16
-fn b(x: u8) {
-    save.byte(x)
-    low += 1
-    if low == 0 { high += 1 }
-}
-fn w(x: u16) {
-    b(u8(x >> 8))
-    b(u8(x))
-}
-fn n(x: u16) { if x < 128 { b(u8(x)) } else { w(x | 0x8000) } }
-
-var count: u8                   // of files
-fn number(n: *lex.Name) -> u8 {
-    for f in 0..count { if lex.files[f] == n { return f } }
-    if count == token.FILES { lex.bad("too many files") }
-    lex.files[count] = n
-    count += 1
-    return count - 1
-}
 fn length(s: *u8) -> u8 {
     var n: u8 = 0
     while s[n] != 0 { n += 1 }
@@ -48,35 +31,62 @@ fn end_of_line() {
     if lex.tok != token.NL && lex.tok != token.EOF { lex.bad("expected end of statement") }
     while lex.tok == token.NL { lex.next() }
 }
-// ---- constants ----
-fn find(n: *lex.Name, f: u8) -> Option<*lex.Const> {
-    var rest = n.consts
-    while let Some(c) = rest && c.file != f { rest = c.next }
-    return rest
-}
-fn typed(ty: u8, val: u16) {
-    b(token.TYPED)
-    b(ty)
-    w(val)
-}
-fn named(m: *lex.Name) {
-    m.used = lex.file + 1
-    b(token.NAME)
-    n(m.n)
-}
-// The type of a number: a value, a sign for nothing else.
-const FREE: u8 = 8
-// Whether v is a value of it.
-fn fits(ty: u8, v: u16) -> bool {
-    // bool u8 i8 u16 i16
-    match ty {
-        1 => return v < 2
-        2 => return v < 256
-        3 => return v < 128
-        4 | FREE => return true
-        5 => return v < 0x8000
-        _ => return false
+// ---- declarations ----
+struct Decl { flags: u8, kind: u8, name: u16, at: u16, line: u16 }
+const MOST: u8 = 64
+var decls: [MOST]Decl
+var known: u8                   // how many of them there are
+// Where the tables are: the file, and where in it.
+struct Table { file: u8, at: u16 }
+var tables: [96]Table
+var parts: u8
+fn here() -> u16 { return put.low + mem.n - files[lex.file].low }
+fn table() {
+    if known == 0 { return }
+    if parts == 96 { lex.bad("too many declarations") }
+    tables[parts] = Table(lex.file, here())
+    parts += 1
+    put.b(known)
+    for d in &decls[..known] {
+        put.b(d.flags)
+        put.b(d.kind)
+        put.w(d.name)
+        put.w(d.at)
+        put.w(d.line)
     }
+    known = 0
+    put.flush()
+}
+fn text(s: *u8, n: u8) { for i in 0..n { put.b(s[i]) } }
+// One of that name; what it says follows.
+fn declare(m: *lex.Name, kind: u8, flags: u8) {
+    decls[known] = Decl(flags, kind, m.n, here(), lex.line)
+    known += 1
+    m.used = lex.file + 1
+    if kind == token.A_FN || kind == token.A_VARIABLE {
+        let f = lex.files[lex.file]
+        put.b(token.TITLE)
+        if lex.file == 1 { put.b(m.len) } else {
+            put.b(f.len + 1 + m.len)
+            text(lex.text_of(f), f.len)
+            put.b('.')
+        }
+        text(lex.text_of(m), m.len)
+    }
+    put.said = 0
+    put.line()
+}
+fn told(n: u8) -> ! { lex.bad(str.from(why.texts[n])) }
+// To the end of its line.
+fn rest() {
+    while lex.tok != token.NL || lex.deep != 0 {
+        if lex.tok == token.EOF {
+            if lex.deep != 0 { told(why.A_BRACKET_IS) }
+            break
+        }
+        put.take()
+    }
+    put.newline()
 }
 // Behind `const`. One with a number is kept here; of others comes what was read.
 fn constant(public: bool) {
@@ -84,7 +94,7 @@ fn constant(public: bool) {
     let m = lex.name
     if lex.tok != token.NAME { lex.bad("expected a name") }
     lex.next()
-    var ty = FREE
+    var ty = put.FREE
     var at: Option<*lex.Name> = None
     if lex.tok == ':' {
         lex.next()
@@ -98,210 +108,129 @@ fn constant(public: bool) {
     let equal = ty != 0 && lex.tok == '='
     if equal {
         lex.next()
-        if lex.tok == token.NUM && long.h == 0 && fits(ty, long.l) && (lex.peek() == '\n' || lex.peek() == ' ' || lex.peek() == '\r') {
+        if lex.tok == token.NUM && long.h == 0 && put.fits(ty, long.l) && (lex.peek() == '\n' || lex.peek() == ' ' || lex.peek() == '\r') {
             let v = long.l
             lex.next()
             if lex.tok == token.NL {
-                if find(m, lex.file) != None { lex.bad("this constant is there already") }
+                if put.find(m, lex.file) != None { lex.bad("this constant is there already") }
                 let c = mem.take(sizeof(lex.Const)) as *lex.Const
                 c.* = lex.Const(m.consts, lex.file, public, ty, v)
                 m.consts = Some(c)
                 // Something above asked for it already.
                 if m.used != lex.file + 1 { return }
             }
-            head(public, m, ty == FREE, at)
-            b('=')
-            b(token.NUM)
-            w(v)
+            head(public, m, ty == put.FREE, at)
+            put.b('=')
+            put.b(token.NUM)
+            put.w(v)
+            rest()
             return
         }
     }
-    head(public, m, ty == FREE, at)
-    if equal { b('=') }
+    head(public, m, ty == put.FREE, at)
+    if equal { put.b('=') }
+    rest()
 }
 fn head(public: bool, m: *lex.Name, free: bool, at: Option<*lex.Name>) {
-    if public { b(token.PUB) }
-    b(token.CONST)
-    named(m)
-    b(token.LINE)
-    w(lex.line)
-    if !free { b(':') }
-    if let Some(t) = at { named(t) }
+    declare(m, token.A_CONST, u8(public))
+    if !free { put.b(':') }
+    if let Some(t) = at { put.named(t) }
 }
 
-// `from a`, `from (a, b)` or `from static`, behind the result of a function.
-var params: [8]u16              // their names, by number
-var many: u8
-fn leads() {
-    lex.next()
-    let all = lex.tok == '('
-    if all { lex.next() }
-    var mask: u8 = 0
-    loop {
-        if lex.tok != token.NAME { lex.bad("behind from comes the name of a parameter, or static") }
-        if lex.name.n != token.STATIC {
-            var i: u8 = 0
-            while i != many && params[i] != lex.name.n { i += 1 }
-            if i == many { lex.bad("behind from comes the name of a parameter, one of the first eight") }
-            mask |= 1 << i
+var wrong: *Decl = say.NOWHERE as *Decl // the function at hand
+fn function(outside: bool) {
+    form.begin()
+    if !catch.keep(&catch.place) {
+        form.head()
+        if outside {
+            rest()
+            return
         }
-        lex.next()
-        if !all { break }
-        if lex.tok == ')' {
-            lex.next()
-            break
+        form.block(true)
+    } else {
+        // The next stage says it, when it is clear where the function ends.
+        wrong.flags |= token.IS_WRONG
+        var more = true
+        while more {
+            if lex.tok == token.EOF || lex.tok == token.NL && lex.deep == 0 { form.say() }
+            more = lex.tok != '}' || lex.deep != 0
+            put.next()
         }
-        if lex.tok != ',' { lex.bad("expected ',' or ')'") }
-        lex.next()
     }
-    b(token.LEADS)
-    b(mask)
+    if lex.tok == token.NL { put.newline() }
 }
-// All tokens of a file.
-fn tokens(uses: u32) {
-    var said: u16 = 0           // the last line that was written
-    var was: u8 = 0             // the token before, and the one before that
-    var word: u8 = 0
-    var deep: u8 = 0
-    var variants = false        // in an enum
+// All declarations of a file.
+fn declarations() {
     loop {
-        var t = lex.tok
-        if t == token.NL {
-            while lex.tok == token.NL { lex.next() }
-            b(token.NL)
-            said = lex.line
-            w(said)
-            was = t
+        while lex.tok == token.NL || lex.tok == ';' { lex.next() }
+        put.flush()
+        if lex.tok == token.EOF { break }
+        if known == MOST { table() }
+        var flags: u8 = 0
+        if lex.tok == token.PUB {
+            flags = token.IS_PUB
+            lex.next()
+        }
+        if lex.tok == token.CONST {
+            constant(flags != 0)
             continue
         }
-        if deep == 0 {
-            if t == token.PUB {
-                lex.next()
-                if lex.tok == token.CONST {
-                    constant(true)
-                    was = token.NUM
-                    said = lex.line
-                    continue
-                }
-                b(token.PUB)
-                t = lex.tok
-            }
-            if t == token.CONST {
-                constant(false)
-                was = token.NUM
-                said = lex.line
-                continue
-            }
-            variants = t == token.ENUM || variants && t != token.NL
+        let outside = lex.tok == token.EXTERN
+        if outside {
+            if files[lex.file].uses & 1 == 0 { told(why.NEEDS_UNSAFE) }
+            flags |= token.IS_EXTERN
+            lex.next()
         }
-        // Declarations are looked at from behind their name.
-        if lex.line != said || deep == 0 && was == token.NAME && word >= token.FN {
-            b(token.LINE)
-            said = lex.line
-            w(said)
+        if lex.tok == token.OWN {
+            lex.next()
+            if lex.tok != token.STRUCT { told(why.OWN_GOES_BEFORE) }
+            flags |= token.IS_OWN
         }
-        let dot = was == '.'
-        word = was
-        was = t
-        if t == '{' { deep += 1 }
-        if t == '}' {
-            deep -= 1
-            if deep == 0 { variants = false }
-        }
-        if deep == 0 {
-            if t == token.FN && lex.deep == 0 { many = 0 }
-            if t == token.NAME {
-                if lex.name.n == token.FROM && (word == token.NAME || word == '>' || word == ')') {
-                    leads()
-                    continue
-                }
-                if lex.deep == 1 && (word == '(' || word == ',') && many < 8 {
-                    params[many] = lex.name.n
-                    many += 1
-                }
-            }
-        }
+        let t = lex.tok
+        lex.next()
+        var kind = token.A_FN
         match t {
-            token.NAME => {
-                // A main that gives one goes through con.failed.
-                if lex.name.n == token.ERROR && lex.file == 1 { needs("con", 3) }
-                if name(dot || variants, uses) { continue }
-            }
-            token.NUM => {
-                if long.h != 0 {
-                    b(token.LONG)
-                    w(long.h)
-                } else { b(t) }
-                w(long.l)
-            }
-            token.STR => {
-                b(t)
-                b(lex.size)
-                for i in 0..lex.size { b(lex.text[i]) }
-            }
-            _ => {
-                if t == token.PRINT { needs("con", 3) }
-                if t == token.PRINT || t == token.FORMAT {
-                    needs("fmt", 3)
-                    needs("str", 3)
+            token.FN => {}
+            token.VAR | token.LET => {
+                kind = token.A_VARIABLE
+                if t == token.VAR { flags |= token.IS_MUT } else if lex.tok == token.MUT {
+                    flags |= token.IS_MUT
+                    lex.next()
                 }
-                b(t)
+            }
+            token.STRUCT => kind = token.A_STRUCT
+            token.ENUM => kind = token.AN_ENUM
+            _ => told(why.EXPECTED_FN_VAR)
+        }
+        if lex.tok != token.NAME { told(why.EXPECTED_A_NAME) }
+        let m = lex.name
+        lex.next()
+        wrong = &decls[known]
+        declare(m, kind, flags)
+        if kind == token.A_FN {
+            function(outside)
+            continue
+        }
+        if lex.tok == '<' {
+            wrong.kind += 1
+            while lex.tok != '>' {
+                if lex.tok == ',' { wrong.kind += 1 }
+                if lex.tok == token.EOF { told(why.A_BRACKET_IS) }
+                put.take()
             }
         }
-        if t == token.EOF { return }
-        lex.next()
+        put.plain = kind == token.AN_ENUM
+        rest()
+        put.plain = false
     }
-}
-// Writes a name, or the constant that it is. True when the token behind it is there already.
-fn name(plain: bool, uses: u32) -> bool {
-    let m = lex.name
-    if plain {
-        b(token.NAME)
-        n(m.n)
-        return false
-    }
-    if let Some(c) = find(m, lex.file) {
-        if lex.peek() == ':' && !lex.inside {
-            // A field may be called like it.
-            if lex.nest & 1 != 0 { lex.bad("this is the name of a constant") }
-            named(m)
-        } else { typed(c.ty, c.val) }
-        return false
-    }
-    named_file(m, uses)
-    return true
-}
-// `file.NAME`
-fn named_file(m: *lex.Name, uses: u32) {
-    let f = file_of(m, uses)
-    lex.next()
-    if f == NOBODY || lex.tok != '.' {
-        named(m)
-        return
-    }
-    lex.next()
-    if lex.tok == token.NAME && let Some(c) = find(lex.name, f) {
-        if !c.public { lex.bad("this constant is not pub") }
-        typed(c.ty, c.val)
-        lex.next()
-        return
-    }
-    named(m)
-    b('.')
-    if lex.tok == token.NAME {
-        named(lex.name)
-        lex.next()
-    }
-}
-const NOBODY: u8 = 255
-fn file_of(m: *lex.Name, uses: u32) -> u8 {
-    for f in 1..count { if lex.files[f] == m && uses & u32(1) << f != 0 { return f } }
-    return NOBODY
+    put.b(token.EOF)
+    put.flush()
+    table()
 }
 struct File { low: u16, high: u16, uses: u32, done: bool }
 var files: [32]File
-fn begin(f: u8) {
-    lex.open(f)
+fn begin(f: u8, first: bool) {
+    lex.open(f, first)
     lex.next()
     while lex.tok == token.NL { lex.next() }
 }
@@ -313,15 +242,14 @@ fn marked() -> bool {
     return true
 }
 fn uses(f: u8) {
-    lex.alone(f)
-    begin(f)
+    begin(f, true)
     let to = &files[f]
     to.uses = u32(marked())
     to.done = false
     while lex.tok == token.USE {
         lex.next()
         if lex.tok != token.NAME { lex.bad("expected a name") }
-        to.uses |= u32(1) << number(lex.name)
+        to.uses |= u32(1) << put.number(lex.name)
         lex.next()
         end_of_line()
     }
@@ -333,11 +261,11 @@ fn circle() -> ! {
     var f: u8 = 1
     loop {
         seen |= u32(1) << f
-        begin(f)
+        begin(f, false)
         marked()
         loop {
             lex.next()
-            f = number(lex.name)
+            f = put.number(lex.name)
             if !files[f].done { break }
             lex.next()
             end_of_line()
@@ -345,7 +273,6 @@ fn circle() -> ! {
         if seen >> f & 1 != 0 { lex.bad("files cannot use each other in a circle") }
     }
 }
-fn needs(s: *u8, n: u8) { files[lex.file].uses |= u32(1) << number(lex.intern(s, n)) }
 // The mistakes in a file, one a line like "name.ku:12: ...": those of one file together, by
 // their lines, and the same ones only once.
 struct Said { from: u16, size: u16, name: u16, line: u16 }
@@ -433,66 +360,75 @@ fn main(args: []mut *u8) -> u8 {
     var k: u16 = 3
     while k < args.len && !next.at(args, k) { k += 1 }
     lex.dirs = args[3..k]
-    number(lex.intern("prelude", 7))
-    number(lex.intern(args[2], length(args[2])))
+    put.number(lex.intern("prelude", 7))
+    put.number(lex.intern(args[2], length(args[2])))
     save.open(args[1], 0)
-    low = 4
+    put.low = 6
     // Behind these: where the names are.
-    w(0)
+    save.word(0)
     // Their tokens, those of a file behind those of the files that it uses: its constants
     // are known then.
     var done: u32 = 0
-    var known: u8 = 0
+    var seen: u8 = 0
     loop {
         // print and format use files too, so there may be new ones each time.
-        while known < count {
-            uses(known)
-            known += 1
+        while seen < put.count {
+            uses(seen)
+            seen += 1
         }
         var f: u8 = 0
-        while f < count && (files[f].done || files[f].uses & ~done != 0) { f += 1 }
-        if f == count {
-            if (0..count).all(|j| files[j].done) { break }
+        while f < put.count && (files[f].done || files[f].uses & ~done != 0) { f += 1 }
+        if f == put.count {
+            if (0..put.count).all(|j| files[j].done) { break }
             circle()
         }
         let to = &files[f]
         to.done = true
         done |= u32(1) << f
-        begin(f)
+        begin(f, false)
         marked()
         while lex.tok == token.USE {
             lex.next()
             lex.next()
             end_of_line()
         }
-        to.low = low
-        to.high = high
-        tokens(to.uses)
+        to.low = put.low
+        to.high = put.high
+        put.begin()
+        put.uses = to.uses
+        declarations()
+        lex.close(f)
+        to.uses = put.uses
     }
-    let l = low
-    let h = high
-    b(count)
-    for i in 0..count {
-        w(lex.files[i].n)
-        w(files[i].high)
-        w(files[i].low)
-        w(u16(files[i].uses >> 16))
-        w(u16(files[i].uses))
+    let l = put.low
+    let h = put.high
+    save.byte(put.count)
+    for i in 0..put.count {
+        save.word(lex.files[i].n)
+        save.word(files[i].high)
+        save.word(files[i].low)
+        save.word(u16(files[i].uses >> 16))
+        save.word(u16(files[i].uses))
+    }
+    save.byte(parts)
+    for p in &tables[..parts] {
+        save.byte(p.file)
+        save.word(p.at)
     }
     // Where the text of each name starts, behind these numbers, and where the last one ends.
-    w(lex.count)
+    save.word(lex.count)
     var p = lex.first
     var at: u16 = 0
     for i in 0..lex.count {
-        w(at)
+        save.word(at)
         at += u16(p.len)
         p = (lex.text_of(p) + p.len) as *lex.Name
     }
-    w(at)
+    save.word(at)
     p = lex.first
     for i in 0..lex.count {
         let t = lex.text_of(p)
-        for j in 0..p.len { b(t[j]) }
+        for j in 0..p.len { save.byte(t[j]) }
         p = (t + p.len) as *lex.Name
     }
     save.close_with(u32(h) << 16 | u32(l))

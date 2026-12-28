@@ -446,19 +446,8 @@ fn stmt(s: *fr.St) {
 fn heading(kind: u8, s: *sy.Sym) {
     file.byte(kind)
     file.num(id(s))
-    let x = sy.name(s)
-    let t = lex.spell(x)
-    if s.what & sy.FILE == 1 { file.text(t) } else {
-        // The name comes last, as only one text is there at a time.
-        let n = t.len
-        let f = lex.spell(lex.files[s.what & sy.FILE].name)
-        file.num(f.len + 1 + n)
-        bytes(f)
-        file.byte('.')
-        bytes(lex.spell(x))
-    }
+    file.text(lex.called())
 }
-fn bytes(s: []u8) { for c in s { file.byte(c) } }
 fn result(ty: u8) { file.byte(min(sy.width(ty), 4) | u8(sy.is_ptr(ty)) << 3) }
 // Where each variable that is used by closures is among those of its function.
 fn offsets(first: Option<*fr.Var>) {

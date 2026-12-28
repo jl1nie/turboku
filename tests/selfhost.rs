@@ -201,12 +201,15 @@ fn whole_kit() -> (Image, BTreeMap<String, Vec<u8>>) {
     let to = std::env::temp_dir().join(format!("ku-kit-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
     ku::kit(&to).unwrap();
     let mut d = BTreeMap::new();
-    for f in ["ku-lex", "ku-parse", "ku-gen", "ku-opt", "ku-gen2", "ku-link", "ku-lower", "ku-cache", "ku-borrow", "parts"] {
+    for f in ["ku-lex", "ku-parse", "ku-gen", "ku-opt", "ku-gen2", "ku-link", "ku-lower", "ku-cache", "ku-borrow", "ku-pack", "parts"] {
         d.insert(format!("usr/{f}"), std::fs::read(to.join(f)).unwrap());
     }
-    for f in std::fs::read_dir(to.join("lib")).unwrap() {
-        let f = f.unwrap();
-        d.insert(format!("usr/lib/{}", f.file_name().to_str().unwrap()), std::fs::read(f.path()).unwrap());
+    for n in ["code", "facts"] { d.insert(format!("usr/{n}"), std::fs::read(to.join(n)).unwrap()); }
+    for n in ["lib", "heads"] {
+        for f in std::fs::read_dir(to.join(n)).unwrap() {
+            let f = f.unwrap();
+            d.insert(format!("usr/{n}/{}", f.file_name().to_str().unwrap()), std::fs::read(f.path()).unwrap());
+        }
     }
     let ku = Image::fuzix(std::fs::read(to.join("ku")).unwrap());
     std::fs::remove_dir_all(&to).unwrap();
@@ -413,12 +416,231 @@ fn as_one_command() {
         assert_eq!(after.remove("b.o").is_some(), n == 2);
         assert_eq!(after.len(), before + 1);
         let b = after.remove("b").unwrap();
-        assert_eq!(b, with(&compiler().0, &[("hello", &hello)], n).unwrap().code);
+        let whole = with(&compiler().0, &[("hello", &hello)], n).unwrap();
+        // At -O0 the library was made ahead: the same is done, by better code.
+        if n == 0 {
+            assert!(b.len() < whole.code.len());
+            assert_eq!(run(&Image::fuzix(b.clone()), &["b"]).unwrap(), run(&whole, &["b"]).unwrap())
+        } else { assert_eq!(b, whole.code) }
         sizes.push(b.len())
     }
     assert!(sizes[2] < sizes[0]);
     assert_eq!(step(&ku, d.clone(), &["ku", "-L", "usr", "a/none.ku"]).unwrap_err(), "'none' is not in any of the folders\n");
     assert_eq!(step(&ku, d, &["ku", "a/hello.ku"]).unwrap_err(), "cannot start the next stage\n")
+}
+/// `ku -l`: what others see of the library, and the code of all of its functions.
+#[test]
+fn the_library_made_ahead() {
+    let (ku, all) = whole_kit();
+    let mut d = all.clone();
+    d.retain(|k, _| !k.starts_with("usr/heads/") && k != "usr/code" && k != "usr/facts");
+    let after = step(&ku, d.clone(), &["ku", "-l", "-L", "usr"]).unwrap();
+    assert!(after == all);
+    let made: Vec<&String> = after.keys().filter(|k| !d.contains_key(*k)).collect();
+    assert!(made.iter().all(|k| k.starts_with("usr/heads/") || *k == "usr/code" || *k == "usr/facts"), "{made:?}");
+    let files: Vec<&str> = d.keys().filter_map(|k| k.strip_prefix("usr/lib/")).collect();
+    assert_eq!(made.len(), files.len() + 2);
+    let head = |n: &str| String::from_utf8(after[&format!("usr/heads/{n}.ku")].clone()).unwrap();
+    assert!(head("con").starts_with("unsafe\npub extern fn write(s: []u8)\n"));
+    assert!(head("os").contains("\npub extern fn exit(code: u8) -> !\npub extern fn strerror"));
+    assert!(head("prelude").starts_with("pub enum Option<T>"));
+    // Every function in the headings is in the code, and all of the file is accounted for.
+    let c = &after["usr/code"];
+    let word = |i: usize| u16::from_be_bytes([c[i], c[i + 1]]) as usize;
+    assert_eq!(c[..2], *b"L\x01");
+    let (n, mut i, mut names, mut code) = (word(4), 6, vec![], vec![]);
+    for _ in 0..n {
+        let k = c[i];
+        i += 1;
+        if k == b'C' { code.push((word(i), word(i + 2))) }
+        i += match k { b'C' => 4, b'G' => 2, b'X' | 0 => 0, _ => panic!("{k}") };
+        if k == b'C' || k == b'X' {
+            names.push(String::from_utf8(c[i + 1..i + 1 + c[i] as usize].to_vec()).unwrap());
+            i += 1 + c[i] as usize
+        }
+    }
+    for (size, open) in &code {
+        for j in 0..*open { assert!(word(i + 4 * j) + 2 <= *size && word(i + 4 * j + 2) < n) }
+        i += open * 4
+    }
+    assert_eq!(i, word(2));
+    assert_eq!(i + code.iter().map(|c| c.0).sum::<usize>(), c.len());
+    for f in files {
+        let f = f.strip_suffix(".ku").unwrap();
+        for l in head(f).lines().filter_map(|l| l.strip_prefix("pub extern fn ")) {
+            let name = format!("{f}.{}", l.split('(').next().unwrap());
+            assert!(names.contains(&name), "{name}")
+        }
+    }
+    // The same comes out when it is made again.
+    assert!(step(&ku, after.clone(), &["ku", "-l", "-L", "usr"]).unwrap() == after);
+    // What cannot be made ahead.
+    let mut wrong = |t: &str| {
+        d.insert("usr/lib/own.ku".into(), t.into());
+        step(&ku, d.clone(), &["ku", "-l", "-L", "usr"]).unwrap_err()
+    };
+    assert_eq!(wrong("pub var x: u8\n"), "a variable for others cannot be made ahead in own.ku\n");
+    assert_eq!(wrong("pub fn id<T>(x: T) -> T { return x }\n"), "a function for any type cannot be made ahead in own.ku\n");
+}
+/// `ku -O0` takes the library made ahead, but not when the program has a file in place of one of it.
+#[test]
+fn when_the_library_made_ahead_is_taken() {
+    let (ku, mut d) = whole_kit();
+    let main = "use con\nfn main() { con.write(\"a\") }\n";
+    d.insert("a/main.ku".into(), main.into());
+    let make = |d: &BTreeMap<String, Vec<u8>>, more: &[&str]| step(&ku, d.clone(), &[&["ku", "-L", "usr", "-o", "b"], more, &["a/main.ku"]].concat()).map(|mut d| d.remove("b").unwrap_or_default());
+    let says = |b: Vec<u8>| run(&Image::fuzix(b), &["b"]).unwrap().1;
+    let source = with(&compiler().0, &[("main", main)], 0).unwrap().code;
+    let ahead = make(&d, &[]).unwrap();
+    assert!(ahead != source && says(ahead.clone()) == "a");
+    let without = |n: &str| {
+        let mut d = d.clone();
+        d.remove(n);
+        d
+    };
+    assert_eq!(make(&without("usr/code"), &[]).unwrap(), source);
+    // The sources are not looked at, but by the others.
+    let mut none = d.clone();
+    none.retain(|k, _| !k.starts_with("usr/lib/"));
+    assert_eq!(make(&none, &[]).unwrap(), ahead);
+    for more in ["-O1", "-O2", "-c"] { assert!(make(&none, &[more]).is_err(), "{more}") }
+    assert_eq!(says(make(&d, &["-R"]).unwrap()), "a");
+    // con uses os, so its own os counts although the program does not name it.
+    let os = String::from_utf8(d["usr/lib/os.ku"].clone()).unwrap();
+    let mut own = d.clone();
+    own.insert("a/os.ku".into(), os.clone().into());
+    assert_eq!(make(&own, &[]).unwrap(), source);
+    own.remove("a/os.ku");
+    own.insert("a/con.ku".into(), "use os\npub fn write(s: []u8) {\n    let f = os.stdout()\n    os.write(&f, \"own\")\n}\n".into());
+    assert_eq!(says(make(&own, &[]).unwrap()), "own");
+    // More names than are read at once, before it and behind it; one that only begins like it.
+    let mut far = d.clone();
+    for i in 0..40 { far.insert(format!("a/{}{i}.ku", if i < 25 { "a" } else { "z" }), "\n".into()); }
+    far.insert("a/con.kuu".into(), "".into());
+    far.insert("a/co.ku".into(), "".into());
+    assert_eq!(make(&far, &[]).unwrap(), ahead);
+    far.insert("a/con.ku".into(), own["a/con.ku"].clone());
+    assert_eq!(says(make(&far, &[]).unwrap()), "own")
+}
+/// A program that has only the headings, with the code from the library made ahead: it does the
+/// same as one from the sources.
+#[test]
+fn programs_with_the_library_made_ahead() {
+    let (ku, d) = whole_kit();
+    let c = &compiler().0;
+    let d = step(&ku, d, &["ku", "-l", "-L", "usr"]).unwrap();
+    let make = |src: &str, code: Option<Vec<u8>>| {
+        let mut d = d.clone();
+        d.insert("a/main.ku".into(), src.into());
+        if let Some(c) = code { d.insert("usr/code".into(), c); }
+        let before = d.len();
+        for (i, args) in [(&c.lex, "ku-lex t main a usr/heads"), (&c.parse, "usr/ku-parse t out.k"), (&c.borrow, "usr/ku-borrow out.k t out.k1 -a usr/facts"), (&c.lower, "ku-lower out.k out.k1"), (&c.gen1, "ku-gen out.k1 out")] {
+            d = step(i, d, &args.split(' ').collect::<Vec<_>>())?
+        }
+        d.remove("t");
+        d = step(&c.link, d, &["ku-link", "out", "usr/parts", "-", "usr/code"])?;
+        assert_eq!(d.len(), before + 1);
+        Ok::<_, String>(d.remove("out").unwrap())
+    };
+    let lots = LOTS;
+    let hello = std::fs::read_to_string(home().join("examples/hello.ku")).unwrap();
+    // Its own variables, those of the library, and both in one.
+    let vars = "use con\nuse fmt\nvar a: [300]u8\nvar b: u16\nfn main() {\n    for i in 0..300 { a[i] = u8(i) }\n    b = 7\n    con.write(fmt.digits(12345, 0))\n    print(\"{b} {a[299]} {a[0]}\\n\")\n}\n";
+    // Nothing of the library at all.
+    let none = "fn main() -> u8 { return 3 }\n";
+    for src in [lots, &hello, vars, none] {
+        let there = run(&Image::fuzix(make(src, None).unwrap()), &["main"]).unwrap();
+        assert_eq!(there, run(&with(c, &[("main", src)], 0).unwrap(), &["main"]).unwrap());
+    }
+    // Who changes a variable of the library while somebody looks at it is found out as well.
+    let two = |f: &str, more: &str| format!("use con\nuse fmt\n{more}\nfn main() {{\n    let a = fmt.digits(1, 0)\n    {f}\n    con.write(a)\n}}\n");
+    let long = "let b = fmt.long(2, 0)";
+    for (f, more, bad) in [
+        (long, "", true),
+        ("con.write(fmt.one(65, 3))", "", true),
+        ("mine()", "fn mine() { deeper() }\nfn deeper() { con.write(fmt.digits(3, 0)) }", true),
+        ("let g = fmt.digits\n    con.write(g(3, 0))", "", true),
+        ("con.write(fmt.yes(true))", "", false),
+        ("con.putn(5)", "", false),
+        ("mine()", "fn mine() { con.putn(3) }\nfn other() { con.write(fmt.digits(3, 0)) }", false),
+    ] {
+        let src = two(f, more);
+        let (from, ahead) = (with(c, &[("main", &src)], 0).map(|_| ()), make(&src, None).map(|_| ()));
+        assert_eq!(from.is_err(), bad, "{src}\n{from:?}");
+        assert_eq!(ahead, from, "{src}");
+    }
+    // The view comes from a function of the program that gives on what the library gave.
+    let on = "use con\nuse fmt\nfn mine(n: u16) -> []u8 { return fmt.digits(n, 0) }\nfn main() {\n    let a = mine(1)\n    let b = mine(2)\n    con.write(a)\n    con.write(b)\n}\n";
+    let said = make(on, None).unwrap_err();
+    assert!(said.contains("which changes that"), "{said}");
+    assert_eq!(with(c, &[("main", on)], 0).unwrap_err(), said);
+    // A file that is not what it should be.
+    let good = &d["usr/code"];
+    let mut other = good.clone();
+    other[1] += 1;
+    assert_eq!(make(lots, Some(other)).unwrap_err(), "the code of the library has another form\n");
+    for n in [0, 3] { assert_eq!(make(lots, Some(good[..n].to_vec())).unwrap_err(), "the code of the library has another form\n") }
+    for n in [10, 2000, good.len() - 2500] { assert_eq!(make(lots, Some(good[..n].to_vec())).unwrap_err(), "the code of the library is damaged\n", "{n}") }
+}
+const LOTS: &str = r#"use con
+use os
+use str
+use fmt
+use mem
+fn main(args: []*u8) -> u8 {
+    let q: u8 = 65
+    let z: []u8 = "ab"
+    print("{args.len} {-5:4} {0xbeef:04x} {70000} {true} {q:c} {z:5}|\n")
+    var b: [20]u8
+    let t = format(&b, "{12}+{34}")
+    con.write(t)
+    con.putn(65535)
+    con.puthex(0x1a2b)
+    if let Some(n) = str.number("1234") { con.putn(n) }
+    mem.move(&b, 1, 0, 5)
+    con.write(b[..6])
+    con.write(os.strerror(2))
+    if let Ok(f) = os.creat("zz") { os.write(&f, "hello") }
+    if let Ok(f) = os.open("zz", os.READ) {
+        var r: [9]u8
+        if let Ok(n) = os.read(&f, &r) { con.write(r[..n]) }
+    }
+    os.unlink("zz")
+    if !os.is_there("zz") { con.write(" gone") }
+    if !os.is_folder("kit") { con.write(" no folder") }
+    con.putc('\n')
+    return 7
+}
+"#;
+/// What an Option had in an earlier turn of a loop: only one statement writes to the value in it, and
+/// yet it is not another name for what stands there. Both compilers were wrong in the same way.
+#[test]
+fn values_of_an_earlier_turn() {
+    let head = "unsafe\nuse con\nstruct P { a: u16, b: u16 }\nvar n: u16\nvar all: [8]P\nfn word() -> u16 {\n    n += 1\n    return n * 10\n}\nfn at() -> *P {\n    n += 1\n    all[n].a = n\n    all[n].b = n * 10\n    return &all[n]\n}\nfn say(x: u16) {\n    con.putn(x)\n    con.putc(' ')\n}\n";
+    for (body, out) in [
+        // It is read before it is written.
+        ("    var last: Option<u16> = None\n    loop {\n        let a = word()\n        if let Some(l) = last { say(l) }\n        if a > 50 { return }\n        last = Some(a)\n    }\n", "10 20 30 40 50 "),
+        // With others between them.
+        ("    var last: Option<u16> = None\n    loop {\n        let a = word()\n        let b = word()\n        if let Some(l) = last { say(l) }\n        if a > 80 { return }\n        say(b)\n        last = Some(a)\n    }\n", "20 10 40 30 60 50 80 70 "),
+        // Written in some turns only, and read behind that.
+        ("    var last: Option<u16> = None\n    loop {\n        let a = word()\n        if a % 30 == 10 { last = Some(a) }\n        if let Some(l) = last { say(l) }\n        if a > 60 { return }\n    }\n", "10 10 10 40 40 40 70 "),
+        // A pointer a few bytes behind another one.
+        ("    var last: Option<*u16> = None\n    loop {\n        let p = at()\n        if let Some(l) = last { say(l.*) }\n        if p.a > 4 { return }\n        last = Some(&p.b)\n    }\n", "10 20 30 40 "),
+        // The one it was given stays the same.
+        ("    let k = word()\n    var last: Option<u16> = None\n    for i in 0..3 {\n        if let Some(l) = last { say(l) }\n        last = Some(k)\n    }\n", "10 10 "),
+    ] {
+        let src = format!("{head}fn main() {{\n{body}}}\n");
+        for level in 0..3 { assert_eq!(run(&with(&compiler().0, &[("main", &src)], level).unwrap(), &["main"]).unwrap().1, out, "ku -O{level}: {body}") }
+        let whole = ku::compile_for(&src, &Options::default(), project::target("fuzix").unwrap()).unwrap();
+        assert_eq!(run(&whole, &["main"]).unwrap().1, out, "Rust: {body}")
+    }
+}
+/// A line can end behind `-> !`, where nothing follows because the function is written elsewhere.
+#[test]
+fn a_line_ends_behind_never() {
+    let src = "unsafe\nuse con\nextern fn stop(c: u8) -> !\nfn five() -> u16 { return 5 }\nfn main() { con.putn(five()) }\n";
+    assert_eq!(run(&with(&compiler().0, &[("main", src)], 0).unwrap(), &["main"]).unwrap(), (0, "5".into()));
+    assert!(ku::lexer::lex("extern fn stop() -> !\n").unwrap().iter().any(|t| t.t == ku::lexer::T::Nl))
 }
 /// The stages with a gap behind every piece of memory they take, which the emulator watches:
 /// they are `unsafe`, so nothing else tells when one runs over an end.
@@ -714,6 +936,151 @@ fn all_mistakes() {
     let src = format!("{l}{}", main(14));
     assert_eq!(with(&compiler().0, &[("main", &src)], 0).err().unwrap().lines().count(), 10);
     assert_eq!(ku::front(&src).err().unwrap().to_string().lines().count(), 10);
+}
+/// The frame of a function is made where it is first needed: ways that end before that, that
+/// change a register with a parameter in it, that join again, and that go round.
+#[test]
+fn frames_where_they_are_needed() {
+    same("frames", r#"unsafe
+use con
+struct P { a: u8, b: u8, n: u16, next: Option<*P> }
+var seen: u16
+var left: u8 = 3
+fn note(x: u16) -> u16 { seen = seen * 3 + x
+    return seen }
+fn two(p: *P, q: *P) -> u16 { return p.n * 2 + q.n }
+// Over at once, by X alone.
+fn short(p: *P) -> u8 {
+    if p.a == 1 { return p.b }
+    if p.a == 2 { return p.b + 1 }
+    let x = note(p.n)
+    return u8(note(p.n + x)) + p.b
+}
+// B is changed by the test while the number in it is still wanted.
+fn number(p: *P, k: u8) -> u8 {
+    if p.a > 4 { return 0 }
+    let x = note(u16(p.b))
+    return u8(x) + k + p.b
+}
+// Calls itself, so it stays a function.
+fn more() -> u8 {
+    left += 1
+    if left < 3 { return more() }
+    return left
+}
+// The number is wanted again only behind a call that comes after the last test.
+fn after(k: u8) -> u8 {
+    left = 0
+    if k == 39 { return 7 }
+    if k & 64 == 0 { return k }
+    left = more()
+    return k & 63
+}
+fn word(p: *P, k: u16) -> u16 {
+    if p.a == 1 { return k }
+    if p.b == 9 { return note(k) + k + p.n }
+    return note(p.n) + k
+}
+// A rare way joins the common one.
+fn rare(k: u8) -> u8 {
+    if left == 0 {
+        let x = note(7)
+        let y = note(x + u16(k))
+        left = u8((x ^ y) & 3) + 2
+        assert(left != 0)
+    }
+    left -= 1
+    return left
+}
+// The address of what is in the frame goes on.
+fn inside(p: *P, k: u8) -> u8 {
+    if k == 0 { return p.a }
+    var t: [4]u8
+    for i in 0..4 { t[i] = k + i }
+    var s: u8 = 0
+    for x in t { s += x }
+    if s > 100 { note(u16(s)) }
+    return s
+}
+fn round(p: *P, k: u8) -> u16 {
+    var q = p
+    var n: u16 = 0
+    loop {
+        if q.a == k { return n }
+        n += two(q, p)
+        let Some(r) = q.next else { break }
+        q = r
+    }
+    return n + 1000
+}
+fn way(p: *P, k: u8) -> u16 {
+    match k {
+        0 => return p.n
+        1 => return note(p.n)
+        2 => { let x = note(1)
+            return x + p.n + note(2) }
+        3 => return two(p, p)
+        _ => {}
+    }
+    return u16(p.b)
+}
+fn many(p: *P, a: u8, b: u16, c: u16) -> u16 {
+    if p.a == 1 { return c }
+    if a == 3 { return b + c }
+    let x = note(b)
+    return x + c + u16(a) + p.n
+}
+fn line(p: *P, from: *P) {
+    print("{short(p)} {number(p, 5)} {word(p, 1000)} {inside(p, 0)} {inside(p, 30)} {many(p, 3, 5, 6)} {many(p, 4, 5, 6)}\n")
+    for k in 0..5 { print("{round(from, k)} {way(p, k)} {rare(k)} ") }
+    con.putc('\n')
+}
+fn main() {
+    var c = P(5, 9, 300, None)
+    var b = P(2, 9, 200, Some(&c))
+    var a = P(1, 7, 100, Some(&b))
+    print("{after(39)} {after(5)} {after(77)} {after(100)}\n")
+    line(&a, &a)
+    line(&b, &a)
+    line(&c, &b)
+    print("{seen}\n")
+}
+"#, &["x"]);
+}
+/// The grammar is that of the Rust version, also where nobody calls: both refuse the same lines.
+#[test]
+fn the_grammar_is_the_same() {
+    let given = "struct S { a: u8, b: u8 }\nenum E { A(u8), B }\nfn g(a: u8) -> u8 { return a }\n";
+    let cases = [
+        // The last value in brackets may have a comma.
+        "fn main() { let s = S(1, 2,)\nlet S(a, b,) = s\nprint(\"{a}{b}\") }",
+        "fn main() { let e = E.A(1,)\nif let A(n,) = e { print(\"{n}\") } }",
+        "fn main() { let o: Option<u8> = Some(1,)\nassert(true,)\nprint(\"{max(g(1,), u8(2,),)}\") }",
+        "fn main() { g(,) }",
+        "fn main() { let s = S(1,) }",
+        // The heading and the body of a function that is not used.
+        "fn f(a: u8 { }\nfn main() { }",
+        "fn f(a u8) { }\nfn main() { }",
+        "fn f() u8 { }\nfn main() { }",
+        "fn f()\nfn main() { }",
+        "fn f() -> u8\n{ return 1 }\nfn main() { }",
+        "fn f() { let x = 1 +\n}\nfn main() { }",
+        "fn f() { let con.b = 5 }\nfn main() { }",
+        "fn f() { if let Some(1) = g(1) { } }\nfn main() { }",
+        // No end: what was found before is said, too.
+        "fn main() { let x = 1\nfn",
+        "fn f() { x = }\nfn h() { y( }\nfn main() { }",
+    ];
+    let lines = |e: &str| -> Vec<u32> { e.lines().map(|l| l.strip_prefix("main.ku:").or(l.strip_prefix("line ")).and_then(|l| l.split(':').next()).and_then(|n| n.parse().ok()).unwrap_or_else(|| panic!("{l}"))).collect() };
+    for c in cases {
+        let src = format!("{given}{c}\n");
+        let mine = ku::compile_for(&src, &small(), project::target("fuzix").unwrap());
+        match (with(&compiler().0, &[("main", &src)], 0), mine) {
+            (Ok(i), Ok(r)) => assert_eq!(run(&i, &["x"]), run(&r, &["x"]), "{c}"),
+            (Err(e), Err(r)) => assert_eq!(lines(&e), lines(&r.in_file("main.ku").to_string()), "{c}: {e}"),
+            (a, b) => panic!("{c}: ku {:?}, rust {:?}", a.err(), b.err().map(|e| e.to_string())),
+        }
+    }
 }
 /// What may be missing or fail, and texts with values in them.
 #[test]

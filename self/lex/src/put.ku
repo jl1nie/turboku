@@ -1,0 +1,199 @@
+// Tokens on their way out. They gather in memory until a declaration is over: what the next
+// stage needs first can still go in front.
+unsafe
+use mem
+use save
+use long
+use lex
+use token
+
+// How much is written.
+pub var low: u16
+pub var high: u16
+pub fn b(x: u8) {
+    mem.code[mem.n] = x
+    mem.n += 1
+    if mem.n & 15 == 0 { mem.room() }
+}
+pub fn w(x: u16) {
+    b(u8(x >> 8))
+    b(u8(x))
+}
+fn n(x: u16) { if x < 128 { b(u8(x)) } else { w(x | 0x8000) } }
+pub fn flush() {
+    save.bytes(mem.made())
+    let was = low
+    low += mem.n
+    if low < was { high += 1 }
+    mem.n = 0
+}
+
+pub var count: u8                   // of files
+pub fn number(n: *lex.Name) -> u8 {
+    if n.file != 0 { return n.file - 1 }
+    if count == token.FILES { lex.bad("too many files") }
+    lex.files[count] = n
+    count += 1
+    n.file = count
+    return count - 1
+}
+// ---- constants ----
+pub fn find(n: *lex.Name, f: u8) -> Option<*lex.Const> {
+    var rest = n.consts
+    while let Some(c) = rest && c.file != f { rest = c.next }
+    return rest
+}
+fn typed(ty: u8, val: u16) {
+    b(token.TYPED)
+    b(ty)
+    w(val)
+}
+pub fn named(m: *lex.Name) {
+    m.used = lex.file + 1
+    b(token.NAME)
+    n(m.n)
+}
+// The type of a number: a value, a sign for nothing else.
+pub const FREE: u8 = 8
+// Whether v is a value of it.
+pub fn fits(ty: u8, v: u16) -> bool {
+    // bool u8 i8 u16 i16
+    match ty {
+        1 => return v < 2
+        2 => return v < 256
+        3 => return v < 128
+        4 | FREE => return true
+        5 => return v < 0x8000
+        _ => return false
+    }
+}
+// ---- one after the other ----
+pub var uses: u32               // the files that this one uses
+pub var plain: bool             // in an enum: its names are no constants
+var was: u8                     // the token before
+pub var said: u16               // the last line that was written
+var owed: bool                  // tok is a new line, and behind it stands `real`
+var real: u8
+pub fn next() {
+    if owed {
+        lex.tok = real
+        owed = false
+    } else { lex.next() }
+}
+pub fn begin() {
+    was = 0
+    said = 0
+    plain = false
+}
+// The next one stands on this line.
+pub fn line() {
+    if lex.line == said { return }
+    said = lex.line
+    b(token.LINE)
+    w(said)
+}
+pub fn newline() {
+    while lex.tok == token.NL { next() }
+    b(token.NL)
+    said = lex.line
+    w(said)
+    was = token.NL
+}
+// Whether `else` comes, which may be on the next line.
+pub fn otherwise() -> bool {
+    if lex.tok == token.NL {
+        while lex.tok == token.NL { next() }
+        if lex.tok != token.ELSE {
+            real = lex.tok
+            lex.tok = token.NL
+            owed = true
+        }
+    }
+    return lex.tok == token.ELSE
+}
+// Writes what is at hand and goes on to the next one.
+pub fn take() {
+    let t = lex.tok
+    if t == token.NL {
+        newline()
+        return
+    }
+    line()
+    let dot = was == '.'
+    was = t
+    match t {
+        token.NAME => {
+            // A main that gives one goes through con.failed.
+            if lex.name.n == token.ERROR && lex.file == 1 { needs("con", 3) }
+            if name(dot || plain) { return }
+        }
+        token.NUM => {
+            if long.h != 0 {
+                b(token.LONG)
+                w(long.h)
+            } else { b(t) }
+            w(long.l)
+        }
+        token.STR => {
+            b(t)
+            b(lex.size)
+            for i in 0..lex.size { b(lex.text[i]) }
+        }
+        _ => {
+            if t == token.PRINT { needs("con", 3) }
+            if t == token.PRINT || t == token.FORMAT {
+                needs("fmt", 3)
+                needs("str", 3)
+            }
+            b(t)
+        }
+    }
+    next()
+}
+fn needs(s: *u8, n: u8) { uses |= u32(1) << number(lex.intern(s, n)) }
+// Writes a name, or the constant that it is. True when the token behind it is there already.
+fn name(as_it_is: bool) -> bool {
+    let m = lex.name
+    if as_it_is {
+        b(token.NAME)
+        n(m.n)
+        return false
+    }
+    if let Some(c) = find(m, lex.file) {
+        if lex.peek() == ':' && !lex.inside {
+            // A field may be called like it.
+            if lex.nest & 1 != 0 { lex.bad("this is the name of a constant") }
+            named(m)
+        } else { typed(c.ty, c.val) }
+        return false
+    }
+    named_file(m)
+    return true
+}
+// `file.NAME`
+fn named_file(m: *lex.Name) {
+    let f = file_of(m)
+    lex.next()
+    if f == NOBODY || lex.tok != '.' {
+        named(m)
+        return
+    }
+    lex.next()
+    if lex.tok == token.NAME && let Some(c) = find(lex.name, f) {
+        if !c.public { lex.bad("this constant is not pub") }
+        typed(c.ty, c.val)
+        lex.next()
+        return
+    }
+    named(m)
+    b('.')
+    if lex.tok == token.NAME {
+        named(lex.name)
+        lex.next()
+    }
+}
+const NOBODY: u8 = 255
+fn file_of(m: *lex.Name) -> u8 {
+    if m.file < 2 || uses & u32(1) << (m.file - 1) == 0 { return NOBODY }
+    return m.file - 1
+}

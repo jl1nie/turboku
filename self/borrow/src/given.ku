@@ -1,0 +1,97 @@
+// What the functions of the library that was made ahead do with its variables. A program sees only
+// their headings, but whoever keeps a view of such a variable has to know who changes it.
+//
+//     'K', 1, how many variables, a word
+//     for each function that others can call and that has something to do with one:
+//         its name, how many words, and these: see facts.ku. Variables have numbers from 0 on
+//     0
+unsafe
+use disk
+use facts
+use mem
+use save
+use say
+use str
+
+// ---- reading ----
+pub var count: u16              // of the variables
+var data: []u8 = ""
+const MOST: u16 = 2000
+pub fn load(path: *u8) {
+    let to = mem.bytes(MOST)
+    let Some(d) = disk.open(str.from(path)) else { say.bad("cannot open the facts of the library") }
+    var file = Some(d)
+    let n = disk.read(&file, to)
+    if n < 5 || n == MOST || to[0] != 'K' || to[1] != 1 || to[n - 1] != 0 { say.bad("the facts of the library are damaged") }
+    mem.give(MOST - n)
+    data = to[..n]
+    count = word(2)
+}
+fn word(p: u16) -> u16 { return u16(data[p]) << 8 | u16(data[p + 1]) }
+// The function with that name has number `id` here; the variables come behind all symbols.
+pub fn function(id: u16, name: []u8, symbols: u16) {
+    var p: u16 = 4
+    while data[p] != 0 {
+        let k = u16(data[p])
+        let words = p + 1 + k
+        let n = u16(data[words])
+        if str.eq(data[p + 1..words], name) {
+            for i in 0..n {
+                let w = word(words + 1 + i * 2)
+                if w == facts.VALUE { facts.calls(w) } else if w & facts.CHANGE != 0 { facts.changes((w & 0x3fff) + symbols) } else { facts.gives((w & 0x3fff) + symbols) }
+            }
+            facts.done(id)
+            return
+        }
+        p = words + 1 + n * 2
+    }
+}
+
+// ---- writing ----
+struct Name { next: Option<*Name>, id: u16, text: []u8 }
+var names: Option<*Name>
+var ids: u16
+pub fn start(n: u16) { ids = n }
+pub fn name(id: u16, text: []u8) {
+    let t = mem.keep(text.len)
+    for i in 0..text.len { t[i] = text[i] }
+    let n = mem.keep(sizeof(Name)) as *Name
+    n.* = Name(names, id, t[0..text.len])
+    names = Some(n)
+}
+pub fn write(path: *u8) {
+    // Which variables there are to be told of, and their new numbers.
+    let number = mem.keep(ids * 2) as *u16
+    for i in 0..ids { number[i] = 0xffff }
+    var many: u16 = 0
+    var rest = names
+    while let Some(f) = rest {
+        facts.all_of(f.id)
+        for i in 0..ids {
+            if number[i] == 0xffff && (facts.is_changed(i) || facts.is_given(i)) {
+                number[i] = many
+                many += 1
+            }
+        }
+        rest = f.next
+    }
+    save.open(path, many)
+    rest = names
+    while let Some(f) = rest {
+        let open_ = facts.all_of(f.id)
+        var n = u16(open_)
+        for i in 0..ids { n += u16(facts.is_changed(i)) + u16(facts.is_given(i)) }
+        if n > 127 { say.bad("a function has to do with too many variables") }
+        if n != 0 {
+            save.text(f.text)
+            save.num(n)
+            if open_ { save.word(facts.VALUE) }
+            for i in 0..ids {
+                if facts.is_changed(i) { save.word(number[i] | facts.CHANGE) }
+                if facts.is_given(i) { save.word(number[i] | facts.GIVES) }
+            }
+        }
+        rest = f.next
+    }
+    save.close()
+}

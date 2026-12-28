@@ -23,6 +23,10 @@ pub fn start(path: *u8) {
     disk.read(&file, &n)
     texts += u32(n[0]) * 10 + 1
     disk.go(&file, texts, 0)
+    // The tables of declarations are in between.
+    disk.read(&file, &n)
+    texts += u32(n[0]) * 3 + 1
+    disk.go(&file, texts, 0)
     many = word()
     texts += 2
 }

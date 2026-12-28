@@ -66,7 +66,7 @@ prog() {
 $tools/mkfs -X $img 32 8192
 {
     tree kit kit
-    for p in ku ku-lex ku-parse ku-borrow ku-lower ku-opt ku-gen ku-gen2 ku-cache ku-link; do echo "cd /kit"; echo "chmod 0755 $p"; done
+    for p in ku ku-lex ku-parse ku-borrow ku-lower ku-opt ku-gen ku-gen2 ku-cache ku-link ku-pack; do echo "cd /kit"; echo "chmod 0755 $p"; done
     prog kit/ku /
     prog tku/build/tku /
     prog hello /
@@ -148,9 +148,10 @@ cd /usr/games/demo
 
 ```
 mkdir /usr/lib/ku
-mkdir /usr/lib/ku/lib
-cp /usr/games/kit/ku* /usr/games/kit/parts /usr/lib/ku
+mkdir /usr/lib/ku/lib /usr/lib/ku/heads
+cp /usr/games/kit/ku* /usr/games/kit/parts /usr/games/kit/code /usr/games/kit/facts /usr/lib/ku
 cp /usr/games/kit/lib/* /usr/lib/ku/lib
+cp /usr/games/kit/heads/* /usr/lib/ku/heads
 cp /usr/games/ku /usr/games/tku /usr/bin
 sync
 ```
