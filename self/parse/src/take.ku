@@ -45,14 +45,12 @@ pub var gone: fr.List                  // what is to do when it is not
 pub fn is_there(at: u16, e: *fr.Node, flags: u8, l: &mut fr.List) -> *fr.Node {
     let s = sy.sym(fr.typed(e))
     let some = sy.niche(e.ty)
-    let place = fr.is_place(e)
     var x = e
     if some == 0 { x = fr.place_once(e, &l) }
-    var p = fr.Parts(false, false)
     var binds = fr.List(None, None)
     let here = lex.here()
     lex.go(lex.file, at)
-    let v = found(s, x, e, flags, &binds, &p)
+    let v = found(s, x, e, flags, &binds)
     lex.return_to(&here)
     there = binds
     gone = fr.List(None, None)
@@ -66,20 +64,11 @@ pub fn is_there(at: u16, e: *fr.Node, flags: u8, l: &mut fr.List) -> *fr.Node {
         }
         return fr.compare(op, x, fr.constant(0, x.ty))
     }
-    p.owns = sy.owner_in(sy.values(v), x.ty)
-    fr.apart(&binds, x, place, &p)
+    fr.apart(&binds, x)
     there = binds
-    if sy.has_owner(x.ty) {
-        // The others may have one.
-        var others = false
-        for o in sy_fields.of(s.list) {
-            others = others || o != v && sy.owner_in(sy.values(o), x.ty)
-        }
-        p = fr.Parts(false, others)
-        var none = fr.List(None, None)
-        fr.apart(&none, x, place, &p)
-        gone = none
-    }
+    var none = fr.List(None, None)
+    fr.apart(&none, x)
+    gone = none
     return fr.compare(fr.EQ, fr.part(x, 0, sy.U8), fr.constant(u16(v.ty), sy.U8))
 }
 // Whether it is a Result<..., Error>.
@@ -113,17 +102,14 @@ fn failing(v: *fr.Node, place: bool, option: bool, same: bool, with: Option<*fr.
     var args = fr.Items(None, None)
     var no = fr.List(None, None)
     var n = u16(!option) + 1
-    var rest = true
     if with == None && same {
         if !option {
             var x = fr.part(v, 1, sy.tb[t])
             if sy.has_owner(x.ty) {
+                fr.leaves(v, place)
                 let k = fr.temp(x.ty)
                 fr.bind(&no, k, x)
                 x = k
-                let p = fr.Parts(true, true)
-                fr.apart(&no, v, place, &p)
-                rest = false
             }
             fr.item(&args, x)
         }
@@ -131,11 +117,7 @@ fn failing(v: *fr.Node, place: bool, option: bool, same: bool, with: Option<*fr.
         fr.item(&args, wrong(v, option, same, with))
         n = 2
     }
-    if rest {
-        // What was asked holds nothing with an owner.
-        let p = fr.Parts(false, !option && sy.has_owner(sy.tb[t]))
-        fr.apart(&no, v, place, &p)
-    }
+    fr.apart(&no, v)
     ops.returns(&no, fr.made(sy.res(fr.ret), args.head, n))
     return no.head
 }
@@ -175,11 +157,11 @@ pub fn pass_on(x: *fr.Node) -> *fr.Node {
     i.ty = fr.NEW
     fr.add(&l, i as *fr.St)
     if sy.has_owner(q) {
+        fr.leaves(v, place)
         let k = fr.temp(q)
         fr.bind(&l, k, y)
         y = k
-        let p = fr.Parts(true, true)
-        fr.apart(&l, v, place, &p)
+        fr.apart(&l, v)
     }
     return fr.after(&l, y)
 }
@@ -193,7 +175,7 @@ fn lend_part(l: &mut fr.List, x: u16, p: *fr.Node, from: *fr.Node, how: u8) {
     fr.bind(&l, fr.local(fr.declare(x, a.ty, fr.VLENT | read * 2)), a)
 }
 // A variant and names for its values, which come from `e`: that is `from`, looked for once.
-pub fn found(s: *sy.Sym, e: *fr.Node, from: *fr.Node, flags: u8, binds: &mut fr.List, p: &mut fr.Parts) -> *sy.Field {
+pub fn found(s: *sy.Sym, e: *fr.Node, from: *fr.Node, flags: u8, binds: &mut fr.List) -> *sy.Field {
     let t = fr.typed(e)
     var n = lex.id()
     while lex.eat('.') { n = lex.id() }
@@ -203,6 +185,7 @@ pub fn found(s: *sy.Sym, e: *fr.Node, from: *fr.Node, flags: u8, binds: &mut fr.
         // A pointer has no tag in front of it.
         var off = u16(sy.niche(t) == 0)
         var lends = false
+        var named = false
         while let Some(f) = rest {
             let q = sy.subst(f.ty, t)
             let how = decl.by()
@@ -214,8 +197,11 @@ pub fn found(s: *sy.Sym, e: *fr.Node, from: *fr.Node, flags: u8, binds: &mut fr.
             } else if x != token.NONE {
                 if off == 0 { a = fr.one(fr.CAST, q, e) }
                 fr.bind(&binds, fr.local(fr.declare(x, q, flags)), a)
-                p.named = p.named || sy.has_owner(q)
-            } else { fr.loses(off, q) }
+                if sy.has_owner(q) {
+                    fr.leaves(e, fr.is_place(from))
+                    named = true
+                }
+            }
             rest = sy.behind(f)
             if rest != None {
                 off += sy.size(q)
@@ -223,7 +209,7 @@ pub fn found(s: *sy.Sym, e: *fr.Node, from: *fr.Node, flags: u8, binds: &mut fr.
             }
         }
         lex.right()
-        if lends && p.named { lex.bad(why.IT_WOULD_BE) }
+        if lends && named { lex.bad(why.IT_WOULD_BE) }
     } else if sy.values(v) != None { lex.wrong(n, why.CARRIES_VALUES_NAME) }
     return v
 }

@@ -167,6 +167,7 @@ fn owner(t: u8) {
         b(1)
         n(id(f))
         type(f.ty)
+        parts(s.list, t, 0)
         return
     }
     match k {
@@ -175,6 +176,7 @@ fn owner(t: u8) {
             parts(s.list, t, 0)
         }
         sy.TUPLE => {
+            n(sy.n(t))
             part(0, sy.to(t))
             part(sy.size(sy.to(t)), sy.tb[t])
             b(0)
@@ -439,7 +441,7 @@ fn stmt(s: *fr.St) {
             }
             b(0)
         }
-        fr.GIVE | fr.EMPTY | fr.BEGINS | fr.OVER => b((s.a.a as *fr.Var).how)
+        fr.APART | fr.BEGINS | fr.OVER => b((s.a.a as *fr.Var).how)
         _ => {}
     }
 }

@@ -112,10 +112,8 @@ fn taken_apart(l: &mut fr.List, name: u16, f: u8, flags: u8) {
         fields = s.list
     } else if sy.k(t) != sy.TUPLE || sy.n(t) != u16(k) { lex.bad(why.THAT_IS_NOT) }
     let p = fr.place_once(e, &l)
-    let mine = sy.has_owner(t)
-    // One that has no place goes with all its parts.
-    var parts = fr.Parts(mine && !fr.is_place(e), mine)
-    if let Some(s) = of && s.flags & sy.OWN != 0 { parts.named = true }
+    let place = fr.is_place(e)
+    if let Some(s) = of && s.flags & sy.OWN != 0 { fr.leaves(p, place) }
     var off: u16 = 0
     for i in 0..k {
         var q = rest
@@ -129,12 +127,12 @@ fn taken_apart(l: &mut fr.List, name: u16, f: u8, flags: u8) {
         }
         if names[i] != token.NONE {
             fr.bind(&l, fr.local(fr.declare(names[i], q, flags)), fr.part(p, off, q))
-            parts.named = parts.named || sy.has_owner(q)
-        } else { fr.loses(off, q) }
+            if sy.has_owner(q) { fr.leaves(p, place) }
+        }
         off += sy.size(q)
     }
     if fields != None { lex.bad(why.A_NAME_IS) }
-    fr.apart(&l, p, fr.is_place(e), &parts)
+    fr.apart(&l, p)
 }
 fn if_() -> *fr.St {
     lex.next()
@@ -297,17 +295,6 @@ fn key(ty: u8) -> *fr.Node {
     fr.expect(k, ty)
     return k
 }
-var variants: u16               // of the enum that was looked at last
-// How many of them have an owner in their values.
-fn owning(t: u8) -> u8 {
-    var n: u8 = 0
-    variants = 0
-    for v in sy_fields.of(sy.sym(t).list) {
-        variants += 1
-        n += u8(sy.owner_in(sy.values(v), t))
-    }
-    return n
-}
 // How many values a bool or a byte has; 0: too many for a match without _.
 fn values_of(e: *fr.Node, t: u8) -> u16 {
     if sy.k(t) == sy.BOOL { return 2 }
@@ -316,32 +303,27 @@ fn values_of(e: *fr.Node, t: u8) -> u16 {
     if sy.k(t) == sy.U8 || sy.k(t) == sy.I8 { return 256 }
     return 0
 }
-// A match: what is left of the variants, and of those with owners.
-struct Left { of: Option<*sy.Sym>, from: *fr.Node, many: u16, owns: u8, pointer: bool, full: bool }
+// A match: what is left of the variants.
+struct Left { of: Option<*sy.Sym>, from: *fr.Node, many: u16, pointer: bool, full: bool }
 // What stands before the => of an arm. True when it takes all that is left.
-fn cases(m: &mut Left, e: *fr.Node, keys: &mut fr.Items, binds: &mut fr.List, p: &mut fr.Parts) -> bool {
+fn cases(m: &mut Left, e: *fr.Node, keys: &mut fr.Items, binds: &mut fr.List) -> bool {
     var wild = false
     loop {
         if lex.tok == token.NAME && lex.name == token.NONE {
             lex.next()
             m.full = true
             if m.pointer { fr.item(&keys, fr.word(0)) } else { wild = true }
-            p.owns = p.owns || m.owns != 0
         } else {
             m.many -= 1
             if let Some(s) = m.of {
                 let t = fr.typed(e)
-                let v = take.found(s, e, m.from, fr.VMUT, &binds, &p)
+                let v = take.found(s, e, m.from, fr.VMUT, &binds)
                 if sy.niche(t) == 0 { fr.item(&keys, fr.constant(u16(v.ty), sy.U8)) } else if sy.values(v) == None {
                     // Only 0 has a number.
                     fr.item(&keys, fr.word(0))
                 } else {
                     wild = true
                     m.pointer = true
-                }
-                if sy.owner_in(sy.values(v), t) {
-                    p.owns = true
-                    m.owns -= 1
                 }
             } else { fr.item(&keys, key(e.ty)) }
         }
@@ -354,13 +336,11 @@ fn match_(l: &mut fr.List) {
     var e = take.led(expr.expr())
     let seen = fr.vars
     let t = fr.typed(e)
-    var m = Left(None, e, 0, 0, false, false)
-    let place = fr.is_place(e)
+    var m = Left(None, e, 0, false, false)
     if sy.k(t) == sy.ENUM {
         m.of = Some(sy.sym(t))
         e = fr.place_once(e, &l)
-        m.owns = owning(t)
-        m.many = variants
+        for v in sy_fields.of(sy.sym(t).list) { m.many += 1 }
     } else { m.many = values_of(e, t) }
     let r = fr.statement(fr.MATCH) as *fr.Match
     r.a = e
@@ -377,9 +357,8 @@ fn match_(l: &mut fr.List) {
         var keys = fr.Items(None, None)
         var binds = fr.List(None, None)
         let mine = fr.vars
-        var p = fr.Parts(false, false)
-        let wild = cases(&m, e, &keys, &binds, &p)
-        if m.of != None { fr.apart(&binds, e, place, &p) }
+        let wild = cases(&m, e, &keys, &binds)
+        if m.of != None { fr.apart(&binds, e) }
         lex.want(token.FAT)
         if lex.tok == '{' { fr.join(&binds, block()) } else { stmt(&binds) }
         fr.stay(&binds, mine)
@@ -518,7 +497,6 @@ pub fn body(s: *sy.Sym) -> Option<*fr.St> {
     fr.ret = s.ty
     fr.fails = false
     var p = sy.params(s)
-    fr.losts = 0
     fr.open(s)
     fr.first = lex.line
     if s.what & sy.FILE == 1 && sy.name(s) == token.MAIN {

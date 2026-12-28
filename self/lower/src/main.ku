@@ -46,9 +46,13 @@ fn shape() -> *sy.Shape {
                 s.n = load.num()
                 reach.open(s.n)
                 s.ty = type()
-            } else { s.parts = parts() }
+            }
+            s.parts = parts()
         }
-        sy.TUPLE => s.parts = parts()
+        sy.TUPLE => {
+            s.n = load.num()
+            s.parts = parts()
+        }
         sy.ENUM => {
             var to = &s.next
             while load.byte() != 0 {
@@ -279,7 +283,7 @@ fn block() -> Option<*fr.St> {
                     arm = &a.next
                 }
             }
-            fr.GIVE | fr.EMPTY | fr.BEGINS | fr.OVER => s.val = u16(load.byte())
+            fr.APART | fr.BEGINS | fr.OVER => s.val = u16(load.byte())
             fr.LINE => s.val = lines.line
             _ => {}
         }

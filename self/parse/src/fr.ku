@@ -78,8 +78,7 @@ pub const PANIC: u8 = 51
 pub const NEVER: u8 = 52        // what was called before does not come back
 // Only in functions with owned values, for `moves` in the next stage; a: a variable.
 pub const LINE: u8 = 53         // only in the file: the line where the next statement starts
-pub const GIVE: u8 = 54         // it is taken apart
-pub const EMPTY: u8 = 55        // it turned out to hold nothing with an owner
+pub const APART: u8 = 54        // it is taken apart; the INITs before it have what got a name
 pub const BEGINS: u8 = 56       // it has no value yet
 pub const OVER: u8 = 57         // its block ends
 pub const END: u8 = 35          // only in the file: a CONST that ends a range
@@ -415,42 +414,11 @@ fn variable_of(n: *Node) -> Option<*Node> {
     if v.op != LOCAL || n.val != 0 || n != v && (v.a as *Var).flags & VLENT == 0 || n == v && v.ty != (v.a as *Var).ty { return None }
     return Some(v.a)
 }
-// `e` is taken apart: some of its parts with owners get a name; it has any. Those without a
-// name are in `lost`.
-pub struct Parts { named: bool, owns: bool }
-struct Lost { off: u16, ty: u8 }
-var lost: [16]Lost
-pub var losts: u8
-pub fn loses(off: u16, ty: u8) {
-    if sy.has_owner(ty) {
-        lost[losts] = Lost(off, ty)
-        losts += 1
-    }
-}
-pub fn apart(l: &mut List, e: *Node, place: bool, p: &Parts) {
-    let n = losts
-    losts = 0
-    if !sy.owners { return }
-    let v = variable_of(e)
-    if p.named && v == None && place { stuck(e) }
-    var ends: Option<*St> = None
-    if p.named {
-        // They are dropped at once.
-        for i in 0..n {
-            let x = temp(lost[i].ty)
-            bind(&l, x, part(e, lost[i].off, lost[i].ty))
-            let o = does(OVER, x)
-            o.next = ends
-            ends = Some(o)
-        }
-    }
-    if let Some(x) = v && (p.named || !p.owns) {
-        var op = GIVE
-        if !p.named { op = EMPTY }
-        add(&l, does(op, x))
-    }
-    join(&l, ends)
-}
+// `e` is taken apart here, and names have been given: the next stage but one finds out what
+// becomes of the other parts.
+pub fn apart(l: &mut List, e: *Node) { if sy.owners && let Some(v) = variable_of(e) { add(&l, does(APART, v)) } }
+// A part with an owner gets a name. It can only leave a variable, or what had no place.
+pub fn leaves(e: *Node, place: bool) { if place && variable_of(e) == None { stuck(e) } }
 pub fn stay(l: &mut List, old: Option<*Var>) {
     var rest = vars
     while let Some(v) = rest && rest != old {

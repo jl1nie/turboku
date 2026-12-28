@@ -70,8 +70,9 @@ pub const PANIC: u8 = 51
 pub const NEVER: u8 = 52        // what was called before does not come back
 // Only in functions with owned values, for `moves`; a: a variable.
 pub const LINE: u8 = 53         // val: the line where the next statement starts
-pub const GIVE: u8 = 54         // it is taken apart
-pub const EMPTY: u8 = 55        // it turned out to hold nothing with an owner
+pub const APART: u8 = 54        // it is taken apart; `moves` makes one of the next two of it
+pub const GIVE: u8 = 55         // its parts have it now
+pub const EMPTY: u8 = 58        // it turned out to hold nothing with an owner
 pub const BEGINS: u8 = 56       // it has no value yet
 pub const OVER: u8 = 57         // its block ends
 pub const USED: u8 = 61         // a value a with the address of the variable val
