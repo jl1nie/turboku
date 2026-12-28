@@ -282,10 +282,11 @@ FUZIX accepts up to 494 bytes of arguments in all for `execve`. So `ku` writes t
 
 ### The library made ahead
 
-`ku -l` compiles the files in `FOLDER/lib` at `-O2`, all functions of them, and leaves two things. `ku` does not use them yet.
+`ku -l` compiles the files in `FOLDER/lib` at `-O2`, all functions of them, and leaves three things. `ku` does not use them yet.
 
 - `FOLDER/heads` has the headings: a file for each in `lib`, with what others see of it. A `pub fn` is there as a `pub extern fn`, without what it does. Types and constants are there as they are. Variables, functions of its own and remarks are not, and a `use` only if a heading mentions that file.
 - `FOLDER/code` has the code of all functions, with the addresses open and the names of the functions. The format is described at the top of `self/pack/src/code.ku`. `ku-link OUT PARTS CODE` reads the names and the addresses in it, and of the code only the functions that the program calls and those that they call.
+- `FOLDER/facts` has for each function of the library which of its variables it changes, itself or in what it calls, and which ones its result leads to. A heading does not say that, but without it `ku-borrow` would miss that `fmt.digits` changes what an earlier result of it still shows. `ku-borrow IN TOKENS OUT -a FACTS` reads it. The format is described at the top of `self/borrow/src/given.ku`.
 
 A `pub var` or `pub let`, or a function with type parameters, cannot be made ahead; `ku-pack` says so.
 

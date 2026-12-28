@@ -426,9 +426,9 @@ fn the_library_made_ahead() {
     let (ku, mut d) = whole_kit();
     let after = step(&ku, d.clone(), &["ku", "-l", "-L", "usr"]).unwrap();
     let made: Vec<&String> = after.keys().filter(|k| !d.contains_key(*k)).collect();
-    assert!(made.iter().all(|k| k.starts_with("usr/heads/") || *k == "usr/code"), "{made:?}");
+    assert!(made.iter().all(|k| k.starts_with("usr/heads/") || *k == "usr/code" || *k == "usr/facts"), "{made:?}");
     let files: Vec<&str> = d.keys().filter_map(|k| k.strip_prefix("usr/lib/")).collect();
-    assert_eq!(made.len(), files.len() + 1);
+    assert_eq!(made.len(), files.len() + 2);
     let head = |n: &str| String::from_utf8(after[&format!("usr/heads/{n}.ku")].clone()).unwrap();
     assert!(head("con").starts_with("unsafe\npub extern fn write(s: []u8)\n"));
     assert!(head("os").contains("\npub extern fn exit(code: u8) -> !\npub extern fn strerror"));
@@ -483,7 +483,7 @@ fn programs_with_the_library_made_ahead() {
         d.insert("a/main.ku".into(), src.into());
         if let Some(c) = code { d.insert("usr/code".into(), c); }
         let before = d.len();
-        for (i, args) in [(&c.lex, "ku-lex t main a usr/heads"), (&c.parse, "usr/ku-parse t out.k"), (&c.borrow, "usr/ku-borrow out.k t out.k1"), (&c.lower, "ku-lower out.k out.k1"), (&c.gen1, "ku-gen out.k1 out")] {
+        for (i, args) in [(&c.lex, "ku-lex t main a usr/heads"), (&c.parse, "usr/ku-parse t out.k"), (&c.borrow, "usr/ku-borrow out.k t out.k1 -a usr/facts"), (&c.lower, "ku-lower out.k out.k1"), (&c.gen1, "ku-gen out.k1 out")] {
             d = step(i, d, &args.split(' ').collect::<Vec<_>>())?
         }
         d.remove("t");
@@ -501,6 +501,28 @@ fn programs_with_the_library_made_ahead() {
         let there = run(&Image::fuzix(make(src, None).unwrap()), &["main"]).unwrap();
         assert_eq!(there, run(&with(c, &[("main", src)], 0).unwrap(), &["main"]).unwrap());
     }
+    // Who changes a variable of the library while somebody looks at it is found out as well.
+    let two = |f: &str, more: &str| format!("use con\nuse fmt\n{more}\nfn main() {{\n    let a = fmt.digits(1, 0)\n    {f}\n    con.write(a)\n}}\n");
+    let long = "let b = fmt.long(2, 0)";
+    for (f, more, bad) in [
+        (long, "", true),
+        ("con.write(fmt.one(65, 3))", "", true),
+        ("mine()", "fn mine() { deeper() }\nfn deeper() { con.write(fmt.digits(3, 0)) }", true),
+        ("let g = fmt.digits\n    con.write(g(3, 0))", "", true),
+        ("con.write(fmt.yes(true))", "", false),
+        ("con.putn(5)", "", false),
+        ("mine()", "fn mine() { con.putn(3) }\nfn other() { con.write(fmt.digits(3, 0)) }", false),
+    ] {
+        let src = two(f, more);
+        let (from, ahead) = (with(c, &[("main", &src)], 0).map(|_| ()), make(&src, None).map(|_| ()));
+        assert_eq!(from.is_err(), bad, "{src}\n{from:?}");
+        assert_eq!(ahead, from, "{src}");
+    }
+    // The view comes from a function of the program that gives on what the library gave.
+    let on = "use con\nuse fmt\nfn mine(n: u16) -> []u8 { return fmt.digits(n, 0) }\nfn main() {\n    let a = mine(1)\n    let b = mine(2)\n    con.write(a)\n    con.write(b)\n}\n";
+    let said = make(on, None).unwrap_err();
+    assert!(said.contains("which changes that"), "{said}");
+    assert_eq!(with(c, &[("main", on)], 0).unwrap_err(), said);
     // A file that is not what it should be.
     let good = &d["usr/code"];
     let mut other = good.clone();

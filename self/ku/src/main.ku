@@ -14,8 +14,8 @@
 // stop the program any more. FOLDER has the stages, the routines
 // in assembly and the files that every program can use.
 //
-// -l makes these files ready ahead: FOLDER/heads has what a program sees of them, and
-// FOLDER/code what they do.
+// -l makes these files ready ahead: FOLDER/heads has what a program sees of them, FOLDER/code
+// what they do, and FOLDER/facts what ku-borrow has to know of that.
 use con
 use os
 use str
@@ -131,6 +131,8 @@ fn library(lib: *u8) {
     add("-c")
     three("*ku-borrow", "*.k", "*.j")
     add("*.k1")
+    add("-l")
+    add(paths.two(home, "/facts"))
     three("*ku-lower", "*.k", "*.k1")
     three("*ku-opt", "*.k1", "*.k2")
     add("-l")

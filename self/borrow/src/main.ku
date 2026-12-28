@@ -1,7 +1,10 @@
 // Between the second and the third stage of ku for FUZIX: nobody changes what others still look
-// at, and no view outlives what it is of.  ku-borrow IN TOKENS OUT
+// at, and no view outlives what it is of.
 //
-// It only reads the trees. OUT is where mistakes go.
+//     ku-borrow IN TOKENS OUT [-l FACTS | -a FACTS]
+//
+// It only reads the trees. OUT is where mistakes go. What the functions of the library do with
+// its variables is written with -l, when it is made ahead, and read with -a.
 unsafe
 use con
 use mem
@@ -14,6 +17,7 @@ use lines
 use names
 use event
 use facts
+use given
 use walk
 use judge
 
@@ -103,7 +107,7 @@ fn clear() {
 }
 fn main(args: []mut *u8) -> u8 {
     if args.len < 4 {
-        con.write("ku-borrow IN TOKENS OUT\n")
+        con.write("ku-borrow IN TOKENS OUT [-l FACTS | -a FACTS]\n")
         return 1
     }
     mem.start(3840)
@@ -113,7 +117,13 @@ fn main(args: []mut *u8) -> u8 {
     load.open(args[1])
     ids = load.word()
     lines.start()
-    facts.start(ids)
+    // What is known of the library, and what is to be written about it.
+    let more = args.len > 5 && args[4][0] == '-' && args[4][1] != '-'
+    let next_ = 4 + u16(more) * 2
+    writes = more && args[4][1] == 'l'
+    if more && !writes { given.load(args[5]) }
+    facts.start(ids + given.count)
+    if writes { given.start(ids) }
     base = mem.low
     all = mem.high
     oops.caught = true
@@ -142,7 +152,7 @@ fn main(args: []mut *u8) -> u8 {
         }
         walk.marks = false
     }
-    facts.sift(ids)
+    facts.sift()
     var rest = facts.looks
     while let Some(l) = rest {
         say_(l)
@@ -150,7 +160,8 @@ fn main(args: []mut *u8) -> u8 {
     }
     load.close()
     if oops.count != 0 { oops.finish() }
-    if next.at(args, 4) { next.go(args, 4) }
+    if writes { given.write(args[5]) }
+    if next.at(args, next_) { next.go(args, next_) }
     con.putn(mem.least)
     con.write(" bytes of the stage for views were free\n")
     return 0
@@ -162,6 +173,7 @@ fn say_(l: *facts.Look) {
     oops.count += 1
 }
 // How the next record begins.
+var writes: bool                // the library is made ahead
 var ready: bool                 // it was read, but not what follows
 var letter: u8
 var id: u16
@@ -189,7 +201,18 @@ fn code() -> bool { return letter == 'F' || letter == 'U' || letter == 'L' }
 fn record() {
     if !code() {
         skip(letter)
+        // Made ahead: it does what is written there.
+        if letter == 'X' && given.count != 0 {
+            mem.low = base
+            given.function(id, text[..held], ids)
+            base = mem.low
+        }
         return
+    }
+    if writes && letter != 'L' {
+        mem.low = base
+        given.name(id, text[..held])
+        base = mem.low
     }
     for i in 0..held { called[i] = text[i] }
     fun(letter == 'U', id, called[..held])
