@@ -13,7 +13,7 @@ use take
 use chain
 
 fn look(n: u16) -> Option<*fr.Var> {
-    var rest = fr.vars
+    var rest = fr.fun.vars
     while let Some(v) = rest && v.name != n { rest = v.next }
     return rest
 }
@@ -31,7 +31,7 @@ fn values(l: Option<*sy.Field>, of: u8, short: bool) -> Option<*fr.Item> {
                 fr.item(&r, fr.word(0))
                 break
             }
-            if rest != None { lex.want(',') }
+            if rest != None { lex.comma() }
         }
         lex.right()
     }
@@ -41,7 +41,7 @@ fn build(s: *sy.Sym, n: u16) -> *fr.Node {
     let v = ops.variant(s, n)
     let t = ops.opened(s)
     let a = values(sy.values(v), t, false)
-    if a == None && sy.k(t) == sy.ENUM && s.val == 0 && sy.size(t) == 1 { return fr.constant(u16(v.ty), t) }
+    if a == None && sy.k(t) == sy.ENUM && s.val == 0 && sy.size(t) == 1 { return fr.constant(t, u16(v.ty)) }
     return fr.made(t, a, u16(v.ty) + 1)
 }
 // A variable by its name. That of an outer function is reached by way of what it left.
@@ -83,7 +83,7 @@ fn argument(ty: u8, how: u8) -> *fr.Node {
             fr.expect(e, t)
             return e
         }
-        return fr.node(fr.PAIR, t, fr.constant(0, sy.ptr(sy.U8)), ops.fit(e, sy.to(t)))
+        return fr.node(fr.PAIR, t, fr.constant(sy.ptr(sy.U8), 0), ops.fit(e, sy.to(t)))
     }
     if how != 0 { return lent(ty, how) }
     return given(ty)
@@ -99,42 +99,30 @@ pub fn parameter(n: u16, ty: u8, how: u8) {
         flags = fr.VLENT | fr.VPARAM
         if how == sy.READ { flags |= fr.VREAD }
     }
-    let v = fr.declare(n, t, flags)
+    let v = fr.declare(t, n, flags)
     // A large one that comes by value.
     if how == 0 { v.lo = 1 }
 }
 pub fn large_result() {
-    fr.result = None
+    fr.fun.result = None
     // main gives a number, also when it is written with an Error.
-    if !fr.fails && fr.ret != sy.VOID && sy.width(fr.ret) == 0 { fr.result = Some(fr.fresh(sy.ptr(fr.ret), fr.VPARAM)) }
+    if !fr.fun.fails && fr.fun.ret != sy.VOID && sy.width(fr.fun.ret) == 0 { fr.fun.result = Some(fr.fresh(sy.ptr(fr.fun.ret), fr.VPARAM)) }
 }
 fn closure(t: u8, lend: bool) -> *fr.Node {
     let c = mem.take(sizeof(fr.Clo)) as *fr.Clo
     // What belongs to the function around it.
-    let seen = fr.vars
-    let first = fr.all
-    let last = fr.newest
-    let outer = fr.loops
-    let r = fr.ret
-    let to = fr.result
-    let main = fr.fails
-    let sink = fr.sink
-    let goal = fr.goal
-    fr.fails = false
+    let outer = fr.fun
     let line = lex.line
     fr.level += 1
     if fr.level == fr.LEVELS { lex.bad(why.CLOSURES_INSIDE_OF) }
-    fr.all = None
-    fr.newest = None
-    fr.loops = 0
-    fr.ret = sy.to(t)
-    var p = sy.tb[t]
+    ops.begins(sy.to(t))
+    var p = sy.other(t)
     if !lex.eat(token.OR) {
         lex.want('|')
         while lex.tok != '|' {
             if p == 0 { lex.bad(why.THIS_CLOSURE_NAMES) }
             parameter(lex.id(), sy.to(p), u8(sy.n(p)))
-            p = sy.tb[p]
+            p = sy.other(p)
             if !lex.eat(',') { break }
         }
         lex.want('|')
@@ -144,9 +132,7 @@ fn closure(t: u8, lend: bool) -> *fr.Node {
     let env = fr.fresh(sy.ptr(sy.U8), fr.VPARAM)
     fr.envs[fr.level] = Some(env)
     var b = fr.List(None, None)
-    fr.sink = fr.ret
-    fr.goal = None
-    if lex.tok == '{' { b.head = fr.block() } else if fr.ret == sy.VOID { fr.add(&b, fr.does(fr.EXPR, expr())) } else { ops.returns(&b, given(fr.ret)) }
+    if lex.tok == '{' { b.head = fr.block() } else if fr.fun.ret == sy.VOID { fr.add(&b, fr.does(fr.EXPR, expr())) } else { ops.returns(&b, given(fr.fun.ret)) }
     // Without outer variables it is a function like any other.
     if env.flags & fr.VUSED == 0 { env.flags = 0 } else if !lend { lex.bad(why.THIS_CLOSURE_USES) }
     let s = mem.take(sizeof(sy.Sym)) as *sy.Sym
@@ -154,21 +140,13 @@ fn closure(t: u8, lend: bool) -> *fr.Node {
     s.val = file.ids
     s.flags = 0
     s.ty = sy.VOID
-    c.* = fr.Clo(fr.closures, b.head, fr.all, fr.result, env, file.ids - 1, fr.ret, line)
+    c.* = fr.Clo(fr.closures, b.head, fr.fun.all, fr.fun.result, env, file.ids - 1, fr.fun.ret, line)
     fr.closures = Some(c)
     fr.level -= 1
-    fr.vars = seen
-    fr.all = first
-    fr.newest = last
-    fr.loops = outer
-    fr.ret = r
-    fr.result = to
-    fr.fails = main
-    fr.sink = sink
-    fr.goal = goal
+    fr.fun = outer
     let f = ops.function(s, t)
     if !lend { return f }
-    var at = fr.constant(0, sy.ptr(sy.U8))
+    var at = fr.constant(sy.ptr(sy.U8), 0)
     if env.flags != 0 { at = fr.bare(fr.HERE, sy.ptr(sy.U8)) }
     return fr.node(fr.PAIR, sy.make(sy.CLO, t, 0, 0), at, f)
 }
@@ -183,12 +161,12 @@ fn call_value(e: *fr.Node) -> *fr.Node {
     if sy.k(t) == sy.FUN && !fr.simple(e) { to = fr.once(e, &l) }
     var r = fr.Items(None, None)
     lex.left()
-    var p = sy.tb[f]
+    var p = sy.other(f)
     while p != 0 {
         if lex.tok == ')' { lex.bad(why.A_VALUE_IS) }
         fr.item(&r, argument(sy.to(p), u8(sy.n(p))))
-        p = sy.tb[p]
-        if p != 0 { lex.want(',') } else { lex.eat(',') }
+        p = sy.other(p)
+        if p != 0 { lex.comma() } else { lex.eat(',') }
     }
     lex.right()
     fr.item(&r, to)
@@ -206,10 +184,10 @@ fn call(s: *sy.Sym) -> *fr.Node {
     lex.left()
     var p = sy.params(s)
     while p.* != 0 {
-        if lex.tok == ')' { lex.wrong(sy.name(s), why.TAKES_MORE_THAN) }
+        if lex.tok == ')' { lex.wrong(why.TAKES_MORE_THAN, sy.name(s)) }
         p = sy.param(p)
         fr.item(&r, argument(sy.pty, sy.phow))
-        if p.* != 0 { lex.want(',') } else { lex.eat(',') }
+        if p.* != 0 { lex.comma() } else { lex.eat(',') }
     }
     lex.right()
     return ops.calls(s, r.head)
@@ -218,7 +196,7 @@ fn symbol(s: *sy.Sym) -> *fr.Node {
     decl.now(s)
     match s.what & sy.KIND {
         sy.CONST => {
-            let n = fr.number(s.pos, u8(s.flags & sy.MUT != 0))
+            let n = fr.number(u8(s.flags & sy.MUT != 0), s.pos)
             if s.flags & sy.READY == 0 {
                 n.val = decl.said
                 (n as *fr.Const).high = decl.said_high
@@ -255,7 +233,7 @@ fn symbol(s: *sy.Sym) -> *fr.Node {
 }
 fn replaced(a: *fr.Node, l: &mut fr.List) -> *fr.Node {
     fr.writable(a)
-    lex.want(',')
+    lex.comma()
     // The new value is there before its place is looked for.
     var b = given(a.ty)
     if (b.op != fr.LOCAL || sy.has_owner(a.ty)) && b.op != fr.CONST && (b.op != fr.MAKE || (b as *fr.Call).args != None) { b = fr.kept(b, &l) }
@@ -273,7 +251,7 @@ fn name(n: u16) -> *fr.Node {
     lending = false
     if let Some(v) = look(n) {
         let r = reach(v)
-        if !may && sy.k(v.ty) == sy.CLO { lex.wrong(n, why.CALL_OR_LEND) }
+        if !may && sy.k(v.ty) == sy.CLO { lex.wrong(why.CALL_OR_LEND, n) }
         if v.flags & fr.VLENT != 0 { return fr.one(fr.DEREF, sy.to(v.ty), r) }
         return r
     }
@@ -286,14 +264,14 @@ fn name(n: u16) -> *fr.Node {
     }
     if let Some(s) = sy.known(n) { return symbol(s) }
     if let Some(e) = ops.owner(n) { return build(e, n) }
-    if n > token.REPLACE { lex.wrong(n, why.IS_NOT_DEFINED) }
+    if n > token.REPLACE { lex.wrong(why.IS_NOT_DEFINED, n) }
     lex.left()
     var l = fr.List(None, None)
     let a = expr()
     var r = a
     match n {
         token.MIN | token.MAX => {
-            lex.want(',')
+            lex.comma()
             let b = expr()
             fr.integer(a)
             fr.integer(b)
@@ -307,18 +285,18 @@ fn name(n: u16) -> *fr.Node {
         token.ABS => {
             fr.integer(a)
             r = fr.kept(a, &l)
-            fr.add(&l, fr.when(fr.compare(fr.LT, r, fr.constant(0, a.ty)), fr.set(r, fr.one(fr.NEG, a.ty, r))))
+            fr.add(&l, fr.when(fr.against(fr.LT, r, 0), fr.set(r, fr.one(fr.NEG, a.ty, r))))
         }
         token.PANIC => {
             fr.add(&l, fr.does(fr.PANIC, ops.fit(a, sy.ptr(sy.U8))))
-            r = fr.constant(0, sy.VOID)
+            r = fr.constant(sy.VOID, 0)
         }
         token.ASSERT => {
             let t = fr.bare(fr.STR, sy.ptr(sy.U8)) as *fr.Text
             t.val = where()
             t.len = 0
-            fr.add(&l, fr.when(fr.one(fr.LNOT, sy.BOOL, ops.truth(a)), fr.does(fr.PANIC, t as *fr.Node)))
-            r = fr.constant(0, sy.VOID)
+            fr.add(&l, fr.when(fr.unless(ops.truth(a)), fr.does(fr.PANIC, t as *fr.Node)))
+            r = fr.constant(sy.VOID, 0)
         }
         _ => r = replaced(a, &l)
     }
@@ -361,7 +339,7 @@ fn written(into: bool) -> *fr.Node {
     if into {
         to = fr.kept(ops.fit(expr(), ops.bytes_as(1)), &l)
         at = fr.kept(fr.word(0), &l)
-        lex.want(',')
+        lex.comma()
     }
     while !lex.eat(')') {
         var e = to
@@ -369,7 +347,7 @@ fn written(into: bool) -> *fr.Node {
             e = ops.text()
             if (e as *fr.Text).len == 0 { continue }
             e = ops.fit(e, bytes)
-            if !into { e = ops.calls_with(token.CON, token.WRITE, e, None) }
+            if !into { e = ops.calls_with(token.CON << 8 | token.WRITE, e, None) }
         } else {
             if lex.tok != '{' { lex.bad(why.TAKES_A_TEXT) }
             lex.next()
@@ -394,7 +372,7 @@ fn written(into: bool) -> *fr.Node {
             fr.sets(&l, at, ops.calls(ops.given_by(token.FMT, token.ADD), r.head))
         } else { fr.add(&l, fr.does(fr.EXPR, e)) }
     }
-    if into { return fr.behind(l.head, ops.calls_with(token.FMT, token.FINISH, to, Some(at))) }
+    if into { return fr.behind(l.head, ops.calls_with(token.FMT << 8 | token.FINISH, to, Some(at))) }
     return fr.behind(l.head, to)
 }
 // The call for a SHOW, now that all types are known.
@@ -411,12 +389,12 @@ pub fn shown(e: *fr.Node) -> *fr.Node {
     if int {
         if how & 8 != 0 {
             x = ops.cast(x, sy.U8)
-            if plain { return ops.calls_with(token.CON, token.PUTC, x, None) }
-            x = ops.calls_with(token.FMT, token.SINGLE, x, Some(fr.word(wide)))
+            if plain { return ops.calls_with(token.CON << 8 | token.PUTC, x, None) }
+            x = ops.calls_with(token.FMT << 8 | token.SINGLE, x, Some(fr.word(wide)))
             fill = false
         } else {
             let sign = sy.signed(x.ty)
-            if plain && how == 0 && !sign && !sy.long(x.ty) { return ops.calls_with(token.CON, token.PUTN, ops.cast(x, sy.U16), None) }
+            if plain && how == 0 && !sign && !sy.long(x.ty) { return ops.calls_with(token.CON << 8 | token.PUTN, ops.cast(x, sy.U16), None) }
             if sign && how & 1 == 0 { how |= 4 }
             // In hex a negative byte has two digits.
             if k == sy.I8 && how & 1 != 0 { x = ops.cast(x, sy.U8) }
@@ -426,15 +404,15 @@ pub fn shown(e: *fr.Node) -> *fr.Node {
                 f = token.WIDE
                 t = sy.U32
             }
-            x = ops.calls_with(token.FMT, f, ops.cast(x, t), Some(fr.word(u16(how) << 8 | wide)))
+            x = ops.calls_with(token.FMT << 8 | f, ops.cast(x, t), Some(fr.word(u16(how) << 8 | wide)))
             fill = false
         }
-    } else if k == sy.BOOL { x = ops.calls_with(token.FMT, token.YES, x, None) } else if k == sy.PTR && sy.k(sy.to(x.ty)) == sy.U8 {
-        x = ops.calls_with(token.TEXTS, token.FROM, x, None)
+    } else if k == sy.BOOL { x = ops.calls_with(token.FMT << 8 | token.YES, x, None) } else if k == sy.PTR && sy.k(sy.to(x.ty)) == sy.U8 {
+        x = ops.calls_with(token.TEXTS << 8 | token.FROM, x, None)
     } else if k != sy.SLICE || sy.k(sy.to(x.ty)) != sy.U8 { lex.bad(why.CANNOT_BE_WRITTEN) }
-    if fill { x = ops.calls_with(token.FMT, token.FILL, x, Some(fr.word(wide))) }
+    if fill { x = ops.calls_with(token.FMT << 8 | token.FILL, x, Some(fr.word(wide))) }
     if into { return x }
-    return ops.calls_with(token.CON, token.WRITE, x, None)
+    return ops.calls_with(token.CON << 8 | token.WRITE, x, None)
 }
 fn primary() -> *fr.Node {
     let t = lex.tok
@@ -446,7 +424,7 @@ fn primary() -> *fr.Node {
         token.SIZEOF => {
             lex.next()
             lex.left()
-            let r = fr.number(sy.size(decl.ty()), 0)
+            let r = fr.number(0, sy.size(decl.ty()))
             lex.right()
             return r
         }
@@ -464,11 +442,11 @@ fn primary() -> *fr.Node {
         }
         token.NAME => return name(lex.id())
         _ => {
-            if is_value(t) { return fr.value(sy.fresh(sy.ANY, 0, 0, 0)) }
+            if is_value(t) { return fr.value(sy.unknown(sy.ANY)) }
             lex.bad(why.EXPECTED_AN_EXPRESSION)
         }
     }
-    let r = fr.number(lex.num, 0)
+    let r = fr.number(0, lex.num)
     (r as *fr.Const).high = lex.high
     if t == token.NUM { r.ty = lex.kind } else {
         fr.cut(r, sy.BOOL)
@@ -480,20 +458,20 @@ fn primary() -> *fr.Node {
 fn member(x: *fr.Node, n: u16) -> *fr.Node {
     var a = x
     if n == token.LEN {
-        if a.op == fr.STR { return fr.number((a as *fr.Text).len, 0) }
+        if a.op == fr.STR { return fr.number(0, (a as *fr.Text).len) }
         var t = fr.typed(a)
         if sy.k(t) == sy.PTR && sy.k(sy.to(t)) != sy.STRUCT {
             a = fr.deref(a)
             t = fr.typed(a)
         }
-        if sy.k(t) == sy.ARR { return fr.number(sy.n(t), 0) }
+        if sy.k(t) == sy.ARR { return fr.number(0, sy.n(t)) }
         if sy.k(t) == sy.SLICE { return ops.piece(a, 2, sy.U16) }
-        if sy.k(t) == sy.LIST { return fr.one(fr.CAST, sy.U16, ops.count(fr.placed(a))) }
+        if sy.k(t) == sy.LIST { return fr.taken_as(sy.U16, ops.count(fr.placed(a))) }
     }
     if fr.kind(a) == sy.PTR { a = fr.deref(a) }
     let t = fr.typed(a)
     if sy.k(t) == sy.LIST { return list_call(a, n) }
-    if sy.k(t) != sy.STRUCT { lex.wrong(n, why.IS_ASKED_OF) }
+    if sy.k(t) != sy.STRUCT { lex.wrong(why.IS_ASKED_OF, n) }
     let s = sy.sym(t)
     fr.inside(s)
     var rest = s.list
@@ -504,7 +482,7 @@ fn member(x: *fr.Node, n: u16) -> *fr.Node {
         off += sy.size(e)
         rest = sy.behind(f)
     }
-    lex.wrong(n, why.IS_NOT_IN_THAT_STRUCT)
+    lex.wrong(why.IS_NOT_IN_THAT_STRUCT, n)
 }
 // push, pop and clear.
 fn list_call(a: *fr.Node, what: u16) -> *fr.Node {
@@ -516,28 +494,28 @@ fn list_call(a: *fr.Node, what: u16) -> *fr.Node {
     let p = fr.place_once(a, &l)
     let n = ops.count(p)
     lex.left()
-    var r = fr.constant(0, sy.VOID)
-    if what == token.CLEAR { ops.change(&l, n, 0, 0) } else {
+    var r = fr.constant(sy.VOID, 0)
+    if what == token.CLEAR { ops.change(&l, n, 0) } else {
         // How many there are for which it cannot be done.
         var end: u16 = 0
         var do = fr.List(None, None)
-        let there = fr.deref(ops.move(fr.ADD, fr.address(fr.part(ops.room(p), 0, of)), n))
+        let there = fr.deref(ops.ahead(fr.address(fr.part(ops.room(p), 0, of)), n))
         if what == token.PUSH {
             end = sy.n(t)
             let x = fr.once(given(of), &l)
             r = fr.temp(sy.BOOL)
-            fr.starts(&l, r, fr.constant(0, sy.BOOL))
+            fr.starts(&l, r, fr.constant(sy.BOOL, 0))
             fr.sets(&do, there, x)
-            ops.change(&do, n, fr.ADD, 1)
-            fr.sets(&do, r, fr.constant(1, sy.BOOL))
+            ops.change(&do, n, fr.ADD)
+            fr.sets(&do, r, fr.constant(sy.BOOL, 1))
         } else if let Some(s) = sy.known(token.OPTION) {
             let o = sy.make(sy.ENUM, of, 0, s as u16)
             r = fr.temp(o)
             fr.starts(&l, r, fr.made(o, None, 1))
-            ops.change(&do, n, fr.SUB, 1)
+            ops.change(&do, n, fr.SUB)
             fr.sets(&do, r, fr.made(o, ops.these(there, None), 2))
         }
-        let i = fr.if_of(fr.compare(fr.NE, ops.part_of(n), fr.constant(end, n.ty)))
+        let i = fr.if_of(fr.against(fr.NE, ops.part_of(n), end))
         i.then = do.head
         fr.add(&l, i as *fr.St)
     }
@@ -558,7 +536,7 @@ pub fn unary() -> *fr.Node {
         }
         if t == '!' {
             fr.expect(e, sy.BOOL)
-            return fr.one(fr.LNOT, sy.BOOL, e)
+            return fr.unless(e)
         }
         fr.integer(e)
         if e.op == fr.CONST {
@@ -652,7 +630,7 @@ fn let_(alone: bool) -> *fr.Node {
     let there = take.there
     if sy.niche(e.ty) != 0 { c = fr.after(&there, c) } else if !find {
         if sy.has_owner(e.ty) { lex.bad(why.A_LET_WITH) }
-        if there.head != None { c = fr.compare(fr.LAND, c, fr.after(&there, fr.constant(1, sy.BOOL))) }
+        if there.head != None { c = fr.compare(fr.LAND, c, fr.after(&there, fr.constant(sy.BOOL, 1))) }
     }
     c = fr.after(&l, c)
     c.ty = fr.COND

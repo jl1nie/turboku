@@ -13,11 +13,12 @@ use chain
 use expr
 
 var single: bool                // the next statement is all of an arm
-var out_ty: u8                  // sink and goal for `break` in the loop at hand
-var out: Option<*fr.Node>
-var left: bool                  // there was one without a value
+// What `break` has to do in the loop at hand: see fr.Fun. left: there was one without a value.
+struct Out { goal: Option<*fr.Node>, sink: u8, left: bool }
+var out: Out
+var stays: bool                 // nothing left the last loop that ended
 fn give(l: &mut fr.List, e: *fr.Node) {
-    let Some(v) = fr.goal else {
+    let Some(v) = fr.fun.goal else {
         ops.returns(&l, e)
         return
     }
@@ -26,13 +27,13 @@ fn give(l: &mut fr.List, e: *fr.Node) {
 }
 // An if, a match, a block or a loop that is a value.
 pub fn value(want: u8) -> *fr.Node {
-    let s = fr.sink
-    let g = fr.goal
+    let s = fr.fun.sink
+    let g = fr.fun.goal
     let line = lex.line
     let v = fr.temp(want)
     var l = fr.List(None, None)
-    fr.sink = want
-    fr.goal = Some(v)
+    fr.fun.sink = want
+    fr.fun.goal = Some(v)
     single = true
     fr.add(&l, fr.does(fr.BEGINS, v))
     a_stmt(&l, want)
@@ -42,15 +43,15 @@ pub fn value(want: u8) -> *fr.Node {
         lex.line = line
         lex.bad(why.THIS_GIVES_NOTHING)
     }
-    fr.sink = s
-    fr.goal = g
+    fr.fun.sink = s
+    fr.fun.goal = g
     expr.find = false
     return fr.after(&l, v)
 }
 pub fn block() -> Option<*fr.St> {
     var l = fr.List(None, None)
     lex.want('{')
-    let v = fr.vars
+    let v = fr.fun.vars
     loop {
         lex.lines()
         if lex.eat('}') { break }
@@ -61,14 +62,14 @@ pub fn block() -> Option<*fr.St> {
     return l.head
 }
 fn turn() -> Option<*fr.St> {
-    let t = out_ty
-    let was = left
-    out_ty = sy.VOID
-    fr.loops += 1
+    let was = out
+    out = Out(fr.fun.goal, fr.fun.sink, false)
+    fr.fun.sink = sy.VOID
+    fr.fun.loops += 1
     let b = block()
-    fr.loops -= 1
-    out_ty = t
-    left = was
+    fr.fun.loops -= 1
+    stays = !out.left
+    out = was
     return b
 }
 fn binding(l: &mut fr.List) {
@@ -87,7 +88,7 @@ fn binding(l: &mut fr.List) {
         }
     }
     if lex.eat('(') {
-        if named != 0 && (f == sy.NOWHERE || !take.is_struct(sy.find(named, f))) {
+        if named != 0 && (f == sy.NOWHERE || !take.is_struct(sy.find(f, named))) {
             // A variant.
             take.to_value()
             or_else(&l, at, flags, expr.expr())
@@ -111,8 +112,8 @@ fn binding(l: &mut fr.List) {
             if t == sy.VOID { lex.bad(why.THIS_GIVES_NOTHING) }
         }
     }
-    if named != 0 && value == None && sy.points(t) { lex.wrong(named, why.HOLDS_POINTERS) }
-    let v = fr.local(fr.declare(named, t, flags))
+    if named != 0 && value == None && sy.points(t) { lex.wrong(why.HOLDS_POINTERS, named) }
+    let v = fr.local(fr.declare(t, named, flags))
     if let Some(e) = value {
         fr.starts(&l, v, e)
         if e.op == fr.CONST && flags & fr.VMUT == 0 && sy.k(t) == sy.PTR {
@@ -131,7 +132,7 @@ fn binding(l: &mut fr.List) {
 // A struct or a tuple, from behind the '(' on.
 fn taken_apart(l: &mut fr.List, name: u16, f: u8, flags: u8) {
     var of: Option<*sy.Sym> = None
-    if name != 0 { of = sy.find(name, f) }
+    if name != 0 { of = sy.find(f, name) }
     var names: [16]u16
     var k: u8 = 0
     while lex.tok != ')' {
@@ -162,10 +163,10 @@ fn taken_apart(l: &mut fr.List, name: u16, f: u8, flags: u8) {
             fields = sy.behind(at)
         } else if i + 1 != k {
             q = sy.to(q)
-            rest = sy.res(sy.tb[rest])
+            rest = sy.res(sy.other(rest))
         }
         if names[i] != token.NONE {
-            fr.bind(&l, fr.local(fr.declare(names[i], q, flags)), fr.part(p, off, q))
+            fr.bind(&l, fr.local(fr.declare(q, names[i], flags)), fr.part(p, off, q))
             if sy.has_owner(q) { fr.leaves(p, place) }
         }
         off += sy.size(q)
@@ -176,7 +177,7 @@ fn taken_apart(l: &mut fr.List, name: u16, f: u8, flags: u8) {
 fn if_() -> *fr.St {
     lex.next()
     let r = fr.statement(fr.IF)
-    let seen = fr.vars
+    let seen = fr.fun.vars
     r.a = Some(expr.condition())
     var then = fr.List(None, None)
     var other = fr.List(None, None)
@@ -203,15 +204,13 @@ fn if_() -> *fr.St {
 fn while_(l: &mut fr.List) {
     lex.next()
     let r = fr.looping(None)
-    let seen = fr.vars
-    let t = out_ty
-    let was = left
-    out_ty = sy.VOID
-    fr.loops += 1
+    let seen = fr.fun.vars
+    let was = out
+    out.sink = sy.VOID
+    fr.fun.loops += 1
     let c = expr.condition()
-    fr.loops -= 1
-    out_ty = t
-    left = was
+    fr.fun.loops -= 1
+    out = was
     var body = fr.List(None, None)
     if expr.find {
         var then = take.there
@@ -251,7 +250,7 @@ fn or_else(l: &mut fr.List, at: u16, flags: u8, x: *fr.Node) {
     fr.add(&l, r as *fr.St)
 }
 // This is the value of what is at hand.
-fn gives(s: *fr.St) -> bool { return s.op == fr.INIT && fr.goal != None && fr.goal == Some(s.a) }
+fn gives(s: *fr.St) -> bool { return s.op == fr.INIT && fr.fun.goal != None && fr.fun.goal == Some(s.a) }
 // Nothing gets behind these statements; `turns`: or not in this turn.
 fn leaves(l: Option<*fr.St>, turns: bool) -> bool {
     var rest = l
@@ -285,7 +284,7 @@ fn for_(l: &mut fr.List) {
     var n: u16 = 0
     if lex.tok == '(' { while lex.tok != token.IN { lex.next() } } else { n = lex.id() }
     lex.want(token.IN)
-    let seen = fr.vars
+    let seen = fr.fun.vars
     let r = fr.looping(None)
     if lex.eat('&') {
         // The elements themselves.
@@ -312,12 +311,12 @@ fn for_(l: &mut fr.List) {
             let b = turn()
             chain.forget(mark)
             chain.finish(c, b)
-            fr.vars = seen
+            fr.fun.vars = seen
             fr.join(&l, c.before.head)
             return
         }
     }
-    fr.vars = seen
+    fr.fun.vars = seen
     fr.add(&l, r as *fr.St)
 }
 fn key(ty: u8) -> *fr.Node {
@@ -349,7 +348,7 @@ fn cases(m: &mut Left, e: *fr.Node, keys: &mut fr.Items, binds: &mut fr.List) ->
             if let Some(s) = m.of {
                 let t = fr.typed(e)
                 let v = take.found(s, e, m.from, fr.VMUT, &binds)
-                if sy.niche(t) == 0 { fr.item(&keys, fr.constant(u16(v.ty), sy.U8)) } else if sy.values(v) == None {
+                if sy.niche(t) == 0 { fr.item(&keys, fr.constant(sy.U8, u16(v.ty))) } else if sy.values(v) == None {
                     // Only 0 has a number.
                     fr.item(&keys, fr.word(0))
                 } else {
@@ -365,7 +364,7 @@ fn match_(l: &mut fr.List) {
     let line = lex.line
     lex.next()
     var e = take.led(expr.expr())
-    let seen = fr.vars
+    let seen = fr.fun.vars
     let t = fr.typed(e)
     var m = Left(None, e, 0, false, false)
     if sy.k(t) == sy.ENUM {
@@ -375,7 +374,7 @@ fn match_(l: &mut fr.List) {
     } else { m.many = values_of(e, t) }
     let r = fr.statement(fr.MATCH) as *fr.Match
     r.a = e
-    if m.of != None && sy.niche(t) == 0 { r.a = fr.part(e, 0, sy.U8) }
+    if m.of != None && sy.niche(t) == 0 { r.a = fr.tag(e) }
     lex.want('{')
     var other: Option<*fr.Arm> = None
     var last: Option<*fr.Arm> = None
@@ -387,7 +386,7 @@ fn match_(l: &mut fr.List) {
         arm.* = fr.Arm(None, None, None)
         var keys = fr.Items(None, None)
         var binds = fr.List(None, None)
-        let mine = fr.vars
+        let mine = fr.fun.vars
         let wild = cases(&m, e, &keys, &binds)
         if m.of != None { fr.apart(&binds, e) }
         lex.want(token.FAT)
@@ -413,16 +412,16 @@ fn match_(l: &mut fr.List) {
         // The last one is what remains.
         if let Some(a) = last { a.keys = None }
     }
-    fr.vars = seen
+    fr.fun.vars = seen
     fr.add(&l, r as *fr.St)
 }
 pub fn stmt(l: &mut fr.List) {
     let line = lex.line
     let last = l.last
-    let want = fr.sink
-    fr.sink = sy.VOID
+    let want = fr.fun.sink
+    fr.fun.sink = sy.VOID
     a_stmt(&l, want)
-    fr.sink = want
+    fr.fun.sink = want
     // The first one that it became tells where it starts.
     var n = l.head
     if let Some(k) = last { n = k.next }
@@ -481,7 +480,7 @@ fn a_value(l: &mut fr.List, want: u8, alone: bool) {
 fn a_stmt(l: &mut fr.List, want: u8) {
     let alone = single
     single = false
-    if want != sy.VOID && expr.is_value(lex.tok) && (alone || chain.is_last()) { fr.sink = want }
+    if want != sy.VOID && expr.is_value(lex.tok) && (alone || chain.is_last()) { fr.fun.sink = want }
     match lex.tok {
         token.VAR | token.LET => binding(&l)
         token.IF => {
@@ -495,20 +494,8 @@ fn a_stmt(l: &mut fr.List, want: u8) {
         token.LOOP => {
             lex.next()
             let r = fr.looping(None)
-            let t = out_ty
-            let o = out
-            let was = left
-            left = false
-            out_ty = fr.sink
-            out = fr.goal
-            fr.sink = sy.VOID
-            fr.loops += 1
-            r.body = block()
-            fr.loops -= 1
-            out_ty = t
-            out = o
-            r.stays = !left
-            left = was
+            r.body = turn()
+            r.stays = stays
             fr.add(&l, r as *fr.St)
             return
         }
@@ -521,22 +508,22 @@ fn a_stmt(l: &mut fr.List, want: u8) {
             return
         }
         token.BREAK | token.CONTINUE => {
-            if fr.loops == 0 { lex.bad(why.BREAK_AND_CONTINUE) }
+            if fr.fun.loops == 0 { lex.bad(why.BREAK_AND_CONTINUE) }
             var op = fr.BREAK
             if lex.tok == token.CONTINUE { op = fr.CONTINUE }
             lex.next()
-            if op == fr.BREAK && out_ty != sy.VOID && lex.tok != token.NL && lex.tok != '}' && lex.tok != ';' && lex.tok != ',' {
-                let g = fr.goal
-                let e = expr.given(out_ty)
-                fr.goal = out
+            if op == fr.BREAK && out.sink != sy.VOID && lex.tok != token.NL && lex.tok != '}' && lex.tok != ';' && lex.tok != ',' {
+                let g = fr.fun.goal
+                let e = expr.given(out.sink)
+                fr.fun.goal = out.goal
                 give(&l, e)
-                fr.goal = g
+                fr.fun.goal = g
                 // It has gone back to the caller with it.
-                if out == None {
+                if out.goal == None {
                     lex.stmt_end()
                     return
                 }
-            } else if op == fr.BREAK { left = true }
+            } else if op == fr.BREAK { out.left = true }
             fr.add(&l, fr.statement(op) as *fr.St)
         }
         token.RETURN => {
@@ -544,9 +531,9 @@ fn a_stmt(l: &mut fr.List, want: u8) {
             lex.next()
             var e: Option<*fr.Node> = None
             if lex.tok != token.NL && lex.tok != '}' && lex.tok != ';' {
-                if fr.ret == sy.VOID { lex.bad(why.THIS_FUNCTION_RETURNS) }
-                e = Some(expr.given(fr.ret))
-            } else if fr.ret != sy.VOID { lex.bad(why.RETURN_NEEDS_A) }
+                if fr.fun.ret == sy.VOID { lex.bad(why.THIS_FUNCTION_RETURNS) }
+                e = Some(expr.given(fr.fun.ret))
+            } else if fr.fun.ret != sy.VOID { lex.bad(why.RETURN_NEEDS_A) }
             if let Some(x) = e { ops.returns(&l, x) } else { fr.add(&l, ops.back(None)) }
         }
         '{' => {
@@ -574,27 +561,23 @@ pub fn again() {
     fr.chained = false
     chain.known_as = 0
     single = false
-    out_ty = sy.VOID
+    out.sink = sy.VOID
 }
 pub fn body(s: *sy.Sym) -> Option<*fr.St> {
-    fr.vars = None
-    fr.all = None
-    fr.newest = None
-    fr.loops = 0
+    fr.fun.vars = None
+    ops.begins(s.ty)
     fr.level = 0
     fr.closures = None
     sy.owns = false
-    fr.ret = s.ty
-    fr.fails = false
     var p = sy.params(s)
     fr.open(s)
     fr.first = lex.line
     if s.what & sy.FILE == 1 && sy.name(s) == token.MAIN {
-        if sy.k(fr.ret) == sy.ENUM && take.is_error(fr.ret) { fr.fails = sy.k(sy.to(fr.ret)) == sy.U8 }
+        if sy.k(fr.fun.ret) == sy.ENUM && take.is_error(fr.fun.ret) { fr.fun.fails = sy.k(sy.to(fr.fun.ret)) == sy.U8 }
         // Its arguments are there as a []*u8, and what it gives goes out in B.
         let list = sy.res(p.*)
         let text = sy.res(sy.to(list))
-        if !fr.fails && fr.ret != sy.VOID && fr.ret != sy.U8 || p.* != 0 && (p[1] != 0 || sy.k(list) != sy.SLICE || sy.k(text) != sy.PTR || sy.k(sy.to(text)) != sy.U8) { lex.bad(why.MAIN_IS_WRITTEN) }
+        if !fr.fun.fails && fr.fun.ret != sy.VOID && fr.fun.ret != sy.U8 || p.* != 0 && (p[1] != 0 || sy.k(list) != sy.SLICE || sy.k(text) != sy.PTR || sy.k(sy.to(text)) != sy.U8) { lex.bad(why.MAIN_IS_WRITTEN) }
     }
     lex.next()
     while p.* != 0 {
@@ -607,10 +590,8 @@ pub fn body(s: *sy.Sym) -> Option<*fr.St> {
     }
     expr.large_result()
     while lex.tok != '{' { lex.next() }
-    fr.sink = fr.ret
-    fr.goal = None
     let b = block()
-    if s.flags & sy.NEVER != 0 && !leaves(b, false) { lex.wrong(sy.name(s), why.NEVER_COMES_BACK) }
-    if fr.fails { fr.ret = sy.U8 }
+    if s.flags & sy.NEVER != 0 && !leaves(b, false) { lex.wrong(why.NEVER_COMES_BACK, sy.name(s)) }
+    if fr.fun.fails { fr.fun.ret = sy.U8 }
     return b
 }

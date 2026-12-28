@@ -156,9 +156,9 @@ fn owner(t: u8) {
     let k = sy.k(t)
     let s = sy.sym(t)
     b(k)
-    if k == sy.STRUCT && s.flags & sy.OWN != 0 && let Some(f) = s.more {
+    if k == sy.STRUCT && s.flags & sy.OWN != 0 && let Some(f) = s.drops {
         // Not before all types are known.
-        if sy.has_owner(f.ty) { lex.wrong(sy.name(f), why.TAKES_THAT_STRUCT) }
+        if sy.has_owner(f.ty) { lex.wrong(why.TAKES_THAT_STRUCT, sy.name(f)) }
         decl.use_(f)
         b(1)
         n(id(f))
@@ -174,7 +174,7 @@ fn owner(t: u8) {
         sy.TUPLE => {
             n(sy.n(t))
             part(0, sy.to(t))
-            part(sy.size(sy.to(t)), sy.tb[t])
+            part(sy.size(sy.to(t)), sy.other(t))
             b(0)
         }
         sy.ENUM => {
@@ -306,7 +306,7 @@ fn ex(e: *fr.Node) {
         return
     }
     if o == fr.MAKE && sy.niche(e.ty) != 0 {
-        if let Some(a) = (e as *fr.Call).args { ex(a.a) } else { ex(fr.constant(0, e.ty)) }
+        if let Some(a) = (e as *fr.Call).args { ex(a.a) } else { ex(fr.constant(e.ty, 0)) }
         return
     }
     if o == fr.SHOW {
@@ -416,7 +416,7 @@ fn stmt(s: *fr.St) {
         fr.EXPR | fr.PANIC => ex(s.a)
         fr.RETURN => {
             let r = (s as *fr.Ret).a
-            more(u8(fr.fails && tells(r)))
+            more(u8(fr.fun.fails && tells(r)))
             maybe(r)
         }
         fr.IF | fr.LOOP | fr.UNTIL => {
@@ -478,8 +478,8 @@ pub fn function(s: *sy.Sym, body: Option<*fr.St>) {
     count = 0
     kinds = 0
     var many: u16 = 0
-    offsets(fr.all)
-    if sy.owns { looks_after(fr.all) }
+    offsets(fr.fun.all)
+    if sy.owns { looks_after(fr.fun.all) }
     itself = Some(s)
     var rest = fr.closures
     while let Some(c) = rest {
@@ -494,7 +494,7 @@ pub fn function(s: *sy.Sym, body: Option<*fr.St>) {
         n(many)
     }
     line = fr.first
-    one(fr.all, body, fr.ret, fr.result, None)
+    one(fr.fun.all, body, fr.fun.ret, fr.fun.result, None)
     rest = fr.closures
     while let Some(c) = rest {
         place = c.id
@@ -502,7 +502,7 @@ pub fn function(s: *sy.Sym, body: Option<*fr.St>) {
         one(c.all, c.body, c.ret, c.result, Some(c.env))
         rest = c.next
     }
-    fr.vars = None
+    fr.fun.vars = None
     sy.owns = false
 }
 var itself: Option<*sy.Sym>
@@ -671,19 +671,23 @@ fn dd(x: u16) {
     d(u8(x >> 8))
     d(u8(x))
 }
+// The first values of elements, `most` at most; gives how many.
+fn elements(t: u8, most: u16) -> u16 {
+    var i: u16 = 0
+    while lex.tok != ']' {
+        if i == most { lex.bad(why.THE_LIST_HAS) }
+        data(sy.to(t))
+        i += 1
+        if !lex.eat(',') { break }
+    }
+    lex.want(']')
+    return i
+}
 fn data(ty: u8) {
     let t = ty
     let k = sy.k(t)
     if k == sy.ARR && lex.eat('[') {
-        let n = sy.n(t)
-        var i: u16 = 0
-        while lex.tok != ']' {
-            data(sy.to(t))
-            i += 1
-            if !lex.eat(',') { break }
-        }
-        lex.want(']')
-        if i != n { lex.bad(why.THE_ARRAY_HAS) }
+        if elements(t, 0xffff) != sy.n(t) { lex.bad(why.THE_ARRAY_HAS) }
         return
     }
     if k == sy.LIST && lex.eat('[') {
@@ -693,14 +697,7 @@ fn data(ty: u8) {
         if n > 255 { d(0) }
         d(0)
         let at = mem.n - 1
-        var i: u16 = 0
-        while lex.tok != ']' {
-            if i == n { lex.bad(why.THE_LIST_HAS) }
-            data(sy.to(t))
-            i += 1
-            if !lex.eat(',') { break }
-        }
-        lex.want(']')
+        let i = elements(t, n)
         mem.code[at] = u8(i)
         if n > 255 { mem.code[at - 1] = u8(i >> 8) }
         for j in 0..(n - i) * sy.size(sy.to(t)) { d(0) }

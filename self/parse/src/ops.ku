@@ -92,10 +92,10 @@ pub fn cast(n: *fr.Node, ty: u8) -> *fr.Node {
     fr.firm(n)
     if k == sy.BOOL && fr.kind(n) != sy.BOOL { lex.bad(why.TO_GET_A) }
     let from = fr.kind(n)
-    if from == sy.ANY { sy.unify(sy.fresh(sy.INT, 0, 0, 0), n.ty) }
+    if from == sy.ANY { sy.unify(sy.unknown(sy.INT), n.ty) }
     if from >= sy.SLICE && from <= sy.STRUCT || from == sy.VOID || k >= sy.SLICE && k != sy.FUN && !some { lex.bad(why.THIS_DOES_NOT_CONVERT) }
     if (k == sy.PTR || k == sy.FUN) && sy.niche(n.ty) != 0 { lex.bad(why.IT_MAY_BE) }
-    return fr.one(fr.CAST, ty, n)
+    return fr.taken_as(ty, n)
 }
 pub fn short(n: *fr.Node) { if n.ty != fr.LIT && sy.long(n.ty) || n.op == fr.CONST && fr.how(n) == 0 && fr.high(n) != 0 { lex.bad(why.A_32_BIT) } }
 fn wide(n: *fr.Node) -> *fr.Node {
@@ -107,7 +107,7 @@ fn wide(n: *fr.Node) -> *fr.Node {
     }
     let k = fr.kind(n)
     if k == sy.U16 || k == sy.I16 { return n }
-    return fr.one(fr.CAST, sy.U16, n)
+    return fr.taken_as(sy.U16, n)
 }
 // p plus or minus i elements.
 pub fn move(op: u8, p: *fr.Node, i: *fr.Node) -> *fr.Node {
@@ -131,11 +131,12 @@ pub fn move(op: u8, p: *fr.Node, i: *fr.Node) -> *fr.Node {
     r.val = s
     return r as *fr.Node
 }
+pub fn ahead(p: *fr.Node, i: *fr.Node) -> *fr.Node { return move(fr.ADD, p, i) }
 // How many elements a list has, and the room for them.
 pub fn count(l: *fr.Node) -> *fr.Node {
     if l.op == fr.LOCAL { (l.a as *fr.Var).flags |= fr.VADDR }
     if sy.tn[fr.typed(l)] > 255 { return fr.part(l, 0, sy.U16) }
-    return fr.part(l, 0, sy.U8)
+    return fr.tag(l)
 }
 pub fn room(l: *fr.Node) -> *fr.Node {
     let t = fr.typed(l)
@@ -158,6 +159,7 @@ fn checked(op: u8, i: *fr.Node, n: *fr.Node) -> *fr.Node {
     }
     return fr.node(op, i.ty, i, n)
 }
+fn inside(i: *fr.Node, n: *fr.Node) -> *fr.Node { return checked(fr.CHECK, i, n) }
 // acting: i has calls or statements in it.
 pub fn index(x: *fr.Node, i: *fr.Node, acting: bool) -> *fr.Node {
     var a = x
@@ -170,29 +172,29 @@ pub fn index(x: *fr.Node, i: *fr.Node, acting: bool) -> *fr.Node {
         var n = i
         if k == sy.LIST {
             if !lex.trusted() { a = fr.place_once(a, &l) }
-            n = checked(fr.CHECK, i, count(a))
+            n = inside(i, count(a))
             a = room(a)
-        } else { n = checked(fr.CHECK, i, fr.word(sy.n(t))) }
-        let q = move(fr.ADD, fr.after(&l, elements(a, t)), n)
+        } else { n = inside(i, fr.word(sy.n(t))) }
+        let q = ahead(fr.after(&l, elements(a, t)), n)
         if q.op == fr.ELEM { (q as *fr.Two).len = sy.n(t) }
         return fr.deref(q)
     }
     if k == sy.SLICE {
-        if lex.trusted() { return fr.deref(move(fr.ADD, half(fr.placed(a)), i)) }
+        if lex.trusted() { return fr.deref(ahead(half(fr.placed(a)), i)) }
         // Its address and its length belong together, whatever the index does.
         var l = fr.List(None, None)
         if !fr.simple(a) || acting && a.op != fr.LOCAL { a = fr.kept(a, &l) }
-        return fr.deref(move(fr.ADD, fr.after(&l, half(a)), checked(fr.CHECK, i, fr.part(a, 2, sy.U16))))
+        return fr.deref(ahead(fr.after(&l, half(a)), inside(i, fr.part(a, 2, sy.U16))))
     }
     if k != sy.PTR { lex.bad(why.WORKS_ON_ARRAYS) }
     var n = i
     if a.op == fr.STR {
         if i.op == fr.CONST && i.val >= (a as *fr.Text).len { lex.bad(why.THE_INDEX_IS) }
-        n = checked(fr.CHECK, i, fr.word((a as *fr.Text).len))
+        n = inside(i, fr.word((a as *fr.Text).len))
     }
     let e = sy.res(sy.to(t))
-    if sy.k(e) == sy.ARR { a = fr.one(fr.CAST, sy.ptr(sy.to(e)), a) }
-    return fr.deref(move(fr.ADD, a, n))
+    if sy.k(e) == sy.ARR { a = fr.taken_as(sy.ptr(sy.to(e)), a) }
+    return fr.deref(ahead(a, n))
 }
 // An array or a list.
 fn holds(t: u8) -> bool {
@@ -232,7 +234,7 @@ pub fn slice(x: *fr.Node, lo: Option<*fr.Node>, hi: Option<*fr.Node>) -> *fr.Nod
         sy.LIST => {
             let s = fr.place_once(a, &l)
             p = elements(room(s), t)
-            end = Some(fr.one(fr.CAST, sy.U16, count(s)))
+            end = Some(fr.taken_as(sy.U16, count(s)))
         }
         _ => lex.bad(why.TAKES_A_PART)
     }
@@ -252,10 +254,10 @@ pub fn slice(x: *fr.Node, lo: Option<*fr.Node>, hi: Option<*fr.Node>) -> *fr.Nod
         if n.op == fr.CONST && from.op == fr.CONST {
             if from.val > n.val { lex.bad(why.THIS_PART_RUNS) }
             n = fr.word(n.val - from.val)
-            p = move(fr.ADD, p, part_of(from))
+            p = ahead(p, part_of(from))
         } else {
             if !lex.trusted() && !fr.simple(n) { n = fr.kept(n, &l) }
-            p = move(fr.ADD, p, checked(fr.UPTO, part_of(from), n))
+            p = ahead(p, checked(fr.UPTO, part_of(from), n))
             n = fr.node(fr.SUB, sy.U16, n, part_of(from))
         }
     }
@@ -280,7 +282,7 @@ pub fn fit(n: *fr.Node, want: u8) -> *fr.Node {
         }
         if k == sy.PTR && sy.k(e) == sy.ARR && sy.k(sy.to(w)) != sy.ARR {
             if !sy.unify(sy.to(w), sy.to(e)) { sy.differ(want, n.ty) }
-            return fr.one(fr.CAST, w, n)
+            return fr.taken_as(w, n)
         }
     }
     if k == sy.SLICE && sy.k(h) == k && (sy.n(w) == 0 || n.op == fr.PAIR || n.op == fr.DO && (n as *fr.Do).b.op == fr.PAIR) && sy.unify(sy.to(w), sy.to(h)) {
@@ -344,16 +346,16 @@ pub fn binary(op: u8, a: *fr.Node, b: *fr.Node) -> *fr.Node {
 // A type with unknown types for its parameters.
 pub fn opened(s: *sy.Sym) -> u8 {
     if s.val == 0 { return s.ty }
-    let a = sy.fresh(sy.ANY, 0, 0, 0)
+    let a = sy.unknown(sy.ANY)
     var b: u8 = 0
-    if s.val == 2 { b = sy.fresh(sy.ANY, 0, 0, 0) }
+    if s.val == 2 { b = sy.unknown(sy.ANY) }
     return sy.fresh(sy.k(s.ty), a, b, s as u16)
 }
 pub fn variant(s: *sy.Sym, n: u16) -> *sy.Field {
     for v in sy.fields(s.list) {
         if v.name == n { return v }
     }
-    lex.wrong(n, why.IS_NOT_IN_THAT)
+    lex.wrong(why.IS_NOT_IN_THAT, n)
 }
 // The enum that has this variant, among those of this file and the ones all files know.
 pub fn owner(n: u16) -> Option<*sy.Sym> {
@@ -363,7 +365,7 @@ pub fn owner(n: u16) -> Option<*sy.Sym> {
         if s.what & sy.FILE == lex.file || s.what & sy.FILE == 0 {
             for v in sy.fields(s.list) {
                 if v.name == n {
-                    if r != None { lex.wrong(n, why.IS_IN_TWO) }
+                    if r != None { lex.wrong(why.IS_IN_TWO, n) }
                     r = enums
                 }
             }
@@ -372,6 +374,8 @@ pub fn owner(n: u16) -> Option<*sy.Sym> {
     }
     return r
 }
+// A function or a closure that gives a `ret`. What is in sight stays.
+pub fn begins(ret: u8) { fr.fun = fr.Fun(fr.fun.vars, None, None, None, None, ret, ret, 0, false) }
 pub fn is_closure() -> bool { return lex.tok == '|' || lex.tok == token.OR }
 pub fn function(s: *sy.Sym, t: u8) -> *fr.Node { return fr.one(fr.ADDR, t, fr.one(fr.GLOB, sy.VOID, s as *fr.Node)) }
 pub fn back(e: Option<*fr.Node>) -> *fr.St {
@@ -383,7 +387,7 @@ pub fn back(e: Option<*fr.Node>) -> *fr.St {
 pub fn given_by(f: u16, name: u16) -> *sy.Sym {
     var i: u8 = 1
     while lex.files[i].name != f { i += 1 }
-    let Some(s) = sy.find(name, i) else { lex.wrong(name, why.IS_NOT_IN) }
+    let Some(s) = sy.find(i, name) else { lex.wrong(why.IS_NOT_IN, name) }
     decl.now(s)
     return s
 }
@@ -394,21 +398,22 @@ pub fn these(a: *fr.Node, b: Option<*fr.Node>) -> Option<*fr.Item> {
     if let Some(x) = b { fr.item(&l, x) }
     return l.head
 }
-pub fn calls_with(f: u16, name: u16, a: *fr.Node, b: Option<*fr.Node>) -> *fr.Node {
-    return calls(given_by(f, name), these(a, b))
+// of: the name of the file and of the function in it.
+pub fn calls_with(of: u16, a: *fr.Node, b: Option<*fr.Node>) -> *fr.Node {
+    return calls(given_by(of >> 8, of & 255), these(a, b))
 }
 pub fn prelude(name: u16) -> *sy.Sym {
-    let Some(s) = sy.find(name, 0) else { lex.bad(why.THE_FILE_OF) }
+    let Some(s) = sy.find(0, name) else { lex.bad(why.THE_FILE_OF) }
     decl.now(s)
     return s
 }
 pub fn returns(l: &mut fr.List, e: *fr.Node) {
-    if !fr.fails {
+    if !fr.fun.fails {
         fr.add(&l, back(Some(e)))
         return
     }
     let v = fr.kept(e, &l)
-    fr.add(&l, fr.when(fr.compare(fr.NE, fr.part(v, 0, sy.U8), fr.constant(0, sy.U8)), back(Some(calls_with(token.CON, token.FAILED, fr.part(v, 1, bytes_as(0)), Some(fr.part(v, 5, sy.U16)))))))
+    fr.add(&l, fr.when(fr.against(fr.NE, fr.tag(v), 0), back(Some(calls_with(token.CON << 8 | token.FAILED, fr.part(v, 1, bytes_as(0)), Some(fr.part(v, 5, sy.U16)))))))
     fr.add(&l, back(Some(fr.part(v, 1, sy.U8))))
 }
 pub fn calls(s: *sy.Sym, args: Option<*fr.Item>) -> *fr.Node {
@@ -448,8 +453,9 @@ pub fn piece(n: *fr.Node, off: u16, ty: u8) -> *fr.Node {
     let p = fr.part(fr.once(n, &l), off, ty)
     return fr.after(&l, p)
 }
-pub fn change(l: &mut fr.List, n: *fr.Node, op: u8, by: u16) {
-    var e = fr.constant(by, n.ty)
+// One more or less in a list; without op nothing at all.
+pub fn change(l: &mut fr.List, n: *fr.Node, op: u8) {
+    var e = fr.constant(n.ty, u16(op != 0))
     if op != 0 { e = fr.node(op, n.ty, part_of(n), e) }
     fr.sets(&l, n, e)
 }
@@ -463,7 +469,7 @@ pub fn nth(x: *fr.Node, n: u16) -> *fr.Node {
     left -= n
     for i in 0..n {
         off += sy.size(sy.to(t))
-        t = sy.res(sy.tb[t])
+        t = sy.res(sy.other(t))
     }
     if left != 1 { t = sy.to(t) }
     return piece(a, off, t)
@@ -472,7 +478,7 @@ pub fn nth(x: *fr.Node, n: u16) -> *fr.Node {
 pub fn nothing(l: &mut fr.List, n: *fr.Node) {
     let t = fr.typed(n)
     let k = sy.k(t)
-    if k == sy.LIST { change(&l, count(n), 0, 0) }
+    if k == sy.LIST { change(&l, count(n), 0) }
     if sy.niche(t) != 0 { fr.sets(&l, n, fr.made(t, None, 1)) }
     if k == sy.STRUCT {
         var rest = sy.sym(t).list
@@ -494,8 +500,8 @@ pub fn nothing(l: &mut fr.List, n: *fr.Node) {
         from.ty = p.ty
         fr.starts(&l, p, from)
         let r = fr.looping(b.head)
-        r.a = Some(fr.compare(fr.NE, p, move(fr.ADD, from, fr.word(sy.n(t)))))
-        r.step = Some(fr.set(p, move(fr.ADD, p, fr.word(1))))
+        r.a = Some(fr.compare(fr.NE, p, ahead(from, fr.word(sy.n(t)))))
+        r.step = Some(fr.set(p, ahead(p, fr.word(1))))
         fr.add(&l, r as *fr.St)
     }
 }

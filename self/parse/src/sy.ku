@@ -98,8 +98,9 @@ pub struct Sym {
     // Not for variables.
     list: Option<*Field>        // of a function: see params
     // Only for types.
-    more: Option<*Sym>          // the next enum; of an own struct: the function that drops it
-    step: Option<*Sym>          // of a struct: the function that gives the next one
+    more: Option<*Sym>          // the next enum; of a struct: the function that gives the next value
+    // Only for own structs.
+    drops: Option<*Sym>
 }
 // They lie one behind the other, from here on.
 pub var first = say.NOWHERE as *Sym
@@ -109,6 +110,7 @@ fn room(s: *Sym) -> u16 {
     // One more part each: variables, functions, types.
     if k == GLOBAL { return sizeof(Sym) - 6 }
     if k == FN { return sizeof(Sym) - 4 }
+    if s.flags & OWN == 0 { return sizeof(Sym) - 2 }
     return sizeof(Sym)
 }
 pub fn after(s: *Sym) -> *Sym { return (s as u16 + room(s)) as *Sym }
@@ -134,7 +136,7 @@ pub fn param(p: *u8) -> *u8 {
 // number of their name; `high` has the next 8.
 const HEADS: u16 = 128
 var heads: [HEADS]Option<*Sym>
-pub fn find(n: u16, f: u8) -> Option<*Sym> {
+pub fn find(f: u8, n: u16) -> Option<*Sym> {
     var rest = heads[n & (HEADS - 1)]
     let high = u8(n >> 7)
     while let Some(s) = rest && (s.what & FILE != f || s.high != high) {
@@ -148,33 +150,30 @@ pub fn name(s: *Sym) -> u16 {
     while p.flags & LAST == 0 { p = p.next }
     return u16(s.high) << 7 | p.next as u16
 }
-pub fn add(n: u16, kind: u8) -> *Sym {
-    if find(n, lex.file) != None { lex.wrong(n, why.IS_ALREADY_DEFINED) }
+pub fn add(n: u16, kind: u8, flags: u8) -> *Sym {
+    if find(lex.file, n) != None { lex.wrong(why.IS_ALREADY_DEFINED, n) }
     let s = mem.at(mem.low) as *Sym
     s.what = kind | lex.file
+    s.flags = flags
     mem.keep(room(s))
     s.high = u8(n >> 7)
-    s.flags = 0
     let head = &heads[n & (HEADS - 1)]
     if let Some(k) = head.* { s.next = k } else {
         s.next = (n & (HEADS - 1)) as *Sym
-        s.flags = LAST
+        s.flags |= LAST
     }
     head.* = Some(s)
     s.ty = VOID
     if kind != CONST { s.val = 0 }
     if kind == FN || kind == TYPE { s.list = None }
-    if kind == TYPE {
-        s.more = None
-        s.step = None
-    }
+    if kind == TYPE { s.more = None }
     return s
 }
 // A name of this file, or one that all files know.
 pub fn known(n: u16) -> Option<*Sym> {
-    let s = find(n, lex.file)
+    let s = find(lex.file, n)
     if s != None { return s }
-    return find(n, 0)
+    return find(0, n)
 }
 // The file of that name, if it is used here.
 pub fn file_of(n: u16) -> u8 {
@@ -190,8 +189,8 @@ pub fn file_of(n: u16) -> u8 {
 // The name behind 'file.', which must be public.
 pub fn there(f: u8) -> *Sym {
     let n = lex.id()
-    let Some(s) = find(n, f) else { lex.wrong(n, why.IS_NOT_IN) }
-    if s.flags & PUB == 0 { lex.wrong(n, why.IS_NOT_PUB) }
+    let Some(s) = find(f, n) else { lex.wrong(why.IS_NOT_IN, n) }
+    if s.flags & PUB == 0 { lex.wrong(why.IS_NOT_PUB, n) }
     return s
 }
 
@@ -207,6 +206,8 @@ pub fn fresh(k: u8, a: u8, b: u8, n: u16) -> u8 {
     tn[t] = n
     return t
 }
+// ANY or INT, until more is known.
+pub fn unknown(k: u8) -> u8 { return fresh(k, 0, 0, 0) }
 pub fn make(k: u8, a: u8, b: u8, n: u16) -> u8 {
     for t in 10..types {
         if kind[t] == k && ta[t] == a && tb[t] == b && tn[t] == n { return t }
@@ -229,6 +230,8 @@ pub fn res(t: u8) -> u8 {
 }
 // What a pointer or slice leads to.
 pub fn to(t: u8) -> u8 { return ta[res(t)] }
+// Its second part.
+pub fn other(t: u8) -> u8 { return tb[res(t)] }
 pub fn k(t: u8) -> u8 { return kind[res(t)] }
 pub fn is_int(t: u8) -> bool {
     let x = k(t)
@@ -316,20 +319,7 @@ pub fn niche(x: u8) -> u8 {
 }
 pub fn is_ptr(x: u8) -> bool { return k(x) == PTR || niche(x) == PTR }
 // Zeros would be a pointer to nowhere in it.
-pub fn points(x: u8) -> bool {
-    let t = res(x)
-    let q = kind[t]
-    if q == ARR { return points(ta[t]) }
-    if q == TUPLE { return points(ta[t]) || points(tb[t]) }
-    if q != STRUCT && q != ENUM || niche(t) != 0 { return q == PTR || q == FUN }
-    var rest = sym(t).list
-    if q == ENUM && let Some(v) = rest { rest = values(v) }
-    while let Some(f) = rest {
-        if points(subst(f.ty, t)) { return true }
-        rest = behind(f)
-    }
-    return false
-}
+pub fn points(x: u8) -> bool { return has(x, NOWHERE) }
 // How a value travels: 1 in B, 2 in D, 3 a small enum in B and X, 4 a slice in D and X;
 // 5 a long number, its low word in D; 0 only in memory.
 pub fn width(x: u8) -> u8 {
@@ -407,7 +397,9 @@ pub fn has(x: u8, what: u8) -> bool {
     if q == TUPLE { return has(ta[t], what) || has(tb[t], what) }
     if what == TURNS && (q == SLICE || q == LIST) { return has(ta[t], what) }
     if q == ARR || q == LIST { return what == ARRAY || (what == VIEW || q == ARR) && has(ta[t], what) }
+    if what == NOWHERE && (q == PTR || q == FUN) { return true }
     if q != STRUCT && q != ENUM { return what == VIEW && (q == SLICE || q == CLO) }
+    if what == NOWHERE && niche(t) != 0 { return false }
     let s = sym(t)
     if what == OWNER {
         if s.flags & FREE != 0 { return false }
@@ -421,6 +413,8 @@ pub fn has(x: u8, what: u8) -> bool {
         while let Some(v) = rest && !some {
             some = what == TURNS && values(v) != None || any_in(values(v), t, what)
             rest = behind(v)
+            // Zeros are the first variant.
+            if what == NOWHERE { rest = None }
         }
     }
     deep -= 1
@@ -471,9 +465,7 @@ pub fn start() {
     fresh(COND, 0, 0, 0)
     first = mem.at(mem.low) as *Sym
     for i in 0..7 {
-        let s = add(token.TYPES + i, TYPE)
-        s.ty = u8(i) + BOOL
-        s.flags |= READY | PUB
+        add(token.TYPES + i, TYPE, READY | PUB).ty = u8(i) + BOOL
     }
 }
 

@@ -88,15 +88,15 @@ pub fn ty() -> u8 {
     for i in 0..2 { if tparam[i] == n { return sy.make(sy.PARAM, 0, 0, i) } }
     var found = sy.known(n)
     if lex.eat('.') { found = Some(sy.there(sy.file_of(n))) }
-    let Some(s) = found else { lex.wrong(n, why.IS_NOT_A) }
-    if s.what & sy.KIND != sy.TYPE { lex.wrong(n, why.IS_NOT_A) }
-    if open_ && s.flags & sy.PUB == 0 && s.what & sy.FILE == lex.file { lex.wrong(n, why.IS_NOT_PUB) }
+    let Some(s) = found else { lex.wrong(why.IS_NOT_A, n) }
+    if s.what & sy.KIND != sy.TYPE { lex.wrong(why.IS_NOT_A, n) }
+    if open_ && s.flags & sy.PUB == 0 && s.what & sy.FILE == lex.file { lex.wrong(why.IS_NOT_PUB, n) }
     if s.val == 0 { return s.ty }
     lex.want('<')
     let a = ty()
     var b: u8 = 0
     if s.val == 2 {
-        lex.want(',')
+        lex.comma()
         b = ty()
     }
     lex.close()
@@ -146,8 +146,7 @@ pub fn names() {
             token.STRUCT | token.ENUM => {}
             _ => lex.bad(why.EXPECTED_FN_VAR)
         }
-        let s = sy.add(lex.id(), kind)
-        s.flags |= flags
+        let s = sy.add(lex.id(), kind, flags)
         s.pos = lex.begin
         if kind == sy.TYPE {
             var k = sy.STRUCT
@@ -228,23 +227,23 @@ fn members(s: *sy.Sym) {
     if sy.k(s.ty) != sy.STRUCT { return }
     var drops: u16 = 0
     if s.flags & sy.OWN != 0 {
-        if !told(token.DROP) { lex.wrong(sy.name(s), why.NAMES_WHAT_DROPS) }
+        if !told(token.DROP) { lex.wrong(why.NAMES_WHAT_DROPS, sy.name(s)) }
         drops = lex.id()
     }
-    if told(token.NEXT) { s.step = Some(given(s, lex.id(), sy.WRITE)) }
-    if drops != 0 { s.more = Some(given(s, drops, 0)) }
+    if told(token.NEXT) { s.more = Some(given(s, lex.id(), sy.WRITE)) }
+    if drops != 0 { s.drops = Some(given(s, drops, 0)) }
 }
 // The function n of the same file, which takes that struct and nothing else.
 fn given(s: *sy.Sym, n: u16, how: u8) -> *sy.Sym {
-    if s.val != 0 { lex.wrong(sy.name(s), why.NO_PARAMETERS) }
-    let Some(f) = sy.find(n, s.what & sy.FILE) else { lex.wrong(n, why.IS_NOT_DEFINED) }
+    if s.val != 0 { lex.wrong(why.NO_PARAMETERS, sy.name(s)) }
+    let Some(f) = sy.find(s.what & sy.FILE, n) else { lex.wrong(why.IS_NOT_DEFINED, n) }
     now(f)
     let p = sy.params(f)
     if f.what & sy.KIND == sy.FN && p.* != 0 && sy.param(p).* == 0 && sy.phow == how {
         if how == 0 { if sy.pty == s.ty { return f } }
         else if sy.res(sy.pty) == s.ty && sy.k(f.ty) == sy.ENUM && sy.name(sy.sym(f.ty)) == token.OPTION { return f }
     }
-    lex.wrong(n, why.TAKES_THAT_STRUCT + u8(how != 0))
+    lex.wrong(why.TAKES_THAT_STRUCT + u8(how != 0), n)
 }
 // The same parameters are kept once: those before `list` that are like it, or itself.
 fn shared(list: *u8) -> *u8 {
@@ -307,9 +306,9 @@ fn types_of(s: *sy.Sym) {
         sy.GLOBAL => {
             if lex.eat(':') { s.ty = ty() }
             if lex.eat('=') { s.flags |= sy.INIT }
-            if s.flags & sy.INIT == 0 && sy.points(s.ty) { lex.wrong(sy.name(s), why.HOLDS_POINTERS) }
+            if s.flags & sy.INIT == 0 && sy.points(s.ty) { lex.wrong(why.HOLDS_POINTERS, sy.name(s)) }
             if s.ty == sy.VOID {
-                if s.flags & sy.INIT == 0 { lex.wrong(sy.name(s), why.NEEDS_A_TYPE) }
+                if s.flags & sy.INIT == 0 { lex.wrong(why.NEEDS_A_TYPE, sy.name(s)) }
                 // The type is that of the value.
                 let m = mem.high
                 let e = fr.expr()
@@ -353,12 +352,12 @@ pub fn now(s: *sy.Sym) {
     if s.flags & sy.READY != 0 { return }
     let was = lex.here()
     let brief = sy.brief
-    let seen = fr.vars
-    fr.vars = None
+    let seen = fr.fun.vars
+    fr.fun.vars = None
     sy.brief = false
     head(s)
     sy.brief = brief
-    fr.vars = seen
+    fr.fun.vars = seen
     lex.return_to(&was)
 }
 // How many functions and variables the program needs that are still to do.

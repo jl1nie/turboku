@@ -24,7 +24,7 @@ pub fn count_up(n: u16, a: *fr.Node, b: *fr.Node, r: *fr.Loop, l: &mut fr.List) 
     }
     var end = b
     if b.op != fr.CONST { end = fr.once(b, &l) }
-    let x = fr.declare(n, t, 0)
+    let x = fr.declare(t, n, 0)
     let v = fr.local(x)
     fr.starts(&l, v, a)
     var op = fr.LT
@@ -36,10 +36,11 @@ pub fn count_up(n: u16, a: *fr.Node, b: *fr.Node, r: *fr.Loop, l: &mut fr.List) 
         x.lo = from
         x.hi = b.val - 1
     }
-    r.step = Some(steps(fr.ADD, v, fr.constant(1, t)))
+    r.step = Some(turns(v, 1))
     return v
 }
 fn steps(op: u8, v: *fr.Node, by: *fr.Node) -> *fr.St { return fr.set(v, fr.node(op, v.ty, v, by)) }
+fn turns(v: *fr.Node, n: u16) -> *fr.St { return steps(fr.ADD, v, fr.constant(v.ty, n)) }
 pub fn ends(a: *fr.Node, b: *fr.Node) {
     fr.integer(a)
     fr.integer(b)
@@ -54,14 +55,14 @@ fn begins(s: *fr.Node) -> u8 {
     return sy.make(sy.PTR, sy.to(t), 0, 3 - u16(sy.n(t) == 2))
 }
 pub fn walk(n: u16, s: *fr.Node, r: *fr.Loop, l: &mut fr.List) -> *fr.Node {
-    let p = fr.local(fr.declare(n, begins(s), 0))
+    let p = fr.local(fr.declare(begins(s), n, 0))
     fr.starts(&l, p, s.a)
     // The end is only compared: nobody looks at what is there.
-    let q = ops.move(fr.ADD, p, (s as *fr.Two).b)
+    let q = ops.ahead(p, (s as *fr.Two).b)
     if q.op >= fr.ADD { q.ty = sy.U16 }
     let e = fr.once(q, &l)
     r.a = Some(fr.compare(fr.NE, p, e))
-    r.step = Some(fr.set(p, ops.move(fr.ADD, p, fr.number(1, 0))))
+    r.step = Some(fr.set(p, ops.ahead(p, fr.number(0, 1))))
     return p
 }
 fn copied(t: u8) {
@@ -73,7 +74,7 @@ fn copied(t: u8) {
 // Each step works on what the turn has at hand, so all of them become one loop. Until the
 // first closure only the sources are known: they decide how the loop goes.
 pub struct Cur { kind: u8, back: bool, by: u16, a: *fr.Node, b: *fr.Node }
-const NUMBERS: u8 = 0           // 0, 1, 2 and so on
+const NUMBERS: u8 = 0           // 0, 1, 2 and so on: they go in front of what was there
 const BETWEEN: u8 = 1           // from a to below b
 const ITEMS: u8 = 2             // b elements from a on
 const ASKED: u8 = 3             // a: the place of a struct with next
@@ -86,7 +87,6 @@ pub struct Chain {
     level: Option<*Level>
     open: bool
     many: u8                    // sources
-    swapped: u8                 // a bit for each that goes in front
     item: *fr.Node                 // a value, or a MAKE of two
     from: [4]Option<*Cur>
 }
@@ -102,7 +102,7 @@ pub fn forget(mark: u8) {
 fn of_next(t: u8) -> Option<*sy.Sym> {
     let s = sy.sym(t)
     decl.now(s)
-    return s.step
+    return s.more
 }
 // Whether a chain can start here.
 pub fn goes(e: *fr.Node) -> bool {
@@ -157,7 +157,6 @@ pub fn chain_of(e: *fr.Node) -> *Chain {
     c.level = None
     c.open = true
     c.many = 0
-    c.swapped = 0
     c.item = e
     source(c, e)
     return c
@@ -171,7 +170,7 @@ fn length(s: *Cur, l: &mut fr.List) -> *fr.Node {
             if s.b.val > s.a.val { n.val = s.b.val - s.a.val }
         } else {
             n = fr.kept(fr.word(0), &l)
-            var d = fr.one(fr.CAST, sy.U16, fr.node(fr.SUB, s.a.ty, ops.part_of(s.b), ops.part_of(s.a)))
+            var d = fr.taken_as(sy.U16, fr.node(fr.SUB, s.a.ty, ops.part_of(s.b), ops.part_of(s.a)))
             if sy.k(s.a.ty) == sy.I8 { d = fr.node(fr.AND, sy.U16, d, fr.word(255)) }
             fr.add(&l, fr.when(fr.compare(fr.LT, ops.part_of(s.a), ops.part_of(s.b)), fr.set(n, d)))
         }
@@ -190,13 +189,13 @@ fn start(c: *Chain, s: *Cur, n: Option<*fr.Node>, alone: bool) -> *fr.Node {
     more = None
     if s.kind == NUMBERS {
         let i = fr.kept(fr.word(0), &c.before)
-        after_turn(c, steps(fr.ADD, i, fr.word(1)))
+        after_turn(c, turns(i, 1))
         return i
     }
     var op = fr.ADD
     if s.back { op = fr.SUB }
     let v = fr.temp(s.a.ty)
-    var by = steps(op, v, fr.word(s.by))
+    var by = steps(op, v, fr.constant(v.ty, s.by))
     var item = v
     if s.kind == ITEMS {
         by = fr.set(v, ops.move(op, v, fr.word(s.by)))
@@ -210,14 +209,13 @@ fn start(c: *Chain, s: *Cur, n: Option<*fr.Node>, alone: bool) -> *fr.Node {
                 from = fr.once(from, &c.before)
                 last = Some(from)
             }
-            from = ops.move(fr.ADD, from, ops.binary(fr.ADD, ops.part_of(s.b), fr.word(s.by - 1)))
+            from = ops.ahead(from, ops.binary(fr.ADD, ops.part_of(s.b), fr.word(s.by - 1)))
         }
         fr.starts(&c.before, v, from)
         if last == None { last = Some(fr.once(ops.move(op, v, far), &c.before)) }
         if let Some(e) = last { more = Some(fr.compare(fr.NE, v, e)) }
         item = fr.deref(v)
     } else {
-        (by.b as *fr.Two).b.ty = s.a.ty
         var from = s.a
         var end = s.b
         op = fr.LT
@@ -228,11 +226,11 @@ fn start(c: *Chain, s: *Cur, n: Option<*fr.Node>, alone: bool) -> *fr.Node {
         }
         if let Some(k) = n {
             let left = fr.kept(k, &c.before)
-            more = Some(fr.compare(fr.NE, left, fr.word(0)))
+            more = Some(fr.against(fr.NE, left, 0))
             after_turn(c, steps(fr.SUB, left, fr.word(1)))
         } else { more = Some(fr.compare(op, v, fr.once(end, &c.before))) }
         fr.starts(&c.before, v, from)
-        if s.back && s.by != 1 { fr.add(&c.before, steps(fr.ADD, v, fr.constant(s.by - 1, s.a.ty))) }
+        if s.back && s.by != 1 { fr.add(&c.before, turns(v, s.by - 1)) }
     }
     if s.back { fr.add(&c.cur, by) } else { after_turn(c, by) }
     return item
@@ -253,7 +251,7 @@ fn ask(c: *Chain, s: *Cur) -> *fr.Node {
         tag = q
         at = 0
     }
-    leave_if(c, fr.compare(fr.EQ, fr.part(o, 0, tag), fr.constant(0, tag)))
+    leave_if(c, fr.against(fr.EQ, fr.part(o, 0, tag), 0))
     return fr.kept(fr.part(o, at, q), &c.cur)
 }
 fn leave_if(c: *Chain, e: *fr.Node) { fr.add(&c.cur, fr.when(e, fr.statement(fr.BREAK) as *fr.St)) }
@@ -288,7 +286,7 @@ fn numbered(c: *Chain) -> bool {
 }
 fn element(c: *Chain, s: *Cur, i: *fr.Node) -> *fr.Node {
     if s.kind == NUMBERS { return i }
-    let q = ops.move(fr.ADD, fr.kept(s.a, &c.before), i)
+    let q = ops.ahead(fr.kept(s.a, &c.before), i)
     if s.b.op == fr.CONST { (q as *fr.Two).len = s.b.val }
     return fr.deref(q)
 }
@@ -310,7 +308,7 @@ fn fetch(c: *Chain, n: Option<*fr.Node>, lead: u8, one_limit: bool) {
         if let Some(g) = got[i] {
             var x = g
             if x.op != fr.LOCAL { x = fr.kept(x, &c.cur) }
-            if i == 0 { c.item = x } else if c.swapped >> i & 1 != 0 { c.item = two(x, c.item) } else { c.item = two(c.item, x) }
+            if i == 0 { c.item = x } else if from(c, i).kind == NUMBERS { c.item = two(x, c.item) } else { c.item = two(c.item, x) }
         }
     }
 }
@@ -405,7 +403,7 @@ fn apply(c: *Chain, acc: Option<*fr.Node>, e: *fr.Node) -> *fr.Node {
         let t = sy.res(f.ty)
         if f.ty == fr.LIT || sy.k(t) != sy.FUN { lex.bad(why.A_STEP_TAKES) }
         var l = fr.Items(None, None)
-        var p = sy.tb[t]
+        var p = sy.other(t)
         if let Some(x) = acc { p = passed(&l, x, p) }
         p = passed(&l, e, p)
         if p != 0 { lex.bad(why.THIS_FUNCTION_TAKES) }
@@ -413,11 +411,11 @@ fn apply(c: *Chain, acc: Option<*fr.Node>, e: *fr.Node) -> *fr.Node {
         return fr.call_of(fr.CALLV, sy.to(t), l.head) as *fr.Node
     }
     let mark = known_as
-    let seen = fr.vars
+    let seen = fr.fun.vars
     lex.want('|')
     if let Some(x) = acc {
         pattern(c, x)
-        lex.want(',')
+        lex.comma()
     }
     pattern(c, e)
     lex.want('|')
@@ -427,9 +425,9 @@ fn apply(c: *Chain, acc: Option<*fr.Node>, e: *fr.Node) -> *fr.Node {
         return x
     }
     let was = fr.chained
-    let outer = fr.loops
+    let outer = fr.fun.loops
     fr.chained = true
-    fr.loops = 0
+    fr.fun.loops = 0
     loop {
         lex.lines()
         if lex.tok == '}' || lex.tok == token.EOF { lex.bad(why.IN_A_CHAIN) }
@@ -437,14 +435,14 @@ fn apply(c: *Chain, acc: Option<*fr.Node>, e: *fr.Node) -> *fr.Node {
         fr.stmt(&c.cur)
     }
     fr.chained = was
-    fr.loops = outer
+    fr.fun.loops = outer
     let x = fr.kept(fr.expr(), &c.cur)
     lex.lines()
     if lex.tok != '}' { lex.bad(why.IN_A_CHAIN_A) }
     lex.next()
     // Its own variables end here; this one goes on.
     fr.stay(&c.cur, seen)
-    fr.vars = Some(x.a as *fr.Var)
+    fr.fun.vars = Some(x.a as *fr.Var)
     (x.a as *fr.Var).next = seen
     forget(mark)
     return x
@@ -452,7 +450,7 @@ fn apply(c: *Chain, acc: Option<*fr.Node>, e: *fr.Node) -> *fr.Node {
 fn passed(l: &mut fr.Items, x: *fr.Node, p: u8) -> u8 {
     if p == 0 || sy.n(p) != 0 { lex.bad(why.THIS_FUNCTION_DOES) }
     fr.item(&l, ops.fit(x, sy.to(p)))
-    return sy.tb[p]
+    return sy.other(p)
 }
 fn zip(c: *Chain) {
     let o = chain_of(fr.expr())
@@ -491,24 +489,24 @@ fn ended(c: *Chain, k: u16) -> *fr.Node {
             let q = fr.kind(x)
             if q > sy.I8 { v.ty = x.ty } else { v.ty = q + 2 }
             first.ty = v.ty
-            if q > sy.I8 { fr.add(&c.cur, steps(fr.ADD, v, x)) } else { fr.add(&c.cur, steps(fr.ADD, v, fr.one(fr.CAST, v.ty, x))) }
+            if q > sy.I8 { fr.add(&c.cur, steps(fr.ADD, v, x)) } else { fr.add(&c.cur, steps(fr.ADD, v, fr.taken_as(v.ty, x))) }
         }
-        token.COUNT => fr.add(&c.cur, steps(fr.ADD, v, fr.word(1)))
+        token.COUNT => fr.add(&c.cur, turns(v, 1))
         token.FOLD => {
             first = fr.expr()
             fr.firm(first)
             v.ty = first.ty
-            lex.want(',')
+            lex.comma()
             let x = apply(c, Some(v), c.item)
             fr.sets(&c.cur, v, ops.fit(x, v.ty))
         }
         _ => {
             var x = ops.truth(apply(c, None, c.item))
             let all_ = k == token.ALL
-            if all_ { x = fr.one(fr.LNOT, sy.BOOL, x) }
+            if all_ { x = fr.unless(x) }
             v.ty = sy.BOOL
-            first = fr.constant(u16(all_), sy.BOOL)
-            let found = fr.set(v, fr.constant(u16(!all_), sy.BOOL))
+            first = fr.constant(sy.BOOL, u16(all_))
+            let found = fr.set(v, fr.constant(sy.BOOL, u16(!all_)))
             found.next = Some(fr.statement(fr.BREAK) as *fr.St)
             fr.add(&c.cur, fr.when(x, found))
         }
@@ -536,12 +534,11 @@ pub fn chain_step(e: *fr.Node, k: u16) -> *fr.Node {
         }
         token.ENUMERATE => {
             if c.open {
-                c.swapped |= 1 << c.many
                 sourced(c, cur(NUMBERS, e, e))
             } else {
                 let i = fr.kept(fr.word(0), &c.before)
                 let x = fr.kept(i, &c.cur)
-                fr.add(&c.cur, steps(fr.ADD, i, fr.word(1)))
+                fr.add(&c.cur, turns(i, 1))
                 c.item = two(x, c.item)
             }
         }
@@ -576,7 +573,7 @@ fn start_here(c: *Chain, s: *Cur, n: Option<*fr.Node>) -> *fr.Node {
     let x = start(c, s, n, true)
     let front = c.cur.head
     c.cur = was
-    if let Some(m) = more { leave_if(c, fr.one(fr.LNOT, sy.BOOL, m)) }
+    if let Some(m) = more { leave_if(c, fr.unless(m)) }
     fr.join(&c.cur, front)
     return fr.kept(x, &c.cur)
 }

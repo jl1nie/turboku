@@ -112,10 +112,10 @@ pub struct Var {
                                 // 3: a pointer that stays the number `hi`
     hi: u16
 }
-pub fn variable(n: u16, ty: u8, flags: u8) -> *Var {
+pub fn variable(ty: u8, n: u16, flags: u8) -> *Var {
     let v = mem.take(sizeof(Var)) as *Var
     sy.seen(ty)
-    v.* = Var(LOCAL, ty, v, 0, n, vars, None, flags, level, 0, 0, 0)
+    v.* = Var(LOCAL, ty, v, 0, n, fun.vars, None, flags, level, 0, 0, 0)
     return v
 }
 pub const VMUT: u8 = 1
@@ -133,13 +133,22 @@ pub var level: u8
 pub const LEVELS: u8 = 4
 pub var envs: [LEVELS]Option<*Var>
 pub struct List { head: Option<*St>, last: Option<*St> }
+// What belongs to the function or closure at hand.
+pub struct Fun {
+    vars: Option<*Var>          // those in sight, the newest first
+    all: Option<*Var>           // the oldest first
+    newest: Option<*Var>
+    result: Option<*Var>        // where the caller wants a large result
+    // Where the value goes that the last statement of a block gives: into this variable, or back
+    // to the caller. sink: its type, VOID when nobody wants it.
+    goal: Option<*Node>
+    sink: u8
+    ret: u8
+    loops: u8
+    fails: bool                 // main, which gives a Result<u8, Error>
+}
+pub var fun: Fun
 pub struct Items { head: Option<*Item>, last: Option<*Item> }
-pub var vars: Option<*Var>      // those in sight, the newest first
-pub var all: Option<*Var>       // of the function, the oldest first
-pub var newest: Option<*Var>
-pub var loops: u8
-pub var ret: u8
-pub var result: Option<*Var>    // where the caller wants a large result
 pub fn bare(op: u8, ty: u8) -> *Node {
     let size = bytes(op)
     let n = mem.take(size) as *Node
@@ -163,12 +172,16 @@ pub fn one(op: u8, ty: u8, a: *Node) -> *Node {
     n.a = a
     return n
 }
+pub fn taken_as(ty: u8, a: *Node) -> *Node { return one(CAST, ty, a) }
 pub fn node(op: u8, ty: u8, a: *Node, b: *Node) -> *Node {
     let n = one(op, ty, a) as *Two
     n.b = b
     return n as *Node
 }
 pub fn compare(op: u8, a: *Node, b: *Node) -> *Node { return node(op, sy.BOOL, a, b) }
+// Compares it to a number of its type.
+pub fn against(op: u8, a: *Node, v: u16) -> *Node { return compare(op, a, constant(a.ty, v)) }
+pub fn unless(a: *Node) -> *Node { return one(LNOT, sy.BOOL, a) }
 pub var acts: u8                    // calls and DOs, for who asks if there is one more
 pub fn call_of(op: u8, ty: u8, args: Option<*Item>) -> *Call {
     acts += 1
@@ -229,19 +242,19 @@ pub fn item(l: &mut Items, e: *Node) {
 // nodes have them.
 pub const LIT: u8 = 8
 pub const COND: u8 = 9
-pub fn number(v: u16, below: u8) -> *Node {
+pub fn number(below: u8, v: u16) -> *Node {
     let n = bare(CONST, LIT) as *Const
     n.val = v
     n.how = below
     if below != 0 { n.high = 0xffff }
     return n as *Node
 }
-pub fn constant(v: u16, ty: u8) -> *Node {
-    let n = number(v, 0)
+pub fn constant(ty: u8, v: u16) -> *Node {
+    let n = number(0, v)
     n.ty = ty
     return n
 }
-pub fn nothing_at_all() -> *Node { return constant(0, sy.VOID) }
+pub fn nothing_at_all() -> *Node { return constant(sy.VOID, 0) }
 pub fn how(n: *Node) -> u8 { return (n as *Const).how }
 pub fn high(n: *Node) -> u16 { return (n as *Const).high }
 fn big(n: *Node) -> u16 {
@@ -274,7 +287,7 @@ pub fn same(n: *Node, t: u8) { if !sy.unify(n.ty, t) { sy.differ(t, n.ty) } }
 pub fn expect(n: *Node, t: u8) { if !agree(n, t) { sy.differ(t, n.ty) } }
 pub fn integer(n: *Node) {
     if n.ty == LIT { return }
-    if kind(n) == sy.ANY { sy.unify(sy.fresh(sy.INT, 0, 0, 0), n.ty) }
+    if kind(n) == sy.ANY { sy.unify(sy.unknown(sy.INT), n.ty) }
     if !sy.is_int(n.ty) { lex.bad(why.EXPECTED_AN_INTEGER) }
 }
 pub fn is_place(n: *Node) -> bool { return n.op >= LOCAL && n.op <= DEREF }
@@ -283,22 +296,24 @@ pub fn part(n: *Node, off: u16, ty: u8) -> *Node {
     r.val = n.val + off
     return r
 }
+// The first byte: which variant it is.
+pub fn tag(n: *Node) -> *Node { return part(n, 0, sy.U8) }
 pub fn local(v: *Var) -> *Node { return v as *Node }
-pub fn declare(n: u16, ty: u8, flags: u8) -> *Var {
-    let v = variable(n, ty, flags)
-    vars = Some(v)
-    if let Some(k) = newest { k.more = vars } else { all = vars }
-    newest = vars
+pub fn declare(ty: u8, n: u16, flags: u8) -> *Var {
+    let v = variable(ty, n, flags)
+    fun.vars = Some(v)
+    if let Some(k) = fun.newest { k.more = fun.vars } else { fun.all = fun.vars }
+    fun.newest = fun.vars
     return v
 }
 // One without a name.
-pub fn fresh(ty: u8, flags: u8) -> *Var { return declare(0, ty, flags) }
+pub fn fresh(ty: u8, flags: u8) -> *Var { return declare(ty, 0, flags) }
 // A new variable without a name.
 pub fn temp(ty: u8) -> *Node { return local(fresh(ty, 0)) }
 pub fn address(n: *Node) -> *Node {
     if n.op == LOCAL { (n.a as *Var).flags |= VADDR }
     if n.op == DEREF && n.val == 0 {
-        if n.a.op == LOCAL { return one(CAST, sy.ptr(n.ty), n.a) }
+        if n.a.op == LOCAL { return taken_as(sy.ptr(n.ty), n.a) }
         n.a.ty = sy.ptr(n.ty)
         return n.a
     }
@@ -309,7 +324,7 @@ pub fn address(n: *Node) -> *Node {
 pub fn leads_to(e: *Node) -> *Node {
     if e.op == LOCAL {
         let v = e.a as *Var
-        if v.lo == 3 { return constant(v.hi, v.ty) }
+        if v.lo == 3 { return constant(v.ty, v.hi) }
     }
     if e.op != GLOB { return e }
     let s = e.a as *sy.Sym
@@ -383,7 +398,7 @@ pub fn place_once(n: *Node, out: &mut List) -> *Node {
     return one(DEREF, n.ty, local(v))
 }
 fn refuse(v: *Var, t: u8) -> ! {
-    if v.name != 0 { lex.wrong(v.name, t) }
+    if v.name != 0 { lex.wrong(t, v.name) }
     lex.bad(t)
 }
 // The variable that `e` is or is a part of.
@@ -406,7 +421,7 @@ fn stuck(n: *Node) -> ! {
     if n.op == DEREF && n.a.op == LOCAL && (n.a.a as *Var).flags & VLENT != 0 && n.val == 0 { refuse(n.a.a as *Var, why.IS_ONLY_LENT) }
     lex.bad(why.THIS_HAS_AN)
 }
-pub fn inside(s: *sy.Sym) { if s.flags & sy.OWN != 0 && s.what & sy.FILE != lex.file { lex.wrong(sy.name(s), why.IS_AN_OWN) } }
+pub fn inside(s: *sy.Sym) { if s.flags & sy.OWN != 0 && s.what & sy.FILE != lex.file { lex.wrong(why.IS_AN_OWN, sy.name(s)) } }
 // The variable that this is, if it is a whole one.
 fn variable_of(n: *Node) -> Option<*Node> {
     var v = n
@@ -420,12 +435,12 @@ pub fn apart(l: &mut List, e: *Node) { if sy.owners && let Some(v) = variable_of
 // A part with an owner gets a name. It can only leave a variable, or what had no place.
 pub fn leaves(e: *Node, place: bool) { if place && variable_of(e) == None { stuck(e) } }
 pub fn stay(l: &mut List, old: Option<*Var>) {
-    var rest = vars
+    var rest = fun.vars
     while let Some(v) = rest && rest != old {
         if v.name != 0 && (sy.owns || v.flags & VADDR != 0) { add(&l, does(OVER, local(v))) }
         rest = v.next
     }
-    vars = old
+    fun.vars = old
 }
 pub fn writable(n: *Node) {
     if n.op == LOCAL || n.op == DEREF && n.a.op == OFF {
@@ -437,7 +452,7 @@ pub fn writable(n: *Node) {
     }
     if n.op == GLOB {
         let s = n.a as *sy.Sym
-        if s.flags & sy.MUT == 0 { lex.wrong(sy.name(s), why.DOES_NOT_CHANGE) }
+        if s.flags & sy.MUT == 0 { lex.wrong(why.DOES_NOT_CHANGE, sy.name(s)) }
     }
     if n.op == DEREF && (n.a.op == LOCAL || n.a.op == DEREF && n.a.a.op == OFF) {
         var v = n.a.a as *Var
@@ -473,8 +488,6 @@ pub fn settle(e: *Node) {
     if strict && w != 3 && (v != e.val || h != high(e) || (w != 0) != (how(e) != 0)) { lex.bad(why.THIS_NUMBER_DOES) }
 }
 pub fn open(s: *sy.Sym) { lex.go(s.what & sy.FILE, s.pos) }
-// main may give a Result<u8, Error>: then this is `return`.
-pub var fails: bool
 // A constant, of type `t` if that is given.
 pub fn exact(t: u8) -> *Node {
     let was = strict
@@ -500,13 +513,9 @@ pub fn bind(l: &mut List, v: *Node, e: *Node) {
     add(&l, i)
 }
 pub var chained: bool
-pub fn word(n: u16) -> *Node { return constant(n, sy.U16) }
+pub fn word(n: u16) -> *Node { return constant(sy.U16, n) }
 pub var first: u16              // its first line
 
-// Where the value goes that the last statement of a block gives: into the variable `goal`, or
-// back to the caller. sink: its type, VOID when nobody wants it.
-pub var sink: u8
-pub var goal: Option<*Node>
 
 // An expression has closures in it, a closure statements, and a statement expressions: these go
 // round, and files cannot. Who is below them calls them through here; `main` says what they are.

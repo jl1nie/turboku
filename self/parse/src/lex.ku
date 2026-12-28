@@ -118,7 +118,7 @@ pub fn bad(t: u8) -> ! {
     tell(t)
     oops.end()
 }
-pub fn wrong(n: u16, t: u8) -> ! {
+pub fn wrong(t: u8, n: u16) -> ! {
     where()
     show(n)
     tell(t)
@@ -154,20 +154,11 @@ pub fn next() {
     match tok {
         token.NL => after = word()
         token.NAME => name = num_()
-        token.NUM => {
+        token.NUM | token.TYPED | token.LONG => {
             high = 0
             kind = 8
-            num = word()
-        }
-        token.TYPED => {
-            high = 0
-            kind = take()
-            num = word()
-            tok = token.NUM
-        }
-        token.LONG => {
-            high = word()
-            kind = 8
+            if tok == token.TYPED { kind = take() }
+            if tok == token.LONG { high = word() }
             num = word()
             tok = token.NUM
         }
@@ -236,3 +227,4 @@ pub fn close() {
 // The brackets that most things are in: a call of its own is shorter.
 pub fn left() { want('(') }
 pub fn right() { want(')') }
+pub fn comma() { want(',') }

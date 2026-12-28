@@ -54,7 +54,7 @@ fn main(args: []mut *u8) -> u8 {
     }
     decl.lists = mem.at(mem.low)
     lex.file = 1
-    let Some(main) = sy.find(token.MAIN, 1) else { lex.bad(why.THERE_IS_NO_FN) }
+    let Some(main) = sy.find(1, token.MAIN) else { lex.bad(why.THERE_IS_NO_FN) }
     decl.now(main)
     decl.use_(main)
     at = main
