@@ -309,6 +309,7 @@ Inside `-O2`:
 - Rotations such as `(x << 1) | (x >> 7)` become `aslb`, `adcb #0`.
 - From the finished sequence, instructions whose results are not used are removed, `ldb ,x` and `leax 1,x` are joined into `ldb ,x+`, and branches are made short.
 - Parameters saved at the start are pushed together under the return address with `pshs`.
+- What a function does first (push U and Y, make room on the stack, put the parameters in their places) is moved to where it is first needed. A way that ends before that has only its `rts`, and reads through the pointer that came in X; the other ways do the same as ever, only later, so none is slower. It can wait until something uses U, Y or the stack, or changes a register with a parameter in it that is still wanted, or until a way joins on which it is done already. Where a way without it joins and nobody needs it any more, it is undone before that (the only case in which a way becomes a little slower). The variables for U and Y are chosen before this, as if everything were done at the start.
 - Variables without a first value are written out together, first, by `ku-opt`. `ku-link` lays them out in that order, so `ku-opt` knows the distances between them. If arrays read with the same index lie within 127 bytes of each other, one pointer reads them all (`sw[j]` becomes `24,u`).
 - An index multiplied by a large number (such as `i * 4051`, which would call a routine) is added to on each turn (`ku-opt`).
 - A value read by the condition of a loop is used at the start of that turn too. The condition itself is read again on every turn, so a loop waiting for an interrupt does not hang. The flags from decrementing a counter are used by the next condition.
@@ -390,15 +391,15 @@ Sizes when compiled by itself (bytes), and cycles to compile (all stages togethe
 
 | Stage | `-O0` | `-O1` | `-O2` | To compile with `-O0` | With `-O1` | With `-O2` |
 |---|---|---|---|---|---|---|
-| `ku-lex` | 21,273 | 20,623 | 19,759 | 134 | 215 | 463 |
-| `ku-parse` | 41,824 | 40,093 | 38,362 | 378 | 629 | 1,320 |
-| `ku-borrow` | 20,283 | 18,782 | 17,586 | 167 | 297 | 773 |
-| `ku-lower` | 37,237 | 35,030 | 33,778 | 312 | 551 | 1,160 |
-| `ku-opt` | 32,151 | 29,869 | 28,624 | 290 | 540 | 1,147 |
-| `ku-gen` | 18,889 | 17,930 | 16,764 | 169 | 289 | 583 |
-| `ku-gen2` | 36,985 | 35,283 | 33,261 | 328 | 551 | 1,196 |
-| `ku-link` | 5,472 | 5,260 | 4,525 | 50 | 78 | 189 |
-| `ku-cache` | 7,534 | 7,199 | 6,545 | 74 | 118 | 279 |
+| `ku-lex` | 21,273 | 20,623 | 19,750 | 134 | 215 | 481 |
+| `ku-parse` | 41,824 | 40,093 | 38,344 | 378 | 629 | 1,341 |
+| `ku-borrow` | 20,283 | 18,782 | 17,571 | 167 | 297 | 801 |
+| `ku-lower` | 37,237 | 35,030 | 33,783 | 312 | 551 | 1,197 |
+| `ku-opt` | 32,151 | 29,869 | 28,635 | 290 | 540 | 1,189 |
+| `ku-gen` | 18,889 | 17,930 | 16,753 | 169 | 289 | 596 |
+| `ku-gen2` | 38,681 | 36,931 | 34,797 | 344 | 595 | 1,305 |
+| `ku-link` | 5,472 | 5,260 | 4,524 | 50 | 78 | 195 |
+| `ku-cache` | 7,534 | 7,199 | 6,540 | 74 | 118 | 291 |
 
 - At every level, compiling again gives the same result to the byte.
 - These are for a first compilation, without an earlier result. `-O2` includes what is kept for the next time.

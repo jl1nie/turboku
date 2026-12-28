@@ -715,6 +715,116 @@ fn all_mistakes() {
     assert_eq!(with(&compiler().0, &[("main", &src)], 0).err().unwrap().lines().count(), 10);
     assert_eq!(ku::front(&src).err().unwrap().to_string().lines().count(), 10);
 }
+/// The frame of a function is made where it is first needed: ways that end before that, that
+/// change a register with a parameter in it, that join again, and that go round.
+#[test]
+fn frames_where_they_are_needed() {
+    same("frames", r#"unsafe
+use con
+struct P { a: u8, b: u8, n: u16, next: Option<*P> }
+var seen: u16
+var left: u8 = 3
+fn note(x: u16) -> u16 { seen = seen * 3 + x
+    return seen }
+fn two(p: *P, q: *P) -> u16 { return p.n * 2 + q.n }
+// Over at once, by X alone.
+fn short(p: *P) -> u8 {
+    if p.a == 1 { return p.b }
+    if p.a == 2 { return p.b + 1 }
+    let x = note(p.n)
+    return u8(note(p.n + x)) + p.b
+}
+// B is changed by the test while the number in it is still wanted.
+fn number(p: *P, k: u8) -> u8 {
+    if p.a > 4 { return 0 }
+    let x = note(u16(p.b))
+    return u8(x) + k + p.b
+}
+// Calls itself, so it stays a function.
+fn more() -> u8 {
+    left += 1
+    if left < 3 { return more() }
+    return left
+}
+// The number is wanted again only behind a call that comes after the last test.
+fn after(k: u8) -> u8 {
+    left = 0
+    if k == 39 { return 7 }
+    if k & 64 == 0 { return k }
+    left = more()
+    return k & 63
+}
+fn word(p: *P, k: u16) -> u16 {
+    if p.a == 1 { return k }
+    if p.b == 9 { return note(k) + k + p.n }
+    return note(p.n) + k
+}
+// A rare way joins the common one.
+fn rare(k: u8) -> u8 {
+    if left == 0 {
+        let x = note(7)
+        let y = note(x + u16(k))
+        left = u8((x ^ y) & 3) + 2
+        assert(left != 0)
+    }
+    left -= 1
+    return left
+}
+// The address of what is in the frame goes on.
+fn inside(p: *P, k: u8) -> u8 {
+    if k == 0 { return p.a }
+    var t: [4]u8
+    for i in 0..4 { t[i] = k + i }
+    var s: u8 = 0
+    for x in t { s += x }
+    if s > 100 { note(u16(s)) }
+    return s
+}
+fn round(p: *P, k: u8) -> u16 {
+    var q = p
+    var n: u16 = 0
+    loop {
+        if q.a == k { return n }
+        n += two(q, p)
+        let Some(r) = q.next else { break }
+        q = r
+    }
+    return n + 1000
+}
+fn way(p: *P, k: u8) -> u16 {
+    match k {
+        0 => return p.n
+        1 => return note(p.n)
+        2 => { let x = note(1)
+            return x + p.n + note(2) }
+        3 => return two(p, p)
+        _ => {}
+    }
+    return u16(p.b)
+}
+fn many(p: *P, a: u8, b: u16, c: u16) -> u16 {
+    if p.a == 1 { return c }
+    if a == 3 { return b + c }
+    let x = note(b)
+    return x + c + u16(a) + p.n
+}
+fn line(p: *P, from: *P) {
+    print("{short(p)} {number(p, 5)} {word(p, 1000)} {inside(p, 0)} {inside(p, 30)} {many(p, 3, 5, 6)} {many(p, 4, 5, 6)}\n")
+    for k in 0..5 { print("{round(from, k)} {way(p, k)} {rare(k)} ") }
+    con.putc('\n')
+}
+fn main() {
+    var c = P(5, 9, 300, None)
+    var b = P(2, 9, 200, Some(&c))
+    var a = P(1, 7, 100, Some(&b))
+    print("{after(39)} {after(5)} {after(77)} {after(100)}\n")
+    line(&a, &a)
+    line(&b, &a)
+    line(&c, &b)
+    print("{seen}\n")
+}
+"#, &["x"]);
+}
 /// The grammar is that of the Rust version, also where nobody calls: both refuse the same lines.
 #[test]
 fn the_grammar_is_the_same() {
