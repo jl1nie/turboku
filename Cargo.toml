@@ -1,6 +1,6 @@
 [package]
 name = "ku"
-version = "0.0.1"
+version = "0.1.0"
 edition = "2024"
 description = "Prototype compiler: a small, type-inferred language to native 6809 code (working name)"
 license = "MIT"

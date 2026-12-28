@@ -15,7 +15,7 @@ TurboKu is my apology to them. In Japan we have *kuyō*, a memorial service held
 - **The whole toolchain lives on the machine.** The editor and the compiler run on a 6809 (in an FPGA) under FUZIX, a small UNIX-like OS, or under NitrOS-9 Level 2. No cross-compiling and no PC in the loop.
 - **It compiles itself.** Both are written in their own language, `ku`. The 6809 rebuilt its entire compiler from source, used the result to rebuild it again, and got the same thing down to the last byte, all in 17 minutes.
 - **Native code, and it's quick.** No interpreter, no P-code. Across six old favourites (the BYTE sieve, eight queens, Life, Shell sort, CRC-32 and Mandelbrot), ku took 16.2 seconds on the board. The same programs in C, built with GCC 4.6.4 `-O2`, took 34.0 ([RESULTS.md](RESULTS.md)).
-- **Modern language, vintage footprint.** Type inference, `enum` and `match`, no null pointers, bounds-checked arrays, and files that close themselves. No garbage collector and no runtime to drag along: you only pay for what you use, and `hello.ku` compiles to 640 bytes with `-O2`.
+- **Modern language, vintage footprint.** Type inference, `enum` and `match`, no null pointers, bounds-checked arrays, and files that close themselves. No garbage collector and no runtime to drag along: you only pay for what you use, and `hello.ku` compiles to 635 bytes with `-O2`.
 
 ```
 fn gcd(a: u16, b: u16) -> u16 {
@@ -37,6 +37,8 @@ fn main() {
 ```
 
 [DEMO.md](DEMO.md) is a guided tour, from your first F9 to the compiler compiling itself.
+
+**With a FUZIX or NitrOS-9 Level 2 of your own.** The [releases](https://github.com/jl1nie/turboku/releases) here have the compiler and TurboKu for both, to copy onto your disk.
 
 **No board?** With Rust installed on Linux or macOS, the very same 6809 program runs in your terminal, on an emulated CPU:
 

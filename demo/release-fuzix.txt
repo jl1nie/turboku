@@ -1,0 +1,32 @@
+ku and TurboKu for FUZIX on a 6809
+==================================
+
+ku is a small typed language that compiles to machine code of the 6809, and
+TurboKu (tku) an editor that compiles and runs it. Both run on the 6809.
+
+The easy way is a disk that has all of this on it already, for the Tang Nano 20K:
+https://github.com/jl1nie/rs6809-fpga/releases
+
+To put it on a FUZIX of your own, copy the folder usr over that of the disk. The
+programs keep their mode 0755:
+
+  usr/bin          ku, tku, and two games: reversi, chip8
+  usr/lib/ku       the stages of the compiler and the library
+  usr/src/ku       examples, and the sources of the compiler and of tku
+
+That is 1.3 MB; without the sources of the compiler and tku (usr/src/ku/self and
+usr/src/ku/tku) it is much less, and nothing misses them.
+
+A program gets the memory from $0100 to $E000, 56 KB, as in FUZIX's port for the
+Multicomp09. That port is the only one it was tried on. tku needs a terminal of
+80 x 24 that knows the sequences of a VT100.
+
+Then, on the 6809:
+
+  cd /usr/src/ku/examples
+  ku hello.ku               compile it; -O2 takes longer and makes fast programs
+  ./hello
+  tku hello.ku              F9 compiles, F4 runs, F1 helps, Alt+X ends it
+  reversi                   arrows, Enter; q ends it
+
+The manual, the language and the library: https://github.com/jl1nie/turboku

@@ -16,11 +16,8 @@ start=$((0x31000)) blocks=16384         # the root file system in the image
 sh demo/self.sh "$w/kit"
 mv "$w/kit/tku" "$w/tku"
 # The games are there ready to run, as the compiler in the kit makes them.
-ku=$PWD/target/release/ku games="reversi chip8"
-for g in $games; do
-	cp examples/$g.ku "$w/"
-	(cd "$w" && "$ku" run --max 20000000000 kit/ku -- -O2 -L kit -o $g $g.ku) > "$w/said" 2>&1 || { cat "$w/said" >&2; exit 1; }
-done
+games="reversi chip8"
+sh demo/games.sh "$w/kit" "$w" $games
 
 # folder FROM TO: with everything below it but build
 folder() {

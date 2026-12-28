@@ -126,7 +126,7 @@ fn starts_and_ends() {
     e.shows("─ 1:1 ─");
     assert_eq!(e.last().lines().count(), 24);
     // Who made it, until the first key, which does what it always does.
-    e.shows("    TurboKu 0.0.1    ");
+    e.shows("    TurboKu 0.1.0    ");
     e.shows("JL1NIE");
     let e = play(&[("hello.ku", HELLO)], &["hello.ku"], &["x"]);
     e.shows("│xuse con   ");
@@ -135,7 +135,7 @@ fn starts_and_ends() {
     // Help, About TurboKu shows it again; there the key only closes it.
     let about = "\x1bh\x1b[B\r";
     let e = play(&[("hello.ku", HELLO)], &["hello.ku"], &[about]);
-    e.shows("    TurboKu 0.0.1    ");
+    e.shows("    TurboKu 0.1.0    ");
     e.shows("JL1NIE");
     let e = play(&[("hello.ku", HELLO)], &["hello.ku"], &[about, "x"]);
     e.shows("│use con   ");

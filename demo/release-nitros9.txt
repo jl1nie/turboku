@@ -1,0 +1,43 @@
+ku and TurboKu for NitrOS-9 Level 2 on a 6809
+=============================================
+
+ku is a small typed language that compiles to machine code of the 6809, and
+TurboKu (tku) an editor that compiles and runs it. Both run on the 6809.
+NitrOS-9 itself is not in here.
+
+What it needs:
+  - Level 2 for the 6809, with 128 KB of free memory to compile from inside tku.
+    A process must be able to have its module at $E000.
+  - a terminal of 80 x 24 that knows the sequences of a VT100, with a driver that
+    says with SS.Ready how many keys wait, and lets ESC and 8 bits through
+  - /pipe
+  - about 340 KB on the disk /dd
+It was tried on the Multicomp09 only (a Tang Nano 20K, and an emulator), and not
+on a CoCo 3. OS9.md in the project says what had to be changed in the system there.
+
+On a disk image, with os9 of ToolShed, in this folder (DISK is your image):
+
+  os9 makdir DISK,LIB
+  os9 makdir DISK,LIB/ku
+  os9 makdir DISK,LIB/ku/lib
+  os9 makdir DISK,LIB/ku/heads
+  for f in CMDS/*; do os9 copy $f DISK,$f; os9 attr -q -e -pe -pr -r DISK,$f; done
+  for f in LIB/ku/*; do [ -d $f ] || os9 copy $f DISK,$f; done
+  for f in LIB/ku/heads/*; do os9 copy $f DISK,$f; done
+  for f in LIB/ku/lib/*.ku; do os9 copy -l $f DISK,$f; done
+
+It has to be the disk /dd, as the programs look for /dd/LIB/ku. LIB is there
+already on most disks. The examples can go anywhere, with os9 copy -l.
+
+Then, where the examples are:
+
+  ku hello.ku                    compile it; -O2 takes longer and makes fast programs
+  /d1/examples/hello             the shell wants the whole name, or a file in /dd/CMDS
+  ku -o /dd/CMDS/hello hello.ku
+  hello
+  tku hello.ku                   F9 compiles, F4 runs, F1 helps, Alt+X ends it
+  reversi                        arrows, Enter; q ends it
+
+What ku makes is one file that needs nothing else. kur runs programs made for FUZIX.
+
+The manual, the language and the library: https://github.com/jl1nie/turboku
