@@ -1,0 +1,44 @@
+// The stages that can stay in memory, as files of their own in FOLDER/wait: they are the same but
+// for one byte in front, which tells FUZIX how much memory they get. Without it that is all there
+// is, and there would be no room for four of them. ku-lower is larger than ku-borrow and would only
+// have room for very short programs in three pages.
+use os
+use disk
+use say
+use str
+
+// Memory comes in pages of 16 KB, and FUZIX itself is in the last one with the end of the program:
+// so a program ends at 0x6000, 0xa000 or 0xe000.
+// What it needs behind its variables: 3840 of stack, what wait.ku has there, and a short program.
+const FREE: u16 = 5632
+var from: Option<os.File>
+var to: Option<os.File>
+var path: [100]u8
+var buf: [512]u8
+pub fn make(home: []u8) {
+    if home.len > 80 { say.bad("the name of a folder is too long") }
+    os.mkdir(format(&path, "{home}/wait"), 0x1ff)
+    one(home, "ku-lex")
+    one(home, "ku-parse")
+    one(home, "ku-borrow")
+    one(home, "ku-gen")
+}
+fn one(home: []u8, name: []u8) {
+    from = disk.open(format(&path, "{home}/{name}"))
+    var n = disk.read(&from, &buf)
+    // The page where it begins, and bytes of code and of variables: see start.s.
+    if n < 16 { say.bad("a stage is not there") }
+    let end = (u16(buf[4]) << 8) + (u16(buf[6]) << 8 | u16(buf[7])) + (u16(buf[10]) << 8 | u16(buf[11]))
+    var top: u16 = 0x6000
+    while top != 0xe000 && (end > top || top - end < FREE) { top += 0x4000 }
+    buf[13] = u8(top >> 8) - buf[4]
+    let new = format(&path, "{home}/wait/{name}")
+    to = disk.create(new)
+    while n != 0 {
+        disk.send(&to, buf[..n])
+        n = disk.read(&from, &buf)
+    }
+    from = None
+    to = None
+    os.chmod(new, 0x1ed)
+}

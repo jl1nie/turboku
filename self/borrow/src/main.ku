@@ -20,6 +20,7 @@ use facts
 use given
 use walk
 use judge
+use wait
 
 // Not in main, as a mistake leads back there.
 var all: u16                    // where the memory for one function starts
@@ -106,6 +107,14 @@ fn clear() {
     judge.start()
 }
 fn main(args: []mut *u8) -> u8 {
+    if wait.asked(args) { return waiting() }
+    return stage(args)
+}
+fn waiting() -> u8 {
+    var room: [wait.ROOM]u8
+    return stage(wait.next(&room))
+}
+fn stage(args: []mut *u8) -> u8 {
     if args.len < 4 {
         con.write("ku-borrow IN TOKENS OUT [-l FACTS | -a FACTS]\n")
         return 1

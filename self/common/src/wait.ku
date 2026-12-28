@@ -1,0 +1,68 @@
+// A stage that stays in memory, for who needs it again and again: to load it takes longer than
+// what it does.
+//
+// Called with only -w it waits for work on its input: two bytes, how many follow, and then what
+// it would get as arguments, its own name first and a 0 behind each. A copy of it does the work
+// and ends, so here all is still as it was loaded. What the copy says goes to the output, and
+// behind that a 0 and a byte: what it ended with, or one of these. It ends with its input.
+unsafe
+use os
+
+pub const NO_COPY: u8 = 255     // there is no memory for one
+pub const STOPPED: u8 = 128     // and the number of the signal
+
+const SIGNAL: u16 = 35         // `proc` has these, and much that no stage needs
+const INT: u16 = 2
+const TEXT: u16 = 64            // where the arguments are; before them their places
+// Only one that waits needs this. FUZIX takes no more than 494 bytes of arguments either. It is
+// for all that is kept here, as each type more is one less for the stages when they are compiled.
+pub const ROOM: u16 = TEXT + 494
+// All of `to`, or nothing more comes.
+fn fill(to: []mut u8) -> bool {
+    let f = os.stdin()
+    var n: u16 = 0
+    while n < to.len {
+        let Ok(k) = os.read(&f, to[n..]) else { return false }
+        if k == 0 { return false }
+        n += k
+    }
+    return true
+}
+pub fn asked(args: []*u8) -> bool { return args.len == 2 && args[1][0] == '-' && args[1][1] == 'w' }
+// Comes back only in a copy, with what it has to do.
+pub fn next(b: []mut u8) -> []mut *u8 from b {
+    // The pipes of others that wait: those would not see their end.
+    for fd in 3..16 { os.sys(2, fd, 0, 0) }
+    os.sys(SIGNAL, INT, 1, 0)
+    let list = (&b[0]) as **u8
+    let to = os.stdout()
+    loop {
+        if !fill(b[..2]) { os.exit(0) }
+        let end = TEXT + (u16(b[0]) << 8 | u16(b[1]))
+        if end <= TEXT || end > b.len || !fill(b[TEXT..end]) { os.exit(1) }
+        var k: u16 = 0
+        var from = TEXT
+        for i in TEXT..end {
+            if b[i] == 0 {
+                if k == TEXT / 2 { os.exit(1) }
+                list[k] = &b[from]
+                k += 1
+                from = i + 1
+            }
+        }
+        var code = NO_COPY
+        if let Ok(id) = os.sys(32, 0, 0, 0) {
+            if id == 0 {
+                os.sys(SIGNAL, INT, 0, 0)
+                return list[0..k]
+            }
+            var how: u16 = 0
+            os.sys(55, id, (&how) as u16, 0)
+            code = u8(how >> 8)
+            if how & 127 != 0 { code = STOPPED | u8(how & 127) }
+        }
+        b[0] = 0
+        b[1] = code
+        os.write(&to, b[..2])
+    }
+}

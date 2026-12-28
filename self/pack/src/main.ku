@@ -2,8 +2,9 @@
 //
 //     ku-pack ALL.ku LIB HEADS     from the files in LIB those in HEADS, and ALL.ku that uses all
 //     ku-pack ALL TREES CODE       from ALL.t, ALL.r and ALL.s, and the names in TREES, the code
+//     ku-pack -w FOLDER            from the stages in FOLDER those that can stay in memory
 //
-// Between the two all stages go over ALL.ku: `ku -l` starts them.
+// Between the first two all stages go over ALL.ku: `ku -l` starts them.
 use con
 use mem
 use next
@@ -11,10 +12,15 @@ use say
 use str
 use heads
 use code
+use stay
 
 fn main(args: []mut *u8) -> u8 {
+    if args.len == 3 {
+        stay.make(str.from(args[2]))
+        return 0
+    }
     if args.len < 4 {
-        con.write("ku-pack ALL.ku LIB HEADS, or ku-pack ALL TREES CODE\n")
+        con.write("ku-pack ALL.ku LIB HEADS, ku-pack ALL TREES CODE, or ku-pack -w FOLDER\n")
         return 1
     }
     mem.start(1120)

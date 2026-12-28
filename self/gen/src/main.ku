@@ -11,6 +11,7 @@ use load
 use out
 use obj
 use gen
+use wait
 
 fn data(sym: u16) {
     loop {
@@ -23,6 +24,14 @@ fn data(sym: u16) {
     out.finish(sym)
 }
 fn main(args: []mut *u8) -> u8 {
+    if wait.asked(args) { return waiting() }
+    return stage(args)
+}
+fn waiting() -> u8 {
+    var room: [wait.ROOM]u8
+    return stage(wait.next(&room))
+}
+fn stage(args: []mut *u8) -> u8 {
     if args.len < 3 {
         con.write("ku-gen IN OUT\n")
         return 1

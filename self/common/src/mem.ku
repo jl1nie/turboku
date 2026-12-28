@@ -16,9 +16,9 @@ pub fn made() -> []u8 { return code[0..n] }
 var stack: u16
 pub fn room() {
     var here: u8 = 0
-    if ((&here) as u16) < stack { say.bad("something is nested too deep") }
+    if ((&here) as u16) < stack { say.no_room("something is nested too deep") }
     let r = high - low - n
-    if high < low + n || r < 16 { say.bad("out of memory") }
+    if high < low + n || r < 16 { say.no_room("out of memory") }
     if r < least { least = r }
 }
 pub fn keep(k: u16) -> *u8 {
@@ -41,7 +41,7 @@ pub fn give(k: u16) {
     for i in 0..n { code[i] = code[i + k] }
 }
 pub fn take(k: u16) -> *u8 {
-    if k > high { say.bad("out of memory") }
+    if k > high { say.no_room("out of memory") }
     high -= k
     room()
     return &pool[high]
@@ -56,7 +56,7 @@ pub fn spare(k: u16) -> *u8 {
 // Takes all from behind the variables of the stage, but for a stack of `keep` bytes.
 pub fn start(keep: u16) {
     let all = os.memory(keep)
-    if all.len == 0 { say.bad("out of memory") }
+    if all.len == 0 { say.no_room("out of memory") }
     pool = &all[0]
     high = all.len
     stack = pool as u16 + high + 80

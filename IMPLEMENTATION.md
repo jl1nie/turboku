@@ -255,6 +255,7 @@ It is in `self/`. To fit in 64KB with room to spare it is split into small progr
 ku [-O0 | -O1 | -O2] [-R] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]
 ku -c [-L FOLDER] [FILE.ku | PROJECT]
 ku -p [PROJECT]
+ku -n ...
 ku -l [-L FOLDER]
 ```
 
@@ -280,6 +281,8 @@ What they share (trees, reading and writing, memory management) is in `self/comm
 
 FUZIX accepts up to 494 bytes of arguments in all for `execve`. So `ku` writes the arguments of the later stages in short form. `*ku-lower` right after a `--` means "`ku-lower` in the same folder as the present stage"; `*.k1` elsewhere means "the first argument of the present stage with everything after its last dot replaced by `.k1`". The side that starts a stage (`self/common/src/next.ku`) turns them back into the full names. The name of the result can be up to 76 characters.
 
+`ku -n ...` starts nothing. It prints what would be started, with the full names: a line for each stage and each argument, and `--` before each stage. Four stages of `-O0` (`ku-lex`, `ku-parse`, `ku-borrow`, `ku-gen`) can also stay in memory. Started with only `-w`, such a stage waits for work on its input: two bytes with a length, then the arguments (its own name first), each with a 0 behind it. A copy made with `fork` does the work, so the variables of the one that waits never change. The answer is what the copy said, a 0, and the exit code. 3 means that there was not enough memory (`self/common/src/wait.ku`, `say.ku`).
+
 ### The library made ahead
 
 `ku -l` compiles the files in `FOLDER/lib` at `-O2`, all functions of them, and leaves three things. `ku kit` does this too. `-O0` takes them in place of the sources when they are there, which takes about two thirds off the work for a small program that prints something. `-O1` and `-O2` need the sources, because small functions are put into others. So does `-c`, and a program with a file of the same name as one in `lib`: the others in the library may use that one. The code in there has range checks, with `-R` too. When a file in `lib` changes, `ku -l` has to be done again.
@@ -287,6 +290,8 @@ FUZIX accepts up to 494 bytes of arguments in all for `execve`. So `ku` writes t
 - `FOLDER/heads` has the headings: a file for each in `lib`, with what others see of it. A `pub fn` is there as a `pub extern fn`, without what it does. Types and constants are there as they are. Variables, functions of its own and remarks are not, and a `use` only if a heading mentions that file.
 - `FOLDER/code` has the code of all functions, with the addresses open and the names of the functions. The format is described at the top of `self/pack/src/code.ku`. `ku-link OUT PARTS CODE` reads the names and the addresses in it, and of the code only the functions that the program calls and those that they call.
 - `FOLDER/facts` has for each function of the library which of its variables it changes, itself or in what it calls, and which ones its result leads to. A heading does not say that, but without it `ku-borrow` would miss that `fmt.digits` changes what an earlier result of it still shows. `ku-borrow IN TOKENS OUT -a FACTS` reads it. The format is described at the top of `self/borrow/src/given.ku`.
+
+`ku -l` also makes `FOLDER/wait`, with the four stages that can stay in memory. They differ from those in `FOLDER` in one byte of the header, which tells FUZIX how much memory the program gets. Without it a program gets all 64KB, and four of them would leave no room for anything else. Each gets the fewest pages of 16KB that leave 5.5KB behind its variables (`self/pack/src/stay.ku`). `ku-lower` is not among them: it needs three pages itself, and only very short programs would fit.
 
 A `pub var` or `pub let`, or a function with type parameters, cannot be made ahead; `ku-pack` says so.
 
