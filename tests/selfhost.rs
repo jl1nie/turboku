@@ -785,6 +785,77 @@ fn many_calls_during_a_view() {
         }
     }
 }
+/// Whatever goes behind a pointer needs `unsafe`, also where no `.*` is written. What was only
+/// lent, or just made with `&`, does not.
+#[test]
+fn behind_a_pointer() {
+    let t = project::target("fuzix").unwrap();
+    let head = "enum E { A(u16), B }\nstruct S { e: E, n: u16 }\nvar g: E\nvar s: S\nvar o: Option<u16>\nvar l: [..4]u8\nvar a: [4]u8\nfn take(s: []u8) -> u16 { return s.len }\n";
+    let raw = [
+        "fn f(p: *E) -> u16 {\nmatch p { A(n) => return n, B => return 0 }\n}",
+        "fn f(p: *E) -> u16 {\nmatch p.* { A(n) => return n, B => return 0 }\n}",
+        "fn f(p: *E) {\nmatch p { A(&mut n) => n = 3, B => {} }\n}",
+        "fn f(p: *S) -> u16 {\nmatch p.e { A(n) => return n, B => return 0 }\n}",
+        "fn f(p: *E) -> u16 {\nif let A(n) = p { return n }\nreturn 0\n}",
+        "fn f(p: *E) -> u16 {\nlet A(n) = p else { return 0 }\nreturn n\n}",
+        "fn f(p: *E) {\nwhile let A(n) = p { g = A(n) }\n}",
+        "fn f(p: *Option<u16>) -> u16 {\nif let Some(n) = p { return n }\nreturn 0\n}",
+        "fn f(p: *[4]u8) -> u16 {\nlet s = p[..]\nreturn s.len\n}",
+        "fn f(p: *[4]u8) -> u16 {\nlet s = p[1..3]\nreturn s.len\n}",
+        "fn f(p: *u8) -> u16 {\nlet s = p[0..3]\nreturn s.len\n}",
+        "fn f(p: *[..4]u8) -> u16 {\nlet s = p[..]\nreturn s.len\n}",
+        "fn f(p: *[4]u8) -> u16 {\nreturn take(p)\n}",
+        "fn f(p: *[..4]u8) -> u16 {\nreturn take(p)\n}",
+        "fn f(p: *[..4]u8) {\np.push(3)\n}",
+        "fn f(p: *[..4]u8) {\np.clear()\n}",
+        "fn f(p: *[..4]u8) -> u16 {\nif let Some(n) = p.pop() { return u16(n) }\nreturn 0\n}",
+        "fn f(p: *[..4]u8) -> u16 {\nreturn p.len\n}",
+        "fn f(p: *u8) -> u8 {\nreturn p[1]\n}",
+        "fn f(p: *S) {\np.n = 1\n}",
+        "fn f(p: *S) -> *u16 {\nreturn &p.n\n}",
+        "fn f(p: *u8) -> *u8 {\nreturn &p[1]\n}",
+    ];
+    let safe = [
+        "fn f(p: &E) -> u16 {\nmatch p { A(n) => return n, B => return 0 }\n}",
+        "fn f(p: &mut E) {\nmatch p { A(&mut n) => n = 3, B => {} }\n}",
+        "fn f(p: &E) -> u16 {\nif let A(n) = p { return n }\nreturn 0\n}",
+        "fn f(p: &[4]u8) -> u16 {\nlet s = p[..]\nreturn s.len\n}",
+        "fn f(p: &mut [..4]u8) {\np.push(3)\n}",
+        "fn f() -> u16 {\nlet p = &g\nmatch p { A(n) => return n, B => return 0 }\n}",
+        "fn f() -> u16 {\nlet p = &a\nlet s = p[..]\nreturn s.len\n}",
+        "fn f() -> u16 {\nreturn take(&a) + take(&l) + take(a[1..]) + take(\"abc\")\n}",
+        "fn f() {\nlet p = &l\np.push(3)\n}",
+        "fn f(p: *[4]u8) -> u16 {\nreturn p.len\n}",
+        "fn f() -> u16 {\nlet p = &g\nlet s = format(&a, \"x\")\nreturn s.len + take(s[..1])\n}",
+    ];
+    let bad: Vec<String> = std::thread::scope(|s| {
+        let all: Vec<_> = raw.iter().map(|b| (*b, true)).chain(safe.iter().map(|b| (*b, false))).collect();
+        let parts: Vec<_> = all.chunks(all.len().div_ceil(4)).map(|c| {
+            let c = c.to_vec();
+            s.spawn(move || c.into_iter().filter_map(|(b, raw)| {
+                let mut wrong = vec![];
+                for trusted in [false, true] {
+                    // Only what is called is looked at.
+                    let of = [("()", ""), ("[4]u8", "a"), ("[..4]u8", "l"), ("Option<", "o"), ("u8", "a[0]"), ("E", "g"), ("S", "s")];
+                    let (_, given) = of.iter().find(|(t, _)| ["fn f(p: *", "fn f(p: &", "fn f(p: &mut ", "fn f"].iter().any(|h| b.starts_with(&format!("{h}{t}")))).unwrap();
+                    let given = if given.is_empty() { String::new() } else { format!("&{given}") };
+                    let src = format!("{}{head}{b}\nfn main() {{ f({given}) }}\n", if trusted { "unsafe\n" } else { "" });
+                    let line = src[..src.find("fn f(").unwrap()].lines().count() + 2;
+                    let ours = ku::front_for(&src, t).err().map(|e| format!("main.ku:{}: {}", e.line, e.msg));
+                    let own = with(&compiler().0, &[("main", &src)], 0).err();
+                    let ok = |e: &Option<String>| match e {
+                        Some(e) => raw && !trusted && e.starts_with(&format!("main.ku:{line}: ")) && e.contains("begins with unsafe"),
+                        None => !raw || trusted,
+                    };
+                    if !ok(&ours) || !ok(&own) { wrong.push(format!("unsafe {trusted}: {ours:?} and {own:?}\n{b}")) }
+                }
+                (!wrong.is_empty()).then(|| wrong.join("\n"))
+            }).collect::<Vec<_>>())
+        }).collect();
+        parts.into_iter().flat_map(|h| h.join().unwrap()).collect()
+    });
+    assert!(bad.is_empty(), "{}", bad.join("\n\n"))
+}
 /// Both compilers accept the same, and nothing that has an owner is left behind.
 #[test]
 fn random_flights() {
