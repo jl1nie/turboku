@@ -750,6 +750,12 @@ fn bytes_in(m: u8) -> u8 {
     for i in 0..5 { if (m >> i) & 1 != 0 { k += 1 + u8(i >= 2) } }
     return k
 }
+// The jumps, as long as there is something to do.
+fn straight() -> bool {
+    var hit = false
+    while jumps() { hit = true }
+    return hit
+}
 pub fn tidy() {
     var rest = next(None)
     var k: u16 = 0
@@ -762,11 +768,9 @@ pub fn tidy() {
     for i in all() { if i.op == ins.LABEL { i.s = mem.take(sizeof(Need)) as u16 } }
     settled = false
     for i in 0..12 {
-        var more = true
-        while more {
-            more = jumps()
-            more = dead() || more
-        }
+        // One walk finds all that is of no use, unless there is a jump back.
+        straight()
+        while dead() { if !straight() && !backs { break } }
         if !steps() && !in_a() {
             settled = true
             break
