@@ -291,12 +291,27 @@ fn main() {
     let l = listing("own", &[("own", src)], 2);
     let mut before = "";
     for i in l.lines().filter(|l| !l.starts_with(';')) {
-        let op = i.split_whitespace().nth(2).unwrap_or("");
+        let op = i.split_whitespace().nth(3).unwrap_or("");
         assert!(op != "leas" || before != "leas", "{l}");
         before = op;
     }
     assert!(l.contains("leas"));
     same("own", src, &["x"])
+}
+/// How many cycles the processor takes for these bytes; nothing for data.
+fn cycles(bytes: &str) -> String {
+    let b: Vec<u8> = (0..bytes.len()).step_by(2).map(|k| u8::from_str_radix(&bytes[k..k + 2], 16).unwrap_or(0x70)).collect();
+    if b.is_empty() { return String::new() }
+    // Once with all flags clear and once with all set, for the jumps.
+    let took = [0, 15].map(|cc| {
+        let (mut m, mut cpu) = (ku::run::Ram::default(), rs6809::Cpu::default());
+        m.0[0x200..0x200 + b.len()].copy_from_slice(&b);
+        (cpu.pc, cpu.x, cpu.y, cpu.u, cpu.s) = (0x200, 0x4000, 0x5000, 0x6000, 0x7000);
+        cpu.cc = cc.into();
+        cpu.step(&mut m).unwrap();
+        cpu.cycles
+    });
+    if took[0] == took[1] { took[0].to_string() } else { format!("{}/{}", took[0].min(took[1]), took[0].max(took[1])) }
 }
 /// What ku-list writes, read by an assembler that knows nothing of it, gives the bytes of the program.
 /// Only the addresses that it does not know, "....", are not compared.
@@ -336,10 +351,11 @@ fn listing(name: &str, files: &[(&str, &str)], level: u8) -> String {
         } else {
             let at = usize::from_str_radix(&l[..4], 16).unwrap();
             assert_eq!(at, *first.get_or_insert(at) + source_size(&known), "{name} -O{level}: {l}");
-            known.push((l.to_string(), l[5..16].trim().to_string(), l[16..].to_string()));
+            known.push((l.to_string(), l[5..16].trim().to_string(), l[20..].to_string()));
+            assert_eq!(l[16..20].trim(), if l[20..].starts_with("fdb") { String::new() } else { cycles(l[5..16].trim()) }, "{name} -O{level}: {l}");
             // The assembler would make a short `bra` of a `jmp`; `jsr` is as long as that is.
             // A long branch may just about be a short one there: that is looked at here.
-            let (op, to) = (&l[16..], l.get(22..).unwrap_or("").trim());
+            let (op, to) = (&l[20..], l.get(26..).unwrap_or("").trim());
             if op.starts_with("lb") {
                 let end = at + l[5..16].trim().len() / 2;
                 let far = u16::from_str_radix(&l[5..16].trim()[l[5..16].trim().len() - 4..], 16).unwrap();

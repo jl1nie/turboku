@@ -299,6 +299,7 @@ A `pub var` or `pub let`, or a function with type parameters, cannot be made ahe
 - Routines in assembly, and at `-O0` the library made ahead, are only named; the bytes of their addresses are `....`.
 - What was put into another function at `-O1` and `-O2` has the line of the call.
 - `NAME.o` is neither used nor made.
+- In front of each instruction are its cycles. `5/6` is a long branch with a condition: 6 when it jumps. For `jsr` it is the call alone, without what is called. The test runs every instruction of the listings on the emulated processor and compares.
 
 ### Stopping a program
 
