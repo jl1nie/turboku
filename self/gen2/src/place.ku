@@ -7,6 +7,7 @@ use ins
 use gen
 use peep
 
+const SMALL: u8 = 45            // instructions
 const WORTH: u8 = 2             // more take much longer and gain next to nothing
 var body: Option<*tree.St>
 var have: bool
@@ -118,6 +119,10 @@ fn points(v: Option<*tree.Var>) -> bool {
     if let Some(p) = v { return p.flags & tree.PTR != 0 }
     return false
 }
+fn often(v: Option<*tree.Var>) -> bool {
+    if let Some(p) = v { return p.uses >= 7 }
+    return false
+}
 var c: [WORTH]Option<*tree.Var>
 var n: u8
 fn likely() {
@@ -186,7 +191,9 @@ pub fn function(sym: u16, b: Option<*tree.St>) {
             if turn { attempt(best_y, best_u) }
         }
     }
-    if best_y == None { attempt(None, None) }
+    // A pointer in U is better than nothing at all, unless it is used so little that it costs more
+    // to save U, or only where the function seldom goes. A small one is tried at little cost.
+    if best_y == None && (!sure || !often(best_u) || !peep.longer(SMALL)) { attempt(None, None) }
     if choose(best_u, best_y) { build() } else { mem.high = top }
     peep.write(sym)
 }

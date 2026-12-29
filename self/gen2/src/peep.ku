@@ -806,6 +806,15 @@ fn straight() -> bool {
     while jumps() { hit = true }
     return hit
 }
+// Whether there are n instructions or more.
+pub fn longer(n: u8) -> bool {
+    var k: u8 = 0
+    for i in all() {
+        if i.op != GONE { k += 1 }
+        if k == n { return true }
+    }
+    return false
+}
 pub fn tidy() {
     var rest = next(None)
     var k: u16 = 0
