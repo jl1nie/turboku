@@ -221,6 +221,83 @@ fn main() {
     assert_eq!(l.matches("jsr   __divs16").count(), 2, "{l}");
     same("own", src, &["x"])
 }
+/// A byte by a number that is known is a product: every number, with every byte.
+#[test]
+fn bytes_by_every_number() {
+    const PARTS: usize = 8;
+    std::thread::scope(|t| {
+        for part in 0..PARTS {
+            t.spawn(move || {
+                let (mut src, mut want) = ("use con\nvar g: [2]u8\nfn two(k: u8) -> u8 { return k ^ 0x5a }\n".to_string(), String::new());
+                let mut main = "fn main() {\n".to_string();
+                for d in (2..256u16).filter(|d| *d as usize % PARTS == part) {
+                    // From a register or the stack, from memory, and from something worked out.
+                    main += &format!("    by{d}()\n");
+                    src += &format!("fn by{d}() {{\n    var h: u16 = 0\n    for i in 0..256 {{\n        let a = u8(i)\n        g[1] = a\n        h = h * 3 + u16(a / {d}) * 7 + u16(a % {d})\n        h = h * 3 + u16(g[1] % {d})\n        h = h * 3 + u16((a ^ 0x5a) % {d}) + u16(two(a) / {d})\n    }}\n    con.putn(h)\n    con.putc(' ')\n}}\n");
+                    let mut h: u16 = 0;
+                    for a in 0..256u16 {
+                        h = h.wrapping_mul(3).wrapping_add(a / d * 7 + a % d);
+                        h = h.wrapping_mul(3).wrapping_add(a % d);
+                        h = h.wrapping_mul(3).wrapping_add((a ^ 0x5a) % d + (a ^ 0x5a) / d);
+                    }
+                    want += &format!("{h} ");
+                }
+                src += &(main + "}\n");
+                let of = |i: Image| World::default().run(&i, None, &["x"], 400_000_000).map(|e| String::from_utf8_lossy(&e.said).into_owned()).unwrap();
+                let made = with(&compiler().0, &[("own", &src)], 2).unwrap();
+                assert_eq!(of(made), want, "ku, part {part}");
+                assert_eq!(of(ku::compile_for(&src, &small(), project::target("fuzix").unwrap()).unwrap()), want, "Rust, part {part}");
+            });
+        }
+    });
+}
+/// What a call was given on the stack goes away together with the frame.
+#[test]
+fn a_return_gives_back_all_at_once() {
+    let src = "use con
+var g: u16
+fn far(a: u16, b: u16, c: u16, d: u16) -> u16 {
+    g = g * 3 + a
+    g = g * 3 + b
+    g = g * 3 + c
+    g = g * 3 + d
+    if g & 1 == 0 && d > 1 { g += far(b, c, a, d >> 1) }
+    return g
+}
+fn none(a: u16) { far(a, 1, 2, 3) }
+fn one(a: u16, b: u8) -> u16 { return far(a, u16(b), 5, a) }
+fn kept(a: u16, b: u16) -> u16 {
+    let x = far(b, a, 1, 1)
+    let y = far(x, b, 2, a)
+    return far(x, y, b, a)
+}
+fn early(a: u16, p: &mut u16) -> u16 {
+    if a & 3 == 0 { return 9 }
+    p += far(a, p, 7, 8)
+    return far(p, a, p, 1)
+}
+fn main() {
+    var z: u16 = 1
+    for i in 1..30 {
+        none(i)
+        con.putn(one(i, u8(i)))
+        con.putn(kept(i, g))
+        con.putn(early(i, &z))
+        none(z)
+        con.putn(one(z, 3) + kept(z, i) + early(z, &z))
+    }
+}
+";
+    let l = listing("own", &[("own", src)], 2);
+    let mut before = "";
+    for i in l.lines().filter(|l| !l.starts_with(';')) {
+        let op = i.split_whitespace().nth(2).unwrap_or("");
+        assert!(op != "leas" || before != "leas", "{l}");
+        before = op;
+    }
+    assert!(l.contains("leas"));
+    same("own", src, &["x"])
+}
 /// What ku-list writes, read by an assembler that knows nothing of it, gives the bytes of the program.
 /// Only the addresses that it does not know, "....", are not compared.
 fn listing(name: &str, files: &[(&str, &str)], level: u8) -> String {

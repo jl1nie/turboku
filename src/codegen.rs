@@ -1074,6 +1074,12 @@ impl Gen<'_> {
                 self.var_shift(&[i], a, b)
             }
             Op::DivU | Op::RemU => {
+                if let Some(d) = b.as_int()
+                    && !self.small
+                    && self.by_product(op, a, d)
+                {
+                    return;
+                }
                 // Byte division by the 16-bit routine's byte entry: B / A.
                 self.ev(a);
                 match self.operand(b) {
@@ -1216,6 +1222,47 @@ impl Gen<'_> {
         if op == left {
             self.emit("tfr", Arg::Pair(R::X, R::D))
         }
+    }
+    /// A byte by a number that is known: times m, and all but the highest bits cut off. False
+    /// for the few numbers without such an m of one byte.
+    fn by_product(&mut self, op: Op, a: &Ex, d: i32) -> bool {
+        if !(2..256).contains(&d) {
+            return false;
+        }
+        // It is most wrong just below the last multiple of d.
+        let k = 256 / d;
+        let Some((s, m)) = (0..8).map(|s| (s, ((256 << s) + d - 1) / d)).find(|(s, m)| *m < 256 && (k * d - 1) * m < k * (256 << s)) else { return false };
+        self.ev(a);
+        let direct = op == Op::RemU && !a.has_io() && !a.has_call() && self.operand(a).is_some();
+        let t = (op == Op::RemU && !direct).then(|| {
+            let t = self.temp();
+            self.emit("stb", Arg::Slot(t, 0));
+            t
+        });
+        self.emit("lda", Arg::Imm(m));
+        self.emit("mul", Arg::No);
+        for _ in 0..s {
+            self.emit("lsra", Arg::No)
+        }
+        if op == Op::DivU {
+            self.emit("tfr", Arg::Pair(R::A, R::B));
+            return true;
+        }
+        // What that many times d leaves.
+        self.emit("ldb", Arg::Imm(d));
+        self.emit("mul", Arg::No);
+        self.emit("negb", Arg::No);
+        match t {
+            Some(t) => {
+                self.emit("addb", Arg::Slot(t, 0));
+                self.free(t)
+            }
+            None => {
+                let m = self.operand(a).unwrap();
+                self.emit("addb", m)
+            }
+        }
+        true
     }
     fn bin2(&mut self, e: &Ex, op: Op, a: &Ex, b: &Ex) {
         match op {
