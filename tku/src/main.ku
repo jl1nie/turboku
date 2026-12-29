@@ -19,6 +19,7 @@ use files
 use pages
 use indent
 use options
+use side
 
 var word: [40]u8                // that was looked for
 var other: [40]u8               // what takes its place
@@ -309,6 +310,7 @@ fn open(file: []u8) -> bool {
         }
     }
     view.reset()
+    if side.open { side.learn() }
     redraw()
     return true
 }
@@ -471,7 +473,10 @@ fn compile() -> bool {
     build.alone = menu.alone
     let ok = build.compile()
     build.show()
-    if ok { return true }
+    if ok {
+        if side.open { side.learn() }
+        return true
+    }
     build.now = lines_with_mistakes()
     mistake()
     return false
@@ -533,6 +538,19 @@ fn run() {
     term.key()
     redraw()
 }
+// The instructions beside the text, or no more.
+fn beside() {
+    let yes = !side.open
+    menu.side = yes
+    build.listed = yes
+    side.turn(yes)
+    if yes && !text.changed && build.source().len != 0 && build.ready() { side.learn() } else if yes && !compile() {
+        menu.side = false
+        build.listed = false
+        side.turn(false)
+    }
+    redraw()
+}
 fn screen() {
     term.clear()
     term.flush()
@@ -554,7 +572,7 @@ let lines: [16][]u8 = [
     "^Y        a line                       ^Q G         go to a line",
     "^Q Y      to the end of the line       ^B           set the indent",
     "^V, Ins   write over                   ^U           undo",
-    "F9 compile   F8, F7 next mistake, the one before",
+    "F9 compile   F8, F7 next mistake, the one before   F11 instructions",
     "F4, ^F9 run  ^C stops it   Alt+F5, F12 what the program wrote",
     "F2 save  F3 open  F6 file before  F5 zoom  F10, Alt+letter menus",
 ]
@@ -605,6 +623,7 @@ fn do_(what: menu.Do) {
         Compile => compile()
         Next => next_mistake()
         Before => mistake_before()
+        Side => beside()
         Fast => menu.level = 0
         Middle => menu.level = 1
         Best => menu.level = 2
@@ -653,6 +672,7 @@ fn block_key() {
         'H' => do_(menu.Do.Hide)
         'R' => do_(menu.Do.Read)
         'W' => do_(menu.Do.Write)
+        'L' => beside()
         'S' | 'D' => save()
         'X' => if save() { going = false }
         'Q' => do_(menu.Do.Quit)
@@ -760,6 +780,7 @@ fn key(k: u16) {
         term.F0 + 8 => next_mistake()
         term.F0 + 9 => compile()
         term.F0 + 10 => choose(0)
+        term.F0 + 11 => beside()
         keys.CTRL_F9 => run()
         keys.ALT_F5 | term.F0 + 12 => screen()
         keys.ALT_X => do_(menu.Do.Quit)
@@ -800,6 +821,7 @@ fn main(args: []*u8) -> u8 {
     while going {
         near()
         view.show()
+        side.show()
         text.group = (text.group + 1) & 127
         let k = term.key()
         again()

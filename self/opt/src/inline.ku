@@ -248,7 +248,10 @@ fn read(e: *tree.Ex) -> Other {
     load.byte()
     load.num()
     for i in 0..load.num() { load.byte() }
+    // They would be those of another function.
+    fun.quiet = true
     let l = fun.function()
+    fun.quiet = false
     opt.settle()
     let r = Other(l, fun.vars, fun.params, fun.ret)
     fun.vars = vars

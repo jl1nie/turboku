@@ -1,0 +1,140 @@
+// The instructions of the program, in a window to the right of the text: those of the line that
+// the cursor is in. They are in the file that `ku -S` writes, NAME.lst. In memory is only which
+// line of the text begins where in that file.
+use os
+use str
+use term
+use frame
+use view
+use build
+use files
+
+pub var open: bool
+const LEFT: u8 = 42             // its first column
+const WIDE: u8 = 38
+const MOST: u16 = 360
+struct Place { line: u16, at: u32 }
+var places: [MOST]Place
+var count: u16
+var file: Option<os.File>
+var now: u16                    // the place that is shown; from MOST on: none
+const NONE: u16 = 0xffff
+const AGAIN: u16 = 0xfffe       // whatever is on the screen is of no use
+
+// A line of the file, up to what is of interest.
+var line: [64]u8
+var buf: [256]u8
+var k: u16
+var n: u16
+var at: u32                     // where the next line begins
+fn go(to: u32) {
+    if let Some(&f) = file { let _ = os.lseek(&f, i32(to), os.SEEK_SET) }
+    at = to
+    k = 0
+    n = 0
+}
+// How long it is; None at the end.
+fn next() -> Option<u16> {
+    var i: u16 = 0
+    loop {
+        if k == n {
+            k = 0
+            n = 0
+            if let Some(&f) = file { if let Ok(got) = os.read(&f, &buf) { n = got } }
+            if n == 0 { return None }
+        }
+        let c = buf[k]
+        k += 1
+        at += 1
+        if c == '\n' { return Some(i) }
+        if i < line.len {
+            line[i] = c
+            i += 1
+        }
+    }
+}
+// The number behind "; NAME.ku:", or 0.
+fn told(s: []u8, name: []u8) -> u16 {
+    if s.len < name.len + 4 || s[0] != ';' || s[name.len + 2] != ':' || !str.eq(s[2..name.len + 2], name) { return 0 }
+    var l: u16 = 0
+    for c in s[name.len + 3..] { l = l * 10 + u16(c) - '0' }
+    return l
+}
+// Reads where the lines of the file in the window are.
+pub fn learn() {
+    count = 0
+    now = AGAIN
+    var path: [build.PATH + 4]u8
+    file = None
+    if let Ok(f) = os.open(format(&path, "{build.program()}.lst"), os.READ) { file = Some(f) }
+    let all = str.until(&view.name, 0)
+    let name = all[files.folder(all)..]
+    go(0)
+    var was = at
+    while count < MOST && let Some(i) = next() {
+        let l = told(line[..i], name)
+        if l != 0 {
+            places[count] = Place(l, was)
+            count += 1
+        }
+        was = at
+    }
+}
+// The text gets less room, or all of it again.
+pub fn turn(yes: bool) {
+    open = yes
+    view.wide = view.WIDE
+    if yes { view.wide = view.WIDE - WIDE - 2 } else { file = None }
+}
+// The last statement that begins in this line, or before it.
+fn of(l: u16) -> u16 {
+    var best: u16 = 0
+    var which = NONE
+    for i in 0..count {
+        let x = places[i].line
+        if x <= l && x > best {
+            best = x
+            which = i
+        }
+    }
+    return which
+}
+pub fn show() {
+    if view.damaged {
+        now = AGAIN
+        view.damaged = false
+    }
+    if !open || term.more() { return }
+    let i = of(view.line)
+    if i == now { return }
+    if now >= MOST {
+        frame.edge(view.FIRST - 1, LEFT - 1, WIDE + 2, 0xda, 0xbf, "Instructions")
+        frame.edge(view.FIRST + view.high, LEFT - 1, WIDE + 2, 0xc0, 0xd9, "")
+    }
+    now = i
+    var there = i < count
+    if there { go(places[i].at) }
+    var mine = true
+    for r in 0..view.high {
+        term.go(view.FIRST + r, LEFT - 1)
+        term.putc(frame.DOWN)
+        var len: u16 = 0
+        if there {
+            if let Some(l) = next() { len = l } else { there = false }
+        }
+        if r != 0 && len != 0 && line[0] == ';' || len == 0 { mine = false }
+        term.reverse(mine)
+        // The address and the instruction, without the bytes; a label and a remark as they are.
+        var from: u16 = 0
+        if len > 16 && line[4] == ' ' && line[0] != ';' {
+            term.write(line[..5])
+            from = 16
+        }
+        let some = line[from..max(min(len, from + u16(WIDE) - u16(from != 0) * 5), from)]
+        term.write(some)
+        term.times(' ', WIDE - u8(from != 0) * 5 - u8(some.len))
+        term.reverse(false)
+        term.putc(frame.DOWN)
+    }
+    view.back()
+}

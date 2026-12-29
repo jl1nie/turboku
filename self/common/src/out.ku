@@ -12,6 +12,7 @@ var jumps: Marks                // what: to which Label, kind: 0 short, 1 long, 
 // Two bytes that become an address: of a symbol, or behind those of a part.
 var refs: Marks
 
+var starts: Marks               // what: the line that begins there
 fn mark(l: &mut Marks, size: u16) -> *Mark {
     let m = mem.take(size) as *Mark
     m.next = None
@@ -45,6 +46,7 @@ pub fn to_label(l: *Label) {
 pub fn to_part(p: u8) {
     to_sym(obj.symbols + u16(p), 0)
 }
+pub fn line(n: u16) { if n != 0 { mark(&starts, 7).what = n } }
 pub fn fresh() -> *Label {
     let l = mem.take(sizeof(Label)) as *Label
     l.used = false
@@ -106,7 +108,12 @@ pub fn finish(sym: u16) {
             rest = j.next
         }
     }
-    var rest = refs.head
+    var rest = starts.head
+    while let Some(s) = rest {
+        obj.record('L', s.what, at + moved(s.at))
+        rest = s.next
+    }
+    rest = refs.head
     while let Some(r) = rest {
         if r.kind != 0 {
             let to = moved((r.what as *Label).at)
@@ -150,5 +157,6 @@ pub fn finish(sym: u16) {
     }
     mem.n = 0
     jumps = Marks(None, None)
+    starts = Marks(None, None)
     refs = Marks(None, None)
 }

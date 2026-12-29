@@ -1,0 +1,45 @@
+// The files that this stage reads a byte at a time.
+use os
+use disk
+use str
+use say
+
+pub struct In { file: Option<os.File>, n: u16, k: u16, over: bool, buf: [256]u8 }
+pub var refs: In
+pub var syms: In
+var path: [84]u8
+// OUT with another end.
+pub fn named(out: *u8, end: []u8) -> []u8 {
+    let s = str.from(out)
+    let n = min(s.len, 78)
+    for i in 0..n { path[i] = s[i] }
+    path[n] = '.'
+    for i in 0..end.len { path[n + 1 + i] = end[i] }
+    path[n + 1 + end.len] = 0
+    return path[..n + 1 + end.len]
+}
+pub fn open(f: &mut In, name: []u8) {
+    f.n = 0
+    f.k = 0
+    f.over = false
+    let Some(d) = disk.open(name) else { say.bad("cannot open a file") }
+    f.file = Some(d)
+}
+// Behind the end there are zeros, and `over` says so.
+pub fn byte(f: &mut In) -> u8 {
+    if f.k == f.n {
+        f.k = 0
+        f.n = disk.read(&f.file, &f.buf)
+        if f.n == 0 {
+            f.over = true
+            return 0
+        }
+    }
+    f.k += 1
+    return f.buf[f.k - 1]
+}
+pub fn word(f: &mut In) -> u16 {
+    let h = byte(&f)
+    return u16(h) << 8 | u16(byte(&f))
+}
+pub fn close(f: &mut In) { f.file = None }

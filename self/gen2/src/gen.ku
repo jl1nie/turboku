@@ -251,8 +251,16 @@ fn kill_mem(b: *tree.Ex, o: u16, n: u8) {
 }
 
 // ---- instructions ----
+// For a listing an instruction has its line behind it.
+var line: u16
+fn one() -> *ins.Ins {
+    if fun.marks == None { return mem.take(sizeof(ins.Ins)) as *ins.Ins }
+    let i = mem.take(sizeof(ins.Ins) + 2) as *ins.Ins
+    ((i + 1) as *u16).* = line
+    return i
+}
 fn put(op: u8, mode: u8, r: u8, s: u16, o: u16) {
-    let i = mem.take(sizeof(ins.Ins)) as *ins.Ins
+    let i = one()
     i.* = ins.Ins(None, op, mode, r, push, place_of_w, s, o)
     last.next = Some(i)
     last = i
@@ -427,7 +435,7 @@ fn best(site: u8, n: u8, o: u8, a: *tree.Ex, b: *tree.Ex) -> bool {
 // ---- labels ----
 // In `r` whether anything goes there, in `s` what is known then.
 fn fresh() -> *ins.Ins {
-    let l = mem.take(sizeof(ins.Ins)) as *ins.Ins
+    let l = one()
     l.* = ins.Ins(None, ins.LABEL, ins.NO, 0, 0, 0, 0, 0)
     return l
 }
@@ -1748,6 +1756,10 @@ fn block(l: Option<*tree.St>) {
     while let Some(s) = rest && live {
         let m = used
         begin = l
+        if fun.marks != None {
+            let n = fun.line_of(s)
+            if n != 0 { line = n }
+        }
         stmt(s)
         used = m
         rest = s.next
@@ -2367,7 +2379,8 @@ pub fn build(body: Option<*tree.St>) {
     target = None
     wish = false
     tables = None
-    head = mem.take(sizeof(ins.Ins)) as *ins.Ins
+    line = 0
+    head = one()
     head.* = ins.Ins(None, ins.ENTER, ins.NO, 0, 0, place_of_w, 0, 0)
     last = head
     // Where the values come from.

@@ -959,10 +959,17 @@ fn branch(i: *ins.Ins) {
     }
     obj.word((i.s as *ins.Ins).o - obj.here - 2)
 }
+var line: u16
 fn all_bytes(sym: u16, start: u16) {
+    line = 0
     var rest: Option<*ins.Ins> = Some(gen.head)
     while let Some(i) = rest {
         rest = i.next
+        if fun.marks != None && !obj.dry && i.op != ins.LABEL && i.op != GONE {
+            let l = ((i + 1) as *u16).*
+            if l != line { obj.record('L', l, obj.here) }
+            line = l
+        }
         if i.w & MAKE != 0 { make() }
         if i.w & DROP != 0 { drop_() }
         match i.op {

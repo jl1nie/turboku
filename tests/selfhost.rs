@@ -55,6 +55,7 @@ struct Stages {
     /// In place of `gen` at -O2.
     gen2: Image,
     link: Image,
+    list: Image,
 }
 /// The compiler, and the files it needs.
 fn compiler() -> &'static (Stages, BTreeMap<String, Vec<u8>>) {
@@ -71,7 +72,7 @@ fn compiler() -> &'static (Stages, BTreeMap<String, Vec<u8>>) {
             }
         }
         d.insert("lib/parts".into(), ku::parts::file(&texts().into_iter().collect::<Vec<_>>()));
-        (Stages { lex: stage("lex"), parse: stage("parse"), borrow: stage("borrow"), lower: stage("lower"), opt: stage("opt"), gen1: stage("gen"), gen2: stage("gen2"), link: stage("link"), cache: stage("cache") }, d)
+        (Stages { lex: stage("lex"), parse: stage("parse"), borrow: stage("borrow"), lower: stage("lower"), opt: stage("opt"), gen1: stage("gen"), gen2: stage("gen2"), link: stage("link"), cache: stage("cache"), list: stage("list") }, d)
     })
 }
 fn step(i: &Image, d: BTreeMap<String, Vec<u8>>, args: &[&str]) -> Result<BTreeMap<String, Vec<u8>>, String> {
@@ -117,6 +118,133 @@ fn examples() {
     for f in ["hello", "files", "copy"] {
         same(f, &std::fs::read_to_string(home().join(format!("examples/{f}.ku"))).unwrap(), &["x"])
     }
+}
+/// What ku-list writes, read by an assembler that knows nothing of it, gives the bytes of the program.
+/// Only the addresses that it does not know, "....", are not compared.
+fn listing(name: &str, files: &[(&str, &str)], level: u8) -> String {
+    let c = &compiler().0;
+    let mut d = compiler().1.clone();
+    for (n, t) in files {
+        d.insert(format!("src/{n}.ku"), t.as_bytes().to_vec());
+    }
+    let d = step(&c.lex, d, &["ku-lex", "out.j", files[0].0, "src", "lib"]).unwrap();
+    let d = step(&c.parse, d, &["ku-parse", "out.j", "out.k0"]).unwrap();
+    let d = step(&c.borrow, d, &["ku-borrow", "out.k0", "out.j", "out.k"]).unwrap();
+    let d = step(&c.lower, d, &["ku-lower", "out.k0", "out.k", "-S"]).unwrap();
+    let (d, k) = if level > 0 { (step(&c.opt, d, &["ku-opt", "out.k", "out.k3"]).unwrap(), "out.k3") } else { (d, "out.k") };
+    let d = step(if level > 1 { &c.gen2 } else { &c.gen1 }, d, &["ku-gen", k, "out"]).unwrap();
+    let d = step(&c.list, d, &["ku-list", k, "out", "lib/parts", files[0].0]).unwrap_or_else(|e| panic!("{name} -O{level}: {e}"));
+    let text = String::from_utf8(d["out.lst"].clone()).unwrap();
+    let d = step(&c.link, d, &["ku-link", "out", "lib/parts"]).unwrap();
+    let code = &d["out"];
+    assert!(*code == with(c, files, level).unwrap().code, "{name} -O{level}: another program with -S");
+    // The columns with the address and the bytes, and the rest as a source.
+    let (mut source, mut known, mut first, mut lines) = (String::new(), vec![], None, 0);
+    let mut given = std::collections::HashMap::new();
+    for l in text.lines() {
+        if let Some((n, _)) = l.split_once(':').filter(|r| r.1.contains(" rmb ")) {
+            given.insert(n.to_string(), 0);
+        } else if let Some(l) = l.strip_prefix("; ") {
+            // A line of a source that has something in it.
+            let (f, n) = l.split_once(".ku:").unwrap();
+            if let Some((_, t)) = files.iter().find(|x| x.0 == f) {
+                let t = t.lines().nth(n.parse::<usize>().unwrap() - 1).unwrap().trim();
+                assert!(!t.is_empty() && !t.starts_with("//") && !t.starts_with("}\n"), "{name} -O{level}: {l}");
+                lines += 1
+            }
+        } else if l.is_empty() || l.ends_with(':') && !l.contains(' ') {
+            source += &format!("{l}\n")
+        } else {
+            let at = usize::from_str_radix(&l[..4], 16).unwrap();
+            assert_eq!(at, *first.get_or_insert(at) + source_size(&known), "{name} -O{level}: {l}");
+            known.push((l.to_string(), l[5..16].trim().to_string(), l[16..].to_string()));
+            // The assembler would make a short `bra` of a `jmp`; `jsr` is as long as that is.
+            // A long branch may just about be a short one there: that is looked at here.
+            let (op, to) = (&l[16..], l.get(22..).unwrap_or("").trim());
+            if op.starts_with("lb") {
+                let end = at + l[5..16].trim().len() / 2;
+                let far = u16::from_str_radix(&l[5..16].trim()[l[5..16].trim().len() - 4..], 16).unwrap();
+                assert!(!to.starts_with('l') || to.len() != 5 || to == format!("l{:04x}", (end as u16).wrapping_add(far)), "{l}");
+                for k in (0..l[5..16].trim().len()).step_by(2) {
+                    source += &format!("  fcb ${}\n", &l[5 + k..7 + k])
+                }
+                continue;
+            }
+            source += &format!("  {}\n", if op.starts_with("jmp   [") { op.to_string() } else { op.replace("jmp   ", "jsr   ") });
+        }
+    }
+    let items = ku::text::parse(&source, "x").unwrap();
+    // Names that nobody says a place for are of the library in assembly.
+    let made = loop {
+        match ku::text::assemble(&items, first.unwrap() as u16, &given) {
+            Ok(o) => break o,
+            Err(e) => {
+                let n = e.strip_prefix("undefined symbol ").unwrap_or_else(|| panic!("{name} -O{level}: {e}"));
+                assert!(given.insert(n.split('+').next().unwrap().to_string(), 0).is_none(), "{name}: {e}");
+            }
+        }
+    };
+    // The first one that is longer or shorter there.
+    let mut at = first.unwrap();
+    let there: Vec<usize> = made.lines.iter().filter(|l| !l.1.is_empty()).map(|l| l.0 as usize).collect();
+    for k in &known {
+        assert!(there.contains(&at), "{name} -O{level}: the one before {} has another length", k.0);
+        at += source_size(std::slice::from_ref(k))
+    }
+    let mut at = first.unwrap();
+    for (line, bytes, op) in &known {
+        let n = source_size(&[(String::new(), bytes.clone(), op.clone())]);
+        for i in 0..n {
+            let shown = bytes.get(i * 2..i * 2 + 2);
+            if shown != Some("..") {
+                let have = code[at - 0x100 + i];
+                if !(i == 0 && op.starts_with("jmp   ") && have == 0x7e && made.code[at - first.unwrap()] == 0xbd) {
+                    assert_eq!(made.code[at - first.unwrap() + i], have, "{name} -O{level}: {line}")
+                }
+                if let Some(s) = shown {
+                    assert_eq!(u8::from_str_radix(s, 16).unwrap(), have, "{name} -O{level}: {line}")
+                }
+            }
+        }
+        at += n
+    }
+    assert_eq!(made.code.len(), at - first.unwrap());
+    assert!(lines > 5, "{name} -O{level}: {lines} lines");
+    text
+}
+/// Data has no bytes in front, but as many numbers as it has bytes.
+fn source_size(l: &[(String, String, String)]) -> usize {
+    l.iter().map(|(_, bytes, op)| if !bytes.is_empty() { bytes.len() / 2 } else if op.starts_with("fdb") { 2 } else { op.split(';').next().unwrap().split(',').count() }).sum()
+}
+#[test]
+fn listings_are_the_program() {
+    let stages: Vec<(String, Vec<(String, String)>)> = ["list", "link", "opt"].map(|n| (n.to_string(), sources(n))).into();
+    let read = |f: &str| std::fs::read_to_string(home().join(f)).unwrap();
+    let own = "use con\nstruct P { x: u8, name: []u8 }\nlet two: [2]P = [P(1, \"one\"), P(2, \"a;b\\n\")]\nvar grid: [300]u8\nvar n: u32\nfn pick(k: u8) -> u16 {\n    return match k { 0 => 10, 1 => 21, 2 => 35, 3 => 41, 4 => 59, 5 => 60, 6 => 71, _ => 8 }\n}\nfn down(k: u8) -> u8 {\n    if k == 0 { return 0 }\n    return down(k - 1) + 1\n}\nfn main(args: []*u8) {\n    for p in &two { con.write(p.name) }\n    grid[u16(args.len) + 7] = 3\n    n += 70000\n    con.putn(pick(u8(args.len)) + u16(grid[8]) + u16(down(9)))\n}\n";
+    let all = [("own", own.to_string()), ("hello", read("examples/hello.ku")), ("files", read("examples/files.ku")), ("chip8", read("examples/chip8.ku")), ("reversi", read("examples/reversi.ku"))];
+    std::thread::scope(|s| {
+        for (n, f) in &stages {
+            for level in [0, 1, 2] {
+                s.spawn(move || listing(n, &f.iter().map(|(n, t)| (n.as_str(), t.as_str())).collect::<Vec<_>>(), level));
+            }
+        }
+        for (n, t) in &all {
+            for level in [0, 1, 2] {
+                s.spawn(move || {
+                    let l = listing(n, &[(n, t)], level);
+                    assert!(l.contains("\nmain:\n"));
+                    // The table of a match.
+                    assert!(*n != "chip8" || level != 2 || l.contains(" fdb   l"));
+                    if *n == "own" {
+                        for k in [7, 10, 11, 14, 15, 16, 17] {
+                            assert!(l.contains(&format!("; own.ku:{k}\n")) || level > 0 && k < 14, "{k} -O{level}\n{l}")
+                        }
+                        assert!(l.contains("grid:            rmb  300\n"), "{l}");
+                    }
+                });
+            }
+        }
+    });
 }
 /// The end of an array with a fixed address is a number in the program: a loop compares with
 /// that, and not with a word on the stack. There is a first turn, so it is not asked before that.
@@ -746,7 +874,7 @@ fn with_fences() -> Stages {
     let t = t.replace("pub fn take(", "fn take_(").replace("pub fn start(", "fn start_(").replace("pub fn spare(", "fn spare_(");
     std::fs::write(&p, t + &std::fs::read_to_string(home().join("tests/common/fences.ku")).unwrap()).unwrap();
     let stage = |n: &str| Image::fuzix(Project::open(&dir.join(n)).unwrap().build(&small()).unwrap().code);
-    let c = Stages { lex: stage("lex"), parse: stage("parse"), borrow: stage("borrow"), lower: stage("lower"), opt: stage("opt"), gen1: stage("gen"), gen2: stage("gen2"), link: stage("link"), cache: stage("cache") };
+    let c = Stages { lex: stage("lex"), parse: stage("parse"), borrow: stage("borrow"), lower: stage("lower"), opt: stage("opt"), gen1: stage("gen"), gen2: stage("gen2"), link: stage("link"), cache: stage("cache"), list: stage("list") };
     std::fs::remove_dir_all(&dir).unwrap();
     c
 }
@@ -1568,31 +1696,35 @@ fn waiting() {
         }
     }
 }
-#[test]
-fn compiles_itself() {
-    let stage = &|c: &Stages, n: &str, level: u8| {
-        let mut files = vec![];
-        for d in [n, "common"] {
-            for e in std::fs::read_dir(home().join(format!("self/{d}/src"))).unwrap() {
-                let p = e.unwrap().path();
-                if p.extension().is_none_or(|e| e != "ku") {
-                    continue;
-                }
+/// The files of a stage, main first.
+fn sources(n: &str) -> Vec<(String, String)> {
+    let mut files = vec![];
+    for d in [n, "common"] {
+        for e in std::fs::read_dir(home().join(format!("self/{d}/src"))).unwrap() {
+            let p = e.unwrap().path();
+            if p.extension().is_some_and(|e| e == "ku") {
                 files.push((p.file_stem().unwrap().to_str().unwrap().to_string(), std::fs::read_to_string(&p).unwrap()))
             }
         }
-        files.sort_by_key(|f| f.0 != "main");
+    }
+    files.sort_by_key(|f| f.0 != "main");
+    files
+}
+#[test]
+fn compiles_itself() {
+    let stage = &|c: &Stages, n: &str, level: u8| {
+        let files = sources(n);
         with(c, &files.iter().map(|(n, t)| (n.as_str(), t.as_str())).collect::<Vec<_>>(), level).unwrap()
     };
     let all = |c: &Stages, level: u8| std::thread::scope(|s| {
-        let [lex, parse, borrow, lower, opt, gen1, gen2, link, cache] = ["lex", "parse", "borrow", "lower", "opt", "gen", "gen2", "link", "cache"].map(|n| s.spawn(move || stage(c, n, level))).map(|h| h.join().unwrap());
-        Stages { lex, parse, borrow, lower, opt, gen1, gen2, link, cache }
+        let [lex, parse, borrow, lower, opt, gen1, gen2, link, cache, list] = ["lex", "parse", "borrow", "lower", "opt", "gen", "gen2", "link", "cache", "list"].map(|n| s.spawn(move || stage(c, n, level))).map(|h| h.join().unwrap());
+        Stages { lex, parse, borrow, lower, opt, gen1, gen2, link, cache, list }
     });
     let mut last = all(&compiler().0, 0);
     for level in [0, 1, 2] {
         let second = all(&last, level);
         let third = if level > 0 { all(&second, level) } else { all(&last, level) };
-        for (n, a, b) in [("lex", &second.lex, &third.lex), ("parse", &second.parse, &third.parse), ("borrow", &second.borrow, &third.borrow), ("lower", &second.lower, &third.lower), ("opt", &second.opt, &third.opt), ("gen", &second.gen1, &third.gen1), ("gen2", &second.gen2, &third.gen2), ("link", &second.link, &third.link), ("cache", &second.cache, &third.cache)] {
+        for (n, a, b) in [("lex", &second.lex, &third.lex), ("parse", &second.parse, &third.parse), ("borrow", &second.borrow, &third.borrow), ("lower", &second.lower, &third.lower), ("opt", &second.opt, &third.opt), ("gen", &second.gen1, &third.gen1), ("gen2", &second.gen2, &third.gen2), ("link", &second.link, &third.link), ("cache", &second.cache, &third.cache), ("list", &second.list, &third.list)] {
             assert_eq!(a.code, b.code, "{n}");
             eprintln!("{n}: {} bytes{}", b.code.len(), if level > 0 { format!(", made with -O{level}") } else { String::new() })
         }

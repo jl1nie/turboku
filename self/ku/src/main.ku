@@ -1,6 +1,6 @@
 // The compiler as one command: puts together what the stages get, and starts the first one.
 //
-//     ku [-O0 | -O1 | -O2] [-R] [-k] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]
+//     ku [-O0 | -O1 | -O2] [-R] [-S] [-k] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]
 //     ku -c [-L FOLDER] [FILE.ku | PROJECT]
 //     ku -p [PROJECT]
 //     ku -l [-L FOLDER]
@@ -11,7 +11,7 @@
 // out is build/NAME there. -p only tells which file that is, and the folders with sources.
 //
 // -O1 is slower and makes faster programs, -O2 more so. With -R an index outside does not
-// stop the program any more. FOLDER has the stages, the routines
+// stop the program any more. With -S the instructions are in OUT.lst too. FOLDER has the stages, the routines
 // in assembly and the files that every program can use.
 //
 // Under NitrOS-9 what comes out is one file with kur, the module that runs programs for FUZIX
@@ -43,7 +43,7 @@ fn three(stage: *u8, a: *u8, b: *u8) {
     add(b)
 }
 fn help() -> ! {
-    con.write("ku [-O0 | -O1 | -O2] [-R] [-k] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]\nku -c [-L FOLDER] [FILE.ku | PROJECT]\nku -p [PROJECT]\nku -l [-L FOLDER]\n")
+    con.write("ku [-O0 | -O1 | -O2] [-R] [-S] [-k] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]\nku -c [-L FOLDER] [FILE.ku | PROJECT]\nku -p [PROJECT]\nku -l [-L FOLDER]\n")
     os.exit(1)
 }
 fn tell(s: *u8) {
@@ -67,6 +67,7 @@ var free: bool
 var check: bool
 var ahead: bool
 var alone: bool
+var listed: bool
 fn options(args: []*u8) {
     var i: u16 = 1
     while i < args.len {
@@ -88,6 +89,7 @@ fn options(args: []*u8) {
                 'c' => check = true
                 'l' => ahead = true
                 'k' => alone = true
+                'S' => listed = true
                 _ => help()
             }
         } else { file = args[i - 1] }
@@ -119,6 +121,7 @@ fn stages(out: *u8, name: *u8, inside: *u8, lib: *u8) {
     }
     three("*ku-lower", "*.k", "*.k1")
     if free { add("-R") }
+    if listed { add("-S") }
     if check {
         three("*ku-link", "*", "-")
         return
@@ -130,11 +133,18 @@ fn stages(out: *u8, name: *u8, inside: *u8, lib: *u8) {
     }
     // What was made of the same functions the last time is in OUT.o.
     if level == 2 {
-        three("*ku-cache", tree, "-r")
+        // There are no lines in that.
+        if !listed { three("*ku-cache", tree, "-r") }
         three("*ku-gen2", tree, "*")
-        three("*ku-cache", tree, "-w")
+        if !listed { three("*ku-cache", tree, "-w") }
     } else { three("*ku-gen", tree, "*") }
-    three("*ku-link", "*", paths.two(home, "/parts"))
+    let parts = paths.two(home, "/parts")
+    if listed {
+        three("*ku-list", tree, "*")
+        add(parts)
+        add(name)
+    }
+    three("*ku-link", "*", parts)
     add("-")
     let kur = paths.two(home, "/kur")
     if !alone && os.is_there(str.from(kur)) {

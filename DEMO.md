@@ -41,7 +41,7 @@ area of Circle(5) = 75
 635 bytes, memory up to 037B
 ```
 
-**Worth noticing**: all of this happens on the 6809. The compiler does not fit in 64KB, so it is split into 9 programs that take each other's place in turn.
+**Worth noticing**: all of this happens on the 6809. The compiler does not fit in 64KB, so it is split into 10 programs that take each other's place in turn.
 
 | Usage | |
 |---|---|
@@ -50,6 +50,7 @@ area of Circle(5) = 75
 | `-O0` `-O1` `-O2` | Compiles fast (the default), in between, makes fast programs |
 | `-o NAME` | The name of the result |
 | `-R` | Do not stop when an index is out of range |
+| `-S` | Write the instructions too, with the lines of the source, to `NAME.lst` |
 
 ## 2. Edit and run in TurboKu
 

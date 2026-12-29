@@ -274,6 +274,7 @@ ku -l [-L FOLDER]
 | `ku-gen2` | `self/gen2` | Makes instructions from the tree. Searches for good code. Takes the place of `ku-gen` with `-O2` | 33KB |
 | `ku-cache` | `self/cache` | Uses the earlier result for functions that did not change. Before and after `ku-gen2` with `-O2` | 7KB |
 | `ku-link` | `self/link` | Fills in addresses and makes the executable. Takes what is needed from the library made ahead | 6KB |
+| `ku-list` | `self/list` | Writes the program as instructions, with the lines of the source. Only with `-S`, before `ku-link` | 10KB |
 | `ku-pack` | `self/pack` | Makes the headings and the code of the library ahead. Only with `ku -l` | 10KB |
 
 What they share (trees, reading and writing, memory management) is in `self/common`. A stage replaces itself with the next through `execve`, so only one is in memory at a time. The commands have the form `ku-lex t main FOLDER... -- ku-parse t k -- ku-borrow k t k1 -- ku-lower k k1 -- ku-gen k out -- ku-link out parts`; what follows a `--` is what is started next. They can also be run by hand one at a time.
@@ -289,6 +290,16 @@ FUZIX accepts up to 494 bytes of arguments in all for `execve`. So `ku` writes t
 - `FOLDER/facts` has for each function of the library which of its variables it changes, itself or in what it calls, and which ones its result leads to. A heading does not say that, but without it `ku-borrow` would miss that `fmt.digits` changes what an earlier result of it still shows. `ku-borrow IN TOKENS OUT -a FACTS` reads it. The format is described at the top of `self/borrow/src/given.ku`.
 
 A `pub var` or `pub let`, or a function with type parameters, cannot be made ahead; `ku-pack` says so.
+
+### The instructions, for people
+
+`ku -S` writes `NAME.lst` beside the program: its functions, texts and variables as instructions, with addresses and bytes, and before the code of a statement a remark like `; main.ku:12`.
+
+- **The program is the same, byte for byte, with `-S` and without.** `ku-lower` passes the lines on (`LINE` in `self/common/src/tree.ku`), the stages behind it keep them in a table apart from the statements, and what that takes is left out where a stage decides by memory or size. In `OUT.s` they are records `L`.
+- Routines in assembly, and at `-O0` the library made ahead, are only named; the bytes of their addresses are `....`.
+- What was put into another function at `-O1` and `-O2` has the line of the call.
+- `NAME.o` is neither used nor made.
+- The file between the stages can be 64KB long, and lines make it about a tenth longer: with `-S` the largest stage of the compiler (`ku-gen2`) does not fit.
 
 ### Using the earlier result
 

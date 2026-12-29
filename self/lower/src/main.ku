@@ -246,7 +246,7 @@ fn block() -> Option<*fr.St> {
             continue
         }
         if op == fr.LINE { lines.next() }
-        if op == fr.LINE && !fr.marks { continue }
+        if op == fr.LINE && !fr.marks && !low.listed { continue }
         let s = fr.statement(op)
         to.* = Some(s)
         to = &s.next
@@ -434,11 +434,19 @@ fn heading(k: u8, number: u16, name: []u8) {
 }
 fn main(args: []mut *u8) -> u8 {
     if args.len < 3 {
-        con.write("ku-lower IN OUT [-R]\n")
+        con.write("ku-lower IN OUT [-R] [-S]\n")
         return 1
     }
     // The next stage begins behind a `--`.
-    if args.len > 3 && args[3][1] == 'R' { unchecked = true }
+    var k: u16 = 3
+    if k < args.len && args[k][1] == 'R' {
+        unchecked = true
+        k += 1
+    }
+    if k < args.len && args[k][1] == 'S' {
+        low.listed = true
+        k += 1
+    }
     mem.start(3840)
     oops.me = args[0]
     oops.out = args[2]
@@ -460,7 +468,6 @@ fn main(args: []mut *u8) -> u8 {
     save.close()
     load.close()
     if oops.count != 0 { oops.finish() }
-    let k = 3 + u16(unchecked)
     if next.at(args, k) { next.go(args, k) }
     con.putn(mem.least)
     con.write(" bytes of the third stage were free\n")

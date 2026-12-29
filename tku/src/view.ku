@@ -6,6 +6,8 @@ use text
 
 pub const FIRST: u8 = 3         // its first line on the screen
 pub const WIDE: u8 = 78
+pub var wide: u8 = WIDE         // less when something is beside it
+pub var damaged: bool           // and that is to be drawn again
 pub const SMALL: u8 = 15
 pub const LARGE: u8 = 20       // without the messages
 pub var high: u8 = 15           // how many lines it has
@@ -64,7 +66,7 @@ pub fn place_of(p: u16, column: u16) -> u16 {
     return q
 }
 fn put(r: u8, start: u16) {
-    let lim = left + u16(WIDE)
+    let lim = left + u16(wide)
     let first = max(left, from)
     if first >= lim { return }
     term.go(FIRST + r, 2 + u8(first - left))
@@ -95,7 +97,7 @@ fn put(r: u8, start: u16) {
 }
 // Lines go up or down in the window from line `a` on; one of them is new.
 pub fn shift(a: u8, up: bool) {
-    if low != 255 || a + 1 >= high {
+    if low != 255 || a + 1 >= high || wide != WIDE {
         touch(a, high - 1)
         return
     }
@@ -120,7 +122,7 @@ fn frame_row(r: u8) {
     used[r] = 0
     term.go(FIRST + r, 1)
     term.putc(frame.DOWN)
-    term.go(FIRST + r, term.COLS)
+    term.go(FIRST + r, wide + 2)
     term.putc(frame.DOWN)
 }
 // The window starts with this line.
@@ -224,9 +226,9 @@ pub fn show() {
     follow()
     if term.more() { return }
     let x = column_of(cur)
-    if x < left || x >= left + u16(WIDE) {
+    if x < left || x >= left + u16(wide) {
         left = 0
-        if x >= u16(WIDE) { left = (x - u16(WIDE) + 16) & 0xfff0 }
+        if x >= u16(wide) { left = (x - u16(wide) + 16) & 0xfff0 }
         all()
     }
     if low != 255 {
@@ -270,6 +272,8 @@ fn nothing(r: u8) {
     }
 }
 fn cursor(x: u16) { term.go(FIRST + row(), 2 + u8(x - left)) }
+// The cursor of the screen was elsewhere.
+pub fn back() { cursor(column_of(cur)) }
 fn status(x: u16) {
     var b: [24]u8
     term.go(FIRST + high, 4)
@@ -282,10 +286,16 @@ fn status(x: u16) {
 fn title() {
     var t = str.until(&name, 0)
     if t.len == 0 { t = "NONAME.ku" }
-    frame.edge(FIRST - 1, 1, term.COLS, 0xda, 0xbf, t)
+    if t.len > u16(wide) - 4 { t = t[t.len + 4 - u16(wide)..] }
+    frame.edge(FIRST - 1, 1, wide + 2, 0xda, 0xbf, t)
 }
 // Something was over the title and the first lines, up to this column of the screen.
 pub fn uncover(lines: u8, column: u8) {
+    if wide != WIDE {
+        draw()
+        show()
+        return
+    }
     title()
     for r in 0..lines { used[r] = max(used[r], column - 1) }
     touch(0, lines - 1)
@@ -293,14 +303,15 @@ pub fn uncover(lines: u8, column: u8) {
 }
 // All of it, frame and text.
 pub fn draw() {
+    damaged = true
     title()
     for r in 0..high {
         term.go(FIRST + r, 1)
         term.putc(frame.DOWN)
-        term.times(' ', WIDE)
+        term.times(' ', wide)
         term.putc(frame.DOWN)
         used[r] = 0
     }
-    frame.edge(FIRST + high, 1, term.COLS, 0xc0, 0xd9, "")
+    frame.edge(FIRST + high, 1, wide + 2, 0xc0, 0xd9, "")
     all()
 }

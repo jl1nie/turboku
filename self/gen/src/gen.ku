@@ -1195,7 +1195,10 @@ fn pull_keep(n: u8) {
 }
 fn stmts(l: Option<*tree.St>) {
     for s in tree.sts(l) {
-        if !dead { stmt(s) }
+        if !dead {
+            if fun.marks != None { out.line(fun.line_of(s)) }
+            stmt(s)
+        }
     }
 }
 // Where a list goes that does nothing else.
