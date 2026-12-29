@@ -110,7 +110,7 @@ cd /usr/games/demo
 ./hello0
 ```
 
-One line starting with `691 bytes` appears, and `./hello0` writes the same as 1. The stages run one after another, each taking the place of the last, so this tests `execve` and file reading and writing widely.
+One line starting with `688 bytes` appears, and `./hello0` writes the same as 1. The stages run one after another, each taking the place of the last, so this tests `execve` and file reading and writing widely.
 
 **3. The optimizing stages**
 
@@ -119,7 +119,7 @@ One line starting with `691 bytes` appears, and `./hello0` writes the same as 1.
 /usr/games/ku -O2 -L /usr/games/kit -o hello2 hello.ku
 ```
 
-`681 bytes` and `635 bytes`. `-O2` also makes `hello2.o`. Type the same again and it says `... functions are as before`: the earlier result is used.
+`683 bytes` and `628 bytes`. `-O2` also makes `hello2.o`. Type the same again and it says `... functions are as before`: the earlier result is used.
 
 **4. A project**
 
@@ -128,7 +128,7 @@ cd /usr/games/src/self/link
 /usr/games/ku -L /usr/games/kit
 ```
 
-It says `5472 bytes` and makes `build/ku-link`. You have compiled the last stage of the compiler on the board.
+It says `8805 bytes` and makes `build/ku-link`. You have compiled the last stage of the compiler on the board.
 
 **5. TurboKu**
 
