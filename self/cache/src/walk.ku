@@ -7,13 +7,12 @@ use files
 use names
 
 pub var copying: bool           // what is read goes to the next stage as well
-pub var keeping: bool           // or to OUT.o
 pub var twice: bool             // OUT.o is read along with it, and compared:
 pub var same: bool
 pub var ret: u8
 fn byte() -> u8 {
     let x = files.byte(&files.a)
-    if copying { save.byte(x) } else if keeping { files.put(x) } else if twice && files.byte(&files.b) != x { differs() }
+    if copying { save.byte(x) } else if twice && files.byte(&files.b) != x { differs() }
     return x
 }
 fn differs() {

@@ -266,7 +266,7 @@ fn encode(end: u16, count: u16) {
         if refs { n = min(n, ref - at) }
         n = min(n, 253)
         files.put(u8(n))
-        for i in 0..n { files.put(files.byte(&files.b)) }
+        files.copy(&files.b, n)
         at += n
     }
     files.put(0)
@@ -276,32 +276,22 @@ fn write(out: *u8) -> bool {
     if !files.open(&files.a, named(out, "k2")) || !files.open(&files.b, named(out, "s")) { return false }
     let count = begin(&files.a)
     names.start(count)
-    if !names.enough { return false }
-    // The numbers of all symbols first: places() goes by them.
-    loop {
-        let k = files.byte(&files.a)
-        if k == 0 { break }
-        names.add(files.num(&files.a), k, &files.a)
-        if k == 'F' { walk.function() } else { walk.other(k) }
-    }
     if !names.enough || !places(count) { return false }
     files.close(&files.b)
     if !files.open(&files.b, named(out, "t")) || !files.open(&files.r, named(out, "r")) { return false }
     if !files.create(named(out, "o")) { return false }
     next_ref()
     for i in 0..HEAD { files.put(0) }
-    files.go(&files.a, 0, 4)
     loop {
         let k = files.byte(&files.a)
         if k == 0 { break }
-        let s = &names.all[files.num(&files.a)]
-        for i in 0..files.num(&files.a) { files.byte(&files.a) }
+        let s = names.add(files.num(&files.a), k, &files.a)
         if k == 'F' {
             s.old[0] = files.high
             s.old[1] = files.low
-            walk.keeping = true
+            files.keep(&files.a)
             walk.function()
-            walk.keeping = false
+            files.kept(&files.a)
             if at != s.at { return false }
             encode(s.at + s.size, count)
         } else {
@@ -316,6 +306,7 @@ fn write(out: *u8) -> bool {
             }
         }
     }
+    if !names.enough { return false }
     put_head(9, files.high)
     put_head(11, files.low)
     files.put_word(count)
