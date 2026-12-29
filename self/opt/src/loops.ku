@@ -33,7 +33,11 @@ pub fn better(b: Option<*tree.St>) -> Option<*tree.St> {
     }
     opt.recount(b)
     top = b
-    var r = opt.clean(walk_all(b))
+    looped = false
+    var r = walk_all(b)
+    // Without a loop all is as `clean` left it, and that is all there is to do unless its last
+    // round has changed something.
+    if any || looped || opt.stirred { r = opt.clean(r) }
     near(&r)
     return r
 }
@@ -120,6 +124,7 @@ fn byte_of(v: *tree.Var) -> Option<*tree.Var> {
 }
 
 // ---- pointers ----
+var looped: bool                // there is a loop
 var walking: u8                 // pointers that inner loops have already
 fn walk_all(b: Option<*tree.St>) -> Option<*tree.St> {
     var r = b
@@ -128,6 +133,7 @@ fn walk_all(b: Option<*tree.St>) -> Option<*tree.St> {
     while let Some(s) = rest {
         walking = 0
         if s.op == tree.LOOP {
+            looped = true
             let p = s as *tree.Loop
             p.body = walk_all(p.body)
             if s.k > 2 || s.k == 0 {

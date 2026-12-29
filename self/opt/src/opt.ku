@@ -291,6 +291,7 @@ pub fn sets_here(s: *tree.St, v: *tree.Var) -> bool {
 
 // ---- fewer statements ----
 pub var hit: bool
+pub var stirred: bool           // the last round has changed something, worth another one or not
 pub struct Lst { head: Option<*tree.St>, last: Option<*tree.St> }
 pub fn add(l: &mut Lst, more: Option<*tree.St>) {
     let Some(s) = more else { return }
@@ -456,6 +457,7 @@ fn fold(b: Option<*tree.St>) -> Option<*tree.St> {
                     keep = false
                     if s.a.val != 0 { add(&l, i.then) } else { add(&l, i.other) }
                 } else if i.then == None {
+                    stirred = true
                     if i.other == None {
                         s.op = tree.EXPR
                         keep = !look.idle(s.a)
@@ -469,6 +471,7 @@ fn fold(b: Option<*tree.St>) -> Option<*tree.St> {
             tree.LOOP => {
                 let p = s as *tree.Loop
                 if let Some(c) = p.top && c.op == tree.INT {
+                    stirred = true
                     if c.val == 0 { keep = false }
                     p.top = None
                 }
@@ -483,9 +486,12 @@ fn fold(b: Option<*tree.St>) -> Option<*tree.St> {
             hit = true
             keep = false
         }
-        if keep { add(&l, Some(s)) }
+        if keep { add(&l, Some(s)) } else { stirred = true }
         // What follows is never reached.
-        if let Some(e) = l.last && ends_here(e) { break }
+        if let Some(e) = l.last && ends_here(e) {
+            if rest != None { stirred = true }
+            break
+        }
     }
     return l.head
 }
@@ -1050,6 +1056,7 @@ pub fn clean(b: Option<*tree.St>) -> Option<*tree.St> {
     var l = b
     for i in 0..8 {
         hit = false
+        stirred = false
         map(l, SIMPLE)
         recount(l)
         more = false
@@ -1057,6 +1064,7 @@ pub fn clean(b: Option<*tree.St>) -> Option<*tree.St> {
         if constants(l, &end) {
             map(l, PUT)
             settle()
+            stirred = true
             if more { map(l, SIMPLE) }
             recount(l)
             hit = hit || more
@@ -1064,9 +1072,13 @@ pub fn clean(b: Option<*tree.St>) -> Option<*tree.St> {
         l = fold(l)
         slots(l)
         recount(l)
+        let was = hit
+        hit = false
         l = forward(l)
-        recount(l)
+        if hit { recount(l) }
+        hit = hit || was
         counted(l)
+        stirred = stirred || hit
         if !hit || mem.used() > 20000 { break }
     }
     return l
