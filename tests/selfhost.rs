@@ -2025,11 +2025,12 @@ fn waiting() {
         }
     }
 }
-/// The files of a stage, main first.
+/// The files of a stage, or of tku, main first.
 fn sources(n: &str) -> Vec<(String, String)> {
     let mut files = vec![];
-    for d in [n, "common"] {
-        for e in std::fs::read_dir(home().join(format!("self/{d}/src"))).unwrap() {
+    let folders = if n == "tku" { vec![n.to_string()] } else { vec![format!("self/{n}"), "self/common".into()] };
+    for d in folders {
+        for e in std::fs::read_dir(home().join(d).join("src")).unwrap() {
             let p = e.unwrap().path();
             if p.extension().is_some_and(|e| e == "ku") {
                 files.push((p.file_stem().unwrap().to_str().unwrap().to_string(), std::fs::read_to_string(&p).unwrap()))
@@ -2050,6 +2051,7 @@ fn compiles_itself() {
         Stages { lex, parse, borrow, lower, opt, gen1, gen2, link, cache, list }
     });
     let mut last = all(&compiler().0, 0);
+    let mut plain = None;
     for level in [0, 1, 2] {
         let second = all(&last, level);
         let third = if level > 0 { all(&second, level) } else { all(&last, level) };
@@ -2057,9 +2059,20 @@ fn compiles_itself() {
             assert_eq!(a.code, b.code, "{n}");
             eprintln!("{n}: {} bytes{}", b.code.len(), if level > 0 { format!(", made with -O{level}") } else { String::new() })
         }
-        last = third
+        let before = std::mem::replace(&mut last, third);
+        if level == 0 { plain = Some(before) }
     }
     let third = last;
+    // With -O0 the stages are larger, and what they leave free is less. They must make all of them
+    // with -O2 all the same, and not only by way of -O1: demo/selfhost.sh makes them with -O0.
+    let plain = plain.unwrap();
+    let programs = ["lower", "parse", "gen2", "opt", "tku", "gen", "borrow", "list", "lex", "pack", "cache", "link", "ku"];
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|s| for _ in 0..4 {
+        s.spawn(|| while let Some(n) = programs.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+            assert!(stage(&plain, n, 2).code == stage(&third, n, 2).code, "{n}: -O2 by what was made with -O0")
+        });
+    });
     for f in ["hello", "files", "copy"] {
         let t = std::fs::read_to_string(home().join(format!("examples/{f}.ku"))).unwrap();
         assert_eq!(with(&compiler().0, &[(f, &t)], 2).unwrap().code, with(&third, &[(f, &t)], 2).unwrap().code, "{f}")

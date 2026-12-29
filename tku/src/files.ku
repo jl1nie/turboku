@@ -25,12 +25,25 @@ fn is_folder(path: []u8, one: []u8) -> bool {
     var b: [80]u8
     return path.len + one.len < b.len && os.is_folder(format(&b, "{path}{one}"))
 }
+// Whether a name in a list is that of a folder.
+fn is_slashed(name: []u8) -> bool { return name[str.until(name, 0).len - 1] == '/' }
 fn before(a: []u8, b: []u8) -> bool {
     // Folders come first.
-    let x = a[str.until(a, 0).len - 1] == '/'
-    if x != (b[str.until(b, 0).len - 1] == '/') { return x }
+    let x = is_slashed(a)
+    if x != is_slashed(b) { return x }
     for (c, d) in a.zip(b) { if c != d { return c < d } }
     return false
+}
+// Whether a file of the folder is one to show. The names of folders get a slash behind them.
+fn shows(path: []u8, name: []mut u8, len: u16) -> bool {
+    let s = name[..len]
+    var dot = len
+    while dot != 0 && s[dot - 1] != '.' { dot -= 1 }
+    if str.eq(s, "..") || dot == 0 && is_folder(path, s) {
+        name[len] = '/'
+        return true
+    }
+    return dot != 0 && (str.eq(s[dot..], "ku") || str.eq(s[dot..], "toml"))
 }
 // The folders, .ku and .toml files of a folder (its path ends with a slash, or is empty),
 // in NAME bytes each and in order.
@@ -42,20 +55,18 @@ pub fn list(path: []u8, to: []mut u8) -> u16 {
     var one: [NAME]u8
     while (n + 1) * NAME <= to.len {
         let Ok(s) = os.readdir(&d, &one) else { break }
-        if s.len == 0 { break }
-        let l = s.len
-        let up = str.eq(s, "..")
-        var dot: u16 = l
-        while dot != 0 && one[dot - 1] != '.' { dot -= 1 }
-        if up || dot == 0 && is_folder(path, s) { one[l] = '/' } else if dot == 0 || !str.eq(one[dot..l], "ku") && !str.eq(one[dot..l], "toml") { continue }
-        // To its place.
-        var i = n
-        while i != 0 && before(&one, to[(i - 1) * NAME..i * NAME]) {
-            mem.move(to, i * NAME, (i - 1) * NAME, NAME)
-            i -= 1
+        let len = s.len
+        if len == 0 { break }
+        if shows(path, &one, len) {
+            // To its place.
+            var i = n
+            while i != 0 && before(&one, to[(i - 1) * NAME..i * NAME]) {
+                mem.move(to, i * NAME, (i - 1) * NAME, NAME)
+                i -= 1
+            }
+            mem.copy(to[i * NAME..i * NAME + NAME], &one)
+            n += 1
         }
-        mem.copy(to[i * NAME..i * NAME + NAME], &one)
-        n += 1
     }
     return n
 }
