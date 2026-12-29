@@ -440,6 +440,11 @@ pub fn next() {
         step()
         return
     }
+    sign(c)
+}
+// Neither a name nor a value: one character, or two or three that belong together.
+fn sign(c: u8) {
+    let before = tok
     tok = c
     if at == end {
         tok = token.EOF
