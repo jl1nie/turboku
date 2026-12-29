@@ -63,7 +63,7 @@ Random programs mixing slices, lists, iterators, `min` and others were compared 
 - For `ku test`, files exist only in memory and each test starts with none.
 - What is imitated is what the functions in the tables of chapter 20 of `LIBRARY.md` use. Calling any other number with `sys` stops, saying that it cannot be imitated.
 
-It was checked on the real FUZIX too (the Multicomp09 version from `rs6809-fpga`), running in the `rs6809` emulator. `ku` compiles itself twice each with `-O0`, `-O1` and `-O2`, and both times give the same. How to do it is in [DEMO.md](DEMO.md). On the board (Tang Nano 20K), too, `ku` and `tku` run, and compiling itself with `-O0` gave the same 9 files both times (16 minutes 55 seconds).
+It was checked on the real FUZIX too (the Multicomp09 version from `nano6809`), running in the `rs6809` emulator. `ku` compiles itself twice each with `-O0`, `-O1` and `-O2`, and both times give the same. How to do it is in [DEMO.md](DEMO.md). On the board (Tang Nano 20K), too, `ku` and `tku` run, and compiling itself with `-O0` gave the same 9 files both times (16 minutes 55 seconds).
 
 ## 23. Expressions that return failure, and text with values in it
 

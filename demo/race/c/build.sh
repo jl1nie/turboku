@@ -1,7 +1,7 @@
 #!/bin/sh
 # build.sh FUZIX OUT: the C side of the race, with the compiler and the options of
 # FUZIX's own programs, but -O2. FUZIX: its source after fuzix6809/build.sh of
-# rs6809-fpga (WORK/fuzix6809-source there). It runs in that script's docker image.
+# nano6809 (WORK/fuzix6809-source there). It runs in that script's docker image.
 set -eu
 [ $# = 2 ] || { echo "build.sh FUZIX OUT" >&2; exit 1; }
 c=$(cd "$(dirname "$0")" && pwd) fuzix=$(cd "$1" && pwd)

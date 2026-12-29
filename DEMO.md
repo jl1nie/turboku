@@ -2,14 +2,14 @@
 
 [日本語](docs/ja/DEMO.md)
 
-A script for FUZIX on the Tang Nano 20K ([rs6809-fpga](https://github.com/jl1nie/rs6809-fpga)): use `ku` and TurboKu, and at the end compile the compiler itself. Follow it from the top, or do only the scenes you like.
+A script for FUZIX on the Tang Nano 20K ([nano6809](https://github.com/jl1nie/nano6809)): use `ku` and TurboKu, and at the end compile the compiler itself. Follow it from the top, or do only the scenes you like.
 
 What the screen shows here was checked by running the same disk in the `rs6809` emulator, on the real FUZIX kernel. On the board it starts from both microSD and USB, and `ku` and `tku` run. The self-compilation of scene 5 gave the same for all 9 programs with `-O0` there as well (27 December 2026).
 
 ## What you need
 
-- A Tang Nano 20K that has been written, and `tn20k-gui` (newer than the evening of 26 December 2026; earlier ones do not send function keys)
-- A FUZIX disk with `ku` on it, `fuzix6809-turboku.img`. How to make it is [at the end](#making-the-disk). The release of rs6809-fpga (v0.1.3 or later) has one ready, `fuzix6809-system.img`
+- A Tang Nano 20K that has been written, and its app `nano6809`, called `tn20k-gui` before (newer than the evening of 26 December 2026; earlier ones do not send function keys)
+- A FUZIX disk with `ku` on it, `fuzix6809-turboku.img`. How to make it is [at the end](#making-the-disk). The release of nano6809 (v0.1.3 or later) has one ready, `fuzix6809-system.img`
 
 | On the disk | |
 |---|---|
@@ -23,7 +23,7 @@ What the screen shows here was checked by running the same disk in the `rs6809` 
 
 ## 0. Start
 
-In `tn20k-gui`, choose the disk with **Add...** and press **Boot**. At `login:` type `root`. There is no password.
+In `nano6809`, open the settings with the cog, choose **Board**, and the disk with **Add an image…**; then **Close** and **Boot**. (In `tn20k-gui` up to v0.1.4: **Add...** and **Boot**.) At `login:` type `root`. There is no password.
 
 ## 1. Compile from the command line
 
@@ -224,6 +224,6 @@ cargo build --release
 sh demo/disk.sh fuzix6809-system.img ../fuzix6809-source/Standalone fuzix6809-turboku.img
 ```
 
-To include the race against C, build FUZIX with `fuzix6809/build.sh` of `rs6809-fpga`, run `sh demo/race/c/build.sh FUZIX_SOURCE race-c`, and add `race-c` at the end of the `disk.sh` command.
+To include the race against C, build FUZIX with `fuzix6809/build.sh` of `nano6809`, run `sh demo/race/c/build.sh FUZIX_SOURCE race-c`, and add `race-c` at the end of the `disk.sh` command.
 
 The original image is not changed. `ku` and the sources use about 0.9MB, and 4.6MB are free.

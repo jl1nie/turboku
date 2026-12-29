@@ -514,7 +514,7 @@ fn indents() {
     let e = play(&[("a.ku", "fn f() {\nif a {\nb()\n} else {\n      c()\n}\n  \n\td()\n}\n")], &["a.ku"], &["\x02\x02\x02\x02\x02\x02\x02\x02\x02", F2]);
     assert_eq!(e.file("a.ku"), "fn f() {\n    if a {\n        b()\n    } else {\n        c()\n    }\n\n    d()\n}\n");
 }
-/// The keys as tn20k sends them: 8 for Backspace, 127 for Del, and no Ctrl or Alt with
+/// The keys as nano6809 sends them: 8 for Backspace, 127 for Del, and no Ctrl or Alt with
 /// function keys.
 #[test]
 fn keys_of_the_board() {

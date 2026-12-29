@@ -1,6 +1,6 @@
 #!/bin/sh
 # disk.sh SYSTEM.img TOOLS OUT.img [C]: FUZIX with ku and TurboKu on its disk, and two games.
-#   SYSTEM.img  fuzix6809-system.img of rs6809-fpga; it is not changed
+#   SYSTEM.img  fuzix6809-system.img of nano6809; it is not changed
 #   TOOLS       the folder with ucp and fsck (Standalone of FUZIX's source)
 #   C           what demo/race/c/build.sh made: then the race against C is there too
 # Run it in the folder of turboku after cargo build --release.

@@ -5,7 +5,7 @@ ku is a small typed language that compiles to machine code of the 6809, and
 TurboKu (tku) an editor that compiles and runs it. Both run on the 6809.
 
 The easy way is a disk that has all of this on it already, for the Tang Nano 20K:
-https://github.com/jl1nie/rs6809-fpga/releases
+https://github.com/jl1nie/nano6809/releases
 
 To put it on a FUZIX of your own, copy the folder usr over that of the disk. The
 programs keep their mode 0755:
