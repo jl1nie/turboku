@@ -725,9 +725,8 @@ fn move() {
     sweep(true)
     moved = true
 }
-// Registers that a return can pull to give back the frame, and whether it takes a `leas`.
-fn pulls(gives: u8) -> u8 {
-    let size = locals + values
+// Registers that a return can pull to give back `size` bytes; 0 when it takes a `leas`.
+fn pulls(gives: u8, size: u16) -> u8 {
     let x = gives & ins.X == 0
     let a = gives & ins.A == 0
     if size == 2 && x { return ins.X }
@@ -784,7 +783,7 @@ pub fn tidy() {
     if locals != 0 { add(5, 8, 2) }
     for i in all() {
         if i.op == ins.RET {
-            var m = pulls(i.r) | saved
+            var m = pulls(i.r, locals + values) | saved
             if locals + values != 0 && m == saved { add(5, gen.often[i.w], 2) }
             if m != 0 { add(7 + bytes_in(m), gen.often[i.w], 2) } else { add(5, gen.often[i.w], 1) }
         } else if i.op != GONE {
@@ -855,11 +854,14 @@ fn operand(i: *ins.Ins, idx: u8, ext: u8) {
         }
     }
 }
-fn gives_back(r: u8) {
-    let m = pulls(r) | saved
-    if locals + values != 0 && m == saved {
+// `size` bytes, and `keep`, which were pushed before them.
+fn gives_back(r: u8, size: u16, keep: u8) {
+    let n = size + owed
+    owed = 0
+    let m = pulls(r, n) | keep
+    if n != 0 && m == keep {
         obj.byte(0x32)
-        indexed(ins.S, locals + values, 0)
+        indexed(ins.S, n, 0)
     }
     if m != 0 {
         obj.byte(0x35)
@@ -960,6 +962,7 @@ fn branch(i: *ins.Ins) {
     obj.word((i.s as *ins.Ins).o - obj.here - 2)
 }
 var line: u16
+var owed: u16                   // what a call was given on the stack, when the return takes it away
 fn all_bytes(sym: u16, start: u16) {
     line = 0
     var rest: Option<*ins.Ins> = Some(gen.head)
@@ -977,7 +980,8 @@ fn all_bytes(sym: u16, start: u16) {
             ins.ENTER => if moved { rest = begin } else { make() }
             ins.LABEL => i.o = obj.here
             ins.BR => branch(i)
-            ins.RET => if moved && i.push != 0 { obj.byte(0x39) } else { gives_back(i.r) }
+            ins.RET => if moved && i.push != 0 { gives_back(i.r, 0, 0) } else { gives_back(i.r, locals + values, saved) }
+            ins.LEAS => if let Some(k) = rest && k.op == ins.RET && k.w & (MAKE | DROP) == 0 { owed = i.o } else { other(i, sym, start) }
             ins.HELP => {
                 obj.byte(0xbd)
                 obj.to_sym(obj.symbols + u16(obj.find((i.s as *u8)[0..i.o])), 0)

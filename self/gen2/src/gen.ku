@@ -1016,6 +1016,42 @@ fn down(e: *tree.Ex, n: u8) -> *tree.Ex {
     for i in 0..n { p = p.a }
     return p
 }
+// A byte by a number that is known: times m, and all but the highest bits cut off. False for
+// the few numbers without such an m of one byte.
+fn by_product(op: u8, a: *tree.Ex, d: u16) -> bool {
+    if d < 2 { return false }
+    // It is most wrong just below the last multiple of d.
+    let k = 256 / d
+    for s in 0..8 {
+        let p = u16(256) << s
+        let m = (p + d - 1) / d
+        if m > 255 { return false }
+        if (k * d - 1) * m < k * p {
+            var t: Option<*tree.Var> = None
+            if op == tree.REMU && !(look.pure(a) && operand(a)) { t = Some(aside(a)) } else { ev(a) }
+            imm(ins.LDA, m)
+            e0(ins.MUL)
+            for i in 0..s { e0(ins.LSRA) }
+            if op == tree.DIVU {
+                tfr(ins.A, ins.B)
+                return true
+            }
+            // What that many times d leaves.
+            imm(ins.LDB, d)
+            e0(ins.MUL)
+            e0(ins.NEGB)
+            if let Some(v) = t {
+                slot(ins.ADDB, v, 0)
+                free(v)
+            } else {
+                operand(a)
+                em(ins.ADDB)
+            }
+            return true
+        }
+    }
+    return false
+}
 fn bin1(e: *tree.Ex) {
     let a = e.a
     let b = e.b
@@ -1044,6 +1080,7 @@ fn bin1(e: *tree.Ex) {
             for k in 0..n { e0(i) }
         }
         tree.DIVU | tree.REMU => {
+            if b.op == tree.INT && by_product(op, a, b.val) { return }
             ev(a)
             if operand(b) { em(ins.LDA) } else {
                 let t = aside(b)

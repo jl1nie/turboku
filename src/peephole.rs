@@ -511,8 +511,9 @@ fn saved(f: &Frame) -> u8 {
     f.push & (R::Y.bit() | R::U.bit())
 }
 /// The instructions that leave the function.
-fn leave(f: &Frame, ret: u16) -> Vec<Ins> {
-    let n = f.locals + f.args;
+/// `more`: what the last call was given on the stack.
+fn leave(f: &Frame, ret: u16, more: i32) -> Vec<Ins> {
+    let n = f.locals + f.args + more;
     let mut m = saved(f);
     let mut v = Vec::new();
     let x = ret & X == 0;
@@ -542,7 +543,7 @@ pub fn frame_cost(c: &Code, size: f32) -> f32 {
     }
     for i in &c.ins {
         if i.op == "ret" {
-            for j in leave(&f, i.succ[0] as u16) {
+            for j in leave(&f, i.succ[0] as u16, 0) {
                 add(&j, i.w)
             }
         }
@@ -576,7 +577,14 @@ pub fn finish(c: &Code, stack_args: &dyn Fn(usize) -> bool) -> Vec<Ins> {
                 continue;
             }
             "ret" => {
-                out.extend(leave(&f, i.succ[0] as u16));
+                let more = match out.last() {
+                    Some(Ins { op: "leas", arg: Arg::Ix(R::S, n), .. }) if c.ins[k - 2].op == "leas" => *n,
+                    _ => 0,
+                };
+                if more != 0 {
+                    out.pop();
+                }
+                out.extend(leave(&f, i.succ[0] as u16, more));
                 continue;
             }
             // The last call can take over our return address.
