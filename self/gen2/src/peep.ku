@@ -1039,7 +1039,24 @@ pub fn write(sym: u16) {
     obj.here = start
     all_bytes(sym, start)
 }
+// A jump over one instruction of one byte: `brn` with that byte as its distance does nothing.
+fn over_one(i: *ins.Ins) -> bool {
+    var seen = false
+    for k in from(i.next) {
+        if k.w & (MAKE | DROP) != 0 { return false }
+        if k == i.s as *ins.Ins { return seen }
+        if k.op == ins.LABEL || k.op == GONE { continue }
+        if seen || k.op < ins.CLRA || k.op > ins.SEX { return false }
+        seen = true
+    }
+    return false
+}
 fn branch(i: *ins.Ins) {
+    if i.r == 0x20 && over_one(i) {
+        obj.byte(0x21)
+        i.o = obj.here
+        return
+    }
     if i.push == 0 {
         obj.byte(i.r)
         i.o = obj.here + 1
