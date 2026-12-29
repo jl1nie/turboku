@@ -18,8 +18,14 @@ pub fn room() {
     var here: u8 = 0
     if ((&here) as u16) < stack { say.bad("something is nested too deep") }
     let r = high - low - n
-    if high < low + n || r < 16 { say.bad("out of memory") }
-    if r < least { least = r }
+    // Only when there is less than ever before is there anything to look at. Less than nothing is
+    // a very large number here.
+    if r < least || r > all { less(r) }
+}
+var all: u16                    // what was free at the start
+fn less(r: u16) {
+    if r < 16 || r > all { say.bad("out of memory") }
+    least = r
 }
 pub fn keep(k: u16) -> *u8 {
     let p = &pool[low]
@@ -55,12 +61,13 @@ pub fn spare(k: u16) -> *u8 {
 }
 // Takes all from behind the variables of the stage, but for a stack of `keep` bytes.
 pub fn start(keep: u16) {
-    let all = os.memory(keep)
-    if all.len == 0 { say.bad("out of memory") }
-    pool = &all[0]
-    high = all.len
+    let got = os.memory(keep)
+    if got.len == 0 { say.bad("out of memory") }
+    pool = &got[0]
+    high = got.len
     stack = pool as u16 + high + 80
     least = high
+    all = high
     code = &pool[0]
 }
 // What was free when a function began, and how much it has taken. Choices go by this, and
