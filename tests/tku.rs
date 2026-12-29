@@ -99,6 +99,7 @@ const F3: &str = "\x1bOR";
 const F5: &str = "\x1b[15~";
 const F6: &str = "\x1b[17~";
 const F9: &str = "\x1b[20~";
+const F11: &str = "\x1b[23~";
 const F10: &str = "\x1b[21~";
 const RUN: &str = "\x1b[20;5~";
 const SCREEN: &str = "\x1b[15;3~";
@@ -316,7 +317,7 @@ fn the_menus() {
         ("e", vec!["Undo", "Indent block or line", "Block begin", "Block end", "Copy block", "Move block", "Delete block", "Hide block", "Read block...", "Write block..."]),
         ("s", vec!["Find...", "Find again", "Replace...", "Go to line..."]),
         ("r", vec!["Run", "Arguments...", "User screen"]),
-        ("c", vec!["Compile", "Next mistake", "Mistake before"]),
+        ("c", vec!["Compile", "Next mistake", "Mistake before", "Instructions"]),
         ("o", vec!["Fast to compile", "In between", "Fast to run", "Primary file...", "Zoom", "Save options"]),
         ("h", vec!["Keys", "About TurboKu"]),
     ] {
@@ -330,6 +331,8 @@ fn the_menus() {
     let down = |n: usize| DOWN.repeat(n);
     let pick = |menu: &str, n: usize| format!("\x1b{menu}{}\r", down(n));
     m(&[&pick("f", 0)]).shows("NONAME.ku");
+    m(&[&pick("c", 3)]).shows("─ Instructions ─");
+    m(&["\x0bl"]).shows("─ Instructions ─");
     m(&[&pick("f", 1)]).shows("─ Open ─");
     m(&["x", &pick("f", 2)]).shows("─── 1:2 ─");
     m(&[&pick("f", 3)]).shows("─ Save as ─");
@@ -405,6 +408,35 @@ fn keeps_the_options() {
     play_all(&wrong, &["b.ku"], &["\x1bo"]).shows("*Fast to compile");
 }
 /// Where kur is with the compiler there is one more option.
+/// The instructions beside the text go where the cursor goes, and stay right after a change.
+#[test]
+fn the_instructions_beside_the_text() {
+    let text = "use con\n\nfn twice(n: u16) -> u16 {\n    return n + n\n}\nfn main() {\n    con.putn(twice(21))\n    con.write(\"!\\n\")\n}\n";
+    let e = play_all(&[("a.ku", text)], &["a.ku"], &[F11, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, F5, F5, F10, ESC, F11]);
+    // Above the first function there is nothing to show.
+    assert!(e.shots[2].contains("Instructions ─") && !e.shots[2].contains("; a.ku"), "{}", e.shots[2]);
+    let row = |s: &str, r: usize| s.lines().nth(r).unwrap().to_string();
+    let right = |s: &str| row(s, 2).chars().skip(40).filter(|c| !"│«»".contains(*c)).collect::<String>().trim_end().to_string();
+    let at: Vec<String> = e.shots.iter().map(|s| right(s)).collect();
+    let here = e.shots.iter().position(|s| s.contains("─ 4:1 ─")).unwrap();
+    assert_eq!(at[here], "; a.ku:4", "{}", e.shots[here]);
+    assert!(e.shots[here].contains("addd"), "{}", e.shots[here]);
+    let here = e.shots.iter().position(|s| s.contains("─ 7:1 ─")).unwrap();
+    assert_eq!(at[here], "; a.ku:7");
+    assert!(e.shots[here].contains("jsr   twice") && e.shots[here].contains("    con.putn(twice(21))"), "{}", e.shots[here]);
+    // After the zoom and a menu it is there again, and without it the text has the whole width.
+    let n = e.shots.len();
+    assert!(e.shots[n - 2].contains("; a.ku:8"), "{}", e.shots[n - 2]);
+    assert!(!e.last().contains("Instructions ─") && row(e.last(), 1).ends_with("──┐"), "{}", e.last());
+    assert!(e.files.contains_key("a.lst"));
+    // With a mistake there are none, and the message is there.
+    let e = play_all(&[("b.ku", "fn main() {\n    let a: u8 = true\n}\n")], &["b.ku"], &[F11]);
+    e.shows("b.ku:2:");
+    assert!(!e.last().contains("Instructions ─"), "{}", e.last());
+    // A change, and F9: the lines are those of the new text.
+    let e = play_all(&[("a.ku", text)], &["a.ku"], &[F11, DOWN, DOWN, "\r", DOWN, F9]);
+    assert_eq!(right(e.last()), "; a.ku:5", "{}", e.last());
+}
 #[test]
 fn one_file_with_kur() {
     let kur = String::from("\0");

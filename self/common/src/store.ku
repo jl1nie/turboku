@@ -3,6 +3,7 @@
 unsafe
 use tree
 use save
+use fun
 
 fn local(e: *tree.Ex) { save.num((e as *tree.Var).off) }
 pub fn ex(e: *tree.Ex) {
@@ -91,6 +92,13 @@ pub fn block(l: Option<*tree.St>) {
     save.byte(0)
 }
 fn stmt(s: *tree.St) {
+    if fun.marks != None {
+        let l = fun.line_of(s)
+        if l != 0 {
+            save.byte(tree.LINE)
+            save.num(l)
+        }
+    }
     match s.op {
         tree.SET => {
             save.byte(1)

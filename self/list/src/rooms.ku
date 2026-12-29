@@ -1,0 +1,3 @@
+// How much of a file is in memory at once. Each stage says it for itself.
+pub const IN: u16 = 256
+pub const OUT: u8 = 96          // not used here: this stage writes no code

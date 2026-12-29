@@ -1,0 +1,61 @@
+// A line of the listing, and the file that it goes to.
+use os
+use disk
+
+var file: Option<os.File>
+var buf: [256]u8
+var k: u16
+pub fn create(name: []u8) { file = disk.create(name) }
+fn send(c: u8) {
+    buf[k] = c
+    k += 1
+    if k == buf.len { flush() }
+}
+fn flush() {
+    disk.send(&file, buf[..k])
+    k = 0
+}
+pub fn close() {
+    flush()
+    file = None
+}
+// What stands behind the address and the bytes. These are only known when it is complete.
+var line: [160]u8
+var n: u16
+pub fn putc(c: u8) {
+    if n < line.len {
+        line[n] = c
+        n += 1
+    }
+}
+pub fn put(s: []u8) { for c in s { putc(c) } }
+pub fn to(column: u16) { while n < column { putc(' ') } }
+pub fn number(x: u16) {
+    if x > 9 { number(x / 10) }
+    putc(u8(x % 10) + '0')
+}
+fn digit(x: u8) -> u8 {
+    if x < 10 { return x + '0' }
+    return x + 'a' - 10
+}
+pub fn byte(x: u8) {
+    putc(digit(x >> 4))
+    putc(digit(x & 15))
+}
+pub fn hex(x: u16) {
+    byte(u8(x >> 8))
+    byte(u8(x))
+}
+pub fn drop() { n = 0 }
+// To the start of the line, where blanks are, and behind its end again.
+pub fn back() -> u16 {
+    let was = n
+    n = 0
+    return was
+}
+pub fn go(column: u16) { n = column }
+pub fn end() {
+    for c in line[..n] { send(c) }
+    send('\n')
+    n = 0
+}

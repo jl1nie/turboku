@@ -31,6 +31,7 @@ fn main(args: []mut *u8) -> u8 {
     syms.all = mem.keep(n * sizeof(syms.Sy)) as *syms.Sy
     for i in 0..n { syms.all[i] = syms.Sy(0, 0, 0, 0, 0, 0, 0) }
     // Where everything is, and who calls whom.
+    var lines: u16 = 0
     loop {
         let k = load.byte()
         if k == 0 { break }
@@ -64,14 +65,15 @@ fn main(args: []mut *u8) -> u8 {
                 opt.map(b, opt.CALLS)
                 s.lent = opt.lent
                 s.ret = fun.ret
-                s.size = load.here() - start
+                s.size = load.here() - start - fun.extra
+                lines += fun.extra
             }
             _ => {}
         }
         mem.high = m
         mem.low = l
     }
-    if load.here() > 20000 { inline.inner = 20 }
+    if load.here() - lines > 20000 { inline.inner = 20 }
     save.open(args[2], n)
     // The last stage puts these one behind the other as they come: all of them first, so that
     // it is known how far apart they are.

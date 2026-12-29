@@ -1,0 +1,77 @@
+// The program as instructions, for people:
+//
+//     ku-list TREE OUT PARTS NAME
+//
+// comes behind the stage that makes the code and before ku-link, and writes OUT.lst. TREE is what
+// that stage read: it has the names. OUT.t, OUT.r and OUT.s are the code with its addresses
+// open. PARTS says how long the header is, so where the first function comes. NAME is the first
+// source, without .ku. Before the code of a statement comes a remark with its file and line.
+//
+// What is in there are the functions, texts and variables of the program. Routines in assembly,
+// and the library when it was made ahead, are only named: where they come is not known yet, so
+// their addresses are "...." among the bytes.
+use con
+use os
+use mem
+use next
+use say
+use str
+use files
+use line
+use syms
+use code
+
+fn header(parts: *u8) -> u16 {
+    files.open(&files.refs, str.from(parts))
+    files.byte(&files.refs)
+    for i in 0..files.byte(&files.refs) { files.byte(&files.refs) }
+    let n = files.word(&files.refs)
+    files.close(&files.refs)
+    return n
+}
+fn main(args: []mut *u8) -> u8 {
+    if args.len < 5 {
+        con.write("ku-list TREE OUT PARTS NAME\n")
+        return 1
+    }
+    mem.start(3840)
+    let out = args[2]
+    syms.names(args[1])
+    syms.first = syms.ORG + header(args[3])
+    files.open(&files.syms, files.named(out, "s"))
+    syms.places()
+    files.close(&files.syms)
+    line.create(files.named(out, "lst"))
+    code.open(out)
+    code.source = str.from(args[4])
+    // Where one ends, the next begins.
+    files.open(&files.syms, files.named(out, "s"))
+    var last = syms.count
+    var from: u16 = 0
+    loop {
+        let k = syms.record()
+        let (a, b) = (syms.a, syms.b)
+        if k == 'X' || k == 'N' {
+            var n = a
+            if k == 'X' { n = b }
+            for i in 0..n { files.byte(&files.syms) }
+        }
+        if k == 'L' { code.starts(a, b) }
+        if k == 'A' || k == 'E' {
+            var end = b
+            if k == 'E' { end = a }
+            if last != syms.count { code.show(last, from, end - from) }
+            last = a
+            from = b
+        }
+        if k == 'E' || k == 0 { break }
+    }
+    files.close(&files.syms)
+    syms.variables()
+    line.close()
+    con.write("the instructions are in ")
+    con.write(files.named(out, "lst"))
+    con.write("\n")
+    if next.at(args, 5) { next.go(args, 5) }
+    return 0
+}

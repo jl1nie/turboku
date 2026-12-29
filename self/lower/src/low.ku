@@ -10,6 +10,7 @@ use sy
 use fr
 use check
 
+pub var listed: bool            // the next stages want to know the lines
 fn b(x: u8) {
     mem.code[mem.n] = x
     mem.n += 1
@@ -885,6 +886,10 @@ fn stmt(s: *fr.St) {
             block(i.other)
         }
         fr.LOOP | fr.UNTIL => loop_(s as *fr.Loop)
+        fr.LINE => if listed {
+            b(tree.LINE)
+            n(s.val)
+        }
         fr.BREAK => b(tree.BREAK)
         fr.CONTINUE => b(tree.CONTINUE)
         fr.RETURN => {

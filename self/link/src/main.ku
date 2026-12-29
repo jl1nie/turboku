@@ -90,6 +90,7 @@ fn record_all() -> u16 {
                 routines[r] = parts.find(s[..a])
                 r += 1
             }
+            'L' => {}               // of ku-list
             'M' => {
                 main_ = a
                 gives = b != 0

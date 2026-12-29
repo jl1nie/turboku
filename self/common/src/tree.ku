@@ -112,6 +112,8 @@ pub const RETE: u8 = 12         // a, and b if any
 pub const WIDE: u8 = 14         // k: WADD.., n: how far; high word a, low word b, c: ITEMs
 pub const ARM: u8 = 15
 pub const NEVER: u8 = 16       // what was called before does not come back
+// Only in the file, for a listing: the line where the next statement starts.
+pub const LINE: u8 = 17
 pub const WADD: u8 = 0
 pub const WSUB: u8 = 1
 pub const WSHL: u8 = 2

@@ -15,6 +15,7 @@ pub var primary: [PATH]u8       // compiled in place of what is in the window
 pub var args: [PATH]u8
 pub var level: u8
 pub var alone: bool             // without kur: see menu.ku
+pub var listed: bool            // the instructions are wanted too
 pub const LINES: u8 = 3
 // The window with messages below the text.
 pub var said: [640]u8
@@ -149,7 +150,7 @@ pub fn found(name: []mut u8) -> bool {
 // The program: build/NAME of a project, otherwise the name of the source without .ku, in
 // the folder that this runs in.
 var out: [PATH]u8
-fn program() -> []u8 {
+pub fn program() -> []u8 {
     let s = source()
     if str.eq(s, ".") { return format(&out, "{line(0)}") }
     var n = s.len
@@ -160,9 +161,10 @@ fn program() -> []u8 {
 var made: [PATH]u8
 var made_level: u8
 var made_alone: bool
+var made_listed: bool
 pub fn changed() { made[0] = 0 }
 // Whether it is there, and to compile it again would give the same.
-pub fn ready() -> bool { return str.eq(str.until(&made, 0), source()) && made_level == level && made_alone == alone && os.is_there(program()) }
+pub fn ready() -> bool { return str.eq(str.until(&made, 0), source()) && made_level == level && made_alone == alone && (made_listed || !listed) && os.is_there(program()) }
 // True when there is a program now. Otherwise the messages say why.
 pub fn compile() -> bool {
     changed()
@@ -176,12 +178,16 @@ pub fn compile() -> bool {
     show()
     var how: [4]u8
     format(&how, "-O{level}")
-    var list: [4]Option<*u8>
+    var list: [5]Option<*u8>
     list[0] = Some(&how[0])
     var n: u16 = 1
     if alone {
         list[1] = Some("-k")
         n = 2
+    }
+    if listed {
+        list[n] = Some("-S")
+        n += 1
     }
     if !str.eq(s, ".") {
         program()
@@ -206,6 +212,7 @@ pub fn compile() -> bool {
         format(&made, "{s}")
         made_level = level
         made_alone = alone
+        made_listed = listed
     }
     return ok
 }

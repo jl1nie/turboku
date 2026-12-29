@@ -50,6 +50,23 @@ Started in a folder with a `ku.toml`, it works on the whole project.
 
 `tku` itself can be compiled by pressing F9 in the `tku` folder.
 
+## The instructions beside the text
+
+F11 compiles and splits the window: the text is on the left, and on the right are the instructions that were made of it. Move the cursor on the left, and the right shows those of that line, in reverse.
+
+```
+┌─ a.ku ───────────────────────────────┐┌─ Instructions ───────────────────────┐
+│fn twice(n: u16) -> u16 {             ││; a.ku:4                              │
+│    return n + n                      ││0135 ldd   ,s                         │
+│}                                     ││0137 addd  ,s                         │
+└─── 4:1 ──────────────────────────────┘└──────────────────────────────────────┘
+```
+
+- Where no statement begins, it is the last one before it.
+- After a change press F9: until then the lines are those of the last time.
+- With `-O2` some lines have no instructions of their own, as their work was put elsewhere or is not needed.
+- Up to 360 statements of a file are found. What is shown is in `NAME.lst`, which `ku -S` writes.
+
 ## Keys
 
 `^` is Ctrl. `^K B` is Ctrl+K, then B.
@@ -62,6 +79,7 @@ Started in a folder with a `ku.toml`, it works on the whole project.
 | Alt+F5, F12 | What the program wrote (the last 1KB) |
 | F2, F3 | Save, open |
 | F6 | Back to the file you looked at before |
+| F11, `^K L` | The instructions of the program beside the text. Again to go back |
 | F5 | Hide the messages and enlarge the window. Again to go back |
 | F10, Alt+first letter | Menu |
 | F1 | List of keys |
@@ -121,7 +139,7 @@ The way to compile is `-O0` at first (it compiles fastest). Save options writes 
 
 ## Size and speed
 
-The program is about 26KB and its variables 4KB. A text of up to about 22KB is held in memory whole. Measured with a text of 20KB with 55 characters per line (without the time for reading and writing the disk):
+The program is about 32KB and its variables 7KB. A text of up to about 17KB is held in memory whole. Measured with a text of 20KB with 55 characters per line (without the time for reading and writing the disk):
 
 | What | Cycles | Bytes sent to the terminal |
 |---|---|---|

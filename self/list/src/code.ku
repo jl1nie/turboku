@@ -1,0 +1,392 @@
+// The bytes of one symbol, as instructions or as data.
+unsafe
+use os
+use disk
+use mem
+use say
+use str
+use files
+use line
+use syms
+
+var file: Option<os.File>       // OUT.t
+var body: []mut u8 = ""
+// For each byte whether somebody goes there.
+var marks: []mut u8 = ""
+var me: u16                     // the symbol
+var base: u16                   // where its first byte is
+var pc: u16                     // counted from there
+// The places with an open address, from OUT.r: the next one, and what is meant.
+var ref_at: u16
+var ref_to: u16
+var refs: *u16 = say.NOWHERE as *u16
+var many: u16
+var ref: u16                    // the first of them not before pc
+// Where statements begin, counted as in OUT.s, and in which lines.
+var lines: *u16 = say.NOWHERE as *u16
+var known: u16
+var next: u16                   // the first of them not before pc
+pub var source: []u8 = ""       // the first file
+var from_file: []u8 = ""
+pub fn starts(l: u16, at: u16) {
+    let p = mem.keep(4) as *u16
+    if known == 0 { lines = p }
+    p[0] = at
+    p[1] = l
+    known += 1
+}
+// Says it for this place. Of several the last one: the others have no code.
+var said: u16
+fn told(at: u16) {
+    var l: u16 = 0
+    while next < known && lines[next * 2] <= at {
+        l = lines[next * 2 + 1]
+        next += 1
+    }
+    if l == 0 || l == said { return }
+    said = l
+    line.put("; ")
+    line.put(from_file)
+    line.put(".ku:")
+    line.number(l)
+    line.end()
+}
+pub fn open(out: *u8) {
+    file = disk.open(files.named(out, "t"))
+    files.open(&files.refs, files.named(out, "r"))
+    next_ref()
+}
+fn next_ref() {
+    ref_at = files.word(&files.refs)
+    ref_to = files.word(&files.refs)
+}
+// from, size: counted from the first function.
+pub fn show(n: u16, from: u16, size: u16) {
+    let low = mem.low - known * 4
+    let s = syms.one(n)
+    // The name of a function has that of its file in front, but in the first one; a closure is
+    // where the last function was.
+    let f = str.until(s.name, '.')
+    if f.len != 0 { from_file = if f.len == s.name.len { source } else { f } }
+    next = 0
+    said = 0
+    me = n
+    base = s.at
+    body = mem.bytes(size)
+    var got: u16 = 0
+    while got < size {
+        let k = disk.read(&file, body[got..])
+        if k == 0 { say.bad("the file with the code is damaged") }
+        got += k
+    }
+    marks = mem.bytes(size)
+    for m in &marks { m.* = 0 }
+    refs = mem.at(mem.low) as *u16
+    many = 0
+    while !files.refs.over && ref_at - from < size {
+        mem.keep(4)
+        refs[many * 2] = ref_at - from
+        refs[many * 2 + 1] = ref_to
+        many += 1
+        next_ref()
+    }
+    line.end()
+    if s.name.len == 0 { syms.label(base) } else { line.put(s.name) }
+    line.putc(':')
+    line.end()
+    if s.kind == 'F' {
+        // Once to find out where the labels are, and once to write.
+        all(false, from)
+        all(true, from)
+    } else { data() }
+    mem.low = low
+    known = 0
+}
+fn at_ref() -> bool { return ref < many && refs[ref * 2] == pc }
+fn all(write: bool, start: u16) {
+    pc = 0
+    ref = 0
+    while pc < body.len {
+        if write { told(start + pc) }
+        if write && pc != 0 && marks[pc] != 0 {
+            syms.label(base + pc)
+            line.putc(':')
+            line.end()
+        }
+        let from = pc
+        // A table of places to go to: no instruction begins with an address.
+        line.to(OPERAND - 6)
+        let first = ref
+        if at_ref() {
+            op("fdb")
+            address()
+        } else { instruction() }
+        if write { finish(from, first) } else { line.drop() }
+    }
+}
+// The address and the bytes go in front.
+const OPERAND: u16 = 22
+fn finish(from: u16, first: u16) {
+    let end = line.back()
+    line.hex(base + from)
+    line.putc(' ')
+    var i = from
+    while i < pc {
+        if first < many && refs[first * 2] == i {
+            let to = refs[first * 2 + 1]
+            if syms.known(to) { line.hex(word_at(i) + syms.one(to).at) } else { line.put("....") }
+            i += 2
+        } else {
+            line.byte(body[i])
+            i += 1
+        }
+    }
+    line.go(end)
+    line.end()
+}
+fn word_at(i: u16) -> u16 { return u16(body[i]) << 8 | u16(body[i + 1]) }
+fn byte() -> u8 {
+    if pc >= body.len { say.bad("this is no instruction") }
+    pc += 1
+    return body[pc - 1]
+}
+fn word() -> u16 {
+    let h = byte()
+    return u16(h) << 8 | u16(byte())
+}
+fn op(s: []u8) {
+    line.put(s)
+    line.to(OPERAND)
+}
+// Two bytes with the address of a symbol, or just a number.
+fn address() {
+    if !at_ref() {
+        line.putc('$')
+        line.hex(word())
+        return
+    }
+    let to = refs[ref * 2 + 1]
+    ref += 1
+    let more = word()
+    if to == me && more != 0 { place(more) } else { syms.put(to, more) }
+}
+// A place in this function.
+fn place(at: u16) {
+    if at < body.len {
+        if at == 0 {
+            syms.put(me, 0)
+            return
+        }
+        marks[at] = 1
+        syms.label(base + at)
+    } else {
+        line.putc('$')
+        line.hex(base + at)
+    }
+}
+// What a number of one byte is with its sign.
+fn wide(x: u8) -> u16 {
+    if x < 128 { return u16(x) }
+    return u16(x) | 0xff00
+}
+fn signed(x: u16) {
+    if x < 0x8000 { line.number(x) } else {
+        line.putc('-')
+        line.number(0 - x)
+    }
+}
+
+// Five letters for each. 6x and 7x are as 0x, 9x to Bx as 8x, Dx to Fx as Cx.
+let names: [8][]u8 = [
+    "neg  ?    ?    com  lsr  ?    ror  asr  asl  rol  dec  ?    inc  tst  jmp  clr  ",
+    "?    ?    nop  sync ?    ?    lbra lbsr ?    daa  orcc ?    andccsex  exg  tfr  ",
+    "bra  brn  bhi  bls  bcc  bcs  bne  beq  bvc  bvs  bpl  bmi  bge  blt  bgt  ble  ",
+    "leax leay leas leau pshs puls pshu pulu ?    rts  abx  rti  cwai mul  ?    swi  ",
+    "nega ?    ?    coma lsra ?    rora asra asla rola deca ?    inca tsta ?    clra ",
+    "negb ?    ?    comb lsrb ?    rorb asrb aslb rolb decb ?    incb tstb ?    clrb ",
+    "suba cmpa sbca subd anda bita lda  sta  eora adca ora  adda cmpx jsr  ldx  stx  ",
+    "subb cmpb sbcb addd andb bitb ldb  stb  eorb adcb orb  addb ldd  std  ldu  stu  ",
+]
+let pairs: [16][]u8 = ["d", "x", "y", "u", "s", "pc", "?", "?", "a", "b", "cc", "dp", "?", "?", "?", "?"]
+let pushed: [8][]u8 = ["cc", "a", "b", "dp", "x", "y", "u", "pc"]
+fn row(h: u8) -> u8 {
+    if h == 6 || h == 7 { return 0 }
+    if h >= 12 { return 7 }
+    if h >= 8 { return 6 }
+    return h
+}
+// The other names behind 10 and 11.
+fn other(page: u8, x: u8) -> []u8 {
+    let k = x & 0xcf
+    if page == 0x11 {
+        if k == 0x83 { return "cmpu" }
+        if k == 0x8c { return "cmps" }
+        return "?"
+    }
+    return match k {
+        0x83 => "cmpd"
+        0x8c => "cmpy"
+        0x8e => "ldy"
+        0x8f => "sty"
+        0xce => "lds"
+        0xcf => "sts"
+        _ => "?"
+    }
+}
+fn instruction() {
+    var x = byte()
+    var page: u8 = 0
+    if x == 0x10 || x == 0x11 {
+        page = x
+        x = byte()
+    }
+    let h = x >> 4
+    let l = x & 15
+    var name = names[row(h)][u16(l) * 5..u16(l) * 5 + 5]
+    if page != 0 && h == 2 { line.putc('l') } else if page != 0 { name = other(page, x) }
+    if x == 0x8d { name = "bsr" }
+    if name[0] == '?' { say.bad("this is no instruction") }
+    for c in name { if c != ' ' { line.putc(c) } }
+    // What is behind it.
+    match h {
+        1 => match l {
+            6 | 7 => {
+                line.to(OPERAND)
+                let far = word()
+                place(pc + far)
+            }
+            10 | 12 => {
+                op("")
+                line.putc('#')
+                line.number(u16(byte()))
+            }
+            14 | 15 => {
+                op("")
+                let r = byte()
+                line.put(pairs[r >> 4])
+                line.putc(',')
+                line.put(pairs[r & 15])
+            }
+            _ => {}
+        }
+        2 => {
+            op("")
+            var far: u16 = 0
+            if page != 0 { far = word() } else { far = wide(byte()) }
+            place(pc + far)
+        }
+        3 => {
+            if l < 4 { index() } else if l < 8 { registers(l) } else if l == 12 {
+                op("")
+                line.putc('#')
+                line.number(u16(byte()))
+            }
+        }
+        0 | 9 | 13 => {
+            op("")
+            line.putc('<')
+            line.putc('$')
+            line.byte(byte())
+        }
+        6 | 10 | 14 => index()
+        7 | 11 | 15 => {
+            op("")
+            address()
+        }
+        8 | 12 => {
+            op("")
+            if x == 0x8d {
+                let far = wide(byte())
+                place(pc + far)
+                return
+            }
+            line.putc('#')
+            // Those with 16 bits.
+            if l == 3 || l == 12 || l == 14 {
+                if at_ref() { address() } else { line.number(word()) }
+            } else { line.number(u16(byte())) }
+        }
+        _ => {}
+    }
+}
+fn registers(l: u8) {
+    op("")
+    let m = byte()
+    var behind = false
+    for i in 0..8 {
+        if m >> i & 1 != 0 {
+            if behind { line.putc(',') }
+            behind = true
+            if i == 6 && l > 5 { line.putc('s') } else { line.put(pushed[i]) }
+        }
+    }
+}
+fn index() {
+    op("")
+    let p = byte()
+    let r = "xyus"[p >> 5 & 3]
+    if p < 128 {
+        var x = u16(p & 31)
+        if x > 15 { x -= 32 }
+        if x != 0 { signed(x) }
+        line.putc(',')
+        line.putc(r)
+        return
+    }
+    let through = p & 16 != 0
+    if through { line.putc('[') }
+    let k = p & 15
+    match k {
+        5 => line.putc('b')
+        6 => line.putc('a')
+        8 => signed(wide(byte()))
+        9 => {
+            if at_ref() { address() } else { signed(word()) }
+        }
+        11 => line.putc('d')
+        12 => {
+            let far = wide(byte())
+            place(pc + far)
+        }
+        13 => {
+            let far = word()
+            place(pc + far)
+        }
+        15 => address()
+        _ => {}
+    }
+    if k == 12 || k == 13 { line.put(",pcr") } else if k != 15 {
+        line.putc(',')
+        if k == 2 || k == 3 { line.putc('-') }
+        if k == 3 { line.putc('-') }
+        line.putc(r)
+        if k < 2 { line.putc('+') }
+        if k == 1 { line.putc('+') }
+    }
+    if through { line.putc(']') }
+}
+fn data() {
+    pc = 0
+    ref = 0
+    while pc < body.len {
+        line.hex(base + pc)
+        line.to(OPERAND - 6)
+        if at_ref() {
+            op("fdb")
+            address()
+            line.end()
+            continue
+        }
+        op("fcb")
+        let from = pc
+        loop {
+            line.number(u16(byte()))
+            if pc == body.len || pc - from == 8 || at_ref() { break }
+            line.putc(',')
+        }
+        line.to(OPERAND + 32)
+        line.put("; ")
+        for c in body[from..pc] { if c >= ' ' && c < 127 { line.putc(c) } else { line.putc('.') } }
+        line.end()
+    }
+}

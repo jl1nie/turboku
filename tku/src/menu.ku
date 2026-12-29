@@ -3,23 +3,24 @@ use term
 use frame
 use view
 
-pub enum Do { Nothing, New, Open, Save, SaveAs, Back, Quit, Mark, MarkEnd, Copy, Move, Delete, Indent, Hide, Read, Write, Undo, Find, Again, Replace, Line, Run, Args, Screen, Compile, Next, Before, Fast, Middle, Best, Primary, Keep, One, Zoom, Keys, About }
+pub enum Do { Nothing, New, Open, Save, SaveAs, Back, Quit, Mark, MarkEnd, Copy, Move, Delete, Indent, Hide, Read, Write, Undo, Find, Again, Replace, Line, Run, Args, Screen, Compile, Next, Before, Side, Fast, Middle, Best, Primary, Keep, One, Zoom, Keys, About }
 struct Item { name: []u8, key: []u8, does: Do }
 struct Menu { name: []u8, from: u8, to: u8 }
-let items: [35]Item = [
+let items: [36]Item = [
     Item("New", "", Do.New), Item("Open...", "F3", Do.Open), Item("Save", "F2", Do.Save), Item("Save as...", "", Do.SaveAs), Item("File before", "F6", Do.Back), Item("Exit", "Alt+X", Do.Quit),
     Item("Undo", "^U", Do.Undo), Item("Indent block or line", "^B", Do.Indent), Item("Block begin", "^K B", Do.Mark), Item("Block end", "^K K", Do.MarkEnd), Item("Copy block", "^K C", Do.Copy), Item("Move block", "^K V", Do.Move), Item("Delete block", "^K Y", Do.Delete), Item("Hide block", "^K H", Do.Hide), Item("Read block...", "^K R", Do.Read), Item("Write block...", "^K W", Do.Write),
     Item("Find...", "^Q F", Do.Find), Item("Find again", "^L", Do.Again), Item("Replace...", "^Q A", Do.Replace), Item("Go to line...", "^Q G", Do.Line),
     Item("Run", "F4, ^F9", Do.Run), Item("Arguments...", "", Do.Args), Item("User screen", "Alt+F5, F12", Do.Screen),
-    Item("Compile", "F9", Do.Compile), Item("Next mistake", "F8", Do.Next), Item("Mistake before", "F7", Do.Before),
+    Item("Compile", "F9", Do.Compile), Item("Next mistake", "F8", Do.Next), Item("Mistake before", "F7", Do.Before), Item("Instructions", "F11, ^K L", Do.Side),
     Item("Fast to compile", "-O0", Do.Fast), Item("In between", "-O1", Do.Middle), Item("Fast to run", "-O2", Do.Best), Item("Primary file...", "", Do.Primary), Item("Zoom", "F5", Do.Zoom), Item("Save options", "", Do.Keep), Item("One file with kur", "", Do.One),
     Item("Keys", "F1", Do.Keys), Item("About TurboKu", "", Do.About),
 ]
-let menus: [7]Menu = [Menu("File", 0, 6), Menu("Edit", 6, 16), Menu("Search", 16, 20), Menu("Run", 20, 23), Menu("Compile", 23, 26), Menu("Options", 26, 33), Menu("Help", 33, 35)]
+let menus: [7]Menu = [Menu("File", 0, 6), Menu("Edit", 6, 16), Menu("Search", 16, 20), Menu("Run", 20, 23), Menu("Compile", 23, 27), Menu("Options", 27, 34), Menu("Help", 34, 36)]
 const COUNT: u8 = 7
 pub var level: u8               // of the compiler: it has a mark
 pub var os9: bool               // the last item of the options is there
 pub var alone: bool             // a program is made without kur
+pub var side: bool              // the instructions are on the screen
 
 fn column(m: u8) -> u8 {
     var c: u8 = 3
@@ -68,7 +69,7 @@ fn item(m: &Menu, c: u8, i: u8, here: bool) {
     let t = &items[i]
     term.go(3 + i - m.from, c)
     term.reverse(here)
-    let mark = t.does as u8 == Do.Fast as u8 + level || t.does as u8 == Do.One as u8 && !alone
+    let mark = t.does as u8 == Do.Fast as u8 + level || t.does as u8 == Do.One as u8 && !alone || t.does as u8 == Do.Side as u8 && side
     if mark { term.putc('*') } else { term.putc(' ') }
     term.write(t.name)
     term.times(' ', WIDE - 4 - u8(t.name.len) - u8(t.key.len))
