@@ -138,10 +138,13 @@ fn liveness() {
 // another walk finds more.
 var backs: bool
 var more: bool
-fn dead() -> bool {
+// Two jumps or labels came to stand side by side: only then is there something new for `jumps`.
+var joined: bool
+fn dead() {
     empty(&now)
     var hit = false
     more = false
+    joined = false
     turn()
     while let Some(i) = up() {
         behind(i)
@@ -153,11 +156,13 @@ fn dead() -> bool {
             i.op = GONE
             hit = true
             // Those around it are neighbours now.
-            if let Some(k) = follows(i) && read_back(k) { more = true }
+            if let Some(k) = follows(i) {
+                if read_back(k) { more = true }
+                if stops(k) && let Some(p) = above && stops(p) { joined = true }
+            }
         } else { through(i) }
     }
     if hit { clean() }
-    return hit
 }
 fn useless(i: *ins.Ins) -> bool {
     let writes = ins.stores(i) || ins.both(i)
@@ -338,6 +343,11 @@ fn jumps() -> bool {
     // Over a jump; behind a jump; to the next instruction.
     rest = Some(gen.head)
     while let Some(i) = rest {
+        let Some(n) = i.next else { break }
+        if i.op < ins.BR && n.op != ins.BR {
+            rest = i.next
+            continue
+        }
         if i.op == ins.BR && i.r != 0x20 && let Some(k) = i.next && k.op == ins.BR && k.r == 0x20 && k.next == Some(i.s as *ins.Ins) {
             i.r ^= 1
             i.s = k.s
@@ -472,12 +482,30 @@ fn count_in_a(d: *ins.Ins, b: *ins.Ins, v: *tree.Var) -> bool {
 }
 const FREE: u16 = 0xffff
 pub fn apart(a: *tree.Var, b: *tree.Var) -> bool { return a.last < b.first || b.last < a.first }
-fn alone(v: *tree.Var, off: u16) -> bool {
+// Those that need a place in the frame, one after the other by `lo`, which gets its number only
+// when all have a place. Many of the others are temporaries that this function does not use.
+struct Placed { at: Option<*tree.Var> } next next_placed
+fn next_placed(w: &mut Placed) -> Option<*tree.Var> {
+    let v = w.at
+    if let Some(k) = v { w.at = k.lo as Option<*tree.Var> }
+    return v
+}
+var placed: Option<*tree.Var>
+fn collect() {
+    placed = None
+    var end: Option<*tree.Var> = None
     var rest = next(None)
-    while let Some(o) = rest {
-        if o.off == off && !apart(o, v) { return false }
+    while let Some(v) = rest {
+        if v.off == FREE && v.hi != 0 {
+            v.lo = 0
+            if let Some(e) = end { e.lo = v as u16 } else { placed = rest }
+            end = rest
+        }
         rest = next(rest)
     }
+}
+fn alone(v: *tree.Var, off: u16) -> bool {
+    for o in Placed(placed) { if o.off == off && !apart(o, v) { return false } }
     return true
 }
 fn frame() {
@@ -524,29 +552,22 @@ fn frame() {
     }
     // The most used next to the stack pointer, large ones last.
     locals = 0
+    collect()
     for large in 0..2 {
         loop {
             var most: Option<*tree.Var> = None
             var uses: u16 = 0
-            rest = next(None)
-            while let Some(v) = rest {
+            for v in Placed(placed) {
                 if v.off == FREE && v.hi > uses && (v.size > 2) == (large != 0) {
-                    most = rest
+                    most = Some(v)
                     uses = v.hi
                 }
-                rest = next(rest)
             }
             let Some(b) = most else { break }
             b.off = locals + 0x100
-            b.hi = 0
             // Others that are never needed together with it.
-            rest = next(None)
-            while let Some(v) = rest {
-                if v.off == FREE && v.hi != 0 && v.size == b.size && alone(v, b.off) {
-                    v.off = b.off
-                    v.hi = 0
-                }
-                rest = next(rest)
+            for v in Placed(placed) {
+                if v.off == FREE && v.size == b.size && alone(v, b.off) { v.off = b.off }
             }
             locals += b.size
         }
@@ -801,8 +822,8 @@ pub fn tidy() {
         straight()
         if backs { liveness() }
         loop {
-            let hit = dead()
-            if !(hit && straight()) && !more { break }
+            dead()
+            if !(joined && straight()) && !more { break }
         }
         if !steps() && !in_a() {
             settled = true
