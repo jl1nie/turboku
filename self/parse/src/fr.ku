@@ -76,6 +76,9 @@ pub const RETURN: u8 = 48
 pub const MATCH: u8 = 49
 pub const PANIC: u8 = 51
 pub const NEVER: u8 = 52        // what was called before does not come back
+// In a condition that takes values with an owner: it does not hold, and what it has taken so far
+// ends here. Does nothing by itself: the value of the condition says so already.
+pub const FAIL: u8 = 50
 // Only in functions with owned values, for `moves` in the next stage; a: a variable.
 pub const LINE: u8 = 53         // only in the file: the line where the next statement starts
 pub const APART: u8 = 54        // it is taken apart; the INITs before it have what got a name

@@ -39,26 +39,22 @@ pub fn is_there(e: *fr.Node, flags: u8, l: &mut fr.List) -> *fr.Node {
     let some = sy.niche(e.ty)
     var x = e
     if some == 0 { x = fr.place_once(e, &l) }
-    var binds = fr.List(None, None)
-    let v = found(s, x, e, flags, &binds)
-    there = binds
-    gone = fr.List(None, None)
-    if some != 0 {
-        // The pointer may be 0 in the variable, as long as nothing asks for it.
-        var op = fr.EQ
-        if sy.values(v) != None { op = fr.NE }
-        if binds.head != None && let Some(k) = fr.fun.vars {
-            x = fr.local(k)
-            if k.flags & fr.VLENT != 0 { x = fr.one(fr.DEREF, e.ty, x) }
-        }
-        return fr.against(op, x, 0)
+    var yes = fr.List(None, None)
+    var no = yes
+    let v = found(s, x, e, flags, &yes)
+    if some == 0 {
+        fr.apart(&yes, x)
+        fr.apart(&no, x)
     }
-    fr.apart(&binds, x)
-    there = binds
-    var none = fr.List(None, None)
-    fr.apart(&none, x)
-    gone = none
-    return fr.against(fr.EQ, fr.tag(x), u16(v.ty))
+    there = yes
+    gone = no
+    if some == 0 { return fr.against(fr.EQ, fr.tag(x), u16(v.ty)) }
+    // The pointer may be 0 in the variable, as long as nothing asks for it.
+    if yes.head != None && let Some(k) = fr.fun.vars {
+        x = fr.local(k)
+        if k.flags & fr.VLENT != 0 { x = fr.one(fr.DEREF, e.ty, x) }
+    }
+    return fr.against(fr.EQ + u8(sy.values(v) != None), x, 0)
 }
 pub fn is_result(r: u8) -> bool {
     if sy.k(r) != sy.ENUM { return false }
@@ -166,6 +162,9 @@ fn lend_part(l: &mut fr.List, x: u16, p: *fr.Node, from: *fr.Node, how: u8) {
     let a = where_is(p, from, how, u16(read))
     fr.bind(&l, fr.local(fr.declare(a.ty, x, fr.VLENT | read * 2)), a)
 }
+// In a condition with more behind it: what has an owner and no name stays as long as the others,
+// unless it is in a variable. Its name is `_`, which nobody can ask for.
+pub var stays: bool
 // A variant and names for its values, which come from `e`: that is `from`, looked for once.
 pub fn found(s: *sy.Sym, e: *fr.Node, from: *fr.Node, flags: u8, binds: &mut fr.List) -> *sy.Field {
     let t = fr.typed(e)
@@ -186,7 +185,7 @@ pub fn found(s: *sy.Sym, e: *fr.Node, from: *fr.Node, flags: u8, binds: &mut fr.
             if how != 0 {
                 lends = true
                 lend_part(&binds, x, a, from, how)
-            } else if x != token.NONE {
+            } else if x != token.NONE || stays && sy.has_owner(q) && !fr.is_place(from) {
                 if off == 0 { a = fr.taken_as(q, e) }
                 fr.bind(&binds, fr.local(fr.declare(q, x, flags)), a)
                 if sy.has_owner(q) {

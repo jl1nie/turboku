@@ -163,7 +163,7 @@ Most of what is slow is slow because a value already at hand is thrown away and 
 
 - **It must be able to compile itself.** `ku-gen2` is 32,845 bytes and has 4.1KB of memory left when compiling a large function. A `ku-gen2` made with `-O1`, however, has only about 1.1KB, and the `compiles_itself` test must pass with that too. If it runs short, split the largest function (splitting `simp.bin` gained more than 1.4KB). A `ku-parse` made with `-O0` has 1.1KB left when compiling `ku-gen2` (the largest functions are `switch` and `call`). One optimization may add about 500 bytes at most. Do not move `mem.start(0xda80)` or the depth of the stack (FUZIX guarantees 1KB; it is about 1.4KB now) either.
 - **The speed of `ku-gen2` itself.** Compiling all stages with `-O2` takes 4.1 billion cycles (the 7 stages without `ku-cache`), most of it in `ku-gen2`. For each of the 1 to 5 placements tried, `gen.build` and `peep.tidy` run from the start. A change that adds trials has to be timed as well.
-- **What cannot be written.** One function named `next` per file. `own` is a reserved word. The whole grammar is in `LANGUAGE.md`.
+- **What cannot be written.** `own` is a reserved word. The whole grammar is in `LANGUAGE.md`.
 - Only reads and writes that are not of a device (`look.is_io`) may be removed.
 - **Loops that wait for an interrupt.** `while flag == 0 { }` reads it again every time. A value read from memory must not be remembered across the head of a loop (`turns`; the test is `waiting` in `selfhost`).
 

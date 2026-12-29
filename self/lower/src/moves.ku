@@ -537,6 +537,7 @@ fn list(l: *Option<*fr.St>) -> *Option<*fr.St> {
             if s.op == fr.APART && taken(at, s) || ready(at, s) { continue }
             if s.op == fr.LINE || s.op == fr.OVER { at = over(at, mark) }
             if s.op == fr.OVER && last != fr.OVER || s.op >= fr.LOOP && s.op <= fr.CONTINUE { at = point(at) }
+            if s.op == fr.FAIL { at = point(at) }
             if s.op == fr.RETURN || s.op == fr.SET && sy.has_owner(s.a.ty) {
                 // The value of the statement comes before what is dropped, but for what main says.
                 let before = at
@@ -599,6 +600,19 @@ fn loop_(l: *fr.Loop) {
     part(&l.body)
     loops = n
 }
+// A condition that takes values with an owner: its last test says where it fails.
+fn takes(c: *fr.Node) -> bool {
+    if c.op != fr.DO { return false }
+    var last: Option<*fr.St> = None
+    for s in fr.sts((c as *fr.Do).first) {
+        if s.op == fr.IF { last = (s as *fr.If).other }
+    }
+    var is = false
+    for s in fr.sts(last) {
+        is = is || s.op == fr.FAIL
+    }
+    return is
+}
 fn stmt(s: *fr.St, point: u16) {
     match s.op {
         fr.LINE => pos = s.val
@@ -626,13 +640,21 @@ fn stmt(s: *fr.St, point: u16) {
                 list(&i.then)
                 return
             }
+            let t = takes(c)
+            if t { byte(event.TEST) }
             value(c)
+            if t { byte(0) }
             byte(event.IF)
             behind(c, true)
             part(&i.then)
             behind(c, false)
             part(&i.other)
             behind(c, false)
+        }
+        fr.FAIL => {
+            line()
+            byte(event.FAIL)
+            word(point)
         }
         fr.LOOP | fr.UNTIL => loop_(s as *fr.Loop)
         fr.MATCH => {

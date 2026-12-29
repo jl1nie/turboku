@@ -707,7 +707,7 @@ impl Make<'_, '_> {
             TS::End(v) => {
                 self.ev(K::Dead(v.clone()), 0);
             }
-            TS::Decl(_) | TS::Point(_) => (),
+            TS::Decl(_) | TS::Fail | TS::Point(_) => (),
         }
     }
     fn set(&mut self, l: &mut TE, e: &mut TE) {

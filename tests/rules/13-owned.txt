@@ -133,6 +133,141 @@ fn main() {
     f(0)
     print("{f(1)} {f(2)}")
 }
+# 13.9 && でつないだ let で取り出した値は、後ろの条件が偽なら else の前に片づける
+= A d1 d7 B B
+own struct F { n: u8 } drop close
+fn close(f: F) {
+    let F(n) = f
+    print("d{n} ")
+}
+fn open(n: u8) -> Option<F> {
+    if n == 0 { return None }
+    return Some(F(n))
+}
+fn small(f: &F) -> bool { return f.n < 4 }
+fn t(n: u8) { if let Some(f) = open(n) && small(&f) { print("A ") } else { print("B ") } }
+fn main() {
+    t(1)
+    t(7)
+    t(0)
+}
+= d2 d1 B B
+own struct F { n: u8 } drop close
+fn close(f: F) {
+    let F(n) = f
+    print("d{n} ")
+}
+fn open(n: u8) -> Option<F> {
+    if n == 0 { return None }
+    return Some(F(n))
+}
+fn small(f: &F) -> bool { return f.n < 4 }
+fn main() {
+    if let Some(f) = open(1) && let Some(g) = open(2) && f.n > g.n { print("A ") } else { print("B ") }
+    if 1 > 2 && let Some(f) = open(3) { print("A ") } else { print("B ") }
+}
+= t1 d1 t2 d2 t3 d3 d4 end
+own struct F { n: u8 } drop close
+fn close(f: F) {
+    let F(n) = f
+    print("d{n} ")
+}
+fn open(n: u8) -> Option<F> {
+    if n == 0 { return None }
+    return Some(F(n))
+}
+fn small(f: &F) -> bool { return f.n < 4 }
+fn main() {
+    var n: u8 = 1
+    while let Some(f) = open(n) && small(&f) {
+        print("t{n} ")
+        n += 1
+    }
+    print("end")
+}
+# 13.9 名前を付けない値も、{ } が終わるまである
+= A d1 d2 B
+own struct F { n: u8 } drop close
+fn close(f: F) {
+    let F(n) = f
+    print("d{n} ")
+}
+fn open(n: u8) -> Option<F> {
+    if n == 0 { return None }
+    return Some(F(n))
+}
+fn small(f: &F) -> bool { return f.n < 4 }
+fn t(n: u8) { if let Some(_) = open(n) && n == 1 { print("A ") } else { print("B ") } }
+fn main() {
+    t(1)
+    t(2)
+}
+# 13.6 && でつないだ let が変数から取り出したら、else でも後でも使えない
+! 13 moved
+own struct F { n: u8 } drop close
+fn close(f: F) {
+    let F(n) = f
+    print("d{n} ")
+}
+fn open(n: u8) -> Option<F> {
+    if n == 0 { return None }
+    return Some(F(n))
+}
+fn small(f: &F) -> bool { return f.n < 4 }
+fn main() {
+    let v = open(1)
+    if let Some(f) = v && small(&f) { print("A") } else if let Some(g) = v { print("B") }
+}
+! 14 moved
+own struct F { n: u8 } drop close
+fn close(f: F) {
+    let F(n) = f
+    print("d{n} ")
+}
+fn open(n: u8) -> Option<F> {
+    if n == 0 { return None }
+    return Some(F(n))
+}
+fn small(f: &F) -> bool { return f.n < 4 }
+fn main() {
+    let v = open(1)
+    if let Some(f) = v && small(&f) { print("A") }
+    if let Some(g) = v { print("B") }
+}
+# 13.9 後ろの条件が渡した値は、else では片づけない
+= A B
+own struct F { n: u8 } drop close
+fn close(f: F) {
+    let F(n) = f
+    print("d{n} ")
+}
+fn open(n: u8) -> Option<F> {
+    if n == 0 { return None }
+    return Some(F(n))
+}
+fn small(f: &F) -> bool { return f.n < 4 }
+fn eat(f: F) -> bool {
+    let F(n) = f
+    return n < 4
+}
+fn t(n: u8) { if let Some(f) = open(n) && eat(f) { print("A ") } else { print("B ") } }
+fn main() {
+    t(1)
+    t(7)
+}
+# 13.6 let より前の、let のない && の後ろでは渡せない
+! 10 moved
+own struct F { n: u8 } drop close
+fn close(f: F) {
+    let F(n) = f
+    print("d{n} ")
+}
+fn eat(f: F) -> bool { return true }
+fn main() {
+    let v = Some(F(1))
+    let w = F(2)
+    if w.n == 2 && eat(w) && let Some(f) = v { print("A") }
+}
 # 13.10 上書きした値と、受け取らなかった戻り値も片づける
 = -1 .-2 .-7 .
 own struct F { n: u8 } drop end

@@ -60,6 +60,8 @@ struct Ck<'a, 'b> {
     at: Vec<u32>,
     live: Vec<V>,
     turns: Vec<Turn>,
+    /// Of the conditions at hand: the variables that were there before, and where it does not hold.
+    tests: Vec<(Vec<V>, Vec<(usize, St)>)>,
     /// Arrays that a `for` is going over.
     locked: Vec<V>,
     /// Closures of the statement at hand, and the turns that stand for a closure's calls.
@@ -91,7 +93,7 @@ pub(crate) fn check(f: &mut FnCx, body: &mut Vec<TS>, me: usize) -> Res<Vec<bool
     let track = f.vars.iter().zip(&own).map(|(v, o)| *o || !v.name.starts_with('.') && !f.cx.has_array(&f.res(&v.ty))).collect();
     let n = own.len();
     let mut c = Ck {
-        f, own, track, st: St { v: vec![Bits::default(); n], dead: false }, at: vec![0; n], live: vec![], turns: vec![], locked: vec![], later: vec![], inside: vec![],
+        f, own, track, st: St { v: vec![Bits::default(); n], dead: false }, at: vec![0; n], live: vec![], turns: vec![], tests: vec![], locked: vec![], later: vec![], inside: vec![],
         flight: vec![], pending: vec![], point: 0, acts: HashMap::new(), after: vec![], whole: vec![false; n],
     };
     for (v, x) in c.f.vars.iter().enumerate().filter(|(_, x)| x.param && x.level == 0) {
@@ -136,7 +138,7 @@ pub(crate) fn inside_of<'a>(s: &'a mut TS) -> (Vec<&'a mut TE>, Vec<&'a mut Vec<
         TS::Each(_, _, a, _, b) => (vec![a], vec![b]),
         TS::Match(e, arms, o, _) => (vec![e], arms.iter_mut().map(|a| &mut a.1).chain([o]).collect()),
         TS::MatchE(e, arms, o, _) => (vec![e], arms.iter_mut().map(|a| &mut a.2).chain([o]).collect()),
-        TS::Break | TS::Continue | TS::Never | TS::Decl(_) | TS::End(_) | TS::Point(_) => (vec![], vec![]),
+        TS::Break | TS::Continue | TS::Never | TS::Fail | TS::Decl(_) | TS::End(_) | TS::Point(_) => (vec![], vec![]),
     }
 }
 /// The expressions right inside of one, in the order they are worked out.
@@ -281,7 +283,7 @@ impl Prepare<'_, '_> {
                 out.append(&mut b)
             }
             s => {
-                if matches!(s, TS::Return(_) | TS::Break | TS::Continue | TS::End(_) | TS::Set(..) | TS::While(..) | TS::Loop(..) | TS::Steps(..) | TS::For(..) | TS::Each(..)) {
+                if matches!(s, TS::Return(_) | TS::Break | TS::Continue | TS::Fail | TS::End(_) | TS::Set(..) | TS::While(..) | TS::Loop(..) | TS::Steps(..) | TS::For(..) | TS::Each(..)) {
                     let p = self.point();
                     out.push(p)
                 }
@@ -1048,10 +1050,14 @@ impl Ck<'_, '_> {
                 }
             }
             TS::If(c, t, e) => {
+                self.tests.push((self.live.clone(), vec![]));
                 self.value(c)?;
+                let (before, fails) = self.tests.pop().unwrap();
                 let (start, live, mut all, mut ways) = (self.st.clone(), self.live.clone(), vec![], vec![]);
+                // What the condition has taken is there only when it holds.
+                let (other, there) = if fails.is_empty() { (start.clone(), live.clone()) } else { (self.merge(fails), before) };
                 self.way(t, &start, &live, &mut all, &mut ways)?;
-                self.way(e, &start, &live, &mut all, &mut ways)?;
+                self.way(e, &other, &there, &mut all, &mut ways)?;
                 self.st = self.merge(ways);
                 self.live = all
             }
@@ -1145,6 +1151,13 @@ impl Ck<'_, '_> {
                 self.leave(&stay, point);
                 let s = self.st.clone();
                 self.turns.last_mut().unwrap().exits.push((point, s));
+                self.st = self.dead()
+            }
+            TS::Fail => {
+                let stay = self.tests.last().unwrap().0.clone();
+                self.leave(&stay, point);
+                let s = self.st.clone();
+                self.tests.last_mut().unwrap().1.push((point, s));
                 self.st = self.dead()
             }
             TS::Continue => {

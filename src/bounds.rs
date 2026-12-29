@@ -769,7 +769,7 @@ impl Bounds<'_, '_> {
             }
             TS::Never => self.st = None,
             TS::Decl(v) => self.lose(*v),
-            TS::End(_) | TS::Point(_) => (),
+            TS::End(_) | TS::Fail | TS::Point(_) => (),
         }
     }
 }

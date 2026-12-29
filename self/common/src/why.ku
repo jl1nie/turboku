@@ -106,29 +106,28 @@ pub const IT_MAY_BE: u8 = 102
 pub const NOTHING_IS_AT: u8 = 103
 pub const ONLY_AN_ENUM: u8 = 104
 pub const THE_BLOCK_MUST: u8 = 105
-pub const A_LET_WITH: u8 = 106
-pub const IS_FOR_OPTION: u8 = 107
-pub const THIS_FUNCTION_CANNOT: u8 = 108
-pub const NEVER_COMES_BACK: u8 = 109
-pub const A_TEXT_BEHIND: u8 = 110
-pub const NONE_SAYS: u8 = 111
-pub const DOES_NOT_BECOME: u8 = 112
-pub const X_AND_C: u8 = 113
-pub const CANNOT_BE_WRITTEN: u8 = 114
-pub const TAKES_A_TEXT: u8 = 115
-pub const MAIN_IS_WRITTEN: u8 = 116
-pub const HOW_FAR_TO: u8 = 117
-pub const THIS_IS_ONLY: u8 = 118
-pub const NEEDS_UNSAFE: u8 = 119
-pub const FROM_STANDS: u8 = 120
-pub const THIS_PART_ENDS: u8 = 121
-pub const CALL_OR_LEND: u8 = 122
-pub const ONLY_WHAT_HAS: u8 = 123
-pub const IT_WOULD_BE: u8 = 124
-pub const EXPECTED: u8 = 125
-pub const FOUND: u8 = 126
-pub const THIS_MAY_HAVE: u8 = 127
-pub let texts: [128]*u8 = [
+pub const IS_FOR_OPTION: u8 = 106
+pub const THIS_FUNCTION_CANNOT: u8 = 107
+pub const NEVER_COMES_BACK: u8 = 108
+pub const A_TEXT_BEHIND: u8 = 109
+pub const NONE_SAYS: u8 = 110
+pub const DOES_NOT_BECOME: u8 = 111
+pub const X_AND_C: u8 = 112
+pub const CANNOT_BE_WRITTEN: u8 = 113
+pub const TAKES_A_TEXT: u8 = 114
+pub const MAIN_IS_WRITTEN: u8 = 115
+pub const HOW_FAR_TO: u8 = 116
+pub const THIS_IS_ONLY: u8 = 117
+pub const NEEDS_UNSAFE: u8 = 118
+pub const FROM_STANDS: u8 = 119
+pub const THIS_PART_ENDS: u8 = 120
+pub const CALL_OR_LEND: u8 = 121
+pub const ONLY_WHAT_HAS: u8 = 122
+pub const IT_WOULD_BE: u8 = 123
+pub const EXPECTED: u8 = 124
+pub const FOUND: u8 = 125
+pub const THIS_MAY_HAVE: u8 = 126
+pub let texts: [127]*u8 = [
     "the file of tokens is not complete",
     "expected a name",
     "expected end of statement",
@@ -235,7 +234,6 @@ pub let texts: [128]*u8 = [
     "nothing is at address 0; what may be missing is an Option<*T>",
     "only an enum has variants to look for",
     "the block after else must leave: return, break, continue, or a call that never comes back",
-    "a value with an owner is not taken in front of or behind &&; use an if of its own",
     "? is for an Option or a Result",
     "this function returns something else than what ? gives back",
     "never comes back, but its end can be reached",

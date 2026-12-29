@@ -41,6 +41,7 @@ const BREAK: u8 = 46
 const CONTINUE: u8 = 47
 const RETURN: u8 = 48
 const MATCH: u8 = 49
+const FAIL: u8 = 50
 const PANIC: u8 = 51
 const NEVER: u8 = 52
 const LINE: u8 = 53
@@ -814,6 +815,7 @@ fn block() {
                 if k == shared { event.add(event.DEAD, 0, inside(event.now, off) as u16) } else if let Some(v) = table[k] { event.add(event.DEAD, 0, v as u16) }
             }
             BEGINS | OVER | APART => load.byte()
+            FAIL => {}
             _ => say.bad("the file between the stages is damaged")
         }
         top = was

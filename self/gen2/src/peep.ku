@@ -508,27 +508,10 @@ fn alone(v: *tree.Var, off: u16) -> bool {
     for o in Placed(placed) { if o.off == off && !apart(o, v) { return false } }
     return true
 }
-fn frame() {
-    var rest = next(None)
-    while let Some(v) = rest {
-        v.hi = 0
-        if v.flags & gen.STACKED == 0 { v.off = FREE }
-        rest = next(rest)
-    }
-    saved = 0
-    for i in all() {
-        if i.op < ins.LABEL {
-            let d = ins.defs(i)
-            saved |= d & (ins.Y | ins.U) | ins.uses(i) & ins.U
-        }
-        if i.mode == ins.SLOT || i.mode == ins.SLOTI {
-            let v = i.s as *tree.Var
-            if v.hi < 60000 { v.hi += gen.often[i.w] }
-        }
-    }
+// Values saved first of all are pushed together with the registers.
+fn pushes() {
     pushed = saved
     values = 0
-    // Values saved first of all are pushed together with the registers.
     var touched: u8 = 0
     for i in from(gen.head.next) {
         if stops(i) { break }
@@ -550,7 +533,9 @@ fn frame() {
         if i.mode >= ins.ABS || i.op == ins.LEAS || i.op == ins.PSHS { break }
         touched |= ins.defs(i)
     }
-    // The most used next to the stack pointer, large ones last.
+}
+// The most used next to the stack pointer, large ones last.
+fn places() {
     locals = 0
     collect()
     for large in 0..2 {
@@ -572,6 +557,27 @@ fn frame() {
             locals += b.size
         }
     }
+}
+fn frame() {
+    var rest = next(None)
+    while let Some(v) = rest {
+        v.hi = 0
+        if v.flags & gen.STACKED == 0 { v.off = FREE }
+        rest = next(rest)
+    }
+    saved = 0
+    for i in all() {
+        if i.op < ins.LABEL {
+            let d = ins.defs(i)
+            saved |= d & (ins.Y | ins.U) | ins.uses(i) & ins.U
+        }
+        if i.mode == ins.SLOT || i.mode == ins.SLOTI {
+            let v = i.s as *tree.Var
+            if v.hi < 60000 { v.hi += gen.often[i.w] }
+        }
+    }
+    pushes()
+    places()
     // Now the final distances: B or D lowest of what was pushed, then X.
     rest = next(None)
     while let Some(v) = rest {
