@@ -93,6 +93,19 @@ fn grown(j: *Mark) -> u16 {
     return 2
 }
 
+// Too far for a short one: to the next jump that goes to the same place, or else a long one.
+fn relay(j: *Mark) {
+    var rest = j.next
+    while let Some(k) = rest && k.at - j.at < 120 {
+        if k.what == j.what && mem.code[k.at] == 0x20 {
+            // A mark begins with where it is, as a label does.
+            j.what = (&k.at) as u16
+            return
+        }
+        rest = k.next
+    }
+    j.kind = 1
+}
 // Complete: sizes the jumps and writes it.
 pub fn finish(sym: u16) {
     let at = obj.here
@@ -121,7 +134,7 @@ pub fn finish(sym: u16) {
                 } else {
                     let far = (moved(to) - (j.at + d + 2)) as i16
                     if far < -128 || far > 127 {
-                        j.kind = 1
+                        relay(j)
                         change = true
                         again()
                     }
