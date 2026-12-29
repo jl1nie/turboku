@@ -180,6 +180,9 @@ fn shorter(i: *ins.Ins) {
         if i.o == 1 { i.op = ins.DECB }
         if u8(i.o) == 255 { i.op = ins.INCB }
         if i.op != ins.CMPB { i.mode = ins.NO }
+    } else if i.op == ins.LDD && i.mode == ins.IMM && i.o == 0 {
+        // Two bytes with clra, clrb, which change the carry.
+        i.r = ins.C & ~now.r
     }
 }
 fn useless(i: *ins.Ins) -> bool {
@@ -971,7 +974,7 @@ fn other(i: *ins.Ins, sym: u16, start: u16) {
             if i.op >= ins.CLRA { obj.byte(ins.first(i.op)) } else if ins.is_lea(i.op) { operand(i, 0, 0) } else if i.op >= ins.NEG { operand(i, 0x20, 0x30) } else if i.mode == ins.LAB {
                 code(i.op, 0)
                 obj.to_sym(sym, (i.s as *ins.Ins).o - start)
-            } else if i.mode == ins.IMM {
+            } else if i.op == ins.LDD && i.r == ins.C && i.mode == ins.IMM && i.o == 0 { obj.word(0x4f5f) } else if i.mode == ins.IMM {
                 code(i.op, 0)
                 if ins.is_word(i.op) { obj.word(i.o) } else { obj.byte(u8(i.o)) }
             } else if i.mode == ins.IMMS {
