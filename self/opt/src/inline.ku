@@ -11,6 +11,7 @@ use opt
 
 const SMALL: u16 = 12           // bytes in the file between the stages
 pub var inner: u16 = 40         // the same inside of a loop; less in a large program
+const GIVEN: u16 = 3            // and so much more for each value that need not be passed
 const MOST: u16 = 40            // with lent variables
 const LENT: u16 = 20
 const GONE: u16 = 5             // bytes of a function for each time that it goes through them
@@ -31,15 +32,17 @@ fn fits(e: *tree.Ex) -> bool {
     var room = inner
     var size = s.size
     var small = SMALL
+    var lent: u16 = 0
     for i in tree.items(tree.args(e)) {
+        small += GIVEN
         if i.a.op == tree.FRAME {
             room += LENT
-            small = SMALL + LENT / 2
+            lent = LENT / 2
             size = s.size - min(u16(s.lent) * GONE, s.size)
         }
     }
     if loops != 0 && size <= min(room, MOST) { return true }
-    return size <= small || s.calls == 1 && s.size <= ONCE
+    return size <= small + lent || s.calls == 1 && s.size <= ONCE
 }
 fn leaf(e: *tree.Ex) -> bool { return e.op == tree.INT || e.op <= tree.FRAME || e.op == tree.HELP }
 // Adds the calls in it to `left` and `todo`, or takes them away.

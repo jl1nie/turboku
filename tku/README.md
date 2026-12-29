@@ -57,13 +57,14 @@ F11 compiles and splits the window: the text is on the left, and on the right ar
 ```
 ┌─ a.ku ───────────────────────────────┐┌─ Instructions ───────────────────────┐
 │fn twice(n: u16) -> u16 {             ││; a.ku:4                              │
-│    return n + n                      ││0135 ldd   ,s                         │
-│}                                     ││0137 addd  ,s                         │
+│    return n + n                      ││0135  5  ldd   ,s                     │
+│}                                     ││0137  6  addd  ,s                     │
 └─── 4:1 ──────────────────────────────┘└──────────────────────────────────────┘
 ```
 
 - Where no statement begins, it is the last one before it.
 - After a change press F9: until then the lines are those of the last time.
+- The number behind the address is how many cycles the instruction takes (`5/6`: 6 when it jumps). `jsr` is the call alone.
 - With `-O2` some lines have no instructions of their own, as their work was put elsewhere or is not needed.
 - Up to 360 statements of a file are found. What is shown is in `NAME.lst`, which `ku -S` writes.
 

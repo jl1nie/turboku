@@ -133,6 +133,7 @@ fn all(write: bool, start: u16) {
         let from = pc
         // A table of places to go to: no instruction begins with an address.
         line.to(OPERAND - 6)
+        cost = 0
         let first = ref
         if at_ref() {
             op("fdb")
@@ -141,8 +142,9 @@ fn all(write: bool, start: u16) {
         if write { finish(from, first) } else { line.drop() }
     }
 }
-// The address and the bytes go in front.
-const OPERAND: u16 = 22
+// The address, the bytes and the cycles go in front.
+const OPERAND: u16 = 26
+const CYCLES: u16 = 16
 fn finish(from: u16, first: u16) {
     let end = line.back()
     line.hex(base + from)
@@ -157,6 +159,12 @@ fn finish(from: u16, first: u16) {
             line.byte(body[i])
             i += 1
         }
+    }
+    if cost != 0 {
+        line.to(CYCLES + u16(cost < 10 && !maybe))
+        line.number(u16(cost))
+        // One more when it jumps.
+        if maybe { line.put("/6") }
     }
     line.go(end)
     line.end()
@@ -201,6 +209,8 @@ fn place(at: u16) {
         line.hex(base + at)
     }
 }
+// What an address takes, by the last four bits of the byte that says how it is made.
+let ways: [16]u8 = [2, 3, 2, 3, 0, 1, 1, 0, 1, 4, 0, 4, 1, 5, 0, 2]
 // What a number of one byte is with its sign.
 fn wide(x: u8) -> u16 {
     if x < 128 { return u16(x) }
@@ -250,6 +260,46 @@ fn other(page: u8, x: u8) -> []u8 {
         _ => "?"
     }
 }
+// Cycles of the instruction at hand; 0 when nobody can say. A long branch with a condition
+// takes one more when it jumps.
+var cost: u8
+var maybe: bool
+let threes: [16]u8 = [4, 4, 4, 4, 5, 5, 5, 5, 0, 5, 3, 15, 20, 11, 0, 19]
+fn cycles(page: u8, h: u8, l: u8) -> u8 {
+    maybe = page != 0 && h == 2
+    if maybe { return 5 }
+    if page != 0 && h == 3 { return 20 }
+    var c: u8 = 2
+    match h {
+        1 => return match l {
+            3 => 0
+            6 => 5
+            7 => 9
+            10 | 12 => 3
+            14 => 8
+            15 => 6
+            _ => 2
+        }
+        2 => return 3
+        3 => return threes[l]
+        4 | 5 => return 2
+        0 | 6 | 7 => {
+            c = 6
+            if l == 14 { c = 3 }
+            return c + u8(h == 7)
+        }
+        _ => {}
+    }
+    // Of a word: sums and comparisons take two more, the others one, and `jsr` is on its own.
+    let d = h >= 12
+    if l == 3 || l == 12 && !d { c = 4 } else if l >= 12 { c = 3 }
+    if l == 13 && !d {
+        if h == 8 { return 7 }
+        c = 5
+    }
+    if h & 3 != 0 { c += 2 + u8(h & 3 == 3) }
+    return c + u8(page != 0)
+}
 fn instruction() {
     var x = byte()
     var page: u8 = 0
@@ -264,6 +314,7 @@ fn instruction() {
     if x == 0x8d { name = "bsr" }
     if name[0] == '?' { say.bad("this is no instruction") }
     for c in name { if c != ' ' { line.putc(c) } }
+    cost = cycles(page, h, l)
     // What is behind it.
     match h {
         1 => match l {
@@ -332,6 +383,7 @@ fn registers(l: u8) {
     var behind = false
     for i in 0..8 {
         if m >> i & 1 != 0 {
+            cost += 1 + u8(i > 3)
             if behind { line.putc(',') }
             behind = true
             if i == 6 && l > 5 { line.putc('s') } else { line.put(pushed[i]) }
@@ -345,6 +397,7 @@ fn index() {
     if p < 128 {
         var x = u16(p & 31)
         if x > 15 { x -= 32 }
+        cost += 1
         if x != 0 { signed(x) }
         line.putc(',')
         line.putc(r)
@@ -353,6 +406,7 @@ fn index() {
     let through = p & 16 != 0
     if through { line.putc('[') }
     let k = p & 15
+    cost += ways[k] + u8(through) * 3
     match k {
         5 => line.putc('b')
         6 => line.putc('a')
