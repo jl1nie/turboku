@@ -86,12 +86,22 @@ fn behind(i: *ins.Ins) {
 }
 // and to that before it.
 fn through(i: *ins.Ins) {
+    // Most are like this.
+    if i.op < ins.TFR && i.mode < ins.SLOT {
+        now.r = ~ins.gives[i.op] & now.r | ins.takes[i.op]
+        return
+    }
     now.r = ~ins.defs(i) & now.r | ins.uses(i)
     if i.mode >= ins.SLOT && let Some(v) = known(i) {
         let b = u8(1) << (u8(v.lo) & 7)
         let at = u8(v.lo) >> 3
         if i.mode == ins.SLOTI || !ins.stores(i) { now.v[at] |= b } else if i.o == 0 && u16(width(i)) == v.size || v.flags & gen.TMP != 0 { now.v[at] &= ~b }
     }
+}
+fn differ(o: *Need) -> bool {
+    if o.r != now.r { return true }
+    for j in 0..BITS { if o.v[j] != now.v[j] { return true } }
+    return false
 }
 fn liveness() {
     for i in all() {
@@ -108,9 +118,7 @@ fn liveness() {
         while let Some(i) = up() {
             if i.op == ins.LABEL {
                 let o = i.s as *Need
-                var differ = o.r != now.r
-                for j in 0..BITS { if o.v[j] != now.v[j] { differ = true } }
-                if differ {
+                if differ(o) {
                     o.* = now
                     // Only a jump back has seen what was here before.
                     if i.push == 1 { again = true }
@@ -124,18 +132,28 @@ fn liveness() {
     }
 }
 // Without a jump back all that is needed behind a place is known when the walk comes to it,
-// so what nobody needs can go at once. Only with one it has to be found out before.
+// so what nobody needs can go at once. Only with one it has to be found out before: once, as
+// without an instruction nothing more is needed than with it. `more`: at a label that is
+// jumped back to less is needed than before, or a load came to stand behind its store; so
+// another walk finds more.
 var backs: bool
+var more: bool
 fn dead() -> bool {
-    if backs { liveness() }
     empty(&now)
     var hit = false
+    more = false
     turn()
     while let Some(i) = up() {
         behind(i)
-        if i.op == ins.LABEL { (i.s as *Need).* = now } else if i.op < ins.LABEL && i.op != ins.PSHS && i.op != ins.LEAS && i.mode != ins.ABS && useless(i) {
+        if i.op == ins.LABEL {
+            let o = i.s as *Need
+            if backs && i.push == 1 && differ(o) { more = true }
+            o.* = now
+        } else if i.op < ins.LABEL && i.op != ins.PSHS && i.op != ins.LEAS && i.mode != ins.ABS && useless(i) {
             i.op = GONE
             hit = true
+            // Those around it are neighbours now.
+            if let Some(k) = follows(i) && read_back(k) { more = true }
         } else { through(i) }
     }
     if hit { clean() }
@@ -165,9 +183,17 @@ fn useless(i: *ins.Ins) -> bool {
             i.o = 0
         }
     }
-    // Read back at once.
+    return plain && read_back(i)
+}
+// Whether this one loads what the one above has just stored.
+fn read_back(i: *ins.Ins) -> bool {
     let Some(p) = above else { return false }
-    return plain && i.op <= ins.LDY && p.op == i.op + ins.STA && p.mode == ins.SLOT && p.s == i.s && p.o == i.o
+    return i.op <= ins.LDY && i.mode == ins.SLOT && p.op == i.op + ins.STA && p.mode == ins.SLOT && p.s == i.s && p.o == i.o && known(i) != None
+}
+// The first behind it that is still there.
+fn follows(i: *ins.Ins) -> Option<*ins.Ins> {
+    for k in from(i.next) { if k.op != GONE { return Some(k) } }
+    return None
 }
 fn lea_reg(op: u8) -> u8 {
     if op == ins.LEAX { return ins.X }
@@ -274,9 +300,13 @@ fn real(l: *ins.Ins) -> *ins.Ins {
     }
     return r
 }
+// push: 1 for a label that somebody jumps back to, 2 for the others.
 fn goes(l: *ins.Ins) {
     l.r = 1
-    if l.push != 0 { backs = true }
+    if l.push != 0 {
+        backs = true
+        l.push = 1
+    }
 }
 fn jumps() -> bool {
     var hit = false
@@ -338,7 +368,7 @@ fn jumps() -> bool {
     // Labels that nobody uses, and whether somebody goes to one that is above.
     backs = false
     for i in all() {
-        if i.op == ins.LABEL { i.push = 1 }
+        if i.op == ins.LABEL { i.push = 2 }
         if i.op == ins.BR { goes(i.s as *ins.Ins) }
         if i.op == ins.JMP {
             let q = i.s as *gen.Table
@@ -769,7 +799,11 @@ pub fn tidy() {
     for i in 0..12 {
         // One walk finds all that is of no use, unless there is a jump back.
         straight()
-        while dead() { if !straight() && !backs { break } }
+        if backs { liveness() }
+        loop {
+            let hit = dead()
+            if !(hit && straight()) && !more { break }
+        }
         if !steps() && !in_a() {
             settled = true
             break

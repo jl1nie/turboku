@@ -20,6 +20,31 @@ fn bh(x: i32, y: i32) -> i32 { if x < y { return x }
 fn opt(x: u32) -> Option<u32> { if x & 1 == 0 { return None }
  return Some(x) }
 fn or(o: Option<u32>, d: u32) -> u32 { match o { Some(v) => return v, None => return d } }
+// The second half of main: in one function it is too long for ku-gen2 without ku-opt.
+fn more(z: u32) {
+  let x = 100000
+  show(z >> 1)
+  show(z << 9)
+  show(u32(i32(h) >> 3))
+  show(u32(i32(h) >> 11))
+  show(u32(i32(h) >> 19))
+  show(g << 3)
+  show(g << 13)
+  show(g << 19)
+  show(1000000 / 7 * 3 - 123456)
+  show(x / 7 * 3)
+  show(x % 777)
+  let m: i16 = -300
+  show(u32(i32(m) * i32(1000)))
+  show(u32(i32(m) * i32(m)))
+  show(~x)
+  show(max(x, g))
+  show(replace(g, 6) + g)
+  show(u32(4294967295 / 65537))
+  show(u32(-2147483647 - 1))
+  show(u32(-7 >> 1))
+  show(u32(i32(-70001 >> 3)))
+}
 fn main() {
   show(g)
   show(u32(h))
@@ -61,25 +86,5 @@ fn main() {
   for i in 0..34 { show(0x89abcdef >> i)
     show(0x89abcdef << i)
     show(u32(i32(0x89abcdef) >> i)) }
-  show(z >> 1)
-  show(z << 9)
-  show(u32(i32(h) >> 3))
-  show(u32(i32(h) >> 11))
-  show(u32(i32(h) >> 19))
-  show(g << 3)
-  show(g << 13)
-  show(g << 19)
-  show(1000000 / 7 * 3 - 123456)
-  show(x / 7 * 3)
-  show(x % 777)
-  let m: i16 = -300
-  show(u32(i32(m) * i32(1000)))
-  show(u32(i32(m) * i32(m)))
-  show(~x)
-  show(max(x, g))
-  show(replace(g, 6) + g)
-  show(u32(4294967295 / 65537))
-  show(u32(-2147483647 - 1))
-  show(u32(-7 >> 1))
-  show(u32(i32(-70001 >> 3)))
+  more(z)
 }
