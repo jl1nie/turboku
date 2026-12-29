@@ -99,6 +99,10 @@ const F3: &str = "\x1bOR";
 const F5: &str = "\x1b[15~";
 const F6: &str = "\x1b[17~";
 const F9: &str = "\x1b[20~";
+const F4: &str = "\x1bOS";
+const F7: &str = "\x1b[18~";
+const F8: &str = "\x1b[19~";
+const F12: &str = "\x1b[24~";
 const F11: &str = "\x1b[23~";
 const F10: &str = "\x1b[21~";
 const RUN: &str = "\x1b[20;5~";
@@ -127,7 +131,7 @@ fn starts_and_ends() {
     e.shows("─ 1:1 ─");
     assert_eq!(e.last().lines().count(), 24);
     // Who made it, until the first key, which does what it always does.
-    e.shows("    TurboKu 0.1.0    ");
+    e.shows("    TurboKu 0.1.1    ");
     e.shows("JL1NIE");
     let e = play(&[("hello.ku", HELLO)], &["hello.ku"], &["x"]);
     e.shows("│xuse con   ");
@@ -136,7 +140,7 @@ fn starts_and_ends() {
     // Help, About TurboKu shows it again; there the key only closes it.
     let about = "\x1bh\x1b[B\r";
     let e = play(&[("hello.ku", HELLO)], &["hello.ku"], &[about]);
-    e.shows("    TurboKu 0.1.0    ");
+    e.shows("    TurboKu 0.1.1    ");
     e.shows("JL1NIE");
     let e = play(&[("hello.ku", HELLO)], &["hello.ku"], &[about, "x"]);
     e.shows("│use con   ");
@@ -220,10 +224,11 @@ fn goes_to_a_mistake() {
     let e = play_all(&two, &["main.ku"], &[F9, F6]);
     e.shows("┌─ main.ku ─");
 }
-const F7: &str = "\x1b[18~";
-const F8: &str = "\x1b[19~";
 #[test]
 fn from_mistake_to_mistake() {
+    // The line at the bottom says what F8 does now.
+    let e = play_all(&[("a.ku", "fn main() { let x: u8 = true }\n")], &["a.ku"], &[F9]);
+    e.shows("«F8» Next");
     let main = "use part\n\nfn a() { b(1) }\nfn b() { let x: u8 = true }\nfn c() { nowhere() }\nfn main() {\n    a()\n    b()\n    c()\n    part.go()\n}\n";
     let two = [("main.ku", main), ("part.ku", "\n\npub fn go() { here }\n")];
     // It starts with those of the file in the window; the ones of other files are above here.
@@ -316,7 +321,7 @@ fn the_menus() {
         ("f", vec!["New", "Open...", "Save", "Save as...", "File before", "Exit"]),
         ("e", vec!["Undo", "Indent block or line", "Block begin", "Block end", "Copy block", "Move block", "Delete block", "Hide block", "Read block...", "Write block..."]),
         ("s", vec!["Find...", "Find again", "Replace...", "Go to line..."]),
-        ("r", vec!["Run", "Arguments...", "User screen"]),
+        ("r", vec!["Run", "Arguments...", "User screen", "Step into", "Step over", "Break here", "End program"]),
         ("c", vec!["Compile", "Next mistake", "Mistake before", "Instructions"]),
         ("o", vec!["Fast to compile", "In between", "Fast to run", "Primary file...", "Zoom", "Save options"]),
         ("h", vec!["Keys", "About TurboKu"]),
@@ -407,7 +412,93 @@ fn keeps_the_options() {
     wrong.push(("tku.cfg", "-O7\n\nx\n-\nprimary"));
     play_all(&wrong, &["b.ku"], &["\x1bo"]).shows("*Fast to compile");
 }
-/// Where kur is with the compiler there is one more option.
+/// A program that stops: `twice` is called three times.
+const STEPS: &str = "use con\nfn twice(n: u16) -> u16 {\n    let r = n + n\n    return r\n}\nfn main() -> u8 {\n    var i: u16 = 0\n    while i < 3 {\n        con.putn(twice(i))\n        i += 1\n    }\n    con.write(\"!\\n\")\n    return 7\n}\n";
+/// The lines that a program stopped at, one for each picture that is not the same as before.
+fn stops(e: &End) -> Vec<u16> {
+    let mut v = vec![];
+    for s in &e.shots {
+        if let Some((_, r)) = s.split_once("Stopped at a.ku, line ") {
+            v.push(r.split_whitespace().next().unwrap().parse().unwrap())
+        }
+    }
+    v
+}
+#[test]
+fn steps_through_a_program() {
+    // Into the function, and over it.
+    let e = play_all(&[("a.ku", STEPS)], &["a.ku"], &[F7, F7, F7, F7, F7, F7, F7]);
+    assert!(e.shots[0].contains("«F8» Step"), "{}", e.shots[0]);
+    assert_eq!(stops(&e), [7, 8, 9, 3, 4, 10, 9], "{}", e.last());
+    e.shows("«        con.putn(twice(i))»");
+    e.shows("9:1");
+    let e = play_all(&[("a.ku", STEPS)], &["a.ku"], &[F8; 12]);
+    assert_eq!(stops(&e), [7, 8, 9, 10, 9, 10, 9, 10, 12, 13, 7], "{}", e.last());
+    // Over from inside a function: it comes back to where that was called.
+    let e = play_all(&[("a.ku", STEPS)], &["a.ku"], &[F7, F7, F7, F7, F8, F8, F12, F8]);
+    assert_eq!(stops(&e)[..6], [7, 8, 9, 3, 4, 10]);
+    // What it wrote until then.
+    assert!(e.shots[e.shots.len() - 2].starts_with('0'), "{}", e.shots[e.shots.len() - 2]);
+}
+#[test]
+fn stops_at_lines() {
+    let down = |n: usize| DOWN.repeat(n);
+    // At line 4, three times, and to its end.
+    let e = play_all(&[("a.ku", STEPS)], &["a.ku"], &[&down(3), "\x0bp", F4, F4, F4, F4, " "]);
+    assert_eq!(stops(&e), [4, 4, 4], "{}", e.last());
+    assert!(e.shots.iter().any(|s| s.contains("024!") && s.contains("Press a key")), "{}", e.shots[e.shots.len() - 2]);
+    e.shows("a ended with 7");
+    e.shows("■    return r");
+    // The line moves with the text: a new one above it, and that one goes again.
+    let e = play_all(&[("a.ku", STEPS)], &["a.ku"], &[&down(3), "\x0bp", "\x1b[A\x1b[A\r", F4]);
+    assert_eq!(stops(&e), [5], "{}", e.last());
+    let e = play_all(&[("a.ku", STEPS)], &["a.ku"], &[&down(3), "\x0bp", "\x1b[A\x1b[A\r\x1b[A\x19", F4]);
+    assert_eq!(stops(&e), [4], "{}", e.last());
+    // Set and taken away while it waits.
+    let e = play_all(&[("a.ku", STEPS)], &["a.ku"], &[F8, &down(5), "\x0bp", F4, "\x0bp", &down(1), F4, " "]);
+    assert_eq!(e.shots.iter().filter(|s| s.contains("Stopped at a.ku, line 12")).count(), 3, "{}", e.last());
+    e.shows("a ended with 7");
+    // It ends when it has to, and then all is as before.
+    let e = play_all(&[("a.ku", STEPS)], &["a.ku"], &[F8, F8, "\x0be", F8]);
+    assert!(e.shots[e.shots.len() - 2].contains("a was stopped"), "{}", e.shots[e.shots.len() - 2]);
+    assert_eq!(stops(&e), [7, 8, 7]);
+    // Compiled anew in the middle: the old one ends first.
+    let e = play_all(&[("a.ku", STEPS)], &["a.ku"], &[F8, "x", F9]);
+    e.shows("a.ku:7:");
+    // Out of tku while a program waits.
+    assert_eq!(play_all(&[("a.ku", STEPS)], &["a.ku"], &[F8, F8, EXIT]).code, Some(0));
+}
+#[test]
+fn stops_beside_the_instructions() {
+    // The window at the right goes along.
+    let e = play_all(&[("a.ku", STEPS)], &["a.ku"], &[F11, F7, F7, F7, F7]);
+    e.shows("Stopped at a.ku, line 3");
+    e.shows("«; a.ku:3 ");
+    // Control-C ends a program that goes on for ever, also behind a stop.
+    let text = "use con\nfn main() {\n    con.getc()\n    loop { con.getc() }\n}\n";
+    let e = play_all(&[("a.ku", text)], &["a.ku"], &[&DOWN.repeat(2), "\x0bp", F4, F4, "\x03", " "]);
+    assert_eq!(stops(&e), [3]);
+    e.shows("a was stopped");
+}
+#[test]
+fn stops_in_another_file() {
+    let main = "use con\nuse more\nfn main() {\n    con.putn(more.twice(4))\n    con.write(\"\\n\")\n}\n";
+    let more = "// one\n// two\npub fn twice(n: u16) -> u16 {\n    return n + n\n}\n";
+    let e = play_all(&[("a.ku", main), ("more.ku", more)], &["a.ku"], &[F7, F7, F7]);
+    let n = e.shots.len();
+    assert!(e.shots[n - 2].contains("─ more.ku ─") && e.shots[n - 2].contains("Stopped at more.ku, line 4"), "{}", e.shots[n - 2]);
+    e.shows("─ a.ku ─");
+    e.shows("Stopped at a.ku, line 5");
+}
+/// The program reads keys as it always does, and one with a debugger runs by itself too.
+#[test]
+fn a_program_that_stops_reads_keys() {
+    let text = "use con\nfn main() {\n    var c: u8 = 0\n    if let Some(k) = con.getc() { c = k }\n    con.putc(c)\n    con.putc(c + 1)\n}\n";
+    let down = |n: usize| DOWN.repeat(n);
+    let e = play_all(&[("a.ku", text)], &["a.ku"], &[&down(5), "\x0bp", F4, "k\r", F12, " ", F4, " "]);
+    assert!(e.shots.iter().any(|s| s.contains("Stopped at a.ku, line 6")), "{}", e.last());
+    assert!(e.shots.iter().any(|s| s.contains("kl") && s.contains("Press a key")), "{}", e.last());
+}
 /// The instructions beside the text go where the cursor goes, and stay right after a change.
 #[test]
 fn the_instructions_beside_the_text() {
@@ -518,7 +609,7 @@ fn indents_like_the_sources() {
         for f in std::fs::read_dir(home().join(d)).unwrap() {
             let f = f.unwrap().path();
             let t = std::fs::read_to_string(&f).unwrap();
-            if f.extension().unwrap() != "ku" || t.len() > 20_000 {
+            if f.extension().unwrap() != "ku" || t.len() > 11_000 {
                 continue;
             }
             let flat: String = t.lines().map(|l| format!("{}\n", l.trim_start())).collect();

@@ -91,10 +91,31 @@ start.: lds #top
         sty <p2
         cmpd #0
         beq words.
-        tst ,x
-        bne words.
-; From another one of these: 0, the file, then the words, each with 0 at its end.
-        leax 1,x
+        ldb ,x
+        cmpb #1
+        bhi words.
+; From another one of these: 0, the file, then the words, each with 0 at its end. With 1 in
+; place of 0, path 2 is what the program knows as 3, and 2 is the same as 1.
+        bne 1f
+        ldb <2
+        stb <3
+        ldb #$ff
+        stb <2
+        lda <1
+        cmpa #$ff
+        beq 1f
+        pshs a
+        anda #15
+        os9 $82
+        bcs 2f
+        puls b
+        andb #$f0
+        pshs b
+        ora ,s+
+        sta <2
+        bra 1f
+2:      puls b
+1:      leax 1,x
         stx <p1
 1:      lda ,x+
         bne 1b
@@ -212,6 +233,8 @@ gate.:  clra
         ldu <frame
         ldb 2,u
         ldx 4,u
+        cmpb #243
+        beq swi3.
         cmpb #56
         bhs none.
         leay calls.,pcr
@@ -224,6 +247,13 @@ gate.:  clra
         bcs 1f
         ldu <frame
         std 4,u
+        clra
+        clrb
+        bra 2f
+; Not a call of FUZIX, which has the vector in memory: swi3 goes to X from now on.
+swi3.:  lda #3
+        os9 $0e         ; F$SSWI
+        ldu <frame
         clra
         clrb
         bra 2f
@@ -1527,7 +1557,12 @@ exec:   bsr look
         tst <in
         beq 1f
         leay 128,y
-        clr ,y+
+        clr ,y
+        lda <kid+3
+        bsr pipes
+        bne 4f
+        inc ,y
+4:      leay 1,y
         ldx 4,u         ; for the next kur, the file first
         bsr word
         bcs 8f
@@ -1551,6 +1586,14 @@ exec:   bsr look
         ldx <brk
         bsr args
         bra load
+; A: what is noted of a number. Equal when it is a pipe.
+pipes:  cmpa #$ff
+        beq 1f
+        anda #$f0
+        cmpa #PIPE
+        rts
+1:      tsta
+        rts
 ; X: a word, which goes to Y, unless that comes too near to the stack.
 word:   ldd <frame
         subd #40
@@ -1681,10 +1724,17 @@ spawn:  lda <pn
 1:      pshs a
         os9 $8f
         ldx #kid
-        lda a,x
+        cmpa #2
+        bne 4f
+        lda <kid+3      ; for a child that gets one, 3 goes there
+        lbsr pipes
+        beq 5f
+        lda #2
+4:      lda a,x
         cmpa #$ff
         bne 2f
         lda ,s          ; closed: a program needs something there
+5:      lda <kid+3
 2:      anda #15
         cmpa #3
         bhs 3f

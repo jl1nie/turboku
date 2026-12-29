@@ -7,7 +7,7 @@ use text
 use files
 use proc
 
-const STEP: u16 = 8192          // what goes at once
+var step: u16                   // what goes at once: see start
 const NEAR: u16 = 3000          // so much is around the cursor: more than a screen
 const LOOSE: u16 = 2000         // and so much is free for what is typed
 var origin: [64]u8
@@ -21,6 +21,9 @@ pub var trouble: bool           // it could not be written
 fn temp(which: []u8, to: []mut u8) -> []u8 from to {
     return format(to, "tku{os.getpid()}.{which}")
 }
+// The memory has to hold what is around the cursor on both sides, what is free, and one step
+// more: otherwise what has just gone would come back at once, and so on for ever.
+pub fn start() { step = min(8192, text.free - 2 * NEAR - LOOSE - 256) }
 pub fn more() -> bool { return rest || below != 0 }
 // Whether some of the text is not in memory.
 pub fn any() -> bool { return more() || above != 0 }
@@ -136,7 +139,7 @@ fn end_goes(most: u16) -> bool {
 }
 // How long the next piece behind the memory is.
 fn piece() -> u16 {
-    if below == 0 { return STEP }
+    if below == 0 { return step }
     var b: [16]u8
     var size: [2]u8
     if get(temp("b", &b), below - 2, &size) != 2 { return 0 }
@@ -158,7 +161,7 @@ fn end_comes(n: u16) -> bool {
     return true
 }
 fn front_comes() -> bool {
-    var n = STEP
+    var n = step
     if above < u32(n) { n = u16(above) }
     let to = text.room_before(n)
     var b: [16]u8
@@ -181,19 +184,19 @@ pub fn turn(cur: u16) -> Option<u16> {
     if !little && !(more() && text.len - at < NEAR) && !(above != 0 && at < NEAR) { return None }
     var need: u16 = LOOSE
     let down = more() && text.len - at < NEAR
-    if down { need += piece() } else if above != 0 && at < NEAR { need += STEP }
+    if down { need += piece() } else if above != 0 && at < NEAR { need += step }
     trouble = false
     while text.free < need {
         // What is farther away goes.
         let behind = text.len - at
         if at > behind {
             if at <= NEAR { break }
-            let n = front_goes(min(STEP, at - NEAR))
+            let n = front_goes(min(step, at - NEAR))
             trouble = n == 0
             at -= n
         } else {
             if behind <= NEAR { break }
-            trouble = !end_goes(min(STEP, behind - NEAR))
+            trouble = !end_goes(min(step, behind - NEAR))
         }
         if trouble { return None }
     }

@@ -8,6 +8,7 @@ use str
 use files
 use line
 use syms
+use stops
 
 var file: Option<os.File>       // OUT.t
 var body: []mut u8 = ""
@@ -49,7 +50,22 @@ fn told(at: u16) {
     line.put(from_file)
     line.put(".ku:")
     line.number(l)
+    if !stopped {
+        stops.word(0)
+        stops.word(base)
+        stopped = true
+    }
+    stops.word(base + pc)
+    if single() { line.put(" -") }
     line.end()
+}
+var stopped: bool               // this function has statements
+// The debugger puts two bytes where a program is to stop. When the instruction has only one
+// and somebody goes to what is behind it, that is not possible: the remark ends with "-".
+fn single() -> bool {
+    let c = body[pc]
+    let one = c >= 0x40 && c < 0x60 || c == 0x12 || c == 0x13 || c == 0x19 || c == 0x1d || c >= 0x39 && c < 0x40 && c != 0x3c
+    return one && (pc + 1 == body.len || marks[pc + 1] != 0)
 }
 pub fn open(out: *u8) {
     file = disk.open(files.named(out, "t"))
@@ -70,6 +86,7 @@ pub fn show(n: u16, from: u16, size: u16) {
     if f.len != 0 { from_file = if f.len == s.name.len { source } else { f } }
     next = 0
     said = 0
+    stopped = false
     me = n
     base = s.at
     body = mem.bytes(size)

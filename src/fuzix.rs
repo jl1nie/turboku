@@ -24,6 +24,7 @@ const BACK: u16 = 0xff10;
 
 pub mod errno {
     pub const ENOENT: u16 = 2;
+    pub const ENOSYS: u16 = 38;
     pub const E2BIG: u16 = 7;
     pub const EBADF: u16 = 9;
     pub const EACCES: u16 = 13;
@@ -214,6 +215,8 @@ pub struct World {
     pub tty: Option<Tty>,
     /// Programs may put fences into their memory, see `Fences`.
     pub fences: bool,
+    /// What there is to read at 3, for a program that a debugger runs.
+    pub guide: Vec<u8>,
     /// With one, there is a device from $FE80 to $FE8F: what was done to it, in order. What is
     /// read is how often it was used before.
     pub device: Option<Vec<Use>>,
@@ -273,7 +276,7 @@ struct Proc {
 }
 impl Default for World {
     fn default() -> World {
-        World { lib: None, disk: Disk::Memory(BTreeMap::new()), room: None, here: String::new(), input: vec![], live: false, said: vec![], wrong: vec![], tty: None, fences: false, device: None }
+        World { lib: None, disk: Disk::Memory(BTreeMap::new()), room: None, here: String::new(), input: vec![], live: false, said: vec![], wrong: vec![], tty: None, guide: vec![], fences: false, device: None }
     }
 }
 #[derive(Clone)]
@@ -343,7 +346,8 @@ impl Bus for Mem {
                 self.bad.get_or_insert((a, true));
             }
         }
-        if !(LOW..TOP).contains(&a) {
+        // The vector of swi3, which FUZIX leaves to programs.
+        if !(LOW..TOP).contains(&a) && !(0xfff2..0xfff4).contains(&a) {
             self.bad.get_or_insert((a, true));
             return;
         }
@@ -363,6 +367,10 @@ impl World {
             let read = matches!(to, Open::In);
             Some(Rc::new(RefCell::new(Handle { to, read, write: !read, append: false })))
         }).into();
+        if !self.guide.is_empty() {
+            let b = Rc::new(RefCell::new(std::mem::take(&mut self.guide)));
+            p.open.push(Some(Rc::new(RefCell::new(Handle { to: Open::Pipe(b), read: true, write: false, append: false }))))
+        }
         let (m, cpu) = (&mut p.m, &mut p.cpu);
         (cpu.a, cpu.b, cpu.x, cpu.y, cpu.u) = (0x5a, 0x5a, 0x5a5a, 0x5a5a, 0x5a5a);
         cpu.cc = 0;
@@ -617,6 +625,8 @@ impl World {
                     0
                 })
             }
+            // Only kur knows it: where swi3 goes.
+            243 => Err(ENOSYS),
             _ => return Err(format!("call {n} of FUZIX is not imitated here; the program may still be right")),
         }))
     }

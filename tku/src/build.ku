@@ -8,6 +8,7 @@ use text
 use view
 use files
 use str
+use stops
 
 pub const PATH: u16 = 64
 pub var home: *u8 = "/usr/lib/ku"
@@ -16,6 +17,7 @@ pub var args: [PATH]u8
 pub var level: u8
 pub var alone: bool             // without kur: see menu.ku
 pub var listed: bool            // the instructions are wanted too
+pub var debug: bool             // it runs to stop at statements: the instructions tell where they are
 pub const LINES: u8 = 3
 // The window with messages below the text.
 pub var said: [640]u8
@@ -150,7 +152,9 @@ pub fn found(name: []mut u8) -> bool {
 // The program: build/NAME of a project, otherwise the name of the source without .ku, in
 // the folder that this runs in.
 var out: [PATH]u8
+pub var held: bool              // it runs: it stays the same whatever file is in the window
 pub fn program() -> []u8 {
+    if held { return str.until(&out, 0) }
     let s = source()
     if str.eq(s, ".") { return format(&out, "{line(0)}") }
     var n = s.len
@@ -164,7 +168,7 @@ var made_alone: bool
 var made_listed: bool
 pub fn changed() { made[0] = 0 }
 // Whether it is there, and to compile it again would give the same.
-pub fn ready() -> bool { return str.eq(str.until(&made, 0), source()) && made_level == level && made_alone == alone && (made_listed || !listed) && os.is_there(program()) }
+pub fn ready() -> bool { return str.eq(str.until(&made, 0), source()) && made_level == level && made_alone == alone && (made_listed || !listed && !debug) && os.is_there(program()) }
 // True when there is a program now. Otherwise the messages say why.
 pub fn compile() -> bool {
     changed()
@@ -178,14 +182,14 @@ pub fn compile() -> bool {
     show()
     var how: [4]u8
     format(&how, "-O{level}")
-    var list: [5]Option<*u8>
+    var list: [6]Option<*u8>
     list[0] = Some(&how[0])
     var n: u16 = 1
     if alone {
         list[1] = Some("-k")
         n = 2
     }
-    if listed {
+    if listed || debug {
         list[n] = Some("-S")
         n += 1
     }
@@ -207,12 +211,12 @@ pub fn compile() -> bool {
     let ok = end.code == 0 && end.signal == 0
     var file: [PATH]u8
     while place(many, &file) != 0 { many += 1 }
-    if many != 0 || ok && project { learn() }
+    if many != 0 || ok && (project || debug) { learn() }
     if ok {
         format(&made, "{s}")
         made_level = level
         made_alone = alone
-        made_listed = listed
+        made_listed = listed || debug
     }
     return ok
 }
@@ -250,33 +254,53 @@ fn keep(s: []u8) {
 }
 pub fn screen() {
     tty.normal()
-    if full { tty.write(kept[at..]) }
-    tty.write(kept[..at])
+    replay()
     tty.raw()
 }
-pub fn run() {
+pub fn replay() {
+    if full { tty.write(kept[at..]) }
+    tty.write(kept[..at])
+}
+// Starts the program with its arguments.
+fn start_it(guided: bool) -> Result<proc.Child, u8> {
     var path: [PATH]u8
     format(&path, "./{program()}")
     var words: [PATH]u8
-    var list: [12]Option<*u8>
-    list[0] = Some(&path[0])
-    var n: u16 = 1
+    var list: [14]Option<*u8>
+    var n: u16 = 0
+    // The program that watches it, and where the statements are.
+    var guide: [PATH]u8
+    var table: [PATH + 4]u8
+    if guided {
+        list[0] = Some(&guide[0])
+        list[1] = Some(&table[0])
+        format(&guide, "{home}/ku-debug")
+        format(&table, "{program()}.dbg")
+        n = 2
+    }
+    list[n] = Some(&path[0])
+    n += 1
+    let most = n + 10
     var inside = false
     for i in 0..str.until(&args, 0).len {
         let c = args[i]
         words[i] = c
         words[i + 1] = 0
-        if c == ' ' { words[i] = 0 } else if !inside && n < 11 {
+        if c == ' ' { words[i] = 0 } else if !inside && n < most {
             list[n] = Some(&words[i])
             n += 1
         }
         inside = c != ' '
     }
     list[n] = None
-    term.end()
     at = 0
     full = false
-    let Ok(c) = proc.listen(list[..n + 1]) else {
+    if guided { return proc.guide(list[..n + 1]) }
+    return proc.listen(list[..n + 1])
+}
+pub fn run() {
+    term.end()
+    let Ok(c) = start_it(false) else {
         term.begin()
         say("There is no room for another program")
         return
@@ -288,7 +312,60 @@ pub fn run() {
     }
     let end = proc.wait(c)
     term.begin()
+    ended(&end)
+}
+pub fn ended(end: &proc.End) {
     var note: [80]u8
     clear()
     if end.signal != 0 { say(format(&note, "{program()} was stopped")) } else { say(format(&note, "{program()} ended with {end.code}")) }
+}
+// ---- the program runs, and stops at statements: see targets/fuzix/debug.s ----
+pub fn guide() -> Result<proc.Child, u8> { return start_it(true) }
+// It goes on to one of the stops, or with OVER and INTO to the next statement.
+pub const ON: u8 = 0
+pub const OVER: u8 = 1
+pub const INTO: u8 = 2
+pub fn go_on(c: &proc.Child, how: u8) {
+    var what: [20]u8
+    for b in &what { b.* = 0 }
+    what[0] = 'k'
+    what[1] = 'u'
+    what[2] = how
+    stops.put(what[4..])
+    proc.tell(&c, &what)
+}
+// What it writes, until it stops: where. None when it has ended.
+pub fn follow(c: &proc.Child, shown: bool) -> Option<u16> {
+    var note: [17]u8
+    var k: u16 = 0
+    var got: [64]u8
+    while let Ok(n) = proc.read(&c, &got) && n != 0 {
+        for b in got[..n] {
+            // 27, 0, 'D', the registers with PC as the last one, and S.
+            if k > 2 || k == 0 && b == 27 || k == 1 && b == 0 || k == 2 && b == 'D' {
+                note[k] = b
+                k += 1
+                if k == note.len { return Some(u16(note[13]) << 8 | u16(note[14])) }
+                continue
+            }
+            if k != 0 {
+                pass(note[..k], shown)
+                k = 0
+                if b == 27 {
+                    note[0] = b
+                    k = 1
+                    continue
+                }
+            }
+            var one: [1]u8
+            one[0] = b
+            pass(&one, shown)
+        }
+    }
+    pass(note[..k], shown)
+    return None
+}
+fn pass(s: []u8, shown: bool) {
+    if shown { tty.write(s) }
+    keep(s)
 }

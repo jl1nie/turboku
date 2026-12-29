@@ -127,6 +127,10 @@ pub fn compile_for(src: &str, opt: &codegen::Options, t: &'static project::Targe
     link::build(&front_with(src, opt.range, t)?, opt, t)
 }
 
+/// What runs a program for the debugger of tku.
+pub fn debug() -> Result<Vec<u8>, String> {
+    Ok(text::assemble(&text::parse(include_str!("../targets/fuzix/debug.s"), "debug")?, 0, &Default::default())?.code)
+}
 /// The compiler written in ku for FUZIX: `ku`, its stages, the routines in assembly and the
 /// files that every program can use, in one folder.
 pub fn kit(to: &std::path::Path) -> Result<(), String> {
@@ -146,6 +150,7 @@ pub fn kit(to: &std::path::Path) -> Result<(), String> {
         }
     }
     std::fs::write(to.join("parts"), parts::file(&parts::ours())).map_err(bad)?;
+    std::fs::write(to.join("ku-debug"), debug()?).map_err(bad)?;
     // The library made ahead, by the compiler that is there now.
     let ku = link::Image::fuzix(std::fs::read(to.join("ku")).map_err(bad)?);
     let mut w = fuzix::World::new(fuzix::Disk::Folder(to.into()), b"");

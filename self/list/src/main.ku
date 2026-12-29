@@ -2,7 +2,8 @@
 //
 //     ku-list TREE OUT PARTS NAME
 //
-// comes behind the stage that makes the code and before ku-link, and writes OUT.lst. TREE is what
+// comes behind the stage that makes the code and before ku-link, and writes OUT.lst, and
+// OUT.dbg for the debugger (see stops.ku). TREE is what
 // that stage read: it has the names. OUT.t, OUT.r and OUT.s are the code with its addresses
 // open. PARTS says how long the header is, so where the first function comes. NAME is the first
 // source, without .ku. Before the code of a statement comes a remark with its file and line.
@@ -20,6 +21,7 @@ use files
 use line
 use syms
 use code
+use stops
 
 fn header(parts: *u8) -> u16 {
     files.open(&files.refs, str.from(parts))
@@ -42,6 +44,7 @@ fn main(args: []mut *u8) -> u8 {
     syms.places()
     files.close(&files.syms)
     line.create(files.named(out, "lst"))
+    stops.create(files.named(out, "dbg"))
     code.open(out)
     code.source = str.from(args[4])
     // Where one ends, the next begins.
@@ -69,6 +72,7 @@ fn main(args: []mut *u8) -> u8 {
     files.close(&files.syms)
     syms.variables()
     line.close()
+    stops.close()
     con.write("the instructions are in ")
     con.write(files.named(out, "lst"))
     con.write("\n")

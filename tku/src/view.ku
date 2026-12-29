@@ -3,6 +3,7 @@ use str
 use term
 use frame
 use text
+use stops
 
 pub const FIRST: u8 = 3         // its first line on the screen
 pub const WIDE: u8 = 78
@@ -17,6 +18,7 @@ var top: u16 = 1                // the line at text.marks[TOP]
 var left: u16                   // columns that are out of sight
 pub var want: u16               // the column that up and down try to keep
 pub var block: bool             // it shows
+var barred: [LARGE]bool          // the frame before it shows that the program stops there
 var used: [LARGE]u8              // how many columns of a line have something in them
 // Lines that are to be written again, and from which column on.
 var low: u8 = 255
@@ -65,7 +67,17 @@ pub fn place_of(p: u16, column: u16) -> u16 {
     }
     return q
 }
+// The frame before a line.
+fn bar(r: u8) {
+    let b = stops.is_at(top + u16(r))
+    if b == barred[r] { return }
+    barred[r] = b
+    term.go(FIRST + r, 1)
+    if b { term.putc(0xfe) } else { term.putc(frame.DOWN) }
+}
 fn put(r: u8, start: u16) {
+    bar(r)
+    let waits = stops.now != 0 && top + u16(r) == stops.now
     let lim = left + u16(wide)
     let first = max(left, from)
     if first >= lim { return }
@@ -81,7 +93,7 @@ fn put(r: u8, start: u16) {
             c = ' '
         } else if c < ' ' { c = 0xfe }
         if to > first {
-            term.reverse(block && p >= text.marks[text.FROM] && p < text.marks[text.TO])
+            term.reverse(waits || block && p >= text.marks[text.FROM] && p < text.marks[text.TO])
             for q in x..to { if q >= first && q < lim { term.putc(c) } }
         }
         x = to
@@ -103,11 +115,17 @@ pub fn shift(a: u8, up: bool) {
     }
     term.scroll(FIRST + a, FIRST + high - 1, up)
     if up {
-        for i in a..high - 1 { used[i] = used[i + 1] }
+        for i in a..high - 1 {
+            used[i] = used[i + 1]
+            barred[i] = barred[i + 1]
+        }
         frame_row(high - 1)
         touch(high - 1, high - 1)
     } else {
-        for i in (a..high - 1).rev() { used[i + 1] = used[i] }
+        for i in (a..high - 1).rev() {
+            used[i + 1] = used[i]
+            barred[i + 1] = barred[i]
+        }
         frame_row(a)
         touch(a, a)
     }
@@ -120,6 +138,7 @@ pub fn broken(gone: bool) {
 }
 fn frame_row(r: u8) {
     used[r] = 0
+    barred[r] = false
     term.go(FIRST + r, 1)
     term.putc(frame.DOWN)
     term.go(FIRST + r, wide + 2)
@@ -265,6 +284,7 @@ pub fn show() {
     cursor(x)
 }
 fn nothing(r: u8) {
+    bar(r)
     if used[r] != 0 {
         term.go(FIRST + r, 2)
         term.times(' ', used[r])
@@ -311,6 +331,7 @@ pub fn draw() {
         term.times(' ', wide)
         term.putc(frame.DOWN)
         used[r] = 0
+        barred[r] = false
     }
     frame.edge(FIRST + high, 1, wide + 2, 0xc0, 0xd9, "")
     all()

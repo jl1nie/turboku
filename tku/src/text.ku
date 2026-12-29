@@ -1,6 +1,7 @@
 // The text: one piece of memory with a gap in it, which is where the text changes.
 use mem
 use os
+use stops
 
 var room: []mut u8 = ""
 var gap: u16                    // where it starts
@@ -39,6 +40,14 @@ fn move_to(p: u16) {
 }
 // Memory that nobody uses until the text changes.
 pub fn spare() -> []mut u8 { return room[gap..gap + free] }
+// Lines have come between p and q, or go.
+fn tell(p: u16, q: u16, come: bool) {
+    if stops.here == 0 { return }
+    let k = lines(p, q)
+    if k == 0 { return }
+    let l = base + lines(0, p) + 1
+    if come { stops.came(l, k, begin_of(p) == p) } else { stops.went(l, k) }
+}
 // False when it does not fit.
 pub fn insert(p: u16, s: []u8) -> bool {
     if s.len >= free { return false }
@@ -49,6 +58,7 @@ pub fn insert(p: u16, s: []u8) -> bool {
     free -= s.len
     len += s.len
     for m in &marks { if m.* > p { m.* += s.len } }
+    tell(p, p + s.len, true)
     changed = true
     return true
 }
@@ -68,11 +78,13 @@ pub fn again(p: u16, from: u16, n: u16) -> bool {
     free -= n
     len += n
     for m in &marks { if m.* > p { m.* += n } }
+    tell(p, p + n, true)
     changed = true
     return true
 }
 pub fn delete(p: u16, n: u16) {
     if n == 0 { return }
+    tell(p, p + n, false)
     move_to(p)
     note(p, n, 1)
     free += n

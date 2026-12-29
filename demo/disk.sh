@@ -38,7 +38,7 @@ program() {
 {
 	folder "$w/kit" /usr/lib/ku
 	echo "cd /usr/lib/ku"
-	for p in ku ku-lex ku-parse ku-borrow ku-lower ku-opt ku-gen ku-gen2 ku-cache ku-link ku-list ku-pack; do echo "chmod 0755 $p"; done
+	for p in ku ku-lex ku-parse ku-borrow ku-lower ku-opt ku-gen ku-gen2 ku-cache ku-link ku-list ku-pack ku-debug; do echo "chmod 0755 $p"; done
 	program "$w/kit/ku" /usr/bin            # tku takes the one in /usr/lib/ku
 	program "$w/tku" /usr/bin
 	for g in $games; do program "$w/$g" /usr/bin; done
