@@ -148,6 +148,7 @@ fn dead() {
     turn()
     while let Some(i) = up() {
         behind(i)
+        shorter(i)
         if i.op == ins.LABEL {
             let o = i.s as *Need
             if backs && i.push == 1 && differ(o) { more = true }
@@ -163,6 +164,23 @@ fn dead() {
         } else { through(i) }
     }
     if hit { clean() }
+}
+// Another instruction that does the same and is shorter, as what it changes besides is not needed.
+fn shorter(i: *ins.Ins) {
+    if i.op == ins.STD || i.op == ins.PSHS && i.r == ins.D {
+        // From X, Y or U by way of D.
+        if now.r & ins.D == 0 && i.mode < ins.IXB && let Some(p) = above && p.op == ins.TFR && u8(p.o) == ins.D && p.r >= ins.X {
+            if i.op == ins.PSHS { i.r = p.r } else {
+                i.op = ins.STX
+                if p.r == ins.U { i.op = ins.STU }
+                if p.r == ins.Y { i.op = ins.STY }
+            }
+        }
+    } else if i.op == ins.CMPB && i.mode == ins.IMM && now.r & (ins.B | ins.C) == 0 {
+        if i.o == 1 { i.op = ins.DECB }
+        if u8(i.o) == 255 { i.op = ins.INCB }
+        if i.op != ins.CMPB { i.mode = ins.NO }
+    }
 }
 fn useless(i: *ins.Ins) -> bool {
     let writes = ins.stores(i) || ins.both(i)
