@@ -386,8 +386,9 @@ fn indexed(a: *tree.Ex, x: *tree.Ex, scale: u16, signed: bool) {
         lea(X, X, i.val * scale)
         return
     }
-    if i.op == tree.ZEXT && scale == 1 { i = plain(i.a) }
-    let short = i.w == 1 && scale == 1 && !signed
+    if i.op == tree.ZEXT && scale < 5 { i = plain(i.a) }
+    // `abx`, as often as an element has bytes.
+    let short = i.w == 1 && scale < 5 && !signed
     val(i)
     if i.w == 1 && !short {
         if scale < 256 && !signed && power(scale) == 255 {
@@ -411,7 +412,7 @@ fn indexed(a: *tree.Ex, x: *tree.Ex, scale: u16, signed: bool) {
         to_x(a)
         pull(2 - u8(short))
     }
-    if short { b(0x3a) } else { b2(0x30, 0x8b) }
+    if short { for j in 0..scale { b(0x3a) } } else { b2(0x30, 0x8b) }
     held = None
 }
 fn scaled(n: u16) {
@@ -941,6 +942,10 @@ fn cond(x: *tree.Ex, l: *out.Label, when: bool) {
             // Minus is enough, whatever V says.
             if op == tree.LTS { op = 50 }
             if op == tree.LTS + 1 { op = 51 }
+        } else if n == 1 && op <= tree.NE && c.op == tree.INT && u8(c.val + 1) & 0xfd == 0 {
+            // incb or decb: nobody looks at B behind it.
+            val(a)
+            b(0x5a + (u8(c.val + 1) ^ 2))
         } else if n == 1 { two(0xc1, a, c, 1, op <= tree.NE) } else { two(0x1083, a, c, 2, op <= tree.NE) }
         match op {
             32 => o = 0x27

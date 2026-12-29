@@ -307,6 +307,14 @@ fn instruction() {
         page = x
         x = byte()
     }
+    if x == 0x21 && page == 0 {
+        // A jump over the next byte: `brn`, which has it as its distance.
+        op("fcb")
+        line.put("$21")
+        cost = 3
+        maybe = false
+        return
+    }
     let h = x >> 4
     let l = x & 15
     var name = names[row(h)][u16(l) * 5..u16(l) * 5 + 5]

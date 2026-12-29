@@ -343,6 +343,9 @@ Inside `-O2`:
 - It remembers what is in the registers and does not read the same value again. It also remembers which value the flags stand for, so a `bne` comes right after `dec 3,s`. Values read from memory, however, are forgotten at the head of a loop, so that a loop waiting for an interrupt to change something reads it on every turn.
 - Rotations such as `(x << 1) | (x >> 7)` become `aslb`, `adcb #0`.
 - From the finished sequence, instructions whose results are not used are removed, `ldb ,x` and `leax 1,x` are joined into `ldb ,x+`, and branches are made short.
+- Then come shorter instructions for the same: `tfr x,d` and `std` become `stx`, `cmpb #1` becomes `decb`, and `ldd #0` becomes `clra` and `clrb`, each only when nobody needs what else it changes. A return that stands less than 127 bytes before is jumped to when it takes more than two bytes.
+- A jump over one instruction of one byte is the one byte `$21`, at every level. That is `brn`, which never jumps, with the instruction as its distance. Listings show it as `fcb $21`.
+- With `-O0` and `-O1`, a jump that is too far for two bytes goes by way of the next jump to the same place, if one is near enough. The address of an element of 2 to 4 bytes is made with `abx`, once for each byte.
 - Parameters saved at the start are pushed together under the return address with `pshs`.
 - What a function does first (push U and Y, make room on the stack, put the parameters in their places) is moved to where it is first needed. A way that ends before that has only its `rts`, and reads through the pointer that came in X; the other ways do the same as ever, only later, so none is slower. It can wait until something uses U, Y or the stack, or changes a register with a parameter in it that is still wanted, or until a way joins on which it is done already. Where a way without it joins and nobody needs it any more, it is undone before that (the only case in which a way becomes a little slower). The variables for U and Y are chosen before this, as if everything were done at the start.
 - Variables without a first value are written out together, first, by `ku-opt`. `ku-link` lays them out in that order, so `ku-opt` knows the distances between them. If arrays read with the same index lie within 127 bytes of each other, one pointer reads them all (`sw[j]` becomes `24,u`).
@@ -426,20 +429,20 @@ Sizes when compiled by itself (bytes), and cycles to compile (all stages togethe
 
 | Stage | `-O0` | `-O1` | `-O2` | To compile with `-O0` | With `-O1` | With `-O2` |
 |---|---|---|---|---|---|---|
-| `ku-lex` | 21,273 | 20,623 | 19,750 | 134 | 215 | 481 |
-| `ku-parse` | 41,824 | 40,093 | 38,344 | 378 | 629 | 1,341 |
-| `ku-borrow` | 20,283 | 18,782 | 17,571 | 167 | 297 | 801 |
-| `ku-lower` | 37,237 | 35,030 | 33,783 | 312 | 551 | 1,197 |
-| `ku-opt` | 32,151 | 29,869 | 28,635 | 290 | 540 | 1,189 |
-| `ku-gen` | 18,889 | 17,930 | 16,753 | 169 | 289 | 596 |
-| `ku-gen2` | 38,681 | 36,931 | 34,797 | 344 | 595 | 1,305 |
-| `ku-link` | 5,472 | 5,260 | 4,524 | 50 | 78 | 195 |
-| `ku-cache` | 7,534 | 7,199 | 6,540 | 74 | 118 | 291 |
+| `ku-lex` | 21,408 | 20,738 | 19,691 | 132 | 207 | 400 |
+| `ku-parse` | 41,897 | 40,005 | 37,492 | 372 | 594 | 1,082 |
+| `ku-borrow` | 22,173 | 20,315 | 18,671 | 180 | 306 | 677 |
+| `ku-lower` | 37,343 | 34,883 | 32,996 | 306 | 523 | 997 |
+| `ku-opt` | 32,720 | 30,244 | 28,088 | 288 | 520 | 965 |
+| `ku-gen` | 19,186 | 18,171 | 16,680 | 169 | 282 | 509 |
+| `ku-gen2` | 39,771 | 37,876 | 35,224 | 349 | 587 | 1,111 |
+| `ku-link` | 8,755 | 8,480 | 7,335 | 74 | 118 | 237 |
+| `ku-cache` | 7,746 | 7,397 | 6,636 | 75 | 117 | 252 |
 
 - At every level, compiling again gives the same result to the byte.
 - These are for a first compilation, without an earlier result. `-O2` includes what is kept for the next time.
 - The cycles were measured in the environment that imitates the calls of FUZIX, running the stages as compiled by the Rust version with `--size --no-inline`. Time for reading and writing the disk is not included. Most of the time of `-O2` is spent in `ku-gen2`.
-- Memory is shortest when `ku-parse` compiles `ku-gen2`, itself or `ku-lower`. A `ku-parse` made with `-O2` has about 4.6KB left, with `-O1` about 2.9KB, with `-O0` about 1.1KB (the one distributed is about as small as `-O2`). Declarations have only the fields their kind needs (constant 8, variable 10, function 12, type 14, `own struct` 16 bytes), and identical parameter lists are stored once. Fields of a struct and variants of an enum lie side by side (4 bytes each, 2 for a value a variant holds), and where the next one is is remembered as a distance. Strings are read into the start of the free memory and then copied into the tree. There can be up to 200 types while compiling one function. The marks for following owned values (line numbers and the like) are attached only to functions that touch such values. For `ku-gen2` it is short when compiling `ku-parse`: about 4.2KB left when made with `-O2`, 2.2KB with `-O1`, 0.6KB with `-O0`. An instruction takes 11 bytes, and a large function has more than 700. `ku-lower` has 4.7KB or more left at every level.
+- Memory is shortest when `ku-parse` compiles `ku-gen2`, itself or `ku-lower`. A `ku-parse` made with `-O2` has about 5.2KB left, with `-O1` about 2.7KB, with `-O0` about 0.8KB (the one distributed is about as small as `-O2`). Declarations have only the fields their kind needs (constant 8, variable 10, function 12, type 14, `own struct` 16 bytes), and identical parameter lists are stored once. Fields of a struct and variants of an enum lie side by side (4 bytes each, 2 for a value a variant holds), and where the next one is is remembered as a distance. Strings are read into the start of the free memory and then copied into the tree. There can be up to 200 types while compiling one function. The marks for following owned values (line numbers and the like) are attached only to functions that touch such values. For `ku-gen2` it is short when compiling `ku-lower`: about 4.6KB left when made with `-O2`, 2.0KB with `-O1`, 0.1KB with `-O0`. An instruction takes 11 bytes, and a large function has more than 700. `ku-lower` has 3.4KB or more left at every level.
 - FUZIX guarantees 1KB of stack. Expressions nest deeply in `ku-gen2`, so its variables were reduced to give it about 1.4KB. Compiled by itself with `-O2`, it uses about 1.0KB of that (the length of the paths in the arguments uses the same space). An expression too deep even for that stops with "something is nested too deep".
 
 ## 26. How views are checked

@@ -89,9 +89,17 @@ fn with(c: &Stages, files: &[(&str, &str)], level: u8) -> Result<Image, String> 
 }
 fn with_tree(c: &Stages, files: &[(&str, &str)], level: u8) -> Result<(Image, Vec<u8>), String> {
     let mut d = compiler().1.clone();
+    let mut parts = texts();
     for (n, t) in files {
-        d.insert(format!("src/{n}.ku"), t.as_bytes().to_vec());
+        let Some(m) = n.strip_suffix(".s") else {
+            d.insert(format!("src/{n}.ku"), t.as_bytes().to_vec());
+            continue;
+        };
+        for l in t.lines().filter_map(|l| l.split_once(':')).filter(|l| l.0.starts_with(|c: char| c.is_ascii_alphabetic())) {
+            parts.insert(format!("{m}.{}", l.0), ku::modules::part(t, l.0).unwrap().into());
+        }
     }
+    if parts.len() > texts().len() { d.insert("lib/parts".into(), ku::parts::file(&parts.into_iter().collect::<Vec<_>>())); }
     let mut d = step(&c.lex, d, &["ku-lex", "out.j", files[0].0, "src", "lib"])?;
     d.insert("ku-lex".into(), c.lex.code.clone());
     let d = step(&c.parse, d, &["ku-parse", "out.j", "out.k0"])?;
@@ -2023,6 +2031,140 @@ fn waiting() {
         for level in 0..3 {
             assert!(reads(&with(&compiler().0, &[("main", src)], level).unwrap()), "-O{level}: {src}")
         }
+    }
+}
+/// Parts that somebody else made, with registers and a direct page of their own: arguments and
+/// results go as ABI-6809.md says, and U, Y, S and DP come back on both sides.
+#[test]
+fn parts_of_others() {
+    // `page`: uses a page of its own by direct addresses. `back`: calls what it got twice, and
+    // looks at U, Y, S and DP after that. `both`: gives DP back, calls, and takes its page again.
+    // `frame`: as compilers for C make them, a frame in U, and everything else is spoiled.
+    let low = "
+page:   pshs dp,u,y
+        stb ,-s
+        tfr x,d
+        adda #1
+        tfr a,dp
+        lda ,s+
+        sta <$10
+        inc <$10
+        ldu #$1234
+        ldy #$4321
+        ldb <$10
+        ldx #$5555
+        puls dp,u,y,pc
+back:   pshs dp,u,y
+        ldu #$1357
+        ldy #$2468
+        leas -4,s
+        std ,s
+        sts 2,s
+        tfr x,d
+        jsr [,s]
+        jsr [,s]
+        cmps 2,s
+        bne 1f
+        cmpu #$1357
+        bne 1f
+        cmpy #$2468
+        bne 1f
+        pshs d
+        tfr dp,a
+        cmpa 6,s
+        puls d
+        bne 1f
+        leas 4,s
+        puls dp,u,y,pc
+1:      ldd #$dead
+        leas 4,s
+        puls dp,u,y,pc
+both:   pshs dp,u,y
+        tfr x,u
+        pshs d
+        tfr u,d
+        adda #1
+        tfr a,dp
+        lda #7
+        sta <$20
+        lda 2,s
+        tfr a,dp
+        ldd #100
+        puls x
+        jsr ,x
+        tfr d,x
+        tfr u,d
+        adda #1
+        tfr a,dp
+        lda <$20
+        cmpa #7
+        beq 1f
+        ldx #0
+1:      tfr x,d
+        puls dp,u,y,pc
+frame:  pshs u,y
+        tfr s,u
+        leas -6,s
+        std -2,u
+        stx -4,u
+        ldd 6,u
+        addd -4,u
+        addd -2,u
+        ldx #$aaaa
+        ldy #$bbbb
+        andcc #$fe
+        leas ,u
+        puls u,y,pc
+";
+    let ku = "unsafe
+pub extern fn page(at: *u8, v: u8) -> u8
+pub extern fn back(f: fn(u16) -> u16, n: u16) -> u16
+pub extern fn both(at: *u8, f: fn(u16) -> u16) -> u16
+pub extern fn frame(a: u16, b: u16, c: u16) -> u16
+";
+    let main = "unsafe
+use low
+var n: u8
+var sum: u16
+var wide: u32
+var room: [512]u8
+fn add(x: u16) -> u16 {
+    n += 1
+    sum += x
+    wide += 70000
+    return x * 2 + u16(n)
+}
+fn main() {
+    var k: u16 = 0
+    for i in 0..3 {
+        sum = sum + i
+        k += u16(low.page(&room[0], u8(i) + 40))
+        k += low.back(add, 10 + i)
+        k += low.both(&room[0], add)
+        k += low.frame(sum, k, u16(n))
+    }
+    print(\"{n} {sum} {wide} {k}\")
+}
+";
+    // The same in here.
+    let (mut n, mut sum, mut wide, mut k) = (0u8, 0u16, 0u32, 0u16);
+    for i in 0..3u16 {
+        sum += i;
+        k += i + 41;
+        let mut add = |x: u16| {
+            n += 1;
+            sum += x;
+            wide += 70000;
+            x * 2 + n as u16
+        };
+        let x = add(10 + i);
+        k += add(x);
+        k += add(100);
+        k = k + sum + k + n as u16
+    }
+    for level in 0..3 {
+        let i = with(&compiler().0, &[("main", main), ("low", ku), ("low.s", low)], level).unwrap_or_else(|e| panic!("-O{level}: {e}"));
+        assert_eq!(run(&i, &["x"]), Ok((0, format!("{n} {sum} {wide} {k}"))), "-O{level}");
     }
 }
 /// The files of a stage, or of tku, main first.

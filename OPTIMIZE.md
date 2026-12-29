@@ -150,6 +150,7 @@ Of the variables that could not go in U and Y, put those used most in the direct
 | Turn a multiplication that calls a routine into an addition per turn | `product` in `loops.ku` | `list16` 36% |
 | Use the value read by the condition, and the flags of the counter, without making them again | `turns` in `gen.ku`, `to_zero` in `loops.ku` | `insertion_sort` 15%, `isort` 13% |
 | Count short loops in A | `in_a` in `peep.ku` | `memops` 21% |
+| Shorter instructions for values that go through D, for comparing with 1, for `ldd #0`, and for a jump over one byte; returns are used twice | `shorter`, `over_one` and `return_of` in `peep.ku` | The compiler is 2.2% smaller, the speed stays |
 
 ### What remains
 
@@ -161,7 +162,7 @@ Most of what is slow is slow because a value already at hand is thrown away and 
 
 ## What to watch
 
-- **It must be able to compile itself.** `ku-gen2` is 32,845 bytes and has 4.1KB of memory left when compiling a large function. A `ku-gen2` made with `-O1`, however, has only about 1.1KB, and the `compiles_itself` test must pass with that too. If it runs short, split the largest function (splitting `simp.bin` gained more than 1.4KB). A `ku-parse` made with `-O0` has 1.1KB left when compiling `ku-gen2` (the largest functions are `switch` and `call`). One optimization may add about 500 bytes at most. Do not move `mem.start(0xda80)` or the depth of the stack (FUZIX guarantees 1KB; it is about 1.4KB now) either.
+- **It must be able to compile itself.** `ku-gen2` is 35,224 bytes and has 4.6KB of memory left when compiling a large function. A `ku-gen2` made with `-O1`, however, has only about 2.0KB, one made with `-O0` about 0.1KB, and the `compiles_itself` test must pass with these too. If it runs short, split the largest function (splitting `simp.bin` gained more than 1.4KB). A `ku-parse` made with `-O0` has 0.8KB left when compiling `ku-gen2` (the largest functions are `switch` and `call`). One optimization may add about 500 bytes at most. Do not move `mem.start(0xda80)` or the depth of the stack (FUZIX guarantees 1KB; it is about 1.4KB now) either.
 - **The speed of `ku-gen2` itself.** Compiling all stages with `-O2` takes 4.1 billion cycles (the 7 stages without `ku-cache`), most of it in `ku-gen2`. For each of the 1 to 5 placements tried, `gen.build` and `peep.tidy` run from the start. A change that adds trials has to be timed as well.
 - **What cannot be written.** `own` is a reserved word. The whole grammar is in `LANGUAGE.md`.
 - Only reads and writes that are not of a device (`look.is_io`) may be removed.
@@ -197,5 +198,5 @@ One commit per optimization. Writing the values of `stages 2` before and after, 
 | `main.ku` | Reads the tree and hands over the functions one by one |
 | `place.ku` | Tries the choices of variables for U and Y and writes the best |
 | `gen.ku` | Turns expressions and statements into instructions. `best` tries the ways in turn, and `f` (Facts) remembers what is in the registers. `turns` cuts what is known at the head of a loop down to what still holds when a turn comes back, and compiles it again |
-| `peep.ku` | Removes unused results, joins pointer moves, links branches, decides the frame, writes the bytes |
+| `peep.ku` | Removes unused results, joins pointer moves, links branches, takes shorter instructions, decides the frame, writes the bytes |
 | `ins.ku` | The table of instructions, with their sizes and cycles |

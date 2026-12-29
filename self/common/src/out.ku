@@ -8,7 +8,7 @@ pub struct Label { at: u16, used: bool }
 // Places in the code, in order.
 struct Mark { next: Option<*Mark>, at: u16, what: u16, kind: u8 }
 struct Marks { head: Option<*Mark>, last: Option<*Mark> }
-var jumps: Marks                // what: to which Label, kind: 0 short, 1 long, 2 gone
+var jumps: Marks                // what: to which Label, kind: 0 short, 1 long, 2 gone, 3 over one byte
 // Two bytes that become an address: of a symbol, or behind those of a part.
 var refs: Marks
 
@@ -88,10 +88,24 @@ fn moved(at: u16) -> u16 {
 fn grown(j: *Mark) -> u16 {
     if j.kind == 0 { return 0 }
     if j.kind == 2 { return 0xfffe }
+    if j.kind == 3 { return 0xffff }
     if mem.code[j.at] == 0x20 { return 1 }
     return 2
 }
 
+// Too far for a short one: to the next jump that goes to the same place, or else a long one.
+fn relay(j: *Mark) {
+    var rest = j.next
+    while let Some(k) = rest && k.at - j.at < 120 {
+        if k.what == j.what && mem.code[k.at] == 0x20 {
+            // A mark begins with where it is, as a label does.
+            j.what = (&k.at) as u16
+            return
+        }
+        rest = k.next
+    }
+    j.kind = 1
+}
 // Complete: sizes the jumps and writes it.
 pub fn finish(sym: u16) {
     let at = obj.here
@@ -112,10 +126,15 @@ pub fn finish(sym: u16) {
                     j.kind = 2
                     change = true
                     again()
+                } else if code[j.at] == 0x20 && to == j.at + 3 {
+                    // `brn` with that byte as its distance does nothing.
+                    j.kind = 3
+                    change = true
+                    again()
                 } else {
                     let far = (moved(to) - (j.at + d + 2)) as i16
                     if far < -128 || far > 127 {
-                        j.kind = 1
+                        relay(j)
                         change = true
                         again()
                     }
@@ -151,6 +170,9 @@ pub fn finish(sym: u16) {
                 obj.put(op)
                 obj.put(u8(to - (obj.here + 2)))
                 obj.here += 2
+            } else if j.kind == 3 {
+                obj.put(0x21)
+                obj.here += 1
             } else if j.kind == 1 {
                 if op == 0x20 {
                     obj.put(0x16)
