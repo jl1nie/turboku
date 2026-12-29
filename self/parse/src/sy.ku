@@ -208,9 +208,18 @@ pub fn fresh(k: u8, a: u8, b: u8, n: u16) -> u8 {
 }
 // ANY or INT, until more is known.
 pub fn unknown(k: u8) -> u8 { return fresh(k, 0, 0, 0) }
+// Most types are asked for again soon: where the last ones were found.
+const FOUND: u8 = 32
+var found: [FOUND]u8
 pub fn make(k: u8, a: u8, b: u8, n: u16) -> u8 {
+    let last = &found[(k ^ a) & (FOUND - 1)]
+    let l = last.*
+    if l < types && kind[l] == k && ta[l] == a && tb[l] == b && tn[l] == n { return l }
     for t in 10..types {
-        if kind[t] == k && ta[t] == a && tb[t] == b && tn[t] == n { return t }
+        if kind[t] == k && ta[t] == a && tb[t] == b && tn[t] == n {
+            last.* = t
+            return t
+        }
     }
     if brief {
         for t in temps..u8(TYPES) {

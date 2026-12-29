@@ -61,14 +61,28 @@ pub fn branch(op: u8, l: *Label) {
     byte(op)
     byte(0)
 }
-// Where a place is once the jumps before it have their sizes.
+// Where a place is once the jumps before it have their sizes. Most are asked for in order, so
+// it goes on from the last one: the first jump that is not before it, and what those before
+// it have grown.
+var ahead: Option<*Mark>
+var so_far: u16
+var asked: u16
+fn again() {
+    ahead = jumps.head
+    so_far = 0
+    asked = 0
+}
 fn moved(at: u16) -> u16 {
-    var d: u16 = 0
-    var rest = jumps.head
+    if at < asked { again() }
+    asked = at
+    var d = so_far
+    var rest = ahead
     while let Some(j) = rest && j.at < at {
         d += grown(j)
         rest = j.next
     }
+    ahead = rest
+    so_far = d
     return at + d
 }
 fn grown(j: *Mark) -> u16 {
@@ -85,6 +99,7 @@ pub fn finish(sym: u16) {
     let n = mem.n
     obj.record('A', sym, at)
     var change = true
+    again()
     while change {
         change = false
         // `d` is how far the jump at hand has moved.
@@ -96,11 +111,13 @@ pub fn finish(sym: u16) {
                 if code[j.at] == 0x20 && to == j.at + 2 {
                     j.kind = 2
                     change = true
+                    again()
                 } else {
                     let far = (moved(to) - (j.at + d + 2)) as i16
                     if far < -128 || far > 127 {
                         j.kind = 1
                         change = true
+                        again()
                     }
                 }
             }
