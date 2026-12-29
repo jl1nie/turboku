@@ -185,7 +185,6 @@ fn heading() {
     letter = load.byte()
     held = 0
     if letter == 0 { return }
-    if !walk.marks { load.origin() }
     if letter == 'O' { return }
     id = load.num()
     let n = load.num()

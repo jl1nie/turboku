@@ -31,7 +31,7 @@ fn main(args: []mut *u8) -> u8 {
     syms.all = mem.keep(n * sizeof(syms.Sy)) as *syms.Sy
     for i in 0..n { syms.all[i] = syms.Sy(0, 0, 0, 0, 0, 0, 0) }
     // Where everything is, and who calls whom.
-    var lines: u16 = 0
+    var lines: u32 = 0
     loop {
         let k = load.byte()
         if k == 0 { break }
@@ -65,8 +65,8 @@ fn main(args: []mut *u8) -> u8 {
                 opt.map(b, opt.CALLS)
                 s.lent = opt.lent
                 s.ret = fun.ret
-                s.size = load.here() - start - fun.extra
-                lines += fun.extra
+                s.size = u16(load.here() - start) - fun.extra
+                lines += u32(fun.extra)
             }
             _ => {}
         }

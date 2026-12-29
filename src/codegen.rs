@@ -853,6 +853,9 @@ impl Gen<'_> {
                         return;
                     }
                     self.ev(e);
+                    if self.facts().x.contains(e) {
+                        return;
+                    }
                     let d = self.facts();
                     self.emit("tfr", Arg::Pair(R::D, R::X));
                     self.fx().d = d.d;
@@ -1204,6 +1207,16 @@ impl Gen<'_> {
         self.f = Some(Facts::default());
         self.nz = None
     }
+    /// A division gives both: D is how often it goes, and X what is left. That is known then
+    /// for the other one, too. `left`: the one that gives what is left.
+    fn both(&mut self, e: &Ex, op: Op, left: Op, a: &Ex, b: &Ex) {
+        if self.f.is_some() && !e.has_io() && !e.has_call() {
+            self.fx().x.push(Ex::bin(left, a.clone(), b.clone()))
+        }
+        if op == left {
+            self.emit("tfr", Arg::Pair(R::X, R::D))
+        }
+    }
     fn bin2(&mut self, e: &Ex, op: Op, a: &Ex, b: &Ex) {
         match op {
             // A byte with a constant above it.
@@ -1335,9 +1348,7 @@ impl Gen<'_> {
             Op::DivU | Op::RemU => {
                 self.two_words(a, b);
                 self.help("__div16");
-                if op == Op::RemU {
-                    self.emit("tfr", Arg::Pair(R::X, R::D))
-                }
+                self.both(e, op, Op::RemU, a, b)
             }
             Op::DivS | Op::RemS => {
                 if op == Op::DivS
@@ -1362,9 +1373,7 @@ impl Gen<'_> {
                 }
                 self.two_words(a, b);
                 self.help("__divs16");
-                if op == Op::RemS {
-                    self.emit("tfr", Arg::Pair(R::X, R::D))
-                }
+                self.both(e, op, Op::RemS, a, b)
             }
             Op::Shl => match b.as_int() {
                 Some(n) => self.shl(a, n),

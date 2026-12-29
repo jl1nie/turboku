@@ -15,8 +15,10 @@ pub fn putn(n: u16) {
     var rest = n
     while at > 0 {
         at -= 1
+        // In this order it is one division: it gives both.
+        let more = rest / 10
         text[at] = u8(rest % 10) + '0'
-        rest /= 10
+        rest = more
         if rest == 0 { break }
     }
     write(text[at..])

@@ -11,8 +11,8 @@ var file: Option<os.File>
 var buf: [rooms.IN]u8
 var at: u16
 var end: u16
-var base: u16                   // where buf is, counted from `from`
-var from: u32
+var base: u32                   // where buf is: the file may be longer than a word can say
+var start: u32
 pub fn open(name: *u8) {
     let Some(f) = disk.open(str.from(name)) else { say.bad("cannot open the file between the stages") }
     file = Some(f)
@@ -21,35 +21,23 @@ pub fn open(name: *u8) {
     byte()
     byte()
 }
-// Places count from here on: the file may be longer than a word can say.
-pub fn origin() {
-    from += u32(base + at)
-    base = 0 - at
-}
-// Where that was, for the whole file; and back to it.
-pub fn began() -> u32 { return from }
-pub fn back(to: u32) {
-    from = to
-    disk.go(&file, from, 0)
-    base = 0
-    at = 0
-    end = 0
-}
 // Where the next byte is, and going there.
-pub fn here() -> u16 { return base + at }
-pub fn go(pos: u16) {
-    if pos - base < end { at = pos - base } else {
-        disk.go(&file, from, pos)
+pub fn here() -> u32 { return base + u32(at) }
+pub fn go(pos: u32) {
+    if pos >= base && pos - base < u32(end) { at = u16(pos - base) } else {
+        disk.go(&file, pos, 0)
         base = pos
         at = 0
         end = 0
     }
 }
+// Something begins here, and where that was.
+pub fn origin() { start = here() }
+pub fn began() -> u32 { return start }
 pub fn close() { file = None }
 pub fn byte() -> u8 {
     if at == end {
-        base += end
-        if base < end && from == 0 { say.bad("the file between the stages is too long") }
+        base += u32(end)
         at = 0
         end = disk.read(&file, &buf)
         if end == 0 { say.bad("the file between the stages is damaged") }

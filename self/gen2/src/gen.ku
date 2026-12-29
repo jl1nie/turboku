@@ -764,7 +764,7 @@ fn to_x(e: *tree.Ex) {
             return
         }
         ev(e)
-        tfr(ins.D, ins.X)
+        if !has_x(e) { tfr(ins.D, ins.X) }
     }
     if look.pure(e) { know_x(e) }
 }
@@ -1184,6 +1184,12 @@ fn help(name: *u8, n: u8) {
     clear()
     nz = 0
 }
+// A division gives both: D is how often it goes, and X what is left. That is known then for
+// the other one, too. `op`: the one that gives what is left.
+fn both(e: *tree.Ex, op: u8) {
+    if look.pure(e) { know_x(tree.node(op, 2, e.val, e.a, e.b)) }
+    if e.op == op { tfr(ins.X, ins.D) }
+}
 fn bin2(e: *tree.Ex) {
     let a = e.a
     let b = e.b
@@ -1206,7 +1212,7 @@ fn bin2(e: *tree.Ex) {
         tree.DIVU | tree.REMU => {
             best(WORDS, 3, op, a, b)
             help("__div16", 7)
-            if op == tree.REMU { tfr(ins.X, ins.D) }
+            both(e, tree.REMU)
         }
         tree.DIVS | tree.REMS => {
             if op == tree.DIVS && b.op == tree.INT && b.val > 1 && b.val < 256 && b.val & (b.val - 1) == 0 {
@@ -1227,7 +1233,7 @@ fn bin2(e: *tree.Ex) {
             }
             best(WORDS, 3, op, a, b)
             help("__divs16", 8)
-            if op == tree.REMS { tfr(ins.X, ins.D) }
+            both(e, tree.REMS)
         }
         tree.SHL => if b.op == tree.INT { left(a, b.val) } else { shift(ins.ASLB, ins.ROLA, a, b) }
         tree.SHRU | tree.SHRS => {

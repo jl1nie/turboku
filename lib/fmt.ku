@@ -46,8 +46,10 @@ pub fn digits(n: u16, shape: u16) -> []u8 {
             room[at] = hex(u8(rest))
             rest >>= 4
         } else {
+            // In this order it is one division: it gives both.
+            let more = rest / 10
             room[at] = u8(rest % 10) + '0'
-            rest /= 10
+            rest = more
         }
         if rest == 0 { break }
     }

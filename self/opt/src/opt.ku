@@ -881,6 +881,8 @@ fn taker(s: *tree.St, v: *tree.Var, e: *tree.Ex) -> Option<*tree.St> {
             return rest
         }
         if n != 0 { return None }
+        // A division stays in front: what is left of it is there, too, if somebody asks next.
+        if e.w == 2 && (e.op == tree.DIVU || e.op == tree.DIVS) { return None }
         match t.op {
             tree.SET => if calls != 0 || io && other || call || uses(e, t.a as *tree.Var) != 0 { return None }
             tree.STORE | tree.EXPR => if calls != 0 || load || call { return None }
