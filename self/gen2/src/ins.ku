@@ -3,6 +3,7 @@ unsafe
 use mem
 use tree
 
+// Cut behind what it uses: see `size`.
 pub struct Ins {
     next: Option<*Ins>
     op: u8
@@ -10,8 +11,8 @@ pub struct Ins {
     r: u8                       // a register, or what a call, a return or a branch needs to know
     push: u8                    // bytes on the stack below the frame
     w: u8                       // how often it runs, as its place in gen.often
-    s: u16                      // a variable, a label, or the number of a symbol
     o: u16                      // number or distance; of a label its position
+    s: u16                      // a variable, a label, or the number of a symbol
 }
 // Registers, also as sets.
 pub const A: u8 = 1
@@ -123,6 +124,14 @@ pub const RET: u8 = 76          // r: registers it gives
 pub const ENTER: u8 = 77
 pub const JMP: u8 = 78          // through the table behind the label s, by B
 pub const FDB: u8 = 79          // the address of the label s
+
+// How many bytes one takes: `o` and `s` are only there when the operand has them. What changes an
+// instruction later may not give it an operand that needs more.
+let sizes: [15]u8 = [7, 9, 11, 9, 11, 9, 11, 11, 9, 7, 7, 9, 9, 11, 11]
+pub fn size(op: u8, mode: u8) -> u8 {
+    if op >= LABEL && op != RET { return 11 }
+    return sizes[mode]
+}
 
 // First byte, for those with an operand that of a number (a 0x10 or 0x11 before it: see `page`).
 let codes: [72]u8 = [

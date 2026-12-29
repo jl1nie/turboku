@@ -271,22 +271,25 @@ const GEU: u8 = 35
 const LEU: u8 = 36
 const GES: u8 = 39
 const LES: u8 = 40
+fn numbers(op: u8, w: u8, x: u16, y: u16) -> *tree.Ex {
+    let a = sx(x, w)
+    let b = sx(y, w)
+    var r = x == y
+    match op & 0xfe {
+        tree.LTU => r = x < y
+        LEU => r = x <= y
+        tree.LTS => r = a < b
+        LES => r = a <= b
+        _ => {}
+    }
+    return int(1, u16(r == (op & 1 == 0)))
+}
 pub fn cmp(o: u8, x: *tree.Ex, y: *tree.Ex) -> *tree.Ex {
     var op = o
     let w = x.w
     if x.op == tree.INT {
         if y.op != tree.INT { return cmp(swapped(op), y, x) }
-        let a = sx(x.val, w)
-        let b = sx(y.val, w)
-        var r = x.val == y.val
-        match op & 0xfe {
-            tree.LTU => r = x.val < y.val
-            LEU => r = x.val <= y.val
-            tree.LTS => r = a < b
-            LES => r = a <= b
-            _ => {}
-        }
-        return int(1, u16(r == (op & 1 == 0)))
+        return numbers(op, w, x.val, y.val)
     }
     let signed = op >= tree.LTS
     if w == 2 {

@@ -17,6 +17,10 @@ const LENT: u16 = 20
 const GONE: u16 = 5             // bytes of a function for each time that it goes through them
 const ONCE: u16 = 400
 const DEEP: u8 = 6
+// Nothing more goes into a function when its tree would get larger than this: ku-gen2 needs about
+// 14 KB for a tree of 6 KB. A byte of the file makes about 6 of a tree.
+const LARGE: u16 = 4000
+const GROWS: u16 = 6
 // Calls of the statement at hand that are still to come, and how many of them go away.
 var left: u8
 var todo: u8
@@ -27,7 +31,7 @@ var out: opt.Lst                // the list being made
 fn fits(e: *tree.Ex) -> bool {
     if e.op != tree.CALL || e.val & tree.VIA != 0 || deep >= DEEP { return false }
     let s = syms.of((e as *tree.Call).f)
-    if s.kind != 'F' || s.flags & (syms.ACTIVE | syms.NEVER) != 0 || mem.used() > 6000 { return false }
+    if s.kind != 'F' || s.flags & (syms.ACTIVE | syms.NEVER) != 0 || mem.used() + s.size * GROWS > LARGE { return false }
     // A variable that is only lent needs no address any more, and what goes through it is a move.
     var room = inner
     var size = s.size

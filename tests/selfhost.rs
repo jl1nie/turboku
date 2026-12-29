@@ -76,18 +76,26 @@ fn compiler() -> &'static (Stages, BTreeMap<String, Vec<u8>>) {
     })
 }
 fn step(i: &Image, d: BTreeMap<String, Vec<u8>>, args: &[&str]) -> Result<BTreeMap<String, Vec<u8>>, String> {
+    step_said(i, d, args).map(|r| r.0)
+}
+fn step_said(i: &Image, d: BTreeMap<String, Vec<u8>>, args: &[&str]) -> Result<(BTreeMap<String, Vec<u8>>, String), String> {
     let mut w = World::new(Disk::Memory(d), b"");
     // Only stages that say where are watched.
     w.fences = true;
     let e = w.run(i, None, args, 8_000_000_000).map_err(|e| format!("{}: {e}", args[0]))?;
     let Disk::Memory(d) = w.disk else { unreachable!() };
-    if e.b != 0 { Err(String::from_utf8_lossy(&e.said).into_owned()) } else { Ok(d) }
+    let said = String::from_utf8_lossy(&e.said).into_owned();
+    if e.b != 0 { Err(said) } else { Ok((d, said)) }
 }
 /// Compile files with a compiler for FUZIX: the program, or what it says.
 fn with(c: &Stages, files: &[(&str, &str)], level: u8) -> Result<Image, String> {
     with_tree(c, files, level).map(|r| r.0)
 }
 fn with_tree(c: &Stages, files: &[(&str, &str)], level: u8) -> Result<(Image, Vec<u8>), String> {
+    with_free(c, files, level).map(|r| (r.0, r.1))
+}
+/// Also how many bytes the stage that makes the instructions had left when it was shortest.
+fn with_free(c: &Stages, files: &[(&str, &str)], level: u8) -> Result<(Image, Vec<u8>, usize), String> {
     let mut d = compiler().1.clone();
     let mut parts = texts();
     for (n, t) in files {
@@ -106,10 +114,11 @@ fn with_tree(c: &Stages, files: &[(&str, &str)], level: u8) -> Result<(Image, Ve
     let d = step(&c.borrow, d, &["ku-borrow", "out.k0", "out.j", "out.k"])?;
     let d = step(&c.lower, d, &["ku-lower", "out.k0", "out.k"])?;
     let (d, k) = if level > 0 { (step(&c.opt, d, &["ku-opt", "out.k", "out.k3"])?, "out.k3") } else { (d, "out.k") };
-    let d = step(if level > 1 { &c.gen2 } else { &c.gen1 }, d, &["ku-gen", k, "out"])?;
+    let (d, said) = step_said(if level > 1 { &c.gen2 } else { &c.gen1 }, d, &["ku-gen", k, "out"])?;
+    let free = said.split(' ').next().unwrap().parse().map_err(|_| said.clone())?;
     let mut d = step(&c.link, d, &["ku-link", "out", "lib/parts"])?;
     assert!(!d.contains_key("out.t") && !d.contains_key("out.r") && !d.contains_key("out.s"));
-    Ok((Image::fuzix(d.remove("out").unwrap()), d.remove("out.k").unwrap()))
+    Ok((Image::fuzix(d.remove("out").unwrap()), d.remove("out.k").unwrap(), free))
 }
 fn run(i: &Image, args: &[&str]) -> Result<(u8, String), String> {
     World::default().run(i, None, args, 60_000_000).map(|e| (e.b, String::from_utf8_lossy(&e.said).into_owned()))
@@ -2212,7 +2221,12 @@ fn compiles_itself() {
     let next = std::sync::atomic::AtomicUsize::new(0);
     std::thread::scope(|s| for _ in 0..4 {
         s.spawn(|| while let Some(n) = programs.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
-            assert!(stage(&plain, n, 2).code == stage(&third, n, 2).code, "{n}: -O2 by what was made with -O0")
+            let files = sources(n);
+            let files: Vec<_> = files.iter().map(|(n, t)| (n.as_str(), t.as_str())).collect();
+            let (made, _, free) = with_free(&plain, &files, 2).unwrap();
+            assert!(made.code == stage(&third, n, 2).code, "{n}: -O2 by what was made with -O0");
+            eprintln!("{n}: ku-gen2 made with -O0 had {free} bytes left");
+            assert!(free >= 2048, "{n}: only {free} bytes left in ku-gen2; is a function too large, or one put into too many?")
         });
     });
     for f in ["hello", "files", "copy"] {
