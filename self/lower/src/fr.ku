@@ -65,7 +65,9 @@ pub const BREAK: u8 = 46
 pub const CONTINUE: u8 = 47
 pub const RETURN: u8 = 48
 pub const MATCH: u8 = 49        
-pub const ARM: u8 = 50          // without keys: all the others
+pub const ARM: u8 = 39          // without keys: all the others; not among statements
+// A condition does not hold, and what it has taken ends here: only for `moves`.
+pub const FAIL: u8 = 50
 pub const PANIC: u8 = 51
 pub const NEVER: u8 = 52        // what was called before does not come back
 // Only in functions with owned values, for `moves`; a: a variable.

@@ -25,6 +25,35 @@ use oops
 var at = say.NOWHERE as *sy.Sym
 var all: u16                    // where the memory for one function starts
 var whole: u8                   // on the way through what may be unused: turns that are left
+// Reads what is used and writes it, until nothing new comes up.
+fn all_used(last: *sy.Sym) {
+    while decl.todo != 0 || whole != 0 {
+        let s = at
+        let first = whole != 0
+        at = sy.after(s)
+        if at == last {
+            at = sy.first
+            if whole != 0 { whole -= 1 }
+        }
+        if first && s.what & sy.KIND != sy.TYPE {
+            mem.high = all
+            decl.now(s)
+            if s.what & sy.KIND != sy.CONST { decl.use_(s) }
+        }
+        if s.flags & (sy.USED | sy.DONE) != sy.USED { continue }
+        s.flags |= sy.DONE
+        decl.todo -= 1
+        mem.high = all
+        sy.temps = u8(sy.TYPES)
+        decl.now(s)
+        lex.keep = false
+        fr.open(s)
+        lex.keep = true
+        if s.what & sy.KIND == sy.FN {
+            if s.flags & sy.EXT != 0 { put.outside(s) } else { put.function(s, stmt.body(s)) }
+        } else if s.flags & sy.INIT != 0 { put.variable(s) } else { put.empty(s) }
+    }
+}
 fn main(args: []mut *u8) -> u8 {
     if args.len < 3 {
         con.write("ku-parse IN OUT [-c]\n")
@@ -73,32 +102,7 @@ fn main(args: []mut *u8) -> u8 {
     catch.keep(&catch.place)
     stmt.again()
     put.again()
-    while decl.todo != 0 || whole != 0 {
-        let s = at
-        let first = whole != 0
-        at = sy.after(s)
-        if at == last {
-            at = sy.first
-            if whole != 0 { whole -= 1 }
-        }
-        if first && s.what & sy.KIND != sy.TYPE {
-            mem.high = all
-            decl.now(s)
-            if s.what & sy.KIND != sy.CONST { decl.use_(s) }
-        }
-        if s.flags & (sy.USED | sy.DONE) != sy.USED { continue }
-        s.flags |= sy.DONE
-        decl.todo -= 1
-        mem.high = all
-        sy.temps = u8(sy.TYPES)
-        decl.now(s)
-        lex.keep = false
-        fr.open(s)
-        lex.keep = true
-        if s.what & sy.KIND == sy.FN {
-            if s.flags & sy.EXT != 0 { put.outside(s) } else { put.function(s, stmt.body(s)) }
-        } else if s.flags & sy.INIT != 0 { put.variable(s) } else { put.empty(s) }
-    }
+    all_used(last)
     if oops.count != 0 { oops.finish() }
     file.end()
     if next.at(args, next_) { next.go(args, next_) }

@@ -180,12 +180,8 @@ fn if_() -> *fr.St {
     let r = fr.statement(fr.IF)
     let seen = fr.fun.vars
     r.a = Some(expr.condition())
-    var then = fr.List(None, None)
-    var other = fr.List(None, None)
-    if expr.find {
-        then = take.there
-        other = take.gone
-    }
+    var then = take.there
+    var other = take.gone
     fr.join(&then, block())
     fr.stay(&then, seen)
     r.then = then.head

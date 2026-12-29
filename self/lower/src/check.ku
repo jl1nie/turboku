@@ -363,11 +363,15 @@ fn variable(k: u8, v: u16) {
 fn arms(k: u8) {
     let m = mem.high
     let start = copied(now)
+    // Of a condition that takes something: what holds when it fails.
+    let other = failed
+    failed = None
     var all: Option<*Way> = None
     if k == event.IF {
         list()
         one_more(&all)
         copy(now, start)
+        if let Some(f) = other { copy(now, f) }
         list()
         one_more(&all)
     } else {
@@ -379,6 +383,24 @@ fn arms(k: u8) {
     }
     merge(all)
     mem.high = m
+}
+// A condition that takes values with an owner. They are there only when it holds: where it fails,
+// those so far end, the last one first.
+var fails: Option<*Way>
+var before: u16                 // how many variables there were
+var failed: Option<*u8>
+fn test() {
+    let f = fails
+    let b = before
+    fails = None
+    before = lives
+    list()
+    let holds = copied(now)
+    merge(fails)
+    failed = Some(copied(now))
+    copy(now, holds)
+    fails = f
+    before = b
 }
 // Statements inside of an expression.
 fn within() {
@@ -430,6 +452,13 @@ fn list() {
                 point = p
             }
             event.INNER => within()
+            event.TEST => test()
+            event.FAIL => {
+                point = word()
+                leave(before)
+                way(&fails, mem.keep(many + sizeof(Way)), point, now)
+                none(now)
+            }
             event.MAYBE => {
                 let there = lives
                 let m = mem.high
@@ -505,6 +534,8 @@ pub fn function(it: u16, first_line: u16) -> bool {
     lives = 0
     uses = 0
     pends = 0
+    fails = None
+    failed = None
     inner = 0
     outer = 0
     calls = None

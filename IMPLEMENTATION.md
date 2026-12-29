@@ -232,7 +232,7 @@ fn next_st(w: &mut EachSt) -> Option<*St> {
 
 `on` is a mark that only tells the first time apart, and it does not remain in the result. After inlining, both compilers do the following four in order, and it becomes the same instructions as a `while let` by hand.
 
-1. `a && let Some(x) = b` becomes an `if` inside an `if`, without remembering the answer as 0 or 1.
+1. `a && let Some(x) = b` becomes an `if` inside an `if`, without remembering the answer as 0 or 1. When `b` has an owner, the front end makes these `if`s itself, with a mark (`FAIL`) wherever a part does not hold. The mark makes no code; the check of owners takes what holds there as the start of the `else`.
 2. If a loop starts with `if on { ... }` and `on = true`, and `on` is false before the loop, `{ ... }` moves to the end of the turn. `continue` passes through it as well.
 3. After `v = u`, if `u` does not change until `v` is no longer needed, they become one variable. The ku version also joins them when `u` is no longer needed.
 4. In a loop that leaves when `v` is `None`, if the body does not change `v`, it is not tested again at the end of the turn.

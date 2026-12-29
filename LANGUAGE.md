@@ -131,7 +131,7 @@ let Some(p) = find(3) else { return None }     // no match: leave here
 
 - A `let` in a condition can be joined to ordinary conditions with `&&`, as many as you like. The name can be used in the conditions after it and inside the `{ }`.
 - The `else` of a `let ... else` ends in `return`, `break`, `continue`, or a call that does not return.
-- An owned value (chapter 13) cannot be taken out by a `let` that is joined with `&&`. Give it an `if` of its own.
+- That holds for owned values (chapter 13) too: when a condition behind the `let` is false, the value is cleaned up there, before the `else` or behind the loop (rule 9).
 - `== None` works. An `Option` of a pointer is the same size as the pointer itself (its representation is in chapter 6 of `ABI-6809.md`).
 
 ### Using a value where it is: `&n` and `&mut n`
@@ -246,7 +246,7 @@ You can also write `close(f)` yourself. A value given away is not closed twice. 
 6. A variable given away on only one side of a branch cannot be used after the branches meet. A variable from outside a loop can be given away inside it only if that turn leaves the loop or gives the variable a new value.
 7. A variable that is given away cannot be used again in the same expression (`g(f, read(&f))` is an error; use two lines).
 8. An `own struct` must name the function that cleans it up with `drop name`. That function must be in the same file and take exactly one value of the type. Its result is thrown away (it cannot return an owned value). The type cannot have type parameters.
-9. **A value still held when its variable goes out of scope is cleaned up by that function.** It does not matter whether the scope is left by the end of the block, `return`, `?`, `let ... else`, `break` or `continue`. The order is the reverse of the order of creation. When one value contains several, they go in the order of the fields or elements. The same holds for a parameter taken by value: give a file to `fn f(x: File) {}` and it is closed there.
+9. **A value still held when its variable goes out of scope is cleaned up by that function.** It does not matter whether the scope is left by the end of the block, `return`, `?`, `let ... else`, `break` or `continue`. The order is the reverse of the order of creation. When one value contains several, they go in the order of the fields or elements. In `if let Some(f) = open(n) && small(&f) { A } else { B }` the scope of `f` is the conditions after it and `A`: if `small` is false, `f` is closed before `B`. If several `let` have taken something by then, it goes in the reverse order here as well, and in a `while` before the loop is left. If the value was in a variable, that variable cannot be used in `B`, as it may have been given away (rule 6). The same holds for a parameter taken by value: give a file to `fn f(x: File) {}` and it is closed there.
 10. A value that is overwritten, and a result that nobody receives, are cleaned up too. When overwriting, the new value is worked out first and then the old one is cleaned up. The value of a `return` is also worked out before the cleaning.
 11. The same holds when an expression is left halfway. If `take(f, g()?)` returns at the `?`, `f` has not been given away yet and is cleaned up.
 12. The cleaning function itself must end its value by taking it apart (`let File(id, _) = f`). Leaving it whole would call the function again, so it is an error.

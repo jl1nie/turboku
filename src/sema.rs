@@ -207,6 +207,9 @@ pub(crate) enum TS {
     Take(TE, Vec<(V, usize)>),
     /// Nothing gets here: a call before it does not come back.
     Never,
+    /// In a condition that takes values with an owner: it does not hold, and what it has taken so
+    /// far ends here. Does nothing by itself: the value of the condition says so already.
+    Fail,
     /// A variable without a value, and the end of variables.
     Decl(V),
     End(Vec<V>),
@@ -1194,7 +1197,18 @@ impl Cx {
 /// A condition: a value, or a variant to look for that takes statements.
 enum Test {
     Is(TE),
+    /// The same, but it takes values with an owner.
+    Owned(TE),
     Find(TE, usize, Vec<(V, usize)>),
+}
+/// What `&&` joins in a condition.
+enum Link {
+    Is(TE),
+    /// Takes a value with an owner apart, or lends from it.
+    Take(TE, usize, Vec<(V, usize)>),
+}
+fn both(a: TE, b: TE, line: u32) -> TE {
+    TE { k: TEK::Bin(BinOp::LAnd, Box::new(a), Box::new(b)), ty: Ty::Bool, line }
 }
 /// Where a value that is not a register goes.
 #[derive(Debug, Clone)]
@@ -1833,23 +1847,74 @@ impl<'a> FnCx<'a> {
             }
             return Ok(Test::Is(self.found(p, x, e.line)?));
         }
-        self.tests(e).map(Test::Is)
+        let mut all = vec![];
+        self.links(e, &mut all)?;
+        if all.iter().any(|l| matches!(l, Link::Take(..))) {
+            return Ok(Test::Owned(self.taking(all, e.line)));
+        }
+        let all = all.into_iter().map(|l| if let Link::Is(c) = l { c } else { unreachable!() });
+        Ok(Test::Is(all.reduce(|a, b| both(a, b, e.line)).unwrap()))
     }
-    fn tests(&mut self, e: &Expr) -> Res<TE> {
+    /// The conditions that `&&` joins, if there is a `let` among them.
+    fn links(&mut self, e: &Expr, all: &mut Vec<Link>) -> Res<()> {
         fn any(e: &Expr) -> bool {
             matches!(e.k, EK::Let(..)) || matches!(&e.k, EK::Bin(BinOp::LAnd, a, b) if any(a) || any(b))
         }
         match &e.k {
             EK::Bin(BinOp::LAnd, a, b) if any(e) => {
-                let (a, b) = (self.tests(a)?, self.tests(b)?);
-                Ok(TE { k: TEK::Bin(BinOp::LAnd, Box::new(a), Box::new(b)), ty: Ty::Bool, line: e.line })
+                self.links(a, all)?;
+                self.links(b, all)?
             }
             EK::Let(p, v) => {
                 let x = self.looked(v)?;
-                self.found(p, x, e.line)
+                if self.cx.own(&self.res(&x.ty)) {
+                    let (k, mut binds) = self.pattern(p, &x, true)?;
+                    self.unnamed(&x, k, &mut binds, e.line);
+                    all.push(Link::Take(x, k, binds))
+                } else {
+                    let c = self.found(p, x, e.line)?;
+                    all.push(Link::Is(c))
+                }
             }
-            _ => self.cond(e),
+            _ => {
+                let c = self.cond(e)?;
+                all.push(Link::Is(c))
+            }
         }
+        Ok(())
+    }
+    /// Parts with an owner that the pattern does not name are there as long as the others, when
+    /// the value is in no variable.
+    fn unnamed(&mut self, x: &TE, k: usize, binds: &mut Vec<(V, usize)>, line: u32) {
+        if matches!(x.k, TEK::Local(_) | TEK::Global(_) | TEK::Deref(_) | TEK::Index(..) | TEK::Field(..)) {
+            return;
+        }
+        let Ty::Enum(id, targs) = self.res(&x.ty) else { unreachable!() };
+        let f: Vec<Ty> = self.cx.enums[id].variants[k].1.iter().map(|t| subst(t, &targs)).collect();
+        for (n, t) in f.into_iter().enumerate() {
+            if self.cx.own(&self.res(&t)) && !binds.iter().any(|b| b.1 == n) {
+                binds.push((self.declare(".t", t, true, line), n))
+            }
+        }
+    }
+    /// A condition that takes values with an owner. Where a part of it does not hold, `Fail` says
+    /// that those taken so far end: ok = false; if a { match x { P => if b { ok = true } else
+    /// { Fail }, _ => Fail } } else { Fail }
+    fn taking(&mut self, all: Vec<Link>, line: u32) -> TE {
+        let ok = self.declare(".t", Ty::Bool, true, line);
+        let ok = TE { k: TEK::Local(ok), ty: Ty::Bool, line };
+        let is = |n| TS::Set(ok.clone(), TE { k: TEK::Int(n), ty: Ty::Bool, line });
+        let TEK::Local(v) = ok.k else { unreachable!() };
+        let mut then = vec![is(1)];
+        for l in all.into_iter().rev() {
+            then = vec![match l {
+                Link::Is(c) => TS::If(c, then, vec![TS::Fail]),
+                Link::Take(x, k, binds) => TS::MatchE(x, vec![(vec![k as i64], binds, then)], vec![TS::Fail], false),
+            }]
+        }
+        let mut first = vec![TS::Decl(v), is(0)];
+        first.append(&mut then);
+        TE { k: TEK::Do(first, Box::new(ok)), ty: Ty::Bool, line }
     }
     /// Whether the variant is there, as a value; then its names have their values.
     fn found(&mut self, p: &Expr, x: TE, line: u32) -> Res<TE> {
@@ -1867,9 +1932,6 @@ impl<'a> FnCx<'a> {
             let me = te(TEK::Local(v), t.clone());
             let set = TS::Init(me.clone(), te(TEK::Cast(Box::new(x)), t.clone()));
             return Ok(te(TEK::Do(vec![set], Box::new(te(TEK::Bin(rel, Box::new(me), zero(t)), Ty::Bool))), Ty::Bool));
-        }
-        if self.cx.own(&self.res(&x.ty)) {
-            return err(line, "a value with an owner is not taken in front of or behind &&; use an if of its own");
         }
         let mut first = Vec::new();
         let ok = self.fresh_var(te(TEK::Int(0), Ty::Bool), Ty::Bool, line, &mut first);
@@ -2056,7 +2118,7 @@ impl<'a> FnCx<'a> {
             SK::If(c, t, e) => {
                 self.scope.push(vec![]);
                 let s = match self.test(c)? {
-                    Test::Is(c) => {
+                    Test::Is(c) | Test::Owned(c) => {
                         let mut t = self.arm(t, &want)?;
                         self.end_scope(&mut t);
                         TS::If(c, t, self.arm(e, &want)?)
@@ -2076,6 +2138,7 @@ impl<'a> FnCx<'a> {
                 self.end_scope(&mut b);
                 out.push(match c {
                     Test::Is(c) => TS::While(c, b),
+                    Test::Owned(c) => TS::Loop(vec![TS::If(c, b, vec![TS::Break])], false),
                     Test::Find(x, k, binds) => TS::Loop(vec![TS::MatchE(x, vec![(vec![k as i64], binds, b)], vec![TS::Break], false)], false),
                 })
             }
@@ -3850,7 +3913,7 @@ impl<'a> FnCx<'a> {
                     self.none(a, &t, l)?
                 }
             }
-            TS::End(_) | TS::Never | TS::Point(_) => (),
+            TS::End(_) | TS::Never | TS::Fail | TS::Point(_) => (),
             TS::Break => self.pre.push(S::Break),
             TS::Continue => self.pre.push(S::Continue),
             TS::Return(None) => self.pre.push(S::Ret(None)),

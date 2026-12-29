@@ -22,3 +22,6 @@ pub const POINT: u8 = 18        // values may be dropped here; its number
 // not where they go; a list.
 pub const INNER: u8 = 19
 pub const MAYBE: u8 = 20        // a list: what stands behind && or ||
+// Before an IF: a list, its condition, with a FAIL wherever it does not hold.
+pub const TEST: u8 = 21
+pub const FAIL: u8 = 22         // its point

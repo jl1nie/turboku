@@ -247,6 +247,7 @@ fn replaced(a: *fr.Node, l: &mut fr.List) -> *fr.Node {
 }
 var lending: bool               // what comes is lent on
 fn name(n: u16) -> *fr.Node {
+    if n == token.NONE { lex.wrong(why.IS_NOT_DEFINED, n) }
     let may = lending || lex.tok == '('
     lending = false
     if let Some(v) = look(n) {
@@ -620,11 +621,23 @@ fn let_(alone: bool) -> *fr.Node {
     let e = take.with_variants(above(2))
     lex.want('=')
     var l = fr.List(None, None)
+    take.stays = true
     var c = take.is_there(e, fr.VMUT, &l)
+    take.stays = false
     find = alone && lex.tok != token.AND && sy.niche(e.ty) == 0
     let there = take.there
     if sy.niche(e.ty) != 0 { c = fr.after(&there, c) } else if !find {
-        if sy.has_owner(e.ty) { lex.bad(why.A_LET_WITH) }
+        if sy.has_owner(e.ty) {
+            // No other condition is an LOR: a has the statements, b the IF at their end.
+            owned = true
+            let i = fr.if_of(c)
+            i.then = there.head
+            i.other = take.gone.head
+            fr.add(&l, i as *fr.St)
+            c = i as *fr.Node
+            if let Some(k) = l.head { c = fr.node(fr.LOR, fr.COND, k as *fr.Node, c) }
+            return c
+        }
         if there.head != None { c = fr.compare(fr.LAND, c, fr.after(&there, fr.constant(sy.BOOL, 1))) }
     }
     c = fr.after(&l, c)
@@ -632,10 +645,48 @@ fn let_(alone: bool) -> *fr.Node {
     return c
 }
 pub fn condition() -> *fr.Node {
+    let was = owned
+    owned = false
     find = false
     var c = expr_or_let()
-    if c.ty != fr.COND { fr.expect(c, sy.BOOL) }
+    if !find {
+        take.there = fr.List(None, None)
+        take.gone = take.there
+    }
+    if owned {
+        let ok = fr.temp(sy.BOOL)
+        var l = fr.List(None, None)
+        fr.starts(&l, ok, fr.constant(sy.BOOL, 0))
+        fr.add(&l, nest(c, fr.set(ok, fr.constant(sy.BOOL, 1))))
+        c = fr.behind(l.head, ok)
+        find = true
+    } else if c.ty != fr.COND { fr.expect(c, sy.BOOL) }
+    owned = was
     return c
+}
+// A condition that takes values with an owner becomes: ok = false; if a { match x { P => if b
+// { ok = true } else { FAIL }, _ => FAIL } } else { FAIL }. So each of them ends where a part
+// behind it does not hold, and the condition is the value of ok.
+var owned: bool
+fn nest(c: *fr.Node, inner: *fr.St) -> *fr.St {
+    let b = (c as *fr.Two).b
+    // Without a `let` in it, it is one condition.
+    if c.op == fr.LAND && c.ty == fr.COND { return nest(c.a, nest(b, inner)) }
+    var i = b as *fr.If
+    var l = c.a as *fr.St
+    if c.op != fr.LOR || c.ty != fr.COND {
+        i = fr.if_of(c)
+        l = i as *fr.St
+    }
+    i.ty = fr.NEW
+    last(&i.then, inner)
+    last(&i.other, fr.statement(fr.FAIL) as *fr.St)
+    return l
+}
+fn last(l: *Option<*fr.St>, n: *fr.St) {
+    var to = l
+    while let Some(s) = to.* { to = &s.next }
+    to.* = Some(n)
 }
 fn expr_or_let() -> *fr.Node {
     if lex.tok != token.LET { return expr() }
