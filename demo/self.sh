@@ -27,7 +27,7 @@ one() {
 # all KIT TO
 all() {
 	mkdir "$2"
-	cp -r "$w/kit/lib" "$w/kit/parts" "$2/"
+	cp -r "$w/kit/lib" "$w/kit/parts" "$w/kit/ku-debug" "$2/"
 	pids=
 	for p in ku lex parse borrow lower opt gen gen2 cache link list pack tku; do
 		case $p in

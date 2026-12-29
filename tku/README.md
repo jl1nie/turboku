@@ -52,7 +52,7 @@ Started in a folder with a `ku.toml`, it works on the whole project.
 
 ## The instructions beside the text
 
-F11 compiles and splits the window: the text is on the left, and on the right are the instructions that were made of it. Move the cursor on the left, and the right shows those of that line, in reverse.
+F11 compiles and splits the window: the text is on the left, and on the right are the instructions that were made of it. Move the cursor on the left, and the right shows those of that line, in reverse. On a Mac, F11 may belong to the system ("Show Desktop"): `^K L` does the same.
 
 ```
 ┌─ a.ku ───────────────────────────────┐┌─ Instructions ───────────────────────┐
@@ -67,6 +67,27 @@ F11 compiles and splits the window: the text is on the left, and on the right ar
 - With `-O2` some lines have no instructions of their own, as their work was put elsewhere or is not needed.
 - Up to 360 statements of a file are found. What is shown is in `NAME.lst`, which `ku -S` writes.
 
+## Stopping a program
+
+F7 and F8 run the program one statement at a time. The line where it waits is shown in reverse, and with F11 the right side shows its instructions.
+
+| Key | What it does |
+|---|---|
+| F8 | To the next statement of this function, or of the one that called it |
+| F7 | To the next statement, also inside a function that is called |
+| Ctrl+F8, `^K P` | The program stops at the line of the cursor. Again to take that away. There can be 8, and a `■` in the frame marks them |
+| F4 | Without any of them, run as always. With one, run up to it, and go on from there |
+| Alt+F5, F12 | What the program wrote until now |
+| Ctrl+F2, `^K E` | End the program |
+
+- F7 and F8 start the program when none waits. While the last compile left mistakes, they go to these instead.
+- It is the same program that F4 and F9 make, at the level of the options menu. With "Fast to compile" the steps follow the text line by line. At the other levels the order may be another one, and a line whose work was put elsewhere is passed over.
+- The library is not entered: its functions run through.
+- It stops where a statement begins. That is once for the head of a `while`, before its first turn. On a line where nothing begins it cannot stop, and in a few others neither, such as a `return` with nothing else to do; `tku` says so.
+- When a step reads keys, the screen stays that of `tku`, and what the program asks does not show. For such a part put a stop behind it and press F4.
+- What you change while it waits counts from the next compile. F9 ends the program first.
+- The values of variables cannot be seen yet.
+
 ## Keys
 
 `^` is Ctrl. `^K B` is Ctrl+K, then B.
@@ -74,7 +95,7 @@ F11 compiles and splits the window: the text is on the left, and on the right ar
 | Key | What it does |
 |---|---|
 | F9 | Save and compile. If there is a mistake, go to its line |
-| F8, F7 | Next mistake, previous mistake. Opens another file if it is there |
+| F8, F7 | Next mistake, previous mistake. Opens another file if it is there. Without mistakes: one step, see above |
 | F4, Ctrl+F9 | Run. If something changed, save and compile first. While it runs, Ctrl+C stops it |
 | Alt+F5, F12 | What the program wrote (the last 1KB) |
 | F2, F3 | Save, open |
@@ -135,11 +156,11 @@ The way to compile is `-O0` at first (it compiles fastest). Save options writes 
 
 - 80 columns and 24 lines of a VT100. No colours, only reverse. Long blanks are erased with `ESC [ n X` and not by writing spaces (the VT100 does not have it; the VT220, xterm and `nano6809` do). It also uses the commands that move part of the lines (`ESC [ top ; bottom r`, `ESC D`, `ESC M`).
 - The lines of the frames are sent as the characters of code page 437 (`0xC4` `0xB3` `0xDA` `0xBF` `0xC0` `0xD9`).
-- Arrows and function keys are received as the codes that xterm sends (`ESC [ A`; F9 is `ESC [ 2 0 ~`, Ctrl+F9 `ESC [ 2 0 ; 5 ~`, Alt+X `ESC x`). On a terminal that cannot send function keys with Ctrl or Alt, use F4 and F12. 127 normally works as BackSpace, and as Del when `erase` in `stty` is `^H` (FUZIX's initial setting). 8 is always BackSpace. If an ESC comes alone and nothing follows for 0.1 seconds, it is taken as the Esc key.
+- Arrows and function keys are received as the codes that xterm sends (`ESC [ A`; F9 is `ESC [ 2 0 ~`, Ctrl+F9 `ESC [ 2 0 ; 5 ~`, Alt+X `ESC x`). On a terminal that cannot send function keys with Ctrl or Alt, use F4, F12, `^K P` and `^K E`. 127 normally works as BackSpace, and as Del when `erase` in `stty` is `^H` (FUZIX's initial setting). 8 is always BackSpace. If an ESC comes alone and nothing follows for 0.1 seconds, it is taken as the Esc key.
 
 ## Size and speed
 
-The program is about 32KB and its variables 7KB. A text of up to about 17KB is held in memory whole. Measured with a text of 20KB with 55 characters per line (without the time for reading and writing the disk):
+The program is about 36KB and its variables 7KB. A text of up to about 12KB is held in memory whole. Measured with a text of 20KB with 55 characters per line (without the time for reading and writing the disk):
 
 | What | Cycles | Bytes sent to the terminal |
 |---|---|---|

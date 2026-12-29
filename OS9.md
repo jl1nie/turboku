@@ -129,6 +129,10 @@ Only this fixed pattern is supported, as follows. tku does not change.
 
 `F$Fork` gives the child only paths 0, 1 and 2 of the parent. The swapping relies on the lowest free number being used (`I$Dup`).
 
+The debugger of tku gives its child a pipe as 3 as well. The stand then passes that one as path 2, and says so to the next stand with a 1 in place of the first 0 of the words. For the program there, 3 is path 2, and 2 is another number for path 1. So its error output goes where its output goes; with tku that is one pipe anyway.
+
+For `ku-debug`, `kur` has one more call, 243: `swi3` goes to X from now on (`F$SSWI`, A=3). FUZIX does not have it and says 38, and `ku-debug` then writes the vector at `$FFF2` itself.
+
 ### The terminal
 
 - **Reading one character at a time (while editing in tku):** when `ioctl` says "leave line mode", set everything from `PD.UPC` on in the 32 bytes of `SS.Opt` to 0: echo, automatic line feed, stopping at each page, interrupt characters and so on. Keep the original values and write them back at "return to line mode".

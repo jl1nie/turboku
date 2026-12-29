@@ -20,6 +20,7 @@ use pages
 use indent
 use options
 use side
+use stops
 
 var word: [40]u8                // that was looked for
 var other: [40]u8               // what takes its place
@@ -286,7 +287,10 @@ fn save_as() -> bool {
     var to: [64]u8
     for i in 0..64 { to[i] = view.name[i] }
     let ok = box.line("Save as", &to)
-    if ok { view.name = to }
+    if ok {
+        view.name = to
+        stops.turn(name())
+    }
     redraw()
     return ok && save()
 }
@@ -310,7 +314,8 @@ fn open(file: []u8) -> bool {
         }
     }
     view.reset()
-    if side.open { side.learn() }
+    stops.turn(name())
+    if side.open || build.debug { side.learn() }
     redraw()
     return true
 }
@@ -347,6 +352,7 @@ fn new() {
     pages.forget()
     view.name[0] = 0
     view.reset()
+    stops.turn("")
     redraw()
 }
 // ---- a text that is longer than the memory ----
@@ -463,6 +469,12 @@ fn go_to() {
 }
 // ---- the compiler ----
 fn compile() -> bool {
+    if menu.waits {
+        // The program of the old text ends first.
+        order = Order.End
+        later = true
+        return false
+    }
     if text.changed && !save() { return false }
     if build.source().len == 0 {
         tell("There is nothing to compile")
@@ -474,7 +486,7 @@ fn compile() -> bool {
     let ok = build.compile()
     build.show()
     if ok {
-        if side.open { side.learn() }
+        if side.open || build.debug { side.learn() }
         return true
     }
     build.now = lines_with_mistakes()
@@ -502,20 +514,24 @@ fn lines_with_mistakes() -> u8 {
     if first == 255 { return 0 }
     return first
 }
+// The file with this name is in the window then, unless that cannot be.
+fn turn_to(file: &mut [64]u8) -> bool {
+    if !build.found(&file) { return false }
+    let f = str.until(&file, 0)
+    if str.eq(f, name()) { return true }
+    if !may_go() { return false }
+    remember()
+    if !open(f) { return false }
+    lines_with_mistakes()
+    return true
+}
 // To the line of the one at hand.
 fn mistake() {
     if build.many == 0 { return }
     var file: [64]u8
     let line = build.place(build.now, &file)
     build.show()
-    if !build.found(&file) { return }
-    let f = str.until(&file, 0)
-    if !str.eq(f, name()) {
-        if !may_go() { return }
-        remember()
-        if !open(f) { return }
-        lines_with_mistakes()
-    }
+    if !turn_to(&file) { return }
     let p = text.marks[text.WRONG + build.now]
     view.want = 0
     if p == 0 && pages.any() { to_line(line) } else { view.go(text.begin_of(p)) }
@@ -529,7 +545,116 @@ fn mistake_before() {
     if build.now != 0 { build.now -= 1 }
     mistake()
 }
+// ---- the debugger ----
+enum Order { Nothing, Into, Over, On, End }
+var order: Order
+var later: bool                 // and then it is compiled
+fn step(o: Order) { if menu.waits { order = o } else { debug(o) } }
+fn set_stop() {
+    if !stops.set(name(), view.line) {
+        tell("There are 8 already")
+        return
+    }
+    if menu.waits { side.place(view.line) }
+    view.all()
+}
+// The program runs from here to there; between, everything is as always.
+fn debug(first: Order) {
+    build.level = menu.level
+    build.alone = menu.alone
+    build.debug = true
+    if !text.changed && build.source().len != 0 && build.ready() { side.learn() } else if !compile() {
+        build.debug = false
+        return
+    }
+    let lost = stops.lost()
+    if lost != 0 {
+        var note: [60]u8
+        tell(format(&note, "The program cannot stop in line {lost}"))
+    }
+    let Ok(c) = build.guide() else {
+        build.debug = false
+        tell("There is no room for another program")
+        return
+    }
+    build.held = true
+    tty.lend()
+    order = first
+    var how = build.INTO
+    var shown = false
+    if let On = first { how = build.ON }
+    loop {
+        shown = how == build.ON
+        // Before the program goes on: it may read keys at once.
+        tty.give()
+        if shown {
+            term.clear()
+            term.write("\x1b[?7h")
+            term.flush()
+            build.replay()
+        }
+        menu.waits = false
+        build.go_on(&c, how)
+        let place = build.follow(&c, shown)
+        tty.take()
+        let Some(p) = place else { break }
+        if shown { term.begin() }
+        waits_at(p)
+        order = Order.Nothing
+        while going && let Nothing = order { turn() }
+        match order {
+            Into => how = build.INTO
+            Over => how = build.OVER
+            On => how = build.ON
+            _ => {
+                shown = false
+                break
+            }
+        }
+    }
+    menu.waits = false
+    stops.now = 0
+    build.debug = false
+    var end = proc.wait(c)
+    if let End = order { end.signal = 1 }
+    build.ended(&end)
+    build.held = false
+    if shown {
+        tty.write("\r\nPress a key for TurboKu")
+        term.begin()
+        term.key()
+    }
+    if going { redraw() }
+    if later {
+        later = false
+        compile()
+    }
+}
+fn waits_at(at: u16) {
+    var file: [64]u8
+    file[0] = 0
+    menu.waits = true
+    let line = side.find(at, &file)
+    build.clear()
+    var note: [90]u8
+    build.say(format(&note, "Stopped at {str.until(&file, 0)}, line {line}"))
+    if line != 0 && turn_to(&file) {
+        stops.now = line
+        view.want = 0
+        to_line(line)
+        moved()
+    }
+    redraw()
+}
 fn run() {
+    if menu.waits {
+        order = Order.On
+        return
+    }
+    if stops.count != 0 {
+        debug(Order.On)
+        return
+    }
     build.level = menu.level
     build.alone = menu.alone
     if text.changed || build.source().len == 0 || !build.ready() { if !compile() { return } }
@@ -544,7 +669,7 @@ fn beside() {
     menu.side = yes
     build.listed = yes
     side.turn(yes)
-    if yes && !text.changed && build.source().len != 0 && build.ready() { side.learn() } else if yes && !compile() {
+    if yes && (menu.waits || !text.changed) && build.source().len != 0 && build.ready() { side.learn() } else if yes && !compile() {
         menu.side = false
         build.listed = false
         side.turn(false)
@@ -615,6 +740,10 @@ fn do_(what: menu.Do) {
         Replace => replace_()
         Line => go_to()
         Run => run()
+        Into => step(Order.Into)
+        Over => step(Order.Over)
+        Stop => set_stop()
+        End => order = Order.End
         Args => {
             box.line("Arguments for the program", &build.args)
             redraw()
@@ -673,6 +802,8 @@ fn block_key() {
         'R' => do_(menu.Do.Read)
         'W' => do_(menu.Do.Write)
         'L' => beside()
+        'P' => set_stop()
+        'E' => order = Order.End
         'S' | 'D' => save()
         'X' => if save() { going = false }
         'Q' => do_(menu.Do.Quit)
@@ -776,8 +907,10 @@ fn key(k: u16) {
         term.F0 + 4 => run()
         term.F0 + 5 => zoom()
         term.F0 + 6 => back()
-        term.F0 + 7 => mistake_before()
-        term.F0 + 8 => next_mistake()
+        term.F0 + 7 => if build.many != 0 { mistake_before() } else { step(Order.Into) }
+        term.F0 + 8 => if build.many != 0 { next_mistake() } else { step(Order.Over) }
+        keys.CTRL_F8 => set_stop()
+        keys.CTRL_F2 => order = Order.End
         term.F0 + 9 => compile()
         term.F0 + 10 => choose(0)
         term.F0 + 11 => beside()
@@ -789,6 +922,20 @@ fn key(k: u16) {
             if m != 255 { choose(m) }
         }
     }
+}
+fn turn() {
+    near()
+    view.show()
+    side.show()
+    if menu.wrong != (build.many != 0) {
+        menu.wrong = !menu.wrong
+        menu.hints()
+        view.back()
+    }
+    text.group = (text.group + 1) & 127
+    let k = term.key()
+    again()
+    key(k)
 }
 fn main(args: []*u8) -> u8 {
     var i: u16 = 1
@@ -806,6 +953,7 @@ fn main(args: []*u8) -> u8 {
     }
     proc.stops(false)           // control-C ends the program that runs, not this one
     text.start(1500)
+    pages.start()
     options.load()
     var kur: [build.PATH]u8
     menu.os9 = os.is_there(format(&kur, "{build.home}/kur"))
@@ -818,15 +966,7 @@ fn main(args: []*u8) -> u8 {
     near()
     view.show()
     box.splash()
-    while going {
-        near()
-        view.show()
-        side.show()
-        text.group = (text.group + 1) & 127
-        let k = term.key()
-        again()
-        key(k)
-    }
+    while going { turn() }
     term.end()
     pages.forget()
     return 0

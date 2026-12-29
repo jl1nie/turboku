@@ -148,7 +148,7 @@ fn listing(name: &str, files: &[(&str, &str)], level: u8) -> String {
             // A line of a source that has something in it.
             let (f, n) = l.split_once(".ku:").unwrap();
             if let Some((_, t)) = files.iter().find(|x| x.0 == f) {
-                let t = t.lines().nth(n.parse::<usize>().unwrap() - 1).unwrap().trim();
+                let t = t.lines().nth(n.trim_end_matches(" -").parse::<usize>().unwrap() - 1).unwrap().trim();
                 assert!(!t.is_empty() && !t.starts_with("//") && !t.starts_with("}\n"), "{name} -O{level}: {l}");
                 lines += 1
             }
@@ -245,6 +245,118 @@ fn listings_are_the_program() {
             }
         }
     });
+}
+/// A program under the debugger does what it does without, and stops where statements begin.
+#[test]
+fn programs_under_the_debugger() {
+    let kit = std::env::temp_dir().join(format!("ku-stop-{}", std::process::id()));
+    ku::kit(&kit).unwrap();
+    let ku = Image::fuzix(std::fs::read(kit.join("ku")).unwrap());
+    let debug = Image::fuzix(std::fs::read(kit.join("ku-debug")).unwrap());
+    let src = "use con
+use str
+var seen: u16
+fn many(n: u16, to: []mut u8) -> u16 {
+    if n == 0 { return 0 }
+    to[n] = u8(n)
+    seen += 1
+    return n + many(n - 1, to)
+}
+fn wide(a: i32, b: u32) -> i32 { return a * 3 - (b / 7) as i32 }
+fn pick(s: []u8) -> Option<u8> {
+    for c in s { if c > 'm' { return Some(c) } }
+    return None
+}
+fn twice(n: u16) -> u16 { return n + n }
+fn less(n: u16) -> u16 { return n - 1 }
+fn with(f: fn(u16) -> u16, n: u16) -> u16 { return f(n) }
+fn name(n: u8) -> u8 {
+    match n {
+        0 => return 'a'
+        1 => return 'b'
+        2 => return 'c'
+        3 => return 'd'
+        4 => return 'e'
+        _ => return '?'
+    }
+}
+fn main() -> u8 {
+    var b: [20]u8
+    con.putn(many(19, &b))
+    for i in 0..6 { con.putc(name(i)) }
+    if let Some(c) = pick(\"abcxyz\") { con.putc(c) }
+    if wide(-5, 70000) < 0 { con.write(\" less\") }
+    var f = twice
+    if seen > 3 { f = less }
+    con.putn(with(f, seen))
+    print(\" {seen} {b[3]}\\n\")
+    return b[7]
+}
+";
+    std::fs::write(kit.join("s.ku"), src).unwrap();
+    let mut w = World::new(Disk::Folder(kit.clone()), b"");
+    let order = |what: u8, at: &[u16]| {
+        let mut v = vec![b'k', b'u', what, 0];
+        (0..8).for_each(|i| v.extend(at.get(i).copied().unwrap_or(0).to_be_bytes()));
+        v
+    };
+    for level in ["-O0", "-O1", "-O2"] {
+        let e = w.run(&ku, None, &["ku", level, "-S", "-L", ".", "s.ku"], 8_000_000_000).unwrap();
+        assert_eq!(e.b, 0, "{}", String::from_utf8_lossy(&e.said));
+        let p = Image::fuzix(std::fs::read(kit.join("s")).unwrap());
+        let alone = w.run(&p, None, &["s"], 100_000_000).unwrap();
+        assert_eq!((String::from_utf8_lossy(&alone.said).as_ref(), alone.b), ("190abcde?x less18 19 3\n", 7));
+        let dbg: Vec<u16> = std::fs::read(kit.join("s.dbg")).unwrap().chunks(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
+        let places: Vec<u16> = dbg.windows(2).filter(|w| w[0] != 0 && w[1] != 0).map(|w| w[1]).collect();
+        assert!(places.len() > 15, "{level} {dbg:x?}");
+        // Where it stopped, and the stack there.
+        let mut under = |orders: Vec<u8>| {
+            w.guide = orders;
+            let e = w.run(&debug, None, &["ku-debug", "s.dbg", "s"], 400_000_000).unwrap();
+            // What the debugger is told comes between what the program writes.
+            let (mut said, mut notes, mut k) = (vec![], vec![], 0);
+            while k < e.said.len() {
+                if e.said[k..].starts_with(&[27, 0, b'D']) {
+                    notes.extend(&e.said[k..k + 17]);
+                    k += 17
+                } else {
+                    said.push(e.said[k]);
+                    k += 1
+                }
+            }
+            assert_eq!((String::from_utf8_lossy(&said).as_ref(), e.b), ("190abcde?x less18 19 3\n", 7), "{level}");
+            notes.chunks(17).map(|c| (u16::from_be_bytes([c[13], c[14]]), u16::from_be_bytes([c[15], c[16]]))).collect::<Vec<_>>()
+        };
+        // On to the end.
+        assert!(under(order(0, &[])).is_empty());
+        // Into everything: only statements, also inside of `many`, which calls itself.
+        let all = under(order(2, &[]).repeat(5000));
+        assert!(all.iter().all(|a| places.contains(&a.0)), "{level}");
+        assert!(all.len() > 60, "{level}: {}", all.len());
+        // Over calls it is always the same function: the stack stays where it is.
+        let over = under(order(1, &[]).repeat(5000));
+        assert!(over.len() >= 8 && over.len() < all.len() && over.iter().all(|a| a.1 == over[0].1), "{level} {over:x?}");
+        // One place, as often as the steps came there; and all of them.
+        let lst = std::fs::read_to_string(kit.join("s.lst")).unwrap();
+        let mut no = vec![];
+        let mut one = false;
+        for l in lst.lines() {
+            if l.starts_with("; ") { one = l.ends_with(" -") } else if one && l.as_bytes().get(4) == Some(&b' ') {
+                no.push(u16::from_str_radix(&l[..4], 16).unwrap());
+                one = false
+            }
+        }
+        let places: Vec<u16> = places.into_iter().filter(|p| !no.contains(p)).collect();
+        for p in &places {
+            let n = all.iter().filter(|a| a.0 == *p).count();
+            assert_eq!(under(order(0, &[*p]).repeat(5000)).len(), n, "{level} {p:x}");
+        }
+        for some in places.chunks(8) {
+            let n = all.iter().filter(|a| some.contains(&a.0)).count();
+            assert_eq!(under(order(0, some).repeat(5000)).len(), n, "{level} {some:x?}");
+        }
+    }
+    std::fs::remove_dir_all(&kit).unwrap();
 }
 /// The end of an array with a fixed address is a number in the program: a loop compares with
 /// that, and not with a word on the stack. There is a first turn, so it is not asked before that.

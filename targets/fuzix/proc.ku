@@ -11,17 +11,27 @@ const INT: u16 = 2              // control-C
 const NOTHING: u8 = 255
 
 // A program that runs. wait() is its end, also where nobody calls it.
-pub own struct Child { id: u16, from: u8 } drop wait
+pub own struct Child { id: u16, from: u8, to: u8 } drop wait
 // code: what its main gives; signal: 0, or what has stopped it.
 pub struct End { code: u8, signal: u8 }
 fn close(fd: u16) { let _ = os.sys(2, fd, 0, 0) }
 // Starts one that uses the screen and the keys of this one.
-pub fn start(args: []Option<*u8>) -> Result<Child, u8> { return begin(args, false) }
+pub fn start(args: []Option<*u8>) -> Result<Child, u8> { return begin(args, false, false) }
 // Starts one whose output comes to read().
-pub fn listen(args: []Option<*u8>) -> Result<Child, u8> { return begin(args, true) }
-fn begin(args: []Option<*u8>, listens: bool) -> Result<Child, u8> {
+pub fn listen(args: []Option<*u8>) -> Result<Child, u8> { return begin(args, true, false) }
+// Starts one that also gets at 3 what tell() writes. Its end comes when nobody can tell any more.
+pub fn guide(args: []Option<*u8>) -> Result<Child, u8> { return begin(args, true, true) }
+fn begin(args: []Option<*u8>, listens: bool, tells: bool) -> Result<Child, u8> {
     var ends: [2]u16
     if listens { if let Err(e) = os.sys(PIPE, (&ends) as u16, 0, 0) { return Err(e) } }
+    var more: [2]u16
+    if tells {
+        if let Err(e) = os.sys(PIPE, (&more) as u16, 0, 0) {
+            close(ends[0])
+            close(ends[1])
+            return Err(e)
+        }
+    }
     var id: u16 = 0
     match os.sys(FORK, 0, 0, 0) {
         Ok(n) => id = n
@@ -29,6 +39,10 @@ fn begin(args: []Option<*u8>, listens: bool) -> Result<Child, u8> {
             if listens {
                 close(ends[0])
                 close(ends[1])
+            }
+            if tells {
+                close(more[0])
+                close(more[1])
             }
             return Err(e)
         }
@@ -42,15 +56,28 @@ fn begin(args: []Option<*u8>, listens: bool) -> Result<Child, u8> {
             close(ends[0])
             close(ends[1])
         }
+        // Behind that, as one of the others may be 3.
+        if tells {
+            close(more[1])
+            if more[0] != 3 {
+                let _ = os.sys(DUP2, more[0], 3, 0)
+                close(more[0])
+            }
+        }
         if let Some(p) = args[0] { let _ = os.execv(str.from(p), args) }
         let e = os.stderr()
         let _ = os.write(&e, "cannot start it\n")
         let _ = os.close(e)
         os.exit(127)
     }
-    if !listens { return Ok(Child(id, NOTHING)) }
+    if !listens { return Ok(Child(id, NOTHING, NOTHING)) }
     close(ends[1])
-    return Ok(Child(id, u8(ends[0])))
+    var to = NOTHING
+    if tells {
+        close(more[0])
+        to = u8(more[1])
+    }
+    return Ok(Child(id, u8(ends[0]), to))
 }
 // Waits for output; 0 bytes mean its end.
 pub fn read(c: &Child, to: []mut u8) -> Result<u16, u8> {
@@ -58,8 +85,10 @@ pub fn read(c: &Child, to: []mut u8) -> Result<u16, u8> {
     if to.len == 0 { return Ok(0) }
     return os.sys(7, u16(c.from), (&to[0]) as u16, to.len)
 }
+pub fn tell(c: &Child, s: []u8) { if c.to != NOTHING && s.len != 0 { let _ = os.sys(8, u16(c.to), (&s[0]) as u16, s.len) } }
 pub fn wait(c: Child) -> End {
-    let Child(id, from) = c
+    let Child(id, from, to) = c
+    if to != NOTHING { close(u16(to)) }
     if from != NOTHING { close(u16(from)) }
     var how: u16 = 0
     let _ = os.sys(WAIT, id, (&how) as u16, 0)

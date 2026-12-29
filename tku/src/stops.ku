@@ -1,0 +1,89 @@
+// The lines where the program is to stop. They keep their place when the text changes.
+use str
+use files
+
+pub const MOST: u8 = 8
+const NAME: u8 = 32
+// at: where in the program that is; 0: not known.
+struct Stop { line: u16, at: u16, here: bool, file: [NAME]u8 }
+var all: [MOST]Stop
+pub var count: u8
+pub var here: u8                // how many are in the file in the window
+pub var now: u16                // the line of that file where the program waits, or 0
+fn base(path: []u8) -> []u8 { return path[files.folder(path)..] }
+// Another file is in the window.
+pub fn turn(path: []u8) {
+    let n = base(path)
+    here = 0
+    now = 0
+    for i in 0..count {
+        let s = &all[i]
+        s.here = str.eq(str.until(&s.file, 0), n)
+        here += u8(s.here)
+    }
+}
+pub fn is_at(line: u16) -> bool {
+    if here != 0 { for i in 0..count { if all[i].here && all[i].line == line { return true } } }
+    return false
+}
+// Sets one there, or takes it away. False when there are too many.
+pub fn set(path: []u8, line: u16) -> bool {
+    for i in 0..count {
+        if all[i].here && all[i].line == line {
+            count -= 1
+            here -= 1
+            if i != count { all[i] = all[count] }
+            return true
+        }
+    }
+    let n = base(path)
+    if count == MOST || n.len >= u16(NAME) { return false }
+    let s = &all[count]
+    s.line = line
+    s.at = 0
+    s.here = true
+    format(&s.file, "{n}")
+    count += 1
+    here += 1
+    return true
+}
+// Behind this line k lines have come; `front`: before the line itself.
+pub fn came(line: u16, k: u16, front: bool) {
+    for i in 0..count {
+        let s = &all[i]
+        if s.here && (s.line > line || front && s.line == line) { s.line += k }
+    }
+}
+// k of them are gone.
+pub fn went(line: u16, k: u16) {
+    for i in 0..count {
+        let s = &all[i]
+        if s.here && s.line > line { s.line = max(s.line - min(k, s.line), line) }
+    }
+}
+// What the listing says: this line of a file begins there. A line that begins more than once
+// is taken where it does so first.
+pub fn forget() { for i in 0..count { all[i].at = 0 } }
+pub fn learn(file: []u8, line: u16, at: u16) {
+    for i in 0..count {
+        let s = &all[i]
+        if s.line == line && s.at == 0 && str.eq(str.until(&s.file, 0), file) { s.at = at }
+    }
+}
+// A line of the file in the window where the program cannot stop, or 0.
+pub fn lost() -> u16 {
+    for i in 0..count { if all[i].here && all[i].at == 0 { return all[i].line } }
+    return 0
+}
+// The places as the program wants them.
+pub fn put(to: []mut u8) {
+    var k: u16 = 0
+    for i in 0..count {
+        let a = all[i].at
+        if a != 0 {
+            to[k] = u8(a >> 8)
+            to[k + 1] = u8(a)
+            k += 2
+        }
+    }
+}

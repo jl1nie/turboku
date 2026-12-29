@@ -301,6 +301,18 @@ A `pub var` or `pub let`, or a function with type parameters, cannot be made ahe
 - `NAME.o` is neither used nor made.
 - The file between the stages can be 64KB long, and lines make it about a tenth longer: with `-S` the largest stage of the compiler (`ku-gen2`) does not fit.
 
+### Stopping a program
+
+The program is not changed for the debugger. `ku-debug` (`targets/fuzix/debug.s`, 2KB) puts it at `$0100` as the system does, stays above it in the same memory, and watches it. `tku` starts it as `ku-debug NAME.dbg ./NAME words...`.
+
+- **A stop is `swi3` in the place of the instruction.** It is there only while the program runs; when it waits, everything is as it was. `swi` is taken by the calls of FUZIX and `swi2` by those of OS-9. FUZIX has the vector of `swi3` in memory, and OS-9 has `F$SSWI` for it.
+- **One instruction by itself** is copied to a place of `ku-debug` with `swi3` behind it, and runs there. An address relative to PC is worked out anew. Branches, calls and returns do not run at all: where they go is worked out. So a step writes nothing into the program.
+- **A step** repeats that until a statement begins. Where they begin is in `NAME.dbg`, which `ku-list` writes beside `NAME.lst`. A call of a function without statements (the library) runs through.
+- **To run until a call is over,** the address on the stack is replaced by one of `ku-debug`. A stop there would not do: `swi3` is two bytes, and behind the call may be a single `rts` with another function after it. When the program stops earlier, the address is put back. A jump to another function (the last call at `-O2`) is treated in the same way.
+- **Where the first instruction of a statement has one byte and somebody jumps to the next one,** no stop is possible. The remark in `NAME.lst` ends with `-` there. Steps still stop at it.
+- What `ku-debug` says goes to 2, between what the program writes: 27, 0, `D`, the 12 bytes of registers and the stack. The answer comes from 3, another pipe: what to do and up to 8 addresses. When `tku` closes the pipe, the program ends.
+- `tku` finds the line for an address in `NAME.lst`. The addresses go up there, so it looks in the middle first and reads only a few hundred bytes.
+
 ### Using the earlier result
 
 Compiling with `-O2` leaves a `NAME.o` next to the result. At the next `-O2`, functions that did not change skip `ku-gen2`, and their instructions are copied from there.
