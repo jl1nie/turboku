@@ -2,23 +2,23 @@
 
 [日本語](docs/ja/FUZIX.md)
 
-The steps to get `ku` and `tku` running on FUZIX on the Tang Nano 20K ([rs6809-fpga](https://github.com/jl1nie/rs6809-fpga)). They start with small things, one after another, so that you can tell where it stopped.
+The steps to get `ku` and `tku` running on FUZIX on the Tang Nano 20K ([nano6809](https://github.com/jl1nie/nano6809)). They start with small things, one after another, so that you can tell where it stopped. Its programs `nano6809` and `nano6809-cli` were called `tn20k-gui` and `tn20k` before.
 
 What "should appear" here was checked in an environment that imitates the calls of FUZIX; sizes change a little from version to version. On the board, both `ku` and `tku` run from the single disk with `ku` on it ([DEMO.md](DEMO.md)) (27 December 2026).
 
 ## What was checked in the documents
 
-The source of the Multicomp09 version of FUZIX (776bfc9) and the documents of rs6809-fpga were read and compared with what ku assumes.
+The source of the Multicomp09 version of FUZIX (776bfc9) and the documents of nano6809 were read and compared with what ku assumes.
 
 | | Result |
 |---|---|
 | Form of executables, from `$0100` to `$E000` | Fits |
 | Numbers of the calls and how values are passed, `fork`, `execve`, `pipe` | Fits |
 | Reading a folder with `read` (F3 in `tku`) | Works |
-| The screen (reverse, moving part of the lines, frames of code page 437) | HDMI and `tn20k-gui` fit. In the command `tn20k` the frames become `?` |
+| The screen (reverse, moving part of the lines, frames of code page 437) | HDMI and the app `nano6809` fit. In the command `tn20k` up to v0.1.4 the frames become `?` |
 | Ctrl+F9, Alt+F5 | `tn20k` and `tn20k-gui` from before 27 December 2026 do not send them. Use F4 and F12 |
-| Ctrl+arrows, Ctrl+Home, Ctrl+End | `tn20k-gui` sends them as the keys without Ctrl. Use `^A` `^F`, `^Q R` `^Q C` |
-| Ctrl+V | Pastes in `tn20k-gui`. Use Ins to switch between overwriting and inserting |
+| Ctrl+arrows, Ctrl+Home, Ctrl+End | `nano6809` sends them as the keys without Ctrl. Use `^A` `^F`, `^Q R` `^Q C` |
+| Ctrl+V | Pastes in `nano6809`. Use Ins to switch between overwriting and inserting |
 | Delete | Sends 127. With FUZIX's initial setting (`erase` is `^H`) it works as it is |
 
 One thing about reading keys is a concern. This kernel takes in one byte per 20-millisecond interrupt. An arrow is 3 bytes, so holding one down gives about 16 per second at most, and it may go on moving for a while after it is released.
@@ -27,7 +27,7 @@ One thing about reading keys is a concern. This kernel takes in one byte per 20-
 
 It goes on a second disk (`/dev/hda2`). FUZIX mounts that at `/usr/games` when it starts, so neither the kernel nor the first disk has to change. Do this on Linux or WSL.
 
-The tools that make FUZIX disks are in `fuzix6809-source.tar.gz`, in the releases of `rs6809-fpga`.
+The tools that make FUZIX disks are in `fuzix6809-source.tar.gz`, in the releases of `nano6809`.
 
 ```
 tar xzf fuzix6809-source.tar.gz
@@ -86,7 +86,7 @@ If `fsck` ends without repairing anything, the disk is ready.
 
 ## 2. Start
 
-In `tn20k-gui`, start with `fuzix6809-system.img` and with `ku.img` as the second disk. Log in as `root`. If `ls /usr/games` shows `ku`, `tku`, `hello`, `kit`, `demo` and `src`, it is mounted.
+In `nano6809`, start with `fuzix6809-system.img` and with `ku.img` as the second disk. Log in as `root`. If `ls /usr/games` shows `ku`, `tku`, `hello`, `kit`, `demo` and `src`, it is mounted.
 
 If they are not there, type `mount /dev/hda2 /usr/games`.
 
@@ -169,8 +169,8 @@ To end, type `reboot`, and stop after `CamelForth` appears.
 | `out of memory by` | The kernel refused to extend the memory. Note the number and which step it was |
 | `cannot open a file` | A place that cannot be written. See with `mount` whether `/usr/games` is mounted read-only |
 | `tku needs a terminal` | The settings of the terminal cannot be read. See whether `stty` works |
-| The screen is garbled | Are you looking at `tn20k-gui` or HDMI? Note the key pressed just before |
+| The screen is garbled | Are you looking at `nano6809` or HDMI? Note the key pressed just before |
 | Back in the shell, what you type is not visible | `tku` ended halfway and the settings were not put back. Type `stty sane` even though you cannot see it |
-| It goes silent in the middle | `tn20k`, and `--fpga` of rs6809, show the address where it is stopped |
+| It goes silent in the middle | `nano6809-cli`, and `--fpga` of rs6809, show the address where it is stopped |
 
 When it stops, three things are enough to follow it in the imitated environment: the number of the step, what appeared, and the commit from which the `ku.img` was made.

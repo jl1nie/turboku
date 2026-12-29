@@ -2,14 +2,14 @@
 
 [English](../../DEMO.md)
 
-Tang Nano 20K（[rs6809-fpga](https://github.com/jl1nie/rs6809-fpga)）で動くFUZIXの上で `ku` とTurboKuを使い、最後にコンパイラ自身をコンパイルするデモの手順。上から順に進めても、興味のあるところだけ試してもよい。
+Tang Nano 20K（[nano6809](https://github.com/jl1nie/nano6809)）で動くFUZIXの上で `ku` とTurboKuを使い、最後にコンパイラ自身をコンパイルするデモの手順。上から順に進めても、興味のあるところだけ試してもよい。
 
 画面の表示例は、同じディスクをエミュレータ `rs6809` で動かし、本物のFUZIXのカーネル上で確認したもの。実機では、microSDとUSBのどちらから起動しても `ku` と `tku` が動いた。5章のセルフコンパイルも、`-O0` で9つのプログラムすべてが一致した（2026年12月27日）。
 
 ## 用意するもの
 
-- ビットストリームを書き込んだTang Nano 20Kと、`tn20k-gui`（2026年12月26日夜以降の版。それより前の版はファンクションキーを送れない）
-- `ku` の入ったFUZIXのディスクイメージ `fuzix6809-turboku.img`。作り方は[最後の章](#ディスクイメージの作り方)にある。rs6809-fpgaのリリース（v0.1.3以降）には、作成済みのもの（`fuzix6809-system.img`）が入っている
+- ビットストリームを書き込んだTang Nano 20Kと、アプリ `nano6809`（以前の名前は `tn20k-gui`。2026年12月26日夜以降の版。それより前の版はファンクションキーを送れない）
+- `ku` の入ったFUZIXのディスクイメージ `fuzix6809-turboku.img`。作り方は[最後の章](#ディスクイメージの作り方)にある。nano6809のリリース（v0.1.3以降）には、作成済みのもの（`fuzix6809-system.img`）が入っている
 
 | ディスク上の場所 | 内容 |
 |---|---|
@@ -23,7 +23,7 @@ Tang Nano 20K（[rs6809-fpga](https://github.com/jl1nie/rs6809-fpga)）で動く
 
 ## 0. 起動
 
-`tn20k-gui` の **Add...** でディスクイメージを選び、**Boot** を押す。`login:` と出たら `root` と入力する。パスワードはない。
+`nano6809` の歯車で設定を開き、**Board** を選び、**Add an image…** でディスクイメージを選ぶ。**Close** で閉じて **Boot** を押す（v0.1.4までの `tn20k-gui` では、**Add...** で選んで **Boot**）。`login:` と出たら `root` と入力する。パスワードはない。
 
 ## 1. コマンドラインでコンパイルする
 
@@ -224,6 +224,6 @@ cargo build --release
 sh demo/disk.sh fuzix6809-system.img ../fuzix6809-source/Standalone fuzix6809-turboku.img
 ```
 
-Cとの速度比較も入れる場合は、まず `rs6809-fpga` の `fuzix6809/build.sh` でFUZIXをビルドする。次に `sh demo/race/c/build.sh FUZIXのソース race-c` を実行し、`disk.sh` の最後の引数に `race-c` を付ける。
+Cとの速度比較も入れる場合は、まず `nano6809` の `fuzix6809/build.sh` でFUZIXをビルドする。次に `sh demo/race/c/build.sh FUZIXのソース race-c` を実行し、`disk.sh` の最後の引数に `race-c` を付ける。
 
 元のイメージは変更されない。`ku` とソースで約0.9MBを使い、空き容量は4.6MBになる。

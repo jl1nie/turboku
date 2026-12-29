@@ -115,7 +115,7 @@ The way to compile is `-O0` at first (it compiles fastest). Save options writes 
 
 ## The terminal
 
-- 80 columns and 24 lines of a VT100. No colours, only reverse. Long blanks are erased with `ESC [ n X` and not by writing spaces (the VT100 does not have it; the VT220, xterm and `tn20k` do). It also uses the commands that move part of the lines (`ESC [ top ; bottom r`, `ESC D`, `ESC M`).
+- 80 columns and 24 lines of a VT100. No colours, only reverse. Long blanks are erased with `ESC [ n X` and not by writing spaces (the VT100 does not have it; the VT220, xterm and `nano6809` do). It also uses the commands that move part of the lines (`ESC [ top ; bottom r`, `ESC D`, `ESC M`).
 - The lines of the frames are sent as the characters of code page 437 (`0xC4` `0xB3` `0xDA` `0xBF` `0xC0` `0xD9`).
 - Arrows and function keys are received as the codes that xterm sends (`ESC [ A`; F9 is `ESC [ 2 0 ~`, Ctrl+F9 `ESC [ 2 0 ; 5 ~`, Alt+X `ESC x`). On a terminal that cannot send function keys with Ctrl or Alt, use F4 and F12. 127 normally works as BackSpace, and as Del when `erase` in `stty` is `^H` (FUZIX's initial setting). 8 is always BackSpace. If an ESC comes alone and nothing follows for 0.1 seconds, it is taken as the Esc key.
 

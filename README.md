@@ -29,7 +29,7 @@ fn main() {
 
 ## Try it
 
-**On a 6809.** You need a Tang Nano 20K, a small FPGA board. The [rs6809-fpga releases](https://github.com/jl1nie/rs6809-fpga/releases) turn it into a 6809 machine and include a FUZIX disk with TurboKu already installed. Log in as `root`, then:
+**On a 6809.** You need a Tang Nano 20K, a small FPGA board. The [nano6809 releases](https://github.com/jl1nie/nano6809/releases) turn it into a 6809 machine and include a FUZIX disk with TurboKu already installed. Log in as `root`, then:
 
 ```
 # cd /usr/src/ku/examples

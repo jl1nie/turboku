@@ -29,7 +29,7 @@ fn main() {
 
 ## 使ってみる
 
-**6809で動かす。** 小型のFPGAボード、Tang Nano 20Kが必要。[rs6809-fpgaのリリース](https://github.com/jl1nie/rs6809-fpga/releases)に、このボードを6809マシンにするためのファイルと、TurboKu入りのFUZIXのディスクイメージがある。起動したら `root` でログインし、次のように入力する。
+**6809で動かす。** 小型のFPGAボード、Tang Nano 20Kが必要。[nano6809のリリース](https://github.com/jl1nie/nano6809/releases)に、このボードを6809マシンにするためのファイルと、TurboKu入りのFUZIXのディスクイメージがある。起動したら `root` でログインし、次のように入力する。
 
 ```
 # cd /usr/src/ku/examples
