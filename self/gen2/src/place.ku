@@ -177,14 +177,14 @@ pub fn function(sym: u16, b: Option<*tree.St>) {
             c[1] = out
         } else { likely() }
     }
+    // The second one alone in U is only tried when the first is no good there: otherwise it is
+    // hardly ever the best, and then by next to nothing.
     if n > 1 {
-        let one = best_u != None
-        if !one { attempt(c[1], None) }
+        if best_u == None { attempt(c[1], None) }
         if best_u != None && !taken {
             attempt(c[0], c[1])
             if turn { attempt(best_y, best_u) }
         }
-        if best_y == None && one { attempt(c[1], None) }
     }
     if best_y == None { attempt(None, None) }
     if choose(best_u, best_y) { build() } else { mem.high = top }
