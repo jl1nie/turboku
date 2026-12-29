@@ -299,7 +299,6 @@ A `pub var` or `pub let`, or a function with type parameters, cannot be made ahe
 - Routines in assembly, and at `-O0` the library made ahead, are only named; the bytes of their addresses are `....`.
 - What was put into another function at `-O1` and `-O2` has the line of the call.
 - `NAME.o` is neither used nor made.
-- The file between the stages can be 64KB long, and lines make it about a tenth longer: with `-S` the largest stage of the compiler (`ku-gen2`) does not fit.
 
 ### Stopping a program
 

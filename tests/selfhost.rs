@@ -119,6 +119,108 @@ fn examples() {
         same(f, &std::fs::read_to_string(home().join(format!("examples/{f}.ku"))).unwrap(), &["x"])
     }
 }
+/// What is left of a division is in X already when it goes there, and right wherever it goes.
+#[test]
+fn what_is_left_stays_in_x() {
+    let gcd = "fn gcd(a: u16, b: u16) -> u16 {
+    if b == 0 { return a }
+    return gcd(b, a % b)
+}
+";
+    let hello = std::fs::read_to_string(home().join("examples/hello.ku")).unwrap();
+    assert!(hello.contains(gcd));
+    let l = listing("hello", &[("hello", &hello)], 2);
+    let of = &l[l.find("\ngcd:").unwrap()..];
+    let of = &of[..of.find("puls").unwrap()];
+    assert!(of.contains("__div16") && !of.contains("x,d") && !of.contains("d,x"), "{of}");
+    let src = format!("use con
+var g: u16
+{gcd}fn left(a: i16, b: i16) -> i16 {{ return a % b }}
+fn pair(a: u16, b: u16) -> u16 {{ return a * 3 + b }}
+fn signed(a: i16, b: i16) -> i16 {{ return b - a }}
+fn all(a: u16, b: u16, p: []u16) -> u16 {{
+    var r = pair(a % b, a % b) + pair(b, a % b) + pair(a % b, b)
+    g = a % b
+    r += g + p[a % b & 7]
+    if a % b > 5 {{ r += a % b }}
+    a = a % b
+    return r + pair(b, a) + pair(a / b, a % b)
+}}
+let t: [8]u16 = [3, 1, 4, 1, 5, 9, 2, 6]
+fn main() {{
+    con.putn(gcd(1071, 462))
+    for i in 1..40 {{
+        let a = i * 1777
+        let b = i * 37 % 700 + 1
+        con.putn(all(a, b, &t))
+        con.putn(all(b, a, &t))
+        con.putn(left(a as i16, 7 - i as i16 * 50) as u16)
+        con.putn(signed(i as i16, a as i16 % (b as i16)) as u16)
+    }}
+}}
+");
+    same("left", &src, &["x"])
+}
+/// `n / k` and then `n % k` is one division, as long as nothing in between changes them.
+#[test]
+fn one_division_gives_both() {
+    let src = "use con
+var g: u16 = 7
+fn once(n: u16, k: u16) -> u16 {
+    let q = n / k
+    return (n % k) * 5 + q
+}
+fn signed(n: i16, k: i16) -> i16 {
+    let q = n / k
+    return (n % k) * 5 + q
+}
+fn changed(n: u16, k: u16) -> u16 {
+    var q = n / k
+    n += 3
+    q += n % k
+    q += n / k
+    k += 1
+    return q * 3 + n % k
+}
+fn other() -> u16 {
+    g += 5
+    return g
+}
+fn in_memory(k: u16) -> u16 {
+    var q = g / k
+    g = q + 1000
+    q += g % k
+    q += g / k
+    q += other()
+    return q + g % k
+}
+fn joined(n: u16, k: u16, b: bool) -> u16 {
+    var q = 0
+    if b { q = n / k } else { q = k / (n + 1) }
+    return q + n % k
+}
+fn main() {
+    for i in 1..40 {
+        let n = i * 1777
+        let k = i * 37 % 700 + 1
+        con.putn(once(n, k))
+        con.putn(signed(n as i16, 7 - i as i16 * 50) as u16)
+        con.putn(changed(n, k))
+        con.putn(once(k, i) + signed(k as i16, i as i16) as u16)
+        con.putn(in_memory(k))
+        con.putn(joined(n, k, i & 1 == 0))
+        print(\"{n / 10}.{n % 10}\\n\")
+    }
+}
+";
+    let l = listing("own", &[("own", src)], 2);
+    let of = &l[l.find("\ncon.putn:").unwrap()..];
+    let of = &of[..of.find("\n\n").unwrap()];
+    assert_eq!(of.matches("__div16").count(), 1, "{of}");
+    // `signed` stands in both places where it is called.
+    assert_eq!(l.matches("jsr   __divs16").count(), 2, "{l}");
+    same("own", src, &["x"])
+}
 /// What ku-list writes, read by an assembler that knows nothing of it, gives the bytes of the program.
 /// Only the addresses that it does not know, "....", are not compared.
 fn listing(name: &str, files: &[(&str, &str)], level: u8) -> String {
@@ -480,7 +582,7 @@ fn whole_kit() -> (Image, BTreeMap<String, Vec<u8>>) {
     let to = std::env::temp_dir().join(format!("ku-kit-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
     ku::kit(&to).unwrap();
     let mut d = BTreeMap::new();
-    for f in ["ku-lex", "ku-parse", "ku-gen", "ku-opt", "ku-gen2", "ku-link", "ku-lower", "ku-cache", "ku-borrow", "ku-pack", "parts"] {
+    for f in ["ku-lex", "ku-parse", "ku-gen", "ku-opt", "ku-gen2", "ku-link", "ku-lower", "ku-cache", "ku-borrow", "ku-pack", "ku-list", "parts"] {
         d.insert(format!("usr/{f}"), std::fs::read(to.join(f)).unwrap());
     }
     for n in ["code", "facts"] { d.insert(format!("usr/{n}"), std::fs::read(to.join(n)).unwrap()); }
@@ -723,6 +825,28 @@ fn more() {
         }
     });
     assert!(shared.into_inner() > 0)
+}
+/// The largest stage of the compiler: with the lines in it the file between the stages is longer
+/// than a word can say.
+#[test]
+fn a_listing_of_a_large_program() {
+    let (ku, mut d) = whole_kit();
+    for p in ["parse", "common", "lib"] {
+        for f in ["", "src/"] {
+            let Ok(all) = std::fs::read_dir(home().join(format!("self/{p}/{f}"))) else { continue };
+            for e in all {
+                let e = e.unwrap().path();
+                if e.is_file() { d.insert(format!("w/{p}/{f}{}", e.file_name().unwrap().to_str().unwrap()), std::fs::read(&e).unwrap()); }
+            }
+        }
+    }
+    let made = |how: &[&str]| step(&ku, d.clone(), &[&["ku", "-O2", "-L", "usr"], how, &["w/parse"]].concat()).unwrap();
+    let (plain, listed) = std::thread::scope(|s| {
+        let l = s.spawn(|| made(&["-S"]));
+        (made(&[]), l.join().unwrap())
+    });
+    assert!(plain["w/parse/build/ku-parse"] == listed["w/parse/build/ku-parse"]);
+    assert!(listed["w/parse/build/ku-parse.lst"].len() > 0x10000 && listed.contains_key("w/parse/build/ku-parse.dbg"))
 }
 /// One command that starts the stages in turn, from a folder with all of them.
 #[test]

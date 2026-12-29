@@ -477,7 +477,7 @@ fn again(f: *reach.Fun) {
     let m = mem.high
     // Not by the numbers in its closures.
     reach.grows(f)
-    load.back(f.place - 1)
+    load.go(f.place - 1)
     record()
     mem.high = m
 }
