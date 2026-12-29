@@ -59,7 +59,7 @@ pub fn splash() {
     let row = box(9, 36, "")
     term.go(row + 2, 31)
     term.reverse(true)
-    term.write("    TurboKu 0.1.1    ")     // the version of tku, not of the compiler in Rust
+    term.write("    TurboKu 0.2.0    ")     // the version of tku, not of the compiler in Rust
     term.reverse(false)
     term.go(row + 4, 27)
     term.write("an editor and compiler for ku")

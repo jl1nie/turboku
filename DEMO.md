@@ -30,7 +30,7 @@ In `nano6809`, open the settings with the cog, choose **Board**, and the disk wi
 ```
 # cd /usr/src/ku/examples
 # ku hello.ku
-691 bytes, memory up to 03B3
+688 bytes, memory up to 03B0
 # ./hello
 Hello, 6809!
 gcd(1071, 462) = 21
@@ -59,7 +59,7 @@ area of Circle(5) = 75
 ```
 
 1. A window with its name appears. Any key removes it.
-2. **F9** compiles. The window below says `691 bytes ...`.
+2. **F9** compiles. The window below says `688 bytes ...`.
 3. **F4** runs. Any key goes back to the editor.
 4. Change `return gcd(b, a % b)` on line 5 to `return gcd(b, true)` and press **F9**. It says `hello.ku:5: expected u16, found bool`, and the cursor jumps to that line.
 5. Change it back and press **F9** again.
@@ -84,7 +84,7 @@ This folder has a `ku.toml`, so the whole project is what it works on.
 
 1. Open `src/box.ku` with **F3**, and look for `an editor` with `^Q F`.
 2. Change that text to any other of at most the same length (for example `made on this very machine`).
-3. **F9**. When it says `34509 bytes ...` (it varies a little with the text), `build/tku` has been made.
+3. **F9**. When it says `41774 bytes ...` (it varies a little with the text), `build/tku` has been made.
 4. End with **Alt+X** and run what was made.
 
 ```
@@ -205,7 +205,7 @@ If you are in a hurry, compile only the smallest stage in place of scene 5.
 ```
 # cd /usr/src/ku/self/link
 # time ku
-5472 bytes, memory up to 1C55
+8805 bytes, memory up to 3E15
 ```
 
 ## Ending

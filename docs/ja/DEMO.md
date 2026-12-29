@@ -30,7 +30,7 @@ Tang Nano 20K（[nano6809](https://github.com/jl1nie/nano6809)）で動くFUZIX�
 ```
 # cd /usr/src/ku/examples
 # ku hello.ku
-691 bytes, memory up to 03B3
+688 bytes, memory up to 03B0
 # ./hello
 Hello, 6809!
 gcd(1071, 462) = 21
@@ -59,7 +59,7 @@ area of Circle(5) = 75
 ```
 
 1. 起動画面が出る。何かキーを押すと消える。
-2. **F9** でコンパイルする。下のウィンドウに `691 bytes ...` と表示される。
+2. **F9** でコンパイルする。下のウィンドウに `688 bytes ...` と表示される。
 3. **F4** で実行する。何かキーを押すと編集画面に戻る。
 4. 5行目の `return gcd(b, a % b)` を `return gcd(b, true)` に書き換えて **F9** を押す。`hello.ku:5: expected u16, found bool` と表示され、カーソルがその行に飛ぶ。
 5. 元に戻して、もう一度 **F9** を押す。
@@ -84,7 +84,7 @@ area of Circle(5) = 75
 
 1. **F3** で `src/box.ku` を開き、`^Q F` で `an editor` を検索する。
 2. その文字列を、同じ長さまでの好きな文に書き換える（例: `made on this very machine`）。
-3. **F9** を押す。`34509 bytes ...` のように表示されれば、`build/tku` ができている（数字は書いた文の長さで少し変わる）。
+3. **F9** を押す。`41774 bytes ...` のように表示されれば、`build/tku` ができている（数字は書いた文の長さで少し変わる）。
 4. **Alt+X** で終了し、できたTurboKuを起動する。
 
 ```
@@ -205,7 +205,7 @@ Tang Nano 20KをmicroSDから起動したときの時間。「実測」と書い
 ```
 # cd /usr/src/ku/self/link
 # time ku
-5472 bytes, memory up to 1C55
+8805 bytes, memory up to 3E15
 ```
 
 ## 終了のしかた
