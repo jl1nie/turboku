@@ -1085,7 +1085,7 @@ fn call(m: u16, f: u16, args: Option<ref tree.Item>) {
         push(2)
         to = Some(tree.use_of(temp(2)))
     }
-    while let Some(i) = rest {
+    for i in rest.follow(|i| i.next) {
         let v = i.a
         let r = reg_of(v)
         if r != 0 {
@@ -1098,7 +1098,6 @@ fn call(m: u16, f: u16, args: Option<ref tree.Item>) {
             val(v)
             push(v.w)
         }
-        rest = i.next
     }
     if let Some(p) = x { if let Some(a) = acc { pair(a, p) } else { to_x(p) } } else if let Some(a) = acc { val(a) }
     if let Some(e) = env {
@@ -1729,10 +1728,8 @@ fn saved_below(v: Option<ref tree.Var>) -> Option<ref tree.Var> {
     return None
 }
 fn choose_all() {
-    var rest = fun.params
-    while let Some(p) = rest {
+    for p in fun.params.follow(|p| p.next) {
         if p.v.reg == FIXED + 1 { p.v.reg = 0 }
-        rest = p.next
     }
     choose(U)
     if saved & 0x20 == 0 { choose(Y) }

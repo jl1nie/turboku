@@ -12,9 +12,8 @@ const MOST: u8 = 2              // pointers that walk at the same time: there ar
 var list: Option<ref tree.St>      // where the loop stands
 
 pub fn better(b: Option<ref tree.St>) -> Option<ref tree.St> {
-    var rest = fun.vars
     var any = false
-    while let Some(v) = rest {
+    for v in fun.vars.follow(|v| v.next) {
         // Small numbers in a byte.
         if v.w == 2 && v.flags & (tree.RANGE | tree.PTR | tree.TAKEN) == tree.RANGE && v.lo < 256 && v.hi < 256 {
             let n = opt.fresh(1, v.flags)
@@ -23,7 +22,6 @@ pub fn better(b: Option<ref tree.St>) -> Option<ref tree.St> {
             v.more.is = Some(piece.zext(tree.use_of(n)))
             any = true
         }
-        rest = v.next
     }
     if any {
         narrow(b)
@@ -546,18 +544,16 @@ fn count(s: ref tree.St) {
     opt.recount(p.body)
     if v.uses != 0 || v.first != 0 { return }
     // Without its own step, and used nowhere behind the loop.
-    var rest = p.step
     var mine: Option<ref tree.St> = None
     var end: Option<ref tree.Ex> = None
     var walks: Option<ref tree.Var> = None
-    while let Some(st) = rest {
-        if opt.stride(st, v) != 0 { mine = rest } else if let Some(w) = target(st) && opt.stride(st, w) != 0 && w.flags & tree.PTR != 0 && w.first == 0 {
+    for st in p.step.follow(|t| t.next) {
+        if opt.stride(st, v) != 0 { mine = Some(st) } else if let Some(w) = target(st) && opt.stride(st, w) != 0 && w.flags & tree.PTR != 0 && w.first == 0 {
             if let Some(f) = opt.before(list, s, w) && let Addr(_, _) = f {
                 walks = Some(w)
                 end = Some(simp.plus(look.copy(f), opt.stride(st, w) * p.n))
             }
         }
-        rest = st.next
     }
     let Some(its) = mine else { return }
     if elsewhere(v) || opt.uses(c, v) != 1 { return }
@@ -583,18 +579,16 @@ fn ended(s: ref tree.St) {
     if p.bottom != None || op != tree.LTU || v.flags & tree.RANGE == 0 || max(v.lo, v.hi) > 255 { return }
     opt.recount(p.body)
     if v.uses != 0 || v.first != 0 { return }
-    var rest = p.step
     var mine: Option<ref tree.St> = None
     var walks: Option<ref tree.Var> = None
     var from = x
     var by: u16 = 0
-    while let Some(st) = rest {
-        if opt.stride(st, v) == 1 { mine = rest } else if let Some(w) = target(st) && let Some(f) = opt.before(list, s, w) && let Elem(a, i, m) = f && let Addr(_, _) = a && i == x && !m.signed && m.scale < 16 && opt.stride(st, w) == m.scale {
+    for st in p.step.follow(|t| t.next) {
+        if opt.stride(st, v) == 1 { mine = Some(st) } else if let Some(w) = target(st) && let Some(f) = opt.before(list, s, w) && let Elem(a, i, m) = f && let Addr(_, _) = a && i == x && !m.signed && m.scale < 16 && opt.stride(st, w) == m.scale {
             walks = Some(w)
             from = a
             by = m.scale
         }
-        rest = st.next
     }
     let Some(its) = mine else { return }
     let Some(w) = walks else { return }

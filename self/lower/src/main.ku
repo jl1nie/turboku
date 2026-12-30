@@ -202,8 +202,7 @@ fn call(op: u8, ty: u8) -> ref fr.Node {
     let args = items()
     var to: Option<ref fr.Known> = None
     if op == fr.CALLO {
-        var n: u8 = 0
-        for a in fr.items(args) { n += u8(reach.counts(a.a.ty)) }
+        let n = u8(fr.items(args).filter(|a| reach.counts(a.a.ty)).count())
         to = reach.of(what, n)
         if to != None { bounds.found = true }
     }
@@ -353,8 +352,7 @@ fn known(f: ref fr.Fun, letter: u8) -> Option<ref fr.Known> {
     let main = !begun
     begun = true
     if letter != 'L' { return None }
-    var n: u8 = 0
-    for v in fr.vars(f.all) { n += u8(v.flags & fr.VPARAM != 0 && reach.counts(v.ty)) }
+    let n = u8(fr.vars(f.all).filter(|v| v.flags & fr.VPARAM != 0 && reach.counts(v.ty)).count())
     let r = reach.of(f.number, n)
     if let Some(k) = r {
         k.place = load.began()
@@ -413,19 +411,15 @@ fn group() {
     fr.marks = false
     if !good { return }
     var ready = true
-    var rest = first
-    while let Some(f) = rest {
+    for f in first.follow(|f| f.next) {
         // Closures may be called with anything.
         if !look(f, by) { ready = false }
         by = None
-        rest = f.next
     }
     if !ready { return }
-    rest = first
-    while let Some(f) = rest {
+    for f in first.follow(|f| f.next) {
         mem.again()
         write(f)
-        rest = f.next
     }
 }
 fn heading(k: u8, number: u16, name: []u8) {
@@ -466,10 +460,8 @@ fn main(args: []mut *u8) -> u8 {
         turn = AGAIN
         while let Some(f) = reach.next() { again(f) }
         turn = LAST
-        var rest = reach.first
-        while let Some(f) = rest {
+        for f in reach.first.follow(|f| f.next) {
             if f.state & reach.WAITS != 0 { again(f) }
-            rest = f.next
         }
     }
     save.close()

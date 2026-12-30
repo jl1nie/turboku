@@ -34,11 +34,9 @@ pub fn known(kind: u8, s: ref sy.Sym) {
 pub fn function(s: ref sy.Sym, body: Option<ref fr.St>) {
     var line = spot.line
     // What print writes is a call, now that all types are known.
-    var rest = expr.shows
-    while let Some(x) = rest {
+    for x in expr.shows.follow(|x| x.next) {
         spot.line = x.line
         x.of.a = expr.shown(x.of)
-        rest = x.next
     }
     expr.shows = None
     known('F', s)

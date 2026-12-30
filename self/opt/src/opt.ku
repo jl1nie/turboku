@@ -28,10 +28,8 @@ pub fn fresh(w: u8, flags: u8) -> ref tree.Var {
     return v
 }
 pub fn is_param(v: ref tree.Var) -> bool {
-    var rest = fun.params
-    while let Some(p) = rest {
+    for p in fun.params.follow(|p| p.next) {
         if p.v == v { return true }
-        rest = p.next
     }
     return false
 }
@@ -763,22 +761,18 @@ fn seen_at(a: ref tree.Ex, off: u16, w: u8, ptr: bool) -> bool {
     return true
 }
 fn seen(v: ref tree.Var, at: u16, w: u8) {
-    var rest = v.more.parts
-    while let Some(p) = rest {
+    for p in v.more.parts.follow(|p| p.next) {
         if p.at == at && p.w == w { return }
-        rest = p.next
     }
     v.more.parts = Some(new tree.Part(v.more.parts, at, w, false, None))
 }
 // The variable for a LOAD or the target of a STORE; or its part is told to be a pointer.
 fn find(v: ref tree.Var, at: u16, w: u8, ptr: bool) -> Option<ref tree.Var> {
-    var rest = v.more.parts
-    while let Some(p) = rest {
+    for p in v.more.parts.follow(|p| p.next) {
         if p.at == at && p.w == w {
             if ptr { p.ptr = true }
             return p.to
         }
-        rest = p.next
     }
     return None
 }
@@ -811,9 +805,7 @@ fn slots(l: Option<ref tree.St>) -> Option<ref tree.St> {
     }
     map(l, SEE)
     var any = false
-    var rest = fun.vars
-    while let Some(v) = rest {
-        rest = v.next
+    for v in fun.vars.follow(|v| v.next) {
         if let Some(p) = v.more.parts && v.last == 0 && v.flags & (tree.BLOCK | tree.TAKEN) != 0 {
             if is_param(v) {
                 if v.flags & tree.BLOCK == 0 && p.next == None && p.at == 0 && p.w == v.w {
@@ -835,14 +827,11 @@ fn slots(l: Option<ref tree.St>) -> Option<ref tree.St> {
 }
 fn split(v: ref tree.Var) -> bool {
     var any = false
-    var rest = v.more.parts
-    while let Some(p) = rest {
+    for p in v.more.parts.follow(|p| p.next) {
         // Parts that overlap stay in memory.
         var alone = true
-        var all = v.more.parts
-        while let Some(q) = all {
+        for q in v.more.parts.follow(|q| q.next) {
             if q != p && q.at < p.at + u16(p.w) && p.at < q.at + u16(q.w) { alone = false }
-            all = q.next
         }
         if alone {
             var f: u8 = v.flags & tree.NAMED
@@ -854,7 +843,6 @@ fn split(v: ref tree.Var) -> bool {
             p.to = Some(n)
             any = true
         }
-        rest = p.next
     }
     return any
 }
@@ -948,8 +936,7 @@ fn taker(s: ref tree.St, v: ref tree.Var, e: ref tree.Ex) -> Option<ref tree.St>
     let load = look.has_load(e)
     let call = look.has_call(e)
     let io = look.has_io(e)
-    var rest = s.next
-    while let Some(t) = rest {
+    for t in s.next.follow(|t| t.next) {
         var calls: u8 = 0
         var n: u8 = 0
         var always = true
@@ -974,7 +961,7 @@ fn taker(s: ref tree.St, v: ref tree.Var, e: ref tree.Ex) -> Option<ref tree.St>
             if !always && (call || io) { return None }
             if i > 1 && !stores && (call || load) { return None }
             if io && (other || stores) { return None }
-            return rest
+            return Some(t)
         }
         if n != 0 { return None }
         // A division stays in front: what is left of it is there, too, if somebody asks next.
@@ -985,7 +972,6 @@ fn taker(s: ref tree.St, v: ref tree.Var, e: ref tree.Ex) -> Option<ref tree.St>
             _ => clear = clear && !load && stores
         }
         if !clear { return None }
-        rest = t.next
     }
     return None
 }

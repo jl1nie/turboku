@@ -239,17 +239,13 @@ fn unpass(low: u16, high: u16) { for i in low..high + 1 { bits[i] &= ~PASSED } }
 var known: Option<ref event.Way>
 fn inside_of(by: Option<ref event.Var>, id: u16, at: u16, rest: Option<ref event.Way>) -> Option<ref event.Way> {
     var n: u8 = 0
-    var r = rest
-    while let Some(w) = r {
+    for w in rest.follow(|w| w.rest) {
         n += 1
-        r = w.rest
     }
     // In a loop it could go on without an end.
     if n == 4 { return rest }
-    r = known
-    while let Some(w) = r {
-        if w.id == id && w.by == by && w.at == at && w.rest == rest { return r }
-        r = w.next
+    for w in known.follow(|w| w.next) {
+        if w.id == id && w.by == by && w.at == at && w.rest == rest { return Some(w) }
     }
     known = Some(new event.Way(known, rest, by, id, at))
     return known
@@ -284,8 +280,7 @@ var steps: []mut event.Step
 // The first n of them are there. What is made of more than one is looked at once.
 fn more_steps(n: u8, from: Option<ref event.Edge>, how: u8, way: Option<ref event.Way>) -> u8 {
     var k = n
-    var rest = from
-    while let Some(p) = rest {
+    for p in from.follow(|p| p.next) {
         var j: u8 = 0
         while j != k && (steps[j].at != p.at || steps[j].how != how || steps[j].way != way) { j += 1 }
         if j == k {
@@ -293,7 +288,6 @@ fn more_steps(n: u8, from: Option<ref event.Edge>, how: u8, way: Option<ref even
             steps[k] = event.Step(p.at, how, way)
             k += 1
         }
-        rest = p.next
     }
     return k
 }
@@ -483,10 +477,8 @@ fn itself(e: ref event.Ev, v: ref event.Var, srcs: []event.Src) {
             if !u.change || u.v == v { continue }
             theirs.n = 0
             if u.v.leads == None { one_of(u, &theirs, 0, false) } else {
-                var rest = e.from
-                while let Some(p) = rest {
+                for p in e.from.follow(|p| p.next) {
                     if about(all[p.at]) == Some(u.v) { sum(p.at, &theirs) }
-                    rest = p.next
                 }
             }
             for l in &theirs.all[..theirs.n] { against(e, v, &l.*, true, Some(u.v)) }
@@ -534,10 +526,8 @@ fn look(l: &event.Loan, what: u16, at: u16, name_: u16) {
         }
         _ => {}
     }
-    var rest = looks
-    while let Some(x) = rest {
+    for x in looks.follow(|x| x.next) {
         if x.line == at && x.of == of && x.what == what && x.name == name_ { return }
-        rest = x.next
     }
     looks = Some(new facts.Look(looks, u8(given), of, what, name_, at, 0, ""))
 }
@@ -579,13 +569,11 @@ var turns: Option<ref event.Turn>
 fn longer(v: ref event.Var) {
     loop {
         var more = false
-        var rest = turns
-        while let Some(l) = rest {
+        for l in turns.follow(|l| l.next) {
             if v.first < l.from && v.last > l.from && v.last < l.to {
                 v.last = l.to
                 more = true
             }
-            rest = l.next
         }
         if !more { return }
     }
@@ -820,9 +808,5 @@ pub fn function(f: ref event.Fun) {
     each(false)
     masks(f)
     each(true)
-    var rest = f.marks
-    while let Some(m) = rest {
-        one_mark(m)
-        rest = m.next
-    }
+    for m in f.marks.follow(|m| m.next) { one_mark(m) }
 }

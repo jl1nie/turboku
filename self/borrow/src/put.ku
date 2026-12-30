@@ -324,15 +324,13 @@ fn type_of(v: ref fr.Var) -> u8 {
 }
 // Gives a number to each that is looked after.
 fn looks_after(l: Option<ref fr.Var>) {
-    var rest = l
-    while let Some(v) = rest {
+    for v in l.follow(|v| v.more) {
         v.how = 0
         if v.flags & fr.VRANGE == 0 && (v.lo == 2 || is_owned(v)) {
             if count == 250 { spot.bad(why.TOO_MANY_AT) }
             count += 1
             v.how = u8(count)
         }
-        rest = v.more
     }
 }
 // Which of them a place is in, and whether it is all of it.
@@ -344,11 +342,7 @@ pub fn spell(n: u16) {
     file.text(spot.spell(n))
 }
 fn items(l: Option<ref fr.Item>) {
-    var k: u16 = 0
-    for a in fr.items(l) {
-        k += 1
-    }
-    n(k)
+    n(fr.items(l).count())
     for a in fr.items(l) {
         ex(a.a)
     }
@@ -647,13 +641,11 @@ fn result(ty: u8) { file.byte(min(sy.width(ty), 4) | u8(is_ptr(ty)) << 3) }
 // Where each variable that is used by closures is among those of its function.
 fn offsets(first: Option<ref fr.Var>) {
     var o: u16 = 0
-    var rest = first
-    while let Some(v) = rest {
+    for v in first.follow(|v| v.more) {
         if v.flags & fr.VCAUGHT != 0 {
             v.hi = o
             o += sy.size(v.ty)
         }
-        rest = v.more
     }
 }
 var last: u16                   // its last line
@@ -691,8 +683,7 @@ var itself: Option<ref sy.Sym>
 var line: u16                   // where it starts
 var place: u16                  // the number of the closure to write, when it is not the function itself
 fn table(first: Option<ref fr.Var>, result: Option<ref fr.Var>, env: Option<ref fr.Var>) {
-    var rest = first
-    while let Some(v) = rest {
+    for v in first.follow(|v| v.more) {
         let param = v.flags & fr.VPARAM != 0
         let caught = v.flags & fr.VCAUGHT != 0
         if !caught || param {
@@ -700,14 +691,13 @@ fn table(first: Option<ref fr.Var>, result: Option<ref fr.Var>, env: Option<ref 
             var m = v.flags & 0x38 | (v.flags & fr.VMUT) << 1
             if caught { m &= 0x32 }
             m |= (v.flags & fr.VLENT) << 1
-            b(m | u8(v.name != 0) << 7 | u8(rest == result) << 6 | u8(rest == env && param))
+            b(m | u8(v.name != 0) << 7 | u8(Some(v) == result) << 6 | u8(Some(v) == env && param))
             if v.flags & fr.VRANGE != 0 {
                 w(v.lo)
                 w(v.hi)
             }
             if v.name != 0 { n(v.name) }
         }
-        rest = v.more
     }
     if room != 0 {
         b(MEMORY)
@@ -715,22 +705,19 @@ fn table(first: Option<ref fr.Var>, result: Option<ref fr.Var>, env: Option<ref 
         b(fr.VADDR)
     }
     // Then those that are in there.
-    rest = first
-    while let Some(v) = rest {
+    for v in first.follow(|v| v.more) {
         if v.flags & fr.VCAUGHT != 0 {
-            b(1 | (v.flags & 3) << 1 | u8(v.name != 0) << 7 | u8(rest == env) << 3)
+            b(1 | (v.flags & 3) << 1 | u8(v.name != 0) << 7 | u8(Some(v) == env) << 3)
             type(v.ty)
             n(v.hi)
             if v.name != 0 { n(v.name) }
         }
-        rest = v.more
     }
     b(0)
 }
 fn outer(first: Option<ref fr.Var>) {
     // Parameters that closures use come elsewhere first.
-    var rest = first
-    while let Some(v) = rest {
+    for v in first.follow(|v| v.more) {
         if v.flags & fr.VCAUGHT != 0 {
             if v.flags & fr.VPARAM != 0 {
                 b(fr.INIT)
@@ -748,13 +735,11 @@ fn outer(first: Option<ref fr.Var>) {
             }
             v.id = shared
         }
-        rest = v.more
     }
 }
 fn kept(first: Option<ref fr.Var>) {
     // The variables that are looked after: their names and where they are.
-    var rest = first
-    while let Some(v) = rest {
+    for v in first.follow(|v| v.more) {
         if v.how != 0 {
             b(v.how)
             b(v.flags & fr.VPARAM)
@@ -764,22 +749,19 @@ fn kept(first: Option<ref fr.Var>) {
             if v.flags & fr.VLENT != 0 { e = fr.one(fr.DEREF, type_of(v), e) }
             ex(e)
         }
-        rest = v.more
     }
     b(0)
 }
 fn one(first: Option<ref fr.Var>, body: Option<ref fr.St>, ret: u8, result: Option<ref fr.Var>, env: Option<ref fr.Var>) {
     var k: u16 = 0
     room = 0
-    var rest = first
-    while let Some(v) = rest {
+    for v in first.follow(|v| v.more) {
         let caught = v.flags & fr.VCAUGHT != 0
         if caught { room += sy.size(v.ty) }
         if !caught || v.flags & fr.VPARAM != 0 {
             v.id = k
             k += 1
         }
-        rest = v.more
     }
     shared = k
     spot.line = line

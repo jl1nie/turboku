@@ -212,7 +212,7 @@ Cycles for adding 16 elements (or counting to 16 and adding):
 
 Rows 2 and 3 differ only in whether `sum` was inlined. That is decided per place, in balance with the size.
 
-Nine places in the compiler's own source were rewritten as chains for comparison. The five that became shorter at no loss were kept; the size grew by 19 bytes, and the speed changed by about 0.01%. The form `if xs.any(...) { return }` is 10 to 20 bytes larger than by hand because the result goes into a variable first.
+The compiler's own source uses chains wherever nothing is lost by it. About 80 of its loops go over a list with `follow`: they are the same instructions as the `while let` they replaced, a little fewer where a second variable went away. `count` and `find` are used where they are not larger. All 13 programs together became 39 bytes smaller, and compiling them takes 0.03% fewer cycles. What was tried and taken back: `if xs.any(...) { return }` is 10 to 20 bytes larger than by hand, because the result goes into a variable first, and handing a closure to a function that visits the parts of a tree made `ku-opt` 1.8% slower.
 
 Iterators are fast because, after `next` is inlined, the round trip of "making a `Some` and at once telling it apart" is removed. No `Option` remains, and it becomes an ordinary loop that uses no addresses.
 
