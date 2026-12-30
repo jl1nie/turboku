@@ -91,6 +91,7 @@ pub const CALLO: u8 = 39        // only in the file: a CALL of what only its own
 // Never in the file: a..b in brackets, and a chain without its end; a: a Chain.
 pub const RANGE: u8 = 39
 pub const CHAIN: u8 = 58
+pub const PLACES: u8 = 62       // &a, where a chain goes over the places of what a slice a has
 // A value a that print or format writes; val: its shape, in 14 bits, and FORMAT. `put` makes
 // it a call: only there its type is known for sure.
 pub const SHOW: u8 = 59
@@ -155,6 +156,7 @@ pub fn bytes(op: u8) -> u16 {
     if op < ELEM { return 6 + u16(op == CONST) }
     if op == ELEM || op >= IF && op <= UNTIL { return 10 + u16(op == LOOP) }
     if op == INIT || op == APART { return 9 }
+    if op == CHAIN { return 26 }
     return 6 + u16(op == SET || op == MATCH) * 2
 }
 pub fn one(op: u8, ty: u8, a: ref Node) -> ref Node {

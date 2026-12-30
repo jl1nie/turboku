@@ -237,6 +237,8 @@ fn next_st(w: &mut EachSt) -> Option<*St> {
 3. After `v = u`, if `u` does not change until `v` is no longer needed, they become one variable. The ku version also joins them when `u` is no longer needed.
 4. In a loop that leaves when `v` is `None`, if the body does not change `v`, it is not tested again at the end of the turn.
 
+`first.follow(|x| x.next)` needs none of these four: both front ends make the `while let` at once. The `Option` is copied into a variable, the test of it is the condition of the loop, and what the closure works out stands at the end of the body. When the body has a `continue`, that goes into the step of the loop instead. Behind a `filter`, a `bool` says whether the turn got as far as the links, so that what the filter leaves out does not move them on.
+
 In the compiler these stand in the file that defines the list (`for s in tree.sts(l)`). A stage that uses the file but not the iterator still has its names in the table while it is compiled, about 15 bytes for each type and 11 for each function; nothing of it is in the result.
 
 Reading the next value ahead and holding it is slower, because one more variable is needed all through the body.

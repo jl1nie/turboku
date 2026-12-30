@@ -29,35 +29,38 @@ fn bits(op: u8, x: u16, y: u16) -> u16 {
     return x ^ y
 }
 fn fold(op: u8, a: ref fr.Node, b: ref fr.Node) -> ref fr.Node {
-    let p = fr.how(a) != 0
-    let q = fr.how(b) != 0
     let c = fr.as_num(a)
     let any = c.how == 3 || fr.how(b) == 3
-    var neg = p != q
+    // Below zero.
+    let p = c.how != 0
+    var q = fr.how(b) != 0
+    var neg = p
     var over = false
     var x = size_of(a)
     let y = size_of(b)
+    let k = u8(y)
     match op {
         fr.ADD | fr.SUB => {
-            neg = p
-            if p == (q != (op == fr.SUB)) {
+            if op == fr.SUB { q = !q }
+            if p == q {
                 x += y
                 over = x < y
             } else if x < y {
-                neg = !p
+                neg = q
                 x = y - x
             } else { x -= y }
         }
         fr.MUL => {
-            over = y != 0 && x > 0xffffffff / y
+            neg = p != q
+            let of = x
             x *= y
+            over = y != 0 && x / y != of
         }
-        fr.DIV | fr.REM => {
-            if op == fr.REM {
-                x %= y
-                neg = p
-            } else { x /= y }
+        fr.DIV => {
+            neg = p != q
+            x /= y
         }
+        fr.REM => x %= y
         fr.AND | fr.OR | fr.XOR => {
             c.val = bits(op, c.val, b.val)
             c.high = bits(op, c.high, fr.high(b))
@@ -65,13 +68,15 @@ fn fold(op: u8, a: ref fr.Node, b: ref fr.Node) -> ref fr.Node {
             c.how = u8(neg)
             x = size_of(a)
         }
+        fr.SHL => {
+            over = x > (0xffffffff >> k)
+            x <<= k
+        }
         _ => {
-            neg = p
-            let k = u8(y)
-            if op == fr.SHL {
-                over = x > (0xffffffff >> k)
-                x <<= k
-            } else if p { x = ((x - 1) >> k) + 1 } else { x >>= k }      // rounds down
+            // Rounds down.
+            if p { x -= 1 }
+            x >>= k
+            if p { x += 1 }
         }
     }
     if (make.strict || a.ty == fr.LIT && (b.ty == fr.LIT || op >= fr.SHL)) && (over || neg && x > 0x80000000) { spot.bad(why.THIS_DOES_NOT) }
@@ -120,6 +125,11 @@ fn wide(n: ref fr.Node) -> ref fr.Node {
     if k == sy.U16 || k == sy.I16 { return n }
     return make.taken_as(sy.U16, n)
 }
+pub fn option(t: u8) -> u8 {
+    let Some(s) = syms.known(token.OPTION) else { return t }
+    return sy.make(sy.ENUM, t, 0, syms.number(s))
+}
+pub fn some(o: u8, x: ref fr.Node) -> ref fr.Node { return make.made(o, these(x, None), 2) }
 // p plus or minus i elements.
 pub fn move(op: u8, p: ref fr.Node, i: ref fr.Node) -> ref fr.Node {
     let s = sy.size(sy.to(p.ty))
@@ -481,7 +491,7 @@ pub fn text() -> ref fr.Node {
 }
 pub fn piece(n: ref fr.Node, off: u16, ty: u8) -> ref fr.Node {
     // Made just now for this: nobody else has it, and it can be that part.
-    if n.op == fr.DEREF && kinds.is_last(n) {
+    if (n.op == fr.DEREF || n.op == fr.GLOB) && kinds.is_last(n) {
         n.val += off
         n.ty = ty
         return n
@@ -520,17 +530,27 @@ pub fn nothing(l: &mut make.List, n: ref fr.Node) {
     mem.deep()
     let t = make.typed(n)
     let k = sy.k(t)
-    if k == sy.LIST || k == sy.BOOL || k == sy.SLICE { change(&l, if k == sy.BOOL { n } else if k == sy.LIST { count(n) } else { make.part(n, 2, sy.U16) }, 0) }
+    if sy.niche(t) != 0 {
+        make.sets(&l, n, make.made(t, None, 1))
+        return
+    }
+    let zero = match k {
+        sy.LIST => Some(count(n))
+        sy.BOOL => Some(n)
+        sy.SLICE => Some(make.part(n, 2, sy.U16))
+        sy.ENUM => Some(make.tag(n))
+        _ => None
+    }
+    if let Some(z) = zero { change(&l, z, 0) }
     if k == sy.TUPLE {
         let first = sy.to(t)
         nothing(&l, make.part(n, 0, first))
         nothing(&l, make.part(n, sy.size(first), sy.other(t)))
     }
-    if sy.niche(t) != 0 { make.sets(&l, n, make.made(t, None, 1)) } else if k == sy.STRUCT || k == sy.ENUM {
+    if k == sy.STRUCT || k == sy.ENUM {
         var rest = sy.sym(t).list
         var off: u16 = 0
         if k == sy.ENUM {
-            change(&l, make.tag(n), 0)
             off = 1
             if let Some(v) = rest { rest = sy.values(v) }
         }

@@ -6,18 +6,22 @@ use make
 
 // Each step works on what the turn has at hand, so all of them become one loop. Until the
 // first closure only the sources are known: they decide how the loop goes.
-pub struct Cur { kind: u8, back: bool, by: u16, a: ref fr.Node, b: ref fr.Node } new mem.take
+pub struct Cur { next: Option<ref Cur>, kind: u8, back: bool, places: bool, by: u16, a: ref fr.Node, b: ref fr.Node, step: Option<ref fr.St>, item: ref fr.Node } new mem.take
 // An IF that a filter opened, and what was before it.
 pub struct Level { up: Option<ref Level>, at: ref fr.If, was: make.List } new mem.take
 pub struct Chain {
+    op: u8
+    ty: u8
     before: make.List                // before the loop
     cur: make.List                   // in a turn, as far as it is known
     loop_: ref fr.Loop
     level: Option<ref Level>
     open: bool
     many: u8                    // sources
+    later: make.List            // goes along the links, behind the turn
     item: ref fr.Node                 // a value, or a MAKE of two
-    from: [4]Option<ref Cur>
+    first: Option<ref Cur>
+    last: Option<ref Cur>
 } new mem.take
-pub fn of(e: ref fr.Node) -> ref Chain { return ((&e.a) as *ref Chain).* }
+pub fn of(e: ref fr.Node) -> ref Chain { return ((&e) as *ref Chain).* }
 pub fn node(c: ref Chain) -> ref fr.Node { return ((&c) as *ref fr.Node).* }

@@ -17,10 +17,14 @@ use chain
 use expr
 
 var single: bool                // the next statement is all of an arm
-// What `break` has to do in the loop at hand: see fr.Fun. left: there was one without a value.
-struct Out { goal: Option<ref fr.Node>, sink: u8, left: bool }
+// What `break` has to do in the loop at hand: see fr.Fun. ends: LEFT and SKIPS. Every loop around
+// has one of these on the stack.
+struct Out { goal: Option<ref fr.Node>, sink: u8, ends: u8 }
+const LEFT: u8 = 1              // a break without a value leaves it
+const SKIPS: u8 = 2             // a continue ends a turn early
 var out: Out
 var stays: bool                 // nothing left the last loop that ended
+var skips: bool                 // a turn of it may end early, by `continue`
 fn give(l: &mut make.List, e: ref fr.Node) {
     let Some(v) = fr.fun.goal else {
         ops.returns(&l, e)
@@ -71,12 +75,13 @@ pub fn block() -> Option<ref fr.St> {
 }
 fn turn() -> Option<ref fr.St> {
     let was = out
-    out = Out(fr.fun.goal, fr.fun.sink, false)
+    out = Out(fr.fun.goal, fr.fun.sink, 0)
     fr.fun.sink = sy.VOID
     fr.fun.loops += 1
     let b = block()
     fr.fun.loops -= 1
-    stays = !out.left
+    stays = out.ends & LEFT == 0
+    skips = out.ends & SKIPS != 0
     out = was
     return b
 }
@@ -310,7 +315,7 @@ fn for_(l: &mut make.List) {
             chain.pattern(c, c.item)
             let b = turn()
             chain.forget(mark)
-            chain.finish(c, b)
+            chain.finish(c, b, skips)
             fr.fun.vars = seen
             make.join(&l, c.before.head)
             return
@@ -366,10 +371,12 @@ fn cases(m: ref Left, e: ref fr.Node, keys: &mut make.Items, binds: &mut make.Li
     var wild = false
     var more = false
     loop {
+        // What it is compared to; without that it takes all.
+        var to: Option<ref fr.Node> = None
         if lex.tok == token.NAME && lex.name == token.NONE {
             lex.next()
             m.full = true
-            if m.pointer { make.item(&keys, make.word(0)) } else { wild = true }
+            if m.pointer { to = Some(make.word(0)) }
         } else {
             m.many -= 1
             if let Some(s) = m.of {
@@ -387,15 +394,13 @@ fn cases(m: ref Left, e: ref fr.Node, keys: &mut make.Items, binds: &mut make.Li
                     if let Some(l) = first.last { l.next = None }
                     arena.back(nodes)
                 } else { arena.stay(nodes) }
-                if sy.niche(t) == 0 { make.item(&keys, fr.constant(sy.U8, u16(v.ty))) } else if sy.values(v) == None {
+                if sy.niche(t) == 0 { to = Some(fr.constant(sy.U8, u16(v.ty))) } else if sy.values(v) == None {
                     // Only 0 has a number.
-                    make.item(&keys, make.word(0))
-                } else {
-                    wild = true
-                    m.pointer = true
-                }
-            } else { make.item(&keys, key(e.ty)) }
+                    to = Some(make.word(0))
+                } else { m.pointer = true }
+            } else { to = Some(key(e.ty)) }
         }
+        if let Some(k) = to { make.item(&keys, k) } else { wild = true }
         if !lex.eat('|') { return wild }
         more = true
     }
@@ -570,7 +575,7 @@ fn a_stmt(l: &mut make.List, want: u8, alone: bool) {
                     lex.stmt_end()
                     return
                 }
-            } else if op == fr.BREAK { out.left = true }
+            } else if op == fr.BREAK { out.ends |= LEFT } else { out.ends |= SKIPS }
             make.add(&l, make.plain(op))
         }
         token.RETURN => {

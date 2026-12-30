@@ -146,7 +146,8 @@ pub const IS_UNSAFE: u8 = 142
 pub const GIVES_TO_NODES: u8 = 143
 pub const UNSAFE_GOES_BEFORE: u8 = 144
 pub const HAS_VARIANTS: u8 = 145
-pub let texts: [146]*u8 = [
+pub const FOLLOW_GOES: u8 = 146
+pub let texts: [147]*u8 = [
     "the file of tokens is not complete",
     "expected a name",
     "expected end of statement",
@@ -198,7 +199,7 @@ pub let texts: [146]*u8 = [
     "a name is missing",
     "this gives nothing",
     "these elements have owners and are not copied; write 'for x in &...'",
-    "the elements are not copied; write 'for x in &...'",
+    "the elements are not copied; write 'for x in &...', or (&...) in front of a chain",
     "this gives its values one by one; write 'for x in it'",
     "'for' over this needs a struct that names what gives the next one: struct X { ... } next step",
     "this has an owner; put it in a variable first",
@@ -246,7 +247,7 @@ pub let texts: [146]*u8 = [
     "names its drop or next, so it cannot have type parameters",
     "has to be a fn that takes this struct and nothing else",
     "has to be a fn(&mut this struct) -> Option<...>",
-    "a chain is no value of its own: go over it with 'for', or end it with sum, count, fold, any or all",
+    "a chain is no value of its own: go over it with 'for', or end it with sum, count, fold, any, all, find or position",
     "there is no null: what may be missing is an Option<*T>, with None or Some(p)",
     "holds pointers, so it needs a value; those that may be missing are an Option<*T>",
     "it may be None; look with if let Some(p) = ..., or match",
@@ -293,4 +294,5 @@ pub let texts: [146]*u8 = [
     "gives memory to nodes, so it has to be in a file that begins with unsafe",
     "'unsafe' goes before fn, or it is the first line of the file",
     "an enum has 1 to 256 variants",
+    "follow goes from an Option, and takes what gives the one behind it: first.follow(|x| x.next)",
 ]

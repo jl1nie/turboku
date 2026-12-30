@@ -429,23 +429,29 @@ Where one function is to be called many times, a function that borrows a closure
 
 ### Chains
 
-Steps can be joined after an array, a slice, a list, `(a..b)`, or an iterator of your own.
+Steps can be joined after an array, a slice, a list, `(a..b)`, or an iterator of your own; and with `follow`, after an `Option`.
 
 ```
 let n = xs.filter(|x| x > 2).map(|x| u16(x) * 3).sum()
 for (i, x) in xs.rev().enumerate() { ... }
 if parts.any(|p| p.len == 0) { ... }
+for n in first.follow(|x| x.next) { ... }           // along links
+if let Some(i) = xs.position(|x| x > 3) { ... }     // the number of the first one
+if (&keys).any(|k| k.name == n) { ... }             // the elements are not copied
 ```
 
 | In the middle | At the end |
 |---|---|
-| `map` `filter` `enumerate` `zip` `rev` `step_by` (a constant, 1 to 255) | `sum` `count` `fold(first value, \|a, x\| ...)` `any` `all`, or a `for` |
+| `map` `filter` `enumerate` `zip` `rev` `step_by` (a constant, 1 to 255) `follow` (at the start) | `sum` `count` `fold(first value, \|a, x\| ...)` `any` `all` `find` `position`, or a `for` |
 
 - What is looped over is made once, before the loop, from left to right. In `xs.zip(ys)`, `xs` is first.
 - On each turn the steps work from left to right. A value that `filter` drops does not reach the steps after it. The next value is taken only when the turn is over.
 - `zip` takes from the left, and if there was one, from the right. It ends when either runs out. If the left runs out first, nothing is taken from the right.
 - The whole chain becomes one loop. No storage for values in between and no closure calls remain.
 - `rev` and `step_by` go directly after an array, slice, list or range.
+- `follow` goes directly after an `Option`. Its closure is given the value and gives the next `Option`; `None` ends it. The next one is asked for only when the turn is over, so if the turn changes the links, the new ones are followed. It cannot be used with owned values.
+- `find` gives the first value for which the closure is true, `position` its number, counted from 0 in what comes to it. Both give an `Option`, and stop there.
+- `(&xs)` gives the addresses of the elements, like `for p in &xs`: of an array, a list, a slice or `&xs[a..b]`. While such an address is in use, `xs` cannot change (chapter 26). What `find` or `fold` gives out of it is a plain pointer, and what that points at can only be used in an `unsafe` file; elsewhere take `position`, and then `xs[i]`.
 - A chain is not a value and cannot be put in a variable.
 - A closure in a chain ends with its value. A `return` can only stand there, in front of it.
 
@@ -671,7 +677,7 @@ With one candidate or none, it need not be written. The body is checked against 
 
 If the first line of a file (comments aside) is `unsafe`, that file can do the following.
 
-- Read and write through pointers (`p.*`, `p[i]`, `p.x`), also where it is not written out: `match p`, `if let A(n) = p`, `p.push(x)`. Taking a part as a slice (`p[a..b]`, also in `for t in &p[..n]`) counts too, since nobody could tell later where the slice came from, and so does lending what is there (`f(&p[0])`). A pointer that was only just made, by `for p in &x` or `let p = &x`, can be used in any file, and an index through it is checked like one into `x`. If `x` is not an array or a list but one thing, as with `let p = &a[0]`, it has no index and no parts, since nobody could check them; for more than one element take a slice (`a[0..]`). A pointer plus or minus a number can be made and compared in any file, but not used: where it leads nobody checked. Indexing a string on the spot, as in `"0123456789"[i]`, does not need it either: the length is visible, so an index written as a number that falls outside is an error. Once put in a variable with `let p = "abc"`, it is a plain pointer and needs it.
+- Read and write through pointers (`p.*`, `p[i]`, `p.x`), also where it is not written out: `match p`, `if let A(n) = p`, `p.push(x)`. Taking a part as a slice (`p[a..b]`, also in `for t in &p[..n]`) counts too, since nobody could tell later where the slice came from, and so does lending what is there (`f(&p[0])`). A pointer that was only just made, by `for p in &x`, `(&x)` in front of a chain or `let p = &x`, can be used in any file, and an index through it is checked like one into `x`. If `x` is not an array or a list but one thing, as with `let p = &a[0]`, it has no index and no parts, since nobody could check them; for more than one element take a slice (`a[0..]`). A pointer plus or minus a number can be made and compared in any file, but not used: where it leads nobody checked. Indexing a string on the spot, as in `"0123456789"[i]`, does not need it either: the length is visible, so an index written as a number that falls outside is an error. Once put in a variable with `let p = "abc"`, it is a plain pointer and needs it.
 - Make pointers with `as`.
 - Declare assembly functions.
 - Store a slice received as a parameter in a global variable.
