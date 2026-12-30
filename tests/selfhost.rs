@@ -15,6 +15,8 @@ mod rules;
 mod programs;
 #[path = "common/long.rs"]
 mod long;
+#[path = "common/limits.rs"]
+mod limits;
 #[path = "common/closures.rs"]
 mod closures;
 #[path = "common/owned.rs"]
@@ -2509,40 +2511,15 @@ fn compiles_itself() {
 /// Programs that are larger and larger in one way each: where they get too large for the memory or
 /// the stack of a stage, it has to say so. It must not go on with what the stack has run into.
 fn limits(c: &Stages, who: &str) {
-    let all = |n: usize, f: &dyn Fn(usize) -> String| (0..n).map(f).collect::<String>();
-    let within = |n: usize, open: &str, last: &str, close: &str| format!("{}{last}{}", open.repeat(n), close.repeat(n));
-    let sum = |n: usize, f: &dyn Fn(usize) -> String| (0..n).map(f).collect::<Vec<_>>().join(" + ");
-    let own = |n: usize| all(n, &|k| format!("let v{k} = open({})\n", k % 5));
-    type Way<'a> = (&'a str, [usize; 2], Box<dyn Fn(usize) -> String + Sync + 'a>);
-    // What it is, how many there may be at least with -O0 and -O1 and with -O2, and the program.
-    let ways: Vec<Way> = vec![
-        ("values with owners in one expression", [54, 36], Box::new(|n| own(n) + "let n = " + &sum(n, &|k| format!("count(v{k}, 1)")) + "\nnote(n)\n")),
-        ("variables with owners", [66, 48], Box::new(own)),
-        ("terms", [94, 65], Box::new(|n| format!("a[0] = {}\nnote(a[0])\n", sum(n, &|k| format!("a[{}]", k % 8))))),
-        ("calls in a sum", [92, 63], Box::new(|n| format!("note({})\n", sum(n, &|k| format!("id({k})"))))),
-        ("long terms", [46, 46], Box::new(|n| format!("l[0] = {}\nnote(l[0] as u16)\n", sum(n, &|k| format!("l[{}]", k % 4))))),
-        ("parentheses", [23, 7], Box::new(|n| format!("note({})\n", within(n, "a[1] - (", "1", ")")))),
-        ("calls in calls", [11, 11], Box::new(|n| format!("note({})\n", within(n, "id(", "1", ")")))),
-        ("indexes in indexes", [24, 4], Box::new(|n| format!("note({})\n", within(n, "a[", "1", " & 7]")))),
-        ("conditions", [92, 60], Box::new(|n| format!("if {} {{ note(1) }}\n", (0..n).map(|k| format!("id({k}) > a[2]")).collect::<Vec<_>>().join(" && ")))),
-        ("ifs in ifs", [32, 30], Box::new(|n| within(n, "if a[3] > 2 { ", "note(1)", " }"))),
-        ("ifs behind else", [54, 29], Box::new(|n| all(n, &|k| format!("if a[1] == {k} {{ note({k}) }} else ")) + "{ note(1) }")),
-        ("loops in loops", [20, 9], Box::new(|n| within(n, "while a[3] == 1 { ", "a[3] = 2", " }") + "\nnote(a[3])")),
-        ("matches in matches", [19, 19], Box::new(|n| all(n, &|k| format!("match x {{ None => {{}}, Some(m{k}) => {{ ")) + "note(1)" + &" } }".repeat(n))),
-        ("ifs with assignments", [54, 54], Box::new(|n| all(n, &|k| format!("if a[{}] > {k} {{ a[{}] = a[{}] + {k} }} else {{ a[{}] = {k} }}\n", k % 8, (k + 1) % 8, (k + 2) % 8, (k + 3) % 8)) + "note(a[0])\n")),
-        ("statements", [113, 113], Box::new(|n| all(n, &|k| format!("a[{}] = a[{}] + {k}\n", k % 8, (k + 1) % 8)) + "note(a[0])\n")),
-    ];
-    let items = "var a: [8]u16\nvar l: [4]u32\nfn id(x: u16) -> u16 { return x + a[1] }\n";
-    let tries: Vec<(&Way, u8)> = ways.iter().flat_map(|w| [0, 1, 2].map(|l| (w, l))).collect();
+    let ways = limits::ways();
+    let tries: Vec<(&limits::Way, u8)> = ways.iter().filter(|w| w.least[0] > 0).flat_map(|w| [0, 1, 2].map(|l| (w, l))).collect();
     let next = std::sync::atomic::AtomicUsize::new(0);
     std::thread::scope(|s| for _ in 0..4 {
-        s.spawn(|| while let Some(((name, least, body), level)) = tries.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
-            let what = |n: usize| format!("{who} with -O{level}: {n} {name}");
+        s.spawn(|| while let Some((way, level)) = tries.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+            let what = |n: usize| format!("{who} with -O{level}: {n} {}", way.name);
             // Whether it was made. It has to be right, or there is a mistake that says why.
             let goes = |n: usize| {
-                let b = body(n);
-                let b = if b.contains("match x") { format!("let x: Option<u16> = Some(a[1])\n{b}") } else { b };
-                let src = owner(items, &format!("a[3] = 3\n{b}"));
+                let src = way.program(n);
                 match with(c, &[("main", &src)], *level) {
                     Ok(i) => {
                         let r = ku::compile_for(&src, &small(), project::target("fuzix").unwrap()).unwrap();
@@ -2555,7 +2532,7 @@ fn limits(c: &Stages, who: &str) {
                     }
                 }
             };
-            let least = least[*level as usize / 2];
+            let least = way.least[*level as usize / 2];
             assert!(goes(least), "{}", what(least));
             let (mut yes, mut no) = (least, least * 2);
             while no < 1000 && goes(no) { (yes, no) = (no, no * 2) }
