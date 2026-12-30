@@ -41,7 +41,7 @@ cargo test --release
 
 The ROM and the disk of NitrOS-9 are not in this repository, as it is not clear that they may be passed on. Get them from where they come from, as the README of rs6809 says. With `KU_OS9` set to the disk that was made and `KU_RS6809` to the folder of rs6809, `cargo test --release --test os9` uses the real NitrOS-9 too. Without them that one test ends without doing anything.
 
-This was tried on Linux on x86-64. It takes about 1 GB of disk.
+This was tried on Linux on x86-64. It takes about 200 MB of disk besides Rust itself.
 
 ## All tests
 
