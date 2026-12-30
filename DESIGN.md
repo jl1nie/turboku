@@ -149,6 +149,21 @@ When first tried it was slower (8.6% for `ku-opt`, 4.2% for `ku-gen`). Now it is
 
 **Only functions whose call is not seen in the source are named this way**: `drop`, at the end of a scope, and `next`, in a `for`. It is not to be widened to things like `eq` or `show`; that would be traits, bit by bit.
 
+### `follow`, `find`, `position` and `(&xs)` in chains
+
+An iterator for each type is worth its place in the table where a list is walked in many files. Most lists are walked in one or two places, and there `while let Some(v) = rest { ... rest = v.next }` stayed. `first.follow(|v| v.next)` says the same in the head of the loop, and what it gives can be filtered, zipped and asked like all the others (2026-12-30).
+
+| Compared | |
+|---|---|
+| `from(first, \|v\| v.next)` | A name more that is known without `use`; `LANGUAGE.md` promises that there will be none. It also reads like the `from` of what a function gives |
+| `first.follow(\|v\| v.next)` | Taken. It is a step like the others, and only known behind a dot |
+
+What gives the next one is asked behind the turn, not before it: so a turn may join the links in another way, as with a `while let`. Values with an owner are refused, because the `Option` would have two.
+
+`find` and `position` were the loops that were still written by hand with a `break`. `(&xs)` gives the addresses of the elements, as `for p in &xs` does; without it a chain could only copy bytes and words, and not go over structs at all.
+
+**What it cost.** `ku-parse` grew by about 800 bytes. The same change made other parts of it smaller by as much, so that neither its memory left (4,223 bytes, 4,193 before) nor the largest function that can be compiled is less than before: a chain is a node itself, its sources are a list and not an array, and the check that a first value fits its type was there twice.
+
 ### `Ref` and `new` over an array (not in this form)
 
 A proposal to cut the nodes of trees and lists out of an array and link them by pointers without `unsafe`. Only `new(&pool, value)` makes a `Ref<T>`, which is read and written through `e.field` and `match`. As a later step, storing each variant of an enum at its own size was considered.

@@ -1443,7 +1443,7 @@ fn random_collections() {
 fn chains_work() {
     let mut bad = vec![];
     for (n, (b, want)) in chains::cases().into_iter().enumerate() {
-        let src = format!("use con\n{}fn f() -> u16 {{ {b} }}\nfn main() {{ con.putn(f()) }}\n", chains::PRE);
+        let src = chains::with("use con\n", &format!("fn f() -> u16 {{ {b} }}\nfn main() {{ con.putn(f()) }}\n"));
         for level in if std::env::var("KU_ALL").is_ok() { 0..3 } else { let l = (n % 3) as u8; l..l + 1 } {
             let r = with(&compiler().0, &[("main", &src)], level).and_then(|i| run(&i, &["x"]));
             if r != Ok((0, want.to_string())) {
@@ -1454,7 +1454,7 @@ fn chains_work() {
     }
     assert!(bad.is_empty(), "{}", bad.join("\n\n"));
     for (b, _) in chains::WRONG {
-        let src = format!("use con\n{}fn main() {{ {b} }}\n", chains::PRE);
+        let src = chains::with("use con\n", &format!("fn main() {{ {b} }}\n"));
         let e = with(&compiler().0, &[("main", &src)], 0).err().unwrap_or_else(|| panic!("accepted: {b}"));
         println!("{} {e}", b.escape_debug());
         assert!(e.starts_with("main.ku:"), "{e}")
@@ -1463,8 +1463,8 @@ fn chains_work() {
 #[test]
 fn random_chains() {
     random("KU_CHAINS", 60, |k| {
-        let (src, h) = chains::program(k);
-        Some((format!("use con\n{src}\nfn main() {{ con.putn(f()) }}\n"), h.to_string()))
+        let (src, h) = chains::program(k, "use con\n");
+        Some((format!("{src}\nfn main() {{ con.putn(f()) }}\n"), h.to_string()))
     })
 }
 fn owner(items: &str, body: &str) -> String {

@@ -773,3 +773,136 @@ fn main() {
     }
     print("on ")
 }
+# 18.4 follow は Option から始まり、クロージャが返す次の Option へ進む。None で終わる
+= 1 2 3 | 6 0 | 10-1 20-2 | 1 2 4 8
+unsafe
+let w: [2]u8 = [10, 20]
+struct N { v: u8, next: Option<ref N> } new room
+var rooms: [40]u8
+var top: u16
+fn room(n: u16) -> *u8 {
+    top += n
+    return &rooms[top - n]
+}
+fn main() {
+    var l: Option<ref N> = None
+    for i in 0..3 { l = Some(new N(3 - i, l)) }
+    for n in l.follow(|x| x.next) { print("{n.v} ") }
+    let none: Option<ref N> = None
+    print("| {l.follow(|x| x.next).map(|x| x.v).sum()} {none.follow(|x| x.next).count()} |")
+    for (a, n) in w.zip(l.follow(|x| x.next)) { print(" {a}-{n.v}") }
+    print(" |")
+    for k in Some(1).follow(|x| {
+        var y: Option<u8> = None
+        if x < 8 { y = Some(x * 2) }
+        return y
+    }) { print(" {k}") }
+}
+# 18.4 follow は、その回が終わってから次を聞く。途中で変えたリンクの先へ進む。continue でも進む
+= 1 3 ; 1 9 2 3
+unsafe
+struct N { v: u8, next: Option<ref N> } new room
+var rooms: [40]u8
+var top: u16
+fn room(n: u16) -> *u8 {
+    top += n
+    return &rooms[top - n]
+}
+fn main() {
+    let three = Some(new N(3, None))
+    let l = Some(new N(1, Some(new N(2, three))))
+    for n in l.follow(|x| x.next) {
+        print("{n.v} ")
+        if n.v == 1 { n.next = three }
+    }
+    print(";")
+    let m = Some(new N(1, Some(new N(2, three))))
+    for n in m.follow(|x| x.next) {
+        print(" {n.v}")
+        if n.v != 1 { continue }
+        n.next = Some(new N(9, n.next))
+    }
+}
+# 18.4 filter が落とした回では、後ろの zip は進まない
+= 2-1 4-2 6-3
+unsafe
+struct N { v: u8, next: Option<ref N> } new room
+var rooms: [40]u8
+var top: u16
+fn room(n: u16) -> *u8 {
+    top += n
+    return &rooms[top - n]
+}
+fn main() {
+    var l: Option<ref N> = None
+    for i in 0..5 { l = Some(new N(5 - i, l)) }
+    for (i, n) in (1..7).filter(|i| i % 2 == 0).zip(l.follow(|x| x.next)) { print("{i}-{n.v} ") }
+}
+# 18.4 follow は Option にだけ付く
+! 3 iterator
+let a: [3]u8 = [1, 2, 3]
+fn main() {
+    print("{a.follow(|x| x).count()}")
+}
+# 18.4 所有する値は follow でたどれない
+! 5 owned
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f }
+fn main() {
+    let o = Some(F(1))
+    print("{o.follow(|x| None).count()}")
+}
+# 18.4 find は最初の値、position はその番号。見つかったら止まる
+= 5 1 | none | 1 2 3
+let a: [4]u8 = [3, 5, 7, 9]
+var calls: u8
+fn ask(x: u8) -> bool {
+    calls += 1
+    return x > 6
+}
+fn main() {
+    if let Some(x) = a.find(|x| x > 3) { print("{x} ") }
+    if let Some(i) = a.position(|x| x > 3) { print("{i} | ") }
+    if let Some(i) = a.position(|x| x > 9) { print("{i}") } else { print("none | ") }
+    // 番号は、filter を通ったものの中での番号。
+    if let Some(i) = a.filter(|x| x != 3).position(ask) { print("{i} {calls}") }
+    if let Some(x) = (0..100).find(|x| x * x > 8) { print(" {x}") }
+}
+# 18.4 (&xs) は要素の番地を渡す。for p in &xs と同じ
+= 9 true 2 1 | 0:1 1:3 2:5 | 5 3 | 101 3 105
+struct P { a: u16, b: u8 }
+var ps: [3]P = [P(1, 2), P(3, 4), P(5, 6)]
+fn main() {
+    print("{(&ps).map(|p| p.a).sum()} {(&ps).any(|p| p.b == 4)} {(&ps[1..]).count()} ")
+    if let Some(i) = (&ps).position(|p| p.a == 3) { print("{i} |") }
+    for (i, p) in (&ps).enumerate() { print(" {i}:{p.a}") }
+    print(" |")
+    for p in (&ps[1..]).rev() { print(" {p.a}") }
+    for p in (&ps).step_by(2) { p.a += 100 }
+    print(" | {ps[0].a} {ps[1].a} {ps[2].a}")
+}
+# 18.4 番地を使っている間は、元を変えられない
+! 5 borrow
+struct P { a: u16, b: u8 }
+var ps: [3]P = [P(1, 2), P(3, 4), P(5, 6)]
+fn main() {
+    for p in (&ps).filter(|p| p.a > 1) {
+        ps[0].a = 7
+        print("{p.a}")
+    }
+}
+# 18.4 読むだけのスライスからなら、書けない
+! 5 constant
+struct P { a: u16, b: u8 }
+var ps: [3]P = [P(1, 2), P(3, 4), P(5, 6)]
+fn main() {
+    let s: []P = &ps
+    for p in (&s).filter(|p| p.a > 1) { p.a = 0 }
+}
+# 18.4 外へ出した番地の先は unsafe のファイルでだけ使える
+! 4 unsafe
+struct P { a: u16, b: u8 }
+var ps: [3]P = [P(1, 2), P(3, 4), P(5, 6)]
+fn main() {
+    if let Some(p) = (&ps).find(|p| p.a > 1) { print("{p.a}") }
+}

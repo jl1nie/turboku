@@ -15,7 +15,7 @@ fn w(x: u16) {
     b(u8(x >> 8))
     b(u8(x))
 }
-const FAILED: u16 = 49         // as in token.ku; its other names would only take room in ku-parse
+const FAILED: u16 = 52         // as in token.ku; its other names would only take room in ku-parse
 fn n(x: u16) { if x < 128 { b(u8(x)) } else { w(x | 0x8000) } }
 // The number of a function or a variable of the program. The first time it takes the place of where
 // it stands in its file, which nobody needs here, and it is no longer READY.
