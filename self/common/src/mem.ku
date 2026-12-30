@@ -80,7 +80,7 @@ pub fn anew(k: u16) {
     all -= k
     stack -= k
     high = all
-    least = all
+    if least > all { least = all }
     low = 0
     n = 0
     code = &pool[0]
