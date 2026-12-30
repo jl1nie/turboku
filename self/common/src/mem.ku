@@ -1,14 +1,16 @@
-// Memory: what stays grows up from the start, what a function needs down from the end.
+// Memory: what stays (`keep`) grows up from the start, what a function needs (`take`) down from the
+// end. Nobody else moves the two ends: `mark` and `kept` give values with an owner, and when one of
+// them goes, so does all that was made since.
 unsafe
 use os
 use say
 
 var pool: *u8 = say.NOWHERE as *u8
-pub var low: u16
-pub var high: u16
+var low: u16
+var high: u16
 pub var least: u16
 // Bytes that grow behind what stays: the code of the function at hand.
-pub var code: *u8 = say.NOWHERE as *u8
+var code: *u8 = say.NOWHERE as *u8
 pub var n: u16
 pub fn made() -> []mut u8 { return code[0..n] }
 pub fn add(x: u8) {
@@ -45,9 +47,16 @@ pub fn keep(k: u16) -> *u8 {
 }
 // The same as a slice.
 pub fn bytes(k: u16) -> []mut u8 from static { return keep(k)[0..k] }
-// What was kept since `low` was that, and the same as numbers.
+// What was kept since `here` was that, and the same as numbers.
 pub fn since(from: u16) -> []u8 from static { return pool[from..low] }
 pub fn words(from: u16) -> []mut u16 from static { return (at(from) as *u16)[0..(low - from) >> 1] }
+// A word for a row that grows behind what stays, while nothing else does. This is done very often.
+pub fn next() -> *u8 {
+    let p = &pool[low]
+    low += 2
+    if high < low + 64 { room() }
+    return p
+}
 // Gives the last of what was kept back.
 pub fn give(k: u16) {
     low -= k
@@ -60,14 +69,47 @@ pub fn take(k: u16) -> *u8 {
     room()
     return &pool[high]
 }
+// The two ends as numbers, for `at`, and what is between them.
+pub fn here() -> u16 { return low }
+pub fn top() -> u16 { return high }
+pub fn free() -> u16 { return high - low }
+
+// ---- giving back ----
+// All that is taken from here on, until this goes; unless it is let stay.
+pub own struct Mark { was: u16 } drop back
+pub fn mark() -> Mark { return Mark(high) }
+pub fn back(m: Mark) {
+    let Mark(h) = m
+    high = h
+}
+pub fn stay(m: Mark) { let Mark(_) = m }
+pub fn place(m: &Mark) -> *u8 { return &pool[m.was] }
+// The same for what is kept.
+pub own struct Kept { was: u16 } drop forget
+pub fn kept() -> Kept { return Kept(low) }
+pub fn forget(k: Kept) {
+    let Kept(l) = k
+    give(low - l)
+}
+// Where the memory for one function begins, on both sides. A mistake leads back into main without
+// anything being dropped, so this is not up to a value.
+var base: u16
+var floor: u16
+pub fn settle() { base = high }
+pub fn clear() { high = base }
+pub fn settle_kept() { floor = low }
+pub fn clear_kept() { low = floor }
+// How much was taken since then.
+pub fn taken() -> u16 { return base - high }
+
 // Bytes and numbers there, of which nothing is set.
 pub fn some(k: u16) -> []mut u8 from static { return take(k)[0..k] }
 pub fn numbers(k: u16) -> []mut u16 from static { return (take(k * 2) as *u16)[0..k] }
 // The start of what is free, with room for k bytes: for something short that is not kept.
 pub fn spare(k: u16) -> *u8 {
-    let was = high
+    let m = mark()
     take(k)
-    high = was
+    back(m)
     return &pool[low + n]
 }
 // Takes all from behind the variables of the stage, but for a stack of `keep` bytes.
@@ -84,7 +126,7 @@ pub fn start(keep: u16) {
 // What was free when a function began, and how much it has taken. Choices go by this, and
 // not by what is left, which depends on the size of the stage.
 pub var had: u16
-pub fn used() -> u16 { return had - (high - low) }
+pub fn used() -> u16 { return had - free() }
 // What grows does so behind what stays now.
 pub fn again() { code = keep(0) }
 pub fn at(k: u16) -> *u8 { return &pool[k] }

@@ -141,12 +141,11 @@ fn join(s: ref room.State) {
 fn join_to(o: Option<ref room.State>) {
     let Some(s) = o else { return }
     if nowhere { return }
-    let h = mem.high
+    let nodes = mem.mark()
     let was = saved()
     join(s)
     to(s)
     from(was)
-    mem.high = h
 }
 
 // ---- values ----
@@ -432,12 +431,11 @@ fn visit(e: ref fr.Node) {
                 visit(b)
                 return
             }
-            let h = mem.high
+            let nodes = mem.mark()
             let s = saved()
             assume(a, o == fr.LAND)
             visit(b)
             join(s)
-            mem.high = h
         }
         Elem(a, b, _, _) | Pair(a, b) => {
             visit(a)
@@ -551,7 +549,7 @@ fn loop_(s: ref fr.St) {
     let Loop(&l) = s else { return }
     changes(l.body)
     changes(l.step)
-    let h = mem.high
+    let nodes = mem.mark()
     let head = saved()
     let before = leave
     let other = again
@@ -584,19 +582,17 @@ fn loop_(s: ref fr.St) {
     from(out)
     leave = before
     again = other
-    mem.high = h
 }
 // Goes on when it is true, and to `no` when not.
 fn test(c: Option<ref fr.Node>, no: Option<ref room.State>) {
     let Some(e) = c else { return }
     visit(e)
-    let h = mem.high
+    let nodes = mem.mark()
     let s = saved()
     assume(e, false)
     join_to(no)
     from(s)
     assume(e, true)
-    mem.high = h
 }
 fn block(l: Option<ref fr.St>) { for s in fr.sts(l) { stmt(s) } }
 fn match_(e: ref fr.Node, arms: Option<ref fr.Arm>) {
@@ -616,7 +612,7 @@ fn match_(e: ref fr.Node, arms: Option<ref fr.Arm>) {
     }
 }
 fn stmt(s: ref fr.St) {
-    let h = mem.high
+    let nodes = mem.mark()
     match s {
         Set(&i) => {
             visit(i.b)
@@ -660,7 +656,6 @@ fn stmt(s: ref fr.St) {
         Never => nowhere = true
         _ => {}
     }
-    mem.high = h
 }
 pub var unsure: bool            // some of them stay
 var only: Option<ref fr.Known>    // it is not known yet what this one gets
@@ -668,7 +663,7 @@ var only: Option<ref fr.Known>    // it is not known yet what this one gets
 pub fn look(body: Option<ref fr.St>, given: Option<ref fr.Known>, early: bool) {
     unsure = false
     if !found { return }
-    let h = mem.high
+    let nodes = mem.mark()
     facts = room.facts(room.MOST)
     many = 0
     nowhere = false
@@ -677,7 +672,6 @@ pub fn look(body: Option<ref fr.St>, given: Option<ref fr.Known>, early: bool) {
         if early { only = given } else { gets(f) }
     }
     block(body)
-    mem.high = h
 }
 fn gets(f: ref fr.Known) {
     var i: u8 = 0

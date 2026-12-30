@@ -356,7 +356,6 @@ pub var wish: bool              // the variable in U had better be in Y
 var target: Option<ref ins.Ins>    // the label that a condition may go to
 fn snap(s: ref known.Snap) {
     s.last = ins.last()
-    s.high = mem.high
     s.used = used
     known.copy(&s.f, &f)
     s.live = live
@@ -400,18 +399,20 @@ fn cost_since(i: ref ins.Ins) -> u16 {
 }
 // Runs `n` ways to do something and keeps the cheapest that works.
 fn best(site: u8, n: u8, o: u8, a: ref tree.Ex, b: ref tree.Ex) -> bool {
+    let snaps = mem.kept()
+    let nodes = mem.mark()
     let s = hold()
     let e = known.room()
     var first: Option<ref ins.Ins> = None
     var have = false
     var cost: u16 = 0
-    var high = mem.high
     var which: u8 = 0
     var wins: u8 = 0
     depth += 1
     for k in 0..n {
         // The later ways go through a temporary: only for want of another one.
         if have && (depth > 3 || k >= spare[site]) || !live { break }
+        let m = mem.mark()
         if try_(site, k, o, a, b) {
             let c = cost_since(s.last)
             if !have || c < cost {
@@ -421,23 +422,24 @@ fn best(site: u8, n: u8, o: u8, a: ref tree.Ex, b: ref tree.Ex) -> bool {
                 cost = c
                 first = s.last.next
                 snap(e)
-                high = mem.high
+                mem.stay(m)
             }
         }
-        mem.high = high
         back(s)
     }
     depth -= 1
-    known.drop(2)
+    // What is in them stays until something else is kept.
+    mem.forget(snaps)
     if !have { return !live }
     if wins > 1 {
         // Once more, without what the others left in the memory.
-        mem.high = s.high
+        mem.back(nodes)
         depth += 1
         let r = try_(site, which, o, a, b)
         depth -= 1
         return r
     }
+    mem.stay(nodes)
     back(e)
     s.last.next = first
     return true
@@ -629,12 +631,7 @@ fn reach(b: ref tree.Ex, o: u16) {
             var k = ins.IXB
             if !byte { k = ins.IXD }
             if r == 0 {
-                let s = hold()
-                to_x(a)
-                known.drop(1)
-                // That must have left the index alone.
-                if wrote(s.last, ins.D) {
-                    back(s)
+                if !only_x(a) {
                     to_x(b)
                     is(ins.IX, ins.X, 0, 0)
                     return
@@ -693,6 +690,15 @@ fn clra() {
     if f.a0 { return }
     e0(ins.CLRA)
 }
+// To X, if that leaves the index in D alone; otherwise all is as it was.
+fn only_x(e: ref tree.Ex) -> bool {
+    let snaps = mem.kept()
+    let s = hold()
+    to_x(e)
+    if !wrote(s.last, ins.D) { return true }
+    back(s)
+    return false
+}
 fn to_x(e: ref tree.Ex) {
     if has_x(e) || !live { return }
     let r = reg_of(e)
@@ -714,11 +720,7 @@ fn to_x(e: ref tree.Ex) {
                 know_x(e)
                 return
             }
-            let s = hold()
-            to_x(base)
-            known.drop(1)
-            if wrote(s.last, ins.D) {
-                back(s)
+            if !only_x(base) {
                 let t = temp()
                 stash(t, 2 - u8(small))
                 to_x(base)
@@ -2205,100 +2207,124 @@ fn loop_(s: ref tree.St, p: &tree.Loop) {
     turns(&p, over, test)
 }
 // `first`: begins with the test at the end.
+struct Turns {
+    first: bool
+    over: Option<ref ins.Ins>
+    start: ref known.Snap       // what holds when a turn begins
+    fresh_: bool
+    ahead: Option<ref tree.Ex>
+    comes: Option<ref tree.Ex>  // is loaded before the first turn
+    pass: u8
+    cuts: u8
+}
 fn turns(s: &tree.Loop, over: Option<ref ins.Ins>, first: bool) {
     // Starts from what holds before it; when a turn does not keep that, again with less.
     // Each turn reads the memory again: an interrupt may be what the loop waits for.
+    let snaps = mem.kept()
     let at = hold()
     forget(None, 0, 0, 0, true, 0)
-    let start = hold()
-    let was = w
-    let outer = loops
+    var t = Turns(first, over, hold(), false, None, None, 0, 0)
     let old_tables = tables
     // What the test at the end has read is still there when the turn begins.
-    var fresh_ = false
-    if first && let Some(e) = s.top { fresh_ = look.has_load(e) }
-    var ahead: Option<ref tree.Ex> = None
-    var cuts: u8 = 0
-    for pass in 0..5 {
+    if first && let Some(e) = s.top { t.fresh_ = look.has_load(e) }
+    loop {
         back(at)
-        mem.high = at.high
         tables = old_tables
-        let top = fresh()
-        let next = fresh()
-        let out = fresh()
-        let test = fresh()
-        if first {
-            if let Some(v) = ahead { compare(tree.NE, v, piece.int(v.w, 0)) }
-            branch(0x20, test)
-        }
-        f = start.f
-        live = true
-        ins.last().next = Some(top)
-        ins.ends(top)
-        nz = 0
-        runs(heavier(was, s.k))
-        top.w = place_of_w
-        loops = Out(Some(out), Some(next))
-        block(s.body)
-        loops = outer
-        place(next)
-        block(s.step)
-        if first {
-            // The flags may tell already what is asked first: then they must at the start too.
-            var v: Option<ref tree.Ex> = None
-            if pass == 0 && live && let Some(e) = s.top { v = counter(e) }
-            place(test)
-            if let Some(x) = v && !told(x) { ahead = v }
-            if fresh_ { forget(None, 0, 0, 0, true, 0) }
-        }
-        // The label itself is behind us: what comes back to it is looked at below.
-        if let Some(e) = s.bottom { cond(e, true, top) } else if let Some(e) = s.top { cond(e, true, top) } else { branch(0x20, top) }
-        runs(was)
-        let again = top.r != 0
-        if pass == 0 && again && !first && let Some(v) = early(top) {
-            // What comes round in a register is loaded before the first turn too.
-            back(at)
-            mem.high = at.high
-            tables = old_tables
+        if let Some(v) = t.comes {
+            t.comes = None
             ev(v)
             snap(at)
             forget(None, 0, 0, 0, true, 0)
-            start.f = f
-            continue
+            t.start.f = f
         }
-        if pass == 0 && again && (fresh_ || ahead != None) {
-            if fresh_ {
-                known.unpack(top)
-                f = known.there
-                older = mem.at(at.high) as u16
-                forget(None, 0, 0, 0, true, 0)
-                older = 0
-                start.f = f
-            }
-            continue
+        let nodes = mem.mark()
+        if turn(&s, &t, mem.place(&nodes) as u16) {
+            mem.stay(nodes)
+            return
         }
-        place(out)
-        if !again {
-            leave(over)
-            break
-        }
-        // What was taken for granted must hold on every way in.
-        let end = hold()
-        known.drop(1)
-        f = start.f
-        let n = total()
-        known.unpack(top)
-        meet(&known.there)
-        if total() == n {
-            f = end.f
-            leave(over)
-            break
-        }
-        cuts += 1
-        if cuts == 2 { clear() }
-        start.f = f
+        t.pass += 1
     }
-    known.drop(2)
+}
+// One try; whether it is good. Its memory begins at `from`.
+fn turn(s: &tree.Loop, t: &mut Turns, from: u16) -> bool {
+    let was = w
+    let outer = loops
+    let first = t.first
+    let pass = t.pass
+    let start = t.start
+    let top = fresh()
+    let next = fresh()
+    let out = fresh()
+    let test = fresh()
+    if first {
+        if let Some(v) = t.ahead { compare(tree.NE, v, piece.int(v.w, 0)) }
+        branch(0x20, test)
+    }
+    f = start.f
+    live = true
+    ins.last().next = Some(top)
+    ins.ends(top)
+    nz = 0
+    runs(heavier(was, s.k))
+    top.w = place_of_w
+    loops = Out(Some(out), Some(next))
+    block(s.body)
+    loops = outer
+    place(next)
+    block(s.step)
+    if first {
+        // The flags may tell already what is asked first: then they must at the start too.
+        var v: Option<ref tree.Ex> = None
+        if pass == 0 && live && let Some(e) = s.top { v = counter(e) }
+        place(test)
+        if let Some(x) = v && !told(x) { t.ahead = v }
+        if t.fresh_ { forget(None, 0, 0, 0, true, 0) }
+    }
+    // The label itself is behind us: what comes back to it is looked at below.
+    if let Some(e) = s.bottom { cond(e, true, top) } else if let Some(e) = s.top { cond(e, true, top) } else { branch(0x20, top) }
+    runs(was)
+    let again = top.r != 0
+    if pass == 0 && again && !first && let Some(v) = early(top) {
+        // What comes round in a register is loaded before the first turn too.
+        t.comes = Some(v)
+        return false
+    }
+    if pass == 0 && again && (t.fresh_ || t.ahead != None) {
+        if t.fresh_ {
+            known.unpack(top)
+            f = known.there
+            older = from
+            forget(None, 0, 0, 0, true, 0)
+            older = 0
+            start.f = f
+        }
+        return false
+    }
+    place(out)
+    if !again {
+        leave(t.over)
+        return true
+    }
+    if agrees(start, top) {
+        leave(t.over)
+        return true
+    }
+    t.cuts += 1
+    if t.cuts == 2 { clear() }
+    start.f = f
+    return false
+}
+// What was taken for granted must hold on every way in. If not, `f` is what does.
+fn agrees(start: ref known.Snap, top: ref ins.Ins) -> bool {
+    let snaps = mem.kept()
+    let end = hold()
+    f = start.f
+    let n = total()
+    known.unpack(top)
+    meet(&known.there)
+    if total() != n { return false }
+    f = end.f
+    return true
 }
 // The variable that `while v != 0 && ...` begins with, when the flags tell about it.
 fn counter(e: ref tree.Ex) -> Option<ref tree.Ex> {
@@ -2364,7 +2390,6 @@ fn compared(s: &tree.Switch, to: []mut ref ins.Ins, e: ref tree.Ex, n: u16, all:
     }
 }
 fn switch(s: &tree.Switch) {
-    let end = fresh()
     let other = fresh()
     var e = lift(s.a, true)
     var n: u16 = 0
@@ -2387,7 +2412,6 @@ fn switch(s: &tree.Switch) {
     if let Some(x) = tree.in_un(e, tree.HI) { in_a = has_d(x) }
     if table || !in_a { ev(e) }
     if !live { return }
-    let was = w
     if table {
         if !all {
             if e.w == 1 { imm(ins.CMPB, most + 1) } else { imm(ins.CMPD, most + 1) }
@@ -2400,7 +2424,12 @@ fn switch(s: &tree.Switch) {
         compared(&s, to, e, n, all)
         branch(0x20, other)
     }
-    runs(max(was / (arms + 1), 1))
+    bodies(&s, to, other)
+}
+fn bodies(s: &tree.Switch, to: []mut ref ins.Ins, other: ref ins.Ins) {
+    let end = fresh()
+    let was = w
+    runs(max(was / (to.len + 1), 1))
     var i: u16 = 0
     for a in tree.arms(s.arms) {
         live = false

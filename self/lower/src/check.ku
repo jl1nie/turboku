@@ -222,9 +222,12 @@ fn again() {
 }
 // Turns of a loop, or calls of a closure while it is lent; `zero` when there may be none.
 fn turns(zero: bool, closure: bool) {
+    let nodes = mem.mark()
+    turns_(zero, closure)
+}
+fn turns_(zero: bool, closure: bool) {
     let before = point
-    let m = mem.high
-    let l = mem.low
+    let l = mem.here()
     let start = saved()
     let first = saved()
     let ends = saved()
@@ -271,13 +274,12 @@ fn turns(zero: bool, closure: bool) {
         if room.of(out, 0) == 0 { ended(out, there, before) }
         merge(exits)
         if room.of(ends, 0) == 0 { for j in 0..there { held(first, there_is(j), room.of(ends, there_is(j))) } }
-        mem.give(mem.low - l)
+        mem.give(mem.here() - l)
         lives = there
         if !more || room.same(first, start) { break }
         more = false
         clear(before)
     }
-    mem.high = m
     exits = e
     back = b
     starts = s
@@ -347,7 +349,7 @@ fn variable(k: u8, v: u16) {
 }
 // The arms of an IF or a MATCH, each from what holds before it.
 fn arms(k: u8) {
-    let m = mem.high
+    let nodes = mem.mark()
     let start = saved()
     // Of a condition that takes something: what holds when it fails.
     let other = failed
@@ -368,7 +370,6 @@ fn arms(k: u8) {
         }
     }
     merge(all)
-    mem.high = m
 }
 // A condition that takes values with an owner. They are there only when it holds: where it fails,
 // those so far end, the last one first.
@@ -445,28 +446,7 @@ fn list() {
                 fails = way(fails, point, true)
                 nowhere()
             }
-            event.MAYBE => {
-                let there = lives
-                let m = mem.high
-                let before = saved()
-                list()
-                for i in 0..there {
-                    let v = there_is(i)
-                    if room.of(before, v) == HELD && is(v) & GONE != 0 {
-                        line = at[v]
-                        away(v)
-                    }
-                }
-                mem.high = m
-                for i in there..lives {
-                    let v = live[i]
-                    if is(u16(v)) == HELD && !(0..uses).any(|j| seen[j] == v && taken[j]) && !quiet {
-                        head()
-                        con.write("a value with an owner behind && or || may never be there; use an if of its own")
-                        end()
-                    }
-                }
-            }
+            event.MAYBE => maybe()
             event.BREAK => {
                 leave(inner)
                 exits = way(exits, point, true)
@@ -484,6 +464,28 @@ fn list() {
                 nowhere()
             }
             _ => nowhere()
+        }
+    }
+}
+// What is behind && or ||.
+fn maybe() {
+    let nodes = mem.mark()
+    let there = lives
+    let before = saved()
+    list()
+    for i in 0..there {
+        let v = there_is(i)
+        if room.of(before, v) == HELD && is(v) & GONE != 0 {
+            line = at[v]
+            away(v)
+        }
+    }
+    for i in there..lives {
+        let v = live[i]
+        if is(u16(v)) == HELD && !(0..uses).any(|j| seen[j] == v && taken[j]) && !quiet {
+            head()
+            con.write("a value with an owner behind && or || may never be there; use an if of its own")
+            end()
         }
     }
 }

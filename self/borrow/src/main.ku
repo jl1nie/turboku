@@ -26,8 +26,6 @@ use trees
 use put
 
 // Not in main, as a mistake leads back there.
-var all: u16                    // where the memory for one function starts
-var base: u16                   // and up to where facts are
 var ids: u16
 var first: Option<ref event.Fun>   // a function, and its closures behind it
 var last: Option<ref event.Fun>
@@ -74,10 +72,10 @@ fn done() {
         f.facts = facts.apart()
     }
     judge.tell()
-    mem.low = base
+    mem.clear_kept()
     for f in event.funs(first) { facts.done(f.id, f.facts) }
     first = None
-    base = mem.low
+    mem.settle_kept()
     keep()
     clear()
 }
@@ -93,7 +91,7 @@ fn keep() {
         ahead = Some(l)
     }
     if ahead == None { return }
-    mem.high = all
+    mem.clear()
     let before = facts.looks
     var last_: Option<ref facts.Look> = None
     while let Some(l) = ahead {
@@ -110,12 +108,12 @@ fn keep() {
         l.file = t
         rest = l.next
     }
-    all = mem.high
+    mem.settle()
 }
 fn clear() {
     event.lends = false
-    mem.high = all
-    mem.low = base
+    mem.clear()
+    mem.clear_kept()
     first = None
     last = None
     walk.links = None
@@ -175,8 +173,8 @@ fn main(args: []mut *u8) -> u8 {
     judge.nodes = walk.nodes
     facts.start(walk.nodes + u16(put.nodes) + 1)
     if writes { given.start(ids) }
-    base = mem.low
-    all = mem.high
+    mem.settle_kept()
+    mem.settle()
     oops.caught = true
     clear()
     // Behind a mistake it goes on from here.
@@ -232,16 +230,16 @@ fn record() {
         skip(letter)
         // Made ahead: it does what is written there.
         if letter == 'X' && given.count != 0 {
-            mem.low = base
+            mem.clear_kept()
             given.function(id, names.text[..held], ids)
-            base = mem.low
+            mem.settle_kept()
         }
         return
     }
     if writes && letter != 'L' {
-        mem.low = base
+        mem.clear_kept()
         given.name(id, names.text[..held])
-        base = mem.low
+        mem.settle_kept()
     }
     for i in 0..held { called[i] = names.text[i] }
     lines.name = called[..held]

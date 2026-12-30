@@ -175,15 +175,13 @@ fn constant(op: u8, ty: u8) -> ref fr.Node {
 // The text itself is for the file at once.
 fn string(ty: u8) -> ref fr.Node {
     let k = load.num()
-    let l = mem.low
+    let kept = mem.kept()
     let t = load.text()
     if turn == FIRST {
         save.byte('S')
         save.num(k)
         save.text(t)
     }
-    mem.low = l
-    mem.again()
     return new fr.Node.Str(ty, k)
 }
 fn call(op: u8, ty: u8) -> ref fr.Node {
@@ -328,12 +326,10 @@ fn read(f: ref fr.Fun) {
 }
 // A name of the function at hand. What is kept for longer lies low.
 fn text() -> []u8 from static {
-    let l = mem.low
+    let kept = mem.kept()
     let t = load.text()
     let to = mem.some(t.len)
     for (i, c) in t.enumerate() { to[i] = c }
-    mem.low = l
-    mem.again()
     return to
 }
 // The functions are gone over once. Those with an index that depends on what others give them
@@ -476,25 +472,23 @@ fn main(args: []mut *u8) -> u8 {
     return 0
 }
 fn again(f: ref fr.Known) {
-    let m = mem.high
+    let nodes = mem.mark()
     // Not by the numbers in its closures.
     reach.grows(f)
     load.go(f.place - 1)
     record()
-    mem.high = m
 }
 // One of the file: a function, a variable, a text.
 fn record() -> bool {
     let k = load.byte()
     if k == 0 { return false }
-    let m = mem.high
+    let nodes = mem.mark()
     load.origin()
     sy.start()
     bounds.found = false
     if k == 'O' {
         group()
         say.where = ""
-        mem.high = m
         return true
     }
     let number = load.num()
@@ -534,6 +528,5 @@ fn record() -> bool {
         _ => {}
     }
     say.where = ""
-    mem.high = m
     return true
 }

@@ -26,7 +26,6 @@ use oops
 
 // The one at hand; not in main, as a mistake leads back there.
 var at: u16
-var all: u16                    // where the memory for one function starts
 var whole: u8                   // on the way through what may be unused: turns that are left
 // Reads what is used and writes it, until nothing new comes up.
 fn all_used(last: u16) {
@@ -39,21 +38,21 @@ fn all_used(last: u16) {
             if whole != 0 { whole -= 1 }
         }
         if first && s.what & sy.KIND != sy.TYPE {
-            mem.high = all
+            mem.clear()
             decl.now(s)
             if s.what & sy.KIND != sy.CONST { sy.use_(s) }
         }
         if s.flags & (sy.USED | sy.DONE) != sy.USED { continue }
         s.flags |= sy.DONE
         sy.todo -= 1
-        mem.high = all
+        mem.clear()
         sy.temps = u8(sy.TYPES)
         decl.now(s)
         lex.keep = false
         make.open(s)
         lex.keep = true
         if s.what & sy.KIND == sy.FN {
-            if s.flags & sy.EXT != 0 { put.known('X', s) } else { put.function(s, stmt.body(s), all) }
+            if s.flags & sy.EXT != 0 { put.known('X', s) } else { put.function(s, stmt.body(s)) }
         } else if s.flags & sy.INIT != 0 { put.variable(s) } else { put.known('G', s) }
     }
 }
@@ -79,7 +78,7 @@ fn main(args: []mut *u8) -> u8 {
     }
     mem.start(1376)
     oops.me = args[0]
-    lex.start(args[1])
+    let tables = lex.start(args[1])
     oops.out = args[3]
     syms.start()
     make.expr = expr.expr
@@ -88,7 +87,6 @@ fn main(args: []mut *u8) -> u8 {
     make.value = stmt.value
     file.start(args[2])
     file.word(0)
-    let top = mem.high
     for f in 0..lex.many {
         for t in &lex.tables {
             if t.file == f {
@@ -97,7 +95,7 @@ fn main(args: []mut *u8) -> u8 {
             }
         }
     }
-    mem.high = top + u16(lex.parts) * sizeof(lex.Table)
+    mem.back(tables)
     // What is in the structs and enums. The rest is looked at when it is used.
     let last = syms.end()
     at = syms.first
@@ -117,7 +115,7 @@ fn main(args: []mut *u8) -> u8 {
     // The first function in the file has to be main, so the first turn begins behind it.
     if args.len > 4 && str.eq(str.from(args[4]), "-c") { whole = 2 }
     let next_ = 4 + u16(whole != 0)
-    all = mem.high
+    mem.settle()
     oops.caught = true
     catch.keep(&catch.place)
     stmt.again()

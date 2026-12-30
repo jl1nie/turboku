@@ -37,8 +37,8 @@ fn main(args: []mut *u8) -> u8 {
         let i = load.num()
         syms.all[i].at = at
         syms.all[i].kind = k
-        let m = mem.high
-        let l = mem.low
+        let nodes = mem.mark()
+        let texts = mem.kept()
         let name = load.text()
         match k {
             'G' => syms.all[i].size = load.word()
@@ -69,8 +69,6 @@ fn main(args: []mut *u8) -> u8 {
             }
             _ => {}
         }
-        mem.high = m
-        mem.low = l
     }
     if load.here() - lines > 20000 { inline.inner = 20 }
     save.open(args[2], n)
@@ -106,12 +104,10 @@ fn main(args: []mut *u8) -> u8 {
 }
 fn write(i: u16) {
     syms.all[i].flags |= syms.DONE
-    let m = mem.high
-    let l = mem.low
-    mem.had = m - l
+    let nodes = mem.mark()
+    let texts = mem.kept()
+    mem.had = mem.free()
     symbol(i)
-    mem.high = m
-    mem.low = l
 }
 fn symbol(i: u16) {
     load.go(syms.all[i].at)

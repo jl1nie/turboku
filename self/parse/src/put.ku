@@ -64,8 +64,8 @@ pub fn known(kind: u8, s: ref sy.Sym) {
     file.word(syms.number(s))
     file.text(lex.called())
 }
-// A function: all that was made of it lies from mem.high on.
-pub fn function(s: ref sy.Sym, body: Option<ref fr.St>, end: u16) {
+// A function: all that was taken is of it.
+pub fn function(s: ref sy.Sym, body: Option<ref fr.St>) {
     var line = spot.line
     // What print writes is a call, now that all types are known.
     var rest = expr.shows
@@ -84,9 +84,9 @@ pub fn function(s: ref sy.Sym, body: Option<ref fr.St>, end: u16) {
     raw.fun()
     // The types of this function, and the trees.
     raw.types(sy.temps, u8(sy.TYPES))
-    file.word(mem.high)
-    file.word(end - mem.high)
-    raw.write(mem.at(mem.high), end - mem.high)
+    file.word(mem.top())
+    file.word(mem.taken())
+    raw.write(mem.at(mem.top()), mem.taken())
     fr.fun.vars = None
     sy.owns = false
 }
@@ -103,8 +103,8 @@ pub fn rest() {
     file.byte(u8(sy.owners) | u8(sy.nodes) << 1)
     raw.types(0, sy.types)
     file.word(mem.at(0) as u16)
-    file.word(mem.low)
-    raw.write(mem.at(0), mem.low)
+    file.word(mem.here())
+    raw.write(mem.at(0), mem.here())
     file.closes(u16(at >> 16), u16(at), 4)
 }
 pub fn again() {
@@ -132,9 +132,9 @@ fn elements(t: u8, most: u16) -> u16 {
     while lex.tok != ']' {
         if i == most { spot.bad(why.THE_LIST_HAS) }
         // Nothing of it is needed once it is written.
-        let was = mem.high
+        let nodes = mem.mark()
         data(sy.to(t))
-        mem.high = was
+        mem.back(nodes)
         i += 1
         if !lex.eat(',') { break }
     }

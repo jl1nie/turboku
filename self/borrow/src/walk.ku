@@ -1027,7 +1027,7 @@ fn began(v: ref event.Var) {
 // What is behind a function with owners is of no interest.
 pub fn rest() {
     let k = event.count
-    let l = mem.low
+    let row = mem.kept()
     loop {
         if load.byte() == 0 { break }
         load.byte()
@@ -1035,5 +1035,4 @@ pub fn rest() {
         drop(load.byte())
     }
     event.count = k
-    mem.low = l
 }

@@ -335,12 +335,11 @@ fn types_of(s: ref sy.Sym) {
             if s.ty == sy.VOID {
                 if s.flags & sy.INIT == 0 { spot.wrong(why.NEEDS_A_TYPE, sy.name(s)) }
                 // The type is that of the value.
-                let m = mem.high
+                let nodes = mem.mark()
                 let e = make.expr()
                 make.firm(e)
                 s.ty = sy.sure(e.ty)
                 if s.ty > sy.I32 { s.ty = make.typed(e) }
-                mem.high = m
             }
             return
         }
@@ -348,7 +347,7 @@ fn types_of(s: ref sy.Sym) {
             var t = sy.VOID
             if lex.eat(':') { t = ty() }
             lex.want('=')
-            let m = mem.high
+            let nodes = mem.mark()
             let n = make.exact(t)
             if t == sy.VOID && n.ty != fr.LIT { t = n.ty }
             s.ty = t
@@ -361,7 +360,6 @@ fn types_of(s: ref sy.Sym) {
             }
             // One of more than 16 bits is worked out where it is used.
             if more == 0 { s.pos = said } else { s.flags &= ~sy.READY }
-            mem.high = m
             return
         }
         _ => {

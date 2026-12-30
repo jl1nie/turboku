@@ -27,9 +27,9 @@ pub fn common() {
     let from = load.word()
     base = from
     let n = load.word()
-    top = mem.at(mem.high) as u16
+    top = mem.at(mem.top()) as u16
     if from < mem.at(256) as u16 || from + n > top { wrong() }
-    mem.high = from - mem.at(0) as u16
+    mem.take(top - from)
     load.bytes((from as *u8)[0..n])
 }
 // What one has: gives its statements.

@@ -37,12 +37,12 @@ fn main(args: []mut *u8) -> u8 {
         let k = load.byte()
         if k == 0 { break }
         let sym = load.num()
-        let m = mem.high
-        let l = mem.low
+        let nodes = mem.mark()
+        let texts = mem.kept()
         let name = load.text()
         if k == 'S' {
-            mem.low = l
-            mem.code = mem.keep(0)
+            // It lies where the code goes.
+            mem.forget(texts)
             for c in name { out.byte(c) }
             out.byte(0)
             out.finish(sym)
@@ -69,9 +69,6 @@ fn main(args: []mut *u8) -> u8 {
             _ => say.bad("the file between the stages is damaged")
         }
         say.where = ""
-        mem.high = m
-        mem.low = l
-        mem.code = mem.keep(0)
     }
     load.close()
     if main == 0xffff { say.bad("there is no fn main") }

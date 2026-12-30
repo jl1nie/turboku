@@ -30,7 +30,7 @@ var next: u16                   // the first of them not before pc
 pub var source: []u8 = ""       // the first file
 var from_file: []u8 = ""
 pub fn starts(l: u16, at: u16) {
-    if known == 0 { lines_at = mem.low }
+    if known == 0 { lines_at = mem.here() }
     mem.keep(4)
     lines = mem.words(lines_at)
     lines[known * 2] = at
@@ -79,7 +79,7 @@ fn next_ref() {
 }
 // from, size: counted from the first function.
 pub fn show(n: u16, from: u16, size: u16) {
-    let low = mem.low - known * 4
+    let kept = mem.kept()
     let s = &syms.all[n]
     // The name of a function has that of its file in front, but in the first one; a closure is
     // where the last function was.
@@ -99,7 +99,7 @@ pub fn show(n: u16, from: u16, size: u16) {
     }
     marks = mem.bytes(size)
     for m in &marks { m.* = 0 }
-    let start = mem.low
+    let start = mem.here()
     many = 0
     while !files.refs.over && ref_at - from < size {
         mem.keep(4)
@@ -118,7 +118,8 @@ pub fn show(n: u16, from: u16, size: u16) {
         all(false, from)
         all(true, from)
     } else { data() }
-    mem.low = low
+    mem.forget(kept)
+    mem.give(known * 4)
     known = 0
 }
 fn at_ref() -> bool { return ref < many && refs[ref * 2] == pc }

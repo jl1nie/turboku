@@ -8,14 +8,12 @@ pub fn fun(id: u16, trusted: bool, is_main: bool) -> ref event.Fun { return new 
 var row: u16
 pub fn begin(f: ref event.Fun) {
     event.begin(f)
-    row = mem.low
+    row = mem.here()
 }
 pub fn all() -> []mut ref event.Ev from static { return (mem.at(row) as *ref event.Ev)[0..event.count] }
 pub fn add(e: ref event.Ev) {
     // They stand one behind the other, and nothing else grows there.
-    let to = mem.at(mem.low) as *ref event.Ev
-    mem.low += 2
-    if mem.high < mem.low + 64 { mem.room() }
+    let to = mem.next() as *ref event.Ev
     to.* = e
     event.count += 1
 }

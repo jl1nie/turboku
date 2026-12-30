@@ -60,12 +60,12 @@ pub fn make(from: *u8, tokens: *u8, to: *u8) {
     file.start(to)
     put.spell(spot.name_of(1))
     oops.caught = true
-    let free = mem.high
+    mem.settle()
     catch.keep(&catch.place)
     sy.brief = true
     loop {
         sy.deep = 0
-        mem.high = free
+        mem.clear()
         record()
         let Some(s) = symbol else { break }
         match letter {
