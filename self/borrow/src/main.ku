@@ -72,6 +72,8 @@ fn done() {
         f.facts = facts.apart()
     }
     judge.tell()
+    // What is known of the function goes where its name is.
+    if judge.looks != None { lines.file = room.text(lines.file) }
     mem.clear_kept()
     for f in event.funs(first) { facts.done(f.id, f.facts) }
     first = None
@@ -100,9 +102,9 @@ fn keep() {
         if let Some(k) = last_ { k.next = x } else { facts.looks = x }
         last_ = x
     }
-    // The name of the file only now: it may be longer than what lay above them.
-    let file = lines.file
-    let t = room.text(file)
+    // The name of the file only now: it may be longer than what lay above them. There is more than
+    // that between the two.
+    let t = room.text(lines.file)
     rest = facts.looks
     while let Some(l) = rest && rest != before {
         l.file = t
@@ -149,10 +151,12 @@ fn mistakes() {
         if l.kind == 2 && let Some(m) = rest { rest = m.next }
     }
 }
-fn begins() {
+// `spare`: a file of the stage before that nobody needs any more.
+fn begins(spare: *u8) {
     walk.nodes = ids + given.count
     judge.nodes = walk.nodes
-    facts.start(walk.nodes + u16(put.nodes) + 1)
+    // With names of functions between them, all stay in memory.
+    facts.start(walk.nodes + u16(put.nodes) + 1, if writes { "" } else { spare })
     if writes { given.start(ids) }
     mem.settle_kept()
     mem.settle()
@@ -180,16 +184,17 @@ fn main(args: []mut *u8) -> u8 {
     let more = writes || args.len > 6 && str.eq(str.from(args[5]), "-a")
     let next_ = 5 + u16(more) * 2
     if more && !writes { given.load(args[6]) }
-    begins()
+    begins(args[1])
     // Behind a mistake it goes on from here.
     if catch.keep(&catch.place) {
         facts.again()
         clear()
     }
     functions()
+    load.close()
+    facts.all()
     facts.sift()
     mistakes()
-    load.close()
     if oops.count != 0 { oops.finish() }
     if writes { given.write(args[6]) }
     if next.at(args, next_) { next.go(args, next_) }

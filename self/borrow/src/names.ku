@@ -14,19 +14,21 @@ fn word() -> u16 {
     disk.read(&file, &b)
     return u16(b[0]) << 8 | u16(b[1])
 }
+// Behind a table: a byte for how many there are, and these.
+fn past(size: u16) {
+    disk.go(&file, texts, 0)
+    var n: [1]u8
+    disk.read(&file, &n)
+    texts += u32(u16(n[0]) * size + 1)
+}
 pub fn start(path: *u8) {
     file = disk.open(str.from(path))
     word()
     texts = u32(word()) << 16
     texts |= u32(word())
-    disk.go(&file, texts, 0)
-    var n: [1]u8
-    disk.read(&file, &n)
-    texts += u32(n[0]) * 10 + 1
-    disk.go(&file, texts, 0)
+    past(10)
     // The tables of declarations are in between.
-    disk.read(&file, &n)
-    texts += u32(n[0]) * 3 + 1
+    past(3)
     disk.go(&file, texts, 0)
     many = word()
     texts += 2

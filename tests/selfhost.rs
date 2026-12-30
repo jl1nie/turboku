@@ -1775,6 +1775,35 @@ fn marks_of_arenas() {
     });
     assert!(bad.is_empty(), "{}", bad.join("\n"))
 }
+/// Some mistakes are only known when all functions were read. What was noted of them until then may
+/// have been in a file for a while, and they are told of the file that they are in.
+#[test]
+fn mistakes_that_are_found_at_the_end() {
+    let main = "use far\nfn main() { far.start() }\n";
+    let mark = "use arena\nuse con\nstruct Num { v: u8, line: u16 } new tree\nvar trees: arena.Arena\nvar room: [100]u8\nfn tree(n: u16) -> *u8 { return arena.take(&trees, n) }\npub fn start() {\n trees = arena.new(&room)\n let m = arena.mark(&trees)\n let a = new Num(1, 3)\n arena.back(m)\n con.putn(a.line)\n}\n";
+    let many = |n: usize, last: &str| {
+        let all = |f: &dyn Fn(usize) -> String| (0..n).map(f).collect::<String>();
+        let vars = (0..8).map(|i| format!("var v{i}: u8\n")).collect::<String>();
+        let each = (0..8).map(|i| format!("v{i} += 1; ")).collect::<String>();
+        format!("use con\nvar text: [4]u8\nfn deep() {{ text[0] = 65 }}\n{vars}{}pub fn start() {{\n deep()\n{} let s = text[..1]\n {last}\n con.write(s)\n}}\n", all(&|i| format!("fn f{i}() {{ {each}}}\n")), all(&|i| format!(" f{i}()\n")))
+    };
+    let c = &compiler().0;
+    let of = |far: &str| with(c, &[("main", main), ("far", far)], 0);
+    assert_eq!(of(mark).unwrap_err(), "far.ku:10: 'm' gives back what 'a' leads to, but that is used later\n");
+    for n in [3, 100] {
+        let line = 2 * n + 15;
+        assert_eq!(of(&many(n, "deep()")).unwrap_err(), format!("far.ku:{line}: a view of a global is used in or behind this call, which changes that\n"));
+        assert_eq!(run(&of(&many(n, "f1()")).unwrap(), &["x"]).unwrap().1, "A");
+        // Nothing of it stays.
+        let mut d = compiler().1.clone();
+        d.insert("src/main.ku".into(), main.into());
+        d.insert("src/far.ku".into(), many(n, "f1()").into());
+        let d = step(&c.lex, d, &["ku-lex", "out.j", "main", "src", "lib"]).unwrap();
+        let d = step(&c.parse, d, &["ku-parse", "out.j", "out.kr", "out.k"]).unwrap();
+        let d = step(&c.borrow, d, &["ku-borrow", "out.kr", "out.j", "out.k0", "out.k"]).unwrap();
+        assert!(!d.contains_key("out.kr"))
+    }
+}
 /// Both compilers find the same, at the same line.
 #[test]
 fn views_of_what_changes() {
