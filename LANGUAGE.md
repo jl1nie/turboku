@@ -705,4 +705,4 @@ fn sum(line: u16, a: u16, v: ref Var) -> ref Ex {
 
 ### What gets past the checks
 
-When memory is taken back and given out again, a `ref` that was kept shows what is there now, as if it were still the old node. That is up to whoever takes back. As the function that gives the memory works with pointers, it is in an `unsafe` file; keep what takes back next to it, and give back only when nothing leads there any more. The library has such a file: with `use arena` a definition ends in `new arena.take`, and `arena.mark()` gives the memory back at the end of a block (`LIBRARY.md`, 18).
+When memory is taken back and given out again, a `ref` that was kept shows what is there now, as if it were still the old node. That is up to whoever takes back. As the function that gives the memory works with pointers, it is in an `unsafe` file; keep what takes back next to it, and give back only when nothing leads there any more. The library has such a file, `arena`: the function behind `new` is then one line without `unsafe`, `fn tree(n: u16) -> *u8 { return arena.take(&trees, n) }`, and `arena.mark(&trees)` gives the memory back at the end of a block (`LIBRARY.md`, 18).

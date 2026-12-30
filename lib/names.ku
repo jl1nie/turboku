@@ -1,16 +1,16 @@
 // A table from names to a number of the program's own, like the place of a symbol.
-// Names are never taken out one by one. They are kept in the arena, so they stay when a mark goes.
+// Names are never taken out one by one; they go when their arena does.
 unsafe
 use arena
 use str
 
 pub struct Name { next: Option<*Name>, value: u16, text: []u8 }
-pub struct Names { heads: []mut Option<*Name> }
+pub struct Names { heads: []mut Option<*Name>, room: arena.Arena }
 
 // `heads` has 1, 2, 4, 8 ... 256 places; more of them make looking up faster.
-pub fn new(heads: []mut Option<*Name>) -> Names {
+pub fn new(heads: []mut Option<*Name>, room: arena.Arena) -> Names {
     for h in &heads { h.* = None }
-    return Names(heads)
+    return Names(heads, room)
 }
 fn place(t: &Names, s: []u8) -> *Option<*Name> {
     var h: u8 = 0
@@ -28,9 +28,10 @@ pub fn find(t: &Names, s: []u8) -> Option<*Name> { return look(place(&t, s).*, s
 pub fn put(t: &mut Names, s: []u8) -> Option<*Name> {
     let at = place(&t, s)
     let old = look(at.*, s)
-    if old != None || arena.left() < sizeof(Name) + s.len { return old }
-    let n = arena.keep(sizeof(Name)) as *Name
-    n.* = Name(at.*, 0, arena.text(s))
+    if old != None { return old }
+    if arena.left(&t.room) < sizeof(Name) + s.len { return None }
+    let n = arena.take(&t.room, sizeof(Name)) as *Name
+    n.* = Name(at.*, 0, arena.text(&t.room, s))
     at.* = Some(n)
-    return at.*
+    return Some(n)
 }

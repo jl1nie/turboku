@@ -8,7 +8,11 @@ enum Ex {
     X
     Sum(ref Ex, ref Ex)
     Mul(ref Ex, ref Ex)
-} new arena.take
+} new tree
+// Where they lie: one arena is enough here.
+var trees: arena.Arena
+var room: [90]u8                // enough for one line, not for all
+fn tree(n: u16) -> *u8 { return arena.take(&trees, n) }
 
 // ---- from a text ----
 struct Text { rest: []u8 }
@@ -91,18 +95,17 @@ fn show(e: ref Ex, inside: bool) {
 }
 
 let lines: [4][]u8 = ["3*x+4", "x*x+5*x+6", "(x+1)*(x+2)", "x*x*x*(2*x+7)"]
-var room: [90]u8                // enough for one of them, not for all
 fn main() {
-    arena.start(&room)
+    trees = arena.new(&room)
     for line in lines {
-        let nodes = arena.mark()
+        let nodes = arena.mark(&trees)
         var t = Text(line)
         let e = sum(&t)
         show(e, false)
         con.write(" -> ")
         show(slope(e), false)
         con.write(", ")
-        con.putn(room.len - arena.left())
+        con.putn(room.len - arena.left(&trees))
         con.write(" bytes\n")
     }
 }

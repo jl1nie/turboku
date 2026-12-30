@@ -11,8 +11,7 @@ var room: [400]u8
 fn show(s: []u8) { for c in s { con.putc(c) } }
 
 fn main() {
-    arena.start(&room)
-    var table = names.new(&heads)
+    var table = names.new(&heads, arena.new(&room))
     for k in keywords {
         match names.put(&table, k) {
             Some(p) => p.value = 1000
