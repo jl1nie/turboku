@@ -932,8 +932,10 @@ fn call(op: u8) -> u8 {
     top = from
     called(first, what)
     // It calls the closures it has.
-    for a in first.follow(|a| a.next) {
+    var rest = first
+    while let Some(a) = rest {
         if a.fun != 0xffff { called(first, a.fun) }
+        rest = a.next
     }
     facts.calls(what)
     hands(giving, what)
@@ -941,7 +943,11 @@ fn call(op: u8) -> u8 {
     last_call = what
     lent_to = lent_
     lent_ = around_
-    for a in first.follow(|a| a.next) { if let Some(v) = a.mark { holds(v) } }
+    rest = first
+    while let Some(a) = rest {
+        if let Some(v) = a.mark { holds(v) }
+        rest = a.next
+    }
     solid = how(t) == event.LOOKS
     made = false
     source = OTHER
