@@ -2473,6 +2473,7 @@ fn compiles_itself() {
         });
     });
     limits(&third, "the compiler made by itself");
+    large_files(&third);
     let files = slope();
     let files = [("slope", &*files[0]), ("trees", &*files[1])];
     assert_eq!(with(&compiler().0, &files, 2).unwrap().code, with(&third, &files, 2).unwrap().code, "slope");
@@ -2563,6 +2564,77 @@ fn limits(c: &Stages, who: &str) {
 }
 #[test]
 fn what_is_too_large_is_told() { limits(&compiler().0, "the compiler made by the Rust version") }
+/// What is counted in a byte somewhere, up to that number, just that many, and more: the same comes out
+/// as from the Rust version, or it is said that there are too many.
+#[test]
+fn as_many_as_a_byte_counts() {
+    let all = |n: usize, by: &str, f: &dyn Fn(usize) -> String| (0..n).map(f).collect::<Vec<_>>().join(by);
+    let ways: Vec<(&str, Box<dyn Fn(usize) -> String + Sync>)> = vec![
+        ("variants", Box::new(|n| format!("enum E {{ {} }}\nfn f(e: E) -> u16 {{ match e {{ V0 => return 1, V{} => return 3, _ => return 4 }} }}\nfn main() {{ con.putn(f(V0) * 100 + f(V1) * 10 + f(V{})) }}\n", all(n, ", ", &|i| format!("V{i}")), n - 1, n - 1))),
+        ("fields", Box::new(|n| format!("struct S {{ {} }}\nfn g(s: &S) -> u16 {{ return u16(s.a0) * 10 + u16(s.a{}) }}\nfn main() {{ let s = S({})\n con.putn(g(&s)) }}\n", all(n, ", ", &|i| format!("a{i}: u8")), n - 1, all(n, ", ", &|i| format!("{}", i % 9))))),
+        ("parameters", Box::new(|n| format!("fn f({}) -> u8 {{ return a0 * 10 + a{} }}\nfn main() {{ con.putn(u16(f({}))) }}\n", all(n, ", ", &|i| format!("a{i}: u8")), n - 1, all(n, ", ", &|i| format!("{}", i % 9))))),
+        ("values in a variant", Box::new(|n| format!("enum E {{ A({}), B }}\nfn main() {{ let e = B\n match e {{ B => con.putn(2), _ => con.putn(3) }} }}\n", all(n, ", ", &|_| "u8".into())))),
+        ("arms", Box::new(|n| format!("fn f(x: u16) -> u16 {{ match x {{ {}, _ => return 9 }} }}\nfn main() {{ con.putn(f({})) }}\n", all(n, ",\n", &|i| format!("{i} => return {}", i + 1)), n - 1))),
+        ("values of an arm", Box::new(|n| format!("fn f(x: u16) -> u16 {{ match x {{ {} => return 1,\n _ => return 9 }} }}\nfn main() {{ con.putn(f({}) * 10 + f({n})) }}\n", all(n, " | ", &|i| format!("{i}")), n - 1))),
+        ("values in a list", Box::new(|n| format!("var t: [{n}]u16 = [{}]\nfn main() {{ con.putn(t[{}]) }}\n", all(n, ", ", &|i| format!("{i}")), n - 1))),
+        ("variables", Box::new(|n| format!("fn main() {{ {}\n con.putn(a{}) }}\n", all(n, "\n", &|i| format!("var a{i}: u16 = {i}")), n - 1))),
+        ("functions", Box::new(|n| format!("fn f0(a: u16) -> u16 {{ return a }}\n{}\nfn main() {{ con.putn(f{}(1)) }}\n", all(n - 1, "\n", &|i| format!("fn f{}(a: u16) -> u16 {{ return f{i}(a) + 1 }}", i + 1)), n - 1))),
+        ("texts", Box::new(|n| format!("{}\nfn main() {{ {} }}\n", all(n.div_ceil(8), "\n", &|i| format!("fn f{i}() {{ {} }}", all(8, "\n", &|k| format!("con.write(\"{i}x{k}\")")))), all(n.div_ceil(8), "\n", &|i| format!("f{i}()"))))),
+    ];
+    let tries: Vec<_> = ways.iter().flat_map(|w| [255, 256, 257, 300, 513].map(|n| (w, n))).collect();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|s| for _ in 0..4 {
+        s.spawn(|| while let Some(((name, of), n)) = tries.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+            let src = format!("use con\n{}", of(*n));
+            let right = ku::compile_for(&src, &small(), project::target("fuzix").unwrap()).map(|r| run(&r, &["x"]).unwrap());
+            for level in [0, 2] {
+                match with(&compiler().0, &[("main", &src)], level) {
+                    Ok(i) => assert_eq!(Ok(run(&i, &["x"]).unwrap()), right.as_ref().map_err(|e| e.msg.clone()).cloned(), "{n} {name} with -O{level}"),
+                    Err(e) => assert!(["out of memory", "nested too deep", "too many", "an enum has 1 to 256 variants"].iter().any(|t| e.contains(t)), "{n} {name} with -O{level}: {e}"),
+                }
+            }
+        });
+    })
+}
+/// Places in a file of tokens are numbers of 16 bits. A source file that needs more is too large, and
+/// one that needs just as many as there are is not.
+fn large_files(c: &Stages) {
+    // The last function has a text of k letters more.
+    let of = |n: usize, k: usize| format!("use con\nvar a: [8]u16\n{}fn main() {{\n con.write(\"{}\")\n con.putn(f{}(1))\n}}\n",
+        (0..n).map(|i| format!("fn f{i}(x: u16) -> u16 {{\n a[{}] = x + a[{}] * 3\n if x > a[2] {{ a[3] = x }} else {{ a[4] += {i} }}\n return {}\n}}\n", i & 7, i + 1 & 7, if i == 0 { "x".into() } else { format!("f{}(x) + a[1]", i - 1) })).collect::<String>(),
+        "z".repeat(k), n - 1);
+    let fits = |n: usize, k: usize| {
+        let mut d = compiler().1.clone();
+        d.insert("src/main.ku".into(), of(n, k).into());
+        match step(&c.lex, d, &["ku-lex", "out.j", "main", "src", "lib"]) {
+            Ok(_) => true,
+            Err(e) => {
+                assert!(e.starts_with("main.ku:") && e.ends_with(": this file is too large; put some of it into another one\n"), "{e}");
+                false
+            }
+        }
+    };
+    let most = |mut yes: usize, mut no: usize, f: &dyn Fn(usize) -> bool| {
+        assert!(f(yes) && !f(no));
+        while no - yes > 1 { let m = (yes + no) / 2; if f(m) { yes = m } else { no = m } }
+        yes
+    };
+    let n = most(100, 2000, &|n| fits(n, 0));
+    let k = most(0, 250, &|k| fits(n, k));
+    eprintln!("{n} functions and {k} letters, {} bytes", of(n, k).len());
+    std::thread::scope(|s| {
+        for (n, k) in [(n, k), (n, k - 1), (n - 1, 0)] {
+            s.spawn(move || {
+                let src = of(n, k);
+                let r = ku::compile_for(&src, &small(), project::target("fuzix").unwrap()).unwrap();
+                assert_eq!(run(&with(c, &[("main", &src)], 0).unwrap(), &["x"]), run(&r, &["x"]), "{n} {k}");
+            });
+        }
+        for (n, k) in [(n + 1, 0), (n + 40, 0), (2 * n, 0), (2 * n + 40, 0)] { s.spawn(move || assert!(!fits(n, k))); }
+    })
+}
+#[test]
+fn a_file_that_is_too_large_is_told() { large_files(&compiler().0) }
 /// What all functions have in common grows while they are looked at, and `ku-borrow` gets it at the
 /// same place as the tree of each function: where a large one has been, there may be something
 /// else by then.

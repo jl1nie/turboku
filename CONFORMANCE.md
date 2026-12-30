@@ -25,7 +25,7 @@ Only the following may differ.
 | The texts of mistakes | The ku version has less memory for texts, so they are short. The line and the kind are the same |
 | Mistakes in unused functions appear in the ku version only with `-c` | To keep ordinary compilation from taking longer |
 | Only the Rust version gives the note about large copies (chapter 9 of `IMPLEMENTATION.md`) | It is not a mistake |
-| Up to 200 types in one function, how deep expressions nest, running out of memory | To fit in 64KB. Beyond that it says why and stops; it never makes something wrong |
+| Up to 200 types in one function, 65,535 bytes of tokens in one source file (about 60KB of source), how deep expressions nest, running out of memory | To fit in 64KB. Beyond that it says why and stops; it never makes something wrong |
 | The instructions in the result | They are searched for differently. The answers are the same |
 | `extern fn` is only `os.sys` and the `catch` used by the compiler itself | The ku version has no assembler |
 
