@@ -419,6 +419,1133 @@ var pool: [100]u8
 var buf: [8]u8
 pub fn take(n: u16) -> *u8 { return &pool[0] }
 pub fn bytes(n: u16) -> []mut u8 from static { return buf[..n] }
+# 26.3 読むだけの窓は、何かに入れて渡しても、書ける窓にはならない
+! 4 constant
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ let o: Option<[]mut u8> = Some(r)
+ if let Some(s) = o { s[1] = 7 }
+}
+! 5 constant
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ var o: Option<[]mut u8> = None
+ o = Some(r)
+ if let Some(s) = o { s[1] = 7 }
+}
+! 5 constant
+fn f(o: Option<[]mut u8>) { if let Some(s) = o { s[1] = 7 } }
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ f(Some(r))
+}
+! 5 type
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ let m = Some(r)
+ let o: Option<[]mut u8> = m
+ if let Some(s) = o { s[1] = 7 }
+}
+! 6 type
+fn f(o: &Option<[]mut u8>) { if let Some(s) = o { s[1] = 7 } }
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ let m = Some(r)
+ f(&m)
+}
+! 1 constant
+fn f(p: []mut u8, q: []u8) -> Option<[]mut u8> from (p, q) { return Some(q) }
+fn main() {
+ var x: [4]u8
+ var y: [4]u8
+ if let Some(s) = f(x[..], y[..]) { s[1] = 7 }
+}
+! 1 constant
+fn f(p: []mut u8, q: []u8) -> Result<[]mut u8, u8> from (p, q) { return Ok(q) }
+fn main() {
+ var x: [4]u8
+ var y: [4]u8
+ if let Ok(s) = f(x[..], y[..]) { s[1] = 7 }
+}
+! 4 constant
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ let o: Result<[]mut u8, u8> = Ok(r)
+ if let Ok(s) = o { s[1] = 7 }
+}
+! 4 constant
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ let o: Result<u8, []mut u8> = Err(r)
+ if let Err(s) = o { s[1] = 7 }
+}
+! 4 constant
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ let o: ([]mut u8, u8) = (r, 1)
+ let s = o.0
+ s[1] = 7
+}
+! 4 constant
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ let o: (u8, []mut u8) = (1, r)
+ let s = o.1
+ s[1] = 7
+}
+! 4 constant
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ let o: (u8, []mut u8, u8) = (1, r, 2)
+ let s = o.1
+ s[1] = 7
+}
+! 1 constant
+fn f(p: []mut u8, q: []u8) -> (u8, []mut u8) from (p, q) { (1, q) }
+fn main() {
+ var x: [4]u8
+ var y: [4]u8
+ let o = f(x[..], y[..])
+ let s = o.1
+ s[1] = 7
+}
+! 4 constant
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ let o: Option<([]mut u8, u8)> = Some((r, 1))
+ if let Some(t) = o { let s = t.0
+ s[1] = 7 }
+}
+! 4 constant
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ let o: (Option<[]mut u8>, u8) = (Some(r), 1)
+ if let Some(s) = o.0 { s[1] = 7 }
+}
+! 4 constant
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ let o: Option<Option<[]mut u8>> = Some(Some(r))
+ if let Some(t) = o { if let Some(s) = t { s[1] = 7 } }
+}
+! 5 constant
+struct Two<T> { a: T, b: u8 }
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ let o: Option<Two<[]mut u8>> = Some(Two(r, 1))
+ if let Some(t) = o { let s = t.a
+ s[1] = 7 }
+}
+! 5 constant
+struct Two<T> { a: T, b: u8 }
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ let o: Two<([]mut u8, u8)> = Two((r, 2), 1)
+ let s = o.a.0
+ s[1] = 7
+}
+! 6 type
+struct Two<T> { a: T, b: u8 }
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ let m = Two(r, 1)
+ let o: Two<[]mut u8> = m
+ let s = o.a
+ s[1] = 7
+}
+! 7 constant
+struct Two<T> { a: T, b: u8 }
+fn f(o: Two<[]mut u8>) { let s = o.a
+ s[1] = 7 }
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ f(Two(r, 1))
+}
+! 5 constant
+enum E<T> { A(T), B }
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ let o: E<[]mut u8> = E.A(r)
+ if let A(s) = o { s[1] = 7 }
+}
+! 5 constant
+struct H { o: Option<[]mut u8> }
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ let h = H(Some(r))
+ if let Some(s) = h.o { s[1] = 7 }
+}
+! 5 constant
+fn f(s: []mut u8) { s[1] = 7 }
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ f(r)
+}
+! 1 constant
+fn f(p: []mut u8, q: []u8) -> []mut u8 from (p, q) { return q }
+fn main() {
+ var x: [4]u8
+ var y: [4]u8
+ let s = f(x[..], y[..])
+ s[1] = 7
+}
+! 1 constant
+fn f(p: []mut u8, q: []u8) -> Option<[]mut u8> from (p, q) { if p.len > 9 { None } else { Some(q) } }
+fn main() {
+ var x: [4]u8
+ var y: [4]u8
+ if let Some(s) = f(x[..], y[..]) { s[1] = 7 }
+}
+! 1 constant
+fn g(c: &fn([]mut u8), p: []mut u8, q: []u8) { c(q) }
+fn main() {
+ var x: [4]u8
+ var y: [4]u8
+ g(|s| { s[1] = 7 }, x[..], y[..])
+}
+! 1 constant
+fn g(c: &fn(Option<[]mut u8>), p: []mut u8, q: []u8) { c(Some(q)) }
+fn main() {
+ var x: [4]u8
+ var y: [4]u8
+ g(|o| { if let Some(s) = o { s[1] = 7 } }, x[..], y[..])
+}
+! 5 constant
+fn g(c: &fn() -> Option<[]mut u8>) { if let Some(s) = c() { s[1] = 7 } }
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ g(|| Some(r))
+}
+! 2 constant
+fn h(s: []mut u8) { s[1] = 7 }
+fn g(c: fn([]mut u8), p: []mut u8, q: []u8) { c(q) }
+fn main() {
+ var x: [4]u8
+ var y: [4]u8
+ g(h, x[..], y[..])
+}
+! 5 constant
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ var l: [..4][]mut u8
+ l.push(r)
+ let s = l[0]
+ s[1] = 7
+}
+! 6 constant
+let k: [4]u8 = [1, 2, 3, 4]
+fn main() {
+ var x: [4]u8
+ var l: [..4][]mut u8
+ l.push(x[..])
+ l[0] = k[..]
+ let s = l[0]
+ s[1] = 7
+}
+! 5 constant
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ var l: [..4]Option<[]mut u8>
+ l.push(Some(r))
+ if let Some(s) = l[0] { s[1] = 7 }
+}
+! 1 constant
+fn f(l: &mut [..4][]mut u8, p: []mut u8, q: []u8) { l.push(q) }
+fn main() {
+ var x: [4]u8
+ var y: [4]u8
+ var l: [..4][]mut u8
+ f(&l, x[..], y[..])
+ let s = l[0]
+ s[1] = 7
+}
+! 1 constant
+fn f(l: &mut Option<[]mut u8>, p: []mut u8, q: []u8) { l = Some(q) }
+fn main() {
+ var x: [4]u8
+ var y: [4]u8
+ var l: Option<[]mut u8> = None
+ f(&l, x[..], y[..])
+ if let Some(s) = l { s[1] = 7 }
+}
+! 6 type
+fn f(l: &mut []mut u8) { let s = l
+ s[1] = 7 }
+fn main() {
+ var x: [4]u8
+ var l: []u8 = x[..]
+ f(&l)
+}
+! 5 constant
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ var a: [2]Option<[]mut u8>
+ a[0] = Some(r)
+ if let Some(s) = a[0] { s[1] = 7 }
+}
+! 7 constant
+fn f(l: [][]mut u8) { let s = l[0]
+ s[1] = 7 }
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ var a: [2][]mut u8
+ a[0] = r
+ f(a[..])
+}
+! 5 constant
+use room
+let k: [4]u8 = [1, 2, 3, 4]
+struct N { s: []mut u8, n: u8 } new room.take
+fn main() {
+ let n = new N(k[..], 1)
+ let s = n.s
+ s[1] = 7
+}
+@ room
+unsafe
+var pool: [100]u8
+pub fn take(n: u16) -> *u8 { return &pool[0] }
+! 5 constant
+use room
+let k: [4]u8 = [1, 2, 3, 4]
+struct N { s: Option<[]mut u8>, n: u8 } new room.take
+fn main() {
+ let n = new N(Some(k[..]), 1)
+ if let Some(s) = n.s { s[1] = 7 }
+}
+@ room
+unsafe
+var pool: [100]u8
+pub fn take(n: u16) -> *u8 { return &pool[0] }
+! 7 constant
+use room
+let k: [4]u8 = [1, 2, 3, 4]
+var x: [4]u8
+struct N { s: []mut u8, n: u8 } new room.take
+fn main() {
+ let n = new N(x[..], 1)
+ n.s = k[..]
+ let s = n.s
+ s[1] = 7
+}
+@ room
+unsafe
+var pool: [100]u8
+pub fn take(n: u16) -> *u8 { return &pool[0] }
+! 6 constant
+use room
+let k: [4]u8 = [1, 2, 3, 4]
+enum N { q: []mut u8
+ A1(u8), B1(u8) } new room.take
+fn main() {
+ let n = new A1(k[..], 1)
+ let s = n.q
+ s[1] = 7
+}
+@ room
+unsafe
+var pool: [100]u8
+pub fn take(n: u16) -> *u8 { return &pool[0] }
+! 4 constant
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ for t in (0..1).map(|i| r) { let s: []mut u8 = t
+ s[1] = 7 }
+}
+! 5 constant
+fn main() {
+ var x: [4]u8
+ var l: [..4][]u8
+ l.push(x[..])
+ for t in l { let s: []mut u8 = t
+ s[1] = 7 }
+}
+! 4 constant
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ let s: []mut u8 = (0..2).fold(x[..], |a, i| r)
+ s[1] = 7
+}
+! 5 constant
+let k: [4]u8 = [1, 2, 3, 4]
+fn main() {
+ var x: [4]u8
+ let b: []mut u8 = x[..]
+ let s: []mut u8 = (0..2).fold(b, |a, i| k[..])
+ s[1] = 7
+}
+! 5 constant
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ var l: [..4][]mut u8
+ l.push(r)
+ for (i, s) in l.enumerate() { s[1] = 7 }
+}
+! 5 constant
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ let b = r
+ let o: Option<[]mut u8> = Some(b[0..2])
+ if let Some(s) = o { s[1] = 7 }
+}
+! 4 constant
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ let o: Option<[]mut u8> = loop { break Some(r) }
+ if let Some(s) = o { s[1] = 7 }
+}
+! 5 constant
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ let o: Option<[]mut u8> = { let q = 1
+ Some(r) }
+ if let Some(s) = o { s[1] = 7 }
+}
+! 4 constant
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ let o: Option<[]mut u8> = Some(if x.len > 2 { r } else { r })
+ if let Some(s) = o { s[1] = 7 }
+}
+! 5 constant
+fn main() {
+ var x: [4]u8
+ let r: []u8 = x[..]
+ var o: Option<[]mut u8> = None
+ let old = replace(o, Some(r))
+ if let Some(s) = o { s[1] = 7 }
+}
+! 5 constant
+let k: [4]u8 = [1, 2, 3, 4]
+fn main() {
+ var x: [4]u8
+ var t: []mut u8 = x[..]
+ let old = replace(t, k[..])
+ let s = t
+ s[1] = 7
+}
+! 2 constant
+fn h(p: []mut u8, q: []u8) -> Option<[]u8> from (p, q) { return Some(q) }
+fn f(p: []mut u8, q: []u8) -> Option<[]mut u8> from (p, q) { let t: []mut u8 = h(p, q)?
+ return Some(t) }
+fn main() {
+ var x: [4]u8
+ var y: [4]u8
+ if let Some(s) = f(x[..], y[..]) { s[1] = 7 }
+}
+! 4 constant
+fn main() {
+ var x: [4]u8
+ let o: Option<[]u8> = Some(x[..])
+ if let Some(t) = o { let s: []mut u8 = t
+ s[1] = 7 }
+}
+! 4 constant
+let k: [4]u8 = [1, 2, 3, 4]
+var go: Option<[]mut u8>
+fn main() {
+ go = Some(k[..])
+ if let Some(s) = go { s[1] = 7 }
+}
+! 1 constant
+let gs: ([]mut u8, u8) = ("abc", 1)
+fn main() {
+ let s = gs.0
+ s[1] = 7
+}
+! 2 constant
+struct Two<T> { a: T, b: u8 }
+let gs: Two<[]mut u8> = Two("abc", 1)
+fn main() {
+ let s = gs.a
+ s[1] = 7
+}
+# 26.3 書ける窓は、何かに入れて渡しても書ける。読むだけの場所へも行ける
+= 7 2 7 7 2 2 7 3 7
+fn see(s: []u8) -> u8 { return s[1] }
+fn t0() {
+ var x: [4]u8
+ x[1] = 2
+ let o: Option<[]mut u8> = Some(x[..])
+ if let Some(s) = o { s[1] = 7 }
+ print("{x[1]} ")
+}
+fn t1() {
+ var x: [4]u8
+ x[1] = 2
+ let o: Option<[]u8> = Some(x[..])
+ if let Some(s) = o { print("{see(s)}") }
+ print(" ")
+}
+fn t2() {
+ var x: [4]u8
+ x[1] = 2
+ var o: Option<[]mut u8> = None
+ o = Some(x[..])
+ if let Some(s) = o { s[1] = 7 }
+ print("{x[1]} ")
+}
+fn f3(o: Option<[]mut u8>) { if let Some(s) = o { s[1] = 7 } }
+fn t3() {
+ var x: [4]u8
+ x[1] = 2
+ f3(Some(x[..]))
+ print("{x[1]} ")
+}
+fn f4(o: Option<[]u8>) { if let Some(s) = o { print("{see(s)}") } }
+fn t4() {
+ var x: [4]u8
+ x[1] = 2
+ f4(Some(x[..]))
+ print(" ")
+}
+fn f5(o: &Option<[]u8>) { if let Some(s) = o { print("{see(s)}") } }
+fn t5() {
+ var x: [4]u8
+ x[1] = 2
+ let m = Some(x[..])
+ f5(&m)
+ print(" ")
+}
+fn f6(p: []mut u8, q: []u8) -> Option<[]mut u8> from (p, q) { return Some(p) }
+fn t6() {
+ var x: [4]u8
+ x[1] = 2
+ var y: [4]u8
+ y[1] = 3
+ if let Some(s) = f6(x[..], y[..]) { s[1] = 7 }
+ print("{x[1]} ")
+}
+fn f7(p: []mut u8, q: []u8) -> Option<[]u8> from (p, q) { return Some(q) }
+fn t7() {
+ var x: [4]u8
+ x[1] = 2
+ var y: [4]u8
+ y[1] = 3
+ if let Some(s) = f7(x[..], y[..]) { print("{see(s)}") }
+ print(" ")
+}
+fn f8(p: []mut u8, q: []u8) -> Result<[]mut u8, u8> from (p, q) { return Ok(p) }
+fn t8() {
+ var x: [4]u8
+ x[1] = 2
+ var y: [4]u8
+ y[1] = 3
+ if let Ok(s) = f8(x[..], y[..]) { s[1] = 7 }
+ print("{x[1]} ")
+}
+fn main() {
+ t0()
+ t1()
+ t2()
+ t3()
+ t4()
+ t5()
+ t6()
+ t7()
+ t8()
+}
+= 3 7 2 7 2 7 2 7 2
+fn see(s: []u8) -> u8 { return s[1] }
+fn f0(p: []mut u8, q: []u8) -> Result<[]u8, u8> from (p, q) { return Ok(q) }
+fn t0() {
+ var x: [4]u8
+ x[1] = 2
+ var y: [4]u8
+ y[1] = 3
+ if let Ok(s) = f0(x[..], y[..]) { print("{see(s)}") }
+ print(" ")
+}
+fn t1() {
+ var x: [4]u8
+ x[1] = 2
+ let o: Result<[]mut u8, u8> = Ok(x[..])
+ if let Ok(s) = o { s[1] = 7 }
+ print("{x[1]} ")
+}
+fn t2() {
+ var x: [4]u8
+ x[1] = 2
+ let o: Result<[]u8, u8> = Ok(x[..])
+ if let Ok(s) = o { print("{see(s)}") }
+ print(" ")
+}
+fn t3() {
+ var x: [4]u8
+ x[1] = 2
+ let o: Result<u8, []mut u8> = Err(x[..])
+ if let Err(s) = o { s[1] = 7 }
+ print("{x[1]} ")
+}
+fn t4() {
+ var x: [4]u8
+ x[1] = 2
+ let o: Result<u8, []u8> = Err(x[..])
+ if let Err(s) = o { print("{see(s)}") }
+ print(" ")
+}
+fn t5() {
+ var x: [4]u8
+ x[1] = 2
+ let o: ([]mut u8, u8) = (x[..], 1)
+ let s = o.0
+ s[1] = 7
+ print("{x[1]} ")
+}
+fn t6() {
+ var x: [4]u8
+ x[1] = 2
+ let o: ([]u8, u8) = (x[..], 1)
+ let s = o.0
+ print("{see(s)}")
+ print(" ")
+}
+fn t7() {
+ var x: [4]u8
+ x[1] = 2
+ let o: (u8, []mut u8) = (1, x[..])
+ let s = o.1
+ s[1] = 7
+ print("{x[1]} ")
+}
+fn t8() {
+ var x: [4]u8
+ x[1] = 2
+ let o: (u8, []u8) = (1, x[..])
+ let s = o.1
+ print("{see(s)}")
+ print(" ")
+}
+fn main() {
+ t0()
+ t1()
+ t2()
+ t3()
+ t4()
+ t5()
+ t6()
+ t7()
+ t8()
+}
+= 7 7 3 7 7 7 7 7 7
+struct Two<T> { a: T, b: u8 }
+fn see(s: []u8) -> u8 { return s[1] }
+fn t0() {
+ var x: [4]u8
+ x[1] = 2
+ let o: (u8, []mut u8, u8) = (1, x[..], 2)
+ let s = o.1
+ s[1] = 7
+ print("{x[1]} ")
+}
+fn f1(p: []mut u8, q: []u8) -> (u8, []mut u8) from (p, q) { (1, p) }
+fn t1() {
+ var x: [4]u8
+ x[1] = 2
+ var y: [4]u8
+ y[1] = 3
+ let o = f1(x[..], y[..])
+ let s = o.1
+ s[1] = 7
+ print("{x[1]} ")
+}
+fn f2(p: []mut u8, q: []u8) -> (u8, []u8) from (p, q) { (1, q) }
+fn t2() {
+ var x: [4]u8
+ x[1] = 2
+ var y: [4]u8
+ y[1] = 3
+ let o = f2(x[..], y[..])
+ let s = o.1
+ print("{see(s)}")
+ print(" ")
+}
+fn t3() {
+ var x: [4]u8
+ x[1] = 2
+ let o: Option<([]mut u8, u8)> = Some((x[..], 1))
+ if let Some(t) = o { let s = t.0
+ s[1] = 7 }
+ print("{x[1]} ")
+}
+fn t4() {
+ var x: [4]u8
+ x[1] = 2
+ let o: (Option<[]mut u8>, u8) = (Some(x[..]), 1)
+ if let Some(s) = o.0 { s[1] = 7 }
+ print("{x[1]} ")
+}
+fn t5() {
+ var x: [4]u8
+ x[1] = 2
+ let o: Option<Option<[]mut u8>> = Some(Some(x[..]))
+ if let Some(t) = o { if let Some(s) = t { s[1] = 7 } }
+ print("{x[1]} ")
+}
+fn t6() {
+ var x: [4]u8
+ x[1] = 2
+ let o: Option<Two<[]mut u8>> = Some(Two(x[..], 1))
+ if let Some(t) = o { let s = t.a
+ s[1] = 7 }
+ print("{x[1]} ")
+}
+fn t7() {
+ var x: [4]u8
+ x[1] = 2
+ let o: Two<([]mut u8, u8)> = Two((x[..], 2), 1)
+ let s = o.a.0
+ s[1] = 7
+ print("{x[1]} ")
+}
+fn f8(o: Two<[]mut u8>) { let s = o.a
+ s[1] = 7 }
+fn t8() {
+ var x: [4]u8
+ x[1] = 2
+ f8(Two(x[..], 1))
+ print("{x[1]} ")
+}
+fn main() {
+ t0()
+ t1()
+ t2()
+ t3()
+ t4()
+ t5()
+ t6()
+ t7()
+ t8()
+}
+= 2 7 2 7 2 7 2 7 3
+struct Two<T> { a: T, b: u8 }
+enum E<T> { A(T), B }
+fn see(s: []u8) -> u8 { return s[1] }
+fn f0(o: Two<[]u8>) { let s = o.a
+ print("{see(s)}") }
+fn t0() {
+ var x: [4]u8
+ x[1] = 2
+ f0(Two(x[..], 1))
+ print(" ")
+}
+fn t1() {
+ var x: [4]u8
+ x[1] = 2
+ let o: E<[]mut u8> = E.A(x[..])
+ if let A(s) = o { s[1] = 7 }
+ print("{x[1]} ")
+}
+fn t2() {
+ var x: [4]u8
+ x[1] = 2
+ let o: E<[]u8> = E.A(x[..])
+ if let A(s) = o { print("{see(s)}") }
+ print(" ")
+}
+struct H3 { o: Option<[]mut u8> }
+fn t3() {
+ var x: [4]u8
+ x[1] = 2
+ let h3 = H3(Some(x[..]))
+ if let Some(s) = h3.o { s[1] = 7 }
+ print("{x[1]} ")
+}
+struct H4 { o: Option<[]u8> }
+fn t4() {
+ var x: [4]u8
+ x[1] = 2
+ let h4 = H4(Some(x[..]))
+ if let Some(s) = h4.o { print("{see(s)}") }
+ print(" ")
+}
+fn f5(s: []mut u8) { s[1] = 7 }
+fn t5() {
+ var x: [4]u8
+ x[1] = 2
+ f5(x[..])
+ print("{x[1]} ")
+}
+fn f6(s: []u8) { print("{see(s)}") }
+fn t6() {
+ var x: [4]u8
+ x[1] = 2
+ f6(x[..])
+ print(" ")
+}
+fn f7(p: []mut u8, q: []u8) -> []mut u8 from (p, q) { return p }
+fn t7() {
+ var x: [4]u8
+ x[1] = 2
+ var y: [4]u8
+ y[1] = 3
+ let s = f7(x[..], y[..])
+ s[1] = 7
+ print("{x[1]} ")
+}
+fn f8(p: []mut u8, q: []u8) -> []u8 from (p, q) { return q }
+fn t8() {
+ var x: [4]u8
+ x[1] = 2
+ var y: [4]u8
+ y[1] = 3
+ let s = f8(x[..], y[..])
+ print("{see(s)}")
+ print(" ")
+}
+fn main() {
+ t0()
+ t1()
+ t2()
+ t3()
+ t4()
+ t5()
+ t6()
+ t7()
+ t8()
+}
+= 7 3 7 3 7 3 7 2 7
+fn see(s: []u8) -> u8 { return s[1] }
+fn f0(p: []mut u8, q: []u8) -> Option<[]mut u8> from (p, q) { if p.len > 9 { None } else { Some(p) } }
+fn t0() {
+ var x: [4]u8
+ x[1] = 2
+ var y: [4]u8
+ y[1] = 3
+ if let Some(s) = f0(x[..], y[..]) { s[1] = 7 }
+ print("{x[1]} ")
+}
+fn f1(p: []mut u8, q: []u8) -> Option<[]u8> from (p, q) { if p.len > 9 { None } else { Some(q) } }
+fn t1() {
+ var x: [4]u8
+ x[1] = 2
+ var y: [4]u8
+ y[1] = 3
+ if let Some(s) = f1(x[..], y[..]) { print("{see(s)}") }
+ print(" ")
+}
+fn g2(c: &fn([]mut u8), p: []mut u8, q: []u8) { c(p) }
+fn t2() {
+ var x: [4]u8
+ x[1] = 2
+ var y: [4]u8
+ y[1] = 3
+ g2(|s| { s[1] = 7 }, x[..], y[..])
+ print("{x[1]} ")
+}
+fn g3(c: &fn([]u8), p: []mut u8, q: []u8) { c(q) }
+fn t3() {
+ var x: [4]u8
+ x[1] = 2
+ var y: [4]u8
+ y[1] = 3
+ g3(|s| { print("{see(s)}") }, x[..], y[..])
+ print(" ")
+}
+fn g4(c: &fn(Option<[]mut u8>), p: []mut u8, q: []u8) { c(Some(p)) }
+fn t4() {
+ var x: [4]u8
+ x[1] = 2
+ var y: [4]u8
+ y[1] = 3
+ g4(|o| { if let Some(s) = o { s[1] = 7 } }, x[..], y[..])
+ print("{x[1]} ")
+}
+fn g5(c: &fn(Option<[]u8>), p: []mut u8, q: []u8) { c(Some(q)) }
+fn t5() {
+ var x: [4]u8
+ x[1] = 2
+ var y: [4]u8
+ y[1] = 3
+ g5(|o| { if let Some(s) = o { print("{see(s)}") } }, x[..], y[..])
+ print(" ")
+}
+fn g6(c: &fn() -> Option<[]mut u8>) { if let Some(s) = c() { s[1] = 7 } }
+fn t6() {
+ var x: [4]u8
+ x[1] = 2
+ g6(|| Some(x[..]))
+ print("{x[1]} ")
+}
+fn g7(c: &fn() -> Option<[]u8>) { if let Some(s) = c() { print("{see(s)}") } }
+fn t7() {
+ var x: [4]u8
+ x[1] = 2
+ g7(|| Some(x[..]))
+ print(" ")
+}
+fn h8(s: []mut u8) { s[1] = 7 }
+fn g8(c: fn([]mut u8), p: []mut u8, q: []u8) { c(p) }
+fn t8() {
+ var x: [4]u8
+ x[1] = 2
+ var y: [4]u8
+ y[1] = 3
+ g8(h8, x[..], y[..])
+ print("{x[1]} ")
+}
+fn main() {
+ t0()
+ t1()
+ t2()
+ t3()
+ t4()
+ t5()
+ t6()
+ t7()
+ t8()
+}
+= 3 7 7 7 7 2 2 7 2
+fn see(s: []u8) -> u8 { return s[1] }
+fn h0(s: []u8) { print("{see(s)}") }
+fn g0(c: fn([]u8), p: []mut u8, q: []u8) { c(q) }
+fn t0() {
+ var x: [4]u8
+ x[1] = 2
+ var y: [4]u8
+ y[1] = 3
+ g0(h0, x[..], y[..])
+ print(" ")
+}
+fn t1() {
+ var x: [4]u8
+ x[1] = 2
+ var l: [..4][]mut u8
+ l.push(x[..])
+ let s = l[0]
+ s[1] = 7
+ print("{x[1]} ")
+}
+fn t2() {
+ var x: [4]u8
+ x[1] = 2
+ var l: [..4]Option<[]mut u8>
+ l.push(Some(x[..]))
+ if let Some(s) = l[0] { s[1] = 7 }
+ print("{x[1]} ")
+}
+fn t3() {
+ var x: [4]u8
+ x[1] = 2
+ var a: [2]Option<[]mut u8>
+ a[0] = Some(x[..])
+ if let Some(s) = a[0] { s[1] = 7 }
+ print("{x[1]} ")
+}
+fn f4(l: [][]mut u8) { let s = l[0]
+ s[1] = 7 }
+fn t4() {
+ var x: [4]u8
+ x[1] = 2
+ var a: [2][]mut u8
+ a[0] = x[..]
+ f4(a[..])
+ print("{x[1]} ")
+}
+fn t5() {
+ var x: [4]u8
+ x[1] = 2
+ for t in (0..1).map(|i| x[..]) { let s: []u8 = t
+ print("{see(s)}") }
+ print(" ")
+}
+fn t6() {
+ var x: [4]u8
+ x[1] = 2
+ let s: []u8 = (0..2).fold(x[..], |a, i| x[..])
+ print("{see(s)}")
+ print(" ")
+}
+fn t7() {
+ var x: [4]u8
+ x[1] = 2
+ let b: []mut u8 = x[..]
+ let s: []mut u8 = (0..2).fold(b, |a, i| x[..])
+ s[1] = 7
+ print("{x[1]} ")
+}
+fn t8() {
+ var x: [4]u8
+ x[1] = 2
+ let b: []u8 = x[..]
+ let s: []u8 = (0..2).fold(b, |a, i| x[..])
+ print("{see(s)}")
+ print(" ")
+}
+fn main() {
+ t0()
+ t1()
+ t2()
+ t3()
+ t4()
+ t5()
+ t6()
+ t7()
+ t8()
+}
+= 7 2 7 7 2 7 2 7 2
+var gx: [4]u8
+fn see(s: []u8) -> u8 { return s[1] }
+let k: [4]u8 = [1, 2, 3, 4]
+fn t0() {
+ var x: [4]u8
+ x[1] = 2
+ var l: [..4][]mut u8
+ l.push(x[..])
+ for (i, s) in l.enumerate() { s[1] = 7 }
+ print("{x[1]} ")
+}
+fn t1() {
+ var x: [4]u8
+ x[1] = 2
+ let b = x[..]
+ let o: Option<[]u8> = Some(b[0..2])
+ if let Some(s) = o { print("{see(s)}") }
+ print(" ")
+}
+fn t2() {
+ var x: [4]u8
+ x[1] = 2
+ let o: Option<[]mut u8> = loop { break Some(x[..]) }
+ if let Some(s) = o { s[1] = 7 }
+ print("{x[1]} ")
+}
+fn t3() {
+ var x: [4]u8
+ x[1] = 2
+ let o: Option<[]mut u8> = { let q = 1
+ Some(x[..]) }
+ if let Some(s) = o { s[1] = 7 }
+ print("{x[1]} ")
+}
+fn t4() {
+ var x: [4]u8
+ x[1] = 2
+ let o: Option<[]u8> = Some(if x.len > 2 { x[..] } else { x[..] })
+ if let Some(s) = o { print("{see(s)}") }
+ print(" ")
+}
+fn t5() {
+ var x: [4]u8
+ x[1] = 2
+ var o: Option<[]mut u8> = None
+ let old = replace(o, Some(x[..]))
+ if let Some(s) = o { s[1] = 7 }
+ print("{x[1]} ")
+}
+fn t6() {
+ var x: [4]u8
+ x[1] = 2
+ var t: []u8 = x[..]
+ let old = replace(t, x[..])
+ let s = t
+ print("{see(s)}")
+ print(" ")
+}
+var go7: Option<[]mut u8>
+fn t7() {
+ go7 = Some(gx[..])
+ if let Some(s) = go7 { s[1] = 7 }
+ print("{gx[1]} ")
+}
+var go8: Option<[]u8>
+fn t8() {
+ go8 = Some(k[..])
+ if let Some(s) = go8 { print("{see(s)}") }
+ print(" ")
+}
+fn main() {
+ t0()
+ t1()
+ t2()
+ t3()
+ t4()
+ t5()
+ t6()
+ t7()
+ t8()
+}
+! 1 constant
+let g: ([]mut u8, u8) = ("abc", 1)
+fn main() { print("{g.1}") }
+! 2 constant
+struct S { a: []mut u8 }
+var g: S = S("abc")
+fn main() { print("{g.a.len}") }
+= abc5 2ab 0
+struct S { a: []u8, n: u16 }
+struct Two<T> { a: T, b: u8 }
+let g: [2]S = [S("abc", 5), S("", 6)]
+let t: Two<[]u8> = Two("abc", 5)
+let u: ((u8, u16), []u8) = ((1, 2), "ab")
+var e: []mut u8 = ""
+fn main() { print("{g[0].a}{t.b} {u.0.1}{u.1} {e.len}") }
+# 26.3 書ける窓のリストも、for で順に書ける。元のリストが変わったあとは使えない
+= 712345
+fn all(l: [][]mut u8) { for s in l { s[0] = 7 } }
+fn main() {
+    var x: [6]u8
+    var a: [1][]mut u8
+    a[0] = x[..]
+    all(a[..])
+    for s in a { s[1] = 1 }
+    var l: [..3][]mut u8
+    l.push(a[0])
+    for s in l { s[2] = 2 }
+    for s in l.rev() { s[3] = 3 }
+    for s in l.step_by(2) { s[4] = 4 }
+    for (i, s) in l.rev().enumerate() { s[5] = u8(i) + 5 }
+    for i in 0..6 { print("{x[i]}") }
+}
+! 6 borrow
+fn main() {
+    var x: [4]u8
+    var l: [1][]mut u8
+    l[0] = x[..]
+    for s in l.rev() {
+        x[0] = 1
+        s[1] = 1
+    }
+}
+! 5 borrow
+fn main() {
+    var x: [4]u8
+    var l: [..3][]mut u8
+    l.push(x[..])
+    for s in l.rev() { l.clear() }
+}
 # 26.4 受け取ったスライスをグローバル変数にしまわない
 ! 4 escape
 var kept: []u8 = "x"

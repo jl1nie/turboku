@@ -1,0 +1,1552 @@
+# V1b let p = &s（&だけ）
+! 12 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn main() { var s = S("abc")
+ let p = &s
+ { var b: [4]u8
+   b[0] = 7
+   p.v = b[..] }
+ dirt()
+ print("{s.v[0]}") }
+# V1c グローバルを指すpを通して
+! 11 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn f() { let p = &gt
+ var b: [4]u8
+ b[0] = 7
+ p.v = b[..] }
+fn main() { f()
+ dirt()
+ print("{gt.v[0]}") }
+# V6b for の値を返す
+! 13 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn f() -> []u8 { var b: [4]u8
+ b[0] = 7
+ var n: [2][]u8
+ n[0] = b[..]
+ n[1] = b[..]
+ for s in n { return s }
+ return "x" }
+fn main() { let k = f()
+ dirt()
+ print("{k[0]}") }
+# V6c for の値をグローバルに
+! 13 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn f() { var b: [4]u8
+ b[0] = 7
+ var n: [2][]u8
+ n[0] = b[..]
+ n[1] = b[..]
+ for s in n { gs = s } }
+fn main() { f()
+ dirt()
+ print("{gs[0]}") }
+# V6d enumerate の値
+! 13 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn f() { var b: [4]u8
+ b[0] = 7
+ var n: [2][]u8
+ n[0] = b[..]
+ n[1] = b[..]
+ for (i, s) in n.enumerate() { gs = s } }
+fn main() { f()
+ dirt()
+ print("{gs[0]}") }
+# V6e rev の値
+! 13 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn f() { var b: [4]u8
+ b[0] = 7
+ var n: [2][]u8
+ n[0] = b[..]
+ n[1] = b[..]
+ for s in n.rev() { gs = s } }
+fn main() { f()
+ dirt()
+ print("{gs[0]}") }
+# V6f map と fold
+! 13 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn f() { var b: [4]u8
+ b[0] = 7
+ var n: [2][]u8
+ n[0] = b[..]
+ n[1] = b[..]
+ gs = n.map(|s| s).fold(gs, |a, s| s) }
+fn main() { gs = "ab"
+ f()
+ dirt()
+ print("{gs[0]}") }
+# V11 パターンの変数の中の配列
+! 13 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+struct A { a: [4]u8 }
+fn mk() -> Option<A> { var x: A
+ x.a[0] = 7
+ return Some(x) }
+fn main() { var keep: []u8 = "abc"
+ if let Some(x) = mk() { keep = x.a[..] }
+ dirt()
+ print("{keep[0]}") }
+# V13 ブロックの値
+! 10 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn main() { let keep: []u8 = { var b: [4]u8
+   b[0] = 7
+   b[..] }
+ dirt()
+ print("{keep[0]}") }
+# V13b if の値
+! 10 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn main() { let keep: []u8 = if sink == 0 { var b: [4]u8
+   b[0] = 7
+   b[..] } else { "abc" }
+ dirt()
+ print("{keep[0]}") }
+# V13c loop の値
+! 10 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn main() { let keep: []u8 = loop { var b: [4]u8
+   b[0] = 7
+   break b[..] }
+ dirt()
+ print("{keep[0]}") }
+# V13d match の値
+! 10 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn main() { let keep: []u8 = match sink { 0 => { var b: [4]u8
+   b[0] = 7
+   b[..] }
+  _ => "abc" }
+ dirt()
+ print("{keep[0]}") }
+# V17 break で抜ける
+! 11 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn main() { var keep: []u8 = "abc"
+ loop { var b: [4]u8
+   b[0] = 7
+   keep = b[..]
+   if sink == 0 { break } }
+ dirt()
+ print("{keep[0]}") }
+# V17b continue で次の回
+! 16 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn main() { var keep: []u8 = "abc"
+ var n: u8 = 0
+ while n < 2 { 
+   if n == 1 { dirt()
+     print("{keep[0]}") }
+   n += 1
+   var b: [4]u8
+   b[0] = 7
+   keep = b[..]
+   if sink == 0 { continue }
+   n += 1 } }
+# V39 リストのpop
+! 12 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn main() { var keep: []u8 = "abc"
+ { var b: [4]u8
+   b[0] = 7
+   var l: [..3][]u8
+   l.push(b[..])
+   if let Some(x) = l.pop() { keep = x } }
+ dirt()
+ print("{keep[0]}") }
+# V49 ポインタの変数を付け替える
+! 14 unsafe
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn main() { var x: [4]u8
+ var p = &x
+ { var b: [4]u8
+   b[0] = 7
+   p = &b }
+ dirt()
+ print("{p[0]}") }
+# V50 let p = &b のpから切る
+! 11 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn f() -> []u8 { var b: [4]u8
+ b[0] = 7
+ let p = &b
+ return p[..] }
+fn main() { let k = f()
+ dirt()
+ print("{k[0]}") }
+# V51 let-else の後
+! 13 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+struct A { a: [4]u8 }
+fn mk() -> Option<A> { var x: A
+ x.a[0] = 7
+ return Some(x) }
+fn f() -> []u8 { let Some(x) = mk() else { return "abc" }
+ return x.a[..] }
+fn main() { let k = f()
+ dirt()
+ print("{k[0]}") }
+# V52 引数の配列を切って返す
+! 9 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+struct A { a: [4]u8 }
+fn f(x: A) -> []u8 from static { return x.a[..] }
+fn main() { var x: A
+ x.a[0] = 7
+ let k = f(x)
+ dirt()
+ print("{k[0]}") }
+# V17x break の後に別の変数
+! 11 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn main() { var keep: []u8 = "abc"
+ loop { var b: [40]u8
+   for i in 0..40 { b[i] = 7 }
+   keep = b[..]
+   if sink == 0 { break } }
+ { var c: [40]u8
+   for i in 0..40 { c[i] = 55 }
+   sink += u16(c[3]) }
+ { var d: [40]u8
+   for i in 0..40 { d[i] = 56 }
+   sink += u16(d[3]) }
+ print("{keep[0]} {keep[39]}") }
+# V17y break の後に別の関数（組み込まれる）
+! 14 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn lp() { var c: [40]u8
+   for i in 0..40 { c[i] = 55 }
+   for i in 0..40 { sink += u16(c[i]) } }
+fn main() { var keep: []u8 = "abc"
+ loop { var b: [40]u8
+   for i in 0..40 { b[i] = 7 }
+   keep = b[..]
+   if sink == 0 { break } }
+ lp()
+ print("{keep[0]} {keep[39]}") }
+# V17z break する関数を2回組み込む
+! 11 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn once(n: u8) -> u8 { var keep: []u8 = "abc"
+ loop { var b: [4]u8
+   b[0] = n
+   keep = b[..]
+   if sink == 0 { break } }
+ return keep[0] }
+fn main() { let x = once(5)
+ let y = once(6)
+ print("{x} {y}") }
+# V17q もう一度入るループ
+! 13 borrow
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn main() { var keep: []u8 = "abc"
+ var k: u8 = 0
+ for j in 0..2 {
+  if j == 1 { print("{keep[0]}") }
+  loop { var b: [4]u8
+   b[0] = 7 + j
+   if j == 1 { print("{keep[0]}") }
+   keep = b[..]
+   if sink == 0 { break } } } }
+# V17r breakの後、書き換え可能なビューとenum
+! 15 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+enum E { N(u16), P([]mut u8) }
+fn main() { var keep: []mut u16 = gw[..]
+ var t: [4]u8
+ for j in 0..2 {
+  if j == 1 { keep[0] = 0xfff0 }
+  loop { var b: [2]u16
+   b[0] = 7
+   keep = b[..]
+   if sink == 0 { break } } } }
+var gw: [4]u16
+# V17s 所有型がbreakで消えた後
+! 17 owned
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+own struct F { n: u8 } drop bye
+fn bye(f: F) { let F(k) = f
+ print("bye{k} ") }
+fn main() { var keep: []F = gf[..]
+ loop { var b: [..2]F
+   b.push(F(3))
+   keep = b[..]
+   if sink == 0 { break } }
+ print("{keep[0].n}") }
+var gf: [..2]F
+# V54 for の値をしまって別の関数で使う
+! 13 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn f() { var b: [4]u8
+ b[0] = 7
+ var n: [2][]mut u8
+ n[0] = b[..]
+ n[1] = gb[..]
+ for s in n { gm = s
+   break } }
+var gm: []mut u8
+var gb: [4]u8
+fn g() { var w: [6]u16
+ for i in 0..6 { w[i] = 1000 }
+ for i in 0..4 { gm[i] = 99 }
+ for i in 0..6 { print("{w[i]} ") } }
+fn main() { f()
+ g() }
+# V55 for の値から、消えた配列のenumを読んで書く
+! 15 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+enum E { N(u16, u16), P([]mut u8) }
+var ge: []E
+fn f() { var b: [1]E
+ b[0] = N(1, 2)
+ var n: [2][]E
+ n[0] = b[..]
+ n[1] = b[..]
+ for s in n { ge = s } }
+fn g(k: u16) { var w: [12]u16
+ for i in 0..12 { w[i] = 0xfff0 }
+ for i in 0..12 { sink += w[i] } }
+fn h(k: u16) { var w: [24]u8
+ for i in 0..24 { w[i] = 1 }
+ for i in 0..24 { sink += u16(w[i]) }
+ match ge[0] { P(p) => p[0] = 9
+  N(x, y) => print("N{x} {y}") } }
+fn main() { f()
+ h(1) }
+# V56 let p = &s で書いて、消えた配列から読む
+! 11 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn f(s: &mut S) { let p = &gt
+ var b: [4]u8
+ b[0] = 7
+ p.v = b[..] }
+fn main() { let q = &gt
+ var x = S("abc")
+ f(&x)
+ var w: u16 = 0
+ for i in 0..4 { w += u16(gt.v[i]) }
+ dirt()
+ print("{gt.v[0]} {gt.v[1]} {w}") }
+# V58 全部の道が continue
+! 13 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn main() { var keep: []u8 = "abc"
+ var n: u8 = 0
+ while n < 3 { n += 1
+   var b: [4]u8
+   b[0] = n
+   keep = b[..]
+   continue }
+ dirt()
+ print("{keep[0]}") }
+# V59 while let の中のbreak
+! 13 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+struct A { a: [4]u8 }
+fn mk() -> Option<A> { var x: A
+ x.a[0] = 7
+ return Some(x) }
+fn main() { var keep: []u8 = "abc"
+ while let Some(x) = mk() { keep = x.a[..]
+  break }
+ dirt()
+ print("{keep[0]}") }
+# V60 forの値がパターンの名前（組）
+! 13 syntax
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn f() { var b: [4]u8
+ b[0] = 7
+ var n: [2](u8, []u8)
+ n[0] = (1, b[..])
+ n[1] = (1, b[..])
+ for &p in n { gs = p.1 } }
+fn main() { f()
+ dirt()
+ print("{gs[0]}") }
+# V61 forの値 リストから
+! 12 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn f() { var b: [4]u8
+ b[0] = 7
+ var n: [..2][]u8
+ n.push(b[..])
+ for s in n { gs = s } }
+fn main() { f()
+ dirt()
+ print("{gs[0]}") }
+# V62 forの値 filter
+! 13 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn f() { var b: [4]u8
+ b[0] = 7
+ var n: [2][]u8
+ n[0] = b[..]
+ n[1] = b[..]
+ for s in n.filter(|s| s.len > 2) { gs = s } }
+fn main() { f()
+ dirt()
+ print("{gs[0]}") }
+# V63 forの値 引数のスライス
+! 8 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn f(n: [][]u8) { for s in n { gs = s } }
+fn main() { { var b: [4]u8
+ b[0] = 7
+ var n: [2][]u8
+ n[0] = b[..]
+ n[1] = b[..]
+ f(n[..]) }
+ dirt()
+ print("{gs[0]}") }
+# V64 引数のスライスをしまう（forなし）
+! 8 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn f(n: [][]u8) { gs = n[0] }
+fn main() { { var b: [4]u8
+ b[0] = 7
+ var n: [2][]u8
+ n[0] = b[..]
+ n[1] = b[..]
+ f(n[..]) }
+ dirt()
+ print("{gs[0]}") }
+# V53 2つの &mut 引数の間で移す
+! 8 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn put(s: &mut S, a: &mut S) { s.v = a.v }
+fn main() { var s = S("abc")
+ { var b: [4]u8
+   b[0] = 7
+   var t = S(b[..])
+   put(&s, &t) }
+ dirt()
+ print("{s.v[0]}") }
+# V53b replaceで移す
+! 9 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn put(s: &mut S, a: &mut S) { let t = replace(a.v, "zz")
+ s.v = t }
+fn main() { var s = S("abc")
+ { var b: [4]u8
+   b[0] = 7
+   var t = S(b[..])
+   put(&s, &t) }
+ dirt()
+ print("{s.v[0]}") }
+# V53c 構造体ごと
+! 8 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn put(s: &mut S, a: &mut S) { s = replace(a, S("zz")) }
+fn main() { var s = S("abc")
+ { var b: [4]u8
+   b[0] = 7
+   var t = S(b[..])
+   put(&s, &t) }
+ dirt()
+ print("{s.v[0]}") }
+# V66 mainのクロージャが受け取ったスライスをグローバルに
+! 11 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn each(f: &fn([]u8)) { var b: [4]u8
+ b[0] = 7
+ f(b[..]) }
+fn main() { each(|s| { gs = s })
+ dirt()
+ print("{gs[0]}") }
+# V66b mainでない関数のクロージャが
+! 11 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn each(f: &fn([]u8)) { var b: [4]u8
+ b[0] = 7
+ f(b[..]) }
+fn go() { each(|s| { gs = s }) }
+fn main() { go()
+ dirt()
+ print("{gs[0]}") }
+# V67 for p in & の先の構造体にしまう
+! 11 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn main() { var a: [2]S
+ { var b: [4]u8
+   b[0] = 7
+   for p in &a { p.v = b[..] } }
+ dirt()
+ print("{a[0].v[0]}") }
+# V67b グローバルの配列に
+! 11 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+var ga: [2]S
+fn f() { var b: [4]u8
+   b[0] = 7
+   for p in &ga { p.v = b[..] } }
+fn main() { f()
+ dirt()
+ print("{ga[0].v[0]}") }
+# V67c 二重の for p in &
+! 12 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+struct W { a: [2]S }
+var gw: [2]W
+fn f() { var b: [4]u8
+   b[0] = 7
+   for w in &gw { for p in &w.a { p.v = b[..] } } }
+fn main() { f()
+ dirt()
+ print("{gw[0].a[0].v[0]}") }
+# V67d スライスの変数の先に
+! 12 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+var ga: [2]S
+fn f() { var b: [4]u8
+   b[0] = 7
+   let t: []mut S = ga[..]
+   for p in &t { p.v = b[..] } }
+fn main() { f()
+ dirt()
+ print("{ga[0].v[0]}") }
+# V67e リストのpに
+! 12 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+var gl: [..2]S
+fn f() { var b: [4]u8
+   b[0] = 7
+   gl.push(S("q"))
+   for p in &gl { p.v = b[..] } }
+fn main() { f()
+ dirt()
+ print("{gl[0].v[0]}") }
+# V67f enumerate の &
+! 12 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+var ga: [2]S
+fn f() { var b: [4]u8
+   b[0] = 7
+   for i in 0..2 { let p = &ga[i]
+     p.v = b[..] } }
+fn main() { f()
+ dirt()
+ print("{ga[0].v[0]}") }
+# V68 パターンの名前からしまう
+! 13 inside
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+enum Q { V([]u8), N }
+var gq: Q
+fn f() { var b: [4]u8
+ b[0] = 7
+ gq = V("q")
+ if let V(&mut v) = gq { v = b[..] } }
+fn main() { f()
+ dirt()
+ if let V(v) = gq { print("{v[0]}") } }
+# V68b let p の先のパターンの名前から
+! 15 inside
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+enum Q { V([]u8), N }
+struct R { q: Q }
+var gr: R
+fn f() { var b: [4]u8
+ b[0] = 7
+ gr.q = V("q")
+ let p = &gr
+ if let V(&mut v) = p.q { v = b[..] } }
+fn main() { f()
+ dirt()
+ if let V(v) = gr.q { print("{v[0]}") } }
+# V69 push を let p から
+! 13 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+struct L { l: [..3][]u8 }
+var gl: L
+fn f() { var b: [4]u8
+ b[0] = 7
+ let p = &gl
+ p.l.push(b[..]) }
+fn main() { f()
+ dirt()
+ print("{gl.l[0][0]}") }
+# V69b push を直に
+! 12 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+struct L { l: [..3][]u8 }
+var gl: L
+fn f() { var b: [4]u8
+ b[0] = 7
+ gl.l.push(b[..]) }
+fn main() { f()
+ dirt()
+ print("{gl.l[0][0]}") }
+# V70 引数の構造体のpから
+! 12 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn f(s: &mut S) { var b: [4]u8
+ b[0] = 7
+ let p = &s.v
+ let q = &s
+ q.v = b[..] }
+fn main() { var s = S("abc")
+ f(&s)
+ dirt()
+ print("{s.v[0]}") }
+# V71 引数の構造体のスライスを、let pの先に
+! 9 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn f(s: S) { let p = &gt
+ p.v = s.v }
+fn main() { { var b: [4]u8
+  b[0] = 7
+  f(S(b[..])) }
+ dirt()
+ print("{gt.v[0]}") }
+# V72 自作のイテレータの値
+! 14 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+struct It { s: []u8, n: u8 } next step
+fn step(i: &mut It) -> Option<[]u8> { if i.n == 0 { return None }
+ i.n -= 1
+ return Some(i.s) }
+fn f() { var b: [4]u8
+ b[0] = 7
+ for x in It(b[..], 2) { gs = x } }
+fn main() { f()
+ dirt()
+ print("{gs[0]}") }
+# V73 any と all の中で
+! 13 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn f() { var b: [4]u8
+ b[0] = 7
+ var n: [2][]u8
+ n[0] = b[..]
+ n[1] = b[..]
+ if n.any(|s| { gs = s
+   s.len > 9 }) { sink = 1 } }
+fn main() { f()
+ dirt()
+ print("{gs[0]}") }
+# V74 zip の2つ目
+! 13 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn f() { var b: [4]u8
+ b[0] = 7
+ var n: [2][]u8
+ n[0] = b[..]
+ n[1] = b[..]
+ for (i, s) in (0..2).zip(n) { gs = s } }
+fn main() { f()
+ dirt()
+ print("{gs[0]}") }
+# V74b filterの後のzip
+! 13 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn f() { var b: [4]u8
+ b[0] = 7
+ var n: [2][]u8
+ n[0] = b[..]
+ n[1] = b[..]
+ for (i, s) in (0..2).filter(|i| i < 5).zip(n) { gs = s } }
+fn main() { f()
+ dirt()
+ print("{gs[0]}") }
+# V55b for の値から、消えた配列のenumを読んで書く
+! 15 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+enum E { N(u16, u16), P([]mut u8) }
+var ge: []E
+fn f() { var b: [1]E
+ b[0] = N(1, 2)
+ var n: [2][]E
+ n[0] = b[..]
+ n[1] = b[..]
+ for s in n { ge = s } }
+fn g(k: u16) { var w: [12]u16
+ for i in 0..12 { w[i] = 0xfff0 }
+ for i in 0..12 { sink += w[i] } }
+fn h(k: u16) { var w: [24]u8
+ for i in 0..24 { w[i] = 1 }
+ for i in 0..24 { sink += u16(w[i]) }
+ match ge[0] { P(p) => p[0] = 9
+  N(x, y) => print("N{x} {y}") } }
+fn main() { f()
+ if sink == 1 { f() }
+ h(1)
+ if sink == 1 { h(2) } }
+# V55c for の値から、消えた配列のenumを読んで書く
+! 17 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+enum E { N(u16, u16), P([]mut u8) }
+struct H { v: []E }
+var gh: H
+fn f() { var b: [1]E
+ b[0] = N(1, 2)
+ var n: [2][]E
+ n[0] = b[..]
+ n[1] = b[..]
+ let p = &gh
+ p.v = b[..] }
+fn g(k: u16) { var w: [12]u16
+ for i in 0..12 { w[i] = 0xfff0 }
+ for i in 0..12 { sink += w[i] } }
+fn h(k: u16) { var w: [24]u8
+ for i in 0..24 { w[i] = 1 }
+ for i in 0..24 { sink += u16(w[i]) }
+ match gh.v[0] { P(p) => p[0] = 9
+  N(x, y) => print("N{x} {y}") } }
+fn main() { f()
+ if sink == 1 { f() }
+ h(1)
+ if sink == 1 { h(2) } }
+# V75 for p in & の先の値
+! 13 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn f() { var b: [4]u8
+ b[0] = 7
+ var n: [2][]u8
+ n[0] = b[..]
+ n[1] = b[..]
+ for p in &n { gs = p.* } }
+fn main() { f()
+ dirt()
+ print("{gs[0]}") }
+# V76 スライスのスライス
+! 15 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn first(n: [][]u8) -> []u8 { return n[0] }
+fn f() { var b: [4]u8
+ b[0] = 7
+ var n: [2][]u8
+ n[0] = b[..]
+ n[1] = b[..]
+ let r: [][]u8 = n[..]
+ gs = first(r) }
+fn main() { f()
+ dirt()
+ print("{gs[0]}") }
+# V77 写した構造体
+! 13 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn f() { var b: [4]u8
+ b[0] = 7
+ let s = S(b[..])
+ let t = s
+ let u = &t
+ gs = u.v }
+fn main() { f()
+ dirt()
+ print("{gs[0]}") }
+# V78 replaceで取り出して返す
+! 12 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn out(s: &mut S) -> []u8 { return replace(s.v, "") }
+fn f() { var b: [4]u8
+ b[0] = 7
+ var s = S(b[..])
+ gs = out(&s) }
+fn main() { f()
+ dirt()
+ print("{gs[0]}") }
+# V79 関数の値が返すビュー
+! 12 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn id(a: []u8) -> []u8 { return a }
+fn f() { var b: [4]u8
+ b[0] = 7
+ let k = id
+ gs = k(b[..]) }
+fn main() { f()
+ dirt()
+ print("{gs[0]}") }
+# V80 構造体の中の関数の値
+! 13 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+struct Z { k: fn([]u8) -> []u8 }
+fn id(a: []u8) -> []u8 { return a }
+fn f() { var b: [4]u8
+ b[0] = 7
+ let z = Z(id)
+ gs = z.k(b[..]) }
+fn main() { f()
+ dirt()
+ print("{gs[0]}") }
+# V81 Errorの文字列に
+! 10 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn g() -> Result<u8, Error> from static { var b: [4]u8
+ b[0] = 7
+ return Err(Error(b[..])) }
+fn main() { let k = g()
+ dirt()
+ if let Err(e) = k { print("{e.text[0]}") } }
+# V82 formatした文字列
+! 9 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn g() -> []u8 from static { var b: [8]u8
+ return format(&b, "{sink}ab") }
+fn main() { let k = g()
+ dirt()
+ print("{k[0]}") }
+# V83 タプルを分ける
+! 12 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn g(a: []u8) -> ([]u8, u8) { return (a, 1) }
+fn f() { var b: [4]u8
+ b[0] = 7
+ let (x, y) = g(b[..])
+ gs = x }
+fn main() { f()
+ dirt()
+ print("{gs[0]}") }
+# V84 入れ子のループの外へ
+! 10 borrow
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn main() { var keep: []u8 = "abc"
+ for i in 0..3 { var b: [4]u8
+   b[0] = i
+   for j in 0..3 { keep = b[..]
+     if j == 1 { break } }
+   if i == 1 { break } }
+ dirt()
+ print("{keep[0]}") }
+# V85 let-elseでbreak
+! 14 escape
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn mk(n: u8) -> Option<u8> { if n > 1 { return None }
+ return Some(n) }
+fn main() { var keep: []u8 = "abc"
+ var n: u8 = 0
+ loop { var b: [4]u8
+   b[0] = n
+   keep = b[..]
+   let Some(x) = mk(n) else { break }
+   n += 1
+   keep = "q" }
+ dirt()
+ print("{keep[0]}") }
+# V86 ?で抜ける関数の中
+= 5
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn mk(n: u8) -> Option<u8> { if n > 1 { return None }
+ return Some(n) }
+fn main() { var keep: []u8 = "abc"
+ var b: [4]u8
+ b[0] = 5
+ for i in 0..3 { keep = b[..]
+   if i == 1 { break } }
+ print("{keep[0]}") }
+# V87 breakの後で付け替える
+= 120
+struct S { v: []u8 }
+var sink: u16
+var gs: []u8
+var gt: S
+fn dirt() { var z: [40]u8
+ for i in 0..40 { z[i] = 99 }
+ for i in 0..40 { sink += u16(z[i]) } }
+fn main() { var keep: []u8 = "abc"
+ loop { var b: [4]u8
+   b[0] = 5
+   keep = b[..]
+   if keep[0] == 5 { break } }
+ keep = "xy"
+ print("{keep[0]}") }
+# W1 pを通して読む
+! 6 escape
+struct S { v: []u8, n: u8 }
+fn main() { var s = S("abc", 1)
+ let p = &s
+ { var b: [4]u8
+   b[0] = 7
+   p.v = b[..] }
+ print("{p.v[0]}") }
+# W2 sで読む
+! 6 escape
+struct S { v: []u8, n: u8 }
+fn main() { var s = S("abc", 1)
+ let p = &s
+ { var b: [4]u8
+   b[0] = 7
+   p.v = b[..] }
+ print("{s.v[0]}") }
+# W3 for in & で
+! 5 borrow
+struct S { v: []u8, n: u8 }
+fn main() { var s: [2]S
+ for p in &s { p.n = 1
+  { var b: [4]u8
+    b[0] = 7
+    p.v = b[..] }
+  print("{p.v[0]}") } }
+# W4 パターンの&
+! 6 escape
+enum E { V([]u8), N }
+fn main() { var e = V("abc")
+ if let V(&mut v) = e {
+  { var b: [4]u8
+    b[0] = 7
+    v = b[..] }
+  print("{v[0]}") } }
+# W5 引数の&mut
+! 5 escape
+struct S { v: []u8, n: u8 }
+fn f(p: &mut S) {
+  { var b: [4]u8
+    b[0] = 7
+    p.v = b[..] }
+  print("{p.v[0]}")
+  p.v = "x" }
+fn main() { var s = S("abc", 1)
+ f(&s) }
+# W6 pを通して読み、別の変数へ
+! 7 escape
+struct S { v: []u8, n: u8 }
+fn main() { var s = S("abc", 1)
+ let p = &s
+ var k: []u8 = "a"
+ { var b: [4]u8
+   b[0] = 7
+   p.v = b[..]
+   k = p.v }
+ print("{k[0]}") }
+# W7 グローバルの場所
+! 6 escape
+struct S { v: []u8, n: u8 }
+var g: S
+fn main() { let p = &g
+ { var b: [4]u8
+   b[0] = 7
+   p.v = b[..]
+   p.v = "x" }
+ print("{p.v}") }
+# W8 書き換えながら
+! 6 borrow
+struct S { v: []u8, n: u8 }
+fn main() { var s = S("abc", 1)
+ var b: [4]u8
+ let p = &s
+ p.v = b[..]
+ b[0] = 7
+ print("{p.v[0]}") }
+# W9 書き換えながら、sで
+! 6 borrow
+struct S { v: []u8, n: u8 }
+fn main() { var s = S("abc", 1)
+ var b: [4]u8
+ let p = &s
+ p.v = b[..]
+ b[0] = 7
+ print("{s.v[0]}") }
+# W12 中のスライスを書く
+! 7 escape
+struct S { v: []mut u8, n: u8 }
+fn main() { var a: [4]u8
+ var s = S(a[..], 1)
+ let p = &s
+ { var b: [4]u8
+   b[0] = 7
+   p.v = b[..] }
+ p.v[0] = 3 }
+# W13 matchで
+! 7 escape
+enum E { V([]u8), N }
+struct S { e: E, n: u8 }
+fn main() { var s = S(N, 1)
+ let p = &s
+ { var b: [4]u8
+   b[0] = 7
+   p.e = V(b[..]) }
+ if let V(x) = p.e { print("{x[0]}") } }
+# W14 for in p.v
+! 6 escape
+struct S { v: []u8, n: u8 }
+fn main() { var s = S("abc", 1)
+ let p = &s
+ { var b: [4]u8
+   b[0] = 7
+   p.v = b[..] }
+ for c in p.v { print("{c}") } }
+# W15 置き換えてから読む
+= 73
+struct S { v: []u8, n: u8 }
+fn main() { var s = S("abc", 1)
+ var b: [4]u8
+ b[0] = 7
+ let p = &s
+ p.v = b[..]
+ p.n = 3
+ print("{p.v[0]}{p.n}") }
+# W16 クロージャの中で読む
+! 7 escape
+struct S { v: []u8, n: u8 }
+fn each(f: &fn()) { f() }
+fn main() { var s = S("abc", 1)
+ let p = &s
+ { var b: [4]u8
+   b[0] = 7
+   p.v = b[..] }
+ each(|| { print("{p.v[0]}") }) }
+# W17 replaceで
+! 6 escape
+struct S { v: []u8, n: u8 }
+fn main() { var s = S("abc", 1)
+ let p = &s
+ { var b: [4]u8
+   b[0] = 7
+   p.v = b[..] }
+ let o = replace(p.v, "x")
+ print("{o[0]}") }
+# W18 &p.v を貸す
+! 7 escape
+struct S { v: []u8, n: u8 }
+fn show(p: &[]u8) { print("{p[0]}") }
+fn main() { var s = S("abc", 1)
+ let p = &s
+ { var b: [4]u8
+   b[0] = 7
+   p.v = b[..] }
+ show(&p.v) }
+# W19 リスト
+! 6 escape
+struct L { l: [..3][]u8 }
+fn main() { var s: L
+ let p = &s
+ { var b: [4]u8
+   b[0] = 7
+   p.l.push(b[..]) }
+ print("{p.l[0][0]}")
+ for x in p.l { print("{x[0]}") } }
+# W20 &p.* を貸す
+! 7 escape
+struct S { v: []u8, n: u8 }
+fn show(p: &S) { print("{p.v[0]}") }
+fn main() { var s = S("abc", 1)
+ let p = &s
+ { var b: [4]u8
+   b[0] = 7
+   p.v = b[..] }
+ show(&p.*) }
+# W21 数だけ読む
+= 1
+struct S { v: []u8, n: u8 }
+fn main() { var s = S("abc", 1)
+ let p = &s
+ { var b: [4]u8
+   b[0] = 7
+   p.v = b[..] }
+ print("{p.n}") }
+# W22 書き直す
+= 
+struct S { v: []u8, n: u8 }
+fn main() { var s = S("abc", 1)
+ let p = &s
+ { var b: [4]u8
+   b[0] = 7
+   p.v = b[..] }
+ p.v = "xy"
+ p.n = 3 }
+# W23 数だけ、sで
+! 5 escape
+struct S { v: []u8, n: u8 }
+fn main() { var s = S("abc", 1)
+ { var b: [4]u8
+   b[0] = 7
+   s.v = b[..] }
+ print("{s.n}") }
+# X1 クロージャの中でsを読む
+! 6 escape
+struct S { v: []u8, n: u8 }
+fn each(f: &fn()) { f() }
+fn main() { var s = S("abc", 1)
+ { var b: [4]u8
+   b[0] = 7
+   s.v = b[..] }
+ each(|| { print("{s.v[0]}") }) }
+# X2 クロージャの中でpを読む
+! 7 escape
+struct S { v: []u8, n: u8 }
+fn each(f: &fn()) { f() }
+fn main() { var s = S("abc", 1)
+ let p = &s
+ { var b: [4]u8
+   b[0] = 7
+   p.v = b[..] }
+ each(|| { print("{p.v[0]}") }) }
+# X3 クロージャの中でパターンの名前を読む
+! 7 escape
+enum E { V([]u8), N }
+fn each(f: &fn()) { f() }
+fn main() { var e = V("abc")
+ if let V(&mut v) = e {
+  { var b: [4]u8
+    b[0] = 7
+    v = b[..] }
+  each(|| { print("{v[0]}") }) } }
+# X7 クロージャが使うpを通してしまい、外で読む
+! 8 escape
+struct S { v: []u8, n: u8 }
+fn each(f: &fn()) { f() }
+fn main() { var s = S("abc", 1)
+ let p = &s
+ each(|| { print("{p.n}") })
+ { var b: [4]u8
+   b[0] = 7
+   p.v = b[..] }
+ print("{s.v[0]}") }
+# Y2 ループの中のスライスの配列
+= 13
+fn main() { var n: u8 = 0
+ while n < 3 { n += 1
+  var b: [4]u8
+  b[0] = n
+  var a: [1][]u8
+  a[0] = b[..]
+  if n == 2 { continue }
+  print("{a[0][0]}") } }
+# Y3 kを取ってからsを変える
+= abcx
+struct S { v: []u8, n: u8 }
+fn main() { var s = S("abc", 1)
+ let p = &s
+ let k = p.v
+ p.v = "x"
+ print("{k}{s.v}") }
+# Y4 for の値を取っておき、元を変える
+= cdz
+fn main() { var a: [2][]u8
+ a[0] = "ab"
+ a[1] = "cd"
+ var k: []u8 = "x"
+ for s in a { k = s }
+ a[0] = "z"
+ print("{k}{a[0]}") }
+# Y5 スライスの中のスライス
+= cd
+fn main() { var a: [2][]u8
+ a[0] = "ab"
+ a[1] = "cd"
+ var k: []u8 = "x"
+ for s in a[..] { k = s }
+ print("{k}") }

@@ -226,9 +226,9 @@ fn by_items(c: ref links.Chain, s: ref links.Cur, v: ref fr.Node, n: Option<ref 
     }
     make.starts(&c.before, v, from)
     if last == None {
+        // As in walk: nobody looks at what is there.
         let q = ops.move(op, v, far)
-        // As in walk.
-        if s.places && q.op >= fr.ADD { q.ty = sy.U16 }
+        if q.op >= fr.ADD { q.ty = sy.U16 }
         last = Some(make.once(q, &c.before))
     }
     if let Some(e) = last { more = Some(make.compare(fr.NE, v, e)) }

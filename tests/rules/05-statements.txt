@@ -251,3 +251,38 @@ fn main() { for i in -129..0 { f(i) } }
 ! 2 number
 fn f(x: u8) { print("{x} ") }
 fn main() { for i in 256..256 { f(i) } }
+# 5.12 宣言も、行の終わりか ; で終わる。型の宣言のあとには、次の宣言が続いてもよい
+! 1 syntax
+var a: u8 = 3 foo
+fn main() { print("{a}") }
+! 1 syntax
+var a: u8 foo
+fn main() { print("{a}") }
+! 1 syntax
+let a: [2]u8 = [1, 2] 5
+fn main() { print("{a[0]}") }
+! 1 syntax
+let a: []u8 = "abc" "d"
+fn main() { print("{a}") }
+! 1 syntax
+var a: u8 = 3, 4
+fn main() { print("{a}") }
+! 1 syntax
+const A: u8 = 3 4
+fn main() { print("{A}") }
+! 1 syntax
+const A: u8 = 3 + 1 foo
+fn main() { print("{A}") }
+! 1 syntax
+struct A { x: u8 } foo
+fn main() { }
+! 1 syntax
+enum A { X, Y } foo
+fn main() { }
+= 2 1 3 4 5
+struct A { x: u8 } struct B { y: u8 } enum C { X, Y } fn f() -> u8 { return 1 }
+struct D { x: u8 }; var a: u8 = 3; const E: u8 = 4; const F = 5
+fn main() {
+    let b = B(2)
+    print("{b.y} {f()} {a} {E} {F}")
+}

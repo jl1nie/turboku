@@ -270,6 +270,7 @@ fn members(s: ref sy.Sym) {
     tparam[0] = a
     tparam[1] = b
     given_with(s)
+    lex.over()
 }
 // Behind `new`: what gives so many bytes for a node.
 fn giver(of_mark: bool) -> ref sy.Sym {
@@ -350,7 +351,9 @@ fn types_of(s: ref sy.Sym) {
             if lex.tok == token.LEADS {
                 s.flags |= sy.SAID
                 also(u8(lex.num))
+                lex.next()
             }
+            if s.flags & sy.EXT != 0 { lex.over() }
             syms.set_params(s, shared(list))
             s.flags |= sy.READY
             return
@@ -368,6 +371,7 @@ fn types_of(s: ref sy.Sym) {
                 s.ty = sy.sure(e.ty)
                 if s.ty > sy.I32 { s.ty = make.typed(e) }
             }
+            if s.flags & sy.INIT == 0 { lex.over() }
             // One that is too large is told here.
             sy.size(s.ty)
             return
@@ -378,6 +382,7 @@ fn types_of(s: ref sy.Sym) {
             lex.want('=')
             let nodes = mem.mark()
             let n = make.exact(t)
+            lex.over()
             if t == sy.VOID && n.ty != fr.LIT { t = n.ty }
             s.ty = t
             said = n.val

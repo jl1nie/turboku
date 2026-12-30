@@ -143,6 +143,7 @@ fn text(p: []u8, k: u8, t: u8, its: u8) {
     n(i)
     run = 0xffff
     if k == sy.SLICE {
+        if sy.n(t) != 0 && l != 0 { spot.bad(why.THIS_IS_ONLY) }
         dd(l)
     }
 }
@@ -153,7 +154,7 @@ fn value(v: ref fr.Node, ty: u8) {
     var t = ty
     var k = sy.k(t)
     if e.op == fr.MAKE && (k == sy.STRUCT || k == sy.TUPLE) {
-        make.same(e, t)
+        ops.fit(e, t)
         for a in fr.items(fr.as_call(e).args) {
             value(a.a, sy.res(a.a.ty))
         }
@@ -166,7 +167,7 @@ fn value(v: ref fr.Node, ty: u8) {
     }
     if e.op == fr.MAKE && sy.niche(t) != 0 {
         // A pointer, or none.
-        make.same(e, t)
+        ops.fit(e, t)
         let Some(a) = fr.as_call(e).args else {
             dd(0)
             return
@@ -200,6 +201,7 @@ pub fn variable(s: ref sy.Sym) {
     make.strict = true
     data(s.ty)
     make.strict = false
+    lex.over()
     b(0)
     known('D', s)
     file.body()
