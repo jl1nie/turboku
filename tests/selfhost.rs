@@ -29,6 +29,8 @@ mod options;
 mod lives;
 #[path = "common/ranges.rs"]
 mod ranges;
+#[path = "common/touch.rs"]
+mod touch;
 #[path = "common/views.rs"]
 mod views;
 #[path = "common/nodes.rs"]
@@ -2075,6 +2077,40 @@ fn outside_stops_and_inside_costs_nothing() {
         let e = with(&compiler().0, &[("m", &ranges::small(b))], 0).err().unwrap_or_else(|| panic!("accepted: {b}"));
         assert!(e.starts_with("m.ku:7: "), "{b}: {e}")
     }
+}
+#[test]
+fn no_way_to_an_element_goes_without_a_check() {
+    let all = touch::all();
+    let wrong = std::sync::Mutex::new(vec![]);
+    std::thread::scope(|s| {
+        for part in 0..8 {
+            let (all, wrong) = (&all, &wrong);
+            s.spawn(move || {
+                for (m, t) in all.iter().enumerate().skip(part).step_by(8) {
+                    for level in (0..3).filter(|l| touch::every() || (m / 14 + m) % 3 == *l as usize) {
+                        let i = match with(&compiler().0, &[("m", &t.src)], level) {
+                            Ok(i) => i,
+                            Err(e) => {
+                                let n = e.split(':').nth(1).and_then(|n| n.parse::<usize>().ok()).unwrap_or(1);
+                                wrong.lock().unwrap().push(format!("{}: {e}\n{}", t.name, t.src.lines().nth(n - 1).unwrap_or("")));
+                                break;
+                            }
+                        };
+                        for (k, w) in t.ways.iter().enumerate() {
+                            for inside in [false, true] {
+                                let r = run(&i, &touch::args(k, inside));
+                                if !r.as_ref().is_ok_and(|r| touch::fine(r.0, &r.1, inside)) {
+                                    wrong.lock().unwrap().push(format!("-O{level} {}, inside: {inside}: {w}\n  {r:?}", t.name))
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    });
+    let wrong = wrong.into_inner().unwrap();
+    assert!(wrong.is_empty(), "{} wrong\n{}", wrong.len(), wrong.iter().take(400).cloned().collect::<Vec<_>>().join("\n"))
 }
 /// An index outside stops at the same place, whatever each compiler knows of it.
 #[test]
