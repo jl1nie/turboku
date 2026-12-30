@@ -672,9 +672,9 @@ fn masks(f: ref event.Fun) {
         e.mask = 0
         if !live { continue }
         match e {
-            Branch(k) => if k > i { all[k].mask = 1 }
+            Branch(k) => if usize(k) > i { all[k].mask = 1 }
             Goto(k) => {
-                if k > i { all[k].mask = 1 }
+                if usize(k) > i { all[k].mask = 1 }
                 live = false
             }
             Stop(_) => live = false

@@ -167,6 +167,8 @@ fn closure(t: u8, lend: bool) -> ref fr.Node {
     // What belongs to the function around it.
     let outer = fr.fun
     let line = spot.line
+    let in_chain = make.chained
+    make.chained = false
     make.level += 1
     if make.level == make.LEVELS { spot.bad(why.CLOSURES_INSIDE_OF) }
     ops.begins(sy.to(t))
@@ -194,6 +196,7 @@ fn closure(t: u8, lend: bool) -> ref fr.Node {
     file.ids += 1
     make.level -= 1
     fr.fun = outer
+    make.chained = in_chain
     let f = ops.function(s, t)
     if !lend { return f }
     var at = fr.constant(kinds.ptr(sy.U8), 0)

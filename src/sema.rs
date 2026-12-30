@@ -285,6 +285,8 @@ pub(crate) struct Cx {
     tparams: Vec<String>,
     /// Without a value as long as that is not worked out.
     consts: HashMap<String, Option<CVal>>,
+    /// The names that the constants of each file have there.
+    consts_of: std::collections::HashSet<(usize, String)>,
     pub globals: Vec<(String, Ty, bool, Option<u16>)>,
     global_ids: HashMap<String, usize>,
     pub sigs: Vec<Rc<FnTy>>,
@@ -477,6 +479,7 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
                 cx.enums.push(EnumDef { name: name.clone(), params: params.clone(), common: common.iter().map(|c| c.0.clone()).collect(), variants: vec![], known: false, node: room.is_some(), room: None, module: top.module })
             }
             Item::Const { name, .. } => {
+                cx.consts_of.insert((top.module, name.clone()));
                 cx.consts.insert(name.clone(), None);
             }
             _ => (),
@@ -1328,69 +1331,69 @@ impl Cx {
                 None => err(line, "a global needs a type or an initial value"),
             };
         };
-        if let EK::List(v) = &e.k {
-            if let Some(w @ Ty::List(n, t)) = &want {
-                if v.len() > *n as usize {
-                    return err(e.line, format!("the list has room for {n} elements, here are {}", v.len()));
-                }
-                let k = v.len() as u16;
-                let mut out: Vec<Datum> = if *n < 256 { vec![Datum::Byte(k as u8)] } else { k.to_be_bytes().map(Datum::Byte).into() };
-                let t = (**t).clone();
-                for x in v {
-                    self.datum(x, &t, &mut out)?
-                }
-                let rest = (*n - k as u32) * self.size(&t, e.line)?;
-                out.extend((0..rest).map(|_| Datum::Byte(0)));
-                return Ok((w.clone(), Some(out)));
-            }
-            let (n, t) = match &want {
-                Some(Ty::Arr(n, t)) => (*n, (**t).clone()),
-                Some(_) => return err(e.line, "a list initialises an array"),
-                None => return err(e.line, "an array with a list needs its type, like [3]u8"),
-            };
-            if v.len() != n as usize {
-                return err(e.line, format!("the array holds {n} elements, the list has {}", v.len()));
-            }
-            let mut out = Vec::new();
-            for x in v {
-                self.datum(x, &t, &mut out)?
-            }
-            return Ok((want.unwrap(), Some(out)));
-        }
-        if let EK::Str(s) = &e.k {
-            // An array takes the bytes in place, a pointer refers to them.
-            if let Some(Ty::Arr(n, t)) = &want
-                && **t == Ty::U8
-            {
-                if s.len() > *n as usize {
-                    return err(e.line, "the string is longer than the array");
-                }
-                let mut o: Vec<Datum> = s.iter().map(|b| Datum::Byte(*b)).collect();
-                o.resize(*n as usize, Datum::Byte(0));
-                return Ok((want.unwrap(), Some(o)));
-            }
+        if let (EK::List(_), None) = (&e.k, &want) {
+            return err(e.line, "an array with a list needs its type, like [3]u8");
         }
         let t = match want {
             Some(t) => t,
-            None => match &e.k {
-                EK::Str(_) => Ty::Ptr(Rc::new(Ty::U8)),
-                EK::Call(n, _) if self.struct_ids.get(n).is_some_and(|i| self.structs[*i].params.is_empty()) => Ty::Struct(self.struct_ids[n], Rc::default()),
-                _ => {
-                    let c = self.cval(e)?;
-                    c.ty.unwrap_or(match c.v {
-                        ..-32768 => Ty::I32,
-                        ..=32767 => Ty::I16,
-                        ..=65535 => Ty::U16,
-                        _ => Ty::U32,
-                    })
-                }
-            },
+            None => self.first_type(e)?,
         };
         let mut out = Vec::new();
         self.datum(e, &t, &mut out)?;
         Ok((t, Some(out)))
     }
+    /// The type of a global that says none.
+    fn first_type(&mut self, e: &Expr) -> Res<Ty> {
+        if let EK::Str(_) = e.k {
+            return Ok(Ty::Ptr(Rc::new(Ty::U8)));
+        }
+        if let EK::Call(n, _) = &e.k
+            && let Some(&id) = self.struct_ids.get(n)
+        {
+            if !self.structs[id].params.is_empty() {
+                return err(e.line, "a global with a tuple or with a struct that has type parameters needs its type");
+            }
+            return Ok(Ty::Struct(id, Rc::default()));
+        }
+        let c = self.cval(e)?;
+        Ok(c.ty.unwrap_or(match c.v {
+            ..-32768 => Ty::I32,
+            ..=32767 => Ty::I16,
+            ..=65535 => Ty::U16,
+            _ => Ty::U32,
+        }))
+    }
     fn datum(&mut self, e: &Expr, t: &Ty, out: &mut Vec<Datum>) -> Res<()> {
+        match (&e.k, t) {
+            // How many there are, those, and nothing for the rest.
+            (EK::List(v), Ty::List(n, x)) => {
+                if v.len() > *n as usize {
+                    return err(e.line, format!("the list has room for {n} elements, here are {}", v.len()));
+                }
+                let k = v.len() as u16;
+                out.extend(if *n < 256 { vec![k as u8] } else { k.to_be_bytes().into() }.into_iter().map(Datum::Byte));
+                v.iter().try_for_each(|e| self.datum(e, x, out))?;
+                let rest = (*n - k as u32) * self.size(x, e.line)?;
+                out.extend((0..rest).map(|_| Datum::Byte(0)));
+                return Ok(());
+            }
+            (EK::List(v), Ty::Arr(n, x)) => {
+                if v.len() != *n as usize {
+                    return err(e.line, format!("the array holds {n} elements, the list has {}", v.len()));
+                }
+                return v.iter().try_for_each(|e| self.datum(e, x, out));
+            }
+            (EK::List(_), _) => return err(e.line, "a list initialises an array"),
+            // An array takes the bytes in place, a pointer refers to them.
+            (EK::Str(s), Ty::Arr(n, x)) if **x == Ty::U8 => {
+                if s.len() > *n as usize {
+                    return err(e.line, "the string is longer than the array");
+                }
+                out.extend((0..*n as usize).map(|i| Datum::Byte(s.get(i).copied().unwrap_or(0))));
+                return Ok(());
+            }
+            _ => (),
+        }
         if let (EK::Str(s), Ty::Ptr(p)) = (&e.k, t)
             && **p == Ty::U8
         {
@@ -1447,12 +1450,6 @@ impl Cx {
                 return err(e.line, format!("a {} has one owner and cannot be the first value of a global", self.show(t)));
             }
             return args.iter().zip(&fields).try_for_each(|(x, f)| self.datum(x, &subst(&f.1, a), out));
-        }
-        if let (EK::List(v), Ty::Arr(n, x)) = (&e.k, t) {
-            if v.len() != *n as usize {
-                return err(e.line, format!("the array holds {n} elements, the list has {}", v.len()));
-            }
-            return v.iter().try_for_each(|e| self.datum(e, x, out));
         }
         let c = self.cval(e)?;
         let v = if c.any { t.cut(c.v) } else { c.v };
@@ -2394,6 +2391,10 @@ impl<'a> FnCx<'a> {
         let Ty::Enum(id, targs) = self.res(&e.ty) else { unreachable!() };
         // Variant, Variant(names) or Enum.Variant
         let (n, args): (&str, &[Expr]) = match &k.k {
+            EK::Name(n) if self.cx.consts_of.contains(&(self.cx.module, n.clone())) => {
+                let short = n.rsplit('.').next().unwrap();
+                return err(k.line, format!("'{short}' is a constant here; the variant is {}.{short}", self.cx.enums[id].name));
+            }
             EK::Name(n) => (n, &[]),
             EK::Call(n, a) | EK::Variant(_, n, a) => (n, a),
             EK::Field(_, n) => (n, &[]),
@@ -3170,6 +3171,7 @@ impl<'a> FnCx<'a> {
             }
             EK::Variant(en, n, args) => match self.cx.enum_ids.get(en) {
                 Some(id) => self.build(*id, n, args, line),
+                None if en.starts_with(|c: char| c.is_ascii_lowercase()) => err(line, format!("'{en}' is neither a variable nor a file used here; for a file, write 'use {en}' at the top")),
                 None => err(line, format!("'{en}' is not an enum")),
             },
             EK::Field(a, n) => {
@@ -3510,6 +3512,9 @@ impl<'a> FnCx<'a> {
         let line = e.line;
         let e = self.expr(e)?;
         self.need_int(&e)?;
+        if self.res(&e.ty).wide() {
+            return err(line, "a 32-bit value cannot be used here (index, range, match, pointer step); convert it, like u16(x)");
+        }
         if let (&TEK::Int(v), Ty::Var(_)) = (&e.k, self.res(&e.ty)) {
             if !(0..=65535).contains(&v) {
                 return err(line, format!("{v} is not a place in a slice"));

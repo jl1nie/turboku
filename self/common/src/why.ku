@@ -237,7 +237,7 @@ pub let texts: [154]*u8 = [
     "does not change; declare it with let mut",
     "is only lent for reading; write &mut there to change it",
     "is not a type",
-    "needs a type or a value",
+    "needs a type, or a value that tells it",
     "is not in that enum",
     "is in two enums; write the enum in front",
     "takes more than that",

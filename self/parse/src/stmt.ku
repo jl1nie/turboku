@@ -329,7 +329,9 @@ fn key(ty: u8) -> ref fr.Node {
     let k = expr.above(4)
     make.strict = was
     if k.op != fr.CONST { spot.bad(why.EXPECTED_A_CONSTANT) }
+    let any = fr.how(k) == 3
     make.expect(k, ty)
+    if any { make.cut(k, sy.res(ty)) }
     return k
 }
 // How many values a bool or a byte has; 0: too many for a match without _.
