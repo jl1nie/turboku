@@ -1271,10 +1271,10 @@ fn an_end_is_seen() {
         ("k[4] = 1", true), ("k[200] = 1", false),
         ("let s = pool.spare(40)\n s[39] = 1", true), ("let s = pool.spare(40)\n s[40] = 1", false),
         // Given back, and taken again in one piece.
-        ("pool.high = m\n let r = pool.take(30)\n for i in 0..30 { r[i] = 0 }", true),
-        ("pool.high = m\n p[0] = 1", false),
+        ("pool.back(m)\n let r = pool.take(30)\n for i in 0..30 { r[i] = 0 }", true),
+        ("pool.back(m)\n p[0] = 1", false),
     ] {
-        let src = format!("unsafe\nuse pool\nfn main() {{ pool.start(2000)\n let k = pool.keep(5)\n let m = pool.high\n let q = pool.take(10)\n let p = pool.take(10)\n for i in 0..10 {{ p[i] = 0 }}\n {what}\n }}\n");
+        let src = format!("unsafe\nuse pool\nfn main() {{ pool.start(2000)\n let k = pool.keep(5)\n let m = pool.mark()\n let q = pool.take(10)\n let p = pool.take(10)\n for i in 0..10 {{ p[i] = 0 }}\n {what}\n }}\n");
         let i = with(&compiler().0, &[("main", &src), ("pool", &own), ("say", &say)], 0).unwrap();
         let mut w = World { fences: true, ..World::default() };
         let r = w.run(&i, None, &["x"], 60_000_000).map(|e| e.b);

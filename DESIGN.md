@@ -239,7 +239,7 @@ The trees of the compiler were linked by `*T` in files with `unsafe`. Two kinds 
 | Names in alternatives with `\|` | Not at all; if the place and the type are the same | If they are the same. Without it each variant needs an arm of its own, which was 367 bytes more in a part of `ku-gen`. It holds for every `enum`, not only for nodes |
 | Which node a `ref` leads to | Followed from variable to variable; not at all | Not at all: all nodes of a type are one global variable for the check. The only things that can turn are `enum` values in nodes |
 
-**What is still open.** Giving memory back is not checked. For that a type could own the memory and be named behind `new` in place of the function. What is written with `new` and `ref` would stay as it is, as only the end of the definition changes. It was tried out and is not part of this.
+**What is still open.** That nobody uses what was given back is not checked. For that a type could own the memory and be named behind `new` in place of the function. What is written with `new` and `ref` would stay as it is, as only the end of the definition changes. It was tried out and is not part of this.
 
 **The trees of the compiler.** They are nodes in every stage now, and so are the events of `ku-borrow` and the instructions of `ku-gen2`. The code for programs stayed the same, except that in the very largest functions `ku-opt` may inline a call more or less, as it stops by the memory in use. A mistake with memory can pass unseen in 22 short files in place of 57:
 
@@ -250,7 +250,27 @@ The trees of the compiler were linked by `*T` in files with `unsafe`. Two kinds 
 | What a pointer leads to is read or written, places | 7,777 | 262 |
 | A pointer is made with `as`, places | 832 | 113 |
 
-Giving memory back is not in these numbers: 53 places in 21 other files set `mem.high` or `mem.low`, and nothing checks that nobody still uses what was there.
+**Giving memory back.** At first 53 places in 21 other files moved an end of the memory by hand. Now only `mem.ku` can. It is an arena, and a place on the way is a value with an owner (chapter 13):
+
+```
+pub own struct Mark { was: u16 } drop back
+pub fn mark() -> Mark { return Mark(high) }
+pub fn back(m: Mark) {
+    let Mark(h) = m
+    high = h
+}
+pub fn stay(m: Mark) { let Mark(_) = m }
+```
+
+| Question | Compared | Taken, and why |
+|---|---|---|
+| Who gives back | A call at each end of the block; `drop` | `drop`. It is not forgotten at an early `return`, `continue` or `?`, and it is never the wrong number |
+| A try that may win (`ku-gen2` makes the same code in several ways) | A function that takes a number; a mark that can be let go | `stay(m)`. Whoever loses goes by itself, and only the one that wins has to say something |
+| The memory for one function in `ku-parse` and `ku-borrow` | A mark; `settle` and `clear` | The two functions. Behind a mistake the stage goes on from `main` (`catch.ku`), and nothing is dropped on that way |
+
+A mark costs two bytes on the stack. The stages grew by 108 bytes together, and compiling the compiler takes 0.3% more cycles, mostly for the sources that were added. The least memory left went from 4,406 to 4,260 bytes in `ku-parse`; what comes out is the same.
+
+What this does not find is a `ref` that is used after its memory went. Then it shows what is there now.
 
 What is left gives memory and takes it back (`mem.ku`, the `room.ku` of the stages), keeps the process going (`next.ku`, `catch.ku`), hands over what lies in memory (`image.ku`, `raw.ku`), packs what is known at a label (`known.ku`), and takes a node for what it is made of. The last is for the trees with types and the instructions, which are not an `enum`: a variant of its own for each kind took 3KB more in `ku-parse`, which does not have them. There each kind is a type of its own that begins with the same fields, and one line in `fr.ku`, `kinds.ku` or `ins.ku` makes a `ref` to the one into a `ref` to the other. It becomes no code at all. Whether the kind is right is not checked, but it can be seen where that is taken on trust: at about 200 places with a name like `fr.as_call`.
 
