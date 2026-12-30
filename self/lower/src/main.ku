@@ -100,7 +100,10 @@ fn items() -> Option<ref fr.Item> {
     }
     return first
 }
-fn some() -> ref fr.Node { return ex(load.byte()) }
+fn some() -> ref fr.Node {
+    mem.deep()
+    return ex(load.byte())
+}
 fn mark() -> u16 {
     if fr.marks { return load.num() }
     return 0
@@ -451,7 +454,7 @@ fn main(args: []mut *u8) -> u8 {
         low.listed = true
         k += 1
     }
-    mem.start(4736, 230)
+    mem.start(4826, 320)
     oops.me = args[0]
     oops.out = args[2]
     load.open(args[1])
