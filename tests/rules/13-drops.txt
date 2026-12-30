@@ -1,0 +1,514 @@
+# 13.15 解放する関数は、中身をもう一度使う
+! 7 borrow
+own struct H { s: []mut u8 } drop end
+fn end(h: H) { let H(s) = h
+ for p in &s { p.* = 0xff } }
+fn f() { var h: Option<H> = None
+ { var a: [8]u8
+  a[0] = 7
+  h = Some(H(&a)) }
+ { var c: [8]u8
+  c[0] = 1
+  print("{c[0]}") } }
+fn main() { f() }
+! 7 borrow
+own struct H { s: []mut u8 } drop end
+fn end(h: H) { let H(s) = h
+ for p in &s { p.* = 0xff } }
+fn f(n: u8) -> u8 { var h: Option<H> = None
+ { var a: [8]u8
+  a[0] = 7
+  h = Some(H(&a)) }
+ return n }
+fn main() { print("{f(1)}") }
+! 6 borrow
+own struct H { s: []mut u8 } drop end
+fn end(h: H) { let H(s) = h
+ s[0] = 9 }
+fn main() { var a: [2]u8
+ { let h = H(&a)
+  a[0] = 1 }
+ print("{a[0]}") }
+= 1
+own struct H { s: []mut u8 } drop end
+fn end(h: H) { let H(s) = h
+ s[0] = 9 }
+fn eat(h: H) { }
+fn main() { var a: [2]u8
+ let h = H(&a)
+ eat(h)
+ a[0] = 1
+ print("{a[0]}") }
+= 4
+own struct H { s: []mut u8 } drop end
+fn end(h: H) { let H(s) = h
+ s[0] = 9 }
+fn main() { var a: [2]u8
+ let h = H(&a)
+ let H(s) = h
+ s[0] = 3
+ a[0] += 1
+ print("{a[0]}") }
+= 41 d1
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ print("d{n}") }
+struct D { f: F, s: []u8 }
+fn main() { var a: [2]u8
+ a[0] = 4
+ let d = D(F(1), &a)
+ print("{d.s[0]}")
+ a[0] = 1
+ print("{a[0]} ") }
+= 10
+own struct H { s: []mut u8 } drop end
+fn end(h: H) { let H(s) = h
+ s[0] = 9 }
+fn main() { var a: [2]u8
+ var h: Option<H> = Some(H(&a))
+ h = None
+ a[0] += 1
+ print("{a[0]}") }
+! 6 borrow
+own struct H { s: []mut u8 } drop end
+fn end(h: H) { let H(s) = h
+ s[0] = 9 }
+fn main() { var a: [2]u8
+ for i in 0..2 { let h = H(&a)
+  if i == 1 { a[0] = 1
+   break } }
+ print("{a[0]}") }
+= 20
+own struct H { s: []mut u8 } drop end
+fn end(h: H) { let H(s) = h
+ s[0] += 9 }
+fn main() { var a: [2]u8
+ a[0] = 0
+ for i in 0..2 { let h = H(&a)
+  h.s[0] += 1 }
+ print("{a[0]}") }
+= 9
+own struct H { s: []mut u8 } drop end
+fn end(h: H) { let H(s) = h
+ s[0] = 9 }
+fn eat(h: H) { }
+fn main() { var a: [2]u8
+ { let h = H(&a)
+  if a.len == 2 { eat(h) } }
+ print("{a[0]}") }
+! 8 borrow
+own struct H { s: []mut u8 } drop end
+fn end(h: H) { let H(s) = h
+ s[0] = 9 }
+fn eat(h: H) { }
+fn main() { var a: [2]u8
+ var o = Some(H(&a))
+ if let Some(h) = o { eat(h) }
+ a[0] = 2
+ print("{a[0]}") }
+! 6 borrow
+var buf: [4]u8
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ buf[0] = n }
+fn main() { let s = buf[..2]
+ { let f = F(9) }
+ print("{s[0]}") }
+! 7 borrow
+var buf: [4]u8
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ buf[0] = n }
+fn quiet() { let f = F(9) }
+fn main() { let s = buf[..2]
+ quiet()
+ print("{s[0]}") }
+= 0
+var buf: [4]u8
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ buf[0] = n }
+fn make() -> F { return F(3) }
+fn main() { let s = buf[..2]
+ let _ = make()
+ print("{s[0]}") }
+= x
+own struct H { s: []mut u8 } drop end
+fn end(h: H) { let H(s) = h
+ s[0] = 9 }
+fn main() { { var a: [2]u8
+  let h = H(&a)
+  h.s[0] = 1 }
+ { let h: Option<H> = None
+  var a: [2]u8 }
+ print("x") }
+! 6 borrow
+own struct H { s: []mut u8 } drop end
+fn end(h: H) { let H(s) = h
+ s[0] = 9 }
+fn main() { { var h: Option<H> = None
+  var a: [2]u8
+  h = Some(H(&a)) }
+ print("x") }
+! 9 borrow
+own struct H { s: []mut u8 } drop end
+fn end(h: H) { let H(s) = h
+ s[0] = 9 }
+enum E { A(H), B(H), C }
+fn eat(h: H) { }
+fn main() { var a: [2]u8
+ var o = E.A(H(&a))
+ if let B(h) = o { eat(h) }
+ a[0] = 2
+ print("{a[0]}") }
+! 10 borrow
+own struct H { s: []mut u8 } drop end
+fn end(h: H) { let H(s) = h
+ s[0] = 9 }
+enum E { A(H), B(H), C }
+fn eat(h: H) { }
+fn main() { var a: [2]u8
+ var o = E.A(H(&a))
+ match o { A(h) | B(h) => eat(h)
+  C => {} }
+ a[0] = 2
+ print("{a[0]}") }
+= 2
+own struct H { s: []mut u8 } drop end
+fn end(h: H) { let H(s) = h
+ s[0] = 9 }
+fn eat(h: H) { }
+fn main() { var a: [2]u8
+ var o = Some(H(&a))
+ let Some(h) = o else { return }
+ eat(h)
+ a[0] = 2
+ print("{a[0]}") }
+! 7 borrow
+own struct H { s: []mut u8 } drop end
+fn end(h: H) { let H(s) = h
+ s[0] = 9 }
+fn main() { var a: [2]u8
+ var o = Some(H(&a))
+ if let Some(&h) = o { h.s[0] = 1 }
+ a[0] = 2
+ print("{a[0]}") }
+! 10 borrow
+own struct H { s: []mut u8 } drop end
+fn end(h: H) { let H(s) = h
+ s[0] = 9 }
+enum E { A(H), B(H), C }
+fn eat(h: H) { }
+fn main() { var a: [2]u8
+ var o = E.A(H(&a))
+ match o { B(h) => eat(h)
+  _ => {} }
+ a[0] = 2
+ print("{a[0]}") }
+= 2
+own struct H { s: []mut u8 } drop end
+fn end(h: H) { let H(s) = h
+ s[0] = 9 }
+fn main() { var a: [2]u8
+ var b: [2]u8
+ var h = H(&a)
+ h = H(&b)
+ a[0] = 2
+ print("{a[0]}") }
+= 2
+own struct H { s: []mut u8 } drop end
+fn end(h: H) { let H(s) = h
+ s[0] = 9 }
+fn make(s: []mut u8) -> H { return H(s) }
+fn main() { var a: [2]u8
+ make(&a)
+ a[0] = 2
+ print("{a[0]}") }
+= m d3d2d1
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ print("d{n}") }
+fn main() { let a = F(1)
+ let b = F(2)
+ let c = F(3)
+ print("m ") }
+! 7 borrow
+var buf: [4]u8
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ buf[0] = n }
+fn make() -> F { return F(3) }
+fn main() { let s = buf[..2]
+ make()
+ print("{s[0]}") }
+! 12 borrow
+own struct B { a: [2]u8 } drop gone
+fn gone(b: B) { let B(a) = b
+ print("b{a[0]}") }
+own struct H { s: []mut u8 } drop end
+fn end(h: H) { let H(s) = h
+ s[0] = 9
+ print("h") }
+fn f() { var h: Option<H> = None
+ var x: [2]u8
+ x[0] = 1
+ var b = B(x)
+ h = Some(H(&b.a)) }
+fn main() { f() }
+! 12 borrow
+own struct B { a: [2]u8 } drop gone
+fn gone(b: B) { let B(a) = b
+ print("b{a[0]}") }
+own struct H { s: []mut u8 } drop end
+fn end(h: H) { let H(s) = h
+ s[0] = 9
+ print("h") }
+fn f() -> u8 { var h: Option<H> = None
+ var x: [2]u8
+ x[0] = 1
+ var b = B(x)
+ h = Some(H(&b.a))
+ return 1 }
+fn main() { print("{f()}") }
+! 12 borrow
+own struct B { a: [2]u8 } drop gone
+fn gone(b: B) { let B(a) = b
+ print("b{a[0]}") }
+own struct H { s: []mut u8 } drop end
+fn end(h: H) { let H(s) = h
+ s[0] = 9
+ print("h") }
+fn f() { loop { var h: Option<H> = None
+ var x: [2]u8
+ x[0] = 1
+ var b = B(x)
+ h = Some(H(&b.a))
+ break } }
+fn main() { f() }
+= hhb99hhhb97
+own struct B { a: [2]u8 } drop gone
+fn gone(b: B) { let B(a) = b
+ print("b{a[0]}") }
+own struct H { s: []mut u8 } drop end
+fn end(h: H) { let H(s) = h
+ s[0] = 9
+ print("h") }
+fn f(n: u8) -> u8 { 
+ var x: [2]u8
+ x[0] = 1
+ var b = B(x)
+ for i in 0..3 {
+  let h = H(&b.a)
+  if i == n { break }
+  if i == 2 { return 7 }
+  continue }
+ return b.a[0] }
+fn main() { print("{f(1)}{f(5)}") }
+= d0d1[2]d2d8
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ print("d{n}") }
+fn main() { let g = F(8)
+ var o: Option<F> = None
+ for i in 0..4 { let f = F(i)
+  if i == 1 { continue }
+  if i == 2 { o = Some(f)
+   break } }
+ if let Some(f) = o { print("[{f.n}]") } }
+! 10 borrow
+var buf: [4]u8
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ buf[0] = n }
+own struct H { s: []u8 } drop fin
+fn fin(h: H) { let H(s) = h
+ print("{s[0]}") }
+fn f() -> u8 { let h = H(buf[..])
+ let g = F(5)
+ return 1 }
+fn main() { print("{f()}") }
+! 7 borrow
+var buf: [4]u8
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ buf[0] = n }
+fn eat(f: F) { }
+fn main() { let s = buf[..2]
+ eat(F(9))
+ print("{s[0]}") }
+! 9 borrow
+var buf: [4]u8
+own struct F { n: [9]u8 } drop end
+fn end(f: F) { let F(n) = f
+ buf[0] = n[1] }
+fn eat(f: F) { }
+fn main() { let s = buf[..2]
+ var x: [9]u8
+ x[1] = 7
+ eat(F(x))
+ print("{s[0]}") }
+= 0
+var buf: [4]u8
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ buf[0] = n }
+fn make(n: u8) -> F { let f = F(n)
+ return f }
+fn main() { let s = buf[..2]
+ let f = make(1)
+ print("{s[0]}") }
+= 0
+var buf: [4]u8
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ buf[0] = n }
+fn make(n: u8) -> Option<F> { let f = F(n)
+ if n == 0 { return None }
+ return Some(f) }
+fn give(n: u8) -> Option<F> { let f = make(n)?
+ return Some(f) }
+fn main() { let f = give(1)
+ print("{buf[0]}") }
+! 7 borrow
+var buf: [4]u8
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ buf[0] = n }
+fn main() { var f = F(1)
+ let s = buf[..2]
+ f = F(2)
+ print("{s[0]}") }
+= 1
+own struct H { s: []mut u8 } drop end
+fn end(h: H) { let H(s) = h
+ s[0] = 9 }
+fn eat(h: H) { }
+fn main() { var a: [2]u8
+ let h = H(&a)
+ if a.len == 2 { eat(h) } else { eat(h) }
+ a[0] = 1
+ print("{a[0]}") }
+= 21
+own struct H { s: []mut u8 } drop end
+fn end(h: H) { let H(s) = h
+ s[0] = 9 }
+struct D { h: H, n: u8 }
+fn eat(h: H) { }
+fn main() { var a: [2]u8
+ let d = D(H(&a), 1)
+ let D(h, n) = d
+ eat(h)
+ a[0] = 2
+ print("{a[0]}{n}") }
+! 8 borrow
+own struct H { s: []mut u8 } drop end
+fn end(h: H) { let H(s) = h
+ s[0] = 9 }
+struct D { h: H, n: u8 }
+fn main() { var a: [2]u8
+ let d = D(H(&a), 1)
+ let D(_, n) = d
+ a[0] = 2
+ print("{a[0]}{n}") }
+= 0
+var buf: [4]u8
+own struct F { n: [9]u8 } drop end
+fn end(f: F) { let F(n) = f
+ buf[0] = n[1] }
+fn pass(f: F) -> F { return f }
+fn main() { var x: [9]u8
+ x[1] = 7
+ let f = F(x)
+ let s = buf[..2]
+ let g = pass(f)
+ print("{s[0]}") }
+= 0
+var buf: [4]u8
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ buf[0] = n }
+fn pass(f: F) -> F { return f }
+fn main() { let f = F(3)
+ let s = buf[..2]
+ let g = pass(f)
+ print("{s[0]}") }
+! 11 borrow
+var buf: [4]u8
+own struct F { n: [9]u8 } drop end
+fn end(f: F) { let F(n) = f
+ buf[0] = n[1] }
+fn pass(f: F, c: bool) -> Option<F> { if c { return Some(f) }
+ return None }
+fn main() { var x: [9]u8
+ x[1] = 7
+ let f = F(x)
+ let s = buf[..2]
+ let g = pass(f, false)
+ print("{s[0]}") }
+= 2
+own struct H { s: []mut u8 } drop end
+fn end(h: H) { let H(s) = h
+ s[0] = 9 }
+fn eat(h: H) { }
+fn f(c: bool) -> u8 { var o: Option<H> = None
+ { var a: [2]u8
+  let h = H(&a)
+  if c { eat(h) } else { o = Some(h)
+   return 2 } }
+ return 1 }
+fn main() { print("{f(false)}") }
+! 7 borrow
+var buf: [4]u8
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ buf[0] = n }
+fn once(f: &fn()) { f() }
+fn main() { let s = buf[..2]
+ once(|| { let f = F(4) })
+ print("{s[0]}") }
+! 9 borrow
+var buf: [4]u8
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ buf[0] = n }
+var l: [2]Option<F>
+fn main() {
+ l[1] = Some(F(3))
+ let s = buf[..2]
+ l[1] = None
+ print("{s[0]}") }
+! 8 borrow
+var buf: [4]u8
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ buf[0] = n }
+struct D { a: Option<F>, b: u8 }
+fn main() { var d = D(Some(F(3)), 1)
+ let s = buf[..2]
+ d.a = None
+ print("{s[0]}") }
+! 8 borrow
+var buf: [4]u8
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ buf[0] = n }
+var g: Option<F>
+fn main() { g = Some(F(3))
+ let s = buf[..2]
+ g = None
+ print("{s[0]}") }
+# 13.13 名前の付かない部分は、その場で片づく
+= d2 a4 
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ print("d{n} ") }
+fn two() -> (u8, F) { return (4, F(2)) }
+fn main() { let (b, _) = two()
+ print("a{b} ") }
+= d1 a2 d2 
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ print("d{n} ") }
+fn main() { let t = (F(1), F(2))
+ let (_, k) = t
+ print("a{k.n} ") }

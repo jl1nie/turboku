@@ -141,7 +141,8 @@ let Some(p) = find(3) else { return None }     // no match: leave here
 A name in a pattern gets a copy. With `&` in front it stands for the value inside the enum itself.
 
 ```
-match pool[e].is {
+var is = next()                      // a variable of this function
+match is {
     Num(&mut n) => n += 1            // changes the enum
     Text(&line, _) => show(&line)    // reads it without a copy
     _ => {}
@@ -152,11 +153,24 @@ if let Some(&f) = disk { con.write(name(&f)) }   // the file stays in `disk`
 - `&n` is for reading, `&mut n` for changing, as with the parameters `&T` and `&mut T` (chapter 13). It works in `match`, `if let`, `while let` and `let ... else`.
 - Such a name cannot be kept, returned or given away. It can be lent on with `f(&n)`.
 - **Until its last use, the enum around it may not change** (chapter 26), so it never turns into another variant under the name. Two names of one pattern are two places, and both may be written.
+- **`&` is for an enum in your own variable and for what is in a node (chapter 28). Elsewhere take a copy and put the changed value back**, because somebody could make another variant of it there unseen:
+
+```
+if let Num(n) = pool[e].is { pool[e].is = Num(n + 1) }
+for p in &pool { if let Num(n) = p.is { p.is = Num(n + 1) } }
+```
+
 - An owned value stays where it is. Another name of the same pattern cannot take an owned value out.
 - What is matched has to have a place: a variable, a field, an element. The result of a function has none.
 - `&mut n` needs something that can change, not a `let` variable or something lent with `&`.
 
-What an arm works out may itself change the enum: `Neg(&mut a) => a = fold(a)` is an error if `fold` adds to the pool. Take the value by name first and store the result afterwards.
+Notes:
+
+- "Your own variable" includes its fields and elements; in a closure it is one of the closure. A global variable, a parameter, a slice, what a pointer leads to (the `p` of `for p in &x` too) and an enum in a field of a node are "elsewhere".
+- An enum that has nothing but integers in all its variants can be named into wherever it is, as no memory breaks whatever it becomes. A file in a global variable (`disk` above) is one. Structs and arrays of integers count too; a `bool`, a slice, a pointer or another enum is not an integer.
+- To put an owned value back, it is taken out with `replace`.
+
+What an arm works out may itself change the enum: that is an error too. Take the value by name first and store the result afterwards.
 
 ## 7. Expressions
 
@@ -292,6 +306,7 @@ putc(modes[1]('a'))
 - A closure only **borrows** outer variables. It can read and write them and lend them with `&`, but it cannot give an owned value away (nobody knows how often it will be called).
 - Using a variable inside a closure of the same call that gives it away is an error.
 - Owned values that a closure receives as parameters are treated as in any function.
+- A closure cannot put a slice into an outer variable, unless it is one of a string or a global variable (chapter 26).
 
 ## 15. 32-bit integers
 
@@ -592,6 +607,22 @@ Division by 0 is not stopped at run time because every division would be slower 
 
 A slice or a `&x` is only a window onto memory somewhere else. If the window is used after the original has been changed or is gone, it quietly reads a different value. ku finds this at compile time. Nothing is added at run time, so speed and size do not change.
 
+### What to remember
+
+For memory to be safe there are nine things to remember. For everything else in this chapter it is enough to do what the message says.
+
+| | To remember | Chapter |
+|---|---|---|
+| 1 | While a slice is in use, the original is not changed | 26 |
+| 2 | A slice does not outlive the original | 26 |
+| 3 | `[]mut T` to change what is there, `[]T` only to read it | 26 |
+| 4 | An owned value cannot be used once it was given away; one that is still held at the end of the block is cleaned up | 13 |
+| 5 | `&T` lends for reading, `&mut T` for changing | 13 |
+| 6 | `&n` in a pattern is for an enum in your own variable and for what is in a node. Elsewhere take a copy and put the changed value back | 6 |
+| 7 | What a pointer leads to is only for a file that begins with `unsafe` | 26 |
+| 8 | `new` makes a node and a `ref` leads to it. It never becomes another variant | 28 |
+| 9 | Once a mark went, a `ref` that was got while it was held is not used | 28 |
+
 ### Rules
 
 1. **While it is being viewed, the original is not changed.** "While" runs from the making of the window to its last use, not to the end of the variable's scope.
@@ -605,9 +636,16 @@ con.write(x)                    // error: x is still used
 2. **A window does not outlive the original.** A slice that views a local variable cannot be returned or stored in a global variable. An array or a list that a function gives back is put in a variable before a part of it is taken (`f()[..]` is an error).
 3. **A window you can write through is `[]mut T`; one you can only read is `[]T`.** From strings and `let` arrays only `[]T` can be made. A `[]mut T` can be passed or kept as a `[]T`. What can be written through can be written through a part of it as well, right where the part is taken: `s[1..][0] = 1`, `for p in &s[1..] { p.* = 0 }`. While a writable window is in use, the original cannot even be read.
 4. A slice received as a parameter is not stored in a global variable, because the receiver does not know how long it will last.
-5. When a function is lent something in a global variable that a pattern has named with `&`, or that has an enum with values in it, neither it nor what it calls may change that global variable. The enum could become another variant while the function still uses the first one.
+5. **While a function is lent an enum in a global variable, that global variable is not changed**, neither by it nor by what it calls.
 
-Different fields of a struct are treated as different places. Elements of an array are not told apart. For global variables, changes made inside the functions called are followed too, through all the calls beyond them; what a function does that never comes back (`-> !`) does not count. What a closure or function does that is handed over in a call counts as done by that call.
+### The details
+
+- A closure cannot put a slice into a variable from outside of it either: from there nobody sees when it is called. One of a string or a global variable can be kept there.
+- A slice of what is lent with `&mut` is not stored in there itself (`d.s = d.a[..]`).
+- The enums of rule 5 are those with values. The same holds while a pattern has named with `&` what is in an enum of integers only.
+- **What cleans up an owned value uses what is in it once more**: at the end of the block, at `return`, `break` and `continue`, and when the value is overwritten. So what an owned value looks at stays and is not changed until then, unless the value was given away or taken apart before. What that function does to global variables counts there too.
+- Different fields of a struct are treated as different places. Elements of an array are not told apart.
+- For global variables, changes made inside the functions called are followed too, through all the calls beyond them; what a function does that never comes back (`-> !`) does not count. What a closure or function does that is handed over in a call counts as done by that call.
 
 ### `from`: which parameter the result views
 
@@ -699,12 +737,12 @@ fn sum(line: u16, a: u16, v: ref Var) -> ref Ex {
 2. **A node is only reached by a `ref`.** `ref T` always leads to a node; one that may be missing is an `Option<ref T>`, which is as large as a pointer. The type itself cannot be written for a variable, a parameter, a field or an element, nor behind `*` or in `sizeof`. A `ref` is copied like a number, and any number of them may lead to one node.
 3. **`new Variant(values)` and `new Struct(values)` make a node.** The values are worked out first, from left to right, then the memory is asked for, then they are put there. Each variant takes only what it needs, not as much as the largest. What stands behind is asked of the `ref`: `new Num(1, 3).line`.
 4. Fields written in front of the variants are in all of them. They come first in `new`, are read and written by name (`e.line = 2`) without asking which variant it is, and do not appear in patterns. Only an `enum` made of nodes can have them.
-5. What is in a variant is reached with `match`, `if let`, `while let` and `let ... else`, as in chapter 6. A plain name gets a copy; `&n` and `&mut n` stand for the value in the node (`Bin(_, &mut a, _) => a = fold(a)`). Fields of a struct are read and written by name.
+5. What is in a variant is reached with `match`, `if let`, `while let` and `let ... else`, as in chapter 6. A plain name gets a copy; `&n` and `&mut n` stand for the value in the node (`Bin(_, &mut a, _) => a = fold(a)`), by whatever `ref` it is reached. Fields of a struct are read and written by name.
 6. A `ref` comes from `new` and from nowhere else. It is not calculated with, put in order, indexed or converted with `as`, and what it leads to is not replaced as a whole. So **a node stays the variant it was made as**, and to change a tree is to put another `ref` in it. `a == b` tells whether both lead to the same node.
-7. An `enum` that is a value in a node (an `Option` too) can become another variant, by way of any `ref` that leads there. All nodes of one type are looked at as one global variable for that (chapter 26): while such a value is named with `&` in a pattern, nothing may be done that changes an `enum` in a node of that type, also not in the functions called.
+7. An `enum` that is a value in a node (an `Option` too) can become another variant, by way of any `ref` that leads there. So take a copy of what is in it and put the changed value back (chapter 6; `if let Some(a) = c.args { c.args = Some(fold(a)) }`). All nodes of one type are looked at as one global variable (chapter 26): while an enum of integers in a node is named into, nothing may be done that changes an `enum` in a node of that type, also not in the functions called.
 8. Nodes stay when the function ends. So the address of a local variable, or a slice of it, is not put into one, and neither is a slice received as a parameter (except in a file with `unsafe`).
 9. `new` and `ref` are words of the language only there: in front of a name in an expression, in front of the name of a type, and behind a definition. Elsewhere they can be used as names.
-10. **An `own struct` whose definition ends in `new` and the name of a function is a mark: nodes go with it.** `own struct Mark { ... } drop back new take` says that a value of `Mark`, when it goes, gives back the memory that `take` has given since it was made. A `ref` that a function got while it held a mark cannot be used once that mark went:
+10. **An `own struct` whose definition ends in `new` and the name of a function is a mark. Once it went, a `ref` that was got while it was held cannot be used:**
 
 ```
 let m = arena.mark(&trees)
@@ -713,11 +751,14 @@ arena.back(m)               // or the end of the block that m is in
 con.putn(a.line)            // 'm' gives back what 'a' leads to, but that is used later
 ```
 
-   - The mistake is shown at the line where the `ref` was got. It is one no matter how the mark goes: at the end of its block, by `return`, `break` or `continue`, when its variable gets a new value or is lent with `&mut`, or when a function gets it that comes to the one behind `drop`. A function that does not come there lets the nodes stay, as `arena.stay(m)`.
-   - Only nodes from the same memory count: the function behind the `new` of the node has to come to the one that the mark names, and to change the global variable that was lent when the mark was made (or that the function that made it changes). So a mark of one arena has nothing to do with the nodes of another.
-   - "Got" is what `new`, a function or a node gave. That may be an older `ref`, which would still be good; the compiler does not know that. Take such a one before the mark is made, or get it again when the mark went. A copy of a variable is as old as the variable.
-   - It is enough that the node leads to such memory by the types of its fields: `b.of.v` would look there. Only a node that this function has just made counts by itself alone, until it gets a `ref` from the time of the mark.
-   - The function behind `new` gives a `*u8`. A mark cannot have `next`.
+### The details of marks
+
+- `own struct Mark { ... } drop back new take` says that a value of `Mark`, when it goes, gives back the memory that `take` has given since it was made.
+- The mistake is shown at the line where the `ref` was got. It is one no matter how the mark goes: at the end of its block, by `return`, `break` or `continue`, when its variable gets a new value or is lent with `&mut`, or when a function gets it that comes to the one behind `drop`. A function that does not come there lets the nodes stay, as `arena.stay(m)`.
+- Only nodes from the same memory count: the function behind the `new` of the node has to come to the one that the mark names, and to change the global variable that was lent when the mark was made (or that the function that made it changes). So a mark of one arena has nothing to do with the nodes of another.
+- "Got" is what `new`, a function or a node gave. That may be an older `ref`, which would still be good; the compiler does not know that. Take such a one before the mark is made, or get it again when the mark went. A copy of a variable is as old as the variable.
+- It is enough that the node leads to such memory by the types of its fields: `b.of.v` would look there. Only a node that this function has just made counts by itself alone, until it gets a `ref` from the time of the mark.
+- The function behind `new` gives a `*u8`. A mark cannot have `next`.
 
 ### What gets past the checks
 

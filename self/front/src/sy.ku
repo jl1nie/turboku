@@ -233,6 +233,12 @@ pub fn unify(x: u8, y: u8) -> bool {
     if !unify(table.ta[a], table.ta[b]) { return false }
     return table.tb[a] == table.tb[b] || unify(table.tb[a], table.tb[b])
 }
+// The type of a copy: what `for p in &x` has given is a pointer like any other then.
+pub fn plain(t: u8) -> u8 {
+    let r = res(t)
+    if table.kind[r] != PTR || table.tn[r] & 3 == 0 || table.tn[r] & (REF | INSIDE) != 0 { return t }
+    return make(PTR, table.ta[r], 0, 0)
+}
 // A type inside a definition, with the types of `of` for its parameters.
 pub fn subst(t: u8, of: u8) -> u8 {
     let q = table.kind[t]
@@ -366,31 +372,33 @@ pub const VIEW: u8 = 1          // a slice, or a function that is lent
 pub const ARRAY: u8 = 2
 pub const ENDS: u8 = 4          // nothing, but what has an owner in it wants its functions
 pub const TURNS: u8 = 3         // an enum with values: they may become something else
+pub const MORE: u8 = 5          // anything that not all bytes are a value of
 pub fn has(x: u8, what: u8) -> bool {
     mem.deep()
     let t = res(x)
     let q = table.kind[t]
     if q == TUPLE { return has(table.ta[t], what) || has(table.tb[t], what) }
     if what == TURNS && (q == SLICE || q == LIST) { return has(table.ta[t], what) }
+    if what == MORE && (q == BOOL || q == PTR || q == SLICE || q > STRUCT && q != INT) { return true }
     if q == ARR || q == LIST { return what == ARRAY || (what == VIEW || q == ARR) && has(table.ta[t], what) }
     if what == NOWHERE && (q == PTR || q == FUN) { return true }
     if q != STRUCT && q != ENUM { return what == VIEW && (q == SLICE || q == CLO) }
     if what == NOWHERE && niche(t) != 0 { return false }
     let s = sym(t)
-    if what == OWNER {
+    // OWNER or ENDS.
+    if what & 3 == 0 {
         if s.flags & FREE != 0 { return false }
-        if q == STRUCT && s.flags & OWN != 0 { return true }
-    }
-    if what == ENDS {
-        if s.flags & FREE != 0 { return false }
-        if q == STRUCT && s.flags & OWN != 0 && let Some(f) = s.drops { use_(f) }
+        if q == STRUCT && s.flags & OWN != 0 {
+            if what == OWNER { return true }
+            if let Some(f) = s.drops { use_(f) }
+        }
     }
     let some = inner(s, t, what)
     // Not before all of them are known.
     if what == OWNER && !some && brief && s.val == 0 { s.flags |= FREE }
     return some
 }
-fn inner(s: ref Sym, t: u8, what: u8) -> bool {
+pub fn inner(s: ref Sym, t: u8, what: u8) -> bool {
     deep += 1
     if deep > 20 { spot.bad(why.A_TYPE_CONTAINS) }
     var some = false

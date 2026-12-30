@@ -534,6 +534,18 @@ fn ex(all: ref fr.Node) {
         return
     }
 }
+// Who takes a variable apart that has an owner has taken what is in it.
+fn apart(s: ref fr.St, from: Option<ref fr.Node>) -> Option<ref fr.Node> {
+    if s.op == fr.APART {
+        let v = fr.as_var(s.a.a)
+        if v.how != 0 && (from == Some(s.a.a) || sy.k(type_of(v)) == sy.STRUCT && sy.sym(type_of(v)).flags & sy.OWN != 0) { gone(v, false) }
+        return from
+    }
+    if s.op != fr.INIT { return None }
+    let e = s.b
+    if !(e.op == fr.LOCAL || e.op == fr.DEREF) || !sy.has_owner(e.ty) { return from }
+    return Some(if e.op == fr.DEREF { e.a.a } else { e.a })
+}
 // Where the last one is an if, what stands behind its else goes on here: a long row of them needs
 // no more of the stack than one.
 fn block(all: Option<ref fr.St>) {
@@ -541,10 +553,13 @@ fn block(all: Option<ref fr.St>) {
     var ends: u16 = 0
     loop {
         var last: Option<ref fr.Loop> = None
+        // The variable of which a part with an owner got a name just now.
+        var from: Option<ref fr.Node> = None
         for s in sts(l) {
             if s.ty != 0 && s.ty != fr.NEW { on_line(s.ty) }
             if s.op == fr.IF && s.next == None { last = Some(chosen(s)) } else if s.op <= fr.NEVER || sy.owns && fr.as_var(s.a.a).how != 0 { stmt(s) }
-            if s.op == fr.OVER { gone(fr.as_var(s.a.a)) }
+            if s.op == fr.OVER { gone(fr.as_var(s.a.a), true) }
+            if sy.owns { from = apart(s, from) }
         }
         ends += 1
         let Some(i) = last else { break }
@@ -571,12 +586,13 @@ fn chosen(s: ref fr.St) -> ref fr.Loop {
     block(l.body)
     return l
 }
-fn gone(v: ref fr.Var) {
-    if v.flags & fr.VADDR == 0 && !is_mark(v.ty) { return }
+// Its block ends, or it was taken apart.
+fn gone(v: ref fr.Var, over: bool) {
+    if v.flags & fr.VADDR == 0 && (!sy.owns || v.how == 0) { return }
     b(fr.SCOPE)
     n(v.id)
     if v.flags & fr.VCAUGHT != 0 { n(v.hi) } else { b(0) }
-    n(sy.size(v.ty))
+    n(if over { sy.size(v.ty) } else { 0 })
 }
 fn maybe(a: Option<ref fr.Node>) { if let Some(e) = a { ex(e) } else { b(0) } }
 // main says what is wrong when all else is done.

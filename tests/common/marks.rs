@@ -184,7 +184,7 @@ fn g(p: ref Node) -> ref Node { p.v = call(|x| x + p.v)
  let a = cons(4, None)
  on(seven, m)
  return a.v }
-fn on(n: u16, m: arena.Mark) { if n == 7 { arena.stay(m) } else { let k = m } }", 4),
+fn on(n: u16, m: arena.Mark) { if n == 7 { arena.stay(m) } else { arena.stay(m) } }", 4),
     ("the function that gets it still uses it", "fn f() -> u16 { let m = arena.mark(&trees)
  let a = cons(4, None)
  return last(m, a) + last(arena.mark(&trees), cons(5, None)) }
@@ -240,6 +240,16 @@ return v + b.v }", 7),
 /// What is wrong: which ref is used, and the mark that gives its memory back. Without a name it is
 /// a value on its way.
 pub const WRONG: &[(&str, &str, &str, &str)] = &[
+    ("another function does nothing with it", "a", "m", "fn f() -> u16 { let m = arena.mark(&trees)
+ let a = cons(4, None)
+ on(m)
+ return a.v }
+fn on(m: arena.Mark) { con.putn(1) }"),
+    ("another function may drop it", "a", "m", "fn f() -> u16 { let m = arena.mark(&trees)
+ let a = cons(4, None)
+ on(seven, m)
+ return a.v }
+fn on(n: u16, m: arena.Mark) { if n == 7 { arena.stay(m) } else { let k = m } }"),
     ("behind it", "a", "m", "fn f() -> u16 { let m = arena.mark(&trees)
  let a = cons(4, None)
  arena.back(m)

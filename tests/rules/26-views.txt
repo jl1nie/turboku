@@ -524,7 +524,7 @@ fn main() { var a: [4]u8
  each(|i| { a[0] = 9
    print("{s[0]}") }) }
 # 26.11 貸している間に、呼んだ先が元のグローバルを変えてはいけない
-! 6 borrow
+! 6 inside
 enum E { N(u16), S([]u8) }
 var g: E
 fn h(n: &mut u16) { g = S("abc")
@@ -532,7 +532,7 @@ fn h(n: &mut u16) { g = S("abc")
 fn main() { g = N(1)
  if let N(&mut n) = g { h(&n) }
  if let S(s) = g { print("{s.len}") } }
-! 7 borrow
+! 4 inside
 enum E { N(u16), S([]u8) }
 var g: E
 fn other() { g = S("abc") }
@@ -541,7 +541,7 @@ fn h(a: &mut E) { if let N(&mut n) = a { other()
 fn main() { g = N(1)
  h(&g)
  if let S(s) = g { print("{s.len}") } }
-! 7 borrow
+! 4 inside
 enum E { N(u16), S([]u8) }
 var g: [2]E
 fn other() { g[0] = S("abc") }
@@ -561,7 +561,7 @@ fn main() {
         each(|i| { n += i })
     }
 }
-! 5 borrow
+! 2 inside
 enum E { N(u16), S([]u8) }
 fn h(a: &mut E, b: &mut E) { if let N(&mut n) = a { b = S("abc")
   n = 77 } }

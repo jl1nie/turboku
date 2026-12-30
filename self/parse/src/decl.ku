@@ -32,10 +32,10 @@ pub fn several(e: ref fr.Node, l: &mut make.Items) -> u8 {
     mem.deep()
     make.firm(e)
     make.item(&l, e)
-    if lex.eat(',') { return tuple(e.ty, several(make.expr(), &l)) }
+    if lex.eat(',') { return tuple(sy.plain(e.ty), several(make.expr(), &l)) }
     lex.right()
     many = 1
-    return e.ty
+    return sy.plain(e.ty)
 }
 // `&` and a function type: what is lent.
 pub fn by() -> u8 {

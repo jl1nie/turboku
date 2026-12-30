@@ -503,15 +503,19 @@ fn member(x: ref fr.Node, n: u16) -> ref fr.Node {
             a = make.deref(a)
             t = make.typed(a)
         }
-        if sy.k(t) == sy.ARR { return fr.number(0, sy.n(t)) }
-        if sy.k(t) == sy.SLICE { return ops.piece(a, 2, sy.U16) }
-        if sy.k(t) == sy.LIST { return make.taken_as(sy.U16, ops.count(make.placed(a))) }
+        match sy.k(t) {
+            sy.ARR => return fr.number(0, sy.n(t))
+            sy.SLICE => return ops.piece(a, 2, sy.U16)
+            sy.LIST => return make.taken_as(sy.U16, ops.count(make.placed(a)))
+            _ => {}
+        }
     }
     if make.kind(a) == sy.PTR { a = make.deref(a) }
     let t = make.typed(a)
-    if sy.k(t) == sy.LIST { return list_call(a, n) }
-    let node = sy.k(t) == sy.ENUM && sy.is_node(t)
-    if sy.k(t) != sy.STRUCT && !node { spot.wrong(why.IS_ASKED_OF, n) }
+    let k = sy.k(t)
+    if k == sy.LIST { return list_call(a, n) }
+    let node = k == sy.ENUM && sy.is_node(t)
+    if k != sy.STRUCT && !node { spot.wrong(why.IS_ASKED_OF, n) }
     let s = sy.sym(t)
     make.inside(s)
     var rest = s.list
@@ -521,7 +525,7 @@ fn member(x: ref fr.Node, n: u16) -> ref fr.Node {
         off = 1
     }
     while let Some(f) = rest {
-        if node && f.step & sy.COMMON == 0 { spot.wrong(why.NOT_EVERY_ONE, n) }
+        if node && f.step & sy.COMMON == 0 { break }
         let e = sy.subst(f.ty, t)
         if f.name == n { return ops.piece(a, off, e) }
         off += sy.size(e)

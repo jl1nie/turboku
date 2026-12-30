@@ -316,12 +316,12 @@ fn main() {
     print("{f(&b)}")
 }
 # 6.8 貸された所に、先に消えるものは入れられない
-! 4 escape
+! 4 inside
 var kept: Option<[]u8>
 fn main() { f() }
 fn f() { var a: [4]u8
     if let Some(&mut s) = kept { s = a[..] } }
-! 6 escape
+! 5 inside
 fn f(o: &mut Option<[]u8>) {
     var a: [4]u8
     a[0] = 1
@@ -351,8 +351,8 @@ fn main() {
     }
     for p in &l {
         match p {
-            N(&mut n) => n += 1
-            S(&s) => print("{s} {s.len} ")
+            N(n) => p.* = N(n + 1)
+            S(s) => print("{s} {s.len} ")
         }
     }
     if let N(n) = l[0] { print("{n}") }
@@ -545,7 +545,7 @@ fn main() {
     }
 }
 # 6.8 貸された所に、先に消えるものは入れられない
-! 6 escape
+! 6 inside
 enum E { N(u16), S([]u8) }
 var l: [..8]E
 fn f() {
@@ -554,7 +554,7 @@ fn f() {
     if let S(&mut s) = l[0] { s = a[..] }
 }
 fn main() { f() }
-! 7 escape
+! 7 inside
 enum E { N(u16), S([]u8) }
 var g: [2]E
 fn main() { f() }
@@ -563,7 +563,7 @@ fn f() {
     a[0] = 1
     for p in &g { if let S(&mut s) = p { s = a[..] } }
 }
-! 10 escape
+! 9 inside
 var g: Option<[]u8>
 fn each(f: &fn(u8)) { f(1) }
 fn main() { f() }

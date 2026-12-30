@@ -157,6 +157,14 @@ pub fn pass_on(x: ref fr.Node) -> ref fr.Node {
     }
     return make.after(&l, y)
 }
+// Whether it is in a variable of this function, where all that may change it is seen.
+fn at_hand(n: ref fr.Node) -> bool {
+    if n.op != fr.DEREF { return n.op == fr.LOCAL }
+    var p = n.a
+    while p.op == fr.ELEM || p.op == fr.ADD { p = p.a }
+    if p.op == fr.ADDR { return at_hand(p.a) }
+    return p.op == fr.LOCAL && make.kind(p) == sy.PTR && sy.n(sy.res(p.ty)) & (sy.NAMED | sy.INSIDE) == sy.NAMED
+}
 // `x` is to stand for a part of `from`, whose place `p` is.
 fn lend_part(l: &mut make.List, x: u16, p: ref fr.Node, from: ref fr.Node, how: u8) {
     if x == token.NONE { spot.bad(why.EXPECTED_A_NAME) }
@@ -165,7 +173,8 @@ fn lend_part(l: &mut make.List, x: u16, p: ref fr.Node, from: ref fr.Node, how: 
     let read = u8(how == sy.READ) * 2
     let a = where_is(p, from, how, u16(read) | sy.NAMED)
     // A node stays what it is, so the name always leads to the same.
-    if sy.is_node(make.typed(from)) { a.ty = sy.make(sy.PTR, p.ty, make.typed(from), sy.INSIDE) }
+    let t = make.typed(from)
+    if sy.is_node(t) { a.ty = sy.make(sy.PTR, p.ty, t, sy.INSIDE) } else if !at_hand(from) && sy.inner(sy.sym(t), t, sy.MORE) && !spot.trusted() { spot.wrong(why.LEADS_INTO_AN, x) }
     make.bind(&l, fr.local(make.declare(a.ty, x, fr.VLENT | read * 2)), a)
 }
 // In a condition with more behind it: what has an owner and no name stays as long as the others,

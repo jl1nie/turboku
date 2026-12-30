@@ -1,4 +1,4 @@
-// In place of the ends of `take`, `spare` and `start` in self/common/src/mem.ku: a gap behind each piece
+// In place of the ends of `take`, `spare`, `over` and `start` in self/common/src/mem.ku: a gap behind each piece
 // that nobody may touch. The emulator watches it (`Fences` in src/fuzix.rs).
 const GAP: u16 = 4
 fn tell(at: u16, v: u16) { (at as *u16).* = v }
@@ -21,6 +21,8 @@ pub fn spare(k: u16) -> *u8 {
     tell(0xfe0e, p as u16 + k)
     return p
 }
+// Here nothing lies over anything else: each piece has its own bytes, all of them.
+pub fn over() -> u32 { return 0 }
 pub fn start(keep: u16, below: u16) {
     start_(keep, below)
     // Who says that something is nested too deep may need the end of it for that.

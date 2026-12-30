@@ -113,7 +113,7 @@ pub fn agree(n: ref fr.Node, t: u8) -> bool {
         n.ty = t
         return true
     }
-    return sy.unify(n.ty, t)
+    return sy.unify(if k == sy.ANY { sy.plain(n.ty) } else { n.ty }, t)
 }
 // The type is known, and has to be this.
 pub fn same(n: ref fr.Node, t: u8) { if !sy.unify(n.ty, t) { syms.differ(t, n.ty) } }

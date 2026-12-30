@@ -10,13 +10,17 @@ pub struct Var {
     how: u8
     no: u8                      // of a parameter, from 1 on
     of: ref Fun
-    off: u16                    // among those that closures use
-    size: u16
     first: u16                  // the events between which it is of interest
     last: u16
     made: u8                    // how often it gets a value; 2 stands for more
     leads: Option<ref Leads>
+    // A value that got a name on the way does not have these: see room.brief.
+    off: u16                    // among those that closures use
+    size: u16
 } new mem.take
+// A type with owners in it: the functions that clean up, and whether one of them gets a slice.
+pub struct Own { next: Option<ref Own>, kind: u8, sees: bool, by: Option<ref By>, goes: Option<ref Goes> } new mem.take
+pub struct By { next: Option<ref By>, f: u16 } new mem.take
 // Where a variable leads that a pattern or `for p in &` has made.
 pub struct Leads {
     to: Root                    // Raw when nobody knows
@@ -42,6 +46,7 @@ pub const FIXED: u8 = 4         // what it leads to does not change
 pub const MARK: u8 = 8
 pub const TEMP: u8 = 16
 pub const GOES: u8 = 2          // it is a mark, and the bits from 32 on say which one
+pub const LEFT: u8 = 32         // a large parameter that is cleaned up here
 
 // A function or closure.
 pub struct Fun {
@@ -63,8 +68,8 @@ pub struct Fun {
 } new mem.take
 // How a variable got a mark: made by which function, and the last global that was lent to that.
 pub struct Mark { next: Option<ref Mark>, v: ref Var, goes: ref Goes, made: u16, lent: u16 } new mem.take
-// The number of a type that is a mark, what drops it, and what gives the memory that goes with it.
-pub struct Goes { next: Option<ref Goes>, type: u8, drop: u16, base: u16 } new mem.take
+// Of a type that is a mark: what drops it, and what gives the memory that goes with it.
+pub struct Goes { drop: u16, base: u16 } new mem.take
 pub struct Use { next: Option<ref Use>, v: ref Var, change: bool } new mem.take
 // A closure does something with a variable of a function around it.
 pub fn used(f: ref Fun, v: ref Var, change: bool) {
@@ -92,6 +97,7 @@ pub enum Root {
     Room(ref Fun)               // where the variables are that closures use
     Held(u8)                    // it is from somewhere, while these marks were held: a bit for each
     Nothing                     // no memory that anybody could change, but not raw
+    From(ref Var)               // it was copied out of what this leads to, and has nothing of it
 }
 pub fn same(a: Root, b: Root) -> bool {
     match a {
@@ -113,6 +119,9 @@ pub fn is_via(a: Root) -> bool {
 }
 pub struct Src { of: Root, part: u8, how: u8 }
 pub const WITHIN: u8 = 255      // part: not v itself, but what the slices in it lead to
+// With a part, or 0: not what is there, but what a slice there leads to. The place may get another
+// value, and that stays as it was.
+pub const DEEP: u8 = 128
 // how a value may be used that leads to something
 pub const LOOKS: u8 = 0
 pub const WRITES: u8 = 1
@@ -147,8 +156,10 @@ pub enum Ev {
     Goto(u16)
     Stop(bool)                  // whether it is behind a call that does not come back
 } new mem.take
-// whole: nothing is left of what was there. changes: it leads to something that it may change.
-pub struct Def { how: u8, whole: bool, changes: bool, srcs: []Src }
+pub struct Def { how: u8, srcs: []Src }
+// With the how of it: nothing is left of what was there; it leads to something that it may change.
+pub const WHOLE: u8 = 4
+pub const CHANGES: u8 = 8
 pub struct At { of: Root, part: u8, change: bool } // part: of a struct, or 0
 // The value that is used there was made here.
 pub struct Edge { next: Option<ref Edge>, at: u16 } new mem.take
