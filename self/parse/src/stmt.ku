@@ -125,9 +125,12 @@ fn binding(l: &mut make.List) {
         }
     }
     if named != 0 && value == None && kinds.points(t) { spot.wrong(why.HOLDS_POINTERS, named) }
+    let old = fr.fun.vars
     let v = fr.local(make.declare(t, named, flags))
     if let Some(e) = value {
         make.starts(&l, v, e)
+        // Nobody has the value.
+        if named == token.NONE { make.stay(&l, old) }
         if e.op == fr.CONST && flags & fr.VMUT == 0 && sy.k(t) == sy.PTR {
             fr.as_var(v).lo = 3
             fr.as_var(v).hi = e.val
@@ -181,7 +184,7 @@ fn taken_apart(l: &mut make.List, name: u16, f: u8, flags: u8) {
         if names[i] != token.NONE {
             make.bind(&l, fr.local(make.declare(q, names[i], flags)), make.part(p, off, q))
             if sy.has_owner(q) { make.leaves(p, place) }
-        }
+        } else if sy.has_owner(q) { make.unnamed = true }
         off += sy.size(q)
     }
     if fields != None { spot.bad(why.A_NAME_IS) }

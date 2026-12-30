@@ -432,3 +432,27 @@ fn end(f: F) { let F(_) = f }
 fn eat(f: F) -> bool { f.n > 0 }
 fn t(q: bool, f: F) { if q && { eat(f) } { print("y") } }
 fn main() { t(true, F(1)) }
+# 7 大小を比べられるのは、整数とアドレスだけ
+! 1 order
+fn main() { print("{true > false}") }
+! 4 order
+enum E { A, B }
+fn main() {
+ let a = E.A
+ print("{a <= E.B}") }
+! 4 order
+fn f() {}
+fn main() {
+ let a = f
+ print("{a < f}") }
+! 5 order
+fn main() {
+ var x: u8 = 0
+ let a: Option<*u8> = Some(&x)
+ let b: Option<*u8> = None
+ print("{a >= b}") }
+= false true true true
+enum E { A, B }
+fn main() { var x: [2]u8
+ let a = E.A
+ print("{true == false} {true != false} {a == E.A} {&x[0] < &x[1]}") }

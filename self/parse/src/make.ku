@@ -244,7 +244,15 @@ fn variable_of(n: ref fr.Node) -> Option<ref fr.Node> {
 }
 // `e` is taken apart here, and names have been given: the next stage but one finds out what
 // becomes of the other parts.
-pub fn apart(l: &mut List, e: ref fr.Node) { if sy.owners && let Some(v) = variable_of(e) { add(&l, does(fr.APART, v)) } }
+pub fn apart(l: &mut List, e: ref fr.Node) {
+    if sy.owners && let Some(v) = variable_of(e) {
+        let s = does(fr.APART, v)
+        s.val = u8(unnamed)
+        add(&l, s)
+    }
+    unnamed = false
+}
+pub var unnamed: bool           // a part with an owner has no name
 // A part with an owner gets a name. It can only leave a variable, or what had no place.
 pub fn leaves(e: ref fr.Node, place: bool) { if place && variable_of(e) == None { stuck(e) } }
 pub fn stay(l: &mut List, old: Option<ref fr.Var>) {

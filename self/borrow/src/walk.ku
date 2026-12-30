@@ -1193,15 +1193,16 @@ fn if_() {
 fn scope() {
     let k = load.num()
     let off = load.num()
-    let ends = load.num() != 0
+    let how_ = load.byte()
     var x = table[k]
     if k == shared { x = Some(inside(this(), off)) }
     let Some(v) = x else { return }
-    if ends {
+    if how_ == 2 {
         if let Some(o) = opened(v) { clean(o) }
         gives(v, 0xffff)
         if if v.how & event.GOES == 0 { v.flags & event.ADDR != 0 } else { lets_go(v) != 0 } { dead(v) }
     } else {
+        if how_ != 0 && let Some(o) = opened(v) { cleaned(o.by, Some(v)) }
         gives(v, event.count)
         empties(v)
     }

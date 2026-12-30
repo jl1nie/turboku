@@ -487,6 +487,13 @@ impl Make<'_, '_> {
             self.ev(K::Call(Some(d), vec![]), line);
         }
     }
+    /// Parts without a name are cleaned up where it is taken apart.
+    fn unnamed(&mut self, e: &TE, f: &[Ty], binds: &[(V, usize)]) {
+        if f.iter().enumerate().any(|(n, t)| self.f.cx.own(&self.f.res(t)) && !binds.iter().any(|b| b.1 == n)) {
+            let v = if let TEK::Local(v) = e.k { vec![v] } else { vec![] };
+            self.ends(&e.ty.clone(), &v, e.line)
+        }
+    }
     /// It was taken apart: nobody cleans up what was in it.
     fn empties(&mut self, e: &TE) {
         if let TEK::Local(v) = e.k
@@ -1185,7 +1192,13 @@ impl Make<'_, '_> {
                 let (from, had) = (self.cur.clone(), self.held.clone());
                 let (mut ends, mut ways) = (vec![], vec![]);
                 let id = self.evs.len();
-                for (_, binds, b) in arms {
+                let all: Vec<Vec<Ty>> = match self.f.res(&e.ty) {
+                    Ty::Enum(i, a) => self.f.cx.enums[i].variants.iter().map(|v| v.1.iter().map(|t| subst(t, &a)).collect()).collect(),
+                    _ => vec![],
+                };
+                let mut left = !*full;
+                for (tags, binds, b) in arms {
+                    left |= !binds.iter().any(|b| self.owns(b.0));
                     self.cur = from.clone();
                     self.held = had.clone();
                     for (v, at) in binds.iter() {
@@ -1224,6 +1237,7 @@ impl Make<'_, '_> {
                         }
                     }
                     if binds.iter().any(|b| self.owns(b.0)) {
+                        self.unnamed(e, &all[tags[0] as usize], binds);
                         self.empties(e)
                     }
                     self.way(b, &mut ways);
@@ -1237,7 +1251,10 @@ impl Make<'_, '_> {
                 }
                 self.cur = ends;
                 self.ev(K::Join, line);
-                self.meet(&ways, line)
+                self.meet(&ways, line);
+                if left && !e.place() {
+                    self.ends(&e.ty.clone(), &[], line)
+                }
             }
             TS::Take(e, binds) => {
                 let line = e.line;
@@ -1257,8 +1274,11 @@ impl Make<'_, '_> {
                         self.ev(K::Def(*v, src, true, how), line);
                     }
                 }
-                let whole = matches!(self.f.res(&e.ty), Ty::Struct(i, _) if self.f.cx.structs[i].own);
-                if whole || binds.iter().any(|b| self.owns(b.0)) {
+                let Ty::Struct(i, a) = self.f.res(&e.ty) else { unreachable!() };
+                let d = &self.f.cx.structs[i];
+                let f: Vec<Ty> = d.fields.iter().map(|f| subst(&f.1, &a)).collect();
+                if d.own || !e.place() || binds.iter().any(|b| self.owns(b.0)) {
+                    self.unnamed(e, &f, binds);
                     self.empties(e)
                 }
             }

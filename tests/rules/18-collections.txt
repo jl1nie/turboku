@@ -708,3 +708,34 @@ fn main() {
     for i in (w..32767).step_by(255) { c += 1 }
     print("/ {c}")
 }
+# 18 回数が多くても、step_by は最後まで進む
+= 328
+fn main() { print("{(0..65535).step_by(200).count()}") }
+= 65025 65280 
+fn f(x: u16) { print("{x} ") }
+fn main() { for i in (0..65535).step_by(255) { if i > 65000 { f(i) } } }
+= 328
+fn main() { let a: i16 = -32768
+ let b: i16 = 32767
+ var n: u16 = 0
+ for i in (a..b).step_by(200) { n += 1 }
+ print("{n}") }
+= 37 1 2 0 0 1 
+fn go(a: i8, b: i8) { var n: u8 = 0
+ for i in (a..b).step_by(7) { n += 1 }
+ print("{n} ") }
+fn main() { go(-128, 127)
+ go(0, 7)
+ go(0, 8)
+ go(3, 3)
+ go(4, 3)
+ go(-1, 0) }
+= 1 2 0 0 1
+fn main() { print("{(0..7).step_by(7).count()} {(0..8).step_by(7).count()} {(3..3).step_by(7).count()} {(5..3).step_by(7).count()} {(0..1).step_by(255).count()}") }
+= 254 154 54 | 99 | 100 0 | | 
+fn go(a: u8, b: u8) { for i in (a..b).rev().step_by(100) { print("{i} ") }
+ print("| ") }
+fn main() { go(0, 255)
+ go(0, 100)
+ go(0, 101)
+ go(5, 5) }

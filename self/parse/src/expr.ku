@@ -295,7 +295,7 @@ fn replaced(a: ref fr.Node, l: &mut make.List) -> ref fr.Node {
     let r = make.temp(p.ty)
     make.bind(&l, r, p)
     let s = make.set(make.part(p, 0, p.ty), b)
-    s.val = 1
+    s.op = fr.PUTS
     make.add(&l, s)
     return r
 }
@@ -558,8 +558,8 @@ fn list_call(a: ref fr.Node, what: u16) -> ref fr.Node {
             make.sets(&do, there, x)
             ops.change(&do, n, fr.ADD)
             make.sets(&do, r, fr.constant(sy.BOOL, 1))
-        } else if let Some(s) = syms.known(token.OPTION) {
-            let o = sy.make(sy.ENUM, of, 0, syms.number(s))
+        } else {
+            let o = sy.make(sy.ENUM, of, 0, syms.number(ops.prelude(token.OPTION)))
             r = make.temp(o)
             make.starts(&l, r, make.made(o, None, 1))
             ops.change(&do, n, fr.SUB)
@@ -594,7 +594,7 @@ fn before(t: u8, e: ref fr.Node) -> ref fr.Node {
             if x != 0 { c.how = u8(c.how == 0) }
         } else {
             // 3: any type may cut it.
-            if c.how == 0 { c.how = 3 } else { c.how = 0 }
+            c.how = if c.how == 0 { 3 } else { 0 }
         }
         ops.becomes(c, x)
         if c.ty != fr.LIT { make.settle(e) }

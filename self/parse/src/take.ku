@@ -134,17 +134,10 @@ pub fn pass_on(x: ref fr.Node) -> ref fr.Node {
     var l = make.List(None, None)
     let place = make.is_place(e)
     let v = make.place_once(e, &l)
-    var c = v
-    var y = v
     let q = sy.to(t)
-    if sy.niche(t) != 0 {
-        y = make.part(v, 0, q)
-        c = make.against(fr.EQ, y, 0)
-    } else {
-        y = make.part(v, 1, q)
-        c = make.against(fr.NE, make.tag(v), u16(option))
-    }
-    let i = make.if_of(c)
+    let tag = sy.niche(t) == 0
+    var y = make.part(v, u16(tag), q)
+    let i = make.if_of(if tag { make.against(fr.NE, make.tag(v), u16(option)) } else { make.against(fr.EQ, y, 0) })
     i.then = failing(v, place, option, same, with)
     i.ty = fr.NEW
     make.add(&l, kinds.of_if(i))
@@ -213,7 +206,7 @@ pub fn found(s: ref sy.Sym, e: ref fr.Node, from: ref fr.Node, flags: u8, binds:
                     make.leaves(e, make.is_place(from))
                     named = true
                 }
-            }
+            } else if sy.has_owner(q) { make.unnamed = true }
             rest = sy.behind(f)
             if rest != None {
                 off += sy.size(q)
