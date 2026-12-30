@@ -275,6 +275,7 @@ pub const STOP: &[&str] = &[
     "var i: u16 = 0\n while i < s.len { if s[i] == 5 { i += 2 }\n s[i] = 3\n i += 1 }\n return 0", "var i = n\n loop { i -= 1\n s[i] = 0 }\n return 0",
     "var t = s[..]\n if n <= t.len { t = t[1..]\n return t[n - 1] }\n return 0", "return ps[n % 3].y[n - 1]", "return s[n % 6]", "return s[(n & 7)]", "var i: u8 = 250\n while i > 9 { i += 1\n a[i & 7] = 0\n s[i] = 0 }\n return 0",
     "match n { 5 => return s[n], _ => { } }\n return 0", "if n != s.len || k < 0 { return s[n] }\n return 0",
+    "if n <= s.len { return s[(n - 1) / u16(k + 1)] }\n return 0", "return s[..n - 5][n % (n - 5)]", "var i = n + 3\n return a[i + { i = 0\n 0 }]", "var i = k + 1\n if i < { i = 20\n 8 } { return a[i] }\n return 0",
 ];
 /// Here nothing is left to check, and the numbers they give.
 #[allow(dead_code)]
@@ -288,6 +289,7 @@ pub const GONE: &[(&str, u8)] = &[
     ("if s.len < 4 { return 0 }\n return s[3] + s[0] + s[..2][1]", 7), ("var t: u8 = 0\n for i in 0..4 { for j in 0..2 { t += a[i * 2 + j] } }\n return t", 36), ("if n < s.len { s[n] = 0 }\n var i: u8 = 7\n loop { a[i] = i\n if i == 0 { break }\n i -= 1 }\n return a[7]", 7),
     ("let i = min(s.len, 3)\n var b: [4]u8\n for j in 0..i { b[j] = s[j] }\n b[i] = 9\n return b[0] + b[3] + u8(i)", 13), ("var at = n\n for x in s { if at >= 8 { return 7 }\n a[at] = x\n at += 1 }\n return a[0]", 7),
     ("var at: u16 = 0\n var t: u8 = 0\n for x in a[..] { if at >= s.len || s[at] != x { t += 1 }\n at += 1 }\n for x in s { t += x }\n return t", 18),
+    ("if s.len == 0 { return 0 }\n return s[n % s.len]", 1), ("if k != 0 && n < 8 { return a[n / 3] }\n return 9", 2), ("let t = a[..5]\n return t[n % t.len]", 1), ("var d = n - 4\n if d > 0 && n < 8 { return a[n / d] }\n return 0", 6),
 ];
 #[allow(dead_code)]
 pub fn small(body: &str) -> String {

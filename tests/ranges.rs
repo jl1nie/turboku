@@ -5,6 +5,8 @@ use ku::fuzix::World;
 use ku::project;
 #[path = "common/ranges.rs"]
 mod ranges;
+#[path = "common/touch.rs"]
+mod touch;
 use ranges::{GONE, STOP, calling, checks, program, small};
 
 /// What it writes, without the address where it stopped.
@@ -80,4 +82,41 @@ fn known_ones_are_mistakes() {
         let e = ku::front_for(&small(b), project::target("fuzix").unwrap()).err().unwrap_or_else(|| panic!("accepted: {b}"));
         assert!(e.msg.contains(why), "{b}: {}", e.msg)
     }
+}
+/// Whatever is done with an element, an index outside stops the program, and one inside does not.
+#[test]
+fn no_way_to_an_element_goes_without_a_check() {
+    let plain = || Options { search: false, ..Options::default() };
+    let sets = [plain(), Options { range: Range::All, ..plain() }, Options { inline: ku::codegen::Inline::All, ..plain() }, Options { inline: ku::codegen::Inline::Off, size: 30.0, ..plain() }];
+    let all = touch::all();
+    let wrong = std::sync::Mutex::new(vec![]);
+    std::thread::scope(|s| {
+        for part in 0..8 {
+            let (all, sets, wrong) = (&all, &sets, &wrong);
+            s.spawn(move || {
+                for (m, t) in all.iter().enumerate().skip(part).step_by(8) {
+                    for (n, o) in sets.iter().enumerate().filter(|(n, _)| touch::every() || (m / 16 + m) % 4 == *n) {
+                        let i = match ku::compile_for(&t.src, o, project::target("fuzix").unwrap()) {
+                            Ok(i) => i,
+                            Err(e) => {
+                                wrong.lock().unwrap().push(format!("{}: {e}\n{}", t.name, t.src.lines().nth(e.line as usize - 1).unwrap_or("")));
+                                break;
+                            }
+                        };
+                        for (k, w) in t.ways.iter().enumerate() {
+                            for inside in [false, true] {
+                                let r = World::default().run(&i, None, &touch::args(k, inside), 200_000);
+                                let fine = r.as_ref().is_ok_and(|e| touch::fine(e.b, &String::from_utf8_lossy(&e.said), inside));
+                                if !fine {
+                                    wrong.lock().unwrap().push(format!("[set {n}] {}, inside: {inside}: {w}\n  {:?}", t.name, r.map(|e| (e.b, String::from_utf8_lossy(&e.said).into_owned()))))
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    });
+    let wrong = wrong.into_inner().unwrap();
+    assert!(wrong.is_empty(), "{} wrong\n{}", wrong.len(), wrong.iter().take(400).cloned().collect::<Vec<_>>().join("\n"))
 }

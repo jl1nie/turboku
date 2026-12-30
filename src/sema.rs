@@ -735,7 +735,7 @@ impl TE {
         }
     }
     /// The same, but for checks, which only look.
-    fn acts(&self) -> bool {
+    pub(crate) fn acts(&self) -> bool {
         match &self.k {
             TEK::Check(a, b, _) => a.acts() || b.acts(),
             TEK::Plain(a) | TEK::Half(a, _) | TEK::Deref(a) | TEK::Field(a, _) | TEK::Un(_, a) | TEK::Cast(a) | TEK::Addr(a) => a.acts(),
@@ -3953,15 +3953,15 @@ impl<'a> FnCx<'a> {
                 self.low(&TS::Update(l.clone(), TE { k: TEK::Bin(*op, a.clone(), r), ..e.clone() }))?
             }
             TS::Update(l, e) if self.res(&l.ty).wide() => {
-                let TEK::Bin(op, _, r) = &e.k else { unreachable!() };
-                // The place once, then as an address.
+                let TEK::Bin(op, a, r) = &e.k else { unreachable!() };
+                // The place once, then as an address: the one that is read, where the checks are.
                 let r = if r.calls() && !matches!(l.k, TEK::Local(_)) {
                     let (h, l) = self.wide(r)?;
                     let (l, h) = (self.simple(l), self.simple(h));
                     &Box::new(TE { k: TEK::Is(l, h), ..(**r).clone() })
                 } else { r };
                 let place = if let TEK::Local(_) = l.k { l.clone() } else {
-                    let Place::Mem(a) = self.seen(l)? else { unreachable!() };
+                    let Place::Mem(a) = self.seen(a)? else { unreachable!() };
                     TE { k: TEK::At(a), ..l.clone() }
                 };
                 let v = TE { k: TEK::Bin(*op, Box::new(place.clone()), r.clone()), ..e.clone() };

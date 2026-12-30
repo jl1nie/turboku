@@ -489,7 +489,7 @@ let n = min(s.len, 8); for i in 0..n { a[i] = s[i] }
 
 (The `;` stands for the end of a line, to make it easier to read.)
 
-The following is not known, so the check remains: an index that uses a global variable, a variable whose address was passed, or one used by a closure; a promise that a parameter is always within the range, unless all calls can be seen (see "Ranges of parameters" below); a comparison with the count of a list (including the same index again after the first check); an expression whose addition might overflow its type.
+The following is not known, so the check remains: an index that uses a global variable, a variable whose address was passed, or one used by a closure; a promise that a parameter is always within the range, unless all calls can be seen (see "Ranges of parameters" below); a comparison with the count of a list (including the same index again after the first check); an expression whose addition might overflow its type; a division by what may be 0, since that gives the largest number (`a[n / z]`), and the rest of it, which is all of `n` (`s[n % s.len]`, unless `s.len` is known not to be 0); a variable that a block further on in the same expression changes (`a[i + { i = 0 ... }]`), since the value from before counts.
 
 A check that remains is 7 to 12 bytes: a comparison, a branch and a call. If even one remains, the routine that writes the address and stops is added, about 130 bytes (about 50 of them shared with `panic`).
 
