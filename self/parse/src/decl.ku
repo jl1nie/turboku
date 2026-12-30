@@ -273,6 +273,7 @@ fn giver(of_mark: bool) -> ref sy.Sym {
     if lex.eat('.') { found = Some(syms.there(syms.file_of(n))) }
     let Some(f) = found else { spot.wrong(why.IS_NOT_DEFINED, n) }
     now(f)
+    if !spot.may(sy.file(f)) { spot.wrong(why.GIVES_TO_NODES, n) }
     let p = sy.params(f)
     if of_mark && f.what & sy.KIND == sy.FN && f.ty == kinds.ptr(sy.U8) { return f }
     if f.what & sy.KIND != sy.FN || sy.at(p) != sy.U16 || sy.at(p + 1) != 0 || f.ty != kinds.ptr(sy.U8) { spot.wrong(why.GIVES_BYTES, sy.name(f)) }
@@ -282,6 +283,7 @@ fn giver(of_mark: bool) -> ref sy.Sym {
 fn given(s: ref sy.Sym, n: u16, how: u8) -> ref sy.Sym {
     if s.val != 0 { spot.wrong(why.NO_PARAMETERS, sy.name(s)) }
     let Some(f) = syms.find(sy.file(s), n) else { spot.wrong(why.IS_NOT_DEFINED, n) }
+    syms.usable(f)
     now(f)
     let p = sy.params(f)
     if f.what & sy.KIND == sy.FN && sy.at(p) != 0 && sy.at(sy.param(p)) == 0 && sy.phow == how {

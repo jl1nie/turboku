@@ -1,4 +1,5 @@
 // The terminal: keys as they are typed, without echo and without waiting for a line.
+unsafe
 use os
 
 const IOCTL: u16 = 29

@@ -495,7 +495,7 @@ swap:   exg a,b
 
 - Only the declaration goes in the `.ku`; the body goes in the `.s` of the same name. One function runs from `name:` at the start of a line to the next name. Those not used are not included.
 - A function must be complete in itself; it cannot call others. Jump targets are `1:` with `1b` and `1f`.
-- To the caller it is an ordinary function, and it can be a function pointer. It is never inlined.
+- To the caller it is an ordinary function, and it can be a function pointer. It is never inlined. If the wrong values break memory, write `pub unsafe extern fn` (chapter 26).
 
 ## 21. Tuples
 
@@ -619,7 +619,7 @@ For memory to be safe there are nine things to remember. For everything else in 
 | 4 | An owned value cannot be used once it was given away; one that is still held at the end of the block is cleaned up | 13 |
 | 5 | `&T` lends for reading, `&mut T` for changing | 13 |
 | 6 | `&n` in a pattern is for an enum in your own variable and for what is in a node. Elsewhere take a copy and put the changed value back | 6 |
-| 7 | What a pointer leads to is only for a file that begins with `unsafe` | 26 |
+| 7 | What a pointer leads to, and an `unsafe fn`, is only for a file that begins with `unsafe` | 26 |
 | 8 | `new` makes a node and a `ref` leads to it. It never becomes another variant | 28 |
 | 9 | Once a mark went, a `ref` that was got while it was held is not used | 28 |
 
@@ -677,7 +677,21 @@ If the first line of a file (comments aside) is `unsafe`, that file can do the f
 
 It is per file, not per function or block, so that `grep -l '^unsafe'` shows what has to be looked over, and ordinary files need not think about it. The checks on slices work in `unsafe` files as in any other. That what is behind a pointer is right is up to whoever writes it.
 
-A string that ends in 0 (such as `args[i]`) can be read without `unsafe` once `str.from` has made it a slice.
+A string that ends in 0 (such as `args[i]`) can be read without `unsafe` once `str.from` has made it a slice. `str.from` reads up to the next 0, wherever that is: give it only what has one.
+
+### `unsafe fn`
+
+A function that breaks memory when it is given the wrong values is marked, so that no ordinary file calls it by accident.
+
+```
+unsafe
+pub unsafe fn poke(at: u16, n: u8) { (at as *u8).* = n }
+```
+
+1. **An `unsafe fn` can only be used in a file that begins with `unsafe`.** To name it is to use it: as a value, in a table, in a closure or behind `drop` as well.
+2. **The function behind the `new` of a node or a mark (chapter 28) has to be in a file that begins with `unsafe`.** Which memory a node gets is said there, and nobody checks that no other one has it.
+
+The mark goes in front of `fn` or `extern fn`, behind `pub`. A function pointer made from such a function has the same type as any other. A function without the mark, in a file that begins with `unsafe`, is a promise of whoever writes it: whatever an ordinary file does with it, memory stays right. One that hands out a mark of an arena cannot promise all of that; then look over who uses it as well (chapter 28, "What gets past the checks"). The library marks what cannot promise that (`LIBRARY.md`, 18 and 20).
 
 **Do not put values of owned types in raw memory such as an arena.** (The nodes of chapter 28 cannot hold any.) Only variables and the values inside them are cleaned up, so values in memory that an arena takes back are not. Also, `p.* = v` overwrites, so it first cleans up what was there before; in memory where nothing has been put yet, that would clean up a garbage value.
 
@@ -788,4 +802,4 @@ You can rely on the rule where all of this holds. For the core of the language t
 3. Each arena is a global variable that is not passed on, copied, or filled anew, except to the functions of `arena`.
 4. A mark stays in the variable that it was made for, and the one that was made last goes first.
 
-All of that is up to whoever takes back. As the function that gives the memory works with pointers, it is in an `unsafe` file; keep what takes back next to it, and give back only when nothing leads there any more. The library has such a file, `arena`: the function behind `new` is then one line without `unsafe`, `fn tree(n: u16) -> *u8 { return arena.take(&trees, n) }`, and `arena.mark(&trees)` gives the memory back at the end of a block (`LIBRARY.md`, 18).
+All of that is up to whoever takes back. As the function that gives the memory works with pointers, it is in an `unsafe` file; keep what takes back next to it, and give back only when nothing leads there any more. With `arena` of the library the function behind `new` is one line, `pub fn take(n: u16) -> *u8 { return arena.take(&nodes, n) }`, and `arena.mark(&nodes)` gives the memory back at the end of a block (`LIBRARY.md`, 18).

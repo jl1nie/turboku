@@ -113,6 +113,7 @@ pub fn take(n: u16) -> *u8 {
     return p
 }
 = 5 7
+unsafe
 use room
 struct S { a: u16, b: u8 } new take
 var n: u16 = 5

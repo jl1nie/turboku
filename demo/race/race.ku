@@ -1,5 +1,6 @@
 // The same six programs from GCC and from ku, one after the other. What counts is the
 // time of the processor in the program itself, as FUZIX has it, without the time of the system.
+unsafe
 use con
 use os
 use proc

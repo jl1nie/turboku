@@ -101,7 +101,6 @@ fn line() {
 fn declaration() {
     let start = at
     var w = word()
-    if str.eq(w, "unsafe") { return }
     if str.eq(w, "use") {
         w = word()
         if many == 32 { say.bad("it uses too many files") }
@@ -111,13 +110,20 @@ fn declaration() {
     }
     let public = str.eq(w, "pub")
     if public { w = word() }
+    let bare = str.eq(w, "unsafe")
+    if bare {
+        w = word()
+        // The first line of the file.
+        if w.len == 0 { return }
+    }
     if str.eq(w, "fn") {
+        let from = at
         word()
         if here() == '<' { say.bad("a function for any type cannot be made ahead") }
         let end = at
         if public {
-            room.bytes("pub extern fn")
-            at = start + 6
+            room.bytes(if bare { "pub unsafe extern fn" } else { "pub extern fn" })
+            at = from
             go(true, true)
             line()
             given = true

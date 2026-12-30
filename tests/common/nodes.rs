@@ -117,7 +117,7 @@ pub const RUNS: &[(&str, &str, u16)] = &[
     // What stands behind the values is asked of the ref.
     ("at once", "fn f() -> u16 { return u16(new Num(3, 7).w) * 100 + new Var(5, 0, None).value }", 305),
     // The values are read before the memory is taken: what gives it may change them.
-    ("values first", "struct At { a: u16, b: u8 } new counts\nvar n: u16\nfn counts(k: u16) -> *u8 { n += k\n return room.take(k) }\nfn f() -> u16 { n = 5\n let a = new At(n, 1)\n return a.a * 10 + n }", 58),
+    ("values first", "struct At { a: u16, b: u8 } new room.take\nfn f() -> u16 { let at = room.used\n let a = new At(room.used, 1)\n return (a.a - at) * 10 + room.used - at }", 3),
     ("a value of its own", "fn f() -> u16 { let h = new Has(On(u16(num(3).w)), Some(new Item(None, num(6))), 7)\n if let On(n) = h.t && let Some(i) = h.r { return n * 100 + eval(i.a) * 10 + h.n }\n return 0 }", 267),
     // With the rest of the language: closures, owners, lists, tuples, failures, long numbers.
     ("closures", "fn each(l: Option<ref Item>, g: &fn(ref Item)) { var r = l\n while let Some(i) = r { g(i)\n r = i.next } }\nfn f() -> u16 { var l: Option<ref Item> = None\n for i in 1..4 { l = Some(new Item(l, num(i))) }\n var n: u16 = 0\n let v = new Var(10, 0, None)\n each(l, |i| { n = n * 10 + eval(i.a)\n v.uses += 1\n i.a = use_of(v) })\n each(l, |i| { n += eval(i.a) })\n return n + u16(v.uses) }", 357),

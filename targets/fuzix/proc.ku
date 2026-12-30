@@ -1,4 +1,5 @@
 // Other programs. `args` has the name of the program first, and None at its end.
+unsafe
 use os
 use str
 

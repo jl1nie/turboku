@@ -41,9 +41,10 @@ pub fn copy(to: []mut u8, from: []u8) {
     if n != 0 { bytes(&to[0], &from[0], n) }
 }
 pub fn fill(to: []mut u8, x: u8) { for p in &to { p.* = x } }
-// n bytes from one place of `all` to another; the two may overlap.
+// n bytes from one place of `all` to another; the two may overlap. Both have to be within it.
 pub fn move(all: []mut u8, to: u16, from: u16, n: u16) {
     if n == 0 { return }
+    if n > all.len || max(to, from) > all.len - n { panic("outside in mem.move") }
     let p = &all[0]
     bytes(p + to, p + from, n)
 }

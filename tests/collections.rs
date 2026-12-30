@@ -78,10 +78,12 @@ fn library() {
     // Without room for a name there is none, and those before it are still there.
     t("var t = names.new(&heads, arena.new(room[..18]))\n if names.put(&t, \"one\") == None || names.put(&t, \"two\") != None { return 1 }\n return b(names.find(&t, \"one\") != None) * 10 + b(names.find(&t, \"two\") != None)", 10);
 }
-/// Nodes in the arena of the library, in a file without `unsafe`: what goes when.
+/// Nodes in the arena of the library: what goes when.
 #[test]
 fn arena() {
-    let head = "use arena
+    let head = "unsafe
+use arena
+use con
 struct Node { value: u16, next: Option<ref Node> } new node
 struct Name { value: u16 } new name
 struct Other { value: u16 } new other
@@ -140,7 +142,7 @@ fn f() -> u16 {
     ] { assert_eq!(run(&format!("{head}{body}\n}}")), want, "{body}") }
     // More than there is, and before there is any.
     for (first, n) in [("a = arena.new(&room)\n", 16), ("", 1)] {
-        let i = ku::compile(&format!("use con\n{head}return 0\n}}\nfn main() {{ {first}list({n})\n con.write(\"wrong\") }}"), &Options::default()).unwrap();
+        let i = ku::compile(&format!("{head}return 0\n}}\nfn main() {{ {first}list({n})\n con.write(\"wrong\") }}"), &Options::default()).unwrap();
         assert_eq!(String::from_utf8(ku::run::machine(&i, 1_000_000).unwrap().0).unwrap(), "out of memory in the arena\n")
     }
 }

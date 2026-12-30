@@ -152,7 +152,7 @@ fn closures_on_the_machine() {
 fn slope_on_the_machine() {
     let want = "3*x+4 -> 3, 26 bytes\nx*x+5*x+6 -> x+x+5, 54 bytes\n(x+1)*(x+2) -> x+2+x+1, 40 bytes\nx*x*x*(2*x+7) -> ((x+x)*x+x*x)*(2*x+7)+x*x*x*2, 83 bytes\n";
     for o in all_options() {
-        let i = ku::compile(&read("examples/slope.ku"), &o).unwrap();
+        let i = ku::project::Project::open(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/slope")).unwrap().build(&o).unwrap();
         assert_eq!(String::from_utf8(machine(&i, 1_000_000).unwrap().0).unwrap(), want);
     }
 }

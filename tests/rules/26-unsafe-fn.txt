@@ -1,0 +1,177 @@
+# 26.17 `unsafe fn` は、`unsafe` で始まるファイルでしか使えない
+! 3 unsafe
+use low
+fn main() {
+ low.poke(1, 2) }
+@ low
+unsafe
+pub unsafe fn poke(at: u16, n: u8) { (at as *u8).* = n }
+= 7
+unsafe
+unsafe fn poke(p: *u8, n: u8) { p.* = n }
+fn main() { var a: u8 = 0
+ poke(&a, 7)
+ print("{a}") }
+# 呼ばなくても、名前を書くだけで使ったことになる
+! 3 unsafe
+use low
+fn main() {
+ let f = low.poke
+ print("x") }
+@ low
+unsafe
+pub unsafe fn poke(at: u16) { }
+! 3 unsafe
+use low
+fn main() {
+ let f = &low.poke
+ print("x") }
+@ low
+unsafe
+pub unsafe fn poke(at: u16) { }
+! 2 unsafe
+use low
+let table: [1]fn(u16) = [low.poke]
+fn main() { table[0](3) }
+@ low
+unsafe
+pub unsafe fn poke(at: u16) { }
+! 4 unsafe
+use low
+fn each(f: fn(u16)) { f(1) }
+fn main() {
+ each(low.poke) }
+@ low
+unsafe
+pub unsafe fn poke(at: u16) { }
+! 5 unsafe
+use low
+fn run(f: &fn()) { f() }
+fn main() {
+ let n: u16 = 3
+ run(|| low.poke(n)) }
+@ low
+unsafe
+pub unsafe fn poke(at: u16) { }
+! 3 unsafe
+var one: u16 = 1
+unsafe fn two() -> u16 { return 2 }
+fn main() { print("{two()}") }
+! 3 unsafe
+use con
+unsafe fn done(x: File) { let File(_) = x }
+own struct File { n: u8 } drop done
+fn main() { let f = File(1) }
+# `for` や変数の終わりが呼ぶ関数は、型の定義で名前を書いてある。使う側のファイルは関係ない
+= 210
+use low
+fn main() { for x in low.It(3) { print("{x}") } }
+@ low
+unsafe
+pub struct It { n: u8 } next step
+unsafe fn step(i: &mut It) -> Option<u8> { if i.n == 0 { return None }
+ i.n -= 1
+ return Some(i.n) }
+= a5
+use low
+fn main() { let i = low.make()
+ print("a") }
+@ low
+unsafe
+pub own struct It { n: u8 } drop gone
+unsafe fn gone(i: It) { let It(n) = i
+ print("{n}") }
+pub fn make() -> It { return It(5) }
+! 2 unsafe
+use con
+struct It { n: u8 } next step
+unsafe fn step(i: &mut It) -> Option<u8> { return None }
+fn main() { print("x") }
+# 使わなくても誤り
+! 3 unsafe
+use low
+fn main() { print("x") }
+fn never() { low.poke(1) }
+@ low
+unsafe
+pub unsafe fn poke(at: u16) { }
+# `unsafe` で始まるファイルなら、値にしてもよい。その値は普通の関数と同じで、渡した側の責任になる
+= 5
+use low
+fn main() { low.give()(5) }
+@ low
+unsafe
+unsafe fn show(n: u16) { print("{n}") }
+pub fn give() -> fn(u16) { return show }
+= 6
+fn main() { print("{unsafe_()}") }
+fn unsafe_() -> u16 { return 6 }
+# 26.18 `new` の後ろに書く関数は、`unsafe` で始まるファイルにあるものに限る
+! 3 unsafe
+var pool: [100]u8
+fn here(n: u16) -> *u8 { return &pool[0] }
+struct A { n: u16 } new here
+fn main() { let a = new A(1) }
+! 2 unsafe
+use low
+struct A { n: u16 } new low.take
+fn main() { let a = new A(1) }
+@ low
+var pool: [100]u8
+pub fn take(n: u16) -> *u8 { return &pool[0] }
+! 3 unsafe
+var pool: [100]u8
+fn here(n: u16) -> *u8 { return &pool[0] }
+enum A { N(u16), M } new here
+fn main() { let a = new A.M }
+= 4
+use low
+struct A { n: u16 } new low.take
+fn main() { let a = new A(4)
+ print("{a.n}") }
+@ low
+unsafe
+var pool: [100]u8
+pub fn take(n: u16) -> *u8 { return &pool[0] }
+# 26.17 標準ライブラリの危ない関数
+! 4 unsafe
+use arena
+var room: [90]u8
+fn main() {
+ let a = arena.new(&room) }
+! 3 unsafe
+use arena
+fn main() { var a = arena.Arena(0x200, 0xd000)
+ let t = arena.text(&a, "x") }
+! 3 unsafe
+use arena
+fn main() { var a = arena.Arena(0x200, 0xd000)
+ let m = arena.mark(&a) }
+! 3 unsafe
+use arena
+fn main() { var a = arena.Arena(0x200, 0xd000)
+ let b = arena.bytes(&a, 4) }
+! 5 unsafe
+use arena
+use names
+var heads: [1]Option<*names.Name>
+fn main() { var t = names.Names(&heads, arena.Arena(0x200, 0xd000))
+ names.put(&t, "x") }
+= abab
+use mem
+var a: [4]u8 = "ab  "
+fn main() { mem.move(&a, 2, 0, 2)
+ print("{a[..]}") }
+# 範囲の外への `mem.move` は、書く前に止まる
+= outside in mem.move\n [255]
+use mem
+var a: [4]u8
+fn main() { mem.move(&a, 3, 0, 2) }
+= outside in mem.move\n [255]
+use mem
+var a: [4]u8
+fn main() { mem.move(&a, 0, 65535, 2) }
+= outside in mem.move\n [255]
+use mem
+var a: [4]u8
+fn main() { mem.move(&a, 0, 0, 5) }

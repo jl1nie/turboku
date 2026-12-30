@@ -39,7 +39,7 @@ pub fn parse(toks: Vec<Tok>) -> Res<File> {
             Err(e) => {
                 // On with what comes behind this function, if there is an end of it.
                 wrong.push(e);
-                if !p.toks[start..].first().is_some_and(|t| t.t == T::P("fn")) || !p.skip(start) {
+                if !p.toks[start..].iter().find(|t| !matches!(&t.t, T::Id(s) if s == "unsafe")).is_some_and(|t| t.t == T::P("fn")) || !p.skip(start) {
                     return crate::Error::all(wrong).map(|_| (uses, out));
                 }
             }
@@ -129,6 +129,13 @@ impl P {
     }
     fn item(&mut self) -> Res<Item> {
         let line = self.line();
+        let bare = matches!(self.peek(), T::Id(s) if s == "unsafe");
+        if bare {
+            self.next();
+            if !self.is("fn") && !self.is("extern") {
+                return err(line, "'unsafe' goes before fn, or it is the first line of the file");
+            }
+        }
         let outside = self.eat("extern");
         if outside && !self.is("fn") {
             return err(line, "'extern' goes before fn: a function written in assembly");
@@ -181,11 +188,11 @@ impl P {
                 self.end()?;
                 // As for anything seen from outside only: a body that says nothing.
                 let body = vec![Stmt { k: SK::Loop(vec![]), line }];
-                return Ok(Item::Func(Func { name, params, ret, from, never, body, text: Some("".into()), line, end_line: line }));
+                return Ok(Item::Func(Func { bare, name, params, ret, from, never, body, text: Some("".into()), line, end_line: line }));
             }
             let body = self.block()?;
             let end_line = self.toks[self.i - 1].line;
-            return Ok(Item::Func(Func { name, params, ret, from, never, body, text: None, line, end_line }));
+            return Ok(Item::Func(Func { bare, name, params, ret, from, never, body, text: None, line, end_line }));
         }
         if self.is("var") || self.is("let") {
             let mutable = self.binding();

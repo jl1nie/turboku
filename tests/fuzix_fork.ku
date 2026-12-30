@@ -1,4 +1,5 @@
 // A program that forks, waits, talks through a pipe, and starts another one.
+unsafe
 use con
 use os
 fn call(n: u16, a: u16, b: u16, c: u16) -> u16 {

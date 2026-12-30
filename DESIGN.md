@@ -225,6 +225,21 @@ Modules made by the compiler (chapter 10) would need a library of their own. Tha
 
 On OS-9 the arguments at start-up come as one string. Split at spaces and with an address table they give the same `args`, as `kur` does it. The remaining differences are those in the table of chapter 10: position-independent code, and variables counted from U.
 
+## 26. `unsafe fn` (decided)
+
+`grep -l '^unsafe'` was to show all that has to be looked over. It did not: an ordinary file could call `os.sys` with any address, make an arena of any two numbers and write there with `arena.text`, or put a function behind `new` that gives the same bytes to nodes of two types. Then a number of one is a pointer of the other.
+
+| Question | Compared | Taken, and why |
+|---|---|---|
+| How to say that a function is only for `unsafe` files | A word at the function; a list in the compiler; everything in `lib/arena.ku` looked at by hand | A word, `unsafe fn`. A program has such functions of its own as well |
+| What counts as using one | Calling it; naming it | Naming it. A function pointer then needs no second type, and a table, a closure or `drop` is no way around |
+| The function behind `new` | Any; one in an `unsafe` file | One in an `unsafe` file. This is the second rule. Without it the hole above stays, whatever is marked |
+| Marks (`arena.mark`) | Free; marked | Marked. A node from before that gets a new one leads to memory that is gone, and rule 10 of chapter 28 does not see that |
+| `mem.move` | Marked; checks where it writes | It checks. `tku` uses it in ordinary files, and one comparison for each move is not noticed |
+| `str.from` | Marked; free | Free. It reads too far when there is no 0, but it does not write, and every program with arguments needs it |
+
+What changed: `con`, `tty` and `proc` for FUZIX begin with `unsafe`, as they call `os.sys`, and the example `slope` has a file of 11 lines for its arena. In the compiler no file had to begin with `unsafe` that did not before: 23 do.
+
 ## 28. Nodes: `new` and `ref` (decided)
 
 The trees of the compiler were linked by `*T` in files with `unsafe`. Two kinds of mistakes pass there: to take a node for one of another variant, and to use one whose memory was given back. `ref` ends the first. The second stays, see below.
@@ -282,7 +297,7 @@ At first a mark knew only how far to go back, two bytes. The stages grew by 87 b
 | How far to look | One function; all of the program | One function. That is where marks are held, and the ku version has no room for more. `LANGUAGE.md` lists what gets past |
 | A mark that a function gets | It stays; it goes; what that function does | What it does: if it comes to the one that gives back, the mark went |
 
-**The arena of the library.** `lib/arena.ku` has the same form, so that a program can keep nodes without a file of its own with `unsafe`.
+**The arena of the library.** `lib/arena.ku` has the same form, so that a program does not have to write one. (At first it needed no file of its own with `unsafe` for that. Since `unsafe fn` a small one is needed, see 26.)
 
 | Question | Compared | Taken, and why |
 |---|---|---|
@@ -319,8 +334,8 @@ This is what it costs:
 | Made with `-O2` | `ku-parse` | `ku-borrow` | `ku-lower` | `ku-opt` | `ku-gen` | `ku-gen2` |
 |---|---|---|---|---|---|---|
 | Code before, bytes | 36,334 | 27,654 | 33,271 | 28,347 | 16,770 | 35,420 |
-| Code now | 38,983 | 36,287 | 37,334 | 32,646 | 20,670 | 38,453 |
+| Code now | 39,032 | 36,287 | 37,334 | 32,646 | 20,670 | 38,453 |
 | Memory left at least, before | 4,595 | 5,829 | 7,548 | 9,601 | 27,345 | 7,609 |
-| Memory left now | 4,414 | 4,580 | 6,682 | 6,054 | 24,210 | 5,040 |
+| Memory left now | 4,365 | 4,577 | 6,682 | 6,054 | 24,210 | 5,040 |
 
 An index is checked now where a pointer was not, and compiling the same programs takes 6% more cycles, 2% of them for looking at the stack. 4KB is what every stage has to have left. Stages made with `-O0` have become too large to compile the compiler. A function may be about as large as before. With the compiler that `ku kit` makes, and `-O0`, 117 statements like `a[1] = a[2] + 3` go into one, where it was 137, but 67 variables with an owner, where it was 62; an `if` may be 36 deep, where it was 28. Before, some that were too large even broke the memory of a stage; now each of them is told. The checks also found two places that read or wrote outside of an array. Splitting the largest functions gave more memory than anything else, as the tree of one function has to be there as a whole.

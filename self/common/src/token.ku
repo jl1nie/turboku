@@ -83,6 +83,7 @@ pub const IS_NODE: u8 = 2       // of a struct or enum: it ends in `new` and wha
 pub const IS_WRONG: u8 = 4      // of a function: its grammar is, so it has to be looked at
 pub const IS_EXTERN: u8 = 16
 pub const IS_OWN: u8 = 16
+pub const IS_UNSAFE: u8 = 128   // of a function: only for files that begin with `unsafe`
 pub const A_FN: u8 = 32
 pub const A_VARIABLE: u8 = 64
 pub const A_CONST: u8 = 96

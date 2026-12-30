@@ -153,10 +153,18 @@ fn same(name: &str, src: &str, args: &[&str]) {
         assert_eq!(run(&i, args), run(&r, args), "{name}")
     }
 }
+/// The two files of the example with nodes.
+fn slope() -> [String; 2] { ["main", "trees"].map(|f| std::fs::read_to_string(home().join(format!("examples/slope/src/{f}.ku"))).unwrap()) }
 #[test]
 fn examples() {
-    for f in ["hello", "files", "copy", "slope"] {
+    for f in ["hello", "files", "copy"] {
         same(f, &std::fs::read_to_string(home().join(format!("examples/{f}.ku"))).unwrap(), &["x"])
+    }
+    let files = slope();
+    let files = [("slope", &*files[0]), ("trees", &*files[1])];
+    for level in [0, 1, 2] {
+        let i = with(&compiler().0, &files, level).unwrap();
+        assert!(run(&i, &["x"]).unwrap().1.starts_with("3*x+4 -> 3, 26 bytes\n"))
     }
 }
 /// What is left of a division is in X already when it goes there, and right wherever it goes.
@@ -1782,7 +1790,7 @@ fn marks_of_arenas() {
 #[test]
 fn mistakes_that_are_found_at_the_end() {
     let main = "use far\nfn main() { far.start() }\n";
-    let mark = "use arena\nuse con\nstruct Num { v: u8, line: u16 } new tree\nvar trees: arena.Arena\nvar room: [100]u8\nfn tree(n: u16) -> *u8 { return arena.take(&trees, n) }\npub fn start() {\n trees = arena.new(&room)\n let m = arena.mark(&trees)\n let a = new Num(1, 3)\n arena.back(m)\n con.putn(a.line)\n}\n";
+    let mark = "unsafe\nuse arena\nuse con\nstruct Num { v: u8, line: u16 } new tree\nvar trees: arena.Arena\nvar room: [100]u8\nfn tree(n: u16) -> *u8 { return arena.take(&trees, n) }\npub fn start() {\n trees = arena.new(&room)\n let m = arena.mark(&trees)\n let a = new Num(1, 3)\n arena.back(m)\n con.putn(a.line)\n}\n";
     let many = |n: usize, last: &str| {
         let all = |f: &dyn Fn(usize) -> String| (0..n).map(f).collect::<String>();
         let vars = (0..8).map(|i| format!("var v{i}: u8\n")).collect::<String>();
@@ -1791,7 +1799,7 @@ fn mistakes_that_are_found_at_the_end() {
     };
     let c = &compiler().0;
     let of = |far: &str| with(c, &[("main", main), ("far", far)], 0);
-    assert_eq!(of(mark).unwrap_err(), "far.ku:10: 'm' gives back what 'a' leads to, but that is used later\n");
+    assert_eq!(of(mark).unwrap_err(), "far.ku:11: 'm' gives back what 'a' leads to, but that is used later\n");
     for n in [3, 100] {
         let line = 2 * n + 15;
         assert_eq!(of(&many(n, "deep()")).unwrap_err(), format!("far.ku:{line}: a view of a global is used in or behind this call, which changes that\n"));
@@ -2465,7 +2473,10 @@ fn compiles_itself() {
         });
     });
     limits(&third, "the compiler made by itself");
-    for f in ["hello", "files", "copy", "slope"] {
+    let files = slope();
+    let files = [("slope", &*files[0]), ("trees", &*files[1])];
+    assert_eq!(with(&compiler().0, &files, 2).unwrap().code, with(&third, &files, 2).unwrap().code, "slope");
+    for f in ["hello", "files", "copy"] {
         let t = std::fs::read_to_string(home().join(format!("examples/{f}.ku"))).unwrap();
         assert_eq!(with(&compiler().0, &[(f, &t)], 2).unwrap().code, with(&third, &[(f, &t)], 2).unwrap().code, "{f}")
     }

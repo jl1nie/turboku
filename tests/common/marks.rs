@@ -1,5 +1,6 @@
 //! Programs in which nodes go before the end, for both compilers: who may still look at them.
-pub const HEAD: &str = "use con
+pub const HEAD: &str = "unsafe
+use con
 use arena
 var trees: arena.Arena
 var names: arena.Arena
