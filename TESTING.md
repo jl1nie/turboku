@@ -38,7 +38,7 @@ cargo test --release --test rules    # when this passes, after about a minute, a
 | Running on the real FUZIX | A disk image and the source of FUZIX, a C compiler, make | The releases of [nano6809](https://github.com/jl1nie/nano6809); the last chapter of [DEMO.md](DEMO.md) tells how |
 | Running on the real NitrOS-9 | The source of rs6809, a ROM to start from and a disk with the OS, Python 3.12 or later and others | The README of rs6809; chapter 6 of [OS9.md](OS9.md) tells how |
 | Running on the board | A Tang Nano 20K | [DEMO.md](DEMO.md) |
-| The proofs | Lean 4.37.1 | See [Proofs in Lean](#proofs-in-lean) |
+| The proofs | Lean 4.37.1 | [elan](https://github.com/leanprover/elan) gets this version; see [proofs/README.md](proofs/README.md) |
 
 The ROM and the disk of NitrOS-9 are not in this repository, as it is not clear that they may be passed on. Get them from where they come from, as the README of rs6809 says. With `KU_OS9` set to the disk that was made and `KU_RS6809` to the folder of rs6809, `cargo test --release --test os9` uses the real NitrOS-9 too. Without them that one test ends without doing anything.
 
@@ -216,7 +216,7 @@ Those of the safety rules that are easy to get wrong were checked with Lean, a p
 
 | What | What was proved |
 |---|---|
-| Names for what is in an `enum` (chapter 26) | It does not become another variant while the name is used |
+| Names for what is in an `enum` (chapters 6 and 26) | It does not become another variant while the name is used |
 | `ref` after memory was given back (chapter 28) | Within the ways of writing that are allowed for, no node that is gone is used |
 | How long slices live (chapter 26) | No array or struct that is gone is used through a slice |
 | When a range check goes away (chapter 27) | A check that was left out would not have failed |
@@ -233,7 +233,7 @@ These were checked by running examples.
 
 **Found this way:** in the arithmetic that decides about range checks, 32767 stood both for "no upper end known" and for "32767 or more". Writing it down in Lean meant deciding which it was, and that showed the mistake. It also showed one in the first idea for fixing it. The places where a compiler forgot a rule about how long slices live, and the other kinds of mistakes, were found while preparing the proofs, by reading the rules sentence by sentence and running examples that might break them. No hole was found by a proof that got stuck.
 
-The sources for Lean (about 6,500 lines) and their examples are not in the repository yet.
+The sources for Lean and their examples are in [proofs/](proofs). `cd proofs && lake build` checks all of it in less than a minute, and fails when a proof has a gap (`sorry`) or rests on an added axiom. [proofs/README.md](proofs/README.md) says what is proved, how far it goes and what to do when a rule changes.
 
 ## When a mistake is fixed
 

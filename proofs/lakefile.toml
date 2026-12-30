@@ -1,0 +1,7 @@
+name = "ku"
+defaultTargets = ["Ku"]
+
+[[lean_lib]]
+name = "Ku"
+# A proof with a gap (`sorry`) is only a warning otherwise.
+leanOptions = { warningAsError = true }

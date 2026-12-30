@@ -1,0 +1,604 @@
+# R0 基本形(断られるべき)
+! 19 borrow
+unsafe
+use arena
+var ta: arena.Arena
+var tb: arena.Arena
+fn na(n: u16) -> *u8 { return arena.take(&ta, n) }
+fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
+fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
+var ra: [200]u8
+var rb: [200]u8
+struct A { v: u16, next: Option<ref A> } new na
+struct B { a: ref A, k: u16 } new nb
+struct K { a: ref A, k: u16 } new nk
+struct T { x: [4]u8 } new na
+fn dirt() { let d = new A(99, None) }
+fn ready() { ta = arena.new(&ra)
+ tb = arena.new(&rb) }
+fn main() { ready()
+ let m = arena.mark(&ta)
+ let a = new A(1, None)
+ arena.back(m)
+ dirt()
+ print("{a.v}") }
+# R1 別のアリーナの新しいノードにしまう
+! 19 borrow
+unsafe
+use arena
+var ta: arena.Arena
+var tb: arena.Arena
+fn na(n: u16) -> *u8 { return arena.take(&ta, n) }
+fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
+fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
+var ra: [200]u8
+var rb: [200]u8
+struct A { v: u16, next: Option<ref A> } new na
+struct B { a: ref A, k: u16 } new nb
+struct K { a: ref A, k: u16 } new nk
+struct T { x: [4]u8 } new na
+fn dirt() { let d = new A(99, None) }
+fn ready() { ta = arena.new(&ra)
+ tb = arena.new(&rb) }
+fn main() { ready()
+ let m = arena.mark(&ta)
+ let b = new B(new A(1, None), 5)
+ arena.back(m)
+ dirt()
+ print("{b.a.v}") }
+# R2 R1を関数の中で作って返す
+! 18 borrow
+unsafe
+use arena
+var ta: arena.Arena
+var tb: arena.Arena
+fn na(n: u16) -> *u8 { return arena.take(&ta, n) }
+fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
+fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
+var ra: [200]u8
+var rb: [200]u8
+struct A { v: u16, next: Option<ref A> } new na
+struct B { a: ref A, k: u16 } new nb
+struct K { a: ref A, k: u16 } new nk
+struct T { x: [4]u8 } new na
+fn dirt() { let d = new A(99, None) }
+fn ready() { ta = arena.new(&ra)
+ tb = arena.new(&rb) }
+fn make() -> ref B { let m = arena.mark(&ta)
+ return new B(new A(1, None), 5) }
+fn main() { ready()
+ let b = make()
+ dirt()
+ print("{b.a.v}") }
+# R3 同じアリーナの反対の端のノードにしまう
+! 19 borrow
+unsafe
+use arena
+var ta: arena.Arena
+var tb: arena.Arena
+fn na(n: u16) -> *u8 { return arena.take(&ta, n) }
+fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
+fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
+var ra: [200]u8
+var rb: [200]u8
+struct A { v: u16, next: Option<ref A> } new na
+struct B { a: ref A, k: u16 } new nb
+struct K { a: ref A, k: u16 } new nk
+struct T { x: [4]u8 } new na
+fn dirt() { let d = new A(99, None) }
+fn ready() { ta = arena.new(&ra)
+ tb = arena.new(&rb) }
+fn main() { ready()
+ let m = arena.mark(&ta)
+ let b = new K(new A(1, None), 5)
+ arena.back(m)
+ dirt()
+ print("{b.a.v}") }
+# R5 印を &mut で貸した先が上書きする
+! 20 borrow
+unsafe
+use arena
+var ta: arena.Arena
+var tb: arena.Arena
+fn na(n: u16) -> *u8 { return arena.take(&ta, n) }
+fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
+fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
+var ra: [200]u8
+var rb: [200]u8
+struct A { v: u16, next: Option<ref A> } new na
+struct B { a: ref A, k: u16 } new nb
+struct K { a: ref A, k: u16 } new nk
+struct T { x: [4]u8 } new na
+fn dirt() { let d = new A(99, None) }
+fn ready() { ta = arena.new(&ra)
+ tb = arena.new(&rb) }
+fn again(m: &mut arena.Mark) { m = arena.mark(&ta) }
+fn main() { ready()
+ var m = arena.mark(&ta)
+ let a = new A(1, None)
+ again(&m)
+ dirt()
+ print("{a.v}") }
+# R7 let _ で持つ印
+! 20 borrow
+unsafe
+use arena
+var ta: arena.Arena
+var tb: arena.Arena
+fn na(n: u16) -> *u8 { return arena.take(&ta, n) }
+fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
+fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
+var ra: [200]u8
+var rb: [200]u8
+struct A { v: u16, next: Option<ref A> } new na
+struct B { a: ref A, k: u16 } new nb
+struct K { a: ref A, k: u16 } new nk
+struct T { x: [4]u8 } new na
+fn dirt() { let d = new A(99, None) }
+fn ready() { ta = arena.new(&ra)
+ tb = arena.new(&rb) }
+fn main() { ready()
+ var a = new A(7, None)
+ { let _ = arena.mark(&ta)
+  a = new A(1, None) }
+ dirt()
+ print("{a.v}") }
+# R8 印を返す関数
+! 20 borrow
+unsafe
+use arena
+var ta: arena.Arena
+var tb: arena.Arena
+fn na(n: u16) -> *u8 { return arena.take(&ta, n) }
+fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
+fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
+var ra: [200]u8
+var rb: [200]u8
+struct A { v: u16, next: Option<ref A> } new na
+struct B { a: ref A, k: u16 } new nb
+struct K { a: ref A, k: u16 } new nk
+struct T { x: [4]u8 } new na
+fn dirt() { let d = new A(99, None) }
+fn ready() { ta = arena.new(&ra)
+ tb = arena.new(&rb) }
+fn begin() -> arena.Mark { return arena.mark(&ta) }
+fn main() { ready()
+ let m = begin()
+ let a = new A(1, None)
+ arena.back(m)
+ dirt()
+ print("{a.v}") }
+# R9 関数の値で作った印
+! 21 borrow
+unsafe
+use arena
+var ta: arena.Arena
+var tb: arena.Arena
+fn na(n: u16) -> *u8 { return arena.take(&ta, n) }
+fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
+fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
+var ra: [200]u8
+var rb: [200]u8
+struct A { v: u16, next: Option<ref A> } new na
+struct B { a: ref A, k: u16 } new nb
+struct K { a: ref A, k: u16 } new nk
+struct T { x: [4]u8 } new na
+fn dirt() { let d = new A(99, None) }
+fn ready() { ta = arena.new(&ra)
+ tb = arena.new(&rb) }
+fn begin() -> arena.Mark { return arena.mark(&ta) }
+fn main() { ready()
+ let k: fn() -> arena.Mark = begin
+ let m = k()
+ let a = new A(1, None)
+ arena.back(m)
+ dirt()
+ print("{a.v}") }
+# R10 関数の値に印を渡して戻す
+! 20 borrow
+unsafe
+use arena
+var ta: arena.Arena
+var tb: arena.Arena
+fn na(n: u16) -> *u8 { return arena.take(&ta, n) }
+fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
+fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
+var ra: [200]u8
+var rb: [200]u8
+struct A { v: u16, next: Option<ref A> } new na
+struct B { a: ref A, k: u16 } new nb
+struct K { a: ref A, k: u16 } new nk
+struct T { x: [4]u8 } new na
+fn dirt() { let d = new A(99, None) }
+fn ready() { ta = arena.new(&ra)
+ tb = arena.new(&rb) }
+fn main() { ready()
+ let k: fn(arena.Mark) = arena.back
+ let m = arena.mark(&ta)
+ let a = new A(1, None)
+ k(m)
+ dirt()
+ print("{a.v}") }
+# R11 クロージャの中で使う
+! 20 borrow
+unsafe
+use arena
+var ta: arena.Arena
+var tb: arena.Arena
+fn na(n: u16) -> *u8 { return arena.take(&ta, n) }
+fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
+fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
+var ra: [200]u8
+var rb: [200]u8
+struct A { v: u16, next: Option<ref A> } new na
+struct B { a: ref A, k: u16 } new nb
+struct K { a: ref A, k: u16 } new nk
+struct T { x: [4]u8 } new na
+fn dirt() { let d = new A(99, None) }
+fn ready() { ta = arena.new(&ra)
+ tb = arena.new(&rb) }
+fn call(f: &fn()) { f() }
+fn main() { ready()
+ let m = arena.mark(&ta)
+ let a = new A(1, None)
+ arena.back(m)
+ dirt()
+ call(|| { print("{a.v}") }) }
+# R12 クロージャの戻り値で受け取る
+! 20 borrow
+unsafe
+use arena
+var ta: arena.Arena
+var tb: arena.Arena
+fn na(n: u16) -> *u8 { return arena.take(&ta, n) }
+fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
+fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
+var ra: [200]u8
+var rb: [200]u8
+struct A { v: u16, next: Option<ref A> } new na
+struct B { a: ref A, k: u16 } new nb
+struct K { a: ref A, k: u16 } new nk
+struct T { x: [4]u8 } new na
+fn dirt() { let d = new A(99, None) }
+fn ready() { ta = arena.new(&ra)
+ tb = arena.new(&rb) }
+fn get(f: &fn() -> ref A) -> ref A { return f() }
+fn main() { ready()
+ let m = arena.mark(&ta)
+ let a = get(|| new A(1, None))
+ arena.back(m)
+ dirt()
+ print("{a.v}") }
+# R13 引数で受け取ったrefを返す関数
+! 20 borrow
+unsafe
+use arena
+var ta: arena.Arena
+var tb: arena.Arena
+fn na(n: u16) -> *u8 { return arena.take(&ta, n) }
+fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
+fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
+var ra: [200]u8
+var rb: [200]u8
+struct A { v: u16, next: Option<ref A> } new na
+struct B { a: ref A, k: u16 } new nb
+struct K { a: ref A, k: u16 } new nk
+struct T { x: [4]u8 } new na
+fn dirt() { let d = new A(99, None) }
+fn ready() { ta = arena.new(&ra)
+ tb = arena.new(&rb) }
+fn same(a: ref A) -> ref A { return a }
+fn main() { ready()
+ let m = arena.mark(&ta)
+ let a = same(new A(1, None))
+ arena.back(m)
+ dirt()
+ print("{a.v}") }
+# R14 外の印だけ先に戻す
+! 20 borrow
+unsafe
+use arena
+var ta: arena.Arena
+var tb: arena.Arena
+fn na(n: u16) -> *u8 { return arena.take(&ta, n) }
+fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
+fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
+var ra: [200]u8
+var rb: [200]u8
+struct A { v: u16, next: Option<ref A> } new na
+struct B { a: ref A, k: u16 } new nb
+struct K { a: ref A, k: u16 } new nk
+struct T { x: [4]u8 } new na
+fn dirt() { let d = new A(99, None) }
+fn ready() { ta = arena.new(&ra)
+ tb = arena.new(&rb) }
+fn main() { ready()
+ let m = arena.mark(&ta)
+ let k = arena.mark(&ta)
+ let a = new A(1, None)
+ arena.back(m)
+ dirt()
+ print("{a.v}") }
+# R17 比べるだけ
+! 20 borrow
+unsafe
+use arena
+var ta: arena.Arena
+var tb: arena.Arena
+fn na(n: u16) -> *u8 { return arena.take(&ta, n) }
+fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
+fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
+var ra: [200]u8
+var rb: [200]u8
+struct A { v: u16, next: Option<ref A> } new na
+struct B { a: ref A, k: u16 } new nb
+struct K { a: ref A, k: u16 } new nk
+struct T { x: [4]u8 } new na
+fn dirt() { let d = new A(99, None) }
+fn ready() { ta = arena.new(&ra)
+ tb = arena.new(&rb) }
+fn main() { ready()
+ let old = new A(7, None)
+ let m = arena.mark(&ta)
+ let a = new A(1, None)
+ arena.back(m)
+ let c = new A(2, None)
+ print("{a == c}") }
+# R18 stay で残し、外の印で消える
+! 20 borrow
+unsafe
+use arena
+var ta: arena.Arena
+var tb: arena.Arena
+fn na(n: u16) -> *u8 { return arena.take(&ta, n) }
+fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
+fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
+var ra: [200]u8
+var rb: [200]u8
+struct A { v: u16, next: Option<ref A> } new na
+struct B { a: ref A, k: u16 } new nb
+struct K { a: ref A, k: u16 } new nk
+struct T { x: [4]u8 } new na
+fn dirt() { let d = new A(99, None) }
+fn ready() { ta = arena.new(&ra)
+ tb = arena.new(&rb) }
+fn main() { ready()
+ let m = arena.mark(&ta)
+ let k = arena.mark(&ta)
+ let a = new A(1, None)
+ arena.stay(k)
+ arena.back(m)
+ dirt()
+ print("{a.v}") }
+# R19 stay で残して使う
+= 1
+unsafe
+use arena
+var ta: arena.Arena
+var tb: arena.Arena
+fn na(n: u16) -> *u8 { return arena.take(&ta, n) }
+fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
+fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
+var ra: [200]u8
+var rb: [200]u8
+struct A { v: u16, next: Option<ref A> } new na
+struct B { a: ref A, k: u16 } new nb
+struct K { a: ref A, k: u16 } new nk
+struct T { x: [4]u8 } new na
+fn dirt() { let d = new A(99, None) }
+fn ready() { ta = arena.new(&ra)
+ tb = arena.new(&rb) }
+fn main() { ready()
+ let m = arena.mark(&ta)
+ let a = new A(1, None)
+ arena.stay(m)
+ dirt()
+ print("{a.v}") }
+# R22 while let で次々に
+! 19 borrow
+unsafe
+use arena
+var ta: arena.Arena
+var tb: arena.Arena
+fn na(n: u16) -> *u8 { return arena.take(&ta, n) }
+fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
+fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
+var ra: [200]u8
+var rb: [200]u8
+struct A { v: u16, next: Option<ref A> } new na
+struct B { a: ref A, k: u16 } new nb
+struct K { a: ref A, k: u16 } new nk
+struct T { x: [4]u8 } new na
+fn dirt() { let d = new A(99, None) }
+fn ready() { ta = arena.new(&ra)
+ tb = arena.new(&rb) }
+fn main() { ready()
+ let m = arena.mark(&ta)
+ var p: Option<ref A> = Some(new A(1, Some(new A(2, None))))
+ arena.back(m)
+ dirt()
+ while let Some(x) = p { print("{x.v} ")
+  p = None } }
+# R23 replaceで印を取り替える
+! 19 borrow
+unsafe
+use arena
+var ta: arena.Arena
+var tb: arena.Arena
+fn na(n: u16) -> *u8 { return arena.take(&ta, n) }
+fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
+fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
+var ra: [200]u8
+var rb: [200]u8
+struct A { v: u16, next: Option<ref A> } new na
+struct B { a: ref A, k: u16 } new nb
+struct K { a: ref A, k: u16 } new nk
+struct T { x: [4]u8 } new na
+fn dirt() { let d = new A(99, None) }
+fn ready() { ta = arena.new(&ra)
+ tb = arena.new(&rb) }
+fn main() { ready()
+ var m = arena.mark(&ta)
+ let a = new A(1, None)
+ arena.back(replace(m, arena.mark(&tb)))
+ dirt()
+ print("{a.v}") }
+# R26 別のアリーナの印で、2つのアリーナを入れ替える
+! 19 borrow
+unsafe
+use arena
+var ta: arena.Arena
+var tb: arena.Arena
+fn na(n: u16) -> *u8 { return arena.take(&ta, n) }
+fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
+fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
+var ra: [200]u8
+var rb: [200]u8
+struct A { v: u16, next: Option<ref A> } new na
+struct B { a: ref A, k: u16 } new nb
+struct K { a: ref A, k: u16 } new nk
+struct T { x: [4]u8 } new na
+fn dirt() { let d = new A(99, None) }
+fn ready() { ta = arena.new(&ra)
+ tb = arena.new(&rb) }
+fn main() { ready()
+ let m = arena.mark(&ta)
+ let a = new A(1, None)
+ let t = ta
+ ta = tb
+ tb = t
+ let b = new A(2, None)
+ arena.back(m)
+ dirt()
+ print("{a.v} {b.v}") }
+# R27 タプルで返した ref
+! 20 borrow
+unsafe
+use arena
+var ta: arena.Arena
+var tb: arena.Arena
+fn na(n: u16) -> *u8 { return arena.take(&ta, n) }
+fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
+fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
+var ra: [200]u8
+var rb: [200]u8
+struct A { v: u16, next: Option<ref A> } new na
+struct B { a: ref A, k: u16 } new nb
+struct K { a: ref A, k: u16 } new nk
+struct T { x: [4]u8 } new na
+fn dirt() { let d = new A(99, None) }
+fn ready() { ta = arena.new(&ra)
+ tb = arena.new(&rb) }
+fn two() -> (ref A, u8) { return (new A(1, None), 3) }
+fn main() { ready()
+ let m = arena.mark(&ta)
+ let (a, n) = two()
+ arena.back(m)
+ dirt()
+ print("{a.v}") }
+# R28 自作のイテレータが返す ref
+! 25 borrow
+unsafe
+use arena
+var ta: arena.Arena
+var tb: arena.Arena
+fn na(n: u16) -> *u8 { return arena.take(&ta, n) }
+fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
+fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
+var ra: [200]u8
+var rb: [200]u8
+struct A { v: u16, next: Option<ref A> } new na
+struct B { a: ref A, k: u16 } new nb
+struct K { a: ref A, k: u16 } new nk
+struct T { x: [4]u8 } new na
+fn dirt() { let d = new A(99, None) }
+fn ready() { ta = arena.new(&ra)
+ tb = arena.new(&rb) }
+struct It { p: Option<ref A> } next step
+fn step(i: &mut It) -> Option<ref A> { if let Some(x) = i.p { i.p = x.next
+  return Some(x) }
+ return None }
+fn main() { ready()
+ var last = new A(9, None)
+ { let m = arena.mark(&ta)
+  var i = It(Some(new A(1, None)))
+  for x in i { last = x } }
+ dirt()
+ print("{last.v}") }
+# R29 空のまま作って返す
+= 1
+unsafe
+use arena
+var ta: arena.Arena
+var tb: arena.Arena
+fn na(n: u16) -> *u8 { return arena.take(&ta, n) }
+fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
+fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
+var ra: [200]u8
+var rb: [200]u8
+struct A { v: u16, next: Option<ref A> } new na
+struct B { a: ref A, k: u16 } new nb
+struct K { a: ref A, k: u16 } new nk
+struct T { x: [4]u8 } new na
+fn dirt() { let d = new A(99, None) }
+fn ready() { ta = arena.new(&ra)
+ tb = arena.new(&rb) }
+struct C { a: Option<ref A>, k: u16 } new nb
+fn make() -> ref C { let m = arena.mark(&ta)
+ let a = new A(1, None)
+ return new C(None, a.v) }
+fn main() { ready()
+ let c = make()
+ dirt()
+ print("{c.k}") }
+# R30 match で取り出して使う
+! 21 borrow
+unsafe
+use arena
+var ta: arena.Arena
+var tb: arena.Arena
+fn na(n: u16) -> *u8 { return arena.take(&ta, n) }
+fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
+fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
+var ra: [200]u8
+var rb: [200]u8
+struct A { v: u16, next: Option<ref A> } new na
+struct B { a: ref A, k: u16 } new nb
+struct K { a: ref A, k: u16 } new nk
+struct T { x: [4]u8 } new na
+fn dirt() { let d = new A(99, None) }
+fn ready() { ta = arena.new(&ra)
+ tb = arena.new(&rb) }
+enum E { Leaf(u16), Up(ref A) } new nb
+fn main() { ready()
+ let m = arena.mark(&ta)
+ let e = new E.Up(new A(1, None))
+ match e { E.Leaf(n) => print("{n}")
+  E.Up(a) => { arena.back(m)
+   dirt()
+   print("{a.v}") } } }
+# R31 印の前のrefを、新しいノードに入れて返す
+= 1
+unsafe
+use arena
+var ta: arena.Arena
+var tb: arena.Arena
+fn na(n: u16) -> *u8 { return arena.take(&ta, n) }
+fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
+fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
+var ra: [200]u8
+var rb: [200]u8
+struct A { v: u16, next: Option<ref A> } new na
+struct B { a: ref A, k: u16 } new nb
+struct K { a: ref A, k: u16 } new nk
+struct T { x: [4]u8 } new na
+fn dirt() { let d = new A(99, None) }
+fn ready() { ta = arena.new(&ra)
+ tb = arena.new(&rb) }
+fn make(a: ref A) -> ref B { let m = arena.mark(&ta)
+ let t = new A(7, None)
+ return new B(a, t.v) }
+fn main() { ready()
+ let b = make(new A(1, None))
+ dirt()
+ print("{b.a.v}") }
