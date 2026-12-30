@@ -22,14 +22,6 @@ fn w(x: u16) {
     b(u8(x))
 }
 fn n(x: u16) { if x < 128 { b(u8(x)) } else { w(x | 0x8000) } }
-// The number of a function or a variable of the program; `val` has one more.
-pub fn id(s: ref sy.Sym) -> u16 {
-    if s.val == 0 {
-        file.ids += 1
-        s.val = file.ids
-    }
-    return s.val - 1
-}
 fn check(e: ref fr.Node) {
     var v = e.val
     let h = fr.high(e)
@@ -209,7 +201,7 @@ fn value(v: ref fr.Node, ty: u8) {
     if e.op == fr.ADDR && sy.k(e.ty) == sy.FUN {
         make.same(e, t)
         b(254)
-        n(id(fr.as_sym(e.a.a)))
+        w(syms.number(fr.as_sym(e.a.a)))
         run = 0xffff
         return
     }
@@ -233,6 +225,5 @@ pub fn variable(s: ref sy.Sym) {
     make.strict = false
     b(0)
     known('D', s)
-    file.word(mem.n)
     file.body()
 }

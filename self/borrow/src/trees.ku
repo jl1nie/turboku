@@ -46,6 +46,19 @@ fn record() {
     body = image.function()
 }
 fn copied(n: u16) { for i in 0..n { file.byte(load.byte()) } }
+// The first value of a variable: what is in it has numbers from here on.
+fn first() {
+    loop {
+        let n = load.byte()
+        file.byte(n)
+        match n {
+            0 => return
+            254 => file.num(put.id(sy.of(load.word())))
+            255 => file.num(load.num())
+            _ => copied(u16(n))
+        }
+    }
+}
 pub fn make(from: *u8, tokens: *u8, to: *u8) {
     // Only for the texts of names.
     let Ok(f) = os.open(str.from(tokens), os.READ) else { say.bad("cannot open the tokens") }
@@ -80,7 +93,7 @@ pub fn make(from: *u8, tokens: *u8, to: *u8) {
             'D' => {
                 put.heading(letter, s)
                 file.word(sy.size(s.ty))
-                copied(load.word())
+                first()
             }
             'G' => put.empty(s)
             'X' => put.outside(s)
