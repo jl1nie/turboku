@@ -191,4 +191,4 @@ In `nano6809` choose it as the second disk and start FUZIX. Log in as `root`, th
 # sh /usr/games/check
 ```
 
-It compiles four small programs and compares what comes out: `hello`, one with what is new, one with a mistake, and one that is too large. That takes about 40 seconds. The last line is `=== all ok`, or it names those that are wrong, with what they should have written above it. With `/usr/games/tku -L /usr/games/kit /usr/games/check.d/hello.ku` you can try the new TurboKu too.
+It compiles `sieve.ku` with `-O0` and with `-O2`, a program with what is new, and one with a mistake, and compares what comes out. For the sieve it also says how long that took by the clock, and more than ten seconds is wrong. All of it takes about 30 seconds. The last line is `=== all ok`, or it names those that are wrong, with what they should have written above it. With `/usr/games/tku -L /usr/games/kit /usr/games/check.d/sieve.ku` you can try the new TurboKu too.

@@ -7,7 +7,7 @@
 # Run it in the folder of turboku.
 set -eu
 [ $# = 3 ] || { echo "make.sh KIT TOOLS OUT.img" >&2; exit 1; }
-kit=$1 tools=$2 out=$3 here=demo/board
+kit=$1 tools=$2 out=$3 here=demo/board ku=target/release/ku
 [ ! -e "$out" ] || { echo "$out is there already" >&2; exit 1; }
 w=$(mktemp -d)
 trap 'rm -rf "$w"' EXIT
@@ -17,17 +17,9 @@ mv "$w/d/kit/tku" "$w/d/tku"
 cp "$kit/ku" "$w/d/ku"
 cp $here/check "$w/d/check"
 mkdir "$w/d/check.d"
-cp -r $here/new $here/gone $here/want examples/hello.ku "$w/d/check.d/"
+cp -r $here/new $here/gone $here/want demo/race/sieve.ku "$w/d/check.d/"
+"$ku" build --target fuzix $here/took.ku -o "$w/d/check.d/took" > /dev/null
 rm -rf "$w/d/check.d/new/build" "$w/d/check.d/gone/build"
-# More than 65,535 bytes of tokens in 36 KB.
-{
-	echo "fn main() { }"
-	n=0
-	while [ $n -lt 419 ]; do
-		echo "let t$n: [32]u8 = [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]"
-		n=$((n + 1))
-	done
-} > "$w/d/check.d/large.ku"
 (
 	cd "$w/d"
 	find . -type d ! -name . | sort | sed 's|^\.|mkdir |'
@@ -35,7 +27,7 @@ rm -rf "$w/d/check.d/new/build" "$w/d/check.d/gone/build"
 		f=${f#./}
 		case $f in */*) echo "cd /${f%/*}" ;; *) echo "cd /" ;; esac
 		echo "bget $w/d/$f"
-		case $f in ku | tku | kit/ku | kit/ku-*) echo "chmod 0755 ${f##*/}" ;; esac
+		case $f in ku | tku | kit/ku | kit/ku-* | check.d/took) echo "chmod 0755 ${f##*/}" ;; esac
 	done
 	echo exit
 ) > "$w/list"

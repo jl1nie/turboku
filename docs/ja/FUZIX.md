@@ -191,4 +191,4 @@ sh demo/board/make.sh kit ../fuzix6809-source/Standalone ku-check.img
 # sh /usr/games/check
 ```
 
-小さなプログラムを4つコンパイルし、結果を正しいものと比べる。`hello`、新しい書き方を使うもの、誤りのあるもの、大きすぎるものの4つで、約40秒かかる。最後の行は、すべて合っていれば `=== all ok`。違うものがあれば、その名前が出る。正しい出力と実際の出力は、その上に並ぶ。`/usr/games/tku -L /usr/games/kit /usr/games/check.d/hello.ku` で、新しいTurboKuも試せる。
+`sieve.ku` を `-O0` と `-O2` で、新しい書き方を使うプログラムと、誤りのあるプログラムを1回ずつコンパイルし、結果を正しいものと比べる。`sieve.ku` は、かかった時間も時計で測って出し、10秒を超えたら違うとみなす。全部で約30秒かかる。最後の行は、すべて合っていれば `=== all ok`。違うものがあれば、その名前が出る。正しい出力と実際の出力は、その上に並ぶ。`/usr/games/tku -L /usr/games/kit /usr/games/check.d/sieve.ku` で、新しいTurboKuも試せる。

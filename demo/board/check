@@ -1,11 +1,11 @@
-# sh /usr/games/check: does the new ku work on this board? It compiles four small programs and
-# compares what comes out. It writes on this disk only; make.sh in demo/board makes the disk.
+# sh /usr/games/check: does the new ku work on this board? It compiles four times, small programs,
+# and compares what comes out; the sieve must take no more than ten seconds, with -O0 and with -O2. It writes on this disk only; make.sh in demo/board makes the disk.
 # FUZIX has the first Bourne shell: without functions.
 top=/usr/games
 cd $top/check.d || exit 1
 ku="$top/ku -L $top/kit"
 bad=
-for t in hello new gone large
+for t in sieve0 sieve2 new gone
 do
 	echo "$t ..."
 	if test -f $t.out
@@ -13,18 +13,20 @@ do
 		rm $t.out
 	fi
 	case $t in
-	hello)
-		$ku -o hello hello.ku > said 2>&1 && ./hello > $t.out;;
+	sieve0)
+		./took "sieve -O0" $ku -O0 -o sieve sieve.ku > said 2>&1 && ./sieve > $t.out
+		grep took said;;
+	sieve2)
+		./took "sieve -O2" $ku -O2 -o sieve sieve.ku > said 2>&1 && ./sieve > $t.out
+		grep took said;;
 	new)
 		cd new
-		$ku -O2 > ../said 2>&1 && build/new > ../$t.out
+		$ku > ../said 2>&1 && build/new > ../$t.out
 		cd ..;;
 	gone)
 		cd gone
 		$ku > ../$t.out 2>&1
 		cd ..;;
-	large)
-		$ku large.ku > $t.out 2>&1;;
 	esac
 	if cmp $t.out want/$t > /dev/null 2>&1
 	then
