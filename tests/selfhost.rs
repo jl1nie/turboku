@@ -1136,7 +1136,9 @@ fn programs_with_the_library_made_ahead() {
     let vars = "use con\nuse fmt\nvar a: [300]u8\nvar b: u16\nfn main() {\n    for i in 0..300 { a[i] = u8(i) }\n    b = 7\n    con.write(fmt.digits(12345, 0))\n    print(\"{b} {a[299]} {a[0]}\\n\")\n}\n";
     // Nothing of the library at all.
     let none = "fn main() -> u8 { return 3 }\n";
-    for src in [lots, &hello, vars, none] {
+    // One whose result leads into what it gets.
+    let from = "use con\nuse os\nvar a: u8\nfn list() {\n    let Ok(d) = os.open(\".\", os.READ) else { return }\n    var one: [os.NAME]u8\n    while let Ok(s) = os.readdir(&d, &one) {\n        if s.len == 0 { break }\n        con.write(s)\n    }\n}\nfn main() {\n    if a != 0 { list() }\n    con.putn(u16(a))\n}\n";
+    for src in [lots, &hello, vars, none, from] {
         let there = run(&Image::fuzix(make(src, None).unwrap()), &["main"]).unwrap();
         assert_eq!(there, run(&with(c, &[("main", src)], 0).unwrap(), &["main"]).unwrap());
     }

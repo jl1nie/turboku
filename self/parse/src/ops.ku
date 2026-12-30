@@ -320,15 +320,38 @@ pub fn fit(n: ref fr.Node, want: u8) -> ref fr.Node {
             return fit(slice(n, None, None, false), want)
         }
     }
-    if k == sy.SLICE && sy.k(h) == k && (sy.n(w) == 0 || n.op == fr.PAIR || n.op == fr.DO && fr.as_do(n).b.op == fr.PAIR) && sy.unify(sy.to(w), sy.to(h)) {
+    if k == sy.SLICE && sy.k(h) == k && sy.unify(sy.to(w), sy.to(h)) {
         if sy.n(w) == sy.n(h) { return n }
+        if sy.n(w) != 0 && n.op != fr.PAIR && (n.op != fr.DO || fr.as_do(n).b.op != fr.PAIR) { spot.bad(why.THIS_IS_ONLY) }
         if n.op != fr.DO { return seen_as(w, n) }
         let d = fr.as_do(n)
         d.b = seen_as(w, d.b)
         n.ty = w
         return n
     }
-    make.expect(n, want)
+    if make.agree(n, want) { return n }
+    // What is made here can be made for what is wanted, one value at a time.
+    if n.op != fr.MAKE || k != sy.k(h) || sy.n(w) != sy.n(h) { syms.differ(want, n.ty) }
+    var part = w
+    var f: Option<ref sy.Field> = None
+    if k != sy.TUPLE {
+        f = sy.sym(w).list
+        if n.val != 0 {
+            for v in sy.fields(f) { if u16(v.ty) + 1 == n.val { f = sy.values(v) } }
+        }
+    }
+    for a in fr.items(fr.as_call(n).args) {
+        var t = part
+        if let Some(x) = f {
+            t = sy.subst(x.ty, w)
+            f = sy.behind(x)
+        } else if a.next != None {
+            t = sy.to(part)
+            part = sy.other(part)
+        }
+        a.a = fit(a.a, t)
+    }
+    n.ty = w
     return n
 }
 // A part that was just taken is one to write through if that is wanted, and what is to write
