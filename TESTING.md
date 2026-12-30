@@ -20,6 +20,29 @@ What both compilers have to agree on, and the examples for each rule, are in [CO
 
 None of them is enough alone. Of the mistakes with range checks, for example, some were found by the proofs and some by programs made by chance.
 
+## What is needed
+
+Most of the tests need only Git and Rust: no 6809 board, and no image of an OS.
+
+```
+git clone https://github.com/jl1nie/turboku
+cd turboku
+cargo test --release
+```
+
+| To check | Needed | Where from |
+|---|---|---|
+| All tests, both compilers side by side, compiling itself | Git, Rust 1.95 or later | [rustup.rs](https://rustup.rs) |
+| What the 6809 does (the tests above use it) | The emulator [rs6809](https://github.com/jl1nie/rs6809) | Nothing to do: Cargo gets a fixed version from GitHub with the first build |
+| Running on the real FUZIX | A disk image and the source of FUZIX, a C compiler, make | The releases of [nano6809](https://github.com/jl1nie/nano6809); the last chapter of [DEMO.md](DEMO.md) tells how |
+| Running on the real NitrOS-9 | The source of rs6809, a ROM to start from and a disk with the OS, Python 3.12 or later and others | The README of rs6809; chapter 6 of [OS9.md](OS9.md) tells how |
+| Running on the board | A Tang Nano 20K | [DEMO.md](DEMO.md) |
+| The proofs | Lean 4.37.1 | See [Proofs in Lean](#proofs-in-lean) |
+
+The ROM and the disk of NitrOS-9 are not in this repository, as it is not clear that they may be passed on. Get them from where they come from, as the README of rs6809 says. With `KU_OS9` set to the disk that was made and `KU_RS6809` to the folder of rs6809, `cargo test --release --test os9` uses the real NitrOS-9 too. Without them that one test ends without doing anything.
+
+This was tried on Linux on x86-64. It takes about 1 GB of disk.
+
 ## All tests
 
 ```
@@ -87,7 +110,7 @@ Expressions, 32-bit integers, iterators, owned types, failing and others have ge
 | Cleaning up of owned types | `KU_DROPS` (`drops`) | `KU_LIVES` |
 | Failing, values in strings | `KU_FAILS`, `KU_TEXTS` (`options`) | the same |
 
-**Limits:** only mistakes in what the generator writes are found. One that goes outside an array with `x / (32767 - y)` was not seen in several thousand programs, as none had this form. Once it was added, 2 of 60 programs showed it. After a mistake it helps more to add its form to the generator than to run more programs.
+**Limits:** only mistakes in what the generator writes are found. One that goes outside an array with `x / (32767 - y)` was not seen in several thousand programs, as none had this form. Once it was added, 2 of about 1,000 programs showed it. After a mistake it helps more to add its form to the generator than to run more programs.
 
 ## The table of range checks
 

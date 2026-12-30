@@ -73,7 +73,9 @@ impl Near {
             20..=27 => {
                 let a = self.int(t, d - 1);
                 let op = *self.r.of(&[Op::Div, Op::Rem]);
-                let b = match self.r.n(4) {
+                let b = match self.r.n(5) {
+                    // What is left of a large number.
+                    4 => { let n = loop { let n = *self.r.of(&EDGES); if wrap(t, n) == n { break n } }; self.pool.push(n); let (n, v) = (self.num(t, n), self.one(t)); self.bin(Op::Sub, n, v) }
                     0 => { let l = self.length(); let l = self.to(t, l); if known(&l) == Some(0) { self.one(t) } else { l } }
                     1 => { let n = self.some(t); self.num(t, if n == 0 { 3 } else { n }) }
                     _ => self.one(t),

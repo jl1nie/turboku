@@ -222,7 +222,7 @@ const EACH: u64 = 1;
 const LONG: u64 = 90;
 fn quiet() {
     std::panic::set_hook(Box::new(|i| WHY.with(|w| match &mut *w.borrow_mut() {
-        Some(w) => *w = format!("{} {}", i.location().map_or("", |l| l.file().rsplit('/').next().unwrap()), i.payload_as_str().unwrap_or("")),
+        Some(w) => *w = format!("{} {}", i.location().map_or("", |l| l.file().rsplit('/').next().unwrap()), i.payload().downcast_ref::<&str>().copied().or(i.payload().downcast_ref::<String>().map(|s| s.as_str())).unwrap_or("")),
         None => eprintln!("{i}"),
     })))
 }
