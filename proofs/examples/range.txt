@@ -1,0 +1,859 @@
+# C1 0で割った商（変数に入れる）
+= index out of range at $ [255]
+fn f(s: []u8, i: u16, z: u16) -> u8 {
+    if i >= s.len { return 1 }
+    let m = i / z
+    return s[m]
+}
+fn main() {
+    var a: [4]u8
+    for i in 0..4 { a[i] = 7 }
+    var z: u16 = 1
+    if a[0] == 7 { z = 0 }
+    print("{f(a[..], 2, z)}")
+}
+# C2 0で割った商（直に）
+= index out of range at $ [255]
+fn f(s: []u8, i: u16, z: u16) -> u8 {
+    if i >= s.len { return 1 }
+    return s[i / z]
+}
+fn main() {
+    var a: [4]u8
+    for i in 0..4 { a[i] = 7 }
+    var z: u16 = 1
+    if a[0] == 7 { z = 0 }
+    print("{f(a[..], 2, z)}")
+}
+# C3 空のスライスの長さで余りを取る
+= index out of range at $ [255]
+fn f(s: []u8, i: u16) -> u8 { return s[i % s.len] }
+fn main() {
+    var a: [4]u8
+    for i in 0..4 { a[i] = 7 }
+    var n: u16 = 1
+    if a[0] == 7 { n = 0 }
+    print("{f(a[..n], 2)}")
+}
+# C4 32767でないと分かったu16
+= index out of range at $ [255]
+var t: [33]u8
+var v: u16 = 60000
+fn main() {
+    let x = v
+    if x != 32767 { t[x / 1000] = 5
+        print("{t[1]}") }
+}
+# C5 引いた差の桁あふれ
+= index out of range at $ [255]
+var t: [40]u8
+var v: u16 = 33000
+var w: u8 = 0
+fn main() {
+    let x = v
+    let y = w
+    if x >= 32000 && u16(y) <= x {
+        let s = t[..]
+        let r = s[10..(x - 32000) - (u16(y) + 1000)]
+        print("{r.len}") }
+}
+# C6 大きい数に足して引く
+= index out of range at $ [255]
+var t: [40]u8
+var v: u16 = 32768
+var w: u16 = 32800
+fn main() {
+    let x = v
+    let y = w
+    if x >= 32768 && x < y {
+        let one = y - y + 1
+        let s = t[..]
+        let r = s[10..(x + one) - 32760]
+        print("{r.len}") }
+}
+# C7 比べる途中で変える
+= index out of range at $ [255]
+var t: [8]u8
+fn main() {
+    var i: u8 = 0
+    if i < { i = 200
+        8 } { t[i] = 1
+        print("{i}") }
+}
+# C8 比べる途中でreplaceで変える
+= index out of range at $ [255]
+var t: [8]u8
+fn main() {
+    var i: u8 = 0
+    if i < 8 - replace(i, 200) { t[i] = 1
+        print("{i}") }
+}
+# C3w 空のスライスから別の変数に書く
+= index out of range at $ [255]
+var t: [4]u8
+var secret: [4]u8
+var n: u16 = 0
+fn put(s: []mut u8, i: u16) { s[i % s.len] = 99 }
+fn main() {
+    for i in 0..60 { put(t[..n], i) }
+    print("{secret[0]} {secret[3]}")
+}
+# C4w
+= index out of range at $ [255]
+var t: [33]u8
+var secret: [40]u8
+var v: u16 = 33000
+fn main() {
+    let x = v
+    if x != 32767 { t[x / 1000] = 99 }
+    print("{secret[0]}")
+}
+# C5w
+= index out of range at $ [255]
+var t: [40]u8
+var secret: [4]u8
+var v: u16 = 33000
+var w: u8 = 0
+fn main() {
+    let x = v
+    let y = w
+    if x >= 32000 && u16(y) <= x {
+        let r: []mut u8 = t[10..(x - 32000) - (u16(y) + 1000)]
+        r[30] = 99 }
+    print("{secret[0]}") }
+# C7w
+= index out of range at $ [255]
+var t: [8]u8
+var secret: [4]u8
+fn main() {
+    var i: u16 = 0
+    if i < { i = 8
+        8 } { t[i] = 99 }
+    print("{secret[0]}") }
+# C1w
+= index out of range at $ [255]
+var secret: [4]u8
+var t: [4]u8
+fn put(s: []mut u8, i: u16, z: u16) { if i < s.len { let m = i / z
+  s[m] = 99 } }
+var z: u16 = 0
+fn main() {
+    put(t[..], 2, z)
+    print("{secret[3]}") }
+# D1 rev の下の端の変数を中で変える
+= 9 8 7 6 5 \n8
+fn main() {
+    var k: u8 = 5
+    for i in (k..10).rev() { k = 8
+        print("{i} ") }
+    print("\n{k}")
+}
+# D2 for の上の端の変数を中で変える
+= 0 1 2 \n6
+fn main() {
+    var n: u8 = 3
+    for i in 0..n { n = 6
+        print("{i} ") }
+    print("\n{n}")
+}
+# D3 広い範囲の step_by
+= 656
+fn main() {
+    var c: u16 = 0
+    var k: u16 = 0
+    for i in (0..65535).step_by(200) { c += 1 }
+    for i in (k..65535).step_by(200) { c += 1 }
+    print("{c}")
+}
+# D4 クロージャの引数を中で変える
+! 6 constant
+var a: [8]u8
+var b: [8]u8
+fn main() {
+    for i in 0..8 { a[i] = i
+        b[i] = 100 }
+    let t = (0..8).map(|i| { i += 4
+        a[i] }).sum()
+    print("{t}")
+}
+# D5 クロージャが添字を変える
+= index out of range at $ [255]
+var a: [8]u8
+fn go(f: &fn()) { f() }
+fn main() {
+    var i: u8 = 0
+    if i < 8 { go(|| { i = 200 })
+        a[i] = 1
+        print("{i}") }
+}
+# D6 replaceで添字を変える
+= index out of range at $ [255]
+var a: [8]u8
+fn main() {
+    var i: u8 = 0
+    if i < 8 { let old = replace(i, 200)
+        a[i] = 1
+        print("{i} {old}") }
+}
+# D7 代入先の添字を右辺で変える
+= 7index out of range at $ [255]
+var a: [8]u8
+fn main() {
+    var i: u8 = 200
+    a[i] = { i = 3
+        7 }
+    print("{a[3]}")
+    a[i] = { i = 200
+        7 }
+    print("{i}")
+}
+# D8 二重の添字
+= 7 200
+var m: [4][4]u8
+fn main() {
+    var i: u8 = 2
+    var j: u8 = 1
+    m[i][{ i = 200
+        1 }] = 7
+    print("{m[2][1]} {i}")
+}
+# D9 u32の条件
+= 22index out of range at $ [255]
+var a: [8]u8
+var v: u32 = 0x10002
+fn main() {
+    let w = v
+    if w < 0x10008 { let i = u16(w)
+        a[i] = 1
+        print("{i}") }
+    if u8(w) < 8 { let i = u16(w)
+        a[i] = 2
+        print("{i}") }
+    if w >= 8 && w < 0x20000 { let i = u16(w) - 8
+        a[i] = 2
+        print("{i}") }
+}
+# D10 符号の違う型変換
+= index out of range at $ [255]
+var a: [128]u8
+var v: i8 = -1
+var u: u8 = 200
+fn main() {
+    let x = v
+    let y = u
+    let z = i8(y)
+    if x < 8 { let i = u8(x)
+        if y > 100 { let k = u8(z)
+            a[k] = 3
+            print("{k}") }
+        a[i] = 1
+        print("{i}") }
+}
+# D11 シフトの回数が大きい
+= 6
+var a: [8]u8
+var n: u8 = 16
+fn main() {
+    let k = n
+    let x: u16 = 4000
+    a[x >> k] = 5
+    let y: u8 = 7
+    a[y << k] = 6
+    print("{a[0]}")
+}
+# D12 最小値の割り算
+= index out of range at $ [255]
+var a: [130]u8
+var v: i8 = -128
+var o: i8 = -1
+fn main() {
+    let x = v
+    let y = o
+    let z = x / y
+    if x < 0 && y < 0 { a[u8(z)] = 5
+      a[z] = 4 
+        print("{z}") }
+}
+# C6b 大きい数に足して引く
+= index out of range at $ [255]
+var t: [40]u8
+var v: u16 = 32768
+var w: u16 = 32800
+var o: u16 = 1
+fn main() {
+    let x = v
+    let y = w
+    let one = o
+    if x >= 32768 && x < y && one == 1 {
+        let s = t[..]
+        let r = s[10..(x + one) - 32760]
+        print("{r.len}") }
+}
+# C6c dがあふれる
+= index out of range at $ [255]
+var t: [40]u8
+var v: u16 = 20
+var w: u16 = 60000
+var o: u16 = 32000
+var q: u16 = 1000
+fn main() {
+    let x = v
+    let y = w
+    let a = o
+    let b = q
+    if a == 32000 && b == 1000 && y >= 60000 && x < 30 {
+        let c = (x + a) + b
+        let r = t[10..c - 32760]
+        print("{r.len}") }
+}
+# C6d LEASTへのあふれ
+= 
+var t: [40]u8
+var v: i16 = -32000
+var o: i16 = 1000
+fn main() {
+    let x = v
+    let a = o
+    if x > -32001 && x < -31999 && a == 1000 {
+        let c = x - a
+        if c < 5 { t[u16(c - 32000)] = 1
+        print("{c}") } }
+}
+# C10 for の i を u8 に縮める
+= ok
+var t: [8]u8
+var v: u16 = 300
+fn main() {
+    let n = v
+    for i in 0..n { let k = u8(i)
+      if i >= 256 && k < 8 { t[i - 256] = 1
+        t[k] = 2 } }
+    print("ok")
+}
+# C11 i8の範囲
+= -128 index out of range at $ [255]
+var t: [200]u8
+var v: i8 = 127
+fn main() {
+    var i = v
+    if i > 100 { i += 1
+        print("{i} ")
+        t[i] = 1 }
+}
+# C12 積
+= index out of range at $ [255]
+var t: [40]u8
+var v: u8 = 20
+fn main() {
+    let x = v
+    if x < 21 { t[x * x] = 1
+       t[u16(x) * 40] = 1
+       print("{x * x}") }
+}
+# C13 引数の範囲 再帰
+= aindex out of range at $ [255]
+var t: [16]u8
+fn f(i: u8, n: u8) { if n == 0 { return }
+  t[i] = 1
+  f(i + 3, n - 1) }
+fn main() { f(0, 3)
+  print("a")
+  f(4, 6)
+  print("b") }
+# C14 引数の範囲 表の中の関数
+= index out of range at $ [255]
+var t: [16]u8
+fn f(i: u8) { t[i] = 1 }
+let tab: [2]fn(u8) = [f, f]
+fn main() { f(3)
+  tab[1](20)
+  print("b") }
+# C15 引数の範囲 貸した関数
+= index out of range at $ [255]
+var t: [16]u8
+fn f(i: u8) { t[i] = 1 }
+fn go(g: &fn(u8)) { g(20) }
+fn main() { f(3)
+  go(&f)
+  print("b") }
+# C16 引数の範囲 dropの関数
+= index out of range at $ [255]
+var t: [16]u8
+own struct F { n: u8 } drop bye
+fn bye(f: F) { let F(k) = f
+ t[k] = 1 }
+fn main() { { let a = F(3) }
+  { let a = F(20) }
+  print("b") }
+# C17 引数の範囲 nextの関数とスライスの長さ
+= 7 14 index out of range at $ [255]
+var t: [16]u8
+struct It { n: u8 } next step
+fn step(i: &mut It) -> Option<u8> { if i.n > 30 { return None }
+  i.n += 7
+  return Some(i.n) }
+fn put(k: u8, s: []mut u8) { s[k] = 1
+  if s.len > 3 { s[3] = 1 } }
+fn main() { for x in It(0) { put(x, t[..])
+   print("{x} ") } }
+# C18 閉じた関数の中のクロージャ
+= aindex out of range at $ [255]
+var t: [16]u8
+fn f(i: u8) { let g = i
+  each(|k| { t[g + k] = 1 })
+  t[g] = 1 }
+fn each(h: &fn(u8)) { h(0)
+  h(12) }
+fn main() { f(3)
+  print("a")
+  f(5)
+  print("b") }
+# C19 比べる式の中の比べる式
+= index out of range at $ [255]
+var t: [8]u8
+fn main() {
+    var i: u8 = 0
+    if i < 8 && { i = 100
+        true } { t[i] = 1
+        print("{i}") }
+}
+# C20 ||と!
+= index out of range at $ [255]
+var t: [8]u8
+fn main() {
+    var i: u8 = 0
+    if !(i >= 8 || { i = 100
+        false }) { t[i] = 1
+        print("{i}") }
+}
+# C21 sから切った先のブロック
+= 6 5index out of range at $ [255]
+var t: [8]u8
+fn main() {
+    var i: u16 = 2
+    let r = t[i..{ i = 5
+       8 }]
+    print("{r.len} {i}")
+    i = 7
+    let q = t[i..{ i = 0
+       3 }]
+    print("{q.len}")
+}
+# C22 長さと、スライスの付け替え
+= index out of range at $ [255]
+var t: [8]u8
+var u: [100]u8
+fn main() {
+    var s: []u8 = u[..]
+    let n = s.len
+    s = t[..]
+    for i in 0..n { sink += s[i] }
+    print("x")
+}
+var sink: u8
+# C23 ループの中の付け替え
+= index out of range at $ [255]
+var t: [8]u8
+var u: [100]u8
+fn main() {
+    var s: []u8 = u[..]
+    for i in 0..s.len { sink += s[i]
+       if i == 5 { s = t[..] } }
+    print("x")
+}
+var sink: u8
+# C21b 切り出しの両端の読む順
+= index out of range at $ [255]
+var t: [8]u8
+var secret: [8]u8
+fn main() {
+    var i: u16 = 7
+    let q: []mut u8 = t[i..{ i = 0
+       3 }]
+    for k in 0..q.len { q[k] = 99 }
+    print("{q.len} {secret[0]}")
+}
+# C21c 関数の呼び出しで変わるグローバル
+= index out of range at $ [255]
+var t: [8]u8
+var secret: [8]u8
+var i: u16 = 7
+fn e() -> u16 { i = 0
+  return 3 }
+fn main() {
+    let q: []mut u8 = t[i..e()]
+    for k in 0..q.len { q[k] = 99 }
+    print("{q.len} {secret[0]}")
+}
+# C21d スライスから
+= index out of range at $ [255]
+var t: [8]u8
+var secret: [8]u8
+fn main() {
+    var i: u16 = 7
+    let s: []mut u8 = t[..]
+    let q: []mut u8 = s[i..{ i = 0
+       3 }]
+    for k in 0..q.len { q[k] = 99 }
+    print("{q.len} {secret[0]}")
+}
+# C21e replaceで
+= index out of range at $ [255]
+var t: [8]u8
+var secret: [8]u8
+fn main() {
+    var i: u16 = 7
+    let q: []mut u8 = t[i..replace(i, 0) - 4]
+    for k in 0..q.len { q[k] = 99 }
+    print("{q.len} {secret[0]}")
+}
+# C21f 関数の引数として
+= index out of range at $ [255]
+var t: [8]u8
+var secret: [8]u8
+fn w(q: []mut u8) { for k in 0..q.len { q[k] = 99 }
+    print("{q.len} {secret[0]}") }
+fn main() {
+    var i: u16 = 7
+    w(t[i..{ i = 0
+       3 }])
+}
+# C24 定数で
+= index out of range at $ [255]
+var t: [65]u8
+var v: u16 = 32765
+var w: u16 = 40000
+fn go(s: []mut u8) {
+    let x = v
+    let y = w
+    if s.len > 66 { return }
+    if x >= 32765 && y >= 32766 && x <= y - 5 && x <= s.len + 32700 {
+        s[((x + 2) - 32760) - 32760] = 9
+        print("written") }
+}
+fn main() { go(t[..]) }
+# C25 足す途中で変える
+= index out of range at $ [255]
+var t: [8]u8
+var secret: [300]u8
+fn main() {
+    var i: u16 = 200
+    t[i + { i = 3
+       1 }] = 99
+    print("{i} {secret[193]} {secret[192]}")
+}
+# C25b 足す途中でreplace
+= index out of range at $ [255]
+var t: [8]u8
+var secret: [300]u8
+fn main() {
+    var i: u16 = 200
+    t[i + replace(i, 3)] = 99
+    print("{i}")
+}
+# C25c 足す途中で変える、変数に入れる
+= index out of range at $ [255]
+var t: [8]u8
+var secret: [300]u8
+fn main() {
+    var i: u16 = 200
+    let k = i + { i = 3
+       1 }
+    t[k] = 99
+    print("{k} {secret[193]}")
+}
+# C25d 読む添字
+= index out of range at $ [255]
+var t: [8]u8
+var secret: [300]u8
+fn main() {
+    var i: u16 = 200
+    let k = t[i + { i = 3
+       1 }]
+    print("{k}")
+}
+# C25e 割り算
+= index out of range at $ [255]
+var t: [8]u8
+fn main() {
+    var i: u16 = 200
+    let k = i / { i = 3
+       1 }
+    t[k] = 1
+    print("{k}")
+}
+# C26 引数の範囲と読む順
+= index out of range at $ [255]
+var t: [8]u8
+fn f(k: u16, n: u16) { t[k] = 1
+  print("{k}") }
+fn main() {
+    var i: u16 = 200
+    f(i, { i = 3
+       1 })
+}
+# C27 二重の添字と読む順
+= index out of range at $ [255]
+var t: [8][4]u8
+fn main() {
+    var i: u16 = 200
+    t[i][{ i = 3
+       1 }] = 9
+    print("{i}")
+}
+# C28 for の両端の読む順
+= 200201xxx
+var t: [8]u8
+fn main() {
+    var i: u16 = 200
+    for k in i..{ i = 3
+       202 } { t[k - 197] = 1
+        print("{k}") }
+    for k in 0..i { print("x") }
+}
+# C29 for の上の端の後で変わる
+= 01234567
+var t: [8]u8
+fn main() {
+    var i: u16 = 0
+    for k in { i = 9
+       0 }..8 { t[k] = i as u8
+       print("{k}") }
+}
+# E3 配列
+= index out of range at $ [255]
+var t: [4]u8
+var big: u16 = 32700
+fn main() {
+    let y = big
+    let z = 32767 - y
+    if z <= 32766 {
+        t[32766 - z] = 9
+        print("written {32766 - z}")
+    }
+}
+# E4 32767 - y で割る
+= index out of range at $ [255]
+var t: [4]u8
+var big: u16 = 32766
+var q: u16 = 200
+fn main() {
+    let y = big
+    let x = q
+    t[x / (32767 - y)] = 9
+    print("written {x / (32767 - y)}")
+}
+# E5 32767 - y で割る（読む）
+= index out of range at $ [255]
+var big: u16 = 32766
+fn at(s: []u8, x: u16, y: u16) -> u8 {
+    if s.len == 0 { return 1 }
+    return s[x / (32767 - y)]
+}
+fn main() {
+    var a: [4]u8
+    var q: u16 = 200
+    if big == 7 { q = 1 }
+    print("{at(a[..], q, big)}")
+}
+# E6 32767 - y で余り
+= 2index out of range at $ [255]
+var t: [4]u8
+var big: u16 = 32767
+fn main() {
+    let y = big
+    let x = big - 32765
+    print("{x % (32767 - y)}")
+    t[x / (32767 - y)] = 9
+    print("written")
+}
+# G1 足す途中で変える、スライスの長さと
+= index out of range at $ [255]
+var t: [8]u8
+fn at(s: []u8, k: u16) -> u8 {
+    var i = k
+    if s.len > 4 { return s[i + { i = 3
+        1 }] }
+    return 7
+}
+fn main() { print("{at(t[..], 200)}") }
+# G1b 引く
+= index out of range at $ [255]
+var t: [8]u8
+fn at(s: []u8, k: u16) -> u8 {
+    var i = k
+    if s.len > 4 { return s[i - { i = 3
+        1 }] }
+    return 7
+}
+fn main() { print("{at(t[..], 200)}") }
+# G2 切る元が終わりを変える
+= index out of range at $ [255]
+var t: [8]u8
+fn at(k: u16, j: u16) -> u8 {
+    var i = k
+    let s = t[..]
+    let r = ({ i = 200
+        s })[..i]
+    if j < i { return r[j] }
+    return 7
+}
+fn main() { print("{at(2, 100)}") }
+# G2b 逆に
+= 1 0
+var t: [8]u8
+fn at(k: u16, j: u16) -> u8 {
+    var i = k
+    let s = t[..]
+    let r = ({ i = 1
+        s })[..i]
+    print("{r.len} ")
+    if j < i { return r[j] }
+    return 7
+}
+fn main() { print("{at(5, 0)}") }
+# G3 添字の元が添字を変える
+= index out of range at $ [255]
+var t: [8]u8
+fn at(k: u16) -> u8 {
+    var i = k
+    let s = t[..]
+    return ({ i = 200
+        s })[i]
+}
+fn main() { print("{at(2)}") }
+# G4 配列の行の添字と
+= index out of range at $ [255]
+var t: [4][4]u8
+fn main() {
+    var i: u16 = 2
+    t[{ i = 200
+      1 }][i] = 9
+    print("{i}")
+}
+# G5 終わりの式が始まりを変える
+= 3
+var t: [8]u8
+fn at(k: u16) -> u16 {
+    var i = k
+    let s = t[..]
+    let r = s[i..{ i = 0
+        8 }]
+    return r.len
+}
+fn main() { print("{at(5)}") }
+# G6 二重に切る
+= 2 0
+var t: [8]u8
+fn at(k: u16, j: u16) -> u8 {
+    var i = k
+    let s = t[..]
+    let r = s[..{ i = 5
+        i }][..{ i = 2
+        i }]
+    print("{r.len} ")
+    if j < i { return r[j] }
+    return 7
+}
+fn main() { print("{at(2, 1)}") }
+# G7 二重に切った長さ
+= index out of range at $ [255]
+var t: [8]u8
+fn at(j: u16) -> u8 {
+    var i: u16 = 0
+    let s = t[..]
+    if s.len < 8 { return 1 }
+    let r = s[..{ i = 5
+        i }][..{ i = 2
+        i }]
+    if j < 4 { return r[j] }
+    return 7
+}
+fn main() { print("{at(3)}") }
+# G7b 名前なしで続けて添字
+= 0
+var t: [8]u8
+fn at(j: u16) -> u8 {
+    var i: u16 = j
+    let s = t[..]
+    return s[..i][..{ i = 2
+        i }][{ i = 6
+        1 }]
+}
+fn main() { print("{at(5)}") }
+# G7c 長さが変わる元
+= 0 0
+var t: [8]u8
+fn at(j: u16) -> u8 {
+    var i: u16 = j
+    let r = ({ i = 7
+        t[..] })[..i][..{ i = 1
+        3 }]
+    if j < 3 { return r[j] }
+    return r[i + 1]
+}
+fn main() { print("{at(2)} {at(5)}") }
+# G8 始まりが終わりを変える
+= 0 index out of range at $ [255]
+var t: [8]u8
+fn at(j: u16) -> u8 {
+    var i: u16 = 2
+    let s = t[..]
+    let r = s[{ i = 7
+        1 }..i]
+    if j < 3 { return r[j + 3] }
+    return r[j]
+}
+fn main() { print("{at(2)} {at(6)}") }
+# G9 終わりが始まりの変数を変える
+= index out of range at $ [255]
+var t: [8]u8
+fn at(j: u16) -> u8 {
+    var i: u16 = 6
+    let s = t[..]
+    let r = s[i..{ i = 1
+        8 }]
+    if j < 7 { return r[j] }
+    return 1
+}
+fn main() { print("{at(5)}") }
+# G10 2つの添字
+= index out of range at $ [255]
+var t: [8]u8
+var u: [8][8]u8
+fn main() {
+    var i: u16 = 200
+    let x = u[i & 7][{ i = 9
+      i }]
+    print("{x}")
+}
+# G11 添字の中で添字の変数を変える
+= 02
+var t: [8]u8
+var w: [8]u8
+fn main() {
+    var i: u16 = 200
+    t[2] = 7
+    let x = w[t[i & 7] + t[{ i = 2
+       i }]]
+    print("{x}")
+    print("{i}")
+}
+# G12 書く値が添字を変える
+= index out of range at $ [255]
+var t: [8]u8
+fn main() {
+    var i: u16 = 2
+    t[i] = { i = 200
+      9 }
+    print("{t[2]} {i}")
+}
+# G13 += の値が添字を変える
+= index out of range at $ [255]
+var t: [8]u8
+fn main() {
+    var i: u16 = 2
+    t[i] += { i = 200
+      9 }
+    print("{t[2]} {i}")
+}

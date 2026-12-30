@@ -56,15 +56,16 @@ pub const KINDS: &[(&str, &[&str])] = &[
 ];
 
 pub fn all() -> Vec<Case> {
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/rules");
-    let mut names: Vec<_> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|e| e == "txt")).collect();
+    // Those of the proofs are in the same form.
+    let from = std::env::var("RULES").unwrap_or("tests/rules".into());
+    let mut names: Vec<_> = std::fs::read_dir(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(&from)).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|e| e == "txt")).collect();
     names.sort();
     let mut out: Vec<Case> = vec![];
     for p in names {
         let name = p.file_name().unwrap().to_str().unwrap().to_string();
         let mut rule = String::new();
         for (i, l) in std::fs::read_to_string(&p).unwrap().lines().enumerate() {
-            let place = format!("tests/rules/{name}:{}", i + 1);
+            let place = format!("{from}/{name}:{}", i + 1);
             if let Some(r) = l.strip_prefix("# ") {
                 rule = r.into()
             } else if let Some(w) = l.strip_prefix("= ") {
