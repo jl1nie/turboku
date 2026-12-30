@@ -89,6 +89,18 @@ fn main(args: []mut *u8) -> u8 {
         at = sy.after(at)
     }
     decl.lists = mem.at(mem.low)
+    // All types are known: nobody would close what a node holds.
+    at = sy.first
+    while at != last {
+        if at.what & sy.KIND == sy.TYPE && at.flags & sy.NODE != 0 {
+            if sy.has_owner(at.ty) {
+                fr.open(at)
+                lex.wrong(why.A_NODE_CANNOT, sy.name(at))
+            }
+            at.pos = 0
+        }
+        at = sy.after(at)
+    }
     lex.file = 1
     let Some(main) = sy.find(1, token.MAIN) else { lex.bad(why.THERE_IS_NO_FN) }
     decl.now(main)

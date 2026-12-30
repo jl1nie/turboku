@@ -13,6 +13,8 @@ use std::rc::Rc;
 pub enum Ty {
     U8, I8, U16, I16, U32, I32, Bool, Void,
     Ptr(Rc<Ty>),
+    /// Leads to a node, which `new` has made: always there, and always of the kind it was made as.
+    Ref(Rc<Ty>),
     Arr(u32, Rc<Ty>),
     /// Address and number of elements, two words.
     Slice(Rc<Ty>, bool),
@@ -114,6 +116,10 @@ pub(crate) struct StructDef {
     pub drop: Option<usize>,
     /// What a `for` calls to get the next value.
     pub next: Option<usize>,
+    /// Its values are nodes: made by `new` only, and reached by a ref only.
+    pub node: bool,
+    /// What gives the memory for them.
+    room: Option<usize>,
     module: usize,
 }
 /// In memory: a tag byte, then the values; the size is that of the largest variant.
@@ -121,7 +127,11 @@ pub(crate) struct StructDef {
 pub(crate) struct EnumDef {
     pub name: String,
     params: Vec<String>,
+    /// The names of what all variants have; their values stand first in each of `variants`.
+    pub common: Vec<String>,
     pub variants: Vec<(String, Vec<Ty>)>,
+    pub node: bool,
+    room: Option<usize>,
     module: usize,
 }
 #[derive(Debug, Clone)]
@@ -310,16 +320,25 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
             return err(l, format!("'{n}' is already defined on line {p}"));
         }
         match it {
-            Item::Struct { name, params, own, .. } => {
+            Item::Struct { name, params, own, room, .. } => {
+                if let Some((_, l)) = room && (*own || !params.is_empty()) {
+                    return err(*l, "what new makes can be neither own nor have type parameters");
+                }
                 cx.struct_ids.insert(name.clone(), cx.structs.len());
-                cx.structs.push(StructDef { name: name.clone(), params: params.clone(), fields: vec![], own: *own, drop: None, next: None, module: top.module })
+                cx.structs.push(StructDef { name: name.clone(), params: params.clone(), fields: vec![], own: *own, drop: None, next: None, node: room.is_some(), room: None, module: top.module })
             }
-            Item::Enum { name, params, variants, line } => {
+            Item::Enum { name, params, common, variants, room, line } => {
+                if let Some((_, l)) = room && !params.is_empty() {
+                    return err(*l, "what new makes can be neither own nor have type parameters");
+                }
+                if room.is_none() && !common.is_empty() {
+                    return err(*line, "only an enum that ends in new has fields that all variants share");
+                }
                 if variants.is_empty() || variants.len() > 256 {
                     return err(*line, "an enum has 1 to 256 variants");
                 }
                 cx.enum_ids.insert(name.clone(), cx.enums.len());
-                cx.enums.push(EnumDef { name: name.clone(), params: params.clone(), variants: vec![], module: top.module })
+                cx.enums.push(EnumDef { name: name.clone(), params: params.clone(), common: common.iter().map(|c| c.0.clone()).collect(), variants: vec![], node: room.is_some(), room: None, module: top.module })
             }
             _ => (),
         }
@@ -355,14 +374,15 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
                 let id = cx.struct_ids[name];
                 cx.structs[id].fields = v
             }
-            Item::Enum { name, params, variants, .. } => {
+            Item::Enum { name, params, common, variants, .. } => {
                 cx.tparams = params.clone();
+                let first: Vec<Ty> = common.iter().map(|c| cx.ty(&c.1)).collect::<Res<_>>()?;
                 let mut v: Vec<(String, Vec<Ty>)> = Vec::new();
                 for (n, tys, l) in variants {
                     if v.iter().any(|v| v.0 == *n) {
                         return err(*l, format!("variant '{n}' is there twice"));
                     }
-                    v.push((n.clone(), tys.iter().map(|t| cx.ty(t)).collect::<Res<_>>()?))
+                    v.push((n.clone(), first.iter().cloned().map(Ok).chain(tys.iter().map(|t| cx.ty(t))).collect::<Res<_>>()?))
                 }
                 cx.tparams.clear();
                 let id = cx.enum_ids[name];
@@ -417,6 +437,28 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
         }
     }
     cx.funcs = cx.sigs.len();
+    for top in items {
+        *file = top.file.clone();
+        let (name, r, line, is_enum) = match &top.item {
+            Item::Struct { name, room: Some(r), line, .. } => (name, r, *line, false),
+            Item::Enum { name, room: Some(r), line, .. } => (name, r, *line, true),
+            _ => continue,
+        };
+        let Some(&f) = cx.fn_ids.get(&r.0) else { return err(r.1, format!("there is no fn '{}'", r.0)) };
+        let s = &cx.sigs[f];
+        if s.lent != [Lend::No] || s.params[0] != Ty::U16 || s.ret != Ty::Ptr(Rc::new(Ty::U8)) {
+            return err(r.1, format!("'{}' has to be a fn(u16) -> *u8, which gives so many bytes", r.0));
+        }
+        let t = if is_enum { Ty::Enum(cx.enum_ids[name], Rc::default()) } else { Ty::Struct(cx.struct_ids[name], Rc::default()) };
+        if cx.own(&t) {
+            return err(line, "a node cannot hold what has an owner: nobody would close it when the nodes are thrown away");
+        }
+        match t {
+            Ty::Enum(i, _) => cx.enums[i].room = Some(f),
+            Ty::Struct(i, _) => cx.structs[i].room = Some(f),
+            _ => unreachable!(),
+        }
+    }
     for top in items {
         *file = top.file.clone();
         cx.file = top.file.clone();
@@ -647,6 +689,7 @@ impl Cx {
             Ty::Bool => "bool".into(),
             Ty::Void => "nothing".into(),
             Ty::Ptr(t) => format!("*{}", self.show(t)),
+            Ty::Ref(t) => format!("ref {}", self.show(t)),
             Ty::Arr(n, t) => format!("[{n}]{}", self.show(t)),
             Ty::Slice(t, m) => format!("[]{}{}", if *m { "mut " } else { "" }, self.show(t)),
             Ty::List(n, t) => format!("[..{n}]{}", self.show(t)),
@@ -679,7 +722,7 @@ impl Cx {
             Ty::Var(_) | Ty::Param(_) => return err(line, "the size of this type is not known here"),
             Ty::Void => 0,
             Ty::U8 | Ty::I8 | Ty::Bool => 1,
-            Ty::U16 | Ty::I16 | Ty::Ptr(_) | Ty::Fn(_) => 2,
+            Ty::U16 | Ty::I16 | Ty::Ptr(_) | Ty::Ref(_) | Ty::Fn(_) => 2,
             Ty::Clo(_) | Ty::Slice(..) | Ty::U32 | Ty::I32 => 4,
         })
     }
@@ -781,6 +824,9 @@ impl Cx {
                             size = size.max(s);
                             if Some(n) == variant {
                                 off = o
+                            } else if variant.is_none() {
+                                // What all of them have.
+                                off = o[..self.enums[*i].common.len()].to_vec()
                             }
                         }
                         Err(e) => bad = Some(e),
@@ -802,7 +848,7 @@ impl Cx {
         let Ty::Enum(i, a) = t else { return None };
         let v = &self.enums[*i].variants;
         let n = v.iter().position(|v| !v.1.is_empty())?;
-        (v.len() == 2 && v[1 - n].1.is_empty() && v[n].1.len() == 1 && matches!(subst(&v[n].1[0], a), Ty::Ptr(_) | Ty::Fn(_))).then_some(n)
+        (v.len() == 2 && v[1 - n].1.is_empty() && v[n].1.len() == 1 && matches!(subst(&v[n].1[0], a), Ty::Ptr(_) | Ty::Ref(_) | Ty::Fn(_)) && !self.enums[*i].node).then_some(n)
     }
     /// The struct Error that every program has, unless it has its own.
     fn error(&self) -> Option<usize> {
@@ -821,7 +867,7 @@ impl Cx {
     /// Zeros would be a pointer to nowhere in it.
     fn points(&self, t: &Ty) -> bool {
         match t {
-            Ty::Ptr(_) | Ty::Fn(_) => true,
+            Ty::Ptr(_) | Ty::Ref(_) | Ty::Fn(_) => true,
             Ty::Struct(i, a) => self.structs[*i].fields.iter().any(|f| self.points(&subst(&f.1, a))),
             Ty::Enum(i, a) => self.niche(t).is_none() && self.enums[*i].variants[0].1.iter().any(|f| self.points(&subst(f, a))),
             Ty::Arr(_, t) => self.points(t),
@@ -830,13 +876,14 @@ impl Cx {
     }
     /// It is a pointer, or none.
     fn pointer(&self, t: &Ty) -> bool {
-        matches!(t, Ty::Ptr(_)) || self.niche(t).is_some()
+        matches!(t, Ty::Ptr(_) | Ty::Ref(_)) || self.niche(t).is_some()
     }
     /// Width of a value in registers: 1 (B), 2 (D), 3 (tag in B, the rest in X); 0 for memory only.
     fn w(&self, t: &Ty) -> u8 {
         match t {
+            t if self.node(t) => 0,
             Ty::U8 | Ty::I8 | Ty::Bool => 1,
-            Ty::U16 | Ty::I16 | Ty::Ptr(_) | Ty::Fn(_) => 2,
+            Ty::U16 | Ty::I16 | Ty::Ptr(_) | Ty::Ref(_) | Ty::Fn(_) => 2,
             Ty::Enum(i, a) => match self.size(t, 0) {
                 Ok(n @ 1..=3) if self.enums[*i].variants.iter().all(|v| v.1.iter().all(|f| self.w(&subst(f, a)) != 0)) => n as u8,
                 _ => 0,
@@ -869,7 +916,7 @@ impl Cx {
         }
     }
     fn unset(&self, name: &str, t: &Ty) -> String {
-        if matches!(t, Ty::Ptr(_) | Ty::Fn(_)) {
+        if matches!(t, Ty::Ptr(_) | Ty::Ref(_) | Ty::Fn(_)) {
             format!("'{name}' needs a value; if it may be missing, make it an Option<{}>", self.show(t))
         } else {
             format!("'{name}' holds pointers, so it needs a value; those that may be missing are an Option<*T>")
@@ -892,7 +939,34 @@ impl Cx {
         }
         format!("<{}>", a.iter().map(|t| self.show(t)).collect::<Vec<_>>().join(", "))
     }
+    /// The name of a global, or of all nodes of a type, which count as one.
+    pub(crate) fn global_name(&self, g: usize) -> String {
+        match g.checked_sub(crate::borrow::NODES) {
+            None => self.globals[g].0.clone(),
+            Some(n) if n % 2 == 0 => format!("nodes of {}", self.structs[n / 2].name),
+            Some(n) => format!("nodes of {}", self.enums[n / 2].name),
+        }
+    }
+    pub(crate) fn node(&self, t: &Ty) -> bool {
+        match t {
+            Ty::Struct(i, _) => self.structs[*i].node,
+            Ty::Enum(i, _) => self.enums[*i].node,
+            _ => false,
+        }
+    }
+    /// The bytes that `new` takes: a variant gets no more than it needs.
+    fn node_size(&self, t: &Ty, variant: Option<usize>, line: u32) -> Res<u32> {
+        let Ty::Enum(i, _) = t else { return self.size(t, line) };
+        self.enums[*i].variants[variant.unwrap()].1.iter().try_fold(1, |n, t| Ok(n + self.size(t, line)?))
+    }
     fn ty(&self, t: &TyE) -> Res<Ty> {
+        let r = self.any_ty(t)?;
+        if self.node(&r) {
+            return err(t.line, format!("{0} is made by new, so it stands behind ref only; write ref {0}", self.show(&r)));
+        }
+        Ok(r)
+    }
+    fn any_ty(&self, t: &TyE) -> Res<Ty> {
         Ok(match &t.k {
             TK::Name(n) => match n.as_str() {
                 "u8" => Ty::U8,
@@ -924,6 +998,13 @@ impl Cx {
             }
             TK::Fn(p, r) => Ty::Fn(self.fn_ty(p, r)?),
             TK::Ptr(p) => Ty::Ptr(Rc::new(self.ty(p)?)),
+            TK::Ref(p) => {
+                let r = self.any_ty(p)?;
+                if !self.node(&r) {
+                    return err(t.line, format!("a ref leads to what new makes, and {0} is not made that way; end its definition in new and what gives the memory", self.show(&r)));
+                }
+                Ty::Ref(Rc::new(r))
+            }
             TK::Slice(e, m) => Ty::Slice(Rc::new(self.ty(e)?), *m),
             TK::List(n, e) => {
                 let v = self.cval(n)?.v;
@@ -1223,6 +1304,8 @@ pub(crate) struct FnCx<'a> {
     pre: Vec<S>,
     /// The left side of the next operator is what a place holds, read after the right side.
     late: bool,
+    /// Behind `new`: a node may be made.
+    making: bool,
     pub cx: &'a mut Cx,
     slots: Vec<Slot>,
     pub vars: Vec<LVar>,
@@ -1284,6 +1367,7 @@ impl<'a> FnCx<'a> {
         FnCx {
             pre: vec![],
             late: false,
+            making: false,
             cx, slots: vec![], vars: vec![], scope: vec![vec![]], lits: vec![], ranges: vec![],
             loops: 0, chained: false, ret: Ty::Void, sink: None, goal: None, outlet: None, left: false, ivars: vec![], out: None, boxed: vec![], split: vec![],
             clos: vec![], level: 0, pairs: HashMap::new(), caught: vec![], block_var: None, first: 0, envs: vec![], up: vec![], used: vec![],
@@ -1535,6 +1619,8 @@ impl<'a> FnCx<'a> {
                 _ => t.clone(),
             },
             Ty::Ptr(p) => Ty::Ptr(Rc::new(self.res(p))),
+            // A node has no type parameters.
+            Ty::Ref(_) => t.clone(),
             Ty::Arr(n, p) => Ty::Arr(*n, Rc::new(self.res(p))),
             Ty::Slice(p, m) => Ty::Slice(Rc::new(self.res(p)), *m),
             Ty::List(n, p) => Ty::List(*n, Rc::new(self.res(p))),
@@ -1747,7 +1833,7 @@ impl<'a> FnCx<'a> {
     fn looked(&mut self, e: &Expr) -> Res<TE> {
         let line = e.line;
         let mut e = self.expr(e)?;
-        if let Ty::Ptr(t) = self.res(&e.ty)
+        if let Ty::Ptr(t) | Ty::Ref(t) = self.res(&e.ty)
             && let Ty::Enum(..) = *t
         {
             e = self.behind(e, &t, line)
@@ -1854,6 +1940,76 @@ impl<'a> FnCx<'a> {
         }
         let all = all.into_iter().map(|l| if let Link::Is(c) = l { c } else { unreachable!() });
         Ok(Test::Is(all.reduce(|a, b| both(a, b, e.line)).unwrap()))
+    }
+    /// Whether `&&` joins a `let` that looks at a tag to something, and none that takes an owner.
+    fn finds(&mut self, e: &Expr) -> bool {
+        fn lets<'a>(e: &'a Expr, out: &mut Vec<(&'a Expr, &'a Expr)>) {
+            match &e.k {
+                EK::Bin(BinOp::LAnd, a, b) => {
+                    lets(a, out);
+                    lets(b, out)
+                }
+                EK::Let(p, v) => out.push((p, v)),
+                _ => (),
+            }
+        }
+        fn plain(e: &Expr) -> bool {
+            matches!(e.k, EK::Name(_)) || matches!(&e.k, EK::Field(a, _) if plain(a))
+        }
+        let mut all = vec![];
+        lets(e, &mut all);
+        let mut tag = false;
+        for (p, v) in all {
+            let n = match &p.k {
+                EK::Name(n) | EK::Call(n, _) | EK::Variant(_, n, _) | EK::Field(_, n) => n.as_str(),
+                _ => return false,
+            };
+            if matches!(n, "Some" | "None" | "Ok" | "Err") {
+                // What is in it shows only where the value is a plain one.
+                if !plain(v) {
+                    return false;
+                }
+                let Ok(x) = self.expr(v) else { return false };
+                let t = self.res(&x.ty);
+                if self.cx.own(&t) || contains_var(&t) {
+                    return false;
+                }
+                continue;
+            }
+            tag = true;
+            // Which enum it is, the name of the variant says well enough.
+            for i in 0..self.cx.enums.len() {
+                if self.cx.enums[i].variants.iter().any(|v| v.0 == n) && (!self.cx.enums[i].params.is_empty() || self.cx.own(&Ty::Enum(i, Rc::default()))) {
+                    return false;
+                }
+            }
+        }
+        tag
+    }
+    /// Those conditions, in their order.
+    fn steps(&mut self, e: &Expr, all: &mut Vec<Link>) -> Res<()> {
+        match &e.k {
+            EK::Bin(BinOp::LAnd, a, b) => {
+                self.steps(a, all)?;
+                self.steps(b, all)?
+            }
+            EK::Let(p, v) => {
+                let x = self.looked(v)?;
+                if self.cx.own(&self.res(&x.ty)) {
+                    return err(e.line, "internal: an owner in steps");
+                }
+                let (k, binds) = self.pattern(p, &x, true)?;
+                all.push(Link::Take(x, k, binds))
+            }
+            _ => {
+                let c = self.cond(e)?;
+                match all.last_mut() {
+                    Some(Link::Is(d)) => *d = both(d.clone(), c, e.line),
+                    _ => all.push(Link::Is(c)),
+                }
+            }
+        }
+        Ok(())
     }
     /// The conditions that `&&` joins, if there is a `let` among them.
     fn links(&mut self, e: &Expr, all: &mut Vec<Link>) -> Res<()> {
@@ -1963,11 +2119,13 @@ impl<'a> FnCx<'a> {
         let t = self.cx.variant(id, n, k.line)?;
         let mut binds = Vec::new();
         if !args.is_empty() {
-            let f: Vec<Ty> = self.cx.enums[id].variants[t].1.iter().map(|x| subst(x, &targs)).collect();
+            // What all variants have is read by name.
+            let skip = self.cx.enums[id].common.len();
+            let f: Vec<Ty> = self.cx.enums[id].variants[t].1[skip..].iter().map(|x| subst(x, &targs)).collect();
             if f.len() != args.len() {
                 return err(k.line, format!("'{n}' carries {} values, not {}", f.len(), args.len()));
             }
-            for (at, (a, t)) in args.iter().zip(f).enumerate() {
+            for (at, (a, t)) in args.iter().zip(f).enumerate().map(|(n, x)| (n + skip, x)) {
                 let Some((x, lent)) = a.named() else { return err(a.line, "expected a name for the value") };
                 if lent != Lend::No {
                     self.lend_part(e, x, lent, a.line)?;
@@ -2115,6 +2273,24 @@ impl<'a> FnCx<'a> {
                     out.push(TS::Never)
                 }
             }
+            SK::If(c, t, e) if want.is_none() && matches!(c.k, EK::Bin(BinOp::LAnd, ..)) && (e.is_empty() || leaves_at_end(t)) && self.finds(c) => {
+                // One question after the other, each inside of the one before it: no flag says how
+                // they came out. What stands behind `else` can come behind all of it.
+                self.scope.push(vec![]);
+                let mut all = vec![];
+                self.steps(c, &mut all)?;
+                let mut t = self.arm(t, &want)?;
+                self.end_scope(&mut t);
+                for l in all.into_iter().rev() {
+                    t = vec![match l {
+                        Link::Is(c) => TS::If(c, t, vec![]),
+                        Link::Take(x, k, binds) => TS::MatchE(x, vec![(vec![k as i64], binds, t)], vec![], false),
+                    }]
+                }
+                out.append(&mut t);
+                let b = self.arm(e, &want)?;
+                out.extend(b)
+            }
             SK::If(c, t, e) => {
                 self.scope.push(vec![]);
                 let s = match self.test(c)? {
@@ -2201,7 +2377,7 @@ impl<'a> FnCx<'a> {
             }
             SK::Match(e, arms, other) => {
                 let mut e = self.expr(e)?;
-                if let Ty::Ptr(t) = self.res(&e.ty)
+                if let Ty::Ptr(t) | Ty::Ref(t) = self.res(&e.ty)
                     && let Ty::Enum(..) = *t
                 {
                     e = self.behind(e, &t, line)
@@ -2299,18 +2475,31 @@ impl<'a> FnCx<'a> {
         for (keys, b) in arms {
             let mut tags = Vec::new();
             self.scope.push(vec![]);
-            let mut binds = Vec::new();
+            let (mut binds, mut first) = (Vec::new(), 0);
             for k in keys {
                 let (t, found) = self.pattern(k, &e, true)?;
                 if seen.contains(&t) {
                     return err(k.line, format!("'{}' is matched twice", self.cx.enums[id].variants[t].0));
                 }
-                if keys.len() > 1 && !found.is_empty() {
-                    return err(k.line, "alternatives with '|' cannot name values");
-                }
                 seen.push(t);
                 tags.push(t as i64);
-                binds.extend(found)
+                if tags.len() == 1 {
+                    binds = found;
+                    first = t;
+                    continue;
+                }
+                // Alternatives give the same names to values that lie in the same place.
+                let off = |n: usize| self.cx.layout(&self.res(&e.ty), Some(n), k.line).map(|l| l.0);
+                let (x, y) = (off(first)?, off(t)?);
+                let same = binds.len() == found.len() && found.iter().all(|(v, n)| binds.iter().any(|(w, m)| {
+                    let (a, b) = (&self.vars[*v], &self.vars[*w]);
+                    a.name == b.name && a.lent == b.lent && self.res(&a.ty) == self.res(&b.ty) && x[*m] == y[*n]
+                }));
+                if !same {
+                    return err(k.line, "alternatives with '|' can only name the same values, of the same type and in the same place");
+                }
+                let names = self.scope.last_mut().unwrap();
+                names.truncate(names.len() - found.len())
             }
             let mut b = self.arm(b, want)?;
             self.end_scope(&mut b);
@@ -2459,6 +2648,7 @@ impl<'a> FnCx<'a> {
                 let t = a.ty.clone();
                 te(TEK::Un(*op, Box::new(a)), t)
             }
+            EK::New(a) => return self.new_node(a, line),
             EK::Bin(op, a, b) => {
                 let (a, b) = (self.expr(a)?, self.expr(b)?);
                 self.bin(*op, a, b, line)
@@ -2595,6 +2785,17 @@ impl<'a> FnCx<'a> {
                 if n == "len" {
                     a = self.text(a)?
                 }
+                if let Ty::Ref(t) = self.res(&a.ty) {
+                    a = TE { k: TEK::Deref(Box::new(a)), ty: (*t).clone(), line };
+                    if let Ty::Enum(id, _) = &*t {
+                        let d = &self.cx.enums[*id];
+                        let Some(at) = d.common.iter().position(|f| f == n) else {
+                            return err(line, format!("not every {} has a field '{n}'; look which one it is, with match or if let", d.name));
+                        };
+                        let t = d.variants[0].1[at].clone();
+                        return te(TEK::Field(Box::new(a), at), t);
+                    }
+                }
                 if let Ty::Ptr(t) = self.res(&a.ty) {
                     // How long an array is stands in its type: nothing is read.
                     if n != "len" || !matches!(*t, Ty::Arr(..)) {
@@ -2639,6 +2840,10 @@ impl<'a> FnCx<'a> {
             EK::As(a, t) => {
                 let (a, t) = (self.expr(a)?, self.cx.ty(t)?);
                 let from = self.res(&a.ty);
+                let led = |t: &Ty| matches!(t, Ty::Ref(_)) || matches!(t, Ty::Enum(_, a) if matches!(a.first(), Some(Ty::Ref(_))));
+                if led(&from) || led(&t) {
+                    return err(line, "a ref comes from new and from nowhere else, and is nothing but a ref; 'as' does not make or change one");
+                }
                 let width = |t: &Ty| if t.wide() { 2 } else { self.cx.w(t) };
                 let fw = if matches!(from, Ty::Var(_)) { 2 } else { width(&from) };
                 let some = |t: &Ty| self.cx.niche(t).is_some();
@@ -2699,7 +2904,7 @@ impl<'a> FnCx<'a> {
     /// What this pointer leads to is looked at or changed.
     fn raw_at(&self, p: &TE) {
         // A text in the source is there for ever, and `index` knows its length.
-        if !matches!(p.k, TEK::Str(_)) && !matches!(p.k, TEK::Local(v) if self.vars[v].lent != Lend::No || self.vars[v].view != 0) {
+        if !matches!(self.res(&p.ty), Ty::Ref(_)) && !matches!(p.k, TEK::Str(_)) && !matches!(p.k, TEK::Local(v) if self.vars[v].lent != Lend::No || self.vars[v].view != 0) {
             self.cx.raw(p.line, "what a pointer leads to")
         }
     }
@@ -3291,7 +3496,54 @@ impl<'a> FnCx<'a> {
             _ => None,
         }
     }
+    /// Whether what gives the memory can change nothing about this value.
+    fn still(&self, e: &TE) -> bool {
+        match &e.k {
+            TEK::Int(_) | TEK::Str(_) => true,
+            TEK::Local(v) => !self.vars[*v].addr_taken,
+            TEK::Addr(a) => matches!(a.k, TEK::Local(_) | TEK::Global(_)),
+            TEK::Make(_, a) => a.iter().all(|a| self.still(a)),
+            _ => false,
+        }
+    }
+    /// new Variant(values): the values, then the memory, then the ref.
+    fn new_node(&mut self, a: &Expr, line: u32) -> Res<TE> {
+        if !matches!(a.k, EK::Name(_) | EK::Call(..) | EK::Variant(..) | EK::Field(..)) {
+            return err(line, "behind new stands a variant or a struct with its values");
+        }
+        self.making = true;
+        let x = self.expr(a);
+        self.making = false;
+        let x = x?;
+        let (k, args, ty) = match x {
+            TE { k: TEK::Make(k, args), ty, .. } if self.cx.node(&ty) => (k, args, ty),
+            x => return err(line, format!("new makes what is defined with new; {} is a plain value", self.cx.show(&self.res(&x.ty)))),
+        };
+        let room = match &ty {
+            Ty::Enum(i, _) => self.cx.enums[*i].room,
+            Ty::Struct(i, _) => self.cx.structs[*i].room,
+            _ => unreachable!(),
+        }.unwrap();
+        let mut b = vec![];
+        let calls = args.iter().any(|a| a.calls());
+        let args = args.into_iter().map(|a| if !matches!(a.k, TEK::Int(_)) && (calls || !self.still(&a)) { let t = a.ty.clone(); self.fresh_var(a, t, line, &mut b) } else { a }).collect();
+        let size = made(TEK::Int(self.cx.node_size(&ty, k, line)? as i64), Ty::U16, line);
+        let to = Ty::Ref(Rc::new(ty.clone()));
+        let p = made(TEK::Cast(Box::new(made(TEK::Call(room, vec![size]), Ty::Ptr(Rc::new(Ty::U8)), line))), to.clone(), line);
+        let p = self.fresh_var(p, to.clone(), line, &mut b);
+        b.push(TS::Init(made(TEK::Deref(Box::new(p.clone())), ty.clone(), line), made(TEK::Make(k, args), ty, line)));
+        Ok(made(TEK::Do(b, Box::new(p)), to, line))
+    }
+    /// Whether a value of this type can be made here.
+    fn may_make(&mut self, t: &Ty, line: u32) -> Res<()> {
+        if self.cx.node(t) && !std::mem::take(&mut self.making) {
+            return err(line, format!("a {} is made with new in front", self.cx.show(t)));
+        }
+        self.making = false;
+        Ok(())
+    }
     fn build(&mut self, id: usize, n: &str, args: &[Expr], line: u32) -> Res<TE> {
+        self.may_make(&Ty::Enum(id, Rc::default()), line)?;
         let t = self.cx.variant(id, n, line)?;
         let targs: Vec<Ty> = (0..self.cx.enums[id].params.len()).map(|_| self.fresh(Slot::Any)).collect();
         let f = self.cx.enums[id].variants[t].1.clone();
@@ -3303,6 +3555,7 @@ impl<'a> FnCx<'a> {
     }
     fn make_struct(&mut self, id: usize, args: &[Expr], line: u32) -> Res<TE> {
         self.cx.inside(id, line, "make one")?;
+        self.may_make(&Ty::Struct(id, Rc::default()), line)?;
         let targs: Vec<Ty> = (0..self.cx.structs[id].params.len()).map(|_| self.fresh(Slot::Any)).collect();
         let f: Vec<Ty> = self.cx.structs[id].fields.iter().map(|f| f.1.clone()).collect();
         // An Error may have a number behind its text.
@@ -3403,8 +3656,8 @@ impl<'a> FnCx<'a> {
                 } else if self.agg(&ta) && !ta.wide() || matches!(ta, Ty::Struct(..)) || ta == Ty::Void || matches!(ta, Ty::Enum(..)) && self.cx.w(&ta) != 1 && self.cx.niche(&ta).is_none() {
                     return err(line, format!("{} cannot be compared; use match or compare the parts", self.cx.show(&ta)));
                 }
-                if cmp && matches!(ta, Ty::Bool | Ty::Enum(..) | Ty::Fn(_)) && !matches!(op, Eq | Ne) {
-                    return err(line, "bool, enums and functions have no order");
+                if cmp && matches!(ta, Ty::Bool | Ty::Enum(..) | Ty::Fn(_) | Ty::Ref(_)) && !matches!(op, Eq | Ne) {
+                    return err(line, "bool, enums, refs and functions have no order");
                 }
                 if !self.unify(&a.ty, &b.ty) {
                     let (x, y) = (self.res(&a.ty), self.res(&b.ty));
@@ -4814,6 +5067,10 @@ pub(crate) fn subst(t: &Ty, a: &[Ty]) -> Ty {
         t => t.clone(),
     }
 }
+/// The last statement of the block leaves it for good.
+fn leaves_at_end(b: &[Stmt]) -> bool {
+    matches!(b.last(), Some(Stmt { k: SK::Return(_) | SK::Break(None) | SK::Continue, .. }))
+}
 /// Whether an index of this place is checked.
 fn checked(e: &TE) -> bool {
     match &e.k {
@@ -4854,6 +5111,7 @@ fn contains_var(t: &Ty) -> bool {
         Ty::Var(_) => true,
         Ty::Struct(_, a) | Ty::Enum(_, a) => a.iter().any(contains_var),
         Ty::Ptr(t) | Ty::Slice(t, _) | Ty::Arr(_, t) | Ty::List(_, t) => contains_var(t),
+        Ty::Ref(_) => false,
         Ty::Fn(f) => f.params.iter().any(contains_var) || contains_var(&f.ret),
         _ => false,
     }

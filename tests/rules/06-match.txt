@@ -586,3 +586,25 @@ fn clr(o: &mut Option<u16>) { o = None }
 fn main() { var a: Option<u16> = Some(1)
  if let Some(&n) = a { clr(&a)
   print("{n}") } }
+# 6.10 複数の種類で同じ名前を付けられるのは、同じ型の値が同じ場所にあるとき
+= 7 11 0
+enum V { A(u16, u8), B(u16, u8, u8), C }
+fn sum(v: V) -> u16 {
+    match v {
+        A(n, k) | B(n, k, _) => return n + u16(k)
+        C => return 0
+    }
+}
+fn main() { print("{sum(A(3, 4))} {sum(B(5, 6, 7))} {sum(C)}") }
+! 3 alternatives
+enum V { A(u16, u8), B(u8, u16) }
+fn f(v: V) {
+    match v { A(_, k) | B(k, _) => {} }
+}
+fn main() { }
+! 3 alternatives
+enum V { A(u16), B }
+fn f(v: V) {
+    match v { A(n) | B => {} }
+}
+fn main() { }

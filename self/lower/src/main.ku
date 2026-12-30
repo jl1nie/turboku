@@ -22,10 +22,12 @@ fn type() -> u8 {
     let t = load.byte()
     // The two bits between are for the stage that looks after slices.
     var ty = t & 15
+    // So is what it leads to.
+    if ty > sy.MEMORY { ty = sy.PTR }
     let v = ty == 9 || ty == sy.MEMORY && t & 64 != 0
     if ty == sy.MEMORY { ty = sy.memory(load.word()) }
     views = v
-    if t < 128 { return ty }
+    if t < 128 || ty == sy.PTR { return ty }
     // One with an owner has a number, and is told once.
     let i = load.byte()
     if i == sy.kinds {

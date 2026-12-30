@@ -59,9 +59,9 @@ impl Stays<'_, '_> {
                         return err(e.line, format!("this has the address of '{}', which is gone after the return", self.f.vars[v].name));
                     }
                 }
-                TS::Set(l, e) if Self::global(l) => {
+                TS::Set(l, e) | TS::Init(l, e) if self.global(l) => {
                     if let Some(v) = self.from(e) {
-                        return err(e.line, format!("a global would keep the address of '{}', which is gone when the function ends", self.f.vars[v].name));
+                        return err(e.line, format!("{} would keep the address of '{}', which is gone when the function ends", if Self::in_node(l) { "a node" } else { "a global" }, self.f.vars[v].name));
                     }
                 }
                 _ => (),
@@ -75,10 +75,19 @@ impl Stays<'_, '_> {
         }
         parts_of(e).into_iter().try_for_each(|e| self.ex(e))
     }
-    fn global(e: &TE) -> bool {
+    fn global(&self, e: &TE) -> bool {
         match &e.k {
             TEK::Global(_) => true,
-            TEK::Field(b, _) | TEK::Index(b, _, true) => Self::global(b),
+            // A node stays when the function ends.
+            TEK::Deref(b) => matches!(self.f.res(&b.ty), Ty::Ref(_)),
+            TEK::Field(b, _) | TEK::Index(b, _, true) => self.global(b),
+            _ => false,
+        }
+    }
+    fn in_node(e: &TE) -> bool {
+        match &e.k {
+            TEK::Deref(_) => true,
+            TEK::Field(b, _) | TEK::Index(b, _, true) => Self::in_node(b),
             _ => false,
         }
     }

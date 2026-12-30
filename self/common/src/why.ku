@@ -127,7 +127,19 @@ pub const IT_WOULD_BE: u8 = 123
 pub const EXPECTED: u8 = 124
 pub const FOUND: u8 = 125
 pub const THIS_MAY_HAVE: u8 = 126
-pub let texts: [127]*u8 = [
+pub const IS_MADE_BY_NEW: u8 = 127
+pub const NO_REF_LEADS: u8 = 128   // must be one more
+pub const ONLY_NODES_SHARE: u8 = 129
+pub const NODES_ARE_PLAIN: u8 = 130
+pub const GIVES_BYTES: u8 = 131
+pub const A_NODE_CANNOT: u8 = 132
+pub const BEHIND_NEW: u8 = 133
+pub const IS_A_PLAIN_VALUE: u8 = 134
+pub const NEEDS_NEW: u8 = 135   // must be one more
+pub const NOT_EVERY_ONE: u8 = 136
+pub const NO_REF_BY_AS: u8 = 137
+pub const ALTERNATIVES: u8 = 138
+pub let texts: [139]*u8 = [
     "the file of tokens is not complete",
     "expected a name",
     "expected end of statement",
@@ -255,4 +267,16 @@ pub let texts: [127]*u8 = [
     "expected ",
     ", found ",
     "this may have failed; use what it gives, or write let _ = in front to let it go",
+    "is made by new, so it stands behind ref only: write ref in front of it",
+    "is not made by new, so no ref leads to it; end its definition in new and what gives the memory",
+    "is a field of all variants; only an enum that ends in new has such",
+    "is made by new, so it can be neither own nor have type parameters",
+    "has to be a fn(u16) -> *u8, which gives so many bytes",
+    "is made by new, so it cannot hold what has an owner: nobody would close it",
+    "behind new stands a variant or a struct with its values",
+    "is a plain value; new makes what is defined with new",
+    "is made with new in front",
+    "is not in all variants; look which one it is, with match or if let",
+    "a ref comes from new and from nowhere else; 'as' does not make or change one",
+    "alternatives with '|' can only name the same values, of the same type and in the same place",
 ]

@@ -78,12 +78,18 @@ fn declare(m: *lex.Name, kind: u8, flags: u8) {
 }
 fn told(n: u8) -> ! { lex.bad(str.from(why.texts[n])) }
 // To the end of its line.
+var node: bool                  // `new` stood there in front of a name, outside of all brackets
 fn rest() {
+    node = false
+    var new = false
     while lex.tok != token.NL || lex.deep != 0 {
         if lex.tok == token.EOF {
             if lex.deep != 0 { told(why.A_BRACKET_IS) }
             break
         }
+        let name = lex.tok == token.NAME && lex.deep == 0
+        if name && new { node = true }
+        new = name && lex.name.n == token.NEW
         put.take()
     }
     put.newline()
@@ -222,6 +228,8 @@ fn declarations() {
         put.plain = kind == token.AN_ENUM
         rest()
         put.plain = false
+        // One with an owner is told that this cannot be.
+        if node && kind >= token.A_STRUCT && flags & token.IS_OWN == 0 { wrong.flags |= token.IS_NODE }
     }
     put.b(token.EOF)
     put.flush()

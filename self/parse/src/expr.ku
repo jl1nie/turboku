@@ -37,11 +37,50 @@ fn values(l: Option<*sy.Field>, of: u8, short: bool) -> Option<*fr.Item> {
     }
     return r.head
 }
+// ---- nodes ----
+pub var making: bool               // `new` stands in front
+var room: u16                   // how many bytes the last one takes
+// A value of this type is made here. Gives whether it is a node.
+fn makes(s: *sy.Sym) -> bool {
+    let new = making
+    making = false
+    if (s.flags & sy.NODE != 0) != new { lex.wrong(why.NEEDS_NEW - u8(new), sy.name(s)) }
+    return new
+}
+// Whether what gives the memory can change nothing about this value.
+fn still(e: *fr.Node) -> bool {
+    match e.op {
+        fr.CONST | fr.STR => return true
+        fr.LOCAL => return (e.a as *fr.Var).flags & fr.VADDR == 0
+        fr.ADDR => return e.a.op == fr.LOCAL || e.a.op == fr.GLOB
+        fr.MAKE => {
+            for a in fr.items((e as *fr.Call).args) { if !still(a.a) { return false } }
+            return true
+        }
+        _ => return false
+    }
+}
+// Behind `new`: the values first, then the memory, and then they go there.
+fn new() -> *fr.Node {
+    let before = fr.acts - fr.makes
+    making = true
+    let x = name(lex.id())
+    if making { lex.bad(why.BEHIND_NEW) }
+    let size = fr.word(room)
+    var l = fr.List(None, None)
+    let act = fr.acts - fr.makes != before
+    for a in fr.items((x as *fr.Call).args) { if a.a.op != fr.CONST && (act || !still(a.a)) { a.a = fr.kept(a.a, &l) } }
+    let p = fr.temp(sy.make(sy.PTR, x.ty, 0, sy.REF))
+    if let Some(f) = sy.sym(x.ty).drops { fr.starts(&l, p, fr.taken_as(p.ty, ops.calls(f, ops.these(size, None)))) }
+    fr.starts(&l, fr.one(fr.DEREF, x.ty, p), x)
+    return fr.after(&l, p)
+}
 fn build(s: *sy.Sym, n: u16) -> *fr.Node {
+    let node = makes(s)
     let v = ops.variant(s, n)
     let t = ops.opened(s)
     let a = values(sy.values(v), t, false)
-    if a == None && sy.k(t) == sy.ENUM && s.val == 0 && sy.size(t) == 1 { return fr.constant(t, u16(v.ty)) }
+    if node { room = sy.sum(sy.values(v), t) + 1 } else if a == None && sy.k(t) == sy.ENUM && s.val == 0 && sy.size(t) == 1 { return fr.constant(t, u16(v.ty)) }
     return fr.made(t, a, u16(v.ty) + 1)
 }
 // A variable by its name. That of an outer function is reached by way of what it left.
@@ -221,9 +260,12 @@ fn symbol(s: *sy.Sym) -> *fr.Node {
     }
     if sy.k(s.ty) == sy.STRUCT {
         fr.inside(s)
+        let node = makes(s)
         let t = ops.opened(s)
         // An Error may have a number behind its text.
-        return fr.made(t, values(s.list, t, s.what & sy.FILE == 0 && s.what & sy.KIND == sy.TYPE && sy.name(s) == token.ERROR), 0)
+        let a = values(s.list, t, s.what & sy.FILE == 0 && s.what & sy.KIND == sy.TYPE && sy.name(s) == token.ERROR)
+        if node { room = sy.sum(s.list, t) }
+        return fr.made(t, a, 0)
     }
     lex.left()
     let n = expr()
@@ -247,6 +289,7 @@ fn replaced(a: *fr.Node, l: &mut fr.List) -> *fr.Node {
 }
 var lending: bool               // what comes is lent on
 fn name(n: u16) -> *fr.Node {
+    if n == token.NEW && lex.tok == token.NAME { return new() }
     if n == token.NONE { lex.wrong(why.IS_NOT_DEFINED, n) }
     let may = lending || lex.tok == '('
     lending = false
@@ -478,17 +521,24 @@ fn member(x: *fr.Node, n: u16) -> *fr.Node {
     if fr.kind(a) == sy.PTR { a = fr.deref(a) }
     let t = fr.typed(a)
     if sy.k(t) == sy.LIST { return list_call(a, n) }
-    if sy.k(t) != sy.STRUCT { lex.wrong(why.IS_ASKED_OF, n) }
+    let node = sy.k(t) == sy.ENUM && sy.is_node(t)
+    if sy.k(t) != sy.STRUCT && !node { lex.wrong(why.IS_ASKED_OF, n) }
     let s = sy.sym(t)
     fr.inside(s)
     var rest = s.list
     var off: u16 = 0
+    if node && let Some(v) = rest {
+        rest = sy.values(v)
+        off = 1
+    }
     while let Some(f) = rest {
+        if node && f.step & sy.COMMON == 0 { lex.wrong(why.NOT_EVERY_ONE, n) }
         let e = sy.subst(f.ty, t)
         if f.name == n { return ops.piece(a, off, e) }
         off += sy.size(e)
         rest = sy.behind(f)
     }
+    if node { lex.wrong(why.NOT_EVERY_ONE, n) }
     lex.wrong(why.IS_NOT_IN_THAT_STRUCT, n)
 }
 // push, pop and clear.
@@ -569,7 +619,7 @@ pub fn unary() -> *fr.Node {
         match lex.tok {
             token.AT => {
                 lex.next()
-                if fr.kind(e) != sy.PTR { lex.bad(why.WORKS_ON_POINTERS) }
+                if !sy.raw(e.ty) { lex.bad(why.WORKS_ON_POINTERS) }
                 e = fr.deref(e)
             }
             '.' => {

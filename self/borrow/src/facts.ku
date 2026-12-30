@@ -11,7 +11,7 @@ pub const CHANGE: u16 = 0x8000      // a global; without it a function that is c
 pub const GIVES: u16 = 0x4000       // the result leads to this global, or to what this function gives
 pub const VALUE: u16 = 0x3fff   // who is called is only known when it runs
 var places: *u16 = say.NOWHERE as *u16 // of each function, where they are and 1
-struct Node { next: Option<*Node>, w: u16 }
+pub struct Node { next: Option<*Node>, w: u16 }
 var list: Option<*Node>         // of the function at hand
 var seen: *u8 = say.NOWHERE as *u8 // a byte for each symbol: 1 changes, 2 calls, 4 gives
 var values: Option<*Node>       // functions that are used as values
@@ -41,10 +41,26 @@ fn unknown() {
     n.* = Node(list, VALUE)
     list = Some(n)
 }
-// Those that are values stay in the symbols: bit 8.
-pub fn value(f: u16) { seen[f] |= 8 }
+// Those that are values stay in the symbols: bit 8. Gives whether it is one already.
+pub fn value(f: u16) -> bool {
+    let was = seen[f] & 8 != 0
+    seen[f] |= 8
+    return was
+}
+// This one was only handed to a function: who does that calls it.
+pub fn passed(f: u16, was: bool) {
+    if !was { seen[f] &= ~8 }
+    calls(f)
+}
+// What is known of the function at hand, until `done`; the next one begins with nothing.
+pub fn apart() -> Option<*Node> {
+    let l = list
+    again()
+    return l
+}
 // All is known about this function; the memory below `mem.low` is free again.
-pub fn done(id: u16) {
+pub fn done(id: u16, l: Option<*Node>) {
+    list = l
     places[id] = mem.low + 1
     let f = mem.keep(sizeof(Fact)) as *Fact
     f.n = 0

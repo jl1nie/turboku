@@ -36,7 +36,9 @@ fn all_common() {
     lex.count = load.word()
     lex.text_at = u32(load.word()) << 16
     lex.text_at |= u32(load.word())
-    sy.owners = load.byte() != 0
+    let some = load.byte()
+    sy.owners = some & 1 != 0
+    sy.nodes = some & 2 != 0
     types()
     // It has to be behind what this stage has, and to end where the stack begins.
     let from = load.word()

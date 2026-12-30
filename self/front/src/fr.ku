@@ -192,8 +192,10 @@ pub fn call_of(op: u8, ty: u8, args: Option<*Item>) -> *Call {
     c.args = args
     return c
 }
+pub var makes: u8                   // how many of those are MAKEs
 pub fn made(ty: u8, args: Option<*Item>, val: u16) -> *Node {
     let n = call_of(MAKE, ty, args) as *Node
+    makes += 1
     n.val = val
     return n
 }

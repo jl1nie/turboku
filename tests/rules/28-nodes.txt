@@ -1,0 +1,383 @@
+# 28.1 `new` と関数の名前で終わる定義は、ノードの型になる
+= 7 4
+use room
+struct Num { n: u16, w: u8 } new room.take
+fn main() {
+    let x = new Num(7, 1)
+    print("{x.n} {room.used + 1}")
+}
+@ room
+unsafe
+var pool: [100]u8
+pub var used: u16
+pub fn take(n: u16) -> *u8 {
+    let p = &pool[used]
+    used += n
+    return p
+}
+! 1 node
+struct S { a: u8 } new give
+fn give(n: u8) -> u8 { return n }
+fn main() { }
+! 1 name
+struct S { a: u8 } new give
+fn main() { }
+! 3 node
+use room
+own struct F { n: u8 } drop shut
+struct S { f: Option<F> } new room.take
+fn shut(f: F) { let F(_) = f }
+fn main() { }
+@ room
+unsafe
+var pool: [100]u8
+pub fn take(n: u16) -> *u8 { return &pool[0] }
+# 28.2 ノードは `ref` でだけ扱う。`ref` は必ずノードを指す
+! 3 node
+use room
+struct S { a: u8 } new room.take
+var g: [2]S
+fn main() { }
+@ room
+unsafe
+var pool: [100]u8
+pub fn take(n: u16) -> *u8 { return &pool[0] }
+! 3 node
+use room
+struct S { a: u8 } new room.take
+fn f(s: *S) { }
+fn main() { }
+@ room
+unsafe
+var pool: [100]u8
+pub fn take(n: u16) -> *u8 { return &pool[0] }
+! 2 node
+struct S { a: u8 }
+fn f(s: ref S) { }
+fn main() { }
+! 4 unset
+use room
+struct S { a: u8 } new room.take
+fn f(s: ref S) { }
+fn main() { var s: ref S; f(s) }
+@ room
+unsafe
+var pool: [100]u8
+pub fn take(n: u16) -> *u8 { return &pool[0] }
+= 2 true
+use room
+struct S { a: u8, next: Option<ref S> } new room.take
+var first: Option<ref S>
+fn main() {
+    let none = first == None
+    first = Some(new S(1, first))
+    first = Some(new S(2, first))
+    if let Some(s) = first { print("{s.a} {none}") }
+}
+@ room
+unsafe
+var pool: [100]u8
+var used: u16
+pub fn take(n: u16) -> *u8 {
+    let p = &pool[used]
+    used += n
+    return p
+}
+# 28.3 値を求め、メモリをもらい、そこに入れる。種類ごとに必要な分だけもらう
+= 9 3 4 2
+use room
+enum E {
+    line: u8
+    Byte(u8)
+    Word(u16)
+    None_
+} new room.take
+fn main() {
+    let a = new Byte(9, 1).line
+    print("{a}")
+    print(" {room.last}")
+    new Word(1, 1).line = 2
+    print(" {room.last}")
+    new None_(1).line = 2
+    print(" {room.last}")
+}
+@ room
+unsafe
+var pool: [100]u8
+var used: u16
+pub var last: u16
+pub fn take(n: u16) -> *u8 {
+    let p = &pool[used]
+    used += n
+    last = n
+    return p
+}
+= 5 7
+use room
+struct S { a: u16, b: u8 } new take
+var n: u16 = 5
+fn take(k: u16) -> *u8 {
+    n = 7
+    return room.take(k)
+}
+fn main() {
+    let s = new S(n, 1)
+    print("{s.a} {n}")
+}
+@ room
+unsafe
+var pool: [100]u8
+pub fn take(n: u16) -> *u8 { return &pool[0] }
+! 4 node
+use room
+enum E { A(u8), B } new room.take
+fn f(e: ref E) { }
+fn main() { let e = A(1) }
+@ room
+unsafe
+var pool: [100]u8
+pub fn take(n: u16) -> *u8 { return &pool[0] }
+! 2 node
+struct S { a: u8 }
+fn main() { let s = new S(1) }
+# 28.4 どの種類にもある値は、名前で読み書きする
+= 4 6
+use room
+enum E {
+    line: u8
+    A(u8)
+    B(u16)
+} new room.take
+fn set(e: ref E) { e.line += 1 }
+fn main() {
+    let e = new B(3, 6)
+    set(e)
+    if let B(n) = e { print("{e.line} {n}") }
+}
+@ room
+unsafe
+var pool: [100]u8
+pub fn take(n: u16) -> *u8 { return &pool[0] }
+! 4 node
+use room
+enum E { line: u8, A(u8), B } new room.take
+fn main() { }
+fn f(e: ref E) -> u8 { return e.a }
+@ room
+unsafe
+var pool: [100]u8
+pub fn take(n: u16) -> *u8 { return &pool[0] }
+! 1 node
+enum E { line: u8, A(u8), B }
+fn main() { }
+# 28.5 中身は `match` などで取り出す。`&mut` で、その場で書き換える
+= 12 5
+use room
+enum E { Num(u16), Sum(ref E, ref E), Name(ref V) } new room.take
+struct V { n: u16 } new room.take
+fn value(e: ref E) -> u16 {
+    match e {
+        Num(n) => return n
+        Sum(a, b) => return value(a) + value(b)
+        Name(v) => return v.n
+    }
+}
+fn main() {
+    let v = new V(4)
+    let e = new Sum(new Num(3), new Name(v))
+    if let Sum(&mut a, _) = e { a = new Num(8) }
+    print("{value(e)} ")
+    v.n = 5
+    if let Sum(_, b) = e { print("{value(b)}") }
+}
+@ room
+unsafe
+var pool: [100]u8
+var used: u16
+pub fn take(n: u16) -> *u8 {
+    let p = &pool[used]
+    used += n
+    return p
+}
+! 4 missing
+use room
+enum E { A, B, C } new room.take
+fn f(e: ref E) {
+    match e { A => {}, B => {} }
+}
+fn main() { }
+@ room
+unsafe
+var pool: [100]u8
+pub fn take(n: u16) -> *u8 { return &pool[0] }
+# 28.6 計算、順序、変換はできず、全体は書き換えられない。同じノードかは `==` で分かる
+= true false
+use room
+struct S { a: u8 } new room.take
+fn main() {
+    let a = new S(1)
+    let b = a
+    let c = new S(1)
+    print("{a == b} {a == c}")
+}
+@ room
+unsafe
+var pool: [100]u8
+var used: u16
+pub fn take(n: u16) -> *u8 {
+    let p = &pool[used]
+    used += n
+    return p
+}
+! 4 type
+use room
+struct S { a: u8 } new room.take
+fn main() { }
+fn f(s: ref S) { let x = s + 1 }
+@ room
+unsafe
+var pool: [100]u8
+pub fn take(n: u16) -> *u8 { return &pool[0] }
+! 4 node
+use room
+struct S { a: u8 } new room.take
+fn main() { }
+fn f(s: ref S) { let x = s < s }
+@ room
+unsafe
+var pool: [100]u8
+pub fn take(n: u16) -> *u8 { return &pool[0] }
+! 5 node
+unsafe
+use room
+struct S { a: u8 } new room.take
+fn main() { }
+fn f(s: ref S) { let x = s as *u8 }
+@ room
+unsafe
+var pool: [100]u8
+pub fn take(n: u16) -> *u8 { return &pool[0] }
+! 5 node
+unsafe
+use room
+struct S { a: u8 } new room.take
+fn main() { }
+fn f(s: ref S, t: ref S) { s.* = t.* }
+@ room
+unsafe
+var pool: [100]u8
+pub fn take(n: u16) -> *u8 { return &pool[0] }
+# 28.7 ノードの中の enum を見ている間は、同じ型のどのノードの enum も変えられない
+! 7 borrow
+use room
+enum T { Off, On(u8) }
+struct S { t: T } new room.take
+fn main() { }
+fn f(a: ref S, b: ref S) {
+    if let On(&mut n) = a.t {
+        b.t = Off
+        n = 1
+    }
+}
+@ room
+unsafe
+var pool: [100]u8
+pub fn take(n: u16) -> *u8 { return &pool[0] }
+= 5
+use room
+enum E { A(u8), B } new room.take
+fn main() {
+    let e = new A(3)
+    if let A(&mut n) = e {
+        more(e)
+        n += 1
+    }
+    if let A(n) = e { print("{n}") }
+}
+fn more(e: ref E) { if let A(&mut n) = e { n += 1 } }
+@ room
+unsafe
+var pool: [100]u8
+pub fn take(n: u16) -> *u8 { return &pool[0] }
+# 28.8 ローカル変数のアドレスや、引数で受け取ったスライスは、ノードに入れられない
+! 6 escape
+use room
+struct S { s: []u8 } new room.take
+fn main() { }
+fn f() {
+    var a: [3]u8
+    let s = new S(a[..])
+}
+@ room
+unsafe
+var pool: [100]u8
+pub fn take(n: u16) -> *u8 { return &pool[0] }
+! 4 escape
+use room
+struct S { s: []u8 } new room.take
+fn main() { }
+fn f(t: []u8) { let s = new S(t) }
+@ room
+unsafe
+var pool: [100]u8
+pub fn take(n: u16) -> *u8 { return &pool[0] }
+# 28.9 `new` と `ref` は、ほかの場所ではただの名前
+= 4
+fn new(n: u8) -> u8 { return n + 1 }
+fn main() {
+    let ref = new(3)
+    print("{ref}")
+}
+# 28.2 ほかのファイルの型でも同じ
+= 7 2 9
+use tree
+fn value(e: ref tree.Ex) -> u16 {
+    match e {
+        Num(n) => return n
+        Sum(a, b) => return value(a) + value(b)
+        Name(v) => {
+            v.uses += 1
+            return v.n
+        }
+    }
+}
+fn main() {
+    let v = new tree.Var(4, 0)
+    let e = new tree.Ex.Sum(1, tree.num(3), new tree.Ex.Name(1, v))
+    print("{value(e)} ")
+    if let Sum(_, b) = e && let Name(w) = b { print("{value(b) - 3 + u16(w.uses) - 1} ") }
+    e.w = 9
+    print("{e.w}")
+}
+@ tree
+use room
+pub enum Ex {
+    w: u8
+    Num(u16)
+    Sum(ref Ex, ref Ex)
+    Name(ref Var)
+} new room.take
+pub struct Var { n: u16, uses: u8 } new room.take
+pub fn num(n: u16) -> ref Ex { return new Num(2, n) }
+@ room
+unsafe
+var pool: [100]u8
+var used: u16
+pub fn take(n: u16) -> *u8 {
+    let p = &pool[used]
+    used += n
+    return p
+}
+! 4 private
+use tree
+fn main() { }
+fn f(v: ref tree.Var) -> u16 { return v.n }
+fn g() { let x = new tree.Hidden(1) }
+@ tree
+use room
+pub struct Var { n: u16 } new room.take
+struct Hidden { n: u16 } new room.take
+@ room
+unsafe
+var pool: [100]u8
+pub fn take(n: u16) -> *u8 { return &pool[0] }

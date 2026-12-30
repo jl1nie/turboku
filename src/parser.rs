@@ -239,13 +239,14 @@ impl P {
             };
             let drop = if own { told("drop")? } else { None };
             let next = told("next")?;
-            return Ok(Item::Struct { name, own, params, fields, drop, next, line });
+            let room = self.room()?;
+            return Ok(Item::Struct { name, own, params, fields, drop, next, room, line });
         }
         if self.eat("enum") {
             let name = self.id()?;
             let params = self.tparams()?;
             self.want("{")?;
-            let mut variants = Vec::new();
+            let (mut common, mut variants) = (Vec::new(), Vec::new());
             loop {
                 self.newlines();
                 if self.eat("}") {
@@ -253,6 +254,13 @@ impl P {
                 }
                 let l = self.line();
                 let n = self.id()?;
+                if variants.is_empty() && self.eat(":") {
+                    common.push((n, self.ty()?));
+                    if !self.eat(",") {
+                        self.end()?
+                    }
+                    continue;
+                }
                 let mut v = Vec::new();
                 if self.eat("(") {
                     while !self.is(")") {
@@ -268,9 +276,23 @@ impl P {
                     self.end()?
                 }
             }
-            return Ok(Item::Enum { name, params, variants, line });
+            let room = self.room()?;
+            return Ok(Item::Enum { name, params, common, variants, room, line });
         }
         err(line, format!("expected fn, var, let, const, struct or enum, found {}", self.show()))
+    }
+    /// `new take`: values of this type are nodes, and that function gives the memory.
+    fn room(&mut self) -> Res<Option<(String, u32)>> {
+        if !matches!(self.peek(), T::Id(s) if s == "new") {
+            return Ok(None);
+        }
+        self.id()?;
+        let line = self.line();
+        let mut n = self.id()?;
+        if self.eat(".") {
+            n = format!("{n}.{}", self.id()?)
+        }
+        Ok(Some((n, line)))
     }
     fn tparams(&mut self) -> Res<Vec<String>> {
         let mut v = Vec::new();
@@ -314,7 +336,11 @@ impl P {
     }
     fn ty(&mut self) -> Res<TyE> {
         let line = self.line();
-        let k = if self.eat("*") {
+        // `ref` and `new` are words only in front of a name.
+        let k = if matches!(self.peek(), T::Id(s) if s == "ref") && matches!(self.toks[self.i + 1].t, T::Id(_)) {
+            self.next();
+            TK::Ref(Box::new(self.ty()?))
+        } else if self.eat("*") {
             TK::Ptr(Box::new(self.ty()?))
         } else if self.eat("[") {
             if self.eat("]") {
@@ -642,9 +668,19 @@ impl P {
             }
             EK::Addr(Box::new(self.unary()?))
         } else {
+            // `new`, like `ref`, is a word only in front of a name.
+            let mut new = matches!(self.peek(), T::Id(s) if s == "new") && matches!(self.toks[self.i + 1].t, T::Id(_));
+            if new {
+                self.next();
+            }
             let mut e = self.primary()?;
             loop {
                 let line = self.line();
+                // It goes with the values: what stands behind them is asked of the ref.
+                if new && (matches!(e.k, EK::Call(..) | EK::CallP(..) | EK::Variant(..)) || !self.is(".") && !self.is("(")) {
+                    e = Expr { k: EK::New(Box::new(e)), line };
+                    new = false;
+                }
                 let k = if self.eat(".*") {
                     EK::Deref(Box::new(e))
                 } else if self.eat("?") {

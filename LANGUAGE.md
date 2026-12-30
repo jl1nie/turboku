@@ -55,6 +55,7 @@ fn area(s: *Shape) -> u16 {
 | `(A, B)` | A tuple of two to four values (chapter 21) |
 | `fn(u8) -> bool` | A function as a value (chapter 14) |
 | `enum` | One of several shapes (chapter 6) |
+| `ref T` | Leads to a node that `new` has made (chapter 28) |
 
 Integers have these widths on every machine. The width of a pointer, and the size and layout of the other types, are decided per target (for the 6809, chapter 3 of `ABI-6809.md`). `sizeof(T)` is the size on the target being compiled for.
 
@@ -116,7 +117,7 @@ struct Pair<A, B> { a: A, b: B }
 
 - A value is made with `Shape.Rect(6, 7)`. If only one enum has a variant of that name, `Rect(6, 7)` is enough. For a struct, `Point(3, 4)`.
 - `match` is **checked for missing cases at compile time**. For an enum, every variant or `_` is needed. For an integer, `_` is needed (unless, for example, all 256 values of a `u8` are written).
-- Patterns are `Circle(r)`, `Circle(_)`, `Dot | Circle`, and for integers `0`, `1 | 2`, or the name of a constant.
+- Patterns are `Circle(r)`, `Circle(_)`, `Dot | Circle`, and for integers `0`, `1 | 2`, or the name of a constant. Alternatives can name values if all of them give the same names to values of the same type in the same place, that is, with values of the same types before them: `Add(a, b) | Sub(a, b, _)`.
 - **Only types are generic.** All that happens per type is deciding the size and where the tag is, so no machine code is added. Generic functions are left for later; there will be no traits.
 - `match` can also branch on integers and constants.
 
@@ -604,7 +605,7 @@ con.write(x)                    // error: x is still used
 4. A slice received as a parameter is not stored in a global variable, because the receiver does not know how long it will last.
 5. When a function is lent something in a global variable that a pattern has named with `&`, or that has an enum with values in it, neither it nor what it calls may change that global variable. The enum could become another variant while the function still uses the first one.
 
-Different fields of a struct are treated as different places. Elements of an array are not told apart. For global variables, changes made inside the functions called are followed too, through all the calls beyond them.
+Different fields of a struct are treated as different places. Elements of an array are not told apart. For global variables, changes made inside the functions called are followed too, through all the calls beyond them. What a closure or function does that is handed over in a call counts as done by that call.
 
 ### `from`: which parameter the result views
 
@@ -638,7 +639,7 @@ It is per file, not per function or block, so that `grep -l '^unsafe'` shows wha
 
 A string that ends in 0 (such as `args[i]`) can be read without `unsafe` once `str.from` has made it a slice.
 
-**Do not put values of owned types in raw memory such as an arena.** Only variables and the values inside them are cleaned up, so values in memory thrown away by `arena.back` are not. Also, `p.* = v` overwrites, so it first cleans up what was there before; in memory where nothing has been put yet, that would clean up a garbage value.
+**Do not put values of owned types in raw memory such as an arena.** (The nodes of chapter 28 cannot hold any.) Only variables and the values inside them are cleaned up, so values in memory thrown away by `arena.back` are not. Also, `p.* = v` overwrites, so it first cleans up what was there before; in memory where nothing has been put yet, that would clean up a garbage value.
 
 ## 27. Range checks
 
@@ -660,3 +661,48 @@ The address is that of the call at the place that failed. Compare it with the ou
 ### Turning the checks off
 
 Compiling with `ku -R` (`--no-range-checks` in the Rust version) removes the checks from all files. It is separate from the levels and applies only when written. In a program made this way, anything may happen on a read or write out of range. Mistakes that can be seen at compile time are still errors.
+
+## 28. Nodes: `new` and `ref`
+
+Trees and lists, whose parts lead to one another and of which each takes only the memory it needs, can be written in a file without `unsafe`. The parts are called nodes here.
+
+```
+use room
+enum Ex {
+    line: u16                   // all of them have this
+    Num(u16)
+    Name(ref Var)
+    Bin(u8, ref Ex, ref Ex)
+} new room.take
+struct Var { value: u16, uses: u8, next: Option<ref Var> } new room.take
+
+fn value(e: ref Ex) -> u16 {
+    match e {
+        Num(n) => return n
+        Name(v) => {
+            v.uses += 1
+            return v.value
+        }
+        Bin(_, a, b) => return value(a) + value(b)
+    }
+}
+fn sum(line: u16, a: u16, v: ref Var) -> ref Ex {
+    return new Bin(line, '+', new Num(line, a), new Name(line, v))
+}
+```
+
+### Rules
+
+1. **A `struct` or `enum` whose definition ends in `new` and the name of a function is made of nodes.** The function gives the memory: it takes how many bytes are needed and is a `fn(u16) -> *u8`. Such a type can be neither `own` nor have type parameters, and holds nothing that has an owner (chapter 13), because the nodes are thrown away without looking at each.
+2. **A node is only reached by a `ref`.** `ref T` always leads to a node; one that may be missing is an `Option<ref T>`, which is as large as a pointer. The type itself cannot be written for a variable, a parameter, a field or an element, nor behind `*` or in `sizeof`. A `ref` is copied like a number, and any number of them may lead to one node.
+3. **`new Variant(values)` and `new Struct(values)` make a node.** The values are worked out first, from left to right, then the memory is asked for, then they are put there. Each variant takes only what it needs, not as much as the largest. What stands behind is asked of the `ref`: `new Num(1, 3).line`.
+4. Fields written in front of the variants are in all of them. They come first in `new`, are read and written by name (`e.line = 2`) without asking which variant it is, and do not appear in patterns. Only an `enum` made of nodes can have them.
+5. What is in a variant is reached with `match`, `if let`, `while let` and `let ... else`, as in chapter 6. A plain name gets a copy; `&n` and `&mut n` stand for the value in the node (`Bin(_, &mut a, _) => a = fold(a)`). Fields of a struct are read and written by name.
+6. A `ref` comes from `new` and from nowhere else. It is not calculated with, put in order, indexed or converted with `as`, and what it leads to is not replaced as a whole. So **a node stays the variant it was made as**, and to change a tree is to put another `ref` in it. `a == b` tells whether both lead to the same node.
+7. An `enum` that is a value in a node (an `Option` too) can become another variant, by way of any `ref` that leads there. All nodes of one type are looked at as one global variable for that (chapter 26): while such a value is named with `&` in a pattern, nothing may be done that changes an `enum` in a node of that type, also not in the functions called.
+8. Nodes stay when the function ends. So the address of a local variable, or a slice of it, is not put into one, and neither is a slice received as a parameter (except in a file with `unsafe`).
+9. `new` and `ref` are words of the language only there: in front of a name in an expression, in front of the name of a type, and behind a definition. Elsewhere they can be used as names.
+
+### What gets past the checks
+
+When memory is taken back and given out again, a `ref` that was kept shows what is there now, as if it were still the old node. That is up to whoever takes back. As the function that gives the memory works with pointers, it is in an `unsafe` file; keep what takes back next to it, and give back only when nothing leads there any more.

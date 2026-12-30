@@ -25,6 +25,17 @@ enum Root {
 }
 /// A part that is not there itself: what the slices in it lead to.
 const WITHIN: usize = usize::MAX;
+/// From here on a "global" stands for all nodes of one type: nobody knows which of them a ref
+/// leads to. Even for structs, odd for enums.
+pub(crate) const NODES: usize = 1 << 32;
+fn nodes(t: &Ty) -> Option<Root> {
+    let Ty::Ref(t) = t else { return None };
+    match &**t {
+        Ty::Struct(i, _) => Some(Root::Global(NODES + i * 2)),
+        Ty::Enum(i, _) => Some(Root::Global(NODES + i * 2 + 1)),
+        _ => None,
+    }
+}
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 struct Loan {
     of: Root,
@@ -111,7 +122,8 @@ pub(crate) struct Flows {
     sets: HashMap<usize, BTreeSet<usize>>,
     calls: HashMap<usize, BTreeSet<Option<usize>>>,
     gives: HashMap<usize, BTreeSet<Root>>,
-    /// What a call of a value may reach: functions used as values and those with closures.
+    /// What a call of a value may reach: functions and closures that are used as values. One that
+    /// is only handed to a function is called there instead.
     pub values: BTreeSet<usize>,
     /// A view of a global that is used again behind a call: file, line, name, what it is of, the call.
     /// Without a name: it is lent to that call itself.
@@ -187,6 +199,8 @@ struct Make<'a, 'b> {
     part: bool,
     /// Where names of patterns and variables of `for p in &...` lead.
     leads: HashMap<V, Spot>,
+    /// Names of patterns for what is right in a node, with the nodes of that type.
+    firm: HashMap<V, Root>,
 }
 type Vals = Vec<Src>;
 impl Make<'_, '_> {
@@ -280,7 +294,10 @@ impl Make<'_, '_> {
             }
             TEK::Addr(p) => {
                 let (root, mut src) = self.place(p);
+                // What is right in a node and cannot turn is always there.
+                let firm = matches!(root, Some((Root::Global(g), _)) if g >= NODES) && !turns(self.f.cx, &self.f.res(&p.ty));
                 if let Some((r, part)) = root
+                    && !firm
                     && !matches!(r, Root::Via(_))
                 {
                     src.push(Src::Loan(Loan { of: r, part, change: false, line, pick: 0 }))
@@ -365,6 +382,8 @@ impl Make<'_, '_> {
                     }
                     _ => unreachable!(),
                 };
+                // Closures and functions it gets, which it calls.
+                let mut within = vec![];
                 let (mut t, mut later) = (vec![], vec![]);
                 let deep: Vec<bool> = args.iter().enumerate().map(|(i, a)| match (self.f.res(&a.ty), lent.get(i)) {
                     (Ty::Ptr(t), Some(Lend::Read | Lend::Write)) => turns(self.f.cx, &t),
@@ -377,7 +396,16 @@ impl Make<'_, '_> {
                         _ => self.is_mut(&a.ty),
                     };
                     let h = if matches!(a.k, TEK::Closure(_)) { None } else { h };
+                    let handed = match &a.k {
+                        TEK::Closure(n) if matches!(self.f.res(&a.ty), Ty::Clo(_)) => Some(inner(self.me, *n)),
+                        TEK::Plain(f) if let TEK::Func(n) = f.k => Some(n),
+                        _ => None,
+                    }.filter(|n| !self.f.cx.flows.borrow().values.contains(n));
                     let s = self.val(a);
+                    if let Some(n) = handed {
+                        self.f.cx.flows.borrow_mut().values.remove(&n);
+                    }
+                    within.extend(handed);
                     // Of what is lent only the address was taken; it counts from the call on.
                     if lent.get(i).is_some_and(|l| *l != Lend::No) && matches!(a.k, TEK::Addr(_)) {
                         later.push((i, s, h));
@@ -394,8 +422,11 @@ impl Make<'_, '_> {
                 for v in t.iter().flatten() {
                     self.ev(K::Use(*v), line);
                 }
-                let given = t.iter().zip(deep).filter_map(|(t, d)| t.map(|t| (t, d))).collect();
-                self.ev(K::Call(id, given), line);
+                let given: Vec<_> = t.iter().zip(deep).filter_map(|(t, d)| t.map(|t| (t, d))).collect();
+                self.ev(K::Call(id, given.clone()), line);
+                for n in within {
+                    self.ev(K::Call(Some(n), given.clone()), line);
+                }
                 if !self.views(&e.ty) {
                     return vec![];
                 }
@@ -436,6 +467,14 @@ impl Make<'_, '_> {
                 let r = if b.place() { self.place(b) } else { (None, self.val(b)) };
                 self.val(i);
                 r
+            }
+            TEK::Deref(b) if let TEK::Local(v) = b.k && let Some(r) = self.firm.get(&v).copied() => {
+                self.ev(K::Use(v), e.line);
+                (Some((r, None)), vec![])
+            }
+            TEK::Deref(b) if let Some(r) = nodes(&self.f.res(&b.ty)) => {
+                self.val(b);
+                (Some((r, None)), vec![])
             }
             TEK::Index(..) | TEK::Deref(_) => {
                 let (b, i) = match &mut e.k {
@@ -514,6 +553,18 @@ impl Make<'_, '_> {
     fn stmt(&mut self, s: &mut TS) {
         match s {
             TS::Init(l, e) => {
+                // A node is new: nothing looks at it yet. It keeps what it gets.
+                if let TEK::Deref(b) = &l.k
+                    && nodes(&self.f.res(&b.ty)).is_some()
+                {
+                    let line = l.line;
+                    let s = self.val(e);
+                    if self.views(&l.ty) {
+                        let t = self.named(s, None, line);
+                        self.ev(K::Keep(None, t), line);
+                    }
+                    return;
+                }
                 let TEK::Local(v) = l.k else { return self.set(l, e) };
                 let line = e.line;
                 let how = if self.part && e.place() { self.is_mut(&l.ty).map(|_| false) } else { self.is_mut(&l.ty) };
@@ -632,6 +683,16 @@ impl Make<'_, '_> {
                 for (_, binds, b) in arms {
                     self.cur = from.clone();
                     for (v, at) in binds.iter() {
+                        if let Some((r, _)) = root
+                            && self.f.vars[*v].lent != Lend::No
+                            && self.f.cx.node(&self.f.res(&e.ty))
+                        {
+                            // The kind of a node stays, so the name always leads to what it did. It is
+                            // as good as the ref, and nothing has to be kept from changing.
+                            self.firm.insert(*v, r);
+                            self.ev(K::Def(*v, vec![], true, None), line);
+                            continue;
+                        }
                         if self.f.vars[*v].lent != Lend::No {
                             self.lead(*v, root);
                             let mut src = src.clone();
@@ -822,13 +883,13 @@ pub(crate) fn check(f: &mut FnCx, body: &mut Vec<TS>, me: usize) {
         }
         bodies.push((c.body.clone(), s))
     }
-    let mut leads = HashMap::new();
+    let (mut leads, mut firm) = (HashMap::new(), HashMap::new());
     for (n, (mut b, start)) in bodies.into_iter().enumerate() {
-        let mut m = Make { f, evs: vec![], cur: vec![], vars: f.vars.len(), loops: vec![], me, id: if n == 0 { me } else { inner(me, n - 1) }, part: false, leads: std::mem::take(&mut leads) };
+        let mut m = Make { f, evs: vec![], cur: vec![], vars: f.vars.len(), loops: vec![], me, id: if n == 0 { me } else { inner(me, n - 1) }, part: false, leads: std::mem::take(&mut leads), firm: std::mem::take(&mut firm) };
         m.ev(K::Join, 0);
         m.block(&mut b);
         look(&m, start, n > 0);
-        leads = m.leads
+        (leads, firm) = (m.leads, m.firm)
     }
 }
 fn look(m: &Make, start: State, inner: bool) {
@@ -910,7 +971,7 @@ fn look(m: &Make, start: State, inner: bool) {
     let what = |r: Root| match r {
         Root::Local(v) => name(v),
         Root::Behind(v) => format!("what {} leads to", name(v)),
-        Root::Global(g) => format!("'{}'", f.cx.globals[g].0),
+        Root::Global(g) => format!("'{}'", f.cx.global_name(g)),
         Root::Static(g) => format!("what '{}' gave", f.cx.fn_name(g)),
         Root::Via(v) => format!("what {} leads to", name(v)),
     };
@@ -1093,10 +1154,14 @@ pub(crate) fn over(cx: &Cx) -> Vec<Error> {
         if out.iter().any(|e| e.line == *line && e.file.as_ref() == Some(file)) {
             continue;
         }
-        let call = g.map_or("a function that is a value".to_string(), |g| format!("'{}'", cx.fn_name(g)));
+        let call = match g {
+            Some(g) if *g >> 40 != 0 => "the closure".to_string(),
+            Some(g) => format!("'{}'", cx.fn_name(*g)),
+            None => "a function that is a value".to_string(),
+        };
         let msg = match name {
-            Some(n) => format!("{call} changes '{}', but {n} looks at that and is used later", cx.globals[x].0),
-            None => format!("{call} changes '{}', but that is used by what it is lent here, and may be of another kind then", cx.globals[x].0),
+            Some(n) => format!("{call} changes '{}', but {n} looks at that and is used later", cx.global_name(x)),
+            None => format!("{call} changes '{}', but that is used by what it is lent here, and may be of another kind then", cx.global_name(x)),
         };
         out.push(Error { line: *line, msg, file: Some(file.clone()), more: vec![] })
     }

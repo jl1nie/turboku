@@ -22,6 +22,7 @@ use given
 use walk
 use judge
 use trees
+use put
 
 // Not in main, as a mistake leads back there.
 var all: u16                    // where the memory for one function starts
@@ -29,20 +30,26 @@ var base: u16                   // and up to where facts are
 var ids: u16
 var first: Option<*event.Fun>   // a function, and its closures behind it
 var last: Option<*event.Fun>
-var number: u16                 // of the function
 var seen: bool                  // the first of all is main
 fn fun(trusted: bool, k: u16, name: []u8) {
     let f = mem.take(sizeof(event.Fun)) as *event.Fun
-    f.* = event.Fun(None, None, k, 0, 255, false, trusted, !seen, None, None, None, f as u16 as *event.Ev, 0, None, None)
+    f.* = event.Fun(None, None, k, 0, 255, false, trusted, !seen, None, None, None, f as u16 as *event.Ev, 0, None, None, None)
     seen = true
     if let Some(l) = last { l.next = Some(f) } else {
         first = Some(f)
-        number = k
     }
     if name.len != 0 && name[0] == '.' && let Some(m) = first { f.up = Some(walk.around(k, m)) }
     last = Some(f)
     lines.of(name)
     walk.function(f)
+}
+// What a closure calls and changes.
+fn facts_of(c: *event.Fun) {
+    for i in 0..c.count {
+        let e = c.events + i
+        if e.op == event.CALL { facts.calls(e.v) }
+        if e.op == event.AT && e.kind == event.GLOBAL && e.how != 0 { facts.changes(e.v) }
+    }
 }
 // All of a function was read.
 fn done() {
@@ -53,12 +60,15 @@ fn done() {
         }
     }
     for f in event.funs(first) {
+        // What the closures in it do was noted for the first one, which calls them.
+        if f.up != None { facts_of(f) }
         judge.function(f)
+        f.facts = facts.apart()
     }
-    first = None
     judge.tell()
     mem.low = base
-    facts.done(number)
+    for f in event.funs(first) { facts.done(f.id, f.facts) }
+    first = None
     base = mem.low
     keep()
     clear()
@@ -127,7 +137,9 @@ fn main(args: []mut *u8) -> u8 {
     let next_ = 5 + u16(more) * 2
     writes = more && args[5][1] == 'l'
     if more && !writes { given.load(args[6]) }
-    facts.start(ids + given.count)
+    walk.nodes = ids + given.count
+    judge.nodes = walk.nodes
+    facts.start(walk.nodes + u16(put.nodes) + 1)
     if writes { given.start(ids) }
     base = mem.low
     all = mem.high
@@ -174,7 +186,9 @@ fn main(args: []mut *u8) -> u8 {
 fn say_(l: *facts.Look) {
     lines.file = l.file
     lines.say_(l.line)
-    con.write("a view of a global is used in or behind this call, which changes that\n")
+    con.write("a view of ")
+    judge.global(l.of)
+    con.write(" is used in or behind this call, which changes that\n")
     oops.count += 1
 }
 // How the next record begins.

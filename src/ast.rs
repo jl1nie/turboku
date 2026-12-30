@@ -50,6 +50,8 @@ pub enum EK {
     /// `&mut n`, which stands only in a pattern.
     AddrMut(Box<Expr>),
     As(Box<Expr>, TyE),
+    /// new Variant(values), new Struct(values)
+    New(Box<Expr>),
     SizeOf(TyE),
     /// Enum.Variant(values)
     Variant(String, String, Vec<Expr>),
@@ -91,6 +93,8 @@ pub enum TK {
     /// Name<types>
     Gen(String, Vec<TyE>),
     Ptr(Box<TyE>),
+    /// ref T: leads to a node, which `new` has made.
+    Ref(Box<TyE>),
     Arr(Box<Expr>, Box<TyE>),
     /// []T, and [..N]T: up to N elements in place.
     /// The bool: []mut T.
@@ -160,6 +164,8 @@ pub enum Item {
     Func(Func),
     Global { name: String, mutable: bool, ty: Option<TyE>, init: Option<Expr>, line: u32 },
     Const { name: String, ty: Option<TyE>, val: Expr, line: u32 },
-    Struct { name: String, own: bool, params: Vec<String>, fields: Vec<(String, TyE)>, drop: Option<(String, u32)>, next: Option<(String, u32)>, line: u32 },
-    Enum { name: String, params: Vec<String>, variants: Vec<(String, Vec<TyE>, u32)>, line: u32 },
+    Struct { name: String, own: bool, params: Vec<String>, fields: Vec<(String, TyE)>, drop: Option<(String, u32)>, next: Option<(String, u32)>, room: Option<(String, u32)>, line: u32 },
+    /// `common`: fields that all variants have, before their own values. `room`: what gives the
+    /// memory for a node.
+    Enum { name: String, params: Vec<String>, common: Vec<(String, TyE)>, variants: Vec<(String, Vec<TyE>, u32)>, room: Option<(String, u32)>, line: u32 },
 }

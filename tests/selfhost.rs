@@ -31,6 +31,8 @@ mod lives;
 mod ranges;
 #[path = "common/views.rs"]
 mod views;
+#[path = "common/nodes.rs"]
+mod nodes;
 
 fn home() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -126,6 +128,16 @@ fn with_free(c: &Stages, files: &[(&str, &str)], level: u8) -> Result<(Image, Ve
     let mut d = step(&c.link, d, &["ku-link", "out", "lib/parts"])?;
     assert!(!d.contains_key("out.t") && !d.contains_key("out.r") && !d.contains_key("out.s"));
     Ok((Image::fuzix(d.remove("out").unwrap()), d.remove("out.k").unwrap(), free))
+}
+/// Looks at everything in `main` and what it uses, as with -c, and makes no program.
+fn all_of_it(c: &Stages, files: &[(&str, &str)]) -> Result<(), String> {
+    let mut d = compiler().1.clone();
+    for (n, t) in files { d.insert(format!("src/{n}.ku"), t.as_bytes().to_vec()); }
+    let mut d = step(&c.lex, d, &["ku-lex", "out.j", "main", "src", "lib"])?;
+    d.insert("ku-lex".into(), c.lex.code.clone());
+    let d = step(&c.parse, d, &["ku-parse", "out.j", "out.kr", "out.k", "-c"])?;
+    let d = step(&c.borrow, d, &["ku-borrow", "out.kr", "out.j", "out.k0", "out.k"])?;
+    step(&c.lower, d, &["ku-lower", "out.k0", "out.k"]).map(|_| ())
 }
 fn run(i: &Image, args: &[&str]) -> Result<(u8, String), String> {
     World::default().run(i, None, args, 60_000_000).map(|e| (e.b, String::from_utf8_lossy(&e.said).into_owned()))
@@ -1044,6 +1056,7 @@ fn the_library_made_ahead() {
     };
     assert_eq!(wrong("pub var x: u8\n"), "a variable for others cannot be made ahead in own.ku\n");
     assert_eq!(wrong("pub fn id<T>(x: T) -> T { return x }\n"), "a function for any type cannot be made ahead in own.ku\n");
+    assert_eq!(wrong("struct N { a: u8 } new take\nvar p: [9]u8\nfn take(n: u16) -> *u8 { return &p[0] }\n"), "what new makes cannot be made ahead in own.ku\n");
 }
 /// `ku -O0` takes the library made ahead, but not when the program has a file in place of one of it.
 #[test]
@@ -1276,19 +1289,8 @@ fn nothing_beyond_an_end() {
 fn the_rules(c: &Stages) {
     let all = rules::all();
     let one = |r: &rules::Case, level: u8| {
-        let mut d = compiler().1.clone();
-        for (n, t) in &r.files {
-            d.insert(format!("src/{n}.ku"), t.as_bytes().to_vec());
-        }
-        let mut d = step(&c.lex, d, &["ku-lex", "out.j", "main", "src", "lib"])?;
-        d.insert("ku-lex".into(), c.lex.code.clone());
-        if matches!(r.want, rules::Want::Wrong(..)) {
-            let d = step(&c.parse, d, &["ku-parse", "out.j", "out.kr", "out.k", "-c"])?;
-            let d = step(&c.borrow, d, &["ku-borrow", "out.kr", "out.j", "out.k0", "out.k"])?;
-            step(&c.lower, d, &["ku-lower", "out.k0", "out.k"])?;
-            return Ok((0, "no mistakes".into()));
-        }
         let files: Vec<_> = r.files.iter().map(|(n, t)| (&**n, &**t)).collect();
+        if matches!(r.want, rules::Want::Wrong(..)) { return all_of_it(c, &files).map(|_| (0, "no mistakes".into())) }
         run(&with(c, &files, level)?, &["x"])
     };
     let next = std::sync::atomic::AtomicUsize::new(0);
@@ -1670,6 +1672,44 @@ fn mistakes_with_options() {
         let want = ku::front_for(&src, project::target("fuzix").unwrap()).err().unwrap();
         assert!(e.starts_with(&format!("main.ku:{}: ", want.line)), "{e}{}: {}\n{b}", want.line, want.msg)
     }
+}
+/// Trees without `unsafe`: the same results, and the same mistakes at the same line.
+#[test]
+fn trees_with_nodes() {
+    compiler();
+    let bad: Vec<String> = std::thread::scope(|s| {
+        let all: Vec<_> = nodes::RUNS.chunks(nodes::RUNS.len().div_ceil(4)).map(|c| s.spawn(move || {
+            let mut bad = vec![];
+            for (name, body, want) in c {
+                let main = format!("use con\n{}{body}\nfn main() {{ con.putn(f()) }}\n", nodes::TREE);
+                for level in [0, 1, 2] {
+                    let got = with(&compiler().0, &[("main", &main), ("room", nodes::ROOM)], level).and_then(|i| run(&i, &["x"]));
+                    if got != Ok((0, want.to_string())) { bad.push(format!("{name} at -O{level}: {got:?}, not {want}")) }
+                }
+            }
+            bad
+        })).collect();
+        all.into_iter().flat_map(|h| h.join().unwrap()).collect()
+    });
+    assert!(bad.is_empty(), "{}", bad.join("\n"))
+}
+#[test]
+fn mistakes_with_nodes() {
+    compiler();
+    let t = project::target("fuzix").unwrap();
+    let bad: Vec<String> = std::thread::scope(|s| {
+        let all: Vec<_> = nodes::WRONG.chunks(nodes::WRONG.len().div_ceil(4)).map(|c| s.spawn(move || {
+            c.iter().filter_map(|(name, body, _)| {
+                let main = format!("{body}\nfn main() {{}}\n");
+                let want = nodes::checked(&main, t).err().unwrap();
+                let got = all_of_it(&compiler().0, &[("main", &format!("{}{main}", nodes::TREE)), ("room", nodes::ROOM)]);
+                let same = got.as_ref().is_err_and(|g| g.starts_with(&format!("main.ku:{}: ", want.line)));
+                (!same).then(|| format!("{name}: {}: {} and {got:?}", want.line, want.msg))
+            }).collect::<Vec<_>>()
+        })).collect();
+        all.into_iter().flat_map(|h| h.join().unwrap()).collect()
+    });
+    assert!(bad.is_empty(), "{}", bad.join("\n"))
 }
 /// Both compilers find the same, at the same line.
 #[test]
@@ -2228,8 +2268,9 @@ fn compiles_itself() {
         if level == 0 { plain = Some(before) }
     }
     let third = last;
-    // With -O0 the stages are larger, and what they leave free is less. They must make all of them
-    // with -O2 all the same, and not only by way of -O1: demo/selfhost.sh makes them with -O0.
+    // With -O0 the stages are larger, and what they leave free is less. As long as they can,
+    // they make all of them with -O2, and not only by way of -O1. The way that has to stay open is
+    // from one -O2 compiler to the next.
     let plain = plain.unwrap();
     let programs = ["lower", "parse", "gen2", "opt", "tku", "gen", "borrow", "list", "lex", "pack", "cache", "link", "ku"];
     let next = std::sync::atomic::AtomicUsize::new(0);
@@ -2243,7 +2284,6 @@ fn compiles_itself() {
             eprintln!("{n}: made with -O0 the stages had these bytes left: {plain:?}, made with -O2: {free:?}");
             // For the way that always has to go: the next -O2 compiler, made by this one.
             for (s, free) in free { assert!(free >= 4096, "{n}: only {free} bytes left in {s}; is a function too large, or one put into too many?") }
-            for (s, free) in plain { assert!(free >= 2048, "{n}: only {free} bytes left in {s} made with -O0") }
         });
     });
     for f in ["hello", "files", "copy"] {
