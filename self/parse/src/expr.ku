@@ -275,7 +275,7 @@ fn symbol(s: ref sy.Sym) -> ref fr.Node {
         let node = makes(s)
         let t = ops.opened(s)
         // An Error may have a number behind its text.
-        let a = values(s.list, t, s.what & sy.FILE == 0 && s.what & sy.KIND == sy.TYPE && sy.name(s) == token.ERROR)
+        let a = values(s.list, t, sy.is_in(s, 0) && s.what & sy.KIND == sy.TYPE && sy.name(s) == token.ERROR)
         if node { room = sy.sum(s.list, t) }
         return make.made(t, a, 0)
     }

@@ -10,11 +10,12 @@ use mem
 use oops
 use sy
 
-const SIZE: u16 = 16
+const SIZE: u16 = 14
 // One that no name leads to, for a closure.
 pub fn unnamed(id: u16) -> ref sy.Sym {
     let s = sy.of(mem.take(SIZE - 8) as u16)
     s.what = sy.GLOBAL
+    s.low = 0
     s.pos = id
     s.flags = 0
     s.ty = sy.VOID
@@ -30,37 +31,36 @@ fn room(s: ref sy.Sym) -> u16 {
     return SIZE
 }
 // Each has a number, which types and the next stage know it by.
-pub fn number(s: ref sy.Sym) -> u16 { return (&s.next) as u16 }
+pub fn number(s: ref sy.Sym) -> u16 { return (&s.what) as u16 }
 pub fn after(n: u16) -> u16 { return n + room(sy.of(n)) }
 pub fn end() -> u16 { return mem.here() }
 pub var enums: Option<ref sy.Sym>
 pub fn set_params(s: ref sy.Sym, p: u16) { ((&s.list) as *u16).* = p }
 
-// Most names are only those of variables in functions: symbols hang on the low bits of the
-// number of their name; `high` has those above.
-var heads: [sy.HEADS]Option<ref sy.Sym>
+// None in this file yet.
+pub fn none(f: u8) { spot.files[f + 1].syms = end() }
 pub fn find(f: u8, n: u16) -> Option<ref sy.Sym> {
-    var rest = heads[n & (sy.HEADS - 1)]
-    let high = sy.above(n)
-    while let Some(s) = rest && (s.what & sy.FILE != f || s.high != high) {
-        rest = Some(sy.of(s.next))
-        if s.flags & sy.LAST != 0 { rest = None }
+    let last = spot.files[f + 1].syms
+    let low = u8(n)
+    let above = u8(n >> 8)
+    var at = spot.files[f].syms
+    while at != last {
+        let s = sy.of(at)
+        if s.low == low && s.what & sy.ABOVE == above { return Some(s) }
+        // This is done very often, and most are functions.
+        if s.what < sy.GLOBAL { at += SIZE - 6 } else if s.what < sy.TYPE { at += SIZE - 8 } else { at = after(at) }
     }
-    return rest
+    return None
 }
 pub fn add(n: u16, kind: u8, flags: u8) -> ref sy.Sym {
     if find(spot.file, n) != None { spot.wrong(why.IS_ALREADY_DEFINED, n) }
+    if spot.file == 0 { most = max(most, n) } else if n <= most && let Some(x) = find(0, n) { x.flags |= TWICE }
     let s = sy.of(end())
-    s.what = kind | spot.file
+    s.what = kind | u8(n >> 8)
+    s.low = u8(n)
     s.flags = flags
     mem.keep(room(s))
-    s.high = sy.above(n)
-    let head = &heads[n & (sy.HEADS - 1)]
-    if let Some(k) = head.* { s.next = number(k) } else {
-        s.next = n & (sy.HEADS - 1)
-        s.flags |= sy.LAST
-    }
-    head.* = Some(s)
+    none(spot.file)
     s.ty = sy.VOID
     if kind == sy.FN || kind == sy.TYPE { s.list = None }
     if kind == sy.TYPE {
@@ -72,10 +72,19 @@ pub fn add(n: u16, kind: u8, flags: u8) -> ref sy.Sym {
 }
 // A name of this file, or one that all files know.
 pub fn known(n: u16) -> Option<ref sy.Sym> {
-    let s = find(spot.file, n)
-    if s != None { return s }
-    return find(0, n)
+    var s: Option<ref sy.Sym> = None
+    if n <= most {
+        s = find(0, n)
+        if let Some(x) = s && x.flags & TWICE == 0 { return s }
+    }
+    let own_ = find(spot.file, n)
+    if own_ != None { return own_ }
+    return s
 }
+// The names that all files know have the lowest numbers, up to this one. Few files have one of them
+// for something else.
+var most: u16
+const TWICE: u8 = 128
 // The file of that name, if it is used here.
 pub fn file_of(n: u16) -> u8 {
     var m = spot.files[spot.file].uses
@@ -124,6 +133,9 @@ pub fn start() {
     sy.fresh(sy.INT, 0, 0, 0)
     sy.fresh(sy.COND, 0, 0, 0)
     first = end()
+    most = 0
+    spot.files[0].syms = first
+    none(0)
     for i in 0..7 {
         add(token.TYPES + i, sy.TYPE, sy.READY | sy.PUB).ty = u8(i) + sy.BOOL
     }

@@ -52,13 +52,13 @@ pub var types: u8
 pub var temps: u8
 pub var brief: bool
 
-// Kinds of symbols, in Sym.what, above the number of the file.
+// Kinds of symbols, in Sym.what, above the upper bits of the number of the name.
 pub const FN: u8 = 32           // ty: result, list: parameters, val: address
 pub const GLOBAL: u8 = 64       // val: address
 pub const CONST: u8 = 96        // ty: VOID while no type is given
 pub const TYPE: u8 = 128        // ty; struct and enum
 pub const KIND: u8 = 0xe0
-pub const FILE: u8 = 31
+pub const ABOVE: u8 = 31
 // Flags.
 pub const PUB: u8 = 1
 pub const MUT: u8 = 2           // and of a constant: below zero
@@ -71,7 +71,6 @@ pub const NODE: u8 = 2         // of a struct or enum: only `new` makes it, and 
 pub const INIT: u8 = 32
 pub const SAID: u8 = 32         // of a function: there is a `from`
 pub const DONE: u8 = 64         // of a function or variable: it is in the program
-pub const LAST: u8 = 128
 const FREE: u8 = 32             // of a struct or enum: nothing in it has an owner
 
 // A value of a variant (to step), a field, or a variant (ty: its number). They lie one behind
@@ -96,10 +95,9 @@ pub fn values(v: ref Field) -> Option<ref Field> {
 }
 
 pub struct Sym {
-    next: u16                   // see heads; if LAST, which of them it hangs on
-    what: u8                    // KIND and FILE: symbols are many, so they share a byte
+    what: u8                    // KIND, and the number of its name: symbols are many, so ABOVE is
+    low: u8                     // for what does not fit here
     flags: u8
-    high: u8                    // of the number of its name; the low half is that of the head
     ty: u8
     pos: u16                    // of a constant that is READY: its value; of a struct or enum
                                 // without type parameters: its size, once that is known; of a
@@ -133,15 +131,25 @@ pub fn param(p: u16) -> u16 {
     pty = at(p + 1)
     return p + 2
 }
-// `next` and `high` of the last one of a head hold the number of its name: which of the heads it is,
-// and what is above that.
-const LOW: u8 = 6
-pub const HEADS: u16 = 1 << LOW
-pub fn above(n: u16) -> u8 { return u8(n >> LOW) }
-pub fn name(s: ref Sym) -> u16 {
-    var p = s
-    while p.flags & LAST == 0 { p = of(p.next) }
-    return u16(s.high) << LOW | p.next
+// 13 bits are enough: ku-lex has no room for 8,192 names.
+pub fn name(s: ref Sym) -> u16 { return u16(s.what & ABOVE) << 8 | u16(s.low) }
+// The symbols of a file lie together.
+pub fn is_in(s: ref Sym, f: u8) -> bool {
+    let at = (&s.what) as u16
+    return at >= spot.files[f].syms && at < spot.files[f + 1].syms
+}
+// One without a name is of none: it counts for the first.
+pub fn file(s: ref Sym) -> u8 {
+    var f: u8 = 0
+    if name(s) != 0 {
+        let at = (&s.what) as u16
+        var p = &spot.files[1]
+        while at >= p.syms {
+            p += 1
+            f += 1
+        }
+    }
+    return f
 }
 
 // ---- types ----

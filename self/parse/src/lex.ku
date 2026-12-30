@@ -19,9 +19,8 @@ var held: u8                    // buf is of this file, which may be another tha
 var base: u16                   // where it begins in it, less the address of buf
 pub fn take() -> u8 {
     if at == end { more() }
-    let p = at
-    at = p + 1
-    return p.*
+    at = &at[1]
+    return (at - 1).*
 }
 fn more() {
     mem.deep()
@@ -77,7 +76,7 @@ pub fn start(path: *u8) -> arena.Mark {
     empty()
     let n = take()
     many = n
-    spot.files = mem.keep(u16(n) * sizeof(spot.File)) as *spot.File
+    spot.files = mem.keep(u16(n + 1) * sizeof(spot.File)) as *spot.File
     for f in &spot.files[..n] {
         f.name = word()
         f.start = long_()
@@ -126,6 +125,7 @@ pub fn next() {
     last = false
     loop {
         tok = take()
+        if tok > token.WRONG { return }      // that is all of it
         if tok == token.LINE {
             spot.line = word()
             after = 0
@@ -141,7 +141,6 @@ pub fn next() {
             expected(what, take())
         } else { break }
     }
-    if tok > token.WRONG { return }          // that is all of it
     match tok {
         token.NL => after = word()
         token.NAME => name = num_()

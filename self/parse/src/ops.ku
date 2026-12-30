@@ -390,7 +390,7 @@ pub fn owner(n: u16) -> Option<ref sy.Sym> {
     var enums = syms.enums
     var r: Option<ref sy.Sym> = None
     while let Some(s) = enums {
-        if s.what & sy.FILE == spot.file || s.what & sy.FILE == 0 {
+        if sy.is_in(s, spot.file) || sy.is_in(s, 0) {
             for v in sy.fields(s.list) {
                 if v.name == n {
                     if r != None { spot.wrong(why.IS_IN_TWO, n) }

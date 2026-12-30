@@ -112,7 +112,7 @@ fn named(n: u16) -> u8 {
     if lex.eat('.') { found = Some(syms.there(syms.file_of(n))) }
     let Some(s) = found else { spot.wrong(why.IS_NOT_A, n) }
     if s.what & sy.KIND != sy.TYPE { spot.wrong(why.IS_NOT_A, n) }
-    if open_ && s.flags & sy.PUB == 0 && s.what & sy.FILE == spot.file { spot.wrong(why.IS_NOT_PUB, n) }
+    if open_ && s.flags & sy.PUB == 0 && sy.is_in(s, spot.file) { spot.wrong(why.IS_NOT_PUB, n) }
     if ref != (s.flags & sy.NODE != 0) { spot.wrong(why.IS_MADE_BY_NEW + u8(ref), n) }
     if s.val == 0 { return s.ty }
     lex.want('<')
@@ -281,7 +281,7 @@ fn giver(of_mark: bool) -> ref sy.Sym {
 // The function n of the same file, which takes that struct and nothing else.
 fn given(s: ref sy.Sym, n: u16, how: u8) -> ref sy.Sym {
     if s.val != 0 { spot.wrong(why.NO_PARAMETERS, sy.name(s)) }
-    let Some(f) = syms.find(s.what & sy.FILE, n) else { spot.wrong(why.IS_NOT_DEFINED, n) }
+    let Some(f) = syms.find(sy.file(s), n) else { spot.wrong(why.IS_NOT_DEFINED, n) }
     now(f)
     let p = sy.params(f)
     if f.what & sy.KIND == sy.FN && sy.at(p) != 0 && sy.at(sy.param(p)) == 0 && sy.phow == how {
@@ -294,10 +294,11 @@ fn given(s: ref sy.Sym, n: u16, how: u8) -> ref sy.Sym {
 fn shared(list: u16) -> u16 {
     let n = syms.end() - list
     var p = lists
+    let first = sy.at(list)
     while p < list {
-        var i: u16 = 0
-        while sy.at(p + i) == sy.at(list + i) {
-            i += 1
+        if sy.at(p) == first {
+            var i: u16 = 1
+            while i != n && sy.at(p + i) == sy.at(list + i) { i += 1 }
             if i == n {
                 mem.give(n)
                 return p

@@ -28,7 +28,7 @@ pub fn id(s: ref sy.Sym) -> u16 {
     return s.pos
 }
 // Only its own file can call it, and there all is checked.
-fn closed(s: ref sy.Sym) -> bool { return s.flags & (sy.PUB | sy.EXT) == 0 && !spot.may(s.what & sy.FILE) }
+fn closed(s: ref sy.Sym) -> bool { return s.flags & (sy.PUB | sy.EXT) == 0 && !spot.may(sy.file(s)) }
 fn is_ptr(x: u8) -> bool { return sy.k(x) == sy.PTR || sy.niche(x) == sy.PTR }
 fn owner_in(l: Option<ref sy.Field>, of: u8) -> bool { return sy.owners && sy.any_in(l, of, sy.OWNER) }
 // The variable that `e` is or is a part of.

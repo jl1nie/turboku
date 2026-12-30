@@ -234,7 +234,7 @@ fn stuck(n: ref fr.Node) -> ! {
     if n.op == fr.DEREF && n.a.op == fr.LOCAL && fr.as_var(n.a.a).flags & fr.VLENT != 0 && n.val == 0 { refuse(fr.as_var(n.a.a), why.IS_ONLY_LENT) }
     spot.bad(why.THIS_HAS_AN)
 }
-pub fn inside(s: ref sy.Sym) { if s.flags & sy.OWN != 0 && s.what & sy.FILE != spot.file { spot.wrong(why.IS_AN_OWN, sy.name(s)) } }
+pub fn inside(s: ref sy.Sym) { if s.flags & sy.OWN != 0 && !sy.is_in(s, spot.file) { spot.wrong(why.IS_AN_OWN, sy.name(s)) } }
 // The variable that this is, if it is a whole one.
 fn variable_of(n: ref fr.Node) -> Option<ref fr.Node> {
     var v = n
@@ -302,7 +302,7 @@ pub fn settle(e: ref fr.Node) {
 }
 pub fn open(s: ref sy.Sym) {
     mem.deep()
-    lex.go(s.what & sy.FILE, s.pos)
+    lex.go(sy.file(s), s.pos)
 }
 // A constant, of type `t` if that is given.
 pub fn exact(t: u8) -> ref fr.Node {
