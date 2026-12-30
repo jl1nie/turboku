@@ -27,9 +27,7 @@ const GONE: u8 = 6
 const NOT_NAMED: u8 = 7
 const KEPT: u8 = 8
 const KEPT_LENT: u8 = 9
-const FROM: u8 = 10
-const NOT_LENT: u8 = 11
-const OUT: u8 = 12
+const OUT: u8 = 10
 var kind: u8
 var line: u16
 var who: Option<ref event.Var>
@@ -102,11 +100,7 @@ fn tell_more() {
         KEPT => of_it("", " is gone when the function ends, but a view of it is kept")
         KEPT_LENT => of_it("a view of ", " is kept, and nobody knows how long that is there")
         OUT => of_it("a closure cannot put a view of ", " into a variable from outside of it")
-        FROM => con.write("the result may lead into more than one parameter; say into which with from")
-        _ => {
-            name(who)
-            con.write(" is behind from, but neither lent nor a slice")
-        }
+        _ => {}
     }
 }
 
@@ -670,9 +664,20 @@ fn lent_to(i: u16, how: u8, what: u16) {
     for l in &mine.all[..mine.n] { if of_all(&l.*) && (how == 3 || l.way != None) { look(&l.*, what, all[i].line, event.NOBODY) } }
 }
 fn masks(f: ref event.Fun) {
+    var live = true
     for i in 0..all.len {
         let e = all[i]
+        // One that something jumps to. Nothing is wrong with what is never reached.
+        if e.mask != 0 { live = true }
+        e.mask = 0
+        if !live { continue }
         match e {
+            Branch(k) => if k > i { all[k].mask = 1 }
+            Goto(k) => {
+                if k > i { all[k].mask = 1 }
+                live = false
+            }
+            Stop(_) => live = false
             At(a) => if event.is_via(a.of) { leads(i, e, a.change) } else { e.mask = bit(a.of) }
             Dead(v) => e.mask = bit(event.Root.Local(v))
             Def(_, _) => leads(i, e, false)
@@ -802,20 +807,6 @@ fn stays(f: ref event.Fun, at: u16, l: &event.Loan, views: bool, to: Option<ref 
         _ => {}
     }
 }
-// What `from` says, and whether it has to.
-fn header(f: ref event.Fun) {
-    if !f.gives || f.up != None { return }
-    var n: u8 = 0
-    for v in event.vars(vars) {
-        if v.no != 0 && v.off == event.NOBODY {
-            let t = v.ty & 111
-            let some = v.flags & event.LENT != 0 && t != 40 || t & 79 == 75 || t & 15 == 9 && t & 32 == 0
-            n += u8(some)
-            if !some && f.from != 255 && v.no < 9 && f.from >> (v.no - 1) & 1 != 0 && found(NOT_LENT, f.first) { who = Some(v) }
-        }
-    }
-    if f.from == 255 && n > 1 { found(FROM, f.first) }
-}
 // A closure that uses variables of the function two around it needs the one between for that.
 pub fn share(c: ref event.Fun) {
     let Some(up) = c.up else { return }
@@ -829,7 +820,6 @@ pub fn function(f: ref event.Fun) {
     outer = f.uses
     turns = f.turns
     all = f.events
-    header(f)
     bits = mem.some(all.len + 1)
     known = None
     steps = room.steps()

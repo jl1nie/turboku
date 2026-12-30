@@ -271,6 +271,8 @@ pub(crate) struct Clo {
     env: V,
     /// Outer variables it uses, with the line.
     pub caught: Vec<(V, u32)>,
+    /// The first one that it names, also when only for the length of an array.
+    names: Option<(V, u32)>,
 }
 #[derive(Default)]
 pub(crate) struct Cx {
@@ -3171,6 +3173,7 @@ impl<'a> FnCx<'a> {
                 None => err(line, format!("'{en}' is not an enum")),
             },
             EK::Field(a, n) => {
+                let seen = (n == "len").then(|| (self.vars.iter().map(|v| v.caught).collect::<Vec<_>>(), self.clos.iter().map(|c| c.caught.len()).collect::<Vec<_>>()));
                 let mut a = self.expr(a)?;
                 if n == "len" {
                     a = self.text(a)?
@@ -3195,7 +3198,13 @@ impl<'a> FnCx<'a> {
                 }
                 if n == "len" {
                     match self.res(&a.ty) {
-                        Ty::Arr(n, _) => return self.expr(&Expr { k: EK::Int(n as i64), line }),
+                        Ty::Arr(n, _) => {
+                            // A closure that only asks for that uses nothing from outside.
+                            let (vars, clos) = seen.unwrap();
+                            self.vars.iter_mut().zip(vars).for_each(|(v, was)| v.caught = was);
+                            self.clos.iter_mut().zip(clos).for_each(|(c, was)| c.caught.truncate(was));
+                            return self.expr(&Expr { k: EK::Int(n as i64), line });
+                        }
                         Ty::Slice(..) => return te(TEK::Half(Box::new(a), false), Ty::Usize),
                         Ty::List(..) => return te(TEK::Cast(Box::new(self.count(&a))), Ty::Usize),
                         _ => (),
@@ -3862,7 +3871,7 @@ impl<'a> FnCx<'a> {
             && let Ty::Fn(f) = self.res(want)
         {
             let n = self.closure(e, &f)?;
-            if let Some((v, l)) = self.clos[n].caught.first() {
+            if let Some((v, l)) = &self.clos[n].names {
                 return err(*l, format!("this closure uses '{}', so it can only be lent to a parameter of type &{}", self.vars[*v].name, self.cx.show(&Ty::Fn(f))));
             }
             return Ok(TE { k: TEK::Closure(n), ty: Ty::Fn(f), line: e.line });
@@ -3889,7 +3898,7 @@ impl<'a> FnCx<'a> {
         self.scope.push(vec![]);
         let env = self.declare(".env", Ty::Ptr(Rc::new(Ty::U8)), false, e.line);
         self.vars[env].param = true;
-        self.clos.push(Clo { parent, params: vec![], body: vec![], ty: f.clone(), env, caught: vec![] });
+        self.clos.push(Clo { parent, params: vec![], body: vec![], ty: f.clone(), env, caught: vec![], names: None });
         for ((x, t), lent) in names.iter().zip(&f.params).zip(&f.lent) {
             let ast::Pat::Name(x) = x else { return err(e.line, "names for the parts of a value belong in a chain; take it apart with let") };
             let v = self.declare(x, t.clone(), true, e.line);
@@ -3919,6 +3928,7 @@ impl<'a> FnCx<'a> {
         while l != home {
             self.vars[v].caught = true;
             self.clos[l - 1].caught.push((v, line));
+            self.clos[l - 1].names.get_or_insert((v, line));
             l = self.clos[l - 1].parent;
             if l != home {
                 let e = self.clos[l - 1].env;

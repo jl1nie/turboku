@@ -549,11 +549,15 @@ fn a_value(l: &mut make.List, want: u8, alone: bool) {
         if want != sy.VOID && e.ty != sy.VOID {
             let line = spot.line
             lex.lines()
+            let here = spot.line
+            // What is wrong with it is said where it stands.
+            spot.line = line
             if alone || lex.tok == '}' {
                 give(&l, ops.fit(e, want))
+                spot.line = here
                 return
             }
-            if !acts || lost { spot.line = line }
+            if acts && !lost { spot.line = here }
         }
         if !acts { spot.bad(why.THIS_EXPRESSION_HAS) }
         if lost { spot.bad(why.THIS_MAY_HAVE) }
