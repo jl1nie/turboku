@@ -30,7 +30,7 @@ In `nano6809`, open the settings with the cog, choose **Board**, and the disk wi
 ```
 # cd /usr/src/ku/examples
 # ku hello.ku
-688 bytes, memory up to 03B0
+686 bytes, memory up to 03AE
 # ./hello
 Hello, 6809!
 gcd(1071, 462) = 21
@@ -38,7 +38,7 @@ the first l in hello: at 2
 area of Rect(6, 7) = 42
 area of Circle(5) = 75
 # ku -O2 hello.ku
-635 bytes, memory up to 037B
+623 bytes, memory up to 036F
 ```
 
 **Worth noticing**: all of this happens on the 6809. The compiler does not fit in 64KB, so it is split into 10 programs that take each other's place in turn.
@@ -59,7 +59,7 @@ area of Circle(5) = 75
 ```
 
 1. A window with its name appears. Any key removes it.
-2. **F9** compiles. The window below says `688 bytes ...`.
+2. **F9** compiles. The window below says `686 bytes ...`.
 3. **F4** runs. Any key goes back to the editor.
 4. Change `return gcd(b, a % b)` on line 5 to `return gcd(b, true)` and press **F9**. It says `hello.ku:5: expected u16, found bool`, and the cursor jumps to that line.
 5. Change it back and press **F9** again.
@@ -84,7 +84,7 @@ This folder has a `ku.toml`, so the whole project is what it works on.
 
 1. Open `src/box.ku` with **F3**, and look for `an editor` with `^Q F`.
 2. Change that text to any other of at most the same length (for example `made on this very machine`).
-3. **F9**. When it says `41774 bytes ...` (it varies a little with the text), `build/tku` has been made.
+3. **F9**. When it says `41137 bytes ...` (it varies a little with the text), `build/tku` has been made.
 4. End with **Alt+X** and run what was made.
 
 ```
@@ -97,13 +97,13 @@ This folder has a `ku.toml`, so the whole project is what it works on.
 
 ```
 # ku -O2
-29860 bytes, memory up to 8597
+35391 bytes, memory up to A680
 # ku -O2
-193 of 193 functions are as before
-29860 bytes, memory up to 8597
+238 of 238 functions are as before
+35391 bytes, memory up to A680
 ```
 
-Change the text in `src/box.ku` once more and run `ku -O2`: it says `192 of 193 functions are as before`.
+Change the text in `src/box.ku` once more and run `ku -O2`: it says `237 of 238 functions are as before`.
 
 **Worth noticing**: from the second time on, only the functions that changed are compiled. The result does not differ by a single byte from compiling everything from the start.
 
@@ -204,7 +204,7 @@ If you are in a hurry, compile only the smallest stage in place of scene 5.
 ```
 # cd /usr/src/ku/self/link
 # time ku
-8805 bytes, memory up to 3E15
+8960 bytes, memory up to 3EB4
 ```
 
 ## Ending

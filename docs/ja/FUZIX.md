@@ -110,7 +110,7 @@ cd /usr/games/demo
 ./hello0
 ```
 
-`688 bytes` で始まる行が表示され、`./hello0` の出力は手順1と同じになる。コンパイラは複数のプログラムを順に入れ替えながら動くので、`execve` とファイルの読み書きも同時に確認できる。
+`686 bytes` で始まる行が表示され、`./hello0` の出力は手順1と同じになる。コンパイラは複数のプログラムを順に入れ替えながら動くので、`execve` とファイルの読み書きも同時に確認できる。
 
 **3. 最適化**
 
@@ -119,7 +119,7 @@ cd /usr/games/demo
 /usr/games/ku -O2 -L /usr/games/kit -o hello2 hello.ku
 ```
 
-`-O1` では `683 bytes`、`-O2` では `628 bytes` のように表示される。`-O2` では `hello2.o` もできる。同じコマンドをもう一度実行すると `... functions are as before` と表示され、前回のコンパイル結果が再利用される。
+`-O1` では `683 bytes`、`-O2` では `623 bytes` のように表示される。`-O2` では `hello2.o` もできる。同じコマンドをもう一度実行すると `... functions are as before` と表示され、前回のコンパイル結果が再利用される。
 
 **4. プロジェクト**
 
@@ -128,7 +128,7 @@ cd /usr/games/src/self/link
 /usr/games/ku -L /usr/games/kit
 ```
 
-`8805 bytes` のように表示され、`build/ku-link` ができる。これで、コンパイラの最後のステージを実機でビルドできたことになる。
+`8960 bytes` のように表示され、`build/ku-link` ができる。これで、コンパイラの最後のステージを実機でビルドできたことになる。
 
 **5. TurboKu**
 
@@ -164,7 +164,7 @@ sync
 
 | 表示や症状 | 考えられる原因と対処 |
 |---|---|
-| `hello` の実行で `exec format error` や `not found` と出る | コピー中にファイルが壊れたか、`chmod` を忘れている。`ls -l` で、サイズ（628バイト）と実行権限（`x`）を確認する |
+| `hello` の実行で `exec format error` や `not found` と出る | コピー中にファイルが壊れたか、`chmod` を忘れている。`ls -l` で、サイズ（621バイト）と実行権限（`x`）を確認する |
 | `cannot start the next stage` | `-L` に指定した場所が違うか、`kit` のプログラムに実行権限がない |
 | `out of memory by` | カーネルがメモリの拡張を拒否した。表示された数字と、どの手順で起きたかを記録する |
 | `cannot open a file` | 書き込めない場所を使っている。`mount` で、`/usr/games` が読み取り専用になっていないか確認する |
@@ -174,3 +174,21 @@ sync
 | 何も表示されずに止まる | `nano6809-cli` とrs6809の `--fpga` で、停止しているアドレスを調べられる |
 
 問題が起きたときは、手順の番号、表示された文字、`ku.img` を作ったときのコミットの3つを記録しておけば、エミュレータで同じ状況を再現して調べられる。
+
+## 5. 新しい版を、1つのコマンドで確かめる
+
+`demo/board/make.sh` は、新しい `ku` と `tku` の入った2台目のディスクを作る。1台目のディスクは変わらない。
+
+```
+cargo build --release
+sh demo/self.sh kit
+sh demo/board/make.sh kit ../fuzix6809-source/Standalone ku-check.img
+```
+
+`nano6809` で2台目のディスクに選び、FUZIXを起動する。`root` でログインしてから、次を実行する。
+
+```
+# sh /usr/games/check
+```
+
+小さなプログラムを4つコンパイルし、結果を正しいものと比べる。`hello`、新しい書き方を使うもの、誤りのあるもの、大きすぎるものの4つで、約40秒かかる。最後の行は、すべて合っていれば `=== all ok`。違うものがあれば、その名前が出る。正しい出力と実際の出力は、その上に並ぶ。`/usr/games/tku -L /usr/games/kit /usr/games/check.d/hello.ku` で、新しいTurboKuも試せる。

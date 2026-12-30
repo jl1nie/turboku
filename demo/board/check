@@ -1,0 +1,46 @@
+# sh /usr/games/check: does the new ku work on this board? It compiles four small programs and
+# compares what comes out. It writes on this disk only; make.sh in demo/board makes the disk.
+# FUZIX has the first Bourne shell: without functions.
+top=/usr/games
+cd $top/check.d || exit 1
+ku="$top/ku -L $top/kit"
+bad=
+for t in hello new gone large
+do
+	echo "$t ..."
+	if test -f $t.out
+	then
+		rm $t.out
+	fi
+	case $t in
+	hello)
+		$ku -o hello hello.ku > said 2>&1 && ./hello > $t.out;;
+	new)
+		cd new
+		$ku -O2 > ../said 2>&1 && build/new > ../$t.out
+		cd ..;;
+	gone)
+		cd gone
+		$ku > ../$t.out 2>&1
+		cd ..;;
+	large)
+		$ku large.ku > $t.out 2>&1;;
+	esac
+	if cmp $t.out want/$t > /dev/null 2>&1
+	then
+		echo "$t ok"
+	else
+		echo "$t IS WRONG. It should be"
+		cat want/$t
+		echo "but it is"
+		cat said $t.out
+		bad="$bad $t"
+	fi
+done
+sync
+if test "$bad" = ""
+then
+	echo "=== all ok"
+else
+	echo "=== wrong:$bad"
+fi

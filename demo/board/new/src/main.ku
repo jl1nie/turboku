@@ -1,0 +1,42 @@
+// What is new since 0.2.0, in one program: nodes in an arena whose memory goes back by itself, names
+// in patterns with |, and an enum in a global variable that is changed by way of a copy.
+use con
+use trees
+
+enum Ex {
+    Num(u16)
+    Sum(ref Ex, ref Ex)
+    Mul(ref Ex, ref Ex)
+} new trees.take
+
+fn value(e: ref Ex) -> u16 {
+    match e {
+        Num(n) => return n
+        Sum(a, b) => return value(a) + value(b)
+        Mul(a, b) => return value(a) * value(b)
+    }
+}
+fn numbers(e: ref Ex) -> u16 {
+    match e {
+        Num(_) => return 1
+        Sum(a, b) | Mul(a, b) => return numbers(a) + numbers(b)
+    }
+}
+
+enum Last { Nothing, Text([]u8, u16) }
+var last: Last
+
+fn main() {
+    trees.start()
+    let all = trees.left()
+    for i in 1..41 {
+        let nodes = trees.mark()
+        let e = new Sum(new Mul(new Num(i), new Num(3)), new Num(4))
+        if let Mul(_, _) = e { panic("a node became another one") }
+        last = Text("turns", value(e) + numbers(e))
+        if i == 40 { print("{value(e)} of {numbers(e)}, {all - trees.left()} bytes\n") }
+    }
+    if let Text(s, n) = last { last = Text(s, n + 1) }
+    if let Text(s, n) = last { print("{s} {n}\n") }
+    print("{trees.left() == all}\n")
+}
