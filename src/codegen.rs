@@ -282,7 +282,8 @@ fn pinned(f: &Func, abis: &[Abi]) -> (Option<V>, bool) {
     });
     match (&envs[..], f.env) {
         ([], false) => (None, other),
-        ([], true) => (f.params.last().copied(), true),
+        // Another closure called in here gets its own place in Y.
+        ([], true) if !other => (f.params.last().copied(), true),
         // Set once, so it can stay in the register.
         ([v], false) if !other && f.params.contains(v) => (Some(*v), true),
         _ => (None, true),

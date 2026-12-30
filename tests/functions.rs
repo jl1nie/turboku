@@ -4,8 +4,8 @@ use ku::codegen::{Inline, Options};
 #[path = "common/closures.rs"]
 mod closures;
 
-fn options() -> [Options; 5] {
-    [Options { effort: 15_000, ..Options::default() }, Options { size: 30.0, effort: 10_000, ..Options::default() }, Options { search: false, ..Options::default() }, Options { inline: Inline::Off, effort: 10_000, ..Options::default() }, Options { inline: Inline::All, effort: 10_000, ..Options::default() }]
+fn options() -> [Options; 6] {
+    [Options { effort: 15_000, ..Options::default() }, Options { size: 30.0, effort: 10_000, ..Options::default() }, Options { search: false, ..Options::default() }, Options { inline: Inline::Off, effort: 10_000, ..Options::default() }, Options { inline: Inline::All, effort: 10_000, ..Options::default() }, Options { inline: Inline::Small, size: 30.0, effort: 10_000, ..Options::default() }]
 }
 fn run(src: &str) -> u16 {
     let r: Vec<u16> = options().iter().map(|o| {
@@ -46,6 +46,21 @@ fn with(f: &fn(&mut File) -> u16) -> u16 { var x = open(3)
 fn two(a: File, f: &fn(u16)) { close(a) }
 fn give(f: &fn(File)) { f(open(5)) }
 ";
+/// The place of a closure's outer variables comes in Y, and so does that of one that is called in it.
+/// Afterwards it still has to find its own.
+#[test]
+fn a_closure_that_calls_what_it_was_given() {
+    let sum = "fn sum(g: &fn(u16) -> u16) -> u16 { var s = 0\n times(3, |i| { s += g(i) })\n return s }\n";
+    let twice = "fn twice(g: &fn(u16) -> u16) -> u16 { var s = 1\n var u = 5\n times(3, |i| { s += g(i) * u\n u = s + g(u) })\n return s + u }\n";
+    let keeps = "fn keeps() -> u16 { var k = 2\n let r = sum(|x| { k += 1\n return x * k })\n return r + k }\n";
+    assert_eq!(run(&format!("{PRE}{sum}fn f() -> u16 {{ return sum(&inc) * 10 + sum(&dbl) }}")), 66);
+    assert_eq!(run(&format!("{PRE}{twice}fn f() -> u16 {{ return twice(&inc) }}")), {
+        let (mut s, mut u) = (1, 5);
+        for i in 0..3 { (s, u) = { let s = s + (i + 1) * u; (s, s + u + 1) } }
+        s + u
+    });
+    assert_eq!(run(&format!("{PRE}{sum}{keeps}fn f() -> u16 {{ return keeps() }}")), 4 + 10 + 5);
+}
 #[test]
 fn functions_as_values() {
     let t = |b: &str, want: u16| assert_eq!(run(&format!("{PRE}fn f() -> u16 {{ {b} }}")), want, "{b}");
