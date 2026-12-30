@@ -385,7 +385,6 @@ fn write(f: ref fr.Fun) {
 // A function and its closures, with values that have an owner.
 fn group() {
     let many = load.num()
-    moves.start()
     fr.marks = true
     var by: Option<ref fr.Known> = None
     var first: Option<ref fr.Fun> = None
@@ -397,6 +396,7 @@ fn group() {
         read(f)
         if let Some(l) = last { l.next = Some(f) } else {
             by = known(f, letter)
+            moves.start()
             first = Some(f)
         }
         last = Some(f)
