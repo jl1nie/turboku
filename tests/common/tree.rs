@@ -205,6 +205,8 @@ impl Prog {
     }
     pub fn text(&self) -> String {
         let mut o = Out { p: self, s: String::new(), deep: 0 };
+        // Whoever hands out memory for nodes says so.
+        if !self.nodes.is_empty() { o.s += "unsafe\n" }
         if self.owner || !self.nodes.is_empty() { o.s += "use con\n" }
         if !self.nodes.is_empty() { o.s += "use arena\nvar trees: arena.Arena\nvar room: [1500]u8\nfn tree(n: u16) -> *u8 { return arena.take(&trees, n) }\n" }
         if self.owner { o.s += "pub own struct File { n: u8 } drop close\nfn close(f: File) {\n    let File(n) = f\n    print(\"-{n} \")\n}\nfn open(n: u8) -> File {\n    print(\"+{n} \")\n    return File(n)\n}\nfn number(f: &File) -> u8 { return f.n }\nfn renumber(f: &mut File, n: u8) { f.n = n }\n" }

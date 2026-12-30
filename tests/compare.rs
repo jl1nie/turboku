@@ -174,7 +174,9 @@ fn differences(p: &Prog, with: &[&str]) -> (Seen, Did) {
     if let End::Bad(e) = &d.end { return (Seen::Odd(Odd { who: "the test", what: "makes no sense".into(), more: e.clone() }), d) }
     if matches!(d.end, End::Long(_) | End::Deep) { return (Seen::Large("it takes too long".into()), d) }
     if d.zero { return (Seen::Large("a division by 0".into()), d) }
-    if with.is_empty() || front(&src).is_err() { return (verdict(&src), d) }
+    // In a file that begins with unsafe nothing stops an index outside, and nobody knows what comes then.
+    let open = !p.nodes.is_empty() && matches!(d.end, End::Range(_));
+    if with.is_empty() || open || front(&src).is_err() { return (verdict(&src), d) }
     for (n, o) in settings() {
         if !with.contains(&n) || o.range == Range::None && matches!(d.end, End::Range(_)) { continue }
         let i = match rust(&src, &o) { Ok(i) => i, Err(e) => return (Seen::Odd(Odd { who: n, what: plain(&e), more: e }), d) };
@@ -242,9 +244,9 @@ fn many(name: &str, count: u64, look: &(dyn Fn(u64) -> (Seen, bool, String) + Sy
                 let mut l = sum.lock().unwrap();
                 match seen {
                     Seen::Same => { l.same += 1; l.stopped += stopped as u64 }
-                    Seen::Refused => l.refused += 1,
+                    Seen::Refused => { l.refused += 1; if std::env::var("KU_WHY").is_ok() { eprintln!("{name} {k} refused: {}", front(&src).err().unwrap_or_default().lines().next().unwrap_or("")) } }
                     Seen::Large(e) => *l.large.entry(e).or_default() += 1,
-                    Seen::Odd(o) if KNOWN.iter().any(|(who, what)| o.who == *who && o.what.starts_with(what)) => l.known += 1,
+                    Seen::Odd(o) if KNOWN.iter().any(|(who, what)| o.who == *who && o.what.starts_with(what)) => { l.known += 1; if std::env::var("KU_WHY").is_ok() { eprintln!("{name} {k} known: {}: {}", o.who, o.what) } }
                     Seen::Odd(odd) => {
                         let before = l.found.iter().filter(|f| (f.odd.who, &f.odd.what) == (odd.who, &odd.what)).count() as u64;
                         l.found.push(Found { seed: k, odd: odd.clone(), src });
@@ -274,7 +276,7 @@ fn many(name: &str, count: u64, look: &(dyn Fn(u64) -> (Seen, bool, String) + Sy
     }
     r
 }
-fn kind(k: u64) -> Kind { Kind { owner: k % 4 == 1, nodes: k % 4 == 3, careless: 0, outside: 10 } }
+fn kind(k: u64) -> Kind { Kind { owner: k % 4 == 1, nodes: k % 4 == 3, careless: 0, outside: if k % 4 == 3 { 0 } else { 10 } } }
 /// The answers with every setting, and where an index outside stops them.
 #[test]
 fn answers() {
