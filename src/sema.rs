@@ -4270,7 +4270,7 @@ impl<'a> FnCx<'a> {
                 let t = self.res(&self.vars[*v].ty);
                 let (place, l) = (self.place_of(*v), self.vars[*v].line);
                 if let Place::Mem(a) = place {
-                    self.none(a, &t, l)?
+                    self.none(a, &t, self.cx.has_array(&t) && !self.cx.own(&t), l)?
                 }
             }
             TS::End(_) | TS::Never | TS::Fail | TS::Point(_) => (),
@@ -4320,23 +4320,35 @@ impl<'a> FnCx<'a> {
         self.ivars[v].addr_taken = true;
         Ok(Place::Mem(Ex::new(2, K::Addr(Base::Local(v), 0))))
     }
-    /// Lists in a new variable start with nothing in them.
-    fn none(&mut self, a: Ex, t: &Ty, line: u32) -> Res<()> {
+    /// Lists in a new variable start with nothing in them. Next to an array, or in one, nobody looks
+    /// whether something was put there before it is read (`unseen`). So that it is a value of its
+    /// type all the same, slices, enums and bools start as in a global: empty, the first variant, false.
+    fn none(&mut self, a: Ex, t: &Ty, unseen: bool, line: u32) -> Res<()> {
         match t {
             Ty::List(n, _) => self.pre.push(S::Store(a, Ex::int(if *n < 256 { 1 } else { 2 }, 0))),
             Ty::Enum(..) if self.cx.niche(t).is_some() => self.pre.push(S::Store(a, Ex::int(2, 0))),
+            Ty::Slice(..) if unseen => self.pre.push(S::Store(opt::add_const(a, 2), Ex::int(2, 0))),
+            Ty::Bool if unseen => self.pre.push(S::Store(a, Ex::int(1, 0))),
+            Ty::Enum(i, args) if unseen => {
+                let off = self.cx.layout(t, Some(0), line)?.0;
+                self.pre.push(S::Store(a.clone(), Ex::int(1, 0)));
+                for (n, o) in off.into_iter().enumerate() {
+                    let f = subst(&self.cx.enums[*i].variants[0].1[n], args);
+                    self.none(opt::add_const(a.clone(), o as i32), &f, unseen, line)?
+                }
+            }
             Ty::Struct(i, args) => {
                 let off = self.cx.layout(t, None, line)?.0;
                 for (n, o) in off.into_iter().enumerate() {
                     let f = subst(&self.cx.structs[*i].fields[n].1, args);
-                    self.none(opt::add_const(a.clone(), o as i32), &f, line)?
+                    self.none(opt::add_const(a.clone(), o as i32), &f, unseen, line)?
                 }
             }
             Ty::Arr(n, e) => {
                 let size = self.cx.size(e, line)? as i32;
                 let p = self.temp(2, true);
                 let mark = self.pre.len();
-                self.none(Ex::local(2, p), e, line)?;
+                self.none(Ex::local(2, p), e, unseen, line)?;
                 let body = self.pre.split_off(mark);
                 if !body.is_empty() {
                     let end = opt::add_const(a.clone(), *n as i32 * size);
@@ -4488,7 +4500,7 @@ impl<'a> FnCx<'a> {
             }
             TEK::Empty => {
                 let Place::Mem(a) = to else { unreachable!() };
-                self.none(a, &ty, e.line)?
+                self.none(a, &ty, false, e.line)?
             }
             TEK::Int(_) | TEK::Bin(..) | TEK::Un(..) | TEK::Cast(_) | TEK::Slice(..) if ty.pair() => {
                 let (h, l) = self.wide(e)?;

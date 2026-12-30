@@ -494,15 +494,28 @@ pub fn nth(x: ref fr.Node, n: u16) -> ref fr.Node {
     if left != 1 { t = sy.to(t) }
     return piece(a, off, t)
 }
-// Lists in a new variable start with nothing in them.
+// Lists in a new variable start with nothing in them. Of arrays, and what has some, nobody looks
+// whether something was put there before it is read. So that it is a value of its type all the
+// same, slices, enums and bools start as in a global: empty, the first variant, false.
 pub fn nothing(l: &mut make.List, n: ref fr.Node) {
     let t = make.typed(n)
     let k = sy.k(t)
     if k == sy.LIST { change(&l, count(n), 0) }
-    if sy.niche(t) != 0 { make.sets(&l, n, make.made(t, None, 1)) }
-    if k == sy.STRUCT {
+    if k == sy.BOOL { change(&l, n, 0) }
+    if k == sy.SLICE { change(&l, make.part(n, 2, sy.U16), 0) }
+    if k == sy.TUPLE {
+        let first = sy.to(t)
+        nothing(&l, make.part(n, 0, first))
+        nothing(&l, make.part(n, sy.size(first), sy.other(t)))
+    }
+    if sy.niche(t) != 0 { make.sets(&l, n, make.made(t, None, 1)) } else if k == sy.STRUCT || k == sy.ENUM {
         var rest = sy.sym(t).list
         var off: u16 = 0
+        if k == sy.ENUM {
+            change(&l, make.tag(n), 0)
+            off = 1
+            if let Some(v) = rest { rest = sy.values(v) }
+        }
         while let Some(f) = rest {
             let q = sy.subst(f.ty, t)
             nothing(&l, make.part(n, off, q))
@@ -519,8 +532,11 @@ pub fn nothing(l: &mut make.List, n: ref fr.Node) {
         let from = make.address(n)
         from.ty = p.ty
         make.starts(&l, p, from)
+        // Behind the last one there may be another variable: it is no part of this address.
+        let end = make.temp(p.ty)
+        make.starts(&l, end, ahead(p, make.word(sy.n(t))))
         let r = make.looping(b.head)
-        r.a = Some(make.compare(fr.NE, p, ahead(from, make.word(sy.n(t)))))
+        r.a = Some(make.compare(fr.NE, p, end))
         r.step = Some(make.set(p, ahead(p, make.word(1))))
         make.add(&l, kinds.of_loop(r))
     }

@@ -109,3 +109,91 @@ fn main() { }
 ! 2 args
 fn f(a: u8, b: u8) { }
 fn main() { f(1) }
+# 5.11 配列と、配列を含む構造体の中の、スライス、enum、bool は、空、最初のバリアント、false で始まる
+= 0 a false 0 none
+enum E { A, B, C, D, F }
+struct S { s: []u8, a: [3]E, t: (u8, [..4]u8, bool), o: Option<[]u8> }
+fn dirt() {
+    var a: [60]u8
+    for p in &a { p.* = 0x55 }
+}
+fn f() {
+    var s: [2]S
+    print("{s[1].s.len} ")
+    match s[1].a[2] { A => print("a"), B => print("b"), C => print("c"), D => print("d"), F => print("f") }
+    print(" {s[1].t.2} {s[1].t.1.len} ")
+    if let Some(_) = s[1].o { print("some") } else { print("none") }
+}
+fn main() {
+    dirt()
+    f()
+}
+= 0 false
+enum E { P(B, bool), Q }
+enum B { R(u8, []u8), T }
+fn dirt() {
+    var a: [60]u8
+    for p in &a { p.* = 0x55 }
+}
+fn f() {
+    var a: [3]E
+    let P(b, c) = a[2] else { return }
+    let R(_, s) = b else { return }
+    print("{s.len} {c}")
+}
+fn main() {
+    dirt()
+    f()
+}
+= 12
+fn each(f: &fn(u8)) {
+    f(1)
+    f(1)
+    f(2)
+}
+fn dirt() {
+    var a: [60]u8
+    for p in &a { p.* = 0x55 }
+}
+fn f() {
+    var seen: [3]bool
+    each(|n| { if !seen[n] {
+        seen[n] = true
+        print("{n}")
+    } })
+}
+fn main() {
+    dirt()
+    f()
+}
+= 222
+fn each(f: &fn(u8)) { for i in 0..3 { f(i) } }
+fn main() {
+    var a: [3][..4]u8
+    each(|n| {
+        a[n].push(n)
+        a[n].push(n)
+    })
+    print("{a[0].len}{a[1].len}{a[2].len}")
+}
+= index out of range at $ [255]
+fn dirt() {
+    var a: [60]u8
+    for p in &a { p.* = 0x55 }
+}
+fn f() {
+    var a: [4][]mut u8
+    a[1][0] = 7
+    print("written")
+}
+fn main() {
+    dirt()
+    f()
+}
+! 2 unset
+enum E { F(fn()), N(u8) }
+fn main() { var a: [2]E }
+! 2 unset
+enum E { F(fn()), N(u8) }
+var g: E
+fn main() { }

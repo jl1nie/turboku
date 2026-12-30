@@ -102,7 +102,7 @@ let half = n / 2       // the same type as n
 A variable declared without a value **must have been given one before it is used, on every path**. Reading something that only one side of a branch has set is the error `'x' may have no value yet`. `Option<*T>` is no different: to start with `None`, write `= None`. There are three exceptions.
 
 - Global variables start filled with zeros (`None` for an `Option`).
-- Arrays, and structs that contain arrays, are filled element by element, so they are not checked. Their content is undefined, except that elements that are optional pointers are set to `None`. Arrays of owned values are checked.
+- Arrays, and structs that contain arrays, are filled element by element, so they are not checked. In them, slices, enums and `bool`s start as in a global variable: an empty slice, the first variant (`None` for an `Option`), `false`. Numbers are not set; what they are is undefined. Where the first variant holds a pointer, a `ref` or a function, there is no such start, and leaving out the first value is an error, for a global variable too. Arrays of owned values are checked.
 - Lists start empty.
 
 The address of a local variable (`&x`, `&x.n`, a slice of a local array) **cannot be used once the function has ended**. Returning it, or storing it in a global variable, is an error. The compiler follows the address through other variables, structs and functions (chapter 26).
@@ -657,7 +657,7 @@ The address is that of the call at the place that failed. Compare it with the ou
 3. In a file that starts with `unsafe` there are no checks.
 4. What is known at compile time to be out of range (`a[8]`, `a[..9]`, `a[5..3]`) is an error before anything runs.
 
-`s[i]` needs `i < s.len`; `s[a..b]` needs `a <= b` and `b <= s.len`. A negative index of type `i8` or `i16` counts as outside. For a list, the comparison is with the number of elements in it now, not with how many it can hold. In an empty slice `&s[0]` is outside too, so make sure the length is not 0 before giving the address to the OS. The contents of an array that has not been filled are not checked.
+`s[i]` needs `i < s.len`; `s[a..b]` needs `a <= b` and `b <= s.len`. A negative index of type `i8` or `i16` counts as outside. For a list, the comparison is with the number of elements in it now, not with how many it can hold. In an empty slice `&s[0]` is outside too, so make sure the length is not 0 before giving the address to the OS. Numbers in an array that have not been set are not noticed (chapter 5).
 
 ### Turning the checks off
 
