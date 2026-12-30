@@ -192,7 +192,7 @@ For small trees numbers of a `u8` are still the smallest. With more than 256 nod
 
 The aim was a compiler whose trees need no `unsafe`. In the arena proposal, `arena tree { types }` declares nodes that live and go together, `new` makes one, `ref T` leads to it, and `tree.clear()` throws all of them away; the checker refuses what is used afterwards. It was tried out in the Rust version.
 
-**It is not added. The trees of the compiler stay with `*T` and `unsafe`.** The rules are too many for what they give.
+**It is not added.** The rules are too many for what they give. What the trees are made with now is in chapter 28.
 
 - **What it gives.** 53 files begin with `unsafe`. The five that read, simplify and write trees (`tree`, `look`, `simp`, `store`, `fun`) were rewritten without it. On ten programs of the compiler their output was the same byte for byte, with 6 to 8% fewer cycles, but 2.7 KB more code. About eight more files could follow (an estimate). The other stages have nodes of their own and would need arenas of their own.
 - **`clear` is not enough.** `ku-gen2` tries several ways to say the same and gives back the memory of those that lose. When it keeps them until the whole attempt is over, 19 of 1,464 functions do not fit in the 21,000 bytes there are (the largest needs more than 54,000, today at most 16,630), and six of the ten programs cannot be compiled.
@@ -227,7 +227,7 @@ On OS-9 the arguments at start-up come as one string. Split at spaces and with a
 
 ## 28. Nodes: `new` and `ref` (decided)
 
-The trees of the compiler are linked by `*T` in files with `unsafe`. Two kinds of mistakes pass there: to take a node for one of another variant, and to use one whose memory was given back. `ref` ends the first. The second stays, see below.
+The trees of the compiler were linked by `*T` in files with `unsafe`. Two kinds of mistakes pass there: to take a node for one of another variant, and to use one whose memory was given back. `ref` ends the first. The second stays, see below.
 
 | Question | Compared | Taken, and why |
 |---|---|---|
@@ -241,4 +241,15 @@ The trees of the compiler are linked by `*T` in files with `unsafe`. Two kinds o
 
 **What is still open.** Giving memory back is not checked. For that a type could own the memory and be named behind `new` in place of the function. What is written with `new` and `ref` would stay as it is, as only the end of the definition changes. It was tried out and is not part of this.
 
-**The trees of the compiler are not rewritten.** A trial with `ku-gen` in the Rust version took 1,339 to 1,834 bytes more code and 1.2 to 1.5% fewer cycles, with the same output. Whether to go on is decided from measurements with the ku version.
+**The trees of the compiler.** Those of `ku-opt`, `ku-gen` and `ku-gen2` are nodes. The code for programs stayed the same, except that in the very largest functions `ku-opt` may inline a call more or less, as it stops by the memory in use. In 9 files less, 48 instead of 57, a mistake with memory can pass unseen: reading, simplifying and writing trees, all of `ku-gen`, and `ku-opt` but for its `main.ku`. This is what it costs:
+
+| Made with `-O2` | `ku-opt` | `ku-gen` | `ku-gen2` |
+|---|---|---|---|
+| Code before, bytes | 28,347 | 16,770 | 35,420 |
+| Code now | 31,977 | 18,351 | 37,317 |
+| Memory left at least, before | 9,601 | 27,345 | 7,609 |
+| Memory left now | 7,325 | 26,659 | 6,398 |
+
+A tree takes 14% less memory. The code is larger because each variant has its own shape: where one line did for all nodes with two parts, there are several now. Compiling the same programs takes 1.5% more cycles.
+
+The instructions of `ku-gen2` stay with `*T`: there are more than 500 for one function, they change all the time, and an operand is a number or a variable, as the instruction needs. `ku-lower`, `ku-borrow` and `ku-parse` have trees of their own, which are not nodes. `ku-parse` has 4.6KB left, and 4KB is what every stage has to have.
