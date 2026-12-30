@@ -144,15 +144,21 @@ pub fn chain_of(e: ref fr.Node) -> ref links.Chain {
 fn length(s: ref links.Cur, l: &mut make.List) -> ref fr.Node {
     var n = s.b
     if s.kind == BETWEEN {
-        if s.a.op == fr.CONST && s.b.op == fr.CONST && fr.how(s.a) == 0 && fr.how(s.b) == 0 {
+        // 1: below 0.
+        let p = fr.how(s.a)
+        let q = fr.how(s.b)
+        if s.a.op == fr.CONST && s.b.op == fr.CONST && p < 2 && q < 2 {
             n = make.word(0)
-            if s.b.val > s.a.val { n.val = s.b.val - s.a.val }
+            if p > q || p == q && s.b.val > s.a.val { n.val = (s.b.val - s.a.val - 1) / u16(s.by) + 1 }
         } else {
             n = make.kept(make.word(0), &l)
             var d = make.taken_as(sy.U16, make.node(fr.SUB, s.a.ty, kinds.again(s.b), kinds.again(s.a)))
             if sy.k(s.a.ty) == sy.I8 { d = make.node(fr.AND, sy.U16, d, make.word(255)) }
+            // One more than there are steps before the last one: this fits.
+            if s.by != 1 { d = ops.binary(fr.ADD, ops.binary(fr.DIV, ops.binary(fr.SUB, d, make.word(1)), make.word(s.by)), make.word(1)) }
             make.add(&l, make.when(make.compare(fr.LT, kinds.again(s.a), kinds.again(s.b)), make.set(n, d)))
         }
+        return n
     }
     if s.by == 1 { return n }
     return make.once(ops.binary(fr.DIV, ops.binary(fr.ADD, kinds.again(n), make.word(s.by - 1)), make.word(s.by)), &l)

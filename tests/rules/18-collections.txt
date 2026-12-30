@@ -680,3 +680,31 @@ fn main() { var v: [..4]u8 = []
  v.push(4)
  for x in v.zip({ v.clear()
  t[..] }) { print("{x.0},{x.1} ") } }
+# 18.4 step_by は、型の端まである範囲でも、負の数からでも回る
+= 656 34 / -128 -28 72 / 0 100 200 / -128 -28 72 / -3 -1 1 -3 / 257
+fn below(j: i8) { for i in (j..127).step_by(100) { print("{i} ") } }
+fn main() {
+    var c: u16 = 0
+    var k: u16 = 0
+    for i in (0..65535).step_by(200) { c += 1 }
+    for i in (k..65535).step_by(200) { c += 1 }
+    print("{c} ")
+    for i in (k..65535).rev().step_by(250) { c = i }
+    print("{c} / ")
+    below(-128)
+    print("/ ")
+    let z: u8 = u8(k)
+    for i in (z..255).step_by(100) { print("{i} ") }
+    for i in (z..0).step_by(100) { print("{i} ") }
+    print("/ ")
+    for i in (-128..127).step_by(100) { let q: i8 = i
+        print("{q} ") }
+    print("/ ")
+    for i in (-3..3).step_by(2) { print("{i} ") }
+    for i in (-3..-1).step_by(2) { print("{i} ") }
+    for i in (-1..-3).step_by(2) { print("{i} ") }
+    c = 0
+    let w: i16 = -32768
+    for i in (w..32767).step_by(255) { c += 1 }
+    print("/ {c}")
+}

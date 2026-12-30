@@ -164,7 +164,7 @@ impl FnCx<'_> {
             },
             Src::Range(a, b, _) => {
                 if let (TEK::Int(x), TEK::Int(y)) = (&a.k, &b.k) {
-                    num((y - x).max(0), c.line)
+                    return Ok(Some(num(((y - x).max(0) + c.by - 1) / c.by, c.line)));
                 } else {
                     let r = self.hidden(num(0, c.line), out);
                     let some = self.bin(BinOp::Lt, a.clone(), b.clone(), c.line)?;
@@ -172,8 +172,14 @@ impl FnCx<'_> {
                     let d = te(TEK::Cast(Box::new(te(d.k, d.ty, c.line))), Ty::U16, c.line);
                     // Bytes: the difference of two i8 may be above 127.
                     let d = if matches!(self.res(&a.ty), Ty::I8) { self.bin(BinOp::And, d, num(255, c.line), c.line)? } else { d };
+                    // One more than there are steps before the last one: this fits.
+                    let d = if c.by == 1 { d } else {
+                        let d = self.bin(BinOp::Sub, d, num(1, c.line), c.line)?;
+                        let d = self.math(BinOp::Div, &d, &num(c.by, c.line))?;
+                        self.math(BinOp::Add, &d, &num(1, c.line))?
+                    };
                     out.push(TS::If(some, vec![TS::Set(r.clone(), d)], vec![]));
-                    r
+                    return Ok(Some(r));
                 }
             }
         };
