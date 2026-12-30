@@ -1,8 +1,9 @@
-# sh selfhost.sh [-O0|-O1|-O2]: ku translates itself, twice.
+# sh selfhost.sh [-O1|-O2]: ku translates itself, twice. Not with -O0: parts made that way are too
+# large to make themselves.
 # 1: the compiler on this disk makes all of its parts. 2: those make them again.
 # What comes out both times must be the same.
 # FUZIX has the first Bourne shell: without functions and ${a%b}.
-how=${1--O0}
+how=${1--O2}
 top=/usr/src/ku
 if test -d $top/new1
 then
