@@ -497,3 +497,18 @@ fn main() { g = Some(F(3))
  let s = buf[..2]
  g = None
  print("{s[0]}") }
+# 13.13 名前の付かない部分は、その場で片づく
+= d2 a4 
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ print("d{n} ") }
+fn two() -> (u8, F) { return (4, F(2)) }
+fn main() { let (b, _) = two()
+ print("a{b} ") }
+= d1 a2 d2 
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ print("d{n} ") }
+fn main() { let t = (F(1), F(2))
+ let (_, k) = t
+ print("a{k.n} ") }

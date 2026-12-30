@@ -538,7 +538,7 @@ fn ex(all: ref fr.Node) {
 fn apart(s: ref fr.St, from: Option<ref fr.Node>) -> Option<ref fr.Node> {
     if s.op == fr.APART {
         let v = fr.as_var(s.a.a)
-        if v.how != 0 && (from == Some(s.a.a) || sy.sym(type_of(v)).flags & sy.OWN != 0 && sy.k(type_of(v)) == sy.STRUCT) { gone(v, false) }
+        if v.how != 0 && (from == Some(s.a.a) || sy.k(type_of(v)) == sy.STRUCT && sy.sym(type_of(v)).flags & sy.OWN != 0) { gone(v, false) }
         return from
     }
     if s.op != fr.INIT { return None }
