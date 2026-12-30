@@ -20,8 +20,8 @@ pub fn spare(k: u16) -> *u8 {
     tell(0xfe0e, p as u16 + k)
     return p
 }
-pub fn start(keep: u16) {
-    start_(keep)
+pub fn start(keep: u16, below: u16) {
+    start_(keep, below)
     // Who says that something is nested too deep may need the end of it for that.
     high -= 64
     tell(0xfe08, (&low) as u16)

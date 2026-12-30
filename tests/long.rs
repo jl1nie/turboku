@@ -2,8 +2,8 @@
 use ku::codegen::{Inline, Options};
 #[path = "common/long.rs"]
 mod long;
-fn options() -> [Options; 5] {
-    [Options { effort: 15_000, ..Options::default() }, Options { size: 30.0, effort: 10_000, ..Options::default() }, Options { search: false, ..Options::default() }, Options { inline: Inline::Off, effort: 10_000, ..Options::default() }, Options { inline: Inline::All, effort: 10_000, ..Options::default() }]
+fn options() -> [Options; 6] {
+    [Options { effort: 15_000, ..Options::default() }, Options { size: 30.0, effort: 10_000, ..Options::default() }, Options { search: false, ..Options::default() }, Options { inline: Inline::Off, effort: 10_000, ..Options::default() }, Options { inline: Inline::All, effort: 10_000, ..Options::default() }, Options { inline: Inline::Small, size: 30.0, effort: 10_000, ..Options::default() }]
 }
 const PRE: &str = "
 struct S { n: u8, v: u32, w: i32 }
