@@ -241,15 +241,26 @@ The trees of the compiler were linked by `*T` in files with `unsafe`. Two kinds 
 
 **What is still open.** Giving memory back is not checked. For that a type could own the memory and be named behind `new` in place of the function. What is written with `new` and `ref` would stay as it is, as only the end of the definition changes. It was tried out and is not part of this.
 
-**The trees of the compiler.** Those of `ku-opt`, `ku-gen` and `ku-gen2` are nodes. The code for programs stayed the same, except that in the very largest functions `ku-opt` may inline a call more or less, as it stops by the memory in use. In 9 files less, 48 instead of 57, a mistake with memory can pass unseen: reading, simplifying and writing trees, all of `ku-gen`, and `ku-opt` but for its `main.ku`. This is what it costs:
+**The trees of the compiler.** They are nodes in every stage now, and so are the events of `ku-borrow` and the instructions of `ku-gen2`. The code for programs stayed the same, except that in the very largest functions `ku-opt` may inline a call more or less, as it stops by the memory in use. A mistake with memory can pass unseen in 22 short files in place of 57:
 
-| Made with `-O2` | `ku-opt` | `ku-gen` | `ku-gen2` |
-|---|---|---|---|
-| Code before, bytes | 28,347 | 16,770 | 35,420 |
-| Code now | 31,977 | 18,351 | 37,317 |
-| Memory left at least, before | 9,601 | 27,345 | 7,609 |
-| Memory left now | 7,325 | 26,659 | 6,398 |
+| In files with `unsafe` | Before | Now |
+|---|---|---|
+| Files | 57 | 22 |
+| Lines | 24,838 | 2,098 |
+| What a pointer leads to is read or written, places | 7,777 | 262 |
+| A pointer is made with `as`, places | 832 | 113 |
 
-A tree takes 14% less memory. The code is larger because each variant has its own shape: where one line did for all nodes with two parts, there are several now. Compiling the same programs takes 1.5% more cycles.
+Giving memory back is not in these numbers: 53 places in 21 other files set `mem.high` or `mem.low`, and nothing checks that nobody still uses what was there.
 
-The instructions of `ku-gen2` stay with `*T`: there are more than 500 for one function, they change all the time, and an operand is a number or a variable, as the instruction needs. `ku-lower`, `ku-borrow` and `ku-parse` have trees of their own, which are not nodes. `ku-parse` has 4.6KB left, and 4KB is what every stage has to have.
+What is left gives memory and takes it back (`mem.ku`, the `room.ku` of the stages), keeps the process going (`next.ku`, `catch.ku`), hands over what lies in memory (`image.ku`, `raw.ku`), packs what is known at a label (`known.ku`), and takes a node for what it is made of. The last is for the trees with types and the instructions, which are not an `enum`: a variant of its own for each kind took 3KB more in `ku-parse`, which does not have them. There each kind is a type of its own that begins with the same fields, and one line in `fr.ku`, `kinds.ku` or `ins.ku` makes a `ref` to the one into a `ref` to the other. It becomes no code at all. Whether the kind is right is not checked, but it can be seen where that is taken on trust: at about 200 places with a name like `fr.as_call`.
+
+This is what it costs:
+
+| Made with `-O2` | `ku-parse` | `ku-borrow` | `ku-lower` | `ku-opt` | `ku-gen` | `ku-gen2` |
+|---|---|---|---|---|---|---|
+| Code before, bytes | 36,334 | 27,654 | 33,271 | 28,347 | 16,770 | 35,420 |
+| Code now | 37,520 | 30,691 | 36,759 | 32,242 | 20,295 | 37,952 |
+| Memory left at least, before | 4,595 | 5,829 | 7,548 | 9,601 | 27,345 | 7,609 |
+| Memory left now | 4,406 | 6,347 | 7,140 | 7,873 | 24,636 | 5,491 |
+
+An index is checked now where a pointer was not, and compiling the same programs takes 4% more cycles. 4KB is what every stage has to have left. Stages made with `-O0` have become too large to compile the compiler. A very long expression runs out of memory sooner in `ku-lower` with `-O0` and `-O1`: a sum of elements of an array may have 72 terms, where it was 84, and with the compiler that `ku kit` makes 56, where it was 72. With `-O2` it is 52 as before, and with that of `ku kit` 44, where it was 52. The checks also found two places that read or wrote outside of an array. Splitting the largest functions gave more memory than anything else, as the tree of one function has to be there as a whole.

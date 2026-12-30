@@ -32,7 +32,7 @@ Only the following may differ.
 ### How it is checked
 
 - Random programs and the examples are turned into trees by the early stages of the Rust version and compiled by the later stages in ku, and the results of running them are compared (`tests/stages.rs`).
-- They are also compiled from source entirely by the stages in ku and compared, and each of the three levels compiles itself twice to check that the result is the same. It is run as a single command too (`tests/selfhost.rs`).
+- They are also compiled from source entirely by the stages in ku and compared, and with `-O1` and with `-O2` they compile themselves twice to check that the result is the same. It is run as a single command too (`tests/selfhost.rs`).
 - The examples for each rule are compiled and run with both versions. The answers were decided from `LANGUAGE.md`, not copied from the output of one version. Which example goes with which rule is in `tests/rules/` (how they are written is in `tests/rules/README.md`).
 - Reads and writes of devices are checked by the order seen by a device placed in the imitated environment (`tests/common/device.rs`).
 - The stages of the compiler are `unsafe`, so touching memory outside what was allocated would normally go unnoticed. For the tests, stages are made that leave a gap at each allocation and stop on the spot when a gap is touched (`tests/common/fences.ku`). The examples of the rules and the random programs are compiled with these.
@@ -63,7 +63,7 @@ Random programs mixing slices, lists, iterators, `min` and others were compared 
 - For `ku test`, files exist only in memory and each test starts with none.
 - What is imitated is what the functions in the tables of chapter 20 of `LIBRARY.md` use. Calling any other number with `sys` stops, saying that it cannot be imitated.
 
-It was checked on the real FUZIX too (the Multicomp09 version from `nano6809`), running in the `rs6809` emulator. `ku` compiles itself twice each with `-O0`, `-O1` and `-O2`, and both times give the same. How to do it is in [DEMO.md](DEMO.md). On the board (Tang Nano 20K), too, `ku` and `tku` run, and compiling itself with `-O0` gave the same 9 files both times (16 minutes 55 seconds).
+It was checked on the real FUZIX too (the Multicomp09 version from `nano6809`), running in the `rs6809` emulator. `ku` compiled itself twice each with `-O0` (which it has become too large for since), `-O1` and `-O2`, and both times gave the same. How to do it is in [DEMO.md](DEMO.md). On the board (Tang Nano 20K), too, `ku` and `tku` run, and compiling itself with `-O0` gave the same 9 files both times (16 minutes 55 seconds).
 
 ## 23. Expressions that return failure, and text with values in it
 

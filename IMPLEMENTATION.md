@@ -264,20 +264,20 @@ ku -l [-L FOLDER]
 
 | Program | Folder | Job | Size (compiled with `-O2`) |
 |---|---|---|---|
-| `ku` | `self/ku` | Reads the arguments and `ku.toml`, and starts the first stage | 5KB |
-| `ku-lex` | `self/lex` | Splits the source into tokens, checks the grammar, follows `use`, and replaces numeric constants by their values. The texts of the error messages are here too | 19KB |
-| `ku-parse` | `self/parse` | Finds what names mean, decides types, writes what it has in memory to a file | 36KB |
-| `ku-borrow` | `self/borrow` | Makes a file of trees from that. Then checks that the original does not change while a view of it, such as a slice, is alive, and that no view outlives it (chapter 26) | 28KB |
-| `ku-lower` | `self/lower` | Follows owned values and adds the calls that clean them up; turns `match`, 32 bits and large values into forms the later stages know | 33KB |
+| `ku` | `self/ku` | Reads the arguments and `ku.toml`, and starts the first stage | 6KB |
+| `ku-lex` | `self/lex` | Splits the source into tokens, checks the grammar, follows `use`, and replaces numeric constants by their values. The texts of the error messages are here too | 22KB |
+| `ku-parse` | `self/parse` | Finds what names mean, decides types, writes what it has in memory to a file | 37KB |
+| `ku-borrow` | `self/borrow` | Makes a file of trees from that. Then checks that the original does not change while a view of it, such as a slice, is alive, and that no view outlives it (chapter 26) | 30KB |
+| `ku-lower` | `self/lower` | Follows owned values and adds the calls that clean them up; turns `match`, 32 bits and large values into forms the later stages know | 36KB |
 | `ku-opt` | `self/opt` | Simplifies the tree. With `-O1` and `-O2` | 31KB |
-| `ku-gen` | `self/gen` | Makes instructions from the tree. Compiles fast | 18KB |
-| `ku-gen2` | `self/gen2` | Makes instructions from the tree. Searches for good code. Takes the place of `ku-gen` with `-O2` | 36KB |
+| `ku-gen` | `self/gen` | Makes instructions from the tree. Compiles fast | 20KB |
+| `ku-gen2` | `self/gen2` | Makes instructions from the tree. Searches for good code. Takes the place of `ku-gen` with `-O2` | 37KB |
 | `ku-cache` | `self/cache` | Uses the earlier result for functions that did not change. Before and after `ku-gen2` with `-O2` | 7KB |
-| `ku-link` | `self/link` | Fills in addresses and makes the executable. Takes what is needed from the library made ahead | 6KB |
-| `ku-list` | `self/list` | Writes the program as instructions, with the lines of the source. Only with `-S`, before `ku-link` | 10KB |
-| `ku-pack` | `self/pack` | Makes the headings and the code of the library ahead. Only with `ku -l` | 10KB |
+| `ku-link` | `self/link` | Fills in addresses and makes the executable. Takes what is needed from the library made ahead | 7KB |
+| `ku-list` | `self/list` | Writes the program as instructions, with the lines of the source. Only with `-S`, before `ku-link` | 11KB |
+| `ku-pack` | `self/pack` | Makes the headings and the code of the library ahead. Only with `ku -l` | 11KB |
 
-What they share (trees, reading and writing, memory management) is in `self/common`, and what `ku-parse` and `ku-borrow` share (types, trees with types) in `self/front`. From `ku-opt` on, the trees are nodes made by `new` (chapter 28), and what reads or changes them needs no `unsafe`. A stage replaces itself with the next through `execve`, so only one is in memory at a time. The commands have the form `ku-lex t main FOLDER... -- ku-parse t k0 k1 -- ku-borrow k0 t k k1 -- ku-lower k k1 -- ku-gen k out -- ku-link out parts`; what follows a `--` is what is started next. They can also be run by hand one at a time.
+What they share (trees, reading and writing, memory management) is in `self/common`, and what `ku-parse` and `ku-borrow` share (types, trees with types) in `self/front`. The trees, and everything else that is linked, are nodes made by `new` (chapter 28), and what reads or changes them needs no `unsafe`. What does is gathered in short files, such as `mem.ku`, `fr.ku` (which kind of node a node is), `image.ku` (what `ku-parse` leaves to `ku-borrow`) and `ins.ku`. A stage replaces itself with the next through `execve`, so only one is in memory at a time. The commands have the form `ku-lex t main FOLDER... -- ku-parse t k0 k1 -- ku-borrow k0 t k k1 -- ku-lower k k1 -- ku-gen k out -- ku-link out parts`; what follows a `--` is what is started next. They can also be run by hand one at a time.
 
 FUZIX accepts up to 494 bytes of arguments in all for `execve`. So `ku` writes the arguments of the later stages in short form. `*ku-lower` right after a `--` means "`ku-lower` in the same folder as the present stage"; `*.k1` elsewhere means "the first argument of the present stage with everything after its last dot replaced by `.k1`". The side that starts a stage (`self/common/src/next.ku`) turns them back into the full names. The name of the result can be up to 76 characters.
 
@@ -432,20 +432,20 @@ Sizes when compiled by itself (bytes), and cycles to compile (all stages togethe
 
 | Stage | `-O0` | `-O1` | `-O2` | To compile with `-O0` | With `-O1` | With `-O2` |
 |---|---|---|---|---|---|---|
-| `ku-lex` | 22,403 | 21,809 | 20,725 | 141 | 215 | 409 |
-| `ku-parse` | 40,337 | 38,843 | 36,334 | 370 | 573 | 1,054 |
-| `ku-borrow` | 32,665 | 30,144 | 27,654 | 302 | 480 | 926 |
-| `ku-lower` | 37,258 | 35,128 | 33,271 | 331 | 534 | 1,017 |
-| `ku-opt` | 37,284 | 33,736 | 31,977 | 346 | 626 | 1,129 |
-| `ku-gen` | 21,350 | 19,823 | 18,351 | 204 | 317 | 561 |
-| `ku-gen2` | 42,119 | 39,801 | 37,317 | 392 | 641 | 1,212 |
-| `ku-link` | 8,733 | 8,479 | 7,329 | 77 | 121 | 242 |
-| `ku-cache` | 7,711 | 7,661 | 6,822 | 80 | 123 | 241 |
+| `ku-lex` | 23,820 | 24,103 | 22,702 | 184 | 277 | 527 |
+| `ku-parse` | 42,393 | 40,069 | 37,520 | 454 | 685 | 1,217 |
+| `ku-borrow` | 36,616 | 33,284 | 30,691 | 396 | 611 | 1,119 |
+| `ku-lower` | 42,204 | 39,199 | 36,759 | 421 | 690 | 1,233 |
+| `ku-opt` | 37,641 | 34,067 | 32,242 | 389 | 671 | 1,230 |
+| `ku-gen` | 21,607 | 21,877 | 20,295 | 230 | 362 | 645 |
+| `ku-gen2` | 43,468 | 40,678 | 37,952 | 460 | 722 | 1,340 |
+| `ku-link` | 8,782 | 8,211 | 7,094 | 84 | 125 | 243 |
+| `ku-cache` | 8,311 | 8,136 | 7,189 | 98 | 144 | 283 |
 
-- At every level, compiling again gives the same result to the byte.
+- With `-O1` and with `-O2`, compiling again gives the same result to the byte. Stages made with `-O0` are too large to compile the compiler; they are for smaller programs.
 - These are for a first compilation, without an earlier result. `-O2` includes what is kept for the next time.
 - The cycles were measured in the environment that imitates the calls of FUZIX, running the stages as compiled by the Rust version with `--size --no-inline`. Time for reading and writing the disk is not included. Most of the time of `-O2` is spent in `ku-gen2`.
-- Memory is shortest when `ku-parse` compiles `ku-borrow`, which has the most declarations: about 4.6KB left when made with `-O2`, 2.1KB with `-O1`, 0.6KB with `-O0` (the one distributed is about as small as `-O2`). While `ku-borrow` makes the trees, what `ku-parse` had is there as well: 5.8KB are left when it was made with `-O2` or `-O1`, 3.3KB with `-O0`. Declarations have only the fields their kind needs (constant 8, variable 10, function 12, type 14, `own struct` 16 bytes), and identical parameter lists are stored once. Fields of a struct and variants of an enum lie side by side (4 bytes each, 2 for a value a variant holds), and where the next one is is remembered as a distance. Strings are read into the start of the free memory and then copied into the tree. There can be up to 200 types while compiling one function. The marks for following owned values (line numbers and the like) are attached only to functions that touch such values. For `ku-gen2` it is short when compiling `ku-parse`: about 6.4KB left when made with `-O2`, 3.9KB with `-O1`, 1.6KB with `-O0`. `ku-opt` has 7.3KB, 5.6KB and 2.0KB left. An instruction takes 7, 9 or 11 bytes, as its operand needs, and a large function has more than 500. The tree of that function is there at the same time, so `ku-opt` puts nothing more into a function when its tree would get larger than 3,440 bytes. `ku-lower` has 3.5KB or more left at every level. `compiles_itself` fails when any stage has less than 4KB left while the `-O2` compiler makes the next one. That the one made with `-O0` can make it too is checked, but not how much is left: the way that has to stay open is from one `-O2` compiler to the next.
+- Memory is shortest when `ku-parse` compiles `ku-gen2` or `ku-borrow`, which has the most declarations: about 4.4KB left when made with `-O2`, 1.9KB with `-O1`. While `ku-borrow` makes the trees, what `ku-parse` had is there as well: 6.4KB are left when it was made with `-O2`, 4.0KB with `-O1`. Declarations have only the fields their kind needs (constant 8, variable 10, function 12, type 14, `own struct` 16 bytes), and identical parameter lists are stored once. Fields of a struct and variants of an enum lie side by side (4 bytes each, 2 for a value a variant holds), and where the next one is is remembered as a distance. Strings are read into the start of the free memory and then copied into the tree. There can be up to 200 types while compiling one function. The marks for following owned values (line numbers and the like) are attached only to functions that touch such values. For `ku-gen2` it is short when compiling `ku-parse`: about 5.5KB left when made with `-O2`, 2.8KB with `-O1`. `ku-opt` has 7.9KB and 6.0KB left. An instruction takes 7, 9 or 11 bytes, as its operand needs, and a large function has more than 500. The tree of that function is there at the same time, so `ku-opt` puts nothing more into a function when its tree would get larger than 3,440 bytes. `ku-lower` has 7.1KB and 4.7KB left. `compiles_itself` fails when any stage has less than 4KB left while the `-O2` compiler makes the next one: that is the way that has to stay open.
 - FUZIX guarantees 1KB of stack. Expressions nest deeply in `ku-gen2`, so its variables were reduced to give it about 1.4KB. Compiled by itself with `-O2`, it uses about 1.0KB of that (the length of the paths in the arguments uses the same space). An expression too deep even for that stops with "something is nested too deep".
 
 ## 26. How views are checked
