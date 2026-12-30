@@ -162,7 +162,7 @@ What gives the next one is asked behind the turn, not before it: so a turn may j
 
 `find` and `position` were the loops that were still written by hand with a `break`. `(&xs)` gives the addresses of the elements, as `for p in &xs` does; without it a chain could only copy bytes and words, and not go over structs at all.
 
-**What it cost.** `ku-parse` grew by about 800 bytes. The same change made other parts of it smaller by as much, so that neither its memory left (4,612 bytes, 4,592 before) nor the largest function that can be compiled is less than before: a chain is a node itself, its sources are a list and not an array, and the check that a first value fits its type was there twice.
+**What it cost.** `ku-parse` grew by about 800 bytes. The same change made other parts of it smaller by as much, so that neither its memory left (4,223 bytes, 4,193 before) nor the largest function that can be compiled is less than before: a chain is a node itself, its sources are a list and not an array, and the check that a first value fits its type was there twice.
 
 ### `Ref` and `new` over an array (not in this form)
 
