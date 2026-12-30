@@ -1,97 +1,93 @@
 // Writes a function to the file between the stages, from its tree; the number of a variable
 // is in `off`.
-unsafe
 use tree
 use save
 use fun
 
-fn local(e: *tree.Ex) { save.num((e as *tree.Var).off) }
-pub fn ex(e: *tree.Ex) {
-    var o = e.op
+pub fn ex(e: ref tree.Ex) {
     let w = e.w << 6
-    match o {
-        tree.INT => {
-            save.byte(o | w)
-            if e.w == 1 { save.byte(u8(e.val)) } else { save.word(e.val) }
+    match e {
+        Int(v) => {
+            save.byte(tree.INT | w)
+            if e.w == 1 { save.byte(u8(v)) } else { save.word(v) }
         }
-        tree.LOCAL => {
-            save.byte(o | w)
-            local(e)
+        Local(v) => {
+            save.byte(tree.LOCAL | w)
+            save.num(v.off)
         }
-        tree.ADDR | tree.FRAME => at(e, 0)
-        tree.LOAD => {
-            save.byte(o | w)
-            at(e.a, e.val)
+        Addr(_, _) | Frame(_, _) => at(e, 0)
+        Load(a, off) => {
+            save.byte(tree.LOAD | w)
+            at(a, off)
         }
-        tree.ELEM | tree.ELEMS => {
+        Elem(a, b, &m) => {
             save.byte(tree.ELEM | w)
-            save.byte(u8(o == tree.ELEMS))
-            save.word(e.val)
-            save.word(e.len)
-            ex(e.a)
-            ex(e.b)
+            save.byte(u8(m.signed))
+            save.word(m.scale)
+            save.word(m.len)
+            ex(a)
+            ex(b)
         }
-        tree.CALL => {
-            save.byte(o | w)
+        Call(_) => {
+            save.byte(tree.CALL | w)
             call(e)
         }
-        tree.HELP => {
-            save.byte(o | w)
-            save.text((e.a as *u8)[0..e.val])
+        Help(name) => {
+            save.byte(tree.HELP | w)
+            save.text(name)
         }
-        _ => {
-            save.byte(o | w)
-            ex(e.a)
-            if tree.binary(o) { ex(e.b) }
+        Un(a, op) => {
+            save.byte(op | w)
+            ex(a)
+        }
+        Bin(a, b, op) => {
+            save.byte(op | w)
+            ex(a)
+            ex(b)
         }
     }
 }
 // An address and some bytes more.
-fn at(e: *tree.Ex, more: u16) {
-    let v = e.val + more
-    if e.op == tree.ADDR {
-        if v == 0 { save.byte(tree.ADDR | 128) } else { save.byte(tree.ADDR + 1 | 128) }
-        save.num(e.a as u16)
-        if v != 0 { save.word(v) }
-    } else if e.op == tree.FRAME {
-        save.byte(tree.FRAME | 128)
-        local(e.a)
-        save.word(v)
-    } else {
-        if more != 0 { save.byte(tree.ADD | 128) }
-        ex(e)
-        if more != 0 {
-            save.byte(tree.INT | 128)
-            save.word(more)
+fn at(e: ref tree.Ex, more: u16) {
+    match e {
+        Addr(s, off) => {
+            let v = off + more
+            if v == 0 { save.byte(tree.ADDR | 128) } else { save.byte(tree.ADDR + 1 | 128) }
+            save.num(s)
+            if v != 0 { save.word(v) }
+        }
+        Frame(v, off) => {
+            save.byte(tree.FRAME | 128)
+            save.num(v.off)
+            save.word(off + more)
+        }
+        _ => {
+            if more != 0 { save.byte(tree.ADD | 128) }
+            ex(e)
+            if more != 0 {
+                save.byte(tree.INT | 128)
+                save.word(more)
+            }
         }
     }
 }
-fn call(e: *tree.Ex) {
-    save.byte(u8(e.val))
-    let c = e as *tree.Call
-    if c.val & tree.VIA == 0 { save.num(c.f) }
-    save.num(count(c.args))
+fn call(e: ref tree.Ex) {
+    let Call(&c) = e else { return }
+    save.byte(u8(c.how))
+    if c.how & tree.VIA == 0 { save.num(c.f) }
     items(c.args)
 }
-fn count(l: Option<*tree.Item>) -> u16 {
+fn items(l: Option<ref tree.Item>) {
     var n: u16 = 0
-    for i in tree.items(l) {
-        n += 1
-    }
-    return n
+    for i in tree.items(l) { n += 1 }
+    save.num(n)
+    for i in tree.items(l) { ex(i.a) }
 }
-fn items(l: Option<*tree.Item>) {
-    for i in tree.items(l) {
-        ex(i.a)
-    }
-}
-pub fn block(l: Option<*tree.St>) {
-    for s in tree.sts(l) {
-        stmt(s)
-    }
+fn block(l: Option<ref tree.St>) {
+    for s in tree.sts(l) { stmt(s) }
     save.byte(0)
 }
-fn stmt(s: *tree.St) {
+fn stmt(s: ref tree.St) {
     if fun.marks != None {
         let l = fun.line_of(s)
         if l != 0 {
@@ -99,93 +95,91 @@ fn stmt(s: *tree.St) {
             save.num(l)
         }
     }
-    match s.op {
-        tree.SET => {
-            save.byte(1)
-            local(s.a)
-            ex(s.b)
+    match s {
+        Set(e, to) => {
+            if let Some(v) = to {
+                save.byte(tree.SET)
+                save.num(v.off)
+            } else { save.byte(tree.EXPR) }
+            ex(e)
         }
-        tree.STORE => {
-            save.byte(2)
-            at(s.a.a, s.a.val)
-            ex(s.b)
+        Store(a, off, e) => {
+            save.byte(tree.STORE)
+            at(a, off)
+            ex(e)
         }
-        tree.EXPR => {
-            save.byte(3)
-            ex(s.a)
-        }
-        tree.IF => {
-            save.byte(4)
-            ex(s.a)
-            let i = s as *tree.If
+        If(&i) => {
+            save.byte(tree.IF)
+            ex(i.a)
             block(i.then)
             block(i.other)
         }
-        tree.LOOP => loop_(s as *tree.Loop)
-        tree.SWITCH => {
-            save.byte(6)
-            save.byte(s.k)
-            ex(s.a)
-            let q = s as *tree.Switch
+        Loop(_) => loop_(s)
+        Switch(&q) => {
+            save.byte(tree.SWITCH)
+            save.byte(q.k)
+            ex(q.a)
             var n: u16 = 0
-            for a in tree.arms(q.arms) {
-                n += 1
-            }
+            for a in tree.arms(q.arms) { n += 1 }
             save.num(n)
             for a in tree.arms(q.arms) {
-                save.num(count(a.keys))
-                for k in tree.items(a.keys) {
-                    save.word(k.a.val)
-                }
+                keys(a.keys)
                 block(a.body)
             }
             block(q.other)
         }
-        tree.RET => {
-            if let Some(a) = (s as *tree.Ret).a {
-                save.byte(10)
+        Break => save.byte(tree.BREAK)
+        Continue => save.byte(tree.CONTINUE)
+        Ret(e) => {
+            if let Some(a) = e {
+                save.byte(tree.RET)
                 ex(a)
             } else { save.byte(9) }
         }
-        tree.CALLE => {
-            save.byte(11)
-            local(s.a)
-            local(s.b)
-            call(s.c)
+        CallE(e, a, b) => {
+            save.byte(tree.CALLE)
+            save.num(a.off)
+            save.num(b.off)
+            call(e)
         }
-        tree.RETE => {
-            let more = (s as *tree.Ret).b
-            save.byte(12 + u8(more != None))
-            ex(s.a)
+        RetE(a, more) => {
+            save.byte(tree.RETE + u8(more != None))
+            ex(a)
             if let Some(b) = more { ex(b) }
         }
-        tree.WIDE => {
-            save.byte(14)
-            let d = s as *tree.Wide
+        Wide(&d) => {
+            save.byte(tree.WIDE)
             save.byte(d.k)
-            save.byte(u8(d.n))
-            local(d.h as *tree.Ex)
-            local(d.l as *tree.Ex)
-            if d.k <= tree.WSUB { items(d.from) }
+            save.byte(d.n)
+            save.num(d.h.off)
+            save.num(d.l.off)
+            if d.k <= tree.WSUB { for i in tree.items(d.from) { ex(i.a) } }
         }
-        _ => save.byte(s.op)
+        Never => save.byte(tree.NEVER)
     }
 }
-fn loop_(s: *tree.Loop) {
-    save.byte(5)
-    save.byte(u8(s.top != None) | u8(s.bottom != None) << 1 | u8(s.count != None) << 2)
-    save.byte(s.k)
-    if let Some(v) = s.count {
+fn keys(l: Option<ref tree.Key>) {
+    var n: u16 = 0
+    for k in tree.keys(l) { n += 1 }
+    save.num(n)
+    for k in tree.keys(l) { save.word(k.val) }
+}
+fn loop_(s: ref tree.St) {
+    let Loop(&p) = s else { return }
+    save.byte(tree.LOOP)
+    save.byte(u8(p.top != None) | u8(p.bottom != None) << 1 | u8(p.count != None) << 2)
+    save.byte(p.k)
+    if let Some(v) = p.count {
         save.num(v.off)
-        save.word(s.n)
+        save.word(p.n)
     }
-    if let Some(e) = s.top { ex(e) }
-    block(s.body)
-    block(s.step)
-    if let Some(e) = s.bottom { ex(e) }
+    if let Some(e) = p.top { ex(e) }
+    block(p.body)
+    block(p.step)
+    if let Some(e) = p.bottom { ex(e) }
 }
 // Behind the name of a function. Variables with `reg` 1 are left out.
-pub fn function(ret: u8, vars: Option<*tree.Var>, params: Option<*tree.Item>, body: Option<*tree.St>) {
+pub fn function(ret: u8, vars: Option<ref tree.Var>, params: Option<ref tree.Param>, body: Option<ref tree.St>) {
     save.byte(ret)
     var n: u16 = 0
     for v in tree.vars(vars) {
@@ -205,9 +199,17 @@ pub fn function(ret: u8, vars: Option<*tree.Var>, params: Option<*tree.Item>, bo
             }
         }
     }
-    save.num(count(params))
-    for p in tree.items(params) {
-        local(p.a)
+    n = 0
+    var rest = params
+    while let Some(p) = rest {
+        n += 1
+        rest = p.next
+    }
+    save.num(n)
+    rest = params
+    while let Some(p) = rest {
+        save.num(p.v.off)
+        rest = p.next
     }
     block(body)
 }

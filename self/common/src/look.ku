@@ -1,80 +1,133 @@
 // What there is in a tree.
-unsafe
 use tree
 
 // What an address is made from.
-fn root(e: *tree.Ex) -> u8 {
+fn root(e: ref tree.Ex) -> ref tree.Ex {
     var a = e
     loop {
-        if a.op == tree.ADD && a.a.op == tree.INT { a = a.b } else if a.op == tree.ADD || a.op == tree.ELEM || a.op == tree.ELEMS { a = a.a } else { return a.op }
+        match a {
+            Bin(x, y, op) => {
+                if op != tree.ADD { return a }
+                if let Int(_) = x { a = y } else { a = x }
+            }
+            Elem(x, _, _) => a = x
+            _ => return a
+        }
     }
 }
 // A number in the source: a device may be there.
-pub fn is_io(a: *tree.Ex) -> bool { return root(a) == tree.INT }
+pub fn is_io(a: ref tree.Ex) -> bool {
+    if let Int(_) = root(a) { return true }
+    return false
+}
 // A variable of the program, or something in it.
-pub fn is_ours(a: *tree.Ex) -> bool {
-    let r = root(a)
-    return r == tree.ADDR || r == tree.FRAME
+pub fn is_ours(a: ref tree.Ex) -> bool {
+    match root(a) {
+        Addr(_, _) | Frame(_, _) => return true
+        _ => return false
+    }
 }
 // What happens when it is worked out.
 const OURS: u8 = 1              // a variable is read
 const OTHER: u8 = 2             // something behind a pointer: there may be a device
 const DEVICE: u8 = 4
 const CALLS: u8 = 8
-fn acts(e: *tree.Ex) -> u8 {
-    if e.op == tree.INT || e.op <= tree.FRAME || e.op == tree.HELP { return 0 }
+// This and `same` go down the first parts in turns, as sums are deep there.
+fn acts(e: ref tree.Ex) -> u8 {
     var r: u8 = 0
-    if e.op == tree.CALL {
-        r = CALLS
-        for i in tree.items(tree.args(e)) {
-            r |= acts(i.a)
+    var x = e
+    loop {
+        match x {
+            Call(&c) => {
+                for i in tree.items(c.args) { r |= acts(i.a) }
+                return r | CALLS
+            }
+            Load(a, _) => {
+                if is_io(a) { r |= DEVICE } else if is_ours(a) { r |= OURS } else { r |= OTHER }
+                x = a
+            }
+            Un(a, _) => x = a
+            Bin(a, b, _) | Elem(a, b, _) => {
+                r |= acts(b)
+                x = a
+            }
+            _ => return r
         }
-        return r
     }
-    if e.op == tree.LOAD {
-        r = OTHER
-        if is_io(e.a) { r = DEVICE } else if is_ours(e.a) { r = OURS }
-    }
-    r |= acts(e.a)
-    if tree.binary(e.op) { r |= acts(e.b) }
-    return r
 }
-pub fn has_call(e: *tree.Ex) -> bool { return acts(e) & CALLS != 0 }
-pub fn has_io(e: *tree.Ex) -> bool { return acts(e) & DEVICE != 0 }
-pub fn has_load(e: *tree.Ex) -> bool { return acts(e) & (OURS | OTHER | DEVICE) != 0 }
+pub fn has_call(e: ref tree.Ex) -> bool { return acts(e) & CALLS != 0 }
+pub fn has_io(e: ref tree.Ex) -> bool { return acts(e) & DEVICE != 0 }
+pub fn has_load(e: ref tree.Ex) -> bool { return acts(e) & (OURS | OTHER | DEVICE) != 0 }
 // It may be worked out elsewhere.
-pub fn pure(e: *tree.Ex) -> bool { return acts(e) & (CALLS | DEVICE) == 0 }
+pub fn pure(e: ref tree.Ex) -> bool { return acts(e) & (CALLS | DEVICE) == 0 }
 // It can go away: nothing is read but from variables.
-pub fn idle(e: *tree.Ex) -> bool { return acts(e) & (CALLS | DEVICE | OTHER) == 0 }
-pub fn same(x: *tree.Ex, y: *tree.Ex) -> bool {
-    if x == y { return true }
-    if x.op != y.op || x.w != y.w || x.op == tree.LOCAL || x.op == tree.CALL || x.op == tree.HELP || x.val != y.val { return false }
-    if x.op == tree.INT { return true }
-    if x.op <= tree.FRAME { return x.a == y.a }
-    return same(x.a, y.a) && (!tree.binary(x.op) || same(x.b, y.b))
-}
-pub fn copy(e: *tree.Ex) -> *tree.Ex {
-    if e.op == tree.LOCAL { return e }
-    let n = tree.bare(e.op, e.w, e.val)
-    if e.op == tree.INT { return n }
-    if e.op == tree.CALL {
-        let c = n as *tree.Call
-        c.f = (e as *tree.Call).f
-        c.args = None
-        var to = &c.args
-        for i in tree.items(tree.args(e)) {
-            let m = tree.item(copy(i.a), None)
-            to.* = Some(m)
-            to = &m.next
+pub fn idle(e: ref tree.Ex) -> bool { return acts(e) & (CALLS | DEVICE | OTHER) == 0 }
+pub fn same(e: ref tree.Ex, f: ref tree.Ex) -> bool {
+    var x = e
+    var y = f
+    while x != y {
+        if x.w != y.w { return false }
+        match x {
+            Int(v) => {
+                if let Int(u) = y { return v == u }
+                return false
+            }
+            Addr(s, m) => {
+                if let Addr(t, n) = y { return s == t && m == n }
+                return false
+            }
+            Frame(s, m) => {
+                if let Frame(t, n) = y { return s == t && m == n }
+                return false
+            }
+            Load(a, m) => {
+                let Load(b, n) = y else { return false }
+                if m != n { return false }
+                x = a
+                y = b
+            }
+            Un(a, o) => {
+                let Un(b, p) = y else { return false }
+                if o != p { return false }
+                x = a
+                y = b
+            }
+            Bin(a, c, o) => {
+                let Bin(b, d, p) = y else { return false }
+                if o != p || !same(c, d) { return false }
+                x = a
+                y = b
+            }
+            Elem(a, c, &m) => {
+                let Elem(b, d, &n) = y else { return false }
+                if m.scale != n.scale || m.signed != n.signed || !same(c, d) { return false }
+                x = a
+                y = b
+            }
+            _ => return false
         }
-        return n
     }
-    if e.op <= tree.FRAME || e.op == tree.HELP {
-        n.a = e.a
-        return n
+    return true
+}
+pub fn copy(e: ref tree.Ex) -> ref tree.Ex {
+    match e {
+        Int(v) => return tree.int(e.w, v)
+        Addr(s, m) => return tree.addr(s, m)
+        Frame(v, m) => return tree.frame(v, m)
+        Load(a, m) => return tree.load(e.w, copy(a), m)
+        Un(a, o) => return tree.one(o, e.w, copy(a))
+        Bin(a, b, o) => return tree.node(o, e.w, copy(a), copy(b))
+        Elem(a, b, &m) => return tree.elem(copy(a), copy(b), m.scale, m.len, m.signed)
+        Call(&c) => {
+            var first: Option<ref tree.Item> = None
+            var last = first
+            for i in tree.items(c.args) {
+                let m = new tree.Item(None, copy(i.a))
+                if let Some(l) = last { l.next = Some(m) } else { first = Some(m) }
+                last = Some(m)
+            }
+            return new tree.Ex.Call(e.w, tree.Call(c.how, c.f, first))
+        }
+        _ => return e
     }
-    n.a = copy(e.a)
-    if tree.binary(e.op) { n.b = copy(e.b) }
-    if e.op == tree.ELEM || e.op == tree.ELEMS { n.len = e.len }
-    return n
 }

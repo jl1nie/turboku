@@ -68,7 +68,7 @@ fn ex() {
         tree.HELP => text()
         _ => {
             ex()
-            if tree.binary(op) { ex() }
+            if op >= tree.ADD { ex() }
         }
     }
 }

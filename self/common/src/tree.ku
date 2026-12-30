@@ -1,17 +1,33 @@
 // The program between the stages, in memory. SPEC 22 has the form of the file.
-unsafe
 use mem
 
-// A value of one byte (w: 1) or two. Nodes are cut behind what they use.
-pub struct Ex { op: u8, w: u8, val: u16, a: *Ex, b: *Ex, len: u16 }
-// How a CALL and an ITEM look instead.
-pub struct Call { op: u8, w: u8, val: u16, args: Option<*Item>, f: u16 }
-pub struct Item { op: u8, w: u8, next: Option<*Item>, a: *Ex }
-pub const INT: u8 = 1           // val
-pub const LOCAL: u8 = 2         // the variable itself is the node of all its uses
-pub const ADDR: u8 = 3          // a: number of a symbol, val: offset
-pub const FRAME: u8 = 5         // a: variable, val: offset
-pub const LOAD: u8 = 6          // from the address a + val
+// A value of one byte (w: 1) or two.
+pub enum Ex {
+    w: u8
+    Int(u16)
+    Local(ref Var)
+    Addr(u16, u16)              // number of a symbol, and bytes behind it
+    Frame(ref Var, u16)
+    Load(ref Ex, u16)           // from the address, so many bytes on
+    Un(ref Ex, u8)              // NEG to NOT
+    Bin(ref Ex, ref Ex, u8)     // ADD to LOR
+    Elem(ref Ex, ref Ex, Elem)  // base, index
+    Call(Call)
+    Help([]u8)                  // a routine: its name
+} new mem.take
+pub struct Elem { scale: u16, len: u16, signed: bool } // len: how many, or 0
+pub struct Call { how: u16, f: u16, args: Option<ref Item> } // see below, and the symbol
+pub struct Item { next: Option<ref Item>, a: ref Ex } new mem.take
+// How these are written in the file.
+pub const INT: u8 = 1
+pub const LOCAL: u8 = 2
+pub const ADDR: u8 = 3
+pub const FRAME: u8 = 5
+pub const LOAD: u8 = 6
+pub const ELEM: u8 = 14
+pub const CALL: u8 = 15
+pub const HELP: u8 = 44
+// What an Un does,
 pub const NEG: u8 = 7
 pub const COM: u8 = 8
 pub const ZEXT: u8 = 9
@@ -19,8 +35,7 @@ pub const SEXT: u8 = 10
 pub const LO: u8 = 11
 pub const HI: u8 = 12
 pub const NOT: u8 = 13
-pub const ELEM: u8 = 14         // a: base, b: index, val: bytes of an element, len: how many or 0
-pub const CALL: u8 = 15         // a: ITEMs, b: number of the symbol, val: see below
+// and a Bin.
 pub const ADD: u8 = 16
 pub const SUB: u8 = 17
 pub const MUL: u8 = 18
@@ -42,20 +57,15 @@ pub const LTS: u8 = 38
 pub const GTS: u8 = 41
 pub const LAND: u8 = 42
 pub const LOR: u8 = 43
-pub const HELP: u8 = 44         // a routine: a: its name, val: length
-pub const ELEMS: u8 = 45        // ELEM with a signed index
-pub const ITEM: u8 = 46         // of a list; a: value, val: the next one
-// In val of a call: which value goes in X (from 1), and
+// how of a call: which value goes in X (from 1), and
 pub const RETX: u16 = 32        // the result is in X
 pub const ENV: u16 = 64         // the last value is the place of outer variables
 pub const VIA: u16 = 128        // the target is the last value, or the one before it
 
 pub struct Var {
-    op: u8
     w: u8
-    val: u16
-    me: *Var
-    next: Option<*Var>
+    node: Option<ref Ex>        // the Local of all its uses
+    next: Option<ref Var>
     flags: u8
     reg: u8
     size: u16
@@ -64,55 +74,66 @@ pub struct Var {
     // Where it is needed, in numbers of statements.
     first: u16
     last: u16
-    home: Option<*Span>
-    until: Option<*Span>
     lo: u16
     hi: u16
-}
+    // For ku-opt: what stands for it, and what is seen of it in memory.
+    is: Option<ref Ex>
+    parts: Option<ref Part>
+} new mem.take
+pub struct Part { next: Option<ref Part>, at: u16, w: u8, ptr: bool, to: Option<ref Var> } new mem.take
 pub const PTR: u8 = 4           // flags, as in the file
 pub const TAKEN: u8 = 8         // its address is known elsewhere
 pub const BLOCK: u8 = 16        // an array or a struct
 pub const RANGE: u8 = 32        // from lo to hi in a loop
 pub const NAMED: u8 = 64
 pub const BYTES: u8 = 128       // its bytes are used one by one: no register
-// A loop: the numbers of its first and last statement. Or a branch in one: `first` is 0.
-pub struct Span { up: Option<*Span>, first: u16, last: u16 }
+pub struct Param { next: Option<ref Param>, v: ref Var } new mem.take
 
-// What a, b and c are depends on op; where a part may be missing or is a list of statements,
-// the statement is looked at as one of the structs behind it.
-pub struct St { op: u8, k: u8, next: Option<*St>, a: *Ex, b: *Ex, c: *Ex }
-pub struct If { op: u8, k: u8, next: Option<*St>, a: *Ex, then: Option<*St>, other: Option<*St> }
+pub enum St {
+    next: Option<ref St>
+    Set(ref Ex, Option<ref Var>) // where its value goes, if anywhere
+    Store(ref Ex, u16, ref Ex)  // the address and bytes behind it, the value
+    If(If)
+    Loop(Loop)
+    Switch(Switch)
+    Break
+    Continue
+    Ret(Option<ref Ex>)
+    CallE(ref Ex, ref Var, ref Var) // the Call, byte or low word, word
+    RetE(ref Ex, Option<ref Ex>)
+    Wide(Wide)
+    Never                       // what was called before does not come back
+} new mem.take
+pub struct If { a: ref Ex, then: Option<ref St>, other: Option<ref St> }
 // k: turns, if known. `count` runs from there to 0.
 pub struct Loop {
-    op: u8
     k: u8
-    next: Option<*St>
-    top: Option<*Ex>            // looked at before each turn; with a bottom, before the first
-    body: Option<*St>
-    step: Option<*St>           // after each turn, and where a turn goes that ends early
-    bottom: Option<*Ex>         // looked at after each turn
-    count: Option<*Var>
+    top: Option<ref Ex>         // looked at before each turn; with a bottom, before the first
+    body: Option<ref St>
+    step: Option<ref St>        // after each turn, and where a turn goes that ends early
+    bottom: Option<ref Ex>      // looked at after each turn
+    count: Option<ref Var>
     n: u16
 }
-pub struct Switch { op: u8, k: u8, next: Option<*St>, a: *Ex, arms: Option<*Arm>, other: Option<*St> }
-pub struct Arm { op: u8, k: u8, next: Option<*Arm>, keys: Option<*Item>, body: Option<*St> }
-pub struct Ret { op: u8, k: u8, next: Option<*St>, a: Option<*Ex>, b: Option<*Ex> }
-pub struct Wide { op: u8, k: u8, next: Option<*St>, h: *Var, l: *Var, from: Option<*Item>, n: u16 }
-pub const SET: u8 = 1           // variable a, value b
-pub const STORE: u8 = 2         // into the LOAD a, value b
-pub const EXPR: u8 = 3          // a
-pub const IF: u8 = 4            // a, then b, else c
-pub const LOOP: u8 = 5          // see above
-pub const SWITCH: u8 = 6        // k: 1 when `other` never happens
+pub struct Switch { k: u8, a: ref Ex, arms: Option<ref Arm>, other: Option<ref St> } // k: 1 when `other` never happens
+pub struct Arm { next: Option<ref Arm>, keys: Option<ref Key>, body: Option<ref St> } new mem.take
+pub struct Key { next: Option<ref Key>, val: u16 } new mem.take
+pub struct Wide { k: u8, n: u8, h: ref Var, l: ref Var, from: Option<ref Item> } // k: WADD.., n: how far
+// How they are written in the file.
+pub const SET: u8 = 1
+pub const STORE: u8 = 2
+pub const EXPR: u8 = 3
+pub const IF: u8 = 4
+pub const LOOP: u8 = 5
+pub const SWITCH: u8 = 6
 pub const BREAK: u8 = 7
 pub const CONTINUE: u8 = 8
-pub const RET: u8 = 10          // a, if any
-pub const CALLE: u8 = 11        // byte or low word to a, word to b, CALL c
-pub const RETE: u8 = 12         // a, and b if any
-pub const WIDE: u8 = 14         // k: WADD.., n: how far; high word a, low word b, c: ITEMs
-pub const ARM: u8 = 15
-pub const NEVER: u8 = 16       // what was called before does not come back
-// Only in the file, for a listing: the line where the next statement starts.
+pub const RET: u8 = 10          // 9 without a value
+pub const CALLE: u8 = 11
+pub const RETE: u8 = 12         // 13 with two
+pub const WIDE: u8 = 14
+pub const NEVER: u8 = 16
+// For a listing: the line where the next statement starts.
 pub const LINE: u8 = 17
 pub const WADD: u8 = 0
 pub const WSUB: u8 = 1
@@ -120,105 +141,106 @@ pub const WSHL: u8 = 2
 pub const WSHRU: u8 = 3
 pub const WSHRS: u8 = 4
 
-// A node without its parts, with one, and with two.
-pub fn bare(op: u8, w: u8, val: u16) -> *Ex {
-    var size: u16 = 6
-    if op == INT { size = 4 } else if op >= ELEM && op < HELP || op == ELEMS {
-        size = 8
-        if op == ELEM || op == ELEMS { size = 10 }
-    }
-    let n = mem.take(size) as *Ex
-    n.op = op
-    n.w = w
-    n.val = val
+pub fn var_(w: u8, flags: u8, size: u16) -> ref Var { return new Var(w, None, None, flags, 0, size, 0, 0, 0, 0, 0, 0, None, None) }
+pub fn int(w: u8, v: u16) -> ref Ex { return new Int(w, v) }
+pub fn addr(sym: u16, off: u16) -> ref Ex { return new Addr(2, sym, off) }
+pub fn frame(v: ref Var, off: u16) -> ref Ex { return new Frame(2, v, off) }
+pub fn elem(a: ref Ex, b: ref Ex, scale: u16, len: u16, signed: bool) -> ref Ex { return new Ex.Elem(2, a, b, Elem(scale, len, signed)) }
+pub fn load(w: u8, a: ref Ex, off: u16) -> ref Ex { return new Load(w, a, off) }
+pub fn one(op: u8, w: u8, a: ref Ex) -> ref Ex { return new Un(w, a, op) }
+pub fn node(op: u8, w: u8, a: ref Ex, b: ref Ex) -> ref Ex { return new Bin(w, a, b, op) }
+// What is under it, if it is an Un that does this.
+pub fn in_un(e: ref Ex, op: u8) -> Option<ref Ex> {
+    if let Un(a, o) = e && o == op { return Some(a) }
+    return None
+}
+// The Local of a variable: there is one for all its uses.
+pub fn use_of(v: ref Var) -> ref Ex {
+    if let Some(n) = v.node { return n }
+    let n = new Local(v.w, v)
+    v.node = Some(n)
     return n
 }
-pub fn one(op: u8, w: u8, val: u16, a: *Ex) -> *Ex {
-    let n = bare(op, w, val)
-    n.a = a
-    return n
-}
-pub fn node(op: u8, w: u8, val: u16, a: *Ex, b: *Ex) -> *Ex {
-    let n = one(op, w, val, a)
-    n.b = b
-    return n
-}
-pub fn int(w: u8, v: u16) -> *Ex { return bare(INT, w, v) }
-pub fn item(a: *Ex, next: Option<*Item>) -> *Item {
-    let i = bare(ITEM, 0, 0) as *Item
-    i.next = next
-    i.a = a
-    return i
-}
-pub fn args(e: *Ex) -> Option<*Item> { return (e as *Call).args }
-pub fn binary(op: u8) -> bool { return op >= ELEM && op <= LOR && op != CALL || op == ELEMS }
-pub fn statement(op: u8) -> *St {
-    var size: u16 = 10
-    if op == LOOP { size = 16 } else if op == WIDE { size = 12 }
-    let s = mem.take(size) as *Loop
-    s.op = op
-    s.k = 0
-    s.next = None
-    s.top = None
-    s.body = None
-    s.step = None
-    if op == LOOP {
-        s.bottom = None
-        s.count = None
-        s.n = 0
-    }
-    return s as *St
-}
+
+pub fn set(e: ref Ex, to: Option<ref Var>) -> ref St { return new Set(None, e, to) }
 
 // Going over lists with `for`, from l on. The next one is looked for when it is asked for: what a
 // turn puts behind its own comes too.
-pub struct EachSt { at: Option<*St>, on: bool } next next_st
-pub fn sts(l: Option<*St>) -> EachSt { return EachSt(l, false) }
-fn next_st(w: &mut EachSt) -> Option<*St> {
+pub struct EachSt { at: Option<ref St>, on: bool } next next_st
+pub fn sts(l: Option<ref St>) -> EachSt { return EachSt(l, false) }
+fn next_st(w: &mut EachSt) -> Option<ref St> {
     if w.on && let Some(x) = w.at { w.at = x.next }
     w.on = true
     return w.at
 }
-pub struct EachItem { at: Option<*Item>, on: bool } next next_item
-pub fn items(l: Option<*Item>) -> EachItem { return EachItem(l, false) }
-fn next_item(w: &mut EachItem) -> Option<*Item> {
+pub struct EachItem { at: Option<ref Item>, on: bool } next next_item
+pub fn items(l: Option<ref Item>) -> EachItem { return EachItem(l, false) }
+fn next_item(w: &mut EachItem) -> Option<ref Item> {
     if w.on && let Some(x) = w.at { w.at = x.next }
     w.on = true
     return w.at
 }
-pub struct EachArm { at: Option<*Arm>, on: bool } next next_arm
-pub fn arms(l: Option<*Arm>) -> EachArm { return EachArm(l, false) }
-fn next_arm(w: &mut EachArm) -> Option<*Arm> {
+pub struct EachArm { at: Option<ref Arm>, on: bool } next next_arm
+pub fn arms(l: Option<ref Arm>) -> EachArm { return EachArm(l, false) }
+fn next_arm(w: &mut EachArm) -> Option<ref Arm> {
     if w.on && let Some(x) = w.at { w.at = x.next }
     w.on = true
     return w.at
 }
-pub struct EachVar { at: Option<*Var>, on: bool } next next_var
-pub fn vars(l: Option<*Var>) -> EachVar { return EachVar(l, false) }
-fn next_var(w: &mut EachVar) -> Option<*Var> {
+pub struct EachKey { at: Option<ref Key>, on: bool } next next_key
+pub fn keys(l: Option<ref Key>) -> EachKey { return EachKey(l, false) }
+fn next_key(w: &mut EachKey) -> Option<ref Key> {
     if w.on && let Some(x) = w.at { w.at = x.next }
     w.on = true
     return w.at
 }
-// The lists of statements inside of a statement: what an IF or a LOOP does, or the arms of a
-// SWITCH and then what it does else. Each comes as the place where it hangs.
-pub struct Lists { s: *If, arms: Option<*Arm>, left: u8 } next next_list
-pub fn lists(s: *St) -> Lists {
-    // A LOOP and a SWITCH have their last list where an IF has it.
-    var l = Lists(s as *If, None, 0)
-    if s.op == SWITCH {
-        l.arms = (s as *Switch).arms
-        l.left = 1
-    } else if s.op == IF || s.op == LOOP { l.left = 2 }
-    return l
+pub struct EachVar { at: Option<ref Var>, on: bool } next next_var
+pub fn vars(l: Option<ref Var>) -> EachVar { return EachVar(l, false) }
+fn next_var(w: &mut EachVar) -> Option<ref Var> {
+    if w.on && let Some(x) = w.at { w.at = x.next }
+    w.on = true
+    return w.at
 }
-fn next_list(l: &mut Lists) -> Option<*Option<*St>> {
-    if let Some(a) = l.arms {
-        l.arms = a.next
-        return Some(&a.body)
+// The lists of statements inside of a statement: what an If or a Loop does, or the arms of a
+// Switch and then what it does else. Those with nothing in them are left out.
+pub struct Lists { a: Option<ref St>, b: Option<ref St>, arms: Option<ref Arm> } next next_list
+pub fn lists(s: ref St) -> Lists {
+    match s {
+        If(&i) => return Lists(i.then, i.other, None)
+        Loop(&p) => return Lists(p.body, p.step, None)
+        Switch(&q) => return Lists(None, q.other, q.arms)
+        _ => return Lists(None, None, None)
     }
-    if l.left == 0 { return None }
-    l.left -= 1
-    if l.left != 0 { return Some(&l.s.then) }
-    return Some(&l.s.other)
+}
+fn next_list(l: &mut Lists) -> Option<ref St> {
+    while let Some(a) = l.arms {
+        l.arms = a.next
+        if a.body != None { return a.body }
+    }
+    let r = l.a
+    if r != None {
+        l.a = None
+        return r
+    }
+    let q = l.b
+    l.b = None
+    return q
+}
+// Each of them becomes what `f` makes of it.
+pub fn remake(s: ref St, f: fn(Option<ref St>) -> Option<ref St>) {
+    match s {
+        If(&mut i) => {
+            i.then = f(i.then)
+            i.other = f(i.other)
+        }
+        Loop(&mut p) => {
+            p.body = f(p.body)
+            p.step = f(p.step)
+        }
+        Switch(&mut q) => {
+            for a in arms(q.arms) { a.body = f(a.body) }
+            q.other = f(q.other)
+        }
+        _ => {}
+    }
 }
