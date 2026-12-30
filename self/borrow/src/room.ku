@@ -24,6 +24,10 @@ pub fn srcs(from: []event.Src) -> []event.Src from static {
     return to[0..from.len]
 }
 pub fn vars(n: u16) -> []mut Option<ref event.Var> from static { return (mem.take(n * 2) as *Option<ref event.Var>)[0..n] }
+// The last two numbers of the next variable lie over what was taken before it, and that comes back
+// when the variable is made: nobody asks for them.
+pub fn brief() -> u32 { return mem.over() }
+pub fn behind(v: ref event.Var, was: u32) { ((&v.off) as *u32).* = was }
 // A text that is there as long as what is above it.
 pub fn text(from: []u8) -> []u8 from static {
     let to = mem.take(from.len)

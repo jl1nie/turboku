@@ -53,7 +53,7 @@ pub fn ends(a: ref fr.Node, b: ref fr.Node) {
 }
 // An address that goes from the first element to behind the last.
 pub fn walk(n: u16, s: ref fr.Node, r: ref fr.Loop, l: &mut make.List) -> ref fr.Node {
-    let p = fr.local(make.declare(ops.first_of(s), n, 0))
+    let p = fr.local(make.declare(ops.first_of(s.a), n, 0))
     make.starts(&l, p, s.a)
     // The end is only compared: nobody looks at what is there.
     let q = ops.ahead(p, fr.as_two(s).b)
@@ -122,7 +122,7 @@ fn source(c: ref links.Chain, e: ref fr.Node) {
         copied(sy.to(p.ty))
         s.kind = ITEMS
         s.a = p.a
-        s.a.ty = ops.first_of(p)
+        s.a.ty = ops.first_of(p.a)
         s.b = make.once(fr.as_two(p).b, &c.before)
     }
     sourced(c, s)

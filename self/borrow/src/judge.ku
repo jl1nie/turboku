@@ -177,7 +177,7 @@ fn made(e: ref event.Ev, v: ref event.Var) -> bool {
     return false
 }
 fn ends(e: ref event.Ev, v: ref event.Var) -> bool {
-    if let Def(w, &d) = e { return d.whole && w == v }
+    if let Def(w, &d) = e { return d.how & event.WHOLE != 0 && w == v }
     return false
 }
 fn live(i: u16, v: ref event.Var) -> bool { return i >= v.first && i <= v.last && bits[i] & LIVE != 0 }
@@ -344,7 +344,7 @@ fn sum(i: u16, to: &mut Row) {
         k += 1
         if let Def(v, d) = e {
             if let Some(l) = v.leads && l.id != 0 { way = through(l, way) }
-            if how == event.AS_IT_WAS { how = d.how }
+            if how == event.AS_IT_WAS { how = d.how & 3 }
             for x in &d.srcs { lent(&to, &x.*, how, way, e.line) }
         }
         n = more_steps(n, e.from, how, way)
@@ -618,7 +618,7 @@ fn quiet(v: ref event.Var, changes: bool) -> bool {
         match e {
             At(a) => if some && (changes || a.change) { return false }
             Dead(_) => if some { return false }
-            Def(w, &d) => if some && w != v && (changes || d.changes) { return false }
+            Def(w, &d) => if some && w != v && (changes || d.how & event.CHANGES != 0) { return false }
             Call(_) => if global { return false }
             _ => {}
         }
@@ -646,7 +646,7 @@ fn each(judge: bool) {
                 if e.mask == 0 { continue }
                 sum(i, &mine)
                 mask = e.mask
-                if quiet(v, d.changes) { continue }
+                if quiet(v, d.how & event.CHANGES != 0) { continue }
             }
             if !ready {
                 backward(v)
@@ -693,7 +693,7 @@ fn leads(i: u16, e: ref event.Ev, change: bool) {
         e.mask |= bit(l.of)
         var changes = change
         if let Def(_, &mut d) = e && l.change {
-            d.changes = true
+            d.how |= event.CHANGES
             changes = true
         }
         if let Global(n) = l.of && changes { facts.changes(n) }

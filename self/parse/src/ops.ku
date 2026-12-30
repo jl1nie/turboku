@@ -176,7 +176,7 @@ fn inside(i: ref fr.Node, n: ref fr.Node) -> ref fr.Node { return checked(fr.CHE
 fn bare_() { if !spot.trusted() { spot.bad(why.NEEDS_UNSAFE) } }
 pub fn index(x: ref fr.Node, i: ref fr.Node, acting: bool) -> ref fr.Node {
     var l = make.List(None, None)
-    let s = fr.as_two(laid(x, acting, true, &l))
+    let s = laid(x, acting, true, &l)
     let n = s.b
     // What is behind a bare pointer nobody knows.
     if n.ty == sy.VOID {
@@ -206,18 +206,19 @@ pub fn taken(a: ref fr.Node, l: &mut make.List) -> Option<ref fr.Node> {
     make.join(&l, fr.as_do(a).first)
     return Some(fr.as_do(a).b)
 }
-// The type of a variable that has where the slice s begins: the next stage takes it as a slice.
-pub fn first_of(s: ref fr.Node) -> u8 {
-    let t = sy.res(s.a.ty)
+// The type of a variable that has where a slice begins, as p does: the next stage takes it as a slice.
+pub fn first_of(p: ref fr.Node) -> u8 {
+    let t = sy.res(p.ty)
     return sy.make(sy.PTR, sy.to(t), 0, 3 - u16(sy.n(t) == 2))
 }
-// Where the elements of `x` begin and how many there are, as a PAIR; behind a bare pointer that is
+// Where the elements of `x` begin and how many there are; behind a bare pointer that is
 // nothing. The two belong together, whatever is done before they are used: if that is something
 // (acting), those of a slice are kept. `at_once`: for an element, and what its index does comes
 // before anything is done in the place. A pointer without a name that is not one of a slice tells
 // the next stage so.
 var room_of: u16                // of a list: for how many it has room
-fn laid(x: ref fr.Node, acting: bool, at_once: bool, l: &mut make.List) -> ref fr.Node {
+struct Laid { a: ref fr.Node, b: ref fr.Node }
+fn laid(x: ref fr.Node, acting: bool, at_once: bool, l: &mut make.List) -> Laid {
     var a = x
     var t = make.typed(a)
     room_of = 0xffff
@@ -226,36 +227,35 @@ fn laid(x: ref fr.Node, acting: bool, at_once: bool, l: &mut make.List) -> ref f
         t = make.typed(a)
     }
     match sy.k(t) {
-        sy.ARR => return pair(elements(make.placed(a), t), make.word(sy.n(t)))
+        sy.ARR => return Laid(elements(make.placed(a), t), make.word(sy.n(t)))
         sy.LIST => {
             room_of = sy.n(t)
             a = make.place_once(a, &l)
-            return pair(elements(room(a), t), count(a))
+            return Laid(elements(room(a), t), count(a))
         }
         sy.SLICE => {}
         _ => {
             if !kinds.raw(t) { spot.bad(why.WORKS_ON_ARRAYS + u8(!at_once)) }
-            return pair(a, if a.op == fr.STR { make.word(fr.as_text(a).text.len) } else { make.nothing_at_all() })
+            return Laid(a, if a.op == fr.STR { make.word(fr.as_text(a).text.len) } else { make.nothing_at_all() })
         }
     }
     var hold = acting && (a.op != fr.LOCAL || fr.as_var(a.a).flags & fr.VMUT != 0)
+    var r = Laid(a, a)
     if let Some(s) = taken(a, &l) {
-        a = s
+        r = Laid(s.a, fr.as_two(s).b)
         hold = true
     } else {
         if !make.simple(a) { a = make.kept(a, &l) }
-        a = pair(half(a), make.part(a, 2, sy.U16))
+        r = Laid(half(a), make.part(a, 2, sy.U16))
     }
     if hold {
-        t = first_of(a)
+        t = first_of(r.a)
         if at_once { t = kinds.ptr(sy.to(t)) }
         let v = make.temp(t)
-        make.starts(&l, v, a.a)
-        a.a = v
-        let s = fr.as_two(a)
-        s.b = make.kept(s.b, &l)
+        make.starts(&l, v, r.a)
+        r = Laid(v, make.kept(r.b, &l))
     }
-    return a
+    return r
 }
 // The type []u8, or with 1 []mut u8.
 pub fn bytes_as(how: u16) -> u8 { return sy.make(sy.SLICE, sy.U8, 0, how) }
@@ -263,7 +263,7 @@ fn pair(p: ref fr.Node, n: ref fr.Node) -> ref fr.Node { return make.node(fr.PAI
 // acting: one of the ends has calls or statements in it.
 pub fn slice(x: ref fr.Node, lo: Option<ref fr.Node>, hi: Option<ref fr.Node>, acting: bool) -> ref fr.Node {
     var l = make.List(None, None)
-    let s = fr.as_two(laid(x, acting, false, &l))
+    let s = laid(x, acting, false, &l)
     var p = s.a
     var e = s.b
     let bare = e.ty == sy.VOID

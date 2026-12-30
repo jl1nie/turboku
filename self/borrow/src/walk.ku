@@ -259,7 +259,7 @@ fn this() -> ref event.Fun {
     say.bad("there is no function")
 }
 fn variable(ty: u8, flags: u8) -> ref event.Var {
-    let v = new event.Var(event.known, event.NOBODY, ty, flags, 0, 0, this(), event.NOBODY, size, 0, 0, 0, None)
+    let v = new event.Var(event.known, event.NOBODY, ty, flags, 0, 0, this(), 0, 0, 0, None, event.NOBODY, size)
     event.known = Some(v)
     if views(ty) || pointer(ty) && (flags & event.NAMED == 0 || flags & event.LENT != 0 || ty & HALF != 0) { v.how = event.TRACKED }
     return v
@@ -292,17 +292,16 @@ fn take(from: u8) -> []event.Src from static {
 }
 // A value gets a name while the rest is worked out.
 fn named(from: u8, how: u8) -> ref event.Var {
-    let was = size
-    size = 0
+    let was = room.brief()
     let v = variable(PTR, 0)
-    size = was
+    room.behind(v, was)
     v.how = event.TRACKED | event.TEMP
     define(v, from, how, true)
     return v
 }
 fn define(v: ref event.Var, from: u8, how: u8, whole: bool) {
     let line = lines.line
-    room.add(new event.Ev.Def(line, 0, None, v, event.Def(how, whole, false, take(from))))
+    room.add(new event.Ev.Def(line, 0, None, v, event.Def(how | u8(whole) << 2, take(from))))
 }
 fn used(v: ref event.Var, how: u8, by: u16) { room.add(new event.Ev.Use(lines.line, 0, None, v, how, by)) }
 fn use_(v: ref event.Var) {

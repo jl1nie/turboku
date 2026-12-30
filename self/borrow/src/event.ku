@@ -10,12 +10,13 @@ pub struct Var {
     how: u8
     no: u8                      // of a parameter, from 1 on
     of: ref Fun
-    off: u16                    // among those that closures use
-    size: u16
     first: u16                  // the events between which it is of interest
     last: u16
     made: u8                    // how often it gets a value; 2 stands for more
     leads: Option<ref Leads>
+    // A value that got a name on the way does not have these: see room.brief.
+    off: u16                    // among those that closures use
+    size: u16
 } new mem.take
 // A type with owners in it: the functions that clean up, and whether one of them gets a slice.
 pub struct Own { next: Option<ref Own>, kind: u8, sees: bool, by: Option<ref By>, goes: Option<ref Goes> } new mem.take
@@ -155,8 +156,10 @@ pub enum Ev {
     Goto(u16)
     Stop(bool)                  // whether it is behind a call that does not come back
 } new mem.take
-// whole: nothing is left of what was there. changes: it leads to something that it may change.
-pub struct Def { how: u8, whole: bool, changes: bool, srcs: []Src }
+pub struct Def { how: u8, srcs: []Src }
+// With the how of it: nothing is left of what was there; it leads to something that it may change.
+pub const WHOLE: u8 = 4
+pub const CHANGES: u8 = 8
 pub struct At { of: Root, part: u8, change: bool } // part: of a struct, or 0
 // The value that is used there was made here.
 pub struct Edge { next: Option<ref Edge>, at: u16 } new mem.take
