@@ -22,7 +22,7 @@ var at: []mut u16              // where each was given away, 0 while it had no v
 // What holds now, by variable. At 0: whether nothing gets here.
 fn is(v: u16) -> u8 { return room.of(room.now(), v) }
 fn put(v: u16, x: u8) { room.set(room.now(), v, x) }
-var live: []mut u8             // those that are there, and how room.many
+var live: []mut u8             // those that are there, and how many
 var lives: u16
 fn there_is(i: u16) -> u16 { return u16(live[i]) }
 
@@ -169,7 +169,7 @@ var pends: u16
 fn is_pending(v: u8) -> bool { return (0..pends).any(|i| pending[i] == v) }
 fn use_(v: u16, take: bool) {
     if !take && (0..uses).any(|i| seen[i] == u8(v) && !taken[i]) { return }
-    if uses == 64 { say.bad("too room.many values with owners in one expression") }
+    if uses == 64 { say.bad("too many values with owners in one expression") }
     seen[uses] = u8(v)
     taken[uses] = take
     uses += 1
@@ -374,7 +374,7 @@ fn arms(k: u8) {
 // A condition that takes values with an owner. They are there only when it holds: where it fails,
 // those so far end, the last one first.
 var fails: Option<ref room.Way>
-var before: u16                 // how room.many variables there were
+var before: u16                 // how many variables there were
 var failed: Option<ref room.Way>
 fn test() {
     let f = fails
@@ -397,7 +397,7 @@ fn within() {
     loop {
         let v = byte()
         if v == 0 { break }
-        if n == 64 { say.bad("too room.many values with owners in one expression") }
+        if n == 64 { say.bad("too many values with owners in one expression") }
         pending[n] = v
         n += 1
         var j: u16 = 0
@@ -500,7 +500,7 @@ pub var called: []u8            // the name of the next one
 pub fn name(v: u8) {
     if u16(v) + 1 >= MOST {
         head()
-        con.write("too room.many variables with owners in one function")
+        con.write("too many variables with owners in one function")
         oops.end()
     }
     room.many = max(room.many, u16(v) + 1)
