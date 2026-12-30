@@ -10,7 +10,7 @@ struct Clock { used: [4]u32, now: u32 }
 // In tenths of a second, as FUZIX counts them.
 fn now() -> u32 {
     var c: Clock
-    let _ = os.sys(TIMES, (&c) as u16, 0, 0)
+    let _ = os.sys(TIMES, (&c) as usize, 0, 0)
     return c.now
 }
 fn main(args: []mut *u8) -> u8 {
