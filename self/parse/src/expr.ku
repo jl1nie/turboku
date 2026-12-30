@@ -60,6 +60,13 @@ fn still(e: *fr.Node) -> bool {
         _ => return false
     }
 }
+// The values for it go into variables, unless they can wait; of one that is made here, its own.
+fn first(x: *fr.Node, act: bool, out: &mut fr.List) {
+    for a in fr.items((x as *fr.Call).args) {
+        let e = a.a
+        if e.op == fr.MAKE { first(e, act, &out) } else if e.op != fr.CONST && (act || !still(e)) { a.a = fr.kept(e, &out) }
+    }
+}
 // Behind `new`: the values first, then the memory, and then they go there.
 fn new() -> *fr.Node {
     let before = fr.acts - fr.makes
@@ -69,7 +76,7 @@ fn new() -> *fr.Node {
     let size = fr.word(room)
     var l = fr.List(None, None)
     let act = fr.acts - fr.makes != before
-    for a in fr.items((x as *fr.Call).args) { if a.a.op != fr.CONST && (act || !still(a.a)) { a.a = fr.kept(a.a, &l) } }
+    first(x, act, &l)
     let p = fr.temp(sy.make(sy.PTR, x.ty, 0, sy.REF))
     if let Some(f) = sy.sym(x.ty).drops { fr.starts(&l, p, fr.taken_as(p.ty, ops.calls(f, ops.these(size, None)))) }
     fr.starts(&l, fr.one(fr.DEREF, x.ty, p), x)

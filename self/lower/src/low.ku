@@ -879,6 +879,12 @@ fn stmt(s: *fr.St) {
                 stmts(i.then)
                 return
             }
+            if a.op == fr.LAND && busy(a) && (i.other == None || ends(i.then)) {
+                // What comes else is only reached where it does not hold.
+                when(a, None, i.then, false)
+                stmts(i.other)
+                return
+            }
             let c = pre(a)
             b(tree.IF)
             ex(c)
@@ -904,6 +910,24 @@ fn stmt(s: *fr.St) {
         fr.NEVER => b(tree.NEVER)
         _ => {}
     }
+}
+// A condition with something to do between its parts, as one IF in the other: so nothing has to
+// remember how it went. `then` is for where all of them hold, and the loop ends where one does
+// not, if `leave` says so.
+struct And { e: *fr.Node, next: Option<*And> }
+fn when(e: *fr.Node, and: Option<*And>, then: Option<*fr.St>, leave: bool) {
+    if e.op == fr.LAND && busy(e) {
+        let a = And(e.b, and)
+        when(e.a, Some(&a), then, leave)
+        return
+    }
+    let c = pre(e)
+    b(tree.IF)
+    ex(c)
+    if let Some(a) = and { when(a.e, a.next, then, leave) } else { stmts(then) }
+    b(0)
+    if leave { b(tree.BREAK) }
+    b(0)
 }
 // A routine that does not come back.
 fn stops(name: *u8, what: Option<*fr.Node>) {
@@ -944,14 +968,7 @@ fn loop_(s: *fr.Loop) {
     } else {
         b(0)
         b(10)
-        if let Some(a) = s.a {
-            let c = pre(a)
-            b(tree.IF)
-            ex(c)
-            b(0)
-            b(tree.BREAK)
-            b(0)
-        }
+        if let Some(a) = s.a { when(a, None, None, true) }
     }
     block(s.body)
     block(s.step)
