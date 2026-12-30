@@ -2922,6 +2922,11 @@ impl<'a> FnCx<'a> {
                     },
                     Ty::List(..) => self.item(a, i),
                     Ty::Slice(t, _) => {
+                        if let TEK::Int(v) = i.k
+                            && !(0..65535).contains(&v)
+                        {
+                            return err(line, format!("index {v} is outside the slice"));
+                        }
                         // Its address and its length belong together, whatever the index does.
                         let (a, i) = if free { (a, i) } else {
                             let (a, again) = if !a.calls() && !i.calls() || matches!(a.k, TEK::Local(v) if !self.moves_on(v, &[&i])) { (a.clone(), a) } else {

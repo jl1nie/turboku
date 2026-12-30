@@ -90,6 +90,22 @@ fn main() {
     let p = &a
     p[4] = 1
 }
+! 1 range
+fn f(s: []u8) -> u8 { return s[65535] }
+fn main() { let t = "abc"
+    let x = f(t) }
+! 1 range
+fn f(s: []u8) -> u8 { return s[7 - 32700] }
+fn main() { let t = "abc"
+    let x = f(t) }
+! 1 range
+fn f(s: []u8) -> u8 { return s[-1] }
+fn main() { let t = "abc"
+    let x = f(t) }
+! 1 range
+fn f(s: []u8) -> u8 { return s[3 - 4] }
+fn main() { let t = "abc"
+    let x = f(t) }
 # 27.4 使われた値が捨てられても、検査は消えない
 = index out of range at $ [255]
 fn f(s: []u8, n: u16) { let x = s[n] }
