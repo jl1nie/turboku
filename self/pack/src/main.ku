@@ -1,7 +1,8 @@
 // What makes the files that every program can use ready ahead: their headings, and their code.
 //
 //     ku-pack ALL.ku LIB HEADS     from the files in LIB those in HEADS, and ALL.ku that uses all
-//     ku-pack ALL TREES CODE       from ALL.t, ALL.r and ALL.s, and the names in TREES, the code
+//     ku-pack ALL TREES CODE FACTS from ALL.t, ALL.r and ALL.s, and the names in TREES, the code;
+//                                  and FACTS, as ku-borrow has left them, in the form for programs
 //
 // Between the two all stages go over ALL.ku: `ku -l` starts them.
 use con
@@ -14,13 +15,17 @@ use code
 
 fn main(args: []mut *u8) -> u8 {
     if args.len < 4 {
-        con.write("ku-pack ALL.ku LIB HEADS, or ku-pack ALL TREES CODE\n")
+        con.write("ku-pack ALL.ku LIB HEADS, or ku-pack ALL TREES CODE FACTS\n")
         return 1
     }
     mem.start(1310, 270)
     let all = str.from(args[1])
-    if all.len > 3 && str.eq(all[all.len - 3..], ".ku") { heads.make(all, str.from(args[2]), str.from(args[3])) } else { code.make(args[1], args[2], str.from(args[3])) }
-    if next.at(args, 4) { next.go(args, 4) }
+    var rest: u16 = 4
+    if all.len > 3 && str.eq(all[all.len - 3..], ".ku") { heads.make(all, str.from(args[2]), str.from(args[3])) } else if args.len > 4 {
+        code.make(args[1], args[2], str.from(args[3]), args[4])
+        rest = 5
+    }
+    if next.at(args, rest) { next.go(args, rest) }
     con.putn(mem.least)
     con.write(" bytes of the stage for the library were free\n")
     return 0
