@@ -386,9 +386,11 @@ fn types_of(s: ref sy.Sym) {
                 // The type is that of the value.
                 let nodes = mem.mark()
                 let was = lex.here()
+                let first = lex.name
                 if let Some(x) = made() && x.val == 0 { s.ty = x.ty }
                 else {
                     lex.return_to(&was)
+                    lex.name = first
                     let e = make.expr()
                     make.firm(e)
                     if e.op == fr.MAKE { spot.wrong(why.NEEDS_A_TYPE, sy.name(s)) }
