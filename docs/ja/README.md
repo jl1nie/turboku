@@ -73,8 +73,8 @@ ku run hello
 
 cargo run --release --bin tku hello.ku    # TurboKuをこのターミナルで試す
 
-cargo test --release                      # コンパイラのテスト（ランダムテストを含む）
 cargo test --release --test rules         # 言語規則ごとのテスト（tests/rules）
+KU_COMPARE=1000 KU_SEED=5000 cargo test --release --test compare    # ランダムなプログラムで比べるテストを、シード5000から1000本実行する
 cargo run --release --bin bench           # ベンチマークを測定する
 cargo run --release --bin stages 0 1 2    # kuで書いたコンパイラの性能を、最適化レベルごとに測定する
 cargo run --release --bin dis FILE        # FUZIX向けの実行ファイルを逆アセンブルする
@@ -98,6 +98,7 @@ cargo run --release --bin dis FILE        # FUZIX向けの実行ファイルを�
   - [IMPLEMENTATION.md](IMPLEMENTATION.md): コンパイラの構造、制限、測定結果
   - [DESIGN.md](DESIGN.md): 設計上の判断とその理由、検討中の案、未決事項
   - [CONFORMANCE.md](CONFORMANCE.md): 2つのコンパイラが共通して守る仕様と、そのテスト
+- [TESTING.md](TESTING.md): コンパイラをどう確かめているか。動かし方と、わかることの限界
 - [RESULTS.md](RESULTS.md): Cコンパイラとの比較
 - [examples/](../../examples): サンプルプログラム。`notes` は別のプロジェクト（`ring`）に依存する例、`words` は字句解析と名前表の例、`slope` はアリーナに置いた木で微分を計算する例、`copy.ku` はFUZIX用のファイルコピー。FUZIXとNitrOS-9の画面で遊べるものは、コンピューターと対戦するオセロの `reversi.ku`（同じ探索をBASIC09で書いた `reversi.b09` との比較は [OS9.md](OS9.md)）と、CHIP-8のプログラムを動かす `chip8.ku`（小さなゲーム入り）
 - [self/](../../self): kuで書いたコンパイラ（[IMPLEMENTATION.md](IMPLEMENTATION.md) の22章）。FUZIXで動き、セルフコンパイルできる。`ku kit FOLDER` を実行すると、必要なファイルが1つのフォルダに揃う

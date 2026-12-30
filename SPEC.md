@@ -15,6 +15,8 @@ It is split into six documents by what you read them for.
 
 If they disagree, `LANGUAGE.md` is right.
 
+How the compilers are checked against all this is in [TESTING.md](TESTING.md).
+
 These are the English versions. The originals, in Japanese, are in [docs/ja](docs/ja). A change goes into both.
 
 ## Chapter numbers
