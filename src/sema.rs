@@ -1964,7 +1964,7 @@ impl<'a> FnCx<'a> {
                 TEK::Slice(p, _) | TEK::Bin(_, p, _) | TEK::Half(p, _) => from(c, p, b),
                 // Nothing can be written into nothing.
                 TEK::Str(n) => c.cx.strs[*n].is_empty(),
-                TEK::Addr(a) => c.writable(a).is_ok(),
+                TEK::Addr(a) => c.is_open(a),
                 // Of one that is set later nobody knows what it shows then.
                 TEK::Local(v) if b.iter().all(|s| matches!(s, TS::Init(..) | TS::Expr(_) | TS::Decl(_) | TS::End(_) | TS::Point(_))) || !matches!(c.res(&e.ty), Ty::Slice(..)) => {
                     if let Some(x) = b.iter().find_map(|s| match s { TS::Init(TE { k: TEK::Local(x), .. }, e) if x == v => Some(e), _ => None }) {
@@ -2473,7 +2473,7 @@ impl<'a> FnCx<'a> {
                     Some(t) => self.cx.ty(t)?,
                     None => self.fresh(Slot::Any),
                 };
-                let to = !*mutable && ty.is_none() && matches!(init, Some(Expr { k: EK::Addr(_), .. })) && !self.cx.trusted.contains(&self.cx.module);
+                let to = !*mutable && matches!(init, Some(Expr { k: EK::Addr(_), .. })) && !self.cx.trusted.contains(&self.cx.module);
                 let init = match init {
                     Some(e) => {
                         let e = self.wanted(e, &t)?;
@@ -2499,7 +2499,7 @@ impl<'a> FnCx<'a> {
                 if to
                     && let Some(TE { k: TEK::Addr(a), .. }) = &init
                 {
-                    self.vars[v].view = 1 + self.writable(a).is_ok() as u8
+                    self.vars[v].view = 1 + self.is_open(a) as u8
                 }
                 out.push(match init {
                     Some(e) => TS::Init(TE { k: TEK::Local(v), ty: t, line }, e),
@@ -2666,7 +2666,7 @@ impl<'a> FnCx<'a> {
                 self.scope.push(vec![]);
                 let pt = Ty::Ptr(t.clone());
                 let (p, v) = if *by_ref {
-                    let w = if a.place() && !matches!(self.res(&a.ty), Ty::Slice(..)) { self.writable(&a).is_ok() } else { self.may_change(&a) };
+                    let w = if a.place() && !matches!(self.res(&a.ty), Ty::Slice(..)) { self.is_open(&a) } else { self.may_change(&a) };
                     let p = self.declare(var, pt, false, line);
                     self.vars[p].view = 1 + w as u8;
                     (p, None)
@@ -2827,6 +2827,13 @@ impl<'a> FnCx<'a> {
         out.push(TS::MatchE(e, v, o, full));
         Ok(())
     }
+    /// Whether it may be written to. Nothing is said when not.
+    fn is_open(&self, l: &TE) -> bool {
+        let n = self.cx.found.borrow().len();
+        let r = self.writable(l).is_ok();
+        let said = self.cx.found.borrow_mut().drain(n..).count();
+        r && said == 0
+    }
     pub(crate) fn writable(&self, l: &TE) -> Res<()> {
         match &l.k {
             TEK::Local(v) if !self.vars[*v].mutable => {
@@ -2850,6 +2857,7 @@ impl<'a> FnCx<'a> {
                 self.cx.view(l.line, "this is only a view to read; to write through it takes a []mut");
                 Ok(())
             }
+            TEK::Deref(p) if let TEK::Addr(a) = &p.k => self.writable(a),
             TEK::Local(_) | TEK::Global(_) | TEK::Deref(_) => Ok(()),
             TEK::Index(b, _, true) | TEK::Field(b, _) => self.writable(b),
             TEK::Index(b, ..) => {
@@ -3232,7 +3240,7 @@ impl<'a> FnCx<'a> {
     /// What this pointer leads to is looked at or changed.
     fn raw_at(&self, p: &TE) {
         // A text in the source is there for ever, and `index` knows its length.
-        if !matches!(self.res(&p.ty), Ty::Ref(_)) && !matches!(p.k, TEK::Str(_)) && !matches!(p.k, TEK::Local(v) if self.vars[v].lent != Lend::No || self.vars[v].view != 0) {
+        if !matches!(self.res(&p.ty), Ty::Ref(_)) && !matches!(p.k, TEK::Str(_) | TEK::Addr(_)) && !matches!(p.k, TEK::Local(v) if self.vars[v].lent != Lend::No || self.vars[v].view != 0) {
             self.cx.raw(p.line, "what a pointer leads to")
         }
     }
