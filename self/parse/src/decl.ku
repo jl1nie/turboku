@@ -88,7 +88,7 @@ pub fn ty() -> u8 {
         if fr.high(n) != 0 || n.val == 0 { spot.bad(why.THIS_NUMBER_DOES) }
         lex.want(']')
         let t = ty()
-        if k == sy.LIST && sy.has_owner(t) { spot.bad(why.A_LIST_CANNOT) }
+        if k == sy.LIST && sy.has_owner(whole(t)) { spot.bad(why.A_LIST_CANNOT) }
         return sy.make(k, t, 0, n.val)
     }
     let n = lex.id()
@@ -208,6 +208,11 @@ fn members(s: ref sy.Sym) {
     var names: [8]u16
     var types: [8]u8
     var many: u8 = 0
+    // Another one may be half read.
+    let a = tparam[0]
+    let b = tparam[1]
+    tparam[0] = 0
+    tparam[1] = 0
     if lex.eat('<') {
         tparam[0] = lex.id()
         if lex.eat(',') { tparam[1] = lex.id() }
@@ -243,8 +248,8 @@ fn members(s: ref sy.Sym) {
         }
         if !lex.eat(',') { lex.stmt_end() }
     }
-    tparam[0] = 0
-    tparam[1] = 0
+    tparam[0] = a
+    tparam[1] = b
     given_with(s)
 }
 // Behind `new`: what gives so many bytes for a node.
@@ -303,9 +308,10 @@ pub fn head(s: ref sy.Sym) {
 fn also(x: u8) { mem.bytes(1)[0] = x }
 fn types_of(s: ref sy.Sym) {
     // A function is ready at the end: behind a mistake in here nobody may use it.
-    if s.what & sy.KIND != sy.FN { s.flags |= sy.READY }
+    let kind = s.what & sy.KIND
+    if kind == sy.CONST || kind == sy.TYPE { part(s) } else if kind != sy.FN { s.flags |= sy.READY }
     make.open(s)
-    match s.what & sy.KIND {
+    match kind {
         sy.FN => {
             lex.left()
             let list = syms.end()
@@ -358,18 +364,55 @@ fn types_of(s: ref sy.Sym) {
                 s.flags |= sy.MUT
                 more += 1
             }
+            s.flags &= ~sy.USED
             // One of more than 16 bits is worked out where it is used.
             if more == 0 { s.pos = said } else { s.flags &= ~sy.READY }
             return
         }
         _ => {
             members(s)
+            s.flags &= ~sy.USED
             // Of a node it is still needed: see main.
             if s.flags & sy.NODE == 0 { s.pos = 0 }
             return
         }
     }
     s.pos = lex.begin
+}
+// It is being read from here on, which must not need itself.
+fn part(s: ref sy.Sym) {
+    if s.flags & sy.USED != 0 { spot.bad(why.IN_A_CIRCLE) }
+    s.flags |= sy.READY | sy.USED
+}
+// After a mistake nothing is being read; `last` is behind all symbols.
+pub fn again(last: u16) {
+    var n = syms.first
+    while n != last {
+        let s = sy.of(n)
+        if s.what & sy.KIND >= sy.CONST { s.flags &= ~sy.USED }
+        n = syms.after(n)
+    }
+}
+// A type whose size is asked for, or what is in it, maybe before its turn has come.
+pub fn whole(x: u8) -> u8 {
+    let t = sy.res(x)
+    let k = sy.k(t)
+    if lists != 0xffff || k < sy.ARR || k == sy.PTR || k == sy.SLICE || k == sy.FUN { return x }
+    sy.deep += 1
+    if sy.deep > 20 { spot.bad(why.A_TYPE_CONTAINS) }
+    if k == sy.STRUCT || k == sy.ENUM {
+        let s = sy.sym(t)
+        if s.flags & sy.USED != 0 { spot.bad(why.IN_A_CIRCLE) }
+        now(s)
+        for v in sy.fields(s.list) {
+            if k == sy.STRUCT { whole(v.ty) }
+            for f in sy.fields(sy.values(v)) { whole(f.ty) }
+        }
+    }
+    whole(sy.to(t))
+    whole(sy.other(t))
+    sy.deep -= 1
+    return x
 }
 // A constant may be needed before its turn has come.
 pub fn now(s: ref sy.Sym) {

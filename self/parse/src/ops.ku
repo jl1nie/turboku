@@ -173,39 +173,16 @@ fn checked(op: u8, i: ref fr.Node, n: ref fr.Node) -> ref fr.Node {
 fn inside(i: ref fr.Node, n: ref fr.Node) -> ref fr.Node { return checked(fr.CHECK, i, n) }
 // acting: i has calls or statements in it.
 pub fn index(x: ref fr.Node, i: ref fr.Node, acting: bool) -> ref fr.Node {
-    var a = x
-    let t = make.typed(a)
-    let k = sy.k(t)
-    if k == sy.ARR || k == sy.LIST {
-        if i.op == fr.CONST && i.val >= sy.n(t) { spot.bad(why.THE_INDEX_IS) }
-        var l = make.List(None, None)
-        a = make.placed(a)
-        var n = i
-        if k == sy.LIST {
-            if !spot.trusted() { a = make.place_once(a, &l) }
-            n = inside(i, count(a))
-            a = room(a)
-        } else { n = inside(i, make.word(sy.n(t))) }
-        let q = ahead(make.after(&l, elements(a, t)), n)
-        if q.op == fr.ELEM { fr.as_two(q).len = sy.n(t) }
-        return make.deref(q)
-    }
-    if k == sy.SLICE {
-        if spot.trusted() { return make.deref(ahead(half(make.placed(a)), i)) }
-        // Its address and its length belong together, whatever the index does.
-        var l = make.List(None, None)
-        if !make.simple(a) || acting && a.op != fr.LOCAL { a = make.kept(a, &l) }
-        return make.deref(ahead(make.after(&l, half(a)), inside(i, make.part(a, 2, sy.U16))))
-    }
-    if !tys.raw(t) { spot.bad(why.WORKS_ON_ARRAYS) }
-    var n = i
-    if a.op == fr.STR {
-        if i.op == fr.CONST && i.val >= fr.as_text(a).text.len { spot.bad(why.THE_INDEX_IS) }
-        n = inside(i, make.word(fr.as_text(a).text.len))
-    }
-    let e = sy.res(sy.to(t))
-    if sy.k(e) == sy.ARR { a = make.taken_as(tys.ptr(sy.to(e)), a) }
-    return make.deref(ahead(a, n))
+    var l = make.List(None, None)
+    let s = fr.as_two(laid(x, acting, true, &l))
+    let n = s.b
+    // What is behind a bare pointer nobody knows.
+    if n.ty == sy.VOID { return make.deref(ahead(s.a, i)) }
+    let most = if n.op == fr.CONST { n.val } else { room_of }
+    if i.op == fr.CONST && i.val >= most { spot.bad(why.THE_INDEX_IS) }
+    let q = ahead(make.after(&l, s.a), inside(i, n))
+    if q.op == fr.ELEM && most != 0xffff { fr.as_two(q).len = most }
+    return make.deref(q)
 }
 // An array or a list.
 fn holds(t: u8) -> bool {
@@ -217,47 +194,81 @@ fn half(s: ref fr.Node) -> ref fr.Node {
     let t = sy.res(s.ty)
     return make.part(s, 0, sy.make(sy.PTR, sy.to(t), 0, sy.n(t) + 2))
 }
-// The type []u8, or with 1 []mut u8.
-pub fn bytes_as(how: u16) -> u8 { return sy.make(sy.SLICE, sy.U8, 0, how) }
-fn pair(p: ref fr.Node, n: ref fr.Node) -> ref fr.Node { return make.node(fr.PAIR, sy.make(sy.SLICE, sy.to(p.ty), 0, 0), p, n) }
-pub fn slice(x: ref fr.Node, lo: Option<ref fr.Node>, hi: Option<ref fr.Node>) -> ref fr.Node {
-    var l = make.List(None, None)
+// The PAIR of a part that was just taken; what is to be done before goes to `l`.
+pub fn taken(a: ref fr.Node, l: &mut make.List) -> Option<ref fr.Node> {
+    if a.op == fr.PAIR { return Some(a) }
+    if a.op != fr.DO || fr.as_do(a).b.op != fr.PAIR { return None }
+    make.join(&l, fr.as_do(a).first)
+    return Some(fr.as_do(a).b)
+}
+// The type of a variable that has where the slice s begins: the next stage takes it as a slice.
+pub fn first_of(s: ref fr.Node) -> u8 {
+    let t = sy.res(s.a.ty)
+    return sy.make(sy.PTR, sy.to(t), 0, 3 - u16(sy.n(t) == 2))
+}
+// Where the elements of `x` begin and how many there are, as a PAIR; behind a bare pointer that is
+// nothing. The two belong together, whatever is done before they are used: if that is something
+// (acting), those of a slice are kept. `at_once`: for an element, and what its index does comes
+// before anything is done in the place. A pointer without a name that is not one of a slice tells
+// the next stage so.
+var room_of: u16                // of a list: for how many it has room
+fn laid(x: ref fr.Node, acting: bool, at_once: bool, l: &mut make.List) -> ref fr.Node {
     var a = x
     var t = make.typed(a)
-    var end: Option<ref fr.Node> = None
-    if a.op == fr.STR { end = Some(make.word(fr.as_text(a).text.len)) }
+    room_of = 0xffff
     if sy.k(t) == sy.PTR && holds(sy.to(t)) {
         a = make.deref(a)
         t = make.typed(a)
     }
-    var p = a
     match sy.k(t) {
-        sy.PTR => if !tys.raw(t) { spot.bad(why.TAKES_A_PART) }
-        sy.SLICE => {
-            let s = make.place_once(a, &l)
-            p = half(s)
-            end = Some(make.part(s, 2, sy.U16))
-        }
-        sy.ARR => {
-            p = elements(make.placed(a), t)
-            end = Some(make.word(sy.n(t)))
-        }
+        sy.ARR => return pair(elements(make.placed(a), t), make.word(sy.n(t)))
         sy.LIST => {
-            let s = make.place_once(a, &l)
-            p = elements(room(s), t)
-            end = Some(make.taken_as(sy.U16, count(s)))
+            room_of = sy.n(t)
+            a = make.place_once(a, &l)
+            return pair(elements(room(a), t), count(a))
         }
-        _ => spot.bad(why.TAKES_A_PART)
+        sy.SLICE => {}
+        _ => {
+            if !tys.raw(t) { spot.bad(why.WORKS_ON_ARRAYS + u8(!at_once)) }
+            return pair(a, if a.op == fr.STR { make.word(fr.as_text(a).text.len) } else { make.nothing_at_all() })
+        }
     }
+    var hold = acting && (a.op != fr.LOCAL || fr.as_var(a.a).flags & fr.VMUT != 0)
+    if let Some(s) = taken(a, &l) {
+        a = s
+        hold = true
+    } else {
+        if !make.simple(a) { a = make.kept(a, &l) }
+        a = pair(half(a), make.part(a, 2, sy.U16))
+    }
+    if hold {
+        t = first_of(a)
+        if at_once { t = tys.ptr(sy.to(t)) }
+        let v = make.temp(t)
+        make.starts(&l, v, a.a)
+        a.a = v
+        let s = fr.as_two(a)
+        s.b = make.kept(s.b, &l)
+    }
+    return a
+}
+// The type []u8, or with 1 []mut u8.
+pub fn bytes_as(how: u16) -> u8 { return sy.make(sy.SLICE, sy.U8, 0, how) }
+fn pair(p: ref fr.Node, n: ref fr.Node) -> ref fr.Node { return make.node(fr.PAIR, sy.make(sy.SLICE, sy.to(p.ty), 0, 0), p, n) }
+// acting: one of the ends has calls or statements in it.
+pub fn slice(x: ref fr.Node, lo: Option<ref fr.Node>, hi: Option<ref fr.Node>, acting: bool) -> ref fr.Node {
+    var l = make.List(None, None)
+    let s = fr.as_two(laid(x, acting, false, &l))
+    var p = s.a
+    var e = s.b
+    let bare = e.ty == sy.VOID
+    // The next stage sees that something is looked at there.
+    if bare { p = make.address(make.deref(p)) } else { e = wide(e) }
     if let Some(h) = hi {
-        var x = wide(h)
-        if let Some(e) = end {
-            if x.op == fr.CONST && e.op == fr.CONST && x.val > e.val && !spot.trusted() { spot.bad(why.THIS_PART_ENDS) }
-            x = checked(fr.UPTO, x, e)
-        }
-        end = Some(x)
-    }
-    let Some(e) = end else { spot.bad(why.A_POINTER_DOES) }
+        let x = wide(h)
+        if x.op == fr.CONST && e.op == fr.CONST && x.val > e.val && !bare && !spot.trusted() { spot.bad(why.THIS_PART_ENDS) }
+        e = if bare { x } else { checked(fr.UPTO, x, e) }
+    } else if bare { spot.bad(why.A_POINTER_DOES) }
     let Some(i) = lo else { return make.after(&l, pair(p, e)) }
     return later(p, e, wide(i), &l)
 }
@@ -287,7 +298,7 @@ pub fn fit(n: ref fr.Node, want: u8) -> ref fr.Node {
         let e = sy.res(sy.to(h))
         if k == sy.SLICE && (n.op == fr.STR || holds(e)) {
             if !sy.unify(sy.to(w), if_arr(e)) { syms.differ(want, n.ty) }
-            return fit(slice(n, None, None), want)
+            return fit(slice(n, None, None, false), want)
         }
         if k == sy.PTR && sy.k(e) == sy.ARR && sy.k(sy.to(w)) != sy.ARR {
             if !sy.unify(sy.to(w), sy.to(e)) { syms.differ(want, n.ty) }
@@ -295,14 +306,21 @@ pub fn fit(n: ref fr.Node, want: u8) -> ref fr.Node {
         }
     }
     if k == sy.SLICE && sy.k(h) == k && (sy.n(w) == 0 || n.op == fr.PAIR || n.op == fr.DO && fr.as_do(n).b.op == fr.PAIR) && sy.unify(sy.to(w), sy.to(h)) {
-        // A part that was just taken is one to write through if that is wanted.
-        if sy.n(w) != 0 {
-            n.ty = w
-            if n.op == fr.DO { fr.as_do(n).b.ty = w }
-        }
+        if sy.n(w) == sy.n(h) { return n }
+        if n.op != fr.DO { return seen_as(w, n) }
+        let d = fr.as_do(n)
+        d.b = seen_as(w, d.b)
+        n.ty = w
         return n
     }
     make.expect(n, want)
+    return n
+}
+// A part that was just taken is one to write through if that is wanted, and what is to write
+// through is only looked at if not. Of a global the next stage has to see that it may change.
+fn seen_as(t: u8, n: ref fr.Node) -> ref fr.Node {
+    if n.op == fr.LOCAL { return make.part(n, 0, t) }
+    if n.op != fr.GLOB { n.ty = t }
     return n
 }
 fn if_arr(e: u8) -> u8 {

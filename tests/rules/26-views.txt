@@ -21,6 +21,44 @@ fn main() {
     a[0] = 9
     print("{s[0]}")
 }
+# 26.1 添字の中で元の変数が変わると、そこから切り出したものはもう使えない
+! 9 borrow
+var a: [4]u8
+var b: [4]u8
+var g: []mut u8
+fn f() -> u8 {
+    g = &b
+    return 1
+}
+fn main() { g = &a
+    let s = g[f()..]
+    print("{s.len}") }
+# 26.1 切り出したものを通して書いても、元が変わる
+! 5 borrow
+fn main() {
+    var a: [8]u8
+    a[0] = 0
+    let x = a[..3]
+    a[1..][0] = 1
+    print("{x}")
+}
+! 5 borrow
+var a: [8]u8
+fn t() { a[1..][0] = 1 }
+fn main() {
+    let x = a[..3]
+    t()
+    print("{x}")
+}
+! 7 borrow
+var a: [4]u8
+var g: []mut u8
+fn h() -> u8 { return 1 }
+fn w() { g[h()] = 4 }
+fn main() { g = &a
+    let x: []u8 = g[..2]
+    w()
+    print("{x}") }
 # 26.2 窓は、元より長く残らない
 ! 3 escape
 fn f() -> []u8 {
@@ -41,6 +79,62 @@ fn f(s: []u8) { s[0] = 1 }
 fn main() { }
 ! 1 constant
 let s: []mut u8 = "abc"
+# 26.3 書ける窓は、切り出しても書ける
+= 0770 9
+struct S { f: u8, k: u8 }
+var g: [4]S
+var a: [4]u8
+var l: [..4]u8
+fn main() {
+    for s in &g[1..3] { s.f = 7 }
+    for s in &g { print("{s.f}") }
+    l.push(1)
+    l.push(2)
+    for s in &l[1..] { s.* = 9 }
+    print(" {l[1]}")
+}
+= 7 3 5 5
+var a: [4]u8
+fn all() -> []mut u8 { return &a }
+fn part(m: []mut u8) { m[1..][1] = 7 }
+fn main() {
+    part(&a)
+    print("{a[2]} ")
+    a[1..][1..][0] = 3
+    print("{a[2]} ")
+    all()[1..][0] = 5
+    print("{a[1]} ")
+    for s in &all()[2..] { s.* = 5 }
+    print("{a[3]}")
+}
+! 1 constant
+fn z(m: []u8) { for s in &m[1..3] { s.* = 7 } }
+fn main() { z("abcd") }
+! 1 constant
+fn z(m: []u8) { m[1..][1] = 7 }
+fn main() { z("abcd") }
+! 2 constant
+let g: [4]u8 = [1, 2, 3, 4]
+fn main() { for s in &g[1..3] { s.* = 7 } }
+# 26.3 読むだけの場所には、書ける窓も入る。そのあと書けるのは、読まれなくなってから
+= 7 7
+use room
+enum N { A(u8, []u8) } new room.take
+var g: []u8
+fn main() {
+    let t = room.bytes(3)
+    t[0] = 7
+    let n = new A(1, t)
+    match n { A(_, s) => print("{s[0]} ") }
+    g = room.bytes(3)
+    print("{g[0]}")
+}
+@ room
+unsafe
+var pool: [100]u8
+var buf: [8]u8
+pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn bytes(n: u16) -> []mut u8 from static { return buf[..n] }
 # 26.4 受け取ったスライスをグローバル変数にしまわない
 ! 2 escape
 var g: []u8 = ""
@@ -75,6 +169,37 @@ unsafe
 var n: u8 = 7
 fn f(p: *u8) -> u8 { return p.* }
 fn main() { print("{f(&n)}") }
+! 1 unsafe
+fn f(p: *u8, n: u16) { for t in &p[..n] { t.* = 0 } }
+fn main() { f("abc", 3) }
+! 1 unsafe
+fn f(p: *u8, n: u16) { for t in p[..n] { print("{t}") } }
+fn main() { f("abc", 3) }
+! 2 unsafe
+struct S { n: u8, a: [4]u8 }
+fn f(s: *S) { for t in s.a[1..2] { print("{t}") } }
+var g: S
+fn main() { f(&g) }
+! 3 unsafe
+struct S { n: u8 }
+fn go(s: &mut S) { s.n = 1 }
+fn f(s: *S) { go(&s.*) }
+var g: S
+fn main() { f(&g) }
+! 2 unsafe
+fn go(s: &mut u8) { s = 1 }
+fn f(s: *u8) { go(&s[0]) }
+var g: u8
+fn main() { f(&g) }
+= 6
+unsafe
+fn f(p: *u8, n: u16) -> u16 {
+    var r: u16 = 0
+    for t in &p[..n] { r += u16(t.*) }
+    return r
+}
+let a: [3]u8 = [1, 2, 3]
+fn main() { print("{f(&a, 3)}") }
 # 26.7 unsafe でも、スライスの検査は働く
 ! 5 borrow
 unsafe
@@ -93,6 +218,13 @@ fn f() {
     a[0] = 1
     for p in &g { p.* = a[..] }
 }
+! 4 escape
+var g: [4][]u8
+fn f(s: []mut []u8) {
+    var b: [4]u8
+    for p in &s { p.* = b[..2] }
+}
+fn main() { f(&g) }
 # 26.10 クロージャーは、自分が見ているものを変えられない
 ! 5 borrow
 fn each(f: &fn(u8)) { f(1) }

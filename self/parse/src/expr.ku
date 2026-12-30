@@ -242,6 +242,7 @@ fn symbol(s: ref sy.Sym) -> ref fr.Node {
     decl.now(s)
     match s.what & sy.KIND {
         sy.CONST => {
+            if s.flags & sy.USED != 0 { spot.bad(why.IN_A_CIRCLE) }
             let n = fr.number(u8(s.flags & sy.MUT != 0), s.pos)
             if s.flags & sy.READY == 0 {
                 n.val = decl.said
@@ -457,7 +458,7 @@ fn primary() -> ref fr.Node {
         token.SIZEOF => {
             lex.next()
             lex.left()
-            let r = fr.number(0, sy.size(decl.ty()))
+            let r = fr.number(0, sy.size(decl.whole(decl.ty())))
             lex.right()
             return r
         }
@@ -568,7 +569,7 @@ fn before(t: u8, e: ref fr.Node) -> ref fr.Node {
         if !make.is_place(e) { spot.bad(why.NEEDS_SOMETHING_IN) }
         if sy.has_owner(e.ty) { spot.bad(why.THE_ADDRESS_OF) }
         let p = make.address(e)
-        if p.op == fr.ADDR { p.val = 1 }
+        p.val = 1
         return p
     }
     if t == '!' {
@@ -602,7 +603,7 @@ fn brackets(e: ref fr.Node) -> ref fr.Node {
     if lex.eat(token.DOTS) {
         var hi: Option<ref fr.Node> = None
         if lex.tok != ']' { hi = Some(expr()) }
-        r = ops.slice(e, lo, hi)
+        r = ops.slice(e, lo, hi, make.acts != was)
     } else if let Some(i) = lo { r = ops.index(e, i, make.acts != was) }
     lex.want(']')
     return r

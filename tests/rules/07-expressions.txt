@@ -31,6 +31,76 @@ fn main() {
     let r = say('a', 1) + say('b', 2) + say('c', 3)
     print(" {r}")
 }
+# 7.2 スライスの添字の中で元の変数を変えても、使うのは先に読んだスライス
+= 5 0 7
+var a: [4]u8
+var b: [4]u8
+var g: []mut u8
+fn f() -> u8 {
+    g = &b
+    return 1
+}
+fn main() {
+    g = &a
+    g[f()] = 5
+    print("{a[1]} {b[1]} ")
+    g = &a
+    a[1] = 7
+    print("{g[f()]}")
+}
+! 10 borrow
+var a: [4]u8
+var b: [4]u8
+var g: []mut u8
+fn f() -> u8 {
+    g = &b
+    return 1
+}
+fn main() {
+    g = &a
+    g[f()] += 5
+    print("{a[1]} {b[1]}")
+}
+= 3 1 3
+let a: [4]u8 = [1, 2, 3, 4]
+let b: [6]u8 = [5, 6, 7, 8, 9, 10]
+var g: []u8
+fn f() -> u8 {
+    g = &b
+    return 1
+}
+fn main() {
+    g = &a
+    print("{g[f()..].len} ")
+    g = &a
+    print("{g[..f()].len} ")
+    g = &a
+    print("{g[f()..4].len}")
+}
+= index out of range at $ [255]
+let b: [6]u8 = [5, 6, 7, 8, 9, 10]
+fn f(x: &mut []u8) -> u8 {
+    x = &b
+    return 5
+}
+fn main() {
+    var a: [4]u8
+    a[1] = 1
+    var g: []u8 = &a
+    print("{g[f(&g)]}")
+}
+= 3
+var g: [..6]u8
+fn f() -> u8 {
+    g.push(1)
+    return 2
+}
+fn main() {
+    g.push(1)
+    g.push(1)
+    g[f()] = 3
+    print("{g[2]}")
+}
 # 7.3 && と || は、結果が決まれば右を見ない
 = a.ab.a.ab.
 fn say(c: u8, r: bool) -> bool {

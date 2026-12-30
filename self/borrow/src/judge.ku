@@ -601,7 +601,10 @@ fn quiet(v: ref event.Var, changes: bool) -> bool {
     return true
 }
 fn passing(v: ref event.Var) -> bool {
-    return v.name == event.NOBODY && v.how & event.TEMP == 0 && v.flags & event.LENT == 0 && v.ty & (15 | 64) == 8
+    if v.name != event.NOBODY || v.how & event.TEMP != 0 || v.flags & event.LENT != 0 || v.ty & (15 | 64) != 8 { return false }
+    // Unless it leads there for somebody else.
+    for i in v.first..v.last + 1 { if let Def(_, &d) = all[i] && has(&d, v) { return false } }
+    return true
 }
 fn each(judge: bool) {
     for v in event.vars(vars) {

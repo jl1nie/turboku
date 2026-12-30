@@ -139,7 +139,8 @@ pub const NEEDS_NEW: u8 = 135   // must be one more
 pub const NOT_EVERY_ONE: u8 = 136
 pub const NO_REF_BY_AS: u8 = 137
 pub const ALTERNATIVES: u8 = 138
-pub let texts: [139]*u8 = [
+pub const IN_A_CIRCLE: u8 = 139
+pub let texts: [140]*u8 = [
     "the file of tokens is not complete",
     "expected a name",
     "expected end of statement",
@@ -279,4 +280,5 @@ pub let texts: [139]*u8 = [
     "is not in all variants; look which one it is, with match or if let",
     "a ref comes from new and from nowhere else; 'as' does not make or change one",
     "alternatives with '|' can only name the same values, of the same type and in the same place",
+    "this goes round in a circle: it is needed to know what it is itself",
 ]
