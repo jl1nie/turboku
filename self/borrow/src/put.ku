@@ -46,14 +46,18 @@ fn next_st(w: &mut EachSt) -> Option<ref fr.St> {
 }
 fn check(e: ref fr.Node) {
     var v = e.val
-    let h = fr.high(e)
+    var h = fr.high(e)
     let below = fr.how(e) == 1
     if fr.how(e) == 2 {
         // The end of a range.
         if v == 0 { return }
         v -= 1
     }
-    if fr.how(e) == 3 { return }
+    if fr.how(e) == 3 {
+        // Behind a ~: what that stands before has to fit.
+        v = ~v
+        h = ~h
+    }
     var ok = true
     let k = sy.sure(e.ty)
     match k {
