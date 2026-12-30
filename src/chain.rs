@@ -101,8 +101,14 @@ impl FnCx<'_> {
                 let p = te(TEK::Addr(Box::new(a)), Ty::Ptr(t.clone()), e.line);
                 Src::Items(p, t, n)
             }
-            Ty::Slice(t, _) => {
-                let s = if matches!(a.k, TEK::Slice(..)) { a } else { self.once(a, out) };
+            Ty::Slice(t, change) => {
+                let s = if matches!(a.k, TEK::Slice(..)) { a } else if change {
+                    // The steps only look at it.
+                    let line = a.line;
+                    self.fresh_var(a, Ty::Slice(t.clone(), false), line, out)
+                } else {
+                    self.once(a, out)
+                };
                 Src::Items(s, t, 0)
             }
             Ty::List(_, t) => Src::Items(self.items(&a)?, t, 0),

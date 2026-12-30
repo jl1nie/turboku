@@ -48,7 +48,11 @@ pub fn of(id: u16, n: u8) -> Option<ref fr.Known> {
 pub fn open(id: u16) {
     if let Some(f) = of(id, 1) { f.state |= OPEN }
 }
-pub fn counts(ty: u8) -> bool { return ty >= sy.U8 && ty <= sy.I16 || ty == sy.SLICE }
+// What has an owner counts as what it is without: so it is seen once that was looked at.
+pub fn counts(t: u8) -> bool {
+    let ty = sy.plain(t)
+    return ty >= sy.U8 && ty <= sy.I16 || ty == sy.SLICE
+}
 pub fn calls(f: ref fr.Known, to: ref fr.Known) {
     var rest = f.calls
     while let Some(c) = rest {

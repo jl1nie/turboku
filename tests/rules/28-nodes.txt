@@ -83,6 +83,28 @@ pub fn take(n: u16) -> *u8 {
     used += n
     return p
 }
+# 28.2 ないかもしれない `ref` は、`if` の値としても入れられる
+= 5
+use room
+struct Y { a: u16 } new room.take
+var g: Option<ref Y>
+fn f(empty: bool) -> u32 {
+    g = if empty { None } else { Some(new Y(5)) }
+    return 0
+}
+fn h() -> u32 {
+    g = if false { None } else { Some(new Y(5)) }
+    return 0
+}
+fn main() {
+    let v = f(true)
+    if g == None { let w = h() }
+    if let Some(y) = g { print("{y.a}") }
+}
+@ room
+unsafe
+var pool: [100]u8
+pub fn take(n: u16) -> *u8 { return &pool[0] }
 # 28.3 値を求め、メモリをもらい、そこに入れる。種類ごとに必要な分だけもらう
 = 9 3 4 2
 use room

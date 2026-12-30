@@ -148,6 +148,27 @@ fn next(c: &mut F) -> Option<u8> {
 fn main() {
     print("{F(0).map(|x| x + 1).sum()}")
 }
+# 18.4 書けるスライスの値も、読むだけのものと同じにたどれる
+= 321 13 14 25 36 01122 6
+var g: [3]u8 = [1, 2, 3]
+let h: [4]u8 = [4, 5, 6, 7]
+fn all(p: []mut u8) {
+    for x in p.rev() { print("{x}") }
+    print(" ")
+    for x in p.step_by(2) { print("{x}") }
+    print(" ")
+    for (x, y) in p.zip(h) { print("{x}{y} ") }
+    for (i, x) in p.enumerate() { if i < 2 { print("{i}{x}") } else { print("{i}") } }
+    print(" {p.rev().map(|x| u16(x)).sum()}")
+    p[0] = 9
+}
+fn main() { all(&g) }
+! 3 borrow
+var g: [3]u8 = [1, 2, 3]
+fn f(p: []mut u8) {
+    for x in p.rev() { p[0] = x }
+}
+fn main() { f(&g) }
 # 18.4 any は決まったところで止まる
 = m1 n1 n1 true ; n1 n1 n1 2
 struct C { id: u8, n: u8, end: u8 } next next
