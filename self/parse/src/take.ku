@@ -156,7 +156,8 @@ fn at_hand(from: ref fr.Node) -> bool {
     while n.op == fr.DEREF {
         n = n.a
         while n.op == fr.ELEM || n.op == fr.ADD { n = n.a }
-        if n.op != fr.ADDR { return n.op == fr.LOCAL && make.kind(n) == sy.PTR && sy.n(sy.res(n.ty)) & (sy.NAMED | sy.INSIDE) == sy.NAMED }
+        // Or a large one that came by value: that is a copy.
+        if n.op != fr.ADDR { return n.op == fr.LOCAL && (fr.as_var(n.a).flags & fr.VLENT != 0 && fr.as_var(n.a).lo == 1 || make.kind(n) == sy.PTR && sy.n(sy.res(n.ty)) & (sy.NAMED | sy.INSIDE) == sy.NAMED) }
         n = n.a
     }
     return n.op == fr.LOCAL

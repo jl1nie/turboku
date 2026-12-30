@@ -387,6 +387,9 @@ fn define(cx: &mut Cx, items: &[Top], n: usize, names: &HashMap<&str, usize>, se
             let mut c = cx.cval(val)?;
             if let Some(t) = ty {
                 let t = cx.ty(t)?;
+                if c.ty.as_ref().map_or(!t.int(), |c| *c != t) {
+                    return err(val.line, format!("expected {}, found {}", cx.show(&t), c.ty.as_ref().map_or("an integer".into(), |c| cx.show(c))));
+                }
                 if c.any {
                     c = CVal { v: t.cut(c.v), ty: None, any: false }
                 }
@@ -1216,6 +1219,12 @@ impl Cx {
             EK::Call(n, a) if self.to_usize(n, a) => self.cval(&as_usize(&a[0], e.line)),
             EK::As(a, t) => {
                 let (a, t) = (self.cval(a)?, self.ty(t)?);
+                if a.ty.as_ref() == Some(&t) {
+                    return Ok(a);
+                }
+                if t == Ty::Bool {
+                    return err(e.line, "to get a bool, compare: x != 0");
+                }
                 if matches!(t, Ty::Ptr(_)) {
                     if !matches!(a.ty, None | Some(Ty::Usize)) {
                         return err(e.line, "pointers convert to and from usize only");
@@ -1238,9 +1247,16 @@ impl Cx {
             }
             EK::Un(op, a) => {
                 let a = self.cval(a)?;
+                let bool = a.ty == Some(Ty::Bool);
+                if *op == UnOp::LNot && !bool {
+                    return err(e.line, "'!' works on bool; use ~ for bits");
+                }
+                if *op != UnOp::LNot && a.ty.as_ref().is_some_and(|t| !t.int()) {
+                    return err(e.line, "expected an integer");
+                }
                 match op {
                     UnOp::Neg => fits(-a.v, a.ty),
-                    UnOp::Not if a.ty.is_none() => Ok(CVal { v: !a.v, ty: None, any: !a.any }),
+                    UnOp::Not if a.ty.is_none() => Ok(CVal { v: !a.v, ty: None, any: !a.any && a.v >= 0 }),
                     UnOp::Not => ok(match a.ty {
                         Some(Ty::U8) => !a.v & 0xff,
                         Some(Ty::U32) => !a.v & 0xffff_ffff,
@@ -1251,7 +1267,22 @@ impl Cx {
                 }
             }
             EK::Bin(op, a, b) => {
-                let (a, b) = (self.cval(a)?, self.cval(b)?);
+                let (mut a, mut b) = (self.cval(a)?, self.cval(b)?);
+                if [&a, &b].iter().any(|x| x.ty.as_ref().is_some_and(|t| !t.int())) {
+                    return err(e.line, "expected an integer");
+                }
+                let shift = matches!(op, BinOp::Shl | BinOp::Shr);
+                if shift && b.ty.as_ref().is_some_and(|t| *t != Ty::U8) {
+                    return err(e.line, "how far to shift is a u8; convert it, like u8(n)");
+                }
+                // One without a type gets that of the other, and has to fit.
+                if !shift && let Some(t) = a.ty.clone().or(b.ty.clone()) {
+                    for x in [&mut a, &mut b] {
+                        if x.ty.is_none() {
+                            *x = fits(if x.any { t.cut(x.v) } else { x.v }, Some(t.clone()))?
+                        }
+                    }
+                }
                 let v = match op {
                     BinOp::Add => a.v + b.v,
                     BinOp::Sub => a.v - b.v,
@@ -1271,12 +1302,12 @@ impl Cx {
                 }
                 if let (Some(x), Some(y)) = (&a.ty, &b.ty)
                     && x != y
-                    && !matches!(op, BinOp::Shl | BinOp::Shr)
+                    && !shift
                 {
                     return err(e.line, format!("the two sides differ: {} and {}; convert one, like {}(x)", self.show(x), self.show(y), self.show(x)));
                 }
                 let any = v < 0 && (a.any || b.any);
-                match a.ty.or(b.ty) {
+                match a.ty.or(b.ty.filter(|_| !shift)) {
                     Some(t) => fits(if any { t.cut(v) } else { v }, Some(t)),
                     None => Ok(CVal { v, ty: None, any }),
                 }
@@ -1423,10 +1454,8 @@ impl Cx {
         }
         let c = self.cval(e)?;
         let v = if c.any { t.cut(c.v) } else { c.v };
-        if let Some(ct) = &c.ty
-            && ct != t
-        {
-            return err(e.line, format!("expected {}, found {}", self.show(t), self.show(ct)));
+        if c.ty.as_ref().map_or(!t.int(), |c| c != t) {
+            return err(e.line, format!("expected {}, found {}", self.show(t), c.ty.map_or("an integer".into(), |c| self.show(&c))));
         }
         if t.int() && !(t.range().0..=t.range().1).contains(&v) {
             return err(e.line, format!("{v} does not fit in {}", self.show(t)));
@@ -2704,16 +2733,22 @@ impl<'a> FnCx<'a> {
                 for (keys, b) in arms {
                     let mut ks = Vec::new();
                     for k in keys {
-                        let c = self.cx.cval(k)?;
-                        if seen.contains(&c.v) {
-                            return err(k.line, format!("{} is matched twice", c.v));
-                        }
-                        seen.push(c.v);
+                        let mut c = self.cx.cval(k)?;
                         if let Some(t) = &c.ty
                             && !self.unify(t, &e.ty)
                         {
                             return err(k.line, "the key has another type");
                         }
+                        if c.any {
+                            c.v = self.res(&e.ty).cut(c.v)
+                        }
+                        if c.ty.is_none() && self.res(&e.ty) == Ty::Bool {
+                            return err(k.line, "expected bool, found an integer");
+                        }
+                        if seen.contains(&c.v) {
+                            return err(k.line, format!("{} is matched twice", c.v));
+                        }
+                        seen.push(c.v);
                         if self.res(&e.ty) != Ty::Bool {
                             self.lits.push((c.v, e.ty.clone(), k.line))
                         }
@@ -3094,7 +3129,7 @@ impl<'a> FnCx<'a> {
                     Ty::List(..) => self.item(a, i),
                     Ty::Slice(t, _) => {
                         if let Some(v) = self.sure(&i)
-                            && !(0..65535).contains(&v)
+                            && !(0..65535).contains(&if matches!(i.k, TEK::Int(_)) { v } else { Ty::U16.cut(v) })
                         {
                             return err(line, format!("index {v} is outside the slice"));
                         }
@@ -3326,7 +3361,7 @@ impl<'a> FnCx<'a> {
     }
     fn item(&mut self, l: TE, i: TE) -> Res<TE> {
         let Ty::List(n, t) = self.res(&l.ty) else { unreachable!() };
-        if let TEK::Int(v) = i.k
+        if let Some(v) = self.sure(&i)
             && !(0..n as i64).contains(&v)
         {
             return err(l.line, format!("index {v} is outside the list of up to {n}"));
@@ -3473,6 +3508,9 @@ impl<'a> FnCx<'a> {
             self.unlit(v, &e.ty);
             self.unify(&e.ty, &Ty::U16);
             return Ok(TE { k: TEK::Int(v), ty: Ty::U16, line });
+        }
+        if let Some(v) = self.sure(&e) {
+            return Ok(TE { k: TEK::Int(Ty::U16.cut(v)), ty: Ty::U16, line });
         }
         Ok(if matches!(self.res(&e.ty), Ty::U16 | Ty::Usize) { e } else { TE { k: TEK::Cast(Box::new(e)), ty: Ty::U16, line } })
     }

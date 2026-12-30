@@ -312,7 +312,7 @@ fn builtin(n: u16) -> ref fr.Node {
             let b = expr()
             make.integer(a)
             make.integer(b)
-            if ops.numbers(a, b) {
+            if !make.strict && ops.numbers(a, b) {
                 if ops.less(b, a) != (n == token.MAX) { r = b }
             } else {
                 ops.both(a, b)
@@ -325,7 +325,7 @@ fn builtin(n: u16) -> ref fr.Node {
         }
         token.ABS => {
             make.integer(a)
-            if ops.numbers(a, a) { if fr.how(a) != 0 { r = before('-', a) } } else {
+            if !make.strict && ops.numbers(a, a) { if fr.how(a) != 0 { r = before('-', a) } } else {
                 r = make.kept(a, &l)
                 make.add(&l, make.when(make.against(fr.LT, r, 0), make.set(r, fr.one(fr.NEG, a.ty, r))))
             }
@@ -588,6 +588,10 @@ fn before(t: u8, e: ref fr.Node) -> ref fr.Node {
     }
     if t == '!' {
         make.expect(e, sy.BOOL)
+        if e.op == fr.CONST {
+            e.val ^= 1
+            return e
+        }
         return make.unless(e)
     }
     make.integer(e)
