@@ -201,7 +201,12 @@ fn by_items(c: ref links.Chain, s: ref links.Cur, v: ref fr.Node, n: Option<ref 
         from = ops.ahead(from, ops.binary(fr.ADD, kinds.again(s.b), make.word(s.by - 1)))
     }
     make.starts(&c.before, v, from)
-    if last == None { last = Some(make.once(ops.move(op, v, far), &c.before)) }
+    if last == None {
+        // As in walk: nobody looks at what is there.
+        let q = ops.move(op, v, far)
+        if q.op >= fr.ADD { q.ty = sy.U16 }
+        last = Some(make.once(q, &c.before))
+    }
     if let Some(e) = last { more = Some(make.compare(fr.NE, v, e)) }
 }
 fn by_numbers(c: ref links.Chain, s: ref links.Cur, v: ref fr.Node, n: Option<ref fr.Node>) {

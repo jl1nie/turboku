@@ -146,7 +146,8 @@ pub const IS_UNSAFE: u8 = 142
 pub const GIVES_TO_NODES: u8 = 143
 pub const UNSAFE_GOES_BEFORE: u8 = 144
 pub const HAS_VARIANTS: u8 = 145
-pub let texts: [146]*u8 = [
+pub const MAKE_IT_WHERE: u8 = 146
+pub let texts: [147]*u8 = [
     "the file of tokens is not complete",
     "expected a name",
     "expected end of statement",
@@ -293,4 +294,5 @@ pub let texts: [146]*u8 = [
     "gives memory to nodes, so it has to be in a file that begins with unsafe",
     "'unsafe' goes before fn, or it is the first line of the file",
     "an enum has 1 to 256 variants",
+    "; that is another type, so take the value out and make a new one here, like Some(s)",
 ]

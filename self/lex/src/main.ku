@@ -79,12 +79,12 @@ fn declare(m: ref names.Name, kind: u8, flags: u8) {
     put.line()
 }
 fn told(n: u8) -> ! { lex.bad(str.from(why.texts[n])) }
-// To the end of its line.
+// To its end: that of the line, or a ';'. Behind a type the next one may stand on its line.
 var node: bool                  // `new` stood there in front of a name, outside of all brackets
-fn rest() {
+fn rest(a_type: bool) {
     node = false
     var new = false
-    while lex.tok != token.NL || lex.deep != 0 {
+    while lex.tok != token.NL && lex.tok != ';' && !(a_type && lex.tok >= token.FN) || lex.deep != 0 {
         if lex.tok == token.EOF {
             if lex.deep != 0 { told(why.A_BRACKET_IS) }
             break
@@ -129,13 +129,13 @@ fn constant(public: bool) {
             put.b('=')
             put.b(token.NUM)
             put.w(v)
-            rest()
+            rest(false)
             return
         }
     }
     head(public, m, ty == put.FREE, at)
     if equal { put.b('=') }
-    rest()
+    rest(false)
 }
 fn head(public: bool, m: ref names.Name, free: bool, at: Option<ref names.Name>) {
     declare(m, token.A_CONST, u8(public))
@@ -149,7 +149,7 @@ fn function(outside: bool) {
     if !catch.keep(&catch.place) {
         form.head()
         if outside {
-            rest()
+            rest(false)
             return
         }
         form.block(true)
@@ -231,7 +231,7 @@ fn declarations() {
             }
         }
         put.plain = kind == token.AN_ENUM
-        rest()
+        rest(kind >= token.A_STRUCT)
         put.plain = false
         // One with an owner is told that this cannot be.
         if node && kind >= token.A_STRUCT && flags & token.IS_OWN == 0 { decls[wrong].flags |= token.IS_NODE }

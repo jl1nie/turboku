@@ -529,6 +529,10 @@ impl Make<'_, '_> {
         }
         out
     }
+    /// A pointer that has no name in the source.
+    fn hidden(&self, e: &TE) -> bool {
+        matches!((&e.k, self.f.res(&e.ty)), (TEK::Local(v), Ty::Ptr(_)) if self.f.vars[*v].name.starts_with('.'))
+    }
     fn is_mut(&self, t: &Ty) -> Option<bool> {
         if let Ty::Slice(_, m) = self.f.res(t) { Some(m) } else { None }
     }
@@ -693,6 +697,8 @@ impl Make<'_, '_> {
                 self.ev(K::Join, line);
                 vec![]
             }
+            // How far a chain has come: nobody looks at what is there.
+            TEK::Bin(BinOp::Ne, a, b) if self.hidden(a) && self.hidden(b) => vec![],
             TEK::Bin(_, a, b) => {
                 let mut s = self.val(a);
                 s.extend(self.val(b));
@@ -1035,6 +1041,8 @@ impl Make<'_, '_> {
                 self.begun.push(v);
                 let line = e.line;
                 let how = if self.part && e.place() { self.is_mut(&l.ty).map(|_| false) } else { self.is_mut(&l.ty) };
+                // What is done through a pointer counts where it is done.
+                let how = if matches!(self.f.res(&l.ty), Ty::Ptr(_)) { Some(false) } else { how };
                 let s = self.val(e);
                 self.gets(v);
                 // What is done through a pointer that stays the same is done to what it leads to.

@@ -128,6 +128,10 @@ pub fn differ(want: u8, have: u8) -> ! {
     show(want)
     spot.tell(why.FOUND)
     show(have)
+    // One to write through goes where one to read is wanted, but not inside of something.
+    let k = sy.k(want)
+    let a = sy.res(sy.to(want))
+    if k >= sy.TUPLE && k <= sy.ENUM && k == sy.k(have) && sy.k(a) == sy.SLICE && sy.n(a) == 0 && sy.k(sy.to(have)) == sy.SLICE { spot.tell(why.MAKE_IT_WHERE) }
     oops.end()
 }
 pub fn start() {
