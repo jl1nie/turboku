@@ -119,6 +119,7 @@ fn binding(l: &mut make.List) {
         sy.size(t)
     }
     var value: Option<ref fr.Node> = None
+    if flags & fr.VMUT == 0 && lex.tok != '=' { lex.want('=') }
     if lex.eat('=') {
         if t != sy.VOID { value = Some(expr.given(t)) } else {
             if ops.is_closure() { spot.bad(why.A_CLOSURE_NEEDS) }
@@ -323,7 +324,10 @@ fn for_(l: &mut make.List) {
     make.add(&l, kinds.of_loop(r))
 }
 fn key(ty: u8) -> ref fr.Node {
+    let was = make.strict
+    make.strict = true
     let k = expr.above(4)
+    make.strict = was
     if k.op != fr.CONST { spot.bad(why.EXPECTED_A_CONSTANT) }
     make.expect(k, ty)
     return k
