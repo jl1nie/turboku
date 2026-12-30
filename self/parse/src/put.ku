@@ -29,6 +29,7 @@ pub fn known(kind: u8, s: ref sy.Sym) {
     file.byte(kind)
     file.word(syms.number(s))
     file.text(lex.called())
+    file.word(sy.params(s))
 }
 // A function: all that was taken is of it.
 pub fn function(s: ref sy.Sym, body: Option<ref fr.St>) {

@@ -295,8 +295,11 @@ fn given(s: ref sy.Sym, n: u16, how: u8) -> ref sy.Sym {
     }
     spot.wrong(why.TAKES_THAT_STRUCT + u8(how != 0), n)
 }
-// The same parameters are kept once: those before `list` that are like it, or itself.
-fn shared(list: u16) -> u16 {
+// The same parameters are kept once: those before `list` that are like it, or itself. With SAID there are
+// two bytes behind them that are only for this function.
+fn shared(s: ref sy.Sym, list: u16) {
+    s.pos = list
+    if s.flags & sy.SAID != 0 { return }
     let n = syms.end() - list
     var p = lists
     let first = sy.at(list)
@@ -306,12 +309,12 @@ fn shared(list: u16) -> u16 {
             while i != n && sy.at(p + i) == sy.at(list + i) { i += 1 }
             if i == n {
                 mem.give(n)
-                return p
+                s.pos = p
+                return
             }
         }
         p += 1
     }
-    return list
 }
 // Behind the symbols and what is in the types there are only parameters.
 pub var lists: u16 = 0xffff
@@ -351,10 +354,12 @@ fn types_of(s: ref sy.Sym) {
             if lex.tok == token.LEADS {
                 s.flags |= sy.SAID
                 also(u8(lex.num))
+                also(255)
+                also(255)
                 lex.next()
             }
             if s.flags & sy.EXT != 0 { lex.over() }
-            syms.set_params(s, shared(list))
+            shared(s, list)
             s.flags |= sy.READY
             return
         }
