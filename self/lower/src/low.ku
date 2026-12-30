@@ -1135,7 +1135,7 @@ fn variables() {
 pub fn function(body: Option<ref fr.St>) {
     ids = 0
     var last: u8 = 0            // flags of the last parameter
-    var many: u8 = 0
+    var many: u16 = 0
     for v in fr.vars(fr.all) {
         number(v)
         if v.flags & fr.VPARAM != 0 {

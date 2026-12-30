@@ -248,6 +248,8 @@ fn members(s: ref sy.Sym) {
             if !lex.eat(',') { lex.stmt_end() }
             continue
         }
+        // The number of the first one comes again.
+        if k == sy.ENUM && i == 0 && last != None { spot.bad(why.HAS_VARIANTS) }
         let f = field(last, 4)
         f.name = n
         if last == None { s.list = Some(f) }

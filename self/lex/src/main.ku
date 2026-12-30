@@ -35,7 +35,14 @@ var known: u8                   // how many of them there are
 struct Table { file: u8, at: u16 }
 var tables: [96]Table
 var parts: u8
-fn here() -> u16 { return put.low + mem.n - files[lex.file].low }
+// Each is behind the one before: when it is not, the numbers have come to their end.
+var before_: u16
+fn here() -> u16 {
+    let at = put.low + mem.n - files[lex.file].low
+    if at < before_ { lex.bad("this file is too large; put some of it into another one") }
+    before_ = at
+    return at
+}
 fn table() {
     if known == 0 { return }
     if parts == 96 { lex.bad("too many declarations") }
@@ -405,6 +412,7 @@ fn main(args: []mut *u8) -> u8 {
         }
         to.low = put.low
         to.high = put.high
+        before_ = 0
         put.begin()
         put.uses = to.uses
         declarations()
