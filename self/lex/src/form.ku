@@ -92,6 +92,9 @@ fn last(p: &Part) {
     for i in p.at..mem.n { mem.code[i] = mem.code[i + p.size] }
 }
 
+// Whether this name is one that is a word in front of another name.
+fn word(n: u16) -> bool { return lex.tok == token.NAME && lex.name.n == n }
+
 // ---- types ----
 var half: bool                  // the first > of a >> is used
 pub fn begin() {
@@ -133,7 +136,12 @@ fn ty() {
             ty()
         }
         _ => {
+            let to = word(token.REF)
             want(token.NAME)
+            if to && lex.tok == token.NAME {
+                ty()
+                return
+            }
             if eat('.') { want(token.NAME) }
             if eat('<') {
                 ty()
@@ -245,6 +253,7 @@ fn list(end: u8) {
 }
 fn primary() {
     let t = lex.tok
+    let made = word(token.NEW)
     match t {
         token.NAME | token.NUM | token.STR | token.TRUE | token.FALSE | token.NULL => put.take()
         '(' => {
@@ -293,6 +302,7 @@ fn primary() {
         token.IF | token.MATCH | token.LOOP | '{' => whole(true)
         _ => fail(why.EXPECTED_AN_EXPRESSION, 0)
     }
+    if made && lex.tok == token.NAME { put.take() }
 }
 fn unary() {
     while lex.tok == '-' || lex.tok == '~' || lex.tok == '!' || lex.tok == '&' {

@@ -266,8 +266,8 @@ ku -l [-L FOLDER]
 |---|---|---|---|
 | `ku` | `self/ku` | Reads the arguments and `ku.toml`, and starts the first stage | 5KB |
 | `ku-lex` | `self/lex` | Splits the source into tokens, checks the grammar, follows `use`, and replaces numeric constants by their values. The texts of the error messages are here too | 19KB |
-| `ku-parse` | `self/parse` | Finds what names mean, decides types, writes what it has in memory to a file | 35KB |
-| `ku-borrow` | `self/borrow` | Makes a file of trees from that. Then checks that the original does not change while a view of it, such as a slice, is alive, and that no view outlives it (chapter 26) | 27KB |
+| `ku-parse` | `self/parse` | Finds what names mean, decides types, writes what it has in memory to a file | 36KB |
+| `ku-borrow` | `self/borrow` | Makes a file of trees from that. Then checks that the original does not change while a view of it, such as a slice, is alive, and that no view outlives it (chapter 26) | 28KB |
 | `ku-lower` | `self/lower` | Follows owned values and adds the calls that clean them up; turns `match`, 32 bits and large values into forms the later stages know | 33KB |
 | `ku-opt` | `self/opt` | Simplifies the tree. With `-O1` and `-O2` | 28KB |
 | `ku-gen` | `self/gen` | Makes instructions from the tree. Compiles fast | 16KB |
@@ -432,20 +432,20 @@ Sizes when compiled by itself (bytes), and cycles to compile (all stages togethe
 
 | Stage | `-O0` | `-O1` | `-O2` | To compile with `-O0` | With `-O1` | With `-O2` |
 |---|---|---|---|---|---|---|
-| `ku-lex` | 21,408 | 20,805 | 19,701 | 137 | 209 | 399 |
-| `ku-parse` | 38,660 | 37,066 | 34,655 | 350 | 539 | 989 |
-| `ku-borrow` | 31,986 | 29,266 | 26,859 | 290 | 460 | 882 |
-| `ku-lower` | 37,353 | 34,970 | 33,119 | 314 | 518 | 1,000 |
-| `ku-opt` | 32,758 | 30,375 | 28,347 | 293 | 516 | 964 |
-| `ku-gen` | 19,196 | 18,155 | 16,770 | 173 | 275 | 507 |
-| `ku-gen2` | 39,842 | 38,074 | 35,420 | 357 | 582 | 1,101 |
-| `ku-link` | 8,755 | 8,479 | 7,329 | 76 | 119 | 239 |
-| `ku-cache` | 7,746 | 7,675 | 6,827 | 78 | 120 | 237 |
+| `ku-lex` | 22,433 | 21,826 | 20,732 | 141 | 214 | 408 |
+| `ku-parse` | 40,446 | 38,817 | 36,304 | 369 | 574 | 1,050 |
+| `ku-borrow` | 32,824 | 30,076 | 27,591 | 301 | 476 | 916 |
+| `ku-lower` | 37,369 | 34,986 | 33,133 | 317 | 522 | 1,003 |
+| `ku-opt` | 32,758 | 30,375 | 28,347 | 297 | 519 | 968 |
+| `ku-gen` | 19,196 | 18,155 | 16,770 | 175 | 277 | 509 |
+| `ku-gen2` | 39,842 | 38,074 | 35,420 | 360 | 585 | 1,105 |
+| `ku-link` | 8,755 | 8,479 | 7,329 | 76 | 120 | 239 |
+| `ku-cache` | 7,746 | 7,675 | 6,827 | 79 | 121 | 238 |
 
 - At every level, compiling again gives the same result to the byte.
 - These are for a first compilation, without an earlier result. `-O2` includes what is kept for the next time.
 - The cycles were measured in the environment that imitates the calls of FUZIX, running the stages as compiled by the Rust version with `--size --no-inline`. Time for reading and writing the disk is not included. Most of the time of `-O2` is spent in `ku-gen2`.
-- Memory is shortest in `ku-borrow` while it makes the trees of `ku-gen2`, as what `ku-parse` had is there as well: about 5.0KB are left when it was made with `-O2` or `-O1`, 3.8KB with `-O0`. For `ku-parse` it is shortest when it compiles `ku-borrow`: about 6.4KB left when made with `-O2`, 4.0KB with `-O1`, 2.4KB with `-O0` (the one distributed is about as small as `-O2`). Declarations have only the fields their kind needs (constant 8, variable 10, function 12, type 14, `own struct` 16 bytes), and identical parameter lists are stored once. Fields of a struct and variants of an enum lie side by side (4 bytes each, 2 for a value a variant holds), and where the next one is is remembered as a distance. Strings are read into the start of the free memory and then copied into the tree. There can be up to 200 types while compiling one function. The marks for following owned values (line numbers and the like) are attached only to functions that touch such values. For `ku-gen2` it is short when compiling `ku-opt`: about 7.6KB left when made with `-O2`, 5.0KB with `-O1`, 3.2KB with `-O0`. An instruction takes 7, 9 or 11 bytes, as its operand needs, and a large function has more than 500. The tree of that function is there at the same time, so `ku-opt` puts nothing more into a function when its tree would get larger than 4,000 bytes. `ku-lower` has 3.4KB or more left at every level. `compiles_itself` fails when any stage has less than 4KB left while the `-O2` compiler makes the next one, or less than 2KB when the one made with `-O0` does.
+- Memory is shortest when `ku-parse` compiles `ku-borrow`, which has the most declarations: about 4.7KB left when made with `-O2`, 2.1KB with `-O1`, 0.5KB with `-O0` (the one distributed is about as small as `-O2`). While `ku-borrow` makes the trees, what `ku-parse` had is there as well: 5.9KB are left when it was made with `-O2` or `-O1`, 3.1KB with `-O0`. Declarations have only the fields their kind needs (constant 8, variable 10, function 12, type 14, `own struct` 16 bytes), and identical parameter lists are stored once. Fields of a struct and variants of an enum lie side by side (4 bytes each, 2 for a value a variant holds), and where the next one is is remembered as a distance. Strings are read into the start of the free memory and then copied into the tree. There can be up to 200 types while compiling one function. The marks for following owned values (line numbers and the like) are attached only to functions that touch such values. For `ku-gen2` it is short when compiling `ku-opt`: about 7.6KB left when made with `-O2`, 5.0KB with `-O1`, 3.2KB with `-O0`. An instruction takes 7, 9 or 11 bytes, as its operand needs, and a large function has more than 500. The tree of that function is there at the same time, so `ku-opt` puts nothing more into a function when its tree would get larger than 4,000 bytes. `ku-lower` has 3.4KB or more left at every level. `compiles_itself` fails when any stage has less than 4KB left while the `-O2` compiler makes the next one. That the one made with `-O0` can make it too is checked, but not how much is left: the way that has to stay open is from one `-O2` compiler to the next.
 - FUZIX guarantees 1KB of stack. Expressions nest deeply in `ku-gen2`, so its variables were reduced to give it about 1.4KB. Compiled by itself with `-O2`, it uses about 1.0KB of that (the length of the paths in the arguments uses the same space). An expression too deep even for that stops with "something is nested too deep".
 
 ## 26. How views are checked
@@ -505,3 +505,13 @@ In the ku version `ku-lower` reads one function at a time and keeps no trees, so
 3. Those that were put off are read once more and written.
 
 `ku-parse` marks such functions (`L` instead of `F`), the calls of them (kind 39), and the addresses of functions in the first values of variables (254 instead of 255). The table for all this has at most 2KB; what does not fit is taken as unknown. tku needs 1.4KB. `ku-lower` takes 41% longer to compile tku, which is 2% of the whole compilation with `-O2`; `queens` itself compiles faster than before, as there is less code.
+
+## 28. Nodes in memory
+
+A `ref` is the address of its node, two bytes, and is passed and returned like a pointer. An `Option<ref T>` is two bytes as well, and 0 is `None`. The node of a struct has its fields one behind the other. That of an enum has one byte for which variant it is, the fields that all have, and then the values of that variant only; there is nothing behind them, unlike with an enum that is a value.
+
+`new Bin(line, op, f(), g())` becomes: the values into variables, a call of the function that gives the memory with the number of bytes, and each value put where it belongs. A value stays where it is and needs no variable if it is a constant, a variable whose address nobody has, or made of such: what gives the memory cannot change it.
+
+For the check of views, all nodes of one type are one global variable that has no name, so the rules and the code are those of chapter 26. What `new` puts into its node does not count as a change, since nobody else can know that node yet. In the ku version up to 31 types of nodes are told apart in one program and the others count as one, which may refuse something that is right but never lets a mistake pass.
+
+`ku-parse` gives a `ref` to the later stages as the pointer it is. Only `ku-borrow` sees which it was, from the byte for the type.

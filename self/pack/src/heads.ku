@@ -133,7 +133,21 @@ fn declaration() {
     }
     at = start
     go(true, false)
+    nodes(start)
     line()
+}
+// Nobody could tell a program which nodes the functions of the library change.
+fn nodes(start: u16) {
+    let end = at
+    while at > start && t[at - 1] != '}' { at -= 1 }
+    var new = false
+    while at > start {
+        let w = word()
+        if w.len == 0 { break }
+        if new { say.bad("what new makes cannot be made ahead") }
+        new = str.eq(w, "new")
+    }
+    at = end
 }
 // Whether `name.` is in what was kept.
 fn mentions(s: []u8, name: []u8) -> bool {

@@ -80,3 +80,7 @@ cargo test --release --test selfhost what_the_spec_says   # 規則のテスト�
 ## 27. 範囲チェック
 
 `tests/ranges.rs` と `tests/selfhost.rs` に、停止する例と、チェックが省かれる例の表がある。さらに、ランダム生成したプログラムを、すべてのチェックを残した版と並べて実行し、結果が一致することを確かめる。
+
+## 28. ノード
+
+`tests/common/nodes.rs` に、ノードで木やリストを作るプログラムと、約45個の誤った例がある。どちらの版でも実行し（`tests/nodes.rs`、`tests/selfhost.rs` の `trees_with_nodes` と `mistakes_with_nodes`）、エラーは同じ行に出る。

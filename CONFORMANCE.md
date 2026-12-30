@@ -80,3 +80,7 @@ Random sets of functions that return failures to each other, and `print` and `fo
 ## 27. Range checks
 
 `tests/ranges.rs` and `tests/selfhost.rs` have tables of examples that stop, and of examples whose checks disappear. In addition, random programs are run side by side with ones where all checks were left in, to check that they do the same.
+
+## 28. Nodes
+
+`tests/common/nodes.rs` has programs with trees and lists of nodes, and about 45 examples of wrong use. Both versions run them (`tests/nodes.rs`, `trees_with_nodes` and `mistakes_with_nodes` in `tests/selfhost.rs`), and both point at the same line.

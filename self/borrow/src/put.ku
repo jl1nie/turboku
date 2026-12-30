@@ -60,6 +60,22 @@ fn check(e: *fr.Node) {
 const SLICE: u8 = 9
 const SMALL: u8 = 10            // an enum of three bytes
 const MEMORY: u8 = 11           // its size follows
+const LED: u8 = 12              // and more: a ref, with the number of what it leads to in the other bits
+const STAYS: u8 = 128           // of a PTR: what it leads to never becomes of another kind
+// Nodes of one type count as one global: nobody knows which of them a ref leads to. Types behind
+// the last number share it.
+pub var nodes: u8
+pub const NODES: u8 = 32
+fn node(t: u8) -> u8 {
+    let s = sy.sym(sy.res(t))
+    if s.flags & sy.DONE == 0 {
+        s.flags |= sy.DONE
+        s.drops = u16(nodes) as Option<*sy.Sym>
+        if nodes != NODES - 1 { nodes += 1 }
+    }
+    let i = u8(s.drops as u16)
+    return LED | i & 3 | (i & 28) << 2
+}
 // Whether what is lent has values that may become of another kind.
 fn turns(t: u8) -> u8 { return u8(sy.has(t, sy.TURNS)) << 4 }
 fn type(ty: u8) {
@@ -77,8 +93,17 @@ fn type(ty: u8) {
         var p = sy.PTR
         if k == p {
             // See sy.PTR.
-            p |= u8(sy.n(t) & 3) << 5
-            if sy.n(t) & 5 != 0 { p |= turns(sy.to(t)) }
+            let n = sy.n(t)
+            if n & (sy.REF | sy.INSIDE) != 0 {
+                b(node(if n & sy.REF != 0 { sy.to(t) } else { sy.other(t) }))
+                return
+            }
+            p |= u8(n & 3) << 5
+            if n & 5 != 0 || n == 0 && sy.nodes {
+                let may = turns(sy.to(t))
+                if n != 0 { p |= may }
+                if may == 0 && n & 2 == 0 && sy.nodes { p |= STAYS }
+            }
         }
         b(p)
         return

@@ -149,11 +149,11 @@ When first tried it was slower (8.6% for `ku-opt`, 4.2% for `ku-gen`). Now it is
 
 **Only functions whose call is not seen in the source are named this way**: `drop`, at the end of a scope, and `next`, in a `for`. It is not to be widened to things like `eq` or `show`; that would be traits, bit by bit.
 
-### `Ref` and `new`, references that link trees (put off)
+### `Ref` and `new` over an array (not in this form)
 
 A proposal to cut the nodes of trees and lists out of an array and link them by pointers without `unsafe`. Only `new(&pool, value)` makes a `Ref<T>`, which is read and written through `e.field` and `match`. As a later step, storing each variant of an enum at its own size was considered.
 
-**It is not added for now.** The same can be written with a list and numbers, in the language as it is and without `unsafe`.
+**It was not added in this form.** The same can be written with a list and numbers, in the language as it is and without `unsafe`. What was added later, for large trees, needs none of the three rules below: chapter 28.
 
 ```
 struct Ex { w: u8, is: What }
@@ -186,7 +186,7 @@ Measured on an expression tree of 25 nodes. All are compiled in the same way and
 - All it gains is 20 to 30% in speed. Making indexes faster is better than adding rules for that, since it also helps ordinary arrays.
 - Rewriting the nodes of the compiler itself would mean changing about 80 places, such as those that carry a place around as a pointer.
 
-It is worth thinking about again when a program has trees of more than 256 nodes and the slowness of numbers becomes a problem.
+For small trees numbers of a `u8` are still the smallest. With more than 256 nodes, or nodes of very different sizes, use `ref` (chapter 28).
 
 ### Arenas and a heap for the trees of the compiler (rejected)
 
@@ -224,3 +224,21 @@ The standard library is written for the calls of FUZIX. On OS-9, `kur` turns the
 Modules made by the compiler (chapter 10) would need a library of their own. That it can be written in the same way has been checked. OS-9 puts the number right after the `swi2` and passes values in registers, so calls cannot be gathered into one as with `sys`, and an `extern fn` is written for each. Even so, the public parts of `open`, `read`, `seek` and `close` could be written in the same form, with 3 to 15 instructions each. This was run with only the passing through `swi2` imitated, up to turning the end of a file (error 211 on OS-9) into 0 bytes.
 
 On OS-9 the arguments at start-up come as one string. Split at spaces and with an address table they give the same `args`, as `kur` does it. The remaining differences are those in the table of chapter 10: position-independent code, and variables counted from U.
+
+## 28. Nodes: `new` and `ref` (decided)
+
+The trees of the compiler are linked by `*T` in files with `unsafe`. Two kinds of mistakes pass there: to take a node for one of another variant, and to use one whose memory was given back. `ref` ends the first. The second stays, see below.
+
+| Question | Compared | Taken, and why |
+|---|---|---|
+| Where the memory comes from | An array; a declaration `arena`; a function named by the type | A function. The language needs to know nothing about how memory is kept, and the definition has the same form as `drop close` and `next step` |
+| How to write the type | `ref T`; the name of the type alone | `ref T`. It can be seen that a copy leads to the same node |
+| Fields that all variants have | Written in each variant; once, in front | In front. They are at one place, so they are read without asking which variant it is |
+| Changing what is in a node | Marked in the definition; `&mut` in the pattern | `&mut`, as in every other `match` |
+| Changing the variant | A special way to write it; making a new node | A new node. Then a name for what is in a node is always right, and hardly any check is needed |
+| Names in alternatives with `\|` | Not at all; if the place and the type are the same | If they are the same. Without it each variant needs an arm of its own, which was 367 bytes more in a part of `ku-gen`. It holds for every `enum`, not only for nodes |
+| Which node a `ref` leads to | Followed from variable to variable; not at all | Not at all: all nodes of a type are one global variable for the check. The only things that can turn are `enum` values in nodes |
+
+**What is still open.** Giving memory back is not checked. For that a type could own the memory and be named behind `new` in place of the function. What is written with `new` and `ref` would stay as it is, as only the end of the definition changes. It was tried out and is not part of this.
+
+**The trees of the compiler are not rewritten.** A trial with `ku-gen` in the Rust version took 1,339 to 1,834 bytes more code and 1.2 to 1.5% fewer cycles, with the same output. Whether to go on is decided from measurements with the ku version.

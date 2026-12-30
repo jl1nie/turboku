@@ -1,0 +1,23 @@
+//! Nodes: what `new` makes and a `ref` leads to, in files that do not begin with `unsafe`.
+use ku::codegen::{Inline, Options};
+use ku::project;
+#[path = "common/nodes.rs"]
+mod nodes;
+
+#[test]
+fn trees_without_unsafe() {
+    for (name, body, want) in nodes::RUNS {
+        let p = nodes::checked(body, &project::TARGETS[0]).unwrap_or_else(|e| panic!("{name}: {e}"));
+        for o in [Options::default(), Options { size: 30.0, ..Options::default() }, Options { inline: Inline::Off, search: false, ..Options::default() }, Options { inline: Inline::All, ..Options::default() }] {
+            let i = ku::link::build(&p, &o, &project::TARGETS[0]).unwrap();
+            assert_eq!(ku::run::call(&i, &mut ku::run::load(&i), "f", &[]).unwrap().ret, *want, "{name}")
+        }
+    }
+}
+#[test]
+fn mistakes_with_nodes() {
+    for (name, body, why) in nodes::WRONG {
+        let e = nodes::checked(body, &project::TARGETS[0]).err().unwrap_or_else(|| panic!("accepted: {name}"));
+        assert!(e.to_string().contains(why), "{name}: {e}")
+    }
+}

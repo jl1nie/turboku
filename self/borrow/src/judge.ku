@@ -62,9 +62,12 @@ fn thing() {
             name(Some(other.v as *event.Var))
             con.write(" leads to")
         }
-        _ => con.write("a global")
+        _ => global(other.v)
     }
 }
+// One of the variables of the program, or all nodes of a type.
+pub fn global(v: u16) { if v < nodes { con.write("a global") } else { con.write("a node") } }
+pub var nodes: u16              // the number of the first that stands for nodes
 pub fn tell() {
     if kind == NONE { return }
     lines.say_(line)

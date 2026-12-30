@@ -318,9 +318,32 @@ fn values_of(e: *fr.Node, t: u8) -> u16 {
 }
 // A match: what is left of the variants.
 struct Left { of: Option<*sy.Sym>, from: *fr.Node, many: u16, pointer: bool, full: bool }
+// Whether the names that stand behind `last` are those from `all` on: the same values, of the same
+// types and in the same places.
+fn alike(all: Option<*fr.St>, last: Option<*fr.St>, again: Option<*fr.St>) -> bool {
+    var a = all
+    var b = again
+    if let Some(l) = last { b = l.next }
+    if last == None { a = None }
+    while let Some(x) = a {
+        let Some(y) = b else { return false }
+        let v = x.a as *fr.Var
+        let w = y.a as *fr.Var
+        if v.name != w.name || v.flags != w.flags || !sy.unify(v.ty, w.ty) || where(x.b) != where(y.b) { return false }
+        b = y.next
+        a = x.next
+        if last == Some(x) { a = None }
+    }
+    return b == None
+}
+fn where(e: *fr.Node) -> u16 {
+    if fr.is_place(e) { return e.val }
+    return e.a.val
+}
 // What stands before the => of an arm. True when it takes all that is left.
 fn cases(m: &mut Left, e: *fr.Node, keys: &mut fr.Items, binds: &mut fr.List) -> bool {
     var wild = false
+    var more = false
     loop {
         if lex.tok == token.NAME && lex.name == token.NONE {
             lex.next()
@@ -330,7 +353,19 @@ fn cases(m: &mut Left, e: *fr.Node, keys: &mut fr.Items, binds: &mut fr.List) ->
             m.many -= 1
             if let Some(s) = m.of {
                 let t = fr.typed(e)
+                let before = fr.fun
+                let first = binds
+                let high = mem.high
                 let v = take.found(s, e, m.from, fr.VMUT, &binds)
+                if more {
+                    if !alike(first.head, first.last, binds.head) { lex.bad(why.ALTERNATIVES) }
+                    // The names are there already.
+                    fr.fun = before
+                    if let Some(n) = before.newest { n.more = None }
+                    binds = first
+                    if let Some(l) = first.last { l.next = None }
+                    mem.high = high
+                }
                 if sy.niche(t) == 0 { fr.item(&keys, fr.constant(sy.U8, u16(v.ty))) } else if sy.values(v) == None {
                     // Only 0 has a number.
                     fr.item(&keys, fr.word(0))
@@ -341,6 +376,7 @@ fn cases(m: &mut Left, e: *fr.Node, keys: &mut fr.Items, binds: &mut fr.List) ->
             } else { fr.item(&keys, key(e.ty)) }
         }
         if !lex.eat('|') { return wild }
+        more = true
     }
 }
 fn match_(l: &mut fr.List) {
@@ -546,6 +582,7 @@ pub fn again() {
     fr.chained = false
     chain.known_as = 0
     single = false
+    expr.making = false
     out.sink = sy.VOID
 }
 pub fn body(s: *sy.Sym) -> Option<*fr.St> {

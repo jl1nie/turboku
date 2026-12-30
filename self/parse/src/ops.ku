@@ -80,9 +80,15 @@ fn fold(op: u8, a: *fr.Node, b: *fr.Node) -> *fr.Node {
     if a.ty != fr.LIT { fr.settle(a) }
     return a
 }
+// A ref, or one that may be missing.
+fn to_node(t: u8) -> bool {
+    let q = if sy.niche(t) != 0 { sy.to(t) } else { t }
+    return sy.k(q) == sy.PTR && !sy.raw(q)
+}
 pub fn cast(n: *fr.Node, ty: u8) -> *fr.Node {
     let k = sy.k(ty)
     let some = sy.niche(ty) != 0
+    if to_node(ty) || to_node(n.ty) { lex.bad(why.NO_REF_BY_AS) }
     if (k == sy.PTR || k == sy.FUN || some) && !lex.trusted() { lex.bad(why.NEEDS_UNSAFE) }
     if n.op == fr.CONST && (k != sy.STRUCT && k != sy.ENUM || some) && (sy.size(ty) <= 2 || sy.long(ty)) {
         if n.val == 0 && (k == sy.PTR || k == sy.FUN) { lex.bad(why.NOTHING_IS_AT) }
@@ -186,7 +192,7 @@ pub fn index(x: *fr.Node, i: *fr.Node, acting: bool) -> *fr.Node {
         if !fr.simple(a) || acting && a.op != fr.LOCAL { a = fr.kept(a, &l) }
         return fr.deref(ahead(fr.after(&l, half(a)), inside(i, fr.part(a, 2, sy.U16))))
     }
-    if k != sy.PTR { lex.bad(why.WORKS_ON_ARRAYS) }
+    if !sy.raw(t) { lex.bad(why.WORKS_ON_ARRAYS) }
     var n = i
     if a.op == fr.STR {
         if i.op == fr.CONST && i.val >= (a as *fr.Text).len { lex.bad(why.THE_INDEX_IS) }
@@ -221,7 +227,7 @@ pub fn slice(x: *fr.Node, lo: Option<*fr.Node>, hi: Option<*fr.Node>) -> *fr.Nod
     }
     var p = a
     match sy.k(t) {
-        sy.PTR => {}
+        sy.PTR => if !sy.raw(t) { lex.bad(why.TAKES_A_PART) }
         sy.SLICE => {
             let s = fr.place_once(a, &l)
             p = half(s)
@@ -320,11 +326,11 @@ pub fn binary(op: u8, a: *fr.Node, b: *fr.Node) -> *fr.Node {
     if op <= fr.GT {
         both(a, b)
         let k = fr.kind(a)
-        if k >= sy.ARR && k <= sy.STRUCT || k == sy.LIST { lex.bad(why.THIS_TYPE_CANNOT) }
+        if k >= sy.ARR && k <= sy.STRUCT || k == sy.LIST || op > fr.NE && k == sy.PTR && !sy.raw(a.ty) { lex.bad(why.THIS_TYPE_CANNOT) }
         if k == sy.ENUM && sy.niche(a.ty) == 0 && sy.size(a.ty) != 1 { lex.bad(why.AN_ENUM_WITH) }
         return fr.compare(op, a, b)
     }
-    if op <= fr.SUB && a.ty != fr.LIT && fr.kind(a) == sy.PTR { return move(op, a, b) }
+    if op <= fr.SUB && a.ty != fr.LIT && sy.raw(a.ty) { return move(op, a, b) }
     fr.integer(a)
     if op < fr.SHL { fr.integer(b) } else {
         if b.op == fr.CONST && (fr.high(b) != 0 || b.val > 31) { lex.bad(why.SUCH_A_SHIFT) }

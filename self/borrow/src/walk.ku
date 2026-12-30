@@ -61,13 +61,16 @@ const VIEWS: u8 = 64
 const HALF: u8 = 64             // of a PTR: where a slice begins; and 32 when that may change
 const TURNS: u8 = 16            // what it leads to has values that may become of another kind
 const OWNS: u8 = 128
+const STAYS: u8 = 128           // of a PTR: what it leads to never becomes of another kind
+const LED: u8 = 12              // a ref, and three more: see put.ku
+pub var nodes: u16              // the number of the first global that stands for nodes
 pub var kinds: u8               // with owners, told so far in this function
 var size: u16                   // of the last type, when it is in memory
 fn type() -> u8 {
     let t = load.byte()
     var n: u16 = 0
     if t & KIND == MEMORY { n = load.word() }
-    if t & OWNS != 0 && load.byte() == kinds {
+    if t & OWNS != 0 && !pointer(t) && load.byte() == kinds {
         kinds += 1
         shape()
     }
@@ -102,6 +105,10 @@ fn parts() {
 }
 fn views(t: u8) -> bool { return t & KIND == SLICE || t & (KIND | VIEWS) == MEMORY | VIEWS }
 fn pointer(t: u8) -> bool { return t & KIND == PTR }
+fn ref(t: u8) -> bool { return t & LED == LED }
+// Where a ref of this type leads: to some node, and nobody knows which.
+fn to_node(t: u8) { it = Place(event.GLOBAL, 0, false, false, nodes + u16(t & 3 | t >> 2 & 28)) }
+fn in_node() -> bool { return it.kind == event.GLOBAL && it.v >= nodes }
 // How what the value leads to is used by who gets it.
 fn how(t: u8) -> u8 {
     if t & KIND == SLICE && t & TO_READ == 0 { return u8(t & VIEWS != 0) }
@@ -288,12 +295,21 @@ fn leads(op: u8, part: u8) -> u8 {
     }
     if op == CAST {
         let t = type()
+        if ref(t) {
+            drop(load.byte())
+            to_node(t)
+            return t
+        }
         address(load.byte())
         if part != 0 && it.kind != event.ROOM { it.part = part }
         return t
     }
     if op == ADDR || op == ELEM || op == ADD || op == SUB || op == DO { return moved(op, type()) }
     let t = ex(op)
+    if ref(t) {
+        to_node(t)
+        return t
+    }
     it = Place(event.RAW, 0, solid, false, 0)
     if op == STR || !pointer(t) { it.kind = event.NOTHING }
     return t
@@ -337,6 +353,11 @@ fn known() {
 }
 // From the place of a pointer to where it leads.
 fn follow(t: u8) {
+    if ref(t) {
+        touch(&it, false)
+        to_node(t)
+        return
+    }
     if it.kind == event.ROOM { return }
     if it.kind == event.LOCAL {
         let v = var_of(&it)
@@ -382,7 +403,8 @@ fn drop(op: u8) {
 fn lend(t: u8) -> u8 {
     source = LEND
     if it.kind == event.VIA && var_of(&it).of != event.now { known() }
-    made = it.kind == event.LOCAL || it.kind == event.BEHIND || it.kind == event.GLOBAL
+    // What is in a node and stays what it is, is always there.
+    made = it.kind == event.LOCAL || it.kind == event.BEHIND || it.kind == event.GLOBAL && !(t & STAYS != 0 && in_node())
     if made { push(it.kind, it.v, it.part, event.LOOKS) }
     if it.kind == event.ROOM { push(event.ROOM, 0, 0, 0) }
     direct = it.kind != event.RAW
@@ -393,8 +415,11 @@ fn lend(t: u8) -> u8 {
 fn through(p: &Place) {
     if p.kind == event.LOCAL { push(event.BEHIND, p.v, p.part, event.WRITES) } else if p.kind == event.BEHIND || p.kind == event.GLOBAL { push(p.kind, p.v, p.part, event.WRITES) }
 }
+var stays: bool                 // what comes goes to where it outlives the function
 fn ex(what: u8) -> u8 {
     let from = top
+    let stay = stays
+    stays = false
     let op = head(what)
     let part = field
     fun = 0xffff
@@ -443,6 +468,7 @@ fn ex(what: u8) -> u8 {
             load.num()
             for i in 0..load.num() {
                 let a = top
+                stays = stay
                 let u = ex(load.byte())
                 if a != top {
                     let v = named(a, how(u))
@@ -450,7 +476,8 @@ fn ex(what: u8) -> u8 {
                 }
             }
             for i in from..top { use_(stack[i].v as *event.Var) }
-            if !views(t) { top = from }
+            // An address in what is no view counts only there.
+            if !views(t) && !stay { top = from }
             return t
         }
         DO => {
@@ -480,7 +507,7 @@ fn ex(what: u8) -> u8 {
 fn loaded(from: u8, op: u8, part: u8) -> u8 {
     let t = at(op, part)
     var p = it
-    touch(&p, t & OWNS != 0)
+    touch(&p, t & OWNS != 0 && !pointer(t))
     solid = false
     var keeps = views(t)
     if pointer(t) {
@@ -693,6 +720,7 @@ fn assign(op: u8) {
     still = false
     var p = it
     top = from
+    stays = p.kind == event.GLOBAL
     ex(load.byte())
     if p.kind == event.LOCAL {
         let v = var_of(&p)
@@ -720,7 +748,9 @@ fn assign(op: u8) {
     let had = top != from
     var x: Option<*event.Var> = None
     if had { x = Some(named(from, how(t))) }
-    touch(&p, true)
+    it = p
+    // What gets its first value here was made just now: nobody looks at it yet.
+    if op == SET || !in_node() { touch(&p, true) }
     it = p
     known()
     let through_ = p.kind != it.kind
@@ -893,7 +923,8 @@ pub fn function(f: *event.Fun) {
     for i in 0..n {
         let ty = type()
         let m = load.byte()
-        let v = variable(ty, m)
+        // A name for what is in a node is as good as a ref.
+        let v = variable(ty, if ref(ty) { m & ~event.LENT } else { m })
         table[i] = Some(v)
         last_ = Some(v)
         v.no = 0
@@ -913,6 +944,7 @@ pub fn function(f: *event.Fun) {
         if m == 0 { break }
         let ty = type()
         var flags = m & (event.NAMED | event.MUT | event.LENT) | event.ADDR
+        if ref(ty) { flags &= ~event.LENT }
         if m & 8 != 0 { flags |= event.ENV }
         let v = variable(ty, flags)
         v.off = load.num()

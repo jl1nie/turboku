@@ -163,7 +163,9 @@ fn lend_part(l: &mut fr.List, x: u16, p: *fr.Node, from: *fr.Node, how: u8) {
     if !fr.is_place(from) || from.op == fr.LOCAL && (from.a as *fr.Var).name == 0 { lex.bad(why.ONLY_WHAT_HAS) }
     // VREAD is twice as much as 2, which is what the type has then.
     let read = u8(how == sy.READ) * 2
-    let a = where_is(p, from, how, u16(read))
+    let a = where_is(p, from, how, u16(read) | sy.NAMED)
+    // A node stays what it is, so the name always leads to the same.
+    if sy.is_node(fr.typed(from)) { a.ty = sy.make(sy.PTR, p.ty, fr.typed(from), sy.INSIDE) }
     fr.bind(&l, fr.local(fr.declare(a.ty, x, fr.VLENT | read * 2)), a)
 }
 // In a condition with more behind it: what has an owner and no name stays as long as the others,
@@ -175,10 +177,15 @@ pub fn found(s: *sy.Sym, e: *fr.Node, from: *fr.Node, flags: u8, binds: &mut fr.
     var n = lex.id()
     while lex.eat('.') { n = lex.id() }
     let v = ops.variant(s, n)
+    var rest = sy.values(v)
+    // A pointer has no tag in front of it.
+    var off = u16(sy.niche(t) == 0)
+    // What all variants have is read by name.
+    while let Some(f) = rest && f.step & sy.COMMON != 0 {
+        off += sy.size(f.ty)
+        rest = sy.behind(f)
+    }
     if lex.eat('(') {
-        var rest = sy.values(v)
-        // A pointer has no tag in front of it.
-        var off = u16(sy.niche(t) == 0)
         var lends = false
         var named = false
         while let Some(f) = rest {
@@ -205,6 +212,6 @@ pub fn found(s: *sy.Sym, e: *fr.Node, from: *fr.Node, flags: u8, binds: &mut fr.
         }
         lex.closes()
         if lends && named { lex.bad(why.IT_WOULD_BE) }
-    } else if sy.values(v) != None { lex.wrong(why.CARRIES_VALUES_NAME, n) }
+    } else if rest != None { lex.wrong(why.CARRIES_VALUES_NAME, n) }
     return v
 }

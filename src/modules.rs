@@ -243,7 +243,7 @@ impl Names2<'_> {
         match &mut t.k {
             TK::Name(_) => (),
             TK::Gen(_, a) => a.iter_mut().try_for_each(|t| self.ty(t))?,
-            TK::Ptr(t) | TK::Slice(t, _) => self.ty(t)?,
+            TK::Ptr(t) | TK::Ref(t) | TK::Slice(t, _) => self.ty(t)?,
             TK::Arr(n, t) | TK::List(n, t) => {
                 self.ex_const(n)?;
                 self.ty(t)?
@@ -271,12 +271,27 @@ impl Names2<'_> {
                 }
                 Ok(())
             }
-            TK::Ptr(t) | TK::Slice(t, _) | TK::Arr(_, t) | TK::List(_, t) => self.open(t, what),
+            TK::Ptr(t) | TK::Ref(t) | TK::Slice(t, _) | TK::Arr(_, t) | TK::List(_, t) => self.open(t, what),
             TK::Fn(p, r) => {
                 p.iter().try_for_each(|t| self.open(&t.0, what))?;
                 r.iter().try_for_each(|t| self.open(t, what))
             }
         }
+    }
+    /// The function that gives memory for nodes, of this file or another one.
+    fn room(&self, r: &mut Option<(String, u32)>) -> Res<()> {
+        let Some((n, line)) = r else { return Ok(()) };
+        if let Some((m, x)) = n.split_once('.') {
+            if !self.uses.contains(&m) {
+                return err(*line, format!("'{m}' is not a file used here; write 'use {m}' at the top"));
+            }
+            *n = self.there(m, x, *line)?
+        } else if self.own.contains_key(n.as_str()) {
+            *n = self.full(n)
+        } else {
+            return err(*line, format!("there is no fn '{n}' in this file"));
+        }
+        Ok(())
     }
     fn item(&mut self, t: &mut Top) -> Res<()> {
         let public = t.public;
@@ -323,8 +338,9 @@ impl Names2<'_> {
                 }
                 self.ex(val)?
             }
-            Item::Struct { name, params, fields, drop, next, .. } => {
+            Item::Struct { name, params, fields, drop, next, room, .. } => {
                 *name = full;
+                self.room(room)?;
                 for (d, line) in drop.iter_mut().chain(next) {
                     if !self.own.contains_key(d) {
                         return err(*line, format!("there is no fn '{d}' in this file"));
@@ -339,10 +355,11 @@ impl Names2<'_> {
                     }
                 }
             }
-            Item::Enum { name, params, variants, .. } => {
+            Item::Enum { name, params, common, variants, room, .. } => {
                 *name = full;
+                self.room(room)?;
                 self.types = params.iter().cloned().collect();
-                for t in variants.iter_mut().flat_map(|v| &mut v.1) {
+                for t in common.iter_mut().map(|c| &mut c.1).chain(variants.iter_mut().flat_map(|v| &mut v.1)) {
                     self.ty(t)?;
                     if public {
                         self.open(t, &short)?
@@ -477,7 +494,7 @@ impl Names2<'_> {
                 }
                 self.plain(n)
             }
-            EK::Un(_, a) | EK::Deref(a) | EK::Try(a, _) | EK::Addr(a) | EK::AddrMut(a) => self.ex(a)?,
+            EK::Un(_, a) | EK::Deref(a) | EK::Try(a, _) | EK::Addr(a) | EK::AddrMut(a) | EK::New(a) => self.ex(a)?,
             EK::Bin(_, a, b) | EK::Index(a, b) => {
                 self.ex(a)?;
                 self.ex(b)?

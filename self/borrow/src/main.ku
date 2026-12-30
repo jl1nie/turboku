@@ -22,6 +22,7 @@ use given
 use walk
 use judge
 use trees
+use put
 
 // Not in main, as a mistake leads back there.
 var all: u16                    // where the memory for one function starts
@@ -136,7 +137,9 @@ fn main(args: []mut *u8) -> u8 {
     let next_ = 5 + u16(more) * 2
     writes = more && args[5][1] == 'l'
     if more && !writes { given.load(args[6]) }
-    facts.start(ids + given.count)
+    walk.nodes = ids + given.count
+    judge.nodes = walk.nodes
+    facts.start(walk.nodes + u16(put.nodes) + 1)
     if writes { given.start(ids) }
     base = mem.low
     all = mem.high
@@ -183,7 +186,9 @@ fn main(args: []mut *u8) -> u8 {
 fn say_(l: *facts.Look) {
     lines.file = l.file
     lines.say_(l.line)
-    con.write("a view of a global is used in or behind this call, which changes that\n")
+    con.write("a view of ")
+    judge.global(l.of)
+    con.write(" is used in or behind this call, which changes that\n")
     oops.count += 1
 }
 // How the next record begins.
