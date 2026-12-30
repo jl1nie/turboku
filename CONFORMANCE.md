@@ -33,6 +33,7 @@ Only the following may differ.
 
 - Random programs and the examples are turned into trees by the early stages of the Rust version and compiled by the later stages in ku, and the results of running them are compared (`tests/stages.rs`).
 - They are also compiled from source entirely by the stages in ku and compared, and with `-O1` and with `-O2` they compile themselves twice to check that the result is the same. It is run as a single command too (`tests/selfhost.rs`).
+- Whole programs made by chance are compared with an interpreter that follows `LANGUAGE.md` and knows neither compiler (`tests/compare.rs`). Three things are looked at: what a program does with every setting of the Rust version and every level of the ku version; whether an index that is outside stops the program there, for small functions that are run with some hundred different numbers each; and whether both versions refuse the same broken programs in the same line. What is found is cut down to a few lines. The tests take the same 130 programs every time. `KU_COMPARE` says how many instead, and `KU_SEED` from which seed: 1,000 of each of the three kinds take about half an hour. `KU_KEEP=FOLDER` keeps what was found, and `KU_FILE="a.ku b.ku"` with the test `a_file` shows what every setting makes of a file.
 - The examples for each rule are compiled and run with both versions. The answers were decided from `LANGUAGE.md`, not copied from the output of one version. Which example goes with which rule is in `tests/rules/` (how they are written is in `tests/rules/README.md`).
 - Reads and writes of devices are checked by the order seen by a device placed in the imitated environment (`tests/common/device.rs`).
 - The stages of the compiler are `unsafe`, so touching memory outside what was allocated would normally go unnoticed. For the tests, stages are made that leave a gap at each allocation and stop on the spot when a gap is touched (`tests/common/fences.ku`). The examples of the rules and the random programs are compiled with these.
@@ -79,7 +80,7 @@ Random sets of functions that return failures to each other, and `print` and `fo
 
 ## 27. Range checks
 
-`tests/ranges.rs` and `tests/selfhost.rs` have tables of examples that stop, and of examples whose checks disappear. In addition, random programs are run side by side with ones where all checks were left in, to check that they do the same.
+`tests/ranges.rs` and `tests/selfhost.rs` have tables of examples that stop, and of examples whose checks disappear. In addition, random programs are run side by side with ones where all checks were left in, to check that they do the same. `tests/compare.rs` makes small functions full of indexes, and knows by itself which numbers lead outside.
 
 ## 28. Nodes
 
