@@ -109,7 +109,10 @@ fn binding(l: &mut make.List) {
     }
     if f != spot.file { lex.left() }
     var t = sy.VOID
-    if lex.eat(':') { t = decl.ty() }
+    if lex.eat(':') {
+        t = decl.ty()
+        sy.size(t)
+    }
     var value: Option<ref fr.Node> = None
     if lex.eat('=') {
         if t != sy.VOID { value = Some(expr.given(t)) } else {

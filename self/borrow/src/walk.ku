@@ -381,6 +381,8 @@ fn leads(op: u8, part: u8) -> u8 {
         }
         address(load.byte())
         if part != 0 && !in_room() { it.part = part }
+        // An address that was a number on the way.
+        if !pointer(t) && !event.trusted { it.of = event.Root.Raw }
         return t
     }
     if op == ADDR || op == ELEM || op == ADD || op == SUB || op == DO { return moved(op, type()) }

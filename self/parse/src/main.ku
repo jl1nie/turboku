@@ -125,6 +125,8 @@ fn main(args: []mut *u8) -> u8 {
     put.again()
     all_used(last)
     put.rest()
+    // The next stage would tell it too.
+    if sy.told { oops.finish() }
     if oops.count != 0 { say.restore() }
     if next.at(args, next_) { next.go(args, next_) }
     con.putn(mem.least)

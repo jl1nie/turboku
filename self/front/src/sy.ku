@@ -254,7 +254,7 @@ pub fn sum(l: Option<ref Field>, of: u8) -> u16 {
     var n: u16 = 0
     var rest = l
     while let Some(f) = rest {
-        n += size(subst(f.ty, of))
+        n = both(n, size(subst(f.ty, of)))
         rest = behind(f)
     }
     return n
@@ -309,6 +309,17 @@ fn narrow(l: Option<ref Field>, of: u8) -> bool {
     }
     return true
 }
+// Only told once: the type stays, and would be told again wherever it comes up.
+pub var told: bool
+fn large() {
+    if told { return }
+    told = true
+    spot.bad(why.TOO_LARGE)
+}
+fn both(a: u16, b: u16) -> u16 {
+    if a + b < a { large() }
+    return a + b
+}
 pub var deep: u8
 pub fn size(x: u8) -> u16 {
     let t = res(x)
@@ -317,9 +328,14 @@ pub fn size(x: u8) -> u16 {
     if q <= I16 || q == PTR || q == FUN { return 2 }
     if q <= I32 || q == SLICE || q == CLO { return 4 }
     mem.deep()
-    if q == ARR { return size(table.ta[t]) * n(t) }
-    if q == TUPLE { return size(table.ta[t]) + size(table.tb[t]) }
-    if q == LIST { return size(table.ta[t]) * n(t) + 1 + u16(n(t) > 255) }
+    if q == TUPLE { return both(size(table.ta[t]), size(table.tb[t])) }
+    if q == ARR || q == LIST {
+        let one = size(table.ta[t])
+        let k = n(t)
+        if one != 0 && k > 0xffff / one { large() }
+        if q == ARR { return one * k }
+        return both(one * k, 1 + u16(k > 255))
+    }
     if q < STRUCT || q > ENUM { spot.bad(why.A_TYPE_IS) }
     let s = sym(t)
     if brief && s.pos != 0 { return s.pos }

@@ -45,8 +45,9 @@ fn what_the_spec_says() {
     std::thread::scope(|s| {
         for _ in 0..8 {
             s.spawn(|| {
-                while let Some(c) = all.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
-                    let k = c.place.rsplit(':').next().unwrap().parse::<usize>().unwrap() + 1000 * c.place["tests/rules/".len()..][..2].parse::<usize>().unwrap();
+                loop {
+                    let k = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some(c) = all.get(k) else { break };
                     for (n, o) in sets.iter().enumerate() {
                         if let Some(b) = rules::judge(c, &ours(k, &c.files, o)) {
                             bad.lock().unwrap().push(format!("[set {n}] {b}"));

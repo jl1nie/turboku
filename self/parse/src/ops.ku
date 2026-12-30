@@ -171,12 +171,16 @@ fn checked(op: u8, i: ref fr.Node, n: ref fr.Node) -> ref fr.Node {
 }
 fn inside(i: ref fr.Node, n: ref fr.Node) -> ref fr.Node { return checked(fr.CHECK, i, n) }
 // acting: i has calls or statements in it.
+fn bare_() { if !spot.trusted() { spot.bad(why.NEEDS_UNSAFE) } }
 pub fn index(x: ref fr.Node, i: ref fr.Node, acting: bool) -> ref fr.Node {
     var l = make.List(None, None)
     let s = fr.as_two(laid(x, acting, true, &l))
     let n = s.b
     // What is behind a bare pointer nobody knows.
-    if n.ty == sy.VOID { return make.deref(ahead(s.a, i)) }
+    if n.ty == sy.VOID {
+        bare_()
+        return make.deref(ahead(s.a, i))
+    }
     let most = if n.op == fr.CONST { n.val } else { room_of }
     if i.op == fr.CONST && i.val >= most { spot.bad(why.THE_INDEX_IS) }
     let q = ahead(make.after(&l, s.a), inside(i, n))
@@ -262,7 +266,10 @@ pub fn slice(x: ref fr.Node, lo: Option<ref fr.Node>, hi: Option<ref fr.Node>, a
     var e = s.b
     let bare = e.ty == sy.VOID
     // The next stage sees that something is looked at there.
-    if bare { p = make.address(make.deref(p)) } else { e = wide(e) }
+    if bare {
+        bare_()
+        p = make.address(make.deref(p))
+    } else { e = wide(e) }
     if let Some(h) = hi {
         let x = wide(h)
         if x.op == fr.CONST && e.op == fr.CONST && x.val > e.val && !bare && !spot.trusted() { spot.bad(why.THIS_PART_ENDS) }
@@ -352,7 +359,12 @@ pub fn binary(op: u8, a: ref fr.Node, b: ref fr.Node) -> ref fr.Node {
         if k == sy.ENUM && sy.niche(a.ty) == 0 && sy.size(a.ty) != 1 { spot.bad(why.AN_ENUM_WITH) }
         return make.compare(op, a, b)
     }
-    if op <= fr.SUB && a.ty != fr.LIT && kinds.raw(a.ty) { return move(op, a, b) }
+    if op <= fr.SUB && a.ty != fr.LIT && kinds.raw(a.ty) {
+        let p = move(op, a, b)
+        // Where that leads nobody knows. To the next stage it is what `as` makes of a number.
+        if spot.trusted() { return p }
+        return make.taken_as(kinds.ptr(sy.to(p.ty)), make.taken_as(sy.U16, p))
+    }
     make.integer(a)
     if op < fr.SHL { make.integer(b) } else {
         if b.op == fr.CONST && (fr.high(b) != 0 || b.val > 31) { spot.bad(why.SUCH_A_SHIFT) }

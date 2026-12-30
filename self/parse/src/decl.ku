@@ -364,6 +364,8 @@ fn types_of(s: ref sy.Sym) {
                 s.ty = sy.sure(e.ty)
                 if s.ty > sy.I32 { s.ty = make.typed(e) }
             }
+            // One that is too large is told here.
+            sy.size(s.ty)
             return
         }
         sy.CONST => {
