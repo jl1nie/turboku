@@ -5,7 +5,6 @@ use spot
 use token
 use why
 use sy
-use tys
 use syms
 use texts
 use file
@@ -104,7 +103,7 @@ fn reach(v: ref fr.Var) -> ref fr.Node {
     let Some(e) = make.envs[v.how + 1] else { return fr.local(v) }
     v.flags |= fr.VCAUGHT | fr.VADDR
     e.flags |= fr.VUSED
-    return fr.one(fr.DEREF, v.ty, make.node(fr.OFF, tys.ptr(v.ty), reach(e), kinds.of_var(v)))
+    return fr.one(fr.DEREF, v.ty, make.node(fr.OFF, kinds.ptr(v.ty), reach(e), kinds.of_var(v)))
 }
 // A value for a place whose type is known: that may be a closure.
 pub fn given(want: u8) -> ref fr.Node {
@@ -139,7 +138,7 @@ fn argument(ty: u8, how: u8) -> ref fr.Node {
             make.expect(e, t)
             return e
         }
-        return make.node(fr.PAIR, t, fr.constant(tys.ptr(sy.U8), 0), ops.fit(e, sy.to(t)))
+        return make.node(fr.PAIR, t, fr.constant(kinds.ptr(sy.U8), 0), ops.fit(e, sy.to(t)))
     }
     if how != 0 { return lent(ty, how) }
     return given(ty)
@@ -162,7 +161,7 @@ pub fn parameter(n: u16, ty: u8, how: u8) {
 pub fn large_result() {
     fr.fun.result = None
     // main gives a number, also when it is written with an Error.
-    if !fr.fun.fails && fr.fun.ret != sy.VOID && sy.width(fr.fun.ret) == 0 { fr.fun.result = Some(make.fresh(tys.ptr(fr.fun.ret), fr.VPARAM)) }
+    if !fr.fun.fails && fr.fun.ret != sy.VOID && sy.width(fr.fun.ret) == 0 { fr.fun.result = Some(make.fresh(kinds.ptr(fr.fun.ret), fr.VPARAM)) }
 }
 fn closure(t: u8, lend: bool) -> ref fr.Node {
     // What belongs to the function around it.
@@ -184,7 +183,7 @@ fn closure(t: u8, lend: bool) -> ref fr.Node {
     }
     if p != 0 { spot.bad(why.THIS_CLOSURE_GETS) }
     large_result()
-    let env = make.fresh(tys.ptr(sy.U8), fr.VPARAM)
+    let env = make.fresh(kinds.ptr(sy.U8), fr.VPARAM)
     make.envs[make.level] = Some(env)
     var b = make.List(None, None)
     if lex.tok == '{' { b.head = make.block() } else if fr.fun.ret == sy.VOID { make.add(&b, make.does(fr.EXPR, expr())) } else { ops.returns(&b, given(fr.fun.ret)) }
@@ -197,8 +196,8 @@ fn closure(t: u8, lend: bool) -> ref fr.Node {
     fr.fun = outer
     let f = ops.function(s, t)
     if !lend { return f }
-    var at = fr.constant(tys.ptr(sy.U8), 0)
-    if env.flags != 0 { at = fr.bare(fr.HERE, tys.ptr(sy.U8)) }
+    var at = fr.constant(kinds.ptr(sy.U8), 0)
+    if env.flags != 0 { at = fr.bare(fr.HERE, kinds.ptr(sy.U8)) }
     return make.node(fr.PAIR, sy.make(sy.CLO, t, 0, 0), at, f)
 }
 // A function that is a value.
@@ -326,11 +325,11 @@ fn builtin(n: u16) -> ref fr.Node {
             make.add(&l, make.when(make.against(fr.LT, r, 0), make.set(r, fr.one(fr.NEG, a.ty, r))))
         }
         token.PANIC => {
-            make.add(&l, make.does(fr.PANIC, ops.fit(a, tys.ptr(sy.U8))))
+            make.add(&l, make.does(fr.PANIC, ops.fit(a, kinds.ptr(sy.U8))))
             r = fr.constant(sy.VOID, 0)
         }
         token.ASSERT => {
-            let t = fr.as_text(fr.bare(fr.STR, tys.ptr(sy.U8)))
+            let t = fr.as_text(fr.bare(fr.STR, kinds.ptr(sy.U8)))
             t.text = texts.place(spot.spell(spot.name_of(spot.file)), spot.line)
             make.add(&l, make.when(make.unless(ops.truth(a)), make.does(fr.PANIC, kinds.of_text(t))))
             r = fr.constant(sy.VOID, 0)
@@ -433,7 +432,7 @@ pub fn shown(e: ref fr.Node) -> ref fr.Node {
             x = ops.calls_with(token.FMT << 8 | token.SINGLE, x, Some(make.word(wide)))
             fill = false
         } else {
-            let sign = tys.signed(x.ty)
+            let sign = kinds.signed(x.ty)
             if plain && how == 0 && !sign && !sy.long(x.ty) { return ops.calls_with(token.CON << 8 | token.PUTN, ops.cast(x, sy.U16), None) }
             if sign && how & 1 == 0 { how |= 4 }
             // In hex a negative byte has two digits.
@@ -482,7 +481,7 @@ fn primary() -> ref fr.Node {
         }
         token.NAME => return name(lex.id())
         _ => {
-            if is_value(t) { return make.value(tys.unknown(sy.ANY)) }
+            if is_value(t) { return make.value(kinds.unknown(sy.ANY)) }
             spot.bad(why.EXPECTED_AN_EXPRESSION)
         }
     }
@@ -626,7 +625,7 @@ pub fn unary() -> ref fr.Node {
         match lex.tok {
             token.AT => {
                 lex.next()
-                if !tys.raw(e.ty) { spot.bad(why.WORKS_ON_POINTERS) }
+                if !kinds.raw(e.ty) { spot.bad(why.WORKS_ON_POINTERS) }
                 e = make.deref(e)
             }
             '.' => {

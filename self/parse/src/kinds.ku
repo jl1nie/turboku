@@ -13,7 +13,7 @@ pub fn again(n: ref fr.Node) -> ref fr.Node {
     return r
 }
 // Whether it is the last one that was made.
-pub fn is_last(n: ref fr.Node) -> bool { return (&n.op) as *u8 == mem.at(mem.top()) }
+pub fn is_last(n: ref fr.Node) -> bool { return (&n.op) as u16 == mem.top() }
 pub fn of_two(n: ref fr.Two) -> ref fr.Node { return ((&n) as *ref fr.Node).* }
 pub fn of_text(n: ref fr.Text) -> ref fr.Node { return ((&n) as *ref fr.Node).* }
 pub fn of_call(n: ref fr.Call) -> ref fr.Node { return ((&n) as *ref fr.Node).* }
@@ -27,3 +27,19 @@ pub fn of_if(n: ref fr.If) -> ref fr.St { return ((&n) as *ref fr.St).* }
 pub fn of_loop(n: ref fr.Loop) -> ref fr.St { return ((&n) as *ref fr.St).* }
 pub fn of_match(n: ref fr.Match) -> ref fr.St { return ((&n) as *ref fr.St).* }
 pub fn of_ret(n: ref fr.Ret) -> ref fr.St { return ((&n) as *ref fr.St).* }
+
+// ---- what only this stage asks of types ----
+// ANY or INT, until more is known.
+pub fn unknown(k: u8) -> u8 { return sy.fresh(k, 0, 0, 0) }
+pub fn ptr(t: u8) -> u8 { return sy.make(sy.PTR, t, 0, 0) }
+pub fn is_int(t: u8) -> bool {
+    let x = sy.k(t)
+    return x >= sy.U8 && x <= sy.I32 || x == sy.INT
+}
+pub fn signed(t: u8) -> bool {
+    let x = sy.sure(t)
+    return x == sy.I8 || x == sy.I16 || x == sy.I32
+}
+pub fn raw(t: u8) -> bool { return sy.k(t) == sy.PTR && sy.n(sy.res(t)) & sy.REF == 0 }
+// Zeros would be a pointer to nowhere in it.
+pub fn points(x: u8) -> bool { return sy.has(x, sy.NOWHERE) }

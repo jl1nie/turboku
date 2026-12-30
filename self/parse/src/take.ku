@@ -6,7 +6,6 @@ use token
 use why
 use sy
 use syms
-use tys
 use texts
 use fr
 use kinds
@@ -78,10 +77,10 @@ fn wrong(v: ref fr.Node, option: bool, same: bool, with: Option<ref fr.Node>) ->
     if same { code = make.part(v, 5, sy.U16) } else {
         if !option {
             let w = sy.res(sy.other(v.ty))
-            if tys.is_int(w) || w == sy.BOOL || sy.k(w) == sy.ENUM && sy.size(w) == 1 { code = ops.cast(make.part(v, 1, w), sy.U16) } else if with == None { spot.bad(why.DOES_NOT_BECOME) }
+            if kinds.is_int(w) || w == sy.BOOL || sy.k(w) == sy.ENUM && sy.size(w) == 1 { code = ops.cast(make.part(v, 1, w), sy.U16) } else if with == None { spot.bad(why.DOES_NOT_BECOME) }
         }
     }
-    var a = fr.bare(fr.STR, tys.ptr(sy.U8))
+    var a = fr.bare(fr.STR, kinds.ptr(sy.U8))
     if let Some(x) = with { a = x } else {
         fr.as_text(a).text = texts.error()
     }

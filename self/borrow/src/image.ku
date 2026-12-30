@@ -8,8 +8,7 @@ use sy
 use fr
 
 var top: u16
-var base: u16                   // where ku-parse had its memory
-var all: u16                    // how much of it is what all have in common
+var all: u16                    // where what all have in common ends
 fn wrong() -> ! { say.bad("ku-parse and ku-borrow do not belong together") }
 pub fn types() -> u8 {
     let a = load.byte()
@@ -26,11 +25,10 @@ pub fn files() { spot.files = load.word() as *spot.File }
 pub fn common() {
     // It has to be behind what this stage has, and to end where the stack begins.
     let from = load.word()
-    base = from
     let n = load.word()
-    all = n
-    top = mem.at(mem.top()) as u16
-    if from < mem.at(256) as u16 || from + n > top { wrong() }
+    all = from + n
+    top = mem.top()
+    if from < mem.begin() + 256 || from + n > top { wrong() }
     mem.take(top - from)
     load.bytes((from as *u8)[0..n])
 }
@@ -42,12 +40,11 @@ pub fn function() -> Option<ref fr.St> {
     sy.owns = load.byte() != 0
     load.bytes(((&fr.fun) as *u8)[0..sizeof(fr.Fun)])
     sy.temps = types()
-    let at = load.word()
+    let from = load.word()
     let k = load.word()
-    let from = base + at
     if from + k > top { wrong() }
     // What all have in common has grown since that function was there: now it needs more.
-    if at < all { say.bad("out of memory") }
+    if from < all { say.bad("out of memory") }
     load.bytes((from as *u8)[0..k])
     return body
 }

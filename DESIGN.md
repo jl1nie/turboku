@@ -250,16 +250,16 @@ The trees of the compiler were linked by `*T` in files with `unsafe`. Two kinds 
 | What a pointer leads to is read or written, places | 7,777 | 264 |
 | A pointer is made with `as`, places | 832 | 114 |
 
-**Giving memory back.** At first 53 places in 21 other files moved an end of the memory by hand. Now only `mem.ku` can. It is an arena, and a place on the way is a value with an owner (chapter 13):
+**Giving memory back.** At first 53 places in 21 other files moved an end of the memory by hand. Now only `mem.ku` can. It is an arena, and a place on the way is a value with an owner (chapter 13). The form went into the library, and the compiler uses it from there (see below):
 
 ```
-pub own struct Mark { was: u16 } drop back
-pub fn mark() -> Mark { return Mark(high) }
+pub own struct Mark { of: *Arena, was: u16 } drop back
+pub fn mark(a: &mut Arena) -> Mark { return Mark(&a, a.high) }
 pub fn back(m: Mark) {
-    let Mark(h) = m
-    high = h
+    let Mark(a, h) = m
+    a.high = h
 }
-pub fn stay(m: Mark) { let Mark(_) = m }
+pub fn stay(m: Mark) { let Mark(_, _) = m }
 ```
 
 | Question | Compared | Taken, and why |
@@ -268,7 +268,7 @@ pub fn stay(m: Mark) { let Mark(_) = m }
 | A try that may win (`ku-gen2` makes the same code in several ways) | A function that takes a number; a mark that can be let go | `stay(m)`. Whoever loses goes by itself, and only the one that wins has to say something |
 | The memory for one function in `ku-parse` and `ku-borrow` | A mark; `settle` and `clear` | The two functions. Behind a mistake the stage goes on from `main` (`catch.ku`), and nothing is dropped on that way |
 
-A mark costs two bytes on the stack. The stages grew by 87 bytes together, and compiling the compiler takes 0.3% more cycles, mostly for the sources that were added. The least memory left went from 4,406 to 4,266 bytes in `ku-parse`; what comes out is the same.
+At first a mark knew only how far to go back, two bytes. The stages grew by 87 bytes together, and compiling the compiler takes 0.3% more cycles, mostly for the sources that were added. The least memory left went from 4,406 to 4,266 bytes in `ku-parse`; what comes out is the same.
 
 What this does not find is a `ref` that is used after its memory went. Then it shows what is there now.
 
@@ -292,6 +292,16 @@ The same small program with trees that go after each line and definitions that s
 
 Written with each `new`, a trial took 1% more cycles than with the type, and as many bytes.
 
+**The compiler on the arena of the library.** `mem.ku` has an `arena.Arena` now in place of an arena of its own, and the stages hold values of `arena.Mark`. So the arena that programs get is the one that all of the compiler rests on. What only the compiler needs stays in `mem.ku`, on top of it: the code of the function at hand, which lies behind what is kept and moves with it; a look at the stack; and how much was left at least.
+
+| Question | Compared | Taken, and why |
+|---|---|---|
+| Code that grows behind what is kept | In the library; in `mem.ku` | In `mem.ku`. A program has no use for it, and `keep` would become slower for all |
+| A place in the memory | How far from the start; the address | The address, as the library has it. The stages only compare such numbers and give them back |
+| Room for the stack | A size that `arena.take` looks at; `mem.ku` asks before it calls | `mem.ku` asks. So a stage still says "out of memory" and goes on with the first one, which writes the mistake |
+
+The same programs come out of the same sources, to the byte. The code of all stages grew by 0.4%. A mark takes four bytes in place of two, as it knows its arena. Compiling the same sources takes 1.0% more cycles with `-O2` and 1.1% with `-O0`. The least memory left went from 5,003 to 4,678 bytes in `ku-parse` and from 5,289 to 5,041 in `ku-gen2`.
+
 What is left gives memory and takes it back (`mem.ku`, the `room.ku` of the stages), keeps the process going (`next.ku`, `catch.ku`), hands over what lies in memory (`image.ku`, `raw.ku`), packs what is known at a label (`known.ku`), and takes a node for what it is made of. The last is for the trees with types and the instructions, which are not an `enum`: a variant of its own for each kind took 3KB more in `ku-parse`, which does not have them. There each kind is a type of its own that begins with the same fields, and one line in `fr.ku`, `kinds.ku` or `ins.ku` makes a `ref` to the one into a `ref` to the other. It becomes no code at all. Whether the kind is right is not checked, but it can be seen where that is taken on trust: at about 200 places with a name like `fr.as_call`.
 
 This is what it costs:
@@ -299,8 +309,8 @@ This is what it costs:
 | Made with `-O2` | `ku-parse` | `ku-borrow` | `ku-lower` | `ku-opt` | `ku-gen` | `ku-gen2` |
 |---|---|---|---|---|---|---|
 | Code before, bytes | 36,334 | 27,654 | 33,271 | 28,347 | 16,770 | 35,420 |
-| Code now | 38,278 | 31,189 | 37,034 | 32,528 | 20,451 | 38,230 |
+| Code now | 38,394 | 31,205 | 37,163 | 32,646 | 20,670 | 38,452 |
 | Memory left at least, before | 4,595 | 5,829 | 7,548 | 9,601 | 27,345 | 7,609 |
-| Memory left now | 5,003 | 5,606 | 7,084 | 7,242 | 24,667 | 5,289 |
+| Memory left now | 4,678 | 5,590 | 6,813 | 6,985 | 24,210 | 5,041 |
 
 An index is checked now where a pointer was not, and compiling the same programs takes 6% more cycles, 2% of them for looking at the stack. 4KB is what every stage has to have left. Stages made with `-O0` have become too large to compile the compiler. A function may be about as large as before. With the compiler that `ku kit` makes, and `-O0`, 117 statements like `a[1] = a[2] + 3` go into one, where it was 137, but 67 variables with an owner, where it was 62; an `if` may be 36 deep, where it was 28. Before, some that were too large even broke the memory of a stage; now each of them is told. The checks also found two places that read or wrote outside of an array. Splitting the largest functions gave more memory than anything else, as the tree of one function has to be there as a whole.

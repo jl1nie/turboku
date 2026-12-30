@@ -228,8 +228,8 @@ const DEVICE: std::ops::Range<u16> = 0xfe80..0xfe90;
 /// there is a gap, and who runs over the end of one is caught there. A program says so with
 /// words that it writes to addresses that are no memory:
 /// $FE00 an address, $FE02 a length, $FE04 1 for a fence or 0 to open it;
-/// $FE06 the start of its pool, $FE08 where it keeps how long its lower part is, $FE0A where
-/// the upper one starts, $FE0C how long the piece is that grows behind the lower one. What is
+/// $FE06 the start of its pool, $FE08 where it keeps the end of its lower part, $FE0A the start of
+/// the upper one, $FE0C how long the piece is that grows behind the lower one. What is
 /// between is free: old fences there do not count, and but for 16 bytes nobody may write there,
 /// or up to the address in $FE0E, where a piece ends that is lent for a short time.
 #[derive(Clone)]
@@ -255,7 +255,7 @@ impl Fences {
             return self.at[a as usize];
         }
         let of = |n: usize| (ram[self.word(n) as usize] as usize) << 8 | ram[self.word(n) as usize + 1] as usize;
-        let at = a as usize - pool as usize;
+        let at = a as usize;
         if at >= of(10) { self.at[a as usize] } else { write && at >= of(8) + of(12) + 16 && a >= self.word(14) }
     }
 }

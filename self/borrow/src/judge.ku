@@ -638,6 +638,11 @@ fn each(judge: bool) {
         }
     }
 }
+// What is lent of a global may become something else, if the function changes that.
+fn lent_to(i: u16, how: u8, what: u16) {
+    sum(i, &mine)
+    for l in &mine.all[..mine.n] { if of_all(&l.*) && (how == 3 || l.way != None) { look(&l.*, what, all[i].line, event.NOBODY) } }
+}
 fn masks(f: ref event.Fun) {
     for i in 0..all.len {
         let e = all[i]
@@ -646,10 +651,7 @@ fn masks(f: ref event.Fun) {
             Dead(v) => e.mask = bit(event.Root.Local(v))
             Def(_, _) => leads(i, e, false)
             // What is lent of a global may become something else, if the function changes that.
-            Use(_, how, what) => if how != 0 && (how == 3 || event.lends) {
-                sum(i, &mine)
-                for l in &mine.all[..mine.n] { if of_all(&l.*) && (how == 3 || l.way != None) { look(&l.*, what, e.line, event.NOBODY) } }
-            }
+            Use(_, how, what) => if how == 3 || how != 0 && event.lends { lent_to(i, how, what) }
             Return(_, _) | Keep(_, _, _) => leaves(f, i)
             _ => {}
         }
