@@ -21,6 +21,8 @@ var path: *u8 = ""              // its name; without one all stay here
 var most: u16                   // of bytes that wait here
 fn send() {
     let n = mem.here() - from
+    // In the end it has to fit in here.
+    if gone > 0x7fff { say.bad("out of memory") }
     if gone == 0 { file = disk.create(str.from(path)) }
     disk.send(&file, mem.since(from))
     mem.give(n)
