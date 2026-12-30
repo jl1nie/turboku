@@ -175,6 +175,14 @@ fn inside(i: ref fr.Node, n: ref fr.Node) -> ref fr.Node { return checked(fr.CHE
 // acting: i has calls or statements in it.
 fn bare_() { if !spot.trusted() { spot.bad(why.NEEDS_UNSAFE) } }
 pub fn index(x: ref fr.Node, i: ref fr.Node, acting: bool) -> ref fr.Node {
+    let t = make.typed(x)
+    if i.op == fr.CONST && fr.how(i) == 0 && sy.k(t) == sy.ARR && i.val < sy.n(t) {
+        // There are many of these: they take no more than what stays.
+        wide(i)
+        let a = make.placed(x)
+        if a.op == fr.LOCAL { fr.as_var(a.a).flags |= fr.VADDR }
+        return make.part(a, i.val * sy.size(sy.to(t)), sy.to(t))
+    }
     var l = make.List(None, None)
     let s = laid(x, acting, true, &l)
     let n = s.b
