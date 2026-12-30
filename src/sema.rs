@@ -275,7 +275,7 @@ pub(crate) struct Cx {
     funcs: usize,
     pub fn_ids: HashMap<String, usize>,
     /// Functions that do not come back.
-    never: std::collections::HashSet<usize>,
+    pub(crate) never: std::collections::HashSet<usize>,
     strs: Vec<Vec<u8>>,
     notes: Vec<crate::Error>,
     /// File of the item at hand, its name, and functions that only their own file may call.

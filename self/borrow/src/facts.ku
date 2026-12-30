@@ -33,6 +33,14 @@ fn note(id: u16, bit: u8, w: u16) {
 pub fn changes(g: u16) { note(g, 1, g | CHANGE) }
 pub fn calls(f: u16) { if f == VALUE { unknown() } else { note(f, 2, f) } }
 pub fn gives(g: u16) { note(g, 4, g | GIVES) }
+// Function f, which was called last, does not come back: what it does is nothing to those who call
+// the function at hand.
+pub fn never(f: u16) {
+    if let Some(n) = list && n.w == f {
+        list = n.next
+        seen[f] &= ~2
+    }
+}
 var any: bool
 fn unknown() {
     if any { return }

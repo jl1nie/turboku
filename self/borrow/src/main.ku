@@ -47,7 +47,7 @@ fn fun(trusted: bool, k: u16, name: []u8) {
 fn facts_of(c: *event.Fun) {
     for i in 0..c.count {
         let e = c.events + i
-        if e.op == event.CALL { facts.calls(e.v) }
+        if e.op == event.CALL && !(i + 1 < c.count && c.events[i + 1].op == event.STOP && c.events[i + 1].how != 0) { facts.calls(e.v) }
         if e.op == event.AT && e.kind == event.GLOBAL && e.how != 0 { facts.changes(e.v) }
     }
 }

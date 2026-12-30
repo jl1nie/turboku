@@ -126,7 +126,7 @@ pub const RETURN: u8 = 6
 pub const KEEP: u8 = 7          // v goes to a global (part 0), or to what x leads to
 pub const BRANCH: u8 = 8        // to the next or to x
 pub const GOTO: u8 = 9
-pub const STOP: u8 = 10
+pub const STOP: u8 = 10         // how: 1 behind a call that does not come back
 
 pub var now = say.NOWHERE as *Fun
 var held = say.NOWHERE as *Ev   // one row for the function at hand

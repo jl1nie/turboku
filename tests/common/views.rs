@@ -390,6 +390,42 @@ fn go(g: &fn()) { g() }
 fn main() { let s = a[..2]
  go(|| { a[0] = 1 })
  use_(s) }"#, "is used later"),
+    ("one that never comes back changes it", r#"!enum Turn { Off, On(u16) }
+struct Has { t: Turn, n: u16 }
+var h: Has
+var back: Option<fn()>
+fn off() { h.t = Off }
+fn stop_() -> ! {
+  if let Some(b) = back { b() }
+  panic("x")
+}
+fn look(n: u16) { if n == 9 { stop_() } }
+fn main() { back = Some(off)
+ h.t = On(1)
+ if let On(&mut n) = h.t { look(1)
+  n = 2 } }"#, ""),
+    ("one that comes back changes it", r#"!enum Turn { Off, On(u16) }
+struct Has { t: Turn, n: u16 }
+var h: Has
+var back: Option<fn()>
+fn off() { h.t = Off }
+fn stop_() { if let Some(b) = back { b() } }
+fn look(n: u16) { if n == 9 { stop_() } }
+fn main() { back = Some(off)
+ h.t = On(1)
+ if let On(&mut n) = h.t { look(1)
+  n = 2 } }"#, "is used later"),
+    ("a closure that never comes back", r#"!enum Turn { Off, On(u16) }
+struct Has { t: Turn, n: u16 }
+var h: Has
+fn off() -> ! {
+  h.t = Off
+  panic("x")
+}
+fn go(g: &fn()) { g() }
+fn main() { h.t = On(1)
+ if let On(&mut n) = h.t { go(|| { off() })
+  n = 2 } }"#, ""),
 ];
 pub fn program(body: &str) -> String {
     match body.strip_prefix('!') {
