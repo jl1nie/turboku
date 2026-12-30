@@ -2957,6 +2957,20 @@ impl<'a> FnCx<'a> {
                     self.lits.push((-v, a.ty.clone(), line));
                     return te(TEK::Int(-v), a.ty);
                 }
+                // -~5 is 6 in every type.
+                if let (UnOp::Neg, TEK::Un(UnOp::Not, n), Ty::Var(_)) = (op, &a.k, self.res(&a.ty))
+                    && let TEK::Int(v) = n.k
+                {
+                    self.unlit(v, &a.ty);
+                    self.lits.push((v + 1, a.ty.clone(), line));
+                    return te(TEK::Int(v + 1), a.ty);
+                }
+                // Of one below zero, ~ gives one that is not: any type can have that.
+                if let (UnOp::Not, &TEK::Int(v @ ..0), Ty::Var(_)) = (op, &a.k, self.res(&a.ty)) {
+                    self.unlit(v, &a.ty);
+                    self.lits.push((!v, a.ty.clone(), line));
+                    return te(TEK::Int(!v), a.ty);
+                }
                 if *op == UnOp::LNot {
                     if !self.unify(&a.ty, &Ty::Bool) {
                         return err(line, "'!' works on bool; use ~ for bits");
@@ -2965,6 +2979,11 @@ impl<'a> FnCx<'a> {
                     self.need_int(&a)?
                 }
                 let t = a.ty.clone();
+                if let (TEK::Int(v), r) = (&a.k, self.res(&t))
+                    && r.int()
+                {
+                    return te(TEK::Int(r.cut(if *op == UnOp::Neg { -v } else { !v })), t);
+                }
                 te(TEK::Un(*op, Box::new(a)), t)
             }
             EK::New(a) => return self.new_node(a, line),
@@ -3037,7 +3056,7 @@ impl<'a> FnCx<'a> {
                 let free = self.cx.trusts();
                 match self.res(&a.ty) {
                     Ty::Arr(n, t) => {
-                        if let TEK::Int(v) = i.k
+                        if let Some(v) = self.sure(&i)
                             && !(0..n as i64).contains(&v)
                         {
                             return err(line, format!("index {v} is outside the array of {n}"));
@@ -3057,7 +3076,7 @@ impl<'a> FnCx<'a> {
                     Ty::Ptr(t) => match (self.raw_into(&a, &t), &*t).1 {
                         Ty::Arr(n, e) => {
                             let ety = (**e).clone();
-                            if let TEK::Int(v) = i.k
+                            if let Some(v) = self.sure(&i)
                                 && !(0..*n as i64).contains(&v)
                             {
                                 return err(line, format!("index {v} is outside the array of {n}"));
@@ -3074,7 +3093,7 @@ impl<'a> FnCx<'a> {
                     },
                     Ty::List(..) => self.item(a, i),
                     Ty::Slice(t, _) => {
-                        if let TEK::Int(v) = i.k
+                        if let Some(v) = self.sure(&i)
                             && !(0..65535).contains(&v)
                         {
                             return err(line, format!("index {v} is outside the slice"));
@@ -3231,6 +3250,12 @@ impl<'a> FnCx<'a> {
                         };
                         return te(TEK::Int(v), t);
                     }
+                    if from.int() && t.int() {
+                        return te(TEK::Int(t.cut(v)), t);
+                    }
+                }
+                if let (Some(v), true) = (self.sure(&a), t.int()) {
+                    return te(TEK::Int(t.cut(v)), t);
                 }
                 te(TEK::Cast(Box::new(a)), t)
             }
@@ -3717,7 +3742,10 @@ impl<'a> FnCx<'a> {
                 self.need_int(&y)?;
                 let y = self.fit(y, &x.ty)?;
                 if let (&TEK::Int(p), &TEK::Int(q)) = (&x.k, &y.k) {
-                    return Ok(Some(if (p < q) == (n == "min") { x } else { y }));
+                    let (r, other) = if (p < q) == (n == "min") { (x, q) } else { (y, p) };
+                    let other = if let TEK::Int(v) = r.k && v == other { if v == p { q } else { p } } else { other };
+                    if matches!(self.res(&r.ty), Ty::Var(_)) { self.unlit(other, &r.ty) }
+                    return Ok(Some(r));
                 }
                 let (t, op) = (x.ty.clone(), if n == "min" { BinOp::Lt } else { BinOp::Gt });
                 let r = self.fresh_var(x, t.clone(), line, &mut b);
@@ -3729,6 +3757,13 @@ impl<'a> FnCx<'a> {
                 let x = self.expr(x)?;
                 self.need_int(&x)?;
                 let t = x.ty.clone();
+                if let TEK::Int(v) = x.k {
+                    if matches!(self.res(&t), Ty::Var(_)) {
+                        self.unlit(v, &t);
+                        self.lits.push((v.abs(), t.clone(), line))
+                    }
+                    return Ok(Some(te(TEK::Int(self.res(&t).cut(v.abs())), t)));
+                }
                 let r = self.fresh_var(x, t.clone(), line, &mut b);
                 let c = te(TEK::Bin(BinOp::Lt, Box::new(r.clone()), Box::new(te(TEK::Int(0), t.clone()))), Ty::Bool);
                 b.push(TS::If(c, vec![TS::Set(r.clone(), te(TEK::Un(UnOp::Neg, Box::new(r.clone())), t.clone()))], vec![]));
@@ -3951,6 +3986,17 @@ impl<'a> FnCx<'a> {
         Ok(v)
     }
     /// This literal became part of another constant, which must fit in its place.
+    /// What it is, if there is nothing in it but numbers.
+    fn sure(&self, e: &TE) -> Option<i64> {
+        let t = self.res(&e.ty);
+        Some(t.cut(match &e.k {
+            TEK::Int(v) => *v,
+            TEK::Un(UnOp::Neg, a) => -self.sure(a)?,
+            TEK::Un(UnOp::Not, a) => !self.sure(a)?,
+            TEK::Cast(a) if t.int() => self.sure(a)?,
+            _ => return None,
+        }))
+    }
     fn unlit(&mut self, v: i64, ty: &Ty) {
         let t = self.res(ty);
         if let Some(n) = self.lits.iter().rposition(|l| l.0 == v && self.res(&l.1) == t) {
@@ -3959,21 +4005,12 @@ impl<'a> FnCx<'a> {
     }
     /// Constants of an undecided type are worked out exactly, within what 32 bits hold.
     /// The result counts as a literal: it must fit the type in the end, and makes that
-    /// type large enough.
+    /// type large enough. With a type, what is too much is cut off, as when it runs.
     fn fold(&mut self, op: BinOp, x: i64, y: i64, ty: Ty, line: u32) -> Res<TE> {
-        let v = match op {
-            BinOp::Add => x + y,
-            BinOp::Sub => x - y,
-            BinOp::Mul => x.saturating_mul(y),
-            BinOp::Div => x / y,
-            BinOp::Rem => x % y,
-            BinOp::And => x & y,
-            BinOp::Or => x | y,
-            BinOp::Xor => x ^ y,
-            BinOp::Shl => x << y,
-            BinOp::Shr => x >> y,
-            _ => unreachable!(),
-        };
+        let v = worked(op, x, y);
+        if !matches!(self.res(&ty), Ty::Var(_)) {
+            return Ok(TE { k: TEK::Int(self.res(&ty).cut(v)), ty, line });
+        }
         if !(i32::MIN as i64..=u32::MAX as i64).contains(&v) {
             return err(line, format!("constant {v} does not fit in 32 bits"));
         }
@@ -3997,15 +4034,22 @@ impl<'a> FnCx<'a> {
             Shl | Shr => {
                 self.need_int(&a)?;
                 let t = a.ty.clone();
+                if !matches!(b.k, TEK::Int(_))
+                    && let Some(y) = self.sure(&b)
+                    && !(0..32).contains(&Ty::U8.cut(y))
+                {
+                    return err(line, format!("a shift by {} leaves nothing", Ty::U8.cut(y)));
+                }
                 if let TEK::Int(y) = b.k {
                     if !(0..32).contains(&y) {
                         return err(line, format!("a shift by {y} leaves nothing"));
                     }
-                    if let (TEK::Int(x), Ty::Var(_)) = (&a.k, self.res(&t)) {
-                        return self.fold(op, *x, y, t, line);
-                    }
                 }
-                if !self.unify(&b.ty, &Ty::U8) {
+                let far = self.unify(&b.ty, &Ty::U8);
+                if far && let (TEK::Int(x), TEK::Int(y)) = (&a.k, &b.k) {
+                    return self.fold(op, *x, *y, t, line);
+                }
+                if !far {
                     return err(line, format!("how far to shift is a u8, not {}; convert it, like u8(n)", self.cx.show(&self.res(&b.ty))));
                 }
                 mk(a, b, t)
@@ -4038,7 +4082,7 @@ impl<'a> FnCx<'a> {
                     return err(line, format!("the two sides differ: {} and {}{hint}", self.cx.show(&x), self.cx.show(&y)));
                 }
                 let t = if cmp { Ty::Bool } else { a.ty.clone() };
-                if !cmp && let (TEK::Int(x), TEK::Int(y), Ty::Var(_)) = (&a.k, &b.k, self.res(&t)) {
+                if !cmp && let (TEK::Int(x), TEK::Int(y)) = (&a.k, &b.k) {
                     return self.fold(op, *x, *y, t, line);
                 }
                 mk(a, b, t)
@@ -5530,4 +5574,20 @@ fn breaks(b: &[TS]) -> bool {
         TS::MatchE(_, a, o, _) => a.iter().any(|x| breaks(&x.2)) || breaks(o),
         _ => false,
     })
+}
+/// Two numbers and what is done with them, before anything is cut off.
+fn worked(op: BinOp, x: i64, y: i64) -> i64 {
+    match op {
+        BinOp::Add => x + y,
+        BinOp::Sub => x - y,
+        BinOp::Mul => x.saturating_mul(y),
+        BinOp::Div => x / y,
+        BinOp::Rem => x % y,
+        BinOp::And => x & y,
+        BinOp::Or => x | y,
+        BinOp::Xor => x ^ y,
+        BinOp::Shl => x << y,
+        BinOp::Shr => x >> y,
+        _ => unreachable!(),
+    }
 }

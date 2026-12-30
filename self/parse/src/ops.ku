@@ -23,6 +23,11 @@ fn size_of(n: ref fr.Node) -> u32 {
     if fr.how(n) != 0 { return 0 - x }
     return x
 }
+pub fn less(a: ref fr.Node, b: ref fr.Node) -> bool {
+    let p = fr.how(a) != 0
+    if p != (fr.how(b) != 0) { return p }
+    return whole(a) < whole(b)
+}
 fn bits(op: u8, x: u16, y: u16) -> u16 {
     if op == fr.AND { return x & y }
     if op == fr.OR { return x | y }
@@ -400,6 +405,23 @@ pub fn both(a: ref fr.Node, b: ref fr.Node) {
         make.expect(a, b.ty)
     } else { make.expect(b, a.ty) }
 }
+// Whether these are two numbers that can be worked with at once. What a ~ gives depends on the type.
+pub fn numbers(a: ref fr.Node, b: ref fr.Node) -> bool {
+    if a.op != fr.CONST || b.op != fr.CONST { return false }
+    if !make.strict && (fr.how(a) == 3 || fr.how(b) == 3) { return false }
+    if a.ty == b.ty { return true }
+    let n = if a.ty == fr.LIT { a } else { b }
+    let lit = n.ty == fr.LIT
+    both(a, b)
+    if lit {
+        // Nobody looks at it later.
+        let was = make.strict
+        make.strict = true
+        make.settle(n)
+        make.strict = was
+    }
+    return true
+}
 pub fn binary(op: u8, a: ref fr.Node, b: ref fr.Node) -> ref fr.Node {
     mem.deep()
     if op == fr.LAND && (a.ty == fr.COND || b.ty == fr.COND) {
@@ -433,10 +455,7 @@ pub fn binary(op: u8, a: ref fr.Node, b: ref fr.Node) -> ref fr.Node {
         if !make.agree(b, sy.U8) { spot.bad(why.HOW_FAR_TO) }
     }
     if (op == fr.DIV || op == fr.REM) && b.op == fr.CONST && fr.high(b) | b.val == 0 { spot.bad(why.DIVISION_BY_ZERO) }
-    if a.op == fr.CONST && b.op == fr.CONST {
-        if op < fr.SHL && a.ty != fr.LIT && b.ty != fr.LIT { both(a, b) }
-        return fold(op, a, b)
-    }
+    if numbers(a, if op < fr.SHL { b } else { a }) && b.op == fr.CONST { return fold(op, a, b) }
     if op >= fr.SHL { make.firm(a) } else { both(a, b) }
     return make.node(op, a.ty, a, b)
 }

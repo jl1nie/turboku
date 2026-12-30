@@ -312,17 +312,23 @@ fn builtin(n: u16) -> ref fr.Node {
             let b = expr()
             make.integer(a)
             make.integer(b)
-            ops.both(a, b)
-            r = make.kept(a, &l)
-            let y = make.once(b, &l)
-            var op = fr.LT
-            if n == token.MAX { op = fr.GT }
-            make.add(&l, make.when(make.compare(op, kinds.again(y), r), make.set(r, y)))
+            if ops.numbers(a, b) {
+                if ops.less(b, a) != (n == token.MAX) { r = b }
+            } else {
+                ops.both(a, b)
+                r = make.kept(a, &l)
+                let y = make.once(b, &l)
+                var op = fr.LT
+                if n == token.MAX { op = fr.GT }
+                make.add(&l, make.when(make.compare(op, kinds.again(y), r), make.set(r, y)))
+            }
         }
         token.ABS => {
             make.integer(a)
-            r = make.kept(a, &l)
-            make.add(&l, make.when(make.against(fr.LT, r, 0), make.set(r, fr.one(fr.NEG, a.ty, r))))
+            if ops.numbers(a, a) { if fr.how(a) != 0 { r = before('-', a) } } else {
+                r = make.kept(a, &l)
+                make.add(&l, make.when(make.against(fr.LT, r, 0), make.set(r, fr.one(fr.NEG, a.ty, r))))
+            }
         }
         token.PANIC => {
             make.add(&l, make.does(fr.PANIC, ops.fit(a, kinds.ptr(sy.U8))))
