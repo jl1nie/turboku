@@ -5,7 +5,6 @@ use spot
 use token
 use why
 use sy
-use tys
 use syms
 use texts
 use fr
@@ -88,7 +87,7 @@ fn fold(op: u8, a: ref fr.Node, b: ref fr.Node) -> ref fr.Node {
 // A ref, or one that may be missing.
 fn to_node(t: u8) -> bool {
     let q = if sy.niche(t) != 0 { sy.to(t) } else { t }
-    return sy.k(q) == sy.PTR && !tys.raw(q)
+    return sy.k(q) == sy.PTR && !kinds.raw(q)
 }
 pub fn cast(n: ref fr.Node, ty: u8) -> ref fr.Node {
     let k = sy.k(ty)
@@ -103,7 +102,7 @@ pub fn cast(n: ref fr.Node, ty: u8) -> ref fr.Node {
     make.firm(n)
     if k == sy.BOOL && make.kind(n) != sy.BOOL { spot.bad(why.TO_GET_A) }
     let from = make.kind(n)
-    if from == sy.ANY { sy.unify(tys.unknown(sy.INT), n.ty) }
+    if from == sy.ANY { sy.unify(kinds.unknown(sy.INT), n.ty) }
     if from >= sy.SLICE && from <= sy.STRUCT || from == sy.VOID || k >= sy.SLICE && k != sy.FUN && !some { spot.bad(why.THIS_DOES_NOT_CONVERT) }
     if (k == sy.PTR || k == sy.FUN) && sy.niche(n.ty) != 0 { spot.bad(why.IT_MAY_BE) }
     return make.taken_as(ty, n)
@@ -156,7 +155,7 @@ pub fn room(l: ref fr.Node) -> ref fr.Node {
 // Where the first element of `a` is, an array of what t has.
 fn elements(a: ref fr.Node, t: u8) -> ref fr.Node {
     let p = make.address(a)
-    p.ty = tys.ptr(sy.to(t))
+    p.ty = kinds.ptr(sy.to(t))
     return p
 }
 // i, which has to be less than n, or no more: the next but one stage finds out where it is.
@@ -229,7 +228,7 @@ fn laid(x: ref fr.Node, acting: bool, at_once: bool, l: &mut make.List) -> ref f
         }
         sy.SLICE => {}
         _ => {
-            if !tys.raw(t) { spot.bad(why.WORKS_ON_ARRAYS + u8(!at_once)) }
+            if !kinds.raw(t) { spot.bad(why.WORKS_ON_ARRAYS + u8(!at_once)) }
             return pair(a, if a.op == fr.STR { make.word(fr.as_text(a).text.len) } else { make.nothing_at_all() })
         }
     }
@@ -243,7 +242,7 @@ fn laid(x: ref fr.Node, acting: bool, at_once: bool, l: &mut make.List) -> ref f
     }
     if hold {
         t = first_of(a)
-        if at_once { t = tys.ptr(sy.to(t)) }
+        if at_once { t = kinds.ptr(sy.to(t)) }
         let v = make.temp(t)
         make.starts(&l, v, a.a)
         a.a = v
@@ -349,11 +348,11 @@ pub fn binary(op: u8, a: ref fr.Node, b: ref fr.Node) -> ref fr.Node {
     if op <= fr.GT {
         both(a, b)
         let k = make.kind(a)
-        if k >= sy.ARR && k <= sy.STRUCT || k == sy.LIST || op > fr.NE && k == sy.PTR && !tys.raw(a.ty) { spot.bad(why.THIS_TYPE_CANNOT) }
+        if k >= sy.ARR && k <= sy.STRUCT || k == sy.LIST || op > fr.NE && k == sy.PTR && !kinds.raw(a.ty) { spot.bad(why.THIS_TYPE_CANNOT) }
         if k == sy.ENUM && sy.niche(a.ty) == 0 && sy.size(a.ty) != 1 { spot.bad(why.AN_ENUM_WITH) }
         return make.compare(op, a, b)
     }
-    if op <= fr.SUB && a.ty != fr.LIT && tys.raw(a.ty) { return move(op, a, b) }
+    if op <= fr.SUB && a.ty != fr.LIT && kinds.raw(a.ty) { return move(op, a, b) }
     make.integer(a)
     if op < fr.SHL { make.integer(b) } else {
         if b.op == fr.CONST && (fr.high(b) != 0 || b.val > 31) { spot.bad(why.SUCH_A_SHIFT) }
@@ -375,9 +374,9 @@ pub fn binary(op: u8, a: ref fr.Node, b: ref fr.Node) -> ref fr.Node {
 // A type with unknown types for its parameters.
 pub fn opened(s: ref sy.Sym) -> u8 {
     if s.val == 0 { return s.ty }
-    let a = tys.unknown(sy.ANY)
+    let a = kinds.unknown(sy.ANY)
     var b: u8 = 0
-    if s.val == 2 { b = tys.unknown(sy.ANY) }
+    if s.val == 2 { b = kinds.unknown(sy.ANY) }
     return sy.fresh(sy.k(s.ty), a, b, syms.number(s))
 }
 pub fn variant(s: ref sy.Sym, n: u16) -> ref sy.Field {
@@ -458,7 +457,7 @@ pub fn truth(n: ref fr.Node) -> ref fr.Node {
     return n
 }
 pub fn text() -> ref fr.Node {
-    let n = fr.as_text(fr.bare(fr.STR, tys.ptr(sy.U8)))
+    let n = fr.as_text(fr.bare(fr.STR, kinds.ptr(sy.U8)))
     n.text = texts.token(u16(lex.size))
     lex.next()
     return kinds.of_text(n)
@@ -530,7 +529,7 @@ pub fn nothing(l: &mut make.List, n: ref fr.Node) {
     if k == sy.ARR {
         let e = sy.to(t)
         var b = make.List(None, None)
-        let p = make.temp(tys.ptr(e))
+        let p = make.temp(kinds.ptr(e))
         nothing(&b, fr.one(fr.DEREF, e, p))
         if b.head == None { return }
         let from = make.address(n)

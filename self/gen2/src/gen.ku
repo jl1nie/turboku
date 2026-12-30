@@ -2,6 +2,7 @@
 // registers already is used again.
 use fun
 use mem
+use arena
 use say
 use tree
 use piece
@@ -425,7 +426,7 @@ fn best(site: u8, n: u8, o: u8, a: ref tree.Ex, b: ref tree.Ex) -> bool {
                 cost = c
                 first = s.last.next
                 snap(e)
-                mem.stay(m)
+                arena.stay(m)
             }
         }
         back(s)
@@ -436,13 +437,13 @@ fn best(site: u8, n: u8, o: u8, a: ref tree.Ex, b: ref tree.Ex) -> bool {
     if !have { return !live }
     if wins > 1 {
         // Once more, without what the others left in the memory.
-        mem.back(nodes)
+        arena.back(nodes)
         depth += 1
         let r = try_(site, which, o, a, b)
         depth -= 1
         return r
     }
-    mem.stay(nodes)
+    arena.stay(nodes)
     back(e)
     s.last.next = first
     return true
@@ -2265,8 +2266,8 @@ fn turns(s: &tree.Loop, over: Option<ref ins.Ins>, first: bool) {
             t.start.f = f
         }
         let nodes = mem.mark()
-        if turn(&s, &t, mem.place(&nodes) as u16) {
-            mem.stay(nodes)
+        if turn(&s, &t, mem.top()) {
+            arena.stay(nodes)
             return
         }
         t.pass += 1

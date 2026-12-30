@@ -1,11 +1,11 @@
 // Statements, and the body of a function.
 use mem
+use arena
 use lex
 use spot
 use token
 use why
 use sy
-use tys
 use syms
 use fr
 use kinds
@@ -121,7 +121,7 @@ fn binding(l: &mut make.List) {
             if t == sy.VOID { spot.bad(why.THIS_GIVES_NOTHING) }
         }
     }
-    if named != 0 && value == None && tys.points(t) { spot.wrong(why.HOLDS_POINTERS, named) }
+    if named != 0 && value == None && kinds.points(t) { spot.wrong(why.HOLDS_POINTERS, named) }
     let v = fr.local(make.declare(t, named, flags))
     if let Some(e) = value {
         make.starts(&l, v, e)
@@ -379,8 +379,8 @@ fn cases(m: ref Left, e: ref fr.Node, keys: &mut make.Items, binds: &mut make.Li
                     if let Some(n) = before.newest { n.more = None }
                     binds = first
                     if let Some(l) = first.last { l.next = None }
-                    mem.back(nodes)
-                } else { mem.stay(nodes) }
+                    arena.back(nodes)
+                } else { arena.stay(nodes) }
                 if sy.niche(t) == 0 { make.item(&keys, fr.constant(sy.U8, u16(v.ty))) } else if sy.values(v) == None {
                     // Only 0 has a number.
                     make.item(&keys, make.word(0))

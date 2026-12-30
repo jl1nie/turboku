@@ -4,6 +4,7 @@ use os
 use disk
 use con
 use mem
+use arena
 use token
 use why
 use say
@@ -67,7 +68,7 @@ pub var tables: []mut Table // until the memory for functions is used
 pub var parts: u8
 pub var many: u8               // files
 // Gives the memory of the tables, which are the last to have any.
-pub fn start(path: *u8) -> mem.Mark {
+pub fn start(path: *u8) -> arena.Mark {
     let Ok(f) = os.open(str.from(path), os.READ) else { say.bad("cannot open the tokens") }
     spot.tokens = Some(f)
     word()

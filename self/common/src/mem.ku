@@ -1,20 +1,21 @@
-// Memory: what stays (`keep`) grows up from the start, what a function needs (`take`) down from the
-// end. Nobody else moves the two ends: `mark` and `kept` give values with an owner, and when one of
-// them goes, so does all that was made since.
+// Memory: an arena of the library (lib/arena.ku), and what only the compiler needs on top of it: code
+// that grows behind what stays, a look at the stack, and how much was left at least. What stays
+// (`keep`) grows up from the start, what a function needs (`take`) down from the end. Both share one
+// room, as nobody knows before how much each of them will be.
 unsafe
 use os
 use say
+use arena
 
-var pool: *u8 = say.NOWHERE as *u8
-var low: u16
-var high: u16
+var pool: arena.Arena
+var first: u16                  // where it begins
 pub var least: u16
 // Bytes that grow behind what stays: the code of the function at hand.
-var code: *u8 = say.NOWHERE as *u8
 pub var n: u16
-pub fn made() -> []mut u8 { return code[0..n] }
+fn code() -> *u8 { return pool.low as *u8 }
+pub fn made() -> []mut u8 { return code()[0..n] }
 pub fn add(x: u8) {
-    code[n] = x
+    code()[n] = x
     n += 1
     if n & 15 == 0 { room() }
 }
@@ -28,10 +29,12 @@ pub fn deep() {
     var here: u8 = 0
     if ((&here) as u16) < stack { say.bad("something is nested too deep") }
 }
-pub fn room() {
+pub fn room() { fits(0) }
+// k bytes more, and still room for the stack and the code at hand.
+fn fits(k: u16) {
     var here: u8 = 0
     if ((&here) as u16) < stack { say.bad("something is nested too deep") }
-    let r = high - low - n
+    let r = arena.left(&pool) - n - k
     // Only when there is less than ever before is there anything to look at. Less than nothing is
     // a very large number here.
     if r < least || r > all { less(r) }
@@ -42,11 +45,8 @@ fn less(r: u16) {
     least = r
 }
 pub fn keep(k: u16) -> *u8 {
-    let p = &pool[low]
-    low += k
-    code = p + k
-    // Not before it is known that there is room.
-    room()
+    fits(k)
+    let p = arena.keep(&pool, k)
     if n != 0 {
         for i in (0..n).rev() { p[i + k] = p[i] }
     }
@@ -55,59 +55,58 @@ pub fn keep(k: u16) -> *u8 {
 // The same as a slice.
 pub fn bytes(k: u16) -> []mut u8 from static { return keep(k)[0..k] }
 // What was kept since `here` was that, and the same as numbers.
-pub fn since(from: u16) -> []u8 from static { return pool[from..low] }
-pub fn words(from: u16) -> []mut u16 from static { return (at(from) as *u16)[0..(low - from) >> 1] }
+pub fn since(from: u16) -> []u8 from static { return (from as *u8)[0..pool.low - from] }
+pub fn words(from: u16) -> []mut u16 from static { return (from as *u16)[0..(pool.low - from) >> 1] }
 // A word for a row that grows behind what stays, while nothing else does. This is done very often.
 pub fn next() -> *u8 {
-    let p = &pool[low]
-    low += 2
-    if high < low + 64 { room() }
+    let p = pool.low as *u8
+    pool.low += 2
+    if arena.left(&pool) < 64 { room() }
     return p
 }
 // Gives the last of what was kept back.
 pub fn give(k: u16) {
-    low -= k
-    code = &pool[low]
-    for i in 0..n { code[i] = code[i + k] }
+    pool.low -= k
+    down(k)
+}
+// The code at hand was k bytes higher.
+fn down(k: u16) {
+    let p = code()
+    for i in 0..n { p[i] = p[i + k] }
 }
 pub fn take(k: u16) -> *u8 {
-    if k > high { say.bad("out of memory") }
-    high -= k
-    room()
-    return &pool[high]
+    fits(k)
+    return arena.take(&pool, k)
 }
-// The two ends as numbers, for `at`, and what is between them.
-pub fn here() -> u16 { return low }
-pub fn top() -> u16 { return high }
-pub fn free() -> u16 { return high - low }
+// The two ends, for `at`, and what is between them.
+pub fn here() -> u16 { return pool.low }
+pub fn top() -> u16 { return pool.high }
+pub fn free() -> u16 { return arena.left(&pool) }
+pub fn at(k: u16) -> *u8 { return k as *u8 }
+pub fn begin() -> u16 { return first }
 
 // ---- giving back ----
-// All that is taken from here on, until this goes; unless it is let stay.
-pub own struct Mark { was: u16 } drop back
-pub fn mark() -> Mark { return Mark(high) }
-pub fn back(m: Mark) {
-    let Mark(h) = m
-    high = h
-}
-pub fn stay(m: Mark) { let Mark(_) = m }
-pub fn place(m: &Mark) -> *u8 { return &pool[m.was] }
-// The same for what is kept.
-pub own struct Kept { was: u16 } drop forget
-pub fn kept() -> Kept { return Kept(low) }
+// All that is taken from here on, until the mark goes, unless it is let stay.
+pub fn mark() -> arena.Mark { return arena.mark(&pool) }
+// The code at hand comes down with it.
+pub own struct Kept { of: arena.Kept } drop forget
+pub fn kept() -> Kept { return Kept(arena.kept(&pool)) }
 pub fn forget(k: Kept) {
-    let Kept(l) = k
-    give(low - l)
+    let Kept(a) = k
+    let was = pool.low
+    arena.forget(a)
+    down(was - pool.low)
 }
 // Where the memory for one function begins, on both sides. A mistake leads back into main without
 // anything being dropped, so this is not up to a value.
 var base: u16
 var floor: u16
-pub fn settle() { base = high }
-pub fn clear() { high = base }
-pub fn settle_kept() { floor = low }
-pub fn clear_kept() { low = floor }
+pub fn settle() { base = pool.high }
+pub fn clear() { pool.high = base }
+pub fn settle_kept() { floor = pool.low }
+pub fn clear_kept() { pool.low = floor }
 // How much was taken since then.
-pub fn taken() -> u16 { return base - high }
+pub fn taken() -> u16 { return base - pool.high }
 
 // Bytes and numbers there, of which nothing is set.
 pub fn some(k: u16) -> []mut u8 from static { return take(k)[0..k] }
@@ -116,36 +115,33 @@ pub fn numbers(k: u16) -> []mut u16 from static { return (take(k * 2) as *u16)[0
 pub fn spare(k: u16) -> *u8 {
     let m = mark()
     take(k)
-    back(m)
-    return &pool[low + n]
+    arena.back(m)
+    return (pool.low + n) as *u8
 }
 // Takes all from behind the variables of the stage, but for a stack of `keep` bytes. A function
 // that asks for `deep` needs `below` of these at most until the next one does.
 pub fn start(keep: u16, below: u16) {
     let got = os.memory(keep)
     if got.len == 0 { say.bad("out of memory") }
-    pool = &got[0]
-    high = got.len
-    stack = pool as u16 + high + below
+    pool = arena.new(got)
+    first = pool.low
+    stack = pool.high + below
     under = below
-    least = high
-    all = high
-    code = &pool[0]
+    least = got.len
+    all = got.len
 }
 // What was free when a function began, and how much it has taken. Choices go by this, and
 // not by what is left, which depends on the size of the stage.
 pub var had: u16
 pub fn used() -> u16 { return had - free() }
 // What grows does so behind what stays now.
-pub fn again() { code = keep(0) }
-pub fn at(k: u16) -> *u8 { return &pool[k] }
+pub fn again() { keep(0) }
 // Begins anew, with room for a stack that is k bytes larger.
 pub fn anew(k: u16) {
     all -= k
     stack -= k
-    high = all
     if least > all { least = all }
-    low = 0
     n = 0
-    code = &pool[0]
+    pool.low = first
+    pool.high = first + all
 }

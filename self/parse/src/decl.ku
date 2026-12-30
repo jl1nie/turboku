@@ -5,7 +5,7 @@ use spot
 use token
 use why
 use sy
-use tys
+use kinds
 use syms
 use say
 use fr
@@ -80,7 +80,7 @@ pub fn ty() -> u8 {
         if lex.eat(token.ARROW) { t = ty() }
         return sy.make(sy.FUN, t, a, 0)
     }
-    if lex.eat('*') { return tys.ptr(ty()) }
+    if lex.eat('*') { return kinds.ptr(ty()) }
     if lex.eat('(') { return types() }
     if lex.eat('[') {
         if lex.eat(']') {
@@ -265,7 +265,7 @@ fn giver() -> ref sy.Sym {
     let Some(f) = found else { spot.wrong(why.IS_NOT_DEFINED, n) }
     now(f)
     let p = sy.params(f)
-    if f.what & sy.KIND != sy.FN || sy.at(p) != sy.U16 || sy.at(p + 1) != 0 || f.ty != tys.ptr(sy.U8) { spot.wrong(why.GIVES_BYTES, sy.name(f)) }
+    if f.what & sy.KIND != sy.FN || sy.at(p) != sy.U16 || sy.at(p + 1) != 0 || f.ty != kinds.ptr(sy.U8) { spot.wrong(why.GIVES_BYTES, sy.name(f)) }
     return f
 }
 // The function n of the same file, which takes that struct and nothing else.
@@ -343,7 +343,7 @@ fn types_of(s: ref sy.Sym) {
         sy.GLOBAL => {
             if lex.eat(':') { s.ty = ty() }
             if lex.eat('=') { s.flags |= sy.INIT }
-            if s.flags & sy.INIT == 0 && tys.points(s.ty) { spot.wrong(why.HOLDS_POINTERS, sy.name(s)) }
+            if s.flags & sy.INIT == 0 && kinds.points(s.ty) { spot.wrong(why.HOLDS_POINTERS, sy.name(s)) }
             if s.ty == sy.VOID {
                 if s.flags & sy.INIT == 0 { spot.wrong(why.NEEDS_A_TYPE, sy.name(s)) }
                 // The type is that of the value.

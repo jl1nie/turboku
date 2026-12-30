@@ -6,7 +6,6 @@ use spot
 use token
 use why
 use sy
-use tys
 use syms
 use fr
 use kinds
@@ -109,7 +108,7 @@ pub fn agree(n: ref fr.Node, t: u8) -> bool {
     let k = sy.k(t)
     if k == sy.ANY { firm(n) }
     if n.ty == fr.LIT {
-        if !tys.is_int(t) { return false }
+        if !kinds.is_int(t) { return false }
         if k == sy.INT { sy.tn[sy.res(t)] |= big(n) }
         n.ty = t
         return true
@@ -121,8 +120,8 @@ pub fn same(n: ref fr.Node, t: u8) { if !sy.unify(n.ty, t) { syms.differ(t, n.ty
 pub fn expect(n: ref fr.Node, t: u8) { if !agree(n, t) { syms.differ(t, n.ty) } }
 pub fn integer(n: ref fr.Node) {
     if n.ty == fr.LIT { return }
-    if kind(n) == sy.ANY { sy.unify(tys.unknown(sy.INT), n.ty) }
-    if !tys.is_int(n.ty) { spot.bad(why.EXPECTED_AN_INTEGER) }
+    if kind(n) == sy.ANY { sy.unify(kinds.unknown(sy.INT), n.ty) }
+    if !kinds.is_int(n.ty) { spot.bad(why.EXPECTED_AN_INTEGER) }
 }
 pub fn is_place(n: ref fr.Node) -> bool { return n.op >= fr.LOCAL && n.op <= fr.DEREF }
 pub fn part(n: ref fr.Node, off: u16, ty: u8) -> ref fr.Node {
@@ -145,7 +144,7 @@ pub fn fresh(ty: u8, flags: u8) -> ref fr.Var { return declare(ty, 0, flags) }
 pub fn temp(ty: u8) -> ref fr.Node { return fr.local(fresh(ty, 0)) }
 pub fn address(n: ref fr.Node) -> ref fr.Node {
     if n.op == fr.LOCAL { fr.as_var(n.a).flags |= fr.VADDR }
-    return fr.one(fr.ADDR, tys.ptr(n.ty), n)
+    return fr.one(fr.ADDR, kinds.ptr(n.ty), n)
 }
 // Where a pointer leads that never changes, if a number in the source says so: there may be a
 // device, and the next stages have to see that.
@@ -199,7 +198,7 @@ pub fn placed(n: ref fr.Node) -> ref fr.Node {
     if is_place(n) { return n }
     firm(n)
     let v = fresh(n.ty, fr.VADDR)
-    let d = behind(Some(init(fr.local(v), n)), fr.one(fr.ADDR, tys.ptr(n.ty), fr.local(v)))
+    let d = behind(Some(init(fr.local(v), n)), fr.one(fr.ADDR, kinds.ptr(n.ty), fr.local(v)))
     return fr.one(fr.DEREF, n.ty, d)
 }
 // What can be written down twice.
@@ -222,7 +221,7 @@ pub fn once(n: ref fr.Node, out: &mut List) -> ref fr.Node {
 pub fn place_once(n: ref fr.Node, out: &mut List) -> ref fr.Node {
     if simple(n) { return n }
     if !is_place(n) { return kept(n, &out) }
-    let v = fresh(tys.ptr(n.ty), 0)
+    let v = fresh(kinds.ptr(n.ty), 0)
     starts(&out, fr.local(v), address(n))
     return fr.one(fr.DEREF, n.ty, fr.local(v))
 }
