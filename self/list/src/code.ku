@@ -1,5 +1,4 @@
 // The bytes of one symbol, as instructions or as data.
-unsafe
 use os
 use disk
 use mem
@@ -20,20 +19,22 @@ var pc: u16                     // counted from there
 // The places with an open address, from OUT.r: the next one, and what is meant.
 var ref_at: u16
 var ref_to: u16
-var refs: *u16 = say.NOWHERE as *u16
+var refs: []mut u16
 var many: u16
 var ref: u16                    // the first of them not before pc
 // Where statements begin, counted as in OUT.s, and in which lines.
-var lines: *u16 = say.NOWHERE as *u16
+var lines: []mut u16
+var lines_at: u16
 var known: u16
 var next: u16                   // the first of them not before pc
 pub var source: []u8 = ""       // the first file
 var from_file: []u8 = ""
 pub fn starts(l: u16, at: u16) {
-    let p = mem.keep(4) as *u16
-    if known == 0 { lines = p }
-    p[0] = at
-    p[1] = l
+    if known == 0 { lines_at = mem.low }
+    mem.keep(4)
+    lines = mem.words(lines_at)
+    lines[known * 2] = at
+    lines[known * 2 + 1] = l
     known += 1
 }
 // Says it for this place. Of several the last one: the others have no code.
@@ -79,7 +80,7 @@ fn next_ref() {
 // from, size: counted from the first function.
 pub fn show(n: u16, from: u16, size: u16) {
     let low = mem.low - known * 4
-    let s = syms.one(n)
+    let s = &syms.all[n]
     // The name of a function has that of its file in front, but in the first one; a closure is
     // where the last function was.
     let f = str.until(s.name, '.')
@@ -98,10 +99,11 @@ pub fn show(n: u16, from: u16, size: u16) {
     }
     marks = mem.bytes(size)
     for m in &marks { m.* = 0 }
-    refs = mem.at(mem.low) as *u16
+    let start = mem.low
     many = 0
     while !files.refs.over && ref_at - from < size {
         mem.keep(4)
+        refs = mem.words(start)
         refs[many * 2] = ref_at - from
         refs[many * 2 + 1] = ref_to
         many += 1
@@ -153,7 +155,7 @@ fn finish(from: u16, first: u16) {
     while i < pc {
         if first < many && refs[first * 2] == i {
             let to = refs[first * 2 + 1]
-            if syms.known(to) { line.hex(word_at(i) + syms.one(to).at) } else { line.put("....") }
+            if syms.known(to) { line.hex(word_at(i) + syms.all[to].at) } else { line.put("....") }
             i += 2
         } else {
             line.byte(body[i])

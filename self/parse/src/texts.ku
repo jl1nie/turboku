@@ -1,0 +1,39 @@
+// Texts for as long as the trees.
+unsafe
+use mem
+
+// That of the token at hand, which lies in what is free.
+pub fn token(n: u16) -> []u8 from static {
+    let to = mem.take(n)
+    // With room for both, so that neither lies on the other.
+    let from = mem.spare(n)
+    for i in 0..n { to[i] = from[i] }
+    return to[0..n]
+}
+// The next stage has only what is in memory that was taken.
+pub fn error() -> []u8 from static {
+    let from: *u8 = "error"
+    let to = mem.take(5)
+    for i in 0..5 { to[i] = from[i] }
+    return to[0..5]
+}
+// "file.ku:line".
+pub fn place(file: []u8, line: u16) -> []u8 from static {
+    let to = mem.take(file.len + 9)
+    var k: u16 = 0
+    for c in file {
+        to[k] = c
+        k += 1
+    }
+    let e: *u8 = ".ku:"
+    for i in 0..4 { to[k + i] = e[i] }
+    k += 4
+    var d: u16 = 10000
+    while d > line { d /= 10 }
+    while d != 0 {
+        to[k] = u8(line / d % 10) + '0'
+        k += 1
+        d /= 10
+    }
+    return to[0..k]
+}

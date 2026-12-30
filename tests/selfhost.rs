@@ -1484,6 +1484,19 @@ fn random_closures() {
 fn fixed_closures() {
     same("functions", include_str!("functions.ku"), &["x"])
 }
+/// The same as a command, with what is known of the library: one that is lent out of a table has no
+/// name, and `ku-borrow` must not look for it among those that have one.
+#[test]
+fn functions_out_of_a_table() {
+    let src = include_str!("functions.ku");
+    let r = ku::compile_for(src, &small(), project::target("fuzix").unwrap()).unwrap();
+    let (ku, mut d) = whole_kit();
+    d.insert("m.ku".into(), src.into());
+    for level in ["-O0", "-O1", "-O2"] {
+        let made = step(&ku, d.clone(), &["ku", level, "-L", "usr", "m.ku"]).unwrap_or_else(|e| panic!("{level}: {e}"));
+        assert_eq!(run(&Image::fuzix(made["m"].clone()), &["x"]), run(&r, &["x"]), "{level}");
+    }
+}
 /// Several functions with mistakes: all are told, by their lines, and by both compilers.
 #[test]
 fn all_mistakes() {
@@ -1617,6 +1630,16 @@ fn main() {
     print("{seen}\n")
 }
 "#, &["x"]);
+}
+/// An assertion that does not hold says where it stands.
+#[test]
+fn an_assertion_says_where() {
+    let src = "use con\nfn main(args: []mut *u8) {\n con.putc('a')\n assert(args.len == 2)\n con.putc('b')\n}\n";
+    for level in 0..3 {
+        let i = with(&compiler().0, &[("where", src)], level).unwrap();
+        assert_eq!(run(&i, &["x"]), Ok((255, "awhere.ku:4\n".into())), "-O{level}");
+        assert_eq!(run(&i, &["x", "y"]), Ok((0, "ab".into())), "-O{level}");
+    }
 }
 /// The grammar is that of the Rust version, also where nobody calls: both refuse the same lines.
 #[test]
@@ -2255,33 +2278,31 @@ fn compiles_itself() {
         let [lex, parse, borrow, lower, opt, gen1, gen2, link, cache, list] = ["lex", "parse", "borrow", "lower", "opt", "gen", "gen2", "link", "cache", "list"].map(|n| s.spawn(move || stage(c, n, level))).map(|h| h.join().unwrap());
         Stages { lex, parse, borrow, lower, opt, gen1, gen2, link, cache, list }
     });
-    let mut last = all(&compiler().0, 0);
-    let mut plain = None;
-    for level in [0, 1, 2] {
+    // Not with -O0: stages made that way are too large to make themselves.
+    let mut last = all(&compiler().0, 1);
+    for level in [1, 2] {
         let second = all(&last, level);
-        let third = if level > 0 { all(&second, level) } else { all(&last, level) };
+        let third = all(&second, level);
         for (n, a, b) in [("lex", &second.lex, &third.lex), ("parse", &second.parse, &third.parse), ("borrow", &second.borrow, &third.borrow), ("lower", &second.lower, &third.lower), ("opt", &second.opt, &third.opt), ("gen", &second.gen1, &third.gen1), ("gen2", &second.gen2, &third.gen2), ("link", &second.link, &third.link), ("cache", &second.cache, &third.cache), ("list", &second.list, &third.list)] {
             assert_eq!(a.code, b.code, "{n}");
-            eprintln!("{n}: {} bytes{}", b.code.len(), if level > 0 { format!(", made with -O{level}") } else { String::new() })
+            eprintln!("{n}: {} bytes, made with -O{level}", b.code.len())
         }
-        let before = std::mem::replace(&mut last, third);
-        if level == 0 { plain = Some(before) }
+        last = third
     }
     let third = last;
-    // With -O0 the stages are larger, and what they leave free is less. As long as they can,
-    // they make all of them with -O2, and not only by way of -O1. The way that has to stay open is
-    // from one -O2 compiler to the next.
-    let plain = plain.unwrap();
+    // They make the same as those that the Rust version has made. The way that has to stay open
+    // is from one -O2 compiler to the next.
     let programs = ["lower", "parse", "gen2", "opt", "tku", "gen", "borrow", "list", "lex", "pack", "cache", "link", "ku"];
     let next = std::sync::atomic::AtomicUsize::new(0);
     std::thread::scope(|s| for _ in 0..4 {
         s.spawn(|| while let Some(n) = programs.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
             let files = sources(n);
             let files: Vec<_> = files.iter().map(|(n, t)| (n.as_str(), t.as_str())).collect();
-            let (made, _, plain) = with_free(&plain, &files, 2).unwrap();
+            assert!(with(&compiler().0, &files, 0).unwrap().code == with(&third, &files, 0).unwrap().code, "{n}: with -O0");
+            let made = with(&compiler().0, &files, 2).unwrap();
             let (again, _, free) = with_free(&third, &files, 2).unwrap();
-            assert!(made.code == again.code, "{n}: -O2 by what was made with -O0");
-            eprintln!("{n}: made with -O0 the stages had these bytes left: {plain:?}, made with -O2: {free:?}");
+            assert!(made.code == again.code, "{n}: with -O2");
+            eprintln!("{n}: the stages had these bytes left: {free:?}");
             // For the way that always has to go: the next -O2 compiler, made by this one.
             for (s, free) in free { assert!(free >= 4096, "{n}: only {free} bytes left in {s}; is a function too large, or one put into too many?") }
         });

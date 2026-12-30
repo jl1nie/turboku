@@ -1,0 +1,24 @@
+// Small things that both the stage which makes trees simpler and the one behind it need.
+use tree
+
+pub fn int(w: u8, v: u16) -> ref tree.Ex {
+    if w == 1 { return tree.int(1, v & 255) }
+    return tree.int(2, v)
+}
+pub fn zext(e: ref tree.Ex) -> ref tree.Ex {
+    if let Int(v) = e { return int(2, v) }
+    return tree.one(tree.ZEXT, 2, e)
+}
+// The constant part of the address of a load or a store stands beside it.
+pub fn place(a: &mut ref tree.Ex, off: &mut u16) {
+    if let Bin(x, y, op) = a && op == tree.ADD && let Int(v) = y {
+        off += v
+        a = x
+    }
+}
+// The comparison that says the same with its two sides changed over.
+pub fn swapped(op: u8) -> u8 {
+    if op >= tree.LTS { return tree.LTS + tree.GTS - op }
+    if op >= tree.LTU { return tree.LTU + tree.GTU - op }
+    return op
+}

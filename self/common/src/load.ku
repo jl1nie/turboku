@@ -1,5 +1,4 @@
 // Reads the file between the stages. Its trees: `fun`.
-unsafe
 use os
 use disk
 use rooms
@@ -47,17 +46,18 @@ pub fn byte() -> u8 {
     return buf[at - 1]
 }
 // Many at once, to where they belong.
-pub fn bytes(p: *u8, n: u16) {
+pub fn bytes(to: []mut u8) {
+    let n = to.len
     var k: u16 = 0
-    while k != n && at != end {
-        p[k] = byte()
+    while k < n && at != end {
+        to[k] = byte()
         k += 1
     }
     if k == n { return }
     base += u32(end) + u32(n - k)
     at = 0
     end = 0
-    if disk.read(&file, p[k..n]) != n - k { say.bad("the file between the stages is damaged") }
+    if disk.read(&file, to[k..]) != n - k { say.bad("the file between the stages is damaged") }
 }
 pub fn word() -> u16 {
     let h = byte()
@@ -69,9 +69,8 @@ pub fn num() -> u16 {
     return u16(h & 127) << 8 | u16(byte())
 }
 // Kept for good.
-pub fn text() -> []u8 {
-    let size = num()
-    let p = mem.keep(size)
-    for i in 0..size { p[i] = byte() }
-    return p[0..size]
+pub fn text() -> []u8 from static {
+    let to = mem.bytes(num())
+    for c in &to { c.* = byte() }
+    return to
 }

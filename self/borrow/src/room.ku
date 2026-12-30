@@ -1,0 +1,45 @@
+// Memory for what a function has: its events, one row for the function at hand, and tables.
+unsafe
+use mem
+use say
+use event
+
+pub fn fun(id: u16, trusted: bool, is_main: bool) -> ref event.Fun { return new event.Fun(None, None, id, 0, 255, false, trusted, is_main, None, None, all(), None, None, None) }
+var row: u16
+pub fn begin(f: ref event.Fun) {
+    event.begin(f)
+    row = mem.low
+}
+pub fn all() -> []mut ref event.Ev from static { return (mem.at(row) as *ref event.Ev)[0..event.count] }
+pub fn add(e: ref event.Ev) {
+    // They stand one behind the other, and nothing else grows there.
+    let to = mem.at(mem.low) as *ref event.Ev
+    mem.low += 2
+    if mem.high < mem.low + 64 { mem.room() }
+    to.* = e
+    event.count += 1
+}
+pub fn srcs(from: []event.Src) -> []event.Src from static {
+    let to = mem.take(from.len * sizeof(event.Src)) as *event.Src
+    for i in 0..from.len { to[i] = from[i] }
+    return to[0..from.len]
+}
+pub fn vars(n: u16) -> []mut Option<ref event.Var> from static { return (mem.take(n * 2) as *Option<ref event.Var>)[0..n] }
+// A text that is there as long as what is above it.
+pub fn text(from: []u8) -> []u8 from static {
+    let to = mem.take(from.len)
+    for i in 0..from.len { to[i] = from[i] }
+    return to[0..from.len]
+}
+// Tables that stay: only when the trees are written is there room for them.
+// The stack of sources while a function is read, and the steps while it is judged, are never there
+// at the same time, so they share one.
+var both: *u8 = say.NOWHERE as *u8
+var loans_: *u8 = say.NOWHERE as *u8
+pub fn start() {
+    both = mem.keep(u16(event.MOST) * sizeof(event.Step))
+    loans_ = mem.keep(u16(event.LOANS) * 2 * sizeof(event.Loan))
+}
+pub fn stack() -> []mut event.Src from static { return (both as *event.Src)[0..event.MOST] }
+pub fn steps() -> []mut event.Step from static { return (both as *event.Step)[0..event.MOST] }
+pub fn loans(which: u8) -> []mut event.Loan from static { return (loans_ as *event.Loan)[which * event.LOANS..which * event.LOANS + event.LOANS] }

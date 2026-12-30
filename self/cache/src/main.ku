@@ -18,7 +18,6 @@
 //         that are added to its address, 254 with the name of a routine, and 0
 //     how many symbols there are, for each its number, kind and name, with F also where its
 //         tree begins; and an end: the number 0 and the kind 0
-unsafe
 use con
 use mem
 use next
@@ -94,11 +93,12 @@ fn learn() {
     loop {
         let k = files.byte(&files.a)
         if k == 0 { break }
-        let s = names.add(files.num(&files.a), k, &files.a)
+        let n = names.add(files.num(&files.a), k, &files.a)
         if k == 'F' {
-            s.at = files.here(&files.a)
+            let at = files.here(&files.a)
             walk.function()
-            s.size = files.here(&files.a) - s.at
+            names.all[n].at = at
+            names.all[n].size = files.here(&files.a) - at
         } else { walk.other(k) }
     }
 }
@@ -118,8 +118,8 @@ fn meet() -> bool {
             let h = files.word(&files.b)
             let l = files.word(&files.b)
             if let Some(f) = s {
-                f.old[0] = h
-                f.old[1] = l
+                names.all[f].old[0] = h
+                names.all[f].old[1] = l
             }
         }
     }
@@ -207,7 +207,7 @@ fn code() {
 // What ku-gen2 says about the symbols: where they begin and end, and the names of routines.
 var routines: [32][]u8
 fn places(count: u16) -> bool {
-    var last: Option<*names.Sy> = None
+    var last = names.NONE
     var r: u8 = 0
     loop {
         let k = files.byte(&files.b)
@@ -218,12 +218,11 @@ fn places(count: u16) -> bool {
             'A' | 'E' => {
                 var here = x
                 if k == 'A' { here = y }
-                if let Some(s) = last { s.size = here - s.at }
+                if last != names.NONE { names.all[last].size = here - names.all[last].at }
                 if k == 'A' {
                     if x >= count { return false }
-                    let s = &names.all[x]
-                    s.at = y
-                    last = Some(s)
+                    names.all[x].at = y
+                    last = x
                 }
             }
             'X' => for i in 0..y { files.byte(&files.b) }
@@ -285,7 +284,8 @@ fn write(out: *u8) -> bool {
     loop {
         let k = files.byte(&files.a)
         if k == 0 { break }
-        let s = names.add(files.num(&files.a), k, &files.a)
+        let n = names.add(files.num(&files.a), k, &files.a)
+        let s = &names.all[n]
         if k == 'F' {
             s.old[0] = files.high
             s.old[1] = files.low

@@ -1,0 +1,9 @@
+// Memory for the table of symbols.
+unsafe
+use mem
+
+// at, size: of a function its tree, and later its code; old: where its tree is in OUT.o, or 0.
+// next: 1 + the number of the next one with the same sum, or 0.
+pub struct Sy { kind: u8, met: bool, name: []u8, next: u16, at: u16, size: u16, old: [2]u16 }
+// So many, of which nothing is set.
+pub fn room(n: u16) -> []mut Sy { return (mem.keep(n * sizeof(Sy)) as *Sy)[0..n] }

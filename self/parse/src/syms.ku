@@ -1,0 +1,130 @@
+// What names mean: symbols lie one behind the other from the start of the memory, each with only
+// what it needs.
+unsafe
+use lex
+use spot
+use token
+use why
+use con
+use mem
+use oops
+use sy
+
+const SIZE: u16 = 16
+// One that no name leads to, for a closure.
+pub fn unnamed(id: u16) -> ref sy.Sym {
+    let s = sy.of(mem.take(SIZE) as u16)
+    s.what = sy.GLOBAL
+    s.val = id
+    s.flags = 0
+    s.ty = sy.VOID
+    return s
+}
+// They lie one behind the other, from here on.
+pub var first: u16
+fn room(s: ref sy.Sym) -> u16 {
+    let k = s.what & sy.KIND
+    if k == sy.CONST { return SIZE - 8 }
+    // One more part each: variables, functions, types.
+    if k == sy.GLOBAL { return SIZE - 6 }
+    if k == sy.FN { return SIZE - 4 }
+    if s.flags & (sy.OWN | sy.NODE) == 0 { return SIZE - 2 }
+    return SIZE
+}
+// Each has a number, which types and the next stage know it by.
+pub fn number(s: ref sy.Sym) -> u16 { return (&s.next) as u16 }
+pub fn after(n: u16) -> u16 { return n + room(sy.of(n)) }
+pub fn end() -> u16 { return mem.at(mem.low) as u16 }
+pub var enums: Option<ref sy.Sym>
+pub fn set_params(s: ref sy.Sym, p: u16) { ((&s.list) as *u16).* = p }
+
+// Most names are only those of variables in functions: symbols hang on the low 7 bits of the
+// number of their name; `high` has the next 8.
+const HEADS: u16 = 128
+var heads: [HEADS]Option<ref sy.Sym>
+pub fn find(f: u8, n: u16) -> Option<ref sy.Sym> {
+    var rest = heads[n & (HEADS - 1)]
+    let high = u8(n >> 7)
+    while let Some(s) = rest && (s.what & sy.FILE != f || s.high != high) {
+        rest = Some(sy.of(s.next))
+        if s.flags & sy.LAST != 0 { rest = None }
+    }
+    return rest
+}
+pub fn add(n: u16, kind: u8, flags: u8) -> ref sy.Sym {
+    if find(spot.file, n) != None { spot.wrong(why.IS_ALREADY_DEFINED, n) }
+    let s = sy.of(end())
+    s.what = kind | spot.file
+    s.flags = flags
+    mem.keep(room(s))
+    s.high = u8(n >> 7)
+    let head = &heads[n & (HEADS - 1)]
+    if let Some(k) = head.* { s.next = number(k) } else {
+        s.next = n & (HEADS - 1)
+        s.flags |= sy.LAST
+    }
+    head.* = Some(s)
+    s.ty = sy.VOID
+    if kind != sy.CONST { s.val = 0 }
+    if kind == sy.FN || kind == sy.TYPE { s.list = None }
+    if kind == sy.TYPE { s.more = None }
+    if kind == sy.TYPE && flags & (sy.OWN | sy.NODE) != 0 { s.drops = None }
+    return s
+}
+// A name of this file, or one that all files know.
+pub fn known(n: u16) -> Option<ref sy.Sym> {
+    let s = find(spot.file, n)
+    if s != None { return s }
+    return find(0, n)
+}
+// The file of that name, if it is used here.
+pub fn file_of(n: u16) -> u8 {
+    var m = spot.files[spot.file].uses
+    var f: u8 = 0
+    while m != 0 {
+        if m & 1 != 0 && spot.files[f].name == n { return f }
+        m >>= 1
+        f += 1
+    }
+    return sy.NOWHERE
+}
+// The name behind 'file.', which must be public.
+pub fn there(f: u8) -> ref sy.Sym {
+    let n = lex.id()
+    let Some(s) = find(f, n) else { spot.wrong(why.IS_NOT_IN, n) }
+    if s.flags & sy.PUB == 0 { spot.wrong(why.IS_NOT_PUB, n) }
+    return s
+}
+// The first stage makes a text of it.
+pub fn show(x: u8) {
+    let t = sy.res(x)
+    let k = sy.kind[t]
+    con.putc(k + 128)
+    if k < sy.PTR { return }
+    if k == sy.STRUCT || k == sy.ENUM { con.write(spot.spell(sy.name(sy.sym(t)))) } else { con.putn(sy.n(t)) }
+    // What a function gets comes before its result.
+    if k == sy.FUN { show(sy.tb[t]) }
+    show(sy.ta[t])
+    if k != sy.FUN { show(sy.tb[t]) }
+}
+pub fn differ(want: u8, have: u8) -> ! {
+    spot.where()
+    spot.tell(why.EXPECTED)
+    show(want)
+    spot.tell(why.FOUND)
+    show(have)
+    oops.end()
+}
+pub fn start() {
+    spot.file = 0
+    sy.types = 0
+    sy.temps = u8(sy.TYPES)
+    for i in 0..8 { sy.fresh(i, 0, 0, 0) }
+    // For numbers and conditions in trees; never bound.
+    sy.fresh(sy.INT, 0, 0, 0)
+    sy.fresh(sy.COND, 0, 0, 0)
+    first = end()
+    for i in 0..7 {
+        add(token.TYPES + i, sy.TYPE, sy.READY | sy.PUB).ty = u8(i) + sy.BOOL
+    }
+}

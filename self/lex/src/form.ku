@@ -2,7 +2,6 @@
 // is stands in how it is written. Tokens go out in the order in which the next stage needs
 // them, see common/token. A mistake is one of them, for that stage says it where it gets there;
 // from here the way leads back to `main`, which leaves out the rest of the function.
-unsafe
 use os
 use con
 use str
@@ -87,13 +86,14 @@ fn last(p: &Part) {
         put.w(p.line)
     }
     put.said = 0
-    for i in 0..p.size { put.b(mem.code[p.at + i]) }
+    for i in 0..p.size { put.b(mem.made()[p.at + i]) }
+    let all = mem.made()
+    for i in p.at + p.size..all.len { all[i - p.size] = all[i] }
     mem.n -= p.size
-    for i in p.at..mem.n { mem.code[i] = mem.code[i + p.size] }
 }
 
 // Whether this name is one that is a word in front of another name.
-fn word(n: u16) -> bool { return lex.tok == token.NAME && lex.name.n == n }
+fn word(n: u16) -> bool { return lex.tok == token.NAME && lex.word == n }
 
 // ---- types ----
 var half: bool                  // the first > of a >> is used
@@ -167,9 +167,9 @@ fn leads() {
     var mask: u8 = 0
     loop {
         if lex.tok != token.NAME { lex.bad("behind from comes the name of a parameter, or static") }
-        if lex.name.n != token.STATIC {
+        if lex.word != token.STATIC {
             var i: u8 = 0
-            while i != many && params[i] != lex.name.n { i += 1 }
+            while i != many && params[i] != lex.word { i += 1 }
             if i == many { lex.bad("behind from comes the name of a parameter, one of the first eight") }
             mask |= 1 << i
         }
@@ -191,7 +191,7 @@ pub fn head() {
     want('(')
     while lex.tok != ')' {
         if lex.tok == token.NAME && many < 8 {
-            params[many] = lex.name.n
+            params[many] = lex.word
             many += 1
         }
         want(token.NAME)
@@ -203,7 +203,7 @@ pub fn head() {
     want(')')
     if eat(token.ARROW) && !eat('!') {
         ty()
-        if lex.tok == token.NAME && lex.name.n == token.FROM { leads() }
+        if lex.tok == token.NAME && lex.word == token.FROM { leads() }
     }
 }
 
@@ -379,8 +379,9 @@ pub fn block(valued: bool) {
         lines()
         if valued && lex.tok == '}' {
             put.b(0)
-            for i in (at + 1..mem.n).rev() { mem.code[i] = mem.code[i - 1] }
-            mem.code[at] = token.LAST
+            let all = mem.made()
+            for i in (at + 1..all.len).rev() { all[i] = all[i - 1] }
+            all[at] = token.LAST
         }
     }
 }
@@ -403,7 +404,7 @@ fn binding() {
     let sign = mem.n - 1
     expr()
     if lex.tok == token.ELSE && !typed {
-        mem.code[sign] = token.ELSE
+        mem.made()[sign] = token.ELSE
         put.next()
         block(false)
         last(&p)

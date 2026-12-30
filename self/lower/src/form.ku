@@ -1,0 +1,48 @@
+// How the trees for the next stage are written: the numbers of common/src/tree.ku, of which this
+// stage needs nothing else.
+// Values.
+pub const INT: u8 = 1
+pub const LOCAL: u8 = 2
+pub const ADDR: u8 = 3
+pub const FRAME: u8 = 5
+pub const LOAD: u8 = 6
+pub const ELEM: u8 = 14
+pub const CALL: u8 = 15
+pub const HELP: u8 = 44
+pub const NEG: u8 = 7
+pub const COM: u8 = 8
+pub const ZEXT: u8 = 9
+pub const SEXT: u8 = 10
+pub const LO: u8 = 11
+pub const HI: u8 = 12
+pub const NOT: u8 = 13
+pub const ADD: u8 = 16
+pub const SUB: u8 = 17
+pub const MUL: u8 = 18
+pub const DIVU: u8 = 19
+pub const REMU: u8 = 21
+pub const AND: u8 = 23
+pub const OR: u8 = 24
+pub const XOR: u8 = 25
+pub const SHL: u8 = 26
+pub const SHRU: u8 = 27
+pub const EQ: u8 = 32
+pub const NE: u8 = 33
+pub const LAND: u8 = 42
+// Statements.
+pub const SET: u8 = 1
+pub const STORE: u8 = 2
+pub const EXPR: u8 = 3
+pub const IF: u8 = 4
+pub const LOOP: u8 = 5
+pub const SWITCH: u8 = 6
+pub const BREAK: u8 = 7
+pub const CONTINUE: u8 = 8
+pub const CALLE: u8 = 11
+pub const WIDE: u8 = 14
+pub const NEVER: u8 = 16
+pub const LINE: u8 = 17
+pub const WADD: u8 = 0
+pub const WSUB: u8 = 1
+pub const WSHL: u8 = 2
+pub const WSHRU: u8 = 3

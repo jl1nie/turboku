@@ -1,5 +1,4 @@
 // Writes the file between the stages. Trees: `store`.
-unsafe
 use os
 use disk
 use str
@@ -18,8 +17,7 @@ pub fn bytes(s: []u8) {
     while rest.len != 0 {
         var n = 256 - u16(k)
         if n > rest.len { n = rest.len }
-        let to = &buf[k]
-        for i in 0..n { to[i] = rest[i] }
+        for (i, x) in rest[..n].enumerate() { buf[u16(k) + i] = x }
         k += u8(n)
         if k == 0 { send(256) }
         rest = rest[n..]
@@ -55,8 +53,10 @@ fn finish() {
 // Writes this number behind the first two bytes, where its place was left.
 pub fn close_with(start: u32) {
     finish()
-    var n = start
     disk.go(&file, 0, 2)
-    disk.send(&file, ((&n) as *u8)[0..4])
+    k = 0
+    word(u16(start >> 16))
+    word(u16(start))
+    send(4)
     file = None
 }

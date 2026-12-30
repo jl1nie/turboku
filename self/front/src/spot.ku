@@ -1,0 +1,70 @@
+// The program as text: its files, the texts of its names, and where a mistake is.
+unsafe
+use os
+use disk
+use con
+use mem
+use why
+use say
+use oops
+use str
+
+// A name is its number everywhere; 0 is none.
+pub var count: u16
+
+pub var tokens: Option<os.File>
+// They are read from somewhere else now: who goes on has to go back.
+pub var moved: bool
+pub var text_at: u32                // where the texts of the names start; the numbers before
+// The number of its name, where it starts, and the files used: a bit each.
+pub struct File { name: u16, start: u32, uses: u32 }
+pub var files = say.NOWHERE as *File
+pub fn name_of(f: u8) -> u16 { return files[f].name }
+pub var file: u8                // the one being read
+// The text of a name, until the next is asked for or the next token comes.
+pub fn spell(n: u16) -> []u8 {
+    var at: [2]u16
+    disk.go(&tokens, text_at, n * 2)
+    disk.read(&tokens, ((&at) as *u8)[0..4])
+    let size = at[1] - at[0]
+    // The first stage had all of them in memory: it is not far.
+    disk.go(&tokens, text_at, count * 2 + 2 + at[0])
+    let p = mem.spare(size)
+    disk.read(&tokens, p[0..size])
+    moved = true
+    return p[0..size]
+}
+
+// ---- mistakes ----
+pub fn where() {
+    oops.begin()
+    con.write(spell(files[file].name))
+    con.write(".ku:")
+    con.putn(line)
+    con.write(": ")
+}
+pub fn show(n: u16) {
+    con.putc('\'')
+    con.write(spell(n))
+    con.write("' ")
+}
+pub fn tell(n: u8) {
+    con.putc(1)
+    con.putc(n + 1)
+}
+pub fn bad(t: u8) -> ! {
+    where()
+    tell(t)
+    oops.end()
+}
+pub fn wrong(t: u8, n: u16) -> ! {
+    where()
+    show(n)
+    tell(t)
+    oops.end()
+}
+pub var line: u16
+
+// Whether this file begins with `unsafe`.
+pub fn trusted() -> bool { return may(file) }
+pub fn may(f: u8) -> bool { return files[f].uses & 1 != 0 }

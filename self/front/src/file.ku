@@ -71,10 +71,6 @@ pub fn bytes(s: []u8) {
         rest = rest[n..]
     }
 }
-pub fn end() {
-    byte(0)
-    closes(ids, 0, 2)
-}
 // Puts a number behind the first two bytes, where the place was left.
 pub fn closes(high: u16, low: u16, n: u16) {
     if k != 0 { send(u16(k)) }

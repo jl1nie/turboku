@@ -1,7 +1,7 @@
 // What names mean, and types. A type is a number; equal types have equal numbers, unless
 // something in them is still unknown.
 unsafe
-use lex
+use spot
 use oops
 use token
 use why
@@ -78,23 +78,25 @@ const FREE: u8 = 32             // of a struct or enum: nothing in it has an own
 // the other, a variant right before its values. step: how far the next one is, always even, 0
 // for the last; and VALUES, or COMMON of a value that all variants have: they come first, and
 // in the first variant they have names.
-pub struct Field { ty: u8, step: u8, name: u16 }
+pub struct Field { ty: u8, step: u8, name: u16 } new mem.keep
+pub fn field_at(p: u16) -> ref Field { return ((&p) as *ref Field).* }
+pub fn place(f: ref Field) -> u16 { return (&f.ty) as u16 }
 pub const VALUES: u8 = 1
 pub const COMMON: u8 = 1
 pub const READ: u8 = 1          // how: &T
 pub const WRITE: u8 = 2         // how: &mut T
-pub fn behind(f: *Field) -> Option<*Field> {
+pub fn behind(f: ref Field) -> Option<ref Field> {
     let n = f.step & ~VALUES
     if n == 0 { return None }
-    return Some((f as *u8 + u16(n)) as *Field)
+    return Some(field_at(place(f) + u16(n)))
 }
-pub fn values(v: *Field) -> Option<*Field> {
+pub fn values(v: ref Field) -> Option<ref Field> {
     if v.step & VALUES == 0 { return None }
-    return Some(&v[1])
+    return Some(field_at(place(v) + 4))
 }
 
 pub struct Sym {
-    next: *Sym                  // see heads; if LAST, which of them it hangs on
+    next: u16                   // see heads; if LAST, which of them it hangs on
     what: u8                    // KIND and FILE: symbols are many, so they share a byte
     flags: u8
     high: u8                    // of the number of its name; the low half is that of the head
@@ -104,109 +106,41 @@ pub struct Sym {
     // Not for constants.
     val: u16                    // of a struct or enum: how many type parameters
     // Not for variables.
-    list: Option<*Field>        // of a function: see params
+    list: Option<ref Field>        // of a function: see params
     // Only for types.
-    more: Option<*Sym>          // the next enum; of a struct: the function that gives the next value
+    more: Option<ref Sym>          // the next enum; of a struct: the function that gives the next value
     // Only for own structs, and for nodes: what gives the memory. The next stage has the number
     // of a node there.
-    drops: Option<*Sym>
-}
-// They lie one behind the other, from here on.
-pub var first = say.NOWHERE as *Sym
-fn room(s: *Sym) -> u16 {
-    let k = s.what & KIND
-    if k == CONST { return sizeof(Sym) - 8 }
-    // One more part each: variables, functions, types.
-    if k == GLOBAL { return sizeof(Sym) - 6 }
-    if k == FN { return sizeof(Sym) - 4 }
-    if s.flags & (OWN | NODE) == 0 { return sizeof(Sym) - 2 }
-    return sizeof(Sym)
-}
-pub fn after(s: *Sym) -> *Sym { return (s as u16 + room(s)) as *Sym }
-pub var enums: Option<*Sym>
+    drops: Option<ref Sym>
+} new mem.keep
+// Each has a number, which types and the next stage know it by.
+pub fn of(n: u16) -> ref Sym { return ((&n) as *ref Sym).* }
 // Parameters are bytes one behind the other, 0 at the end and then, if SAID, a bit for each
 // that the result leads into. The type; when it is lent, LENT and
 // how before it.
 pub const LENT: u8 = 252
-pub fn params(s: *Sym) -> *u8 { return s.list as u16 as *u8 }
+pub fn params(s: ref Sym) -> u16 { return ((&s.list) as *u16).* }
+pub fn at(p: u16) -> u8 { return (p as *u8).* }
 pub var pty: u8
 pub var phow: u8
 // One of them goes to pty and phow; gives where the next one is.
-pub fn param(p: *u8) -> *u8 {
-    pty = p.*
+pub fn param(p: u16) -> u16 {
+    pty = at(p)
     phow = 0
     if pty < LENT { return p + 1 }
     phow = pty - LENT
-    pty = p[1]
+    pty = at(p + 1)
     return p + 2
 }
-
-// Most names are only those of variables in functions: symbols hang on the low 7 bits of the
-// number of their name; `high` has the next 8.
-const HEADS: u16 = 128
-var heads: [HEADS]Option<*Sym>
-pub fn find(f: u8, n: u16) -> Option<*Sym> {
-    var rest = heads[n & (HEADS - 1)]
-    let high = u8(n >> 7)
-    while let Some(s) = rest && (s.what & FILE != f || s.high != high) {
-        rest = Some(s.next)
-        if s.flags & LAST != 0 { rest = None }
-    }
-    return rest
-}
-pub fn name(s: *Sym) -> u16 {
+pub fn name(s: ref Sym) -> u16 {
     var p = s
-    while p.flags & LAST == 0 { p = p.next }
-    return u16(s.high) << 7 | p.next as u16
-}
-pub fn add(n: u16, kind: u8, flags: u8) -> *Sym {
-    if find(lex.file, n) != None { lex.wrong(why.IS_ALREADY_DEFINED, n) }
-    let s = mem.at(mem.low) as *Sym
-    s.what = kind | lex.file
-    s.flags = flags
-    mem.keep(room(s))
-    s.high = u8(n >> 7)
-    let head = &heads[n & (HEADS - 1)]
-    if let Some(k) = head.* { s.next = k } else {
-        s.next = (n & (HEADS - 1)) as *Sym
-        s.flags |= LAST
-    }
-    head.* = Some(s)
-    s.ty = VOID
-    if kind != CONST { s.val = 0 }
-    if kind == FN || kind == TYPE { s.list = None }
-    if kind == TYPE { s.more = None }
-    if kind == TYPE && flags & (OWN | NODE) != 0 { s.drops = None }
-    return s
-}
-// A name of this file, or one that all files know.
-pub fn known(n: u16) -> Option<*Sym> {
-    let s = find(lex.file, n)
-    if s != None { return s }
-    return find(0, n)
-}
-// The file of that name, if it is used here.
-pub fn file_of(n: u16) -> u8 {
-    var m = lex.files[lex.file].uses
-    var f: u8 = 0
-    while m != 0 {
-        if m & 1 != 0 && lex.files[f].name == n { return f }
-        m >>= 1
-        f += 1
-    }
-    return NOWHERE
-}
-// The name behind 'file.', which must be public.
-pub fn there(f: u8) -> *Sym {
-    let n = lex.id()
-    let Some(s) = find(f, n) else { lex.wrong(why.IS_NOT_IN, n) }
-    if s.flags & PUB == 0 { lex.wrong(why.IS_NOT_PUB, n) }
-    return s
+    while p.flags & LAST == 0 { p = of(p.next) }
+    return u16(s.high) << 7 | p.next
 }
 
 // ---- types ----
 pub fn fresh(k: u8, a: u8, b: u8, n: u16) -> u8 {
-    if types == temps { lex.bad(why.TOO_MANY_TYPES) }
+    if types == temps { spot.bad(why.TOO_MANY_TYPES) }
     if brief { temps -= 1 }
     var t = types
     if brief { t = temps } else { types += 1 }
@@ -216,8 +150,6 @@ pub fn fresh(k: u8, a: u8, b: u8, n: u16) -> u8 {
     tn[t] = n
     return t
 }
-// ANY or INT, until more is known.
-pub fn unknown(k: u8) -> u8 { return fresh(k, 0, 0, 0) }
 // Most types are asked for again soon: where the last ones were found.
 const FOUND: u8 = 32
 var found: [FOUND]u8
@@ -240,8 +172,7 @@ pub fn make(k: u8, a: u8, b: u8, n: u16) -> u8 {
 }
 // What is read in many places: how many or how, and the symbol of a struct or enum.
 pub fn n(t: u8) -> u16 { return tn[t] }
-pub fn sym(t: u8) -> *Sym { return tn[t] as *Sym }
-pub fn ptr(t: u8) -> u8 { return make(PTR, t, 0, 0) }
+pub fn sym(t: u8) -> ref Sym { return of(tn[t]) }
 pub fn res(t: u8) -> u8 {
     var r = t
     while kind[r] == LINK { r = ta[r] }
@@ -252,10 +183,6 @@ pub fn to(t: u8) -> u8 { return ta[res(t)] }
 // Its second part.
 pub fn other(t: u8) -> u8 { return tb[res(t)] }
 pub fn k(t: u8) -> u8 { return kind[res(t)] }
-pub fn is_int(t: u8) -> bool {
-    let x = k(t)
-    return x >= U8 && x <= I32 || x == INT
-}
 // The same, with an answer for an integer that nothing decides.
 pub fn sure(t: u8) -> u8 {
     let x = k(t)
@@ -265,10 +192,6 @@ pub fn sure(t: u8) -> u8 {
     if n & 2 != 0 { return U32 }
     if n != 0 { return U16 }
     return I16
-}
-pub fn signed(t: u8) -> bool {
-    let x = sure(t)
-    return x == I8 || x == I16 || x == I32
 }
 pub fn long(t: u8) -> bool {
     let x = sure(t)
@@ -313,10 +236,9 @@ pub fn subst(t: u8, of: u8) -> u8 {
     return make(q, a, b, n(t))
 }
 // A pointer that is no ref.
-pub fn raw(t: u8) -> bool { return k(t) == PTR && n(res(t)) & REF == 0 }
 // Whether values of this type are nodes.
 pub fn is_node(t: u8) -> bool { return (kind[t] == STRUCT || kind[t] == ENUM) && sym(t).flags & NODE != 0 }
-pub fn sum(l: Option<*Field>, of: u8) -> u16 {
+pub fn sum(l: Option<ref Field>, of: u8) -> u16 {
     var n: u16 = 0
     var rest = l
     while let Some(f) = rest {
@@ -340,9 +262,6 @@ pub fn niche(x: u8) -> u8 {
     if behind(b) != None || behind(f) != None || q != PTR && q != FUN { return 0 }
     return q
 }
-pub fn is_ptr(x: u8) -> bool { return k(x) == PTR || niche(x) == PTR }
-// Zeros would be a pointer to nowhere in it.
-pub fn points(x: u8) -> bool { return has(x, NOWHERE) }
 // How a value travels: 1 in B, 2 in D, 3 a small enum in B and X, 4 a slice in D and X;
 // 5 a long number, its low word in D; 0 only in memory.
 pub fn width(x: u8) -> u8 {
@@ -369,7 +288,7 @@ pub fn width(x: u8) -> u8 {
     }
     return u8(n)
 }
-fn narrow(l: Option<*Field>, of: u8) -> bool {
+fn narrow(l: Option<ref Field>, of: u8) -> bool {
     var rest = l
     while let Some(f) = rest {
         if width(subst(f.ty, of)) == 0 { return false }
@@ -387,12 +306,12 @@ pub fn size(x: u8) -> u16 {
     if q == ARR { return size(ta[t]) * n(t) }
     if q == TUPLE { return size(ta[t]) + size(tb[t]) }
     if q == LIST { return size(ta[t]) * n(t) + 1 + u16(n(t) > 255) }
-    if q < STRUCT || q > ENUM { lex.bad(why.A_TYPE_IS) }
+    if q < STRUCT || q > ENUM { spot.bad(why.A_TYPE_IS) }
     let s = sym(t)
     if brief && s.pos != 0 { return s.pos }
     if niche(t) != 0 { return 2 }
     deep += 1
-    if deep > 20 { lex.bad(why.A_TYPE_CONTAINS) }
+    if deep > 20 { spot.bad(why.A_TYPE_CONTAINS) }
     var n: u16 = 0
     if q == STRUCT { n = sum(s.list, t) } else {
         var rest = s.list
@@ -411,7 +330,7 @@ pub var nodes: bool             // and something that `new` makes
 // Values of this type have one owner: an own struct, or what holds one.
 pub fn has_owner(x: u8) -> bool { return owners && has(x, OWNER) }
 // What may be in a type.
-const OWNER: u8 = 0
+pub const OWNER: u8 = 0
 pub const VIEW: u8 = 1          // a slice, or a function that is lent
 pub const ARRAY: u8 = 2
 pub const ENDS: u8 = 4          // nothing, but what has an owner in it wants its functions
@@ -434,10 +353,16 @@ pub fn has(x: u8, what: u8) -> bool {
         if s.flags & FREE != 0 { return false }
         if q == STRUCT && s.flags & OWN != 0 && let Some(f) = s.drops { use_(f) }
     }
+    let some = inner(s, t, what)
+    // Not before all of them are known.
+    if what == OWNER && !some && brief && s.val == 0 { s.flags |= FREE }
+    return some
+}
+fn inner(s: ref Sym, t: u8, what: u8) -> bool {
     deep += 1
-    if deep > 20 { lex.bad(why.A_TYPE_CONTAINS) }
+    if deep > 20 { spot.bad(why.A_TYPE_CONTAINS) }
     var some = false
-    if q == STRUCT { some = any_in(s.list, t, what) } else {
+    if kind[t] == STRUCT { some = any_in(s.list, t, what) } else {
         var rest = s.list
         while let Some(v) = rest && !some {
             some = what == TURNS && values(v) != None || any_in(values(v), t, what)
@@ -447,11 +372,9 @@ pub fn has(x: u8, what: u8) -> bool {
         }
     }
     deep -= 1
-    // Not before all of them are known.
-    if what == OWNER && !some && brief && s.val == 0 { s.flags |= FREE }
     return some
 }
-fn any_in(l: Option<*Field>, of: u8, what: u8) -> bool {
+pub fn any_in(l: Option<ref Field>, of: u8, what: u8) -> bool {
     var rest = l
     while let Some(f) = rest && !has(subst(f.ty, of), what) { rest = behind(f) }
     return rest != None
@@ -470,52 +393,18 @@ pub fn seen(t: u8) {
 pub var lately: u8
 // How many functions and variables the program needs that are still to do.
 pub var todo: u16
-pub fn use_(s: *Sym) {
+pub fn use_(s: ref Sym) {
     if s.flags & USED == 0 {
         s.flags |= USED
         todo += 1
     }
 }
-pub fn owner_in(l: Option<*Field>, of: u8) -> bool { return owners && any_in(l, of, OWNER) }
-// The first stage makes a text of it.
-pub fn show(x: u8) {
-    let t = res(x)
-    let k = kind[t]
-    con.putc(k + 128)
-    if k < PTR { return }
-    if k == STRUCT || k == ENUM { con.write(lex.spell(name(sym(t)))) } else { con.putn(n(t)) }
-    // What a function gets comes before its result.
-    if k == FUN { show(tb[t]) }
-    show(ta[t])
-    if k != FUN { show(tb[t]) }
-}
-pub fn differ(want: u8, have: u8) -> ! {
-    lex.where()
-    lex.tell(why.EXPECTED)
-    show(want)
-    lex.tell(why.FOUND)
-    show(have)
-    oops.end()
-}
-pub fn start() {
-    lex.file = 0
-    types = 0
-    temps = u8(TYPES)
-    for i in 0..8 { fresh(i, 0, 0, 0) }
-    // For numbers and conditions in trees; never bound.
-    fresh(INT, 0, 0, 0)
-    fresh(COND, 0, 0, 0)
-    first = mem.at(mem.low) as *Sym
-    for i in 0..7 {
-        add(token.TYPES + i, TYPE, READY | PUB).ty = u8(i) + BOOL
-    }
-}
 
 // Going over lists with `for`, from l on. The next one is looked for when it is asked for: what a
 // turn puts behind its own comes too.
-pub struct EachField { at: Option<*Field>, on: bool } next next_field
-pub fn fields(l: Option<*Field>) -> EachField { return EachField(l, false) }
-fn next_field(w: &mut EachField) -> Option<*Field> {
+pub struct EachField { at: Option<ref Field>, on: bool } next next_field
+pub fn fields(l: Option<ref Field>) -> EachField { return EachField(l, false) }
+fn next_field(w: &mut EachField) -> Option<ref Field> {
     if w.on && let Some(x) = w.at { w.at = behind(x) }
     w.on = true
     return w.at

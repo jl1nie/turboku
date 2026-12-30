@@ -3,6 +3,7 @@ use fun
 use mem
 use tree
 use simp
+use piece
 use look
 use syms
 
@@ -148,7 +149,7 @@ pub fn map(l: Option<ref tree.St>, how: u8) {
                 if how != SEE || !seen_at(a, off, e.w, pointer(e)) {
                     through(a, how)
                     a = apply(a, how)
-                    if how <= FINISH { simp.place(&a, &off) }
+                    if how <= FINISH { piece.place(&a, &off) }
                 }
                 e = apply(e, how)
             }
@@ -1093,7 +1094,7 @@ fn one(l: Option<ref tree.St>, s: ref tree.St) {
         // From another variable with known ends, or some more than that.
         var e = b
         var more: u16 = 0
-        simp.place(&e, &more)
+        piece.place(&e, &more)
         if let Local(u) = e && u.flags & tree.RANGE != 0 && v.flags & tree.RANGE == 0 && v.w == 2 && v.first == 2 && !is_param(v) && max(max(u.lo, u.hi), z) < 256 && more < 256 {
             v.flags |= tree.RANGE
             v.lo = u.lo + more
@@ -1103,7 +1104,7 @@ fn one(l: Option<ref tree.St>, s: ref tree.St) {
     }
     if !simp.known(op, v.w, a, z) { return }
     p.top = None
-    p.bottom = Some(simp.two(tree.NE, 1, tree.use_of(v), simp.int(v.w, z)))
+    p.bottom = Some(simp.two(tree.NE, 1, tree.use_of(v), piece.int(v.w, z)))
     p.count = Some(v)
     p.n = z - a
     if v.w == 1 { p.n &= 255 }

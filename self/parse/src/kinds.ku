@@ -1,0 +1,29 @@
+// Nodes and statements that are taken for what they are made of, and the other way round: see fr.ku.
+unsafe
+use mem
+use sy
+use fr
+
+// The same again, in a node of its own.
+pub fn again(n: ref fr.Node) -> ref fr.Node {
+    let r = fr.bare(n.op, n.ty)
+    let to = (&r.op) as *u8
+    let from = (&n.op) as *u8
+    for i in 2..fr.bytes(n.op) { to[i] = from[i] }
+    return r
+}
+// Whether it is the last one that was made.
+pub fn is_last(n: ref fr.Node) -> bool { return (&n.op) as *u8 == mem.at(mem.high) }
+pub fn of_two(n: ref fr.Two) -> ref fr.Node { return ((&n) as *ref fr.Node).* }
+pub fn of_text(n: ref fr.Text) -> ref fr.Node { return ((&n) as *ref fr.Node).* }
+pub fn of_call(n: ref fr.Call) -> ref fr.Node { return ((&n) as *ref fr.Node).* }
+pub fn of_do(n: ref fr.Do) -> ref fr.Node { return ((&n) as *ref fr.Node).* }
+pub fn of_var(n: ref fr.Var) -> ref fr.Node { return ((&n) as *ref fr.Node).* }
+pub fn of_st(n: ref fr.St) -> ref fr.Node { return ((&n) as *ref fr.Node).* }
+pub fn of_sym(n: ref sy.Sym) -> ref fr.Node { return ((&n) as *ref fr.Node).* }
+// Statements.
+pub fn as_if(n: ref fr.St) -> ref fr.If { return ((&n) as *ref fr.If).* }
+pub fn of_if(n: ref fr.If) -> ref fr.St { return ((&n) as *ref fr.St).* }
+pub fn of_loop(n: ref fr.Loop) -> ref fr.St { return ((&n) as *ref fr.St).* }
+pub fn of_match(n: ref fr.Match) -> ref fr.St { return ((&n) as *ref fr.St).* }
+pub fn of_ret(n: ref fr.Ret) -> ref fr.St { return ((&n) as *ref fr.St).* }

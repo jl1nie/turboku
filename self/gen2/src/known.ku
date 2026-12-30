@@ -1,0 +1,101 @@
+// What is known of the registers at some place: which trees have their values there. For a label
+// it lies in memory as short as it goes, and what a try begins with lies there for some time.
+unsafe
+use mem
+use tree
+use ins
+
+pub const MANY: u8 = 4
+pub struct Facts {
+    d: [MANY]Option<ref tree.Ex>
+    b: [MANY]Option<ref tree.Ex>
+    x: [MANY]Option<ref tree.Ex>           // with xo more
+    xo: [MANY]u16
+    nd: u8
+    nb: u8
+    nx: u8
+    a0: bool                    // A is zero
+    z: Option<ref tree.Ex>         // N and Z tell about this value
+    only: bool                  // no, only Z
+}
+// Only the entries that count: this is done very often.
+pub fn copy(to_: &mut Facts, from_: &Facts) {
+    let to = (&to_) as *Facts
+    let from = (&from_) as *Facts
+    to.nd = from.nd
+    to.nb = from.nb
+    to.nx = from.nx
+    to.a0 = from.a0
+    to.z = from.z
+    to.only = from.only
+    for i in 0..from.nd { to.d[i] = from.d[i] }
+    for i in 0..from.nb { to.b[i] = from.b[i] }
+    for i in 0..from.nx {
+        to.x[i] = from.x[i]
+        to.xo[i] = from.xo[i]
+    }
+}
+// What one label has in `s`: how much of each kind, then that.
+pub fn pack(l: ref ins.Ins, f_: &Facts) {
+    let f = (&f_) as *Facts
+    // Always a new place: a way that is given up must leave the old one as it was.
+    let c = mem.take(u16(f.nd + f.nb) * 2 + u16(f.nx) * 4 + 6)
+    l.s = c as u16
+    c[0] = f.nd
+    c[1] = f.nb
+    c[2] = f.nx
+    c[3] = u8(f.a0) | u8(f.only) << 1
+    var p = (c + 4) as *Option<ref tree.Ex>
+    p.* = f.z
+    p = &p[1]
+    for i in 0..f.nd {
+        p.* = f.d[i]
+        p = &p[1]
+    }
+    for i in 0..f.nb {
+        p.* = f.b[i]
+        p = &p[1]
+    }
+    for i in 0..f.nx {
+        p.* = f.x[i]
+        ((&p[1]) as *u16).* = f.xo[i]
+        p = &p[2]
+    }
+}
+// Goes to `there`.
+pub var there: Facts
+pub fn unpack(l: ref ins.Ins) {
+    let c = l.s as *u8
+    let o = &there
+    o.nd = c[0]
+    o.nb = c[1]
+    o.nx = c[2]
+    o.a0 = c[3] & 1 != 0
+    o.only = c[3] & 2 != 0
+    var p = (c + 4) as *Option<ref tree.Ex>
+    o.z = p.*
+    p = &p[1]
+    for i in 0..o.nd {
+        o.d[i] = p.*
+        p = &p[1]
+    }
+    for i in 0..o.nb {
+        o.b[i] = p.*
+        p = &p[1]
+    }
+    for i in 0..o.nx {
+        o.x[i] = p.*
+        o.xo[i] = ((&p[1]) as *u16).*
+        p = &p[2]
+    }
+}
+// Everything that a try changes. Not on the stack, which is small: at the other end of the
+// memory, until `drop`.
+pub struct Snap { last: ref ins.Ins, high: u16, used: u16, f: Facts, live: bool, nz: u8, nv: bool, push: u8, lr: u8, ls: u16 } new mem.keep
+fn each() -> u16 { return sizeof(Facts) + 13 }
+pub fn room() -> ref Snap {
+    let p = mem.keep(each()) as u16
+    return ((&p) as *ref Snap).*
+}
+// The last n of them. What is in one stays until something else is kept.
+pub fn drop(n: u16) { mem.low -= each() * n }

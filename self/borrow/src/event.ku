@@ -1,36 +1,32 @@
 // What a function does with memory that others look at, in the order in which it happens.
-unsafe
 use mem
-use say
-use lines
 use facts
 
 pub struct Var {
-    next: Option<*Var>
-    more: Option<*Var>          // the next of those that closures of the same function use
+    next: Option<ref Var>
+    more: Option<ref Var>       // the next of those that closures of the same function use
     name: u16                   // its number, or NOBODY
     ty: u8                      // as ku-parse writes it
     flags: u8
     how: u8
     no: u8                      // of a parameter, from 1 on
-    of: *Fun
+    of: ref Fun
     off: u16                    // among those that closures use
     size: u16
     first: u16                  // the events between which it is of interest
     last: u16
     made: u8                    // how often it gets a value; 2 stands for more
-    leads: Option<*Leads>
-}
+    leads: Option<ref Leads>
+} new mem.take
 // Where a variable leads that a pattern or `for p in &` has made.
 pub struct Leads {
-    kind: u8                    // of the place, RAW when nobody knows; as in a Src
-    part: u8
-    v: u16
+    to: Root                    // Raw when nobody knows
+    part: u8                    // as in a Src
     id: u16                     // of the pattern, or 0
     at: u16                     // where the value is in there
-    base: u16                   // the variable that led there
+    base: Option<ref Var>       // the variable that led there
     field: u8                   // and which field that was, or 0
-}
+} new mem.take
 pub var lends: bool             // a pattern of the function does it
 pub const NOBODY: u16 = 0xffff
 // Flags.
@@ -49,123 +45,140 @@ pub const TEMP: u8 = 16
 
 // A function or closure.
 pub struct Fun {
-    next: Option<*Fun>
-    up: Option<*Fun>            // the one around it
+    next: Option<ref Fun>
+    up: Option<ref Fun>         // the one around it
     id: u16
     first: u16                  // its line
     from: u8                    // into which parameters the result leads
     gives: bool                 // something with a slice in it
     trusted: bool
     is_main: bool
-    caught: Option<*Var>
-    uses: Option<*Use>          // a closure: variables of others
-    params: Option<*Var>
-    events: *Ev
-    count: u16
-    loops: Option<*Turn>
-    vars: Option<*Var>
-    facts: Option<*facts.Node>  // what is known of it
-}
-pub struct Use { next: Option<*Use>, v: *Var, change: bool }
+    caught: Option<ref Var>
+    uses: Option<ref Use>       // a closure: variables of others
+    events: []mut ref Ev
+    turns: Option<ref Turn>
+    vars: Option<ref Var>
+    facts: Option<ref facts.Node> // what is known of it
+} new mem.take
+pub struct Use { next: Option<ref Use>, v: ref Var, change: bool } new mem.take
 // A closure does something with a variable of a function around it.
-pub fn used(f: *Fun, v: *Var, change: bool) {
-    var rest = f.uses
-    while let Some(u) = rest {
+pub fn used(f: ref Fun, v: ref Var, change: bool) {
+    for u in uses(f.uses) {
         if u.v == v {
             u.change = u.change || change
             return
         }
-        rest = u.next
     }
-    let u = mem.take(sizeof(Use)) as *Use
-    u.* = Use(f.uses, v, change)
-    f.uses = Some(u)
+    f.uses = Some(new Use(f.uses, v, change))
 }
-pub struct Turn { next: Option<*Turn>, from: u16, to: u16 }
+pub struct Turn { next: Option<ref Turn>, from: u16, to: u16 } new mem.take
 
 // Whose memory it is, or where a value comes from.
-pub struct Src { kind: u8, part: u8, how: u8, v: u16 }
-pub const RAW: u8 = 0           // nobody knows
-pub const LOCAL: u8 = 1         // v: a variable
-pub const BEHIND: u8 = 2        // what the caller has lent by v, or what a slice in v leads to
-pub const GLOBAL: u8 = 3        // v: its number
-pub const STATIC: u8 = 4        // some global that the function v has given
+pub enum Root {
+    Raw                         // nobody knows
+    Local(ref Var)
+    Behind(ref Var)             // what the caller has lent by it, or what a slice in it leads to
+    Global(u16)                 // its number
+    Static(u16)                 // some global that this function has given
+    Via(ref Var)                // whatever this pointer leads to
+    Value(ref Var)              // what it has in it
+    Closure(u16)                // the variables that this one uses
+    Solid(u16)                  // a global that does not change
+    Room(ref Fun)               // where the variables are that closures use
+    Nothing                     // no memory that anybody could change, but not raw
+}
+pub fn same(a: Root, b: Root) -> bool {
+    match a {
+        Local(v) => if let Local(w) = b { return v == w }
+        Behind(v) => if let Behind(w) = b { return v == w }
+        Global(n) => if let Global(k) = b { return n == k }
+        Static(n) => if let Static(k) = b { return n == k }
+        _ => {}
+    }
+    return false
+}
+pub fn is_raw(a: Root) -> bool {
+    if let Raw = a { return true }
+    return false
+}
+pub fn is_via(a: Root) -> bool {
+    if let Via(_) = a { return true }
+    return false
+}
+pub struct Src { of: Root, part: u8, how: u8 }
 pub const WITHIN: u8 = 255      // part: not v itself, but what the slices in it lead to
-pub const VIA: u8 = 5           // whatever the pointer v leads to
-pub const VALUE: u8 = 6         // what the variable v has in it
-pub const CLOSURE: u8 = 7       // the variables that the closure v uses
-pub const SOLID: u8 = 8         // a global that does not change
-pub const ROOM: u8 = 9          // where the variables are that closures use; v: a Fun
-pub const NOTHING: u8 = 10      // no memory that anybody could change, but not raw
 // how a value may be used that leads to something
 pub const LOOKS: u8 = 0
 pub const WRITES: u8 = 1
 pub const AS_IT_WAS: u8 = 2
 
-pub struct Ev {
-    op: u8
-    how: u8                     // AT: 1 when it changes; DEF: see above
-    part: u8                    // of a struct, or 0; DEF: 1 when nothing is left of what was there
-    n: u8                       // sources
-    line: u16
-    v: u16
-    x: u16                      // where it goes on as well, or the sources
-    kind: u8                    // of the place; DEF: 1 when it leads to something that it may change
-    mask: u8                    // a few bits of what it is about
-    from: Option<*Edge>
-}
-// The value that is used there was made here.
-pub struct Edge { next: Option<*Edge>, at: u16 }
-pub const JOIN: u8 = 0
-pub const USE: u8 = 1           // part: 1 when the function x gets it, 3 when it has an enum in it
-pub const DEF: u8 = 2
-pub const AT: u8 = 3
-pub const CALL: u8 = 4          // v: the number of the function, or 0xffff
-pub const DEAD: u8 = 5
-pub const RETURN: u8 = 6
-pub const KEEP: u8 = 7          // v goes to a global (part 0), or to what x leads to
-pub const BRANCH: u8 = 8        // to the next or to x
-pub const GOTO: u8 = 9
-pub const STOP: u8 = 10         // how: 1 behind a call that does not come back
+pub const MOST: u8 = 120        // parts of a value, and steps on the way to where it comes from
+// The part of what a variable leads to, from the outside in: the pattern and where the value is in
+// it, or the variable that leads to a struct and the number of the field. Two of one pattern, or by
+// one variable, are two places, also when it leads elsewhere by now: both times it was the same
+// type, and nothing can be inside of another thing of its own type.
+pub struct Way { next: Option<ref Way>, rest: Option<ref Way>, by: Option<ref Var>, id: u16, at: u16 } new mem.take
+// A step to what a value leads to: the event that made it.
+pub struct Step { at: u16, how: u8, way: Option<ref Way> }
 
-pub var now = say.NOWHERE as *Fun
-var held = say.NOWHERE as *Ev   // one row for the function at hand
-pub fn begin(f: *Fun) {
-    now = f
-    held = mem.at(mem.low) as *Ev
-    f.events = held
-    f.count = 0
-}
-pub fn at(i: u16) -> *Ev { return held + i }
-pub fn add(op: u8, how: u8, v: u16) -> *Ev {
-    // They stand one behind the other, and nothing else grows there.
-    let e = mem.at(mem.low) as *Ev
-    mem.low += sizeof(Ev)
-    if mem.high < mem.low + 64 { mem.room() }
-    e.* = Ev(op, how, 0, 0, lines.line, v, 0, 0, 0, None)
-    now.count += 1
-    return e
+// A place that a value leads to; the line is where it began to.
+pub const LOANS: u8 = 60        // of one value
+pub struct Loan { of: Root, part: u8, change: bool, line: u16, way: Option<ref Way> }
+
+pub enum Ev {
+    line: u16
+    mask: u8                    // a few bits of what it is about
+    from: Option<ref Edge>
+    Join
+    Use(ref Var, u8, u16)       // 1 when the function behind it gets it, 3 when it has an enum in it
+    Def(ref Var, Def)
+    At(At)
+    Call(u16)                   // the number of the function, or 0xffff
+    Dead(ref Var)
+    Return(ref Var, bool)       // whether it is a view
+    Keep(ref Var, bool, Option<ref Var>) // the same; it goes to a global, or to what the last one leads to
+    Branch(u16)                 // to the next or to this one
+    Goto(u16)
+    Stop(bool)                  // whether it is behind a call that does not come back
+} new mem.take
+// whole: nothing is left of what was there. changes: it leads to something that it may change.
+pub struct Def { how: u8, whole: bool, changes: bool, srcs: []Src }
+pub struct At { of: Root, part: u8, change: bool } // part: of a struct, or 0
+// The value that is used there was made here.
+pub struct Edge { next: Option<ref Edge>, at: u16 } new mem.take
+
+pub var now: Option<ref Fun>
+pub var count: u16              // its events
+pub var trusted: bool
+pub var known: Option<ref Var>  // its variables
+pub var turns: Option<ref Turn>
+pub fn begin(f: ref Fun) {
+    now = Some(f)
+    count = 0
+    trusted = f.trusted
+    known = None
+    turns = None
 }
 
 // Going over lists with `for`, from l on. The next one is looked for when it is asked for: what a
 // turn puts behind its own comes too.
-pub struct EachUse { at: Option<*Use>, on: bool } next next_use
-pub fn uses(l: Option<*Use>) -> EachUse { return EachUse(l, false) }
-fn next_use(w: &mut EachUse) -> Option<*Use> {
+pub struct EachUse { at: Option<ref Use>, on: bool } next next_use
+pub fn uses(l: Option<ref Use>) -> EachUse { return EachUse(l, false) }
+fn next_use(w: &mut EachUse) -> Option<ref Use> {
     if w.on && let Some(x) = w.at { w.at = x.next }
     w.on = true
     return w.at
 }
-pub struct EachFun { at: Option<*Fun>, on: bool } next next_fun
-pub fn funs(l: Option<*Fun>) -> EachFun { return EachFun(l, false) }
-fn next_fun(w: &mut EachFun) -> Option<*Fun> {
+pub struct EachFun { at: Option<ref Fun>, on: bool } next next_fun
+pub fn funs(l: Option<ref Fun>) -> EachFun { return EachFun(l, false) }
+fn next_fun(w: &mut EachFun) -> Option<ref Fun> {
     if w.on && let Some(x) = w.at { w.at = x.next }
     w.on = true
     return w.at
 }
-pub struct EachVar { at: Option<*Var>, on: bool } next next_var
-pub fn vars(l: Option<*Var>) -> EachVar { return EachVar(l, false) }
-fn next_var(w: &mut EachVar) -> Option<*Var> {
+pub struct EachVar { at: Option<ref Var>, on: bool } next next_var
+pub fn vars(l: Option<ref Var>) -> EachVar { return EachVar(l, false) }
+fn next_var(w: &mut EachVar) -> Option<ref Var> {
     if w.on && let Some(x) = w.at { w.at = x.next }
     w.on = true
     return w.at

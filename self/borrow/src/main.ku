@@ -6,11 +6,12 @@
 // First it writes the trees (`trees`), then it only reads them. OUT is where mistakes go. What the
 // functions of the library do with its variables is written with -l, when it is made ahead, and
 // read with -a.
-unsafe
 use con
 use mem
 use next
 use say
+use str
+use room
 use oops
 use catch
 use load
@@ -28,27 +29,34 @@ use put
 var all: u16                    // where the memory for one function starts
 var base: u16                   // and up to where facts are
 var ids: u16
-var first: Option<*event.Fun>   // a function, and its closures behind it
-var last: Option<*event.Fun>
+var first: Option<ref event.Fun>   // a function, and its closures behind it
+var last: Option<ref event.Fun>
 var seen: bool                  // the first of all is main
-fn fun(trusted: bool, k: u16, name: []u8) {
-    let f = mem.take(sizeof(event.Fun)) as *event.Fun
-    f.* = event.Fun(None, None, k, 0, 255, false, trusted, !seen, None, None, None, f as u16 as *event.Ev, 0, None, None, None)
+// Its name is in `lines`.
+fn fun(trusted: bool, k: u16) {
+    let f = room.fun(k, trusted, !seen)
     seen = true
     if let Some(l) = last { l.next = Some(f) } else {
         first = Some(f)
     }
-    if name.len != 0 && name[0] == '.' && let Some(m) = first { f.up = Some(walk.around(k, m)) }
+    if lines.name.len != 0 && lines.name[0] == '.' && let Some(m) = first { f.up = Some(walk.around(k, m)) }
     last = Some(f)
-    lines.of(name)
+    lines.named()
     walk.function(f)
 }
+fn comes_not_back(e: ref event.Ev) -> bool {
+    if let Stop(never) = e { return never }
+    return false
+}
 // What a closure calls and changes.
-fn facts_of(c: *event.Fun) {
-    for i in 0..c.count {
-        let e = c.events + i
-        if e.op == event.CALL && !(i + 1 < c.count && c.events[i + 1].op == event.STOP && c.events[i + 1].how != 0) { facts.calls(e.v) }
-        if e.op == event.AT && e.kind == event.GLOBAL && e.how != 0 { facts.changes(e.v) }
+fn facts_of(c: ref event.Fun) {
+    let l = c.events
+    for i in 0..l.len {
+        match l[i] {
+            Call(n) => if !(i + 1 < l.len && comes_not_back(l[i + 1])) { facts.calls(n) }
+            At(a) => if let Global(n) = a.of && a.change { facts.changes(n) }
+            _ => {}
+        }
     }
 }
 // All of a function was read.
@@ -77,7 +85,7 @@ fn done() {
 // up to where the function began, over what is not needed any more.
 fn keep() {
     // The first one made lies highest: beginning with that, none is written over before it is read.
-    var ahead: Option<*facts.Look> = None
+    var ahead: Option<ref facts.Look> = None
     var rest = judge.looks
     while let Some(l) = rest {
         rest = l.next
@@ -87,23 +95,19 @@ fn keep() {
     if ahead == None { return }
     mem.high = all
     let before = facts.looks
-    var to = &facts.looks
+    var last_: Option<ref facts.Look> = None
     while let Some(l) = ahead {
-        let c = l.*
-        ahead = c.next
-        let x = mem.take(sizeof(facts.Look)) as *facts.Look
-        x.* = c
-        to.* = Some(x)
-        to = &x.next
+        ahead = l.next
+        let x = Some(new facts.Look(before, l.kind, l.of, l.what, l.name, l.line, ""))
+        if let Some(k) = last_ { k.next = x } else { facts.looks = x }
+        last_ = x
     }
-    to.* = before
     // The name of the file only now: it may be longer than what lay above them.
     let file = lines.file
-    let t = mem.take(file.len)
-    for i in 0..file.len { t[i] = file[i] }
+    let t = room.text(file)
     rest = facts.looks
     while let Some(l) = rest && rest != before {
-        l.file = t[0..file.len]
+        l.file = t
         rest = l.next
     }
     all = mem.high
@@ -117,43 +121,12 @@ fn clear() {
     walk.links = None
     judge.start()
 }
-fn main(args: []mut *u8) -> u8 {
-    if args.len < 5 {
-        con.write("ku-borrow IN TOKENS TREES OUT [-l FACTS | -a FACTS]\n")
-        return 1
-    }
-    // A little less than ku-parse leaves for the stack: what that has ends lower.
-    mem.start(1248)
-    oops.me = args[0]
-    oops.out = args[4]
-    trees.make(args[1], args[2], args[3])
-    mem.anew(3840 - 1248)
-    names.start(args[2])
-    load.open(args[3])
-    ids = load.word()
-    lines.start()
-    // What is known of the library, and what is to be written about it.
-    let more = args.len > 6 && args[5][0] == '-' && args[5][1] != '-'
-    let next_ = 5 + u16(more) * 2
-    writes = more && args[5][1] == 'l'
-    if more && !writes { given.load(args[6]) }
-    walk.nodes = ids + given.count
-    judge.nodes = walk.nodes
-    facts.start(walk.nodes + u16(put.nodes) + 1)
-    if writes { given.start(ids) }
-    base = mem.low
-    all = mem.high
-    oops.caught = true
-    clear()
-    // Behind a mistake it goes on from here.
-    if catch.keep(&catch.place) {
-        facts.again()
-        clear()
-    }
+// All functions of the program, one after the other.
+fn functions() {
     loop {
         if !ready { heading() }
         // What comes is of the function before only when it is a closure.
-        if !code() || held == 0 || text[0] != '.' { done() }
+        if !code() || held == 0 || names.text[0] != '.' { done() }
         ready = false
         if letter == 0 { break }
         if letter != 'O' {
@@ -169,12 +142,51 @@ fn main(args: []mut *u8) -> u8 {
         }
         walk.marks = false
     }
-    facts.sift()
+}
+fn mistakes() {
     var rest = facts.looks
     while let Some(l) = rest {
         say_(l)
         rest = l.next
     }
+}
+fn main(args: []mut *u8) -> u8 {
+    if args.len < 5 {
+        con.write("ku-borrow IN TOKENS TREES OUT [-l FACTS | -a FACTS]\n")
+        return 1
+    }
+    // A little less than ku-parse leaves for the stack: what that has ends lower.
+    mem.start(1248)
+    oops.me = args[0]
+    oops.out = args[4]
+    trees.make(args[1], args[2], args[3])
+    mem.anew(3840 - 1248)
+    room.start()
+    names.start(args[2])
+    load.open(args[3])
+    ids = load.word()
+    lines.start()
+    // What is known of the library, and what is to be written about it.
+    writes = args.len > 6 && str.eq(str.from(args[5]), "-l")
+    let more = writes || args.len > 6 && str.eq(str.from(args[5]), "-a")
+    let next_ = 5 + u16(more) * 2
+    if more && !writes { given.load(args[6]) }
+    walk.nodes = ids + given.count
+    judge.nodes = walk.nodes
+    facts.start(walk.nodes + u16(put.nodes) + 1)
+    if writes { given.start(ids) }
+    base = mem.low
+    all = mem.high
+    oops.caught = true
+    clear()
+    // Behind a mistake it goes on from here.
+    if catch.keep(&catch.place) {
+        facts.again()
+        clear()
+    }
+    functions()
+    facts.sift()
+    mistakes()
     load.close()
     if oops.count != 0 { oops.finish() }
     if writes { given.write(args[6]) }
@@ -183,7 +195,7 @@ fn main(args: []mut *u8) -> u8 {
     con.write(" bytes of the stage for views were free\n")
     return 0
 }
-fn say_(l: *facts.Look) {
+fn say_(l: ref facts.Look) {
     lines.file = l.file
     lines.say_(l.line)
     con.write("a view of ")
@@ -196,7 +208,6 @@ var writes: bool                // the library is made ahead
 var ready: bool                 // it was read, but not what follows
 var letter: u8
 var id: u16
-var text: [128]u8               // its name
 var held: u16
 var called: [128]u8             // the function at hand
 fn heading() {
@@ -209,8 +220,8 @@ fn heading() {
     let n = load.num()
     for i in 0..n {
         let c = load.byte()
-        if i < text.len {
-            text[i] = c
+        if i < names.text.len {
+            names.text[i] = c
             held = i + 1
         }
     }
@@ -222,18 +233,19 @@ fn record() {
         // Made ahead: it does what is written there.
         if letter == 'X' && given.count != 0 {
             mem.low = base
-            given.function(id, text[..held], ids)
+            given.function(id, names.text[..held], ids)
             base = mem.low
         }
         return
     }
     if writes && letter != 'L' {
         mem.low = base
-        given.name(id, text[..held])
+        given.name(id, names.text[..held])
         base = mem.low
     }
-    for i in 0..held { called[i] = text[i] }
-    fun(letter == 'U', id, called[..held])
+    for i in 0..held { called[i] = names.text[i] }
+    lines.name = called[..held]
+    fun(letter == 'U', id)
 }
 fn skip(k: u8) {
     match k {

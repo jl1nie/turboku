@@ -1,5 +1,4 @@
 // Where in the sources the tree at hand comes from.
-unsafe
 use con
 use load
 use say
@@ -10,14 +9,15 @@ pub var line: u16
 var phase: u8
 var main: []u8 = ""             // the name of the first file
 pub var file: []u8 = ""
+pub var name: []u8 = ""         // of the function at hand
 
 // Once, behind the head of the file.
 pub fn start() {
     main = load.text()
 }
-// The name of a function has that of its file in front, but in the first one; a closure is
-// where the last function was.
-pub fn of(name: []u8) {
+// `name` has that of its file in front, but in the first one; a closure is where the last
+// function was.
+pub fn named() {
     let f = str.until(name, '.')
     if f.len == 0 { return }
     if f.len == name.len { file = main } else { file = f }

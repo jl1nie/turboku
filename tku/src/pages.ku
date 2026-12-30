@@ -236,6 +236,27 @@ pub fn write(name: []u8, from: u16, to: u16) -> Result<u16, Error> {
     if !ok { return Err(Error("The disk is full")) }
     return Ok(to - from)
 }
+// Everything, one behind the other; its size goes to `full`.
+var full: u32
+fn collect(f: &os.File) -> bool {
+    var b: [16]u8
+    var ok = all_of(&f, temp("a", &b), 0, above) == above && text_part(&f, 0, text.len)
+    full = above + u32(text.len)
+    let was = below
+    while ok && below != 0 {
+        let n = u32(piece())
+        below -= n + 2
+        ok = n != 0 && all_of(&f, temp("b", &b), below, n) == n
+        full += n
+    }
+    below = was
+    if ok && rest {
+        // To the end of it, wherever that is.
+        let n = all_of(&f, str.until(&origin, 0), tail, 0xffffffff)
+        ok = n != 0
+    }
+    return ok
+}
 // All of it. The old file stays until the new one is complete. The number in Ok means nothing.
 pub fn save(name: []u8) -> Result<u16, Error> {
     if !any() {
@@ -247,21 +268,7 @@ pub fn save(name: []u8) -> Result<u16, Error> {
     let last = temp("c", &b)
     let s = format(&new, "{name[..files.folder(name)]}{last}")
     let f = os.creat(s)? "The file cannot be written"
-    var ok = all_of(&f, temp("a", &b), 0, above) == above && text_part(&f, 0, text.len)
-    var size = above + u32(text.len)
-    let was = below
-    while ok && below != 0 {
-        let n = u32(piece())
-        below -= n + 2
-        ok = n != 0 && all_of(&f, temp("b", &b), below, n) == n
-        size += n
-    }
-    below = was
-    if ok && rest {
-        // To the end of it, wherever that is.
-        let n = all_of(&f, str.until(&origin, 0), tail, 0xffffffff)
-        ok = n != 0
-    }
+    var ok = collect(&f)
     let _ = os.close(f)
     if ok { match os.rename(s, name) { Ok(_) => {}, Err(_) => ok = false } }
     if !ok {
@@ -269,6 +276,6 @@ pub fn save(name: []u8) -> Result<u16, Error> {
         return Err(Error("The disk is full"))
     }
     format(&origin, "{name}")
-    tail = size
+    tail = full
     return Ok(0)
 }

@@ -169,12 +169,7 @@ var made_listed: bool
 pub fn changed() { made[0] = 0 }
 // Whether it is there, and to compile it again would give the same.
 pub fn ready() -> bool { return str.eq(str.until(&made, 0), source()) && made_level == level && made_alone == alone && (made_listed || !listed && !debug) && os.is_there(program()) }
-// True when there is a program now. Otherwise the messages say why.
-pub fn compile() -> bool {
-    changed()
-    let s = source()
-    clear()
-    known = 0
+fn ask(s: []u8) -> Result<proc.Child, u8> {
     if str.eq(s, ".") { say("Compiling the project ...") } else {
         var note: [90]u8
         say(format(&note, "Compiling {s} ..."))
@@ -199,7 +194,15 @@ pub fn compile() -> bool {
         list[n + 1] = Some(&out[0])
         n += 2
     }
-    let Ok(c) = start_ku(&list, n) else {
+    return start_ku(&list, n)
+}
+// True when there is a program now. Otherwise the messages say why.
+pub fn compile() -> bool {
+    changed()
+    let s = source()
+    clear()
+    known = 0
+    let Ok(c) = ask(s) else {
         clear()
         say("There is no room for another program")
         return false

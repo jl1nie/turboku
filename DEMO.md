@@ -114,7 +114,6 @@ Change the text in `src/box.ku` once more and run `ku -O2`: it says `192 of 193 
 # time sh selfhost.sh
 === 1: made by /usr/lib/ku
 ku-lex (self/lex)
-14038 bytes, memory up to 3D5E
 ...
 === 2: made by /usr/src/ku/new1
 ...
@@ -140,7 +139,7 @@ The new compiler can be used as it is.
 # ./h2
 ```
 
-`sh selfhost.sh -O2` does the same with the optimized version.
+It compiles with `-O2`. `sh selfhost.sh -O1` does the same in less time. With `-O0` it does not work any more: the parts made that way are too large to compile themselves.
 
 ## 6. Race against C
 
@@ -182,7 +181,7 @@ On the Tang Nano 20K, running from microSD. Only the two marked "measured" were 
 |---|---|---|---|
 | Compile `tku` | **1 min 12 s** (measured) | about 1 min 40 s | about 3 min 30 s; from the second time about 1 min 50 s |
 | Compile the 9 programs of `ku` (once; before there was a `ku-borrow`) | about 8.5 min | about 11 min | about 19 min |
-| `selfhost.sh` (twice, and comparing) | **16 min 55 s** (measured) | about 22 min | about 38 min |
+| `selfhost.sh` (twice, and comparing) | **16 min 55 s** (measured, when it was still possible) | about 22 min | about 38 min |
 
 (The measurements are of the version before cleaning up at the end of scopes, and reading and writing files through the standard library, came in. The present version calculates about 10% more.)
 
@@ -196,7 +195,7 @@ Amounts of calculation counted in the emulator (including the work of FUZIX, in 
 | `ku` (`self/link`) | 58 | 669 | 153 |
 | `ku` (`tku`) | 379 | 2,644 | 775 |
 | `ku -O2` (`tku`, first time) | 1,182 | 3,551 | 1,016 |
-| `sh selfhost.sh` | 5,829 | 39,840 | 10,665 |
+| `sh selfhost.sh -O0` (at that time) | 5,829 | 39,840 | 10,665 |
 | `sh selfhost.sh -O1` | 7,791 | 44,686 | 11,837 |
 | `sh selfhost.sh -O2` | 14,423 | 52,262 | 13,622 |
 

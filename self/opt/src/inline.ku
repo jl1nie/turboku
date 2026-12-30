@@ -4,6 +4,7 @@ use mem
 use tree
 use load
 use simp
+use piece
 use look
 use syms
 use opt
@@ -328,7 +329,7 @@ fn body(e: ref tree.Ex, how: u8, t: Option<ref tree.Var>, y: Option<ref tree.Var
         v = Some(calls(x))
     } else {
         opt.add(&out, block(list))
-        if let Some(x) = to { v = Some(tree.use_of(x)) } else { v = Some(simp.int(1, 0)) }
+        if let Some(x) = to { v = Some(tree.use_of(x)) } else { v = Some(piece.int(1, 0)) }
     }
     deep -= 1
     syms.all[c.f].flags &= ~syms.ACTIVE

@@ -4,16 +4,18 @@
 //
 // Mistakes go to SAID. The next stage looks at the functions without any, and finds more of them.
 // With -c what nobody uses is looked at too.
-unsafe
 use con
 use mem
 use say
+use str
 use next
 use lex
+use spot
 use token
 use why
 use sy
-use fr
+use syms
+use make
 use decl
 use expr
 use stmt
@@ -23,17 +25,17 @@ use catch
 use oops
 
 // The one at hand; not in main, as a mistake leads back there.
-var at = say.NOWHERE as *sy.Sym
+var at: u16
 var all: u16                    // where the memory for one function starts
 var whole: u8                   // on the way through what may be unused: turns that are left
 // Reads what is used and writes it, until nothing new comes up.
-fn all_used(last: *sy.Sym) {
+fn all_used(last: u16) {
     while sy.todo != 0 || whole != 0 {
-        let s = at
+        let s = sy.of(at)
         let first = whole != 0
-        at = sy.after(s)
+        at = syms.after(at)
         if at == last {
-            at = sy.first
+            at = syms.first
             if whole != 0 { whole -= 1 }
         }
         if first && s.what & sy.KIND != sy.TYPE {
@@ -48,11 +50,26 @@ fn all_used(last: *sy.Sym) {
         sy.temps = u8(sy.TYPES)
         decl.now(s)
         lex.keep = false
-        fr.open(s)
+        make.open(s)
         lex.keep = true
         if s.what & sy.KIND == sy.FN {
             if s.flags & sy.EXT != 0 { put.known('X', s) } else { put.function(s, stmt.body(s), all) }
         } else if s.flags & sy.INIT != 0 { put.variable(s) } else { put.known('G', s) }
+    }
+}
+// All types are known: nobody would close what a node holds.
+fn nodes(last: u16) {
+    at = syms.first
+    while at != last {
+        let s = sy.of(at)
+        if s.what & sy.KIND == sy.TYPE && s.flags & sy.NODE != 0 {
+            if sy.has_owner(s.ty) {
+                make.open(s)
+                spot.wrong(why.A_NODE_CANNOT, sy.name(s))
+            }
+            s.pos = 0
+        }
+        at = syms.after(at)
     }
 }
 fn main(args: []mut *u8) -> u8 {
@@ -64,16 +81,16 @@ fn main(args: []mut *u8) -> u8 {
     oops.me = args[0]
     lex.start(args[1])
     oops.out = args[3]
-    sy.start()
-    fr.expr = expr.expr
-    fr.stmt = stmt.stmt
-    fr.block = stmt.block
-    fr.value = stmt.value
+    syms.start()
+    make.expr = expr.expr
+    make.stmt = stmt.stmt
+    make.block = stmt.block
+    make.value = stmt.value
     file.start(args[2])
     file.word(0)
     let top = mem.high
     for f in 0..lex.many {
-        for t in &lex.tables[..lex.parts] {
+        for t in &lex.tables {
             if t.file == f {
                 lex.seek(f, t.at)
                 decl.names()
@@ -82,33 +99,23 @@ fn main(args: []mut *u8) -> u8 {
     }
     mem.high = top + u16(lex.parts) * sizeof(lex.Table)
     // What is in the structs and enums. The rest is looked at when it is used.
-    let last = mem.at(mem.low) as *sy.Sym
-    at = sy.first
+    let last = syms.end()
+    at = syms.first
     while at != last {
-        if at.what & sy.KIND == sy.TYPE { decl.head(at) }
-        at = sy.after(at)
+        let s = sy.of(at)
+        if s.what & sy.KIND == sy.TYPE { decl.head(s) }
+        at = syms.after(at)
     }
-    decl.lists = mem.at(mem.low)
-    // All types are known: nobody would close what a node holds.
-    at = sy.first
-    while at != last {
-        if at.what & sy.KIND == sy.TYPE && at.flags & sy.NODE != 0 {
-            if sy.has_owner(at.ty) {
-                fr.open(at)
-                lex.wrong(why.A_NODE_CANNOT, sy.name(at))
-            }
-            at.pos = 0
-        }
-        at = sy.after(at)
-    }
-    lex.file = 1
-    let Some(main) = sy.find(1, token.MAIN) else { lex.bad(why.THERE_IS_NO_FN) }
+    decl.lists = syms.end()
+    nodes(last)
+    spot.file = 1
+    let Some(main) = syms.find(1, token.MAIN) else { spot.bad(why.THERE_IS_NO_FN) }
     decl.now(main)
     sy.use_(main)
-    at = main
+    at = syms.number(main)
     // Behind a mistake it goes on from here.
     // The first function in the file has to be main, so the first turn begins behind it.
-    if args.len > 4 && args[4][1] == 'c' { whole = 2 }
+    if args.len > 4 && str.eq(str.from(args[4]), "-c") { whole = 2 }
     let next_ = 4 + u16(whole != 0)
     all = mem.high
     oops.caught = true

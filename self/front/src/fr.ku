@@ -1,32 +1,28 @@
-// Trees while they are made: what they consist of, and places. The lowest of the files that read
-// the program: decl, ops, take, chain, expr and stmt, each of which uses only those before it.
+// Trees as ku-parse makes them (its make.ku) and ku-borrow writes them (its put.ku).
 unsafe
 use mem
-use lex
-use token
-use why
 use sy
 
 // Values and places begin with op, ty and a; statements with op, ty and next. Behind that each has
 // what it needs: see `bare`.
-pub struct Node { op: u8, ty: u8, a: *Node, val: u16 }
-pub struct Two { op: u8, ty: u8, a: *Node, b: *Node, val: u16, len: u16 } // the last two: only of an ELEM
+pub struct Node { op: u8, ty: u8, a: ref Node, val: u16 } new mem.take
+pub struct Two { op: u8, ty: u8, a: ref Node, b: ref Node, val: u16, len: u16 } new mem.take // the last two: only of an ELEM
 // how: 1 below zero, 2 the end of a range, 3 any type may cut it; high: the word above.
-pub struct Const { op: u8, ty: u8, high: u16, val: u16, how: u8 }
-pub struct Text { op: u8, ty: u8, len: u16, val: u16 } // val: where it is
-pub struct Call { op: u8, ty: u8, args: Option<*Item>, what: *sy.Sym } // MAKE, with val, and CALLV as well
-pub struct Do { op: u8, ty: u8, first: Option<*St>, b: *Node }
-pub struct Item { next: Option<*Item>, a: *Node }
+pub struct Const { op: u8, ty: u8, high: u16, val: u16, how: u8 } new mem.take
+pub struct Text { op: u8, ty: u8, text: []u8 } new mem.take
+pub struct Call { op: u8, ty: u8, args: Option<ref Item>, what: ref sy.Sym } new mem.take // MAKE, with val, and CALLV as well
+pub struct Do { op: u8, ty: u8, first: Option<ref St>, b: ref Node } new mem.take
+pub struct Item { next: Option<ref Item>, a: ref Node } new mem.take
 // Statements.
-pub struct St { op: u8, ty: u8, next: Option<*St>, a: *Node, b: *Node, val: u8 }
+pub struct St { op: u8, ty: u8, next: Option<ref St>, a: ref Node, b: ref Node, val: u8 } new mem.take
 // ty: 1 and how many lines it is behind `first`, less 254 as often as that goes; 0 when it is
 // not the first of a statement in the source.
 pub const NEW: u8 = 255         // the same, of an IF or LOOP whose variables get no line of their own
-pub struct If { op: u8, ty: u8, next: Option<*St>, a: Option<*Node>, then: Option<*St>, other: Option<*St> }
-pub struct Loop { op: u8, ty: u8, next: Option<*St>, a: Option<*Node>, body: Option<*St>, step: Option<*St>, stays: bool } // no break leaves it
-pub struct Match { op: u8, ty: u8, next: Option<*St>, a: *Node, arms: Option<*Arm> }
-pub struct Arm { next: Option<*Arm>, keys: Option<*Item>, body: Option<*St> } // without keys: all the others
-pub struct Ret { op: u8, ty: u8, next: Option<*St>, a: Option<*Node> }
+pub struct If { op: u8, ty: u8, next: Option<ref St>, a: Option<ref Node>, then: Option<ref St>, other: Option<ref St> } new mem.take
+pub struct Loop { op: u8, ty: u8, next: Option<ref St>, a: Option<ref Node>, body: Option<ref St>, step: Option<ref St>, stays: bool } new mem.take // no break leaves it
+pub struct Match { op: u8, ty: u8, next: Option<ref St>, a: ref Node, arms: Option<ref Arm> } new mem.take
+pub struct Arm { next: Option<ref Arm>, keys: Option<ref Item>, body: Option<ref St> } new mem.take // without keys: all the others
+pub struct Ret { op: u8, ty: u8, next: Option<ref St>, a: Option<ref Node> } new mem.take
 // Values.
 pub const CONST: u8 = 1
 pub const STR: u8 = 2
@@ -103,24 +99,18 @@ pub const FORMAT: u16 = 0x8000
 pub struct Var {
     op: u8
     ty: u8
-    me: *Var
+    me: Option<ref Var>
     val: u16
     name: u16
-    next: Option<*Var>
-    more: Option<*Var>
+    next: Option<ref Var>
+    more: Option<ref Var>
     flags: u8
     how: u8                     // in how many closures it is
     id: u16
     lo: u16                     // while VRANGE; 1: given by its address, 2: made without a value,
                                 // 3: a pointer that stays the number `hi`
     hi: u16
-}
-pub fn variable(ty: u8, n: u16, flags: u8) -> *Var {
-    let v = mem.take(sizeof(Var)) as *Var
-    sy.seen(ty)
-    v.* = Var(LOCAL, ty, v, 0, n, fun.vars, None, flags, level, 0, 0, 0)
-    return v
-}
+} new mem.take
 pub const VMUT: u8 = 1
 pub const VLENT: u8 = 2
 pub const VREAD: u8 = 4         // lent for reading
@@ -130,38 +120,34 @@ pub const VRANGE: u8 = 32       // from lo to hi in its loop
 pub const VCAUGHT: u8 = 64      // used by a closure; when all is known, hi: its place among those
 pub const VUSED: u8 = 128       // of the last parameter of a closure: where outer variables are
 // A closure of the function at hand.
-pub struct Clo { next: Option<*Clo>, body: Option<*St>, all: Option<*Var>, result: Option<*Var>, env: *Var, id: u16, ret: u8, line: u16 }
-pub var closures: Option<*Clo>
-pub var level: u8
-pub const LEVELS: u8 = 4
-pub var envs: [LEVELS]Option<*Var>
-pub struct List { head: Option<*St>, last: Option<*St> }
+pub struct Clo { next: Option<ref Clo>, body: Option<ref St>, all: Option<ref Var>, result: Option<ref Var>, env: ref Var, id: u16, ret: u8, line: u16 } new mem.take
+pub var closures: Option<ref Clo>
 // What belongs to the function or closure at hand.
 pub struct Fun {
-    vars: Option<*Var>          // those in sight, the newest first
-    all: Option<*Var>           // the oldest first
-    newest: Option<*Var>
-    result: Option<*Var>        // where the caller wants a large result
+    vars: Option<ref Var>          // those in sight, the newest first
+    all: Option<ref Var>           // the oldest first
+    newest: Option<ref Var>
+    result: Option<ref Var>        // where the caller wants a large result
     // Where the value goes that the last statement of a block gives: into this variable, or back
     // to the caller. sink: its type, VOID when nobody wants it.
-    goal: Option<*Node>
+    goal: Option<ref Node>
     sink: u8
     ret: u8
     loops: u8
     fails: bool                 // main, which gives a Result<u8, Error>
 }
 pub var fun: Fun
-pub struct Items { head: Option<*Item>, last: Option<*Item> }
-pub fn bare(op: u8, ty: u8) -> *Node {
+pub fn bare(op: u8, ty: u8) -> ref Node {
     let size = bytes(op)
-    let n = mem.take(size) as *Node
+    let p = mem.take(size)
+    let n = made(p as u16)
     sy.seen(ty)
     n.op = op
     n.ty = ty
-    (n as *St).next = None
+    as_st(n).next = None
     n.val = 0
     // What is behind these.
-    for i in (6..size).rev() { (n as *u8)[i] = 0 }
+    for i in (6..size).rev() { p[i] = 0 }
     return n
 }
 pub fn bytes(op: u8) -> u16 {
@@ -170,388 +156,60 @@ pub fn bytes(op: u8) -> u16 {
     if op == SET || op == INIT { return 9 }
     return 6 + u16(op == MATCH) * 2
 }
-pub fn one(op: u8, ty: u8, a: *Node) -> *Node {
+pub fn one(op: u8, ty: u8, a: ref Node) -> ref Node {
     let n = bare(op, ty)
     n.a = a
     return n
 }
-pub fn taken_as(ty: u8, a: *Node) -> *Node { return one(CAST, ty, a) }
-pub fn node(op: u8, ty: u8, a: *Node, b: *Node) -> *Node {
-    let n = one(op, ty, a) as *Two
-    n.b = b
-    return n as *Node
-}
-pub fn compare(op: u8, a: *Node, b: *Node) -> *Node { return node(op, sy.BOOL, a, b) }
-// Compares it to a number of its type.
-pub fn against(op: u8, a: *Node, v: u16) -> *Node { return compare(op, a, constant(a.ty, v)) }
-pub fn unless(a: *Node) -> *Node { return one(LNOT, sy.BOOL, a) }
-pub var acts: u8                    // calls and DOs, for who asks if there is one more
-pub fn call_of(op: u8, ty: u8, args: Option<*Item>) -> *Call {
-    acts += 1
-    let c = bare(op, ty) as *Call
-    c.args = args
-    return c
-}
-pub var makes: u8                   // how many of those are MAKEs
-pub fn made(ty: u8, args: Option<*Item>, val: u16) -> *Node {
-    let n = call_of(MAKE, ty, args) as *Node
-    makes += 1
-    n.val = val
-    return n
-}
-pub fn statement(op: u8) -> *If { return bare(op, 0) as *If }
-pub fn does(op: u8, a: *Node) -> *St {
-    let s = bare(op, 0) as *St
-    s.a = a
-    return s
-}
-fn gets(op: u8, to: *Node, from: *Node) -> *St {
-    let s = does(op, to)
-    s.b = from
-    return s
-}
-pub fn set(to: *Node, from: *Node) -> *St { return gets(SET, to, from) }
-fn init(to: *Node, from: *Node) -> *St { return gets(INIT, to, from) }
-pub fn if_of(a: *Node) -> *If {
-    let s = statement(IF)
-    s.a = Some(a)
-    return s
-}
-pub fn when(a: *Node, then: *St) -> *St {
-    let s = if_of(a)
-    s.then = Some(then)
-    return s as *St
-}
-pub fn add(l: &mut List, n: *St) {
-    if let Some(k) = l.last { k.next = Some(n) } else { l.head = Some(n) }
-    l.last = Some(n)
-}
-// A variable gets its first value, or something gets another one.
-pub fn starts(l: &mut List, v: *Node, e: *Node) { add(&l, init(v, e)) }
-pub fn sets(l: &mut List, v: *Node, e: *Node) { add(&l, set(v, e)) }
-// Any number of statements.
-pub fn join(l: &mut List, n: Option<*St>) {
-    var rest = n
-    while let Some(s) = rest {
-        rest = s.next
-        add(&l, s)
-    }
-}
-pub fn item(l: &mut Items, e: *Node) {
-    let n = mem.take(sizeof(Item)) as *Item
-    n.* = Item(None, e)
-    if let Some(k) = l.last { k.next = Some(n) } else { l.head = Some(n) }
-    l.last = Some(n)
-}
+// Nodes begin alike, and what is behind that depends on op: who knows what it is takes it for that.
+// Nobody looks whether it is right: these are the only places where one is taken for another.
+fn made(n: u16) -> ref Node { return ((&n) as *ref Node).* }
+pub fn as_two(n: ref Node) -> ref Two { return ((&n) as *ref Two).* }
+pub fn as_num(n: ref Node) -> ref Const { return ((&n) as *ref Const).* }
+pub fn of_num(n: ref Const) -> ref Node { return ((&n) as *ref Node).* }
+pub fn as_text(n: ref Node) -> ref Text { return ((&n) as *ref Text).* }
+pub fn as_call(n: ref Node) -> ref Call { return ((&n) as *ref Call).* }
+pub fn as_do(n: ref Node) -> ref Do { return ((&n) as *ref Do).* }
+pub fn as_var(n: ref Node) -> ref Var { return ((&n) as *ref Var).* }
+pub fn as_st(n: ref Node) -> ref St { return ((&n) as *ref St).* }
+// What a GLOB has at a.
+pub fn as_sym(n: ref Node) -> ref sy.Sym { return ((&n) as *ref sy.Sym).* }
+pub fn as_loop(n: ref St) -> ref Loop { return ((&n) as *ref Loop).* }
+pub fn as_match(n: ref St) -> ref Match { return ((&n) as *ref Match).* }
+pub fn as_ret(n: ref St) -> ref Ret { return ((&n) as *ref Ret).* }
 // Types of a number that nothing has decided yet, and of a condition with `let` in it. Only
 // nodes have them.
 pub const LIT: u8 = 8
 pub const COND: u8 = 9
-pub fn number(below: u8, v: u16) -> *Node {
-    let n = bare(CONST, LIT) as *Const
+pub fn number(below: u8, v: u16) -> ref Node {
+    let n = as_num(bare(CONST, LIT))
     n.val = v
     n.how = below
     if below != 0 { n.high = 0xffff }
-    return n as *Node
+    return of_num(n)
 }
-pub fn constant(ty: u8, v: u16) -> *Node {
+pub fn constant(ty: u8, v: u16) -> ref Node {
     let n = number(0, v)
     n.ty = ty
     return n
 }
-pub fn nothing_at_all() -> *Node { return constant(sy.VOID, 0) }
-pub fn how(n: *Node) -> u8 { return (n as *Const).how }
-pub fn high(n: *Node) -> u16 { return (n as *Const).high }
-fn big(n: *Node) -> u16 {
-    if how(n) == 0 {
-        if high(n) != 0 { return 3 }
-        return u16(n.val > 32767)
-    }
-    return u16(how(n) == 1 && (high(n) != 0xffff || n.val < 0x8000)) << 2
-}
-// The type of a node: its kind, and what it was found out to be.
-pub fn kind(n: *Node) -> u8 { return sy.k(n.ty) }
-pub fn typed(n: *Node) -> u8 { return sy.res(n.ty) }
-pub fn firm(n: *Node) {
-    if n.op == CHAIN || n.op == RANGE { lex.bad(why.A_CHAIN_IS) }
-    if n.ty == LIT { n.ty = sy.fresh(sy.INT, 0, 0, big(n)) }
-}
-pub fn agree(n: *Node, t: u8) -> bool {
-    let k = sy.k(t)
-    if k == sy.ANY { firm(n) }
-    if n.ty == LIT {
-        if !sy.is_int(t) { return false }
-        if k == sy.INT { sy.tn[sy.res(t)] |= big(n) }
-        n.ty = t
-        return true
-    }
-    return sy.unify(n.ty, t)
-}
-// The type is known, and has to be this.
-pub fn same(n: *Node, t: u8) { if !sy.unify(n.ty, t) { sy.differ(t, n.ty) } }
-pub fn expect(n: *Node, t: u8) { if !agree(n, t) { sy.differ(t, n.ty) } }
-pub fn integer(n: *Node) {
-    if n.ty == LIT { return }
-    if kind(n) == sy.ANY { sy.unify(sy.unknown(sy.INT), n.ty) }
-    if !sy.is_int(n.ty) { lex.bad(why.EXPECTED_AN_INTEGER) }
-}
-pub fn is_place(n: *Node) -> bool { return n.op >= LOCAL && n.op <= DEREF }
-pub fn part(n: *Node, off: u16, ty: u8) -> *Node {
-    let r = one(n.op, ty, n.a)
-    r.val = n.val + off
-    return r
-}
-// The first byte: which variant it is.
-pub fn tag(n: *Node) -> *Node { return part(n, 0, sy.U8) }
-pub fn local(v: *Var) -> *Node { return v as *Node }
-pub fn declare(ty: u8, n: u16, flags: u8) -> *Var {
-    let v = variable(ty, n, flags)
-    fun.vars = Some(v)
-    if let Some(k) = fun.newest { k.more = fun.vars } else { fun.all = fun.vars }
-    fun.newest = fun.vars
-    return v
-}
-// One without a name.
-pub fn fresh(ty: u8, flags: u8) -> *Var { return declare(ty, 0, flags) }
-// A new variable without a name.
-pub fn temp(ty: u8) -> *Node { return local(fresh(ty, 0)) }
-pub fn address(n: *Node) -> *Node {
-    if n.op == LOCAL { (n.a as *Var).flags |= VADDR }
-    if n.op == DEREF && n.val == 0 {
-        if n.a.op == LOCAL { return taken_as(sy.ptr(n.ty), n.a) }
-        n.a.ty = sy.ptr(n.ty)
-        return n.a
-    }
-    return one(ADDR, sy.ptr(n.ty), n)
-}
-// Where a pointer leads that never changes, if a number in the source says so: there may be a
-// device, and the next stages have to see that.
-pub fn leads_to(e: *Node) -> *Node {
-    if e.op == LOCAL {
-        let v = e.a as *Var
-        if v.lo == 3 { return constant(v.ty, v.hi) }
-    }
-    if e.op != GLOB { return e }
-    let s = e.a as *sy.Sym
-    if s.flags & (sy.MUT | sy.INIT) != sy.INIT || sy.k(s.ty) != sy.PTR { return e }
-    let was = lex.here()
-    var r = e
-    first_value(s)
-    if lex.tok == token.NUM || lex.tok == token.TYPED { r = exact(s.ty) }
-    lex.return_to(&was)
-    return r
-}
-// Goes to the first value of a variable.
-pub fn first_value(s: *sy.Sym) {
-    open(s)
-    // The last of a type may be `>=`.
-    while lex.tok != '=' && lex.tok != token.GE { lex.next() }
-    lex.next()
-}
-pub fn deref(e: *Node) -> *Node {
-    let p = leads_to(e)
-    if p.op == ADD || p.op == ELEM { p.a = leads_to(p.a) }
-    let t = sy.to(p.ty)
-    if p.op == ADDR { return part(p.a, 0, t) }
-    if p.op == ADD && (p as *Two).b.op == CONST {
-        let r = one(DEREF, t, p.a)
-        r.val = (p as *Two).b.val
-        return r
-    }
-    return one(DEREF, t, p)
-}
-pub fn after(l: &List, n: *Node) -> *Node {
-    if l.head == None { return n }
-    return behind(l.head, n)
-}
-pub fn behind(l: Option<*St>, n: *Node) -> *Node {
-    let d = bare(DO, n.ty) as *Do
-    acts += 1
-    d.first = l
-    d.b = n
-    return d as *Node
-}
-// A place with this value.
-pub fn placed(n: *Node) -> *Node {
-    if is_place(n) { return n }
-    firm(n)
-    let v = fresh(n.ty, VADDR)
-    let d = behind(Some(init(local(v), n)), one(ADDR, sy.ptr(n.ty), local(v)))
-    return one(DEREF, n.ty, d)
-}
-// What can be written down twice.
-pub fn simple(n: *Node) -> bool {
-    return n.op == LOCAL || n.op == GLOB || n.op == CONST || n.op == DEREF && (n.a.op == LOCAL || n.a.op == CONST || n.a.op == OFF && n.a.a.op == LOCAL)
-}
-// In a new variable.
-pub fn kept(n: *Node, out: &mut List) -> *Node {
-    firm(n)
-    let v = fresh(n.ty, 0)
-    starts(&out, local(v), n)
-    return local(v)
-}
-// The same value for more than one use; statements go to `out`.
-pub fn once(n: *Node, out: &mut List) -> *Node {
-    if n.op == CONST || n.op == LOCAL && (n.a as *Var).flags & (VMUT | VADDR) == 0 { return n }
-    return kept(n, &out)
-}
-pub fn place_once(n: *Node, out: &mut List) -> *Node {
-    if simple(n) { return n }
-    if !is_place(n) { return kept(n, &out) }
-    let v = fresh(sy.ptr(n.ty), 0)
-    starts(&out, local(v), address(n))
-    return one(DEREF, n.ty, local(v))
-}
-fn refuse(v: *Var, t: u8) -> ! {
-    if v.name != 0 { lex.wrong(t, v.name) }
-    lex.bad(t)
-}
-// The variable that `e` is or is a part of.
-pub fn holder(e: *Node) -> Option<*Var> {
-    var n = e
-    if n.op == DEREF {
-        n = n.a
-        if n.op == OFF { return Some((n as *Two).b as *Var) }
-        if n.op == DEREF && n.a.op == OFF { n = (n.a as *Two).b } else if n.op != LOCAL { return None }
-        // A parameter that comes by its address, but belongs to the function.
-        let v = n.a as *Var
-        if v.lo != 1 || v.flags & VLENT == 0 { return None }
-        return Some(v)
-    }
-    if n.op != LOCAL { return None }
-    return Some(n.a as *Var)
-}
-// A value with an owner cannot leave this place.
-fn stuck(n: *Node) -> ! {
-    if n.op == DEREF && n.a.op == LOCAL && (n.a.a as *Var).flags & VLENT != 0 && n.val == 0 { refuse(n.a.a as *Var, why.IS_ONLY_LENT) }
-    lex.bad(why.THIS_HAS_AN)
-}
-pub fn inside(s: *sy.Sym) { if s.flags & sy.OWN != 0 && s.what & sy.FILE != lex.file { lex.wrong(why.IS_AN_OWN, sy.name(s)) } }
-// The variable that this is, if it is a whole one.
-fn variable_of(n: *Node) -> Option<*Node> {
-    var v = n
-    if n.op == DEREF && n.a.op == LOCAL && (n.a.a as *Var).lo == 1 { v = n.a }
-    if v.op != LOCAL || n.val != 0 || n != v && (v.a as *Var).flags & VLENT == 0 || n == v && v.ty != (v.a as *Var).ty { return None }
-    return Some(v.a)
-}
-// `e` is taken apart here, and names have been given: the next stage but one finds out what
-// becomes of the other parts.
-pub fn apart(l: &mut List, e: *Node) { if sy.owners && let Some(v) = variable_of(e) { add(&l, does(APART, v)) } }
-// A part with an owner gets a name. It can only leave a variable, or what had no place.
-pub fn leaves(e: *Node, place: bool) { if place && variable_of(e) == None { stuck(e) } }
-pub fn stay(l: &mut List, old: Option<*Var>) {
-    var rest = fun.vars
-    while let Some(v) = rest && rest != old {
-        if v.name != 0 && (sy.owns || v.flags & VADDR != 0) { add(&l, does(OVER, local(v))) }
-        rest = v.next
-    }
-    fun.vars = old
-}
-pub fn writable(n: *Node) {
-    if n.op == LOCAL || n.op == DEREF && n.a.op == OFF {
-        var v = n.a as *Var
-        if n.op == DEREF { v = (n.a as *Two).b as *Var }
-        if v.flags & VMUT == 0 { refuse(v, why.DOES_NOT_CHANGE) }
-        // A part of it changes: that needs memory.
-        if n != v as *Node { v.flags |= VADDR }
-    }
-    if n.op == GLOB {
-        let s = n.a as *sy.Sym
-        if s.flags & sy.MUT == 0 { lex.wrong(why.DOES_NOT_CHANGE, sy.name(s)) }
-    }
-    if n.op == DEREF && (n.a.op == LOCAL || n.a.op == DEREF && n.a.a.op == OFF) {
-        var v = n.a.a as *Var
-        if n.a.op == DEREF { v = (n.a.a as *Two).b as *Var }
-        if v.flags & VREAD != 0 { refuse(v, why.IS_ONLY_LENT_FOR) }
-    }
-    if !is_place(n) { lex.bad(why.THIS_CANNOT_BE) }
-}
-// Keeps the bits that the type has.
-pub fn cut(e: *Node, ty: u8) {
-    let n = e as *Const
-    let k = sy.k(ty)
-    n.how = 0
-    n.ty = ty
-    if k == sy.U32 { return }
-    if k == sy.U8 || k == sy.I8 || k == sy.BOOL { n.val &= 255 }
-    if k == sy.I8 && n.val > 127 { n.val |= 0xff00 }
-    if k == sy.I32 { if n.high > 32767 { n.how = 1 } } else {
-        n.high = 0
-        if (k == sy.I8 || k == sy.I16) && n.val > 32767 {
-            n.how = 1
-            n.high = 0xffff
-        }
-    }
-}
-// In a constant every step must fit its type; elsewhere what is too much is cut off.
-pub var strict: bool
-pub fn settle(e: *Node) {
-    let v = e.val
-    let h = high(e)
-    let w = how(e)
-    cut(e, e.ty)
-    if strict && w != 3 && (v != e.val || h != high(e) || (w != 0) != (how(e) != 0)) { lex.bad(why.THIS_NUMBER_DOES) }
-}
-pub fn open(s: *sy.Sym) { lex.go(s.what & sy.FILE, s.pos) }
-// A constant, of type `t` if that is given.
-pub fn exact(t: u8) -> *Node {
-    let was = strict
-    strict = true
-    let n = expr()
-    if n.op != CONST { lex.bad(why.EXPECTED_A_CONSTANT) }
-    if t != sy.VOID {
-        expect(n, t)
-        settle(n)
-    }
-    strict = was
-    return n
-}
-pub fn looping(b: Option<*St>) -> *Loop {
-    let r = statement(LOOP) as *Loop
-    r.body = b
-    return r
-}
-// A name for a part of what is taken apart.
-pub fn bind(l: &mut List, v: *Node, e: *Node) {
-    let i = init(v, e)
-    i.val = 1
-    add(&l, i)
-}
-pub var chained: bool
-pub fn word(n: u16) -> *Node { return constant(sy.U16, n) }
+pub fn how(n: ref Node) -> u8 { return ((&n) as *ref Const).*.how }
+pub fn high(n: ref Node) -> u16 { return ((&n) as *ref Const).*.high }
+pub fn local(v: ref Var) -> ref Node { return ((&v) as *ref Node).* }
 pub var first: u16              // its first line
-
-
-// An expression has closures in it, a closure statements, and a statement expressions: these go
-// round, and files cannot. Who is below them calls them through here; `main` says what they are.
-pub var expr: fn() -> *Node = no_expr
-pub var stmt: fn(&mut List) = no_stmt
-pub var block: fn() -> Option<*St> = no_block
-pub var value: fn(u8) -> *Node = no_value
-fn no_expr() -> *Node { lex.bad(why.EXPECTED_AN_EXPRESSION) }
-fn no_stmt(l: &mut List) { no_expr() }
-fn no_value(t: u8) -> *Node { lex.bad(why.EXPECTED_AN_EXPRESSION) }
-fn no_block() -> Option<*St> { lex.bad(why.EXPECTED_AN_EXPRESSION) }
 
 // Going over lists with `for`, from l on. The next one is looked for when it is asked for: what a
 // turn puts behind its own comes too.
-pub struct EachSt { at: Option<*St>, on: bool } next next_st
-pub fn sts(l: Option<*St>) -> EachSt { return EachSt(l, false) }
-fn next_st(w: &mut EachSt) -> Option<*St> {
+pub struct EachItem { at: Option<ref Item>, on: bool } next next_item
+pub fn items(l: Option<ref Item>) -> EachItem { return EachItem(l, false) }
+fn next_item(w: &mut EachItem) -> Option<ref Item> {
     if w.on && let Some(x) = w.at { w.at = x.next }
     w.on = true
     return w.at
 }
-pub struct EachItem { at: Option<*Item>, on: bool } next next_item
-pub fn items(l: Option<*Item>) -> EachItem { return EachItem(l, false) }
-fn next_item(w: &mut EachItem) -> Option<*Item> {
-    if w.on && let Some(x) = w.at { w.at = x.next }
-    w.on = true
-    return w.at
-}
-pub struct EachArm { at: Option<*Arm>, on: bool } next next_arm
-pub fn arms(l: Option<*Arm>) -> EachArm { return EachArm(l, false) }
-fn next_arm(w: &mut EachArm) -> Option<*Arm> {
+pub struct EachArm { at: Option<ref Arm>, on: bool } next next_arm
+pub fn arms(l: Option<ref Arm>) -> EachArm { return EachArm(l, false) }
+fn next_arm(w: &mut EachArm) -> Option<ref Arm> {
     if w.on && let Some(x) = w.at { w.at = x.next }
     w.on = true
     return w.at

@@ -1,23 +1,88 @@
 // Trees with types, as the stage before wrote them; its fr.ku has the same numbers.
-unsafe
 use mem
 use sy
 
 // ---- trees ----
-pub struct Node { op: u8, ty: u8, val: u16, a: *Node, b: *Node, len: u16 }
-// Nodes are cut behind what they use. Some look different: see who has which.
-pub struct Const { op: u8, ty: u8, val: u16, how: u16, high: u16 } // how: 2 the end of a range
-pub struct Call { op: u8, ty: u8, val: u16, args: Option<*Item>, what: u16 } // MAKE as well
-pub struct Do { op: u8, ty: u8, val: u16, first: Option<*St>, b: *Node }
-pub struct Item { op: u8, ty: u8, next: Option<*Item>, a: *Node }
+// off: bytes behind the place. mark: while there are values with owners, what the place is in:
+// twice the number `moves` has for the variable, and 1 more for all of it.
+pub enum Node {
+    ty: u8
+    Const(u16, u16, bool)       // the high word behind the low one; whether it is the end of a range
+    Str(u16)                    // which text
+    Local(ref Var, u16, u16)    // off, mark
+    Glob(u16, u16)              // its number, off
+    Deref(ref Node, u16, u16)   // of an address: off, mark
+    Addr(ref Node, bool)        // of a place; whether something may give it a value there
+    Call(Call)
+    Make(u16, Option<ref Item>) // 0 for a struct, or 1 + the variant
+    Pair(ref Node, ref Node)    // a slice: address, length
+    Do(Option<ref St>, ref Node) // statements first, then the value
+    Un(ref Node, u8)            // CAST, NEG, NOT, LNOT
+    Bin(ref Node, ref Node, u8) // LAND to SHR
+    Elem(ref Node, ref Node, u16, u16) // the address b times this behind a; how many there are, or 0
+    // a, which has to be less than b, or with `upto` may be b too. sure: it is.
+    Check(ref Node, ref Node, bool, bool)
+    Used(ref Node, u8)          // a value with the address of this variable
+} new mem.take
+// what: its number. to: who gets what is given, when that is asked.
+pub struct Call { what: u16, args: Option<ref Item>, to: Option<ref Known> }
+pub struct Item { next: Option<ref Item>, a: ref Node } new mem.take
 // Statements.
-pub struct St { op: u8, ty: u8, val: u16, a: *Node, b: *Node, next: Option<*St> }
-pub struct If { op: u8, ty: u8, other: Option<*St>, a: Option<*Node>, then: Option<*St>, next: Option<*St> }
-pub struct Loop { op: u8, ty: u8, step: Option<*St>, a: Option<*Node>, body: Option<*St>, next: Option<*St> }
-pub struct Match { op: u8, ty: u8, val: u16, a: *Node, arms: Option<*Arm>, next: Option<*St> }
-pub struct Arm { op: u8, ty: u8, val: u16, keys: Option<*Item>, body: Option<*St>, next: Option<*Arm> }
-pub struct Ret { op: u8, ty: u8, val: u16, a: Option<*Node> }
-// Values.
+pub enum St {
+    next: Option<ref St>
+    Set(Set)
+    Expr(ref Node)
+    Panic(ref Node)
+    If(If)
+    Loop(Loop)
+    Match(ref Node, Option<ref Arm>)
+    Break
+    Continue
+    Return(Option<ref Node>, bool) // whether it is worked out behind all that is dropped
+    Never                       // what was called before does not come back
+    Line(u16)                   // where the next statement starts
+    // Only in functions with owned values, for `moves`:
+    Fail                        // a condition does not hold, and what it has taken ends here
+    Owner(u8, u8)               // a variable, and APART to OVER
+    Point(Point)
+    Start                       // the head of a list, so that something can come behind it
+} new mem.take
+// new: the place has no value yet. stays: b stays what it is.
+pub struct Set { a: ref Node, b: ref Node, new: bool, stays: bool }
+pub struct If { a: Option<ref Node>, then: Option<ref St>, other: Option<ref St>, whole: bool }
+// While a, if it has one. until: a is looked at after a turn; it goes from `from` on.
+// how: 1 as an expression has it, 2 a break leaves it.
+pub struct Loop { a: Option<ref Node>, body: Option<ref St>, step: Option<ref St>, until: bool, how: u8, from: u16 }
+pub struct Arm { next: Option<ref Arm>, keys: Option<ref Item>, body: Option<ref St> } new mem.take // without keys: all the others
+// Values may be dropped here. late: that comes behind the value of the next statement.
+pub struct Point { n: u16, late: bool, before: Option<ref St>, of: ref Fun }
+// One function that was read, of which none is written before `moves` has seen them all.
+pub struct Fun {
+    next: Option<ref Fun>
+    number: u16
+    name: []u8
+    ret: u8
+    first: u16                  // its lines
+    line: u16
+    all: Option<ref Var>
+    result: Option<ref Var>
+    body: Option<ref St>
+} new mem.take
+// What is known of a function by its calls: see `reach`.
+pub struct Span { lo: i16, hi: i16 }
+pub struct Known {
+    next: Option<ref Known>
+    id: u16
+    place: u32                  // in the file
+    state: u8
+    grew: u8
+    many: u8                    // how many it calls
+    calls: Option<ref Calls>
+    spans: []mut Span           // the numbers and slices that it gets, and what they can be
+} new mem.keep
+pub struct Calls { next: Option<ref Calls>, to: ref Known } new mem.keep
+
+// The same in the file.
 pub const CONST: u8 = 1
 pub const STR: u8 = 2           // val: the text
 pub const LOCAL: u8 = 3         // a: Var, val: offset
@@ -82,20 +147,18 @@ pub const USED: u8 = 61         // a value a with the address of the variable va
 // next statement; a: the point before it, b: its function.
 pub const POINT: u8 = 60
 
-// It starts like a node, and is the node of all its uses.
+
 pub struct Var {
-    op: u8
     ty: u8
-    val: u16
-    me: *Var
-    named: u16                  // 0: made by the compiler
-    more: Option<*Var>
     flags: u8
     how: u8                     // for the next step
+    named: bool                 // not made by the compiler
+    more: Option<ref Var>
+    node: Option<ref Node>      // all of it
     id: u16
     lo: u16                     // while VRANGE
     hi: u16
-}
+} new mem.take
 pub const FIXED: u8 = 36        // the same: a GLOB that does not change
 pub const SCOPE: u8 = 59        // the same: a variable in memory ends, not for this stage
 pub const END: u8 = 35          // only in the file: a CONST that ends a range
@@ -108,77 +171,45 @@ pub const VREAD: u8 = 4         // lent for reading
 pub const VADDR: u8 = 8         // must be in memory
 pub const VPARAM: u8 = 16
 pub const VRANGE: u8 = 32       // from lo to hi in its loop
-pub var all: Option<*Var>       // of the function, the oldest first
-var newest: Option<*Var>
+pub var all: Option<ref Var>    // of the function, the oldest first
+var newest: Option<ref Var>
 pub var ret: u8
-pub var result: Option<*Var>    // where the caller wants a large result
+pub var result: Option<ref Var> // where the caller wants a large result
+pub var marks: bool             // there are values with owners
 
-// Then a place has in b what it is in: twice the number `moves` has for the variable, and 1 more
-// for all of it.
-pub var marks: bool
-pub fn bare(op: u8, ty: u8, val: u16) -> *Node {
-    var size: u16 = 6
-    if op >= LAND && op != ITEM || op == CONST || op == CALL || op == PAIR || op == DO { size = 8 }
-    if op >= ELEM && op < CHECK { size = 10 }
-    let mark = marks && size == 6
-    if mark { size = 8 }
-    let n = mem.take(size) as *Node
-    if mark {
-        // It is in no such variable.
-        let no: u16 = 0
-        n.b = no as *Node
+pub fn un(op: u8, ty: u8, a: ref Node) -> ref Node { return new Node.Un(ty, a, op) }
+pub fn node(op: u8, ty: u8, a: ref Node, b: ref Node) -> ref Node { return new Node.Bin(ty, a, b, op) }
+pub fn addr(p: ref Node) -> ref Node { return new Node.Addr(sy.PTR, p, false) }
+pub fn deref(ty: u8, a: ref Node) -> ref Node { return new Node.Deref(ty, a, 0, 0) }
+pub fn set(to: ref Node, from: ref Node, new_: bool) -> ref St { return new St.Set(None, Set(to, from, new_, false)) }
+pub fn item(a: ref Node, next: Option<ref Item>) -> ref Item { return new Item(next, a) }
+pub fn constant(v: u16, ty: u8) -> ref Node { return new Node.Const(ty, v, 0, false) }
+pub fn is_place(n: ref Node) -> bool {
+    match n {
+        Local(_, _, _) | Glob(_, _) | Deref(_, _, _) => return true
+        _ => return false
     }
-    n.op = op
-    n.ty = ty
-    n.val = val
+}
+// All of a variable, for all its uses.
+pub fn use_of(v: ref Var) -> ref Node {
+    if let Some(n) = v.node { return n }
+    let n = new Node.Local(v.ty, v, 0, 0)
+    v.node = Some(n)
     return n
 }
-pub fn one(op: u8, ty: u8, a: *Node) -> *Node {
-    let n = bare(op, ty, 0)
-    n.a = a
-    return n
-}
-pub fn node(op: u8, ty: u8, a: *Node, b: *Node) -> *Node {
-    let n = one(op, ty, a)
-    n.b = b
-    return n
-}
-pub fn statement(op: u8) -> *St {
-    let s = bare(op, 0, 0) as *If
-    s.a = None
-    s.then = None
-    s.next = None
-    return s as *St
-}
-pub fn set(to: *Node, from: *Node) -> *St { return does(SET, to, from) }
-pub fn does(op: u8, to: *Node, from: *Node) -> *St {
-    let s = statement(op)
-    s.a = to
-    s.b = from
-    return s
-}
-pub fn item(a: *Node, next: Option<*Item>) -> *Item {
-    let i = bare(ITEM, 0, 0) as *Item
-    i.next = next
-    i.a = a
-    return i
-}
-pub fn args(e: *Node) -> Option<*Item> { return (e as *Call).args }
-pub fn constant(v: u16, ty: u8) -> *Node {
-    let n = bare(CONST, ty, v) as *Const
-    n.how = 0
-    n.high = 0
-    return n as *Node
-}
-pub fn is_place(n: *Node) -> bool { return n.op >= LOCAL && n.op <= DEREF }
-pub fn part(n: *Node, off: u16, ty: u8) -> *Node {
-    let r = bare(n.op, ty, n.val + off)
-    r.a = n.a
-    if marks { r.b = n.b }
-    return r
+pub fn part(n: ref Node, more: u16, ty: u8) -> ref Node {
+    match n {
+        Local(v, off, m) => {
+            if !marks && off + more == 0 && ty == v.ty { return use_of(v) }
+            return new Node.Local(ty, v, off + more, m)
+        }
+        Glob(s, off) => return new Node.Glob(ty, s, off + more)
+        Deref(a, off, m) => return new Node.Deref(ty, a, off + more, m)
+        _ => return n
+    }
 }
 // The variables of a function go on from there.
-pub fn go_on(l: Option<*Var>) {
+pub fn go_on(l: Option<ref Var>) {
     all = l
     newest = l
     while let Some(v) = newest && v.more != None { newest = v.more }
@@ -188,9 +219,8 @@ pub fn start() {
     newest = None
     result = None
 }
-pub fn declare(named: bool, ty: u8, flags: u8) -> *Var {
-    let v = mem.take(sizeof(Var)) as *Var
-    v.* = Var(LOCAL, ty, 0, v, u16(named), None, flags, 0, 0, 0, 0)
+pub fn declare(named: bool, ty: u8, flags: u8) -> ref Var {
+    let v = new Var(ty, flags, 0, named, None, None, 0, 0, 0)
     if let Some(p) = newest { p.more = Some(v) } else { all = Some(v) }
     newest = Some(v)
     return v
@@ -198,24 +228,31 @@ pub fn declare(named: bool, ty: u8, flags: u8) -> *Var {
 
 // Going over lists with `for`, from l on. The next one is looked for when it is asked for: what a
 // turn puts behind its own comes too.
-pub struct EachSt { at: Option<*St>, on: bool } next next_st
-pub fn sts(l: Option<*St>) -> EachSt { return EachSt(l, false) }
-fn next_st(w: &mut EachSt) -> Option<*St> {
+pub struct EachSt { at: Option<ref St>, on: bool } next next_st
+pub fn sts(l: Option<ref St>) -> EachSt { return EachSt(l, false) }
+fn next_st(w: &mut EachSt) -> Option<ref St> {
     if w.on && let Some(x) = w.at { w.at = x.next }
     w.on = true
     return w.at
 }
-pub struct EachItem { at: Option<*Item>, on: bool } next next_item
-pub fn items(l: Option<*Item>) -> EachItem { return EachItem(l, false) }
-fn next_item(w: &mut EachItem) -> Option<*Item> {
+pub struct EachItem { at: Option<ref Item>, on: bool } next next_item
+pub fn items(l: Option<ref Item>) -> EachItem { return EachItem(l, false) }
+fn next_item(w: &mut EachItem) -> Option<ref Item> {
     if w.on && let Some(x) = w.at { w.at = x.next }
     w.on = true
     return w.at
 }
-pub struct EachArm { at: Option<*Arm>, on: bool } next next_arm
-pub fn arms(l: Option<*Arm>) -> EachArm { return EachArm(l, false) }
-fn next_arm(w: &mut EachArm) -> Option<*Arm> {
+pub struct EachArm { at: Option<ref Arm>, on: bool } next next_arm
+pub fn arms(l: Option<ref Arm>) -> EachArm { return EachArm(l, false) }
+fn next_arm(w: &mut EachArm) -> Option<ref Arm> {
     if w.on && let Some(x) = w.at { w.at = x.next }
+    w.on = true
+    return w.at
+}
+pub struct EachVar { at: Option<ref Var>, on: bool } next next_var
+pub fn vars(l: Option<ref Var>) -> EachVar { return EachVar(l, false) }
+fn next_var(w: &mut EachVar) -> Option<ref Var> {
+    if w.on && let Some(x) = w.at { w.at = x.more }
     w.on = true
     return w.at
 }
