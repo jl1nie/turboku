@@ -67,7 +67,7 @@ pub fn record() -> u8 {
     return k
 }
 fn text(n: u16) -> []u8 from static {
-    let to = mem.bytes(n)
+    let to = mem.bytes(usize(n))
     for c in &to { c.* = files.byte(&files.syms) }
     return to
 }

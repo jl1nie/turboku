@@ -344,7 +344,7 @@ pub fn bind(l: &mut List, v: ref fr.Node, e: ref fr.Node) {
     add(&l, i)
 }
 pub var chained: bool
-pub fn word(n: u16) -> ref fr.Node { return fr.constant(sy.U16, n) }
+pub fn word(n: u16) -> ref fr.Node { return fr.constant(sy.USIZE, n) }
 
 // An expression has closures in it, a closure statements, and a statement expressions: these go
 // round, and files cannot. Who is below them calls them through here; `main` says what they are.

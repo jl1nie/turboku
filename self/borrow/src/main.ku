@@ -184,7 +184,7 @@ fn main(args: []mut *u8) -> u8 {
     // What is known of the library, and what is to be written about it.
     let writes = args.len > 6 && str.eq(str.from(args[5]), "-l")
     let more = writes || args.len > 6 && str.eq(str.from(args[5]), "-a")
-    let next_ = 5 + u16(more) * 2
+    let next_ = 5 + usize(more) * 2
     if more && !writes { given.load(args[6]) }
     begins(args[1])
     // Behind a mistake it goes on from here.
@@ -200,9 +200,9 @@ fn main(args: []mut *u8) -> u8 {
     if oops.count != 0 { oops.finish() }
     if writes { facts.write(args[6], ids) }
     if next.at(args, next_) { next.go(args, next_) }
-    con.putn(mem.least)
+    con.putn(u16(mem.least))
     con.write(" bytes of the stage for views were free, ")
-    con.putn(between)
+    con.putn(u16(between))
     con.write(" while it made the trees\n")
     return 0
 }
@@ -256,7 +256,7 @@ fn record() {
         return
     }
     // It goes with what is known of the function.
-    let to = mem.bytes(held)
+    let to = mem.bytes(usize(held))
     for i in 0..held { to[i] = names.text[i] }
     lines.name = to
     fun(letter == 'U', id)

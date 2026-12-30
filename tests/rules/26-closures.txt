@@ -151,17 +151,17 @@ fn main() { let p = &g
 struct Big { a: u16, b: u8, s: []u8 }
 struct Two { x: Big, y: [3]u16 }
 var bs: [2]Big = [Big(1, 2, "p"), Big(4, 5, "qr")]
-fn sum(b: &Big) -> u16 { return b.a + b.s.len }
+fn sum(b: &Big) -> usize { return usize(b.a) + b.s.len }
 fn main() { var t: Two
     t.y[1] = 4
     t.x = Big(1, 2, "abc")
     let p = &t
     let q = &p.x
     let r = &p.y
-    var n = q.a + r[1] + sum(&q.*)
+    var n = usize(q.a + r[1]) + sum(&q.*)
     for e in &bs { n += sum(&e.*)
         let s = e.s
-        for c in s { n += u16(c - 'a') }
+        for c in s { n += usize(c - 'a') }
         let z = &e.s
         n += z.len }
     print("{n}") }
@@ -505,7 +505,7 @@ fn main() {
  print("{s[0]}") }
 # 文字列や数値なら、しまえる。クロージャの中の変数にもしまえる
 = lit 4
-struct S { v: []u8, n: u16 }
+struct S { v: []u8, n: usize }
 fn each(f: &fn([]u8)) { var a: [4]u8
  f(&a) }
 fn main() {

@@ -85,7 +85,7 @@ pub fn one(c: u8, wide: u16) -> []u8 {
     return room[..max(wide, 1)]
 }
 // Blanks behind a text, until it is as wide as that.
-pub fn fill(s: []u8, wide: u16) -> []u8 {
+pub fn fill(s: []u8, wide: usize) -> []u8 {
     if s.len >= wide { return s }
     for i in 0..wide {
         room[i] = ' '
@@ -94,7 +94,7 @@ pub fn fill(s: []u8, wide: u16) -> []u8 {
     return room[..wide]
 }
 // Puts a text at `at` in `to`, as much of it as fits. One byte stays free for the 0 at the end.
-pub fn add(to: []mut u8, at: u16, s: []u8) -> u16 {
+pub fn add(to: []mut u8, at: usize, s: []u8) -> usize {
     var n = at
     for c in s {
         if n + 1 >= to.len { break }
@@ -103,7 +103,7 @@ pub fn add(to: []mut u8, at: u16, s: []u8) -> u16 {
     }
     return n
 }
-pub fn end(to: []mut u8, at: u16) -> []u8 {
+pub fn end(to: []mut u8, at: usize) -> []u8 {
     if at < to.len { to[at] = 0 }
     return to[..at]
 }

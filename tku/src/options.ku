@@ -4,7 +4,7 @@ use os
 use build
 use menu
 
-pub fn save() -> Result<u16, Error> {
+pub fn save() -> Result<usize, Error> {
     var b: [240]u8
     var k = ""
     if menu.alone { k = "\n-k" }
@@ -18,10 +18,10 @@ pub fn save() -> Result<u16, Error> {
 pub fn load() {
     let Ok(f) = os.open("tku.cfg", os.READ) else { return }
     var b: [240]u8
-    var n: u16 = 0
+    var n: usize = 0
     if let Ok(k) = os.read(&f, &b) { n = k }
     let _ = os.close(f)
-    var at: u16 = 0
+    var at: usize = 0
     while at < n {
         var end = at
         while end < n && b[end] != '\n' { end += 1 }

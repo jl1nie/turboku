@@ -33,7 +33,7 @@ fn fits(e: ref tree.Ex) -> bool {
     let Call(&c) = e else { return false }
     if c.how & tree.VIA != 0 || deep >= DEEP { return false }
     let s = &syms.all[c.f]
-    if s.kind != 'F' || s.flags & (syms.ACTIVE | syms.NEVER) != 0 || mem.used() + s.size * GROWS > LARGE { return false }
+    if s.kind != 'F' || s.flags & (syms.ACTIVE | syms.NEVER) != 0 || u16(mem.used()) + s.size * GROWS > LARGE { return false }
     // A variable that is only lent needs no address any more, and what goes through it is a move.
     var room = inner
     var size = s.size

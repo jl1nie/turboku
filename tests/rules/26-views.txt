@@ -417,7 +417,7 @@ fn main() {
 unsafe
 var pool: [100]u8
 var buf: [8]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 pub fn bytes(n: u16) -> []mut u8 from static { return buf[..n] }
 # 26.3 読むだけの窓は、何かに入れて渡しても、書ける窓にはならない
 ! 4 constant
@@ -729,7 +729,7 @@ fn main() {
 @ room
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 ! 5 constant
 use room
 let k: [4]u8 = [1, 2, 3, 4]
@@ -741,7 +741,7 @@ fn main() {
 @ room
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 ! 7 constant
 use room
 let k: [4]u8 = [1, 2, 3, 4]
@@ -756,7 +756,7 @@ fn main() {
 @ room
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 ! 6 constant
 use room
 let k: [4]u8 = [1, 2, 3, 4]
@@ -770,7 +770,7 @@ fn main() {
 @ room
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 ! 4 constant
 fn main() {
  var x: [4]u8

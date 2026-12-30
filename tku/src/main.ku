@@ -25,7 +25,7 @@ use stops
 var word: [40]u8                // that was looked for
 var other: [40]u8               // what takes its place
 var before: [64]u8              // the file that was here before
-var before_line: u16
+var before_line: usize
 var going = true
 
 fn name() -> []u8 { return str.until(&view.name, 0) }
@@ -49,7 +49,7 @@ fn tell(s: []u8) {
 fn failed(e: &Error) { tell(e.text) }
 // ---- typing ----
 fn full() { tell("There is no more memory for the text") }
-fn column() -> u16 { return view.column_of(view.cur) }
+fn column() -> usize { return view.column_of(view.cur) }
 fn moved() { view.want = column() }
 fn insert(s: []u8) {
     let x = column()
@@ -83,12 +83,12 @@ fn blank() -> bool {
     }
     return true
 }
-fn back_by(n: u16) {
+fn back_by(n: usize) {
     view.cur -= n
     text.delete(view.cur, n)
     view.touch_line(column())
 }
-fn blanks(n: u16) {
+fn blanks(n: usize) {
     for i in 0..n { insert(" ") }
 }
 fn enter() {
@@ -115,7 +115,7 @@ fn enter() {
     blanks(deep)
     moved()
 }
-fn delete_to(p: u16) {
+fn delete_to(p: usize) {
     // From the cursor on.
     let x = column()
     let lines = text.lines(view.cur, p)
@@ -143,17 +143,17 @@ fn delete_line() {
     view.cur = text.begin_of(view.cur)
     text.delete(view.cur, text.next_line(view.cur) - view.cur)
     let r = view.line - view.top_line()
-    if r < u16(view.high) { view.shift(u8(r), true) }
+    if r < usize(view.high) { view.shift(u8(r), true) }
     moved()
 }
 fn letter(c: u8) -> bool { return c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c == '_' }
-fn word_right() -> u16 {
+fn word_right() -> usize {
     var p = view.cur
     while p != text.len && letter(text.at(p)) { p += 1 }
     while p != text.len && !letter(text.at(p)) { p += 1 }
     return p
 }
-fn word_left() -> u16 {
+fn word_left() -> usize {
     var p = view.cur
     while p != 0 && !letter(text.at(p - 1)) { p -= 1 }
     while p != 0 && letter(text.at(p - 1)) { p -= 1 }
@@ -172,7 +172,7 @@ fn undo() {
     moved()
 }
 // ---- blocks ----
-fn block() -> u16 {
+fn block() -> usize {
     if !view.block || text.marks[text.FROM] >= text.marks[text.TO] { return 0 }
     return text.marks[text.TO] - text.marks[text.FROM]
 }
@@ -242,10 +242,10 @@ fn read_block() {
     }
     redraw()
 }
-fn include(file: []u8) -> Result<u16, Error> {
+fn include(file: []u8) -> Result<usize, Error> {
     let f = os.open(file, os.READ)? "The file cannot be opened"
     var buf: [128]u8
-    var n: u16 = 0
+    var n: usize = 0
     loop {
         let r = os.read(&f, &buf)
         let Ok(k) = r else { break }
@@ -370,7 +370,7 @@ fn near() -> bool {
     }
     return false
 }
-fn to_line(n: u16) {
+fn to_line(n: usize) {
     loop {
         view.go_line(n)
         if view.line == n || view.line < n && !pages.more() || !near() { return }
@@ -393,7 +393,7 @@ fn to_end() {
     moved()
 }
 // Goes there if it finds the word.
-fn search(from: u16) -> Option<u16> {
+fn search(from: usize) -> Option<usize> {
     let line = view.line
     let x = column()
     view.go(min(from, text.len))
@@ -408,7 +408,7 @@ fn search(from: u16) -> Option<u16> {
     return None
 }
 // ---- looking for something ----
-fn found(p: u16) {
+fn found(p: usize) {
     view.go(p)
     text.marks[text.FROM] = p
     text.marks[text.TO] = p + str.until(&word, 0).len
@@ -464,7 +464,7 @@ fn go_to() {
     redraw()
     if ok && let Some(n) = str.number(str.until(&number, 0)) {
         view.want = 0
-        to_line(max(n, 1))
+        to_line(usize(max(n, 1)))
     }
 }
 // ---- the compiler ----
@@ -498,7 +498,7 @@ fn compile() -> bool {
 fn lines_with_mistakes() -> u8 {
     var first: u8 = 255
     var file: [64]u8
-    var p: u16 = 0
+    var p: usize = 0
     var at = text.base + 1
     for k in 0..build.many {
         let line = build.place(k, &file)
@@ -630,7 +630,7 @@ fn debug(first: Order) {
         compile()
     }
 }
-fn waits_at(at: u16) {
+fn waits_at(at: usize) {
     var file: [64]u8
     file[0] = 0
     menu.waits = true
@@ -818,7 +818,7 @@ fn quick_key() {
         }
         'D' => end()
         'E' => view.go_line(view.top_line())
-        'X' => view.go_line(view.top_line() + u16(view.high) - 1)
+        'X' => view.go_line(view.top_line() + usize(view.high) - 1)
         'R' => to_start()
         'C' => to_end()
         'B' => {
@@ -880,7 +880,7 @@ fn key(k: u16) {
         keys.CTRL_END => to_end()
         23 => {
             view.roll(false)
-            if view.line >= view.top_line() + u16(view.high) { up() }
+            if view.line >= view.top_line() + usize(view.high) { up() }
         }
         26 => {
             view.roll(true)
@@ -938,7 +938,7 @@ fn turn() {
     key(k)
 }
 fn main(args: []*u8) -> u8 {
-    var i: u16 = 1
+    var i: usize = 1
     var file: Option<*u8> = None
     while i < args.len {
         if str.eq(str.from(args[i]), "-L") && i + 1 < args.len {

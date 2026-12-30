@@ -21,8 +21,8 @@ var now: u8                     // the one that is being read
 pub var count: u8
 pub var name: *u8 = ""
 var file: [1024]u8
-var size: u16
-var at: u16
+var size: usize
+var at: usize
 var line: u16
 var here: *u8 = ""              // the folder at hand
 fn bad(t: *u8) -> ! {

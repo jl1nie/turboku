@@ -4,10 +4,10 @@ use mem
 
 // The same as `mem.take`, but the last of it comes from what is kept for the stack, as long as
 // that is far from being needed: most functions are either large or deep. Until the next one begins.
-var lent: u16
-pub fn take(k: u16) -> *u8 {
+var lent: usize
+pub fn take(k: usize) -> *u8 {
     var here: u8 = 0
-    let s = (&here) as u16
+    let s = (&here) as usize
     if mem.free() - mem.n >= k + 1500 || s < mem.stack || s - mem.stack < k + 1000 { return mem.take(k) }
     lent += k
     mem.stack += k

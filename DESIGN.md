@@ -12,10 +12,11 @@ The chapter numbers are numbers of topics, shared with the other documents that 
 - A program is as large as what it uses. The routines for multiplication and division, too, are included only if used.
 - To be rewritten in itself and to compile on FUZIX and OS-9 Level 2 (chapter 11). **Done**: it compiles itself on FUZIX, and with the same executables on NitrOS-9 Level 2 (`OS9.md`), both on the board.
 
-## 3. Types on other machines (open)
+## 3. Types on other machines
 
-- `s.len`, `sizeof`, the count of a list and indexes are `u16` now. Whether they become `u32` on a machine with 32-bit addresses, or a type with the machine's own width is added, is not decided.
-- `as` between pointers and integers assumes that an address is as wide as a `u16`.
+- Decided: lengths, places and addresses are `usize`, which is as wide as an address of the target. It does not mix with `u16` on the 6809 either, although both have 16 bits there, so that a program that compiles for one machine does so for the other.
+- `sizeof(T)` and the `len` of an array are constants without a type, as before.
+- The limit of 65,535 bytes for a type comes from the width of an address, and is a larger one where that is wider.
 
 ## 4. Inference only within functions (decided)
 
@@ -283,7 +284,7 @@ The trees of the compiler were linked by `*T` in files with `unsafe`. Two kinds 
 **Giving memory back.** At first 53 places in 21 other files moved an end of the memory by hand. Now only `mem.ku` can. It is an arena, and a place on the way is a value with an owner (chapter 13). The form went into the library, and the compiler uses it from there (see below):
 
 ```
-pub own struct Mark { of: *Arena, was: u16 } drop back
+pub own struct Mark { of: *Arena, was: usize } drop back
 pub fn mark(a: &mut Arena) -> Mark { return Mark(&a, a.high) }
 pub fn back(m: Mark) {
     let Mark(a, h) = m

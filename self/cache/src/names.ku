@@ -15,7 +15,7 @@ pub const NONE: u16 = 0xffff
 // Without the memory for it there is no OUT.o; that is no mistake.
 pub var enough: bool
 pub fn room(n: u16) -> bool {
-    let left = mem.free()
+    let left = u16(mem.free())
     if left < 600 || n > left - 600 { enough = false }
     return enough
 }
@@ -38,7 +38,7 @@ pub fn start_old(n: u16) {
         return
     }
     let start = mem.here()
-    mem.keep(n * 2)
+    mem.keep(usize(n) * 2)
     now = mem.words(start)
     for x in &now { x.* = NONE }
 }
@@ -46,12 +46,12 @@ var hash: u8
 // Reads as many bytes. Without room they are only passed over.
 pub fn text(f: &mut files.In, n: u16) -> []u8 from static {
     var to: []mut u8 = ""
-    if room(n) { to = mem.bytes(n) }
+    if room(n) { to = mem.bytes(usize(n)) }
     hash = u8(n)
     for i in 0..n {
         let c = files.byte(&f)
         hash = (hash << 1 | hash >> 7) ^ c
-        if i < to.len { to[i] = c }
+        if usize(i) < to.len { to[i] = c }
     }
     return to
 }
@@ -81,7 +81,7 @@ pub fn look(n: u16, kind: u8, f: &mut files.In) -> Option<u16> {
     let name = mem.kept()
     let p = text(&f, files.num(&f))
     mem.forget(name)
-    if !enough || n >= now.len { return None }
+    if !enough || usize(n) >= now.len { return None }
     var rest = lists[hash & 63]
     while rest != 0 {
         let s = &all[rest - 1]
@@ -95,6 +95,6 @@ pub fn look(n: u16, kind: u8, f: &mut files.In) -> Option<u16> {
     return None
 }
 pub fn new(n: u16) -> u16 {
-    if n >= now.len { return NONE }
+    if usize(n) >= now.len { return NONE }
     return now[n]
 }

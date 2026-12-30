@@ -6,4 +6,4 @@ use mem
 // next: 1 + the number of the next one with the same sum, or 0.
 pub struct Sy { kind: u8, met: bool, name: []u8, next: u16, at: u16, size: u16, old: [2]u16 }
 // So many, of which nothing is set.
-pub fn room(n: u16) -> []mut Sy { return (mem.keep(n * sizeof(Sy)) as *Sy)[0..n] }
+pub fn room(n: u16) -> []mut Sy { return (mem.keep(usize(n) * sizeof(Sy)) as *Sy)[0..n] }

@@ -4,19 +4,19 @@ use os
 use stops
 
 var room: []mut u8 = ""
-var gap: u16                    // where it starts
-pub var free: u16                   // how long it is
-pub var len: u16                // of the text
+var gap: usize                    // where it starts
+pub var free: usize                   // how long it is
+pub var len: usize                // of the text
 pub var changed: bool
 // Places that move along with the text around them.
 pub const TOP: u8 = 0           // the first line in the window
 pub const FROM: u8 = 1          // the block
 pub const TO: u8 = 2
 pub const WRONG: u8 = 3         // the lines with mistakes from the last compile; 0: not in memory
-pub var marks: [13]u16
+pub var marks: [13]usize
 
 // Leaves so much memory for the stack.
-pub fn start(stack: u16) {
+pub fn start(stack: usize) {
     room = os.memory(stack)
     empty()
 }
@@ -29,19 +29,19 @@ pub fn empty() {
     base = 0
     for m in &marks { m.* = 0 }
 }
-pub fn at(p: u16) -> u8 {
+pub fn at(p: usize) -> u8 {
     if p < gap { return room[p] }
     return room[p + free]
 }
 // It takes as long as the way.
-fn move_to(p: u16) {
+fn move_to(p: usize) {
     if p < gap { mem.move(room, p + free, p, gap - p) } else { mem.move(room, gap, gap + free, p - gap) }
     gap = p
 }
 // Memory that nobody uses until the text changes.
 pub fn spare() -> []mut u8 { return room[gap..gap + free] }
 // Lines have come between p and q, or go.
-fn tell(p: u16, q: u16, come: bool) {
+fn tell(p: usize, q: usize, come: bool) {
     if stops.here == 0 { return }
     let k = lines(p, q)
     if k == 0 { return }
@@ -49,7 +49,7 @@ fn tell(p: u16, q: u16, come: bool) {
     if come { stops.came(l, k, begin_of(p) == p) } else { stops.went(l, k) }
 }
 // False when it does not fit.
-pub fn insert(p: u16, s: []u8) -> bool {
+pub fn insert(p: usize, s: []u8) -> bool {
     if s.len >= free { return false }
     note(p, s.len, 0)
     move_to(p)
@@ -63,7 +63,7 @@ pub fn insert(p: u16, s: []u8) -> bool {
     return true
 }
 // A part of the text once more at another place.
-pub fn again(p: u16, from: u16, n: u16) -> bool {
+pub fn again(p: usize, from: usize, n: usize) -> bool {
     if n >= free { return false }
     note(p, n, 0)
     // Out of the way of the gap: at its end.
@@ -82,7 +82,7 @@ pub fn again(p: u16, from: u16, n: u16) -> bool {
     changed = true
     return true
 }
-pub fn delete(p: u16, n: u16) {
+pub fn delete(p: usize, n: usize) {
     if n == 0 { return }
     tell(p, p + n, false)
     move_to(p)
@@ -94,22 +94,22 @@ pub fn delete(p: u16, n: u16) {
 }
 // ---- what was done, to take it back ----
 // Of each change the bytes that went, its place, its length, and its group with 1 for a delete.
-const LOG: u16 = 1024
+const LOG: usize = 1024
 var log: [LOG]u8
-var used: u16
+var used: usize
 var held: bool
 pub var group: u8               // of the changes that belong together
-fn word(p: u16) -> u16 { return u16(log[p]) << 8 | u16(log[p + 1]) }
-fn put(p: u16, v: u16) {
+fn word(p: usize) -> usize { return usize(log[p]) << 8 | usize(log[p + 1]) }
+fn put(p: usize, v: usize) {
     log[p] = u8(v >> 8)
     log[p + 1] = u8(v)
 }
 // Where the change that ends at p starts.
-fn start_of(p: u16) -> u16 {
+fn start_of(p: usize) -> usize {
     if log[p - 1] & 1 != 0 { return p - 5 - word(p - 3) }
     return p - 5
 }
-fn note(p: u16, n: u16, gone: u8) {
+fn note(p: usize, n: usize, gone: u8) {
     if held { return }
     if gone == 0 && used != 0 && log[used - 1] & 1 == 0 {
         // Letters that are typed one behind the other are one change.
@@ -120,7 +120,7 @@ fn note(p: u16, n: u16, gone: u8) {
             return
         }
     }
-    var need: u16 = 5
+    var need: usize = 5
     if gone != 0 { need += n }
     if need > LOG {
         used = 0
@@ -143,12 +143,12 @@ fn note(p: u16, n: u16, gone: u8) {
     log[used - 1] = group << 1 | gone
 }
 // Place and group of the last change.
-pub fn last() -> Option<(u16, u8)> {
+pub fn last() -> Option<(usize, u8)> {
     if used == 0 { return None }
     return Some((word(used - 5), log[used - 1] >> 1))
 }
 // Takes it back, and tells the place behind it.
-pub fn back() -> u16 {
+pub fn back() -> usize {
     let gone = log[used - 1] & 1 != 0
     let n = word(used - 3)
     let p = word(used - 5)
@@ -160,7 +160,7 @@ pub fn back() -> u16 {
     return p
 }
 // The start and the end of the line at p.
-pub fn begin_of(p: u16) -> u16 {
+pub fn begin_of(p: usize) -> usize {
     var q = p
     if q > gap {
         for c in room[gap + free..q + free].rev() {
@@ -174,7 +174,7 @@ pub fn begin_of(p: u16) -> u16 {
     }
     return 0
 }
-pub fn end_of(p: u16) -> u16 {
+pub fn end_of(p: usize) -> usize {
     var q = p
     if q < gap {
         for c in room[q..gap] {
@@ -189,14 +189,14 @@ pub fn end_of(p: u16) -> u16 {
     return len
 }
 // How many lines end between two places.
-pub fn lines(from: u16, to: u16) -> u16 {
-    var n: u16 = 0
+pub fn lines(from: usize, to: usize) -> usize {
+    var n: usize = 0
     if from < gap { for c in room[from..min(to, gap)] { if c == '\n' { n += 1 } } }
     if to > gap { for c in room[max(from, gap) + free..to + free] { if c == '\n' { n += 1 } } }
     return n
 }
-pub fn next_line(p: u16) -> u16 { return min(end_of(p) + 1, len) }
-pub fn is_at(p: u16, s: []u8) -> bool {
+pub fn next_line(p: usize) -> usize { return min(end_of(p) + 1, len) }
+pub fn is_at(p: usize, s: []u8) -> bool {
     if len - p < s.len { return false }
     var q = p
     for c in s {
@@ -205,7 +205,7 @@ pub fn is_at(p: u16, s: []u8) -> bool {
     }
     return true
 }
-pub fn find(from: u16, s: []u8) -> Option<u16> {
+pub fn find(from: usize, s: []u8) -> Option<usize> {
     if s.len == 0 { return None }
     var p = from
     while p + s.len <= len {
@@ -215,14 +215,14 @@ pub fn find(from: u16, s: []u8) -> Option<u16> {
     return None
 }
 // ---- parts that come from the disk and go there ----
-pub var base: u16               // lines before the text in memory
+pub var base: usize               // lines before the text in memory
 pub var lost: bool              // the window does not know its first line any more
 pub var apart: bool             // and the block is not complete
-pub fn front(n: u16) -> []u8 {
+pub fn front(n: usize) -> []u8 {
     move_to(n)
     return room[..n]
 }
-pub fn behind(p: u16) -> []u8 {
+pub fn behind(p: usize) -> []u8 {
     move_to(p)
     return room[p + free..]
 }
@@ -230,12 +230,12 @@ pub fn room_behind() -> []mut u8 {
     move_to(len)
     return room[gap..]
 }
-pub fn room_before(n: u16) -> []mut u8 {
+pub fn room_before(n: usize) -> []mut u8 {
     move_to(0)
     return room[free - n..free]
 }
 // n bytes are in the room there.
-pub fn came(n: u16, before: bool) {
+pub fn came(n: usize, before: bool) {
     free -= n
     len += n
     if !before {
@@ -254,7 +254,7 @@ pub fn came(n: u16, before: bool) {
     }
 }
 // The gap is there, and n bytes before it or behind it are not in memory any more.
-pub fn went(n: u16, before: bool) {
+pub fn went(n: usize, before: bool) {
     free += n
     len -= n
     var i: u8 = 0
@@ -291,7 +291,7 @@ pub fn went(n: u16, before: bool) {
         used -= u
     }
 }
-pub fn pieces(from: u16, to: u16) -> ([]u8, []u8) {
+pub fn pieces(from: usize, to: usize) -> ([]u8, []u8) {
     var a: []u8 = ""
     var b: []u8 = ""
     if from < gap { a = room[from..min(to, gap)] }

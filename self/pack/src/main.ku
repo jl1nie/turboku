@@ -20,13 +20,13 @@ fn main(args: []mut *u8) -> u8 {
     }
     mem.start(1310, 270)
     let all = str.from(args[1])
-    var rest: u16 = 4
+    var rest: usize = 4
     if all.len > 3 && str.eq(all[all.len - 3..], ".ku") { heads.make(all, str.from(args[2]), str.from(args[3])) } else if args.len > 4 {
         code.make(args[1], args[2], str.from(args[3]), args[4])
         rest = 5
     }
     if next.at(args, rest) { next.go(args, rest) }
-    con.putn(mem.least)
+    con.putn(u16(mem.least))
     con.write(" bytes of the stage for the library were free\n")
     return 0
 }

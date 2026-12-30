@@ -11,6 +11,6 @@ pub const ACTIVE: u8 = 4        // its body is being put somewhere
 pub const NEVER: u8 = 8         // it does not fit elsewhere
 pub var all: []mut Sy
 pub fn start(n: u16) {
-    all = (mem.keep(n * sizeof(Sy)) as *Sy)[0..n]
+    all = (mem.keep(usize(n) * sizeof(Sy)) as *Sy)[0..n]
     for i in 0..n { all[i] = Sy(0, 0, 0, 0, 0, 0, 0) }
 }

@@ -30,7 +30,7 @@ use arena
 var nodes: arena.Arena
 var room: [1000]u8
 pub fn start() { nodes = arena.new(&room) }     // or all that is free: os.memory(1024)
-pub fn take(n: u16) -> *u8 { return arena.take(&nodes, n) }
+pub fn take(n: usize) -> *u8 { return arena.take(&nodes, n) }
 pub fn mark() -> arena.Mark { return arena.mark(&nodes) }
 ```
 ```
@@ -48,7 +48,7 @@ fn main() {
 }
 ```
 
-A second arena is two more lines, `var texts: arena.Arena` and `pub fn text(n: u16) -> *u8 { return arena.take(&texts, n) }`. Nodes of one type are all in the same arena.
+A second arena is two more lines, `var texts: arena.Arena` and `pub fn text(n: usize) -> *u8 { return arena.take(&texts, n) }`. Nodes of one type are all in the same arena.
 
 **`arena.mark(&nodes)` gives a value with an owner (chapter 13), and when that goes, everything taken from that arena since is given back.** So it cannot be forgotten: it happens at the end of the block, and also at an early `return`, `break`, `continue` or `?`. Give the value a name; one that nobody receives goes at once. A mark knows which arena it is of, so others are not touched. `back(m)` does it earlier. `stay(m)` lets the mark go without giving anything back, for a try that was good:
 
@@ -124,7 +124,7 @@ match os.open("data", os.READ) {
 | `strerror(number)` | A few words for an error number |
 | `sys(number, a, b, c)` | Calls any other function of FUZIX directly |
 
-`close`, `unlink`, `rename`, `chmod`, `stat`, `mkdir`, `dup2`, `execv` and `tty.start` return a `Result<u16, u8>` only to tell a failure: the number in `Ok` means nothing.
+`close`, `unlink`, `rename`, `chmod`, `stat`, `mkdir`, `dup2`, `execv` and `tty.start` return a `Result<usize, u8>` only to tell a failure: the number in `Ok` means nothing.
 
 Names and arguments follow the UNIX calls. Only four are not in UNIX: `is_there`, `is_folder`, `redirect` and `memory`, which are short forms of common combinations.
 
@@ -148,7 +148,7 @@ let e = proc.wait(c)                    // e.code and e.signal
 |---|---|
 | `start(args)` | Starts it. It shares the screen and the keys. `Result<Child, u8>` |
 | `listen(args)` | Starts it, and its output is read here |
-| `read(&c, place)` | Reads its output. `Result<u16, u8>`; 0 is the end |
+| `read(&c, place)` | Reads its output. `Result<usize, u8>`; 0 is the end |
 | `wait(c)` | Waits for the end. `code` is the exit code, `signal` the signal that stopped it (0 if none) |
 | `stops(yes or no)` | Whether control-C ends this program too |
 

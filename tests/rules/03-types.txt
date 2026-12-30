@@ -59,7 +59,7 @@ fn main() { print("{N} {sizeof(S)} {M} {sizeof(Q)}") }
 @ room
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 = 2 3 4 9
 const N: u16 = sizeof(Option<*u8>)
 const M: u16 = sizeof(Option<u16>)

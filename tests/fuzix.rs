@@ -61,7 +61,7 @@ fn begin_and_end() {
     assert_eq!(r("fn main() { panic(\"no way\") }", &["x"]), (255, "no way\n".into()));
     assert_eq!(r("fn main() -> u8 { assert(1 == 2)\n return 1 }", &["x"]).0, 255);
     // The board gives no arguments, and takes the number.
-    let i = ku::compile("use con\nfn main(args: []*u8) -> u8 { con.putn(args.len)\n return 3 }", &Options::default()).unwrap();
+    let i = ku::compile("use con\nfn main(args: []*u8) -> u8 { con.putn(u16(args.len))\n return 3 }", &Options::default()).unwrap();
     assert_eq!(ku::run::machine(&i, 100_000).unwrap().0, b"0");
     for bad in ["fn main(n: u16) { }", "fn main() -> u16 { return 1 }", "fn main(a: []u8) { }", "fn main(a: &u8) { }"] {
         assert!(ku::front(bad).unwrap_err().msg.contains("main is written"), "{bad}")
@@ -69,7 +69,7 @@ fn begin_and_end() {
 }
 #[test]
 fn files() {
-    let t = |b: &str, files: &[(&str, &str)]| { let r = run(&format!("use os\nuse con\nvar buf: [10]u8\nfn far(r: Result<u32, u8>) {{ match r {{ Ok(n) => print(\"{{n}}\"), Err(e) => con.putn(u16(e)) }}\n con.putc(' ') }}\nfn say(r: Result<u16, u8>) {{ match r {{ Ok(n) => con.putn(n), Err(e) => {{ con.putc('E')\n con.putn(u16(e)) }} }}\n con.putc(' ') }}\nfn go(f: os.File) {{ {b}\n let _ = os.close(f) }}\nfn main(args: []*u8) -> u8 {{ match os.open(\"in\", os.READ) {{ Ok(f) => go(f), Err(e) => return e }}\n return 0 }}"), &["t"], "", files); (r.0, r.1, r.2) };
+    let t = |b: &str, files: &[(&str, &str)]| { let r = run(&format!("use os\nuse con\nvar buf: [10]u8\nfn far(r: Result<u32, u8>) {{ match r {{ Ok(n) => print(\"{{n}}\"), Err(e) => con.putn(u16(e)) }}\n con.putc(' ') }}\nfn say(r: Result<usize, u8>) {{ match r {{ Ok(n) => con.putn(u16(n)), Err(e) => {{ con.putc('E')\n con.putn(u16(e)) }} }}\n con.putc(' ') }}\nfn go(f: os.File) {{ {b}\n let _ = os.close(f) }}\nfn main(args: []*u8) -> u8 {{ match os.open(\"in\", os.READ) {{ Ok(f) => go(f), Err(e) => return e }}\n return 0 }}"), &["t"], "", files); (r.0, r.1, r.2) };
     let one = |s: &str| vec![("in".to_string(), s.to_string())];
     assert_eq!(t("", &[]), (2, "".into(), vec![]));
     assert_eq!(t("say(os.read(&f, &buf))\n con.write(&buf)\n say(os.read(&f, &buf))\n con.write(buf[..3])\n say(os.read(&f, &buf))", &[("in", "0123456789abc")]), (0, "10 01234567893 abc0 ".into(), one("0123456789abc")));
@@ -85,7 +85,7 @@ fn files() {
 }
 #[test]
 fn input() {
-    let s = "use os\nuse con\nfn main() -> u8 { var b: [4]u8\n let f = os.stdin()\n loop { match os.read(&f, &b) { Ok(n) => { if n == 0 { break }\n con.putn(n)\n con.write(b[..n]) }, Err(e) => { break } } }\n let _ = os.close(f)\n let e = os.stderr()\n let _ = os.write(&e, \"done\")\n let _ = os.close(e)\n con.putc('.')\n match con.getc() { Some(c) => return c, None => return 4 } }";
+    let s = "use os\nuse con\nfn main() -> u8 { var b: [4]u8\n let f = os.stdin()\n loop { match os.read(&f, &b) { Ok(n) => { if n == 0 { break }\n con.putn(u16(n))\n con.write(b[..n]) }, Err(e) => { break } } }\n let _ = os.close(f)\n let e = os.stderr()\n let _ = os.write(&e, \"done\")\n let _ = os.close(e)\n con.putc('.')\n match con.getc() { Some(c) => return c, None => return 4 } }";
     let r = run(s, &["t"], "abcdef\nx\n", &[]);
     assert_eq!((r.0, r.1.as_str()), (4, "4abcd3ef\n2x\ndone."));
 }

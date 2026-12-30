@@ -30,7 +30,7 @@ use arena
 var nodes: arena.Arena
 var room: [1000]u8
 pub fn start() { nodes = arena.new(&room) }     // 空きメモリ全部なら os.memory(1024)
-pub fn take(n: u16) -> *u8 { return arena.take(&nodes, n) }
+pub fn take(n: usize) -> *u8 { return arena.take(&nodes, n) }
 pub fn mark() -> arena.Mark { return arena.mark(&nodes) }
 ```
 ```
@@ -48,7 +48,7 @@ fn main() {
 }
 ```
 
-アリーナを増やすには、`var texts: arena.Arena` と `pub fn text(n: u16) -> *u8 { return arena.take(&texts, n) }` の2行を足す。同じ型のノードは、すべて同じアリーナに置かれる。
+アリーナを増やすには、`var texts: arena.Arena` と `pub fn text(n: usize) -> *u8 { return arena.take(&texts, n) }` の2行を足す。同じ型のノードは、すべて同じアリーナに置かれる。
 
 **`arena.mark(&nodes)` は所有型の値（13章）を返し、その値がなくなると、それ以降にそのアリーナから確保したメモリがまとめて戻る。** ブロックの終わりだけでなく、途中の `return`、`break`、`continue`、`?` でも戻るので、戻し忘れがない。値は必ず変数で受け取る。受け取らないと、その場で消える。印は自分のアリーナを覚えているので、ほかのアリーナには影響しない。もっと早く戻すには `back(m)` を呼ぶ。`stay(m)` は、メモリを戻さずに印だけを手放す。うまくいった試行の結果を残すときに使う。
 
@@ -124,7 +124,7 @@ match os.open("data", os.READ) {
 | `strerror(番号)` | エラー番号を短いメッセージに変換する |
 | `sys(番号, a, b, c)` | FUZIXのほかのシステムコールを直接呼ぶ |
 
-`close`、`unlink`、`rename`、`chmod`、`stat`、`mkdir`、`dup2`、`execv` と `tty.start` が `Result<u16, u8>` を返すのは、失敗を知らせるためだけで、`Ok` の中の数に意味はない。
+`close`、`unlink`、`rename`、`chmod`、`stat`、`mkdir`、`dup2`、`execv` と `tty.start` が `Result<usize, u8>` を返すのは、失敗を知らせるためだけで、`Ok` の中の数に意味はない。
 
 関数名と引数は、UNIXのシステムコールに合わせてある。UNIXにないのは `is_there`、`is_folder`、`redirect`、`memory` の4つだけで、よく使う組み合わせを簡単に書けるようにしたもの。
 
@@ -148,7 +148,7 @@ let e = proc.wait(c)                    // e.code と e.signal
 |---|---|
 | `start(引数)` | 起動する。画面とキーボードは親と共有する。`Result<Child, u8>` を返す |
 | `listen(引数)` | 起動し、その標準出力を親が読めるようにする |
-| `read(&c, バッファ)` | 子の出力を読む。`Result<u16, u8>` を返し、0なら終わり |
+| `read(&c, バッファ)` | 子の出力を読む。`Result<usize, u8>` を返し、0なら終わり |
 | `wait(c)` | 終了を待つ。`code` は終了コード、`signal` は子を終了させたシグナル（なければ0） |
 | `stops(bool)` | Ctrl+Cで、親のプログラムも終了するかどうかを設定する |
 

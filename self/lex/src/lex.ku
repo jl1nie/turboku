@@ -13,7 +13,7 @@ let words: []u8 = "fn let var const struct if else while loop for in break conti
 
 fn list(s: []u8, word: u8) {
     var t = word
-    var from: u16 = 0
+    var from: usize = 0
     for (i, c) in s.enumerate() {
         if c == ' ' {
             names.intern(s[from..i]).tok = t
@@ -105,10 +105,10 @@ fn look(f: u8) -> bool {
 }
 // Behind what was read is a 0, so only that needs a look at where the end is. In front is
 // room for a name that began in what was read before.
-const FRONT: u16 = 64
+const FRONT: usize = 64
 var buf: [321]u8
-var at: u16                     // in buf
-var end: u16
+var at: usize                     // in buf
+var end: usize
 // At a 0: whether there is more now.
 fn more_() -> bool {
     if at != end { return false }

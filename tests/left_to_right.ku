@@ -48,7 +48,7 @@ fn three(a: u16, b: u16, d: u16) -> u16 { return a * 100 + b * 10 + d }
 fn long(a: u32, b: u16) -> u16 { return u16(a) * 10 + b }
 fn whole(p: P, b: u16) -> u16 { return p.a * 100 + p.b * 10 + b }
 fn wholes(p: P, q: P) -> u16 { return p.a * 100 + p.b * 10 + q.b }
-fn text(t: []u8, b: u16) -> u16 { return t.len * 10 + b }
+fn text(t: []u8, b: u16) -> u16 { return u16(t.len) * 10 + b }
 fn small(a: u8, b: u8, d: u8) -> u16 { return u16(a) * 100 + u16(b) * 10 + u16(d) }
 fn opt(a: Option<u16>, b: u16) -> u16 {
     match a {
@@ -90,7 +90,7 @@ fn plain() {
     show(arr[1] + all(), 1)
     show(arr[x] * 10 + all() + arr[x], 11)
     show(u16(s[0]) + all(), 97)
-    show(s.len + all(), 4)
+    show(u16(s.len) + all(), 4)
     show(-x + all(), 65535)
     show((x << 3) + all(), 8)
     show(x << (all8() + 3), 8)
@@ -146,7 +146,7 @@ fn built() {
 fn places() {
     let ptr = &g
     show(u16(s[all()]), 97)
-    show(s[x..all() + 3].len, 2)
+    show(u16(s[x..all() + 3].len), 2)
     show(s[x..][all()] as u16, 98)
     show(ptr.a + arr[all()], 2)
     show(arr[x + all()] * 10 + x, 22)

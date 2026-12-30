@@ -154,7 +154,7 @@ pub fn names() {
     }
 }
 fn field(last: Option<ref sy.Field>, size: u16) -> ref sy.Field {
-    let f = sy.field_at(mem.keep(size) as u16)
+    let f = sy.field_at(u16(mem.keep(usize(size)) as usize))
     f.step = 0
     if let Some(l) = last {
         let far = sy.place(f) - sy.place(l)
@@ -279,7 +279,7 @@ fn giver(of_mark: bool) -> ref sy.Sym {
     now(f)
     if !spot.may(sy.file(f)) { spot.wrong(why.GIVES_TO_NODES, n) }
     let p = sy.params(f)
-    if f.what & sy.KIND == sy.FN && f.ty == kinds.ptr(sy.U8) && (of_mark || sy.at(p) == sy.U16 && sy.at(p + 1) == 0) { return f }
+    if f.what & sy.KIND == sy.FN && f.ty == kinds.ptr(sy.U8) && (of_mark || sy.at(p) == sy.USIZE && sy.at(p + 1) == 0) { return f }
     spot.wrong(why.GIVES_BYTES, sy.name(f))
 }
 // The function n of the same file, which takes that struct and nothing else.
@@ -308,7 +308,7 @@ fn shared(s: ref sy.Sym, list: u16) {
             var i: u16 = 1
             while i != n && sy.at(p + i) == sy.at(list + i) { i += 1 }
             if i == n {
-                mem.give(n)
+                mem.give(usize(n))
                 s.pos = p
                 return
             }

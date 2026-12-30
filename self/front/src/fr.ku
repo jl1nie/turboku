@@ -142,7 +142,7 @@ pub var fun: Fun
 pub fn bare(op: u8, ty: u8) -> ref Node {
     let size = bytes(op)
     let p = mem.take(size)
-    let n = made(p as u16)
+    let n = made(p as usize)
     sy.seen(ty)
     n.op = op
     n.ty = ty
@@ -152,12 +152,12 @@ pub fn bare(op: u8, ty: u8) -> ref Node {
     for i in (6..size).rev() { p[i] = 0 }
     return n
 }
-pub fn bytes(op: u8) -> u16 {
-    if op < ELEM { return 6 + u16(op == CONST) }
-    if op == ELEM || op >= IF && op <= UNTIL { return 10 + u16(op == LOOP) }
+pub fn bytes(op: u8) -> usize {
+    if op < ELEM { return 6 + usize(op == CONST) }
+    if op == ELEM || op >= IF && op <= UNTIL { return 10 + usize(op == LOOP) }
     if op == INIT || op == APART { return 9 }
     if op == CHAIN { return 26 }
-    return 6 + u16(op == SET || op == MATCH) * 2
+    return 6 + usize(op == SET || op == MATCH) * 2
 }
 pub fn one(op: u8, ty: u8, a: ref Node) -> ref Node {
     let n = bare(op, ty)
@@ -166,7 +166,7 @@ pub fn one(op: u8, ty: u8, a: ref Node) -> ref Node {
 }
 // Nodes begin alike, and what is behind that depends on op: who knows what it is takes it for that.
 // Nobody looks whether it is right: these are the only places where one is taken for another.
-fn made(n: u16) -> ref Node { return ((&n) as *ref Node).* }
+fn made(n: usize) -> ref Node { return ((&n) as *ref Node).* }
 pub fn as_two(n: ref Node) -> ref Two { return ((&n) as *ref Two).* }
 pub fn as_num(n: ref Node) -> ref Const { return ((&n) as *ref Const).* }
 pub fn of_num(n: ref Const) -> ref Node { return ((&n) as *ref Node).* }

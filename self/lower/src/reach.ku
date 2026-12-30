@@ -30,7 +30,7 @@ fn fits(k: u16) -> bool {
 pub fn of(id: u16, n: u8) -> Option<ref fr.Known> {
     for f in first.follow(|f| f.next) {
         if f.id == id {
-            if f.spans.len != u16(n) { f.state |= OPEN }
+            if f.spans.len != usize(n) { f.state |= OPEN }
             return Some(f)
         }
     }
@@ -62,7 +62,7 @@ pub fn calls(f: ref fr.Known, to: ref fr.Known) {
 }
 // One more call gives this as number i.
 pub fn gives(f: ref fr.Known, i: u8, lo: i16, hi: i16) {
-    if u16(i) >= f.spans.len { return }
+    if usize(i) >= f.spans.len { return }
     let s = f.spans[i]
     if lo >= s.lo && hi <= s.hi { return }
     if s.lo <= s.hi && f.grew < 5 { f.grew += 1 }

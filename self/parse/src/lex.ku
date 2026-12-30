@@ -23,11 +23,11 @@ pub fn take() -> u8 {
 }
 fn more() {
     mem.deep()
-    base += end as u16
+    base += u16(end as usize)
     if spot.moved { disk.go(&spot.tokens, spot.files[held].start, base) }
     spot.moved = false
     empty()
-    base -= at as u16
+    base -= u16(at as usize)
     end = at + disk.read(&spot.tokens, &buf)
     if end == at { spot.bad(why.THE_FILE_OF) }
 }
@@ -51,14 +51,14 @@ fn long_() -> u32 {
 pub fn seek(f: u8, pos: u16) {
     spot.file = f
     let start = &buf[0]
-    if f != held || pos - base - start as u16 >= end as u16 - start as u16 {
+    if f != held || pos - base - u16(start as usize) >= u16(end as usize - start as usize) {
         held = f
         empty()
-        base = pos - start as u16
+        base = pos - u16(start as usize)
         disk.go(&spot.tokens, spot.files[f].start, pos)
         spot.moved = false
     }
-    at = start + (pos - base - start as u16)
+    at = start + (pos - base - u16(start as usize))
 }
 // Where declarations are said to be: the file, and where in it.
 pub struct Table { file: u8, at: u16 }
@@ -74,14 +74,14 @@ pub fn start(path: *u8) {
     empty()
     let n = take()
     many = n
-    spot.files = mem.keep(u16(n + 1) * sizeof(spot.File)) as *spot.File
+    spot.files = mem.keep(usize(n + 1) * sizeof(spot.File)) as *spot.File
     for f in &spot.files[..n] {
         f.name = word()
         f.start = long_()
         f.uses = long_()
     }
     parts = take()
-    tables = (mem.keep(u16(parts) * sizeof(Table)) as *Table)[0..parts]
+    tables = (mem.keep(usize(parts) * sizeof(Table)) as *Table)[0..parts]
     for t in &tables {
         t.file = take()
         t.at = word()
@@ -125,7 +125,7 @@ pub fn go(f: u8, pos: u16) {
 }
 pub fn next() {
     if after != 0 { spot.line = after }
-    begin = base + at as u16
+    begin = base + u16(at as usize)
     last = false
     loop {
         tok = take()
@@ -135,7 +135,7 @@ pub fn next() {
             after = 0
         } else if tok == token.LAST { last = true } else if tok == token.TITLE {
             let n = take()
-            if !keep { title = mem.some(u16(n)) }
+            if !keep { title = mem.some(usize(n)) }
             for i in 0..n {
                 let c = take()
                 if !keep { title[i] = c }
@@ -159,7 +159,7 @@ pub fn next() {
         token.LEADS => num = u16(take())
         token.STR => {
             size = take()
-            let p = mem.spare(u16(size))
+            let p = mem.spare(usize(size))
             for i in 0..size { p[i] = take() }
         }
         _ => {}
@@ -167,7 +167,7 @@ pub fn next() {
 }
 // To look at something else for a while, behind a name.
 pub struct Place { file: u8, tok: u8, pos: u16, begin: u16, line: u16, after: u16 }
-pub fn here() -> Place { return Place(spot.file, tok, base + at as u16, begin, spot.line, after) }
+pub fn here() -> Place { return Place(spot.file, tok, base + u16(at as usize), begin, spot.line, after) }
 pub fn return_to(p: &Place) {
     mem.deep()
     tok = p.tok

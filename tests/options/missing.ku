@@ -53,8 +53,8 @@ fn main() {
         None => {} }
     var all: [4]Option<*N>
     for a in all { if a != None { con.write("?") } }
-    let r = find(4) as u16
-    if r == (&pool[4]) as u16 { con.write("same") }
+    let r = find(4) as usize
+    if r == (&pool[4]) as usize { con.write("same") }
     con.putn(u16(sizeof(Option<*u8>)))
     con.putn(u16(get(2)))
     get(77)

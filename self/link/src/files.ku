@@ -36,7 +36,7 @@ pub var over: bool              // the file has no more
 pub fn get(f: &mut File) -> u8 {
     if f.k == f.n {
         f.k = 0
-        f.n = disk.read(&f.file, &f.buf)
+        f.n = u16(disk.read(&f.file, &f.buf))
         f.at += f.n
         if f.n == 0 {
             over = true

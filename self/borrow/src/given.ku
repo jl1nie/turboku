@@ -15,7 +15,7 @@ use str
 
 pub var count: u16              // of the variables
 var data: []u8 = ""
-const MOST: u16 = 2000
+const MOST: usize = 2000
 pub fn load(path: *u8) {
     let from = mem.here()
     let to = mem.bytes(MOST)

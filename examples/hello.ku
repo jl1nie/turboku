@@ -4,7 +4,7 @@ fn gcd(a: u16, b: u16) -> u16 {
     if b == 0 { return a }
     return gcd(b, a % b)
 }
-fn find(s: []u8, key: u8) -> Option<u16> {
+fn find(s: []u8, key: u8) -> Option<usize> {
     for i in 0..s.len {
         if s[i] == key { return Some(i) }
     }

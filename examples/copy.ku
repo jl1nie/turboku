@@ -4,11 +4,11 @@ use os
 use str
 
 // Both files are closed wherever this ends.
-fn copy(from: []u8, to: []u8) -> Result<u16, u8> {
+fn copy(from: []u8, to: []u8) -> Result<usize, u8> {
     let f = os.open(from, os.READ)?
     let t = os.creat(to)?
     var buf: [512]u8
-    var all: u16 = 0
+    var all: usize = 0
     loop {
         let n = os.read(&f, &buf)?
         if n == 0 { break }
@@ -25,7 +25,7 @@ fn main(args: []*u8) -> u8 {
     }
     match copy(str.from(args[1]), str.from(args[2])) {
         Ok(n) => {
-            con.putn(n)
+            print("{n}")
             con.write(" bytes\n")
             return 0
         }

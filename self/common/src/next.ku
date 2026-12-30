@@ -26,10 +26,10 @@ pub fn beside(path: *u8, name: *u8) {
     }
 }
 // Whether argument k is where that begins.
-pub fn at(args: []*u8, k: u16) -> bool { return k < args.len && args[k][0] == '-' && args[k][1] == '-' && args[k][2] == 0 }
+pub fn at(args: []*u8, k: usize) -> bool { return k < args.len && args[k][0] == '-' && args[k][1] == '-' && args[k][2] == 0 }
 // The same with None at the end, for the program that starts them all.
 pub fn first(args: []mut Option<*u8>) -> ! { go(((&args[0]) as **u8)[0..args.len - 1], 0) }
-pub fn go(args: []mut *u8, k: u16) -> ! {
+pub fn go(args: []mut *u8, k: usize) -> ! {
     // What was in memory is no longer needed.
     var p = mem.at(mem.begin())
     // The first name is in the folder of this program.

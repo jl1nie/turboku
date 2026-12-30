@@ -71,7 +71,7 @@ pub fn walk(n: u16, s: ref fr.Node, r: ref fr.Loop, l: &mut make.List) -> ref fr
     make.starts(&l, p, s.a)
     // The end is only compared: nobody looks at what is there.
     let q = ops.ahead(p, fr.as_two(s).b)
-    if q.op >= fr.ADD { q.ty = sy.U16 }
+    if q.op >= fr.ADD { q.ty = sy.USIZE }
     let e = make.once(q, &l)
     r.a = Some(make.compare(fr.NE, p, e))
     r.step = Some(make.set(p, ops.ahead(p, fr.number(0, 1))))
@@ -191,8 +191,8 @@ fn length(s: ref links.Cur, l: &mut make.List) -> ref fr.Node {
             }
         } else {
             n = make.kept(make.word(0), &l)
-            var d = make.taken_as(sy.U16, make.node(fr.SUB, s.a.ty, kinds.again(s.b), kinds.again(s.a)))
-            if sy.k(s.a.ty) == sy.I8 { d = make.node(fr.AND, sy.U16, d, make.word(255)) }
+            var d = make.taken_as(sy.USIZE, make.node(fr.SUB, s.a.ty, kinds.again(s.b), kinds.again(s.a)))
+            if sy.k(s.a.ty) == sy.I8 { d = make.node(fr.AND, sy.USIZE, d, make.word(255)) }
             // One more than there are steps before the last one: this fits.
             if s.by != 1 { d = ops.binary(fr.ADD, ops.binary(fr.DIV, ops.binary(fr.SUB, d, make.word(1)), make.word(s.by)), make.word(1)) }
             make.add(&l, make.when(make.compare(fr.LT, kinds.again(s.a), kinds.again(s.b)), make.set(n, d)))
@@ -228,7 +228,7 @@ fn by_items(c: ref links.Chain, s: ref links.Cur, v: ref fr.Node, n: Option<ref 
     if last == None {
         // As in walk: nobody looks at what is there.
         let q = ops.move(op, v, far)
-        if q.op >= fr.ADD { q.ty = sy.U16 }
+        if q.op >= fr.ADD { q.ty = sy.USIZE }
         last = Some(make.once(q, &c.before))
     }
     if let Some(e) = last { more = Some(make.compare(fr.NE, v, e)) }
@@ -309,7 +309,7 @@ fn least(l: Option<ref fr.Node>, b: ref fr.Node, out: &mut make.List) -> ref fr.
         return b
     }
     let y = make.once(kinds.again(b), &out)
-    let r = make.temp(sy.U16)
+    let r = make.temp(sy.USIZE)
     make.starts(&out, r, kinds.again(a))
     make.add(&out, make.when(make.compare(fr.LT, kinds.again(y), r), make.set(r, kinds.again(y))))
     return r
@@ -520,7 +520,7 @@ fn zip(c: ref links.Chain) {
 }
 // An end: the variable with what the chain comes to.
 fn ended(c: ref links.Chain, k: u8) -> ref fr.Node {
-    let v = make.temp(sy.U16)
+    let v = make.temp(sy.USIZE)
     var first = make.word(0)
     match k {
         token.SUM => {

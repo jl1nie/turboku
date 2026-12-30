@@ -18,11 +18,11 @@ pub const VALUE: u16 = 0x3fff   // who is called is only known when it runs
 const HEAD: u16 = 0xc000
 const END: u16 = 0xffff         // behind the last ones
 var places: []mut u16
-var from: u16                   // where those begin that are here
-var gone: u16                   // how many bytes there are in the file
+var from: usize                   // where those begin that are here
+var gone: usize                   // how many bytes there are in the file
 var file: Option<os.File>
 var path: *u8 = ""              // its name; without one all stay here
-var most: u16                   // of bytes that wait here
+var most: usize                   // of bytes that wait here
 fn send() {
     let n = mem.here() - from
     // In the end it has to fit in here.
@@ -34,11 +34,11 @@ fn send() {
 }
 // All are here from now on. Nothing else of what was kept is needed any more, so they may begin at
 // bottom, and what is noted of the symbols goes where the types were, if it fits.
-pub fn all(bottom: u16) {
+pub fn all(bottom: usize) {
     if gone != 0 {
         send()
         let to = image.spare()
-        if ids <= to.len {
+        if usize(ids) <= to.len {
             for i in 0..ids { to[i] = seen[i] }
             seen = image.spare()
             mem.give(from - bottom)
@@ -52,9 +52,9 @@ pub fn all(bottom: u16) {
     let end = mem.here()
     mem.bytes(2)
     mem.words(end)[0] = END
-    places = mem.numbers(ids)
+    places = mem.numbers(usize(ids))
     for x in &places { x.* = 0 }
-    for (i, w) in mem.words(from).enumerate() { if is_head(w) && w != END { places[w & VALUE] = i + 1 } }
+    for (i, w) in mem.words(from).enumerate() { if is_head(w) && w != END { places[w & VALUE] = u16(i) + 1 } }
 }
 fn is_head(w: u16) -> bool { return w & HEAD == HEAD }
 pub struct Node { next: Option<ref Node>, w: u16 } new mem.take
@@ -66,7 +66,7 @@ pub fn start(n: u16, to: *u8) {
     path = to
     most = if str.from(to).len == 0 { 0xffff } else { 512 }
     ids = n
-    seen = mem.bytes(ids)
+    seen = mem.bytes(usize(ids))
     for x in &seen { x.* = 0 }
     from = mem.here()
 }
@@ -279,7 +279,7 @@ fn stays(x: ref Look) {
 // of its first one, with the upper bit when it is used as a value, and n.
 pub fn write(to: *u8, n: u16) {
     let at = mem.here()
-    mem.bytes(n * 2 + 2)
+    mem.bytes(usize(n) * 2 + 2)
     let w = mem.words(at)
     for i in 0..n { w[i] = places[i] | u16(seen[i] & 8) << 12 }
     w[n] = n

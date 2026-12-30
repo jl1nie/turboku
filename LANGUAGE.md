@@ -16,7 +16,7 @@ fn gcd(a: u16, b: u16) -> u16 {
     return gcd(b, a % b)
 }
 
-fn find(p: *u8, n: u16, key: u8) -> Option<u16> {
+fn find(p: *u8, n: usize, key: u8) -> Option<usize> {
     for i in 0..n {
         if p[i] == key { return Some(i) }
     }
@@ -64,7 +64,7 @@ Integers have these widths on every machine, `usize` excepted. The width of a po
 - `usize` is a type of its own, also where another integer has the same width: with a `u16`, write `usize(i)` or `u16(n)`. It is the only integer whose results may differ from machine to machine, so take it for lengths, places and addresses, and another type for everything else. A type or function of your own with this name comes first.
 - No type is larger than 65,535 bytes. An array, list, tuple, struct or enum that would be is an error.
 - A variable of type `*T`, or a struct or array that contains one, cannot be declared without a value. Global variables and arrays of `Option<*T>` start as `None`. `0 as *T` is an error.
-- `as` converts between pointers and `usize`, and `u16` (on targets whose addresses are 16 bits wide). It does not turn `Option<*T>` into `*T`: look inside with `if let` or `match`.
+- `as` converts between pointers and `usize`, and no other integer. It does not turn `Option<*T>` into `*T`: look inside with `if let` or `match`.
 - An address made from a number, such as `0xFFD0 as *u8`, is taken to be a device: its reads and writes are not left out, merged or reordered. The same holds through a `let` variable that holds it, inside a function or outside. For a pointer in a parameter, a `var` or a struct, the compiler cannot know where it points, so the promise is these two:
   - A read that is written is done, even if the value is not used. When you only write, nothing is read in addition.
   - Two reads of the same place with no write between them may become one. So may a read of a value just written. A read on every turn, as in `while p.* & 1 == 0 {}`, is not merged.
@@ -283,7 +283,7 @@ The hole that anybody could make a value with `File(3)` was closed when programs
 ## 14. Function pointers, and closures that can only be passed
 
 ```
-fn each(p: *u8, n: u16, f: &fn(u8)) {
+fn each(p: *u8, n: usize, f: &fn(u8)) {
     for i in 0..n { f(p[i]) }
 }
 
@@ -324,7 +324,7 @@ total += 100000
 
 - The types are `u32` and `i32`. The four operations, remainder, bit operations, shifts, comparisons, `-` and `~`, use inside arrays, structs and enums, as parameters and results, and reading and writing from closures all work.
 - Mixing with 16 bits is an error, as with other integers. Write `u32(x)`.
-- **They cannot be used as indexes, in `for` ranges, or in a `match` on integers.** Addresses are 16 bits, so convert with `u16(x)`.
+- **They cannot be used as indexes, in `for` ranges, or in a `match` on integers.** Convert with `usize(x)`.
 - In the value of a `const`, the length of an array and the first value of a global variable, arithmetic on constants that have a type is also an error if any step does not fit that type. With `const A: u16 = 300`, `const B: u32 = A * A` is an error because 90000 does not fit in `u16`; write `u32(A) * u32(A)`. In ordinary expressions only the low digits remain, as always.
 - Arithmetic on constants without a type is first done exactly and then given a type. `7 << 18` is 1835008, so it is a `u32`. `let x: u16 = 7 << 18` and `let x: u16 = 5 - 7` do not quietly keep the low digits; they are errors saying the value does not fit. Results on the way must also fit in 32 bits (so that the same calculation can be done on the board). If you want wrap-around, write the type: `u16(5) - 7`.
 
@@ -379,7 +379,7 @@ sum(p[0..n])         // from a pointer, the end must be written
 sum("abc")           // the 3 characters; the 0 at the end is not counted
 ```
 
-- `s.len` is the length (`u16`), and `s[i]` an element that can be read and written. `s[1..]` cuts it further.
+- `s.len` is the length (`usize`), and `s[i]` an element that can be read and written. An index or an end of a cut is a `usize`, or as it is a `u8`, `i8`, `u16` or `i16`. `s[1..]` cuts it further.
 - `for x in s` gives values, `for p in &s` pointers to the elements. The length is looked at once, at the start.
 - Slices cannot be compared with `==`. It would not be clear whether the addresses or the contents are compared, so it is an error that points to `str.eq(a, b)`.
 - Tables of strings can be written: `let words: [3][]u8 = ["if", "else", "while"]`.
@@ -453,6 +453,7 @@ if (&keys).any(|k| k.name == n) { ... }             // the elements are not copi
 - `rev` and `step_by` go directly after an array, slice, list or range.
 - `follow` goes directly after an `Option`. Its closure is given the value and gives the next `Option`; `None` ends it. The next one is asked for only when the turn is over, so if the turn changes the links, the new ones are followed. It cannot be used with owned values.
 - `find` gives the first value for which the closure is true, `position` its number, counted from 0 in what comes to it. Both give an `Option`, and stop there.
+- The numbers of `enumerate`, `count` and `position` are `usize`.
 - `(&xs)` gives the addresses of the elements, like `for p in &xs`: of an array, a list, a slice or `&xs[a..b]`. While such an address is in use, `xs` cannot change (chapter 26). What `find` or `fold` gives out of it is a plain pointer, and what that points at can only be used in an `unsafe` file; elsewhere take `position`, and then `xs[i]`.
 - A chain is not a value and cannot be put in a variable.
 - A closure in a chain ends with its value. A `return` can only stand there, in front of it.
@@ -695,7 +696,7 @@ A function that breaks memory when it is given the wrong values is marked, so th
 
 ```
 unsafe
-pub unsafe fn poke(at: u16, n: u8) { (at as *u8).* = n }
+pub unsafe fn poke(at: usize, n: u8) { (at as *u8).* = n }
 ```
 
 1. **An `unsafe fn` can only be used in a file that begins with `unsafe`.** To name it is to use it: as a value, in a table, in a closure or behind `drop` as well.
@@ -757,7 +758,7 @@ fn sum(line: u16, a: u16, v: ref Var) -> ref Ex {
 
 ### Rules
 
-1. **A `struct` or `enum` whose definition ends in `new` and the name of a function is made of nodes.** The function gives the memory: it takes how many bytes are needed and is a `fn(u16) -> *u8`. Such a type can be neither `own` nor have type parameters, and holds nothing that has an owner (chapter 13), because the nodes are thrown away without looking at each.
+1. **A `struct` or `enum` whose definition ends in `new` and the name of a function is made of nodes.** The function gives the memory: it takes how many bytes are needed and is a `fn(usize) -> *u8`. Such a type can be neither `own` nor have type parameters, and holds nothing that has an owner (chapter 13), because the nodes are thrown away without looking at each.
 2. **A node is only reached by a `ref`.** `ref T` always leads to a node; one that may be missing is an `Option<ref T>`, which is as large as a pointer. The type itself cannot be written for a variable, a parameter, a field or an element, nor behind `*` or in `sizeof`. A `ref` is copied like a number, and any number of them may lead to one node.
 3. **`new Variant(values)` and `new Struct(values)` make a node.** The values are worked out first, from left to right, then the memory is asked for, then they are put there. Each variant takes only what it needs, not as much as the largest. What stands behind is asked of the `ref`: `new Num(1, 3).line`.
 4. Fields written in front of the variants are in all of them. They come first in `new`, are read and written by name (`e.line = 2`) without asking which variant it is, and do not appear in patterns. Only an `enum` made of nodes can have them.
