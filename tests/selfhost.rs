@@ -2404,6 +2404,40 @@ fn limits(c: &Stages, who: &str) {
 }
 #[test]
 fn what_is_too_large_is_told() { limits(&compiler().0, "the compiler made by the Rust version") }
+/// What all functions have in common grows while they are looked at, and `ku-borrow` gets it at the
+/// same place as the tree of each function: where a large one has been, there may be something
+/// else by then.
+#[test]
+fn a_large_function_before_many_others() {
+    let kinds = ["u8", "u16", "i8", "i16"];
+    let of = |n: usize| (0..6).map(|k| kinds[n >> (2 * k) & 3]).collect::<Vec<_>>();
+    // Each is looked at when the one before it calls it.
+    let id = |n: usize| n * 41 + 7;
+    let call = |n: usize| if n == 90 { "s".into() } else { format!("g{}(1, 2, 3, 4, 5, {}, s)", id(n), n % 9) };
+    let others: String = (0..90).map(|n| {
+        let p: String = of(id(n)).iter().enumerate().map(|(k, t)| format!("{}a{k}: {t}", if k == 0 { "" } else { ", " })).collect();
+        format!("fn g{}({p}, s: []u8) -> []u8 from s {{ return {} }}\n", id(n), call(n + 1))
+    }).collect();
+    let next = std::sync::atomic::AtomicUsize::new(3);
+    let made = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|s| for _ in 0..4 {
+        s.spawn(|| loop {
+            let n = next.fetch_add(3, std::sync::atomic::Ordering::Relaxed);
+            if n > 150 { break }
+            let large: String = (0..n).map(|k| format!("  a[{}] = a[{}] + {k}\n", k % 8, (k + 1) % 8)).collect();
+            let src = format!("use con\nvar a: [8]u16\nfn f() {{\n{large}}}\n{others}fn main() {{ f()\n con.putn(a[3])\n con.putc(' ')\n let s: []u8 = \"four\"\n con.putn({}.len) }}\n", call(0));
+            match with(&compiler().0, &[("main", &src)], 0) {
+                Ok(i) => {
+                    let r = ku::compile_for(&src, &small(), project::target("fuzix").unwrap()).unwrap();
+                    assert_eq!(run(&i, &["x"]), run(&r, &["x"]), "{n}");
+                    made.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                }
+                Err(e) => assert!(e.contains("out of memory"), "{n}: {e}")
+            }
+        });
+    });
+    assert!(made.into_inner() > 5)
+}
 /// The edges of every integer type (SPEC 25), each worked out in three ways: by a function that
 /// knows nothing of the values, with variables whose values can be seen, and as constants.
 #[test]

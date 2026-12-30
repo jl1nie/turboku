@@ -9,6 +9,7 @@ use fr
 
 var top: u16
 var base: u16                   // where ku-parse had its memory
+var all: u16                    // how much of it is what all have in common
 fn wrong() -> ! { say.bad("ku-parse and ku-borrow do not belong together") }
 pub fn types() -> u8 {
     let a = load.byte()
@@ -27,6 +28,7 @@ pub fn common() {
     let from = load.word()
     base = from
     let n = load.word()
+    all = n
     top = mem.at(mem.top()) as u16
     if from < mem.at(256) as u16 || from + n > top { wrong() }
     mem.take(top - from)
@@ -44,6 +46,8 @@ pub fn function() -> Option<ref fr.St> {
     let k = load.word()
     let from = base + at
     if from + k > top { wrong() }
+    // What all have in common has grown since that function was there: now it needs more.
+    if at < all { say.bad("out of memory") }
     load.bytes((from as *u8)[0..k])
     return body
 }
