@@ -892,6 +892,7 @@ const CMP: u8 = 9
 const STORE: u8 = 10
 let spare: [11]u8 = [0, 2, 9, 2, 3, 9, 9, 2, 2, 2, 5]
 fn try_(site: u8, k: u8, o: u8, a: ref tree.Ex, b: ref tree.Ex) -> bool {
+    mem.deep()
     match site {
         BIN1 => {
             if k >= 2 || k == 1 && !commutes(o) {
