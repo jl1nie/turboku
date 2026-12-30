@@ -119,7 +119,7 @@ fn main() { ready()
  again(&m)
  dirt()
  print("{a.v}") }
-# R7 let _ で持つ印
+# R7 使わない名前で持つ印
 ! 20 borrow
 unsafe
 use arena
@@ -139,7 +139,7 @@ fn ready() { ta = arena.new(&ra)
  tb = arena.new(&rb) }
 fn main() { ready()
  var a = new A(7, None)
- { let _ = arena.mark(&ta)
+ { let unused = arena.mark(&ta)
   a = new A(1, None) }
  dirt()
  print("{a.v}") }
