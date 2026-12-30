@@ -166,7 +166,7 @@ pub fn here() -> Place { return Place(spot.file, tok, base + at as u16, begin, s
 pub fn return_to(p: &Place) {
     mem.deep()
     tok = p.tok
-    if tok == token.STR {
+    if tok == token.STR || tok == token.NUM {
         // What it says may be written over by now.
         seek(p.file, p.begin)
         next()

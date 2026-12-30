@@ -493,6 +493,7 @@ fn a_value(l: &mut make.List, want: u8, alone: bool) {
         give(&l, expr.given(want))
         return
     }
+    let before = make.acts
     var e = expr.expr()
     let op = lex.tok
     // With a '=' behind it?
@@ -504,9 +505,8 @@ fn a_value(l: &mut make.List, want: u8, alone: bool) {
             make.sets(&l, e, expr.given(e.ty))
         } else {
             // The value first, then the place and what it holds.
-            let before = make.acts
             var x = expr.expr()
-            if make.acts != before { x = make.kept(x, &l) }
+            if make.acts != before { x = make.once(x, &l) }
             e = make.place_once(e, &l)
             make.sets(&l, e, ops.fit(ops.binary(fr.LAND + i, make.part(e, 0, e.ty), x), e.ty))
         }

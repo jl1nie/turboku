@@ -2401,7 +2401,10 @@ impl<'a> FnCx<'a> {
                 let mut r = self.wanted(r, &l.ty)?;
                 let l = if op.is_some() && checked(&l) {
                     // The value first, then the index, once.
-                    if r.calls() {
+                    if l.acts() && !matches!(r.k, TEK::Int(_)) {
+                        let t = r.ty.clone();
+                        r = self.fresh_var(r, t, line, out)
+                    } else if r.calls() {
                         r = self.once(r, out)
                     }
                     let l = self.steady(l, out);
@@ -2919,6 +2922,11 @@ impl<'a> FnCx<'a> {
                     },
                     Ty::List(..) => self.item(a, i),
                     Ty::Slice(t, _) => {
+                        if let TEK::Int(v) = i.k
+                            && !(0..65535).contains(&v)
+                        {
+                            return err(line, format!("index {v} is outside the slice"));
+                        }
                         // Its address and its length belong together, whatever the index does.
                         let (a, i) = if free { (a, i) } else {
                             let (a, again) = if !a.calls() && !i.calls() || matches!(a.k, TEK::Local(v) if !self.moves_on(v, &[&i])) { (a.clone(), a) } else {
@@ -3212,6 +3220,16 @@ impl<'a> FnCx<'a> {
         let (ty, line) = (e.ty.clone(), e.line);
         self.fresh_var(e, ty, line, first)
     }
+    /// The same, and nothing changes it later on.
+    pub(crate) fn still_once(&mut self, e: TE, first: &mut Vec<TS>) -> TE {
+        match e.k {
+            TEK::Local(v) if self.vars[v].mutable => {
+                let (ty, line) = (e.ty.clone(), e.line);
+                self.fresh_var(e, ty, line, first)
+            }
+            _ => self.once(e, first),
+        }
+    }
     pub(crate) fn fresh_var(&mut self, e: TE, ty: Ty, line: u32, first: &mut Vec<TS>) -> TE {
         let v = self.declare(".t", ty.clone(), true, line);
         let me = TE { k: TEK::Local(v), ty, line };
@@ -3321,6 +3339,7 @@ impl<'a> FnCx<'a> {
             t => return err(line, format!("[ .. ] takes a part of an array, a slice, a list or what a pointer points to, found {}", self.cx.show(&t))),
         };
         let lo = match lo {
+            Some(e) if matches!(e.k, TEK::Local(v) if hi.as_ref().is_some_and(|h| self.moves_on(v, &[h]))) => Some(self.fresh_var(e, Ty::U16, line, &mut first)),
             Some(e) => Some(self.once(e, &mut first)),
             None => None,
         };
@@ -4011,7 +4030,7 @@ impl<'a> FnCx<'a> {
                 }
             }
             // The value first, then the place and what it holds.
-            TS::Update(l, e) if l.calls() && matches!(&e.k, TEK::Bin(_, _, r) if r.calls()) => {
+            TS::Update(l, e) if matches!(&e.k, TEK::Bin(_, _, r) if l.calls() && r.calls() || l.acts() && !matches!(r.k, TEK::Int(_) | TEK::Is(..))) => {
                 let TEK::Bin(op, a, r) = &e.k else { unreachable!() };
                 let v = if self.res(&r.ty).wide() {
                     let (h, l) = self.wide(r)?;

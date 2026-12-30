@@ -73,6 +73,11 @@ fn two_sides() {
     con.putn(since)
     if kind == CHANGED { con.write(" still looks at it and is used later") } else { con.write(" may change it and is used later") }
 }
+fn of_it(before: []u8, behind: []u8) {
+    con.write(before)
+    thing()
+    con.write(behind)
+}
 pub fn tell() {
     if kind == NONE { return }
     lines.say_(line)
@@ -86,30 +91,11 @@ pub fn tell() {
             name(who)
             con.write(", which looks at it and is used later")
         }
-        GONE => {
-            con.write("this leads to ")
-            thing()
-            con.write(", which is gone after the return")
-        }
-        NOT_NAMED => {
-            con.write("this leads into ")
-            thing()
-            con.write(", which is not behind 'from'")
-        }
-        KEPT => {
-            thing()
-            con.write(" is gone when the function ends, but a view of it is kept")
-        }
-        KEPT_LENT => {
-            con.write("a view of ")
-            thing()
-            con.write(" is kept, and nobody knows how long that is there")
-        }
-        OUT => {
-            con.write("a closure cannot put a view of ")
-            thing()
-            con.write(" into a variable from outside of it")
-        }
+        GONE => of_it("this leads to ", ", which is gone after the return")
+        NOT_NAMED => of_it("this leads into ", ", which is not behind 'from'")
+        KEPT => of_it("", " is gone when the function ends, but a view of it is kept")
+        KEPT_LENT => of_it("a view of ", " is kept, and nobody knows how long that is there")
+        OUT => of_it("a closure cannot put a view of ", " into a variable from outside of it")
         FROM => con.write("the result may lead into more than one parameter; say into which with from")
         _ => {
             name(who)
@@ -375,10 +361,8 @@ fn unmark() {
         u.v.how &= ~event.MARK
     }
 }
-fn family(e: ref event.Ev, v: ref event.Var, by_: Option<ref event.Var>, of: event.Root) -> bool {
+fn begin(e: ref event.Ev, by_: Option<ref event.Var>) {
     unmark()
-    var place: Option<ref event.Var> = None
-    if let Local(x) = of { place = Some(x) }
     if let Some(x) = by_ { x.how |= event.MARK } else {
         match e {
             At(a) => if let Some(x) = by(a.of) { x.how |= event.MARK }
@@ -389,6 +373,11 @@ fn family(e: ref event.Ev, v: ref event.Var, by_: Option<ref event.Var>, of: eve
             _ => {}
         }
     }
+}
+fn family(e: ref event.Ev, v: ref event.Var, by_: Option<ref event.Var>, of: event.Root) -> bool {
+    begin(e, by_)
+    var place: Option<ref event.Var> = None
+    if let Local(x) = of { place = Some(x) }
     loop {
         if v.how & event.MARK != 0 { return true }
         var more = false

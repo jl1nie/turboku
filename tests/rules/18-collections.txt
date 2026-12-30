@@ -148,6 +148,27 @@ fn next(c: &mut F) -> Option<u8> {
 fn main() {
     print("{F(0).map(|x| x + 1).sum()}")
 }
+# 18.4 書けるスライスの値も、読むだけのものと同じにたどれる
+= 321 13 14 25 36 01122 6
+var g: [3]u8 = [1, 2, 3]
+let h: [4]u8 = [4, 5, 6, 7]
+fn all(p: []mut u8) {
+    for x in p.rev() { print("{x}") }
+    print(" ")
+    for x in p.step_by(2) { print("{x}") }
+    print(" ")
+    for (x, y) in p.zip(h) { print("{x}{y} ") }
+    for (i, x) in p.enumerate() { if i < 2 { print("{i}{x}") } else { print("{i}") } }
+    print(" {p.rev().map(|x| u16(x)).sum()}")
+    p[0] = 9
+}
+fn main() { all(&g) }
+! 3 borrow
+var g: [3]u8 = [1, 2, 3]
+fn f(p: []mut u8) {
+    for x in p.rev() { p[0] = x }
+}
+fn main() { f(&g) }
 # 18.4 any は決まったところで止まる
 = m1 n1 n1 true ; n1 n1 n1 2
 struct C { id: u8, n: u8, end: u8 } next next
@@ -564,3 +585,126 @@ struct A<T> { n: T } next up
 fn up(a: &mut A<u8>) -> Option<u8> { None }
 fn main() { let a = A(1)
     print("{a.n}") }
+# 18.4 回す範囲の両端は、左から1度だけ、ループの前に決まる
+= 200 201
+fn main() { var i: u8 = 200
+ for k in i..{ i = 3
+ 202 } { print("{k} ") } }
+= 5 6 7
+var g: u8 = 5
+fn e() -> u8 { g = 1
+ return 8 }
+fn main() { for k in g..e() { print("{k} ") } }
+= 1 2
+fn main() { var i: u8 = 5
+ for k in { i = 3
+ 1 }..i { print("{k} ") } }
+= 7 6 5
+fn main() { var i: u8 = 5
+ for k in (i..{ i = 1
+ 8 }).rev() { print("{k} ") } }
+= 5 8 11
+fn main() { var i: u8 = 5
+ for k in (i..{ i = 1
+ 12 }).step_by(3) { print("{k} ") } }
+= 9 8 7 6 5
+fn main() { var k: u8 = 5
+ for i in (k..10).rev() { k = 8
+ print("{i} ") } }
+= 1 4 7
+fn main() { var k: u8 = 1
+ var e: u8 = 10
+ for i in (k..e).step_by(3) { k = 8
+ e = 3
+ print("{i} ") } }
+= x0 2 4
+fn e() -> u8 { print("x")
+ return 5 }
+fn main() { for k in (0..e()).step_by(2) { print("{k} ") } }
+= xy8 6 xy8 7 6 5 xy5 7 xy5 6 7 8
+fn e() -> u8 { print("x")
+ return 5 }
+fn h() -> u8 { print("y")
+ return 9 }
+fn main() { for k in (e()..h()).rev().step_by(2) { print("{k} ") }
+ for k in (e()..h()).rev() { print("{k} ") }
+ for k in (e()..h()).step_by(2) { print("{k} ") }
+ for k in e()..h() { print("{k} ") } }
+= 18
+fn main() { var k: u8 = 2
+ var t: u8 = 0
+ for i in (k..6).rev().map(|x| x + 1) { k = 4
+ t += i }
+ print("{t}") }
+# 18.4 zip の右を作るときに左の元が変わっても、回すのは先に読んだもの
+= 1,1 2,2 3,3 4,4 1,1 2,2 3,3 4,4 
+struct P { s: []u8 }
+var t: [4]u8 = [1, 2, 3, 4]
+var g: []u8
+fn ch() -> []u8 { g = t[3..]
+ return t[..] }
+fn main() { g = t[..]
+ for x in g.zip(ch()) { print("{x.0},{x.1} ") }
+ var p = P(t[..])
+ for x in p.s.zip({ p.s = t[2..]
+ t[..] }) { print("{x.0},{x.1} ") } }
+= 2,1 3,2 4,3 5,4 
+var t: [4]u8 = [1, 2, 3, 4]
+fn main() { var s: []u8 = t[..]
+ for x in s.map(|x| x + 1).zip({ s = t[3..]
+ t[..] }) { print("{x.0},{x.1} ") } }
+= 8,1 1,2 1,3 1,4 10 
+var t: [4]u8 = [1, 2, 3, 4]
+var m: [3][4]u8
+fn main() { var i: u8 = 1
+ m[1][0] = 7
+ m[2][0] = 9
+ var k: u8 = 0
+ for x in m[i].map(|x| x + 1).zip({ i = 2
+ t[..] }) { print("{x.0},{x.1} ") }
+ for x in m[i].map(|x| x + 1).filter(|x| x > 5) { k = 1
+ print("{x} ") } }
+= 7,0 0,0 0,0 8,0 
+var m: [3][4]u8
+var t: [4]u8
+fn main() { var i: u8 = 1
+ m[1][0] = 7
+ m[1][3] = 8
+ m[2][0] = 9
+ for x in m[i].zip({ i = 2
+ t[..] }) { print("{x.0},{x.1} ") } }
+= 3,10 4,11
+var t: [4]u8 = [10, 11, 12, 13]
+fn main() { var v: [..4]u8 = []
+ v.push(3)
+ v.push(4)
+ for x in v.zip({ v.clear()
+ t[..] }) { print("{x.0},{x.1} ") } }
+# 18.4 step_by は、型の端まである範囲でも、負の数からでも回る
+= 656 34 / -128 -28 72 / 0 100 200 / -128 -28 72 / -3 -1 1 -3 / 257
+fn below(j: i8) { for i in (j..127).step_by(100) { print("{i} ") } }
+fn main() {
+    var c: u16 = 0
+    var k: u16 = 0
+    for i in (0..65535).step_by(200) { c += 1 }
+    for i in (k..65535).step_by(200) { c += 1 }
+    print("{c} ")
+    for i in (k..65535).rev().step_by(250) { c = i }
+    print("{c} / ")
+    below(-128)
+    print("/ ")
+    let z: u8 = u8(k)
+    for i in (z..255).step_by(100) { print("{i} ") }
+    for i in (z..0).step_by(100) { print("{i} ") }
+    print("/ ")
+    for i in (-128..127).step_by(100) { let q: i8 = i
+        print("{q} ") }
+    print("/ ")
+    for i in (-3..3).step_by(2) { print("{i} ") }
+    for i in (-3..-1).step_by(2) { print("{i} ") }
+    for i in (-1..-3).step_by(2) { print("{i} ") }
+    c = 0
+    let w: i16 = -32768
+    for i in (w..32767).step_by(255) { c += 1 }
+    print("/ {c}")
+}

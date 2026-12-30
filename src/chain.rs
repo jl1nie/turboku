@@ -85,9 +85,27 @@ impl FnCx<'_> {
         r
     }
     /// What `e` goes over, or None when it is something else.
+    /// What `out` does from `at` on comes behind these, so they are worked out before it.
+    fn settle(&mut self, all: &mut [Cursor], at: usize, out: &mut Vec<TS>) {
+        fn stays(e: &TE) -> bool {
+            matches!(&e.k, TEK::Local(_) | TEK::Global(_)) || matches!(&e.k, TEK::Field(e, _) if stays(e))
+        }
+        let mut first = vec![];
+        for c in all {
+            let Src::Items(e, ..) = &mut c.src else { continue };
+            for e in if let TEK::Slice(p, n) = &mut e.k { vec![&mut **p, &mut **n] } else { vec![e] } {
+                if !matches!(&e.k, TEK::Int(_)) && !matches!(&e.k, TEK::Addr(a) if stays(a)) {
+                    *e = self.fresh_var(e.clone(), e.ty.clone(), e.line, &mut first)
+                }
+            }
+        }
+        out.splice(at..at, first);
+    }
     fn source(&mut self, e: &Expr, out: &mut Vec<TS>) -> Res<Option<Src>> {
         if let EK::Range(lo, hi) = &e.k {
             let (a, b, t) = self.range(lo, hi, e.line)?;
+            // The steps look at both ends more than once, and in the loop they may change.
+            let (a, b) = (self.still_once(a, out), self.still_once(b, out));
             return Ok(Some(Src::Range(a, b, t)));
         }
         let a = self.expr(e)?;
@@ -101,8 +119,14 @@ impl FnCx<'_> {
                 let p = te(TEK::Addr(Box::new(a)), Ty::Ptr(t.clone()), e.line);
                 Src::Items(p, t, n)
             }
-            Ty::Slice(t, _) => {
-                let s = if matches!(a.k, TEK::Slice(..)) { a } else { self.once(a, out) };
+            Ty::Slice(t, change) => {
+                let s = if matches!(a.k, TEK::Slice(..)) { a } else if change {
+                    // The steps only look at it.
+                    let line = a.line;
+                    self.fresh_var(a, Ty::Slice(t.clone(), false), line, out)
+                } else {
+                    self.once(a, out)
+                };
                 Src::Items(s, t, 0)
             }
             Ty::List(_, t) => Src::Items(self.items(&a)?, t, 0),
@@ -140,7 +164,7 @@ impl FnCx<'_> {
             },
             Src::Range(a, b, _) => {
                 if let (TEK::Int(x), TEK::Int(y)) = (&a.k, &b.k) {
-                    num((y - x).max(0), c.line)
+                    return Ok(Some(num(((y - x).max(0) + c.by - 1) / c.by, c.line)));
                 } else {
                     let r = self.hidden(num(0, c.line), out);
                     let some = self.bin(BinOp::Lt, a.clone(), b.clone(), c.line)?;
@@ -148,8 +172,14 @@ impl FnCx<'_> {
                     let d = te(TEK::Cast(Box::new(te(d.k, d.ty, c.line))), Ty::U16, c.line);
                     // Bytes: the difference of two i8 may be above 127.
                     let d = if matches!(self.res(&a.ty), Ty::I8) { self.bin(BinOp::And, d, num(255, c.line), c.line)? } else { d };
+                    // One more than there are steps before the last one: this fits.
+                    let d = if c.by == 1 { d } else {
+                        let d = self.bin(BinOp::Sub, d, num(1, c.line), c.line)?;
+                        let d = self.math(BinOp::Div, &d, &num(c.by, c.line))?;
+                        self.math(BinOp::Add, &d, &num(1, c.line))?
+                    };
                     out.push(TS::If(some, vec![TS::Set(r.clone(), d)], vec![]));
-                    r
+                    return Ok(Some(r));
                 }
             }
         };
@@ -273,6 +303,9 @@ impl FnCx<'_> {
                         out.truncate(was);
                         break;
                     }
+                    if matches!(&c.src, Src::Items(e, ..) if e.acts()) || !quiet(&out[was..]) {
+                        self.settle(&mut all, was, out)
+                    }
                     all.push(c);
                     shape.push(false)
                 }
@@ -306,17 +339,23 @@ impl FnCx<'_> {
                     out.push(TS::For(v, a.clone(), b.clone(), body));
                     return Ok(true);
                 }
-                Src::Items(a, t, n) => {
+                Src::Items(_, t, n) => {
                     let p = self.declare(".p", Ty::Ptr(t.clone()), false, line);
                     let v = self.declare(".i", (**t).clone(), false, line);
                     let item = te(TEK::Local(v), (**t).clone(), line);
+                    let (t, n, was) = (t.clone(), *n, out.len());
                     let mut body = vec![];
                     self.rest(Item::One(item), steps, end, out, &mut body)?;
+                    if !quiet(&out[was..]) {
+                        self.settle(&mut all, was, out)
+                    }
+                    let Src::Items(a, ..) = &all[0].src else { unreachable!() };
                     let a = match &a.k {
-                        TEK::Addr(a) if *n != 0 => (**a).clone(),
+                        TEK::Addr(a) if n != 0 => (**a).clone(),
+                        _ if n != 0 => te(TEK::Deref(Box::new(a.clone())), Ty::Arr(n, t), line),
                         _ => a.clone(),
                     };
-                    out.push(TS::Each(p, Some(v), a, *n, body));
+                    out.push(TS::Each(p, Some(v), a, n, body));
                     return Ok(true);
                 }
                 _ => (),
@@ -742,4 +781,8 @@ impl FnCx<'_> {
         let ty = acc.ty.clone();
         Ok(Some(te(TEK::Do(out, Box::new(acc)), ty, line)))
     }
+}
+/// Only values are worked out there.
+fn quiet(b: &[TS]) -> bool {
+    b.iter().all(|s| matches!(s, TS::Init(_, e) if !e.acts()))
 }

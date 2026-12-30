@@ -101,6 +101,21 @@ fn main() {
     g[f()] = 3
     print("{g[2]}")
 }
+= 6 2 5
+var t: [8]u8 = [0, 1, 2, 3, 4, 5, 6, 7]
+fn main() {
+    var i: u16 = 2
+    let r = t[i..{ i = 5
+        8 }]
+    print("{r.len} {r[0]} {i}")
+}
+= 1 7
+var t: [8]u8 = [0, 1, 2, 3, 4, 5, 6, 7]
+fn main() {
+    var i: u16 = 7
+    let r = t[i..replace(i, 0) + 1]
+    print("{r.len} {r[0]}")
+}
 # 7.3 && と || は、結果が決まれば右を見ない
 = a.ab.a.ab.
 fn say(c: u8, r: bool) -> bool {
@@ -146,6 +161,45 @@ fn main() {
     x = 3
     x = x + f()
     print("{x}")
+}
+= 14 13 24 / 11 3
+var g: u8 = 1
+fn set() -> u8 { g = 5
+    return 2 }
+fn main() {
+    var t: [3]u8
+    t[2] = 12
+    var i: u8 = 1
+    t[{ i = 5
+        2 }] += i + 1
+    print("{t[2]} ")
+    t[2] = 12
+    t[set()] += g
+    print("{t[2]} ")
+    t[2] = 12
+    i = 1
+    t[{ i = 5
+        2 }] <<= i
+    print("{t[2]} / ")
+    t[2] = 11
+    i = 3
+    let o = replace(t[{ i = 5
+        2 }], i)
+    print("{o} {t[2]}")
+}
+= 70001 300
+fn main() {
+    var d: [2]u32
+    var w: [2]u16
+    d[1] = 1
+    w[1] = 0
+    var x: u32 = 70000
+    var y: u16 = 300
+    d[{ x = 5
+        1 }] += x
+    w[{ y = 5
+        1 }] += y
+    print("{d[1]} {w[1]}")
 }
 # 7.5 引数、構造体、配列の値も左から
 = 12 12 123

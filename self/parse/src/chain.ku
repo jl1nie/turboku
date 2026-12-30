@@ -25,11 +25,13 @@ pub fn count_up(n: u16, a: ref fr.Node, b: ref fr.Node, r: ref fr.Loop, l: &mut 
             from = a.val
         }
     }
+    // From left to right, but a number may as well come later.
     var end = b
-    if b.op != fr.CONST { end = make.once(b, &l) }
+    if a.op == fr.CONST { end = make.once(b, &l) }
     let x = make.declare(t, n, 0)
     let v = fr.local(x)
     make.starts(&l, v, a)
+    end = make.once(end, &l)
     var op = fr.LT
     if r.op == fr.UNTIL { op = fr.NE }
     let c = make.compare(op, v, end)
@@ -104,8 +106,11 @@ fn source(c: ref links.Chain, e: ref fr.Node) {
         s.a = e.a
         s.b = fr.as_two(e).b
         ends(s.a, s.b)
+        // The steps look at both ends more than once, and in the loop they may change.
         make.firm(s.a)
         make.firm(s.b)
+        s.a = make.once(s.a, &c.before)
+        s.b = make.once(s.b, &c.before)
     } else if sy.k(t) == sy.STRUCT {
         s.kind = ASKED
         if of_next(t) == None { spot.bad(why.FOR_OVER_THIS) }
@@ -142,15 +147,21 @@ pub fn chain_of(e: ref fr.Node) -> ref links.Chain {
 fn length(s: ref links.Cur, l: &mut make.List) -> ref fr.Node {
     var n = s.b
     if s.kind == BETWEEN {
-        if s.a.op == fr.CONST && s.b.op == fr.CONST && fr.how(s.a) == 0 && fr.how(s.b) == 0 {
+        // 1: below 0.
+        let p = fr.how(s.a)
+        let q = fr.how(s.b)
+        if s.a.op == fr.CONST && s.b.op == fr.CONST && p < 2 && q < 2 {
             n = make.word(0)
-            if s.b.val > s.a.val { n.val = s.b.val - s.a.val }
+            if p > q || p == q && s.b.val > s.a.val { n.val = (s.b.val - s.a.val - 1) / u16(s.by) + 1 }
         } else {
             n = make.kept(make.word(0), &l)
             var d = make.taken_as(sy.U16, make.node(fr.SUB, s.a.ty, kinds.again(s.b), kinds.again(s.a)))
             if sy.k(s.a.ty) == sy.I8 { d = make.node(fr.AND, sy.U16, d, make.word(255)) }
+            // One more than there are steps before the last one: this fits.
+            if s.by != 1 { d = ops.binary(fr.ADD, ops.binary(fr.DIV, ops.binary(fr.SUB, d, make.word(1)), make.word(s.by)), make.word(1)) }
             make.add(&l, make.when(make.compare(fr.LT, kinds.again(s.a), kinds.again(s.b)), make.set(n, d)))
         }
+        return n
     }
     if s.by == 1 { return n }
     return make.once(ops.binary(fr.DIV, ops.binary(fr.ADD, kinds.again(n), make.word(s.by - 1)), make.word(s.by)), &l)
@@ -419,6 +430,13 @@ fn passed(l: &mut make.Items, x: ref fr.Node, p: u8) -> u8 {
 fn zip(c: ref links.Chain) {
     let o = chain_of(make.expr())
     if !o.open || o.many != 1 { spot.bad(why.WHAT_ZIP_TAKES) }
+    if o.before.head != None {
+        // What it does comes behind the ones before it.
+        for i in 0..c.many {
+            let x = from(c, i)
+            if x.kind == ITEMS && !(x.a.op == fr.ADDR && x.a.a.op != fr.DEREF) { x.a = make.once(x.a, &c.before) }
+        }
+    }
     make.join(&c.before, o.before.head)
     let s = from(o, 0)
     if c.open && s.kind != ASKED && from(c, 0).kind != ASKED {
