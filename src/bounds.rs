@@ -321,11 +321,13 @@ impl Bounds<'_, '_> {
             TEK::Int(v) => (*v, *v),
             TEK::Cast(a) if self.f.res(&a.ty).int() || self.f.res(&a.ty) == Ty::Bool => fits(self.span(a)),
             TEK::Check(v, n, le) => {
-                let (a, b) = (self.span(v), self.span(n));
+                let (a, b) = (if stirs(v, n) { all } else { self.span(v) }, self.span(n));
                 let m = b.1 - !*le as i64;
                 if a.0 >= 0 { (a.0, a.1.min(m).max(a.0)) } else { (0, m.max(0)) }
             }
             TEK::Do(_, a) => self.span(a),
+            // What a was is no longer known.
+            TEK::Bin(_, a, b) if stirs(a, b) => all,
             TEK::Bin(op, a, b) => {
                 let (x, y) = (self.span(a), self.span(b));
                 match op {
@@ -357,6 +359,7 @@ impl Bounds<'_, '_> {
                 let (s, r) = (self.span(a), self.range(e));
                 if s.0 >= r.0 && s.1 <= r.1 { self.term(a) } else { None }
             }
+            TEK::Check(a, b, _) if stirs(a, b) => None,
             TEK::Check(a, ..) | TEK::Do(_, a) => self.term(a),
             TEK::Bin(op @ (BinOp::Add | BinOp::Sub), a, b) => {
                 let (x, y) = (&**a, &**b);
@@ -375,6 +378,9 @@ impl Bounds<'_, '_> {
     }
     /// Whether e < n (or e <= n) for sure, and e not below 0.
     fn inside(&self, e: &TE, n: &TE, le: bool) -> bool {
+        if stirs(e, n) {
+            return false;
+        }
         let (a, b) = (self.span(e), self.span(n));
         let more = !le as i64;
         a.0 >= 0
@@ -383,6 +389,9 @@ impl Bounds<'_, '_> {
     }
     /// From here on a `op` b is true.
     fn learn(&mut self, a: &TE, op: BinOp, b: &TE) {
+        if stirs(a, b) || stirs(b, a) {
+            return;
+        }
         let op = match op {
             BinOp::Gt => return self.learn(b, BinOp::Lt, a),
             BinOp::Ge => return self.learn(b, BinOp::Le, a),
@@ -437,6 +446,9 @@ impl Bounds<'_, '_> {
             Len(_) => self.length(e),
         };
         let (t, op) = match (k, &e.k) {
+            (Var(_), TEK::Bin(BinOp::Shr | BinOp::And | BinOp::Div | BinOp::Rem, a, b)) if stirs(a, b) => (None, false),
+            // All bits are 1 then.
+            (Var(_), TEK::Bin(BinOp::Div, _, b)) if self.span(b).0 <= 0 => (None, false),
             (Var(_), TEK::Bin(op @ (BinOp::Shr | BinOp::And | BinOp::Div | BinOp::Rem), a, b)) => {
                 // It is no more than what it is made of.
                 let other = if *op == BinOp::And { self.term(b).filter(|_| self.span(b).0 >= 0) } else { None };
@@ -511,6 +523,9 @@ impl Bounds<'_, '_> {
                     if self.last && self.calls.is_none() {
                         *e = (**v).clone()
                     }
+                    return;
+                }
+                if stirs(v, n) {
                     return;
                 }
                 let zero = TE { k: TEK::Int(0), ..(**v).clone() };
@@ -699,12 +714,13 @@ impl Bounds<'_, '_> {
             }
             TS::For(v, lo, hi, b) => {
                 self.ex(lo);
+                let from = self.span(lo);
                 self.ex(hi);
                 let v = *v;
-                let (from, to) = (self.span(lo), self.span(hi));
+                let to = self.span(hi);
                 // The end is worked out once; what it is made of may change in the loop.
                 let end = self.term(hi).filter(|(k, _)| !sets(b, match k { Var(v) | Len(v) => *v }));
-                let start = self.term(lo).filter(|(k, _)| !sets(b, match k { Var(v) | Len(v) => *v }));
+                let start = self.term(lo).filter(|(k, _)| !stirs(lo, hi) && !sets(b, match k { Var(v) | Len(v) => *v }));
                 let mine = self.mine(v);
                 self.loops(&mut |s| {
                     let out = s.st.clone();
@@ -772,6 +788,23 @@ impl Bounds<'_, '_> {
             TS::End(_) | TS::Fail | TS::Point(_) => (),
         }
     }
+}
+/// Whether b, which comes behind a, changes a variable that a was read from: what is known then is
+/// not about what a was.
+fn stirs(a: &TE, b: &TE) -> bool {
+    fn read(e: &mut TE, out: &mut Vec<V>) {
+        if let TEK::Local(v) = e.k {
+            out.push(v)
+        }
+        crate::moves::parts_of(e).into_iter().for_each(|e| read(e, out))
+    }
+    if !b.acts() {
+        return false;
+    }
+    let mut v = vec![];
+    read(&mut a.clone(), &mut v);
+    let mut b = [TS::Expr(b.clone())];
+    v.into_iter().any(|v| sets(&mut b, v))
 }
 /// Whether the variable, or a part of it, gets another value there.
 fn sets(b: &mut [TS], v: V) -> bool {

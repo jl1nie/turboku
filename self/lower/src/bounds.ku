@@ -20,17 +20,20 @@ pub var found: bool             // there are checks in this function
 var leave: Option<ref room.State>
 var again: Option<ref room.State>
 
-// Numbers from -32767 to 32766; what is next to them means that nothing is known.
+// Numbers from -32767 to 32766. The least of something is LEAST when nothing is known, the most of
+// it BIG. A sum that does not fit is less than it should be, or more.
 const LEAST: i16 = -32767 - 1
 const BIG: i16 = 32767
+// Of what they are at least.
 fn sum(a: i16, b: i16) -> i16 {
-    if a == BIG || b == BIG { return BIG }
     if a == LEAST || b == LEAST { return LEAST }
     let c = a + b
-    if a >= 0 && b >= 0 && c < 0 { return BIG }
+    if a >= 0 && b >= 0 && (c < 0 || c == BIG) { return BIG - 1 }
     if a < 0 && b < 0 && c >= 0 { return LEAST }
     return c
 }
+// Of what they are at most: `~` turns least and most around, and is 1 off.
+fn most(a: i16, b: i16) -> i16 { return ~sum(sum(~a, ~b), 1) }
 
 // ---- what is known ----
 fn forget(v: Option<ref fr.Var>) {
@@ -174,7 +177,7 @@ fn holds(v: ref fr.Var, r: &mut Value) {
     r.v = Some(v)
     r.d = 0
     if v.flags & fr.VRANGE != 0 && (v.lo | v.hi) < 32768 {
-        r.lo = v.lo as i16
+        r.lo = smaller(v.lo as i16, BIG - 1)
         r.hi = v.hi as i16
     }
     r.lo = larger(r.lo, direct(None, Some(v)))
@@ -197,7 +200,8 @@ fn value(e: ref fr.Node, r: &mut Value) {
             value(a, &r)
             r.lo = larger(r.lo, 0)
         }
-        Bin(a, b, o) => if o >= fr.ADD && number(e.ty) { made(a, b, o, e.ty, &r) }
+        // Behind a statement in b, what is known is not about what a was.
+        Bin(a, b, o) => if o >= fr.ADD && number(e.ty) && plain(b) { made(a, b, o, e.ty, &r) }
         _ => simple(e, &r)
     }
 }
@@ -216,7 +220,9 @@ fn simple(e: ref fr.Node, r: &mut Value) {
                 r.hi = BIG
                 return
             }
-            r.lo = r.hi
+            r.lo = smaller(n, BIG - 1)
+            if e.ty == sy.I8 { r.lo = r.hi }
+            r.hi = larger(r.hi, LEAST + 1)
         }
         _ => {}
     }
@@ -246,7 +252,7 @@ fn with(x: &mut Value, b: ref fr.Node, o: u8, ty: u8, r: &mut Value) {
     if o <= fr.SUB {
         var near = LEAST
         if o == fr.SUB {
-            if x.v != None && y.v != None { near = sum(apart(y.v, x.v), x.d - y.d) }
+            if x.v != None && y.v != None { near = sum(sum(apart(y.v, x.v), x.d), 0 - y.d) }
             let lo = y.lo
             y.lo = LEAST
             if y.hi != BIG { y.lo = 0 - y.hi }
@@ -258,7 +264,7 @@ fn with(x: &mut Value, b: ref fr.Node, o: u8, ty: u8, r: &mut Value) {
             y = z
         }
         let lo = larger(sum(x.lo, y.lo), near)
-        var hi = sum(x.hi, y.hi)
+        var hi = most(x.hi, y.hi)
         // It has to fit, or what comes out is something else.
         if lo < r.lo || lo == LEAST { return }
         if y.lo != y.hi { x.v = None }
@@ -270,6 +276,7 @@ fn with(x: &mut Value, b: ref fr.Node, o: u8, ty: u8, r: &mut Value) {
         r.hi = hi
         r.v = x.v
         r.d = sum(x.d, y.lo)
+        if r.d == LEAST || r.d == BIG - 1 { r.v = None }
         return
     }
     if o == fr.AND {
@@ -310,7 +317,7 @@ fn with(x: &mut Value, b: ref fr.Node, o: u8, ty: u8, r: &mut Value) {
 // Below something of its type there is room for as much.
 fn fits_in(x: &Value, d: i16, ty: u8) -> bool {
     for f in &facts[..u16(many)] {
-        if f.a == x.v && f.d >= sum(x.d, d) && let Some(b) = f.b { if ty == sy.U16 || b.ty == ty { return true } }
+        if f.a == x.v && f.d >= most(x.d, d) && let Some(b) = f.b { if ty == sy.U16 || b.ty == ty { return true } }
     }
     return false
 }
@@ -318,10 +325,10 @@ fn fits_in(x: &Value, d: i16, ty: u8) -> bool {
 fn under(e: ref fr.Node, n: &Value, more: i16) -> bool {
     mem.deep()
     var x = of(e)
-    if x.hi != BIG && sum(x.hi, more) <= n.lo { return true }
+    if x.hi != BIG && most(x.hi, more) <= n.lo { return true }
     if x.v != None && n.v != None {
         let d = apart(x.v, n.v)
-        if d != LEAST && sum(x.d, more) <= sum(n.d, d) { return true }
+        if most(x.d, more) <= sum(n.d, d) { return true }
     }
     // It is no more than what it is made of.
     if x.lo < 0 { return false }
@@ -330,14 +337,20 @@ fn under(e: ref fr.Node, n: &Value, more: i16) -> bool {
         Un(a, o) => return o == fr.CAST && less(a, &n, more)
         Check(a, _, _, _) => return less(a, &n, more)
         Bin(a, b, o) => {
-            if o != fr.SHR && o != fr.DIV && o != fr.AND && o != fr.REM { return false }
-            if less(a, &n, more) { return true }
-            if !number(a.ty) || o != fr.AND && o != fr.REM { return false }
+            if o != fr.SHR && o != fr.DIV && o != fr.AND && o != fr.REM || !plain(b) { return false }
+            // By 0 all bits of a quotient are 1, and what is left is a.
+            let some = least(b) > 0
+            if (some || o != fr.DIV) && less(a, &n, more) { return true }
+            if !number(a.ty) || o != fr.AND && (o != fr.REM || !some) { return false }
             value(a, &x)
             return (o == fr.AND || x.lo >= 0) && less(b, &n, more - i16(o == fr.REM))
         }
         _ => return false
     }
+}
+fn least(e: ref fr.Node) -> i16 {
+    let x = of(e)
+    return x.lo
 }
 fn less(e: ref fr.Node, n: &Value, more: i16) -> bool {
     if !number(e.ty) { return false }
@@ -361,7 +374,7 @@ fn differs(e: ref fr.Node, n: ref fr.Node) {
     var y = of(n)
     if y.lo != y.hi || x.v == None { return }
     if x.lo == y.lo { add(None, x.v, sum(x.lo + 1, 0 - x.d)) }
-    if x.hi == y.lo { add(x.v, None, sum(x.d, 1 - x.hi)) }
+    if x.hi == y.lo { add(x.v, None, sum(x.d + 1, 0 - x.hi)) }
 }
 // The condition is true, or not; it was looked at before.
 fn assume(e: ref fr.Node, yes: bool) {
@@ -463,10 +476,12 @@ fn visit(e: ref fr.Node) {
             let more = i16(!upto)
             var x = of(a)
             var n = of(b)
+            // What b does comes behind a.
+            let same = plain(b)
             // Where nothing gets, nothing is to be checked.
-            sure = nowhere || x.lo >= 0 && under(a, &n, more)
-            if !sure {
-                unsure = true
+            sure = nowhere || same && x.lo >= 0 && under(a, &n, more)
+            if !sure { unsure = true }
+            if !sure && same {
                 if x.v != None { add(None, x.v, 0 - x.d) }
                 learn(a, b, more)
             }
@@ -501,15 +516,15 @@ fn give(to: ref fr.Node, from: ref fr.Node) {
         for f in &facts[..u16(many)] {
             var d = t.d
             if f.a == v { d = 0 - d }
-            if f.a == v || f.b == v { f.d = smaller(sum(f.d, d), BIG - 1) }
+            if f.a == v || f.b == v { f.d = sum(f.d, d) }
         }
         return
     }
-    var most: Option<ref fr.Var> = None
-    if let Bin(a, _, o) = e && (o == fr.SHR || o == fr.DIV || o == fr.AND || o == fr.REM) {
+    var above: Option<ref fr.Var> = None
+    if let Bin(a, b, o) = e && plain(b) && (o == fr.SHR || o == fr.DIV && least(b) > 0 || o == fr.AND || o == fr.REM) {
         // No more than what it is made of.
         var x = of(a)
-        if x.lo >= 0 && x.d == 0 { most = x.v }
+        if x.lo >= 0 && x.d == 0 { above = x.v }
     }
     forget(v)
     if t.v != None {
@@ -522,7 +537,7 @@ fn give(to: ref fr.Node, from: ref fr.Node) {
         add(v, t.v, 0 - t.d)
         add(t.v, v, t.d)
     }
-    if most != None && most != v { add(v, most, 0) }
+    if above != None && above != v { add(v, above, 0) }
     if t.lo > 0 || t.lo == 0 && sy.signed(w.ty) { add(None, v, t.lo) }
     if t.hi != BIG && t.hi != 255 { add(v, None, 0 - t.hi) }
 }

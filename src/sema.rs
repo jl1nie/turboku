@@ -735,7 +735,7 @@ impl TE {
         }
     }
     /// The same, but for checks, which only look.
-    fn acts(&self) -> bool {
+    pub(crate) fn acts(&self) -> bool {
         match &self.k {
             TEK::Check(a, b, _) => a.acts() || b.acts(),
             TEK::Plain(a) | TEK::Half(a, _) | TEK::Deref(a) | TEK::Field(a, _) | TEK::Un(_, a) | TEK::Cast(a) | TEK::Addr(a) => a.acts(),
