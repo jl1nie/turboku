@@ -268,7 +268,7 @@ pub fn stay(m: Mark) { let Mark(_) = m }
 | A try that may win (`ku-gen2` makes the same code in several ways) | A function that takes a number; a mark that can be let go | `stay(m)`. Whoever loses goes by itself, and only the one that wins has to say something |
 | The memory for one function in `ku-parse` and `ku-borrow` | A mark; `settle` and `clear` | The two functions. Behind a mistake the stage goes on from `main` (`catch.ku`), and nothing is dropped on that way |
 
-A mark costs two bytes on the stack. The stages grew by 108 bytes together, and compiling the compiler takes 0.3% more cycles, mostly for the sources that were added. The least memory left went from 4,406 to 4,260 bytes in `ku-parse`; what comes out is the same.
+A mark costs two bytes on the stack. The stages grew by 87 bytes together, and compiling the compiler takes 0.3% more cycles, mostly for the sources that were added. The least memory left went from 4,406 to 4,266 bytes in `ku-parse`; what comes out is the same.
 
 What this does not find is a `ref` that is used after its memory went. Then it shows what is there now.
 
