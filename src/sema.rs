@@ -380,8 +380,18 @@ fn define(cx: &mut Cx, items: &[Top], n: usize, names: &HashMap<&str, usize>, se
         Item::Enum { common, variants, .. } => common.iter().map(|c| &c.1).chain(variants.iter().flat_map(|v| &v.1)).for_each(|t| needs(t, true, &mut first)),
         _ => return Ok(()),
     }
-    for k in first.iter().filter_map(|f| names.get(f)) {
-        define(cx, items, *k, names, seen, file)?
+    for f in first {
+        match names.get(f) {
+            Some(k) => define(cx, items, *k, names, seen, file)?,
+            // A variant: those that have it.
+            None => {
+                for (k, x) in items.iter().enumerate() {
+                    if matches!(&x.item, Item::Enum { variants, .. } if variants.iter().any(|v| v.0 == f)) {
+                        define(cx, items, k, names, seen, file)?
+                    }
+                }
+            }
+        }
     }
     *file = top.file.clone();
     cx.module = top.module;
@@ -1197,6 +1207,29 @@ impl Cx {
             None => err(line, format!("{} has no variant '{v}'", d.name)),
         }
     }
+    /// The name of a constant is that alone: the variant takes its enum in front.
+    fn no_const(&self, id: usize, n: &str, line: u32) -> Res<()> {
+        if !self.consts_of.contains(&(self.module, n.into())) {
+            return Ok(());
+        }
+        let short = n.rsplit('.').next().unwrap();
+        err(line, format!("'{short}' is a constant here; the variant is {}.{short}", self.enums[id].name))
+    }
+    /// A variant of an enum whose variants have no values.
+    fn simple(&self, id: usize, v: &str, line: u32) -> Res<CVal> {
+        if self.enums[id].variants.iter().any(|v| !v.1.is_empty()) {
+            return err(line, format!("{} carries values and cannot be a constant", self.enums[id].name));
+        }
+        Ok(CVal { v: self.variant(id, v, line)? as i64, ty: Some(Ty::Enum(id, Rc::default())), any: false })
+    }
+    /// The enum that a bare variant name belongs to, when there is only one.
+    fn owner(&self, n: &str) -> Option<usize> {
+        let mut it = self.enums.iter().enumerate().filter(|(_, e)| (e.module == self.module || e.module == usize::MAX) && e.variants.iter().any(|v| v.0 == n));
+        match (it.next(), it.next()) {
+            (Some((i, _)), None) => Some(i),
+            _ => None,
+        }
+    }
     fn cval(&self, e: &Expr) -> Res<CVal> {
         let ok = |v, ty| Ok(CVal { v, ty, any: false });
         // Every step must fit the type, once there is one.
@@ -1207,18 +1240,15 @@ impl Cx {
         match &e.k {
             EK::Int(v) => ok(*v, None),
             EK::Bool(b) => ok(*b as i64, Some(Ty::Bool)),
-            EK::Name(n) => match self.consts.get(n) {
-                Some(Some(c)) => Ok(c.clone()),
-                Some(None) => err(e.line, format!("the value of '{n}' goes round in a circle")),
-                None => err(e.line, format!("'{n}' is not a constant")),
+            EK::Name(n) => match (self.consts.get(n), self.owner(n)) {
+                (Some(Some(c)), _) => Ok(c.clone()),
+                (Some(None), _) => err(e.line, format!("the value of '{n}' goes round in a circle")),
+                (None, Some(id)) => self.simple(id, n, e.line),
+                (None, None) => err(e.line, format!("'{n}' is not a constant")),
             },
             EK::Field(a, v) if matches!(&a.k, EK::Name(n) if self.enum_ids.contains_key(n)) => {
                 let EK::Name(n) = &a.k else { unreachable!() };
-                let id = self.enum_ids[n];
-                if self.enums[id].variants.iter().any(|v| !v.1.is_empty()) {
-                    return err(e.line, format!("{n} carries values and cannot be a constant"));
-                }
-                ok(self.variant(id, v, e.line)? as i64, Some(Ty::Enum(id, Rc::default())))
+                self.simple(self.enum_ids[n], v, e.line)
             }
             EK::SizeOf(t) => ok(self.size(&self.ty(t)?, e.line)? as i64, None),
             EK::Call(n, a) if self.to_usize(n, a) => self.cval(&as_usize(&a[0], e.line)),
@@ -2391,12 +2421,15 @@ impl<'a> FnCx<'a> {
         let Ty::Enum(id, targs) = self.res(&e.ty) else { unreachable!() };
         // Variant, Variant(names) or Enum.Variant
         let (n, args): (&str, &[Expr]) = match &k.k {
-            EK::Name(n) if self.cx.consts_of.contains(&(self.cx.module, n.clone())) => {
-                let short = n.rsplit('.').next().unwrap();
-                return err(k.line, format!("'{short}' is a constant here; the variant is {}.{short}", self.cx.enums[id].name));
+            EK::Name(n) => {
+                self.cx.no_const(id, n, k.line)?;
+                (n, &[])
             }
-            EK::Name(n) => (n, &[]),
-            EK::Call(n, a) | EK::Variant(_, n, a) => (n, a),
+            EK::Call(n, a) => {
+                self.cx.no_const(id, n, k.line)?;
+                (n, a)
+            }
+            EK::Variant(_, n, a) => (n, a),
             EK::Field(_, n) => (n, &[]),
             _ => return err(k.line, format!("expected a variant of {}", self.cx.enums[id].name)),
         };
@@ -2977,7 +3010,7 @@ impl<'a> FnCx<'a> {
                     self.cx.usable(f, line)?;
                     return te(TEK::Func(f), Ty::Fn(self.cx.sigs[f].clone()));
                 }
-                if let Some(id) = self.owner(n) {
+                if let Some(id) = self.cx.owner(n) {
                     return self.build(id, n, &[], line);
                 }
                 err(line, format!("'{n}' is not defined"))
@@ -3058,7 +3091,8 @@ impl<'a> FnCx<'a> {
                     if let Some(&id) = self.cx.struct_ids.get(n) {
                         return self.make_struct(id, args, line);
                     }
-                    if let Some(id) = self.owner(n) {
+                    if let Some(id) = self.cx.owner(n) {
+                        self.cx.no_const(id, n, line)?;
                         return self.build(id, n, args, line);
                     }
                     if let Some(x) = self.builtin(n, args, line)? {
@@ -3945,14 +3979,6 @@ impl<'a> FnCx<'a> {
     fn enum_name(&self, e: &Expr) -> Option<usize> {
         match &e.k {
             EK::Name(n) if self.lookup(n).is_none() => self.cx.enum_ids.get(n).copied(),
-            _ => None,
-        }
-    }
-    /// The enum that a bare variant name belongs to, when there is only one.
-    fn owner(&self, n: &str) -> Option<usize> {
-        let mut it = self.cx.enums.iter().enumerate().filter(|(_, e)| (e.module == self.cx.module || e.module == usize::MAX) && e.variants.iter().any(|v| v.0 == n));
-        match (it.next(), it.next()) {
-            (Some((i, _)), None) => Some(i),
             _ => None,
         }
     }
