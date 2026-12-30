@@ -2529,6 +2529,7 @@ fn limits(c: &Stages, who: &str) {
         ("ifs behind else", [54, 29], Box::new(|n| all(n, &|k| format!("if a[1] == {k} {{ note({k}) }} else ")) + "{ note(1) }")),
         ("loops in loops", [20, 9], Box::new(|n| within(n, "while a[3] == 1 { ", "a[3] = 2", " }") + "\nnote(a[3])")),
         ("matches in matches", [19, 19], Box::new(|n| all(n, &|k| format!("match x {{ None => {{}}, Some(m{k}) => {{ ")) + "note(1)" + &" } }".repeat(n))),
+        ("ifs with assignments", [54, 54], Box::new(|n| all(n, &|k| format!("if a[{}] > {k} {{ a[{}] = a[{}] + {k} }} else {{ a[{}] = {k} }}\n", k % 8, (k + 1) % 8, (k + 2) % 8, (k + 3) % 8)) + "note(a[0])\n")),
         ("statements", [113, 113], Box::new(|n| all(n, &|k| format!("a[{}] = a[{}] + {k}\n", k % 8, (k + 1) % 8)) + "note(a[0])\n")),
     ];
     let items = "var a: [8]u16\nvar l: [4]u32\nfn id(x: u16) -> u16 { return x + a[1] }\n";
