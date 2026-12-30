@@ -311,6 +311,7 @@ fn use_(v: ref event.Var) {
 }
 // The variable of a function around this one that v, which is made here, leads into.
 fn by_name(v: ref event.Var, change: bool) {
+    mem.deep()
     let Some(l) = v.leads else { return }
     if let Some(w) = l.base {
         foreign(w, change)

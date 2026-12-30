@@ -131,6 +131,7 @@ fn other(o: u8) -> ref tree.Ex {
             return tree.frame(v, load.word())
         }
         tree.LOAD => {
+            mem.deep()
             let i = load.byte()
             if i & 63 == tree.ELEM { return tree.load(w, elem(), 0) }
             let a = from(i)
@@ -143,6 +144,7 @@ fn other(o: u8) -> ref tree.Ex {
     }
 }
 fn elem() -> ref tree.Ex {
+    mem.deep()
     let signed = load.byte() != 0
     let scale = load.word()
     let len = load.word()

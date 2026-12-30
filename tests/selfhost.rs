@@ -2473,6 +2473,7 @@ fn compiles_itself() {
         });
     });
     limits(&third, "the compiler made by itself");
+    nests(&third, "the compiler made by itself");
     large_files(&third);
     let files = slope();
     let files = [("slope", &*files[0]), ("trees", &*files[1])];
@@ -2562,6 +2563,48 @@ fn limits(c: &Stages, who: &str) {
         });
     })
 }
+/// Values within values, one deeper each time around where a stage says that it is too deep: until then
+/// they have to be right. The largest of each kind is looked for, and those around it are tried.
+fn nests(c: &Stages, who: &str) {
+    let head = "unsafe\nuse con\nstruct T { v: u16, n: *T }\nvar m: [2]u16\nvar a: [8]u16\nfn id(p: *T) -> *T { return p }\nfn f(x: u16) -> u16 { return x + a[1] }\n";
+    type Way = (&'static str, usize, fn(usize) -> String);
+    let ways: [Way; 6] = [
+        ("pointers behind pointers", 24, |n| format!("t{}.v", ".n".repeat(n))),
+        ("pointers in arguments", 24, |n| format!("{}id(t{}).v{}", "f(".repeat(n / 16), ".n".repeat(n), ")".repeat(n / 16))),
+        ("casts", 60, |n| format!("a[3]{}", " as u8 as u16".repeat(n))),
+        ("casts like calls", 8, |n| format!("{}a[3]{}", "u16(u8(".repeat(n), "))".repeat(n))),
+        ("bits turned around", 60, |n| format!("{}a[3]", "~".repeat(n))),
+        ("sums in indexes", 16, |n| format!("a[(t{}.v + t{}.v) & 7]", ".n".repeat(n), ".n".repeat(n))),
+    ];
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|s| for _ in 0..4 {
+        s.spawn(|| while let Some((name, least, of)) = ways.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+            for level in [0, 2] {
+                let goes = |n: usize| {
+                    let src = format!("{head}fn main() {{\n let t = (&m) as *T\n t.v = 3\n t.n = t\n a[1] = 2\n a[3] = 260\n con.putn({})\n}}\n", of(n));
+                    match with(c, &[("main", &src)], level) {
+                        Ok(i) => {
+                            let r = ku::compile_for(&src, &small(), project::target("fuzix").unwrap()).unwrap();
+                            assert_eq!(run(&i, &["x"]), run(&r, &["x"]), "{who} with -O{level}: {n} {name}");
+                            true
+                        }
+                        Err(e) => {
+                            assert!(["nested too deep", "out of memory"].iter().any(|t| e.contains(t)), "{who} with -O{level}: {n} {name}: {e}");
+                            false
+                        }
+                    }
+                };
+                let (mut yes, mut no) = (*least, 250);
+                assert!(goes(yes) && !goes(no), "{who} with -O{level}: {name}");
+                while no - yes > 1 { let m = (yes + no) / 2; if goes(m) { yes = m } else { no = m } }
+                eprintln!("{who} with -O{level}: {yes} {name}");
+                for n in [yes - 2, yes - 1, yes + 2, yes + 3, yes + 5, yes + 8, yes + 13] { goes(n); }
+            }
+        });
+    })
+}
+#[test]
+fn what_nests_is_right_or_told() { nests(&compiler().0, "the compiler made by the Rust version") }
 #[test]
 fn what_is_too_large_is_told() { limits(&compiler().0, "the compiler made by the Rust version") }
 /// What is counted in a byte somewhere, up to that number, just that many, and more: the same comes out
