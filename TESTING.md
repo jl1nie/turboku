@@ -15,7 +15,8 @@ What both compilers have to agree on, and the examples for each rule, are in [CO
 | [Programs made by chance](#programs-made-by-chance) | Mistakes in combinations nobody thinks of | Mistakes in what the generator never writes |
 | [The table of range checks](#the-table-of-range-checks) | A range check that was forgotten | Ways that are not in the table, and checks taken away wrongly |
 | [Compiling itself](#compiling-itself) | Mistakes that show in large, real programs | Mistakes that come out the same every time |
-| [Limits and free memory](#limits-and-free-memory) | Wrong code when memory runs out | Ways to be too large other than the 14 that are tried |
+| [Before and after a change](#before-and-after-a-change) | What changed and was not meant to; larger, slower, less free memory | Mistakes that were there before |
+| [Limits and free memory](#limits-and-free-memory) | Wrong code when memory runs out | Ways to be too large other than the 15 that are tried |
 | [Proofs in Lean](#proofs-in-lean) | Holes in the rules themselves | A compiler that does not follow the rules |
 
 None of them is enough alone. Of the mistakes with range checks, for example, some were found by the proofs and some by programs made by chance.
@@ -53,7 +54,7 @@ This was tried on Linux on x86-64. It takes about 200 MB of disk besides Rust it
 | The checks of types and views, the text of mistakes | `--test rules`, `--test selfhost what_the_spec_says`, `--test selfhost mistakes`, `--test compare verdicts` |
 | Range checks | `--test ranges`, `--test selfhost ranges`, `--test compare indexes`, `no_way_to_an_element` |
 | The optimizations and the code of the Rust version | `--test programs`, `--test fuzz`, `--test order`, `--test compare answers` |
-| A stage of the ku version (`self/`) | `--test selfhost compiles_itself`, `--test selfhost what_is_too_large`, `--test selfhost random`, `--test stages`, `--test compare` |
+| A stage of the ku version (`self/`) | `--test selfhost compiles_itself`, `--test selfhost what_is_too_large`, `--test selfhost the_stack`, `--test selfhost random`, `--test stages`, `--test compare` |
 | The library (`lib/`) | `--test collections`, `--test chains`, `--test nodes`, `--test marks`, `--test selfhost library` |
 | How FUZIX is reached, `src/fuzix.rs` | `--test fuzix`, `--test os9`, `--test samples` |
 | `tku` | `--test tku` |
@@ -61,7 +62,7 @@ This was tried on Linux on x86-64. It takes about 200 MB of disk besides Rust it
 | A release | Everything (`cargo test --release`) |
 
 - When several lines apply, run them together. With a new feature of the language, also run the tests of that feature (`--test options` and so on)
-- When it is not clear how far a change reaches, find out first what it changed, for example by [compiling the same sources before and after it](#when-the-code-should-not-change)
+- When it is not clear how far a change reaches, find out first what it changed, by [compiling the same sources before and after it](#before-and-after-a-change)
 - When several changes go into `main` one after the other, it is enough to run the tests once with all of them together
 
 Nothing runs them by itself (there is no CI), so whoever makes a change does. When a part of a name is given, look at the number behind `passed` too. With a wrong name none is run, and that counts as a success. It has happened: a test that was no longer there was asked for, and it took a while to see that nothing had been checked.
@@ -86,16 +87,18 @@ Programs are made from random numbers and compared with the right answer. The sa
 
 ### Whole programs
 
-`tests/compare.rs` makes whole programs with types, functions, loops, `match`, closures, owned types and nodes. The right answer comes from an interpreter that follows `LANGUAGE.md` alone (`tests/common/meaning.rs`) and uses neither compiler. There are three tests.
+`tests/compare.rs` makes whole programs with types, functions, loops, `match`, closures, owned types and nodes. The right answer comes from an interpreter that follows `LANGUAGE.md` alone (`tests/common/meaning.rs`) and uses neither compiler. For `arrays_that_went`, whether there is a way on which an array is used that is gone is also worked out without a compiler (`tests/common/held.rs`). There are five tests.
 
 | Test | What it checks |
 |---|---|
 | `answers` | Whether every setting gives the right answer |
 | `indexes` | Small functions full of indexes are worked out with 300 sets of numbers each; with those that lead outside, the program has to stop right there |
 | `verdicts` | Whether both compilers refuse a program that was broken a little at the same line |
+| `nodes_that_went` | Whether both say the same about programs with marks of an arena and `ref`, in which memory is given back on the way |
+| `arrays_that_went` | Whether both refuse programs that use an array of a block, through a slice, when it is gone |
 
 ```
-cargo test --release --test compare                                        # the usual 130 programs, about 40 seconds
+cargo test --release --test compare                                        # the usual 210 programs, about a minute
 KU_COMPARE=1000 KU_SEED=5000 cargo test --release --test compare           # 1,000 of each, from seed 5000 on
 KU_KEEP=found KU_COMPARE=1000 KU_SEED=5000 cargo test --release --test compare indexes    # keep what is found in found/
 KU_FILE="a.ku b.ku" cargo test --release --test compare a_file -- --ignored --nocapture   # run files of yours with every setting
@@ -157,17 +160,31 @@ The compiler is also the largest ku program there is, so mistakes that do not sh
 
 **Limits:** nothing is learned about what the sources of the compiler do not write.
 
-### When the code should not change
+## Before and after a change
 
-After a change that has nothing to do with the code that is made, the compilers from before and after it compile the same sources (the compiler itself and `tku`), and the executables have to be the same, byte for byte. If they are not, the change reaches further than was thought.
+After a change of the compilers, the version from before and the present one compile the same sources, and what comes out is compared. One command shows all of this.
 
-The programs used for this are not in the repository yet. With a set from `ku kit` from before and one from after the change it can be done by hand.
+```
+KU_BEFORE=main cargo test --release --test before -- --ignored --nocapture    # against main, about 4 minutes on 4 cores
+```
+
+| What it shows | What to look for |
+|---|---|
+| Whether the executables are the same | After a change that has nothing to do with the code that is made, not a byte differs. If one does, the change reaches further than was thought |
+| The size of the compiler | The bytes of each stage, and how many more or less |
+| The cycles it takes to compile | For each stage, and how many more or less |
+| The free memory of each stage | The bytes left when it was shortest, and what was being compiled then |
+| How much goes into one function | How many still compile, for 24 ways of writing |
+
+This is done with the Rust version and with the ku version. They compile the compiler itself, `tku` and the examples from before, with other settings such as `-O0` and `--plain` too. The sources from before are taken from Git into `target/before` and built there. `KU_BEFORE` can be a branch, a tag or a commit, and is `main` when nothing is said.
+
+It fails when a stage has less than 4,096 bytes left and less than before, and when less goes into a function than the number that is set for it. Executables that differ are only shown, because after some changes, as to the optimizations, they should.
 
 ## Limits and free memory
 
 The ku version works within 64KB, so a program can be too large for it. Then it has to stop and say why. It must not make wrong code.
 
-`what_is_too_large_is_told` makes programs large in 14 ways: terms, parentheses in parentheses, loops in loops, variables of owned types and others. It looks for the largest size that still compiles, and then tries one below it, that size, one above it, and more up to five times as large. Each has to run correctly or stop with a reason. The test also fails when the largest size gets smaller than a number that is set for it.
+`what_is_too_large_is_told` makes programs large in 15 ways: terms, parentheses in parentheses, loops in loops, variables of owned types and others. It looks for the largest size that still compiles, and then tries one below it, that size, one above it, and more up to five times as large. Each has to run correctly or stop with a reason. The test also fails when the largest size gets smaller than a number that is set for it.
 
 `compiles_itself` also measures the free memory while the compiler compiles itself.
 
@@ -176,11 +193,19 @@ The ku version works within 64KB, so a program can be too large for it. Then it 
 | Each stage | 4,096 bytes | The compiler will grow. This tells before there is no room left |
 | The first half of `ku-borrow`, while it makes the trees | 256 bytes | It takes over the memory of `ku-parse`, so what is free is the difference in size of the two stages and hardly depends on the program |
 
+The stages of the ku version call themselves as they go through expressions and blocks, and when these are nested deeply the stack could grow over other data. So every function that comes back to itself has to look on the way whether there is enough of it left. `the_stack_is_asked_for` follows all calls in the machine code and checks two things:
+
+- that there is no way back to the same function without looking
+- that from one look to the next there is no more on the stack than the number that is set for the stage
+
+What was found and is not fixed yet is listed in `KNOWN` in that test. Where calls through function values lead is not looked at.
+
 That no stage touches memory outside of what it got is checked with a special set that leaves gaps (chapter 22 of [CONFORMANCE.md](CONFORMANCE.md)).
 
 ```
 cargo test --release --test selfhost what_is_too_large_is_told
 cargo test --release --test selfhost compiles_itself -- --nocapture    # also shows what each stage has free
+cargo test --release --test selfhost the_stack -- --nocapture          # also shows the deepest way
 ```
 
 **Found this way:** when the check of `ref` was added, one level of nesting less could be compiled, and this test told. The stages now use less stack there, and the limit is what it was.
@@ -218,7 +243,8 @@ The sources for Lean (about 6,500 lines) and their examples are not in the repos
 4. Look for the same form of mistake elsewhere. Where all ways can be listed, try all of them, as the table of range checks does
 5. Run the programs made by chance with other seeds than usual. If the generator does not write this form, add it
 6. See that no right program is refused; that happens easily when a check for safety is added. The compiler itself, `tku` and the examples have to compile
-7. Let the tests for what was changed pass ([Which tests to run](#which-tests-to-run))
+7. Compare with the version from before, and see that nothing changed that was not meant to ([Before and after a change](#before-and-after-a-change))
+8. Let the tests for what was changed pass ([Which tests to run](#which-tests-to-run))
 
 ## What is not checked
 

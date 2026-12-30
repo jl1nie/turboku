@@ -19,13 +19,17 @@ use std::sync::{Mutex, OnceLock};
 mod programs;
 mod common {
     pub mod bend;
+    pub mod held;
     pub mod make;
+    #[allow(dead_code)]
+    pub mod marks;
     pub mod meaning;
     pub mod near;
     pub mod shrink;
     pub mod tree;
 }
 use common::bend::bend;
+use common::held::{self, Want};
 use common::make::{self, Kind};
 use common::meaning::{self, Did, End};
 use common::near;
@@ -366,6 +370,30 @@ fn verdicts() {
     });
     assert!(r.found.is_empty(), "{} programs differ", r.found.len());
 }
+/// Programs in which nodes or arrays go before the end: both compilers say the same about them, and
+/// refuse all that use a slice of an array that is gone.
+fn went(name: &str, make: &(dyn Fn(u64) -> (String, Want) + Sync)) {
+    let look = |src: &str, want: Want| match verdict(src) {
+        Seen::Same if want == Want::Refused => Seen::Odd(Odd { who: "both take", what: "an array that is gone".into(), more: String::new() }),
+        // For another reason they may.
+        Seen::Refused if want == Want::Taken && front(src).is_err_and(|e| e.contains("' is gone where '")) => Seen::Odd(Odd { who: "both refuse", what: "what is right".into(), more: front(src).err().unwrap() }),
+        // A program has several mistakes, and only of one that is about a mark is it clear which comes first.
+        Seen::Odd(o) if o.who == "another line" && !o.what.starts_with("' gives back") => Seen::Refused,
+        s => s,
+    };
+    let r = many(name, 40, &|k| { let (s, w) = make(k); (look(&s, w), false, s) }, &|k, odd| {
+        let start = std::time::Instant::now();
+        let src = make(k).0;
+        // What is right is not known of a shorter one.
+        if odd.who.starts_with("both") { return src }
+        shrink::lines(&src, &mut |s| start.elapsed().as_secs() < env("KU_CUT", LONG) && matches!(verdict(s), Seen::Odd(o) if (o.who, &o.what) == (odd.who, &odd.what)))
+    });
+    assert!(r.found.is_empty(), "{} programs differ", r.found.len());
+}
+#[test]
+fn nodes_that_went() { went("nodes", &|k| (held::marks(k), Want::Either)) }
+#[test]
+fn arrays_that_went() { went("arrays", &held::views) }
 /// What becomes of the files in KU_FILE with every setting.
 #[test]
 #[ignore]
