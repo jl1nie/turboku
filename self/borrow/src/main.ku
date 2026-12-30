@@ -155,9 +155,7 @@ fn mistakes() {
 fn begins(spare: *u8) {
     walk.nodes = ids + given.count
     judge.nodes = walk.nodes
-    // With names of functions between them, all stay in memory.
-    facts.start(walk.nodes + u16(put.nodes) + 1, if writes { "" } else { spare })
-    if writes { given.start(ids) }
+    facts.start(walk.nodes + u16(put.nodes) + 1, spare)
     mem.settle_kept()
     mem.settle()
     oops.caught = true
@@ -184,7 +182,7 @@ fn main(args: []mut *u8) -> u8 {
     ids = load.word()
     lines.start()
     // What is known of the library, and what is to be written about it.
-    writes = args.len > 6 && str.eq(str.from(args[5]), "-l")
+    let writes = args.len > 6 && str.eq(str.from(args[5]), "-l")
     let more = writes || args.len > 6 && str.eq(str.from(args[5]), "-a")
     let next_ = 5 + u16(more) * 2
     if more && !writes { given.load(args[6]) }
@@ -200,7 +198,7 @@ fn main(args: []mut *u8) -> u8 {
     facts.sift()
     mistakes()
     if oops.count != 0 { oops.finish() }
-    if writes { given.write(args[6]) }
+    if writes { facts.write(args[6], ids) }
     if next.at(args, next_) { next.go(args, next_) }
     con.putn(mem.least)
     con.write(" bytes of the stage for views were free, ")
@@ -225,7 +223,6 @@ fn say_(l: ref facts.Look) {
     oops.count += 1
 }
 // How the next record begins.
-var writes: bool                // the library is made ahead
 var ready: bool                 // it was read, but not what follows
 var letter: u8
 var id: u16
@@ -257,11 +254,6 @@ fn record() {
             mem.settle_kept()
         }
         return
-    }
-    if writes && letter != 'L' {
-        mem.clear_kept()
-        given.name(id, names.text[..held])
-        mem.settle_kept()
     }
     // It goes with what is known of the function.
     let to = mem.bytes(held)

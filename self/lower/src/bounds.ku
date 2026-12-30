@@ -111,6 +111,20 @@ fn from(s: ref room.State) {
     nowhere = s.dead
     copy(facts, s.facts[..u16(many)])
 }
+// Both at once.
+fn turns_with(s: ref room.State) {
+    for i in 0..max(many, s.n) {
+        let f = facts[i]
+        facts[i] = s.facts[i]
+        s.facts[i] = f
+    }
+    let n = many
+    many = s.n
+    s.n = n
+    let d = nowhere
+    nowhere = s.dead
+    s.dead = d
+}
 // It always gets the room of its type: others write into it.
 fn saved() -> ref room.State {
     let s = room.state()
@@ -663,14 +677,14 @@ fn stmt(s: ref fr.St) {
                 return
             }
             visit(a)
-            let no = saved()
+            // For `other`, and then what holds behind `then`.
+            let s = saved()
             assume(a, true)
             block(i.then)
-            let end = saved()
-            from(no)
+            turns_with(s)
             assume(a, false)
             block(i.other)
-            join(end)
+            join(s)
         }
         Loop(_) => loop_(s)
         Match(e, arms) => match_(e, arms)

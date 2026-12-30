@@ -107,11 +107,10 @@ pub var begin: u16              // where tok starts, behind the start of the fil
 var after: u16                  // the line behind a new line
 pub var last: bool              // a statement begins here that is the last of its block
 // What the function or variable is called in the program whose tokens are read. With `keep`
-// it stays when others are looked at.
-var title: [124]u8
-var titled: u8
+// it stays when others are looked at. Its memory goes with that of the function.
+var title: []mut u8
 pub var keep: bool
-pub fn called() -> []u8 { return title[..u16(titled)] }
+pub fn called() -> []u8 { return title }
 
 // Go on reading there.
 pub fn go(f: u8, pos: u16) {
@@ -131,11 +130,11 @@ pub fn next() {
             after = 0
         } else if tok == token.LAST { last = true } else if tok == token.TITLE {
             let n = take()
+            if !keep { title = mem.some(u16(n)) }
             for i in 0..n {
                 let c = take()
                 if !keep { title[i] = c }
             }
-            if !keep { titled = n }
         } else if tok == token.WRONG {
             let what = take()
             expected(what, take())

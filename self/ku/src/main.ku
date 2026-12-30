@@ -179,6 +179,7 @@ fn library(lib: *u8) -> u8 {
     three("*ku-gen2", "*.k2", "*")
     three("*ku-pack", "*", "*.k2")
     add(paths.two(home, "/code"))
+    add(paths.two(home, "/facts"))
     if !fits() {
         con.write("the name of the folder is too long\n")
         return 1

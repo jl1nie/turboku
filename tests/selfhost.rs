@@ -1828,18 +1828,22 @@ fn ku_borrow_is_smaller_than_ku_parse() {
     let many = format!("use con\nown struct Big {{ a: u16, b: u16, c: u16, d: u16 }} drop {0}\nfn {0}(b: Big) {{ let Big(a, _, _, _) = b\n con.putn(a) }}\nfn f({1}) {{\n var p: Option<*u8> = None\n{2}}}\nfn main() {{ f({3}) }}\n",
         name, (0..6).map(|i| format!("{}{i}: Big, ", &name[1..])).collect::<String>().trim_end_matches(", "), " p = None\n".repeat(80), vec!["Big(1, 2, 3, 4)"; 6].join(", "));
     let programs = [("small", small), ("many", vec![("main".to_string(), many)]), ("lex", of("lex")), ("lower", of("lower"))];
-    let between = |parse: &Image, borrow: &Image, files: &[(String, String)]| {
+    // The names of the files are on the stack, as long as the system lets them be: that is no part of it.
+    let between = |parse: &Image, borrow: &Image, files: &[(String, String)], to: &str| {
+        let t: Vec<String> = ["out.j", "out.kr", "out.k", "out.k0"].iter().map(|n| format!("{to}{n}")).collect();
+        let [j, kr, k, k0] = [0, 1, 2, 3].map(|i| t[i].as_str());
         let mut d = compiler().1.clone();
         for (n, t) in files { d.insert(format!("src/{n}.ku"), t.as_bytes().to_vec()); }
-        let d = step(&c.lex, d, &["ku-lex", "out.j", "main", "src", "lib"])?;
-        let d = step(parse, d, &["ku-parse", "out.j", "out.kr", "out.k"])?;
-        let said = step_said(borrow, d, &["ku-borrow", "out.kr", "out.j", "out.k0", "out.k"])?.1;
+        let d = step(&c.lex, d, &["ku-lex", j, "main", "src", "lib"])?;
+        let d = step(parse, d, &["ku-parse", j, kr, k])?;
+        let said = step_said(borrow, d, &["ku-borrow", kr, j, k0, k])?.1;
         Ok::<usize, String>(said.split("free, ").nth(1).unwrap().split(' ').next().unwrap().parse().unwrap())
     };
     let check = |set: &str, parse: &Image, borrow: &Image| {
         // Stages made with -O0 are too large to compile one as large as ku-lower.
         let programs = &programs[..if set == "-O0" { 3 } else { 4 }];
-        let all: Vec<_> = programs.iter().map(|(n, files)| match between(parse, borrow, files) {
+        let long = "folder/".repeat(15);
+        let all: Vec<_> = programs.iter().map(|p| (p, "")).chain([(&programs[2], &*long)]).map(|((n, files), to)| match between(parse, borrow, files, to) {
             Ok(k) => k,
             Err(e) if e.contains("do not belong together") => panic!("{set}: ku-borrow has become too large for the place that ku-parse leaves for it: less than 256 bytes are between the two; make ku-borrow smaller"),
             Err(e) => panic!("{set}, {n}: {e}"),
@@ -2525,6 +2529,7 @@ fn limits(c: &Stages, who: &str) {
         ("ifs behind else", [54, 29], Box::new(|n| all(n, &|k| format!("if a[1] == {k} {{ note({k}) }} else ")) + "{ note(1) }")),
         ("loops in loops", [20, 9], Box::new(|n| within(n, "while a[3] == 1 { ", "a[3] = 2", " }") + "\nnote(a[3])")),
         ("matches in matches", [19, 19], Box::new(|n| all(n, &|k| format!("match x {{ None => {{}}, Some(m{k}) => {{ ")) + "note(1)" + &" } }".repeat(n))),
+        ("ifs with assignments", [54, 54], Box::new(|n| all(n, &|k| format!("if a[{}] > {k} {{ a[{}] = a[{}] + {k} }} else {{ a[{}] = {k} }}\n", k % 8, (k + 1) % 8, (k + 2) % 8, (k + 3) % 8)) + "note(a[0])\n")),
         ("statements", [113, 113], Box::new(|n| all(n, &|k| format!("a[{}] = a[{}] + {k}\n", k % 8, (k + 1) % 8)) + "note(a[0])\n")),
     ];
     let items = "var a: [8]u16\nvar l: [4]u32\nfn id(x: u16) -> u16 { return x + a[1] }\n";

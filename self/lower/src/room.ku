@@ -14,11 +14,18 @@ pub fn ends(n: u16) -> []mut fr.Span from static { return (mem.take(n * sizeof(f
 pub fn vars(n: u16) -> []mut ref fr.Var from static { return (mem.take(n * 2) as *ref fr.Var)[0..n] }
 // One that `moves` looks after: how it is written, whose it is, and its name.
 pub struct Kept { place: ref fr.Node, of: ref fr.Fun, name: []u8, how: u8 } new lend.take
-// By their numbers, below 256. Most functions have only a few: memory is taken for 16 at a time.
+// By their numbers, below 256. Most functions have only a few: memory is taken for 16 at a time, until
+// `moves` is done with the function.
 const EACH: u16 = 9
 var blocks: [16]u16
-fn block(v: u16) { if blocks[v >> 4] == 0 { blocks[v >> 4] = mem.take(EACH * 16) as u16 } }
+pub var bytes: u16              // how many that is
+fn block(v: u16) {
+    if blocks[v >> 4] != 0 { return }
+    blocks[v >> 4] = mem.keep(EACH * 16) as u16
+    bytes += EACH * 16
+}
 pub fn starts() {
+    bytes = 0
     for b in &blocks { b.* = 0 }
     block(0)
 }

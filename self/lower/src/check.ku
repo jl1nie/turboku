@@ -508,6 +508,8 @@ pub fn name(v: u8) {
 }
 // It: the parameter whose type this function drops. False when there is a mistake.
 pub fn function(it: u16, first_line: u16) -> bool {
+    // Behind it only what is done at the points counts, and that is kept.
+    let nodes = mem.mark()
     // What was written stays where it is while others go behind it.
     let n = mem.n
     mem.n = 0

@@ -82,6 +82,7 @@ fn main(args: []mut *u8) -> u8 {
     let tables = lex.start(args[1])
     oops.out = args[3]
     syms.start()
+    lex.keep = true
     make.expr = expr.expr
     make.stmt = stmt.stmt
     make.block = stmt.block

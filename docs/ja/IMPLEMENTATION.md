@@ -275,7 +275,7 @@ ku -l [-L FOLDER]
 | `ku-cache` | `self/cache` | 変更のない関数に、前回のコンパイル結果を再利用する。`-O2` のとき、`ku-gen2` の前後で動く | 7KB |
 | `ku-link` | `self/link` | アドレスを確定し、実行ファイルを作る。先に作ったライブラリから、必要な分を取り込む | 7KB |
 | `ku-list` | `self/list` | プログラムを、ソースの行番号付きのアセンブリで出力する。`-S` のときだけ、`ku-link` の前に動く | 11KB |
-| `ku-pack` | `self/pack` | ライブラリの見出しと機械語を先に作る。`ku -l` のときだけ動く | 11KB |
+| `ku-pack` | `self/pack` | ライブラリの見出し、機械語、事実の表を先に作る。`ku -l` のときだけ動く | 12KB |
 
 構文木、ファイル入出力、メモリ管理などの共通部分は、`self/common` にある。型や型付きの構文木など、`ku-parse` と `ku-borrow` だけが共有する部分は、`self/front` にある。構文木など、ポインタでつなぐものは `new` で作るノードで（28章）、それを読み書きする部分に `unsafe` は要らない。`unsafe` が要る処理は、`mem.ku`、`fr.ku`（ノードの種類の読み替え）、`image.ku`（`ku-parse` から `ku-borrow` へのメモリの引き継ぎ）、`ins.ku` などの短いファイルに集めてある。
 
@@ -300,7 +300,7 @@ FUZIXの `execve` に渡せる引数は、合計494バイトまで。そこで `
 
 - `FOLDER/heads` は見出し。`lib` のファイルごとに1つあり、ほかのファイルから見えるものだけが入る。`pub fn` は、中身のない `pub extern fn` になる。型と定数はそのまま残る。変数、ファイル内だけの関数、コメントは入らない。`use` は、見出しがそのファイルに触れているときだけ残る。
 - `FOLDER/code` は全関数の機械語。アドレスは未確定で、関数の名前が付いている。形式は `self/pack/src/code.ku` の先頭に書いてある。`ku-link OUT PARTS CODE` は、名前とアドレスの表を読み、機械語は、プログラムが呼び出す関数と、そこから呼び出される関数の分だけを読む。
-- `FOLDER/facts` は、ライブラリの関数ごとに、どの変数を変えるか（呼び出し先も含む）と、結果がどの変数を指すかを書いたもの。見出しだけでは分からない。これがないと `ku-borrow` は、`fmt.digits` が前の結果の指す中身を変えることを見逃す。`ku-borrow IN TOKENS TREES OUT -a FACTS` が読む。形式は `self/borrow/src/given.ku` の先頭に書いてある。
+- `FOLDER/facts` は、ライブラリの関数ごとに、どの変数を変えるか（呼び出し先も含む）と、結果がどの変数を指すかを書いたもの。見出しだけでは分からない。これがないと `ku-borrow` は、`fmt.digits` が前の結果の指す中身を変えることを見逃す。`ku-borrow IN TOKENS TREES OUT -a FACTS` が読む。形式は `self/borrow/src/given.ku` の先頭に書いてある。ライブラリを作るときの `-l FACTS` では、`ku-borrow` は関数ごとの記録をそのまま書くだけで、残りは `ku-pack` がそこから求める（`self/pack/src/facts.ku`）。`ku-pack` にはその余裕があり、`ku-borrow` にはないため。
 
 `pub var` と `pub let`、型引数のある関数は、先に作れない。その場合は `ku-pack` がエラーにする。
 

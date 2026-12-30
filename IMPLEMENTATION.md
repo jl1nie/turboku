@@ -275,7 +275,7 @@ ku -l [-L FOLDER]
 | `ku-cache` | `self/cache` | Uses the earlier result for functions that did not change. Before and after `ku-gen2` with `-O2` | 7KB |
 | `ku-link` | `self/link` | Fills in addresses and makes the executable. Takes what is needed from the library made ahead | 7KB |
 | `ku-list` | `self/list` | Writes the program as instructions, with the lines of the source. Only with `-S`, before `ku-link` | 11KB |
-| `ku-pack` | `self/pack` | Makes the headings and the code of the library ahead. Only with `ku -l` | 11KB |
+| `ku-pack` | `self/pack` | Makes the headings, the code and the facts of the library ahead. Only with `ku -l` | 12KB |
 
 What they share (trees, reading and writing, memory management) is in `self/common`, and what `ku-parse` and `ku-borrow` share (types, trees with types) in `self/front`. The trees, and everything else that is linked, are nodes made by `new` (chapter 28), and what reads or changes them needs no `unsafe`. What does is gathered in short files, such as `mem.ku`, `fr.ku` (which kind of node a node is), `image.ku` (what `ku-parse` leaves to `ku-borrow`) and `ins.ku`.
 
@@ -300,7 +300,7 @@ FUZIX accepts up to 494 bytes of arguments in all for `execve`. So `ku` writes t
 
 - `FOLDER/heads` has the headings: a file for each in `lib`, with what others see of it. A `pub fn` is there as a `pub extern fn`, without what it does. Types and constants are there as they are. Variables, functions of its own and remarks are not, and a `use` only if a heading mentions that file.
 - `FOLDER/code` has the code of all functions, with the addresses open and the names of the functions. The format is described at the top of `self/pack/src/code.ku`. `ku-link OUT PARTS CODE` reads the names and the addresses in it, and of the code only the functions that the program calls and those that they call.
-- `FOLDER/facts` has for each function of the library which of its variables it changes, itself or in what it calls, and which ones its result leads to. A heading does not say that, but without it `ku-borrow` would miss that `fmt.digits` changes what an earlier result of it still shows. `ku-borrow IN TOKENS TREES OUT -a FACTS` reads it. The format is described at the top of `self/borrow/src/given.ku`.
+- `FOLDER/facts` has for each function of the library which of its variables it changes, itself or in what it calls, and which ones its result leads to. A heading does not say that, but without it `ku-borrow` would miss that `fmt.digits` changes what an earlier result of it still shows. `ku-borrow IN TOKENS TREES OUT -a FACTS` reads it. The format is described at the top of `self/borrow/src/given.ku`. With `-l FACTS`, when the library is made, `ku-borrow` only leaves what it has noted of each function, and `ku-pack` works out the rest from that (`self/pack/src/facts.ku`): it has room for it, and `ku-borrow` does not.
 
 A `pub var` or `pub let`, or a function with type parameters, cannot be made ahead; `ku-pack` says so.
 

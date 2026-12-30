@@ -19,6 +19,7 @@ use os
 use say
 use str
 use room
+use facts
 
 const FORM: u8 = 1
 const MOST: u16 = 300           // as in ku-link
@@ -132,8 +133,19 @@ fn names(trees: *u8) {
     }
     load.close()
 }
-pub fn make(out: *u8, trees: *u8, to: []u8) {
+// Only functions have a name now.
+fn known(path: *u8) {
+    let k = mem.kept()
+    let m = mem.mark()
+    facts.start(path)
+    for i in 0..all.len { if all[i].name.len != 0 { facts.count(i) } }
+    facts.begin()
+    for i in 0..all.len { if all[i].name.len != 0 { facts.tell(i, all[i].name) } }
+    facts.end(path)
+}
+pub fn make(out: *u8, trees: *u8, to: []u8, what: *u8) {
     names(trees)
+    known(what)
     let base = str.from(out)
     s = part(base, 's', 8000)
     let end = symbols()

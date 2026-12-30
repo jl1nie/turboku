@@ -177,7 +177,9 @@ fn changed(id: u16) {
 // Whether the node lies in the arena of the mark: what gave its memory calls what the mark names,
 // and changes a global that the mark has to do with.
 fn comes_to(id: u16, to: u16) -> bool {
-    all_of(id)
+    anew(8)
+    if id != VALUE { follow(id) }
+    changed(id)
     return seen[to] & 64 != 0
 }
 fn goes_back(l: ref Look, m: ref Look) -> bool {
@@ -258,13 +260,15 @@ fn stays(x: ref Look) {
 }
 
 // ---- for the library that is made ahead ----
-// All that function `id` changes, itself or in what it calls, and what its result leads to: ask
-// `is_changed` and `is_given` then. Gives whether it calls what is only known when it runs.
-pub fn all_of(id: u16) -> bool {
-    anew(8)
-    if id != VALUE { follow(id) }
-    changed(id)
-    return open_
+// All of this for ku-pack, which knows the names: the words, for each of the first n symbols its
+// place, with the upper bit when it is used as a value, and n.
+pub fn write(to: *u8, n: u16) {
+    let at = mem.here()
+    mem.bytes(n * 2 + 2)
+    let w = mem.words(at)
+    for i in 0..n { w[i] = places[i] | u16(seen[i] & 8) << 12 }
+    w[n] = n
+    file = disk.create(str.from(to))
+    disk.send(&file, mem.since(from))
+    file = None
 }
-pub fn is_changed(g: u16) -> bool { return seen[g] & 1 != 0 }
-pub fn is_given(g: u16) -> bool { return seen[g] & 16 != 0 }

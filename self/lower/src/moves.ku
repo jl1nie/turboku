@@ -17,7 +17,9 @@ const HIDDEN: u8 = 2            // without a name
 const FILLED: u8 = 4            // by the statement that is a value, inside of it
 var here: Option<ref fr.Fun>    // the function or closure at hand
 var funs: Option<ref fr.Fun>
+var floor: u16                  // what is kept from here on is only for the function at hand
 pub fn start() {
+    floor = mem.here()
     check.start()
 }
 // For the one that is read: a variable, its name, and its place.
@@ -929,6 +931,8 @@ fn plain_list(l: Option<ref fr.St>) -> Option<ref fr.St> {
 
 // All of a function: itself, then its closures. False when there is a mistake.
 pub fn look(all: ref fr.Fun) -> bool {
+    // What was learned about the calls of a closure lies there too, and stays.
+    if mem.here() - floor != room.bytes { floor = mem.here() }
     funs = Some(all)
     many = 0
     points = 0
@@ -955,12 +959,11 @@ pub fn look(all: ref fr.Fun) -> bool {
             if sy.has_owner(t) && let Some(s) = sy.shape_of(t) && s.kind == sy.OWN && s.n == all.number { it = v }
         }
     }
-    let acts = mem.kept()
     let good = check.function(it, all.first)
     if good { fill() }
-    // Nobody needs what was written any more, nor what is done where.
+    // Nobody needs what was written any more, nor what is done where, nor what `room` has kept.
     mem.n = 0
-    mem.forget(acts)
+    mem.give(mem.here() - floor)
     if !good { return false }
     var rest = funs
     while let Some(f) = rest {
