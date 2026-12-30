@@ -48,6 +48,7 @@ pub const KINDS: &[(&str, &[&str])] = &[
     ("private", &["not pub", "which is not", "only the file"]),
     ("range", &["is outside the", "is more than the", "runs backwards", "ends behind the last"]),
     ("syntax", &["expected", "needs a type", "belong in a loop", "do not chain"]),
+    ("twice", &["matched twice", "must stand alone", "is never used"]),
     ("type", &["expected", "must be bool", "differ", "cannot be used here", "u8", "?"]),
     ("unsafe", &["unsafe"]),
     ("unset", &["no value yet", "needs a value"]),
