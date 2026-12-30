@@ -279,10 +279,10 @@ fn symbol(s: ref sy.Sym) -> ref fr.Node {
         if node { room = sy.sum(s.list, t) }
         return make.made(t, a, 0)
     }
+    if s.ty == sy.BOOL { spot.bad(why.TO_GET_A) }
     lex.left()
     let n = expr()
     lex.closes()
-    ops.integer_or_bool(n)
     return ops.cast(n, s.ty)
 }
 fn replaced(a: ref fr.Node, l: &mut make.List) -> ref fr.Node {

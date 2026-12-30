@@ -94,31 +94,35 @@ fn to_node(t: u8) -> bool {
     let q = if sy.niche(t) != 0 { sy.to(t) } else { t }
     return sy.k(q) == sy.PTR && !kinds.raw(q)
 }
-// An address, or one that may be missing.
-fn address(t: u8) -> bool {
-    let k = sy.k(t)
-    return k == sy.PTR || k == sy.FUN || sy.niche(t) != 0
+// Whether `as` can make this from something or something from this: 0, or 1, or 2 when it is an address.
+fn single(t: u8, k: u8) -> u8 {
+    if k == sy.PTR || k == sy.FUN { return 2 }
+    if k == sy.ENUM && !sy.is_node(t) { return if sy.niche(t) != 0 { 2 } else { u8(sy.size(t) == 1) } }
+    return u8(k >= sy.BOOL && k <= sy.I32 || k == sy.ANY || k == sy.INT)
 }
 pub fn cast(n: ref fr.Node, ty: u8) -> ref fr.Node {
     let k = sy.k(ty)
-    let to = address(ty)
-    if to_node(ty) || to_node(n.ty) { spot.bad(why.NO_REF_BY_AS) }
-    if to { bare_() }
-    // It is a number of one type only.
-    let other = if to { n.ty } else if address(n.ty) { ty } else { sy.USIZE }
-    let of = sy.k(other)
-    if of >= sy.U8 && of <= sy.I32 && sy.res(other) != sy.USIZE { spot.bad(why.POINTERS_CONVERT) }
-    if n.op == fr.CONST && (k != sy.STRUCT && k != sy.ENUM || to) && (sy.size(ty) <= 2 || sy.long(ty)) {
-        if n.val == 0 && to && k != sy.ENUM { spot.bad(why.NOTHING_IS_AT) }
+    var from = sy.INT
+    if n.ty != fr.LIT { from = make.kind(n) }
+    if to_node(ty) || from != sy.INT && to_node(n.ty) { spot.bad(why.NO_REF_BY_AS) }
+    let to = single(ty, k)
+    let a = single(n.ty, from)
+    if to == 2 { bare_() }
+    if k == sy.BOOL && from != sy.BOOL { spot.bad(why.TO_GET_A) }
+    if to == 0 || a == 0 || to == 1 && k == sy.ENUM && n.ty != ty { spot.bad(why.THIS_DOES_NOT_CONVERT) }
+    // An address is a number of one type only.
+    if to != a {
+        let int = if to == 2 { from } else { k }
+        if int != sy.INT && int != sy.ANY && sy.res(if to == 2 { n.ty } else { ty }) != sy.USIZE { spot.bad(if int >= sy.U8 && int <= sy.I32 { why.POINTERS_CONVERT } else { why.THIS_DOES_NOT_CONVERT }) }
+    }
+    if to == 2 && k != sy.ENUM && from == sy.ENUM { spot.bad(why.IT_MAY_BE) }
+    if n.op == fr.CONST {
+        if n.val == 0 && to == 2 && k != sy.ENUM { spot.bad(why.NOTHING_IS_AT) }
         make.cut(n, ty)
         return n
     }
     make.firm(n)
-    let from = make.kind(n)
-    if k == sy.BOOL && from != sy.BOOL { spot.bad(why.TO_GET_A) }
     if from == sy.ANY { sy.unify(kinds.unknown(sy.INT), n.ty) }
-    if from >= sy.SLICE && from <= sy.STRUCT || from == sy.VOID || k >= sy.SLICE && !to { spot.bad(why.THIS_DOES_NOT_CONVERT) }
-    if to && k != sy.ENUM && sy.niche(n.ty) != 0 { spot.bad(why.IT_MAY_BE) }
     if from == k && k == sy.U16 { return same_word(n, ty) }
     return make.taken_as(ty, n)
 }
@@ -514,7 +518,6 @@ pub fn calls(s: ref sy.Sym, args: Option<ref fr.Item>) -> ref fr.Node {
     c.what = s
     return kinds.of_call(c)
 }
-pub fn integer_or_bool(n: ref fr.Node) { if make.kind(n) > sy.ENUM && n.ty != fr.LIT { make.integer(n) } }
 pub fn truth(n: ref fr.Node) -> ref fr.Node {
     make.expect(n, sy.BOOL)
     return n

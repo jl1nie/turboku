@@ -3194,9 +3194,9 @@ impl<'a> FnCx<'a> {
                     return err(line, "to get a bool, compare: x != 0");
                 }
                 let far = |t: &Ty| matches!(t, Ty::Ptr(_) | Ty::Fn(_)) || self.cx.niche(t).is_some();
-                if far(&t) && self.is_int(&from) || far(&from) && t.int() {
+                if far(&t) != far(&from) {
                     // Addresses are 16 bits.
-                    let int = if t.int() { &t } else { &from };
+                    let int = if far(&from) { &t } else { &from };
                     if !matches!(int, Ty::Usize | Ty::Var(_)) {
                         return err(line, "pointers convert to and from usize only");
                     }
@@ -3804,7 +3804,7 @@ impl<'a> FnCx<'a> {
         }
         let n = self.clos.len();
         let (parent, loops, ret) = (std::mem::replace(&mut self.level, n + 1), std::mem::take(&mut self.loops), std::mem::replace(&mut self.ret, f.ret.clone()));
-        let goal = self.goal.take();
+        let (goal, chained) = (self.goal.take(), std::mem::take(&mut self.chained));
         self.scope.push(vec![]);
         let env = self.declare(".env", Ty::Ptr(Rc::new(Ty::U8)), false, e.line);
         self.vars[env].param = true;
@@ -3827,7 +3827,7 @@ impl<'a> FnCx<'a> {
         }
         self.clos[n].body = b;
         self.scope.pop();
-        (self.level, self.loops, self.ret, self.goal) = (parent, loops, ret, goal);
+        (self.level, self.loops, self.ret, self.goal, self.chained) = (parent, loops, ret, goal, chained);
         Ok(n)
     }
     /// A variable by name. One of an enclosing function is caught by the closures in between.
