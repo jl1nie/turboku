@@ -333,7 +333,7 @@ fn main(args: []mut *u8) -> u8 {
         con.write("ku-cache OUT.k2 -r or -w\n")
         return 1
     }
-    mem.start(3840)
+    mem.start(3840, 270)
     let good = sum_up(args[0])
     let out = args[1]
     if str.eq(str.from(args[2]), "-w") {

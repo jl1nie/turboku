@@ -102,6 +102,7 @@ pub fn begin() {
     pattern_at = NOWHERE
 }
 fn ty() {
+    mem.deep()
     match lex.tok {
         token.FN => {
             put.take()
@@ -233,6 +234,7 @@ fn pattern() -> u8 {
     return r
 }
 fn names() {
+    mem.deep()
     if eat('(') {
         loop {
             names()
@@ -348,6 +350,7 @@ fn on(least: u8) {
     }
 }
 fn above(least: u8) {
+    mem.deep()
     unary()
     on(least)
 }
@@ -412,6 +415,7 @@ fn binding() {
 }
 // Those that begin with a word and end with a block.
 fn whole(valued: bool) {
+    mem.deep()
     let t = lex.tok
     if t == '{' {
         block(valued)
@@ -461,6 +465,7 @@ fn whole(valued: bool) {
     }
 }
 fn stmt(valued: bool) {
+    mem.deep()
     let t = lex.tok
     match t {
         token.LET | token.VAR => binding()

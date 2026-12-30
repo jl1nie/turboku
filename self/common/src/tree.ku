@@ -1,5 +1,6 @@
 // The program between the stages, in memory. SPEC 22 has the form of the file.
 use mem
+use rooms
 
 // A value of one byte (w: 1) or two.
 pub enum Ex {
@@ -69,16 +70,13 @@ pub struct Var {
     flags: u8
     reg: u8
     size: u16
-    off: u16
     uses: u16
     // Where it is needed, in numbers of statements.
     first: u16
     last: u16
     lo: u16
     hi: u16
-    // For ku-opt: what stands for it, and what is seen of it in memory.
-    is: Option<ref Ex>
-    parts: Option<ref Part>
+    more: rooms.More<ref Ex, ref Part> // `off`, where it is, and what only one stage has to know
 } new mem.take
 pub struct Part { next: Option<ref Part>, at: u16, w: u8, ptr: bool, to: Option<ref Var> } new mem.take
 pub const PTR: u8 = 4           // flags, as in the file
@@ -141,7 +139,8 @@ pub const WSHL: u8 = 2
 pub const WSHRU: u8 = 3
 pub const WSHRS: u8 = 4
 
-pub fn var_(w: u8, flags: u8, size: u16) -> ref Var { return new Var(w, None, None, flags, 0, size, 0, 0, 0, 0, 0, 0, None, None) }
+var nothing: rooms.More<ref Ex, ref Part>
+pub fn var_(w: u8, flags: u8, size: u16) -> ref Var { return new Var(w, None, None, flags, 0, size, 0, 0, 0, 0, 0, nothing) }
 pub fn int(w: u8, v: u16) -> ref Ex { return new Int(w, v) }
 pub fn addr(sym: u16, off: u16) -> ref Ex { return new Addr(2, sym, off) }
 pub fn frame(v: ref Var, off: u16) -> ref Ex { return new Frame(2, v, off) }

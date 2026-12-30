@@ -54,6 +54,7 @@ fn makes(s: ref sy.Sym) -> bool {
 }
 // Whether what gives the memory can change nothing about this value.
 fn still(e: ref fr.Node) -> bool {
+    mem.deep()
     match e.op {
         fr.CONST | fr.STR => return true
         fr.LOCAL => return fr.as_var(e.a).flags & fr.VADDR == 0
@@ -67,6 +68,7 @@ fn still(e: ref fr.Node) -> bool {
 }
 // The values for it go into variables, unless they can wait; of one that is made here, its own.
 fn first(x: ref fr.Node, act: bool, out: &mut make.List) {
+    mem.deep()
     for a in fr.items(fr.as_call(x).args) {
         let e = a.a
         if e.op == fr.MAKE { first(e, act, &out) } else if e.op != fr.CONST && (act || !still(e)) { a.a = make.kept(e, &out) }
@@ -97,6 +99,7 @@ fn build(s: ref sy.Sym, n: u16) -> ref fr.Node {
 }
 // A variable by its name. That of an outer function is reached by way of what it left.
 fn reach(v: ref fr.Var) -> ref fr.Node {
+    mem.deep()
     if v.how == make.level { return fr.local(v) }
     let Some(e) = make.envs[v.how + 1] else { return fr.local(v) }
     v.flags |= fr.VCAUGHT | fr.VADDR
@@ -105,6 +108,7 @@ fn reach(v: ref fr.Var) -> ref fr.Node {
 }
 // A value for a place whose type is known: that may be a closure.
 pub fn given(want: u8) -> ref fr.Node {
+    mem.deep()
     if lex.tok == '[' && sy.k(want) == sy.LIST {
         // Only [].
         lex.next()
@@ -124,6 +128,7 @@ pub fn given(want: u8) -> ref fr.Node {
 // These are statements, too.
 pub fn is_value(t: u8) -> bool { return t == token.IF || t == token.MATCH || t == '{' || t == token.LOOP }
 fn argument(ty: u8, how: u8) -> ref fr.Node {
+    mem.deep()
     let t = sy.res(ty)
     if sy.k(t) == sy.CLO {
         if ops.is_closure() { return closure(sy.to(t), true) }
@@ -336,6 +341,7 @@ fn builtin(n: u16) -> ref fr.Node {
     return make.after(&l, r)
 }
 fn name(n: u16) -> ref fr.Node {
+    mem.deep()
     if n == token.NEW && lex.tok == token.NAME { return new() }
     if n == token.NONE { spot.wrong(why.IS_NOT_DEFINED, n) }
     let may = lending || lex.tok == '('
@@ -609,6 +615,7 @@ fn brackets(e: ref fr.Node) -> ref fr.Node {
     return r
 }
 pub fn unary() -> ref fr.Node {
+    mem.deep()
     let t = lex.tok
     if t == '-' || t == '~' || t == '!' || t == '&' {
         lex.next()
@@ -649,7 +656,10 @@ pub fn unary() -> ref fr.Node {
         }
     }
 }
-pub fn above(least: u8) -> ref fr.Node { return on(unary(), least) }
+pub fn above(least: u8) -> ref fr.Node {
+    mem.deep()
+    return on(unary(), least)
+}
 fn on(first: ref fr.Node, least: u8) -> ref fr.Node {
     var a = first
     loop {
@@ -665,6 +675,7 @@ pub fn expr() -> ref fr.Node { return above(0) }
 // `find`, for an IF of its own.
 pub var find: bool
 fn let_(alone: bool) -> ref fr.Node {
+    mem.deep()
     lex.next()
     let e = take.with_variants(above(2))
     lex.want('=')
@@ -717,6 +728,7 @@ pub fn condition() -> ref fr.Node {
 // behind it does not hold, and the condition is the value of ok.
 var owned: bool
 fn nest(c: ref fr.Node, inner: ref fr.St) -> ref fr.St {
+    mem.deep()
     let b = fr.as_two(c).b
     // Without a `let` in it, it is one condition.
     if c.op == fr.LAND && c.ty == fr.COND { return nest(c.a, nest(b, inner)) }

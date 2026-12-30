@@ -208,6 +208,7 @@ pub fn simple(n: ref fr.Node) -> bool {
 }
 // In a new variable.
 pub fn kept(n: ref fr.Node, out: &mut List) -> ref fr.Node {
+    mem.deep()
     firm(n)
     let v = fresh(n.ty, 0)
     starts(&out, fr.local(v), n)
@@ -300,7 +301,10 @@ pub fn settle(e: ref fr.Node) {
     cut(e, e.ty)
     if strict && w != 3 && (v != e.val || h != fr.high(e) || (w != 0) != (fr.how(e) != 0)) { spot.bad(why.THIS_NUMBER_DOES) }
 }
-pub fn open(s: ref sy.Sym) { lex.go(s.what & sy.FILE, s.pos) }
+pub fn open(s: ref sy.Sym) {
+    mem.deep()
+    lex.go(s.what & sy.FILE, s.pos)
+}
 // A constant, of type `t` if that is given.
 pub fn exact(t: u8) -> ref fr.Node {
     let was = strict

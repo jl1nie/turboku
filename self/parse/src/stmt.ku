@@ -38,9 +38,13 @@ pub fn value(want: u8) -> ref fr.Node {
     var l = make.List(None, None)
     fr.fun.sink = want
     fr.fun.goal = Some(v)
-    single = true
+    single = false
     make.add(&l, make.does(fr.BEGINS, v))
-    a_stmt(&l, want)
+    match lex.tok {
+        token.IF => make.add(&l, if_())
+        token.MATCH => match_(&l)
+        _ => a_stmt(&l, want, true)
+    }
     // There are whole statements in it.
     if let Some(i) = l.last && i.op == fr.IF { i.ty = fr.NEW }
     if !leaves(l.head, true) {
@@ -136,6 +140,7 @@ fn binding(l: &mut make.List) {
 }
 // A struct or a tuple, from behind the '(' on.
 fn taken_apart(l: &mut make.List, name: u16, f: u8, flags: u8) {
+    mem.deep()
     var of: Option<ref sy.Sym> = None
     if name != 0 { of = syms.find(f, name) }
     var names: [16]u16
@@ -180,6 +185,7 @@ fn taken_apart(l: &mut make.List, name: u16, f: u8, flags: u8) {
     make.apart(&l, p)
 }
 fn if_() -> ref fr.St {
+    mem.deep()
     lex.next()
     let r = make.statement(fr.IF)
     let seen = fr.fun.vars
@@ -244,6 +250,7 @@ fn or_else(l: &mut make.List, flags: u8) {
 fn gives(s: ref fr.St) -> bool { return s.op == fr.INIT && fr.fun.goal != None && fr.fun.goal == Some(s.a) }
 // Nothing gets behind these statements; `turns`: or not in this turn.
 fn leaves(l: Option<ref fr.St>, turns: bool) -> bool {
+    mem.deep()
     var rest = l
     while let Some(s) = rest {
         match s.op {
@@ -320,8 +327,12 @@ fn values_of(e: ref fr.Node, t: u8) -> u16 {
     if sy.k(t) == sy.U8 || sy.k(t) == sy.I8 { return 256 }
     return 0
 }
-// A match: what is left of the variants.
-struct Left { of: Option<ref sy.Sym>, from: ref fr.Node, many: u16, pointer: bool, full: bool }
+// A match: what is left of the variants, what it asks for, its last arm, that for all others, and
+// how it was before it. It is no variable, as one match may stand in another, and the stack is small.
+struct Left {
+    of: Option<ref sy.Sym>, from: ref fr.Node, e: ref fr.Node, many: u16, pointer: bool, full: bool,
+    last: Option<ref fr.Arm>, other: Option<ref fr.Arm>, vars: Option<ref fr.Var>, line: u16
+} new mem.take
 // Whether the names that stand behind `last` are those from `all` on: the same values, of the same
 // types and in the same places.
 fn alike(all: Option<ref fr.St>, last: Option<ref fr.St>, again: Option<ref fr.St>) -> bool {
@@ -345,7 +356,7 @@ fn where(e: ref fr.Node) -> u16 {
     return e.a.val
 }
 // What stands before the => of an arm. True when it takes all that is left.
-fn cases(m: &mut Left, e: ref fr.Node, keys: &mut make.Items, binds: &mut make.List) -> bool {
+fn cases(m: ref Left, e: ref fr.Node, keys: &mut make.Items, binds: &mut make.List) -> bool {
     var wild = false
     var more = false
     loop {
@@ -384,12 +395,13 @@ fn cases(m: &mut Left, e: ref fr.Node, keys: &mut make.Items, binds: &mut make.L
     }
 }
 // Whether it is for all others.
-fn an_arm(m: &mut Left, e: ref fr.Node, arm: ref fr.Arm) -> bool {
+fn an_arm(m: ref Left, r: ref fr.Match) {
+    let arm = new fr.Arm(None, None, None)
     var keys = make.Items(None, None)
     var binds = make.List(None, None)
     let mine = fr.fun.vars
-    let wild = cases(&m, e, &keys, &binds)
-    if m.of != None { make.apart(&binds, e) }
+    let wild = cases(m, m.e, &keys, &binds)
+    if m.of != None { make.apart(&binds, m.e) }
     lex.want(token.FAT)
     if lex.tok == '{' { make.join(&binds, block()) } else {
         single = true
@@ -397,54 +409,71 @@ fn an_arm(m: &mut Left, e: ref fr.Node, arm: ref fr.Arm) -> bool {
     }
     make.stay(&binds, mine)
     arm.body = binds.head
-    if !wild { arm.keys = keys.head }
-    return wild
+    if wild { m.other = Some(arm) } else {
+        arm.keys = keys.head
+        if let Some(a) = m.last { a.next = Some(arm) } else { r.arms = Some(arm) }
+        m.last = Some(arm)
+    }
+    lex.eat(',')
+}
+fn subject(l: &mut make.List, line: u16) -> ref Left {
+    let e = take.led(expr.expr())
+    let t = make.typed(e)
+    let m = new Left(None, e, e, 0, false, false, None, None, fr.fun.vars, line)
+    if sy.k(t) == sy.ENUM {
+        m.of = Some(sy.sym(t))
+        m.e = make.place_once(e, &l)
+        for v in sy.fields(sy.sym(t).list) { m.many += 1 }
+    } else { m.many = values_of(e, t) }
+    return m
+}
+fn asks(m: ref Left) -> ref fr.Match {
+    let r = fr.as_match(make.plain(fr.MATCH))
+    r.a = m.e
+    if m.of != None && sy.niche(make.typed(m.e)) == 0 { r.a = make.tag(m.e) }
+    lex.want('{')
+    return r
 }
 fn match_(l: &mut make.List) {
     let line = spot.line
     lex.next()
-    var e = take.led(expr.expr())
-    let seen = fr.fun.vars
-    let t = make.typed(e)
-    var m = Left(None, e, 0, false, false)
-    if sy.k(t) == sy.ENUM {
-        m.of = Some(sy.sym(t))
-        e = make.place_once(e, &l)
-        for v in sy.fields(sy.sym(t).list) { m.many += 1 }
-    } else { m.many = values_of(e, t) }
-    let r = fr.as_match(make.plain(fr.MATCH))
-    r.a = e
-    if m.of != None && sy.niche(t) == 0 { r.a = make.tag(e) }
-    lex.want('{')
-    var other: Option<ref fr.Arm> = None
-    var last: Option<ref fr.Arm> = None
+    let m = subject(&l, line)
+    let r = asks(m)
     loop {
         lex.lines()
         if lex.eat('}') { break }
-        let arm = new fr.Arm(None, None, None)
-        if an_arm(&m, e, arm) { other = Some(arm) } else {
-            if let Some(a) = last { a.next = Some(arm) } else { r.arms = Some(arm) }
-            last = Some(arm)
-        }
-        lex.eat(',')
+        an_arm(m, r)
     }
-    if !m.full && m.many != 0 {
-        spot.line = line
-        spot.bad(why.MATCH_DOES_NOT)
-    }
-    if let Some(a) = last {
-        // Without one for all others, the last is what remains.
-        if other != None { a.next = other } else { a.keys = None }
-    } else { r.arms = other }
-    fr.fun.vars = seen
+    all_arms(m, r)
     make.add(&l, kinds.of_match(r))
 }
+fn all_arms(m: ref Left, r: ref fr.Match) {
+    if !m.full && m.many != 0 {
+        spot.line = m.line
+        spot.bad(why.MATCH_DOES_NOT)
+    }
+    if let Some(a) = m.last {
+        // Without one for all others, the last is what remains.
+        if m.other != None { a.next = m.other } else { a.keys = None }
+    } else { r.arms = m.other }
+    fr.fun.vars = m.vars
+}
+fn loops(l: &mut make.List) { if lex.tok == token.FOR { for_(&l) } else { while_(&l) } }
 pub fn stmt(l: &mut make.List) {
+    mem.deep()
     let line = spot.line
     let last = l.last
     let want = fr.fun.sink
-    fr.fun.sink = sy.VOID
-    a_stmt(&l, want)
+    let alone = single
+    single = false
+    if want == sy.VOID || !expr.is_value(lex.tok) || !alone && !lex.last { fr.fun.sink = sy.VOID }
+    // What stands within these comes back to here, and `a_stmt` needs much of the stack.
+    match lex.tok {
+        token.IF => make.add(&l, if_())
+        token.FOR | token.WHILE => loops(&l)
+        token.MATCH => match_(&l)
+        _ => a_stmt(&l, want, alone)
+    }
     fr.fun.sink = want
     // The first one that it became tells where it starts.
     var n = l.head
@@ -503,34 +532,21 @@ fn a_value(l: &mut make.List, want: u8, alone: bool) {
     }
     lex.stmt_end()
 }
-fn a_stmt(l: &mut make.List, want: u8) {
-    let alone = single
-    single = false
-    if want != sy.VOID && expr.is_value(lex.tok) && (alone || lex.last) { fr.fun.sink = want }
+fn a_stmt(l: &mut make.List, want: u8, alone: bool) {
     match lex.tok {
+        // Never from `stmt`, but with two callers this is not put into that one, which would
+        // need more of the stack for all that it does.
+        token.FOR | token.WHILE => {
+            loops(&l)
+            return
+        }
         token.VAR | token.LET => binding(&l)
-        token.IF => {
-            make.add(&l, if_())
-            return
-        }
-        token.WHILE => {
-            while_(&l)
-            return
-        }
         token.LOOP => {
             lex.next()
             let r = make.looping(None)
             r.body = turn()
             r.stays = stays
             make.add(&l, kinds.of_loop(r))
-            return
-        }
-        token.FOR => {
-            for_(&l)
-            return
-        }
-        token.MATCH => {
-            match_(&l)
             return
         }
         token.BREAK | token.CONTINUE => {

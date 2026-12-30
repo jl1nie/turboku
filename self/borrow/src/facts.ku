@@ -98,6 +98,7 @@ fn words(id: u16) -> []u16 from static {
 // Bits in `seen`: 16 a global that is looked at, 32 a function whose result was followed, 64 one
 // that is called in the end.
 fn follow(kind: bool, id: u16) {
+    mem.deep()
     if !kind {
         seen[id] |= 16
         return
@@ -112,6 +113,7 @@ fn follow(kind: bool, id: u16) {
 }
 // The global that it changes, or 0xffff.
 fn reach(id: u16) -> u16 {
+    mem.deep()
     if id == VALUE {
         for i in 0..ids {
             if seen[i] & 8 != 0 {
@@ -172,6 +174,7 @@ pub fn is_changed(g: u16) -> bool { return seen[g] & 1 != 0 }
 pub fn is_given(g: u16) -> bool { return seen[g] & 16 != 0 }
 var open_: bool
 fn changed(id: u16) {
+    mem.deep()
     if id == VALUE {
         if open_ { return }
         open_ = true

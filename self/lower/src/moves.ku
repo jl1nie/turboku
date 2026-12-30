@@ -2,6 +2,7 @@
 // and its closures twice: first to put in the points where values may be dropped, and names
 // for values that nobody has named, then to write down what happens for `check`. When that
 // has found what is dropped at each point, the calls are put in there.
+use lend
 use mem
 use say
 use sy
@@ -360,6 +361,7 @@ var flying: [32]u8
 var flight: u8
 // Take: the value itself is wanted. Later: a `?` may come before it is where it goes.
 fn ex(e: ref fr.Node, take: bool, maybe: bool, later: bool) {
+    mem.deep()
     let n = flight
     uses(e, take, maybe, later)
     // What was on its way into a call is in it now; the parts of a value go on with it.
@@ -442,6 +444,7 @@ fn closures(k: u16) {
 }
 // Statements that the compiler put before a value; their variables are its own.
 fn first(h: ref fr.St, maybe: bool) {
+    mem.deep()
     var at = h
     let n = flight
     while let Some(s) = at.next {
@@ -536,6 +539,7 @@ fn value(e: ref fr.Node) {
 }
 // A value like None: of a type with an owner, with nothing in it.
 fn empty(e: ref fr.Node) -> bool {
+    mem.deep()
     let Make(tag, l) = e else { return false }
     return tag != 0 && !fr.items(l).any(|a| sy.has_owner(a.a.ty) && !empty(a.a))
 }
@@ -661,6 +665,7 @@ fn takes(c: ref fr.Node) -> bool {
     return false
 }
 fn stmt(s: ref fr.St, point: u16) {
+    mem.deep()
     match s {
         Line(l) => pos = l
         Set(&i) => if i.new { begins(i) } else { changes(i, point) }
@@ -741,7 +746,7 @@ fn stmt(s: ref fr.St, point: u16) {
 
 // ---- drops ----
 // Whether a break has given the value away: a variable for each loop and value.
-struct Flag { next: Option<ref Flag>, turns: u16, v: u8, is: ref fr.Var } new mem.take
+struct Flag { next: Option<ref Flag>, turns: u16, v: u8, is: ref fr.Var } new lend.take
 var flags: Option<ref Flag>
 fn flag(a: &room.Act) -> ref fr.Node {
     var rest = flags
@@ -753,6 +758,7 @@ fn flag(a: &room.Act) -> ref fr.Node {
 }
 // The same after a drop as before it.
 fn simple(e: ref fr.Node) -> bool {
+    mem.deep()
     match e {
         Make(_, l) => return fr.items(l).all(|a| simple(a.a))
         Local(v, _, _) => return v.flags & fr.VADDR == 0
@@ -762,6 +768,7 @@ fn simple(e: ref fr.Node) -> bool {
 }
 // Puts the statements there that drop the value at e; gives where they end.
 fn drops(at: ref fr.St, e: ref fr.Node) -> ref fr.St {
+    mem.deep()
     let Some(s) = sy.shape_of(e.ty) else { return at }
     match s.kind {
         sy.OWN => {
@@ -867,6 +874,7 @@ fn fill() {
 }
 // From here on nobody asks for owners.
 fn plain(e: ref fr.Node) -> ref fr.Node {
+    mem.deep()
     e.ty = sy.plain(e.ty)
     match e {
         Used(a, _) => return plain(a)
@@ -888,6 +896,7 @@ fn plain(e: ref fr.Node) -> ref fr.Node {
 fn plain_items(l: Option<ref fr.Item>) { for a in fr.items(l) { a.a = plain(a.a) } }
 // Gives it without its head.
 fn plain_list(l: Option<ref fr.St>) -> Option<ref fr.St> {
+    mem.deep()
     var first = l
     if let Some(s) = l && let Start = s { first = s.next }
     for s in fr.sts(first) {

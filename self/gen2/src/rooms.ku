@@ -3,3 +3,5 @@
 // for the functions.
 pub const IN: u16 = 64
 pub const OUT: u8 = 32          // of each of the three files with code
+// Of a variable.
+pub struct More<E, P> { off: u16 }

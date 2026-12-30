@@ -2,6 +2,7 @@
 unsafe
 use mem
 use fr
+use lend
 
 // What the calls give a function; that is kept.
 pub fn known(id: u16, n: u16) -> ref fr.Known {
@@ -12,7 +13,7 @@ pub fn ends(n: u16) -> []mut fr.Span from static { return (mem.take(n * sizeof(f
 // The variables of a function by their numbers.
 pub fn vars(n: u16) -> []mut ref fr.Var from static { return (mem.take(n * 2) as *ref fr.Var)[0..n] }
 // One that `moves` looks after: how it is written, whose it is, and its name.
-pub struct Kept { place: ref fr.Node, of: ref fr.Fun, name: []u8, how: u8 } new mem.take
+pub struct Kept { place: ref fr.Node, of: ref fr.Fun, name: []u8, how: u8 } new lend.take
 // By their numbers, below 256. Most functions have only a few: memory is taken for 16 at a time.
 const EACH: u16 = 9
 var blocks: [16]u16
@@ -38,9 +39,9 @@ pub struct Act { point: u16, turns: u16, v: u8, how: u8 }
 pub fn acts(n: u16) -> []mut Act from static { return ((&mem.made()[0]) as *Act)[0..n] }
 // What is known of two variables: a + d <= b. Without one it is 0.
 pub struct Fact { a: Option<ref fr.Var>, b: Option<ref fr.Var>, d: i16 }
-pub fn facts(n: u16) -> []mut Fact from static { return (mem.take(n * sizeof(Fact)) as *Fact)[0..n] }
+pub fn facts(n: u16) -> []mut Fact from static { return (lend.take(n * sizeof(Fact)) as *Fact)[0..n] }
 // The same at another place: how many there are, and whether nothing gets there.
-pub struct State { n: u8, dead: bool, facts: []mut Fact } new mem.take
+pub struct State { n: u8, dead: bool, facts: []mut Fact } new lend.take
 pub fn state() -> ref State { return new State(0, true, facts(MOST)) }
 pub const MOST: u16 = 16
 // One of the ways that meet, with the point at its end. What holds there is behind it: a byte for

@@ -1,6 +1,7 @@
 // From typed trees to the form between the stages: only bytes and words are left. What
 // does not fit in a register becomes loads and stores, and what has to happen before a
 // value becomes statements before it.
+use lend
 use mem
 use form
 use say
@@ -75,6 +76,7 @@ fn int(k: u8, v: u16) {
     if k == 1 { b(u8(v)) } else { w(v) }
 }
 fn address(p: ref fr.Node, more: u16) {
+    mem.deep()
     match p {
         Local(v, off, _) => {
             op(form.FRAME, 2)
@@ -103,6 +105,7 @@ fn address(p: ref fr.Node, more: u16) {
 // ADD to SHR; a second number for signed ones.
 let ops: [10]u8 = [form.ADD, form.SUB, form.AND, form.OR, form.XOR, form.MUL, form.DIVU, form.REMU, form.SHL, form.SHRU]
 fn ex(e: ref fr.Node) {
+    mem.deep()
     let k = width(e)
     match e {
         Const(v, _, _) => int(k, v)
@@ -243,6 +246,7 @@ fn of_long(e: ref fr.Node) -> bool {
 fn calls(e: ref fr.Node) -> bool { return has(e, true) }
 // There is a DO in it, or a call if that counts.
 fn has(e: ref fr.Node, call: bool) -> bool {
+    mem.deep()
     match e {
         Do(_, _) => return true
         Call(&c) => return call || among(c.args, call)
@@ -258,6 +262,7 @@ fn among(l: Option<ref fr.Item>, call: bool) -> bool {
 }
 // Behind `pre`: it looks at something that a call could change, or with d a DO.
 fn reads(e: ref fr.Node, d: bool) -> bool {
+    mem.deep()
     match e {
         Local(v, _, _) => return v.how == BLOCK || d && v.flags & fr.VCHANGES != 0
         Glob(_, _) | Deref(_, _, _) => return true
@@ -277,6 +282,7 @@ fn keep(x: ref fr.Node, y: ref fr.Node) -> ref fr.Node {
     return x
 }
 fn loads(e: ref fr.Node) -> bool {
+    mem.deep()
     match e {
         Local(v, _, _) => return v.how == BLOCK
         Addr(p, _) => if let Deref(_, _, _) = p { return true }
@@ -289,6 +295,7 @@ fn loads(e: ref fr.Node) -> bool {
 }
 // Something has to happen before it, if only that `keep` puts a value aside.
 fn busy(e: ref fr.Node) -> bool {
+    mem.deep()
     match e {
         Do(_, _) => return true
         Call(&c) => return busy_items(e, c.args) || through(c.what, c.args)
@@ -315,6 +322,7 @@ fn busy_items(e: ref fr.Node, l: Option<ref fr.Item>) -> bool {
     return false
 }
 fn uses(e: ref fr.Node, v: ref fr.Var) -> bool {
+    mem.deep()
     match e {
         Local(x, _, _) => return x == v
         Call(_) | Make(_, _) | Do(_, _) => return true
@@ -326,6 +334,7 @@ fn uses(e: ref fr.Node, v: ref fr.Var) -> bool {
 
 // Lets that happen; what remains is a value of one or two bytes for `ex`.
 fn pre(e: ref fr.Node) -> ref fr.Node {
+    mem.deep()
     match e {
         Do(l, v) => {
             stmts(l)
@@ -480,6 +489,7 @@ fn packed(tagged: u16, l: Option<ref fr.Item>, ty: u8) -> ref fr.Node {
 struct Both { at: ref fr.Node, len: ref fr.Node }
 // Address and length of a slice; high and low word of a long number.
 fn both(e: ref fr.Node) -> Both {
+    mem.deep()
     if width(e) == 5 {
         match e {
             Const(l, h, _) => return Both(fr.constant(h, sy.U16), fr.constant(l, sy.U16))
@@ -723,6 +733,7 @@ fn pin(p: ref fr.Node) {
 
 // ---- values that are more than a word ----
 fn into(to: ref fr.Node, e: ref fr.Node, new_: bool) {
+    mem.deep()
     let k = width(e)
     if small(e) {
         set(to, pre(e))
@@ -894,6 +905,7 @@ fn store(p: ref fr.Node, e: ref fr.Node, new_: bool) {
     into(p, e, new_)
 }
 fn stmt(s: ref fr.St) {
+    mem.deep()
     match s {
         Set(&i) => store(i.a, i.b, i.new)
         Expr(e) => effect(e)
@@ -935,8 +947,9 @@ fn stmt(s: ref fr.St) {
 // A condition with something to do between its parts, as one IF in the other: so nothing has to
 // remember how it went. `then` is for where all of them hold, and the loop ends where one does
 // not, if `leave` says so.
-struct And { e: ref fr.Node, next: Option<ref And> } new mem.take
+struct And { e: ref fr.Node, next: Option<ref And> } new lend.take
 fn when(e: ref fr.Node, and: Option<ref And>, then: Option<ref fr.St>, leave: bool) {
+    mem.deep()
     if let Bin(x, y, o) = e && o == fr.LAND && busy(e) {
         when(x, Some(new And(y, and)), then, leave)
         return
@@ -1013,6 +1026,7 @@ fn block(l: Option<ref fr.St>) {
     b(0)
 }
 fn effect(e: ref fr.Node) {
+    mem.deep()
     if let Do(l, v) = e {
         stmts(l)
         if !is_number(v) { effect(v) }
@@ -1029,6 +1043,7 @@ fn effect(e: ref fr.Node) {
     }
 }
 fn give(e: ref fr.Node) {
+    mem.deep()
     let k = sy.width(fr.ret)
     if let Some(r) = fr.result {
         into(fr.deref(fr.ret, fr.use_of(r)), e, false)
@@ -1077,6 +1092,7 @@ fn give(e: ref fr.Node) {
 fn result(ty: u8, env: u8) { save.byte(env << 4 | min(sy.width(ty), 4) | u8(is_ptr(ty)) << 3) }
 // Nothing gets behind these statements.
 fn ends(l: Option<ref fr.St>) -> bool {
+    mem.deep()
     for s in fr.sts(l) {
         match s {
             Return(_, _) | Panic(_) | Never | Break | Continue => return true

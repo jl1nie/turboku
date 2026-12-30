@@ -1,4 +1,5 @@
 // Types, as far as this stage needs them: how a value travels, and its size.
+use lend
 use say
 use mem
 
@@ -23,8 +24,8 @@ pub fn start() {
 }
 // Types whose values have an owner, while `moves` is at work: a number from 128 on for each,
 // what they are without that, and what is in them.
-pub struct Shape { kind: u8, ty: u8, n: u16, size: u16, parts: Option<ref Part>, next: Option<ref Shape> } new mem.take
-pub struct Part { next: Option<ref Part>, off: u16, ty: u8 } new mem.take
+pub struct Shape { kind: u8, ty: u8, n: u16, size: u16, parts: Option<ref Part>, next: Option<ref Shape> } new lend.take
+pub struct Part { next: Option<ref Part>, off: u16, ty: u8 } new lend.take
 pub const OWN: u8 = 1           // the function n drops it and gives a ty
 pub const ARR: u8 = 9           // n of ty, each with that size
 pub const TUPLE: u8 = 11        // parts, or a struct

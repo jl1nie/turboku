@@ -22,7 +22,7 @@ fn main(args: []mut *u8) -> u8 {
         con.write("ku-opt IN OUT [-l]\n")
         return 1
     }
-    mem.start(3840)
+    mem.start(3840, 270)
     let whole = args.len > 3 && str.eq(str.from(args[3]), "-l")
     let next_ = 3 + u16(whole)
     load.open(args[1])

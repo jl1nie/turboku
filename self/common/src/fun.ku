@@ -99,6 +99,7 @@ fn counts(n: u16) -> ref tree.Var {
 fn ex() -> ref tree.Ex { return from(load.byte()) }
 fn from(o: u8) -> ref tree.Ex {
     if o & 63 < tree.ADD && (o & 63 < tree.NEG || o & 63 > tree.NOT) || o & 63 == tree.HELP { return other(o) }
+    mem.deep()
     return with(o, from(load.byte()))
 }
 fn with(o: u8, a: ref tree.Ex) -> ref tree.Ex {
@@ -157,10 +158,12 @@ fn call(w: u8) -> ref tree.Ex {
 }
 fn items(n: u16) -> Option<ref tree.Item> {
     if n == 0 { return None }
+    mem.deep()
     let e = ex()
     return Some(new tree.Item(items(n - 1), e))
 }
 fn block(inside: bool) -> Option<ref tree.St> {
+    mem.deep()
     let was = fresh
     let had = mine
     let out = span
@@ -189,6 +192,22 @@ fn block(inside: bool) -> Option<ref tree.St> {
     span = out
     return first
 }
+fn call_two() -> ref tree.St {
+    let t = load.num()
+    let x = load.num()
+    let c = call(0)
+    let a = use_of(t, true)
+    return new tree.St.CallE(None, c, a, use_of(x, true))
+}
+fn store_() -> ref tree.St {
+    var a = ex()
+    var off: u16 = 0
+    if let Bin(x, y, o) = a && o == tree.ADD && let Int(v) = y {
+        a = x
+        off = v
+    }
+    return new tree.St.Store(None, a, off, ex())
+}
 fn stmt(op: u8) -> ref tree.St {
     pos += 2
     match op {
@@ -198,15 +217,7 @@ fn stmt(op: u8) -> ref tree.St {
             let e = ex()
             return tree.set(e, Some(use_of(n, true)))
         }
-        tree.STORE => {
-            var a = ex()
-            var off: u16 = 0
-            if let Bin(x, y, o) = a && o == tree.ADD && let Int(v) = y {
-                a = x
-                off = v
-            }
-            return new tree.St.Store(None, a, off, ex())
-        }
+        tree.STORE => return store_()
         tree.EXPR => return tree.set(ex(), None)
         tree.IF => {
             let a = ex()
@@ -219,13 +230,7 @@ fn stmt(op: u8) -> ref tree.St {
         tree.CONTINUE => return new tree.St.Continue(None)
         9 => return new tree.St.Ret(None, None)
         tree.RET => return new tree.St.Ret(None, Some(ex()))
-        tree.CALLE => {
-            let t = load.num()
-            let x = load.num()
-            let c = call(0)
-            let a = use_of(t, true)
-            return new tree.St.CallE(None, c, a, use_of(x, true))
-        }
+        tree.CALLE => return call_two()
         tree.RETE => return new tree.St.RetE(None, ex(), None)
         13 => {
             let a = ex()

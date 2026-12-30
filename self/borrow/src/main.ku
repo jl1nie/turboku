@@ -148,17 +148,27 @@ fn mistakes() {
         rest = l.next
     }
 }
+fn begins() {
+    walk.nodes = ids + given.count
+    judge.nodes = walk.nodes
+    facts.start(walk.nodes + u16(put.nodes) + 1)
+    if writes { given.start(ids) }
+    mem.settle_kept()
+    mem.settle()
+    oops.caught = true
+    clear()
+}
 fn main(args: []mut *u8) -> u8 {
     if args.len < 5 {
         con.write("ku-borrow IN TOKENS TREES OUT [-l FACTS | -a FACTS]\n")
         return 1
     }
     // A little less than ku-parse leaves for the stack: what that has ends lower.
-    mem.start(1248)
+    mem.start(1344, 150)
     oops.me = args[0]
     oops.out = args[4]
     trees.make(args[1], args[2], args[3])
-    mem.anew(3840 - 1248)
+    mem.anew(4352 - 1344)
     room.start()
     names.start(args[2])
     load.open(args[3])
@@ -169,14 +179,7 @@ fn main(args: []mut *u8) -> u8 {
     let more = writes || args.len > 6 && str.eq(str.from(args[5]), "-a")
     let next_ = 5 + u16(more) * 2
     if more && !writes { given.load(args[6]) }
-    walk.nodes = ids + given.count
-    judge.nodes = walk.nodes
-    facts.start(walk.nodes + u16(put.nodes) + 1)
-    if writes { given.start(ids) }
-    mem.settle_kept()
-    mem.settle()
-    oops.caught = true
-    clear()
+    begins()
     // Behind a mistake it goes on from here.
     if catch.keep(&catch.place) {
         facts.again()

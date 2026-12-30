@@ -227,9 +227,7 @@ fn forward(d: u16, v: ref event.Var, judge: bool) {
             low = min(low, i)
             high = max(high, i)
             let e = all[i]
-            if judge { meets(i, e, v) } else if uses(e, v) {
-                came(e, d)
-            }
+            if judge { meets(i, e, v) } else if uses(e, v) { came(e, d) }
             if ends(e, v) { break }
             i += 1
             match e {
@@ -240,8 +238,9 @@ fn forward(d: u16, v: ref event.Var, judge: bool) {
             }
         }
     }
-    if low <= high { for i in low..high + 1 { bits[i] &= ~PASSED } }
+    if low <= high { unpass(low, high) }
 }
+fn unpass(low: u16, high: u16) { for i in low..high + 1 { bits[i] &= ~PASSED } }
 
 // ---- what a value leads to ----
 var known: Option<ref event.Way>
@@ -317,22 +316,27 @@ fn lent(to: &mut Row, x: &event.Src, how: u8, way: Option<ref event.Way>, line: 
         }
     }
 }
+fn through(l: ref event.Leads, way: Option<ref event.Way>) -> Option<ref event.Way> {
+    let w = inside_of(None, l.id, l.at, way)
+    if l.field == 0 { return w }
+    return inside_of(l.base, 0, u16(l.field), w)
+}
+fn first_step(i: u16) {
+    steps[0] = event.Step(i, event.AS_IT_WAS, None)
+    if let At(a) = all[i] && a.part != 0 && event.is_via(a.of) { steps[0].way = inside_of(by(a.of), 0, u16(a.part), None) }
+}
 fn sum(i: u16, to: &mut Row) {
     to.n = 0
     var n: u8 = 1
     var k: u8 = 0
-    steps[0] = event.Step(i, event.AS_IT_WAS, None)
-    if let At(a) = all[i] && a.part != 0 && event.is_via(a.of) { steps[0].way = inside_of(by(a.of), 0, u16(a.part), None) }
+    first_step(i)
     while k != n {
         let e = all[steps[k].at]
         var how = steps[k].how
         var way = steps[k].way
         k += 1
         if let Def(v, d) = e {
-            if let Some(l) = v.leads && l.id != 0 {
-                way = inside_of(None, l.id, l.at, way)
-                if l.field != 0 { way = inside_of(l.base, 0, u16(l.field), way) }
-            }
+            if let Some(l) = v.leads && l.id != 0 { way = through(l, way) }
             if how == event.AS_IT_WAS { how = d.how }
             for x in &d.srcs { lent(&to, &x.*, how, way, e.line) }
         }
@@ -556,6 +560,9 @@ fn spans() {
             _ => {}
         }
     }
+    longer_ones()
+}
+fn longer_ones() {
     for v in event.vars(vars) {
         if v.first != event.NOBODY && v.how & event.TEMP == 0 { longer(v) }
     }
@@ -643,14 +650,18 @@ fn masks(f: ref event.Fun) {
                 sum(i, &mine)
                 for l in &mine.all[..mine.n] { if of_all(&l.*) && (how == 3 || l.way != None) { look(&l.*, what, e.line, event.NOBODY) } }
             }
-            Return(_, views) => {
-                sum(i, &mine)
-                for l in &mine.all[..mine.n] { gives(f, e.line, &l.*, views) }
-            }
-            Keep(_, views, to) => {
-                sum(i, &mine)
-                for l in &mine.all[..mine.n] { stays(f, e.line, &l.*, views, to) }
-            }
+            Return(_, _) | Keep(_, _, _) => leaves(f, i)
+            _ => {}
+        }
+    }
+}
+fn leaves(f: ref event.Fun, i: u16) {
+    let e = all[i]
+    sum(i, &mine)
+    for l in &mine.all[..mine.n] {
+        match e {
+            Return(_, views) => gives(f, e.line, &l.*, views)
+            Keep(_, views, to) => stays(f, e.line, &l.*, views, to)
             _ => {}
         }
     }

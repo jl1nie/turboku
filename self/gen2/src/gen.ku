@@ -113,6 +113,7 @@ fn is_it(o: Option<ref tree.Ex>, e: ref tree.Ex) -> bool {
 }
 // Only what both know.
 fn meet(o: &known.Facts) {
+    mem.deep()
     var n: u8 = 0
     for i in 0..f.nd {
         if let Some(e) = f.d[i] && in_(o.d[..u16(o.nd)], e) {
@@ -151,6 +152,7 @@ fn meet(o: &known.Facts) {
 }
 fn total() -> u8 { return f.nd + f.nb + f.nx + u8(f.a0) + u8(f.z != None) + u8(f.z != None && !f.only) }
 fn uses(e: ref tree.Ex, v: ref tree.Var) -> bool {
+    mem.deep()
     var x = e
     loop {
         match x {
@@ -209,6 +211,7 @@ fn root(e: ref tree.Ex, more: u16) {
 }
 // Whether `e` reads memory that a write of `n` bytes to k, s, o may change (`any`: all of it).
 fn reads(e: ref tree.Ex, k: u8, s: u16, o: u16, any: bool, n: u8) -> bool {
+    mem.deep()
     var x = e
     loop {
         match x {
@@ -477,6 +480,7 @@ fn place(l: ref ins.Ins) {
 }
 // Somebody goes to the label with what is known now.
 fn note(l: ref ins.Ins) {
+    mem.deep()
     if l.r != 0 {
         let now = f
         known.unpack(l)
@@ -496,6 +500,7 @@ fn branch(op: u8, l: ref ins.Ins) {
     if op == 0x20 { live = false }
 }
 fn temp() -> ref tree.Var {
+    mem.deep()
     var rest = temps
     while let Some(t) = rest {
         if used & t.uses == 0 {
@@ -529,6 +534,7 @@ pub fn start() {
 fn stash(v: ref tree.Var, w: u8) { if w == 2 { slot(ins.STD, v, 0) } else { slot(ins.STB, v, 0) } }
 // A value in a temporary.
 fn aside(e: ref tree.Ex) -> ref tree.Var {
+    mem.deep()
     ev(e)
     let t = temp()
     stash(t, e.w)
@@ -538,6 +544,7 @@ fn free(t: ref tree.Var) { used &= ~t.uses }
 
 // ---- operands ----
 fn direct(x: ref tree.Ex, y: u16) -> bool {
+    mem.deep()
     var b = x
     var o = y
     piece.place(&b, &o)
@@ -584,6 +591,7 @@ fn operand(e: ref tree.Ex) -> bool {
 }
 // A cheap look whether that can work once `a` is in D.
 fn plain(b: ref tree.Ex, a: ref tree.Ex) -> bool {
+    mem.deep()
     match b {
         Int(_) | Addr(_, _) | Local(_) => return true
         Un(x, op) => {
@@ -605,6 +613,7 @@ fn plain(b: ref tree.Ex, a: ref tree.Ex) -> bool {
     return false
 }
 fn inside(e: ref tree.Ex, q: ref tree.Ex) -> bool {
+    mem.deep()
     if look.same(e, q) { return true }
     match e {
         Load(a, _) | Un(a, _) => return inside(a, q)
@@ -622,6 +631,7 @@ fn reg_of(e: ref tree.Ex) -> u8 {
 }
 // A way to reach the address; may use D and X.
 fn reach(b: ref tree.Ex, o: u16) {
+    mem.deep()
     if direct(b, o) { return }
     if o == 0 && let Elem(a, i, m) = b {
         let r = reg_of(a)
@@ -648,6 +658,7 @@ fn reach(b: ref tree.Ex, o: u16) {
 }
 // Trees that are made here: nothing of what comes from the stage before may change.
 fn low(e: ref tree.Ex) -> ref tree.Ex {
+    mem.deep()
     match e {
         Int(v) => return piece.int(1, v)
         Un(a, op) => if op == tree.ZEXT || op == tree.SEXT { return a }
@@ -658,6 +669,7 @@ fn low(e: ref tree.Ex) -> ref tree.Ex {
     return tree.one(tree.LO, 1, e)
 }
 fn high(e: ref tree.Ex) -> ref tree.Ex {
+    mem.deep()
     match e {
         Int(v) => return piece.int(1, v >> 8)
         Un(_, op) => if op == tree.ZEXT && look.idle(e) { return piece.int(1, 0) }
@@ -700,6 +712,7 @@ fn only_x(e: ref tree.Ex) -> bool {
     return false
 }
 fn to_x(e: ref tree.Ex) {
+    mem.deep()
     if has_x(e) || !live { return }
     let r = reg_of(e)
     if r != 0 { ix(ins.LEAX, r, 0) } else if let Frame(v, off) = e { slot(ins.LEAX, v, off) } else if let Elem(base, i, m) = e {
@@ -759,6 +772,7 @@ fn has(e: ref tree.Ex) -> bool {
     return has_b(e)
 }
 fn ev(e: ref tree.Ex) {
+    mem.deep()
     if !live { return }
     if has(e) { return }
     if e.w == 2 { ev2(e) } else { ev1(e) }
@@ -961,6 +975,7 @@ fn with_slot(op: u8, t: ref tree.Var, w: u8) {
 // on the stack, and looking for the best way at each of them takes long.
 const LEVELS: u8 = 3
 fn chain(e: ref tree.Ex) -> bool {
+    mem.deep()
     var n: u8 = 0
     var p = e
     while let Bin(a, _, op) = p && (op <= tree.SUB || op >= tree.AND && op <= tree.XOR) {
@@ -1085,6 +1100,7 @@ fn bin1(e: ref tree.Ex, op: u8, a: ref tree.Ex, b: ref tree.Ex) {
 }
 // Two shifts of the same value that make a rotation; false when it is none, or a long one.
 fn turned(e: ref tree.Ex, op: u8, x: ref tree.Ex, y: ref tree.Ex) -> bool {
+    mem.deep()
     if op != tree.OR && op != tree.XOR && op != tree.ADD { return false }
     var l = x
     var r = y
@@ -1133,6 +1149,7 @@ fn aslw(k: u8) {
 }
 // By shifts and sums; false when that is long.
 fn times(a: ref tree.Ex, c: u16, k: u8) -> bool {
+    mem.deep()
     if c == 0 {
         // It is still here because of what happens in it.
         ev(a)
@@ -1175,6 +1192,7 @@ fn if_word(w: u8, a: u8, b: u8) -> u8 {
 }
 // By a number that is not known: a loop.
 fn shift(i: u8, j: u8, a: ref tree.Ex, n: ref tree.Ex) {
+    mem.deep()
     let t = aside(n)
     ev(a)
     let top = fresh()
@@ -1490,7 +1508,29 @@ fn acc(e: ref tree.Ex) -> u8 {
     if e.w == 1 { return ins.B }
     return ins.D
 }
+fn pushed(a: ref tree.Ex) {
+    var r = reg_of(a)
+    if r == 0 {
+        if by_x(a) {
+            to_x(a)
+            r = ins.X
+        } else {
+            ev(a)
+            r = acc(a)
+        }
+    }
+    emit(ins.PSHS, ins.REGS, r, 0, 0)
+    push += a.w
+}
+fn to_y(e: ref tree.Ex) {
+    let r = reg_of(e)
+    if r == ins.U { ix(ins.LEAY, r, 0) } else if let Frame(v, off) = e { slot(ins.LEAY, v, off) } else if r == 0 {
+        operand(e)
+        em(ins.LDY)
+    }
+}
 fn call(e: ref tree.Ex) {
+    mem.deep()
     let Call(&c) = e else { return }
     let m = c.how
     var n: u16 = 0
@@ -1511,27 +1551,9 @@ fn call(e: ref tree.Ex) {
     let px = m & 31
     var pa: u16 = 0
     if px != 1 && n > 0 { pa = 1 } else if n > 1 { pa = 2 }
-    var stack: u8 = 0
-    var k = n
-    while k != 0 {
-        if k != px && k != pa {
-            let a = nth(&c, k)
-            var r = reg_of(a)
-            if r == 0 {
-                if by_x(a) {
-                    to_x(a)
-                    r = ins.X
-                } else {
-                    ev(a)
-                    r = acc(a)
-                }
-            }
-            emit(ins.PSHS, ins.REGS, r, 0, 0)
-            push += a.w
-            stack += a.w
-        }
-        k -= 1
-    }
+    let before = push
+    for k in (1..n + 1).rev() { if k != px && k != pa { pushed(nth(&c, k)) } }
+    let stack = push - before
     var need: u8 = 0
     if pa != 0 {
         let a = nth(&c, pa)
@@ -1541,11 +1563,7 @@ fn call(e: ref tree.Ex) {
     if px != 0 { need |= ins.X }
     if let Some(env) = outer {
         need |= ins.Y
-        let r = reg_of(env)
-        if r == ins.U { ix(ins.LEAY, r, 0) } else if let Frame(v, off) = env { slot(ins.LEAY, v, off) } else if r == 0 {
-            operand(env)
-            em(ins.LDY)
-        }
+        to_y(env)
     }
     if live {
         if let Some(to) = via { goes(to, need) } else { put(ins.CALL, ins.IMMS, need, c.f, 0) }
@@ -1560,6 +1578,7 @@ fn call(e: ref tree.Ex) {
 // ---- conditions ----
 // Goes to `l` when `e` is `sense`.
 fn cond(e: ref tree.Ex, sense: bool, l: ref ins.Ins) {
+    mem.deep()
     match e {
         Int(v) => {
             if (v != 0) == sense { branch(0x20, l) }
@@ -1603,6 +1622,7 @@ fn off(op: u8) { if let Some(t) = target { branch(op, t) } }
 // After a look at the value alone: below zero is in N.
 fn jump0(op: u8) { if op == tree.LTS { off(0x2b) } else if op == tree.LTS + 1 { off(0x2a) } else { go(op) } }
 fn compare(op: u8, a: ref tree.Ex, b: ref tree.Ex) {
+    mem.deep()
     let same = op <= tree.NE
     if let Int(n) = b {
         if n == 0 && (same || op >= tree.LTS) {
@@ -1731,6 +1751,7 @@ fn compare_way(k: u8, o: u8, x: ref tree.Ex, y: ref tree.Ex) -> bool {
 // Calls come before everything else, from left to right. Gives the value with their results
 // in temporaries; `top`: a call may stay where it is.
 fn lift(e: ref tree.Ex, top: bool) -> ref tree.Ex {
+    mem.deep()
     if !look.has_call(e) { return e }
     match e {
         Call(&c) => {
@@ -1821,6 +1842,7 @@ fn sure(s: ref tree.St, e: ref tree.Ex) -> bool {
     return false
 }
 fn block(l: Option<ref tree.St>) {
+    mem.deep()
     var rest = l
     while let Some(s) = rest && live {
         let m = used
@@ -1864,6 +1886,7 @@ fn stmt(s: ref tree.St) {
     }
 }
 fn simple(s: ref tree.St) {
+    mem.deep()
     match s {
         Set(x, to) => {
             let e = lift(x, true)
@@ -1895,6 +1918,7 @@ fn simple(s: ref tree.St) {
     }
 }
 fn call_two(c: ref tree.Ex, t: ref tree.Var, x: ref tree.Var) {
+    mem.deep()
     call(lift(c, true))
     kill_var(t)
     kill_var(x)
@@ -1928,6 +1952,7 @@ fn ld(r: u8) -> u8 {
     return ins.LDU
 }
 fn set(v: ref tree.Var, e: ref tree.Ex) {
+    mem.deep()
     let me = tree.use_of(v)
     if e == me || !live { return }
     if v.reg != 0 {
@@ -2126,6 +2151,7 @@ fn direct_too(a: ref tree.Ex) -> bool {
     return on_top(a)
 }
 fn store_way(k: u8, p: ref tree.Ex, e: ref tree.Ex) -> bool {
+    mem.deep()
     let Load(a, off) = p else { return false }
     let word = e.w == 2
     var st = ins.STB
@@ -2218,6 +2244,7 @@ struct Turns {
     cuts: u8
 }
 fn turns(s: &tree.Loop, over: Option<ref ins.Ins>, first: bool) {
+    mem.deep()
     // Starts from what holds before it; when a turn does not keep that, again with less.
     // Each turn reads the memory again: an interrupt may be what the loop waits for.
     let snaps = mem.kept()
@@ -2247,6 +2274,7 @@ fn turns(s: &tree.Loop, over: Option<ref ins.Ins>, first: bool) {
 }
 // One try; whether it is good. Its memory begins at `from`.
 fn turn(s: &tree.Loop, t: &mut Turns, from: u16) -> bool {
+    mem.deep()
     let was = w
     let outer = loops
     let first = t.first
@@ -2328,6 +2356,7 @@ fn agrees(start: ref known.Snap, top: ref ins.Ins) -> bool {
 }
 // The variable that `while v != 0 && ...` begins with, when the flags tell about it.
 fn counter(e: ref tree.Ex) -> Option<ref tree.Ex> {
+    mem.deep()
     if let Bin(a, b, op) = e {
         if op == tree.LAND { return counter(a) }
         if op == tree.NE && let Local(_) = a && let Int(c) = b && c == 0 && told(a) { return Some(a) }
@@ -2390,18 +2419,12 @@ fn compared(s: &tree.Switch, to: []mut ref ins.Ins, e: ref tree.Ex, n: u16, all:
     }
 }
 fn switch(s: &tree.Switch) {
+    mem.deep()
     let other = fresh()
     var e = lift(s.a, true)
-    var n: u16 = 0
-    var arms: u16 = 0
     var most: u16 = 0
-    for a in tree.arms(s.arms) {
-        arms += 1
-        for k in tree.keys(a.keys) {
-            n += 1
-            most = max(most, k.val)
-        }
-    }
+    let n = keys(&s, &most)
+    let arms = tree.arms(s.arms).count()
     let to = ins.labels(arms)
     for i in 0..arms { to[i] = fresh() }
     if most < 256 && let Some(x) = tree.in_un(e, tree.ZEXT) { e = x }
@@ -2432,18 +2455,29 @@ fn bodies(s: &tree.Switch, to: []mut ref ins.Ins, other: ref ins.Ins) {
     runs(max(was / (to.len + 1), 1))
     var i: u16 = 0
     for a in tree.arms(s.arms) {
-        live = false
-        place(to[i])
-        block(a.body)
-        branch(0x20, end)
+        body(to[i], a.body, end)
         i += 1
     }
-    live = false
-    place(other)
-    block(s.other)
-    branch(0x20, end)
+    body(other, s.other, end)
     runs(was)
     place(end)
+}
+// How many values there are, and the largest.
+fn keys(s: &tree.Switch, most: &mut u16) -> u16 {
+    var n: u16 = 0
+    for a in tree.arms(s.arms) {
+        for k in tree.keys(a.keys) {
+            n += 1
+            most = max(most, k.val)
+        }
+    }
+    return n
+}
+fn body(from: ref ins.Ins, l: Option<ref tree.St>, end: ref ins.Ins) {
+    live = false
+    place(from)
+    block(l)
+    branch(0x20, end)
 }
 // 32 bits in two variables. What stays where it is while the carry is in use:
 fn settle(e: ref tree.Ex) -> ref tree.Ex {
@@ -2574,7 +2608,7 @@ pub fn build(body: Option<ref tree.St>) {
         let v = p.v
         if env && p.next == None { in_y = Some(v) } else if rest == ptr { in_x = Some(v) } else if in_d == None { in_d = Some(v) } else if ptr == None && in_x == None && v.w == 2 { in_x = Some(v) } else {
             v.flags |= STACKED
-            v.off = off
+            v.more.off = off
             off += u16(v.w)
         }
         rest = p.next

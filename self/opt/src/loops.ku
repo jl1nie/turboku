@@ -20,7 +20,7 @@ pub fn better(b: Option<ref tree.St>) -> Option<ref tree.St> {
             let n = opt.fresh(1, v.flags)
             n.lo = v.lo
             n.hi = v.hi
-            v.is = Some(piece.zext(tree.use_of(n)))
+            v.more.is = Some(piece.zext(tree.use_of(n)))
             any = true
         }
         rest = v.next
@@ -90,6 +90,7 @@ fn free(l: Option<ref tree.St>, b: ref tree.Ex, y: ref tree.Var) -> bool {
 var top: Option<ref tree.St>
 // Statements that write to a variable whose place a byte takes, then all values.
 fn narrow(l: Option<ref tree.St>) {
+    mem.deep()
     for s in tree.sts(l) {
         match s {
             Set(&mut e, &mut to) => {
@@ -129,7 +130,7 @@ fn narrow(l: Option<ref tree.St>) {
     }
 }
 fn byte_of(v: ref tree.Var) -> Option<ref tree.Var> {
-    if let Some(h) = v.is && let Some(a) = tree.in_un(h, tree.ZEXT) && let Local(n) = a { return Some(n) }
+    if let Some(h) = v.more.is && let Some(a) = tree.in_un(h, tree.ZEXT) && let Local(n) = a { return Some(n) }
     return None
 }
 
@@ -138,6 +139,7 @@ var looped: bool                // there is a loop
 var walking: u8                 // pointers that inner loops have already
 var most: u8                    // the same, of all in the list so far
 fn walk_all(b: Option<ref tree.St>) -> Option<ref tree.St> {
+    mem.deep()
     var r = b
     var rest = b
     let was = most
@@ -191,6 +193,7 @@ fn on_var(i: ref tree.Ex) -> Option<ref tree.Var> {
     return None
 }
 fn fixed(s: ref tree.St, e: ref tree.Ex) -> bool {
+    mem.deep()
     match e {
         Local(v) => return !opt.sets_here(s, v)
         Load(_, _) | Call(_) => return false
@@ -203,6 +206,7 @@ fn fixed(s: ref tree.St, e: ref tree.Ex) -> bool {
 var writes: u8
 var down: bool
 fn steps(l: Option<ref tree.St>, v: ref tree.Var) -> bool {
+    mem.deep()
     for s in tree.sts(l) {
         match s {
             Set(_, to) => if to == Some(v) {
@@ -218,6 +222,7 @@ fn steps(l: Option<ref tree.St>, v: ref tree.Var) -> bool {
     return true
 }
 fn above_zero(e: ref tree.Ex, v: ref tree.Var) -> bool {
+    mem.deep()
     let Bin(a, b, op) = e else { return false }
     if op == tree.LAND { return above_zero(a, v) || above_zero(b, v) }
     if (op == tree.NE || op == tree.GTS) && let Local(x) = a && let Int(n) = b { return x == v && n == 0 }
@@ -225,6 +230,7 @@ fn above_zero(e: ref tree.Ex, v: ref tree.Var) -> bool {
 }
 // `while v > 0` where v starts at 0 or above and only goes down by 1: until it is 0.
 fn to_zero(e: ref tree.Ex, s: ref tree.St) {
+    mem.deep()
     let Loop(&p) = s else { return }
     let Bin(a, b, &mut op) = e else { return }
     if op == tree.LAND {
@@ -261,6 +267,7 @@ fn direct(l: Option<ref tree.St>, v: ref tree.Var) -> bool {
 // An element that a pointer could walk to.
 var found: Option<ref tree.Ex>
 fn seek(e: ref tree.Ex, s: ref tree.St) {
+    mem.deep()
     if found != None { return }
     match e {
         Load(a, _) | Un(a, _) => seek(a, s)
@@ -290,6 +297,7 @@ fn seek(e: ref tree.Ex, s: ref tree.St) {
     }
 }
 fn look_all(l: Option<ref tree.St>, s: ref tree.St) {
+    mem.deep()
     var rest = l
     while let Some(t) = rest && found == None {
         var i: u8 = 0
@@ -382,6 +390,7 @@ fn ends_of(s: ref tree.St) {
     if let Some(c) = p.bottom { p.bottom = Some(replace(c)) }
 }
 fn replace(e: ref tree.Ex) -> ref tree.Ex {
+    mem.deep()
     let Some(it) = pointer else { return e }
     match e {
         Load(&mut a, _) | Un(&mut a, _) => a = replace(a)
@@ -407,6 +416,7 @@ fn replace(e: ref tree.Ex) -> ref tree.Ex {
     return simp.simp(e)
 }
 fn replace_all(l: Option<ref tree.St>) {
+    mem.deep()
     for s in tree.sts(l) {
         var i: u8 = 0
         while let Some(x) = opt.direct(s, i) {
@@ -424,6 +434,7 @@ fn replace_all(l: Option<ref tree.St>) {
 fn step(v: ref tree.Var, c: u16) -> ref tree.St { return tree.set(simp.two(tree.ADD, v.w, tree.use_of(v), piece.int(v.w, c)), Some(v)) }
 // Behind each step of the index one of the pointer.
 fn follow(l: Option<ref tree.St>, v: ref tree.Var, it: ref tree.Var) {
+    mem.deep()
     var rest = l
     while let Some(s) = rest {
         rest = s.next
@@ -441,6 +452,7 @@ fn follow(l: Option<ref tree.St>, v: ref tree.Var, it: ref tree.Var) {
 // Elements that no turn changes are read once, before the loop: where nothing is written or
 // called, and where the loop does not wait for the memory.
 fn quiet(l: Option<ref tree.St>) -> bool {
+    mem.deep()
     for s in tree.sts(l) {
         match s {
             Store(_, _, _) | CallE(_, _, _) | Wide(_) => return false
@@ -474,6 +486,7 @@ fn still(s: ref tree.St) {
 }
 var kept: Option<ref tree.Var> // the variable for what is in `found`
 fn take(l: Option<ref tree.St>, s: ref tree.St) {
+    mem.deep()
     for t in tree.sts(l) {
         var i: u8 = 0
         while let Some(x) = opt.direct(t, i) {
@@ -485,6 +498,7 @@ fn take(l: Option<ref tree.St>, s: ref tree.St) {
 }
 // The first one becomes a variable, and so do all that are the same.
 fn taken(e: ref tree.Ex, s: ref tree.St) -> ref tree.Ex {
+    mem.deep()
     match e {
         Load(&mut a, _) => {
             if let Some(o) = found {

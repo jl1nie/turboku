@@ -148,7 +148,10 @@ fn type(ty: u8) {
             w(sy.size(t))
         }
     }
-    if o & 128 != 0 { owner(t) }
+    if o & 128 != 0 {
+        mem.deep()
+        owner(t)
+    }
 }
 // Into which parameters the result of a function leads, if there is a slice in it.
 fn leads(s: ref sy.Sym) {
@@ -343,7 +346,7 @@ fn local(v: ref fr.Var, at: u16) {
     n(v.id)
     n(off)
 }
-fn behind(e: ref fr.Node) {
+fn behind(e: ref fr.Node) -> ref fr.Node {
     var off = e.val
     var a = e.a
     if a.op == fr.OFF {
@@ -352,86 +355,125 @@ fn behind(e: ref fr.Node) {
     }
     w(off)
     which(e)
-    ex(a)
+    return a
 }
-fn element(t: ref fr.Two) {
+fn element(t: ref fr.Two) -> ref fr.Node {
     n(t.val)
     n(t.len)
     ex(t.a)
-    ex(t.b)
+    return t.b
 }
-fn ex(e: ref fr.Node) {
-    let o = e.op
-    if o == fr.HERE || o == fr.OFF {
-        caught(e)
+// It is right here.
+fn text(t: []u8) {
+    n(file.ids)
+    file.ids += 1
+    file.text(t)
+}
+// The last one that is in it comes in its place, so only those before it need the stack.
+fn ex(all: ref fr.Node) {
+    mem.deep()
+    var e = all
+    loop {
+        let o = e.op
+        if o == fr.HERE || o == fr.OFF {
+            caught(e)
+            return
+        }
+        if o == fr.MAKE && sy.niche(e.ty) != 0 {
+            if let Some(a) = fr.as_call(e).args { e = a.a } else { e = fr.constant(e.ty, 0) }
+            continue
+        }
+        if o == fr.SHOW {
+            e = e.a
+            continue
+        }
+        first(e, o)
+        match o {
+            fr.CONST => {
+                check(e)
+                if sy.long(e.ty) { w(fr.high(e)) }
+                w(e.val)
+            }
+            fr.STR => text(fr.as_text(e).text)
+            fr.LOCAL => {
+                local(fr.as_var(e.a), e.val)
+                which(e)
+            }
+            fr.GLOB => {
+                n(id(fr.as_sym(e.a)))
+                n(e.val)
+            }
+            fr.DEREF => {
+                e = behind(e)
+                continue
+            }
+            fr.CALLV => items(fr.as_call(e).args)
+            fr.CALL => {
+                n(id(fr.as_call(e).what))
+                leads(fr.as_call(e).what)
+                items(fr.as_call(e).args)
+            }
+            fr.MAKE => {
+                n(e.val)
+                items(fr.as_call(e).args)
+            }
+            fr.DO => {
+                block(fr.as_do(e).first)
+                e = fr.as_do(e).b
+                continue
+            }
+            fr.ELEM => {
+                e = element(fr.as_two(e))
+                continue
+            }
+            _ => {
+                if o == fr.ADDR && sy.owns { b(u8(e.val)) }
+                if o >= fr.LAND || o == fr.PAIR {
+                    ex(e.a)
+                    e = fr.as_two(e).b
+                } else { e = e.a }
+                continue
+            }
+        }
         return
-    }
-    if o == fr.MAKE && sy.niche(e.ty) != 0 {
-        if let Some(a) = fr.as_call(e).args { ex(a.a) } else { ex(fr.constant(e.ty, 0)) }
-        return
-    }
-    if o == fr.SHOW {
-        ex(e.a)
-        return
-    }
-    first(e, o)
-    match o {
-        fr.CONST => {
-            check(e)
-            if sy.long(e.ty) { w(fr.high(e)) }
-            w(e.val)
-        }
-        fr.STR => {
-            // Its text is right here.
-            n(file.ids)
-            file.ids += 1
-            file.text(fr.as_text(e).text)
-        }
-        fr.LOCAL => {
-            local(fr.as_var(e.a), e.val)
-            which(e)
-        }
-        fr.GLOB => {
-            n(id(fr.as_sym(e.a)))
-            n(e.val)
-        }
-        fr.DEREF => behind(e)
-        fr.CALLV => items(fr.as_call(e).args)
-        fr.CALL => {
-            n(id(fr.as_call(e).what))
-            leads(fr.as_call(e).what)
-            items(fr.as_call(e).args)
-        }
-        fr.MAKE => {
-            n(e.val)
-            items(fr.as_call(e).args)
-        }
-        fr.DO => {
-            block(fr.as_do(e).first)
-            ex(fr.as_do(e).b)
-        }
-        fr.ELEM => element(fr.as_two(e))
-        _ => {
-            if o == fr.ADDR && sy.owns { b(u8(e.val)) }
-            ex(e.a)
-            if o >= fr.LAND || o == fr.PAIR { ex(fr.as_two(e).b) }
-        }
     }
 }
-fn block(l: Option<ref fr.St>) {
-    for s in sts(l) {
-        if s.ty != 0 && s.ty != fr.NEW {
-            b(fr.LINE)
-            b(s.ty)
-            // Of mistakes that are found here.
-            var at = fr.first + u16(s.ty) - 1
-            while at + 127 < spot.line { at += 254 }
-            spot.line = at
+// Where the last one is an if, what stands behind its else goes on here: a long row of them needs
+// no more of the stack than one.
+fn block(all: Option<ref fr.St>) {
+    var l = all
+    var ends: u16 = 0
+    loop {
+        var last: Option<ref fr.Loop> = None
+        for s in sts(l) {
+            if s.ty != 0 && s.ty != fr.NEW { on_line(s.ty) }
+            if s.op == fr.IF && s.next == None { last = Some(chosen(s)) } else if s.op <= fr.NEVER || sy.owns && fr.as_var(s.a.a).how != 0 { stmt(s) }
+            if s.op == fr.OVER { gone(fr.as_var(s.a.a)) }
         }
-        if s.op <= fr.NEVER || sy.owns && fr.as_var(s.a.a).how != 0 { stmt(s) }
-        if s.op == fr.OVER { gone(fr.as_var(s.a.a)) }
+        ends += 1
+        let Some(i) = last else { break }
+        l = i.step
     }
-    b(0)
+    for i in 0..ends { b(0) }
+}
+fn on_line(k: u8) {
+    b(fr.LINE)
+    b(k)
+    // Of mistakes that are found here.
+    var at = fr.first + u16(k) - 1
+    while at + 127 < spot.line { at += 254 }
+    spot.line = at
+}
+// An if or a loop, but for the last of its two lists. They look the same.
+fn chosen(s: ref fr.St) -> ref fr.Loop {
+    mem.deep()
+    b(s.op)
+    let l = fr.as_loop(s)
+    more(u8(s.ty == fr.NEW))
+    maybe(l.a)
+    if s.op == fr.UNTIL && let Some(c) = l.a { w(fr.as_var(c.a.a).lo) }
+    block(l.body)
+    return l
 }
 fn gone(v: ref fr.Var) {
     if v.flags & fr.VADDR == 0 { return }
@@ -447,6 +489,11 @@ fn tells(a: Option<ref fr.Node>) -> bool {
     return e.op == fr.CALL && sy.name(fr.as_call(e).what) == token.FAILED
 }
 fn stmt(s: ref fr.St) {
+    mem.deep()
+    if s.op == fr.IF || s.op == fr.LOOP || s.op == fr.UNTIL {
+        block(chosen(s).step)
+        return
+    }
     b(s.op)
     match s.op {
         fr.SET | fr.INIT => {
@@ -459,15 +506,6 @@ fn stmt(s: ref fr.St) {
             let r = fr.as_ret(s).a
             more(u8(fr.fun.fails && tells(r)))
             maybe(r)
-        }
-        fr.IF | fr.LOOP | fr.UNTIL => {
-            // An IF looks the same.
-            let l = fr.as_loop(s)
-            more(u8(s.ty == fr.NEW))
-            maybe(l.a)
-            if s.op == fr.UNTIL && let Some(c) = l.a { w(fr.as_var(c.a.a).lo) }
-            block(l.body)
-            block(l.step)
         }
         fr.MATCH => {
             ex(s.a)

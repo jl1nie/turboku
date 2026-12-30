@@ -1,10 +1,12 @@
 // Writes a function to the file between the stages, from its tree; the number of a variable
 // is in `off`.
+use mem
 use tree
 use save
 use fun
 
 pub fn ex(e: ref tree.Ex) {
+    mem.deep()
     let w = e.w << 6
     match e {
         Int(v) => {
@@ -13,7 +15,7 @@ pub fn ex(e: ref tree.Ex) {
         }
         Local(v) => {
             save.byte(tree.LOCAL | w)
-            save.num(v.off)
+            save.num(v.more.off)
         }
         Addr(_, _) | Frame(_, _) => at(e, 0)
         Load(a, off) => {
@@ -58,7 +60,7 @@ fn at(e: ref tree.Ex, more: u16) {
         }
         Frame(v, off) => {
             save.byte(tree.FRAME | 128)
-            save.num(v.off)
+            save.num(v.more.off)
             save.word(off + more)
         }
         _ => {
@@ -84,6 +86,7 @@ fn items(l: Option<ref tree.Item>) {
     for i in tree.items(l) { ex(i.a) }
 }
 fn block(l: Option<ref tree.St>) {
+    mem.deep()
     for s in tree.sts(l) { stmt(s) }
     save.byte(0)
 }
@@ -99,7 +102,7 @@ fn stmt(s: ref tree.St) {
         Set(e, to) => {
             if let Some(v) = to {
                 save.byte(tree.SET)
-                save.num(v.off)
+                save.num(v.more.off)
             } else { save.byte(tree.EXPR) }
             ex(e)
         }
@@ -138,8 +141,8 @@ fn stmt(s: ref tree.St) {
         }
         CallE(e, a, b) => {
             save.byte(tree.CALLE)
-            save.num(a.off)
-            save.num(b.off)
+            save.num(a.more.off)
+            save.num(b.more.off)
             call(e)
         }
         RetE(a, more) => {
@@ -151,8 +154,8 @@ fn stmt(s: ref tree.St) {
             save.byte(tree.WIDE)
             save.byte(d.k)
             save.byte(d.n)
-            save.num(d.h.off)
-            save.num(d.l.off)
+            save.num(d.h.more.off)
+            save.num(d.l.more.off)
             if d.k <= tree.WSUB { for i in tree.items(d.from) { ex(i.a) } }
         }
         Never => save.byte(tree.NEVER)
@@ -170,7 +173,7 @@ fn loop_(s: ref tree.St) {
     save.byte(u8(p.top != None) | u8(p.bottom != None) << 1 | u8(p.count != None) << 2)
     save.byte(p.k)
     if let Some(v) = p.count {
-        save.num(v.off)
+        save.num(v.more.off)
         save.word(p.n)
     }
     if let Some(e) = p.top { ex(e) }
@@ -184,7 +187,7 @@ pub fn function(ret: u8, vars: Option<ref tree.Var>, params: Option<ref tree.Par
     var n: u16 = 0
     for v in tree.vars(vars) {
         if v.reg == 0 {
-            v.off = n
+            v.more.off = n
             n += 1
         }
     }
@@ -208,7 +211,7 @@ pub fn function(ret: u8, vars: Option<ref tree.Var>, params: Option<ref tree.Par
     save.num(n)
     rest = params
     while let Some(p) = rest {
-        save.num(p.v.off)
+        save.num(p.v.more.off)
         rest = p.next
     }
     block(body)

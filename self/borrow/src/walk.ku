@@ -78,6 +78,7 @@ fn type() -> u8 {
     return t
 }
 fn shape() {
+    mem.deep()
     match load.byte() {
         // Which function drops it, or what is in it.
         12 => if load.byte() != 0 {
@@ -286,6 +287,7 @@ fn in_room() -> bool {
 }
 // Where the address leads: `it`. What is known of where it comes from goes on the stack.
 fn address(what: u8) -> u8 {
+    mem.deep()
     let op = head(what)
     return leads(op, field)
 }
@@ -443,7 +445,21 @@ fn parts_of(from: u8, stay: bool) {
     }
     for i in from..top { if let Value(v) = stack[i].of { use_(v) } }
 }
+fn cast(t: u8, part: u8) {
+    let next = load.byte()
+    if !pointer(t) {
+        drop(next)
+        return
+    }
+    address(next)
+    offset = 0
+    if part != 0 { it.part = part }
+    lend(t)
+    // `&p.*` is made of p alone; all else was written with `as`.
+    direct = direct && next == LOCAL
+}
 fn ex(what: u8) -> u8 {
+    mem.deep()
     let from = top
     let stay = stays
     stays = false
@@ -477,17 +493,7 @@ fn ex(what: u8) -> u8 {
         }
         ADDR => return lend(moved(op, t))
         CAST => {
-            let next = load.byte()
-            if !pointer(t) {
-                drop(next)
-                return t
-            }
-            address(next)
-            offset = 0
-            if part != 0 { it.part = part }
-            lend(t)
-            // `&p.*` is made of p alone; all else was written with `as`.
-            direct = direct && next == LOCAL
+            cast(t, part)
             return t
         }
         PAIR => return pair(t)
@@ -715,6 +721,15 @@ fn all_here(first: u16) {
 }
 var pattern: u16                // the one whose names come one behind the other, or 0
 // `v` is a pointer that was made just now, by this.
+fn leads_to(l: ref event.Leads) {
+    match it.of {
+        Local(_) | Behind(_) | Global(_) => {
+            l.to = it.of
+            l.part = it.part
+        }
+        _ => {}
+    }
+}
 fn leading(v: ref event.Var) {
     let own_ = v.flags & event.LENT != 0 && v.no == 0 && !given(v)
     if source == OTHER || v.off != event.NOBODY && !own_ { return }
@@ -731,13 +746,7 @@ fn leading(v: ref event.Var) {
         l.field = it.part
     }
     known()
-    match it.of {
-        Local(_) | Behind(_) | Global(_) => {
-            l.to = it.of
-            l.part = it.part
-        }
-        _ => {}
-    }
+    leads_to(l)
     if own_ {
         if pattern == 0 { pattern = event.count }
         l.id = pattern
@@ -853,6 +862,7 @@ fn if_() {
     join()
 }
 fn block() {
+    mem.deep()
     loop {
         let op = load.byte()
         if op == 0 { return }

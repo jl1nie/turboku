@@ -1,4 +1,5 @@
 // The third stage of ku for FUZIX: from trees with types to bytes and words.  ku-lower IN OUT
+use lend
 use con
 use mem
 use next
@@ -32,6 +33,7 @@ fn type() -> u8 {
     // One with an owner has a number, and is told once.
     let i = load.byte()
     if i == sy.kinds {
+        mem.deep()
         sy.kinds += 1
         sy.real[i] = ty
         sy.shape[i] = Some(shape())
@@ -208,6 +210,7 @@ fn maybe() -> Option<ref fr.Node> {
 }
 var left: bool                  // there was a break for the loop at hand
 fn block() -> Option<ref fr.St> {
+    mem.deep()
     var first: Option<ref fr.St> = None
     var last = first
     loop {
@@ -445,7 +448,7 @@ fn main(args: []mut *u8) -> u8 {
         low.listed = true
         k += 1
     }
-    mem.start(3840)
+    mem.start(4736, 230)
     oops.me = args[0]
     oops.out = args[2]
     load.open(args[1])
@@ -483,6 +486,7 @@ fn record() -> bool {
     let k = load.byte()
     if k == 0 { return false }
     let nodes = mem.mark()
+    lend.begins()
     load.origin()
     sy.start()
     bounds.found = false
