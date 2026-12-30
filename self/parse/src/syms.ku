@@ -13,9 +13,9 @@ use sy
 const SIZE: u16 = 16
 // One that no name leads to, for a closure.
 pub fn unnamed(id: u16) -> ref sy.Sym {
-    let s = sy.of(mem.take(SIZE) as u16)
+    let s = sy.of(mem.take(SIZE - 8) as u16)
     s.what = sy.GLOBAL
-    s.val = id
+    s.pos = id
     s.flags = 0
     s.ty = sy.VOID
     return s
@@ -24,10 +24,8 @@ pub fn unnamed(id: u16) -> ref sy.Sym {
 pub var first: u16
 fn room(s: ref sy.Sym) -> u16 {
     let k = s.what & sy.KIND
-    if k == sy.CONST { return SIZE - 8 }
-    // One more part each: variables, functions, types.
-    if k == sy.GLOBAL { return SIZE - 6 }
-    if k == sy.FN { return SIZE - 4 }
+    if k == sy.CONST || k == sy.GLOBAL { return SIZE - 8 }
+    if k == sy.FN { return SIZE - 6 }
     if s.flags & (sy.OWN | sy.NODE) == 0 { return SIZE - 2 }
     return SIZE
 }
@@ -65,9 +63,11 @@ pub fn add(n: u16, kind: u8, flags: u8) -> ref sy.Sym {
     }
     head.* = Some(s)
     s.ty = sy.VOID
-    if kind != sy.CONST { s.val = 0 }
     if kind == sy.FN || kind == sy.TYPE { s.list = None }
-    if kind == sy.TYPE { s.more = None }
+    if kind == sy.TYPE {
+        s.val = 0
+        s.more = None
+    }
     if kind == sy.TYPE && flags & (sy.OWN | sy.NODE) != 0 { s.drops = None }
     return s
 }

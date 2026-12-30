@@ -102,12 +102,12 @@ pub struct Sym {
     high: u8                    // of the number of its name; the low half is that of the head
     ty: u8
     pos: u16                    // of a constant that is READY: its value; of a struct or enum
-                                // without type parameters: its size, once that is known
-    // Not for constants.
-    val: u16                    // of a struct or enum: how many type parameters
-    // Not for variables.
+                                // without type parameters: its size, once that is known; of a
+                                // function or variable in the next stage: see put.id there
+    // Not for constants and variables.
     list: Option<ref Field>        // of a function: see params
     // Only for types.
+    val: u16                    // how many type parameters
     more: Option<ref Sym>          // the next enum; of a struct: the function that gives the next value
     // Only for own structs, and for nodes: what gives the memory. The next stage has the number
     // of a node there.

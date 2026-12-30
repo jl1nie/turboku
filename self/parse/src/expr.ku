@@ -185,9 +185,9 @@ fn closure(t: u8, lend: bool) -> ref fr.Node {
     if lex.tok == '{' { b.head = make.block() } else if fr.fun.ret == sy.VOID { make.add(&b, make.does(fr.EXPR, expr())) } else { ops.returns(&b, given(fr.fun.ret)) }
     // Without outer variables it is a function like any other.
     if env.flags & fr.VUSED == 0 { env.flags = 0 } else if !lend { spot.bad(why.THIS_CLOSURE_USES) }
-    file.ids += 1
     let s = syms.unnamed(file.ids)
-    fr.closures = Some(new fr.Clo(fr.closures, b.head, fr.fun.all, fr.fun.result, env, file.ids - 1, fr.fun.ret, line))
+    fr.closures = Some(new fr.Clo(fr.closures, b.head, fr.fun.all, fr.fun.result, env, file.ids, fr.fun.ret, line))
+    file.ids += 1
     make.level -= 1
     fr.fun = outer
     let f = ops.function(s, t)
