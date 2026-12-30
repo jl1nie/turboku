@@ -120,8 +120,9 @@ pub(crate) struct StructDef {
     pub next: Option<usize>,
     /// Its values are nodes: made by `new` only, and reached by a ref only.
     pub node: bool,
-    /// What gives the memory for them.
-    room: Option<usize>,
+    /// What gives the memory for them. Of an own struct: the nodes with memory from there go when
+    /// a value of it goes, so it is a mark.
+    pub room: Option<usize>,
     module: usize,
 }
 /// In memory: a tag byte, then the values; the size is that of the largest variant.
@@ -134,7 +135,7 @@ pub(crate) struct EnumDef {
     pub variants: Vec<(String, Vec<Ty>)>,
     known: bool,
     pub node: bool,
-    room: Option<usize>,
+    pub room: Option<usize>,
     module: usize,
 }
 #[derive(Debug, Clone)]
@@ -428,16 +429,19 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
             return err(l, format!("'{n}' is already defined on line {p}"));
         }
         match it {
-            Item::Struct { name, params, own, room, .. } => {
-                if let Some((_, l)) = room && (*own || !params.is_empty()) {
-                    return err(*l, "what new makes can be neither own nor have type parameters");
+            Item::Struct { name, params, own, room, next, .. } => {
+                if let Some((_, l)) = room && !params.is_empty() {
+                    return err(*l, "what ends in new cannot have type parameters");
+                }
+                if let (Some((_, l)), Some(_), true) = (room, next, *own) {
+                    return err(*l, "an own struct that ends in new cannot have a next");
                 }
                 cx.struct_ids.insert(name.clone(), cx.structs.len());
-                cx.structs.push(StructDef { name: name.clone(), params: params.clone(), fields: vec![], known: false, own: *own, drop: None, next: None, node: room.is_some(), room: None, module: top.module })
+                cx.structs.push(StructDef { name: name.clone(), params: params.clone(), fields: vec![], known: false, own: *own, drop: None, next: None, node: room.is_some() && !own, room: None, module: top.module })
             }
             Item::Enum { name, params, common, variants, room, line } => {
                 if let Some((_, l)) = room && !params.is_empty() {
-                    return err(*l, "what new makes can be neither own nor have type parameters");
+                    return err(*l, "what ends in new cannot have type parameters");
                 }
                 if room.is_none() && !common.is_empty() {
                     return err(*line, "only an enum that ends in new has fields that all variants share");
@@ -512,6 +516,15 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
     for top in items {
         *file = top.file.clone();
         let (name, r, line, is_enum) = match &top.item {
+            // A mark: nodes with memory from there go with it.
+            Item::Struct { name, own: true, room: Some(r), .. } => {
+                let Some(&f) = cx.fn_ids.get(&r.0) else { return err(r.1, format!("there is no fn '{}'", r.0)) };
+                if cx.sigs[f].ret != Ty::Ptr(Rc::new(Ty::U8)) {
+                    return err(r.1, format!("'{}' has to be a fn that gives *u8, the memory that goes with a value of this", r.0));
+                }
+                cx.structs[cx.struct_ids[name]].room = Some(f);
+                continue;
+            }
             Item::Struct { name, room: Some(r), line, .. } => (name, r, *line, false),
             Item::Enum { name, room: Some(r), line, .. } => (name, r, *line, true),
             _ => continue,

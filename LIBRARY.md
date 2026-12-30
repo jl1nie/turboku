@@ -60,7 +60,7 @@ Each arena is used from both ends, so that what stays and what goes soon can sha
 
 `left(&a)` says how many bytes are free. When there is not enough, the program stops with "out of memory in the arena"; an arena without `new` has no bytes at all. `arena.new(arena.bytes(&a, 200))` makes a small one inside of another.
 
-- Nothing may be used after its memory was given back. The compiler does not find that: a `ref` shows what is there then.
+- Nothing may be used after its memory was given back. For a `ref` in a variable the compiler finds that (`LANGUAGE.md`, 28, rule 10). For one that was put somewhere else, and for bytes and strings, it does not: they show what is there then.
 - `new` gets a global array or what the system gives, not an array of a function that ends before the arena is done with. A mark may not outlive the arena that it is of; for one in a global variable that cannot happen.
 - Several marks of one arena go in the reverse order of how they were made, as variables do. Do not give back an outer one while an inner one is still held. Marks of different arenas have nothing to do with each other.
 

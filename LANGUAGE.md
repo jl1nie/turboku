@@ -703,7 +703,47 @@ fn sum(line: u16, a: u16, v: ref Var) -> ref Ex {
 7. An `enum` that is a value in a node (an `Option` too) can become another variant, by way of any `ref` that leads there. All nodes of one type are looked at as one global variable for that (chapter 26): while such a value is named with `&` in a pattern, nothing may be done that changes an `enum` in a node of that type, also not in the functions called.
 8. Nodes stay when the function ends. So the address of a local variable, or a slice of it, is not put into one, and neither is a slice received as a parameter (except in a file with `unsafe`).
 9. `new` and `ref` are words of the language only there: in front of a name in an expression, in front of the name of a type, and behind a definition. Elsewhere they can be used as names.
+10. **An `own struct` whose definition ends in `new` and the name of a function is a mark: nodes go with it.** `own struct Mark { ... } drop back new take` says that a value of `Mark`, when it goes, gives back the memory that `take` has given since it was made. A `ref` that a function got while it held a mark cannot be used once that mark went:
+
+```
+let m = arena.mark(&trees)
+let a = new Num(1, 3)
+arena.back(m)               // or the end of the block that m is in
+con.putn(a.line)            // 'm' gives back what 'a' leads to, but that is used later
+```
+
+   - The mistake is shown at the line where the `ref` was got. It is one no matter how the mark goes: at the end of its block, by `return`, `break` or `continue`, when its variable gets a new value or is lent with `&mut`, or when a function gets it that comes to the one behind `drop`. A function that does not come there lets the nodes stay, as `arena.stay(m)`.
+   - Only nodes from the same memory count: the function behind the `new` of the node has to come to the one that the mark names, and to change the global variable that was lent when the mark was made (or that the function that made it changes). So a mark of one arena has nothing to do with the nodes of another.
+   - "Got" is what `new`, a function or a node gave. That may be an older `ref`, which would still be good; the compiler does not know that. Take such a one before the mark is made, or get it again when the mark went. A copy of a variable is as old as the variable.
+   - It is enough that the node leads to such memory by the types of its fields: `b.of.v` would look there. Only a node that this function has just made counts by itself alone, until it gets a `ref` from the time of the mark.
+   - The function behind `new` gives a `*u8`. A mark cannot have `next`.
 
 ### What gets past the checks
 
-When memory is taken back and given out again, a `ref` that was kept shows what is there now, as if it were still the old node. That is up to whoever takes back. As the function that gives the memory works with pointers, it is in an `unsafe` file; keep what takes back next to it, and give back only when nothing leads there any more. The library has such a file, `arena`: the function behind `new` is then one line without `unsafe`, `fn tree(n: u16) -> *u8 { return arena.take(&trees, n) }`, and `arena.mark(&trees)` gives the memory back at the end of a block (`LIBRARY.md`, 18).
+When memory is taken back and given out again, a `ref` that was kept shows what is there now, as if it were still the old node. **Rule 10 finds common mistakes; it does not show that a program has none.** The most usual thing that it does not see is a node that was there before and gets a new one:
+
+```
+let list = new Node(1, None)
+let m = arena.mark(&trees)
+list.next = Some(new Node(2, None))
+arena.back(m)               // nothing is said, but list.next leads to memory that is gone
+```
+
+Lists and trees are often built that way. Then it is up to you that nothing leads there any more when the mark goes.
+
+Neither does it find a `ref` that gets away in between
+
+- into a global variable, a struct, a tuple or an array;
+- as a slice of an array in a node, or as the address of a part of it (`&mut n` of a pattern counts, `&a.line as *u16` does not);
+- through a closure that changes a variable outside.
+
+And it does not look at these marks: one that is a parameter, that is in an `Option`, a struct or a global variable, or that went from one variable to another; one of an arena that is a parameter; the ninth and further ones of a function; and one that was made by a function out of a table that was filled where it is declared. A function that gets a mark and only lets it end, without calling the one behind `drop`, counts as if the nodes stayed. Giving an arena new memory (`trees = arena.new(&room)`), or a copy of what it was before, counts as nothing at all.
+
+You can rely on the rule where all of this holds. For the core of the language that was proven; for the rest, such as `return`, closures and giving a mark away, there are only tests.
+
+1. Each `ref` is in a local variable, a parameter or a result, or was given to `new`.
+2. What goes into a field of an older node, or into a global variable, leads only to nodes whose memory has no marks.
+3. Each arena is a global variable that is not passed on, copied, or filled anew, except to the functions of `arena`.
+4. A mark stays in the variable that it was made for, and the one that was made last goes first.
+
+All of that is up to whoever takes back. As the function that gives the memory works with pointers, it is in an `unsafe` file; keep what takes back next to it, and give back only when nothing leads there any more. The library has such a file, `arena`: the function behind `new` is then one line without `unsafe`, `fn tree(n: u16) -> *u8 { return arena.take(&trees, n) }`, and `arena.mark(&trees)` gives the memory back at the end of a block (`LIBRARY.md`, 18).

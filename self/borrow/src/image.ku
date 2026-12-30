@@ -14,10 +14,10 @@ pub fn types() -> u8 {
     let a = load.byte()
     let b = load.byte()
     let n = u16(b - a)
-    load.bytes((&sy.kind[a])[0..n])
-    load.bytes((&sy.ta[a])[0..n])
-    load.bytes((&sy.tb[a])[0..n])
-    load.bytes(((&sy.tn[a]) as *u8)[0..n * 2])
+    load.bytes((&sy.table.kind[a])[0..n])
+    load.bytes((&sy.table.ta[a])[0..n])
+    load.bytes((&sy.table.tb[a])[0..n])
+    load.bytes(((&sy.table.tn[a]) as *u8)[0..n * 2])
     return a
 }
 pub fn files() { spot.files = load.word() as *spot.File }

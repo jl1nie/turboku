@@ -27,6 +27,7 @@ fn all_common() {
     let some = load.byte()
     sy.owners = some & 1 != 0
     sy.nodes = some & 2 != 0
+    sy.marks = some & 4 != 0
     image.types()
     image.common()
 }

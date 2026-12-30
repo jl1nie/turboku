@@ -133,7 +133,8 @@ fn declaration() {
     }
     at = start
     go(true, false)
-    nodes(start)
+    // `new` of a mark only names a function.
+    if !str.eq(w, "own") { nodes(start) }
     line()
 }
 // Nobody could tell a program which nodes the functions of the library change.

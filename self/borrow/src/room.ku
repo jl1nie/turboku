@@ -3,8 +3,9 @@ unsafe
 use mem
 use say
 use event
+use sy
 
-pub fn fun(id: u16, trusted: bool, is_main: bool) -> ref event.Fun { return new event.Fun(None, None, id, 0, 255, false, trusted, is_main, None, None, all(), None, None, None) }
+pub fn fun(id: u16, trusted: bool, is_main: bool) -> ref event.Fun { return new event.Fun(None, None, id, 0, 255, false, trusted, is_main, None, None, all(), None, None, None, None) }
 var row: u16
 pub fn begin(f: ref event.Fun) {
     event.begin(f)
@@ -29,15 +30,20 @@ pub fn text(from: []u8) -> []u8 from static {
     for i in 0..from.len { to[i] = from[i] }
     return to[0..from.len]
 }
-// Tables that stay: only when the trees are written is there room for them.
+// Tables that stay: only when the trees are written is there room for them. Then nobody asks for a
+// type by its number any more, so what fits lies where those were.
+const WAYS: u16 = 60
+const ROW: u16 = u16(event.LOANS)
+var rest: *u8 = say.NOWHERE as *u8
+fn both() -> u16 { return u16(event.MOST) * sizeof(event.Step) }
+pub fn start() {
+    if both() + ROW * sizeof(event.Loan) > sizeof(sy.Table) { say.bad("the tables are too large") }
+    rest = mem.keep(ROW * sizeof(event.Loan) + WAYS * 2)
+}
 // The stack of sources while a function is read, and the steps while it is judged, are never there
 // at the same time, so they share one.
-var both: *u8 = say.NOWHERE as *u8
-var loans_: *u8 = say.NOWHERE as *u8
-pub fn start() {
-    both = mem.keep(u16(event.MOST) * sizeof(event.Step))
-    loans_ = mem.keep(u16(event.LOANS) * 2 * sizeof(event.Loan))
-}
-pub fn stack() -> []mut event.Src from static { return (both as *event.Src)[0..event.MOST] }
-pub fn steps() -> []mut event.Step from static { return (both as *event.Step)[0..event.MOST] }
-pub fn loans(which: u8) -> []mut event.Loan from static { return (loans_ as *event.Loan)[which * event.LOANS..which * event.LOANS + event.LOANS] }
+pub fn stack() -> []mut event.Src from static { return ((&sy.table) as *event.Src)[0..event.MOST] }
+pub fn steps() -> []mut event.Step from static { return ((&sy.table) as *event.Step)[0..event.MOST] }
+pub fn mine() -> []mut event.Loan from static { return (((&sy.table) as *u8 + both()) as *event.Loan)[0..ROW] }
+pub fn theirs() -> []mut event.Loan from static { return (rest as *event.Loan)[0..ROW] }
+pub fn ways() -> []mut u16 from static { return ((rest + ROW * sizeof(event.Loan)) as *u16)[0..WAYS] }

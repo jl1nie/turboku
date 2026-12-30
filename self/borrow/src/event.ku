@@ -4,7 +4,6 @@ use facts
 
 pub struct Var {
     next: Option<ref Var>
-    more: Option<ref Var>       // the next of those that closures of the same function use
     name: u16                   // its number, or NOBODY
     ty: u8                      // as ku-parse writes it
     flags: u8
@@ -42,6 +41,7 @@ pub const TRACKED: u8 = 1
 pub const FIXED: u8 = 4         // what it leads to does not change
 pub const MARK: u8 = 8
 pub const TEMP: u8 = 16
+pub const GOES: u8 = 2          // it is a mark, and the bits from 32 on say which one
 
 // A function or closure.
 pub struct Fun {
@@ -53,13 +53,18 @@ pub struct Fun {
     gives: bool                 // something with a slice in it
     trusted: bool
     is_main: bool
-    caught: Option<ref Var>
+    caught: Option<ref Var>     // the last of those that closures use; they stand together
     uses: Option<ref Use>       // a closure: variables of others
     events: []mut ref Ev
     turns: Option<ref Turn>
     vars: Option<ref Var>
     facts: Option<ref facts.Node> // what is known of it
+    marks: Option<ref Mark>
 } new mem.take
+// How a variable got a mark: made by which function, and the last global that was lent to that.
+pub struct Mark { next: Option<ref Mark>, v: ref Var, goes: ref Goes, made: u16, lent: u16 } new mem.take
+// The number of a type that is a mark, what drops it, and what gives the memory that goes with it.
+pub struct Goes { next: Option<ref Goes>, type: u8, drop: u16, base: u16 } new mem.take
 pub struct Use { next: Option<ref Use>, v: ref Var, change: bool } new mem.take
 // A closure does something with a variable of a function around it.
 pub fn used(f: ref Fun, v: ref Var, change: bool) {
@@ -85,6 +90,7 @@ pub enum Root {
     Closure(u16)                // the variables that this one uses
     Solid(u16)                  // a global that does not change
     Room(ref Fun)               // where the variables are that closures use
+    Held(u8)                    // it is from somewhere, while these marks were held: a bit for each
     Nothing                     // no memory that anybody could change, but not raw
 }
 pub fn same(a: Root, b: Root) -> bool {

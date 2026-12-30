@@ -168,19 +168,28 @@ fn told(n: u16) -> bool {
 }
 // What stands behind the } of a struct or an enum: functions that belong to it.
 fn given_with(s: ref sy.Sym) {
+    // All of it is read first: to look at one of them is to read somewhere else.
+    var drops: u16 = 0
+    var next: u16 = 0
+    let own_ = s.flags & sy.OWN != 0
     if sy.k(s.ty) == sy.STRUCT {
-        var drops: u16 = 0
-        if s.flags & sy.OWN != 0 {
+        if own_ {
             if !told(token.DROP) { spot.wrong(why.NAMES_WHAT_DROPS, sy.name(s)) }
             drops = lex.id()
         }
-        if told(token.NEXT) { s.more = Some(given(s, lex.id(), sy.WRITE)) }
-        if drops != 0 { s.drops = Some(given(s, drops, 0)) }
+        if told(token.NEXT) { next = lex.id() }
     }
     if told(token.NEW) {
-        if s.flags & sy.NODE == 0 || s.val != 0 { spot.wrong(why.NODES_ARE_PLAIN, sy.name(s)) }
-        s.drops = Some(giver())
+        if s.flags & (sy.NODE | sy.OWN) == 0 || s.val != 0 || own_ && next != 0 { spot.wrong(why.NODES_ARE_PLAIN, sy.name(s)) }
+        let g = Some(giver(own_))
+        if own_ {
+            // A mark: nodes with memory from there go with it.
+            s.more = g
+            sy.marks = true
+        } else { s.drops = g }
     }
+    if next != 0 { s.more = Some(given(s, next, sy.WRITE)) }
+    if drops != 0 { s.drops = Some(given(s, drops, 0)) }
 }
 // The parts of a declaration that others may need.
 // What is in a struct or an enum.
@@ -258,13 +267,14 @@ fn members(s: ref sy.Sym) {
     given_with(s)
 }
 // Behind `new`: what gives so many bytes for a node.
-fn giver() -> ref sy.Sym {
+fn giver(of_mark: bool) -> ref sy.Sym {
     let n = lex.id()
     var found = syms.known(n)
     if lex.eat('.') { found = Some(syms.there(syms.file_of(n))) }
     let Some(f) = found else { spot.wrong(why.IS_NOT_DEFINED, n) }
     now(f)
     let p = sy.params(f)
+    if of_mark && f.what & sy.KIND == sy.FN && f.ty == kinds.ptr(sy.U8) { return f }
     if f.what & sy.KIND != sy.FN || sy.at(p) != sy.U16 || sy.at(p + 1) != 0 || f.ty != kinds.ptr(sy.U8) { spot.wrong(why.GIVES_BYTES, sy.name(f)) }
     return f
 }
