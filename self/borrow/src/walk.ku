@@ -1,11 +1,11 @@
 // Reads the tree of a function as ku-parse has written it and makes events of it. Nothing of the
 // tree stays: what a value has in it is on a stack of sources until somebody takes it.
-unsafe
 use mem
 use say
 use load
 use lines
 use event
+use room
 use facts
 use judge
 
@@ -107,8 +107,11 @@ fn views(t: u8) -> bool { return t & KIND == SLICE || t & (KIND | VIEWS) == MEMO
 fn pointer(t: u8) -> bool { return t & KIND == PTR }
 fn ref(t: u8) -> bool { return t & LED == LED }
 // Where a ref of this type leads: to some node, and nobody knows which.
-fn to_node(t: u8) { it = Place(event.GLOBAL, 0, false, false, nodes + u16(t & 3 | t >> 2 & 28)) }
-fn in_node() -> bool { return it.kind == event.GLOBAL && it.v >= nodes }
+fn to_node(t: u8) { it = Place(event.Root.Global(nodes + u16(t & 3 | t >> 2 & 28)), 0, false, false) }
+fn in_node() -> bool {
+    if let Global(n) = it.of { return n >= nodes }
+    return false
+}
 // How what the value leads to is used by who gets it.
 fn how(t: u8) -> u8 {
     if t & KIND == SLICE && t & TO_READ == 0 { return u8(t & VIEWS != 0) }
@@ -116,16 +119,19 @@ fn how(t: u8) -> u8 {
 }
 
 // ---- variables ----
-var table: *Option<*event.Var> = say.NOWHERE as *Option<*event.Var>
+var table: []mut Option<ref event.Var>
 var shared: u16                 // the number of the one that has all that closures use
-fn variable(ty: u8, flags: u8) -> *event.Var {
-    let v = mem.take(sizeof(event.Var)) as *event.Var
-    v.* = event.Var(event.now.vars, None, event.NOBODY, ty, flags, 0, 0, event.now, event.NOBODY, size, 0, 0, 0, None)
-    event.now.vars = Some(v)
+fn this() -> ref event.Fun {
+    if let Some(f) = event.now { return f }
+    say.bad("there is no function")
+}
+fn variable(ty: u8, flags: u8) -> ref event.Var {
+    let v = new event.Var(event.known, None, event.NOBODY, ty, flags, 0, 0, this(), event.NOBODY, size, 0, 0, 0, None)
+    event.known = Some(v)
     if views(ty) || pointer(ty) && (flags & event.NAMED == 0 || flags & event.LENT != 0 || ty & HALF != 0) { v.how = event.TRACKED }
     return v
 }
-fn inside(f: *event.Fun, off: u16) -> *event.Var {
+fn inside(f: ref event.Fun, off: u16) -> ref event.Var {
     var rest = f.caught
     while let Some(v) = rest {
         if off == v.off || off > v.off && off - v.off < v.size { return v }
@@ -133,29 +139,26 @@ fn inside(f: *event.Fun, off: u16) -> *event.Var {
     }
     say.bad("a closure uses a variable that is not there")
 }
-fn lent(v: *event.Var) -> bool { return v.flags & event.LENT != 0 && !given(v) }
+fn lent(v: ref event.Var) -> bool { return v.flags & event.LENT != 0 && !given(v) }
 // A large value that came by its address, but belongs to this function.
-fn given(v: *event.Var) -> bool { return v.flags & event.LENT != 0 && v.ty & (HALF | 32) == 32 }
+fn given(v: ref event.Var) -> bool { return v.flags & event.LENT != 0 && v.ty & (HALF | 32) == 32 }
 
 // ---- what values have in them ----
-const MOST: u8 = 120
-var stack: [MOST]event.Src
+var stack: []mut event.Src
 var top: u8
-fn push(kind: u8, v: u16, part: u8, change: u8) {
-    if top == MOST { say.bad("a value is made of too many parts") }
-    stack[top] = event.Src(kind, part, change, v)
+fn push(of: event.Root, part: u8, change: u8) {
+    if top == event.MOST { say.bad("a value is made of too many parts") }
+    stack[top] = event.Src(of, part, change)
     top += 1
 }
-fn take(from: u8, e: *event.Ev) {
-    let n = top - from
-    let p = mem.take(u16(n) * sizeof(event.Src)) as *event.Src
-    for i in 0..n { p[i] = stack[from + i] }
-    e.n = n
-    e.x = p as u16
+fn push_value(v: ref event.Var) { push(event.Root.Value(v), 0, 0) }
+fn take(from: u8) -> []event.Src from static {
+    let l = room.srcs(stack[from..top])
     top = from
+    return l
 }
 // A value gets a name while the rest is worked out.
-fn named(from: u8, how: u8) -> *event.Var {
+fn named(from: u8, how: u8) -> ref event.Var {
     let was = size
     size = 0
     let v = variable(PTR, 0)
@@ -164,48 +167,47 @@ fn named(from: u8, how: u8) -> *event.Var {
     define(v, from, how, true)
     return v
 }
-fn define(v: *event.Var, from: u8, how: u8, whole: bool) {
-    let e = event.add(event.DEF, how, v as u16)
-    e.part = u8(whole)
-    take(from, e)
+fn define(v: ref event.Var, from: u8, how: u8, whole: bool) {
+    let line = lines.line
+    room.add(new event.Ev.Def(line, 0, None, v, event.Def(how, whole, false, take(from))))
 }
-fn use_(v: *event.Var) {
+fn use_(v: ref event.Var) {
     if v.how & event.TRACKED == 0 { return }
-    event.add(event.USE, 0, v as u16)
+    room.add(new event.Ev.Use(lines.line, 0, None, v, 0, 0))
     foreign(v, false)
 }
-fn foreign(v: *event.Var, change: bool) { if v.of != event.now { event.used(event.now, v, change) } }
+fn foreign(v: ref event.Var, change: bool) { if v.of != this() { event.used(this(), v, change) } }
 
 // ---- places ----
-struct Place { kind: u8, part: u8, solid: bool, whole: bool, v: u16 }
+struct Place { of: event.Root, part: u8, solid: bool, whole: bool }
 var it: Place                   // the last one
 var field: u8
 var offset: u16                 // where it is in what the variable or pointer leads to
 var still: bool                 // only to know which one it is
-fn var_of(p: &Place) -> *event.Var { return p.v as *event.Var }
 fn touch(p: &Place, change: bool) {
-    if still || p.kind == event.RAW || p.kind > event.VIA { return }
-    if p.kind == event.GLOBAL {
-        if change { facts.changes(p.v) }
-    } else {
-        let v = p.v as *event.Var
-        foreign(v, change)
-        if p.kind == event.LOCAL && v.flags & (event.ADDR | event.LENT) == 0 { return }
+    if still { return }
+    var of = p.of
+    var part = p.part
+    match p.of {
+        Global(n) => if change { facts.changes(n) }
+        Local(v) => {
+            foreign(v, change)
+            if v.flags & (event.ADDR | event.LENT) == 0 { return }
+        }
+        Behind(v) => foreign(v, change)
+        Via(v) => {
+            foreign(v, change)
+            // A closure knows nothing of the pointer, but where it leads.
+            if Some(v.of) != event.now && let Some(l) = v.leads && !event.is_raw(l.to) {
+                of = l.to
+                part = l.part
+                if let Global(n) = of && change { facts.changes(n) }
+            }
+        }
+        Static(_) => {}
+        _ => return
     }
-    let e = event.add(event.AT, u8(change), p.v)
-    e.kind = p.kind
-    e.part = p.part
-    // A closure knows nothing of the pointer, but where it leads.
-    if p.kind == event.VIA && var_of(&p).of != event.now {
-        let was = it
-        it = p
-        known()
-        e.kind = it.kind
-        e.v = it.v
-        e.part = it.part
-        if it.kind == event.GLOBAL && change { facts.changes(it.v) }
-        it = was
-    }
+    room.add(new event.Ev.At(lines.line, 0, None, event.At(of, part, change)))
 }
 fn head(op: u8) -> u8 {
     field = 0
@@ -229,16 +231,13 @@ fn at(op: u8, part: u8) -> u8 {
         if marks { load.num() }
         offset = off
         if t & (KIND | TO_READ) == MEMORY | TO_READ {
-            it = Place(event.ROOM, 0, false, true, event.now as u16)
+            it = Place(event.Root.Room(this()), 0, false, true)
             return t
         }
-        var v = say.NOWHERE as *event.Var
-        var from = off
         if k == shared {
-            v = inside(event.now, off)
-            from -= v.off
-        } else if let Some(x) = table[k] { v = x }
-        own_place(v, from, part, t, n)
+            let v = inside(this(), off)
+            own_place(v, off - v.off, part, t, n)
+        } else if let Some(v) = table[k] { own_place(v, off, part, t, n) }
         return t
     }
     if op == DEREF {
@@ -246,38 +245,45 @@ fn at(op: u8, part: u8) -> u8 {
         if marks { load.num() }
         address(load.byte())
         offset = off
-        if it.kind == event.ROOM {
-            let v = inside(it.v as *event.Fun, off)
+        if let Room(f) = it.of {
+            let v = inside(f, off)
             own_place(v, off - v.off, part, t, n)
             return t
         }
-        if it.kind == event.RAW && !still { raw() }
+        if event.is_raw(it.of) && !still { raw() }
         if part != 0 { it.part = part }
         it.whole = false
         return t
     }
+    return outer(op, part, t)
+}
+// Of the whole program.
+fn outer(op: u8, part: u8, t: u8) -> u8 {
     let id = load.num()
     offset = load.num()
-    it = Place(event.GLOBAL, part, op == FIXED, false, id)
-    if op == FIXED { it.kind = event.SOLID }
+    it = Place(if op == FIXED { event.Root.Solid(id) } else { event.Root.Global(id) }, part, op == FIXED, false)
     if t & 127 == 0 {
-        it.kind = event.NOTHING
+        it.of = event.Root.Nothing
         fun = id
         value = facts.value(id)
         return t
     }
     // What a slice to read leads to stays as it is, also when the global gets another one.
-    if op == GLOB && (views(t) && t & (KIND | VIEWS) != SLICE || t & (KIND | HALF | 32) == PTR | HALF | 32) { push(event.GLOBAL, id, 0, event.LOOKS) }
+    if op == GLOB && (views(t) && t & (KIND | VIEWS) != SLICE || t & (KIND | HALF | 32) == PTR | HALF | 32) { push(event.Root.Global(id), 0, event.LOOKS) }
     return t
 }
-fn own_place(v: *event.Var, off: u16, part: u8, t: u8, n: u16) {
-    it = Place(event.LOCAL, part, v.flags & event.MUT == 0, off == 0 && t & KIND == v.ty & KIND && (n == 0 || n == v.size), v as u16)
+fn own_place(v: ref event.Var, off: u16, part: u8, t: u8, n: u16) {
+    it = Place(event.Root.Local(v), part, v.flags & event.MUT == 0, off == 0 && t & KIND == v.ty & KIND && (n == 0 || n == v.size))
     if v.how & event.TRACKED != 0 && !still {
         use_(v)
-        push(event.VALUE, v as u16, 0, 0)
+        push_value(v)
     }
 }
-fn raw() { if !event.now.trusted { judge.unsafe_() } }
+fn raw() { if !event.trusted { judge.unsafe_() } }
+fn in_room() -> bool {
+    if let Room(_) = it.of { return true }
+    return false
+}
 // Where the address leads: `it`. What is known of where it comes from goes on the stack.
 fn address(what: u8) -> u8 {
     let op = head(what)
@@ -301,7 +307,7 @@ fn leads(op: u8, part: u8) -> u8 {
             return t
         }
         address(load.byte())
-        if part != 0 && it.kind != event.ROOM { it.part = part }
+        if part != 0 && !in_room() { it.part = part }
         return t
     }
     if op == ADDR || op == ELEM || op == ADD || op == SUB || op == DO { return moved(op, type()) }
@@ -310,8 +316,7 @@ fn leads(op: u8, part: u8) -> u8 {
         to_node(t)
         return t
     }
-    it = Place(event.RAW, 0, solid, false, 0)
-    if op == STR || !pointer(t) { it.kind = event.NOTHING }
+    it = Place(if op == STR || !pointer(t) { event.Root.Nothing } else { event.Root.Raw }, 0, solid, false)
     return t
 }
 // The same, for those that make an address of another. Their type was read.
@@ -329,12 +334,12 @@ fn moved(op: u8, t: u8) -> u8 {
     address(load.byte())
     if op == DO { return t }
     let p = it
-    if p.kind == event.ROOM {
+    if let Room(f) = p.of {
         // It is one of the variables there: ADD of a number.
         load.byte()
         type()
         let off = load.word()
-        let v = inside(p.v as *event.Fun, off)
+        let v = inside(f, off)
         own_place(v, off - v.off, 0, v.ty, v.size)
         return t
     }
@@ -344,9 +349,8 @@ fn moved(op: u8, t: u8) -> u8 {
 }
 // A place that was VIA a variable is where that leads, if anybody knows.
 fn known() {
-    if it.kind == event.VIA && let Some(l) = var_of(&it).leads && l.kind != event.RAW {
-        it.kind = l.kind
-        it.v = l.v
+    if let Via(v) = it.of && let Some(l) = v.leads && !event.is_raw(l.to) {
+        it.of = l.to
         it.part = l.part
         it.whole = false
     }
@@ -358,29 +362,31 @@ fn follow(t: u8) {
         to_node(t)
         return
     }
-    if it.kind == event.ROOM { return }
-    if it.kind == event.LOCAL {
-        let v = var_of(&it)
-        if pointer(v.ty) {
-            if v.flags & event.ENV != 0 && let Some(f) = v.of.up {
-                it = Place(event.ROOM, 0, false, false, f as u16)
-                return
-            }
-            if v.how & event.TRACKED == 0 { it.kind = event.RAW } else if given(v) { it.solid = false } else if lent(v) && v.leads == None { it.kind = event.BEHIND } else { it.kind = event.VIA }
-            if !given(v) { it.solid = v.how & event.FIXED != 0 || v.ty & (HALF | 32) == HALF }
-            it.part = 0
+    if in_room() { return }
+    if let Local(v) = it.of && pointer(v.ty) {
+        if v.flags & event.ENV != 0 && let Some(f) = v.of.up {
+            it = Place(event.Root.Room(f), 0, false, false)
             return
         }
+        if v.how & event.TRACKED == 0 { it.of = event.Root.Raw } else if given(v) { it.solid = false } else if lent(v) && v.leads == None { it.of = event.Root.Behind(v) } else { it.of = event.Root.Via(v) }
+        if !given(v) { it.solid = v.how & event.FIXED != 0 || v.ty & (HALF | 32) == HALF }
+        it.part = 0
+        return
     }
     touch(&it, false)
     if t & HALF == 0 || !pointer(t) {
-        it.kind = event.RAW
+        it.of = event.Root.Raw
         it.solid = false
         return
     }
     // A slice: only one to write through has something of its own that may change.
     it.solid = t & 32 == 0
-    if it.solid || it.kind == event.SOLID { it.kind = event.NOTHING } else if it.kind == event.LOCAL { it.kind = event.BEHIND }
+    if it.solid { it.of = event.Root.Nothing }
+    match it.of {
+        Solid(_) => it.of = event.Root.Nothing
+        Local(v) => it.of = event.Root.Behind(v)
+        _ => {}
+    }
 }
 
 // ---- values ----
@@ -402,20 +408,41 @@ fn drop(op: u8) {
 // An address as a value: who has it looks at what is there.
 fn lend(t: u8) -> u8 {
     source = LEND
-    if it.kind == event.VIA && var_of(&it).of != event.now { known() }
+    if let Via(v) = it.of && Some(v.of) != event.now { known() }
     // What is in a node and stays what it is, is always there.
-    made = it.kind == event.LOCAL || it.kind == event.BEHIND || it.kind == event.GLOBAL && !(t & STAYS != 0 && in_node())
-    if made { push(it.kind, it.v, it.part, event.LOOKS) }
-    if it.kind == event.ROOM { push(event.ROOM, 0, 0, 0) }
-    direct = it.kind != event.RAW
-    solid = it.solid || it.kind == event.SOLID
+    made = false
+    direct = true
+    solid = it.solid
+    match it.of {
+        Local(_) | Behind(_) => made = true
+        Global(_) => made = !(t & STAYS != 0 && in_node())
+        Room(_) => push(it.of, 0, 0)
+        Raw => direct = false
+        Solid(_) => solid = true
+        _ => {}
+    }
+    if made { push(it.of, it.part, event.LOOKS) }
     if t & (KIND | HALF | 32) == PTR | 32 && solid { judge.only() }
     return t
 }
 fn through(p: &Place) {
-    if p.kind == event.LOCAL { push(event.BEHIND, p.v, p.part, event.WRITES) } else if p.kind == event.BEHIND || p.kind == event.GLOBAL { push(p.kind, p.v, p.part, event.WRITES) }
+    match p.of {
+        Local(v) => push(event.Root.Behind(v), p.part, event.WRITES)
+        Behind(_) | Global(_) => push(p.of, p.part, event.WRITES)
+        _ => {}
+    }
 }
 var stays: bool                 // what comes goes to where it outlives the function
+fn parts_of(from: u8, stay: bool) {
+    load.num()
+    for i in 0..load.num() {
+        let a = top
+        stays = stay
+        let u = ex(load.byte())
+        if a != top { push_value(named(a, how(u))) }
+    }
+    for i in from..top { if let Value(v) = stack[i].of { use_(v) } }
+}
 fn ex(what: u8) -> u8 {
     let from = top
     let stay = stays
@@ -465,17 +492,7 @@ fn ex(what: u8) -> u8 {
         }
         PAIR => return pair(t)
         MAKE => {
-            load.num()
-            for i in 0..load.num() {
-                let a = top
-                stays = stay
-                let u = ex(load.byte())
-                if a != top {
-                    let v = named(a, how(u))
-                    push(event.VALUE, v as u16, 0, 0)
-                }
-            }
-            for i in from..top { use_(stack[i].v as *event.Var) }
+            parts_of(from, stay)
             // An address in what is no view counts only there.
             if !views(t) && !stay { top = from }
             return t
@@ -491,18 +508,22 @@ fn ex(what: u8) -> u8 {
         ELEM | ADD | SUB => if pointer(t) { return lend(moved(op, t)) }
         _ => {}
     }
+    operands(op)
+    return t
+}
+// Of one that makes a new value of them.
+fn operands(op: u8) {
     if op == ELEM {
         load.num()
         load.num()
     }
     drop(load.byte())
     if op == LAND || op == LOR {
-        let e = event.add(event.BRANCH, 0, 0)
+        let b = jump(new event.Ev.Branch(lines.line, 0, None, 0))
         drop(load.byte())
-        e.x = event.now.count
-        event.add(event.JOIN, 0, 0)
+        to_here(b)
+        join()
     } else if op > LNOT { drop(load.byte()) }
-    return t
 }
 fn loaded(from: u8, op: u8, part: u8) -> u8 {
     let t = at(op, part)
@@ -510,18 +531,18 @@ fn loaded(from: u8, op: u8, part: u8) -> u8 {
     touch(&p, t & OWNS != 0 && !pointer(t))
     solid = false
     var keeps = views(t)
-    if pointer(t) {
+    var direct_ = false
+    if let Local(v) = p.of && pointer(v.ty) {
+        direct_ = true
+        if pointer(t) {
+            keeps = v.how & event.TRACKED != 0
+            solid = v.how & event.FIXED != 0 || v.ty & (HALF | 32) == HALF
+        }
+    } else if pointer(t) {
         // One that lies in memory comes from who knows where.
         keeps = t & HALF != 0
-        if p.kind == event.LOCAL {
-            let v = var_of(&p)
-            if pointer(v.ty) {
-                keeps = v.how & event.TRACKED != 0
-                solid = v.how & event.FIXED != 0 || v.ty & (HALF | 32) == HALF
-            }
-        }
     }
-    if p.kind != event.LOCAL || !pointer(var_of(&p).ty) {
+    if !direct_ {
         if t & (KIND | HALF | 32) == PTR | HALF { solid = true }
         // Another way to change the same.
         if t & (KIND | HALF | 32) == PTR | HALF | 32 || how(t) == event.WRITES { through(&p) }
@@ -532,9 +553,9 @@ fn loaded(from: u8, op: u8, part: u8) -> u8 {
     return t
 }
 // Where a closure stands.
-pub struct Link { next: Option<*Link>, id: u16, up: *event.Fun }
-pub var links: Option<*Link>
-pub fn around(id: u16, or: *event.Fun) -> *event.Fun {
+pub struct Link { next: Option<ref Link>, id: u16, up: ref event.Fun } new mem.take
+pub var links: Option<ref Link>
+pub fn around(id: u16, or: ref event.Fun) -> ref event.Fun {
     var rest = links
     while let Some(l) = rest {
         if l.id == id { return l.up }
@@ -557,42 +578,84 @@ fn pair(t: u8) -> u8 {
     if t & TO_READ != 0 {
         // A closure: who has it uses its variables.
         let f = fun
-        facts.passed(f, value)
+        // One out of a variable: who calls it says that it may be any.
+        if f != 0xffff { facts.passed(f, value) }
         let own_ = top != from
         top = from
         passed = f
         if own_ {
-            push(event.CLOSURE, f, 0, 0)
-            let l = mem.take(sizeof(Link)) as *Link
-            l.* = Link(links, f, event.now)
-            links = Some(l)
+            push(event.Root.Closure(f), 0, 0)
+            links = Some(new Link(links, f, this()))
         }
         return t
     }
     solid = s
     if how(t) == event.WRITES && s && !(text && last == 0) { judge.only() }
     if top != from {
-        let v = named(from, how(t))
-        push(event.VALUE, v as u16, 0, 0)
+        push_value(named(from, how(t)))
     }
     return t
 }
-struct Arg { next: Option<*Arg>, v: Option<*event.Var>, from: u8, to: u8, how: u8, leads: bool, turns: bool, fun: u16 }
+struct Arg { next: Option<ref Arg>, v: Option<ref event.Var>, from: u8, to: u8, how: u8, leads: bool, turns: bool, fun: u16 } new mem.take
 var passed: u16                 // the closure that was just read, or 0xffff
 // `what` is called, and has all of these.
-fn called(first: Option<*Arg>, what: u16) {
+fn called(first: Option<ref Arg>, what: u16) {
     var rest = first
     while let Some(a) = rest {
-        if let Some(v) = a.v {
-            let e = event.add(event.USE, 0, v as u16)
-            e.part = 1 | u8(a.turns) << 1
-            e.x = what
+        if let Some(v) = a.v { room.add(new event.Ev.Use(lines.line, 0, None, v, 1 | u8(a.turns) << 1, what)) }
+        rest = a.next
+    }
+    room.add(new event.Ev.Call(lines.line, 0, None, what))
+}
+var last_call: u16             // which function
+fn arguments(n: u16) -> Option<ref Arg> {
+    var first: Option<ref Arg> = None
+    var last_ = first
+    for i in 0..n {
+        let was = top
+        passed = 0xffff
+        let u = ex(load.byte())
+        let a = new Arg(None, None, was, top, how(u), views(u) && u & (KIND | TO_READ) != SLICE | TO_READ, u & TURNS != 0, passed)
+        if let Some(l) = last_ { l.next = Some(a) } else { first = Some(a) }
+        last_ = Some(a)
+        if pointer(u) {
+            a.how = u8(u & (HALF | 32) == 32)
+            a.leads = made || a.how != 0
+        }
+        // Of what is lent only the address was taken: it counts from the call on.
+        if a.from != top && !(pointer(u) && made) {
+            a.v = Some(named(was, a.how))
+            a.to = was
+        }
+    }
+    return first
+}
+// What is lent gets its name behind all that the others do.
+fn lent_later(first: Option<ref Arg>) {
+    var rest = first
+    while let Some(a) = rest {
+        if a.from != a.to {
+            // They stand in the stack one behind the other.
+            let k = top
+            for i in a.from..a.to {
+                let s = stack[i]
+                push(s.of, s.part, s.how)
+            }
+            a.v = Some(named(k, a.how))
         }
         rest = a.next
     }
-    event.add(event.CALL, 0, what)
 }
-var last_call: u16             // which function
+// What the result may lead into: what has a bit in the mask, or if that is 255 all that leads somewhere.
+fn leads_into(first: Option<ref Arg>, mask: u8) {
+    var rest = first
+    var bit = mask
+    while let Some(a) = rest {
+        if (mask == 255 && a.leads || mask != 255 && bit & 1 != 0) && let Some(v) = a.v { push_value(v) }
+        bit >>= 1
+        rest = a.next
+    }
+}
 fn call(op: u8) -> u8 {
     let from = top
     let t = type()
@@ -605,44 +668,13 @@ fn call(op: u8) -> u8 {
     }
     n = load.num()
     if op == CALLV { n -= 1 }
-    var first: Option<*Arg> = None
-    var to = &first
-    for i in 0..n {
-        let was = top
-        passed = 0xffff
-        let u = ex(load.byte())
-        let a = mem.take(sizeof(Arg)) as *Arg
-        a.* = Arg(None, None, was, top, how(u), views(u) && u & (KIND | TO_READ) != SLICE | TO_READ, u & TURNS != 0, passed)
-        to.* = Some(a)
-        to = &a.next
-        if pointer(u) {
-            a.how = u8(u & (HALF | 32) == 32)
-            a.leads = made || a.how != 0
-        }
-        // Of what is lent only the address was taken: it counts from the call on.
-        if a.from != top && !(pointer(u) && made) {
-            a.v = Some(named(was, a.how))
-            a.to = was
-        }
-    }
+    let first = arguments(n)
     if op == CALLV { drop(load.byte()) }
-    var rest = first
-    while let Some(a) = rest {
-        if a.from != a.to {
-            // They stand in the stack one behind the other.
-            let k = top
-            for i in a.from..a.to {
-                let s = stack[i]
-                push(s.kind, s.v, s.part, s.how)
-            }
-            a.v = Some(named(k, a.how))
-        }
-        rest = a.next
-    }
+    lent_later(first)
     top = from
     called(first, what)
     // It calls the closures it has.
-    rest = first
+    var rest = first
     while let Some(a) = rest {
         if a.fun != 0xffff { called(first, a.fun) }
         rest = a.next
@@ -653,64 +685,103 @@ fn call(op: u8) -> u8 {
     made = false
     source = OTHER
     if !views(t) { return t }
-    rest = first
-    var bit = mask
-    while let Some(a) = rest {
-        if (mask == 255 && a.leads || mask != 255 && bit & 1 != 0) && let Some(v) = a.v { push(event.VALUE, v as u16, 0, 0) }
-        bit >>= 1
-        rest = a.next
-    }
-    if op == CALL { push(event.STATIC, what, 0, event.LOOKS) }
-    let v = named(from, how(t))
-    push(event.VALUE, v as u16, 0, 0)
+    leads_into(first, mask)
+    if op == CALL { push(event.Root.Static(what), 0, event.LOOKS) }
+    push_value(named(from, how(t)))
     return t
 }
 
 // ---- statements ----
 var breaks: u16                 // where the last `break` stands, 0 for none; each has the one before it
 var goes_on: u16                // the same for `continue`
-fn jump(op: u8) -> u16 {
-    event.add(op, 0, 0)
-    return event.now.count - 1
+fn jump(e: ref event.Ev) -> u16 {
+    room.add(e)
+    return event.count - 1
 }
-fn to_here(k: u16) { event.at(k).x = event.now.count }
+fn branch() -> u16 { return jump(new event.Ev.Branch(lines.line, 0, None, 0)) }
+fn goto(k: u16) -> u16 { return jump(new event.Ev.Goto(lines.line, 0, None, k)) }
+fn join() { room.add(new event.Ev.Join(lines.line, 0, None)) }
+fn stop(never: bool) { room.add(new event.Ev.Stop(lines.line, 0, None, never)) }
+// Gives where it went before.
+fn to_here(k: u16) -> u16 {
+    match room.all()[k] {
+        Branch(&mut x) | Goto(&mut x) => return replace(x, event.count)
+        _ => return 0
+    }
+}
 fn all_here(first: u16) {
     var k = first
-    while k != 0 {
-        let next = event.at(k).x
-        to_here(k)
-        k = next
-    }
+    while k != 0 { k = to_here(k) }
 }
 var pattern: u16                // the one whose names come one behind the other, or 0
 // `v` is a pointer that was made just now, by this.
-fn leading(v: *event.Var) {
+fn leading(v: ref event.Var) {
     let own_ = v.flags & event.LENT != 0 && v.no == 0 && !given(v)
     if source == OTHER || v.off != event.NOBODY && !own_ { return }
-    var l = event.Leads(event.RAW, 0, 0, 0, offset, it.v, 0)
     if source == COPY {
         // A copy of another pointer.
-        if it.kind != event.LOCAL || !pointer(var_of(&it).ty) { return }
-        let Some(m) = var_of(&it).leads else { return }
-        l = m.*
-        l.id = 0
-    } else {
-        if it.kind == event.VIA { l.field = it.part }
-        known()
-        if it.kind == event.LOCAL || it.kind == event.BEHIND || it.kind == event.GLOBAL {
-            l.kind = it.kind
-            l.part = it.part
-            l.v = it.v
-        }
-        if own_ {
-            if pattern == 0 { pattern = event.now.count }
-            l.id = pattern
-            event.lends = true
-        }
+        if let Local(w) = it.of && pointer(w.ty) && let Some(m) = w.leads { v.leads = Some(new event.Leads(m.to, m.part, 0, m.at, m.base, m.field)) }
+        return
     }
-    let to = mem.take(sizeof(event.Leads)) as *event.Leads
-    to.* = l
-    v.leads = Some(to)
+    let l = new event.Leads(event.Root.Raw, 0, 0, offset, None, 0)
+    if let Via(w) = it.of {
+        l.base = Some(w)
+        l.field = it.part
+    }
+    known()
+    match it.of {
+        Local(_) | Behind(_) | Global(_) => {
+            l.to = it.of
+            l.part = it.part
+        }
+        _ => {}
+    }
+    if own_ {
+        if pattern == 0 { pattern = event.count }
+        l.id = pattern
+        event.lends = true
+    }
+    v.leads = Some(l)
+}
+fn is_global(of: event.Root) -> bool {
+    if let Global(_) = of { return true }
+    return false
+}
+// A variable gets its first value, which is on the stack from `from` on.
+fn begins(v: ref event.Var, from: u8, whole: bool) {
+    if pointer(v.ty) {
+        // Where all is allowed, one with a name is as it is.
+        if v.how & event.TRACKED == 0 && v.flags & event.MUT == 0 && direct && !event.trusted { v.how |= event.TRACKED }
+        if solid && direct { v.how |= event.FIXED }
+        leading(v)
+    }
+    if v.how & event.TRACKED != 0 {
+        var h = how(v.ty)
+        // What is done through a pointer counts where it is done.
+        if pointer(v.ty) { h = event.LOOKS }
+        if reading && h == event.WRITES && v.name == event.NOBODY { h = event.LOOKS }
+        // A parameter goes to where closures find it: it is still the same one.
+        if v.off != event.NOBODY && top != from && let Value(w) = stack[from].of { v.no = w.no }
+        define(v, from, h, whole)
+    }
+}
+// The value v goes there.
+fn keeps(v: ref event.Var, p: &Place, from: u8, through: bool, view: bool) {
+    match p.of {
+        Local(w) => {
+            if w.how & event.TRACKED == 0 { return }
+            push_value(v)
+            if Some(w.of) != event.now {
+                // Out of a closure: only what the function around it has may go there.
+                if !through { foreign(w, true) }
+                room.add(new event.Ev.Keep(lines.line, 0, None, v, false, Some(w)))
+            }
+            define(w, from, event.AS_IT_WAS, p.whole)
+        }
+        Global(_) => room.add(new event.Ev.Keep(lines.line, 0, None, v, view, None))
+        Behind(w) => room.add(new event.Ev.Keep(lines.line, 0, None, v, view, Some(w)))
+        _ => {}
+    }
 }
 fn assign(op: u8) {
     if marks { load.byte() }
@@ -722,63 +793,62 @@ fn assign(op: u8) {
     still = false
     var p = it
     top = from
-    stays = p.kind == event.GLOBAL
+    stays = is_global(p.of)
     ex(load.byte())
-    if p.kind == event.LOCAL {
-        let v = var_of(&p)
-        if op == INIT {
-            if pointer(v.ty) {
-                // Where all is allowed, one with a name is as it is.
-                if v.how & event.TRACKED == 0 && v.flags & event.MUT == 0 && direct && !event.now.trusted { v.how |= event.TRACKED }
-                if solid && direct { v.how |= event.FIXED }
-                leading(v)
-            }
-            if v.how & event.TRACKED != 0 {
-                var h = how(v.ty)
-                // What is done through a pointer counts where it is done.
-                if pointer(v.ty) { h = event.LOOKS }
-                if reading && h == event.WRITES && v.name == event.NOBODY { h = event.LOOKS }
-                // A parameter goes to where closures find it: it is still the same one.
-                if v.off != event.NOBODY && top != from && stack[from].kind == event.VALUE { v.no = (stack[from].v as *event.Var).no }
-                define(v, from, h, p.whole)
-            }
-            top = from
-            return
-        }
+    if op == INIT && let Local(v) = p.of {
+        begins(v, from, p.whole)
+        top = from
+        return
     }
     if p.solid && next & 63 == DEREF { judge.only() }
     let had = top != from
-    var x: Option<*event.Var> = None
+    var x: Option<ref event.Var> = None
     if had { x = Some(named(from, how(t))) }
     it = p
     // What gets its first value here was made just now: nobody looks at it yet.
     if op == SET || !in_node() { touch(&p, true) }
     it = p
     known()
-    let through_ = p.kind != it.kind
+    let through_ = event.is_via(p.of) && !event.is_via(it.of)
     p = it
     let Some(v) = x else {
-        if p.kind == event.LOCAL && var_of(&p).how & event.TRACKED != 0 { define(var_of(&p), from, event.AS_IT_WAS, p.whole) }
+        if let Local(w) = p.of && w.how & event.TRACKED != 0 { define(w, from, event.AS_IT_WAS, p.whole) }
         return
     }
-    if p.kind == event.LOCAL {
-        if var_of(&p).how & event.TRACKED == 0 { return }
-        push(event.VALUE, v as u16, 0, 0)
-        if var_of(&p).of != event.now {
-            // Out of a closure: only what the function around it has may go there.
-            if !through_ { foreign(var_of(&p), true) }
-            let e = event.add(event.KEEP, 0, v as u16)
-            e.part = 1
-            e.x = p.v
+    keeps(v, &p, from, through_, views(t))
+}
+fn dead(v: ref event.Var) { room.add(new event.Ev.Dead(lines.line, 0, None, v)) }
+fn leaves() {
+    let was = top
+    if marks { load.byte() }
+    let k = load.byte()
+    if k != 0 {
+        let t = ex(k)
+        if top != was {
+            let v = named(was, how(t))
+            room.add(new event.Ev.Return(lines.line, 0, None, v, views(t)))
         }
-        define(var_of(&p), from, event.AS_IT_WAS, p.whole)
+    }
+    stop(false)
+}
+fn if_() {
+    let was = top
+    if marks { load.byte() }
+    let k = load.byte()
+    if k == 0 {
+        block()
+        block()
         return
     }
-    if p.kind == event.GLOBAL || p.kind == event.BEHIND {
-        let e = event.add(event.KEEP, u8(views(t)), v as u16)
-        e.part = u8(p.kind == event.BEHIND)
-        e.x = p.v
-    }
+    ex(k)
+    top = was
+    let b = branch()
+    block()
+    let g = goto(0)
+    to_here(b)
+    block()
+    to_here(g)
+    join()
 }
 fn block() {
     loop {
@@ -790,79 +860,24 @@ fn block() {
             SET | INIT => assign(op)
             EXPR | PANIC => {
                 ex(load.byte())
-                if op == PANIC { event.add(event.STOP, 0, 0) }
+                if op == PANIC { stop(false) }
             }
-            RETURN => {
-                if marks { load.byte() }
-                let k = load.byte()
-                if k != 0 {
-                    let t = ex(k)
-                    if top != was {
-                        let v = named(was, how(t))
-                        event.add(event.RETURN, u8(views(t)), v as u16)
-                    }
-                }
-                event.add(event.STOP, 0, 0)
-            }
-            IF => {
-                if marks { load.byte() }
-                let k = load.byte()
-                if k == 0 {
-                    block()
-                    block()
-                } else {
-                    ex(k)
-                    top = was
-                    let b = jump(event.BRANCH)
-                    block()
-                    let g = jump(event.GOTO)
-                    to_here(b)
-                    block()
-                    to_here(g)
-                    event.add(event.JOIN, 0, 0)
-                }
-            }
+            RETURN => leaves()
+            IF => if_()
             LOOP | UNTIL => turns(op)
-            MATCH => {
-                ex(load.byte())
-                top = was
-                var ends: u16 = 0
-                var full = false
-                while load.byte() != 0 {
-                    let n = load.num()
-                    for i in 0..n { drop(load.byte()) }
-                    let b = jump(event.BRANCH)
-                    block()
-                    let g = jump(event.GOTO)
-                    event.at(g).x = ends
-                    ends = g
-                    to_here(b)
-                    if n == 0 { full = true }
-                }
-                if full { event.add(event.STOP, 0, 0) }
-                all_here(ends)
-                event.add(event.JOIN, 0, 0)
-            }
-            BREAK => {
-                let g = jump(event.GOTO)
-                event.at(g).x = breaks
-                breaks = g
-            }
-            CONTINUE => {
-                let g = jump(event.GOTO)
-                event.at(g).x = goes_on
-                goes_on = g
-            }
+            MATCH => cases()
+            BREAK => breaks = goto(breaks)
+            CONTINUE => goes_on = goto(goes_on)
             NEVER => {
                 facts.never(last_call)
-                event.add(event.STOP, 1, 0)
+                stop(true)
             }
             LINE => lines.next()
             SCOPE => {
                 let k = load.num()
                 let off = load.num()
                 load.num()
-                if k == shared { event.add(event.DEAD, 0, inside(event.now, off) as u16) } else if let Some(v) = table[k] { event.add(event.DEAD, 0, v as u16) }
+                if k == shared { dead(inside(this(), off)) } else if let Some(v) = table[k] { dead(v) }
             }
             BEGINS | OVER | APART => load.byte()
             FAIL => {}
@@ -871,38 +886,70 @@ fn block() {
         top = was
     }
 }
+fn cases() {
+    drop(load.byte())
+    var ends: u16 = 0
+    var full = false
+    while load.byte() != 0 {
+        let n = load.num()
+        for i in 0..n { drop(load.byte()) }
+        let b = branch()
+        block()
+        ends = goto(ends)
+        to_here(b)
+        if n == 0 { full = true }
+    }
+    if full { stop(false) }
+    all_here(ends)
+    join()
+}
 fn turns(op: u8) {
     if marks { load.byte() }
     let b = breaks
     let g = goes_on
     breaks = 0
     goes_on = 0
-    let first = jump(event.JOIN)
+    let first = event.count
+    join()
     let k = load.byte()
     if k != 0 {
         drop(k)
         if op == UNTIL { load.word() }
-        breaks = jump(event.BRANCH)
+        breaks = branch()
     }
     block()
     all_here(goes_on)
-    event.add(event.JOIN, 0, 0)
+    join()
     block()
-    let last_ = jump(event.GOTO)
-    event.at(last_).x = first
+    let last_ = goto(first)
     all_here(breaks)
-    event.add(event.JOIN, 0, 0)
-    let l = mem.take(sizeof(event.Turn)) as *event.Turn
-    l.* = event.Turn(event.now.loops, first, last_)
-    event.now.loops = Some(l)
+    join()
+    event.turns = Some(new event.Turn(event.turns, first, last_))
     breaks = b
     goes_on = g
 }
 
 // ---- a function ----
-var room: u16                   // the size of what closures use, 0 without
+// The variables that its closures use.
+fn outside(f: ref event.Fun) {
+    var to: Option<ref event.Var> = None
+    loop {
+        let m = load.byte()
+        if m == 0 { break }
+        let ty = type()
+        var flags = m & (event.NAMED | event.MUT | event.LENT) | event.ADDR
+        if ref(ty) { flags &= ~event.LENT }
+        if m & 8 != 0 { flags |= event.ENV }
+        let v = variable(ty, flags)
+        v.off = load.num()
+        if v.size == 0 { v.size = bytes(ty) }
+        if m & event.NAMED != 0 { v.name = load.num() }
+        if let Some(l) = to { l.more = Some(v) } else { f.caught = Some(v) }
+        to = Some(v)
+    }
+}
 // Behind the name of a function or closure.
-pub fn function(f: *event.Fun) {
+pub fn function(f: ref event.Fun) {
     // A group has the numbers of its types together.
     if !marks || f.up == None { kinds = 0 }
     let t = type()
@@ -912,19 +959,35 @@ pub fn function(f: *event.Fun) {
     lines.begin(f.first)
     load.word()
     let n = load.num()
-    table = mem.take(n * 2) as *Option<*event.Var>
-    event.begin(f)
+    table = room.vars(n)
+    room.begin(f)
+    stack = room.stack()
     top = 0
     still = false
     reading = false
     breaks = 0
     goes_on = 0
     // Not all of it is an event yet; 0 is no place to go back to.
-    event.add(event.JOIN, 0, 0)
-    var no: u8 = 0
+    join()
     shared = event.NOBODY
-    room = 0
-    var last_: Option<*event.Var> = None
+    let last_ = own_ones(n)
+    outside(f)
+    if f.caught != None && let Some(v) = last_ {
+        shared = n - 1
+        // Only its parts are of interest.
+        v.how = 0
+    }
+    for i in 0..n { if let Some(v) = table[i] && v.no != 0 { began(v) } }
+    block()
+    stop(false)
+    f.events = room.all()
+    f.vars = event.known
+    f.turns = event.turns
+}
+// Its n variables; gives the last one.
+fn own_ones(n: u16) -> Option<ref event.Var> {
+    var no: u8 = 0
+    var last_: Option<ref event.Var> = None
     for i in 0..n {
         let ty = type()
         let m = load.byte()
@@ -943,31 +1006,7 @@ pub fn function(f: *event.Fun) {
         }
         if m & event.NAMED != 0 { v.name = load.num() }
     }
-    var to = &f.caught
-    loop {
-        let m = load.byte()
-        if m == 0 { break }
-        let ty = type()
-        var flags = m & (event.NAMED | event.MUT | event.LENT) | event.ADDR
-        if ref(ty) { flags &= ~event.LENT }
-        if m & 8 != 0 { flags |= event.ENV }
-        let v = variable(ty, flags)
-        v.off = load.num()
-        if v.size == 0 { v.size = bytes(ty) }
-        if m & event.NAMED != 0 { v.name = load.num() }
-        to.* = Some(v)
-        to = &v.more
-    }
-    if f.caught != None && let Some(v) = last_ {
-        room = v.size
-        shared = n - 1
-        // Only its parts are of interest.
-        v.how = 0
-    }
-    f.params = None
-    for i in 0..n { if let Some(v) = table[i] && v.no != 0 { began(v) } }
-    block()
-    event.add(event.STOP, 0, 0)
+    return last_
 }
 fn bytes(t: u8) -> u16 {
     let k = t & KIND
@@ -977,17 +1016,17 @@ fn bytes(t: u8) -> u16 {
     return 2
 }
 // What a parameter has in it belongs to the caller.
-fn began(v: *event.Var) {
+fn began(v: ref event.Var) {
     if !lent(v) && !given(v) && !views(v.ty) { return }
     v.how |= event.TRACKED
     var part: u8 = 0
     if !views(v.ty) { part = event.WITHIN }
-    push(event.BEHIND, v as u16, part, how(v.ty) & 1)
+    push(event.Root.Behind(v), part, how(v.ty) & 1)
     define(v, 0, event.AS_IT_WAS, true)
 }
 // What is behind a function with owners is of no interest.
 pub fn rest() {
-    let k = event.now.count
+    let k = event.count
     let l = mem.low
     loop {
         if load.byte() == 0 { break }
@@ -995,6 +1034,6 @@ pub fn rest() {
         for i in 0..load.num() { load.byte() }
         drop(load.byte())
     }
-    event.now.count = k
+    event.count = k
     mem.low = l
 }

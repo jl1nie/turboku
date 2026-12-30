@@ -1,0 +1,52 @@
+// What ku-parse had in memory goes back to where it was.
+unsafe
+use mem
+use say
+use load
+use spot
+use sy
+use fr
+
+var top: u16
+var base: u16                   // where ku-parse had its memory
+fn wrong() -> ! { say.bad("ku-parse and ku-borrow do not belong together") }
+pub fn types() -> u8 {
+    let a = load.byte()
+    let b = load.byte()
+    let n = u16(b - a)
+    load.bytes((&sy.kind[a])[0..n])
+    load.bytes((&sy.ta[a])[0..n])
+    load.bytes((&sy.tb[a])[0..n])
+    load.bytes(((&sy.tn[a]) as *u8)[0..n * 2])
+    return a
+}
+pub fn files() { spot.files = load.word() as *spot.File }
+// What all functions have in common.
+pub fn common() {
+    // It has to be behind what this stage has, and to end where the stack begins.
+    let from = load.word()
+    base = from
+    let n = load.word()
+    top = mem.at(mem.high) as u16
+    if from < mem.at(256) as u16 || from + n > top { wrong() }
+    mem.high = from - mem.at(0) as u16
+    load.bytes((from as *u8)[0..n])
+}
+// What one has: gives its statements.
+pub fn function() -> Option<ref fr.St> {
+    var body: Option<ref fr.St> = None
+    ((&body) as *u16).* = load.word()
+    ((&fr.closures) as *u16).* = load.word()
+    sy.owns = load.byte() != 0
+    load.bytes(((&fr.fun) as *u8)[0..sizeof(fr.Fun)])
+    sy.temps = types()
+    let at = load.word()
+    let k = load.word()
+    let from = base + at
+    if from + k > top { wrong() }
+    load.bytes((from as *u8)[0..k])
+    return body
+}
+// The next stage has the number of a node where this one has what gives its memory.
+pub fn node_of(s: ref sy.Sym) -> u8 { return ((&s.drops) as *u16).* as u8 }
+pub fn set_node(s: ref sy.Sym, n: u8) { ((&s.drops) as *u16).* = u16(n) }

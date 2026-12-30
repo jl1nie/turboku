@@ -1,9 +1,8 @@
 // From typed trees to the form between the stages: only bytes and words are left. What
 // does not fit in a register becomes loads and stores, and what has to happen before a
 // value becomes statements before it.
-unsafe
 use mem
-use tree
+use form
 use say
 use save
 use sy
@@ -12,28 +11,35 @@ use check
 
 pub var listed: bool            // the next stages want to know the lines
 fn b(x: u8) {
-    mem.code[mem.n] = x
-    mem.n += 1
-    if mem.n & 15 == 0 { mem.room() }
+    mem.add(x)
 }
 fn w(x: u16) {
     b(u8(x >> 8))
     b(u8(x))
 }
 fn n(x: u16) { if x < 128 { b(u8(x)) } else { w(x | 0x8000) } }
-fn width(e: *fr.Node) -> u8 { return sy.width(e.ty) }
-fn small(e: *fr.Node) -> bool {
+fn width(e: ref fr.Node) -> u8 { return sy.width(e.ty) }
+fn small(e: ref fr.Node) -> bool {
     let k = width(e)
     return k == 1 || k == 2
 }
 fn is_ptr(ty: u8) -> bool { return ty == sy.PTR }
+fn is_number(e: ref fr.Node) -> bool {
+    if let Const(_, _, _) = e { return true }
+    return false
+}
+// A variable in two parts, or something in one.
+fn split(p: ref fr.Node) -> Option<ref fr.Var> {
+    if let Local(v, _, _) = p && v.how == SPLIT { return Some(v) }
+    return None
+}
 
 // ---- variables ----
 const LOOSE: u8 = 1             // how: a value of its own
 const SPLIT: u8 = 2             // two: tag and word, or length and address
 const BLOCK: u8 = 3             // in memory
 var ids: u16
-fn number(v: *fr.Var) {
+fn number(v: ref fr.Var) {
     v.id = ids
     ids += 1
     let k = sy.width(v.ty)
@@ -46,340 +52,363 @@ fn number(v: *fr.Var) {
         }
     }
 }
-fn temp(ty: u8, flags: u8) -> *fr.Node {
+fn temp(ty: u8, flags: u8) -> ref fr.Node {
     let v = fr.declare(false, ty, flags)
     number(v)
-    return v as *fr.Node
+    return fr.use_of(v)
 }
-fn aside(e: *fr.Node) -> *fr.Node {
+fn aside(e: ref fr.Node) -> ref fr.Node {
     let t = temp(e.ty, 0)
     set(t, e)
     return t
 }
 // Which of the two, for a part of a SPLIT one.
-fn half(p: *fr.Node, v: *fr.Var) -> u16 {
-    if sy.width(v.ty) >= 4 { return v.id + u16(p.val == 0) }
-    return v.id + u16(p.val != 0)
+fn half(off: u16, v: ref fr.Var) -> u16 {
+    if sy.width(v.ty) >= 4 { return v.id + u16(off == 0) }
+    return v.id + u16(off != 0)
 }
 
 // ---- values, once nothing has to happen before them ----
 fn op(o: u8, k: u8) { b(o | k << 6) }
 fn int(k: u8, v: u16) {
-    op(tree.INT, k)
+    op(form.INT, k)
     if k == 1 { b(u8(v)) } else { w(v) }
 }
-fn address(p: *fr.Node, more: u16) {
-    let off = p.val + more
-    match p.op {
-        fr.LOCAL => {
-            op(tree.FRAME, 2)
-            n((p.a as *fr.Var).id)
-            w(off)
+fn address(p: ref fr.Node, more: u16) {
+    match p {
+        Local(v, off, _) => {
+            op(form.FRAME, 2)
+            n(v.id)
+            w(off + more)
         }
-        fr.GLOB => {
-            if off == 0 { op(tree.ADDR, 2) } else { op(tree.ADDR + 1, 2) }
-            n(p.a as u16)
+        Glob(k, at) => {
+            let off = at + more
+            if off == 0 { op(form.ADDR, 2) } else { op(form.ADDR + 1, 2) }
+            n(k)
             if off != 0 { w(off) }
         }
-        _ => {
-            var a = p.a
-            while a.op == fr.CAST && width(a.a) == 2 { a = a.a }
-            if a.op == fr.ADDR { address(a.a, off) } else {
-                if off != 0 { op(tree.ADD, 2) }
+        Deref(x, at, _) => {
+            let off = at + more
+            var a = x
+            while let Un(y, o) = a && o == fr.CAST && width(y) == 2 { a = y }
+            if let Addr(q, _) = a { address(q, off) } else {
+                if off != 0 { op(form.ADD, 2) }
                 ex(a)
                 if off != 0 { int(2, off) }
             }
         }
+        _ => {}
     }
 }
 // ADD to SHR; a second number for signed ones.
-let ops: [10]u8 = [tree.ADD, tree.SUB, tree.AND, tree.OR, tree.XOR, tree.MUL, tree.DIVU, tree.REMU, tree.SHL, tree.SHRU]
-fn ex(e: *fr.Node) {
+let ops: [10]u8 = [form.ADD, form.SUB, form.AND, form.OR, form.XOR, form.MUL, form.DIVU, form.REMU, form.SHL, form.SHRU]
+fn ex(e: ref fr.Node) {
     let k = width(e)
-    match e.op {
-        fr.CONST => {
-            int(k, e.val)
+    match e {
+        Const(v, _, _) => int(k, v)
+        Str(v) => {
+            op(form.ADDR, 2)
+            n(v)
         }
-        fr.STR => {
-            op(tree.ADDR, 2)
-            n(e.val)
-        }
-        fr.LOCAL => {
-            let v = e.a as *fr.Var
-            var i = v.id
-            var all = sy.width(v.ty)
+        Local(v, off, _) => {
             if v.how == BLOCK {
-                op(tree.LOAD, k)
+                op(form.LOAD, k)
                 address(e, 0)
-                return
-            }
-            var at = e.val
-            if v.how == SPLIT {
-                i = half(e, v)
-                if all >= 4 || at != 0 { all = 2 } else { all = 1 }
-                at -= 1
-            }
-            if k != all { if at & 1 == 0 { op(tree.HI, 1) } else { op(tree.LO, 1) } }
-            op(tree.LOCAL, all)
-            n(i)
+            } else { variable(v, off, k) }
         }
-        fr.GLOB | fr.DEREF => {
-            op(tree.LOAD, k)
+        Glob(_, _) | Deref(_, _, _) => {
+            op(form.LOAD, k)
             address(e, 0)
         }
-        fr.ADDR => address(e.a, 0)
-        fr.CALL => {
-            op(tree.CALL, k)
-            call(e)
+        Addr(p, _) => address(p, 0)
+        Call(&c) => {
+            op(form.CALL, k)
+            call(c.what, c.args, e.ty)
         }
-        fr.CAST => {
-            let from = width(e.a)
-            if from < k { if sy.signed(e.a.ty) { op(tree.SEXT, 2) } else { op(tree.ZEXT, 2) } }
-            if from > k { op(tree.LO, 1) }
-            ex(e.a)
+        Un(a, o) => {
+            if o == fr.CAST {
+                let from = width(a)
+                if from < k { if sy.signed(a.ty) { op(form.SEXT, 2) } else { op(form.ZEXT, 2) } }
+                if from > k { op(form.LO, 1) }
+            } else { op(if o == fr.NEG { form.NEG } else if o == fr.NOT { form.COM } else { form.NOT }, k) }
+            ex(a)
         }
-        fr.NEG | fr.NOT | fr.LNOT => {
-            var o = tree.NOT
-            if e.op == fr.NEG { o = tree.NEG }
-            if e.op == fr.NOT { o = tree.COM }
-            op(o, k)
-            ex(e.a)
-        }
-        fr.ELEM => {
-            var i = e.b
-            var signed = i.op == fr.NEG
-            if i.op == fr.CAST && width(i.a) == 1 {
-                i = i.a
-                signed = sy.signed(i.ty)
+        Elem(a, x, by, many) => {
+            var i = x
+            var signed = false
+            if let Un(y, o) = x {
+                signed = o == fr.NEG
+                if o == fr.CAST && width(y) == 1 {
+                    i = y
+                    signed = sy.signed(y.ty)
+                }
             }
-            op(tree.ELEM, 2)
+            op(form.ELEM, 2)
             b(u8(signed))
-            w(e.val)
-            w(e.len)
-            ex(e.a)
+            w(by)
+            w(many)
+            ex(a)
             ex(i)
         }
-        _ => {
-            var o = e.op
-            let signed = sy.signed(e.a.ty)
-            if o <= fr.LOR { o = o - fr.LAND + tree.LAND } else if o <= fr.GT {
-                o = o - fr.EQ + tree.EQ
-                if signed && o > tree.NE { o += 4 }
-            } else {
-                o = ops[o - fr.ADD]
-                if signed && (o == tree.DIVU || o == tree.REMU || o == tree.SHRU) { o += 1 }
-            }
-            op(o, k)
-            ex(e.a)
-            if e.op >= fr.SHL && e.b.op == fr.CONST { int(1, min(e.b.val, 16)) } else { ex(e.b) }
+        Bin(x, y, how) => {
+            op(sign_of(how, sy.signed(x.ty)), k)
+            ex(x)
+            if how >= fr.SHL && let Const(v, _, _) = y { int(1, min(v, 16)) } else { ex(y) }
         }
+        _ => {}
     }
+}
+// A part of a variable that is in registers.
+fn variable(v: ref fr.Var, off: u16, k: u8) {
+    var i = v.id
+    var all = sy.width(v.ty)
+    var at = off
+    if v.how == SPLIT {
+        i = half(off, v)
+        if all >= 4 || at != 0 { all = 2 } else { all = 1 }
+        at -= 1
+    }
+    if k != all { if at & 1 == 0 { op(form.HI, 1) } else { op(form.LO, 1) } }
+    op(form.LOCAL, all)
+    n(i)
+}
+fn sign_of(how: u8, signed: bool) -> u8 {
+    if how <= fr.LOR { return how - fr.LAND + form.LAND }
+    if how <= fr.GT {
+        let o = how - fr.EQ + form.EQ
+        if signed && o > form.NE { return o + 4 }
+        return o
+    }
+    let o = ops[how - fr.ADD]
+    if signed && (o == form.DIVU || o == form.REMU || o == form.SHRU) { return o + 1 }
+    return o
 }
 // In the place of a symbol: what is called is the last value, or the one before it when that
 // is a place of outer variables.
 pub const VALUE: u16 = 0xffff
-fn call(e: *fr.Node) {
+fn call(what: u16, args: Option<ref fr.Item>, ty: u8) {
     var m: u8 = 0
-    var k: u16 = 0
-    let c = e as *fr.Call
-    var rest = c.args
-    while let Some(a) = rest {
-        k += 1
-        rest = a.next
-    }
-    let all = k
-    let value = c.what == VALUE
-    if value { k -= 1 + env_of(e) }
+    let all = count(args)
+    var k = all
+    let value = what == VALUE
+    if value { k -= 1 + env_of(args) }
     // A pointer goes in X, or else the first word behind the first one.
     var second: u8 = 0
-    rest = c.args
     var i: u16 = 0
-    while let Some(a) = rest && i < k {
+    for a in fr.items(args) {
+        if i == k { break }
         if m == 0 && is_ptr(a.a.ty) { m = u8(i) + 1 }
         if second == 0 && i != 0 && width(a.a) == 2 { second = u8(i) + 1 }
-        rest = a.next
         i += 1
     }
     if m == 0 { m = second }
-    if is_ptr(e.ty) { m |= 32 }
-    if value { m |= 128 | u8(env_of(e)) << 6 }
+    if is_ptr(ty) { m |= 32 }
+    if value { m |= 128 | u8(env_of(args)) << 6 }
     b(m)
-    if !value { n(c.what) }
+    if !value { n(what) }
     n(all)
-    rest = c.args
-    while let Some(a) = rest {
-        ex(a.a)
-        rest = a.next
-    }
+    for a in fr.items(args) { ex(a.a) }
 }
-fn env_of(e: *fr.Node) -> u16 {
+fn count(l: Option<ref fr.Item>) -> u16 {
+    var k: u16 = 0
+    for a in fr.items(l) { k += 1 }
+    return k
+}
+fn env_of(args: Option<ref fr.Item>) -> u16 {
     var last = false
-    for a in fr.items(fr.args(e)) {
-        last = is_ptr(a.a.ty)
-    }
+    for a in fr.items(args) { last = is_ptr(a.a.ty) }
     return u16(last)
 }
-fn set(p: *fr.Node, e: *fr.Node) {
-    if p.op == fr.LOCAL {
-        let v = p.a as *fr.Var
-        if v.how != BLOCK {
-            b(tree.SET)
-            if v.how == SPLIT { n(half(p, v)) } else { n(v.id) }
-            ex(e)
-            return
-        }
+fn set(p: ref fr.Node, e: ref fr.Node) {
+    if let Local(v, off, _) = p && v.how != BLOCK {
+        b(form.SET)
+        if v.how == SPLIT { n(half(off, v)) } else { n(v.id) }
+    } else {
+        b(form.STORE)
+        address(p, 0)
     }
-    b(tree.STORE)
-    address(p, 0)
     ex(e)
 }
 
 // ---- what a value needs ----
-fn has_b(o: u8) -> bool { return o >= fr.LAND && o <= fr.SHR || o == fr.ELEM || o == fr.PAIR }
 // Something about a long value.
-fn of_long(e: *fr.Node) -> bool { return (e.op == fr.CAST || e.op >= fr.EQ && e.op <= fr.GT) && width(e.a) == 5 }
-fn has_a(o: u8) -> bool { return o >= fr.DEREF && o != fr.DO }
-// Something in it calls a function.
-fn calls(e: *fr.Node) -> bool { return has(e, fr.CALL) }
-// There is an `o` or a DO in it.
-fn has(e: *fr.Node, o: u8) -> bool {
-    if e.op == o || e.op == fr.DO { return true }
-    if e.op == fr.MAKE || e.op == fr.CALL { return among(e, o) }
-    return has_a(e.op) && has(e.a, o) || has_b(e.op) && has(e.b, o)
-}
-fn among(e: *fr.Node, o: u8) -> bool {
-    for a in fr.items(fr.args(e)) {
-        if has(a.a, o) { return true }
+fn of_long(e: ref fr.Node) -> bool {
+    match e {
+        Un(a, o) => return o == fr.CAST && width(a) == 5
+        Bin(a, _, o) => return o >= fr.EQ && o <= fr.GT && width(a) == 5
+        _ => return false
     }
+}
+// Something in it calls a function.
+fn calls(e: ref fr.Node) -> bool { return has(e, true) }
+// There is a DO in it, or a call if that counts.
+fn has(e: ref fr.Node, call: bool) -> bool {
+    match e {
+        Do(_, _) => return true
+        Call(&c) => return call || among(c.args, call)
+        Make(_, l) => return among(l, call)
+        Deref(a, _, _) | Addr(a, _) | Un(a, _) | Check(a, _, _, _) => return has(a, call)
+        Bin(a, c, _) | Elem(a, c, _, _) | Pair(a, c) => return has(a, call) || has(c, call)
+        _ => return false
+    }
+}
+fn among(l: Option<ref fr.Item>, call: bool) -> bool {
+    for a in fr.items(l) { if has(a.a, call) { return true } }
     return false
 }
 // Behind `pre`: it looks at something that a call could change, or with d a DO.
-fn reads(e: *fr.Node, d: bool) -> bool {
-    if e.op == fr.LOCAL {
-        let v = e.a as *fr.Var
-        return v.how == BLOCK || d && v.flags & fr.VCHANGES != 0
+fn reads(e: ref fr.Node, d: bool) -> bool {
+    match e {
+        Local(v, _, _) => return v.how == BLOCK || d && v.flags & fr.VCHANGES != 0
+        Glob(_, _) | Deref(_, _, _) => return true
+        Addr(p, _) => if let Deref(a, _, _) = p { return reads(a, d) }
+        Make(_, l) => for a in fr.items(l) { if reads(a.a, d) { return true } }
+        Un(a, _) | Check(a, _, _, _) => return reads(a, d)
+        Bin(a, c, _) | Elem(a, c, _, _) | Pair(a, c) => return reads(a, d) || reads(c, d)
+        // A call has looked at all it needs when the next one is made.
+        _ => {}
     }
-    // A call has looked at all it needs when the next one is made.
-    if e.op == fr.CALL { return false }
-    if e.op == fr.ADDR { return e.a.op == fr.DEREF && reads(e.a.a, d) }
-    if e.op == fr.GLOB || e.op == fr.DEREF { return true }
-    return has_a(e.op) && reads(e.a, d) || has_b(e.op) && reads(e.b, d)
+    return false
 }
 // Everything is looked at from left to right: x comes before y, which `pre` has not seen. In
 // what stays together calls are made first, and memory is read then.
-fn keep(x: *fr.Node, y: *fr.Node) -> *fr.Node {
-    if calls(x) && busy(y) || calls(y) && reads(x, has(y, fr.DO)) { return aside(x) }
+fn keep(x: ref fr.Node, y: ref fr.Node) -> ref fr.Node {
+    if calls(x) && busy(y) || calls(y) && reads(x, has(y, false)) { return aside(x) }
     return x
 }
-fn loads(e: *fr.Node) -> bool {
-    if e.op == fr.LOCAL { return (e.a as *fr.Var).how == BLOCK }
-    if e.op == fr.ADDR && e.a.op != fr.DEREF { return false }
-    if e.op == fr.GLOB || e.op == fr.DEREF || e.op == fr.CALL || e.op == fr.DO || e.op == fr.MAKE { return true }
-    return has_a(e.op) && loads(e.a) || has_b(e.op) && loads(e.b)
+fn loads(e: ref fr.Node) -> bool {
+    match e {
+        Local(v, _, _) => return v.how == BLOCK
+        Addr(p, _) => if let Deref(_, _, _) = p { return true }
+        Glob(_, _) | Deref(_, _, _) | Call(_) | Do(_, _) | Make(_, _) => return true
+        Un(a, _) | Check(a, _, _, _) => return loads(a)
+        Bin(a, c, _) | Elem(a, c, _, _) | Pair(a, c) => return loads(a) || loads(c)
+        _ => {}
+    }
+    return false
 }
 // Something has to happen before it, if only that `keep` puts a value aside.
-fn busy(e: *fr.Node) -> bool {
-    if e.op == fr.DO || of_long(e) || e.op >= fr.CHECK && e.val == 0 { return true }
-    if e.op == fr.CALL || e.op == fr.MAKE {
-        if e.ty != sy.VOID && !small(e) || through(e) { return true }
-        var before = false
-        for a in fr.items(fr.args(e)) {
-            let k = width(a.a)
-            if k == 0 || k == 3 || busy(a.a) || before && calls(a.a) { return true }
-            before = before || loads(a.a)
+fn busy(e: ref fr.Node) -> bool {
+    match e {
+        Do(_, _) => return true
+        Call(&c) => return busy_items(e, c.args) || through(c.what, c.args)
+        Make(_, l) => return busy_items(e, l)
+        Deref(a, _, _) | Addr(a, _) => return busy(a)
+        Un(a, _) => return of_long(e) || busy(a)
+        Bin(a, c, o) => {
+            if of_long(e) { return true }
+            return o > fr.LOR && loads(a) && calls(c) || busy(a) || busy(c)
         }
-        return false
+        Elem(a, c, _, _) | Pair(a, c) => return loads(a) && calls(c) || busy(a) || busy(c)
+        Check(a, _, _, sure) => return !sure || busy(a)
+        _ => return false
     }
-    if e.op != fr.LAND && e.op != fr.LOR && has_b(e.op) && loads(e.a) && calls(e.b) { return true }
-    return has_a(e.op) && busy(e.a) || has_b(e.op) && busy(e.b)
 }
-fn uses(e: *fr.Node, v: *fr.Var) -> bool {
-    if e.op == fr.LOCAL { return e.a as *fr.Var == v }
-    if e.op == fr.CALL || e.op == fr.MAKE || e.op == fr.DO { return true }
-    return (has_a(e.op) && uses(e.a, v)) || has_b(e.op) && uses(e.b, v)
+fn busy_items(e: ref fr.Node, l: Option<ref fr.Item>) -> bool {
+    if e.ty != sy.VOID && !small(e) { return true }
+    var before = false
+    for a in fr.items(l) {
+        let k = width(a.a)
+        if k == 0 || k == 3 || busy(a.a) || before && calls(a.a) { return true }
+        before = before || loads(a.a)
+    }
+    return false
+}
+fn uses(e: ref fr.Node, v: ref fr.Var) -> bool {
+    match e {
+        Local(x, _, _) => return x == v
+        Call(_) | Make(_, _) | Do(_, _) => return true
+        Deref(a, _, _) | Addr(a, _) | Un(a, _) | Check(a, _, _, _) => return uses(a, v)
+        Bin(a, c, _) | Elem(a, c, _, _) | Pair(a, c) => return uses(a, v) || uses(c, v)
+        _ => return false
+    }
 }
 
 // Lets that happen; what remains is a value of one or two bytes for `ex`.
-fn pre(e: *fr.Node) -> *fr.Node {
-    match e.op {
-        fr.CONST | fr.STR | fr.LOCAL | fr.GLOB => {}
-        fr.DO => {
-            stmts((e as *fr.Do).first)
-            return pre(e.b)
+fn pre(e: ref fr.Node) -> ref fr.Node {
+    match e {
+        Do(l, v) => {
+            stmts(l)
+            return pre(v)
         }
-        fr.CALL => arguments(e)
-        fr.MAKE => return packed(e)
-        fr.LAND | fr.LOR => {
-            e.a = pre(e.a)
-            if busy(e.b) {
-                // Only when it counts.
-                let t = aside(e.a)
-                b(tree.IF)
-                ex(t)
-                if e.op == fr.LOR { b(0) }
-                set(t, pre(e.b))
-                b(0)
-                if e.op == fr.LAND { b(0) }
-                return t
+        Call(&c) => arguments(c.what, c.args)
+        Make(tag, l) => return packed(tag, l, e.ty)
+        Deref(&mut a, _, _) | Addr(&mut a, _) => a = pre(a)
+        Un(&mut a, o) => {
+            if o == fr.CAST && width(a) == 5 {
+                let x = both(a)
+                return fr.un(fr.CAST, e.ty, x.len)
             }
-            e.b = pre(e.b)
+            a = pre(a)
         }
-        _ => {
-            if of_long(e) {
-                if e.op == fr.CAST {
-                    let x = both(e.a)
-                    return fr.one(fr.CAST, e.ty, x.len)
-                }
-                return compare(e)
-            }
-            e.a = pre(e.a)
-            if e.op >= fr.CHECK {
-                if e.val != 0 { return e.a }
-                return inside(e)
-            }
-            if has_b(e.op) {
-                e.a = keep(e.a, e.b)
-                e.b = pre(e.b)
+        Bin(&mut a, &mut c, o) => {
+            if of_long(e) { return compare(a, c, o) }
+            a = pre(a)
+            if o > fr.LOR {
+                a = keep(a, c)
+                c = pre(c)
+            } else {
+                if busy(c) { return joined(a, c, o == fr.LOR) }
+                c = pre(c)
             }
         }
+        Elem(&mut a, &mut c, _, _) | Pair(&mut a, &mut c) => {
+            a = pre(a)
+            a = keep(a, c)
+            c = pre(c)
+        }
+        Check(a, c, upto, sure) => {
+            let x = pre(a)
+            if sure { return x }
+            return inside(x, c, upto)
+        }
+        _ => {}
     }
     return e
 }
+// The second one only when it counts.
+fn joined(x: ref fr.Node, y: ref fr.Node, or: bool) -> ref fr.Node {
+    let t = aside(x)
+    b(form.IF)
+    ex(t)
+    if or { b(0) }
+    set(t, pre(y))
+    b(0)
+    if !or { b(0) }
+    return t
+}
 // Stops the program when an index is outside.
-fn inside(e: *fr.Node) -> *fr.Node {
-    let x = once(e.a)
-    let n = pre(e.b)
+fn inside(i: ref fr.Node, end: ref fr.Node, upto: bool) -> ref fr.Node {
+    let x = once(i)
+    let n = pre(end)
     var a = x
     var c = n
-    let all = n.val + u16(e.op == fr.UPTO)
     let signed = sy.signed(x.ty)
-    if width(x) == 1 && n.op == fr.CONST && all < 257 - 128 * u16(signed) {
+    if width(x) == 1 && let Const(v, _, _) = n && v + u16(upto) < 257 - 128 * u16(signed) {
         // All that fits in a byte is inside.
-        if all == 256 { return x }
+        if v + u16(upto) == 256 { return x }
         a = as_(x, sy.U8)
-        c = fr.constant(n.val, sy.U8)
+        c = fr.constant(v, sy.U8)
     } else {
         // Below 0 is a large number.
         if signed && width(x) == 1 { a = as_(x, sy.I16) }
         a = as_(a, sy.U16)
         c = as_(n, sy.U16)
     }
-    var op = fr.GE
-    if e.op == fr.UPTO { op = fr.GT }
-    b(tree.IF)
-    ex(fr.node(op, sy.BOOL, a, c))
-    b(tree.EXPR)
+    b(form.IF)
+    ex(fr.node(if upto { fr.GT } else { fr.GE }, sy.BOOL, a, c))
+    b(form.EXPR)
     stops("range.", None)
     b(0)
     b(0)
     return x
 }
 // The same as `keep` for all values before the one at `end`; busy: that has statements.
-fn hold(first: Option<*fr.Item>, end: *fr.Item, busy: bool) {
+fn hold(first: Option<ref fr.Item>, end: ref fr.Item, busy: bool) {
     let c = calls(end.a)
     if !c && !busy { return }
-    let d = c && has(end.a, fr.DO)
-    var last: Option<*fr.Item> = None
+    let d = c && has(end.a, false)
+    var last: Option<ref fr.Item> = None
     var rest = first
     while let Some(a) = rest && a != end {
         if busy && calls(a.a) || c && reads(a.a, d) { last = rest }
@@ -394,21 +423,18 @@ fn hold(first: Option<*fr.Item>, end: *fr.Item, busy: bool) {
     }
 }
 // A call through a value, with calls for its arguments.
-fn through(e: *fr.Node) -> bool { return e.op == fr.CALL && (e as *fr.Call).what == VALUE && among(e, fr.CALL) }
-fn arguments(e: *fr.Node) {
-    let all = fr.args(e)
-    var rest = all
-    if through(e) {
+fn through(what: u16, args: Option<ref fr.Item>) -> bool { return what == VALUE && among(args, true) }
+fn arguments(what: u16, all: Option<ref fr.Item>) {
+    if through(what, all) {
         // What is called comes last, but is looked at first. A lent function stays what it is.
-        while let Some(f) = rest {
-            rest = f.next
-            if rest == None && small(f.a) {
+        for f in fr.items(all) {
+            if f.next == None && small(f.a) {
                 f.a = pre(f.a)
                 if calls(f.a) || reads(f.a, true) { f.a = aside(f.a) }
             }
         }
-        rest = all
     }
+    var rest = all
     while let Some(a) = rest {
         let x = a.a
         let k = width(x)
@@ -423,17 +449,17 @@ fn arguments(e: *fr.Node) {
             // The address of a copy.
             let t = temp(x.ty, fr.VADDR)
             into(t, x, true)
-            a.a = fr.one(fr.ADDR, sy.PTR, t)
+            a.a = fr.addr(t)
         } else { a.a = pre(x) }
     }
 }
-fn unsigned(e: *fr.Node) -> *fr.Node {
+fn unsigned(e: ref fr.Node) -> ref fr.Node {
     var x = e
-    if sy.signed(x.ty) { x = fr.one(fr.CAST, sy.U8, x) }
-    return fr.one(fr.CAST, sy.U16, x)
+    if sy.signed(x.ty) { x = as_(x, sy.U8) }
+    return as_(x, sy.U16)
 }
 // One or two values as a word.
-fn word(l: *fr.Item) -> *fr.Node {
+fn word(l: ref fr.Item) -> ref fr.Node {
     let x = pre(l.a)
     if width(x) == 2 { return x }
     var r = fr.node(fr.SHL, sy.U16, unsigned(x), fr.constant(8, sy.U8))
@@ -442,27 +468,33 @@ fn word(l: *fr.Item) -> *fr.Node {
     return fr.node(fr.OR, sy.U16, r, unsigned(pre(more.a)))
 }
 // A small struct or enum.
-fn packed(e: *fr.Node) -> *fr.Node {
-    let k = width(e)
-    let tag = e.val - 1
+fn packed(tagged: u16, l: Option<ref fr.Item>, ty: u8) -> ref fr.Node {
+    let tag = tagged - 1
     var r = fr.constant(tag, sy.U8)
-    if e.val != 0 && k != 1 { r = fr.constant(tag << 8, sy.U16) }
-    if let Some(a) = fr.args(e) {
-        if e.val != 0 { r = fr.node(fr.OR, sy.U16, unsigned(pre(a.a)), r) } else if a.next == None { r = pre(a.a) } else { r = word(a) }
+    if tagged != 0 && sy.width(ty) != 1 { r = fr.constant(tag << 8, sy.U16) }
+    if let Some(a) = l {
+        if tagged != 0 { r = fr.node(fr.OR, sy.U16, unsigned(pre(a.a)), r) } else if a.next == None { r = pre(a.a) } else { r = word(a) }
     }
-    return fr.one(fr.CAST, e.ty, r)
+    return as_(r, ty)
 }
-struct Both { at: *fr.Node, len: *fr.Node }
+struct Both { at: ref fr.Node, len: ref fr.Node }
 // Address and length of a slice; high and low word of a long number.
-fn both(e: *fr.Node) -> Both {
-    if width(e) == 5 && (e.op == fr.CONST || e.op == fr.CAST || e.op >= fr.NEG && e.op <= fr.SHR) { return long(e) }
-    if e.op == fr.DO {
-        stmts((e as *fr.Do).first)
-        return both(e.b)
+fn both(e: ref fr.Node) -> Both {
+    if width(e) == 5 {
+        match e {
+            Const(l, h, _) => return Both(fr.constant(h, sy.U16), fr.constant(l, sy.U16))
+            Un(a, o) => return long_of(a, o)
+            Bin(a, c, o) => return long(a, c, o, e.ty)
+            _ => {}
+        }
     }
-    if e.op == fr.PAIR {
-        let p = keep(pre(e.a), e.b)
-        return Both(p, pre(e.b))
+    if let Do(l, v) = e {
+        stmts(l)
+        return both(v)
+    }
+    if let Pair(a, c) = e {
+        let p = keep(pre(a), c)
+        return Both(p, pre(c))
     }
     let p = seen(e)
     var t = sy.PTR
@@ -470,40 +502,42 @@ fn both(e: *fr.Node) -> Both {
     return Both(fr.part(p, 0, t), fr.part(p, 2, sy.U16))
 }
 // ---- numbers of 32 bits ----
-fn is(e: *fr.Node, v: u16) -> bool { return e.op == fr.CONST && e.val == v }
-fn zero() -> *fr.Node { return fr.constant(0, sy.U16) }
-fn two(op: u8, ty: u8, a: *fr.Node, b: *fr.Node) -> *fr.Node { return fr.node(op, ty, a, b) }
-fn as_(e: *fr.Node, ty: u8) -> *fr.Node { return fr.one(fr.CAST, ty, e) }
+fn is(e: ref fr.Node, v: u16) -> bool {
+    if let Const(n, _, _) = e { return n == v }
+    return false
+}
+fn zero() -> ref fr.Node { return fr.constant(0, sy.U16) }
+fn two(op: u8, ty: u8, a: ref fr.Node, b: ref fr.Node) -> ref fr.Node { return fr.node(op, ty, a, b) }
+fn as_(e: ref fr.Node, ty: u8) -> ref fr.Node { return fr.un(fr.CAST, ty, e) }
 // For more than one use.
-fn once(e: *fr.Node) -> *fr.Node {
-    if e.op == fr.CONST || e.op == fr.LOCAL && (e.a as *fr.Var).how != BLOCK { return e }
+fn once(e: ref fr.Node) -> ref fr.Node {
+    match e {
+        Const(_, _, _) => return e
+        Local(v, _, _) => if v.how != BLOCK { return e }
+        _ => {}
+    }
     return aside(e)
 }
 // The high word when only the sign is known.
-fn sign(h: *fr.Node, signed: bool) -> *fr.Node {
+fn sign(h: ref fr.Node, signed: bool) -> ref fr.Node {
     if signed { return two(fr.SHR, sy.I16, as_(h, sy.I16), fr.constant(15, sy.U8)) }
     return zero()
 }
 // The first side, with the second one still to come.
-fn left(e: *fr.Node) -> Both {
-    let x = both(e.a)
-    let h = keep(x.at, e.b)
-    return Both(h, keep(x.len, e.b))
-}
-fn sides(e: *fr.Node, y: &mut Both) -> Both {
-    let x = left(e)
-    y = both(e.b)
-    return x
+fn left(a: ref fr.Node, c: ref fr.Node) -> Both {
+    let x = both(a)
+    let h = keep(x.at, c)
+    return Both(h, keep(x.len, c))
 }
 fn new_pair() -> Both { return Both(temp(sy.U16, 0), temp(sy.U16, 0)) }
-fn name_of(e: *fr.Node) { n((e.a as *fr.Var).id) }
+fn name_of(e: ref fr.Node) { if let Local(v, _, _) = e { n(v.id) } }
 fn wide(k: u8, by: u8, r: Both, x: Both, y: Both) {
-    b(tree.WIDE)
+    b(form.WIDE)
     b(k)
     b(by)
     name_of(r.at)
     name_of(r.len)
-    if k <= tree.WSUB {
+    if k <= form.WSUB {
         ex(x.at)
         ex(x.len)
         ex(y.at)
@@ -515,89 +549,78 @@ fn carry(k: u8, x: Both, y: Both) -> Both {
     wide(k, 0, r, x, y)
     return r
 }
+fn help(name: []u8) {
+    op(form.HELP, 2)
+    n(name.len)
+    for c in name { b(c) }
+}
 // A routine of the runtime that gives 32 bits.
-fn routine(name: *u8, x: *fr.Node, y: *fr.Node, more: Option<*Both>) -> Both {
+fn routine(name: []u8, x: ref fr.Node, y: ref fr.Node, more: Option<Both>) -> Both {
     let r = new_pair()
-    b(tree.CALLE)
+    b(form.CALLE)
     name_of(r.len)
     name_of(r.at)
     // The first in D, the second in X; the routine itself is the last value.
     b(130)
-    if more == None { n(3) } else { n(5) }
-    ex(x)
-    ex(y)
     if let Some(z) = more {
+        n(5)
+        ex(x)
+        ex(y)
         ex(z.len)
         ex(z.at)
+    } else {
+        n(3)
+        ex(x)
+        ex(y)
     }
-    var k: u16 = 0
-    while name[k] != 0 { k += 1 }
-    op(tree.HELP, 2)
-    n(k)
-    for i in 0..k { b(name[i]) }
+    help(name)
     return r
 }
 // The 16-bit value that this one was made from.
-fn short(e: *fr.Node) -> Option<*fr.Node> {
-    if e.op == fr.CAST && width(e.a) != 5 { return Some(e.a) }
+fn short(e: ref fr.Node) -> Option<ref fr.Node> {
+    if let Un(a, o) = e && o == fr.CAST && width(a) != 5 { return Some(a) }
     return None
 }
-fn long(e: *fr.Node) -> Both {
-    let o = e.op
-    let signed = sy.signed(e.ty)
-    match o {
-        fr.CONST => return Both(fr.constant((e as *fr.Const).high, sy.U16), fr.constant(e.val, sy.U16))
-        fr.CAST => {
-            let from = e.a.ty
-            if width(e.a) == 5 { return both(e.a) }
-            let x = pre(e.a)
-            if !sy.signed(from) { return Both(zero(), as_(x, sy.U16)) }
-            let l = once(as_(x, sy.I16))
-            return Both(sign(l, true), l)
-        }
-        fr.NEG => {
-            let x = both(e.a)
-            return carry(tree.WSUB, Both(zero(), zero()), x)
-        }
-        fr.NOT => {
-            let x = both(e.a)
-            return Both(fr.one(fr.NOT, sy.U16, x.at), fr.one(fr.NOT, sy.U16, x.len))
-        }
-        fr.SHL | fr.SHR => return shift(e, o == fr.SHL, signed)
-        fr.MUL => return product(e, signed)
-        _ => {}
+// CAST, NEG or NOT.
+fn long_of(a: ref fr.Node, o: u8) -> Both {
+    if o == fr.CAST && width(a) != 5 {
+        let x = pre(a)
+        if !sy.signed(a.ty) { return Both(zero(), as_(x, sy.U16)) }
+        let l = once(as_(x, sy.I16))
+        return Both(sign(l, true), l)
     }
-    var y = Both(e, e)
-    var x = sides(e, &y)
+    let x = both(a)
+    if o == fr.CAST { return x }
+    if o == fr.NEG { return carry(form.WSUB, Both(zero(), zero()), x) }
+    return Both(fr.un(fr.NOT, sy.U16, x.at), fr.un(fr.NOT, sy.U16, x.len))
+}
+fn long(a: ref fr.Node, c: ref fr.Node, o: u8, ty: u8) -> Both {
+    let signed = sy.signed(ty)
+    if o >= fr.SHL { return shift(a, c, o == fr.SHL, signed) }
+    if o == fr.MUL { return product(a, c, signed) }
+    let x = left(a, c)
+    let y = both(c)
     match o {
-        fr.ADD => return carry(tree.WADD, x, y)
-        fr.SUB => return carry(tree.WSUB, x, y)
-        fr.DIV | fr.REM => {
-            var f: *u8 = "__udiv32"
-            if o == fr.REM {
-                f = "__urem32"
-                if signed { f = "__srem32" }
-            } else if signed { f = "__sdiv32" }
-            return routine(f, x.len, x.at, Some(&y))
-        }
+        fr.ADD => return carry(form.WADD, x, y)
+        fr.SUB => return carry(form.WSUB, x, y)
+        fr.DIV => return routine(if signed { "__sdiv32" } else { "__udiv32" }, x.len, x.at, Some(y))
+        fr.REM => return routine(if signed { "__srem32" } else { "__urem32" }, x.len, x.at, Some(y))
         _ => {}
     }
     return Both(two(o, sy.U16, x.at, y.at), two(o, sy.U16, x.len, y.len))
 }
-fn product(e: *fr.Node, signed: bool) -> Both {
+fn product(a: ref fr.Node, c: ref fr.Node, signed: bool) -> Both {
     // From 16-bit values one multiplication is enough. A u8 is of both kinds.
-    if let Some(p) = short(e.a) && let Some(q) = short(e.b) {
+    if let Some(p) = short(a) && let Some(q) = short(c) {
         let s = sy.signed(p.ty) || p.ty == sy.U8 && signed
         if s == (sy.signed(q.ty) || q.ty == sy.U8 && signed) {
             let x = keep(pre(p), q)
             let y = pre(q)
-            var f: *u8 = "__umul32"
-            if s { f = "__smul32" }
-            return routine(f, longer(x, p.ty), longer(y, q.ty), None)
+            return routine(if s { "__smul32" } else { "__umul32" }, longer(x, p.ty), longer(y, q.ty), None)
         }
     }
-    var y = Both(e, e)
-    var x = sides(e, &y)
+    var x = left(a, c)
+    var y = both(c)
     x = Both(once(x.at), once(x.len))
     y = Both(once(y.at), once(y.len))
     var r = routine("__umul32", x.len, y.len, None)
@@ -605,16 +628,16 @@ fn product(e: *fr.Node, signed: bool) -> Both {
     if !is(x.len, 0) && !is(y.at, 0) { r.at = two(fr.ADD, sy.U16, r.at, two(fr.MUL, sy.U16, x.len, y.at)) }
     return r
 }
-fn longer(x: *fr.Node, from: u8) -> *fr.Node {
+fn longer(x: ref fr.Node, from: u8) -> ref fr.Node {
     if sy.signed(from) { return as_(x, sy.I16) }
     return as_(x, sy.U16)
 }
-fn shift(e: *fr.Node, up: bool, signed: bool) -> Both {
-    var x = left(e)
-    var k = tree.WSHL
-    if !up { k = tree.WSHRU + u8(signed) }
-    if e.b.op == fr.CONST {
-        let by = min(e.b.val, 32)
+fn shift(a: ref fr.Node, by_: ref fr.Node, up: bool, signed: bool) -> Both {
+    var x = left(a, by_)
+    var k = form.WSHL
+    if !up { k = form.WSHRU + u8(signed) }
+    if let Const(v, _, _) = by_ {
+        let by = min(v, 32)
         var h = once(x.at)
         var l = once(x.len)
         var word = sy.U16
@@ -648,11 +671,11 @@ fn shift(e: *fr.Node, up: bool, signed: bool) -> Both {
         return r
     }
     let c = temp(sy.U8, 0)
-    set(c, pre(e.b))
+    set(c, pre(by_))
     let r = new_pair()
     set(r.at, x.at)
     set(r.len, x.len)
-    b(tree.LOOP)
+    b(form.LOOP)
     b(1)
     b(8)
     ex(two(fr.NE, sy.BOOL, c, fr.constant(0, sy.U8)))
@@ -663,11 +686,10 @@ fn shift(e: *fr.Node, up: bool, signed: bool) -> Both {
     return r
 }
 // The high words decide unless they are equal.
-fn compare(e: *fr.Node) -> *fr.Node {
-    let signed = sy.signed(e.a.ty)
-    let o = e.op
-    var y = Both(e, e)
-    var x = sides(e, &y)
+fn compare(a: ref fr.Node, c: ref fr.Node, o: u8) -> ref fr.Node {
+    let signed = sy.signed(a.ty)
+    let x = left(a, c)
+    let y = both(c)
     if o == fr.EQ { return two(fr.LAND, sy.BOOL, two(o, sy.BOOL, x.len, y.len), two(o, sy.BOOL, x.at, y.at)) }
     if o == fr.NE { return two(fr.LOR, sy.BOOL, two(o, sy.BOOL, x.len, y.len), two(o, sy.BOOL, x.at, y.at)) }
     var word = sy.U16
@@ -680,7 +702,7 @@ fn compare(e: *fr.Node) -> *fr.Node {
     return two(fr.LOR, sy.BOOL, two(strict, sy.BOOL, as_(h, word), as_(k, word)), two(fr.LAND, sy.BOOL, two(fr.EQ, sy.BOOL, h, k), two(o, sy.BOOL, x.len, y.len)))
 }
 // The place of a value to look at more than once.
-fn seen(e: *fr.Node) -> *fr.Node {
+fn seen(e: ref fr.Node) -> ref fr.Node {
     if fr.is_place(e) {
         pin(e)
         return e
@@ -690,106 +712,108 @@ fn seen(e: *fr.Node) -> *fr.Node {
     return t
 }
 // What its address calls or reads is looked at once.
-fn pin(p: *fr.Node) {
-    if p.op == fr.DEREF {
-        p.a = pre(p.a)
-        if loads(p.a) || calls(p.a) || p.a.op == fr.ELEM { p.a = aside(p.a) }
+fn pin(p: ref fr.Node) {
+    if let Deref(&mut a, _, _) = p {
+        a = pre(a)
+        var again = loads(a) || calls(a)
+        if let Elem(_, _, _, _) = a { again = true }
+        if again { a = aside(a) }
     }
 }
 
 // ---- values that are more than a word ----
-fn into(to: *fr.Node, e: *fr.Node, new: bool) {
+fn into(to: ref fr.Node, e: ref fr.Node, new_: bool) {
     let k = width(e)
     if small(e) {
         set(to, pre(e))
         return
     }
-    var how = e.op
-    if k == 5 && how != fr.CALL && how != fr.DO && !fr.is_place(e) { how = fr.PAIR }
-    match how {
-        fr.DO => {
-            stmts((e as *fr.Do).first)
-            into(to, e.b, new)
+    match e {
+        Do(l, v) => {
+            stmts(l)
+            into(to, v, new_)
         }
-        fr.PAIR => {
-            var s = both(e)
-            // What is written first may still be read by the other.
-            if to.op == fr.LOCAL && (to.a as *fr.Var).how == SPLIT && uses(s.at, to.a as *fr.Var) || !new && loads(s.at) { s.at = aside(s.at) }
-            set(fr.part(to, 2, sy.U16), s.len)
-            set(fr.part(to, 0, s.at.ty), s.at)
-        }
-        fr.MAKE => make(to, e, new)
-        fr.CALL => {
+        Make(tag, l) => make(to, e, tag, l, new_)
+        Call(&c) => {
+            arguments(c.what, c.args)
             if k == 0 {
-                // The caller says where the result goes.
-                arguments(e)
-                let where = fr.one(fr.ADDR, sy.PTR, to)
-                let c = e as *fr.Call
-                // Before what is called.
-                var behind: u16 = 0
-                if c.what == VALUE { behind = 1 + env_of(e) }
-                var many: u16 = 0
+                // The caller says where the result goes: before what is called.
+                var many = count(c.args)
+                if c.what == VALUE { many -= 1 + env_of(c.args) }
+                let where = fr.item(fr.addr(to), c.args)
+                var args = Some(where)
                 for a in fr.items(c.args) {
-                    many += 1
+                    if many == 0 { break }
+                    many -= 1
+                    args = c.args
+                    if many == 0 {
+                        where.next = a.next
+                        a.next = Some(where)
+                        break
+                    }
                 }
-                var at = &c.args
-                for j in behind..many { if let Some(a) = at.* { at = &a.next } }
-                at.* = Some(fr.item(where, at.*))
-                b(tree.EXPR)
-                ex(e)
+                b(form.EXPR)
+                op(form.CALL, 0)
+                call(c.what, args, e.ty)
                 return
             }
-            arguments(e)
             var t = to
-            if to.op != fr.LOCAL || (to.a as *fr.Var).how != SPLIT { t = temp(e.ty, 0) }
-            b(tree.CALLE)
-            n((t.a as *fr.Var).id)
-            n((t.a as *fr.Var).id + 1)
-            call(e)
+            if split(to) == None { t = temp(e.ty, 0) }
+            b(form.CALLE)
+            if let Local(v, _, _) = t {
+                n(v.id)
+                n(v.id + 1)
+            }
+            call(c.what, c.args, e.ty)
             if t != to { copy(to, t) }
         }
-        _ => {
+        Local(_, _, _) | Glob(_, _) | Deref(_, _, _) => {
             pin(e)
             copy(to, e)
         }
+        _ => {
+            var s = both(e)
+            // What is written first may still be read by the other.
+            var again = !new_ && loads(s.at)
+            if let Some(v) = split(to) && uses(s.at, v) { again = true }
+            if again { s.at = aside(s.at) }
+            set(fr.part(to, 2, sy.U16), s.len)
+            set(fr.part(to, 0, s.at.ty), s.at)
+        }
     }
 }
-fn make(to: *fr.Node, e: *fr.Node, new: bool) {
-    let all = fr.args(e)
-    if to.op == fr.LOCAL && (to.a as *fr.Var).how == SPLIT {
+fn make(to: ref fr.Node, e: ref fr.Node, tag: u16, all: Option<ref fr.Item>, new_: bool) {
+    if split(to) != None {
         if let Some(a) = all { set(fr.part(to, 1, sy.U16), word(a)) }
-        set(fr.part(to, 0, sy.U8), fr.constant(e.val - 1, sy.U8))
+        set(fr.part(to, 0, sy.U8), fr.constant(tag - 1, sy.U8))
         return
     }
-    var rest = all
-    if !new {
+    if !new_ {
         // Values may come from the place that changes.
-        while let Some(a) = rest && small(a.a) { rest = a.next }
-        if rest != None {
-            let t = temp(e.ty, 0)
-            into(t, e, true)
-            copy(to, t)
-            return
-        }
-        if let Some(first) = all && first.next != None {
-            rest = all
-            while let Some(a) = rest {
-                a.a = pre(a.a)
-                if a.a.op != fr.CONST { a.a = aside(a.a) }
-                rest = a.next
+        for a in fr.items(all) {
+            if !small(a.a) {
+                let t = temp(e.ty, 0)
+                into(t, e, true)
+                copy(to, t)
+                return
             }
         }
-        rest = all
+        if let Some(first) = all && first.next != None {
+            for a in fr.items(all) {
+                a.a = pre(a.a)
+                if !is_number(a.a) { a.a = aside(a.a) }
+            }
+        }
     }
-    var off = u16(e.val != 0)
-    while let Some(a) = rest {
-        into(fr.part(to, off, a.a.ty), a.a, true)
-        off += sy.size(a.a.ty)
-        rest = a.next
+    var off = u16(tag != 0)
+    for a in fr.items(all) {
+        let ty = a.a.ty
+        into(fr.part(to, off, ty), a.a, true)
+        off += sy.size(ty)
     }
-    if e.val != 0 { set(fr.part(to, 0, sy.U8), fr.constant(e.val - 1, sy.U8)) }
+    if tag != 0 { set(fr.part(to, 0, sy.U8), fr.constant(tag - 1, sy.U8)) }
 }
-fn copy(to: *fr.Node, from: *fr.Node) {
+fn copy(to: ref fr.Node, from: ref fr.Node) {
     let size = sy.size(from.ty)
     let k = width(from)
     if k >= 4 {
@@ -814,7 +838,7 @@ fn copy(to: *fr.Node, from: *fr.Node) {
     }
     words(to, from, size)
 }
-fn words(to: *fr.Node, from: *fr.Node, size: u16) {
+fn words(to: ref fr.Node, from: ref fr.Node, size: u16) {
     var o: u16 = 0
     // A loop over words, an odd byte first.
     if size & 1 != 0 {
@@ -824,130 +848,123 @@ fn words(to: *fr.Node, from: *fr.Node, size: u16) {
     let t = sy.PTR
     let p = temp(t, 0)
     let q = temp(t, 0)
-    set(p, fr.one(fr.ADDR, t, fr.part(from, o, sy.U16)))
-    set(q, fr.one(fr.ADDR, t, fr.part(to, o, sy.U16)))
+    set(p, fr.addr(fr.part(from, o, sy.U16)))
+    set(q, fr.addr(fr.part(to, o, sy.U16)))
     var ct = sy.U8
     if size > 513 { ct = sy.U16 }
     var many = size >> 1
     if many == 256 { many = 0 }
     let c = temp(ct, 0)
     set(c, fr.constant(many, ct))
-    let body = fr.set(fr.one(fr.DEREF, sy.U16, q), fr.one(fr.DEREF, sy.U16, p))
+    let body = fr.set(fr.deref(sy.U16, q), fr.deref(sy.U16, p), false)
     let more = up(p)
     body.next = Some(more)
     more.next = Some(up(q))
-    let l = fr.statement(fr.UNTIL) as *fr.Loop
-    l.a = Some(fr.node(fr.NE, sy.BOOL, c, fr.constant(0, ct)))
-    l.body = Some(body)
-    l.step = Some(fr.set(c, fr.node(fr.SUB, ct, c, fr.constant(1, ct))))
-    loop_(l)
+    let end = fr.node(fr.NE, sy.BOOL, c, fr.constant(0, ct))
+    let step = fr.set(c, fr.node(fr.SUB, ct, c, fr.constant(1, ct)), false)
+    loop_(new fr.St.Loop(None, fr.Loop(Some(end), Some(body), Some(step), true, 0, 0)))
 }
-fn up(p: *fr.Node) -> *fr.St { return fr.set(p, fr.node(fr.ADD, p.ty, p, fr.constant(2, sy.U16))) }
+fn up(p: ref fr.Node) -> ref fr.St { return fr.set(p, fr.node(fr.ADD, p.ty, p, fr.constant(2, sy.U16)), false) }
 
 // ---- statements ----
-fn stmts(l: Option<*fr.St>) {
+fn stmts(l: Option<ref fr.St>) {
     for s in fr.sts(l) {
         stmt(s)
     }
 }
-fn store(p: *fr.Node, e: *fr.Node, new: bool) {
+fn store(p: ref fr.Node, e: ref fr.Node, new_: bool) {
     if small(e) {
         var v = pre(e)
-        if p.op == fr.DEREF {
-            v = keep(v, p.a)
-            p.a = pre(p.a)
+        if let Deref(&mut a, _, _) = p {
+            v = keep(v, a)
+            a = pre(a)
         }
         set(p, v)
-    } else if p.op == fr.DEREF && (calls(p.a) || loads(p.a) && calls(e)) {
+        return
+    }
+    if let Deref(a, _, _) = p && (calls(a) || loads(a) && calls(e)) {
         // The value first, then the place.
         let t = temp(e.ty, 0)
         into(t, e, true)
         pin(p)
         copy(p, t)
-    } else {
-        pin(p)
-        into(p, e, new)
+        return
     }
+    pin(p)
+    into(p, e, new_)
 }
-fn stmt(s: *fr.St) {
-    match s.op {
-        fr.SET | fr.INIT => store(s.a, s.b, s.op == fr.INIT)
-        fr.EXPR => effect(s.a)
-        fr.IF => {
-            let i = s as *fr.If
+fn stmt(s: ref fr.St) {
+    match s {
+        Set(&i) => store(i.a, i.b, i.new)
+        Expr(e) => effect(e)
+        If(&i) => {
             let Some(a) = i.a else {
                 stmts(i.then)
                 return
             }
-            if a.op == fr.LAND && busy(a) && (i.other == None || ends(i.then)) {
+            if let Bin(_, _, o) = a && o == fr.LAND && busy(a) && (i.other == None || ends(i.then)) {
                 // What comes else is only reached where it does not hold.
                 when(a, None, i.then, false)
                 stmts(i.other)
                 return
             }
             let c = pre(a)
-            b(tree.IF)
+            b(form.IF)
             ex(c)
             block(i.then)
             block(i.other)
         }
-        fr.LOOP | fr.UNTIL => loop_(s as *fr.Loop)
-        fr.LINE => if listed {
-            b(tree.LINE)
-            n(s.val)
+        Loop(_) => loop_(s)
+        Line(l) => if listed {
+            b(form.LINE)
+            n(l)
         }
-        fr.BREAK => b(tree.BREAK)
-        fr.CONTINUE => b(tree.CONTINUE)
-        fr.RETURN => {
-            if let Some(e) = (s as *fr.Ret).a { give(e) } else { b(9) }
+        Break => b(form.BREAK)
+        Continue => b(form.CONTINUE)
+        Return(v, _) => if let Some(e) = v { give(e) } else { b(9) }
+        Match(e, arms) => match_(e, arms)
+        Panic(e) => {
+            let v = pre(e)
+            b(form.EXPR)
+            stops("panic.", Some(v))
         }
-        fr.MATCH => match_(s as *fr.Match)
-        fr.PANIC => {
-            let e = pre(s.a)
-            b(tree.EXPR)
-            stops("panic.", Some(e))
-        }
-        fr.NEVER => b(tree.NEVER)
+        Never => b(form.NEVER)
         _ => {}
     }
 }
 // A condition with something to do between its parts, as one IF in the other: so nothing has to
 // remember how it went. `then` is for where all of them hold, and the loop ends where one does
 // not, if `leave` says so.
-struct And { e: *fr.Node, next: Option<*And> }
-fn when(e: *fr.Node, and: Option<*And>, then: Option<*fr.St>, leave: bool) {
-    if e.op == fr.LAND && busy(e) {
-        let a = And(e.b, and)
-        when(e.a, Some(&a), then, leave)
+struct And { e: ref fr.Node, next: Option<ref And> } new mem.take
+fn when(e: ref fr.Node, and: Option<ref And>, then: Option<ref fr.St>, leave: bool) {
+    if let Bin(x, y, o) = e && o == fr.LAND && busy(e) {
+        when(x, Some(new And(y, and)), then, leave)
         return
     }
     let c = pre(e)
-    b(tree.IF)
+    b(form.IF)
     ex(c)
     if let Some(a) = and { when(a.e, a.next, then, leave) } else { stmts(then) }
     b(0)
-    if leave { b(tree.BREAK) }
+    if leave { b(form.BREAK) }
     b(0)
 }
 // A routine that does not come back.
-fn stops(name: *u8, what: Option<*fr.Node>) {
-    op(tree.CALL, 0)
+fn stops(name: []u8, what: Option<ref fr.Node>) {
+    op(form.CALL, 0)
     b(128 | u8(what != None))
     n(1 + u16(what != None))
     if let Some(e) = what { ex(e) }
-    op(tree.HELP, 2)
-    n(6)
-    for i in 0..6 { b(name[i]) }
-    b(tree.NEVER)
+    help(name)
+    b(form.NEVER)
 }
-fn loop_(s: *fr.Loop) {
-    b(tree.LOOP)
-    if s.op == fr.UNTIL && let Some(c) = s.a {
-        let end = c.b as *fr.Const
-        let v = c.a.a as *fr.Var
-        if end.how == 2 && v.how == LOOSE {
+fn loop_(s: ref fr.St) {
+    let Loop(&p) = s else { return }
+    b(form.LOOP)
+    if p.until && let Some(c) = p.a {
+        if let Bin(x, y, _) = c && let Const(end, _, counts) = y && counts && let Local(v, _, _) = x && v.how == LOOSE {
             // So many turns, counted by this variable.
-            let k = end.val - c.val
+            let k = end - p.from
             b(6)
             b(u8(min(k, 255)))
             n(v.id)
@@ -956,57 +973,49 @@ fn loop_(s: *fr.Loop) {
             b(2)
             b(10)
         }
-        block(s.body)
-        block(s.step)
+        block(p.body)
+        block(p.step)
         ex(c)
         return
     }
-    if let Some(a) = s.a && !busy(a) {
+    if let Some(a) = p.a && !busy(a) {
         b(1)
         b(10)
         ex(pre(a))
     } else {
         b(0)
         b(10)
-        if let Some(a) = s.a { when(a, None, None, true) }
+        if let Some(a) = p.a { when(a, None, None, true) }
     }
-    block(s.body)
-    block(s.step)
+    block(p.body)
+    block(p.step)
 }
-fn match_(s: *fr.Match) {
-    let e = pre(s.a)
+fn match_(what: ref fr.Node, arms: Option<ref fr.Arm>) {
+    let e = pre(what)
     var k: u16 = 0
-    var other: Option<*fr.St> = None
-    for a in fr.arms(s.arms) {
-        if a.keys == None { other = a.body } else { k += 1 }
-    }
-    b(tree.SWITCH)
+    var other: Option<ref fr.St> = None
+    for a in fr.arms(arms) { if a.keys == None { other = a.body } else { k += 1 } }
+    b(form.SWITCH)
     b(0)
     ex(e)
     n(k)
-    for a in fr.arms(s.arms) {
+    for a in fr.arms(arms) {
         if a.keys != None {
-            k = 0
-            for v in fr.items(a.keys) {
-                k += 1
-            }
-            n(k)
-            for v in fr.items(a.keys) {
-                if width(e) == 1 { w(v.a.val & 255) } else { w(v.a.val) }
-            }
+            n(count(a.keys))
+            for v in fr.items(a.keys) { if let Const(x, _, _) = v.a { if width(e) == 1 { w(x & 255) } else { w(x) } } }
             block(a.body)
         }
     }
     block(other)
 }
-fn block(l: Option<*fr.St>) {
+fn block(l: Option<ref fr.St>) {
     stmts(l)
     b(0)
 }
-fn effect(e: *fr.Node) {
-    if e.op == fr.DO {
-        stmts((e as *fr.Do).first)
-        if e.b.op != fr.CONST { effect(e.b) }
+fn effect(e: ref fr.Node) {
+    if let Do(l, v) = e {
+        stmts(l)
+        if !is_number(v) { effect(v) }
         return
     }
     if e.ty != sy.VOID && !small(e) {
@@ -1015,15 +1024,14 @@ fn effect(e: *fr.Node) {
     }
     let v = pre(e)
     if calls(v) {
-        b(tree.EXPR)
+        b(form.EXPR)
         ex(v)
     }
 }
-fn give(e: *fr.Node) {
+fn give(e: ref fr.Node) {
     let k = sy.width(fr.ret)
     if let Some(r) = fr.result {
-        let to = fr.one(fr.DEREF, fr.ret, r as *fr.Node)
-        into(to, e, false)
+        into(fr.deref(fr.ret, fr.use_of(r)), e, false)
         b(9)
         return
     }
@@ -1033,9 +1041,9 @@ fn give(e: *fr.Node) {
         ex(v)
         return
     }
-    if e.op == fr.DO {
-        stmts((e as *fr.Do).first)
-        give(e.b)
+    if let Do(l, v) = e {
+        stmts(l)
+        give(v)
         return
     }
     if k >= 4 {
@@ -1045,16 +1053,16 @@ fn give(e: *fr.Node) {
         ex(s.at)
         return
     }
-    if e.op == fr.MAKE {
+    if let Make(tag, l) = e {
         // Tag and value go back in registers.
-        if let Some(a) = fr.args(e) {
+        if let Some(a) = l {
             let v = word(a)
             b(13)
-            int(1, e.val - 1)
+            int(1, tag - 1)
             ex(v)
         } else {
             b(12)
-            int(1, e.val - 1)
+            int(1, tag - 1)
         }
         return
     }
@@ -1068,23 +1076,13 @@ fn give(e: *fr.Node) {
 // ---- functions ----
 fn result(ty: u8, env: u8) { save.byte(env << 4 | min(sy.width(ty), 4) | u8(is_ptr(ty)) << 3) }
 // Nothing gets behind these statements.
-fn ends(l: Option<*fr.St>) -> bool {
+fn ends(l: Option<ref fr.St>) -> bool {
     for s in fr.sts(l) {
-        match s.op {
-            fr.RETURN | fr.PANIC | fr.NEVER | fr.BREAK | fr.CONTINUE => return true
-            fr.IF => {
-                let i = s as *fr.If
-                if i.a == None || ends(i.other) { if ends(i.then) { return true } }
-            }
-            fr.LOOP => {
-                let l = s as *fr.Loop
-                if l.a == None && s.ty & 2 == 0 { return true }
-            }
-            fr.MATCH => {
-                var arms = (s as *fr.Match).arms
-                while let Some(a) = arms && ends(a.body) { arms = a.next }
-                if arms == None { return true }
-            }
+        match s {
+            Return(_, _) | Panic(_) | Never | Break | Continue => return true
+            If(&i) => if (i.a == None || ends(i.other)) && ends(i.then) { return true }
+            Loop(&p) => if !p.until && p.a == None && p.how & 2 == 0 { return true }
+            Match(_, arms) => if fr.arms(arms).all(|a| ends(a.body)) { return true }
             _ => {}
         }
     }
@@ -1093,8 +1091,7 @@ fn ends(l: Option<*fr.St>) -> bool {
 // The heading is written already.
 fn variables() {
     save.num(ids)
-    var rest = fr.all
-    while let Some(v) = rest {
+    for v in fr.vars(fr.all) {
         let w = sy.width(v.ty)
         let ptr = u8(is_ptr(v.ty)) << 2
         if v.how == SPLIT {
@@ -1117,43 +1114,40 @@ fn variables() {
             save.byte(24)
             save.word(sy.size(v.ty))
         }
-        rest = v.more
     }
 }
-pub fn function(body: Option<*fr.St>) {
+pub fn function(body: Option<ref fr.St>) {
     ids = 0
-    var rest = fr.all
     var last: u8 = 0            // flags of the last parameter
     var many: u8 = 0
-    while let Some(v) = rest {
+    for v in fr.vars(fr.all) {
         number(v)
         if v.flags & fr.VPARAM != 0 {
             last = v.flags
             many += 1
         }
-        rest = v.more
     }
     // A slice that has to be in memory comes in two variables.
-    let list = mem.take(40) as *u16
+    let list = mem.numbers(20)
     var k: u8 = 0
-    rest = fr.all
-    while let Some(v) = rest && many != 0 {
+    for v in fr.vars(fr.all) {
+        if many == 0 { break }
         if k > 16 { say.bad("too many parameters") }
         if v.how == SPLIT {
             list[k] = v.id
             list[k + 1] = v.id + 1
             k += 2
         } else if sy.width(v.ty) >= 4 {
-            let t = temp(v.ty, 0)
-            list[k] = (t.a as *fr.Var).id
-            list[k + 1] = list[k] + 1
+            let t = fr.declare(false, v.ty, 0)
+            number(t)
+            list[k] = t.id
+            list[k + 1] = t.id + 1
             k += 2
-            copy(v as *fr.Node, t)
+            copy(fr.use_of(v), fr.use_of(t))
         } else {
             list[k] = v.id
             k += 1
         }
-        rest = v.more
         many -= 1
     }
     if fr.ret != sy.VOID && !ends(body) { check.without() }
@@ -1162,6 +1156,6 @@ pub fn function(body: Option<*fr.St>) {
     variables()
     save.num(u16(k))
     for i in 0..k { save.num(list[i]) }
-    for i in 0..mem.n { save.byte(mem.code[i]) }
+    for c in mem.made() { save.byte(c) }
     mem.n = 0
 }

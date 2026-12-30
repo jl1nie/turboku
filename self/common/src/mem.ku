@@ -10,7 +10,12 @@ pub var least: u16
 // Bytes that grow behind what stays: the code of the function at hand.
 pub var code: *u8 = say.NOWHERE as *u8
 pub var n: u16
-pub fn made() -> []u8 { return code[0..n] }
+pub fn made() -> []mut u8 { return code[0..n] }
+pub fn add(x: u8) {
+    code[n] = x
+    n += 1
+    if n & 15 == 0 { room() }
+}
 
 // The stack comes down to here at most: below may be variables.
 var stack: u16
@@ -39,7 +44,10 @@ pub fn keep(k: u16) -> *u8 {
     return p
 }
 // The same as a slice.
-pub fn bytes(k: u16) -> []mut u8 { return keep(k)[0..k] }
+pub fn bytes(k: u16) -> []mut u8 from static { return keep(k)[0..k] }
+// What was kept since `low` was that, and the same as numbers.
+pub fn since(from: u16) -> []u8 from static { return pool[from..low] }
+pub fn words(from: u16) -> []mut u16 from static { return (at(from) as *u16)[0..(low - from) >> 1] }
 // Gives the last of what was kept back.
 pub fn give(k: u16) {
     low -= k
@@ -52,6 +60,9 @@ pub fn take(k: u16) -> *u8 {
     room()
     return &pool[high]
 }
+// Bytes and numbers there, of which nothing is set.
+pub fn some(k: u16) -> []mut u8 from static { return take(k)[0..k] }
+pub fn numbers(k: u16) -> []mut u16 from static { return (take(k * 2) as *u16)[0..k] }
 // The start of what is free, with room for k bytes: for something short that is not kept.
 pub fn spare(k: u16) -> *u8 {
     let was = high
@@ -74,6 +85,8 @@ pub fn start(keep: u16) {
 // not by what is left, which depends on the size of the stage.
 pub var had: u16
 pub fn used() -> u16 { return had - (high - low) }
+// What grows does so behind what stays now.
+pub fn again() { code = keep(0) }
 pub fn at(k: u16) -> *u8 { return &pool[k] }
 // Begins anew, with room for a stack that is k bytes larger.
 pub fn anew(k: u16) {

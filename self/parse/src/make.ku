@@ -1,0 +1,345 @@
+// Making of trees, and places: each file of this stage that reads the program (decl, ops, take, chain,
+// expr and stmt) uses only those before it, and this one is the lowest.
+use mem
+use lex
+use spot
+use token
+use why
+use sy
+use tys
+use syms
+use fr
+use kinds
+
+pub fn variable(ty: u8, n: u16, flags: u8) -> ref fr.Var {
+    sy.seen(ty)
+    let v = new fr.Var(fr.LOCAL, ty, None, 0, n, fr.fun.vars, None, flags, level, 0, 0, 0)
+    v.me = Some(v)
+    return v
+}
+pub var level: u8
+pub const LEVELS: u8 = 4
+pub var envs: [LEVELS]Option<ref fr.Var>
+pub struct List { head: Option<ref fr.St>, last: Option<ref fr.St> }
+pub struct Items { head: Option<ref fr.Item>, last: Option<ref fr.Item> }
+pub fn taken_as(ty: u8, a: ref fr.Node) -> ref fr.Node { return fr.one(fr.CAST, ty, a) }
+pub fn node(op: u8, ty: u8, a: ref fr.Node, b: ref fr.Node) -> ref fr.Node {
+    let n = fr.as_two(fr.one(op, ty, a))
+    n.b = b
+    return kinds.of_two(n)
+}
+pub fn compare(op: u8, a: ref fr.Node, b: ref fr.Node) -> ref fr.Node { return node(op, sy.BOOL, a, b) }
+// Compares it to a number of its type.
+pub fn against(op: u8, a: ref fr.Node, v: u16) -> ref fr.Node { return compare(op, a, fr.constant(a.ty, v)) }
+pub fn unless(a: ref fr.Node) -> ref fr.Node { return fr.one(fr.LNOT, sy.BOOL, a) }
+pub var acts: u8                    // calls and DOs, for who asks if there is one more
+pub fn call_of(op: u8, ty: u8, args: Option<ref fr.Item>) -> ref fr.Call {
+    acts += 1
+    let c = fr.as_call(fr.bare(op, ty))
+    c.args = args
+    return c
+}
+pub var makes: u8                   // how many of those are MAKEs
+pub fn made(ty: u8, args: Option<ref fr.Item>, val: u16) -> ref fr.Node {
+    let n = kinds.of_call(call_of(fr.MAKE, ty, args))
+    makes += 1
+    n.val = val
+    return n
+}
+pub fn statement(op: u8) -> ref fr.If { return kinds.as_if(plain(op)) }
+pub fn plain(op: u8) -> ref fr.St { return fr.as_st(fr.bare(op, 0)) }
+pub fn does(op: u8, a: ref fr.Node) -> ref fr.St {
+    let s = plain(op)
+    s.a = a
+    return s
+}
+fn gets(op: u8, to: ref fr.Node, from: ref fr.Node) -> ref fr.St {
+    let s = does(op, to)
+    s.b = from
+    return s
+}
+pub fn set(to: ref fr.Node, from: ref fr.Node) -> ref fr.St { return gets(fr.SET, to, from) }
+fn init(to: ref fr.Node, from: ref fr.Node) -> ref fr.St { return gets(fr.INIT, to, from) }
+pub fn if_of(a: ref fr.Node) -> ref fr.If {
+    let s = statement(fr.IF)
+    s.a = Some(a)
+    return s
+}
+pub fn when(a: ref fr.Node, then: ref fr.St) -> ref fr.St {
+    let s = if_of(a)
+    s.then = Some(then)
+    return kinds.of_if(s)
+}
+pub fn add(l: &mut List, n: ref fr.St) {
+    if let Some(k) = l.last { k.next = Some(n) } else { l.head = Some(n) }
+    l.last = Some(n)
+}
+// A variable gets its first value, or something gets another one.
+pub fn starts(l: &mut List, v: ref fr.Node, e: ref fr.Node) { add(&l, init(v, e)) }
+pub fn sets(l: &mut List, v: ref fr.Node, e: ref fr.Node) { add(&l, set(v, e)) }
+// Any number of statements.
+pub fn join(l: &mut List, n: Option<ref fr.St>) {
+    var rest = n
+    while let Some(s) = rest {
+        rest = s.next
+        add(&l, s)
+    }
+}
+pub fn item(l: &mut Items, e: ref fr.Node) {
+    let n = new fr.Item(None, e)
+    if let Some(k) = l.last { k.next = Some(n) } else { l.head = Some(n) }
+    l.last = Some(n)
+}
+pub fn nothing_at_all() -> ref fr.Node { return fr.constant(sy.VOID, 0) }
+fn big(n: ref fr.Node) -> u16 {
+    if fr.how(n) == 0 {
+        if fr.high(n) != 0 { return 3 }
+        return u16(n.val > 32767)
+    }
+    return u16(fr.how(n) == 1 && (fr.high(n) != 0xffff || n.val < 0x8000)) << 2
+}
+// The type of a node: its kind, and what it was found out to be.
+pub fn kind(n: ref fr.Node) -> u8 { return sy.k(n.ty) }
+pub fn typed(n: ref fr.Node) -> u8 { return sy.res(n.ty) }
+pub fn firm(n: ref fr.Node) {
+    if n.op == fr.CHAIN || n.op == fr.RANGE { spot.bad(why.A_CHAIN_IS) }
+    if n.ty == fr.LIT { n.ty = sy.fresh(sy.INT, 0, 0, big(n)) }
+}
+pub fn agree(n: ref fr.Node, t: u8) -> bool {
+    let k = sy.k(t)
+    if k == sy.ANY { firm(n) }
+    if n.ty == fr.LIT {
+        if !tys.is_int(t) { return false }
+        if k == sy.INT { sy.tn[sy.res(t)] |= big(n) }
+        n.ty = t
+        return true
+    }
+    return sy.unify(n.ty, t)
+}
+// The type is known, and has to be this.
+pub fn same(n: ref fr.Node, t: u8) { if !sy.unify(n.ty, t) { syms.differ(t, n.ty) } }
+pub fn expect(n: ref fr.Node, t: u8) { if !agree(n, t) { syms.differ(t, n.ty) } }
+pub fn integer(n: ref fr.Node) {
+    if n.ty == fr.LIT { return }
+    if kind(n) == sy.ANY { sy.unify(tys.unknown(sy.INT), n.ty) }
+    if !tys.is_int(n.ty) { spot.bad(why.EXPECTED_AN_INTEGER) }
+}
+pub fn is_place(n: ref fr.Node) -> bool { return n.op >= fr.LOCAL && n.op <= fr.DEREF }
+pub fn part(n: ref fr.Node, off: u16, ty: u8) -> ref fr.Node {
+    let r = fr.one(n.op, ty, n.a)
+    r.val = n.val + off
+    return r
+}
+// The first byte: which variant it is.
+pub fn tag(n: ref fr.Node) -> ref fr.Node { return part(n, 0, sy.U8) }
+pub fn declare(ty: u8, n: u16, flags: u8) -> ref fr.Var {
+    let v = variable(ty, n, flags)
+    fr.fun.vars = Some(v)
+    if let Some(k) = fr.fun.newest { k.more = fr.fun.vars } else { fr.fun.all = fr.fun.vars }
+    fr.fun.newest = fr.fun.vars
+    return v
+}
+// One without a name.
+pub fn fresh(ty: u8, flags: u8) -> ref fr.Var { return declare(ty, 0, flags) }
+// A new variable without a name.
+pub fn temp(ty: u8) -> ref fr.Node { return fr.local(fresh(ty, 0)) }
+pub fn address(n: ref fr.Node) -> ref fr.Node {
+    if n.op == fr.LOCAL { fr.as_var(n.a).flags |= fr.VADDR }
+    if n.op == fr.DEREF && n.val == 0 {
+        if n.a.op == fr.LOCAL { return taken_as(tys.ptr(n.ty), n.a) }
+        n.a.ty = tys.ptr(n.ty)
+        return n.a
+    }
+    return fr.one(fr.ADDR, tys.ptr(n.ty), n)
+}
+// Where a pointer leads that never changes, if a number in the source says so: there may be a
+// device, and the next stages have to see that.
+pub fn leads_to(e: ref fr.Node) -> ref fr.Node {
+    if e.op == fr.LOCAL {
+        let v = fr.as_var(e.a)
+        if v.lo == 3 { return fr.constant(v.ty, v.hi) }
+    }
+    if e.op != fr.GLOB { return e }
+    let s = fr.as_sym(e.a)
+    if s.flags & (sy.MUT | sy.INIT) != sy.INIT || sy.k(s.ty) != sy.PTR { return e }
+    let was = lex.here()
+    var r = e
+    first_value(s)
+    if lex.tok == token.NUM || lex.tok == token.TYPED { r = exact(s.ty) }
+    lex.return_to(&was)
+    return r
+}
+// Goes to the first value of a variable.
+pub fn first_value(s: ref sy.Sym) {
+    open(s)
+    // The last of a type may be `>=`.
+    while lex.tok != '=' && lex.tok != token.GE { lex.next() }
+    lex.next()
+}
+pub fn deref(e: ref fr.Node) -> ref fr.Node {
+    let p = leads_to(e)
+    if p.op == fr.ADD || p.op == fr.ELEM { p.a = leads_to(p.a) }
+    let t = sy.to(p.ty)
+    if p.op == fr.ADDR { return part(p.a, 0, t) }
+    if p.op == fr.ADD && fr.as_two(p).b.op == fr.CONST {
+        let r = fr.one(fr.DEREF, t, p.a)
+        r.val = fr.as_two(p).b.val
+        return r
+    }
+    return fr.one(fr.DEREF, t, p)
+}
+pub fn after(l: &List, n: ref fr.Node) -> ref fr.Node {
+    if l.head == None { return n }
+    return behind(l.head, n)
+}
+pub fn behind(l: Option<ref fr.St>, n: ref fr.Node) -> ref fr.Node {
+    let d = fr.as_do(fr.bare(fr.DO, n.ty))
+    acts += 1
+    d.first = l
+    d.b = n
+    return kinds.of_do(d)
+}
+// A place with this value.
+pub fn placed(n: ref fr.Node) -> ref fr.Node {
+    if is_place(n) { return n }
+    firm(n)
+    let v = fresh(n.ty, fr.VADDR)
+    let d = behind(Some(init(fr.local(v), n)), fr.one(fr.ADDR, tys.ptr(n.ty), fr.local(v)))
+    return fr.one(fr.DEREF, n.ty, d)
+}
+// What can be written down twice.
+pub fn simple(n: ref fr.Node) -> bool {
+    return n.op == fr.LOCAL || n.op == fr.GLOB || n.op == fr.CONST || n.op == fr.DEREF && (n.a.op == fr.LOCAL || n.a.op == fr.CONST || n.a.op == fr.OFF && n.a.a.op == fr.LOCAL)
+}
+// In a new variable.
+pub fn kept(n: ref fr.Node, out: &mut List) -> ref fr.Node {
+    firm(n)
+    let v = fresh(n.ty, 0)
+    starts(&out, fr.local(v), n)
+    return fr.local(v)
+}
+// The same value for more than one use; statements go to `out`.
+pub fn once(n: ref fr.Node, out: &mut List) -> ref fr.Node {
+    if n.op == fr.CONST || n.op == fr.LOCAL && fr.as_var(n.a).flags & (fr.VMUT | fr.VADDR) == 0 { return n }
+    return kept(n, &out)
+}
+pub fn place_once(n: ref fr.Node, out: &mut List) -> ref fr.Node {
+    if simple(n) { return n }
+    if !is_place(n) { return kept(n, &out) }
+    let v = fresh(tys.ptr(n.ty), 0)
+    starts(&out, fr.local(v), address(n))
+    return fr.one(fr.DEREF, n.ty, fr.local(v))
+}
+fn refuse(v: ref fr.Var, t: u8) -> ! {
+    if v.name != 0 { spot.wrong(t, v.name) }
+    spot.bad(t)
+}
+// A value with an owner cannot leave this place.
+fn stuck(n: ref fr.Node) -> ! {
+    if n.op == fr.DEREF && n.a.op == fr.LOCAL && fr.as_var(n.a.a).flags & fr.VLENT != 0 && n.val == 0 { refuse(fr.as_var(n.a.a), why.IS_ONLY_LENT) }
+    spot.bad(why.THIS_HAS_AN)
+}
+pub fn inside(s: ref sy.Sym) { if s.flags & sy.OWN != 0 && s.what & sy.FILE != spot.file { spot.wrong(why.IS_AN_OWN, sy.name(s)) } }
+// The variable that this is, if it is a whole one.
+fn variable_of(n: ref fr.Node) -> Option<ref fr.Node> {
+    var v = n
+    if n.op == fr.DEREF && n.a.op == fr.LOCAL && fr.as_var(n.a.a).lo == 1 { v = n.a }
+    if v.op != fr.LOCAL || n.val != 0 || n != v && fr.as_var(v.a).flags & fr.VLENT == 0 || n == v && v.ty != fr.as_var(v.a).ty { return None }
+    return Some(v.a)
+}
+// `e` is taken apart here, and names have been given: the next stage but one finds out what
+// becomes of the other parts.
+pub fn apart(l: &mut List, e: ref fr.Node) { if sy.owners && let Some(v) = variable_of(e) { add(&l, does(fr.APART, v)) } }
+// A part with an owner gets a name. It can only leave a variable, or what had no place.
+pub fn leaves(e: ref fr.Node, place: bool) { if place && variable_of(e) == None { stuck(e) } }
+pub fn stay(l: &mut List, old: Option<ref fr.Var>) {
+    var rest = fr.fun.vars
+    while let Some(v) = rest && rest != old {
+        if v.name != 0 && (sy.owns || v.flags & fr.VADDR != 0) { add(&l, does(fr.OVER, fr.local(v))) }
+        rest = v.next
+    }
+    fr.fun.vars = old
+}
+pub fn writable(n: ref fr.Node) {
+    if n.op == fr.LOCAL || n.op == fr.DEREF && n.a.op == fr.OFF {
+        var v = fr.as_var(n.a)
+        if n.op == fr.DEREF { v = fr.as_var(fr.as_two(n.a).b) }
+        if v.flags & fr.VMUT == 0 { refuse(v, why.DOES_NOT_CHANGE) }
+        // A part of it changes: that needs memory.
+        if n != kinds.of_var(v) { v.flags |= fr.VADDR }
+    }
+    if n.op == fr.GLOB {
+        let s = fr.as_sym(n.a)
+        if s.flags & sy.MUT == 0 { spot.wrong(why.DOES_NOT_CHANGE, sy.name(s)) }
+    }
+    if n.op == fr.DEREF && (n.a.op == fr.LOCAL || n.a.op == fr.DEREF && n.a.a.op == fr.OFF) {
+        var v = fr.as_var(n.a.a)
+        if n.a.op == fr.DEREF { v = fr.as_var(fr.as_two(n.a.a).b) }
+        if v.flags & fr.VREAD != 0 { refuse(v, why.IS_ONLY_LENT_FOR) }
+    }
+    if !is_place(n) { spot.bad(why.THIS_CANNOT_BE) }
+}
+// Keeps the bits that the type has.
+pub fn cut(e: ref fr.Node, ty: u8) {
+    let n = fr.as_num(e)
+    let k = sy.k(ty)
+    n.how = 0
+    n.ty = ty
+    if k == sy.U32 { return }
+    if k == sy.U8 || k == sy.I8 || k == sy.BOOL { n.val &= 255 }
+    if k == sy.I8 && n.val > 127 { n.val |= 0xff00 }
+    if k == sy.I32 { if n.high > 32767 { n.how = 1 } } else {
+        n.high = 0
+        if (k == sy.I8 || k == sy.I16) && n.val > 32767 {
+            n.how = 1
+            n.high = 0xffff
+        }
+    }
+}
+// In a constant every step must fit its type; elsewhere what is too much is cut off.
+pub var strict: bool
+pub fn settle(e: ref fr.Node) {
+    let v = e.val
+    let h = fr.high(e)
+    let w = fr.how(e)
+    cut(e, e.ty)
+    if strict && w != 3 && (v != e.val || h != fr.high(e) || (w != 0) != (fr.how(e) != 0)) { spot.bad(why.THIS_NUMBER_DOES) }
+}
+pub fn open(s: ref sy.Sym) { lex.go(s.what & sy.FILE, s.pos) }
+// A constant, of type `t` if that is given.
+pub fn exact(t: u8) -> ref fr.Node {
+    let was = strict
+    strict = true
+    let n = expr()
+    if n.op != fr.CONST { spot.bad(why.EXPECTED_A_CONSTANT) }
+    if t != sy.VOID {
+        expect(n, t)
+        settle(n)
+    }
+    strict = was
+    return n
+}
+pub fn looping(b: Option<ref fr.St>) -> ref fr.Loop {
+    let r = fr.as_loop(plain(fr.LOOP))
+    r.body = b
+    return r
+}
+// A name for a part of what is taken apart.
+pub fn bind(l: &mut List, v: ref fr.Node, e: ref fr.Node) {
+    let i = init(v, e)
+    i.val = 1
+    add(&l, i)
+}
+pub var chained: bool
+pub fn word(n: u16) -> ref fr.Node { return fr.constant(sy.U16, n) }
+
+// An expression has closures in it, a closure statements, and a statement expressions: these go
+// round, and files cannot. Who is below them calls them through here; `main` says what they are.
+pub var expr: fn() -> ref fr.Node = no_expr
+pub var stmt: fn(&mut List) = no_stmt
+pub var block: fn() -> Option<ref fr.St> = no_block
+pub var value: fn(u8) -> ref fr.Node = no_value
+fn no_expr() -> ref fr.Node { spot.bad(why.EXPECTED_AN_EXPRESSION) }
+fn no_stmt(l: &mut List) { no_expr() }
+fn no_value(t: u8) -> ref fr.Node { spot.bad(why.EXPECTED_AN_EXPRESSION) }
+fn no_block() -> Option<ref fr.St> { spot.bad(why.EXPECTED_AN_EXPRESSION) }

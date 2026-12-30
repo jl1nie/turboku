@@ -1,6 +1,5 @@
 // Cleaning up instructions: results that nobody uses, steps of pointers, jumps. Then the
 // places of the variables, and the bytes.
-unsafe
 use mem
 use fun
 use tree
@@ -12,24 +11,23 @@ use say
 const GONE: u8 = 255
 // What is needed at a place: registers, and a bit for each variable. Kept for the labels, in
 // their `s`.
-const BITS: u8 = 6
-struct Need { r: u8, v: [BITS]u8 }
-var now: Need
+var now: u8
+var now_v: [ins.BITS]u8
 
 // Goes down the list. The one after this is taken first, so this one may go away.
-struct Each { at: Option<*ins.Ins> } next next_ins
-fn next_ins(w: &mut Each) -> Option<*ins.Ins> {
+struct Each { at: Option<ref ins.Ins> } next next_ins
+fn next_ins(w: &mut Each) -> Option<ref ins.Ins> {
     let i = w.at
     if let Some(k) = i { w.at = k.next }
     return i
 }
-fn from(i: Option<*ins.Ins>) -> Each { return Each(i) }
-fn all() -> Each { return Each(Some(gen.head)) }
+fn from(i: Option<ref ins.Ins>) -> Each { return Each(i) }
+fn all() -> Each { return Each(Some(ins.head())) }
 // And up, without a second list: `turn` makes each lead to the one before it, and `up` gives
 // the last of these and puts it right again. So from where it is, `next` leads down as ever,
 // and `above` leads up. It has to go up to the end.
-var above: Option<*ins.Ins>
-var below: Option<*ins.Ins>
+var above: Option<ref ins.Ins>
+var below: Option<ref ins.Ins>
 fn turn() {
     above = None
     below = None
@@ -38,7 +36,7 @@ fn turn() {
         above = Some(i)
     }
 }
-fn up() -> Option<*ins.Ins> {
+fn up() -> Option<ref ins.Ins> {
     let l = above
     if let Some(i) = l {
         above = i.next
@@ -53,73 +51,79 @@ fn clean() {
         while let Some(k) = i.next && k.op == GONE { i.next = k.next }
     }
 }
-fn empty(o: *Need) {
-    o.r = 0
-    for i in 0..BITS { o.v[i] = 0 }
+fn empty() {
+    now = 0
+    for i in 0..ins.BITS { now_v[i] = 0 }
 }
-fn width(i: *ins.Ins) -> u8 { return 1 + u8(i.op >= ins.STD && i.op <= ins.STY) }
-fn known(i: *ins.Ins) -> Option<ref tree.Var> {
+fn keep(o: ref ins.Need) {
+    o.r = now
+    for i in 0..ins.BITS { o.v[i] = now_v[i] }
+}
+fn width(i: ref ins.Ins) -> u8 { return 1 + u8(i.op >= ins.STD && i.op <= ins.STY) }
+fn known(i: ref ins.Ins) -> Option<ref tree.Var> {
     // The variable of an instruction, if nothing else can reach it.
     if i.mode != ins.SLOT && i.mode != ins.SLOTI { return None }
     let v = ins.variable(i)
-    if v.flags & (tree.TAKEN | tree.BLOCK) != 0 || v.lo >= u16(BITS) * 8 { return None }
+    if v.flags & (tree.TAKEN | tree.BLOCK) != 0 || v.lo >= u16(ins.BITS) * 8 { return None }
     return Some(v)
 }
-fn wanted(v: ref tree.Var) -> bool { return (now.v[u8(v.lo) >> 3] >> (u8(v.lo) & 7)) & 1 != 0 }
-fn join(l: *ins.Ins) {
+fn wanted(v: ref tree.Var) -> bool { return (now_v[u8(v.lo) >> 3] >> (u8(v.lo) & 7)) & 1 != 0 }
+fn join(l: ref ins.Ins) {
     // Asked for before the walk came to it: a jump back.
     if l.push == 0 { l.push = 1 }
-    let o = l.s as *Need
-    now.r |= o.r
-    for i in 0..BITS { now.v[i] |= o.v[i] }
+    let o = ins.need(l)
+    now |= o.r
+    for i in 0..ins.BITS { now_v[i] |= o.v[i] }
 }
-fn ends(i: *ins.Ins) -> bool { return i.op == ins.BR && i.r == 0x20 || i.op == ins.RET || i.op == ins.JMP }
+fn ends(i: ref ins.Ins) -> bool { return i.op == ins.BR && i.r == 0x20 || i.op == ins.RET || i.op == ins.JMP }
 // From what is needed before the next instruction to what is needed behind this one,
-fn behind(i: *ins.Ins) {
+fn behind(i: ref ins.Ins) {
     if i.op < ins.LABEL { return }
-    if ends(i) { empty(&now) }
-    if i.op == ins.BR { join(i.s as *ins.Ins) }
+    if ends(i) { empty() }
+    if i.op == ins.BR { join(ins.label(i)) }
     if i.op == ins.JMP {
-        let t = i.s as *gen.Table
-        for j in 0..t.n { join(t.to[j]) }
+        let t = ins.table(i)
+        for j in 0..t.to.len { join(t.to[j]) }
     }
 }
 // and to that before it.
-fn through(i: *ins.Ins) {
+fn through(i: ref ins.Ins) {
     // Most are like this.
     if i.op < ins.TFR && i.mode < ins.SLOT {
-        now.r = ~ins.gives[i.op] & now.r | ins.takes[i.op]
+        now = ~ins.gives[i.op] & now | ins.takes[i.op]
         return
     }
-    now.r = ~ins.defs(i) & now.r | ins.uses(i)
+    now = ~ins.defs(i) & now | ins.uses(i)
     if i.mode >= ins.SLOT && let Some(v) = known(i) {
         let b = u8(1) << (u8(v.lo) & 7)
         let at = u8(v.lo) >> 3
-        if i.mode == ins.SLOTI || !ins.stores(i) { now.v[at] |= b } else if i.o == 0 && u16(width(i)) == v.size || v.flags & gen.TMP != 0 { now.v[at] &= ~b }
+        if i.mode == ins.SLOTI || !ins.stores(i) { now_v[at] |= b } else if i.o == 0 && u16(width(i)) == v.size || v.flags & gen.TMP != 0 { now_v[at] &= ~b }
     }
 }
-fn differ(o: *Need) -> bool {
-    if o.r != now.r { return true }
-    for j in 0..BITS { if o.v[j] != now.v[j] { return true } }
+fn differ(o: ref ins.Need) -> bool {
+    if o.r != now { return true }
+    for j in 0..ins.BITS { if o.v[j] != now_v[j] { return true } }
     return false
 }
 fn liveness() {
     for i in all() {
         if i.op == ins.LABEL {
-            empty(i.s as *Need)
+            let o = ins.need(i)
+            o.r = 0
+            for j in 0..ins.BITS { o.v[j] = 0 }
             i.push = 0
         }
     }
     var again = true
     while again {
         again = false
-        empty(&now)
+        empty()
         turn()
         while let Some(i) = up() {
             if i.op == ins.LABEL {
-                let o = i.s as *Need
+                let o = ins.need(i)
                 if differ(o) {
-                    o.* = now
+                    keep(o)
                     // Only a jump back has seen what was here before.
                     if i.push == 1 { again = true }
                 }
@@ -141,7 +145,7 @@ var more: bool
 // Two jumps or labels came to stand side by side: only then is there something new for `jumps`.
 var joined: bool
 fn dead() {
-    empty(&now)
+    empty()
     var hit = false
     more = false
     joined = false
@@ -150,9 +154,9 @@ fn dead() {
         behind(i)
         shorter(i)
         if i.op == ins.LABEL {
-            let o = i.s as *Need
+            let o = ins.need(i)
             if backs && i.push == 1 && differ(o) { more = true }
-            o.* = now
+            keep(o)
         } else if i.op < ins.LABEL && i.op != ins.PSHS && i.op != ins.LEAS && i.mode != ins.ABS && useless(i) {
             i.op = GONE
             hit = true
@@ -166,26 +170,26 @@ fn dead() {
     if hit { clean() }
 }
 // Another instruction that does the same and is shorter, as what it changes besides is not needed.
-fn shorter(i: *ins.Ins) {
+fn shorter(i: ref ins.Ins) {
     if i.op == ins.STD || i.op == ins.PSHS && i.r == ins.D {
         // From X, Y or U by way of D.
-        if now.r & ins.D == 0 && i.mode < ins.IXB && let Some(p) = above && p.op == ins.TFR && u8(p.o) == ins.D && p.r >= ins.X {
+        if now & ins.D == 0 && i.mode < ins.IXB && let Some(p) = above && p.op == ins.TFR && u8(p.o) == ins.D && p.r >= ins.X {
             if i.op == ins.PSHS { i.r = p.r } else {
                 i.op = ins.STX
                 if p.r == ins.U { i.op = ins.STU }
                 if p.r == ins.Y { i.op = ins.STY }
             }
         }
-    } else if i.op == ins.CMPB && i.mode == ins.IMM && now.r & (ins.B | ins.C) == 0 {
+    } else if i.op == ins.CMPB && i.mode == ins.IMM && now & (ins.B | ins.C) == 0 {
         if i.o == 1 { i.op = ins.DECB }
         if u8(i.o) == 255 { i.op = ins.INCB }
         if i.op != ins.CMPB { i.mode = ins.NO }
     } else if i.op == ins.LDD && i.mode == ins.IMM && i.o == 0 {
         // Two bytes with clra, clrb, which change the carry.
-        i.r = ins.C & ~now.r
+        i.r = ins.C & ~now
     }
 }
-fn useless(i: *ins.Ins) -> bool {
+fn useless(i: ref ins.Ins) -> bool {
     let writes = ins.stores(i) || ins.both(i)
     var idle = false
     var plain = false
@@ -193,11 +197,11 @@ fn useless(i: *ins.Ins) -> bool {
         plain = true
         idle = writes && !wanted(v)
     }
-    if ins.defs(i) & now.r == 0 && (!writes || idle) {
+    if ins.defs(i) & now == 0 && (!writes || idle) {
         // Behind a pointer there may be a device.
         return i.mode < ins.IX || i.mode > ins.EXTI || ins.is_lea(i.op)
     }
-    if idle && now.r & ins.C == 0 {
+    if idle && now & ins.C == 0 {
         // It only serves to set the flags.
         if i.op == ins.STB {
             i.op = ins.TSTB
@@ -212,12 +216,12 @@ fn useless(i: *ins.Ins) -> bool {
     return plain && read_back(i)
 }
 // Whether this one loads what the one above has just stored.
-fn read_back(i: *ins.Ins) -> bool {
+fn read_back(i: ref ins.Ins) -> bool {
     let Some(p) = above else { return false }
     return i.op <= ins.LDY && i.mode == ins.SLOT && p.op == i.op + ins.STA && p.mode == ins.SLOT && p.s == i.s && p.o == i.o && known(i) != None
 }
 // The first behind it that is still there.
-fn follows(i: *ins.Ins) -> Option<*ins.Ins> {
+fn follows(i: ref ins.Ins) -> Option<ref ins.Ins> {
     for k in from(i.next) { if k.op != GONE { return Some(k) } }
     return None
 }
@@ -227,9 +231,9 @@ fn lea_reg(op: u8) -> u8 {
     if op == ins.LEAU { return ins.U }
     return 0
 }
-fn stops(i: *ins.Ins) -> bool { return i.op >= ins.LABEL }
+fn stops(i: ref ins.Ins) -> bool { return i.op >= ins.LABEL }
 // Can step its register: r is not what it loads, stores or compares.
-fn can(i: *ins.Ins, r: u8) -> bool {
+fn can(i: ref ins.Ins, r: u8) -> bool {
     if ins.is_lea(i.op) { return false }
     let base = i.r
     i.r = 0
@@ -241,15 +245,15 @@ fn can(i: *ins.Ins, r: u8) -> bool {
 // What the labels need is known: `dead` came last and found nothing.
 fn steps() -> bool {
     var hit = false
-    empty(&now)
+    empty()
     // Whether X is needed behind the next one.
     var after = true
     turn()
     while let Some(l) = up() {
         behind(l)
         if let Some(k) = l.next && direct(l, k, after) { hit = true }
-        after = now.r & ins.X != 0
-        let flags = now.r & ins.NZV != 0
+        after = now & ins.X != 0
+        let flags = now & ins.NZV != 0
         // As it stands: what follows only makes less of it.
         through(l)
         if l.op == GONE { continue }
@@ -263,7 +267,7 @@ fn steps() -> bool {
         var size = d
         if !up { size = 0 - d }
         // Back to the earliest use with the right distance; the later ones can be adjusted.
-        var best: Option<*ins.Ins> = None
+        var best: Option<ref ins.Ins> = None
         for i in from(above) {
             if i.op == GONE { continue }
             if stops(i) || ins.defs(i) & r != 0 { break }
@@ -306,7 +310,7 @@ fn steps() -> bool {
     return hit
 }
 // `ldx slot` and `op ,x` without X afterwards: `op [slot]`. `after`: X is needed.
-fn direct(l: *ins.Ins, i: *ins.Ins, after: bool) -> bool {
+fn direct(l: ref ins.Ins, i: ref ins.Ins, after: bool) -> bool {
     if l.op != ins.LDX || l.mode != ins.SLOT || i.op >= ins.CLRA || i.mode != ins.IX || i.r != ins.X || i.o != 0 || i.op == ins.STX || ins.is_lea(i.op) || i.op != ins.LDX && after { return false }
     // The upper one has room for the variable.
     l.op = i.op
@@ -315,38 +319,39 @@ fn direct(l: *ins.Ins, i: *ins.Ins, after: bool) -> bool {
     return true
 }
 // The label that this one stands for: the last of a group, behind jumps that follow.
-fn real(l: *ins.Ins) -> *ins.Ins {
+fn real(l: ref ins.Ins) -> ref ins.Ins {
     var r = l
     for t in 0..8 {
         while let Some(k) = r.next && k.op == ins.LABEL { r = k }
         let Some(i) = r.next else { return r }
-        if i.op != ins.BR || i.r != 0x20 || i.s as *ins.Ins == r { return r }
-        r = i.s as *ins.Ins
+        if i.op != ins.BR || i.r != 0x20 || ins.label(i) == r { return r }
+        r = ins.label(i)
     }
     return r
 }
 // push: 1 for a label that somebody jumps back to, 2 for the others.
-fn goes(l: *ins.Ins) {
+fn goes(l: ref ins.Ins) {
     l.r = 1
     if l.push != 0 {
         backs = true
         l.push = 1
     }
 }
-fn jumps() -> bool {
+// Each jump goes to where one that it leads to would go.
+fn led() -> bool {
     var hit = false
-    var rest: Option<*ins.Ins> = Some(gen.head)
+    var rest: Option<ref ins.Ins> = Some(ins.head())
     while let Some(i) = rest {
         if i.op == ins.BR {
-            let t = real(i.s as *ins.Ins)
+            let t = real(ins.label(i))
             if i.r == 0x20 && let Some(k) = t.next && k.op == ins.RET {
                 i.op = ins.RET
                 i.mode = ins.NO
                 i.r = k.r
                 hit = true
             } else {
-                if t != i.s as *ins.Ins { hit = true }
-                i.s = t as u16
+                if t != ins.label(i) { hit = true }
+                i.s = ins.to(t)
             }
         }
         if i.op == ins.LABEL {
@@ -357,18 +362,44 @@ fn jumps() -> bool {
     }
     var tables = gen.tables
     while let Some(t) = tables {
-        for j in 0..t.n { t.to[j] = real(t.to[j]) }
+        for j in 0..t.to.len { t.to[j] = real(t.to[j]) }
         tables = t.next
     }
+    return hit
+}
+// Labels that nobody uses, and whether somebody goes to one that is above.
+fn unused() -> bool {
+    var hit = false
+    backs = false
+    for i in all() {
+        if i.op == ins.LABEL { i.push = 2 }
+        if i.op == ins.BR { goes(ins.label(i)) }
+        if i.op == ins.JMP {
+            let q = ins.table(i)
+            for j in 0..q.to.len { goes(q.to[j]) }
+        }
+    }
+    var rest: Option<ref ins.Ins> = Some(ins.head())
+    while let Some(i) = rest {
+        while let Some(k) = i.next && k.op == ins.LABEL && k.r == 0 {
+            i.next = k.next
+            hit = true
+        }
+        rest = i.next
+    }
+    return hit
+}
+fn jumps() -> bool {
+    var hit = led()
     // Over a jump; behind a jump; to the next instruction.
-    rest = Some(gen.head)
+    var rest: Option<ref ins.Ins> = Some(ins.head())
     while let Some(i) = rest {
         let Some(n) = i.next else { break }
         if i.op < ins.BR && n.op != ins.BR {
             rest = i.next
             continue
         }
-        if i.op == ins.BR && i.r != 0x20 && let Some(k) = i.next && k.op == ins.BR && k.r == 0x20 && k.next == Some(i.s as *ins.Ins) {
+        if i.op == ins.BR && i.r != 0x20 && let Some(k) = i.next && k.op == ins.BR && k.r == 0x20 && k.next == Some(ins.label(i)) {
             i.r ^= 1
             i.s = k.s
             i.next = k.next
@@ -384,7 +415,7 @@ fn jumps() -> bool {
         if let Some(k) = rest && k.op == ins.BR {
             var after = k.next
             while let Some(m) = after && m.op == ins.LABEL {
-                if m == k.s as *ins.Ins {
+                if m == ins.label(k) {
                     i.next = k.next
                     // The same one again.
                     rest = Some(i)
@@ -395,24 +426,7 @@ fn jumps() -> bool {
             }
         }
     }
-    // Labels that nobody uses, and whether somebody goes to one that is above.
-    backs = false
-    for i in all() {
-        if i.op == ins.LABEL { i.push = 2 }
-        if i.op == ins.BR { goes(i.s as *ins.Ins) }
-        if i.op == ins.JMP {
-            let q = i.s as *gen.Table
-            for j in 0..q.n { goes(q.to[j]) }
-        }
-    }
-    rest = Some(gen.head)
-    while let Some(i) = rest {
-        while let Some(k) = i.next && k.op == ins.LABEL && k.r == 0 {
-            i.next = k.next
-            hit = true
-        }
-        rest = i.next
-    }
+    if unused() { hit = true }
     return hit
 }
 
@@ -436,7 +450,7 @@ fn next(from: Option<ref tree.Var>) -> Option<ref tree.Var> {
     return n
 }
 // Whether the flags are needed from there on, as far as that is easy to see.
-fn flags_used(k: Option<*ins.Ins>) -> bool {
+fn flags_used(k: Option<ref ins.Ins>) -> bool {
     for i in from(k) {
         if i.op == GONE { continue }
         if ins.uses(i) & ins.NZV != 0 || stops(i) { return true }
@@ -455,18 +469,18 @@ fn in_a() -> bool {
     }
     return false
 }
-fn count_in_a(d: *ins.Ins, b: *ins.Ins, v: ref tree.Var) -> bool {
-    let top = b.s as *ins.Ins
-    if (top.s as *Need).r & ins.A != 0 { return false }
+fn count_in_a(d: ref ins.Ins, b: ref ins.Ins, v: ref tree.Var) -> bool {
+    let top = ins.label(b)
+    if ins.need(top).r & ins.A != 0 { return false }
     // From where it gets its number to the end of the loop: one label, no A. Nobody else
     // looks at it or comes to the label.
-    var m: Option<*ins.Ins> = None
-    var l = gen.head            // the one before that
+    var m: Option<ref ins.Ins> = None
+    var l = ins.head()            // the one before that
     var p = l
     var ahead = true            // not at the end of the loop yet
     var begun = false
     // Whether something looks at the flags of the store.
-    var asked = (top.s as *Need).r & ins.NZV != 0
+    var asked = ins.need(top).r & ins.NZV != 0
     for i in all() {
         if i == b { ahead = false }
         if i.mode >= ins.SLOT && let Some(k) = known(i) && k == v {
@@ -475,7 +489,7 @@ fn count_in_a(d: *ins.Ins, b: *ins.Ins, v: ref tree.Var) -> bool {
                 l = p
             } else if i != d { return false }
         }
-        if i.op == ins.BR && i.s as *ins.Ins == top && i != b { return false }
+        if i.op == ins.BR && ins.label(i) == top && i != b { return false }
         if m != None && ahead {
             if i.op == ins.BR && !begun { asked = true }
             if i == top { begun = true } else if stops(i) && i.op != ins.BR || (ins.uses(i) | ins.defs(i)) & ins.A != 0 { return false }
@@ -504,7 +518,7 @@ pub fn apart(a: ref tree.Var, b: ref tree.Var) -> bool { return a.last < b.first
 struct Placed { at: Option<ref tree.Var> } next next_placed
 fn next_placed(w: &mut Placed) -> Option<ref tree.Var> {
     let v = w.at
-    if let Some(k) = v { w.at = ((&k.lo) as *Option<ref tree.Var>).* }
+    if let Some(k) = v { w.at = ins.in_lo(k) }
     return v
 }
 var placed: Option<ref tree.Var>
@@ -530,7 +544,7 @@ fn pushes() {
     pushed = saved
     values = 0
     var touched: u8 = 0
-    for i in from(gen.head.next) {
+    for i in from(ins.head().next) {
         if stops(i) { break }
         if i.mode == ins.SLOT && (i.op == ins.STB || i.op == ins.STD || i.op == ins.STX) && i.o == 0 {
             let v = ins.variable(i)
@@ -626,7 +640,7 @@ struct Move { from: u8, to: u8 }
 const MOVES: u8 = 4
 var moves: [MOVES]Move
 var first: u8                   // how many
-var begin: Option<*ins.Ins>     // the one behind them
+var begin: Option<ref ins.Ins>     // the one behind them
 var home: u8                    // what the pointer in X is put into: Y, U or 0
 var fixed: bool                 // somebody has the address of what is in the frame
 var early: bool                 // it ends somewhere without a frame
@@ -634,24 +648,24 @@ var early: bool                 // it ends somewhere without a frame
 const LATE: u8 = 1              // the frame is there
 const MORE: u8 = 2              // somebody behind it needs the frame
 const FREE_: u8 = 4             // a way comes there on which nobody did
-fn is(l: *ins.Ins, what: u8) -> bool { return l.push & what != 0 }
+fn is(l: ref ins.Ins, what: u8) -> bool { return l.push & what != 0 }
 // True when that is news.
-fn tell(l: *ins.Ins, what: u8) -> bool {
+fn tell(l: ref ins.Ins, what: u8) -> bool {
     let news = !is(l, what)
     l.push |= what
     return news
 }
 // Where a jump may go: the labels one by one.
-fn target(i: *ins.Ins, j: u8) -> Option<*ins.Ins> {
-    if i.op == ins.BR && j == 0 { return Some(i.s as *ins.Ins) }
+fn target(i: ref ins.Ins, j: u8) -> Option<ref ins.Ins> {
+    if i.op == ins.BR && j == 0 { return Some(ins.label(i)) }
     if i.op == ins.JMP {
-        let t = i.s as *gen.Table
-        if j < u8(t.n) { return Some(t.to[j]) }
+        let t = ins.table(i)
+        if j < u8(t.to.len) { return Some(t.to[j]) }
     }
     return None
 }
 // Tells it to all of them, or asks (`tells` false) whether one has it.
-fn targets(i: *ins.Ins, what: u8, tells: bool) -> bool {
+fn targets(i: ref ins.Ins, what: u8, tells: bool) -> bool {
     var j: u8 = 0
     var r = false
     while let Some(l) = target(i, j) {
@@ -663,7 +677,7 @@ fn targets(i: *ins.Ins, what: u8, tells: bool) -> bool {
 fn entry() {
     first = 0
     home = 0
-    begin = gen.head.next
+    begin = ins.head().next
     while first < MOVES && let Some(i) = begin {
         var to: u8 = 0
         if i.mode == ins.IX && i.r == ins.X && i.o == 0 && (i.op == ins.LEAU || i.op == ins.LEAY) {
@@ -676,31 +690,31 @@ fn entry() {
     }
 }
 // Whether somebody from there on may want the parameter.
-fn lives(k: Option<*ins.Ins>, to: u8) -> bool {
+fn lives(k: Option<ref ins.Ins>, to: u8) -> bool {
     for i in from(k) {
         if i.op == GONE { continue }
         if i.op == ins.RET { return false }
         if to == 0 && (i.op == ins.LABEL || i.op == ins.BR || i.mode == ins.SLOT || i.mode == ins.SLOTI) || ins.uses(i) & to != 0 || i.op == ins.JMP { return true }
         if ins.defs(i) & to != 0 { return false }
-        if i.op == ins.LABEL { return (i.s as *Need).r & to != 0 }
+        if i.op == ins.LABEL { return ins.need(i).r & to != 0 }
         if i.op == ins.BR {
-            if ((i.s as *ins.Ins).s as *Need).r & to != 0 { return true }
+            if ins.need(ins.label(i)).r & to != 0 { return true }
             if ends(i) { return false }
         }
     }
     return true
 }
 // Whether it needs the frame for what it does itself.
-fn framed(i: *ins.Ins) -> bool { return i.op == ins.PSHS || i.op == ins.LEAS || i.mode == ins.SLOT || i.mode == ins.SLOTI || (ins.defs(i) | ins.uses(i)) & saved != 0 }
+fn framed(i: ref ins.Ins) -> bool { return i.op == ins.PSHS || i.op == ins.LEAS || i.mode == ins.SLOT || i.mode == ins.SLOTI || (ins.defs(i) | ins.uses(i)) & saved != 0 }
 // leax ,u
-fn no_step(i: *ins.Ins) -> bool { return i.op == ins.LEAX && i.mode == ins.IX && i.r == home && i.o == 0 }
+fn no_step(i: ref ins.Ins) -> bool { return i.op == ins.LEAX && i.mode == ins.IX && i.r == home && i.o == 0 }
 // Whether X does instead of `home`.
-fn by_x(i: *ins.Ins) -> bool {
+fn by_x(i: ref ins.Ins) -> bool {
     if home == 0 || i.op >= ins.LABEL || i.r != home || ins.defs(i) & saved != 0 { return false }
     if i.op == ins.TFR { return true }
     return i.mode >= ins.IX && i.mode <= ins.IXD && i.op != ins.STU && i.op != ins.STY && i.op != ins.CMPU && i.op != ins.CMPY
 }
-fn needs(i: *ins.Ins) -> bool {
+fn needs(i: ref ins.Ins) -> bool {
     if framed(i) && !by_x(i) { return true }
     if no_step(i) { return false }
     for m in &moves[..first] { if ins.defs(i) & m.from != 0 && lives(i.next, m.to) { return true } }
@@ -760,7 +774,7 @@ fn sweep(do: bool) -> bool {
             live = true
         } else {
             if late {
-                if i.op == ins.BR && i.o == 0 && !fixed && (i.s as *ins.Ins).push == FREE_ { mark = DROP }
+                if i.op == ins.BR && i.o == 0 && !fixed && ins.label(i).push == FREE_ { mark = DROP }
             } else if targets(i, LATE, false) || i.op != ins.BR && needs(i) { mark = MAKE } else if do && by_x(i) {
                 if no_step(i) && !flags_used(i.next) { i.op = GONE } else { i.r = ins.X }
             }
@@ -782,7 +796,7 @@ fn move() {
     // Stores change the flags, which somebody may look at where the frame is made. And what is
     // pushed has to be among the moves.
     var size: u16 = 0
-    for i in from(gen.head.next) {
+    for i in from(ins.head().next) {
         if Some(i) == begin { break }
         if i.op == GONE { size += ins.variable(i).size } else if i.mode == ins.SLOT { return }
     }
@@ -847,7 +861,7 @@ pub fn tidy() {
         rest = next(rest)
     }
     // What was known at the labels is not needed any more.
-    for i in all() { if i.op == ins.LABEL { i.s = mem.take(sizeof(Need)) as u16 } }
+    for i in all() { if i.op == ins.LABEL { ins.needs(i) } }
     settled = false
     for i in 0..12 {
         // One walk finds all that is of no use, unless there is a jump back.
@@ -912,7 +926,7 @@ fn tfr_code(r: u8) -> u8 {
         _ => return 0
     }
 }
-fn operand(i: *ins.Ins, idx: u8, ext: u8) {
+fn operand(i: ref ins.Ins, idx: u8, ext: u8) {
     match i.mode {
         ins.ABS => {
             code(i.op, ext)
@@ -956,7 +970,7 @@ fn gives_back(r: u8, size: u16, keep: u8) {
     } else { obj.byte(0x39) }
 }
 // Those that only do something to registers and memory.
-fn other(i: *ins.Ins, sym: u16, start: u16) {
+fn other(i: ref ins.Ins, sym: u16, start: u16) {
     match i.op {
         ins.TFR => {
             obj.byte(0x1f)
@@ -969,7 +983,7 @@ fn other(i: *ins.Ins, sym: u16, start: u16) {
         _ => {
             if i.op >= ins.CLRA { obj.byte(ins.first(i.op)) } else if ins.is_lea(i.op) { operand(i, 0, 0) } else if i.op >= ins.NEG { operand(i, 0x20, 0x30) } else if i.mode == ins.LAB {
                 code(i.op, 0)
-                obj.to_sym(sym, (i.s as *ins.Ins).o - start)
+                obj.to_sym(sym, ins.label(i).o - start)
             } else if i.op == ins.LDD && i.r == ins.C && i.mode == ins.IMM && i.o == 0 { obj.word(0x4f5f) } else if i.mode == ins.IMM {
                 code(i.op, 0)
                 if ins.is_word(i.op) { obj.word(i.o) } else { obj.byte(u8(i.o)) }
@@ -991,7 +1005,7 @@ fn make() {
         indexed(ins.S, 0 - locals, 0)
     }
     if !moved { return }
-    for i in from(gen.head.next) {
+    for i in from(ins.head().next) {
         if Some(i) == begin { break }
         if i.op == ins.LEAY {
             // tfr x,y: it leaves the flags as they are.
@@ -1023,7 +1037,7 @@ pub fn write(sym: u16) {
         again = false
         for i in all() {
             if i.op == ins.BR && i.push == 0 {
-                let far = ((i.s as *ins.Ins).o - i.o) as i16
+                let far = (ins.label(i).o - i.o) as i16
                 if far < -128 || far > 127 {
                     i.push = 1
                     again = true
@@ -1036,18 +1050,18 @@ pub fn write(sym: u16) {
     all_bytes(sym, start)
 }
 // A jump over one instruction of one byte: `brn` with that byte as its distance does nothing.
-fn over_one(i: *ins.Ins) -> bool {
+fn over_one(i: ref ins.Ins) -> bool {
     var seen = false
     for k in from(i.next) {
         if k.w & (MAKE | DROP) != 0 { return false }
-        if k == i.s as *ins.Ins { return seen }
+        if k == ins.label(i) { return seen }
         if k.op == ins.LABEL || k.op == GONE { continue }
         if seen || k.op < ins.CLRA || k.op > ins.SEX { return false }
         seen = true
     }
     return false
 }
-fn branch(i: *ins.Ins) {
+fn branch(i: ref ins.Ins) {
     if i.r == 0x20 && over_one(i) {
         obj.byte(0x21)
         i.o = obj.here
@@ -1056,18 +1070,18 @@ fn branch(i: *ins.Ins) {
     if i.push == 0 {
         obj.byte(i.r)
         i.o = obj.here + 1
-        obj.byte(u8((i.s as *ins.Ins).o - i.o))
+        obj.byte(u8(ins.label(i).o - i.o))
         return
     }
     if i.r == 0x20 { obj.byte(0x16) } else {
         obj.byte(0x10)
         obj.byte(i.r)
     }
-    obj.word((i.s as *ins.Ins).o - obj.here - 2)
+    obj.word(ins.label(i).o - obj.here - 2)
 }
 // Returns that are there already: where, or 0. The second gives 0 in B, the third 1.
 var ends_at: [3]u16
-fn return_of(i: *ins.Ins) -> u8 {
+fn return_of(i: ref ins.Ins) -> u8 {
     var k: u8 = 0
     var r = i
     if i.op == ins.CLRB { k = 1 } else if i.op == ins.LDB && i.mode == ins.IMM && i.o == 1 { k = 2 }
@@ -1079,14 +1093,39 @@ fn return_of(i: *ins.Ins) -> u8 {
 }
 var line: u16
 var owed: u16                   // what a call was given on the stack, when the return takes it away
+fn calls(i: ref ins.Ins, jump: u8) {
+    match i.mode {
+        ins.IMMS => {
+            obj.byte(0xbd - jump)
+            obj.to_sym(i.s, i.o)
+        }
+        ins.ABS => {
+            obj.byte(0xbd)
+            obj.word(i.o)
+        }
+        ins.IX => {
+            obj.byte(0xad)
+            indexed(u8(i.o), 0, 0)
+        }
+        ins.EXTI => {
+            obj.byte(0xad)
+            obj.byte(0x9f)
+            obj.to_sym(i.s, i.o)
+        }
+        _ => {
+            obj.byte(0xad)
+            indexed(ins.S, ins.variable(i).lo + i.o + u16(i.push), 0x10)
+        }
+    }
+}
 fn all_bytes(sym: u16, start: u16) {
     line = 0
     for e in &ends_at { e.* = 0 }
-    var rest: Option<*ins.Ins> = Some(gen.head)
+    var rest: Option<ref ins.Ins> = Some(ins.head())
     while let Some(i) = rest {
         rest = i.next
         if fun.marks != None && !obj.dry && i.op != ins.LABEL && i.op != GONE {
-            let l = ((i + 1) as *u16).*
+            let l = ins.line_of(i)
             if l != line { obj.record('L', l, obj.here) }
             line = l
         }
@@ -1112,7 +1151,7 @@ fn all_bytes(sym: u16, start: u16) {
             ins.LEAS => if let Some(k) = rest && k.op == ins.RET && k.w & (MAKE | DROP) == 0 { owed = i.o } else { other(i, sym, start) }
             ins.HELP => {
                 obj.byte(0xbd)
-                obj.to_sym(obj.symbols + u16(obj.find((i.s as *u8)[0..i.o])), 0)
+                obj.to_sym(obj.symbols + u16(obj.find(ins.name(i))), 0)
             }
             ins.CALL => {
                 // The last call can take over the return address.
@@ -1121,29 +1160,7 @@ fn all_bytes(sym: u16, start: u16) {
                     jump = 0x3f
                     rest = k.next
                 }
-                match i.mode {
-                    ins.IMMS => {
-                        obj.byte(0xbd - jump)
-                        obj.to_sym(i.s, i.o)
-                    }
-                    ins.ABS => {
-                        obj.byte(0xbd)
-                        obj.word(i.o)
-                    }
-                    ins.IX => {
-                        obj.byte(0xad)
-                        indexed(u8(i.o), 0, 0)
-                    }
-                    ins.EXTI => {
-                        obj.byte(0xad)
-                        obj.byte(0x9f)
-                        obj.to_sym(i.s, i.o)
-                    }
-                    _ => {
-                        obj.byte(0xad)
-                        indexed(ins.S, ins.variable(i).lo + i.o + u16(i.push), 0x10)
-                    }
-                }
+                calls(i, jump)
             }
             ins.JMP => {
                 obj.byte(0x6e)
@@ -1155,7 +1172,7 @@ fn all_bytes(sym: u16, start: u16) {
     var tables = gen.tables
     while let Some(t) = tables {
         t.label.o = obj.here
-        for k in 0..t.n { obj.to_sym(sym, t.to[k].o - start) }
+        for k in 0..t.to.len { obj.to_sym(sym, t.to[k].o - start) }
         tables = t.next
     }
 }

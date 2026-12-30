@@ -1,12 +1,14 @@
 // Writes what this stage found out, as it is in memory: the next one makes trees of it for those
 // behind it (self/borrow/src/trees.ku). The first values of variables are written here.
-unsafe
 use mem
 use lex
+use spot
 use token
 use why
 use sy
+use syms
 use fr
+use make
 use decl
 use ops
 use expr
@@ -14,25 +16,21 @@ use file
 use raw
 use oops
 
-fn b(x: u8) {
-    mem.code[mem.n] = x
-    mem.n += 1
-    if mem.n & 15 == 0 { mem.room() }
-}
+fn b(x: u8) { mem.add(x) }
 fn w(x: u16) {
     b(u8(x >> 8))
     b(u8(x))
 }
 fn n(x: u16) { if x < 128 { b(u8(x)) } else { w(x | 0x8000) } }
 // The number of a function or a variable of the program; `val` has one more.
-pub fn id(s: *sy.Sym) -> u16 {
+pub fn id(s: ref sy.Sym) -> u16 {
     if s.val == 0 {
         file.ids += 1
         s.val = file.ids
     }
     return s.val - 1
 }
-fn check(e: *fr.Node) {
+fn check(e: ref fr.Node) {
     var v = e.val
     let h = fr.high(e)
     let below = fr.how(e) == 1
@@ -56,23 +54,23 @@ fn check(e: *fr.Node) {
         _ => {}
     }
     if !ok {
-        lex.bad(why.THIS_NUMBER_DOES)
+        spot.bad(why.THIS_NUMBER_DOES)
     }
 }
 
 // What comes next belongs to this one.
-pub fn known(kind: u8, s: *sy.Sym) {
+pub fn known(kind: u8, s: ref sy.Sym) {
     file.byte(kind)
-    file.word(s as u16)
+    file.word(syms.number(s))
     file.text(lex.called())
 }
 // A function: all that was made of it lies from mem.high on.
-pub fn function(s: *sy.Sym, body: Option<*fr.St>, end: u16) {
-    var line = lex.line
+pub fn function(s: ref sy.Sym, body: Option<ref fr.St>, end: u16) {
+    var line = spot.line
     // What print writes is a call, now that all types are known.
     var rest = expr.shows
     while let Some(x) = rest {
-        lex.line = x.line
+        spot.line = x.line
         x.of.a = expr.shown(x.of)
         rest = x.next
     }
@@ -80,10 +78,10 @@ pub fn function(s: *sy.Sym, body: Option<*fr.St>, end: u16) {
     known('F', s)
     file.word(line)
     file.word(fr.first)
-    file.word(body as u16)
-    file.word(fr.closures as u16)
+    file.word(raw.where(body))
+    file.word(raw.closures())
     file.byte(u8(sy.owns))
-    raw.write((&fr.fun) as *u8, sizeof(fr.Fun))
+    raw.fun()
     // The types of this function, and the trees.
     raw.types(sy.temps, u8(sy.TYPES))
     file.word(mem.high)
@@ -98,10 +96,10 @@ pub fn rest() {
     let at = file.here()
     file.byte(oops.count)
     file.word(file.ids)
-    file.word(lex.files as u16)
-    file.word(lex.count)
-    file.word(u16(lex.text_at >> 16))
-    file.word(u16(lex.text_at))
+    file.word(spot.files as u16)
+    file.word(spot.count)
+    file.word(u16(spot.text_at >> 16))
+    file.word(u16(spot.text_at))
     file.byte(u8(sy.owners) | u8(sy.nodes) << 1)
     raw.types(0, sy.types)
     file.word(mem.at(0) as u16)
@@ -116,11 +114,11 @@ pub fn again() {
 // The first value of a variable: runs of bytes with their length before them.
 var run: u16
 fn d(x: u8) {
-    if run == 0xffff || mem.code[run] == 253 {
+    if run == 0xffff || mem.made()[run] == 253 {
         run = mem.n
         b(0)
     }
-    mem.code[run] += 1
+    mem.made()[run] += 1
     b(x)
 }
 // Two of them.
@@ -132,8 +130,11 @@ fn dd(x: u16) {
 fn elements(t: u8, most: u16) -> u16 {
     var i: u16 = 0
     while lex.tok != ']' {
-        if i == most { lex.bad(why.THE_LIST_HAS) }
+        if i == most { spot.bad(why.THE_LIST_HAS) }
+        // Nothing of it is needed once it is written.
+        let was = mem.high
         data(sy.to(t))
+        mem.high = was
         i += 1
         if !lex.eat(',') { break }
     }
@@ -144,7 +145,7 @@ fn data(ty: u8) {
     let t = ty
     let k = sy.k(t)
     if k == sy.ARR && lex.eat('[') {
-        if elements(t, 0xffff) != sy.n(t) { lex.bad(why.THE_ARRAY_HAS) }
+        if elements(t, 0xffff) != sy.n(t) { spot.bad(why.THE_ARRAY_HAS) }
         return
     }
     if k == sy.LIST && lex.eat('[') {
@@ -155,21 +156,36 @@ fn data(ty: u8) {
         d(0)
         let at = mem.n - 1
         let i = elements(t, n)
-        mem.code[at] = u8(i)
-        if n > 255 { mem.code[at - 1] = u8(i >> 8) }
+        mem.made()[at] = u8(i)
+        if n > 255 { mem.made()[at - 1] = u8(i >> 8) }
         for j in 0..(n - i) * sy.size(sy.to(t)) { d(0) }
         return
     }
     value(expr.expr(), t)
 }
+fn text(p: []u8, k: u8, t: u8, its: u8) {
+    if k < sy.PTR || k > sy.SLICE || sy.k(sy.to(t)) != sy.U8 { syms.differ(t, its) }
+    let l = p.len
+    if k == sy.ARR {
+        for i in 0..sy.n(t) { if i < l { d(p[i]) } else { d(0) } }
+        return
+    }
+    let i = file.string(p)
+    b(255)
+    n(i)
+    run = 0xffff
+    if k == sy.SLICE {
+        dd(l)
+    }
+}
 // A value that was read, for a place of type `ty`.
-fn value(v: *fr.Node, ty: u8) {
+fn value(v: ref fr.Node, ty: u8) {
     var e = v
     var t = ty
     var k = sy.k(t)
     if e.op == fr.MAKE && (k == sy.STRUCT || k == sy.TUPLE) {
-        fr.same(e, t)
-        for a in fr.items((e as *fr.Call).args) {
+        make.same(e, t)
+        for a in fr.items(fr.as_call(e).args) {
             value(a.a, sy.res(a.a.ty))
         }
         return
@@ -181,8 +197,8 @@ fn value(v: *fr.Node, ty: u8) {
     }
     if e.op == fr.MAKE && sy.niche(t) != 0 {
         // A pointer, or none.
-        fr.same(e, t)
-        let Some(a) = (e as *fr.Call).args else {
+        make.same(e, t)
+        let Some(a) = fr.as_call(e).args else {
             dd(0)
             return
         }
@@ -191,43 +207,30 @@ fn value(v: *fr.Node, ty: u8) {
         k = sy.k(t)
     }
     if e.op == fr.ADDR && sy.k(e.ty) == sy.FUN {
-        fr.same(e, t)
+        make.same(e, t)
         b(254)
-        n(id(e.a.a as *sy.Sym))
+        n(id(fr.as_sym(e.a.a)))
         run = 0xffff
         return
     }
     if e.op == fr.STR {
-        if k < sy.PTR || k > sy.SLICE || sy.k(sy.to(t)) != sy.U8 { sy.differ(t, e.ty) }
-        let l = (e as *fr.Text).len
-        let p = e.val as *u8
-        if k == sy.ARR {
-            for i in 0..sy.n(t) { if i < l { d(p[i]) } else { d(0) } }
-            return
-        }
-        let i = file.string(p[0..l])
-        b(255)
-        n(i)
-        run = 0xffff
-        if k == sy.SLICE {
-            dd(l)
-        }
+        text(fr.as_text(e).text, k, t, e.ty)
         return
     }
     let c = ops.fit(e, t)
-    if c.op != fr.CONST { lex.bad(why.EXPECTED_A_CONSTANT) }
+    if c.op != fr.CONST { spot.bad(why.EXPECTED_A_CONSTANT) }
     check(c)
     if sy.size(t) == 4 {
         dd(fr.high(c))
     }
     if sy.size(t) >= 2 { dd(c.val) } else { d(u8(c.val)) }
 }
-pub fn variable(s: *sy.Sym) {
-    fr.first_value(s)
+pub fn variable(s: ref sy.Sym) {
+    make.first_value(s)
     run = 0xffff
-    fr.strict = true
+    make.strict = true
     data(s.ty)
-    fr.strict = false
+    make.strict = false
     b(0)
     known('D', s)
     file.word(mem.n)

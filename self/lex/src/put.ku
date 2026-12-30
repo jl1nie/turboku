@@ -1,19 +1,17 @@
 // Tokens on their way out. They gather in memory until a declaration is over: what the next
 // stage needs first can still go in front.
-unsafe
 use mem
 use save
 use long
 use lex
+use names
 use token
 
 // How much is written.
 pub var low: u16
 pub var high: u16
 pub fn b(x: u8) {
-    mem.code[mem.n] = x
-    mem.n += 1
-    if mem.n & 15 == 0 { mem.room() }
+    mem.add(x)
 }
 pub fn w(x: u16) {
     b(u8(x >> 8))
@@ -29,16 +27,16 @@ pub fn flush() {
 }
 
 pub var count: u8                   // of files
-pub fn number(n: *lex.Name) -> u8 {
+pub fn number(n: ref names.Name) -> u8 {
     if n.file != 0 { return n.file - 1 }
     if count == token.FILES { lex.bad("too many files") }
-    lex.files[count] = n
+    lex.files[count] = Some(n)
     count += 1
     n.file = count
     return count - 1
 }
 // ---- constants ----
-pub fn find(n: *lex.Name, f: u8) -> Option<*lex.Const> {
+pub fn find(n: ref names.Name, f: u8) -> Option<ref names.Const> {
     var rest = n.consts
     while let Some(c) = rest && c.file != f { rest = c.next }
     return rest
@@ -48,7 +46,7 @@ fn typed(ty: u8, val: u16) {
     b(ty)
     w(val)
 }
-pub fn named(m: *lex.Name) {
+pub fn named(m: ref names.Name) {
     m.used = lex.file + 1
     b(token.NAME)
     n(m.n)
@@ -124,7 +122,7 @@ pub fn take() {
     match t {
         token.NAME => {
             // A main that gives one goes through con.failed.
-            if lex.name.n == token.ERROR && lex.file == 1 { needs("con", 3) }
+            if lex.word == token.ERROR && lex.file == 1 { needs("con") }
             if name(dot || plain) { return }
         }
         token.NUM => {
@@ -140,20 +138,20 @@ pub fn take() {
             for i in 0..lex.size { b(lex.text[i]) }
         }
         _ => {
-            if t == token.PRINT { needs("con", 3) }
+            if t == token.PRINT { needs("con") }
             if t == token.PRINT || t == token.FORMAT {
-                needs("fmt", 3)
-                needs("str", 3)
+                needs("fmt")
+                needs("str")
             }
             b(t)
         }
     }
     next()
 }
-fn needs(s: *u8, n: u8) { uses |= u32(1) << number(lex.intern(s, n)) }
+fn needs(s: []u8) { uses |= u32(1) << number(names.intern(s)) }
 // Writes a name, or the constant that it is. True when the token behind it is there already.
 fn name(as_it_is: bool) -> bool {
-    let m = lex.name
+    let m = lex.name()
     if as_it_is {
         b(token.NAME)
         n(m.n)
@@ -171,7 +169,7 @@ fn name(as_it_is: bool) -> bool {
     return true
 }
 // `file.NAME`
-fn named_file(m: *lex.Name) {
+fn named_file(m: ref names.Name) {
     let f = file_of(m)
     lex.next()
     if f == NOBODY || lex.tok != '.' {
@@ -179,7 +177,7 @@ fn named_file(m: *lex.Name) {
         return
     }
     lex.next()
-    if lex.tok == token.NAME && let Some(c) = find(lex.name, f) {
+    if lex.tok == token.NAME && let Some(c) = find(lex.name(), f) {
         if !c.public { lex.bad("this constant is not pub") }
         typed(c.ty, c.val)
         lex.next()
@@ -188,12 +186,12 @@ fn named_file(m: *lex.Name) {
     named(m)
     b('.')
     if lex.tok == token.NAME {
-        named(lex.name)
+        named(lex.name())
         lex.next()
     }
 }
 const NOBODY: u8 = 255
-fn file_of(m: *lex.Name) -> u8 {
+fn file_of(m: ref names.Name) -> u8 {
     if m.file < 2 || uses & u32(1) << (m.file - 1) == 0 { return NOBODY }
     return m.file - 1
 }

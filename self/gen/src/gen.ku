@@ -133,16 +133,17 @@ fn wrote(p: ref tree.Ex) {
     written = Some(p)
     there = mem.n
 }
-fn label(l: *out.Label) {
+fn label(l: ref out.Label) {
     out.label(l)
     there = 0
     moved = 0
     held = None
     flags = false
     // Alive if something jumps here.
-    dead = dead && !out.used(l)
+    dead = dead && !l.used
 }
-fn jump(l: *out.Label) {
+fn go(l: Option<ref out.Label>) { if let Some(x) = l { jump(x) } }
+fn jump(l: ref out.Label) {
     if !dead { out.branch(0x20, l) }
     dead = true
 }
@@ -909,7 +910,7 @@ fn shift(op: u8, a: ref tree.Ex, c: ref tree.Ex, n: u8) {
 }
 
 // Jumps to `l` if the condition is `when`.
-fn cond(x: ref tree.Ex, l: *out.Label, when: bool) {
+fn cond(x: ref tree.Ex, l: ref out.Label, when: bool) {
     let e = plain(x)
     match e {
         Un(a, op) => if op == tree.NOT {
@@ -944,7 +945,7 @@ fn cond(x: ref tree.Ex, l: *out.Label, when: bool) {
     if !flags { b(0x5d) }
     out.branch(0x26 ^ u8(!when), l)
 }
-fn compare(p: u8, x: ref tree.Ex, y: ref tree.Ex, l: *out.Label, when: bool) {
+fn compare(p: u8, x: ref tree.Ex, y: ref tree.Ex, l: ref out.Label, when: bool) {
     var op = p
     var a = x
     var c = y
@@ -1023,7 +1024,7 @@ fn asks(e: ref tree.Ex) -> bool {
         _ => return false
     }
 }
-fn cond_now(x: ref tree.Ex, l: *out.Label, when: bool) {
+fn cond_now(x: ref tree.Ex, l: ref out.Label, when: bool) {
     if calls(x) == 0 || asks(x) {
         cond(x, l, when)
         return
@@ -1294,12 +1295,12 @@ fn stmts(l: Option<ref tree.St>) {
     }
 }
 // Where a list goes that does nothing else.
-fn away(l: Option<ref tree.St>) -> Option<*out.Label> {
+fn away(l: Option<ref tree.St>) -> Option<ref out.Label> {
     let Some(s) = l else { return None }
     match s {
-        Break => return Some(out.on_break)
-        Continue => return Some(out.on_continue)
-        Ret(e) => if e == None && (saved != 0 || frame != 0) { return Some(out.leave) }
+        Break => return out.on_break
+        Continue => return out.on_continue
+        Ret(e) => if e == None && (saved != 0 || frame != 0) { return out.leave }
         _ => {}
     }
     return None
@@ -1327,9 +1328,9 @@ fn stmt(s: ref tree.St) {
         }
         If(&i) => if_(&i)
         Loop(&p) => loop_(&p)
-        Break => jump(out.on_break)
+        Break => go(out.on_break)
         Never => dead = true
-        Continue => jump(out.on_continue)
+        Continue => go(out.on_continue)
         Ret(e) => {
             if let Some(a) = e {
                 let x = ready(a)
@@ -1375,7 +1376,7 @@ fn returns() {
     if saved == 0 && frame == 0 {
         b(0x39)
         dead = true
-    } else { jump(out.leave) }
+    } else { go(out.leave) }
 }
 fn if_(i: &tree.If) {
     var way = away(i.then)
@@ -1414,21 +1415,23 @@ fn loop_(s: &tree.Loop) {
     let old_continue = out.on_continue
     let top = out.fresh()
     let test = out.fresh()
-    out.on_break = out.fresh()
-    out.on_continue = out.fresh()
-    if let Some(c) = s.top { if s.bottom == None { jump(test) } else { cond_now(c, out.on_break, false) } }
-    if !dead || out.used(test) {
+    let end = out.fresh()
+    let next = out.fresh()
+    out.on_break = Some(end)
+    out.on_continue = Some(next)
+    if let Some(c) = s.top { if s.bottom == None { jump(test) } else { cond_now(c, end, false) } }
+    if !dead || test.used {
         label(top)
         dead = false
         stmts(s.body)
-        label(out.on_continue)
+        label(next)
         stmts(s.step)
         label(test)
         if !dead {
             if let Some(c) = s.bottom { cond_now(c, top, true) } else if let Some(c) = s.top { cond_now(c, top, true) } else { jump(top) }
         }
     }
-    label(out.on_break)
+    label(end)
     out.on_break = old_break
     out.on_continue = old_continue
 }
@@ -1611,7 +1614,8 @@ pub fn function(sym: u16, body: Option<ref tree.St>) {
     depth = 0
     held = None
     dead = false
-    out.leave = out.fresh()
+    let end = out.fresh()
+    out.leave = Some(end)
     // Where the values come from.
     let env = fun.ret & 16 != 0
     var acc: Option<ref tree.Var> = None
@@ -1695,8 +1699,8 @@ pub fn function(sym: u16, body: Option<ref tree.St>) {
         rest = p.next
     }
     stmts(body)
-    if out.used(out.leave) { label(out.leave) }
-    if !dead || out.used(out.leave) {
+    if end.used { label(end) }
+    if !dead || end.used {
         stack_up()
         if saved != 0 { b2(0x35, saved | 0x80) } else { b(0x39) }
     }

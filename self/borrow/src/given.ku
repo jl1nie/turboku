@@ -5,7 +5,6 @@
 //     for each function that others can call and that has something to do with one:
 //         its name, how many words, and these: see facts.ku. Variables have numbers from 0 on
 //     0
-unsafe
 use disk
 use facts
 use mem
@@ -18,13 +17,14 @@ pub var count: u16              // of the variables
 var data: []u8 = ""
 const MOST: u16 = 2000
 pub fn load(path: *u8) {
+    let from = mem.low
     let to = mem.bytes(MOST)
     let Some(d) = disk.open(str.from(path)) else { say.bad("cannot open the facts of the library") }
     var file = Some(d)
     let n = disk.read(&file, to)
     if n < 5 || n == MOST || to[0] != 'K' || to[1] != 1 || to[n - 1] != 0 { say.bad("the facts of the library are damaged") }
     mem.give(MOST - n)
-    data = to[..n]
+    data = mem.since(from)
     count = word(2)
 }
 fn word(p: u16) -> u16 { return u16(data[p]) << 8 | u16(data[p + 1]) }
@@ -48,21 +48,22 @@ pub fn function(id: u16, name: []u8, symbols: u16) {
 }
 
 // ---- writing ----
-struct Name { next: Option<*Name>, id: u16, text: []u8 }
-var names: Option<*Name>
+struct Name { next: Option<ref Name>, id: u16, text: []u8 } new mem.keep
+var names: Option<ref Name>
 var ids: u16
 pub fn start(n: u16) { ids = n }
 pub fn name(id: u16, text: []u8) {
-    let t = mem.keep(text.len)
-    for i in 0..text.len { t[i] = text[i] }
-    let n = mem.keep(sizeof(Name)) as *Name
-    n.* = Name(names, id, t[0..text.len])
-    names = Some(n)
+    let from = mem.low
+    let t = mem.bytes(text.len)
+    for (i, c) in text.enumerate() { t[i] = c }
+    names = Some(new Name(names, id, mem.since(from)))
 }
 pub fn write(path: *u8) {
     // Which variables there are to be told of, and their new numbers.
-    let number = mem.keep(ids * 2) as *u16
-    for i in 0..ids { number[i] = 0xffff }
+    let from = mem.low
+    mem.bytes(ids * 2)
+    let number = mem.words(from)
+    for x in &number { x.* = 0xffff }
     var many: u16 = 0
     var rest = names
     while let Some(f) = rest {

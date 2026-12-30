@@ -1,7 +1,6 @@
 // The stage of ku for FUZIX that makes programs better:  ku-opt IN OUT [-l]
 //
 // With -l all functions stay, also those that nobody calls: a library is made.
-unsafe
 use store
 use fun
 use con
@@ -24,26 +23,25 @@ fn main(args: []mut *u8) -> u8 {
         return 1
     }
     mem.start(3840)
-    let whole = args.len > 3 && args[3][1] == 'l'
+    let whole = args.len > 3 && str.eq(str.from(args[3]), "-l")
     let next_ = 3 + u16(whole)
     load.open(args[1])
     let n = load.word()
-    syms.all = (mem.keep(n * sizeof(syms.Sy)) as *syms.Sy)[0..n]
-    for i in 0..n { syms.all[i] = syms.Sy(0, 0, 0, 0, 0, 0, 0) }
+    syms.start(n)
     // Where everything is, and who calls whom.
     var lines: u32 = 0
     loop {
         let k = load.byte()
         if k == 0 { break }
         let at = load.here() - 1
-        let s = &syms.all[load.num()]
-        s.at = at
-        s.kind = k
+        let i = load.num()
+        syms.all[i].at = at
+        syms.all[i].kind = k
         let m = mem.high
         let l = mem.low
         let name = load.text()
         match k {
-            'G' => s.size = load.word()
+            'G' => syms.all[i].size = load.word()
             'D' => {
                 load.word()
                 loop {
@@ -57,12 +55,13 @@ fn main(args: []mut *u8) -> u8 {
                 for i in 0..load.num() { load.byte() }
             }
             'F' => {
-                if whole || str.eq(name, "main") { s.flags = syms.NEED }
+                if whole || str.eq(name, "main") { syms.all[i].flags = syms.NEED }
                 say.where = name
                 let start = load.here()
                 let b = fun.function()
                 opt.lent = 0
                 opt.map(b, opt.CALLS)
+                let s = &syms.all[i]
                 s.lent = opt.lent
                 s.ret = fun.ret
                 s.size = u16(load.here() - start) - fun.extra
@@ -106,22 +105,21 @@ fn main(args: []mut *u8) -> u8 {
     return 0
 }
 fn write(i: u16) {
-    let s = &syms.all[i]
-    s.flags |= syms.DONE
+    syms.all[i].flags |= syms.DONE
     let m = mem.high
     let l = mem.low
     mem.had = m - l
-    symbol(s, i)
+    symbol(i)
     mem.high = m
     mem.low = l
 }
-fn symbol(s: *syms.Sy, i: u16) {
-    load.go(s.at)
+fn symbol(i: u16) {
+    load.go(syms.all[i].at)
     save.byte(load.byte())
     save.num(load.num())
     let name = load.text()
     save.text(name)
-    match s.kind {
+    match syms.all[i].kind {
         'G' => save.word(load.word())
         'D' => {
             save.word(load.word())
@@ -144,7 +142,7 @@ fn symbol(s: *syms.Sy, i: u16) {
         }
         'F' => {
             say.where = name
-            s.flags |= syms.ACTIVE
+            syms.all[i].flags |= syms.ACTIVE
             var b = fun.function()
             b = inline.all(b)
             b = opt.clean(b)
@@ -155,7 +153,7 @@ fn symbol(s: *syms.Sy, i: u16) {
             for v in tree.vars(fun.vars) {
                 v.reg = u8(v.uses == 0 && v.first == 0 && !opt.is_param(v))
             }
-            s.flags &= ~syms.ACTIVE
+            syms.all[i].flags &= ~syms.ACTIVE
             store.function(fun.ret, fun.vars, fun.params, b)
         }
         _ => {}

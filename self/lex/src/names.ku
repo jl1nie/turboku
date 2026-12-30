@@ -1,0 +1,82 @@
+// The names in the source files. The text of each stands behind it in memory, and the names one
+// behind the other in the order of their numbers.
+unsafe
+use mem
+use save
+use token
+
+pub struct Name { next: Option<ref Name>, consts: Option<ref Const>, n: u16, tok: u8, len: u8, used: u8, file: u8 } new room
+// A constant whose value is a number, in the file `file`.
+pub struct Const { next: Option<ref Const>, file: u8, public: bool, ty: u8, val: u16 } new mem.take
+const SIZE: u8 = 10             // of a Name
+const LEN: u8 = 7               // where `len` is in it
+var heads: [64]Option<ref Name>
+var first: u16
+pub var count: u16
+
+// Room for one, and for its text.
+var more: u16
+fn room(k: u16) -> *u8 { return mem.keep(k + more) }
+fn place(n: ref Name) -> *u8 { return (&n.next) as *u8 }
+pub fn text(n: ref Name) -> []u8 from static { return (place(n) + SIZE)[0..u16(n.len)] }
+pub fn intern(s: []u8) -> ref Name {
+    var h: u8 = 0
+    for c in s { h = h + h + c }
+    return known(s, h)
+}
+// With h from all of its characters.
+pub fn known(s: []u8, h: u8) -> ref Name {
+    let head = heads[h & 63]
+    let n = u8(s.len)
+    let from = &s[0]
+    var rest = head
+    var before: Option<ref Name> = None
+    while let Some(p) = rest {
+        if p.len == n {
+            var a = place(p) + SIZE
+            var b = from
+            var k = n
+            while k != 0 && a.* == b.* {
+                a += 1
+                b += 1
+                k -= 1
+            }
+            if k == 0 {
+                if let Some(o) = before {
+                    // It goes in front: who was here comes again.
+                    o.next = p.next
+                    p.next = head
+                    heads[h & 63] = rest
+                }
+                return p
+            }
+        }
+        before = rest
+        rest = p.next
+    }
+    more = s.len
+    let p = new Name(head, None, count, token.NAME, n, 0, 0)
+    if count == 0 { first = place(p) as u16 }
+    count += 1
+    let t = place(p) + SIZE
+    for i in 0..n { t[i] = from[i] }
+    heads[h & 63] = Some(p)
+    return p
+}
+// Where the text of each name starts, behind these numbers, and where the last one ends.
+pub fn write() {
+    save.word(count)
+    var at: u16 = 0
+    var p = first as *u8
+    for i in 0..count {
+        save.word(at)
+        at += u16(p[LEN])
+        p += SIZE + p[LEN]
+    }
+    save.word(at)
+    p = first as *u8
+    for i in 0..count {
+        save.bytes((p + SIZE)[0..u16(p[LEN])])
+        p += SIZE + p[LEN]
+    }
+}

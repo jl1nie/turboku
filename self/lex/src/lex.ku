@@ -1,89 +1,39 @@
 // Source files as tokens, and the names in them.
-unsafe
 use os
 use disk
 use con
-use mem
 use long
 use token
-use say
+use names
+use str
 
-let given: *u8 = "? min max abs panic assert replace len main _ prelude bool u8 i8 u16 i16 u32 i32 Option next push pop clear map filter enumerate zip rev step_by sum count fold any all con fmt putc str putn write digits long yes one from fill add end Error failed "
-let more: *u8 = "drop unsafe static new ref "
-let words: *u8 = "fn let var const struct if else while loop for in break continue return match true false null as sizeof enum own use pub mut extern print format "
+let given: []u8 = "? min max abs panic assert replace len main _ prelude bool u8 i8 u16 i16 u32 i32 Option next push pop clear map filter enumerate zip rev step_by sum count fold any all con fmt putc str putn write digits long yes one from fill add end Error failed "
+let more: []u8 = "drop unsafe static new ref "
+let words: []u8 = "fn let var const struct if else while loop for in break continue return match true false null as sizeof enum own use pub mut extern print format "
 
-// The text follows the struct.
-pub struct Name { next: Option<*Name>, consts: Option<*Const>, n: u16, tok: u8, len: u8, used: u8, file: u8 }
-// A constant whose value is a number, in the file `file`.
-pub struct Const { next: Option<*Const>, file: u8, public: bool, ty: u8, val: u16 }
-var heads: [64]Option<*Name>
-pub var first = say.NOWHERE as *Name //  they are one behind the other
-pub var count: u16
-
-// ---- names ----
-pub fn text_of(n: *Name) -> *u8 { return (n + 1) as *u8 }
-pub fn intern(s: *u8, n: u8) -> *Name {
-    var h: u8 = 0
-    for i in 0..n { h = h + h + s[i] }
-    return known(s, n, h)
-}
-// With h from all of its characters.
-fn known(s: *u8, n: u8, h: u8) -> *Name {
-    let at = &heads[h & 63]
-    var from = at               // what leads to p
-    while let Some(p) = from.* {
-        if p.len == n {
-            var a = text_of(p)
-            var b = s
-            var k = n
-            while k != 0 && a.* == b.* {
-                a += 1
-                b += 1
-                k -= 1
-            }
-            if k == 0 {
-                if from != at {
-                    // It goes in front: who was here comes again.
-                    from.* = p.next
-                    p.next = at.*
-                    at.* = Some(p)
-                }
-                return p
-            }
-        }
-        from = &p.next
-    }
-    let p = mem.keep(sizeof(Name) + u16(n)) as *Name
-    if count == 0 { first = p }
-    p.* = Name(at.*, None, count, token.NAME, n, 0, 0)
-    count += 1
-    let t = text_of(p)
-    for i in 0..n { t[i] = s[i] }
-    at.* = Some(p)
-    return p
-}
-fn list(s: *u8, word: u8) {
-    var p = s
+fn list(s: []u8, word: u8) {
     var t = word
-    while p.* != 0 {
-        var n: u8 = 0
-        while p[n] != ' ' { n += 1 }
-        let w = intern(p, n)
-        w.tok = t
-        if t != token.NAME { t += 1 }
-        p += n
-        p += 1
+    var from: u16 = 0
+    for (i, c) in s.enumerate() {
+        if c == ' ' {
+            names.intern(s[from..i]).tok = t
+            if t != token.NAME { t += 1 }
+            from = i + 1
+        }
     }
 }
 pub fn start() {
-    files = mem.keep(u16(token.FILES) * 2) as **Name
     list(given, token.NAME)
     list(more, token.NAME)
     list(words, token.FN)
 }
 
 // ---- files ----
-pub var files = say.NOWHERE as **Name
+pub var files: [token.FILES]Option<ref names.Name>
+pub fn name_of(f: u8) -> []u8 {
+    if let Some(n) = files[f] { return names.text(n) }
+    return ""
+}
 pub var file: u8                // the one being read
 pub var dirs: []*u8
 // The first files stay open for the second time, as opening one costs a lot. Those behind them
@@ -93,10 +43,10 @@ var sources: [HELD + 1]Option<os.File>
 fn slot(f: u8) -> u16 { return u16(if f < HELD { f } else { HELD }) }
 var path: [80]u8
 var plen: u8
-fn put(s: *u8, n: u8) {
-    for i in 0..n {
+fn put(s: []u8) {
+    for c in s {
         if plen < 79 {
-            path[plen] = s[i]
+            path[plen] = c
             plen += 1
         }
     }
@@ -107,9 +57,9 @@ var place_of: [token.FILES]u8     // the folder in which it is
 pub fn open(f: u8, first: bool) {
     file = f
     line = 1
-    at = &buf[FRONT]
+    at = FRONT
     end = at
-    end.* = 0
+    buf[end] = 0
     ends = false
     nest = 0
     deep = 0
@@ -127,17 +77,15 @@ pub fn open(f: u8, first: bool) {
 pub fn close(f: u8) { sources[slot(f)] = None }
 fn in_(d: *u8, f: u8) -> Result<os.File, u8> {
     plen = 0
-    var n: u8 = 0
-    while d[n] != 0 { n += 1 }
-    put(d, n)
-    put("/", 1)
-    put(text_of(files[f]), files[f].len)
-    put(".ku", 3)
+    put(str.from(d))
+    put("/")
+    put(name_of(f))
+    put(".ku")
     return os.open(path[..u16(plen)], os.READ)
 }
 fn none(f: u8, t: []u8) -> ! {
     con.putc('\'')
-    con.write(text_of(files[f])[0..u16(files[f].len)])
+    con.write(name_of(f))
     con.write(t)
     os.exit(1)
 }
@@ -159,26 +107,27 @@ fn look(f: u8) -> bool {
 // room for a name that began in what was read before.
 const FRONT: u16 = 64
 var buf: [321]u8
-var at = say.NOWHERE as *u8     // in buf
-var end = say.NOWHERE as *u8
+var at: u16                     // in buf
+var end: u16
 // At a 0: whether there is more now.
 fn more_() -> bool {
     if at != end { return false }
     let n = disk.read(&sources[slot(file)], buf[FRONT..320])
     if n == 0 { return false }
-    at = &buf[FRONT]
+    at = FRONT
     end = at + n
-    end.* = 0
+    buf[end] = 0
     return true
 }
 pub fn peek() -> u8 {
-    if at.* == 0 { more_() }
-    return at.*
+    let c = buf[at]
+    if c != 0 || !more_() { return c }
+    return buf[at]
 }
 fn step() { if at != end { at += 1 } }
 
 pub fn place() {
-    con.write(text_of(files[file])[0..u16(files[file].len)])
+    con.write(name_of(file))
     con.write(".ku:")
     con.putn(line)
     con.write(": ")
@@ -192,7 +141,13 @@ pub fn bad(t: []u8) -> ! {
 
 // ---- tokens ----
 pub var tok: u8
-pub var name = say.NOWHERE as *Name
+var last: Option<ref names.Name>
+pub var word: u16               // its number
+// The name at hand, or the last one.
+pub fn name() -> ref names.Name {
+    if let Some(n) = last { return n }
+    bad("expected a name")
+}
 pub var text: [256]u8
 pub var size: u8
 pub var line: u16
@@ -217,19 +172,19 @@ let kinds: [256]u8 = [
 ]
 fn letter(c: u8) -> bool { return kinds[c] == 1 }
 fn digit(c: u8) -> bool { return kinds[c] == 2 }
-fn word() {
+fn name_here() -> ref names.Name {
     var from = at
     var p = from
     var h: u8 = 0
     loop {
-        let d = p.*
+        let d = buf[p]
         if kinds[d] == 0 {
             if p != end { break }
-            let n = p as u16 - from as u16
+            let n = p - from
             if n >= 60 { break }
             // What there is of it goes in front of what comes.
-            let to = &buf[FRONT - n]
-            for i in 0..n { to[i] = from[i] }
+            let to = FRONT - n
+            for i in 0..n { buf[to + i] = buf[from + i] }
             at = p
             if !more_() { break }
             p = at
@@ -240,16 +195,15 @@ fn word() {
         p += 1
     }
     at = p
-    let n = p as u16 - from as u16
-    if n >= 60 { bad("this name is too long") }
-    name = known(from, u8(n), h)
+    if p - from >= 60 { bad("this name is too long") }
+    return names.known(buf[from..p], h)
 }
 fn comment() {
     var p = at
     loop {
-        while p.* != '\n' && p.* != 0 { p += 1 }
+        while buf[p] != '\n' && buf[p] != 0 { p += 1 }
         at = p
-        if p.* != 0 { return }
+        if buf[p] != 0 { return }
         if p == end {
             if !more_() { return }
             p = at
@@ -372,7 +326,7 @@ pub fn next() {
         return
     }
     loop {
-        var c = at.*
+        var c = buf[at]
         if c == 0 { c = peek() }
         if c == ' ' || c == '\t' || c == '\r' { at += 1 } else if c == '\n' {
             if inside { bad("a value in a text ends with a }") }
@@ -393,7 +347,7 @@ pub fn next() {
             comment()
         } else { break }
     }
-    let c = at.*
+    let c = buf[at]
     ends = true
     if inside {
         if c == '\\' || c == '"' { bad("a value in a text ends with a }") }
@@ -411,8 +365,10 @@ pub fn next() {
         }
     }
     if letter(c) {
-        word()
-        tok = name.tok
+        let n = name_here()
+        last = Some(n)
+        word = n.n
+        tok = n.tok
         if tok >= token.PRINT {
             if peek() != '(' || around != 0 || before == '.' || before == token.FN { tok = token.NAME } else { around = deep + 1 }
         }

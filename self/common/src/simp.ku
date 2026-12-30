@@ -2,11 +2,8 @@
 // what comes out, so a tree is never handed over twice.
 use tree
 use look
+use piece
 
-pub fn int(w: u8, v: u16) -> ref tree.Ex {
-    if w == 1 { return tree.int(1, v & 255) }
-    return tree.int(2, v)
-}
 fn sx(v: u16, w: u8) -> i16 {
     if w == 1 { return i16(i8(v)) }
     return v as i16
@@ -24,7 +21,7 @@ fn bitwise(op: u8) -> bool { return op >= tree.AND && op <= tree.XOR }
 pub fn lo(e: ref tree.Ex) -> ref tree.Ex {
     if e.w == 1 { return e }
     match e {
-        Int(v) => return int(1, v)
+        Int(v) => return piece.int(1, v)
         Load(a, &mut off) => if !look.is_io(a) {
             e.w = 1
             off += 1
@@ -41,7 +38,7 @@ pub fn lo(e: ref tree.Ex) -> ref tree.Ex {
         Bin(a, b, op) => match op {
             tree.ADD | tree.SUB | tree.MUL | tree.AND | tree.OR | tree.XOR => return bin(op, 1, lo(a), lo(b))
             tree.SHL => if let Int(k) = b {
-                if k >= 8 { if look.idle(a) { return int(1, 0) } } else { return bin(op, 1, lo(a), b) }
+                if k >= 8 { if look.idle(a) { return piece.int(1, 0) } } else { return bin(op, 1, lo(a), b) }
             }
             _ => {}
         }
@@ -51,25 +48,21 @@ pub fn lo(e: ref tree.Ex) -> ref tree.Ex {
 }
 pub fn hi(e: ref tree.Ex) -> ref tree.Ex {
     match e {
-        Int(v) => return int(1, v >> 8)
+        Int(v) => return piece.int(1, v >> 8)
         Load(a, _) => if !look.is_io(a) {
             e.w = 1
             return e
         }
-        Un(a, op) => if op == tree.ZEXT && look.idle(a) { return int(1, 0) }
+        Un(a, op) => if op == tree.ZEXT && look.idle(a) { return piece.int(1, 0) }
         Bin(a, b, op) => if bitwise(op) { return bin(op, 1, hi(a), hi(b)) }
         _ => {}
     }
     return un(tree.HI, 1, e)
 }
-pub fn zext(e: ref tree.Ex) -> ref tree.Ex {
-    if let Int(v) = e { return int(2, v) }
-    return un(tree.ZEXT, 2, e)
-}
 pub fn plus(a: ref tree.Ex, c: u16) -> ref tree.Ex {
     if c == 0 { return a }
     match a {
-        Int(v) => return int(2, v + c)
+        Int(v) => return piece.int(2, v + c)
         Addr(_, &mut off) | Frame(_, &mut off) => {
             off += c
             return a
@@ -77,24 +70,16 @@ pub fn plus(a: ref tree.Ex, c: u16) -> ref tree.Ex {
         Bin(x, y, op) => if op == tree.ADD && let Int(v) = y {
             let k = v + c
             if k == 0 { return x }
-            return two(tree.ADD, 2, x, int(2, k))
+            return two(tree.ADD, 2, x, piece.int(2, k))
         }
         _ => {}
     }
-    return two(tree.ADD, 2, a, int(2, c))
+    return two(tree.ADD, 2, a, piece.int(2, c))
 }
-// The constant part of the address of a load or a store stands beside it.
-pub fn place(a: &mut ref tree.Ex, off: &mut u16) {
-    if let Bin(x, y, op) = a && op == tree.ADD && let Int(v) = y {
-        off += v
-        a = x
-    }
-}
-
 // ---- one node whose parts are simple already ----
 pub fn simp(e: ref tree.Ex) -> ref tree.Ex {
     match e {
-        Load(&mut a, &mut off) => place(&a, &off)
+        Load(&mut a, &mut off) => piece.place(&a, &off)
         Un(a, op) => return unary(e, op, a)
         Bin(a, b, op) => {
             if op >= tree.LAND {
@@ -128,7 +113,7 @@ fn unary(e: ref tree.Ex, op: u8, a: ref tree.Ex) -> ref tree.Ex {
                 Local(_) | Addr(_, _) | Frame(_, _) | Call(_) => return e
                 Bin(x, y, o) => if o >= tree.SHRU && o <= tree.SHRS && let Int(k) = y {
                     if k == 8 { return hi(x) }
-                    if k > 8 && o == tree.SHRU { return bin(tree.SHRU, 1, hi(x), int(1, k - 8)) }
+                    if k > 8 && o == tree.SHRU { return bin(tree.SHRU, 1, hi(x), piece.int(1, k - 8)) }
                     return e
                 }
                 _ => {}
@@ -147,10 +132,10 @@ fn unary(e: ref tree.Ex, op: u8, a: ref tree.Ex) -> ref tree.Ex {
     }
     if let Int(v) = a {
         match op {
-            tree.NEG => return int(w, 0 - v)
-            tree.COM => return int(w, ~v)
-            tree.ZEXT => return int(2, v)
-            _ => return int(2, sx(v, 1) as u16)
+            tree.NEG => return piece.int(w, 0 - v)
+            tree.COM => return piece.int(w, ~v)
+            tree.ZEXT => return piece.int(2, v)
+            _ => return piece.int(2, sx(v, 1) as u16)
         }
     }
     if op == tree.NEG && let Un(x, o) = a && o == tree.NEG { return x }
@@ -164,7 +149,7 @@ fn not(e: ref tree.Ex, a: ref tree.Ex) -> ref tree.Ex {
             if op >= tree.EQ { return cmp(op ^ 1, x, y) }
         }
         Un(x, op) => if op == tree.NOT { return x }
-        Int(v) => return int(1, u16(v == 0))
+        Int(v) => return piece.int(1, u16(v == 0))
         _ => {}
     }
     return e
@@ -195,7 +180,7 @@ fn both(op: u8, w: u8, x: u16, y: u16) -> ref tree.Ex {
         tree.SHRU => if y < 16 { v = x >> u8(y) }
         tree.SHRS => v = (a >> u8(min(y, 15))) as u16
         _ => {
-            if y == 0 { return two(op, w, int(w, x), int(w, y)) }
+            if y == 0 { return two(op, w, piece.int(w, x), piece.int(w, y)) }
             match op {
                 tree.DIVU => v = x / y
                 tree.REMU => v = x % y
@@ -204,7 +189,7 @@ fn both(op: u8, w: u8, x: u16, y: u16) -> ref tree.Ex {
             }
         }
     }
-    return int(w, v)
+    return piece.int(w, v)
 }
 fn widened(e: ref tree.Ex) -> Option<ref tree.Ex> {
     if let Un(a, op) = e && op == tree.ZEXT { return Some(a) }
@@ -218,10 +203,10 @@ pub fn bin(op: u8, w: u8, a: ref tree.Ex, b: ref tree.Ex) -> ref tree.Ex {
     if let Int(c) = b && let Some(r) = by(op, w, a, b, c) { return r }
     if w == 2 {
         if op == tree.AND {
-            if let Some(x) = widened(a) { return zext(bin(op, 1, x, lo(b))) }
-            if let Some(y) = widened(b) { return zext(bin(op, 1, lo(a), y)) }
+            if let Some(x) = widened(a) { return piece.zext(bin(op, 1, x, lo(b))) }
+            if let Some(y) = widened(b) { return piece.zext(bin(op, 1, lo(a), y)) }
         }
-        if (op == tree.OR || op == tree.XOR || op == tree.DIVU || op == tree.REMU) && let Some(x) = widened(a) && let Some(y) = widened(b) { return zext(bin(op, 1, x, y)) }
+        if (op == tree.OR || op == tree.XOR || op == tree.DIVU || op == tree.REMU) && let Some(x) = widened(a) && let Some(y) = widened(b) { return piece.zext(bin(op, 1, x, y)) }
     }
     if let Un(y, o) = b && o == tree.NEG {
         if op == tree.ADD { return bin(tree.SUB, w, a, y) }
@@ -234,11 +219,11 @@ fn by(op: u8, w: u8, a: ref tree.Ex, b: ref tree.Ex, c: u16) -> Option<ref tree.
     let all: u16 = 0xffff >> (16 - w * 8)
     let p = power(c)
     match op {
-        tree.SUB => return Some(bin(tree.ADD, w, a, int(w, 0 - c)))
+        tree.SUB => return Some(bin(tree.ADD, w, a, piece.int(w, 0 - c)))
         tree.ADD | tree.OR | tree.XOR => if c == 0 { return Some(a) }
         tree.SHL | tree.SHRU | tree.SHRS => {
             if c == 0 { return Some(a) }
-            if op != tree.SHRS && c >= u16(w) * 8 && look.idle(a) { return Some(int(w, 0)) }
+            if op != tree.SHRS && c >= u16(w) * 8 && look.idle(a) { return Some(piece.int(w, 0)) }
         }
         tree.AND => {
             if c == all { return Some(a) }
@@ -246,21 +231,21 @@ fn by(op: u8, w: u8, a: ref tree.Ex, b: ref tree.Ex, c: u16) -> Option<ref tree.
         }
         tree.MUL => {
             if c == 0 && look.idle(a) { return Some(b) }
-            if p != 255 { return Some(bin(tree.SHL, w, a, int(1, u16(p)))) }
+            if p != 255 { return Some(bin(tree.SHL, w, a, piece.int(1, u16(p)))) }
         }
-        tree.DIVU => if p != 255 { return Some(bin(tree.SHRU, w, a, int(1, u16(p)))) }
+        tree.DIVU => if p != 255 { return Some(bin(tree.SHRU, w, a, piece.int(1, u16(p)))) }
         tree.DIVS => if c == 1 { return Some(a) }
-        tree.REMU => if p != 255 { return Some(bin(tree.AND, w, a, int(w, c - 1))) }
+        tree.REMU => if p != 255 { return Some(bin(tree.AND, w, a, piece.int(w, c - 1))) }
         _ => {}
     }
     // Together with a number inside.
     if let Bin(x, y, o) = a && o == op && let Int(d) = y {
         match op {
-            tree.ADD => return Some(bin(op, w, x, int(w, c + d)))
-            tree.AND => return Some(bin(op, w, x, int(w, c & d)))
-            tree.OR => return Some(bin(op, w, x, int(w, c | d)))
-            tree.XOR => return Some(bin(op, w, x, int(w, c ^ d)))
-            tree.SHL | tree.SHRU => return Some(bin(op, w, x, int(1, c + d)))
+            tree.ADD => return Some(bin(op, w, x, piece.int(w, c + d)))
+            tree.AND => return Some(bin(op, w, x, piece.int(w, c & d)))
+            tree.OR => return Some(bin(op, w, x, piece.int(w, c | d)))
+            tree.XOR => return Some(bin(op, w, x, piece.int(w, c ^ d)))
+            tree.SHL | tree.SHRU => return Some(bin(op, w, x, piece.int(1, c + d)))
             _ => {}
         }
     }
@@ -271,19 +256,14 @@ fn by(op: u8, w: u8, a: ref tree.Ex, b: ref tree.Ex, c: u16) -> Option<ref tree.
         }
     }
     if w == 2 {
-        if op == tree.SHRU && c >= 8 { return Some(zext(bin(op, 1, hi(a), int(1, c - 8)))) }
-        if op == tree.AND && c < 256 { return Some(zext(bin(op, 1, lo(a), int(1, c)))) }
-        if let Some(x) = widened(a) && (op == tree.SHRU || (op == tree.OR || op == tree.XOR || op == tree.DIVU || op == tree.REMU) && c < 256) { return Some(zext(bin(op, 1, x, int(1, c)))) }
+        if op == tree.SHRU && c >= 8 { return Some(piece.zext(bin(op, 1, hi(a), piece.int(1, c - 8)))) }
+        if op == tree.AND && c < 256 { return Some(piece.zext(bin(op, 1, lo(a), piece.int(1, c)))) }
+        if let Some(x) = widened(a) && (op == tree.SHRU || (op == tree.OR || op == tree.XOR || op == tree.DIVU || op == tree.REMU) && c < 256) { return Some(piece.zext(bin(op, 1, x, piece.int(1, c)))) }
     }
     return None
 }
 fn unsigned(op: u8) -> u8 {
     if op >= tree.LTS { return op - 4 }
-    return op
-}
-pub fn swapped(op: u8) -> u8 {
-    if op >= tree.LTS { return tree.LTS + tree.GTS - op }
-    if op >= tree.LTU { return tree.LTU + tree.GTU - op }
     return op
 }
 const GEU: u8 = 35
@@ -307,8 +287,8 @@ pub fn known(op: u8, w: u8, x: u16, y: u16) -> bool {
 pub fn cmp(op: u8, x: ref tree.Ex, y: ref tree.Ex) -> ref tree.Ex {
     let w = x.w
     if let Int(v) = x {
-        if let Int(u) = y { return int(1, u16(known(op, w, v, u))) }
-        return cmp(swapped(op), y, x)
+        if let Int(u) = y { return piece.int(1, u16(known(op, w, v, u))) }
+        return cmp(piece.swapped(op), y, x)
     }
     if let Int(c) = y { return against(op, x, y, c) }
     if w == 2 && let Un(a, o) = x && let Un(b, p) = y && o == p {
@@ -325,42 +305,42 @@ fn against(o: u8, x: ref tree.Ex, y: ref tree.Ex, n: u16) -> ref tree.Ex {
     let signed = op >= tree.LTS
     if w == 2 && let Un(a, u) = x {
         if u == tree.ZEXT {
-            if c < 256 { return cmp(unsigned(op), a, int(1, c)) }
+            if c < 256 { return cmp(unsigned(op), a, piece.int(1, c)) }
             if look.idle(x) {
                 // Any value from 0 to 255 answers the same.
                 let above = !signed || (c as i16) > 0
-                if op <= tree.NE { return int(1, u16(op == tree.NE)) }
+                if op <= tree.NE { return piece.int(1, u16(op == tree.NE)) }
                 let less = op == tree.LTU || op == LEU || op == tree.LTS || op == LES
-                return int(1, u16(less == above))
+                return piece.int(1, u16(less == above))
             }
         }
-        if u == tree.SEXT && c + 128 < 256 && (op <= tree.NE || signed) { return cmp(op, a, int(1, c)) }
+        if u == tree.SEXT && c + 128 < 256 && (op <= tree.NE || signed) { return cmp(op, a, piece.int(1, c)) }
     }
     let s = sx(c, w)
     let all: u16 = 0xffff >> (16 - w * 8)
     match op {
         tree.GTU => {
-            if c == 0 { op = tree.NE } else if c == all { if look.idle(x) { return int(1, 0) } } else {
+            if c == 0 { op = tree.NE } else if c == all { if look.idle(x) { return piece.int(1, 0) } } else {
                 // One form for each border, so that equal questions look equal.
                 op = GEU
                 c += 1
             }
         }
         LEU => {
-            if c == 0 { op = tree.EQ } else if c == all { if look.idle(x) { return int(1, 1) } } else {
+            if c == 0 { op = tree.EQ } else if c == all { if look.idle(x) { return piece.int(1, 1) } } else {
                 op = tree.LTU
                 c += 1
             }
         }
         tree.LTU => {
-            if c == 0 && look.idle(x) { return int(1, 0) }
+            if c == 0 && look.idle(x) { return piece.int(1, 0) }
             if c == 1 {
                 op = tree.EQ
                 c = 0
             }
         }
         GEU => {
-            if c == 0 && look.idle(x) { return int(1, 1) }
+            if c == 0 && look.idle(x) { return piece.int(1, 1) }
             if c == 1 {
                 op = tree.NE
                 c = 0
@@ -378,18 +358,18 @@ fn against(o: u8, x: ref tree.Ex, y: ref tree.Ex, n: u16) -> ref tree.Ex {
     }
     c &= all
     if c == 0 && op <= tree.NE && let Bin(a, b, p) = x && p == tree.AND && let Int(m) = b {
-        if w == 2 && m & 255 == 0 { return cmp(op, bin(tree.AND, 1, hi(a), int(1, m >> 8)), int(1, 0)) }
-        if w == 1 && m == 0x80 { return cmp(if_(op == tree.EQ, GES, tree.LTS), a, int(1, 0)) }
+        if w == 2 && m & 255 == 0 { return cmp(op, bin(tree.AND, 1, hi(a), piece.int(1, m >> 8)), piece.int(1, 0)) }
+        if w == 1 && m == 0x80 { return cmp(if_(op == tree.EQ, GES, tree.LTS), a, piece.int(1, 0)) }
     }
     // The sign is in the high byte.
     if c == 0 && w == 2 && (op == tree.LTS || op == GES) {
         match x {
-            Local(_) | Load(_, _) => return two(op, 1, hi(x), int(1, 0))
+            Local(_) | Load(_, _) => return two(op, 1, hi(x), piece.int(1, 0))
             _ => {}
         }
     }
     if c == n { return two(op, 1, x, y) }
-    return two(op, 1, x, int(w, c))
+    return two(op, 1, x, piece.int(w, c))
 }
 fn if_(c: bool, a: u8, b: u8) -> u8 {
     if c { return a }

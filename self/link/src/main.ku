@@ -54,7 +54,6 @@ fn address(w: u16) -> u16 {
 fn too_much() -> ! { bad("the program needs too much memory") }
 var main_: u16 = 0xffff
 var gives: bool                 // it has a result
-// What the symbols are. Gives where the code of the functions ends.
 fn record_all() -> u16 {
     let start = ORG + parts.length(0)
     var r: u8 = 0
@@ -131,6 +130,39 @@ fn clean(name: *u8) {
     files.remove(name, 'k', '1')
     files.remove(name, 'k', '2')
 }
+// What the symbols are. Gives where the code of the functions ends.
+fn sizes(name: *u8) -> u16 {
+    files.open(&files.syms, name, 's')
+    files.get(&files.syms)
+    symbols = files.word(&files.syms)
+    files.word(&files.syms)
+    where = mem.bytes(symbols * 2)
+    how = mem.bytes(symbols)
+    for h in &how { h.* = 0 }
+    let end = record_all()
+    files.close(&files.syms, name, 's')
+    if main_ == 0xffff { bad("there is no fn main") }
+    return end
+}
+// The header, and whether main gives a number.
+fn header(size: u16) {
+    let h = parts.body(0)
+    parts.data[h + 6] = u8(size >> 8)
+    parts.data[h + 7] = u8(size)
+    parts.data[h + 10] = u8(rest >> 8)
+    parts.data[h + 11] = u8(rest)
+    if gives { parts.data[h + parts.length(0) - 6] = 0x12 }
+}
+fn done(size: u16, last: u16, one: bool, wanted: bool) {
+    con.putn(size)
+    con.write(" bytes, memory up to ")
+    con.puthex(last)
+    if one {
+        con.write("; with kur ")
+        con.putn(os9.bytes())
+    } else if wanted { con.write("; too big for one file with kur") }
+    con.write("\n")
+}
 fn main(args: []*u8) -> u8 {
     if args.len < 3 {
         con.write("ku-link OUT PARTS [-] [-m KUR] [CODE]\n")
@@ -156,16 +188,7 @@ fn main(args: []*u8) -> u8 {
         } else if str.eq(a, "-") { tidy = true } else { ahead.load(args[i]) }
         i += 1
     }
-    files.open(&files.syms, name, 's')
-    files.get(&files.syms)
-    symbols = files.word(&files.syms)
-    files.word(&files.syms)
-    where = mem.bytes(symbols * 2)
-    how = mem.bytes(symbols)
-    for h in &how { h.* = 0 }
-    let end = record_all()
-    files.close(&files.syms, name, 's')
-    if main_ == 0xffff { bad("there is no fn main") }
+    let end = sizes(name)
     // Where everything is: the code of functions, the parts, variables without a value.
     files.open(&files.code, name, 't')
     files.open(&files.refs, name, 'r')
@@ -183,14 +206,8 @@ fn main(args: []*u8) -> u8 {
     let last = ahead.rest(top + rest)
     rest = last - top
     if last < top || last > 0xdc00 { too_much() }
-    // The header, and whether main gives a number.
-    let h = parts.body(0)
     let size = here - ORG
-    parts.data[h + 6] = u8(size >> 8)
-    parts.data[h + 7] = u8(size)
-    parts.data[h + 10] = u8(rest >> 8)
-    parts.data[h + 11] = u8(rest)
-    if gives { parts.data[h + parts.length(0) - 6] = 0x12 }
+    header(size)
     let entry = address(main_)
     var one = false
     if let Some(k) = kur { one = os9.fits(k, name, size, last) }
@@ -208,13 +225,6 @@ fn main(args: []*u8) -> u8 {
     files.close(&files.code, name, 't')
     files.close(&files.refs, name, 'r')
     if tidy { clean(name) }
-    con.putn(size)
-    con.write(" bytes, memory up to ")
-    con.puthex(last)
-    if one {
-        con.write("; with kur ")
-        con.putn(os9.bytes())
-    } else if let Some(_) = kur { con.write("; too big for one file with kur") }
-    con.write("\n")
+    done(size, last, one, kur != None)
     return 0
 }

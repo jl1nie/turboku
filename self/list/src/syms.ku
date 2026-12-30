@@ -1,17 +1,14 @@
 // The symbols of the program: names from the file between the stages, places from OUT.s.
-unsafe
 use mem
 use say
 use load
 use fun
 use files
 use line
+use table
 
 pub const ORG: u16 = 0x0100
-// kind: F a function, D a variable with a value, S a text, G a variable without one, X written
-// in assembly or in the library made ahead. at: the address, of G the size.
-pub struct Sym { kind: u8, at: u16, name: []u8 }
-pub var all: *Sym = say.NOWHERE as *Sym
+pub var all: []mut table.Sym
 pub var count: u16
 var routines: [32][]u8
 pub var first: u16              // where the first function is
@@ -19,12 +16,13 @@ pub var first: u16              // where the first function is
 pub fn names(tree: *u8) {
     load.open(tree)
     count = load.word()
-    all = mem.keep(count * sizeof(Sym)) as *Sym
-    for s in &all[..count] { s.kind = 0 }
+    all = table.room(count)
+    for s in &all { s.kind = 0 }
     loop {
         let k = load.byte()
         if k == 0 { break }
-        let s = one(load.num())
+        let n = load.num()
+        let s = &all[check(n)]
         let high = mem.high
         let low = mem.low
         s.kind = k
@@ -57,9 +55,9 @@ pub fn names(tree: *u8) {
     }
     load.close()
 }
-pub fn one(n: u16) -> *Sym {
+fn check(n: u16) -> u16 {
     if n >= count { say.bad("the file between the stages is damaged") }
-    return &all[n]
+    return n
 }
 // The next record of OUT.s: its kind, and what it is about.
 pub var a: u16
@@ -70,10 +68,10 @@ pub fn record() -> u8 {
     b = files.word(&files.syms)
     return k
 }
-fn text(n: u16) -> []u8 {
-    let p = mem.keep(n)
-    for i in 0..n { p[i] = files.byte(&files.syms) }
-    return p[0..n]
+fn text(n: u16) -> []u8 from static {
+    let to = mem.bytes(n)
+    for c in &to { c.* = files.byte(&files.syms) }
+    return to
 }
 pub fn places() {
     var r: u16 = 0
@@ -81,7 +79,7 @@ pub fn places() {
         let k = record()
         if k == 'E' || k == 0 { return }
         match k {
-            'A' => one(a).at = first + b
+            'A' => all[check(a)].at = first + b
             'X' => for i in 0..b { files.byte(&files.syms) }
             'N' => {
                 if r == 32 { say.bad("too many routines") }
@@ -119,7 +117,7 @@ pub fn put(n: u16, more: u16) {
 // Variables without a value come behind everything else.
 pub fn variables() {
     line.end()
-    for s in &all[..count] {
+    for s in &all {
         if s.kind == 'G' {
             line.put(s.name)
             line.putc(':')

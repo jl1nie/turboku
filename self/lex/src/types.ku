@@ -19,6 +19,47 @@ const LIST: u8 = 150
 let simple: [8][]u8 = ["nothing", "bool", "u8", "i8", "u16", "i16", "u32", "i32"]
 
 // Shows the one at the start of `t`; gives where the text goes on.
+fn tuple(t: []u8, from: u16, last: u8) -> u16 {
+    var at = from
+    con.putc('(')
+    for i in '1'..last {
+        if i != '1' { at += 2 }
+        at += show(t[at..])
+        con.write(", ")
+    }
+    at += show(t[at..])
+    con.putc(')')
+    return at
+}
+fn named(t: []u8, from: u16) -> u16 {
+    var at = from
+    if t[at] == VOID { return at + 2 }
+    con.putc('<')
+    at += show(t[at..])
+    if t[at] == VOID { at += 1 } else {
+        con.write(", ")
+        at += show(t[at..])
+    }
+    con.putc('>')
+    return at
+}
+fn function(t: []u8, from: u16) -> u16 {
+    var at = from
+    con.write("fn(")
+    while t[at] != VOID {
+        // How it is lent: not, to read or to write.
+        if t[at + 1] != '0' { con.putc('&') }
+        if t[at + 1] == '2' { con.write("mut ") }
+        at += 2
+        at += show(t[at..])
+        if t[at] != VOID { con.write(", ") }
+    }
+    con.putc(')')
+    at += 1
+    if t[at] == VOID { return at + 1 }
+    con.write(" -> ")
+    return at + show(t[at..])
+}
 pub fn show(t: []u8) -> u16 {
     let k = t[0]
     if k < PTR {
@@ -38,45 +79,12 @@ pub fn show(t: []u8) -> u16 {
             con.putc(']')
         }
         CLO => con.putc('&')
-        TUPLE => {
-            con.putc('(')
-            for i in '1'..more[0] {
-                if i != '1' { at += 2 }
-                at += show(t[at..])
-                con.write(", ")
-            }
-            at += show(t[at..])
-            con.putc(')')
-            return at
-        }
+        TUPLE => return tuple(t, at, more[0])
         STRUCT | ENUM => {
             con.write(more)
-            if t[at] == VOID { return at + 2 }
-            con.putc('<')
-            at += show(t[at..])
-            if t[at] == VOID { at += 1 } else {
-                con.write(", ")
-                at += show(t[at..])
-            }
-            con.putc('>')
-            return at
+            return named(t, at)
         }
-        FUN => {
-            con.write("fn(")
-            while t[at] != VOID {
-                // How it is lent: not, to read or to write.
-                if t[at + 1] != '0' { con.putc('&') }
-                if t[at + 1] == '2' { con.write("mut ") }
-                at += 2
-                at += show(t[at..])
-                if t[at] != VOID { con.write(", ") }
-            }
-            con.putc(')')
-            at += 1
-            if t[at] == VOID { return at + 1 }
-            con.write(" -> ")
-            return at + show(t[at..])
-        }
+        FUN => return function(t, at)
         _ => {
             if k == INT { con.write("an integer") } else if k == COND { con.write("a let") } else { con.write("an unknown type") }
             return at + 2

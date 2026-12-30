@@ -3,6 +3,7 @@ use fun
 use mem
 use tree
 use simp
+use piece
 use look
 use opt
 use syms
@@ -19,7 +20,7 @@ pub fn better(b: Option<ref tree.St>) -> Option<ref tree.St> {
             let n = opt.fresh(1, v.flags)
             n.lo = v.lo
             n.hi = v.hi
-            v.is = Some(simp.zext(tree.use_of(n)))
+            v.is = Some(piece.zext(tree.use_of(n)))
             any = true
         }
         rest = v.next
@@ -342,7 +343,7 @@ fn walk(s: ref tree.St) -> bool {
     match e {
         Bin(a, b, _) => {
             index = on_var(a)
-            base = Some(simp.int(2, 0))
+            base = Some(piece.int(2, 0))
             if let Int(c) = b { scale = c }
         }
         Elem(a, b, m) => {
@@ -413,14 +414,14 @@ fn replace_all(l: Option<ref tree.St>) {
             i += 1
         }
         match s {
-            Store(&mut a, &mut off, _) => simp.place(&a, &off)
+            Store(&mut a, &mut off, _) => piece.place(&a, &off)
             Loop(_) => ends_of(s)
             _ => {}
         }
         for b in tree.lists(s) { replace_all(Some(b)) }
     }
 }
-fn step(v: ref tree.Var, c: u16) -> ref tree.St { return tree.set(simp.two(tree.ADD, v.w, tree.use_of(v), simp.int(v.w, c)), Some(v)) }
+fn step(v: ref tree.Var, c: u16) -> ref tree.St { return tree.set(simp.two(tree.ADD, v.w, tree.use_of(v), piece.int(v.w, c)), Some(v)) }
 // Behind each step of the index one of the pointer.
 fn follow(l: Option<ref tree.St>, v: ref tree.Var, it: ref tree.Var) {
     var rest = l
@@ -551,10 +552,10 @@ fn count(s: ref tree.St) {
         var w: u8 = 1
         if p.n > 256 { w = 2 }
         let t = opt.fresh(w, 0)
-        insert(tree.set(simp.int(w, p.n), Some(t)), s)
+        insert(tree.set(piece.int(w, p.n), Some(t)), s)
         // Last, so that its flags can be used.
         p.step = opt.behind(p.step, Some(step(t, 0xffff)))
-        p.bottom = Some(simp.two(tree.NE, 1, tree.use_of(t), simp.int(w, 0)))
+        p.bottom = Some(simp.two(tree.NE, 1, tree.use_of(t), piece.int(w, 0)))
     }
     p.count = None
 }

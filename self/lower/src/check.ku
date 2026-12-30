@@ -5,49 +5,44 @@
 // only one has given the value away, the other one drops it at its end. So nothing has to be
 // remembered at run time, but for a loop that ends by itself or by a break that has given a
 // value away.
-unsafe
 use con
-use os
 use mem
 use lines
 use event
 use say
 use oops
+use room
 
 pub const MOST: u16 = 251
 const GONE: u8 = 1
 const HELD: u8 = 2
-pub var many: u16               // variables + 1
 var quiet: bool                 // one mistake in a function is enough
-var names: **u8 = say.NOWHERE as **u8
-var sizes: *u8 = say.NOWHERE as *u8
 pub var line: u16
-var at: *u16 = say.NOWHERE as *u16 // where each was given away, 0 while it had no value yet
+var at: []mut u16              // where each was given away, 0 while it had no value yet
 // What holds now, by variable. At 0: whether nothing gets here.
-var now: *u8 = say.NOWHERE as *u8
-var live: *u8 = say.NOWHERE as *u8 // those that are there, and how many
+fn is(v: u16) -> u8 { return room.of(room.now(), v) }
+fn put(v: u16, x: u8) { room.set(room.now(), v, x) }
+var live: []mut u8             // those that are there, and how room.many
 var lives: u16
+fn there_is(i: u16) -> u16 { return u16(live[i]) }
 
 // ---- what is done at the points ----
-pub struct Act { point: u16, turns: u16, v: u8, how: u8 }
+const ACT: u16 = 6             // bytes of one
 pub const DROP: u8 = 1
 pub const FLAG: u8 = 2          // the loop at the point `turns` begins: v is not given away
 pub const MARK: u8 = 3          // it is, before a break
 pub const UNLESS: u8 = 4        // dropped if it is not
 const AFTER: u16 = 0xffff       // the point behind the loop, which comes next
-// They lie behind what is kept, and move with that.
-pub fn acts() -> *Act { return mem.code as *Act }
 pub var count: u16
 var point: u16                  // the last one
 fn act(p: u16, how: u8, v: u16, turns: u16) {
-    let a = &acts()[count]
     count += 1
-    mem.n += sizeof(Act)
+    mem.n += ACT
     mem.room()
-    a.* = Act(p, turns, u8(v), how)
+    room.acts(count)[count - 1] = room.Act(p, turns, u8(v), how)
 }
 fn clear(p: u16) {
-    let a = acts()
+    let a = room.acts(count)
     var k: u16 = 0
     for i in 0..count {
         if a[i].point != p {
@@ -56,7 +51,7 @@ fn clear(p: u16) {
         }
     }
     count = k
-    mem.n = k * sizeof(Act)
+    mem.n = k * ACT
 }
 // ---- mistakes ----
 fn head() {
@@ -66,7 +61,7 @@ fn bad(v: u16, t: []u8) {
     if quiet { return }
     head()
     con.putc('\'')
-    con.write(names[v][0..u16(sizes[v])])
+    con.write(room.kept(v).name)
     con.write("' ")
     con.write(t)
 }
@@ -108,7 +103,7 @@ pub fn stuck() {
 }
 
 // ---- what `moves` wrote ----
-var text: *u8 = say.NOWHERE as *u8
+var text: []u8 = ""
 var pos: u16
 fn byte() -> u8 {
     pos += 1
@@ -120,47 +115,32 @@ fn word() -> u16 {
 }
 
 // ---- what holds ----
-fn copy(to: *u8, s: *u8) { for i in 0..many { to[i] = s[i] } }
-fn copied(s: *u8) -> *u8 {
-    let p = mem.take(many)
-    copy(p, s)
-    return p
+fn nowhere() { room.none(room.now()) }
+// What holds now, for later.
+fn way(all: Option<ref room.Way>, p: u16, keep: bool) -> Option<ref room.Way> {
+    let w = room.way(all, p, keep)
+    room.copy(w, room.now())
+    return Some(w)
 }
-fn none(p: *u8) {
-    p[0] = 1
-    for i in 1..many { p[i] = 0 }
+fn saved() -> ref room.Way {
+    let w = room.way(None, 0, false)
+    room.copy(w, room.now())
+    return w
 }
-// What holds when both ways lead here.
-fn join(a: *u8, b: *u8) {
-    if b[0] != 0 { return }
-    a[0] = 0
-    for i in 1..many { a[i] |= b[i] }
-}
-fn same(a: *u8, b: *u8) -> bool { return (0..many).all(|i| a[i] == b[i]) }
-// One of the ways that meet, with the point at its end. What holds there is behind it.
-struct Way { next: Option<*Way>, point: u16 }
-fn state(w: *Way) -> *u8 { return w as *u8 + sizeof(Way) }
-fn way(all: *Option<*Way>, m: *u8, p: u16, s: *u8) {
-    let w = m as *Way
-    w.next = all.*
-    w.point = p
-    copy(state(w), s)
-    all.* = Some(w)
-}
-fn one_more(all: *Option<*Way>) { way(all, mem.take(many + sizeof(Way)), point, now) }
-fn merge(all: Option<*Way>) {
-    none(now)
+fn back_to(w: ref room.Way) { room.copy(room.now(), w) }
+fn merge(all: Option<ref room.Way>) {
+    nowhere()
     var rest = all
     while let Some(w) = rest {
-        join(now, state(w))
+        room.join(room.now(), w)
         rest = w.next
     }
-    for v in 1..many {
-        if now[v] == GONE | HELD {
-            now[v] = GONE
+    for v in 1..room.many {
+        if is(v) == GONE | HELD {
+            put(v, GONE)
             rest = all
             while let Some(w) = rest {
-                if state(w)[v] == HELD { act(w.point, DROP, v, 0) }
+                if room.of(w, v) == HELD { act(w.point, DROP, v, 0) }
                 rest = w.next
             }
         }
@@ -168,14 +148,14 @@ fn merge(all: Option<*Way>) {
 }
 // v ends here, or gets another value.
 fn drop(v: u16) {
-    if now[v] == HELD {
-        now[v] = GONE
-        if now[0] == 0 { act(point, DROP, v, 0) }
+    if is(v) == HELD {
+        put(v, GONE)
+        if is(0) == 0 { act(point, DROP, v, 0) }
     }
 }
 // Those from there on end, the last ones first.
 fn leave(from: u16) {
-    for i in (from..lives).rev() { drop(u16(live[i])) }
+    for i in (from..lives).rev() { drop(there_is(i)) }
 }
 
 // ---- uses ----
@@ -189,7 +169,7 @@ var pends: u16
 fn is_pending(v: u8) -> bool { return (0..pends).any(|i| pending[i] == v) }
 fn use_(v: u16, take: bool) {
     if !take && (0..uses).any(|i| seen[i] == u8(v) && !taken[i]) { return }
-    if uses == 64 { say.bad("too many values with owners in one expression") }
+    if uses == 64 { say.bad("too room.many values with owners in one expression") }
     seen[uses] = u8(v)
     taken[uses] = take
     uses += 1
@@ -203,7 +183,7 @@ fn happens() {
             bad(u16(v), "is given away and used in the same expression")
             end()
         }
-        if now[v] & GONE != 0 {
+        if is(u16(v)) & GONE != 0 {
             if at[v] == 0 { bad(u16(v), "may have no value yet") } else {
                 bad(u16(v), "was given away on line ")
                 if !quiet { con.putn(at[v]) }
@@ -213,8 +193,9 @@ fn happens() {
     }
     for i in 0..uses {
         if taken[i] {
-            at[seen[i]] = line
-            now[seen[i]] = GONE
+            let v = u16(seen[i])
+            at[v] = line
+            put(v, GONE)
         }
     }
     uses = 0
@@ -223,29 +204,31 @@ fn happens() {
 // ---- loops ----
 // Of the loop at hand: the ways where it is left, what holds where a turn ends early and where
 // one starts; the first variable inside, and the first one inside of the closure.
-var exits: Option<*Way>
-var back: *u8 = say.NOWHERE as *u8
-var starts: *u8 = say.NOWHERE as *u8
+var exits: Option<ref room.Way>
+var back: Option<ref room.Way>
+var starts: Option<ref room.Way>
 var inner: u16
 var outer: u16
-var calls: Option<*u8>          // where the closure ends early
+var calls: Option<ref room.Way>    // where the closure ends early
 // The end of a turn: what the next one has not at its start is dropped.
 fn again() {
-    for i in 0..inner {
-        let v = u16(live[i])
-        if starts[v] & GONE != 0 { drop(v) }
+    if let Some(s) = starts {
+        for i in 0..inner {
+            let v = there_is(i)
+            if room.of(s, v) & GONE != 0 { drop(v) }
+        }
     }
-    join(back, now)
+    if let Some(b) = back { room.join(b, room.now()) }
 }
 // Turns of a loop, or calls of a closure while it is lent; `zero` when there may be none.
 fn turns(zero: bool, closure: bool) {
     let before = point
     let m = mem.high
     let l = mem.low
-    let start = copied(now)
-    let first = copied(now)
-    let ends = mem.take(many)
-    let out = mem.take(many)
+    let start = saved()
+    let first = saved()
+    let ends = saved()
+    let out = saved()
     let from = pos
     let there = lives
     let e = exits
@@ -256,40 +239,41 @@ fn turns(zero: bool, closure: bool) {
     let c = calls
     var more = true
     loop {
-        copy(now, first)
+        back_to(first)
         pos = from
         if !closure { list() }
-        none(out)
-        if zero { copy(out, now) }
+        room.none(out)
+        if zero { room.copy(out, room.now()) }
         exits = None
-        back = ends
-        starts = first
-        none(back)
+        back = Some(ends)
+        starts = Some(first)
+        room.none(ends)
         inner = there
         if closure {
             outer = there
-            calls = Some(back)
+            calls = back
         }
         list()
         leave(there)
         again()
         for j in 0..there {
-            let v = u16(live[j])
-            if back[v] & GONE != 0 && start[v] & GONE == 0 {
+            let v = there_is(j)
+            let end_ = room.of(ends, v)
+            if end_ & GONE != 0 && room.of(start, v) & GONE == 0 {
                 line = at[v]
                 if closure { bad(v, "is given away inside a closure, which may be called again") } else { bad(v, "is given away inside the loop, so the next turn would not have it") }
                 end()
             }
             // A value that a turn leaves behind is there for the next.
-            if zero && back[0] == 0 { out[v] |= back[v] & HELD }
+            if zero && room.of(ends, 0) == 0 { held(out, v, end_) }
         }
         clear(AFTER)
-        if out[0] == 0 { ended(out, there, before) }
+        if room.of(out, 0) == 0 { ended(out, there, before) }
         merge(exits)
-        if back[0] == 0 { for j in 0..there { first[live[j]] |= back[live[j]] & HELD } }
+        if room.of(ends, 0) == 0 { for j in 0..there { held(first, there_is(j), room.of(ends, there_is(j))) } }
         mem.give(mem.low - l)
         lives = there
-        if !more || same(first, start) { break }
+        if !more || room.same(first, start) { break }
         more = false
         clear(before)
     }
@@ -301,22 +285,22 @@ fn turns(zero: bool, closure: bool) {
     outer = o
     calls = c
 }
+fn held(w: ref room.Way, v: u16, x: u8) { room.set(w, v, room.of(w, v) | x & HELD) }
 // Where it ends by itself.
-fn ended(out: *u8, there: u16, before: u16) {
-    for v in 1..many {
-        if out[v] & HELD == 0 { continue }
-        var away = !(0..there).any(|j| u16(live[j]) == v)
+fn ended(out: ref room.Way, there: u16, before: u16) {
+    for v in 1..room.many {
+        if room.of(out, v) & HELD == 0 { continue }
+        var away = !(0..there).any(|j| there_is(j) == v)
         var some = false
         var rest = exits
         while let Some(w) = rest {
-            if state(w)[0] == 0 {
-                some = true
-                away = away || state(w)[v] & GONE != 0
-            }
             rest = w.next
+            if room.of(w, 0) != 0 { continue }
+            some = true
+            away = away || room.of(w, v) & GONE != 0
         }
         if !away { continue }
-        out[v] = GONE
+        room.set(out, v, GONE)
         if !some {
             act(AFTER, DROP, v, 0)
             continue
@@ -324,24 +308,26 @@ fn ended(out: *u8, there: u16, before: u16) {
         act(before, FLAG, v, before)
         rest = exits
         while let Some(w) = rest {
-            if state(w)[0] == 0 { act(w.point, MARK, v, before) }
+            if room.of(w, 0) == 0 { act(w.point, MARK, v, before) }
             rest = w.next
         }
         act(AFTER, UNLESS, v, before)
     }
-    way(&exits, mem.keep(many + sizeof(Way)), before, out)
+    let w = room.way(exits, before, true)
+    room.copy(w, out)
+    exits = Some(w)
 }
 
 // ---- events ----
 fn variable(k: u8, v: u16) {
     match k {
         event.LOOK | event.TAKE => use_(v, k == event.TAKE)
-        event.HOLDS => now[v] = HELD
-        event.EMPTY => now[v] = 0
+        event.HOLDS => put(v, HELD)
+        event.EMPTY => put(v, 0)
         event.BEGINS => {
             live[lives] = u8(v)
             lives += 1
-            now[v] = GONE
+            put(v, GONE)
             at[v] = 0
         }
         event.OVER => {
@@ -362,23 +348,23 @@ fn variable(k: u8, v: u16) {
 // The arms of an IF or a MATCH, each from what holds before it.
 fn arms(k: u8) {
     let m = mem.high
-    let start = copied(now)
+    let start = saved()
     // Of a condition that takes something: what holds when it fails.
     let other = failed
     failed = None
-    var all: Option<*Way> = None
+    var all: Option<ref room.Way> = None
     if k == event.IF {
         list()
-        one_more(&all)
-        copy(now, start)
-        if let Some(f) = other { copy(now, f) }
+        all = way(all, point, false)
+        back_to(start)
+        if let Some(f) = other { back_to(f) }
         list()
-        one_more(&all)
+        all = way(all, point, false)
     } else {
         while byte() != 0 {
-            copy(now, start)
+            back_to(start)
             list()
-            one_more(&all)
+            all = way(all, point, false)
         }
     }
     merge(all)
@@ -386,19 +372,19 @@ fn arms(k: u8) {
 }
 // A condition that takes values with an owner. They are there only when it holds: where it fails,
 // those so far end, the last one first.
-var fails: Option<*Way>
-var before: u16                 // how many variables there were
-var failed: Option<*u8>
+var fails: Option<ref room.Way>
+var before: u16                 // how room.many variables there were
+var failed: Option<ref room.Way>
 fn test() {
     let f = fails
     let b = before
     fails = None
     before = lives
     list()
-    let holds = copied(now)
+    let holds = saved()
     merge(fails)
-    failed = Some(copied(now))
-    copy(now, holds)
+    failed = Some(saved())
+    back_to(holds)
     fails = f
     before = b
 }
@@ -410,7 +396,7 @@ fn within() {
     loop {
         let v = byte()
         if v == 0 { break }
-        if n == 64 { say.bad("too many values with owners in one expression") }
+        if n == 64 { say.bad("too room.many values with owners in one expression") }
         pending[n] = v
         n += 1
         var j: u16 = 0
@@ -442,7 +428,7 @@ fn list() {
             event.POINT => {
                 point = word()
                 clear(point)
-                for i in 0..count { if acts()[i].point == AFTER { acts()[i].point = point } }
+                for a in &room.acts(count) { if a.point == AFTER { a.point = point } }
             }
             event.IF | event.MATCH => arms(k)
             event.LOOP => turns(byte() != 0, false)
@@ -456,25 +442,25 @@ fn list() {
             event.FAIL => {
                 point = word()
                 leave(before)
-                way(&fails, mem.keep(many + sizeof(Way)), point, now)
-                none(now)
+                fails = way(fails, point, true)
+                nowhere()
             }
             event.MAYBE => {
                 let there = lives
                 let m = mem.high
-                let before = copied(now)
+                let before = saved()
                 list()
                 for i in 0..there {
-                    let v = live[i]
-                    if before[v] == HELD && now[v] & GONE != 0 {
+                    let v = there_is(i)
+                    if room.of(before, v) == HELD && is(v) & GONE != 0 {
                         line = at[v]
-                        away(u16(v))
+                        away(v)
                     }
                 }
                 mem.high = m
                 for i in there..lives {
                     let v = live[i]
-                    if now[v] == HELD && !(0..uses).any(|j| seen[j] == v && taken[j]) && !quiet {
+                    if is(u16(v)) == HELD && !(0..uses).any(|j| seen[j] == v && taken[j]) && !quiet {
                         head()
                         con.write("a value with an owner behind && or || may never be there; use an if of its own")
                         end()
@@ -483,54 +469,52 @@ fn list() {
             }
             event.BREAK => {
                 leave(inner)
-                way(&exits, mem.keep(many + sizeof(Way)), point, now)
-                none(now)
+                exits = way(exits, point, true)
+                nowhere()
             }
             event.CONTINUE => {
                 leave(inner)
                 again()
-                none(now)
+                nowhere()
             }
             event.RETURN => {
                 point = word()
                 leave(outer)
-                if let Some(c) = calls { join(c, now) }
-                none(now)
+                if let Some(c) = calls { room.join(c, room.now()) }
+                nowhere()
             }
-            _ => none(now)
+            _ => nowhere()
         }
     }
 }
 // Before the variables come.
 pub fn start() {
     quiet = false
-    names = mem.take(MOST * 2) as **u8
-    sizes = mem.take(MOST)
-    many = 1
+    room.starts()
+    room.many = 1
     line = 0
 }
-pub fn name(v: u8, name: []u8) {
+pub var called: []u8            // the name of the next one
+pub fn name(v: u8) {
     if u16(v) + 1 >= MOST {
         head()
-        con.write("too many variables with owners in one function")
+        con.write("too room.many variables with owners in one function")
         oops.end()
     }
-    names[v] = &name[0]
-    sizes[v] = u8(name.len)
-    many = max(many, u16(v) + 1)
+    room.many = max(room.many, u16(v) + 1)
 }
 // It: the parameter whose type this function drops. False when there is a mistake.
 pub fn function(it: u16, first_line: u16) -> bool {
     // What was written stays where it is while others go behind it.
     let n = mem.n
     mem.n = 0
-    text = mem.keep(n)
+    text = mem.bytes(n)
     pos = 0
     count = 0
     point = 0
-    at = mem.take(many * 2) as *u16
-    live = mem.take(many)
-    for i in 0..many { at[i] = 0 }
+    at = mem.numbers(room.many)
+    live = mem.some(room.many)
+    for x in &at { x.* = 0 }
     lives = 0
     uses = 0
     pends = 0
@@ -539,15 +523,15 @@ pub fn function(it: u16, first_line: u16) -> bool {
     inner = 0
     outer = 0
     calls = None
-    now = mem.take(many)
-    none(now)
-    now[0] = 0
+    room.begins()
+    nowhere()
+    put(0, 0)
     exits = None
-    back = now
-    starts = now
+    back = None
+    starts = None
     list()
     leave(0)
-    if it != 0 && (0..count).any(|i| u16(acts()[i].v) == it) {
+    if it != 0 && (0..count).any(|i| u16(room.acts(count)[i].v) == it) {
         line = first_line
         bad(it, "has to be taken apart here, as this is what drops it")
         end()

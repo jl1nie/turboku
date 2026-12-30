@@ -5,7 +5,6 @@
 //
 // MAIN is the name of the first file, without .ku; files are looked for in the folders.
 // Behind the tokens come the files and the names, and where these start.
-unsafe
 use con
 use os
 use str
@@ -14,6 +13,7 @@ use next
 use save
 use long
 use lex
+use names
 use token
 use why
 use types
@@ -22,11 +22,6 @@ use catch
 use put
 use form
 
-fn length(s: *u8) -> u8 {
-    var n: u8 = 0
-    while s[n] != 0 { n += 1 }
-    return n
-}
 fn end_of_line() {
     if lex.tok != token.NL && lex.tok != token.EOF { lex.bad("expected end of statement") }
     while lex.tok == token.NL { lex.next() }
@@ -57,21 +52,21 @@ fn table() {
     known = 0
     put.flush()
 }
-fn text(s: *u8, n: u8) { for i in 0..n { put.b(s[i]) } }
+fn text(s: []u8) { for c in s { put.b(c) } }
 // One of that name; what it says follows.
-fn declare(m: *lex.Name, kind: u8, flags: u8) {
+fn declare(m: ref names.Name, kind: u8, flags: u8) {
     decls[known] = Decl(flags, kind, m.n, here(), lex.line)
     known += 1
     m.used = lex.file + 1
     if kind == token.A_FN || kind == token.A_VARIABLE {
-        let f = lex.files[lex.file]
         put.b(token.TITLE)
         if lex.file == 1 { put.b(m.len) } else {
-            put.b(f.len + 1 + m.len)
-            text(lex.text_of(f), f.len)
+            let f = lex.name_of(lex.file)
+            put.b(u8(f.len) + 1 + m.len)
+            text(f)
             put.b('.')
         }
-        text(lex.text_of(m), m.len)
+        text(names.text(m))
     }
     put.said = 0
     put.line()
@@ -89,7 +84,7 @@ fn rest() {
         }
         let name = lex.tok == token.NAME && lex.deep == 0
         if name && new { node = true }
-        new = name && lex.name.n == token.NEW
+        new = name && lex.word == token.NEW
         put.take()
     }
     put.newline()
@@ -97,17 +92,17 @@ fn rest() {
 // Behind `const`. One with a number is kept here; of others comes what was read.
 fn constant(public: bool) {
     lex.next()
-    let m = lex.name
+    let m = lex.name()
     if lex.tok != token.NAME { lex.bad("expected a name") }
     lex.next()
     var ty = put.FREE
-    var at: Option<*lex.Name> = None
+    var at: Option<ref names.Name> = None
     if lex.tok == ':' {
         lex.next()
         ty = 0
         if lex.tok == token.NAME {
-            at = Some(lex.name)
-            if lex.name.n >= token.TYPES && lex.name.n < token.OPTION { ty = u8(lex.name.n - token.TYPES) + 1 }
+            at = Some(lex.name())
+            if lex.word >= token.TYPES && lex.word < token.OPTION { ty = u8(lex.word - token.TYPES) + 1 }
             lex.next()
         }
     }
@@ -119,9 +114,7 @@ fn constant(public: bool) {
             lex.next()
             if lex.tok == token.NL {
                 if put.find(m, lex.file) != None { lex.bad("this constant is there already") }
-                let c = mem.take(sizeof(lex.Const)) as *lex.Const
-                c.* = lex.Const(m.consts, lex.file, public, ty, v)
-                m.consts = Some(c)
+                m.consts = Some(new names.Const(m.consts, lex.file, public, ty, v))
                 // Something above asked for it already.
                 if m.used != lex.file + 1 { return }
             }
@@ -137,13 +130,13 @@ fn constant(public: bool) {
     if equal { put.b('=') }
     rest()
 }
-fn head(public: bool, m: *lex.Name, free: bool, at: Option<*lex.Name>) {
+fn head(public: bool, m: ref names.Name, free: bool, at: Option<ref names.Name>) {
     declare(m, token.A_CONST, u8(public))
     if !free { put.b(':') }
     if let Some(t) = at { put.named(t) }
 }
 
-var wrong: *Decl = say.NOWHERE as *Decl // the function at hand
+var wrong: u16                  // the declaration at hand
 fn function(outside: bool) {
     form.begin()
     if !catch.keep(&catch.place) {
@@ -155,7 +148,7 @@ fn function(outside: bool) {
         form.block(true)
     } else {
         // The next stage says it, when it is clear where the function ends.
-        wrong.flags |= token.IS_WRONG
+        decls[wrong].flags |= token.IS_WRONG
         var more = true
         while more {
             if lex.tok == token.EOF || lex.tok == token.NL && lex.deep == 0 { form.say() }
@@ -209,18 +202,18 @@ fn declarations() {
             _ => told(why.EXPECTED_FN_VAR)
         }
         if lex.tok != token.NAME { told(why.EXPECTED_A_NAME) }
-        let m = lex.name
+        let m = lex.name()
         lex.next()
-        wrong = &decls[known]
+        wrong = u16(known)
         declare(m, kind, flags)
         if kind == token.A_FN {
             function(outside)
             continue
         }
         if lex.tok == '<' {
-            wrong.kind += 1
+            decls[wrong].kind += 1
             while lex.tok != '>' {
-                if lex.tok == ',' { wrong.kind += 1 }
+                if lex.tok == ',' { decls[wrong].kind += 1 }
                 if lex.tok == token.EOF { told(why.A_BRACKET_IS) }
                 put.take()
             }
@@ -229,7 +222,7 @@ fn declarations() {
         rest()
         put.plain = false
         // One with an owner is told that this cannot be.
-        if node && kind >= token.A_STRUCT && flags & token.IS_OWN == 0 { wrong.flags |= token.IS_NODE }
+        if node && kind >= token.A_STRUCT && flags & token.IS_OWN == 0 { decls[wrong].flags |= token.IS_NODE }
     }
     put.b(token.EOF)
     put.flush()
@@ -244,7 +237,7 @@ fn begin(f: u8, first: bool) {
 }
 // Whether it begins with `unsafe`: then its uses have the bit of the prelude.
 fn marked() -> bool {
-    if lex.tok != token.NAME || lex.name.n != token.UNSAFE { return false }
+    if lex.tok != token.NAME || lex.word != token.UNSAFE { return false }
     lex.next()
     end_of_line()
     return true
@@ -257,7 +250,7 @@ fn uses(f: u8) {
     while lex.tok == token.USE {
         lex.next()
         if lex.tok != token.NAME { lex.bad("expected a name") }
-        to.uses |= u32(1) << put.number(lex.name)
+        to.uses |= u32(1) << put.number(lex.name())
         lex.next()
         end_of_line()
     }
@@ -273,7 +266,7 @@ fn circle() -> ! {
         marked()
         loop {
             lex.next()
-            f = put.number(lex.name)
+            f = put.number(lex.name())
             if !files[f].done { break }
             lex.next()
             end_of_line()
@@ -285,24 +278,28 @@ fn circle() -> ! {
 // their lines, and the same ones only once.
 struct Said { from: u16, size: u16, name: u16, line: u16 }
 var said: [12]Said
-fn same(a: *u8, b: *u8, n: u16) -> bool { return (0..n).all(|i| a[i] == b[i]) }
-fn show(path: *u8) {
+fn show(path: []u8) {
     mem.start(1792)
-    let Ok(f) = os.open(str.from(path), os.READ) else { return }
-    let t = mem.take(4000)
+    let Ok(f) = os.open(path, os.READ) else { return }
+    let t = mem.bytes(4000)
     var n: u16 = 0
-    while let Ok(k) = os.read(&f, t[n..4000]) {
+    while let Ok(k) = os.read(&f, t[n..]) {
         if k == 0 { break }
         n += k
     }
     let _ = os.close(f)
-    let _ = os.unlink(str.from(path))
+    let _ = os.unlink(path)
+    let k = cut(t[..n])
+    for a in 0..k { if said[a].size != 0 { while let Some(l) = first_of(t, a, k) { write(l) } } }
+}
+// What is said there. Gives how much that is.
+fn cut(t: []u8) -> u16 {
     var k: u16 = 0
     var i: u16 = 0
-    while i < n && k < said.len {
+    while i < t.len && k < said.len {
         let s = &said[k]
         s.* = Said(i, 0, 0, 0)
-        while i < n && t[i] != '\n' {
+        while i < t.len && t[i] != '\n' {
             if t[i] == 1 || t[i] == 2 { i += 1 }
             if t[i] == ':' && s.name == 0 { s.name = i - s.from }
             if s.name != 0 && s.line == 0 && t[i] >= '0' && t[i] <= '9' {
@@ -317,46 +314,47 @@ fn show(path: *u8) {
         s.size = i - s.from
         k += 1
     }
-    for a in 0..k {
-        if said[a].size == 0 { continue }
-        loop {
-            // The first line of this file.
-            var best = a
-            var line: u16 = 0xffff
-            for b in a..k {
-                let s = &said[b]
-                if s.size != 0 && s.line < line && s.name == said[a].name && same(t + s.from, t + said[a].from, s.name) {
-                    best = b
-                    line = s.line
-                }
-            }
-            if line == 0xffff { break }
-            let s = &said[best]
-            for b in a..k { if b != best && said[b].size == s.size && same(t + s.from, t + said[b].from, s.size) { said[b].size = 0 } }
-            let end = s.from + s.size
-            var j = s.from
-            while j != end {
-                if t[j] == 1 {
-                    j += 1
-                    con.write(str.from(why.texts[t[j] - 1]))
-                } else if t[j] == 2 {
-                    // What had to come.
-                    j += 1
-                    if t[j] > 126 { con.write("something else") } else { print("'{t[j]:c}'") }
-                } else if t[j] >= 128 {
-                    j += types.show(t[j..end])
-                    continue
-                } else { con.putc(t[j]) }
-                j += 1
-            }
-            s.size = 0
+    return k
+}
+// The first line that is left of the file of a, which goes, and with it those that are the same.
+fn first_of(t: []u8, a: u16, k: u16) -> Option<[]u8> {
+    let file = t[said[a].from..said[a].from + said[a].name]
+    var best: Option<[]u8> = None
+    var line: u16 = 0xffff
+    for s in &said[a..k] {
+        if s.size != 0 && s.line < line && str.eq(t[s.from..s.from + s.name], file) {
+            best = Some(t[s.from..s.from + s.size])
+            line = s.line
         }
+    }
+    let Some(l) = best else { return None }
+    for b in a..k {
+        let s = &said[b]
+        if s.size == l.len && str.eq(l, t[s.from..s.from + s.size]) { s.size = 0 }
+    }
+    return best
+}
+fn write(t: []u8) {
+    var j: u16 = 0
+    while j != t.len {
+        if t[j] == 1 {
+            j += 1
+            con.write(str.from(why.texts[t[j] - 1]))
+        } else if t[j] == 2 {
+            // What had to come.
+            j += 1
+            if t[j] > 126 { con.write("something else") } else { print("'{t[j]:c}'") }
+        } else if t[j] >= 128 {
+            j += types.show(t[j..])
+            continue
+        } else { con.putc(t[j]) }
+        j += 1
     }
 }
 fn main(args: []mut *u8) -> u8 {
-    if args.len == 3 && args[1][0] == '-' {
+    if args.len == 3 && str.starts(str.from(args[1]), "-") {
         // What the next stage wants to say.
-        show(args[2])
+        show(str.from(args[2]))
         return 1
     }
     if args.len < 4 {
@@ -368,8 +366,8 @@ fn main(args: []mut *u8) -> u8 {
     var k: u16 = 3
     while k < args.len && !next.at(args, k) { k += 1 }
     lex.dirs = args[3..k]
-    put.number(lex.intern("prelude", 7))
-    put.number(lex.intern(args[2], length(args[2])))
+    put.number(names.intern("prelude"))
+    put.number(names.intern(str.from(args[2])))
     save.open(args[1], 0)
     put.low = 6
     // Behind these: where the names are.
@@ -412,7 +410,7 @@ fn main(args: []mut *u8) -> u8 {
     let h = put.high
     save.byte(put.count)
     for i in 0..put.count {
-        save.word(lex.files[i].n)
+        if let Some(n) = lex.files[i] { save.word(n.n) }
         save.word(files[i].high)
         save.word(files[i].low)
         save.word(u16(files[i].uses >> 16))
@@ -423,22 +421,7 @@ fn main(args: []mut *u8) -> u8 {
         save.byte(p.file)
         save.word(p.at)
     }
-    // Where the text of each name starts, behind these numbers, and where the last one ends.
-    save.word(lex.count)
-    var p = lex.first
-    var at: u16 = 0
-    for i in 0..lex.count {
-        save.word(at)
-        at += u16(p.len)
-        p = (lex.text_of(p) + p.len) as *lex.Name
-    }
-    save.word(at)
-    p = lex.first
-    for i in 0..lex.count {
-        let t = lex.text_of(p)
-        for j in 0..p.len { save.byte(t[j]) }
-        p = (t + p.len) as *lex.Name
-    }
+    names.write()
     save.close_with(u32(h) << 16 | u32(l))
     if next.at(args, k) { next.go(args, k) }
     con.putn(mem.least)

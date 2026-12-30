@@ -5,21 +5,20 @@
 // All that is known has the form a + d <= b. a and b are variables that None else can
 // change, or 0. A slice stands for its length. Values are those of mathematics: a sum
 // that may not fit in its type is not known.
-unsafe
 use mem
 use sy
 use fr
 use reach
+use room
 
-struct Fact { a: Option<*fr.Var>, b: Option<*fr.Var>, d: i16 }
-const MOST: u8 = 16
-// n: how many; dead: nothing gets here.
-struct State { n: u8, dead: bool, facts: [MOST]Fact }
-var now: *State = 0xffff as *State
+// What holds now, how much of it there is, and whether nothing gets here.
+var facts: []mut room.Fact
+var many: u8
+var nowhere: bool
 pub var found: bool             // there are checks in this function
 // Of the loop at hand: what is known where it ends early, and where a turn does.
-var leave: *State = 0xffff as *State
-var again: *State = 0xffff as *State
+var leave: Option<ref room.State>
+var again: Option<ref room.State>
 
 // Numbers from -32767 to 32766; what is next to them means that nothing is known.
 const LEAST: i16 = -32767 - 1
@@ -34,51 +33,55 @@ fn sum(a: i16, b: i16) -> i16 {
 }
 
 // ---- what is known ----
-fn forget(v: Option<*fr.Var>) {
+fn forget(v: Option<ref fr.Var>) {
     // What its numbers say of others stays true.
     let lo = direct(None, v)
     let hi = direct(v, None)
-    for j in 0..now.n {
-        let f = now.facts[j]
+    for j in 0..many {
+        let f = facts[j]
         if f.a == v && lo != LEAST { add(None, f.b, sum(lo, f.d)) }
         if f.b == v && hi != LEAST { add(f.a, None, sum(f.d, hi)) }
     }
     var i: u8 = 0
-    while i < now.n {
-        let f = &now.facts[i]
-        if f.a == v || f.b == v {
-            now.n -= 1
-            f.* = now.facts[now.n]
+    while i < many {
+        if facts[i].a == v || facts[i].b == v {
+            gone(i)
         } else { i += 1 }
     }
 }
+fn gone(i: u8) {
+    many -= 1
+    facts[i] = facts[many]
+}
 // a + d <= b from now on.
-fn add(a: Option<*fr.Var>, b: Option<*fr.Var>, d: i16) {
+fn add(a: Option<ref fr.Var>, b: Option<ref fr.Var>, d: i16) {
     if a == b || d == BIG || d == LEAST { return }
-    for f in &now.facts[..now.n] {
+    for f in &facts[..u16(many)] {
         if f.a == a && f.b == b {
             if d > f.d { f.d = d }
             return
         }
     }
-    if now.n == MOST { return }
-    now.facts[now.n] = Fact(a, b, d)
-    now.n += 1
+    if many == u8(room.MOST) { return }
+    facts[many] = room.Fact(a, b, d)
+    many += 1
 }
-fn direct(a: Option<*fr.Var>, b: Option<*fr.Var>) -> i16 {
+fn direct(a: Option<ref fr.Var>, b: Option<ref fr.Var>) -> i16 { return says(facts[..u16(many)], a, b) }
+fn says(l: []room.Fact, a: Option<ref fr.Var>, b: Option<ref fr.Var>) -> i16 {
     if a == b { return 0 }
-    for f in &now.facts[..now.n] {
+    for f in &l {
         if f.a == a && f.b == b { return f.d }
     }
     return LEAST
 }
 // The largest d with a + d <= b, as far as is known, also by way of a third one.
-fn apart(a: Option<*fr.Var>, b: Option<*fr.Var>) -> i16 {
-    var best = direct(a, b)
+fn apart(a: Option<ref fr.Var>, b: Option<ref fr.Var>) -> i16 { return follows(facts[..u16(many)], a, b) }
+fn follows(l: []room.Fact, a: Option<ref fr.Var>, b: Option<ref fr.Var>) -> i16 {
+    var best = says(l, a, b)
     if a == b { return best }
-    for f in &now.facts[..now.n] {
+    for f in &l {
         if f.a == a && f.b != b {
-            let d = direct(f.b, b)
+            let d = says(l, f.b, b)
             if d != LEAST { best = larger(best, sum(f.d, d)) }
         }
     }
@@ -93,68 +96,66 @@ fn smaller(a: i16, b: i16) -> i16 {
     return b
 }
 
-fn copy(to: *State, from: *State) {
-    to.n = from.n
-    to.dead = from.dead
-    for i in 0..from.n { to.facts[i] = from.facts[i] }
+fn copy(to: []mut room.Fact, from: []room.Fact) { for i in 0..from.len { to[i] = from[i] } }
+// What is at hand goes there, and is what was there.
+fn to(s: ref room.State) {
+    s.n = many
+    s.dead = nowhere
+    copy(s.facts, facts[..u16(many)])
 }
-// The state at hand. It always gets the room of its type: others write into it.
-fn saved() -> *State {
-    let s = mem.take(sizeof(State)) as *State
-    copy(s, now)
-    return s
+fn from(s: ref room.State) {
+    many = s.n
+    nowhere = s.dead
+    copy(facts, s.facts[..u16(many)])
 }
-fn dead() -> *State {
-    let s = mem.take(sizeof(State)) as *State
-    s.n = 0
-    s.dead = true
+// It always gets the room of its type: others write into it.
+fn saved() -> ref room.State {
+    let s = room.state()
+    to(s)
     return s
 }
 // What holds here and there. The other one stays as it is.
-fn join(s: *State) {
+fn join(s: ref room.State) {
     if s.dead { return }
-    if now.dead {
-        copy(now, s)
+    if nowhere {
+        from(s)
         return
     }
     // What it says may follow here too.
-    for f in &s.facts[..s.n] {
+    for i in 0..s.n {
+        let f = s.facts[i]
         if direct(f.a, f.b) == LEAST { add(f.a, f.b, apart(f.a, f.b)) }
     }
-    let here = now
     var i: u8 = 0
-    while i < here.n {
-        let f = &here.facts[i]
-        now = s
-        let d = apart(f.a, f.b)
-        now = here
+    while i < many {
+        let d = follows(s.facts[..u16(s.n)], facts[i].a, facts[i].b)
         if d == LEAST {
-            now.n -= 1
-            f.* = now.facts[now.n]
+            gone(i)
         } else {
-            f.d = smaller(d, f.d)
+            facts[i].d = smaller(d, facts[i].d)
             i += 1
         }
     }
 }
 // The same, into the other one.
-fn join_to(s: *State) {
-    if now.dead { return }
+fn join_to(o: Option<ref room.State>) {
+    let Some(s) = o else { return }
+    if nowhere { return }
     let h = mem.high
     let was = saved()
     join(s)
-    copy(s, now)
-    copy(now, was)
+    to(s)
+    from(was)
     mem.high = h
 }
 
 // ---- values ----
 // The least and the most it can be; and if it is one of the variables and a number, those.
-struct Value { lo: i16, hi: i16, v: Option<*fr.Var>, d: i16 }
-fn mine(v: *fr.Var) -> bool { return v.flags & fr.VADDR == 0 && (v.ty >= sy.U8 && v.ty <= sy.I16 || v.ty == sy.SLICE) }
+struct Value { lo: i16, hi: i16, v: Option<ref fr.Var>, d: i16 }
+fn mine(v: ref fr.Var) -> bool { return v.flags & fr.VADDR == 0 && (v.ty >= sy.U8 && v.ty <= sy.I16 || v.ty == sy.SLICE) }
 fn number(ty: u8) -> bool { return ty >= sy.BOOL && ty <= sy.I16 }
 // All that a type can hold.
-fn all(ty: u8, r: *Value) {
+fn all(ty: u8, r: &mut Value) {
     r.v = None
     r.lo = 0
     r.hi = BIG
@@ -169,8 +170,8 @@ fn all(ty: u8, r: *Value) {
         _ => {}
     }
 }
-fn holds(v: *fr.Var, r: *Value) {
-    all(v.ty, r)
+fn holds(v: ref fr.Var, r: &mut Value) {
+    all(v.ty, &r)
     r.v = Some(v)
     r.d = 0
     if v.flags & fr.VRANGE != 0 && (v.lo | v.hi) < 32768 {
@@ -181,65 +182,59 @@ fn holds(v: *fr.Var, r: *Value) {
     let d = direct(Some(v), None)
     if d != LEAST { r.hi = smaller(r.hi, 0 - d) }
 }
-fn value(e: *fr.Node, r: *Value) {
-    all(e.ty, r)
-    match e.op {
-        fr.LOCAL => {
-            let v = e.a as *fr.Var
-            // A slice stands for its length.
-            if mine(v) && (e.ty == v.ty && e.val == 0 || v.ty == sy.SLICE && e.val == 2) { holds(v, r) }
-            return
-        }
-        fr.DO => {
-            value(e.b, r)
-            return
-        }
-        fr.CONST => {
-            let n = e.val as i16
+// For a slice it is the length.
+fn of(e: ref fr.Node) -> Value {
+    var r = Value(0, 0, None, 0)
+    if e.ty == sy.SLICE { length(e, &r) } else { value(e, &r) }
+    return r
+}
+fn value(e: ref fr.Node, r: &mut Value) {
+    all(e.ty, &r)
+    match e {
+        // A slice stands for its length.
+        Local(v, off, _) => if mine(v) && (e.ty == v.ty && off == 0 || v.ty == sy.SLICE && off == 2) { holds(v, &r) }
+        Do(_, v) => value(v, &r)
+        Const(v, _, _) => {
+            let n = v as i16
             r.hi = n
-            if e.ty == sy.I8 { r.hi = i16(e.val as i8) } else if n < 0 && e.ty != sy.I16 {
+            if e.ty == sy.I8 { r.hi = i16(v as i8) } else if n < 0 && e.ty != sy.I16 {
                 // It is more than what is told apart here.
                 r.lo = BIG - 1
                 r.hi = BIG
                 return
             }
             r.lo = r.hi
-            return
         }
-        fr.CAST => {
-            let a = e.a
-            let lo = r.lo
-            let hi = r.hi
-            if number(a.ty) {
-                value(a, r)
-                // Only a u16 can be too large to tell.
-                if r.lo >= lo && (r.hi <= hi && r.hi != BIG || e.ty == sy.U16) { return }
-            } else if a.op == fr.AND && a.b.op == fr.CONST && (a.b as *fr.Const).high == 0 && a.b.val <= hi as u16 {
-                // The last bits of a long number.
-                r.hi = a.b.val as i16
-                return
-            }
-            all(e.ty, r)
-            return
-        }
-        fr.CHECK | fr.UPTO => {
-            value(e.a, r)
+        Un(a, o) => if o == fr.CAST { cast(a, e.ty, &r) }
+        Check(a, _, _, _) => {
+            value(a, &r)
             r.lo = larger(r.lo, 0)
-            return
         }
+        Bin(a, b, o) => if o >= fr.ADD && number(e.ty) { made(a, b, o, e.ty, &r) }
         _ => {}
     }
-    if e.op >= fr.ADD && e.op <= fr.SHR && number(e.ty) { made(e, r) }
+}
+fn cast(a: ref fr.Node, ty: u8, r: &mut Value) {
+    let lo = r.lo
+    let hi = r.hi
+    if number(a.ty) {
+        value(a, &r)
+        // Only a u16 can be too large to tell.
+        if r.lo >= lo && (r.hi <= hi && r.hi != BIG || ty == sy.U16) { return }
+    } else if let Bin(_, b, o) = a && o == fr.AND && let Const(v, high, _) = b && high == 0 && v <= hi as u16 {
+        // The last bits of a long number.
+        r.hi = v as i16
+        return
+    }
+    all(ty, &r)
 }
 // Of two numbers; r: all that the type can hold.
-fn made(e: *fr.Node, r: *Value) {
-    var x: Value
-    var y: Value
-    value(e.a, &x)
-    value(e.b, &y)
-    if e.op <= fr.SUB {
+fn made(a: ref fr.Node, b: ref fr.Node, o: u8, ty: u8, r: &mut Value) {
+    var x = of(a)
+    var y = of(b)
+    if o <= fr.SUB {
         var near = LEAST
-        if e.op == fr.SUB {
+        if o == fr.SUB {
             if x.v != None && y.v != None { near = sum(apart(y.v, x.v), x.d - y.d) }
             let lo = y.lo
             y.lo = LEAST
@@ -257,7 +252,7 @@ fn made(e: *fr.Node, r: *Value) {
         if lo < r.lo || lo == LEAST { return }
         if y.lo != y.hi { x.v = None }
         if hi == BIG || hi > r.hi {
-            if y.hi > 0 && (x.v == None || !room(&x, y.hi, e.ty)) { return }
+            if y.hi > 0 && (x.v == None || !fits_in(&x, y.hi, ty)) { return }
             hi = r.hi
         }
         r.lo = lo
@@ -266,7 +261,7 @@ fn made(e: *fr.Node, r: *Value) {
         r.d = sum(x.d, y.lo)
         return
     }
-    if e.op == fr.AND {
+    if o == fr.AND {
         if y.lo < 0 { y.hi = BIG } else if x.lo < 0 { x.hi = BIG }
         if x.lo >= 0 || y.lo >= 0 {
             r.lo = 0
@@ -275,10 +270,10 @@ fn made(e: *fr.Node, r: *Value) {
         return
     }
     if x.lo < 0 || y.lo < 0 { return }
-    match e.op {
+    match o {
         fr.REM | fr.DIV => {
             if y.lo == 0 { return }
-            if e.op == fr.DIV {
+            if o == fr.DIV {
                 // There may be twice as much as BIG.
                 y.hi = x.hi / y.lo
                 if x.hi == BIG {
@@ -302,39 +297,45 @@ fn made(e: *fr.Node, r: *Value) {
     r.hi = y.hi
 }
 // Below something of its type there is room for as much.
-fn room(x: *Value, d: i16, ty: u8) -> bool {
-    for f in &now.facts[..now.n] {
+fn fits_in(x: &Value, d: i16, ty: u8) -> bool {
+    for f in &facts[..u16(many)] {
         if f.a == x.v && f.d >= sum(x.d, d) && let Some(b) = f.b { if ty == sy.U16 || b.ty == ty { return true } }
     }
     return false
 }
 // Whether e + more <= n for sure.
-fn under(e: *fr.Node, n: *Value, more: i16) -> bool {
-    var x: Value
-    value(e, &x)
+fn under(e: ref fr.Node, n: &Value, more: i16) -> bool {
+    var x = of(e)
     if x.hi != BIG && sum(x.hi, more) <= n.lo { return true }
     if x.v != None && n.v != None {
         let d = apart(x.v, n.v)
         if d != LEAST && sum(x.d, more) <= sum(n.d, d) { return true }
     }
     // It is no more than what it is made of.
-    let o = e.op
     if x.lo < 0 { return false }
-    if o == fr.DO { return under(e.b, n, more) }
-    if o != fr.CAST && o < fr.CHECK && o != fr.SHR && o != fr.DIV && o != fr.AND && o != fr.REM { return false }
-    if !number(e.a.ty) { return false }
-    value(e.a, &x)
-    if x.lo >= 0 && under(e.a, n, more) { return true }
-    if o != fr.AND && (o != fr.REM || x.lo < 0) { return false }
-    value(e.b, &x)
-    return x.lo >= 0 && under(e.b, n, more - i16(o == fr.REM))
+    match e {
+        Do(_, v) => return under(v, &n, more)
+        Un(a, o) => return o == fr.CAST && less(a, &n, more)
+        Check(a, _, _, _) => return less(a, &n, more)
+        Bin(a, b, o) => {
+            if o != fr.SHR && o != fr.DIV && o != fr.AND && o != fr.REM { return false }
+            if less(a, &n, more) { return true }
+            if !number(a.ty) || o != fr.AND && o != fr.REM { return false }
+            value(a, &x)
+            return (o == fr.AND || x.lo >= 0) && less(b, &n, more - i16(o == fr.REM))
+        }
+        _ => return false
+    }
+}
+fn less(e: ref fr.Node, n: &Value, more: i16) -> bool {
+    if !number(e.ty) { return false }
+    let x = of(e)
+    return x.lo >= 0 && under(e, &n, more)
 }
 // From here on a + more <= b.
-fn learn(a: *fr.Node, b: *fr.Node, more: i16) {
-    var x: Value
-    var y: Value
-    value(a, &x)
-    value(b, &y)
+fn learn(a: ref fr.Node, b: ref fr.Node, more: i16) {
+    var x = of(a)
+    var y = of(b)
     if x.v != None {
         x.d = sum(x.d, more)
         if y.hi != BIG { add(x.v, None, sum(x.d, 0 - y.hi)) }
@@ -343,23 +344,20 @@ fn learn(a: *fr.Node, b: *fr.Node, more: i16) {
     if y.v != None { add(None, y.v, sum(sum(x.lo, more), 0 - y.d)) }
 }
 // e is not the number at one of its ends.
-fn differs(e: *fr.Node, n: *fr.Node) {
-    var x: Value
-    var y: Value
-    value(e, &x)
-    value(n, &y)
+fn differs(e: ref fr.Node, n: ref fr.Node) {
+    var x = of(e)
+    var y = of(n)
     if y.lo != y.hi || x.v == None { return }
     if x.lo == y.lo { add(None, x.v, sum(x.lo + 1, 0 - x.d)) }
     if x.hi == y.lo { add(x.v, None, sum(x.d, 1 - x.hi)) }
 }
 // The condition is true, or not; it was looked at before.
-fn assume(e: *fr.Node, yes: bool) {
-    var op = e.op
-    if op == fr.LNOT { assume(e.a, !yes) }
-    if op == fr.DO { assume(e.b, yes) }
-    if op < fr.LAND || op > fr.GT { return }
-    let a = e.a
-    let b = e.b
+fn assume(e: ref fr.Node, yes: bool) {
+    if let Un(a, o) = e && o == fr.LNOT { assume(a, !yes) }
+    if let Do(_, v) = e { assume(v, yes) }
+    let Bin(a, b, o) = e else { return }
+    if o > fr.GT { return }
+    var op = o
     // What stands behind may change what the first one was about.
     let same = plain(b)
     if op <= fr.LOR {
@@ -381,132 +379,129 @@ fn assume(e: *fr.Node, yes: bool) {
     if op == fr.EQ || op >= fr.GT || op == fr.GE { learn(b, a, i16(op == fr.GT)) }
 }
 // There are no statements in it.
-fn plain(e: *fr.Node) -> bool {
-    if e.op == fr.DO { return false }
-    if e.op == fr.CALL || e.op == fr.MAKE {
-        for a in fr.items(fr.args(e)) {
-            if !plain(a.a) { return false }
-        }
-        return true
+fn plain(e: ref fr.Node) -> bool {
+    match e {
+        Do(_, _) => return false
+        Call(&c) => return plain_items(c.args)
+        Make(_, l) => return plain_items(l)
+        Deref(a, _, _) | Addr(a, _) | Un(a, _) => return plain(a)
+        Bin(a, b, _) | Elem(a, b, _, _) | Pair(a, b) | Check(a, b, _, _) => return plain(a) && plain(b)
+        _ => return true
     }
-    return e.op < fr.DEREF || plain(e.a) && (!two(e.op) || plain(e.b))
 }
-fn two(op: u8) -> bool { return op >= fr.LAND && op <= fr.SHR || op == fr.ELEM || op == fr.PAIR || op >= fr.CHECK }
+fn plain_items(l: Option<ref fr.Item>) -> bool { return fr.items(l).all(|a| plain(a.a)) }
 
 // ---- the way through ----
-fn items(l: Option<*fr.Item>) {
+fn items(l: Option<ref fr.Item>) {
     for a in fr.items(l) {
         visit(a.a)
     }
 }
-fn call(e: *fr.Node) {
-    if e.val == 0 {
-        items(fr.args(e))
+fn call(args: Option<ref fr.Item>, known: Option<ref fr.Known>) {
+    let Some(to) = known else {
+        items(args)
         return
     }
-    let to = e.val as *reach.Fun
     var i: u8 = 0
-    for a in fr.items(fr.args(e)) {
+    for a in fr.items(args) {
         visit(a.a)
         if reach.counts(a.a.ty) {
             // What it is right now: the next one may change it.
-            if only == None && !now.dead {
-                var v: Value
-                if a.a.ty == sy.SLICE { length(a.a, &v) } else { value(a.a, &v) }
+            if only == None && !nowhere {
+                let v = of(a.a)
                 reach.gives(to, i, v.lo, v.hi)
             }
             i += 1
         }
     }
-    if now.dead { return }
+    if nowhere { return }
     if let Some(f) = only { reach.calls(f, to) } else { to.state |= reach.CALLED }
 }
-fn visit(e: *fr.Node) {
-    match e.op {
-        fr.DO => {
-            block((e as *fr.Do).first)
-            visit(e.b)
-            return
+fn visit(e: ref fr.Node) {
+    match e {
+        Do(l, v) => {
+            block(l)
+            visit(v)
         }
-        fr.CALL => {
-            call(e)
-            return
-        }
-        fr.MAKE => {
-            items(fr.args(e))
-            return
-        }
-        fr.LAND | fr.LOR => {
-            visit(e.a)
+        Call(&c) => call(c.args, c.to)
+        Make(_, l) => items(l)
+        Deref(a, _, _) | Addr(a, _) | Un(a, _) => visit(a)
+        Bin(a, b, o) => {
+            visit(a)
+            if o > fr.LOR {
+                visit(b)
+                return
+            }
             let h = mem.high
             let s = saved()
-            assume(e.a, e.op == fr.LAND)
-            visit(e.b)
+            assume(a, o == fr.LAND)
+            visit(b)
             join(s)
             mem.high = h
-            return
+        }
+        Elem(a, b, _, _) | Pair(a, b) => {
+            visit(a)
+            visit(b)
+        }
+        Check(a, b, upto, &mut sure) => {
+            visit(a)
+            visit(b)
+            let more = i16(!upto)
+            var x = of(a)
+            var n = of(b)
+            // Where nothing gets, nothing is to be checked.
+            sure = nowhere || x.lo >= 0 && under(a, &n, more)
+            if !sure {
+                unsure = true
+                if x.v != None { add(None, x.v, 0 - x.d) }
+                learn(a, b, more)
+            }
         }
         _ => {}
     }
-    if e.op < fr.DEREF { return }
-    visit(e.a)
-    if !two(e.op) { return }
-    visit(e.b)
-    if e.op < fr.CHECK { return }
-    let more = i16(e.op == fr.CHECK)
-    var x: Value
-    var n: Value
-    value(e.a, &x)
-    value(e.b, &n)
-    // Where nothing gets, nothing is to be checked.
-    e.val = u16(now.dead || x.lo >= 0 && under(e.a, &n, more))
-    if e.val == 0 {
-        unsure = true
-        if x.v != None { add(None, x.v, 0 - x.d) }
-        learn(e.a, e.b, more)
-    }
+}
+// What comes out behind the statements in front of it.
+fn last(e: ref fr.Node) -> ref fr.Node {
+    var v = e
+    while let Do(_, x) = v { v = x }
+    return v
 }
 // How long a slice is.
-fn length(s: *fr.Node, r: *Value) {
-    var e = s
-    while e.op == fr.DO { e = e.b }
-    if e.op == fr.PAIR { value(e.b, r) } else if e.op == fr.LOCAL && e.val == 0 && mine(e.a as *fr.Var) { holds(e.a as *fr.Var, r) } else { all(sy.SLICE, r) }
+fn length(s: ref fr.Node, r: &mut Value) {
+    let e = last(s)
+    if let Pair(_, b) = e { value(b, &r) } else if let Local(v, off, _) = e && off == 0 && mine(v) { holds(v, &r) } else { all(sy.SLICE, &r) }
 }
 // The place gets this value.
-fn give(to: *fr.Node, from: *fr.Node) {
-    if to.op != fr.LOCAL { return }
-    let w = to.a as *fr.Var
+fn give(to: ref fr.Node, from: ref fr.Node) {
+    let Local(w, off, _) = to else { return }
     if !mine(w) { return }
     let v = Some(w)
-    if to.val != 0 || to.ty != w.ty {
+    if off != 0 || to.ty != w.ty {
         forget(v)
         return
     }
-    var e = from
-    while e.op == fr.DO { e = e.b }
-    var t: Value
-    if w.ty == sy.SLICE { length(e, &t) } else { value(e, &t) }
+    let e = last(from)
+    let t = of(e)
     if t.v == v {
         // It moves: so does what is known.
-        for f in &now.facts[..now.n] {
+        for f in &facts[..u16(many)] {
             var d = t.d
             if f.a == v { d = 0 - d }
             if f.a == v || f.b == v { f.d = smaller(sum(f.d, d), BIG - 1) }
         }
         return
     }
-    var most: Option<*fr.Var> = None
-    if e.op == fr.SHR || e.op == fr.DIV || e.op == fr.AND || e.op == fr.REM {
+    var most: Option<ref fr.Var> = None
+    if let Bin(a, _, o) = e && (o == fr.SHR || o == fr.DIV || o == fr.AND || o == fr.REM) {
         // No more than what it is made of.
-        var x: Value
-        value(e.a, &x)
+        var x = of(a)
         if x.lo >= 0 && x.d == 0 { most = x.v }
     }
     forget(v)
     if t.v != None {
         // Of what is known of the other one, the same is true.
-        for i in 0..now.n {
-            let f = now.facts[i]
+        for i in 0..many {
+            let f = facts[i]
             if f.a == t.v && f.b != None { add(v, f.b, sum(f.d, 0 - t.d)) }
             if f.b == t.v && f.a != None { add(f.a, v, sum(f.d, t.d)) }
         }
@@ -518,124 +513,122 @@ fn give(to: *fr.Node, from: *fr.Node) {
     if t.hi != BIG && t.hi != 255 { add(v, None, 0 - t.hi) }
 }
 // What a loop changes is not known in it, but for the side from which it moves away.
-fn changes(l: Option<*fr.St>) {
+fn changes(l: Option<ref fr.St>) {
     for s in fr.sts(l) {
-        match s.op {
-            fr.SET | fr.INIT => if s.a.op == fr.LOCAL {
-                let v = Some(s.a.a as *fr.Var)
-                let e = s.b
+        match s {
+            Set(&i) => if let Local(w, off, _) = i.a {
                 var side: u8 = 3
-                if (e.op == fr.ADD || e.op == fr.SUB) && e.a.op == fr.LOCAL && Some(e.a.a as *fr.Var) == v && e.b.op == fr.CONST && s.a.val == 0 && e.b.val < 128 {
+                if let Bin(a, b, o) = i.b && (o == fr.ADD || o == fr.SUB) && let Local(x, _, _) = a && x == w && let Const(by, _, _) = b && off == 0 && by < 128 {
                     side = 1
-                    if e.op == fr.SUB { side = 2 }
+                    if o == fr.SUB { side = 2 }
                 }
-                var i: u8 = 0
-                while i < now.n {
-                    let f = &now.facts[i]
-                    // Its own bounds may still be true: that is seen at the end.
-                    if (side & 1 != 0 && f.a == v || side & 2 != 0 && f.b == v) && (side != 3 || f.a != None && f.b != None) {
-                        now.n -= 1
-                        f.* = now.facts[now.n]
-                    } else { i += 1 }
-                }
+                drops(Some(w), side)
             }
-            fr.IF | fr.LOOP | fr.UNTIL => {
-                changes((s as *fr.Loop).body)
-                changes((s as *fr.Loop).step)
+            If(&i) => {
+                changes(i.then)
+                changes(i.other)
             }
-            fr.MATCH => {
-                for a in fr.arms((s as *fr.Match).arms) {
-                    changes(a.body)
-                }
+            Loop(&i) => {
+                changes(i.body)
+                changes(i.step)
             }
+            Match(_, arms) => for a in fr.arms(arms) { changes(a.body) }
             _ => {}
         }
     }
 }
-fn loop_(s: *fr.Loop) {
-    changes(s.body)
-    changes(s.step)
+fn drops(v: Option<ref fr.Var>, side: u8) {
+    var i: u8 = 0
+    while i < many {
+        let f = facts[i]
+        // Its own bounds may still be true: that is seen at the end.
+        if (side & 1 != 0 && f.a == v || side & 2 != 0 && f.b == v) && (side != 3 || f.a != None && f.b != None) {
+            gone(i)
+        } else { i += 1 }
+    }
+}
+fn loop_(s: ref fr.St) {
+    let Loop(&l) = s else { return }
+    changes(l.body)
+    changes(l.step)
     let h = mem.high
     let head = saved()
     let before = leave
     let other = again
-    leave = dead()
-    again = dead()
+    let out = room.state()
+    let turn = room.state()
+    leave = Some(out)
+    again = Some(turn)
     loop {
-        leave.dead = true
-        again.dead = true
-        if s.op == fr.LOOP { test(s.a, leave) }
-        block(s.body)
-        join(again)
-        block(s.step)
-        if s.op == fr.UNTIL { test(s.a, leave) }
+        out.dead = true
+        turn.dead = true
+        if !l.until { test(l.a, leave) }
+        block(l.body)
+        join(turn)
+        block(l.step)
+        if l.until { test(l.a, leave) }
         // What was known at the start has to be true for the next turn as well.
         var good = true
         var i: u8 = 0
         while i < head.n {
             let f = head.facts[i]
-            if now.dead || direct(f.a, f.b) >= f.d { i += 1 } else {
+            if nowhere || direct(f.a, f.b) >= f.d { i += 1 } else {
                 head.n -= 1
                 head.facts[i] = head.facts[head.n]
                 good = false
             }
         }
         if good { break }
-        copy(now, head)
+        from(head)
     }
-    copy(now, leave)
+    from(out)
     leave = before
     again = other
     mem.high = h
 }
 // Goes on when it is true, and to `no` when not.
-fn test(c: Option<*fr.Node>, no: *State) {
+fn test(c: Option<ref fr.Node>, no: Option<ref room.State>) {
     let Some(e) = c else { return }
     visit(e)
     let h = mem.high
     let s = saved()
     assume(e, false)
     join_to(no)
-    copy(now, s)
+    from(s)
     assume(e, true)
     mem.high = h
 }
-fn block(l: Option<*fr.St>) {
-    for s in fr.sts(l) {
-        stmt(s)
-    }
-}
-fn match_(s: *fr.Match) {
-    visit(s.a)
+fn block(l: Option<ref fr.St>) { for s in fr.sts(l) { stmt(s) } }
+fn match_(e: ref fr.Node, arms: Option<ref fr.Arm>) {
+    visit(e)
     let was = saved()
-    let end = dead()
+    let end = room.state()
     var others = false
-    for a in fr.arms(s.arms) {
+    for a in fr.arms(arms) {
         if a.keys == None { others = true }
-        copy(now, was)
+        from(was)
         block(a.body)
-        join_to(end)
+        join_to(Some(end))
     }
-    if others { copy(now, end) } else {
-        copy(now, was)
+    if others { from(end) } else {
+        from(was)
         join(end)
     }
 }
-fn stmt(s: *fr.St) {
+fn stmt(s: ref fr.St) {
     let h = mem.high
-    match s.op {
-        fr.SET | fr.INIT => {
-            visit(s.b)
-            visit(s.a)
-            give(s.a, s.b)
+    match s {
+        Set(&i) => {
+            visit(i.b)
+            visit(i.a)
+            give(i.a, i.b)
         }
-        fr.EXPR => visit(s.a)
-        fr.PANIC => {
-            visit(s.a)
-            now.dead = true
+        Expr(e) => visit(e)
+        Panic(e) => {
+            visit(e)
+            nowhere = true
         }
-        fr.IF => {
-            let i = s as *fr.If
+        If(&i) => {
             let Some(a) = i.a else {
                 block(i.then)
                 return
@@ -645,39 +638,40 @@ fn stmt(s: *fr.St) {
             assume(a, true)
             block(i.then)
             let end = saved()
-            copy(now, no)
+            from(no)
             assume(a, false)
             block(i.other)
             join(end)
         }
-        fr.LOOP | fr.UNTIL => loop_(s as *fr.Loop)
-        fr.MATCH => match_(s as *fr.Match)
-        fr.BREAK => {
+        Loop(_) => loop_(s)
+        Match(e, arms) => match_(e, arms)
+        Break => {
             join_to(leave)
-            now.dead = true
+            nowhere = true
         }
-        fr.CONTINUE => {
+        Continue => {
             join_to(again)
-            now.dead = true
+            nowhere = true
         }
-        fr.RETURN => {
-            if let Some(e) = (s as *fr.Ret).a { visit(e) }
-            now.dead = true
+        Return(v, _) => {
+            if let Some(e) = v { visit(e) }
+            nowhere = true
         }
-        fr.NEVER => now.dead = true
+        Never => nowhere = true
         _ => {}
     }
     mem.high = h
 }
 pub var unsure: bool            // some of them stay
-var only: Option<*reach.Fun>    // it is not known yet what this one gets
+var only: Option<ref fr.Known>    // it is not known yet what this one gets
 // given: who has what the parameters can be.
-pub fn look(body: Option<*fr.St>, given: Option<*reach.Fun>, early: bool) {
+pub fn look(body: Option<ref fr.St>, given: Option<ref fr.Known>, early: bool) {
     unsure = false
     if !found { return }
     let h = mem.high
-    now = dead()
-    now.dead = false
+    facts = room.facts(room.MOST)
+    many = 0
+    nowhere = false
     only = None
     if let Some(f) = given {
         if early { only = given } else { gets(f) }
@@ -685,18 +679,16 @@ pub fn look(body: Option<*fr.St>, given: Option<*reach.Fun>, early: bool) {
     block(body)
     mem.high = h
 }
-fn gets(f: *reach.Fun) {
+fn gets(f: ref fr.Known) {
     var i: u8 = 0
-    var rest = fr.all
-    while let Some(v) = rest {
+    for v in fr.vars(fr.all) {
         if v.flags & fr.VPARAM != 0 && reach.counts(v.ty) {
-            let s = reach.span(f, i)
+            let s = f.spans[i]
             if mine(v) {
-                if s.lo > 0 || sy.signed(v.ty) { add(None, rest, s.lo) }
-                if s.hi != BIG { add(rest, None, 0 - s.hi) }
+                if s.lo > 0 || sy.signed(v.ty) { add(None, Some(v), s.lo) }
+                if s.hi != BIG { add(Some(v), None, 0 - s.hi) }
             }
             i += 1
         }
-        rest = v.more
     }
 }

@@ -5,6 +5,7 @@ use disk
 use say
 use str
 
+pub var text: [128]u8           // that of the function or variable at hand
 var file: Option<os.File>
 var texts: u32                  // where they start; numbers come first
 var many: u16

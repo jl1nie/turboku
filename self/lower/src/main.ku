@@ -1,5 +1,4 @@
 // The third stage of ku for FUZIX: from trees with types to bytes and words.  ku-lower IN OUT
-unsafe
 use con
 use mem
 use next
@@ -15,6 +14,8 @@ use check
 use moves
 use bounds
 use reach
+use room
+use str
 
 // ---- the trees ----
 var views: bool                 // there is a slice in the last type
@@ -38,7 +39,7 @@ fn type() -> u8 {
     }
     return i + 128
 }
-fn shape() -> *sy.Shape {
+fn shape() -> ref sy.Shape {
     let s = new_shape(load.byte())
     match s.kind {
         sy.STRUCT => {
@@ -55,12 +56,12 @@ fn shape() -> *sy.Shape {
             s.parts = parts()
         }
         sy.ENUM => {
-            var to = &s.next
+            var last = s
             while load.byte() != 0 {
                 let v = new_shape(0)
                 v.parts = parts()
-                to.* = Some(v)
-                to = &v.next
+                last.next = Some(v)
+                last = v
             }
         }
         _ => {
@@ -71,134 +72,108 @@ fn shape() -> *sy.Shape {
     }
     return s
 }
-fn new_shape(kind: u8) -> *sy.Shape {
-    let s = mem.take(sizeof(sy.Shape)) as *sy.Shape
-    s.* = sy.Shape(kind, 0, 0, 0, None, None)
-    return s
-}
-fn parts() -> Option<*sy.Part> {
-    var first: Option<*sy.Part> = None
-    var to = &first
+fn new_shape(kind: u8) -> ref sy.Shape { return new sy.Shape(kind, 0, 0, 0, None, None) }
+fn parts() -> Option<ref sy.Part> {
+    var first: Option<ref sy.Part> = None
+    var last = first
     while load.byte() != 0 {
-        let p = mem.take(sizeof(sy.Part)) as *sy.Part
         let off = load.num()
-        p.* = sy.Part(None, off, type())
-        to.* = Some(p)
-        to = &p.next
+        let p = Some(new sy.Part(None, off, type()))
+        if let Some(l) = last { l.next = p } else { first = p }
+        last = p
     }
     return first
 }
-var table: **fr.Var = say.NOWHERE as **fr.Var
-fn items() -> Option<*fr.Item> {
-    var first: Option<*fr.Item> = None
-    var to = &first
+var table: []mut ref fr.Var
+fn items() -> Option<ref fr.Item> {
+    var first: Option<ref fr.Item> = None
+    var last = first
     for i in 0..load.num() {
-        let e = fr.item(ex(load.byte()), None)
-        to.* = Some(e)
-        to = &e.next
+        let e = Some(fr.item(some(), None))
+        if let Some(l) = last { l.next = e } else { first = e }
+        last = e
     }
     return first
+}
+fn some() -> ref fr.Node { return ex(load.byte()) }
+fn mark() -> u16 {
+    if fr.marks { return load.num() }
+    return 0
+}
+fn place(op: u8, ty: u8) -> ref fr.Node {
+    if op == fr.DEREF {
+        let off = load.word()
+        let m = mark()
+        return new fr.Node.Deref(ty, some(), off, m)
+    }
+    let k = load.num()
+    let off = load.num()
+    if op == fr.LOCAL {
+        if fr.marks { return new fr.Node.Local(ty, table[k], off, load.num()) }
+        return fr.part(fr.use_of(table[k]), off, ty)
+    }
+    // The address of a function.
+    if ty == sy.VOID { reach.open(k) }
+    return new fr.Node.Glob(ty, k, off)
 }
 var unchecked: bool              // nobody wants to know of an index outside
-fn ex(what: u8) -> *fr.Node {
+fn ex(what: u8) -> ref fr.Node {
     var op = what
     // Which field of a struct it is.
     if op & 64 != 0 {
         op &= 63
         load.byte()
     }
-    if op == fr.FIXED { op = fr.GLOB }
     if op == fr.USED {
         let v = load.byte()
-        let e = ex(load.byte())
-        let u = fr.one(op, e.ty, e)
-        u.val = u16(v)
-        return u
+        let e = some()
+        return new fr.Node.Used(e.ty, e, v)
     }
     let ty = type()
     match op {
         fr.CONST | fr.END => return constant(op, ty)
-        fr.LOCAL => return local(ty)
+        fr.LOCAL | fr.GLOB | fr.FIXED | fr.DEREF => return place(op, ty)
         fr.STR => return string(ty)
-        fr.GLOB => {
-            let k = load.num()
-            let e = fr.one(op, ty, k as *fr.Node)
-            e.val = load.num()
-            // The address of a function.
-            if ty == sy.VOID { reach.open(k) }
-            return e
-        }
-        fr.DEREF => {
-            let v = load.word()
-            var mark: u16 = 0
-            if fr.marks { mark = load.num() }
-            let e = fr.one(op, ty, ex(load.byte()))
-            e.val = v
-            if fr.marks { e.b = mark as *fr.Node }
-            return e
-        }
         fr.CALL | fr.CALLO | fr.CALLV => return call(op, ty)
         fr.MAKE => {
-            let e = fr.bare(op, ty, load.num()) as *fr.Call
-            e.args = items()
-            return e as *fr.Node
+            let tag = load.num()
+            return new fr.Node.Make(ty, tag, items())
         }
         fr.DO => {
-            let e = fr.bare(op, ty, 0) as *fr.Do
-            e.first = block()
-            e.b = ex(load.byte())
-            return e as *fr.Node
+            let l = block()
+            return new fr.Node.Do(ty, l, some())
         }
         fr.ELEM => {
-            let v = load.num()
+            let by = load.num()
             let many = load.num()
-            let a = ex(load.byte())
-            let e = fr.node(op, ty, a, ex(load.byte()))
-            e.val = v
-            e.len = many
-            return e
+            let a = some()
+            return new fr.Node.Elem(ty, a, some(), by, many)
+        }
+        fr.ADDR => {
+            var gives = false
+            if fr.marks { gives = load.byte() != 0 }
+            return new fr.Node.Addr(ty, some(), gives)
         }
         _ => {}
     }
-    var raw: u8 = 0
-    if op == fr.ADDR && fr.marks { raw = load.byte() }
-    let a = ex(load.byte())
-    if op >= fr.LAND || op == fr.PAIR {
-        let c = ex(load.byte())
-        if op >= fr.CHECK {
-            if unchecked { return a }
-            bounds.found = true
-        }
-        return fr.node(op, ty, a, c)
-    }
-    let e = fr.one(op, ty, a)
-    e.val = u16(raw)
-    return e
+    let a = some()
+    if op < fr.LAND && op != fr.PAIR { return fr.un(op, ty, a) }
+    let c = some()
+    if op == fr.PAIR { return new fr.Node.Pair(ty, a, c) }
+    if op < fr.CHECK { return fr.node(op, ty, a, c) }
+    if unchecked { return a }
+    bounds.found = true
+    return new fr.Node.Check(ty, a, c, op == fr.UPTO, false)
 }
-fn local(ty: u8) -> *fr.Node {
-    let v = table[load.num()]
-    let off = load.num()
-    if fr.marks {
-        let e = fr.one(fr.LOCAL, ty, v as *fr.Node)
-        e.val = off
-        e.b = load.num() as *fr.Node
-        return e
-    }
-    if off == 0 && ty == v.ty { return v as *fr.Node }
-    return fr.part(v as *fr.Node, off, ty)
-}
-fn constant(op: u8, ty: u8) -> *fr.Node {
+fn constant(op: u8, ty: u8) -> ref fr.Node {
     var high: u16 = 0
     if sy.width(ty) == 5 { high = load.word() }
-    let e = fr.constant(load.word(), ty)
-    let c = e as *fr.Const
-    c.high = high
-    reach.number(e.val)
-    if op == fr.END { c.how = 2 }
-    return e
+    let v = load.word()
+    reach.number(v)
+    return new fr.Node.Const(ty, v, high, op == fr.END)
 }
 // The text itself is for the file at once.
-fn string(ty: u8) -> *fr.Node {
+fn string(ty: u8) -> ref fr.Node {
     let k = load.num()
     let l = mem.low
     let t = load.text()
@@ -208,38 +183,35 @@ fn string(ty: u8) -> *fr.Node {
         save.text(t)
     }
     mem.low = l
-    mem.code = mem.keep(0)
-    return fr.bare(fr.STR, ty, k)
+    mem.again()
+    return new fr.Node.Str(ty, k)
 }
-fn call(op: u8, ty: u8) -> *fr.Node {
+fn call(op: u8, ty: u8) -> ref fr.Node {
     let v = views
     var what = low.VALUE
     if op != fr.CALLV {
         what = load.num()
         if v { load.byte() }
     }
-    let e = fr.bare(fr.CALL, ty, 0) as *fr.Call
-    e.what = what
-    e.args = items()
+    let args = items()
+    var to: Option<ref fr.Known> = None
     if op == fr.CALLO {
         var n: u8 = 0
-        for a in fr.items(e.args) { n += u8(reach.counts(a.a.ty)) }
-        if let Some(r) = reach.of(what, n) {
-            e.val = r as u16
-            bounds.found = true
-        }
+        for a in fr.items(args) { n += u8(reach.counts(a.a.ty)) }
+        to = reach.of(what, n)
+        if to != None { bounds.found = true }
     }
-    return e as *fr.Node
+    return new fr.Node.Call(ty, fr.Call(what, args, to))
 }
-fn maybe() -> Option<*fr.Node> {
+fn maybe() -> Option<ref fr.Node> {
     let op = load.byte()
     if op == 0 { return None }
     return Some(ex(op))
 }
 var left: bool                  // there was a break for the loop at hand
-fn block() -> Option<*fr.St> {
-    var first: Option<*fr.St> = None
-    var to = &first
+fn block() -> Option<ref fr.St> {
+    var first: Option<ref fr.St> = None
+    var last = first
     loop {
         let op = load.byte()
         if op == 0 { return first }
@@ -249,69 +221,87 @@ fn block() -> Option<*fr.St> {
         }
         if op == fr.LINE { lines.next() }
         if op == fr.LINE && !fr.marks && !low.listed { continue }
-        let s = fr.statement(op)
-        to.* = Some(s)
-        to = &s.next
-        match op {
-            fr.SET | fr.INIT => {
-                if fr.marks { s.val = u16(load.byte()) }
-                s.a = ex(load.byte())
-                s.b = ex(load.byte())
-            }
-            fr.EXPR | fr.PANIC => s.a = ex(load.byte())
-            fr.RETURN => {
-                // 1 when its value is worked out behind all that is dropped.
-                if fr.marks { s.ty = load.byte() }
-                (s as *fr.Ret).a = maybe()
-            }
-            fr.IF | fr.LOOP | fr.UNTIL => {
-                // An IF looks the same.
-                let l = s as *fr.Loop
-                if fr.marks { s.ty = load.byte() }
-                l.a = maybe()
-                if op == fr.UNTIL && let Some(c) = l.a { c.val = load.word() }
-                let was = left
-                if op != fr.IF { left = false }
-                l.body = block()
-                l.step = block()
-                if op != fr.IF {
-                    if left && l.a == None { s.ty |= 2 }
-                    left = was
-                }
-            }
-            fr.MATCH => {
-                let m = s as *fr.Match
-                m.a = ex(load.byte())
-                var arm = &m.arms
-                while load.byte() != 0 {
-                    let a = fr.statement(fr.ARM) as *fr.Arm
-                    a.keys = items()
-                    a.body = block()
-                    arm.* = Some(a)
-                    arm = &a.next
-                }
-            }
-            fr.APART | fr.BEGINS | fr.OVER => s.val = u16(load.byte())
-            fr.LINE => s.val = lines.line
-            fr.BREAK => left = true
-            _ => {}
-        }
+        let s = Some(stmt(op))
+        if let Some(l) = last { l.next = s } else { first = s }
+        last = s
     }
     return None
 }
+fn flag() -> u8 {
+    if fr.marks { return load.byte() }
+    return 0
+}
+fn turns(until: bool) -> ref fr.St {
+    var how = flag()
+    let a = maybe()
+    var from: u16 = 0
+    if until && a != None { from = load.word() }
+    let was = left
+    left = false
+    let body = block()
+    let step = block()
+    if left && a == None { how |= 2 }
+    left = was
+    return new fr.St.Loop(None, fr.Loop(a, body, step, until, how, from))
+}
+fn cases() -> ref fr.St {
+    let e = some()
+    var first: Option<ref fr.Arm> = None
+    var last = first
+    while load.byte() != 0 {
+        let keys = items()
+        let a = Some(new fr.Arm(None, keys, block()))
+        if let Some(l) = last { l.next = a } else { first = a }
+        last = a
+    }
+    return new fr.St.Match(None, e, first)
+}
+fn stmt(op: u8) -> ref fr.St {
+    match op {
+        fr.SET | fr.INIT => {
+            let stays = flag() != 0
+            let a = some()
+            return new fr.St.Set(None, fr.Set(a, some(), op == fr.INIT, stays))
+        }
+        fr.EXPR => return new fr.St.Expr(None, some())
+        fr.PANIC => return new fr.St.Panic(None, some())
+        fr.RETURN => {
+            // 1 when its value is worked out behind all that is dropped.
+            let late = flag() != 0
+            return new fr.St.Return(None, maybe(), late)
+        }
+        fr.IF => {
+            let whole = flag() != 0
+            let a = maybe()
+            let then = block()
+            return new fr.St.If(None, fr.If(a, then, block(), whole))
+        }
+        fr.LOOP | fr.UNTIL => return turns(op == fr.UNTIL)
+        fr.MATCH => return cases()
+        fr.LINE => return new fr.St.Line(None, lines.line)
+        fr.BREAK => {
+            left = true
+            return new fr.St.Break(None)
+        }
+        fr.CONTINUE => return new fr.St.Continue(None)
+        fr.NEVER => return new fr.St.Never(None)
+        fr.FAIL => return new fr.St.Fail(None)
+        _ => return new fr.St.Owner(None, load.byte(), op)
+    }
+}
 
-fn read(f: *moves.Fun) {
-    f.next = None
+fn read(f: ref fr.Fun) {
     fr.start()
     fr.ret = type()
     f.ret = fr.ret
     if views { load.byte() }
-    lines.of(f.name)
+    lines.name = f.name
+    lines.named()
     f.first = load.word()
     lines.begin(f.first)
     f.line = load.word()
     let n = load.num()
-    table = mem.take(n * 2) as **fr.Var
+    table = room.vars(n)
     for i in 0..n {
         let ty = type()
         let m = load.byte()
@@ -337,14 +327,14 @@ fn read(f: *moves.Fun) {
     f.result = fr.result
 }
 // A name of the function at hand. What is kept for longer lies low.
-fn text() -> []u8 {
+fn text() -> []u8 from static {
     let l = mem.low
     let t = load.text()
-    let p = mem.take(t.len)
-    for i in 0..t.len { p[i] = t[i] }
+    let to = mem.some(t.len)
+    for (i, c) in t.enumerate() { to[i] = c }
     mem.low = l
-    mem.code = mem.keep(0)
-    return p[0..t.len]
+    mem.again()
+    return to
 }
 // The functions are gone over once. Those with an index that depends on what others give them
 // are read again to see what they give, and at last to be written.
@@ -354,16 +344,12 @@ const LAST: u8 = 2
 var turn: u8
 var begun: bool                 // not the first function, which is main
 // Who has what this function gets, if that is known or will be.
-fn known(f: *moves.Fun, letter: u8) -> Option<*reach.Fun> {
+fn known(f: ref fr.Fun, letter: u8) -> Option<ref fr.Known> {
     let main = !begun
     begun = true
     if letter != 'L' { return None }
     var n: u8 = 0
-    var rest = f.all
-    while let Some(v) = rest {
-        n += u8(v.flags & fr.VPARAM != 0 && reach.counts(v.ty))
-        rest = v.more
-    }
+    for v in fr.vars(f.all) { n += u8(v.flags & fr.VPARAM != 0 && reach.counts(v.ty)) }
     let r = reach.of(f.number, n)
     if let Some(k) = r {
         k.place = load.began()
@@ -373,7 +359,7 @@ fn known(f: *moves.Fun, letter: u8) -> Option<*reach.Fun> {
     return r
 }
 // Whether the function is ready to be written.
-fn look(f: *moves.Fun, by: Option<*reach.Fun>) -> bool {
+fn look(f: ref fr.Fun, by: Option<ref fr.Known>) -> bool {
     fr.go_on(f.all)
     bounds.look(f.body, by, turn == FIRST)
     if turn == FIRST && bounds.unsure && let Some(k) = by {
@@ -382,7 +368,7 @@ fn look(f: *moves.Fun, by: Option<*reach.Fun>) -> bool {
     }
     return turn != AGAIN
 }
-fn write(f: *moves.Fun) {
+fn write(f: ref fr.Fun) {
     say.where = f.name
     fr.go_on(f.all)
     fr.ret = f.ret
@@ -396,43 +382,57 @@ fn group() {
     let many = load.num()
     moves.start()
     fr.marks = true
-    var by: Option<*reach.Fun> = None
-    let funs = mem.take((many + 1) * sizeof(moves.Fun)) as *moves.Fun
+    var by: Option<ref fr.Known> = None
+    var first: Option<ref fr.Fun> = None
+    var last = first
     for i in 0..many + 1 {
-        let f = &funs[i]
         let letter = load.byte()
-        f.number = load.num()
-        f.name = text()
+        let number = load.num()
+        let f = new fr.Fun(None, number, text(), 0, 0, 0, None, None, None)
         read(f)
-        if i == 0 { by = known(f, letter) }
-        if i != 0 { funs[i - 1].next = Some(f) }
+        if let Some(l) = last { l.next = Some(f) } else {
+            by = known(f, letter)
+            first = Some(f)
+        }
+        last = Some(f)
         loop {
             let v = load.byte()
             if v == 0 { break }
             let param = load.byte() != 0
-            let name = text()
-            moves.keeps(v, name, param, ex(load.byte()), f)
+            check.called = text()
+            moves.keeps(v, param, some(), f)
         }
     }
-    let good = moves.look(funs, funs.first, funs.line)
+    let Some(all) = first else { return }
+    let good = moves.look(all)
     fr.marks = false
     if !good { return }
     var ready = true
-    for i in 0..many + 1 {
+    var rest = first
+    while let Some(f) = rest {
         // Closures may be called with anything.
-        if !look(&funs[i], by) { ready = false }
+        if !look(f, by) { ready = false }
         by = None
+        rest = f.next
     }
     if !ready { return }
-    for i in 0..many + 1 {
-        mem.code = mem.keep(0)
-        write(&funs[i])
+    rest = first
+    while let Some(f) = rest {
+        mem.again()
+        write(f)
+        rest = f.next
     }
 }
 fn heading(k: u8, number: u16, name: []u8) {
     save.byte(k)
     save.num(number)
     save.text(name)
+}
+// Whether word k is a - and that letter.
+fn says(args: []*u8, k: u16, c: u8) -> bool {
+    if k >= args.len { return false }
+    let a = str.from(args[k])
+    return a.len > 1 && a[1] == c
 }
 fn main(args: []mut *u8) -> u8 {
     if args.len < 3 {
@@ -441,11 +441,11 @@ fn main(args: []mut *u8) -> u8 {
     }
     // The next stage begins behind a `--`.
     var k: u16 = 3
-    if k < args.len && args[k][1] == 'R' {
+    if says(args, k, 'R') {
         unchecked = true
         k += 1
     }
-    if k < args.len && args[k][1] == 'S' {
+    if says(args, k, 'S') {
         low.listed = true
         k += 1
     }
@@ -475,7 +475,7 @@ fn main(args: []mut *u8) -> u8 {
     con.write(" bytes of the third stage were free\n")
     return 0
 }
-fn again(f: *reach.Fun) {
+fn again(f: ref fr.Known) {
     let m = mem.high
     // Not by the numbers in its closures.
     reach.grows(f)
@@ -527,9 +527,7 @@ fn record() -> bool {
             for i in 0..c { save.byte(load.byte()) }
         }
         'F' | 'U' | 'L' => {
-            let f = mem.take(sizeof(moves.Fun)) as *moves.Fun
-            f.number = number
-            f.name = name
+            let f = new fr.Fun(None, number, name, 0, 0, 0, None, None, None)
             read(f)
             if look(f, known(f, k)) { write(f) }
         }

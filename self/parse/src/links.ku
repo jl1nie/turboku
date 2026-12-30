@@ -1,0 +1,23 @@
+// What a chain is made of, and the node that stands for one until it ends.
+unsafe
+use mem
+use fr
+use make
+
+// Each step works on what the turn has at hand, so all of them become one loop. Until the
+// first closure only the sources are known: they decide how the loop goes.
+pub struct Cur { kind: u8, back: bool, by: u16, a: ref fr.Node, b: ref fr.Node } new mem.take
+// An IF that a filter opened, and what was before it.
+pub struct Level { up: Option<ref Level>, at: ref fr.If, was: make.List } new mem.take
+pub struct Chain {
+    before: make.List                // before the loop
+    cur: make.List                   // in a turn, as far as it is known
+    loop_: ref fr.Loop
+    level: Option<ref Level>
+    open: bool
+    many: u8                    // sources
+    item: ref fr.Node                 // a value, or a MAKE of two
+    from: [4]Option<ref Cur>
+} new mem.take
+pub fn of(e: ref fr.Node) -> ref Chain { return ((&e.a) as *ref Chain).* }
+pub fn node(c: ref Chain) -> ref fr.Node { return ((&c) as *ref fr.Node).* }

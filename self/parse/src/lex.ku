@@ -7,18 +7,9 @@ use mem
 use token
 use why
 use say
-use oops
 use str
-
-// A name is its number everywhere; 0 is none.
-pub var count: u16
-
-var tokens: Option<os.File>
-pub var text_at: u32                // where the texts of the names start; the numbers before
-// The number of its name, where it starts, and the files used: a bit each.
-pub struct File { name: u16, start: u32, uses: u32 }
-pub var files = say.NOWHERE as *File
-pub var file: u8                // the one being read
+use oops
+use spot
 
 var buf: [256]u8
 var at: *u8 = say.NOWHERE as *u8 // in buf
@@ -33,10 +24,12 @@ pub fn take() -> u8 {
 }
 fn more() {
     base += end as u16
+    if spot.moved { disk.go(&spot.tokens, spot.files[held].start, base) }
+    spot.moved = false
     empty()
     base -= at as u16
-    end = at + disk.read(&tokens, &buf)
-    if end == at { bad(why.THE_FILE_OF) }
+    end = at + disk.read(&spot.tokens, &buf)
+    if end == at { spot.bad(why.THE_FILE_OF) }
 }
 fn empty() {
     at = &buf[0]
@@ -56,94 +49,47 @@ fn long_() -> u32 {
     return u32(h) << 16 | u32(word())
 }
 pub fn seek(f: u8, pos: u16) {
-    file = f
+    spot.file = f
     let start = &buf[0]
     if f != held || pos - base - start as u16 >= end as u16 - start as u16 {
         held = f
         empty()
         base = pos - start as u16
-        disk.go(&tokens, files[f].start, pos)
+        disk.go(&spot.tokens, spot.files[f].start, pos)
+        spot.moved = false
     }
     at = start + (pos - base - start as u16)
 }
 // Where declarations are said to be: the file, and where in it.
 pub struct Table { file: u8, at: u16 }
-pub var tables = say.NOWHERE as *Table // until the memory for functions is used
+pub var tables: []mut Table // until the memory for functions is used
 pub var parts: u8
 pub var many: u8               // files
-// Only for the texts of names.
-pub fn again(path: *u8) {
-    let Ok(f) = os.open(str.from(path), os.READ) else { say.bad("cannot open the tokens") }
-    tokens = Some(f)
-}
 pub fn start(path: *u8) {
     let Ok(f) = os.open(str.from(path), os.READ) else { say.bad("cannot open the tokens") }
-    tokens = Some(f)
+    spot.tokens = Some(f)
     word()
-    text_at = long_()
-    disk.go(&tokens, text_at, 0)
+    spot.text_at = long_()
+    disk.go(&spot.tokens, spot.text_at, 0)
     empty()
     let n = take()
     many = n
-    files = mem.keep(u16(n) * sizeof(File)) as *File
-    for f in &files[..n] {
+    spot.files = mem.keep(u16(n) * sizeof(spot.File)) as *spot.File
+    for f in &spot.files[..n] {
         f.name = word()
         f.start = long_()
         f.uses = long_()
     }
     parts = take()
-    tables = mem.take(u16(parts) * sizeof(Table)) as *Table
-    for t in &tables[..parts] {
+    tables = (mem.take(u16(parts) * sizeof(Table)) as *Table)[0..parts]
+    for t in &tables {
         t.file = take()
         t.at = word()
     }
-    count = word()
+    spot.count = word()
     // From here on: where the numbers for the texts are.
-    text_at += u32(u16(n) * 10 + u16(parts) * 3 + 4)
+    spot.text_at += u32(u16(n) * 10 + u16(parts) * 3 + 4)
     empty()
-}
-// The text of a name, until the next is asked for or the next token comes.
-pub fn spell(n: u16) -> []u8 {
-    // What is in buf stays.
-    var at: [2]u16
-    disk.go(&tokens, text_at, n * 2)
-    disk.read(&tokens, ((&at) as *u8)[0..4])
-    let size = at[1] - at[0]
-    // The first stage had all of them in memory: it is not far.
-    disk.go(&tokens, text_at, count * 2 + 2 + at[0])
-    let p = mem.spare(size)
-    disk.read(&tokens, p[0..size])
-    disk.go(&tokens, files[held].start, base + end as u16)
-    return p[0..size]
-}
-
-// ---- mistakes ----
-pub fn where() {
-    oops.begin()
-    con.write(spell(files[file].name))
-    con.write(".ku:")
-    con.putn(line)
-    con.write(": ")
-}
-pub fn show(n: u16) {
-    con.putc('\'')
-    con.write(spell(n))
-    con.write("' ")
-}
-pub fn tell(n: u8) {
-    con.putc(1)
-    con.putc(n + 1)
-}
-pub fn bad(t: u8) -> ! {
-    where()
-    tell(t)
-    oops.end()
-}
-pub fn wrong(t: u8, n: u16) -> ! {
-    where()
-    show(n)
-    tell(t)
-    oops.end()
 }
 
 // ---- tokens ----
@@ -154,7 +100,6 @@ pub var high: u16               // of a number: the word above it
 pub var name: u16
 pub var size: u8                // of a text, which is in mem.spare
 pub var begin: u16              // where tok starts, behind the start of the file
-pub var line: u16
 var after: u16                  // the line behind a new line
 pub var last: bool              // a statement begins here that is the last of its block
 // What the function or variable is called in the program whose tokens are read. With `keep`
@@ -171,13 +116,13 @@ pub fn go(f: u8, pos: u16) {
     next()
 }
 pub fn next() {
-    if after != 0 { line = after }
+    if after != 0 { spot.line = after }
     begin = base + at as u16
     last = false
     loop {
         tok = take()
         if tok == token.LINE {
-            line = word()
+            spot.line = word()
             after = 0
         } else if tok == token.LAST { last = true } else if tok == token.TITLE {
             let n = take()
@@ -214,7 +159,7 @@ pub fn next() {
 }
 // To look at something else for a while, behind a name.
 pub struct Place { file: u8, tok: u8, pos: u16, begin: u16, line: u16, after: u16 }
-pub fn here() -> Place { return Place(file, tok, base + at as u16, begin, line, after) }
+pub fn here() -> Place { return Place(spot.file, tok, base + at as u16, begin, spot.line, after) }
 pub fn return_to(p: &Place) {
     tok = p.tok
     if tok == token.STR {
@@ -223,12 +168,9 @@ pub fn return_to(p: &Place) {
         next()
     } else { seek(p.file, p.pos) }
     begin = p.begin
-    line = p.line
+    spot.line = p.line
     after = p.after
 }
-
-// Whether this file begins with `unsafe`.
-pub fn trusted() -> bool { return files[file].uses & 1 != 0 }
 
 // ---- small steps of a parser ----
 pub fn eat(t: u8) -> bool {
@@ -244,8 +186,8 @@ pub fn want(t: u8) {
     expected(why.EXPECTED, t)
 }
 fn expected(what: u8, t: u8) -> ! {
-    where()
-    tell(what)
+    spot.where()
+    spot.tell(what)
     if what != why.EXPECTED { oops.end() }
     con.putc(2)
     if t < 32 { con.putc(127) } else { con.putc(t) }
@@ -253,14 +195,14 @@ fn expected(what: u8, t: u8) -> ! {
 }
 pub fn id() -> u16 {
     let n = name
-    if tok != token.NAME { bad(why.EXPECTED_A_NAME) }
+    if tok != token.NAME { spot.bad(why.EXPECTED_A_NAME) }
     next()
     return n
 }
 pub fn lines() { while tok == token.NL || tok == ';' { next() } }
 pub fn stmt_end() {
     if tok == '}' || tok == ',' || tok == token.EOF { return }
-    if tok != token.NL && tok != ';' { bad(why.EXPECTED_END_OF) }
+    if tok != token.NL && tok != ';' { spot.bad(why.EXPECTED_END_OF) }
     lines()
 }
 // The '>' of type arguments may be the first half of '>>' or of '>='.
