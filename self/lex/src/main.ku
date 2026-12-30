@@ -63,7 +63,9 @@ fn text(s: []u8) { for c in s { put.b(c) } }
 fn declare(m: ref names.Name, kind: u8, flags: u8) {
     decls[known] = Decl(flags, kind, m.n, here(), lex.line)
     known += 1
-    m.used = lex.file + 1
+    put.mark(m, 0)
+    // A constant that is kept here is no declaration, so the next stage would not see it.
+    if kind != token.A_CONST && put.find(m, lex.file) != None { told(why.IS_THE_NAME_OF) }
     if kind == token.A_FN || kind == token.A_VARIABLE {
         put.b(token.TITLE)
         if lex.file == 1 { put.b(m.len) } else {
@@ -77,7 +79,11 @@ fn declare(m: ref names.Name, kind: u8, flags: u8) {
     put.said = 0
     put.line()
 }
-fn told(n: u8) -> ! { lex.bad(str.from(why.texts[n])) }
+fn told(n: u8) -> ! {
+    // At the end of a line the next one is counted already.
+    if lex.tok == token.NL { lex.line -= 1 }
+    lex.bad(str.from(why.texts[n]))
+}
 // To its end: that of the line, or a ';'. Behind a type the next one may stand on its line.
 var node: bool                  // `new` stood there in front of a name, outside of all brackets
 fn rest(a_type: bool) {
@@ -112,6 +118,9 @@ fn constant(public: bool) {
             lex.next()
         }
     }
+    let asked = m.used & put.THIS_FILE == lex.file + 1
+    put.mark(m, put.CONSTANT)
+    if m.used & put.HERE != 0 { told(why.IS_THE_NAME_OF) }
     let equal = ty != 0 && lex.tok == '='
     if equal {
         lex.next()
@@ -119,10 +128,10 @@ fn constant(public: bool) {
             let v = long.l
             lex.next()
             if lex.tok == token.NL {
-                if put.find(m, lex.file) != None { lex.bad("this constant is there already") }
+                if put.find(m, lex.file) != None { told(why.IS_THE_NAME_OF) }
                 m.consts = Some(new names.Const(m.consts, lex.file, public, ty, v))
                 // Something above asked for it already.
-                if m.used != lex.file + 1 { return }
+                if !asked { return }
             }
             head(public, m, ty == put.FREE, at)
             put.b('=')

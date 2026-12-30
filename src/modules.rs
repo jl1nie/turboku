@@ -177,7 +177,8 @@ pub fn join(mods: &[Module]) -> Res<Vec<Top>> {
             }
             own.insert(n.clone(), t.public);
         }
-        let mut r = Names2 { me: &m.name, own: &own, all: &names, uses: m.uses.iter().map(|u| u.0.as_str()).collect(), scope: vec![], types: HashSet::new() };
+        let consts = m.items.iter().filter_map(|t| if let Item::Const { name, line, .. } = &t.item { Some((name.as_str(), *line)) } else { None }).collect();
+        let mut r = Names2 { me: &m.name, own: &own, consts, all: &names, uses: m.uses.iter().map(|u| u.0.as_str()).collect(), scope: vec![], types: HashSet::new() };
         for t in &m.items {
             let mut t = t.clone();
             t.module = n;
@@ -195,6 +196,7 @@ pub fn join(mods: &[Module]) -> Res<Vec<Top>> {
 struct Names2<'a> {
     me: &'a str,
     own: &'a Names,
+    consts: HashMap<&'a str, u32>,
     all: &'a HashMap<&'a str, Names>,
     uses: Vec<&'a str>,
     /// Variables, innermost last.
@@ -209,6 +211,11 @@ impl Names2<'_> {
     }
     fn var(&self, n: &str) -> bool {
         self.scope.iter().flatten().any(|v| v == n)
+    }
+    /// A new name: a constant of this file keeps its own.
+    fn fresh(&self, n: &str, line: u32) -> Res<()> {
+        // It is said where the second of the two stands.
+        self.consts.get(n).map_or(Ok(()), |&l| err(l.max(line), format!("'{n}' is the name of a constant in this file")))
     }
     fn is_file(&self, n: &str) -> bool {
         self.uses.contains(&n) && !self.var(n)
@@ -305,6 +312,7 @@ impl Names2<'_> {
                 let mut v = Vec::new();
                 for (n, t, _) in &mut f.params {
                     self.ty(t)?;
+                    self.fresh(n, f.line)?;
                     v.push(n.clone());
                     if public {
                         self.open(t, &short)?
@@ -397,6 +405,7 @@ impl Names2<'_> {
                     self.ex(e)?
                 }
                 let n = name.clone();
+                self.fresh(&n, line)?;
                 self.declare(&n)
             }
             SK::Take { name, parts, init, .. } => {
@@ -408,6 +417,7 @@ impl Names2<'_> {
                 }
                 for p in parts {
                     if let EK::Name(n) = &p.k {
+                        self.fresh(n, p.line)?;
                         self.declare(&n.clone())
                     }
                 }
@@ -439,14 +449,17 @@ impl Names2<'_> {
             SK::For { var, lo, hi, body } => {
                 self.ex(lo)?;
                 self.ex(hi)?;
+                self.fresh(var, line)?;
                 self.with(vec![var.clone()], body)?
             }
             SK::Each { var, arr, body, .. } => {
                 self.ex(arr)?;
+                self.fresh(var, line)?;
                 self.with(vec![var.clone()], body)?
             }
             SK::Chain { pat, over, body } => {
                 self.ex(over)?;
+                pat.names().iter().try_for_each(|n| self.fresh(n, line))?;
                 self.with(pat.names(), body)?
             }
             SK::Match(e, arms, other) => {
@@ -472,7 +485,8 @@ impl Names2<'_> {
             EK::Call(_, a) | EK::Variant(_, _, a) | EK::CallP(_, a) => std::mem::take(a),
             _ => vec![],
         };
-        let v = args.iter().filter_map(|a| a.named().map(|n| n.0.to_string())).collect();
+        let v: Vec<String> = args.iter().filter_map(|a| a.named().map(|n| n.0.to_string())).collect();
+        v.iter().try_for_each(|n| self.fresh(n, k.line))?;
         if !matches!(&k.k, EK::Call(..)) {
             self.ex(k)?
         }
@@ -482,7 +496,7 @@ impl Names2<'_> {
         Ok(v)
     }
     fn ex_const(&self, e: &mut Expr) -> Res<()> {
-        let mut me = Names2 { me: self.me, own: self.own, all: self.all, uses: self.uses.clone(), scope: vec![], types: HashSet::new() };
+        let mut me = Names2 { me: self.me, own: self.own, consts: self.consts.clone(), all: self.all, uses: self.uses.clone(), scope: vec![], types: HashSet::new() };
         me.ex(e)
     }
     fn ex(&mut self, e: &mut Expr) -> Res<()> {
@@ -556,7 +570,8 @@ impl Names2<'_> {
                 self.ex(f)?
             }
             EK::Closure(names, b, _) => {
-                let v = names.iter().flat_map(|p| p.names()).collect();
+                let v: Vec<String> = names.iter().flat_map(|p| p.names()).collect();
+                v.iter().try_for_each(|n| self.fresh(n, line))?;
                 self.with(v, b)?
             }
             EK::Range(a, b) => {

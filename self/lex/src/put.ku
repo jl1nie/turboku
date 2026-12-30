@@ -46,8 +46,16 @@ fn typed(ty: u8, val: u16) {
     b(ty)
     w(val)
 }
+// What a name is in the file at hand: its number and one more, and with it one of these.
+pub const THIS_FILE: u8 = 63
+pub const CONSTANT: u8 = 64
+pub const HERE: u8 = 128        // a variable is called so
+pub fn mark(m: ref names.Name, how: u8) {
+    if m.used & THIS_FILE != lex.file + 1 { m.used = lex.file + 1 }
+    m.used |= how
+}
 pub fn named(m: ref names.Name) {
-    m.used = lex.file + 1
+    mark(m, 0)
     b(token.NAME)
     n(m.n)
 }
@@ -127,6 +135,7 @@ pub fn take() {
         }
         token.NUM => {
             if long.h != 0 {
+                if dot { lex.bad("there is no such field") }
                 b(token.LONG)
                 w(long.h)
             } else { b(t) }
@@ -160,7 +169,6 @@ fn name(as_it_is: bool) -> bool {
     if let Some(c) = find(m, lex.file) {
         if lex.peek() == ':' && !lex.inside {
             // A field may be called like it.
-            if lex.nest & 1 != 0 { lex.bad("this is the name of a constant") }
             named(m)
         } else { typed(c.ty, c.val) }
         return false

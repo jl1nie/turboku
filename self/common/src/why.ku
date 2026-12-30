@@ -151,7 +151,10 @@ pub const FOLLOW_GOES: u8 = 147
 pub const IS_MATCHED_TWICE: u8 = 148
 pub const POINTERS_CONVERT: u8 = 149
 pub const STARTS_AS_ZEROS: u8 = 150
-pub let texts: [151]*u8 = [
+pub const IS_THE_NAME_OF: u8 = 151
+pub const SAY_INTO_WHICH: u8 = 152
+pub const NOTHING_CAN_LEAD: u8 = 153
+pub let texts: [154]*u8 = [
     "the file of tokens is not complete",
     "expected a name",
     "expected end of statement",
@@ -303,4 +306,7 @@ pub let texts: [151]*u8 = [
     "something is matched twice, or '_' does not stand alone, or there is nothing left for it",
     "pointers convert to and from usize only",
     "starts as zeros, which would make a value with an owner out of nothing; use an Option, which starts as None",
+    "this is the name of a constant in this file",
+    "the result may lead into more than one parameter; say into which with from",
+    "what is behind from is neither lent nor a slice, and has none in it",
 ]

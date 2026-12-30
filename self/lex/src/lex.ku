@@ -313,7 +313,7 @@ fn shape() {
         step()
     }
     if peek() != '}' { bad("behind the : of a value comes how wide it is, and x or c, like {n:5}, {n:04x} or {k:c}") }
-    tok = token.NUM
+    tok = ':'
     long.is(0, u16(how) << 8 | u16(wide))
 }
 pub fn next() {

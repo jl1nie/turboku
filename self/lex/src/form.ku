@@ -6,14 +6,14 @@ use os
 use con
 use str
 use mem
+use names
 use catch
 use lex
 use token
 use why
 use put
 
-const NOWHERE: usize = 0xffff
-var pattern_at = NOWHERE        // where the one begins that is read
+var start: usize                // where the function begins that is read
 // Those found so far, for when they have to be said here.
 struct Wrong { file: u8, line: u16, what: u8, which: u8 }
 var wrong: [10]Wrong
@@ -25,11 +25,9 @@ fn fail(what: u8, t: u8) -> ! {
         wrong[many_wrong] = Wrong(lex.file, at, what, t)
         many_wrong += 1
     }
-    // It would be taken for what belongs in front of it.
-    if pattern_at != NOWHERE {
-        mem.n = pattern_at
-        put.said = 0
-    }
+    // Nothing else is said of the function: what stands there may be read as something else now.
+    mem.n = start
+    put.said = 0
     put.b(token.LINE)
     put.w(at)
     put.b(token.WRONG)
@@ -56,6 +54,15 @@ fn eat(t: u8) -> bool {
     return true
 }
 fn want(t: u8) { if !eat(t) { missing(t) } }
+// A name for something new, which no constant of this file may have.
+fn fresh() {
+    if lex.tok == token.NAME { is_new(lex.name()) }
+    want(token.NAME)
+}
+fn is_new(m: ref names.Name) {
+    put.mark(m, put.HERE)
+    if m.used & put.CONSTANT != 0 { fail(why.IS_THE_NAME_OF, 0) }
+}
 fn missing(t: u8) -> ! {
     if t == token.NAME { fail(why.EXPECTED_A_NAME, 0) }
     fail(why.EXPECTED, t)
@@ -70,12 +77,10 @@ fn leave(t: u8) {
 struct Part { at: usize, size: usize, line: u16 }
 fn part() -> Part {
     put.line()
-    pattern_at = mem.n
     return Part(mem.n, 0, put.said)
 }
 fn ends(p: &mut Part) {
     p.size = mem.n - p.at
-    pattern_at = NOWHERE
     // It goes over several lines: the next token says its own.
     if put.said != p.line { put.said = 0 }
 }
@@ -99,7 +104,8 @@ fn word(n: u16) -> bool { return lex.tok == token.NAME && lex.word == n }
 var half: bool                  // the first > of a >> is used
 pub fn begin() {
     half = false
-    pattern_at = NOWHERE
+    arm = false
+    start = mem.n
 }
 fn ty() {
     mem.deep()
@@ -195,7 +201,7 @@ pub fn head() {
             params[many] = lex.word
             many += 1
         }
-        want(token.NAME)
+        fresh()
         want(':')
         if eat('&') { eat(token.MUT) }
         ty()
@@ -223,25 +229,28 @@ fn pattern() -> u8 {
         }
     }
     if eat('(') {
-        while lex.tok != ')' {
-            if eat('&') { eat(token.MUT) }
-            want(token.NAME)
-            if !eat(',') { break }
-        }
-        want(')')
+        values()
         r = 2
     }
     return r
 }
-fn names() {
+fn values() {
+    while lex.tok != ')' {
+        if eat('&') { eat(token.MUT) }
+        fresh()
+        if !eat(',') { break }
+    }
+    want(')')
+}
+fn several() {
     mem.deep()
     if eat('(') {
         loop {
-            names()
+            several()
             if !eat(',') { break }
         }
         want(')')
-    } else { want(token.NAME) }
+    } else { fresh() }
 }
 
 // ---- expressions ----
@@ -272,7 +281,7 @@ fn primary() {
             put.take()
             if t == '|' {
                 while lex.tok != '|' {
-                    names()
+                    several()
                     if !eat(',') { break }
                 }
                 want('|')
@@ -290,7 +299,10 @@ fn primary() {
                 if !eat(token.STR) {
                     want('{')
                     expr()
-                    eat(token.NUM)
+                    if lex.tok == ':' {
+                        lex.tok = token.NUM
+                        put.take()
+                    }
                     want('}')
                 }
             }
@@ -306,17 +318,22 @@ fn primary() {
     }
     if made && lex.tok == token.NAME { put.take() }
 }
+var arm: bool                   // in front of a =>
 fn unary() {
     while lex.tok == '-' || lex.tok == '~' || lex.tok == '!' || lex.tok == '&' {
         // `&mut` only stands in front of a =>, which the next stage knows.
         if eat('&') { eat(token.MUT) } else { put.take() }
     }
+    // A variant, whose values get names.
+    var one = false
+    if arm && lex.tok == token.NAME { one = large() }
     primary()
     loop {
         match lex.tok {
             token.AT => put.take()
             '.' => {
                 put.take()
+                if arm && lex.tok == token.NAME { one = large() }
                 if !eat(token.NUM) { want(token.NAME) }
             }
             '[' => {
@@ -327,7 +344,7 @@ fn unary() {
             }
             '(' => {
                 put.take()
-                list(')')
+                if one { values() } else { list(')') }
             }
             '?' => {
                 put.take()
@@ -340,6 +357,10 @@ fn unary() {
             _ => return
         }
     }
+}
+fn large() -> bool {
+    let c = names.text(lex.name())[0]
+    return c >= 'A' && c <= 'Z'
 }
 fn on(least: u8) {
     loop {
@@ -392,7 +413,10 @@ fn binding() {
     put.take()
     eat(token.MUT)
     var p = part()
+    var m: Option<ref names.Name> = None
+    if lex.tok == token.NAME { m = Some(lex.name()) }
     let how = pattern()
+    if how == 0 && let Some(n) = m { is_new(n) }
     ends(&p)
     var typed = false
     if how == 0 && eat(':') {
@@ -438,7 +462,7 @@ fn whole(valued: bool) {
         token.LOOP => block(false)
         token.FOR => {
             var p = part()
-            names()
+            several()
             ends(&p)
             leave(token.IN)
             expr()
@@ -452,8 +476,11 @@ fn whole(valued: bool) {
             want('{')
             lines()
             while !eat('}') {
+                put.line()
                 loop {
+                    arm = true
                     above(4)
+                    arm = false
                     if !eat('|') { break }
                 }
                 want(token.FAT)
