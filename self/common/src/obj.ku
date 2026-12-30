@@ -26,7 +26,7 @@ fn word_to(f: &mut Out, x: u16) {
 }
 fn flush(f: &mut Out) {
     let n = f.n
-    if n <= rooms.OUT { disk.send(&f.file, f.buf[..u16(n)]) }
+    if n <= rooms.OUT { disk.send(&f.file, f.buf[..usize(n)]) }
     f.n = 0
 }
 pub var here: u16               // where the next byte is, from the first function on

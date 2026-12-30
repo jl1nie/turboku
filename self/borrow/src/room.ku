@@ -36,13 +36,13 @@ pub fn text(from: []u8) -> []u8 from static {
 }
 // Tables that stay: only when the trees are written is there room for them. Then nobody asks for a
 // type by its number any more, so what fits lies where those were.
-const WAYS: u16 = 60
-const ROW: u16 = u16(event.LOANS)
+const WAYS: usize = 60
+const ROW: usize = usize(event.LOANS)
 var rest: *u8 = say.NOWHERE as *u8
-fn both() -> u16 { return u16(event.MOST) * sizeof(event.Step) }
+fn both() -> usize { return usize(event.MOST) * sizeof(event.Step) }
 pub fn start() {
     if both() + ROW * sizeof(event.Loan) > sizeof(sy.Table) { say.bad("the tables are too large") }
-    rest = mem.keep(usize(ROW * sizeof(event.Loan) + WAYS * 2))
+    rest = mem.keep(ROW * sizeof(event.Loan) + WAYS * 2)
 }
 // Where the first of all that stays begins.
 pub fn bottom() -> usize { return rest as usize }

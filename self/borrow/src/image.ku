@@ -14,7 +14,7 @@ fn wrong() -> ! { say.bad("ku-parse and ku-borrow do not belong together") }
 pub fn types() -> u8 {
     let a = load.byte()
     let b = load.byte()
-    let n = u16(b - a)
+    let n = usize(b - a)
     load.bytes((&sy.table.kind[a])[0..n])
     load.bytes((&sy.table.ta[a])[0..n])
     load.bytes((&sy.table.tb[a])[0..n])

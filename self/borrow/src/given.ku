@@ -27,14 +27,14 @@ pub fn load(path: *u8) {
     data = mem.since(from)
     count = word(2)
 }
-fn word(p: u16) -> u16 { return u16(data[p]) << 8 | u16(data[p + 1]) }
+fn word(p: usize) -> u16 { return u16(data[p]) << 8 | u16(data[p + 1]) }
 // The function with that name has number `id` here; the variables come behind all symbols.
 pub fn function(id: u16, name: []u8, symbols: u16) {
-    var p: u16 = 4
+    var p: usize = 4
     while data[p] != 0 {
-        let k = u16(data[p])
+        let k = usize(data[p])
         let words = p + 1 + k
-        let n = u16(data[words])
+        let n = usize(data[words])
         if str.eq(data[p + 1..words], name) {
             for i in 0..n {
                 let w = word(words + 1 + i * 2)

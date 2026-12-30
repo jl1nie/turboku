@@ -21,7 +21,7 @@ const USIZE: u8 = 151
 let simple: [8][]u8 = ["nothing", "bool", "u8", "i8", "u16", "i16", "u32", "i32"]
 
 // Shows the one at the start of `t`; gives where the text goes on.
-fn tuple(t: []u8, from: u16, last: u8) -> u16 {
+fn tuple(t: []u8, from: usize, last: u8) -> usize {
     var at = from
     con.putc('(')
     for i in '1'..last {
@@ -33,7 +33,7 @@ fn tuple(t: []u8, from: u16, last: u8) -> u16 {
     con.putc(')')
     return at
 }
-fn named(t: []u8, from: u16) -> u16 {
+fn named(t: []u8, from: usize) -> usize {
     var at = from
     if t[at] == VOID { return at + 2 }
     con.putc('<')
@@ -45,7 +45,7 @@ fn named(t: []u8, from: u16) -> u16 {
     con.putc('>')
     return at
 }
-fn function(t: []u8, from: u16) -> u16 {
+fn function(t: []u8, from: usize) -> usize {
     var at = from
     con.write("fn(")
     while t[at] != VOID {
@@ -62,7 +62,7 @@ fn function(t: []u8, from: u16) -> u16 {
     con.write(" -> ")
     return at + show(t[at..])
 }
-pub fn show(t: []u8) -> u16 {
+pub fn show(t: []u8) -> usize {
     mem.deep()
     let k = t[0]
     if k < PTR {
@@ -73,7 +73,7 @@ pub fn show(t: []u8) -> u16 {
         con.write("usize")
         return 1
     }
-    var at: u16 = 1
+    var at: usize = 1
     while t[at] < VOID { at += 1 }
     let more = t[1..at]
     match k {

@@ -45,9 +45,9 @@ fn in_(l: []Option<ref tree.Ex>, e: ref tree.Ex) -> bool {
     for o in l { if let Some(k) = o && look.same(k, e) { return true } }
     return false
 }
-fn has_d(e: ref tree.Ex) -> bool { return in_(f.d[..u16(f.nd)], e) }
+fn has_d(e: ref tree.Ex) -> bool { return in_(f.d[..usize(f.nd)], e) }
 fn has_b(e: ref tree.Ex) -> bool {
-    if in_(f.b[..u16(f.nb)], e) { return true }
+    if in_(f.b[..usize(f.nb)], e) { return true }
     if let Some(a) = tree.in_un(e, tree.LO) { return has_d(a) }
     return false
 }
@@ -89,7 +89,7 @@ fn know_d(e: ref tree.Ex) {
     f.nd += 1
 }
 fn know_b(e: ref tree.Ex) {
-    if in_(f.b[..u16(f.nb)], e) { return }
+    if in_(f.b[..usize(f.nb)], e) { return }
     if f.nb == known.MANY {
         f.nb -= 1
         for i in 0..f.nb { f.b[i] = f.b[i + 1] }
@@ -117,7 +117,7 @@ fn meet(o: &known.Facts) {
     mem.deep()
     var n: u8 = 0
     for i in 0..f.nd {
-        if let Some(e) = f.d[i] && in_(o.d[..u16(o.nd)], e) {
+        if let Some(e) = f.d[i] && in_(o.d[..usize(o.nd)], e) {
             f.d[n] = f.d[i]
             n += 1
         }
@@ -126,8 +126,8 @@ fn meet(o: &known.Facts) {
     n = 0
     for i in 0..f.nb {
         if let Some(e) = f.b[i] {
-            var both = in_(o.b[..u16(o.nb)], e)
-            if let Some(a) = tree.in_un(e, tree.LO) && in_(o.d[..u16(o.nd)], a) { both = true }
+            var both = in_(o.b[..usize(o.nb)], e)
+            if let Some(a) = tree.in_un(e, tree.LO) && in_(o.d[..usize(o.nd)], a) { both = true }
             if both {
                 f.b[n] = f.b[i]
                 n += 1
@@ -1666,7 +1666,7 @@ fn with_zero(op: u8, a: ref tree.Ex) {
         go(op)
         return
     }
-    if let Some(h) = tree.in_un(a, tree.HI) && has_d(h) && !in_(f.b[..u16(f.nb)], a) {
+    if let Some(h) = tree.in_un(a, tree.HI) && has_d(h) && !in_(f.b[..usize(f.nb)], a) {
         // In A already.
         e0(ins.TSTA)
         go(op)
@@ -1955,7 +1955,7 @@ fn set(v: ref tree.Var, e: ref tree.Ex) {
     let held = has(me)
     if e.w == 1 && !held {
         var i: u8 = 0
-        if let Int(c) = e { if c == 0 && !in_(f.b[..u16(f.nb)], e) { i = ins.CLR } } else { i = on_memory(e, me) }
+        if let Int(c) = e { if c == 0 && !in_(f.b[..usize(f.nb)], e) { i = ins.CLR } } else { i = on_memory(e, me) }
         if i != 0 {
             slot(i, v, 0)
             kill_var(v)
@@ -2365,7 +2365,7 @@ fn early(top: ref ins.Ins) -> Option<ref tree.Ex> {
         if (ins.defs(i) | ins.uses(i)) & ins.D != 0 {
             if i.op > ins.LDD || i.mode != ins.SLOT { return None }
             let e = tree.use_of(ins.variable(i))
-            if e.w == 2 && in_(o.d[..u16(o.nd)], e) || e.w == 1 && in_(o.b[..u16(o.nb)], e) { return Some(e) }
+            if e.w == 2 && in_(o.d[..usize(o.nd)], e) || e.w == 1 && in_(o.b[..usize(o.nb)], e) { return Some(e) }
             return None
         }
         rest = i.next
@@ -2395,7 +2395,7 @@ fn compared(s: &tree.Switch, to: []mut ref ins.Ins, e: ref tree.Ex, n: u16, all:
     // Zero first: it needs no comparison.
     var left = n
     for zero in 0..2 {
-        var i: u16 = 0
+        var i: usize = 0
         for a in tree.arms(s.arms) {
             for k in tree.keys(a.keys) {
                 let c = k.val
@@ -2446,7 +2446,7 @@ fn bodies(s: &tree.Switch, to: []mut ref ins.Ins, other: ref ins.Ins) {
     let end = fresh()
     let was = w
     runs(max(was / u16(to.len + 1), 1))
-    var i: u16 = 0
+    var i: usize = 0
     for a in tree.arms(s.arms) {
         body(to[i], a.body, end)
         i += 1

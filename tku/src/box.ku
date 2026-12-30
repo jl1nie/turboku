@@ -127,7 +127,7 @@ pub fn file(title: []u8, to: []mut u8) -> bool {
                 if k < count {
                     let s = names[k * files.NAME..k * files.NAME + files.NAME]
                     n = u8(str.until(s, 0).len)
-                    term.write(s[..u16(n)])
+                    term.write(s[..usize(n)])
                 }
                 term.reverse(false)
                 term.times(' ', 32 - n)

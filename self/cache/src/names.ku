@@ -14,8 +14,8 @@ pub const NONE: u16 = 0xffff
 
 // Without the memory for it there is no OUT.o; that is no mistake.
 pub var enough: bool
-pub fn room(n: u16) -> bool {
-    let left = u16(mem.free())
+pub fn room(n: usize) -> bool {
+    let left = mem.free()
     if left < 600 || n > left - 600 { enough = false }
     return enough
 }
@@ -23,8 +23,8 @@ pub fn start(n: u16) {
     enough = n < 2000
     count = n
     for l in &lists { l.* = 0 }
-    if !room(n * sizeof(table.Sy)) { return }
-    all = table.room(n)
+    if !room(usize(n) * sizeof(table.Sy)) { return }
+    all = table.room(usize(n))
     for s in &all {
         s.kind = 0
         s.met = false
@@ -33,7 +33,7 @@ pub fn start(n: u16) {
     }
 }
 pub fn start_old(n: u16) {
-    if n >= 4000 || !room(n * 2) {
+    if n >= 4000 || !room(usize(n) * 2) {
         enough = false
         return
     }
@@ -44,20 +44,20 @@ pub fn start_old(n: u16) {
 }
 var hash: u8
 // Reads as many bytes. Without room they are only passed over.
-pub fn text(f: &mut files.In, n: u16) -> []u8 from static {
+pub fn text(f: &mut files.In, n: usize) -> []u8 from static {
     var to: []mut u8 = ""
-    if room(n) { to = mem.bytes(usize(n)) }
+    if room(n) { to = mem.bytes(n) }
     hash = u8(n)
     for i in 0..n {
         let c = files.byte(&f)
         hash = (hash << 1 | hash >> 7) ^ c
-        if usize(i) < to.len { to[i] = c }
+        if i < to.len { to[i] = c }
     }
     return to
 }
 // Gives n.
 pub fn add(n: u16, kind: u8, f: &mut files.In) -> u16 {
-    let p = text(&f, files.num(&f))
+    let p = text(&f, usize(files.num(&f)))
     if n >= count { say.bad("the file between the stages is damaged") }
     let s = &all[n]
     s.kind = kind
@@ -79,7 +79,7 @@ pub fn add(n: u16, kind: u8, f: &mut files.In) -> u16 {
 pub fn look(n: u16, kind: u8, f: &mut files.In) -> Option<u16> {
     // Only to compare: nothing else is kept before that is done.
     let name = mem.kept()
-    let p = text(&f, files.num(&f))
+    let p = text(&f, usize(files.num(&f)))
     mem.forget(name)
     if !enough || usize(n) >= now.len { return None }
     var rest = lists[hash & 63]

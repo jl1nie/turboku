@@ -108,7 +108,7 @@ fn start_ku(list: []Option<*u8>, from: usize) -> Result<proc.Child, u8> {
     format(&file, "{source()}")
     var all: [12]Option<*u8>
     all[0] = Some(&ku[0])
-    var n: u16 = 1
+    var n: usize = 1
     for i in 0..from {
         all[n] = list[i]
         n += 1
@@ -270,7 +270,7 @@ fn start_it(guided: bool) -> Result<proc.Child, u8> {
     format(&path, "./{program()}")
     var words: [PATH]u8
     var list: [14]Option<*u8>
-    var n: u16 = 0
+    var n: usize = 0
     // The program that watches it, and where the statements are.
     var guide: [PATH]u8
     var table: [PATH + 4]u8
@@ -340,7 +340,7 @@ pub fn go_on(c: &proc.Child, how: u8) {
 // What it writes, until it stops: where. None when it has ended.
 pub fn follow(c: &proc.Child, shown: bool) -> Option<usize> {
     var note: [17]u8
-    var k: u16 = 0
+    var k: usize = 0
     var got: [64]u8
     while let Ok(n) = proc.read(&c, &got) && n != 0 {
         for b in got[..n] {

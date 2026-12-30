@@ -77,7 +77,7 @@ pub fn lost() -> usize {
 }
 // The places as the program wants them.
 pub fn put(to: []mut u8) {
-    var k: u16 = 0
+    var k: usize = 0
     for i in 0..count {
         let a = all[i].at
         if a != 0 {
