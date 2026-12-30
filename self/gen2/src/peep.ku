@@ -527,7 +527,7 @@ fn collect() {
     var end: Option<ref tree.Var> = None
     var rest = next(None)
     while let Some(v) = rest {
-        if v.off == FREE && v.hi != 0 {
+        if v.more.off == FREE && v.hi != 0 {
             v.lo = 0
             if let Some(e) = end { e.lo = ins.number(v) } else { placed = rest }
             end = rest
@@ -536,7 +536,7 @@ fn collect() {
     }
 }
 fn alone(v: ref tree.Var, off: u16) -> bool {
-    for o in Placed(placed) { if o.off == off && !apart(o, v) { return false } }
+    for o in Placed(placed) { if o.more.off == off && !apart(o, v) { return false } }
     return true
 }
 // Values saved first of all are pushed together with the registers.
@@ -551,11 +551,11 @@ fn pushes() {
             var r = ins.B
             if i.op == ins.STD { r = ins.D }
             if i.op == ins.STX { r = ins.X }
-            if v.flags & gen.STACKED == 0 && v.off == FREE && u16(width(i)) == v.size && (pushed | touched) & r == 0 {
+            if v.flags & gen.STACKED == 0 && v.more.off == FREE && u16(width(i)) == v.size && (pushed | touched) & r == 0 {
                 if !flags_used(i.next) {
                     pushed |= r
                     values += v.size
-                    v.off = u16(r)
+                    v.more.off = u16(r)
                     i.op = GONE
                     continue
                 }
@@ -574,16 +574,16 @@ fn places() {
             var most: Option<ref tree.Var> = None
             var uses: u16 = 0
             for v in Placed(placed) {
-                if v.off == FREE && v.hi > uses && (v.size > 2) == (large != 0) {
+                if v.more.off == FREE && v.hi > uses && (v.size > 2) == (large != 0) {
                     most = Some(v)
                     uses = v.hi
                 }
             }
             let Some(b) = most else { break }
-            b.off = locals + 0x100
+            b.more.off = locals + 0x100
             // Others that are never needed together with it.
             for v in Placed(placed) {
-                if v.off == FREE && v.size == b.size && alone(v, b.off) { v.off = b.off }
+                if v.more.off == FREE && v.size == b.size && alone(v, b.more.off) { v.more.off = b.more.off }
             }
             locals += b.size
         }
@@ -593,7 +593,7 @@ fn frame() {
     var rest = next(None)
     while let Some(v) = rest {
         v.hi = 0
-        if v.flags & gen.STACKED == 0 { v.off = FREE }
+        if v.flags & gen.STACKED == 0 { v.more.off = FREE }
         rest = next(rest)
     }
     saved = 0
@@ -613,10 +613,10 @@ fn frame() {
     rest = next(None)
     while let Some(v) = rest {
         if v.flags & gen.STACKED != 0 {
-            v.lo = v.off + locals + values + 2
+            v.lo = v.more.off + locals + values + 2
             if saved & ins.Y != 0 { v.lo += 2 }
             if saved & ins.U != 0 { v.lo += 2 }
-        } else if v.off == u16(ins.B) || v.off == u16(ins.D) { v.lo = locals } else if v.off == u16(ins.X) { v.lo = locals + values - 2 } else { v.lo = v.off - 0x100 }
+        } else if v.more.off == u16(ins.B) || v.more.off == u16(ins.D) { v.lo = locals } else if v.more.off == u16(ins.X) { v.lo = locals + values - 2 } else { v.lo = v.more.off - 0x100 }
         rest = next(rest)
     }
 }

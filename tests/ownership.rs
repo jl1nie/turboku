@@ -6,7 +6,7 @@ use owned::PRE;
 /// Runs with every set of options.
 fn ok(body: &str) -> u16 {
     let src = format!("{PRE}{body}");
-    let r: Vec<u16> = [Options::default(), Options { size: 30.0, ..Options::default() }, Options { search: false, ..Options::default() }, Options { inline: Inline::Off, ..Options::default() }, Options { inline: Inline::All, ..Options::default() }]
+    let r: Vec<u16> = [Options::default(), Options { size: 30.0, ..Options::default() }, Options { search: false, ..Options::default() }, Options { inline: Inline::Off, ..Options::default() }, Options { inline: Inline::All, ..Options::default() }, Options { inline: Inline::Small, size: 30.0, ..Options::default() }]
         .iter()
         .map(|o| {
             let i = ku::compile(&src, o).unwrap_or_else(|e| panic!("{e}\n{body}"));

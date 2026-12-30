@@ -1519,6 +1519,8 @@ fn each_loop(b: &mut [S], f: &mut dyn FnMut(&mut Loop)) {
         }
     }
 }
+/// Hardly more than a name for something.
+const SMALL: usize = 8;
 /// Worth a try, and where a caller is large enough.
 const LIMIT: usize = 120;
 const FULL: usize = 1500;
@@ -1617,6 +1619,9 @@ pub fn program(p: &Program, on: &[bool], roots: &[String], o: &Options) -> Progr
             });
             let Some(f) = next.filter(|_| nodes(&p.funcs[g].body) < FULL) else { break };
             tried.push(f);
+            if o.inline == Inline::Small && nodes(&p.funcs[f].body) > SMALL {
+                continue;
+            }
             if nodes(&p.funcs[f].body) > LIMIT && !only(&p, &on, roots, g, f) {
                 continue;
             }

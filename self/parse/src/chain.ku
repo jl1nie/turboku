@@ -199,6 +199,7 @@ fn by_numbers(c: ref links.Chain, s: ref links.Cur, v: ref fr.Node, n: Option<re
     if s.back && s.by != 1 { make.add(&c.before, turns(v, s.by - 1)) }
 }
 fn start(c: ref links.Chain, s: ref links.Cur, n: Option<ref fr.Node>, alone: bool) -> ref fr.Node {
+    mem.deep()
     more = None
     if s.kind == NUMBERS {
         let i = make.kept(make.word(0), &c.before)
@@ -276,6 +277,7 @@ fn element(c: ref links.Chain, s: ref links.Cur, i: ref fr.Node) -> ref fr.Node 
 // The first closure is there: the loop starts.
 // What each of them has for a turn. n: how many turns there are, if that is known.
 fn fetch(c: ref links.Chain, n: Option<ref fr.Node>, lead: u8, one_limit: bool) {
+    mem.deep()
     let r = c.loop_
     var got: [4]Option<ref fr.Node>
     for i in 0..c.many {
@@ -296,6 +298,7 @@ fn fetch(c: ref links.Chain, n: Option<ref fr.Node>, lead: u8, one_limit: bool) 
     }
 }
 pub fn flush(c: ref links.Chain) {
+    mem.deep()
     if !c.open { return }
     c.open = false
     let s = from(c, 0)
@@ -324,6 +327,7 @@ pub fn flush(c: ref links.Chain) {
 }
 // Names for what is at hand: one, or in brackets one for each part.
 pub fn pattern(c: ref links.Chain, e: ref fr.Node) {
+    mem.deep()
     if lex.eat('(') {
         var i: u16 = 0
         var rest = fr.as_call(e).args
@@ -549,6 +553,7 @@ pub fn finish(c: ref links.Chain, b: Option<ref fr.St>) {
 }
 // All of an array or a slice: a PAIR, its statements in `l`.
 pub fn slice_of(a: ref fr.Node, l: &mut make.List) -> ref fr.Node {
+    mem.deep()
     let k = make.kind(a)
     if k != sy.ARR && k != sy.LIST && k != sy.SLICE && a.op != fr.STR { spot.bad(why.FOR_GOES_OVER) }
     if let Some(s) = ops.taken(a, &l) { return s }

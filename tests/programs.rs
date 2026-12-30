@@ -1,8 +1,8 @@
 use ku::codegen::{Inline, Options};
 use ku::run::{Ram, call, load, machine};
 
-fn all_options() -> [Options; 5] {
-    [Options::default(), Options { size: 30.0, ..Options::default() }, Options { search: false, ..Options::default() }, Options { inline: Inline::Off, ..Options::default() }, Options { inline: Inline::All, ..Options::default() }]
+fn all_options() -> [Options; 6] {
+    [Options::default(), Options { size: 30.0, ..Options::default() }, Options { search: false, ..Options::default() }, Options { inline: Inline::Off, ..Options::default() }, Options { inline: Inline::All, ..Options::default() }, Options { inline: Inline::Small, size: 30.0, ..Options::default() }]
 }
 fn read(p: &str) -> String {
     std::fs::read_to_string(format!("{}/{p}", env!("CARGO_MANIFEST_DIR"))).unwrap()

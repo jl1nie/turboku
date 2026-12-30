@@ -1,0 +1,2 @@
+// Of a variable.
+pub struct More<E, P> { off: u16 }

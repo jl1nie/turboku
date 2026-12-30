@@ -158,6 +158,7 @@ fn reg_of(e: ref tree.Ex) -> u8 {
     return 0
 }
 fn calls(e: ref tree.Ex) -> u8 {
+    mem.deep()
     // 0, 1, or 2 for more.
     match e {
         Call(_) => return 1
@@ -176,6 +177,7 @@ fn number(e: ref tree.Ex) -> bool { if let Int(_) = e { return true }
     return false }
 // Can be had in X, D untouched.
 fn only_x(e: ref tree.Ex) -> bool {
+    mem.deep()
     match e {
         Int(_) | Local(_) | Addr(_, _) | Frame(_, _) => return true
         Load(a, _) => return only_x(a)
@@ -209,6 +211,7 @@ fn easy(e: ref tree.Ex) -> bool {
 }
 // Something that is better made in X.
 fn address_like(e: ref tree.Ex) -> bool {
+    mem.deep()
     match e {
         Addr(_, _) | Frame(_, _) | Elem(_, _, _) => return true
         Local(v) => return v.flags & tree.PTR != 0
@@ -219,6 +222,7 @@ fn address_like(e: ref tree.Ex) -> bool {
 }
 // Nothing in it that a call could change.
 fn still(e: ref tree.Ex) -> bool {
+    mem.deep()
     match e {
         Load(_, _) | Call(_) => return false
         Un(a, _) => return still(a)
@@ -276,6 +280,7 @@ fn spine(e: ref tree.Ex) -> bool {
     }
 }
 fn lift(e: ref tree.Ex) -> ref tree.Ex {
+    mem.deep()
     if calls(e) == 0 { return e }
     match e {
         Call(_) => return waits(e)
@@ -308,14 +313,14 @@ fn lift_all(l: Option<ref tree.Item>) {
 fn temp(w: u8) -> ref tree.Var {
     let v = tree.var_(w, 0, u16(w))
     v.reg = FIXED
-    v.off = 0 - depth
+    v.more.off = 0 - depth
     return v
 }
 
 // ---- addresses ----
 fn at_var(v: ref tree.Var) {
     mode = S
-    off = v.off + depth
+    off = v.more.off + depth
 }
 fn at(p: ref tree.Ex) {
     match p {
@@ -339,7 +344,7 @@ fn at_address(p: ref tree.Ex, n: u16) {
         }
         Frame(v, n) => {
             mode = S
-            off += n + v.off + depth
+            off += n + v.more.off + depth
         }
         Int(v) => {
             mode = EXT
@@ -357,8 +362,9 @@ fn at_address(p: ref tree.Ex, n: u16) {
         }
     }
 }
-fn frame_of(v: ref tree.Var, n: u16) { from(S, v.off + n + depth, 0) }
+fn frame_of(v: ref tree.Var, n: u16) { from(S, v.more.off + n + depth, 0) }
 fn to_x(x: ref tree.Ex) {
+    mem.deep()
     let e = plain(x)
     match e {
         Int(v) => {
@@ -482,6 +488,7 @@ fn with(o: u16, e: ref tree.Ex) {
 }
 fn load_d(n: u8, more: u16) { if n == 1 { mem_(0xc6, more) } else { mem_(0xcc, more) } }
 fn val(x: ref tree.Ex) {
+    mem.deep()
     let e = plain(x)
     let n = e.w
     flags = false
@@ -911,6 +918,7 @@ fn shift(op: u8, a: ref tree.Ex, c: ref tree.Ex, n: u8) {
 
 // Jumps to `l` if the condition is `when`.
 fn cond(x: ref tree.Ex, l: ref out.Label, when: bool) {
+    mem.deep()
     let e = plain(x)
     match e {
         Un(a, op) => if op == tree.NOT {
@@ -1096,7 +1104,7 @@ fn call(m: u16, f: u16, args: Option<ref tree.Item>) {
     if let Some(e) = env {
         if let Frame(v, n) = e {
             b2(0x31, 0xe9)
-            w(v.off + n + depth)
+            w(v.more.off + n + depth)
         } else if reg_of(e) != Y { with(0x108e, e) }
     }
     if let Some(t) = to {
@@ -1158,6 +1166,7 @@ fn pair(a: ref tree.Ex, x: ref tree.Ex) {
 
 // ---- statements ----
 fn same(x: ref tree.Ex, y: ref tree.Ex) -> bool {
+    mem.deep()
     if x == y { return true }
     if x.w != y.w { return false }
     match x {
@@ -1287,6 +1296,7 @@ fn pull_keep(n: u8) {
     if mode == S { off -= u16(n) }
 }
 fn stmts(l: Option<ref tree.St>) {
+    mem.deep()
     for s in tree.sts(l) {
         if !dead {
             if fun.marks != None { out.line(fun.line_of(s)) }
@@ -1589,20 +1599,20 @@ fn places() {
     frame = 0
     for v in tree.vars(fun.vars) {
         if v.reg == 0 && v.first != 0 {
-            v.off = 0
+            v.more.off = 0
             var again = true
             while again {
                 again = false
                 var rest = fun.vars
                 while let Some(o) = rest && o != v {
-                    if o.reg == 0 && o.first != 0 && v.off < o.off + o.size && o.off < v.off + v.size && !apart(o, v) {
-                        v.off = o.off + o.size
+                    if o.reg == 0 && o.first != 0 && v.more.off < o.more.off + o.size && o.more.off < v.more.off + v.size && !apart(o, v) {
+                        v.more.off = o.more.off + o.size
                         again = true
                     }
                     rest = o.next
                 }
             }
-            frame = max(frame, v.off + v.size)
+            frame = max(frame, v.more.off + v.size)
         }
     }
 }
@@ -1662,11 +1672,11 @@ pub fn function(sym: u16, body: Option<ref tree.St>) {
     depth = 0
     var up = frame
     if let Some(v) = d_low {
-        v.off = up
+        v.more.off = up
         if v.last > 1 { up += v.size }
     }
     if let Some(v) = x_low {
-        v.off = up
+        v.more.off = up
         if v.last > 1 {
             up += 2
             held = x
@@ -1688,11 +1698,11 @@ pub fn function(sym: u16, body: Option<ref tree.St>) {
         let v = p.v
         if Some(v) != acc && Some(v) != x && Some(v) != outer {
             let r = v.reg
-            v.off = up
+            v.more.off = up
             up += v.size
             if r == U || r == Y {
                 mode = S
-                off = v.off
+                off = v.more.off
                 if r == U { mem_(0xce, 0) } else { mem_(0x108e, 0) }
             } else { v.reg = FIXED }
         }

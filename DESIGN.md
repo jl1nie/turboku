@@ -241,14 +241,14 @@ The trees of the compiler were linked by `*T` in files with `unsafe`. Two kinds 
 
 **What is still open.** That nobody uses what was given back is not checked. For that a type could own the memory and be named behind `new` in place of the function. What is written with `new` and `ref` would stay as it is, as only the end of the definition changes. It was tried out and is not part of this.
 
-**The trees of the compiler.** They are nodes in every stage now, and so are the events of `ku-borrow` and the instructions of `ku-gen2`. The code for programs stayed the same, except that in the very largest functions `ku-opt` may inline a call more or less, as it stops by the memory in use. A mistake with memory can pass unseen in 22 short files in place of 57:
+**The trees of the compiler.** They are nodes in every stage now, and so are the events of `ku-borrow` and the instructions of `ku-gen2`. The code for programs stayed the same, except that in the very largest functions `ku-opt` may inline a call more or less, as it stops by the memory in use. A mistake with memory can pass unseen in 23 short files in place of 57:
 
 | In files with `unsafe` | Before | Now |
 |---|---|---|
-| Files | 57 | 22 |
-| Lines | 24,838 | 2,098 |
-| What a pointer leads to is read or written, places | 7,777 | 262 |
-| A pointer is made with `as`, places | 832 | 113 |
+| Files | 57 | 23 |
+| Lines | 24,838 | 2,176 |
+| What a pointer leads to is read or written, places | 7,777 | 264 |
+| A pointer is made with `as`, places | 832 | 114 |
 
 **Giving memory back.** At first 53 places in 21 other files moved an end of the memory by hand. Now only `mem.ku` can. It is an arena, and a place on the way is a value with an owner (chapter 13):
 
@@ -299,8 +299,8 @@ This is what it costs:
 | Made with `-O2` | `ku-parse` | `ku-borrow` | `ku-lower` | `ku-opt` | `ku-gen` | `ku-gen2` |
 |---|---|---|---|---|---|---|
 | Code before, bytes | 36,334 | 27,654 | 33,271 | 28,347 | 16,770 | 35,420 |
-| Code now | 37,520 | 30,691 | 36,759 | 32,242 | 20,295 | 37,952 |
+| Code now | 38,278 | 31,189 | 37,034 | 32,528 | 20,451 | 38,230 |
 | Memory left at least, before | 4,595 | 5,829 | 7,548 | 9,601 | 27,345 | 7,609 |
-| Memory left now | 4,406 | 6,347 | 7,140 | 7,873 | 24,636 | 5,491 |
+| Memory left now | 5,003 | 5,606 | 7,084 | 7,242 | 24,667 | 5,289 |
 
-An index is checked now where a pointer was not, and compiling the same programs takes 4% more cycles. 4KB is what every stage has to have left. Stages made with `-O0` have become too large to compile the compiler. A very long expression runs out of memory sooner in `ku-lower` with `-O0` and `-O1`: a sum of elements of an array may have 72 terms, where it was 84, and with the compiler that `ku kit` makes 56, where it was 72. With `-O2` it is 52 as before, and with that of `ku kit` 44, where it was 52. The checks also found two places that read or wrote outside of an array. Splitting the largest functions gave more memory than anything else, as the tree of one function has to be there as a whole.
+An index is checked now where a pointer was not, and compiling the same programs takes 6% more cycles, 2% of them for looking at the stack. 4KB is what every stage has to have left. Stages made with `-O0` have become too large to compile the compiler. A function may be about as large as before. With the compiler that `ku kit` makes, and `-O0`, 117 statements like `a[1] = a[2] + 3` go into one, where it was 137, but 67 variables with an owner, where it was 62; an `if` may be 36 deep, where it was 28. Before, some that were too large even broke the memory of a stage; now each of them is told. The checks also found two places that read or wrote outside of an array. Splitting the largest functions gave more memory than anything else, as the tree of one function has to be there as a whole.

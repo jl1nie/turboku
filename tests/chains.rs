@@ -2,9 +2,9 @@
 use ku::codegen::{Inline, Options};
 #[path = "common/chains.rs"]
 mod chains;
-fn options() -> [Options; 5] {
+fn options() -> [Options; 6] {
     let quick = Options { effort: 15_000, ..Options::default() };
-    [quick.clone(), Options { size: 30.0, ..quick.clone() }, Options { search: false, ..quick.clone() }, Options { inline: Inline::Off, ..quick.clone() }, Options { inline: Inline::All, ..quick }]
+    [quick.clone(), Options { size: 30.0, ..quick.clone() }, Options { search: false, ..quick.clone() }, Options { inline: Inline::Off, ..quick.clone() }, Options { inline: Inline::All, ..quick.clone() }, Options { inline: Inline::Small, size: 30.0, ..quick }]
 }
 #[test]
 fn chains_work() {

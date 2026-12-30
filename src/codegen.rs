@@ -15,6 +15,9 @@ use std::collections::HashMap;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Inline {
     Off,
+    /// Only small ones, such as those that give what they are given another type. With a large
+    /// `size` that makes a program smaller, and it takes little time.
+    Small,
     /// Where a trial says that it pays.
     Pays,
     /// Wherever it is possible; for tests.
@@ -279,7 +282,8 @@ fn pinned(f: &Func, abis: &[Abi]) -> (Option<V>, bool) {
     });
     match (&envs[..], f.env) {
         ([], false) => (None, other),
-        ([], true) => (f.params.last().copied(), true),
+        // Another closure called in here gets its own place in Y.
+        ([], true) if !other => (f.params.last().copied(), true),
         // Set once, so it can stay in the register.
         ([v], false) if !other && f.params.contains(v) => (Some(*v), true),
         _ => (None, true),

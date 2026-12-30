@@ -240,7 +240,7 @@ fn calls_with_values_in_memory() {
     let one = |seed: u64| {
         let (src, want) = program(seed);
         if let Ok(d) = std::env::var("KU_DUMP") { std::fs::write(format!("{d}/{seed}.ku"), format!("{src}\nvar out: u16\nfn main() {{ out = f() }}\n")).unwrap() }
-        for o in [Options { effort: 10_000, ..Options::default() }, Options { search: false, ..Options::default() }, Options { inline: Inline::Off, effort: 10_000, ..Options::default() }, Options { inline: Inline::All, effort: 10_000, ..Options::default() }] {
+        for o in [Options { effort: 10_000, ..Options::default() }, Options { search: false, ..Options::default() }, Options { inline: Inline::Off, effort: 10_000, ..Options::default() }, Options { inline: Inline::All, effort: 10_000, ..Options::default() }, Options { inline: Inline::Small, size: 30.0, effort: 10_000, ..Options::default() }] {
             let i = ku::compile(&src, &o).unwrap_or_else(|e| panic!("seed {seed}: {e}\n{src}"));
             let got = ku::run::call(&i, &mut ku::run::load(&i), "f", &[]).unwrap_or_else(|e| panic!("seed {seed}: {e}\n{src}")).ret;
             assert_eq!(got, want, "seed {seed}, search {}\n{}", o.search, &src[PRE.len()..]);

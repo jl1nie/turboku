@@ -27,7 +27,7 @@ fn main(args: []mut *u8) -> u8 {
         con.write("ku-gen IN OUT\n")
         return 1
     }
-    mem.start(3840)
+    mem.start(4864, 270)
     load.open(args[1])
     let n = load.word()
     obj.start(args[2], n)

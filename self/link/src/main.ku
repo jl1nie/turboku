@@ -175,7 +175,7 @@ fn main(args: []*u8) -> u8 {
         con.write("no mistakes\n")
         return 0
     }
-    mem.start(3840)
+    mem.start(3840, 270)
     parts.load(args[2])
     var tidy = false
     var kur: Option<*u8> = None

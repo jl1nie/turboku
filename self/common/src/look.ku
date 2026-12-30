@@ -1,4 +1,5 @@
 // What there is in a tree.
+use mem
 use tree
 
 // What an address is made from.
@@ -39,6 +40,7 @@ fn acts(e: ref tree.Ex) -> u8 {
     loop {
         match x {
             Call(&c) => {
+                mem.deep()
                 for i in tree.items(c.args) { r |= acts(i.a) }
                 return r | CALLS
             }
@@ -48,6 +50,7 @@ fn acts(e: ref tree.Ex) -> u8 {
             }
             Un(a, _) => x = a
             Bin(a, b, _) | Elem(a, b, _) => {
+                mem.deep()
                 r |= acts(b)
                 x = a
             }
@@ -63,6 +66,7 @@ pub fn pure(e: ref tree.Ex) -> bool { return acts(e) & (CALLS | DEVICE) == 0 }
 // It can go away: nothing is read but from variables.
 pub fn idle(e: ref tree.Ex) -> bool { return acts(e) & (CALLS | DEVICE | OTHER) == 0 }
 pub fn same(e: ref tree.Ex, f: ref tree.Ex) -> bool {
+    mem.deep()
     var x = e
     var y = f
     while x != y {
@@ -110,6 +114,7 @@ pub fn same(e: ref tree.Ex, f: ref tree.Ex) -> bool {
     return true
 }
 pub fn copy(e: ref tree.Ex) -> ref tree.Ex {
+    mem.deep()
     match e {
         Int(v) => return tree.int(e.w, v)
         Addr(s, m) => return tree.addr(s, m)

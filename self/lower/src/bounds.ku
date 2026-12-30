@@ -188,11 +188,25 @@ fn of(e: ref fr.Node) -> Value {
     return r
 }
 fn value(e: ref fr.Node, r: &mut Value) {
+    mem.deep()
     all(e.ty, &r)
+    match e {
+        Do(_, a) => value(a, &r)
+        Un(a, o) => if o == fr.CAST { cast(a, e.ty, &r) }
+        Check(a, _, _, _) => {
+            value(a, &r)
+            r.lo = larger(r.lo, 0)
+        }
+        Bin(a, b, o) => if o >= fr.ADD && number(e.ty) { made(a, b, o, e.ty, &r) }
+        _ => simple(e, &r)
+    }
+}
+// One without others in it. Apart from the ones above, which come back to themselves and
+// should need little of the stack.
+fn simple(e: ref fr.Node, r: &mut Value) {
     match e {
         // A slice stands for its length.
         Local(v, off, _) => if mine(v) && (e.ty == v.ty && off == 0 || v.ty == sy.SLICE && off == 2) { holds(v, &r) }
-        Do(_, v) => value(v, &r)
         Const(v, _, _) => {
             let n = v as i16
             r.hi = n
@@ -204,12 +218,6 @@ fn value(e: ref fr.Node, r: &mut Value) {
             }
             r.lo = r.hi
         }
-        Un(a, o) => if o == fr.CAST { cast(a, e.ty, &r) }
-        Check(a, _, _, _) => {
-            value(a, &r)
-            r.lo = larger(r.lo, 0)
-        }
-        Bin(a, b, o) => if o >= fr.ADD && number(e.ty) { made(a, b, o, e.ty, &r) }
         _ => {}
     }
 }
@@ -229,7 +237,11 @@ fn cast(a: ref fr.Node, ty: u8, r: &mut Value) {
 }
 // Of two numbers; r: all that the type can hold.
 fn made(a: ref fr.Node, b: ref fr.Node, o: u8, ty: u8, r: &mut Value) {
+    // Only this much of the stack stays taken while it looks at what is within.
     var x = of(a)
+    with(&x, b, o, ty, &r)
+}
+fn with(x: &mut Value, b: ref fr.Node, o: u8, ty: u8, r: &mut Value) {
     var y = of(b)
     if o <= fr.SUB {
         var near = LEAST
@@ -304,6 +316,7 @@ fn fits_in(x: &Value, d: i16, ty: u8) -> bool {
 }
 // Whether e + more <= n for sure.
 fn under(e: ref fr.Node, n: &Value, more: i16) -> bool {
+    mem.deep()
     var x = of(e)
     if x.hi != BIG && sum(x.hi, more) <= n.lo { return true }
     if x.v != None && n.v != None {
@@ -352,6 +365,7 @@ fn differs(e: ref fr.Node, n: ref fr.Node) {
 }
 // The condition is true, or not; it was looked at before.
 fn assume(e: ref fr.Node, yes: bool) {
+    mem.deep()
     if let Un(a, o) = e && o == fr.LNOT { assume(a, !yes) }
     if let Do(_, v) = e { assume(v, yes) }
     let Bin(a, b, o) = e else { return }
@@ -379,6 +393,7 @@ fn assume(e: ref fr.Node, yes: bool) {
 }
 // There are no statements in it.
 fn plain(e: ref fr.Node) -> bool {
+    mem.deep()
     match e {
         Do(_, _) => return false
         Call(&c) => return plain_items(c.args)
@@ -417,6 +432,7 @@ fn call(args: Option<ref fr.Item>, known: Option<ref fr.Known>) {
     if let Some(f) = only { reach.calls(f, to) } else { to.state |= reach.CALLED }
 }
 fn visit(e: ref fr.Node) {
+    mem.deep()
     match e {
         Do(l, v) => {
             block(l)
@@ -512,6 +528,7 @@ fn give(to: ref fr.Node, from: ref fr.Node) {
 }
 // What a loop changes is not known in it, but for the side from which it moves away.
 fn changes(l: Option<ref fr.St>) {
+    mem.deep()
     for s in fr.sts(l) {
         match s {
             Set(&i) => if let Local(w, off, _) = i.a {
@@ -612,6 +629,7 @@ fn match_(e: ref fr.Node, arms: Option<ref fr.Arm>) {
     }
 }
 fn stmt(s: ref fr.St) {
+    mem.deep()
     let nodes = mem.mark()
     match s {
         Set(&i) => {

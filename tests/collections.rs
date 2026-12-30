@@ -1,9 +1,9 @@
 //! Slices, lists, iterators, the files that come with the language, min and its like.
 use ku::codegen::{Inline, Options};
 
-fn options() -> [Options; 5] {
+fn options() -> [Options; 6] {
     let quick = Options { effort: 15_000, ..Options::default() };
-    [quick.clone(), Options { size: 30.0, ..quick.clone() }, Options { search: false, ..quick.clone() }, Options { inline: Inline::Off, ..quick.clone() }, Options { inline: Inline::All, ..quick }]
+    [quick.clone(), Options { size: 30.0, ..quick.clone() }, Options { search: false, ..quick.clone() }, Options { inline: Inline::Off, ..quick.clone() }, Options { inline: Inline::All, ..quick.clone() }, Options { inline: Inline::Small, size: 30.0, ..quick }]
 }
 fn run(src: &str) -> u16 {
     let r: Vec<u16> = options().iter().map(|o| {

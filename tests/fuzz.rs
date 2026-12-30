@@ -13,7 +13,7 @@ fn try_one(seed: u64) -> Result<bool, String> {
         Err(e) => return if e.msg.contains("fit") || e.msg.contains("differ") || e.msg.contains("expected") { if std::env::var("KU_SHOW").is_ok() { eprintln!("{e}: {}", src.lines().nth(e.line as usize - 1).unwrap_or("")) }; Ok(false) } else { Err(format!("{e}\n{src}")) },
     };
     let mut ran = false;
-    for (k, o) in [Options { effort: 15_000, ..Options::default() }, Options { size: 30.0, effort: 10_000, ..Options::default() }, Options { search: false, ..Options::default() }, Options { inline: Inline::Off, effort: 10_000, ..Options::default() }, Options { inline: Inline::All, effort: 10_000, ..Options::default() }].iter().enumerate() {
+    for (k, o) in [Options { effort: 15_000, ..Options::default() }, Options { size: 30.0, effort: 10_000, ..Options::default() }, Options { search: false, ..Options::default() }, Options { inline: Inline::Off, effort: 10_000, ..Options::default() }, Options { inline: Inline::All, effort: 10_000, ..Options::default() }, Options { inline: Inline::Small, size: 30.0, effort: 10_000, ..Options::default() }].iter().enumerate() {
         let img = std::panic::catch_unwind(|| ku::compile(&src, o)).map_err(|_| format!("panic, options {k}\n{src}"))?.map_err(|e| format!("{e}\n{src}"))?;
         let mut r = Rng(seed ^ 0xabcdef | 1);
         for _ in 0..3 {

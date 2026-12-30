@@ -291,6 +291,7 @@ fn later(a: ref fr.Node, end: ref fr.Node, i: ref fr.Node, l: &mut make.List) ->
 }
 // `n` where a `want` belongs: texts and arrays become slices, arrays pointers.
 pub fn fit(n: ref fr.Node, want: u8) -> ref fr.Node {
+    mem.deep()
     let w = sy.res(want)
     let k = sy.k(w)
     let h = make.typed(n)
@@ -334,6 +335,7 @@ pub fn both(a: ref fr.Node, b: ref fr.Node) {
     } else { make.expect(b, a.ty) }
 }
 pub fn binary(op: u8, a: ref fr.Node, b: ref fr.Node) -> ref fr.Node {
+    mem.deep()
     if op == fr.LAND && (a.ty == fr.COND || b.ty == fr.COND) {
         if a.ty != fr.COND { make.expect(a, sy.BOOL) }
         if b.ty != fr.COND { make.expect(b, sy.BOOL) }
@@ -435,6 +437,7 @@ pub fn prelude(name: u16) -> ref sy.Sym {
     return s
 }
 pub fn returns(l: &mut make.List, e: ref fr.Node) {
+    mem.deep()
     if !fr.fun.fails {
         make.add(&l, back(Some(e)))
         return
@@ -498,6 +501,7 @@ pub fn nth(x: ref fr.Node, n: u16) -> ref fr.Node {
 // whether something was put there before it is read. So that it is a value of its type all the
 // same, slices, enums and bools start as in a global: empty, the first variant, false.
 pub fn nothing(l: &mut make.List, n: ref fr.Node) {
+    mem.deep()
     let t = make.typed(n)
     let k = sy.k(t)
     if k == sy.LIST { change(&l, count(n), 0) }

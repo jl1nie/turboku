@@ -416,6 +416,7 @@ fn within() {
     for i in old..n { use_(u16(pending[i]), true) }
 }
 fn list() {
+    mem.deep()
     loop {
         let k = byte()
         if k == 0 { return }

@@ -20,6 +20,7 @@ fn tuple(a: u8, b: u8) -> u8 {
     return sy.make(sy.TUPLE, a, b, many)
 }
 fn types() -> u8 {
+    mem.deep()
     let a = ty()
     if lex.eat(',') { return tuple(a, types()) }
     lex.right()
@@ -28,6 +29,7 @@ fn types() -> u8 {
 }
 // The values of a tuple from `e` on.
 pub fn several(e: ref fr.Node, l: &mut make.Items) -> u8 {
+    mem.deep()
     make.firm(e)
     make.item(&l, e)
     if lex.eat(',') { return tuple(e.ty, several(make.expr(), &l)) }
@@ -53,6 +55,7 @@ fn lent_type() -> u8 {
     return t
 }
 fn arg_types() -> u8 {
+    mem.deep()
     if lex.eat(')') { return 0 }
     let t = lent_type()
     let by_ = how
@@ -60,6 +63,7 @@ fn arg_types() -> u8 {
     return sy.make(sy.ARG, t, arg_types(), u16(by_))
 }
 pub fn args_of(p: u16) -> u8 {
+    mem.deep()
     if sy.at(p) == 0 { return 0 }
     let next = sy.param(p)
     let t = sy.pty
@@ -68,6 +72,7 @@ pub fn args_of(p: u16) -> u8 {
 }
 var led: bool                   // a ref leads to the type that comes
 pub fn ty() -> u8 {
+    mem.deep()
     if lex.eat(token.FN) {
         lex.left()
         let a = arg_types()
@@ -299,6 +304,7 @@ pub var said: u16
 pub var said_high: u16
 var open_: bool                 // others see the types that are read now
 pub fn head(s: ref sy.Sym) {
+    mem.deep()
     if s.flags & sy.READY != 0 { return }
     let was = open_
     open_ = s.flags & sy.PUB != 0 && (s.what & sy.KIND == sy.FN || s.what & sy.KIND == sy.GLOBAL)
@@ -395,6 +401,7 @@ pub fn again(last: u16) {
 }
 // A type whose size is asked for, or what is in it, maybe before its turn has come.
 pub fn whole(x: u8) -> u8 {
+    mem.deep()
     let t = sy.res(x)
     let k = sy.k(t)
     if lists != 0xffff || k < sy.ARR || k == sy.PTR || k == sy.SLICE || k == sy.FUN { return x }

@@ -58,12 +58,17 @@ fn leaf(e: ref tree.Ex) -> bool {
 // Adds the calls in it to `left` and `todo`, or takes them away.
 fn tally(e: ref tree.Ex, by: u8) {
     match e {
-        Load(a, _) | Un(a, _) => tally(a, by)
+        Load(a, _) | Un(a, _) => {
+            mem.deep()
+            tally(a, by)
+        }
         Bin(a, b, _) | Elem(a, b, _) => {
+            mem.deep()
             tally(a, by)
             tally(b, by)
         }
         Call(&c) => {
+            mem.deep()
             left += by
             if fits(e) { todo += by }
             for i in tree.items(c.args) { tally(i.a, by) }
@@ -96,6 +101,7 @@ pub fn all(b: Option<ref tree.St>) -> Option<ref tree.St> {
     return block(b)
 }
 fn block(l: Option<ref tree.St>) -> Option<ref tree.St> {
+    mem.deep()
     let was_out = out
     let was_left = left
     let was_todo = todo
@@ -209,6 +215,7 @@ fn values(e: ref tree.Ex) {
 }
 // Calls in it, in their order; what is wanted happens before it.
 fn calls(e: ref tree.Ex) -> ref tree.Ex {
+    mem.deep()
     if !look.has_call(e) { return e }
     match e {
         Load(&mut a, _) => a = calls(a)
@@ -316,12 +323,12 @@ fn body(e: ref tree.Ex, how: u8, t: Option<ref tree.Var>, y: Option<ref tree.Var
     while let Some(p) = params && let Some(a) = args {
         let x = p.v
         let g = a.a
-        if x.flags & tree.TAKEN != 0 { push(new tree.St.Store(None, tree.frame(x, 0), 0, g)) } else if x.first == 0 && g.w == x.w && (leaf(g) || x.uses == 0 && look.idle(g)) { x.is = Some(g) } else { push(assign(x, g)) }
+        if x.flags & tree.TAKEN != 0 { push(new tree.St.Store(None, tree.frame(x, 0), 0, g)) } else if x.first == 0 && g.w == x.w && (leaf(g) || x.uses == 0 && look.idle(g)) { x.more.is = Some(g) } else { push(assign(x, g)) }
         params = p.next
         args = a.next
     }
     if let Some(x) = v { v = Some(opt.apply(x, opt.PUT)) } else { opt.map(list, opt.PUT) }
-    for x in tree.vars(o.vars) { x.is = None }
+    for x in tree.vars(o.vars) { x.more.is = None }
     syms.all[c.f].flags |= syms.ACTIVE
     deep += 1
     if let Some(x) = v {
@@ -345,6 +352,7 @@ fn yes_or_no(e: ref tree.Ex) -> bool {
 }
 // `if c { return true } return e` is one value. `rest` follows the list.
 fn as_value(l: Option<ref tree.St>, rest: Option<ref tree.St>) -> Option<ref tree.Ex> {
+    mem.deep()
     let Some(s) = l else {
         if rest == None { return None }
         return as_value(rest, None)
@@ -375,6 +383,7 @@ fn as_value(l: Option<ref tree.St>, rest: Option<ref tree.St>) -> Option<ref tre
 }
 // Wanted calls where nothing can go before the value.
 fn small(e: ref tree.Ex) -> ref tree.Ex {
+    mem.deep()
     match e {
         Load(&mut a, _) | Un(&mut a, _) => a = small(a)
         Bin(&mut a, &mut b, _) | Elem(&mut a, &mut b, _) => {
@@ -402,7 +411,7 @@ fn value(e: ref tree.Ex, given: Option<ref tree.Item>) -> Option<ref tree.Ex> {
         let g = a.a
         if g.w != x.w || x.flags & tree.TAKEN != 0 || !leaf(g) && (x.uses > 1 || !look.pure(g) || x.uses == 0 && !look.idle(g)) || has_call && look.has_load(g) { ok = false }
         x.uses = 0
-        x.is = Some(g)
+        x.more.is = Some(g)
         params = p.next
         args = a.next
     }
@@ -422,6 +431,7 @@ fn has_ret(s: ref tree.St) -> bool {
     }
 }
 fn any_ret(l: Option<ref tree.St>) -> bool {
+    mem.deep()
     for s in tree.sts(l) {
         if has_ret(s) { return true }
     }
@@ -456,6 +466,7 @@ fn short(l: Option<ref tree.St>) -> bool {
 }
 // `rest` itself goes there if only one list needs it.
 fn with(l: Option<ref tree.St>, rest: Option<ref tree.St>, few: bool) -> Option<ref tree.St> {
+    mem.deep()
     if opt.ends(l) || rest == None { return rets(l) }
     if few { return rets(opt.behind(l, copy(rest))) }
     return rets(opt.behind(l, rest))

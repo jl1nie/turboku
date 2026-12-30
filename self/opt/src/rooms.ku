@@ -2,3 +2,5 @@
 // takes FUZIX as long as thousands of instructions.
 pub const IN: u16 = 256
 pub const OUT: u8 = 96          // of each of the three files with code
+// Of a variable: its number, what stands for a variable, and what is seen of it in memory.
+pub struct More<E, P> { off: u16, is: Option<E>, parts: Option<P> }

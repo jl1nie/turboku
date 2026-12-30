@@ -132,10 +132,15 @@ pub fn param(p: u16) -> u16 {
     pty = at(p + 1)
     return p + 2
 }
+// `next` and `high` of the last one of a head hold the number of its name: which of the heads it is,
+// and what is above that.
+const LOW: u8 = 6
+pub const HEADS: u16 = 1 << LOW
+pub fn above(n: u16) -> u8 { return u8(n >> LOW) }
 pub fn name(s: ref Sym) -> u16 {
     var p = s
     while p.flags & LAST == 0 { p = of(p.next) }
-    return u16(s.high) << 7 | p.next
+    return u16(s.high) << LOW | p.next
 }
 
 // ---- types ----
@@ -198,6 +203,7 @@ pub fn long(t: u8) -> bool {
     return x == U32 || x == I32
 }
 pub fn unify(x: u8, y: u8) -> bool {
+    mem.deep()
     let a = res(x)
     let b = res(y)
     if a == b { return true }
@@ -230,6 +236,7 @@ pub fn subst(t: u8, of: u8) -> u8 {
         return tb[of]
     }
     if q < PTR || ta[of] == 0 { return t }
+    mem.deep()
     let a = subst(ta[t], of)
     let b = subst(tb[t], of)
     if a == ta[t] && b == tb[t] { return t }
@@ -265,6 +272,7 @@ pub fn niche(x: u8) -> u8 {
 // How a value travels: 1 in B, 2 in D, 3 a small enum in B and X, 4 a slice in D and X;
 // 5 a long number, its low word in D; 0 only in memory.
 pub fn width(x: u8) -> u8 {
+    mem.deep()
     let t = res(x)
     let q = sure(t)
     if q < U16 { return u8(q != VOID) }
@@ -303,6 +311,7 @@ pub fn size(x: u8) -> u16 {
     if q < U16 { return u16(q != VOID) }
     if q <= I16 || q == PTR || q == FUN { return 2 }
     if q <= I32 || q == SLICE || q == CLO { return 4 }
+    mem.deep()
     if q == ARR { return size(ta[t]) * n(t) }
     if q == TUPLE { return size(ta[t]) + size(tb[t]) }
     if q == LIST { return size(ta[t]) * n(t) + 1 + u16(n(t) > 255) }
@@ -336,6 +345,7 @@ pub const ARRAY: u8 = 2
 pub const ENDS: u8 = 4          // nothing, but what has an owner in it wants its functions
 pub const TURNS: u8 = 3         // an enum with values: they may become something else
 pub fn has(x: u8, what: u8) -> bool {
+    mem.deep()
     let t = res(x)
     let q = kind[t]
     if q == TUPLE { return has(ta[t], what) || has(tb[t], what) }

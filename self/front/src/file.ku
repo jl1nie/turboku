@@ -5,18 +5,23 @@ use str
 use mem
 
 var file: Option<os.File>
-var buf: [256]u8
+const ROOM: u8 = 128
+var buf: [ROOM]u8
 var k: u8
 pub var ids: u16                // numbers given to symbols
 
 pub fn byte(x: u8) {
     buf[k] = x
     k += 1
-    if k == 0 { send(256) }
+    if k == ROOM { sends() }
 }
-fn send(n: u16) {
-    disk.send(&file, buf[..n])
-    at += u32(n)
+fn send(s: []u8) {
+    disk.send(&file, s)
+    at += u32(s.len)
+}
+fn sends() {
+    send(buf[..u16(k)])
+    k = 0
 }
 pub fn word(x: u16) {
     byte(u8(x >> 8))
@@ -54,30 +59,28 @@ pub fn body() {
 pub fn bytes(s: []u8) {
     var rest = s
     // Much at once goes straight from where it is.
-    if s.len > 256 {
-        if k != 0 { send(u16(k)) }
-        k = 0
-        disk.send(&file, s)
-        at += u32(s.len)
+    if s.len > u16(ROOM) {
+        if k != 0 { sends() }
+        send(s)
         return
     }
     while rest.len != 0 {
-        var n = 256 - u16(k)
+        var n = u16(ROOM - k)
         if n > rest.len { n = rest.len }
         let to = &buf[k]
         for i in 0..n { to[i] = rest[i] }
         k += u8(n)
-        if k == 0 { send(256) }
+        if k == ROOM { sends() }
         rest = rest[n..]
     }
 }
 // Puts a number behind the first two bytes, where the place was left.
 pub fn closes(high: u16, low: u16, n: u16) {
-    if k != 0 { send(u16(k)) }
+    if k != 0 { sends() }
     disk.go(&file, 0, 2)
     k = 0
     word(high)
     word(low)
-    disk.send(&file, buf[..n])
+    send(buf[..n])
     file = None
 }

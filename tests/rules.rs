@@ -26,9 +26,9 @@ fn ours(k: usize, files: &[(String, String)], o: &Options) -> Result<(u8, String
     let i = ku::link::build(&p?, o, t).map_err(|e| e.to_string())?;
     World::default().run(&i, None, &["x"], 5_000_000).map(|e| (e.b, String::from_utf8_lossy(&e.said).into_owned()))
 }
-fn sets() -> [Options; 4] {
+fn sets() -> [Options; 5] {
     let small = Options { inline: Inline::Off, size: 30.0, ..Options::default() };
-    [Options::default(), Options { search: false, ..Options::default() }, Options { inline: Inline::All, ..Options::default() }, small]
+    [Options::default(), Options { search: false, ..Options::default() }, Options { inline: Inline::All, ..Options::default() }, Options { inline: Inline::Small, size: 30.0, ..Options::default() }, small]
 }
 #[test]
 fn devices() {

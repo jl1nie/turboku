@@ -79,20 +79,22 @@ pub fn write(path: *u8) {
     save.open(path, many)
     rest = names
     while let Some(f) = rest {
-        let open_ = facts.all_of(f.id)
-        var n = u16(open_)
-        for i in 0..ids { n += u16(facts.is_changed(i)) + u16(facts.is_given(i)) }
-        if n > 127 { say.bad("a function has to do with too many variables") }
-        if n != 0 {
-            save.text(f.text)
-            save.num(n)
-            if open_ { save.word(facts.VALUE) }
-            for i in 0..ids {
-                if facts.is_changed(i) { save.word(number[i] | facts.CHANGE) }
-                if facts.is_given(i) { save.word(number[i] | facts.GIVES) }
-            }
-        }
+        tells(f.id, f.text, number)
         rest = f.next
     }
     save.close()
+}
+fn tells(id: u16, name: []u8, number: []u16) {
+    let open_ = facts.all_of(id)
+    var n = u16(open_)
+    for i in 0..ids { n += u16(facts.is_changed(i)) + u16(facts.is_given(i)) }
+    if n > 127 { say.bad("a function has to do with too many variables") }
+    if n == 0 { return }
+    save.text(name)
+    save.num(n)
+    if open_ { save.word(facts.VALUE) }
+    for i in 0..ids {
+        if facts.is_changed(i) { save.word(number[i] | facts.CHANGE) }
+        if facts.is_given(i) { save.word(number[i] | facts.GIVES) }
+    }
 }

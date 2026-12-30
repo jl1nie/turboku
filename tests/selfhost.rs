@@ -38,7 +38,7 @@ fn home() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
 }
 fn small() -> Options {
-    Options { inline: Inline::Off, size: 30.0, ..Options::default() }
+    Options { inline: Inline::Small, size: 30.0, ..Options::default() }
 }
 /// What is written in assembly.
 fn texts() -> std::collections::HashMap<String, std::rc::Rc<str>> {
@@ -1274,7 +1274,7 @@ fn an_end_is_seen() {
         ("pool.back(m)\n let r = pool.take(30)\n for i in 0..30 { r[i] = 0 }", true),
         ("pool.back(m)\n p[0] = 1", false),
     ] {
-        let src = format!("unsafe\nuse pool\nfn main() {{ pool.start(2000)\n let k = pool.keep(5)\n let m = pool.mark()\n let q = pool.take(10)\n let p = pool.take(10)\n for i in 0..10 {{ p[i] = 0 }}\n {what}\n }}\n");
+        let src = format!("unsafe\nuse pool\nfn main() {{ pool.start(2000, 80)\n let k = pool.keep(5)\n let m = pool.mark()\n let q = pool.take(10)\n let p = pool.take(10)\n for i in 0..10 {{ p[i] = 0 }}\n {what}\n }}\n");
         let i = with(&compiler().0, &[("main", &src), ("pool", &own), ("say", &say)], 0).unwrap();
         let mut w = World { fences: true, ..World::default() };
         let r = w.run(&i, None, &["x"], 60_000_000).map(|e| e.b);
@@ -1475,6 +1475,15 @@ fn mistakes_with_owned_values() {
         }
         with(&compiler().0, &[("main", &owner(&format!("{b}\n{g}"), &goes))], 0).err().unwrap_or_else(|| panic!("accepted: {b}"));
     }
+}
+/// More than `ku-lower` has room for: it says so in words that a reader understands.
+#[test]
+fn too_many_owned_values() {
+    let many = |n: usize, f: &dyn Fn(usize) -> String| (0..n).map(f).collect::<String>();
+    let made = many(70, &|k| format!("let v{k} = open({k})\n"));
+    let takes = many(70, &|k| format!("{}count(v{k}, 1)", if k == 0 { "" } else { " + " }));
+    let e = with(&compiler().0, &[("main", &owner("", &format!("{made}let n = {takes}\n")))], 0).err().expect("accepted");
+    assert!(e.contains("too many values with owners in one expression"), "{e}")
 }
 #[test]
 fn random_closures() {
@@ -2307,6 +2316,7 @@ fn compiles_itself() {
             for (s, free) in free { assert!(free >= 4096, "{n}: only {free} bytes left in {s}; is a function too large, or one put into too many?") }
         });
     });
+    limits(&third, "the compiler made by itself");
     for f in ["hello", "files", "copy", "slope"] {
         let t = std::fs::read_to_string(home().join(format!("examples/{f}.ku"))).unwrap();
         assert_eq!(with(&compiler().0, &[(f, &t)], 2).unwrap().code, with(&third, &[(f, &t)], 2).unwrap().code, "{f}")
@@ -2330,6 +2340,103 @@ fn compiles_itself() {
     let (said, code) = twice(own);
     assert!(said.contains(" functions are as before"), "{said}");
     assert_eq!((said, code), twice(d));
+}
+/// Programs that are larger and larger in one way each: where they get too large for the memory or
+/// the stack of a stage, it has to say so. It must not go on with what the stack has run into.
+fn limits(c: &Stages, who: &str) {
+    let all = |n: usize, f: &dyn Fn(usize) -> String| (0..n).map(f).collect::<String>();
+    let within = |n: usize, open: &str, last: &str, close: &str| format!("{}{last}{}", open.repeat(n), close.repeat(n));
+    let sum = |n: usize, f: &dyn Fn(usize) -> String| (0..n).map(f).collect::<Vec<_>>().join(" + ");
+    let own = |n: usize| all(n, &|k| format!("let v{k} = open({})\n", k % 5));
+    type Way<'a> = (&'a str, [usize; 2], Box<dyn Fn(usize) -> String + Sync + 'a>);
+    // What it is, how many there may be at least with -O0 and -O1 and with -O2, and the program.
+    let ways: Vec<Way> = vec![
+        ("values with owners in one expression", [54, 36], Box::new(|n| own(n) + "let n = " + &sum(n, &|k| format!("count(v{k}, 1)")) + "\nnote(n)\n")),
+        ("variables with owners", [66, 48], Box::new(own)),
+        ("terms", [94, 65], Box::new(|n| format!("a[0] = {}\nnote(a[0])\n", sum(n, &|k| format!("a[{}]", k % 8))))),
+        ("calls in a sum", [92, 63], Box::new(|n| format!("note({})\n", sum(n, &|k| format!("id({k})"))))),
+        ("long terms", [46, 46], Box::new(|n| format!("l[0] = {}\nnote(l[0] as u16)\n", sum(n, &|k| format!("l[{}]", k % 4))))),
+        ("parentheses", [23, 7], Box::new(|n| format!("note({})\n", within(n, "a[1] - (", "1", ")")))),
+        ("calls in calls", [11, 11], Box::new(|n| format!("note({})\n", within(n, "id(", "1", ")")))),
+        ("indexes in indexes", [24, 4], Box::new(|n| format!("note({})\n", within(n, "a[", "1", " & 7]")))),
+        ("conditions", [92, 60], Box::new(|n| format!("if {} {{ note(1) }}\n", (0..n).map(|k| format!("id({k}) > a[2]")).collect::<Vec<_>>().join(" && ")))),
+        ("ifs in ifs", [32, 30], Box::new(|n| within(n, "if a[3] > 2 { ", "note(1)", " }"))),
+        ("ifs behind else", [54, 29], Box::new(|n| all(n, &|k| format!("if a[1] == {k} {{ note({k}) }} else ")) + "{ note(1) }")),
+        ("loops in loops", [20, 9], Box::new(|n| within(n, "while a[3] == 1 { ", "a[3] = 2", " }") + "\nnote(a[3])")),
+        ("matches in matches", [19, 19], Box::new(|n| all(n, &|k| format!("match x {{ None => {{}}, Some(m{k}) => {{ ")) + "note(1)" + &" } }".repeat(n))),
+        ("statements", [113, 113], Box::new(|n| all(n, &|k| format!("a[{}] = a[{}] + {k}\n", k % 8, (k + 1) % 8)) + "note(a[0])\n")),
+    ];
+    let items = "var a: [8]u16\nvar l: [4]u32\nfn id(x: u16) -> u16 { return x + a[1] }\n";
+    let tries: Vec<(&Way, u8)> = ways.iter().flat_map(|w| [0, 1, 2].map(|l| (w, l))).collect();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|s| for _ in 0..4 {
+        s.spawn(|| while let Some(((name, least, body), level)) = tries.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+            let what = |n: usize| format!("{who} with -O{level}: {n} {name}");
+            // Whether it was made. It has to be right, or there is a mistake that says why.
+            let goes = |n: usize| {
+                let b = body(n);
+                let b = if b.contains("match x") { format!("let x: Option<u16> = Some(a[1])\n{b}") } else { b };
+                let src = owner(items, &format!("a[3] = 3\n{b}"));
+                match with(c, &[("main", &src)], *level) {
+                    Ok(i) => {
+                        let r = ku::compile_for(&src, &small(), project::target("fuzix").unwrap()).unwrap();
+                        assert_eq!(run(&i, &["x"]), run(&r, &["x"]), "{}", what(n));
+                        true
+                    }
+                    Err(e) => {
+                        assert!(["something is nested too deep", "out of memory", "too many", "too large"].iter().any(|t| e.contains(t)), "{}: {e}", what(n));
+                        false
+                    }
+                }
+            };
+            let least = least[*level as usize / 2];
+            assert!(goes(least), "{}", what(least));
+            let (mut yes, mut no) = (least, least * 2);
+            while no < 1000 && goes(no) { (yes, no) = (no, no * 2) }
+            while no - yes > 1 {
+                let n = (yes + no) / 2;
+                if goes(n) { yes = n } else { no = n }
+            }
+            eprintln!("{}", what(yes));
+            for n in [yes - 1, yes, yes + 1, yes + 2, yes * 3 / 2, yes * 2, yes * 3, yes * 5] { goes(n); }
+        });
+    })
+}
+#[test]
+fn what_is_too_large_is_told() { limits(&compiler().0, "the compiler made by the Rust version") }
+/// What all functions have in common grows while they are looked at, and `ku-borrow` gets it at the
+/// same place as the tree of each function: where a large one has been, there may be something
+/// else by then.
+#[test]
+fn a_large_function_before_many_others() {
+    let kinds = ["u8", "u16", "i8", "i16"];
+    let of = |n: usize| (0..6).map(|k| kinds[n >> (2 * k) & 3]).collect::<Vec<_>>();
+    // Each is looked at when the one before it calls it.
+    let id = |n: usize| n * 41 + 7;
+    let call = |n: usize| if n == 90 { "s".into() } else { format!("g{}(1, 2, 3, 4, 5, {}, s)", id(n), n % 9) };
+    let others: String = (0..90).map(|n| {
+        let p: String = of(id(n)).iter().enumerate().map(|(k, t)| format!("{}a{k}: {t}", if k == 0 { "" } else { ", " })).collect();
+        format!("fn g{}({p}, s: []u8) -> []u8 from s {{ return {} }}\n", id(n), call(n + 1))
+    }).collect();
+    let next = std::sync::atomic::AtomicUsize::new(3);
+    let made = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|s| for _ in 0..4 {
+        s.spawn(|| loop {
+            let n = next.fetch_add(3, std::sync::atomic::Ordering::Relaxed);
+            if n > 150 { break }
+            let large: String = (0..n).map(|k| format!("  a[{}] = a[{}] + {k}\n", k % 8, (k + 1) % 8)).collect();
+            let src = format!("use con\nvar a: [8]u16\nfn f() {{\n{large}}}\n{others}fn main() {{ f()\n con.putn(a[3])\n con.putc(' ')\n let s: []u8 = \"four\"\n con.putn({}.len) }}\n", call(0));
+            match with(&compiler().0, &[("main", &src)], 0) {
+                Ok(i) => {
+                    let r = ku::compile_for(&src, &small(), project::target("fuzix").unwrap()).unwrap();
+                    assert_eq!(run(&i, &["x"]), run(&r, &["x"]), "{n}");
+                    made.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                }
+                Err(e) => assert!(e.contains("out of memory"), "{n}: {e}")
+            }
+        });
+    });
+    assert!(made.into_inner() > 5)
 }
 /// The edges of every integer type (SPEC 25), each worked out in three ways: by a function that
 /// knows nothing of the values, with variables whose values can be seen, and as constants.

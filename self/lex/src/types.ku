@@ -1,6 +1,7 @@
 // Types in mistakes, from what the second stage writes about them: a byte of 128 or more is a
 // type. It is its kind; most have something behind it, a number or a name, and then the two
 // types that it is made of. See `show` in its sy.ku.
+use mem
 use con
 
 // The kinds, as they are there.
@@ -61,6 +62,7 @@ fn function(t: []u8, from: u16) -> u16 {
     return at + show(t[at..])
 }
 pub fn show(t: []u8) -> u16 {
+    mem.deep()
     let k = t[0]
     if k < PTR {
         con.write(simple[k - VOID])

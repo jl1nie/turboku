@@ -76,7 +76,7 @@ fn main(args: []mut *u8) -> u8 {
         con.write("ku-parse IN OUT SAID [-c]\n")
         return 1
     }
-    mem.start(1376)
+    mem.start(1472, 147)
     oops.me = args[0]
     let tables = lex.start(args[1])
     oops.out = args[3]

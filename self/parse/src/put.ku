@@ -120,6 +120,7 @@ fn dd(x: u16) {
 }
 // The first values of elements, `most` at most; gives how many.
 fn elements(t: u8, most: u16) -> u16 {
+    mem.deep()
     var i: u16 = 0
     while lex.tok != ']' {
         if i == most { spot.bad(why.THE_LIST_HAS) }
@@ -172,6 +173,7 @@ fn text(p: []u8, k: u8, t: u8, its: u8) {
 }
 // A value that was read, for a place of type `ty`.
 fn value(v: ref fr.Node, ty: u8) {
+    mem.deep()
     var e = v
     var t = ty
     var k = sy.k(t)

@@ -11,7 +11,7 @@ use str
 use oops
 use spot
 
-var buf: [256]u8
+var buf: [128]u8
 var at: *u8 = say.NOWHERE as *u8 // in buf
 var end: *u8 = say.NOWHERE as *u8
 var held: u8                    // buf is of this file, which may be another than `file`
@@ -23,6 +23,7 @@ pub fn take() -> u8 {
     return p.*
 }
 fn more() {
+    mem.deep()
     base += end as u16
     if spot.moved { disk.go(&spot.tokens, spot.files[held].start, base) }
     spot.moved = false
@@ -164,6 +165,7 @@ pub fn next() {
 pub struct Place { file: u8, tok: u8, pos: u16, begin: u16, line: u16, after: u16 }
 pub fn here() -> Place { return Place(spot.file, tok, base + at as u16, begin, spot.line, after) }
 pub fn return_to(p: &Place) {
+    mem.deep()
     tok = p.tok
     if tok == token.STR {
         // What it says may be written over by now.

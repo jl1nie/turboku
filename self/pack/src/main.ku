@@ -17,7 +17,7 @@ fn main(args: []mut *u8) -> u8 {
         con.write("ku-pack ALL.ku LIB HEADS, or ku-pack ALL TREES CODE\n")
         return 1
     }
-    mem.start(1120)
+    mem.start(1310, 270)
     let all = str.from(args[1])
     if all.len > 3 && str.eq(all[all.len - 3..], ".ku") { heads.make(all, str.from(args[2]), str.from(args[3])) } else { code.make(args[1], args[2], str.from(args[3])) }
     if next.at(args, 4) { next.go(args, 4) }

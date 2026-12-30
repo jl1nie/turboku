@@ -52,6 +52,7 @@ pub fn find(name: []u8) -> u8 {
     say.bad("there is no such part: it is wanted")
 }
 fn needed(k: u8) {
+    mem.deep()
     if need[k] { return }
     need[k] = true
     var r = parts[k] + 3

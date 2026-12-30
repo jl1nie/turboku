@@ -10,8 +10,8 @@ use std::path::PathBuf;
 fn fuzix() -> &'static Target {
     project::target("fuzix").unwrap()
 }
-fn options() -> [Options; 5] {
-    [Options::default(), Options { size: 30.0, ..Options::default() }, Options { search: false, ..Options::default() }, Options { inline: Inline::Off, ..Options::default() }, Options { inline: Inline::All, ..Options::default() }]
+fn options() -> [Options; 6] {
+    [Options::default(), Options { size: 30.0, ..Options::default() }, Options { search: false, ..Options::default() }, Options { inline: Inline::Off, ..Options::default() }, Options { inline: Inline::All, ..Options::default() }, Options { inline: Inline::Small, size: 30.0, ..Options::default() }]
 }
 fn build(src: &str, o: &Options) -> Image {
     ku::compile_for(src, o, fuzix()).unwrap_or_else(|e| panic!("{e}\n{src}"))

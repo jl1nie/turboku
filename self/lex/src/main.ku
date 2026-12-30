@@ -279,7 +279,7 @@ fn circle() -> ! {
 struct Said { from: u16, size: u16, name: u16, line: u16 }
 var said: [12]Said
 fn show(path: []u8) {
-    mem.start(1792)
+    mem.start(1982, 270)
     let Ok(f) = os.open(path, os.READ) else { return }
     let t = mem.bytes(4000)
     var n: u16 = 0
@@ -361,7 +361,7 @@ fn main(args: []mut *u8) -> u8 {
         con.write("ku-lex OUT MAIN FOLDER...\n")
         return 1
     }
-    mem.start(1792)
+    mem.start(1982, 270)
     lex.start()
     var k: u16 = 3
     while k < args.len && !next.at(args, k) { k += 1 }
