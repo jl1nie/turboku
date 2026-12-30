@@ -1,7 +1,8 @@
 // The second stage of ku for FUZIX: from tokens to the file between the stages.
 //
-//     ku-parse IN OUT [-c]
+//     ku-parse IN OUT SAID [-c]
 //
+// Mistakes go to SAID. The next stage looks at the functions without any, and finds more of them.
 // With -c what nobody uses is looked at too.
 unsafe
 use con
@@ -27,7 +28,7 @@ var all: u16                    // where the memory for one function starts
 var whole: u8                   // on the way through what may be unused: turns that are left
 // Reads what is used and writes it, until nothing new comes up.
 fn all_used(last: *sy.Sym) {
-    while decl.todo != 0 || whole != 0 {
+    while sy.todo != 0 || whole != 0 {
         let s = at
         let first = whole != 0
         at = sy.after(s)
@@ -38,11 +39,11 @@ fn all_used(last: *sy.Sym) {
         if first && s.what & sy.KIND != sy.TYPE {
             mem.high = all
             decl.now(s)
-            if s.what & sy.KIND != sy.CONST { decl.use_(s) }
+            if s.what & sy.KIND != sy.CONST { sy.use_(s) }
         }
         if s.flags & (sy.USED | sy.DONE) != sy.USED { continue }
         s.flags |= sy.DONE
-        decl.todo -= 1
+        sy.todo -= 1
         mem.high = all
         sy.temps = u8(sy.TYPES)
         decl.now(s)
@@ -50,26 +51,26 @@ fn all_used(last: *sy.Sym) {
         fr.open(s)
         lex.keep = true
         if s.what & sy.KIND == sy.FN {
-            if s.flags & sy.EXT != 0 { put.outside(s) } else { put.function(s, stmt.body(s)) }
-        } else if s.flags & sy.INIT != 0 { put.variable(s) } else { put.empty(s) }
+            if s.flags & sy.EXT != 0 { put.known('X', s) } else { put.function(s, stmt.body(s), all) }
+        } else if s.flags & sy.INIT != 0 { put.variable(s) } else { put.known('G', s) }
     }
 }
 fn main(args: []mut *u8) -> u8 {
-    if args.len < 3 {
-        con.write("ku-parse IN OUT [-c]\n")
+    if args.len < 4 {
+        con.write("ku-parse IN OUT SAID [-c]\n")
         return 1
     }
     mem.start(1376)
     oops.me = args[0]
     lex.start(args[1])
-    oops.out = args[2]
+    oops.out = args[3]
     sy.start()
     fr.expr = expr.expr
     fr.stmt = stmt.stmt
     fr.block = stmt.block
     fr.value = stmt.value
     file.start(args[2])
-    put.spell(lex.files[1].name)
+    file.word(0)
     let top = mem.high
     for f in 0..lex.many {
         for t in &lex.tables[..lex.parts] {
@@ -91,20 +92,20 @@ fn main(args: []mut *u8) -> u8 {
     lex.file = 1
     let Some(main) = sy.find(1, token.MAIN) else { lex.bad(why.THERE_IS_NO_FN) }
     decl.now(main)
-    decl.use_(main)
+    sy.use_(main)
     at = main
     // Behind a mistake it goes on from here.
     // The first function in the file has to be main, so the first turn begins behind it.
-    if args.len > 3 && args[3][1] == 'c' { whole = 2 }
-    let next_ = 3 + u16(whole != 0)
+    if args.len > 4 && args[4][1] == 'c' { whole = 2 }
+    let next_ = 4 + u16(whole != 0)
     all = mem.high
     oops.caught = true
     catch.keep(&catch.place)
     stmt.again()
     put.again()
     all_used(last)
-    if oops.count != 0 { oops.finish() }
-    file.end()
+    put.rest()
+    if oops.count != 0 { say.restore() }
     if next.at(args, next_) { next.go(args, next_) }
     con.putn(mem.least)
     con.write(" bytes of the second stage were free\n")

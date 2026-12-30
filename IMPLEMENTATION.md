@@ -266,8 +266,8 @@ ku -l [-L FOLDER]
 |---|---|---|---|
 | `ku` | `self/ku` | Reads the arguments and `ku.toml`, and starts the first stage | 5KB |
 | `ku-lex` | `self/lex` | Splits the source into tokens, checks the grammar, follows `use`, and replaces numeric constants by their values. The texts of the error messages are here too | 19KB |
-| `ku-parse` | `self/parse` | Finds what names mean, decides types, writes the tree to a file | 38KB |
-| `ku-borrow` | `self/borrow` | Checks that the original does not change while a view of it, such as a slice, is alive, and that no view outlives it (chapter 26) | 16KB |
+| `ku-parse` | `self/parse` | Finds what names mean, decides types, writes what it has in memory to a file | 35KB |
+| `ku-borrow` | `self/borrow` | Makes a file of trees from that. Then checks that the original does not change while a view of it, such as a slice, is alive, and that no view outlives it (chapter 26) | 27KB |
 | `ku-lower` | `self/lower` | Follows owned values and adds the calls that clean them up; turns `match`, 32 bits and large values into forms the later stages know | 33KB |
 | `ku-opt` | `self/opt` | Simplifies the tree. With `-O1` and `-O2` | 28KB |
 | `ku-gen` | `self/gen` | Makes instructions from the tree. Compiles fast | 16KB |
@@ -277,7 +277,7 @@ ku -l [-L FOLDER]
 | `ku-list` | `self/list` | Writes the program as instructions, with the lines of the source. Only with `-S`, before `ku-link` | 10KB |
 | `ku-pack` | `self/pack` | Makes the headings and the code of the library ahead. Only with `ku -l` | 10KB |
 
-What they share (trees, reading and writing, memory management) is in `self/common`. A stage replaces itself with the next through `execve`, so only one is in memory at a time. The commands have the form `ku-lex t main FOLDER... -- ku-parse t k -- ku-borrow k t k1 -- ku-lower k k1 -- ku-gen k out -- ku-link out parts`; what follows a `--` is what is started next. They can also be run by hand one at a time.
+What they share (trees, reading and writing, memory management) is in `self/common`, and what `ku-parse` and `ku-borrow` share (types, trees with types) in `self/front`. A stage replaces itself with the next through `execve`, so only one is in memory at a time. The commands have the form `ku-lex t main FOLDER... -- ku-parse t k0 k1 -- ku-borrow k0 t k k1 -- ku-lower k k1 -- ku-gen k out -- ku-link out parts`; what follows a `--` is what is started next. They can also be run by hand one at a time.
 
 FUZIX accepts up to 494 bytes of arguments in all for `execve`. So `ku` writes the arguments of the later stages in short form. `*ku-lower` right after a `--` means "`ku-lower` in the same folder as the present stage"; `*.k1` elsewhere means "the first argument of the present stage with everything after its last dot replaced by `.k1`". The side that starts a stage (`self/common/src/next.ku`) turns them back into the full names. The name of the result can be up to 76 characters.
 
@@ -287,7 +287,7 @@ FUZIX accepts up to 494 bytes of arguments in all for `execve`. So `ku` writes t
 
 - `FOLDER/heads` has the headings: a file for each in `lib`, with what others see of it. A `pub fn` is there as a `pub extern fn`, without what it does. Types and constants are there as they are. Variables, functions of its own and remarks are not, and a `use` only if a heading mentions that file.
 - `FOLDER/code` has the code of all functions, with the addresses open and the names of the functions. The format is described at the top of `self/pack/src/code.ku`. `ku-link OUT PARTS CODE` reads the names and the addresses in it, and of the code only the functions that the program calls and those that they call.
-- `FOLDER/facts` has for each function of the library which of its variables it changes, itself or in what it calls, and which ones its result leads to. A heading does not say that, but without it `ku-borrow` would miss that `fmt.digits` changes what an earlier result of it still shows. `ku-borrow IN TOKENS OUT -a FACTS` reads it. The format is described at the top of `self/borrow/src/given.ku`.
+- `FOLDER/facts` has for each function of the library which of its variables it changes, itself or in what it calls, and which ones its result leads to. A heading does not say that, but without it `ku-borrow` would miss that `fmt.digits` changes what an earlier result of it still shows. `ku-borrow IN TOKENS TREES OUT -a FACTS` reads it. The format is described at the top of `self/borrow/src/given.ku`.
 
 A `pub var` or `pub let`, or a function with type parameters, cannot be made ahead; `ku-pack` says so.
 
@@ -367,7 +367,8 @@ The direct page is not used. Measured on the compiler itself, moving to the dire
 
 1. `ku-lex` follows `use` from `main`, splits all the files into tokens, and writes them to one file, used files before their users. Numeric constants are replaced by their values here, and their names do not remain. The strings of `print` and `format` are split here as well. It also goes through the grammar of every function, used or not, with one token of look-ahead (`self/lex/src/form.ku`), and writes the tokens in the order in which the next stage needs them.
 2. `ku-parse` reads the tables of declarations, so it knows the names of functions and types and where they are, and then the contents of structs and enums.
-3. Starting from `main`, only the functions used are read, one by one, by going back to where they are. When the tree has been written, all the memory used for that function is thrown away. Of unused functions only the grammar is checked. With `-c`, everything is read as if it were used.
+3. Starting from `main`, only the functions used are read, one by one, by going back to where they are. When what was made of a function has been written, all the memory used for it is thrown away. Of unused functions only the grammar is checked. With `-c`, everything is read as if it were used.
+4. `ku-borrow` reads that back, again one function at a time, writes the trees that the later stages need, and gives the memory back. Only then does it read those trees and look after views. The two halves are never in memory together.
 
 A mistake is reported as `file.ku:line: reason`. If it is inside a function, that function is dropped and the next one is read, so there is one per function and up to 10 together. Each body is checked alone, and only the types of parameters and results of other functions are looked at, so there are hardly any false mistakes caused by another. In these cases it stops there:
 
@@ -375,7 +376,7 @@ A mistake is reported as `file.ku:line: reason`. If it is inside a function, tha
 - When the brackets do not match and the end of the function cannot be found. The mistakes of grammar found until then are said.
 - Mistakes with owned values, variables used before they have a value, and functions that end without returning one are checked by `ku-lower`. It is reached only if no mistake of type or grammar remains.
 
-Mistakes found are collected in the file that would have been the output. At the end `ku-lex` is started with `-e`, sorts them by line and prints them. Only `ku-lex` has the texts; the other stages write numbers. The way back out of the middle of a function is `self/common/src/catch.ku`.
+Mistakes found are collected in the file that would have been the output (`k1` above for both `ku-parse` and `ku-borrow`). A few can be told only when a function has been read to its end, such as a number that does not fit the type found for it, and `ku-borrow` finds those while it makes the trees. So `ku-parse` goes on to `ku-borrow` even with mistakes, hands over the functions without any and says how many there were, and those of both are told at once. At the end `ku-lex` is started with `-e`, sorts them by line and prints them. Only `ku-lex` has the texts; the other stages write numbers. The way back out of the middle of a function is `self/common/src/catch.ku`.
 
 ### Files between the stages
 
@@ -395,7 +396,9 @@ What syntax alone can tell is decided in `ku-lex`, and what needs types in `ku-p
 
 `ku-lex` keeps the tokens of one declaration in memory to change their order, under 2KB for the largest function of the compiler. The names declared are in tables of their own, each with what it is, where it goes on and its line.
 
-From `ku-parse` to `ku-lower` goes a tree with types. For each function: `F` (`U` in a file with `unsafe`, `L` if only its own file can call it), its number, its name, the type of the result, for one that returns a value the name of the file and the last line, the table of variables, and the statements. Strings go in where they are used. The numbers of statements and expressions are at the top of `self/parse/src/fr.ku`.
+From `ku-parse` to `ku-borrow` goes what `ku-parse` has in memory, without changing its form. For each function that is the types and the tree of that function, and at the end of the file what all functions share: declarations, files and types. The first four bytes behind the version say where that end begins. `ku-borrow` puts all of it at the same addresses, so the pointers in it stay right. That works because `ku-borrow` and its variables end before the place where `ku-parse` had its memory; if they ever do not, it stops with "ku-parse and ku-borrow do not belong together". The first values of variables and the strings are in their final form already. What the two have to agree on is `self/front`; the file is written in `self/parse/src/put.ku` and read in `self/borrow/src/trees.ku`. It is larger than the trees, and is deleted as soon as they are there.
+
+From `ku-borrow` to `ku-lower` goes a tree with types. For each function: `F` (`U` in a file with `unsafe`, `L` if only its own file can call it), its number, its name, the type of the result, for one that returns a value the name of the file and the last line, the table of variables, and the statements. Strings go in where they are used. The numbers of statements and expressions are at the top of `self/front/src/fr.ku`.
 
 A function that touches owned values, or has variables without a value, is preceded by an `O` record and forms one unit with the closures in it: `O`, the number of closures, the name of the file, the first line, the last line, and then the `F` records. Within it, there is more:
 

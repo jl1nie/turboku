@@ -113,7 +113,7 @@ pub fn names() {
         lex.line = lex.word()
         let s = sy.add(name, kind & sy.KIND, flags)
         s.pos = pos
-        if flags & token.IS_WRONG != 0 { todo += 1 }
+        if flags & token.IS_WRONG != 0 { sy.todo += 1 }
         if kind < token.A_STRUCT { continue }
         if flags & token.IS_OWN != 0 { sy.owners = true }
         var k = sy.STRUCT
@@ -318,12 +318,4 @@ pub fn now(s: *sy.Sym) {
     sy.brief = brief
     fr.fun.vars = seen
     lex.return_to(&was)
-}
-// How many functions and variables the program needs that are still to do.
-pub var todo: u16
-pub fn use_(s: *sy.Sym) {
-    if s.flags & sy.USED == 0 {
-        s.flags |= sy.USED
-        todo += 1
-    }
 }

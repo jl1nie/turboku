@@ -1,10 +1,11 @@
 // Between the second and the third stage of ku for FUZIX: nobody changes what others still look
 // at, and no view outlives what it is of.
 //
-//     ku-borrow IN TOKENS OUT [-l FACTS | -a FACTS]
+//     ku-borrow IN TOKENS TREES OUT [-l FACTS | -a FACTS]
 //
-// It only reads the trees. OUT is where mistakes go. What the functions of the library do with
-// its variables is written with -l, when it is made ahead, and read with -a.
+// First it writes the trees (`trees`), then it only reads them. OUT is where mistakes go. What the
+// functions of the library do with its variables is written with -l, when it is made ahead, and
+// read with -a.
 unsafe
 use con
 use mem
@@ -20,6 +21,7 @@ use facts
 use given
 use walk
 use judge
+use trees
 
 // Not in main, as a mistake leads back there.
 var all: u16                    // where the memory for one function starts
@@ -106,22 +108,25 @@ fn clear() {
     judge.start()
 }
 fn main(args: []mut *u8) -> u8 {
-    if args.len < 4 {
-        con.write("ku-borrow IN TOKENS OUT [-l FACTS | -a FACTS]\n")
+    if args.len < 5 {
+        con.write("ku-borrow IN TOKENS TREES OUT [-l FACTS | -a FACTS]\n")
         return 1
     }
-    mem.start(3840)
+    // A little less than ku-parse leaves for the stack: what that has ends lower.
+    mem.start(1248)
     oops.me = args[0]
-    oops.out = args[3]
+    oops.out = args[4]
+    trees.make(args[1], args[2], args[3])
+    mem.anew(3840 - 1248)
     names.start(args[2])
-    load.open(args[1])
+    load.open(args[3])
     ids = load.word()
     lines.start()
     // What is known of the library, and what is to be written about it.
-    let more = args.len > 5 && args[4][0] == '-' && args[4][1] != '-'
-    let next_ = 4 + u16(more) * 2
-    writes = more && args[4][1] == 'l'
-    if more && !writes { given.load(args[5]) }
+    let more = args.len > 6 && args[5][0] == '-' && args[5][1] != '-'
+    let next_ = 5 + u16(more) * 2
+    writes = more && args[5][1] == 'l'
+    if more && !writes { given.load(args[6]) }
     facts.start(ids + given.count)
     if writes { given.start(ids) }
     base = mem.low
@@ -160,7 +165,7 @@ fn main(args: []mut *u8) -> u8 {
     }
     load.close()
     if oops.count != 0 { oops.finish() }
-    if writes { given.write(args[5]) }
+    if writes { given.write(args[6]) }
     if next.at(args, next_) { next.go(args, next_) }
     con.putn(mem.least)
     con.write(" bytes of the stage for views were free\n")

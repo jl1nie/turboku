@@ -1,5 +1,6 @@
 // Variants: whether one is there and what it holds, `let` with one, and `?`.
 unsafe
+use mem
 use lex
 use token
 use why
@@ -76,7 +77,10 @@ fn wrong(v: *fr.Node, option: bool, same: bool, with: Option<*fr.Node>) -> *fr.N
     }
     var a = fr.bare(fr.STR, sy.ptr(sy.U8))
     if let Some(x) = with { a = x } else {
-        let p: *u8 = "error"
+        // The next stage has only what is in memory that was taken.
+        let from: *u8 = "error"
+        let p = mem.take(6)
+        for i in 0..6 { p[i] = from[i] }
         a.val = p as u16
         (a as *fr.Text).len = 5
     }

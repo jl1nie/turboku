@@ -75,3 +75,13 @@ pub fn start(keep: u16) {
 pub var had: u16
 pub fn used() -> u16 { return had - (high - low) }
 pub fn at(k: u16) -> *u8 { return &pool[k] }
+// Begins anew, with room for a stack that is k bytes larger.
+pub fn anew(k: u16) {
+    all -= k
+    stack -= k
+    high = all
+    least = all
+    low = 0
+    n = 0
+    code = &pool[0]
+}

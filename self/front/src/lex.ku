@@ -14,7 +14,7 @@ use str
 pub var count: u16
 
 var tokens: Option<os.File>
-var text_at: u32                // where the texts of the names start; the numbers before
+pub var text_at: u32                // where the texts of the names start; the numbers before
 // The number of its name, where it starts, and the files used: a bit each.
 pub struct File { name: u16, start: u32, uses: u32 }
 pub var files = say.NOWHERE as *File
@@ -71,6 +71,11 @@ pub struct Table { file: u8, at: u16 }
 pub var tables = say.NOWHERE as *Table // until the memory for functions is used
 pub var parts: u8
 pub var many: u8               // files
+// Only for the texts of names.
+pub fn again(path: *u8) {
+    let Ok(f) = os.open(str.from(path), os.READ) else { say.bad("cannot open the tokens") }
+    tokens = Some(f)
+}
 pub fn start(path: *u8) {
     let Ok(f) = os.open(str.from(path), os.READ) else { say.bad("cannot open the tokens") }
     tokens = Some(f)

@@ -110,8 +110,8 @@ fn with_free(c: &Stages, files: &[(&str, &str)], level: u8) -> Result<(Image, Ve
     if parts.len() > texts().len() { d.insert("lib/parts".into(), ku::parts::file(&parts.into_iter().collect::<Vec<_>>())); }
     let mut d = step(&c.lex, d, &["ku-lex", "out.j", files[0].0, "src", "lib"])?;
     d.insert("ku-lex".into(), c.lex.code.clone());
-    let d = step(&c.parse, d, &["ku-parse", "out.j", "out.k0"])?;
-    let d = step(&c.borrow, d, &["ku-borrow", "out.k0", "out.j", "out.k"])?;
+    let d = step(&c.parse, d, &["ku-parse", "out.j", "out.kr", "out.k"])?;
+    let d = step(&c.borrow, d, &["ku-borrow", "out.kr", "out.j", "out.k0", "out.k"])?;
     let d = step(&c.lower, d, &["ku-lower", "out.k0", "out.k"])?;
     let (d, k) = if level > 0 { (step(&c.opt, d, &["ku-opt", "out.k", "out.k3"])?, "out.k3") } else { (d, "out.k") };
     let (d, said) = step_said(if level > 1 { &c.gen2 } else { &c.gen1 }, d, &["ku-gen", k, "out"])?;
@@ -339,8 +339,8 @@ fn listing(name: &str, files: &[(&str, &str)], level: u8) -> String {
         d.insert(format!("src/{n}.ku"), t.as_bytes().to_vec());
     }
     let d = step(&c.lex, d, &["ku-lex", "out.j", files[0].0, "src", "lib"]).unwrap();
-    let d = step(&c.parse, d, &["ku-parse", "out.j", "out.k0"]).unwrap();
-    let d = step(&c.borrow, d, &["ku-borrow", "out.k0", "out.j", "out.k"]).unwrap();
+    let d = step(&c.parse, d, &["ku-parse", "out.j", "out.kr", "out.k"]).unwrap();
+    let d = step(&c.borrow, d, &["ku-borrow", "out.kr", "out.j", "out.k0", "out.k"]).unwrap();
     let d = step(&c.lower, d, &["ku-lower", "out.k0", "out.k", "-S"]).unwrap();
     let (d, k) = if level > 0 { (step(&c.opt, d, &["ku-opt", "out.k", "out.k3"]).unwrap(), "out.k3") } else { (d, "out.k") };
     let d = step(if level > 1 { &c.gen2 } else { &c.gen1 }, d, &["ku-gen", k, "out"]).unwrap();
@@ -941,7 +941,7 @@ fn more() {
 #[test]
 fn a_listing_of_a_large_program() {
     let (ku, mut d) = whole_kit();
-    for p in ["parse", "common", "lib"] {
+    for p in ["parse", "front", "common", "lib"] {
         for f in ["", "src/"] {
             let Ok(all) = std::fs::read_dir(home().join(format!("self/{p}/{f}"))) else { continue };
             for e in all {
@@ -1090,7 +1090,7 @@ fn programs_with_the_library_made_ahead() {
         d.insert("a/main.ku".into(), src.into());
         if let Some(c) = code { d.insert("usr/code".into(), c); }
         let before = d.len();
-        for (i, args) in [(&c.lex, "ku-lex t main a usr/heads"), (&c.parse, "usr/ku-parse t out.k"), (&c.borrow, "usr/ku-borrow out.k t out.k1 -a usr/facts"), (&c.lower, "ku-lower out.k out.k1"), (&c.gen1, "ku-gen out.k1 out")] {
+        for (i, args) in [(&c.lex, "ku-lex t main a usr/heads"), (&c.parse, "usr/ku-parse t out.kr out.k1"), (&c.borrow, "usr/ku-borrow out.kr t out.k out.k1 -a usr/facts"), (&c.lower, "ku-lower out.k out.k1"), (&c.gen1, "ku-gen out.k1 out")] {
             d = step(i, d, &args.split(' ').collect::<Vec<_>>())?
         }
         d.remove("t");
@@ -1219,6 +1219,12 @@ fn with_fences() -> Stages {
     let t = std::fs::read_to_string(&p).unwrap();
     let t = t.replace("pub fn take(", "fn take_(").replace("pub fn start(", "fn start_(").replace("pub fn spare(", "fn spare_(");
     std::fs::write(&p, t + &std::fs::read_to_string(home().join("tests/common/fences.ku")).unwrap()).unwrap();
+    // What ku-parse hands on is all of its memory, with what is between the pieces.
+    let p = dir.join("front/src/raw.ku");
+    let t = std::fs::read_to_string(&p).unwrap();
+    let open = "pub fn write(p: *u8, n: u16) {";
+    assert!(t.contains(open));
+    std::fs::write(&p, t.replace(open, &format!("{open}\n (0xfe00 as *u16).* = p as u16\n (0xfe02 as *u16).* = n\n (0xfe04 as *u16).* = 0\n"))).unwrap();
     let stage = |n: &str| Image::fuzix(Project::open(&dir.join(n)).unwrap().build(&small()).unwrap().code);
     let c = Stages { lex: stage("lex"), parse: stage("parse"), borrow: stage("borrow"), lower: stage("lower"), opt: stage("opt"), gen1: stage("gen"), gen2: stage("gen2"), link: stage("link"), cache: stage("cache"), list: stage("list") };
     std::fs::remove_dir_all(&dir).unwrap();
@@ -1270,8 +1276,8 @@ fn the_rules(c: &Stages) {
         let mut d = step(&c.lex, d, &["ku-lex", "out.j", "main", "src", "lib"])?;
         d.insert("ku-lex".into(), c.lex.code.clone());
         if matches!(r.want, rules::Want::Wrong(..)) {
-            let d = step(&c.parse, d, &["ku-parse", "out.j", "out.k0", "-c"])?;
-            let d = step(&c.borrow, d, &["ku-borrow", "out.k0", "out.j", "out.k"])?;
+            let d = step(&c.parse, d, &["ku-parse", "out.j", "out.kr", "out.k", "-c"])?;
+            let d = step(&c.borrow, d, &["ku-borrow", "out.kr", "out.j", "out.k0", "out.k"])?;
             step(&c.lower, d, &["ku-lower", "out.k0", "out.k"])?;
             return Ok((0, "no mistakes".into()));
         }
@@ -2180,6 +2186,7 @@ fn main() {
 fn sources(n: &str) -> Vec<(String, String)> {
     let mut files = vec![];
     let folders = if n == "tku" { vec![n.to_string()] } else { vec![format!("self/{n}"), "self/common".into()] };
+    let folders = if n == "parse" || n == "borrow" { [folders, vec!["self/front".into()]].concat() } else { folders };
     for d in folders {
         for e in std::fs::read_dir(home().join(d).join("src")).unwrap() {
             let p = e.unwrap().path();
