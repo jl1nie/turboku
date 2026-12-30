@@ -241,7 +241,7 @@ In the compiler these stand in the file that defines the list (`for s in tree.st
 
 Reading the next value ahead and holding it is slower, because one more variable is needed all through the body.
 
-The ku version decides whether to inline a small function by the size of its tree. Reads and writes of a struct lent with `&mut` become ordinary variables when inlined and shrink, so that much is subtracted before comparing.
+The ku version decides whether to inline a small function by the size of its tree. Reads and writes of a struct lent with `&mut` become ordinary variables when inlined and shrink, so that much is subtracted before comparing. A function that is called in one place only goes there, unless that place is in one that is copied to several.
 
 ## 19. The size of assert
 
