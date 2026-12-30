@@ -73,7 +73,6 @@ ku run hello
 
 cargo run --release --bin tku hello.ku    # TurboKuをこのターミナルで試す
 
-cargo test --release                      # コンパイラのテスト（ランダムテストを含む）
 cargo test --release --test rules         # 言語規則ごとのテスト（tests/rules）
 KU_COMPARE=1000 KU_SEED=5000 cargo test --release --test compare    # ランダムなプログラムで比べるテストを、シード5000から1000本実行する
 cargo run --release --bin bench           # ベンチマークを測定する

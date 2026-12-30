@@ -11,7 +11,6 @@
 `tests/rules/` に、`LANGUAGE.md` の規則ごとのテストがある（形式は `tests/rules/README.md`）。期待する結果は規則から決めたもので、コンパイラの出力を写したものではない。
 
 ```
-cargo test --release                                      # すべてのテスト
 cargo test --release --test rules                         # 規則のテスト、Rust版、4通りの設定
 cargo test --release --test selfhost what_the_spec_says   # 規則のテスト、ku版、-O0 -O1 -O2
 ```

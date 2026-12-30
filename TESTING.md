@@ -10,7 +10,7 @@ What both compilers have to agree on, and the examples for each rule, are in [CO
 
 | Check | What it finds | What it does not find |
 |---|---|---|
-| [All tests](#all-tests) | Something that worked and no longer does | Mistakes in what no test writes |
+| [Tests for what was changed](#which-tests-to-run) | Something that worked and no longer does | Mistakes in what no test writes |
 | [Two compilers side by side](#two-compilers-side-by-side) | Mistakes of one of them | Where both are wrong in the same way |
 | [Programs made by chance](#programs-made-by-chance) | Mistakes in combinations nobody thinks of | Mistakes in what the generator never writes |
 | [The table of range checks](#the-table-of-range-checks) | A range check that was forgotten | Ways that are not in the table, and checks taken away wrongly |
@@ -27,12 +27,12 @@ Most of the tests need only Git and Rust: no 6809 board, and no image of an OS.
 ```
 git clone https://github.com/jl1nie/turboku
 cd turboku
-cargo test --release
+cargo test --release --test rules    # when this passes, after about a minute, all is there
 ```
 
 | To check | Needed | Where from |
 |---|---|---|
-| All tests, both compilers side by side, compiling itself | Git, Rust 1.95 or later | [rustup.rs](https://rustup.rs) |
+| Most tests, both compilers side by side, compiling itself | Git, Rust 1.95 or later | [rustup.rs](https://rustup.rs) |
 | What the 6809 does (the tests above use it) | The emulator [rs6809](https://github.com/jl1nie/rs6809) | Nothing to do: Cargo gets a fixed version from GitHub with the first build |
 | Running on the real FUZIX | A disk image and the source of FUZIX, a C compiler, make | The releases of [nano6809](https://github.com/jl1nie/nano6809); the last chapter of [DEMO.md](DEMO.md) tells how |
 | Running on the real NitrOS-9 | The source of rs6809, a ROM to start from and a disk with the OS, Python 3.12 or later and others | The README of rs6809; chapter 6 of [OS9.md](OS9.md) tells how |
@@ -43,17 +43,28 @@ The ROM and the disk of NitrOS-9 are not in this repository, as it is not clear 
 
 This was tried on Linux on x86-64. It takes about 200 MB of disk besides Rust itself.
 
-## All tests
+## Which tests to run
 
-```
-cargo test --release                          # everything, 20 to 30 minutes on 4 cores
-cargo test --release --test rules             # only the examples of the rules
-cargo test --release --test selfhost random   # only the tests with "random" in their name
-```
+**Run only those that have to do with what was changed. All of them are run for a release, and only then.** They take 20 to 30 minutes on 4 cores, and the ones that have nothing to do with a change tell nothing about it.
 
-Nothing runs them by itself (there is no CI). Before a change goes into `main`, all of them have to pass on the machine of whoever makes it.
+| What was changed | What to run (behind `cargo test --release`) |
+|---|---|
+| Only documents | Nothing |
+| The checks of types and views, the text of mistakes | `--test rules`, `--test selfhost what_the_spec_says`, `--test selfhost mistakes`, `--test compare verdicts` |
+| Range checks | `--test ranges`, `--test selfhost ranges`, `--test compare indexes`, `no_way_to_an_element` |
+| The optimizations and the code of the Rust version | `--test programs`, `--test fuzz`, `--test order`, `--test compare answers` |
+| A stage of the ku version (`self/`) | `--test selfhost compiles_itself`, `--test selfhost what_is_too_large`, `--test selfhost random`, `--test stages`, `--test compare` |
+| The library (`lib/`) | `--test collections`, `--test chains`, `--test nodes`, `--test marks`, `--test selfhost library` |
+| How FUZIX is reached, `src/fuzix.rs` | `--test fuzix`, `--test os9`, `--test samples` |
+| `tku` | `--test tku` |
+| Only tests | Those tests |
+| A release | Everything (`cargo test --release`) |
 
-When only some are run, look at the number behind `passed` too. With a wrong name none is run, and that counts as a success. It has happened: a test that was no longer there was asked for, and it took a while to see that nothing had been checked.
+- When several lines apply, run them together. With a new feature of the language, also run the tests of that feature (`--test options` and so on)
+- When it is not clear how far a change reaches, find out first what it changed, for example by [compiling the same sources before and after it](#when-the-code-should-not-change)
+- When several changes go into `main` one after the other, it is enough to run the tests once with all of them together
+
+Nothing runs them by itself (there is no CI), so whoever makes a change does. When a part of a name is given, look at the number behind `passed` too. With a wrong name none is run, and that counts as a success. It has happened: a test that was no longer there was asked for, and it took a while to see that nothing had been checked.
 
 ## Two compilers side by side
 
@@ -207,7 +218,7 @@ The sources for Lean (about 6,500 lines) and their examples are not in the repos
 4. Look for the same form of mistake elsewhere. Where all ways can be listed, try all of them, as the table of range checks does
 5. Run the programs made by chance with other seeds than usual. If the generator does not write this form, add it
 6. See that no right program is refused; that happens easily when a check for safety is added. The compiler itself, `tku` and the examples have to compile
-7. Let all tests pass
+7. Let the tests for what was changed pass ([Which tests to run](#which-tests-to-run))
 
 ## What is not checked
 

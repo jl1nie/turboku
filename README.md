@@ -73,7 +73,6 @@ ku run hello
 
 cargo run --release --bin tku hello.ku    # try TurboKu in this terminal
 
-cargo test --release                      # tests of the compilers, random tests
 cargo test --release --test rules         # the rules of the language one by one (tests/rules)
 KU_COMPARE=1000 KU_SEED=5000 cargo test --release --test compare    # more programs made by chance, from seed 5000 on
 cargo run --release --bin bench           # measure the comparison programs

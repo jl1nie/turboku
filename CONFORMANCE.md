@@ -11,7 +11,6 @@ The chapter numbers are numbers of topics, shared with the other documents that 
 `tests/rules/` has examples for each rule of `LANGUAGE.md` (how they are written is in `tests/rules/README.md`). The answers were decided from the rules, not copied from the output of a compiler.
 
 ```
-cargo test --release                                      # everything
 cargo test --release --test rules                         # examples of the rules, Rust version, 4 settings
 cargo test --release --test selfhost what_the_spec_says   # examples of the rules, ku version, -O0 -O1 -O2
 ```
