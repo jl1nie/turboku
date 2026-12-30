@@ -5,7 +5,7 @@ use arena
 var nodes: arena.Arena
 var room: [90]u8                // enough for one line, not for all
 pub fn start() { nodes = arena.new(&room) }
-pub fn take(n: u16) -> *u8 { return arena.take(&nodes, n) }
+pub fn take(n: usize) -> *u8 { return arena.take(&nodes, n) }
 // The nodes made from here on go with it.
 pub fn mark() -> arena.Mark { return arena.mark(&nodes) }
-pub fn used() -> u16 { return room.len - arena.left(&nodes) }
+pub fn used() -> usize { return room.len - arena.left(&nodes) }

@@ -7,14 +7,14 @@
 use os
 use str
 
-const ONE: u16 = os.NAME
+const ONE: usize = os.NAME
 var ours: [1024]u8              // the names in the library: ku-pack makes no more than 30
-var many: u16                   // bytes of that
+var many: usize                   // bytes of that
 var theirs: [512]u8
-fn is_file(all: []u8, at: u16) -> bool { return all[at] | all[at + 1] != 0 && all[at + 2] != '.' }
-fn is_ours(at: u16) -> bool {
+fn is_file(all: []u8, at: usize) -> bool { return all[at] | all[at + 1] != 0 && all[at + 2] != '.' }
+fn is_ours(at: usize) -> bool {
     let c = theirs[at + 2]
-    var k: u16 = 0
+    var k: usize = 0
     while k != many {
         // Most of them differ in the first letter.
         if ours[k + 2] == c && is_file(&ours, k) && str.eq(ours[k + 2..k + ONE], theirs[at + 2..at + ONE]) { return true }
@@ -39,7 +39,7 @@ pub fn beside(folder: []u8) -> bool {
     while let Ok(n) = os.read(&d, &theirs) {
         if n & ONE - 1 != 0 { return false }
         if n == 0 { return true }
-        var at: u16 = 0
+        var at: usize = 0
         while at != n {
             if is_file(&theirs, at) && is_ours(at) { return false }
             at += ONE

@@ -102,7 +102,7 @@ fn main() {
         con.write(" -> ")
         show(slope(e), false)
         con.write(", ")
-        con.putn(trees.used())
+        print("{trees.used()}")
         con.write(" bytes\n")
     }
 }

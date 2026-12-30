@@ -20,7 +20,7 @@ var last_address: Option<ref Address>
 var starts: Option<ref Line>
 var last_start: Option<ref Line>
 fn address(sym: u16, to: Option<ref Label>) {
-    let a = new Address(None, mem.n, sym, to)
+    let a = new Address(None, u16(mem.n), sym, to)
     if let Some(p) = last_address { p.next = Some(a) } else { addresses = Some(a) }
     last_address = Some(a)
 }
@@ -45,14 +45,14 @@ pub fn to_part(p: u8) {
 }
 pub fn line(n: u16) {
     if n == 0 { return }
-    let l = new Line(None, mem.n, n)
+    let l = new Line(None, u16(mem.n), n)
     if let Some(p) = last_start { p.next = Some(l) } else { starts = Some(l) }
     last_start = Some(l)
 }
 pub fn fresh() -> ref Label { return new Label(0, false) }
-pub fn label(l: ref Label) { l.at = mem.n }
+pub fn label(l: ref Label) { l.at = u16(mem.n) }
 pub fn branch(op: u8, l: ref Label) {
-    let j = new Jump(None, mem.n, l, 0)
+    let j = new Jump(None, u16(mem.n), l, 0)
     if let Some(p) = last_jump { p.next = Some(j) } else { jumps = Some(j) }
     last_jump = Some(j)
     l.used = true
@@ -153,7 +153,7 @@ pub fn finish(sym: u16) {
     }
     var i: u16 = 0
     var rest = jumps
-    while i < n {
+    while usize(i) < n {
         if let Some(j) = rest && j.at == i {
             let op = code[i]
             let to = at + moved(j.to.at)

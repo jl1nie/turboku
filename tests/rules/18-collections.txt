@@ -343,7 +343,7 @@ fn main() {
     }
     for x in b { print("{x} ") }
     print("|")
-    for (i, w) in words.enumerate() { print(" {w + i}") }
+    for (i, w) in words.enumerate() { print(" {usize(w) + i}") }
     print(" |")
     let t: []u8 = "abc"
     for (i, c) in t.enumerate().map(|(i, c)| (2 - i, t[2 - i])) { print(" {i}-{c:c}") }
@@ -779,8 +779,8 @@ unsafe
 let w: [2]u8 = [10, 20]
 struct N { v: u8, next: Option<ref N> } new room
 var rooms: [40]u8
-var top: u16
-fn room(n: u16) -> *u8 {
+var top: usize
+fn room(n: usize) -> *u8 {
     top += n
     return &rooms[top - n]
 }
@@ -803,8 +803,8 @@ fn main() {
 unsafe
 struct N { v: u8, next: Option<ref N> } new room
 var rooms: [40]u8
-var top: u16
-fn room(n: u16) -> *u8 {
+var top: usize
+fn room(n: usize) -> *u8 {
     top += n
     return &rooms[top - n]
 }
@@ -828,8 +828,8 @@ fn main() {
 unsafe
 struct N { v: u8, next: Option<ref N> } new room
 var rooms: [40]u8
-var top: u16
-fn room(n: u16) -> *u8 {
+var top: usize
+fn room(n: usize) -> *u8 {
     top += n
     return &rooms[top - n]
 }

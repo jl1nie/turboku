@@ -8,10 +8,10 @@ use say
 use arena
 
 var pool: arena.Arena
-var first: u16                  // where it begins
-pub var least: u16
+var first: usize                  // where it begins
+pub var least: usize
 // Bytes that grow behind what stays: the code of the function at hand.
-pub var n: u16
+pub var n: usize
 fn code() -> *u8 { return pool.low as *u8 }
 pub fn made() -> []mut u8 { return code()[0..n] }
 pub fn add(x: u8) {
@@ -22,41 +22,45 @@ pub fn add(x: u8) {
 
 // The stack comes down to here at most where a function asks: below is what is needed until the
 // next one asks, and then there may be variables.
-pub var stack: u16
-pub var under: u16                  // that much
+pub var stack: usize
+pub var under: usize                  // that much
 // Every function that calls itself, or comes back to itself through others, asks for this.
 pub fn deep() {
-    var here: u8 = 0
-    if ((&here) as u16) < stack { say.bad("something is nested too deep") }
+    var here: [1]u8                 // of which nothing is set
+    if ((&here[0]) as usize) < stack { say.bad("something is nested too deep") }
 }
 pub fn room() { fits(0) }
-// k bytes more, and still room for the stack and the code at hand.
-fn fits(k: u16) {
-    var here: u8 = 0
-    if ((&here) as u16) < stack { say.bad("something is nested too deep") }
-    let r = arena.left(&pool) - n - k
+// k bytes more, and still room for the stack and the code at hand. After this nobody has to ask the
+// arena again.
+fn fits(k: usize) {
+    var here: [1]u8
+    if ((&here[0]) as usize) < stack { say.bad("something is nested too deep") }
+    let free = pool.high - pool.low
+    if k > free { less(0) }
+    let r = free - k - n
     // Only when there is less than ever before is there anything to look at. Less than nothing is
     // a very large number here.
     if r < least || r > all { less(r) }
 }
-var all: u16                    // what was free at the start
-fn less(r: u16) {
+var all: usize                    // what was free at the start
+fn less(r: usize) {
     if r < 16 || r > all { say.bad("out of memory") }
     least = r
 }
-pub fn keep(k: u16) -> *u8 {
+pub fn keep(k: usize) -> *u8 {
     fits(k)
-    let p = arena.keep(&pool, k)
+    let p = pool.low as *u8
+    pool.low += k
     if n != 0 {
         for i in (0..n).rev() { p[i + k] = p[i] }
     }
     return p
 }
 // The same as a slice.
-pub fn bytes(k: u16) -> []mut u8 from static { return keep(k)[0..k] }
+pub fn bytes(k: usize) -> []mut u8 from static { return keep(k)[0..k] }
 // What was kept since `here` was that, and the same as numbers.
-pub fn since(from: u16) -> []u8 from static { return (from as *u8)[0..pool.low - from] }
-pub fn words(from: u16) -> []mut u16 from static { return (from as *u16)[0..(pool.low - from) >> 1] }
+pub fn since(from: usize) -> []u8 from static { return (from as *u8)[0..pool.low - from] }
+pub fn words(from: usize) -> []mut u16 from static { return (from as *u16)[0..(pool.low - from) >> 1] }
 // A word for a row that grows behind what stays, while nothing else does. This is done very often.
 pub fn next() -> *u8 {
     let p = pool.low as *u8
@@ -65,18 +69,19 @@ pub fn next() -> *u8 {
     return p
 }
 // Gives the last of what was kept back.
-pub fn give(k: u16) {
+pub fn give(k: usize) {
     pool.low -= k
     down(k)
 }
 // The code at hand was k bytes higher.
-fn down(k: u16) {
+fn down(k: usize) {
     let p = code()
     for i in 0..n { p[i] = p[i + k] }
 }
-pub fn take(k: u16) -> *u8 {
+pub fn take(k: usize) -> *u8 {
     fits(k)
-    return arena.take(&pool, k)
+    pool.high -= k
+    return pool.high as *u8
 }
 // What is taken next has its last four bytes where the first ones of the last were: these.
 pub fn over() -> u32 {
@@ -85,11 +90,11 @@ pub fn over() -> u32 {
     return p.*
 }
 // The two ends, for `at`, and what is between them.
-pub fn here() -> u16 { return pool.low }
-pub fn top() -> u16 { return pool.high }
-pub fn free() -> u16 { return arena.left(&pool) }
-pub fn at(k: u16) -> *u8 { return k as *u8 }
-pub fn begin() -> u16 { return first }
+pub fn here() -> usize { return pool.low }
+pub fn top() -> usize { return pool.high }
+pub fn free() -> usize { return arena.left(&pool) }
+pub fn at(k: usize) -> *u8 { return k as *u8 }
+pub fn begin() -> usize { return first }
 
 // ---- giving back ----
 // All that is taken from here on, until the mark goes, unless it is let stay.
@@ -105,20 +110,20 @@ pub fn forget(k: Kept) {
 }
 // Where the memory for one function begins, on both sides. A mistake leads back into main without
 // anything being dropped, so this is not up to a value.
-var base: u16
-var floor: u16
+var base: usize
+var floor: usize
 pub fn settle() { base = pool.high }
 pub fn clear() { pool.high = base }
 pub fn settle_kept() { floor = pool.low }
 pub fn clear_kept() { pool.low = floor }
 // How much was taken since then.
-pub fn taken() -> u16 { return base - pool.high }
+pub fn taken() -> usize { return base - pool.high }
 
 // Bytes and numbers there, of which nothing is set.
-pub fn some(k: u16) -> []mut u8 from static { return take(k)[0..k] }
-pub fn numbers(k: u16) -> []mut u16 from static { return (take(k * 2) as *u16)[0..k] }
+pub fn some(k: usize) -> []mut u8 from static { return take(k)[0..k] }
+pub fn numbers(k: usize) -> []mut u16 from static { return (take(k * 2) as *u16)[0..k] }
 // The start of what is free, with room for k bytes: for something short that is not kept.
-pub fn spare(k: u16) -> *u8 {
+pub fn spare(k: usize) -> *u8 {
     let m = mark()
     take(k)
     arena.back(m)
@@ -126,7 +131,7 @@ pub fn spare(k: u16) -> *u8 {
 }
 // Takes all from behind the variables of the stage, but for a stack of `keep` bytes. A function
 // that asks for `deep` needs `below` of these at most until the next one does.
-pub fn start(keep: u16, below: u16) {
+pub fn start(keep: usize, below: usize) {
     let got = os.memory(keep)
     if got.len == 0 { say.bad("out of memory") }
     pool = arena.new(got)
@@ -138,12 +143,12 @@ pub fn start(keep: u16, below: u16) {
 }
 // What was free when a function began, and how much it has taken. Choices go by this, and
 // not by what is left, which depends on the size of the stage.
-pub var had: u16
-pub fn used() -> u16 { return had - free() }
+pub var had: usize
+pub fn used() -> usize { return had - free() }
 // What grows does so behind what stays now.
 pub fn again() { keep(0) }
 // Begins anew, with room for a stack that is k bytes larger.
-pub fn anew(k: u16) {
+pub fn anew(k: usize) {
     all -= k
     stack -= k
     if least > all { least = all }

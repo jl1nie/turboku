@@ -34,7 +34,7 @@ var head: [HEAD]u8
 var sum: [2]u16
 var path: [84]u8
 // Puts a name there; gives how long it is.
-fn kept(s: *u8) -> u16 {
+fn kept(s: *u8) -> usize {
     let t = str.from(s)
     let n = min(t.len, 82)
     for (i, x) in t[..n].enumerate() { path[i] = x }
@@ -124,9 +124,9 @@ fn meet() -> bool {
         }
     }
 }
+// OUT.o is open already.
 fn choose(out: *u8) -> bool {
     make_head()
-    if !files.open(&files.b, named(out, "o")) { return false }
     if !files.open(&files.a, named(out, "k2")) { say.bad("cannot open the file between the stages") }
     let count = begin(&files.a)
     names.start(count)
@@ -227,8 +227,8 @@ fn places(count: u16) -> bool {
             }
             'X' => for i in 0..y { files.byte(&files.b) }
             'N' => {
-                if r == 32 || !names.room(x) { return false }
-                routines[r] = names.text(&files.b, x)
+                if r == 32 || !names.room(usize(x)) { return false }
+                routines[r] = names.text(&files.b, usize(x))
                 r += 1
             }
             _ => {}
@@ -334,9 +334,11 @@ fn main(args: []mut *u8) -> u8 {
         return 1
     }
     mem.start(3840, 270)
-    let good = sum_up(args[0])
     let out = args[1]
-    if str.eq(str.from(args[2]), "-w") {
+    let after = str.eq(str.from(args[2]), "-w")
+    // It takes a while to add up ku-gen2. Before it that is only needed when there is an OUT.o.
+    let good = (after || files.open(&files.b, named(out, "o"))) && sum_up(args[0])
+    if after {
         if !good || !write(out) { files.remove(named(out, "o")) }
         files.remove(named(out, "k3"))
     } else if good && choose(out) && next.at(args, 3) && args.len > 5 {
@@ -346,7 +348,7 @@ fn main(args: []mut *u8) -> u8 {
     files.close(&files.a)
     files.close(&files.b)
     if next.at(args, 3) { next.go(args, 3) }
-    con.putn(mem.least)
+    con.putn(u16(mem.least))
     con.write(" bytes of the stage that keeps were free\n")
     return 0
 }

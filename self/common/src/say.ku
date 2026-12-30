@@ -3,7 +3,7 @@ use con
 use os
 
 // Where pointers of the program lead until they are set.
-pub const NOWHERE: u16 = 0xffff
+pub const NOWHERE: usize = 0xffff
 
 pub var where: []u8 = ""        // the function at hand
 

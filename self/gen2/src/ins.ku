@@ -16,7 +16,7 @@ pub struct Ins {
 } new mem.take
 // Room for one of so many bytes. For a listing it has its line behind it, wherever it ends.
 pub fn made(size: u16) -> ref Ins {
-    let p = mem.take(size) as u16
+    let p = mem.take(usize(size)) as usize
     return ((&p) as *ref Ins).*
 }
 const ALL: u8 = 11              // bytes of one that has everything
@@ -25,12 +25,12 @@ fn line(i: ref Ins) -> *u16 { return (((&i.next) as *u8) + ALL) as *u16 }
 pub fn set_line(i: ref Ins, l: u16) { line(i).* = l }
 pub fn line_of(i: ref Ins) -> u16 { return line(i).* }
 // The first and the last of the list.
-var first_: u16
-var last_: u16
+var first_: usize
+var last_: usize
 pub fn head() -> ref Ins { return ((&first_) as *ref Ins).* }
 pub fn last() -> ref Ins { return ((&last_) as *ref Ins).* }
-pub fn starts(i: ref Ins) { first_ = (&i.next) as u16 }
-pub fn ends(i: ref Ins) { last_ = (&i.next) as u16 }
+pub fn starts(i: ref Ins) { first_ = (&i.next) as usize }
+pub fn ends(i: ref Ins) { last_ = (&i.next) as usize }
 
 // ---- what `s` is ----
 // Of SLOT and SLOTI a variable.
@@ -43,17 +43,17 @@ pub fn to(l: ref Ins) -> u16 { return ((&l) as *u16).* }
 pub const BITS: u8 = 6
 pub struct Need { r: u8, v: [BITS]u8 } new mem.take
 pub fn need(l: ref Ins) -> ref Need { return ((&l.s) as *ref Need).* }
-pub fn needs(l: ref Ins) { l.s = mem.take(1 + u16(BITS)) as u16 }
+pub fn needs(l: ref Ins) { l.s = u16(mem.take(1 + usize(BITS)) as usize) }
 // Of JMP a table with a label for each value.
 pub struct Table { next: Option<ref Table>, label: ref Ins, to: []mut ref Ins } new mem.take
 pub fn table(i: ref Ins) -> ref Table { return ((&i.s) as *ref Table).* }
 pub fn jumps(t: ref Table) -> u16 { return ((&t) as *u16).* }
 // A table with n values goes in front of the others.
-pub fn new_table(next: Option<ref Table>, l: ref Ins, n: u16) -> ref Table { return new Table(next, l, labels(n)) }
-pub fn labels(n: u16) -> []mut ref Ins from static { return (mem.take(n * 2) as *ref Ins)[0..n] }
+pub fn new_table(next: Option<ref Table>, l: ref Ins, n: u16) -> ref Table { return new Table(next, l, labels(usize(n))) }
+pub fn labels(n: usize) -> []mut ref Ins from static { return (mem.take(n * 2) as *ref Ins)[0..n] }
 // Of HELP a name, as long as `o` says.
-pub fn name(i: ref Ins) -> []u8 from static { return (i.s as *u8)[0..i.o] }
-pub fn named(s: []u8) -> u16 { return (&s[0]) as u16 }
+pub fn name(i: ref Ins) -> []u8 from static { return (usize(i.s) as *u8)[0..i.o] }
+pub fn named(s: []u8) -> usize { return (&s[0]) as usize }
 
 // ---- trees and variables by their place ----
 pub fn place(e: ref tree.Ex) -> u16 { return ((&e) as *u16).* }

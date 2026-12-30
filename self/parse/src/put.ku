@@ -49,9 +49,9 @@ pub fn function(s: ref sy.Sym, body: Option<ref fr.St>) {
     raw.fun()
     // The types of this function, and the trees.
     raw.types(sy.temps, u8(sy.TYPES))
-    file.word(mem.top())
-    file.word(mem.taken())
-    raw.write(mem.at(mem.top()), mem.taken())
+    file.word(u16(mem.top()))
+    file.word(u16(mem.taken()))
+    raw.write(mem.at(mem.top()), u16(mem.taken()))
     fr.fun.vars = None
     sy.owns = false
 }
@@ -61,16 +61,16 @@ pub fn rest() {
     let at = file.here()
     file.byte(oops.count)
     file.word(file.ids)
-    file.word(spot.files as u16)
+    file.word(u16(spot.files as usize))
     file.word(spot.count)
     file.word(u16(spot.text_at >> 16))
     file.word(u16(spot.text_at))
     file.byte(u8(sy.owners) | u8(sy.nodes) << 1 | u8(sy.marks) << 2)
     raw.types(0, sy.types)
     let from = mem.begin()
-    file.word(from)
-    file.word(mem.here() - from)
-    raw.write(mem.at(from), mem.here() - from)
+    file.word(u16(from))
+    file.word(u16(mem.here() - from))
+    raw.write(mem.at(from), u16(mem.here() - from))
     file.closes(u16(at >> 16), u16(at), 4)
 }
 pub fn again() {
@@ -78,7 +78,7 @@ pub fn again() {
     expr.shows = None
 }
 // The first value of a variable: runs of bytes with their length before them.
-var run: u16
+var run: usize
 fn d(x: u8) {
     if run == 0xffff || mem.made()[run] == 253 {
         run = mem.n
@@ -134,7 +134,7 @@ fn text(p: []u8, k: u8, t: u8, its: u8) {
     if k < sy.PTR || k > sy.SLICE || sy.k(sy.to(t)) != sy.U8 { syms.differ(t, its) }
     let l = p.len
     if k == sy.ARR {
-        for i in 0..sy.n(t) { if i < l { d(p[i]) } else { d(0) } }
+        for i in 0..sy.n(t) { if usize(i) < l { d(p[i]) } else { d(0) } }
         return
     }
     let i = file.string(p)
@@ -143,7 +143,7 @@ fn text(p: []u8, k: u8, t: u8, its: u8) {
     run = 0xffff
     if k == sy.SLICE {
         if sy.n(t) != 0 && l != 0 { spot.bad(why.THIS_IS_ONLY) }
-        dd(l)
+        dd(u16(l))
     }
 }
 // A value that was read, for a place of type `ty`.

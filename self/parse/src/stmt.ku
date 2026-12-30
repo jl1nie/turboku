@@ -364,8 +364,17 @@ fn where(e: ref fr.Node) -> u16 {
     if make.is_place(e) { return e.val }
     return e.a.val
 }
+// One more to compare to. What stands there twice would be counted twice, and another one left out.
+fn once(r: ref fr.Match, keys: &mut make.Items, k: ref fr.Node) {
+    for i in fr.items(keys.head) { if i.a.val == k.val { spot.bad(why.IS_MATCHED_TWICE) } }
+    for a in fr.arms(r.arms) {
+        for i in fr.items(a.keys) { if i.a.val == k.val { spot.bad(why.IS_MATCHED_TWICE) } }
+    }
+    make.item(&keys, k)
+}
 // What stands before the => of an arm. True when it takes all that is left.
-fn cases(m: ref Left, e: ref fr.Node, keys: &mut make.Items, binds: &mut make.List) -> bool {
+fn cases(m: ref Left, r: ref fr.Match, keys: &mut make.Items, binds: &mut make.List) -> bool {
+    let e = m.e
     var wild = false
     var more = false
     loop {
@@ -373,6 +382,7 @@ fn cases(m: ref Left, e: ref fr.Node, keys: &mut make.Items, binds: &mut make.Li
         var to: Option<ref fr.Node> = None
         if lex.tok == token.NAME && lex.name == token.NONE {
             lex.next()
+            if m.full || more || lex.tok == '|' { spot.bad(why.IS_MATCHED_TWICE) }
             m.full = true
             if m.pointer { to = Some(make.word(0)) }
         } else {
@@ -395,10 +405,13 @@ fn cases(m: ref Left, e: ref fr.Node, keys: &mut make.Items, binds: &mut make.Li
                 if sy.niche(t) == 0 { to = Some(fr.constant(sy.U8, u16(v.ty))) } else if sy.values(v) == None {
                     // Only 0 has a number.
                     to = Some(make.word(0))
-                } else { m.pointer = true }
+                } else {
+                    if m.pointer { spot.bad(why.IS_MATCHED_TWICE) }
+                    m.pointer = true
+                }
             } else { to = Some(key(e.ty)) }
         }
-        if let Some(k) = to { make.item(&keys, k) } else { wild = true }
+        if let Some(k) = to { once(r, &keys, k) } else { wild = true }
         if !lex.eat('|') { return wild }
         more = true
     }
@@ -409,7 +422,7 @@ fn an_arm(m: ref Left, r: ref fr.Match) {
     var keys = make.Items(None, None)
     var binds = make.List(None, None)
     let mine = fr.fun.vars
-    let wild = cases(m, m.e, &keys, &binds)
+    let wild = cases(m, r, &keys, &binds)
     if m.of != None { make.apart(&binds, m.e) }
     lex.want(token.FAT)
     if lex.tok == '{' { make.join(&binds, block()) } else {
@@ -418,12 +431,22 @@ fn an_arm(m: ref Left, r: ref fr.Match) {
     }
     make.stay(&binds, mine)
     arm.body = binds.head
-    if wild { m.other = Some(arm) } else {
+    if wild {
+        // A _ that came before Some(p) is for None.
+        if let Some(o) = m.other {
+            o.keys = Some(new fr.Item(None, make.word(0)))
+            joins(m, r, o)
+        }
+        m.other = Some(arm)
+    } else {
         arm.keys = keys.head
-        if let Some(a) = m.last { a.next = Some(arm) } else { r.arms = Some(arm) }
-        m.last = Some(arm)
+        joins(m, r, arm)
     }
     lex.eat(',')
+}
+fn joins(m: ref Left, r: ref fr.Match, arm: ref fr.Arm) {
+    if let Some(a) = m.last { a.next = Some(arm) } else { r.arms = Some(arm) }
+    m.last = Some(arm)
 }
 fn subject(l: &mut make.List, line: u16) -> ref Left {
     let e = take.led(expr.expr())
@@ -457,9 +480,9 @@ fn match_(l: &mut make.List) {
     make.add(&l, kinds.of_match(r))
 }
 fn all_arms(m: ref Left, r: ref fr.Match) {
-    if !m.full && m.many != 0 {
+    if m.full == (m.many == 0) && (m.full && m.of != None || !m.full) {
         spot.line = m.line
-        spot.bad(why.MATCH_DOES_NOT)
+        spot.bad(if m.full { why.IS_MATCHED_TWICE } else { why.MATCH_DOES_NOT })
     }
     if let Some(a) = m.last {
         // Without one for all others, the last is what remains.

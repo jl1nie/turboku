@@ -80,7 +80,7 @@ fn call(e: ref tree.Ex) {
     items(c.args)
 }
 fn items(l: Option<ref tree.Item>) {
-    save.num(tree.items(l).count())
+    save.num(u16(tree.items(l).count()))
     for i in tree.items(l) { ex(i.a) }
 }
 fn block(l: Option<ref tree.St>) {
@@ -120,7 +120,7 @@ fn stmt(s: ref tree.St) {
             save.byte(tree.SWITCH)
             save.byte(q.k)
             ex(q.a)
-            save.num(tree.arms(q.arms).count())
+            save.num(u16(tree.arms(q.arms).count()))
             for a in tree.arms(q.arms) {
                 keys(a.keys)
                 block(a.body)
@@ -158,7 +158,7 @@ fn stmt(s: ref tree.St) {
     }
 }
 fn keys(l: Option<ref tree.Key>) {
-    save.num(tree.keys(l).count())
+    save.num(u16(tree.keys(l).count()))
     for k in tree.keys(l) { save.word(k.val) }
 }
 fn loop_(s: ref tree.St) {

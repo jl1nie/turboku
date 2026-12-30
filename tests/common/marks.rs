@@ -4,9 +4,9 @@ use con
 use arena
 var trees: arena.Arena
 var names: arena.Arena
-fn tree(n: u16) -> *u8 { return arena.take(&trees, n) }
-fn long(n: u16) -> *u8 { return arena.keep(&trees, n) }
-fn name(n: u16) -> *u8 { return arena.take(&names, n) }
+fn tree(n: usize) -> *u8 { return arena.take(&trees, n) }
+fn long(n: usize) -> *u8 { return arena.keep(&trees, n) }
+fn name(n: usize) -> *u8 { return arena.take(&names, n) }
 struct Node { v: u16, next: Option<ref Node> } new tree
 struct Long { v: u16 } new long
 struct Name { v: u16, of: Option<ref Node> } new name
@@ -25,7 +25,7 @@ fn sum(n: Option<ref Node>) -> u16 {
     return s
 }
 fn here() -> arena.Mark { return arena.mark(&trees) }
-fn used() -> u16 { return 300 - arena.left(&trees) }
+fn used() -> u16 { return u16(300 - arena.left(&trees)) }
 fn call(f: &fn(u16) -> u16) -> u16 { return f(3) }
 ";
 pub const MAIN: &str = "
@@ -146,7 +146,7 @@ fn g() -> ref Node { var i: u16 = 0
  arena.take(&a, 5)
  let l = cons(5, None)
  arena.back(m)
- return l.v * 100 + arena.left(&a) }", 520),
+ return l.v * 100 + u16(arena.left(&a)) }", 520),
     ("all ways of a match", "fn f() -> u16 { let m = arena.mark(&trees)
  let a = cons(6, None)
  match new Num(seven) { Num(n) => { a.v += n

@@ -12,27 +12,27 @@ const VALUE: u16 = 0x3fff
 const HEAD: u16 = 0xc000        // what the next function has begins
 var s: []u8 = ""
 var ids: u16                    // symbols
-var places: u16                 // where the place of each is
+var places: usize               // where the place of each is
 // Of each: 1 it is changed, 16 the result leads there; and of a function 32 and 64 when that was
 // looked for.
 var seen: []mut u8
 var number: []mut u16           // of the variables that somebody has to do with
 var many: u16
-fn word(p: u16) -> u16 {
+fn word(p: usize) -> u16 {
     if p >= s.len - 1 { say.bad("the facts of the library are damaged") }
     return u16(s[p]) << 8 | u16(s[p + 1])
 }
 pub fn start(path: *u8) {
     s = room.all(str.from(path), 16000)
     ids = word(s.len - 2)
-    places = s.len - ids * 2 - 2
-    seen = mem.some(ids)
-    number = mem.numbers(ids)
+    places = s.len - usize(ids) * 2 - 2
+    seen = mem.some(usize(ids))
+    number = mem.numbers(usize(ids))
     for x in &number { x.* = VALUE }
     many = 0
 }
 // Where what function f has begins, 0 for none.
-fn place(f: u16) -> u16 { return if f < ids { (word(places + f * 2) & ~CHANGE) * 2 } else { 0 } }
+fn place(f: u16) -> usize { return if f < ids { usize(word(places + usize(f) * 2) & ~CHANGE) * 2 } else { 0 } }
 fn follow(f: u16) {
     mem.deep()
     if seen[f] & 32 != 0 { return }
@@ -52,7 +52,7 @@ fn changed(f: u16) {
     if f == VALUE {
         if open_ { return }
         open_ = true
-        for i in 0..ids { if word(places + i * 2) & CHANGE != 0 { changed(i) } }
+        for i in 0..ids { if word(places + usize(i) * 2) & CHANGE != 0 { changed(i) } }
         return
     }
     if seen[f] & 64 != 0 { return }

@@ -8,12 +8,12 @@ use names
 use str
 
 let given: []u8 = "? min max abs panic assert replace len main _ prelude bool u8 i8 u16 i16 u32 i32 Option next push pop clear map filter enumerate zip rev step_by follow sum count fold any all find position con fmt putc str putn write digits long yes one from "
-let more: []u8 = "fill add end Error failed drop unsafe static new ref "
+let more: []u8 = "fill add end Error failed drop unsafe static new ref usize "
 let words: []u8 = "fn let var const struct if else while loop for in break continue return match true false null as sizeof enum own use pub mut extern print format "
 
 fn list(s: []u8, word: u8) {
     var t = word
-    var from: u16 = 0
+    var from: usize = 0
     for (i, c) in s.enumerate() {
         if c == ' ' {
             names.intern(s[from..i]).tok = t
@@ -40,7 +40,7 @@ pub var dirs: []*u8
 // take turns in the last place: only so many can be open.
 const HELD: u8 = 8
 var sources: [HELD + 1]Option<os.File>
-fn slot(f: u8) -> u16 { return u16(if f < HELD { f } else { HELD }) }
+fn slot(f: u8) -> usize { return usize(if f < HELD { f } else { HELD }) }
 var path: [80]u8
 var plen: u8
 fn put(s: []u8) {
@@ -67,10 +67,10 @@ pub fn open(f: u8, first: bool) {
     inside = false
     part = 0
     if first { if look(f) { return } } else if f < HELD {
-        disk.go(&sources[u16(f)], 0, 0)
+        disk.go(&sources[usize(f)], 0, 0)
         return
     }
-    let Ok(s) = in_(dirs[u16(place_of[f])], f) else { none(f, "' is not in any of the folders\n") }
+    let Ok(s) = in_(dirs[usize(place_of[f])], f) else { none(f, "' is not in any of the folders\n") }
     sources[slot(f)] = Some(s)
 }
 // After the second time: what comes behind this stage has no use for it.
@@ -81,7 +81,7 @@ fn in_(d: *u8, f: u8) -> Result<os.File, u8> {
     put("/")
     put(name_of(f))
     put(".ku")
-    return os.open(path[..u16(plen)], os.READ)
+    return os.open(path[..usize(plen)], os.READ)
 }
 fn none(f: u8, t: []u8) -> ! {
     con.putc('\'')
@@ -95,7 +95,7 @@ fn look(f: u8) -> bool {
     let last = u8(dirs.len) - 1
     place_of[f] = last
     for i in 0..last {
-        if let Ok(s) = in_(dirs[u16(i)], f) {
+        if let Ok(s) = in_(dirs[usize(i)], f) {
             if place_of[f] != last { none(f, "' is in more than one of the folders\n") }
             place_of[f] = i
             sources[slot(f)] = Some(s)
@@ -105,10 +105,10 @@ fn look(f: u8) -> bool {
 }
 // Behind what was read is a 0, so only that needs a look at where the end is. In front is
 // room for a name that began in what was read before.
-const FRONT: u16 = 64
+const FRONT: usize = 64
 var buf: [321]u8
-var at: u16                     // in buf
-var end: u16
+var at: usize                     // in buf
+var end: usize
 // At a 0: whether there is more now.
 fn more_() -> bool {
     if at != end { return false }

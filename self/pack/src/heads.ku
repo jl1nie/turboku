@@ -13,9 +13,9 @@ var names: [MOST][os.NAME]u8
 var count: u8
 var path: [84]u8
 // Puts that there; gives how long it is.
-fn joined(folder: []u8, name: []u8) -> u16 {
+fn joined(folder: []u8, name: []u8) -> usize {
     if folder.len + name.len + 5 > path.len { say.bad("the name of a folder is too long") }
-    var n: u16 = 0
+    var n: usize = 0
     for c in folder {
         path[n] = c
         n += 1
@@ -53,7 +53,7 @@ fn list(folder: []u8) {
 
 // ---- one file ----
 var t: []u8 = ""
-var at: u16
+var at: usize
 fn here() -> u8 {
     if at < t.len { return t[at] }
     return 0
@@ -83,14 +83,14 @@ fn go(keep: bool, head: bool) {
         let from = at
         at += 1
         if c == '"' || c == '\'' {
-            while at < t.len && t[at] != c { at += 1 + u16(t[at] == '\\') }
+            while at < t.len && t[at] != c { at += 1 + usize(t[at] == '\\') }
             at += 1
         }
         if at > t.len { say.bad("a text has no end") }
         if keep { room.bytes(t[from..at]) }
     }
 }
-struct Use { from: u16, to: u16, kept: bool }
+struct Use { from: usize, to: usize, kept: bool }
 var uses: [32]Use
 var many: u8
 var given: bool                 // there was a function
@@ -144,7 +144,7 @@ fn declaration() {
     line()
 }
 // Nobody could tell a program which nodes the functions of the library change.
-fn nodes(start: u16) {
+fn nodes(start: usize) {
     let end = at
     while at > start && t[at - 1] != '}' { at -= 1 }
     var new = false
@@ -158,7 +158,7 @@ fn nodes(start: u16) {
 }
 // Whether `name.` is in what was kept.
 fn mentions(s: []u8, name: []u8) -> bool {
-    var i: u16 = 0
+    var i: usize = 0
     while i + name.len < s.len {
         if s[i + name.len] == '.' && (i == 0 || !letter(s[i - 1])) && str.starts(s[i..], name) { return true }
         i += 1

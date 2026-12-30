@@ -15,7 +15,7 @@ pub unsafe fn new(heads: []mut Option<*Name>, room: arena.Arena) -> Names {
 fn place(t: &Names, s: []u8) -> *Option<*Name> {
     var h: u8 = 0
     for c in s { h = h * 2 + h + c }
-    return &t.heads[u16(h) & (t.heads.len - 1)]
+    return &t.heads[usize(h) & (t.heads.len - 1)]
 }
 fn look(first: Option<*Name>, s: []u8) -> Option<*Name> {
     var rest = first

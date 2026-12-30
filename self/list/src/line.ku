@@ -4,7 +4,7 @@ use disk
 
 var file: Option<os.File>
 var buf: [256]u8
-var k: u16
+var k: usize
 pub fn create(name: []u8) { file = disk.create(name) }
 fn send(c: u8) {
     buf[k] = c
@@ -21,7 +21,7 @@ pub fn close() {
 }
 // What stands behind the address and the bytes. These are only known when it is complete.
 var line: [160]u8
-var n: u16
+var n: usize
 pub fn putc(c: u8) {
     if n < line.len {
         line[n] = c
@@ -29,7 +29,7 @@ pub fn putc(c: u8) {
     }
 }
 pub fn put(s: []u8) { for c in s { putc(c) } }
-pub fn to(column: u16) { while n < column { putc(' ') } }
+pub fn to(column: usize) { while n < column { putc(' ') } }
 pub fn number(x: u16) {
     if x > 9 { number(x / 10) }
     putc(u8(x % 10) + '0')
@@ -48,12 +48,12 @@ pub fn hex(x: u16) {
 }
 pub fn drop() { n = 0 }
 // To the start of the line, where blanks are, and behind its end again.
-pub fn back() -> u16 {
+pub fn back() -> usize {
     let was = n
     n = 0
     return was
 }
-pub fn go(column: u16) { n = column }
+pub fn go(column: usize) { n = column }
 pub fn end() {
     for c in line[..n] { send(c) }
     send('\n')

@@ -2,12 +2,12 @@
 unsafe
 use os
 
-pub fn write(s: []u8) { if s.len != 0 { let _ = os.sys(8, 1, (&s[0]) as u16, s.len) } }
-pub fn putc(c: u8) { let _ = os.sys(8, 1, (&c) as u16, 1) }
+pub fn write(s: []u8) { if s.len != 0 { let _ = os.sys(8, 1, (&s[0]) as usize, s.len) } }
+pub fn putc(c: u8) { let _ = os.sys(8, 1, (&c) as usize, 1) }
 // Waits for a byte. None is the end of the input.
 pub fn getc() -> Option<u8> {
     var c: u8 = 0
-    if let Ok(n) = os.sys(7, 0, (&c) as u16, 1) { if n == 1 { return Some(c) } }
+    if let Ok(n) = os.sys(7, 0, (&c) as usize, 1) { if n == 1 { return Some(c) } }
     return None
 }
 pub fn putn(n: u16) {

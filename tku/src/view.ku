@@ -12,18 +12,18 @@ pub var damaged: bool           // and that is to be drawn again
 pub const SMALL: u8 = 15
 pub const LARGE: u8 = 20       // without the messages
 pub var high: u8 = 15           // how many lines it has
-pub var cur: u16                // the place of the cursor in the text
-pub var line: u16 = 1           // and its line
-var top: u16 = 1                // the line at text.marks[TOP]
-var left: u16                   // columns that are out of sight
-pub var want: u16               // the column that up and down try to keep
+pub var cur: usize                // the place of the cursor in the text
+pub var line: usize = 1           // and its line
+var top: usize = 1                // the line at text.marks[TOP]
+var left: usize                   // columns that are out of sight
+pub var want: usize               // the column that up and down try to keep
 pub var block: bool             // it shows
 var barred: [LARGE]bool          // the frame before it shows that the program stops there
 var used: [LARGE]u8              // how many columns of a line have something in them
 // Lines that are to be written again, and from which column on.
 var low: u8 = 255
 var end: u8
-var from: u16
+var from: usize
 // What is above and below.
 pub var name: [64]u8
 pub var over: bool              // typing writes over what is there
@@ -36,16 +36,16 @@ pub fn touch(a: u8, b: u8) {
 pub fn all() { touch(0, high - 1) }
 pub fn row() -> u8 { return u8(line - top) }
 // Only the line of the cursor changed, from this column on.
-pub fn touch_line(column: u16) {
-    if low == 255 && line >= top && line < top + u16(high) {
+pub fn touch_line(column: usize) {
+    if low == 255 && line >= top && line < top + usize(high) {
         low = row()
         end = low
         from = column
-    } else if line >= top && line < top + u16(high) { touch(row(), row()) }
+    } else if line >= top && line < top + usize(high) { touch(row(), row()) }
 }
-pub fn below() { if line < top + u16(high) { touch(row(), high - 1) } }
-pub fn column_of(p: u16) -> u16 {
-    var x: u16 = 0
+pub fn below() { if line < top + usize(high) { touch(row(), high - 1) } }
+pub fn column_of(p: usize) -> usize {
+    var x: usize = 0
     var q = text.begin_of(p)
     while q != p {
         if text.at(q) == '\t' { x |= 7 }
@@ -55,8 +55,8 @@ pub fn column_of(p: u16) -> u16 {
     return x
 }
 // The place in the line that starts at p nearest to a column.
-pub fn place_of(p: u16, column: u16) -> u16 {
-    var x: u16 = 0
+pub fn place_of(p: usize, column: usize) -> usize {
+    var x: usize = 0
     var q = p
     while q != text.len && x < column {
         let c = text.at(q)
@@ -69,20 +69,20 @@ pub fn place_of(p: u16, column: u16) -> u16 {
 }
 // The frame before a line.
 fn bar(r: u8) {
-    let b = stops.is_at(top + u16(r))
+    let b = stops.is_at(top + usize(r))
     if b == barred[r] { return }
     barred[r] = b
     term.go(FIRST + r, 1)
     if b { term.putc(0xfe) } else { term.putc(frame.DOWN) }
 }
-fn put(r: u8, start: u16) {
+fn put(r: u8, start: usize) {
     bar(r)
-    let waits = stops.now != 0 && top + u16(r) == stops.now
-    let lim = left + u16(wide)
+    let waits = stops.now != 0 && top + usize(r) == stops.now
+    let lim = left + usize(wide)
     let first = max(left, from)
     if first >= lim { return }
     term.go(FIRST + r, 2 + u8(first - left))
-    var x: u16 = 0
+    var x: usize = 0
     var p = start
     while p != text.len && x < lim {
         var c = text.at(p)
@@ -145,7 +145,7 @@ fn frame_row(r: u8) {
     term.putc(frame.DOWN)
 }
 // The window starts with this line.
-fn start_with(n: u16) {
+fn start_with(n: usize) {
     // From the line of the cursor or from the first one, whichever is nearer.
     var p = text.marks[text.TOP]
     if n > top && n + n > top + line || n < top && n + n < top + line {
@@ -175,13 +175,13 @@ pub fn roll(up: bool) {
     }
     shift(0, up)
 }
-pub fn page(down: bool) -> u16 {
-    let by = u16(high) - 1
+pub fn page(down: bool) -> usize {
+    let by = usize(high) - 1
     if down { return line + by }
     if line > by { return line - by }
     return 1
 }
-pub fn top_line() -> u16 { return top }
+pub fn top_line() -> usize { return top }
 // Counts again after a large change above the window.
 pub fn settle() {
     let p = text.begin_of(text.marks[text.TOP])
@@ -191,7 +191,7 @@ pub fn settle() {
     all()
 }
 // The text in memory is another part now.
-pub fn turned(p: u16) {
+pub fn turned(p: usize) {
     cur = p
     if text.lost {
         text.marks[text.TOP] = text.begin_of(cur)
@@ -216,11 +216,11 @@ pub fn reset() {
     text.marks[text.TOP] = 0
     all()
 }
-pub fn go(p: u16) {
+pub fn go(p: usize) {
     if p > cur { line += text.lines(cur, p) } else { line -= text.lines(p, cur) }
     cur = p
 }
-pub fn go_line(n: u16) {
+pub fn go_line(n: usize) {
     var p = text.begin_of(cur)
     var k = line
     while k < n && text.end_of(p) != text.len {
@@ -237,17 +237,17 @@ pub fn go_line(n: u16) {
 // The cursor must be in the window.
 pub fn follow() {
     if line < top { if line + 1 == top { roll(false) } else { start_with(line) } }
-    let last = top + u16(high) - 1
-    if line > last { if line == last + 1 { roll(true) } else if line > last + u16(high) { start_with(line - u16(high) / 2) } else { start_with(line - u16(high) + 1) } }
+    let last = top + usize(high) - 1
+    if line > last { if line == last + 1 { roll(true) } else if line > last + usize(high) { start_with(line - usize(high) / 2) } else { start_with(line - usize(high) + 1) } }
 }
 // Brings the screen up to date, unless more keys wait.
 pub fn show() {
     follow()
     if term.more() { return }
     let x = column_of(cur)
-    if x < left || x >= left + u16(wide) {
+    if x < left || x >= left + usize(wide) {
         left = 0
-        if x >= u16(wide) { left = (x - u16(wide) + 16) & 0xfff0 }
+        if x >= usize(wide) { left = (x - usize(wide) + 16) & 0xfff0 }
         all()
     }
     if low != 255 {
@@ -291,10 +291,10 @@ fn nothing(r: u8) {
         used[r] = 0
     }
 }
-fn cursor(x: u16) { term.go(FIRST + row(), 2 + u8(x - left)) }
+fn cursor(x: usize) { term.go(FIRST + row(), 2 + u8(x - left)) }
 // The cursor of the screen was elsewhere.
 pub fn back() { cursor(column_of(cur)) }
-fn status(x: u16) {
+fn status(x: usize) {
     var b: [24]u8
     term.go(FIRST + high, 4)
     let s = format(&b, " {line}:{x + 1} ")
@@ -306,7 +306,7 @@ fn status(x: u16) {
 fn title() {
     var t = str.until(&name, 0)
     if t.len == 0 { t = "NONAME.ku" }
-    if t.len > u16(wide) - 4 { t = t[t.len + 4 - u16(wide)..] }
+    if t.len > usize(wide) - 4 { t = t[t.len + 4 - usize(wide)..] }
     frame.edge(FIRST - 1, 1, wide + 2, 0xda, 0xbf, t)
 }
 // Something was over the title and the first lines, up to this column of the screen.

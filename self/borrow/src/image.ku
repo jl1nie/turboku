@@ -14,24 +14,24 @@ fn wrong() -> ! { say.bad("ku-parse and ku-borrow do not belong together") }
 pub fn types() -> u8 {
     let a = load.byte()
     let b = load.byte()
-    let n = u16(b - a)
+    let n = usize(b - a)
     load.bytes((&sy.table.kind[a])[0..n])
     load.bytes((&sy.table.ta[a])[0..n])
     load.bytes((&sy.table.tb[a])[0..n])
     load.bytes(((&sy.table.tn[a]) as *u8)[0..n * 2])
     return a
 }
-pub fn files() { spot.files = load.word() as *spot.File }
+pub fn files() { spot.files = usize(load.word()) as *spot.File }
 // What all functions have in common.
 pub fn common() {
     // It has to be behind what this stage has, and to end where the stack begins.
     let from = load.word()
     let n = load.word()
     all = from + n
-    top = mem.top()
-    if from < mem.begin() + 256 || from + n > top { wrong() }
-    mem.take(top - from)
-    load.bytes((from as *u8)[0..n])
+    top = u16(mem.top())
+    if from < u16(mem.begin()) + 256 || from + n > top { wrong() }
+    mem.take(usize(top - from))
+    load.bytes((usize(from) as *u8)[0..n])
 }
 // What one has: gives its statements.
 pub fn function() -> Option<ref fr.St> {
@@ -46,7 +46,7 @@ pub fn function() -> Option<ref fr.St> {
     if from + k > top { wrong() }
     // What all have in common has grown since that function was there: now it needs more.
     if from < all { say.bad("out of memory") }
-    load.bytes((from as *u8)[0..k])
+    load.bytes((usize(from) as *u8)[0..k])
     return body
 }
 // The next stage has the number of a node where this one has what gives its memory.
@@ -56,7 +56,7 @@ pub fn set_node(s: ref sy.Sym, n: u8) { ((&s.drops) as *u16).* = u16(n) }
 // it stands in its file or of its parameters, which nobody needs here, and it is no longer READY. With
 // SAID a call needs those: there are two bytes behind them.
 pub fn id(s: ref sy.Sym) -> u16 {
-    let at = if s.what & sy.KIND == sy.FN && s.flags & sy.SAID != 0 { (sy.said(s) + 1) as *u16 } else { &s.pos }
+    let at = if s.what & sy.KIND == sy.FN && s.flags & sy.SAID != 0 { usize(sy.said(s) + 1) as *u16 } else { &s.pos }
     if s.flags & sy.READY != 0 {
         s.flags &= ~sy.READY
         at.* = file.ids

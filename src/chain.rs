@@ -59,7 +59,7 @@ fn te(k: TEK, ty: Ty, line: u32) -> TE {
     TE { k, ty, line }
 }
 fn num(n: i64, line: u32) -> TE {
-    te(TEK::Int(n), Ty::U16, line)
+    te(TEK::Int(n), Ty::Usize, line)
 }
 const FOLLOW: &str = "follow goes from an Option, and takes what gives the one behind it: first.follow(|x| x.next)";
 /// The steps of a chain and what it starts from.
@@ -78,7 +78,7 @@ type End<'e> = &'e mut dyn FnMut(&mut FnCx, Item, &mut Vec<TS>) -> Res<()>;
 
 impl FnCx<'_> {
     fn math(&mut self, op: BinOp, a: &TE, b: &TE) -> Res<TE> {
-        if let (TEK::Int(x), TEK::Int(y), Ty::U16) = (&a.k, &b.k, self.res(&a.ty)) {
+        if let (TEK::Int(x), TEK::Int(y), Ty::Usize) = (&a.k, &b.k, self.res(&a.ty)) {
             let r = match op { BinOp::Add => x + y, BinOp::Sub => x - y, BinOp::Mul => x * y, BinOp::Div => x / y, _ => -1 };
             if (0..65536).contains(&r) {
                 return Ok(num(r, a.line));
@@ -182,14 +182,14 @@ impl FnCx<'_> {
     pub(crate) fn starts(&mut self, e: &Expr, n: &str) -> bool {
         self.is_source(e) || n == "follow" && self.expr(e).is_ok_and(|a| self.behind_it(&a).is_some())
     }
-    /// How many values there are, as a u16; None when that is not known before.
+    /// How many values there are; None when that is not known before.
     fn length(&mut self, c: &Cursor, out: &mut Vec<TS>) -> Res<Option<TE>> {
         let n = match &c.src {
             Src::Numbers | Src::Next(..) | Src::Follow(..) => return Ok(None),
             Src::Items(p, _, n, _) => match &p.k {
                 _ if *n != 0 => num(*n as i64, c.line),
-                TEK::Slice(_, n) => (**n).clone(),
-                _ => te(TEK::Half(Box::new(p.clone()), false), Ty::U16, c.line),
+                TEK::Slice(_, n) => TE { ty: Ty::Usize, ..(**n).clone() },
+                _ => te(TEK::Half(Box::new(p.clone()), false), Ty::Usize, c.line),
             },
             Src::Range(a, b, _) => {
                 if let (TEK::Int(x), TEK::Int(y)) = (&a.k, &b.k) {
@@ -198,7 +198,7 @@ impl FnCx<'_> {
                     let r = self.hidden(num(0, c.line), out);
                     let some = self.bin(BinOp::Lt, a.clone(), b.clone(), c.line)?;
                     let d = self.bin(BinOp::Sub, b.clone(), a.clone(), c.line)?;
-                    let d = te(TEK::Cast(Box::new(te(d.k, d.ty, c.line))), Ty::U16, c.line);
+                    let d = te(TEK::Cast(Box::new(te(d.k, d.ty, c.line))), Ty::Usize, c.line);
                     // Bytes: the difference of two i8 may be above 127.
                     let d = if matches!(self.res(&a.ty), Ty::I8) { self.bin(BinOp::And, d, num(255, c.line), c.line)? } else { d };
                     // One more than there are steps before the last one: this fits.
@@ -262,9 +262,9 @@ impl FnCx<'_> {
                     }
                 };
                 // Only compared: nobody looks at what is there, so what the turn does there is free.
-                let end = if *places != 0 { te(TEK::Cast(Box::new(end)), Ty::U16, line) } else { end };
+                let end = if *places != 0 { te(TEK::Cast(Box::new(end)), Ty::Usize, line) } else { end };
                 let end = if end.still() { end } else { self.hidden(end, out) };
-                let at = if *places != 0 { te(TEK::Cast(Box::new(from.clone())), Ty::U16, line) } else { from.clone() };
+                let at = if *places != 0 { te(TEK::Cast(Box::new(from.clone())), Ty::Usize, line) } else { from.clone() };
                 let more = self.bin(BinOp::Ne, at, end, line)?;
                 let step = two(self, &from, if c.back { BinOp::Sub } else { BinOp::Add }, &by)?;
                 if let TEK::Local(v) = from.k {
@@ -437,8 +437,8 @@ impl FnCx<'_> {
             && all.iter().all(|c| matches!(c.src, Src::Numbers | Src::Items(_, _, _, 0)) && !c.back && c.by == 1)
             && let Some(n) = n.clone()
         {
-            let v = self.declare(".i", Ty::U16, false, line);
-            let i = te(TEK::Local(v), Ty::U16, line);
+            let v = self.declare(".i", Ty::Usize, false, line);
+            let i = te(TEK::Local(v), Ty::Usize, line);
             let mut body = vec![];
             let mut item = None;
             for (k, c) in all.iter().enumerate() {

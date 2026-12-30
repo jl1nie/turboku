@@ -13,7 +13,7 @@ use sy
 const SIZE: u16 = 14
 // One that no name leads to, for a closure.
 pub fn unnamed(id: u16) -> ref sy.Sym {
-    let s = sy.of(mem.take(SIZE - 8) as u16)
+    let s = sy.of(u16(mem.take(usize(SIZE - 8)) as usize))
     s.what = sy.GLOBAL
     s.low = 0
     s.pos = id
@@ -30,9 +30,9 @@ fn room(s: ref sy.Sym) -> u16 {
     return SIZE
 }
 // Each has a number, which types and the next stage know it by.
-pub fn number(s: ref sy.Sym) -> u16 { return (&s.what) as u16 }
+pub fn number(s: ref sy.Sym) -> u16 { return u16((&s.what) as usize) }
 pub fn after(n: u16) -> u16 { return n + room(sy.of(n)) }
-pub fn end() -> u16 { return mem.here() }
+pub fn end() -> u16 { return u16(mem.here()) }
 pub var enums: Option<ref sy.Sym>
 // Where it stands. The parameters of a function that is READY took the place of that: then the table
 // that ku-lex made of this file says it. They are asked for one behind the other, so it goes on from the
@@ -82,7 +82,7 @@ pub fn add(n: u16, kind: u8, flags: u8) -> ref sy.Sym {
     s.what = kind | u8(n >> 8)
     s.low = u8(n)
     s.flags = flags
-    mem.keep(room(s))
+    mem.keep(usize(room(s)))
     none(spot.file)
     s.ty = sy.VOID
     if kind == sy.TYPE {
@@ -137,7 +137,7 @@ pub fn show(x: u8) {
     mem.deep()
     let t = sy.res(x)
     let k = sy.table.kind[t]
-    con.putc(k + 128)
+    con.putc(if t == sy.USIZE { 151 } else { k + 128 })
     if k < sy.PTR { return }
     if k == sy.STRUCT || k == sy.ENUM { con.write(spot.spell(sy.name(sy.sym(t)))) } else { con.putn(sy.n(t)) }
     // What a function gets comes before its result.
@@ -164,6 +164,8 @@ pub fn start() {
     // For numbers and conditions in trees; never bound.
     sy.fresh(sy.INT, 0, 0, 0)
     sy.fresh(sy.COND, 0, 0, 0)
+    // Here it is as wide as a u16.
+    sy.fresh(sy.U16, 0, 0, 1)
     first = end()
     most = 0
     spot.files[0].syms = first
@@ -171,4 +173,5 @@ pub fn start() {
     for i in 0..7 {
         add(token.TYPES + i, sy.TYPE, sy.READY | sy.PUB).ty = u8(i) + sy.BOOL
     }
+    add(token.USIZE, sy.TYPE, sy.READY | sy.PUB).ty = sy.USIZE
 }

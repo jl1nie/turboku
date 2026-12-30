@@ -16,7 +16,7 @@ pub var first: u16              // where the first function is
 pub fn names(tree: *u8) {
     load.open(tree)
     count = load.word()
-    all = table.room(count)
+    all = table.room(usize(count))
     for s in &all { s.kind = 0 }
     loop {
         let k = load.byte()
@@ -67,12 +67,12 @@ pub fn record() -> u8 {
     return k
 }
 fn text(n: u16) -> []u8 from static {
-    let to = mem.bytes(n)
+    let to = mem.bytes(usize(n))
     for c in &to { c.* = files.byte(&files.syms) }
     return to
 }
 pub fn places() {
-    var r: u16 = 0
+    var r: usize = 0
     loop {
         let k = record()
         if k == 'E' || k == 0 { return }

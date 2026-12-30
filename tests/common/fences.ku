@@ -1,13 +1,13 @@
 // In place of the ends of `take`, `spare`, `over` and `start` in self/common/src/mem.ku: a gap behind each piece
 // that nobody may touch. The emulator watches it (`Fences` in src/fuzix.rs).
-const GAP: u16 = 4
-fn tell(at: u16, v: u16) { (at as *u16).* = v }
-fn fence(at: u16, n: u16, on: u16) {
+const GAP: usize = 4
+fn tell(at: usize, v: usize) { (at as *usize).* = v }
+fn fence(at: usize, n: usize, on: usize) {
     tell(0xfe00, at)
     tell(0xfe02, n)
     tell(0xfe04, on)
 }
-pub fn take(k: u16) -> *u8 {
+pub fn take(k: usize) -> *u8 {
     let l = arena.left(&pool)
     if k > l || k + GAP > l { say.bad("out of memory") }
     pool.high -= k + GAP
@@ -16,19 +16,19 @@ pub fn take(k: u16) -> *u8 {
     fence(pool.high + k, GAP, 1)
     return pool.high as *u8
 }
-pub fn spare(k: u16) -> *u8 {
+pub fn spare(k: usize) -> *u8 {
     let p = spare_(k)
-    tell(0xfe0e, p as u16 + k)
+    tell(0xfe0e, p as usize + k)
     return p
 }
 // Here nothing lies over anything else: each piece has its own bytes, all of them.
 pub fn over() -> u32 { return 0 }
-pub fn start(keep: u16, below: u16) {
+pub fn start(keep: usize, below: usize) {
     start_(keep, below)
     // Who says that something is nested too deep may need the end of it for that.
     pool.high -= 64
-    tell(0xfe08, (&pool.low) as u16)
-    tell(0xfe0a, (&pool.high) as u16)
-    tell(0xfe0c, (&n) as u16)
+    tell(0xfe08, (&pool.low) as usize)
+    tell(0xfe0a, (&pool.high) as usize)
+    tell(0xfe0c, (&n) as usize)
     tell(0xfe06, first)
 }

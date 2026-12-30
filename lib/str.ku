@@ -9,7 +9,7 @@ pub fn starts(s: []u8, with: []u8) -> bool {
     return s.len >= with.len && eq(s[..with.len], with)
 }
 // Where a byte is first.
-pub fn find(s: []u8, c: u8) -> Option<u16> {
+pub fn find(s: []u8, c: u8) -> Option<usize> {
     for (i, x) in s.enumerate() { if x == c { return Some(i) } }
     return None
 }
@@ -20,7 +20,7 @@ pub fn until(s: []u8, c: u8) -> []u8 {
 }
 // A text that ends in 0, as a slice without the 0.
 pub fn from(p: *u8) -> []u8 {
-    var n: u16 = 0
+    var n: usize = 0
     while p[n] != 0 { n += 1 }
     return p[0..n]
 }

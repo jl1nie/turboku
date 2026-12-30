@@ -26,7 +26,7 @@ fn word_to(f: &mut Out, x: u16) {
 }
 fn flush(f: &mut Out) {
     let n = f.n
-    if n <= rooms.OUT { disk.send(&f.file, f.buf[..u16(n)]) }
+    if n <= rooms.OUT { disk.send(&f.file, f.buf[..usize(n)]) }
     f.n = 0
 }
 pub var here: u16               // where the next byte is, from the first function on
@@ -71,10 +71,10 @@ pub fn space(sym: u16, size: u16) { record('G', sym, size) }
 // Routines written in assembly get a number when they are mentioned first.
 // There are 12 that the compiler knows, with about 100 bytes.
 var names: [120]u8              // each with a 0 behind it
-var end_of: u16
+var end_of: usize
 pub fn find(s: []u8) -> u8 {
     var k: u8 = 0
-    var at: u16 = 0
+    var at: usize = 0
     var same = true
     for c in names[..] {
         if c != 0 {
@@ -88,7 +88,7 @@ pub fn find(s: []u8) -> u8 {
             same = true
         }
     }
-    record('N', s.len, 0)
+    record('N', u16(s.len), 0)
     at = end_of
     for c in s {
         // Two times 0 have to be left.
@@ -102,7 +102,7 @@ pub fn find(s: []u8) -> u8 {
 }
 // A function that is written in assembly.
 pub fn part_is(sym: u16, name: []u8) {
-    record('X', sym, name.len)
+    record('X', sym, u16(name.len))
     for c in name { send(&syms, c) }
 }
 

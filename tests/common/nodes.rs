@@ -8,13 +8,13 @@ use std::sync::atomic::{AtomicU32, Ordering};
 pub const ROOM: &str = "
 unsafe
 var pool: [600]u8
-pub var used: u16
-pub fn take(n: u16) -> *u8 {
+pub var used: usize
+pub fn take(n: usize) -> *u8 {
     let p = &pool[used]
     used += n
     return p
 }
-pub fn high() -> u16 { return used }
+pub fn high() -> usize { return used }
 ";
 pub const TREE: &str = "
 use room
@@ -101,7 +101,7 @@ pub const RUNS: &[(&str, &str, u16)] = &[
     ("shared", "fn f() -> u16 { let v = new Var(7, 0, None)\n let e = bin(ADD, use_of(v), bin(MUL, use_of(v), num(2)))\n let r = eval(e)\n return r * 10 + u16(v.uses) + u16(use_of(v) == use_of(v)) * 100 }", 312),
     ("list", "fn f() -> u16 { var l: Option<ref Item> = None\n for i in 1..4 { l = Some(new Item(l, num(i))) }\n return eval(new Call(2, Parts(1, l, 3))) }", 6),
     // Each kind takes what it needs: 4, 4, 4, 7, 2 and 5 bytes.
-    ("sizes", "fn f() -> u16 { let v = new Var(0, 0, None)\n var at = room.used\n let n = num(1)\n var r = room.used - at\n at = room.used\n use_of(v).w = 1\n r = r * 10 + room.used - at\n at = room.used\n bin(ADD, n, n).w = 1\n r = r * 10 + room.used - at\n at = room.used\n let nil = new Nil(1)\n r = r * 10 + room.used - at\n return r * 10 + u16(nil.w) }", 44721),
+    ("sizes", "fn f() -> u16 { let v = new Var(0, 0, None)\n var at = room.used\n let n = num(1)\n var r = u16(room.used - at)\n at = room.used\n use_of(v).w = 1\n r = r * 10 + u16(room.used - at)\n at = room.used\n bin(ADD, n, n).w = 1\n r = r * 10 + u16(room.used - at)\n at = room.used\n let nil = new Nil(1)\n r = r * 10 + u16(room.used - at)\n return r * 10 + u16(nil.w) }", 44721),
     ("common", "fn f() -> u16 { let e = num(3)\n e.w = 1\n e.w += 4\n return u16(e.w) }", 5),
     ("inside", "fn f() -> u16 { let e = new Call(2, Parts(1, None, 3))\n if let Call(&mut p) = e { p.n += 4 }\n if let Call(p) = e { return u16(p.n) }\n return 0 }", 7),
     ("two of one", "fn f() -> u16 { let e = bin(ADD, num(1), num(2))\n if let Bin(&mut o, &mut a, &mut b) = e { swap(&a, &b) }\n if let Bin(_, a, _) = e { return eval(a) }\n return 0\n }\nfn swap(a: &mut ref Ex, b: &mut ref Ex) { let t = a\n a = b\n b = t }", 2),
@@ -117,7 +117,7 @@ pub const RUNS: &[(&str, &str, u16)] = &[
     // What stands behind the values is asked of the ref.
     ("at once", "fn f() -> u16 { return u16(new Num(3, 7).w) * 100 + new Var(5, 0, None).value }", 305),
     // The values are read before the memory is taken: what gives it may change them.
-    ("values first", "struct At { a: u16, b: u8 } new room.take\nfn f() -> u16 { let at = room.used\n let a = new At(room.used, 1)\n return (a.a - at) * 10 + room.used - at }", 3),
+    ("values first", "struct At { a: u16, b: u8 } new room.take\nfn f() -> u16 { let at = room.used\n let a = new At(u16(room.used), 1)\n return (a.a - u16(at)) * 10 + u16(room.used - at) }", 3),
     ("a value of its own", "fn f() -> u16 { let h = new Has(On(u16(num(3).w)), Some(new Item(None, num(6))), 7)\n if let On(n) = h.t && let Some(i) = h.r { return n * 100 + eval(i.a) * 10 + h.n }\n return 0 }", 267),
     // With the rest of the language: closures, owners, lists, tuples, failures, long numbers.
     ("closures", "fn each(l: Option<ref Item>, g: &fn(ref Item)) { var r = l\n while let Some(i) = r { g(i)\n r = i.next } }\nfn f() -> u16 { var l: Option<ref Item> = None\n for i in 1..4 { l = Some(new Item(l, num(i))) }\n var n: u16 = 0\n let v = new Var(10, 0, None)\n each(l, |i| { n = n * 10 + eval(i.a)\n v.uses += 1\n i.a = use_of(v) })\n each(l, |i| { n += eval(i.a) })\n return n + u16(v.uses) }", 357),
@@ -183,5 +183,5 @@ pub const WRONG: &[(&str, &str, &str)] = &[
     ("shared", "enum S { w: u8, A }", "only an enum that ends in new"),
     ("types", "struct S<T> { a: T } new room.take", "cannot have type parameters"),
     ("owner", "own struct F { a: u8 } drop c\nfn c(f: F) { let F(_) = f }\nstruct S { a: Option<F> } new room.take", "a node cannot hold what has an owner"),
-    ("taker", "struct S { a: u8 } new room.high", "has to be a fn(u16) -> *u8"),
+    ("taker", "struct S { a: u8 } new room.high", "has to be a fn(usize) -> *u8"),
 ];

@@ -17,7 +17,7 @@ const HIDDEN: u8 = 2            // without a name
 const FILLED: u8 = 4            // by the statement that is a value, inside of it
 var here: Option<ref fr.Fun>    // the function or closure at hand
 var funs: Option<ref fr.Fun>
-var floor: u16                  // what is kept from here on is only for the function at hand
+var floor: usize                  // what is kept from here on is only for the function at hand
 pub fn start() {
     floor = mem.here()
     check.start()

@@ -11,14 +11,14 @@ pub struct Const { next: Option<ref Const>, file: u8, public: bool, ty: u8, val:
 const SIZE: u8 = 10             // of a Name
 const LEN: u8 = 7               // where `len` is in it
 var heads: [64]Option<ref Name>
-var first: u16
+var first: usize
 pub var count: u16
 
 // Room for one, and for its text.
-var more: u16
-fn room(k: u16) -> *u8 { return mem.keep(k + more) }
+var more: usize
+fn room(k: usize) -> *u8 { return mem.keep(k + more) }
 fn place(n: ref Name) -> *u8 { return (&n.next) as *u8 }
-pub fn text(n: ref Name) -> []u8 from static { return (place(n) + SIZE)[0..u16(n.len)] }
+pub fn text(n: ref Name) -> []u8 from static { return (place(n) + SIZE)[0..usize(n.len)] }
 pub fn intern(s: []u8) -> ref Name {
     var h: u8 = 0
     for c in s { h = h + h + c }
@@ -54,7 +54,7 @@ pub fn known(s: []u8, h: u8) -> ref Name {
     }
     more = s.len
     let p = new Name(head, None, count, token.NAME, n, 0, 0)
-    if count == 0 { first = place(p) as u16 }
+    if count == 0 { first = place(p) as usize }
     count += 1
     let t = place(p) + SIZE
     for i in 0..n { t[i] = from[i] }
@@ -74,7 +74,7 @@ pub fn write() {
     save.word(at)
     p = first as *u8
     for i in 0..count {
-        save.bytes((p + SIZE)[0..u16(p[LEN])])
+        save.bytes((p + SIZE)[0..usize(p[LEN])])
         p += SIZE + p[LEN]
     }
 }

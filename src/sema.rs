@@ -13,7 +13,11 @@ const NEXT: &str = ".next ";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Ty {
-    U8, I8, U16, I16, U32, I32, Bool, Void,
+    U8, I8, U16, I16, U32, I32,
+    /// As wide as an address: here a word like `U16`, but another type. Once all types are known
+    /// it is one, see `plain_words`.
+    Usize,
+    Bool, Void,
     Ptr(Rc<Ty>),
     /// Leads to a node, which `new` has made: always there, and always of the kind it was made as.
     Ref(Rc<Ty>),
@@ -77,7 +81,7 @@ impl Ty {
         match self {
             Ty::U8 => v as u8 as i64,
             Ty::I8 => v as i8 as i64,
-            Ty::U16 => v as u16 as i64,
+            Ty::U16 | Ty::Usize => v as u16 as i64,
             Ty::I16 => v as i16 as i64,
             Ty::U32 => v as u32 as i64,
             Ty::I32 => v as i32 as i64,
@@ -85,7 +89,7 @@ impl Ty {
         }
     }
     pub(crate) fn int(&self) -> bool {
-        matches!(self, Ty::U8 | Ty::I8 | Ty::U16 | Ty::I16 | Ty::U32 | Ty::I32)
+        matches!(self, Ty::U8 | Ty::I8 | Ty::U16 | Ty::I16 | Ty::U32 | Ty::I32 | Ty::Usize)
     }
     pub(crate) fn signed(&self) -> bool {
         matches!(self, Ty::I8 | Ty::I16 | Ty::I32)
@@ -102,7 +106,7 @@ impl Ty {
         match self {
             Ty::U8 => (0, 255),
             Ty::I8 => (-128, 127),
-            Ty::U16 => (0, 65535),
+            Ty::U16 | Ty::Usize => (0, 65535),
             Ty::U32 => (0, 0xffff_ffff),
             Ty::I32 => (-0x8000_0000, 0x7fff_ffff),
             _ => (-32768, 32767),
@@ -336,6 +340,9 @@ fn needs<'a>(t: &'a TyE, whole: bool, out: &mut Vec<&'a str>) {
         TK::Fn(p, r) => p.iter().map(|p| &p.0).chain(r.as_deref()).for_each(|t| needs(t, false, out)),
     }
 }
+fn as_usize(a: &Expr, line: u32) -> Expr {
+    Expr { k: EK::As(Box::new(a.clone()), TyE { k: TK::Name("usize".into()), line }), line }
+}
 fn counts<'a>(e: &'a Expr, out: &mut Vec<&'a str>) {
     match &e.k {
         EK::Name(n) => out.push(n),
@@ -344,6 +351,7 @@ fn counts<'a>(e: &'a Expr, out: &mut Vec<&'a str>) {
             counts(a, out);
             needs(t, false, out)
         }
+        EK::Call(n, a) if n == "usize" => a.iter().for_each(|a| counts(a, out)),
         EK::Un(_, a) | EK::Field(a, _) => counts(a, out),
         EK::Bin(_, a, b) => {
             counts(a, out);
@@ -555,8 +563,8 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
         };
         let f = gives(cx, r)?;
         let s = &cx.sigs[f];
-        if s.lent != [Lend::No] || s.params[0] != Ty::U16 || s.ret != Ty::Ptr(Rc::new(Ty::U8)) {
-            return err(r.1, format!("'{}' has to be a fn(u16) -> *u8, which gives so many bytes", r.0));
+        if s.lent != [Lend::No] || s.params[0] != Ty::Usize || s.ret != Ty::Ptr(Rc::new(Ty::U8)) {
+            return err(r.1, format!("'{}' has to be a fn(usize) -> *u8, which gives so many bytes", r.0));
         }
         let t = if is_enum { Ty::Enum(cx.enum_ids[name], Rc::default()) } else { Ty::Struct(cx.struct_ids[name], Rc::default()) };
         if cx.own(&t) {
@@ -795,6 +803,7 @@ impl Cx {
             Ty::U8 => "u8".into(),
             Ty::I8 => "i8".into(),
             Ty::U16 => "u16".into(),
+            Ty::Usize => "usize".into(),
             Ty::I16 => "i16".into(),
             Ty::U32 => "u32".into(),
             Ty::I32 => "i32".into(),
@@ -834,7 +843,7 @@ impl Cx {
             Ty::Var(_) | Ty::Param(_) => return err(line, "the size of this type is not known here"),
             Ty::Void => 0,
             Ty::U8 | Ty::I8 | Ty::Bool => 1,
-            Ty::U16 | Ty::I16 | Ty::Ptr(_) | Ty::Ref(_) | Ty::Fn(_) => 2,
+            Ty::U16 | Ty::I16 | Ty::Usize | Ty::Ptr(_) | Ty::Ref(_) | Ty::Fn(_) => 2,
             Ty::Clo(_) | Ty::Slice(..) | Ty::U32 | Ty::I32 => 4,
         })
     }
@@ -1006,7 +1015,7 @@ impl Cx {
         match t {
             t if self.node(t) => 0,
             Ty::U8 | Ty::I8 | Ty::Bool => 1,
-            Ty::U16 | Ty::I16 | Ty::Ptr(_) | Ty::Ref(_) | Ty::Fn(_) => 2,
+            Ty::U16 | Ty::I16 | Ty::Usize | Ty::Ptr(_) | Ty::Ref(_) | Ty::Fn(_) => 2,
             Ty::Enum(i, a) => match self.size(t, 0) {
                 Ok(n @ 1..=3) if self.enums[*i].variants.iter().all(|v| v.1.iter().all(|f| self.w(&subst(f, a)) != 0)) => n as u8,
                 _ => 0,
@@ -1089,6 +1098,10 @@ impl Cx {
         }
         Ok(r)
     }
+    /// Whether `n(x)` converts, and calls nothing: the program may have something with this name.
+    fn to_usize(&self, n: &str, args: &[Expr]) -> bool {
+        n == "usize" && args.len() == 1 && !self.fn_ids.contains_key(n) && !self.struct_ids.contains_key(n)
+    }
     fn any_ty(&self, t: &TyE) -> Res<Ty> {
         Ok(match &t.k {
             TK::Name(n) => match n.as_str() {
@@ -1104,6 +1117,8 @@ impl Cx {
                     (Some(i), _) if self.structs[*i].params.is_empty() => Ty::Struct(*i, Rc::default()),
                     (_, Some(i)) if self.enums[*i].params.is_empty() => Ty::Enum(*i, Rc::default()),
                     (Some(_), _) | (_, Some(_)) => return err(t.line, format!("{n} needs its type arguments, like {n}<u16>")),
+                    // A type of the program with this name comes first, as with all that is there without `use`.
+                    _ if n == "usize" => Ty::Usize,
                     _ => return err(t.line, format!("unknown type '{n}'")),
                 },
             },
@@ -1180,9 +1195,13 @@ impl Cx {
                 ok(self.variant(id, v, e.line)? as i64, Some(Ty::Enum(id, Rc::default())))
             }
             EK::SizeOf(t) => ok(self.size(&self.ty(t)?, e.line)? as i64, None),
+            EK::Call(n, a) if self.to_usize(n, a) => self.cval(&as_usize(&a[0], e.line)),
             EK::As(a, t) => {
                 let (a, t) = (self.cval(a)?, self.ty(t)?);
                 if matches!(t, Ty::Ptr(_)) {
+                    if !matches!(a.ty, None | Some(Ty::Usize)) {
+                        return err(e.line, "pointers convert to and from usize only");
+                    }
                     self.raw(e.line, "a pointer made with `as`");
                     if a.v as u16 == 0 {
                         return err(e.line, "nothing is at address 0; what may be missing is an Option<*T>");
@@ -1192,7 +1211,7 @@ impl Cx {
                     Ty::U8 => a.v as u8 as i64,
                     Ty::I8 => a.v as i8 as i64,
                     Ty::I16 => a.v as i16 as i64,
-                    Ty::U16 | Ty::Ptr(_) => a.v as u16 as i64,
+                    Ty::U16 | Ty::Usize | Ty::Ptr(_) => a.v as u16 as i64,
                     Ty::U32 => a.v as u32 as i64,
                     Ty::I32 => a.v as i32 as i64,
                     _ => return err(e.line, "cannot convert a constant to this type"),
@@ -1530,6 +1549,7 @@ impl<'a> FnCx<'a> {
                 return err(v.line, format!("the type of '{}' is not known", v.name));
             }
         }
+        c.plain_words(&mut body);
         crate::stays::check(c, &mut body)?;
         let me = c.cx.fn_ids[&f.name];
         crate::borrow::check(c, &mut body, me);
@@ -1550,6 +1570,69 @@ impl<'a> FnCx<'a> {
             }
         }
         Ok(body)
+    }
+    /// From here on a `usize` is the word that it is, and turning one into the other is nothing.
+    fn plain_words(&mut self, body: &mut [TS]) {
+        fn ty(t: &Ty) -> Ty {
+            match t {
+                Ty::Usize => Ty::U16,
+                Ty::Ptr(p) => Ty::Ptr(Rc::new(ty(p))),
+                Ty::Arr(n, p) => Ty::Arr(*n, Rc::new(ty(p))),
+                Ty::Slice(p, m) => Ty::Slice(Rc::new(ty(p)), *m),
+                Ty::List(n, p) => Ty::List(*n, Rc::new(ty(p))),
+                Ty::Fn(f) => Ty::Fn(Rc::new(FnTy { params: f.params.iter().map(ty).collect(), lent: f.lent.clone(), ret: ty(&f.ret) })),
+                Ty::Clo(f) => Ty::Clo(Rc::new(FnTy { params: f.params.iter().map(ty).collect(), lent: f.lent.clone(), ret: ty(&f.ret) })),
+                Ty::Struct(i, a) if !a.is_empty() => Ty::Struct(*i, Rc::new(a.iter().map(ty).collect())),
+                Ty::Enum(i, a) if !a.is_empty() => Ty::Enum(*i, Rc::new(a.iter().map(ty).collect())),
+                _ => t.clone(),
+            }
+        }
+        fn ex(c: &FnCx, e: &mut TE) {
+            let was = c.res(&e.ty);
+            let from = if let TEK::Cast(a) = &e.k { c.res(&a.ty) } else { was.clone() };
+            if let TEK::Do(b, _) = &mut e.k {
+                block(c, b)
+            }
+            crate::moves::parts_of(e).into_iter().for_each(|e| ex(c, e));
+            if let TEK::Cast(a) = &mut e.k
+                && (was == Ty::Usize) != (from == Ty::Usize)
+                && ty(&was) == ty(&from)
+            {
+                let line = e.line;
+                let a = std::mem::replace(&mut **a, TE { k: TEK::Empty, ty: Ty::Void, line });
+                *e = TE { line, ..a };
+            }
+        }
+        fn block(c: &FnCx, b: &mut [TS]) {
+            for s in b {
+                let (e, b) = crate::moves::inside_of(s);
+                e.into_iter().for_each(|e| ex(c, e));
+                b.into_iter().for_each(|b| block(c, b))
+            }
+        }
+        fn all(c: &FnCx, b: &mut [TS]) {
+            fn ex(c: &FnCx, e: &mut TE) {
+                if let TEK::Do(b, _) = &mut e.k {
+                    all(c, b)
+                }
+                e.ty = ty(&c.res(&e.ty));
+                crate::moves::parts_of(e).into_iter().for_each(|e| ex(c, e))
+            }
+            for s in b {
+                let (e, b) = crate::moves::inside_of(s);
+                e.into_iter().for_each(|e| ex(c, e));
+                b.into_iter().for_each(|b| all(c, b))
+            }
+        }
+        let mut clos = std::mem::take(&mut self.clos);
+        for b in clos.iter_mut().map(|k| &mut k.body[..]).chain([body]) {
+            block(self, b);
+            all(self, b)
+        }
+        self.clos = clos;
+        for v in 0..self.vars.len() {
+            self.vars[v].ty = ty(&self.res(&self.vars[v].ty))
+        }
     }
     /// What `ir` has of it. `reach`: what is known of all calls.
     fn finish(&mut self, f: &ast::Func, mut body: Vec<TS>, reach: &crate::bounds::Reach) -> Res<ir::Func> {
@@ -2326,7 +2409,7 @@ impl<'a> FnCx<'a> {
     /// Whether any bytes are a value of this type.
     fn numbers(&self, t: &Ty) -> bool {
         match self.res(t) {
-            Ty::U8 | Ty::I8 | Ty::U16 | Ty::I16 | Ty::U32 | Ty::I32 => true,
+            t if t.int() => true,
             Ty::Arr(_, t) => self.numbers(&t),
             Ty::Struct(i, a) => self.cx.structs[i].fields.iter().all(|f| self.numbers(&subst(&f.1, &a))),
             _ => false,
@@ -2884,6 +2967,7 @@ impl<'a> FnCx<'a> {
                 let f = if matches!(ty, Ty::Clo(_)) { TE { k: TEK::Local(v), ty, line } } else { self.expr(&Expr { k: EK::Name(n.clone()), line })? };
                 self.call_value(f, args, line)
             }
+            EK::Call(n, args) if self.cx.to_usize(n, args) => self.expr(&as_usize(&args[0], line)),
             EK::Call(n, args) => {
                 // What `for` asks was named by the struct, not here.
                 let (n, named) = n.strip_prefix(NEXT).map_or((&**n, true), |n| (n, false));
@@ -3032,8 +3116,8 @@ impl<'a> FnCx<'a> {
                 if n == "len" {
                     match self.res(&a.ty) {
                         Ty::Arr(n, _) => return self.expr(&Expr { k: EK::Int(n as i64), line }),
-                        Ty::Slice(..) => return te(TEK::Half(Box::new(a), false), Ty::U16),
-                        Ty::List(..) => return te(TEK::Cast(Box::new(self.count(&a))), Ty::U16),
+                        Ty::Slice(..) => return te(TEK::Half(Box::new(a), false), Ty::Usize),
+                        Ty::List(..) => return te(TEK::Cast(Box::new(self.count(&a))), Ty::Usize),
                         _ => (),
                     }
                 }
@@ -3095,8 +3179,8 @@ impl<'a> FnCx<'a> {
                 if far(&t) && self.is_int(&from) || far(&from) && t.int() {
                     // Addresses are 16 bits.
                     let int = if t.int() { &t } else { &from };
-                    if !matches!(int, Ty::U16 | Ty::Var(_)) {
-                        return err(line, "pointers convert to and from u16 only");
+                    if !matches!(int, Ty::Usize | Ty::Var(_)) {
+                        return err(line, "pointers convert to and from usize only");
                     }
                 }
                 if far(&t) {
@@ -3339,7 +3423,7 @@ impl<'a> FnCx<'a> {
             self.unify(&e.ty, &Ty::U16);
             return Ok(TE { k: TEK::Int(v), ty: Ty::U16, line });
         }
-        Ok(if self.res(&e.ty) == Ty::U16 { e } else { TE { k: TEK::Cast(Box::new(e)), ty: Ty::U16, line } })
+        Ok(if matches!(self.res(&e.ty), Ty::U16 | Ty::Usize) { e } else { TE { k: TEK::Cast(Box::new(e)), ty: Ty::U16, line } })
     }
     /// Whether this variable may have another value once those are worked out.
     fn moves_on(&self, v: V, then: &[&TE]) -> bool {
@@ -3523,13 +3607,13 @@ impl<'a> FnCx<'a> {
                 let bytes = Ty::Slice(Rc::new(Ty::U8), true);
                 let e = self.expr(e)?;
                 let e = self.fit(e, &bytes)?;
-                vec![self.fresh_var(e, bytes, line, &mut b), self.fresh_var(te(TEK::Int(0), Ty::U16), Ty::U16, line, &mut b)]
+                vec![self.fresh_var(e, bytes, line, &mut b), self.fresh_var(te(TEK::Int(0), Ty::Usize), Ty::Usize, line, &mut b)]
             }
         };
         for (x, how) in parts {
             let line = x.line;
             let x = self.expr(x)?;
-            let x = TE { k: TEK::Show(Box::new(x), *how, to.clone()), ty: if to.is_empty() { Ty::Void } else { Ty::U16 }, line };
+            let x = TE { k: TEK::Show(Box::new(x), *how, to.clone()), ty: if to.is_empty() { Ty::Void } else { Ty::Usize }, line };
             b.push(match to.get(1) {
                 Some(at) => TS::Set(at.clone(), x),
                 None => TS::Expr(x),
@@ -3789,7 +3873,7 @@ impl<'a> FnCx<'a> {
         let mut b = vec![];
         let calls = args.iter().any(|a| a.calls());
         let args = args.into_iter().map(|a| if !matches!(a.k, TEK::Int(_)) && (calls || !self.still(&a)) { let t = a.ty.clone(); self.fresh_var(a, t, line, &mut b) } else { a }).collect();
-        let size = made(TEK::Int(self.cx.node_size(&ty, k, line)? as i64), Ty::U16, line);
+        let size = made(TEK::Int(self.cx.node_size(&ty, k, line)? as i64), Ty::Usize, line);
         let to = Ty::Ref(Rc::new(ty.clone()));
         let p = made(TEK::Cast(Box::new(made(TEK::Call(room, vec![size]), Ty::Ptr(Rc::new(Ty::U8)), line))), to.clone(), line);
         let p = self.fresh_var(p, to.clone(), line, &mut b);

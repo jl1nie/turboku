@@ -15,9 +15,9 @@ pub fn byte(x: u8) {
 pub fn bytes(s: []u8) {
     var rest = s
     while rest.len != 0 {
-        var n = 256 - u16(k)
+        var n = 256 - usize(k)
         if n > rest.len { n = rest.len }
-        for (i, x) in rest[..n].enumerate() { buf[u16(k) + i] = x }
+        for (i, x) in rest[..n].enumerate() { buf[usize(k) + i] = x }
         k += u8(n)
         if k == 0 { send(256) }
         rest = rest[n..]
@@ -33,7 +33,7 @@ pub fn word(x: u16) {
 }
 pub fn num(x: u16) { if x < 128 { byte(u8(x)) } else { word(x | 0x8000) } }
 pub fn text(s: []u8) {
-    num(s.len)
+    num(u16(s.len))
     for c in s { byte(c) }
 }
 pub fn open(path: *u8, symbols: u16) {

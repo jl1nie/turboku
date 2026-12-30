@@ -3,7 +3,7 @@ use os
 use proc
 use str
 
-fn say(what: []u8, r: Result<u16, u8>) {
+fn say(what: []u8, r: Result<usize, u8>) {
     match r {
         Ok(_) => print("{what}: ok\n")
         Err(e) => print("{what}: {os.strerror(e)}\n")
@@ -64,7 +64,7 @@ fn others(me: *u8) {
     list[2] = None
     let Ok(c) = proc.listen(&list) else { return }
     var b: [10]u8
-    var n: u16 = 0
+    var n: usize = 0
     while let Ok(k) = proc.read(&c, &b) && k != 0 { n += k }
     let e = proc.wait(c)
     print("{n} bytes, {e.code} {e.signal}\n")

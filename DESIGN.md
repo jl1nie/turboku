@@ -12,10 +12,11 @@ The chapter numbers are numbers of topics, shared with the other documents that 
 - A program is as large as what it uses. The routines for multiplication and division, too, are included only if used.
 - To be rewritten in itself and to compile on FUZIX and OS-9 Level 2 (chapter 11). **Done**: it compiles itself on FUZIX, and with the same executables on NitrOS-9 Level 2 (`OS9.md`), both on the board.
 
-## 3. Types on other machines (open)
+## 3. Types on other machines
 
-- `s.len`, `sizeof`, the count of a list and indexes are `u16` now. Whether they become `u32` on a machine with 32-bit addresses, or a type with the machine's own width is added, is not decided.
-- `as` between pointers and integers assumes that an address is as wide as a `u16`.
+- Decided: lengths, places and addresses are `usize`, which is as wide as an address of the target. It does not mix with `u16` on the 6809 either, although both have 16 bits there, so that a program that compiles for one machine does so for the other.
+- `sizeof(T)` and the `len` of an array are constants without a type, as before.
+- The limit of 65,535 bytes for a type comes from the width of an address, and is a larger one where that is wider.
 
 ## 4. Inference only within functions (decided)
 
@@ -283,7 +284,7 @@ The trees of the compiler were linked by `*T` in files with `unsafe`. Two kinds 
 **Giving memory back.** At first 53 places in 21 other files moved an end of the memory by hand. Now only `mem.ku` can. It is an arena, and a place on the way is a value with an owner (chapter 13). The form went into the library, and the compiler uses it from there (see below):
 
 ```
-pub own struct Mark { of: *Arena, was: u16 } drop back
+pub own struct Mark { of: *Arena, was: usize } drop back
 pub fn mark(a: &mut Arena) -> Mark { return Mark(&a, a.high) }
 pub fn back(m: Mark) {
     let Mark(a, h) = m
@@ -349,8 +350,8 @@ This is what it costs:
 | Made with `-O2` | `ku-parse` | `ku-borrow` | `ku-lower` | `ku-opt` | `ku-gen` | `ku-gen2` |
 |---|---|---|---|---|---|---|
 | Code before, bytes | 36,334 | 27,654 | 33,271 | 28,347 | 16,770 | 35,420 |
-| Code now | 39,942 | 36,223 | 37,533 | 32,708 | 18,843 | 38,458 |
+| Code now | 40,272 | 36,206 | 37,527 | 32,717 | 18,801 | 38,421 |
 | Memory left at least, before | 4,595 | 5,829 | 7,548 | 9,601 | 27,345 | 7,609 |
-| Memory left now | 4,937 | 5,460 | 6,424 | 5,927 | 26,037 | 5,521 |
+| Memory left now | 4,619 | 5,533 | 6,470 | 5,960 | 26,120 | 5,600 |
 
 An index is checked now where a pointer was not, and compiling the same programs takes 6% more cycles, 2% of them for looking at the stack. 4KB is what every stage has to have left. Stages made with `-O0` have become too large to compile the compiler. A function may be as large as before or larger. With the compiler that `ku kit` makes, and `-O0`, 215 statements like `a[1] = a[2] + 3` go into one, where it was 137, and 69 variables with an owner, where it was 62; an `if` may be 34 deep, where it was 28. Before, some that were too large even broke the memory of a stage; now each of them is told. The checks also found two places that read or wrote outside of an array. Splitting the largest functions gave more memory than anything else, as the tree of one function has to be there as a whole.

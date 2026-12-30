@@ -321,7 +321,7 @@ fn main() { let t = new T(N(1))
 @ room
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 ! 7 inside
 use room
 enum E { N(u16), S([]mut u8) }
@@ -335,7 +335,7 @@ fn main() { let t = new A(N(1))
 @ room
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 = 65520
 use room
 enum T { A([2]u16), B(ref T), C([]mut u8) } new room.take
@@ -351,7 +351,7 @@ fn main() { var z: [2]u16
 @ room
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 = 
 use room
 enum T { A(u16), C([]mut u8) } new room.take
@@ -364,8 +364,8 @@ fn main() { var t = new A(1)
 @ room
 unsafe
 var pool: [100]u8
-var used: u16
-pub fn take(n: u16) -> *u8 { used += n
+var used: usize
+pub fn take(n: usize) -> *u8 { used += n
  return &pool[used - n] }
 ! 9 inside
 enum E { N([2]u16), S([]mut u8) }
@@ -754,7 +754,7 @@ fn main() { door = Open(3, new N(1))
 @ room
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 = ab2
 enum Item { No, Text([]u8, u8) }
 struct Row { is: Item, k: u8 }
@@ -932,7 +932,7 @@ fn main() { let t = new T(Text(&b, 1), 0)
 @ room
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 ! 6 borrow
 enum E { N([2]u16), S([]u16) }
 fn main() { var arr: [2]E
@@ -1088,7 +1088,7 @@ fn main() { let t = new T(&b, 0)
 @ room
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 ! 5 borrow
 enum E { No, S([]mut u8) }
 var a: [4]u8

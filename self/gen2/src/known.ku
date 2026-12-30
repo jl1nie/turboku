@@ -39,8 +39,8 @@ pub fn copy(to_: &mut Facts, from_: &Facts) {
 pub fn pack(l: ref ins.Ins, f_: &Facts) {
     let f = (&f_) as *Facts
     // Always a new place: a way that is given up must leave the old one as it was.
-    let c = mem.take(u16(f.nd + f.nb) * 2 + u16(f.nx) * 4 + 6)
-    l.s = c as u16
+    let c = mem.take(usize(f.nd + f.nb) * 2 + usize(f.nx) * 4 + 6)
+    l.s = u16(c as usize)
     c[0] = f.nd
     c[1] = f.nb
     c[2] = f.nx
@@ -65,7 +65,7 @@ pub fn pack(l: ref ins.Ins, f_: &Facts) {
 // Goes to `there`.
 pub var there: Facts
 pub fn unpack(l: ref ins.Ins) {
-    let c = l.s as *u8
+    let c = usize(l.s) as *u8
     let o = &there
     o.nd = c[0]
     o.nb = c[1]
@@ -92,8 +92,8 @@ pub fn unpack(l: ref ins.Ins) {
 // Everything that a try changes. Not on the stack, which is small: at the other end of the
 // memory, until what is kept there goes.
 pub struct Snap { last: ref ins.Ins, used: u16, f: Facts, live: bool, nz: u8, nv: bool, push: u8, lr: u8, ls: u16 } new mem.keep
-fn each() -> u16 { return sizeof(Facts) + 11 }
+fn each() -> usize { return sizeof(Facts) + 11 }
 pub fn room() -> ref Snap {
-    let p = mem.keep(each()) as u16
+    let p = mem.keep(each()) as usize
     return ((&p) as *ref Snap).*
 }

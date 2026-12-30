@@ -201,7 +201,7 @@ fn runs_what_is_there() {
 }
 #[test]
 fn a_program_reads_keys_and_arguments() {
-    let echo = "unsafe\nuse con\nuse os\nuse str\nfn main(args: []*u8) -> u8 {\n    for a in args[1..] { print(\"[{str.from(a)}]\") }\n    var b: [20]u8\n    let Ok(n) = os.sys(7, 0, (&b) as u16, 20) else { return 1 }\n    print(\"{n} bytes\\n\")\n    return 7\n}\n";
+    let echo = "unsafe\nuse con\nuse os\nuse str\nfn main(args: []*u8) -> u8 {\n    for a in args[1..] { print(\"[{str.from(a)}]\") }\n    var b: [20]u8\n    let Ok(n) = os.sys(7, 0, (&b) as usize, 20) else { return 1 }\n    print(\"{n} bytes\\n\")\n    return 7\n}\n";
     // Run, Arguments, the words, then run it; it gets a line.
     let e = play_all(&[("echo.ku", echo)], &["echo.ku"], &["\x1br", DOWN, "\r", "one  two\r", RUN, "abc\r", " "]);
     let ran = &e.shots[e.shots.len() - 2];

@@ -50,12 +50,12 @@ seek:   pshs u
 ";
 const LOW: &str = "unsafe
 extern fn open(name: *u8, how: u8) -> Result<u8, u8>
-extern fn read(path: u8, to: *u8, n: u16) -> Result<u16, u8>
+extern fn read(path: u8, to: *u8, n: usize) -> Result<usize, u8>
 extern fn seek(path: u8, at: u32)
 extern fn close(path: u8)
 pub own struct File { path: u8 } drop end
 pub fn start(name: *u8) -> Result<File, u8> { match open(name, 1) { Ok(p) => return Ok(File(p)), Err(e) => return Err(e) } }
-pub fn get(f: &File, to: []mut u8) -> Result<u16, u8> { return read(f.path, &to[0], to.len) }
+pub fn get(f: &File, to: []mut u8) -> Result<usize, u8> { return read(f.path, &to[0], to.len) }
 pub fn go(f: &File, at: u32) { seek(f.path, at) }
 pub fn end(f: File) { let File(p) = f
  close(p) }
@@ -71,7 +71,7 @@ fn f() -> u16 {
             low.go(&f, 0x10002)
             loop { match low.get(&f, &buf) {
                 Ok(k) => { if k == 0 { break }
-                    n += k * 1000 + u16(buf[0]) }
+                    n += u16(k) * 1000 + u16(buf[0]) }
                 Err(_) => n += 1
             } }
             low.end(f)

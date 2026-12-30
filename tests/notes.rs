@@ -16,7 +16,7 @@ fn read_only_copies() {
         "fn f(s: S) { let S(a, _, _) = s\n t = a }",
         "fn f(s: S) { for i in 0..3 { t += s.b } }",
         "fn f(s: [8]u8) -> u8 { return s[2] }",
-        "fn f(s: [8]u8) { for x in &s { t += u16(x) } }",
+        "fn f(s: [8]u8) { for x in &s { t += u16(x.*) } }",
         "fn f(s: (u16, u16, u16)) -> u16 { return s.1 }",
         "fn f(s: Option<(u16, u16)>) { match s { Some(x) => t = x.0, None => t = 0 } }",
         "fn call(f: &fn()) { f() }\nfn f(s: S) { call(|| { t += s.a }) }",

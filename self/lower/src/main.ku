@@ -429,7 +429,7 @@ fn heading(k: u8, number: u16, name: []u8) {
 }
 // Whether word k is a - and that letter.
 fn says(args: []*u8, k: u16, c: u8) -> bool {
-    if k >= args.len { return false }
+    if usize(k) >= args.len { return false }
     let a = str.from(args[k])
     return a.len > 1 && a[1] == c
 }
@@ -467,8 +467,8 @@ fn main(args: []mut *u8) -> u8 {
     save.close()
     load.close()
     if oops.count != 0 { oops.finish() }
-    if next.at(args, k) { next.go(args, k) }
-    con.putn(mem.least)
+    if next.at(args, usize(k)) { next.go(args, usize(k)) }
+    con.putn(u16(mem.least))
     con.write(" bytes of the third stage were free\n")
     return 0
 }

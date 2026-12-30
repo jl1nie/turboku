@@ -115,7 +115,7 @@ fn main(args: []mut *u8) -> u8 {
     // Behind a mistake it goes on from here.
     // The first function in the file has to be main, so the first turn begins behind it.
     if args.len > 4 && str.eq(str.from(args[4]), "-c") { whole = 2 }
-    let next_ = 4 + u16(whole != 0)
+    let next_ = 4 + usize(whole != 0)
     mem.settle()
     oops.caught = true
     catch.keep(&catch.place)
@@ -128,7 +128,7 @@ fn main(args: []mut *u8) -> u8 {
     if sy.told { oops.finish() }
     if oops.count != 0 { say.restore() }
     if next.at(args, next_) { next.go(args, next_) }
-    con.putn(mem.least)
+    con.putn(u16(mem.least))
     con.write(" bytes of the second stage were free\n")
     return 0
 }

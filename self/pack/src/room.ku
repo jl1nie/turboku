@@ -3,11 +3,11 @@ use disk
 use mem
 use say
 
-pub fn all(name: []u8, most: u16) -> []u8 from static {
+pub fn all(name: []u8, most: usize) -> []u8 from static {
     let to = mem.bytes(most)
     let Some(f) = disk.open(name) else { say.bad("cannot open a file") }
     var file = Some(f)
-    var n: u16 = 0
+    var n: usize = 0
     while n < most {
         let k = disk.read(&file, to[n..])
         if k == 0 {
@@ -21,8 +21,8 @@ pub fn all(name: []u8, most: u16) -> []u8 from static {
 
 // What is to be written.
 var out: []mut u8 = ""
-pub var n: u16
-pub fn start(most: u16) {
+pub var n: usize
+pub fn start(most: usize) {
     out = mem.bytes(most)
     n = 0
 }
@@ -36,7 +36,7 @@ pub fn word(x: u16) {
     byte(u8(x))
 }
 // In a place that was left for it.
-pub fn at(k: u16, x: u16) {
+pub fn at(k: usize, x: u16) {
     out[k] = u8(x >> 8)
     out[k + 1] = u8(x)
 }

@@ -74,7 +74,7 @@ fn main(args: []mut *u8) -> u8 {
     if main == 0xffff { say.bad("there is no fn main") }
     obj.end(main, gives)
     if next.at(args, 3) { next.go(args, 3) }
-    con.putn(mem.least)
+    con.putn(u16(mem.least))
     con.write(" bytes of the last stage were free\n")
     return 0
 }

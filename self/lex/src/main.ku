@@ -37,7 +37,7 @@ var parts: u8
 // Each is behind the one before: when it is not, the numbers have come to their end.
 var before_: u16
 fn here() -> u16 {
-    let at = put.low + mem.n - files[lex.file].low
+    let at = put.low + u16(mem.n) - files[lex.file].low
     if at < before_ { lex.bad("this file is too large; put some of it into another one") }
     before_ = at
     return at
@@ -142,7 +142,7 @@ fn head(public: bool, m: ref names.Name, free: bool, at: Option<ref names.Name>)
     if let Some(t) = at { put.named(t) }
 }
 
-var wrong: u16                  // the declaration at hand
+var wrong: usize                // the declaration at hand
 fn function(outside: bool) {
     form.begin()
     if !catch.keep(&catch.place) {
@@ -215,7 +215,7 @@ fn declarations() {
         if lex.tok != token.NAME { told(why.EXPECTED_A_NAME) }
         let m = lex.name()
         lex.next()
-        wrong = u16(known)
+        wrong = usize(known)
         declare(m, kind, flags)
         if kind == token.A_FN {
             function(outside)
@@ -287,13 +287,13 @@ fn circle() -> ! {
 }
 // The mistakes in a file, one a line like "name.ku:12: ...": those of one file together, by
 // their lines, and the same ones only once.
-struct Said { from: u16, size: u16, name: u16, line: u16 }
+struct Said { from: usize, size: usize, name: usize, line: u16 }
 var said: [12]Said
 fn show(path: []u8) {
     mem.start(1982, 270)
     let Ok(f) = os.open(path, os.READ) else { return }
     let t = mem.bytes(4000)
-    var n: u16 = 0
+    var n: usize = 0
     while let Ok(k) = os.read(&f, t[n..]) {
         if k == 0 { break }
         n += k
@@ -304,9 +304,9 @@ fn show(path: []u8) {
     for a in 0..k { if said[a].size != 0 { while let Some(l) = first_of(t, a, k) { write(l) } } }
 }
 // What is said there. Gives how much that is.
-fn cut(t: []u8) -> u16 {
-    var k: u16 = 0
-    var i: u16 = 0
+fn cut(t: []u8) -> usize {
+    var k: usize = 0
+    var i: usize = 0
     while i < t.len && k < said.len {
         let s = &said[k]
         s.* = Said(i, 0, 0, 0)
@@ -328,7 +328,7 @@ fn cut(t: []u8) -> u16 {
     return k
 }
 // The first line that is left of the file of a, which goes, and with it those that are the same.
-fn first_of(t: []u8, a: u16, k: u16) -> Option<[]u8> {
+fn first_of(t: []u8, a: usize, k: usize) -> Option<[]u8> {
     let file = t[said[a].from..said[a].from + said[a].name]
     var best: Option<[]u8> = None
     var line: u16 = 0xffff
@@ -346,7 +346,7 @@ fn first_of(t: []u8, a: u16, k: u16) -> Option<[]u8> {
     return best
 }
 fn write(t: []u8) {
-    var j: u16 = 0
+    var j: usize = 0
     while j != t.len {
         if t[j] == 1 {
             j += 1
@@ -374,7 +374,7 @@ fn main(args: []mut *u8) -> u8 {
     }
     mem.start(1982, 270)
     lex.start()
-    var k: u16 = 3
+    var k: usize = 3
     while k < args.len && !next.at(args, k) { k += 1 }
     lex.dirs = args[3..k]
     put.number(names.intern("prelude"))
@@ -436,7 +436,7 @@ fn main(args: []mut *u8) -> u8 {
     names.write()
     save.close_with(u32(h) << 16 | u32(l))
     if next.at(args, k) { next.go(args, k) }
-    con.putn(mem.least)
+    con.putn(u16(mem.least))
     con.write(" bytes of the first stage were free\n")
     return 0
 }

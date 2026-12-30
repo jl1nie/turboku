@@ -3,16 +3,16 @@ use os
 use str
 use mem
 
-pub const NAME: u16 = os.NAME
+pub const NAME: usize = os.NAME
 // The end of a name in a list. Folders end with a slash.
 // The part of a path up to its last slash.
-pub fn folder(path: []u8) -> u16 {
+pub fn folder(path: []u8) -> usize {
     var n = path.len
     while n != 0 && path[n - 1] != '/' { n -= 1 }
     return n
 }
 // "a/b/../" is "a/". Gives the length.
-pub fn shorten(path: []mut u8, len: u16) -> u16 {
+pub fn shorten(path: []mut u8, len: usize) -> usize {
     var n = len
     if n > 3 && str.eq(path[n - 3..n], "../") {
         let up = folder(path[..n - 4])
@@ -35,7 +35,7 @@ fn before(a: []u8, b: []u8) -> bool {
     return false
 }
 // Whether a file of the folder is one to show. The names of folders get a slash behind them.
-fn shows(path: []u8, name: []mut u8, len: u16) -> bool {
+fn shows(path: []u8, name: []mut u8, len: usize) -> bool {
     let s = name[..len]
     var dot = len
     while dot != 0 && s[dot - 1] != '.' { dot -= 1 }
@@ -47,8 +47,8 @@ fn shows(path: []u8, name: []mut u8, len: u16) -> bool {
 }
 // The folders, .ku and .toml files of a folder (its path ends with a slash, or is empty),
 // in NAME bytes each and in order.
-pub fn list(path: []u8, to: []mut u8) -> u16 {
-    var n: u16 = 0
+pub fn list(path: []u8, to: []mut u8) -> usize {
+    var n: usize = 0
     var at: []u8 = "."
     if path.len != 0 { at = path }
     let Ok(d) = os.open(at, os.READ) else { return 0 }
