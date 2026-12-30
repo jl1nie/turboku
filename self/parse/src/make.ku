@@ -109,7 +109,7 @@ pub fn agree(n: ref fr.Node, t: u8) -> bool {
     if k == sy.ANY { firm(n) }
     if n.ty == fr.LIT {
         if !kinds.is_int(t) { return false }
-        if k == sy.INT { sy.tn[sy.res(t)] |= big(n) }
+        if k == sy.INT { sy.table.tn[sy.res(t)] |= big(n) }
         n.ty = t
         return true
     }

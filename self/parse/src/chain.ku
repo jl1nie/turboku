@@ -18,7 +18,7 @@ pub fn count_up(n: u16, a: ref fr.Node, b: ref fr.Node, r: ref fr.Loop, l: &mut 
     let t = a.ty
     var from: u16 = 0
     if a.op == fr.CONST && b.op == fr.CONST {
-        if fr.how(b) == 0 && b.val > 32768 && sy.k(t) == sy.INT { sy.tn[sy.res(t)] = 1 }
+        if fr.how(b) == 0 && b.val > 32768 && sy.k(t) == sy.INT { sy.table.tn[sy.res(t)] = 1 }
         if fr.how(a) == 0 && fr.how(b) == 0 && a.val < b.val {
             r.op = fr.UNTIL
             fr.as_num(b).how = 2

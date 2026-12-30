@@ -83,4 +83,4 @@ cargo test --release --test selfhost what_the_spec_says   # 規則のテスト�
 
 ## 28. ノード
 
-`tests/common/nodes.rs` に、ノードで木やリストを作るプログラムと、約45個の誤った例がある。どちらの版でも実行し（`tests/nodes.rs`、`tests/selfhost.rs` の `trees_with_nodes` と `mistakes_with_nodes`）、エラーは同じ行に出る。
+`tests/common/nodes.rs` に、ノードで木やリストを作るプログラムと、約45個の誤った例がある。どちらの版でも実行し（`tests/nodes.rs`、`tests/selfhost.rs` の `trees_with_nodes` と `mistakes_with_nodes`）、エラーは同じ行に出る。`tests/common/marks.rs` では、メモリを捨てた後の `ref` について、正しいプログラム約30個と、誤ったプログラム約35個を試す（`tests/marks.rs`、`marks_of_arenas`）。こちらは、メッセージも両方の版で同じになる。作るときには、乱数で作った約6,000個のプログラムも両方に通し、見つかった違いをすべてなくした。

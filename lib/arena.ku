@@ -14,8 +14,9 @@
 //         ...                             // of each turn
 //     }
 //
-// Nothing may be used after its memory is given back: a `ref` shows what is there then. A mark may
-// not outlive the arena that it is of; for one in a global variable that cannot happen.
+// Nothing may be used after its memory is given back. The compiler finds that for a `ref` in a
+// variable; one that was put elsewhere shows what is there then. A mark may not outlive the arena
+// that it is of; for one in a global variable that cannot happen.
 unsafe
 pub struct Arena { low: u16, high: u16 }
 // One before that is given nothing yet has no room at all.
@@ -47,8 +48,9 @@ pub fn text(a: &mut Arena, s: []u8) -> []u8 from static {
     return to[0..s.len]
 }
 
-// All that is taken from here on is given back when this goes, unless it is let stay.
-pub own struct Mark { of: *Arena, was: u16 } drop back
+// All that is taken from here on is given back when this goes, unless it is let stay. `new take`
+// says that nodes with memory from there go with it.
+pub own struct Mark { of: *Arena, was: u16 } drop back new take
 pub fn mark(a: &mut Arena) -> Mark { return Mark(&a, a.high) }
 pub fn back(m: Mark) {
     let Mark(a, h) = m
@@ -56,7 +58,7 @@ pub fn back(m: Mark) {
 }
 pub fn stay(m: Mark) { let Mark(_, _) = m }
 // The same for what is kept.
-pub own struct Kept { of: *Arena, was: u16 } drop forget
+pub own struct Kept { of: *Arena, was: u16 } drop forget new keep
 pub fn kept(a: &mut Arena) -> Kept { return Kept(&a, a.low) }
 pub fn forget(k: Kept) {
     let Kept(a, l) = k

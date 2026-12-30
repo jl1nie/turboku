@@ -45,10 +45,13 @@ fn shape() -> ref sy.Shape {
     let s = new_shape(load.byte())
     match s.kind {
         sy.STRUCT => {
-            if load.byte() != 0 {
+            let k = load.byte()
+            if k != 0 {
                 s.kind = sy.OWN
                 s.n = load.num()
                 reach.open(s.n)
+                // What goes with a mark was of interest before.
+                if k == 2 { load.num() }
                 s.ty = type()
             }
             s.parts = parts()

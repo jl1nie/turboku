@@ -2,6 +2,7 @@
 // calls, and what its results may lead to. Whoever looks at a global while a function is
 // called must know whether it changes that.
 use mem
+use put
 
 pub const CHANGE: u16 = 0x8000      // a global; without it a function that is called
 pub const GIVES: u16 = 0x4000       // the result leads to this global, or to what this function gives
@@ -86,7 +87,12 @@ pub fn again() {
 }
 
 // ---- looks at globals while something is called ----
-pub struct Look { next: Option<ref Look>, kind: bool, of: u16, what: u16, name: u16, line: u16, file: []u8 } new mem.take
+// Kind: whether `of` is a function that gave it; see `follow`. Or 2: a ref that is used after a mark
+// went. Then `of` is the global that was lent for the mark and `what` has a bit for each function in
+// `put.givers` that gave the memory; behind it
+// stands one with kind 3 for the mark: what gives the memory that goes with it, what drops it, its
+// name, what made it, and who got it.
+pub struct Look { next: Option<ref Look>, kind: u8, of: u16, what: u16, name: u16, line: u16, by: u16, file: []u8 } new mem.take
 pub var looks: Option<ref Look>
 fn is_known(id: u16) -> bool { return places[id] != 0 }
 var none: [1]u16
@@ -95,84 +101,25 @@ fn words(id: u16) -> []u16 from static {
     let w = mem.words(places[id] - 1)
     return w[1..w[0] + 1]
 }
-// Bits in `seen`: 16 a global that is looked at, 32 a function whose result was followed, 64 one
-// that is called in the end.
-fn follow(kind: bool, id: u16) {
+// Bits in `seen`: 1 a global that is changed, 16 one that is looked at, 32 a function whose result
+// was followed, 64 one that is called in the end.
+fn follow(id: u16) {
     mem.deep()
-    if !kind {
-        seen[id] |= 16
-        return
-    }
     if seen[id] & 32 != 0 { return }
     seen[id] |= 32
     for w in words(id) {
         // Functions and globals share their numbers: who has facts is a function.
         let g = w & 0x3fff
-        if w & 0xc000 == GIVES { follow(is_known(g), g) }
+        if w & 0xc000 == GIVES { if is_known(g) { follow(g) } else { seen[g] |= 16 } }
     }
 }
-// The global that it changes, or 0xffff.
-fn reach(id: u16) -> u16 {
-    mem.deep()
-    if id == VALUE {
-        for i in 0..ids {
-            if seen[i] & 8 != 0 {
-                let g = reach(i)
-                if g != 0xffff { return g }
-            }
-        }
-        return 0xffff
-    }
-    if seen[id] & 64 != 0 { return 0xffff }
-    seen[id] |= 64
-    for w in words(id) {
-        let k = w & 0xc000
-        if k == CHANGE { if seen[w & 0x3fff] & 16 != 0 { return w & 0x3fff } }
-        if k == 0 {
-            let g = reach(w)
-            if g != 0xffff { return g }
-        }
-    }
-    return 0xffff
-}
-// Those that are wrong stay in `looks`. The ones at the same global go together: what is known
-// not to change it is not followed again.
-pub fn sift() {
-    var rest = looks
-    looks = None
-    while let Some(l) = rest {
-        for i in 0..ids { seen[i] &= 8 }
-        follow(l.kind, l.of)
-        var others: Option<ref Look> = None
-        var next = rest
-        while let Some(x) = next {
-            next = x.next
-            if x.kind != l.kind || x.of != l.of {
-                x.next = others
-                others = Some(x)
-            } else if reach(x.what) != 0xffff {
-                x.next = looks
-                looks = Some(x)
-                for i in 0..ids { seen[i] &= ~64 }
-            }
-        }
-        rest = others
-    }
-}
-
-// ---- for the library that is made ahead ----
-// All that function `id` changes, itself or in what it calls, and what its result leads to: ask
-// `is_changed` and `is_given` then. Gives whether it calls what is only known when it runs.
-pub fn all_of(id: u16) -> bool {
-    for i in 0..ids { seen[i] &= 8 }
-    follow(true, id)
+var open_: bool                 // who is called is only known when it runs
+var hit: bool                   // what is looked at is among what is changed
+fn anew(keep: u8) {
+    for x in &seen { x.* &= keep }
     open_ = false
-    changed(id)
-    return open_
+    hit = false
 }
-pub fn is_changed(g: u16) -> bool { return seen[g] & 1 != 0 }
-pub fn is_given(g: u16) -> bool { return seen[g] & 16 != 0 }
-var open_: bool
 fn changed(id: u16) {
     mem.deep()
     if id == VALUE {
@@ -185,7 +132,105 @@ fn changed(id: u16) {
     seen[id] |= 64
     for w in words(id) {
         let k = w & 0xc000
-        if k == CHANGE { seen[w & 0x3fff] |= 1 }
+        if k == CHANGE {
+            let g = &seen[w & 0x3fff]
+            g.* |= 1
+            if g.* & 16 != 0 { hit = true }
+        }
         if k == 0 { changed(w) }
     }
 }
+// Whether the node lies in the arena of the mark: what gave its memory calls what the mark names,
+// and changes a global that the mark has to do with.
+fn comes_to(id: u16, to: u16) -> bool {
+    all_of(id)
+    return seen[to] & 64 != 0
+}
+fn goes_back(l: ref Look, m: ref Look) -> bool {
+    // Who got it may have let what was made stay.
+    if !comes_to(m.by, m.what) { return false }
+    var rest = l.what
+    for g in put.givers {
+        if rest & 1 != 0 && comes_to(g, m.of) {
+            // 1 is what the one changes, 16 what the other does.
+            for x in &seen { x.* = x.* & 8 | (x.* & 1) << 4 }
+            open_ = false
+            hit = l.of != 0xffff && seen[l.of] & 16 != 0
+            changed(m.what)
+            changed(m.line)
+            if hit { return true }
+        }
+        rest >>= 1
+    }
+    return false
+}
+// The same is among them already: a mark may be made at several places, and go at several.
+fn known(l: ref Look, m: ref Look) -> bool {
+    var rest = looks
+    while let Some(x) = rest && let Some(y) = x.next {
+        if x.line == l.line && x.name == l.name && y.name == m.name { return true }
+        rest = y.next
+    }
+    return false
+}
+// Those that are wrong stay in `looks`.
+pub fn sift() {
+    var rest = at_marks()
+    while let Some(l) = rest { rest = at_global(l) }
+}
+// Gives the others.
+fn at_marks() -> Option<ref Look> {
+    var rest = looks
+    looks = None
+    var plain: Option<ref Look> = None
+    while let Some(l) = rest {
+        rest = l.next
+        if l.kind < 2 {
+            l.next = plain
+            plain = Some(l)
+        } else if let Some(m) = rest {
+            rest = m.next
+            if !known(l, m) && goes_back(l, m) {
+                m.next = looks
+                looks = Some(l)
+            }
+        }
+    }
+    return plain
+}
+// The ones at the same global go together: what is known not to change it is not followed again.
+// Gives those behind l at another one.
+fn at_global(l: ref Look) -> Option<ref Look> {
+    anew(8)
+    if l.kind != 0 { follow(l.of) } else { seen[l.of] |= 16 }
+    var others: Option<ref Look> = None
+    var next = Some(l)
+    while let Some(x) = next {
+        next = x.next
+        if x.kind != l.kind || x.of != l.of {
+            x.next = others
+            others = Some(x)
+            continue
+        }
+        changed(x.what)
+        if hit { stays(x) }
+    }
+    return others
+}
+fn stays(x: ref Look) {
+    x.next = looks
+    looks = Some(x)
+    anew(~64)
+}
+
+// ---- for the library that is made ahead ----
+// All that function `id` changes, itself or in what it calls, and what its result leads to: ask
+// `is_changed` and `is_given` then. Gives whether it calls what is only known when it runs.
+pub fn all_of(id: u16) -> bool {
+    anew(8)
+    if id != VALUE { follow(id) }
+    changed(id)
+    return open_
+}
+pub fn is_changed(g: u16) -> bool { return seen[g] & 1 != 0 }
+pub fn is_given(g: u16) -> bool { return seen[g] & 16 != 0 }

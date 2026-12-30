@@ -13,6 +13,7 @@ use names
 use event
 use facts
 use room
+use put
 
 // ---- mistakes ----
 // The first one of a function, by its line, is said once all is known.
@@ -46,13 +47,8 @@ fn found(k: u8, at: u16) -> bool {
 }
 pub fn only() { found(ONLY, lines.line) }
 pub fn unsafe_() { found(UNSAFE, lines.line) }
-fn name(v: Option<ref event.Var>) {
-    if let Some(x) = v && x.name != event.NOBODY {
-        names.show(x.name)
-        return
-    }
-    con.write("a value on its way")
-}
+fn name(v: Option<ref event.Var>) { named(if let Some(x) = v { x.name } else { event.NOBODY }) }
+pub fn named(n: u16) { if n != event.NOBODY { names.show(n) } else { con.write("a value on its way") } }
 fn thing() {
     match other {
         Local(v) => name(Some(v))
@@ -206,12 +202,18 @@ fn backward(v: ref event.Var) {
 }
 // The events that the value made at d comes to.
 const MOST: u8 = 60
-var ways: [MOST]u16
+var ways: []mut u16
 var open: u8
 fn way(i: u16) {
     if open == MOST { say.bad("a function has too many ways") }
     ways[open] = i
     open += 1
+}
+// Gives whether that is the end of it.
+fn deals(i: u16, e: ref event.Ev, v: ref event.Var, d: u16, judge: bool) -> bool {
+    if let Some(m) = going { return goes_with(i, v, m, all[d]) }
+    if judge { meets(i, e, v) } else if uses(e, v) { came(e, d) }
+    return false
 }
 fn forward(d: u16, v: ref event.Var, judge: bool) {
     open = 0
@@ -227,8 +229,7 @@ fn forward(d: u16, v: ref event.Var, judge: bool) {
             low = min(low, i)
             high = max(high, i)
             let e = all[i]
-            if judge { meets(i, e, v) } else if uses(e, v) { came(e, d) }
-            if ends(e, v) { break }
+            if deals(i, e, v, d, judge) || ends(e, v) { break }
             i += 1
             match e {
                 Stop(_) => break
@@ -308,7 +309,7 @@ fn more_steps(n: u8, from: Option<ref event.Edge>, how: u8, way: Option<ref even
 fn lent(to: &mut Row, x: &event.Src, how: u8, way: Option<ref event.Way>, line: u16) {
     match x.of {
         Closure(id) => inside(id, &to, line)
-        Value(_) | Room(_) => {}
+        Value(_) | Room(_) | Held(_) => {}
         _ => {
             var c = x.how
             if how != event.AS_IT_WAS { c = how }
@@ -532,7 +533,7 @@ fn look(l: &event.Loan, what: u16, at: u16, name_: u16) {
         if x.line == at && x.of == of && x.what == what && x.name == name_ { return }
         rest = x.next
     }
-    looks = Some(new facts.Look(looks, given, of, what, name_, at, ""))
+    looks = Some(new facts.Look(looks, u8(given), of, what, name_, at, 0, ""))
 }
 
 // ---- a function ----
@@ -681,6 +682,73 @@ fn leads(i: u16, e: ref event.Ev, change: bool) {
         if let Global(n) = l.of && changes { facts.changes(n) }
     }
 }
+// ---- marks ----
+// Who has a ref that was got while a mark was held may not be used once that went. Each mark is
+// looked at by itself: first the values that are from then, and then, going forward, what else gets
+// one of them. The mask of an event has TODO where such a value is made, and FAR unless that is a
+// node that was just made: then only its own memory is from there, until it gets one of them. What
+// was followed has 4.
+var going: Option<ref event.Mark>
+const TODO: u8 = 1
+const FAR: u8 = 2
+fn gets(e: ref event.Ev, far: u8) { if e.mask == 0 || far & ~e.mask != 0 { e.mask = TODO | far } }
+// What an event does with such a value in v. Gives which function the mark goes to there, or 0xffff.
+fn goes_to(e: ref event.Ev, v: ref event.Var, m: ref event.Mark, far: u8) -> u16 {
+    match e {
+        Def(_, &x) => if has(&x, v) { gets(e, far) }
+        Keep(w, _, _) => if w == v { gets(e, FAR) }
+        Dead(w) => if w == m.v { return m.goes.drop }
+        Use(w, _, to) => if w == m.v { return to }
+        _ => {}
+    }
+    return 0xffff
+}
+// The same for one that was made at d. Gives whether that is the end of it.
+fn goes_with(i: u16, v: ref event.Var, m: ref event.Mark, d: ref event.Ev) -> bool {
+    let far = d.mask & FAR
+    let by = goes_to(all[i], v, m, far)
+    if by == 0xffff { return false }
+    let from = put.from_of(v.ty, far != 0)
+    // Whether it is wrong is known when all functions are.
+    if from != 0 && after(i, v) {
+        looks = Some(new facts.Look(looks, 2, m.lent, u16(from), v.name, d.line, 0, ""))
+        looks = Some(new facts.Look(looks, 3, m.goes.base, m.goes.drop, m.v.name, m.made, by, ""))
+    }
+    return true
+}
+fn from_then(bit: u8) {
+    for e in all {
+        e.mask = 0
+        if let Def(_, &d) = e { for s in &d.srcs { if let Held(b) = s.of && b & bit != 0 { gets(e, if s.part == 0 { FAR } else { 0 }) } } }
+    }
+}
+// Gives whether there was something to do.
+fn goes_on(i: u16) -> bool {
+    let e = all[i]
+    if e.mask & TODO == 0 { return false }
+    e.mask ^= TODO | 4
+    var to: Option<ref event.Var> = None
+    match e {
+        Def(v, _) => to = Some(v)
+        Keep(_, _, v) => to = v
+        _ => {}
+    }
+    if let Some(v) = to {
+        backward(v)
+        forward(i, v, true)
+    }
+    return true
+}
+fn one_mark(m: ref event.Mark) {
+    from_then(1 << (m.v.how >> 5))
+    going = Some(m)
+    var more = true
+    while more {
+        more = false
+        for i in 0..all.len { if goes_on(i) { more = true } }
+    }
+    going = None
+}
 fn wrong(k: u8, at: u16, l: &event.Loan) { if found(k, at) { other = l.of } }
 // It goes to the caller.
 fn gives(f: ref event.Fun, at: u16, l: &event.Loan, views: bool) {
@@ -730,10 +798,16 @@ pub fn function(f: ref event.Fun) {
     bits = mem.some(all.len + 1)
     known = None
     steps = room.steps()
-    mine.all = room.loans(0)
-    theirs.all = room.loans(1)
+    ways = room.ways()
+    mine.all = room.mine()
+    theirs.all = room.theirs()
     spans()
     each(false)
     masks(f)
     each(true)
+    var rest = f.marks
+    while let Some(m) = rest {
+        one_mark(m)
+        rest = m.next
+    }
 }

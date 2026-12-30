@@ -271,7 +271,7 @@ pub let texts: [140]*u8 = [
     "is made by new, so it stands behind ref only: write ref in front of it",
     "is not made by new, so no ref leads to it; end its definition in new and what gives the memory",
     "is a field of all variants; only an enum that ends in new has such",
-    "is made by new, so it can be neither own nor have type parameters",
+    "ends in new, so it can have no type parameters, and with an owner no next",
     "has to be a fn(u16) -> *u8, which gives so many bytes",
     "is made by new, so it cannot hold what has an owner: nobody would close it",
     "behind new stands a variant or a struct with its values",

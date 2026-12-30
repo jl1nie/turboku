@@ -98,14 +98,14 @@ pub fn there(f: u8) -> ref sy.Sym {
 pub fn show(x: u8) {
     mem.deep()
     let t = sy.res(x)
-    let k = sy.kind[t]
+    let k = sy.table.kind[t]
     con.putc(k + 128)
     if k < sy.PTR { return }
     if k == sy.STRUCT || k == sy.ENUM { con.write(spot.spell(sy.name(sy.sym(t)))) } else { con.putn(sy.n(t)) }
     // What a function gets comes before its result.
-    if k == sy.FUN { show(sy.tb[t]) }
-    show(sy.ta[t])
-    if k != sy.FUN { show(sy.tb[t]) }
+    if k == sy.FUN { show(sy.table.tb[t]) }
+    show(sy.table.ta[t])
+    if k != sy.FUN { show(sy.table.tb[t]) }
 }
 pub fn differ(want: u8, have: u8) -> ! {
     spot.where()

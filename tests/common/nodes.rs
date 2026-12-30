@@ -181,7 +181,7 @@ pub const WRONG: &[(&str, &str, &str)] = &[
     ("no node", "fn g(p: ref Parts) {}", "a ref leads to what new makes, and Parts is not made that way"),
     ("global", "var g: ref Ex", "needs a value"),
     ("shared", "enum S { w: u8, A }", "only an enum that ends in new"),
-    ("types", "struct S<T> { a: T } new room.take", "neither own nor have type parameters"),
+    ("types", "struct S<T> { a: T } new room.take", "cannot have type parameters"),
     ("owner", "own struct F { a: u8 } drop c\nfn c(f: F) { let F(_) = f }\nstruct S { a: Option<F> } new room.take", "a node cannot hold what has an owner"),
     ("taker", "struct S { a: u8 } new room.high", "has to be a fn(u16) -> *u8"),
 ];

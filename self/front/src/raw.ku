@@ -11,10 +11,10 @@ pub fn types(a: u8, b: u8) {
     file.byte(a)
     file.byte(b)
     let n = u16(b - a)
-    write(&sy.kind[a], n)
-    write(&sy.ta[a], n)
-    write(&sy.tb[a], n)
-    write((&sy.tn[a]) as *u8, n * 2)
+    write(&sy.table.kind[a], n)
+    write(&sy.table.ta[a], n)
+    write(&sy.table.tb[a], n)
+    write((&sy.table.tn[a]) as *u8, n * 2)
 }
 // Where the first of these is, 0 for none.
 pub fn where(l: Option<ref fr.St>) -> u16 { return ((&l) as *u16).* }

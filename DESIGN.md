@@ -270,7 +270,17 @@ pub fn stay(m: Mark) { let Mark(_, _) = m }
 
 At first a mark knew only how far to go back, two bytes. The stages grew by 87 bytes together, and compiling the compiler takes 0.3% more cycles, mostly for the sources that were added. The least memory left went from 4,406 to 4,266 bytes in `ku-parse`; what comes out is the same.
 
-What this does not find is a `ref` that is used after its memory went. Then it shows what is there now.
+**A `ref` that is used after its memory went.** Inside of one function the compiler finds it (`LANGUAGE.md`, 28, rule 10). It is there to find common mistakes, not to promise that there are none. It found one place in `ku-gen2` itself: the memory of what had been noted about the registers was given back, and read once more right after that. It did no harm, as nothing was put there in between.
+
+| Question | Compared | Taken, and why |
+|---|---|---|
+| How the compiler learns that nodes go with a value | It knows the library; the type says it | The type: `own struct Mark { ... } drop back new take`. So an arena that a program writes itself can say the same, as `mem.ku` does |
+| Which nodes go with a mark | All that were made since; those from the same memory | Those from the same memory: what gives it calls the function that the mark names, and has to do with the same global arena. Otherwise the mark of one arena would forbid the nodes of another |
+| What a `ref` from a function or out of a node counts as | As old as what was handed in; as new | As new. The other would need to know of each function which `ref` its result may be, and one that was missed would be a mistake that nobody tells. What is right and refused can be written with the `ref` taken before the mark |
+| A node in another arena that leads into this one | It counts by itself; with all that its fields lead to by their types | With all. Otherwise a new node could carry a `ref` past the end of the mark. A node just made counts by itself until it gets a `ref` from the time of the mark, as some functions make an empty one and hand it back |
+| A mark of an arena that is a parameter | Not looked at; taken for any arena | Not looked at. Who hands over an arena mostly has a second one for a short time, and then all nodes of the first would be refused |
+| How far to look | One function; all of the program | One function. That is where marks are held, and the ku version has no room for more. `LANGUAGE.md` lists what gets past |
+| A mark that a function gets | It stays; it goes; what that function does | What it does: if it comes to the one that gives back, the mark went |
 
 **The arena of the library.** `lib/arena.ku` has the same form, so that a program can keep nodes without a file of its own with `unsafe`.
 
@@ -309,8 +319,8 @@ This is what it costs:
 | Made with `-O2` | `ku-parse` | `ku-borrow` | `ku-lower` | `ku-opt` | `ku-gen` | `ku-gen2` |
 |---|---|---|---|---|---|---|
 | Code before, bytes | 36,334 | 27,654 | 33,271 | 28,347 | 16,770 | 35,420 |
-| Code now | 38,394 | 31,205 | 37,163 | 32,646 | 20,670 | 38,452 |
+| Code now | 38,476 | 33,896 | 37,152 | 32,646 | 20,670 | 38,453 |
 | Memory left at least, before | 4,595 | 5,829 | 7,548 | 9,601 | 27,345 | 7,609 |
-| Memory left now | 4,678 | 5,590 | 6,813 | 6,985 | 24,210 | 5,041 |
+| Memory left now | 4,160 | 4,184 | 6,824 | 6,446 | 24,210 | 5,040 |
 
 An index is checked now where a pointer was not, and compiling the same programs takes 6% more cycles, 2% of them for looking at the stack. 4KB is what every stage has to have left. Stages made with `-O0` have become too large to compile the compiler. A function may be about as large as before. With the compiler that `ku kit` makes, and `-O0`, 117 statements like `a[1] = a[2] + 3` go into one, where it was 137, but 67 variables with an owner, where it was 62; an `if` may be 36 deep, where it was 28. Before, some that were too large even broke the memory of a stage; now each of them is told. The checks also found two places that read or wrote outside of an array. Splitting the largest functions gave more memory than anything else, as the tree of one function has to be there as a whole.

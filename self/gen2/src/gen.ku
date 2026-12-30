@@ -408,19 +408,17 @@ fn best(site: u8, n: u8, o: u8, a: ref tree.Ex, b: ref tree.Ex) -> bool {
     let s = hold()
     let e = known.room()
     var first: Option<ref ins.Ins> = None
-    var have = false
     var cost: u16 = 0
     var which: u8 = 0
     var wins: u8 = 0
     depth += 1
     for k in 0..n {
         // The later ways go through a temporary: only for want of another one.
-        if have && (depth > 3 || k >= spare[site]) || !live { break }
+        if wins != 0 && (depth > 3 || k >= spare[site]) || !live { break }
         let m = mem.mark()
         if try_(site, k, o, a, b) {
             let c = cost_since(s.last)
-            if !have || c < cost {
-                have = true
+            if wins == 0 || c < cost {
                 which = k
                 wins += 1
                 cost = c
@@ -432,21 +430,22 @@ fn best(site: u8, n: u8, o: u8, a: ref tree.Ex, b: ref tree.Ex) -> bool {
         back(s)
     }
     depth -= 1
-    // What is in them stays until something else is kept.
-    mem.forget(snaps)
-    if !have { return !live }
-    if wins > 1 {
-        // Once more, without what the others left in the memory.
-        arena.back(nodes)
-        depth += 1
-        let r = try_(site, which, o, a, b)
-        depth -= 1
-        return r
+    if wins == 1 {
+        back(e)
+        s.last.next = first
     }
-    arena.stay(nodes)
-    back(e)
-    s.last.next = first
-    return true
+    mem.forget(snaps)
+    if wins == 0 { return !live }
+    if wins == 1 {
+        arena.stay(nodes)
+        return true
+    }
+    // Once more, without what the others left in the memory.
+    arena.back(nodes)
+    depth += 1
+    let r = try_(site, which, o, a, b)
+    depth -= 1
+    return r
 }
 
 fn bare(op: u8) -> ref ins.Ins {

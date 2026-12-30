@@ -33,6 +33,8 @@ mod ranges;
 mod views;
 #[path = "common/nodes.rs"]
 mod nodes;
+#[path = "common/marks.rs"]
+mod marks;
 
 fn home() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -1739,6 +1741,36 @@ fn mistakes_with_nodes() {
                 (!same).then(|| format!("{name}: {}: {} and {got:?}", want.line, want.msg))
             }).collect::<Vec<_>>()
         })).collect();
+        all.into_iter().flat_map(|h| h.join().unwrap()).collect()
+    });
+    assert!(bad.is_empty(), "{}", bad.join("\n"))
+}
+/// Marks of an arena: the same results, and the same mistakes in the same words.
+#[test]
+fn marks_of_arenas() {
+    compiler();
+    let t = project::target("fuzix").unwrap();
+    let whole = |body: &str| format!("{}{body}{}", marks::HEAD, marks::MAIN);
+    let bad: Vec<String> = std::thread::scope(|s| {
+        let right = marks::RIGHT.chunks(marks::RIGHT.len().div_ceil(3)).map(|c| s.spawn(move || {
+            let mut bad = vec![];
+            for (name, body, want) in c {
+                for level in [0, 1, 2] {
+                    let got = with(&compiler().0, &[("main", &whole(body))], level).and_then(|i| run(&i, &["x"]));
+                    if got != Ok((0, want.to_string())) { bad.push(format!("{name} at -O{level}: {got:?}, not {want}")) }
+                }
+            }
+            bad
+        }));
+        let wrong = marks::WRONG.chunks(marks::WRONG.len().div_ceil(2)).map(|c| s.spawn(move || {
+            c.iter().filter_map(|(name, .., body)| {
+                let want = ku::front_for(&whole(body), t).err().unwrap();
+                let got = with(&compiler().0, &[("main", &whole(body))], 0).err();
+                let same = got.as_ref().is_some_and(|g| g.starts_with(&format!("main.ku:{}: {}", want.line, want.msg)));
+                (!same).then(|| format!("{name}: {}: {} and {got:?}", want.line, want.msg))
+            }).collect::<Vec<_>>()
+        }));
+        let all: Vec<_> = right.chain(wrong).collect();
         all.into_iter().flat_map(|h| h.join().unwrap()).collect()
     });
     assert!(bad.is_empty(), "{}", bad.join("\n"))

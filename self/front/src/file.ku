@@ -3,15 +3,15 @@ use os
 use disk
 use str
 use mem
+use sy
 
 var file: Option<os.File>
-const ROOM: u8 = 128
-var buf: [ROOM]u8
+const ROOM: u8 = 128            // of sy.table.buf
 var k: u8
 pub var ids: u16                // numbers given to symbols
 
 pub fn byte(x: u8) {
-    buf[k] = x
+    sy.table.buf[k] = x
     k += 1
     if k == ROOM { sends() }
 }
@@ -20,7 +20,7 @@ fn send(s: []u8) {
     at += u32(s.len)
 }
 fn sends() {
-    send(buf[..u16(k)])
+    send(sy.table.buf[..u16(k)])
     k = 0
 }
 pub fn word(x: u16) {
@@ -36,6 +36,7 @@ pub fn text(s: []u8) {
 }
 pub fn start(path: *u8) {
     file = disk.create(str.from(path))
+    k = 0
     byte('K')
     byte(1)
     word(0)
@@ -67,7 +68,7 @@ pub fn bytes(s: []u8) {
     while rest.len != 0 {
         var n = u16(ROOM - k)
         if n > rest.len { n = rest.len }
-        let to = &buf[k]
+        let to = &sy.table.buf[k]
         for i in 0..n { to[i] = rest[i] }
         k += u8(n)
         if k == ROOM { sends() }
@@ -81,6 +82,6 @@ pub fn closes(high: u16, low: u16, n: u16) {
     k = 0
     word(high)
     word(low)
-    send(buf[..n])
+    send(sy.table.buf[..n])
     file = None
 }
