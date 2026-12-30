@@ -3212,6 +3212,16 @@ impl<'a> FnCx<'a> {
         let (ty, line) = (e.ty.clone(), e.line);
         self.fresh_var(e, ty, line, first)
     }
+    /// The same, and nothing changes it later on.
+    pub(crate) fn still_once(&mut self, e: TE, first: &mut Vec<TS>) -> TE {
+        match e.k {
+            TEK::Local(v) if self.vars[v].mutable => {
+                let (ty, line) = (e.ty.clone(), e.line);
+                self.fresh_var(e, ty, line, first)
+            }
+            _ => self.once(e, first),
+        }
+    }
     pub(crate) fn fresh_var(&mut self, e: TE, ty: Ty, line: u32, first: &mut Vec<TS>) -> TE {
         let v = self.declare(".t", ty.clone(), true, line);
         let me = TE { k: TEK::Local(v), ty, line };
@@ -3321,6 +3331,7 @@ impl<'a> FnCx<'a> {
             t => return err(line, format!("[ .. ] takes a part of an array, a slice, a list or what a pointer points to, found {}", self.cx.show(&t))),
         };
         let lo = match lo {
+            Some(e) if matches!(e.k, TEK::Local(v) if hi.as_ref().is_some_and(|h| self.moves_on(v, &[h]))) => Some(self.fresh_var(e, Ty::U16, line, &mut first)),
             Some(e) => Some(self.once(e, &mut first)),
             None => None,
         };

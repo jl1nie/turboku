@@ -25,11 +25,10 @@ pub fn count_up(n: u16, a: ref fr.Node, b: ref fr.Node, r: ref fr.Loop, l: &mut 
             from = a.val
         }
     }
-    var end = b
-    if b.op != fr.CONST { end = make.once(b, &l) }
     let x = make.declare(t, n, 0)
     let v = fr.local(x)
     make.starts(&l, v, a)
+    let end = make.once(b, &l)
     var op = fr.LT
     if r.op == fr.UNTIL { op = fr.NE }
     let c = make.compare(op, v, end)
@@ -104,8 +103,11 @@ fn source(c: ref links.Chain, e: ref fr.Node) {
         s.a = e.a
         s.b = fr.as_two(e).b
         ends(s.a, s.b)
+        // The steps look at both ends more than once, and in the loop they may change.
         make.firm(s.a)
         make.firm(s.b)
+        s.a = make.once(s.a, &c.before)
+        s.b = make.once(s.b, &c.before)
     } else if sy.k(t) == sy.STRUCT {
         s.kind = ASKED
         if of_next(t) == None { spot.bad(why.FOR_OVER_THIS) }

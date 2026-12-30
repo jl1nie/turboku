@@ -88,6 +88,8 @@ impl FnCx<'_> {
     fn source(&mut self, e: &Expr, out: &mut Vec<TS>) -> Res<Option<Src>> {
         if let EK::Range(lo, hi) = &e.k {
             let (a, b, t) = self.range(lo, hi, e.line)?;
+            // The steps look at both ends more than once, and in the loop they may change.
+            let (a, b) = (self.still_once(a, out), self.still_once(b, out));
             return Ok(Some(Src::Range(a, b, t)));
         }
         let a = self.expr(e)?;

@@ -585,3 +585,54 @@ struct A<T> { n: T } next up
 fn up(a: &mut A<u8>) -> Option<u8> { None }
 fn main() { let a = A(1)
     print("{a.n}") }
+# 18.4 回す範囲の両端は、左から1度だけ、ループの前に決まる
+= 200 201
+fn main() { var i: u8 = 200
+ for k in i..{ i = 3
+ 202 } { print("{k} ") } }
+= 5 6 7
+var g: u8 = 5
+fn e() -> u8 { g = 1
+ return 8 }
+fn main() { for k in g..e() { print("{k} ") } }
+= 1 2
+fn main() { var i: u8 = 5
+ for k in { i = 3
+ 1 }..i { print("{k} ") } }
+= 7 6 5
+fn main() { var i: u8 = 5
+ for k in (i..{ i = 1
+ 8 }).rev() { print("{k} ") } }
+= 5 8 11
+fn main() { var i: u8 = 5
+ for k in (i..{ i = 1
+ 12 }).step_by(3) { print("{k} ") } }
+= 9 8 7 6 5
+fn main() { var k: u8 = 5
+ for i in (k..10).rev() { k = 8
+ print("{i} ") } }
+= 1 4 7
+fn main() { var k: u8 = 1
+ var e: u8 = 10
+ for i in (k..e).step_by(3) { k = 8
+ e = 3
+ print("{i} ") } }
+= x0 2 4
+fn e() -> u8 { print("x")
+ return 5 }
+fn main() { for k in (0..e()).step_by(2) { print("{k} ") } }
+= xy8 6 xy8 7 6 5 xy5 7 xy5 6 7 8
+fn e() -> u8 { print("x")
+ return 5 }
+fn h() -> u8 { print("y")
+ return 9 }
+fn main() { for k in (e()..h()).rev().step_by(2) { print("{k} ") }
+ for k in (e()..h()).rev() { print("{k} ") }
+ for k in (e()..h()).step_by(2) { print("{k} ") }
+ for k in e()..h() { print("{k} ") } }
+= 18
+fn main() { var k: u8 = 2
+ var t: u8 = 0
+ for i in (k..6).rev().map(|x| x + 1) { k = 4
+ t += i }
+ print("{t}") }
