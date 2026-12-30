@@ -82,7 +82,7 @@ const FREE: u8 = 32             // of a struct or enum: nothing in it has an own
 // in the first variant they have names.
 pub struct Field { ty: u8, step: u8, name: u16 } new mem.keep
 pub fn field_at(p: u16) -> ref Field { return ((&p) as *ref Field).* }
-pub fn place(f: ref Field) -> u16 { return (&f.ty) as u16 }
+pub fn place(f: ref Field) -> u16 { return u16((&f.ty) as usize) }
 pub const VALUES: u8 = 1
 pub const COMMON: u8 = 1
 pub const READ: u8 = 1          // how: &T
@@ -122,7 +122,7 @@ pub fn of(n: u16) -> ref Sym { return ((&n) as *ref Sym).* }
 // see image.id in ku-borrow.
 pub const LENT: u8 = 252
 pub fn params(s: ref Sym) -> u16 { return s.pos }
-pub fn at(p: u16) -> u8 { return (p as *u8).* }
+pub fn at(p: u16) -> u8 { return (usize(p) as *u8).* }
 // Where those bits are.
 pub fn said(s: ref Sym) -> u16 {
     var p = params(s)
@@ -144,14 +144,14 @@ pub fn param(p: u16) -> u16 {
 pub fn name(s: ref Sym) -> u16 { return u16(s.what & ABOVE) << 8 | u16(s.low) }
 // The symbols of a file lie together.
 pub fn is_in(s: ref Sym, f: u8) -> bool {
-    let at = (&s.what) as u16
+    let at = u16((&s.what) as usize)
     return at >= spot.files[f].syms && at < spot.files[f + 1].syms
 }
 // One without a name is of none: it counts for the first.
 pub fn file(s: ref Sym) -> u8 {
     var f: u8 = 0
     if name(s) != 0 {
-        let at = (&s.what) as u16
+        let at = u16((&s.what) as usize)
         var p = &spot.files[1]
         while at >= p.syms {
             p += 1

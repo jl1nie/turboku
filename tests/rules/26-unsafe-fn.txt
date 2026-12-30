@@ -5,7 +5,7 @@ fn main() {
  low.poke(1, 2) }
 @ low
 unsafe
-pub unsafe fn poke(at: u16, n: u8) { (at as *u8).* = n }
+pub unsafe fn poke(at: usize, n: u8) { (at as *u8).* = n }
 = 7
 unsafe
 unsafe fn poke(p: *u8, n: u8) { p.* = n }
@@ -109,7 +109,7 @@ fn unsafe_() -> u16 { return 6 }
 # 26.18 `new` の後ろに書く関数は、`unsafe` で始まるファイルにあるものに限る
 ! 3 unsafe
 var pool: [100]u8
-fn here(n: u16) -> *u8 { return &pool[0] }
+fn here(n: usize) -> *u8 { return &pool[0] }
 struct A { n: u16 } new here
 fn main() { let a = new A(1) }
 ! 2 unsafe
@@ -118,10 +118,10 @@ struct A { n: u16 } new low.take
 fn main() { let a = new A(1) }
 @ low
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 ! 3 unsafe
 var pool: [100]u8
-fn here(n: u16) -> *u8 { return &pool[0] }
+fn here(n: usize) -> *u8 { return &pool[0] }
 enum A { N(u16), M } new here
 fn main() { let a = new A.M }
 = 4
@@ -132,7 +132,7 @@ fn main() { let a = new A(4)
 @ low
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 # 26.17 標準ライブラリの危ない関数
 ! 4 unsafe
 use arena

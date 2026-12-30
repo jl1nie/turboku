@@ -12,12 +12,12 @@ pub struct Life { v: ref tree.Var, home: Option<ref Span>, until: Option<ref Spa
 pub struct Span { up: Option<ref Span>, first: u16, last: u16 } new mem.take
 const EACH: u16 = 6
 // Room for so many, which `gone` gives back.
-pub fn room(n: u16) -> []mut Life { return (mem.keep(n * EACH) as *Life)[0..n] }
-pub fn gone(n: u16) { mem.give(n * EACH) }
+pub fn room(n: u16) -> []mut Life { return (mem.keep(usize(n * EACH)) as *Life)[0..n] }
+pub fn gone(n: u16) { mem.give(usize(n * EACH)) }
 // Goes when the nodes of the function go.
 pub fn text() -> []u8 from static {
     let k = load.num()
-    let p = mem.take(k)
+    let p = mem.take(usize(k))
     for i in 0..k { p[i] = load.byte() }
     return p[0..k]
 }

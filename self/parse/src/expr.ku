@@ -494,7 +494,7 @@ fn primary() -> ref fr.Node {
 fn member(x: ref fr.Node, n: u16) -> ref fr.Node {
     var a = x
     if n == token.LEN {
-        if a.op == fr.STR { return fr.number(0, fr.as_text(a).text.len) }
+        if a.op == fr.STR { return fr.number(0, u16(fr.as_text(a).text.len)) }
         var t = make.typed(a)
         if sy.k(t) == sy.PTR && sy.k(sy.to(t)) != sy.STRUCT {
             a = make.deref(a)
@@ -502,8 +502,8 @@ fn member(x: ref fr.Node, n: u16) -> ref fr.Node {
         }
         match sy.k(t) {
             sy.ARR => return fr.number(0, sy.n(t))
-            sy.SLICE => return ops.piece(a, 2, sy.U16)
-            sy.LIST => return make.taken_as(sy.U16, ops.count(make.placed(a)))
+            sy.SLICE => return ops.piece(a, 2, sy.USIZE)
+            sy.LIST => return make.taken_as(sy.USIZE, ops.count(make.placed(a)))
             _ => {}
         }
     }

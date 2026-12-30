@@ -6,23 +6,23 @@ use lend
 
 // What the calls give a function; that is kept.
 pub fn known(id: u16, n: u16) -> ref fr.Known {
-    let spans: []mut fr.Span = (mem.keep(n * sizeof(fr.Span)) as *fr.Span)[0..n]
+    let spans: []mut fr.Span = (mem.keep(usize(n) * sizeof(fr.Span)) as *fr.Span)[0..n]
     return new fr.Known(None, id, 0, 0, 0, 0, None, spans)
 }
-pub fn ends(n: u16) -> []mut fr.Span from static { return (mem.take(n * sizeof(fr.Span)) as *fr.Span)[0..n] }
+pub fn ends(n: usize) -> []mut fr.Span from static { return (mem.take(n * sizeof(fr.Span)) as *fr.Span)[0..n] }
 // The variables of a function by their numbers.
-pub fn vars(n: u16) -> []mut ref fr.Var from static { return (mem.take(n * 2) as *ref fr.Var)[0..n] }
+pub fn vars(n: u16) -> []mut ref fr.Var from static { return (mem.take(usize(n) * 2) as *ref fr.Var)[0..n] }
 // One that `moves` looks after: how it is written, whose it is, and its name.
 pub struct Kept { place: ref fr.Node, of: ref fr.Fun, name: []u8, how: u8 } new lend.take
 // By their numbers, below 256. Most functions have only a few: memory is taken for 16 at a time, until
 // `moves` is done with the function.
 const EACH: u16 = 9
 var blocks: [16]u16
-pub var bytes: u16              // how many that is
+pub var bytes: usize            // how many that is
 fn block(v: u16) {
     if blocks[v >> 4] != 0 { return }
-    blocks[v >> 4] = mem.keep(EACH * 16) as u16
-    bytes += EACH * 16
+    blocks[v >> 4] = u16(mem.keep(usize(EACH * 16)) as usize)
+    bytes += usize(EACH * 16)
 }
 pub fn starts() {
     bytes = 0
@@ -46,7 +46,7 @@ pub struct Act { point: u16, turns: u16, v: u8, how: u8 }
 pub fn acts(n: u16) -> []mut Act from static { return ((&mem.made()[0]) as *Act)[0..n] }
 // What is known of two variables: a + d <= b. Without one it is 0.
 pub struct Fact { a: Option<ref fr.Var>, b: Option<ref fr.Var>, d: i16 }
-pub fn facts(n: u16) -> []mut Fact from static { return (lend.take(n * sizeof(Fact)) as *Fact)[0..n] }
+pub fn facts(n: u16) -> []mut Fact from static { return (lend.take(usize(n) * sizeof(Fact)) as *Fact)[0..n] }
 // The same at another place: how many there are, and whether nothing gets there.
 pub struct State { n: u8, dead: bool, facts: []mut Fact } new lend.take
 pub fn state() -> ref State { return new State(0, true, facts(MOST)) }
@@ -56,9 +56,9 @@ pub const MOST: u16 = 16
 pub struct Way { next: Option<ref Way>, point: u16 } new some
 pub var many: u16
 var stays: bool
-fn some(k: u16) -> *u8 {
-    if stays { return mem.keep(k + many) }
-    return mem.take(k + many)
+fn some(k: usize) -> *u8 {
+    if stays { return mem.keep(k + usize(many)) }
+    return mem.take(k + usize(many))
 }
 // What a loop is left with is kept, as its turns give back what they take.
 pub fn way(next: Option<ref Way>, point: u16, keep: bool) -> ref Way {
@@ -93,6 +93,6 @@ pub fn join(a: ref Way, b: ref Way) {
     p[0] = 0
 }
 // What holds now.
-var now_: u16
+var now_: usize
 pub fn now() -> ref Way { return ((&now_) as *ref Way).* }
-pub fn begins() { now_ = (&way(None, 0, false).next) as u16 }
+pub fn begins() { now_ = (&way(None, 0, false).next) as usize }

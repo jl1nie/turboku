@@ -4,7 +4,7 @@ use disk
 use str
 use say
 
-pub struct In { file: Option<os.File>, n: u16, k: u16, over: bool, buf: [256]u8 }
+pub struct In { file: Option<os.File>, n: usize, k: usize, over: bool, buf: [256]u8 }
 pub var refs: In
 pub var syms: In
 var path: [84]u8

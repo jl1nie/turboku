@@ -21,7 +21,7 @@ fn n(x: u16) { if x < 128 { b(u8(x)) } else { w(x | 0x8000) } }
 pub fn flush() {
     save.bytes(mem.made())
     let was = low
-    low += mem.n
+    low += u16(mem.n)
     if low < was { high += 1 }
     mem.n = 0
 }

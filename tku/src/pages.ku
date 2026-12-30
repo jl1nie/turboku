@@ -7,9 +7,9 @@ use text
 use files
 use proc
 
-var step: u16                   // what goes at once: see start
-const NEAR: u16 = 3000          // so much is around the cursor: more than a screen
-const LOOSE: u16 = 2000         // and so much is free for what is typed
+var step: usize                   // what goes at once: see start
+const NEAR: usize = 3000          // so much is around the cursor: more than a screen
+const LOOSE: usize = 2000         // and so much is free for what is typed
 var origin: [64]u8
 var tail: u32                   // from here on it was not read yet
 var rest: bool                  // if there is anything
@@ -40,12 +40,12 @@ pub fn forget() {
     let _ = os.unlink(temp("a", &b))
     let _ = os.unlink(temp("b", &b))
 }
-pub fn load(name: []u8) -> Result<u16, Error> {
+pub fn load(name: []u8) -> Result<usize, Error> {
     let f = os.open(name, os.READ)? "The file cannot be opened"
     forget()
     format(&origin, "{name}")
     let to = text.room_behind()
-    var n: u16 = 0
+    var n: usize = 0
     loop {
         if n + 512 + LOOSE > to.len {
             rest = true
@@ -64,7 +64,7 @@ pub fn load(name: []u8) -> Result<u16, Error> {
     return Ok(n)
 }
 // As far as the last line that is complete.
-fn whole(s: []u8) -> u16 {
+fn whole(s: []u8) -> usize {
     var n = s.len
     while n != 0 && s[n - 1] != '\n' { n -= 1 }
     if n == 0 { return s.len }
@@ -79,8 +79,8 @@ fn part(f: &os.File, s: []u8) -> bool {
     }
     return true
 }
-fn fill(f: &os.File, to: []mut u8) -> u16 {
-    var n: u16 = 0
+fn fill(f: &os.File, to: []mut u8) -> usize {
+    var n: usize = 0
     while n < to.len {
         let Ok(k) = os.read(&f, to[n..min(n + 512, to.len)]) else { break }
         if k == 0 { break }
@@ -111,12 +111,12 @@ fn all(f: &os.File, s: []u8) -> bool {
     if let Ok(n) = os.write(&f, s) { return n == s.len }
     return false
 }
-fn get(name: []u8, at: u32, to: []mut u8) -> u16 {
+fn get(name: []u8, at: u32, to: []mut u8) -> usize {
     let Ok(f) = os.open(name, os.READ) else { return 0 }
     let Ok(_) = os.lseek(&f, i32(at), os.SEEK_SET) else { return 0 }
     return fill(&f, to)
 }
-fn front_goes(most: u16) -> u16 {
+fn front_goes(most: usize) -> usize {
     var n = text.begin_of(most)
     if n == 0 { n = most }
     if !put("a", above, text.front(n), "") { return 0 }
@@ -125,7 +125,7 @@ fn front_goes(most: u16) -> u16 {
     text.went(n, true)
     return n
 }
-fn end_goes(most: u16) -> bool {
+fn end_goes(most: usize) -> bool {
     var p = text.next_line(text.len - most)
     if p == text.len { p = text.len - most }
     let n = text.len - p
@@ -138,14 +138,14 @@ fn end_goes(most: u16) -> bool {
     return true
 }
 // How long the next piece behind the memory is.
-fn piece() -> u16 {
+fn piece() -> usize {
     if below == 0 { return step }
     var b: [16]u8
     var size: [2]u8
     if get(temp("b", &b), below - 2, &size) != 2 { return 0 }
-    return u16(size[0]) << 8 | u16(size[1])
+    return usize(size[0]) << 8 | usize(size[1])
 }
-fn end_comes(n: u16) -> bool {
+fn end_comes(n: usize) -> bool {
     let to: []mut u8 = text.room_behind()[..n]
     var b: [16]u8
     if below != 0 {
@@ -162,7 +162,7 @@ fn end_comes(n: u16) -> bool {
 }
 fn front_comes() -> bool {
     var n = step
-    if above < u32(n) { n = u16(above) }
+    if above < u32(n) { n = usize(above) }
     let to = text.room_before(n)
     var b: [16]u8
     if get(temp("a", &b), above - u32(n), to) != n { return false }
@@ -178,11 +178,11 @@ fn front_comes() -> bool {
 }
 // Moves the part in memory along, if the cursor is near an end of it. Gives the new place of
 // the cursor.
-pub fn turn(cur: u16) -> Option<u16> {
+pub fn turn(cur: usize) -> Option<usize> {
     var at = cur
     let little = text.free < LOOSE
     if !little && !(more() && text.len - at < NEAR) && !(above != 0 && at < NEAR) { return None }
-    var need: u16 = LOOSE
+    var need: usize = LOOSE
     let down = more() && text.len - at < NEAR
     if down { need += piece() } else if above != 0 && at < NEAR { need += step }
     trouble = false
@@ -216,20 +216,20 @@ fn all_of(f: &os.File, name: []u8, from: u32, n: u32) -> u32 {
     var b: [512]u8
     var done: u32 = 0
     while done < n {
-        var k: u16 = 512
-        if n - done < 512 { k = u16(n - done) }
+        var k: usize = 512
+        if n - done < 512 { k = usize(n - done) }
         k = fill(&g, b[..k])
         if k == 0 || !part(&f, b[..k]) { break }
         done += u32(k)
     }
     return done
 }
-fn text_part(f: &os.File, from: u16, to: u16) -> bool {
+fn text_part(f: &os.File, from: usize, to: usize) -> bool {
     let (a, b) = text.pieces(from, to)
     return part(&f, a) && part(&f, b)
 }
 // The text from one place to another as a file.
-pub fn write(name: []u8, from: u16, to: u16) -> Result<u16, Error> {
+pub fn write(name: []u8, from: usize, to: usize) -> Result<usize, Error> {
     let f = os.creat(name)? "The file cannot be written"
     let ok = text_part(&f, from, to)
     let _ = os.close(f)

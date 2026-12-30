@@ -24,9 +24,9 @@ pub fn load(name: *u8) {
     let n = disk.read(&files.more.file, &start)
     if n != start.len || start[0] != 'L' || start[1] != FORM { say.bad("the code of the library has another form") }
     let size = u16(start[2]) << 8 | u16(start[3])
-    data = mem.bytes(max(size, 6))
+    data = mem.bytes(usize(max(size, 6)))
     disk.go(&files.more.file, 0, 0)
-    if disk.read(&files.more.file, data) != size { say.bad("the code of the library is damaged") }
+    if disk.read(&files.more.file, data) != usize(size) { say.bad("the code of the library is damaged") }
     files.more.at = size
     count = number(4)
     if count > MOST { say.bad("the code of the library is damaged") }

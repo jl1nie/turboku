@@ -24,36 +24,36 @@ fn each(s: []u8, f: &fn(u8)) { for x in s { f(x) } }
 pub const SLICES: (&str, &[(&str, u16)]) = ("", &[
     ("return sum(&g)", 21),
     ("return sum(g[2..4]) * 100 + sum(g[..2]) * 10 + sum(g[5..])", 736),
-    ("let s = g[..]\n return s.len * 100 + sum(tail(tail(s)))", 618),
-    ("let s: []u8 = \"abc\"\n return s.len * 1000 + u16(s[1])", 3098),
-    ("return sum(\"ab\") + \"four\".len + sum(\"abc\"[1..])", 396),
+    ("let s = g[..]\n return u16(s.len) * 100 + sum(tail(tail(s)))", 618),
+    ("let s: []u8 = \"abc\"\n return u16(s.len) * 1000 + u16(s[1])", 3098),
+    ("return sum(\"ab\") + u16(\"four\".len) + sum(\"abc\"[1..])", 396),
     ("let p = &g\n return sum(p[1..4])", 9),
     ("return wide(&w, 1) + wide(w[1..3], 0)", 151),
     ("var s: []mut u8 = g[1..5]\n s[0] = 100\n s = s[..2]\n return sum(s) + u16(g[1])", 203),
     ("var n: u16 = 0\n for p in &g[1..3] { p.* *= 10 }\n for x in g { n += u16(x) }\n return n", 66),
-    ("var n: u16 = 0\n for s in words { n = n * 10 + s.len }\n return n * 1000 + u16(words[1][3])", 48493),
+    ("var n: u16 = 0\n for s in words { n = n * 10 + u16(s.len) }\n return n * 1000 + u16(words[1][3])", 48493),
 ]);
 /// Behind PRE, then the bodies.
 pub const TRAVEL: (&str, &[(&str, u16)]) = ("struct H { name: []u8, n: u8 }\nfn pick(a: []u8, b: []u8, first: bool) -> []u8 from (a, b) { if first { return a }\n return b }\nfn find(c: u8) -> Option<[]u8> { for s in words { if s[0] == c { return Some(s) } }\n return None }\n", &[
-    ("return sum(pick(&g, g[..1], false)) * 100 + pick(\"four\", \"\", true).len", 104),
-    ("let h = H(\"name\", 3)\n var j = h\n j.name = j.name[1..]\n return j.name.len * 100 + h.name.len * 10 + u16(j.name[0] - 'a')", 340),
-    ("match find('w') { Some(s) => return s.len, None => return 9 }", 5),
-    ("match find('x') { Some(s) => return s.len, None => return 9 }", 9),
-    ("var s = g[..3]\n var n: u16 = 0\n each(s, |x| { n += u16(x) + s.len })\n return n", 15),
+    ("return sum(pick(&g, g[..1], false)) * 100 + u16(pick(\"four\", \"\", true).len)", 104),
+    ("let h = H(\"name\", 3)\n var j = h\n j.name = j.name[1..]\n return u16(j.name.len) * 100 + u16(h.name.len) * 10 + u16(j.name[0] - 'a')", 340),
+    ("match find('w') { Some(s) => return u16(s.len), None => return 9 }", 5),
+    ("match find('x') { Some(s) => return u16(s.len), None => return 9 }", 9),
+    ("var s = g[..3]\n var n: u16 = 0\n each(s, |x| { n += u16(x) + u16(s.len) })\n return n", 15),
     ("var i: u16 = 2\n while i < 5 && sum(g[i..]) > 6 { i += 1 }\n return i", 5),
     ("return sum(g[note(1)..note(4)]) + note(sum(g[note(2)..])) * 0 + log", 1447),
 ]);
 /// Behind PRE, then the bodies.
 pub const LISTS: (&str, &[(&str, u16)]) = ("", &[
-    ("for i in 0..9 { l.push(u8(i)) }\n return l.len * 100 + sum(&l)", 510),
+    ("for i in 0..9 { l.push(u8(i)) }\n return u16(l.len) * 100 + sum(&l)", 510),
     ("var n: u16 = 0\n for i in 0..7 { if l.push(1) { n += 1 } }\n return n", 5),
-    ("l.push(3)\n l.push(4)\n match l.pop() { Some(x) => return u16(x) * 10 + l.len, None => return 0 }", 41),
+    ("l.push(3)\n l.push(4)\n match l.pop() { Some(x) => return u16(x) * 10 + u16(l.len), None => return 0 }", 41),
     ("match l.pop() { Some(x) => return 1, None => return 2 }", 2),
-    ("for i in 0..300 { k.push(i) }\n let r = k.push(1)\n var n: u16 = 0\n for x in k { n += x }\n if r { return 0 }\n return n + k.len", 45150),
+    ("for i in 0..300 { k.push(i) }\n let r = k.push(1)\n var n: u16 = 0\n for x in k { n += x }\n if r { return 0 }\n return n + u16(k.len)", 45150),
     ("ps.push(P(300, 4))\n ps.push(P(5, 6))\n ps[0].a += 1\n match ps.pop() { Some(p) => return ps[0].a + p.a * u16(p.b), None => return 0 }", 331),
-    ("full.push(9)\n full[0] = 1\n let n = sum(&full)\n full.clear()\n return n * 10 + full.len", 180),
-    ("var a: [..4]u16\n a.push(1000)\n a.push(200)\n let b = a\n a.push(1)\n return wide(&b, 0) + b.len + wide(&a, 0) + a.len", 2406),
-    ("var a: [3][..4]u8\n a[1].push(5)\n a[note(1)].push(6)\n a[2].push(7)\n return (a[1].len * 10 + a[0].len) * 100 + sum(&a[1]) + sum(&a[2]) + log", 2019),
+    ("full.push(9)\n full[0] = 1\n let n = sum(&full)\n full.clear()\n return n * 10 + u16(full.len)", 180),
+    ("var a: [..4]u16\n a.push(1000)\n a.push(200)\n let b = a\n a.push(1)\n return wide(&b, 0) + u16(b.len) + wide(&a, 0) + u16(a.len)", 2406),
+    ("var a: [3][..4]u8\n a[1].push(5)\n a[note(1)].push(6)\n a[2].push(7)\n return (u16(a[1].len) * 10 + u16(a[0].len)) * 100 + sum(&a[1]) + sum(&a[2]) + log", 2019),
     ("var a: [..4]u8 = []\n for x in g[..2] { a.push(x) }\n for p in &a { p.* += 1 }\n return sum(a[..]) * 10 + sum(a[1..])", 53),
     ("l.push(1)\n l.push(u8(l.len) + 1)\n l.push(u8(note(4)))\n return sum(&l) * 10 + log", 74),
     ("var n: u16 = 0\n each(&g, |x| { if x & 1 == 1 { l.push(x) } })\n loop { match l.pop() { Some(x) => n = n * 10 + u16(x), None => break } }\n return n", 531),
@@ -121,8 +121,8 @@ impl M {
             0 => { let v = self.r.n(300) as u16; (format!("u16({v})"), v) }
             1 => ("x".into(), self.x),
             2 => ("y".into(), self.y),
-            3 => ("s.len".into(), s.len() as u16),
-            4 => ("l.len".into(), self.l.len() as u16),
+            3 => ("u16(s.len)".into(), s.len() as u16),
+            4 => ("u16(l.len)".into(), self.l.len() as u16),
             5 => ("sum(s)".into(), s.iter().map(|b| *b as u16).sum()),
             6 => ("sum(&l)".into(), self.l.iter().map(|b| *b as u16).sum()),
             7 if !s.is_empty() => { let i = self.r.n(s.len() as u64) as usize; (format!("u16(s[{i}])"), s[i] as u16) }
@@ -207,7 +207,7 @@ impl M {
             }
             15 => { let b: u16 = self.bytes().iter().map(|b| *b as u16).sum(); self.x = self.x.wrapping_add(b); "each(s, |b| { x += u16(b) })".into() }
             16 => { let away = self.away(); for v in &mut self.l { *v = v.wrapping_add(1) } self.sync(); format!("{away}for p in &l {{ p.* += 1 }}") }
-            _ => { self.y ^= self.l.len() as u16; "y ^= l.len".into() }
+            _ => { self.y ^= self.l.len() as u16; "y ^= u16(l.len)".into() }
         }
     }
 }

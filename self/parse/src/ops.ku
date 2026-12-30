@@ -94,42 +94,47 @@ fn to_node(t: u8) -> bool {
     let q = if sy.niche(t) != 0 { sy.to(t) } else { t }
     return sy.k(q) == sy.PTR && !kinds.raw(q)
 }
+// An address, or one that may be missing.
+fn address(t: u8) -> bool {
+    let k = sy.k(t)
+    return k == sy.PTR || k == sy.FUN || sy.niche(t) != 0
+}
 pub fn cast(n: ref fr.Node, ty: u8) -> ref fr.Node {
     let k = sy.k(ty)
-    let some = sy.niche(ty) != 0
+    let to = address(ty)
     if to_node(ty) || to_node(n.ty) { spot.bad(why.NO_REF_BY_AS) }
-    let leads = k == sy.PTR || k == sy.FUN
-    if leads || some { bare_() }
-    if n.op == fr.CONST && (k != sy.STRUCT && k != sy.ENUM || some) && (sy.size(ty) <= 2 || sy.long(ty)) {
-        if n.val == 0 && leads { spot.bad(why.NOTHING_IS_AT) }
+    if to { bare_() }
+    // It is a number of one type only.
+    let other = if to { n.ty } else if address(n.ty) { ty } else { sy.USIZE }
+    let of = sy.k(other)
+    if of >= sy.U8 && of <= sy.I32 && sy.res(other) != sy.USIZE { spot.bad(why.POINTERS_CONVERT) }
+    if n.op == fr.CONST && (k != sy.STRUCT && k != sy.ENUM || to) && (sy.size(ty) <= 2 || sy.long(ty)) {
+        if n.val == 0 && to && k != sy.ENUM { spot.bad(why.NOTHING_IS_AT) }
         make.cut(n, ty)
         return n
     }
     make.firm(n)
-    if k == sy.BOOL && make.kind(n) != sy.BOOL { spot.bad(why.TO_GET_A) }
     let from = make.kind(n)
+    if k == sy.BOOL && from != sy.BOOL { spot.bad(why.TO_GET_A) }
     if from == sy.ANY { sy.unify(kinds.unknown(sy.INT), n.ty) }
-    if from >= sy.SLICE && from <= sy.STRUCT || from == sy.VOID || k >= sy.SLICE && k != sy.FUN && !some { spot.bad(why.THIS_DOES_NOT_CONVERT) }
-    if leads && sy.niche(n.ty) != 0 { spot.bad(why.IT_MAY_BE) }
-    // A usize and a u16 are the same word here.
-    if from == k && k == sy.U16 {
-        if n.op == fr.LOCAL { return make.part(n, 0, ty) }
-        n.ty = ty
-        return n
-    }
+    if from >= sy.SLICE && from <= sy.STRUCT || from == sy.VOID || k >= sy.SLICE && !to { spot.bad(why.THIS_DOES_NOT_CONVERT) }
+    if to && k != sy.ENUM && sy.niche(n.ty) != 0 { spot.bad(why.IT_MAY_BE) }
+    if from == k && k == sy.U16 { return same_word(n, ty) }
     return make.taken_as(ty, n)
+}
+// A usize and a u16 are the same word here.
+fn same_word(n: ref fr.Node, ty: u8) -> ref fr.Node {
+    if n.op == fr.LOCAL { return make.part(n, 0, ty) }
+    n.ty = ty
+    return n
 }
 pub fn short(n: ref fr.Node) { if n.ty != fr.LIT && sy.long(n.ty) || n.op == fr.CONST && fr.how(n) == 0 && fr.high(n) != 0 { spot.bad(why.A_32_BIT) } }
 fn wide(n: ref fr.Node) -> ref fr.Node {
     make.integer(n)
     short(n)
-    if n.op == fr.CONST {
-        n.ty = sy.U16
-        return n
-    }
     let k = make.kind(n)
-    if k == sy.U16 || k == sy.I16 { return n }
-    return make.taken_as(sy.U16, n)
+    if n.op == fr.CONST || k == sy.U16 || k == sy.I16 { return same_word(n, sy.USIZE) }
+    return make.taken_as(sy.USIZE, n)
 }
 pub fn option(t: u8) -> u8 {
     let Some(s) = syms.known(token.OPTION) else { return t }
@@ -154,7 +159,7 @@ pub fn move(op: u8, p: ref fr.Node, i: ref fr.Node) -> ref fr.Node {
         }
         return make.node(fr.ADD, p.ty, from, n)
     }
-    if op == fr.SUB { n = fr.one(fr.NEG, sy.U16, n) }
+    if op == fr.SUB { n = fr.one(fr.NEG, sy.USIZE, n) }
     let r = fr.as_two(make.node(fr.ELEM, p.ty, p, n))
     r.val = s
     return kinds.of_two(r)
@@ -163,7 +168,7 @@ pub fn ahead(p: ref fr.Node, i: ref fr.Node) -> ref fr.Node { return move(fr.ADD
 // How many elements a list has, and the room for them.
 pub fn count(l: ref fr.Node) -> ref fr.Node {
     if l.op == fr.LOCAL { fr.as_var(l.a).flags |= fr.VADDR }
-    if sy.table.tn[make.typed(l)] > 255 { return make.part(l, 0, sy.U16) }
+    if sy.table.tn[make.typed(l)] > 255 { return make.part(l, 0, sy.USIZE) }
     return make.tag(l)
 }
 pub fn room(l: ref fr.Node) -> ref fr.Node {
@@ -182,7 +187,7 @@ fn checked(op: u8, i: ref fr.Node, n: ref fr.Node) -> ref fr.Node {
     make.integer(i)
     short(i)
     if i.op == fr.CONST {
-        i.ty = sy.U16
+        i.ty = sy.USIZE
         if n.op == fr.CONST { return i }
     }
     return make.node(op, i.ty, i, n)
@@ -260,7 +265,7 @@ fn laid(x: ref fr.Node, acting: bool, at_once: bool, l: &mut make.List) -> Laid 
         sy.SLICE => {}
         _ => {
             if !kinds.raw(t) { spot.bad(why.WORKS_ON_ARRAYS + u8(!at_once)) }
-            return Laid(a, if a.op == fr.STR { make.word(fr.as_text(a).text.len) } else { make.nothing_at_all() })
+            return Laid(a, if a.op == fr.STR { make.word(u16(fr.as_text(a).text.len)) } else { make.nothing_at_all() })
         }
     }
     var hold = acting && (a.op != fr.LOCAL || fr.as_var(a.a).flags & fr.VMUT != 0)
@@ -270,7 +275,7 @@ fn laid(x: ref fr.Node, acting: bool, at_once: bool, l: &mut make.List) -> Laid 
         hold = true
     } else {
         if !make.simple(a) { a = make.kept(a, &l) }
-        r = Laid(half(a), make.part(a, 2, sy.U16))
+        r = Laid(half(a), make.part(a, 2, sy.USIZE))
     }
     if hold {
         t = first_of(r.a)
@@ -317,7 +322,7 @@ fn later(a: ref fr.Node, end: ref fr.Node, i: ref fr.Node, l: &mut make.List) ->
     } else {
         if !spot.trusted() && !make.simple(n) { n = make.kept(n, &l) }
         p = ahead(p, checked(fr.UPTO, kinds.again(from), n))
-        n = make.node(fr.SUB, sy.U16, n, kinds.again(from))
+        n = make.node(fr.SUB, sy.USIZE, n, kinds.again(from))
     }
     return make.after(&l, pair(p, n))
 }
@@ -412,7 +417,7 @@ pub fn binary(op: u8, a: ref fr.Node, b: ref fr.Node) -> ref fr.Node {
         let p = move(op, a, b)
         // Where that leads nobody knows. To the next stage it is what `as` makes of a number.
         if spot.trusted() { return p }
-        return make.taken_as(kinds.ptr(sy.to(p.ty)), make.taken_as(sy.U16, p))
+        return make.taken_as(kinds.ptr(sy.to(p.ty)), make.taken_as(sy.USIZE, p))
     }
     make.integer(a)
     if op < fr.SHL { make.integer(b) } else {
@@ -512,7 +517,7 @@ pub fn truth(n: ref fr.Node) -> ref fr.Node {
 }
 pub fn text() -> ref fr.Node {
     let n = fr.as_text(fr.bare(fr.STR, kinds.ptr(sy.U8)))
-    n.text = texts.token(u16(lex.size))
+    n.text = texts.token(usize(lex.size))
     lex.next()
     return kinds.of_text(n)
 }
@@ -564,7 +569,7 @@ pub fn nothing(l: &mut make.List, n: ref fr.Node) {
     let zero = match k {
         sy.LIST => Some(count(n))
         sy.BOOL => Some(n)
-        sy.SLICE => Some(make.part(n, 2, sy.U16))
+        sy.SLICE => Some(make.part(n, 2, sy.USIZE))
         sy.ENUM => Some(make.tag(n))
         _ => None
     }

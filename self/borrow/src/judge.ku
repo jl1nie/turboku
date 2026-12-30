@@ -548,12 +548,12 @@ fn spans() {
     for i in 0..all.len {
         match all[i] {
             Def(v, d) => {
-                span(v, i)
+                span(v, u16(i))
                 if v.made < 2 { v.made += 1 }
-                for s in &d.srcs { spans_of(s.of, i) }
+                for s in &d.srcs { spans_of(s.of, u16(i)) }
             }
-            Use(v, _, _) | Return(v, _) | Keep(v, _, _) => span(v, i)
-            At(a) => if let Some(v) = by(a.of) { span(v, i) }
+            Use(v, _, _) | Return(v, _) | Keep(v, _, _) => span(v, u16(i))
+            At(a) => if let Some(v) = by(a.of) { span(v, u16(i)) }
             _ => {}
         }
     }
@@ -646,8 +646,8 @@ fn masks(f: ref event.Fun) {
             Dead(v) => e.mask = bit(event.Root.Local(v))
             Def(_, _) => leads(i, e, false)
             // What is lent of a global may become something else, if the function changes that.
-            Use(_, how, what) => if how == 3 || how != 0 && event.lends { lent_to(i, how, what) }
-            Return(_, _) | Keep(_, _, _) => leaves(f, i)
+            Use(_, how, what) => if how == 3 || how != 0 && event.lends { lent_to(u16(i), how, what) }
+            Return(_, _) | Keep(_, _, _) => leaves(f, u16(i))
             _ => {}
         }
     }
@@ -664,8 +664,8 @@ fn leaves(f: ref event.Fun, i: u16) {
     }
 }
 // change: what is there changes now.
-fn leads(i: u16, e: ref event.Ev, change: bool) {
-    sum(i, &mine)
+fn leads(i: usize, e: ref event.Ev, change: bool) {
+    sum(u16(i), &mine)
     for l in &mine.all[..mine.n] {
         e.mask |= bit(l.of)
         var changes = change
@@ -739,7 +739,7 @@ fn one_mark(m: ref event.Mark) {
     var more = true
     while more {
         more = false
-        for i in 0..all.len { if goes_on(i) { more = true } }
+        for i in 0..all.len { if goes_on(u16(i)) { more = true } }
     }
     going = None
 }

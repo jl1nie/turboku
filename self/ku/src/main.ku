@@ -69,7 +69,7 @@ var ahead: bool
 var alone: bool
 var listed: bool
 fn options(args: []*u8) {
-    var i: u16 = 1
+    var i: usize = 1
     while i < args.len {
         let a = str.from(args[i])
         i += 1

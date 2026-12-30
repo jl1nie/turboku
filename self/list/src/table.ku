@@ -6,4 +6,4 @@ use mem
 // in assembly or in the library made ahead. at: the address, of G the size.
 pub struct Sym { kind: u8, at: u16, name: []u8 }
 // So many, of which nothing is set.
-pub fn room(n: u16) -> []mut Sym { return (mem.keep(n * sizeof(Sym)) as *Sym)[0..n] }
+pub fn room(n: u16) -> []mut Sym { return (mem.keep(usize(n) * sizeof(Sym)) as *Sym)[0..n] }

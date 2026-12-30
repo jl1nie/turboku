@@ -15,5 +15,5 @@ fn main() {
     for n in It(Some(&a)) { con.putn(u16(n.v)) }
     let it = It(Some(&b))
     con.putn(It(Some(&a)).map(|n| n.v).sum())
-    con.putn(It(Some(&a)).filter(|n| n.v != 2).count())
+    con.putn(u16(It(Some(&a)).filter(|n| n.v != 2).count()))
 }

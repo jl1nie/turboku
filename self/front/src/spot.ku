@@ -30,7 +30,7 @@ pub fn spell(n: u16) -> []u8 {
     let size = at[1] - at[0]
     // The first stage had all of them in memory: it is not far.
     disk.go(&tokens, text_at, count * 2 + 2 + at[0])
-    let p = mem.spare(size)
+    let p = mem.spare(usize(size))
     disk.read(&tokens, p[0..size])
     moved = true
     return p[0..size]

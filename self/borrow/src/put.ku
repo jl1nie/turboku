@@ -326,7 +326,7 @@ pub fn spell(n: u16) {
     file.text(spot.spell(n))
 }
 fn items(l: Option<ref fr.Item>) {
-    n(fr.items(l).count())
+    n(u16(fr.items(l).count()))
     for a in fr.items(l) {
         ex(a.a)
     }

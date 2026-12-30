@@ -105,7 +105,7 @@ fn down(k: u8) {
 fn keys() -> bool {
     for i in 0..16 { if held[i] != 0 { held[i] -= 1 } }
     var b: [16]u8
-    var n: u16 = 0
+    var n: usize = 0
     if let Ok(k) = tty.read(&b) { n = k }
     if n == 0 && after == 1 { return false }
     for c in b[..n] {
@@ -319,15 +319,15 @@ fn test() {
     print("{on} points are on\n")
 }
 // Gives how many bytes it has.
-fn load(name: []u8) -> Result<u16, u8> {
+fn load(name: []u8) -> Result<usize, u8> {
     let f = os.open(name, os.READ)?
-    var to = START
+    var to = usize(START)
     while to < mem.len {
         let n = os.read(&f, mem[to..])?
         if n == 0 { break }
         to += n
     }
-    return Ok(to - START)
+    return Ok(to - usize(START))
 }
 fn main(args: []*u8) -> u8 {
     for i in 0..80 { mem[i] = digits[i] }
@@ -337,7 +337,7 @@ fn main(args: []*u8) -> u8 {
     }
     pc = START
     let testing = args.len > 1 && str.eq(str.from(args[1]), "-t")
-    let k = 1 + u16(testing)
+    let k = 1 + usize(testing)
     var name: []u8 = "BRICKS"
     if args.len > k {
         name = str.from(args[k])

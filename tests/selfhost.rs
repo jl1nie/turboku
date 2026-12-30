@@ -1078,7 +1078,7 @@ fn the_library_made_ahead() {
     };
     assert_eq!(wrong("pub var x: u8\n"), "a variable for others cannot be made ahead in own.ku\n");
     assert_eq!(wrong("pub fn id<T>(x: T) -> T { return x }\n"), "a function for any type cannot be made ahead in own.ku\n");
-    assert_eq!(wrong("struct N { a: u8 } new take\nvar p: [9]u8\nfn take(n: u16) -> *u8 { return &p[0] }\n"), "what new makes cannot be made ahead in own.ku\n");
+    assert_eq!(wrong("struct N { a: u8 } new take\nvar p: [9]u8\nfn take(n: usize) -> *u8 { return &p[0] }\n"), "what new makes cannot be made ahead in own.ku\n");
 }
 /// `ku -O0` takes the library made ahead, but not when the program has a file in place of one of it.
 #[test]
@@ -1268,7 +1268,7 @@ fn with_fences() -> Stages {
     let t = std::fs::read_to_string(&p).unwrap();
     let open = "pub fn write(p: *u8, n: u16) {";
     assert!(t.contains(open));
-    std::fs::write(&p, t.replace(open, &format!("{open}\n (0xfe00 as *u16).* = p as u16\n (0xfe02 as *u16).* = n\n (0xfe04 as *u16).* = 0\n"))).unwrap();
+    std::fs::write(&p, t.replace(open, &format!("{open}\n (0xfe00 as *usize).* = p as usize\n (0xfe02 as *u16).* = n\n (0xfe04 as *u16).* = 0\n"))).unwrap();
     let stage = |n: &str| Image::fuzix(Project::open(&dir.join(n)).unwrap().build(&small()).unwrap().code);
     let c = Stages { lex: stage("lex"), parse: stage("parse"), borrow: stage("borrow"), lower: stage("lower"), opt: stage("opt"), gen1: stage("gen"), gen2: stage("gen2"), link: stage("link"), cache: stage("cache"), list: stage("list") };
     std::fs::remove_dir_all(&dir).unwrap();
@@ -1802,7 +1802,7 @@ fn marks_of_arenas() {
 #[test]
 fn mistakes_that_are_found_at_the_end() {
     let main = "use far\nfn main() { far.start() }\n";
-    let mark = "unsafe\nuse arena\nuse con\nstruct Num { v: u8, line: u16 } new tree\nvar trees: arena.Arena\nvar room: [100]u8\nfn tree(n: u16) -> *u8 { return arena.take(&trees, n) }\npub fn start() {\n trees = arena.new(&room)\n let m = arena.mark(&trees)\n let a = new Num(1, 3)\n arena.back(m)\n con.putn(a.line)\n}\n";
+    let mark = "unsafe\nuse arena\nuse con\nstruct Num { v: u8, line: u16 } new tree\nvar trees: arena.Arena\nvar room: [100]u8\nfn tree(n: usize) -> *u8 { return arena.take(&trees, n) }\npub fn start() {\n trees = arena.new(&room)\n let m = arena.mark(&trees)\n let a = new Num(1, 3)\n arena.back(m)\n con.putn(a.line)\n}\n";
     let many = |n: usize, last: &str| {
         let all = |f: &dyn Fn(usize) -> String| (0..n).map(f).collect::<String>();
         let vars = (0..8).map(|i| format!("var v{i}: u8\n")).collect::<String>();
@@ -1936,7 +1936,7 @@ fn many_calls_during_a_view() {
 #[test]
 fn behind_a_pointer() {
     let t = project::target("fuzix").unwrap();
-    let head = "enum E { A(u16), B }\nstruct S { e: E, n: u16 }\nvar g: E\nvar s: S\nvar o: Option<u16>\nvar l: [..4]u8\nvar a: [4]u8\nfn take(s: []u8) -> u16 { return s.len }\n";
+    let head = "enum E { A(u16), B }\nstruct S { e: E, n: u16 }\nvar g: E\nvar s: S\nvar o: Option<u16>\nvar l: [..4]u8\nvar a: [4]u8\nfn take(s: []u8) -> u16 { return u16(s.len) }\n";
     let raw = [
         "fn f(p: *E) -> u16 {\nmatch p { A(n) => return n, B => return 0 }\n}",
         "fn f(p: *E) -> u16 {\nmatch p.* { A(n) => return n, B => return 0 }\n}",
@@ -1946,16 +1946,16 @@ fn behind_a_pointer() {
         "fn f(p: *E) -> u16 {\nlet A(n) = p else { return 0 }\nreturn n\n}",
         "fn f(p: *E) {\nwhile let A(n) = p { g = A(n) }\n}",
         "fn f(p: *Option<u16>) -> u16 {\nif let Some(n) = p { return n }\nreturn 0\n}",
-        "fn f(p: *[4]u8) -> u16 {\nlet s = p[..]\nreturn s.len\n}",
-        "fn f(p: *[4]u8) -> u16 {\nlet s = p[1..3]\nreturn s.len\n}",
-        "fn f(p: *u8) -> u16 {\nlet s = p[0..3]\nreturn s.len\n}",
-        "fn f(p: *[..4]u8) -> u16 {\nlet s = p[..]\nreturn s.len\n}",
+        "fn f(p: *[4]u8) -> u16 {\nlet s = p[..]\nreturn u16(s.len)\n}",
+        "fn f(p: *[4]u8) -> u16 {\nlet s = p[1..3]\nreturn u16(s.len)\n}",
+        "fn f(p: *u8) -> u16 {\nlet s = p[0..3]\nreturn u16(s.len)\n}",
+        "fn f(p: *[..4]u8) -> u16 {\nlet s = p[..]\nreturn u16(s.len)\n}",
         "fn f(p: *[4]u8) -> u16 {\nreturn take(p)\n}",
         "fn f(p: *[..4]u8) -> u16 {\nreturn take(p)\n}",
         "fn f(p: *[..4]u8) {\np.push(3)\n}",
         "fn f(p: *[..4]u8) {\np.clear()\n}",
         "fn f(p: *[..4]u8) -> u16 {\nif let Some(n) = p.pop() { return u16(n) }\nreturn 0\n}",
-        "fn f(p: *[..4]u8) -> u16 {\nreturn p.len\n}",
+        "fn f(p: *[..4]u8) -> u16 {\nreturn u16(p.len)\n}",
         "fn f(p: *u8) -> u8 {\nreturn p[1]\n}",
         "fn f(p: *S) {\np.n = 1\n}",
         "fn f(p: *S) -> *u16 {\nreturn &p.n\n}",
@@ -1965,14 +1965,14 @@ fn behind_a_pointer() {
         "fn f(p: &E) -> u16 {\nmatch p { A(n) => return n, B => return 0 }\n}",
         "fn f(p: &mut E) {\nmatch p { A(&mut n) => n = 3, B => {} }\n}",
         "fn f(p: &E) -> u16 {\nif let A(n) = p { return n }\nreturn 0\n}",
-        "fn f(p: &[4]u8) -> u16 {\nlet s = p[..]\nreturn s.len\n}",
+        "fn f(p: &[4]u8) -> u16 {\nlet s = p[..]\nreturn u16(s.len)\n}",
         "fn f(p: &mut [..4]u8) {\np.push(3)\n}",
         "fn f() -> u16 {\nlet p = &g\nmatch p { A(n) => return n, B => return 0 }\n}",
-        "fn f() -> u16 {\nlet p = &a\nlet s = p[..]\nreturn s.len\n}",
+        "fn f() -> u16 {\nlet p = &a\nlet s = p[..]\nreturn u16(s.len)\n}",
         "fn f() -> u16 {\nreturn take(&a) + take(&l) + take(a[1..]) + take(\"abc\")\n}",
         "fn f() {\nlet p = &l\np.push(3)\n}",
-        "fn f(p: *[4]u8) -> u16 {\nreturn p.len\n}",
-        "fn f() -> u16 {\nlet p = &g\nlet s = format(&a, \"x\")\nreturn s.len + take(s[..1])\n}",
+        "fn f(p: *[4]u8) -> u16 {\nreturn u16(p.len)\n}",
+        "fn f() -> u16 {\nlet p = &g\nlet s = format(&a, \"x\")\nreturn u16(s.len) + take(s[..1])\n}",
     ];
     let bad: Vec<String> = std::thread::scope(|s| {
         let all: Vec<_> = raw.iter().map(|b| (*b, true)).chain(safe.iter().map(|b| (*b, false))).collect();
@@ -2747,7 +2747,7 @@ fn a_large_function_before_many_others() {
             let n = next.fetch_add(3, std::sync::atomic::Ordering::Relaxed);
             if n > 150 { break }
             let large: String = (0..n).map(|k| format!("  a[{}] = a[{}] + {k}\n", k % 8, (k + 1) % 8)).collect();
-            let src = format!("use con\nvar a: [8]u16\nfn f() {{\n{large}}}\n{others}fn main() {{ f()\n con.putn(a[3])\n con.putc(' ')\n let s: []u8 = \"four\"\n con.putn({}.len) }}\n", call(0));
+            let src = format!("use con\nvar a: [8]u16\nfn f() {{\n{large}}}\n{others}fn main() {{ f()\n con.putn(a[3])\n con.putc(' ')\n let s: []u8 = \"four\"\n con.putn(u16({}.len)) }}\n", call(0));
             match with(&compiler().0, &[("main", &src)], 0) {
                 Ok(i) => {
                     let r = ku::compile_for(&src, &small(), project::target("fuzix").unwrap()).unwrap();
@@ -2872,7 +2872,7 @@ fn mistakes_with_integers() {
         ("var b = 40000; b = -1", "does not fit", "does not fit"),
         ("var b = 3000000000; b = -1", "does not fit", "does not fit"),
     ] {
-        let src = format!("fn main(args: []*u8) {{\n    let n: u16 = args.len\n    var a: u16 = n\n    {line}\n    print(\"{{a}}\")\n}}\n");
+        let src = format!("fn main(args: []*u8) {{\n    let n = u16(args.len)\n    var a: u16 = n\n    {line}\n    print(\"{{a}}\")\n}}\n");
         for o in [Options::default(), small()] {
             let e = ku::compile_for(&src, &o, project::target("fuzix").unwrap()).err().unwrap_or_else(|| panic!("{line}: taken"));
             assert!(e.msg.contains(rust) && e.line == 4, "{line}: {e:?}")

@@ -10,7 +10,7 @@ use files
 use str
 use stops
 
-pub const PATH: u16 = 64
+pub const PATH: usize = 64
 pub var home: *u8 = "/usr/lib/ku"
 pub var primary: [PATH]u8       // compiled in place of what is in the window
 pub var args: [PATH]u8
@@ -21,7 +21,7 @@ pub var debug: bool             // it runs to stop at statements: the instructio
 pub const LINES: u8 = 3
 // The window with messages below the text.
 pub var said: [640]u8
-pub var count: u16
+pub var count: usize
 pub var many: u8                // messages with a place in a file
 pub var now: u8                 // the one of them that is looked at
 pub fn clear() {
@@ -30,8 +30,8 @@ pub fn clear() {
     now = 0
 }
 // Where message k starts.
-fn start(k: u8) -> u16 {
-    var i: u16 = 0
+fn start(k: u8) -> usize {
+    var i: usize = 0
     var left = k
     while left != 0 && i < count {
         if said[i] == '\n' { left -= 1 }
@@ -91,7 +91,7 @@ pub fn source() -> []u8 {
 }
 // The name of the program, a line, and the folders with sources, each on a line.
 var where: [400]u8
-var known: u16
+var known: usize
 fn learn() -> bool {
     var list: [6]Option<*u8>
     list[0] = Some("-p")
@@ -101,7 +101,7 @@ fn learn() -> bool {
     return proc.wait(c).code == 0
 }
 // Runs ku with these, the folder of the compiler and the source.
-fn start_ku(list: []Option<*u8>, from: u16) -> Result<proc.Child, u8> {
+fn start_ku(list: []Option<*u8>, from: usize) -> Result<proc.Child, u8> {
     var ku: [PATH]u8
     format(&ku, "{home}/ku")
     var file: [PATH]u8
@@ -121,7 +121,7 @@ fn start_ku(list: []Option<*u8>, from: u16) -> Result<proc.Child, u8> {
 }
 // Line k of what is known.
 fn line(k: u8) -> []u8 {
-    var at: u16 = 0
+    var at: usize = 0
     var left = k
     while left != 0 && at < known {
         if where[at] == '\n' { left -= 1 }
@@ -179,7 +179,7 @@ fn ask(s: []u8) -> Result<proc.Child, u8> {
     format(&how, "-O{level}")
     var list: [6]Option<*u8>
     list[0] = Some(&how[0])
-    var n: u16 = 1
+    var n: usize = 1
     if alone {
         list[1] = Some("-k")
         n = 2
@@ -224,26 +224,26 @@ pub fn compile() -> bool {
     return ok
 }
 // The file and the line that message m starts with, like "main.ku:12: ...".
-pub fn place(m: u8, name: []mut u8) -> u16 {
+pub fn place(m: u8, name: []mut u8) -> usize {
     let at = start(m)
     var k = at
     while k < count && said[k] != ':' && said[k] != ' ' && said[k] != '\n' { k += 1 }
     if k < at + 4 || k >= count || said[k] != ':' || said[k - 3] != '.' && said[max(k, 5) - 5] != '.' || k - at + 1 > name.len { return 0 }
     for i in at..k { name[i - at] = said[i] }
     name[k - at] = 0
-    var n: u16 = 0
+    var n: usize = 0
     k += 1
     while k < count && said[k] >= '0' && said[k] <= '9' {
-        n = n * 10 + u16(said[k]) - '0'
+        n = n * 10 + usize(said[k]) - '0'
         k += 1
     }
     return n
 }
 // ---- the program runs ----
 // The end of what it wrote, for the user screen.
-const KEPT: u16 = 1024
+const KEPT: usize = 1024
 var kept: [KEPT]u8
-var at: u16
+var at: usize
 var full: bool
 fn keep(s: []u8) {
     for c in s {
@@ -338,7 +338,7 @@ pub fn go_on(c: &proc.Child, how: u8) {
     proc.tell(&c, &what)
 }
 // What it writes, until it stops: where. None when it has ended.
-pub fn follow(c: &proc.Child, shown: bool) -> Option<u16> {
+pub fn follow(c: &proc.Child, shown: bool) -> Option<usize> {
     var note: [17]u8
     var k: u16 = 0
     var got: [64]u8
@@ -348,7 +348,7 @@ pub fn follow(c: &proc.Child, shown: bool) -> Option<u16> {
             if k > 2 || k == 0 && b == 27 || k == 1 && b == 0 || k == 2 && b == 'D' {
                 note[k] = b
                 k += 1
-                if k == note.len { return Some(u16(note[13]) << 8 | u16(note[14])) }
+                if k == note.len { return Some(usize(note[13]) << 8 | usize(note[14])) }
                 continue
             }
             if k != 0 {

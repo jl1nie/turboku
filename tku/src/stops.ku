@@ -5,11 +5,11 @@ use files
 pub const MOST: u8 = 8
 const NAME: u8 = 32
 // at: where in the program that is; 0: not known.
-struct Stop { line: u16, at: u16, here: bool, file: [NAME]u8 }
+struct Stop { line: usize, at: usize, here: bool, file: [NAME]u8 }
 var all: [MOST]Stop
 pub var count: u8
 pub var here: u8                // how many are in the file in the window
-pub var now: u16                // the line of that file where the program waits, or 0
+pub var now: usize                // the line of that file where the program waits, or 0
 fn base(path: []u8) -> []u8 { return path[files.folder(path)..] }
 // Another file is in the window.
 pub fn turn(path: []u8) {
@@ -22,12 +22,12 @@ pub fn turn(path: []u8) {
         here += u8(s.here)
     }
 }
-pub fn is_at(line: u16) -> bool {
+pub fn is_at(line: usize) -> bool {
     if here != 0 { for i in 0..count { if all[i].here && all[i].line == line { return true } } }
     return false
 }
 // Sets one there, or takes it away. False when there are too many.
-pub fn set(path: []u8, line: u16) -> bool {
+pub fn set(path: []u8, line: usize) -> bool {
     for i in 0..count {
         if all[i].here && all[i].line == line {
             count -= 1
@@ -37,7 +37,7 @@ pub fn set(path: []u8, line: u16) -> bool {
         }
     }
     let n = base(path)
-    if count == MOST || n.len >= u16(NAME) { return false }
+    if count == MOST || n.len >= usize(NAME) { return false }
     let s = &all[count]
     s.line = line
     s.at = 0
@@ -48,14 +48,14 @@ pub fn set(path: []u8, line: u16) -> bool {
     return true
 }
 // Behind this line k lines have come; `front`: before the line itself.
-pub fn came(line: u16, k: u16, front: bool) {
+pub fn came(line: usize, k: usize, front: bool) {
     for i in 0..count {
         let s = &all[i]
         if s.here && (s.line > line || front && s.line == line) { s.line += k }
     }
 }
 // k of them are gone.
-pub fn went(line: u16, k: u16) {
+pub fn went(line: usize, k: usize) {
     for i in 0..count {
         let s = &all[i]
         if s.here && s.line > line { s.line = max(s.line - min(k, s.line), line) }
@@ -64,14 +64,14 @@ pub fn went(line: u16, k: u16) {
 // What the listing says: this line of a file begins there. A line that begins more than once
 // is taken where it does so first.
 pub fn forget() { for i in 0..count { all[i].at = 0 } }
-pub fn learn(file: []u8, line: u16, at: u16) {
+pub fn learn(file: []u8, line: usize, at: usize) {
     for i in 0..count {
         let s = &all[i]
         if s.line == line && s.at == 0 && str.eq(str.until(&s.file, 0), file) { s.at = at }
     }
 }
 // A line of the file in the window where the program cannot stop, or 0.
-pub fn lost() -> u16 {
+pub fn lost() -> usize {
     for i in 0..count { if all[i].here && all[i].at == 0 { return all[i].line } }
     return 0
 }

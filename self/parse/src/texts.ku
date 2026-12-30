@@ -3,7 +3,7 @@ unsafe
 use mem
 
 // That of the token at hand, which lies in what is free.
-pub fn token(n: u16) -> []u8 from static {
+pub fn token(n: usize) -> []u8 from static {
     let to = mem.take(n)
     // With room for both, so that neither lies on the other.
     let from = mem.spare(n)

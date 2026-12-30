@@ -213,7 +213,7 @@ fn call(what: u16, args: Option<ref fr.Item>, ty: u8) {
     for a in fr.items(args) { ex(a.a) }
 }
 fn count(l: Option<ref fr.Item>) -> u16 {
-    return fr.items(l).count()
+    return u16(fr.items(l).count())
 }
 fn env_of(args: Option<ref fr.Item>) -> u16 {
     var last = false
@@ -559,7 +559,7 @@ fn carry(k: u8, x: Both, y: Both) -> Both {
 }
 fn help(name: []u8) {
     op(form.HELP, 2)
-    n(name.len)
+    n(u16(name.len))
     for c in name { b(c) }
 }
 // A routine of the runtime that gives 32 bits.

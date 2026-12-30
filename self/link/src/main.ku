@@ -136,8 +136,8 @@ fn sizes(name: *u8) -> u16 {
     files.get(&files.syms)
     symbols = files.word(&files.syms)
     files.word(&files.syms)
-    where = mem.bytes(symbols * 2)
-    how = mem.bytes(symbols)
+    where = mem.bytes(usize(symbols) * 2)
+    how = mem.bytes(usize(symbols))
     for h in &how { h.* = 0 }
     let end = record_all()
     files.close(&files.syms, name, 's')
@@ -179,7 +179,7 @@ fn main(args: []*u8) -> u8 {
     parts.load(args[2])
     var tidy = false
     var kur: Option<*u8> = None
-    var i: u16 = 3
+    var i: usize = 3
     while i < args.len {
         let a = str.from(args[i])
         if str.eq(a, "-m") && i + 1 < args.len {

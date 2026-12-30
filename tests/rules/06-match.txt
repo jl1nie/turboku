@@ -695,7 +695,7 @@ fn main() { f(None)
 enum E { A(u8), B(u8), C([]u8) }
 fn f(e: E) -> u16 { match e {
   A(n) | B(n) => return u16(n)
-  C(s) => return s.len } }
+  C(s) => return u16(s.len) } }
 fn main() { let s: []u8 = "1234567"
  print("{f(A(3))} {f(B(3))} {f(C(s))}") }
 = 1 2

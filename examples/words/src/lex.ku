@@ -15,7 +15,7 @@ pub fn next(l: &mut Lexer) -> Option<Token> {
     while l.src.len != 0 && l.src[0] == ' ' { l.src = l.src[1..] }
     if l.src.len == 0 { return None }
     let k = kind(l.src[0])
-    var n: u16 = 1
+    var n: usize = 1
     if k != Kind.Mark {
         while n < l.src.len && l.src[n] != ' ' && kind(l.src[n]) == k { n += 1 }
     }

@@ -27,7 +27,7 @@ var lives: u16
 fn there_is(i: u16) -> u16 { return u16(live[i]) }
 
 // ---- what is done at the points ----
-const ACT: u16 = 6             // bytes of one
+const ACT: usize = 6             // bytes of one
 pub const DROP: u8 = 1
 pub const FLAG: u8 = 2          // the loop at the point `turns` begins: v is not given away
 pub const MARK: u8 = 3          // it is, before a break
@@ -51,7 +51,7 @@ fn clear(p: u16) {
         }
     }
     count = k
-    mem.n = k * ACT
+    mem.n = usize(k) * ACT
 }
 // ---- mistakes ----
 fn head() {
@@ -173,7 +173,7 @@ fn use_(v: u16, take: bool) {
 fn happens() {
     for i in 0..uses {
         let v = seen[i]
-        var n: u16 = 0
+        var n: usize = 0
         if taken[i] { n = (0..uses).filter(|j| seen[j] == v).count() }
         if n > 1 || is_pending(v) {
             bad(u16(v), "is given away and used in the same expression")
@@ -509,8 +509,8 @@ pub fn function(it: u16, first_line: u16) -> bool {
     pos = 0
     count = 0
     point = 0
-    at = mem.numbers(room.many)
-    live = mem.some(room.many)
+    at = mem.numbers(usize(room.many))
+    live = mem.some(usize(room.many))
     for x in &at { x.* = 0 }
     lives = 0
     uses = 0

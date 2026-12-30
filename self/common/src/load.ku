@@ -10,7 +10,7 @@ var file: Option<os.File>
 var buf: [rooms.IN]u8           // 256 at most
 var at: u8                      // the next one in buf, and what is behind the last: 0 after 256
 var end: u8                     // the same as `at` when all are read
-var len: u16                    // how many came
+var len: usize                  // how many came
 var base: u32                   // behind buf in the file, which may be longer than a word can say
 var start: u32
 pub fn open(name: *u8) {
@@ -58,7 +58,7 @@ fn more() -> u8 {
 // Many at once, to where they belong.
 pub fn bytes(to: []mut u8) {
     let n = to.len
-    var k: u16 = 0
+    var k: usize = 0
     while k < n && at != end {
         to[k] = byte()
         k += 1
@@ -79,7 +79,7 @@ pub fn num() -> u16 {
 }
 // Kept for good.
 pub fn text() -> []u8 from static {
-    let to = mem.bytes(num())
+    let to = mem.bytes(usize(num()))
     for c in &to { c.* = byte() }
     return to
 }

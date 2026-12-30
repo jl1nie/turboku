@@ -295,7 +295,7 @@ let o: Option<[]u8> = Some(a[..2])
  print("{a[1]}{q.*}")"#, ""),
     ("the global gets another one", r#"!fn other() -> u16 { kept = "xyz"
  return 0 }
-fn both(s: []u8, n: u16) -> u16 { return s.len * 10 + n }
+fn both(s: []u8, n: u16) -> usize { return s.len * 10 + usize(n) }
 fn main() { print("{both(kept, other())}") }"#, ""),
     ("a place that waits for its value", r#"!fn set() -> u8 { g[2] = 1
  return 0 }

@@ -9,8 +9,8 @@ fn main() {
 @ room
 unsafe
 var pool: [100]u8
-pub var used: u16
-pub fn take(n: u16) -> *u8 {
+pub var used: usize
+pub fn take(n: usize) -> *u8 {
     let p = &pool[used]
     used += n
     return p
@@ -31,7 +31,7 @@ fn main() { }
 @ room
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 # 28.2 ノードは `ref` でだけ扱う。`ref` は必ずノードを指す
 ! 3 node
 use room
@@ -41,7 +41,7 @@ fn main() { }
 @ room
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 ! 3 node
 use room
 struct S { a: u8 } new room.take
@@ -50,7 +50,7 @@ fn main() { }
 @ room
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 ! 2 node
 struct S { a: u8 }
 fn f(s: ref S) { }
@@ -63,7 +63,7 @@ fn main() { var s: ref S; f(s) }
 @ room
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 = 2 true
 use room
 struct S { a: u8, next: Option<ref S> } new room.take
@@ -77,8 +77,8 @@ fn main() {
 @ room
 unsafe
 var pool: [100]u8
-var used: u16
-pub fn take(n: u16) -> *u8 {
+var used: usize
+pub fn take(n: usize) -> *u8 {
     let p = &pool[used]
     used += n
     return p
@@ -104,7 +104,7 @@ fn main() {
 @ room
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 # 28.3 値を求め、メモリをもらい、そこに入れる。種類ごとに必要な分だけもらう
 = 9 3 4 2
 use room
@@ -126,9 +126,9 @@ fn main() {
 @ room
 unsafe
 var pool: [100]u8
-var used: u16
-pub var last: u16
-pub fn take(n: u16) -> *u8 {
+var used: usize
+pub var last: usize
+pub fn take(n: usize) -> *u8 {
     let p = &pool[used]
     used += n
     last = n
@@ -139,7 +139,7 @@ unsafe
 use room
 struct S { a: u16, b: u8 } new take
 var n: u16 = 5
-fn take(k: u16) -> *u8 {
+fn take(k: usize) -> *u8 {
     n = 7
     return room.take(k)
 }
@@ -150,7 +150,7 @@ fn main() {
 @ room
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 ! 4 node
 use room
 enum E { A(u8), B } new room.take
@@ -159,7 +159,7 @@ fn main() { let e = A(1) }
 @ room
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 ! 2 node
 struct S { a: u8 }
 fn main() { let s = new S(1) }
@@ -180,7 +180,7 @@ fn main() {
 @ room
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 ! 4 node
 use room
 enum E { line: u8, A(u8), B } new room.take
@@ -189,7 +189,7 @@ fn f(e: ref E) -> u8 { return e.a }
 @ room
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 ! 1 node
 enum E { line: u8, A(u8), B }
 fn main() { }
@@ -216,8 +216,8 @@ fn main() {
 @ room
 unsafe
 var pool: [100]u8
-var used: u16
-pub fn take(n: u16) -> *u8 {
+var used: usize
+pub fn take(n: usize) -> *u8 {
     let p = &pool[used]
     used += n
     return p
@@ -232,7 +232,7 @@ fn main() { }
 @ room
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 # 28.6 計算、順序、変換はできず、全体は書き換えられない。同じノードかは `==` で分かる
 = true false
 use room
@@ -246,8 +246,8 @@ fn main() {
 @ room
 unsafe
 var pool: [100]u8
-var used: u16
-pub fn take(n: u16) -> *u8 {
+var used: usize
+pub fn take(n: usize) -> *u8 {
     let p = &pool[used]
     used += n
     return p
@@ -260,7 +260,7 @@ fn f(s: ref S) { let x = s + 1 }
 @ room
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 ! 4 node
 use room
 struct S { a: u8 } new room.take
@@ -269,7 +269,7 @@ fn f(s: ref S) { let x = s < s }
 @ room
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 ! 5 node
 unsafe
 use room
@@ -279,7 +279,7 @@ fn f(s: ref S) { let x = s as *u8 }
 @ room
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 ! 5 node
 unsafe
 use room
@@ -289,7 +289,7 @@ fn f(s: ref S, t: ref S) { s.* = t.* }
 @ room
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 # 28.7 ノードの中の enum を見ている間は、同じ型のどのノードの enum も変えられない
 ! 7 borrow
 use room
@@ -305,7 +305,7 @@ fn f(a: ref S, b: ref S) {
 @ room
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 = 5
 use room
 enum E { A(u8), B } new room.take
@@ -321,7 +321,7 @@ fn more(e: ref E) { if let A(&mut n) = e { n += 1 } }
 @ room
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 # 28.8 ローカル変数のアドレスや、引数で受け取ったスライスは、ノードに入れられない
 ! 6 escape
 use room
@@ -334,7 +334,7 @@ fn f() {
 @ room
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 ! 4 escape
 use room
 struct S { s: []u8 } new room.take
@@ -343,7 +343,7 @@ fn f(t: []u8) { let s = new S(t) }
 @ room
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 # 28.9 `new` と `ref` は、ほかの場所ではただの名前
 = 4
 fn new(n: u8) -> u8 { return n + 1 }
@@ -385,8 +385,8 @@ pub fn num(n: u16) -> ref Ex { return new Num(2, n) }
 @ room
 unsafe
 var pool: [100]u8
-var used: u16
-pub fn take(n: u16) -> *u8 {
+var used: usize
+pub fn take(n: usize) -> *u8 {
     let p = &pool[used]
     used += n
     return p
@@ -403,4 +403,4 @@ struct Hidden { n: u16 } new room.take
 @ room
 unsafe
 var pool: [100]u8
-pub fn take(n: u16) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] }

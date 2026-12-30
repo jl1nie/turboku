@@ -36,7 +36,7 @@ impl Made {
         let t = ["u8", "u16", "i16", "i8"][ty];
         match self.r.n(if deep == 0 { 5 } else { 12 }) {
             0 => format!("{t}({})", self.r.of(&NUMBERS)),
-            1 if ty == 1 => format!("{}.len", self.r.of(&["s", "t"])),
+            1 if ty == 1 => format!("u16({}.len)", self.r.of(&["s", "t"])),
             1 if ty == 0 => "u8(l.len)".into(),
             5 => format!("({} & {})", self.num(ty, deep - 1), self.r.of(&["1", "3", "7", "15"])),
             6 => format!("({} % {})", self.num(ty, deep - 1), self.r.of(&["3", "8", "9", "10"])),
@@ -70,7 +70,7 @@ impl Made {
         let p = self.r.of(&["r", "s", "t", "l"]);
         let ty = self.r.n(2) as usize;
         let v = self.var(ty);
-        let n = if p == "r" { "8".into() } else if ty == 0 { format!("u8({p}.len)") } else { format!("{p}.len") };
+        let n = if p == "r" { "8".into() } else if ty == 0 { format!("u8({p}.len)") } else { format!("u16({p}.len)") };
         let w = self.var(ty);
         let (i, c) = match self.r.n(11) {
             0 => (format!("{v} - 1"), format!("{v} > 0 && {v} <= {n}")),
@@ -160,9 +160,9 @@ impl Made {
                 let (hi, lo) = (end(self), end(self));
                 let c = match (sure, lo.is_empty(), hi.is_empty()) {
                     (false, ..) | (_, true, true) => "true".into(),
-                    (_, false, true) => format!("{lo} <= {from}.len"),
-                    (_, true, false) => format!("{hi} <= {from}.len"),
-                    _ => format!("{lo} <= {hi} && {hi} <= {from}.len"),
+                    (_, false, true) => format!("{lo} <= u16({from}.len)"),
+                    (_, true, false) => format!("{hi} <= u16({from}.len)"),
+                    _ => format!("{lo} <= {hi} && {hi} <= u16({from}.len)"),
                 };
                 if !self.fixed.contains(&to.to_string()) {
                     self.line(&format!("if {c} {{ {to} = {from}[{lo}..{hi}] }}"))
@@ -211,14 +211,14 @@ impl Made {
                 let (lo, mut hi) = (self.num(1, 1), self.num(1, 1));
                 let sure = self.r.n(12) != 0;
                 if sure && self.r.n(4) != 0 {
-                    hi = if p == "r" { "8".into() } else { format!("{p}.len") }
+                    hi = if p == "r" { "8".into() } else { format!("u16({p}.len)") }
                 }
                 self.line(&format!("for {v} in {lo}..{hi} {{"));
                 self.deep += 1;
                 self.line("turns += 1");
                 self.line("if turns > 60 { break }");
                 let (d, c) = [("", ""), (" + 1", " + 1"), (" - 1", " - 1"), (" >> 1", "")][if sure { self.r.n(2) as usize * 3 } else { self.r.n(4) as usize }];
-                let n = if p == "r" { "8".into() } else { format!("{p}.len") };
+                let n = if p == "r" { "8".into() } else { format!("u16({p}.len)") };
                 if hi == n || !sure {
                     self.line(&format!("sum = sum * 3 + u16({p}[{v}{d}])"))
                 } else {
@@ -264,23 +264,23 @@ pub fn program(seed: u64) -> String {
     )
 }
 
-/// Bodies of `fn f(s: []mut u8, n: u16, k: i8) -> u8`, called with 5 elements, 5 and -1: they stop.
+/// Bodies of `fn f(s: []mut u8, n: usize, k: i8) -> u8`, called with 5 elements, 5 and -1: they stop.
 #[allow(dead_code)]
 pub const STOP: &[&str] = &[
-    "return s[n]", "return s[5]", "s[n] = 1\n return 0", "s[n] += 1\n return 0", "return s[k]", "return s[u8(k)]", "return a[n + 3]", "return a[k]", "a[u16(k)] = 1\n return 0",
+    "return s[n]", "return s[5]", "s[n] = 1\n return 0", "s[n] += 1\n return 0", "return s[k]", "return s[u8(k)]", "return a[n + 3]", "return a[k]", "a[usize(k)] = 1\n return 0",
     "return s[2..n + 1][0]", "return s[n..][0]", "return s[3..2 + (n & 1) - 1][0]", "let t = s[n + 1..]\n return u8(t.len)", "let t = s[..n + 1]\n return u8(t.len)",
     "let t = a[..n + 4]\n return u8(t.len)", "return s[..0][0]", "return \"abc\"[n]", "let p = &s[n]\n return p.*", "var l: [..4]u8 = []\n l.push(1)\n return l[1]",
     "var l: [..4]u8 = []\n l.push(1)\n l.clear()\n return l[0]", "return big[k]", "return big[n + 195]", "return wide[n * 60]", "return s[n - 6]",
     "var i = n\n while i <= s.len { i += 1\n s[i - 1] = 0 }\n return 0", "for i in 0..s.len { s[i + 1] = 0 }\n return 0", "for i in 0..s.len { s[i - 1] = 0 }\n return 0",
-    "var i: u16 = 0\n while i < s.len { if s[i] == 5 { i += 2 }\n s[i] = 3\n i += 1 }\n return 0", "var i = n\n loop { i -= 1\n s[i] = 0 }\n return 0",
+    "var i: usize = 0\n while i < s.len { if s[i] == 5 { i += 2 }\n s[i] = 3\n i += 1 }\n return 0", "var i = n\n loop { i -= 1\n s[i] = 0 }\n return 0",
     "var t = s[..]\n if n <= t.len { t = t[1..]\n return t[n - 1] }\n return 0", "return ps[n % 3].y[n - 1]", "return s[n % 6]", "return s[(n & 7)]", "var i: u8 = 250\n while i > 9 { i += 1\n a[i & 7] = 0\n s[i] = 0 }\n return 0",
     "match n { 5 => return s[n], _ => { } }\n return 0", "if n != s.len || k < 0 { return s[n] }\n return 0",
-    "if n <= s.len { return s[(n - 1) / u16(k + 1)] }\n return 0", "return s[..n - 5][n % (n - 5)]", "var i = n + 3\n return a[i + { i = 0\n 0 }]", "var i = k + 1\n if i < { i = 20\n 8 } { return a[i] }\n return 0",
+    "if n <= s.len { return s[(n - 1) / usize(k + 1)] }\n return 0", "return s[..n - 5][n % (n - 5)]", "var i = n + 3\n return a[i + { i = 0\n 0 }]", "var i = k + 1\n if i < { i = 20\n 8 } { return a[i] }\n return 0",
 ];
 /// Here nothing is left to check, and the numbers they give.
 #[allow(dead_code)]
 pub const GONE: &[(&str, u8)] = &[
-    ("var t: u8 = 0\n for i in 0..s.len { t += s[i] }\n return t", 15), ("var t: u8 = 0\n for i in 0..8 { t += a[i] }\n return t", 36), ("var t: u8 = 0\n var i: u16 = 0\n while i < s.len { t += s[i]\n i += 1 }\n return t", 15),
+    ("var t: u8 = 0\n for i in 0..s.len { t += s[i] }\n return t", 15), ("var t: u8 = 0\n for i in 0..8 { t += a[i] }\n return t", 36), ("var t: u8 = 0\n var i: usize = 0\n while i < s.len { t += s[i]\n i += 1 }\n return t", 15),
     ("var t: u8 = 0\n for x in s { t += x }\n return t", 15), ("return a[n & 7]", 6), ("return a[n % 8]", 6), ("return a[u8(k) >> 5]", 8), ("return \"abc\"[1]", 98), ("if n < 8 { return a[n] }\n return 0", 6),
     ("if n >= 8 { return 0 }\n return a[n]", 6), ("if n > 7 || n == 0 { return 0 }\n return a[n - 1]", 5), ("if n != 0 && n <= s.len { return s[n - 1] }\n return 0", 5), ("var i = s.len\n var t: u8 = 0\n while i != 0 { i -= 1\n t += s[i] }\n return t", 15),
     ("for i in 1..8 { let x = a[i]\n var j = u8(i)\n while j > 0 && a[j - 1] < x { a[j] = a[j - 1]\n j -= 1 }\n a[j] = x }\n return a[0]", 8),
@@ -288,14 +288,14 @@ pub const GONE: &[(&str, u8)] = &[
     ("if n < s.len { return 0 }\n return u8(s[..].len)", 5), ("if k >= 0 && k < 8 { return a[k] }\n return 9", 9), ("if n <= s.len { let t = s[n..]\n return u8(t.len) }\n return 7", 0), ("return a[1..4][0] + u8(a[..].len)", 10),
     ("if s.len < 4 { return 0 }\n return s[3] + s[0] + s[..2][1]", 7), ("var t: u8 = 0\n for i in 0..4 { for j in 0..2 { t += a[i * 2 + j] } }\n return t", 36), ("if n < s.len { s[n] = 0 }\n var i: u8 = 7\n loop { a[i] = i\n if i == 0 { break }\n i -= 1 }\n return a[7]", 7),
     ("let i = min(s.len, 3)\n var b: [4]u8\n for j in 0..i { b[j] = s[j] }\n b[i] = 9\n return b[0] + b[3] + u8(i)", 13), ("var at = n\n for x in s { if at >= 8 { return 7 }\n a[at] = x\n at += 1 }\n return a[0]", 7),
-    ("var at: u16 = 0\n var t: u8 = 0\n for x in a[..] { if at >= s.len || s[at] != x { t += 1 }\n at += 1 }\n for x in s { t += x }\n return t", 18),
+    ("var at: usize = 0\n var t: u8 = 0\n for x in a[..] { if at >= s.len || s[at] != x { t += 1 }\n at += 1 }\n for x in s { t += x }\n return t", 18),
     ("if s.len == 0 { return 0 }\n return s[n % s.len]", 1), ("if k != 0 && n < 8 { return a[n / 3] }\n return 9", 2), ("let t = a[..5]\n return t[n % t.len]", 1), ("var d = n - 4\n if d > 0 && n < 8 { return a[n / d] }\n return 0", 6),
 ];
 #[allow(dead_code)]
 pub fn small(body: &str) -> String {
     format!(
         "var a: [8]u8 = [1, 2, 3, 4, 5, 6, 7, 8]\nvar big: [200]u8\nvar wide: [300]u8\nstruct P {{ x: u8, y: [4]u8 }}\nvar ps: [3]P\n\
-         fn f(s: []mut u8, n: u16, k: i8) -> u8 {{\n {body}\n}}\nfn main() -> u8 {{\n var b: [5]u8\n for i in 0..5 {{ b[i] = i + 1 }}\n return f(&b, 5, -1)\n}}\n"
+         fn f(s: []mut u8, n: usize, k: i8) -> u8 {{\n {body}\n}}\nfn main() -> u8 {{\n var b: [5]u8\n for i in 0..5 {{ b[i] = i + 1 }}\n return f(&b, 5, -1)\n}}\n"
     )
 }
 /// Whether a program has a check left in it.

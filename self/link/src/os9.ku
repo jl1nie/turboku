@@ -27,7 +27,7 @@ pub fn fits(kur: *u8, path: *u8, n: u16, last: u16) -> bool {
     length = (u16(h[2]) << 8 | u16(h[3])) - 3
     // The module is at the top, in blocks of 8 KB, and the last 512 bytes belong to the kernel.
     if n > 0xb000 { return false }
-    size = length + n + base(path).len + 3
+    size = length + n + u16(base(path).len) + 3
     high = 0 - ((size + 0x21ff) & 0xe000)
     return high >= 0x400 && last <= high - 0x400
 }

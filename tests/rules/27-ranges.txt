@@ -63,15 +63,15 @@ fn f(a: u8, f: File, b: u8) -> u8 { return g[a] + g[b] }
 fn main() { print("{f(1, File(0), 3)}") }
 # 27.2 切り出しの両端も調べる
 = index out of range at $ [255]
-fn f(s: []u8, a: u16, b: u16) -> u16 { return s[a..b].len }
+fn f(s: []u8, a: u16, b: u16) -> usize { return s[a..b].len }
 let a: [3]u8 = [1, 2, 3]
 fn main() { print("{f(&a, 2, 1)}") }
 = index out of range at $ [255]
-fn f(s: []u8, a: u16, b: u16) -> u16 { return s[a..b].len }
+fn f(s: []u8, a: u16, b: u16) -> usize { return s[a..b].len }
 let a: [3]u8 = [1, 2, 3]
 fn main() { print("{f(&a, 2, 4)}") }
 = 0 1
-fn f(s: []u8, a: u16, b: u16) -> u16 { return s[a..b].len }
+fn f(s: []u8, a: u16, b: u16) -> usize { return s[a..b].len }
 let a: [3]u8 = [1, 2, 3]
 fn main() { print("{f(&a, 3, 3)} {f(&a, 2, 3)}") }
 # 27.3 外れると分かるものは、訳すときのエラー
@@ -116,21 +116,21 @@ fn main() { f(&a, 5)
 = index out of range at $ [255]
 var secret: [4]u8
 var t: [4]u8
-fn put(s: []mut u8, i: u16, z: u16) { if i < s.len { let m = i / z
+fn put(s: []mut u8, i: usize, z: usize) { if i < s.len { let m = i / z
   s[m] = 99 } }
-var z: u16 = 0
+var z: usize = 0
 fn main() {
     put(t[..], 2, z)
     print("{secret[3]}") }
 = index out of range at $ [255]
-fn f(s: []u8, i: u16, z: u16) -> u8 {
+fn f(s: []u8, i: usize, z: usize) -> u8 {
     if i >= s.len { return 1 }
     return s[i / z]
 }
 fn main() {
     var a: [4]u8
     for i in 0..4 { a[i] = 7 }
-    var z: u16 = 1
+    var z: usize = 1
     if a[0] == 7 { z = 0 }
     print("{f(a[..], 2, z)}")
 }
@@ -138,7 +138,7 @@ fn main() {
 var t: [4]u8
 var secret: [4]u8
 var n: u16 = 0
-fn put(s: []mut u8, i: u16) { s[i % s.len] = 99 }
+fn put(s: []mut u8, i: usize) { s[i % s.len] = 99 }
 fn main() {
     for i in 0..60 { put(t[..n], i) }
     print("{secret[0]} {secret[3]}")
@@ -150,13 +150,13 @@ fn main() { var z: i8 = 0
  if i < 8 && i >= 0 { t[i / z] = 1 }
  print("on") }
 = 5 2 1 5
-fn at(s: []u8, i: u16) -> u8 {
+fn at(s: []u8, i: usize) -> u8 {
     if s.len == 0 { return 5 }
     return s[i % s.len]
 }
 var a: [3]u8 = [1, 2, 3]
 fn main() {
-    var n: u16 = 3
+    var n: usize = 3
     print("{at(a[..0], 7)} {at(&a, 7)} {at(&a, n)} ")
     n = 0
     print("{5 % n}")
@@ -324,7 +324,7 @@ fn main() { var i: u8 = 0
 = index out of range at $ [255]
 var t: [8]u8
 fn main() { var s: []u8 = t[..]
- let i: u16 = 5
+ let i: usize = 5
  if i < s.len + { s = t[..2]
  0 } { print("{s[i]}") }
  print("on") }

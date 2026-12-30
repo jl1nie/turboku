@@ -563,8 +563,8 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
         };
         let f = gives(cx, r)?;
         let s = &cx.sigs[f];
-        if s.lent != [Lend::No] || s.params[0] != Ty::U16 || s.ret != Ty::Ptr(Rc::new(Ty::U8)) {
-            return err(r.1, format!("'{}' has to be a fn(u16) -> *u8, which gives so many bytes", r.0));
+        if s.lent != [Lend::No] || s.params[0] != Ty::Usize || s.ret != Ty::Ptr(Rc::new(Ty::U8)) {
+            return err(r.1, format!("'{}' has to be a fn(usize) -> *u8, which gives so many bytes", r.0));
         }
         let t = if is_enum { Ty::Enum(cx.enum_ids[name], Rc::default()) } else { Ty::Struct(cx.struct_ids[name], Rc::default()) };
         if cx.own(&t) {
@@ -1199,6 +1199,9 @@ impl Cx {
             EK::As(a, t) => {
                 let (a, t) = (self.cval(a)?, self.ty(t)?);
                 if matches!(t, Ty::Ptr(_)) {
+                    if !matches!(a.ty, None | Some(Ty::Usize)) {
+                        return err(e.line, "pointers convert to and from usize only");
+                    }
                     self.raw(e.line, "a pointer made with `as`");
                     if a.v as u16 == 0 {
                         return err(e.line, "nothing is at address 0; what may be missing is an Option<*T>");
@@ -3113,8 +3116,8 @@ impl<'a> FnCx<'a> {
                 if n == "len" {
                     match self.res(&a.ty) {
                         Ty::Arr(n, _) => return self.expr(&Expr { k: EK::Int(n as i64), line }),
-                        Ty::Slice(..) => return te(TEK::Half(Box::new(a), false), Ty::U16),
-                        Ty::List(..) => return te(TEK::Cast(Box::new(self.count(&a))), Ty::U16),
+                        Ty::Slice(..) => return te(TEK::Half(Box::new(a), false), Ty::Usize),
+                        Ty::List(..) => return te(TEK::Cast(Box::new(self.count(&a))), Ty::Usize),
                         _ => (),
                     }
                 }
@@ -3176,8 +3179,8 @@ impl<'a> FnCx<'a> {
                 if far(&t) && self.is_int(&from) || far(&from) && t.int() {
                     // Addresses are 16 bits.
                     let int = if t.int() { &t } else { &from };
-                    if !matches!(int, Ty::U16 | Ty::Usize | Ty::Var(_)) {
-                        return err(line, "pointers convert to and from u16 only");
+                    if !matches!(int, Ty::Usize | Ty::Var(_)) {
+                        return err(line, "pointers convert to and from usize only");
                     }
                 }
                 if far(&t) {
@@ -3420,7 +3423,7 @@ impl<'a> FnCx<'a> {
             self.unify(&e.ty, &Ty::U16);
             return Ok(TE { k: TEK::Int(v), ty: Ty::U16, line });
         }
-        Ok(if self.res(&e.ty) == Ty::U16 { e } else { TE { k: TEK::Cast(Box::new(e)), ty: Ty::U16, line } })
+        Ok(if matches!(self.res(&e.ty), Ty::U16 | Ty::Usize) { e } else { TE { k: TEK::Cast(Box::new(e)), ty: Ty::U16, line } })
     }
     /// Whether this variable may have another value once those are worked out.
     fn moves_on(&self, v: V, then: &[&TE]) -> bool {
@@ -3604,13 +3607,13 @@ impl<'a> FnCx<'a> {
                 let bytes = Ty::Slice(Rc::new(Ty::U8), true);
                 let e = self.expr(e)?;
                 let e = self.fit(e, &bytes)?;
-                vec![self.fresh_var(e, bytes, line, &mut b), self.fresh_var(te(TEK::Int(0), Ty::U16), Ty::U16, line, &mut b)]
+                vec![self.fresh_var(e, bytes, line, &mut b), self.fresh_var(te(TEK::Int(0), Ty::Usize), Ty::Usize, line, &mut b)]
             }
         };
         for (x, how) in parts {
             let line = x.line;
             let x = self.expr(x)?;
-            let x = TE { k: TEK::Show(Box::new(x), *how, to.clone()), ty: if to.is_empty() { Ty::Void } else { Ty::U16 }, line };
+            let x = TE { k: TEK::Show(Box::new(x), *how, to.clone()), ty: if to.is_empty() { Ty::Void } else { Ty::Usize }, line };
             b.push(match to.get(1) {
                 Some(at) => TS::Set(at.clone(), x),
                 None => TS::Expr(x),
@@ -3870,7 +3873,7 @@ impl<'a> FnCx<'a> {
         let mut b = vec![];
         let calls = args.iter().any(|a| a.calls());
         let args = args.into_iter().map(|a| if !matches!(a.k, TEK::Int(_)) && (calls || !self.still(&a)) { let t = a.ty.clone(); self.fresh_var(a, t, line, &mut b) } else { a }).collect();
-        let size = made(TEK::Int(self.cx.node_size(&ty, k, line)? as i64), Ty::U16, line);
+        let size = made(TEK::Int(self.cx.node_size(&ty, k, line)? as i64), Ty::Usize, line);
         let to = Ty::Ref(Rc::new(ty.clone()));
         let p = made(TEK::Cast(Box::new(made(TEK::Call(room, vec![size]), Ty::Ptr(Rc::new(Ty::U8)), line))), to.clone(), line);
         let p = self.fresh_var(p, to.clone(), line, &mut b);

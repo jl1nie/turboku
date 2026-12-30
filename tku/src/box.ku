@@ -26,7 +26,7 @@ fn edit(row: u8, to: []mut u8, files: u8) -> u16 {
     var fresh = n == 0 || to[n - 1] != '/'
     let col = 43 - WIDE / 2
     loop {
-        let from = max(n, u16(WIDE) - 5) + 5 - u16(WIDE)
+        let from = max(n, usize(WIDE) - 5) + 5 - usize(WIDE)
         term.go(row, col)
         term.reverse(fresh && n != 0)
         term.write(to[from..n])
@@ -113,15 +113,15 @@ pub fn file(title: []u8, to: []mut u8) -> bool {
         let path = files.folder(str.until(to, 0))
         to[path] = 0
         let count = files.list(to[..path], names)
-        var at: u16 = 0
-        var top: u16 = 0
+        var at: usize = 0
+        var top: usize = 0
         var chosen = false
         loop {
             if at < top { top = at }
-            if at >= top + u16(SHOWN) { top = at - u16(SHOWN) + 1 }
+            if at >= top + usize(SHOWN) { top = at - usize(SHOWN) + 1 }
             for i in 0..SHOWN {
                 term.go(row + 3 + i, 43 - WIDE / 2)
-                let k = top + u16(i)
+                let k = top + usize(i)
                 term.reverse(chosen && k == at)
                 var n: u8 = 0
                 if k < count {
@@ -135,7 +135,7 @@ pub fn file(title: []u8, to: []mut u8) -> bool {
             term.go(row + 3, 80 - WIDE / 2)
             if top != 0 { term.write("more above") } else { term.times(' ', 10) }
             term.go(row + 2 + SHOWN, 80 - WIDE / 2)
-            if top + u16(SHOWN) < count { term.write("more below") } else { term.times(' ', 10) }
+            if top + usize(SHOWN) < count { term.write("more below") } else { term.times(' ', 10) }
             let k = edit(row + 1, to, 1)
             if k == term.ESC { return false }
             let l = str.until(to, 0).len

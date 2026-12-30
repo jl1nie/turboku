@@ -24,7 +24,7 @@ fn main(args: []mut *u8) -> u8 {
     }
     mem.start(3840, 270)
     let whole = args.len > 3 && str.eq(str.from(args[3]), "-l")
-    let next_ = 3 + u16(whole)
+    let next_ = 3 + usize(whole)
     load.open(args[1])
     let n = load.word()
     syms.start(n)
@@ -98,7 +98,7 @@ fn main(args: []mut *u8) -> u8 {
     save.close()
     load.close()
     if next.at(args, next_) { next.go(args, next_) }
-    con.putn(mem.least)
+    con.putn(u16(mem.least))
     con.write(" bytes of the middle stage were free\n")
     return 0
 }

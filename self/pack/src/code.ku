@@ -31,7 +31,7 @@ var count: u16
 var s: []u8 = ""
 var at: u16
 fn byte() -> u8 {
-    if at == s.len { say.bad("the file with the symbols is damaged") }
+    if at == u16(s.len) { say.bad("the file with the symbols is damaged") }
     at += 1
     return s[at - 1]
 }
@@ -40,20 +40,20 @@ fn word() -> u16 {
     return u16(h) << 8 | u16(byte())
 }
 fn text(n: u16) -> []u8 {
-    if n > s.len - at { say.bad("the file with the symbols is damaged") }
+    if n > u16(s.len) - at { say.bad("the file with the symbols is damaged") }
     at += n
     return s[at - n..at]
 }
 fn number(t: []u8, k: u16) -> u16 { return u16(t[k]) << 8 | u16(t[k + 1]) }
 var path: [84]u8
-fn put(name: []u8, end: u8) -> u16 {
+fn put(name: []u8, end: u8) -> usize {
     let n = min(name.len, 80)
     for (i, x) in name[..n].enumerate() { path[i] = x }
     path[n] = '.'
     path[n + 1] = end
     return n + 2
 }
-fn part(name: []u8, end: u8, most: u16) -> []u8 {
+fn part(name: []u8, end: u8, most: usize) -> []u8 {
     let n = put(name, end)
     return room.all(path[..n], most)
 }
@@ -148,9 +148,9 @@ fn whose(r: []u8) {
     for y in &all[..count] {
         if y.kind != 'C' { continue }
         var k: u16 = 0
-        while k < r.len && number(r, k) < y.at { k += 4 }
+        while k < u16(r.len) && number(r, k) < y.at { k += 4 }
         y.from = k
-        while k < r.len && number(r, k) - y.at < y.size { k += 4 }
+        while k < u16(r.len) && number(r, k) - y.at < y.size { k += 4 }
         y.refs = (k - y.from) / 4
     }
 }
@@ -182,7 +182,7 @@ pub fn make(out: *u8, trees: *u8, to: []u8, what: *u8) {
     let end = symbols()
     let t = part(base, 't', 16000)
     let r = part(base, 'r', 12000)
-    if t.len != end { say.bad("the file with the code is damaged") }
+    if t.len != usize(end) { say.bad("the file with the code is damaged") }
     whose(r)
     room.start(16000)
     room.byte('L')
@@ -190,7 +190,7 @@ pub fn make(out: *u8, trees: *u8, to: []u8, what: *u8) {
     room.word(0)
     room.word(count)
     listed(r)
-    room.at(2, room.n)
+    room.at(2, u16(room.n))
     for y in &all[..count] { if y.kind == 'C' { room.bytes(t[y.at..y.at + y.size]) } }
     room.write(to)
     // What the stages have left.
@@ -202,5 +202,5 @@ pub fn make(out: *u8, trees: *u8, to: []u8, what: *u8) {
 fn remove(name: []u8, end: u8, more: u8) {
     let n = put(name, end)
     path[n] = more
-    let _ = os.unlink(path[..n + u16(more != 0)])
+    let _ = os.unlink(path[..n + usize(more != 0)])
 }

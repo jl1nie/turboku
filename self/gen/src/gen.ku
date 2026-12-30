@@ -26,9 +26,9 @@ const FIXED: u8 = 9             // no register for this variable
 var held: Option<ref tree.Var>     // X has the value of this variable
 // What was just written is still in D or B, as long as the code is no longer than `there`.
 var written: Option<ref tree.Ex>
-var there: u16
+var there: usize
 // The same for a short `leas`, and how far it goes.
-var moved: u16
+var moved: usize
 var moved_by: u16
 var flags: bool                 // Z and N tell about the value
 var dead: bool                  // nothing comes here

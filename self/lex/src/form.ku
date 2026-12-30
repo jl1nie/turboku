@@ -12,7 +12,7 @@ use token
 use why
 use put
 
-const NOWHERE: u16 = 0xffff
+const NOWHERE: usize = 0xffff
 var pattern_at = NOWHERE        // where the one begins that is read
 // Those found so far, for when they have to be said here.
 struct Wrong { file: u8, line: u16, what: u8, which: u8 }
@@ -71,10 +71,10 @@ struct Part { at: u16, size: u16, line: u16 }
 fn part() -> Part {
     put.line()
     pattern_at = mem.n
-    return Part(mem.n, 0, put.said)
+    return Part(u16(mem.n), 0, put.said)
 }
 fn ends(p: &mut Part) {
-    p.size = mem.n - p.at
+    p.size = u16(mem.n) - p.at
     pattern_at = NOWHERE
     // It goes over several lines: the next token says its own.
     if put.said != p.line { put.said = 0 }
@@ -88,8 +88,8 @@ fn last(p: &Part) {
     put.said = 0
     for i in 0..p.size { put.b(mem.made()[p.at + i]) }
     let all = mem.made()
-    for i in p.at + p.size..all.len { all[i - p.size] = all[i] }
-    mem.n -= p.size
+    for i in usize(p.at + p.size)..all.len { all[i - usize(p.size)] = all[i] }
+    mem.n -= usize(p.size)
 }
 
 // Whether this name is one that is a word in front of another name.

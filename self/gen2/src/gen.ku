@@ -1213,7 +1213,7 @@ pub fn heavier(a: u16, by: u8) -> u16 {
 }
 fn help(name: []u8) {
     if !live { return }
-    put(ins.HELP, ins.NO, 0, ins.named(name), name.len)
+    put(ins.HELP, ins.NO, 0, u16(ins.named(name)), u16(name.len))
     clear()
     nz = 0
 }
@@ -1467,7 +1467,7 @@ fn nth(c: &tree.Call, n: u16) -> ref tree.Ex {
 fn goes(to: ref tree.Ex, need: u8) {
     match to {
         Addr(s, off) => put(ins.CALL, ins.IMMS, need, s, off)
-        Help(name) => put(ins.HELP, ins.NO, need, (&name[0]) as u16, name.len)
+        Help(name) => put(ins.HELP, ins.NO, need, u16((&name[0]) as usize), u16(name.len))
         Int(v) => put(ins.CALL, ins.ABS, need, 0, v)
         Local(v) => if v.reg != 0 { put(ins.CALL, ins.IX, need | v.reg, 0, u16(v.reg)) } else { put(ins.CALL, ins.SLOTI, need, ins.number(v), 0) }
         Load(a, off) => {
@@ -2258,7 +2258,7 @@ fn turns(s: &tree.Loop, over: Option<ref ins.Ins>, first: bool) {
             t.start.f = f
         }
         let nodes = mem.mark()
-        if turn(&s, &t, mem.top()) {
+        if turn(&s, &t, u16(mem.top())) {
             arena.stay(nodes)
             return
         }
@@ -2375,7 +2375,7 @@ fn early(top: ref ins.Ins) -> Option<ref tree.Ex> {
 fn leave(over: Option<ref ins.Ins>) { if let Some(l) = over { place(l) } }
 pub var tables: Option<ref ins.Table>
 // A table with where each value goes.
-fn jumps_to(s: &tree.Switch, to: []mut ref ins.Ins, arms: u16, most: u16, other: ref ins.Ins) {
+fn jumps_to(s: &tree.Switch, to: []mut ref ins.Ins, arms: usize, most: u16, other: ref ins.Ins) {
     let t = ins.new_table(tables, fresh(), most + 1)
     tables = Some(t)
     let list = t.to
@@ -2445,7 +2445,7 @@ fn switch(s: &tree.Switch) {
 fn bodies(s: &tree.Switch, to: []mut ref ins.Ins, other: ref ins.Ins) {
     let end = fresh()
     let was = w
-    runs(max(was / (to.len + 1), 1))
+    runs(max(was / u16(to.len + 1), 1))
     var i: u16 = 0
     for a in tree.arms(s.arms) {
         body(to[i], a.body, end)

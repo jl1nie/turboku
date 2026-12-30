@@ -21,7 +21,7 @@ fn behind(p: u16) -> u16 { return p + number(p) + u16(data[p + 2]) * 3 + 3 }
 pub fn length(i: u8) -> u16 { return number(parts[i]) }
 pub fn load(name: *u8) {
     files.open(&files.code, name, 0)
-    let size: u16 = 8000
+    let size: usize = 8000
     data = mem.bytes(size)
     let n = disk.read(&files.code.file, data)
     if n == 0 || n == size { say.bad("cannot read the file with the parts") }
@@ -40,7 +40,7 @@ var wanted: [40]u8
 pub fn find(name: []u8) -> u8 {
     var p: u16 = 1
     for i in 0..count {
-        if u16(data[p]) == name.len && str.eq(data[p + 1..p + 1 + name.len], name) {
+        if usize(data[p]) == name.len && str.eq(data[p + 1..p + 1 + u16(name.len)], name) {
             needed(i)
             return i
         }

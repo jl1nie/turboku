@@ -29,7 +29,7 @@ pub fn fill(f: &mut In) -> bool {
     f.low += f.n
     if f.low < f.n { f.high += 1 }
     f.k = 0
-    f.n = disk.read(&f.file, &f.buf)
+    f.n = u16(disk.read(&f.file, &f.buf))
     return f.n != 0
 }
 // Behind the end there are zeros, and `short` says so.
@@ -87,7 +87,7 @@ pub fn put(x: u8) {
 pub fn puts(s: []u8) {
     var rest = s
     while rest.len != 0 {
-        let n = min(256 - k, rest.len)
+        let n = u16(min(usize(256 - k), rest.len))
         for i in 0..n { buf[k + i] = rest[i] }
         k += n
         low += n
@@ -123,7 +123,7 @@ pub fn copy(f: &mut In, n: u16) {
     kept(&f)
 }
 fn send() {
-    match disk.write(&out, buf[..k]) { Ok(n) => if n != k { failed = true }, Err(_) => failed = true }
+    match disk.write(&out, buf[..k]) { Ok(n) => if n != usize(k) { failed = true }, Err(_) => failed = true }
     k = 0
 }
 pub fn put_word(x: u16) {
@@ -132,7 +132,7 @@ pub fn put_word(x: u16) {
 }
 pub fn put_num(x: u16) { if x < 128 { put(u8(x)) } else { put_word(x | 0x8000) } }
 pub fn put_text(s: []u8) {
-    put_num(s.len)
+    put_num(u16(s.len))
     puts(s)
 }
 // Puts this at the start: before, the file says nothing.

@@ -34,7 +34,7 @@ var head: [HEAD]u8
 var sum: [2]u16
 var path: [84]u8
 // Puts a name there; gives how long it is.
-fn kept(s: *u8) -> u16 {
+fn kept(s: *u8) -> usize {
     let t = str.from(s)
     let n = min(t.len, 82)
     for (i, x) in t[..n].enumerate() { path[i] = x }
@@ -348,7 +348,7 @@ fn main(args: []mut *u8) -> u8 {
     files.close(&files.a)
     files.close(&files.b)
     if next.at(args, 3) { next.go(args, 3) }
-    con.putn(mem.least)
+    con.putn(u16(mem.least))
     con.write(" bytes of the stage that keeps were free\n")
     return 0
 }
