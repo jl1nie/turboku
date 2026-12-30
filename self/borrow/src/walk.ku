@@ -592,6 +592,7 @@ fn called(first: Option<*Arg>, what: u16) {
     }
     event.add(event.CALL, 0, what)
 }
+var last_call: u16             // which function
 fn call(op: u8) -> u8 {
     let from = top
     let t = type()
@@ -647,6 +648,7 @@ fn call(op: u8) -> u8 {
         rest = a.next
     }
     facts.calls(what)
+    last_call = what
     solid = how(t) == event.LOOKS
     made = false
     source = OTHER
@@ -851,7 +853,10 @@ fn block() {
                 event.at(g).x = goes_on
                 goes_on = g
             }
-            NEVER => event.add(event.STOP, 0, 0)
+            NEVER => {
+                facts.never(last_call)
+                event.add(event.STOP, 1, 0)
+            }
             LINE => lines.next()
             SCOPE => {
                 let k = load.num()

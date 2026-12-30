@@ -1092,7 +1092,10 @@ fn look(m: &Make, start: State, inner: bool) {
                 }
             }
             K::Call(g, given) => {
-                flows.calls.entry(m.id).or_default().insert(*g);
+                // One that does not come back changes nothing for those who call this function.
+                if !g.is_some_and(|g| f.cx.never.contains(&g)) {
+                    flows.calls.entry(m.id).or_default().insert(*g);
+                }
                 for (v, deep) in given {
                     for l in s.get(v).into_iter().flatten() {
                         if matches!(l.of, Root::Global(_) | Root::Static(_)) && (*deep || l.pick != 0) {
