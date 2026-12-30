@@ -604,7 +604,7 @@ con.write(x)                    // error: x is still used
 4. A slice received as a parameter is not stored in a global variable, because the receiver does not know how long it will last.
 5. When a function is lent something in a global variable that a pattern has named with `&`, or that has an enum with values in it, neither it nor what it calls may change that global variable. The enum could become another variant while the function still uses the first one.
 
-Different fields of a struct are treated as different places. Elements of an array are not told apart. For global variables, changes made inside the functions called are followed too, through all the calls beyond them.
+Different fields of a struct are treated as different places. Elements of an array are not told apart. For global variables, changes made inside the functions called are followed too, through all the calls beyond them. What a closure or function does that is handed over in a call counts as done by that call.
 
 ### `from`: which parameter the result views
 

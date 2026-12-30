@@ -29,20 +29,26 @@ var base: u16                   // and up to where facts are
 var ids: u16
 var first: Option<*event.Fun>   // a function, and its closures behind it
 var last: Option<*event.Fun>
-var number: u16                 // of the function
 var seen: bool                  // the first of all is main
 fn fun(trusted: bool, k: u16, name: []u8) {
     let f = mem.take(sizeof(event.Fun)) as *event.Fun
-    f.* = event.Fun(None, None, k, 0, 255, false, trusted, !seen, None, None, None, f as u16 as *event.Ev, 0, None, None)
+    f.* = event.Fun(None, None, k, 0, 255, false, trusted, !seen, None, None, None, f as u16 as *event.Ev, 0, None, None, None)
     seen = true
     if let Some(l) = last { l.next = Some(f) } else {
         first = Some(f)
-        number = k
     }
     if name.len != 0 && name[0] == '.' && let Some(m) = first { f.up = Some(walk.around(k, m)) }
     last = Some(f)
     lines.of(name)
     walk.function(f)
+}
+// What a closure calls and changes.
+fn facts_of(c: *event.Fun) {
+    for i in 0..c.count {
+        let e = c.events + i
+        if e.op == event.CALL { facts.calls(e.v) }
+        if e.op == event.AT && e.kind == event.GLOBAL && e.how != 0 { facts.changes(e.v) }
+    }
 }
 // All of a function was read.
 fn done() {
@@ -53,12 +59,15 @@ fn done() {
         }
     }
     for f in event.funs(first) {
+        // What the closures in it do was noted for the first one, which calls them.
+        if f.up != None { facts_of(f) }
         judge.function(f)
+        f.facts = facts.apart()
     }
-    first = None
     judge.tell()
     mem.low = base
-    facts.done(number)
+    for f in event.funs(first) { facts.done(f.id, f.facts) }
+    first = None
     base = mem.low
     keep()
     clear()

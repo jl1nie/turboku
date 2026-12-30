@@ -3,6 +3,7 @@ unsafe
 use mem
 use say
 use lines
+use facts
 
 pub struct Var {
     next: Option<*Var>
@@ -63,6 +64,7 @@ pub struct Fun {
     count: u16
     loops: Option<*Turn>
     vars: Option<*Var>
+    facts: Option<*facts.Node>  // what is known of it
 }
 pub struct Use { next: Option<*Use>, v: *Var, change: bool }
 // A closure does something with a variable of a function around it.

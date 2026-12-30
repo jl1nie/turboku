@@ -308,6 +308,88 @@ fn main() { g[g[1] & 7] = set() }"#, ""),
  return t }
 fn main() { var b = boxed("  ab")
  use_(skip(&b)) }"#, ""),
+    // What a closure does is done by the call that gets it.
+    ("closure for a call changes what is named", r#"!enum Turn { Off, On(u16) }
+struct Has { t: Turn, n: u16 }
+var h: Has
+var k: u16
+fn go(g: &fn()) { g() }
+fn on(g: &fn()) { go(&g) }
+fn off() { h.t = Off }
+fn main() { if let On(&mut n) = h.t { go(|| { h.t = Off })
+  n = 1 } }"#, "is used later"),
+    ("closure handed on changes it", r#"!enum Turn { Off, On(u16) }
+struct Has { t: Turn, n: u16 }
+var h: Has
+var k: u16
+fn go(g: &fn()) { g() }
+fn on(g: &fn()) { go(&g) }
+fn off() { h.t = Off }
+fn main() { if let On(&mut n) = h.t { on(|| { h.t = Off })
+  n = 1 } }"#, "is used later"),
+    ("closure calls what changes it", r#"!enum Turn { Off, On(u16) }
+struct Has { t: Turn, n: u16 }
+var h: Has
+var k: u16
+fn go(g: &fn()) { g() }
+fn on(g: &fn()) { go(&g) }
+fn off() { h.t = Off }
+fn main() { if let On(&mut n) = h.t { go(|| { off() })
+  n = 1 } }"#, "is used later"),
+    ("function for a call changes it", r#"!enum Turn { Off, On(u16) }
+struct Has { t: Turn, n: u16 }
+var h: Has
+var k: u16
+fn go(g: &fn()) { g() }
+fn on(g: &fn()) { go(&g) }
+fn off() { h.t = Off }
+fn main() { if let On(&mut n) = h.t { go(&off)
+  n = 1 } }"#, "is used later"),
+    ("closure in what is called", r#"!enum Turn { Off, On(u16) }
+struct Has { t: Turn, n: u16 }
+var h: Has
+var k: u16
+fn go(g: &fn()) { g() }
+fn on(g: &fn()) { go(&g) }
+fn off() { h.t = Off }
+fn both() { go(|| { h.t = Off }) }
+fn main() { if let On(&mut n) = h.t { both()
+  n = 1 } }"#, "is used later"),
+    ("closure changes something else", r#"!enum Turn { Off, On(u16) }
+struct Has { t: Turn, n: u16 }
+var h: Has
+var k: u16
+fn go(g: &fn()) { g() }
+fn on(g: &fn()) { go(&g) }
+fn off() { h.t = Off }
+fn main() { if let On(&mut n) = h.t { go(|| { k = 2 })
+  n = 1 } }"#, ""),
+    ("another closure changes it", r#"!enum Turn { Off, On(u16) }
+struct Has { t: Turn, n: u16 }
+var h: Has
+var k: u16
+fn go(g: &fn()) { g() }
+fn on(g: &fn()) { go(&g) }
+fn off() { h.t = Off }
+fn both() { go(|| { h.t = Off }) }
+fn main() { if let On(&mut n) = h.t { go(|| { k = 2 })
+  n = 1 }
+ both() }"#, ""),
+    ("closure beside what it changes", r#"!enum Turn { Off, On(u16) }
+struct Has { t: Turn, n: u16 }
+var h: Has
+var k: u16
+fn go(g: &fn()) { g() }
+fn on(g: &fn()) { go(&g) }
+fn off() { h.t = Off }
+fn piece(t: &mut Turn, g: &fn()) { if let On(&mut n) = t { g()
+  n = 1 } }
+fn main() { piece(&h.t, || { h.t = Off }) }"#, "another kind"),
+    ("slice while a closure writes", r#"!var a: [8]u8
+fn go(g: &fn()) { g() }
+fn main() { let s = a[..2]
+ go(|| { a[0] = 1 })
+ use_(s) }"#, "is used later"),
 ];
 pub fn program(body: &str) -> String {
     match body.strip_prefix('!') {

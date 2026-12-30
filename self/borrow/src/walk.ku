@@ -256,7 +256,7 @@ fn at(op: u8, part: u8) -> u8 {
     if t & 127 == 0 {
         it.kind = event.NOTHING
         fun = id
-        facts.value(id)
+        value = facts.value(id)
         return t
     }
     // What a slice to read leads to stays as it is, also when the global gets another one.
@@ -515,6 +515,7 @@ pub fn around(id: u16, or: *event.Fun) -> *event.Fun {
     }
     return or
 }
+var value: bool                 // the function whose address was read last was a value before
 var reading: bool               // in what is done for a slice that is only read
 fn pair(t: u8) -> u8 {
     let from = top
@@ -529,8 +530,10 @@ fn pair(t: u8) -> u8 {
     if t & TO_READ != 0 {
         // A closure: who has it uses its variables.
         let f = fun
+        facts.passed(f, value)
         let own_ = top != from
         top = from
+        passed = f
         if own_ {
             push(event.CLOSURE, f, 0, 0)
             let l = mem.take(sizeof(Link)) as *Link
@@ -547,7 +550,21 @@ fn pair(t: u8) -> u8 {
     }
     return t
 }
-struct Arg { next: Option<*Arg>, v: Option<*event.Var>, from: u8, to: u8, how: u8, leads: bool, turns: bool }
+struct Arg { next: Option<*Arg>, v: Option<*event.Var>, from: u8, to: u8, how: u8, leads: bool, turns: bool, fun: u16 }
+var passed: u16                 // the closure that was just read, or 0xffff
+// `what` is called, and has all of these.
+fn called(first: Option<*Arg>, what: u16) {
+    var rest = first
+    while let Some(a) = rest {
+        if let Some(v) = a.v {
+            let e = event.add(event.USE, 0, v as u16)
+            e.part = 1 | u8(a.turns) << 1
+            e.x = what
+        }
+        rest = a.next
+    }
+    event.add(event.CALL, 0, what)
+}
 fn call(op: u8) -> u8 {
     let from = top
     let t = type()
@@ -564,9 +581,10 @@ fn call(op: u8) -> u8 {
     var to = &first
     for i in 0..n {
         let was = top
+        passed = 0xffff
         let u = ex(load.byte())
         let a = mem.take(sizeof(Arg)) as *Arg
-        a.* = Arg(None, None, was, top, how(u), views(u) && u & (KIND | TO_READ) != SLICE | TO_READ, u & TURNS != 0)
+        a.* = Arg(None, None, was, top, how(u), views(u) && u & (KIND | TO_READ) != SLICE | TO_READ, u & TURNS != 0, passed)
         to.* = Some(a)
         to = &a.next
         if pointer(u) {
@@ -594,16 +612,13 @@ fn call(op: u8) -> u8 {
         rest = a.next
     }
     top = from
+    called(first, what)
+    // It calls the closures it has.
     rest = first
     while let Some(a) = rest {
-        if let Some(v) = a.v {
-            let e = event.add(event.USE, 0, v as u16)
-            e.part = 1 | u8(a.turns) << 1
-            e.x = what
-        }
+        if a.fun != 0xffff { called(first, a.fun) }
         rest = a.next
     }
-    event.add(event.CALL, 0, what)
     facts.calls(what)
     solid = how(t) == event.LOOKS
     made = false
