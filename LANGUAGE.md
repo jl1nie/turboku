@@ -639,7 +639,7 @@ It is per file, not per function or block, so that `grep -l '^unsafe'` shows wha
 
 A string that ends in 0 (such as `args[i]`) can be read without `unsafe` once `str.from` has made it a slice.
 
-**Do not put values of owned types in raw memory such as an arena.** (The nodes of chapter 28 cannot hold any.) Only variables and the values inside them are cleaned up, so values in memory thrown away by `arena.back` are not. Also, `p.* = v` overwrites, so it first cleans up what was there before; in memory where nothing has been put yet, that would clean up a garbage value.
+**Do not put values of owned types in raw memory such as an arena.** (The nodes of chapter 28 cannot hold any.) Only variables and the values inside them are cleaned up, so values in memory that an arena takes back are not. Also, `p.* = v` overwrites, so it first cleans up what was there before; in memory where nothing has been put yet, that would clean up a garbage value.
 
 ## 27. Range checks
 
@@ -705,4 +705,4 @@ fn sum(line: u16, a: u16, v: ref Var) -> ref Ex {
 
 ### What gets past the checks
 
-When memory is taken back and given out again, a `ref` that was kept shows what is there now, as if it were still the old node. That is up to whoever takes back. As the function that gives the memory works with pointers, it is in an `unsafe` file; keep what takes back next to it, and give back only when nothing leads there any more.
+When memory is taken back and given out again, a `ref` that was kept shows what is there now, as if it were still the old node. That is up to whoever takes back. As the function that gives the memory works with pointers, it is in an `unsafe` file; keep what takes back next to it, and give back only when nothing leads there any more. The library has such a file, `arena`: the function behind `new` is then one line without `unsafe`, `fn tree(n: u16) -> *u8 { return arena.take(&trees, n) }`, and `arena.mark(&trees)` gives the memory back at the end of a block (`LIBRARY.md`, 18).

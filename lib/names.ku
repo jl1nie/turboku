@@ -29,18 +29,9 @@ pub fn put(t: &mut Names, s: []u8) -> Option<*Name> {
     let at = place(&t, s)
     let old = look(at.*, s)
     if old != None { return old }
-    let m = arena.mark(&t.room)
-    match arena.take(&t.room, sizeof(Name)) {
-        Some(p) => match arena.keep(&t.room, s) {
-            Some(k) => {
-                let n = p as *Name
-                n.* = Name(at.*, 0, k)
-                at.* = Some(n)
-                return Some(n)
-            }
-            None => arena.back(&t.room, m)
-        }
-        None => {}
-    }
-    return None
+    if arena.left(&t.room) < sizeof(Name) + s.len { return None }
+    let n = arena.take(&t.room, sizeof(Name)) as *Name
+    n.* = Name(at.*, 0, arena.text(&t.room, s))
+    at.* = Some(n)
+    return Some(n)
 }

@@ -380,7 +380,7 @@ impl In<'_> {
             }
             HELP => {
                 let n = String::from_utf8(self.text()).unwrap();
-                K::Addr(Base::Help(crate::runtime::HELPERS.iter().find(|h| h.0 == n).unwrap().0), 0)
+                K::Addr(Base::Help(crate::runtime::WIDE.iter().find(|h| **h == n).unwrap()), 0)
             }
             AND => K::And(self.bx(), self.bx()),
             OR => K::Or(self.bx(), self.bx()),

@@ -1,0 +1,111 @@
+// Works out derivatives: an expression becomes a tree, and that another tree. The nodes lie in an
+// arena, and those of one line go before the next one begins. No file here needs `unsafe`.
+use arena
+use con
+
+enum Ex {
+    Num(u16)
+    X
+    Sum(ref Ex, ref Ex)
+    Mul(ref Ex, ref Ex)
+} new tree
+// Where they lie: one arena is enough here.
+var trees: arena.Arena
+var room: [90]u8                // enough for one line, not for all
+fn tree(n: u16) -> *u8 { return arena.take(&trees, n) }
+
+// ---- from a text ----
+struct Text { rest: []u8 }
+fn next(t: &Text) -> u8 {
+    if t.rest.len == 0 { return 0 }
+    return t.rest[0]
+}
+fn skip(t: &mut Text) { t.rest = t.rest[1..] }
+// A digit, x, or a sum in brackets.
+fn atom(t: &mut Text) -> ref Ex {
+    let c = next(&t)
+    if c == 0 { panic("something is missing") }
+    skip(&t)
+    if c == 'x' { return new X }
+    if c != '(' { return new Num(u16(c - '0')) }
+    let e = sum(&t)
+    skip(&t)
+    return e
+}
+fn product(t: &mut Text) -> ref Ex {
+    var e = atom(&t)
+    while next(&t) == '*' {
+        skip(&t)
+        e = new Mul(e, atom(&t))
+    }
+    return e
+}
+fn sum(t: &mut Text) -> ref Ex {
+    var e = product(&t)
+    while next(&t) == '+' {
+        skip(&t)
+        e = new Sum(e, product(&t))
+    }
+    return e
+}
+
+// ---- trees ----
+fn is(e: ref Ex, n: u16) -> bool {
+    if let Num(m) = e { return m == n }
+    return false
+}
+fn add(a: ref Ex, b: ref Ex) -> ref Ex {
+    if is(a, 0) { return b }
+    if is(b, 0) { return a }
+    if let Num(m) = a && let Num(n) = b { return new Num(m + n) }
+    return new Sum(a, b)
+}
+fn mul(a: ref Ex, b: ref Ex) -> ref Ex {
+    if is(a, 0) || is(b, 1) { return a }
+    if is(b, 0) || is(a, 1) { return b }
+    if let Num(m) = a && let Num(n) = b { return new Num(m * n) }
+    return new Mul(a, b)
+}
+// A part of the first tree may be in the second one too.
+fn slope(e: ref Ex) -> ref Ex {
+    match e {
+        Num(_) => return new Num(0)
+        X => return new Num(1)
+        Sum(a, b) => return add(slope(a), slope(b))
+        Mul(a, b) => return add(mul(slope(a), b), mul(a, slope(b)))
+    }
+}
+fn show(e: ref Ex, inside: bool) {
+    match e {
+        Num(n) => con.putn(n)
+        X => con.putc('x')
+        Sum(a, b) => {
+            if inside { con.putc('(') }
+            show(a, false)
+            con.putc('+')
+            show(b, false)
+            if inside { con.putc(')') }
+        }
+        Mul(a, b) => {
+            show(a, true)
+            con.putc('*')
+            show(b, true)
+        }
+    }
+}
+
+let lines: [4][]u8 = ["3*x+4", "x*x+5*x+6", "(x+1)*(x+2)", "x*x*x*(2*x+7)"]
+fn main() {
+    trees = arena.new(&room)
+    for line in lines {
+        let nodes = arena.mark(&trees)
+        var t = Text(line)
+        let e = sum(&t)
+        show(e, false)
+        con.write(" -> ")
+        show(slope(e), false)
+        con.write(", ")
+        con.putn(room.len - arena.left(&trees))
+        con.write(" bytes\n")
+    }
+}

@@ -272,6 +272,26 @@ A mark costs two bytes on the stack. The stages grew by 87 bytes together, and c
 
 What this does not find is a `ref` that is used after its memory went. Then it shows what is there now.
 
+**The arena of the library.** `lib/arena.ku` has the same form, so that a program can keep nodes without a file of its own with `unsafe`.
+
+| Question | Compared | Taken, and why |
+|---|---|---|
+| One arena or many | One for the program; a value for each | A value for each, as before. A program has several things that go at different times |
+| Which arena a node lies in | The type says it, by the function behind `new`; each `new` says it (`new Num(2, 7) in t`) | The type. It needs no new rule: the function is one line and names a global arena. With `in`, whoever makes a node has to be handed the arena, and two of the same type could lie in different ones, which no type would tell |
+| What a mark knows | Only how far to go back; its arena too | Its arena too. It cannot be given back to another one, and `drop` has no second parameter to say it |
+| What stays while other things go | Two arenas; the two ends of one | Both can be had. The two ends share one room, so neither needs a size of its own; that is what the compiler does |
+| No memory left | `Option`; the program stops | It stops. `new` has no way to say `None`, and hardly a program could go on; `left()` tells before |
+| `names` | Nodes; pointers as before | Pointers. A type with `new` cannot be in the part of the library that is made ahead, as a program is not told which nodes the functions in there change |
+
+The same small program with trees that go after each line and definitions that stay:
+
+| Form | Bytes | Cycles | Bytes with `--size` |
+|---|---|---|---|
+| One arena, used from both ends | 1,247 | 42,980 | 977 |
+| Two arenas, the type says which | 1,249 | 43,104 | 963 |
+
+Written with each `new`, a trial took 1% more cycles than with the type, and as many bytes.
+
 What is left gives memory and takes it back (`mem.ku`, the `room.ku` of the stages), keeps the process going (`next.ku`, `catch.ku`), hands over what lies in memory (`image.ku`, `raw.ku`), packs what is known at a label (`known.ku`), and takes a node for what it is made of. The last is for the trees with types and the instructions, which are not an `enum`: a variant of its own for each kind took 3KB more in `ku-parse`, which does not have them. There each kind is a type of its own that begins with the same fields, and one line in `fr.ku`, `kinds.ku` or `ins.ku` makes a `ref` to the one into a `ref` to the other. It becomes no code at all. Whether the kind is right is not checked, but it can be seen where that is taken on trust: at about 200 places with a name like `fr.as_call`.
 
 This is what it costs:
