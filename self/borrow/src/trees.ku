@@ -1,0 +1,115 @@
+// The first half of this stage: trees with types, from what ku-parse had in memory.
+unsafe
+use mem
+use say
+use str
+use os
+use load
+use file
+use lex
+use sy
+use fr
+use oops
+use catch
+use put
+
+var top: u16
+var base: u16                   // where ku-parse had its memory
+var letter: u8
+var s = say.NOWHERE as *sy.Sym
+var body: Option<*fr.St>
+var name: [124]u8
+fn types() -> u8 {
+    let a = load.byte()
+    let b = load.byte()
+    let n = u16(b - a)
+    load.bytes(&sy.kind[a], n)
+    load.bytes(&sy.ta[a], n)
+    load.bytes(&sy.tb[a], n)
+    load.bytes((&sy.tn[a]) as *u8, n * 2)
+    return a
+}
+fn all_common() {
+    oops.more(load.byte())
+    file.ids = load.word()
+    lex.files = load.word() as *lex.File
+    lex.count = load.word()
+    lex.text_at = u32(load.word()) << 16
+    lex.text_at |= u32(load.word())
+    sy.owners = load.byte() != 0
+    types()
+    // It has to be behind what this stage has, and to end where the stack begins.
+    let from = load.word()
+    base = from
+    let n = load.word()
+    top = mem.at(mem.high) as u16
+    if from < mem.at(256) as u16 || from + n > top { say.bad("ku-parse and ku-borrow do not belong together") }
+    mem.high = from - mem.at(0) as u16
+    load.bytes(from as *u8, n)
+}
+// Reads all of the next one.
+fn record() {
+    letter = load.byte()
+    if letter == 0 || letter == 'S' { return }
+    s = load.word() as *sy.Sym
+    let n = load.num()
+    load.bytes(&name, n)
+    put.called = name[..n]
+    if letter != 'F' { return }
+    lex.file = s.what & sy.FILE
+    lex.line = load.word()
+    fr.first = load.word()
+    body = load.word() as Option<*fr.St>
+    fr.closures = load.word() as Option<*fr.Clo>
+    sy.owns = load.byte() != 0
+    load.bytes((&fr.fun) as *u8, sizeof(fr.Fun))
+    sy.temps = types()
+    let at = load.word()
+    let k = load.word()
+    let from = base + at
+    if from + k > top { say.bad("ku-parse and ku-borrow do not belong together") }
+    load.bytes(from as *u8, k)
+}
+fn copied(n: u16) { for i in 0..n { file.byte(load.byte()) } }
+pub fn make(from: *u8, tokens: *u8, to: *u8) {
+    lex.again(tokens)
+    load.open(from)
+    let high = load.word()
+    let at = u32(high) << 16 | u32(load.word())
+    let begin = load.here()
+    load.go(at)
+    all_common()
+    load.go(begin)
+    file.start(to)
+    put.spell(lex.files[1].name)
+    oops.caught = true
+    let free = mem.high
+    catch.keep(&catch.place)
+    sy.brief = true
+    loop {
+        sy.deep = 0
+        mem.high = free
+        record()
+        match letter {
+            0 => break
+            'S' => {
+                file.byte(letter)
+                file.num(load.num())
+                let n = load.num()
+                file.num(n)
+                copied(n)
+            }
+            'D' => {
+                put.heading(letter, s)
+                file.word(sy.size(s.ty))
+                copied(load.word())
+            }
+            'G' => put.empty(s)
+            'X' => put.outside(s)
+            _ => put.function(s, body)
+        }
+    }
+    let _ = os.unlink(str.from(from))
+    if oops.count != 0 { oops.finish() }
+    file.end()
+}

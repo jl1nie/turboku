@@ -111,9 +111,11 @@ fn stages(out: *u8, name: *u8, inside: *u8, lib: *u8) {
     add(name)
     for j in 0..project.count { add(paths.join(project.folder(j), inside)) }
     if made { add(heads) } else { add(lib) }
-    three("*ku-parse", "*.j", "*.k")
+    three("*ku-parse", "*.j", "*.k0")
+    add("*.k1")
     if check { add("-c") }
-    three("*ku-borrow", "*.k", "*.j")
+    three("*ku-borrow", "*.k0", "*.j")
+    add("*.k")
     add("*.k1")
     if made {
         add("-a")
@@ -163,9 +165,11 @@ fn library(lib: *u8) -> u8 {
     three("*ku-lex", "*.j", "all")
     add(home)
     add(lib)
-    three("*ku-parse", "*.j", "*.k")
+    three("*ku-parse", "*.j", "*.k0")
+    add("*.k1")
     add("-c")
-    three("*ku-borrow", "*.k", "*.j")
+    three("*ku-borrow", "*.k0", "*.j")
+    add("*.k")
     add("*.k1")
     add("-l")
     add(paths.two(home, "/facts"))

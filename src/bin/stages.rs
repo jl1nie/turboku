@@ -28,7 +28,7 @@ fn main() {
     let t = project::target("fuzix").unwrap();
     let small = Options { inline: Inline::Off, size: 30.0, ..Options::default() };
     let stage = |n: &str| Project::open(&home.join("self").join(n)).ok().map(|p| Image::fuzix(p.build(&small).unwrap().code));
-    let (lex, parse, gen1, link) = (stage("lex").unwrap(), stage("parse").unwrap(), stage("gen").unwrap(), stage("link").unwrap());
+    let (lex, parse, borrow, gen1, link) = (stage("lex").unwrap(), stage("parse").unwrap(), stage("borrow").unwrap(), stage("gen").unwrap(), stage("link").unwrap());
     let lower = stage("lower").unwrap();
     let (opt, gen2) = (stage("opt"), stage("gen2"));
     let mut d = Files::new();
@@ -43,7 +43,7 @@ fn main() {
     list.extend(kr.into_iter().map(|k| ("kr16", k)));
     let rows: Vec<_> = std::thread::scope(|s| {
         let all: Vec<_> = list.iter().map(|(dir, n)| {
-            let (lex, lower, d, levels, parse, gen1, link, opt, gen2) = (&lex, &lower, &d, &levels, &parse, &gen1, &link, &opt, &gen2);
+            let (lex, lower, d, levels, parse, borrow, gen1, link, opt, gen2) = (&lex, &lower, &d, &levels, &parse, &borrow, &gen1, &link, &opt, &gen2);
             s.spawn(move || {
                 let src = std::fs::read_to_string(home.join(format!("bench/{dir}/{n}.ku"))).unwrap();
                 let (first, then) = if *dir == "game" { ("init()", "run()") } else { ("", "bench_run(0)\n bench_run(1)\n bench_run(0x1234)\n bench_run(0xffff)") };
@@ -57,7 +57,7 @@ fn main() {
                     both(&|s| {
                         let mut d = d.clone();
                         d.insert("src/a.ku".into(), s.as_bytes().to_vec());
-                        let mut d = match step(lex, d.clone(), &["ku-lex", "j", "a", "src", "lib"]).and_then(|d| step(parse, d, &["ku-parse", "j", "k0"])).and_then(|d| step(lower, d, &["ku-lower", "k0", "k"])) {
+                        let mut d = match step(lex, d.clone(), &["ku-lex", "j", "a", "src", "lib"]).and_then(|d| step(parse, d, &["ku-parse", "j", "kr", "said"])).and_then(|d| step(borrow, d, &["ku-borrow", "kr", "j", "k0", "said"])).and_then(|d| step(lower, d, &["ku-lower", "k0", "k"])) {
                             Ok(d) => d,
                             Err(_) => {
                                 d.insert("k".into(), ku::irfile::write(&ku::front_for(s, t).unwrap(), &["main".into()]));

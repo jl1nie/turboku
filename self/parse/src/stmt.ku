@@ -554,6 +554,7 @@ pub fn body(s: *sy.Sym) -> Option<*fr.St> {
     fr.level = 0
     fr.closures = None
     sy.owns = false
+    sy.lately = 0
     var p = sy.params(s)
     fr.open(s)
     fr.first = lex.line

@@ -1,5 +1,5 @@
-// Writes what this stage found out: typed trees of the functions, and everything else in the
-// form that the later stages want. SPEC 22 has both.
+// Writes what this stage found out, as it is in memory: the next one makes trees of it for those
+// behind it (self/borrow/src/trees.ku). The first values of variables are written here.
 unsafe
 use mem
 use lex
@@ -11,20 +11,14 @@ use decl
 use ops
 use expr
 use file
-use say
+use raw
+use oops
 
-var held: bool                  // the value of a variable, which is put together in memory
 fn b(x: u8) {
-    if !held {
-        file.byte(x)
-        return
-    }
     mem.code[mem.n] = x
     mem.n += 1
     if mem.n & 15 == 0 { mem.room() }
 }
-// Only where owners are looked after.
-fn more(x: u8) { if sy.owns { b(x) } }
 fn w(x: u16) {
     b(u8(x >> 8))
     b(u8(x))
@@ -38,8 +32,6 @@ pub fn id(s: *sy.Sym) -> u16 {
     }
     return s.val - 1
 }
-// Only its own file can call it, and there all is checked.
-fn closed(s: *sy.Sym) -> bool { return s.flags & (sy.PUB | sy.EXT) == 0 && lex.files[s.what & sy.FILE].uses & 1 == 0 }
 fn check(e: *fr.Node) {
     var v = e.val
     let h = fr.high(e)
@@ -68,582 +60,58 @@ fn check(e: *fr.Node) {
     }
 }
 
-// ---- trees ----
-// All that the next stage needs to know of a type.
-const SLICE: u8 = 9
-const SMALL: u8 = 10            // an enum of three bytes
-const MEMORY: u8 = 11           // its size follows
-// Whether what is lent has values that may become of another kind.
-fn turns(t: u8) -> u8 { return u8(sy.has(t, sy.TURNS)) << 4 }
-fn type(ty: u8) {
-    let t = sy.res(ty)
-    let k = sy.sure(t)
-    if k < sy.PTR {
-        b(k)
-        return
-    }
-    if k == sy.COND {
-        b(sy.BOOL)
-        return
-    }
-    if sy.is_ptr(t) {
-        var p = sy.PTR
-        if k == p {
-            // See sy.PTR.
-            p |= u8(sy.n(t) & 3) << 5
-            if sy.n(t) & 5 != 0 { p |= turns(sy.to(t)) }
-        }
-        b(p)
-        return
-    }
-    var o: u8 = 0
-    if sy.owns && sy.has_owner(t) { o = 128 }
-    match sy.width(t) {
-        1 => b(sy.U8 | o)
-        2 => b(sy.U16 | o)
-        3 => b(SMALL | o)
-        4 => if k == sy.CLO { b(SLICE | 32) } else { b(SLICE | u8(sy.n(t)) << 6 | turns(t)) }
-        _ => {
-            if sy.has(t, sy.VIEW) { o |= 64 | turns(t) }
-            b(MEMORY | o)
-            w(sy.size(t))
-        }
-    }
-    if o & 128 != 0 { owner(t) }
-}
-// Into which parameters the result of a function leads, if there is a slice in it.
-fn leads(s: *sy.Sym) {
-    if !sy.has(s.ty, sy.VIEW) { return }
-    var said: u8 = 255
-    if s.flags & sy.SAID != 0 {
-        var p = sy.params(s)
-        while p.* != 0 { p = sy.param(p) }
-        said = p[1]
-    }
-    b(said)
-}
-// ---- values with an owner ----
-// The next stage looks after them. In functions that have to do with such values, or with
-// variables that begin without one, the trees say more: see SPEC 22.
-var count: u16                  // of the variables that are looked after
-var shapes: [32]u8              // types with owners that the function has used so far
-var kinds: u8
-fn part(off: u16, ty: u8) {
-    if sy.has_owner(ty) {
-        b(1)
-        n(off)
-        type(ty)
-    }
-}
-fn parts(l: Option<*sy.Field>, of: u8, from: u16) {
-    var off = from
-    for f in sy.fields(l) {
-        let q = sy.subst(f.ty, of)
-        part(off, q)
-        off += sy.size(q)
-    }
-    b(0)
-}
-// The number of such a type, and the first time what is in it.
-fn owner(t: u8) {
-    var i: u8 = 0
-    while i != kinds && !sy.unify(shapes[i], t) { i += 1 }
-    b(i)
-    if i != kinds { return }
-    if i == 32 { lex.bad(why.TOO_MANY_AT) }
-    shapes[i] = t
-    kinds += 1
-    let k = sy.k(t)
-    let s = sy.sym(t)
-    b(k)
-    if k == sy.STRUCT && s.flags & sy.OWN != 0 && let Some(f) = s.drops {
-        // Not before all types are known.
-        if sy.has_owner(f.ty) { lex.wrong(why.TAKES_THAT_STRUCT, sy.name(f)) }
-        decl.use_(f)
-        b(1)
-        n(id(f))
-        type(f.ty)
-        parts(s.list, t, 0)
-        return
-    }
-    match k {
-        sy.STRUCT => {
-            b(0)
-            parts(s.list, t, 0)
-        }
-        sy.TUPLE => {
-            n(sy.n(t))
-            part(0, sy.to(t))
-            part(sy.size(sy.to(t)), sy.other(t))
-            b(0)
-        }
-        sy.ENUM => {
-            for v in sy.fields(s.list) {
-                b(1 + u8(sy.owner_in(sy.values(v), t)))
-                parts(sy.values(v), t, 1)
-            }
-            b(0)
-        }
-        _ => {
-            n(sy.n(t))
-            n(sy.size(sy.to(t)))
-            type(sy.to(t))
-        }
-    }
-}
-fn is_owned(v: *fr.Var) -> bool { return (v.flags & fr.VLENT == 0 || v.lo == 1) && sy.has_owner(type_of(v)) }
-fn type_of(v: *fr.Var) -> u8 {
-    if v.flags & fr.VLENT != 0 { return sy.to(v.ty) }
-    return v.ty
-}
-// Gives a number to each that is looked after.
-fn looks_after(l: Option<*fr.Var>) {
-    var rest = l
-    while let Some(v) = rest {
-        v.how = 0
-        if v.flags & fr.VRANGE == 0 && (v.lo == 2 || is_owned(v)) {
-            if count == 250 { lex.bad(why.TOO_MANY_AT) }
-            count += 1
-            v.how = u8(count)
-        }
-        rest = v.more
-    }
-}
-// Which of them a place is in, and whether it is all of it.
-fn which(e: *fr.Node) {
-    if !sy.owns { return }
-    if let Some(v) = fr.holder(e) && v.how != 0 { n(u16(v.how) << 1 | u16(e.val == 0 && sy.unify(e.ty, type_of(v)))) } else { b(0) }
-}
-pub fn spell(n: u16) {
-    file.text(lex.spell(n))
-}
-fn items(l: Option<*fr.Item>) {
-    var k: u16 = 0
-    for a in fr.items(l) {
-        k += 1
-    }
-    n(k)
-    for a in fr.items(l) {
-        ex(a.a)
-    }
-}
-// The variables that closures use are together, in a variable of their own.
-var shared: u16                 // its number
-var room: u16                   // its size
-fn outer_place(off: u16) {
-    b(fr.LOCAL)
-    b(MEMORY | 32)
-    w(room)
-    n(shared)
-    n(off)
-    more(0)
-}
-// Where the variables that closures use are, or one of them.
-fn caught(e: *fr.Node) {
-    if e.op == fr.HERE {
-        b(fr.ADDR)
-        b(sy.PTR)
-        more(0)
-        outer_place(0)
-        return
-    }
-    // Its address, for whoever it is lent to.
-    if sy.owns && ((e as *fr.Two).b as *fr.Var).how != 0 {
-        b(fr.USED)
-        b(((e as *fr.Two).b as *fr.Var).how)
-    }
-    b(fr.ADD)
-    b(sy.PTR)
-    ex(e.a)
-    b(fr.CONST)
-    b(sy.U16)
-    w(((e as *fr.Two).b as *fr.Var).hi)
-}
-// Which field of a struct of type t this place is in, from 1 on; 0 when it is all of it.
-fn field(e: *fr.Node, t: u8) -> u8 {
-    var q = sy.res(e.ty)
-    if e.op == fr.CAST && sy.k(q) == sy.PTR { q = sy.res(sy.to(q)) }
-    if sy.k(t) != sy.STRUCT || q == t { return 0 }
-    var i: u8 = 0
-    var off = e.val
-    for f in sy.fields(sy.sym(t).list) {
-        i += 1
-        let n = sy.size(sy.subst(f.ty, t))
-        if off < n { return i }
-        off -= n
-    }
-    return i
-}
-// What it is, and its type.
-fn first(e: *fr.Node, o: u8) {
-    // The end of a range is known by its number.
-    var op = o
-    if o == fr.CONST && fr.how(e) == 2 { op = fr.END }
-    var root = sy.VOID
-    match o {
-        fr.GLOB => {
-            let s = e.a as *sy.Sym
-            if s.flags & sy.MUT == 0 { op = fr.FIXED }
-            root = s.ty
-        }
-        fr.LOCAL => root = (e.a as *fr.Var).ty
-        fr.CALL => if closed((e as *fr.Call).what) { op = fr.CALLO }
-        fr.DEREF | fr.CAST => if sy.k(e.a.ty) == sy.PTR { root = sy.to(e.a.ty) }
-        _ => {}
-    }
-    let f = field(e, sy.res(root))
-    if f != 0 {
-        b(op | 64)
-        op = f
-    }
-    b(op)
-    type(e.ty)
-}
-fn ex(e: *fr.Node) {
-    let o = e.op
-    if o == fr.HERE || o == fr.OFF {
-        caught(e)
-        return
-    }
-    if o == fr.MAKE && sy.niche(e.ty) != 0 {
-        if let Some(a) = (e as *fr.Call).args { ex(a.a) } else { ex(fr.constant(e.ty, 0)) }
-        return
-    }
-    if o == fr.SHOW {
-        ex(expr.shown(e))
-        return
-    }
-    first(e, o)
-    match o {
-        fr.CONST => {
-            check(e)
-            if sy.long(e.ty) { w(fr.high(e)) }
-            w(e.val)
-        }
-        fr.STR => {
-            // Its text is right here.
-            n(file.ids)
-            file.ids += 1
-            file.text((e.val as *u8)[0..(e as *fr.Text).len])
-        }
-        fr.LOCAL => {
-            let v = e.a as *fr.Var
-            var off = e.val
-            if v.flags & fr.VCAUGHT != 0 { off += v.hi }
-            n(v.id)
-            n(off)
-            which(e)
-        }
-        fr.GLOB => {
-            n(id(e.a as *sy.Sym))
-            n(e.val)
-        }
-        fr.DEREF => {
-            var off = e.val
-            var a = e.a
-            if a.op == fr.OFF {
-                off += ((a as *fr.Two).b as *fr.Var).hi
-                a = a.a
-            }
-            w(off)
-            which(e)
-            ex(a)
-        }
-        fr.CALLV => items((e as *fr.Call).args)
-        fr.CALL => {
-            n(id((e as *fr.Call).what))
-            leads((e as *fr.Call).what)
-            items((e as *fr.Call).args)
-        }
-        fr.MAKE => {
-            n(e.val)
-            items((e as *fr.Call).args)
-        }
-        fr.DO => {
-            block((e as *fr.Do).first)
-            ex((e as *fr.Do).b)
-        }
-        fr.ELEM => {
-            let t = e as *fr.Two
-            n(t.val)
-            n(t.len)
-            ex(t.a)
-            ex(t.b)
-        }
-        _ => {
-            if o == fr.ADDR && sy.owns { b(u8(e.val)) }
-            ex(e.a)
-            if o >= fr.LAND || o == fr.PAIR { ex((e as *fr.Two).b) }
-        }
-    }
-}
-fn block(l: Option<*fr.St>) {
-    for s in fr.sts(l) {
-        if s.ty != 0 && s.ty != fr.NEW {
-            b(fr.LINE)
-            b(s.ty)
-            // Of mistakes that are found here.
-            var at = fr.first + u16(s.ty) - 1
-            while at + 127 < lex.line { at += 254 }
-            lex.line = at
-        }
-        if s.op <= fr.NEVER || sy.owns && (s.a.a as *fr.Var).how != 0 { stmt(s) }
-        if s.op == fr.OVER { gone(s.a.a as *fr.Var) }
-    }
-    b(0)
-}
-fn gone(v: *fr.Var) {
-    if v.flags & fr.VADDR == 0 { return }
-    b(fr.SCOPE)
-    n(v.id)
-    if v.flags & fr.VCAUGHT != 0 { n(v.hi) } else { b(0) }
-    n(sy.size(v.ty))
-}
-fn maybe(a: Option<*fr.Node>) { if let Some(e) = a { ex(e) } else { b(0) } }
-// main says what is wrong when all else is done.
-fn tells(a: Option<*fr.Node>) -> bool {
-    let Some(e) = a else { return false }
-    return e.op == fr.CALL && sy.name((e as *fr.Call).what) == token.FAILED
-}
-fn stmt(s: *fr.St) {
-    b(s.op)
-    match s.op {
-        fr.SET | fr.INIT => {
-            more(s.val)
-            ex(s.a)
-            ex(s.b)
-        }
-        fr.EXPR | fr.PANIC => ex(s.a)
-        fr.RETURN => {
-            let r = (s as *fr.Ret).a
-            more(u8(fr.fun.fails && tells(r)))
-            maybe(r)
-        }
-        fr.IF | fr.LOOP | fr.UNTIL => {
-            // An IF looks the same.
-            let l = s as *fr.Loop
-            more(u8(s.ty == fr.NEW))
-            maybe(l.a)
-            if s.op == fr.UNTIL && let Some(c) = l.a { w((c.a.a as *fr.Var).lo) }
-            block(l.body)
-            block(l.step)
-        }
-        fr.MATCH => {
-            ex(s.a)
-            for a in fr.arms((s as *fr.Match).arms) {
-                b(1)
-                items(a.keys)
-                block(a.body)
-            }
-            b(0)
-        }
-        fr.APART | fr.BEGINS | fr.OVER => b((s.a.a as *fr.Var).how)
-        _ => {}
-    }
-}
-
-// ---- functions and variables ----
-fn heading(kind: u8, s: *sy.Sym) {
+// What comes next belongs to this one.
+pub fn known(kind: u8, s: *sy.Sym) {
     file.byte(kind)
-    file.num(id(s))
+    file.word(s as u16)
     file.text(lex.called())
 }
-fn result(ty: u8) { file.byte(min(sy.width(ty), 4) | u8(sy.is_ptr(ty)) << 3) }
-// Where each variable that is used by closures is among those of its function.
-fn offsets(first: Option<*fr.Var>) {
-    var o: u16 = 0
-    var rest = first
-    while let Some(v) = rest {
-        if v.flags & fr.VCAUGHT != 0 {
-            v.hi = o
-            o += sy.size(v.ty)
-        }
-        rest = v.more
+// A function: all that was made of it lies from mem.high on.
+pub fn function(s: *sy.Sym, body: Option<*fr.St>, end: u16) {
+    var line = lex.line
+    // What print writes is a call, now that all types are known.
+    var rest = expr.shows
+    while let Some(x) = rest {
+        lex.line = x.line
+        x.of.a = expr.shown(x.of)
+        rest = x.next
     }
-}
-var last: u16                   // its last line
-pub fn function(s: *sy.Sym, body: Option<*fr.St>) {
-    last = lex.line
-    count = 0
-    kinds = 0
-    var many: u16 = 0
-    offsets(fr.fun.all)
-    if sy.owns { looks_after(fr.fun.all) }
-    itself = Some(s)
-    var rest = fr.closures
-    while let Some(c) = rest {
-        offsets(c.all)
-        if sy.owns { looks_after(c.all) }
-        many += 1
-        rest = c.next
-    }
-    if sy.owns {
-        // All that follows belongs together.
-        b('O')
-        n(many)
-    }
-    line = fr.first
-    one(fr.fun.all, body, fr.fun.ret, fr.fun.result, None)
-    rest = fr.closures
-    while let Some(c) = rest {
-        place = c.id
-        line = c.line
-        one(c.all, c.body, c.ret, c.result, Some(c.env))
-        rest = c.next
-    }
+    expr.shows = None
+    known('F', s)
+    file.word(line)
+    file.word(fr.first)
+    file.word(body as u16)
+    file.word(fr.closures as u16)
+    file.byte(u8(sy.owns))
+    raw.write((&fr.fun) as *u8, sizeof(fr.Fun))
+    // The types of this function, and the trees.
+    raw.types(sy.temps, u8(sy.TYPES))
+    file.word(mem.high)
+    file.word(end - mem.high)
+    raw.write(mem.at(mem.high), end - mem.high)
     fr.fun.vars = None
     sy.owns = false
 }
-var itself: Option<*sy.Sym>
-var line: u16                   // where it starts
-var place: u16                  // the number of the closure to write, when it is not the function itself
-fn table(first: Option<*fr.Var>, result: Option<*fr.Var>, env: Option<*fr.Var>) {
-    var rest = first
-    while let Some(v) = rest {
-        let param = v.flags & fr.VPARAM != 0
-        let caught = v.flags & fr.VCAUGHT != 0
-        if !caught || param {
-            type(v.ty)
-            var m = v.flags & 0x38 | (v.flags & fr.VMUT) << 1
-            if caught { m &= 0x32 }
-            m |= (v.flags & fr.VLENT) << 1
-            b(m | u8(v.name != 0) << 7 | u8(rest == result) << 6 | u8(rest == env && param))
-            if v.flags & fr.VRANGE != 0 {
-                w(v.lo)
-                w(v.hi)
-            }
-            if v.name != 0 { n(v.name) }
-        }
-        rest = v.more
-    }
-    if room != 0 {
-        b(MEMORY)
-        w(room)
-        b(fr.VADDR)
-    }
-    // Then those that are in there.
-    rest = first
-    while let Some(v) = rest {
-        if v.flags & fr.VCAUGHT != 0 {
-            b(1 | (v.flags & 3) << 1 | u8(v.name != 0) << 7 | u8(rest == env) << 3)
-            type(v.ty)
-            n(v.hi)
-            if v.name != 0 { n(v.name) }
-        }
-        rest = v.more
-    }
-    b(0)
-}
-fn outer(first: Option<*fr.Var>) {
-    // Parameters that closures use come elsewhere first.
-    var rest = first
-    while let Some(v) = rest {
-        if v.flags & fr.VCAUGHT != 0 {
-            if v.flags & fr.VPARAM != 0 {
-                b(fr.INIT)
-                more(1)
-                b(fr.LOCAL)
-                type(v.ty)
-                n(shared)
-                n(v.hi)
-                more(0)
-                b(fr.LOCAL)
-                type(v.ty)
-                n(v.id)
-                n(0)
-                more(0)
-            }
-            v.id = shared
-        }
-        rest = v.more
-    }
-}
-fn kept(first: Option<*fr.Var>) {
-    // The variables that are looked after: their names and where they are.
-    var rest = first
-    while let Some(v) = rest {
-        if v.how != 0 {
-            b(v.how)
-            b(v.flags & fr.VPARAM)
-            if v.name != 0 { spell(v.name) } else { b(0) }
-            var e = fr.local(v)
-            if v.flags & fr.VLENT != 0 { e = fr.one(fr.DEREF, type_of(v), e) }
-            ex(e)
-        }
-        rest = v.more
-    }
-    b(0)
-}
-fn one(first: Option<*fr.Var>, body: Option<*fr.St>, ret: u8, result: Option<*fr.Var>, env: Option<*fr.Var>) {
-    var k: u16 = 0
-    room = 0
-    var rest = first
-    while let Some(v) = rest {
-        let caught = v.flags & fr.VCAUGHT != 0
-        if caught { room += sy.size(v.ty) }
-        if !caught || v.flags & fr.VPARAM != 0 {
-            v.id = k
-            k += 1
-        }
-        rest = v.more
-    }
-    shared = k
-    lex.line = line
-    // A function of a file that may do anything has another letter.
-    var letter: u8 = 'F'
-    if lex.trusted() { letter = 'U' }
-    if let Some(s) = itself {
-        if s.flags & sy.SAID != 0 && !sy.has(s.ty, sy.VIEW) { lex.bad(why.FROM_STANDS) }
-        if closed(s) { letter = 'L' }
-        heading(letter, s)
-    } else {
-        file.byte(letter)
-        file.num(place)
-        file.text(".f")
-    }
-    type(ret)
-    // What main gives is a number, also when it is written with an Error.
-    if sy.has(ret, sy.VIEW) { if let Some(s) = itself { leads(s) } else { b(255) } }
-    itself = None
-    // The lines in it are told from that of the function, less 254 as often as that goes.
-    var at = fr.first
-    while at + 127 < line { at += 254 }
-    w(at)
-    w(last)
-    n(k + u16(room != 0))
-    table(first, result, env)
-    outer(first)
-    block(body)
-    if sy.owns { kept(first) }
-}
-// One written in assembly.
-pub fn outside(s: *sy.Sym) {
-    heading('X', s)
-    result(s.ty)
-    var k: u8 = 0
-    var p = sy.params(s)
-    while p.* != 0 {
-        p = sy.param(p)
-        k += 1 + u8(sy.phow == 0 && sy.width(sy.pty) >= 4)
-    }
-    file.byte(k)
-    p = sy.params(s)
-    while p.* != 0 {
-        p = sy.param(p)
-        let w = sy.width(sy.pty)
-        if sy.phow != 0 || w == 0 || w == 3 || sy.is_ptr(sy.pty) { file.byte(6) } else if w >= 4 {
-            file.byte(2)
-            file.byte(2 | u8(w == 4) << 2)
-        } else { file.byte(w) }
-    }
+// Behind all of them: what all functions have in common.
+pub fn rest() {
+    file.byte(0)
+    let at = file.here()
+    file.byte(oops.count)
+    file.word(file.ids)
+    file.word(lex.files as u16)
+    file.word(lex.count)
+    file.word(u16(lex.text_at >> 16))
+    file.word(u16(lex.text_at))
+    file.byte(u8(sy.owners))
+    raw.types(0, sy.types)
+    file.word(mem.at(0) as u16)
+    file.word(mem.low)
+    raw.write(mem.at(0), mem.low)
+    file.closes(u16(at >> 16), u16(at), 4)
 }
 pub fn again() {
-    held = false
     mem.n = 0
-}
-pub fn empty(s: *sy.Sym) {
-    heading('G', s)
-    file.word(sy.size(s.ty))
+    expr.shows = None
 }
 // The first value of a variable: runs of bytes with their length before them.
 var run: u16
@@ -757,13 +225,11 @@ fn value(v: *fr.Node, ty: u8) {
 pub fn variable(s: *sy.Sym) {
     fr.first_value(s)
     run = 0xffff
-    held = true
     fr.strict = true
     data(s.ty)
     fr.strict = false
     b(0)
-    held = false
-    heading('D', s)
-    file.word(sy.size(s.ty))
+    known('D', s)
+    file.word(mem.n)
     file.body()
 }

@@ -3,3 +3,4 @@ target = "fuzix"
 
 [deps]
 common = "../common"
+front = "../front"

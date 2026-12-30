@@ -205,12 +205,12 @@ fn symbol(s: *sy.Sym) -> *fr.Node {
             return n
         }
         sy.GLOBAL => {
-            decl.use_(s)
+            sy.use_(s)
             return fr.one(fr.GLOB, s.ty, s as *fr.Node)
         }
         sy.FN => {
             if lex.tok == '(' { return call(s) }
-            decl.use_(s)
+            sy.use_(s)
             return ops.function(s, sy.make(sy.FUN, s.ty, decl.args_of(sy.params(s)), 0))
         }
         _ => {}
@@ -329,6 +329,9 @@ fn where() -> u16 {
     p[k] = 0
     return p as u16
 }
+// What print and format write, of the function at hand; `put` asks for the calls.
+pub struct Show { next: Option<*Show>, of: *fr.Node, line: u16 }
+pub var shows: Option<*Show>
 // print and format: a call for each text and each value.
 fn written(into: bool) -> *fr.Node {
     var l = fr.List(None, None)
@@ -355,6 +358,9 @@ fn written(into: bool) -> *fr.Node {
             let x = expr()
             fr.firm(x)
             e = fr.one(fr.SHOW, sy.VOID, x)
+            let k = mem.take(sizeof(Show)) as *Show
+            k.* = Show(shows, e, lex.line)
+            shows = Some(k)
             if into {
                 e.ty = bytes
                 e.val = fr.FORMAT

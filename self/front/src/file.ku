@@ -3,7 +3,6 @@ use os
 use disk
 use str
 use mem
-use oops
 
 var file: Option<os.File>
 var buf: [256]u8
@@ -16,8 +15,8 @@ pub fn byte(x: u8) {
     if k == 0 { send(256) }
 }
 fn send(n: u16) {
-    if oops.count != 0 { return }
     disk.send(&file, buf[..n])
+    at += u32(n)
 }
 pub fn word(x: u16) {
     byte(u8(x >> 8))
@@ -35,7 +34,10 @@ pub fn start(path: *u8) {
     byte('K')
     byte(1)
     word(0)
+    at = 0
 }
+var at: u32                     // how much was written
+pub fn here() -> u32 { return at + u32(k) }
 // A text of the program; gives its number.
 pub fn string(s: []u8) -> u16 {
     byte('S')
@@ -46,7 +48,19 @@ pub fn string(s: []u8) -> u16 {
 }
 // What was put into memory in the meantime.
 pub fn body() {
-    var rest = mem.made()
+    bytes(mem.made())
+    mem.n = 0
+}
+pub fn bytes(s: []u8) {
+    var rest = s
+    // Much at once goes straight from where it is.
+    if s.len > 256 {
+        if k != 0 { send(u16(k)) }
+        k = 0
+        disk.send(&file, s)
+        at += u32(s.len)
+        return
+    }
     while rest.len != 0 {
         var n = 256 - u16(k)
         if n > rest.len { n = rest.len }
@@ -56,15 +70,18 @@ pub fn body() {
         if k == 0 { send(256) }
         rest = rest[n..]
     }
-    mem.n = 0
 }
 pub fn end() {
     byte(0)
+    closes(ids, 0, 2)
+}
+// Puts a number behind the first two bytes, where the place was left.
+pub fn closes(high: u16, low: u16, n: u16) {
     if k != 0 { send(u16(k)) }
-    // The place for this was left at the start.
     disk.go(&file, 0, 2)
-    buf[0] = u8(ids >> 8)
-    buf[1] = u8(ids)
-    disk.send(&file, buf[..2])
+    k = 0
+    word(high)
+    word(low)
+    disk.send(&file, buf[..n])
     file = None
 }

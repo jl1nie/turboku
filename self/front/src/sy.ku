@@ -43,7 +43,7 @@ pub var ta: [TYPES]u8
 pub var tb: [TYPES]u8
 pub var tn: [TYPES]u16
 // Those that stay grow up from the start, those of a function down from the end.
-var types: u8
+pub var types: u8
 pub var temps: u8
 pub var brief: bool
 
@@ -167,6 +167,7 @@ pub fn add(n: u16, kind: u8, flags: u8) -> *Sym {
     if kind != CONST { s.val = 0 }
     if kind == FN || kind == TYPE { s.list = None }
     if kind == TYPE { s.more = None }
+    if kind == TYPE && flags & OWN != 0 { s.drops = None }
     return s
 }
 // A name of this file, or one that all files know.
@@ -399,6 +400,7 @@ pub fn has_owner(x: u8) -> bool { return owners && has(x, OWNER) }
 const OWNER: u8 = 0
 pub const VIEW: u8 = 1          // a slice, or a function that is lent
 pub const ARRAY: u8 = 2
+pub const ENDS: u8 = 4          // nothing, but what has an owner in it wants its functions
 pub const TURNS: u8 = 3         // an enum with values: they may become something else
 pub fn has(x: u8, what: u8) -> bool {
     let t = res(x)
@@ -413,6 +415,10 @@ pub fn has(x: u8, what: u8) -> bool {
     if what == OWNER {
         if s.flags & FREE != 0 { return false }
         if q == STRUCT && s.flags & OWN != 0 { return true }
+    }
+    if what == ENDS {
+        if s.flags & FREE != 0 { return false }
+        if q == STRUCT && s.flags & OWN != 0 && let Some(f) = s.drops { use_(f) }
     }
     deep += 1
     if deep > 20 { lex.bad(why.A_TYPE_CONTAINS) }
@@ -440,8 +446,21 @@ pub var owns: bool              // the function at hand has to do with values th
 // A type in the function at hand. One that is not known yet comes again when it is: until
 // then no value of it had an owner.
 pub fn seen(t: u8) {
-    if t < 10 { return }
-    if !owns { owns = has_owner(t) }
+    if t < 10 || t == lately { return }
+    lately = t
+    if has_owner(t) {
+        owns = true
+        has(t, ENDS)
+    }
+}
+pub var lately: u8
+// How many functions and variables the program needs that are still to do.
+pub var todo: u16
+pub fn use_(s: *Sym) {
+    if s.flags & USED == 0 {
+        s.flags |= USED
+        todo += 1
+    }
 }
 pub fn owner_in(l: Option<*Field>, of: u8) -> bool { return owners && any_in(l, of, OWNER) }
 // The first stage makes a text of it.

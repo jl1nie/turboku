@@ -18,6 +18,7 @@ pub fn open(name: *u8) {
     file = Some(f)
     at = 0
     end = 0
+    base = 0
     byte()
     byte()
 }
@@ -44,6 +45,19 @@ pub fn byte() -> u8 {
     }
     at += 1
     return buf[at - 1]
+}
+// Many at once, to where they belong.
+pub fn bytes(p: *u8, n: u16) {
+    var k: u16 = 0
+    while k != n && at != end {
+        p[k] = byte()
+        k += 1
+    }
+    if k == n { return }
+    base += u32(end) + u32(n - k)
+    at = 0
+    end = 0
+    if disk.read(&file, p[k..n]) != n - k { say.bad("the file between the stages is damaged") }
 }
 pub fn word() -> u16 {
     let h = byte()

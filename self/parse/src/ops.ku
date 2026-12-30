@@ -417,7 +417,7 @@ pub fn returns(l: &mut fr.List, e: *fr.Node) {
     fr.add(&l, back(Some(fr.part(v, 1, sy.U8))))
 }
 pub fn calls(s: *sy.Sym, args: Option<*fr.Item>) -> *fr.Node {
-    decl.use_(s)
+    sy.use_(s)
     let c = fr.call_of(fr.CALL, s.ty, args)
     c.what = s
     return c as *fr.Node

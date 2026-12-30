@@ -17,6 +17,11 @@ pub fn begin() {
         if let Ok(f) = os.creat(str.from(out)) { say.into(&f) }
     }
 }
+// Some are there already, from the stage before.
+pub fn more(n: u8) {
+    count = n
+    if n != 0 && let Ok(f) = os.open(str.from(out), os.APPEND) { say.into(&f) }
+}
 pub fn end() -> ! {
     con.putc('\n')
     count += 1
