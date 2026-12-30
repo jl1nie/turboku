@@ -23,33 +23,6 @@ fn w(x: u16) {
     b(u8(x))
 }
 fn n(x: u16) { if x < 128 { b(u8(x)) } else { w(x | 0x8000) } }
-fn check(e: ref fr.Node) {
-    var v = e.val
-    let h = fr.high(e)
-    let below = fr.how(e) == 1
-    if fr.how(e) == 2 {
-        // The end of a range.
-        if v == 0 { return }
-        v -= 1
-    }
-    if fr.how(e) == 3 { return }
-    var ok = true
-    let k = sy.sure(e.ty)
-    match k {
-        sy.U32 => ok = !below
-        sy.I32 => ok = below == (h > 32767)
-        sy.U8 | sy.U16 => ok = !below && h == 0 && (v < 256 || k == sy.U16)
-        sy.I8 | sy.I16 => {
-            var most: u16 = 32767
-            if k == sy.I8 { most = 127 }
-            if below { ok = h == 0xffff && v >= ~most } else { ok = h == 0 && v <= most }
-        }
-        _ => {}
-    }
-    if !ok {
-        spot.bad(why.THIS_NUMBER_DOES)
-    }
-}
 
 // What comes next belongs to this one.
 pub fn known(kind: u8, s: ref sy.Sym) {
@@ -61,11 +34,9 @@ pub fn known(kind: u8, s: ref sy.Sym) {
 pub fn function(s: ref sy.Sym, body: Option<ref fr.St>) {
     var line = spot.line
     // What print writes is a call, now that all types are known.
-    var rest = expr.shows
-    while let Some(x) = rest {
+    for x in expr.shows.follow(|x| x.next) {
         spot.line = x.line
         x.of.a = expr.shown(x.of)
-        rest = x.next
     }
     expr.shows = None
     known('F', s)
@@ -216,7 +187,7 @@ fn value(v: ref fr.Node, ty: u8) {
     }
     let c = ops.fit(e, t)
     if c.op != fr.CONST { spot.bad(why.EXPECTED_A_CONSTANT) }
-    check(c)
+    make.settle(c)
     if sy.size(t) == 4 {
         dd(fr.high(c))
     }

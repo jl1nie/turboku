@@ -30,6 +30,7 @@ pub fn node(op: u8, ty: u8, a: ref fr.Node, b: ref fr.Node) -> ref fr.Node {
 pub fn compare(op: u8, a: ref fr.Node, b: ref fr.Node) -> ref fr.Node { return node(op, sy.BOOL, a, b) }
 // Compares it to a number of its type.
 pub fn against(op: u8, a: ref fr.Node, v: u16) -> ref fr.Node { return compare(op, a, fr.constant(a.ty, v)) }
+pub fn truth(x: bool) -> ref fr.Node { return fr.constant(sy.BOOL, u16(x)) }
 pub fn unless(a: ref fr.Node) -> ref fr.Node { return fr.one(fr.LNOT, sy.BOOL, a) }
 pub var acts: u8                    // calls and DOs, for who asks if there is one more
 pub fn call_of(op: u8, ty: u8, args: Option<ref fr.Item>) -> ref fr.Call {
@@ -78,9 +79,7 @@ pub fn starts(l: &mut List, v: ref fr.Node, e: ref fr.Node) { add(&l, init(v, e)
 pub fn sets(l: &mut List, v: ref fr.Node, e: ref fr.Node) { add(&l, set(v, e)) }
 // Any number of statements.
 pub fn join(l: &mut List, n: Option<ref fr.St>) {
-    var rest = n
-    while let Some(s) = rest {
-        rest = s.next
+    for s in n.follow(|s| s.next) {
         add(&l, s)
     }
 }
@@ -102,6 +101,7 @@ pub fn kind(n: ref fr.Node) -> u8 { return sy.k(n.ty) }
 pub fn typed(n: ref fr.Node) -> u8 { return sy.res(n.ty) }
 pub fn firm(n: ref fr.Node) {
     if n.op == fr.CHAIN || n.op == fr.RANGE { spot.bad(why.A_CHAIN_IS) }
+    if n.op == fr.PLACES { spot.bad(why.NEEDS_SOMETHING_IN) }
     if n.ty == fr.LIT { n.ty = sy.fresh(sy.INT, 0, 0, big(n)) }
 }
 pub fn agree(n: ref fr.Node, t: u8) -> bool {
@@ -131,6 +131,11 @@ pub fn part(n: ref fr.Node, off: u16, ty: u8) -> ref fr.Node {
 }
 // The first byte: which variant it is.
 pub fn tag(n: ref fr.Node) -> ref fr.Node { return part(n, 0, sy.U8) }
+// Of an Option: whether it is None, and where its value is.
+pub fn none(o: ref fr.Node) -> ref fr.Node {
+    return against(fr.EQ, if sy.niche(o.ty) != 0 { held(o) } else { tag(o) }, 0)
+}
+pub fn held(o: ref fr.Node) -> ref fr.Node { return part(o, u16(sy.niche(o.ty) == 0), sy.to(o.ty)) }
 pub fn declare(ty: u8, n: u16, flags: u8) -> ref fr.Var {
     let v = variable(ty, n, flags)
     fr.fun.vars = Some(v)
@@ -237,10 +242,12 @@ fn stuck(n: ref fr.Node) -> ! {
 pub fn inside(s: ref sy.Sym) { if s.flags & sy.OWN != 0 && !sy.is_in(s, spot.file) { spot.wrong(why.IS_AN_OWN, sy.name(s)) } }
 // The variable that this is, if it is a whole one.
 fn variable_of(n: ref fr.Node) -> Option<ref fr.Node> {
-    var v = n
-    if n.op == fr.DEREF && n.a.op == fr.LOCAL && fr.as_var(n.a.a).lo == 1 { v = n.a }
-    if v.op != fr.LOCAL || n.val != 0 || n != v && fr.as_var(v.a).flags & fr.VLENT == 0 || n == v && v.ty != fr.as_var(v.a).ty { return None }
-    return Some(v.a)
+    if n.val != 0 { return None }
+    if n.op == fr.LOCAL && n.ty == fr.as_var(n.a).ty { return Some(n.a) }
+    if n.op != fr.DEREF || n.a.op != fr.LOCAL { return None }
+    let v = fr.as_var(n.a.a)
+    if v.lo != 1 || v.flags & fr.VLENT == 0 { return None }
+    return Some(n.a.a)
 }
 // `e` is taken apart here, and names have been given: the next stage but one finds out what
 // becomes of the other parts.
@@ -263,10 +270,14 @@ pub fn stay(l: &mut List, old: Option<ref fr.Var>) {
     }
     fr.fun.vars = old
 }
+// The variable that has this place, if one of the function or of one around it does.
+fn variable_at(n: ref fr.Node) -> Option<ref fr.Var> {
+    if n.op == fr.LOCAL { return Some(fr.as_var(n.a)) }
+    if n.op == fr.DEREF && n.a.op == fr.OFF { return Some(fr.as_var(fr.as_two(n.a).b)) }
+    return None
+}
 pub fn writable(n: ref fr.Node) {
-    if n.op == fr.LOCAL || n.op == fr.DEREF && n.a.op == fr.OFF {
-        var v = fr.as_var(n.a)
-        if n.op == fr.DEREF { v = fr.as_var(fr.as_two(n.a).b) }
+    if let Some(v) = variable_at(n) {
         if v.flags & fr.VMUT == 0 { refuse(v, why.DOES_NOT_CHANGE) }
         // A part of it changes: that needs memory.
         if n != kinds.of_var(v) { v.flags |= fr.VADDR }
@@ -275,11 +286,7 @@ pub fn writable(n: ref fr.Node) {
         let s = fr.as_sym(n.a)
         if s.flags & sy.MUT == 0 { spot.wrong(why.DOES_NOT_CHANGE, sy.name(s)) }
     }
-    if n.op == fr.DEREF && (n.a.op == fr.LOCAL || n.a.op == fr.DEREF && n.a.a.op == fr.OFF) {
-        var v = fr.as_var(n.a.a)
-        if n.a.op == fr.DEREF { v = fr.as_var(fr.as_two(n.a.a).b) }
-        if v.flags & fr.VREAD != 0 { refuse(v, why.IS_ONLY_LENT_FOR) }
-    }
+    if n.op == fr.DEREF && let Some(v) = variable_at(n.a) && v.flags & fr.VREAD != 0 { refuse(v, why.IS_ONLY_LENT_FOR) }
     if !is_place(n) { spot.bad(why.THIS_CANNOT_BE) }
 }
 // Keeps the bits that the type has.
@@ -306,7 +313,7 @@ pub fn settle(e: ref fr.Node) {
     let h = fr.high(e)
     let w = fr.how(e)
     cut(e, e.ty)
-    if strict && w != 3 && (v != e.val || h != fr.high(e) || (w != 0) != (fr.how(e) != 0)) { spot.bad(why.THIS_NUMBER_DOES) }
+    if strict && w != 3 && (v != e.val || h != fr.high(e) || w != fr.how(e)) { spot.bad(why.THIS_NUMBER_DOES) }
 }
 pub fn open(s: ref sy.Sym) {
     mem.deep()

@@ -274,7 +274,7 @@ pub(crate) struct Cx {
     pub structs: Vec<StructDef>,
     struct_ids: HashMap<String, usize>,
     pub enums: Vec<EnumDef>,
-    enum_ids: HashMap<String, usize>,
+    pub(crate) enum_ids: HashMap<String, usize>,
     /// Type parameters of the definition being read.
     tparams: Vec<String>,
     /// Without a value as long as that is not worked out.
@@ -1445,6 +1445,9 @@ pub(crate) struct FnCx<'a> {
     pub(crate) loops: u32,
     /// In a closure of a chain: 'return' stands only at its end.
     pub(crate) chained: bool,
+    /// What the loop of a chain still does behind the turn, and whether a filter is around.
+    pub(crate) behind: Vec<TS>,
+    pub(crate) sieved: bool,
     ret: Ty,
     /// What the last statement of the next block has to give, if anything, and where that goes:
     /// into a variable, or back to the caller.
@@ -1499,7 +1502,7 @@ impl<'a> FnCx<'a> {
             late: false,
             making: false,
             cx, slots: vec![], vars: vec![], scope: vec![vec![]], lits: vec![], ranges: vec![],
-            loops: 0, chained: false, ret: Ty::Void, sink: None, goal: None, outlet: None, left: false, ivars: vec![], out: None, boxed: vec![], split: vec![],
+            loops: 0, chained: false, behind: vec![], sieved: false, ret: Ty::Void, sink: None, goal: None, outlet: None, left: false, ivars: vec![], out: None, boxed: vec![], split: vec![],
             clos: vec![], level: 0, at_hand: vec![], pairs: HashMap::new(), caught: vec![], block_var: None, first: 0, envs: vec![], up: vec![], used: vec![],
         }
     }
@@ -1853,7 +1856,7 @@ impl<'a> FnCx<'a> {
         Ok(TE { k: TEK::Make(k, args), ty: w, line })
     }
     /// Whether what this slice shows may be written through it.
-    fn may_change(&self, e: &TE) -> bool {
+    pub(crate) fn may_change(&self, e: &TE) -> bool {
         fn from(c: &FnCx, e: &TE, b: &[TS]) -> bool {
             match &e.k {
                 TEK::Do(b, x) => from(c, x, b),
@@ -2544,7 +2547,7 @@ impl<'a> FnCx<'a> {
             SK::Chain { pat, over, body } => self.for_chain(pat, over, body, line, out)?,
             SK::Each { var, by_ref: false, arr, body } if matches!(arr.k, EK::Range(..)) || {
                 let (base, steps) = crate::chain::steps(arr);
-                !steps.is_empty() && self.is_source(&base)
+                if steps.is_empty() { matches!(arr.k, EK::Addr(_)) && self.is_source(&base) } else { self.starts(&base, steps[0].0) }
             } => self.for_chain(&ast::Pat::Name(var.clone()), arr, body, line, out)?,
             SK::Each { var, by_ref, arr, body } => {
                 let a = self.expr(arr)?;

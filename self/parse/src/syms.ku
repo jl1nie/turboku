@@ -62,12 +62,13 @@ pub fn add(n: u16, kind: u8, flags: u8) -> ref sy.Sym {
     mem.keep(room(s))
     none(spot.file)
     s.ty = sy.VOID
-    if kind == sy.FN || kind == sy.TYPE { s.list = None }
+    if kind == sy.FN { s.list = None }
     if kind == sy.TYPE {
+        s.list = None
         s.val = 0
         s.more = None
+        if flags & (sy.OWN | sy.NODE) != 0 { s.drops = None }
     }
-    if kind == sy.TYPE && flags & (sy.OWN | sy.NODE) != 0 { s.drops = None }
     return s
 }
 // It is named here.

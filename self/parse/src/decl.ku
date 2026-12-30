@@ -103,14 +103,17 @@ pub fn ty() -> u8 {
     }
     return named(n)
 }
+// What n or n.name stands for.
+fn meant(n: u16) -> Option<ref sy.Sym> {
+    if lex.eat('.') { return Some(syms.there(syms.file_of(n))) }
+    return syms.known(n)
+}
 // One with a name, which was read.
 fn named(n: u16) -> u8 {
     let ref = led
     led = false
     for i in 0..2 { if tparam[i] == n { return sy.make(sy.PARAM, 0, 0, i) } }
-    var found = syms.known(n)
-    if lex.eat('.') { found = Some(syms.there(syms.file_of(n))) }
-    let Some(s) = found else { spot.wrong(why.IS_NOT_A, n) }
+    let Some(s) = meant(n) else { spot.wrong(why.IS_NOT_A, n) }
     if s.what & sy.KIND != sy.TYPE { spot.wrong(why.IS_NOT_A, n) }
     if open_ && s.flags & sy.PUB == 0 && sy.is_in(s, spot.file) { spot.wrong(why.IS_NOT_PUB, n) }
     if ref != (s.flags & sy.NODE != 0) { spot.wrong(why.IS_MADE_BY_NEW + u8(ref), n) }
@@ -272,15 +275,12 @@ fn members(s: ref sy.Sym) {
 // Behind `new`: what gives so many bytes for a node.
 fn giver(of_mark: bool) -> ref sy.Sym {
     let n = lex.id()
-    var found = syms.known(n)
-    if lex.eat('.') { found = Some(syms.there(syms.file_of(n))) }
-    let Some(f) = found else { spot.wrong(why.IS_NOT_DEFINED, n) }
+    let Some(f) = meant(n) else { spot.wrong(why.IS_NOT_DEFINED, n) }
     now(f)
     if !spot.may(sy.file(f)) { spot.wrong(why.GIVES_TO_NODES, n) }
     let p = sy.params(f)
-    if of_mark && f.what & sy.KIND == sy.FN && f.ty == kinds.ptr(sy.U8) { return f }
-    if f.what & sy.KIND != sy.FN || sy.at(p) != sy.U16 || sy.at(p + 1) != 0 || f.ty != kinds.ptr(sy.U8) { spot.wrong(why.GIVES_BYTES, sy.name(f)) }
-    return f
+    if f.what & sy.KIND == sy.FN && f.ty == kinds.ptr(sy.U8) && (of_mark || sy.at(p) == sy.U16 && sy.at(p + 1) == 0) { return f }
+    spot.wrong(why.GIVES_BYTES, sy.name(f))
 }
 // The function n of the same file, which takes that struct and nothing else.
 fn given(s: ref sy.Sym, n: u16, how: u8) -> ref sy.Sym {

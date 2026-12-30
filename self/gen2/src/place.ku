@@ -34,13 +34,11 @@ fn none() {
 fn most(r: u8) -> Option<ref tree.Var> {
     var best: Option<ref tree.Var> = None
     var high: u16 = 0
-    var rest = fun.vars
-    while let Some(v) = rest {
-        if fits(v) && worth(v) > high && (r == 0 && rest != fixed || r != 0 && free(v, r)) {
-            best = rest
+    for v in fun.vars.follow(|v| v.next) {
+        if fits(v) && worth(v) > high && (r == 0 && Some(v) != fixed || r != 0 && free(v, r)) {
+            best = Some(v)
             high = worth(v)
         }
-        rest = v.next
     }
     return best
 }
@@ -134,11 +132,7 @@ fn likely() {
 }
 // Whether another one is in U too.
 fn shared(u: Option<ref tree.Var>) -> bool {
-    var rest = fun.vars
-    while let Some(v) = rest {
-        if v.reg == ins.U && rest != u { return true }
-        rest = v.next
-    }
+    for v in fun.vars.follow(|v| v.next) { if v.reg == ins.U && Some(v) != u { return true } }
     return false
 }
 pub fn function(sym: u16, b: Option<ref tree.St>) {

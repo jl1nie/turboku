@@ -9,8 +9,8 @@ use crate::sema::{FnCx, TE, TEK, TS, Ty};
 use crate::{Res, err};
 use std::rc::Rc;
 
-pub(crate) const STEPS: [&str; 6] = ["map", "filter", "enumerate", "zip", "rev", "step_by"];
-pub(crate) const ENDS: [&str; 5] = ["sum", "count", "fold", "any", "all"];
+pub(crate) const STEPS: [&str; 7] = ["map", "filter", "enumerate", "zip", "rev", "step_by", "follow"];
+pub(crate) const ENDS: [&str; 7] = ["sum", "count", "fold", "any", "all", "find", "position"];
 type Step<'a> = (&'a str, &'a [Expr], u32);
 
 /// What a turn has at hand: a value, or two of them after enumerate and zip.
@@ -21,12 +21,24 @@ enum Item {
 }
 enum Src {
     Range(TE, TE, Ty),
-    /// A slice or an array; the type of an element, and how many if that is fixed.
-    Items(TE, Rc<Ty>, u32),
+    /// A slice or an array; the type of an element, and how many if that is fixed. Not 0:
+    /// it gives where they are, 2 to write there.
+    Items(TE, Rc<Ty>, u32, u8),
     /// 0, 1, 2 and so on.
     Numbers,
     /// A variable with a struct, and the call that gives its next value.
     Next(TE, usize),
+    /// A variable with an Option, and the closure that gives what is behind its value.
+    Follow(TE, Expr),
+}
+impl Src {
+    /// Whether it is asked in the loop if there is one more.
+    fn asked(&self) -> bool {
+        matches!(self, Src::Next(..) | Src::Follow(..))
+    }
+}
+fn is_follow(e: &Expr) -> bool {
+    steps(e).1.first().is_some_and(|s| s.0 == "follow")
 }
 struct Cursor {
     src: Src,
@@ -49,6 +61,7 @@ fn te(k: TEK, ty: Ty, line: u32) -> TE {
 fn num(n: i64, line: u32) -> TE {
     te(TEK::Int(n), Ty::U16, line)
 }
+const FOLLOW: &str = "follow goes from an Option, and takes what gives the one behind it: first.follow(|x| x.next)";
 /// The steps of a chain and what it starts from.
 pub(crate) fn steps(e: &Expr) -> (Expr, Vec<Step<'_>>) {
     match &e.k {
@@ -108,6 +121,14 @@ impl FnCx<'_> {
             let (a, b) = (self.still_once(a, out), self.still_once(b, out));
             return Ok(Some(Src::Range(a, b, t)));
         }
+        if let EK::Addr(a) = &e.k {
+            let b = self.expr(a)?;
+            let w = if b.place() && !matches!(self.res(&b.ty), Ty::Slice(..)) { self.writable(&b).is_ok() } else { self.may_change(&b) };
+            return Ok(match self.source(a, out)? {
+                Some(Src::Items(a, t, n, _)) => Some(Src::Items(a, t, n, 1 + w as u8)),
+                _ => None,
+            });
+        }
         let a = self.expr(e)?;
         let a = self.text(a)?;
         Ok(Some(match self.res(&a.ty) {
@@ -117,7 +138,7 @@ impl FnCx<'_> {
                 }
                 self.mark_addr(&a);
                 let p = te(TEK::Addr(Box::new(a)), Ty::Ptr(t.clone()), e.line);
-                Src::Items(p, t, n)
+                Src::Items(p, t, n, 0)
             }
             Ty::Slice(t, change) => {
                 let s = if matches!(a.k, TEK::Slice(..)) { a } else if change {
@@ -127,9 +148,9 @@ impl FnCx<'_> {
                 } else {
                     self.once(a, out)
                 };
-                Src::Items(s, t, 0)
+                Src::Items(s, t, 0, 0)
             }
-            Ty::List(_, t) => Src::Items(self.items(&a)?, t, 0),
+            Ty::List(_, t) => Src::Items(self.items(&a)?, t, 0, 0),
             Ty::Struct(id, _) if self.next_of(id).is_some() => {
                 if !a.place() && self.cx.own(&a.ty) {
                     return err(e.line, "this has an owner; put it in a variable first");
@@ -146,6 +167,10 @@ impl FnCx<'_> {
         if matches!(e.k, EK::Range(..)) {
             return true;
         }
+        if let EK::Addr(a) = &e.k {
+            let Ok(a) = self.expr(a) else { return false };
+            return matches!(self.res(&a.ty), Ty::Arr(..) | Ty::Slice(..) | Ty::List(..));
+        }
         let Ok(a) = self.expr(e) else { return false };
         match self.res(&a.ty) {
             Ty::Arr(..) | Ty::Slice(..) | Ty::List(..) => true,
@@ -153,11 +178,15 @@ impl FnCx<'_> {
             _ => matches!(a.k, TEK::Str(_)),
         }
     }
+    /// Whether a chain starts here, with this step or end.
+    pub(crate) fn starts(&mut self, e: &Expr, n: &str) -> bool {
+        self.is_source(e) || n == "follow" && self.expr(e).is_ok_and(|a| self.behind_it(&a).is_some())
+    }
     /// How many values there are, as a u16; None when that is not known before.
     fn length(&mut self, c: &Cursor, out: &mut Vec<TS>) -> Res<Option<TE>> {
         let n = match &c.src {
-            Src::Numbers | Src::Next(..) => return Ok(None),
-            Src::Items(p, _, n) => match &p.k {
+            Src::Numbers | Src::Next(..) | Src::Follow(..) => return Ok(None),
+            Src::Items(p, _, n, _) => match &p.k {
                 _ if *n != 0 => num(*n as i64, c.line),
                 TEK::Slice(_, n) => (**n).clone(),
                 _ => te(TEK::Half(Box::new(p.clone()), false), Ty::U16, c.line),
@@ -200,8 +229,8 @@ impl FnCx<'_> {
                 let step = two(self, &i, BinOp::Add, &num(1, line))?;
                 Ok(Way { more: None, front: vec![], step, item: i })
             }
-            Src::Next(..) => unreachable!(),
-            Src::Items(p, t, len) => {
+            Src::Next(..) | Src::Follow(..) => unreachable!(),
+            Src::Items(p, t, len, places) => {
                 let base = match &p.k {
                     _ if *len != 0 => p.clone(),
                     TEK::Slice(p, _) => (**p).clone(),
@@ -211,9 +240,9 @@ impl FnCx<'_> {
                 let n = n.unwrap();
                 let far = self.math(BinOp::Mul, &n, &by)?;
                 let (from, end) = if c.back {
-                    let all = self.length(&Cursor { src: Src::Items(p.clone(), t.clone(), *len), back: false, by: 1, line }, out)?.unwrap();
+                    let all = self.length(&Cursor { src: Src::Items(p.clone(), t.clone(), *len, 0), back: false, by: 1, line }, out)?.unwrap();
                     let all = self.math(BinOp::Add, &all, &num(c.by - 1, line))?;
-                    if alone && c.by == 1 {
+                    if alone && c.by == 1 && *places == 0 {
                         // Back to where it starts.
                         let base = if *len != 0 { base } else { self.hidden(base, out) };
                         let from = self.math(BinOp::Add, &base, &all)?;
@@ -232,10 +261,16 @@ impl FnCx<'_> {
                         (from, end)
                     }
                 };
+                // Only compared: nobody looks at what is there, so what the turn does there is free.
+                let end = if *places != 0 { te(TEK::Cast(Box::new(end)), Ty::U16, line) } else { end };
                 let end = if end.still() { end } else { self.hidden(end, out) };
-                let more = self.bin(BinOp::Ne, from.clone(), end, line)?;
+                let at = if *places != 0 { te(TEK::Cast(Box::new(from.clone())), Ty::U16, line) } else { from.clone() };
+                let more = self.bin(BinOp::Ne, at, end, line)?;
                 let step = two(self, &from, if c.back { BinOp::Sub } else { BinOp::Add }, &by)?;
-                let item = te(TEK::Deref(Box::new(from)), (**t).clone(), line);
+                if let TEK::Local(v) = from.k {
+                    self.vars[v].view = *places
+                }
+                let item = if *places != 0 { from } else { te(TEK::Deref(Box::new(from)), (**t).clone(), line) };
                 let (front, step) = if c.back { (step, vec![]) } else { (vec![], step) };
                 Ok(Way { more: Some(more), front, step, item })
             }
@@ -281,6 +316,13 @@ impl FnCx<'_> {
     }
     fn chain_in(&mut self, base: &Expr, mut steps: &[Step], end: End, out: &mut Vec<TS>) -> Res<bool> {
         let Some(c) = self.cursor(base, &mut steps, out)? else { return Ok(false) };
+        let was = (std::mem::take(&mut self.behind), std::mem::take(&mut self.sieved));
+        let r = self.chain_on(c, steps, end, out);
+        (self.behind, self.sieved) = was;
+        r?;
+        Ok(true)
+    }
+    fn chain_on(&mut self, c: Cursor, mut steps: &[Step], end: End, out: &mut Vec<TS>) -> Res<()> {
         let line = c.line;
         // What comes before the first closure is worked out as one.
         let mut all = vec![c];
@@ -294,12 +336,15 @@ impl FnCx<'_> {
                 }
                 "zip" => {
                     // One with a 'next' is asked in the loop: the step makes it, not this look.
-                    if matches!(all[0].src, Src::Next(..)) {
+                    if all[0].src.asked() {
+                        break;
+                    }
+                    if args.first().is_some_and(is_follow) {
                         break;
                     }
                     let was = out.len();
                     let c = self.other(args, *l, out)?;
-                    if matches!(c.src, Src::Next(..)) {
+                    if c.src.asked() {
                         out.truncate(was);
                         break;
                     }
@@ -315,7 +360,7 @@ impl FnCx<'_> {
         }
         // How far: to the end of the shortest one.
         let mut n: Option<TE> = None;
-        let limits = all.iter().filter(|c| !matches!(c.src, Src::Numbers | Src::Next(..))).count();
+        let limits = all.iter().filter(|c| !matches!(c.src, Src::Numbers | Src::Next(..) | Src::Follow(..))).count();
         let alone = limits == 1 && all.iter().all(|c| !matches!(c.src, Src::Range(..)) || c.by == 1);
         let fixed = matches!(&all[0].src, Src::Range(a, b, _) if matches!((&a.k, &b.k), (TEK::Int(_), TEK::Int(_))));
         if !alone || !matches!(all[0].src, Src::Range(..)) || fixed {
@@ -328,8 +373,10 @@ impl FnCx<'_> {
                 }
             }
         }
+        // What goes on behind the turn needs a loop with a place for it.
+        let plain = !steps.iter().any(|s| s.0 == "zip" && s.1.first().is_some_and(is_follow));
         // As a plain `for` where that is all there is to it.
-        if all.len() == 1 && all[0].by == 1 && !all[0].back {
+        if plain && all.len() == 1 && all[0].by == 1 && !all[0].back {
             match &all[0].src {
                 Src::Range(a, b, t) => {
                     let v = self.declare(".i", t.clone(), false, line);
@@ -337,12 +384,17 @@ impl FnCx<'_> {
                     let mut body = vec![];
                     self.rest(Item::One(item), steps, end, out, &mut body)?;
                     out.push(TS::For(v, a.clone(), b.clone(), body));
-                    return Ok(true);
+                    return Ok(());
                 }
-                Src::Items(_, t, n) => {
+                Src::Items(_, t, n, places) => {
                     let p = self.declare(".p", Ty::Ptr(t.clone()), false, line);
-                    let v = self.declare(".i", (**t).clone(), false, line);
-                    let item = te(TEK::Local(v), (**t).clone(), line);
+                    let (v, item) = if *places != 0 {
+                        self.vars[p].view = *places;
+                        (None, te(TEK::Local(p), Ty::Ptr(t.clone()), line))
+                    } else {
+                        let v = self.declare(".i", (**t).clone(), false, line);
+                        (Some(v), te(TEK::Local(v), (**t).clone(), line))
+                    };
                     let (t, n, was) = (t.clone(), *n, out.len());
                     let mut body = vec![];
                     self.rest(Item::One(item), steps, end, out, &mut body)?;
@@ -355,18 +407,17 @@ impl FnCx<'_> {
                         _ if n != 0 => te(TEK::Deref(Box::new(a.clone())), Ty::Arr(n, t), line),
                         _ => a.clone(),
                     };
-                    out.push(TS::Each(p, Some(v), a, n, body));
-                    return Ok(true);
+                    out.push(TS::Each(p, v, a, n, body));
+                    return Ok(());
                 }
                 _ => (),
             }
         }
-        if let Src::Next(it, id) = &all[0].src {
-            let (it, id) = (it.clone(), *id);
+        if all[0].src.asked() {
             let numbers: Vec<Way> = all[1..].iter().map(|c| self.start(c, None, true, out)).collect::<Res<_>>()?;
             let mut body = vec![];
             let mut step = vec![];
-            self.pull(it, id, line, &mut |s, x, body| {
+            self.pull(&all[0].src, None, line, &mut |s, x, body| {
                 let mut item = Item::One(x);
                 for w in &numbers {
                     item = Item::Two(Box::new(Item::One(w.item.clone())), Box::new(item))
@@ -376,13 +427,14 @@ impl FnCx<'_> {
             for w in numbers {
                 step.extend(w.step)
             }
+            step.append(&mut self.behind);
             out.push(TS::Steps(None, false, body, step));
-            return Ok(true);
+            return Ok(());
         }
         // With numbers beside elements that come in their order, the number finds the elements:
         // then all that is known of the number in a plain `for` is known here too.
-        if all.iter().any(|c| matches!(c.src, Src::Numbers))
-            && all.iter().all(|c| matches!(c.src, Src::Numbers | Src::Items(..)) && !c.back && c.by == 1)
+        if plain && all.iter().any(|c| matches!(c.src, Src::Numbers))
+            && all.iter().all(|c| matches!(c.src, Src::Numbers | Src::Items(_, _, _, 0)) && !c.back && c.by == 1)
             && let Some(n) = n.clone()
         {
             let v = self.declare(".i", Ty::U16, false, line);
@@ -391,7 +443,7 @@ impl FnCx<'_> {
             let mut item = None;
             for (k, c) in all.iter().enumerate() {
                 let x = match &c.src {
-                    Src::Items(p, t, len) => {
+                    Src::Items(p, t, len, _) => {
                         let base = match &p.k {
                             _ if *len != 0 => p.clone(),
                             TEK::Slice(p, _) => (**p).clone(),
@@ -413,7 +465,7 @@ impl FnCx<'_> {
             }
             self.rest(item.unwrap(), steps, end, out, &mut body)?;
             out.push(TS::For(v, num(0, line), n, body));
-            return Ok(true);
+            return Ok(());
         }
         // The first one that watches its own end does so for all; ranges need a count.
         let lead = all.iter().position(|c| matches!(c.src, Src::Items(..))).unwrap_or(0);
@@ -449,21 +501,33 @@ impl FnCx<'_> {
             })
         }
         self.rest(item.unwrap(), steps, end, out, &mut body)?;
+        step.append(&mut self.behind);
         if turns != 0 {
             out.push(TS::Steps(cond, turns < 1, body, step));
-            return Ok(true);
+            return Ok(());
         }
         // Without any turn it does nothing, but what is wrong in there is told, the type of a sum
         // comes from there, and what would be given away in there goes here.
         out.truncate(before);
         out.push(TS::Steps(Some(te(TEK::Int(0), Ty::Bool, line)), true, body, vec![]));
-        Ok(true)
+        Ok(())
     }
     fn empty(&self, n: &str, args: &[Expr], line: u32) -> Res<()> {
         if args.is_empty() { Ok(()) } else { err(line, format!("{n} takes nothing")) }
     }
     /// A source with the steps that belong to it: rev and step_by.
     fn cursor(&mut self, base: &Expr, steps: &mut &[Step], out: &mut Vec<TS>) -> Res<Option<Cursor>> {
+        if let Some(("follow", args, line)) = steps.first() {
+            let [f] = args else { return err(*line, FOLLOW) };
+            let first = self.expr(base)?;
+            if self.behind_it(&first).is_none() {
+                return err(*line, FOLLOW);
+            }
+            *steps = &steps[1..];
+            let (ty, l) = (first.ty.clone(), first.line);
+            let v = self.fresh_var(first, ty, l, out);
+            return Ok(Some(Cursor { src: Src::Follow(v, f.clone()), back: false, by: 1, line: *line }));
+        }
         let Some(src) = self.source(base, out)? else { return Ok(None) };
         let mut c = Cursor { src, back: false, by: 1, line: base.line };
         while let Some((n, args, line)) = steps.first() {
@@ -489,16 +553,16 @@ impl FnCx<'_> {
             *steps = &steps[1..]
         }
         let own = match &c.src {
-            Src::Items(_, t, _) => self.cx.own(&self.res(t)),
+            Src::Items(_, t, ..) => self.cx.own(&self.res(t)),
             _ => false,
         };
         if own {
             return err(base.line, "the elements have owners and are not copied; write 'for x in &...'");
         }
-        if let Src::Items(_, t, _) = &c.src
+        if let Src::Items(_, t, _, 0) = &c.src
             && (self.agg(t) && !t.pair() || matches!(**t, Ty::Struct(..)))
         {
-            return err(base.line, "the elements are not copied; write 'for x in &...'");
+            return err(base.line, "the elements are not copied; write 'for x in &...', or (&...) in front of a chain");
         }
         Ok(Some(c))
     }
@@ -523,8 +587,20 @@ impl FnCx<'_> {
         out.push(TS::If(less, vec![TS::Set(r.clone(), b)], vec![]));
         Ok(r)
     }
-    /// The next value of a struct, or the end of the loop.
-    fn pull(&mut self, it: TE, id: usize, line: u32, then: &mut dyn FnMut(&mut Self, TE, &mut Vec<TS>) -> Res<()>, body: &mut Vec<TS>) -> Res<()> {
+    /// What the Option in `e` may hold.
+    pub(crate) fn behind_it(&mut self, e: &TE) -> Option<Ty> {
+        match self.res(&e.ty) {
+            Ty::Enum(o, args) if self.cx.enum_ids.get("Option") == Some(&o) => Some(args[0].clone()),
+            _ => None,
+        }
+    }
+    /// The next value, or the end of the loop.
+    fn pull(&mut self, src: &Src, on: Option<TE>, line: u32, then: &mut dyn FnMut(&mut Self, TE, &mut Vec<TS>) -> Res<()>, body: &mut Vec<TS>) -> Res<()> {
+        let (it, id) = match src {
+            Src::Next(it, id) => (it.clone(), *id),
+            Src::Follow(at, f) => return self.go_on(at, f, on, line, then, body),
+            _ => unreachable!(),
+        };
         let f = self.next_of(id).unwrap();
         let ret = self.cx.sigs[f].ret.clone();
         let Ty::Enum(o, args) = &ret else { unreachable!() };
@@ -539,6 +615,33 @@ impl FnCx<'_> {
         let mut b = vec![];
         then(self, te(TEK::Local(v), args[0].clone(), line), &mut b)?;
         body.push(TS::MatchE(call, vec![(vec![some as i64], vec![(v, 0)], b)], vec![TS::Break], false));
+        Ok(())
+    }
+    /// The value of an Option. What is behind it is asked after the turn: what the turn makes of
+    /// the links counts.
+    fn go_on(&mut self, at: &TE, f: &Expr, on: Option<TE>, line: u32, then: &mut dyn FnMut(&mut Self, TE, &mut Vec<TS>) -> Res<()>, body: &mut Vec<TS>) -> Res<()> {
+        let of = self.behind_it(at).unwrap();
+        if self.cx.own(&of) {
+            return err(line, "its values have owners; go over them with loop and match");
+        }
+        let &id = self.cx.enum_ids.get("Option").unwrap();
+        let some = self.cx.variant(id, "Some", line)?;
+        let v = self.declare(".i", of.clone(), false, line);
+        let x = te(TEK::Local(v), of, line);
+        let mut step = vec![];
+        let y = self.apply("follow", std::slice::from_ref(f), vec![Item::One(x.clone())], line, &mut step)?;
+        let y = self.fit(y, &at.ty)?;
+        step.push(TS::Set(at.clone(), y));
+        let mut b = vec![];
+        if let Some(on) = on {
+            let no = te(TEK::Int(0), Ty::Bool, line);
+            b.push(TS::Set(on.clone(), te(TEK::Int(1), Ty::Bool, line)));
+            step.insert(0, TS::Set(on.clone(), no));
+            step = vec![TS::If(on, step, vec![])];
+        }
+        then(self, x, &mut b)?;
+        self.behind.extend(step);
+        body.push(TS::MatchE(at.clone(), vec![(vec![some as i64], vec![(v, 0)], b)], vec![TS::Break], false));
         Ok(())
     }
     /// The steps from here on, for one value; `pre` goes before the loop.
@@ -560,7 +663,9 @@ impl FnCx<'_> {
                     return err(line, "what filter gets must give a bool");
                 }
                 let mut b = vec![];
+                let was = std::mem::replace(&mut self.sieved, true);
                 self.rest(item, more, end, pre, &mut b)?;
+                self.sieved = was;
                 body.push(TS::If(c, b, vec![]));
                 Ok(())
             }
@@ -573,8 +678,10 @@ impl FnCx<'_> {
             }
             "zip" => {
                 let c = self.other(args, line, pre)?;
-                if let Src::Next(it, id) = c.src {
-                    return self.pull(it, id, line, &mut |s, x, b| s.rest(Item::Two(Box::new(item.clone()), Box::new(Item::One(x))), more, end, pre, b), body);
+                if c.src.asked() {
+                    // Only the turns that a filter lets come here go on.
+                    let on = if self.sieved && matches!(c.src, Src::Follow(..)) { Some(self.hidden(te(TEK::Int(0), Ty::Bool, line), pre)) } else { None };
+                    return self.pull(&c.src, on, line, &mut |s, x, b| s.rest(Item::Two(Box::new(item.clone()), Box::new(Item::One(x))), more, end, pre, b), body);
                 }
                 let n = self.length(&c, pre)?;
                 let plain = matches!(c.src, Src::Range(..)) && c.by == 1;
@@ -585,6 +692,7 @@ impl FnCx<'_> {
                 body.extend(w.step);
                 self.rest(Item::Two(Box::new(item), Box::new(Item::One(x))), more, end, pre, body)
             }
+            "follow" => err(line, FOLLOW),
             _ => err(line, format!("{n} belongs right behind a range, an array, a slice or a list")),
         }
     }
@@ -592,6 +700,9 @@ impl FnCx<'_> {
     fn hidden_const(&mut self, e: TE, out: &mut Vec<TS>) -> TE {
         let (ty, line) = (e.ty.clone(), e.line);
         let v = self.declare(".v", ty.clone(), false, line);
+        if let TEK::Local(from) = e.k {
+            self.vars[v].view = self.vars[from].view
+        }
         let me = te(TEK::Local(v), ty, line);
         out.push(TS::Init(me.clone(), e));
         me
@@ -626,6 +737,7 @@ impl FnCx<'_> {
             return err(f.line, format!("{n} gives its closure {} value{}, this one names {}", items.len(), if items.len() == 1 { "" } else { "s" }, names.len()));
         }
         self.scope.push(vec![]);
+        let old = self.vars.len();
         for (p, i) in names.iter().zip(items) {
             self.bind(p, i, line, out)?
         }
@@ -650,8 +762,24 @@ impl FnCx<'_> {
             let x = self.expr(x)?;
             self.one(x, out)
         };
+        // What the turn has at hand goes on behind the closure.
+        self.scope.last_mut().unwrap().retain(|x| x.1 >= old);
         self.end_scope(out);
         Ok(r)
+    }
+    /// Two values as a pair.
+    fn whole(&mut self, item: Item, line: u32, out: &mut Vec<TS>) -> Res<TE> {
+        let (a, b) = match item {
+            Item::One(e) => return Ok(e),
+            Item::Two(a, b) => (*a, *b),
+        };
+        self.scope.push(vec![]);
+        self.bind(&Pat::Name(".x".into()), a, line, out)?;
+        self.bind(&Pat::Name(".y".into()), b, line, out)?;
+        let name = |n: &str| Expr { k: EK::Name(n.into()), line };
+        let t = self.expr(&Expr { k: EK::Call(crate::tuple(2), vec![name(".x"), name(".y")]), line });
+        self.scope.pop();
+        t
     }
     fn bind(&mut self, p: &Pat, item: Item, line: u32, out: &mut Vec<TS>) -> Res<()> {
         match (p, item) {
@@ -665,13 +793,8 @@ impl FnCx<'_> {
                 }
                 self.scope.last_mut().unwrap().push((n.clone(), v))
             }
-            (Pat::Name(n), Item::Two(a, b)) => {
-                self.scope.push(vec![]);
-                self.bind(&Pat::Name(".x".into()), *a, line, out)?;
-                self.bind(&Pat::Name(".y".into()), *b, line, out)?;
-                let name = |n: &str| Expr { k: EK::Name(n.into()), line };
-                let t = self.expr(&Expr { k: EK::Call(crate::tuple(2), vec![name(".x"), name(".y")]), line })?;
-                self.scope.pop();
+            (Pat::Name(n), two @ Item::Two(..)) => {
+                let t = self.whole(two, line, out)?;
                 let t = self.hidden_const(t, out);
                 self.bind(&Pat::Name(n.clone()), Item::One(t), line, out)?
             }
@@ -712,11 +835,14 @@ impl FnCx<'_> {
     /// A chain with an end, as a value.
     pub(crate) fn chain_value(&mut self, r: &Expr, n: &str, args: &[Expr], line: u32) -> Res<Option<TE>> {
         let (base, v) = steps(r);
-        if !self.is_source(&base) {
+        if !self.starts(&base, v.first().map_or(n, |s| s.0)) {
             return Ok(None);
         }
         if STEPS.contains(&n) {
-            return err(line, "a chain is no value of its own: go over it with 'for', or end it with sum, count, fold, any or all");
+            if n == "follow" && (!v.is_empty() || self.is_source(&base)) {
+                return err(line, FOLLOW);
+            }
+            return err(line, "a chain is no value of its own: go over it with 'for', or end it with sum, count, fold, any, all, find or position");
         }
         let mut out = vec![];
         self.scope.push(vec![]);
@@ -761,6 +887,28 @@ impl FnCx<'_> {
                     let x = s.body(n, &args[1], vec![Item::One(a.clone()), item], line, body)?;
                     let x = s.fit(x, &a.ty)?;
                     body.push(TS::Set(a, x))
+                }
+                "find" | "position" => {
+                    let i = if n == "position" { Some(s.hidden(num(0, line), &mut first)) } else { None };
+                    let c = s.apply(n, args, vec![item.clone()], line, body)?;
+                    if !s.unify(&c.ty, &Ty::Bool) {
+                        return err(line, format!("what {n} gets must give a bool"));
+                    }
+                    let mut b = vec![];
+                    let x = match &i {
+                        Some(i) => i.clone(),
+                        None => s.whole(item, line, &mut b)?,
+                    };
+                    let &id = s.cx.enum_ids.get("Option").unwrap();
+                    let (none, some) = (s.cx.variant(id, "None", line)?, s.cx.variant(id, "Some", line)?);
+                    let ty = Ty::Enum(id, Rc::new(vec![x.ty.clone()]));
+                    let a = s.hidden(te(TEK::Make(Some(none), vec![]), ty.clone(), line), &mut first);
+                    b.extend([TS::Set(a.clone(), te(TEK::Make(Some(some), vec![x]), ty, line)), TS::Break]);
+                    body.push(TS::If(c, b, vec![]));
+                    if let Some(i) = i {
+                        body.push(TS::Set(i.clone(), s.math(BinOp::Add, &i, &num(1, line))?))
+                    }
+                    acc = Some(a)
                 }
                 _ => {
                     let a = acc.clone().unwrap();

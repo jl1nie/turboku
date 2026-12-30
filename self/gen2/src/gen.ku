@@ -349,10 +349,8 @@ fn is(mode: u8, r: u8, s: u16, o: u16) -> bool {
 }
 // Whether anything since `i` writes to these registers.
 fn wrote(i: ref ins.Ins, m: u8) -> bool {
-    var rest = i.next
-    while let Some(k) = rest {
+    for k in i.next.follow(|k| k.next) {
         if ins.defs(k) & m != 0 { return true }
-        rest = k.next
     }
     return false
 }
@@ -392,12 +390,10 @@ fn hold() -> ref known.Snap {
 }
 fn cost_since(i: ref ins.Ins) -> u16 {
     var c: u16 = 0
-    var rest = i.next
-    while let Some(k) = rest {
+    for k in i.next.follow(|k| k.next) {
         c += u16(ins.cycles(k)) * 4 + u16(ins.bytes)
         // Reading a variable back may keep a store alive that could go.
         if ins.loads(k) && (k.mode == ins.SLOT || k.mode == ins.SLOTI) { c += 6 }
-        rest = k.next
     }
     return c
 }
@@ -501,8 +497,7 @@ fn branch(op: u8, l: ref ins.Ins) {
 }
 fn temp() -> ref tree.Var {
     mem.deep()
-    var rest = temps
-    while let Some(t) = rest {
+    for t in temps.follow(|t| t.next) {
         if used & t.uses == 0 {
             used |= t.uses
             sized(t, 2)
@@ -510,7 +505,6 @@ fn temp() -> ref tree.Var {
             kill_var(t)
             return t
         }
-        rest = t.next
     }
     say.bad("an expression is too large")
 }
@@ -1462,12 +1456,10 @@ fn pair_way(k: u8, a: ref tree.Ex, b: ref tree.Ex) -> bool {
     return true
 }
 fn nth(c: &tree.Call, n: u16) -> ref tree.Ex {
-    var rest = c.args
     var k = n
-    while let Some(i) = rest {
+    for i in tree.items(c.args) {
         k -= 1
         if k == 0 { return i.a }
-        rest = i.next
     }
     return tree.int(2, 0)
 }

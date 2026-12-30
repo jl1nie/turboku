@@ -168,20 +168,21 @@ pub fn fresh(k: u8, a: u8, b: u8, n: u16) -> u8 {
 // Most types are asked for again soon: where the last ones were found.
 pub fn make(k: u8, a: u8, b: u8, n: u16) -> u8 {
     let last = &table.found[(k ^ a) & (FOUND - 1)]
-    let l = last.*
-    if l < types && table.kind[l] == k && table.ta[l] == a && table.tb[l] == b && table.tn[l] == n { return l }
-    for t in 10..types {
-        if table.kind[t] == k && table.ta[t] == a && table.tb[t] == b && table.tn[t] == n {
-            last.* = t
-            return t
+    var t = last.*
+    // Then all that stay, and those of the function at hand.
+    var more: u8 = 10
+    loop {
+        if table.kind[t] == k && table.ta[t] == a && table.tb[t] == b && table.tn[t] == n { break }
+        if more == types {
+            if !brief { return fresh(k, a, b, n) }
+            more = temps
         }
+        if more == u8(TYPES) { return fresh(k, a, b, n) }
+        t = more
+        more += 1
     }
-    if brief {
-        for t in temps..u8(TYPES) {
-            if table.kind[t] == k && table.ta[t] == a && table.tb[t] == b && table.tn[t] == n { return t }
-        }
-    }
-    return fresh(k, a, b, n)
+    if t < types { last.* = t }
+    return t
 }
 // What is read in many places: how many or how, and the symbol of a struct or enum.
 pub fn n(t: u8) -> u16 { return table.tn[t] }
@@ -259,11 +260,7 @@ pub fn subst(t: u8, of: u8) -> u8 {
 pub fn is_node(t: u8) -> bool { return (table.kind[t] == STRUCT || table.kind[t] == ENUM) && sym(t).flags & NODE != 0 }
 pub fn sum(l: Option<ref Field>, of: u8) -> u16 {
     var n: u16 = 0
-    var rest = l
-    while let Some(f) = rest {
-        n = both(n, size(subst(f.ty, of)))
-        rest = behind(f)
-    }
+    for f in l.follow(behind) { n = both(n, size(subst(f.ty, of))) }
     return n
 }
 // An enum of two variants, one with a pointer or a function and one with nothing, is kept as
@@ -299,20 +296,14 @@ pub fn width(x: u8) -> u8 {
     if q == TUPLE { if width(table.ta[t]) == 0 || width(table.tb[t]) == 0 { return 0 } } else {
         let s = sym(t)
         if q == STRUCT { if !narrow(s.list, t) { return 0 } } else {
-            var rest = s.list
-            while let Some(v) = rest {
-                if !narrow(values(v), t) { return 0 }
-                rest = behind(v)
-            }
+            for v in s.list.follow(behind) { if !narrow(values(v), t) { return 0 } }
         }
     }
     return u8(n)
 }
 fn narrow(l: Option<ref Field>, of: u8) -> bool {
-    var rest = l
-    while let Some(f) = rest {
+    for f in l.follow(behind) {
         if width(subst(f.ty, of)) == 0 { return false }
-        rest = behind(f)
     }
     return true
 }
@@ -335,9 +326,9 @@ pub fn size(x: u8) -> u16 {
     if q <= I16 || q == PTR || q == FUN { return 2 }
     if q <= I32 || q == SLICE || q == CLO { return 4 }
     mem.deep()
-    if q == TUPLE { return both(size(table.ta[t]), size(table.tb[t])) }
-    if q == ARR || q == LIST {
+    if q == TUPLE || q == ARR || q == LIST {
         let one = size(table.ta[t])
+        if q == TUPLE { return both(one, size(table.tb[t])) }
         let k = n(t)
         if one != 0 && k > 0xffff / one { large() }
         if q == ARR { return one * k }
@@ -351,10 +342,8 @@ pub fn size(x: u8) -> u16 {
     if deep > 20 { spot.bad(why.A_TYPE_CONTAINS) }
     var n: u16 = 0
     if q == STRUCT { n = sum(s.list, t) } else {
-        var rest = s.list
-        while let Some(v) = rest {
+        for v in s.list.follow(behind) {
             n = max(n, sum(values(v), t))
-            rest = behind(v)
         }
         n += 1
     }
@@ -378,10 +367,11 @@ pub fn has(x: u8, what: u8) -> bool {
     mem.deep()
     let t = res(x)
     let q = table.kind[t]
-    if q == TUPLE { return has(table.ta[t], what) || has(table.tb[t], what) }
-    if what == TURNS && (q == SLICE || q == LIST) { return has(table.ta[t], what) }
+    let first = table.ta[t]
+    if q == TUPLE { return has(first, what) || has(table.tb[t], what) }
+    if what == TURNS && (q == SLICE || q == LIST) { return has(first, what) }
     if what == MORE && (q == BOOL || q == PTR || q == SLICE || q > STRUCT && q != INT) { return true }
-    if q == ARR || q == LIST { return what == ARRAY || (what == VIEW || q == ARR) && has(table.ta[t], what) }
+    if q == ARR || q == LIST { return what == ARRAY || (what == VIEW || q == ARR) && has(first, what) }
     if what == NOWHERE && (q == PTR || q == FUN) { return true }
     if q != STRUCT && q != ENUM { return what == VIEW && (q == SLICE || q == CLO) }
     if what == NOWHERE && niche(t) != 0 { return false }

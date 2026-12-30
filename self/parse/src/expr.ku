@@ -275,7 +275,7 @@ fn symbol(s: ref sy.Sym) -> ref fr.Node {
         let node = makes(s)
         let t = ops.opened(s)
         // An Error may have a number behind its text.
-        let a = values(s.list, t, sy.is_in(s, 0) && s.what & sy.KIND == sy.TYPE && sy.name(s) == token.ERROR)
+        let a = values(s.list, t, sy.is_in(s, 0) && sy.name(s) == token.ERROR)
         if node { room = sy.sum(s.list, t) }
         return make.made(t, a, 0)
     }
@@ -404,11 +404,8 @@ fn written(into: bool) -> ref fr.Node {
             lex.want('}')
         }
         if into {
-            var r = make.Items(None, None)
-            make.item(&r, to)
-            make.item(&r, at)
-            make.item(&r, e)
-            make.sets(&l, at, ops.calls(ops.given_by(token.FMT, token.ADD), r.head))
+            let r = Some(new fr.Item(ops.these(at, Some(e)), to))
+            make.sets(&l, at, ops.calls(ops.given_by(token.FMT, token.ADD), r))
         } else { make.add(&l, make.does(fr.EXPR, e)) }
     }
     if into { return make.behind(l.head, ops.calls_with(token.FMT << 8 | token.FINISH, to, Some(at))) }
@@ -524,12 +521,11 @@ fn member(x: ref fr.Node, n: u16) -> ref fr.Node {
         rest = sy.values(v)
         off = 1
     }
-    while let Some(f) = rest {
+    for f in rest.follow(sy.behind) {
         if node && f.step & sy.COMMON == 0 { break }
         let e = sy.subst(f.ty, t)
         if f.name == n { return ops.piece(a, off, e) }
         off += sy.size(e)
-        rest = sy.behind(f)
     }
     if node { spot.wrong(why.NOT_EVERY_ONE, n) }
     spot.wrong(why.IS_NOT_IN_THAT_STRUCT, n)
@@ -554,16 +550,16 @@ fn list_call(a: ref fr.Node, what: u16) -> ref fr.Node {
             end = sy.n(t)
             let x = make.once(given(of), &l)
             r = make.temp(sy.BOOL)
-            make.starts(&l, r, fr.constant(sy.BOOL, 0))
+            make.starts(&l, r, make.truth(false))
             make.sets(&do, there, x)
             ops.change(&do, n, fr.ADD)
-            make.sets(&do, r, fr.constant(sy.BOOL, 1))
+            make.sets(&do, r, make.truth(true))
         } else {
-            let o = sy.make(sy.ENUM, of, 0, syms.number(ops.prelude(token.OPTION)))
+            let o = ops.option(of)
             r = make.temp(o)
             make.starts(&l, r, make.made(o, None, 1))
             ops.change(&do, n, fr.SUB)
-            make.sets(&do, r, make.made(o, ops.these(there, None), 2))
+            make.sets(&do, r, ops.some(o, there))
         }
         let i = make.if_of(make.against(fr.NE, kinds.again(n), end))
         i.then = do.head
@@ -575,7 +571,10 @@ fn list_call(a: ref fr.Node, what: u16) -> ref fr.Node {
 // With the sign t before it.
 fn before(t: u8, e: ref fr.Node) -> ref fr.Node {
     if t == '&' {
-        if !make.is_place(e) { spot.bad(why.NEEDS_SOMETHING_IN) }
+        if !make.is_place(e) {
+            if make.kind(e) == sy.SLICE { return fr.one(fr.PLACES, sy.VOID, e) }
+            spot.bad(why.NEEDS_SOMETHING_IN)
+        }
         if sy.has_owner(e.ty) { spot.bad(why.THE_ADDRESS_OF) }
         let p = make.address(e)
         p.val = 1
@@ -640,7 +639,7 @@ pub fn unary() -> ref fr.Node {
                     lex.next()
                 } else {
                     let n = lex.id()
-                    if n >= token.MAP && n <= token.ALL && lex.tok == '(' && chain.goes(e) { e = chain.chain_step(e, n) } else { e = member(e, n) }
+                    if n >= u16(token.MAP) && n <= u16(token.POSITION) && lex.tok == '(' && chain.goes(e, u8(n)) { e = chain.chain_step(e, u8(n)) } else { e = member(e, n) }
                 }
             }
             '[' => {
@@ -701,7 +700,7 @@ fn let_(alone: bool) -> ref fr.Node {
             if let Some(k) = l.head { c = make.node(fr.LOR, fr.COND, kinds.of_st(k), c) }
             return c
         }
-        if there.head != None { c = make.compare(fr.LAND, c, make.after(&there, fr.constant(sy.BOOL, 1))) }
+        if there.head != None { c = make.compare(fr.LAND, c, make.after(&there, make.truth(true))) }
     }
     c = make.after(&l, c)
     c.ty = fr.COND
@@ -719,8 +718,8 @@ pub fn condition() -> ref fr.Node {
     if owned {
         let ok = make.temp(sy.BOOL)
         var l = make.List(None, None)
-        make.starts(&l, ok, fr.constant(sy.BOOL, 0))
-        make.add(&l, nest(c, make.set(ok, fr.constant(sy.BOOL, 1))))
+        make.starts(&l, ok, make.truth(false))
+        make.add(&l, nest(c, make.set(ok, make.truth(true))))
         c = make.behind(l.head, ok)
         find = true
     } else if c.ty != fr.COND { make.expect(c, sy.BOOL) }

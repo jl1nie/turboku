@@ -28,10 +28,8 @@ fn starts(s: ref tree.St, line: u16) {
 }
 // 0 when that is not known.
 pub fn line_of(s: ref tree.St) -> u16 {
-    var rest = marks
-    while let Some(m) = rest {
+    for m in marks.follow(|m| m.next) {
         if m.st == s { return m.line }
-        rest = m.next
     }
     return 0
 }

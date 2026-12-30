@@ -222,8 +222,7 @@ fn read_back(i: ref ins.Ins) -> bool {
 }
 // The first behind it that is still there.
 fn follows(i: ref ins.Ins) -> Option<ref ins.Ins> {
-    for k in from(i.next) { if k.op != GONE { return Some(k) } }
-    return None
+    return from(i.next).find(|k| k.op != GONE)
 }
 fn lea_reg(op: u8) -> u8 {
     if op == ins.LEAX { return ins.X }
@@ -341,7 +340,7 @@ fn goes(l: ref ins.Ins) {
 fn led() -> bool {
     var hit = false
     var rest: Option<ref ins.Ins> = Some(ins.head())
-    while let Some(i) = rest {
+    for i in rest.follow(|i| i.next) {
         if i.op == ins.BR {
             let t = real(ins.label(i))
             if i.r == 0x20 && let Some(k) = t.next && k.op == ins.RET {
@@ -358,12 +357,9 @@ fn led() -> bool {
             i.r = 0
             i.push = 0
         }
-        rest = i.next
     }
-    var tables = gen.tables
-    while let Some(t) = tables {
+    for t in gen.tables.follow(|t| t.next) {
         for j in 0..t.to.len { t.to[j] = real(t.to[j]) }
-        tables = t.next
     }
     return hit
 }
@@ -380,12 +376,11 @@ fn unused() -> bool {
         }
     }
     var rest: Option<ref ins.Ins> = Some(ins.head())
-    while let Some(i) = rest {
+    for i in rest.follow(|i| i.next) {
         while let Some(k) = i.next && k.op == ins.LABEL && k.r == 0 {
             i.next = k.next
             hit = true
         }
-        rest = i.next
     }
     return hit
 }
@@ -1169,10 +1164,8 @@ fn all_bytes(sym: u16, start: u16) {
             _ => other(i, sym, start)
         }
     }
-    var tables = gen.tables
-    while let Some(t) = tables {
+    for t in gen.tables.follow(|t| t.next) {
         t.label.o = obj.here
         for k in 0..t.to.len { obj.to_sym(sym, t.to[k].o - start) }
-        tables = t.next
     }
 }

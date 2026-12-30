@@ -48,7 +48,7 @@ fn number(t: []u8, k: u16) -> u16 { return u16(t[k]) << 8 | u16(t[k + 1]) }
 var path: [84]u8
 fn put(name: []u8, end: u8) -> u16 {
     let n = min(name.len, 80)
-    for i in 0..n { path[i] = name[i] }
+    for (i, x) in name[..n].enumerate() { path[i] = x }
     path[n] = '.'
     path[n + 1] = end
     return n + 2

@@ -10,7 +10,7 @@ fn options() -> [Options; 6] {
 fn chains_work() {
     let mut bad = vec![];
     for (b, want) in chains::cases() {
-        let src = format!("{}fn f() -> u16 {{ {b} }}", chains::PRE);
+        let src = chains::with("", &format!("fn f() -> u16 {{ {b} }}"));
         for o in options() {
             let r = ku::compile(&src, &o).map_err(|e| e.to_string()).and_then(|i| ku::run::call(&i, &mut ku::run::load(&i), "f", &[]).map(|r| r.ret));
             if r != Ok(want) {
@@ -24,7 +24,7 @@ fn chains_work() {
 #[test]
 fn mistakes() {
     for (b, why) in chains::WRONG {
-        let e = ku::front(&format!("{}fn f() {{ {b} }}", chains::PRE)).err().unwrap_or_else(|| panic!("accepted: {b}")).msg;
+        let e = ku::front(&chains::with("", &format!("fn f() {{ {b} }}"))).err().unwrap_or_else(|| panic!("accepted: {b}")).msg;
         assert!(e.contains(why), "{e}\n{b}");
         println!("{e}")
     }
@@ -37,7 +37,7 @@ fn random_chains() {
     std::thread::scope(|s| {
         for k in 0..n {
             s.spawn(move || for seed in (from + k..from + count).step_by(n as usize) {
-                let (src, want) = chains::program(seed);
+                let (src, want) = chains::program(seed, "");
                 for o in options() {
                     let i = ku::compile(&src, &o).unwrap_or_else(|e| panic!("seed {seed}: {e}\n{src}"));
                     let got = ku::run::call(&i, &mut ku::run::load(&i), "f", &[]).unwrap_or_else(|e| panic!("seed {seed}: {e}\n{src}")).ret;

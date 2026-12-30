@@ -115,8 +115,7 @@ pub fn finish(sym: u16) {
         change = false
         // `d` is how far the jump at hand has moved.
         var d: u16 = 0
-        var rest = jumps
-        while let Some(j) = rest {
+        for j in jumps.follow(|j| j.next) {
             if j.kind == 0 {
                 let to = j.to.at
                 if code[j.at] == 0x20 && to == j.at + 2 {
@@ -138,16 +137,12 @@ pub fn finish(sym: u16) {
                 }
             }
             d += grown(j)
-            rest = j.next
         }
     }
-    var line = starts
-    while let Some(s) = line {
+    for s in starts.follow(|s| s.next) {
         obj.record('L', s.line, at + moved(s.at))
-        line = s.next
     }
-    var open = addresses
-    while let Some(a) = open {
+    for a in addresses.follow(|a| a.next) {
         if let Some(l) = a.to {
             let to = moved(l.at)
             code[a.at] = u8(to >> 8)
@@ -155,7 +150,6 @@ pub fn finish(sym: u16) {
             a.sym = sym
         }
         obj.open_at(obj.here + moved(a.at), a.sym)
-        open = a.next
     }
     var i: u16 = 0
     var rest = jumps

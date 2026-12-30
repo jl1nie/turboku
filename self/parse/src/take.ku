@@ -135,9 +135,9 @@ pub fn pass_on(x: ref fr.Node) -> ref fr.Node {
     let place = make.is_place(e)
     let v = make.place_once(e, &l)
     let q = sy.to(t)
-    let tag = sy.niche(t) == 0
-    var y = make.part(v, u16(tag), q)
-    let i = make.if_of(if tag { make.against(fr.NE, make.tag(v), u16(option)) } else { make.against(fr.EQ, y, 0) })
+    var y = make.held(v)
+    let c = if sy.niche(t) != 0 { make.none(v) } else { make.against(fr.NE, make.tag(v), u16(option)) }
+    let i = make.if_of(c)
     i.then = failing(v, place, option, same, with)
     i.ty = fr.NEW
     make.add(&l, kinds.of_if(i))
