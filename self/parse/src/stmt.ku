@@ -616,7 +616,7 @@ pub fn body(s: ref sy.Sym) -> Option<ref fr.St> {
     var p = sy.params(s)
     make.open(s)
     fr.first = spot.line
-    if s.what & sy.FILE == 1 && sy.name(s) == token.MAIN {
+    if sy.is_in(s, 1) && sy.name(s) == token.MAIN {
         if sy.k(fr.fun.ret) == sy.ENUM && take.is_error(fr.fun.ret) { fr.fun.fails = sy.k(sy.to(fr.fun.ret)) == sy.U8 }
         // Its arguments are there as a []*u8, and what it gives goes out in B.
         let list = sy.res(sy.at(p))

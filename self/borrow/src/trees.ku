@@ -41,7 +41,7 @@ fn record() {
     load.bytes(names.text[..n])
     put.called = names.text[..n]
     if letter != 'F' { return }
-    spot.file = s.what & sy.FILE
+    spot.file = sy.file(s)
     spot.line = load.word()
     fr.first = load.word()
     body = image.function()

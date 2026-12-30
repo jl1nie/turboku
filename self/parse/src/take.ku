@@ -65,7 +65,7 @@ pub fn is_there(e: ref fr.Node, flags: u8, l: &mut make.List) -> ref fr.Node {
 pub fn is_result(r: u8) -> bool {
     if sy.k(r) != sy.ENUM { return false }
     let s = sy.sym(r)
-    return s.what & sy.FILE == 0 && s.val == 2
+    return sy.is_in(s, 0) && s.val == 2
 }
 // Whether it is a Result<..., Error>.
 pub fn is_error(r: u8) -> bool {
@@ -119,7 +119,7 @@ pub fn pass_on(x: ref fr.Node) -> ref fr.Node {
     let t = make.typed(e)
     let r = sy.res(fr.fun.ret)
     let s = sy.sym(t)
-    if s.what & sy.FILE != 0 { spot.bad(why.IS_FOR_OPTION) }
+    if !sy.is_in(s, 0) { spot.bad(why.IS_FOR_OPTION) }
     // An Option has None first, a Result Ok.
     let option = s.val == 1
     let gives = is_error(r)

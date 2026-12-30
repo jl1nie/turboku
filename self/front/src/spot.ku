@@ -16,8 +16,9 @@ pub var tokens: Option<os.File>
 // They are read from somewhere else now: who goes on has to go back.
 pub var moved: bool
 pub var text_at: u32                // where the texts of the names start; the numbers before
-// The number of its name, where it starts, and the files used: a bit each.
-pub struct File { name: u16, start: u32, uses: u32 }
+// The number of its name, where it starts, the files used, a bit each, and where its symbols begin.
+// One more stands behind the last: the symbols end there.
+pub struct File { name: u16, start: u32, uses: u32, syms: u16 }
 pub var files = say.NOWHERE as *File
 pub fn name_of(f: u8) -> u16 { return files[f].name }
 pub var file: u8                // the one being read
