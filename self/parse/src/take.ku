@@ -182,6 +182,7 @@ pub fn found(s: ref sy.Sym, e: ref fr.Node, from: ref fr.Node, flags: u8, binds:
     mem.deep()
     let t = make.typed(e)
     var n = lex.id()
+    if lex.tok != '.' && let Some(x) = syms.known(n) && x.what & sy.KIND == sy.CONST { spot.bad(why.IS_THE_NAME_OF) }
     while lex.eat('.') { n = lex.id() }
     let v = ops.variant(s, n)
     var rest = sy.values(v)

@@ -205,7 +205,7 @@ fn value(v: ref fr.Node, ty: u8) {
         return
     }
     let c = ops.fit(e, t)
-    if c.op != fr.CONST || k == sy.ENUM { spot.bad(why.EXPECTED_A_CONSTANT) }
+    if c.op != fr.CONST { spot.bad(why.EXPECTED_A_CONSTANT) }
     make.settle(c)
     if sy.size(t) == 4 {
         dd(fr.high(c))
