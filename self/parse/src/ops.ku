@@ -188,7 +188,7 @@ pub fn index(x: ref fr.Node, i: ref fr.Node, acting: bool) -> ref fr.Node {
     return make.deref(q)
 }
 // An array or a list.
-fn holds(t: u8) -> bool {
+pub fn holds(t: u8) -> bool {
     let k = sy.k(t)
     return k == sy.ARR || k == sy.LIST
 }

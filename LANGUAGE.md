@@ -602,7 +602,7 @@ let y = format(&buf, "two")     // buf changes here
 con.write(x)                    // error: x is still used
 ```
 
-2. **A window does not outlive the original.** A slice that views a local variable cannot be returned or stored in a global variable.
+2. **A window does not outlive the original.** A slice that views a local variable cannot be returned or stored in a global variable. An array or a list that a function gives back is put in a variable before a part of it is taken (`f()[..]` is an error).
 3. **A window you can write through is `[]mut T`; one you can only read is `[]T`.** From strings and `let` arrays only `[]T` can be made. A `[]mut T` can be passed or kept as a `[]T`. What can be written through can be written through a part of it as well, right where the part is taken: `s[1..][0] = 1`, `for p in &s[1..] { p.* = 0 }`. While a writable window is in use, the original cannot even be read.
 4. A slice received as a parameter is not stored in a global variable, because the receiver does not know how long it will last.
 5. When a function is lent something in a global variable that a pattern has named with `&`, or that has an enum with values in it, neither it nor what it calls may change that global variable. The enum could become another variant while the function still uses the first one.

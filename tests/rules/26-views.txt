@@ -73,6 +73,290 @@ fn f() {
     g = a[..]
 }
 fn main() { }
+# 26.2 for の値も、どこから来たかを忘れない
+! 11 escape
+var kept: []u8 = "x"
+fn f() -> []u8 from static {
+    var b: [4]u8
+    b[0] = 7
+    var n: [2][]u8
+    n[0] = b[..]
+    n[1] = "ab"
+    var r: []u8 = "x"
+    for s in n { r = s }
+    kept = "y"
+    return r
+}
+fn main() { print("{f()[0]}") }
+! 8 escape
+var kept: []u8 = "x"
+fn f() {
+    var b: [4]u8
+    b[0] = 7
+    var n: [2][]u8
+    n[0] = b[..]
+    n[1] = "ab"
+    for s in n.filter(|s| s.len > 2) { kept = s }
+}
+fn main() { f()
+ print("{kept[0]}") }
+! 6 borrow
+fn main() {
+    var b: [4]u8
+    var n: [1][]u8
+    n[0] = b[..]
+    for s in n {
+        b[0] = 7
+        print("{s[0]}")
+    }
+}
+= 7 ab 97
+let words: [2][]u8 = ["ab", "cd"]
+var kept: []u8 = "x"
+fn main() {
+    var b: [1]u8
+    b[0] = 7
+    var n: [1][]u8
+    n[0] = b[..]
+    for s in n { print("{s[0]} ") }
+    b[0] = 8
+    for s in words { if s[0] == 97 { kept = s } }
+    print("{kept} {kept[0]}")
+}
+# 26.2 ポインタの変数を通してしまっても、しまった先が覚えている
+! 9 escape
+struct S { v: []u8 }
+fn main() {
+    var s = S("abc")
+    let p = &s
+    {
+        var b: [4]u8
+        b[0] = 7
+
+        p.v = b[..]
+    }
+    print("{s.v[0]}")
+}
+! 6 escape
+struct S { v: []u8 }
+var g: [2]S
+fn f() {
+    var b: [4]u8
+    for i in 0..2 { let p = &g[i]
+        p.v = b[..] }
+}
+fn main() { f() }
+! 6 escape
+struct L { l: [..3][]u8 }
+var g: L
+fn f() {
+    var b: [4]u8
+    let p = &g
+    p.l.push(b[..])
+}
+fn main() { f() }
+= 7 xy
+struct S { v: []u8, n: u8 }
+fn main() {
+    var b: [4]u8
+    var s = S("abc", 1)
+    let p = &s
+    p.n = 7
+    p.v = b[..]
+    p.v = "xy"
+    print("{s.n} {s.v}")
+}
+# 26.2 ポインタを通して読んでも、しまってあるものの元を見ている
+! 7 escape
+struct S { v: []u8 }
+fn main() {
+    var s = S("abc")
+    let p = &s
+    { var b: [4]u8
+
+        p.v = b[..] }
+    print("{p.v[0]}")
+}
+! 6 escape
+enum E { V([]u8), N }
+fn main() {
+    var e = V("abc")
+    if let V(&mut v) = e {
+        { var b: [4]u8
+            v = b[..] }
+        print("{v[0]}")
+    }
+}
+! 7 escape
+struct S { v: []u8 }
+fn show(p: &S) { print("{p.v[0]}") }
+fn main() {
+    var s = S("abc")
+    let p = &s
+    { var b: [4]u8
+        p.v = b[..] }
+    show(&p.*)
+}
+! 7 escape
+struct S { v: []u8 }
+fn each(f: &fn()) { f() }
+fn main() {
+    var s = S("abc")
+    let p = &s
+    { var b: [4]u8
+        p.v = b[..] }
+    each(|| { print("{p.v[0]}") })
+}
+! 8 escape
+struct S { v: []u8, n: u8 }
+fn each(f: &fn()) { f() }
+fn main() {
+    var s = S("abc", 1)
+    let p = &s
+    each(|| { print("{p.n}") })
+    { var b: [4]u8
+        p.v = b[..] }
+    print("{s.v[0]}")
+}
+! 7 borrow
+struct S { v: []u8 }
+fn main() {
+    var s = S("abc")
+    var b: [4]u8
+    let p = &s
+    p.v = b[..]
+    b[0] = 7
+    print("{p.v[0]}")
+}
+= 1 xy abc cd z
+struct S { v: []u8, n: u8 }
+fn main() {
+    var o = S("abc", 1)
+    let q = &o
+    { var b: [4]u8
+        q.v = b[..] }
+    print("{q.n} ")
+    var s = S("abc", 1)
+    let p = &s
+    let k = p.v
+    p.v = "xy"
+    print("{s.v} {k} ")
+    var a: [2][]u8
+    a[0] = "ab"
+    a[1] = "cd"
+    var l: []u8 = "x"
+    for t in a { l = t }
+    a[0] = "z"
+    print("{l} {a[0]}")
+}
+= 1
+fn main() {
+    var a: [1][]u8
+    loop {
+        var b: [4]u8
+        a[0] = b[..]
+        break
+    }
+    a[0] = "x"
+    print("1")
+}
+= 13
+fn main() {
+    var n: u8 = 0
+    while n < 3 {
+        n += 1
+        var b: [4]u8
+        b[0] = n
+        var a: [1][]u8
+        a[0] = b[..]
+        if n == 2 { continue }
+        print("{a[0][0]}")
+    }
+}
+# 26.2 途中でループを出ても、その中のものはなくなる
+! 7 escape
+fn main() {
+    var keep: []u8 = "abc"
+    loop {
+        var b: [4]u8
+        b[0] = 7
+
+        keep = b[..]
+        if b[0] == 7 { break }
+        keep = "x"
+    }
+    print("{keep[0]}")
+}
+! 8 escape
+fn main() {
+    var keep: []u8 = "abc"
+    var n: u8 = 0
+    while n < 3 {
+        n += 1
+        var b: [4]u8
+        b[0] = n
+        keep = b[..]
+        if n < 9 { continue }
+        keep = "x"
+    }
+    print("{keep[0]}")
+}
+! 5 escape
+fn main() {
+    let keep: []u8 = loop {
+        var b: [4]u8
+        b[0] = 7
+        break b[..]
+    }
+    print("{keep[0]}")
+}
+= 5 xy 2
+fn main() {
+    var keep: []u8 = "abc"
+    var b: [4]u8
+    b[0] = 5
+    for i in 0..3 {
+        keep = b[..]
+        if i == 1 { break }
+    }
+    print("{keep[0]} ")
+    loop {
+        var c: [4]u8
+        c[0] = 5
+        keep = c[..]
+        if keep[0] == 5 { break }
+    }
+    keep = "xy"
+    print("{keep} ")
+    var n: u8 = 0
+    for i in 0..3 {
+        var c: [4]u8
+        c[0] = i
+        let s = c[..]
+        if s[0] == 1 { continue }
+        n += s[0]
+    }
+    print("{n}")
+}
+= 3
+fn next(n: &mut u8, b: &mut [4]u8) -> Option<[]u8> from b {
+    n += 1
+    b[0] = n
+    return Some(b[..n])
+}
+fn main() {
+    var n: u8 = 0
+    var b: [4]u8
+    while let Some(s) = next(&n, &b) && s.len < 3 { if s[0] == 9 { break } }
+    print("{n}")
+}
+# 26.2 名前のない値には場所がないので、切り出せない
+! 4 lent
+fn made() -> [4]u8 { var a: [4]u8
+ a[0] = 7
+ return a }
+fn main() { let s = made()[..]
+ print("{s[0]}") }
 # 26.3 読むだけの窓からは書けない
 ! 1 constant
 fn f(s: []u8) { s[0] = 1 }
@@ -136,6 +420,12 @@ var buf: [8]u8
 pub fn take(n: u16) -> *u8 { return &pool[0] }
 pub fn bytes(n: u16) -> []mut u8 from static { return buf[..n] }
 # 26.4 受け取ったスライスをグローバル変数にしまわない
+! 4 escape
+var kept: []u8 = "x"
+fn each(f: &fn([]u8)) { var b: [4]u8
+ f(b[..]) }
+fn main() { each(|s| { kept = s })
+ print("{kept[0]}") }
 ! 2 escape
 var g: []u8 = ""
 fn f(s: []u8) { g = s }
