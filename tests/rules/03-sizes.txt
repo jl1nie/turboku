@@ -1,0 +1,43 @@
+# 3.6 65,535バイトより大きい型はない
+! 2 large
+struct K { a: [2000]u8 }
+var a: [40]K
+fn main() { a[39].a[3] = 1 }
+! 2 large
+fn main() { print("x")
+ var a: [300][300]u8
+ a[299][299] = 1 }
+! 2 large
+struct K { a: [40000]u8, b: [40000]u8 }
+var k: K
+fn main() { k.b[39999] = 1 }
+! 3 large
+struct K { a: [40000]u8, b: [40000]u8 }
+fn main() { print("x")
+ var k: K
+ k.b[39999] = 1 }
+! 2 large
+struct K { a: [2000]u8 }
+var l: [..40]K
+fn main() { print("{l.len}") }
+! 1 large
+var l: [..65534]u8
+fn main() { print("{l.len}") }
+! 1 large
+var l: ([40000]u8, [40000]u8)
+fn main() { l.1[39999] = 1 }
+! 2 large
+enum E { A([40000]u8, [40000]u8), B }
+var e: E
+fn main() { e = B }
+! 2 large
+struct K { a: [2000]u8 }
+fn main() { print("{sizeof([40]K)}") }
+! 2 large
+struct K<T> { a: [40000]T }
+var k: K<u16>
+fn main() { k.a[1] = 3 }
+= 65535 65535 40000
+struct K { a: [255][255]u8, b: [510]u8 }
+struct L { a: [40000]u8 }
+fn main() { print("{sizeof(K)} {sizeof([..65533]u8)} {sizeof(L)}") }

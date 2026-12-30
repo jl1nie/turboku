@@ -31,6 +31,7 @@ pub const KINDS: &[(&str, &[&str])] = &[
     ("escape", &["outlive", "gone", "long"]),
     ("from", &["has to say", "from"]),
     ("iterator", &["what gives the next one", "fn(&mut", "drop or next"]),
+    ("large", &["larger than the address space"]),
     ("lent", &["lent"]),
     ("lost", &["may have failed"]),
     ("list", &["a list belongs in", "expected an expression"]),

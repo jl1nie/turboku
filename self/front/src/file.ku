@@ -68,8 +68,11 @@ pub fn bytes(s: []u8) {
     while rest.len != 0 {
         var n = u16(ROOM - k)
         if n > rest.len { n = rest.len }
-        let to = &sy.table.buf[k]
-        for i in 0..n { to[i] = rest[i] }
+        var i = k
+        for c in rest[..n] {
+            sy.table.buf[i] = c
+            i += 1
+        }
         k += u8(n)
         if k == ROOM { sends() }
         rest = rest[n..]

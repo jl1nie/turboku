@@ -879,7 +879,10 @@ impl Cx {
             let (mut o, mut at) = (Vec::new(), start);
             for t in f {
                 o.push(at);
-                at += self.size(&subst(t, a), line)?
+                at += self.size(&subst(t, a), line)?;
+                if at > 0xffff {
+                    return err(line, "this type is larger than the address space");
+                }
             }
             Ok((o, at))
         };
@@ -2823,7 +2826,7 @@ impl<'a> FnCx<'a> {
                         let i = below(i, made(TEK::Int(self.cx.strs[n].len() as i64), Ty::U16, line), false);
                         te(TEK::Index(Box::new(a), Box::new(i), false), (*t).clone())
                     }
-                    Ty::Ptr(t) => match (self.raw_at(&a), &*t).1 {
+                    Ty::Ptr(t) => match (self.raw_into(&a, &t), &*t).1 {
                         Ty::Arr(n, e) => {
                             let ety = (**e).clone();
                             if let TEK::Int(v) = i.k
@@ -3007,6 +3010,10 @@ impl<'a> FnCx<'a> {
         if !matches!(self.res(&p.ty), Ty::Ref(_)) && !matches!(p.k, TEK::Str(_)) && !matches!(p.k, TEK::Local(v) if self.vars[v].lent != Lend::No || self.vars[v].view != 0) {
             self.cx.raw(p.line, "what a pointer leads to")
         }
+    }
+    /// The same with an index, or of a part. A pointer to one thing does not know what is beside it.
+    fn raw_into(&self, p: &TE, to: &Ty) {
+        if matches!(to, Ty::Arr(..) | Ty::List(..)) { self.raw_at(p) } else { self.cx.raw(p.line, "what a pointer leads to") }
     }
     /// What this pointer leads to, as a place.
     fn behind(&self, p: TE, t: &Ty, line: u32) -> TE {
@@ -3222,7 +3229,7 @@ impl<'a> FnCx<'a> {
                 };
                 (te(TEK::Half(Box::new(a.clone()), true), Ty::Ptr(t.clone())), Some(te(TEK::Half(Box::new(a), false), Ty::U16)), t)
             }
-            Ty::Ptr(t) if !matches!(*t, Ty::Arr(..) | Ty::List(..)) => (self.raw_at(&a), (a, None, t)).1,
+            Ty::Ptr(t) if !matches!(*t, Ty::Arr(..) | Ty::List(..)) => (self.raw_into(&a, &t), (a, None, t)).1,
             Ty::Arr(..) | Ty::List(..) | Ty::Ptr(_) => {
                 let a = if let Ty::Ptr(t) = self.res(&a.ty) {
                     self.raw_at(&a);

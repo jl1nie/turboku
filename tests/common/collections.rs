@@ -27,7 +27,7 @@ pub const SLICES: (&str, &[(&str, u16)]) = ("", &[
     ("let s = g[..]\n return s.len * 100 + sum(tail(tail(s)))", 618),
     ("let s: []u8 = \"abc\"\n return s.len * 1000 + u16(s[1])", 3098),
     ("return sum(\"ab\") + \"four\".len + sum(\"abc\"[1..])", 396),
-    ("let p = &g[1]\n return sum(p[0..3])", 9),
+    ("let p = &g\n return sum(p[1..4])", 9),
     ("return wide(&w, 1) + wide(w[1..3], 0)", 151),
     ("var s: []mut u8 = g[1..5]\n s[0] = 100\n s = s[..2]\n return sum(s) + u16(g[1])", 203),
     ("var n: u16 = 0\n for p in &g[1..3] { p.* *= 10 }\n for x in g { n += u16(x) }\n return n", 66),
