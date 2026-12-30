@@ -608,3 +608,98 @@ fn f(v: V) {
     match v { A(n) | B => {} }
 }
 fn main() { }
+# 6.1 同じ値やバリアントは1回だけ。_ は1つだけで、ひとりで立つ。先に書いてもよい
+! 3 twice
+enum E { A, B([]mut u8), C(u16, u16) }
+fn f(x: E) {
+ match x { A | A => {}, B(n) => { n[0] = 1 } } }
+fn main() { f(C(4000, 5)) }
+! 5 twice
+enum E { A, B([]mut u8), C(u16, u16) }
+fn f(x: E) {
+ match x {
+  A => {}
+  A => {}
+  B(n) => { n[0] = 1 } } }
+fn main() { f(C(4000, 5)) }
+! 5 twice
+enum E { A, B([]mut u8), C(u16, u16) }
+fn f(x: E) {
+ match x {
+  B(n) => { n[0] = 1 }
+  B(n) => { n[1] = 1 }
+  A => {} } }
+fn main() { f(C(4000, 5)) }
+! 2 twice
+fn main() { let o: Option<u8> = Some(3)
+ match o { None => {}, None => {} } }
+! 4 twice
+fn main() { let o: Option<fn()> = None
+ match o {
+  Some(f) => f()
+  Some(g) => g() } }
+! 4 twice
+fn main() { let o: Option<fn()> = None
+ match o {
+  None => {}
+  None => {} } }
+! 2 twice
+fn main() { let b = false
+ match b { true => {}, true => {} } }
+! 4 twice
+fn main() { var n: u16 = 3
+ match n {
+  3 => {}
+  1 | 2 | 3 => {}
+  _ => {} } }
+! 2 twice
+fn main() { var n: u16 = 3
+ match n { _ => {}, _ => {} } }
+! 2 twice
+fn main() { var n: u16 = 3
+ match n { 1 | _ => {} } }
+! 2 twice
+fn main() { let o: Option<u8> = None
+ match o { Some(n) => {}, None => {}, _ => {} } }
+! 2 twice
+fn main() { let o: Option<fn()> = None
+ match o { Some(f) => f(), None => {}, _ => {} } }
+= 2 1 9 1
+enum E { A, B(u8), C(u16) }
+fn f(e: E) -> u8 { match e {
+  A => return 1
+  _ => return 9
+  B(n) => return n } }
+fn main() { print("{f(B(2))} {f(A)} {f(C(5))} ")
+ var n: u16 = 3
+ match n {
+  _ => print("1")
+  4 => print("4") } }
+= none some none some 0 1
+fn hi() { print("some ") }
+fn f(o: Option<fn()>) { match o {
+  _ => print("none ")
+  Some(f) => f() } }
+fn g(o: Option<fn()>) { match o {
+  Some(f) => f()
+  _ => print("none ") } }
+fn h(o: Option<fn()>) -> u8 { match o {
+  _ => return 1
+  None => return 0 } }
+fn main() { f(None)
+ f(Some(hi))
+ g(None)
+ g(Some(hi))
+ print("{h(None)} {h(Some(hi))}") }
+= 3 3 7
+enum E { A(u8), B(u8), C([]u8) }
+fn f(e: E) -> u16 { match e {
+  A(n) | B(n) => return u16(n)
+  C(s) => return s.len } }
+fn main() { let s: []u8 = "1234567"
+ print("{f(A(3))} {f(B(3))} {f(C(s))}") }
+= 1 2
+fn f(n: u8, m: u8) -> u8 { match n {
+  1 => match m { 1 => return 1, _ => return 2 }
+  _ => return 3 } }
+fn main() { print("{f(1, 1)} {f(1, 5)}") }

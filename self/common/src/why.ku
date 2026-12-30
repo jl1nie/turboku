@@ -148,7 +148,8 @@ pub const UNSAFE_GOES_BEFORE: u8 = 144
 pub const HAS_VARIANTS: u8 = 145
 pub const MAKE_IT_WHERE: u8 = 146
 pub const FOLLOW_GOES: u8 = 147
-pub let texts: [148]*u8 = [
+pub const IS_MATCHED_TWICE: u8 = 148
+pub let texts: [149]*u8 = [
     "the file of tokens is not complete",
     "expected a name",
     "expected end of statement",
@@ -297,4 +298,5 @@ pub let texts: [148]*u8 = [
     "an enum has 1 to 256 variants",
     "; that is another type, so take the value out and make a new one here, like Some(s)",
     "follow goes from an Option, and takes what gives the one behind it: first.follow(|x| x.next)",
+    "something is matched twice, or '_' does not stand alone, or there is nothing left for it",
 ]
