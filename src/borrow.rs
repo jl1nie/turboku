@@ -440,6 +440,34 @@ impl Make<'_, '_> {
             }
         }
     }
+    /// Where this address or slice leads, as far as that stands in the source: what the patterns
+    /// and variables without a name lead to is in `leads`.
+    fn base(&self, e: &TE) -> Option<Spot> {
+        match &e.k {
+            TEK::Do(_, x) | TEK::Slice(x, _) | TEK::Bin(_, x, _) => self.base(x),
+            TEK::Addr(p) => self.spot(p),
+            TEK::Local(v) if let Some(s) = self.leads.get(v) => Some(*s),
+            TEK::Half(a, _) => self.base(a),
+            _ if self.is_mut(&e.ty) == Some(true) && e.place() => self.spot(e).map(|s| (Self::behind(s.0), s.1)),
+            _ => None,
+        }
+    }
+    /// The place without a variable to follow.
+    fn spot(&self, e: &TE) -> Option<Spot> {
+        match &e.k {
+            TEK::Local(v) => Some((Root::Local(*v), None)),
+            TEK::Global(g) => Some((Root::Global(*g), None)),
+            TEK::Field(b, n) => {
+                let top = matches!(b.k, TEK::Local(_) | TEK::Global(_) | TEK::Deref(_)) && matches!(self.f.res(&b.ty), Ty::Struct(..));
+                self.spot(b).map(|s| if top { (s.0, Some(*n)) } else { s })
+            }
+            TEK::Index(b, _, true) => self.spot(b),
+            TEK::Deref(b) if let Some(r) = nodes(&self.f.res(&b.ty)) => Some((r, None)),
+            TEK::Deref(b) if let TEK::Local(v) = b.k && self.f.vars[v].lent != Lend::No && self.f.vars[v].param => Some((Root::Behind(v), None)),
+            TEK::Index(b, ..) | TEK::Deref(b) => self.base(b),
+            _ => None,
+        }
+    }
     fn behind(r: Root) -> Root {
         if let Root::Local(v) = r { Root::Behind(v) } else { r }
     }
@@ -495,6 +523,22 @@ impl Make<'_, '_> {
                         let v = *v;
                         self.ev(K::Use(v), e.line);
                         (Some((if self.f.vars[v].lent != Lend::No && self.f.vars[v].param { Root::Behind(v) } else { Root::Via(v) }, None)), vec![Src::Var(v)])
+                    }
+                    // A slice that was made on the spot: what is done in it is done where it leads.
+                    TEK::Half(a, _) => {
+                        let line = a.line;
+                        let src = self.val(b);
+                        if src.is_empty() {
+                            (None, src)
+                        } else {
+                            let t = self.named(src, Some(false), line);
+                            match self.base(b) {
+                                Some(s) => self.leads.insert(t, s),
+                                // The number is that of another one in the function around this.
+                                None => self.leads.remove(&t),
+                            };
+                            (Some((Root::Via(t), None)), vec![Src::Var(t)])
+                        }
                     }
                     _ => (None, self.val(b)),
                 };
@@ -569,6 +613,9 @@ impl Make<'_, '_> {
                 let line = e.line;
                 let how = if self.part && e.place() { self.is_mut(&l.ty).map(|_| false) } else { self.is_mut(&l.ty) };
                 let s = self.val(e);
+                if self.f.vars[v].name.starts_with('.') && let Some(s) = self.base(e) {
+                    self.leads.insert(v, s);
+                }
                 if self.mine(v) {
                     self.ev(K::Def(v, s, true, how), line);
                 }
@@ -634,7 +681,13 @@ impl Make<'_, '_> {
             TS::Each(p, _, a, _, body) => {
                 let (p, line) = (*p, a.line);
                 // What is done through it counts where it is done.
-                let src = if matches!(self.f.res(&a.ty), Ty::Slice(..)) { self.val(a) } else {
+                let src = if matches!(self.f.res(&a.ty), Ty::Slice(..)) {
+                    let s = self.val(a);
+                    if let Some(s) = self.base(a) {
+                        self.leads.insert(p, s);
+                    }
+                    s
+                } else {
                     let (r, mut src) = if a.place() { self.place(a) } else { (None, self.val(a)) };
                     self.lead(p, r);
                     if let Some((r, part)) = r
@@ -787,7 +840,7 @@ impl Make<'_, '_> {
     }
 }
 /// Whether something in these statements changes the variable, or what it leads to.
-fn changed(f: &FnCx, b: &[TS], v: V) -> bool {
+pub(crate) fn changed(f: &FnCx, b: &[TS], v: V) -> bool {
     fn root(e: &TE, v: V) -> bool {
         match &e.k {
             TEK::Local(x) => *x == v,

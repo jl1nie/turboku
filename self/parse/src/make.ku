@@ -145,11 +145,6 @@ pub fn fresh(ty: u8, flags: u8) -> ref fr.Var { return declare(ty, 0, flags) }
 pub fn temp(ty: u8) -> ref fr.Node { return fr.local(fresh(ty, 0)) }
 pub fn address(n: ref fr.Node) -> ref fr.Node {
     if n.op == fr.LOCAL { fr.as_var(n.a).flags |= fr.VADDR }
-    if n.op == fr.DEREF && n.val == 0 {
-        if n.a.op == fr.LOCAL { return taken_as(tys.ptr(n.ty), n.a) }
-        n.a.ty = tys.ptr(n.ty)
-        return n.a
-    }
     return fr.one(fr.ADDR, tys.ptr(n.ty), n)
 }
 // Where a pointer leads that never changes, if a number in the source says so: there may be a

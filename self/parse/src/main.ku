@@ -118,6 +118,7 @@ fn main(args: []mut *u8) -> u8 {
     mem.settle()
     oops.caught = true
     catch.keep(&catch.place)
+    decl.again(last)
     stmt.again()
     put.again()
     all_used(last)

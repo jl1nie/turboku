@@ -719,8 +719,10 @@ fn leading(v: ref event.Var) {
     let own_ = v.flags & event.LENT != 0 && v.no == 0 && !given(v)
     if source == OTHER || v.off != event.NOBODY && !own_ { return }
     if source == COPY {
-        // A copy of another pointer.
-        if let Local(w) = it.of && pointer(w.ty) && let Some(m) = w.leads { v.leads = Some(new event.Leads(m.to, m.part, 0, m.at, m.base, m.field)) }
+        // A copy of another pointer, or where a slice begins.
+        if let Local(w) = it.of {
+            if !pointer(w.ty) { v.leads = Some(new event.Leads(event.Root.Behind(w), 0, 0, 0, None, 0)) } else if let Some(m) = w.leads { v.leads = Some(new event.Leads(m.to, m.part, 0, m.at, m.base, m.field)) }
+        }
         return
     }
     let l = new event.Leads(event.Root.Raw, 0, 0, offset, None, 0)

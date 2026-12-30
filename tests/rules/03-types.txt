@@ -46,6 +46,37 @@ struct P { a: u8, b: u32 }
 fn main() { print("{sizeof(C)} {sizeof(D)} {sizeof(Option<*u8>)} {sizeof(P)} {sizeof([]u8)} {sizeof(fn(u8) -> bool)}") }
 = 5 7 3
 fn main() { print("{sizeof([..4]u8)} {sizeof((u8, u16, u32))} {sizeof([3]u8)}") }
+# 3.4 大きさは定数の中でも、型がどこで宣言されていても同じ
+= 18 5 20 7
+use room
+const N: u16 = sizeof(S) + 13
+struct T { a: u16 } new room.take
+struct S { a: Option<ref T>, b: Option<*u8>, c: u8 }
+struct Q { a: Option<u8>, b: S }
+const M: u16 = sizeof(Q) + 13
+var x: S
+fn main() { print("{N} {sizeof(S)} {M} {sizeof(Q)}") }
+@ room
+unsafe
+var pool: [100]u8
+pub fn take(n: u16) -> *u8 { return &pool[0] }
+= 2 3 4 9
+const N: u16 = sizeof(Option<*u8>)
+const M: u16 = sizeof(Option<u16>)
+var a: [LONG]u8
+const LONG: u8 = MORE + 1
+const MORE: u8 = 3
+struct R { a: [sizeof(L)]u8 }
+struct L { a: u8, b: [2]u32 }
+fn main() { print("{N} {M} {a.len} {sizeof(R)}") }
+# 3.4 自分の大きさで決まる大きさはない
+! 1 circle
+struct S { a: [sizeof(S)]u8 }
+fn main() { print("{sizeof(S)}") }
+! 2 circle
+const A: u8 = B + 1
+const B: u8 = A + 1
+fn main() { print("{A}") }
 # 3.5 すべての型は値として代入、引数、戻り値に使える
 = 1 2 9 2
 struct P { a: u8, b: (u8, u8) }

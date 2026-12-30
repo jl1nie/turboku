@@ -57,7 +57,7 @@ fn area(s: *Shape) -> u16 {
 | `enum` | One of several shapes (chapter 6) |
 | `ref T` | Leads to a node that `new` has made (chapter 28) |
 
-Integers have these widths on every machine. The width of a pointer, and the size and layout of the other types, are decided per target (for the 6809, chapter 3 of `ABI-6809.md`). `sizeof(T)` is the size on the target being compiled for.
+Integers have these widths on every machine. The width of a pointer, and the size and layout of the other types, are decided per target (for the 6809, chapter 3 of `ABI-6809.md`). `sizeof(T)` is the size on the target being compiled for. It can stand in a constant, also when `T` is declared further down. A constant or a size that is needed to know itself is an error.
 
 - Integers are never converted to one another automatically. Write `u16(x)` (the same as `x as u16`). When widening, the sign is extended if the original type is signed.
 - A variable of type `*T`, or a struct or array that contains one, cannot be declared without a value. Global variables and arrays of `Option<*T>` start as `None`. `0 as *T` is an error.
@@ -208,6 +208,7 @@ s[x..][change()]        // from x before the change
 ```
 
 - Arithmetic, comparisons, arguments, the values of structs, enums and tuples, indexes, both ends of a slice and both ends of a `for` range all follow this order. In a call through a function value, the function comes before the arguments.
+- In `s[f()]` the slice in `s` is read before `f` is called. If `f` puts another slice into `s`, the element is still one of the first.
 - `&&` and `||` do the left side first, and do not look at the right side if the result is already known.
 - **In an assignment the right side comes first, and the place after it.** The `i` in `a[i] = f()` is the value after `f` has changed it. `x += f()` also calls `f()` first and reads `x` after that. In `x = x + f()` the `x` is inside the expression, so `x` is first. `a[f()] += g()` calls `g`, then `f`, and works out the place once. `replace(place, value)` also does the value first.
 - When `?` leaves, only what is to its left has been done.
@@ -601,7 +602,7 @@ con.write(x)                    // error: x is still used
 ```
 
 2. **A window does not outlive the original.** A slice that views a local variable cannot be returned or stored in a global variable.
-3. **A window you can write through is `[]mut T`; one you can only read is `[]T`.** From strings and `let` arrays only `[]T` can be made. A `[]mut T` can be passed as a `[]T`. While a writable window is in use, the original cannot even be read.
+3. **A window you can write through is `[]mut T`; one you can only read is `[]T`.** From strings and `let` arrays only `[]T` can be made. A `[]mut T` can be passed or kept as a `[]T`. What can be written through can be written through a part of it as well, right where the part is taken: `s[1..][0] = 1`, `for p in &s[1..] { p.* = 0 }`. While a writable window is in use, the original cannot even be read.
 4. A slice received as a parameter is not stored in a global variable, because the receiver does not know how long it will last.
 5. When a function is lent something in a global variable that a pattern has named with `&`, or that has an enum with values in it, neither it nor what it calls may change that global variable. The enum could become another variant while the function still uses the first one.
 
@@ -629,7 +630,7 @@ With one candidate or none, it need not be written. The body is checked against 
 
 If the first line of a file (comments aside) is `unsafe`, that file can do the following.
 
-- Read and write through pointers (`p.*`, `p[i]`, `p.x`), also where it is not written out: `match p`, `if let A(n) = p`, `p.push(x)`. Taking a part as a slice (`p[a..b]`) counts too, since nobody could tell later where the slice came from. A pointer that was only just made, by `for p in &x` or `let p = &x`, can be used in any file. Indexing a string on the spot, as in `"0123456789"[i]`, does not need it either: the length is visible, so an index written as a number that falls outside is an error. Once put in a variable with `let p = "abc"`, it is a plain pointer and needs it.
+- Read and write through pointers (`p.*`, `p[i]`, `p.x`), also where it is not written out: `match p`, `if let A(n) = p`, `p.push(x)`. Taking a part as a slice (`p[a..b]`, also in `for t in &p[..n]`) counts too, since nobody could tell later where the slice came from, and so does lending what is there (`f(&p[0])`). A pointer that was only just made, by `for p in &x` or `let p = &x`, can be used in any file, and an index through it is checked like one into `x`. Indexing a string on the spot, as in `"0123456789"[i]`, does not need it either: the length is visible, so an index written as a number that falls outside is an error. Once put in a variable with `let p = "abc"`, it is a plain pointer and needs it.
 - Make pointers with `as`.
 - Declare assembly functions.
 - Store a slice received as a parameter in a global variable.

@@ -111,6 +111,8 @@ pub(crate) struct StructDef {
     pub name: String,
     params: Vec<String>,
     pub fields: Vec<(String, Ty)>,
+    /// The fields are there.
+    known: bool,
     pub own: bool,
     /// What is called with a value that nobody has taken when its variable ends.
     pub drop: Option<usize>,
@@ -130,6 +132,7 @@ pub(crate) struct EnumDef {
     /// The names of what all variants have; their values stand first in each of `variants`.
     pub common: Vec<String>,
     pub variants: Vec<(String, Vec<Ty>)>,
+    known: bool,
     pub node: bool,
     room: Option<usize>,
     module: usize,
@@ -264,7 +267,8 @@ pub(crate) struct Cx {
     enum_ids: HashMap<String, usize>,
     /// Type parameters of the definition being read.
     tparams: Vec<String>,
-    consts: HashMap<String, CVal>,
+    /// Without a value as long as that is not worked out.
+    consts: HashMap<String, Option<CVal>>,
     pub globals: Vec<(String, Ty, bool, Option<u16>)>,
     global_ids: HashMap<String, usize>,
     pub sigs: Vec<Rc<FnTy>>,
@@ -299,6 +303,110 @@ pub fn check(items: &[Top], range: crate::codegen::Range) -> Res<ir::Program> {
     let r = all(&mut cx, items, &mut file);
     r.map_err(|e| e.in_file(&file))
 }
+/// The names that a constant or the size of a type is worked out from. `whole`: only behind an
+/// address, where nothing but the lengths of arrays matters, it is not asked for.
+fn needs<'a>(t: &'a TyE, whole: bool, out: &mut Vec<&'a str>) {
+    match &t.k {
+        TK::Name(n) if whole => out.push(n),
+        TK::Name(_) => (),
+        TK::Gen(n, a) => {
+            if whole {
+                out.push(n)
+            }
+            a.iter().for_each(|t| needs(t, whole, out))
+        }
+        TK::Ptr(t) | TK::Ref(t) | TK::Slice(t, _) => needs(t, false, out),
+        TK::Arr(n, t) | TK::List(n, t) => {
+            counts(n, out);
+            // Whether something in a list has an owner is asked at once.
+            needs(t, whole || matches!(&t.k, TK::List(..)), out)
+        }
+        TK::Fn(p, r) => p.iter().map(|p| &p.0).chain(r.as_deref()).for_each(|t| needs(t, false, out)),
+    }
+}
+fn counts<'a>(e: &'a Expr, out: &mut Vec<&'a str>) {
+    match &e.k {
+        EK::Name(n) => out.push(n),
+        EK::SizeOf(t) => needs(t, true, out),
+        EK::As(a, t) => {
+            counts(a, out);
+            needs(t, false, out)
+        }
+        EK::Un(_, a) | EK::Field(a, _) => counts(a, out),
+        EK::Bin(_, a, b) => {
+            counts(a, out);
+            counts(b, out)
+        }
+        _ => (),
+    }
+}
+fn define(cx: &mut Cx, items: &[Top], n: usize, names: &HashMap<&str, usize>, seen: &mut [bool], file: &mut Rc<str>) -> Res<()> {
+    // One that is still being worked out has no value yet: who needs it says so.
+    if std::mem::replace(&mut seen[n], true) {
+        return Ok(());
+    }
+    let top = &items[n];
+    let mut first = vec![];
+    match &top.item {
+        Item::Const { ty, val, .. } => {
+            counts(val, &mut first);
+            ty.iter().for_each(|t| needs(t, false, &mut first))
+        }
+        Item::Struct { fields, .. } => fields.iter().for_each(|f| needs(&f.1, true, &mut first)),
+        Item::Enum { common, variants, .. } => common.iter().map(|c| &c.1).chain(variants.iter().flat_map(|v| &v.1)).for_each(|t| needs(t, true, &mut first)),
+        _ => return Ok(()),
+    }
+    for k in first.iter().filter_map(|f| names.get(f)) {
+        define(cx, items, *k, names, seen, file)?
+    }
+    *file = top.file.clone();
+    cx.module = top.module;
+    cx.file = top.file.clone();
+    match &top.item {
+        Item::Const { name, ty, val, .. } => {
+            let mut c = cx.cval(val)?;
+            if let Some(t) = ty {
+                let t = cx.ty(t)?;
+                if c.any {
+                    c = CVal { v: t.cut(c.v), ty: None, any: false }
+                }
+                if t.int() && !(t.range().0..=t.range().1).contains(&c.v) {
+                    return err(val.line, format!("{} does not fit in {}", c.v, cx.show(&t)));
+                }
+                c.ty = Some(t)
+            }
+            cx.consts.insert(name.clone(), Some(c));
+        }
+        Item::Struct { name, params, fields, .. } => {
+            cx.tparams = params.clone();
+            let mut v = Vec::new();
+            for (n, t) in fields {
+                v.push((n.clone(), cx.ty(t)?))
+            }
+            cx.tparams.clear();
+            let id = cx.struct_ids[name];
+            cx.structs[id].fields = v;
+            cx.structs[id].known = true
+        }
+        Item::Enum { name, params, common, variants, .. } => {
+            cx.tparams = params.clone();
+            let first: Vec<Ty> = common.iter().map(|c| cx.ty(&c.1)).collect::<Res<_>>()?;
+            let mut v: Vec<(String, Vec<Ty>)> = Vec::new();
+            for (n, tys, l) in variants {
+                if v.iter().any(|v| v.0 == *n) {
+                    return err(*l, format!("variant '{n}' is there twice"));
+                }
+                v.push((n.clone(), first.iter().cloned().map(Ok).chain(tys.iter().map(|t| cx.ty(t))).collect::<Res<_>>()?))
+            }
+            cx.tparams.clear();
+            let id = cx.enum_ids[name];
+            cx.enums[id].variants = v;
+            cx.enums[id].known = true
+        }
+        _ => (),
+    }
+    Ok(())
+}
 fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
     let mut seen: HashMap<&str, u32> = HashMap::new();
     for top in items {
@@ -325,7 +433,7 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
                     return err(*l, "what new makes can be neither own nor have type parameters");
                 }
                 cx.struct_ids.insert(name.clone(), cx.structs.len());
-                cx.structs.push(StructDef { name: name.clone(), params: params.clone(), fields: vec![], own: *own, drop: None, next: None, node: room.is_some(), room: None, module: top.module })
+                cx.structs.push(StructDef { name: name.clone(), params: params.clone(), fields: vec![], known: false, own: *own, drop: None, next: None, node: room.is_some(), room: None, module: top.module })
             }
             Item::Enum { name, params, common, variants, room, line } => {
                 if let Some((_, l)) = room && !params.is_empty() {
@@ -338,58 +446,22 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
                     return err(*line, "an enum has 1 to 256 variants");
                 }
                 cx.enum_ids.insert(name.clone(), cx.enums.len());
-                cx.enums.push(EnumDef { name: name.clone(), params: params.clone(), common: common.iter().map(|c| c.0.clone()).collect(), variants: vec![], node: room.is_some(), room: None, module: top.module })
+                cx.enums.push(EnumDef { name: name.clone(), params: params.clone(), common: common.iter().map(|c| c.0.clone()).collect(), variants: vec![], known: false, node: room.is_some(), room: None, module: top.module })
+            }
+            Item::Const { name, .. } => {
+                cx.consts.insert(name.clone(), None);
             }
             _ => (),
         }
     }
-    // Constants and structs in source order.
-    for top in items {
-        *file = top.file.clone();
-        cx.module = top.module;
-        cx.file = top.file.clone();
-        let it = &top.item;
-        match it {
-            Item::Const { name, ty, val, .. } => {
-                let mut c = cx.cval(val)?;
-                if let Some(t) = ty {
-                    let t = cx.ty(t)?;
-                    if c.any {
-                        c = CVal { v: t.cut(c.v), ty: None, any: false }
-                    }
-                    if t.int() && !(t.range().0..=t.range().1).contains(&c.v) {
-                        return err(val.line, format!("{} does not fit in {}", c.v, cx.show(&t)));
-                    }
-                    c.ty = Some(t)
-                }
-                cx.consts.insert(name.clone(), c);
-            }
-            Item::Struct { name, params, fields, .. } => {
-                cx.tparams = params.clone();
-                let mut v = Vec::new();
-                for (n, t) in fields {
-                    v.push((n.clone(), cx.ty(t)?))
-                }
-                cx.tparams.clear();
-                let id = cx.struct_ids[name];
-                cx.structs[id].fields = v
-            }
-            Item::Enum { name, params, common, variants, .. } => {
-                cx.tparams = params.clone();
-                let first: Vec<Ty> = common.iter().map(|c| cx.ty(&c.1)).collect::<Res<_>>()?;
-                let mut v: Vec<(String, Vec<Ty>)> = Vec::new();
-                for (n, tys, l) in variants {
-                    if v.iter().any(|v| v.0 == *n) {
-                        return err(*l, format!("variant '{n}' is there twice"));
-                    }
-                    v.push((n.clone(), first.iter().cloned().map(Ok).chain(tys.iter().map(|t| cx.ty(t))).collect::<Res<_>>()?))
-                }
-                cx.tparams.clear();
-                let id = cx.enum_ids[name];
-                cx.enums[id].variants = v
-            }
-            _ => (),
-        }
+    // Constants and types, each behind those that it needs.
+    let names: HashMap<&str, usize> = items.iter().enumerate().filter_map(|(n, top)| match &top.item {
+        Item::Const { name, .. } | Item::Struct { name, .. } | Item::Enum { name, .. } => Some((name.as_str(), n)),
+        _ => None,
+    }).collect();
+    let mut seen = vec![false; items.len()];
+    for n in 0..items.len() {
+        define(cx, items, n, &names, &mut seen, file)?
     }
     for top in items {
         *file = top.file.clone();
@@ -808,6 +880,14 @@ impl Cx {
             self.depth.set(0);
             return err(line, "this type contains itself; use a pointer");
         }
+        let known = match t {
+            Ty::Struct(i, _) => self.structs[*i].known,
+            Ty::Enum(i, _) => self.enums[*i].known,
+            _ => true,
+        };
+        if !known {
+            return err(line, format!("the size of {} goes round in a circle", self.show(t)));
+        }
         self.depth.set(d + 1);
         let r = match t {
             Ty::Struct(i, a) => {
@@ -1044,8 +1124,9 @@ impl Cx {
             EK::Int(v) => ok(*v, None),
             EK::Bool(b) => ok(*b as i64, Some(Ty::Bool)),
             EK::Name(n) => match self.consts.get(n) {
-                Some(c) => Ok(c.clone()),
-                None => err(e.line, format!("'{n}' is not a constant defined above")),
+                Some(Some(c)) => Ok(c.clone()),
+                Some(None) => err(e.line, format!("the value of '{n}' goes round in a circle")),
+                None => err(e.line, format!("'{n}' is not a constant")),
             },
             EK::Field(a, v) if matches!(&a.k, EK::Name(n) if self.enum_ids.contains_key(n)) => {
                 let EK::Name(n) = &a.k else { unreachable!() };
@@ -2603,7 +2684,7 @@ impl<'a> FnCx<'a> {
                     }
                     return te(TEK::Local(v), ty);
                 }
-                if let Some(c) = self.cx.consts.get(n).cloned() {
+                if let Some(Some(c)) = self.cx.consts.get(n).cloned() {
                     let t = match c.ty {
                         Some(t) => t,
                         None => {
@@ -2730,8 +2811,14 @@ impl<'a> FnCx<'a> {
                         te(TEK::Index(Box::new(a), Box::new(i), false), (*t).clone())
                     }
                     Ty::Ptr(t) => match (self.raw_at(&a), &*t).1 {
-                        Ty::Arr(_, e) => {
+                        Ty::Arr(n, e) => {
                             let ety = (**e).clone();
+                            if let TEK::Int(v) = i.k
+                                && !(0..*n as i64).contains(&v)
+                            {
+                                return err(line, format!("index {v} is outside the array of {n}"));
+                            }
+                            let i = if free { i } else { below(i, made(TEK::Int(*n as i64), Ty::U16, line), false) };
                             let d = TE { k: TEK::Deref(Box::new(a)), ty: (*t).clone(), line };
                             te(TEK::Index(Box::new(d), Box::new(i), true), ety)
                         }
@@ -2745,7 +2832,7 @@ impl<'a> FnCx<'a> {
                     Ty::Slice(t, _) => {
                         // Its address and its length belong together, whatever the index does.
                         let (a, i) = if free { (a, i) } else {
-                            let (a, again) = if !a.calls() && !i.calls() || matches!(a.k, TEK::Local(v) if !self.vars[v].addr_taken && !self.vars[v].caught) { (a.clone(), a) } else {
+                            let (a, again) = if !a.calls() && !i.calls() || matches!(a.k, TEK::Local(v) if !self.moves_on(v, &[&i])) { (a.clone(), a) } else {
                                 let mut first = vec![];
                                 let v = self.fresh_var(a, Ty::Slice(t.clone(), false), line, &mut first);
                                 (after(first, v.clone()), v)
@@ -3041,6 +3128,17 @@ impl<'a> FnCx<'a> {
     /// A place whose indexes are plain values, worked out before.
     fn steady(&mut self, mut e: TE, first: &mut Vec<TS>) -> TE {
         match e.k {
+            // The slice comes before its index.
+            TEK::Half(a, h) => {
+                let a = match a.k {
+                    TEK::Do(b, x) => {
+                        first.extend(b);
+                        x
+                    }
+                    _ => a,
+                };
+                e.k = TEK::Half(a, h)
+            }
             TEK::Index(b, i, place) => {
                 let b = Box::new(self.steady(*b, first));
                 let i = match i.k {
@@ -3089,13 +3187,26 @@ impl<'a> FnCx<'a> {
         }
         Ok(if self.res(&e.ty) == Ty::U16 { e } else { TE { k: TEK::Cast(Box::new(e)), ty: Ty::U16, line } })
     }
+    /// Whether this variable may have another value once those are worked out.
+    fn moves_on(&self, v: V, then: &[&TE]) -> bool {
+        (self.vars[v].addr_taken || self.vars[v].caught) && then.iter().any(|e| e.calls()) || then.iter().any(|e| crate::borrow::changed(self, &[TS::Expr((*e).clone())], v))
+    }
     fn slice(&mut self, a: TE, lo: Option<&Expr>, hi: Option<&Expr>, line: u32) -> Res<TE> {
+        let lo = lo.map(|e| self.end(e)).transpose()?;
+        let hi = hi.map(|e| self.end(e)).transpose()?;
         let mut first = Vec::new();
         let te = |k, ty| TE { k, ty, line };
         // The whole: an address and, unless it is a bare pointer, a length.
         let (p, len, t) = match self.res(&a.ty) {
             Ty::Slice(t, _) => {
-                let a = self.once(a, &mut first);
+                // Its address and its length belong together, whatever both ends do.
+                let then: Vec<&TE> = lo.iter().chain(&hi).collect();
+                let a = if matches!(a.k, TEK::Local(v) if self.moves_on(v, &then)) {
+                    let t = a.ty.clone();
+                    self.fresh_var(a, t, line, &mut first)
+                } else {
+                    self.once(a, &mut first)
+                };
                 (te(TEK::Half(Box::new(a.clone()), true), Ty::Ptr(t.clone())), Some(te(TEK::Half(Box::new(a), false), Ty::U16)), t)
             }
             Ty::Ptr(t) if !matches!(*t, Ty::Arr(..) | Ty::List(..)) => (self.raw_at(&a), (a, None, t)).1,
@@ -3117,16 +3228,12 @@ impl<'a> FnCx<'a> {
             t => return err(line, format!("[ .. ] takes a part of an array, a slice, a list or what a pointer points to, found {}", self.cx.show(&t))),
         };
         let lo = match lo {
-            Some(e) => {
-                let e = self.end(e)?;
-                Some(self.once(e, &mut first))
-            }
+            Some(e) => Some(self.once(e, &mut first)),
             None => None,
         };
         let whole = len.clone().filter(|_| !self.cx.trusts());
         let hi = match (hi, len) {
             (Some(e), Some(n)) if whole.is_some() => {
-                let e = self.end(e)?;
                 if let (TEK::Int(x), TEK::Int(n)) = (&e.k, &n.k)
                     && x > n
                 {
@@ -3134,7 +3241,7 @@ impl<'a> FnCx<'a> {
                 }
                 below(e, n, true)
             }
-            (Some(e), _) => self.end(e)?,
+            (Some(e), _) => e,
             (None, Some(n)) => n,
             (None, None) => return err(line, "a pointer does not know where its data ends; write [a..b]"),
         };

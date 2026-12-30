@@ -52,13 +52,8 @@ pub fn ends(a: ref fr.Node, b: ref fr.Node) {
     ops.short(b)
 }
 // An address that goes from the first element to behind the last.
-// The type of a variable that has where slice s begins: the next stage takes it as a slice.
-fn begins(s: ref fr.Node) -> u8 {
-    let t = sy.res(s.a.ty)
-    return sy.make(sy.PTR, sy.to(t), 0, 3 - u16(sy.n(t) == 2))
-}
 pub fn walk(n: u16, s: ref fr.Node, r: ref fr.Loop, l: &mut make.List) -> ref fr.Node {
-    let p = fr.local(make.declare(begins(s), n, 0))
+    let p = fr.local(make.declare(ops.first_of(s), n, 0))
     make.starts(&l, p, s.a)
     // The end is only compared: nobody looks at what is there.
     let q = ops.ahead(p, fr.as_two(s).b)
@@ -127,7 +122,7 @@ fn source(c: ref links.Chain, e: ref fr.Node) {
         copied(sy.to(p.ty))
         s.kind = ITEMS
         s.a = p.a
-        s.a.ty = begins(p)
+        s.a.ty = ops.first_of(p)
         s.b = make.once(fr.as_two(p).b, &c.before)
     }
     sourced(c, s)
@@ -555,12 +550,7 @@ pub fn finish(c: ref links.Chain, b: Option<ref fr.St>) {
 // All of an array or a slice: a PAIR, its statements in `l`.
 pub fn slice_of(a: ref fr.Node, l: &mut make.List) -> ref fr.Node {
     let k = make.kind(a)
-    if k != sy.ARR && k != sy.LIST && k != sy.SLICE && a.op != fr.PAIR && a.op != fr.STR { spot.bad(why.FOR_GOES_OVER) }
-    var s = a
-    if a.op != fr.PAIR { s = ops.slice(a, None, None) }
-    if s.op == fr.DO {
-        make.join(&l, fr.as_do(s).first)
-        s = fr.as_do(s).b
-    }
-    return s
+    if k != sy.ARR && k != sy.LIST && k != sy.SLICE && a.op != fr.STR { spot.bad(why.FOR_GOES_OVER) }
+    if let Some(s) = ops.taken(a, &l) { return s }
+    return slice_of(ops.slice(a, None, None, false), &l)
 }
