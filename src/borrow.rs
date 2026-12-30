@@ -529,6 +529,10 @@ impl Make<'_, '_> {
         }
         out
     }
+    /// A pointer that has no name in the source.
+    fn hidden(&self, e: &TE) -> bool {
+        matches!((&e.k, self.f.res(&e.ty)), (TEK::Local(v), Ty::Ptr(_)) if self.f.vars[*v].name.starts_with('.'))
+    }
     fn is_mut(&self, t: &Ty) -> Option<bool> {
         if let Ty::Slice(_, m) = self.f.res(t) { Some(m) } else { None }
     }
@@ -693,6 +697,8 @@ impl Make<'_, '_> {
                 self.ev(K::Join, line);
                 vec![]
             }
+            // How far a chain has come: nobody looks at what is there.
+            TEK::Bin(BinOp::Ne, a, b) if self.hidden(a) && self.hidden(b) => vec![],
             TEK::Bin(_, a, b) => {
                 let mut s = self.val(a);
                 s.extend(self.val(b));
@@ -932,7 +938,8 @@ impl Make<'_, '_> {
         }
     }
     /// The same for a place that is read. What is read through a pointer is what the variable has
-    /// to which that leads; a copy of a slice to read has nothing else.
+    /// to which that leads; a copy has nothing of the pointer, but what is done through it is done in
+    /// the name of that.
     fn read(&mut self, e: &mut TE, copy: bool) -> (Option<Spot>, Vals) {
         let (r, mut src) = self.place(e);
         if self.views(&e.ty)
@@ -941,8 +948,8 @@ impl Make<'_, '_> {
             && self.mine(w)
         {
             self.ev(K::Use(w), e.line);
-            if copy && self.is_mut(&e.ty) != Some(true) {
-                src.clear()
+            if copy {
+                src = vec![Src::From(v)]
             }
             src.push(Src::Var(w))
         }
@@ -1035,6 +1042,8 @@ impl Make<'_, '_> {
                 self.begun.push(v);
                 let line = e.line;
                 let how = if self.part && e.place() { self.is_mut(&l.ty).map(|_| false) } else { self.is_mut(&l.ty) };
+                // What is done through a pointer counts where it is done.
+                let how = if matches!(self.f.res(&l.ty), Ty::Ptr(_)) { Some(false) } else { how };
                 let s = self.val(e);
                 self.gets(v);
                 // What is done through a pointer that stays the same is done to what it leads to.
@@ -1154,7 +1163,8 @@ impl Make<'_, '_> {
                         // What a variable has in it, or what somebody else has there.
                         let src = match s.leads.get(&p) {
                             Some((Root::Local(w), _)) if how != Some(true) => vec![Src::Var(*w)],
-                            _ => s.copied(from, there, &t, line),
+                            // What is done through it is done in the name of the one that goes along there.
+                            _ => [s.copied(from, there, &t, line), vec![Src::From(p)]].concat(),
                         };
                         s.ev(K::Def(x, src, true, how), line);
                     }

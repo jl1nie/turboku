@@ -1328,9 +1328,12 @@ impl Cx {
             out.push(Datum::Str(self.strs.len() - 1));
             return Ok(());
         }
-        if let (EK::Str(s), Ty::Slice(p, _)) = (&e.k, t)
+        if let (EK::Str(s), Ty::Slice(p, m)) = (&e.k, t)
             && **p == Ty::U8
         {
+            if *m && !s.is_empty() {
+                self.view(e.line, "this is only a view to read; to write through it takes a []mut")
+            }
             self.strs.push(s.clone());
             out.push(Datum::Str(self.strs.len() - 1));
             out.extend((s.len() as u16).to_be_bytes().map(Datum::Byte));
@@ -1780,17 +1783,21 @@ impl<'a> FnCx<'a> {
                 self.slots[*x] = Slot::Is((*t).clone());
                 true
             }
-            (Ty::Ptr(x), Ty::Ptr(y)) | (Ty::Slice(x, _), Ty::Slice(y, _)) => self.unify(x, y),
-            (Ty::List(n, x), Ty::List(m, y)) => n == m && self.unify(x, y),
-            (Ty::Arr(n, x), Ty::Arr(m, y)) => n == m && self.unify(x, y),
+            (Ty::Ptr(x), Ty::Ptr(y)) | (Ty::Slice(x, _), Ty::Slice(y, _)) => self.alike(x, y),
+            (Ty::List(n, x), Ty::List(m, y)) => n == m && self.alike(x, y),
+            (Ty::Arr(n, x), Ty::Arr(m, y)) => n == m && self.alike(x, y),
             (Ty::Fn(x), Ty::Fn(y)) => {
-                x.lent == y.lent && x.params.len() == y.params.len() && x.params.iter().zip(&y.params).all(|(x, y)| self.unify(x, y)) && (x.ret == y.ret || self.unify(&x.ret, &y.ret))
+                x.lent == y.lent && x.params.len() == y.params.len() && x.params.iter().zip(&y.params).all(|(x, y)| self.alike(x, y)) && (x.ret == y.ret || self.alike(&x.ret, &y.ret))
             }
             (Ty::Struct(i, x), Ty::Struct(j, y)) | (Ty::Enum(i, x), Ty::Enum(j, y)) => {
-                std::mem::discriminant(&a) == std::mem::discriminant(&b) && i == j && x.iter().zip(y.iter()).all(|(x, y)| self.unify(x, y))
+                std::mem::discriminant(&a) == std::mem::discriminant(&b) && i == j && x.iter().zip(y.iter()).all(|(x, y)| self.alike(x, y))
             }
             _ => a == b,
         }
+    }
+    /// The same inside another type, where a slice to write through and one to read are not.
+    fn alike(&mut self, a: &Ty, b: &Ty) -> bool {
+        !matches!((self.res(a), self.res(b)), (Ty::Slice(_, x), Ty::Slice(_, y)) if x != y) && self.unify(a, b)
     }
     pub(crate) fn agg(&self, t: &Ty) -> bool {
         self.cx.agg(&self.res(t))
@@ -1834,7 +1841,19 @@ impl<'a> FnCx<'a> {
         if self.unify(&have, &w) {
             return Ok(e);
         }
-        self.differ(e, &have, &w)
+        // What is made here can be made for what is wanted, one value at a time.
+        let (k, args, line) = match (e, &have, &w) {
+            (TE { k: TEK::Make(k, args), line, .. }, Ty::Struct(a, _), Ty::Struct(b, _)) if a == b => (k, args, line),
+            (TE { k: TEK::Make(k, args), line, .. }, Ty::Enum(a, _), Ty::Enum(b, _)) if a == b => (k, args, line),
+            (e, ..) => return self.differ(e, &have, &w),
+        };
+        let f = match (&w, k) {
+            (Ty::Enum(id, a), Some(t)) => self.cx.enums[*id].variants[t].1.iter().map(|t| subst(t, a)).collect(),
+            (Ty::Struct(id, a), _) => self.cx.structs[*id].fields.iter().map(|f| subst(&f.1, a)).collect(),
+            _ => vec![],
+        };
+        let args = args.into_iter().zip(&f).map(|(x, t)| self.fit(x, t)).collect::<Res<Vec<TE>>>()?;
+        Ok(TE { k: TEK::Make(k, args), ty: w, line })
     }
     /// Whether what this slice shows may be written through it.
     pub(crate) fn may_change(&self, e: &TE) -> bool {
@@ -1845,7 +1864,8 @@ impl<'a> FnCx<'a> {
                 // Nothing can be written into nothing.
                 TEK::Str(n) => c.cx.strs[*n].is_empty(),
                 TEK::Addr(a) => c.writable(a).is_ok(),
-                TEK::Local(v) => {
+                // Of one that is set later nobody knows what it shows then.
+                TEK::Local(v) if b.iter().all(|s| matches!(s, TS::Init(..) | TS::Expr(_) | TS::Decl(_) | TS::End(_) | TS::Point(_))) || !matches!(c.res(&e.ty), Ty::Slice(..)) => {
                     if let Some(x) = b.iter().find_map(|s| match s { TS::Init(TE { k: TEK::Local(x), .. }, e) if x == v => Some(e), _ => None }) {
                         return from(c, x, b);
                     }
@@ -1859,7 +1879,15 @@ impl<'a> FnCx<'a> {
     fn differ(&self, e: TE, have: &Ty, w: &Ty) -> Res<TE> {
         let show = |t: &Ty| if matches!(t, Ty::Var(_)) && self.is_int(t) { "an integer".into() } else { self.cx.show(t) };
         let (h, w2) = (show(&self.res(have)), show(&self.res(w)));
-        let hint = if have.int() && w.int() { format!("; write {w2}(...) to convert") } else { String::new() };
+        // One to write through goes where one to read is wanted, but not inside of something.
+        let inner = |t: &Ty| if let Ty::Struct(_, a) | Ty::Enum(_, a) = self.res(t) { a.first().map(|t| self.res(t)) } else { None };
+        let hint = if have.int() && w.int() {
+            format!("; write {w2}(...) to convert")
+        } else if let (Some(Ty::Slice(_, true)), Some(Ty::Slice(_, false))) = (inner(have), inner(w)) {
+            "; that is another type, so take the value out and make a new one here, like Some(s)".into()
+        } else {
+            String::new()
+        };
         err(e.line, format!("expected {w2}, found {h}{hint}"))
     }
     pub(crate) fn declare(&mut self, name: &str, ty: Ty, mutable: bool, line: u32) -> V {
@@ -2007,7 +2035,7 @@ impl<'a> FnCx<'a> {
             return err(line, format!("a text behind ? needs a function that returns a Result<..., Error>, but this one returns {}", self.cx.show(&ret)));
         }
         let same = match &ret {
-            Ty::Enum(r, a) => *r == id && (opt || self.unify(&a[1], &targs[1])),
+            Ty::Enum(r, a) => *r == id && (opt || self.alike(&a[1], &targs[1])),
             _ => false,
         };
         if opt && fails && text.is_none() {
@@ -3136,8 +3164,9 @@ impl<'a> FnCx<'a> {
                 return err(a.line, format!("'{n}' takes this as &{}{}; write & and the variable", if write { "mut " } else { "" }, self.cx.show(want)));
             };
             let x = self.expr(x)?;
-            if !self.unify(&x.ty, want) {
-                return err(a.line, format!("expected {}, found {}", self.cx.show(want), self.cx.show(&self.res(&x.ty))));
+            if !self.alike(&x.ty, want) {
+                let have = x.ty.clone();
+                return self.differ(TE { line: a.line, ..x }, &have, want).map(|_| vec![]);
             }
             if !x.place() {
                 return err(a.line, "& needs something in memory");

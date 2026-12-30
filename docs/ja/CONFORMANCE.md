@@ -11,7 +11,6 @@
 `tests/rules/` に、`LANGUAGE.md` の規則ごとのテストがある（形式は `tests/rules/README.md`）。期待する結果は規則から決めたもので、コンパイラの出力を写したものではない。
 
 ```
-cargo test --release                                      # すべてのテスト
 cargo test --release --test rules                         # 規則のテスト、Rust版、4通りの設定
 cargo test --release --test selfhost what_the_spec_says   # 規則のテスト、ku版、-O0 -O1 -O2
 ```
@@ -32,8 +31,11 @@ cargo test --release --test selfhost what_the_spec_says   # 規則のテスト�
 
 ### テスト方法
 
+ここには、両方の版に関わるものだけを挙げる。全体で何をどう確かめているか、その動かし方と限界は [TESTING.md](TESTING.md) にある。
+
 - ランダム生成したプログラムとサンプルを、Rust版の前半の処理で構文木に変換し、ku版の後半のステージでコンパイルして、実行結果を比べる（`tests/stages.rs`）。
 - ソースからすべてku版のステージでコンパイルして比べる。`-O1` と `-O2` のそれぞれで2回ずつセルフコンパイルし、結果が一致することも確かめる。`ku` コマンドとして通しで動かすテストもある（`tests/selfhost.rs`）。
+- ランダム生成したプログラムを、`LANGUAGE.md` だけに従って答えを計算するインタプリタと比べる（`tests/compare.rs`）。インタプリタは、どちらのコンパイラも使わない。
 - 規則ごとのテストを、両方のコンパイラでコンパイルして実行する。期待する結果は `LANGUAGE.md` から決めたもので、一方のコンパイラの出力を写したものではない。テストと規則の対応は `tests/rules/` にある（形式は `tests/rules/README.md`）。
 - デバイスの読み書きは、エミュレータに置いた仮想デバイスが受け取ったアクセスの順序で確かめる（`tests/common/device.rs`）。
 - コンパイラの各ステージは `unsafe` で書いてあるので、確保したメモリの範囲外にアクセスしても、普通は気づけない。そこでテストでは、メモリを確保するたびにすき間を空ける特別版のステージを作り、すき間にアクセスしたらその場で止める（`tests/common/fences.ku`）。規則のテストとランダム生成したプログラムを、この特別版でコンパイルする。
@@ -80,7 +82,7 @@ cargo test --release --test selfhost what_the_spec_says   # 規則のテスト�
 
 ## 27. 範囲チェック
 
-`tests/ranges.rs` と `tests/selfhost.rs` に、停止する例と、チェックが省かれる例の表がある。さらに、ランダム生成したプログラムを、すべてのチェックを残した版と並べて実行し、結果が一致することを確かめる。
+`tests/ranges.rs` と `tests/selfhost.rs` に、停止する例と、チェックが省かれる例の表がある。さらに、ランダム生成したプログラムを、すべてのチェックを残した版と並べて実行し、結果が一致することを確かめる。`tests/common/touch.rs` は、要素を使うすべての書き方を、範囲外の添字で試す。`tests/compare.rs` は、添字の多い小さな関数を作り、どの値で範囲外になるかを自分で計算して確かめる（[TESTING.md](TESTING.md)）。
 
 ## 28. ノード
 

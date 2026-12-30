@@ -726,10 +726,11 @@ fn copied(from: u8, p: &Place, t: u8) -> bool {
         source = COPY
         return true
     }
-    if let Via(_) = p.of && let Local(w) = it.of && w.of == this() && w.how & event.TRACKED != 0 && !pointer(w.ty) {
+    if let Via(v) = p.of && let Local(w) = it.of && w.of == this() && w.how & event.TRACKED != 0 && !pointer(w.ty) {
         // What is in a variable of this function has nothing of the pointer that led there.
         top = from
         use_(w)
+        push(event.Root.From(v), 0, 0)
         push_value(w)
     }
     it = p
