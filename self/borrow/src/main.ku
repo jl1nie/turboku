@@ -173,6 +173,10 @@ fn main(args: []mut *u8) -> u8 {
     oops.me = args[0]
     oops.out = args[4]
     trees.make(args[1], args[2], args[3])
+    // Until here that was the difference in size between ku-parse and this stage, whatever the program
+    // is: image.common wants 256 bytes. What comes now needs more for a larger program.
+    let between = mem.least
+    mem.least = 0xffff
     mem.anew(4352 - 1344)
     room.start()
     names.start(args[2])
@@ -199,7 +203,9 @@ fn main(args: []mut *u8) -> u8 {
     if writes { given.write(args[6]) }
     if next.at(args, next_) { next.go(args, next_) }
     con.putn(mem.least)
-    con.write(" bytes of the stage for views were free\n")
+    con.write(" bytes of the stage for views were free, ")
+    con.putn(between)
+    con.write(" while it made the trees\n")
     return 0
 }
 fn say_(l: ref facts.Look) {
