@@ -226,7 +226,7 @@ fn say_(l: ref facts.Look) {
 var ready: bool                 // it was read, but not what follows
 var letter: u8
 var id: u16
-var held: u16
+var held: usize
 fn heading() {
     ready = true
     letter = load.byte()
@@ -235,7 +235,7 @@ fn heading() {
     if letter == 'O' { return }
     id = load.num()
     let n = load.num()
-    for i in 0..n {
+    for i in 0..usize(n) {
         let c = load.byte()
         if i < names.text.len {
             names.text[i] = c
@@ -256,7 +256,7 @@ fn record() {
         return
     }
     // It goes with what is known of the function.
-    let to = mem.bytes(usize(held))
+    let to = mem.bytes(held)
     for i in 0..held { to[i] = names.text[i] }
     lines.name = to
     fun(letter == 'U', id)

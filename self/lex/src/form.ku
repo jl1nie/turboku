@@ -67,14 +67,14 @@ fn leave(t: u8) {
 }
 
 // ---- what is written first and needed last ----
-struct Part { at: u16, size: u16, line: u16 }
+struct Part { at: usize, size: usize, line: u16 }
 fn part() -> Part {
     put.line()
     pattern_at = mem.n
-    return Part(u16(mem.n), 0, put.said)
+    return Part(mem.n, 0, put.said)
 }
 fn ends(p: &mut Part) {
-    p.size = u16(mem.n) - p.at
+    p.size = mem.n - p.at
     pattern_at = NOWHERE
     // It goes over several lines: the next token says its own.
     if put.said != p.line { put.said = 0 }
@@ -88,8 +88,8 @@ fn last(p: &Part) {
     put.said = 0
     for i in 0..p.size { put.b(mem.made()[p.at + i]) }
     let all = mem.made()
-    for i in usize(p.at + p.size)..all.len { all[i - usize(p.size)] = all[i] }
-    mem.n -= usize(p.size)
+    for i in p.at + p.size..all.len { all[i - p.size] = all[i] }
+    mem.n -= p.size
 }
 
 // Whether this name is one that is a word in front of another name.

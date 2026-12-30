@@ -20,7 +20,7 @@ fn send(s: []u8) {
     at += u32(s.len)
 }
 fn sends() {
-    send(sy.table.buf[..u16(k)])
+    send(sy.table.buf[..usize(k)])
     k = 0
 }
 pub fn word(x: u16) {
@@ -79,7 +79,7 @@ pub fn bytes(s: []u8) {
     }
 }
 // Puts a number behind the first two bytes, where the place was left.
-pub fn closes(high: u16, low: u16, n: u16) {
+pub fn closes(high: u16, low: u16, n: usize) {
     if k != 0 { sends() }
     disk.go(&file, 0, 2)
     k = 0

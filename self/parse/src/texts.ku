@@ -20,7 +20,7 @@ pub fn error() -> []u8 from static {
 // "file.ku:line".
 pub fn place(file: []u8, line: u16) -> []u8 from static {
     let to = mem.take(file.len + 9)
-    var k: u16 = 0
+    var k: usize = 0
     for c in file {
         to[k] = c
         k += 1

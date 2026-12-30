@@ -31,7 +31,7 @@ use project
 use ready
 
 var list: [64]Option<*u8>       // behind the last one is None
-var k: u16
+var k: usize
 fn add(s: *u8) {
     list[k] = Some(s)
     k += 1
@@ -51,7 +51,7 @@ fn tell(s: *u8) {
     con.putc('\n')
 }
 // FUZIX takes no more than this, with a 0 behind each.
-const MOST: u16 = 494
+const MOST: usize = 494
 fn fits() -> bool {
     var n = k
     for i in 0..k { if let Some(s) = list[i] { n += paths.length(s) } }

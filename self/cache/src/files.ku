@@ -3,7 +3,7 @@ use os
 use disk
 use str
 
-pub struct In { file: Option<os.File>, n: u16, k: u16, high: u16, low: u16, short: bool, buf: [256]u8 }
+pub struct In { file: Option<os.File>, n: usize, k: usize, high: u16, low: u16, short: bool, buf: [256]u8 }
 pub var a: In
 pub var b: In
 pub var r: In
@@ -26,10 +26,10 @@ pub fn fill(f: &mut In) -> bool {
         puts(f.buf[from..f.k])
         from = 0
     }
-    f.low += f.n
-    if f.low < f.n { f.high += 1 }
+    f.low += u16(f.n)
+    if f.low < u16(f.n) { f.high += 1 }
     f.k = 0
-    f.n = u16(disk.read(&f.file, &f.buf))
+    f.n = disk.read(&f.file, &f.buf)
     return f.n != 0
 }
 // Behind the end there are zeros, and `short` says so.
@@ -51,7 +51,7 @@ pub fn num(f: &mut In) -> u16 {
     return u16(h & 127) << 8 | u16(byte(&f))
 }
 pub fn go(f: &mut In, high: u16, low: u16) {
-    let on = low - f.low
+    let on = usize(low - f.low)
     if high == f.high && low >= f.low && on < f.n {
         f.k = on
         return
@@ -63,11 +63,11 @@ pub fn go(f: &mut In, high: u16, low: u16) {
     f.k = 0
 }
 // Of a file of at most 64 KB.
-pub fn here(f: &mut In) -> u16 { return f.low + f.k }
+pub fn here(f: &mut In) -> u16 { return f.low + u16(f.k) }
 
 // ---- OUT.o ----
 var out: Option<os.File>
-var k: u16
+var k: usize
 var buf: [256]u8
 var failed: bool
 pub var high: u16               // how much is written
@@ -87,18 +87,18 @@ pub fn put(x: u8) {
 pub fn puts(s: []u8) {
     var rest = s
     while rest.len != 0 {
-        let n = u16(min(usize(256 - k), rest.len))
+        let n = min(256 - k, rest.len)
         for i in 0..n { buf[k + i] = rest[i] }
         k += n
-        low += n
-        if low < n { high += 1 }
+        low += u16(n)
+        if low < u16(n) { high += 1 }
         if k == 256 { send() }
         rest = rest[n..]
     }
 }
 // What is read from one file goes there too, a buffer at a time: from here on, and up to here.
 var keeping: bool
-var from: u16
+var from: usize
 pub fn keep(f: &mut In) {
     keeping = true
     from = f.k
@@ -110,7 +110,7 @@ pub fn kept(f: &mut In) {
 // The next n bytes.
 pub fn copy(f: &mut In, n: u16) {
     keep(&f)
-    var left = n
+    var left = usize(n)
     while left > f.n - f.k {
         left -= f.n - f.k
         f.k = f.n
@@ -123,7 +123,7 @@ pub fn copy(f: &mut In, n: u16) {
     kept(&f)
 }
 fn send() {
-    match disk.write(&out, buf[..k]) { Ok(n) => if n != usize(k) { failed = true }, Err(_) => failed = true }
+    match disk.write(&out, buf[..k]) { Ok(n) => if n != k { failed = true }, Err(_) => failed = true }
     k = 0
 }
 pub fn put_word(x: u16) {

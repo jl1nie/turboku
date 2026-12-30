@@ -142,7 +142,7 @@ fn head(public: bool, m: ref names.Name, free: bool, at: Option<ref names.Name>)
     if let Some(t) = at { put.named(t) }
 }
 
-var wrong: u16                  // the declaration at hand
+var wrong: usize                // the declaration at hand
 fn function(outside: bool) {
     form.begin()
     if !catch.keep(&catch.place) {
@@ -215,7 +215,7 @@ fn declarations() {
         if lex.tok != token.NAME { told(why.EXPECTED_A_NAME) }
         let m = lex.name()
         lex.next()
-        wrong = u16(known)
+        wrong = usize(known)
         declare(m, kind, flags)
         if kind == token.A_FN {
             function(outside)
@@ -287,7 +287,7 @@ fn circle() -> ! {
 }
 // The mistakes in a file, one a line like "name.ku:12: ...": those of one file together, by
 // their lines, and the same ones only once.
-struct Said { from: u16, size: u16, name: u16, line: u16 }
+struct Said { from: usize, size: usize, name: usize, line: u16 }
 var said: [12]Said
 fn show(path: []u8) {
     mem.start(1982, 270)
@@ -304,13 +304,13 @@ fn show(path: []u8) {
     for a in 0..k { if said[a].size != 0 { while let Some(l) = first_of(t, a, k) { write(l) } } }
 }
 // What is said there. Gives how much that is.
-fn cut(t: []u8) -> u16 {
-    var k: u16 = 0
-    var i: u16 = 0
-    while i < u16(t.len) && k < said.len {
+fn cut(t: []u8) -> usize {
+    var k: usize = 0
+    var i: usize = 0
+    while i < t.len && k < said.len {
         let s = &said[k]
         s.* = Said(i, 0, 0, 0)
-        while i < u16(t.len) && t[i] != '\n' {
+        while i < t.len && t[i] != '\n' {
             if t[i] == 1 || t[i] == 2 { i += 1 }
             if t[i] == ':' && s.name == 0 { s.name = i - s.from }
             if s.name != 0 && s.line == 0 && t[i] >= '0' && t[i] <= '9' {
@@ -328,7 +328,7 @@ fn cut(t: []u8) -> u16 {
     return k
 }
 // The first line that is left of the file of a, which goes, and with it those that are the same.
-fn first_of(t: []u8, a: u16, k: u16) -> Option<[]u8> {
+fn first_of(t: []u8, a: usize, k: usize) -> Option<[]u8> {
     let file = t[said[a].from..said[a].from + said[a].name]
     var best: Option<[]u8> = None
     var line: u16 = 0xffff
@@ -341,7 +341,7 @@ fn first_of(t: []u8, a: u16, k: u16) -> Option<[]u8> {
     let Some(l) = best else { return None }
     for b in a..k {
         let s = &said[b]
-        if usize(s.size) == l.len && str.eq(l, t[s.from..s.from + s.size]) { s.size = 0 }
+        if s.size == l.len && str.eq(l, t[s.from..s.from + s.size]) { s.size = 0 }
     }
     return best
 }
@@ -356,7 +356,7 @@ fn write(t: []u8) {
             j += 1
             if t[j] > 126 { con.write("something else") } else { print("'{t[j]:c}'") }
         } else if t[j] >= 128 {
-            j += usize(types.show(t[j..]))
+            j += types.show(t[j..])
             continue
         } else { con.putc(t[j]) }
         j += 1

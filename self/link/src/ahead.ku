@@ -11,12 +11,12 @@ const FORM: u8 = 1
 const MOST: u16 = 300           // as in ku-pack
 // name: where that is. refs: where its addresses are, n of them. from: where in the file its bytes
 // are. place: where it comes in the program; of a routine which part it is.
-struct Sym { kind: u8, size: u16, name: u16, refs: u16, n: u16, from: u16, place: u16, need: bool }
+struct Sym { kind: u8, size: u16, name: usize, refs: usize, n: u16, from: u16, place: u16, need: bool }
 var all: [MOST]Sym
 var count: u16
 var data: []mut u8 = ""         // up to where the bytes begin
-fn number(p: u16) -> u16 { return u16(data[p]) << 8 | u16(data[p + 1]) }
-fn text(p: u16) -> []u8 { return data[p + 1..p + 1 + u16(data[p])] }
+fn number(p: usize) -> u16 { return u16(data[p]) << 8 | u16(data[p + 1]) }
+fn text(p: usize) -> []u8 { return data[p + 1..p + 1 + usize(data[p])] }
 pub fn load(name: *u8) {
     files.open(&files.more, name, 0)
     // In one piece, and not a byte at a time.
@@ -24,13 +24,13 @@ pub fn load(name: *u8) {
     let n = disk.read(&files.more.file, &start)
     if n != start.len || start[0] != 'L' || start[1] != FORM { say.bad("the code of the library has another form") }
     let size = u16(start[2]) << 8 | u16(start[3])
-    data = mem.bytes(usize(max(size, 6)))
+    data = mem.bytes(max(usize(size), 6))
     disk.go(&files.more.file, 0, 0)
     if disk.read(&files.more.file, data) != usize(size) { say.bad("the code of the library is damaged") }
     files.more.at = size
     count = number(4)
     if count > MOST { say.bad("the code of the library is damaged") }
-    var p: u16 = 6
+    var p: usize = 6
     for y in &all[..count] {
         y.kind = data[p]
         p += 1
@@ -44,19 +44,19 @@ pub fn load(name: *u8) {
         }
         if y.kind == 'C' || y.kind == 'X' {
             y.name = p
-            p += 1 + u16(data[p])
+            p += 1 + usize(data[p])
         }
     }
     var from = size
     for y in &all[..count] {
         if y.kind == 'C' {
             y.refs = p
-            p += y.n * 4
+            p += usize(y.n) * 4
             y.from = from
             from += y.size
         }
     }
-    if p != size { say.bad("the code of the library is damaged") }
+    if p != usize(size) { say.bad("the code of the library is damaged") }
 }
 // A function that a program calls; None when it is not from here.
 pub fn find(name: []u8) -> Option<u16> {
@@ -75,7 +75,7 @@ fn needed(i: u16) {
     all[i].need = true
     if all[i].kind == 'X' { all[i].place = u16(parts.find(text(all[i].name))) }
     let refs = all[i].refs
-    for j in 0..all[i].n { needed(number(refs + j * 4 + 2)) }
+    for j in 0..all[i].n { needed(number(refs + usize(j) * 4 + 2)) }
 }
 // Gives them places from `here` on: the code, and what has no value. Both give where that ends.
 fn lay(kind: u8, here: u16) -> u16 {
@@ -101,7 +101,7 @@ pub fn write() {
         if !all[i].need || all[i].kind != 'C' { continue }
         files.go(&files.more, all[i].from)
         var r = all[i].refs
-        let end = r + all[i].n * 4
+        let end = r + usize(all[i].n) * 4
         var k: u16 = 0
         while k < all[i].size {
             if r != end && number(r) == k {

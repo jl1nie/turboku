@@ -104,7 +104,7 @@ pub fn stuck() {
 
 // ---- what `moves` wrote ----
 var text: []u8 = ""
-var pos: u16
+var pos: usize
 fn byte() -> u8 {
     pos += 1
     return text[pos - 1]
@@ -158,10 +158,10 @@ fn leave(from: u16) {
 // Those of one statement: a variable that is given away may not be there twice.
 var seen: [64]u8
 var taken: [64]bool
-var uses: u16
+var uses: usize
 // Given away in an expression around this statement.
 var pending: [64]u8
-var pends: u16
+var pends: usize
 fn is_pending(v: u8) -> bool { return (0..pends).any(|i| pending[i] == v) }
 fn use_(v: u16, take: bool) {
     if !take && (0..uses).any(|i| seen[i] == u8(v) && !taken[i]) { return }
@@ -392,7 +392,7 @@ fn within() {
         if n == 64 { say.bad("too many values with owners in one expression") }
         pending[n] = v
         n += 1
-        var j: u16 = 0
+        var j: usize = 0
         while j != uses {
             if seen[j] == v && taken[j] {
                 uses -= 1

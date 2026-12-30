@@ -23,15 +23,15 @@ use facts
 
 const FORM: u8 = 1
 const MOST: u16 = 300           // as in ku-link
-struct Sym { kind: u8, at: u16, size: u16, refs: u16, from: u16, name: []u8 }
+struct Sym { kind: u8, at: u16, size: u16, refs: u16, from: usize, name: []u8 }
 var all: [MOST]Sym
 var count: u16
 
 // ---- what the last stage would read ----
 var s: []u8 = ""
-var at: u16
+var at: usize
 fn byte() -> u8 {
-    if at == u16(s.len) { say.bad("the file with the symbols is damaged") }
+    if at == s.len { say.bad("the file with the symbols is damaged") }
     at += 1
     return s[at - 1]
 }
@@ -39,12 +39,12 @@ fn word() -> u16 {
     let h = byte()
     return u16(h) << 8 | u16(byte())
 }
-fn text(n: u16) -> []u8 {
-    if n > u16(s.len) - at { say.bad("the file with the symbols is damaged") }
+fn text(n: usize) -> []u8 {
+    if n > s.len - at { say.bad("the file with the symbols is damaged") }
     at += n
     return s[at - n..at]
 }
-fn number(t: []u8, k: u16) -> u16 { return u16(t[k]) << 8 | u16(t[k + 1]) }
+fn number(t: []u8, k: usize) -> u16 { return u16(t[k]) << 8 | u16(t[k + 1]) }
 var path: [84]u8
 fn put(name: []u8, end: u8) -> usize {
     let n = min(name.len, 80)
@@ -89,11 +89,11 @@ fn symbols() -> u16 {
             all[ok(a)].size = b
         } else if k == 'X' {
             all[ok(a)].kind = 'X'
-            all[ok(a)].name = text(b)
+            all[ok(a)].name = text(usize(b))
         } else if k == 'N' {
             // These are numbered behind all others.
             all[ok(count)].kind = 'X'
-            all[ok(count)].name = text(a)
+            all[ok(count)].name = text(usize(a))
             count += 1
         } else if k == 'M' { main = a } else { say.bad("the file with the symbols is damaged") }
     }
@@ -147,11 +147,11 @@ fn known(path: *u8) {
 fn whose(r: []u8) {
     for y in &all[..count] {
         if y.kind != 'C' { continue }
-        var k: u16 = 0
-        while k < u16(r.len) && number(r, k) < y.at { k += 4 }
+        var k: usize = 0
+        while k < r.len && number(r, k) < y.at { k += 4 }
         y.from = k
-        while k < u16(r.len) && number(r, k) - y.at < y.size { k += 4 }
-        y.refs = (k - y.from) / 4
+        while k < r.len && number(r, k) - y.at < y.size { k += 4 }
+        y.refs = u16((k - y.from) / 4)
     }
 }
 // What the symbols are, and then their addresses.
@@ -168,7 +168,7 @@ fn listed(r: []u8) {
     for y in &all[..count] {
         if y.kind != 'C' { continue }
         for j in 0..y.refs {
-            let p = y.from + j * 4
+            let p = y.from + usize(j) * 4
             room.word(number(r, p) - y.at)
             room.word(number(r, p + 2))
         }

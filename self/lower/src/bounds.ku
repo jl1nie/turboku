@@ -59,7 +59,7 @@ fn gone(i: u8) {
 // a + d <= b from now on.
 fn add(a: Option<ref fr.Var>, b: Option<ref fr.Var>, d: i16) {
     if a == b || d == BIG || d == LEAST { return }
-    for f in &facts[..u16(many)] {
+    for f in &facts[..usize(many)] {
         if f.a == a && f.b == b {
             if d > f.d { f.d = d }
             return
@@ -69,7 +69,7 @@ fn add(a: Option<ref fr.Var>, b: Option<ref fr.Var>, d: i16) {
     facts[many] = room.Fact(a, b, d)
     many += 1
 }
-fn direct(a: Option<ref fr.Var>, b: Option<ref fr.Var>) -> i16 { return says(facts[..u16(many)], a, b) }
+fn direct(a: Option<ref fr.Var>, b: Option<ref fr.Var>) -> i16 { return says(facts[..usize(many)], a, b) }
 fn says(l: []room.Fact, a: Option<ref fr.Var>, b: Option<ref fr.Var>) -> i16 {
     if a == b { return 0 }
     for f in &l {
@@ -78,7 +78,7 @@ fn says(l: []room.Fact, a: Option<ref fr.Var>, b: Option<ref fr.Var>) -> i16 {
     return LEAST
 }
 // The largest d with a + d <= b, as far as is known, also by way of a third one.
-fn apart(a: Option<ref fr.Var>, b: Option<ref fr.Var>) -> i16 { return follows(facts[..u16(many)], a, b) }
+fn apart(a: Option<ref fr.Var>, b: Option<ref fr.Var>) -> i16 { return follows(facts[..usize(many)], a, b) }
 fn follows(l: []room.Fact, a: Option<ref fr.Var>, b: Option<ref fr.Var>) -> i16 {
     var best = says(l, a, b)
     if a == b { return best }
@@ -104,12 +104,12 @@ fn copy(to: []mut room.Fact, from: []room.Fact) { for i in 0..from.len { to[i] =
 fn to(s: ref room.State) {
     s.n = many
     s.dead = nowhere
-    copy(s.facts, facts[..u16(many)])
+    copy(s.facts, facts[..usize(many)])
 }
 fn from(s: ref room.State) {
     many = s.n
     nowhere = s.dead
-    copy(facts, s.facts[..u16(many)])
+    copy(facts, s.facts[..usize(many)])
 }
 // Both at once.
 fn turns_with(s: ref room.State) {
@@ -145,7 +145,7 @@ fn join(s: ref room.State) {
     }
     var i: u8 = 0
     while i < many {
-        let d = follows(s.facts[..u16(s.n)], facts[i].a, facts[i].b)
+        let d = follows(s.facts[..usize(s.n)], facts[i].a, facts[i].b)
         if d == LEAST {
             gone(i)
         } else {
@@ -330,7 +330,7 @@ fn with(x: &mut Value, b: ref fr.Node, o: u8, ty: u8, r: &mut Value) {
 }
 // Below something of its type there is room for as much.
 fn fits_in(x: &Value, d: i16, ty: u8) -> bool {
-    for f in &facts[..u16(many)] {
+    for f in &facts[..usize(many)] {
         if f.a == x.v && f.d >= most(x.d, d) && let Some(b) = f.b { if ty == sy.U16 || b.ty == ty { return true } }
     }
     return false
@@ -527,7 +527,7 @@ fn give(to: ref fr.Node, from: ref fr.Node) {
     let t = of(e)
     if t.v == v {
         // It moves: so does what is known.
-        for f in &facts[..u16(many)] {
+        for f in &facts[..usize(many)] {
             var d = t.d
             if f.a == v { d = 0 - d }
             if f.a == v || f.b == v { f.d = sum(f.d, d) }

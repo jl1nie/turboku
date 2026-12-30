@@ -227,8 +227,8 @@ fn places(count: u16) -> bool {
             }
             'X' => for i in 0..y { files.byte(&files.b) }
             'N' => {
-                if r == 32 || !names.room(x) { return false }
-                routines[r] = names.text(&files.b, x)
+                if r == 32 || !names.room(usize(x)) { return false }
+                routines[r] = names.text(&files.b, usize(x))
                 r += 1
             }
             _ => {}

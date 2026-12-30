@@ -13,9 +13,9 @@ var names: [MOST][os.NAME]u8
 var count: u8
 var path: [84]u8
 // Puts that there; gives how long it is.
-fn joined(folder: []u8, name: []u8) -> u16 {
+fn joined(folder: []u8, name: []u8) -> usize {
     if folder.len + name.len + 5 > path.len { say.bad("the name of a folder is too long") }
-    var n: u16 = 0
+    var n: usize = 0
     for c in folder {
         path[n] = c
         n += 1

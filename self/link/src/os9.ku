@@ -9,7 +9,7 @@ var length: u16                 // of kur
 var size: u16                   // of the module
 var high: u16                   // where the memory of the program ends
 var h: [16]u8                   // the start of kur
-fn word(k: u16, v: u16) {
+fn word(k: usize, v: u16) {
     h[k] = u8(v >> 8)
     h[k + 1] = u8(v)
 }

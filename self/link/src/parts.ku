@@ -11,13 +11,13 @@ use str
 // before main.
 const PARTS: u8 = 60
 pub var data: []mut u8 = ""      // the file
-var parts: [PARTS]u16           // where in it, behind the names
+var parts: [PARTS]usize         // where in it, behind the names
 pub var place: [PARTS]u16
 pub var need: [PARTS]bool
 pub var count: u8
-fn number(p: u16) -> u16 { return u16(data[p]) << 8 | u16(data[p + 1]) }
+fn number(p: usize) -> u16 { return u16(data[p]) << 8 | u16(data[p + 1]) }
 // Where the next one begins.
-fn behind(p: u16) -> u16 { return p + number(p) + u16(data[p + 2]) * 3 + 3 }
+fn behind(p: usize) -> usize { return p + usize(number(p)) + usize(data[p + 2]) * 3 + 3 }
 pub fn length(i: u8) -> u16 { return number(parts[i]) }
 pub fn load(name: *u8) {
     files.open(&files.code, name, 0)
@@ -28,9 +28,9 @@ pub fn load(name: *u8) {
     files.close(&files.code, name, 0)
     count = data[0]
     if count >= PARTS { say.bad("too many parts") }
-    var p: u16 = 1
+    var p: usize = 1
     for i in 0..count {
-        p += u16(data[p]) + 1
+        p += usize(data[p]) + 1
         parts[i] = p
         p = behind(p)
     }
@@ -38,9 +38,9 @@ pub fn load(name: *u8) {
 var wanted: [40]u8
 // The part of that name; it is needed then.
 pub fn find(name: []u8) -> u8 {
-    var p: u16 = 1
+    var p: usize = 1
     for i in 0..count {
-        if usize(data[p]) == name.len && str.eq(data[p + 1..p + 1 + u16(name.len)], name) {
+        if usize(data[p]) == name.len && str.eq(data[p + 1..p + 1 + name.len], name) {
             needed(i)
             return i
         }
@@ -62,7 +62,7 @@ fn needed(k: u8) {
     }
 }
 // Where its bytes are.
-pub fn body(i: u8) -> u16 { return parts[i] + 3 + u16(data[parts[i] + 2]) * 3 }
+pub fn body(i: u8) -> usize { return parts[i] + 3 + usize(data[parts[i] + 2]) * 3 }
 // With the addresses in it; that of main too.
 pub fn write(i: u8, main: u16) {
     let p = parts[i]
@@ -70,7 +70,7 @@ pub fn write(i: u8, main: u16) {
     let from = body(i)
     var r = p + 3
     for j in 0..k {
-        let at = from + number(r)
+        let at = from + usize(number(r))
         var v = number(at)
         let of = data[r + 2]
         if of == 255 { v += main } else { v += place[of - 1] }
@@ -78,5 +78,5 @@ pub fn write(i: u8, main: u16) {
         data[at + 1] = u8(v)
         r += 3
     }
-    for c in data[from..from + length(i)] { files.put(c) }
+    for c in data[from..from + usize(length(i))] { files.put(c) }
 }

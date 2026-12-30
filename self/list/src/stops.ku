@@ -5,7 +5,7 @@ use disk
 
 var file: Option<os.File>
 var buf: [64]u8
-var k: u16
+var k: usize
 pub fn create(name: []u8) { file = disk.create(name) }
 pub fn word(x: u16) {
     if k == buf.len { flush() }

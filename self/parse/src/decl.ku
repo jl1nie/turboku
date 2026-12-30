@@ -263,7 +263,7 @@ fn members(s: ref sy.Sym) {
         } else {
             f.ty = i
             i += 1
-            variant(f, types[..u16(many)], names[..if i == 1 { u16(many) } else { 0 }])
+            variant(f, types[..usize(many)], names[..if i == 1 { usize(many) } else { 0 }])
         }
         if !lex.eat(',') { lex.stmt_end() }
     }
