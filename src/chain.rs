@@ -339,7 +339,7 @@ impl FnCx<'_> {
                     out.push(TS::For(v, a.clone(), b.clone(), body));
                     return Ok(true);
                 }
-                Src::Items(a, t, n) => {
+                Src::Items(_, t, n) => {
                     let p = self.declare(".p", Ty::Ptr(t.clone()), false, line);
                     let v = self.declare(".i", (**t).clone(), false, line);
                     let item = te(TEK::Local(v), (**t).clone(), line);

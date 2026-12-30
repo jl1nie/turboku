@@ -25,10 +25,13 @@ pub fn count_up(n: u16, a: ref fr.Node, b: ref fr.Node, r: ref fr.Loop, l: &mut 
             from = a.val
         }
     }
+    // From left to right, but a number may as well come later.
+    var end = b
+    if a.op == fr.CONST { end = make.once(b, &l) }
     let x = make.declare(t, n, 0)
     let v = fr.local(x)
     make.starts(&l, v, a)
-    let end = make.once(b, &l)
+    end = make.once(end, &l)
     var op = fr.LT
     if r.op == fr.UNTIL { op = fr.NE }
     let c = make.compare(op, v, end)
