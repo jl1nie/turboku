@@ -285,7 +285,7 @@ fn answers() {
     }, &|k, odd| {
         let p = make::program(k, kind(k));
         let start = std::time::Instant::now();
-        shrink::shrink(&p, &mut |q| start.elapsed().as_secs() < env("KU_LONG", LONG) && still(q, odd)).text()
+        shrink::shrink(&p, &mut |q| start.elapsed().as_secs() < env("KU_CUT", LONG) && still(q, odd)).text()
     });
     assert!(r.found.is_empty(), "{} programs differ", r.found.len());
 }
@@ -346,7 +346,7 @@ fn indexes() {
         let start = std::time::Instant::now();
         let (p, pool) = near::program(k);
         let Some(q) = runs(&p, &pool, k).into_iter().map(|(g, _)| near::with(&p, &g)).find(|q| still(q, odd)) else { return p.text() };
-        shrink::shrink(&q, &mut |q| start.elapsed().as_secs() < env("KU_LONG", LONG) && still(q, odd)).text()
+        shrink::shrink(&q, &mut |q| start.elapsed().as_secs() < env("KU_CUT", LONG) && still(q, odd)).text()
     });
     assert!(r.found.is_empty(), "{} programs differ", r.found.len());
 }
@@ -360,7 +360,7 @@ fn verdicts() {
     };
     let r = many("verdicts", 40, &|k| { let s = make(k); (verdict(&s), false, s) }, &|k, odd| {
         let start = std::time::Instant::now();
-        shrink::lines(&make(k), &mut |s| start.elapsed().as_secs() < env("KU_LONG", LONG) && matches!(verdict(s), Seen::Odd(o) if (o.who, &o.what) == (odd.who, &odd.what)))
+        shrink::lines(&make(k), &mut |s| start.elapsed().as_secs() < env("KU_CUT", LONG) && matches!(verdict(s), Seen::Odd(o) if (o.who, &o.what) == (odd.who, &odd.what)))
     });
     assert!(r.found.is_empty(), "{} programs differ", r.found.len());
 }
