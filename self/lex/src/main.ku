@@ -174,6 +174,11 @@ fn declarations() {
             constant(flags != 0)
             continue
         }
+        if lex.tok == token.NAME && lex.word == token.UNSAFE {
+            flags |= token.IS_UNSAFE
+            lex.next()
+            if lex.tok != token.FN && lex.tok != token.EXTERN { told(why.UNSAFE_GOES_BEFORE) }
+        }
         let outside = lex.tok == token.EXTERN
         if outside {
             if files[lex.file].uses & 1 == 0 { told(why.NEEDS_UNSAFE) }

@@ -70,6 +70,8 @@ pub fn add(n: u16, kind: u8, flags: u8) -> ref sy.Sym {
     if kind == sy.TYPE && flags & (sy.OWN | sy.NODE) != 0 { s.drops = None }
     return s
 }
+// It is named here.
+pub fn usable(s: ref sy.Sym) { if s.what & sy.KIND == sy.FN && s.flags & sy.BARE != 0 && !spot.trusted() { spot.wrong(why.IS_UNSAFE, sy.name(s)) } }
 // A name of this file, or one that all files know.
 pub fn known(n: u16) -> Option<ref sy.Sym> {
     var s: Option<ref sy.Sym> = None
@@ -78,7 +80,10 @@ pub fn known(n: u16) -> Option<ref sy.Sym> {
         if let Some(x) = s && x.flags & TWICE == 0 { return s }
     }
     let own_ = find(spot.file, n)
-    if own_ != None { return own_ }
+    if let Some(x) = own_ {
+        usable(x)
+        return own_
+    }
     return s
 }
 // The names that all files know have the lowest numbers, up to this one. Few files have one of them
@@ -101,6 +106,7 @@ pub fn there(f: u8) -> ref sy.Sym {
     let n = lex.id()
     let Some(s) = find(f, n) else { spot.wrong(why.IS_NOT_IN, n) }
     if s.flags & sy.PUB == 0 { spot.wrong(why.IS_NOT_PUB, n) }
+    usable(s)
     return s
 }
 // The first stage makes a text of it.

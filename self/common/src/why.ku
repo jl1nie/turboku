@@ -142,7 +142,10 @@ pub const ALTERNATIVES: u8 = 138
 pub const IN_A_CIRCLE: u8 = 139
 pub const TOO_LARGE: u8 = 140
 pub const LEADS_INTO_AN: u8 = 141
-pub let texts: [142]*u8 = [
+pub const IS_UNSAFE: u8 = 142
+pub const GIVES_TO_NODES: u8 = 143
+pub const UNSAFE_GOES_BEFORE: u8 = 144
+pub let texts: [145]*u8 = [
     "the file of tokens is not complete",
     "expected a name",
     "expected end of statement",
@@ -285,4 +288,7 @@ pub let texts: [142]*u8 = [
     "this goes round in a circle: it is needed to know what it is itself",
     "this type is larger than the address space",
     "would lead into an enum that is not in a variable of this function; take a copy, without &, and put the changed value back",
+    "is an unsafe fn: only a file that begins with unsafe can use it",
+    "gives memory to nodes, so it has to be in a file that begins with unsafe",
+    "'unsafe' goes before fn, or it is the first line of the file",
 ]

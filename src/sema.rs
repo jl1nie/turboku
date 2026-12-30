@@ -8,6 +8,8 @@ use crate::ir::{self, Base, Datum, Ex, K, Op, Rel, S, V};
 use crate::{Res, err, opt};
 use std::collections::HashMap;
 use std::rc::Rc;
+/// In front of the function that `for` asks.
+const NEXT: &str = ".next ";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Ty {
@@ -54,6 +56,13 @@ impl Cx {
     }
     pub(crate) fn trusts(&self) -> bool {
         self.trusted.contains(&self.module)
+    }
+    /// The function is named here; an `unsafe fn` only in a file that begins with `unsafe`.
+    fn usable(&self, f: usize, line: u32) -> Res<()> {
+        if self.bare.contains(&f) && !self.trusts() {
+            return err(line, format!("'{}' is an unsafe fn: only a file that begins with unsafe can use it", self.fn_name(f)));
+        }
+        Ok(())
     }
     /// Raw memory, which only a file that begins with `unsafe` may touch.
     fn raw(&self, line: u32, what: &str) {
@@ -289,6 +298,8 @@ pub(crate) struct Cx {
     /// Files that begin with `unsafe`.
     trusted: std::collections::HashSet<usize>,
     outside: std::collections::HashSet<usize>,
+    /// Written `unsafe fn`.
+    bare: std::collections::HashSet<usize>,
     /// Into which parameters what a function gives may lead; `None`: nothing was said.
     pub froms: Vec<Option<Vec<usize>>>,
     /// Mistakes with views, of the function at hand.
@@ -502,6 +513,9 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
             if f.never {
                 cx.never.insert(cx.sigs.len());
             }
+            if f.bare {
+                cx.bare.insert(cx.sigs.len());
+            }
             if f.text.is_some() {
                 cx.raw(f.line, "a function in assembly");
                 cx.outside.insert(cx.sigs.len());
@@ -513,12 +527,22 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
         }
     }
     cx.funcs = cx.sigs.len();
+    // What gives the memory of nodes is trusted with it.
+    let gives = |cx: &Cx, r: &(String, u32)| -> Res<usize> {
+        let Some(&f) = cx.fn_ids.get(&r.0) else { return err(r.1, format!("there is no fn '{}'", r.0)) };
+        cx.usable(f, r.1)?;
+        if !items.iter().any(|t| t.trusted && matches!(&t.item, Item::Func(x) if x.name == r.0)) {
+            return err(r.1, format!("'{}' gives memory to nodes, so it has to be in a file that begins with unsafe", r.0));
+        }
+        Ok(f)
+    };
     for top in items {
         *file = top.file.clone();
+        cx.module = top.module;
         let (name, r, line, is_enum) = match &top.item {
             // A mark: nodes with memory from there go with it.
             Item::Struct { name, own: true, room: Some(r), .. } => {
-                let Some(&f) = cx.fn_ids.get(&r.0) else { return err(r.1, format!("there is no fn '{}'", r.0)) };
+                let f = gives(cx, r)?;
                 if cx.sigs[f].ret != Ty::Ptr(Rc::new(Ty::U8)) {
                     return err(r.1, format!("'{}' has to be a fn that gives *u8, the memory that goes with a value of this", r.0));
                 }
@@ -529,7 +553,7 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
             Item::Enum { name, room: Some(r), line, .. } => (name, r, *line, true),
             _ => continue,
         };
-        let Some(&f) = cx.fn_ids.get(&r.0) else { return err(r.1, format!("there is no fn '{}'", r.0)) };
+        let f = gives(cx, r)?;
         let s = &cx.sigs[f];
         if s.lent != [Lend::No] || s.params[0] != Ty::U16 || s.ret != Ty::Ptr(Rc::new(Ty::U8)) {
             return err(r.1, format!("'{}' has to be a fn(u16) -> *u8, which gives so many bytes", r.0));
@@ -547,6 +571,7 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
     for top in items {
         *file = top.file.clone();
         cx.file = top.file.clone();
+        cx.module = top.module;
         let Item::Struct { name, own, params, drop, next, line, .. } = &top.item else { continue };
         let id = cx.struct_ids[name];
         if *own && drop.is_none() {
@@ -558,6 +583,7 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
         let this = |t: &Ty| matches!(t, Ty::Struct(i, _) if *i == id);
         if let Some((d, at)) = drop {
             let Some(&f) = cx.fn_ids.get(d) else { return err(*at, format!("there is no fn '{d}'")) };
+            cx.usable(f, *at)?;
             let s = &cx.sigs[f];
             if s.lent != [Lend::No] || !this(&s.params[0]) || cx.own(&s.ret) {
                 return err(*at, format!("'{d}' has to be a fn that takes a {name} and nothing else"));
@@ -566,6 +592,7 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
         }
         if let Some((n, at)) = next {
             let Some(&f) = cx.fn_ids.get(n) else { return err(*at, format!("there is no fn '{n}'")) };
+            cx.usable(f, *at)?;
             let s = &cx.sigs[f];
             if s.lent != [Lend::Write] || !matches!(&s.params[0], Ty::Ptr(t) if this(t)) || !matches!(&s.ret, Ty::Enum(o, _) if cx.enums[*o].name == "Option") {
                 return err(*at, format!("'{n}' has to be a fn(&mut {name}) -> Option<...>"));
@@ -1312,6 +1339,7 @@ impl Cx {
         if let (EK::Name(n), Ty::Fn(want)) = (&e.k, t)
             && let Some(&f) = self.fn_ids.get(n)
         {
+            self.usable(f, e.line)?;
             if self.sigs[f] != *want {
                 return err(e.line, format!("expected {}, found {}", self.show(t), self.show(&Ty::Fn(self.sigs[f].clone()))));
             }
@@ -2754,6 +2782,7 @@ impl<'a> FnCx<'a> {
                     return te(TEK::Global(g), self.cx.globals[g].1.clone());
                 }
                 if let Some(&f) = self.cx.fn_ids.get(n) {
+                    self.cx.usable(f, line)?;
                     return te(TEK::Func(f), Ty::Fn(self.cx.sigs[f].clone()));
                 }
                 if let Some(id) = self.owner(n) {
@@ -2811,6 +2840,8 @@ impl<'a> FnCx<'a> {
                 self.call_value(f, args, line)
             }
             EK::Call(n, args) => {
+                // What `for` asks was named by the struct, not here.
+                let (n, named) = n.strip_prefix(NEXT).map_or((&**n, true), |n| (n, false));
                 if !self.cx.fn_ids.contains_key(n) {
                     if let Some(&id) = self.cx.struct_ids.get(n) {
                         return self.make_struct(id, args, line);
@@ -2833,11 +2864,14 @@ impl<'a> FnCx<'a> {
                 }
                 let Some(&f) = self.cx.fn_ids.get(n) else {
                     if self.cx.global_ids.contains_key(n) {
-                        let f = self.expr(&Expr { k: EK::Name(n.clone()), line })?;
+                        let f = self.expr(&Expr { k: EK::Name(n.into()), line })?;
                         return self.call_value(f, args, line);
                     }
                     return err(line, format!("function '{n}' is not defined"));
                 };
+                if named {
+                    self.cx.usable(f, line)?;
+                }
                 let sig = self.cx.sigs[f].clone();
                 let v = self.arguments(n, args, &sig, line)?;
                 te(TEK::Call(f, v), sig.ret.clone())
@@ -3410,7 +3444,7 @@ impl<'a> FnCx<'a> {
             self.stmt(&st(SK::Var { name: ".it".into(), mutable: true, ty: None, init: Some(arr.clone()) }), out)?;
             ex(EK::Name(".it".into()))
         };
-        let call = ex(EK::Call(next, vec![ex(EK::Addr(Box::new(it)))]));
+        let call = ex(EK::Call(format!("{NEXT}{next}"), vec![ex(EK::Addr(Box::new(it)))]));
         let some = ex(EK::Call("Some".into(), vec![ex(EK::Name(var.into()))]));
         let none = ex(EK::Name("None".into()));
         self.stmt(&st(SK::Loop(vec![st(SK::Match(call, vec![(vec![some], body.to_vec()), (vec![none], vec![st(SK::Break(None))])], None))])), out)?;

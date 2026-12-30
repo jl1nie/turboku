@@ -134,6 +134,8 @@ pub enum SK {
 }
 #[derive(Debug, Clone)]
 pub struct Func {
+    /// Written `unsafe fn`: only files that begin with `unsafe` may use it.
+    pub bare: bool,
     pub name: String,
     /// Name, type, and whether the caller only lends it (`&T`, `&mut T`).
     pub params: Vec<(String, TyE, Lend)>,

@@ -1,0 +1,11 @@
+// Where the nodes lie. Nobody else gets at the memory. For `mark` who uses it has to see to one
+// thing: a node that was there before may not lead to one that goes with the mark.
+unsafe
+use arena
+var nodes: arena.Arena
+var room: [90]u8                // enough for one line, not for all
+pub fn start() { nodes = arena.new(&room) }
+pub fn take(n: u16) -> *u8 { return arena.take(&nodes, n) }
+// The nodes made from here on go with it.
+pub fn mark() -> arena.Mark { return arena.mark(&nodes) }
+pub fn used() -> u16 { return room.len - arena.left(&nodes) }

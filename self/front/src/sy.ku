@@ -71,6 +71,7 @@ pub const NODE: u8 = 2         // of a struct or enum: only `new` makes it, and 
 pub const INIT: u8 = 32
 pub const SAID: u8 = 32         // of a function: there is a `from`
 pub const DONE: u8 = 64         // of a function or variable: it is in the program
+pub const BARE: u8 = 128        // of a function: only for files that begin with `unsafe`
 const FREE: u8 = 32             // of a struct or enum: nothing in it has an owner
 
 // A value of a variant (to step), a field, or a variant (ty: its number). They lie one behind

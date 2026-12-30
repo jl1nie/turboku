@@ -8,7 +8,7 @@ pub struct Name { next: Option<*Name>, value: u16, text: []u8 }
 pub struct Names { heads: []mut Option<*Name>, room: arena.Arena }
 
 // `heads` has 1, 2, 4, 8 ... 256 places; more of them make looking up faster.
-pub fn new(heads: []mut Option<*Name>, room: arena.Arena) -> Names {
+pub unsafe fn new(heads: []mut Option<*Name>, room: arena.Arena) -> Names {
     for h in &heads { h.* = None }
     return Names(heads, room)
 }
@@ -25,7 +25,7 @@ fn look(first: Option<*Name>, s: []u8) -> Option<*Name> {
 // The name with this text.
 pub fn find(t: &Names, s: []u8) -> Option<*Name> { return look(place(&t, s).*, s) }
 // The same, put in with value 0 if it is new. None when the memory is used up.
-pub fn put(t: &mut Names, s: []u8) -> Option<*Name> {
+pub unsafe fn put(t: &mut Names, s: []u8) -> Option<*Name> {
     let at = place(&t, s)
     let old = look(at.*, s)
     if old != None { return old }
