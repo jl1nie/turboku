@@ -423,9 +423,7 @@ impl FnCx<'_> {
         let mut item = None;
         let mut parts = vec![];
         let turns = match n.as_ref().map(|n| &n.k) { Some(TEK::Int(n)) => *n, _ => -1 };
-        if turns == 0 {
-            return Ok(true);
-        }
+        let before = out.len();
         for (k, c) in all.iter().enumerate() {
             let limit = if matches!(c.src, Src::Items(..)) || k == lead { n.clone() } else { None };
             // One that does not lead needs no end.
@@ -451,7 +449,14 @@ impl FnCx<'_> {
             })
         }
         self.rest(item.unwrap(), steps, end, out, &mut body)?;
-        out.push(TS::Steps(cond, turns < 1, body, step));
+        if turns != 0 {
+            out.push(TS::Steps(cond, turns < 1, body, step));
+            return Ok(true);
+        }
+        // Without any turn it does nothing, but what is wrong in there is told, the type of a sum
+        // comes from there, and what would be given away in there goes here.
+        out.truncate(before);
+        out.push(TS::Steps(Some(te(TEK::Int(0), Ty::Bool, line)), true, body, vec![]));
         Ok(true)
     }
     fn empty(&self, n: &str, args: &[Expr], line: u32) -> Res<()> {
@@ -769,10 +774,7 @@ impl FnCx<'_> {
             Ok(())
         }, &mut out)?;
         self.scope.pop();
-        let Some(acc) = acc else {
-            // Over a range that is empty for sure.
-            return Ok(Some(if n == "fold" { self.expr(&args[0])? } else { num(0, line) }));
-        };
+        let acc = acc.unwrap();
         if n == "sum" {
             first.push(TS::Init(acc.clone(), te(TEK::Int(0), acc.ty.clone(), line)))
         }
