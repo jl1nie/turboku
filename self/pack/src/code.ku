@@ -143,16 +143,8 @@ fn known(path: *u8) {
     for i in 0..all.len { if all[i].name.len != 0 { facts.tell(i, all[i].name) } }
     facts.end(path)
 }
-pub fn make(out: *u8, trees: *u8, to: []u8, what: *u8) {
-    names(trees)
-    known(what)
-    let base = str.from(out)
-    s = part(base, 's', 8000)
-    let end = symbols()
-    let t = part(base, 't', 16000)
-    let r = part(base, 'r', 12000)
-    if t.len != end { say.bad("the file with the code is damaged") }
-    // Whose each address is: both are in the order of the places.
+// Whose each address in r is: both are in the order of the places.
+fn whose(r: []u8) {
     for y in &all[..count] {
         if y.kind != 'C' { continue }
         var k: u16 = 0
@@ -161,11 +153,9 @@ pub fn make(out: *u8, trees: *u8, to: []u8, what: *u8) {
         while k < r.len && number(r, k) - y.at < y.size { k += 4 }
         y.refs = (k - y.from) / 4
     }
-    room.start(16000)
-    room.byte('L')
-    room.byte(FORM)
-    room.word(0)
-    room.word(count)
+}
+// What the symbols are, and then their addresses.
+fn listed(r: []u8) {
     for y in &all[..count] {
         room.byte(y.kind)
         if y.kind == 'C' || y.kind == 'G' { room.word(y.size) }
@@ -183,6 +173,23 @@ pub fn make(out: *u8, trees: *u8, to: []u8, what: *u8) {
             room.word(number(r, p + 2))
         }
     }
+}
+pub fn make(out: *u8, trees: *u8, to: []u8, what: *u8) {
+    names(trees)
+    known(what)
+    let base = str.from(out)
+    s = part(base, 's', 8000)
+    let end = symbols()
+    let t = part(base, 't', 16000)
+    let r = part(base, 'r', 12000)
+    if t.len != end { say.bad("the file with the code is damaged") }
+    whose(r)
+    room.start(16000)
+    room.byte('L')
+    room.byte(FORM)
+    room.word(0)
+    room.word(count)
+    listed(r)
     room.at(2, room.n)
     for y in &all[..count] { if y.kind == 'C' { room.bytes(t[y.at..y.at + y.size]) } }
     room.write(to)
