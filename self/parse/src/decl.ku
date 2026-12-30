@@ -373,8 +373,7 @@ fn types_of(s: ref sy.Sym) {
                 let nodes = mem.mark()
                 let e = make.expr()
                 make.firm(e)
-                s.ty = sy.sure(e.ty)
-                if s.ty > sy.I32 { s.ty = make.typed(e) }
+                s.ty = if sy.k(e.ty) == sy.INT { sy.sure(e.ty) } else { make.typed(e) }
             }
             if s.flags & sy.INIT == 0 { lex.over() }
             // One that is too large is told here.

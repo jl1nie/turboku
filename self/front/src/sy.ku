@@ -36,6 +36,8 @@ pub const FUN: u8 = 19          // a: result, b: the first ARG or 0
 pub const ARG: u8 = 20          // a: its type, b: the next one or 0, n: READ or WRITE when lent
 pub const CLO: u8 = 21          // a function that is lent, with its outer variables; a: FUN
 pub const LIST: u8 = 22         // a: of what, n: how many at most
+// The number of a type: of the kind U16, but none of its own number and so another type.
+pub const USIZE: u8 = 10
 // Of a PTR. A ref leads to a node, which `new` has made. A name of a pattern for what is right in
 // a node is as good as one: b has the type of that. NAMED: a name for a part of something else.
 pub const REF: u16 = 8

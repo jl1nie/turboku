@@ -45,6 +45,7 @@ fn area(s: *Shape) -> u16 {
 | `u8` `i8` | 8-bit integers. Arithmetic wraps around on overflow |
 | `u16` `i16` | 16 bits, likewise |
 | `u32` `i32` | 32 bits, likewise (chapter 15) |
+| `usize` | As wide as an address of the target: 16 bits on the 6809. Without a sign |
 | `bool` | `true` / `false`. Not an integer type |
 | `*T` | A pointer. It always points at something; there is no `null` |
 | `Option<*T>` | A pointer that may be missing (chapter 6) |
@@ -57,12 +58,13 @@ fn area(s: *Shape) -> u16 {
 | `enum` | One of several shapes (chapter 6) |
 | `ref T` | Leads to a node that `new` has made (chapter 28) |
 
-Integers have these widths on every machine. The width of a pointer, and the size and layout of the other types, are decided per target (for the 6809, chapter 3 of `ABI-6809.md`). `sizeof(T)` is the size on the target being compiled for. It can stand in a constant, also when `T` is declared further down. A constant or a size that is needed to know itself is an error.
+Integers have these widths on every machine, `usize` excepted. The width of a pointer and of `usize`, and the size and layout of the other types, are decided per target (for the 6809, chapter 3 of `ABI-6809.md`). `sizeof(T)` is the size on the target being compiled for. It can stand in a constant, also when `T` is declared further down. A constant or a size that is needed to know itself is an error.
 
 - Integers are never converted to one another automatically. Write `u16(x)` (the same as `x as u16`). When widening, the sign is extended if the original type is signed.
+- `usize` is a type of its own, also where another integer has the same width: with a `u16`, write `usize(i)` or `u16(n)`. It is the only integer whose results may differ from machine to machine, so take it for lengths, places and addresses, and another type for everything else. A type or function of your own with this name comes first.
 - No type is larger than 65,535 bytes. An array, list, tuple, struct or enum that would be is an error.
 - A variable of type `*T`, or a struct or array that contains one, cannot be declared without a value. Global variables and arrays of `Option<*T>` start as `None`. `0 as *T` is an error.
-- `as` converts between pointers and `u16` (on targets whose addresses are 16 bits wide). It does not turn `Option<*T>` into `*T`: look inside with `if let` or `match`.
+- `as` converts between pointers and `usize`, and `u16` (on targets whose addresses are 16 bits wide). It does not turn `Option<*T>` into `*T`: look inside with `if let` or `match`.
 - An address made from a number, such as `0xFFD0 as *u8`, is taken to be a device: its reads and writes are not left out, merged or reordered. The same holds through a `let` variable that holds it, inside a function or outside. For a pointer in a parameter, a `var` or a struct, the compiler cannot know where it points, so the promise is these two:
   - A read that is written is done, even if the value is not used. When you only write, nothing is read in addition.
   - Two reads of the same place with no write between them may become one. So may a read of a value just written. A read on every turn, as in `while p.* & 1 == 0 {}`, is not merged.
@@ -75,7 +77,7 @@ Inference works **only within a function**. The types of parameters and results 
 - Integer literals, and `var` / `let` without a type, start out as "not yet decided" and are decided where they are used together with a value of a known type. A later line may decide.
 - Arithmetic between constants (`300 * 200`) is treated as one literal with that result.
 - A shift count is `u8`, whatever the type of the left side (chapter 25).
-- An integer that is never decided is `i16`. If any of its values is above 32767 it is `u16`; above 65535, `u32`; below -32768, `i32`. If a value that calls for `u16` or `u32` is mixed with a negative one, such as 40000 and -1, it is an error because the negative value does not fit. Write `i32` then (if there is also a value below -32768, it is `i32` without being written).
+- An integer that is never decided is `i16`. If any of its values is above 32767 it is `u16`; above 65535, `u32`; below -32768, `i32`. If a value that calls for `u16` or `u32` is mixed with a negative one, such as 40000 and -1, it is an error because the negative value does not fit. Write `i32` then (if there is also a value below -32768, it is `i32` without being written). It is never `usize`: that has to be written, or come from a value it is used with.
 - Type arguments of an `enum` are decided in the same way (`let r = Some(x)`).
 
 ```
@@ -586,7 +588,7 @@ let name = format(&buf, "conf{n:02}.txt")     // []u8, with a 0 after it as well
 
 ## 25. The edges of integers
 
-The result is defined in every case; there is no arithmetic where "anything may happen". It does not depend on whether the value is visible, on the level of optimization, or on the implementation (the Rust version or the ku version). `w` is the number of bits of the type; "all bits 1" is the largest value if unsigned and -1 if signed.
+The result is defined in every case; there is no arithmetic where "anything may happen". It does not depend on whether the value is visible, on the level of optimization, or on the implementation (the Rust version or the ku version). `w` is the number of bits of the type (of `usize`: of an address of the target); "all bits 1" is the largest value if unsigned and -1 if signed.
 
 | Operation | `u8` `u16` `u32` | `i8` `i16` `i32` |
 |---|---|---|
