@@ -9,12 +9,12 @@ use peep
 
 const SMALL: u8 = 45            // instructions
 const WORTH: u8 = 2             // more take much longer and gain next to nothing
-var body: Option<*tree.St>
+var body: Option<ref tree.St>
 var have: bool
 var high: u16
 var low: u16
-var best_u: Option<*tree.Var>
-var best_y: Option<*tree.Var>
+var best_u: Option<ref tree.Var>
+var best_y: Option<ref tree.Var>
 var turn: bool                  // the best one would like them the other way round
 // What was tried: the registers of all variables in one number, and how good it was.
 const TRIES: u8 = 6
@@ -23,18 +23,18 @@ var tried: [TRIES]Tried
 var tries: u8
 var last: u16                   // of the code that is there now
 var top: u16                    // and where its memory begins
-var fixed: Option<*tree.Var>    // comes in Y and stays there
+var fixed: Option<ref tree.Var>    // comes in Y and stays there
 
-var out: Option<*tree.Var>      // is no good in a register: only the others with it were
-fn fits(v: *tree.Var) -> bool { return Some(v) != out && v.reg == 0 && v.w == 2 && v.uses > 0 && v.flags & (tree.TAKEN | tree.BLOCK | tree.BYTES) == 0 }
+var out: Option<ref tree.Var>      // is no good in a register: only the others with it were
+fn fits(v: ref tree.Var) -> bool { return Some(v) != out && v.reg == 0 && v.w == 2 && v.uses > 0 && v.flags & (tree.TAKEN | tree.BLOCK | tree.BYTES) == 0 }
 fn none() {
     for v in tree.vars(fun.vars) {
         v.reg = 0
     }
 }
 // The one of the most worth that can have register `r`; 0: any that is still free.
-fn most(r: u8) -> Option<*tree.Var> {
-    var best: Option<*tree.Var> = None
+fn most(r: u8) -> Option<ref tree.Var> {
+    var best: Option<ref tree.Var> = None
     var high: u16 = 0
     var rest = fun.vars
     while let Some(v) = rest {
@@ -47,20 +47,20 @@ fn most(r: u8) -> Option<*tree.Var> {
     return best
 }
 // `v` in the register, and all others that go with it.
-fn give(v: Option<*tree.Var>, r: u8) {
+fn give(v: Option<ref tree.Var>, r: u8) {
     var next = v
     while let Some(o) = next {
         o.reg = r
         next = most(r)
     }
 }
-fn free(v: *tree.Var, r: u8) -> bool {
+fn free(v: ref tree.Var, r: u8) -> bool {
     for o in tree.vars(fun.vars) {
         if o.reg == r && !peep.apart(o, v) { return false }
     }
     return true
 }
-fn worth(v: *tree.Var) -> u16 {
+fn worth(v: ref tree.Var) -> u16 {
     if v.flags & tree.PTR != 0 && v.uses < 30000 { return v.uses * 2 }
     return v.uses
 }
@@ -72,7 +72,7 @@ fn key() -> u16 {
     return k
 }
 // Which variables are where. False when that is what the code at hand has.
-fn choose(u: Option<*tree.Var>, y: Option<*tree.Var>) -> bool {
+fn choose(u: Option<ref tree.Var>, y: Option<ref tree.Var>) -> bool {
     none()
     if let Some(v) = fixed { v.reg = ins.Y }
     // The second one must not go with the first.
@@ -89,7 +89,7 @@ fn build() {
     peep.tidy()
     top = mem.high
 }
-fn attempt(u: Option<*tree.Var>, y: Option<*tree.Var>) {
+fn attempt(u: Option<ref tree.Var>, y: Option<ref tree.Var>) {
     let was = last
     choose(u, y)
     for i in 0..tries {
@@ -115,15 +115,15 @@ fn attempt(u: Option<*tree.Var>, y: Option<*tree.Var>) {
         turn = gen.wish
     }
 }
-fn points(v: Option<*tree.Var>) -> bool {
+fn points(v: Option<ref tree.Var>) -> bool {
     if let Some(p) = v { return p.flags & tree.PTR != 0 }
     return false
 }
-fn often(v: Option<*tree.Var>) -> bool {
+fn often(v: Option<ref tree.Var>) -> bool {
     if let Some(p) = v { return p.uses >= 7 }
     return false
 }
-var c: [WORTH]Option<*tree.Var>
+var c: [WORTH]Option<ref tree.Var>
 var n: u8
 fn likely() {
     none()
@@ -136,7 +136,7 @@ fn likely() {
     }
 }
 // Whether another one is in U too.
-fn shared(u: Option<*tree.Var>) -> bool {
+fn shared(u: Option<ref tree.Var>) -> bool {
     var rest = fun.vars
     while let Some(v) = rest {
         if v.reg == ins.U && rest != u { return true }
@@ -144,18 +144,22 @@ fn shared(u: Option<*tree.Var>) -> bool {
     }
     return false
 }
-pub fn function(sym: u16, b: Option<*tree.St>) {
+pub fn function(sym: u16, b: Option<ref tree.St>) {
     body = b
     have = false
     tries = 0
     fixed = None
     out = None
+    // What is made from here on goes again after each build, but not what stands for a variable.
+    for v in tree.vars(fun.vars) { tree.use_of(v) }
     // With outer variables Y is not free.
     let taken = fun.ret & 16 != 0 || fun.makes_env
     if fun.ret & 16 != 0 && !fun.makes_env {
-        for p in tree.items(fun.params) {
-            // The last one.
-            fixed = Some(p.a as *tree.Var)
+        // The last one.
+        var rest = fun.params
+        while let Some(p) = rest {
+            fixed = Some(p.v)
+            rest = p.next
         }
     }
     likely()

@@ -14,6 +14,12 @@ pub struct Ins {
     o: u16                      // number or distance; of a label its position
     s: u16                      // a variable, a label, or the number of a symbol
 }
+// Of SLOT and SLOTI, and how it stands there.
+pub fn variable(i: *Ins) -> ref tree.Var { return ((&i.s) as *ref tree.Var).* }
+pub fn number(v: ref tree.Var) -> u16 {
+    var x = v
+    return ((&x) as *u16).*
+}
 // Registers, also as sets.
 pub const A: u8 = 1
 pub const B: u8 = 2

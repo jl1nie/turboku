@@ -1,6 +1,4 @@
 // What the first pass finds out about each symbol of the program.
-unsafe
-use say
 
 // lent: how often a function reads or writes through one of its parameters.
 // size: of a function its text; of a variable without a value how far it is from the first one.
@@ -9,5 +7,4 @@ pub const NEED: u8 = 1
 pub const DONE: u8 = 2
 pub const ACTIVE: u8 = 4        // its body is being put somewhere
 pub const NEVER: u8 = 8         // it does not fit elsewhere
-pub var all: *Sy = say.NOWHERE as *Sy
-pub fn of(n: u16) -> *Sy { return &all[n] }
+pub var all: []mut Sy

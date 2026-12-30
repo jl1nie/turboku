@@ -5,6 +5,9 @@ use say
 use obj
 
 pub struct Label { at: u16, used: bool }
+pub var leave = say.NOWHERE as *Label           // the end of the function
+pub var on_break = say.NOWHERE as *Label        // the end of the innermost loop
+pub var on_continue = say.NOWHERE as *Label
 // Places in the code, in order.
 struct Mark { next: Option<*Mark>, at: u16, what: u16, kind: u8 }
 struct Marks { head: Option<*Mark>, last: Option<*Mark> }
@@ -53,6 +56,7 @@ pub fn fresh() -> *Label {
     return l
 }
 pub fn label(l: *Label) { l.at = mem.n }
+pub fn used(l: *Label) -> bool { return l.used }
 pub fn branch(op: u8, l: *Label) {
     let j = mark(&jumps, 7)
     j.kind = 0
