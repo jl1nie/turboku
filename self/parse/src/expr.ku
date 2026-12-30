@@ -290,7 +290,7 @@ fn replaced(a: ref fr.Node, l: &mut make.List) -> ref fr.Node {
     lex.comma()
     // The new value is there before its place is looked for.
     var b = given(a.ty)
-    if (b.op != fr.LOCAL || sy.has_owner(a.ty)) && b.op != fr.CONST && (b.op != fr.MAKE || fr.as_call(b).args != None) { b = make.kept(b, &l) }
+    if b.op == fr.LOCAL && !sy.has_owner(a.ty) { b = make.once(b, &l) } else if b.op != fr.CONST && (b.op != fr.MAKE || fr.as_call(b).args != None) { b = make.kept(b, &l) }
     let p = make.place_once(a, &l)
     let r = make.temp(p.ty)
     make.bind(&l, r, p)

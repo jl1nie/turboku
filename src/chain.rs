@@ -85,6 +85,22 @@ impl FnCx<'_> {
         r
     }
     /// What `e` goes over, or None when it is something else.
+    /// What `out` does from `at` on comes behind these, so they are worked out before it.
+    fn settle(&mut self, all: &mut [Cursor], at: usize, out: &mut Vec<TS>) {
+        fn stays(e: &TE) -> bool {
+            matches!(&e.k, TEK::Local(_) | TEK::Global(_)) || matches!(&e.k, TEK::Field(e, _) if stays(e))
+        }
+        let mut first = vec![];
+        for c in all {
+            let Src::Items(e, ..) = &mut c.src else { continue };
+            for e in if let TEK::Slice(p, n) = &mut e.k { vec![&mut **p, &mut **n] } else { vec![e] } {
+                if !matches!(&e.k, TEK::Int(_)) && !matches!(&e.k, TEK::Addr(a) if stays(a)) {
+                    *e = self.fresh_var(e.clone(), e.ty.clone(), e.line, &mut first)
+                }
+            }
+        }
+        out.splice(at..at, first);
+    }
     fn source(&mut self, e: &Expr, out: &mut Vec<TS>) -> Res<Option<Src>> {
         if let EK::Range(lo, hi) = &e.k {
             let (a, b, t) = self.range(lo, hi, e.line)?;
@@ -281,6 +297,9 @@ impl FnCx<'_> {
                         out.truncate(was);
                         break;
                     }
+                    if matches!(&c.src, Src::Items(e, ..) if e.acts()) || !quiet(&out[was..]) {
+                        self.settle(&mut all, was, out)
+                    }
                     all.push(c);
                     shape.push(false)
                 }
@@ -318,13 +337,19 @@ impl FnCx<'_> {
                     let p = self.declare(".p", Ty::Ptr(t.clone()), false, line);
                     let v = self.declare(".i", (**t).clone(), false, line);
                     let item = te(TEK::Local(v), (**t).clone(), line);
+                    let (t, n, was) = (t.clone(), *n, out.len());
                     let mut body = vec![];
                     self.rest(Item::One(item), steps, end, out, &mut body)?;
+                    if !quiet(&out[was..]) {
+                        self.settle(&mut all, was, out)
+                    }
+                    let Src::Items(a, ..) = &all[0].src else { unreachable!() };
                     let a = match &a.k {
-                        TEK::Addr(a) if *n != 0 => (**a).clone(),
+                        TEK::Addr(a) if n != 0 => (**a).clone(),
+                        _ if n != 0 => te(TEK::Deref(Box::new(a.clone())), Ty::Arr(n, t), line),
                         _ => a.clone(),
                     };
-                    out.push(TS::Each(p, Some(v), a, *n, body));
+                    out.push(TS::Each(p, Some(v), a, n, body));
                     return Ok(true);
                 }
                 _ => (),
@@ -750,4 +775,8 @@ impl FnCx<'_> {
         let ty = acc.ty.clone();
         Ok(Some(te(TEK::Do(out, Box::new(acc)), ty, line)))
     }
+}
+/// Only values are worked out there.
+fn quiet(b: &[TS]) -> bool {
+    b.iter().all(|s| matches!(s, TS::Init(_, e) if !e.acts()))
 }

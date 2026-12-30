@@ -421,6 +421,13 @@ fn passed(l: &mut make.Items, x: ref fr.Node, p: u8) -> u8 {
 fn zip(c: ref links.Chain) {
     let o = chain_of(make.expr())
     if !o.open || o.many != 1 { spot.bad(why.WHAT_ZIP_TAKES) }
+    if o.before.head != None {
+        // What it does comes behind the ones before it.
+        for i in 0..c.many {
+            let x = from(c, i)
+            if x.kind == ITEMS && !(x.a.op == fr.ADDR && x.a.a.op != fr.DEREF) { x.a = make.once(x.a, &c.before) }
+        }
+    }
     make.join(&c.before, o.before.head)
     let s = from(o, 0)
     if c.open && s.kind != ASKED && from(c, 0).kind != ASKED {

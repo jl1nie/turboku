@@ -636,3 +636,47 @@ fn main() { var k: u8 = 2
  for i in (k..6).rev().map(|x| x + 1) { k = 4
  t += i }
  print("{t}") }
+# 18.4 zip の右を作るときに左の元が変わっても、回すのは先に読んだもの
+= 1,1 2,2 3,3 4,4 1,1 2,2 3,3 4,4 
+struct P { s: []u8 }
+var t: [4]u8 = [1, 2, 3, 4]
+var g: []u8
+fn ch() -> []u8 { g = t[3..]
+ return t[..] }
+fn main() { g = t[..]
+ for x in g.zip(ch()) { print("{x.0},{x.1} ") }
+ var p = P(t[..])
+ for x in p.s.zip({ p.s = t[2..]
+ t[..] }) { print("{x.0},{x.1} ") } }
+= 2,1 3,2 4,3 5,4 
+var t: [4]u8 = [1, 2, 3, 4]
+fn main() { var s: []u8 = t[..]
+ for x in s.map(|x| x + 1).zip({ s = t[3..]
+ t[..] }) { print("{x.0},{x.1} ") } }
+= 8,1 1,2 1,3 1,4 10 
+var t: [4]u8 = [1, 2, 3, 4]
+var m: [3][4]u8
+fn main() { var i: u8 = 1
+ m[1][0] = 7
+ m[2][0] = 9
+ var k: u8 = 0
+ for x in m[i].map(|x| x + 1).zip({ i = 2
+ t[..] }) { print("{x.0},{x.1} ") }
+ for x in m[i].map(|x| x + 1).filter(|x| x > 5) { k = 1
+ print("{x} ") } }
+= 7,0 0,0 0,0 8,0 
+var m: [3][4]u8
+var t: [4]u8
+fn main() { var i: u8 = 1
+ m[1][0] = 7
+ m[1][3] = 8
+ m[2][0] = 9
+ for x in m[i].zip({ i = 2
+ t[..] }) { print("{x.0},{x.1} ") } }
+= 3,10 4,11
+var t: [4]u8 = [10, 11, 12, 13]
+fn main() { var v: [..4]u8 = []
+ v.push(3)
+ v.push(4)
+ for x in v.zip({ v.clear()
+ t[..] }) { print("{x.0},{x.1} ") } }

@@ -2401,7 +2401,10 @@ impl<'a> FnCx<'a> {
                 let mut r = self.wanted(r, &l.ty)?;
                 let l = if op.is_some() && checked(&l) {
                     // The value first, then the index, once.
-                    if r.calls() {
+                    if l.acts() && !matches!(r.k, TEK::Int(_)) {
+                        let t = r.ty.clone();
+                        r = self.fresh_var(r, t, line, out)
+                    } else if r.calls() {
                         r = self.once(r, out)
                     }
                     let l = self.steady(l, out);
@@ -4022,7 +4025,7 @@ impl<'a> FnCx<'a> {
                 }
             }
             // The value first, then the place and what it holds.
-            TS::Update(l, e) if l.calls() && matches!(&e.k, TEK::Bin(_, _, r) if r.calls()) => {
+            TS::Update(l, e) if matches!(&e.k, TEK::Bin(_, _, r) if l.calls() && r.calls() || l.acts() && !matches!(r.k, TEK::Int(_) | TEK::Is(..))) => {
                 let TEK::Bin(op, a, r) = &e.k else { unreachable!() };
                 let v = if self.res(&r.ty).wide() {
                     let (h, l) = self.wide(r)?;
