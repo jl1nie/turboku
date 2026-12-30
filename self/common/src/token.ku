@@ -87,6 +87,7 @@ pub const IS_UNSAFE: u8 = 128   // of a function: only for files that begin with
 pub const A_FN: u8 = 32
 pub const A_VARIABLE: u8 = 64
 pub const A_CONST: u8 = 96
+pub const TOGETHER: u8 = 64     // so many of them lie in one table, but for the last of a file
 pub const A_STRUCT: u8 = 128    // and how many type parameters it has
 pub const AN_ENUM: u8 = 132
 

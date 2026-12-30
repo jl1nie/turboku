@@ -6,7 +6,6 @@
 // With -c what nobody uses is looked at too.
 use con
 use mem
-use arena
 use say
 use str
 use next
@@ -79,7 +78,7 @@ fn main(args: []mut *u8) -> u8 {
     }
     mem.start(1473, 148)
     oops.me = args[0]
-    let tables = lex.start(args[1])
+    lex.start(args[1])
     oops.out = args[3]
     syms.start()
     lex.keep = true
@@ -98,7 +97,6 @@ fn main(args: []mut *u8) -> u8 {
             }
         }
     }
-    arena.back(tables)
     // What is in the structs and enums. The rest is looked at when it is used.
     let last = syms.end()
     at = syms.first

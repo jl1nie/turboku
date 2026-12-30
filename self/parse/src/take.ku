@@ -151,12 +151,15 @@ pub fn pass_on(x: ref fr.Node) -> ref fr.Node {
     return make.after(&l, y)
 }
 // Whether it is in a variable of this function, where all that may change it is seen.
-fn at_hand(n: ref fr.Node) -> bool {
-    if n.op != fr.DEREF { return n.op == fr.LOCAL }
-    var p = n.a
-    while p.op == fr.ELEM || p.op == fr.ADD { p = p.a }
-    if p.op == fr.ADDR { return at_hand(p.a) }
-    return p.op == fr.LOCAL && make.kind(p) == sy.PTR && sy.n(sy.res(p.ty)) & (sy.NAMED | sy.INSIDE) == sy.NAMED
+fn at_hand(from: ref fr.Node) -> bool {
+    var n = from
+    while n.op == fr.DEREF {
+        n = n.a
+        while n.op == fr.ELEM || n.op == fr.ADD { n = n.a }
+        if n.op != fr.ADDR { return n.op == fr.LOCAL && make.kind(n) == sy.PTR && sy.n(sy.res(n.ty)) & (sy.NAMED | sy.INSIDE) == sy.NAMED }
+        n = n.a
+    }
+    return n.op == fr.LOCAL
 }
 // `x` is to stand for a part of `from`, whose place `p` is.
 fn lend_part(l: &mut make.List, x: u16, p: ref fr.Node, from: ref fr.Node, how: u8) {

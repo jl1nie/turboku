@@ -102,10 +102,10 @@ pub struct Sym {
     ty: u8
     pos: u16                    // of a constant that is READY: its value; of a struct or enum
                                 // without type parameters: its size, once that is known; of a
-                                // function or variable in the next stage: see put.id there
-    // Not for constants and variables.
-    list: Option<ref Field>        // of a function: see params
+                                // function or variable in the next stage: see put.id there; of
+                                // a function that is READY, until then: see params
     // Only for types.
+    list: Option<ref Field>
     val: u16                    // how many type parameters
     more: Option<ref Sym>          // the next enum; of a struct: the function that gives the next value, or
                                 // of a mark what gives the memory that goes with it
@@ -115,12 +115,18 @@ pub struct Sym {
 } new mem.keep
 // Each has a number, which types and the next stage know it by.
 pub fn of(n: u16) -> ref Sym { return ((&n) as *ref Sym).* }
-// Parameters are bytes one behind the other, 0 at the end and then, if SAID, a bit for each
-// that the result leads into. The type; when it is lent, LENT and
-// how before it.
+// Parameters are bytes one behind the other, 0 at the end. The type; when it is lent, LENT and
+// how before it. If SAID there are a bit for each that the result leads into and two bytes more:
+// see image.id in ku-borrow.
 pub const LENT: u8 = 252
-pub fn params(s: ref Sym) -> u16 { return ((&s.list) as *u16).* }
+pub fn params(s: ref Sym) -> u16 { return s.pos }
 pub fn at(p: u16) -> u8 { return (p as *u8).* }
+// Where those bits are.
+pub fn said(s: ref Sym) -> u16 {
+    var p = params(s)
+    while at(p) != 0 { p = param(p) }
+    return p + 1
+}
 pub var pty: u8
 pub var phow: u8
 // One of them goes to pty and phow; gives where the next one is.
