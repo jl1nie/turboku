@@ -79,9 +79,7 @@ pub fn starts(l: &mut List, v: ref fr.Node, e: ref fr.Node) { add(&l, init(v, e)
 pub fn sets(l: &mut List, v: ref fr.Node, e: ref fr.Node) { add(&l, set(v, e)) }
 // Any number of statements.
 pub fn join(l: &mut List, n: Option<ref fr.St>) {
-    var rest = n
-    while let Some(s) = rest {
-        rest = s.next
+    for s in n.follow(|s| s.next) {
         add(&l, s)
     }
 }

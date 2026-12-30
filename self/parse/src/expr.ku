@@ -521,12 +521,11 @@ fn member(x: ref fr.Node, n: u16) -> ref fr.Node {
         rest = sy.values(v)
         off = 1
     }
-    while let Some(f) = rest {
+    for f in rest.follow(sy.behind) {
         if node && f.step & sy.COMMON == 0 { break }
         let e = sy.subst(f.ty, t)
         if f.name == n { return ops.piece(a, off, e) }
         off += sy.size(e)
-        rest = sy.behind(f)
     }
     if node { spot.wrong(why.NOT_EVERY_ONE, n) }
     spot.wrong(why.IS_NOT_IN_THAT_STRUCT, n)

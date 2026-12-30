@@ -291,8 +291,7 @@ fn may(v: ref sy.Shape) {
 fn in_arm(h: ref sy.Shape, all: Option<ref fr.Arm>, a: ref fr.Arm) {
     var tag: u16 = 0
     some = false
-    var rest = h.next
-    while let Some(v) = rest {
+    for v in h.next.follow(|v| v.next) {
         var it = has(a.keys, tag)
         if a.keys == None {
             it = true
@@ -300,7 +299,6 @@ fn in_arm(h: ref sy.Shape, all: Option<ref fr.Arm>, a: ref fr.Arm) {
         }
         if it { may(v) }
         tag += 1
-        rest = v.next
     }
 }
 // Behind a test of the tag that went this way.
@@ -314,11 +312,9 @@ fn behind(c: ref fr.Node, yes: bool) {
     let Some(h) = tag_of(x) else { return }
     some = false
     var tag: u16 = 0
-    var rest = h.next
-    while let Some(v) = rest {
+    for v in h.next.follow(|v| v.next) {
         if is(y, tag) == (yes == (o == fr.EQ)) { may(v) }
         tag += 1
-        rest = v.next
     }
 }
 
@@ -434,14 +430,12 @@ fn uses(e: ref fr.Node, take: bool, maybe: bool, later: bool) {
     }
 }
 fn closures(k: u16) {
-    var rest = funs
-    while let Some(c) = rest {
+    for c in funs.follow(|c| c.next) {
         if c.number == k {
             if to == 32 { say.bad("too many closures at once") }
-            queue[to] = rest
+            queue[to] = Some(c)
             to += 1
         }
-        rest = c.next
     }
 }
 // Statements that the compiler put before a value; their variables are its own.
@@ -751,9 +745,7 @@ fn stmt(s: ref fr.St, point: u16) {
 struct Flag { next: Option<ref Flag>, turns: u16, v: u8, is: ref fr.Var } new lend.take
 var flags: Option<ref Flag>
 fn flag(a: &room.Act) -> ref fr.Node {
-    var rest = flags
-    while let Some(f) = rest && (f.turns != a.turns || f.v != a.v) { rest = f.next }
-    if let Some(x) = rest { return all_of(x.is) }
+    for f in flags.follow(|f| f.next) { if f.turns == a.turns && f.v == a.v { return all_of(f.is) } }
     let v = declare(sy.BOOL)
     flags = Some(new Flag(flags, a.turns, a.v, v))
     return all_of(v)
@@ -782,9 +774,7 @@ fn drops(at: ref fr.St, e: ref fr.Node) -> ref fr.St {
             var last = first
             var tag: u16 = 0
             var full = true
-            var rest = s.next
-            while let Some(v) = rest {
-                rest = v.next
+            for v in s.next.follow(|v| v.next) {
                 if v.parts != None {
                     let h = head(None)
                     drop_parts(h, v, e)
@@ -815,10 +805,8 @@ fn drops(at: ref fr.St, e: ref fr.Node) -> ref fr.St {
 }
 fn drop_parts(to: ref fr.St, s: ref sy.Shape, e: ref fr.Node) -> ref fr.St {
     var at = to
-    var rest = s.parts
-    while let Some(p) = rest {
+    for p in s.parts.follow(|p| p.next) {
         at = drops(at, fr.part(e, p.off, p.ty))
-        rest = p.next
     }
     return at
 }
@@ -965,12 +953,10 @@ pub fn look(all: ref fr.Fun) -> bool {
     mem.n = 0
     mem.give(mem.here() - floor)
     if !good { return false }
-    var rest = funs
-    while let Some(f) = rest {
+    for f in funs.follow(|f| f.next) {
         f.body = plain_list(f.body)
         f.ret = sy.plain(f.ret)
         for v in fr.vars(f.all) { v.ty = sy.plain(v.ty) }
-        rest = f.next
     }
     return true
 }

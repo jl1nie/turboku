@@ -130,18 +130,14 @@ fn saved() -> ref room.Way {
 fn back_to(w: ref room.Way) { room.copy(room.now(), w) }
 fn merge(all: Option<ref room.Way>) {
     nowhere()
-    var rest = all
-    while let Some(w) = rest {
+    for w in all.follow(|w| w.next) {
         room.join(room.now(), w)
-        rest = w.next
     }
     for v in 1..room.many {
         if is(v) == GONE | HELD {
             put(v, GONE)
-            rest = all
-            while let Some(w) = rest {
+            for w in all.follow(|w| w.next) {
                 if room.of(w, v) == HELD { act(w.point, DROP, v, 0) }
-                rest = w.next
             }
         }
     }
@@ -294,9 +290,7 @@ fn ended(out: ref room.Way, there: u16, before: u16) {
         if room.of(out, v) & HELD == 0 { continue }
         var away = !(0..there).any(|j| there_is(j) == v)
         var some = false
-        var rest = exits
-        while let Some(w) = rest {
-            rest = w.next
+        for w in exits.follow(|w| w.next) {
             if room.of(w, 0) != 0 { continue }
             some = true
             away = away || room.of(w, v) & GONE != 0
@@ -308,10 +302,8 @@ fn ended(out: ref room.Way, there: u16, before: u16) {
             continue
         }
         act(before, FLAG, v, before)
-        rest = exits
-        while let Some(w) = rest {
+        for w in exits.follow(|w| w.next) {
             if room.of(w, 0) == 0 { act(w.point, MARK, v, before) }
-            rest = w.next
         }
         act(AFTER, UNLESS, v, before)
     }

@@ -29,9 +29,8 @@ pub fn known(s: []u8, h: u8) -> ref Name {
     let head = heads[h & 63]
     let n = u8(s.len)
     let from = &s[0]
-    var rest = head
     var before: Option<ref Name> = None
-    while let Some(p) = rest {
+    for p in head.follow(|p| p.next) {
         if p.len == n {
             var a = place(p) + SIZE
             var b = from
@@ -46,13 +45,12 @@ pub fn known(s: []u8, h: u8) -> ref Name {
                     // It goes in front: who was here comes again.
                     o.next = p.next
                     p.next = head
-                    heads[h & 63] = rest
+                    heads[h & 63] = Some(p)
                 }
                 return p
             }
         }
-        before = rest
-        rest = p.next
+        before = Some(p)
     }
     more = s.len
     let p = new Name(head, None, count, token.NAME, n, 0, 0)

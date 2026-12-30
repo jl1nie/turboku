@@ -262,8 +262,7 @@ fn gives(s: ref fr.St) -> bool { return s.op == fr.INIT && fr.fun.goal != None &
 // Nothing gets behind these statements; `turns`: or not in this turn.
 fn leaves(l: Option<ref fr.St>, turns: bool) -> bool {
     mem.deep()
-    var rest = l
-    while let Some(s) = rest {
+    for s in l.follow(|s| s.next) {
         match s.op {
             fr.RETURN | fr.PANIC | fr.NEVER => return true
             fr.BREAK | fr.CONTINUE => if turns { return true }
@@ -283,7 +282,6 @@ fn leaves(l: Option<ref fr.St>, turns: bool) -> bool {
             }
             _ => {}
         }
-        rest = s.next
     }
     return false
 }

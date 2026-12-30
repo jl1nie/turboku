@@ -97,12 +97,10 @@ pub fn done(id: u16, l: Option<ref Node>) {
     places[id] = gone + at - from + 1
     mem.bytes(2)
     var k: u16 = 0
-    var rest = l
-    while let Some(n) = rest {
+    for n in l.follow(|n| n.next) {
         k += 1
         mem.bytes(2)
         mem.words(at)[k] = n.w
-        rest = n.next
     }
     mem.words(at)[0] = k
     if mem.here() - from > most { send() }
@@ -111,10 +109,8 @@ pub fn done(id: u16, l: Option<ref Node>) {
 }
 // A mistake may have left something.
 pub fn again() {
-    var rest = list
-    while let Some(n) = rest {
+    for n in list.follow(|n| n.next) {
         if n.w != VALUE { seen[n.w & 0x3fff] &= 8 }
-        rest = n.next
     }
     list = None
     any = false

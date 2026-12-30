@@ -437,18 +437,16 @@ pub fn variant(s: ref sy.Sym, n: u16) -> ref sy.Field {
 }
 // The enum that has this variant, among those of this file and the ones all files know.
 pub fn owner(n: u16) -> Option<ref sy.Sym> {
-    var enums = syms.enums
     var r: Option<ref sy.Sym> = None
-    while let Some(s) = enums {
+    for s in syms.enums.follow(|s| s.more) {
         if sy.is_in(s, spot.file) || sy.is_in(s, 0) {
             for v in sy.fields(s.list) {
                 if v.name == n {
                     if r != None { spot.wrong(why.IS_IN_TWO, n) }
-                    r = enums
+                    r = Some(s)
                 }
             }
         }
-        enums = s.more
     }
     return r
 }
@@ -577,11 +575,10 @@ pub fn nothing(l: &mut make.List, n: ref fr.Node) {
             off = 1
             if let Some(v) = rest { rest = sy.values(v) }
         }
-        while let Some(f) = rest {
+        for f in rest.follow(sy.behind) {
             let q = sy.subst(f.ty, t)
             nothing(&l, make.part(n, off, q))
             off += sy.size(q)
-            rest = sy.behind(f)
         }
     }
     if k == sy.ARR {

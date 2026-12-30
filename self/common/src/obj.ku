@@ -37,7 +37,7 @@ pub fn start(name: *u8, n: u16) {
     var path: [84]u8
     let s = str.from(name)
     let i = min(s.len, 80)
-    for j in 0..i { path[j] = s[j] }
+    for (i, x) in s[..i].enumerate() { path[i] = x }
     path[i] = '.'
     path[i + 1] = 't'
     code.file = disk.create(path[..i + 2])

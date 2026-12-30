@@ -260,11 +260,7 @@ pub fn subst(t: u8, of: u8) -> u8 {
 pub fn is_node(t: u8) -> bool { return (table.kind[t] == STRUCT || table.kind[t] == ENUM) && sym(t).flags & NODE != 0 }
 pub fn sum(l: Option<ref Field>, of: u8) -> u16 {
     var n: u16 = 0
-    var rest = l
-    while let Some(f) = rest {
-        n = both(n, size(subst(f.ty, of)))
-        rest = behind(f)
-    }
+    for f in l.follow(behind) { n = both(n, size(subst(f.ty, of))) }
     return n
 }
 // An enum of two variants, one with a pointer or a function and one with nothing, is kept as
@@ -300,20 +296,14 @@ pub fn width(x: u8) -> u8 {
     if q == TUPLE { if width(table.ta[t]) == 0 || width(table.tb[t]) == 0 { return 0 } } else {
         let s = sym(t)
         if q == STRUCT { if !narrow(s.list, t) { return 0 } } else {
-            var rest = s.list
-            while let Some(v) = rest {
-                if !narrow(values(v), t) { return 0 }
-                rest = behind(v)
-            }
+            for v in s.list.follow(behind) { if !narrow(values(v), t) { return 0 } }
         }
     }
     return u8(n)
 }
 fn narrow(l: Option<ref Field>, of: u8) -> bool {
-    var rest = l
-    while let Some(f) = rest {
+    for f in l.follow(behind) {
         if width(subst(f.ty, of)) == 0 { return false }
-        rest = behind(f)
     }
     return true
 }
@@ -352,10 +342,8 @@ pub fn size(x: u8) -> u16 {
     if deep > 20 { spot.bad(why.A_TYPE_CONTAINS) }
     var n: u16 = 0
     if q == STRUCT { n = sum(s.list, t) } else {
-        var rest = s.list
-        while let Some(v) = rest {
+        for v in s.list.follow(behind) {
             n = max(n, sum(values(v), t))
-            rest = behind(v)
         }
         n += 1
     }

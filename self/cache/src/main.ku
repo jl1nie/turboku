@@ -37,7 +37,7 @@ var path: [84]u8
 fn kept(s: *u8) -> u16 {
     let t = str.from(s)
     let n = min(t.len, 82)
-    for i in 0..n { path[i] = t[i] }
+    for (i, x) in t[..n].enumerate() { path[i] = x }
     path[n] = 0
     return n
 }
