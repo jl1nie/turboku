@@ -308,11 +308,10 @@ fn steps() -> bool {
 // `ldx slot` and `op ,x` without X afterwards: `op [slot]`. `after`: X is needed.
 fn direct(l: *ins.Ins, i: *ins.Ins, after: bool) -> bool {
     if l.op != ins.LDX || l.mode != ins.SLOT || i.op >= ins.CLRA || i.mode != ins.IX || i.r != ins.X || i.o != 0 || i.op == ins.STX || ins.is_lea(i.op) || i.op != ins.LDX && after { return false }
-    i.mode = ins.SLOTI
-    i.r = 0
-    i.s = l.s
-    i.o = l.o
-    l.op = GONE
+    // The upper one has room for the variable.
+    l.op = i.op
+    l.mode = ins.SLOTI
+    i.op = GONE
     return true
 }
 // The label that this one stands for: the last of a group, behind jumps that follow.
@@ -473,7 +472,7 @@ fn count_in_a(d: *ins.Ins, b: *ins.Ins, v: *tree.Var) -> bool {
     var asked = (top.s as *Need).r & ins.NZV != 0
     for i in all() {
         if i == b { ahead = false }
-        if i.mode >= ins.SLOT && i.s as *tree.Var == v && known(i) != None {
+        if i.mode >= ins.SLOT && let Some(k) = known(i) && k == v {
             if m == None && i.op == ins.STB {
                 m = Some(i)
                 l = p

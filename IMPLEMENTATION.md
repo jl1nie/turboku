@@ -429,20 +429,20 @@ Sizes when compiled by itself (bytes), and cycles to compile (all stages togethe
 
 | Stage | `-O0` | `-O1` | `-O2` | To compile with `-O0` | With `-O1` | With `-O2` |
 |---|---|---|---|---|---|---|
-| `ku-lex` | 21,408 | 20,738 | 19,691 | 132 | 207 | 400 |
-| `ku-parse` | 41,897 | 40,005 | 37,492 | 372 | 594 | 1,082 |
-| `ku-borrow` | 22,173 | 20,315 | 18,671 | 180 | 306 | 677 |
-| `ku-lower` | 37,343 | 34,883 | 32,996 | 306 | 523 | 997 |
-| `ku-opt` | 32,720 | 30,244 | 28,088 | 288 | 520 | 965 |
-| `ku-gen` | 19,186 | 18,171 | 16,680 | 169 | 282 | 509 |
-| `ku-gen2` | 39,771 | 37,876 | 35,224 | 349 | 587 | 1,111 |
-| `ku-link` | 8,755 | 8,480 | 7,335 | 74 | 118 | 237 |
-| `ku-cache` | 7,746 | 7,397 | 6,636 | 75 | 117 | 252 |
+| `ku-lex` | 21,408 | 20,805 | 19,701 | 132 | 205 | 394 |
+| `ku-parse` | 41,897 | 40,128 | 37,604 | 372 | 584 | 1,076 |
+| `ku-borrow` | 22,173 | 20,400 | 18,737 | 180 | 298 | 610 |
+| `ku-lower` | 37,343 | 34,953 | 33,108 | 306 | 511 | 992 |
+| `ku-opt` | 32,748 | 30,365 | 28,341 | 288 | 510 | 959 |
+| `ku-gen` | 19,186 | 18,145 | 16,764 | 169 | 271 | 503 |
+| `ku-gen2` | 39,832 | 38,064 | 35,414 | 350 | 575 | 1,094 |
+| `ku-link` | 8,755 | 8,479 | 7,329 | 74 | 117 | 236 |
+| `ku-cache` | 7,746 | 7,675 | 6,827 | 75 | 117 | 234 |
 
 - At every level, compiling again gives the same result to the byte.
 - These are for a first compilation, without an earlier result. `-O2` includes what is kept for the next time.
 - The cycles were measured in the environment that imitates the calls of FUZIX, running the stages as compiled by the Rust version with `--size --no-inline`. Time for reading and writing the disk is not included. Most of the time of `-O2` is spent in `ku-gen2`.
-- Memory is shortest when `ku-parse` compiles `ku-gen2`, itself or `ku-lower`. A `ku-parse` made with `-O2` has about 5.2KB left, with `-O1` about 2.7KB, with `-O0` about 0.8KB (the one distributed is about as small as `-O2`). Declarations have only the fields their kind needs (constant 8, variable 10, function 12, type 14, `own struct` 16 bytes), and identical parameter lists are stored once. Fields of a struct and variants of an enum lie side by side (4 bytes each, 2 for a value a variant holds), and where the next one is is remembered as a distance. Strings are read into the start of the free memory and then copied into the tree. There can be up to 200 types while compiling one function. The marks for following owned values (line numbers and the like) are attached only to functions that touch such values. For `ku-gen2` it is short when compiling `ku-lower`: about 4.6KB left when made with `-O2`, 2.0KB with `-O1`, 0.1KB with `-O0`. An instruction takes 11 bytes, and a large function has more than 700. `ku-lower` has 3.4KB or more left at every level.
+- Memory is shortest when `ku-parse` compiles `ku-gen2`, itself or `ku-lower`. A `ku-parse` made with `-O2` has about 5.1KB left, with `-O1` about 2.6KB, with `-O0` about 0.8KB (the one distributed is about as small as `-O2`). Declarations have only the fields their kind needs (constant 8, variable 10, function 12, type 14, `own struct` 16 bytes), and identical parameter lists are stored once. Fields of a struct and variants of an enum lie side by side (4 bytes each, 2 for a value a variant holds), and where the next one is is remembered as a distance. Strings are read into the start of the free memory and then copied into the tree. There can be up to 200 types while compiling one function. The marks for following owned values (line numbers and the like) are attached only to functions that touch such values. For `ku-gen2` it is short when compiling `ku-opt`: about 7.6KB left when made with `-O2`, 5.0KB with `-O1`, 3.2KB with `-O0`. An instruction takes 7, 9 or 11 bytes, as its operand needs, and a large function has more than 500. The tree of that function is there at the same time, so `ku-opt` puts nothing more into a function when its tree would get larger than 4,000 bytes. `compiles_itself` fails when `ku-gen2` made with `-O0` has less than 2KB left. `ku-lower` has 3.4KB or more left at every level.
 - FUZIX guarantees 1KB of stack. Expressions nest deeply in `ku-gen2`, so its variables were reduced to give it about 1.4KB. Compiled by itself with `-O2`, it uses about 1.0KB of that (the length of the paths in the arguments uses the same space). An expression too deep even for that stops with "something is nested too deep".
 
 ## 26. How views are checked
