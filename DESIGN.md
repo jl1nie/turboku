@@ -149,6 +149,21 @@ When first tried it was slower (8.6% for `ku-opt`, 4.2% for `ku-gen`). Now it is
 
 **Only functions whose call is not seen in the source are named this way**: `drop`, at the end of a scope, and `next`, in a `for`. It is not to be widened to things like `eq` or `show`; that would be traits, bit by bit.
 
+### `follow`, `find`, `position` and `(&xs)` in chains
+
+An iterator for each type is worth its place in the table where a list is walked in many files. Most lists are walked in one or two places, and there `while let Some(v) = rest { ... rest = v.next }` stayed. `first.follow(|v| v.next)` says the same in the head of the loop, and what it gives can be filtered, zipped and asked like all the others (2026-12-30).
+
+| Compared | |
+|---|---|
+| `from(first, \|v\| v.next)` | A name more that is known without `use`; `LANGUAGE.md` promises that there will be none. It also reads like the `from` of what a function gives |
+| `first.follow(\|v\| v.next)` | Taken. It is a step like the others, and only known behind a dot |
+
+What gives the next one is asked behind the turn, not before it: so a turn may join the links in another way, as with a `while let`. Values with an owner are refused, because the `Option` would have two.
+
+`find` and `position` were the loops that were still written by hand with a `break`. `(&xs)` gives the addresses of the elements, as `for p in &xs` does; without it a chain could only copy bytes and words, and not go over structs at all.
+
+**What it cost.** `ku-parse` grew by about 800 bytes. The same change made other parts of it smaller by as much, so that neither its memory left (4,223 bytes, 4,193 before) nor the largest function that can be compiled is less than before: a chain is a node itself, its sources are a list and not an array, and the check that a first value fits its type was there twice.
+
 ### `Ref` and `new` over an array (not in this form)
 
 A proposal to cut the nodes of trees and lists out of an array and link them by pointers without `unsafe`. Only `new(&pool, value)` makes a `Ref<T>`, which is read and written through `e.field` and `match`. As a later step, storing each variant of an enum at its own size was considered.
@@ -334,8 +349,8 @@ This is what it costs:
 | Made with `-O2` | `ku-parse` | `ku-borrow` | `ku-lower` | `ku-opt` | `ku-gen` | `ku-gen2` |
 |---|---|---|---|---|---|---|
 | Code before, bytes | 36,334 | 27,654 | 33,271 | 28,347 | 16,770 | 35,420 |
-| Code now | 38,885 | 35,861 | 37,547 | 32,714 | 18,843 | 38,458 |
+| Code now | 39,942 | 36,223 | 37,533 | 32,708 | 18,843 | 38,458 |
 | Memory left at least, before | 4,595 | 5,829 | 7,548 | 9,601 | 27,345 | 7,609 |
-| Memory left now | 4,637 | 4,726 | 6,454 | 6,053 | 26,037 | 5,037 |
+| Memory left now | 4,937 | 5,460 | 6,424 | 5,927 | 26,037 | 5,521 |
 
-An index is checked now where a pointer was not, and compiling the same programs takes 6% more cycles, 2% of them for looking at the stack. 4KB is what every stage has to have left. Stages made with `-O0` have become too large to compile the compiler. A function may be about as large as before. With the compiler that `ku kit` makes, and `-O0`, 117 statements like `a[1] = a[2] + 3` go into one, where it was 137, but 67 variables with an owner, where it was 62; an `if` may be 36 deep, where it was 28. Before, some that were too large even broke the memory of a stage; now each of them is told. The checks also found two places that read or wrote outside of an array. Splitting the largest functions gave more memory than anything else, as the tree of one function has to be there as a whole.
+An index is checked now where a pointer was not, and compiling the same programs takes 6% more cycles, 2% of them for looking at the stack. 4KB is what every stage has to have left. Stages made with `-O0` have become too large to compile the compiler. A function may be as large as before or larger. With the compiler that `ku kit` makes, and `-O0`, 215 statements like `a[1] = a[2] + 3` go into one, where it was 137, and 69 variables with an owner, where it was 62; an `if` may be 34 deep, where it was 28. Before, some that were too large even broke the memory of a stage; now each of them is told. The checks also found two places that read or wrote outside of an array. Splitting the largest functions gave more memory than anything else, as the tree of one function has to be there as a whole.

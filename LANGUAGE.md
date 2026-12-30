@@ -51,7 +51,7 @@ fn area(s: *Shape) -> u16 {
 | `[N]T` | An array. The length is a constant |
 | `[]T` `[]mut T` | A slice: an address and a length (chapters 18 and 26) |
 | `[..N]T` | A list that holds up to N (chapter 18) |
-| `struct` | A group of named values |
+| `struct` | A group of named values, one at least |
 | `(A, B)` | A tuple of two to four values (chapter 21) |
 | `fn(u8) -> bool` | A function as a value (chapter 14) |
 | `enum` | One of several shapes (chapter 6) |
@@ -91,7 +91,7 @@ let half = n / 2       // the same type as n
 - Parameters and values named by `match` (without `&`, chapter 6) are copies that belong to the function, so they can be changed without a mark. The variable of a `for` cannot be changed
 - `x = expr`, `+= -= *= /= %= &= |= ^= <<= >>=`. `p += 1` moves on by one element
 - `if cond { } else if cond { } else { }`, `while cond { }`, `loop { }`, `break`, `continue`, `return expr`. `if`, `match`, `loop` and a block `{ }` can also be values (chapter 7)
-- `for i in a..b { }` stops before b. `for v in array { }` gives the values of the elements, `for p in &array { }` pointers to them. Slices, lists, and structs that name a `next` can be looped over too (chapter 18)
+- `for i in a..b { }` stops before b. So b may be one more than the type holds: `0..256` goes over every `u8` and `-128..128` over every `i8`, also with `.rev()`. `for v in array { }` gives the values of the elements, `for p in &array { }` pointers to them. Slices, lists, and structs that name a `next` can be looped over too (chapter 18)
 - `match expr { pattern => statement, ... }`
 - `if let`, `while let`, `let ... else` (chapter 6), and `?`, which returns a failure (chapter 23)
 - `\` in characters and strings: `\n` `\r` `\t` `\0` `\\` `\'` `\"`, and `\x1b` with two hexadecimal digits
@@ -178,6 +178,8 @@ Precedence, strongest first: `f(x) a[i] s.f p.* e? as` → `- ~ ! &` → `* / %`
 
 Comparison is weaker than `&` and `|`, so unlike in C, `x & 2 == 0` means what it says. Comparisons cannot be chained.
 
+`<`, `<=`, `>` and `>=` are for integers and for addresses (`*T`). A `bool`, an enum, a `ref` and a function are only equal or not.
+
 ### `if`, `match`, blocks and `loop` as values
 
 They can stand wherever a value can. **The value of a block is the expression that is its last statement.**
@@ -259,7 +261,7 @@ You can also write `close(f)` yourself. A value given away is not closed twice. 
 2. A type that contains an owned type is itself owned (`Option<File>`, a struct or array that holds a `File`). It needs no extra mark.
 3. A parameter that borrows is written `&T` to read and `&mut T` to change. These can be written **only for parameters**. The caller writes `read(&f)` for both; if `f` is a `let` variable it cannot be lent to a `&mut T`. Inside, `f` stands for the thing itself: with `&mut`, `f.pos += 1` changes the caller's value; with `&` it is an error. Lending it again follows the same rule (what was borrowed with `&` cannot be lent to a `&mut`). It cannot be kept, returned or given away. This works for types that are not owned, too.
 4. A value cannot be taken straight out of a field, an array element, a global variable, or through a pointer. Swap it with **`replace(place, new value)`** and receive the old value.
-5. A struct is taken apart with `let File(id, _) = f`. When `match` names a value, the value moves to that name. With `Some(_)` it does not move.
+5. A struct is taken apart with `let File(id, _) = f`. When `match` names a value, the value moves to that name. With `Some(_)` it does not move. `let _ = f` takes the value and cleans it up at once.
 6. A variable given away on only one side of a branch cannot be used after the branches meet. A variable from outside a loop can be given away inside it only if that turn leaves the loop or gives the variable a new value.
 7. A variable that is given away cannot be used again in the same expression (`g(f, read(&f))` is an error; use two lines).
 8. An `own struct` must name the function that cleans it up with `drop name`. That function must be in the same file and take exactly one value of the type. Its result is thrown away (it cannot return an owned value). The type cannot have type parameters.
@@ -427,23 +429,29 @@ Where one function is to be called many times, a function that borrows a closure
 
 ### Chains
 
-Steps can be joined after an array, a slice, a list, `(a..b)`, or an iterator of your own.
+Steps can be joined after an array, a slice, a list, `(a..b)`, or an iterator of your own; and with `follow`, after an `Option`.
 
 ```
 let n = xs.filter(|x| x > 2).map(|x| u16(x) * 3).sum()
 for (i, x) in xs.rev().enumerate() { ... }
 if parts.any(|p| p.len == 0) { ... }
+for n in first.follow(|x| x.next) { ... }           // along links
+if let Some(i) = xs.position(|x| x > 3) { ... }     // the number of the first one
+if (&keys).any(|k| k.name == n) { ... }             // the elements are not copied
 ```
 
 | In the middle | At the end |
 |---|---|
-| `map` `filter` `enumerate` `zip` `rev` `step_by` (a constant, 1 to 255) | `sum` `count` `fold(first value, \|a, x\| ...)` `any` `all`, or a `for` |
+| `map` `filter` `enumerate` `zip` `rev` `step_by` (a constant, 1 to 255) `follow` (at the start) | `sum` `count` `fold(first value, \|a, x\| ...)` `any` `all` `find` `position`, or a `for` |
 
 - What is looped over is made once, before the loop, from left to right. In `xs.zip(ys)`, `xs` is first.
 - On each turn the steps work from left to right. A value that `filter` drops does not reach the steps after it. The next value is taken only when the turn is over.
 - `zip` takes from the left, and if there was one, from the right. It ends when either runs out. If the left runs out first, nothing is taken from the right.
 - The whole chain becomes one loop. No storage for values in between and no closure calls remain.
 - `rev` and `step_by` go directly after an array, slice, list or range.
+- `follow` goes directly after an `Option`. Its closure is given the value and gives the next `Option`; `None` ends it. The next one is asked for only when the turn is over, so if the turn changes the links, the new ones are followed. It cannot be used with owned values.
+- `find` gives the first value for which the closure is true, `position` its number, counted from 0 in what comes to it. Both give an `Option`, and stop there.
+- `(&xs)` gives the addresses of the elements, like `for p in &xs`: of an array, a list, a slice or `&xs[a..b]`. While such an address is in use, `xs` cannot change (chapter 26). What `find` or `fold` gives out of it is a plain pointer, and what that points at can only be used in an `unsafe` file; elsewhere take `position`, and then `xs[i]`.
 - A chain is not a value and cannot be put in a variable.
 - A closure in a chain ends with its value. A `return` can only stand there, in front of it.
 
@@ -634,7 +642,7 @@ con.write(x)                    // error: x is still used
 ```
 
 2. **A window does not outlive the original.** A slice that views a local variable cannot be returned or stored in a global variable. An array or a list that a function gives back is put in a variable before a part of it is taken (`f()[..]` is an error).
-3. **A window you can write through is `[]mut T`; one you can only read is `[]T`.** From strings and `let` arrays only `[]T` can be made. A `[]mut T` can be passed or kept as a `[]T`. What can be written through can be written through a part of it as well, right where the part is taken: `s[1..][0] = 1`, `for p in &s[1..] { p.* = 0 }`. While a writable window is in use, the original cannot even be read.
+3. **A window you can write through is `[]mut T`; one you can only read is `[]T`.** From strings and `let` arrays only `[]T` can be made. A `[]mut T` can be passed or kept as a `[]T`, and `Some(s)` or a tuple with `s` in it is made as the place it goes to wants it. What is there already stays what it is: a variable with an `Option<[]T>` is never an `Option<[]mut T>`, nor the other way round. What can be written through can be written through a part of it as well, right where the part is taken: `s[1..][0] = 1`, `for p in &s[1..] { p.* = 0 }`. While a writable window is in use, the original cannot even be read.
 4. A slice received as a parameter is not stored in a global variable, because the receiver does not know how long it will last.
 5. **While a function is lent an enum in a global variable, that global variable is not changed**, neither by it nor by what it calls.
 
@@ -669,7 +677,7 @@ With one candidate or none, it need not be written. The body is checked against 
 
 If the first line of a file (comments aside) is `unsafe`, that file can do the following.
 
-- Read and write through pointers (`p.*`, `p[i]`, `p.x`), also where it is not written out: `match p`, `if let A(n) = p`, `p.push(x)`. Taking a part as a slice (`p[a..b]`, also in `for t in &p[..n]`) counts too, since nobody could tell later where the slice came from, and so does lending what is there (`f(&p[0])`). A pointer that was only just made, by `for p in &x` or `let p = &x`, can be used in any file, and an index through it is checked like one into `x`. If `x` is not an array or a list but one thing, as with `let p = &a[0]`, it has no index and no parts, since nobody could check them; for more than one element take a slice (`a[0..]`). A pointer plus or minus a number can be made and compared in any file, but not used: where it leads nobody checked. Indexing a string on the spot, as in `"0123456789"[i]`, does not need it either: the length is visible, so an index written as a number that falls outside is an error. Once put in a variable with `let p = "abc"`, it is a plain pointer and needs it.
+- Read and write through pointers (`p.*`, `p[i]`, `p.x`), also where it is not written out: `match p`, `if let A(n) = p`, `p.push(x)`. Taking a part as a slice (`p[a..b]`, also in `for t in &p[..n]`) counts too, since nobody could tell later where the slice came from, and so does lending what is there (`f(&p[0])`). A pointer that was only just made, by `for p in &x`, `(&x)` in front of a chain or `let p = &x`, can be used in any file, and an index through it is checked like one into `x`. If `x` is not an array or a list but one thing, as with `let p = &a[0]`, it has no index and no parts, since nobody could check them; for more than one element take a slice (`a[0..]`). A pointer plus or minus a number can be made and compared in any file, but not used: where it leads nobody checked. Indexing a string on the spot, as in `"0123456789"[i]`, does not need it either: the length is visible, so an index written as a number that falls outside is an error. Once put in a variable with `let p = "abc"`, it is a plain pointer and needs it.
 - Make pointers with `as`.
 - Declare assembly functions.
 - Store a slice received as a parameter in a global variable.

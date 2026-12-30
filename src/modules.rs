@@ -204,7 +204,8 @@ struct Names2<'a> {
 }
 impl Names2<'_> {
     fn full(&self, n: &str) -> String {
-        if self.me.is_empty() { n.into() } else { format!("{}.{n}", self.me) }
+        // What every file has without `use` stays that in the others, whatever this program calls so.
+        if self.me.is_empty() && !matches!(n, "min" | "max" | "abs" | "panic" | "assert") { n.into() } else { format!("{}.{n}", if self.me.is_empty() { "main" } else { self.me }) }
     }
     fn var(&self, n: &str) -> bool {
         self.scope.iter().flatten().any(|v| v == n)

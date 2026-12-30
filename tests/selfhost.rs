@@ -15,6 +15,10 @@ mod rules;
 mod programs;
 #[path = "common/long.rs"]
 mod long;
+#[path = "common/limits.rs"]
+mod limits;
+#[path = "common/stack.rs"]
+mod stack;
 #[path = "common/closures.rs"]
 mod closures;
 #[path = "common/owned.rs"]
@@ -361,9 +365,8 @@ fn cycles(bytes: &str) -> String {
     });
     if took[0] == took[1] { took[0].to_string() } else { format!("{}/{}", took[0].min(took[1]), took[0].max(took[1])) }
 }
-/// What ku-list writes, read by an assembler that knows nothing of it, gives the bytes of the program.
-/// Only the addresses that it does not know, "....", are not compared.
-fn listing(name: &str, files: &[(&str, &str)], level: u8) -> String {
+/// All that is there after the stages up to ku-list: the listing is out.lst.
+fn listed(name: &str, files: &[(&str, &str)], level: u8) -> BTreeMap<String, Vec<u8>> {
     let c = &compiler().0;
     let mut d = compiler().1.clone();
     for (n, t) in files {
@@ -375,7 +378,13 @@ fn listing(name: &str, files: &[(&str, &str)], level: u8) -> String {
     let d = step(&c.lower, d, &["ku-lower", "out.k0", "out.k", "-S"]).unwrap();
     let (d, k) = if level > 0 { (step(&c.opt, d, &["ku-opt", "out.k", "out.k3"]).unwrap(), "out.k3") } else { (d, "out.k") };
     let d = step(if level > 1 { &c.gen2 } else { &c.gen1 }, d, &["ku-gen", k, "out"]).unwrap();
-    let d = step(&c.list, d, &["ku-list", k, "out", "lib/parts", files[0].0]).unwrap_or_else(|e| panic!("{name} -O{level}: {e}"));
+    step(&c.list, d, &["ku-list", k, "out", "lib/parts", files[0].0]).unwrap_or_else(|e| panic!("{name} -O{level}: {e}"))
+}
+/// What ku-list writes, read by an assembler that knows nothing of it, gives the bytes of the program.
+/// Only the addresses that it does not know, "....", are not compared.
+fn listing(name: &str, files: &[(&str, &str)], level: u8) -> String {
+    let c = &compiler().0;
+    let d = listed(name, files, level);
     let text = String::from_utf8(d["out.lst"].clone()).unwrap();
     let d = step(&c.link, d, &["ku-link", "out", "lib/parts"]).unwrap();
     let code = &d["out"];
@@ -859,8 +868,9 @@ fn functions_from_before() {
         let said = String::from_utf8_lossy(&e.said).into_owned();
         let Disk::Memory(d) = w.disk else { unreachable!() };
         if e.b != 0 { return Err(said) }
-        // How many of them: none when nothing is said.
-        Ok((d, said.split_once(" of ").map_or(0, |x| x.0.parse::<u32>().unwrap())))
+        // How many of them, "9 of 10 functions": none when nothing is said.
+        let n = |k: usize| if said.contains(" of ") { said.split(' ').nth(k).unwrap().parse::<u32>().unwrap() } else { 0 };
+        Ok((d, n(0), n(2)))
     };
     let first = "use con
 use str
@@ -889,10 +899,10 @@ fn more() {
     con.puthex(u16(long(u32(a[3])) >> 4))
 }
 ";
-    let (one, n) = build(d.clone(), first).unwrap();
+    let (one, n, _) = build(d.clone(), first).unwrap();
     assert_eq!(n, 0);
-    let (two, all) = build(one.clone(), first).unwrap();
-    assert!(all > 5 && one == two, "{all} {}", one == two);
+    let (two, all, of) = build(one.clone(), first).unwrap();
+    assert!(all > 5 && all == of && one == two, "{all} of {of} {}", one == two);
     // What is changed, and how many functions that touches: a small one is a part of others.
     for (from, to, touched) in [
         ("return x + 3", "return x + 4", 1..=2),
@@ -911,8 +921,8 @@ fn more() {
         if to == "fn full()" {
             src = src.replace("    fill()", "    full()")
         }
-        let (x, n) = build(two.clone(), &src).unwrap();
-        let (y, _) = build(d.clone(), &src).unwrap();
+        let (x, n, _) = build(two.clone(), &src).unwrap();
+        let (y, ..) = build(d.clone(), &src).unwrap();
         assert!(x == y, "{to}");
         if to != "fn full()" { assert!(touched.contains(&(all.saturating_sub(n))), "{to}: {n} of {all}") }
         // And back.
@@ -923,7 +933,7 @@ fn more() {
     let k4 = other.get_mut("usr/ku-gen2").unwrap();
     let at = k4.windows(10).position(|w| w == b"last stage").unwrap();
     k4[at] = b'L';
-    let (x, n) = build(other, first).unwrap();
+    let (x, n, _) = build(other, first).unwrap();
     assert!(n == 0 && x["m"] == two["m"] && x["m.o"] != two["m.o"]);
     let o = two["m.o"].clone();
     for k in [0, 1, 5, 12, 13, 14, o.len() / 2, o.len() - 30, o.len() - 1] {
@@ -934,7 +944,7 @@ fn more() {
     for k in 0..9 {
         let mut d = two.clone();
         d.get_mut("m.o").unwrap()[k] ^= 1;
-        let (x, n) = build(d, first).unwrap();
+        let (x, n, _) = build(d, first).unwrap();
         assert!(x == two && n == 0, "{k}")
     }
     let bad = build(two.clone(), &first.replace("return x + 3", "return y")).unwrap_err();
@@ -956,8 +966,8 @@ fn more() {
                 // Three in turn, and the first one again.
                 for seed in [0, 1, 2, 0].map(|i| from + k * 3 + i) {
                     let src = source(seed);
-                    let Ok((clean, _)) = build(d.clone(), &src) else { continue };
-                    let (x, n) = build(last, &src).unwrap_or_else(|e| panic!("seed {seed}: {e}"));
+                    let Ok((clean, ..)) = build(d.clone(), &src) else { continue };
+                    let (x, n, _) = build(last, &src).unwrap_or_else(|e| panic!("seed {seed}: {e}"));
                     assert!(x == clean, "seed {seed}");
                     shared.fetch_add(n, std::sync::atomic::Ordering::Relaxed);
                     last = x
@@ -1136,7 +1146,9 @@ fn programs_with_the_library_made_ahead() {
     let vars = "use con\nuse fmt\nvar a: [300]u8\nvar b: u16\nfn main() {\n    for i in 0..300 { a[i] = u8(i) }\n    b = 7\n    con.write(fmt.digits(12345, 0))\n    print(\"{b} {a[299]} {a[0]}\\n\")\n}\n";
     // Nothing of the library at all.
     let none = "fn main() -> u8 { return 3 }\n";
-    for src in [lots, &hello, vars, none] {
+    // One whose result leads into what it gets.
+    let from = "use con\nuse os\nvar a: u8\nfn list() {\n    let Ok(d) = os.open(\".\", os.READ) else { return }\n    var one: [os.NAME]u8\n    while let Ok(s) = os.readdir(&d, &one) {\n        if s.len == 0 { break }\n        con.write(s)\n    }\n}\nfn main() {\n    if a != 0 { list() }\n    con.putn(u16(a))\n}\n";
+    for src in [lots, &hello, vars, none, from] {
         let there = run(&Image::fuzix(make(src, None).unwrap()), &["main"]).unwrap();
         assert_eq!(there, run(&with(c, &[("main", src)], 0).unwrap(), &["main"]).unwrap());
     }
@@ -1432,7 +1444,7 @@ fn random_collections() {
 fn chains_work() {
     let mut bad = vec![];
     for (n, (b, want)) in chains::cases().into_iter().enumerate() {
-        let src = format!("use con\n{}fn f() -> u16 {{ {b} }}\nfn main() {{ con.putn(f()) }}\n", chains::PRE);
+        let src = chains::with("use con\n", &format!("fn f() -> u16 {{ {b} }}\nfn main() {{ con.putn(f()) }}\n"));
         for level in if std::env::var("KU_ALL").is_ok() { 0..3 } else { let l = (n % 3) as u8; l..l + 1 } {
             let r = with(&compiler().0, &[("main", &src)], level).and_then(|i| run(&i, &["x"]));
             if r != Ok((0, want.to_string())) {
@@ -1443,7 +1455,7 @@ fn chains_work() {
     }
     assert!(bad.is_empty(), "{}", bad.join("\n\n"));
     for (b, _) in chains::WRONG {
-        let src = format!("use con\n{}fn main() {{ {b} }}\n", chains::PRE);
+        let src = chains::with("use con\n", &format!("fn main() {{ {b} }}\n"));
         let e = with(&compiler().0, &[("main", &src)], 0).err().unwrap_or_else(|| panic!("accepted: {b}"));
         println!("{} {e}", b.escape_debug());
         assert!(e.starts_with("main.ku:"), "{e}")
@@ -1452,8 +1464,8 @@ fn chains_work() {
 #[test]
 fn random_chains() {
     random("KU_CHAINS", 60, |k| {
-        let (src, h) = chains::program(k);
-        Some((format!("use con\n{src}\nfn main() {{ con.putn(f()) }}\n"), h.to_string()))
+        let (src, h) = chains::program(k, "use con\n");
+        Some((format!("{src}\nfn main() {{ con.putn(f()) }}\n"), h.to_string()))
     })
 }
 fn owner(items: &str, body: &str) -> String {
@@ -2506,43 +2518,58 @@ fn compiles_itself() {
     assert!(said.contains(" functions are as before"), "{said}");
     assert_eq!((said, code), twice(d));
 }
+/// Every function of the stages that comes back to itself asks for the stack on the way, and from
+/// one that asks to the next there is no more on it than the second number of `mem.start` says:
+/// `mem.stack` lies that much above the end of the memory. An interrupt puts 12 bytes there too.
+/// Not looked at: where a mistake is written (in ku-borrow that takes more, but there is a gap nobody
+/// uses, and nothing is made after it), and what a function that is a value uses.
+#[test]
+fn the_stack_is_asked_for() {
+    let mut ends: std::collections::BTreeSet<String> = ["range.", "panic.", "oops.begin"].map(String::from).into();
+    let names = ["parse", "gen2", "lower", "opt", "borrow", "gen", "lex", "cache", "link"];
+    for (f, t) in names.iter().flat_map(|n| sources(n)) {
+        for l in t.lines().filter(|l| l.contains("-> !")) {
+            if let Some(n) = l.trim_start_matches("pub ").strip_prefix("fn ") { ends.insert(format!("{f}.{}", n.split('(').next().unwrap())); }
+        }
+    }
+    // One that nobody asks in is found, and what it takes.
+    let turn = |asks: &str| stack::look(&["a.f:", asks, "0103 3406        8  pshs  a,b", "0105 bd0100      8  jsr   a.f", "0108 3586       10  puls  a,b,pc", "", "mem.deep:", "0200 10b30000    8  cmpd  mem.stack", "0204 39          5  rts"].join("\n"), &ends);
+    assert_eq!(turn("").rounds, [["a.f"]]);
+    let f = turn("0100 bd0200      8  jsr   mem.deep");
+    assert_eq!((f.rounds.len(), f.most), (0, 6));
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let bad = std::sync::Mutex::new(vec![]);
+    std::thread::scope(|s| for _ in 0..4 {
+        s.spawn(|| while let Some(n) = names.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+            let files = sources(n);
+            // What it says there itself.
+            let below = files[0].1.lines().filter_map(|l| l.trim().strip_prefix("mem.start(")?.strip_suffix(')')?.split_once(", ")?.1.parse::<i32>().ok()).min().unwrap();
+            let rust = Project::open(&home().join("self").join(n)).unwrap().build(&Options { inline: Inline::Small, ..small() }).unwrap().list();
+            let files: Vec<_> = files.iter().map(|(n, t)| (n.as_str(), t.as_str())).collect();
+            let own = String::from_utf8(listed(n, &files, 2)["out.lst"].clone()).unwrap();
+            for (who, text) in [("by the Rust version", rust), ("by itself with -O2", own)] {
+                let f = stack::look(&text, &ends);
+                eprintln!("ku-{n} {who}: {} functions ask, {} + 12 of {below} bytes: {}{}", f.asking, f.most, f.way, if f.values.is_empty() { String::new() } else { format!("; not looked into: {}", f.values.join(" ")) });
+                for r in f.rounds { bad.lock().unwrap().push(format!("ku-{n} {who}: nobody asks in {}", r.join(" "))) }
+                if f.most + 12 > below { bad.lock().unwrap().push(format!("ku-{n} {who}: {} + 12 bytes and not {below}: {}", f.most, f.way)) }
+            }
+        });
+    });
+    let bad = bad.into_inner().unwrap();
+    assert!(bad.is_empty(), "{}", bad.join("\n"))
+}
 /// Programs that are larger and larger in one way each: where they get too large for the memory or
 /// the stack of a stage, it has to say so. It must not go on with what the stack has run into.
 fn limits(c: &Stages, who: &str) {
-    let all = |n: usize, f: &dyn Fn(usize) -> String| (0..n).map(f).collect::<String>();
-    let within = |n: usize, open: &str, last: &str, close: &str| format!("{}{last}{}", open.repeat(n), close.repeat(n));
-    let sum = |n: usize, f: &dyn Fn(usize) -> String| (0..n).map(f).collect::<Vec<_>>().join(" + ");
-    let own = |n: usize| all(n, &|k| format!("let v{k} = open({})\n", k % 5));
-    type Way<'a> = (&'a str, [usize; 2], Box<dyn Fn(usize) -> String + Sync + 'a>);
-    // What it is, how many there may be at least with -O0 and -O1 and with -O2, and the program.
-    let ways: Vec<Way> = vec![
-        ("values with owners in one expression", [54, 36], Box::new(|n| own(n) + "let n = " + &sum(n, &|k| format!("count(v{k}, 1)")) + "\nnote(n)\n")),
-        ("variables with owners", [66, 48], Box::new(own)),
-        ("terms", [94, 65], Box::new(|n| format!("a[0] = {}\nnote(a[0])\n", sum(n, &|k| format!("a[{}]", k % 8))))),
-        ("calls in a sum", [92, 63], Box::new(|n| format!("note({})\n", sum(n, &|k| format!("id({k})"))))),
-        ("long terms", [46, 46], Box::new(|n| format!("l[0] = {}\nnote(l[0] as u16)\n", sum(n, &|k| format!("l[{}]", k % 4))))),
-        ("parentheses", [23, 7], Box::new(|n| format!("note({})\n", within(n, "a[1] - (", "1", ")")))),
-        ("calls in calls", [11, 11], Box::new(|n| format!("note({})\n", within(n, "id(", "1", ")")))),
-        ("indexes in indexes", [24, 4], Box::new(|n| format!("note({})\n", within(n, "a[", "1", " & 7]")))),
-        ("conditions", [92, 60], Box::new(|n| format!("if {} {{ note(1) }}\n", (0..n).map(|k| format!("id({k}) > a[2]")).collect::<Vec<_>>().join(" && ")))),
-        ("ifs in ifs", [32, 30], Box::new(|n| within(n, "if a[3] > 2 { ", "note(1)", " }"))),
-        ("ifs behind else", [54, 29], Box::new(|n| all(n, &|k| format!("if a[1] == {k} {{ note({k}) }} else ")) + "{ note(1) }")),
-        ("loops in loops", [20, 9], Box::new(|n| within(n, "while a[3] == 1 { ", "a[3] = 2", " }") + "\nnote(a[3])")),
-        ("matches in matches", [19, 19], Box::new(|n| all(n, &|k| format!("match x {{ None => {{}}, Some(m{k}) => {{ ")) + "note(1)" + &" } }".repeat(n))),
-        ("ifs with assignments", [54, 54], Box::new(|n| all(n, &|k| format!("if a[{}] > {k} {{ a[{}] = a[{}] + {k} }} else {{ a[{}] = {k} }}\n", k % 8, (k + 1) % 8, (k + 2) % 8, (k + 3) % 8)) + "note(a[0])\n")),
-        ("statements", [113, 113], Box::new(|n| all(n, &|k| format!("a[{}] = a[{}] + {k}\n", k % 8, (k + 1) % 8)) + "note(a[0])\n")),
-    ];
-    let items = "var a: [8]u16\nvar l: [4]u32\nfn id(x: u16) -> u16 { return x + a[1] }\n";
-    let tries: Vec<(&Way, u8)> = ways.iter().flat_map(|w| [0, 1, 2].map(|l| (w, l))).collect();
+    let ways = limits::ways();
+    let tries: Vec<(&limits::Way, u8)> = ways.iter().filter(|w| w.least[0] > 0).flat_map(|w| [0, 1, 2].map(|l| (w, l))).collect();
     let next = std::sync::atomic::AtomicUsize::new(0);
     std::thread::scope(|s| for _ in 0..4 {
-        s.spawn(|| while let Some(((name, least, body), level)) = tries.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
-            let what = |n: usize| format!("{who} with -O{level}: {n} {name}");
+        s.spawn(|| while let Some((way, level)) = tries.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+            let what = |n: usize| format!("{who} with -O{level}: {n} {}", way.name);
             // Whether it was made. It has to be right, or there is a mistake that says why.
             let goes = |n: usize| {
-                let b = body(n);
-                let b = if b.contains("match x") { format!("let x: Option<u16> = Some(a[1])\n{b}") } else { b };
-                let src = owner(items, &format!("a[3] = 3\n{b}"));
+                let src = way.program(n);
                 match with(c, &[("main", &src)], *level) {
                     Ok(i) => {
                         let r = ku::compile_for(&src, &small(), project::target("fuzix").unwrap()).unwrap();
@@ -2555,7 +2582,7 @@ fn limits(c: &Stages, who: &str) {
                     }
                 }
             };
-            let least = least[*level as usize / 2];
+            let least = way.least[*level as usize / 2];
             assert!(goes(least), "{}", what(least));
             let (mut yes, mut no) = (least, least * 2);
             while no < 1000 && goes(no) { (yes, no) = (no, no * 2) }

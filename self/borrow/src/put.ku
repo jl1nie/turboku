@@ -15,18 +15,8 @@ fn w(x: u16) {
     b(u8(x >> 8))
     b(u8(x))
 }
-const FAILED: u16 = 49         // as in token.ku; its other names would only take room in ku-parse
+const FAILED: u16 = 52         // as in token.ku; its other names would only take room in ku-parse
 fn n(x: u16) { if x < 128 { b(u8(x)) } else { w(x | 0x8000) } }
-// The number of a function or a variable of the program. The first time it takes the place of where
-// it stands in its file, which nobody needs here, and it is no longer READY.
-pub fn id(s: ref sy.Sym) -> u16 {
-    if s.flags & sy.READY != 0 {
-        s.flags &= ~sy.READY
-        s.pos = file.ids
-        file.ids += 1
-    }
-    return s.pos
-}
 // Only its own file can call it, and there all is checked.
 fn closed(s: ref sy.Sym) -> bool { return s.flags & (sy.PUB | sy.EXT) == 0 && !spot.may(sy.file(s)) }
 fn is_ptr(x: u8) -> bool { return sy.k(x) == sy.PTR || sy.niche(x) == sy.PTR }
@@ -110,10 +100,10 @@ fn giver(s: ref sy.Sym) -> u8 {
     if s.flags & sy.DONE != 0 { return own_[image.node_of(s)] }
     var i: u8 = 0
     if let Some(f) = s.drops {
-        while i != some && givers[i] != id(f) { i += 1 }
+        while i != some && givers[i] != image.id(f) { i += 1 }
         if i == some {
             if i == GIVERS { spot.bad(why.TOO_MANY_AT) }
-            givers[i] = id(f)
+            givers[i] = image.id(f)
             some += 1
         }
     }
@@ -240,13 +230,7 @@ fn type(ty: u8) {
 // Into which parameters the result of a function leads, if there is a slice in it.
 fn leads(s: ref sy.Sym) {
     if !sy.has(s.ty, sy.VIEW) { return }
-    var said: u8 = 255
-    if s.flags & sy.SAID != 0 {
-        var p = sy.params(s)
-        while sy.at(p) != 0 { p = sy.param(p) }
-        said = sy.at(p + 1)
-    }
-    b(said)
+    b(if s.flags & sy.SAID != 0 { sy.at(sy.said(s)) } else { 255 })
 }
 // ---- values with an owner ----
 // The next stage looks after them. In functions that have to do with such values, or with
@@ -276,8 +260,8 @@ fn dropped(t: u8, f: ref sy.Sym) {
     if sy.has_owner(f.ty) { spot.wrong(why.TAKES_THAT_STRUCT, sy.name(f)) }
     let goes = is_mark(t)
     b(1 + u8(goes))
-    n(id(f))
-    if goes && let Some(g) = sy.sym(t).more { n(id(g)) }
+    n(image.id(f))
+    if goes && let Some(g) = sy.sym(t).more { n(image.id(g)) }
     type(f.ty)
 }
 // The number of such a type, and the first time what is in it.
@@ -324,15 +308,13 @@ fn type_of(v: ref fr.Var) -> u8 {
 }
 // Gives a number to each that is looked after.
 fn looks_after(l: Option<ref fr.Var>) {
-    var rest = l
-    while let Some(v) = rest {
+    for v in l.follow(|v| v.more) {
         v.how = 0
         if v.flags & fr.VRANGE == 0 && (v.lo == 2 || is_owned(v)) {
             if count == 250 { spot.bad(why.TOO_MANY_AT) }
             count += 1
             v.how = u8(count)
         }
-        rest = v.more
     }
 }
 // Which of them a place is in, and whether it is all of it.
@@ -344,11 +326,7 @@ pub fn spell(n: u16) {
     file.text(spot.spell(n))
 }
 fn items(l: Option<ref fr.Item>) {
-    var k: u16 = 0
-    for a in fr.items(l) {
-        k += 1
-    }
-    n(k)
+    n(fr.items(l).count())
     for a in fr.items(l) {
         ex(a.a)
     }
@@ -496,7 +474,7 @@ fn ex(all: ref fr.Node) {
                 which(e)
             }
             fr.GLOB => {
-                n(id(fr.as_sym(e.a)))
+                n(image.id(fr.as_sym(e.a)))
                 n(e.val)
             }
             fr.DEREF => {
@@ -505,7 +483,7 @@ fn ex(all: ref fr.Node) {
             }
             fr.CALLV => items(fr.as_call(e).args)
             fr.CALL => {
-                n(id(fr.as_call(e).what))
+                n(image.id(fr.as_call(e).what))
                 leads(fr.as_call(e).what)
                 items(fr.as_call(e).args)
             }
@@ -538,7 +516,10 @@ fn ex(all: ref fr.Node) {
 fn apart(s: ref fr.St, from: Option<ref fr.Node>) -> Option<ref fr.Node> {
     if s.op == fr.APART {
         let v = fr.as_var(s.a.a)
-        if v.how != 0 && (from == Some(s.a.a) || sy.k(type_of(v)) == sy.STRUCT && sy.sym(type_of(v)).flags & sy.OWN != 0) { gone(v, false) }
+        if v.how == 0 { return from }
+        let k = sy.k(type_of(v))
+        // What has no place goes with all its parts.
+        if from == Some(s.a.a) || k == sy.STRUCT && sy.sym(type_of(v)).flags & sy.OWN != 0 || s.val != 0 && v.name == 0 && k != sy.ENUM { gone(v, u8(s.val != 0)) }
         return from
     }
     if s.op != fr.INIT { return None }
@@ -557,8 +538,8 @@ fn block(all: Option<ref fr.St>) {
         var from: Option<ref fr.Node> = None
         for s in sts(l) {
             if s.ty != 0 && s.ty != fr.NEW { on_line(s.ty) }
-            if s.op == fr.IF && s.next == None { last = Some(chosen(s)) } else if s.op <= fr.NEVER || sy.owns && fr.as_var(s.a.a).how != 0 { stmt(s) }
-            if s.op == fr.OVER { gone(fr.as_var(s.a.a), true) }
+            if s.op == fr.IF && s.next == None { last = Some(chosen(s)) } else if s.op <= fr.NEVER || s.op == fr.PUTS || sy.owns && fr.as_var(s.a.a).how != 0 { stmt(s) }
+            if s.op == fr.OVER { gone(fr.as_var(s.a.a), 2) }
             if sy.owns { from = apart(s, from) }
         }
         ends += 1
@@ -586,13 +567,13 @@ fn chosen(s: ref fr.St) -> ref fr.Loop {
     block(l.body)
     return l
 }
-// Its block ends, or it was taken apart.
-fn gone(v: ref fr.Var, over: bool) {
+// Its block ends: 2, or it was taken apart; 1: not all parts with an owner have a name.
+fn gone(v: ref fr.Var, how: u8) {
     if v.flags & fr.VADDR == 0 && (!sy.owns || v.how == 0) { return }
     b(fr.SCOPE)
     n(v.id)
     if v.flags & fr.VCAUGHT != 0 { n(v.hi) } else { b(0) }
-    n(if over { sy.size(v.ty) } else { 0 })
+    b(how)
 }
 fn maybe(a: Option<ref fr.Node>) { if let Some(e) = a { ex(e) } else { b(0) } }
 // main says what is wrong when all else is done.
@@ -606,10 +587,10 @@ fn stmt(s: ref fr.St) {
         block(chosen(s).step)
         return
     }
-    b(s.op)
+    b(if s.op == fr.PUTS { fr.SET } else { s.op })
     match s.op {
-        fr.SET | fr.INIT => {
-            more(s.val)
+        fr.SET | fr.INIT | fr.PUTS => {
+            more(u8(s.op == fr.PUTS || s.op == fr.INIT && s.val != 0))
             ex(s.a)
             ex(s.b)
         }
@@ -635,22 +616,21 @@ fn stmt(s: ref fr.St) {
 
 // ---- functions and variables ----
 pub var called: []u8 = ""
+pub var takes: u16              // and its parameters: see sy.params
 pub fn heading(kind: u8, s: ref sy.Sym) {
     file.byte(kind)
-    file.num(id(s))
+    file.num(image.id(s))
     file.text(called)
 }
 fn result(ty: u8) { file.byte(min(sy.width(ty), 4) | u8(is_ptr(ty)) << 3) }
 // Where each variable that is used by closures is among those of its function.
 fn offsets(first: Option<ref fr.Var>) {
     var o: u16 = 0
-    var rest = first
-    while let Some(v) = rest {
+    for v in first.follow(|v| v.more) {
         if v.flags & fr.VCAUGHT != 0 {
             v.hi = o
             o += sy.size(v.ty)
         }
-        rest = v.more
     }
 }
 var last: u16                   // its last line
@@ -688,8 +668,7 @@ var itself: Option<ref sy.Sym>
 var line: u16                   // where it starts
 var place: u16                  // the number of the closure to write, when it is not the function itself
 fn table(first: Option<ref fr.Var>, result: Option<ref fr.Var>, env: Option<ref fr.Var>) {
-    var rest = first
-    while let Some(v) = rest {
+    for v in first.follow(|v| v.more) {
         let param = v.flags & fr.VPARAM != 0
         let caught = v.flags & fr.VCAUGHT != 0
         if !caught || param {
@@ -697,14 +676,13 @@ fn table(first: Option<ref fr.Var>, result: Option<ref fr.Var>, env: Option<ref 
             var m = v.flags & 0x38 | (v.flags & fr.VMUT) << 1
             if caught { m &= 0x32 }
             m |= (v.flags & fr.VLENT) << 1
-            b(m | u8(v.name != 0) << 7 | u8(rest == result) << 6 | u8(rest == env && param))
+            b(m | u8(v.name != 0) << 7 | u8(Some(v) == result) << 6 | u8(Some(v) == env && param))
             if v.flags & fr.VRANGE != 0 {
                 w(v.lo)
                 w(v.hi)
             }
             if v.name != 0 { n(v.name) }
         }
-        rest = v.more
     }
     if room != 0 {
         b(MEMORY)
@@ -712,22 +690,19 @@ fn table(first: Option<ref fr.Var>, result: Option<ref fr.Var>, env: Option<ref 
         b(fr.VADDR)
     }
     // Then those that are in there.
-    rest = first
-    while let Some(v) = rest {
+    for v in first.follow(|v| v.more) {
         if v.flags & fr.VCAUGHT != 0 {
-            b(1 | (v.flags & 3) << 1 | u8(v.name != 0) << 7 | u8(rest == env) << 3)
+            b(1 | (v.flags & 3) << 1 | u8(v.name != 0) << 7 | u8(Some(v) == env) << 3)
             type(v.ty)
             n(v.hi)
             if v.name != 0 { n(v.name) }
         }
-        rest = v.more
     }
     b(0)
 }
 fn outer(first: Option<ref fr.Var>) {
     // Parameters that closures use come elsewhere first.
-    var rest = first
-    while let Some(v) = rest {
+    for v in first.follow(|v| v.more) {
         if v.flags & fr.VCAUGHT != 0 {
             if v.flags & fr.VPARAM != 0 {
                 b(fr.INIT)
@@ -745,13 +720,11 @@ fn outer(first: Option<ref fr.Var>) {
             }
             v.id = shared
         }
-        rest = v.more
     }
 }
 fn kept(first: Option<ref fr.Var>) {
     // The variables that are looked after: their names and where they are.
-    var rest = first
-    while let Some(v) = rest {
+    for v in first.follow(|v| v.more) {
         if v.how != 0 {
             b(v.how)
             b(v.flags & fr.VPARAM)
@@ -761,22 +734,19 @@ fn kept(first: Option<ref fr.Var>) {
             if v.flags & fr.VLENT != 0 { e = fr.one(fr.DEREF, type_of(v), e) }
             ex(e)
         }
-        rest = v.more
     }
     b(0)
 }
 fn one(first: Option<ref fr.Var>, body: Option<ref fr.St>, ret: u8, result: Option<ref fr.Var>, env: Option<ref fr.Var>) {
     var k: u16 = 0
     room = 0
-    var rest = first
-    while let Some(v) = rest {
+    for v in first.follow(|v| v.more) {
         let caught = v.flags & fr.VCAUGHT != 0
         if caught { room += sy.size(v.ty) }
         if !caught || v.flags & fr.VPARAM != 0 {
             v.id = k
             k += 1
         }
-        rest = v.more
     }
     shared = k
     spot.line = line
@@ -812,13 +782,13 @@ pub fn outside(s: ref sy.Sym) {
     heading('X', s)
     result(s.ty)
     var k: u8 = 0
-    var p = sy.params(s)
+    var p = takes
     while sy.at(p) != 0 {
         p = sy.param(p)
         k += 1 + u8(sy.phow == 0 && sy.width(sy.pty) >= 4)
     }
     file.byte(k)
-    p = sy.params(s)
+    p = takes
     while sy.at(p) != 0 {
         p = sy.param(p)
         let w = sy.width(sy.pty)

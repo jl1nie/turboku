@@ -11,7 +11,6 @@ The chapter numbers are numbers of topics, shared with the other documents that 
 `tests/rules/` has examples for each rule of `LANGUAGE.md` (how they are written is in `tests/rules/README.md`). The answers were decided from the rules, not copied from the output of a compiler.
 
 ```
-cargo test --release                                      # everything
 cargo test --release --test rules                         # examples of the rules, Rust version, 4 settings
 cargo test --release --test selfhost what_the_spec_says   # examples of the rules, ku version, -O0 -O1 -O2
 ```
@@ -26,13 +25,17 @@ Only the following may differ.
 | Mistakes in unused functions appear in the ku version only with `-c` | To keep ordinary compilation from taking longer |
 | Only the Rust version gives the note about large copies (chapter 9 of `IMPLEMENTATION.md`) | It is not a mistake |
 | Up to 200 types in one function, 65,535 bytes of tokens in one source file (about 60KB of source), how deep expressions nest, running out of memory | To fit in 64KB. Beyond that it says why and stops; it never makes something wrong |
+| These ends of a `for` are an error: `65536` for a `u16`; `-32768..32768` with `.rev()`, or where nothing says that it is `i16` | The numbers need more than 16 bits there |
 | The instructions in the result | They are searched for differently. The answers are the same |
 | `extern fn` is only `os.sys` and the `catch` used by the compiler itself | The ku version has no assembler |
 
 ### How it is checked
 
+This is what concerns both versions. What is checked altogether, how to run it and how far it goes is in [TESTING.md](TESTING.md).
+
 - Random programs and the examples are turned into trees by the early stages of the Rust version and compiled by the later stages in ku, and the results of running them are compared (`tests/stages.rs`).
 - They are also compiled from source entirely by the stages in ku and compared, and with `-O1` and with `-O2` they compile themselves twice to check that the result is the same. It is run as a single command too (`tests/selfhost.rs`).
+- Whole programs made by chance are compared with an interpreter that follows `LANGUAGE.md` and uses neither compiler (`tests/compare.rs`).
 - The examples for each rule are compiled and run with both versions. The answers were decided from `LANGUAGE.md`, not copied from the output of one version. Which example goes with which rule is in `tests/rules/` (how they are written is in `tests/rules/README.md`).
 - Reads and writes of devices are checked by the order seen by a device placed in the imitated environment (`tests/common/device.rs`).
 - The stages of the compiler are `unsafe`, so touching memory outside what was allocated would normally go unnoticed. For the tests, stages are made that leave a gap at each allocation and stop on the spot when a gap is touched (`tests/common/fences.ku`). The examples of the rules and the random programs are compiled with these.
@@ -79,7 +82,7 @@ Random sets of functions that return failures to each other, and `print` and `fo
 
 ## 27. Range checks
 
-`tests/ranges.rs` and `tests/selfhost.rs` have tables of examples that stop, and of examples whose checks disappear. In addition, random programs are run side by side with ones where all checks were left in, to check that they do the same.
+`tests/ranges.rs` and `tests/selfhost.rs` have tables of examples that stop, and of examples whose checks disappear. In addition, random programs are run side by side with ones where all checks were left in, to check that they do the same. `tests/common/touch.rs` has all ways to use an element, each with an index outside, and `tests/compare.rs` makes small functions full of indexes and knows by itself which numbers lead outside ([TESTING.md](TESTING.md)).
 
 ## 28. Nodes
 

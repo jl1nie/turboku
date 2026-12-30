@@ -487,6 +487,13 @@ impl Make<'_, '_> {
             self.ev(K::Call(Some(d), vec![]), line);
         }
     }
+    /// Parts without a name are cleaned up where it is taken apart.
+    fn unnamed(&mut self, e: &TE, f: &[Ty], binds: &[(V, usize)]) {
+        if f.iter().enumerate().any(|(n, t)| self.f.cx.own(&self.f.res(t)) && !binds.iter().any(|b| b.1 == n)) {
+            let v = if let TEK::Local(v) = e.k { vec![v] } else { vec![] };
+            self.ends(&e.ty.clone(), &v, e.line)
+        }
+    }
     /// It was taken apart: nobody cleans up what was in it.
     fn empties(&mut self, e: &TE) {
         if let TEK::Local(v) = e.k
@@ -521,6 +528,10 @@ impl Make<'_, '_> {
             out.push(Src::Loan(Loan { of, part: deeper(part), change: self.is_mut(t) == Some(true), line, pick: 0 }))
         }
         out
+    }
+    /// A pointer that has no name in the source.
+    fn hidden(&self, e: &TE) -> bool {
+        matches!((&e.k, self.f.res(&e.ty)), (TEK::Local(v), Ty::Ptr(_)) if self.f.vars[*v].name.starts_with('.'))
     }
     fn is_mut(&self, t: &Ty) -> Option<bool> {
         if let Ty::Slice(_, m) = self.f.res(t) { Some(m) } else { None }
@@ -686,6 +697,8 @@ impl Make<'_, '_> {
                 self.ev(K::Join, line);
                 vec![]
             }
+            // How far a chain has come: nobody looks at what is there.
+            TEK::Bin(BinOp::Ne, a, b) if self.hidden(a) && self.hidden(b) => vec![],
             TEK::Bin(_, a, b) => {
                 let mut s = self.val(a);
                 s.extend(self.val(b));
@@ -925,7 +938,8 @@ impl Make<'_, '_> {
         }
     }
     /// The same for a place that is read. What is read through a pointer is what the variable has
-    /// to which that leads; a copy of a slice to read has nothing else.
+    /// to which that leads; a copy has nothing of the pointer, but what is done through it is done in
+    /// the name of that.
     fn read(&mut self, e: &mut TE, copy: bool) -> (Option<Spot>, Vals) {
         let (r, mut src) = self.place(e);
         if self.views(&e.ty)
@@ -934,8 +948,8 @@ impl Make<'_, '_> {
             && self.mine(w)
         {
             self.ev(K::Use(w), e.line);
-            if copy && self.is_mut(&e.ty) != Some(true) {
-                src.clear()
+            if copy {
+                src = vec![Src::From(v)]
             }
             src.push(Src::Var(w))
         }
@@ -1028,6 +1042,8 @@ impl Make<'_, '_> {
                 self.begun.push(v);
                 let line = e.line;
                 let how = if self.part && e.place() { self.is_mut(&l.ty).map(|_| false) } else { self.is_mut(&l.ty) };
+                // What is done through a pointer counts where it is done.
+                let how = if matches!(self.f.res(&l.ty), Ty::Ptr(_)) { Some(false) } else { how };
                 let s = self.val(e);
                 self.gets(v);
                 // What is done through a pointer that stays the same is done to what it leads to.
@@ -1147,7 +1163,8 @@ impl Make<'_, '_> {
                         // What a variable has in it, or what somebody else has there.
                         let src = match s.leads.get(&p) {
                             Some((Root::Local(w), _)) if how != Some(true) => vec![Src::Var(*w)],
-                            _ => s.copied(from, there, &t, line),
+                            // What is done through it is done in the name of the one that goes along there.
+                            _ => [s.copied(from, there, &t, line), vec![Src::From(p)]].concat(),
                         };
                         s.ev(K::Def(x, src, true, how), line);
                     }
@@ -1185,7 +1202,13 @@ impl Make<'_, '_> {
                 let (from, had) = (self.cur.clone(), self.held.clone());
                 let (mut ends, mut ways) = (vec![], vec![]);
                 let id = self.evs.len();
-                for (_, binds, b) in arms {
+                let all: Vec<Vec<Ty>> = match self.f.res(&e.ty) {
+                    Ty::Enum(i, a) => self.f.cx.enums[i].variants.iter().map(|v| v.1.iter().map(|t| subst(t, &a)).collect()).collect(),
+                    _ => vec![],
+                };
+                let mut left = !*full;
+                for (tags, binds, b) in arms {
+                    left |= !binds.iter().any(|b| self.owns(b.0));
                     self.cur = from.clone();
                     self.held = had.clone();
                     for (v, at) in binds.iter() {
@@ -1224,6 +1247,7 @@ impl Make<'_, '_> {
                         }
                     }
                     if binds.iter().any(|b| self.owns(b.0)) {
+                        self.unnamed(e, &all[tags[0] as usize], binds);
                         self.empties(e)
                     }
                     self.way(b, &mut ways);
@@ -1237,7 +1261,10 @@ impl Make<'_, '_> {
                 }
                 self.cur = ends;
                 self.ev(K::Join, line);
-                self.meet(&ways, line)
+                self.meet(&ways, line);
+                if left && !e.place() {
+                    self.ends(&e.ty.clone(), &[], line)
+                }
             }
             TS::Take(e, binds) => {
                 let line = e.line;
@@ -1257,8 +1284,11 @@ impl Make<'_, '_> {
                         self.ev(K::Def(*v, src, true, how), line);
                     }
                 }
-                let whole = matches!(self.f.res(&e.ty), Ty::Struct(i, _) if self.f.cx.structs[i].own);
-                if whole || binds.iter().any(|b| self.owns(b.0)) {
+                let Ty::Struct(i, a) = self.f.res(&e.ty) else { unreachable!() };
+                let d = &self.f.cx.structs[i];
+                let f: Vec<Ty> = d.fields.iter().map(|f| subst(&f.1, &a)).collect();
+                if d.own || !e.place() || binds.iter().any(|b| self.owns(b.0)) {
+                    self.unnamed(e, &f, binds);
                     self.empties(e)
                 }
             }

@@ -47,7 +47,7 @@ pub fn find(name: []u8) -> u8 {
         p = behind(parts[i])
     }
     let n = min(name.len, wanted.len)
-    for i in 0..n { wanted[i] = name[i] }
+    for (i, x) in name[..n].enumerate() { wanted[i] = x }
     say.where = wanted[..n]
     say.bad("there is no such part: it is wanted")
 }

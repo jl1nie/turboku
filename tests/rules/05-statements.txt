@@ -197,3 +197,92 @@ fn main() { var a: [2]E }
 enum E { F(fn()), N(u8) }
 var g: E
 fn main() { }
+# 5 範囲の終わりは、型の最大値より1大きくてよい
+= 255 254 253 252 251 250 
+fn f(x: u8) { print("{x} ") }
+fn main() { for i in (250..256).rev() { f(i) } }
+= 256 32640
+fn main() { var n: u16 = 0
+ var s: u16 = 0
+ for i in (0..256).rev() { let k: u8 = i
+  n += 1
+  s += u16(k) }
+ print("{n} {s}") }
+= -128 127 256
+fn f(x: i8) { if x == -128 || x == 127 { print("{x} ") } }
+fn main() { var n: u16 = 0
+ for i in -128..128 { f(i)
+  n += 1 }
+ print("{n}") }
+= 127 -128 256
+fn f(x: i8) { if x == -128 || x == 127 { print("{x} ") } }
+fn main() { var n: u16 = 0
+ for i in (-128..128).rev() { f(i)
+  n += 1 }
+ print("{n}") }
+= 32767 32766 32765 
+fn f(x: i16) { print("{x} ") }
+fn main() { for i in (32765..32768).rev() { f(i) } }
+= 255 155 55 
+fn f(x: u8) { print("{x} ") }
+fn main() { for i in (0..256).rev().step_by(100) { f(i) } }
+= -128 -28 72 
+fn f(x: i8) { print("{x} ") }
+fn main() { for i in (-128..128).step_by(100) { f(i) } }
+= 255 1 254 2 253 3 
+var a: [3]u8 = [1, 2, 3]
+fn f(x: u8) { print("{x} ") }
+fn main() { for (v, i) in a.zip((0..256).rev()) { f(i)
+ f(v) } }
+= -3 -4 -5 1 0 -1 -2 
+fn f(x: i8) { print("{x} ") }
+fn main() { for i in (-5..-2).rev() { f(i) }
+ for i in (-2..2).rev() { f(i) }
+ for i in (3..-2).rev() { f(i) } }
+! 2 number
+fn f(x: u8) { print("{x} ") }
+fn main() { for i in (250..257).rev() { f(i) } }
+! 2 number
+fn f(x: i8) { print("{x} ") }
+fn main() { for i in 120..129 { f(i) } }
+! 2 number
+fn f(x: i8) { print("{x} ") }
+fn main() { for i in -129..0 { f(i) } }
+! 2 number
+fn f(x: u8) { print("{x} ") }
+fn main() { for i in 256..256 { f(i) } }
+# 5.12 宣言も、行の終わりか ; で終わる。型の宣言のあとには、次の宣言が続いてもよい
+! 1 syntax
+var a: u8 = 3 foo
+fn main() { print("{a}") }
+! 1 syntax
+var a: u8 foo
+fn main() { print("{a}") }
+! 1 syntax
+let a: [2]u8 = [1, 2] 5
+fn main() { print("{a[0]}") }
+! 1 syntax
+let a: []u8 = "abc" "d"
+fn main() { print("{a}") }
+! 1 syntax
+var a: u8 = 3, 4
+fn main() { print("{a}") }
+! 1 syntax
+const A: u8 = 3 4
+fn main() { print("{A}") }
+! 1 syntax
+const A: u8 = 3 + 1 foo
+fn main() { print("{A}") }
+! 1 syntax
+struct A { x: u8 } foo
+fn main() { }
+! 1 syntax
+enum A { X, Y } foo
+fn main() { }
+= 2 1 3 4 5
+struct A { x: u8 } struct B { y: u8 } enum C { X, Y } fn f() -> u8 { return 1 }
+struct D { x: u8 }; var a: u8 = 3; const E: u8 = 4; const F = 5
+fn main() {
+    let b = B(2)
+    print("{b.y} {f()} {a} {E} {F}")
+}

@@ -274,7 +274,7 @@ pub(crate) struct Cx {
     pub structs: Vec<StructDef>,
     struct_ids: HashMap<String, usize>,
     pub enums: Vec<EnumDef>,
-    enum_ids: HashMap<String, usize>,
+    pub(crate) enum_ids: HashMap<String, usize>,
     /// Type parameters of the definition being read.
     tparams: Vec<String>,
     /// Without a value as long as that is not worked out.
@@ -1328,9 +1328,12 @@ impl Cx {
             out.push(Datum::Str(self.strs.len() - 1));
             return Ok(());
         }
-        if let (EK::Str(s), Ty::Slice(p, _)) = (&e.k, t)
+        if let (EK::Str(s), Ty::Slice(p, m)) = (&e.k, t)
             && **p == Ty::U8
         {
+            if *m && !s.is_empty() {
+                self.view(e.line, "this is only a view to read; to write through it takes a []mut")
+            }
             self.strs.push(s.clone());
             out.push(Datum::Str(self.strs.len() - 1));
             out.extend((s.len() as u16).to_be_bytes().map(Datum::Byte));
@@ -1442,6 +1445,9 @@ pub(crate) struct FnCx<'a> {
     pub(crate) loops: u32,
     /// In a closure of a chain: 'return' stands only at its end.
     pub(crate) chained: bool,
+    /// What the loop of a chain still does behind the turn, and whether a filter is around.
+    pub(crate) behind: Vec<TS>,
+    pub(crate) sieved: bool,
     ret: Ty,
     /// What the last statement of the next block has to give, if anything, and where that goes:
     /// into a variable, or back to the caller.
@@ -1496,7 +1502,7 @@ impl<'a> FnCx<'a> {
             late: false,
             making: false,
             cx, slots: vec![], vars: vec![], scope: vec![vec![]], lits: vec![], ranges: vec![],
-            loops: 0, chained: false, ret: Ty::Void, sink: None, goal: None, outlet: None, left: false, ivars: vec![], out: None, boxed: vec![], split: vec![],
+            loops: 0, chained: false, behind: vec![], sieved: false, ret: Ty::Void, sink: None, goal: None, outlet: None, left: false, ivars: vec![], out: None, boxed: vec![], split: vec![],
             clos: vec![], level: 0, at_hand: vec![], pairs: HashMap::new(), caught: vec![], block_var: None, first: 0, envs: vec![], up: vec![], used: vec![],
         }
     }
@@ -1610,7 +1616,7 @@ impl<'a> FnCx<'a> {
         }
         for (t, lo, hi, line) in &self.ranges {
             let t = self.res(t);
-            if *lo < t.range().0 || *hi - 1 > t.range().1 {
+            if !(t.range().0..=t.range().1).contains(lo) || *hi - 1 > t.range().1 {
                 return err(*line, format!("range {lo}..{hi} does not fit in {}", self.cx.show(&t)));
             }
         }
@@ -1777,17 +1783,21 @@ impl<'a> FnCx<'a> {
                 self.slots[*x] = Slot::Is((*t).clone());
                 true
             }
-            (Ty::Ptr(x), Ty::Ptr(y)) | (Ty::Slice(x, _), Ty::Slice(y, _)) => self.unify(x, y),
-            (Ty::List(n, x), Ty::List(m, y)) => n == m && self.unify(x, y),
-            (Ty::Arr(n, x), Ty::Arr(m, y)) => n == m && self.unify(x, y),
+            (Ty::Ptr(x), Ty::Ptr(y)) | (Ty::Slice(x, _), Ty::Slice(y, _)) => self.alike(x, y),
+            (Ty::List(n, x), Ty::List(m, y)) => n == m && self.alike(x, y),
+            (Ty::Arr(n, x), Ty::Arr(m, y)) => n == m && self.alike(x, y),
             (Ty::Fn(x), Ty::Fn(y)) => {
-                x.lent == y.lent && x.params.len() == y.params.len() && x.params.iter().zip(&y.params).all(|(x, y)| self.unify(x, y)) && (x.ret == y.ret || self.unify(&x.ret, &y.ret))
+                x.lent == y.lent && x.params.len() == y.params.len() && x.params.iter().zip(&y.params).all(|(x, y)| self.alike(x, y)) && (x.ret == y.ret || self.alike(&x.ret, &y.ret))
             }
             (Ty::Struct(i, x), Ty::Struct(j, y)) | (Ty::Enum(i, x), Ty::Enum(j, y)) => {
-                std::mem::discriminant(&a) == std::mem::discriminant(&b) && i == j && x.iter().zip(y.iter()).all(|(x, y)| self.unify(x, y))
+                std::mem::discriminant(&a) == std::mem::discriminant(&b) && i == j && x.iter().zip(y.iter()).all(|(x, y)| self.alike(x, y))
             }
             _ => a == b,
         }
+    }
+    /// The same inside another type, where a slice to write through and one to read are not.
+    fn alike(&mut self, a: &Ty, b: &Ty) -> bool {
+        !matches!((self.res(a), self.res(b)), (Ty::Slice(_, x), Ty::Slice(_, y)) if x != y) && self.unify(a, b)
     }
     pub(crate) fn agg(&self, t: &Ty) -> bool {
         self.cx.agg(&self.res(t))
@@ -1831,10 +1841,22 @@ impl<'a> FnCx<'a> {
         if self.unify(&have, &w) {
             return Ok(e);
         }
-        self.differ(e, &have, &w)
+        // What is made here can be made for what is wanted, one value at a time.
+        let (k, args, line) = match (e, &have, &w) {
+            (TE { k: TEK::Make(k, args), line, .. }, Ty::Struct(a, _), Ty::Struct(b, _)) if a == b => (k, args, line),
+            (TE { k: TEK::Make(k, args), line, .. }, Ty::Enum(a, _), Ty::Enum(b, _)) if a == b => (k, args, line),
+            (e, ..) => return self.differ(e, &have, &w),
+        };
+        let f = match (&w, k) {
+            (Ty::Enum(id, a), Some(t)) => self.cx.enums[*id].variants[t].1.iter().map(|t| subst(t, a)).collect(),
+            (Ty::Struct(id, a), _) => self.cx.structs[*id].fields.iter().map(|f| subst(&f.1, a)).collect(),
+            _ => vec![],
+        };
+        let args = args.into_iter().zip(&f).map(|(x, t)| self.fit(x, t)).collect::<Res<Vec<TE>>>()?;
+        Ok(TE { k: TEK::Make(k, args), ty: w, line })
     }
     /// Whether what this slice shows may be written through it.
-    fn may_change(&self, e: &TE) -> bool {
+    pub(crate) fn may_change(&self, e: &TE) -> bool {
         fn from(c: &FnCx, e: &TE, b: &[TS]) -> bool {
             match &e.k {
                 TEK::Do(b, x) => from(c, x, b),
@@ -1842,7 +1864,8 @@ impl<'a> FnCx<'a> {
                 // Nothing can be written into nothing.
                 TEK::Str(n) => c.cx.strs[*n].is_empty(),
                 TEK::Addr(a) => c.writable(a).is_ok(),
-                TEK::Local(v) => {
+                // Of one that is set later nobody knows what it shows then.
+                TEK::Local(v) if b.iter().all(|s| matches!(s, TS::Init(..) | TS::Expr(_) | TS::Decl(_) | TS::End(_) | TS::Point(_))) || !matches!(c.res(&e.ty), Ty::Slice(..)) => {
                     if let Some(x) = b.iter().find_map(|s| match s { TS::Init(TE { k: TEK::Local(x), .. }, e) if x == v => Some(e), _ => None }) {
                         return from(c, x, b);
                     }
@@ -1856,7 +1879,15 @@ impl<'a> FnCx<'a> {
     fn differ(&self, e: TE, have: &Ty, w: &Ty) -> Res<TE> {
         let show = |t: &Ty| if matches!(t, Ty::Var(_)) && self.is_int(t) { "an integer".into() } else { self.cx.show(t) };
         let (h, w2) = (show(&self.res(have)), show(&self.res(w)));
-        let hint = if have.int() && w.int() { format!("; write {w2}(...) to convert") } else { String::new() };
+        // One to write through goes where one to read is wanted, but not inside of something.
+        let inner = |t: &Ty| if let Ty::Struct(_, a) | Ty::Enum(_, a) = self.res(t) { a.first().map(|t| self.res(t)) } else { None };
+        let hint = if have.int() && w.int() {
+            format!("; write {w2}(...) to convert")
+        } else if let (Some(Ty::Slice(_, true)), Some(Ty::Slice(_, false))) = (inner(have), inner(w)) {
+            "; that is another type, so take the value out and make a new one here, like Some(s)".into()
+        } else {
+            String::new()
+        };
         err(e.line, format!("expected {w2}, found {h}{hint}"))
     }
     pub(crate) fn declare(&mut self, name: &str, ty: Ty, mutable: bool, line: u32) -> V {
@@ -1866,6 +1897,9 @@ impl<'a> FnCx<'a> {
         v
     }
     fn lookup(&self, n: &str) -> Option<V> {
+        if n == "_" {
+            return None;
+        }
         self.scope.iter().rev().flat_map(|s| s.iter().rev()).find(|(m, _)| m == n).map(|x| x.1)
     }
     fn block(&mut self, b: &[Stmt]) -> Res<Vec<TS>> {
@@ -2001,7 +2035,7 @@ impl<'a> FnCx<'a> {
             return err(line, format!("a text behind ? needs a function that returns a Result<..., Error>, but this one returns {}", self.cx.show(&ret)));
         }
         let same = match &ret {
-            Ty::Enum(r, a) => *r == id && (opt || self.unify(&a[1], &targs[1])),
+            Ty::Enum(r, a) => *r == id && (opt || self.alike(&a[1], &targs[1])),
             _ => false,
         };
         if opt && fails && text.is_none() {
@@ -2352,6 +2386,14 @@ impl<'a> FnCx<'a> {
                     None if self.cx.points(&t) => return err(line, self.cx.unset(name, &t)),
                     None => None,
                 };
+                // Nobody has the value.
+                let init = match init {
+                    Some(e) if name == "_" => {
+                        out.push(TS::Expr(e));
+                        return Ok(());
+                    }
+                    e => e,
+                };
                 let v = self.declare(name, t.clone(), *mutable, line);
                 if to
                     && let Some(TE { k: TEK::Addr(a), .. }) = &init
@@ -2401,7 +2443,10 @@ impl<'a> FnCx<'a> {
                 let mut r = self.wanted(r, &l.ty)?;
                 let l = if op.is_some() && checked(&l) {
                     // The value first, then the index, once.
-                    if r.calls() {
+                    if l.acts() && !matches!(r.k, TEK::Int(_)) {
+                        let t = r.ty.clone();
+                        r = self.fresh_var(r, t, line, out)
+                    } else if r.calls() {
                         r = self.once(r, out)
                     }
                     let l = self.steady(l, out);
@@ -2502,7 +2547,7 @@ impl<'a> FnCx<'a> {
             SK::Chain { pat, over, body } => self.for_chain(pat, over, body, line, out)?,
             SK::Each { var, by_ref: false, arr, body } if matches!(arr.k, EK::Range(..)) || {
                 let (base, steps) = crate::chain::steps(arr);
-                !steps.is_empty() && self.is_source(&base)
+                if steps.is_empty() { matches!(arr.k, EK::Addr(_)) && self.is_source(&base) } else { self.starts(&base, steps[0].0) }
             } => self.for_chain(&ast::Pat::Name(var.clone()), arr, body, line, out)?,
             SK::Each { var, by_ref, arr, body } => {
                 let a = self.expr(arr)?;
@@ -2919,6 +2964,11 @@ impl<'a> FnCx<'a> {
                     },
                     Ty::List(..) => self.item(a, i),
                     Ty::Slice(t, _) => {
+                        if let TEK::Int(v) = i.k
+                            && !(0..65535).contains(&v)
+                        {
+                            return err(line, format!("index {v} is outside the slice"));
+                        }
                         // Its address and its length belong together, whatever the index does.
                         let (a, i) = if free { (a, i) } else {
                             let (a, again) = if !a.calls() && !i.calls() || matches!(a.k, TEK::Local(v) if !self.moves_on(v, &[&i])) { (a.clone(), a) } else {
@@ -3114,8 +3164,9 @@ impl<'a> FnCx<'a> {
                 return err(a.line, format!("'{n}' takes this as &{}{}; write & and the variable", if write { "mut " } else { "" }, self.cx.show(want)));
             };
             let x = self.expr(x)?;
-            if !self.unify(&x.ty, want) {
-                return err(a.line, format!("expected {}, found {}", self.cx.show(want), self.cx.show(&self.res(&x.ty))));
+            if !self.alike(&x.ty, want) {
+                let have = x.ty.clone();
+                return self.differ(TE { line: a.line, ..x }, &have, want).map(|_| vec![]);
             }
             if !x.place() {
                 return err(a.line, "& needs something in memory");
@@ -3211,6 +3262,16 @@ impl<'a> FnCx<'a> {
         }
         let (ty, line) = (e.ty.clone(), e.line);
         self.fresh_var(e, ty, line, first)
+    }
+    /// The same, and nothing changes it later on.
+    pub(crate) fn still_once(&mut self, e: TE, first: &mut Vec<TS>) -> TE {
+        match e.k {
+            TEK::Local(v) if self.vars[v].mutable => {
+                let (ty, line) = (e.ty.clone(), e.line);
+                self.fresh_var(e, ty, line, first)
+            }
+            _ => self.once(e, first),
+        }
     }
     pub(crate) fn fresh_var(&mut self, e: TE, ty: Ty, line: u32, first: &mut Vec<TS>) -> TE {
         let v = self.declare(".t", ty.clone(), true, line);
@@ -3321,6 +3382,7 @@ impl<'a> FnCx<'a> {
             t => return err(line, format!("[ .. ] takes a part of an array, a slice, a list or what a pointer points to, found {}", self.cx.show(&t))),
         };
         let lo = match lo {
+            Some(e) if matches!(e.k, TEK::Local(v) if hi.as_ref().is_some_and(|h| self.moves_on(v, &[h]))) => Some(self.fresh_var(e, Ty::U16, line, &mut first)),
             Some(e) => Some(self.once(e, &mut first)),
             None => None,
         };
@@ -4011,7 +4073,7 @@ impl<'a> FnCx<'a> {
                 }
             }
             // The value first, then the place and what it holds.
-            TS::Update(l, e) if l.calls() && matches!(&e.k, TEK::Bin(_, _, r) if r.calls()) => {
+            TS::Update(l, e) if matches!(&e.k, TEK::Bin(_, _, r) if l.calls() && r.calls() || l.acts() && !matches!(r.k, TEK::Int(_) | TEK::Is(..))) => {
                 let TEK::Bin(op, a, r) = &e.k else { unreachable!() };
                 let v = if self.res(&r.ty).wide() {
                     let (h, l) = self.wide(r)?;

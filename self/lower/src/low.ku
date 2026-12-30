@@ -213,9 +213,7 @@ fn call(what: u16, args: Option<ref fr.Item>, ty: u8) {
     for a in fr.items(args) { ex(a.a) }
 }
 fn count(l: Option<ref fr.Item>) -> u16 {
-    var k: u16 = 0
-    for a in fr.items(l) { k += 1 }
-    return k
+    return fr.items(l).count()
 }
 fn env_of(args: Option<ref fr.Item>) -> u16 {
     var last = false

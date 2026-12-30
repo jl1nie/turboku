@@ -25,8 +25,7 @@ pub fn unnamed(id: u16) -> ref sy.Sym {
 pub var first: u16
 fn room(s: ref sy.Sym) -> u16 {
     let k = s.what & sy.KIND
-    if k == sy.CONST || k == sy.GLOBAL { return SIZE - 8 }
-    if k == sy.FN { return SIZE - 6 }
+    if k != sy.TYPE { return SIZE - 8 }
     if s.flags & (sy.OWN | sy.NODE) == 0 { return SIZE - 2 }
     return SIZE
 }
@@ -35,7 +34,31 @@ pub fn number(s: ref sy.Sym) -> u16 { return (&s.what) as u16 }
 pub fn after(n: u16) -> u16 { return n + room(sy.of(n)) }
 pub fn end() -> u16 { return mem.here() }
 pub var enums: Option<ref sy.Sym>
-pub fn set_params(s: ref sy.Sym, p: u16) { ((&s.list) as *u16).* = p }
+// Where it stands. The parameters of a function that is READY took the place of that: then the table
+// that ku-lex made of this file says it. They are asked for one behind the other, so it goes on from the
+// last one.
+var near: u16
+var far: u16                    // so many are before that one in its file
+pub fn place(s: ref sy.Sym) -> u16 {
+    if s.what & sy.KIND != sy.FN || s.flags & sy.READY == 0 { return s.pos }
+    let f = sy.file(s)
+    if near > number(s) || !sy.is_in(sy.of(near), f) {
+        near = spot.files[f].syms
+        far = 0
+    }
+    while near != number(s) {
+        far += 1
+        near = after(near)
+    }
+    var n = far
+    for t in &lex.tables {
+        if t.file == f {
+            if n < u16(token.TOGETHER) { return lex.word_in(&t.*, 5 + n * 8) }
+            n -= u16(token.TOGETHER)
+        }
+    }
+    spot.bad(why.THE_FILE_OF)
+}
 
 // None in this file yet.
 pub fn none(f: u8) { spot.files[f + 1].syms = end() }
@@ -47,8 +70,8 @@ pub fn find(f: u8, n: u16) -> Option<ref sy.Sym> {
     while at != last {
         let s = sy.of(at)
         if s.low == low && s.what & sy.ABOVE == above { return Some(s) }
-        // This is done very often, and most are functions.
-        if s.what < sy.GLOBAL { at += SIZE - 6 } else if s.what < sy.TYPE { at += SIZE - 8 } else { at = after(at) }
+        // This is done very often, and most are no types.
+        if s.what < sy.TYPE { at += SIZE - 8 } else { at = after(at) }
     }
     return None
 }
@@ -62,12 +85,12 @@ pub fn add(n: u16, kind: u8, flags: u8) -> ref sy.Sym {
     mem.keep(room(s))
     none(spot.file)
     s.ty = sy.VOID
-    if kind == sy.FN || kind == sy.TYPE { s.list = None }
     if kind == sy.TYPE {
+        s.list = None
         s.val = 0
         s.more = None
+        if flags & (sy.OWN | sy.NODE) != 0 { s.drops = None }
     }
-    if kind == sy.TYPE && flags & (sy.OWN | sy.NODE) != 0 { s.drops = None }
     return s
 }
 // It is named here.
@@ -128,6 +151,9 @@ pub fn differ(want: u8, have: u8) -> ! {
     show(want)
     spot.tell(why.FOUND)
     show(have)
+    // One to write through goes where one to read is wanted, but not inside of something.
+    let a = sy.res(sy.to(want))
+    if sy.k(want) == sy.k(have) && sy.k(a) == sy.SLICE && sy.n(a) == 0 && sy.k(sy.to(have)) == sy.SLICE { spot.tell(why.MAKE_IT_WHERE) }
     oops.end()
 }
 pub fn start() {

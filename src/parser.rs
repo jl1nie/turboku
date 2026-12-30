@@ -225,6 +225,9 @@ impl P {
             let mut fields = Vec::new();
             loop {
                 self.newlines();
+                if self.is("}") && fields.is_empty() {
+                    return err(self.line(), "expected a name: a struct has a field at least");
+                }
                 if self.eat("}") {
                     break;
                 }

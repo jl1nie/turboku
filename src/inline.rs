@@ -669,6 +669,15 @@ fn consts(f: &mut Func) -> bool {
         }
         _ => (),
     });
+    // Not one whose address is somewhere: it may get another value there.
+    each_ex(&f.body, &mut |e| {
+        e.any(&mut |e| {
+            if let K::Addr(Base::Local(v), _) = e.k {
+                n[v] += 2
+            }
+            false
+        });
+    });
     for (v, x) in to.iter_mut().enumerate() {
         if n[v] != 1 {
             *x = None

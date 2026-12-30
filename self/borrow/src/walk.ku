@@ -129,21 +129,15 @@ fn part_of(o: ref event.Own) {
     type()
     let Some(i) = owns else { return }
     if i.sees { o.sees = true }
-    var rest = i.by
-    while let Some(b) = rest {
-        o.by = Some(new event.By(o.by, b.f))
-        rest = b.next
-    }
+    for b in i.by.follow(|b| b.next) { o.by = Some(new event.By(o.by, b.f)) }
 }
 // What is in v is cleaned up.
 fn cleaned(own_: Option<ref event.Own>, v: Option<ref event.Var>) {
     let Some(o) = own_ else { return }
     if o.sees && let Some(x) = v { use_(x) }
-    var rest = o.by
-    while let Some(b) = rest {
+    for b in o.by.follow(|b| b.next) {
         room.add(new event.Ev.Call(lines.line, 0, None, b.f))
         facts.calls(b.f)
-        rest = b.next
     }
 }
 // Variables with something in them that is cleaned up, the last one first: in how many loops they
@@ -265,10 +259,9 @@ fn variable(ty: u8, flags: u8) -> ref event.Var {
     return v
 }
 fn inside(f: ref event.Fun, off: u16) -> ref event.Var {
-    var rest = f.caught
-    while let Some(v) = rest && v.off != event.NOBODY {
+    for v in f.caught.follow(|v| v.next) {
+        if v.off == event.NOBODY { break }
         if off == v.off || off > v.off && off - v.off < v.size { return v }
-        rest = v.next
     }
     say.bad("a closure uses a variable that is not there")
 }
@@ -733,10 +726,11 @@ fn copied(from: u8, p: &Place, t: u8) -> bool {
         source = COPY
         return true
     }
-    if let Via(_) = p.of && let Local(w) = it.of && w.of == this() && w.how & event.TRACKED != 0 && !pointer(w.ty) {
+    if let Via(v) = p.of && let Local(w) = it.of && w.of == this() && w.how & event.TRACKED != 0 && !pointer(w.ty) {
         // What is in a variable of this function has nothing of the pointer that led there.
         top = from
         use_(w)
+        push(event.Root.From(v), 0, 0)
         push_value(w)
     }
     it = p
@@ -770,6 +764,10 @@ fn loaded(from: u8, op: u8, part: u8) -> u8 {
         return t
     }
     if views(t) && copied(from, &p, t) { return t }
+    return lying(from, t, &p, writes, own_)
+}
+// Neither a ref nor a copy of a view.
+fn lying(from: u8, t: u8, p: &Place, writes: bool, own_: bool) -> u8 {
     var keeps = views(t)
     var direct_ = false
     if let Local(v) = p.of && pointer(v.ty) {
@@ -802,10 +800,8 @@ fn loaded(from: u8, op: u8, part: u8) -> u8 {
 pub struct Link { next: Option<ref Link>, id: u16, up: ref event.Fun } new mem.take
 pub var links: Option<ref Link>
 pub fn around(id: u16, or: ref event.Fun) -> ref event.Fun {
-    var rest = links
-    while let Some(l) = rest {
+    for l in links.follow(|l| l.next) {
         if l.id == id { return l.up }
-        rest = l.next
     }
     return or
 }
@@ -857,44 +853,45 @@ struct Arg {
 var passed: u16                 // the closure that was just read, or 0xffff
 // `what` is called, and has all of these.
 fn called(first: Option<ref Arg>, what: u16) {
-    var rest = first
-    while let Some(a) = rest {
+    for a in first.follow(|a| a.next) {
         if let Some(v) = a.v { used(v, 1 | u8(a.turns) << 1, what) }
-        rest = a.next
     }
     room.add(new event.Ev.Call(lines.line, 0, None, what))
 }
 var last_call: u16             // which function
+fn argument() -> ref Arg {
+    let was = top
+    passed = 0xffff
+    let u = ex(load.byte())
+    let a = new Arg(None, None, was, top, how(u), views(u) && u & (KIND | TO_READ) != SLICE | TO_READ, u & TURNS != 0, passed, None)
+    if pointer(u) {
+        a.how = u8(u & (HALF | 32) == 32)
+        if a.how != 0 && source == LEND && let Some(v) = lent_in { foreign(v, true) }
+        a.leads = made || a.how != 0
+        if made && a.how != 0 && let Local(v) = it.of { a.mark = Some(v) }
+    }
+    // Of what is lent only the address was taken: it counts from the call on.
+    if a.from != top && !(pointer(u) && made) {
+        let v = named(was, a.how)
+        if led(u) { v.ty = u }
+        a.v = Some(v)
+        a.to = was
+    }
+    return a
+}
 fn arguments(n: u16) -> Option<ref Arg> {
     var first: Option<ref Arg> = None
     var last_ = first
     for i in 0..n {
-        let was = top
-        passed = 0xffff
-        let u = ex(load.byte())
-        let a = new Arg(None, None, was, top, how(u), views(u) && u & (KIND | TO_READ) != SLICE | TO_READ, u & TURNS != 0, passed, None)
+        let a = argument()
         if let Some(l) = last_ { l.next = Some(a) } else { first = Some(a) }
         last_ = Some(a)
-        if pointer(u) {
-            a.how = u8(u & (HALF | 32) == 32)
-            if a.how != 0 && source == LEND && let Some(v) = lent_in { foreign(v, true) }
-            a.leads = made || a.how != 0
-            if made && a.how != 0 && let Local(v) = it.of { a.mark = Some(v) }
-        }
-        // Of what is lent only the address was taken: it counts from the call on.
-        if a.from != top && !(pointer(u) && made) {
-            let v = named(was, a.how)
-            if led(u) { v.ty = u }
-            a.v = Some(v)
-            a.to = was
-        }
     }
     return first
 }
 // What is lent gets its name behind all that the others do.
 fn lent_later(first: Option<ref Arg>) {
-    var rest = first
-    while let Some(a) = rest {
+    for a in first.follow(|a| a.next) {
         if a.from != a.to {
             // They stand in the stack one behind the other.
             let k = top
@@ -904,17 +901,14 @@ fn lent_later(first: Option<ref Arg>) {
             }
             a.v = Some(named(k, a.how))
         }
-        rest = a.next
     }
 }
 // What the result may lead into: what has a bit in the mask, or if that is 255 all that leads somewhere.
 fn leads_into(first: Option<ref Arg>, mask: u8) {
-    var rest = first
     var bit = mask
-    while let Some(a) = rest {
+    for a in first.follow(|a| a.next) {
         if (mask == 255 && (a.leads || a.fun != 0xffff) || mask != 255 && bit & 1 != 0) && let Some(v) = a.v { push_value(v) }
         bit >>= 1
-        rest = a.next
     }
 }
 fn call(op: u8) -> u8 {
@@ -1120,9 +1114,13 @@ fn assign(op: u8) {
         return
     }
     if p.solid && next & 63 == DEREF { judge.only() }
-    let had = top != from
+    goes(op, &p, t, from, node)
+}
+// The value from there on goes to p.
+fn goes(op: u8, to: &Place, t: u8, from: u8, node: Option<ref event.Var>) {
     var x: Option<ref event.Var> = None
-    if had { x = Some(named(from, how(t))) }
+    if top != from { x = Some(named(from, how(t))) }
+    var p = to
     it = p
     if op == SET || !in_node() { touch(&p, true) } else { fills(x, node) }
     it = p
@@ -1177,6 +1175,24 @@ fn if_() {
     all_here(g)
     meet(&w)
 }
+// A variable begins or ends.
+fn scope() {
+    let k = load.num()
+    let off = load.num()
+    let how_ = load.byte()
+    var x = table[k]
+    if k == shared { x = Some(inside(this(), off)) }
+    let Some(v) = x else { return }
+    if how_ == 2 {
+        if let Some(o) = opened(v) { clean(o) }
+        gives(v, 0xffff)
+        if if v.how & event.GOES == 0 { v.flags & event.ADDR != 0 } else { lets_go(v) != 0 } { dead(v) }
+    } else {
+        if how_ != 0 && let Some(o) = opened(v) { cleaned(o.by, Some(v)) }
+        gives(v, event.count)
+        empties(v)
+    }
+}
 fn block() {
     mem.deep()
     loop {
@@ -1211,23 +1227,7 @@ fn block() {
                 stop(true)
             }
             LINE => lines.next()
-            SCOPE => {
-                let k = load.num()
-                let off = load.num()
-                let ends = load.num() != 0
-                var x = table[k]
-                if k == shared { x = Some(inside(this(), off)) }
-                if let Some(v) = x {
-                    if ends {
-                        if let Some(o) = opened(v) { clean(o) }
-                        gives(v, 0xffff)
-                        if if v.how & event.GOES == 0 { v.flags & event.ADDR != 0 } else { lets_go(v) != 0 } { dead(v) }
-                    } else {
-                        gives(v, event.count)
-                        empties(v)
-                    }
-                }
-            }
+            SCOPE => scope()
             BEGINS | OVER | APART => load.byte()
             FAIL => {}
             _ => say.bad("the file between the stages is damaged")
@@ -1409,11 +1409,7 @@ fn for_mark(v: ref event.Var) {
 }
 // Only where there is a mark is it of interest where refs come from.
 fn refs() {
-    var rest = event.known
-    while let Some(v) = rest {
-        if ref(v.ty) { v.how |= event.TRACKED }
-        rest = v.next
-    }
+    for v in event.known.follow(|v| v.next) { if ref(v.ty) { v.how |= event.TRACKED } }
 }
 fn bytes(t: u8) -> u16 {
     let k = t & KIND

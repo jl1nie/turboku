@@ -89,3 +89,15 @@ fn main() {
     let y = set(x)
     print("{x.a} {x.b.0} {y.a} {y.b.0}")
 }
+# 3 構造体にはフィールドが1つ以上要る
+! 1 syntax
+struct Z { }
+fn main() { }
+! 2 syntax
+pub struct Z {
+}
+fn main() { }
+! 1 syntax
+own struct Z { } drop end
+fn end(z: Z) { }
+fn main() { }

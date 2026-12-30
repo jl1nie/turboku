@@ -80,9 +80,7 @@ fn call(e: ref tree.Ex) {
     items(c.args)
 }
 fn items(l: Option<ref tree.Item>) {
-    var n: u16 = 0
-    for i in tree.items(l) { n += 1 }
-    save.num(n)
+    save.num(tree.items(l).count())
     for i in tree.items(l) { ex(i.a) }
 }
 fn block(l: Option<ref tree.St>) {
@@ -122,9 +120,7 @@ fn stmt(s: ref tree.St) {
             save.byte(tree.SWITCH)
             save.byte(q.k)
             ex(q.a)
-            var n: u16 = 0
-            for a in tree.arms(q.arms) { n += 1 }
-            save.num(n)
+            save.num(tree.arms(q.arms).count())
             for a in tree.arms(q.arms) {
                 keys(a.keys)
                 block(a.body)
@@ -162,9 +158,7 @@ fn stmt(s: ref tree.St) {
     }
 }
 fn keys(l: Option<ref tree.Key>) {
-    var n: u16 = 0
-    for k in tree.keys(l) { n += 1 }
-    save.num(n)
+    save.num(tree.keys(l).count())
     for k in tree.keys(l) { save.word(k.val) }
 }
 fn loop_(s: ref tree.St) {
@@ -203,16 +197,12 @@ pub fn function(ret: u8, vars: Option<ref tree.Var>, params: Option<ref tree.Par
         }
     }
     n = 0
-    var rest = params
-    while let Some(p) = rest {
+    for p in params.follow(|p| p.next) {
         n += 1
-        rest = p.next
     }
     save.num(n)
-    rest = params
-    while let Some(p) = rest {
+    for p in params.follow(|p| p.next) {
         save.num(p.v.more.off)
-        rest = p.next
     }
     block(body)
 }

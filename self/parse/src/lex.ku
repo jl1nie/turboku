@@ -4,7 +4,6 @@ use os
 use disk
 use con
 use mem
-use arena
 use token
 use why
 use say
@@ -63,11 +62,10 @@ pub fn seek(f: u8, pos: u16) {
 }
 // Where declarations are said to be: the file, and where in it.
 pub struct Table { file: u8, at: u16 }
-pub var tables: []mut Table // until the memory for functions is used
+pub var tables: []mut Table
 pub var parts: u8
 pub var many: u8               // files
-// Gives the memory of the tables, which are the last to have any.
-pub fn start(path: *u8) -> arena.Mark {
+pub fn start(path: *u8) {
     let Ok(f) = os.open(str.from(path), os.READ) else { say.bad("cannot open the tokens") }
     spot.tokens = Some(f)
     word()
@@ -83,8 +81,7 @@ pub fn start(path: *u8) -> arena.Mark {
         f.uses = long_()
     }
     parts = take()
-    let m = mem.mark()
-    tables = (mem.take(u16(parts) * sizeof(Table)) as *Table)[0..parts]
+    tables = (mem.keep(u16(parts) * sizeof(Table)) as *Table)[0..parts]
     for t in &tables {
         t.file = take()
         t.at = word()
@@ -93,7 +90,15 @@ pub fn start(path: *u8) -> arena.Mark {
     // From here on: where the numbers for the texts are.
     spot.text_at += u32(u16(n) * 10 + u16(parts) * 3 + 4)
     empty()
-    return m
+}
+// Two bytes from the file, on the side. The end of a table may lie more than 65,535 bytes behind the
+// start of its file.
+pub fn word_in(t: &Table, at: u16) -> u16 {
+    var w: u16 = 0
+    disk.go(&spot.tokens, spot.files[t.file].start + u32(t.at), at)
+    disk.read(&spot.tokens, ((&w) as *u8)[0..2])
+    spot.moved = true
+    return w
 }
 
 // ---- tokens ----
@@ -166,7 +171,7 @@ pub fn here() -> Place { return Place(spot.file, tok, base + at as u16, begin, s
 pub fn return_to(p: &Place) {
     mem.deep()
     tok = p.tok
-    if tok == token.STR {
+    if tok == token.STR || tok == token.NUM {
         // What it says may be written over by now.
         seek(p.file, p.begin)
         next()
@@ -204,9 +209,11 @@ pub fn id() -> u16 {
     return n
 }
 pub fn lines() { while tok == token.NL || tok == ';' { next() } }
+// Nothing more belongs to it.
+pub fn over() { if tok != token.NL && tok != ';' && tok != token.EOF { spot.bad(why.EXPECTED_END_OF) } }
 pub fn stmt_end() {
-    if tok == '}' || tok == ',' || tok == token.EOF { return }
-    if tok != token.NL && tok != ';' { spot.bad(why.EXPECTED_END_OF) }
+    if tok == '}' || tok == ',' { return }
+    over()
     lines()
 }
 // The '>' of type arguments may be the first half of '>>' or of '>='.

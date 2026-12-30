@@ -3,6 +3,7 @@
 // called must know whether it changes that.
 use mem
 use put
+use image
 use os
 use str
 use disk
@@ -11,8 +12,11 @@ use say
 pub const CHANGE: u16 = 0x8000      // a global; without it a function that is called
 pub const GIVES: u16 = 0x4000       // the result leads to this global, or to what this function gives
 pub const VALUE: u16 = 0x3fff   // who is called is only known when it runs
-// Of each function, where they are and 1, from the first one on: how many words, and these. Nobody
-// asks for them before the last function was read. Until then they go to a file, some at a time.
+// Of each function: its number with HEAD, and words of the kinds above. Nobody asks for them before the
+// last function was read: until then they go to a file, some at a time, and only then it is noted where
+// those of each begin.
+const HEAD: u16 = 0xc000
+const END: u16 = 0xffff         // behind the last ones
 var places: []mut u16
 var from: u16                   // where those begin that are here
 var gone: u16                   // how many bytes there are in the file
@@ -28,15 +32,31 @@ fn send() {
     mem.give(n)
     gone += n
 }
-// All are here from now on.
-pub fn all() {
-    if gone == 0 { return }
-    send()
-    file = disk.open(str.from(path))
-    if disk.read(&file, mem.bytes(gone)) != gone { say.bad("the file between the stages is damaged") }
-    file = None
-    let _ = os.unlink(str.from(path))
+// All are here from now on. Nothing else of what was kept is needed any more, so they may begin at
+// bottom, and what is noted of the symbols goes where the types were, if it fits.
+pub fn all(bottom: u16) {
+    if gone != 0 {
+        send()
+        let to = image.spare()
+        if ids <= to.len {
+            for i in 0..ids { to[i] = seen[i] }
+            seen = image.spare()
+            mem.give(from - bottom)
+            from = mem.here()
+        }
+        file = disk.open(str.from(path))
+        if disk.read(&file, mem.bytes(gone)) != gone { say.bad("the file between the stages is damaged") }
+        file = None
+        let _ = os.unlink(str.from(path))
+    }
+    let end = mem.here()
+    mem.bytes(2)
+    mem.words(end)[0] = END
+    places = mem.numbers(ids)
+    for x in &places { x.* = 0 }
+    for (i, w) in mem.words(from).enumerate() { if is_head(w) && w != END { places[w & VALUE] = i + 1 } }
 }
+fn is_head(w: u16) -> bool { return w & HEAD == HEAD }
 pub struct Node { next: Option<ref Node>, w: u16 } new mem.take
 var list: Option<ref Node>         // of the function at hand
 var seen: []mut u8              // a byte for each symbol: 1 changes, 2 calls, 4 gives
@@ -45,12 +65,10 @@ var ids: u16                    // of functions and globals
 pub fn start(n: u16, to: *u8) {
     path = to
     most = if str.from(to).len == 0 { 0xffff } else { 512 }
-    from = mem.here()
     ids = n
-    seen = mem.some(ids)
+    seen = mem.bytes(ids)
     for x in &seen { x.* = 0 }
-    places = mem.numbers(ids)
-    for x in &places { x.* = 0 }
+    from = mem.here()
 }
 fn note(id: u16, bit: u8, w: u16) {
     if seen[id] & bit != 0 { return }
@@ -94,27 +112,22 @@ pub fn apart() -> Option<ref Node> {
 // All is known about this function; the row of its events is gone.
 pub fn done(id: u16, l: Option<ref Node>) {
     let at = mem.here()
-    places[id] = gone + at - from + 1
     mem.bytes(2)
     var k: u16 = 0
-    var rest = l
-    while let Some(n) = rest {
+    for n in l.follow(|n| n.next) {
         k += 1
         mem.bytes(2)
         mem.words(at)[k] = n.w
-        rest = n.next
     }
-    mem.words(at)[0] = k
+    mem.words(at)[0] = id | HEAD
     if mem.here() - from > most { send() }
     list = l
     again()
 }
 // A mistake may have left something.
 pub fn again() {
-    var rest = list
-    while let Some(n) = rest {
+    for n in list.follow(|n| n.next) {
         if n.w != VALUE { seen[n.w & 0x3fff] &= 8 }
-        rest = n.next
     }
     list = None
     any = false
@@ -132,8 +145,10 @@ fn is_known(id: u16) -> bool { return places[id] != 0 }
 var none: [1]u16
 fn words(id: u16) -> []u16 from static {
     if !is_known(id) { return none[..0] }
-    let w = mem.words(from + places[id] - 1)
-    return w[1..w[0] + 1]
+    let w = mem.words(from)[places[id]..]
+    var n: u16 = 0
+    while !is_head(w[n]) { n += 1 }
+    return w[..n]
 }
 // Bits in `seen`: 1 a global that is changed, 16 one that is looked at, 32 a function whose result
 // was followed, 64 one that is called in the end.
@@ -260,8 +275,8 @@ fn stays(x: ref Look) {
 }
 
 // ---- for the library that is made ahead ----
-// All of this for ku-pack, which knows the names: the words, for each of the first n symbols its
-// place, with the upper bit when it is used as a value, and n.
+// All of this for ku-pack, which knows the names: the words, for each of the first n symbols the number
+// of its first one, with the upper bit when it is used as a value, and n.
 pub fn write(to: *u8, n: u16) {
     let at = mem.here()
     mem.bytes(n * 2 + 2)

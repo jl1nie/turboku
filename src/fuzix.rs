@@ -220,7 +220,12 @@ pub struct World {
     /// With one, there is a device from $FE80 to $FE8F: what was done to it, in order. What is
     /// read is how often it was used before.
     pub device: Option<Vec<Use>>,
+    /// With a list, each program that takes the place of another is noted, for who measures them.
+    pub turns: Option<Vec<Turn>>,
 }
+/// A program that took the place of another: its name and arguments, the cycles so far, and the disk
+/// in memory as it finds it.
+pub struct Turn { pub name: String, pub args: Vec<String>, pub from: u64, pub disk: BTreeMap<String, Vec<u8>> }
 /// An address of the device, a byte, and whether it was written.
 pub type Use = (u16, u8, bool);
 const DEVICE: std::ops::Range<u16> = 0xfe80..0xfe90;
@@ -276,7 +281,7 @@ struct Proc {
 }
 impl Default for World {
     fn default() -> World {
-        World { lib: None, disk: Disk::Memory(BTreeMap::new()), room: None, here: String::new(), input: vec![], live: false, said: vec![], wrong: vec![], tty: None, guide: vec![], fences: false, device: None }
+        World { lib: None, disk: Disk::Memory(BTreeMap::new()), room: None, here: String::new(), input: vec![], live: false, said: vec![], wrong: vec![], tty: None, guide: vec![], fences: false, device: None, turns: None }
     }
 }
 #[derive(Clone)]
@@ -543,6 +548,7 @@ impl World {
             Disk::Folder(d) => Self::real(&self.lib, d, &self.here, &name).and_then(|p| std::fs::read(p).map_err(|e| kind(&e))),
         };
         let code = match code { Ok(c) => c, Err(e) => return Ok(Err(e)) };
+        if let (Some(t), Disk::Memory(d)) = (&mut self.turns, &self.disk) { t.push(Turn { name: name.clone(), args: args.clone(), from: cpu.cycles, disk: d.clone() }) }
         m.ram.fill(0xa5);
         (m.ram[0xfffa], m.ram[0xfffb], m.ram[GATE as usize]) = ((GATE >> 8) as u8, GATE as u8, 0x3b);
         (cpu.a, cpu.b, cpu.x, cpu.y, cpu.u) = (0x5a, 0x5a, 0x5a5a, 0x5a5a, 0x5a5a);

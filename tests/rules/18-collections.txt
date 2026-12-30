@@ -148,6 +148,27 @@ fn next(c: &mut F) -> Option<u8> {
 fn main() {
     print("{F(0).map(|x| x + 1).sum()}")
 }
+# 18.4 書けるスライスの値も、読むだけのものと同じにたどれる
+= 321 13 14 25 36 01122 6
+var g: [3]u8 = [1, 2, 3]
+let h: [4]u8 = [4, 5, 6, 7]
+fn all(p: []mut u8) {
+    for x in p.rev() { print("{x}") }
+    print(" ")
+    for x in p.step_by(2) { print("{x}") }
+    print(" ")
+    for (x, y) in p.zip(h) { print("{x}{y} ") }
+    for (i, x) in p.enumerate() { if i < 2 { print("{i}{x}") } else { print("{i}") } }
+    print(" {p.rev().map(|x| u16(x)).sum()}")
+    p[0] = 9
+}
+fn main() { all(&g) }
+! 3 borrow
+var g: [3]u8 = [1, 2, 3]
+fn f(p: []mut u8) {
+    for x in p.rev() { p[0] = x }
+}
+fn main() { f(&g) }
 # 18.4 any は決まったところで止まる
 = m1 n1 n1 true ; n1 n1 n1 2
 struct C { id: u8, n: u8, end: u8 } next next
@@ -564,3 +585,324 @@ struct A<T> { n: T } next up
 fn up(a: &mut A<u8>) -> Option<u8> { None }
 fn main() { let a = A(1)
     print("{a.n}") }
+# 18.4 回す範囲の両端は、左から1度だけ、ループの前に決まる
+= 200 201
+fn main() { var i: u8 = 200
+ for k in i..{ i = 3
+ 202 } { print("{k} ") } }
+= 5 6 7
+var g: u8 = 5
+fn e() -> u8 { g = 1
+ return 8 }
+fn main() { for k in g..e() { print("{k} ") } }
+= 1 2
+fn main() { var i: u8 = 5
+ for k in { i = 3
+ 1 }..i { print("{k} ") } }
+= 7 6 5
+fn main() { var i: u8 = 5
+ for k in (i..{ i = 1
+ 8 }).rev() { print("{k} ") } }
+= 5 8 11
+fn main() { var i: u8 = 5
+ for k in (i..{ i = 1
+ 12 }).step_by(3) { print("{k} ") } }
+= 9 8 7 6 5
+fn main() { var k: u8 = 5
+ for i in (k..10).rev() { k = 8
+ print("{i} ") } }
+= 1 4 7
+fn main() { var k: u8 = 1
+ var e: u8 = 10
+ for i in (k..e).step_by(3) { k = 8
+ e = 3
+ print("{i} ") } }
+= x0 2 4
+fn e() -> u8 { print("x")
+ return 5 }
+fn main() { for k in (0..e()).step_by(2) { print("{k} ") } }
+= xy8 6 xy8 7 6 5 xy5 7 xy5 6 7 8
+fn e() -> u8 { print("x")
+ return 5 }
+fn h() -> u8 { print("y")
+ return 9 }
+fn main() { for k in (e()..h()).rev().step_by(2) { print("{k} ") }
+ for k in (e()..h()).rev() { print("{k} ") }
+ for k in (e()..h()).step_by(2) { print("{k} ") }
+ for k in e()..h() { print("{k} ") } }
+= 18
+fn main() { var k: u8 = 2
+ var t: u8 = 0
+ for i in (k..6).rev().map(|x| x + 1) { k = 4
+ t += i }
+ print("{t}") }
+# 18.4 zip の右を作るときに左の元が変わっても、回すのは先に読んだもの
+= 1,1 2,2 3,3 4,4 1,1 2,2 3,3 4,4 
+struct P { s: []u8 }
+var t: [4]u8 = [1, 2, 3, 4]
+var g: []u8
+fn ch() -> []u8 { g = t[3..]
+ return t[..] }
+fn main() { g = t[..]
+ for x in g.zip(ch()) { print("{x.0},{x.1} ") }
+ var p = P(t[..])
+ for x in p.s.zip({ p.s = t[2..]
+ t[..] }) { print("{x.0},{x.1} ") } }
+= 2,1 3,2 4,3 5,4 
+var t: [4]u8 = [1, 2, 3, 4]
+fn main() { var s: []u8 = t[..]
+ for x in s.map(|x| x + 1).zip({ s = t[3..]
+ t[..] }) { print("{x.0},{x.1} ") } }
+= 8,1 1,2 1,3 1,4 10 
+var t: [4]u8 = [1, 2, 3, 4]
+var m: [3][4]u8
+fn main() { var i: u8 = 1
+ m[1][0] = 7
+ m[2][0] = 9
+ var k: u8 = 0
+ for x in m[i].map(|x| x + 1).zip({ i = 2
+ t[..] }) { print("{x.0},{x.1} ") }
+ for x in m[i].map(|x| x + 1).filter(|x| x > 5) { k = 1
+ print("{x} ") } }
+= 7,0 0,0 0,0 8,0 
+var m: [3][4]u8
+var t: [4]u8
+fn main() { var i: u8 = 1
+ m[1][0] = 7
+ m[1][3] = 8
+ m[2][0] = 9
+ for x in m[i].zip({ i = 2
+ t[..] }) { print("{x.0},{x.1} ") } }
+= 3,10 4,11
+var t: [4]u8 = [10, 11, 12, 13]
+fn main() { var v: [..4]u8 = []
+ v.push(3)
+ v.push(4)
+ for x in v.zip({ v.clear()
+ t[..] }) { print("{x.0},{x.1} ") } }
+# 18.4 step_by は、型の端まである範囲でも、負の数からでも回る
+= 656 34 / -128 -28 72 / 0 100 200 / -128 -28 72 / -3 -1 1 -3 / 257
+fn below(j: i8) { for i in (j..127).step_by(100) { print("{i} ") } }
+fn main() {
+    var c: u16 = 0
+    var k: u16 = 0
+    for i in (0..65535).step_by(200) { c += 1 }
+    for i in (k..65535).step_by(200) { c += 1 }
+    print("{c} ")
+    for i in (k..65535).rev().step_by(250) { c = i }
+    print("{c} / ")
+    below(-128)
+    print("/ ")
+    let z: u8 = u8(k)
+    for i in (z..255).step_by(100) { print("{i} ") }
+    for i in (z..0).step_by(100) { print("{i} ") }
+    print("/ ")
+    for i in (-128..127).step_by(100) { let q: i8 = i
+        print("{q} ") }
+    print("/ ")
+    for i in (-3..3).step_by(2) { print("{i} ") }
+    for i in (-3..-1).step_by(2) { print("{i} ") }
+    for i in (-1..-3).step_by(2) { print("{i} ") }
+    c = 0
+    let w: i16 = -32768
+    for i in (w..32767).step_by(255) { c += 1 }
+    print("/ {c}")
+}
+# 18 回数が多くても、step_by は最後まで進む
+= 328
+fn main() { print("{(0..65535).step_by(200).count()}") }
+= 65025 65280 
+fn f(x: u16) { print("{x} ") }
+fn main() { for i in (0..65535).step_by(255) { if i > 65000 { f(i) } } }
+= 328
+fn main() { let a: i16 = -32768
+ let b: i16 = 32767
+ var n: u16 = 0
+ for i in (a..b).step_by(200) { n += 1 }
+ print("{n}") }
+= 37 1 2 0 0 1 
+fn go(a: i8, b: i8) { var n: u8 = 0
+ for i in (a..b).step_by(7) { n += 1 }
+ print("{n} ") }
+fn main() { go(-128, 127)
+ go(0, 7)
+ go(0, 8)
+ go(3, 3)
+ go(4, 3)
+ go(-1, 0) }
+= 1 2 0 0 1
+fn main() { print("{(0..7).step_by(7).count()} {(0..8).step_by(7).count()} {(3..3).step_by(7).count()} {(5..3).step_by(7).count()} {(0..1).step_by(255).count()}") }
+= 254 154 54 | 99 | 100 0 | | 
+fn go(a: u8, b: u8) { for i in (a..b).rev().step_by(100) { print("{i} ") }
+ print("| ") }
+fn main() { go(0, 255)
+ go(0, 100)
+ go(0, 101)
+ go(5, 5) }
+# 18.5 1回も回らないと分かるものも、回るものと同じ型で、同じように調べる
+= 0 0 0 0 0
+var w: [4]u32 = [10, 20, 30, 40]
+var v: [4]i8
+fn main() {
+    let a: u32 = w[4..].rev().sum()
+    let b: i16 = v[4..].rev().sum()
+    let c: u32 = (4..2).rev().sum()
+    let d: u32 = v[4..].rev().map(|x| u32(7)).sum()
+    print("{a} {b} {c} {d} {v[4..].rev().count()}")
+}
+= 70000 false true 0
+var w: [4]i8 = [10, 20, 30, 40]
+fn main() {
+    var k = 0
+    for (a, b) in w[4..].rev().zip(w) { k += 1 }
+    print("{w[4..].rev().fold(u32(70000), |a, x| a + 1)} {w[4..].rev().any(|x| x == 1)} {w[4..].rev().all(|x| x == 1)} {k}")
+}
+! 1 name
+let n: u16 = (4..2).rev().map(|x| y).sum()
+! 1 name
+for i in (4..2).rev() { y += 1 }
+= end3 on 
+own struct F { a: u8 } drop end
+fn end(f: F) { let F(a) = f
+    print("end{a} ") }
+fn main() {
+    let f = F(3)
+    for i in (4..2).rev() {
+        end(f)
+        break
+    }
+    print("on ")
+}
+# 18.4 follow は Option から始まり、クロージャが返す次の Option へ進む。None で終わる
+= 1 2 3 | 6 0 | 10-1 20-2 | 1 2 4 8
+unsafe
+let w: [2]u8 = [10, 20]
+struct N { v: u8, next: Option<ref N> } new room
+var rooms: [40]u8
+var top: u16
+fn room(n: u16) -> *u8 {
+    top += n
+    return &rooms[top - n]
+}
+fn main() {
+    var l: Option<ref N> = None
+    for i in 0..3 { l = Some(new N(3 - i, l)) }
+    for n in l.follow(|x| x.next) { print("{n.v} ") }
+    let none: Option<ref N> = None
+    print("| {l.follow(|x| x.next).map(|x| x.v).sum()} {none.follow(|x| x.next).count()} |")
+    for (a, n) in w.zip(l.follow(|x| x.next)) { print(" {a}-{n.v}") }
+    print(" |")
+    for k in Some(1).follow(|x| {
+        var y: Option<u8> = None
+        if x < 8 { y = Some(x * 2) }
+        return y
+    }) { print(" {k}") }
+}
+# 18.4 follow は、その回が終わってから次を聞く。途中で変えたリンクの先へ進む。continue でも進む
+= 1 3 ; 1 9 2 3
+unsafe
+struct N { v: u8, next: Option<ref N> } new room
+var rooms: [40]u8
+var top: u16
+fn room(n: u16) -> *u8 {
+    top += n
+    return &rooms[top - n]
+}
+fn main() {
+    let three = Some(new N(3, None))
+    let l = Some(new N(1, Some(new N(2, three))))
+    for n in l.follow(|x| x.next) {
+        print("{n.v} ")
+        if n.v == 1 { n.next = three }
+    }
+    print(";")
+    let m = Some(new N(1, Some(new N(2, three))))
+    for n in m.follow(|x| x.next) {
+        print(" {n.v}")
+        if n.v != 1 { continue }
+        n.next = Some(new N(9, n.next))
+    }
+}
+# 18.4 filter が落とした回では、後ろの zip は進まない
+= 2-1 4-2 6-3
+unsafe
+struct N { v: u8, next: Option<ref N> } new room
+var rooms: [40]u8
+var top: u16
+fn room(n: u16) -> *u8 {
+    top += n
+    return &rooms[top - n]
+}
+fn main() {
+    var l: Option<ref N> = None
+    for i in 0..5 { l = Some(new N(5 - i, l)) }
+    for (i, n) in (1..7).filter(|i| i % 2 == 0).zip(l.follow(|x| x.next)) { print("{i}-{n.v} ") }
+}
+# 18.4 follow は Option にだけ付く
+! 3 iterator
+let a: [3]u8 = [1, 2, 3]
+fn main() {
+    print("{a.follow(|x| x).count()}")
+}
+# 18.4 所有する値は follow でたどれない
+! 5 owned
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f }
+fn main() {
+    let o = Some(F(1))
+    print("{o.follow(|x| None).count()}")
+}
+# 18.4 find は最初の値、position はその番号。見つかったら止まる
+= 5 1 | none | 1 2 3
+let a: [4]u8 = [3, 5, 7, 9]
+var calls: u8
+fn ask(x: u8) -> bool {
+    calls += 1
+    return x > 6
+}
+fn main() {
+    if let Some(x) = a.find(|x| x > 3) { print("{x} ") }
+    if let Some(i) = a.position(|x| x > 3) { print("{i} | ") }
+    if let Some(i) = a.position(|x| x > 9) { print("{i}") } else { print("none | ") }
+    // 番号は、filter を通ったものの中での番号。
+    if let Some(i) = a.filter(|x| x != 3).position(ask) { print("{i} {calls}") }
+    if let Some(x) = (0..100).find(|x| x * x > 8) { print(" {x}") }
+}
+# 18.4 (&xs) は要素の番地を渡す。for p in &xs と同じ
+= 9 true 2 1 | 0:1 1:3 2:5 | 5 3 | 101 3 105
+struct P { a: u16, b: u8 }
+var ps: [3]P = [P(1, 2), P(3, 4), P(5, 6)]
+fn main() {
+    print("{(&ps).map(|p| p.a).sum()} {(&ps).any(|p| p.b == 4)} {(&ps[1..]).count()} ")
+    if let Some(i) = (&ps).position(|p| p.a == 3) { print("{i} |") }
+    for (i, p) in (&ps).enumerate() { print(" {i}:{p.a}") }
+    print(" |")
+    for p in (&ps[1..]).rev() { print(" {p.a}") }
+    for p in (&ps).step_by(2) { p.a += 100 }
+    print(" | {ps[0].a} {ps[1].a} {ps[2].a}")
+}
+# 18.4 番地を使っている間は、元を変えられない
+! 5 borrow
+struct P { a: u16, b: u8 }
+var ps: [3]P = [P(1, 2), P(3, 4), P(5, 6)]
+fn main() {
+    for p in (&ps).filter(|p| p.a > 1) {
+        ps[0].a = 7
+        print("{p.a}")
+    }
+}
+# 18.4 読むだけのスライスからなら、書けない
+! 5 constant
+struct P { a: u16, b: u8 }
+var ps: [3]P = [P(1, 2), P(3, 4), P(5, 6)]
+fn main() {
+    let s: []P = &ps
+    for p in (&s).filter(|p| p.a > 1) { p.a = 0 }
+}
+# 18.4 外へ出した番地の先は unsafe のファイルでだけ使える
+! 4 unsafe
+struct P { a: u16, b: u8 }
+var ps: [3]P = [P(1, 2), P(3, 4), P(5, 6)]
+fn main() {
+    if let Some(p) = (&ps).find(|p| p.a > 1) { print("{p.a}") }
+}

@@ -31,7 +31,7 @@ pub const KINDS: &[(&str, &[&str])] = &[
     ("escape", &["outlive", "gone", "long", "ends before", "cannot put a view"]),
     ("inside", &["would lead into an enum"]),
     ("from", &["has to say", "from"]),
-    ("iterator", &["what gives the next one", "fn(&mut", "drop or next"]),
+    ("iterator", &["what gives the next one", "goes from an Option", "fn(&mut", "drop or next"]),
     ("large", &["larger than the address space"]),
     ("lent", &["lent", "place of its own"]),
     ("lost", &["may have failed"]),
@@ -40,8 +40,9 @@ pub const KINDS: &[(&str, &[&str])] = &[
     ("moved", &["given away", "moved out"]),
     ("name", &["not defined", "already", "there is no fn"]),
     ("never", &["can be reached", "without returning", "must leave"]),
-    ("node", &["ref", "node", "behind new", "in front", "with new", "by new", "ends in new", "fn(u16) -> *u8", "not every", "not in all variants", "have no order", "cannot be compared", "plain value", "works on pointers"]),
+    ("node", &["ref", "node", "behind new", "in front", "with new", "by new", "ends in new", "fn(u16) -> *u8", "not every", "not in all variants", "have no order", "expected an integer", "cannot be compared", "plain value", "works on pointers"]),
     ("number", &["does not fit", "leaves nothing"]),
+    ("order", &["have no order", "expected an integer"]),
     ("owned", &["one owner", "values with owners", "values have owners", "has an owner"]),
     ("pointer", &["Option<", "is 0"]),
     ("private", &["not pub", "which is not", "only the file"]),
@@ -55,15 +56,16 @@ pub const KINDS: &[(&str, &[&str])] = &[
 ];
 
 pub fn all() -> Vec<Case> {
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/rules");
-    let mut names: Vec<_> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|e| e == "txt")).collect();
+    // Those of the proofs are in the same form.
+    let from = std::env::var("RULES").unwrap_or("tests/rules".into());
+    let mut names: Vec<_> = std::fs::read_dir(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(&from)).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|e| e == "txt")).collect();
     names.sort();
     let mut out: Vec<Case> = vec![];
     for p in names {
         let name = p.file_name().unwrap().to_str().unwrap().to_string();
         let mut rule = String::new();
         for (i, l) in std::fs::read_to_string(&p).unwrap().lines().enumerate() {
-            let place = format!("tests/rules/{name}:{}", i + 1);
+            let place = format!("{from}/{name}:{}", i + 1);
             if let Some(r) = l.strip_prefix("# ") {
                 rule = r.into()
             } else if let Some(w) = l.strip_prefix("= ") {

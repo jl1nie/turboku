@@ -28,13 +28,11 @@ fn fits(k: u16) -> bool {
 }
 // The one with this number, a new one if need be.
 pub fn of(id: u16, n: u8) -> Option<ref fr.Known> {
-    var rest = first
-    while let Some(f) = rest {
+    for f in first.follow(|f| f.next) {
         if f.id == id {
             if f.spans.len != u16(n) { f.state |= OPEN }
-            return rest
+            return Some(f)
         }
-        rest = f.next
     }
     // As much as they once took: this decides what is known.
     if n == 0 || !fits(14 + u16(n) * 4) { return None }
@@ -48,13 +46,13 @@ pub fn of(id: u16, n: u8) -> Option<ref fr.Known> {
 pub fn open(id: u16) {
     if let Some(f) = of(id, 1) { f.state |= OPEN }
 }
-pub fn counts(ty: u8) -> bool { return ty >= sy.U8 && ty <= sy.I16 || ty == sy.SLICE }
+// What has an owner counts as what it is without: so it is seen once that was looked at.
+pub fn counts(t: u8) -> bool {
+    let ty = sy.plain(t)
+    return ty >= sy.U8 && ty <= sy.I16 || ty == sy.SLICE
+}
 pub fn calls(f: ref fr.Known, to: ref fr.Known) {
-    var rest = f.calls
-    while let Some(c) = rest {
-        if c.to == to { return }
-        rest = c.next
-    }
+    for c in f.calls.follow(|c| c.next) { if c.to == to { return } }
     if f.many == 255 || !fits(2) {
         to.state |= OPEN
         return
@@ -106,15 +104,11 @@ pub fn sort() -> bool {
     var more = true
     while more {
         more = false
-        var rest = first
-        while let Some(f) = rest {
-            rest = f.next
+        for f in first.follow(|f| f.next) {
             if f.state & MATTERS != 0 { continue }
             var yes = f.state & WAITS != 0
-            var on = f.calls
-            while let Some(c) = on {
+            for c in f.calls.follow(|c| c.next) {
                 yes = yes || c.to.state & MATTERS != 0
-                on = c.next
             }
             if yes {
                 f.state |= MATTERS
@@ -123,28 +117,24 @@ pub fn sort() -> bool {
             }
         }
     }
-    var rest = first
-    while let Some(f) = rest {
+    for f in first.follow(|f| f.next) {
         // All that are called are to be seen once.
         f.state &= ~TODO
         if f.state & (CALLED | OPEN) != 0 { f.state |= TODO }
-        rest = f.next
     }
     return some
 }
 // The next one to look at.
 pub fn next() -> Option<ref fr.Known> {
-    var rest = first
     var idle: Option<ref fr.Known> = None
-    while let Some(f) = rest {
+    for f in first.follow(|f| f.next) {
         if f.state & MATTERS != 0 {
             if f.state & TODO != 0 {
                 f.state &= ~TODO
-                return rest
+                return Some(f)
             }
-            if idle == None && f.state & (CALLED | OPEN) == 0 { idle = rest }
+            if idle == None && f.state & (CALLED | OPEN) == 0 { idle = Some(f) }
         }
-        rest = f.next
     }
     // What nothing calls may still be called from somewhere else.
     if let Some(f) = idle { f.state |= OPEN }

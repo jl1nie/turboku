@@ -40,6 +40,7 @@ fn record() {
     let n = load.num()
     load.bytes(names.text[..n])
     put.called = names.text[..n]
+    put.takes = load.word()
     if letter != 'F' { return }
     spot.file = sy.file(s)
     spot.line = load.word()
@@ -54,7 +55,7 @@ fn first() {
         file.byte(n)
         match n {
             0 => return
-            254 => file.num(put.id(sy.of(load.word())))
+            254 => file.num(image.id(sy.of(load.word())))
             255 => file.num(load.num())
             _ => copied(u16(n))
         }
