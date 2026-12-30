@@ -138,7 +138,7 @@ fn lets_go(v: ref event.Var) -> u8 {
 // These go here, or that function got them.
 fn close(m: u8) { gives(m, 0xffff) }
 fn gives(m: u8, to: u16) {
-    for i in 0..marked { if m & 1 << i != 0 && let Some(x) = mark[i] { room.add(new event.Ev.Use(lines.line, 0, None, x.v, 0, if to == 0xffff { x.goes.drop } else { to })) } }
+    for i in 0..marked { if m & 1 << i != 0 && let Some(x) = mark[i] { used(x.v, 0, if to == 0xffff { x.goes.drop } else { to }) } }
 }
 // Of several ways to a place: the marks that all of them hold, and those that some do.
 struct Ways { both: u8, any: u8 }
@@ -241,9 +241,10 @@ fn define(v: ref event.Var, from: u8, how: u8, whole: bool) {
     let line = lines.line
     room.add(new event.Ev.Def(line, 0, None, v, event.Def(how, whole, false, take(from))))
 }
+fn used(v: ref event.Var, how: u8, by: u16) { room.add(new event.Ev.Use(lines.line, 0, None, v, how, by)) }
 fn use_(v: ref event.Var) {
     if v.how & event.TRACKED == 0 { return }
-    room.add(new event.Ev.Use(lines.line, 0, None, v, 0, 0))
+    used(v, 0, 0)
     foreign(v, false)
 }
 fn foreign(v: ref event.Var, change: bool) { if v.of != this() { event.used(this(), v, change) } }
@@ -267,11 +268,15 @@ fn touch(p: &Place, change: bool) {
         Behind(v) => foreign(v, change)
         Via(v) => {
             foreign(v, change)
-            // A closure knows nothing of the pointer, but where it leads.
-            if Some(v.of) != event.now && let Some(l) = v.leads && !event.is_raw(l.to) {
-                of = l.to
-                part = l.part
-                if let Global(n) = of && change { facts.changes(n) }
+            if let Some(l) = v.leads && !event.is_raw(l.to) {
+                // What is read there is what the variable has.
+                if !change && !p.whole && let Local(w) = l.to { has(w) }
+                // A closure knows nothing of the pointer, but where it leads.
+                if Some(v.of) != event.now {
+                    of = l.to
+                    part = l.part
+                    if let Global(n) = of && change { facts.changes(n) }
+                }
             }
         }
         Static(_) => {}
@@ -346,7 +351,10 @@ var place_of: Option<ref event.Var> // the last one
 fn own_place(v: ref event.Var, off: u16, part: u8, t: u8, n: u16) {
     place_of = Some(v)
     it = Place(event.Root.Local(v), part, v.flags & event.MUT == 0, off == 0 && t & KIND == v.ty & KIND && (n == 0 || n == v.size))
-    if v.how & event.TRACKED != 0 && !still {
+    if !still { has(v) }
+}
+fn has(v: ref event.Var) {
+    if v.how & event.TRACKED != 0 {
         use_(v)
         push_value(v)
     }
@@ -483,7 +491,10 @@ fn drop(op: u8) {
 // An address as a value: who has it looks at what is there.
 fn lend(t: u8) -> u8 {
     source = LEND
-    if let Via(v) = it.of && Some(v.of) != event.now { known() }
+    if let Via(v) = it.of {
+        touch(&it, false)
+        if Some(v.of) != event.now { known() }
+    }
     // What is in a node and stays what it is, is always there.
     made = false
     direct = true
@@ -615,7 +626,15 @@ fn operands(op: u8) {
 fn loaded(from: u8, op: u8, part: u8) -> u8 {
     let t = at(op, part)
     var p = it
+    // A number has nothing of anybody else.
+    if t & KIND < PTR { p.whole = true }
+    let writes = t & (KIND | HALF | 32) == PTR | HALF | 32 || how(t) == event.WRITES
+    // What is behind a pointer has what the variable has to which that leads. A copy that nobody
+    // writes through does not look at the variable.
+    let all = top
+    if !writes { top = from }
     touch(&p, t & OWNS != 0 && !pointer(t))
+    if top == from { top = all }
     solid = false
     if let Local(v) = p.of && t & OWNS != 0 { giving |= lets_go(v) }
     if led(t) {
@@ -640,7 +659,7 @@ fn loaded(from: u8, op: u8, part: u8) -> u8 {
     if !direct_ {
         if t & (KIND | HALF | 32) == PTR | HALF { solid = true }
         // Another way to change the same.
-        if t & (KIND | HALF | 32) == PTR | HALF | 32 || how(t) == event.WRITES { through(&p) }
+        if writes { through(&p) }
     }
     direct = keeps
     source = COPY
@@ -707,7 +726,7 @@ var passed: u16                 // the closure that was just read, or 0xffff
 fn called(first: Option<ref Arg>, what: u16) {
     var rest = first
     while let Some(a) = rest {
-        if let Some(v) = a.v { room.add(new event.Ev.Use(lines.line, 0, None, v, 1 | u8(a.turns) << 1, what)) }
+        if let Some(v) = a.v { used(v, 1 | u8(a.turns) << 1, what) }
         rest = a.next
     }
     room.add(new event.Ev.Call(lines.line, 0, None, what))
@@ -839,6 +858,7 @@ fn to_here(k: u16) -> u16 {
 fn all_here(first: u16) {
     var k = first
     while k != 0 { k = to_here(k) }
+    join()
 }
 var pattern: u16                // the one whose names come one behind the other, or 0
 // `v` is a pointer that was made just now, by this.
@@ -857,7 +877,7 @@ fn as_there(v: ref event.Var, w: ref event.Var) {
 }
 fn leading(v: ref event.Var) {
     let own_ = v.flags & event.LENT != 0 && v.no == 0 && !given(v)
-    if source == OTHER || v.off != event.NOBODY && !own_ { return }
+    if source == OTHER { return }
     if source == COPY {
         if let Local(w) = it.of { as_there(v, w) }
         return
@@ -898,6 +918,7 @@ fn begins(v: ref event.Var, from: u8, whole: bool) {
         define(v, from, h, whole)
     }
 }
+fn keep(v: ref event.Var, view: bool, to: Option<ref event.Var>) { room.add(new event.Ev.Keep(lines.line, 0, None, v, view, to)) }
 // The value v goes there.
 fn keeps(v: ref event.Var, p: &Place, from: u8, through: bool, view: bool) {
     match p.of {
@@ -907,19 +928,19 @@ fn keeps(v: ref event.Var, p: &Place, from: u8, through: bool, view: bool) {
             if Some(w.of) != event.now {
                 // Out of a closure: only what the function around it has may go there.
                 if !through { foreign(w, true) }
-                room.add(new event.Ev.Keep(lines.line, 0, None, v, false, Some(w)))
+                keep(v, false, Some(w))
             }
             define(w, from, event.AS_IT_WAS, p.whole)
         }
-        Global(_) => room.add(new event.Ev.Keep(lines.line, 0, None, v, view, None))
-        Behind(w) => room.add(new event.Ev.Keep(lines.line, 0, None, v, view, Some(w)))
+        Global(_) => keep(v, view, None)
+        Behind(w) => keep(v, view, Some(w))
         _ => {}
     }
 }
 // A node was made just now, and gets its values: nobody looks at it yet. From here on it leads to
 // more than itself.
 fn fills(x: Option<ref event.Var>, node: Option<ref event.Var>) {
-    if marked != 0 && let Some(v) = x { room.add(new event.Ev.Keep(lines.line, 0, None, v, false, node)) }
+    if marked != 0 && let Some(v) = x { keep(v, false, node) }
 }
 fn assign(op: u8) {
     if marks { load.byte() }
@@ -996,8 +1017,7 @@ fn if_() {
     held = had
     alive = was_
     way(&w)
-    to_here(g)
-    join()
+    all_here(g)
     meet(&w)
 }
 fn block() {
@@ -1017,15 +1037,12 @@ fn block() {
             IF => if_()
             LOOP | UNTIL => turns(op)
             MATCH => cases()
-            BREAK => {
+            BREAK | CONTINUE => {
                 close(held & ~before)
-                comes(&out)
-                breaks = goto(breaks)
-                nobody()
-            }
-            CONTINUE => {
-                close(held & ~before)
-                goes_on = goto(goes_on)
+                if op == BREAK {
+                    comes(&out)
+                    breaks = goto(breaks)
+                } else { goes_on = goto(goes_on) }
                 nobody()
             }
             NEVER => {
@@ -1068,8 +1085,18 @@ fn cases() {
     alive = was
     if full { stop(false) } else { comes(&w) }
     all_here(ends)
-    join()
     meet(&w)
+}
+// Those from `last_` back to `was` come here. If they leave a turn early, they have not come by the
+// ends of the blocks in it.
+fn over(last_: u16, was: u16, first: u16) {
+    all_here(last_)
+    if last_ == was { return }
+    var i = event.count
+    while i > first {
+        i -= 1
+        if let Dead(v) = room.all()[i] { dead(v) }
+    }
 }
 fn turns(op: u8) {
     if marks { load.byte() }
@@ -1090,13 +1117,12 @@ fn turns(op: u8) {
         breaks = branch()
         comes(&out)
     }
+    let done = breaks
     block()
-    all_here(goes_on)
-    join()
+    over(goes_on, 0, first)
     block()
     let last_ = goto(first)
-    all_here(breaks)
-    join()
+    over(breaks, done, first)
     out.both &= before | ~out.any
     out.any &= before
     meet(&out)

@@ -465,6 +465,10 @@ Sizes when compiled by itself (bytes), and cycles to compile (all stages togethe
 
 `src/borrow.rs` in the Rust version and `ku-borrow` in the ku version line up the events of each function (make, use, change, call, end of scope) and follow them along the branches. One mistake is given per function, the one on the topmost line. Only changes to global variables made further down in calls are given together at the end.
 
+Whoever leaves a turn of a loop with `break` or `continue` does not come by the ends of the blocks in it. The variables in them are gone all the same, so an end of scope is put in where it leaves too. What looked at a variable is remembered after the variable is gone, until the next turn begins; without that, a later use would not be noticed.
+
+What is written through a pointer belongs to the variable that it leads to. Where the source tells which one that is, as in `let p = &x`, reading through `p` uses `x`.
+
 A name that a pattern has with `&` is a pointer to the value inside the enum, set where the arm begins; the enum itself is not copied. For the check it is a view of what was matched. So that two names of one pattern, or a name and another field of the same struct, do not get in each other's way, each view also has the way that leads to it: which pattern and which value in it, or which variable and which field. Where two ways part at the same pattern or the same variable, they are two places. Up to four steps are kept; beyond that they count as the same place, which may refuse something that is right but never lets a mistake pass.
 
 It pays where the values are large: looking at one byte of an array of 40 bytes in an enum takes about a ninth of the time (14,963 cycles against 134,540 for 200 times). Adding 1 to a `u16` is also faster than putting in a new value, by about a seventh in a loop over 16 enums: a pointer that is only read and written a few bytes behind another one gets no register of its own, since `ldd 1,x` adds the distance itself (`beside` in `self/opt/src/opt.ku`, `consts` in `src/inline.rs`).

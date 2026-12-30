@@ -115,6 +115,8 @@ enum K {
     /// to a value may become one of another kind.
     Call(Option<usize>, Vec<(V, bool)>),
     Dead(Vec<V>),
+    /// A turn of a loop is over: what began in it begins anew.
+    Anew(Vec<V>),
     /// This function got the mark; see `Made`.
     Gives(V, Option<usize>),
     Return(V),
@@ -234,6 +236,8 @@ struct Make<'a, 'b> {
     /// The marks that are held now, and for each loop around those that were when it began.
     held: BTreeSet<V>,
     outer: Vec<Outer>,
+    /// The variables of this body that have begun.
+    begun: Vec<V>,
     /// The marks that the call at hand gets.
     giving: Vec<V>,
     /// How marks were made, and what gave the memory that values on their way lead to.
@@ -249,10 +253,11 @@ struct Make<'a, 'b> {
 type Made = (Option<usize>, Option<usize>);
 /// How many variables of a function are looked at that are marks. The ku version has a bit for each.
 const MARKS: usize = 8;
-/// Of a loop: the marks that were held before it, those that every way out of it still holds, and
-/// those that some way does.
+/// Of a loop: how many variables began before it; the marks that were held before it, those that
+/// every way out of it still holds, and those that some way does.
 #[derive(Default)]
 struct Outer {
+    begun: usize,
     before: BTreeSet<V>,
     all: Option<BTreeSet<V>>,
     some: BTreeSet<V>,
@@ -448,7 +453,7 @@ impl Make<'_, '_> {
             }
             TEK::Int(_) | TEK::Str(_) | TEK::Empty | TEK::At(_) | TEK::Is(..) => vec![],
             TEK::Local(_) | TEK::Global(_) | TEK::Field(..) | TEK::Index(..) | TEK::Deref(_) => {
-                let (root, mut src) = self.place(e);
+                let (root, mut src) = self.read(e, true);
                 if let Some((r, part)) = root {
                     self.done_in(r, part, own, line);
                     if let (TEK::Local(v), true) = (&e.k, own)
@@ -480,11 +485,18 @@ impl Make<'_, '_> {
                     if self.mine(v) {
                         out.push(Src::Var(v))
                     }
+                    if let Root::Local(w) = of
+                        && w != v
+                        && self.mine(w)
+                    {
+                        self.ev(K::Use(w), line);
+                        out.push(Src::Var(w))
+                    }
                 }
                 out
             }
             TEK::Addr(p) => {
-                let (root, mut src) = self.place(p);
+                let (root, mut src) = self.read(p, false);
                 if let Some((Root::Global(g), _)) = root {
                     self.lent = Some(g)
                 }
@@ -542,7 +554,7 @@ impl Make<'_, '_> {
                 self.last = None;
                 let s = self.val(v);
                 let t = self.named(s, h, line);
-                let (root, src) = self.place(p);
+                let (root, src) = self.read(p, true);
                 let old = self.named(src, how, line);
                 if let Some((r, part)) = root {
                     self.ev(K::At(r, part, true), line);
@@ -734,7 +746,7 @@ impl Make<'_, '_> {
                 let r = match &mut b.k {
                     TEK::Half(a, _) if a.place() => {
                         let change = self.is_mut(&a.ty) == Some(true);
-                        let (root, src) = self.place(a);
+                        let (root, src) = self.read(a, true);
                         if let Some((r, part)) = root {
                             self.ev(K::At(r, part, false), e.line);
                         }
@@ -770,6 +782,23 @@ impl Make<'_, '_> {
             }
             _ => (None, self.val(e)),
         }
+    }
+    /// The same for a place that is read. What is read through a pointer is what the variable has
+    /// to which that leads; a copy of a slice to read has nothing else.
+    fn read(&mut self, e: &mut TE, copy: bool) -> (Option<Spot>, Vals) {
+        let (r, mut src) = self.place(e);
+        if self.views(&e.ty)
+            && let Some((Root::Via(v), _)) = r
+            && let Some((Root::Local(w), _)) = self.leads.get(&v).copied()
+            && self.mine(w)
+        {
+            self.ev(K::Use(w), e.line);
+            if copy && self.is_mut(&e.ty) != Some(true) {
+                src.clear()
+            }
+            src.push(Src::Var(w))
+        }
+        (r, src)
     }
     /// Something is done in this place.
     fn done_in(&mut self, r: Root, part: Option<usize>, change: bool, line: u32) {
@@ -808,8 +837,9 @@ impl Make<'_, '_> {
     fn turn(&mut self, line: u32, f: impl FnOnce(&mut Self)) {
         let head = self.ev(K::Join, line);
         self.loops.push((head, vec![]));
-        self.outer.push(Outer { before: self.held.clone(), ..Outer::default() });
+        self.outer.push(Outer { begun: self.begun.len(), before: self.held.clone(), ..Outer::default() });
         f(self);
+        self.anew();
         for c in std::mem::take(&mut self.cur) {
             self.evs[c].to.push(head)
         }
@@ -852,10 +882,15 @@ impl Make<'_, '_> {
                     return;
                 }
                 let TEK::Local(v) = l.k else { return self.set(l, e) };
+                self.begun.push(v);
                 let line = e.line;
                 let how = if self.part && e.place() { self.is_mut(&l.ty).map(|_| false) } else { self.is_mut(&l.ty) };
                 let s = self.val(e);
-                if self.f.vars[v].name.starts_with('.') && let Some(s) = self.base(e) {
+                // What is done through a pointer that stays the same is done to what it leads to.
+                let x = &self.f.vars[v];
+                if (x.name.starts_with('.') || !x.is_mutable() && matches!(self.f.res(&l.ty), Ty::Ptr(_)))
+                    && let Some(s) = self.base(e)
+                {
                     self.leads.insert(v, s);
                 }
                 if self.mine(v) {
@@ -901,13 +936,14 @@ impl Make<'_, '_> {
                 let step2 = &mut step.clone();
                 let head = self.ev(K::Join, 0);
                 self.loops.push((head, vec![]));
-                self.outer.push(Outer { before: self.held.clone(), ..Outer::default() });
+                self.outer.push(Outer { begun: self.begun.len(), before: self.held.clone(), ..Outer::default() });
                 if let Some(c) = c {
                     self.val(c);
                     self.may_leave()
                 }
                 self.block(b);
                 self.block(step2);
+                self.anew();
                 for c in std::mem::take(&mut self.cur) {
                     self.evs[c].to.push(head)
                 }
@@ -923,8 +959,8 @@ impl Make<'_, '_> {
                     s.block(body)
                 })
             }
-            TS::Each(p, _, a, _, body) => {
-                let (p, line) = (*p, a.line);
+            TS::Each(p, v, a, _, body) => {
+                let (p, v, line) = (*p, *v, a.line);
                 // What is done through it counts where it is done.
                 let src = if matches!(self.f.res(&a.ty), Ty::Slice(..)) {
                     let s = self.val(a);
@@ -933,7 +969,7 @@ impl Make<'_, '_> {
                     }
                     s
                 } else {
-                    let (r, mut src) = if a.place() { self.place(a) } else { (None, self.val(a)) };
+                    let (r, mut src) = if a.place() { self.read(a, false) } else { (None, self.val(a)) };
                     self.lead(p, r);
                     if let Some((r, part)) = r
                         && !matches!(r, Root::Via(_))
@@ -946,6 +982,17 @@ impl Make<'_, '_> {
                 self.turn(line, |s| {
                     s.ev(K::Use(p), line);
                     s.may_leave();
+                    if let Some(v) = v
+                        && s.mine(v)
+                    {
+                        let how = s.is_mut(&s.f.vars[v].ty);
+                        // What a variable has in it, or what somebody else has there.
+                        let from = match s.leads.get(&p) {
+                            Some((Root::Local(w), _)) if how != Some(true) => *w,
+                            _ => p,
+                        };
+                        s.ev(K::Def(v, vec![Src::Var(from)], true, how), line);
+                    }
                     s.block(body)
                 })
             }
@@ -972,7 +1019,7 @@ impl Make<'_, '_> {
             }
             TS::MatchE(e, arms, o, full) => {
                 let line = e.line;
-                let (root, src) = if e.place() { self.place(e) } else { (None, self.val(e)) };
+                let (root, src) = if e.place() { self.read(e, false) } else { (None, self.val(e)) };
                 let given = arms.iter().any(|a| a.1.iter().any(|b| self.f.cx.own(&self.f.res(&self.f.vars[b.0].ty))));
                 if let Some((r, part)) = root {
                     self.done_in(r, part, given, line);
@@ -984,6 +1031,7 @@ impl Make<'_, '_> {
                     self.cur = from.clone();
                     self.held = had.clone();
                     for (v, at) in binds.iter() {
+                        self.begun.push(*v);
                         if let Some((r, _)) = root
                             && self.f.vars[*v].lent != Lend::No
                             && self.f.cx.node(&self.f.res(&e.ty))
@@ -1029,12 +1077,13 @@ impl Make<'_, '_> {
             }
             TS::Take(e, binds) => {
                 let line = e.line;
-                let (root, src) = if e.place() { self.place(e) } else { (None, self.val(e)) };
+                let (root, src) = if e.place() { self.read(e, false) } else { (None, self.val(e)) };
                 if let Some((r, part)) = root {
                     let own = self.f.cx.own(&self.f.res(&e.ty));
                     self.ev(K::At(r, part, own), line);
                 }
                 for (v, _) in binds.iter() {
+                    self.begun.push(*v);
                     if self.mine(*v) {
                         let how = self.is_mut(&self.f.vars[*v].ty);
                         let src = self.part_of(*v, root, &src, line);
@@ -1056,6 +1105,7 @@ impl Make<'_, '_> {
             }
             TS::Continue => {
                 self.turn_ends();
+                self.anew();
                 let c = std::mem::take(&mut self.cur);
                 if let Some(h) = self.loops.last().map(|l| l.0) {
                     for c in c {
@@ -1089,7 +1139,8 @@ impl Make<'_, '_> {
                 let v = v.iter().copied().filter(|v| mark(self.f.cx, &self.f.res(&self.f.vars[*v].ty)).is_none() || self.held.remove(v)).collect();
                 self.ev(K::Dead(v), 0);
             }
-            TS::Decl(_) | TS::Fail | TS::Point(_) => (),
+            TS::Decl(v) => self.begun.push(*v),
+            TS::Fail | TS::Point(_) => (),
         }
     }
     /// One of several ways: the marks that it holds at its end, if it gets there.
@@ -1106,6 +1157,19 @@ impl Make<'_, '_> {
             self.held = &self.held & &o.before;
             self.close(m, 0)
         }
+        let v: Vec<V> = self.of_turn().into_iter().filter(|v| mark(self.f.cx, &self.f.res(&self.f.vars[*v].ty)).is_none()).collect();
+        if !v.is_empty() {
+            self.ev(K::Dead(v), 0);
+        }
+    }
+    fn of_turn(&self) -> Vec<V> {
+        if self.cur.is_empty() { vec![] } else { self.begun[self.outer.last().map_or(0, |o| o.begun)..].to_vec() }
+    }
+    fn anew(&mut self) {
+        let v = self.of_turn();
+        if !v.is_empty() {
+            self.ev(K::Anew(v), 0);
+        }
     }
     /// A name of a pattern: a ref out of a variable is what that has, one out of anything else
     /// comes from somewhere.
@@ -1120,7 +1184,15 @@ impl Make<'_, '_> {
         let s = self.val(e);
         let t = self.named(s, how, line);
         // A variable as a whole is not used by getting a value.
-        let (root, _) = if let TEK::Local(v) = l.k { (Some((Root::Local(v), None)), vec![]) } else { self.place(l) };
+        let root = if let TEK::Local(v) = l.k { Some((Root::Local(v), None)) } else {
+            let (at, own) = (self.evs.len(), within(l));
+            let (r, _) = self.place(l);
+            // Nor is the rest of it when a part gets one.
+            if own {
+                self.evs[at].k = K::Join
+            }
+            r
+        };
         if let Some((r, part)) = root {
             self.done_in(r, part, true, line);
         }
@@ -1130,6 +1202,14 @@ impl Make<'_, '_> {
         if let TEK::Local(v) = l.k {
             self.holds(v, line)
         }
+    }
+}
+/// A part of a variable, not behind a pointer.
+fn within(e: &TE) -> bool {
+    match &e.k {
+        TEK::Local(_) => true,
+        TEK::Field(b, _) | TEK::Index(b, _, true) => within(b),
+        _ => false,
     }
 }
 /// Whether something in these statements changes the variable, or what it leads to.
@@ -1232,7 +1312,7 @@ pub(crate) fn check(f: &mut FnCx, body: &mut Vec<TS>, me: usize) {
     let (mut leads, mut firm) = (HashMap::new(), HashMap::new());
     for (n, (mut b, start)) in bodies.into_iter().enumerate() {
         let marked = has_mark(f, &mut b);
-        let mut m = Make { f, evs: vec![], cur: vec![], vars: f.vars.len(), loops: vec![], marked, held: BTreeSet::new(), outer: vec![], giving: vec![], made: vec![], marks: vec![], last: None, lent: None, from: HashMap::new(), me, id: if n == 0 { me } else { inner(me, n - 1) }, part: false, leads: std::mem::take(&mut leads), firm: std::mem::take(&mut firm) };
+        let mut m = Make { f, evs: vec![], cur: vec![], vars: f.vars.len(), loops: vec![], marked, held: BTreeSet::new(), outer: vec![], begun: vec![], giving: vec![], made: vec![], marks: vec![], last: None, lent: None, from: HashMap::new(), me, id: if n == 0 { me } else { inner(me, n - 1) }, part: false, leads: std::mem::take(&mut leads), firm: std::mem::take(&mut firm) };
         m.ev(K::Join, 0);
         m.block(&mut b);
         look(&m, start, n > 0);
@@ -1264,6 +1344,7 @@ fn look(m: &Make, start: State, inner: bool) {
             K::Use(v) | K::Return(v) | K::Keep(_, v) => {
                 l.insert(*v);
             }
+            K::Anew(v) => l.retain(|x| !v.contains(x)),
             _ => (),
         }
         if l != live[i] {
@@ -1290,7 +1371,7 @@ fn look(m: &Make, start: State, inner: bool) {
             }
             s.insert(*v, x);
         }
-        if let K::Dead(v) = &evs[i].k {
+        if let K::Anew(v) = &evs[i].k {
             s.retain(|x, _| !v.contains(x))
         }
         // A mark that went is looked at once.
@@ -1466,7 +1547,7 @@ fn look(m: &Make, start: State, inner: bool) {
                     match l.of {
                         Root::Local(x) => tell(e.line, format!("{place} would keep a view of {}, which is gone after the return", name(x))),
                         // What main gets is there until the end; in an unsafe file who writes it knows.
-                        Root::Behind(x) if Some(x) != *to && !f.cx.trusts() && f.cx.fn_ids.get("main") != Some(&m.me) => tell(e.line, format!("{place} would keep a view of what {} leads to, and nobody said that it lives long enough", name(x))),
+                        Root::Behind(x) if Some(x) != *to && !f.cx.trusts() && (inner || f.cx.fn_ids.get("main") != Some(&m.me)) => tell(e.line, format!("{place} would keep a view of what {} leads to, and nobody said that it lives long enough", name(x))),
                         _ => (),
                     }
                 }
