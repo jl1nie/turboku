@@ -2610,6 +2610,22 @@ fn nests(c: &Stages, who: &str) {
 }
 #[test]
 fn what_nests_is_right_or_told() { nests(&compiler().0, "the compiler made by the Rust version") }
+/// A function that is called in one place only goes there. When that place is in a small one that is
+/// copied to all its calls, it is not one place any more: the copies call it.
+#[test]
+fn what_a_copied_function_calls_is_not_copied() {
+    let of = |n: usize| format!("use con\nvar a: [64]u8\nvar n: u8\nfn add(x: u8) {{\n a[n & 63] = x + 1\n n += 1\n if n & 15 == 0 {{ con.putn(u16(a[3])) }}\n}}\nfn b(x: u8) {{ add(x) }}\nfn main() {{\n{} con.putn(u16(n) + u16(a[n - 1 & 63]))\n}}\n",
+        (0..n).map(|i| format!(" b({})\n", i * 7 % 200)).collect::<String>());
+    for level in [1, 2] {
+        let [few, many] = [2, 10].map(|n| {
+            let i = with(&compiler().0, &[("main", &of(n))], level).unwrap();
+            let r = ku::compile_for(&of(n), &small(), project::target("fuzix").unwrap()).unwrap();
+            assert_eq!(run(&i, &["x"]), run(&r, &["x"]));
+            i.code.len()
+        });
+        assert!((many - few) / 8 <= 8, "{} bytes for a call with -O{level}", (many - few) / 8);
+    }
+}
 #[test]
 fn what_is_too_large_is_told() { limits(&compiler().0, "the compiler made by the Rust version") }
 /// What is counted in a byte somewhere, up to that number, just that many, and more: the same comes out

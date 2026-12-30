@@ -25,6 +25,7 @@ const GROWS: u16 = 5
 var left: u8
 var todo: u8
 var deep: u8
+var often: bool                 // in a function that others call too: what it calls is there more often
 var loops: u8
 var out: opt.Lst                // the list being made
 
@@ -47,7 +48,7 @@ fn fits(e: ref tree.Ex) -> bool {
         }
     }
     if loops != 0 && size <= min(room, MOST) { return true }
-    return size <= small + lent || s.calls == 1 && s.size <= ONCE
+    return size <= small + lent || s.calls == 1 && !often && s.size <= ONCE
 }
 fn leaf(e: ref tree.Ex) -> bool {
     match e {
@@ -97,6 +98,7 @@ fn keep(e: ref tree.Ex) -> ref tree.Ex {
 }
 pub fn all(b: Option<ref tree.St>) -> Option<ref tree.St> {
     deep = 0
+    often = false
     loops = 0
     return block(b)
 }
@@ -330,6 +332,8 @@ fn body(e: ref tree.Ex, how: u8, t: Option<ref tree.Var>, y: Option<ref tree.Var
     if let Some(x) = v { v = Some(opt.apply(x, opt.PUT)) } else { opt.map(list, opt.PUT) }
     for x in tree.vars(o.vars) { x.more.is = None }
     syms.all[c.f].flags |= syms.ACTIVE
+    let was = often
+    if syms.all[c.f].calls != 1 { often = true }
     deep += 1
     if let Some(x) = v {
         tally(x, 1)
@@ -339,6 +343,7 @@ fn body(e: ref tree.Ex, how: u8, t: Option<ref tree.Var>, y: Option<ref tree.Var
         if let Some(x) = to { v = Some(tree.use_of(x)) } else { v = Some(piece.int(1, 0)) }
     }
     deep -= 1
+    often = was
     syms.all[c.f].flags &= ~syms.ACTIVE
     return v
 }
