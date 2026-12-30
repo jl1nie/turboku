@@ -137,7 +137,7 @@ pub fn kit(to: &std::path::Path) -> Result<(), String> {
     let home = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let bad = |e: std::io::Error| e.to_string();
     std::fs::create_dir_all(to.join("lib")).map_err(bad)?;
-    let o = codegen::Options { inline: codegen::Inline::Off, size: 30.0, ..Default::default() };
+    let o = codegen::Options { inline: codegen::Inline::Small, size: 30.0, ..Default::default() };
     for (d, n) in [("ku", "ku"), ("lex", "ku-lex"), ("parse", "ku-parse"), ("borrow", "ku-borrow"), ("lower", "ku-lower"), ("opt", "ku-opt"), ("gen", "ku-gen"), ("gen2", "ku-gen2"), ("cache", "ku-cache"), ("link", "ku-link"), ("list", "ku-list"), ("pack", "ku-pack")] {
         std::fs::write(to.join(n), project::Project::open(&home.join("self").join(d))?.build(&o)?.code).map_err(bad)?
     }

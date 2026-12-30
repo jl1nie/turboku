@@ -15,6 +15,9 @@ use std::collections::HashMap;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Inline {
     Off,
+    /// Only small ones, such as those that give what they are given another type. With a large
+    /// `size` that makes a program smaller, and it takes little time.
+    Small,
     /// Where a trial says that it pays.
     Pays,
     /// Wherever it is possible; for tests.
