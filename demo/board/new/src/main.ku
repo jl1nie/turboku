@@ -1,5 +1,6 @@
 // What is new since 0.2.0, in one program: nodes in an arena whose memory goes back by itself, names
-// in patterns with |, and an enum in a global variable that is changed by way of a copy.
+// in patterns with |, a chain along links, and an enum in a global variable that is changed by way
+// of a copy.
 use con
 use trees
 
@@ -23,6 +24,8 @@ fn numbers(e: ref Ex) -> u16 {
     }
 }
 
+struct Link { value: u16, next: Option<ref Link> } new trees.take
+
 enum Last { Nothing, Text([]u8, u16) }
 var last: Last
 
@@ -36,7 +39,10 @@ fn main() {
         last = Text("turns", value(e) + numbers(e))
         if i == 40 { print("{value(e)} of {numbers(e)}, {all - trees.left()} bytes\n") }
     }
+    var first: Option<ref Link> = None
+    for i in 1..5 { first = Some(new Link(i, first)) }
+    print("{first.follow(|x| x.next).map(|x| x.value).sum()}\n")
     if let Text(s, n) = last { last = Text(s, n + 1) }
     if let Text(s, n) = last { print("{s} {n}\n") }
-    print("{trees.left() == all}\n")
+    print("{all - trees.left()}\n")
 }
