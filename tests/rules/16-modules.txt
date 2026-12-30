@@ -78,3 +78,10 @@ fn main() { let a = 5
     print("{a + 1}") }
 @ a
 pub fn f() { }
+# 19 自分のファイルの `min` は、ほかのファイルの `min` を変えない
+= 3 77
+use a
+fn min(a: u8, b: u8) -> u8 { return 77 }
+fn main() { print("{a.f(3, 4)} {min(1, 2)}") }
+@ a
+pub fn f(a: u8, b: u8) -> u8 { return min(a, b) }
