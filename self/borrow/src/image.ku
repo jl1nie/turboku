@@ -51,3 +51,5 @@ pub fn function() -> Option<ref fr.St> {
 // The next stage has the number of a node where this one has what gives its memory.
 pub fn node_of(s: ref sy.Sym) -> u8 { return ((&s.drops) as *u16).* as u8 }
 pub fn set_node(s: ref sy.Sym, n: u8) { ((&s.drops) as *u16).* = u16(n) }
+// Where the types were, for when nothing is there any more: see room.start.
+pub fn spare() -> []mut u8 from static { return ((&sy.table) as *u8)[0..sizeof(sy.Table)] }

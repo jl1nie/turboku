@@ -194,7 +194,7 @@ fn main(args: []mut *u8) -> u8 {
     }
     functions()
     load.close()
-    facts.all()
+    facts.all(room.bottom())
     facts.sift()
     mistakes()
     if oops.count != 0 { oops.finish() }
