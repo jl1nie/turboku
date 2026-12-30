@@ -2525,11 +2525,6 @@ fn compiles_itself() {
 #[test]
 fn the_stack_is_asked_for() {
     let mut ends: std::collections::BTreeSet<String> = ["range.", "panic.", "oops.begin"].map(String::from).into();
-    // It goes down what the stage has read itself, with much more on the stack for each step. It should ask
-    // too, and waits for somebody.
-    const KNOWN: [&[&str]; 1] = [&["take.at_hand"]];
-    // One byte too much, if an interrupt comes just there.
-    const LONGER: (&str, i32) = ("gen2", 1);
     let names = ["parse", "gen2", "lower", "opt", "borrow", "gen", "lex", "cache", "link"];
     for (f, t) in names.iter().flat_map(|n| sources(n)) {
         for l in t.lines().filter(|l| l.contains("-> !")) {
@@ -2554,8 +2549,8 @@ fn the_stack_is_asked_for() {
             for (who, text) in [("by the Rust version", rust), ("by itself with -O2", own)] {
                 let f = stack::look(&text, &ends);
                 eprintln!("ku-{n} {who}: {} functions ask, {} + 12 of {below} bytes: {}{}", f.asking, f.most, f.way, if f.values.is_empty() { String::new() } else { format!("; not looked into: {}", f.values.join(" ")) });
-                for r in f.rounds.into_iter().filter(|r| !KNOWN.iter().any(|k| r == k)) { bad.lock().unwrap().push(format!("ku-{n} {who}: nobody asks in {}", r.join(" "))) }
-                if f.most + 12 > below + if n == &LONGER.0 { LONGER.1 } else { 0 } { bad.lock().unwrap().push(format!("ku-{n} {who}: {} + 12 bytes and not {below}: {}", f.most, f.way)) }
+                for r in f.rounds { bad.lock().unwrap().push(format!("ku-{n} {who}: nobody asks in {}", r.join(" "))) }
+                if f.most + 12 > below { bad.lock().unwrap().push(format!("ku-{n} {who}: {} + 12 bytes and not {below}: {}", f.most, f.way)) }
             }
         });
     });

@@ -317,7 +317,7 @@ pub fn settle(e: ref fr.Node) {
 }
 pub fn open(s: ref sy.Sym) {
     mem.deep()
-    lex.go(sy.file(s), s.pos)
+    lex.go(sy.file(s), syms.place(s))
 }
 // A constant, of type `t` if that is given.
 pub fn exact(t: u8) -> ref fr.Node {

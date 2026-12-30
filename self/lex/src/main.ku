@@ -28,8 +28,7 @@ fn end_of_line() {
 }
 // ---- declarations ----
 struct Decl { flags: u8, kind: u8, name: u16, at: u16, line: u16 }
-const MOST: u8 = 64
-var decls: [MOST]Decl
+var decls: [token.TOGETHER]Decl
 var known: u8                   // how many of them there are
 // Where the tables are: the file, and where in it.
 struct Table { file: u8, at: u16 }
@@ -171,7 +170,7 @@ fn declarations() {
         while lex.tok == token.NL || lex.tok == ';' { lex.next() }
         put.flush()
         if lex.tok == token.EOF { break }
-        if known == MOST { table() }
+        if known == token.TOGETHER { table() }
         var flags: u8 = 0
         if lex.tok == token.PUB {
             flags = token.IS_PUB

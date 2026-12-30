@@ -9,6 +9,7 @@ use str
 const CHANGE: u16 = 0x8000
 const GIVES: u16 = 0x4000
 const VALUE: u16 = 0x3fff
+const HEAD: u16 = 0xc000        // what the next function has begins
 var s: []u8 = ""
 var ids: u16                    // symbols
 var places: u16                 // where the place of each is
@@ -30,16 +31,17 @@ pub fn start(path: *u8) {
     for x in &number { x.* = VALUE }
     many = 0
 }
-// What function f has: its place, 0 for none.
-fn place(f: u16) -> u16 { return if f < ids { word(places + f * 2) & ~CHANGE } else { 0 } }
+// Where what function f has begins, 0 for none.
+fn place(f: u16) -> u16 { return if f < ids { (word(places + f * 2) & ~CHANGE) * 2 } else { 0 } }
 fn follow(f: u16) {
     mem.deep()
     if seen[f] & 32 != 0 { return }
     seen[f] |= 32
-    let p = place(f)
+    var p = place(f)
     if p == 0 { return }
-    for i in 1..word(p - 1) + 1 {
-        let w = word(p - 1 + i * 2)
+    while word(p) & HEAD != HEAD {
+        let w = word(p)
+        p += 2
         let g = w & VALUE
         if w & (CHANGE | GIVES) == GIVES && g < ids { if place(g) != 0 { follow(g) } else { seen[g] |= 16 } }
     }
@@ -55,10 +57,11 @@ fn changed(f: u16) {
     }
     if seen[f] & 64 != 0 { return }
     seen[f] |= 64
-    let p = place(f)
+    var p = place(f)
     if p == 0 { return }
-    for i in 1..word(p - 1) + 1 {
-        let w = word(p - 1 + i * 2)
+    while word(p) & HEAD != HEAD {
+        let w = word(p)
+        p += 2
         let g = w & VALUE
         if w & (CHANGE | GIVES) == 0 { changed(g) } else if w & CHANGE != 0 && g < ids { seen[g] |= 1 }
     }
