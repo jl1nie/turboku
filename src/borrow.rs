@@ -30,6 +30,30 @@ const WITHIN: usize = usize::MAX;
 /// Of a node that was just made, and got nothing from the time of a mark: only its own memory is
 /// from then. Its number is added.
 const ITSELF: usize = 1 << 40;
+/// With a part, or `ANY`: not what is there, but what a slice there leads to. The place may get
+/// another value, and that stays as it was.
+const DEEP: usize = 1 << 32;
+const ANY: usize = DEEP - 1;
+fn deeper(part: Option<usize>) -> Option<usize> {
+    Some(part.unwrap_or(ANY) | DEEP)
+}
+fn is_deep(part: Option<usize>) -> bool {
+    part.is_some_and(|p| p & DEEP != 0)
+}
+fn field(part: Option<usize>) -> Option<usize> {
+    part.map(|p| p & ANY).filter(|p| *p != ANY)
+}
+/// Of the first and the second, whether the one may be a part of the other.
+fn meet(a: Option<usize>, b: Option<usize>) -> bool {
+    a != Some(WITHIN) && b != Some(WITHIN) && (field(a).is_none() || field(b).is_none() || field(a) == field(b))
+}
+/// What a slice leads to that is in this place.
+fn behind(s: Spot) -> Spot {
+    match s.0 {
+        Root::Local(v) => (Root::Behind(v), s.1),
+        _ => (s.0, deeper(s.1)),
+    }
+}
 /// From here on a "global" stands for all nodes of one type: nobody knows which of them a ref
 /// leads to. Even for structs, odd for enums.
 pub(crate) const NODES: usize = 1 << 32;
@@ -61,6 +85,8 @@ type Spot = (Root, Option<usize>);
 enum Src {
     Loan(Loan),
     Var(V),
+    /// It was copied out of what the variable leads to, and has nothing of the variable itself.
+    From(V),
     /// Inside of what the first variable leads to: the pattern or the variable that leads to a
     /// struct (`field_of`), and the number in it.
     Part(V, usize, usize),
@@ -201,6 +227,20 @@ fn views(cx: &Cx, t: &Ty) -> bool {
         _ => false,
     }
 }
+/// The functions that clean up what is in it, and whether one of them gets a slice.
+fn drops(cx: &Cx, t: &Ty, out: &mut Vec<usize>) -> bool {
+    match t {
+        _ if !cx.own(t) => false,
+        Ty::Struct(i, a) => {
+            out.extend(cx.structs[*i].drop);
+            let inner = cx.structs[*i].fields.iter().fold(false, |x, f| drops(cx, &subst(&f.1, a), out) || x);
+            inner || cx.structs[*i].drop.is_some() && views(cx, t)
+        }
+        Ty::Enum(i, a) => cx.enums[*i].variants.iter().flat_map(|v| &v.1).fold(false, |x, f| drops(cx, &subst(f, a), out) || x),
+        Ty::Arr(_, t) | Ty::List(_, t) => drops(cx, t, out),
+        _ => false,
+    }
+}
 /// Whether there is an enum in it that carries values: another variant, and they are something else.
 fn turns(cx: &Cx, t: &Ty) -> bool {
     match t {
@@ -223,6 +263,14 @@ struct Make<'a, 'b> {
     vars: usize,
     /// Of the loops around: where the next turn starts, and who leaves.
     loops: Vec<(usize, Vec<usize>)>,
+    /// Variables with something in them that is cleaned up, the last one last, and how many of them
+    /// there were when each of the loops began.
+    open: Vec<V>,
+    outside: Vec<usize>,
+    /// The event at which such a variable gave its value away. Since `straight` one event came after
+    /// the other.
+    given: HashMap<V, usize>,
+    straight: usize,
     /// The function around it, and what stands for this body in `Flows`: a closure is one of its own.
     me: usize,
     id: usize,
@@ -330,6 +378,9 @@ type Vals = Vec<Src>;
 impl Make<'_, '_> {
     fn ev(&mut self, k: K, line: u32) -> usize {
         let (n, there) = (self.evs.len(), !self.cur.is_empty());
+        if matches!(k, K::Join) || self.cur.len() != 1 || self.cur[0] + 1 != n {
+            self.straight = n
+        }
         for c in std::mem::take(&mut self.cur) {
             self.evs[c].to.push(n)
         }
@@ -391,6 +442,85 @@ impl Make<'_, '_> {
         }
         self.made.push((v, self.last));
         self.held.insert(v);
+    }
+    /// How many functions it is inside of.
+    fn level(&self) -> usize {
+        if self.id == self.me { 0 } else { (self.id & 0xffff) + 1 }
+    }
+    /// The variable gives its value away: from now on nobody cleans up what was in it.
+    fn moved(&mut self, v: V, src: Vals, how: Option<bool>, line: u32) -> Vals {
+        let t = self.named(src, how, line);
+        self.ev(K::Def(v, vec![], true, None), line);
+        vec![Src::Var(t)]
+    }
+    fn owns(&self, v: V) -> bool {
+        self.f.cx.own(&self.f.res(&self.f.vars[v].ty)) && self.f.vars[v].lent == Lend::No
+    }
+    /// From now on there is something in it.
+    fn gets(&mut self, v: V) {
+        if self.owns(v) && self.f.vars[v].level == self.level() {
+            self.given.remove(&v);
+            if !self.open.contains(&v) {
+                self.open.push(v)
+            }
+        }
+    }
+    /// It is cleaned up, unless its value went elsewhere.
+    fn clean(&mut self, v: V, over: bool, line: u32) {
+        // Who holds a mark is known on all ways; of a parameter, only whether nobody else got it.
+        let marks = mark(self.f.cx, &self.f.res(&self.f.vars[v].ty)).is_some();
+        if if marks { self.held.contains(&v) || self.f.vars[v].param && !self.given.contains_key(&v) } else { self.owns(v) && self.given.get(&v).is_none_or(|g| *g < self.straight) } {
+            self.ends(&self.f.vars[v].ty.clone(), &[v], line);
+            self.ev(K::Def(v, vec![], true, None), line);
+        }
+        if over && !marks {
+            self.ev(K::Dead(vec![v]), 0);
+        }
+    }
+    /// What is there in a variable is cleaned up: that uses it once more.
+    fn ends(&mut self, t: &Ty, by: &[V], line: u32) {
+        let mut out = vec![];
+        if drops(self.f.cx, &self.f.res(t), &mut out) {
+            by.iter().for_each(|v| _ = self.ev(K::Use(*v), line))
+        }
+        for d in out {
+            self.ev(K::Call(Some(d), vec![]), line);
+        }
+    }
+    /// It was taken apart: nobody cleans up what was in it.
+    fn empties(&mut self, e: &TE) {
+        if let TEK::Local(v) = e.k
+            && self.owns(v)
+        {
+            self.given.insert(v, self.evs.len());
+            self.ev(K::Def(v, vec![], true, None), e.line);
+        }
+    }
+    /// The function or a loop is left here, and `from` on they are cleaned up.
+    fn leaves(&mut self, from: usize, line: Option<u32>) {
+        for v in self.open[from..].iter().rev().copied().collect::<Vec<_>>() {
+            self.clean(v, true, line.unwrap_or(self.f.vars[v].line))
+        }
+    }
+    /// A value that was copied out of a place. Of what a global or a parameter leads to nobody knows
+    /// where the slices in it lead: that is another place than the one they were in, which may get
+    /// another value now.
+    fn copied(&self, from: Spot, src: Vals, t: &Ty, line: u32) -> Vals {
+        let (of, part) = if let Root::Via(v) = from.0 { self.leads.get(&v).map_or(from, |s| *s) } else { from };
+        let far = match of {
+            Root::Global(_) => true,
+            Root::Behind(v) => self.f.vars[v].param,
+            _ => false,
+        };
+        if !far || !self.views(t) {
+            return src;
+        }
+        let mut out: Vals = src.iter().filter_map(|s| s.var()).map(Src::From).collect();
+        // What is only read stays as it is.
+        if !matches!(of, Root::Global(_)) || self.is_mut(t) != Some(false) {
+            out.push(Src::Loan(Loan { of, part: deeper(part), change: self.is_mut(t) == Some(true), line, pick: 0 }))
+        }
+        out
     }
     fn is_mut(&self, t: &Ty) -> Option<bool> {
         if let Ty::Slice(_, m) = self.f.res(t) { Some(m) } else { None }
@@ -463,10 +593,23 @@ impl Make<'_, '_> {
                     }
                     // Another way to change the same.
                     if how == Some(true) {
-                        src.push(Src::Loan(Loan { of: Self::behind(r), part, change: true, line, pick: 0 }))
+                        let (of, part) = behind((r, part));
+                        src.push(Src::Loan(Loan { of, part, change: true, line, pick: 0 }))
                     }
                 }
-                if keeps { src } else { vec![] }
+                if own && let TEK::Local(v) = e.k {
+                    self.given.insert(v, self.evs.len());
+                }
+                if !keeps {
+                    return vec![];
+                }
+                if own && let TEK::Local(v) = e.k {
+                    return self.moved(v, src, how, line);
+                }
+                match root {
+                    Some(r) if !matches!(e.k, TEK::Local(_)) => self.copied(r, src, &e.ty.clone(), line),
+                    _ => src,
+                }
             }
             TEK::Closure(n) => {
                 let n = *n;
@@ -555,6 +698,7 @@ impl Make<'_, '_> {
                 let s = self.val(v);
                 let t = self.named(s, h, line);
                 let (root, src) = self.read(p, true);
+                let src = if let Some(r) = root { self.copied(r, src, &e.ty.clone(), line) } else { src };
                 let old = self.named(src, how, line);
                 if let Some((r, part)) = root {
                     self.ev(K::At(r, part, true), line);
@@ -681,7 +825,7 @@ impl Make<'_, '_> {
             TEK::Addr(p) => self.spot(p),
             TEK::Local(v) if let Some(s) = self.leads.get(v) => Some(*s),
             TEK::Half(a, _) => self.base(a),
-            _ if self.is_mut(&e.ty) == Some(true) && e.place() => self.spot(e).map(|s| (Self::behind(s.0), s.1)),
+            _ if self.is_mut(&e.ty) == Some(true) && e.place() => self.spot(e).map(behind),
             _ => None,
         }
     }
@@ -701,9 +845,6 @@ impl Make<'_, '_> {
             _ => None,
         }
     }
-    fn behind(r: Root) -> Root {
-        if let Root::Local(v) = r { Root::Behind(v) } else { r }
-    }
     /// Whose memory this place is in, and what a value there may have in it.
     fn place(&mut self, e: &mut TE) -> (Option<(Root, Option<usize>)>, Vals) {
         match &mut e.k {
@@ -715,7 +856,7 @@ impl Make<'_, '_> {
             TEK::Global(g) => {
                 let g = *g;
                 let t = &self.f.cx.globals[g];
-                (Some((Root::Global(g), None)), if t.2 && !matches!(t.1, Ty::Slice(_, false)) && self.views(&t.1) { vec![Src::Loan(Loan { of: Root::Global(g), part: None, change: false, line: e.line, pick: 0 })] } else { vec![] })
+                (Some((Root::Global(g), None)), if t.2 && !matches!(t.1, Ty::Slice(_, false)) && self.views(&t.1) { vec![Src::Loan(Loan { of: Root::Global(g), part: deeper(None), change: false, line: e.line, pick: 0 })] } else { vec![] })
             }
             TEK::Field(b, n) if b.place() => {
                 let n = *n;
@@ -750,7 +891,7 @@ impl Make<'_, '_> {
                         if let Some((r, part)) = root {
                             self.ev(K::At(r, part, false), e.line);
                         }
-                        (if change { root.map(|r| (Self::behind(r.0), r.1)) } else { None }, src)
+                        (if change { root.map(behind) } else { None }, src)
                     }
                     TEK::Local(v) if self.mine(*v) => {
                         let v = *v;
@@ -838,12 +979,14 @@ impl Make<'_, '_> {
         let head = self.ev(K::Join, line);
         self.loops.push((head, vec![]));
         self.outer.push(Outer { begun: self.begun.len(), before: self.held.clone(), ..Outer::default() });
+        self.outside.push(self.open.len());
         f(self);
         self.anew();
         for c in std::mem::take(&mut self.cur) {
             self.evs[c].to.push(head)
         }
         self.cur = self.loops.pop().unwrap().1;
+        self.outside.pop();
         self.ev(K::Join, line);
         self.left(line)
     }
@@ -886,6 +1029,7 @@ impl Make<'_, '_> {
                 let line = e.line;
                 let how = if self.part && e.place() { self.is_mut(&l.ty).map(|_| false) } else { self.is_mut(&l.ty) };
                 let s = self.val(e);
+                self.gets(v);
                 // What is done through a pointer that stays the same is done to what it leads to.
                 let x = &self.f.vars[v];
                 if (x.name.starts_with('.') || !x.is_mutable() && matches!(self.f.res(&l.ty), Ty::Ptr(_)))
@@ -908,6 +1052,7 @@ impl Make<'_, '_> {
             }
             TS::Expr(e) => {
                 self.val(e);
+                self.ends(&e.ty.clone(), &[], e.line)
             }
             TS::If(c, a, b) => {
                 let line = c.line;
@@ -937,6 +1082,7 @@ impl Make<'_, '_> {
                 let head = self.ev(K::Join, 0);
                 self.loops.push((head, vec![]));
                 self.outer.push(Outer { begun: self.begun.len(), before: self.held.clone(), ..Outer::default() });
+                self.outside.push(self.open.len());
                 if let Some(c) = c {
                     self.val(c);
                     self.may_leave()
@@ -948,6 +1094,7 @@ impl Make<'_, '_> {
                     self.evs[c].to.push(head)
                 }
                 self.cur = self.loops.pop().unwrap().1;
+                self.outside.pop();
                 self.ev(K::Join, 0);
                 self.left(0)
             }
@@ -959,18 +1106,28 @@ impl Make<'_, '_> {
                     s.block(body)
                 })
             }
-            TS::Each(p, v, a, _, body) => {
-                let (p, v, line) = (*p, *v, a.line);
+            TS::Each(p, x, a, _, body) => {
+                let (p, line) = (*p, a.line);
+                // What each turn finds there, when it is copied.
+                let mut there = vec![Src::Var(p)];
+                let mut from = (Root::Via(p), None);
                 // What is done through it counts where it is done.
                 let src = if matches!(self.f.res(&a.ty), Ty::Slice(..)) {
                     let s = self.val(a);
                     if let Some(s) = self.base(a) {
                         self.leads.insert(p, s);
+                        if let Root::Local(v) = s.0
+                            && self.mine(v)
+                        {
+                            (there, from) = (vec![Src::Var(v)], s)
+                        }
                     }
                     s
                 } else {
                     let (r, mut src) = if a.place() { self.read(a, false) } else { (None, self.val(a)) };
                     self.lead(p, r);
+                    there = src.clone();
+                    from = r.unwrap_or(from);
                     if let Some((r, part)) = r
                         && !matches!(r, Root::Via(_))
                     {
@@ -982,16 +1139,17 @@ impl Make<'_, '_> {
                 self.turn(line, |s| {
                     s.ev(K::Use(p), line);
                     s.may_leave();
-                    if let Some(v) = v
-                        && s.mine(v)
+                    if let Some(x) = *x
+                        && s.mine(x)
                     {
-                        let how = s.is_mut(&s.f.vars[v].ty);
+                        let t = s.f.vars[x].ty.clone();
+                        let how = s.is_mut(&t);
                         // What a variable has in it, or what somebody else has there.
-                        let from = match s.leads.get(&p) {
-                            Some((Root::Local(w), _)) if how != Some(true) => *w,
-                            _ => p,
+                        let src = match s.leads.get(&p) {
+                            Some((Root::Local(w), _)) if how != Some(true) => vec![Src::Var(*w)],
+                            _ => s.copied(from, there, &t, line),
                         };
-                        s.ev(K::Def(v, vec![Src::Var(from)], true, how), line);
+                        s.ev(K::Def(x, src, true, how), line);
                     }
                     s.block(body)
                 })
@@ -1032,6 +1190,7 @@ impl Make<'_, '_> {
                     self.held = had.clone();
                     for (v, at) in binds.iter() {
                         self.begun.push(*v);
+                        self.gets(*v);
                         if let Some((r, _)) = root
                             && self.f.vars[*v].lent != Lend::No
                             && self.f.cx.node(&self.f.res(&e.ty))
@@ -1051,16 +1210,21 @@ impl Make<'_, '_> {
                                 src.push(Src::Loan(Loan { of, part, change: false, line, pick: 0 }))
                             }
                             let mut all = self.named(src, Some(false), line);
-                            if let Some((Root::Via(w), Some(n))) = root {
+                            if let Some((Root::Via(w), n)) = root && let Some(n) = field(n) {
                                 all = self.named(vec![Src::Part(all, field_of(w), n)], Some(false), line)
                             }
                             // What is done through it counts where it is done.
                             self.ev(K::Def(*v, vec![Src::Part(all, id, *at)], true, Some(false)), line);
                         } else if self.mine(*v) {
-                            let how = self.is_mut(&self.f.vars[*v].ty);
+                            let t = self.f.vars[*v].ty.clone();
+                            let how = self.is_mut(&t);
                             let src = self.part_of(*v, root, &src, line);
+                            let src = if let Some(r) = root { self.copied(r, src, &t, line) } else { src };
                             self.ev(K::Def(*v, src, true, how), line);
                         }
+                    }
+                    if binds.iter().any(|b| self.owns(b.0)) {
+                        self.empties(e)
                     }
                     self.way(b, &mut ways);
                     ends.append(&mut self.cur)
@@ -1084,14 +1248,22 @@ impl Make<'_, '_> {
                 }
                 for (v, _) in binds.iter() {
                     self.begun.push(*v);
+                    self.gets(*v);
                     if self.mine(*v) {
-                        let how = self.is_mut(&self.f.vars[*v].ty);
+                        let t = self.f.vars[*v].ty.clone();
+                        let how = self.is_mut(&t);
                         let src = self.part_of(*v, root, &src, line);
+                        let src = if let Some(r) = root { self.copied(r, src, &t, line) } else { src };
                         self.ev(K::Def(*v, src, true, how), line);
                     }
                 }
+                let whole = matches!(self.f.res(&e.ty), Ty::Struct(i, _) if self.f.cx.structs[i].own);
+                if whole || binds.iter().any(|b| self.owns(b.0)) {
+                    self.empties(e)
+                }
             }
             TS::Break => {
+                self.leaves(*self.outside.last().unwrap_or(&0), None);
                 self.turn_ends();
                 if let Some(o) = self.outer.last_mut()
                     && !self.cur.is_empty()
@@ -1104,6 +1276,7 @@ impl Make<'_, '_> {
                 }
             }
             TS::Continue => {
+                self.leaves(*self.outside.last().unwrap_or(&0), None);
                 self.turn_ends();
                 self.anew();
                 let c = std::mem::take(&mut self.cur);
@@ -1114,6 +1287,7 @@ impl Make<'_, '_> {
                 }
             }
             TS::Return(e) => {
+                let line = e.as_ref().map(|e| e.line);
                 if let Some(e) = e {
                     let how = self.is_mut(&e.ty);
                     let line = e.line;
@@ -1129,15 +1303,21 @@ impl Make<'_, '_> {
                         self.ev(if keeps { K::Return(t) } else { K::Use(t) }, line);
                     }
                 }
+                self.leaves(0, line);
                 self.cur.clear()
             }
             TS::Never => self.cur.clear(),
             // Nobody gets there behind a return.
             TS::End(_) if self.cur.is_empty() => (),
             TS::End(v) => {
-                // A mark that was given away does not go here.
-                let v = v.iter().copied().filter(|v| mark(self.f.cx, &self.f.res(&self.f.vars[*v].ty)).is_none() || self.held.remove(v)).collect();
-                self.ev(K::Dead(v), 0);
+                for v in v.iter().rev() {
+                    self.clean(*v, true, self.f.vars[*v].line);
+                    // A mark that was given away does not go here.
+                    if self.held.remove(v) {
+                        self.ev(K::Dead(vec![*v]), 0);
+                    }
+                    self.open.retain(|o| o != v)
+                }
             }
             TS::Decl(v) => self.begun.push(*v),
             TS::Fail | TS::Point(_) => (),
@@ -1184,15 +1364,23 @@ impl Make<'_, '_> {
         let s = self.val(e);
         let t = self.named(s, how, line);
         // A variable as a whole is not used by getting a value.
-        let root = if let TEK::Local(v) = l.k { Some((Root::Local(v), None)) } else {
+        let (root, src) = if let TEK::Local(v) = l.k { (Some((Root::Local(v), None)), vec![Src::Var(v)]) } else {
             let (at, own) = (self.evs.len(), within(l));
-            let (r, _) = self.place(l);
+            let r = self.place(l);
             // Nor is the rest of it when a part gets one.
             if own {
                 self.evs[at].k = K::Join
             }
             r
         };
+        let by: Vec<V> = src.iter().filter_map(|s| s.var()).collect();
+        match l.k {
+            TEK::Local(v) if self.owns(v) => {
+                self.clean(v, false, line);
+                self.gets(v)
+            }
+            _ => self.ends(&l.ty.clone(), &by, line),
+        }
         if let Some((r, part)) = root {
             self.done_in(r, part, true, line);
         }
@@ -1254,11 +1442,29 @@ pub(crate) fn changed(f: &FnCx, b: &[TS], v: V) -> bool {
         parts_of(e).into_iter().any(|e| ex(f, e, v))
     }
     fn st(f: &FnCx, b: &mut [TS], v: V) -> bool {
-        b.iter_mut().any(|s| {
-            if let TS::Set(l, _) | TS::Update(l, _) = s
-                && root(l, v)
+        (0..b.len()).any(|i| {
+            // Names that lead into it.
+            let names = |b: &[(V, usize)]| b.iter().map(|b| b.0).filter(|b| f.vars[*b].lent != Lend::No).collect::<Vec<_>>();
+            if let TS::Take(e, binds) = &b[i]
+                && root(e, v)
+                && names(binds).into_iter().any(|n| st(f, &mut b[i + 1..].to_vec(), n))
             {
                 return true;
+            }
+            let s = &mut b[i];
+            match s {
+                TS::Set(l, _) | TS::Update(l, _) if root(l, v) => return true,
+                TS::Each(p, _, a, _, b) if root(a, v) => {
+                    if st(f, b, *p) {
+                        return true;
+                    }
+                }
+                TS::MatchE(e, arms, ..) if root(e, v) => {
+                    if arms.iter_mut().any(|a| names(&a.1).into_iter().any(|n| st(f, &mut a.2, n))) {
+                        return true;
+                    }
+                }
+                _ => (),
             }
             let (e, b) = inside_of(s);
             e.into_iter().any(|e| ex(f, e, v)) || b.into_iter().any(|b| st(f, b, v))
@@ -1275,6 +1481,7 @@ fn sum(s: &State, src: &[Src], how: Option<bool>, picks: &mut Picks) -> BTreeSet
             Src::Loan(l) => {
                 out.insert(*l);
             }
+            Src::From(_) => (),
             Src::Var(v) => out.extend(s.get(v).into_iter().flatten().copied()),
             Src::Part(v, id, at) => out.extend(s.get(v).into_iter().flatten().map(|l| Loan { pick: picks.inside(l.pick, *id, *at), ..*l })),
         }
@@ -1301,6 +1508,12 @@ pub(crate) fn check(f: &mut FnCx, body: &mut Vec<TS>, me: usize) {
     let mut bodies = vec![(body.clone(), start)];
     for c in &f.clos {
         let mut s = State::new();
+        // What a variable from outside has in it is seen only there.
+        for (v, _) in &c.caught {
+            if views(f.cx, &f.res(&f.vars[*v].ty)) {
+                s.insert(*v, [Loan { of: Root::Behind(*v), part: Some(WITHIN), change: false, line: f.vars[*v].line, pick: 0 }].into());
+            }
+        }
         for v in &c.params {
             if f.vars[*v].lent != Lend::No || views(f.cx, &f.res(&f.vars[*v].ty)) {
                 let part = if f.vars[*v].lent != Lend::No { Some(WITHIN) } else { None };
@@ -1312,9 +1525,15 @@ pub(crate) fn check(f: &mut FnCx, body: &mut Vec<TS>, me: usize) {
     let (mut leads, mut firm) = (HashMap::new(), HashMap::new());
     for (n, (mut b, start)) in bodies.into_iter().enumerate() {
         let marked = has_mark(f, &mut b);
-        let mut m = Make { f, evs: vec![], cur: vec![], vars: f.vars.len(), loops: vec![], marked, held: BTreeSet::new(), outer: vec![], begun: vec![], giving: vec![], made: vec![], marks: vec![], last: None, lent: None, from: HashMap::new(), me, id: if n == 0 { me } else { inner(me, n - 1) }, part: false, leads: std::mem::take(&mut leads), firm: std::mem::take(&mut firm) };
+        let mut m = Make { f, evs: vec![], cur: vec![], vars: f.vars.len(), loops: vec![], open: vec![], outside: vec![], given: HashMap::new(), straight: 0, marked, held: BTreeSet::new(), outer: vec![], begun: vec![], giving: vec![], made: vec![], marks: vec![], last: None, lent: None, from: HashMap::new(), me, id: if n == 0 { me } else { inner(me, n - 1) }, part: false, leads: std::mem::take(&mut leads), firm: std::mem::take(&mut firm) };
         m.ev(K::Join, 0);
+        for v in 0..f.vars.len() {
+            if f.vars[v].param {
+                m.gets(v)
+            }
+        }
         m.block(&mut b);
+        m.leaves(0, None);
         look(&m, start, n > 0);
         (leads, firm) = (m.leads, m.firm)
     }
@@ -1424,19 +1643,30 @@ fn look(m: &Make, start: State, inner: bool) {
     let mut made: HashMap<V, HashSet<V>> = HashMap::new();
     for e in evs {
         if let K::Def(v, src, ..) = &e.k {
-            made.entry(*v).or_default().extend(src.iter().filter_map(|s| s.var()))
+            made.entry(*v).or_default().extend(src.iter().filter_map(|s| if let Src::From(v) = s { Some(*v) } else { s.var() }))
         }
     }
-    let before = |v: &[V]| {
+    // What was put into `changes` before does not matter for who may put something else there.
+    let before = |v: &[V], changes: Root| {
         let (mut all, mut todo) = (HashSet::new(), v.to_vec());
         while let Some(v) = todo.pop() {
-            if all.insert(v) {
+            if all.insert(v) && changes != Root::Local(v) {
                 todo.extend(made.get(&v).into_iter().flatten())
             }
         }
         all
     };
     let mut flows = f.cx.flows.borrow_mut();
+    // What a pointer leads to: the place, or with `deep` what a slice there leads to.
+    let led = |s: &State, v: V, deep: bool| -> Vec<Loan> {
+        let mut l: Vec<Loan> = s.get(&v).into_iter().flatten().copied().collect();
+        if deep {
+            l.iter_mut().filter(|l| l.part != Some(WITHIN)).for_each(|l| l.part = deeper(field(l.part)))
+        } else if l.iter().any(|l| !is_deep(l.part)) {
+            l.retain(|l| !is_deep(l.part))
+        }
+        l
+    };
     let mut said: HashSet<(u32, String)> = HashSet::new();
     let mut tell = |line: u32, text: String| {
         if said.insert((line, text.clone())) {
@@ -1460,12 +1690,12 @@ fn look(m: &Make, start: State, inner: bool) {
         };
         // Something is done with `r`, by those in `by`.
         let done = |r: Root, part: Option<usize>, pick: usize, change: bool, by: &[V], line: u32, tell: &mut dyn FnMut(u32, String)| {
-            let by = before(by);
+            let by = before(by, r);
             for x in &out {
                 if by.contains(x) || matches!(r, Root::Behind(v) | Root::Via(v) if v == *x) {
                     continue;
                 }
-                if let Some(l) = s.get(x).into_iter().flatten().find(|l| l.of == r && (change || l.change) && part != Some(WITHIN) && l.part != Some(WITHIN) && (part.is_none() || l.part.is_none() || part == l.part) && !picks.borrow().apart(pick, l.pick)) {
+                if let Some(l) = s.get(x).into_iter().flatten().find(|l| l.of == r && (change || l.change) && meet(part, l.part) && (is_deep(part) || !is_deep(l.part)) && !picks.borrow().apart(pick, l.pick)) {
                     let (a, b) = if change { ("changes", if l.change { "changed" } else { "looked at" }) } else { ("is looked at", "changed") };
                     tell(line, format!("{} {a}, but {} from line {} is used later, by which it is {b}", what(r), name(*x), l.line))
                 }
@@ -1473,11 +1703,11 @@ fn look(m: &Make, start: State, inner: bool) {
         };
         match &e.k {
             K::In(v, n, change) => {
-                for l in s.get(v).cloned().unwrap_or_default() {
+                for l in led(s, *v, is_deep(Some(*n))) {
                     if let (Root::Global(g), true) = (l.of, change) {
                         flows.sets.entry(m.id).or_default().insert(g);
                     }
-                    let pick = picks.borrow_mut().inside(l.pick, field_of(*v), *n);
+                    let pick = field(Some(*n)).map_or(l.pick, |n| picks.borrow_mut().inside(l.pick, field_of(*v), n));
                     done(l.of, l.part, pick, *change, &[*v], e.line, &mut tell)
                 }
             }
@@ -1486,7 +1716,7 @@ fn look(m: &Make, start: State, inner: bool) {
                     flows.sets.entry(m.id).or_default().insert(*g);
                 }
                 if let Root::Via(v) = r {
-                    for l in s.get(v).cloned().unwrap_or_default() {
+                    for l in led(s, *v, false) {
                         if let (Root::Global(g), true) = (l.of, change) {
                             flows.sets.entry(m.id).or_default().insert(g);
                         }
@@ -1501,6 +1731,14 @@ fn look(m: &Make, start: State, inner: bool) {
                         }
                     }
                     done(*r, *part, 0, *change, &[], e.line, &mut tell)
+                }
+            }
+            K::Def(v, src, _, how) if inner && f.vars.get(*v).is_some_and(|x| x.level != m.level()) => {
+                // The function around it does not see what a closure puts into its variables.
+                for l in sum(s, src, *how, &mut picks.borrow_mut()) {
+                    if matches!(l.of, Root::Local(_)) || matches!(l.of, Root::Behind(x) if x != *v && !f.cx.trusts() && (l.part == Some(WITHIN) || f.vars.get(x).is_some_and(|x| x.param))) {
+                        tell(e.line, format!("a closure cannot put a view of {} into {}, which is a variable from outside of it", what(l.of), name(*v)))
+                    }
                 }
             }
             K::Def(v, src, _, how) => {
@@ -1546,8 +1784,10 @@ fn look(m: &Make, start: State, inner: bool) {
                     };
                     match l.of {
                         Root::Local(x) => tell(e.line, format!("{place} would keep a view of {}, which is gone after the return", name(x))),
+                        // A copy of something: where that leads is said by what else it has.
+                        Root::Behind(x) if !f.vars[x].param && f.vars[x].lent == Lend::No && f.vars[x].level == m.level() => (),
                         // What main gets is there until the end; in an unsafe file who writes it knows.
-                        Root::Behind(x) if Some(x) != *to && !f.cx.trusts() && (inner || f.cx.fn_ids.get("main") != Some(&m.me)) => tell(e.line, format!("{place} would keep a view of what {} leads to, and nobody said that it lives long enough", name(x))),
+                        Root::Behind(x) if (Some(x) != *to || !is_deep(l.part)) && !f.cx.trusts() && (inner || f.cx.fn_ids.get("main") != Some(&m.me)) => tell(e.line, format!("{place} would keep a view of what {} leads to, and nobody said that it lives long enough", name(x))),
                         _ => (),
                     }
                 }

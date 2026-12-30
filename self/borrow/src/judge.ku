@@ -29,6 +29,7 @@ const KEPT: u8 = 8
 const KEPT_LENT: u8 = 9
 const FROM: u8 = 10
 const NOT_LENT: u8 = 11
+const OUT: u8 = 12
 var kind: u8
 var line: u16
 var who: Option<ref event.Var>
@@ -103,6 +104,11 @@ pub fn tell() {
             con.write("a view of ")
             thing()
             con.write(" is kept, and nobody knows how long that is there")
+        }
+        OUT => {
+            con.write("a closure cannot put a view of ")
+            thing()
+            con.write(" into a variable from outside of it")
         }
         FROM => con.write("the result may lead into more than one parameter; say into which with from")
         _ => {
@@ -308,8 +314,8 @@ fn more_steps(n: u8, from: Option<ref event.Edge>, how: u8, way: Option<ref even
 // Of the value that is made at event i, or is in v when that is not where it is made.
 fn lent(to: &mut Row, x: &event.Src, how: u8, way: Option<ref event.Way>, line: u16) {
     match x.of {
-        Closure(id) => inside(id, &to, line)
-        Value(_) | Room(_) | Held(_) => {}
+        Closure(id) => inside(id, &to, line, how == event.WRITES)
+        Value(_) | Room(_) | Held(_) | From(_) => {}
         _ => {
             var c = x.how
             if how != event.AS_IT_WAS { c = how }
@@ -324,7 +330,7 @@ fn through(l: ref event.Leads, way: Option<ref event.Way>) -> Option<ref event.W
 }
 fn first_step(i: u16) {
     steps[0] = event.Step(i, event.AS_IT_WAS, None)
-    if let At(a) = all[i] && a.part != 0 && event.is_via(a.of) { steps[0].way = inside_of(by(a.of), 0, u16(a.part), None) }
+    if let At(a) = all[i] && a.part & ~event.DEEP != 0 && event.is_via(a.of) { steps[0].way = inside_of(by(a.of), 0, u16(a.part & ~event.DEEP), None) }
 }
 fn sum(i: u16, to: &mut Row) {
     to.n = 0
@@ -344,21 +350,18 @@ fn sum(i: u16, to: &mut Row) {
         n = more_steps(n, e.from, how, way)
     }
 }
-// What a closure has.
-fn inside(id: u16, to: &mut Row, at: u16) {
-    for u in event.uses(closure(id)) {
-        one_of(u, &to, at)
-    }
+// What a closure has. What it gives back may be written through.
+fn inside(id: u16, to: &mut Row, at: u16, writes: bool) {
+    for u in event.uses(closure(id)) { one_of(u, &to, at, writes) }
 }
-
-fn one_of(u: ref event.Use, to: &mut Row, at: u16) {
+fn one_of(u: ref event.Use, to: &mut Row, at: u16, writes: bool) {
     let v = u.v
     if let Some(l) = v.leads && !event.is_raw(l.to) {
-        loan(&to, l.to, l.part, u.change, at, None)
+        loan(&to, l.to, l.part, u.change || writes, at, None)
         return
     }
     let of = if v.flags & event.LENT != 0 && v.ty & 96 != 32 { event.Root.Behind(v) } else { event.Root.Local(v) }
-    loan(&to, of, 0, u.change, at, None)
+    loan(&to, of, 0, u.change || writes, at, None)
 }
 
 // ---- what comes across ----
@@ -372,8 +375,10 @@ fn unmark() {
         u.v.how &= ~event.MARK
     }
 }
-fn family(e: ref event.Ev, v: ref event.Var, by_: Option<ref event.Var>) -> bool {
+fn family(e: ref event.Ev, v: ref event.Var, by_: Option<ref event.Var>, of: event.Root) -> bool {
     unmark()
+    var place: Option<ref event.Var> = None
+    if let Local(x) = of { place = Some(x) }
     if let Some(x) = by_ { x.how |= event.MARK } else {
         match e {
             At(a) => if let Some(x) = by(a.of) { x.how |= event.MARK }
@@ -387,7 +392,8 @@ fn family(e: ref event.Ev, v: ref event.Var, by_: Option<ref event.Var>) -> bool
     loop {
         if v.how & event.MARK != 0 { return true }
         var more = false
-        for d in all { if let Def(x, &y) = d && x.how & event.MARK != 0 && mark(&y) { more = true } }
+        // What was put into the place before does not matter for who may put something else there.
+        for d in all { if let Def(x, &y) = d && x.how & event.MARK != 0 && Some(x) != place && mark(&y) { more = true } }
         if !more { return false }
     }
 }
@@ -395,7 +401,7 @@ fn mark(d: &event.Def) -> bool {
     var more = false
     for s in &d.srcs {
         match s.of {
-            Value(v) => if one(v) { more = true }
+            Value(v) | From(v) => if one(v) { more = true }
             Closure(id) => for u in event.uses(closure(id)) { if one(u.v) { more = true } }
             _ => {}
         }
@@ -466,7 +472,18 @@ fn meets(i: u16, e: ref event.Ev, v: ref event.Var) {
 fn row(i: u16, e: ref event.Ev, v: ref event.Var, own_: bool, change: bool) {
     if e.mask & mask == 0 { return }
     sum(i, &theirs)
-    for l in &theirs.all[..theirs.n] { against(e, v, &l.*, change || own_ && l.change, None) }
+    // What a pointer leads to is the place; with DEEP it is what a slice there leads to.
+    var deep: u8 = 0
+    var place = false
+    if let At(a) = e {
+        deep = a.part & event.DEEP
+        if deep == 0 { for l in &theirs.all[..theirs.n] { if l.part < event.DEEP { place = true } } }
+    }
+    for l in &theirs.all[..theirs.n] {
+        if place && l.part >= event.DEEP { continue }
+        l.part |= deep
+        against(e, v, &l.*, change || own_ && l.change, None)
+    }
 }
 // What a closure changes may not be what something else in it looks at.
 fn itself(e: ref event.Ev, v: ref event.Var, srcs: []event.Src) {
@@ -476,7 +493,7 @@ fn itself(e: ref event.Ev, v: ref event.Var, srcs: []event.Src) {
         for u in event.uses(closure(id)) {
             if !u.change || u.v == v { continue }
             theirs.n = 0
-            if u.v.leads == None { one_of(u, &theirs, 0) } else {
+            if u.v.leads == None { one_of(u, &theirs, 0, false) } else {
                 var rest = e.from
                 while let Some(p) = rest {
                     if about(all[p.at]) == Some(u.v) { sum(p.at, &theirs) }
@@ -499,12 +516,12 @@ fn against(e: ref event.Ev, v: ref event.Var, o: &event.Loan, change: bool, by_:
     if let Behind(w) = o.of && w == v { return }
     if o.part == event.WITHIN { return }
     for l in &mine.all[..mine.n] {
-        if (change || l.change) && l.part != event.WITHIN && (o.part == 0 || l.part == 0 || o.part == l.part) && event.same(l.of, o.of) && !apart(o.way, l.way) {
+        if (change || l.change) && l.part != event.WITHIN && (o.part >= event.DEEP || l.part < event.DEEP) && (o.part & 127 == 0 || l.part & 127 == 0 || (o.part ^ l.part) & 127 == 0) && event.same(l.of, o.of) && !apart(o.way, l.way) {
             if kind != NONE && e.line >= line { return }
             // Who was made from another one does it in the name of that.
             var made_ = true
             if let At(a) = e { made_ = event.is_via(a.of) }
-            if made_ && family(e, v, by_) { return }
+            if made_ && family(e, v, by_, o.of) { return }
             var what = SEEN
             if change { what = CHANGED }
             if found(what, e.line) {
@@ -761,9 +778,18 @@ fn gives(f: ref event.Fun, at: u16, l: &event.Loan, views: bool) {
 }
 // It goes to a global, or to what `to` leads to.
 fn stays(f: ref event.Fun, at: u16, l: &event.Loan, views: bool, to: Option<ref event.Var>) {
+    // The function around a closure does not see what that puts into its variables.
+    var out = false
+    if let Some(w) = to { out = w.of != f }
     match l.of {
-        Local(v) => if v.of == f || to == None { wrong(KEPT, at, &l) }
-        Behind(v) => if views && !f.trusted && !f.is_main && to != Some(v) { wrong(KEPT_LENT, at, &l) }
+        Local(v) => if out { wrong(OUT, at, &l) } else if v.of == f || to == None { wrong(KEPT, at, &l) }
+        Behind(v) => {
+            // A copy of something: where that leads is said by what else it has.
+            if f.trusted || v.no == 0 && v.of == f { return }
+            if out {
+                if to != Some(v) { wrong(OUT, at, &l) }
+            } else if v.of != f || views && !f.is_main && (to != Some(v) || l.part < event.DEEP) { wrong(KEPT_LENT, at, &l) }
+        }
         _ => {}
     }
 }

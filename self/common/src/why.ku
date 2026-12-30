@@ -141,7 +141,8 @@ pub const NO_REF_BY_AS: u8 = 137
 pub const ALTERNATIVES: u8 = 138
 pub const IN_A_CIRCLE: u8 = 139
 pub const TOO_LARGE: u8 = 140
-pub let texts: [141]*u8 = [
+pub const LEADS_INTO_AN: u8 = 141
+pub let texts: [142]*u8 = [
     "the file of tokens is not complete",
     "expected a name",
     "expected end of statement",
@@ -283,4 +284,5 @@ pub let texts: [141]*u8 = [
     "alternatives with '|' can only name the same values, of the same type and in the same place",
     "this goes round in a circle: it is needed to know what it is itself",
     "this type is larger than the address space",
+    "would lead into an enum that is not in a variable of this function; take a copy, without &, and put the changed value back",
 ]

@@ -161,11 +161,11 @@ pub const WRONG: &[(&str, &str, &str)] = &[
     ("view new", "fn f(e: ref Ex, v: ref Var, h: ref Has) { }\nstruct K { s: []u8 } new room.take\nfn g() { var a: [4]u8\n let k = new K(a[..2]) }", "a node would keep the address of 'a'"),
     ("view given", "fn f(e: ref Ex, v: ref Var, h: ref Has) { }\nstruct K { s: []u8 } new room.take\nfn g(s: []u8) { let k = new K(s) }", "nobody said that it lives long enough"),
     // What is in a node may still turn, by another ref to it.
-    ("turns deep", "fn f(e: ref Ex, v: ref Var, h: ref Has) { match e { Call(&mut p) => if let Some(&mut i) = p.args { none(e)\n i = i }, _ => {} }\n}\nfn none(e: ref Ex) { if let Call(&mut p) = e { p.args = None } }", "changes 'nodes of Ex'"),
+    ("turns deep", "fn f(e: ref Ex, v: ref Var, h: ref Has) { match e { Call(&mut p) => if let Some(&mut i) = p.args { none(e)\n i = i }, _ => {} }\n}\nfn none(e: ref Ex) { if let Call(&mut p) = e { p.args = None } }", "would lead into an enum"),
     ("lent to one that turns it", "fn f(e: ref Ex, v: ref Var, h: ref Has) { part(&h.t, h)\n}\nfn part(t: &mut Turn, h: ref Has) { if let On(&mut n) = t { h.t = Off\n n = 1 } }", "may be of another kind then"),
     ("turns", "fn f(e: ref Ex, v: ref Var, h: ref Has) { if let On(&mut n) = h.t { h.t = Off\n n = 1 } }", "is used later"),
     ("turns in a call", "fn f(e: ref Ex, v: ref Var, h: ref Has) { if let On(&mut n) = h.t { off(h)\n n = 1 }\n}\nfn off(h: ref Has) { h.t = Off }", "changes 'nodes of Has'"),
-    ("gone", "fn f(e: ref Ex, v: ref Var, h: ref Has) { if let Some(&mut i) = h.r { h.r = None\n i = i } }", "is used later"),
+    ("gone", "fn f(e: ref Ex, v: ref Var, h: ref Has) { if let Some(&mut i) = h.r { h.r = None\n i = i } }", "would lead into an enum"),
     ("a list of what is no ref", "var l: [..4]Ex", "write ref Ex"),
     ("no value for each", "fn g() { var a: [2]ref Ex\n eval(a[0]) }", "needs a value"),
     ("view and closure", "fn g(h: ref Has) { if let On(&mut n) = h.t { go(|| { h.t = Off })\n n = 1 } }\nfn go(g: &fn()) { g() }", "is used later"),
