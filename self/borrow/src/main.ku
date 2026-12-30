@@ -72,6 +72,8 @@ fn done() {
         f.facts = facts.apart()
     }
     judge.tell()
+    // What is known of the function goes where its name is.
+    if judge.looks != None { lines.file = room.text(lines.file) }
     mem.clear_kept()
     for f in event.funs(first) { facts.done(f.id, f.facts) }
     first = None
@@ -100,9 +102,9 @@ fn keep() {
         if let Some(k) = last_ { k.next = x } else { facts.looks = x }
         last_ = x
     }
-    // The name of the file only now: it may be longer than what lay above them.
-    let file = lines.file
-    let t = room.text(file)
+    // The name of the file only now: it may be longer than what lay above them. There is more than
+    // that between the two.
+    let t = room.text(lines.file)
     rest = facts.looks
     while let Some(l) = rest && rest != before {
         l.file = t
