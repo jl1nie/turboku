@@ -1241,7 +1241,7 @@ fn with_fences() -> Stages {
     copy(&home().join("self"), &dir);
     let p = dir.join("common/src/mem.ku");
     let t = std::fs::read_to_string(&p).unwrap();
-    let t = t.replace("pub fn take(", "fn take_(").replace("pub fn start(", "fn start_(").replace("pub fn spare(", "fn spare_(");
+    let t = t.replace("pub fn take(", "fn take_(").replace("pub fn start(", "fn start_(").replace("pub fn spare(", "fn spare_(").replace("pub fn over(", "fn over_(");
     std::fs::write(&p, t + &std::fs::read_to_string(home().join("tests/common/fences.ku")).unwrap()).unwrap();
     // What ku-parse hands on is all of its memory, with what is between the pieces.
     let p = dir.join("front/src/raw.ku");
@@ -1266,7 +1266,7 @@ fn devices() {
 /// The eye itself: a program that hands out memory in the same way and steps over an end.
 #[test]
 fn an_end_is_seen() {
-    let own = std::fs::read_to_string(home().join("self/common/src/mem.ku")).unwrap().replace("pub fn take(", "fn take_(").replace("pub fn start(", "fn start_(").replace("pub fn spare(", "fn spare_(");
+    let own = std::fs::read_to_string(home().join("self/common/src/mem.ku")).unwrap().replace("pub fn take(", "fn take_(").replace("pub fn start(", "fn start_(").replace("pub fn spare(", "fn spare_(").replace("pub fn over(", "fn over_(");
     let own = own + &std::fs::read_to_string(home().join("tests/common/fences.ku")).unwrap();
     let say = std::fs::read_to_string(home().join("self/common/src/say.ku")).unwrap();
     for (what, good) in [
