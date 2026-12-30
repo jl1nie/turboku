@@ -137,7 +137,7 @@ pub fn show(x: u8) {
     mem.deep()
     let t = sy.res(x)
     let k = sy.table.kind[t]
-    con.putc(k + 128)
+    con.putc(if t == sy.USIZE { 151 } else { k + 128 })
     if k < sy.PTR { return }
     if k == sy.STRUCT || k == sy.ENUM { con.write(spot.spell(sy.name(sy.sym(t)))) } else { con.putn(sy.n(t)) }
     // What a function gets comes before its result.
@@ -164,6 +164,8 @@ pub fn start() {
     // For numbers and conditions in trees; never bound.
     sy.fresh(sy.INT, 0, 0, 0)
     sy.fresh(sy.COND, 0, 0, 0)
+    // Here it is as wide as a u16.
+    sy.fresh(sy.U16, 0, 0, 1)
     first = end()
     most = 0
     spot.files[0].syms = first
@@ -171,4 +173,5 @@ pub fn start() {
     for i in 0..7 {
         add(token.TYPES + i, sy.TYPE, sy.READY | sy.PUB).ty = u8(i) + sy.BOOL
     }
+    add(token.USIZE, sy.TYPE, sy.READY | sy.PUB).ty = sy.USIZE
 }

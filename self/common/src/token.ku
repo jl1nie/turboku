@@ -156,4 +156,5 @@ pub const UNSAFE: u16 = 54
 pub const STATIC: u16 = 55
 pub const NEW: u16 = 56         // words only in front of another name
 pub const REF: u16 = 57
+pub const USIZE: u16 = 58
 pub const FILES: u8 = 32

@@ -111,6 +111,12 @@ pub fn cast(n: ref fr.Node, ty: u8) -> ref fr.Node {
     if from == sy.ANY { sy.unify(kinds.unknown(sy.INT), n.ty) }
     if from >= sy.SLICE && from <= sy.STRUCT || from == sy.VOID || k >= sy.SLICE && k != sy.FUN && !some { spot.bad(why.THIS_DOES_NOT_CONVERT) }
     if leads && sy.niche(n.ty) != 0 { spot.bad(why.IT_MAY_BE) }
+    // A usize and a u16 are the same word here.
+    if from == k && k == sy.U16 {
+        if n.op == fr.LOCAL { return make.part(n, 0, ty) }
+        n.ty = ty
+        return n
+    }
     return make.taken_as(ty, n)
 }
 pub fn short(n: ref fr.Node) { if n.ty != fr.LIT && sy.long(n.ty) || n.op == fr.CONST && fr.how(n) == 0 && fr.high(n) != 0 { spot.bad(why.A_32_BIT) } }

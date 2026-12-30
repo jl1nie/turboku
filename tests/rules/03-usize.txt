@@ -1,0 +1,126 @@
+# 3.13 `usize` は番地と同じ幅の、符号なしの整数。6809では16ビット
+= 12 8 C 65535 2
+fn f(n: usize) -> usize { return n + 1 }
+fn main() {
+    let a: usize = 5
+    let b = f(a) * 2
+    print("{b} {usize(3) + a} {b:x} {a - 6} {sizeof(usize)}")
+}
+= 40001 2 1
+let a: usize = 40000
+let b: usize = 3
+print("{a + 1} {b & 6} {a / 40000}")
+! 1 number
+let a: usize = 65536
+! 1 number
+let a: usize = -1
+# 幅が同じでも別の型。混ぜるときは変換を書く
+! 3 type
+let a: usize = 5
+let b: u16 = 3
+print("{a + b}")
+! 3 type
+let a: usize = 5
+let b: u16 = 3
+print("{b < a}")
+! 3 type
+let a: usize = 5
+let b: u32 = 3
+print("{a + b}")
+! 2 type
+fn f(n: usize) -> u8 { return 1 }
+fn main() { let i: u16 = 2; print("{f(i)}") }
+! 3 type
+fn f(n: usize) -> usize { return n }
+fn main() {
+    let g: fn(u16) -> u16 = f
+}
+= 8 65535 44 4464 200
+let a: usize = 5
+let b: u16 = 3
+let c: i8 = -1
+let d: u32 = 70000
+let e: usize = 300
+print("{a + usize(b)} {usize(c)} {u8(e)} {d as usize} {usize(u8(200))}")
+# 書かなければ `usize` にはならない。`usize` の値と一緒に使えばなる
+! 3 type
+let a = 40000
+print("{a}")
+let b: usize = a + u16(1)
+= 41000
+let a: usize = 40000
+let b = a + 1000
+let c: usize = b
+print("{c}")
+# 添字、スライスの両端、`for`、`match`、構造体、グローバルに使える
+= 9 3 3 0 1 2 2 1 0
+var a: [5]u8
+a[3] = 9
+let i: usize = 3
+print("{a[i]} {a[i - 1..].len} {a[..i].len}")
+for k in 0..i { print(" {k}") }
+for k in (0..i).rev() { let n: usize = k; print(" {n}") }
+= index out of range at $ [255]
+var a: [5]u8
+let i: usize = 9
+print("{a[i]}")
+= 1 2 3 9 28 4 3
+struct S { a: usize, b: u8 }
+const N: usize = 7
+var g: [3]usize = [1, 2, 3]
+var s = S(N, 2)
+fn f(n: usize) -> u8 {
+    match n {
+        0 => return 1
+        1 | 40000 => return 2
+        _ => return 3
+    }
+}
+fn some(n: usize) -> Option<usize> {
+    if n == 0 { return None }
+    return Some(n)
+}
+fn main() {
+    g[1] += N
+    s.a <<= 2
+    print("{f(0)} {f(40000)} {f(7)} {g[1]} {s.a}")
+    if let Some(x) = some(4) { print(" {x}") }
+    if let Some(x) = some(0) { print(" {x}") }
+    print(" {sizeof(Option<usize>)}")
+}
+# ポインタと `as` で行き来できる
+= 7 7
+unsafe
+var x: u8 = 7
+fn main() {
+    let n = (&x) as usize
+    let p = n as *u8
+    print("{p.*} {(p + 0).*}")
+}
+# 自分で定義した型や関数が優先される
+= 3
+struct usize { a: u8 }
+fn main() {
+    let a = usize(3)
+    let b: usize = a
+    print("{b.a}")
+}
+= 4
+fn usize(a: u8) -> u8 { return a + 1 }
+fn main() { print("{usize(3)}") }
+# 定数の型は、型を書かない変数にも伝わる
+= 4 5 false
+const FROM: usize = 5
+const BEHIND = FROM + 1
+var at = FROM
+fn main() {
+    let n: usize = 4
+    at = n
+    var here = FROM
+    print("{at} {here} {BEHIND < here}")
+}
+! 4 type
+const FROM: usize = 5
+var at = FROM
+let n: u16 = 4
+fn main() { at = n }
