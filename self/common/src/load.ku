@@ -7,28 +7,33 @@ use say
 use mem
 
 var file: Option<os.File>
-var buf: [rooms.IN]u8
-var at: u16
-var end: u16
-var base: u32                   // where buf is: the file may be longer than a word can say
+var buf: [rooms.IN]u8           // 256 at most
+var at: u8                      // the next one in buf, and what is behind the last: 0 after 256
+var end: u8                     // the same as `at` when all are read
+var len: u16                    // how many came
+var base: u32                   // behind buf in the file, which may be longer than a word can say
 var start: u32
 pub fn open(name: *u8) {
     let Some(f) = disk.open(str.from(name)) else { say.bad("cannot open the file between the stages") }
     file = Some(f)
-    at = 0
-    end = 0
     base = 0
+    nothing()
     byte()
     byte()
 }
+fn nothing() {
+    at = 0
+    end = 0
+    len = 0
+}
 // Where the next byte is, and going there.
-pub fn here() -> u32 { return base + u32(at) }
+pub fn here() -> u32 { return base - u32(end - at) }
 pub fn go(pos: u32) {
-    if pos >= base && pos - base < u32(end) { at = u16(pos - base) } else {
+    // Its first one is read anew when there are 256: it would look like all are read.
+    if pos < base && base - pos <= u32(len) && base - pos < 256 { at = end - u8(base - pos) } else {
         disk.go(&file, pos, 0)
         base = pos
-        at = 0
-        end = 0
+        nothing()
     }
 }
 // Something begins here, and where that was.
@@ -36,14 +41,19 @@ pub fn origin() { start = here() }
 pub fn began() -> u32 { return start }
 pub fn close() { file = None }
 pub fn byte() -> u8 {
-    if at == end {
-        base += u32(end)
-        at = 0
-        end = disk.read(&file, &buf)
-        if end == 0 { say.bad("the file between the stages is damaged") }
-    }
-    at += 1
-    return buf[at - 1]
+    let k = at
+    if k == end { return more() }
+    at = k + 1
+    return buf[k]
+}
+// The first one of the next part.
+fn more() -> u8 {
+    len = disk.read(&file, &buf)
+    if len == 0 { say.bad("the file between the stages is damaged") }
+    base += u32(len)
+    end = u8(len)
+    at = 1
+    return buf[0]
 }
 // Many at once, to where they belong.
 pub fn bytes(to: []mut u8) {
@@ -54,9 +64,8 @@ pub fn bytes(to: []mut u8) {
         k += 1
     }
     if k == n { return }
-    base += u32(end) + u32(n - k)
-    at = 0
-    end = 0
+    base += u32(n - k)
+    nothing()
     if disk.read(&file, to[k..]) != n - k { say.bad("the file between the stages is damaged") }
 }
 pub fn word() -> u16 {
