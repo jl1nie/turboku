@@ -106,8 +106,35 @@ fn elements(t: u8, most: u16) -> u16 {
     return i
 }
 fn data(ty: u8) {
-    let t = ty
+    var t = sy.res(ty)
     let k = sy.k(t)
+    // One by one, as there may be an array among them.
+    if k == sy.TUPLE && lex.eat('(') {
+        for i in 1..sy.n(t) {
+            data(sy.to(t))
+            lex.comma()
+            t = sy.res(sy.other(t))
+        }
+        data(t)
+        lex.closes()
+        return
+    }
+    if (k >= sy.ARR && k <= sy.STRUCT || k == sy.LIST) && lex.eat('(') {
+        data(t)
+        lex.closes()
+        return
+    }
+    if k == sy.STRUCT {
+        let Some(s) = decl.made() else { spot.bad(why.EXPECTED_A_CONSTANT) }
+        if s != sy.sym(t) { syms.differ(t, s.ty) }
+        lex.left()
+        for f in sy.fields(s.list) {
+            data(sy.subst(f.ty, t))
+            if sy.behind(f) != None { lex.comma() }
+        }
+        lex.closes()
+        return
+    }
     if k == sy.ARR && lex.eat('[') {
         if elements(t, 0xffff) != sy.n(t) { spot.bad(why.THE_ARRAY_HAS) }
         return
@@ -131,6 +158,7 @@ fn text(p: []u8, k: u8, t: u8, its: u8) {
     if k < sy.PTR || k > sy.SLICE || sy.k(sy.to(t)) != sy.U8 { syms.differ(t, its) }
     let l = p.len
     if k == sy.ARR {
+        if l > usize(sy.n(t)) { spot.bad(why.THE_ARRAY_HAS) }
         for i in 0..sy.n(t) { if usize(i) < l { d(p[i]) } else { d(0) } }
         return
     }
@@ -149,13 +177,6 @@ fn value(v: ref fr.Node, ty: u8) {
     var e = v
     var t = ty
     var k = sy.k(t)
-    if e.op == fr.MAKE && (k == sy.STRUCT || k == sy.TUPLE) {
-        ops.fit(e, t)
-        for a in fr.items(fr.as_call(e).args) {
-            value(a.a, sy.res(a.a.ty))
-        }
-        return
-    }
     if e.op == fr.PAIR && e.a.op == fr.STR {
         // A text for a slice in a struct.
         k = sy.SLICE
@@ -184,7 +205,7 @@ fn value(v: ref fr.Node, ty: u8) {
         return
     }
     let c = ops.fit(e, t)
-    if c.op != fr.CONST { spot.bad(why.EXPECTED_A_CONSTANT) }
+    if c.op != fr.CONST || k == sy.ENUM { spot.bad(why.EXPECTED_A_CONSTANT) }
     make.settle(c)
     if sy.size(t) == 4 {
         dd(fr.high(c))
@@ -195,6 +216,7 @@ pub fn variable(s: ref sy.Sym) {
     make.first_value(s)
     run = 0xffff
     make.strict = true
+    if sy.has_owner(s.ty) { spot.bad(why.EXPECTED_A_CONSTANT) }
     data(s.ty)
     make.strict = false
     lex.over()

@@ -81,7 +81,11 @@ pub fn ty() -> u8 {
         return sy.make(sy.FUN, t, a, 0)
     }
     if lex.eat('*') { return kinds.ptr(ty()) }
-    if lex.eat('(') { return types() }
+    if lex.eat('(') {
+        let t = types()
+        if many < 2 { spot.bad(why.A_TUPLE_HAS) }
+        return t
+    }
     if lex.eat('[') {
         if lex.eat(']') {
             let change = lex.eat(token.MUT)
@@ -107,6 +111,15 @@ pub fn ty() -> u8 {
 fn meant(n: u16) -> Option<ref sy.Sym> {
     if lex.eat('.') { return Some(syms.there(syms.file_of(n))) }
     return syms.known(n)
+}
+// The struct that is made here, if it is one.
+pub fn made() -> Option<ref sy.Sym> {
+    if lex.tok != token.NAME { return None }
+    let n = lex.id()
+    if lex.tok == '.' && syms.file_of(n) == sy.NOWHERE { return None }
+    let s = meant(n)
+    if let Some(x) = s && x.what & sy.KIND == sy.TYPE && sy.k(x.ty) == sy.STRUCT && x.flags & sy.NODE == 0 { return s }
+    return None
 }
 // One with a name, which was read.
 fn named(n: u16) -> u8 {
@@ -372,9 +385,15 @@ fn types_of(s: ref sy.Sym) {
                 if s.flags & sy.INIT == 0 { spot.wrong(why.NEEDS_A_TYPE, sy.name(s)) }
                 // The type is that of the value.
                 let nodes = mem.mark()
-                let e = make.expr()
-                make.firm(e)
-                s.ty = if sy.k(e.ty) == sy.INT { sy.sure(e.ty) } else { make.typed(e) }
+                let was = lex.here()
+                if let Some(x) = made() && x.val == 0 { s.ty = x.ty }
+                else {
+                    lex.return_to(&was)
+                    let e = make.expr()
+                    make.firm(e)
+                    if e.op == fr.MAKE { spot.wrong(why.NEEDS_A_TYPE, sy.name(s)) }
+                    s.ty = if sy.k(e.ty) == sy.INT { sy.sure(e.ty) } else { make.typed(e) }
+                }
             }
             if s.flags & sy.INIT == 0 { lex.over() }
             // One that is too large is told here.
