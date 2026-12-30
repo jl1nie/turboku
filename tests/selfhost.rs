@@ -868,8 +868,9 @@ fn functions_from_before() {
         let said = String::from_utf8_lossy(&e.said).into_owned();
         let Disk::Memory(d) = w.disk else { unreachable!() };
         if e.b != 0 { return Err(said) }
-        // How many of them: none when nothing is said.
-        Ok((d, said.split_once(" of ").map_or(0, |x| x.0.parse::<u32>().unwrap())))
+        // How many of them, "9 of 10 functions": none when nothing is said.
+        let n = |k: usize| if said.contains(" of ") { said.split(' ').nth(k).unwrap().parse::<u32>().unwrap() } else { 0 };
+        Ok((d, n(0), n(2)))
     };
     let first = "use con
 use str
@@ -898,10 +899,10 @@ fn more() {
     con.puthex(u16(long(u32(a[3])) >> 4))
 }
 ";
-    let (one, n) = build(d.clone(), first).unwrap();
+    let (one, n, _) = build(d.clone(), first).unwrap();
     assert_eq!(n, 0);
-    let (two, all) = build(one.clone(), first).unwrap();
-    assert!(all > 5 && one == two, "{all} {}", one == two);
+    let (two, all, of) = build(one.clone(), first).unwrap();
+    assert!(all > 5 && all == of && one == two, "{all} of {of} {}", one == two);
     // What is changed, and how many functions that touches: a small one is a part of others.
     for (from, to, touched) in [
         ("return x + 3", "return x + 4", 1..=2),
@@ -920,8 +921,8 @@ fn more() {
         if to == "fn full()" {
             src = src.replace("    fill()", "    full()")
         }
-        let (x, n) = build(two.clone(), &src).unwrap();
-        let (y, _) = build(d.clone(), &src).unwrap();
+        let (x, n, _) = build(two.clone(), &src).unwrap();
+        let (y, ..) = build(d.clone(), &src).unwrap();
         assert!(x == y, "{to}");
         if to != "fn full()" { assert!(touched.contains(&(all.saturating_sub(n))), "{to}: {n} of {all}") }
         // And back.
@@ -932,7 +933,7 @@ fn more() {
     let k4 = other.get_mut("usr/ku-gen2").unwrap();
     let at = k4.windows(10).position(|w| w == b"last stage").unwrap();
     k4[at] = b'L';
-    let (x, n) = build(other, first).unwrap();
+    let (x, n, _) = build(other, first).unwrap();
     assert!(n == 0 && x["m"] == two["m"] && x["m.o"] != two["m.o"]);
     let o = two["m.o"].clone();
     for k in [0, 1, 5, 12, 13, 14, o.len() / 2, o.len() - 30, o.len() - 1] {
@@ -943,7 +944,7 @@ fn more() {
     for k in 0..9 {
         let mut d = two.clone();
         d.get_mut("m.o").unwrap()[k] ^= 1;
-        let (x, n) = build(d, first).unwrap();
+        let (x, n, _) = build(d, first).unwrap();
         assert!(x == two && n == 0, "{k}")
     }
     let bad = build(two.clone(), &first.replace("return x + 3", "return y")).unwrap_err();
@@ -965,8 +966,8 @@ fn more() {
                 // Three in turn, and the first one again.
                 for seed in [0, 1, 2, 0].map(|i| from + k * 3 + i) {
                     let src = source(seed);
-                    let Ok((clean, _)) = build(d.clone(), &src) else { continue };
-                    let (x, n) = build(last, &src).unwrap_or_else(|e| panic!("seed {seed}: {e}"));
+                    let Ok((clean, ..)) = build(d.clone(), &src) else { continue };
+                    let (x, n, _) = build(last, &src).unwrap_or_else(|e| panic!("seed {seed}: {e}"));
                     assert!(x == clean, "seed {seed}");
                     shared.fetch_add(n, std::sync::atomic::Ordering::Relaxed);
                     last = x
