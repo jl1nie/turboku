@@ -166,7 +166,7 @@ fn memory_of_its_own() {
 #[test]
 fn both_targets() {
     let d = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples");
-    for f in ["hello.ku", "files.ku", "closures.ku"] {
+    for f in ["hello.ku", "files.ku", "closures.ku", "slope.ku"] {
         let s = fs::read_to_string(d.join(f)).unwrap();
         let a = ku::run::machine(&ku::compile(&s, &Options::default()).unwrap(), 10_000_000).unwrap().0;
         assert_eq!(String::from_utf8(a).unwrap(), run(&s, &["x"], "", &[]).1, "{f}")

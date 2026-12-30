@@ -14,22 +14,57 @@ Read with `use`. If you have a file of the same name, yours is used. **Functions
 |---|---|
 | `str` | `eq` `starts` `find` `number` (from a string to a number), `until` (up to that byte, or all if it is not there; `str.until(&name, 0)` is the string held in an array), `from` (from a string that ends in 0) |
 | `mem` | `copy` (the two may overlap), `fill` |
-| `arena` | A region that is thrown away as a whole. `new` `take` `keep` (keeps a copy of a string) `left`; `mark` and `back` return to a point on the way |
+| `arena` | A region whose memory is given back all at once, for nodes too (chapter 28). `start` `left`; `take` `bytes` for what goes soon, `mark` `back` `stay`; `keep` `text` for what stays, `kept` `forget` |
 | `names` | A table from names to numbers. `new` `find` `put` |
 
 The full list, with the rest of the standard library, is in chapter 24.
 
-`arena` takes the place of growing arrays and of freeing things one by one. The idea is to pile up a syntax tree and a list of types, and throw everything away with `back` once a function has been compiled.
+### `arena`
+
+`arena` takes the place of growing arrays and of freeing things one by one. A program has one, and says once which memory it uses. Nodes are put into it by naming `arena.take` in the definition of their type:
 
 ```
-match arena.take(&a, sizeof(Node)) {
-    Some(p) => { let n = p as *Node
-                 ... }
-    None => panic("out of memory")
+use arena
+struct Node { value: u16, next: Option<ref Node> } new arena.take
+var room: [1000]u8
+
+fn main() {
+    arena.start(&room)              // or all that is free: os.memory(1024)
+    for line in lines {
+        let nodes = arena.mark()    // what is taken from here on goes with this
+        let l = Some(new Node(1, None))
+        ...
+    }                               // here, in every turn
 }
 ```
 
-`names` is a compiler's name table as it stands. The keys are always strings, so it could be written without type parameters. Names and their `value` (a number for the user's purposes) are piled up in an `arena`; the array of heads is passed in by the user. The number of heads is a power of 2.
+**`mark()` gives a value with an owner (chapter 13), and when that goes, everything taken since is given back.** So it cannot be forgotten: it happens at the end of the block, and also at an early `return`, `break`, `continue` or `?`. Give the value a name; one that nobody receives goes at once. `back(m)` does it earlier. `stay(m)` lets the mark go without giving anything back, for a try that was good:
+
+```
+let m = arena.mark()
+let e = parse(&t)
+if good(e) { arena.stay(m) }        // otherwise all of it goes
+```
+
+The room is used from both ends, so that what stays and what goes soon do not get in each other's way.
+
+| | From the end, for what goes soon | From the start, for what stays |
+|---|---|---|
+| Nodes | `new arena.take` | `new arena.keep` |
+| Bytes | `bytes(n)`, a slice of which nothing is set | `text(s)`, a copy of a string |
+| Gives back | `mark()`, `back(m)`, `stay(m)` | `kept()`, `forget(k)` |
+
+`left()` says how many bytes are free. When there is not enough, the program stops with "out of memory in the arena".
+
+- Nothing may be used after its memory was given back. The compiler does not find that: a `ref` shows what is there then.
+- `start` gets a global array or what the system gives, not an array of a function that ends before the arena is done with.
+- Several marks go in the reverse order of how they were made, as variables do. Do not give back an outer one while an inner one is still held.
+
+The example `slope.ku` works out derivatives with trees, in a file without `unsafe`.
+
+### `names`
+
+`names` is a compiler's name table as it stands. The keys are always strings, so it could be written without type parameters. Names and their `value` (a number for the user's purposes) are kept in the arena, on the side of what stays; the array of heads is passed in by the user. The number of heads is a power of 2.
 
 The example `words` uses `lex` (an iterator), `names`, `arena` and a list to count new names in a text and how often they occur. It is a small version of the first stage of a compiler.
 
@@ -121,6 +156,6 @@ All are ordinary `.ku` files read with `use`. Text is passed as `[]u8`; a `*u8` 
 | `proc` | Starts other programs, reads their output, waits for them (chapter 20). Only for `fuzix`, whose programs run on OS-9 too (`OS9.md`) | `targets/fuzix` |
 | `tty` `term` | Setting the terminal to read key by key, a VT100 screen, arrow and function keys (chapter 20). Only for `fuzix`, whose programs run on OS-9 too (`OS9.md`) | `targets/fuzix` |
 | `fmt` | The parts behind `print` and `format`. Not used directly | `lib/` |
-| `str` `mem` `arena` `names` | Strings, memory, a region thrown away as a whole, a name table (chapter 18) | `lib/` |
+| `str` `mem` `arena` `names` | Strings, memory, a region given back all at once, a name table (chapter 18) | `lib/` |
 
 Only `Option`, `Result` and `Error` can be used without `use` (chapter 19).

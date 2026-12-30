@@ -1,29 +1,63 @@
-// Memory handed out piece by piece and given back all at once.
+// Memory for nodes, texts and tables, given back all at once. One piece is used from both ends: what
+// stays grows up from the start (`keep`), what goes soon down from the end (`take`).
+//
+//     struct Node { value: u16, next: Option<ref Node> } new arena.take
+//     var room: [1000]u8
+//
+//     arena.start(&room)          // or what the system has: os.memory(1024)
+//     for line in lines {
+//         let m = arena.mark()    // the nodes made from here on go with it, at the end of each turn
+//         ...
+//     }
+//
+// Nothing may be used after its memory is given back: a `ref` shows what is there then.
 unsafe
-pub struct Arena { at: *u8, end: *u8 }
-
-pub fn new(room: []mut u8) -> Arena {
-    let p = &room[0]
-    return Arena(p, p + room.len)
-}
-pub fn left(a: &Arena) -> u16 { return a.end as u16 - a.at as u16 }
-// n bytes, or nothing when the rest is too small.
-pub fn take(a: &mut Arena, n: u16) -> Option<*u8> {
-    if left(&a) < n { return None }
-    let p = a.at
-    a.at = p + n
-    return Some(p)
-}
-// The bytes of a text, kept.
-pub fn keep(a: &mut Arena, s: []u8) -> Option<[]u8> from a {
-    match take(&a, s.len) {
-        Some(p) => {
-            for i in 0..s.len { p[i] = s[i] }
-            return Some(p[0..s.len])
-        }
-        None => return None
+var low: u16
+var high: u16
+// The room: a global variable, or what the system gives. Once, before anything is made.
+pub fn start(room: []mut u8) {
+    low = 0
+    high = 0
+    if room.len != 0 {
+        low = (&room[0]) as u16
+        high = low + room.len
     }
 }
-// Everything taken after `mark` is given back.
-pub fn mark(a: &Arena) -> *u8 { return a.at }
-pub fn back(a: &mut Arena, m: *u8) { a.at = m }
+// How many bytes are free.
+pub fn left() -> u16 { return high - low }
+// n bytes, of which nothing is set. Without room for them the program stops; see `left`.
+pub fn take(n: u16) -> *u8 {
+    if n > high - low { full() }
+    high -= n
+    return high as *u8
+}
+pub fn keep(n: u16) -> *u8 {
+    if n > high - low { full() }
+    let p = low
+    low += n
+    return p as *u8
+}
+fn full() -> ! { panic("out of memory in the arena") }
+// n bytes that were taken, and the bytes of a text, kept.
+pub fn bytes(n: u16) -> []mut u8 from static { return take(n)[0..n] }
+pub fn text(s: []u8) -> []u8 from static {
+    let to = keep(s.len)
+    for i in 0..s.len { to[i] = s[i] }
+    return to[0..s.len]
+}
+
+// All that is taken from here on is given back when this goes, unless it is let stay.
+pub own struct Mark { was: u16 } drop back
+pub fn mark() -> Mark { return Mark(high) }
+pub fn back(m: Mark) {
+    let Mark(h) = m
+    high = h
+}
+pub fn stay(m: Mark) { let Mark(_) = m }
+// The same for what is kept.
+pub own struct Kept { was: u16 } drop forget
+pub fn kept() -> Kept { return Kept(low) }
+pub fn forget(k: Kept) {
+    let Kept(l) = k
+    low = l
+}

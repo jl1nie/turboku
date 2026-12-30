@@ -151,7 +151,7 @@ fn same(name: &str, src: &str, args: &[&str]) {
 }
 #[test]
 fn examples() {
-    for f in ["hello", "files", "copy"] {
+    for f in ["hello", "files", "copy", "slope"] {
         same(f, &std::fs::read_to_string(home().join(format!("examples/{f}.ku"))).unwrap(), &["x"])
     }
 }
@@ -2307,7 +2307,7 @@ fn compiles_itself() {
             for (s, free) in free { assert!(free >= 4096, "{n}: only {free} bytes left in {s}; is a function too large, or one put into too many?") }
         });
     });
-    for f in ["hello", "files", "copy"] {
+    for f in ["hello", "files", "copy", "slope"] {
         let t = std::fs::read_to_string(home().join(format!("examples/{f}.ku"))).unwrap();
         assert_eq!(with(&compiler().0, &[(f, &t)], 2).unwrap().code, with(&third, &[(f, &t)], 2).unwrap().code, "{f}")
     }

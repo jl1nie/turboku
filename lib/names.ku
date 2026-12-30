@@ -1,16 +1,16 @@
 // A table from names to a number of the program's own, like the place of a symbol.
-// Names are never taken out one by one; they go when their arena does.
+// Names are never taken out one by one. They are kept in the arena, so they stay when a mark goes.
 unsafe
 use arena
 use str
 
 pub struct Name { next: Option<*Name>, value: u16, text: []u8 }
-pub struct Names { heads: []mut Option<*Name>, room: arena.Arena }
+pub struct Names { heads: []mut Option<*Name> }
 
 // `heads` has 1, 2, 4, 8 ... 256 places; more of them make looking up faster.
-pub fn new(heads: []mut Option<*Name>, room: arena.Arena) -> Names {
+pub fn new(heads: []mut Option<*Name>) -> Names {
     for h in &heads { h.* = None }
-    return Names(heads, room)
+    return Names(heads)
 }
 fn place(t: &Names, s: []u8) -> *Option<*Name> {
     var h: u8 = 0
@@ -28,19 +28,9 @@ pub fn find(t: &Names, s: []u8) -> Option<*Name> { return look(place(&t, s).*, s
 pub fn put(t: &mut Names, s: []u8) -> Option<*Name> {
     let at = place(&t, s)
     let old = look(at.*, s)
-    if old != None { return old }
-    let m = arena.mark(&t.room)
-    match arena.take(&t.room, sizeof(Name)) {
-        Some(p) => match arena.keep(&t.room, s) {
-            Some(k) => {
-                let n = p as *Name
-                n.* = Name(at.*, 0, k)
-                at.* = Some(n)
-                return Some(n)
-            }
-            None => arena.back(&t.room, m)
-        }
-        None => {}
-    }
-    return None
+    if old != None || arena.left() < sizeof(Name) + s.len { return old }
+    let n = arena.keep(sizeof(Name)) as *Name
+    n.* = Name(at.*, 0, arena.text(s))
+    at.* = Some(n)
+    return at.*
 }
