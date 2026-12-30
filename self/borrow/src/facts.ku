@@ -3,17 +3,49 @@
 // called must know whether it changes that.
 use mem
 use put
+use os
+use str
+use disk
+use say
 
 pub const CHANGE: u16 = 0x8000      // a global; without it a function that is called
 pub const GIVES: u16 = 0x4000       // the result leads to this global, or to what this function gives
 pub const VALUE: u16 = 0x3fff   // who is called is only known when it runs
-var places: []mut u16           // of each function, where they are and 1: how many words, and these
+// Of each function, where they are and 1, from the first one on: how many words, and these. Nobody
+// asks for them before the last function was read. Until then they go to a file, some at a time.
+var places: []mut u16
+var from: u16                   // where those begin that are here
+var gone: u16                   // how many bytes there are in the file
+var file: Option<os.File>
+var path: *u8 = ""              // its name; without one all stay here
+var most: u16                   // of bytes that wait here
+fn send() {
+    let n = mem.here() - from
+    // In the end it has to fit in here.
+    if gone > 0x7fff { say.bad("out of memory") }
+    if gone == 0 { file = disk.create(str.from(path)) }
+    disk.send(&file, mem.since(from))
+    mem.give(n)
+    gone += n
+}
+// All are here from now on.
+pub fn all() {
+    if gone == 0 { return }
+    send()
+    file = disk.open(str.from(path))
+    if disk.read(&file, mem.bytes(gone)) != gone { say.bad("the file between the stages is damaged") }
+    file = None
+    let _ = os.unlink(str.from(path))
+}
 pub struct Node { next: Option<ref Node>, w: u16 } new mem.take
 var list: Option<ref Node>         // of the function at hand
 var seen: []mut u8              // a byte for each symbol: 1 changes, 2 calls, 4 gives
 var values: Option<ref Node>       // functions that are used as values
 var ids: u16                    // of functions and globals
-pub fn start(n: u16) {
+pub fn start(n: u16, to: *u8) {
+    path = to
+    most = if str.from(to).len == 0 { 0xffff } else { 512 }
+    from = mem.here()
     ids = n
     seen = mem.some(ids)
     for x in &seen { x.* = 0 }
@@ -61,17 +93,19 @@ pub fn apart() -> Option<ref Node> {
 }
 // All is known about this function; the row of its events is gone.
 pub fn done(id: u16, l: Option<ref Node>) {
-    places[id] = mem.here() + 1
+    let at = mem.here()
+    places[id] = gone + at - from + 1
     mem.bytes(2)
-    mem.words(places[id] - 1)[0] = 0
+    var k: u16 = 0
     var rest = l
     while let Some(n) = rest {
+        k += 1
         mem.bytes(2)
-        let w = mem.words(places[id] - 1)
-        w[0] += 1
-        w[w[0]] = n.w
+        mem.words(at)[k] = n.w
         rest = n.next
     }
+    mem.words(at)[0] = k
+    if mem.here() - from > most { send() }
     list = l
     again()
 }
@@ -98,7 +132,7 @@ fn is_known(id: u16) -> bool { return places[id] != 0 }
 var none: [1]u16
 fn words(id: u16) -> []u16 from static {
     if !is_known(id) { return none[..0] }
-    let w = mem.words(places[id] - 1)
+    let w = mem.words(from + places[id] - 1)
     return w[1..w[0] + 1]
 }
 // Bits in `seen`: 1 a global that is changed, 16 one that is looked at, 32 a function whose result

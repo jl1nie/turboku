@@ -454,6 +454,13 @@ fn text(t: []u8) {
     file.ids += 1
     file.text(t)
 }
+// None of such an enum. A node that is made here goes at once: there is only as much room as ku-parse
+// is larger than this stage.
+fn nothing(ty: u8) {
+    let m = mem.mark()
+    first(fr.constant(ty, 0), fr.CONST)
+    w(0)
+}
 // The last one that is in it comes in its place, so only those before it need the stack.
 fn ex(all: ref fr.Node) {
     mem.deep()
@@ -465,8 +472,12 @@ fn ex(all: ref fr.Node) {
             return
         }
         if o == fr.MAKE && sy.niche(e.ty) != 0 {
-            if let Some(a) = fr.as_call(e).args { e = a.a } else { e = fr.constant(e.ty, 0) }
-            continue
+            if let Some(a) = fr.as_call(e).args {
+                e = a.a
+                continue
+            }
+            nothing(e.ty)
+            return
         }
         if o == fr.SHOW {
             e = e.a
@@ -730,6 +741,7 @@ fn kept(first: Option<ref fr.Var>) {
             b(v.flags & fr.VPARAM)
             if v.name != 0 { spell(v.name) } else { b(0) }
             var e = fr.local(v)
+            let m = mem.mark()
             if v.flags & fr.VLENT != 0 { e = fr.one(fr.DEREF, type_of(v), e) }
             ex(e)
         }

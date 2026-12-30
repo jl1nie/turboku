@@ -1775,6 +1775,84 @@ fn marks_of_arenas() {
     });
     assert!(bad.is_empty(), "{}", bad.join("\n"))
 }
+/// Some mistakes are only known when all functions were read. What was noted of them until then may
+/// have been in a file for a while, and they are told of the file that they are in.
+#[test]
+fn mistakes_that_are_found_at_the_end() {
+    let main = "use far\nfn main() { far.start() }\n";
+    let mark = "use arena\nuse con\nstruct Num { v: u8, line: u16 } new tree\nvar trees: arena.Arena\nvar room: [100]u8\nfn tree(n: u16) -> *u8 { return arena.take(&trees, n) }\npub fn start() {\n trees = arena.new(&room)\n let m = arena.mark(&trees)\n let a = new Num(1, 3)\n arena.back(m)\n con.putn(a.line)\n}\n";
+    let many = |n: usize, last: &str| {
+        let all = |f: &dyn Fn(usize) -> String| (0..n).map(f).collect::<String>();
+        let vars = (0..8).map(|i| format!("var v{i}: u8\n")).collect::<String>();
+        let each = (0..8).map(|i| format!("v{i} += 1; ")).collect::<String>();
+        format!("use con\nvar text: [4]u8\nfn deep() {{ text[0] = 65 }}\n{vars}{}pub fn start() {{\n deep()\n{} let s = text[..1]\n {last}\n con.write(s)\n}}\n", all(&|i| format!("fn f{i}() {{ {each}}}\n")), all(&|i| format!(" f{i}()\n")))
+    };
+    let c = &compiler().0;
+    let of = |far: &str| with(c, &[("main", main), ("far", far)], 0);
+    assert_eq!(of(mark).unwrap_err(), "far.ku:10: 'm' gives back what 'a' leads to, but that is used later\n");
+    for n in [3, 100] {
+        let line = 2 * n + 15;
+        assert_eq!(of(&many(n, "deep()")).unwrap_err(), format!("far.ku:{line}: a view of a global is used in or behind this call, which changes that\n"));
+        assert_eq!(run(&of(&many(n, "f1()")).unwrap(), &["x"]).unwrap().1, "A");
+        // Nothing of it stays.
+        let mut d = compiler().1.clone();
+        d.insert("src/main.ku".into(), main.into());
+        d.insert("src/far.ku".into(), many(n, "f1()").into());
+        let d = step(&c.lex, d, &["ku-lex", "out.j", "main", "src", "lib"]).unwrap();
+        let d = step(&c.parse, d, &["ku-parse", "out.j", "out.kr", "out.k"]).unwrap();
+        let d = step(&c.borrow, d, &["ku-borrow", "out.kr", "out.j", "out.k0", "out.k"]).unwrap();
+        assert!(!d.contains_key("out.kr"))
+    }
+}
+/// While ku-borrow makes the trees, what ku-parse had in memory is there as well, in its old place, and
+/// ku-borrow has what is between its own end and that: the difference in size between the two. A
+/// program needs no more of it than for the longest name. So it can only run out here, when one of
+/// the two has another size.
+#[test]
+fn ku_borrow_is_smaller_than_ku_parse() {
+    let c = &compiler().0;
+    let of = |n: &str| sources(n);
+    let small = vec![("main".to_string(), "fn main() {}\n".to_string())];
+    // Names as long as they may be, and what gets a node of its own there.
+    let name = "x".repeat(59);
+    let many = format!("use con\nown struct Big {{ a: u16, b: u16, c: u16, d: u16 }} drop {0}\nfn {0}(b: Big) {{ let Big(a, _, _, _) = b\n con.putn(a) }}\nfn f({1}) {{\n var p: Option<*u8> = None\n{2}}}\nfn main() {{ f({3}) }}\n",
+        name, (0..6).map(|i| format!("{}{i}: Big, ", &name[1..])).collect::<String>().trim_end_matches(", "), " p = None\n".repeat(80), vec!["Big(1, 2, 3, 4)"; 6].join(", "));
+    let programs = [("small", small), ("many", vec![("main".to_string(), many)]), ("lex", of("lex")), ("lower", of("lower"))];
+    let between = |parse: &Image, borrow: &Image, files: &[(String, String)]| {
+        let mut d = compiler().1.clone();
+        for (n, t) in files { d.insert(format!("src/{n}.ku"), t.as_bytes().to_vec()); }
+        let d = step(&c.lex, d, &["ku-lex", "out.j", "main", "src", "lib"])?;
+        let d = step(parse, d, &["ku-parse", "out.j", "out.kr", "out.k"])?;
+        let said = step_said(borrow, d, &["ku-borrow", "out.kr", "out.j", "out.k0", "out.k"])?.1;
+        Ok::<usize, String>(said.split("free, ").nth(1).unwrap().split(' ').next().unwrap().parse().unwrap())
+    };
+    let check = |set: &str, parse: &Image, borrow: &Image| {
+        let all: Vec<_> = programs.iter().map(|(n, files)| match between(parse, borrow, files) {
+            Ok(k) => k,
+            Err(e) if e.contains("do not belong together") => panic!("{set}: ku-borrow has become too large for the place that ku-parse leaves for it: less than 256 bytes are between the two; make ku-borrow smaller"),
+            Err(e) => panic!("{set}, {n}: {e}"),
+        }).collect();
+        eprintln!("{set}: {all:?} bytes between ku-borrow and what ku-parse had");
+        let (least, most) = (*all.iter().min().unwrap(), *all.iter().max().unwrap());
+        assert!(most - least <= 60, "{set}: it depends on the program: {all:?}");
+        assert!(least >= 256, "{set}: ku-borrow has become too large for the place that ku-parse leaves for it: only {least} bytes are between the two; make ku-borrow smaller");
+    };
+    let make = |n: &str, level: u8| {
+        let files = sources(n);
+        with(c, &files.iter().map(|(n, t)| (n.as_str(), t.as_str())).collect::<Vec<_>>(), level).unwrap()
+    };
+    std::thread::scope(|s| {
+        s.spawn(|| check("made by the Rust version", &c.parse, &c.borrow));
+        for (set, level) in [("-O0", 0), ("-O1", 1), ("-O2", 2)] {
+            let (check, make) = (&check, &make);
+            s.spawn(move || std::thread::scope(|s| {
+                let parse = s.spawn(|| make("parse", level));
+                let borrow = make("borrow", level);
+                check(set, &parse.join().unwrap(), &borrow)
+            }));
+        }
+    })
+}
 /// Both compilers find the same, at the same line.
 #[test]
 fn views_of_what_changes() {
