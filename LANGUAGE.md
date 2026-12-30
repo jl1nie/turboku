@@ -51,7 +51,7 @@ fn area(s: *Shape) -> u16 {
 | `[N]T` | An array. The length is a constant |
 | `[]T` `[]mut T` | A slice: an address and a length (chapters 18 and 26) |
 | `[..N]T` | A list that holds up to N (chapter 18) |
-| `struct` | A group of named values |
+| `struct` | A group of named values, one at least |
 | `(A, B)` | A tuple of two to four values (chapter 21) |
 | `fn(u8) -> bool` | A function as a value (chapter 14) |
 | `enum` | One of several shapes (chapter 6) |
@@ -91,7 +91,7 @@ let half = n / 2       // the same type as n
 - Parameters and values named by `match` (without `&`, chapter 6) are copies that belong to the function, so they can be changed without a mark. The variable of a `for` cannot be changed
 - `x = expr`, `+= -= *= /= %= &= |= ^= <<= >>=`. `p += 1` moves on by one element
 - `if cond { } else if cond { } else { }`, `while cond { }`, `loop { }`, `break`, `continue`, `return expr`. `if`, `match`, `loop` and a block `{ }` can also be values (chapter 7)
-- `for i in a..b { }` stops before b. `for v in array { }` gives the values of the elements, `for p in &array { }` pointers to them. Slices, lists, and structs that name a `next` can be looped over too (chapter 18)
+- `for i in a..b { }` stops before b. So b may be one more than the type holds: `0..256` goes over every `u8` and `-128..128` over every `i8`, also with `.rev()`. `for v in array { }` gives the values of the elements, `for p in &array { }` pointers to them. Slices, lists, and structs that name a `next` can be looped over too (chapter 18)
 - `match expr { pattern => statement, ... }`
 - `if let`, `while let`, `let ... else` (chapter 6), and `?`, which returns a failure (chapter 23)
 - `\` in characters and strings: `\n` `\r` `\t` `\0` `\\` `\'` `\"`, and `\x1b` with two hexadecimal digits
@@ -178,6 +178,8 @@ Precedence, strongest first: `f(x) a[i] s.f p.* e? as` → `- ~ ! &` → `* / %`
 
 Comparison is weaker than `&` and `|`, so unlike in C, `x & 2 == 0` means what it says. Comparisons cannot be chained.
 
+`<`, `<=`, `>` and `>=` are for integers and for addresses (`*T`). A `bool`, an enum, a `ref` and a function are only equal or not.
+
 ### `if`, `match`, blocks and `loop` as values
 
 They can stand wherever a value can. **The value of a block is the expression that is its last statement.**
@@ -259,7 +261,7 @@ You can also write `close(f)` yourself. A value given away is not closed twice. 
 2. A type that contains an owned type is itself owned (`Option<File>`, a struct or array that holds a `File`). It needs no extra mark.
 3. A parameter that borrows is written `&T` to read and `&mut T` to change. These can be written **only for parameters**. The caller writes `read(&f)` for both; if `f` is a `let` variable it cannot be lent to a `&mut T`. Inside, `f` stands for the thing itself: with `&mut`, `f.pos += 1` changes the caller's value; with `&` it is an error. Lending it again follows the same rule (what was borrowed with `&` cannot be lent to a `&mut`). It cannot be kept, returned or given away. This works for types that are not owned, too.
 4. A value cannot be taken straight out of a field, an array element, a global variable, or through a pointer. Swap it with **`replace(place, new value)`** and receive the old value.
-5. A struct is taken apart with `let File(id, _) = f`. When `match` names a value, the value moves to that name. With `Some(_)` it does not move.
+5. A struct is taken apart with `let File(id, _) = f`. When `match` names a value, the value moves to that name. With `Some(_)` it does not move. `let _ = f` takes the value and cleans it up at once.
 6. A variable given away on only one side of a branch cannot be used after the branches meet. A variable from outside a loop can be given away inside it only if that turn leaves the loop or gives the variable a new value.
 7. A variable that is given away cannot be used again in the same expression (`g(f, read(&f))` is an error; use two lines).
 8. An `own struct` must name the function that cleans it up with `drop name`. That function must be in the same file and take exactly one value of the type. Its result is thrown away (it cannot return an owned value). The type cannot have type parameters.

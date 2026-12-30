@@ -363,7 +363,9 @@ pub fn binary(op: u8, a: ref fr.Node, b: ref fr.Node) -> ref fr.Node {
     if op <= fr.GT {
         both(a, b)
         let k = make.kind(a)
-        if k >= sy.ARR && k <= sy.STRUCT || k == sy.LIST || op > fr.NE && k == sy.PTR && !kinds.raw(a.ty) { spot.bad(why.THIS_TYPE_CANNOT) }
+        if k >= sy.ARR && k <= sy.STRUCT || k == sy.LIST { spot.bad(why.THIS_TYPE_CANNOT) }
+        // There is no order but that of numbers and addresses.
+        if op > fr.NE && !kinds.raw(a.ty) { make.integer(a) }
         if k == sy.ENUM && sy.niche(a.ty) == 0 && sy.size(a.ty) != 1 { spot.bad(why.AN_ENUM_WITH) }
         return make.compare(op, a, b)
     }
@@ -518,9 +520,7 @@ pub fn nothing(l: &mut make.List, n: ref fr.Node) {
     mem.deep()
     let t = make.typed(n)
     let k = sy.k(t)
-    if k == sy.LIST { change(&l, count(n), 0) }
-    if k == sy.BOOL { change(&l, n, 0) }
-    if k == sy.SLICE { change(&l, make.part(n, 2, sy.U16), 0) }
+    if k == sy.LIST || k == sy.BOOL || k == sy.SLICE { change(&l, if k == sy.BOOL { n } else if k == sy.LIST { count(n) } else { make.part(n, 2, sy.U16) }, 0) }
     if k == sy.TUPLE {
         let first = sy.to(t)
         nothing(&l, make.part(n, 0, first))

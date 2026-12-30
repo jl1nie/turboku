@@ -26,6 +26,7 @@ Only the following may differ.
 | Mistakes in unused functions appear in the ku version only with `-c` | To keep ordinary compilation from taking longer |
 | Only the Rust version gives the note about large copies (chapter 9 of `IMPLEMENTATION.md`) | It is not a mistake |
 | Up to 200 types in one function, 65,535 bytes of tokens in one source file (about 60KB of source), how deep expressions nest, running out of memory | To fit in 64KB. Beyond that it says why and stops; it never makes something wrong |
+| These ends of a `for` are an error: `65536` for a `u16`; `-32768..32768` with `.rev()`, or where nothing says that it is `i16` | The numbers need more than 16 bits there |
 | The instructions in the result | They are searched for differently. The answers are the same |
 | `extern fn` is only `os.sys` and the `catch` used by the compiler itself | The ku version has no assembler |
 

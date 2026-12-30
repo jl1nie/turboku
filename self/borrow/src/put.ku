@@ -538,7 +538,10 @@ fn ex(all: ref fr.Node) {
 fn apart(s: ref fr.St, from: Option<ref fr.Node>) -> Option<ref fr.Node> {
     if s.op == fr.APART {
         let v = fr.as_var(s.a.a)
-        if v.how != 0 && (from == Some(s.a.a) || sy.k(type_of(v)) == sy.STRUCT && sy.sym(type_of(v)).flags & sy.OWN != 0) { gone(v, false) }
+        if v.how == 0 { return from }
+        let k = sy.k(type_of(v))
+        // What has no place goes with all its parts.
+        if from == Some(s.a.a) || k == sy.STRUCT && sy.sym(type_of(v)).flags & sy.OWN != 0 || s.val != 0 && v.name == 0 && k != sy.ENUM { gone(v, u8(s.val != 0)) }
         return from
     }
     if s.op != fr.INIT { return None }
@@ -557,8 +560,8 @@ fn block(all: Option<ref fr.St>) {
         var from: Option<ref fr.Node> = None
         for s in sts(l) {
             if s.ty != 0 && s.ty != fr.NEW { on_line(s.ty) }
-            if s.op == fr.IF && s.next == None { last = Some(chosen(s)) } else if s.op <= fr.NEVER || sy.owns && fr.as_var(s.a.a).how != 0 { stmt(s) }
-            if s.op == fr.OVER { gone(fr.as_var(s.a.a), true) }
+            if s.op == fr.IF && s.next == None { last = Some(chosen(s)) } else if s.op <= fr.NEVER || s.op == fr.PUTS || sy.owns && fr.as_var(s.a.a).how != 0 { stmt(s) }
+            if s.op == fr.OVER { gone(fr.as_var(s.a.a), 2) }
             if sy.owns { from = apart(s, from) }
         }
         ends += 1
@@ -586,13 +589,13 @@ fn chosen(s: ref fr.St) -> ref fr.Loop {
     block(l.body)
     return l
 }
-// Its block ends, or it was taken apart.
-fn gone(v: ref fr.Var, over: bool) {
+// Its block ends: 2, or it was taken apart; 1: not all parts with an owner have a name.
+fn gone(v: ref fr.Var, how: u8) {
     if v.flags & fr.VADDR == 0 && (!sy.owns || v.how == 0) { return }
     b(fr.SCOPE)
     n(v.id)
     if v.flags & fr.VCAUGHT != 0 { n(v.hi) } else { b(0) }
-    n(if over { sy.size(v.ty) } else { 0 })
+    b(how)
 }
 fn maybe(a: Option<ref fr.Node>) { if let Some(e) = a { ex(e) } else { b(0) } }
 // main says what is wrong when all else is done.
@@ -606,10 +609,10 @@ fn stmt(s: ref fr.St) {
         block(chosen(s).step)
         return
     }
-    b(s.op)
+    b(if s.op == fr.PUTS { fr.SET } else { s.op })
     match s.op {
-        fr.SET | fr.INIT => {
-            more(s.val)
+        fr.SET | fr.INIT | fr.PUTS => {
+            more(u8(s.op == fr.PUTS || s.op == fr.INIT && s.val != 0))
             ex(s.a)
             ex(s.b)
         }

@@ -708,3 +708,68 @@ fn main() {
     for i in (w..32767).step_by(255) { c += 1 }
     print("/ {c}")
 }
+# 18 回数が多くても、step_by は最後まで進む
+= 328
+fn main() { print("{(0..65535).step_by(200).count()}") }
+= 65025 65280 
+fn f(x: u16) { print("{x} ") }
+fn main() { for i in (0..65535).step_by(255) { if i > 65000 { f(i) } } }
+= 328
+fn main() { let a: i16 = -32768
+ let b: i16 = 32767
+ var n: u16 = 0
+ for i in (a..b).step_by(200) { n += 1 }
+ print("{n}") }
+= 37 1 2 0 0 1 
+fn go(a: i8, b: i8) { var n: u8 = 0
+ for i in (a..b).step_by(7) { n += 1 }
+ print("{n} ") }
+fn main() { go(-128, 127)
+ go(0, 7)
+ go(0, 8)
+ go(3, 3)
+ go(4, 3)
+ go(-1, 0) }
+= 1 2 0 0 1
+fn main() { print("{(0..7).step_by(7).count()} {(0..8).step_by(7).count()} {(3..3).step_by(7).count()} {(5..3).step_by(7).count()} {(0..1).step_by(255).count()}") }
+= 254 154 54 | 99 | 100 0 | | 
+fn go(a: u8, b: u8) { for i in (a..b).rev().step_by(100) { print("{i} ") }
+ print("| ") }
+fn main() { go(0, 255)
+ go(0, 100)
+ go(0, 101)
+ go(5, 5) }
+# 18.5 1回も回らないと分かるものも、回るものと同じ型で、同じように調べる
+= 0 0 0 0 0
+var w: [4]u32 = [10, 20, 30, 40]
+var v: [4]i8
+fn main() {
+    let a: u32 = w[4..].rev().sum()
+    let b: i16 = v[4..].rev().sum()
+    let c: u32 = (4..2).rev().sum()
+    let d: u32 = v[4..].rev().map(|x| u32(7)).sum()
+    print("{a} {b} {c} {d} {v[4..].rev().count()}")
+}
+= 70000 false true 0
+var w: [4]i8 = [10, 20, 30, 40]
+fn main() {
+    var k = 0
+    for (a, b) in w[4..].rev().zip(w) { k += 1 }
+    print("{w[4..].rev().fold(u32(70000), |a, x| a + 1)} {w[4..].rev().any(|x| x == 1)} {w[4..].rev().all(|x| x == 1)} {k}")
+}
+! 1 name
+let n: u16 = (4..2).rev().map(|x| y).sum()
+! 1 name
+for i in (4..2).rev() { y += 1 }
+= end3 on 
+own struct F { a: u8 } drop end
+fn end(f: F) { let F(a) = f
+    print("end{a} ") }
+fn main() {
+    let f = F(3)
+    for i in (4..2).rev() {
+        end(f)
+        break
+    }
+    print("on ")
+}

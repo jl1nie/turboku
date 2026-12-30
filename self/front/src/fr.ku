@@ -14,7 +14,7 @@ pub struct Call { op: u8, ty: u8, args: Option<ref Item>, what: ref sy.Sym } new
 pub struct Do { op: u8, ty: u8, first: Option<ref St>, b: ref Node } new mem.take
 pub struct Item { next: Option<ref Item>, a: ref Node } new mem.take
 // Statements.
-pub struct St { op: u8, ty: u8, next: Option<ref St>, a: ref Node, b: ref Node, val: u8 } new mem.take
+pub struct St { op: u8, ty: u8, next: Option<ref St>, a: ref Node, b: ref Node, val: u8 } new mem.take // val: only of INIT and APART
 // ty: 1 and how many lines it is behind `first`, less 254 as often as that goes; 0 when it is
 // not the first of a statement in the source.
 pub const NEW: u8 = 255         // the same, of an IF or LOOP whose variables get no line of their own
@@ -77,7 +77,8 @@ pub const NEVER: u8 = 52        // what was called before does not come back
 pub const FAIL: u8 = 50
 // Only in functions with owned values, for `moves` in the next stage; a: a variable.
 pub const LINE: u8 = 53         // only in the file: the line where the next statement starts
-pub const APART: u8 = 54        // it is taken apart; the INITs before it have what got a name
+pub const APART: u8 = 54        // it is taken apart; the INITs before it have what got a name; val: 1 when one with an owner has none
+pub const PUTS: u8 = 55         // only in the tree: a SET, but b stays what it is
 pub const BEGINS: u8 = 56       // it has no value yet
 pub const OVER: u8 = 57         // its block ends
 pub const END: u8 = 35          // only in the file: a CONST that ends a range
@@ -153,8 +154,8 @@ pub fn bare(op: u8, ty: u8) -> ref Node {
 pub fn bytes(op: u8) -> u16 {
     if op < ELEM { return 6 + u16(op == CONST) }
     if op == ELEM || op >= IF && op <= UNTIL { return 10 + u16(op == LOOP) }
-    if op == SET || op == INIT { return 9 }
-    return 6 + u16(op == MATCH) * 2
+    if op == INIT || op == APART { return 9 }
+    return 6 + u16(op == SET || op == MATCH) * 2
 }
 pub fn one(op: u8, ty: u8, a: ref Node) -> ref Node {
     let n = bare(op, ty)

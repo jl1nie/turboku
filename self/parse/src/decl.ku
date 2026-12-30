@@ -236,7 +236,7 @@ fn members(s: ref sy.Sym) {
     var i: u8 = 0
     loop {
         lex.lines()
-        if lex.eat('}') { break }
+        if last != None && lex.eat('}') { break }
         let k = sy.k(s.ty)
         let n = lex.id()
         if k == sy.ENUM && last == None && lex.eat(':') {

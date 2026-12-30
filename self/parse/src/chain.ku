@@ -13,16 +13,26 @@ use make
 use decl
 use ops
 
+// 0: they are not both constant; 2: a is below b.
+fn below(a: ref fr.Node, b: ref fr.Node) -> u8 {
+    if a.op != fr.CONST || b.op != fr.CONST { return 0 }
+    return 1 + u8(if fr.how(a) == fr.how(b) { a.val < b.val } else { fr.how(a) != 0 })
+}
+// It may be one more than its type holds.
+fn brim(s: ref links.Cur) -> bool { return s.back && s.b.op == fr.CONST && s.b.val & 127 == 0 }
 // Counts from a to below b.
 pub fn count_up(n: u16, a: ref fr.Node, b: ref fr.Node, r: ref fr.Loop, l: &mut make.List) -> ref fr.Node {
     let t = a.ty
     var from: u16 = 0
-    if a.op == fr.CONST && b.op == fr.CONST {
-        if fr.how(b) == 0 && b.val > 32768 && sy.k(t) == sy.INT { sy.table.tn[sy.res(t)] = 1 }
-        if fr.how(a) == 0 && fr.how(b) == 0 && a.val < b.val {
+    var flags: u8 = 0
+    let k = below(a, b)
+    if k != 0 && fr.how(b) == 0 {
+        if b.val > 32768 && sy.k(t) == sy.INT { sy.table.tn[sy.res(t)] = 1 }
+        if k == 2 {
             r.op = fr.UNTIL
-            fr.as_num(b).how = 2
             from = a.val
+            if fr.how(a) == 0 { flags = fr.VRANGE }
+            fr.as_num(b).how = 2
         }
     }
     // From left to right, but a number may as well come later.
@@ -37,7 +47,7 @@ pub fn count_up(n: u16, a: ref fr.Node, b: ref fr.Node, r: ref fr.Loop, l: &mut 
     let c = make.compare(op, v, end)
     r.a = Some(c)
     if r.op == fr.UNTIL {
-        x.flags |= fr.VRANGE
+        x.flags |= flags
         x.lo = from
         x.hi = b.val - 1
     }
@@ -147,12 +157,14 @@ pub fn chain_of(e: ref fr.Node) -> ref links.Chain {
 fn length(s: ref links.Cur, l: &mut make.List) -> ref fr.Node {
     var n = s.b
     if s.kind == BETWEEN {
-        // 1: below 0.
-        let p = fr.how(s.a)
-        let q = fr.how(s.b)
-        if s.a.op == fr.CONST && s.b.op == fr.CONST && p < 2 && q < 2 {
+        // The turns are 1 and those behind the first one, so that nothing is above a u16.
+        let k = below(s.a, s.b)
+        if k != 0 {
             n = make.word(0)
-            if p > q || p == q && s.b.val > s.a.val { n.val = (s.b.val - s.a.val - 1) / u16(s.by) + 1 }
+            if k == 2 {
+                n.val = (s.b.val - s.a.val - 1) / s.by + 1
+                if n.val == 0 { spot.bad(why.THIS_NUMBER_DOES) }
+            }
         } else {
             n = make.kept(make.word(0), &l)
             var d = make.taken_as(sy.U16, make.node(fr.SUB, s.a.ty, kinds.again(s.b), kinds.again(s.a)))
@@ -200,6 +212,7 @@ fn by_numbers(c: ref links.Chain, s: ref links.Cur, v: ref fr.Node, n: Option<re
         from = s.b
         end = s.a
         op = fr.GT
+        if brim(s) { fr.as_num(from).how |= 2 }
     }
     if let Some(k) = n {
         let left = make.kept(k, &c.before)
@@ -326,7 +339,7 @@ pub fn flush(c: ref links.Chain) {
     while lead + 1 < c.many && from(c, lead).kind != ITEMS { lead += 1 }
     if from(c, lead).kind != ITEMS { lead = 0 }
     var n: Option<ref fr.Node> = None
-    if limits != 1 || from(c, lead).kind == ITEMS || from(c, lead).by != 1 {
+    if limits != 1 || from(c, lead).kind == ITEMS || from(c, lead).by != 1 || brim(from(c, lead)) {
         for i in 0..c.many {
             let x = from(c, i)
             if limited(x) { n = Some(least(n, length(x, &c.before), &c.before)) }
@@ -449,7 +462,7 @@ fn zip(c: ref links.Chain) {
         return
     }
     var n: Option<ref fr.Node> = None
-    if s.kind == ITEMS || s.by != 1 { n = Some(length(s, &c.before)) }
+    if s.kind == ITEMS || s.by != 1 || brim(s) { n = Some(length(s, &c.before)) }
     // Its steps go into the turn, behind the value.
     let was = c.loop_.step
     c.loop_.step = None

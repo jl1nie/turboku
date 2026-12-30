@@ -1610,7 +1610,7 @@ impl<'a> FnCx<'a> {
         }
         for (t, lo, hi, line) in &self.ranges {
             let t = self.res(t);
-            if *lo < t.range().0 || *hi - 1 > t.range().1 {
+            if !(t.range().0..=t.range().1).contains(lo) || *hi - 1 > t.range().1 {
                 return err(*line, format!("range {lo}..{hi} does not fit in {}", self.cx.show(&t)));
             }
         }
@@ -1866,6 +1866,9 @@ impl<'a> FnCx<'a> {
         v
     }
     fn lookup(&self, n: &str) -> Option<V> {
+        if n == "_" {
+            return None;
+        }
         self.scope.iter().rev().flat_map(|s| s.iter().rev()).find(|(m, _)| m == n).map(|x| x.1)
     }
     fn block(&mut self, b: &[Stmt]) -> Res<Vec<TS>> {
@@ -2351,6 +2354,14 @@ impl<'a> FnCx<'a> {
                     None if !*mutable => return err(line, "let needs a value"),
                     None if self.cx.points(&t) => return err(line, self.cx.unset(name, &t)),
                     None => None,
+                };
+                // Nobody has the value.
+                let init = match init {
+                    Some(e) if name == "_" => {
+                        out.push(TS::Expr(e));
+                        return Ok(());
+                    }
+                    e => e,
                 };
                 let v = self.declare(name, t.clone(), *mutable, line);
                 if to
