@@ -175,7 +175,7 @@ fn go_over() {
 }
 fn one(from: []u8, to: []u8, i: u8) {
     say.where = str.until(&names[i], 0)
-    let low = mem.low
+    let files = mem.kept()
     let n = joined(from, str.until(&names[i], 0))
     t = room.all(path[..n], 12000)
     // The first time only to know what is mentioned.
@@ -196,7 +196,6 @@ fn one(from: []u8, to: []u8, i: u8) {
     let k = joined(to, str.until(&names[i], 0))
     room.write(path[..k])
     t = ""
-    mem.low = low
     say.where = ""
 }
 pub fn make(all: []u8, from: []u8, to: []u8) {

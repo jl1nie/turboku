@@ -34,7 +34,7 @@ fn room(s: ref sy.Sym) -> u16 {
 // Each has a number, which types and the next stage know it by.
 pub fn number(s: ref sy.Sym) -> u16 { return (&s.next) as u16 }
 pub fn after(n: u16) -> u16 { return n + room(sy.of(n)) }
-pub fn end() -> u16 { return mem.at(mem.low) as u16 }
+pub fn end() -> u16 { return mem.at(mem.here()) as u16 }
 pub var enums: Option<ref sy.Sym>
 pub fn set_params(s: ref sy.Sym, p: u16) { ((&s.list) as *u16).* = p }
 

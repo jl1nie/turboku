@@ -946,13 +946,12 @@ pub fn look(all: ref fr.Fun) -> bool {
             if sy.has_owner(t) && let Some(s) = sy.shape_of(t) && s.kind == sy.OWN && s.n == all.number { it = v }
         }
     }
-    let l = mem.low
+    let acts = mem.kept()
     let good = check.function(it, all.first)
     if good { fill() }
     // Nobody needs what was written any more, nor what is done where.
     mem.n = 0
-    mem.low = l
-    mem.again()
+    mem.forget(acts)
     if !good { return false }
     var rest = funs
     while let Some(f) = rest {

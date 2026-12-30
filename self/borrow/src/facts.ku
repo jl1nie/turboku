@@ -58,9 +58,9 @@ pub fn apart() -> Option<ref Node> {
     again()
     return l
 }
-// All is known about this function; the memory below `mem.low` is free again.
+// All is known about this function; the row of its events is gone.
 pub fn done(id: u16, l: Option<ref Node>) {
-    places[id] = mem.low + 1
+    places[id] = mem.here() + 1
     mem.bytes(2)
     mem.words(places[id] - 1)[0] = 0
     var rest = l

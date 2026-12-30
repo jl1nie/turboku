@@ -23,14 +23,12 @@ pub fn names(tree: *u8) {
         if k == 0 { break }
         let n = load.num()
         let s = &all[check(n)]
-        let high = mem.high
-        let low = mem.low
         s.kind = k
         s.at = 0
         s.name = load.text()
         match k {
             'S' => {
-                mem.low = low
+                mem.give(s.name.len)
                 s.name = ""
             }
             'G' => s.at = load.word()
@@ -47,8 +45,8 @@ pub fn names(tree: *u8) {
                 for i in 0..load.num() { load.byte() }
             }
             'F' => {
+                let nodes = mem.mark()
                 fun.function()
-                mem.high = high
             }
             _ => say.bad("the file between the stages is damaged")
         }

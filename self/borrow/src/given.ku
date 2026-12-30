@@ -17,7 +17,7 @@ pub var count: u16              // of the variables
 var data: []u8 = ""
 const MOST: u16 = 2000
 pub fn load(path: *u8) {
-    let from = mem.low
+    let from = mem.here()
     let to = mem.bytes(MOST)
     let Some(d) = disk.open(str.from(path)) else { say.bad("cannot open the facts of the library") }
     var file = Some(d)
@@ -53,14 +53,14 @@ var names: Option<ref Name>
 var ids: u16
 pub fn start(n: u16) { ids = n }
 pub fn name(id: u16, text: []u8) {
-    let from = mem.low
+    let from = mem.here()
     let t = mem.bytes(text.len)
     for (i, c) in text.enumerate() { t[i] = c }
     names = Some(new Name(names, id, mem.since(from)))
 }
 pub fn write(path: *u8) {
     // Which variables there are to be told of, and their new numbers.
-    let from = mem.low
+    let from = mem.here()
     mem.bytes(ids * 2)
     let number = mem.words(from)
     for x in &number { x.* = 0xffff }

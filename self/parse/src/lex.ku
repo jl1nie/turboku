@@ -65,7 +65,8 @@ pub struct Table { file: u8, at: u16 }
 pub var tables: []mut Table // until the memory for functions is used
 pub var parts: u8
 pub var many: u8               // files
-pub fn start(path: *u8) {
+// Gives the memory of the tables, which are the last to have any.
+pub fn start(path: *u8) -> mem.Mark {
     let Ok(f) = os.open(str.from(path), os.READ) else { say.bad("cannot open the tokens") }
     spot.tokens = Some(f)
     word()
@@ -81,6 +82,7 @@ pub fn start(path: *u8) {
         f.uses = long_()
     }
     parts = take()
+    let m = mem.mark()
     tables = (mem.take(u16(parts) * sizeof(Table)) as *Table)[0..parts]
     for t in &tables {
         t.file = take()
@@ -90,6 +92,7 @@ pub fn start(path: *u8) {
     // From here on: where the numbers for the texts are.
     spot.text_at += u32(u16(n) * 10 + u16(parts) * 3 + 4)
     empty()
+    return m
 }
 
 // ---- tokens ----

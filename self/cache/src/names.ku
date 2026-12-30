@@ -15,7 +15,7 @@ pub const NONE: u16 = 0xffff
 // Without the memory for it there is no OUT.o; that is no mistake.
 pub var enough: bool
 pub fn room(n: u16) -> bool {
-    let left = mem.high - mem.low
+    let left = mem.free()
     if left < 600 || n > left - 600 { enough = false }
     return enough
 }
@@ -37,7 +37,7 @@ pub fn start_old(n: u16) {
         enough = false
         return
     }
-    let start = mem.low
+    let start = mem.here()
     mem.keep(n * 2)
     now = mem.words(start)
     for x in &now { x.* = NONE }
@@ -73,9 +73,10 @@ pub fn add(n: u16, kind: u8, f: &mut files.In) -> u16 {
 }
 // Number `n` of OUT.o: which one it is now, if there is one.
 pub fn look(n: u16, kind: u8, f: &mut files.In) -> Option<u16> {
-    let m = mem.low
+    // Only to compare: nothing else is kept before that is done.
+    let name = mem.kept()
     let p = text(&f, files.num(&f))
-    mem.low = m
+    mem.forget(name)
     if !enough || n >= now.len { return None }
     var rest = lists[hash & 63]
     while rest != 0 {

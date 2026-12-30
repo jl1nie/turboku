@@ -90,12 +90,10 @@ pub fn unpack(l: ref ins.Ins) {
     }
 }
 // Everything that a try changes. Not on the stack, which is small: at the other end of the
-// memory, until `drop`.
-pub struct Snap { last: ref ins.Ins, high: u16, used: u16, f: Facts, live: bool, nz: u8, nv: bool, push: u8, lr: u8, ls: u16 } new mem.keep
-fn each() -> u16 { return sizeof(Facts) + 13 }
+// memory, until what is kept there goes.
+pub struct Snap { last: ref ins.Ins, used: u16, f: Facts, live: bool, nz: u8, nv: bool, push: u8, lr: u8, ls: u16 } new mem.keep
+fn each() -> u16 { return sizeof(Facts) + 11 }
 pub fn room() -> ref Snap {
     let p = mem.keep(each()) as u16
     return ((&p) as *ref Snap).*
 }
-// The last n of them. What is in one stays until something else is kept.
-pub fn drop(n: u16) { mem.low -= each() * n }

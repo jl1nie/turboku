@@ -21,7 +21,6 @@ struct Tried { key: u16, high: u16, low: u16 }
 var tried: [TRIES]Tried
 var tries: u8
 var last: u16                   // of the code that is there now
-var top: u16                    // and where its memory begins
 var fixed: Option<ref tree.Var>    // comes in Y and stays there
 
 var out: Option<ref tree.Var>      // is no good in a register: only the others with it were
@@ -83,10 +82,11 @@ fn choose(u: Option<ref tree.Var>, y: Option<ref tree.Var>) -> bool {
     last = k
     return true
 }
+// The code at hand goes, and that for the present choice comes.
 fn build() {
+    mem.clear()
     gen.build(body)
     peep.tidy()
-    top = mem.high
 }
 fn attempt(u: Option<ref tree.Var>, y: Option<ref tree.Var>) {
     let was = last
@@ -100,9 +100,7 @@ fn attempt(u: Option<ref tree.Var>, y: Option<ref tree.Var>) {
             return
         }
     }
-    let m = mem.high
     build()
-    mem.high = m
     tried[tries] = Tried(last, peep.high, peep.low)
     tries += 1
     if !have || peep.high < high || peep.high == high && peep.low < low {
@@ -151,6 +149,7 @@ pub fn function(sym: u16, b: Option<ref tree.St>) {
     out = None
     // What is made from here on goes again after each build, but not what stands for a variable.
     for v in tree.vars(fun.vars) { tree.use_of(v) }
+    mem.settle()
     // With outer variables Y is not free.
     let taken = fun.ret & 16 != 0 || fun.makes_env
     if fun.ret & 16 != 0 && !fun.makes_env {
@@ -197,6 +196,6 @@ pub fn function(sym: u16, b: Option<ref tree.St>) {
     // A pointer in U is better than nothing at all, unless it is used so little that it costs more
     // to save U, or only where the function seldom goes. A small one is tried at little cost.
     if best_y == None && (!sure || !often(best_u) || !peep.longer(SMALL)) { attempt(None, None) }
-    if choose(best_u, best_y) { build() } else { mem.high = top }
+    if choose(best_u, best_y) { build() }
     peep.write(sym)
 }
