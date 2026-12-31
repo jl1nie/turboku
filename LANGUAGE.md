@@ -768,7 +768,7 @@ fn sum(line: u16, a: u16, v: ref Var) -> ref Ex {
 6. A `ref` comes from `new` and from nowhere else. It is not calculated with, put in order, indexed or converted with `as`, and what it leads to is not replaced as a whole. So **a node stays the variant it was made as**, and to change a tree is to put another `ref` in it. `a == b` tells whether both lead to the same node.
 7. An `enum` that is a value in a node (an `Option` too) can become another variant, by way of any `ref` that leads there. So take a copy of what is in it and put the changed value back (chapter 6; `if let Some(a) = c.args { c.args = Some(fold(a)) }`). All nodes of one type are looked at as one global variable (chapter 26): while an enum of integers in a node is named into, nothing may be done that changes an `enum` in a node of that type, also not in the functions called.
 8. Nodes stay when the function ends. So the address of a local variable, or a slice of it, is not put into one, and neither is a slice received as a parameter (except in a file with `unsafe`).
-9. `new` and `ref` are words of the language only there: in front of a name in an expression, in front of the name of a type, and behind a definition. Elsewhere they can be used as names.
+9. `new` is a word of the language only there: in front of a name in an expression, and behind a definition. Elsewhere it can be used as a name. `Shared` is the name of a type that is there from the start, like `Option`: a type of the program with this name comes first.
 10. **An `own struct` whose definition ends in `new` and the name of a function is a mark. Once it went, a `ref` that was got while it was held cannot be used:**
 
 ```

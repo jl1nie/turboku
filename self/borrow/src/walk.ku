@@ -1497,7 +1497,7 @@ fn for_mark(v: ref event.Var) {
         marked += 1
     }
 }
-// Only where there is a mark is it of interest where refs come from.
+// Only where there is a mark is it of interest where one comes from.
 fn refs() {
     for v in event.known.follow(|v| v.next) { if ref(v.ty) { v.how |= event.TRACKED } }
 }

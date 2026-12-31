@@ -344,13 +344,41 @@ fn f(t: []u8) { let s = new S(t) }
 unsafe
 var pool: [100]u8
 pub fn take(n: usize) -> *u8 { return &pool[0] }
-# 28.9 `new` と `ref` は、ほかの場所ではただの名前
+# 28.9 `new` は、ほかの場所ではただの名前。`Shared` は型の名前でだけ特別
 = 4
 fn new(n: u8) -> u8 { return n + 1 }
 fn main() {
-    let ref = new(3)
-    print("{ref}")
+    let Shared = new(3)
+    print("{Shared}")
 }
+# 28.9 プログラムが作った `Shared` という型が先になる
+= 5 7
+struct Shared<T> { a: T, b: u8 }
+fn f(s: Shared<u16>) -> u16 { return s.a }
+fn main() {
+    let s = Shared(5, 7)
+    print("{f(s)} {s.b}")
+}
+# 28.2 `Shared` の中に書けるのは、ノードの型だけ
+! 4 node
+use room
+struct V { n: u8 } new room.take
+struct W { n: u8 }
+fn f(a: Shared<W>) { }
+fn main() { f(new V(1)) }
+@ room
+unsafe
+var pool: [100]u8
+pub fn take(n: usize) -> *u8 { return &pool[0] }
+! 3 node
+use room
+struct V { n: u8 } new room.take
+fn f(a: Shared<Shared<V>>) { }
+fn main() { }
+@ room
+unsafe
+var pool: [100]u8
+pub fn take(n: usize) -> *u8 { return &pool[0] }
 # 28.2 ほかのファイルの型でも同じ
 = 7 2 9
 use tree

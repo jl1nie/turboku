@@ -219,7 +219,7 @@ pub fn marks(k: u64) -> String {
     if gives { h.n.push("p".into()) }
     let n = g.r.n(5) + 3;
     g.block(&h, 3, n, 1, false);
-    let mut names: Vec<String> = g.l.iter().filter_map(|l| l.strip_prefix(" let a").or(l.strip_prefix(" var a"))?.split_once(": ref").map(|l| format!("a{}", l.0))).collect();
+    let mut names: Vec<String> = g.l.iter().filter_map(|l| l.strip_prefix(" let a").or(l.strip_prefix(" var a"))?.split_once(": Shared<").map(|l| format!("a{}", l.0))).collect();
     if gives { names.push("p".into()) }
     let end = if names.is_empty() { "3".to_string() } else { let n = g.r.of(&names).clone(); if gives { n } else { format!("{n}.v") } };
     let body: Vec<String> = g.l.iter().map(|l| if !gives { l.clone() } else if let Some((a, b)) = l.split_once("return ") { format!("{a}return {}", if b == "3" { "p" } else { b.trim_end_matches(".v") }) } else { l.clone() }).collect();
