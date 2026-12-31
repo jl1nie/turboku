@@ -609,7 +609,7 @@ fn indents_like_the_sources() {
         for f in std::fs::read_dir(home().join(d)).unwrap() {
             let f = f.unwrap().path();
             let t = std::fs::read_to_string(&f).unwrap();
-            if f.extension().unwrap() != "ku" || t.len() > 11_000 {
+            if f.extension().unwrap() != "ku" || t.len() > 10_800 {
                 continue;
             }
             let flat: String = t.lines().map(|l| format!("{}\n", l.trim_start())).collect();

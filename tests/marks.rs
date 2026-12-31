@@ -21,3 +21,12 @@ fn wrong() {
         assert!(e.contains(&format!("'{mark}' gives back what {who} leads to")), "{name}: {e}")
     }
 }
+#[test]
+fn eight_and_no_more() {
+    let body = |b: &str, more| ku::front_for(&whole(&marks::holding(b, more)), &TARGETS[0]).err().map(|e| e.to_string());
+    for (name, b, n) in marks::HOLDS {
+        assert_eq!(body(b, 8 - n), None, "{name}");
+        let e = body(b, 9 - n).unwrap_or_else(|| panic!("accepted: {name}"));
+        assert!(e.ends_with("more than 8 marks in one function; split it"), "{name}: {e}")
+    }
+}

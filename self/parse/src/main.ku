@@ -3,7 +3,8 @@
 //     ku-parse IN TOKENS OUT SAID [-c]
 //
 // What the names mean ku-decl has found out: that is IN. Mistakes go to SAID. The next stage looks at the functions without any, and finds more of them.
-// With -c what nobody uses is looked at too.
+// What nobody uses is looked at too, behind a record 'N': nothing comes out for that. With -c it is
+// as if all were used.
 use con
 use mem
 use say
@@ -17,6 +18,7 @@ use sy
 use syms
 use raw
 use make
+use decl
 use expr
 use take
 use chain
@@ -30,6 +32,7 @@ use oops
 var at: u16
 var whole: u8                   // on the way through what may be unused: turns that are left
 var hand: u16                   // the one that was read last
+var rest: bool                  // all that is used is written: only mistakes matter in what comes
 // Reads what is used and writes it, until nothing new comes up.
 fn all_used(last: u16) {
     while sy.todo != 0 || whole != 0 {
@@ -40,7 +43,7 @@ fn all_used(last: u16) {
             at = spot.all.first
             if whole != 0 { whole -= 1 }
         }
-        if first && s.what & sy.KIND < sy.CONST { sy.use_(s) }
+        if first && s.what & sy.KIND < sy.CONST && !(rest && s.flags & sy.EXT != 0) { sy.use_(s) }
         if s.flags & (sy.USED | sy.DONE) != sy.USED { continue }
         s.flags |= sy.DONE
         sy.todo -= 1
@@ -70,6 +73,7 @@ fn main(args: []mut *u8) -> u8 {
     oops.out = args[4]
     raw.read(args[1])
     let last = spot.all.last
+    decl.ready = true
     make.expr = expr.expr
     make.stmt = stmt.stmt
     make.block = stmt.block
@@ -95,7 +99,7 @@ fn main(args: []mut *u8) -> u8 {
         let a = str.from(args[5])
         if a.len > 1 && a[1] == 'c' { whole = 2 }
     }
-    let next_ = 5 + usize(whole != 0)
+    let next_ = 5 + usize(whole) / 2
     mem.settle()
     oops.caught = true
     catch.keep(&catch.place)
@@ -109,10 +113,15 @@ fn main(args: []mut *u8) -> u8 {
     put.again()
     loop {
         all_used(last)
+        if rest { break }
         mem.clear()
         raw.values()
         // They may lead to more functions.
-        if sy.todo == 0 { break }
+        if sy.todo == 0 {
+            rest = true
+            whole = 2
+            raw.known('N', main)
+        }
     }
     put.rest()
     // The next stage would tell it too.

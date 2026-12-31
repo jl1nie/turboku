@@ -65,7 +65,7 @@ impl Marks {
     }
     fn mark(&mut self) -> &'static str {
         match self.r.n(100) {
-            0..55 => "arena.mark(&trees)", 55..70 => "arena.mark(&names)", 70..78 => "here()", 78..84 => "other_(&mut trees)", 84..88 => "other_(&mut names)", 88..91 => "makers[1]()",
+            0..55 => "arena.mark(&mut trees)", 55..70 => "arena.mark(&mut names)", 70..78 => "here()", 78..84 => "other_(&mut trees)", 84..88 => "other_(&mut names)", 88..91 => "makers[1]()",
             91..95 => "if seven == 7 { arena.mark(&mut trees) } else { arena.mark(&mut names) }",
             _ => "if seven == 7 { arena.mark(&mut names) } else { here() }",
         }
@@ -110,7 +110,7 @@ impl Marks {
                 77 if !h.mv.is_empty() => {
                     let m = self.r.of(&h.mv).clone();
                     if h.m.iter().any(|x| x.0 == m && x.1) {
-                        let t = if self.r.yes(50) { format!("again(&{m})") } else { format!("{}(replace({m}, {}))", self.r.of(&["arena.back", "arena.stay", "away"]), self.mark()) };
+                        let t = if self.r.yes(50) { format!("again(&mut {m})") } else { format!("{}(replace(&mut {m}, {}))", self.r.of(&["arena.back", "arena.stay", "away"]), self.mark()) };
                         self.put(ind, &t)
                     }
                 }
@@ -155,7 +155,7 @@ impl Marks {
                     self.put(ind + 1, &format!("if let Num(n) = {q} {{ con.putn(n) }}"));
                     self.put(ind, "}")
                 }
-                88 if !h.o.is_empty() => { let (a, o, e) = (self.fresh("o"), self.r.of(&h.o).clone(), self.maybe(&h)); self.put(ind, &format!("var {a} = replace({o}, {e})")); h.o.push(a) }
+                88 if !h.o.is_empty() => { let (a, o, e) = (self.fresh("o"), self.r.of(&h.o).clone(), self.maybe(&h)); self.put(ind, &format!("var {a} = replace(&mut {o}, {e})")); h.o.push(a) }
                 89 => {
                     let (a, m) = (self.fresh("k"), self.fresh("m"));
                     self.put(ind, &format!("let {m} = arena.kept(&mut trees)"));

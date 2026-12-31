@@ -205,18 +205,6 @@ fn last(m: arena.Mark, n: Shared<Node>) -> u16 { let v = n.v
  n += sum(replace(&mut o, None)) }
  return n }", 5),
     // One of the things that nobody finds: only eight variables of a function are looked at.
-    ("the ninth mark", "fn f() -> u16 { let m0 = arena.mark(&mut names)
- let m1 = arena.mark(&mut names)
- let m2 = arena.mark(&mut names)
- let m3 = arena.mark(&mut names)
- let m4 = arena.mark(&mut names)
- let m5 = arena.mark(&mut names)
- let m6 = arena.mark(&mut names)
- let m7 = arena.mark(&mut names)
- let m = arena.mark(&mut trees)
- let a = cons(4, None)
- arena.back(m)
- return a.v }", 4),
     // What was just made leads only to what it got.
     ("a new node with nothing from there", "fn g() -> Shared<Name> { let m = arena.mark(&mut trees)
 let a = cons(4, None)
@@ -412,3 +400,21 @@ let a = cons(4, None)
 k(m)
 return a.v }"),
 ];
+/// What holds marks in a function, and how many; eight are all that it may hold.
+pub const HOLDS: &[(&str, &str, usize)] = &[
+    ("nothing", "", 0),
+    ("names", " let a = here()\n var b = here()\n", 2),
+    ("given at once", " arena.back(here())\n", 0),
+    ("a loop", " for i in 0..3 { let m = here() }\n", 1),
+    ("a value again", " var m = here()\n m = here()\n", 1),
+    ("a way", " let m = if seven > 3 { here() } else { here() }\n", 2),
+    ("out of an Option", " if let Some(m) = Some(here()) { arena.back(m) }\n", 1),
+    ("replace", " var m = here()\n let o = replace(&mut m, here())\n", 4),
+    ("nobody has it", " let _ = here()\n here()\n", 1),
+    ("a closure", " call(|x| { let m = here()\n return x })\n", 0),
+];
+/// Such a function with `more` marks before that.
+pub fn holding(body: &str, more: usize) -> String {
+    let before: String = (0..more).map(|i| format!(" let q{i} = here()\n")).collect();
+    format!("fn f() -> u16 {{\n{before}{body} return 1 }}")
+}

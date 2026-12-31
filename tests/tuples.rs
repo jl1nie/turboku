@@ -20,7 +20,9 @@ fn wrong(body: &str) -> String {
 }
 #[test]
 fn values_together() {
-    assert_eq!(said(include_str!("tuples.ku")), "123 4 8 1 43 4 9 707 1003 15 5 ")
+    assert_eq!(said(include_str!("tuples.ku")), "123 4 8 1 43 4 9 707 1003 15 5 ");
+    // Whoever has such a type of their own has tuples all the same.
+    assert_eq!(said("struct T2 { a: u8 }\nenum T3 { A, B }\nstruct T4<T> { v: T }\nfn two() -> (u8, u8) { return (1, 2) }\nfn main() { let (a, b) = two()\n let c = (a, b, T2(3))\n let d = (1, 2, T3.B, T4(9))\n print(\"{a} {c.2.a} {d.3.v}\") }"), "1 3 9")
 }
 #[test]
 fn owned_values() {

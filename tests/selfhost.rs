@@ -1804,17 +1804,47 @@ fn marks_of_arenas() {
                 (!same).then(|| format!("{name}: {}: {} and {got:?}", want.line, want.msg))
             }).collect::<Vec<_>>()
         }));
-        let all: Vec<_> = right.chain(wrong).collect();
+        let many = [s.spawn(move || marks::HOLDS.iter().filter_map(|(name, b, n)| {
+            let got = |more| with(&compiler().0, &[("main", &whole(&marks::holding(b, more)))], 0).err();
+            let (eight, nine) = (got(8 - n), got(9 - n));
+            (eight.is_some() || !nine.as_ref().is_some_and(|e| e.contains("more than 8 marks in one function; split it"))).then(|| format!("holds {name}: {eight:?} and {nine:?}"))
+        }).collect::<Vec<_>>())];
+        let all: Vec<_> = right.chain(wrong).chain(many).collect();
         all.into_iter().flat_map(|h| h.join().unwrap()).collect()
     });
     assert!(bad.is_empty(), "{}", bad.join("\n"))
+}
+/// What nobody uses is looked at as well, and nothing of it gets into the program.
+#[test]
+fn mistakes_in_what_nobody_uses() {
+    let t = project::target("fuzix").unwrap();
+    let head = "own struct F { n: u8 } drop end\nfn end(f: F) { let F(_) = f }\nstruct Li<T> { l: [..2]T }\nvar g: [4]u8\nfn get(s: []u8, i: u8) -> u8 { return s[i] }\n";
+    let main = "\nfn main() { print(\"{get(g[..], 2)}\") }\n";
+    let wrong = [
+        "fn f() -> u8 { return 300 }", "fn f(a: u8) { return b }", "fn f(a: F) { end(a)\n end(a) }", "fn f() -> []u8 { var a: [3]u8\n return a[..] }",
+        "fn f() { var a = g[..]\n g[0] = 1\n h(a) }\nfn h(a: []u8) { a[0] = 1 }", "fn f() { var a: u8\n h(a) }\nfn h(a: u8) { h(3) }",
+        "struct Q { l: Li<F> }", "var q: Li<F>", "fn f(q: []Li<F>) { }", "fn f(p: *u8) { let q: Option<*Li<F>> = None }",
+    ];
+    for b in wrong {
+        let src = format!("{head}{b}{main}");
+        let line = ku::front_for(&src, t).err().unwrap_or_else(|| panic!("accepted: {b}")).line;
+        let said = with(&compiler().0, &[("main", &src)], 0).err().unwrap_or_else(|| panic!("ku accepts: {b}"));
+        assert!(said.starts_with(&format!("main.ku:{line}: ")), "{b}: line {line} and {said}")
+    }
+    // Neither what it calls with nor its texts and variables matter.
+    let more = "var room: [90]u8\nvar word = \"not there\"\nfn f(i: u8) -> u8 { room[i] = 1\n print(\"{word} and this\")\n return get(room[..], i) + get(g[..], 200) }\nfn h() -> u8 { return f(3) }";
+    for level in 0..3 {
+        let code = |b: &str| with(&compiler().0, &[("main", &format!("{head}{b}{main}"))], level).unwrap().code;
+        let (without, with_it) = (code(""), code(more));
+        assert!(without == with_it, "-O{level}: {} and {} bytes", without.len(), with_it.len())
+    }
 }
 /// Some mistakes are only known when all functions were read. What was noted of them until then may
 /// have been in a file for a while, and they are told of the file that they are in.
 #[test]
 fn mistakes_that_are_found_at_the_end() {
     let main = "use far\nfn main() { far.start() }\n";
-    let mark = "unsafe\nuse arena\nuse con\nstruct Num { v: u8, line: u16 } new tree\nvar trees: arena.Arena\nvar room: [100]u8\nfn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }\npub fn start() {\n trees = arena.new(&room)\n let m = arena.mark(&mut trees)\n let a = new Num(1, 3)\n arena.back(m)\n con.putn(a.line)\n}\n";
+    let mark = "unsafe\nuse arena\nuse con\nstruct Num { v: u8, line: u16 } new tree\nvar trees: arena.Arena\nvar room: [100]u8\nfn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }\npub fn start() {\n trees = arena.new(&mut room)\n let m = arena.mark(&mut trees)\n let a = new Num(1, 3)\n arena.back(m)\n con.putn(a.line)\n}\n";
     let many = |n: usize, last: &str| {
         let all = |f: &dyn Fn(usize) -> String| (0..n).map(f).collect::<String>();
         let vars = (0..8).map(|i| format!("var v{i}: u8\n")).collect::<String>();
@@ -1957,7 +1987,7 @@ fn behind_a_pointer() {
     let raw = [
         "fn f(p: *E) -> u16 {\nmatch p { A(n) => return n, B => return 0 }\n}",
         "fn f(p: *E) -> u16 {\nmatch p.* { A(n) => return n, B => return 0 }\n}",
-        "fn f(p: *E) {\nmatch p { A(&mut n) => n = 3, B => {} }\n}",
+        "fn f(p: *E) {\nmatch p { A(ref mut n) => n = 3, B => {} }\n}",
         "fn f(p: *S) -> u16 {\nmatch p.e { A(n) => return n, B => return 0 }\n}",
         "fn f(p: *E) -> u16 {\nif let A(n) = p { return n }\nreturn 0\n}",
         "fn f(p: *E) -> u16 {\nlet A(n) = p else { return 0 }\nreturn n\n}",
@@ -1967,8 +1997,8 @@ fn behind_a_pointer() {
         "fn f(p: *[4]u8) -> u16 {\nlet s = p[1..3]\nreturn u16(s.len)\n}",
         "fn f(p: *u8) -> u16 {\nlet s = p[0..3]\nreturn u16(s.len)\n}",
         "fn f(p: *[..4]u8) -> u16 {\nlet s = p[..]\nreturn u16(s.len)\n}",
-        "fn f(p: *[4]u8) -> u16 {\nreturn &mut take(p)\n}",
-        "fn f(p: *[..4]u8) -> u16 {\nreturn &mut take(p)\n}",
+        "fn f(p: *[4]u8) -> u16 {\nreturn take(p)\n}",
+        "fn f(p: *[..4]u8) -> u16 {\nreturn take(p)\n}",
         "fn f(p: *[..4]u8) {\np.push(3)\n}",
         "fn f(p: *[..4]u8) {\np.clear()\n}",
         "fn f(p: *[..4]u8) -> u16 {\nif let Some(n) = p.pop() { return u16(n) }\nreturn 0\n}",
@@ -1980,16 +2010,16 @@ fn behind_a_pointer() {
     ];
     let safe = [
         "fn f(p: &E) -> u16 {\nmatch p { A(n) => return n, B => return 0 }\n}",
-        "fn f(p: &mut E) {\nmatch p { A(&mut n) => n = 3, B => {} }\n}",
+        "fn f(p: &mut E) {\nmatch p { A(ref mut n) => n = 3, B => {} }\n}",
         "fn f(p: &E) -> u16 {\nif let A(n) = p { return n }\nreturn 0\n}",
         "fn f(p: &[4]u8) -> u16 {\nlet s = p[..]\nreturn u16(s.len)\n}",
         "fn f(p: &mut [..4]u8) {\np.push(3)\n}",
-        "fn f() -> u16 {\nlet p = &mut g\nmatch p { A(n) => return n, B => return 0 }\n}",
+        "fn f() -> u16 {\nlet p = &g\nmatch p { A(n) => return n, B => return 0 }\n}",
         "fn f() -> u16 {\nlet p = &a\nlet s = p[..]\nreturn u16(s.len)\n}",
-        "fn f() -> u16 {\nreturn &mut take(&a) + take(&l) + take(a[1..]) + take(\"abc\")\n}",
-        "fn f() {\nlet p = &l\np.push(3)\n}",
+        "fn f() -> u16 {\nreturn take(&a) + take(&l) + take(a[1..]) + take(\"abc\")\n}",
+        "fn f() {\nlet p = &mut l\np.push(3)\n}",
         "fn f(p: *[4]u8) -> u16 {\nreturn u16(p.len)\n}",
-        "fn f() -> u16 {\nlet p = &mut g\nlet s = format(&a, \"x\")\nreturn u16(s.len) + take(s[..1])\n}",
+        "fn f() -> u16 {\nlet p = &g\nlet s = format(&mut a, \"x\")\nreturn u16(s.len) + take(s[..1])\n}",
     ];
     let bad: Vec<String> = std::thread::scope(|s| {
         let all: Vec<_> = raw.iter().map(|b| (*b, true)).chain(safe.iter().map(|b| (*b, false))).collect();
@@ -2001,7 +2031,7 @@ fn behind_a_pointer() {
                     // Only what is called is looked at.
                     let of = [("()", ""), ("[4]u8", "a"), ("[..4]u8", "l"), ("Option<", "o"), ("u8", "a[0]"), ("E", "g"), ("S", "s")];
                     let (_, given) = of.iter().find(|(t, _)| ["fn f(p: *", "fn f(p: &", "fn f(p: &mut ", "fn f"].iter().any(|h| b.starts_with(&format!("{h}{t}")))).unwrap();
-                    let given = if given.is_empty() { String::new() } else { format!("&{given}") };
+                    let given = if given.is_empty() { String::new() } else { format!("&{}{given}", if b.starts_with("fn f(p: &mut ") { "mut " } else { "" }) };
                     let src = format!("{}{head}{b}\nfn main() {{ f({given}) }}\n", if trusted { "unsafe\n" } else { "" });
                     let line = src[..src.find("fn f(").unwrap()].lines().count() + 2;
                     let ours = ku::front_for(&src, t).err().map(|e| format!("main.ku:{}: {}", e.line, e.msg));
@@ -2060,7 +2090,7 @@ fn a_value_changed_where_it_is() {
             e.cycles
         })
     };
-    let (there, new) = (both("Num(&mut n) => n += 1"), both("Num(n) => pool[i].is = Num(n + 1)"));
+    let (there, new) = (both("Num(ref mut n) => n += 1"), both("Num(n) => pool[i].is = Num(n + 1)"));
     assert!(there[0] <= new[0] && there[1] <= new[1], "{there:?} {new:?}")
 }
 /// An array stays where it is while a loop goes over it, also when the turn is the last one.
@@ -2105,8 +2135,9 @@ fn outside_stops_and_inside_costs_nothing() {
             s.spawn(|| for b in ranges::STOP {
                 let r = run(&make(b), &["x"]).unwrap_or_else(|e| panic!("{b}: {e}"));
                 assert!(r.0 == 255 && r.1.starts_with("index out of range at $"), "-O{level} {b}: {r:?}");
+                // The same in files that begin with `unsafe`.
                 let i = with(&compiler().0, &[("m", &format!("unsafe\n{}", ranges::small(b)))], level).unwrap();
-                assert!(!ranges::checks(&i.code), "{b}")
+                assert_eq!(run(&i, &["x"]).unwrap().0, 255, "-O{level} unsafe {b}")
             });
             for (b, want) in ranges::GONE {
                 let i = make(b);

@@ -240,7 +240,7 @@ start_of: ldx #bss.
 ");
     let low = "unsafe\npub extern fn sub3(a: u16, b: u16, c: u16) -> u16\npub extern fn sum(s: []u8) -> u16\npub extern fn half(n: u16) -> Option<u16>\npub extern fn start_of() -> *u8\n";
     // An Option is None (0) or Some (1), so 'half' above gives Some for odd numbers.
-    let main = "use low\nvar buf: [4]u8\nfn call(f: fn(u16, u16, u16) -> u16) -> u16 { return f(100, 20, 3) }\nfn f() -> u16 { var n: u16 = 0\n for i in 0..4 { buf[i] = u8(i) * 100 }\n n += low.sub3(1000, 200, 30)\n n += low.sum(&buf)\n n += call(low.sub3)\n if low.start_of() == &buf[0] { n += 1 }\n match low.half(9) { Some(_) => n += 10000, None => n += 20000 }\n match low.half(8) { Some(_) => n += 10000, None => n += 20000 }\n return n }";
+    let main = "use low\nvar buf: [4]u8\nfn call(f: fn(u16, u16, u16) -> u16) -> u16 { return f(100, 20, 3) }\nfn f() -> u16 { var n: u16 = 0\n for i in 0..4 { buf[i] = u8(i) * 100 }\n n += low.sub3(1000, 200, 30)\n n += low.sum(&buf)\n n += call(low.sub3)\n if low.start_of() as usize == (&buf[0]) as usize { n += 1 }\n match low.half(9) { Some(_) => n += 10000, None => n += 20000 }\n match low.half(8) { Some(_) => n += 10000, None => n += 20000 }\n return n }";
     let p = m.front(low, main).unwrap();
     for o in options() {
         let i = ku::link::build(&p, &o, &project::TARGETS[0]).unwrap();

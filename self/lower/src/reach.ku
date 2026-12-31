@@ -19,6 +19,7 @@ const ROOM: u16 = 2048          // for all this
 pub var first: Option<Shared<fr.Known>>
 var newest: Option<Shared<fr.Known>>
 var left: u16
+pub var closed: bool            // what is called now does not count
 pub fn start(on: bool) { if on { left = ROOM } }
 
 fn fits(k: u16) -> bool {
@@ -28,6 +29,7 @@ fn fits(k: u16) -> bool {
 }
 // The one with this number, a new one if need be.
 pub fn of(id: u16, n: u8) -> Option<Shared<fr.Known>> {
+    if closed { return None }
     for f in first.follow(|f| f.next) {
         if f.id == id {
             if f.spans.len != usize(n) { f.state |= OPEN }

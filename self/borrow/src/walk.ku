@@ -443,7 +443,7 @@ fn has(v: Shared<event.Var>) {
         if v.of != this() { push(event.Root.Behind(v), event.WITHIN, event.LOOKS) }
     }
 }
-fn raw() { if !event.trusted { judge.unsafe_() } }
+fn raw() { if !event.trusted { judge.here(judge.UNSAFE) } }
 fn in_room() -> bool {
     if let Room(_) = it.of { return true }
     return false
@@ -645,7 +645,7 @@ fn lend(t: u8) -> u8 {
         _ => {}
     }
     if made { push(it.of, it.part, event.LOOKS) }
-    if t & (KIND | HALF | 32) == PTR | 32 && solid { judge.only() }
+    if t & (KIND | HALF | 32) == PTR | 32 && solid { judge.here(judge.ONLY) }
     return t
 }
 fn through(p: &Place, how_: u8) {
@@ -905,7 +905,7 @@ fn pair(t: u8) -> u8 {
         return t
     }
     solid = s
-    if how(t) == event.WRITES && s && !(text && last == 0) { judge.only() }
+    if how(t) == event.WRITES && s && !(text && last == 0) { judge.here(judge.ONLY) }
     if top != from {
         push_value(named(from, how(t)))
     }
@@ -1194,7 +1194,7 @@ fn assign(op: u8) {
         holds(v)
         return
     }
-    if p.solid && next & 63 == DEREF { judge.only() }
+    if p.solid && next & 63 == DEREF { judge.here(judge.ONLY) }
     goes(op, &p, t, from, node)
 }
 // The value from there on goes to p.
@@ -1490,8 +1490,11 @@ fn own_ones(n: u16) -> Option<Shared<event.Var>> {
     return last_
 }
 fn for_mark(v: Shared<event.Var>) {
-    if marked == 8 { return }
     if let Some(o) = owns && let Some(g) = o.goes {
+        if marked == 8 {
+            judge.here(judge.MARKS)
+            return
+        }
         v.how |= event.GOES | marked << 5
         mark[marked] = Some(new event.Mark(None, v, g, 0, 0))
         marked += 1

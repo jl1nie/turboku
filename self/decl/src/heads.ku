@@ -302,8 +302,8 @@ fn types_of(s: Shared<sy.Sym>) {
         _ => {
             members(s)
             s.flags &= ~sy.USED
-            // Of a node it is still needed: see main.
-            if s.flags & sy.NODE == 0 { s.pos = 0 }
+            // It may still be needed: see main.
+            if s.flags & sy.NODE == 0 && !sy.owners { s.pos = 0 }
             return
         }
     }

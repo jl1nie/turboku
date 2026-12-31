@@ -464,7 +464,7 @@ pub fn flights(seed: u64) -> String {
                     let k = self.r.n(self.maybe.len() as u64) as usize;
                     let (o, v) = (self.maybe.remove(k), self.name());
                     if self.r.yes(40) {
-                        self.line(deep, &format!("if let Some(&{v}) = {o} {{"));
+                        self.line(deep, &format!("if let Some(ref {v}) = {o} {{"));
                         self.ways(deep, &format!("s += {v}.n\n}} else {{"))
                     } else {
                         self.line(deep, &format!("match {o} {{\nSome(ref mut {v}) => {{"));

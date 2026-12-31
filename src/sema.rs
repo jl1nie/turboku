@@ -1650,7 +1650,7 @@ impl<'a> FnCx<'a> {
         c.plain_words(&mut body);
         crate::stays::check(c, &mut body)?;
         let me = c.cx.fn_ids[&f.name];
-        crate::borrow::check(c, &mut body, me);
+        crate::borrow::check(c, &mut body, me, f.line);
         let whole = {
             let me = c.cx.fn_ids[&f.name];
             crate::moves::check(c, &mut body, me)?
@@ -2607,7 +2607,9 @@ impl<'a> FnCx<'a> {
                         return err(line, "let _ = lets go of what a call gives, not of a variable; call the function that takes it, like close(f)");
                     }
                     Some(e) if name == "_" => {
-                        out.push(TS::Expr(e));
+                        // Not the same as a call whose result nobody wants: see borrow::marks.
+                        let (ty, line) = (e.ty.clone(), e.line);
+                        out.push(TS::Expr(if self.cx.own(&self.res(&ty)) { TE { k: TEK::Do(vec![], Box::new(e)), ty, line } } else { e }));
                         return Ok(());
                     }
                     e => e,

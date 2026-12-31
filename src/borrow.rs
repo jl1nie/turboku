@@ -302,9 +302,9 @@ struct Make<'a, 'b> {
     giving: Vec<V>,
     /// How marks were made, and what gave the memory that values on their way lead to.
     made: Vec<(V, Option<Made>)>,
-    /// The marks of this body that were met so far, the last call, and the last global that was lent
+    /// The marks of this body, the last call, and the last global that was lent
     /// in the call at hand.
-    marks: Vec<V>,
+    marks: BTreeSet<V>,
     last: Option<Made>,
     lent: Option<usize>,
     /// The next value goes to somebody for good: a slice to write through is no more where it was.
@@ -313,7 +313,7 @@ struct Make<'a, 'b> {
 }
 /// A call: which function, unless that is only known when it runs, and the last global lent to it.
 type Made = (Option<usize>, Option<usize>);
-/// How many variables of a function are looked at that are marks. The ku version has a bit for each.
+/// How many variables of a function may be marks. The ku version has a bit for each.
 const MARKS: usize = 8;
 /// Of a loop: how many variables began before it; the marks that were held before it, those that
 /// every way out of it still holds, and those that some way does.
@@ -372,21 +372,36 @@ fn givers(cx: &Cx, node: usize) -> Vec<usize> {
     go(cx, &if node % 2 == 0 { Ty::Struct(node / 2, none) } else { Ty::Enum(node / 2, none) }, &mut vec![], &mut out);
     out.into_iter().collect()
 }
-/// Whether a mark is held somewhere in these statements.
-fn has_mark(f: &FnCx, b: &mut [TS]) -> bool {
-    fn ex(f: &FnCx, e: &mut TE) -> bool {
-        (if let TEK::Do(b, _) = &mut e.k { has_mark(f, b) } else { false }) || parts_of(e).into_iter().any(|e| ex(f, e))
-    }
-    b.iter_mut().any(|s| {
-        if let TS::Init(l, _) = s
-            && let TEK::Local(v) = l.k
-            && mark(f.cx, &f.res(&f.vars[v].ty)).is_some()
-        {
-            return true;
+/// The variables that get a mark somewhere in these statements, those without a name too. Gives how
+/// many more places hold one for a time: `replace` has the new and the old one, `let _ =` what it gets.
+fn marks(f: &FnCx, b: &mut [TS], out: &mut BTreeSet<V>) -> usize {
+    fn ex(f: &FnCx, e: &mut TE, out: &mut BTreeSet<V>) -> usize {
+        let mut more = if matches!(e.k, TEK::Replace(..)) && mark(f.cx, &f.res(&e.ty)).is_some() { 2 } else { 0 };
+        if let TEK::Do(b, _) = &mut e.k {
+            more += marks(f, b, out)
         }
+        more + parts_of(e).into_iter().map(|e| ex(f, e, out)).sum::<usize>()
+    }
+    let mut more = 0;
+    for s in b {
+        if let TS::Expr(TE { k: TEK::Do(b, _), ty, .. }) = s
+            && b.is_empty()
+            && mark(f.cx, &f.res(ty)).is_some()
+        {
+            more += 1
+        }
+        let vars: Vec<V> = match s {
+            TS::Init(TE { k: TEK::Local(v), .. }, _) | TS::Set(TE { k: TEK::Local(v), .. }, _) | TS::Decl(v) => vec![*v],
+            TS::Take(_, l) => l.iter().map(|v| v.0).collect(),
+            TS::MatchE(_, l, ..) => l.iter().flat_map(|w| &w.1).map(|v| v.0).collect(),
+            _ => vec![],
+        };
+        out.extend(vars.into_iter().filter(|v| !f.vars[*v].param && mark(f.cx, &f.res(&f.vars[*v].ty)).is_some()));
         let (e, b) = inside_of(s);
-        e.into_iter().any(|e| ex(f, e)) || b.into_iter().any(|b| has_mark(f, b))
-    })
+        more += e.into_iter().map(|e| ex(f, e, out)).sum::<usize>();
+        more += b.into_iter().map(|b| marks(f, b, out)).sum::<usize>()
+    }
+    more
 }
 type Vals = Vec<Src>;
 impl Make<'_, '_> {
@@ -442,14 +457,8 @@ impl Make<'_, '_> {
     }
     /// A mark is made; what was in the variable goes.
     fn holds(&mut self, v: V, line: u32) {
-        if mark(self.f.cx, &self.f.res(&self.f.vars[v].ty)).is_none() {
-            return;
-        }
         if !self.marks.contains(&v) {
-            if self.marks.len() == MARKS {
-                return;
-            }
-            self.marks.push(v)
+            return;
         }
         if self.held.remove(&v) {
             self.close([v].into(), line)
@@ -1592,7 +1601,7 @@ fn sum(s: &State, src: &[Src], how: Option<bool>, picks: &mut Picks) -> BTreeSet
         None => out,
     }
 }
-pub(crate) fn check(f: &mut FnCx, body: &mut Vec<TS>, me: usize) {
+pub(crate) fn check(f: &mut FnCx, body: &mut Vec<TS>, me: usize, line: u32) {
     if f.cx.is_extern(me) {
         return;
     }
@@ -1625,8 +1634,12 @@ pub(crate) fn check(f: &mut FnCx, body: &mut Vec<TS>, me: usize) {
     }
     let (mut leads, mut firm) = (HashMap::new(), HashMap::new());
     for (n, (mut b, start)) in bodies.into_iter().enumerate() {
-        let marked = has_mark(f, &mut b);
-        let mut m = Make { f, evs: vec![], cur: vec![], vars: f.vars.len(), loops: vec![], open: vec![], outside: vec![], given: HashMap::new(), straight: 0, marked, held: BTreeSet::new(), outer: vec![], begun: vec![], giving: vec![], made: vec![], marks: vec![], last: None, lent: None, gives: false, from: HashMap::new(), me, id: if n == 0 { me } else { inner(me, n - 1) }, part: false, leads: std::mem::take(&mut leads), firm: std::mem::take(&mut firm) };
+        let mut all = BTreeSet::new();
+        let more = marks(f, &mut b, &mut all);
+        if all.len() + more > MARKS {
+            f.cx.view(line, format!("more than {MARKS} marks in one function; split it"))
+        }
+        let mut m = Make { f, evs: vec![], cur: vec![], vars: f.vars.len(), loops: vec![], open: vec![], outside: vec![], given: HashMap::new(), straight: 0, marked: !all.is_empty(), held: BTreeSet::new(), outer: vec![], begun: vec![], giving: vec![], made: vec![], marks: all, last: None, lent: None, gives: false, from: HashMap::new(), me, id: if n == 0 { me } else { inner(me, n - 1) }, part: false, leads: std::mem::take(&mut leads), firm: std::mem::take(&mut firm) };
         m.ev(K::Join, 0);
         for v in 0..f.vars.len() {
             if f.vars[v].param {

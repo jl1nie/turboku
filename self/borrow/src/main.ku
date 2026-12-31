@@ -180,6 +180,7 @@ fn main(args: []mut *u8) -> u8 {
     names.start(args[2])
     load.open(args[3])
     ids = load.word()
+    load.word()
     lines.start()
     // What is known of the library, and what is to be written about it.
     let writes = args.len > 6 && str.eq(str.from(args[5]), "-l")
@@ -201,9 +202,9 @@ fn main(args: []mut *u8) -> u8 {
     if writes { facts.write(args[6], ids) }
     if next.at(args, next_) { next.go(args, next_) }
     con.putn(u16(mem.least))
-    con.write(" bytes of the stage for views were free, ")
+    con.write(" bytes were free, ")
     con.putn(u16(between))
-    con.write(" while it made the trees\n")
+    con.write(" for the trees\n")
     return 0
 }
 fn say_(l: Shared<facts.Look>) {

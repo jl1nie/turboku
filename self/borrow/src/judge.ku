@@ -18,8 +18,8 @@ use put
 // ---- mistakes ----
 // The first one of a function, by its line, is said once all is known.
 const NONE: u8 = 0
-const ONLY: u8 = 1
-const UNSAFE: u8 = 2
+pub const ONLY: u8 = 1
+pub const UNSAFE: u8 = 2
 const CHANGED: u8 = 3
 const SEEN: u8 = 4
 const OUTLIVES: u8 = 5
@@ -28,6 +28,7 @@ const NOT_NAMED: u8 = 7
 const KEPT: u8 = 8
 const KEPT_LENT: u8 = 9
 const OUT: u8 = 10
+pub const MARKS: u8 = 11
 var kind: u8
 var line: u16
 var who: Option<Shared<event.Var>>
@@ -44,8 +45,7 @@ fn found(k: u8, at: u16) -> bool {
     who = None
     return true
 }
-pub fn only() { found(ONLY, lines.line) }
-pub fn unsafe_() { found(UNSAFE, lines.line) }
+pub fn here(k: u8) { found(k, lines.line) }
 fn name(v: Option<Shared<event.Var>>) { named(if let Some(x) = v { x.name } else { event.NOBODY }) }
 pub fn named(n: u16) { if n != event.NOBODY { names.show(n) } else { con.write("a value on its way") } }
 fn thing() {
@@ -100,6 +100,7 @@ fn tell_more() {
         KEPT => of_it("", " is gone when the function ends, but a view of it is kept")
         KEPT_LENT => of_it("a view of ", " is kept, and nobody knows how long that is there")
         OUT => of_it("a closure cannot put a view of ", " into a variable from outside of it")
+        MARKS => con.write("more than 8 marks in one function; split it")
         _ => {}
     }
 }

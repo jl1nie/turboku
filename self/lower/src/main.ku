@@ -453,10 +453,13 @@ fn main(args: []mut *u8) -> u8 {
     oops.me = args[0]
     oops.out = args[2]
     load.open(args[1])
+    load.word()
     save.open(args[2], load.word())
     lines.start()
     reach.start(!unchecked)
     while record() {}
+    reach.closed = false
+    save.wanted(true)
     if oops.count == 0 && reach.sort() {
         turn = AGAIN
         while let Some(f) = reach.next() { again(f) }
@@ -496,6 +499,12 @@ fn record() -> bool {
     }
     let number = load.num()
     let name = text()
+    if k == 'N' {
+        // Nobody uses what comes: it is read for its mistakes.
+        reach.closed = true
+        save.wanted(false)
+        return true
+    }
     if k != 'F' && k != 'U' && k != 'L' { heading(k, number, name) }
     say.where = name
     match k {

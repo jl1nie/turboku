@@ -773,7 +773,7 @@ fn main() {
 fn main() {
  var x: [4]u8
  let r: []u8 = x[..]
- let s: []mut u8 = &mut (0..2).fold(x[..], |a, i| r)
+ let s: []mut u8 = (0..2).fold(x[..], |a, i| r)
  s[1] = 7
 }
 ! 5 constant
@@ -841,7 +841,7 @@ fn main() {
 }
 ! 2 constant
 fn h(p: []mut u8, q: []u8) -> Option<[]u8> from (p, q) { return Some(q) }
-fn f(p: []mut u8, q: []u8) -> Option<[]mut u8> from (p, q) { let t: []mut u8 = &mut h(p, q)?
+fn f(p: []mut u8, q: []u8) -> Option<[]mut u8> from (p, q) { let t: []mut u8 = h(p, q)?
  return Some(t) }
 fn main() {
  var x: [4]u8

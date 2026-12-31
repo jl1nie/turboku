@@ -55,6 +55,7 @@ fn first() {
         }
     }
 }
+var used: u16                   // the number of symbols before those that only unused functions have
 pub fn make(from: *u8, tokens: *u8, to: *u8) {
     // Only for the texts of names.
     let Ok(f) = os.open(str.from(tokens), os.READ) else { say.bad("cannot open the tokens") }
@@ -67,6 +68,7 @@ pub fn make(from: *u8, tokens: *u8, to: *u8) {
     all_common()
     load.go(begin)
     file.start(to)
+    file.word(0)
     put.spell(spot.name_of(1))
     oops.caught = true
     mem.settle()
@@ -99,11 +101,15 @@ pub fn make(from: *u8, tokens: *u8, to: *u8) {
             }
             'G' => put.empty(s)
             'X' => put.outside(s)
+            'N' => {
+                put.heading(letter, s)
+                used = file.ids
+            }
             _ => put.function(s, body)
         }
     }
     let _ = os.unlink(str.from(from))
     if oops.count != 0 { oops.finish() }
     file.byte(0)
-    file.closes(file.ids, 0, 2)
+    file.closes(file.ids, used, 4)
 }

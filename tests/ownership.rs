@@ -66,7 +66,7 @@ fn lent_for_reading_or_changing() {
     t("fn g(p: &P) { let x = replace(&mut p.a, 1) }", "only lent for reading");
     t("fn each(f: &fn()) { f() }\nfn g(n: &u16) { each(|| { n += 1 }) }".replace("||", "| |").as_str(), "only lent for reading");
     t("fn g() { let n: u16 = 1\n inc(&mut n) }", "'n' does not change; declare it with var (let mut)");
-    t("fn g() { inc(&list[1]) }", "'list' does not change");
-    t("fn g() { for i in 0..3 { inc(&i) } }", "'i' does not change");
+    t("fn g() { inc(&mut list[1]) }", "'list' does not change");
+    t("fn g() { for i in 0..3 { inc(&mut i) } }", "'i' does not change");
     t("fn h(f: fn(&u16)) { }\nfn g() { h(inc) }", "expected fn(&u16), found fn(&mut u16)");
 }

@@ -94,7 +94,6 @@ pub fn check_with(mods: &[modules::Module], range: codegen::Range) -> Res<ir::Pr
     }).collect();
     // The standard types, unless the program has its own.
     let mut std = parser::parse(lexer::lex(PRELUDE)?)?.1;
-    std.retain(|t| !matches!(&t.item, ast::Item::Enum { name, .. } | ast::Item::Struct { name, .. } if own.contains(&name.as_str())));
     for t in &mut std {
         t.module = usize::MAX;
         // Tuples are structs with names that nobody else can write.
@@ -107,6 +106,7 @@ pub fn check_with(mods: &[modules::Module], range: codegen::Range) -> Res<ir::Pr
             }
         }
     }
+    std.retain(|t| !matches!(&t.item, ast::Item::Enum { name, .. } | ast::Item::Struct { name, .. } if own.contains(&name.as_str())));
     prog.append(&mut std);
     sema::check(&prog, range)
 }

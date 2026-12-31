@@ -426,6 +426,7 @@ pub const ENDS: u8 = 4          // nothing, but what has an owner in it wants it
 pub const TURNS: u8 = 3         // an enum with values: they may become something else
 pub const MORE: u8 = 5          // anything that not all bytes are a value of
 pub const SOLO: u8 = 6          // a slice to write through: there is only one of it
+pub const LISTS: u8 = 7         // a list of what has an owner, come by a type parameter
 pub const STARTS: u8 = 8        // zeros are a value with an owner
 pub fn has(x: u8, what: u8) -> bool {
     mem.deep()
@@ -437,7 +438,10 @@ pub fn has(x: u8, what: u8) -> bool {
     if what == SOLO && q == SLICE { return n(t) == 1 }
     if what == MORE && (q == BOOL || q == PTR || q == SLICE || q > STRUCT && q != INT) { return true }
     // It may have come by a type parameter.
-    if q == LIST && what == OWNER && has(first, what) { spot.bad(why.A_LIST_CANNOT) }
+    if q == LIST {
+        if what == LISTS { return has(first, OWNER) }
+        if what == OWNER && has(first, what) { spot.bad(why.A_LIST_CANNOT) }
+    }
     if q == ARR || q == LIST { return what == ARRAY || (what == VIEW || what == SOLO || q == ARR) && has(first, what) }
     if what == NOWHERE && (q == PTR || q == FUN) { return true }
     if q != STRUCT && q != ENUM { return what == VIEW && (q == SLICE || q == CLO) }
