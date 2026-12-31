@@ -941,12 +941,22 @@ struct Arg {
     mark: Option<ref event.Var> // it is lent to be changed, and may get another one there
 } new mem.take
 var passed: u16                 // the closure that was just read, or 0xffff
-// `what` is called, and has all of these.
+// `what` is called and has all of these, and with it the closures among them.
 fn called(first: Option<ref Arg>, what: u16) {
+    for k in 0..2 {
+        one(first, what, k == 1)
+        for a in first.follow(|a| a.next) { if a.fun != 0xffff { one(first, a.fun, k == 1) } }
+    }
+}
+// Before and behind that everybody has used what he got.
+fn one(first: Option<ref Arg>, what: u16, done: bool) {
+    if done {
+        room.add(new event.Ev.Call(lines.line, 0, None, what))
+        return
+    }
     for a in first.follow(|a| a.next) {
         if let Some(v) = a.v { used(v, 1 | u8(a.turns) << 1, what) }
     }
-    room.add(new event.Ev.Call(lines.line, 0, None, what))
 }
 var last_call: u16             // which function
 // The function gets an address.
@@ -1027,19 +1037,13 @@ fn call(op: u8) -> u8 {
     lent_later(first)
     top = from
     called(first, what)
-    // It calls the closures it has.
-    var rest = first
-    while let Some(a) = rest {
-        if a.fun != 0xffff { called(first, a.fun) }
-        rest = a.next
-    }
     facts.calls(what)
     hands(giving, what)
     giving = was
     last_call = what
     lent_to = lent_
     lent_ = around_
-    rest = first
+    var rest = first
     while let Some(a) = rest {
         if let Some(v) = a.mark { holds(v) }
         rest = a.next
