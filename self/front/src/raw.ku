@@ -16,7 +16,7 @@ pub fn types(a: u8, b: u8) {
     write(&sy.table.tb[a], n)
     write((&sy.table.tn[a]) as *u8, n * 2)
 }
-// Where the first of these is, 0 for none.
-pub fn where(l: Option<ref fr.St>) -> u16 { return ((&l) as *u16).* }
-pub fn closures() -> u16 { return ((&fr.closures) as *u16).* }
-pub fn fun() { write((&fr.fun) as *u8, sizeof(fr.Fun)) }
+pub fn fun() {
+    write((&fr.whole) as *u8, sizeof(fr.Whole))
+    write((&fr.fun) as *u8, sizeof(fr.Fun))
+}

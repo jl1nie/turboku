@@ -35,10 +35,8 @@ pub fn common() {
 }
 // What one has: gives its statements.
 pub fn function() -> Option<ref fr.St> {
-    var body: Option<ref fr.St> = None
-    ((&body) as *u16).* = load.word()
-    ((&fr.closures) as *u16).* = load.word()
     sy.owns = load.byte() != 0
+    load.bytes(((&fr.whole) as *u8)[0..sizeof(fr.Whole)])
     load.bytes(((&fr.fun) as *u8)[0..sizeof(fr.Fun)])
     sy.temps = types()
     let from = load.word()
@@ -47,7 +45,7 @@ pub fn function() -> Option<ref fr.St> {
     // What all have in common has grown since that function was there: now it needs more.
     if from < all { say.bad("out of memory") }
     load.bytes((usize(from) as *u8)[0..k])
-    return body
+    return fr.whole.body
 }
 // The next stage has the number of a node where this one has what gives its memory.
 pub fn node_of(s: ref sy.Sym) -> u8 { return ((&s.drops) as *u16).* as u8 }

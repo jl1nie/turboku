@@ -43,9 +43,8 @@ fn record() {
     put.takes = load.word()
     if letter != 'F' { return }
     spot.file = sy.file(s)
-    spot.line = load.word()
-    fr.first = load.word()
     body = image.function()
+    spot.line = fr.whole.line
 }
 fn copied(n: u16) { for i in 0..n { file.byte(load.byte()) } }
 // The first value of a variable: what is in it has numbers from here on.

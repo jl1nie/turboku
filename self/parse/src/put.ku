@@ -33,7 +33,8 @@ pub fn known(kind: u8, s: ref sy.Sym) {
 }
 // A function: all that was taken is of it.
 pub fn function(s: ref sy.Sym, body: Option<ref fr.St>) {
-    var line = spot.line
+    fr.whole.body = body
+    fr.whole.line = spot.line
     // What print writes is a call, now that all types are known.
     for x in expr.shows.follow(|x| x.next) {
         spot.line = x.line
@@ -41,10 +42,6 @@ pub fn function(s: ref sy.Sym, body: Option<ref fr.St>) {
     }
     expr.shows = None
     known('F', s)
-    file.word(line)
-    file.word(fr.first)
-    file.word(raw.where(body))
-    file.word(raw.closures())
     file.byte(u8(sy.owns))
     raw.fun()
     // The types of this function, and the trees.
