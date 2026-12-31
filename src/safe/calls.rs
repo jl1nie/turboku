@@ -228,6 +228,7 @@ impl<'a> Known<'a> {
         for c in s.who.iter().chain(s.args.iter().flatten().filter(|_| !super::without("site-closures"))) {
             match c {
                 Callee::Fn(f) => out.extend(self.does.get(f).into_iter().flatten()),
+                Callee::Value if super::without("does-value") => (),
                 Callee::Value => out.extend(self.w.values.iter().filter_map(|f| self.does.get(f)).flatten()),
                 Callee::Param(f, v) => out.extend(self.w.known.get(&Does::Calls(*f, *v))),
             }
