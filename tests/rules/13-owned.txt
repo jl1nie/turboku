@@ -375,3 +375,33 @@ fn main() {
         No => {}
     }
 }
+# 13.3 所有型の配列は、スライスにできない
+! 7 lent
+own struct F { n: u8 } drop close
+fn close(f: F) { let F(n) = f }
+fn see(v: []Option<F>) -> usize { return v.len }
+var x: [2]Option<F>
+fn main() {
+    print("{see(x[..])}")
+}
+! 5 lent
+own struct F { n: u8 } drop close
+fn close(f: F) { let F(n) = f }
+struct T { n: u8, f: Option<F> }
+fn main() {
+    for p in &x[1..] { p.n = 1 }
+}
+var x: [2]T
+# 13.3 全体や要素は貸せて、中の所有型でない配列はスライスにできる
+= 2 4
+own struct F { b: [4]u8 } drop close
+fn close(f: F) { let F(n) = f }
+fn all(v: &[2]Option<F>) -> usize { return v.len }
+fn see(v: []u8) -> usize { return v.len }
+var x: [2]Option<F>
+fn main() {
+    var z: [4]u8
+    for p in &z { p.* = 1 }
+    let f = F(z)
+    print("{all(&x)} {see(f.b[..])}")
+}

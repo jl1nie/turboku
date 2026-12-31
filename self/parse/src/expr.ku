@@ -611,7 +611,10 @@ fn brackets(e: ref fr.Node) -> ref fr.Node {
     if lex.eat(token.DOTS) {
         var hi: Option<ref fr.Node> = None
         if lex.tok != ']' { hi = Some(expr()) }
-        if ops.holds(make.typed(e)) && !make.is_place(e) { spot.bad(why.ONLY_WHAT_HAS) }
+        if ops.holds(make.typed(e)) {
+            if !make.is_place(e) { spot.bad(why.ONLY_WHAT_HAS) }
+            if sy.has_owner(e.ty) { spot.bad(why.THE_ADDRESS_OF) }
+        }
         r = ops.slice(e, lo, hi, make.acts != was)
     } else if let Some(i) = lo { r = ops.index(e, i, make.acts != was) }
     lex.want(']')
