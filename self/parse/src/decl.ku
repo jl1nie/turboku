@@ -348,6 +348,7 @@ fn types_of(s: Shared<sy.Sym>) {
             lex.left()
             let list = syms.end()
             while lex.tok != ')' {
+                lex.eat(token.MUT)
                 lex.id()
                 lex.want(':')
                 let t = lent_type()

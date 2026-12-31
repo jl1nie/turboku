@@ -327,6 +327,10 @@ fn later(a: Shared<fr.Node>, end: Shared<fr.Node>, i: Shared<fr.Node>, l: &mut m
     }
     return make.after(&l, pair(p, n))
 }
+// A slice that is to be written through. Whether what it was just taken from may change is seen later.
+pub fn through(n: Shared<fr.Node>) {
+    if sy.n(make.typed(n)) != 1 && n.op != fr.PAIR && (n.op != fr.DO || fr.as_do(n).b.op != fr.PAIR) { spot.bad(why.THIS_IS_ONLY) }
+}
 // `n` where a `want` belongs: texts and arrays become slices, arrays pointers.
 pub fn fit(n: Shared<fr.Node>, want: u8) -> Shared<fr.Node> {
     mem.deep()
@@ -339,12 +343,13 @@ pub fn fit(n: Shared<fr.Node>, want: u8) -> Shared<fr.Node> {
         if part || k == sy.PTR && sy.k(e) == sy.ARR && sy.k(sy.to(w)) != sy.ARR {
             if !sy.unify(sy.to(w), if_arr(e)) { syms.differ(want, n.ty) }
             if !part { return make.taken_as(w, n) }
+            if n.op == fr.ADDR && n.val != 0 && n.val != sy.n(w) + 1 { spot.bad(why.IS_LENT_HERE + 1 + u8(sy.n(w))) }
             return fit(slice(n, None, None, false, false), want)
         }
     }
     if k == sy.SLICE && sy.k(h) == k && sy.unify(sy.to(w), sy.to(h)) {
         if sy.n(w) == sy.n(h) { return n }
-        if sy.n(w) != 0 && n.op != fr.PAIR && (n.op != fr.DO || fr.as_do(n).b.op != fr.PAIR) { spot.bad(why.THIS_IS_ONLY) }
+        if sy.n(w) != 0 { through(n) }
         if n.op != fr.DO { return seen_as(w, n) }
         let d = fr.as_do(n)
         d.b = seen_as(w, d.b)

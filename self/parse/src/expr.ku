@@ -143,18 +143,21 @@ fn argument(ty: u8, how: u8) -> Shared<fr.Node> {
     if how != 0 { return lent(ty, how) }
     return given(ty)
 }
-pub fn parameter(n: u16, ty: u8, how: u8) {
+// Its name comes, with `mut` in front if it changes.
+pub fn parameter(ty: u8, how: u8) {
     var t = ty
     sy.seen(t)
-    var flags = fr.VMUT | fr.VPARAM
+    var flags = fr.VPARAM
+    let change = lex.eat(token.MUT)
+    if change { flags |= fr.VMUT }
     let w = sy.width(t)
     if how != 0 || w == 0 || w == 3 {
         // For the next stage: 0 when it may be changed, 1 when it is given, 2 when it is to read.
         t = sy.make(sy.PTR, t, 0, u16(how == 0) + u16(how == sy.READ) * 2)
         flags = fr.VLENT | fr.VPARAM
-        if how == sy.READ { flags |= fr.VREAD }
+        if how != sy.WRITE && !change { flags |= fr.VREAD }
     }
-    let v = make.declare(t, n, flags)
+    let v = make.declare(t, lex.id(), flags)
     // A large one that comes by value.
     if how == 0 { v.lo = 1 }
 }
@@ -175,7 +178,7 @@ fn closure(t: u8, lend: bool) -> Shared<fr.Node> {
         lex.want('|')
         while lex.tok != '|' {
             if p == 0 { spot.bad(why.THIS_CLOSURE_NAMES) }
-            parameter(lex.id(), sy.to(p), u8(sy.n(p)))
+            parameter(sy.to(p), u8(sy.n(p)))
             p = sy.other(p)
             if !lex.eat(',') { break }
         }
@@ -223,7 +226,7 @@ fn call_value(e: Shared<fr.Node>) -> Shared<fr.Node> {
     return make.after(&l, kinds.of_call(make.call_of(fr.CALLV, sy.to(f), r.head)))
 }
 fn lent(ty: u8, how: u8) -> Shared<fr.Node> {
-    lex.want('&')
+    if decl.by() != how { spot.bad(why.IS_LENT_HERE + how) }
     let e = unary()
     if !make.is_place(e) { spot.bad(why.NEEDS_SOMETHING_IN) }
     make.same(e, ty)
@@ -568,6 +571,10 @@ fn list_call(a: Shared<fr.Node>, what: u16) -> Shared<fr.Node> {
     lex.closes()
     return make.after(&l, r)
 }
+// `&mut` stands in front of it.
+pub fn changes(e: Shared<fr.Node>) {
+    if make.kind(e) == sy.SLICE { ops.through(e) } else { make.writable(e) }
+}
 // With the sign t before it.
 fn before(t: u8, e: Shared<fr.Node>) -> Shared<fr.Node> {
     if t == '&' {
@@ -622,7 +629,13 @@ pub fn unary() -> Shared<fr.Node> {
     let t = lex.tok
     if t == '-' || t == '~' || t == '!' || t == '&' {
         lex.next()
-        return before(t, unary())
+        let change = t == '&' && lex.eat(token.MUT)
+        let e = before(t, unary())
+        if change {
+            changes(e.a)
+            e.val = u16(sy.WRITE)
+        }
+        return e
     }
     var e = primary()
     loop {
@@ -646,10 +659,6 @@ pub fn unary() -> Shared<fr.Node> {
                 lex.next()
                 e = brackets(e)
             }
-            token.AS => {
-                lex.next()
-                e = ops.cast(e, decl.ty())
-            }
             '(' => e = call_value(e)
             '?' => {
                 lex.next()
@@ -665,6 +674,8 @@ pub fn above(least: u8) -> Shared<fr.Node> {
 }
 fn on(first: Shared<fr.Node>, least: u8) -> Shared<fr.Node> {
     var a = first
+    // It holds less than what stands in front of a value or behind it, and more than *.
+    while lex.eat(token.AS) { a = ops.cast(a, decl.ty()) }
     loop {
         let i = token.sign(lex.tok)
         if i == 18 || token.tight[i] <= least { return a }
@@ -684,7 +695,7 @@ fn let_(alone: bool) -> Shared<fr.Node> {
     lex.want('=')
     var l = make.List(None, None)
     take.stays = true
-    var c = take.is_there(e, fr.VMUT, &mut l)
+    var c = take.is_there(e, 0, &mut l)
     take.stays = false
     find = alone && lex.tok != token.AND && sy.niche(e.ty) == 0
     let there = take.there

@@ -157,4 +157,5 @@ pub const STATIC: u16 = 55
 pub const NEW: u16 = 56         // a word only in front of another name
 pub const SHARED: u16 = 57
 pub const USIZE: u16 = 58
+pub const REF: u16 = 59          // a word only in front of a name in a pattern
 pub const FILES: u8 = 32

@@ -8,7 +8,7 @@ use names
 use str
 
 let given: []u8 = "? min max abs panic assert replace len main _ prelude bool u8 i8 u16 i16 u32 i32 Option next push pop clear map filter enumerate zip rev step_by follow sum count fold any all find position con fmt putc str putn write digits long yes one from "
-let more: []u8 = "fill add end Error failed drop unsafe static new Shared usize "
+let more: []u8 = "fill add end Error failed drop unsafe static new Shared usize ref "
 let words: []u8 = "fn let var const struct if else while loop for in break continue return match true false null as sizeof enum own use pub mut extern print format "
 
 fn list(s: []u8, word: u8) {
@@ -305,14 +305,11 @@ fn shape() {
         if wide > 40 { bad("a value is at most 40 wide") }
         step()
     }
-    if peek() == 'x' {
-        how |= 1
-        step()
-    } else if peek() == 'c' {
-        how |= 8
-        step()
-    }
-    if peek() != '}' { bad("behind the : of a value comes how wide it is, and x or c, like {n:5}, {n:04X} or {k:c}") }
+    // A small letter is the large one with 32 more; the digits have that already.
+    let c = peek()
+    if c == 'X' { how |= 1 } else if c == 'x' { how |= 33 } else if c == 'c' { how |= 8 }
+    if how & 9 != 0 { step() }
+    if peek() != '}' { bad("behind the : of a value comes how wide it is, and x, X or c, like {n:5}, {n:04x} or {k:c}") }
     tok = token.NUM
     long.is(0, u16(how) << 8 | u16(wide))
 }

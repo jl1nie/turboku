@@ -152,7 +152,10 @@ pub const IS_MATCHED_TWICE: u8 = 148
 pub const POINTERS_CONVERT: u8 = 149
 pub const STARTS_AS_ZEROS: u8 = 150
 pub const A_BLOCK_WITH: u8 = 151
-pub let texts: [152]*u8 = [
+pub const IN_A_PATTERN: u8 = 152
+pub const IS_LENT_HERE: u8 = 152    // and how: these are two
+pub const LET_GOES: u8 = 155
+pub let texts: [156]*u8 = [
     "the file of tokens is not complete",
     "expected a name",
     "expected end of statement",
@@ -232,7 +235,7 @@ pub let texts: [152]*u8 = [
     "this expression has no effect",
     "is only lent here; take it by value or use replace",
     "is an own struct: only the file that defines it can look inside",
-    "does not change; declare it with let mut",
+    "does not change; write mut in front of its name where it is new",
     "is only lent for reading; write &mut there to change it",
     "is not a type",
     "needs a type or a value",
@@ -276,7 +279,7 @@ pub let texts: [152]*u8 = [
     "this part ends behind the last one there is",
     "is only lent here: call it, or lend it on with &",
     "only what has a place of its own can be lent; put it in a variable first",
-    "it would be moved out of what the other names are lent from; write & for it too",
+    "it would be moved out of what the other names are lent from; write ref for it too",
     "expected ",
     ", found ",
     "this may have failed; use what it gives, or write let _ = in front to let it go",
@@ -305,4 +308,8 @@ pub let texts: [152]*u8 = [
     "pointers convert to and from usize only",
     "starts as zeros, which would make a value with an owner out of nothing; use an Option, which starts as None",
     "a block with statements in it is no part of an expression; take its value with let on the line before",
+    "& in a pattern would take a copy of what a pointer leads to, as in Rust; to have the name stand for what is there, write ref or ref mut",
+    "this is only read: write & and the variable",
+    "this may be changed: write &mut and the variable",
+    "let _ = lets go of what a call gives, not of a variable; call the function that takes it, like close(f)",
 ]

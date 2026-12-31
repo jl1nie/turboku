@@ -119,11 +119,14 @@ fn binding(l: &mut make.List) {
         sy.size(t)
     }
     var value: Option<Shared<fr.Node>> = None
+    var reads: u8 = 0               // what it leads to is only read
     if lex.eat('=') {
         if t != sy.VOID { value = Some(expr.given(t)) } else {
             if ops.is_closure() { spot.bad(why.A_CLOSURE_NEEDS) }
             let e = expr.expr()
             make.firm(e)
+            if named == token.NONE && make.is_place(e) && sy.has_owner(e.ty) { spot.bad(why.LET_GOES) }
+            if e.op == fr.ADDR && e.val == 1 && !spot.trusted() { reads = fr.VREAD }
             value = Some(make.leads_to(e))
             t = sy.plain(e.ty)
             if t == sy.VOID { spot.bad(why.THIS_GIVES_NOTHING) }
@@ -131,7 +134,8 @@ fn binding(l: &mut make.List) {
     }
     if named != 0 && value == None && kinds.points(t) { spot.wrong(why.HOLDS_POINTERS, named) }
     let old = fr.fun.vars
-    let v = fr.local(make.declare(t, named, flags))
+    if flags != 0 { reads = 0 }
+    let v = fr.local(make.declare(t, named, flags | reads))
     if let Some(e) = value {
         make.starts(&mut l, v, e)
         // Nobody has the value.
@@ -157,7 +161,8 @@ fn taken_apart(l: &mut make.List, name: u16, f: u8, flags: u8) {
     var names: [16]u16
     var k: u8 = 0
     while lex.tok != ')' {
-        names[k] = lex.id()
+        names[k] = u16(lex.eat(token.MUT)) << 15
+        names[k] |= lex.id()
         k += 1
         if !lex.eat(',') { break }
     }
@@ -186,8 +191,9 @@ fn taken_apart(l: &mut make.List, name: u16, f: u8, flags: u8) {
             q = sy.to(q)
             rest = sy.res(sy.other(rest))
         }
-        if names[i] != token.NONE {
-            make.bind(&mut l, fr.local(make.declare(q, names[i], flags)), make.part(p, off, q))
+        let n = names[i] & 0x7fff
+        if n != token.NONE {
+            make.bind(&mut l, fr.local(make.declare(q, n, flags | u8(names[i] >> 15))), make.part(p, off, q))
             if sy.has_owner(q) { make.leaves(p, place) }
         } else if sy.has_owner(q) { make.unnamed = true }
         off += sy.size(q)
@@ -289,12 +295,15 @@ fn for_(l: &mut make.List) {
     lex.next()
     let seen = fr.fun.vars
     let r = make.looping(None)
-    if lex.eat('&') {
+    let how = decl.by()
+    if how != 0 {
         // The elements themselves.
         let a = expr.unary()
         if make.kind(a) == sy.STRUCT { spot.bad(why.THIS_GIVES_ITS) }
+        if how == sy.WRITE { expr.changes(a) }
         lex.want(token.IN)
-        chain.walk(lex.id(), chain.slice_of(a, &mut l), r, &mut l)
+        let p = chain.walk(lex.id(), chain.slice_of(a, &mut l), r, &mut l)
+        if how == sy.READ { fr.as_var(p.a).flags |= fr.VREAD }
         r.ty = fr.NEW
         r.body = turn()
     } else {
@@ -392,7 +401,7 @@ fn cases(m: Shared<Left>, r: Shared<fr.Match>, keys: &mut make.Items, binds: &mu
                 let before = fr.fun
                 let first = binds
                 let nodes = mem.mark()
-                let v = take.found(s, e, m.from, fr.VMUT, &mut binds)
+                let v = take.found(s, e, m.from, 0, &mut binds)
                 if more {
                     if !alike(first.head, first.last, binds.head) { spot.bad(why.ALTERNATIVES) }
                     // The names are there already.
@@ -657,7 +666,7 @@ pub fn body(s: Shared<sy.Sym>) -> Option<Shared<fr.St>> {
     lex.next()
     while sy.at(p) != 0 {
         p = sy.param(p)
-        expr.parameter(lex.id(), sy.pty, sy.phow)
+        expr.parameter(sy.pty, sy.phow)
         lex.next()
         decl.by()
         decl.ty()
