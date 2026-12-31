@@ -25,7 +25,7 @@ Only the following may differ.
 | For a mistake in an expression that goes over several lines, another line of that expression may be named | There is no memory to keep the line of each part |
 | Mistakes in unused functions appear in the ku version only with `-c` | To keep ordinary compilation from taking longer |
 | Only the Rust version gives the note about large copies (chapter 9 of `IMPLEMENTATION.md`) | It is not a mistake |
-| Up to 200 types in one function, 65,535 bytes of tokens in one source file (about 60KB of source), how deep expressions nest, running out of memory | To fit in 64KB. Beyond that it says why and stops; it never makes something wrong |
+| Up to 216 types in one function, 65,535 bytes of tokens in one source file (about 60KB of source), how deep expressions nest, running out of memory | To fit in 64KB. Beyond that it says why and stops; it never makes something wrong |
 | Up to 8 integers in one function whose size is only decided after a part behind them was used, as in `let w = (0, a[..])` with `w.1` | There is no memory to remember more. With more it says "too many at once"; write the type of one (chapter 22 of `IMPLEMENTATION.md`) |
 | These ends of a `for` are an error: `65536` for a `u16`; `-32768..32768` with `.rev()`, or where nothing says that it is `i16` | The numbers need more than 16 bits there |
 | The instructions in the result | They are searched for differently. The answers are the same |

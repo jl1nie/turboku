@@ -191,7 +191,7 @@ The ku version works within 64KB, so a program can be too large for it. Then it 
 | What | At least | Why |
 |---|---|---|
 | Each stage | 4,096 bytes | The compiler will grow. This tells before there is no room left |
-| The first half of `ku-borrow`, while it makes the trees | 256 bytes | It takes over the memory of `ku-parse`, so what is free is the difference in size of the two stages and hardly depends on the program |
+| The first half of `ku-borrow`, while it makes the trees | 256 bytes | It takes over the memory of `ku-parse`, so what is free is what lies between its own end and that. `ku-decl` puts that memory far enough behind both stages, and it hardly depends on the program |
 
 The stages of the ku version call themselves as they go through expressions and blocks, and when these are nested deeply the stack could grow over other data. So every function that comes back to itself has to look on the way whether there is enough of it left. `the_stack_is_asked_for` follows all calls in the machine code and checks two things:
 

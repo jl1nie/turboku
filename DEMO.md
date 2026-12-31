@@ -41,7 +41,7 @@ area of Circle(5) = 75
 635 bytes, memory up to 037B
 ```
 
-**Worth noticing**: all of this happens on the 6809. The compiler does not fit in 64KB, so it is split into 10 programs that take each other's place in turn.
+**Worth noticing**: all of this happens on the 6809. The compiler does not fit in 64KB, so it is split into 13 programs that take each other's place in turn.
 
 | Usage | |
 |---|---|
@@ -125,9 +125,9 @@ Files are identical
 ...
 ```
 
-1. The compiler on the disk compiles all 10 programs and puts them in `new1`.
+1. The compiler on the disk compiles all 13 programs and puts them in `new1`.
 2. **The compiler just made** compiles the same source again into `new2`.
-3. The two are compared. If all 10 say `Files are identical`, it has worked.
+3. The two are compared. If all 13 say `Files are identical`, it has worked.
 
 **Worth noticing**: the compiler that was on the disk at first was made by the Rust version on a PC. `new2` was made only by a compiler that was itself made on the 6809. Since it is the same as `new1`, the PC is no longer needed.
 
