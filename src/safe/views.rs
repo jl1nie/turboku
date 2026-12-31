@@ -399,7 +399,8 @@ pub(crate) fn all(f: &FnCx, t: &[Trace], me: usize, plan: &Plan) {
     }
     let codes = who::codes(f, t, me);
     for (n, t) in t.iter().enumerate() {
-        let params = (0..f.vars.len()).filter(|v| f.vars[*v].param && f.vars[*v].level == n).collect();
+        // As they are handed over: a closure also gets where the variables around it are, which nobody writes.
+        let params = if n == 0 { (0..f.vars.len()).filter(|v| f.vars[*v].param && f.vars[*v].level == 0).collect() } else { f.clos[n - 1].params.clone() };
         f.cx.safe.borrow_mut().params(if n == 0 { me } else { inner(me, n - 1) }, params);
         let around: Vec<V> = if n == 0 { vec![] } else { f.clos[n - 1].caught.iter().map(|c| c.0).collect() };
         check(f, t, &codes[n], n, me, &around, plan)

@@ -428,19 +428,11 @@ impl Tracer<'_, '_> {
                 self.first(b);
                 self.val(x)
             }
-            TEK::Show(x, _, to) => {
-                // It is read while the text is written there.
-                let x = self.whole(x);
-                for t in to {
-                    if let Ty::Slice(..) = self.ty(t) {
-                        let p = self.led(t);
-                        let t = self.named(Ty::Slice(std::rc::Rc::new(p.ty.clone()), true), vec![Part::Lend(p, true)], line);
-                        self.ev(Do::Look(self.var(t), true), line);
-                    } else {
-                        self.seen(t)
-                    }
+            // The same calls that are made of it. What cannot be written is told when that is done.
+            TEK::Show(x, how, to) => {
+                if let Ok(e) = self.f.shown(x, *how, to) {
+                    self.val(&e);
                 }
-                self.ev(Do::Look(self.var(x), true), line);
                 vec![]
             }
             TEK::Call(f, a) => self.call(Who::Fn(*f), self.f.cx.sigs[*f].lent().collect(), a, e),

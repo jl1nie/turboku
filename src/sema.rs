@@ -4062,7 +4062,7 @@ impl<'a> FnCx<'a> {
         Ok(te(TEK::Do(b, Box::new(te(TEK::Call(end, to), r.clone()))), r))
     }
     /// The call that writes a value, now that its type is known.
-    fn shown(&self, x: &TE, how: Option<i64>, to: &[TE]) -> Res<TE> {
+    pub(crate) fn shown(&self, x: &TE, how: Option<i64>, to: &[TE]) -> Res<TE> {
         let line = x.line;
         let ty = self.res(&x.ty);
         let call = |n: &str, args: Vec<TE>| -> Res<TE> {

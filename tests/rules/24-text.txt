@@ -16,3 +16,27 @@ let k: u8 = 255
 let w: u32 = 0xABCDEF01
 let m: u16 = 7
 print("{n:x} {n:X} {k:04x} {k:04X} {w:X} {w:x} {m:x} {m:X}")
+# 26.6 print も fmt の関数を呼ぶ。その置き場所を見ている間に、別の数を書くことはできない
+! 3 borrow
+use fmt
+fn main() { let s = fmt.digits(123, 0)
+ print("{77}")
+ print(" {s}") }
+! 3 borrow
+use fmt
+fn main() { let s = fmt.digits(123, 0)
+ print("{77:5}")
+ print(" {s}") }
+! 3 borrow
+use fmt
+fn main() { let s = fmt.digits(123, 5)
+ print("{0x12345678 as u32} ")
+ print("{s}") }
+! 3 borrow
+use fmt
+fn main() { let s = fmt.digits(123, 5)
+ print("{s} {77:5} {s}") }
+=   123
+use fmt
+fn main() { let s = fmt.digits(123, 5)
+ print("{s}") }

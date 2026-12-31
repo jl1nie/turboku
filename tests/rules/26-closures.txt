@@ -603,3 +603,66 @@ fn other() -> u8 { var c: [4]u8
  return g[0][0] }
 fn main() { put()
  print("{other()}") }
+# 26.6 クロージャがもらったクロージャがグローバル変数を変える場合も、見ている間は呼べない
+! 7 borrow
+enum Q { A([2]u8), B(u32) }
+var g: Q
+let z7: [2]u8 = [7, 7]
+fn set() { g = B(0x55555555) }
+fn hand(f: &fn(&fn())) { f(|| { set() }) }
+fn main() { g = A(z7)
+ hand(|k| { match g { A(ref l) => { k()
+ print("{l[0]}") }
+ B(_) => { } } }) }
+! 7 borrow
+enum Q { A([2]u8), B(u32) }
+var g: Q
+let z7: [2]u8 = [7, 7]
+fn set() { g = B(0x55555555) }
+fn hand(f: &fn(u8, &fn())) { f(1, || { set() }) }
+fn main() { g = A(z7)
+ hand(|n, k| { match g { A(ref l) => { k()
+ print("{l[0]}") }
+ B(_) => { } } }) }
+! 6 borrow
+enum Q { A([2]u8), B(u32) }
+var g: Q
+let z7: [2]u8 = [7, 7]
+fn set() { g = B(0x55555555) }
+fn hand(f: &fn(&fn())) { f(|| { set() }) }
+fn k2(k: &fn()) { match g { A(ref l) => { k()
+ print("{l[0]}") }
+ B(_) => { } } }
+fn main() { g = A(z7)
+ hand(|k| { k2(&k) }) }
+! 6 borrow
+enum Q { A([2]u8), B(u32) }
+var g: Q
+let z7: [2]u8 = [7, 7]
+fn set() { g = B(0x55555555) }
+fn hand(f: &fn(&fn())) { f(|| { set() }) }
+fn both(m: u8) { hand(|k| { match g { A(ref l) => { k()
+ print("{l[0]}") }
+ B(_) => { } } }) }
+fn main() { g = A(z7)
+ both(1) }
+! 8 borrow
+enum Q { A([2]u8), B(u32) }
+var g: Q
+let z7: [2]u8 = [7, 7]
+fn set() { g = B(0x55555555) }
+fn nop() { }
+fn hand(f: &fn(&fn(), &fn())) { f(&nop, || { set() }) }
+fn main() { g = A(z7)
+ hand(|j, k| { match g { A(ref l) => { k()
+ print("{l[0]}") }
+ B(_) => { } } }) }
+= 1 9
+var g: [..4]u8
+fn set() { g.clear()
+ g.push(9) }
+fn hand(f: &fn(&fn())) { f(|| { set() }) }
+fn main() { g.push(1)
+ hand(|k| { print("{g[0]} ")
+ k()
+ print("{g[0]}") }) }
