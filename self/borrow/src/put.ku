@@ -625,7 +625,7 @@ fn stmt(s: ref fr.St) {
 
 // ---- functions and variables ----
 pub var called: []u8 = ""
-pub var takes: u16              // and its parameters: see sy.params
+pub var takes: u16              // and its parameters, see sy.params, or the type of a variable
 pub fn heading(kind: u8, s: ref sy.Sym) {
     file.byte(kind)
     file.num(image.id(s))
@@ -809,5 +809,5 @@ pub fn outside(s: ref sy.Sym) {
 }
 pub fn empty(s: ref sy.Sym) {
     heading('G', s)
-    file.word(sy.size(s.ty))
+    file.word(sy.size(u8(takes)))
 }

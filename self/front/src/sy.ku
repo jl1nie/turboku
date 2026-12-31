@@ -105,11 +105,11 @@ pub struct Sym {
     ty: u8
     pos: u16                    // of a constant that is READY: its value; of a struct or enum
                                 // without type parameters: its size, once that is known; of a
-                                // function or variable in the next stage: see put.id there; of
-                                // a function that is READY, until then: see params
+                                // function in the next stage: see image.id there, and of one that
+                                // is READY, until then: see params. A global ends before it.
     // Only for types.
     list: Option<ref Field>
-    val: u16                    // how many type parameters
+    val: u8                     // how many type parameters
     more: Option<ref Sym>          // the next enum; of a struct: the function that gives the next value, or
                                 // of a mark what gives the memory that goes with it
     // Only for own structs, and for nodes: what gives the memory. The next stage has the number

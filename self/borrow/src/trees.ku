@@ -94,7 +94,7 @@ pub fn make(from: *u8, tokens: *u8, to: *u8) {
             }
             'D' => {
                 put.heading(letter, s)
-                file.word(sy.size(s.ty))
+                file.word(sy.size(u8(put.takes)))
                 first()
             }
             'G' => put.empty(s)

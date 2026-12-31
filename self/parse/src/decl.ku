@@ -138,7 +138,7 @@ pub fn names() {
         let pos = lex.word()
         spot.line = lex.word()
         let s = syms.add(name, kind & sy.KIND, flags)
-        s.pos = pos
+        if s.what & sy.KIND != sy.GLOBAL { s.pos = pos }
         if flags & token.IS_WRONG != 0 { sy.todo += 1 }
         if kind < token.A_STRUCT { continue }
         if flags & token.IS_OWN != 0 { sy.owners = true }
@@ -150,7 +150,7 @@ pub fn names() {
             syms.enums = Some(s)
         }
         s.ty = sy.make(k, 0, 0, syms.number(s))
-        s.val = u16(kind & 3)
+        s.val = kind & 3
     }
 }
 fn field(last: Option<ref sy.Field>, size: u16) -> ref sy.Field {
@@ -409,7 +409,6 @@ fn types_of(s: ref sy.Sym) {
             return
         }
     }
-    s.pos = lex.begin
 }
 // It is being read from here on, which must not need itself.
 fn part(s: ref sy.Sym) {

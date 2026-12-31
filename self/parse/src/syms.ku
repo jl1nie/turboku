@@ -10,11 +10,14 @@ use mem
 use oops
 use sy
 
-const SIZE: u16 = 14
+// How large one is: a global, a function or a constant, and a type.
+const SMALL: u16 = 4
+const SIZE: u16 = 6
+const LARGE: u16 = 13
 // One that no name leads to, for a closure.
 pub fn unnamed(id: u16) -> ref sy.Sym {
-    let s = sy.of(u16(mem.take(usize(SIZE - 8)) as usize))
-    s.what = sy.GLOBAL
+    let s = sy.of(u16(mem.take(usize(SIZE)) as usize))
+    s.what = sy.FN
     s.low = 0
     s.pos = id
     s.flags = 0
@@ -25,22 +28,23 @@ pub fn unnamed(id: u16) -> ref sy.Sym {
 pub var first: u16
 fn room(s: ref sy.Sym) -> u16 {
     let k = s.what & sy.KIND
-    if k != sy.TYPE { return SIZE - 8 }
-    if s.flags & (sy.OWN | sy.NODE) == 0 { return SIZE - 2 }
-    return SIZE
+    if k == sy.GLOBAL { return SMALL }
+    if k != sy.TYPE { return SIZE }
+    if s.flags & (sy.OWN | sy.NODE) == 0 { return LARGE - 2 }
+    return LARGE
 }
 // Each has a number, which types and the next stage know it by.
 pub fn number(s: ref sy.Sym) -> u16 { return u16((&s.what) as usize) }
 pub fn after(n: u16) -> u16 { return n + room(sy.of(n)) }
 pub fn end() -> u16 { return u16(mem.here()) }
 pub var enums: Option<ref sy.Sym>
-// Where it stands. The parameters of a function that is READY took the place of that: then the table
-// that ku-lex made of this file says it. They are asked for one behind the other, so it goes on from the
+// Where it stands. The parameters of a function that is READY took the place of that, and a global never
+// says it: then the table that ku-lex made of this file does. They are asked for one behind the other, so it goes on from the
 // last one.
 var near: u16
 var far: u16                    // so many are before that one in its file
 pub fn place(s: ref sy.Sym) -> u16 {
-    if s.what & sy.KIND != sy.FN || s.flags & sy.READY == 0 { return s.pos }
+    if s.what & sy.KIND != sy.GLOBAL && (s.what & sy.KIND != sy.FN || s.flags & sy.READY == 0) { return s.pos }
     let f = sy.file(s)
     if near > number(s) || !sy.is_in(sy.of(near), f) {
         near = spot.files[f].syms
@@ -70,8 +74,8 @@ pub fn find(f: u8, n: u16) -> Option<ref sy.Sym> {
     while at != last {
         let s = sy.of(at)
         if s.low == low && s.what & sy.ABOVE == above { return Some(s) }
-        // This is done very often, and most are no types.
-        if s.what < sy.TYPE { at += SIZE - 8 } else { at = after(at) }
+        // This is done very often, and most are functions.
+        if s.what < sy.GLOBAL { at += SIZE } else if s.what < sy.CONST { at += SMALL } else { at = after(at) }
     }
     return None
 }
