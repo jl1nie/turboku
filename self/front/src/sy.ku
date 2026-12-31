@@ -381,6 +381,8 @@ pub fn has(x: u8, what: u8) -> bool {
     if q == TUPLE { return has(first, what) || has(table.tb[t], what) }
     if (what == TURNS || what == WRITES) && (q == SLICE || q == LIST) { return what == WRITES && q == SLICE && n(t) == 1 || has(first, what) }
     if what == MORE && (q == BOOL || q == PTR || q == SLICE || q > STRUCT && q != INT) { return true }
+    // It may have come by a type parameter.
+    if q == LIST && what == OWNER && has(first, what) { spot.bad(why.A_LIST_CANNOT) }
     if q == ARR || q == LIST { return what == ARRAY || (what == VIEW || q == ARR) && has(first, what) }
     if what == NOWHERE && (q == PTR || q == FUN) { return true }
     if q != STRUCT && q != ENUM { return what == VIEW && (q == SLICE || q == CLO) }

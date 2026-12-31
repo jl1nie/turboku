@@ -402,7 +402,7 @@ match stack.pop() {             // the last one in comes first
 
 - There are also `stack.clear()`, `stack.len`, `stack[i]`, `for x in stack` and `stack[1..]`. `&stack` can be passed as a slice.
 - The room is decided at compile time and does not grow.
-- Owned types cannot be put in: a value whose `push` failed would have nowhere to go. Use `[4]Option<File>` and `replace`.
+- Owned types cannot be put in, not by way of a type parameter either: a value whose `push` failed would have nowhere to go. Use `[4]Option<File>` and `replace`.
 - A `push` during a `for` does not add turns to that loop.
 
 ### Your own iterators
