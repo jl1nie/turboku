@@ -923,6 +923,7 @@ impl Cx {
             Ok((o, at))
         };
         if let Ty::List(n, e) = t {
+            self.listed(e, line)?;
             let head = if *n < 256 { 1 } else { 2 };
             let size = head + self.size(&Ty::Arr(*n, e.clone()), line)?;
             return if size > 0xffff { err(line, "this list is larger than the address space") } else { Ok((vec![0, head], size)) };
@@ -1037,6 +1038,24 @@ impl Cx {
             _ => false,
         }
     }
+    /// The elements of a list.
+    fn listed(&self, e: &Ty, line: u32) -> Res<()> {
+        if self.own(e) { err(line, format!("a list cannot hold a {}, which has one owner; use an array of Option and replace", self.show(e))) } else { Ok(()) }
+    }
+    /// The same for the lists in this type, whose elements may have come by a type parameter. What is
+    /// not known yet is seen when its size is asked for.
+    fn lists(&self, t: &Ty, line: u32) -> Res<()> {
+        match t {
+            Ty::Struct(i, a) => self.structs[*i].fields.iter().try_for_each(|f| self.lists(&subst(&f.1, a), line)),
+            Ty::Enum(i, a) => self.enums[*i].variants.iter().flat_map(|v| &v.1).try_for_each(|f| self.lists(&subst(f, a), line)),
+            Ty::Arr(_, e) => self.lists(e, line),
+            Ty::List(_, e) => {
+                self.listed(e, line)?;
+                self.lists(e, line)
+            }
+            _ => Ok(()),
+        }
+    }
     /// Zeros in memory are a value of this type that holds nothing owned.
     fn empty(&self, t: &Ty) -> bool {
         match t {
@@ -1132,6 +1151,7 @@ impl Cx {
                 if want != a.len() {
                     return err(t.line, format!("{n} takes {want} type arguments, not {}", a.len()));
                 }
+                self.lists(&r, t.line)?;
                 r
             }
             TK::Fn(p, r) => Ty::Fn(self.fn_ty(p, r)?),
@@ -1150,9 +1170,7 @@ impl Cx {
                     return err(t.line, "a list has room for 1 to 65535 elements");
                 }
                 let e = self.ty(e)?;
-                if self.own(&e) {
-                    return err(t.line, format!("a list cannot hold a {}, which has one owner; use an array of Option and replace", self.show(&e)));
-                }
+                self.listed(&e, t.line)?;
                 Ty::List(v as u32, Rc::new(e))
             }
             TK::Arr(n, e) => {

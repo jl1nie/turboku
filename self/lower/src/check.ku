@@ -101,6 +101,12 @@ pub fn stuck() {
     con.write("this has an owner and cannot be moved out of its place; use replace(place, new value), or take the whole apart")
     end()
 }
+pub fn unlike() {
+    if quiet { return }
+    head()
+    con.write("what has an owner and no name here is not the same in all alternatives; write an arm for each")
+    end()
+}
 
 // ---- what `moves` wrote ----
 var text: []u8 = ""

@@ -195,6 +195,22 @@ var whose: u16                  // the variable
 // The variant that is there, when only one can be, and whether any that can has an owner in it.
 var variant: Option<ref sy.Shape>
 var some: bool
+// The next one without a name.
+fn unnamed(l: Option<ref sy.Part>) -> Option<ref sy.Part> {
+    for p in l.follow(|p| p.next) { if !(0..names).any(|i| named[i] == p.off) { return Some(p) } }
+    return None
+}
+fn alike(a: Option<ref sy.Part>, b: Option<ref sy.Part>) -> bool {
+    var y = unnamed(b)
+    var x = unnamed(a)
+    while let Some(p) = x {
+        let Some(q) = y else { return false }
+        if p.off != q.off || p.ty != q.ty { return false }
+        x = unnamed(p.next)
+        y = unnamed(q.next)
+    }
+    return y == None
+}
 fn names_part(s: ref fr.St) {
     if let Line(_) = s { return }
     if let Set(&i) = s && i.new && i.stays {
@@ -238,6 +254,15 @@ fn taken(at: ref fr.St, s: ref fr.St) -> bool {
     }
     what = fr.GIVE
     let Some(l) = h else { return false }
+    // The rest is dropped where the arm begins, whichever of them is there.
+    if names != 0 && all.kind == sy.ENUM {
+        for v in all.next.follow(|v| v.next) {
+            if v.kind != 0 && !alike(v.parts, l.parts) {
+                line()
+                check.unlike()
+            }
+        }
+    }
     var to = at
     var rest = l.parts
     // Behind the first one of a tuple are the others, as a tuple while there are more.
@@ -283,7 +308,9 @@ fn is(e: ref fr.Node, n: u16) -> bool {
     if let Const(v, _, _) = e { return v == n }
     return false
 }
-fn may(v: ref sy.Shape) {
+fn may(v: ref sy.Shape, it: bool) {
+    v.kind = u8(it)
+    if !it { return }
     variant = Some(v)
     some = some || v.parts != None
 }
@@ -297,7 +324,7 @@ fn in_arm(h: ref sy.Shape, all: Option<ref fr.Arm>, a: ref fr.Arm) {
             it = true
             for b in fr.arms(all) { it = it && !has(b.keys, tag) }
         }
-        if it { may(v) }
+        may(v, it)
         tag += 1
     }
 }
@@ -313,7 +340,7 @@ fn behind(c: ref fr.Node, yes: bool) {
     some = false
     var tag: u16 = 0
     for v in h.next.follow(|v| v.next) {
-        if is(y, tag) == (yes == (o == fr.EQ)) { may(v) }
+        may(v, is(y, tag) == (yes == (o == fr.EQ)))
         tag += 1
     }
 }

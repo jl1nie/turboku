@@ -120,7 +120,7 @@ struct Pair<A, B> { a: A, b: B }
 
 - A value is made with `Shape.Rect(6, 7)`. If only one enum has a variant of that name, `Rect(6, 7)` is enough. For a struct, `Point(3, 4)`.
 - `match` is **checked for missing cases at compile time**. For an enum, every variant or `_` is needed. For an integer, `_` is needed (unless, for example, all 256 values of a `u8` are written). It is an error to write the same value or variant twice, to write `_` twice or next to a `|`, and to write `_` as well as every variant of an enum. `_` may stand before other patterns.
-- Patterns are `Circle(r)`, `Circle(_)`, `Dot | Circle`, and for integers `0`, `1 | 2`, or the name of a constant. Alternatives can name values if all of them give the same names to values of the same type in the same place, that is, with values of the same types before them: `Add(a, b) | Sub(a, b, _)`.
+- Patterns are `Circle(r)`, `Circle(_)`, `Dot | Circle`, and for integers `0`, `1 | 2`, or the name of a constant. Alternatives can name values if all of them give the same names to values of the same type in the same place, that is, with values of the same types before them: `Add(a, b) | Sub(a, b, _)`. If one of the names takes an owned value (chapter 13), the owned values that are left without a name have to be the same in all of them too, since they are cleaned up where the arm begins; where they differ, write an arm for each.
 - **Only types are generic.** All that happens per type is deciding the size and where the tag is, so no machine code is added. Generic functions are left for later; there will be no traits.
 - `match` can also branch on integers and constants.
 
@@ -261,7 +261,7 @@ You can also write `close(f)` yourself. A value given away is not closed twice. 
 
 1. When a value of an `own struct` is assigned, passed or returned it is **given away, and the original variable can no longer be used**. A `var` can be used again after it is given a new value.
 2. A type that contains an owned type is itself owned (`Option<File>`, a struct or array that holds a `File`). It needs no extra mark.
-3. A parameter that borrows is written `&T` to read and `&mut T` to change. These can be written **only for parameters**. The caller writes `read(&f)` for both; if `f` is a `let` variable it cannot be lent to a `&mut T`. Inside, `f` stands for the thing itself: with `&mut`, `f.pos += 1` changes the caller's value; with `&` it is an error. Lending it again follows the same rule (what was borrowed with `&` cannot be lent to a `&mut`). It cannot be kept, returned or given away. This works for types that are not owned, too.
+3. A parameter that borrows is written `&T` to read and `&mut T` to change. These can be written **only for parameters**. The caller writes `read(&f)` for both; if `f` is a `let` variable it cannot be lent to a `&mut T`. Inside, `f` stands for the thing itself: with `&mut`, `f.pos += 1` changes the caller's value; with `&` it is an error. Lending it again follows the same rule (what was borrowed with `&` cannot be lent to a `&mut`). It cannot be kept, returned or given away. This works for types that are not owned, too. An array of owned values can only be lent as a whole or by element: `x[..]` is an error.
 4. A value cannot be taken straight out of a field, an array element, a global variable, or through a pointer. Swap it with **`replace(place, new value)`** and receive the old value.
 5. A struct is taken apart with `let File(id, _) = f`. When `match` names a value, the value moves to that name. With `Some(_)` it does not move. `let _ = f` takes the value and cleans it up at once.
 6. A variable given away on only one side of a branch cannot be used after the branches meet. A variable from outside a loop can be given away inside it only if that turn leaves the loop or gives the variable a new value.
@@ -402,7 +402,7 @@ match stack.pop() {             // the last one in comes first
 
 - There are also `stack.clear()`, `stack.len`, `stack[i]`, `for x in stack` and `stack[1..]`. `&stack` can be passed as a slice.
 - The room is decided at compile time and does not grow.
-- Owned types cannot be put in: a value whose `push` failed would have nowhere to go. Use `[4]Option<File>` and `replace`.
+- Owned types cannot be put in, not by way of a type parameter either: a value whose `push` failed would have nowhere to go. Use `[4]Option<File>` and `replace`.
 - A `push` during a `for` does not add turns to that loop.
 
 ### Your own iterators
@@ -651,7 +651,7 @@ con.write(x)                    // error: x is still used
 
 ### The details
 
-- A closure cannot put a slice into a variable from outside of it either: from there nobody sees when it is called. One of a string or a global variable can be kept there.
+- A closure cannot put a slice into a variable from outside of it either: from there nobody sees when it is called. One of a string or a global variable can be kept there. The same holds for what a parameter of the closure leads to.
 - A slice of what is lent with `&mut` is not stored in there itself (`d.s = d.a[..]`).
 - The enums of rule 5 are those with values. The same holds while a pattern has named with `&` what is in an enum of integers only.
 - **What cleans up an owned value uses what is in it once more**: at the end of the block, at `return`, `break` and `continue`, and when the value is overwritten. So what an owned value looks at stays and is not changed until then, unless the value was given away or taken apart before. What that function does to global variables counts there too.
