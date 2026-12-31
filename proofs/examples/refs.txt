@@ -440,7 +440,7 @@ fn ready() { ta = arena.new(&ra)
 fn main() { ready()
  var m = arena.mark(&ta)
  let a = new A(1, None)
- arena.back(replace(m, arena.mark(&tb)))
+ arena.back(replace(&mut m, arena.mark(&tb)))
  dirt()
  print("{a.v}") }
 # R26 別のアリーナの印で、2つのアリーナを入れ替える

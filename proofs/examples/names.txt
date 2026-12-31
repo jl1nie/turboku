@@ -20,7 +20,7 @@ var b: [4]u8
 var v: []mut E
 fn f(s: []mut E) { if let N(ref mut n) = s[0] { g[0] = S(&b)
   n = 0xfff0 } }
-fn main() { v = g[..]
+fn main() { v = &mut g[..]
  g[0] = N(1)
  f(v)
  if let S(s) = g[0] { s[0] = 1 } }
@@ -33,8 +33,8 @@ var v: []mut E
 var w: []mut E
 fn f(s: []mut E, t: []mut E) { if let N(ref mut n) = s[0] { t[0] = S(&b)
   n = 0xfff0 } }
-fn main() { v = g[..]
- w = g[..]
+fn main() { v = &mut g[..]
+ w = &mut g[..]
  g[0] = N(1)
  f(v, w)
  if let S(s) = g[0] { s[0] = 1 } }
@@ -45,7 +45,7 @@ struct P { e: E, k: u8 }
 var g: [2]P
 var b: [4]u8
 var v: []mut P
-fn main() { v = g[..]
+fn main() { v = &mut g[..]
  g[0] = P(N(1), 0)
  if let N(ref mut n) = v[0].e { g[0] = P(S(&b), 0)
   n = 0xfff0 }
@@ -76,7 +76,7 @@ fn main() { g = N(1)
 enum E { N(u16), S([]mut u8) }
 var g: [2]E
 var b: [4]u8
-fn each(f: &fn([]mut E)) { f(g[..]) }
+fn each(f: &fn([]mut E)) { f(&mut g[..]) }
 fn main() { g[0] = N(1)
  each(|s| { if let N(ref mut n) = s[0] { g[0] = S(&b)
    n = 0xfff0 } })
@@ -86,7 +86,7 @@ fn main() { g[0] = N(1)
 enum E { N(u16), S([]mut u8) }
 var g: [2]E
 var b: [4]u8
-fn view() -> []mut E { return g[..] }
+fn view() -> []mut E { return &mut g[..] }
 fn main() { g[0] = N(1)
  let k: fn() -> []mut E = view
  let v = k()
@@ -98,7 +98,7 @@ fn main() { g[0] = N(1)
 enum E { N(u16), S([]mut u8) }
 var g: [2]E
 var b: [4]u8
-fn view() -> []mut E { return g[..] }
+fn view() -> []mut E { return &mut g[..] }
 fn set() { let v = view()
  v[0] = S(&mut b) }
 fn main() { g[0] = N(1)
@@ -178,7 +178,7 @@ var b: [4]u8
 var q: Q
 fn f(p: &Q) { if let N(ref mut n) = p.v[0] { g[0] = S(&b)
   n = 0xfff0 } }
-fn main() { q.v = g[..]
+fn main() { q.v = &mut g[..]
  g[0] = N(1)
  f(&q)
  if let S(s) = g[0] { s[0] = 1 } }
@@ -190,7 +190,7 @@ var b: [4]u8
 var v: []mut E
 fn f(e: &mut E) { if let N(ref mut n) = e { v[0] = S(&b)
   n = 0xfff0 } }
-fn main() { v = g[..]
+fn main() { v = &mut g[..]
  g[0] = N(1)
  f(&mut g[0])
  if let S(s) = g[0] { s[0] = 1 } }
@@ -229,7 +229,7 @@ var v: []mut E
 own struct F { n: u8 } drop end
 fn end(f: F) { let F(_) = f
  v[0] = S(&mut b) }
-fn main() { v = g[..]
+fn main() { v = &mut g[..]
  g[0] = N(1)
  if let N(ref mut n) = g[0] { { let f = F(1) }
   n = 0xfff0 }
@@ -252,7 +252,7 @@ fn main() { var x: [2]E
 enum E { N(u16), S([]mut u8) }
 var g: [2]E
 var v: []mut E
-fn main() { v = g[..]
+fn main() { v = &mut g[..]
  g[0] = N(7)
  if let N(n) = v[0] { g[0] = N(8)
   print("{n}") } }
@@ -298,7 +298,7 @@ var b: [4]u8
 fn main() { var x: [2]E
  x[0] = N(1)
  var l: [..2][]mut E
- l.push(x[..])
+ l.push(&mut x[..])
  if let N(ref mut n) = x[0] { l[0][0] = S(&mut b)
   n = 0xfff0 }
  if let S(s) = x[0] { s[0] = 1 } }
@@ -309,7 +309,7 @@ var b: [4]u8
 fn same(s: []mut E) -> []mut E { return s }
 fn main() { var x: [2]E
  x[0] = N(1)
- let v = same(x[..])
+ let v = same(&mut x[..])
  if let N(ref mut n) = x[0] { v[0] = S(&mut b)
   n = 0xfff0 }
  if let S(s) = x[0] { s[0] = 1 } }
@@ -321,7 +321,7 @@ fn same(s: []mut E) -> []mut E { return s }
 fn main() { var x: [2]E
  x[0] = N(1)
  let k: fn([]mut E) -> []mut E = same
- let v = k(x[..])
+ let v = k(&mut x[..])
  if let N(ref mut n) = x[0] { v[0] = S(&mut b)
   n = 0xfff0 }
  if let S(s) = x[0] { s[0] = 1 } }
@@ -332,7 +332,7 @@ var b: [4]u8
 fn get(f: &fn() -> []mut E) -> []mut E { return f() }
 fn main() { var x: [2]E
  x[0] = N(1)
- let v = get(|| x[..])
+ let v = get(|| &mut x[..])
  if let N(ref mut n) = x[0] { v[0] = S(&mut b)
   n = 0xfff0 }
  if let S(s) = x[0] { s[0] = 1 } }
@@ -341,7 +341,7 @@ fn main() { var x: [2]E
 enum E { N(u16), S([]mut u8) }
 var b: [4]u8
 fn main() { var x = N(1)
- if let N(ref mut n) = x { let old = replace(x, S(&mut b))
+ if let N(ref mut n) = x { let old = replace(&mut x, S(&mut b))
   n = 0xfff0 }
  if let S(s) = x { s[0] = 1 } }
 # M10 貸したローカルを、一緒に渡したクロージャが変える
@@ -383,7 +383,7 @@ fn main() { var z: [2]u16
  z[1] = 2
  var x = N(z)
  { var h: Option<H> = None
-  if let N(ref mut a) = x { h = Some(H(a[..])) }
+  if let N(ref mut a) = x { h = Some(H(&mut a[..])) }
   x = S(&mut b) }
  if let S(s) = x { s[0] = 1 } }
 # M14 ループの前の回に取ったビュー
@@ -393,10 +393,10 @@ var b: [4]u8
 fn main() { var x: [2]E
  var y: [2]E
  x[0] = N(1)
- var v: []mut E = y[..]
+ var v: []mut E = &mut y[..]
  for i in 0..2 { if let N(ref mut n) = x[0] { v[0] = S(&mut b)
    n = 0xfff0 }
-  v = x[..] }
+  v = &mut x[..] }
  if let S(s) = x[0] { s[0] = 1 } }
 # M15 for の p で
 ! 5 borrow
@@ -427,7 +427,7 @@ fn main() { var x: [2]E
  var y: [2]E
  x[0] = N(1)
  var h = H(&mut y)
- put(&mut h, x[..])
+ put(&mut h, &mut x[..])
  if let N(ref mut n) = x[0] { h.v[0] = S(&mut b)
   n = 0xfff0 }
  if let S(s) = x[0] { s[0] = 1 } }
@@ -441,7 +441,7 @@ fn main() { var x: [2]E
  var y: [2]E
  x[0] = N(1)
  var h = H(&mut y)
- call(|| { h.v = x[..] })
+ call(|| { h.v = &mut x[..] })
  if let N(ref mut n) = x[0] { h.v[0] = S(&mut b)
   n = 0xfff0 }
  if let S(s) = x[0] { s[0] = 1 } }
@@ -455,7 +455,7 @@ fn main() { var x: [2]E
  var y: [2]E
  x[0] = N(1)
  var h = H(&mut y)
- each(|s| { h.v = s }, x[..])
+ each(|s| { h.v = s }, &mut x[..])
  if let N(ref mut n) = x[0] { h.v[0] = S(&mut b)
   n = 0xfff0 }
  if let S(s) = x[0] { s[0] = 1 } }
@@ -479,7 +479,7 @@ fn dirt() { var a: [40]u8
 fn main() { var y: [2]u8
  var h = H(&mut y)
  call(|| { var a: [4]u8
-  h.v = a[..]
+  h.v = &mut a[..]
   h.v[0] = 5 })
  dirt()
  print("{h.v[0]}") }
@@ -491,7 +491,7 @@ fn call(f: &fn()) { f() }
 fn main() { var x: [2]E
  x[0] = N(1)
  var l: [..2][]mut E
- call(|| { l.push(x[..]) })
+ call(|| { l.push(&mut x[..]) })
  if let N(ref mut n) = x[0] { l[0][0] = S(&mut b)
   n = 0xfff0 }
  if let S(s) = x[0] { s[0] = 1 } }
@@ -503,7 +503,7 @@ fn main() { var y: [8]u8
  var h = H(&mut y)
  { var a: [8]u8
   a[0] = 7
-  call(|| { h.v = a[..] })
+  call(|| { h.v = &mut a[..] })
   print("{h.v[0]} ") }
  { var c: [8]u8
   c[0] = 1

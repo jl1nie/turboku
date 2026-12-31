@@ -189,7 +189,7 @@ impl P {
                 }
                 self.end()?;
                 // As for anything seen from outside only: a body that says nothing.
-                let body = vec![Stmt { k: SK::Loop(vec![]), line }];
+                let body = vec![Stmt { k: SK::Loop(vec![]), line, on: None }];
                 return Ok(Item::Func(Func { bare, name, params, ret, from, never, body, text: Some("".into()), line, end_line: line }));
             }
             let body = self.block()?;
@@ -415,8 +415,19 @@ impl P {
             if self.peek() == &T::Eof {
                 return err(self.line(), "'}' is missing");
             }
-            v.push(self.stmt()?);
+            let mut s = self.stmt()?;
+            s.on = self.goes_on();
+            if let (SK::Return(Some(_)), Some(line)) = (&s.k, s.on) {
+                return err(line, GOES_ON);
+            }
+            v.push(s);
         }
+    }
+    /// The line that starts here, if only its first token says that it does not go on with the one before.
+    fn goes_on(&self) -> Option<u32> {
+        let ended = self.toks[..self.i].iter().rev().take_while(|t| t.t == T::Nl || t.t == T::P(";"));
+        let lines = ended.clone().count() > 0 && ended.clone().all(|t| t.t == T::Nl);
+        (lines && ["-", "(", "[", "&"].iter().any(|t| self.is(t))).then(|| self.line())
     }
     /// `let mut`, or `var` for short: whether the variable may change.
     fn binding(&mut self) -> bool {
@@ -459,10 +470,10 @@ impl P {
                         };
                         let other = self.block()?;
                         self.end()?;
-                        return Ok(Stmt { k: SK::LetElse { mutable, pat: Expr { k, line }, init, other }, line });
+                        return Ok(Stmt { k: SK::LetElse { mutable, pat: Expr { k, line }, init, other }, line, on: None });
                     }
                     self.end()?;
-                    return Ok(Stmt { k: SK::Take { mutable, name, parts, init }, line });
+                    return Ok(Stmt { k: SK::Take { mutable, name, parts, init }, line, on: None });
                 }
                 let ty = if self.eat(":") { Some(self.ty()?) } else { None };
                 let init = if self.eat("=") { Some(self.expr()?) } else { None };
@@ -485,7 +496,7 @@ impl P {
                 self.want("in")?;
                 let Pat::Name(var) = pat.clone() else {
                     let over = self.expr()?;
-                    return Ok(Stmt { k: SK::Chain { pat, over, body: self.block()? }, line });
+                    return Ok(Stmt { k: SK::Chain { pat, over, body: self.block()? }, line, on: None });
                 };
                 let by_ref = self.lend();
                 if by_ref != Lend::No {
@@ -584,7 +595,7 @@ impl P {
                 k
             }
         };
-        Ok(Stmt { k, line })
+        Ok(Stmt { k, line, on: None })
     }
     fn if_(&mut self) -> Res<SK> {
         self.want("if")?;
@@ -599,7 +610,7 @@ impl P {
         if self.eat("else") {
             if self.is("if") {
                 let line = self.line();
-                e.push(Stmt { k: self.if_()?, line })
+                e.push(Stmt { k: self.if_()?, line, on: None })
             } else {
                 e = self.block()?
             }
@@ -843,7 +854,7 @@ impl P {
                     EK::Closure(v, self.block()?, false)
                 } else {
                     let e = self.expr()?;
-                    EK::Closure(v, vec![Stmt { line, k: SK::Expr(e) }], true)
+                    EK::Closure(v, vec![Stmt { line, on: None, k: SK::Expr(e) }], true)
                 }
             }
             T::P(w @ ("print" | "format")) => {

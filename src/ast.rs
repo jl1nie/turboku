@@ -109,10 +109,13 @@ pub enum TK {
     /// Parameters (with how they are lent) and result.
     Fn(Vec<(TyE, Lend)>, Option<Box<TyE>>),
 }
+pub const GOES_ON: &str = "this looks like it goes on with the line before; put the operator at the end of that line, or let go of its value with let _ = in front";
 #[derive(Debug, Clone)]
 pub struct Stmt {
     pub k: SK,
     pub line: u32,
+    /// The line behind it, if that starts with what could go on with this one.
+    pub on: Option<u32>,
 }
 pub type Block = Vec<Stmt>;
 #[derive(Debug, Clone)]

@@ -155,7 +155,10 @@ pub const A_BLOCK_WITH: u8 = 151
 pub const IN_A_PATTERN: u8 = 152
 pub const IS_LENT_HERE: u8 = 152    // and how: these are two
 pub const LET_GOES: u8 = 155
-pub let texts: [156]*u8 = [
+pub const GOES_ON: u8 = 156
+pub const COMPARES_PLACES: u8 = 157
+pub const COMPARES_TEXTS: u8 = 158
+pub let texts: [159]*u8 = [
     "the file of tokens is not complete",
     "expected a name",
     "expected end of statement",
@@ -312,4 +315,7 @@ pub let texts: [156]*u8 = [
     "this is only read: write & and the variable",
     "this may be changed: write &mut and the variable",
     "let _ = lets go of what a call gives, not of a variable; call the function that takes it, like close(f)",
+    "this looks like it goes on with the line before; put the operator at the end of that line, or let go of its value with let _ = in front",
+    "this compares where the two are, not what they hold; leave out the &, or write `as usize` behind both",
+    "this compares addresses, not texts; str.eq(a, b) looks at the bytes, and `as usize` behind both compares where they are",
 ]

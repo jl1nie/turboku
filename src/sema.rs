@@ -3,7 +3,7 @@
 //! Every integer literal and every `var`/`let` without a type starts as an unknown;
 //! using it with a typed value fixes it. What is still unknown at the end of the
 //! function gets a default, so inference never crosses a function boundary.
-use crate::ast::{self, BinOp, EK, Expr, Item, Lend, SK, Stmt, TK, Top, TyE, UnOp};
+use crate::ast::{self, BinOp, EK, Expr, GOES_ON, Item, Lend, SK, Stmt, TK, Top, TyE, UnOp};
 use crate::ir::{self, Base, Datum, Ex, K, Op, Rel, S, V};
 use crate::{Res, err, opt};
 use std::collections::HashMap;
@@ -2607,6 +2607,11 @@ impl<'a> FnCx<'a> {
                 if matches!(self.res(&x.ty), Ty::Enum(o, _) if self.cx.enum_ids.get("Result") == Some(&o)) {
                     return err(line, "this may have failed; use what it gives, or write let _ = in front to let it go");
                 }
+                if let Some(line) = s.on
+                    && self.res(&x.ty) != Ty::Void
+                {
+                    return err(line, GOES_ON);
+                }
                 let never = matches!(x.k, TEK::Call(f, _) if self.cx.never.contains(&f));
                 out.push(TS::Expr(x));
                 if never {
@@ -2994,8 +2999,20 @@ impl<'a> FnCx<'a> {
             }
             EK::New(a) => return self.new_node(a, line),
             EK::Bin(op, a, b) => {
+                let two = matches!(op, BinOp::Eq | BinOp::Ne);
+                let lent = |e: &Expr| matches!(e.k, EK::Addr(_) | EK::AddrMut(_));
+                if two && lent(a) && lent(b) {
+                    return err(line, "this compares where the two are, not what they hold; leave out the &, or write `as usize` behind both");
+                }
                 let (a, b) = (self.expr(a)?, self.expr(b)?);
-                self.bin(*op, a, b, line)
+                let e = self.bin(*op, a, b, line)?;
+                if two
+                    && let TEK::Bin(_, a, _) = &e.k
+                    && matches!(self.res(&a.ty), Ty::Ptr(t) if self.res(&t) == Ty::U8)
+                {
+                    return err(line, "this compares addresses, not texts; str.eq(a, b) looks at the bytes, and `as usize` behind both compares where they are");
+                }
+                Ok(e)
             }
             EK::Stmt(s) => {
                 let t = self.fresh(Slot::Any);
@@ -3652,7 +3669,7 @@ impl<'a> FnCx<'a> {
             return err(line, "this has an owner; put it in a variable first");
         }
         let ex = |k| Expr { k, line };
-        let st = |k| Stmt { k, line };
+        let st = |k| Stmt { k, line, on: None };
         self.scope.push(vec![]);
         let it = if place {
             arr.clone()
@@ -3871,7 +3888,7 @@ impl<'a> FnCx<'a> {
         }
         let b = if *short && f.ret != Ty::Void {
             let SK::Expr(x) = &body[0].k else { unreachable!() };
-            self.block(&[Stmt { k: SK::Return(Some(x.clone())), line: e.line }])?
+            self.block(&[Stmt { k: SK::Return(Some(x.clone())), line: e.line, on: None }])?
         } else {
             self.arm(body, &Some(f.ret.clone()).filter(|t| *t != Ty::Void))?
         };

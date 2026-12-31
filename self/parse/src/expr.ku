@@ -225,9 +225,13 @@ fn call_value(e: Shared<fr.Node>) -> Shared<fr.Node> {
     make.item(&mut r, to)
     return make.after(&l, kinds.of_call(make.call_of(fr.CALLV, sy.to(f), r.head)))
 }
-fn lent(ty: u8, how: u8) -> Shared<fr.Node> {
+// `&` or `&mut` comes, as that says, and what is lent.
+fn marked(how: u8) -> Shared<fr.Node> {
     if decl.by() != how { spot.bad(why.IS_LENT_HERE + how) }
-    let e = unary()
+    return unary()
+}
+fn lent(ty: u8, how: u8) -> Shared<fr.Node> {
+    let e = marked(how)
     if !make.is_place(e) { spot.bad(why.NEEDS_SOMETHING_IN) }
     make.same(e, ty)
     return take.where_is(e, e, how, u16(how == sy.READ) * 3 + 1)
@@ -307,7 +311,7 @@ var lending: bool               // what comes is lent on
 fn builtin(n: u16) -> Shared<fr.Node> {
     lex.left()
     var l = make.List(None, None)
-    let a = expr()
+    let a = if n == token.REPLACE { marked(sy.WRITE) } else { expr() }
     var r = a
     match n {
         token.MIN | token.MAX => {

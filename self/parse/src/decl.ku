@@ -28,8 +28,9 @@ fn types() -> u8 {
     return a
 }
 // The values of a tuple from `e` on.
-pub fn several(e: Shared<fr.Node>, l: &mut make.Items) -> u8 {
+pub fn several(it: Shared<fr.Node>, l: &mut make.Items) -> u8 {
     mem.deep()
+    let e = make.written(it)
     make.firm(e)
     make.item(&mut l, e)
     if lex.eat(',') { return tuple(sy.plain(e.ty), several(make.expr(), &mut l)) }

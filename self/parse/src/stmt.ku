@@ -123,7 +123,7 @@ fn binding(l: &mut make.List) {
     if lex.eat('=') {
         if t != sy.VOID { value = Some(expr.given(t)) } else {
             if ops.is_closure() { spot.bad(why.A_CLOSURE_NEEDS) }
-            let e = expr.expr()
+            let e = make.written(expr.expr())
             make.firm(e)
             if named == token.NONE && make.is_place(e) && sy.has_owner(e.ty) { spot.bad(why.LET_GOES) }
             if e.op == fr.ADDR {
@@ -569,8 +569,9 @@ fn a_value(l: &mut make.List, want: u8, alone: bool) {
         // The end of its line is behind it already.
         if want != sy.VOID && e.ty != sy.VOID {
             if !(op == token.NL || op == ';') { lex.stmt_end() }
-            return
-        }
+        } else { lex.stmt_end() }
+        if e.ty != sy.VOID && op == token.NL && !alone { lex.starts_new() }
+        return
     }
     lex.stmt_end()
 }
@@ -618,7 +619,14 @@ fn a_stmt(l: &mut make.List, want: u8, alone: bool) {
                 if fr.fun.ret == sy.VOID { spot.bad(why.THIS_FUNCTION_RETURNS) }
                 e = Some(expr.given(fr.fun.ret))
             } else if fr.fun.ret != sy.VOID { spot.bad(why.RETURN_NEEDS_A) }
-            if let Some(x) = e { ops.returns(&mut l, x) } else { make.add(&mut l, ops.back(None)) }
+            if let Some(x) = e {
+                ops.returns(&mut l, x)
+                let op = lex.tok
+                lex.stmt_end()
+                if op == token.NL && !alone { lex.starts_new() }
+                return
+            }
+            make.add(&mut l, ops.back(None))
         }
         '{' => {
             let b = block()

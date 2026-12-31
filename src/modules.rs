@@ -149,7 +149,7 @@ pub fn public(m: &Module) -> Module {
     m.items.retain(|t| t.public);
     for t in &mut m.items {
         if let Item::Func(f) = &mut t.item {
-            f.body = vec![Stmt { k: SK::Loop(vec![]), line: f.line }]
+            f.body = vec![Stmt { k: SK::Loop(vec![]), line: f.line, on: None }]
         }
     }
     m

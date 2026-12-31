@@ -550,7 +550,7 @@ fn end(f: F) { let F(n) = f
  print("d{n} ") }
 var g: Option<F>
 fn main() { g = Some(F(9))
- let _ = replace(g, None)
+ let _ = replace(&mut g, None)
  print("a ") }
 ! 2 name
 fn main() { let _ = 3

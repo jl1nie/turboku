@@ -37,7 +37,7 @@ var b: [4]u8
 fn main() { var x: [2]E
  x[0] = N(1)
  var l: [..2][]mut E
- l.push(x[..])
+ l.push(&mut x[..])
  if let N(ref mut n) = x[0] { l[0][0] = S(&mut b)
   n = 0xfff0 }
  if let S(s) = x[0] { s[0] = 1 } }
@@ -46,7 +46,7 @@ enum E { N(u16), S([]mut u8) }
 var b: [4]u8
 fn main() { var x: [2]E
  x[0] = N(1)
- let w: []mut E = x[..]
+ let w: []mut E = &mut x[..]
  let o: Option<[]mut E> = Some(w)
  if let N(ref mut n) = x[0] { if let Some(v) = o { v[0] = S(&mut b) }
   n = 0xfff0 }
@@ -57,7 +57,7 @@ var b: [4]u8
 fn same(s: []mut E) -> []mut E { return s }
 fn main() { var x: [2]E
  x[0] = N(1)
- let v = same(x[..])
+ let v = same(&mut x[..])
  if let N(ref mut n) = x[0] { v[0] = S(&mut b)
   n = 0xfff0 }
  if let S(s) = x[0] { s[0] = 1 } }
@@ -68,7 +68,7 @@ fn same(s: []mut E) -> []mut E { return s }
 fn main() { var x: [2]E
  x[0] = N(1)
  let k: fn([]mut E) -> []mut E = same
- let v = k(x[..])
+ let v = k(&mut x[..])
  if let N(ref mut n) = x[0] { v[0] = S(&mut b)
   n = 0xfff0 }
  if let S(s) = x[0] { s[0] = 1 } }
@@ -78,7 +78,7 @@ var b: [4]u8
 fn get(f: &fn() -> []mut E) -> []mut E { return f() }
 fn main() { var x: [2]E
  x[0] = N(1)
- let v = get(|| x[..])
+ let v = get(|| &mut x[..])
  if let N(ref mut n) = x[0] { v[0] = S(&mut b)
   n = 0xfff0 }
  if let S(s) = x[0] { s[0] = 1 } }
@@ -86,7 +86,7 @@ fn main() { var x: [2]E
 enum E { N(u16), S([]mut u8) }
 var b: [4]u8
 fn main() { var x = N(1)
- if let N(ref mut n) = x { let old = replace(x, S(&mut b))
+ if let N(ref mut n) = x { let old = replace(&mut x, S(&mut b))
   n = 0xfff0 }
  if let S(s) = x { s[0] = 1 } }
 ! 6 borrow
@@ -124,7 +124,7 @@ fn main() { var z: [2]u16
  z[1] = 2
  var x = N(z)
  { var h: Option<H> = None
-  if let N(ref mut a) = x { h = Some(H(a[..])) }
+  if let N(ref mut a) = x { h = Some(H(&mut a[..])) }
   x = S(&mut b) }
  if let S(s) = x { s[0] = 1 } }
 ! 7 borrow
@@ -133,10 +133,10 @@ var b: [4]u8
 fn main() { var x: [2]E
  var y: [2]E
  x[0] = N(1)
- var v: []mut E = y[..]
+ var v: []mut E = &mut y[..]
  for i in 0..2 { if let N(ref mut n) = x[0] { v[0] = S(&mut b)
    n = 0xfff0 }
-  v = x[..] }
+  v = &mut x[..] }
  if let S(s) = x[0] { s[0] = 1 } }
 ! 5 borrow
 enum E { N(u16), S([]mut u8) }
@@ -164,7 +164,7 @@ fn main() { var x: [2]E
  var y: [2]E
  x[0] = N(1)
  var h = H(&mut y)
- put(&mut h, x[..])
+ put(&mut h, &mut x[..])
  if let N(ref mut n) = x[0] { h.v[0] = S(&mut b)
   n = 0xfff0 }
  if let S(s) = x[0] { s[0] = 1 } }
@@ -177,7 +177,7 @@ fn main() { var x: [2]E
  var y: [2]E
  x[0] = N(1)
  var h = H(&mut y)
- call(|| { h.v = x[..] })
+ call(|| { h.v = &mut x[..] })
  if let N(ref mut n) = x[0] { h.v[0] = S(&mut b)
   n = 0xfff0 }
  if let S(s) = x[0] { s[0] = 1 } }
@@ -190,7 +190,7 @@ fn main() { var x: [2]E
  var y: [2]E
  x[0] = N(1)
  var h = H(&mut y)
- each(|s| { h.v = s }, x[..])
+ each(|s| { h.v = s }, &mut x[..])
  if let N(ref mut n) = x[0] { h.v[0] = S(&mut b)
   n = 0xfff0 }
  if let S(s) = x[0] { s[0] = 1 } }
@@ -212,7 +212,7 @@ fn dirt() { var a: [40]u8
 fn main() { var y: [2]u8
  var h = H(&mut y)
  call(|| { var a: [4]u8
-  h.v = a[..]
+  h.v = &mut a[..]
   h.v[0] = 5 })
  dirt()
  print("{h.v[0]}") }
@@ -223,7 +223,7 @@ fn call(f: &fn()) { f() }
 fn main() { var x: [2]E
  x[0] = N(1)
  var l: [..2][]mut E
- call(|| { l.push(x[..]) })
+ call(|| { l.push(&mut x[..]) })
  if let N(ref mut n) = x[0] { l[0][0] = S(&mut b)
   n = 0xfff0 }
  if let S(s) = x[0] { s[0] = 1 } }
@@ -234,7 +234,7 @@ fn main() { var y: [8]u8
  var h = H(&mut y)
  { var a: [8]u8
   a[0] = 7
-  call(|| { h.v = a[..] })
+  call(|| { h.v = &mut a[..] })
   print("{h.v[0]} ") }
  { var c: [8]u8
   c[0] = 1
@@ -345,7 +345,7 @@ fn main() { var z: [2]u16
  z[0] = 1
  z[1] = 2
  let t = new A(z)
- if let A(ref mut a) = t { v = a[..] }
+ if let A(ref mut a) = t { v = &mut a[..] }
  v[0] = 0xfff0
  if let A(ref a) = t { print("{a[0]}") } }
 @ room
@@ -358,7 +358,7 @@ enum T { A(u16), C([]mut u8) } new room.take
 struct K { t: Shared<T> } new room.take
 var b: [4]u8
 fn main() { var t = new A(1)
- if let A(ref mut n) = t { let old = replace(t, new C(&mut b))
+ if let A(ref mut n) = t { let old = replace(&mut t, new C(&mut b))
   n = 0xfff0 }
  if let C(s) = t { s[0] = 1 } }
 @ room
@@ -387,7 +387,7 @@ var b: [4]u8
 var v: []mut E
 fn f(s: []mut E) { if let N(ref mut n) = s[0] { g[0] = S(&b)
   n = 0xfff0 } }
-fn main() { v = g[..]
+fn main() { v = &mut g[..]
  g[0] = N(1)
  f(v)
  if let S(s) = g[0] { s[0] = 1 } }
@@ -399,8 +399,8 @@ var v: []mut E
 var w: []mut E
 fn f(s: []mut E, t: []mut E) { if let N(ref mut n) = s[0] { t[0] = S(&b)
   n = 0xfff0 } }
-fn main() { v = g[..]
- w = g[..]
+fn main() { v = &mut g[..]
+ w = &mut g[..]
  g[0] = N(1)
  f(v, w)
  if let S(s) = g[0] { s[0] = 1 } }
@@ -410,7 +410,7 @@ struct P { e: E, k: u8 }
 var g: [2]P
 var b: [4]u8
 var v: []mut P
-fn main() { v = g[..]
+fn main() { v = &mut g[..]
  g[0] = P(N(1), 0)
  if let N(ref mut n) = v[0].e { g[0] = P(S(&b), 0)
   n = 0xfff0 }
@@ -438,7 +438,7 @@ fn main() { g = N(1)
 enum E { N(u16), S([]mut u8) }
 var g: [2]E
 var b: [4]u8
-fn each(f: &fn([]mut E)) { f(g[..]) }
+fn each(f: &fn([]mut E)) { f(&mut g[..]) }
 fn main() { g[0] = N(1)
  each(|s| { if let N(ref mut n) = s[0] { g[0] = S(&b)
    n = 0xfff0 } })
@@ -447,7 +447,7 @@ fn main() { g[0] = N(1)
 enum E { N(u16), S([]mut u8) }
 var g: [2]E
 var b: [4]u8
-fn view() -> []mut E { return g[..] }
+fn view() -> []mut E { return &mut g[..] }
 fn main() { g[0] = N(1)
  let k: fn() -> []mut E = view
  let v = k()
@@ -458,7 +458,7 @@ fn main() { g[0] = N(1)
 enum E { N(u16), S([]mut u8) }
 var g: [2]E
 var b: [4]u8
-fn view() -> []mut E { return g[..] }
+fn view() -> []mut E { return &mut g[..] }
 fn set() { let v = view()
  v[0] = S(&mut b) }
 fn main() { g[0] = N(1)
@@ -532,7 +532,7 @@ var b: [4]u8
 var q: Q
 fn f(p: &Q) { if let N(ref mut n) = p.v[0] { g[0] = S(&b)
   n = 0xfff0 } }
-fn main() { q.v = g[..]
+fn main() { q.v = &mut g[..]
  g[0] = N(1)
  f(&q)
  if let S(s) = g[0] { s[0] = 1 } }
@@ -543,7 +543,7 @@ var b: [4]u8
 var v: []mut E
 fn f(e: &mut E) { if let N(ref mut n) = e { v[0] = S(&b)
   n = 0xfff0 } }
-fn main() { v = g[..]
+fn main() { v = &mut g[..]
  g[0] = N(1)
  f(&mut g[0])
  if let S(s) = g[0] { s[0] = 1 } }
@@ -579,7 +579,7 @@ var v: []mut E
 own struct F { n: u8 } drop end
 fn end(f: F) { let F(_) = f
  v[0] = S(&mut b) }
-fn main() { v = g[..]
+fn main() { v = &mut g[..]
  g[0] = N(1)
  if let N(ref mut n) = g[0] { { let f = F(1) }
   n = 0xfff0 }
@@ -600,7 +600,7 @@ fn main() { var x: [2]E
 enum E { N(u16), S([]mut u8) }
 var g: [2]E
 var v: []mut E
-fn main() { v = g[..]
+fn main() { v = &mut g[..]
  g[0] = N(7)
  if let N(n) = v[0] { g[0] = N(8)
   print("{n}") } }
@@ -643,7 +643,7 @@ fn call(f: &fn()) { f() }
 fn main() { var x: [2]u8
  var y: [2]u8
  var h = H(&mut y)
- call(|| { call(|| { h.v = x[..] }) })
+ call(|| { call(|| { h.v = &mut x[..] }) })
  x[0] = 1
  h.v[0] = 6
  print("{x[0]}") }
@@ -652,7 +652,7 @@ fn call(f: &fn()) { f() }
 fn main() { var x: [2]u8
  var y: [2]u8
  var h: []mut u8 = &mut y
- call(|| { let old = replace(h, x[..])
+ call(|| { let old = replace(&mut h, &mut x[..])
   old[0] = 1 })
  x[0] = 1
  h[0] = 6
@@ -660,12 +660,12 @@ fn main() { var x: [2]u8
 = 2
 struct H { v: []mut u8 }
 fn call(f: &fn()) { f() }
-fn put(h: &mut H, n: u8) { h.v = h.v[n..] }
+fn put(h: &mut H, n: u8) { h.v = &mut h.v[n..] }
 fn main() { var y: [4]u8
  y[3] = 8
  var h = H(&mut y)
  call(|| { put(&mut h, 1) })
- call(|| { h.v = h.v[1..] })
+ call(|| { h.v = &mut h.v[1..] })
  print("{h.v.len}") }
 = yes bcdef 2 5
 fn each(f: &fn([]u8)) { var a: [4]u8
@@ -776,7 +776,7 @@ fn end(c: Conn) { let Conn(f, _) = c
 fn send(c: &mut Conn) { c.buf[0] += 1
  print("{c.buf[0]} ") }
 var room: [4]u8
-fn step(o: &mut Option<Conn>) { if let Some(c) = replace(o, None) {
+fn step(o: &mut Option<Conn>) { if let Some(c) = replace(&mut o, None) {
   var k = c
   send(&mut k)
   o = Some(k) } }
@@ -810,7 +810,7 @@ fn main() { let g = mk()
  print("{g.s[0]}") }
 ! 2 escape
 struct G { a: [4]u8, s: []mut u8 }
-fn f(d: &mut G) { d.s = d.a[..] }
+fn f(d: &mut G) { d.s = &mut d.a[..] }
 fn mk() -> G { var g: G
  g.a[0] = 7
  f(&mut g)
@@ -867,8 +867,8 @@ fn main() { g = &mut a
 var a: [4]u8
 var g: []mut u8
 fn main() { g = &mut a
- g = g[1..]
- g = g[1..]
+ g = &mut g[1..]
+ g = &mut g[1..]
  print("{g.len}") }
 ! 6 escape
 struct C { name: []u8, n: u8 }
@@ -888,7 +888,7 @@ var room: [4]u8
 var conns: [2]Option<Conn>
 fn main() { conns[1] = Some(Conn(3, &mut room))
  let i = 1
- if let Some(c) = replace(conns[i], None) {
+ if let Some(c) = replace(&mut conns[i], None) {
   var k = c
   send(&mut k)
   conns[i] = Some(k) }
@@ -897,7 +897,7 @@ fn main() { conns[1] = Some(Conn(3, &mut room))
 enum Item { No, Text([]mut u8, u8) }
 var room: [8]u8
 var rows: [4]Item
-fn main() { rows[2] = Text(room[2..4], 1)
+fn main() { rows[2] = Text(&mut room[2..4], 1)
  for p in &mut rows { if let Text(s, n) = p { s[0] += 1
    p.* = Text(s, n + 1) } }
  for i in 0..4 { if let Text(s, n) = rows[i] { rows[i] = Text(s, n + 1) } }
@@ -909,7 +909,7 @@ fn step(rows: []mut Item) { for p in &mut rows { if let Text(s, n) = p { s[0] +=
    p.* = Text(s, n + 1) } }
  if let Text(s, n) = rows[2] { rows[2] = Text(s, n + 1) } }
 fn main() { var rows: [4]Item
- rows[2] = Text(room[2..4], 1)
+ rows[2] = Text(&mut room[2..4], 1)
  step(&mut rows)
  if let Text(s, n) = rows[2] { print("{s[0]}{n}") } }
 = 82
@@ -985,7 +985,7 @@ fn main() { var a: [2][]mut u16
  z[0] = 1
  var e = N(z)
  let v: []mut []mut u16 = &mut a
- if let N(ref mut p) = e { v[0] = p[..]
+ if let N(ref mut p) = e { v[0] = &mut p[..]
   let s = v[0]
   e = S(&mut b)
   s[0] = 0xfff0 }

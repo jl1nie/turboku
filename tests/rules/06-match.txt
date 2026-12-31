@@ -843,7 +843,7 @@ fn fin(h: H) { let H(s) = h
 var b: [4]u8
 enum E { A(F, u8, H), B(F, u16, H) }
 fn go(e: E) { match e { A(f, _, _) | B(f, _, _) => {} } }
-fn main() { go(B(F(2), 0x9000, H(b[..]))) }
+fn main() { go(B(F(2), 0x9000, H(&mut b[..]))) }
 = d3 d2 d6 d4
 own struct F { n: u8 } drop end
 fn end(f: F) { let F(n) = f

@@ -126,7 +126,7 @@ fn main() {
 var t: [8]u8 = [0, 1, 2, 3, 4, 5, 6, 7]
 fn main() {
     var i: u16 = 7
-    let r = t[i..replace(i, 0) + 1]
+    let r = t[i..replace(&mut i, 0) + 1]
     print("{r.len} {r[0]}")
 }
 # 7.3 && と || は、結果が決まれば右を見ない
@@ -196,7 +196,7 @@ fn main() {
     print("{t[2]} / ")
     t[2] = 11
     i = 3
-    let o = replace(t[{ i = 5
+    let o = replace(&mut t[{ i = 5
         2 }], i)
     print("{o} {t[2]}")
 }
@@ -469,3 +469,47 @@ enum E { A, B }
 fn main() { var x: [2]u8
  let a = E.A
  print("{true == false} {true != false} {a == E.A} {&x[0] < &x[1]}") }
+# 7 *u8 の == は番地を比べるので、文字列のつもりで書くと違う結果になる。誤りにして str.eq を案内する
+! 1 compare
+fn is(name: *u8) -> bool { return name == "on" }
+fn main() { let _ = is("on") }
+! 1 compare
+fn main() { let b = "on" != "on" }
+! 1 compare
+fn same(name: *u8, other: *u8) -> bool { return name == other }
+fn main() { }
+= true false false true
+use str
+fn main() {
+    let a: *u8 = "on"
+    let b: *u8 = "off"
+    let c = str.eq(str.from(a), "on")
+    print("{c} {str.eq(str.from(a), str.from(b))} ")
+    print("{a as usize == b as usize} {a as usize == a as usize}")
+}
+# 7 &a == &b は中身ではなく番地を比べるので、誤り。番地は as usize で比べる
+! 4 compare
+fn main() {
+    let a: u16 = 1
+    let b: u16 = 1
+    if &a == &b { print("no") }
+}
+! 3 compare
+fn main() {
+    var a: [2]u8
+    if &mut a != &a { print("no") }
+}
+= true false true
+fn main() {
+    let a: u16 = 1
+    let b: u16 = 1
+    print("{a == b} {&a as usize == &b as usize} {&a as usize == &a as usize}")
+}
+= true false
+unsafe
+fn main() {
+    let a: u16 = 1
+    let b: u16 = 1
+    let p: *u16 = &a
+    print("{p == &a} {&b as *u16 == p}")
+}

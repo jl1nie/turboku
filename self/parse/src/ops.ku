@@ -327,15 +327,12 @@ fn later(a: Shared<fr.Node>, end: Shared<fr.Node>, i: Shared<fr.Node>, l: &mut m
     }
     return make.after(&l, pair(p, n))
 }
-// A slice that is to be written through. Whether what it was just taken from may change is seen later.
-pub fn through(n: Shared<fr.Node>) {
-    if sy.n(make.typed(n)) != 1 && n.op != fr.PAIR && (n.op != fr.DO || fr.as_do(n).b.op != fr.PAIR) { spot.bad(why.THIS_IS_ONLY) }
-}
 // The elements of it are gone over with `&mut`.
-pub fn changes(e: Shared<fr.Node>) { if make.kind(e) == sy.SLICE { through(e) } else { make.writable(e) } }
+pub fn changes(e: Shared<fr.Node>) { if make.kind(e) == sy.SLICE { make.through(e) } else { make.writable(e) } }
 // `n` where a `want` belongs: texts and arrays become slices, arrays pointers.
-pub fn fit(n: Shared<fr.Node>, want: u8) -> Shared<fr.Node> {
+pub fn fit(e: Shared<fr.Node>, want: u8) -> Shared<fr.Node> {
     mem.deep()
+    let n = make.written(e)
     let w = sy.res(want)
     let k = sy.k(w)
     let h = make.typed(n)
@@ -346,17 +343,16 @@ pub fn fit(n: Shared<fr.Node>, want: u8) -> Shared<fr.Node> {
             if !sy.unify(sy.to(w), if_arr(e)) { syms.differ(want, n.ty) }
             if !part { return make.taken_as(w, n) }
             if n.op == fr.ADDR && n.val != 0 && n.val != sy.n(w) + 1 { spot.bad(why.IS_LENT_HERE + 1 + u8(sy.n(w))) }
-            return fit(slice(n, None, None, false, false), want)
+            return make.viewed(w, slice(n, None, None, false, false))
         }
     }
     if k == sy.SLICE && sy.k(h) == k && sy.unify(sy.to(w), sy.to(h)) {
         if sy.n(w) == sy.n(h) { return n }
-        if sy.n(w) != 0 { through(n) }
-        if n.op != fr.DO { return seen_as(w, n) }
-        let d = fr.as_do(n)
-        d.b = seen_as(w, d.b)
-        n.ty = w
-        return n
+        if sy.n(w) != 0 {
+            make.through(n)
+            spot.bad(why.IS_LENT_HERE + 2)
+        }
+        return make.viewed(w, n)
     }
     if make.agree(n, want) { return n }
     // What is made here can be made for what is wanted, one value at a time.
@@ -381,16 +377,6 @@ pub fn fit(n: Shared<fr.Node>, want: u8) -> Shared<fr.Node> {
         a.a = fit(a.a, t)
     }
     n.ty = w
-    return n
-}
-// A part that was just taken is one to write through if that is wanted, and what is to write
-// through is only looked at if not. The next stage has to see which place it comes from may change:
-// there it is 2 and not 0.
-fn seen_as(t: u8, n: Shared<fr.Node>) -> Shared<fr.Node> {
-    var ty = t
-    if make.is_place(n) { ty = sy.make(sy.SLICE, sy.to(t), 0, 2) }
-    if n.op == fr.LOCAL { return make.part(n, 0, ty) }
-    n.ty = ty
     return n
 }
 fn if_arr(e: u8) -> u8 {
@@ -421,6 +407,10 @@ pub fn binary(op: u8, a: Shared<fr.Node>, b: Shared<fr.Node>) -> Shared<fr.Node>
         if k >= sy.ARR && k <= sy.STRUCT || k == sy.LIST { spot.bad(why.THIS_TYPE_CANNOT) }
         // There is no order but that of numbers and addresses.
         if op > fr.NE && !kinds.raw(a.ty) { make.integer(a) }
+        if op <= fr.NE && k == sy.PTR {
+            if a.op == fr.ADDR && b.op == fr.ADDR { spot.bad(why.COMPARES_PLACES) }
+            if sy.res(sy.to(make.typed(a))) == sy.U8 { spot.bad(why.COMPARES_TEXTS) }
+        }
         if k == sy.ENUM && sy.niche(a.ty) == 0 && sy.size(a.ty) != 1 { spot.bad(why.AN_ENUM_WITH) }
         return make.compare(op, a, b)
     }
