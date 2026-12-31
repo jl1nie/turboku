@@ -102,7 +102,7 @@ impl Origin<'_, '_> {
             Part::New | Part::Code(_) => (),
         };
         match &e.what {
-            Do::Join | Do::Either | Do::Head | Do::Out(_) | Do::Return(None) | Do::Point(_) => (),
+            Do::Join | Do::Either | Do::Head | Do::Out(_) | Do::Point(_) => (),
             Do::Begin(v) => new.push(*v),
             Do::Def(v, parts) => {
                 parts.iter().for_each(part);
@@ -144,7 +144,9 @@ impl Origin<'_, '_> {
                 }
                 new.push(*r)
             }
-            Do::Drop(t) | Do::Return(Some(t)) => out.borrow_mut().push(*t),
+            Do::Drop(t) => out.borrow_mut().push(*t),
+            // Who called uses what it gets then.
+            Do::Return(t) => out.borrow_mut().extend(t.iter().chain(&self.outs)),
             Do::End(v) | Do::Turn(v) | Do::Fail(v) => new.extend(v),
         }
     }
@@ -167,7 +169,7 @@ impl View<'_, '_> {
     /// itself finds another value the next time, which is right. Only a name for what is in it must not be there.
     pub fn strays(&self, a: &Access, s: &State) -> Vec<Access> {
         let far = |of: &Of| match of {
-            Of::Given(_) | Of::Stays | Of::Raw => true,
+            Of::Given(..) | Of::Stays | Of::Raw => true,
             Of::Place(p) => matches!(p.root, Root::Global(_)) && p.way.contains(&Step::To),
             Of::Caller(..) | Of::Held(..) => false,
         };
@@ -196,13 +198,13 @@ impl View<'_, '_> {
                     self.tell(line, format!("{what} {does}, but {who} from line {} is used later, by which it is {how}", loan.line));
                 }
                 // Which global variables that leads to is known when all functions are.
-                Of::Given(f) if !a.stray && (a.change || *c == May::Change) => {
+                Of::Given(f, by) if !a.stray && (a.change || *c == May::Change) => {
                     if let Root::Global(g) = a.spot.root {
                         let text = format!("'{}' {}, but {who} from line {} is used later, which may lead there", self.o.f.cx.globals[g].0, if a.change { "changes" } else { "is looked at" }, loan.line);
-                        self.flows().late(self.file(), line, text, Of::Given(*f), Of::Place(p_of(g)))
+                        self.flows().late(self.file(), line, text, Of::Given(*f, *by), Of::Place(p_of(g)))
                     }
                 }
-                Of::Place(_) | Of::Caller(..) | Of::Given(_) | Of::Stays | Of::Raw | Of::Held(..) => (),
+                Of::Place(_) | Of::Caller(..) | Of::Given(..) | Of::Stays | Of::Raw | Of::Held(..) => (),
             }
         }
     }

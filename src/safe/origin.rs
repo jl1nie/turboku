@@ -5,9 +5,9 @@
 //! `&S` has what the `&S` has from 1 on, and nothing of the reference itself.
 //! What lies in a global variable or in a node leads to others of those: that is what `life` sees to, and no
 //! loan is needed for it.
-use super::calls::Callee;
+use super::calls::{By, Callee};
 use super::trace::{Do, Ev, Part, Place, Root, Step, Trace, Who};
-use super::types::{ANY, giver, has_mark, shares, views};
+use super::types::{ANY, drops, giver, has_mark, puts, shares, views};
 use crate::ast::Lend;
 use crate::ir::V;
 use crate::sema::{FnCx, Kind, Ty};
@@ -30,7 +30,7 @@ pub(crate) enum Of {
     /// whether it is what that has in it.
     Caller(V, bool),
     /// What this one gave besides what it got: something global.
-    Given(Callee),
+    Given(Callee, By),
     /// Something that stays: in a node, or where something global leads. Nobody watches it.
     Stays,
     /// Where a pointer of the source leads: who follows one answers for it.
@@ -45,8 +45,8 @@ pub(crate) enum Got {
     Made,
     /// It was there, or a function gave it.
     There,
-    /// This one gave a view, which may lead into a node.
-    Shown(Callee),
+    /// This one gave a view, which may lead into a node, or put something behind what it was lent.
+    Shown(Callee, By),
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub(crate) struct Loan {
@@ -95,6 +95,9 @@ pub(crate) struct Origin<'a, 'b> {
     /// The variables that have a mark, or by which the function reaches one that is outside: only with one is it of
     /// interest where a `Shared` comes from.
     pub marks: Vec<V>,
+    /// The variables by which the function gives something besides its result: what they lead to, or, around a
+    /// closure, what is in them.
+    pub outs: Vec<V>,
     pub marked: bool,
     /// Which functions and closures the variables may be.
     pub codes: &'a [BTreeSet<Callee>],
@@ -104,7 +107,7 @@ fn shift(d: u8, by: usize) -> u8 {
 }
 impl<'a, 'b> Origin<'a, 'b> {
     pub fn new(f: &'a FnCx<'b>, t: &'a Trace, codes: &'a [BTreeSet<Callee>], level: usize) -> Self {
-        let mut o = Origin { f, t, level, loans: vec![], known: HashMap::new(), marks: vec![], marked: false, codes };
+        let mut o = Origin { f, t, level, loans: vec![], known: HashMap::new(), marks: vec![], outs: vec![], marked: false, codes };
         o.loan(Of::Stays, 0);
         o.loan(Of::Raw, 0);
         o
@@ -308,7 +311,8 @@ impl<'a, 'b> Origin<'a, 'b> {
         let there = self.holders(s, p);
         // What goes where it stays is not followed: it leads to something global.
         let near = |l: usize| match &self.loans[l].of {
-            Of::Given(_) | Of::Stays | Of::Raw | Of::Caller(..) | Of::Held(..) => false,
+            Of::Given(..) | Of::Stays | Of::Raw | Of::Held(..) => false,
+            Of::Caller(v, _) => self.outs.contains(v),
             Of::Place(p) => p.far == 0 && matches!(p.root, Root::Var(_)),
         };
         if n > 0 && !there.iter().any(|h| near(h.0)) {
@@ -319,13 +323,61 @@ impl<'a, 'b> Origin<'a, 'b> {
             to.push((v, n))
         }
         for (l, n) in there {
-            if let Of::Place(Spot { root: Root::Var(w), far, .. }) = &self.loans[l].of {
-                to.push((*w, far + n))
-            }
+            to.extend(self.home(l).map(|(w, at)| (w, at + n)))
         }
         for (v, n) in to {
             if self.looks(v) {
                 s.entry(v).or_default().extend(new.iter().map(|(l, d, c)| (*l, shift(*d, n), *c)))
+            }
+        }
+    }
+    /// The variable that this loan is of, and how deep in it that lies.
+    fn home(&self, l: usize) -> Option<(V, usize)> {
+        match &self.loans[l].of {
+            Of::Place(Spot { root: Root::Var(w), far, .. }) => Some((*w, *far)),
+            Of::Caller(v, _) => Some((*v, 1)),
+            Of::Place(_) | Of::Given(..) | Of::Stays | Of::Raw | Of::Held(..) => None,
+        }
+    }
+    /// The variables in which, or behind which, a call may put something by what it gets, and how deep.
+    pub fn lent_to(&self, s: &State, args: &[V]) -> Vec<(V, usize)> {
+        let mut out: Vec<(V, usize)> = args.iter().filter(|a| puts(self.f.cx, &self.t.types[**a])).filter_map(|a| s.get(a)).flatten().filter(|l| l.2 != May::Read).filter_map(|l| self.home(l.0)).collect();
+        out.sort();
+        out.dedup();
+        out.retain(|(v, _)| self.looks(*v));
+        out
+    }
+    /// Who puts it there: those that are called, and the closures that they get.
+    pub fn putters(&self, who: Who, args: &[V]) -> Vec<Callee> {
+        let mut out = self.who(who);
+        out.extend(args.iter().flat_map(|a| &self.codes[*a]).copied());
+        out.sort();
+        out.dedup();
+        out
+    }
+    /// What a call gives besides its result.
+    fn put_by(&mut self, s: &mut State, who: Who, args: &[V], held: &[V], line: u32) {
+        let mut all = args.to_vec();
+        if let Who::Value(v) = who {
+            all.push(v)
+        }
+        for (v, at) in self.lent_to(s, &all) {
+            let t = match &self.t.types[v] {
+                Ty::Lent(t, _) | Ty::Slice(t, _) if at > 0 => (**t).clone(),
+                t => t.clone(),
+            };
+            let (view, node) = (views(self.f.cx, &t), self.marked && shares(self.f.cx, &t));
+            let may = May::Change.and(self.f.cx.solo(&t));
+            for c in self.putters(who, args) {
+                let l = self.loan(Of::Given(c, By::Lent), line);
+                let got = if view || node { self.got(ANY, Got::Shown(c, By::Lent), held, line) } else { Has::new() };
+                let to = s.entry(v).or_default();
+                for d in at.min(DEEP as usize) as u8..=DEEP {
+                    if view {
+                        to.insert((l, d, may));
+                    }
+                    to.extend(got.iter().map(|g| (g.0, d, g.2)))
+                }
             }
         }
     }
@@ -346,6 +398,12 @@ impl<'a, 'b> Origin<'a, 'b> {
     /// What the variables have behind this event.
     /// `held` are the marks that are held before it, `gone` what is cleaned up there.
     pub fn after(&mut self, e: &Ev, s: &mut State, held: &[V], gone: &[V]) {
+        // What cleans one up may put something behind what that leads to.
+        for v in gone {
+            let mut by = vec![];
+            drops(self.f.cx, &self.t.types[*v], &mut by);
+            by.into_iter().for_each(|d| self.put_by(s, Who::Fn(d), &[*v], held, e.line))
+        }
         // The old one goes before another one takes its name.
         self.gone(s, gone);
         self.marks(e, s);
@@ -381,13 +439,15 @@ impl<'a, 'b> Origin<'a, 'b> {
             }
             Do::Call(r, who, args) => {
                 let mut h = self.call(s, *r, *who, args, e.line);
+                let by: Vec<V> = args.iter().map(|a| a.0).collect();
+                self.put_by(s, *who, &by, held, e.line);
                 let ty = self.t.types[*r].clone();
                 if let Some(n) = self.node(&ty) {
                     h.extend(self.got(n, Got::There, held, e.line))
                 }
                 if self.marked && views(self.f.cx, &ty) {
                     for c in self.who(*who) {
-                        h.extend(self.got(ANY, Got::Shown(c), held, e.line))
+                        h.extend(self.got(ANY, Got::Shown(c, By::Result), held, e.line))
                     }
                 }
                 self.def(s, *r, h)
@@ -421,7 +481,7 @@ impl<'a, 'b> Origin<'a, 'b> {
         let solo = self.f.cx.solo(&self.t.types[r]);
         let mut all: Vec<(usize, May)> = by.iter().flat_map(|v| s.get(v).into_iter().flatten()).map(|l| (l.0, l.2.and(solo))).collect();
         for c in self.who(who) {
-            all.push((self.loan(Of::Given(c), line), May::Change.and(solo)))
+            all.push((self.loan(Of::Given(c, By::Result), line), May::Change.and(solo)))
         }
         all.into_iter().flat_map(|(l, c)| (0..=DEEP).map(move |d| (l, d, c))).collect()
     }

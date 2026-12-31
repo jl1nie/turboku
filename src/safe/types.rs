@@ -50,13 +50,24 @@ pub(crate) fn has_mark(cx: &Cx, t: &Ty) -> Option<usize> {
 pub(crate) fn lent_mark(cx: &Cx, t: &Ty) -> Option<usize> {
     has_mark(cx, if let Ty::Lent(t, true) = t { t } else { t })
 }
-/// Whether who gets such a value can put another mark in the place of one: by a reference, or by a closure.
-pub(crate) fn sets_marks(cx: &Cx, t: &Ty) -> bool {
+/// Whether who gets such a value can put something else in the place of what is like this: by a reference, or by a
+/// closure.
+fn reaches(cx: &Cx, t: &Ty, is: fn(&Cx, &Ty) -> bool) -> bool {
     match t {
-        Ty::Lent(t, true) | Ty::Slice(t, true) => has_mark(cx, t).is_some(),
+        Ty::Lent(t, true) | Ty::Slice(t, true) => is(cx, t) || reaches(cx, t, is),
         Ty::Clo(_) => true,
-        _ => inside(cx, t).iter().any(|t| sets_marks(cx, t)),
+        Ty::Lent(_, false) | Ty::Slice(_, false) | Ty::Ptr(_) | Ty::Ref(_) | Ty::Fn(_) => false,
+        Ty::U8 | Ty::I8 | Ty::U16 | Ty::I16 | Ty::U32 | Ty::I32 | Ty::Usize | Ty::Bool | Ty::Void | Ty::Arr(..) | Ty::Struct(..) | Ty::Enum(..) | Ty::List(..)
+        | Ty::Param(_) | Ty::Var(_) => inside(cx, t).iter().any(|t| reaches(cx, t, is)),
     }
+}
+/// In the place of a mark.
+pub(crate) fn sets_marks(cx: &Cx, t: &Ty) -> bool {
+    reaches(cx, t, |cx, t| has_mark(cx, t).is_some())
+}
+/// In the place of a view, or of a `Shared`.
+pub(crate) fn puts(cx: &Cx, t: &Ty) -> bool {
+    reaches(cx, t, |cx, t| views(cx, t) || shares(cx, t))
 }
 /// The functions that arenas are named by: who gives the memory that goes with a mark, and who takes it back.
 pub(crate) fn rooms(cx: &Cx) -> BTreeSet<usize> {

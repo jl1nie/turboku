@@ -1,13 +1,13 @@
 //! The walk of the rules of docs/LANGUAGE.md 26 over the events of a function: backward to find who is used later,
 //! forward to find what everybody looks at, and once more to ask the rules at each event.
-use super::calls::{Callee, Does, Flows, Over, Site, inner};
+use super::calls::{By, Callee, Does, Flows, Over, Site, inner};
 use super::lend::Access;
 use super::origin::{May, Of, Origin, Spot, State};
 use super::marks;
 use super::own::Plan;
 use super::shown;
-use super::trace::{Do, Ev, Part, Place, Root, Trace};
-use super::types::{drops, has_mark, rooms, views};
+use super::trace::{Do, Ev, Part, Place, Root, Trace, Who};
+use super::types::{drops, has_mark, puts, rooms, shares, views};
 use super::who;
 use crate::ir::V;
 use crate::sema::{FnCx, Kind, Ty};
@@ -63,8 +63,9 @@ impl View<'_, '_> {
         match of {
             Of::Place(p) => self.spot(p),
             Of::Caller(v, _) => format!("what {} leads to", self.name(*v)),
-            Of::Given(Callee::Fn(f)) if f >> 40 == 0 => format!("what '{}' gave", self.o.f.cx.fn_name(*f)),
-            Of::Given(_) => "what a function gave".to_string(),
+            Of::Given(Callee::Fn(f), By::Result) if f >> 40 == 0 => format!("what '{}' gave", self.o.f.cx.fn_name(*f)),
+            Of::Given(Callee::Fn(f), By::Lent) if f >> 40 == 0 => format!("what '{}' put there", self.o.f.cx.fn_name(*f)),
+            Of::Given(..) => "what a function gave".to_string(),
             Of::Stays | Of::Raw => "something global".to_string(),
             Of::Held(m, ..) => self.name(*m),
         }
@@ -80,6 +81,15 @@ fn touched(o: &Origin, i: usize, gone: &[V]) -> (Vec<V>, Vec<V>) {
     used.retain(|v| o.looks(*v));
     (used, new)
 }
+/// The variables by which a body gives something besides its result: parameters that lead to where a view or a `Shared`
+/// can be put, and what is around a closure.
+fn outs(f: &FnCx, level: usize, around: &[V]) -> Vec<V> {
+    (0..f.vars.len()).filter(|v| {
+        let t = f.res(&f.vars[*v].ty);
+        let to = puts(f.cx, &t);
+        f.vars[*v].param && f.vars[*v].level == level && to || around.contains(v) && (to || views(f.cx, &t) || shares(f.cx, &t))
+    }).collect()
+}
 /// The events of one body, asked for all rules of chapter 26.
 pub(crate) fn check(f: &FnCx, t: &Trace, codes: &[BTreeSet<Callee>], level: usize, me: usize, around: &[V], plan: &Plan) {
     let mut o = Origin::new(f, t, codes, level);
@@ -88,6 +98,7 @@ pub(crate) fn check(f: &FnCx, t: &Trace, codes: &[BTreeSet<Callee>], level: usiz
     let held = |i: usize| plan.bodies.get(level).map_or(&[][..], |b| &b[i].1);
     o.marks = marks::marks(f, level, around);
     o.marked = !o.marks.is_empty();
+    o.outs = outs(f, level, around);
     // Those outside of the function are there all the time.
     let outside: Vec<V> = o.marks.iter().copied().filter(|v| f.vars[*v].level != level || matches!(t.types[*v], Ty::Lent(..))).collect();
     let mut from = vec![vec![]; n];
@@ -221,6 +232,9 @@ impl View<'_, '_> {
     /// All rules at one event. `later` are those that are used behind it, but for who gets a new value here.
     /// `last` are those that are not used behind it any more.
     fn event(&self, i: usize, e: &Ev, s: &State, later: &[V], last: &[V], gone: &[V]) {
+        // What it gives is used behind it.
+        let gives: Vec<V> = if let Do::Return(t) = &e.what { t.iter().chain(&self.o.outs).copied().filter(|v| s.contains_key(v)).collect() } else { vec![] };
+        let later = &[later, &gives].concat()[..];
         let mut all = self.o.accesses(e);
         for i in 0..all.len() {
             let more = self.also(&all[i], s);
@@ -246,18 +260,23 @@ impl View<'_, '_> {
             Do::Join | Do::Either | Do::Head | Do::Out(_) | Do::Begin(_) | Do::Look(..) | Do::Aim(_) | Do::Tag(_) | Do::Change(_) | Do::Open(..) | Do::Drop(_) | Do::Return(None)
             | Do::Point(_) => (),
             Do::Def(v, parts) => self.together(s, *v, parts, e.line),
-            Do::Put(p, t) | Do::Swap(_, p, t) | Do::Fill(p, t) => self.stays(s, p, *t, e.line),
+            Do::Put(p, t) | Do::Swap(_, p, t) => {
+                self.stays(s, p, *t, e.line);
+                self.puts(s, p, *t)
+            }
+            Do::Fill(p, t) => self.stays(s, p, *t, e.line),
             Do::Call(r, who, args) => {
                 let args: Vec<V> = args.iter().map(|a| a.0).collect();
                 let site = self.sites[&i];
                 self.called(site, s, later, &args, e.line);
                 self.twice(*r, &self.o.who(*who), s, later, e.line);
-                self.passed(&args, site, s, later)
+                self.passed(&args, site, s, later);
+                self.puts_on(s, *who, &args)
             }
             Do::End(v) | Do::Turn(v) | Do::Fail(v) => later.iter().for_each(|z| self.ends(v, &self.name(*z), &s[z])),
             Do::Return(Some(t)) => if let Some(h) = s.get(t) && self.leads(*t) { self.gives(h, e.line) },
         }
-        self.back(e, s, later, gone);
+        self.back(s, later, gone);
         for (i, v) in gone.iter().enumerate() {
             let mut by = vec![];
             let looks = drops(self.o.f.cx, &self.o.t.types[*v], &mut by);
@@ -265,7 +284,10 @@ impl View<'_, '_> {
             // Those that are cleaned up after it use what is in them then.
             let after = gone[i + 1..].iter().filter(|w| drops(self.o.f.cx, &self.o.t.types[**w], &mut vec![]) && s.contains_key(w));
             let later: Vec<V> = later.iter().chain(after).copied().collect();
-            by.into_iter().for_each(|d| self.called(self.site(vec![Callee::Fn(d)], vec![]), s, &later, &[], line));
+            for d in by {
+                self.called(self.site(vec![Callee::Fn(d)], vec![]), s, &later, &[], line);
+                self.puts_on(s, Who::Fn(d), &[*v])
+            }
             // Who cleans it up gets it as a whole, and may change what it leads to.
             if looks {
                 let spot = Spot { root: Root::Var(*v), way: vec![], far: 0, more: false };
@@ -316,7 +338,7 @@ impl View<'_, '_> {
         for (z, name) in later.iter().map(|z| (z, true)).chain(args.iter().filter(|a| self.leads(**a)).map(|a| (a, false))) {
             for (l, _, change) in s.get(z).into_iter().flatten() {
                 let of = &self.o.loans[*l].of;
-                if matches!(of, Of::Given(_)) || matches!(of, Of::Place(Spot { root: Root::Global(_), .. })) {
+                if matches!(of, Of::Given(..)) || matches!(of, Of::Place(Spot { root: Root::Global(_), .. })) {
                     self.flows().over(Over { file: self.file(), line, name: name.then(|| self.name(*z)), of: of.clone(), change: *change == May::Change, call })
                 }
             }
@@ -331,7 +353,7 @@ impl View<'_, '_> {
         for z in later {
             for (l, _, change) in &s[z] {
                 let loan = &self.o.loans[*l];
-                if (*change == May::Change || solo) && let Of::Given(c) = loan.of && who.contains(&c) {
+                if (*change == May::Change || solo) && let Of::Given(c, By::Result) = loan.of && who.contains(&c) {
                     let text = format!("this may lead where {} from line {} leads, which is used later: one of them has to go first", self.name(*z), loan.line);
                     self.flows().late(self.file(), line, text, loan.of.clone(), loan.of.clone())
                 }

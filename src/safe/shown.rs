@@ -5,7 +5,7 @@
 //! one. Variables, values on their way and global variables are counted as they first come up in the function. A
 //! place is `v3.2-4.*.@`: the bytes of a field, where something leads, an element; `.1/0` is the first value of the
 //! second variant.
-use super::calls::Callee;
+use super::calls::{By, Callee};
 use super::origin::{Got, Loan, May, Of, Spot, State};
 use super::own::{Act, Plan};
 use super::trace::{Code, Do, Part, Place, Root, Step, Trace, Who};
@@ -150,10 +150,10 @@ impl Names {
                 let of = match &loans[*l].of {
                     Of::Place(s) => self.spot(s),
                     Of::Caller(v, inside) => format!("caller {}{}", self.v(*v), if *inside { ".." } else { "" }),
-                    Of::Given(c) => format!("given {}", self.callee(c, &name)),
+                    Of::Given(c, by) => format!("{} {}", if *by == By::Result { "given" } else { "put" }, self.callee(c, &name)),
                     Of::Stays => "stays".into(),
                     Of::Raw => "raw".into(),
-                    Of::Held(m, _, got) => format!("held {}{}", self.v(*m), match got { Got::Made => " made".into(), Got::There => String::new(), Got::Shown(c) => format!(" by {}", self.callee(c, &name)) }),
+                    Of::Held(m, _, got) => format!("held {}{}", self.v(*m), match got { Got::Made => " made".into(), Got::There => String::new(), Got::Shown(c, By::Result) => format!(" by {}", self.callee(c, &name)), Got::Shown(c, By::Lent) => format!(" put by {}", self.callee(c, &name)) }),
                 };
                 format!("{of}/{d}{}", match may { May::Read => "", May::Stand => " stand", May::Change => " mut" })
             }).collect();

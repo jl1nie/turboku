@@ -56,7 +56,7 @@ impl Origin<'_, '_> {
     fn mark_by(&self, l: usize) -> Option<V> {
         let v = match &self.loans[l].of {
             Of::Place(Spot { root: Root::Var(v), .. }) | Of::Caller(v, _) => *v,
-            Of::Place(_) | Of::Given(_) | Of::Stays | Of::Raw | Of::Held(..) => return None,
+            Of::Place(_) | Of::Given(..) | Of::Stays | Of::Raw | Of::Held(..) => return None,
         };
         self.marks.contains(&v).then_some(v)
     }
@@ -130,7 +130,7 @@ impl Origin<'_, '_> {
         for (from, to, stays) in self.moves(s, e) {
             let all: Vec<(usize, usize)> = (0..self.loans.len()).filter_map(|l| match self.loans[l].of {
                 Of::Held(m, node, how) if m == from => Some((l, self.loan(Of::Held(to, node, how), self.loans[l].line))),
-                Of::Held(..) | Of::Place(_) | Of::Caller(..) | Of::Given(_) | Of::Stays | Of::Raw => None,
+                Of::Held(..) | Of::Place(_) | Of::Caller(..) | Of::Given(..) | Of::Stays | Of::Raw => None,
             }).collect();
             for h in s.values_mut() {
                 let new: Vec<_> = h.iter().filter_map(|(l, d, c)| all.iter().find(|a| a.0 == *l).map(|a| (a.1, *d, *c))).collect();
@@ -247,17 +247,15 @@ impl View<'_, '_> {
                     any,
                     by,
                     givers: if how == Got::Made { room(cx, node).into_iter().collect() } else { givers(cx, node) },
-                    shown: if let Got::Shown(c) = how { Some(c) } else { None },
+                    shown: if let Got::Shown(c, by) = how { Some((c, by)) } else { None },
                 })
             }
         }
     }
-    /// What is cleaned up here may be a mark. What a function gives is still used then.
-    pub fn back(&self, e: &Ev, s: &State, later: &[V], gone: &[V]) {
+    /// What is cleaned up here may be a mark.
+    pub fn back(&self, s: &State, later: &[V], gone: &[V]) {
         if self.o.marked && !gone.is_empty() {
-            let mut later = later.to_vec();
-            if let Do::Return(Some(t)) = e.what { later.push(t) }
-            self.went(gone, None, s, &later)
+            self.went(gone, None, s, later)
         }
     }
     /// A call gets marks; it may use what else it gets after they went.

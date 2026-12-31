@@ -3,7 +3,9 @@
 //! What lies in a global variable, in a node or behind a parameter stays when the function ends. So only what leads
 //! to something global goes there, and nobody else has to follow it any more.
 use super::origin::{Has, Of, State, Way};
-use super::trace::{Place, Root};
+use super::calls::By;
+use super::trace::{Place, Root, Who};
+use super::types::shares;
 use super::views::View;
 use crate::ir::V;
 use crate::sema::Ty;
@@ -45,7 +47,7 @@ impl View<'_, '_> {
         }
         for (l, _) in there {
             match &self.o.loans[l].of {
-                Of::Given(_) | Of::Stays | Of::Raw => out.push(Stay::Global),
+                Of::Given(..) | Of::Stays | Of::Raw => out.push(Stay::Global),
                 Of::Held(..) => (),
                 Of::Caller(x, _) => out.push(if self.o.f.vars[*x].param && self.mine(*x) { Stay::Behind(*x) } else { Stay::Outside(*x) }),
                 Of::Place(p) => match p.root {
@@ -76,7 +78,7 @@ impl View<'_, '_> {
                     let bad = match of {
                         Of::Place(p) => matches!(p.root, Root::Var(_)) && p.far == 0,
                         Of::Caller(x, _) => *x != v,
-                        Of::Given(_) | Of::Stays | Of::Raw | Of::Held(..) => false,
+                        Of::Given(..) | Of::Stays | Of::Raw | Of::Held(..) => false,
                     };
                     if bad {
                         self.tell(line, format!("a closure cannot put a view of {} into {}, which is a variable from outside of it", self.what(of), self.name(v)))
@@ -89,8 +91,33 @@ impl View<'_, '_> {
                     Of::Caller(x, inside) if !(*inside && to == Stay::Behind(*x)) && (self.o.level > 0 || !self.main()) => {
                         self.tell(line, format!("{place} would keep a view of what {} leads to, and nobody said that it lives long enough", self.name(*x)))
                     }
-                    Of::Place(_) | Of::Caller(..) | Of::Given(_) | Of::Stays | Of::Raw | Of::Held(..) => (),
+                    Of::Place(_) | Of::Caller(..) | Of::Given(..) | Of::Stays | Of::Raw | Of::Held(..) => (),
                 }
+            }
+        }
+    }
+    /// What goes behind what the function was lent, or into what is around a closure, is something that it gives.
+    pub fn puts(&self, s: &State, p: &Place, t: V) {
+        let out = |to: Stay| matches!(to, Stay::Behind(_) | Stay::Outside(_));
+        if !self.stay(s, p).into_iter().any(out) {
+            return;
+        }
+        for (l, ..) in s.get(&t).into_iter().flatten() {
+            let of = &self.o.loans[*l].of;
+            if matches!(of, Of::Given(..) | Of::Stays | Of::Raw) || matches!(of, Of::Place(p) if matches!(p.root, Root::Global(_))) {
+                self.flows().gives(self.id, By::Lent, of)
+            }
+        }
+        if shares(self.o.f.cx, &self.o.t.types[t]) {
+            self.flows().gives(self.id, By::Lent, &Of::Stays)
+        }
+    }
+    /// The same by a call that hands such a thing on.
+    pub fn puts_on(&self, s: &State, who: Who, args: &[V]) {
+        for (v, _) in self.o.lent_to(s, args) {
+            let x = self.o.f.vars.get(v);
+            if x.is_some_and(|x| x.param || x.level != self.o.level) {
+                self.o.putters(who, args).into_iter().for_each(|c| self.flows().gives(self.id, By::Lent, &Of::Given(c, By::Lent)))
             }
         }
     }
@@ -115,12 +142,12 @@ impl View<'_, '_> {
             match of {
                 Of::Place(p) => match p.root {
                     Root::Var(x) if p.far == 0 && self.mine(x) => self.tell(line, format!("this leads to {}, which is gone after the return", self.name(x))),
-                    Root::Global(_) => self.flows().gives(self.id, of),
+                    Root::Global(_) => self.flows().gives(self.id, By::Result, of),
                     Root::Var(_) => (),
                 },
                 Of::Caller(x, _) if self.o.level == 0 && !from.contains(x) => self.tell(line, format!("this leads into {}, which 'from' does not name", self.name(*x))),
                 Of::Caller(..) | Of::Held(..) => (),
-                Of::Given(_) | Of::Stays | Of::Raw => self.flows().gives(self.id, of),
+                Of::Given(..) | Of::Stays | Of::Raw => self.flows().gives(self.id, By::Result, of),
             }
         }
     }

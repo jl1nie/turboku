@@ -30,6 +30,13 @@ pub(crate) enum Callee {
     /// What this parameter of the function or closure gets.
     Param(usize, V),
 }
+/// By which way a function gives something.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub(crate) enum By {
+    Result,
+    /// It puts it behind what it was lent, or, as a closure, into what is around it.
+    Lent,
+}
 /// One thing that a function does.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub(crate) enum Does {
@@ -89,7 +96,7 @@ pub(crate) struct Past {
     /// What gave the memory of the node, and of all that its fields lead to by their types.
     pub givers: Vec<usize>,
     /// It was given by this one: that may be a view of something else.
-    pub shown: Option<Callee>,
+    pub shown: Option<(Callee, By)>,
 }
 #[derive(Default)]
 pub(crate) struct Flows {
@@ -98,8 +105,8 @@ pub(crate) struct Flows {
     kinds: Vec<Does>,
     known: HashMap<Does, usize>,
     sites: Vec<Site>,
-    /// Where the results of functions lead, but for what they got.
-    gives: HashMap<usize, HashSet<Of>>,
+    /// Where that leads what functions give, but for what they got.
+    gives: HashMap<(usize, By), HashSet<Of>>,
     /// The parameters of functions and closures.
     params: HashMap<usize, Vec<V>>,
     /// Functions and closures that are values: somebody who has one may call it.
@@ -140,8 +147,8 @@ impl Flows {
     pub fn past(&mut self, p: Past) {
         self.past.push(p)
     }
-    pub fn gives(&mut self, by: usize, of: &Of) {
-        self.gives.entry(by).or_default().insert(of.clone());
+    pub fn gives(&mut self, f: usize, by: By, of: &Of) {
+        self.gives.entry((f, by)).or_default().insert(of.clone());
     }
     pub fn params(&mut self, of: usize, p: Vec<V>) {
         self.params.insert(of, p);
@@ -266,11 +273,11 @@ impl<'a> Known<'a> {
                         out.insert(g);
                     }
                 }
-                Of::Given(c) => {
+                Of::Given(c, by) => {
                     for f in self.who(&[*c]) {
-                        if seen.insert(f) {
+                        if seen.insert((f, *by)) {
                             raw |= self.w.raw.contains(&f);
-                            todo.extend(self.w.gives.get(&f).into_iter().flatten().cloned())
+                            todo.extend(self.w.gives.get(&(f, *by)).into_iter().flatten().cloned())
                         }
                     }
                 }
@@ -304,7 +311,7 @@ pub(crate) fn check(cx: &Cx) -> Vec<Error> {
         arenas.extend(&p.lent);
         p.made.iter().for_each(|c| arenas.extend(k.sum(k.site(&w.sites[*c])).changes()));
         // Memory that a function shows by a pointer of its own is up to that function.
-        if p.shown.is_some_and(|c| !k.shows([&Of::Given(c)]).2) {
+        if p.shown.is_some_and(|(c, by)| !k.shows([&Of::Given(c, by)]).2) {
             continue;
         }
         if p.givers.iter().any(|g| { let all = by_fn(*g); all.is.contains(&s.room.unwrap()) && (p.any || !arenas.is_disjoint(&all.changes())) }) {
