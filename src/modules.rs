@@ -244,6 +244,13 @@ impl Names2<'_> {
                     *n = self.there(m, x, line)?
                 } else if !self.types.contains(n.as_str()) && self.own.contains_key(n.as_str()) {
                     *n = self.full(n)
+                } else if n == "Shared" && !self.types.contains(n.as_str()) {
+                    // As with all that is there without `use`: a type of the program comes first.
+                    match &mut t.k {
+                        TK::Gen(_, a) if a.len() == 1 => t.k = TK::Ref(Box::new(a.remove(0))),
+                        TK::Gen(_, a) => return err(line, format!("Shared takes 1 type arguments, not {}", a.len())),
+                        _ => return err(line, "Shared needs its type arguments, like Shared<Node>"),
+                    }
                 }
             }
             _ => (),

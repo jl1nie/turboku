@@ -93,7 +93,7 @@ pub enum TK {
     /// Name<types>
     Gen(String, Vec<TyE>),
     Ptr(Box<TyE>),
-    /// ref T: leads to a node, which `new` has made.
+    /// Shared<T>: leads to a node, which `new` has made. It is a `Gen` until the names are known.
     Ref(Box<TyE>),
     Arr(Box<Expr>, Box<TyE>),
     /// []T, and [..N]T: up to N elements in place.
