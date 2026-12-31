@@ -349,7 +349,6 @@ impl<'a, 'b> Origin<'a, 'b> {
         let mut out: Vec<(V, usize)> = args.iter().filter(|a| puts(self.f.cx, &self.t.types[**a])).filter_map(|a| s.get(a)).flatten().filter(|l| l.2 != May::Read).filter_map(|l| self.home(l.0)).collect();
         out.sort();
         out.dedup();
-        out.retain(|(v, _)| self.looks(*v));
         out
     }
     /// Who puts it there: those that are called, and the closures that they get.
@@ -366,7 +365,10 @@ impl<'a, 'b> Origin<'a, 'b> {
         if let Who::Value(v) = who {
             all.push(v)
         }
-        for (v, at) in self.lent_to(s, &all).into_iter().filter(|v| later.contains(&v.0)) {
+        for (v, at) in self.lent_to(s, &all) {
+            if !later.contains(&v) || !self.looks(v) {
+                continue;
+            }
             let t = match &self.t.types[v] {
                 Ty::Lent(t, _) | Ty::Slice(t, _) if at > 0 => (**t).clone(),
                 t => t.clone(),
