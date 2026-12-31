@@ -253,14 +253,14 @@ fn off_of(e: Shared<fr.Node>) -> u16 {
 // An APART: those without a name are dropped at once, if any has one. True when there is
 // something before it now.
 fn taken(at: Shared<fr.St>, s: Shared<fr.St>) -> bool {
-    let Owner(ref mut v, ref mut what) = s else { return false }
+    let Owner(v, ref mut what) = s else { return false }
     if what != fr.APART { return false }
     let e = room.kept(u16(v)).place
     if whose != u16(v) { names = 0 }
     var any = names != 0
     let Some(all) = sy.shape_of(e.ty) else {
         // Nothing has to be dropped.
-        if any { what = fr.GIVE } else { v = 0 }
+        if any { what = fr.GIVE }
         return false
     }
     var h = Some(all)
@@ -268,10 +268,7 @@ fn taken(at: Shared<fr.St>, s: Shared<fr.St>) -> bool {
         // One that has no place goes with all its parts.
         any = any || all.kind == sy.OWN || room.kept(u16(v)).how & HIDDEN != 0
     }
-    if !any {
-        v = 0
-        return false
-    }
+    if !any { return false }
     what = fr.GIVE
     let Some(l) = h else { return false }
     // The rest is dropped where the arm begins, whichever of them is there.
@@ -801,8 +798,8 @@ fn stmt(s: Shared<fr.St>, point: u16) {
         }
         Owner(v, what) => {
             match what {
-                fr.GIVE => {
-                    note(event.TAKE, u16(v))
+                fr.APART | fr.GIVE => {
+                    note(if what == fr.GIVE { event.TAKE } else { event.LOOK }, u16(v))
                     byte(event.NOW)
                 }
                 fr.BEGINS => note(event.BEGINS, u16(v))
