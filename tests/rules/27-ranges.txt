@@ -341,3 +341,35 @@ fn main() { var s: []u8 = t[..2]
  let x = s[{ s = t[..]
  5 }]
  print("on") }
+# 27.4 数、const、.len と、それらの計算だけなら、外れることがコンパイル時に分かる。変数や呼び出しが入れば、動かしたときに止まる
+! 3 range
+use con
+var v: [6]u8
+fn main() { con.putn(u16(v[~5])) }
+! 3 range
+use con
+var v: [6]u8
+fn main() { con.putn(u16(v[min(9, 8)])) }
+! 3 range
+use con
+var v: [6]u8
+fn main() { con.putn(u16(v[u8(3) + 5])) }
+! 3 range
+use con
+var v: [6]u8
+fn main() { con.putn(u16(v[min(i16(-3), 4)])) }
+! 3 range
+const N: u8 = 9
+var a: [8]u8
+fn main() { print("{a[N]}") }
+! 2 range
+var a: [8]u8
+fn main() { print("{a[a.len]}") }
+= index out of range at $ [255]
+var a: [8]u8
+fn main() { let n: u8 = 9
+ print("{a[n]}") }
+= index out of range at $ [255]
+var a: [8]u8
+fn main() { let s = a[2..4]
+ print("{s[3]}") }

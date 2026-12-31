@@ -2085,3 +2085,19 @@ fn main() {
         print("{k[0]}")
     }
 }
+# 26 & で作ったポインタは、型を書いても同じ
+= 5
+use con
+fn main() { let x: u8 = 5
+ let p: *u8 = &x
+ con.putn(u16(p.*)) }
+# 26.6 return の後ろの、動かない所は、変わったことにならない
+= 1
+use con
+var g2: [6]u8
+fn f0(p: []mut u8, q: &fn(i8) -> i16) { }
+fn main() { var v25: []mut u8 = g2[..]
+ con.putn(1)
+ return
+ f0(v25, |c| { g2[1] = 2
+  return i16(v25[0]) }) }

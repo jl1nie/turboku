@@ -931,3 +931,10 @@ fn main() {
     let _ = a.l.push(3)
     if let L(l) = L(a.l) { print("{l.len} {l[0]}") }
 }
+# 18 チェーンのクロージャの、中のクロージャにも値を書ける
+= 122
+use con
+var g2: [3]u8
+fn f3(f: &fn(u8) -> u8) -> u16 { return u16(f(2)) }
+fn main() { con.putn(g2.map(|d| { let k = f3(|c| 3)
+ k + 1 }).fold(110, |a, b| a + b)) }

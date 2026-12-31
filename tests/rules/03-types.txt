@@ -101,3 +101,23 @@ fn main() { }
 own struct Z { } drop end
 fn end(z: Z) { }
 fn main() { }
+# 3 as で変えられるのは、整数、bool、ポインタ、値の無い enum だけ。bool は比べて作る
+! 3 convert
+use con
+let g0: [5]u16 = [178, 8, 65532, 9, 5]
+fn main() { con.putn(u16(g0)) }
+! 4 convert
+use con
+fn main() { var s: [2]u8
+ s[0] = 1
+ con.putn(s as u16) }
+! 3 convert
+use con
+fn main() { let s: Option<u8> = Some(3)
+ con.putn(u16(s)) }
+! 2 convert
+use con
+fn main() { if bool(8) { con.putn(1) } }
+! 2 convert
+use con
+fn main() { if 8 as bool { con.putn(1) } }

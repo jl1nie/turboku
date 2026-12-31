@@ -1096,3 +1096,22 @@ var g: E
 fn main() { g = S(&a)
  if let S(x) = g { if let S(y) = g { y[0] = 4
    print("{x[0]}") } } }
+# 6 定数と同じ名前のバリアントは E.A と書く。名前だけなら定数
+= a3
+const A: u8 = 3
+enum E { A, B }
+fn main() { let x: u8 = A
+ let y = E.A
+ match y { E.A => print("a{x}")
+  B => print("b") } }
+! 3 type
+const A: u8 = 3
+enum E { A, B }
+fn main() { let y: E = A
+ print("{y == E.A}") }
+! 4 variant
+const A: u8 = 3
+enum E { A, B }
+fn main() { let y = E.A
+ match y { A => print("a")
+  B => print("b") } }
