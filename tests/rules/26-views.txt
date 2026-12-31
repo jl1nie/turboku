@@ -2044,3 +2044,44 @@ fn main() {
     set(&s)
     print("{k[0]}")
 }
+# 26.3 見ているだけの変数を通しても、中の []mut で書けば、その先が変わる
+! 9 borrow
+enum E { N(u16), P([]mut u8) }
+struct S { n: u8, v: []mut E }
+var b: [4]u8
+fn main() {
+    var x: [2]E
+    var a: [1]S
+    a[0] = S(0, x[..])
+    let w: []S = a[..]
+    if let N(&mut n) = x[0] { w[0].v[0] = P(b[..])
+        n = 0x9000
+    }
+}
+! 10 borrow
+enum E { N(u16), P([]mut u8) }
+struct S { n: u8, v: []mut E }
+var b: [4]u8
+fn main() {
+    var x: [2]E
+    var a: [1]S
+    a[0] = S(0, x[..])
+    let w: []S = a[..]
+    if let N(&mut n) = x[0] {
+        for p in &w { for z in &p.v { z.* = P(b[..]) } }
+        n = 0x9000
+    }
+}
+! 9 borrow
+struct S { n: u8, v: []mut u8 }
+fn main() {
+    var x: [2]u8
+    var a: [1]S
+    a[0] = S(0, x[..])
+    let w: []S = a[..]
+    for p in &w { let k: []u8 = x[..]
+        let z = &p.v[0]
+        z.* = 1
+        print("{k[0]}")
+    }
+}

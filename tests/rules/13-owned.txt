@@ -499,3 +499,90 @@ fn main() {
     var y = F(3)
     see(&y, { mk(4); 1 })
 }
+# 13.9 はじめに None でも、貸した先、クロージャの中、replace で入れた値を、終わりで片づける
+= x d1
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("d{n} ")
+}
+fn fill(o: &mut Option<F>) { o = Some(F(1)) }
+fn main() {
+    var o: Option<F> = None
+    fill(&o)
+    print("x ")
+}
+= x d1
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("d{n} ")
+}
+fn run(f: &fn()) { f() }
+fn main() {
+    var o: Option<F> = None
+    run(|| { o = Some(F(1)) })
+    print("x ")
+}
+= x d1
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("d{n} ")
+}
+struct S { a: Option<F>, b: u8 }
+fn main() {
+    var o = S(None, 1)
+    let was = replace(o.a, Some(F(1)))
+    print("x ")
+}
+# 13.9 match が見る名前の無い値は、その文の終わりまで。次の文では、もう無い
+= d1 d1 ok
+own struct H { s: []mut u8 } drop fin
+fn fin(h: H) { let H(s) = h
+    s[0] = 1
+    print("d{s[0]} ")
+}
+var b: [4]u8
+enum E { B(u8), A(H) }
+fn mk() -> E { return A(H(b[..])) }
+fn main() {
+    match mk() { B(_) => {}
+        _ => {}
+    }
+    match mk() { B(_) => {}
+        _ => {}
+    }
+    print("ok")
+}
+# 13.4 グローバル変数は0で始まる。それが後始末のある値になる型は書けない。Option なら None で始まる
+! 5 zeros
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f }
+enum E { A(F), B(u8) }
+var o: Option<F>
+var g: [2]E
+fn main() {
+    o = Some(F(1))
+    g[0] = B(1)
+}
+= [1]x
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("[{n}]")
+}
+enum E { B(u8), A(F) }
+var g: E
+fn main() {
+    g = A(F(1))
+    g = B(1)
+    print("x")
+}
+# 13.5 型が後から決まった変数も、分解すれば中の値だけを片づける
+= [2]x
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("[{n}]")
+}
+struct D { k: u8, f: F }
+fn main() {
+    if let Some(x) = Some(D(1, F(2))) { let D(k, _) = x }
+    print("x")
+}

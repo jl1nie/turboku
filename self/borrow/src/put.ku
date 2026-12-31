@@ -528,7 +528,7 @@ fn apart(s: ref fr.St, from: Option<ref fr.Node>) -> Option<ref fr.Node> {
         if v.how == 0 { return from }
         let k = sy.k(type_of(v))
         // What has no place goes with all its parts.
-        if from == Some(s.a.a) || k == sy.STRUCT && sy.sym(type_of(v)).flags & sy.OWN != 0 || s.val != 0 && v.name == 0 && k != sy.ENUM { gone(v, u8(s.val != 0)) }
+        if from == Some(s.a.a) || k == sy.STRUCT && sy.sym(sy.res(type_of(v))).flags & sy.OWN != 0 || s.val != 0 && v.name == 0 && k != sy.ENUM { gone(v, u8(s.val != 0)) }
         return from
     }
     if s.op != fr.INIT { return None }

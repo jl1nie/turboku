@@ -373,6 +373,7 @@ pub const ENDS: u8 = 4          // nothing, but what has an owner in it wants it
 pub const TURNS: u8 = 3         // an enum with values: they may become something else
 pub const MORE: u8 = 5          // anything that not all bytes are a value of
 pub const WRITES: u8 = 6        // a slice to write through, also where another one leads
+pub const STARTS: u8 = 8        // zeros are a value with an owner
 pub fn has(x: u8, what: u8) -> bool {
     mem.deep()
     let t = res(x)
@@ -392,7 +393,7 @@ pub fn has(x: u8, what: u8) -> bool {
     if what & 3 == 0 {
         if s.flags & FREE != 0 { return false }
         if q == STRUCT && s.flags & OWN != 0 {
-            if what == OWNER { return true }
+            if what != ENDS { return true }
             if let Some(f) = s.drops { use_(f) }
         }
     }
@@ -411,7 +412,7 @@ pub fn inner(s: ref Sym, t: u8, what: u8) -> bool {
             some = what == TURNS && values(v) != None || any_in(values(v), t, what)
             rest = behind(v)
             // Zeros are the first variant.
-            if what == NOWHERE { rest = None }
+            if what >= STARTS { rest = None }
         }
     }
     deep -= 1

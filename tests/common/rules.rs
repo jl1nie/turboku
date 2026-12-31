@@ -54,6 +54,7 @@ pub const KINDS: &[(&str, &[&str])] = &[
     ("unset", &["no value yet", "needs a value"]),
     ("value", &["gives nothing", "has no effect"]),
     ("zero", &["by 0", "by zero"]),
+    ("zeros", &["out of nothing"]),
 ];
 
 pub fn all() -> Vec<Case> {

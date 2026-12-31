@@ -366,6 +366,7 @@ fn types_of(s: ref sy.Sym) {
         sy.GLOBAL => {
             if lex.eat(':') { s.ty = ty() }
             if lex.eat('=') { s.flags |= sy.INIT }
+            if sy.has(s.ty, sy.STARTS) { spot.wrong(why.STARTS_AS_ZEROS, sy.name(s)) }
             if s.flags & sy.INIT == 0 && kinds.points(s.ty) { spot.wrong(why.HOLDS_POINTERS, sy.name(s)) }
             if s.ty == sy.VOID {
                 if s.flags & sy.INIT == 0 { spot.wrong(why.NEEDS_A_TYPE, sy.name(s)) }
