@@ -27,9 +27,12 @@ pub fn keeps(v: u8, param: bool, place: ref fr.Node, of: ref fr.Fun) {
     var how: u8 = 0
     if check.called.len == 0 { how = HIDDEN }
     if param { how |= PARAM }
-    is_in(place, u16(v) << 1 | 1)
+    let m = u16(v) << 1 | 1
+    var p = place
+    // The node may be there for others too.
+    if let Local(x, off, _) = place { p = fr.in_(x, off, place.ty, m) } else { is_in(place, m) }
     check.name(v)
-    room.keep(u16(v), place, of, check.called, how)
+    room.keep(u16(v), p, of, check.called, how)
 }
 fn is_in(e: ref fr.Node, m: u16) {
     match e {
@@ -51,8 +54,11 @@ fn mine(e: ref fr.Node) -> u16 {
     if !whole(e) || Some(room.kept(in_(e)).of) != here { return 0 }
     return in_(e)
 }
-// The same place once more.
-fn again(e: ref fr.Node) -> ref fr.Node { return fr.part(e, 0, e.ty) }
+// The same place once more. A variable is that wherever it stands.
+fn again(e: ref fr.Node) -> ref fr.Node {
+    if is_local(e) { return e }
+    return fr.part(e, 0, e.ty)
+}
 fn declare(ty: u8) -> ref fr.Var {
     var all: Option<ref fr.Var> = None
     if let Some(f) = here { all = f.all }
@@ -64,11 +70,11 @@ fn declare(ty: u8) -> ref fr.Var {
 fn all_of(v: ref fr.Var) -> ref fr.Node { return new fr.Node.Local(v.ty, v, 0, 0) }
 // A variable for a value that has none.
 fn hidden(ty: u8) -> ref fr.Node {
-    let p = all_of(declare(ty))
     let v = room.many
+    let p = new fr.Node.Local(ty, declare(ty), 0, v << 1 | 1)
     check.called = ""
     if let Some(f) = here { keeps(u8(v), false, p, f) }
-    return again(p)
+    return p
 }
 fn init(to: ref fr.Node, from: ref fr.Node) -> ref fr.St { return fr.set(to, from, true) }
 // The same, but `from` stays what it is.
@@ -112,6 +118,13 @@ fn note(k: u8, v: u16) {
 var prep: bool                  // the first time
 var points: u16
 var last_point: Option<ref fr.St> // they are linked
+// Where those of another function or closure begin.
+struct Turn { next: Option<ref Turn>, from: u16, of: ref fr.Fun } new lend.take
+var turns: Option<ref Turn>
+fn turn_to(f: Option<ref fr.Fun>) {
+    here = f
+    if prep && let Some(x) = f { turns = Some(new Turn(turns, points, x)) }
+}
 // Variables without a name that the statement at hand has made, for values with an owner.
 var temps: [32]u8
 var many: u8
@@ -127,9 +140,9 @@ fn put(at: ref fr.St, s: ref fr.St) -> ref fr.St {
     return s
 }
 fn point(at: ref fr.St) -> ref fr.St {
-    if prep && let Some(f) = here {
+    if prep {
         points += 1
-        let p = new fr.St.Point(None, fr.Point(points, false, last_point, f))
+        let p = new fr.St.Point(None, points, last_point)
         last_point = Some(p)
         return put(at, p)
     }
@@ -510,7 +523,7 @@ fn first(h: ref fr.St, maybe: bool) {
                 } else { inner(s) }
             }
             Expr(e) | Panic(e) => ex(e, true, maybe, false)
-            Point(_) => stmt(s, 0)
+            Point(n, _) => stmt(s, n)
             Loop(_) => {
                 point(at)
                 inner(s)
@@ -556,12 +569,12 @@ fn now() {
     for i in start..from {
         if let Some(c) = queue[i] {
             byte(event.CLOSURE)
-            here = queue[i]
+            turn_to(queue[i])
             starts()
             c.body = part(c.body)
+            turn_to(h)
         }
     }
-    here = h
     to = start
     from = start
     flight = n
@@ -617,7 +630,7 @@ fn list(h: ref fr.St) -> ref fr.St {
             if taken(at, s) || ready(at, s) { continue }
             at = before(at, s, mark, ended)
         }
-        if let Point(&q) = s { p = q.n }
+        if let Point(n, _) = s { p = n & ~fr.LATE }
         stmt(s, p)
         ended = false
         if let Owner(_, what) = s { ended = what == fr.OVER }
@@ -653,7 +666,7 @@ fn before(from: ref fr.St, s: ref fr.St, mark: u8, ended: bool) -> ref fr.St {
     }
     return at
 }
-fn is_late(p: ref fr.St) { if let Point(&mut q) = p { q.late = true } }
+fn is_late(p: ref fr.St) { if let Point(&mut n, _) = p { n |= fr.LATE } }
 fn begins(i: fr.Set) {
     ex(i.b, !i.stays, false, false)
     now()
@@ -780,9 +793,9 @@ fn stmt(s: ref fr.St, point: u16) {
                 _ => {}
             }
         }
-        Point(&p) => {
+        Point(_, _) => {
             byte(event.POINT)
-            num(p.n)
+            num(point)
         }
         _ => {}
     }
@@ -883,11 +896,12 @@ fn fill() {
     flags = None
     var rest = last_point
     while let Some(p) = rest {
-        let Point(&q) = p else { return }
-        rest = q.before
-        here = Some(q.of)
-        let n = q.n
-        let late = q.late
+        let Point(at, before) = p else { return }
+        rest = before
+        let n = at & ~fr.LATE
+        let late = n != at
+        while let Some(t) = turns && t.from >= n { turns = t.next }
+        if let Some(t) = turns { here = Some(t.of) }
         var to = p
         var any = false
         for i in 0..check.count {
@@ -974,6 +988,7 @@ pub fn look(all: ref fr.Fun) -> bool {
     many = 0
     points = 0
     last_point = None
+    turns = None
     flight = 0
     from = 0
     to = 0
@@ -981,7 +996,7 @@ pub fn look(all: ref fr.Fun) -> bool {
     pointer = None
     for again_ in 0..2 {
         prep = again_ == 0
-        here = Some(all)
+        turn_to(Some(all))
         said = 0
         pos = all.line
         starts()
@@ -1005,7 +1020,10 @@ pub fn look(all: ref fr.Fun) -> bool {
     for f in funs.follow(|f| f.next) {
         f.body = plain_list(f.body)
         f.ret = sy.plain(f.ret)
-        for v in fr.vars(f.all) { v.ty = sy.plain(v.ty) }
+        for v in fr.vars(f.all) {
+            v.ty = sy.plain(v.ty)
+            v.node = None
+        }
     }
     return true
 }
