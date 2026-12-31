@@ -22,7 +22,8 @@ pub const PTR: u8 = 8           // a: to what, n: 1 when that is lent to be chan
                                 // first half of a slice, 3 of one to write through; 4 when lent to
                                 // be read; REF, INSIDE and NAMED: see there
 pub const ARR: u8 = 9           // a: of what, n: how many
-pub const SLICE: u8 = 10        // a: of what, n: 1 when it may be written through
+pub const SLICE: u8 = 10        // a: of what, n: 1 when it may be written through, 2 when it is a
+                                // copy to read of one like that
 pub const TUPLE: u8 = 11        // n: how many; a: the first, b: the last or a TUPLE of the rest
 pub const STRUCT: u8 = 12       // n: its Sym; a, b: types for its parameters
 pub const ENUM: u8 = 13
@@ -371,13 +372,14 @@ pub const ARRAY: u8 = 2
 pub const ENDS: u8 = 4          // nothing, but what has an owner in it wants its functions
 pub const TURNS: u8 = 3         // an enum with values: they may become something else
 pub const MORE: u8 = 5          // anything that not all bytes are a value of
+pub const WRITES: u8 = 6        // a slice to write through, also where another one leads
 pub fn has(x: u8, what: u8) -> bool {
     mem.deep()
     let t = res(x)
     let q = table.kind[t]
     let first = table.ta[t]
     if q == TUPLE { return has(first, what) || has(table.tb[t], what) }
-    if what == TURNS && (q == SLICE || q == LIST) { return has(first, what) }
+    if (what == TURNS || what == WRITES) && (q == SLICE || q == LIST) { return what == WRITES && q == SLICE && n(t) == 1 || has(first, what) }
     if what == MORE && (q == BOOL || q == PTR || q == SLICE || q > STRUCT && q != INT) { return true }
     if q == ARR || q == LIST { return what == ARRAY || (what == VIEW || q == ARR) && has(first, what) }
     if what == NOWHERE && (q == PTR || q == FUN) { return true }

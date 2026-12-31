@@ -324,7 +324,7 @@ fn sum(i: u16, to: &mut Row) {
         k += 1
         if let Def(v, d) = e {
             if let Some(l) = v.leads && l.id != 0 { way = through(l, way) }
-            if how == event.AS_IT_WAS { how = d.how & 3 }
+            if how == event.AS_IT_WAS { how = if k == 1 && d.how & 32 != 0 { event.LOOKS } else { d.how & 3 } }
             for x in &d.srcs { lent(&to, &x.*, how, way, e.line) }
         }
         n = more_steps(n, e.from, how, way)
@@ -342,6 +342,8 @@ fn one_of(u: ref event.Use, to: &mut Row, at: u16, writes: bool) {
     }
     let of = if v.flags & event.LENT != 0 && v.ty & 96 != 32 { event.Root.Behind(v) } else { event.Root.Local(v) }
     loan(&to, of, 0, u.change || writes, at, None)
+    // It may do so through slices that are there.
+    if u.change && (v.how & event.RICH != 0 || v.ty & 111 == 107 || v.ty & 111 == 73) { loan(&to, event.Root.Behind(v), if v.flags & event.LENT != 0 { event.DEEP } else { 0 }, true, at, None) }
 }
 
 // ---- what comes across ----
@@ -435,7 +437,7 @@ fn meets(i: u16, e: ref event.Ev, v: ref event.Var) {
         }
         Def(x, d) => {
             if e.mask & mask != 0 { itself(e, v, d.srcs) }
-            if after(i, v) && x != v { row(i, e, v, true, false) }
+            if after(i, v) && x != v { row(i, e, v, d.how & 16 == 0, false) }
         }
         Call(f) => {
             if !after(i, v) { return }
@@ -671,7 +673,7 @@ fn leads(i: usize, e: ref event.Ev, change: bool) {
         var changes = change
         if let Def(_, &mut d) = e && l.change {
             d.how |= event.CHANGES
-            changes = true
+            changes = d.how & 16 == 0
         }
         if let Global(n) = l.of && changes { facts.changes(n) }
     }

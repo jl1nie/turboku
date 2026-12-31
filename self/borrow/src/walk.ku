@@ -57,7 +57,10 @@ const PTR: u8 = 8
 const SLICE: u8 = 9
 const MEMORY: u8 = 11
 const TO_READ: u8 = 32          // of a slice: it is a function that is lent
-const VIEWS: u8 = 64
+const VIEWS: u8 = 64            // of a slice: it may be written through
+const HOLDS: u8 = 32            // of a MEMORY with VIEWS: there is one to write through in it
+const COPIED: u8 = 128          // of a slice to read: it is a copy of one to write through, or with
+                                // VIEWS, there are some of those where it leads
 const HALF: u8 = 64             // of a PTR: where a slice begins; and 32 when that may change
 const TURNS: u8 = 16            // what it leads to has values that may become of another kind
 const OWNS: u8 = 128
@@ -66,6 +69,7 @@ const LED: u8 = 12              // a ref, and three more: see put.ku
 pub var nodes: u16              // the number of the first global that stands for nodes
 pub var kinds: u8               // with owners, told so far in this function
 var size: u16                   // of the last type, when it is in memory
+var inner: bool                 // it is a pointer, and where that leads are slices to write through
 var owns: Option<ref event.Own> // who cleans up what is in it
 var owners: Option<ref event.Own> // all of them in this function
 var asked: bool                 // the next type is that of the whole
@@ -73,11 +77,13 @@ var told: Option<ref event.Own> // and this is what cleans it up
 fn type() -> u8 {
     let ask = asked
     asked = false
-    let t = load.byte()
+    var t = load.byte()
+    inner = pointer(t) && (t & (HALF | STAYS) == HALF | STAYS || t & (HALF | TURNS) == HALF | TURNS)
+    if inner { t ^= if t & STAYS == 0 { TURNS } else if t & TURNS != 0 { HALF | STAYS } else { HALF } }
     var n: u16 = 0
     if t & KIND == MEMORY { n = load.word() }
     var own_: Option<ref event.Own> = None
-    if t & OWNS != 0 && !pointer(t) {
+    if owning(t) {
         let k = load.byte()
         if k == kinds {
             kinds += 1
@@ -241,9 +247,15 @@ fn in_node() -> bool {
 }
 // How what the value leads to is used by who gets it.
 fn how(t: u8) -> u8 {
-    if t & KIND == SLICE && t & TO_READ == 0 { return u8(t & VIEWS != 0) }
-    return event.AS_IT_WAS
+    if t & KIND == SLICE && t & TO_READ == 0 {
+        if t & (VIEWS | COPIED) == VIEWS | COPIED { return event.SEEN }
+        return u8(t & VIEWS != 0)
+    }
+    return if pointer(t) { event.SEEN } else { event.AS_IT_WAS }
 }
+// Whether something may be written through slices in it.
+fn opens(t: u8) -> bool { return t & KIND == SLICE && t & TO_READ == 0 && t & VIEWS != 0 || t & (KIND | VIEWS | HOLDS) == MEMORY | VIEWS | HOLDS }
+fn owning(t: u8) -> bool { return t & OWNS != 0 && !pointer(t) && t & KIND != SLICE }
 
 // ---- variables ----
 var table: []mut Option<ref event.Var>
@@ -256,6 +268,7 @@ fn variable(ty: u8, flags: u8) -> ref event.Var {
     let v = new event.Var(event.known, event.NOBODY, ty, flags, 0, 0, this(), 0, 0, 0, None, event.NOBODY, size)
     event.known = Some(v)
     if views(ty) || pointer(ty) && (flags & event.NAMED == 0 || flags & event.LENT != 0 || ty & HALF != 0) { v.how = event.TRACKED }
+    if inner && pointer(ty) { v.how |= event.RICH }
     return v
 }
 fn inside(f: ref event.Fun, off: u16) -> ref event.Var {
@@ -309,7 +322,12 @@ fn by_name(v: ref event.Var, change: bool) {
     if let Some(w) = l.base {
         foreign(w, change)
         if w.of == this() { by_name(w, change) }
-    } else if let Local(w) = l.to { foreign(w, change) }
+    } else {
+        match l.to {
+            Local(w) | Behind(w) => foreign(w, change)
+            _ => {}
+        }
+    }
 }
 fn foreign(v: ref event.Var, change: bool) { if v.of != this() { event.used(this(), v, change) } }
 
@@ -365,21 +383,26 @@ fn place(what: u8) -> u8 {
 }
 fn at(op: u8, part: u8) -> u8 {
     let t = type()
-    let n = size
+    let was = inner
+    there(op, part, t, size)
+    inner = was
+    return t
+}
+fn there(op: u8, part: u8, t: u8, n: u16) {
     if op == LOCAL {
         let k = load.num()
         let off = load.num()
         if marks { load.num() }
         offset = off
-        if t & (KIND | TO_READ) == MEMORY | TO_READ {
+        if t & (KIND | TO_READ | VIEWS) == MEMORY | TO_READ {
             it = Place(event.Root.Room(this()), 0, false, true)
-            return t
+            return
         }
         if k == shared {
             let v = inside(this(), off)
             own_place(v, off - v.off, part, t, n)
         } else if let Some(v) = table[k] { own_place(v, off, part, t, n) }
-        return t
+        return
     }
     if op == DEREF {
         let off = load.word()
@@ -389,14 +412,14 @@ fn at(op: u8, part: u8) -> u8 {
         if let Room(f) = it.of {
             let v = inside(f, off)
             own_place(v, off - v.off, part, t, n)
-            return t
+            return
         }
         if event.is_raw(it.of) && !still { raw() }
-        if part != 0 { it.part = part | it.part & event.DEEP }
+        in_field(part)
         it.whole = false
-        return t
+        return
     }
-    return outer(op, part, t)
+    outer(op, part, t)
 }
 // Of the whole program.
 fn outer(op: u8, part: u8, t: u8) -> u8 {
@@ -427,6 +450,8 @@ fn has(v: ref event.Var) {
         if v.of != this() { push(event.Root.Behind(v), event.WITHIN, event.LOOKS) }
     }
 }
+// Behind a slice in a field it stays that field.
+fn in_field(part: u8) { if part != 0 && it.part & 127 == 0 { it.part |= part } }
 fn raw() { if !event.trusted { judge.unsafe_() } }
 fn in_room() -> bool {
     if let Room(_) = it.of { return true }
@@ -456,7 +481,7 @@ fn leads(op: u8, part: u8) -> u8 {
             return t
         }
         address(load.byte())
-        if part != 0 && !in_room() { it.part = part | it.part & event.DEEP }
+        if !in_room() { in_field(part) }
         // An address that was a number on the way.
         if !pointer(t) && !event.trusted { it.of = event.Root.Raw }
         return t
@@ -474,9 +499,10 @@ fn leads(op: u8, part: u8) -> u8 {
 fn moved(op: u8, t: u8) -> u8 {
     if op == ADDR {
         if marks { load.byte() }
-        place(load.byte())
+        rich = opens(place(load.byte()))
         return t
     }
+    rich = false
     if op == DO { block() }
     if op == ELEM {
         load.num()
@@ -485,6 +511,7 @@ fn moved(op: u8, t: u8) -> u8 {
     address(load.byte())
     if op == DO { return t }
     let p = it
+    let rich_ = rich
     if let Room(f) = p.of {
         // It is one of the variables there: ADD of a number.
         load.byte()
@@ -496,7 +523,15 @@ fn moved(op: u8, t: u8) -> u8 {
     }
     drop(load.byte())
     it = p
+    rich = rich_
     return t
+}
+var rich: bool                  // there are slices to write through in the place whose address it is
+// Of an address that somebody gets.
+fn taken(op: u8, t: u8) -> u8 {
+    moved(op, t)
+    if rich { through(&it, true) }
+    return lend(t)
 }
 // A place that was VIA a variable is where that leads, if anybody knows.
 fn known() {
@@ -514,7 +549,8 @@ fn follow(t: u8) {
         return
     }
     if in_room() { return }
-    if let Local(v) = it.of && pointer(v.ty) {
+    // Of a large value that was given this is only the way to it.
+    if let Local(v) = it.of && pointer(v.ty) && (it.whole || !given(v)) {
         if v.flags & event.ENV != 0 && let Some(f) = v.of.up {
             it = Place(event.Root.Room(f), 0, false, false)
             return
@@ -532,10 +568,17 @@ fn follow(t: u8) {
     }
     // A slice: only one to write through has something of its own that may change.
     it.solid = t & 32 == 0
-    if it.solid { it.of = event.Root.Nothing }
+    if it.solid && !inner { it.of = event.Root.Nothing }
     match it.of {
         Solid(_) => it.of = event.Root.Nothing
-        Local(v) => it.of = event.Root.Behind(v)
+        Local(v) => {
+            it.of = event.Root.Behind(v)
+            // One to read that lies in a variable: what is done with what it leads to is done there.
+            if it.solid && v.no == 0 && !pointer(v.ty) && v.ty & KIND == SLICE {
+                it.of = event.Root.Via(v)
+                it.part = event.DEEP
+            }
+        }
         _ => it.part |= event.DEEP
     }
 }
@@ -590,13 +633,15 @@ fn lend(t: u8) -> u8 {
     if t & (KIND | HALF | 32) == PTR | 32 && solid { judge.only() }
     return t
 }
-fn through(p: &Place) {
+// Another way to what slices in that place lead to.
+fn through(p: &Place, change: bool) {
     match p.of {
-        Local(v) => push(event.Root.Behind(v), p.part, event.WRITES)
-        Behind(_) | Global(_) => push(p.of, p.part | event.DEEP, event.WRITES)
+        Local(v) => push(event.Root.Behind(v), p.part, u8(change))
+        Behind(_) | Global(_) => push(p.of, p.part | event.DEEP, u8(change))
         _ => {}
     }
 }
+fn also(p: &Place, t: u8) { if opens(t) || t & (KIND | TO_READ | COPIED) == SLICE | COPIED { through(&p, opens(t)) } }
 var stays: bool                 // what comes goes to where it outlives the function
 fn parts_of(from: u8, stay: bool) {
     load.num()
@@ -619,7 +664,7 @@ fn cast(t: u8, part: u8, from: u8) {
     }
     address(next)
     offset = 0
-    if part != 0 { it.part = part | it.part & event.DEEP }
+    in_field(part)
     lend(t)
     // `&p.*` is made of p alone; all else was written with `as`.
     direct = direct && next == LOCAL
@@ -647,6 +692,7 @@ fn ex(what: u8) -> u8 {
     empty = false
     made = false
     source = OTHER
+    rich = false
     if op == USED {
         load.byte()
         return ex(load.byte())
@@ -659,7 +705,7 @@ fn ex(what: u8) -> u8 {
             literal(op, t & KIND)
             return t
         }
-        ADDR => return lend(moved(op, t))
+        ADDR => return taken(op, t)
         CAST => {
             cast(t, part, from)
             return t
@@ -673,13 +719,13 @@ fn ex(what: u8) -> u8 {
         }
         DO => {
             let was = reading
-            reading = t & (KIND | VIEWS | TO_READ) == SLICE
+            reading = if t & (KIND | TO_READ) == SLICE { how(t) } else { event.WRITES }
             block()
             reading = was
             ex(load.byte())
             return t
         }
-        ELEM | ADD | SUB => if pointer(t) { return lend(moved(op, t)) }
+        ELEM | ADD | SUB => if pointer(t) { return taken(op, t) }
         _ => {}
     }
     operands(op)
@@ -721,8 +767,8 @@ fn copied(from: u8, p: &Place, t: u8) -> bool {
         // in, which may get another value now. What is only read stays as it is.
         top = from
         if let Via(v) = p.of { push(event.Root.From(v), 0, 0) }
-        direct = !is_global(it.of) || t & (KIND | VIEWS) != SLICE
-        if direct { push(it.of, it.part | event.DEEP, how(t) & 1) }
+        direct = !is_global(it.of) || t & (KIND | VIEWS | COPIED) != SLICE
+        if direct { push(it.of, it.part | event.DEEP, u8(opens(t))) }
         source = COPY
         return true
     }
@@ -732,6 +778,7 @@ fn copied(from: u8, p: &Place, t: u8) -> bool {
         use_(w)
         push(event.Root.From(v), 0, 0)
         push_value(w)
+        also(&it, t)
     }
     it = p
     return false
@@ -746,7 +793,7 @@ fn loaded(from: u8, op: u8, part: u8) -> u8 {
     // A number has nothing of anybody else.
     if t & KIND < PTR { p.whole = true }
     let writes = t & (KIND | HALF | 32) == PTR | HALF | 32 || how(t) == event.WRITES
-    let own_ = t & OWNS != 0 && !pointer(t)
+    let own_ = owning(t)
     if own_ { goes_away(&p, whole) }
     // What is behind a pointer has what the variable has to which that leads. A copy that nobody
     // writes through does not look at the variable.
@@ -755,7 +802,7 @@ fn loaded(from: u8, op: u8, part: u8) -> u8 {
     touch(&p, own_)
     if top == from { top = all }
     solid = false
-    if let Local(v) = p.of && t & OWNS != 0 { giving |= lets_go(v) }
+    if let Local(v) = p.of && own_ { giving |= lets_go(v) }
     if led(t) {
         source = COPY
         if let Local(v) = p.of && v.how & event.TRACKED != 0 { return t }
@@ -770,8 +817,9 @@ fn loaded(from: u8, op: u8, part: u8) -> u8 {
 fn lying(from: u8, t: u8, p: &Place, writes: bool, own_: bool) -> u8 {
     var keeps = views(t)
     var direct_ = false
-    if let Local(v) = p.of && pointer(v.ty) {
+    if let Local(v) = p.of && pointer(v.ty) && !given(v) {
         direct_ = true
+        rich = v.how & event.RICH != 0
         if pointer(t) {
             keeps = v.how & event.TRACKED != 0
             solid = v.how & event.FIXED != 0 || v.ty & (HALF | 32) == HALF
@@ -783,7 +831,7 @@ fn lying(from: u8, t: u8, p: &Place, writes: bool, own_: bool) -> u8 {
     if !direct_ {
         if t & (KIND | HALF | 32) == PTR | HALF { solid = true }
         // Another way to change the same.
-        if writes { through(&p) }
+        if writes { through(&p, true) } else { also(&p, t) }
     }
     direct = keeps
     source = COPY
@@ -806,14 +854,15 @@ pub fn around(id: u16, or: ref event.Fun) -> ref event.Fun {
     return or
 }
 var value: bool                 // the function whose address was read last was a value before
-var reading: bool               // in what is done for a slice that is only read
+// In what is done for a slice that is only read: how that is used.
+var reading: u8 = 1
 fn pair(t: u8) -> u8 {
     let from = top
     let op = load.byte()
     direct = false
     // A part of what a pointer leads to: nothing is read yet, but later nobody could tell.
     if pointer(ex(op)) && !direct && op != STR && t & TO_READ == 0 { raw() }
-    if how(t) == event.WRITES && !reading && source == LEND && let Some(v) = lent_in { foreign(v, true) }
+    if how(t) == event.WRITES && reading == event.WRITES && source == LEND && let Some(v) = lent_in { foreign(v, true) }
     let s = solid
     let text = empty
     last = 1
@@ -865,10 +914,10 @@ fn argument() -> ref Arg {
     let u = ex(load.byte())
     let a = new Arg(None, None, was, top, how(u), views(u) && u & (KIND | TO_READ) != SLICE | TO_READ, u & TURNS != 0, passed, None)
     if pointer(u) {
-        a.how = u8(u & (HALF | 32) == 32)
-        if a.how != 0 && source == LEND && let Some(v) = lent_in { foreign(v, true) }
-        a.leads = made || a.how != 0
-        if made && a.how != 0 && let Local(v) = it.of { a.mark = Some(v) }
+        a.how = if u & (HALF | 32) == 32 { event.WRITES } else if rich { event.SEEN } else { event.LOOKS }
+        if a.how == event.WRITES && source == LEND && let Some(v) = lent_in { foreign(v, true) }
+        a.leads = made || a.how == event.WRITES || source == LEND && a.from != a.to
+        if made && a.how == event.WRITES && let Local(v) = it.of { a.mark = Some(v) }
     }
     // Of what is lent only the address was taken: it counts from the call on.
     if a.from != top && !(pointer(u) && made) {
@@ -949,7 +998,7 @@ fn call(op: u8) -> u8 {
         if let Some(v) = a.mark { holds(v) }
         rest = a.next
     }
-    solid = how(t) == event.LOOKS
+    solid = t & KIND == SLICE && how(t) != event.WRITES
     made = false
     source = OTHER
     if !views(t) {
@@ -957,7 +1006,7 @@ fn call(op: u8) -> u8 {
         return t
     }
     leads_into(first, mask)
-    if op == CALL { push(event.Root.Static(what), 0, event.LOOKS) }
+    if op == CALL { push(event.Root.Static(what), 0, u8(opens(t))) }
     push_value(named(from, how(t)))
     return t
 }
@@ -1049,8 +1098,9 @@ fn begins(v: ref event.Var, from: u8, whole: bool) {
     if v.how & event.TRACKED != 0 {
         var h = how(v.ty)
         // What is done through a pointer counts where it is done.
-        if pointer(v.ty) { h = event.LOOKS }
-        if reading && h == event.WRITES && v.name == event.NOBODY { h = event.LOOKS }
+        if pointer(v.ty) { h = if v.how & event.RICH != 0 { event.SEEN } else { event.LOOKS } }
+        if h == event.WRITES && v.name == event.NOBODY { h = reading }
+        if h == event.SEEN { h = event.KEPT }
         // A parameter goes to where closures find it: it is still the same one.
         if v.off != event.NOBODY && top != from && let Value(w) = stack[from].of { v.no = w.no }
         define(v, from, h, whole)
@@ -1068,7 +1118,7 @@ fn keeps(v: ref event.Var, p: &Place, from: u8, through: bool, view: bool) {
                 if !through { foreign(w, true) }
                 keep(v, false, Some(w))
             }
-            define(w, from, event.AS_IT_WAS, p.whole)
+            define(w, from, if pointer(w.ty) { event.KEPT } else { event.AS_IT_WAS }, p.whole)
         }
         Global(_) => keep(v, view, None)
         Behind(w) => keep(v, view, Some(w))
@@ -1344,7 +1394,7 @@ pub fn function(f: ref event.Fun) {
     stack = room.stack()
     top = 0
     still = false
-    reading = false
+    reading = event.WRITES
     breaks = 0
     goes_on = 0
     // Not all of it is an event yet; 0 is no place to go back to.
@@ -1424,7 +1474,7 @@ fn began(v: ref event.Var) {
     v.how |= event.TRACKED
     var part: u8 = 0
     if !views(v.ty) { part = event.WITHIN }
-    push(event.Root.Behind(v), part, how(v.ty) & 1)
+    push(event.Root.Behind(v), part, u8(opens(v.ty)))
     define(v, 0, event.AS_IT_WAS, true)
 }
 // What is behind a function with owners is of no interest, but for the types of large parameters.

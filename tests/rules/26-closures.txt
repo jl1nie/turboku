@@ -523,3 +523,14 @@ fn main() {
  let p = &s
  p.v = t
  print("{s.v.len}") }) }
+# 26.3 クロージャーが構造体の中の []mut を通して書いても、元が変わる
+! 7 borrow
+struct S { n: u8, v: []mut u8 }
+fn run(f: &fn()) { f() }
+fn main() {
+    var x: [2]u8
+    var s = S(0, x[..])
+    let k: []u8 = s.v
+    run(|| { s.v[0] = 1 })
+    print("{k[0]}")
+}
