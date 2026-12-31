@@ -910,7 +910,7 @@ impl Cx {
         ir::SIG + n
     }
     /// Offsets of the values of a struct or of one variant, and the size of the whole type.
-    fn layout(&self, t: &Ty, variant: Option<usize>, line: u32) -> Res<(Vec<u32>, u32)> {
+    pub(crate) fn layout(&self, t: &Ty, variant: Option<usize>, line: u32) -> Res<(Vec<u32>, u32)> {
         let place = |f: &[Ty], start: u32, a: &[Ty]| -> Res<(Vec<u32>, u32)> {
             let (mut o, mut at) = (Vec::new(), start);
             for t in f {
