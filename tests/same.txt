@@ -15,3 +15,4 @@ own.rs = self/borrow/src/owner.ku, not yet: ku-borrow still judges in its old wa
 trace.rs = self/borrow/src/trace.ku, not yet: ku-borrow still judges in its old way
 types.rs = self/tree/src/types.ku, not yet: ku-borrow still judges in its old way
 views.rs = self/borrow/src/views.ku, not yet: ku-borrow still judges in its old way
+shown.rs = self/show/src/shown.ku, not yet: it comes with the test that compares what both saw
