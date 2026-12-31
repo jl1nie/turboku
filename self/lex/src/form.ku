@@ -371,6 +371,7 @@ fn unary() {
     var one = false
     if arm && lex.tok == token.NAME { one = large() }
     primary(all)
+    if busy && (token.sign(lex.tok) != 18 || is_behind(lex.tok)) { is_part() }
     loop {
         match lex.tok {
             token.AT => put.take()
