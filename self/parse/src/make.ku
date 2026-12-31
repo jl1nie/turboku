@@ -64,31 +64,33 @@ fn init(to: ref fr.Node, from: ref fr.Node) -> ref fr.St {
     return gets(fr.INIT, to, from)
 }
 // A pointer that leads to what another one leads to, which may be only to read.
-pub fn goes_on(to: ref fr.Node, from: ref fr.Node) {
-    if from.ty != fr.LIT && kind(from) == sy.PTR && fr.as_var(to.a).lo == 0 && leads_to_read(from) { fr.as_var(to.a).lo = 4 }
-}
-// Whether a place is reached only for reading. Then a slice there is one to read, whatever it was
-// made for.
-fn is_read(n: ref fr.Node) -> bool { return n.op == fr.DEREF && n.a.op != fr.OFF && leads_to_read(n.a) }
-fn leads_to_read(p: ref fr.Node) -> bool {
-    mem.deep()
-    var e = p
+pub fn goes_on(to: ref fr.Node, from: ref fr.Node) { if is_read(from) { fr.as_var(to.a).lo = 4 } }
+// Whether a place is reached only for reading, or that is where an address leads.
+fn is_read(n: ref fr.Node) -> bool {
+    var e = n
     loop {
-        if kind(e) == sy.PTR && sy.n(sy.res(e.ty)) & 2 != 0 { return sy.n(sy.res(e.ty)) & 1 == 0 }
+        var v = e
+        let t = if e.ty == fr.LIT { 0 } else { sy.res(e.ty) }
+        if sy.k(t) == sy.PTR && sy.n(t) & 2 != 0 { return sy.n(t) & 1 == 0 }
         match e.op {
-            fr.ADD | fr.SUB | fr.ELEM | fr.CAST => e = e.a
-            fr.DO => e = fr.as_do(e).b
-            fr.ADDR => return is_read(e.a)
-            _ => {
-                if !is_place(e) { return false }
-                let Some(v) = variable_at(e) else { return false }
-                return v.flags & fr.VREAD != 0 || v.lo == 4
+            fr.DEREF | fr.ADD | fr.SUB | fr.ELEM | fr.CAST | fr.ADDR => {
+                e = e.a
+                continue
             }
+            fr.DO => {
+                e = fr.as_do(e).b
+                continue
+            }
+            fr.LOCAL => v = e.a
+            fr.OFF => v = fr.as_two(e).b
+            _ => return false
         }
+        return fr.as_var(v).flags & fr.VREAD != 0 || fr.as_var(v).lo == 4
     }
     return false
 }
-// The type t of what lies in a place, for who gets it from there.
+// The type t of what lies in a place, for who gets it from there: a slice is one to read if the place is
+// reached only for reading, whatever it was made for.
 pub fn found_in(n: ref fr.Node, t: u8) -> u8 {
     if sy.k(t) != sy.SLICE || sy.n(sy.res(t)) == 0 || !is_place(n) || !is_read(n) { return t }
     return sy.make(sy.SLICE, sy.to(t), 0, 0)
@@ -135,14 +137,14 @@ pub fn typed(n: ref fr.Node) -> u8 { return sy.res(n.ty) }
 pub fn firm(n: ref fr.Node) {
     if n.op == fr.CHAIN || n.op == fr.RANGE { spot.bad(why.A_CHAIN_IS) }
     if n.op == fr.PLACES { spot.bad(why.NEEDS_SOMETHING_IN) }
-    if n.ty == fr.LIT { n.ty = sy.fresh(sy.INT, 0, 0, big(n)) }
+    if n.ty == fr.LIT { n.ty = sy.open(big(n)) }
 }
 pub fn agree(n: ref fr.Node, t: u8) -> bool {
     let k = sy.k(t)
     if k == sy.ANY { firm(n) }
     if n.ty == fr.LIT {
         if !kinds.is_int(t) { return false }
-        if k == sy.INT { sy.table.tn[sy.res(t)] |= big(n) }
+        if k == sy.INT { sy.holds(sy.res(t), big(n)) }
         n.ty = t
         return true
     }
@@ -170,7 +172,6 @@ pub fn none(o: ref fr.Node) -> ref fr.Node {
 }
 pub fn held(o: ref fr.Node) -> ref fr.Node { return part(o, u16(sy.niche(o.ty) == 0), sy.to(o.ty)) }
 pub fn declare(ty: u8, n: u16, flags: u8) -> ref fr.Var {
-    if n != 0 && sy.has(ty, sy.SOLO) { sy.owns = true }
     let v = variable(ty, n, flags)
     fr.fun.vars = Some(v)
     if let Some(k) = fr.fun.newest { k.more = fr.fun.vars } else { fr.fun.all = fr.fun.vars }
@@ -251,9 +252,7 @@ pub fn given(n: ref fr.Node, out: &mut List) -> ref fr.Node { return keep(n, &ou
 fn keep(n: ref fr.Node, out: &mut List, looks: bool) -> ref fr.Node {
     mem.deep()
     firm(n)
-    // One that is only looked at is one to read from here on.
-    let t = sy.res(n.ty)
-    let v = fr.local(fresh(if sy.k(t) == sy.SLICE && sy.n(t) == 2 { sy.make(sy.SLICE, sy.to(t), 0, 0) } else { n.ty }, 0))
+    let v = fr.local(fresh(n.ty, 0))
     if looks { bind(&out, v, n) } else { starts(&out, v, n) }
     return v
 }
@@ -304,7 +303,7 @@ pub fn leaves(e: ref fr.Node, place: bool) { if place && variable_of(e) == None 
 pub fn stay(l: &mut List, old: Option<ref fr.Var>) {
     var rest = fr.fun.vars
     while let Some(v) = rest && rest != old {
-        if v.name != 0 && (sy.owns || v.flags & fr.VADDR != 0) { add(&l, does(fr.OVER, fr.local(v))) }
+        if v.name != 0 && (v.flags & fr.VADDR != 0 || sy.owns && (v.lo == 2 || sy.k(v.ty) == sy.ANY || sy.moves(v.ty))) { add(&l, does(fr.OVER, fr.local(v))) }
         rest = v.next
     }
     fr.fun.vars = old

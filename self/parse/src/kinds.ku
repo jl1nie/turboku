@@ -30,7 +30,7 @@ pub fn of_ret(n: ref fr.Ret) -> ref fr.St { return ((&n) as *ref fr.St).* }
 
 // ---- what only this stage asks of types ----
 // ANY or INT, until more is known.
-pub fn unknown(k: u8) -> u8 { return sy.fresh(k, 0, 0, 0) }
+pub fn unknown(k: u8) -> u8 { return if k == sy.INT { sy.open(0) } else { sy.fresh(k, 0, 0, 0) } }
 pub fn ptr(t: u8) -> u8 { return sy.make(sy.PTR, t, 0, 0) }
 pub fn is_int(t: u8) -> bool {
     let x = sy.k(t)

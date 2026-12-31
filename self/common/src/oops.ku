@@ -28,6 +28,11 @@ pub fn end() -> ! {
     if caught && count < 10 { catch.back(&catch.place) }
     finish()
 }
+// The same without one: the function is to be read once more.
+pub fn again() -> ! {
+    catch.back(&catch.place)
+    finish()
+}
 pub fn finish() -> ! {
     // Its name is the shortest of all, so there is room.
     next.beside(me, "ku-lex")

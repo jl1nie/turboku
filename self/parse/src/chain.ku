@@ -27,7 +27,7 @@ pub fn count_up(n: u16, a: ref fr.Node, b: ref fr.Node, r: ref fr.Loop, l: &mut 
     var flags: u8 = 0
     let k = below(a, b)
     if k != 0 && fr.how(b) == 0 {
-        if b.val > 32768 && sy.k(t) == sy.INT { sy.table.tn[sy.res(t)] = 1 }
+        if b.val > 32768 && sy.k(t) == sy.INT { sy.holds(sy.res(t), 1) }
         if k == 2 {
             r.op = fr.UNTIL
             from = a.val

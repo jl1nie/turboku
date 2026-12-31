@@ -5,7 +5,7 @@ use proc
 use str
 use con
 fn bad(what: []u8, e: u8) { print("BAD {what}: {e} {os.strerror(e)}\n") }
-fn ok(what: []u8, r: Result<u16, u8>) { match r { Ok(n) => print("{what} {n}\n"), Err(e) => bad(what, e) } }
+fn ok(what: []u8, r: Result<usize, u8>) { match r { Ok(n) => print("{what} {n}\n"), Err(e) => bad(what, e) } }
 fn show(name: []u8) {
     var s = os.Stat(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
     match os.stat(name, &s) {
@@ -92,7 +92,7 @@ fn children() -> Result<u16, u8> {
     print("code {e.code} signal {e.signal}\n")
     let l = proc.listen(list[..2])?
     var t: [64]u8
-    var all: u16 = 0
+    var all: usize = 0
     loop {
         let n = proc.read(&l, &t)?
         if n == 0 { break }

@@ -181,3 +181,42 @@ fn public_parts_are_enough() {
         assert!(n > 0)
     }
 }
+/// Every program of this repository but the compiler itself, which `selfhost` builds: also those that no other
+/// test runs by itself, as they need a machine for it.
+#[test]
+fn every_program_here_compiles() {
+    fn walk(d: &Path, out: &mut Vec<PathBuf>) {
+        for e in fs::read_dir(d).unwrap() {
+            let p = e.unwrap().path();
+            let n = p.file_name().unwrap().to_string_lossy();
+            if p.is_dir() {
+                if !n.starts_with('.') && n != "target" && n != "build" && (n != "self" || d != Path::new(env!("CARGO_MANIFEST_DIR"))) { walk(&p, out) }
+            } else if n.ends_with(".ku") {
+                out.push(p.clone())
+            }
+        }
+    }
+    let mut all = vec![];
+    walk(Path::new(env!("CARGO_MANIFEST_DIR")), &mut all);
+    let (mut many, mut bad) = (0, vec![]);
+    for p in all {
+        let src = fs::read_to_string(&p).unwrap();
+        if !src.lines().any(|l| l.starts_with("fn main(") || l.starts_with("pub fn main(")) { continue }
+        many += 1;
+        let dir = p.parent().unwrap().to_path_buf();
+        if let Some(top) = dir.parent()
+            && top.join("ku.toml").exists()
+        {
+            if let Err(e) = Project::open(top).and_then(|p| p.check(&Default::default())) { bad.push(format!("{}: {e}", p.display())) }
+            continue;
+        }
+        // One of the two has what it uses.
+        let r = ["multicomp", "fuzix"].map(|t| {
+            let t = project::target(t).unwrap();
+            modules::load(p.file_name().unwrap().to_str().unwrap(), &src, &Places { dirs: vec![dir.clone()], target: t.files, ..Default::default() }).and_then(|m| ku::check(&m))
+        });
+        if let [Err(_), Err(e)] = r { bad.push(format!("{}: {e}", p.display())) }
+    }
+    assert!(many > 40, "only {many} programs");
+    assert!(bad.is_empty(), "{}", bad.join("\n"))
+}

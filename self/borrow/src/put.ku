@@ -268,10 +268,22 @@ fn dropped(t: u8, f: ref sy.Sym) {
     if goes && let Some(g) = sy.sym(t).more { n(image.id(g)) }
     type(f.ty)
 }
+// Whether two types are laid out alike. Not with `unify`: that would decide an integer that is still
+// open, after its size has been used.
+fn same(x: u8, y: u8) -> bool {
+    mem.deep()
+    let a = sy.res(x)
+    let b = sy.res(y)
+    if a == b { return true }
+    let k = sy.sure(a)
+    if k == sy.ANY || sy.sure(b) == sy.ANY { return true }
+    if k != sy.sure(b) || k != sy.PTR && k >= sy.PTR && sy.n(a) != sy.n(b) { return false }
+    return k < sy.PTR || same(sy.to(a), sy.to(b)) && same(sy.other(a), sy.other(b))
+}
 // The number of such a type, and the first time what is in it.
 fn owner(t: u8) {
     var i: u8 = 0
-    while i != kinds && !sy.unify(shapes[i], t) { i += 1 }
+    while i != kinds && !same(shapes[i], t) { i += 1 }
     b(i)
     if i != kinds { return }
     if i == 32 { spot.bad(why.TOO_MANY_AT) }
@@ -325,7 +337,7 @@ fn looks_after(l: Option<ref fr.Var>) {
 // Which of them a place is in, and whether it is all of it.
 fn which(e: ref fr.Node) {
     if !sy.owns { return }
-    if let Some(v) = holder(e) && v.how != 0 { n(u16(v.how) << 1 | u16(e.val == 0 && sy.unify(e.ty, type_of(v)))) } else { b(0) }
+    if let Some(v) = holder(e) && v.how != 0 { n(u16(v.how) << 1 | u16(e.val == 0 && same(e.ty, type_of(v)))) } else { b(0) }
 }
 pub fn spell(n: u16) {
     file.text(spot.spell(n))

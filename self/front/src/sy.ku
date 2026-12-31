@@ -163,6 +163,44 @@ pub fn file(s: ref Sym) -> u8 {
 }
 
 // ---- types ----
+// An integer that is not decided yet is counted as two bytes where a part behind it gets its place. If it
+// turns out to be of another size, the function is read once more, and this one has that size from where
+// it begins: by its number among those of the function, which is in tb.
+const LAID: u16 = 8
+const BYTE: u16 = 16            // of an INT: it will be of one byte
+const LATE: u8 = 8
+struct Late { no: u8, n: u16 }
+var late: [LATE]Late
+var lates: u8
+var ints: u8
+pub var more: bool              // it is read once more
+// Before a function: the next one, or the same again.
+pub fn begins() {
+    if !more { lates = 0 }
+    more = false
+    ints = 0
+}
+pub fn open(big: u16) -> u8 {
+    let t = fresh(INT, 0, 0, big)
+    if brief && ints != 255 {
+        ints += 1
+        table.tb[t] = ints
+        for l in &late[..lates] { if l.no == ints { table.tn[t] |= l.n } }
+    }
+    return t
+}
+// It has to hold a number like this too, or is of one byte.
+pub fn holds(t: u8, big: u16) {
+    let n = table.tn[t]
+    if n & LAID != 0 && big & ~n & (6 | BYTE) != 0 {
+        if lates == LATE || table.tb[t] == 0 { spot.bad(why.TOO_MANY_AT) }
+        late[lates] = Late(table.tb[t], big & (6 | BYTE))
+        lates += 1
+        more = true
+        oops.again()
+    }
+    table.tn[t] |= big
+}
 pub fn fresh(k: u8, a: u8, b: u8, n: u16) -> u8 {
     if types == temps { spot.bad(why.TOO_MANY_TYPES) }
     if brief { temps -= 1 }
@@ -210,7 +248,8 @@ pub fn k(t: u8) -> u8 { return table.kind[res(t)] }
 pub fn sure(t: u8) -> u8 {
     let x = k(t)
     if x != INT { return x }
-    let n = table.tn[res(t)]
+    let n = table.tn[res(t)] & ~LAID
+    if n & BYTE != 0 { return U8 }
     if n & 4 != 0 { return I32 }
     if n & 2 != 0 { return U32 }
     if n != 0 { return U16 }
@@ -228,6 +267,11 @@ fn link(t: u8, as_: u8) -> bool {
     table.ta[t] = as_
     return true
 }
+// The same; of an integer its size may have been asked for.
+fn decided(t: u8, as_: u8) -> bool {
+    if table.kind[t] == INT && as_ < 10 && size(as_) != 2 { holds(t, if as_ < U16 { BYTE } else { 6 }) }
+    return link(t, as_)
+}
 pub fn unify(x: u8, y: u8) -> bool {
     mem.deep()
     let a = res(x)
@@ -235,10 +279,13 @@ pub fn unify(x: u8, y: u8) -> bool {
     if a == b { return true }
     let p = table.kind[a]
     let q = table.kind[b]
-    if p == ANY || p == INT && q >= U8 && q <= I32 { return link(a, b) }
+    if p == ANY || p == INT && q >= U8 && q <= I32 { return decided(a, b) }
     if q == ANY || q == INT && (p >= U8 && p <= I32 || p == INT) {
-        if p == INT { table.tn[a] |= n(b) }
-        return link(b, a)
+        if p == INT && q == INT {
+            holds(a, n(b))
+            holds(b, n(a))
+        }
+        return decided(b, a)
     }
     if p != q || p < PTR || p != PTR && n(a) != n(b) || p == PARAM { return false }
     if !unify(table.ta[a], table.ta[b]) { return false }
@@ -331,6 +378,7 @@ pub var deep: u8
 pub fn size(x: u8) -> u16 {
     let t = res(x)
     let q = sure(t)
+    if table.kind[t] == INT { table.tn[t] |= LAID }
     if q < U16 { return u16(q != VOID) }
     if q <= I16 || q == PTR || q == FUN { return 2 }
     if q <= I32 || q == SLICE || q == CLO { return 4 }

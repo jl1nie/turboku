@@ -154,7 +154,6 @@ pub fn parameter(n: u16, ty: u8, how: u8) {
         flags = fr.VLENT | fr.VPARAM
         if how == sy.READ { flags |= fr.VREAD }
     }
-    if how == 0 && sy.has(ty, sy.SOLO) { sy.owns = true }
     let v = make.declare(t, n, flags)
     // A large one that comes by value.
     if how == 0 { v.lo = 1 }

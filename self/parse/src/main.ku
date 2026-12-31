@@ -27,6 +27,7 @@ use oops
 // The one at hand; not in main, as a mistake leads back there.
 var at: u16
 var whole: u8                   // on the way through what may be unused: turns that are left
+var hand: u16                   // the one that was read last
 // Reads what is used and writes it, until nothing new comes up.
 fn all_used(last: u16) {
     while sy.todo != 0 || whole != 0 {
@@ -45,6 +46,8 @@ fn all_used(last: u16) {
         if s.flags & (sy.USED | sy.DONE) != sy.USED { continue }
         s.flags |= sy.DONE
         sy.todo -= 1
+        hand = syms.number(s)
+        sy.begins()
         mem.clear()
         sy.temps = u8(sy.TYPES)
         decl.now(s)
@@ -119,6 +122,12 @@ fn main(args: []mut *u8) -> u8 {
     mem.settle()
     oops.caught = true
     catch.keep(&catch.place)
+    if sy.more {
+        at = hand
+        let s = sy.of(at)
+        s.flags &= ~sy.DONE
+        sy.todo += 1
+    }
     decl.again(last)
     stmt.again()
     put.again()

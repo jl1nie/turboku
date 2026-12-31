@@ -264,7 +264,9 @@ fn this() -> ref event.Fun {
     if let Some(f) = event.now { return f }
     say.bad("there is no function")
 }
-fn variable(ty: u8, flags: u8) -> ref event.Var {
+fn variable(t: u8, flags: u8) -> ref event.Var {
+    // One that is only looked at is one to read from here on.
+    let ty = if t & (KIND | VIEWS | TO_READ) == SLICE | VIEWS | TO_READ { t ^ (VIEWS | TO_READ) } else { t }
     let v = new event.Var(event.known, event.NOBODY, ty, flags, 0, 0, this(), 0, 0, 0, None, event.NOBODY, size)
     event.known = Some(v)
     if views(ty) || pointer(ty) && (flags & event.NAMED == 0 || flags & event.LENT != 0 || ty & HALF != 0) { v.how = event.TRACKED }
