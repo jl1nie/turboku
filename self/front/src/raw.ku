@@ -59,7 +59,7 @@ fn begin_of(name: *u8) -> usize {
 // Before anything else is kept.
 pub fn start() {
     // ku-borrow has something of its own before all that: see image.common there.
-    let from = max(max(begin_of("ku-parse"), begin_of("ku-borrow") + 320), mem.begin())
+    let from = max(max(begin_of("ku-parse"), begin_of("ku-borrow") + 512), mem.begin())
     mem.keep(from - mem.begin())
     spot.all.from = u16(from)
 }

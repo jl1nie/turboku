@@ -85,6 +85,7 @@ fn main(args: []mut *u8) -> u8 {
     file.start(args[3])
     file.word(0)
     spot.file = 1
+    spot.line = 1
     let Some(main) = syms.find(1, token.MAIN) else { spot.bad(why.THERE_IS_NO_FN) }
     sy.use_(main)
     at = syms.number(main)
