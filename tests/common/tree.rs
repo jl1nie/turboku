@@ -188,7 +188,7 @@ impl Prog {
             T::Struct(n) | T::Enum(n) => format!("Y{n}"),
             T::Opt(t) => format!("Option<{}>", self.ty(t)),
             T::Tup(l) => format!("({})", l.iter().map(|t| self.ty(t)).collect::<Vec<_>>().join(", ")),
-            T::Ref(t) => format!("ref {}", self.ty(t)),
+            T::Ref(t) => format!("Shared<{}>", self.ty(t)),
             T::Own => "File".into(),
             T::Fun(a, r) => format!("fn({}){}", a.iter().map(|t| self.ty(t)).collect::<Vec<_>>().join(", "), if **r == T::None { String::new() } else { format!(" -> {}", self.ty(r)) }),
             T::Lent(m, t) => format!("&{}{}", if *m { "mut " } else { "" }, self.ty(t)),

@@ -263,7 +263,7 @@ The trees of the compiler were linked by `*T` in files with `unsafe`. Two kinds 
 | Question | Compared | Taken, and why |
 |---|---|---|
 | Where the memory comes from | An array; a declaration `arena`; a function named by the type | A function. The language needs to know nothing about how memory is kept, and the definition has the same form as `drop close` and `next step` |
-| How to write the type | `ref T`; the name of the type alone | `ref T`. It can be seen that a copy leads to the same node |
+| How to write the type | A word in front of the type; the name of the type alone; `Shared<T>` | `Shared<T>`. It can be seen that a copy leads to the same node. It is the name of a type like `Option<T>`, so no word is taken from the names of the program |
 | Fields that all variants have | Written in each variant; once, in front | In front. They are at one place, so they are read without asking which variant it is |
 | Changing what is in a node | Marked in the definition; `&mut` in the pattern | `&mut`, as in every other `match` |
 | Changing the variant | A special way to write it; making a new node | A new node. Then a name for what is in a node is always right, and hardly any check is needed |

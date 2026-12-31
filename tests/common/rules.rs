@@ -41,7 +41,7 @@ pub const KINDS: &[(&str, &[&str])] = &[
     ("moved", &["given away", "moved out"]),
     ("name", &["not defined", "already", "there is no fn"]),
     ("never", &["can be reached", "without returning", "must leave"]),
-    ("node", &["ref", "node", "behind new", "in front", "with new", "by new", "ends in new", "fn(usize) -> *u8", "not every", "not in all variants", "have no order", "expected an integer", "cannot be compared", "plain value", "works on pointers"]),
+    ("node", &["Shared", "node", "behind new", "in front", "with new", "by new", "ends in new", "fn(usize) -> *u8", "not every", "not in all variants", "have no order", "expected an integer", "cannot be compared", "plain value", "works on pointers"]),
     ("number", &["does not fit", "leaves nothing"]),
     ("order", &["have no order", "expected an integer"]),
     ("owned", &["one owner", "values with owners", "values have owners", "has an owner"]),
