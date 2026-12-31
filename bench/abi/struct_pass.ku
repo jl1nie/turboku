@@ -24,7 +24,7 @@ fn t_v8() { out = v8(g8) }
 fn t_r8() { out = r8(&g8 as *P8) }
 fn t_m4() { let p = m4(5)
  out = p.a + p.b }
-fn t_o4() { var p: P4
+fn t_o4() { var p = P4(0, 0)
  o4(5, &p as *P4)
  out = p.a + p.b }
 // Giving an owned value away passes the address of the variable; a plain one is copied.

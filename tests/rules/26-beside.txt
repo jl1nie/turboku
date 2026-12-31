@@ -210,3 +210,26 @@ fn end(f: F) { let F(n) = f
 fn open(n: u8) -> Option<F> { return Some(F(n)) }
 fn main() { match open(3) { Some(_) => print("m "), None => {} }
  if let Some(f) = open(1) { print("in ") } }
+! 3 unset
+struct S { a: u8, s: []u8 }
+fn main() { var e: S
+ let a = (&e) as usize
+ print("{e.s.len} {a}") }
+! 3 unset
+enum E { A(u16), B([]u8) }
+fn main() { var e: E
+ let p = &e
+ match p.* { A(n) => print("{n}"), B(s) => print("{s[0]}") } }
+! 3 unset
+struct P { a: u8, b: u8 }
+fn main() { var e: P
+ let p = &mut e
+ p.a = 1
+ print("{e.b}") }
+= 0 7
+struct P { a: u8, b: [2]u8 }
+fn main() { var e: P
+ let p = &mut e
+ p.a = 0
+ p.b[1] = 7
+ print("{e.a} {e.b[1]}") }

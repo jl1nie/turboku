@@ -13,7 +13,7 @@ fn t_opt8() { match opt8(5) { Some(v) => out = u16(v), None => {} } }
 fn t_opt16() { match opt16(5) { Some(v) => out = v, None => {} } }
 fn t_raw16() { let v = raw16(5)
  if v != 0 { out = v } }
-fn t_ptr16() { var v: u16
+fn t_ptr16() { var v: u16 = 0
  if ptr16(5, &v as *u16) { out = v } }
 fn t_big() { let b = big(5)
  if b.ok { out = b.v } }

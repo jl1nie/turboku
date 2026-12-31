@@ -10,7 +10,7 @@ let names: [6][]u8 = ["sieve", "queens", "life", "sort", "crc", "mandel"]
 struct Clock { mine: u32, system: u32, below: u32, below_system: u32, now: u32 }
 
 fn used() -> u32 {
-    var c: Clock
+    var c = Clock(0, 0, 0, 0, 0)
     let _ = unsafe { os.sys(TIMES, (&c) as usize, 0, 0) }
     return c.below
 }

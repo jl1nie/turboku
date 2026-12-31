@@ -27,14 +27,18 @@ pub(crate) enum Step {
 #[derive(Clone, PartialEq, Debug)]
 pub(crate) struct Place {
     pub root: Root,
-    pub way: Vec<Step>,
+    /// Each step, and the type of what it starts from.
+    pub way: Vec<(Step, Ty)>,
     pub ty: Ty,
 }
 impl Place {
-    fn then(mut self, s: Step, ty: &Ty) -> Place {
-        self.way.push(s);
-        self.ty = ty.clone();
+    pub fn then(mut self, s: Step, ty: &Ty) -> Place {
+        self.way.push((s, std::mem::replace(&mut self.ty, ty.clone())));
         self
+    }
+    /// The variable, if this is the whole of it.
+    pub fn all_of(&self) -> Option<V> {
+        if let (Root::Var(v), []) = (self.root, &self.way[..]) { Some(v) } else { None }
     }
 }
 /// What a value is made from.
@@ -60,6 +64,12 @@ pub(crate) enum Who {
 pub(crate) enum Do {
     /// Where ways meet.
     Join,
+    /// The same behind `&&` or `||`: one of the ways has left out the right side.
+    Either,
+    /// Where a turn of a loop begins; here come those that go round again too.
+    Head,
+    /// Behind a loop that began behind this point: who has left it by `break`, and who by its condition.
+    Out(usize),
     /// From here on there is this variable; without a value if nothing follows.
     Begin(V),
     /// This variable gets this value, and what was in it is gone.
@@ -72,10 +82,14 @@ pub(crate) enum Do {
     Fill(Place, V),
     /// Something there is read, and the value goes nowhere from here.
     Look(Place),
+    /// Its address becomes a value of its own: a pointer, or where a slice begins.
+    Aim(Place),
+    /// Which variant is there.
+    Tag(Place),
     /// `place += value`, for numbers.
     Change(Place),
-    /// A struct is taken apart, so nobody has it any more.
-    Apart(Place),
+    /// Names for parts of what is there; whether it is a struct that is taken apart.
+    Open(Place, Vec<(V, Part)>, bool),
     /// The result, who is called, what that gets and how: by value or lent for the call.
     Call(V, Who, Vec<(V, Lend)>),
     /// Nobody takes this value.
@@ -84,8 +98,8 @@ pub(crate) enum Do {
     End(Vec<V>),
     /// A turn is over; these began in it.
     Turn(Vec<V>),
-    /// Out of a condition that has taken something.
-    Fail,
+    /// Out of a condition that does not hold: what it has named so far ends.
+    Fail(Vec<V>),
     Return(Option<V>),
     /// Where values may be dropped; see `moves`.
     Point(usize),
@@ -94,6 +108,10 @@ pub(crate) enum Do {
 pub(crate) struct Ev {
     pub what: Do,
     pub line: u32,
+    /// The expression it belongs to: one statement, without the statements in it.
+    pub group: usize,
+    /// The last `Point` before it.
+    pub point: usize,
     /// The events that may come next.
     pub to: Vec<usize>,
 }
@@ -116,11 +134,16 @@ struct Tracer<'a, 'b> {
     cur: Vec<usize>,
     turns: Vec<Turn>,
     begun: Vec<V>,
+    /// Of the conditions at hand: how many had begun before it, and where it does not hold.
+    tests: Vec<(usize, Vec<usize>)>,
+    group: usize,
+    groups: usize,
+    point: usize,
 }
 /// The events of a function or of a closure in it.
 pub(crate) fn trace(f: &FnCx, body: &[TS]) -> Trace {
     let types = f.vars.iter().map(|v| f.res(&v.ty)).collect();
-    let mut t = Tracer { f, t: Trace { evs: vec![], types }, cur: vec![], turns: vec![], begun: vec![] };
+    let mut t = Tracer { f, t: Trace { evs: vec![], types }, cur: vec![], turns: vec![], begun: vec![], tests: vec![], group: 0, groups: 0, point: 0 };
     t.ev(Do::Join, 0);
     t.block(body);
     t.ev(Do::Return(None), 0);
@@ -133,7 +156,7 @@ impl Tracer<'_, '_> {
         for c in std::mem::take(&mut self.cur) {
             self.t.evs[c].to.push(n)
         }
-        self.t.evs.push(Ev { what, line, to: vec![] });
+        self.t.evs.push(Ev { what, line, group: self.group, point: self.point, to: vec![] });
         // Behind a return nobody gets to anything, nor to where ways meet there.
         if there {
             self.cur = vec![n]
@@ -162,7 +185,11 @@ impl Tracer<'_, '_> {
     }
     /// Only looked at: what the value is made from does not matter.
     fn seen(&mut self, e: &TE) {
-        self.val(e);
+        for p in self.val(e) {
+            if let Part::Take(p) | Part::Lend(p, _) = p {
+                self.ev(Do::Look(p), e.line);
+            }
+        }
     }
     /// The place itself, or that of the value that this gives.
     fn place(&mut self, e: &TE) -> Place {
@@ -206,12 +233,15 @@ impl Tracer<'_, '_> {
         match &e.k {
             TEK::Int(_) | TEK::Str(_) | TEK::Func(_) | TEK::Empty | TEK::At(_) | TEK::Is(..) => vec![],
             TEK::Local(_) | TEK::Global(_) | TEK::Field(..) | TEK::Index(..) | TEK::Deref(_) => {
+                // As what it is taken here: a slice to write through may only be looked at.
                 let p = self.place(e);
-                self.ev(Do::Look(p.clone()), line);
-                vec![Part::Take(p)]
+                vec![Part::Take(Place { ty: self.ty(e), ..p })]
             }
             TEK::Addr(p, change) => {
                 let p = self.place(p);
+                if !matches!(self.ty(e), Ty::Lent(..)) {
+                    self.ev(Do::Aim(p.clone()), line);
+                }
                 vec![Part::Lend(p, *change)]
             }
             // Where a slice leads: another view of the same.
@@ -255,14 +285,19 @@ impl Tracer<'_, '_> {
                 let skip = self.cur.clone();
                 self.seen(b);
                 self.cur.extend(skip);
-                self.ev(Do::Join, line);
+                self.ev(Do::Either, line);
                 vec![]
             }
             // A number, or a pointer and how far to go from there.
             TEK::Bin(_, a, b) => {
-                let mut v = self.val(a);
-                v.extend(self.val(b));
-                if matches!(self.ty(e), Ty::Ptr(_) | Ty::Lent(..) | Ty::Ref(_)) { v } else { vec![] }
+                if !matches!(self.ty(e), Ty::Ptr(_)) {
+                    self.seen(a);
+                    self.seen(b);
+                    return vec![];
+                }
+                let v = self.val(a);
+                self.seen(b);
+                v
             }
             TEK::Make(_, a) => {
                 let all: Vec<V> = a.iter().map(|a| self.whole(a)).collect();
@@ -277,7 +312,13 @@ impl Tracer<'_, '_> {
                 self.took(old)
             }
             TEK::Do(b, x) => {
-                self.block(b);
+                // Those of an if or a match that is a value were written by somebody: whole statements.
+                let point = self.point;
+                let written = b.iter().any(|s| matches!(s, TS::Decl(_)));
+                for s in b {
+                    if written || !matches!(s, TS::Init(..) | TS::Set(..) | TS::Expr(_)) { self.stmt(s) } else { self.does(s) }
+                }
+                self.point = point;
                 self.val(x)
             }
             TEK::Show(x, _, to) => {
@@ -295,11 +336,13 @@ impl Tracer<'_, '_> {
         }
     }
     fn call(&mut self, who: Who, lent: Vec<Lend>, args: &[TE], e: &TE) -> Vec<Part> {
-        // Of what is lent only the place is found; it counts from the call on.
+        // Of what is lent only the place is found; it counts from the call on. So does a slice to write
+        // through that lies somewhere: it is only lent.
         let mut got = vec![];
         for (a, how) in args.iter().zip(lent) {
-            let v = self.val(a);
-            got.push(if how != Lend::No && matches!(a.k, TEK::Addr(..)) { Err(v) } else { Ok(self.named(self.ty(a), v, a.line)) }.map(|t| (t, how)).map_err(|v| (v, a, how)))
+            let v = if a.place() && let Ty::Slice(t, true) | Ty::Lent(t, true) = self.ty(a) { vec![Part::Lend(self.place(a).then(Step::To, &t), true)] } else { self.val(a) };
+            let late = matches!(v[..], [Part::Lend(..)]) && (how != Lend::No || a.place());
+            got.push(if late { Err((v, a, how)) } else { Ok((self.named(self.ty(a), v, a.line), how)) })
         }
         let got = got.into_iter().map(|g| g.unwrap_or_else(|(v, a, how)| (self.named(self.ty(a), v, a.line), how))).collect();
         self.t.types.push(self.ty(e));
@@ -315,16 +358,20 @@ impl Tracer<'_, '_> {
         self.begin(v, line);
         self.ev(Do::Def(v, x), line);
     }
+    fn began(&self, from: usize) -> Vec<V> {
+        self.begun[from..].to_vec()
+    }
     fn block(&mut self, b: &[TS]) {
         b.iter().for_each(|s| self.stmt(s))
     }
     /// Those that began in the turn at hand.
     fn turn_ends(&mut self) {
-        let v = self.begun[self.turns.last().map_or(0, |t| t.begun)..].to_vec();
+        let v = self.began(self.turns.last().map_or(0, |t| t.begun));
         self.ev(Do::Turn(v), 0);
     }
     fn turn(&mut self, line: u32, f: impl FnOnce(&mut Self)) {
-        let head = self.ev(Do::Join, line);
+        let before = self.point;
+        let head = self.ev(Do::Head, line);
         let begun = self.begun.len();
         self.turns.push(Turn { head, out: vec![], begun });
         f(self);
@@ -334,7 +381,7 @@ impl Tracer<'_, '_> {
         }
         self.cur = self.turns.pop().unwrap().out;
         self.begun.truncate(begun);
-        self.ev(Do::Join, line);
+        self.ev(Do::Out(before), line);
     }
     /// The condition of a loop, which may end it.
     fn may_leave(&mut self) {
@@ -353,18 +400,30 @@ impl Tracer<'_, '_> {
         self.ev(Do::Join, line);
     }
     /// Names for parts of a value.
-    fn names(&mut self, from: &Place, binds: &[(V, usize)], step: impl Fn(usize) -> Step, types: &[Ty], line: u32) {
+    fn names(&mut self, from: &Place, binds: &[(V, usize)], step: impl Fn(usize) -> Step, types: &[Ty], apart: bool, line: u32) {
+        let mut all = vec![];
         for (v, n) in binds {
+            self.begin(*v, line);
             let p = from.clone().then(step(*n), &types[*n]);
-            let x = match self.f.vars[*v].lent {
+            all.push((*v, match self.f.vars[*v].lent {
                 Lend::No => Part::Take(p),
                 Lend::Read => Part::Lend(p, false),
                 Lend::Write => Part::Lend(p, true),
-            };
-            self.def(*v, vec![x], line)
+            }))
         }
+        self.ev(Do::Open(from.clone(), all, apart), line);
     }
     fn stmt(&mut self, s: &TS) {
+        self.groups += 1;
+        let around = std::mem::replace(&mut self.group, self.groups);
+        let point = self.point;
+        self.does(s);
+        if !matches!(s, TS::Point(_)) {
+            self.point = point
+        }
+        self.group = around
+    }
+    fn does(&mut self, s: &TS) {
         match s {
             TS::Init(l, e) => {
                 if let TEK::Local(v) = l.k {
@@ -392,8 +451,16 @@ impl Tracer<'_, '_> {
                 }
             }
             TS::If(c, a, b) => {
+                self.tests.push((self.begun.len(), vec![]));
                 self.seen(c);
-                self.ways(c.line, [a, b].into_iter().map(|b| Box::new(move |s: &mut Self| s.block(b)) as Box<dyn FnOnce(&mut Self)>))
+                let (_, fails) = self.tests.pop().unwrap();
+                // Where a condition that names something does not hold, nobody comes from its end.
+                let other = if fails.is_empty() { self.cur.clone() } else { fails };
+                self.block(a);
+                let end = std::mem::replace(&mut self.cur, other);
+                self.block(b);
+                self.cur.extend(end);
+                self.ev(Do::Join, c.line);
             }
             TS::While(c, b) => self.turn(c.line, |s| {
                 s.seen(c);
@@ -423,9 +490,9 @@ impl Tracer<'_, '_> {
                 let (Ty::Arr(_, t) | Ty::Slice(t, _) | Ty::List(_, t)) = self.ty(a) else { unreachable!("nothing goes over {:?}", a.ty) };
                 let there = self.led(a).then(Step::Elem, &t);
                 let change = matches!(self.t.types[*p], Ty::Lent(_, true));
-                self.def(*p, vec![Part::Lend(there.clone(), change)], line);
                 self.turn(line, |s| {
                     s.may_leave();
+                    s.def(*p, vec![Part::Lend(there.clone(), change)], line);
                     if let Some(x) = x {
                         let from = s.var(*p).then(Step::To, &there.ty);
                         s.def(*x, vec![Part::Take(from)], line)
@@ -440,14 +507,16 @@ impl Tracer<'_, '_> {
             }
             TS::MatchE(e, arms, o, full) => {
                 let p = self.place(e);
-                self.ev(Do::Look(p.clone()), e.line);
+                self.ev(Do::Tag(p.clone()), e.line);
                 let Ty::Enum(id, a) = self.ty(e) else { unreachable!() };
                 let types: Vec<Vec<Ty>> = self.f.cx.enums[id].variants.iter().map(|v| v.1.iter().map(|t| self.f.res(&subst(t, &a))).collect()).collect();
                 let (p, types) = (&p, &types);
                 let named = arms.iter().map(|(tags, binds, b)| {
                     Box::new(move |s: &mut Self| {
                         let k = tags[0] as usize;
-                        s.names(p, binds, |n| Step::In(k, n), &types[k], e.line);
+                        if !binds.is_empty() {
+                            s.names(p, binds, |n| Step::In(k, n), &types[k], false, e.line)
+                        }
                         s.block(b)
                     }) as Box<dyn FnOnce(&mut Self)>
                 });
@@ -458,8 +527,7 @@ impl Tracer<'_, '_> {
                 let p = self.place(e);
                 let Ty::Struct(id, a) = self.ty(e) else { unreachable!() };
                 let types: Vec<Ty> = self.f.cx.structs[id].fields.iter().map(|f| self.f.res(&subst(&f.1, &a))).collect();
-                self.names(&p, binds, Step::Field, &types, e.line);
-                self.ev(Do::Apart(p), e.line);
+                self.names(&p, binds, Step::Field, &types, true, e.line)
             }
             TS::Break => {
                 self.turn_ends();
@@ -479,10 +547,18 @@ impl Tracer<'_, '_> {
                 self.cur.clear()
             }
             TS::Never => self.cur.clear(),
-            TS::Fail => _ = self.ev(Do::Fail, 0),
+            TS::Fail => {
+                let v = self.began(self.tests.last().unwrap().0);
+                self.ev(Do::Fail(v), 0);
+                let c = std::mem::take(&mut self.cur);
+                self.tests.last_mut().unwrap().1.extend(c)
+            }
             TS::Decl(v) => self.begin(*v, self.f.vars[*v].line),
             TS::End(v) => _ = self.ev(Do::End(v.clone()), 0),
-            TS::Point(n) => _ = self.ev(Do::Point(*n), 0),
+            TS::Point(n) => {
+                self.point = *n;
+                self.ev(Do::Point(*n), 0);
+            }
         }
     }
     /// The value first, then its place.

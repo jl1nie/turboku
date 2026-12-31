@@ -632,3 +632,37 @@ fn main() { let t = (F(1), 2)
  print("{s[0]} ")
  let (_f, k) = t
  print("{k} {s[0]}") }
+# 13.9 式の途中で持って行かれた値は、その式の中のループが終わっても、もう元の所にはない
+= m1 m2 d1 d2
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ print("d{n} ") }
+fn mk(n: u8) -> F { print("m{n} ")
+ return F(n) }
+fn keep(f: F, n: u8) -> F { return f }
+fn one(b: bool) -> u8 { return 2 }
+fn main() { var x = mk(1)
+ x = keep(x, one((0..3).any(|v| v == 1)))
+ x = mk(2) }
+= m1 d1 none m1 d1 9
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ print("d{n} ") }
+fn mk(n: u8) -> F { print("m{n} ")
+ return F(n) }
+fn may(n: u8) -> Option<u8> { if n == 0 { return None }
+ return Some(n) }
+fn eat(f: F, n: u8) -> u8 { return n }
+fn go(n: u8) -> Option<u8> { let x = mk(1)
+ return Some(eat(x, may(n)?)) }
+fn main() { for i in 0..2 { match go(i * 9) { Some(n) => print("{n}"), None => print("none ") } } }
+# 13.7 渡す値は、同じ式の中でほかに使えない。間に `?` があっても同じ
+! 7 moved
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f }
+fn see(f: &F) -> u8 { return f.n }
+fn may(n: u8) -> Option<u8> { return Some(n) }
+fn eat(n: u8, f: F) -> u8 { return n }
+fn go(x: F) -> Option<u8> {
+ return Some(eat(see(&x) + may(1)?, x)) }
+fn main() { let _ = go(F(1)) }
