@@ -20,6 +20,10 @@ use std::rc::Rc;
 pub(crate) fn inner(me: usize, n: usize) -> usize {
     1 << 40 | me << 16 | n
 }
+/// The function that it is in, for a closure.
+pub(crate) fn outer(f: usize) -> usize {
+    if f >> 40 == 0 { f } else { f >> 16 & 0xff_ffff }
+}
 /// Whom a call may reach.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
 pub(crate) enum Callee {
@@ -79,6 +83,8 @@ pub(crate) struct Over {
     /// It is lent to be changed: then the call may not even read it.
     pub change: bool,
     pub call: usize,
+    /// Which argument of the call it is.
+    pub arg: Option<usize>,
 }
 /// A `Shared`, or what leads into its node, that is used again after a mark went that was held when it was got.
 pub(crate) struct Past {
@@ -93,6 +99,8 @@ pub(crate) struct Past {
     pub any: bool,
     /// Which call got it, if it did not go by itself.
     pub by: Option<usize>,
+    /// Whether it is what that call gets, too, that is used again.
+    pub lent_too: bool,
     /// What gave the memory of the node, and of all that its fields lead to by their types.
     pub givers: Vec<usize>,
     /// It was given by this one: that may be a view of something else.
@@ -111,6 +119,8 @@ pub(crate) struct Flows {
     params: HashMap<usize, Vec<V>>,
     /// Functions and closures that are values: somebody who has one may call it.
     values: BTreeSet<usize>,
+    /// At which calls something that a parameter leads to is handed on, and as which argument.
+    hands: HashMap<(usize, V), Vec<(usize, usize)>>,
     late: Vec<Late>,
     over: Vec<Over>,
     past: Vec<Past>,
@@ -143,6 +153,9 @@ impl Flows {
     }
     pub fn over(&mut self, o: Over) {
         self.over.push(o)
+    }
+    pub fn hands(&mut self, me: usize, param: V, call: usize, arg: usize) {
+        self.hands.entry((me, param)).or_default().push((call, arg))
     }
     pub fn past(&mut self, p: Past) {
         self.past.push(p)
@@ -243,6 +256,39 @@ impl<'a> Known<'a> {
         }
         out
     }
+    /// What a call may do as long as it uses this argument. What is done by somebody who does not come back only
+    /// counts for those that he got, too.
+    fn during(&self, call: usize, arg: Option<usize>) -> BTreeSet<usize> {
+        let mut out = self.site(&self.w.sites[call]);
+        let (mut todo, mut seen) = (Vec::from_iter(arg.map(|a| (call, a))), HashSet::new());
+        while let Some((c, a)) = todo.pop() {
+            if !seen.insert((c, a)) {
+                continue;
+            }
+            let s = &self.w.sites[c];
+            if !s.back {
+                out.extend(self.site(s))
+            }
+            for f in self.who(&s.who) {
+                if let Some(p) = self.w.params.get(&f).and_then(|p| p.get(a)) {
+                    todo.extend(self.w.hands.get(&(outer(f), *p)).into_iter().flatten())
+                }
+            }
+        }
+        out
+    }
+    /// All that may be done from a call on, whether somebody comes back or not.
+    fn ever(&self, call: usize) -> BTreeSet<usize> {
+        let of = |s: &Site| [&self.who(&s.who), &self.who(&s.args.concat())].into_iter().flatten().copied().collect::<Vec<_>>();
+        let (mut out, mut todo, mut seen) = (BTreeSet::new(), of(&self.w.sites[call]), HashSet::new());
+        while let Some(f) = todo.pop() {
+            if seen.insert(f) {
+                out.extend(self.w.own.get(&f).into_iter().flatten());
+                todo.extend(self.w.sites.iter().filter(|s| s.by == f).flat_map(of))
+            }
+        }
+        out
+    }
     /// The same with those.
     fn sum(&self, of: BTreeSet<usize>) -> Sum {
         let (mut out, mut seen, mut todo) = (Sum::default(), of.clone(), Vec::from_iter(of));
@@ -300,11 +346,12 @@ pub(crate) fn check(cx: &Cx) -> Vec<Error> {
     };
     let k = Known::new(&w);
     let by_fn = |f: usize| k.sum(k.site(&Site { by: f, who: vec![Callee::Fn(f)], args: vec![], back: true }));
-    let mut sums: HashMap<usize, Sum> = HashMap::new();
+    let mut sums: HashMap<(usize, Option<usize>), Sum> = HashMap::new();
     for p in &w.past {
         let s = &cx.structs[p.of];
         // Who got it may have let what was made stay.
-        if p.by.is_some_and(|c| !k.sum(k.site(&w.sites[c])).is.contains(&s.drop.unwrap())) {
+        // What it gets itself it may also use before it stops; nobody follows marks from call to call.
+        if p.by.is_some_and(|c| !k.sum(if p.lent_too { k.ever(c) } else { k.site(&w.sites[c]) }).is.contains(&s.drop.unwrap())) {
             continue;
         }
         let mut arenas = by_fn(s.drop.unwrap()).changes();
@@ -325,7 +372,7 @@ pub(crate) fn check(cx: &Cx) -> Vec<Error> {
         }
     }
     for o in &w.over {
-        let Sum { sets, turns, reads, strays, .. } = sums.entry(o.call).or_insert_with(|| k.sum(k.site(&w.sites[o.call])));
+        let Sum { sets, turns, reads, strays, .. } = sums.entry((o.call, o.arg)).or_insert_with(|| k.sum(k.during(o.call, o.arg)));
         let there = k.shows([&o.of]).0;
         let behind = matches!(&o.of, Of::Place(p) if p.way.contains(&Step::To));
         let named = matches!(&o.of, Of::Place(p) if lend::inner(p));
@@ -337,8 +384,9 @@ pub(crate) fn check(cx: &Cx) -> Vec<Error> {
         // Whether that is what the function does, or what is handed to it.
         let site = &w.sites[o.call];
         let alone = k.sum(k.site(&Site { args: vec![], ..site.clone() }));
+        let given = k.sum(site.args.iter().flatten().flat_map(|c| k.site(&Site { who: vec![*c], args: vec![], ..site.clone() })).collect());
         let call = match site.who[..] {
-            _ if ![&alone.sets, &alone.turns, &alone.reads, &alone.strays].iter().any(|s| s.contains(&x)) => "the closure".to_string(),
+            _ if ![&alone.sets, &alone.turns, &alone.reads, &alone.strays].iter().any(|s| s.contains(&x)) && [&given.sets, &given.turns, &given.reads, &given.strays].iter().any(|s| s.contains(&x)) => "the closure".to_string(),
             [Callee::Fn(g)] if g >> 40 == 0 => format!("'{}'", cx.fn_name(g)),
             [Callee::Fn(_)] | [Callee::Param(..)] => "the closure".to_string(),
             _ => "a function that is a value".to_string(),

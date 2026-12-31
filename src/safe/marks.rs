@@ -217,8 +217,8 @@ impl View<'_, '_> {
         std::iter::successors(Some(m), |m| if hidden(*m) { from(*m) } else { None }).last().unwrap()
     }
     /// Marks go here, by themselves or to this call: nobody who is used later has anything of their time.
-    fn went(&self, marks: &[V], by: Option<usize>, s: &State, later: &[V]) {
-        for z in later {
+    fn went(&self, marks: &[V], by: Option<usize>, s: &State, later: &[V], args: &[V]) {
+        for (z, lent_too) in later.iter().map(|z| (z, false)).chain(args.iter().map(|a| (a, true))) {
             for (l, ..) in s.get(z).into_iter().flatten() {
                 let loan = &self.o.loans[*l];
                 let Of::Held(m, node, how) = loan.of else { continue };
@@ -236,6 +236,7 @@ impl View<'_, '_> {
                     lent: lent.into_iter().collect(),
                     any,
                     by,
+                    lent_too,
                     givers: if how == Got::Made { room(cx, node).into_iter().collect() } else { givers(cx, node) },
                     shown: if let Got::Shown(c, by) = how { Some((c, by)) } else { None },
                 })
@@ -245,16 +246,15 @@ impl View<'_, '_> {
     /// What is cleaned up here may be a mark.
     pub fn back(&self, s: &State, later: &[V], gone: &[V]) {
         if self.o.marked && !gone.is_empty() {
-            self.went(gone, None, s, later)
+            self.went(gone, None, s, later, &[])
         }
     }
     /// A call gets marks; it may use what else it gets after they went.
     pub fn passed(&self, args: &[V], by: usize, s: &State, later: &[V]) {
         if self.o.marked {
-            let all: Vec<V> = later.iter().chain(args).copied().collect();
-            self.went(args, Some(by), s, &all);
+            self.went(args, Some(by), s, later, args);
             let lent: Vec<V> = self.o.lent_to(s, args, sets_marks).into_iter().map(|l| l.0).filter(|v| self.o.marks.contains(v)).collect();
-            self.went(&lent, None, s, &all)
+            self.went(&lent, None, s, later, args)
         }
     }
 }

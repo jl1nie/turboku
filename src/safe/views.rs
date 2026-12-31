@@ -360,11 +360,17 @@ impl View<'_, '_> {
     }
     /// Nobody who is used later, and nothing that is handed on, may have a loan that the call is against.
     fn called(&self, call: usize, s: &State, later: &[V], args: &[V], line: u32) {
-        for (z, name) in later.iter().map(|z| (z, true)).chain(args.iter().filter(|a| self.leads(**a)).map(|a| (a, false))) {
+        for (z, arg) in later.iter().map(|z| (z, None)).chain(args.iter().enumerate().map(|(i, a)| (a, Some(i)))) {
             for (l, _, change) in s.get(z).into_iter().flatten() {
                 let of = &self.o.loans[*l].of;
+                if let (Of::Caller(x, _), Some(i)) = (of, arg) {
+                    self.flows().hands(self.me, *x, call, i)
+                }
+                if arg.is_some() && !self.leads(*z) {
+                    continue;
+                }
                 if matches!(of, Of::Given(..)) || matches!(of, Of::Place(Spot { root: Root::Global(_), .. })) {
-                    self.flows().over(Over { file: self.file(), line, name: name.then(|| self.name(*z)), of: of.clone(), change: *change == May::Change, call })
+                    self.flows().over(Over { file: self.file(), line, name: arg.is_none().then(|| self.name(*z)), of: of.clone(), change: *change == May::Change, call, arg })
                 }
             }
         }
