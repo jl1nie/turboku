@@ -41,7 +41,7 @@ fn main() {
         Err(_) => con.write("no file\n")
     }
     // What comes out of a global is ours again.
-    if let Some(f) = replace(kept, None) {
+    if let Some(f) = replace(&mut kept, None) {
         close(f)
         // close(f)                 error: 'f' was given away on line 44
     }

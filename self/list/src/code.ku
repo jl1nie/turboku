@@ -93,7 +93,7 @@ pub fn show(n: u16, from: u16, size: usize) {
     body = mem.bytes(size)
     var got: usize = 0
     while got < size {
-        let k = disk.read(&mut file, body[got..])
+        let k = disk.read(&mut file, &mut body[got..])
         if k == 0 { say.bad("the file with the code is damaged") }
         got += k
     }

@@ -81,7 +81,7 @@ pub fn start(path: *u8) {
         f.uses = long_()
     }
     parts = take()
-    tables = (mem.keep(usize(parts) * sizeof(Table)) as *Table)[0..parts]
+    tables = &mut (mem.keep(usize(parts) * sizeof(Table)) as *Table)[0..parts]
     for t in &mut tables {
         t.file = take()
         t.at = word()
@@ -96,7 +96,7 @@ pub fn start(path: *u8) {
 pub fn word_in(t: &Table, at: u16) -> u16 {
     var w: u16 = 0
     disk.go(&mut spot.tokens, spot.files[t.file].start + u32(t.at), at)
-    disk.read(&mut spot.tokens, ((&w) as *u8)[0..2])
+    disk.read(&mut spot.tokens, &mut ((&w) as *u8)[0..2])
     spot.moved = true
     return w
 }

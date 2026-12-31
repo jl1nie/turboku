@@ -39,7 +39,7 @@ fn move_to(p: usize) {
     gap = p
 }
 // Memory that nobody uses until the text changes.
-pub fn spare() -> []mut u8 { return room[gap..gap + free] }
+pub fn spare() -> []mut u8 { return &mut room[gap..gap + free] }
 // Lines have come between p and q, or go.
 fn tell(p: usize, q: usize, come: bool) {
     if stops.here == 0 { return }
@@ -53,7 +53,7 @@ pub fn insert(p: usize, s: []u8) -> bool {
     if s.len >= free { return false }
     note(p, s.len, 0)
     move_to(p)
-    mem.copy(room[gap..gap + s.len], s)
+    mem.copy(&mut room[gap..gap + s.len], s)
     gap += s.len
     free -= s.len
     len += s.len
@@ -134,7 +134,7 @@ fn note(p: usize, n: usize, gone: u8) {
         used -= a
     }
     if gone != 0 {
-        mem.copy(log[used..used + n], room[gap + free..gap + free + n])
+        mem.copy(&mut log[used..used + n], room[gap + free..gap + free + n])
         used += n
     }
     put(used, p)
@@ -228,11 +228,11 @@ pub fn behind(p: usize) -> []u8 {
 }
 pub fn room_behind() -> []mut u8 {
     move_to(len)
-    return room[gap..]
+    return &mut room[gap..]
 }
 pub fn room_before(n: usize) -> []mut u8 {
     move_to(0)
-    return room[free - n..free]
+    return &mut room[free - n..free]
 }
 // n bytes are in the room there.
 pub fn came(n: usize, before: bool) {

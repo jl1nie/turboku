@@ -112,7 +112,7 @@ var end: usize
 // At a 0: whether there is more now.
 fn more_() -> bool {
     if at != end { return false }
-    let n = disk.read(&mut sources[slot(file)], buf[FRONT..320])
+    let n = disk.read(&mut sources[slot(file)], &mut buf[FRONT..320])
     if n == 0 { return false }
     at = FRONT
     end = at + n

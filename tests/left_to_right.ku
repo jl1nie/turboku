@@ -192,9 +192,9 @@ fn locals() {
         return 0
     })), 10)
     n = 1
-    show(n * 10 + replace(n, 5) * 0 + n, 15)
+    show(n * 10 + replace(&mut n, 5) * 0 + n, 15)
     n = 1
-    show(two(n, replace(n, 5)), 11)
+    show(two(n, replace(&mut n, 5)), 11)
     n = 1
     show(n * 100 + arr.map(|v| {
         n = 3

@@ -39,7 +39,7 @@ pub fn show(k: u16) {
     let n = word() - from
     disk.go(&mut file, texts, many * 2 + 2 + from)
     var t: [64]u8
-    disk.read(&mut file, t[..n])
+    disk.read(&mut file, &mut t[..n])
     con.putc('\'')
     con.write(t[..n])
     con.putc('\'')

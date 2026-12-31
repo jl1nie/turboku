@@ -323,7 +323,7 @@ fn load(name: []u8) -> Result<usize, u8> {
     let f = os.open(name, os.READ)?
     var to = usize(START)
     while to < mem.len {
-        let n = os.read(&f, mem[to..])?
+        let n = os.read(&f, &mut mem[to..])?
         if n == 0 { break }
         to += n
     }

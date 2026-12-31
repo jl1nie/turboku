@@ -1067,7 +1067,7 @@ fn stop(never: bool) {
 fn to_here(k: u16) -> u16 {
     straight = event.count
     match room.all()[k] {
-        Branch(ref mut x) | Goto(ref mut x) => return replace(x, event.count)
+        Branch(ref mut x) | Goto(ref mut x) => return replace(&mut x, event.count)
         _ => return 0
     }
 }

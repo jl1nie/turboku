@@ -38,7 +38,7 @@ fn record() {
     let s = sy.of(load.word())
     symbol = Some(s)
     let n = load.num()
-    load.bytes(names.text[..n])
+    load.bytes(&mut names.text[..n])
     put.called = names.text[..n]
     put.takes = load.word()
     if letter != 'F' { return }

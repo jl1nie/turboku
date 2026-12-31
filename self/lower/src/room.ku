@@ -6,12 +6,12 @@ use lend
 
 // What the calls give a function; that is kept.
 pub fn known(id: u16, n: u16) -> Shared<fr.Known> {
-    let spans: []mut fr.Span = (mem.keep(usize(n) * sizeof(fr.Span)) as *fr.Span)[0..n]
+    let spans: []mut fr.Span = &mut (mem.keep(usize(n) * sizeof(fr.Span)) as *fr.Span)[0..n]
     return new fr.Known(None, id, 0, 0, 0, 0, None, spans)
 }
-pub fn ends(n: usize) -> []mut fr.Span from static { return (mem.take(n * sizeof(fr.Span)) as *fr.Span)[0..n] }
+pub fn ends(n: usize) -> []mut fr.Span from static { return &mut (mem.take(n * sizeof(fr.Span)) as *fr.Span)[0..n] }
 // The variables of a function by their numbers.
-pub fn vars(n: u16) -> []mut Shared<fr.Var> from static { return (mem.take(usize(n) * 2) as *Shared<fr.Var>)[0..n] }
+pub fn vars(n: u16) -> []mut Shared<fr.Var> from static { return &mut (mem.take(usize(n) * 2) as *Shared<fr.Var>)[0..n] }
 // One that `moves` looks after: how it is written, whose it is, and its name.
 pub struct Kept { place: Shared<fr.Node>, of: Shared<fr.Fun>, name: []u8, how: u8 } new lend.take
 // By their numbers, below 256. Most functions have only a few: memory is taken for 16 at a time, until
@@ -43,10 +43,10 @@ pub fn keep(v: u16, place: Shared<fr.Node>, of_: Shared<fr.Fun>, name: []u8, how
 }
 // What is done at the points. It lies behind what is kept, and moves with that.
 pub struct Act { point: u16, turns: u16, v: u8, how: u8 }
-pub fn acts(n: u16) -> []mut Act from static { return ((&mem.made()[0]) as *Act)[0..n] }
+pub fn acts(n: u16) -> []mut Act from static { return &mut ((&mem.made()[0]) as *Act)[0..n] }
 // What is known of two variables: a + d <= b. Without one it is 0.
 pub struct Fact { a: Option<Shared<fr.Var>>, b: Option<Shared<fr.Var>>, d: i16 }
-pub fn facts(n: u16) -> []mut Fact from static { return (lend.take(usize(n) * sizeof(Fact)) as *Fact)[0..n] }
+pub fn facts(n: u16) -> []mut Fact from static { return &mut (lend.take(usize(n) * sizeof(Fact)) as *Fact)[0..n] }
 // The same at another place: how many there are, and whether nothing gets there.
 pub struct State { n: u8, dead: bool, facts: []mut Fact } new lend.take
 pub fn state() -> Shared<State> { return new State(0, true, facts(MOST)) }

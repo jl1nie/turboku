@@ -138,7 +138,7 @@ pub fn memory(keep: usize) -> []mut u8 {
     var here: u8 = 0
     let end = (&here) as usize - keep
     if let Ok(from) = sys(31, 0, 0, 0) {
-        if end > from { if let Ok(_) = sys(30, end, 0, 0) { return (from as *u8)[0..end - from] } }
+        if end > from { if let Ok(_) = sys(30, end, 0, 0) { return &mut (from as *u8)[0..end - from] } }
     }
     return ""
 }

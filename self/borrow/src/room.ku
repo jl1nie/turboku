@@ -11,7 +11,7 @@ pub fn begin(f: Shared<event.Fun>) {
     event.begin(f)
     row = mem.here()
 }
-pub fn all() -> []mut Shared<event.Ev> from static { return (mem.at(row) as *Shared<event.Ev>)[0..event.count] }
+pub fn all() -> []mut Shared<event.Ev> from static { return &mut (mem.at(row) as *Shared<event.Ev>)[0..event.count] }
 pub fn add(e: Shared<event.Ev>) {
     // They stand one behind the other, and nothing else grows there.
     let to = mem.next() as *Shared<event.Ev>
@@ -23,7 +23,7 @@ pub fn srcs(from: []event.Src) -> []event.Src from static {
     for i in 0..from.len { to[i] = from[i] }
     return to[0..from.len]
 }
-pub fn vars(n: u16) -> []mut Option<Shared<event.Var>> from static { return (mem.take(usize(n) * 2) as *Option<Shared<event.Var>>)[0..n] }
+pub fn vars(n: u16) -> []mut Option<Shared<event.Var>> from static { return &mut (mem.take(usize(n) * 2) as *Option<Shared<event.Var>>)[0..n] }
 // The last two numbers of the next variable lie over what was taken before it, and that comes back
 // when the variable is made: nobody asks for them.
 pub fn brief() -> u32 { return mem.over() }
@@ -48,8 +48,8 @@ pub fn start() {
 pub fn bottom() -> usize { return rest as usize }
 // The stack of sources while a function is read, and the steps while it is judged, are never there
 // at the same time, so they share one.
-pub fn stack() -> []mut event.Src from static { return ((&sy.table) as *event.Src)[0..event.MOST] }
-pub fn steps() -> []mut event.Step from static { return ((&sy.table) as *event.Step)[0..event.MOST] }
-pub fn mine() -> []mut event.Loan from static { return (((&sy.table) as *u8 + both()) as *event.Loan)[0..ROW] }
-pub fn theirs() -> []mut event.Loan from static { return (rest as *event.Loan)[0..ROW] }
-pub fn ways() -> []mut u16 from static { return ((rest + ROW * sizeof(event.Loan)) as *u16)[0..WAYS] }
+pub fn stack() -> []mut event.Src from static { return &mut ((&sy.table) as *event.Src)[0..event.MOST] }
+pub fn steps() -> []mut event.Step from static { return &mut ((&sy.table) as *event.Step)[0..event.MOST] }
+pub fn mine() -> []mut event.Loan from static { return &mut (((&sy.table) as *u8 + both()) as *event.Loan)[0..ROW] }
+pub fn theirs() -> []mut event.Loan from static { return &mut (rest as *event.Loan)[0..ROW] }
+pub fn ways() -> []mut u16 from static { return &mut ((rest + ROW * sizeof(event.Loan)) as *u16)[0..WAYS] }

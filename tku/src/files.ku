@@ -64,7 +64,7 @@ pub fn list(path: []u8, to: []mut u8) -> usize {
                 mem.move(to, i * NAME, (i - 1) * NAME, NAME)
                 i -= 1
             }
-            mem.copy(to[i * NAME..i * NAME + NAME], &one)
+            mem.copy(&mut to[i * NAME..i * NAME + NAME], &one)
             n += 1
         }
     }

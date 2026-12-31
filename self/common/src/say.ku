@@ -15,7 +15,7 @@ pub fn into(f: &os.File) {
     back = Some(restore)
     if let Ok(s) = os.redirect(&f) { screen = Some(s) }
 }
-pub fn restore() { if let Some(f) = replace(screen, None) { let _ = os.redirect(&f) } }
+pub fn restore() { if let Some(f) = replace(&mut screen, None) { let _ = os.redirect(&f) } }
 pub fn bad(t: []u8) -> ! {
     if let Some(b) = back { b() }
     con.write(t)

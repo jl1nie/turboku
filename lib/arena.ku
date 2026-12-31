@@ -41,7 +41,7 @@ pub fn keep(a: &mut Arena, n: usize) -> *u8 {
 }
 fn full() -> ! { panic("out of memory in the arena") }
 // n bytes that were taken, and the bytes of a text, kept.
-pub unsafe fn bytes(a: &mut Arena, n: usize) -> []mut u8 from static { return take(&mut a, n)[0..n] }
+pub unsafe fn bytes(a: &mut Arena, n: usize) -> []mut u8 from static { return &mut take(&mut a, n)[0..n] }
 pub unsafe fn text(a: &mut Arena, s: []u8) -> []u8 from static {
     let to = keep(&mut a, s.len)
     for i in 0..s.len { to[i] = s[i] }

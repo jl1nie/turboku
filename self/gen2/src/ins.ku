@@ -50,7 +50,7 @@ pub fn table(i: Shared<Ins>) -> Shared<Table> { return ((&i.s) as *Shared<Table>
 pub fn jumps(t: Shared<Table>) -> u16 { return ((&t) as *u16).* }
 // A table with n values goes in front of the others.
 pub fn new_table(next: Option<Shared<Table>>, l: Shared<Ins>, n: u16) -> Shared<Table> { return new Table(next, l, labels(usize(n))) }
-pub fn labels(n: usize) -> []mut Shared<Ins> from static { return (mem.take(n * 2) as *Shared<Ins>)[0..n] }
+pub fn labels(n: usize) -> []mut Shared<Ins> from static { return &mut (mem.take(n * 2) as *Shared<Ins>)[0..n] }
 // Of HELP a name, as long as `o` says.
 pub fn name(i: Shared<Ins>) -> []u8 from static { return (usize(i.s) as *u8)[0..i.o] }
 pub fn named(s: []u8) -> usize { return (&s[0]) as usize }

@@ -66,7 +66,7 @@ pub fn bytes(to: []mut u8) {
     if k == n { return }
     base += u32(n - k)
     nothing()
-    if disk.read(&mut file, to[k..]) != n - k { say.bad("the file between the stages is damaged") }
+    if disk.read(&mut file, &mut to[k..]) != n - k { say.bad("the file between the stages is damaged") }
 }
 pub fn word() -> u16 {
     let h = byte()

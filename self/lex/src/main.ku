@@ -294,7 +294,7 @@ fn show(path: []u8) {
     let Ok(f) = os.open(path, os.READ) else { return }
     let t = mem.bytes(4000)
     var n: usize = 0
-    while let Ok(k) = os.read(&f, t[n..]) {
+    while let Ok(k) = os.read(&f, &mut t[n..]) {
         if k == 0 { break }
         n += k
     }

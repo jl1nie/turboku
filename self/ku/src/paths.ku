@@ -44,7 +44,7 @@ pub fn join(folder: *u8, path: *u8) -> *u8 {
     }
     put(str.from(path))
     end()
-    let r: []mut u8 = text[start..]
+    let r: []mut u8 = &mut text[start..]
     // Parts go to `to` one by one, each with a / before it if there is something.
     var from: usize = 0
     var to: u16 = 0

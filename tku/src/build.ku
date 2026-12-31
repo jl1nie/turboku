@@ -97,7 +97,7 @@ fn learn() -> bool {
     list[0] = Some("-p")
     known = 0
     let Ok(c) = start_ku(&list, 1) else { return false }
-    while known < where.len && let Ok(n) = proc.read(&c, where[known..]) && n != 0 { known += n }
+    while known < where.len && let Ok(n) = proc.read(&c, &mut where[known..]) && n != 0 { known += n }
     return proc.wait(c).code == 0
 }
 // Runs ku with these, the folder of the compiler and the source.
@@ -334,7 +334,7 @@ pub fn go_on(c: &proc.Child, how: u8) {
     what[0] = 'k'
     what[1] = 'u'
     what[2] = how
-    stops.put(what[4..])
+    stops.put(&mut what[4..])
     proc.tell(&c, &what)
 }
 // What it writes, until it stops: where. None when it has ended.

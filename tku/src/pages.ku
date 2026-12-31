@@ -51,7 +51,7 @@ pub fn load(name: []u8) -> Result<usize, Error> {
             rest = true
             break
         }
-        let Ok(k) = os.read(&f, to[n..n + 512]) else {
+        let Ok(k) = os.read(&f, &mut to[n..n + 512]) else {
             return Err(Error("The file cannot be read"))
         }
         if k == 0 { break }
@@ -82,7 +82,7 @@ fn part(f: &os.File, s: []u8) -> bool {
 fn fill(f: &os.File, to: []mut u8) -> usize {
     var n: usize = 0
     while n < to.len {
-        let Ok(k) = os.read(&f, to[n..min(n + 512, to.len)]) else { break }
+        let Ok(k) = os.read(&f, &mut to[n..min(n + 512, to.len)]) else { break }
         if k == 0 { break }
         n += k
     }
@@ -146,7 +146,7 @@ fn piece() -> usize {
     return usize(size[0]) << 8 | usize(size[1])
 }
 fn end_comes(n: usize) -> bool {
-    let to: []mut u8 = text.room_behind()[..n]
+    let to: []mut u8 = &mut text.room_behind()[..n]
     var b: [16]u8
     if below != 0 {
         if get(temp("b", &mut b), below - u32(n) - 2, to) != n { return false }
@@ -218,7 +218,7 @@ fn all_of(f: &os.File, name: []u8, from: u32, n: u32) -> u32 {
     while done < n {
         var k: usize = 512
         if n - done < 512 { k = usize(n - done) }
-        k = fill(&g, b[..k])
+        k = fill(&g, &mut b[..k])
         if k == 0 || !part(&f, b[..k]) { break }
         done += u32(k)
     }
