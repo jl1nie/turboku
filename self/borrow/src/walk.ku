@@ -302,9 +302,10 @@ fn push(of: event.Root, part: u8, change: u8) {
     stack[top] = event.Src(of, part, change)
     top += 1
 }
+fn pushed(from: u8) -> []mut event.Src { return stack[from..top] }
 fn push_value(v: ref event.Var) { push(event.Root.Value(v), 0, 0) }
 fn take(from: u8) -> []event.Src from static {
-    let l = room.srcs(stack[from..top])
+    let l = room.srcs(pushed(from))
     top = from
     return l
 }
@@ -542,7 +543,7 @@ fn moved(op: u8, t: u8) -> u8 {
 }
 var rich: bool                  // there are slices to write through in the place whose address it is
 // What is on the stack from there on is not the place, but what is in it.
-fn inner_from(from: u8) { for s in &stack[from..top] { s.how |= event.INNER } }
+fn inner_from(from: u8) { for s in &pushed(from) { s.how |= event.INNER } }
 fn in_it(from: u8) {
     if from == top { return }
     // What a pointer or slice itself has stands first.
@@ -850,7 +851,7 @@ fn loaded(from: u8, op: u8, part: u8) -> u8 {
         return t
     }
     if views(t) && copied(from, &p, t) { return t }
-    if let Via(_) = p.of { for s in &stack[from..top] { s.how |= event.OUT } }
+    if let Via(_) = p.of { for s in &pushed(from) { s.how |= event.OUT } }
     return lying(from, t, &p, writes, own_)
 }
 // Neither a ref nor a copy of a view.

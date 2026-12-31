@@ -42,8 +42,9 @@ fn fold(op: u8, a: ref fr.Node, b: ref fr.Node) -> ref fr.Node {
     var neg = p
     var over = false
     var x = size_of(a)
-    let y = size_of(b)
-    let k = u8(y)
+    var y = size_of(b)
+    // A shift is a number times that many twos, or by them.
+    if op >= fr.SHL { y = u32(1) << u8(y) }
     match op {
         fr.ADD | fr.SUB => {
             if op == fr.SUB { q = !q }
@@ -55,15 +56,11 @@ fn fold(op: u8, a: ref fr.Node, b: ref fr.Node) -> ref fr.Node {
                 x = y - x
             } else { x -= y }
         }
-        fr.MUL => {
+        fr.MUL | fr.SHL => {
             neg = p != q
             let of = x
             x *= y
             over = y != 0 && x / y != of
-        }
-        fr.DIV => {
-            neg = p != q
-            x /= y
         }
         fr.REM => x %= y
         fr.AND | fr.OR | fr.XOR => {
@@ -73,15 +70,11 @@ fn fold(op: u8, a: ref fr.Node, b: ref fr.Node) -> ref fr.Node {
             c.how = u8(neg)
             x = size_of(a)
         }
-        fr.SHL => {
-            over = x > (0xffffffff >> k)
-            x <<= k
-        }
         _ => {
-            // Rounds down.
-            if p { x -= 1 }
-            x >>= k
-            if p { x += 1 }
+            neg = p != q
+            // SHR rounds down.
+            let up = u32(p && op != fr.DIV)
+            x = (x - up) / y + up
         }
     }
     if (make.strict || a.ty == fr.LIT && (b.ty == fr.LIT || op >= fr.SHL)) && (over || neg && x > 0x80000000) { spot.bad(why.THIS_DOES_NOT) }
@@ -177,7 +170,7 @@ pub fn ahead(p: ref fr.Node, i: ref fr.Node) -> ref fr.Node { return move(fr.ADD
 // How many elements a list has, and the room for them.
 pub fn count(l: ref fr.Node) -> ref fr.Node {
     if l.op == fr.LOCAL { fr.as_var(l.a).flags |= fr.VADDR }
-    if sy.table.tn[make.typed(l)] > 255 { return make.part(l, 0, sy.USIZE) }
+    if sy.n(make.typed(l)) > 255 { return make.part(l, 0, sy.USIZE) }
     return make.tag(l)
 }
 pub fn room(l: ref fr.Node) -> ref fr.Node {
@@ -368,7 +361,7 @@ pub fn fit(n: ref fr.Node, want: u8) -> ref fr.Node {
     if k != sy.TUPLE {
         f = sy.sym(w).list
         if n.val != 0 {
-            for v in sy.fields(f) { if u16(v.ty) + 1 == n.val { f = sy.values(v) } }
+            for v in f.follow(sy.behind) { if u16(v.ty) + 1 == n.val { f = sy.values(v) } }
         }
     }
     for a in fr.items(fr.as_call(n).args) {
@@ -468,7 +461,7 @@ pub fn opened(s: ref sy.Sym) -> u8 {
     return sy.fresh(sy.k(s.ty), a, b, syms.number(s))
 }
 pub fn variant(s: ref sy.Sym, n: u16) -> ref sy.Field {
-    for v in sy.fields(s.list) {
+    for v in s.list.follow(sy.behind) {
         if v.name == n { return v }
     }
     spot.wrong(why.IS_NOT_IN_THAT, n)
@@ -478,7 +471,7 @@ pub fn owner(n: u16) -> Option<ref sy.Sym> {
     var r: Option<ref sy.Sym> = None
     for s in syms.enums.follow(|s| s.more) {
         if sy.is_in(s, spot.file) || sy.is_in(s, 0) {
-            for v in sy.fields(s.list) {
+            for v in s.list.follow(sy.behind) {
                 if v.name == n {
                     if r != None { spot.wrong(why.IS_IN_TWO, n) }
                     r = Some(s)

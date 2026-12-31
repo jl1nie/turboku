@@ -17,23 +17,25 @@ pub fn error() -> []u8 from static {
     for i in 0..5 { to[i] = from[i] }
     return to[0..5]
 }
-// "file.ku:line".
+// "file.ku:line", from its end on.
 pub fn place(file: []u8, line: u16) -> []u8 from static {
-    let to = mem.take(file.len + 9)
-    var k: usize = 0
-    for c in file {
-        to[k] = c
-        k += 1
+    let all = file.len + 9
+    let to = mem.take(all)
+    var k = all
+    var n = line
+    while n != 0 {
+        k -= 1
+        to[k] = u8(n % 10) + '0'
+        n /= 10
     }
-    let e: *u8 = ".ku:"
-    for i in 0..4 { to[k + i] = e[i] }
-    k += 4
-    var d: u16 = 10000
-    while d > line { d /= 10 }
-    while d != 0 {
-        to[k] = u8(line / d % 10) + '0'
-        k += 1
-        d /= 10
+    let e: *u8 = ":uk."
+    for i in 0..4 {
+        k -= 1
+        to[k] = e[i]
     }
-    return to[0..k]
+    for c in (&file).rev() {
+        k -= 1
+        to[k] = c.*
+    }
+    return to[k..all]
 }

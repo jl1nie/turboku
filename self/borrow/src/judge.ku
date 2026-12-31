@@ -109,6 +109,7 @@ var group: Option<ref event.Fun> // the function at hand, and those behind it
 var vars: Option<ref event.Var> // what it has
 var outer: Option<ref event.Use>
 var all: []mut ref event.Ev
+fn ev(i: u16) -> ref event.Ev { return all[i] }
 // For each event: whether the variable at hand is used behind the start of it, and whether it
 // was passed.
 var bits: []mut u8
@@ -168,7 +169,7 @@ fn ends(e: ref event.Ev, v: ref event.Var) -> bool {
 fn live(i: u16, v: ref event.Var) -> bool { return i >= v.first && i <= v.last && bits[i] & LIVE != 0 }
 // Whether v is still used behind this event.
 fn after(i: u16, v: ref event.Var) -> bool {
-    match all[i] {
+    match ev(i) {
         Goto(x) => return live(x, v)
         Stop(_) => return false
         Branch(x) => return live(i + 1, v) || live(x, v)
@@ -181,7 +182,7 @@ fn backward(v: ref event.Var) {
         var more = false
         var back = false
         for i in (v.first..v.last + 1).rev() {
-            let e = all[i]
+            let e = ev(i)
             if let Goto(x) = e && x < i { back = true }
             if bits[i] & LIVE == 0 && (uses(e, v) || !ends(e, v) && after(i, v)) {
                 bits[i] |= LIVE
@@ -202,7 +203,7 @@ fn way(i: u16) {
 }
 // Gives whether that is the end of it.
 fn deals(i: u16, e: ref event.Ev, v: ref event.Var, d: u16, judge: bool) -> bool {
-    if let Some(m) = going { return goes_with(i, v, m, all[d]) }
+    if let Some(m) = going { return goes_with(i, v, m, ev(d)) }
     if judge { meets(i, e, v) } else if uses(e, v) { came(e, d) }
     return false
 }
@@ -219,7 +220,7 @@ fn forward(d: u16, v: ref event.Var, judge: bool) {
             bits[i] |= PASSED
             low = min(low, i)
             high = max(high, i)
-            let e = all[i]
+            let e = ev(i)
             if deals(i, e, v, d, judge) || ends(e, v) { break }
             i += 1
             match e {
@@ -262,10 +263,11 @@ fn apart(a: Option<ref event.Way>, b: Option<ref event.Way>) -> bool {
     return false
 }
 struct Row { n: u8, all: []mut event.Loan }
+fn there(r: &Row) -> []mut event.Loan from r { return r.all[..r.n] }
 var mine: Row
 var theirs: Row
 fn loan(to: &mut Row, of: event.Root, part: u8, how: u8, at: u16, way: Option<ref event.Way>) {
-    for l in &to.all[..to.n] {
+    for l in &there(&to) {
         if l.part == part && l.way == way && l.how & event.INNER == how & event.INNER && event.same(l.of, of) {
             l.how |= how
             return
@@ -276,6 +278,7 @@ fn loan(to: &mut Row, of: event.Root, part: u8, how: u8, at: u16, way: Option<re
     to.n += 1
 }
 var steps: []mut event.Step
+fn is_step(s: &event.Step, at: u16, how: u8, way: Option<ref event.Way>) -> bool { return s.at == at && s.how == how && s.way == way }
 // The first n of them are there. What is made of more than one is looked at once.
 fn more_steps(n: u8, e: ref event.Ev, how_: u8, way: Option<ref event.Way>) -> u8 {
     var k = n
@@ -283,7 +286,7 @@ fn more_steps(n: u8, e: ref event.Ev, how_: u8, way: Option<ref event.Way>) -> u
         let f = in_it(e, p.at)
         let how = if f & event.INNER != 0 { inner(how_) } else { how_ | f }
         var j: u8 = 0
-        while j != k && (steps[j].at != p.at || steps[j].how != how || steps[j].way != way) { j += 1 }
+        while j != k && !is_step(&steps[j], p.at, how, way) { j += 1 }
         if j == k {
             if k == event.MOST { say.bad("a value comes from too many places") }
             steps[k] = event.Step(p.at, how, way)
@@ -296,7 +299,7 @@ fn more_steps(n: u8, e: ref event.Ev, how_: u8, way: Option<ref event.Way>) -> u
 // what that leads to.
 fn in_it(e: ref event.Ev, at: u16) -> u8 {
     var some: u8 = 0
-    if let Def(_, &d) = e && let Def(v, _) = all[at] {
+    if let Def(_, &d) = e && let Def(v, _) = ev(at) {
         for s in &d.srcs {
             if let Value(w) = s.of && w == v {
                 if s.how & event.INNER == 0 { return s.how & event.OUT }
@@ -328,7 +331,7 @@ fn through(l: ref event.Leads, way: Option<ref event.Way>) -> Option<ref event.W
 }
 fn first_step(i: u16) {
     steps[0] = event.Step(i, event.AS_IT_WAS, None)
-    if let At(a) = all[i] && a.part & ~event.DEEP != 0 && event.is_via(a.of) { steps[0].way = inside_of(by(a.of), 0, u16(a.part & ~event.DEEP), None) }
+    if let At(a) = ev(i) && a.part & ~event.DEEP != 0 && event.is_via(a.of) { steps[0].way = inside_of(by(a.of), 0, u16(a.part & ~event.DEEP), None) }
 }
 fn sum(i: u16, to: &mut Row) {
     to.n = 0
@@ -336,9 +339,10 @@ fn sum(i: u16, to: &mut Row) {
     var k: u8 = 0
     first_step(i)
     while k != n {
-        let e = all[steps[k].at]
-        var how = steps[k].how
-        var way = steps[k].way
+        let step = steps[k]
+        let e = ev(step.at)
+        var how = step.how
+        var way = step.way
         k += 1
         if let Def(v, d) = e {
             if let Some(l) = v.leads && l.id != 0 { way = through(l, way) }
@@ -435,7 +439,7 @@ fn of_all(l: &event.Loan) -> bool {
 var mask: u8                    // of `mine`
 // Where v leads, x is no more.
 fn gone(x: ref event.Var, v: ref event.Var) {
-    for l in &mine.all[..mine.n] {
+    for l in &there(&mine) {
         if let Local(w) = l.of && w == x && found(OUTLIVES, l.line) {
             who = Some(v)
             other = l.of
@@ -482,11 +486,11 @@ fn row(i: u16, e: ref event.Ev, v: ref event.Var, own_: bool, change: bool) {
     if let At(a) = e {
         deep = a.part & event.DEEP
         if deep == 0 {
-            for l in &theirs.all[..theirs.n] { if l.part < event.DEEP { place = true } }
-            for l in &theirs.all[..theirs.n] { if l.how & event.INNER == 0 && !(place && l.part >= event.DEEP) { outer_ = true } }
+            for l in &there(&theirs) { if l.part < event.DEEP { place = true } }
+            for l in &there(&theirs) { if l.how & event.INNER == 0 && !(place && l.part >= event.DEEP) { outer_ = true } }
         }
     }
-    for l in &theirs.all[..theirs.n] {
+    for l in &there(&theirs) {
         if place && l.part >= event.DEEP || outer_ && l.how & (event.INNER | event.WRITES) == event.INNER { continue }
         l.part |= deep
         against(e, v, &l.*, change || own_ && l.how & event.WRITES != 0, None)
@@ -506,10 +510,10 @@ fn by_that(e: ref event.Ev, v: ref event.Var, u: ref event.Use) {
     theirs.n = 0
     if u.v.leads == None { one_of(u, &theirs, 0, false) } else {
         for p in e.from.follow(|p| p.next) {
-            if about(all[p.at]) == Some(u.v) { sum(p.at, &theirs) }
+            if about(ev(p.at)) == Some(u.v) { sum(p.at, &theirs) }
         }
     }
-    for l in &theirs.all[..theirs.n] { against(e, v, &l.*, true, Some(u.v)) }
+    for l in &there(&theirs) { against(e, v, &l.*, true, Some(u.v)) }
 }
 // The variable that an event is about.
 fn about(e: ref event.Ev) -> Option<ref event.Var> {
@@ -522,7 +526,7 @@ fn about(e: ref event.Ev) -> Option<ref event.Var> {
 fn against(e: ref event.Ev, v: ref event.Var, o: &event.Loan, change: bool, by_: Option<ref event.Var>) {
     if let Behind(w) = o.of && w == v { return }
     if o.part == event.WITHIN { return }
-    for l in &mine.all[..mine.n] {
+    for l in &there(&mine) {
         if (change || l.how & event.WRITES != 0) && l.part != event.WITHIN && (o.part >= event.DEEP || l.part < event.DEEP) && (o.part & 127 == 0 || l.part & 127 == 0 || (o.part ^ l.part) & 127 == 0) && event.same(l.of, o.of) && !apart(o.way, l.way) {
             if kind != NONE && e.line >= line { return }
             // Who was made from another one does it in the name of that.
@@ -575,15 +579,15 @@ fn spans() {
         v.first = event.NOBODY
         v.made = 0
     }
-    for i in 0..all.len {
-        match all[i] {
+    for i in 0..u16(all.len) {
+        match ev(i) {
             Def(v, d) => {
-                span(v, u16(i))
+                span(v, i)
                 if v.made < 2 { v.made += 1 }
-                for s in &d.srcs { spans_of(s.of, u16(i)) }
+                for s in &d.srcs { spans_of(s.of, i) }
             }
-            Use(v, _, _) | Return(v, _) | Keep(v, _, _) => span(v, u16(i))
-            At(a) => if let Some(v) = by(a.of) { span(v, u16(i)) }
+            Use(v, _, _) | Return(v, _) | Keep(v, _, _) => span(v, i)
+            At(a) => if let Some(v) = by(a.of) { span(v, i) }
             _ => {}
         }
     }
@@ -610,8 +614,8 @@ fn longer(v: ref event.Var) {
 }
 // Most get one value only: that is what is there wherever they are used.
 fn once(v: ref event.Var) -> bool {
-    if v.made != 1 || !made(all[v.first], v) { return false }
-    for i in v.first + 1..v.last + 1 { if uses(all[i], v) { came(all[i], v.first) } }
+    if v.made != 1 || !made(ev(v.first), v) { return false }
+    for i in v.first + 1..v.last + 1 { if uses(ev(i), v) { came(ev(i), v.first) } }
     return true
 }
 fn came(e: ref event.Ev, from: u16) { e.from = Some(new event.Edge(e.from, from)) }
@@ -620,7 +624,7 @@ fn quiet(v: ref event.Var, changes: bool) -> bool {
     var global = false
     for k in 0..mine.n { if of_all(&mine.all[k]) { global = true } }
     for i in v.first..v.last + 1 {
-        let e = all[i]
+        let e = ev(i)
         let some = e.mask & mask != 0
         match e {
             At(a) => if some && (changes || a.change) { return false }
@@ -635,7 +639,7 @@ fn quiet(v: ref event.Var, changes: bool) -> bool {
 fn passing(v: ref event.Var) -> bool {
     if v.name != event.NOBODY || v.how & event.TEMP != 0 || v.flags & event.LENT != 0 || v.ty & (15 | 64) != 8 { return false }
     // Unless it leads there for somebody else.
-    for i in v.first..v.last + 1 { if let Def(_, &d) = all[i] && has(&d, v) { return false } }
+    for i in v.first..v.last + 1 { if let Def(_, &d) = ev(i) && has(&d, v) { return false } }
     return true
 }
 fn each(judge: bool) {
@@ -646,7 +650,7 @@ fn each(judge: bool) {
         if judge && passing(v) { continue }
         var ready = false
         for i in v.first..v.last {
-            let e = all[i]
+            let e = ev(i)
             let Def(w, d) = e else { continue }
             if w != v { continue }
             if judge {
@@ -666,20 +670,20 @@ fn each(judge: bool) {
 // What is lent of a global may become something else, if the function changes that.
 fn lent_to(i: u16, how: u8, what: u16) {
     sum(i, &mine)
-    for l in &mine.all[..mine.n] { if of_all(&l.*) && (how == 3 || l.way != None) { look(&l.*, what, all[i].line, event.NOBODY) } }
+    for l in &there(&mine) { if of_all(&l.*) && (how == 3 || l.way != None) { look(&l.*, what, ev(i).line, event.NOBODY) } }
 }
 fn masks(f: ref event.Fun) {
     var live = true
-    for i in 0..all.len {
-        let e = all[i]
+    for i in 0..u16(all.len) {
+        let e = ev(i)
         // One that something jumps to. Nothing is wrong with what is never reached.
         if e.mask != 0 { live = true }
         e.mask = 0
         if !live { continue }
         match e {
-            Branch(k) => if usize(k) > i { all[k].mask = 1 }
+            Branch(k) => if k > i { ev(k).mask = 1 }
             Goto(k) => {
-                if usize(k) > i { all[k].mask = 1 }
+                if k > i { ev(k).mask = 1 }
                 live = false
             }
             Stop(_) => live = false
@@ -687,16 +691,16 @@ fn masks(f: ref event.Fun) {
             Dead(v) => e.mask = bit(event.Root.Local(v))
             Def(_, _) => leads(i, e, false)
             // What is lent of a global may become something else, if the function changes that.
-            Use(_, how, what) => if how == 3 || how != 0 && event.lends { lent_to(u16(i), how, what) }
-            Return(_, _) | Keep(_, _, _) => leaves(f, u16(i))
+            Use(_, how, what) => if how == 3 || how != 0 && event.lends { lent_to(i, how, what) }
+            Return(_, _) | Keep(_, _, _) => leaves(f, i)
             _ => {}
         }
     }
 }
 fn leaves(f: ref event.Fun, i: u16) {
-    let e = all[i]
+    let e = ev(i)
     sum(i, &mine)
-    for l in &mine.all[..mine.n] {
+    for l in &there(&mine) {
         match e {
             Return(_, views) => gives(f, e.line, &l.*, views)
             Keep(_, views, to) => stays(f, e.line, &l.*, views, to)
@@ -705,9 +709,9 @@ fn leaves(f: ref event.Fun, i: u16) {
     }
 }
 // change: what is there changes now.
-fn leads(i: usize, e: ref event.Ev, change: bool) {
-    sum(u16(i), &mine)
-    for l in &mine.all[..mine.n] {
+fn leads(i: u16, e: ref event.Ev, change: bool) {
+    sum(i, &mine)
+    for l in &there(&mine) {
         e.mask |= bit(l.of)
         var changes = change
         if let Def(_, &mut d) = e && l.how & event.WRITES != 0 {
@@ -741,7 +745,7 @@ fn goes_to(e: ref event.Ev, v: ref event.Var, m: ref event.Mark, far: u8) -> u16
 // The same for one that was made at d. Gives whether that is the end of it.
 fn goes_with(i: u16, v: ref event.Var, m: ref event.Mark, d: ref event.Ev) -> bool {
     let far = d.mask & FAR
-    let by = goes_to(all[i], v, m, far)
+    let by = goes_to(ev(i), v, m, far)
     if by == 0xffff { return false }
     let from = put.from_of(v.ty, far != 0)
     // Whether it is wrong is known when all functions are.
@@ -760,7 +764,7 @@ fn from_then(bit: u8) {
 }
 // Gives whether there was something to do.
 fn goes_on(i: u16) -> bool {
-    let e = all[i]
+    let e = ev(i)
     if e.mask & TODO == 0 { return false }
     e.mask ^= TODO | 4
     var to: Option<ref event.Var> = None
