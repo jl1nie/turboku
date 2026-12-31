@@ -5,7 +5,7 @@
 use super::origin::{Has, Of, State, Way};
 use super::calls::By;
 use super::trace::{Place, Root, Who};
-use super::types::shares;
+use super::types::{puts, shares};
 use super::views::View;
 use crate::ir::V;
 use crate::sema::Ty;
@@ -114,7 +114,7 @@ impl View<'_, '_> {
     }
     /// The same by a call that hands such a thing on.
     pub fn puts_on(&self, s: &State, who: Who, args: &[V]) {
-        for (v, _) in self.o.lent_to(s, args) {
+        for (v, _) in self.o.lent_to(s, args, puts) {
             let x = self.o.f.vars.get(v);
             if x.is_some_and(|x| x.param || x.level != self.o.level) {
                 self.o.putters(who, args).into_iter().for_each(|c| self.flows().gives(self.id, By::Lent, &Of::Given(c, By::Lent)))

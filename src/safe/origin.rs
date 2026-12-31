@@ -10,7 +10,7 @@ use super::trace::{Do, Ev, Part, Place, Root, Step, Trace, Who};
 use super::types::{ANY, drops, giver, has_mark, puts, shares, views};
 use crate::ast::Lend;
 use crate::ir::V;
-use crate::sema::{FnCx, Kind, Ty};
+use crate::sema::{Cx, FnCx, Kind, Ty};
 use std::collections::{BTreeSet, HashMap};
 
 /// A place as far as anybody watches it: up to where a `&T`, a node or a pointer leads away from it.
@@ -332,7 +332,7 @@ impl<'a, 'b> Origin<'a, 'b> {
         }
     }
     /// The variable that this loan is of, and how deep in it that lies.
-    fn home(&self, l: usize) -> Option<(V, usize)> {
+    pub fn home(&self, l: usize) -> Option<(V, usize)> {
         match &self.loans[l].of {
             Of::Place(Spot { root: Root::Var(w), far, .. }) => Some((*w, *far)),
             Of::Caller(v, _) => Some((*v, 1)),
@@ -344,9 +344,10 @@ impl<'a, 'b> Origin<'a, 'b> {
         let t = &self.t.types[v];
         self.looks(v) && (puts(self.f.cx, t) || views(self.f.cx, t) || self.marked && shares(self.f.cx, t))
     }
-    /// The variables in which, or behind which, a call may put something by what it gets, and how deep.
-    pub fn lent_to(&self, s: &State, args: &[V]) -> Vec<(V, usize)> {
-        let mut out: Vec<(V, usize)> = args.iter().filter(|a| puts(self.f.cx, &self.t.types[**a])).filter_map(|a| s.get(a)).flatten().filter(|l| l.2 != May::Read).filter_map(|l| self.home(l.0)).collect();
+    /// The variables in which, or behind which, a call may put something by what it gets, and how deep. Whatever it may
+    /// be, a view, a `Shared` or a mark, it goes this way; `is` says whether that can be put there.
+    pub fn lent_to(&self, s: &State, args: &[V], is: fn(&Cx, &Ty) -> bool) -> Vec<(V, usize)> {
+        let mut out: Vec<(V, usize)> = args.iter().filter(|a| is(self.f.cx, &self.t.types[**a])).filter_map(|a| s.get(a)).flatten().filter(|l| l.2 != May::Read).filter_map(|l| self.home(l.0)).collect();
         out.sort();
         out.dedup();
         out
@@ -365,7 +366,7 @@ impl<'a, 'b> Origin<'a, 'b> {
         if let Who::Value(v) = who {
             all.push(v)
         }
-        for (v, at) in self.lent_to(s, &all) {
+        for (v, at) in self.lent_to(s, &all, puts) {
             if !later.contains(&v) || !self.looks(v) {
                 continue;
             }

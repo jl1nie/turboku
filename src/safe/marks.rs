@@ -6,10 +6,10 @@
 //! the function that the mark names, and both have to do with the same global variable. That is known with the
 //! whole program.
 use super::calls::Past;
-use super::origin::{Got, Has, May, Of, Origin, Spot, State};
+use super::origin::{Got, Has, May, Of, Origin, State};
 use super::trace::{Do, Ev, Part, Place, Root, Step};
 use super::types::{givers, has_mark, lent_mark, mark, room, sets_marks};
-use super::views::View;
+use super::views::{Goes, View};
 use crate::ir::V;
 use crate::moves::{inside_of, parts_of};
 use crate::sema::{FnCx, TE, TEK, TS, Ty};
@@ -54,18 +54,7 @@ impl Origin<'_, '_> {
     }
     /// The mark that a loan leads to.
     fn mark_by(&self, l: usize) -> Option<V> {
-        let v = match &self.loans[l].of {
-            Of::Place(Spot { root: Root::Var(v), .. }) | Of::Caller(v, _) => *v,
-            Of::Place(_) | Of::Given(..) | Of::Stays | Of::Raw | Of::Held(..) => return None,
-        };
-        self.marks.contains(&v).then_some(v)
-    }
-    /// The marks that who gets this can put another one in the place of.
-    pub fn lent(&self, s: &State, a: V) -> Vec<V> {
-        if !sets_marks(self.f.cx, &self.t.types[a]) {
-            return vec![];
-        }
-        s.get(&a).into_iter().flatten().filter(|l| l.2 != May::Read).filter_map(|l| self.mark_by(l.0)).collect::<BTreeSet<V>>().into_iter().collect()
+        self.home(l).map(|h| h.0).filter(|v| self.marks.contains(v))
     }
     /// A node that comes from somewhere: it may be from the time of all marks that are held.
     pub fn got(&mut self, node: usize, how: Got, held: &[V], line: u32) -> Has {
@@ -167,23 +156,24 @@ impl View<'_, '_> {
             Part::Lend(p, true) | Part::Uses(p, true) => var(p).map(|w| vec![(w, v), (v, w)]).unwrap_or_default(),
             Part::Lend(..) | Part::Uses(..) | Part::Code(_) | Part::New => vec![],
         };
-        for (i, e) in self.o.t.evs.iter().enumerate() {
+        for e in &self.o.t.evs {
             match &e.what {
                 Do::Def(v, parts) => to.extend(parts.iter().flat_map(|p| part(*v, p))),
                 Do::Open(_, names, _) => to.extend(names.iter().flat_map(|(v, p)| part(*v, p))),
                 Do::Put(p, t) => to.extend(var(p).map(|v| (*t, v))),
                 Do::Swap(old, p, t) => to.extend(var(p).into_iter().flat_map(|v| [(v, *old), (*t, v)])),
-                Do::Call(r, _, args) => {
-                    let Some(site) = self.sites.get(&i) else { continue };
-                    to.extend(args.iter().map(|a| (a.0, *r)));
-                    for m in args.iter().map(|a| a.0).filter(|a| sets_marks(self.o.f.cx, &self.o.t.types[*a])).chain([*r]) {
-                        let m = made.entry(m).or_default();
-                        m.by.insert(*site);
-                        m.lent.extend(args.iter().filter_map(|a| self.global(a.0)))
-                    }
-                }
                 Do::Join | Do::Either | Do::Head | Do::Out(_) | Do::Begin(_) | Do::Fill(..) | Do::Look(..) | Do::Aim(_) | Do::Tag(_) | Do::Change(_)
-                | Do::Drop(_) | Do::End(_) | Do::Turn(_) | Do::Fail(_) | Do::Return(_) | Do::Point(_) => (),
+                | Do::Call(..) | Do::Drop(_) | Do::End(_) | Do::Turn(_) | Do::Fail(_) | Do::Return(_) | Do::Point(_) => (),
+            }
+        }
+        // Who is called may put one that it made in the place of what it gets.
+        for run in self.runs.values().flatten() {
+            let r = if let Goes::To(r) = run.to { Some(r) } else { None };
+            to.extend(run.args.iter().flat_map(|a| r.map(|r| (*a, r))));
+            for m in run.args.iter().copied().filter(|a| sets_marks(self.o.f.cx, &self.o.t.types[*a])).chain(r) {
+                let m = made.entry(m).or_default();
+                m.by.insert(run.site);
+                m.lent.extend(run.args.iter().filter_map(|a| self.global(*a)))
             }
         }
         // Only what may have a mark, or lead to one, passes it on.
@@ -263,7 +253,7 @@ impl View<'_, '_> {
         if self.o.marked {
             let all: Vec<V> = later.iter().chain(args).copied().collect();
             self.went(args, Some(by), s, &all);
-            let lent: Vec<V> = args.iter().flat_map(|a| self.o.lent(s, *a)).collect();
+            let lent: Vec<V> = self.o.lent_to(s, args, sets_marks).into_iter().map(|l| l.0).filter(|v| self.o.marks.contains(v)).collect();
             self.went(&lent, None, s, &all)
         }
     }

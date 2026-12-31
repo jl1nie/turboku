@@ -21,11 +21,27 @@ pub(crate) struct View<'a, 'b> {
     pub me: usize,
     pub id: usize,
     said: RefCell<HashSet<(u32, String)>>,
-    /// The calls, by their events; only those that somebody gets to.
-    pub sites: HashMap<usize, usize>,
+    /// Who is called at each event that somebody gets to.
+    pub runs: HashMap<usize, Vec<Run>>,
     /// The event at which each variable began.
     begun: Vec<usize>,
     pub made: HashMap<V, marks::Made>,
+}
+/// Somebody is called at an event: by a call, or because a variable is cleaned up. All that a call may do is asked for
+/// both in one place.
+#[derive(Clone)]
+pub(crate) struct Run {
+    pub site: usize,
+    pub who: Who,
+    pub args: Vec<V>,
+    /// Where the result goes, or which variable is cleaned up.
+    pub to: Goes,
+}
+#[derive(Clone, Copy)]
+pub(crate) enum Goes {
+    To(V),
+    /// Which of those that are cleaned up at the event, counted from 0.
+    Gone(usize),
 }
 impl View<'_, '_> {
     pub fn tell(&self, line: u32, text: String) {
@@ -195,8 +211,8 @@ pub(crate) fn check(f: &FnCx, t: &Trace, codes: &[BTreeSet<Callee>], level: usiz
             begun[v] = i
         }
     }
-    let mut v = View { o, me, id: if level == 0 { me } else { inner(me, level - 1) }, said: RefCell::default(), sites: HashMap::new(), begun, made: HashMap::new() };
-    v.calls();
+    let mut v = View { o, me, id: if level == 0 { me } else { inner(me, level - 1) }, said: RefCell::default(), runs: HashMap::new(), begun, made: HashMap::new() };
+    v.calls(gone);
     v.makes();
     let mut names = shown::wanted().then(|| shown::body(&f.cx.fn_name(me), t, level, plan, |g| f.cx.fn_name(g).to_string()));
     let mut s = None;
@@ -216,19 +232,31 @@ pub(crate) fn check(f: &FnCx, t: &Trace, codes: &[BTreeSet<Callee>], level: usiz
     }
 }
 impl View<'_, '_> {
-    /// The calls here.
-    fn calls(&mut self) {
+    /// Who is called here.
+    fn calls<'c>(&mut self, gone: impl Fn(usize) -> &'c [V]) {
         let (mut seen, mut todo) = (HashSet::from([0]), vec![0]);
         while let Some(i) = todo.pop() {
             todo.extend(self.o.t.evs[i].to.iter().filter(|t| seen.insert(**t)))
         }
         for (i, e) in self.o.t.evs.iter().enumerate().filter(|e| seen.contains(&e.0)) {
-            if let Do::Call(_, who, args) = &e.what {
-                let args = args.iter().map(|a| self.o.codes[a.0].iter().copied().collect()).collect();
-                let site = self.site(self.o.who(*who), args);
-                self.sites.insert(i, site);
+            let mut all: Vec<(Who, Vec<V>, Goes)> = if let Do::Call(r, who, args) = &e.what { vec![(*who, args.iter().map(|a| a.0).collect(), Goes::To(*r))] } else { vec![] };
+            for (k, v) in gone(i).iter().enumerate() {
+                let mut by = vec![];
+                drops(self.o.f.cx, &self.o.t.types[*v], &mut by);
+                all.extend(by.into_iter().map(|d| (Who::Fn(d), vec![*v], Goes::Gone(k))))
             }
+            let runs = all.into_iter().map(|(who, args, to)| {
+                let codes = args.iter().map(|a| self.o.codes[*a].iter().copied().collect()).collect();
+                Run { site: self.site(self.o.who(who), codes), who, args, to }
+            }).collect();
+            self.runs.insert(i, runs);
         }
+    }
+    /// All that who is called may do to those that are used later, and to what it gets itself.
+    fn run(&self, r: &Run, s: &State, later: &[V], line: u32) {
+        self.called(r.site, s, later, &r.args, line);
+        self.passed(&r.args, r.site, s, later);
+        self.puts_on(s, r.who, &r.args)
     }
     fn site(&self, who: Vec<Callee>, args: Vec<Vec<Callee>>) -> usize {
         let back = !matches!(who[..], [Callee::Fn(g)] if self.o.f.cx.never.contains(&g));
@@ -270,29 +298,21 @@ impl View<'_, '_> {
                 self.puts(s, p, *t)
             }
             Do::Fill(p, t) => self.stays(s, p, *t, e.line),
-            Do::Call(r, who, args) => {
-                let args: Vec<V> = args.iter().map(|a| a.0).collect();
-                let site = self.sites[&i];
-                self.called(site, s, later, &args, e.line);
-                self.twice(*r, &self.o.who(*who), s, later, e.line);
-                self.passed(&args, site, s, later);
-                self.puts_on(s, *who, &args)
+            Do::Call(r, who, _) => {
+                self.run(&self.runs[&i][0], s, later, e.line);
+                self.twice(*r, &self.o.who(*who), s, later, e.line)
             }
             Do::End(v) | Do::Turn(v) | Do::Fail(v) => later.iter().for_each(|z| self.ends(v, &self.name(*z), &s[z])),
             Do::Return(Some(t)) => if let Some(h) = s.get(t) && self.leads(*t) { self.gives(h, e.line) },
         }
         self.back(s, later, gone);
-        for (i, v) in gone.iter().enumerate() {
-            let mut by = vec![];
-            let looks = drops(self.o.f.cx, &self.o.t.types[*v], &mut by);
+        for (n, v) in gone.iter().enumerate() {
+            let looks = drops(self.o.f.cx, &self.o.t.types[*v], &mut vec![]);
             let line = if e.line > 0 { e.line } else { self.o.f.vars[*v].line };
             // Those that are cleaned up after it use what is in them then.
-            let after = gone[i + 1..].iter().filter(|w| drops(self.o.f.cx, &self.o.t.types[**w], &mut vec![]) && s.contains_key(w));
+            let after = gone[n + 1..].iter().filter(|w| drops(self.o.f.cx, &self.o.t.types[**w], &mut vec![]) && s.contains_key(w));
             let later: Vec<V> = later.iter().chain(after).copied().collect();
-            for d in by {
-                self.called(self.site(vec![Callee::Fn(d)], vec![]), s, &later, &[], line);
-                self.puts_on(s, Who::Fn(d), &[*v])
-            }
+            self.runs[&i].iter().filter(|r| matches!(r.to, Goes::Gone(k) if k == n)).for_each(|r| self.run(r, s, &later, line));
             // Who cleans it up gets it as a whole, and may change what it leads to.
             if looks {
                 let spot = Spot { root: Root::Var(*v), way: vec![], far: 0, more: false };
@@ -301,7 +321,7 @@ impl View<'_, '_> {
             }
             // What was cleaned up before it is gone, and at the end of a block all that began after it.
             if looks && let Some(h) = s.get(v) && !matches!(e.what, Do::Put(..)) {
-                self.ends(&gone[..i], &self.name(*v), h);
+                self.ends(&gone[..n], &self.name(*v), h);
                 if let Do::End(of) = &e.what {
                     let young: Vec<V> = of.iter().copied().filter(|w| self.begun[*w] > self.begun[*v]).collect();
                     self.ends(&young, &self.name(*v), h)
