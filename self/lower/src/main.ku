@@ -117,7 +117,7 @@ fn place(op: u8, ty: u8) -> ref fr.Node {
     let k = load.num()
     let off = load.num()
     if op == fr.LOCAL {
-        if fr.marks { return new fr.Node.Local(ty, table[k], off, load.num()) }
+        if fr.marks { return fr.in_(table[k], off, ty, load.num()) }
         return fr.part(fr.use_of(table[k]), off, ty)
     }
     // The address of a function.

@@ -45,7 +45,7 @@ pub enum St {
     // Only in functions with owned values, for `moves`:
     Fail                        // a condition does not hold, and what it has taken ends here
     Owner(u8, u8)               // a variable, and APART to OVER
-    Point(Point)
+    Point(u16, Option<ref St>)  // values may be dropped here: its number, see LATE; the one before it
     Start                       // the head of a list, so that something can come behind it
 } new lend.take
 // new: the place has no value yet. stays: b stays what it is.
@@ -55,8 +55,8 @@ pub struct If { a: Option<ref Node>, then: Option<ref St>, other: Option<ref St>
 // how: 1 as an expression has it, 2 a break leaves it.
 pub struct Loop { a: Option<ref Node>, body: Option<ref St>, step: Option<ref St>, until: bool, how: u8, from: u16 }
 pub struct Arm { next: Option<ref Arm>, keys: Option<ref Item>, body: Option<ref St> } new lend.take // without keys: all the others
-// Values may be dropped here. late: that comes behind the value of the next statement.
-pub struct Point { n: u16, late: bool, before: Option<ref St>, of: ref Fun }
+// With the number of a point: what is dropped there is behind the value of the next statement.
+pub const LATE: u16 = 0x8000
 // One function that was read, of which none is written before `moves` has seen them all.
 pub struct Fun {
     next: Option<ref Fun>
@@ -155,7 +155,7 @@ pub struct Var {
     how: u8                     // for the next step
     named: bool                 // not made by the compiler
     more: Option<ref Var>
-    node: Option<ref Node>      // all of it
+    node: Option<ref Node>      // all of it; while there are values with owners, its last use
     id: u16
     lo: u16                     // while VRANGE
     hi: u16
@@ -195,6 +195,13 @@ pub fn is_place(n: ref Node) -> bool {
 pub fn use_of(v: ref Var) -> ref Node {
     if let Some(n) = v.node { return n }
     let n = new Node.Local(v.ty, v, 0, 0)
+    v.node = Some(n)
+    return n
+}
+// The same as a new one, for `moves`.
+pub fn in_(v: ref Var, off: u16, ty: u8, mark: u16) -> ref Node {
+    if let Some(n) = v.node && let Local(_, o, m) = n && o == off && m == mark && n.ty == ty { return n }
+    let n = new Node.Local(ty, v, off, mark)
     v.node = Some(n)
     return n
 }
