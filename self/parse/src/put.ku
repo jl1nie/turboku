@@ -73,6 +73,8 @@ pub fn rest() {
 pub fn again() {
     mem.n = 0
     expr.shows = None
+    // Those of the function with the mistake went with its memory, and first values are read next.
+    fr.fun.vars = None
 }
 // The first value of a variable: runs of bytes with their length before them.
 var run: usize

@@ -1548,6 +1548,8 @@ fn all_mistakes() {
     both(&format!("fn f0() {{ let x = 1 +\n }}\nfn f1() {{ if {{ }} }}\nfn f2() {{ }}\nfn f3() {{ 5 5 }}\n{}", main(4)), &[2, 3, 5]);
     // Owners, and values that are missing.
     both(&format!("own struct F {{ n: u8 }} drop eat\nfn eat(f: F) {{ let F(n) = f }}\nfn f0() {{ let f = F(1)\n eat(f)\n eat(f) }}\nfn f1() -> u8 {{ }}\nfn f2() {{ let f = F(2)\n eat(f) }}\nfn f3() {{ let f = F(1)\n eat(f)\n eat(f) }}\n{}", main(4)), &[5, 6, 11]);
+    // A first value that is read behind a mistake in a function knows nothing of the variables there.
+    both("fn same(c: u8) -> u8 { return\n }\nfn up(c: u8) -> u8 { return c - 32 }\nlet modes: [2]fn(u8) -> u8 = [same, up]\nfn main() {\n    let f = same\n    print(\"{f(7)} {modes[1]('a')}\")\n}\n", &[1]);
     // Ten are enough.
     let l: String = (0..14).map(|i| format!("fn f{i}() {{ no{i}() }}\n")).collect();
     let src = format!("{l}{}", main(14));
