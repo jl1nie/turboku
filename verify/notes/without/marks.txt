@@ -1,0 +1,165 @@
+use arena
+let z4: [4]u8 = [7, 0, 0, 0]
+var room: [400]u8
+var trees: arena.Arena
+var sink: u16
+var k: u8
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct N { v: u16, line: [4]u8, next: Option<Shared<N>> } new unsafe tree
+fn node() -> Shared<N> { return new N(7, z4, None) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn both(m: arena.Mark, x: Shared<N>) { arena.back(m) }
+fn pass(x: Shared<N>) -> Shared<N> { return x }
+fn first(x: Shared<N>) -> []u8 { return x.line[..] }
+fn c() -> bool { k += 1
+ return k & 1 == 0 }
+fn see(s: []u8) { sink ^= u16(s[0]) }
+fn fresh() { for i in 0..3 { let q = new N(99, z4, None) } }
+var yes: bool
+struct T { m: arena.Mark, n: u8 }
+fn again(m: &mut arena.Mark) { m.* = mark() }
+fn at(x: Shared<N>) { sink ^= x.v }
+fn gotm(f: &fn() -> arena.Mark) -> arena.Mark { return f() }
+var tb: [1]fn() -> arena.Mark = [mark]
+var gs: Option<Shared<N>>
+struct H { x: Shared<N>, n: u8 }
+fn drp(m: arena.Mark) { }
+fn run(f: &fn()) { f() }
+%%
+### in option|1
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = Some(mark())
+ let x = node()
+ m = None
+ fresh()
+ at(x) }
+### in struct|1
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = T(mark(), 1)
+ let x = node()
+ m = T(mark(), 2)
+ fresh()
+ at(x) }
+### struct taken|1
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let t = T(mark(), 1)
+ let x = node()
+ let T(m, _) = t
+ arena.back(m)
+ fresh()
+ at(x) }
+### var to var|1
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let m = mark()
+ let x = node()
+ let n = m
+ arena.back(n)
+ fresh()
+ at(x) }
+### n = m|1
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var n = mark()
+ let m = mark()
+ let x = node()
+ n = m
+ arena.back(n)
+ fresh()
+ at(x) }
+### table|1
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let m = tb[0]()
+ let x = node()
+ arena.back(m)
+ fresh()
+ at(x) }
+### closure made|1
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let m = gotm(|| mark())
+ let x = node()
+ arena.back(m)
+ fresh()
+ at(x) }
+### parameter only ends|1
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let m = mark()
+ let x = node()
+ drp(m)
+ fresh()
+ at(x) }
+### x to global|1
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let m = mark()
+ gs = Some(node())
+ arena.back(m)
+ fresh()
+ if let Some(q) = gs { at(q) } }
+### x to struct|1
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let m = mark()
+ let h = H(node(), 1)
+ arena.back(m)
+ fresh()
+ at(h.x) }
+### x to field|1
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let m = mark()
+ var h = H(node(), 1)
+ h.x = node()
+ arena.back(m)
+ fresh()
+ at(h.x) }
+### x to tuple|1
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let m = mark()
+ let h = (node(), 1)
+ arena.back(m)
+ fresh()
+ at(h.0) }
+### x to array|1
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let m = mark()
+ let h = [node(), node()]
+ arena.back(m)
+ fresh()
+ at(h[0]) }
+### slice in node|1
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let m = mark()
+ let x = node()
+ let s = x.line[..]
+ arena.back(m)
+ fresh()
+ see(s) }
+### field view|1
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let m = mark()
+ let x = node()
+ let p = &x.v
+ arena.back(m)
+ fresh()
+ sink ^= p.* }
+### closure outside|1
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let y0 = node()
+ var y = y0
+ let m = mark()
+ let f = 1
+ run(|| { y = node() })
+ arena.back(m)
+ fresh()
+ at(y) }
+### older node next|1
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let x = node()
+ let m = mark()
+ x.next = Some(node())
+ arena.back(m)
+ fresh()
+ if let Some(q) = x.next { at(q) } }
+### older first(x)|1
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let x = node()
+ let m = mark()
+ let s = first(x)
+ arena.back(m)
+ see(s) }

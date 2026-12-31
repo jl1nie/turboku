@@ -1,0 +1,14 @@
+use arena
+var room: [4]u8
+var a: arena.Arena
+fn main() {
+    unsafe { a = arena.new(&mut room[..0]) }
+    print("{arena.left(&a)} ")
+    unsafe { a = arena.new(&mut room) }
+    let p = arena.take(&mut a, 0)
+    let q = arena.take(&mut a, 3)
+    let r = arena.keep(&mut a, 1)
+    print("{arena.left(&a)} {p as usize - q as usize} {q as usize - r as usize} ")
+    let s = arena.keep(&mut a, 0)
+    let t = arena.keep(&mut a, 1)
+}

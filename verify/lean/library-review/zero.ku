@@ -1,0 +1,16 @@
+use tty
+use os
+use con
+use proc
+use mem
+var b: [4]u8
+fn main() {
+    tty.write("")
+    con.write("")
+    var n: usize = 0
+    if let Ok(k) = tty.read(&mut b[..0]) { n = k }
+    mem.copy(&mut b[..0], "x")
+    mem.move(&mut b[..0], 9, 9, 0)
+    print("{n} {b[0]}")
+    mem.move(&mut b, 0, 1, 4)
+}

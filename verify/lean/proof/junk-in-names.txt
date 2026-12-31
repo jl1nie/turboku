@@ -1,0 +1,34 @@
+### parts of an element
+struct P { a: u8, b: u8 }
+var t: [10]u8
+fn main() { var ps: [4]P
+ let P(c, d) = ps[0]
+ if c < 10 { print("{t[c]}") } }
+### parts of a global
+struct P { a: u8, b: u8 }
+var t: [10]u8
+var ps: P
+fn main() { let P(c, d) = ps
+ if c < 10 { print("{t[c]}") } }
+### for parts
+struct P { a: u8, b: u8 }
+var t: [256]u8
+fn main() { var ps: [4]P
+ for P(c, d) in ps { print("{t[c]}") } }
+### swap
+var t: [10]u8
+fn main() { var a: [4]u8
+ let c = replace(&mut a[0], 1)
+ if c < 10 { print("{t[c]}") } }
+### array by pattern in enum
+enum E { A(u8, u8), B }
+var t: [10]u8
+fn main() { var e: [4]E
+ var c0: u8 = 1
+ if let A(c, d) = e[0] { if c < 10 { print("{t[c]}") } } }
+### wrap a param
+var t: [10]u8
+fn main() { var a: [2][2]u8
+ let b = a[1]
+ let c = b[0]
+ if c < 10 { print("{t[c]}") } }

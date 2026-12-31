@@ -1,0 +1,34 @@
+use arena
+var nopen: u8
+own struct F { n: u8 } drop shut
+fn shut(f: F) { let F(n) = f
+ nopen -= 1
+ print("close {n} ") }
+fn open(n: u8) -> F { nopen += 1
+ return F(n) }
+fn see(f: &F) -> u8 { return f.n }
+fn eat(f: F) { print("eat ") }
+fn over() { }
+fn begin() { nopen = 0 }
+let ns: [3]u8 = [1, 2, 3]
+%%
+### enum own
+fn t_@(c9: bool) { begin()
+ for f in ns.map(|x| open(x)).enumerate().map(|p| p.1) { print("see {see(&f)} ") }
+ print("ok {nopen}") }
+### enum own see
+fn t_@(c9: bool) { begin()
+ for f in ns.map(|x| open(x)).enumerate().map(|p| see(&p.1)) { print("see {f} ") }
+ print("ok {nopen}") }
+### enum own two
+fn t_@(c9: bool) { begin()
+ for f in ns.map(|x| open(x)).enumerate().map(|(i, p)| see(&p)) { print("see {f} ") }
+ print("ok {nopen}") }
+### enum num
+fn t_@(c9: bool) { begin()
+ for f in ns.enumerate().map(|p| p.1) { print("see {f} ") }
+ print("ok {nopen}") }
+### enum view
+fn t_@(c9: bool) { begin()
+ for f in ns.enumerate().map(|p| &p.1) { print("see {f.*} ") }
+ print("ok {nopen}") }

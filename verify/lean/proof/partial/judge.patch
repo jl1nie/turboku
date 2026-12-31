@@ -1,0 +1,195 @@
+--- pf/Ku/Judge.lean	2026-12-31 21:47:33.165568229 +0000
++++ pf3/Ku/Judge.lean	2026-12-31 22:09:32.267240173 +0000
+@@ -384,28 +384,33 @@
+   | .bad w => err s!"{w} ({x})"
+ /-- The functions that lie where `x` of the caller leads. -/
+ def behind (x : Nat) : J (List Nat) := do let c ← read; return ((c.t.gets.getD c.me []).lookup (FUNS x)).getD []
++/-- What `l` leads to, and what that leads to, and so on: nothing in it leads out of it. `n`: so many times at most; there are only so
++many places, so that is enough, and if it was not then nobody knows. -/
++def onward (next : Loc → J (List Loc)) : Nat → List Loc → J (List Loc)
++  | 0, _ => do err "nobody knows where that leads"; return []
++  | n + 1, l => do
++    let m := (← l.mapM next).foldl un l
++    if m.all l.contains then return l else onward next n m
++/-- How many places there are, at most. -/
++def places : J Nat := do let c ← read; return 5 * ((← get).f.vs.size + c.f.types.size) + c.t.globs.size + 4
++/-- What is known of what lies there. -/
++def lies (l : Loc) : J (List VF) := do match l with
++  | .var x => return [← vf x]
++  | .glob g => return [(← read).t.globs.getD g {}]
++  | .node => return [(← read).t.nodes]
++  | .out x _ => return (← get).f.outs.filterMap fun (k, v) => match k with | .out y _ => if y == x then some v else none | _ => none
++  | _ => return []
++def behindAt (l : Loc) : J (List Nat) := match l with | .out x _ => behind x | _ => return []
+ /-- All functions that lie where these lead, however far. -/
+-partial def funsAt (l : List Loan) (seen : List Loc := []) : J (List Nat × List Loc) := do
+-  let mut seen := seen; let mut out : List Nat := []
+-  for a in l do if !seen.contains a.loc then
+-    seen := seen ++ [a.loc]
+-    let vs : List VF ← match a.loc with
+-      | .var x => pure [← vf x]
+-      | .glob g => pure [(← read).t.globs.getD g {}]
+-      | .node => pure [(← read).t.nodes]
+-      | .out x _ => do
+-        out := un out (← behind x)
+-        pure ((← get).f.outs.filterMap fun (k, v) => match k with | .out y _ => if y == x then some v else none | _ => none)
+-      | _ => pure []
+-    for v in vs do
+-      out := un out v.codes
+-      let (o, s) ← funsAt v.loans seen
+-      out := un out o; seen := s
+-  return (out, seen)
++def funsAt (l : List Loan) : J (List Nat) := do
++  let r ← onward (fun a => do return (← lies a).flatMap fun v => v.loans.map (·.loc)) (← places) (un [] (l.map (·.loc)))
++  let k ← r.mapM fun a => do
++    return (← behindAt a) ++ (← lies a).flatMap (·.codes)
++  return k.foldl un []
+ /-- Function `k` gets this in `x`. -/
+ def getsFuns (k x : Nat) (v : VF) : J Unit := do
+   if !v.codes.isEmpty then modify fun w => { w with gets := w.gets ++ [(k, x, v.codes)] }
+-  let (l, _) ← funsAt v.loans
++  let l ← funsAt v.loans
+   if !l.isEmpty then modify fun w => { w with gets := w.gets ++ [(k, FUNS x, l)] }
+ /-- Where the references lead that lie there. -/
+ def inLoc (l : Loc) : J (List Loan × List Nat) := do
+@@ -804,14 +809,10 @@
+   | .text => err "a text changes"
+   | .raw => return
+ /-- All that these lead to is there. -/
+-partial def deep (l : List Loan) (seen : List Loc := []) : J (List Loc) := do
+-  let mut seen := seen
+-  for a in l do if !seen.contains a.loc then
+-    seen := seen ++ [a.loc]
+-    if let .var x := a.loc then
+-      usable x
+-      seen ← deep (← vf x).loans seen
+-  return seen
++def deep (l : List Loan) : J (List Loc) := do
++  onward (fun a => do match a with
++    | .var x => usable x; return (← vf x).loans.map (·.loc)
++    | _ => return []) (← places) (un [] (l.map (·.loc)))
+ /-! ## Calls -/
+ /-- What a function of another file or of the system does: what its type says, and what it promises. -/
+ def outside (D : Defs) (f : FunI) : Sum := match f.sig with
+@@ -821,32 +822,44 @@
+     let v := ps.filter fun p => views D p.2
+     { writes := (ps.filter fun p => match p.2 with | .slice _ true | .lent _ true => true | _ => false).map fun p => (.out p.1 1, [], []), touch := v.map fun p => .out p.1 1,
+       older := true, res := { has := .full, loans := if views D s.ret then loan .text true :: (v.map fun p => loan (.out p.1 1) true) else [] }, comes := !s.never }
++/-- Where those lead that lie there: one reference on. What is done there by way of a variable does not disturb that one. -/
++def ahead (now : List Loan) : J (List Loan) := do
++  let r ← now.mapM fun a => do
++    if a.loc == .text then return []
++    let (m, _) ← inLoc a.loc
++    return match a.loc with | .var y => m.map fun l => { l with by_ := un l.by_ (y :: a.by_) } | _ => m
++  return r.foldl un []
++/-- By so many references. -/
++def aheadBy : Nat → List Loan → J (List Loan)
++  | 0, l => return l
++  | n + 1, l => do aheadBy n (← ahead l)
++/-- By any number of them. `n`: so many times at most; if that is not enough then nobody knows. -/
++def aheadAll : Nat → List Loan → J (List Loan)
++  | 0, _ => do err "nobody knows where that leads"; return []
++  | n + 1, l => do
++    let m := un l (← ahead l)
++    if m.all l.contains then return l else aheadAll n m
++/-- By `n`, and, for the last depth of `out`, by all from there on. -/
++def aheadFrom (n d : Nat) (l : List Loan) : J (List Loan) := do
++  let r ← aheadBy n l
++  if d ≥ 3 then aheadAll (← places) r else return r
++/-- Where the way of the other one begins. -/
++def Loan.then_ (a l : Loan) : Loan := { a with way := S.join a.way l.way }
++/-- Where variable `x` from outside of a closure lies; `via`: where the closure leads. -/
++def outerOf (via : List Loan) (x : Nat) : List Loan := let m := via.filter (·.loc == .var x); if m.isEmpty then via else m
++/-- `out x d` of the one who is called: from here on, by so many references. -/
++def whence (args : List (Nat × Got)) (via : List Loan) (x d : Nat) : List Loan × Nat := match args.lookup x with
++  | some g => (g.v.loans, d - 1)
++  | none => (outerOf via x, d)
+ /-- The places of the caller for one of the callee. `args`: for each parameter what it gets; `via`: where the closure leads that is
+ called, which is to all variables outside of it that it uses. So a closure is a function like any other: what it does with a variable
+ of somebody else is done where it leads. -/
+-partial def seenAs (args : List (Nat × Got)) (via : List Loan) (l : Loan) : J (List Loan) := do
+-  let outer (x : Nat) := let m := via.filter (·.loc == .var x); if m.isEmpty then via else m
+-  match l.loc with
+-  | .var x => return (outer x).map fun a => { a with way := S.join a.way l.way }
++def seenAs (args : List (Nat × Got)) (via : List Loan) (l : Loan) : J (List Loan) := do match l.loc with
++  | .var x => return (outerOf via x).map (·.then_ l)
+   | .out x d =>
+-    match args.lookup x with
+-      | some g => go g.v.loans (d - 1) (d ≥ 3)
+-      | none => go (outer x) d (d ≥ 3)
++    let r ← aheadFrom (whence args via x d).2 d (whence args via x d).1
++    return r.map fun a => { a.then_ l with w := a.w && l.w }
+   | _ => return [l]
+-where
+-  go (l1 : List Loan) (n : Nat) (more : Bool) : J (List Loan) := do
+-    let mut now := l1; let mut all : List Loan := []
+-    for i in [0:n + (if more then 4 else 0)] do
+-      if i ≥ n then all := un all now
+-      let mut next : List Loan := []
+-      for a in now do
+-        if a.loc != .text then
+-          let (m, _) ← inLoc a.loc
+-          -- What is done there by way of a variable does not disturb that one.
+-          next := un next (match a.loc with | .var y => m.map fun l => { l with by_ := un l.by_ (y :: a.by_) } | _ => m)
+-      now := next
+-    let r := if more then un all now else now
+-    return r.map fun a => { a with way := S.join a.way l.way, w := a.w && l.w }
+ /-- One of those that this call may reach. `args`: what the parameters get; nothing for a closure that somebody else calls. -/
+ def calls (k : Nat) (args : List (Nat × Got)) (known : Bool) (via : List Loan) : J Got := do
+   let c ← read
+@@ -1010,23 +1023,31 @@
+     upd fun f => { f with marks := ⟨1000000, ar', [], [], []⟩ :: f.marks }
+     marks := un marks [1000000]
+   return { v := { has := if s.comes then .full else .none, loans, codes := s.res.codes }, young := y, sure, marks, from_ := un from_.flatten [] }
++/-- What closure `q` of function `k` is, and where it leads: an argument, or one that lies outside of `k`. -/
++def closureOf (k : Nat) (named : List (Nat × Got)) (via : List Loan) (q : Nat) : J (List Nat × List Loan) := do match named.lookup q with
++  | some a => return (a.v.codes, a.v.loans)
++  | none => return ((((← read).t.gets.getD k []).lookup q).getD [], ← seenAs named via { loc := .out q 1, w := true, way := [] })
++/-- Closure `j`, which leads to `to`, is called meanwhile: what it does is done. `args`: what is on its way there besides. -/
++def meanwhile (args : List Got) (to : List Loan) (j : Nat) : J Unit := do
++  let was := (← get).held
++  modify fun w => { w with gives := w.gives ++ [(j, [])], held := was ++ (args.filter fun b => !b.v.codes.contains j).map (·.v) }
++  discard <| calls j [] false to
++  modify fun w => { w with held := was }
++  -- Its result was seen already, a mark in it too.
++  if ((← read).t.sums.getD j {}).mark.isSome then upd fun f => { f with marks := f.marks.eraseP (·.var == 1000000) }
++/-- A closure that somebody else gave is called: what it does with variables of others is told where it was given. -/
++def givenBy (l : Loan) : J Unit := do if let .out p 1 := l.loc then if (← ofClo l.loc) then tell fun s => { s with calls := un s.calls [p] }
+ /-- Which closures `k` calls in turn: those among its arguments, and those that lie in variables outside of it. What they do is done
+ here too, and so on. -/
+-partial def follow (seen : List Nat) (k : Nat) (named : List (Nat × Got)) (via : List Loan) (args : List Got) : J Unit := do
+-  let c ← read
+-  for q in (c.t.sums.getD k {}).calls do
+-    let (codes, to) ← match named.lookup q with
+-      | some a => pure (a.v.codes, a.v.loans)
+-      | none => do pure (((c.t.gets.getD k []).lookup q).getD [], ← seenAs named via { loc := .out q 1, w := true, way := [] })
+-    for j in codes do if !seen.contains j then
+-      let was := (← get).held
+-      modify fun w => { w with gives := w.gives ++ [(j, [])], held := was ++ (args.filter fun b => !b.v.codes.contains j).map (·.v) }
+-      discard <| calls j [] false to
+-      modify fun w => { w with held := was }
+-      -- Its result was seen already, a mark in it too.
+-      if (c.t.sums.getD j {}).mark.isSome then upd fun f => { f with marks := f.marks.eraseP (·.var == 1000000) }
+-      follow (j :: seen) j [] to args
+-    for l in to do if let .out p 1 := l.loc then if (← ofClo l.loc) then tell fun s => { s with calls := un s.calls [p] }
++def follow : Nat → List Nat → Nat → List (Nat × Got) → List Loan → List Got → J Unit
++  | 0, _, _, _, _, _ => err "nobody knows who is called"
++  | n + 1, seen, k, named, via, args => do
++    ((← read).t.sums.getD k {}).calls.forM fun q => do
++      let (codes, to) ← closureOf k named via q
++      codes.forM fun j => do if !seen.contains j then
++        meanwhile args to j
++        follow n (j :: seen) j [] to args
++      to.forM givenBy
+ /-- A call of these, and of the closures that they are handed. -/
+ def callAll (ks : List Nat) (args : List Got) (via : List Loan) : J (Got × Bool) := do
+   let c ← read
+@@ -1039,7 +1060,7 @@
+     for (p, a) in named do getsFuns k p a.v
+     let r ← calls k named true via
+     let s := c.t.sums.getD k {}
+-    follow [] k named via args
++    follow (c.fs.size + 1) [] k named via args
+     if s.comes then out := some (match out with | some o => o.and r | none => r)
+   return (out.getD {}, out.isSome)
+ /-! ## Cleaning up -/

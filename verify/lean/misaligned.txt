@@ -1,0 +1,586 @@
+use arena
+use mem
+fn begin() { }
+fn over() { }
+var bad: bool
+%%
+### list direct slice list let &
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [..4]O_@ = []
+ l.push(O_@(1, I_@(E_@.A("abc"), 2)))
+ l.push(O_@(1, I_@(E_@.A("abc"), 2)))
+ let r = &l[..][0].i.e
+ l[0].i.e = E_@.B(7)
+ see_@(r, 1)
+ }
+### list direct slice list let slice
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [..4]O_@ = []
+ l.push(O_@(1, I_@(E_@.A("abc"), 2)))
+ l.push(O_@(1, I_@(E_@.A("abc"), 2)))
+ let v = l[..]
+ let r = &v[0].i.e
+ l[0].i.e = E_@.B(7)
+ see_@(r, 1)
+ }
+### list direct slice list let &mut
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [..4]O_@ = []
+ l.push(O_@(1, I_@(E_@.A("abc"), 2)))
+ l.push(O_@(1, I_@(E_@.A("abc"), 2)))
+ let v = &mut l[..]
+ let r = &mut v[0].i.e
+ l[0].i.e = E_@.B(7)
+ seem_@(r, 1)
+ }
+### list direct slice list arg
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [..4]O_@ = []
+ l.push(O_@(1, I_@(E_@.A("abc"), 2)))
+ l.push(O_@(1, I_@(E_@.A("abc"), 2)))
+ let v = &mut l[..]
+ seem_@(&mut v[0].i.e, w_@(&mut l[0].i.e))
+ }
+### list direct slice list match
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [..4]O_@ = []
+ l.push(O_@(1, I_@(E_@.A("abc"), 2)))
+ l.push(O_@(1, I_@(E_@.A("abc"), 2)))
+ let v = l[..]
+ match v[0].i.e { E_@.A(t) => { l[0].i.e = E_@.B(7)
+ show_@(t) }, E_@.B(n) => print("{n}") }
+ }
+### list direct slice list match2
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [..4]O_@ = []
+ l.push(O_@(1, I_@(E_@.A("abc"), 2)))
+ l.push(O_@(1, I_@(E_@.A("abc"), 2)))
+ let v = &mut l[..]
+ match l[0].i.e { E_@.A(t) => { v[0].i.e = E_@.B(7)
+ show_@(t) }, E_@.B(n) => print("{n}") }
+ }
+### list direct slice list rev
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [..4]O_@ = []
+ l.push(O_@(1, I_@(E_@.A("abc"), 2)))
+ l.push(O_@(1, I_@(E_@.A("abc"), 2)))
+ let v = &mut l[..]
+ let r = &l[0].i.e
+ v[0].i.e = E_@.B(7)
+ see_@(r, 1)
+ }
+### list direct slice list for
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [..4]O_@ = []
+ l.push(O_@(1, I_@(E_@.A("abc"), 2)))
+ l.push(O_@(1, I_@(E_@.A("abc"), 2)))
+ for x in l[..] { l[0].i.e = E_@.B(7)
+ see_@(&x.i.e, 1) }
+ }
+### list direct slice arr let &
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [2]O_@ = [O_@(1, I_@(E_@.A("abc"), 2)), O_@(1, I_@(E_@.A("abc"), 2))]
+ let r = &l[..][0].i.e
+ l[0].i.e = E_@.B(7)
+ see_@(r, 1)
+ }
+### list direct slice arr let slice
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [2]O_@ = [O_@(1, I_@(E_@.A("abc"), 2)), O_@(1, I_@(E_@.A("abc"), 2))]
+ let v = l[..]
+ let r = &v[0].i.e
+ l[0].i.e = E_@.B(7)
+ see_@(r, 1)
+ }
+### list direct slice arr let &mut
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [2]O_@ = [O_@(1, I_@(E_@.A("abc"), 2)), O_@(1, I_@(E_@.A("abc"), 2))]
+ let v = &mut l[..]
+ let r = &mut v[0].i.e
+ l[0].i.e = E_@.B(7)
+ seem_@(r, 1)
+ }
+### list direct slice arr arg
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [2]O_@ = [O_@(1, I_@(E_@.A("abc"), 2)), O_@(1, I_@(E_@.A("abc"), 2))]
+ let v = &mut l[..]
+ seem_@(&mut v[0].i.e, w_@(&mut l[0].i.e))
+ }
+### list direct slice arr match
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [2]O_@ = [O_@(1, I_@(E_@.A("abc"), 2)), O_@(1, I_@(E_@.A("abc"), 2))]
+ let v = l[..]
+ match v[0].i.e { E_@.A(t) => { l[0].i.e = E_@.B(7)
+ show_@(t) }, E_@.B(n) => print("{n}") }
+ }
+### list direct slice arr match2
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [2]O_@ = [O_@(1, I_@(E_@.A("abc"), 2)), O_@(1, I_@(E_@.A("abc"), 2))]
+ let v = &mut l[..]
+ match l[0].i.e { E_@.A(t) => { v[0].i.e = E_@.B(7)
+ show_@(t) }, E_@.B(n) => print("{n}") }
+ }
+### list direct slice arr rev
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [2]O_@ = [O_@(1, I_@(E_@.A("abc"), 2)), O_@(1, I_@(E_@.A("abc"), 2))]
+ let v = &mut l[..]
+ let r = &l[0].i.e
+ v[0].i.e = E_@.B(7)
+ see_@(r, 1)
+ }
+### list direct slice arr for
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [2]O_@ = [O_@(1, I_@(E_@.A("abc"), 2)), O_@(1, I_@(E_@.A("abc"), 2))]
+ for x in l[..] { l[0].i.e = E_@.B(7)
+ see_@(&x.i.e, 1) }
+ }
+### list0 list let &
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [..4]K_@ = []
+ l.push(K_@(J_@(1, E_@.A("abc")), 2))
+ l.push(K_@(J_@(1, E_@.A("abc")), 2))
+ let r = &l[..][0].j.e
+ l[0].j.e = E_@.B(7)
+ see_@(r, 1)
+ }
+### list0 list let slice
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [..4]K_@ = []
+ l.push(K_@(J_@(1, E_@.A("abc")), 2))
+ l.push(K_@(J_@(1, E_@.A("abc")), 2))
+ let v = l[..]
+ let r = &v[0].j.e
+ l[0].j.e = E_@.B(7)
+ see_@(r, 1)
+ }
+### list0 list let &mut
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [..4]K_@ = []
+ l.push(K_@(J_@(1, E_@.A("abc")), 2))
+ l.push(K_@(J_@(1, E_@.A("abc")), 2))
+ let v = &mut l[..]
+ let r = &mut v[0].j.e
+ l[0].j.e = E_@.B(7)
+ seem_@(r, 1)
+ }
+### list0 list arg
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [..4]K_@ = []
+ l.push(K_@(J_@(1, E_@.A("abc")), 2))
+ l.push(K_@(J_@(1, E_@.A("abc")), 2))
+ let v = &mut l[..]
+ seem_@(&mut v[0].j.e, w_@(&mut l[0].j.e))
+ }
+### list0 list match
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [..4]K_@ = []
+ l.push(K_@(J_@(1, E_@.A("abc")), 2))
+ l.push(K_@(J_@(1, E_@.A("abc")), 2))
+ let v = l[..]
+ match v[0].j.e { E_@.A(t) => { l[0].j.e = E_@.B(7)
+ show_@(t) }, E_@.B(n) => print("{n}") }
+ }
+### list0 list match2
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [..4]K_@ = []
+ l.push(K_@(J_@(1, E_@.A("abc")), 2))
+ l.push(K_@(J_@(1, E_@.A("abc")), 2))
+ let v = &mut l[..]
+ match l[0].j.e { E_@.A(t) => { v[0].j.e = E_@.B(7)
+ show_@(t) }, E_@.B(n) => print("{n}") }
+ }
+### list0 list rev
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [..4]K_@ = []
+ l.push(K_@(J_@(1, E_@.A("abc")), 2))
+ l.push(K_@(J_@(1, E_@.A("abc")), 2))
+ let v = &mut l[..]
+ let r = &l[0].j.e
+ v[0].j.e = E_@.B(7)
+ see_@(r, 1)
+ }
+### list0 list for
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [..4]K_@ = []
+ l.push(K_@(J_@(1, E_@.A("abc")), 2))
+ l.push(K_@(J_@(1, E_@.A("abc")), 2))
+ for x in l[..] { l[0].j.e = E_@.B(7)
+ see_@(&x.j.e, 1) }
+ }
+### list0 arr let &
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [2]K_@ = [K_@(J_@(1, E_@.A("abc")), 2), K_@(J_@(1, E_@.A("abc")), 2)]
+ let r = &l[..][0].j.e
+ l[0].j.e = E_@.B(7)
+ see_@(r, 1)
+ }
+### list0 arr let slice
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [2]K_@ = [K_@(J_@(1, E_@.A("abc")), 2), K_@(J_@(1, E_@.A("abc")), 2)]
+ let v = l[..]
+ let r = &v[0].j.e
+ l[0].j.e = E_@.B(7)
+ see_@(r, 1)
+ }
+### list0 arr let &mut
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [2]K_@ = [K_@(J_@(1, E_@.A("abc")), 2), K_@(J_@(1, E_@.A("abc")), 2)]
+ let v = &mut l[..]
+ let r = &mut v[0].j.e
+ l[0].j.e = E_@.B(7)
+ seem_@(r, 1)
+ }
+### list0 arr arg
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [2]K_@ = [K_@(J_@(1, E_@.A("abc")), 2), K_@(J_@(1, E_@.A("abc")), 2)]
+ let v = &mut l[..]
+ seem_@(&mut v[0].j.e, w_@(&mut l[0].j.e))
+ }
+### list0 arr match
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [2]K_@ = [K_@(J_@(1, E_@.A("abc")), 2), K_@(J_@(1, E_@.A("abc")), 2)]
+ let v = l[..]
+ match v[0].j.e { E_@.A(t) => { l[0].j.e = E_@.B(7)
+ show_@(t) }, E_@.B(n) => print("{n}") }
+ }
+### list0 arr match2
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [2]K_@ = [K_@(J_@(1, E_@.A("abc")), 2), K_@(J_@(1, E_@.A("abc")), 2)]
+ let v = &mut l[..]
+ match l[0].j.e { E_@.A(t) => { v[0].j.e = E_@.B(7)
+ show_@(t) }, E_@.B(n) => print("{n}") }
+ }
+### list0 arr rev
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [2]K_@ = [K_@(J_@(1, E_@.A("abc")), 2), K_@(J_@(1, E_@.A("abc")), 2)]
+ let v = &mut l[..]
+ let r = &l[0].j.e
+ v[0].j.e = E_@.B(7)
+ see_@(r, 1)
+ }
+### list0 arr for
+enum E_@ { A([]u8), B(u16) }
+struct I_@ { e: E_@, n: u8 }
+struct O_@ { n: u8, i: I_@ }
+struct J_@ { n: u8, e: E_@ }
+struct K_@ { j: J_@, n: u8 }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn seem_@(r: &mut E_@, n: u8) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn w_@(l: &mut E_@) -> u8 { l.* = E_@.B(7)
+ return 1 }
+fn t_@(c9: bool) {
+ var l: [2]K_@ = [K_@(J_@(1, E_@.A("abc")), 2), K_@(J_@(1, E_@.A("abc")), 2)]
+ for x in l[..] { l[0].j.e = E_@.B(7)
+ see_@(&x.j.e, 1) }
+ }

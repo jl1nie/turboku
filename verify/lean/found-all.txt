@@ -1,0 +1,680 @@
+use arena
+use mem
+use str
+enum G { N([3]u8), S([]u8) }
+enum H { A([4]u8), B(u32) }
+struct Big { g: G, n: u8 }
+let z3: [3]u8 = [7, 7, 7]
+let z4: [4]u8 = [7, 7, 7, 7]
+var g: G
+var gg: G
+var k: H
+var big: Big
+var bb: [4]u8
+var v: []u8
+var gi: u8
+var gs: u8
+var c0: u8
+struct TS { t: []u8, n: u8 }
+var ts: TS
+fn c() -> bool { c0 += 1
+ return c0 & 1 == 0 }
+fn see(s: []u8) { print("{s.len} {s[0]} ") }
+fn chg() { g = S("ab")
+ k = B(99) }
+fn chg0() -> usize { g = S("ab")
+ return 0 }
+fn viewk() -> []u8 { if let A(ref a) = k { return a[..] }
+ return "x" }
+fn then(s: []u8) { chg()
+ see(s) }
+fn then2(a: []u8, b: []u8) { chg()
+ see(a)
+ see(b) }
+fn thent(t: &TS) { chg()
+ see(t.t) }
+fn run(f: &fn()) { f() }
+fn run2(f: &fn()) { run(|| f()) }
+fn withg(f: &fn(&mut G)) { f(&mut g) }
+fn got(f: &fn() -> []u8) -> []u8 { return f() }
+fn feed(f: &fn([]u8)) { var l: [4]u8
+ for i in 0..4 { l[i] = 3 }
+ f(l[..]) }
+fn junk() { var l: [40]u8
+ for i in 0..40 { l[i] = 0xee }
+ print("{l[3]} ") }
+own struct O { s: []u8 } drop fo
+fn fo(o: O) { let O(s) = o
+ print("o{s[0]} ") }
+own struct D { p: &mut G } drop fd
+fn fd(d: D) { let D(p) = d
+ p.* = S("ab") }
+own struct Q { n: u8 } drop fq
+fn fq(q: Q) { let Q(n) = q
+ g = S("ab")
+ k = B(99) }
+own struct W { d: []mut u8, v: []u8 } drop fw
+fn fw(w: W) { let W(d, v) = w
+ d[0] = 9 }
+own struct F { n: u8 } drop ff
+fn ff(f: F) { let F(n) = f
+ print("f{n} ") }
+fn mkf() -> F { gi += 1
+ return F(gi) }
+fn eatf(f: F) { }
+fn few() -> [..4][]u8 { var l: [..4][]u8 = []
+ l.push("q")
+ return l }
+fn put(h: &mut []u8) { if let A(ref w) = k { h.* = w[..] } }
+var room: [400]u8
+var trees: arena.Arena
+var room2: [400]u8
+var trees2: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn tree2(n: usize) -> *u8 { return arena.take(&mut trees2, n) }
+struct T { v: u16, line: [4]u8, next: Option<Shared<T>> } new unsafe tree
+struct U { of: Shared<T> } new unsafe tree2
+fn node() -> Shared<T> { return new T(7, z4, None) }
+fn cons(x: Shared<T>) -> Shared<T> { return new T(8, z4, Some(x)) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn open() { trees = unsafe { arena.new(&mut room) }
+ trees2 = unsafe { arena.new(&mut room2) } }
+fn fresh() { for i in 0..3 { let q = new T(99, z4, None) } }
+fn at(x: Shared<T>) { print("{x.v} ") }
+fn first(x: Shared<T>) -> Shared<T> { return x }
+fn line(x: Shared<T>) -> []u8 { return x.line[..] }
+fn both(m: arena.Mark, x: Shared<T>) { arena.back(m)
+ fresh()
+ at(x) }
+fn hold(m: arena.Mark) -> arena.Mark { return m }
+fn gotm(f: &fn() -> arena.Mark) -> arena.Mark { return f() }
+fn givem(f: &fn(arena.Mark), m: arena.Mark) { f(m) }
+fn again(m: &mut arena.Mark) { m.* = mark() }
+fn maybe() -> Option<Shared<U>> { return Some(new U(node())) }
+%%
+### L1 enum of more
+fn main() { var w: []u8 = "x"
+ var x = N(z3)
+ if let N(ref a) = x { w = a[..] }
+ x = S("ab")
+ see(w) }
+### L1 local
+fn main() { k = A(z4)
+ let w = viewk()
+ k = B(99)
+ see(w) }
+### L2
+fn main() { k = A(z4)
+ then(viewk()) }
+### L3
+fn main() { k = A(z4)
+ then2(viewk(), viewk()) }
+### L4
+fn main() { var x = Big(N(z3), 1)
+ if let N(ref a) = x.g { let w = a[..]
+  x = Big(S("ab"), 2)
+  see(w) } }
+### L5
+fn main() { var x = N(z3)
+ if let N(ref n) = x { run(|| { x = S("ab") })
+  see(n[..]) } }
+### L6
+fn main() { var x = N(z3)
+ let f: fn() = chg
+ k = A(z4)
+ let w = viewk()
+ f()
+ see(w) }
+### L7
+fn with(x: &mut H, f: &fn(&mut H)) { f(x) }
+fn main() { var x = A(z4)
+ let w = z4
+ with(&mut x, |p| { x = B(99)
+  p.* = B(98) }) }
+### L8
+fn main() { k = A(z4)
+ let f = viewk
+ let w = f()
+ k = B(99)
+ see(w) }
+### L13
+fn main() { var x = N(z3)
+ if let N(ref n) = x { run2(|| { x = S("ab") })
+  see(n[..]) } }
+### L14
+fn main() { var x = N(z3)
+ if let N(ref n) = x { run(|| { run(|| { x = S("ab") }) })
+  see(n[..]) } }
+### L15
+fn main() { k = A(z4)
+ let t = TS(viewk(), 1)
+ thent(&t) }
+### L15 global
+fn main() { k = A(z4)
+ ts = TS(viewk(), 1)
+ thent(&ts) }
+### L17
+fn main() { k = A(z4)
+ let w = got(|| viewk())
+ chg()
+ see(w) }
+### B2
+enum Z { ZA([4]bool), ZB(u32) }
+fn main() { var a: [2]u8
+ var e: [4]bool
+ var z = ZA(e)
+ if let ZA(ref b) = z { z = ZB(0x55555555)
+  print("{a[usize(u8(b[0]))]}") } }
+### M20
+fn main() { var x = N(z3)
+ if let N(ref n) = x { let w = n[..]
+  run(|| { let u = w[1..]
+   x = S("ab")
+   see(u) }) } }
+### P1
+struct IM { m: []mut u8 }
+fn copy(p: &IM) -> []u8 { return p.m[..] }
+fn main() { var a = z4
+ let i = IM(&mut a[..])
+ let w = copy(&i)
+ i.m[0] = 1
+ see(w) }
+### P3
+fn main() { var x: []u8 = "abc"
+ run(|| { var l = z4
+  x = l[..] })
+ junk()
+ see(x) }
+### P3 argument
+fn give(f: &fn(&mut []u8)) { var x: []u8 = "abc"
+ f(&mut x)
+ junk()
+ see(x) }
+fn main() { give(|p| { var l = z4
+  p.* = l[..] }) }
+### P5
+fn same(p: &u8) -> &u8 { return p }
+fn main() { var a: u8 = 1
+ let p = same(&a)
+ a = 2
+ print("{p.*}") }
+### P6
+fn main() { gi = 1
+ for a in (0..2).map(|i| &gi) { gi = 7
+  print("{a.*} ") } }
+### P7
+fn main() { var x: [2]G
+ x[0] = N(z3)
+ x[1] = N(z3)
+ for (i, a) in (&mut x).enumerate() { if let N(ref n) = x[0] { a.* = S("ab")
+  see(n[..]) } } }
+### P8
+fn setd() { gi = 9 }
+let tb: [1]fn() = [setd]
+fn main() { let p = &gi
+ tb[0]()
+ print("{p.*}") }
+### P10
+fn wipe(y: &mut [..4][2][]u8) -> usize { y.clear()
+ return 0 }
+fn main() { var y: [..4][2][]u8 = []
+ var e: [2][]u8
+ e[0] = "ab"
+ y.push(e)
+ see(y[0][wipe(&mut y)]) }
+### P11
+fn wipe(y: &mut [..4][]u8) -> usize { y.clear()
+ y.push("zz")
+ return 0 }
+fn two(p: &[]u8, n: usize) { see(p.*) }
+fn main() { var l = few()
+ two(&l[0], wipe(&mut l)) }
+### P11 clear
+fn wipe(y: &mut [..4][]u8) -> usize { y.clear()
+ return 0 }
+fn two(p: &[]u8, n: usize) { see(p.*) }
+fn main() { var l = few()
+ two(&l[0], wipe(&mut l)) }
+### P13
+fn main() { var l = few()
+ let p = &mut l
+ run(|| { let s = l[..]
+  p.* = []
+  see(s[0]) }) }
+### P14
+fn main() { var a = z4
+ let p = &mut a
+ run(|| { see(a[..])
+  p[0] = 1 }) }
+### P15
+fn main() { var a = z4
+ var p = W(&mut a[..], "abc")
+ let s = p.v[..]
+ let q = a[..]
+ p = W(&mut bb[..], "abc")
+ see(q) }
+### P16
+fn main() { k = A(z4)
+ var h: []u8 = "abc"
+ put(&mut h)
+ k = B(99)
+ see(h) }
+### P17
+struct X { x: []u8 }
+fn main() { var h0 = z4
+ var a = X("abc")
+ run(|| { a.x = h0[..] })
+ h0[0] = 1
+ see(a.x) }
+### P19
+fn part() -> []u8 { let o = Q(1)
+ return viewk() }
+fn main() { k = A(z4)
+ see(part()) }
+### P20
+fn main() { k = A(z4)
+ v = viewk()
+ k = B(99)
+ see(v) }
+### P21
+fn main() { open()
+ let x = node()
+ let y = node()
+ let l = x.line[..]
+ y.line[0] = 1
+ see(l) }
+### L10
+own struct P1 { p: &mut u8 } drop fp
+fn fp(p: P1) { let P1(q) = p
+ q.* = 9 }
+fn main() { var o: Option<P1> = None
+ if true { var x: u8 = 1
+  o = Some(P1(&mut x)) }
+ junk() }
+### L11
+fn main() { k = A(z4)
+ let w = viewk()
+ if true { let q = Q(1) }
+ see(w) }
+### L19
+fn main() { var x = N(z3)
+ if let N(ref a) = x { if true { let d = D(&mut x) }
+  see(a[..]) } }
+### V6
+fn first2() -> []u8 { var n: [2][4]u8
+ for s in (&n).rev() { return s[..] }
+ return "x" }
+fn main() { let w = first2()
+ junk()
+ see(w) }
+### V1b
+fn main() { var x = TS("abc", 1)
+ if true { var b = z4
+  let p = &mut x
+  p.t = b[..] }
+ junk()
+ see(x.t) }
+### V66
+fn main() { feed(|s| { v = s })
+ junk()
+ see(v) }
+### V17
+fn main() { var w: []u8 = "abc"
+ for i in 0..3 { var a = z4
+  w = a[..]
+  if i == 1 { break } }
+ junk()
+ see(w) }
+### V17 continue
+fn main() { var w: []u8 = "abc"
+ for i in 0..3 { see(w)
+  var a = z4
+  w = a[..]
+  if i < 9 { continue } }
+ junk() }
+### V12
+fn four() -> [4]u8 { return z4 }
+fn main() { let w = four()[..]
+ junk()
+ see(w) }
+### M18
+fn main() { var x = TS("abc", 1)
+ feed(|s| { x.t = s })
+ junk()
+ see(x.t) }
+### M19
+fn main() { var l = few()
+ feed(|s| { l.push(s) })
+ junk()
+ see(l[1]) }
+### Q4
+fn f() -> O { var l = z4
+ var y: O
+ loop { y = O(l[..])
+  break }
+ return y }
+fn main() { let o = f()
+ junk() }
+### Q5
+fn mko(f: &fn() -> O) -> O { return f() }
+fn main() { let o = mko(|| { var l = z4
+  return loop { break O(l[..]) } })
+ junk() }
+### Q6
+struct R1 { p: &u8 }
+let r0: u8 = 1
+var gp: Option<R1>
+fn keep(p: &u8) { gp = Some(R1(p)) }
+fn main() { if true { var x: u8 = 1
+  keep(&x) }
+ junk()
+ if let Some(r) = gp { print("{r.p.*}") } }
+### Q6b
+struct R1 { p: []u8 }
+var gr: R1
+fn keep(p: []u8) { gr = R1(p) }
+fn main() { if true { var x = z4
+  keep(x[..]) }
+ junk()
+ see(gr.p) }
+### Q8
+fn main() { let ns = z4
+ for s in ns.map(|x| { var l: [4]u8
+  l[0] = x
+  l[..] }) { junk()
+  see(s) } }
+### R1
+fn main() { open()
+ let u = { let m = mark()
+  new U(node()) }
+ fresh()
+ at(u.of) }
+### R4
+fn f(a: &mut arena.Arena) -> Shared<T> { let m = unsafe { arena.mark(a) }
+ return node() }
+fn main() { open()
+ let x = f(&mut trees)
+ fresh()
+ at(x) }
+### R5
+fn main() { open()
+ var m = mark()
+ let x = node()
+ again(&mut m)
+ fresh()
+ at(x) }
+### R6
+fn main() { open()
+ let m = mark()
+ let x = node()
+ let l = x.line[..]
+ arena.back(m)
+ fresh()
+ see(l) }
+### R23
+fn main() { open()
+ var m = mark()
+ let x = node()
+ arena.back(replace(&mut m, mark()))
+ fresh()
+ at(x) }
+### R25
+fn main() { open()
+ let was = trees
+ let x = node()
+ trees = was
+ fresh()
+ at(x) }
+### S1
+fn main() { open()
+ var x = node()
+ var m = mark()
+ while c() { at(x)
+  m = mark()
+  x = cons(x) }
+ while !c() { at(x)
+  m = mark()
+  x = cons(x) }
+ at(x) }
+### S2
+let tm: [1]fn() -> arena.Mark = [mark]
+fn main() { open()
+ let m = tm[0]()
+ let x = node()
+ arena.back(m)
+ fresh()
+ at(x) }
+### S2 back
+fn bk(m: arena.Mark) { arena.back(m) }
+let tb: [1]fn(arena.Mark) = [bk]
+fn main() { open()
+ let m = mark()
+ let x = node()
+ tb[0](m)
+ fresh()
+ at(x) }
+### S3
+fn main() { open()
+ let m = mark()
+ let y = first(node())
+ arena.back(m)
+ fresh()
+ at(y) }
+### S3 line
+fn main() { open()
+ let m = mark()
+ let y = line(node())
+ arena.back(m)
+ fresh()
+ see(y) }
+### S4
+fn main() { open()
+ let m = gotm(|| mark())
+ let x = node()
+ arena.back(m)
+ fresh()
+ at(x) }
+### S4 give
+fn main() { open()
+ let m = mark()
+ let x = node()
+ givem(|q| { arena.back(q) }, m)
+ fresh()
+ at(x) }
+### S5
+fn main() { open()
+ let m = mark()
+ let x = node()
+ both(m, x) }
+### S6
+fn main() { open()
+ let m = mark()
+ let x = node()
+ let n = hold(m)
+ arena.back(n)
+ fresh()
+ at(x) }
+### S7
+fn inner(x: &mut G, f: &fn()) { if let N(ref n) = x.* { f()
+  print("{n[0]}") } }
+fn main() { var y = N(z3)
+ inner(&mut y, || { y = S("ab") }) }
+### S8
+fn main() { open()
+ var n = mark()
+ let x = node()
+ let m = mark()
+ let y = node()
+ n = m
+ fresh()
+ at(x) }
+### S8 later
+fn main() { open()
+ var n = mark()
+ let m = mark()
+ let y = node()
+ n = m
+ arena.back(n)
+ fresh()
+ at(y) }
+### S9
+fn f(m: arena.Mark) -> Shared<T> { return node() }
+fn main() { open()
+ let x = f(mark())
+ fresh()
+ at(x) }
+### S10
+fn main() { open()
+ var m = mark()
+ let x = node()
+ let p = &mut m
+ p.* = mark()
+ fresh()
+ at(x) }
+### S11
+fn f(h: &mut Shared<T>) { let m = mark()
+ h.* = node() }
+fn main() { open()
+ var x = node()
+ f(&mut x)
+ fresh()
+ at(x) }
+### S12
+fn main() { open()
+ let x = node()
+ if true { let m = mark()
+  x.next = Some(node()) }
+ fresh()
+ if let Some(y) = x.next { at(y) } }
+### S13
+fn main() { open()
+ let m = mark()
+ let x = node()
+ let o = Some(m)
+ at(x) }
+### S15
+fn main() { open()
+ var r = new U(node())
+ if true { let m = mark()
+  if let Some(n) = maybe() { r = n } }
+ fresh()
+ at(r.of) }
+### S15 while
+fn main() { open()
+ var r = new U(node())
+ if true { let m = mark()
+  while let Some(n) = maybe() { r = n
+   break } }
+ fresh()
+ at(r.of) }
+### O1
+enum Y { YA(F, u8), YB(F, F, u8), YC(u16, u16, u16) }
+fn mky() -> Y { return YB(mkf(), mkf(), 1) }
+fn main() { match mky() { YA(f, _) | YB(f, _, _) => eatf(f)
+  YC(_, _, _) => begin() } }
+### O4
+fn main() { var x: Option<F> = None
+ for i in 0..3 { if let Some(f) = x { eatf(f) }
+  x = None
+  if i == 1 { break }
+  x = Some(mkf()) } }
+### O5
+fn res() -> Option<u8> { if c() { return None }
+ return Some(1) }
+fn three(f: F, a: u8, b: u8) { }
+fn f1() -> Option<u8> { three(mkf(), res()?, res()?)
+ return Some(1) }
+fn main() { f1()
+ f1()
+ f1() }
+### O7
+struct Q2 { a: F, b: Option<F> }
+fn main() { let x = Q2(mkf(), Some(mkf()))
+ if let Some(ref q) = x.b { let Q2(_, _) = x
+  print("{q.n}") } }
+### O8
+fn two(f: F, n: u8) { }
+fn main() { while c() || !c() { two(mkf(), if c() { break } else { 1 }) } }
+### O10
+fn mo() -> Option<F> { return Some(mkf()) }
+fn main() { if let Some(f) = mo() && c() { eatf(f) }
+ if let Some(f) = mo() && c() { eatf(f) } }
+### O11
+fn main() { var f = mkf()
+ if c() { eatf(f)
+  f = mkf() }
+ if c() { eatf(f)
+  f = mkf() }
+ print("{f.n}") }
+### own closure
+fn main() { let f = mkf()
+ run(|| { eatf(f) }) }
+### C3
+fn main() { var a = z4
+ let s = a[0..0]
+ let i = usize(c0)
+ print("{a[i % a.len]}") }
+### K1
+fn string() -> Shared<T> { let m = mark()
+ return new T(1, z4, None) }
+fn main() { open()
+ at(string()) }
+### K4
+fn main() { var a = z4
+ var s = &mut a[..]
+ while s.len > 1 { s[0] = 1
+  s = &mut s[1..] }
+ see(a[..]) }
+### K8
+fn main() { k = A(z4)
+ var h: []u8 = "abc"
+ put(&mut h)
+ k = B(99)
+ h = "def"
+ see(h) }
+### K10
+fn main() { var a = z4
+ var b = z4
+ var h = a[..]
+ run(|| { h = b[..] })
+ h = b[..]
+ a[0] = 1
+ see(h) }
+### K11
+fn main() { open()
+ let x = node()
+ let m = mark()
+ let r = first(x)
+ arena.back(m)
+ at(r) }
+### K12
+fn main() { let ns = z4
+ for f in ns.map(|x| { let f = F(x)
+  f }) { print("{f.n} ") } }
+### K13
+fn main() { var l: [2]u8
+ for f in l.map(|x| F(x)).enumerate().map(|p| p.1) { print("{f.n} ") } }
+### P12
+enum E1 { X([]u8), Y(u32) }
+fn main() { var x: [2][]u8
+ x[0] = "a"
+ x[1] = "b"
+ var s: []u8 = "abc"
+ let r = replace(&mut x[usize(s[0]) & 1], s)
+ see(r) }
+### Q1
+fn main() { if true { var l = z4
+  v = unsafe { str.from((&l[0]) as *u8) } }
+ junk()
+ see(v) }
+### Q7
+struct S1 { s: []u8 }
+fn main() { var e: S1
+ let a = (&e) as usize
+ print("{e.s[0]}") }
+### O9
+fn main() { var b = z4
+ var s: []mut u8
+ let q = c()
+ if q { s = &mut b[..] }
+ s[0] = 1 }

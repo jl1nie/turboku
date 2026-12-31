@@ -1,0 +1,104 @@
+var gk: E
+enum E { A([4]u8), B(u8) }
+fn c() -> bool { return true }
+fn see(s: []u8) { print("{s[0]}") }
+var gb: [4]u8
+fn gv() -> []u8 { return gb[..] }
+fn chb() { gb[0] = 1 }
+fn no() { }
+fn turn() { gk = B(1) }
+struct Q { f: fn(), n: u8 }
+fn pick() -> fn() { if c() { return chb }
+ return no }
+fn deep() { chb() }
+fn deeper() { deep() }
+fn call(f: &fn()) { f() }
+fn twice(f: &fn()) { call(&f) }
+fn cp(s: []u8) -> []u8 { return s }
+fn part() -> []u8 { if let A(ref w) = gk { return w[..] }
+ return "abc" }
+struct H { s: []u8, n: u8 }
+fn mk(s: []u8) -> H { return H(s, 1) }
+fn one(a: []u8, b: []u8) -> []u8 from a { return a }
+fn eat(s: []u8) { chb()
+ see(s) }
+fn take(s: []u8, f: &fn()) { f()
+ see(s) }
+%%
+### value var
+fn main() { let s = gb[..]
+ let f = pick()
+ f()
+ see(s) }
+### value field
+fn main() { let q = Q(chb, 1)
+ let s = gb[..]
+ q.f()
+ see(s) }
+### direct
+fn main() { let s = gb[..]
+ chb()
+ see(s) }
+### two deep
+fn main() { let s = gb[..]
+ deeper()
+ see(s) }
+### closure given
+fn main() { let s = gb[..]
+ call(|| chb())
+ see(s) }
+### closure twice
+fn main() { let s = gb[..]
+ twice(|| chb())
+ see(s) }
+### fn given
+fn main() { let s = gb[..]
+ call(&chb)
+ see(s) }
+### args
+fn main() { eat(gb[..]) }
+### args closure
+fn main() { take(gb[..], || chb()) }
+### global by function
+fn main() { let s = gv()
+ chb()
+ see(s) }
+### global by function name
+fn main() { let s = cp(gv())
+ gb[0] = 1
+ see(s) }
+### part turn
+fn main() { let s = part()
+ turn()
+ see(s) }
+### name turn
+fn main() { if let A(ref w) = gk { turn()
+ see(w[..]) } }
+### result local
+fn main() { var a: [4]u8
+ let s = cp(a[..])
+ a[0] = 1
+ see(s) }
+### result struct
+fn main() { var a: [4]u8
+ let s = mk(a[..])
+ a[0] = 1
+ see(s.s) }
+### put field
+fn main() { var a: [4]u8
+ var h = H("abc", 1)
+ h.s = a[..]
+ a[0] = 1
+ see(h.s) }
+### put away
+fn main() { var a: [4]u8
+ var h = H("abc", 1)
+ let p = &mut h
+ p.s = a[..]
+ a[0] = 1
+ see(h.s) }
+### from right
+fn main() { var a: [4]u8
+ let s = one("abc", a[..])
+ a[0] = 1
+ see(s) }

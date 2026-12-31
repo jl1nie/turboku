@@ -1,0 +1,325 @@
+### 通しすぎ1 書くために貸した後の引数で、クロージャがそれを替える
+fn k2() -> [..3][]u8 { var l: [..3][]u8 = []
+ return l }
+fn both(p: &mut [..3][]u8, f: &fn()) { let s = &p[0]
+ f()
+ print("{s.*} ") }
+fn main() { var x: [..3][]u8 = []
+ x.push("ab")
+ both(&mut x, || { x = k2() }) }
+### 通しすぎ2 &mut の引数を構造体に写す
+enum EV { N(u16, u16), S([]u8) }
+struct H { p: &mut EV }
+fn go(p: &mut EV) { let h = H(p)
+ if let S(ref s) = h.p.* { p.* = N(21845, 21845)
+  print("{s.*}") } }
+fn main() { var x = S("ab")
+ go(&mut x) }
+### 断りすぎ1 リストを書くために切り出し、読むだけの関数へ渡す
+fn n8(s: []u8) { print("{s[0]} ") }
+fn main() { var x: [..4]u8 = []
+ x.push(1)
+ let w = &mut x[..]
+ n8(w) }
+### 断りすぎ2 関数が、もらった印を替える
+use arena
+var room: [100]u8
+var trees: arena.Arena
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn chg(p: &mut arena.Mark) { p.* = mark() }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ chg(&mut m) }
+### 断りすぎ3 mem を使うだけ
+use mem
+let a3: [3]u8 = [1, 2, 3]
+fn main() { var x = a3
+ mem.fill(&mut x[..], 5)
+ print("{x[1]}") }
+### 通しすぎ3 クロージャの値が、外の変数を見ている
+fn got(f: &fn() -> &u8) -> &u8 { return f() }
+fn main() { var x: u8 = 1
+ let w = got(|| &x)
+ x = 85
+ print("{w.*} ") }
+### 通しすぎ3b その変数が終わる
+fn got(f: &fn() -> &u8) -> &u8 { return f() }
+fn main() { var d: u8 = 9
+ var w = &d
+ if true { var x: u8 = 1
+  w = got(|| &x) }
+ var y: [40]u8
+ y[3] = 85
+ print("{w.*} ") }
+### 通しすぎ3c グローバルにしまう
+var gw: []u8
+fn got(f: &fn() -> []u8) -> []u8 { return f() }
+fn go() { var x: [3]u8
+ gw = got(|| x[..]) }
+fn main() { go()
+ print("{gw[0]} ") }
+### 通しすぎ4 クロージャの中で、外の持ち主を渡す
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+fn run(f: &fn()) { f()
+ f() }
+fn main() { let a = O(1)
+ run(|| { let b = a }) }
+### 断りすぎ4 書くための参照を持つ、自作の回す物
+struct IT { n: u8, p: &mut u8 } next step
+fn step(it: &mut IT) -> Option<u8> { if it.n == 1 { return None }
+ it.n = 1
+ it.p.* = 85
+ return Some(1) }
+fn main() { var x: u8 = 1
+ for z in IT(0, &mut x) { print(". ") }
+ print("{x}") }
+### 機械: 替わっていないのに、替わったと言う
+fn f(x: []mut [..3][]u8) { x[0].push("cd")
+ print("{x[0].len}") }
+fn main() { var y: [1][..3][]u8
+ y[0].push("ab")
+ f(&mut y[..]) }
+### 通しすぎ5 同じ式の後ろの引数が替える、配列
+let a1: [3]u8 = [1, 2, 3]
+let a2: [3]u8 = [85, 86, 87]
+fn see(p: &[3]u8, n: usize) { print("{p[0]} ") }
+fn m(p: &mut [3]u8) -> usize { p.* = a2
+ return 0 }
+fn main() { var x = a1
+ see(&x, m(&mut x)) }
+### 通しすぎ6 構造体の値を作る途中で替える
+struct SV { v: &u8, n: usize }
+fn m(p: &mut u8) -> usize { p.* = 85
+ return 0 }
+fn main() { var x: u8 = 1
+ let r = SV(&x, m(&mut x))
+ print("{r.v.*} ") }
+### 通しすぎ7 渡したクロージャの中で、印を替える
+use arena
+var room: [100]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct N { v: u16 } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ run(|| { m = mark() })
+ let q = new N(21845)
+ print("{n.v}") }
+### 通しすぎ9 ノードの欄の &mut を、欄から取り出す(型の決まりで断る物)
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+var g: Q
+var h: Q
+struct NG { q: &mut Q } new unsafe tree
+fn main() { trees = unsafe { arena.new(&mut room) }
+ g = A(z2)
+ let x = new NG(&mut g)
+ var s: []u8 = "x"
+ if let A(ref w) = g { s = w[..] }
+ see(s)
+ let p = x.q
+ p.* = B(9) }
+### 通しすぎ10 引数の先の印を、クロージャの中で替える
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+fn p(m: &mut arena.Mark) { run(|| { m.* = mark() }) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ p(&mut m)
+ let z = new N(777)
+ print("{n.v}") }
+### 通しすぎ10b クロージャの中から、もう1つの関数へ渡して替える
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+fn q(m: &mut arena.Mark) { m.* = mark() }
+fn p(m: &mut arena.Mark) { run(|| { q(m) }) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ p(&mut m)
+ let z = new N(777)
+ print("{n.v}") }
+### 断りすぎ5 クロージャが、外の持ち主に新しい値を入れる
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+fn run(f: &fn()) { f() }
+fn main() { var x = O(1)
+ run(|| { x = O(5) })
+ print("{x.n} ") }
+### 断りすぎ6 nextの中のクロージャが、欄の &mut の先を替える(文字列が替わると言う)
+struct S { n: u8, s: []u8 }
+struct IT { n: u8, p: &mut S } next step
+fn run(f: &fn()) { f() }
+fn step(i: &mut IT) -> Option<u8> { if i.n == 1 { return None }
+ i.n = 1
+ run(|| { i.p.* = S(5, "UVW") })
+ return Some(1) }
+fn main() { var x = S(1, "ab")
+ for z in IT(0, &mut x) { print(". ") }
+ print("{x.s}") }
+### 断りすぎ7 替わった後に、長さだけを見る(替わっても長さは同じ)
+let a2: [3]u8 = [4, 5, 6]
+fn main() { var x: [3]u8
+ let w = x[..]
+ x = a2
+ print("{w.len}") }
+### 断りすぎ8 &mut ごしに見た後で、その持ち主が片付く
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+own struct V { s: []u8 } drop fv
+fn fv(k: V) { let V(s) = k
+ print("{s[0]} ") }
+let z2: [2]u8 = [7, 7]
+fn main() { var y = z2
+ let p = W(&mut y)
+ { let k = V(p.v[..]) } }
+### 断りすぎ9 (&mut s).enumerate() で回して書く
+fn main() { var s: [2]u8
+ for (i, v) in (&mut s).enumerate() { v.* = 9 }
+ print("{s[0]}") }
+### 断りすぎ10 自分を呼ぶ関数で、番号が増える(範囲)
+let z4: [4]u8 = [1, 2, 3, 4]
+fn me(a: []u8, i: u8) { print("{a[i]} ")
+ if i < 3 { me(a, i + 1) } }
+fn main() { let a = z4
+ me(a[..], 0) }
+### 断りすぎ11 欄の &mut の先を、クロージャの中で短くする(m.* = m.*[..1])
+let z2: [2]u8 = [7, 7]
+struct H { a: &mut []u8, n: u8 }
+fn run(f: &fn()) { f() }
+fn p(h: &mut H) { run(|| { let m = &mut h.a.*
+ m.* = m.*[..1] }) }
+fn main() { var m: []u8 = z2[..]
+ if true { var hh = H(&mut m, 1)
+  p(&mut hh) }
+ print("{m.len}") }
+### 断りすぎ12 クロージャの中で、ただの数の構造体を分解する
+struct H { a: u16, n: u8 }
+fn get(f: &fn() -> u16) -> u16 { return f() }
+fn p(h: H) -> u16 { return get(|| { let H(x, _) = h
+ x }) }
+fn main() { print("{p(H(1, 1))}") }
+### 通しすぎ11 クロージャの結果で出た、別のアリーナのノードが、印の間のノードを持つ
+use arena
+struct N { v: u16 } new unsafe tree
+struct U { of: Shared<N> } new unsafe tree2
+var room: [300]u8
+var room2: [300]u8
+var trees: arena.Arena
+var trees2: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn tree2(n: usize) -> *u8 { return arena.take(&mut trees2, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn wrap(n: Shared<N>) -> Shared<U> { return new U(n) }
+fn get(f: &fn() -> Shared<U>) -> Shared<U> { return f() }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ trees2 = unsafe { arena.new(&mut room2) }
+ let m = mark()
+ let n = new N(1)
+ let x = get(|| wrap(n))
+ arena.back(m)
+ let z = new N(777)
+ print("{x.of.v}") }
+### 11b じかに作る
+use arena
+struct N { v: u16 } new unsafe tree
+struct U { of: Shared<N> } new unsafe tree2
+var room: [300]u8
+var room2: [300]u8
+var trees: arena.Arena
+var trees2: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn tree2(n: usize) -> *u8 { return arena.take(&mut trees2, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn get(f: &fn() -> Shared<U>) -> Shared<U> { return f() }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ trees2 = unsafe { arena.new(&mut room2) }
+ let m = mark()
+ let n = new N(1)
+ let x = get(|| new U(n))
+ arena.back(m)
+ let z = new N(777)
+ print("{x.of.v}") }
+
+# 通しすぎ 12 (20:39 の版。arena-behind.txt に30個)
+アリーナを作り直した後、引数の「参照の先」にあるノードを、その関数の中で読む。
+z: Shared<N>、ノードを持つ構造体やリストを丸ごともらう形、Option<Shared<N>> は断る。
+z: &Shared<N>、&mut Shared<N>、&H、&mut H、[]Shared<N>、[]mut、&[..3]Shared<N>、& &Shared<N>、R { r: &Shared<N> }、&Option、z.*.o の先は通す。
+グローバルの先のノードも同じ(fn の中で作り直し、gn を読む。gn は呼んだ側が入れた)。
+作り直し方(じか、関数、クロージャ、片付け、replace)と読み方(行、名前、関数へ、for、結果で返す)は関係ない。
+印を戻す形は、同じ組(patterns/gen/more.py の組38)で0。機械は [gone]。Rust版も通す(アリーナの作り直しは前から知っている)。
+
+# 通しすぎ 13 (値だけ。20:53 の版)
+fmt.digits や fmt.fill の結果 s を関数 use9 に渡し、use9 が中で fmt.digits をもう一度呼んでから s を見る。引数にじかに書いても、名前を付けてから渡しても通す。
+同じ形を自分のグローバルで書くと(dig が g を替えて g[..] を返す)、断る。ライブラリの部屋(fmt.room)の時だけ通る。
+Rust版は断る('use9' changes 'fmt.room', but that is used by what is lent to it here)。機械は changed 6。
+組41(ライブラリの物を見る)の「持ち方=関数の引数」10本。
+
+# 断りすぎ 13 (20:53 の版)
+`fn q() -> ! { g = B(..)  panic("x") }` を、`fn p(s: []u8, b: bool) { if b { q() }  print("{s[0]}") }` の中で呼ぶ。q の後には戻らないのに、p が g を替えると数えて、p(l[..], false) を断る。
+作り直しの担当の calls/never-back.txt の「fine: not given」。同じ形の file.send(失敗したら文を出して終わる)が、標準の例に8か所ある。
+
+# 通しすぎ 14 (21:00 の版。1回目の途中で、組45から)
+変数 m に印がある時、道の1つでだけ `let w = replace(&mut m, mark())  arena.stay(w)` をする。その後で n を作り、m を戻し、n を読む。
+m が初めに持つ印が、ほかのアリーナの物(marz)の時に通る。同じアリーナの物(mark)の時は、もう片方の道の知識で断る。
+道が分かれない時は「nobody knows what the mark is of that arena.back gets」と断るので、replace の後、変数 m の印を「何も知らない」にしている。合流で、もう片方の道の知識(marz の印)だけが残る。
+`m = mark()` と書く、欄の印(h.m)を替える、関数、クロージャ、`let k = &mut m` を通す形は、断る。
+機械は [gone]。2757de0 は断る。
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var rooz: [300]u8
+var trees: arena.Arena
+var trez: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn marz() -> arena.Mark { return unsafe { arena.mark(&mut trez) } }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ trez = unsafe { arena.new(&mut rooz) }
+ var m = marz()
+ if room[9] == 0 { let w = replace(&mut m, mark())
+ arena.stay(w) }
+ let n = new N(5)
+ arena.back(m)
+ let z = new N(777)
+ print("{n.v}") }

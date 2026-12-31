@@ -1,0 +1,6 @@
+own struct F { n: u8 } drop d
+fn d(f: F) { let F(_) = f }
+fn at(f: &mut F) -> *F { return f as *F }
+fn main() { var x = F(1)
+ let p = at(&mut x)
+ let q = (&x) as *F }

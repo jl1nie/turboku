@@ -1,0 +1,85 @@
+### fresh letで読む
+fn dirt() -> u16 { var d: [60]u8
+ for i in 0..60 { d[i] = 0x55 }
+ return u16(d[3]) }
+fn fresh() -> [..4][2][]u8 { var l: [..4][2][]u8 = []
+ return l }
+fn mk() -> [2][]u8 { var e: [2][]u8
+ e[0] = "ab"
+ e[1] = "cd"
+ return e }
+fn wipe(y: &mut [..4][2][]u8) -> usize { let _ = dirt()
+ y.* = fresh()
+ return 1 }
+fn main() { var y: [..4][2][]u8 = []
+ y.push(mk())
+ let s = y[0][wipe(&mut y)]
+ print("{s}") }
+### fresh 式の中
+fn dirt() -> u16 { var d: [60]u8
+ for i in 0..60 { d[i] = 0x55 }
+ return u16(d[3]) }
+fn fresh() -> [..4][2][]u8 { var l: [..4][2][]u8 = []
+ return l }
+fn mk() -> [2][]u8 { var e: [2][]u8
+ e[0] = "ab"
+ e[1] = "cd"
+ return e }
+fn wipe(y: &mut [..4][2][]u8) -> usize { let _ = dirt()
+ y.* = fresh()
+ return 1 }
+fn main() { var y: [..4][2][]u8 = []
+ y.push(mk())
+ print("{y[0][wipe(&mut y)].len}") }
+### fresh forで
+fn dirt() -> u16 { var d: [60]u8
+ for i in 0..60 { d[i] = 0x55 }
+ return u16(d[3]) }
+fn fresh() -> [..4][2][]u8 { var l: [..4][2][]u8 = []
+ return l }
+fn mk() -> [2][]u8 { var e: [2][]u8
+ e[0] = "ab"
+ e[1] = "cd"
+ return e }
+fn wipe(y: &mut [..4][2][]u8) -> usize { let _ = dirt()
+ y.* = fresh()
+ return 1 }
+fn main() { var y: [..4][2][]u8 = []
+ y.push(mk())
+ for x in y[0][wipe(&mut y)] { print("{x} ") } }
+### fresh 引数の先
+fn dirt() -> u16 { var d: [60]u8
+ for i in 0..60 { d[i] = 0x55 }
+ return u16(d[3]) }
+fn fresh() -> [..4][2][]u8 { var l: [..4][2][]u8 = []
+ return l }
+fn mk() -> [2][]u8 { var e: [2][]u8
+ e[0] = "ab"
+ e[1] = "cd"
+ return e }
+fn wipe(y: &mut [..4][2][]u8) -> usize { let _ = dirt()
+ y.* = fresh()
+ return 1 }
+fn go(p: &mut [..4][2][]u8) { let s = p[0][wipe(p)]
+ print("{s}") }
+fn main() { var y: [..4][2][]u8 = []
+ y.push(mk())
+ go(&mut y) }
+### 構造体の欄
+struct S { a: [2][]u8 }
+fn dirt() -> u16 { var d: [60]u8
+ for i in 0..60 { d[i] = 0x55 }
+ return u16(d[3]) }
+fn fresh() -> [..4]S { var l: [..4]S = []
+ return l }
+fn mk() -> [2][]u8 { var e: [2][]u8
+ e[0] = "ab"
+ e[1] = "cd"
+ return e }
+fn wipe(y: &mut [..4]S) -> usize { let _ = dirt()
+ y.* = fresh()
+ return 1 }
+fn main() { var y: [..4]S = []
+ y.push(S(mk()))
+ let s = y[0].a[wipe(&mut y)]
+ print("{s}") }

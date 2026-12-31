@@ -1,0 +1,116 @@
+断る/通す 95 {'壊れる': 69, '無事': 26} | R1 X has no value  | gl.0:直に | let z = t[..].any(|c| { cut()   c == 9 }) | 3 ; gl.0:直に リスト | let z = t[..].any(|c| { cut()   c == 9 }) | 1
+断る/通す 74 {'無事': 74} | R14 what it may change is read by somebody else  (X)  | cond.0:替える x[0] | for i in 0..2 { if i == 1 { @ = N(0x9000)  ; cond.0:替える x[0] | x[..][0] = N(0x9000) | if let P(ref mut k)
+断る/通す 58 {'無事': 49, '壊れる': 9} | R6 a global variable would keep a view of X  | hand.3:dangp 7 引数のポインタから ; hand.3:dangp 11 グローバルへのポインタ
+断る/通す 53 {'無事': 38, '壊れる': 3, '値': 12} | R14 what it looks at changes  (X)  | gl.0:for p | gv.v[0] = 200 | 3 ; gl.0:for p | gv.v[1] = 200 | 2
+断る/通す 53 {'無事': 32, '壊れる': 21} | R5 a mark goes, and an older node may lead to one of its time  | m13.txt:all:乙 元=ノード 見る物=関数で中を見る物 間の事=印が終わる だれが=その場 道の形=まっすぐ ; m13.txt:all:甲 元=ノード 見る物=関数で中を見る物 間の事=印が終わる だれが=その場 道の形=while
+断る/通す 30 {'壊れる': 24, '無事': 6} | R3 what it leads to is gone  (X)  | hand.0:hole4 13 消えた変数 ; hand.2:dangp 6 塊の外へポインタ
+断る/通す 18 {'無事': 18} | R8 f changes by one name what it uses by another one (Ku.Judge.Loc.glob X Ku.Judge.Loc.out X X Ku.Judge.Loc.gl | gl.0:引数 要素 | gv.v[0] = 200 | 1 ; gl.0:引数 要素 | gv.v[1] = 200 | 0
+断る/通す 17 {'壊れる': 12, '無事': 5} | R4 what it leads to is something else now  (X)  | one.txt:order-hole:fresh letで読む ; one.txt:order-hole:fresh 式の中
+断る/通す 14 {'壊れる': 4, '無事': 10} | R7 the result leads to X  | hand.0:dangp 4 構造体のポインタ ; hand.2:dangp 2 ポインタを返す
+断る/通す 12 {'壊れる': 7, '無事': 5} | R5 global X is looked at, and may lead to a node that went with a mark  | one.txt:rules:R5b 印の前に、グローバルにしまう ; ways.txt:ways:nodeview|list|0
+断る/通す 6 {'壊れる': 2, '無事': 3, '値': 1} | R8 main.1 changes by one name what it uses by another one (Ku.Judge.Loc.out X X Ku.Judge.Loc.var X Ku.Judge.Lo | one.txt:found-all:P13 ; one.txt:found-all:P14
+断る/通す 5 {'無事': 5} | R14 what it may change is read by somebody else  (X is cleaned up)  | m13.txt:all:乙 元=持ち主の中の[]mut 間の事=替える 見る物=引く名前 ; m13.txt:all:乙 元=持ち主の中の[]mut 間の事=ブロックが終わる 見る物=引く名前
+断る/通す 5 {'壊れる': 5} | R5 its node went with a mark (X)  | one.txt:found-all:S15 ; one.txt:found-all:S15 while
+断る/通す 4 {'無事': 4} | R5 a mark is taken out of what nobody follows  | exits.txt:mark-held:fine: held by &mut ; one.txt:mark-and-node:in a struct|1
+断る/通す 4 {'壊れる': 3, '無事': 1} | R13 a check was left out that is needed   | one.txt:chain-block:view of local ; one.txt:chain-block:view reuse
+断る/通す 4 {'壊れる': 4} | R5 its arena begins again  (X)  | one.txt:found-all:R25 ; order.txt:rules-left:copy of the arena put back
+断る/通す 3 {'無事': 3} | R2 what X has is lost  | rules.txt:13-drops:288 = hhb99hhhb97 ; rules.txt:13-drops:413 = 0
+断る/通す 2 {'無事': 2} | R14 what it may change is changed by somebody else  (X)  | view.2:変わる | far.part(&mut l[0], 4) ; rules.txt:26-moves:328 = 3 4 5 6
+断る/通す 2 {'無事': 2} | R14 what it may change is changed by somebody else  (X is cleaned up)  | rules.txt:13-drops:153 = 2 ; rules.txt:13-drops:196 = 2
+断る/通す 1 {'壊れる': 1} | R5 p gets a mark and a node of its time  | one.txt:mark-and-node:x global|0
+断る/通す 1 {'壊れる': 1} | R8 t_11.1 changes by one name what it uses by another one (Ku.Judge.Loc.out X X Ku.Judge.Loc.var X Ku.Judge.Lo | one.txt:rules:R10 クロージャが使う物
+断る/通す 1 {'壊れる': 1} | R8 f.1 changes by one name what it uses by another one (Ku.Judge.Loc.out X X Ku.Judge.Loc.out X X Ku.Judge.Loc | order.txt:closure-two-ways:param slices|1
+断る/通す 1 {'忘れ': 1} | R2 a part with an owner gets no name  | rules.txt:06-match:852 = d3 d2 d6 d4
+断る/通す 1 {'無事': 1} | R14 what it may change is changed by somebody else  (what the caller has)  | rules.txt:06-names:898 = 13
+断る/通す 1 {'無事': 1} | R14 what it looks at changes  (X is cleaned up)  | rules.txt:13-drops:52 = 41 d1
+断る/通す 1 {'無事': 1} | R1 X may have no value  | rules.txt:18-collections:822 = 2-1 4-2 6-3
+通す/断る 1905 {'無事': 1873, '壊れる': 28, '値': 4} | no this is only a view to read; to write through it takes a []mut | deep.0:S []S | @.v[0] = 9 ; deep.0:S []S | for z in &@.v { z.* = 9 }
+通す/断る 869 {'無事': 757, '値': 28, '壊れる': 84} | no a S cannot be moved out of the global X; use replace(g, new value) | ways1.0:値の引数2つ | let k: []u8 = s.v | u.v[0] = 1 ; ways1.0:値の引数2つ | let k: []u8 = s.v | for q in &u.v { q.* = 1
+通す/断る 154 {'無事': 144, '値': 7, '壊れる': 3} | no this is only a view to read; to write through it takes &mut where it is made | deep.0:S for p in []S | @.v = b2[..] ; deep.0:S for p in []S | withm(&@, |q| { q.v[0] = 9 })
+通す/断る 128 {'無事': 126, '壊れる': 2} | no a []mut u8 cannot be moved out of a field; lend it with [..], or use replace | deep.0:S for p in []S | { let k = S(0, @.v)  k.v[0] = 9 } ; deep.0:S for p in []S 欄 | { let k = S(0, @.v)  k.v[0] = 9 }
+通す/断る 104 {'無事': 98, '壊れる': 6} | no a S cannot be moved out of an array; use replace(element, new value) | deep.0:S []S | hs(@) ; deep.0:S []S | { let k = @  k.v[0] = 9 }
+通す/断る 52 {'無事': 52} | no a V cannot be moved out of the global X; use replace(gv, new value) | gl.0:引数 | { let h = gv   h.v[0] = 200 } | 2 ; gl.0:引数mut | { let h = gv   h.v[0] = 200 } | 0
+通す/断る 45 {'無事': 45} | no X changes X, but that is used by what is lent to it here | gl.0:引数 | run(|| { gs = "" }) | 4 ; gl.0:引数mut | g = 200 | 3
+通す/断る 35 {'無事': 35} | no a Option<S> cannot be moved out of a field; take the whole apart: let Q(...) = value | deep.0:S &Q Some | @.v[0] = 9 ; deep.0:S &Q Some | for z in &@.v { z.* = 9 }
+通す/断る 35 {'無事': 35} | no a C cannot be moved out of a field; take the whole apart: let Q(...) = value | deep.0:S &Q enum | @.v[0] = 9 ; deep.0:S &Q enum | for z in &@.v { z.* = 9 }
+通す/断る 35 {'無事': 35} | no a Option<S> cannot be moved out of X, which is only lent here; take the parameter by value or use replace | deep.0:S &Option | @.v[0] = 9 ; deep.0:S &Option | for z in &@.v { z.* = 9 }
+通す/断る 34 {'無事': 34} | no this may lead where X from  leads, which is used later: one of them has to go first | uns.1:範囲 | raw | put(far.raw()) | 2 ; uns.1:範囲 | raw | far.raw()[1] = 200 | 3
+通す/断る 33 {'無事': 31, '壊れる': 2} | no what a pointer leads to is only used in unsafe { } | rules.txt:26-beside:2 ! 4 unsafe ; rules.txt:26-beside:7 ! 3 unsafe
+通す/断る 26 {'無事': 26} | no a S cannot be moved out of X, which is only lent here; write it without ref in the pattern or use replace | deep.0:S 自分のenum& | hs(@) ; deep.0:S 自分のenum& | { let k = @  k.v[0] = 9 }
+通す/断る 24 {'無事': 24} | no a C cannot be moved out of an array; use replace(element, new value) | deep.0:V []C match | @[0] = 9 ; deep.0:V []C match | for z in &@ { z.* = 9 }
+通す/断る 22 {'無事': 22} | no X was given away on  | rng.0:引数 | p | 早く返る ; rng.0:引数 | pスライス | 早く返る
+通す/断る 22 {'無事': 22} | no X changes, but a value on its way from  is used later, by which it is changed | one.txt:slice-of-list:slice | wipe ; one.txt:slice-of-list:slice | clear
+通す/断る 21 {'無事': 21} | no this leads into X, which X does not name | shar.1:貸す スライス | &E m.e | x.e = N(0x9000)  x.a[0] = N(0x9000 ; shar.1:貸す スライス | &E m.e | x.e = N(0x9000)  x.a[0] = N(0x9000
+通す/断る 21 {'無事': 21} | no this leads to X, which is gone after the return | ways.txt:ways2:inview|inclo|1 ; ways.txt:ways2:inview|inclo2|1
+通す/断る 19 {'無事': 13, '壊れる': 1, '値': 5} | no X changes, but X from  is used later, by which it is looked at | cond.1:替える x | if let P(c) = @ { } | if let P(ref k) = @ { ! ; cond.3:替える x | let c = @ | if let P(ref k) = @ { !  print("{
+通す/断る 18 {'無事': 18} | no a []mut u8 cannot be moved out of what a pointer points to; lend it with [..], or use replace | deep.0:V [][]mut for | { let k: []mut u8 = if b[0] == 0 { @  ; deep.0:V [][]mut let | { let k: []mut u8 = if b[0] == 0 { @ 
+通す/断る 13 {'無事': 13} | no a S cannot be moved out of what a pointer points to; use replace(place, new value) | deep.0:S for p in []S | hs(@) ; deep.0:S for p in []S | { let k = @  k.v[0] = 9 }
+通す/断る 13 {'無事': 13} | no a []mut u8 cannot be moved out of X, which is only lent here; lend it with [..], or use replace | deep.0:V &[]mut | { let k: []mut u8 = if b[0] == 0 { @ } els ; deep.1:V &[]mut | { let k: []mut u8 = @  k[0] = 9 }
+通す/断る 12 {'無事': 12} | no what X leads to would keep a view of what X leads to, and nobody said that it lives long enough | m13.txt:all:乙 しまう所=参照の先の欄 段=引数の先 中身=&u8 間の事=ブロックが終わる ; m13.txt:all:乙 しまう所=参照の先の欄 段=引数の先 中身=[]u8 間の事=ブロックが終わる
+通す/断る 11 {'無事': 11} | no X changes, but X from  is used later, by which it is changed | one.txt:slice-of-list:elem of slice | wipe ; one.txt:slice-of-list:elem of slice | clear
+通す/断る 10 {'無事': 9, '壊れる': 1} | no X is given away and used in the same expression | m13.txt:all:乙 中身=持ち主 いつ=後ろの引数 間の事=渡す a 見方=a.n ; m13.txt:all:乙 中身=持ち主 いつ=後ろの引数 間の事=渡す W2(a) 見方=a.n
+通す/断る 8 {'壊れる': 8} | no a E cannot be moved out of an array; use replace(element, new value) | cond.0:替える x[0] | if let P(c) = @ { } | if let P(ref k) = @  ; cond.0:替える l[0] | if let P(c) = @ { } | if let P(ref k) = @ 
+通す/断る 8 {'無事': 8} | no this is only a view to read; to write through it takes a &mut | deep.0:S 自分のenum& | withm(&@, |q| { q.v[0] = 9 }) ; deep.0:S 自分のenum& 中 | withm(&@, |q| { q.v[0] = 9 })
+通す/断る 8 {'無事': 8} | no a []mut u8 cannot be moved out of an array; lend it with [..], or use replace | deep.0:V [][]mut | { let k: []mut u8 = if b[0] == 0 { @ } el ; deep.0:V &Q配列 | { let k: []mut u8 = if b[0] == 0 { @ } else 
+通す/断る 8 {'壊れる': 8} | no a M cannot be moved out of what a pointer points to; use replace(place, new value) | node.0:種類 | x = new J(b[..]) | if let K(ref mut n, m) = x { ; node.0:種類 | let p = &x   p.* = new J(b[..]) | if let K(ref m
+通す/断る 6 {'無事': 6} | no a G cannot be moved out of an array; use replace(element, new value) | brk4.0:中を切る コピーで | with ; brk4.1:中を切る コピーで | 直
+通す/断る 6 {'無事': 6} | no a S cannot be moved out of a field; take the whole apart: let D(...) = value | deep.0:S &D | hs(@) ; deep.0:S &D | { let k = @  k.v[0] = 9 }
+通す/断る 6 {'無事': 6} | no a S cannot be moved out of a field; take the whole apart: let B(...) = value | deep.0:S &B<S> | hs(@) ; deep.0:S &B<S> | { let k = @  k.v[0] = 9 }
+通す/断る 6 {'無事': 6} | no a S cannot be moved out of a field; take the whole apart: let (S, u8)(...) = value | deep.0:S &(S,u8) | hs(@) ; deep.0:S &(S,u8) | { let k = @  k.v[0] = 9 }
+通す/断る 6 {'無事': 6} | no a S cannot be moved out of a field; take the whole apart: let W(...) = value | deep.0:S 所有 | hs(@) ; deep.0:S 所有 | { let k = @  k.v[0] = 9 }
+通す/断る 6 {'無事': 6} | no a global would keep a view of what X leads to, and nobody said that it lives long enough | rules.txt:06-names:623 ! 4 escape ; rules.txt:26-closures:40 ! 4 escape
+通す/断る 6 {'無事': 6} | no X has to say into which of f, x it leads | ways.txt:ways2:inview|given|1 ; ways.txt:ways2:inview|givein|1
+通す/断る 5 {'無事': 5} | no a closure cannot put a view of what X leads to into X, which is a variable from outside of it | rules.txt:06-names:680 ! 4 escape ; rules.txt:26-closures:97 ! 4 escape
+通す/断る 4 {'無事': 3, '値': 1} | no X changes X, but X looks at that and is used later | noder.2:let p グローバル | cutg() | 4 ; nodertell.2:let p グローバル | cutg() | 4
+通す/断る 4 {'無事': 4} | no X gives back what X leads to, but that is used later | exits.txt:cleaned-up:dg4 good but refused, as by a call: a n ; one.txt:found-all:K11
+通す/断る 4 {'壊れる': 3, '無事': 1} | no a &mut Q cannot be moved out of a field; take the whole apart: let NG(...) = value | m13.txt:all:乙 元=グローバル 見方=ref 替える名前=ノードの中の参照ごし 出す 中身=Q だれが=その ; m13.txt:all:乙 元=グローバル 見方=ref 替える名前=ノードの中の参照ごし 出す 中身=Q だれが=直の
+通す/断る 3 {'無事': 3} | no a closure cannot put a view of X into X, which is a variable from outside of it | one.txt:found-all:K10 ; ways.txt:ways2:inview|cloput|1
+通す/断る 3 {'無事': 3} | no X has to say into which of x, f it leads | ways.txt:ways2:inview|pass|1 ; ways.txt:ways2:inview2|pass|1
+通す/断る 2 {'壊れる': 2} | no a E cannot be moved out of a field; take the whole apart: let D(...) = value | cond.1:替える d.e | if let P(c) = @ { } | if let P(ref k) = @ { ; cond.3:替える d.e | let c = @ | if let P(ref k) = @ { !  print(
+通す/断る 2 {'壊れる': 2} | no a E cannot be moved out of a field; take the whole apart: let (E, i16)(...) = value | cond.1:替える t.0 | let c = @ | if let P(ref k) = @ { !  print( ; cond.3:替える t.0 | if let P(c) = @ { } | if let P(ref k) = @ {
+通す/断る 2 {'無事': 2} | no X gives back what a value on its way leads to, but that is used later | exits.txt:cleaned-up:good but refused?: by a call, node read ; ways.txt:d2:good but refused?: by a call, node read, mark no
+通す/断る 2 {'壊れる': 2} | no X is given away inside a closure, which may be called again | one.txt:machine-gaps:ケ 使っていない持ち主の型がある時に、クロージャが &mut の名前を返す(「 ; rules.txt:26-moves:98 ! 4 moved
+通す/断る 2 {'無事': 2} | no X is looked at, but a value on its way from  is used later, by which it is changed | one.txt:slice-of-list:onel | whole ; one.txt:slice-of-list:some | whole
+通す/断る 2 {'無事': 2} | no what X leads to changes, but a value on its way from  is used later, by which it is looked at | order.txt:list-element:+= index: l[0][g] += 1 ; rules.txt:18-collections:166 ! 3 borrow
+通す/断る 2 {'無事': 2} | no X does not change; declare it with var (let mut), or write mut in front of its name in a pattern or a parameter | rules.txt:05-statements:46 ! 1 constant ; rules.txt:05-statements:51 ! 2 constant
+通す/断る 2 {'無事': 2} | no alternatives with X can only name the same values, of the same type and in the same place | rules.txt:06-match:669 ! 3 alternatives ; rules.txt:06-match:675 ! 3 alternatives
+通す/断る 2 {'無事': 2} | no X is given away behind && or ||, which may not happen; use an if of its own | rules.txt:07-expressions:442 ! 4 moved ; without.txt:c:give both
+通す/断る 1 {'無事': 1} | no [ .. ] takes a part of an array, a slice, a list or what a pointer points to, found S | hand.0:see S10 構造体の[]mutの欄
+通す/断る 1 {'無事': 1} | no X takes this as &mut [..4]W and may change it; write &mut and the variable | order.txt:list-element-more:through a parameter
+通す/断る 1 {'無事': 1} | no a list belongs in the definition of a global | order.txt:list-element-more:slice of slices
+通す/断る 1 {'無事': 1} | no array is larger than the address space | rules.txt:03-sizes:6 ! 2 large
+通す/断る 1 {'無事': 1} | no this type is larger than the address space | rules.txt:03-sizes:14 ! 3 large
+通す/断る 1 {'無事': 1} | no X never comes back, but its end can be reached | rules.txt:05-statements:134 ! 1 never
+通す/断る 1 {'無事': 1} | no X can end without returning a value | rules.txt:05-statements:137 ! 3 never
+通す/断る 1 {'無事': 1} | no this looks like it goes on with the line before; put the operator at the end of that line, or let go of its value wit | rules.txt:05-statements:429 ! 4 goeson
+通す/断る 1 {'無事': 1} | no a E cannot be moved out of the global X; use replace(g, new value) | rules.txt:06-names:1085 ! 5 moved
+通す/断る 1 {'無事': 1} | no a &u8 says where a value is; compare the values with .*, or the addresses with as | rules.txt:07-expressions:472 ! 2 compare
+通す/断る 1 {'無事': 1} | no this compares addresses, not texts; str.eq(a, b) looks at the bytes, and `as usize` behind both compares where they a | rules.txt:07-expressions:488 ! 1 compare
+通す/断る 1 {'無事': 1} | no X is gone where X is still used | rules.txt:13-drops:145 ! 6 borrow
+通す/断る 1 {'無事': 1} | no X is only lent for reading; to change it, take it as X | rules.txt:13-owned:46 ! 1 constant
+通す/断る 1 {'無事': 1} | no X takes this as &mut u8 and may change it; write &mut and the variable | rules.txt:13-owned:89 ! 2 lend
+通す/断る 1 {'無事': 1} | no what gets this may change it; write &mut in front | rules.txt:13-owned:135 ! 2 lend
+通す/断る 1 {'無事': 1} | no the address of a [2]Option<F> cannot be kept; it can only be lent to a parameter of type &[2]Option<F> | rules.txt:13-owned:482 ! 6 lent
+通す/断る 1 {'壊れる': 1} | no the address of a [2]T cannot be kept; it can only be lent to a parameter of type &[2]T | rules.txt:13-owned:490 ! 5 lent
+通す/断る 1 {'無事': 1} | no X is only lent here: call it, or lend it on with &g | rules.txt:14-functions:23 ! 1 lent
+通す/断る 1 {'無事': 1} | no a 32-bit value cannot be used here (index, range, match, pointer step); convert it, like u16(x) | rules.txt:15-long:15 ! 3 type
+通す/断る 1 {'無事': 1} | no X changes, but a value on its way from  is used later, by which it is looked at | rules.txt:18-collections:352 ! 3 borrow
+通す/断る 1 {'無事': 1} | no ? returns None, but this function returns u8 | rules.txt:23-failure:12 ! 2 type
+通す/断る 1 {'無事': 1} | no None says nothing about what is wrong; write a text behind the ? | rules.txt:23-failure:24 ! 2 type
+通す/断る 1 {'無事': 1} | no X is given away inside the loop, so the next turn would not have it | rules.txt:26-moves:89 ! 6 moved
+通す/断る 1 {'無事': 1} | no a []mut u8 cannot be moved out of the global X; lend it with [..], or use replace | rules.txt:26-moves:286 ! 5 moved
+通す/断る 1 {'無事': 1} | no a Option<[]mut u8> cannot be moved out of the global X; use replace(g, new value) | rules.txt:26-moves:294 ! 4 moved
+通す/断る 1 {'無事': 1} | no a Option<[]mut u8> cannot be moved out of a field; take the whole apart: let W(...) = value | rules.txt:26-moves:299 ! 6 moved
+通す/断る 1 {'無事': 1} | no a W cannot be moved out of what a pointer points to; use replace(place, new value) | rules.txt:26-moves:307 ! 6 moved
+通す/断る 1 {'無事': 1} | no a W cannot be moved out of X, which is only lent here; take the parameter by value or use replace | rules.txt:26-moves:394 ! 2 moved
+通す/断る 1 {'無事': 1} | no a W cannot be moved out of an array; use replace(element, new value) | rules.txt:26-moves:398 ! 2 moved
+通す/断る 1 {'無事': 1} | no X is an unsafe fn: write unsafe { } around what uses it | rules.txt:26-unsafe-fn:82 ! 3 unsafe
+通す/断る 1 {'無事': 1} | no X has to say into which of a, b it leads | rules.txt:26-views:1530 ! 1 from
+通す/断る 1 {'値': 1} | no what X leads to changes, but X from  is used later, by which it is looked at | rules.txt:26-views:1872 ! 9 borrow
+通す/断る 1 {'無事': 1} | no not every E has a field X; look which one it is, with match or if let | rules.txt:28-nodes:172 ! 4 node
+通す/断る 1 {'無事': 1} | no match on E misses C | rules.txt:28-nodes:211 ! 4 missing
+通す/断る 1 {'無事': 1} | no expected an integer, found Shared<S> | rules.txt:28-nodes:239 ! 4 type
+通す/断る 1 {'無事': 1} | no bool, enums, refs and functions have no order | rules.txt:28-nodes:247 ! 4 node
+通す/断る 1 {'無事': 1} | no a Shared comes from new and from nowhere else, and is nothing but that; X does not make or change one | rules.txt:28-nodes:255 ! 4 node
+通す/断る 1 {'無事': 1} | no .* works on pointers, found Shared<S> | rules.txt:28-nodes:263 ! 4 node
+通す/断る 1 {'無事': 1} | no a node would keep a view of what X leads to, and nobody said that it lives long enough | rules.txt:28-nodes:313 ! 4 escape

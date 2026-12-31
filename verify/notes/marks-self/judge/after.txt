@@ -1,0 +1,71 @@
+borrow: walk.rest: R5 a mark goes, and global ''130 may lead to a node of its time #44
+borrow: walk.rest: R5 a mark goes, and an older node may lead to one of its time #44
+borrow: walk.rest: R5 a mark goes, and global ''129 may lead to a node of its time #44
+borrow: walk.rest: R5 a mark goes, and global ''132 may lead to a node of its time #44
+borrow == 19259-1	=	refused	rounds 4	
+decl: heads.types_of: R5 a mark goes, and an older node may lead to one of its time #277
+decl: heads.types_of: R5 a mark goes, and an older node may lead to one of its time #380
+decl: value.elements: R5 a mark goes, and an older node may lead to one of its time #33
+decl == 19258-1	=	refused	rounds 5	
+gen: main: R5 a mark goes, and an older node may lead to one of its time #88
+gen: main: R5 a mark goes, and an older node may lead to one of its time #183
+gen: main: R5 a mark goes, and global ''51 may lead to a node of its time #183
+gen: main: R5 a mark goes, and global ''52 may lead to a node of its time #183
+gen == 19247-1	=	refused	rounds 4	
+gen2: gen.best: R5 a mark goes, and an older node may lead to one of its time #102
+gen2: gen.best: R5 a mark goes, and an older node may lead to one of its time #123
+gen2: gen.best: R5 a mark goes, and an older node may lead to one of its time #130
+gen2: gen.best: R5 a mark goes, and an older node may lead to one of its time #146
+gen2: gen.only_x: R5 a mark goes, and an older node may lead to one of its time #17
+gen2: gen.only_x: R5 a mark goes, and an older node may lead to one of its time #27
+gen2: gen.turns: R5 its node went with a mark ('t'5) #57
+gen2: gen.turns: R5 its node went with a mark ('t'5) #61
+gen2: gen.turns: R5 its node went with a mark ('t'5) #81
+gen2: gen.turns: R5 its node went with a mark ('t'5) #91
+gen2: main: R5 a mark goes, and an older node may lead to one of its time #201
+gen2: main: R5 a mark goes, and global ''23 may lead to a node of its time #201
+gen2: main: R5 a mark goes, and global ''24 may lead to a node of its time #201
+gen2: main: R5 a mark goes, and global ''29 may lead to a node of its time #201
+gen2 == 19249-1	=	refused	rounds 4	
+list: syms.names: R5 a mark goes, and an older node may lead to one of its time #143
+list: syms.names: R5 a mark goes, and global ''33 may lead to a node of its time #143
+list: syms.names: R5 a mark goes, and global ''34 may lead to a node of its time #143
+list: syms.names: R5 a mark goes, and global ''39 may lead to a node of its time #143
+list: main: R5 an arena begins again, and global ''91 may lead to a node #40
+list == 19261-1	=	refused	rounds 4	
+lower: bounds.visit: R5 a mark goes, and global ''123 may lead to a node of its time #90
+lower: bounds.visit: R5 a mark goes, and global ''124 may lead to a node of its time #90
+lower: bounds.visit: R5 a mark goes, and an older node may lead to one of its time #90
+lower: bounds.loop_: R5 a mark goes, and an older node may lead to one of its time #152
+lower: bounds.stmt: R5 a mark goes, and global ''123 may lead to a node of its time #58
+lower: bounds.stmt: R5 a mark goes, and global ''124 may lead to a node of its time #58
+lower: bounds.stmt: R5 a mark goes, and an older node may lead to one of its time #58
+lower: bounds.stmt: R5 a mark goes, and global ''123 may lead to a node of its time #158
+lower: bounds.look: R5 a mark goes, and global ''123 may lead to a node of its time #59
+lower: bounds.look: R5 a mark goes, and global ''124 may lead to a node of its time #59
+lower: bounds.look: R5 a mark goes, and an older node may lead to one of its time #59
+lower: bounds.look: R5 a mark goes, and global ''119 may lead to a node of its time #59
+lower: string: R5 a value on its way leads to a node that went with a mark #37
+lower: again: R5 a mark goes, and an older node may lead to one of its time #17
+lower: again: R5 a mark goes, and global ''113 may lead to a node of its time #17
+lower: again: R5 a mark goes, and global ''114 may lead to a node of its time #17
+lower: again: R5 a mark goes, and global ''42 may lead to a node of its time #17
+lower: record: R5 a mark goes, and an older node may lead to one of its time #34
+lower: record: R5 a mark goes, and global ''113 may lead to a node of its time #34
+lower: record: R5 a mark goes, and global ''114 may lead to a node of its time #34
+lower: record: R5 a mark goes, and global ''42 may lead to a node of its time #34
+lower == 19255-1	=	refused	rounds 4	
+opt: main: R5 a mark goes, and an older node may lead to one of its time #214
+opt: main: R5 a mark goes, and global ''27 may lead to a node of its time #214
+opt: main: R5 a mark goes, and global ''28 may lead to a node of its time #214
+opt: main: R5 a mark goes, and global ''33 may lead to a node of its time #214
+opt: write: R5 a mark goes, and an older node may lead to one of its time #24
+opt: write: R5 a mark goes, and global ''27 may lead to a node of its time #24
+opt: write: R5 a mark goes, and global ''28 may lead to a node of its time #24
+opt: write: R5 a mark goes, and global ''33 may lead to a node of its time #24
+opt == 19248-1	=	refused	rounds 5	
+pack: code.names: R5 a mark goes, and an older node may lead to one of its time #115
+pack: code.names: R5 a mark goes, and global ''35 may lead to a node of its time #115
+pack: code.names: R5 a mark goes, and global ''36 may lead to a node of its time #115
+pack: code.names: R5 a mark goes, and global ''41 may lead to a node of its time #115
+pack == 19260-1	=	refused	rounds 4	

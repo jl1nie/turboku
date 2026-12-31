@@ -1,0 +1,24 @@
+use arena
+use mem
+fn begin() { }
+fn over() { }
+var bad: bool
+%%
+### rep
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var rooz_@: [300]u8
+var trees_@: arena.Arena
+var trez_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn marz_@() -> arena.Mark { return unsafe { arena.mark(&mut trez_@) } }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trez_@ = unsafe { arena.new(&mut rooz_@) }
+ var m = marz_@()
+ if room_@[9] == 0 { let w = replace(&mut m, mark_@())
+ arena.stay(w) }
+ let n = new N_@(5)
+ arena.back(m)
+ let z = new N_@(777)
+ print("{n.v}") }

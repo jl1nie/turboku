@@ -1,0 +1,379 @@
+import Ku.NumRight
+import Ku.Theorems
+import Ku.Judge
+/-! # What the judge knows is so
+
+`Cov` says when a fact of the judge (`Fact`) is right for memory as it is at an event of a function: that is what every event has
+to keep. Then: nothing is lost where ways meet (`has`, `join`). -/
+namespace Ku.Cover
+set_option autoImplicit true
+open Ku.Base Ku.Judge
+/-! ## What names stand for -/
+mutual
+def same : Ty → Ty → Bool
+  | .u8, .u8 | .i8, .i8 | .u16, .u16 | .i16, .i16 | .u32, .u32 | .i32, .i32 | .usize, .usize | .bool, .bool | .void, .void => true
+  | .ptr a, .ptr b | .ref a, .ref b => same a b
+  | .lent a m, .lent b n | .slice a m, .slice b n => m == n && same a b
+  | .arr m a, .arr n b | .list m a, .list n b => m == n && same a b
+  | .fn p r, .fn q s | .clo p r, .clo q s => sameL p q && same r s
+  | .struct i a, .struct j b | .enum i a, .enum j b => i == j && sameL a b
+  | .param m, .param n | .var m, .var n => m == n
+  | _, _ => false
+def sameL : List Ty → List Ty → Bool
+  | [], [] => true
+  | a :: p, b :: q => same a b && sameL p q
+  | _, _ => false
+end
+mutual
+theorem same_eq : ∀ a b, same a b = true → a = b := by
+  intro a b h
+  cases a <;> cases b <;> simp only [same, Bool.and_eq_true, beq_iff_eq] at h <;> try (first | rfl | simp at h)
+  all_goals first
+    | (rw [same_eq _ _ h])
+    | (rw [h.1, same_eq _ _ h.2])
+    | (rw [h.1, sameL_eq _ _ h.2])
+    | (rw [sameL_eq _ _ h.1, same_eq _ _ h.2])
+    | (rw [h])
+theorem sameL_eq : ∀ a b, sameL a b = true → a = b := by
+  intro a b h
+  cases a <;> cases b <;> simp only [sameL, Bool.and_eq_true] at h <;> try (first | rfl | simp at h)
+  rw [same_eq _ _ h.1, sameL_eq _ _ h.2]
+end
+def isNum (t : Ty) : Bool := t.int || match t with | .bool | .void => true | _ => false
+/-- A value that leads nowhere fits this type. `H`: something in it may be missing. -/
+def value (D : Defs) (H : Bool) : Nat → Val → Ty → Bool
+  | 0, _, _ => false
+  | _, .none, _ => H
+  | _, .int _, t | _, .junk, t => isNum t
+  | _, .ref 0 [] _ (some (0, 0)) _ false, .slice .. => true
+  | d + 1, .tup l, .arr _ u => l.all fun v => value D H d v u
+  | d + 1, .tup l, .struct i a => l.length == (D.fields i a).length && (l.zip (D.fields i a)).all fun (v, t) => value D H d v t
+  | d + 1, .list l n, .list _ u => n ≤ l.length && l.all fun v => value D H d v u
+  | d + 1, .alt n l, .enum i a => match (D.variants i a)[n]? with | some ts => l.length == ts.length && (l.zip ts).all fun (v, t) => value D H d v t | none => false
+  | _, _, _ => false
+/-- What is there if nobody asked: only numbers may be anything. -/
+def rawOk (D : Defs) (raw : Option Shp) (t : Ty) : Bool := match raw with | none => true | some z => value D false 60 z.junk t
+/-- One step into a type. A field of an enum, without a word of which variant, is there only in a node; one of a variant that nobody
+asked for has to be a number. -/
+def tySel (D : Defs) : Ty → Sel → Option Ty
+  -- nobody but the library looks into a mark
+  | .struct i a, .part n => if (Mean.isMark D (.struct i a)).isSome then none else (D.fields i a)[n]?
+  | .enum i a, .part n => match ((D.variants i a).headD [])[n]? with
+    | some u => if (D.variants i a).all fun ts => match ts[n]? with | some c => same c u | none => false then some u else none
+    | none => none
+  | .arr _ t, .idx _ | .list _ t, .idx _ => some t
+  | .enum i a, .in_ t n raw => match ((D.variants i a)[t]?).bind (·[n]?) with
+    | some u => if rawOk D raw u then some u else none
+    | none => none
+  | _, _ => none
+def tyAt (D : Defs) : Ty → List Sel → Option Ty
+  | t, [] => some t
+  | t, s :: r => (tySel D t s).bind (tyAt D · r)
+/-- An object: its type, and whether it is a node, or a text. -/
+structure Is_ where
+  ty : Ty
+  node : Bool := false
+  text : Bool := false
+/-- All objects: how many there are, and what each is. -/
+structure Objs where
+  n : Nat
+  of : Nat → Is_
+instance : CoeFun Objs fun _ => Nat → Is_ := ⟨Objs.of⟩
+/-- What the types say of a program. -/
+structure World where
+  D : Defs
+  /-- variable `x` of function `k`, also one that lies outside of it -/
+  ty : Nat → Nat → Ty
+  params : Nat → List Ty
+  ret : Nat → Ty
+  globs : Nat
+  glob : Nat → Ty
+/-- One call of a function: what was there when it began. -/
+structure Call where
+  /-- so many objects were there: what was made since is its own, or of those it calls -/
+  start : Nat
+  /-- how many global variables there are -/
+  globs : Nat
+  /-- the objects that `x` of the caller leads to by `d` references -/
+  outs : Nat → Nat → Nat → Prop
+  S : World
+  /-- the type of each object -/
+  T : Objs
+variable (g : Call) (ρ : Env) (st : St)
+/-- The object is one of those that `l` stands for. -/
+def Is : Loc → Nat → Prop
+  | .var x, o => ρ.lookup x = some o
+  | .glob n, o => o = n ∧ n < g.globs
+  | .out x d, o => g.outs x d o
+  | .node, o => ∃ b, st.objs[o]? = some b ∧ b.arena.isSome
+  | .text, o => (g.T o).text = true
+  -- nothing is said of programs that follow a pointer of the source
+  | .raw, _ => False
+/-- The step into an element of a list. -/
+def cellOf (D : Defs) (t : Ty) : S := if D.numbers Defs.deep t then .elem else .cell
+/-- The judge's step for this one of the machine, from a thing of this type. -/
+def Stp (D : Defs) : Ty → S → Sel → Prop
+  | _, .part n, .part m => n = m
+  | .arr .., x, .idx _ => x = .elem
+  | .list _ t, x, .idx _ => x = cellOf D t
+  | .enum i _, .in_ e t n, .in_ u m _ => e = i ∧ t = u ∧ n = m
+  | _, _, _ => False
+/-- Where the way of the judge ends; `b`: a slice leads there, so it is of some of the elements. -/
+def endOf (D : Defs) (b : Bool) : Ty → List S
+  | .list _ t => if b && !D.numbers Defs.deep t then [.run] else []
+  | _ => []
+/-- The way of the judge is this one, in a thing of this type. -/
+def Along (D : Defs) (b : Bool) : Ty → List S → List Sel → Prop
+  | t, w, [] => w = endOf D b t
+  | t, x :: r, y :: s => Stp D t x y ∧ ∃ u, tySel D t y = some u ∧ Along D b u r s
+  | _, [], _ :: _ => False
+/-- What is known only of one thing says where in it. -/
+def One : Loc → Prop | .var _ | .glob _ | .text => True | _ => False
+structure Ref where
+  o : Nat
+  way : List Sel
+  w : Bool
+  s : Option (Nat × Nat)
+  born : Nat
+  node : Bool
+mutual
+/-- All references in a value. -/
+def refs : Val → List Ref
+  -- a slice with nothing in it that was never given a value leads nowhere
+  | .ref 0 [] _ (some (0, 0)) _ false => []
+  | .ref o w wr s b n => [⟨o, w, wr, s, b, n⟩]
+  | .tup l | .alt _ l | .own _ l | .list l _ => refsL l
+  | .none | .junk | .int _ | .code .. | .mark .. => []
+def refsL : List Val → List Ref
+  | [] => []
+  | v :: r => refs v ++ refsL r
+end
+mutual
+/-- The functions in it, with the variables of others that they have. -/
+def codesOf : Val → List (Nat × List (Nat × Nat))
+  | .code k l => [(k, l)]
+  | .tup l | .alt _ l | .own _ l | .list l _ => codesL l
+  | .none | .junk | .int _ | .ref .. | .mark .. => []
+def codesL : List Val → List (Nat × List (Nat × Nat))
+  | [] => []
+  | v :: r => codesOf v ++ codesL r
+end
+/-- This reference is told by this loan. -/
+def Tells (a : Loan) (r : Ref) : Prop := Is g ρ st a.loc r.o ∧ (One a.loc → Along g.S.D r.s.isSome (g.T r.o).ty a.way r.way)
+/-- There is something where it leads. -/
+def Leads (r : Ref) : Prop := ∃ v, st.read { o := r.o, way := r.way } = .ok v ∧ v ≠ .none ∧ ∀ i n, r.s = some (i, n) → ∃ k, count v = .ok k ∧ i + n ≤ k
+/-- By nodes alone it goes on to there. -/
+inductive Reach : Ref → Ref → Prop
+  | here : Reach r r
+  | on : Reach r k → st.objs[k.o]? = some b → b.arena.isSome = true → l ∈ refs b.val → Reach r l
+/-- There is something where it leads, and where those lead that lie there, as long as it goes by nodes. -/
+def There (r : Ref) : Prop := ∀ k, Reach st r k → Leads st k
+/-- What is known of a value is so. -/
+structure Val' (v : Val) (a : VF) : Prop where
+  empty : a.has = .none → v = .none
+  full : a.has = .full → v ≠ .none
+  loans : ∀ r ∈ refs v, ∃ l ∈ a.loans, Tells g ρ st l r
+  codes : ∀ c ∈ codesOf v, c.1 ∈ a.codes ∧ ∀ p ∈ c.2, ∃ l ∈ a.loans, Is g ρ st l.loc p.2
+  /-- as long as nothing went wrong, all that it leads to is there -/
+  good : a.has = .full ∨ a.has = .maybe → ∀ r ∈ refs v, There st r
+/-! ## Marks -/
+/-- This reference is of a node of this arena that was made at that time or later. -/
+def Of (a since : Nat) (r : Ref) : Prop := since ≤ r.o ∧ ∃ b, st.objs[r.o]? = some b ∧ b.arena = some a
+def OfNode (r : Ref) : Prop := ∃ b, st.objs[r.o]? = some b ∧ b.arena.isSome
+/-- What lies there. -/
+def Lies (l : Loc) (v : Val) : Prop := ∃ o b, Is g ρ st l o ∧ st.objs[o]? = some b ∧ b.live = true ∧ v = b.val
+/-- The name of a variable in `sure`. -/
+def nameOf : Loc → Option Nat | .var x => some x | .glob n => some (GLOB n) | _ => none
+/-- What is known by a mark of arena `a` from `since` on. -/
+structure Mark' (m : MF) (a since : Nat) : Prop where
+  arena : m.arenas = [] ∨ ∃ l t o, (l, t) ∈ m.arenas ∧ Is g ρ st l o ∧ a = arena o t
+  young : ∀ l v, l ≠ .raw → l ≠ .text → Lies g ρ st l v → ∀ r ∈ refs v, Of st a since r → l ∈ m.young
+  sure : ∀ l x v, nameOf l = some x → Lies g ρ st l v → x ∈ m.sure → ∀ r ∈ refs v, OfNode st r → since ≤ r.o
+/-! ## The whole -/
+/-- One variable that is known not to be 0, or to be 0, says of others whether they have a value. -/
+def Flag (x : Nat) : Option (List Nat) → Prop
+  | none => ∀ v, st.var ρ x = .ok v → v = .none ∨ v = .int 0
+  | some l => ∀ n, st.var ρ x = .ok (.int n) → n ≠ 0 → ∀ y ∈ l, ∃ v, st.var ρ y = .ok v ∧ v ≠ .none
+/-- What a name for a number stands for. -/
+def numOf (ν : Num.Key → Int) : Prop :=
+  (∀ x n, st.var ρ x = .ok (.int n) → ν (.var x) = n) ∧ ∀ x o w wr i n b s, st.var ρ x = .ok (.ref o w wr (some (i, n)) b s) → ν (.len x) = (n : Int)
+/-- The variant that was asked for last is this one still. -/
+def Asked : Option (Place × List Nat × List Loc) → Prop
+  | none => True
+  | some (p, tags, _) => ∃ a, st.asked = some (p, a) ∧ (tags ≠ [] → ∃ t l, st.read a = .ok (.alt t l) ∧ t ∈ tags)
+/-- What a mark is known by: the variable that it is in, or the parameter that leads there. -/
+structure Cov (f : Fact) : Prop where
+  size : ∀ x o, ρ.lookup x = some o → x < f.vs.size
+  /-- what is said to have a value is there -/
+  there : ∀ x, (f.vs.getD x {}).has = .full → ∃ o b, ρ.lookup x = some o ∧ st.objs[o]? = some b ∧ b.live = true
+  vars : ∀ x o b, ρ.lookup x = some o → st.objs[o]? = some b → Val' g ρ st b.val (f.vs.getD x {})
+  /-- behind the references of the caller: what lay there when the function began, or what was put there since -/
+  outs : ∀ x d v, Lies g ρ st (.out x d) v → ∀ r ∈ refs v, Tells g ρ st (loan (.out x (min (d + 1) 3)) true) r ∨ ∃ u, (Loc.out x d, u) ∈ f.outs ∧ ∃ l ∈ u.loans, Tells g ρ st l r
+  marks : ∀ l n v k a s, l.mark = some n → Lies g ρ st l v → .mark k a s ∈ v.owned → ∃ m ∈ f.marks, m.var = n ∧ Mark' g ρ st m a s
+  /-- nodes that were made here -/
+  made : ∃ m ∈ f.marks, m.var = START ∧ (∀ l v, l ≠ .raw → l ≠ .text → Lies g ρ st l v → ∀ r ∈ refs v, OfNode st r → g.start ≤ r.o → l ∈ m.young) ∧
+    ∀ l x v, nameOf l = some x → Lies g ρ st l v → x ∈ m.sure → ∀ r ∈ refs v, OfNode st r → g.start ≤ r.o
+  classes : ∀ l v a, l ≠ .raw → l ≠ .text → Lies g ρ st l v → ∀ r ∈ refs v, Of st a g.start r → ∃ m ∈ f.marks, isClass m.var = true ∧ l ∈ m.young ∧ (m.arenas = [] ∨ ∃ l t o, (l, t) ∈ m.arenas ∧ Is g ρ st l o ∧ a = arena o t)
+  flags : ∀ x l, (x, l) ∈ f.flags → Flag ρ st x l
+  /-- if an arena began again, only what got another value since is known to be there -/
+  stale : ∀ l v, nameOf l ≠ none ∨ (∃ x d, l = .out x d) → (∀ x, l ≠ .var x) → Lies g ρ st l v → l ∉ f.stale →
+    ∀ r ∈ refs v, (f.old = true → OfNode st r → (∃ n, l = .glob n ∧ n ∈ f.fresh) ∨ l ∈ f.renew) → There st r
+  nums : ∃ ν, numOf ρ st ν ∧ Num.Holds f.nums ν
+  last : f.last = [] ∨ ∃ l t o, (l, t) ∈ f.last ∧ Is g ρ st l o ∧ st.last = arena o t
+  asked : Asked st f.asked
+/-- What it is that a variable has. -/
+theorem var_ok (h : st.var ρ x = .ok v) : ∃ o b, ρ.lookup x = some o ∧ st.objs[o]? = some b ∧ b.live = true ∧ v = b.val := by
+  simp only [St.var, Env.obj, bind, Got.bind] at h
+  cases hx : ρ.lookup x with
+  | none => rw [hx] at h; simp at h
+  | some o =>
+    rw [hx] at h
+    simp only [St.read, St.obj, bind, Got.bind] at h
+    cases hb : st.objs[o]? with
+    | none => rw [hb] at h; simp at h
+    | some b =>
+      rw [hb] at h
+      dsimp only at h
+      by_cases hl : b.live = true
+      · rw [ite_eq_left hl] at h
+        simp only [Val.get, Got.ok.injEq] at h
+        exact ⟨o, b, rfl, hb, hl, h.symm⟩
+      · rw [ite_eq_right hl] at h; simp at h
+/-! ## Less is known: nothing is lost where ways meet -/
+variable {g ρ st}
+theorem has_join {a b : Has} (h : a.join b = a) : (a = .none → b = .none) ∧ (a = .full → b = .full) ∧ (a = .maybe → b = .none ∨ b = .full ∨ b = .maybe) := by
+  cases a <;> cases b <;> simp_all [Has.join]
+theorem val_has {a b : VF} (h1 : a.has.join b.has = a.has) (h2 : ∀ l ∈ b.loans, l ∈ a.loans) (h3 : ∀ k ∈ b.codes, k ∈ a.codes)
+    (h : Val' g ρ st v b) : Val' g ρ st v a := by
+  have hj := has_join h1
+  refine ⟨fun e => h.empty (hj.1 e), fun e => h.full (hj.2.1 e), fun r hr => ?_, fun c hc => ⟨h3 _ (h.codes c hc).1, fun p hp => ?_⟩, fun e r hr => ?_⟩
+  · obtain ⟨l, hl, ht⟩ := h.loans r hr; exact ⟨l, h2 l hl, ht⟩
+  · obtain ⟨l, hl, ht⟩ := (h.codes c hc).2 p hp; exact ⟨l, h2 l hl, ht⟩
+  · rcases e with e | e
+    · exact h.good (.inl (hj.2.1 e)) r hr
+    · rcases hj.2.2 e with h5 | h5 | h5
+      · rw [h.empty h5] at hr; simp [refs] at hr
+      · exact h.good (.inl h5) r hr
+      · exact h.good (.inr h5) r hr
+theorem mark_has {m n : MF} (h1 : ∀ x ∈ m.arenas, x ∈ n.arenas) (h0 : m.arenas = [] → n.arenas = []) (h2 : ∀ x ∈ m.young, x ∈ n.young) (h3 : ∀ x ∈ n.sure, x ∈ m.sure) (h : Mark' g ρ st m a s) : Mark' g ρ st n a s := by
+  refine ⟨?_, fun l v hr ht hl r hm ho => h2 _ (h.young l v hr ht hl r hm ho), fun l x v hn hl hx => h.sure l x v hn hl (h3 _ hx)⟩
+  rcases h.arena with e | ⟨l, t, o, hm, hi⟩
+  · exact .inl (h0 e)
+  · exact .inr ⟨l, t, o, h1 _ hm, hi⟩
+theorem all_mem {l : List α} {p : α → Bool} (h : l.all p = true) : ∀ x ∈ l, p x = true := by simpa using h
+theorem sub_mem [BEq α] [LawfulBEq α] {l k : List α} (h : l.all k.contains = true) : ∀ x ∈ l, x ∈ k := by
+  intro x hx; have := all_mem h x hx; simpa using this
+/-- **Where ways meet**: if all of `b` is in `a`, then what `a` says is so wherever what `b` says is. -/
+theorem cov_has {a b : Fact} (h : a.has b = true) (hs : a.vs.size = b.vs.size) (hb : Cov g ρ st b) : Cov g ρ st a := by
+  unfold Fact.has at h
+  simp only [Bool.and_eq_true] at h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hvs, houts⟩, hmarks⟩, hstale⟩, hold⟩, hrenew⟩, hfresh⟩, hnums⟩, hasked⟩, hmore⟩, hlast⟩, hflags⟩ := h
+  have one : ∀ (x y : VF), (x.has.join y.has == x.has && y.loans.all x.loans.contains && y.codes.all x.codes.contains && (!x.free || y.free || y.has == .none)) = true →
+      ∀ v, Val' g ρ st v y → Val' g ρ st v x := by
+    intro x y hxy v hv
+    simp only [Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true, Bool.not_eq_true'] at hxy
+    refine val_has hxy.1.1.1 (sub_mem hxy.1.1.2) (sub_mem hxy.1.2) hv
+  -- Each mark of `b` is one of `a`, which knows no more of it.
+  have mk : ∀ m ∈ b.marks, ∃ n ∈ a.marks, n.var = m.var ∧ (m.arenas = [] → n.arenas = []) ∧ (n.arenas = [] ∨ ∀ x ∈ m.arenas, x ∈ n.arenas) ∧ (∀ x ∈ m.young, x ∈ n.young) ∧ ∀ x ∈ n.sure, x ∈ m.sure := by
+    intro m hm
+    have := all_mem hmarks m hm
+    simp only [List.any_eq_true, Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true, List.isEmpty_iff, Bool.not_eq_true'] at this
+    obtain ⟨n, hn, h1⟩ := this
+    refine ⟨n, hn, h1.1.1.1.1, fun e => ?_, ?_, sub_mem h1.1.1.2, sub_mem h1.1.2⟩
+    · rcases h1.1.1.1.2 with h2 | h2
+      · exact h2
+      · rw [e] at h2; simp at h2
+    · rcases h1.1.1.1.2 with h2 | h2
+      · exact .inl h2
+      · exact .inr (sub_mem h2.2)
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [hs]; exact hb.size
+  · intro x hx
+    by_cases hn : x < b.vs.size
+    · have h1 := (Array.all_eq_true (as := Array.range b.vs.size)).mp (by simpa using hvs) x (by simpa using hn)
+      simp only [Array.getElem_range, Bool.and_eq_true, beq_iff_eq] at h1
+      exact hb.there x (by have := (has_join h1.1.1.1).2.1 (by simpa using hx); simpa using this)
+    · rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by omega)] at hx; simp at hx
+  · intro x o c hx ho
+    refine one _ _ ?_ _ (hb.vars x o c hx ho)
+    have := hb.size x o hx
+    have h1 := (Array.all_eq_true (as := Array.range b.vs.size)).mp (by simpa using hvs) x (by simpa using this)
+    simpa using h1
+  · intro x d v hl r hr
+    rcases hb.outs x d v hl r hr with h1 | ⟨u, hu, l, hl, ht⟩
+    · exact .inl h1
+    · have := all_mem houts _ hu
+      simp only [List.any_eq_true, Bool.and_eq_true, beq_iff_eq] at this
+      obtain ⟨⟨k, w⟩, hw, rfl, h2⟩ := this
+      exact .inr ⟨w, hw, l, sub_mem h2.1.1.2 l hl, ht⟩
+  · intro l n v k ar s hn hl ho
+    obtain ⟨m, hm, e, h1⟩ := hb.marks l n v k ar s hn hl ho
+    obtain ⟨m', hm', e', h2, h3, h4, h5⟩ := mk m hm
+    refine ⟨m', hm', e'.trans e, ?_⟩
+    refine ⟨?_, fun l v hr ht hl r hm ho => h4 _ (h1.young l v hr ht hl r hm ho), fun l x v hn hl hx => h1.sure l x v hn hl (h5 _ hx)⟩
+    rcases h1.arena with e | ⟨l, t, o, hm, hi⟩
+    · exact .inl (h2 e)
+    · rcases h3 with h3 | h3
+      · exact .inl h3
+      · exact .inr ⟨l, t, o, h3 _ hm, hi⟩
+  · obtain ⟨m, hm, e, h1, h2⟩ := hb.made
+    obtain ⟨m', hm', e', _, _, h7, h8⟩ := mk m hm
+    exact ⟨m', hm', e'.trans e, fun l v hr ht hl r hm ho hs => h7 _ (h1 l v hr ht hl r hm ho hs), fun l x v hn hl hx => h2 l x v hn hl (h8 _ hx)⟩
+  · intro l v ar h1 h2 h3 r hr h4
+    obtain ⟨m, hm, e, h6, h7⟩ := hb.classes l v ar h1 h2 h3 r hr h4
+    obtain ⟨m', hm', e', h8, h9, h10, _⟩ := mk m hm
+    refine ⟨m', hm', by rw [e']; exact e, h10 _ h6, ?_⟩
+    rcases h7 with h7 | ⟨l, t, o, hm, hi⟩
+    · exact .inl (h8 h7)
+    · rcases h9 with h9 | h9
+      · exact .inl h9
+      · exact .inr ⟨l, t, o, h9 _ hm, hi⟩
+  · intro x l hx
+    have h1 := all_mem hflags _ hx
+    unfold Fact.flag at h1
+    by_cases hn : (b.vs.getD x {}).has = .none
+    · -- It has no value there.
+      have hv : ∀ v, st.var ρ x = .ok v → v = .none := by
+        intro v hv
+        obtain ⟨o, c, h1, h2, _, rfl⟩ := var_ok _ _ hv
+        exact (hb.vars x o c h1 h2).empty hn
+      cases l with
+      | none => exact fun v h => .inl (hv v h)
+      | some l => intro n h; cases hv _ h
+    · rw [ite_eq_right (by simpa using hn)] at h1
+      cases hl : b.flags.lookup x with
+      | none => rw [hl] at h1; simp at h1
+      | some k =>
+        rw [hl] at h1
+        have h2 := hb.flags x k (Num.lookup_mem hl)
+        cases k with
+        | none =>
+          cases l with
+          | none => exact h2
+          | some l => intro n h hn0; rcases h2 _ h with e | e <;> cases e; exact absurd rfl hn0
+        | some k =>
+          cases l with
+          | none => simp at h1
+          | some l => intro n h hn0 y hy; exact h2 n h hn0 y (sub_mem h1 y hy)
+  · intro l v h1 h2 h3 h4 r hr h5
+    refine hb.stale l v h1 h2 h3 (fun e => h4 (sub_mem hstale _ e)) r hr fun e ho => ?_
+    have : a.old = true := by simpa [e] using hold
+    rcases h5 this ho with ⟨n, e, hn⟩ | hn
+    · exact .inl ⟨n, e, sub_mem hfresh _ hn⟩
+    · exact .inr (sub_mem hrenew _ hn)
+  · obtain ⟨ν, h1, h2⟩ := hb.nums
+    exact ⟨ν, h1, Num.has_right hnums h2⟩
+  · rcases hb.last with e | ⟨l, t, o, hm, hi⟩
+    · simp only [Bool.or_eq_true, List.isEmpty_iff, Bool.and_eq_true, Bool.not_eq_true'] at hlast
+      rcases hlast with h1 | h1
+      · exact .inl h1
+      · rw [e] at h1; simp at h1
+    · simp only [Bool.or_eq_true, List.isEmpty_iff, Bool.and_eq_true, Bool.not_eq_true'] at hlast
+      rcases hlast with h1 | h1
+      · exact .inl h1
+      · exact .inr ⟨l, t, o, sub_mem h1.2 _ hm, hi⟩
+  · simp only [Bool.or_eq_true, beq_iff_eq, Option.isNone_iff_eq_none] at hasked
+    rcases hasked with e | e
+    · rw [e]; trivial
+    · rw [e]; exact hb.asked
+end Ku.Cover

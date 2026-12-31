@@ -1,0 +1,599 @@
+===== decl
+-- mem.forget [('107', 'C arena.forget v4')]  reach 4
+-- mem.spare [('128', 'C arena.back v7')]  reach 13
+-- mem.start [('136', 'C arena.new v10')]  reach 9
+-- heads.types_of [('0', 'D arena.Mark'), ('0', 'D arena.Mark')]  reach 166
+     N Shared<sy.Sym> Option<Shared<sy.Sym>> mem.keep .*.9-11 | heads.given_with:77p heads.given_with:81p 2
+     N Shared<sy.Sym> Option<Shared<sy.Sym>> mem.keep .*.11-13 | heads.given_with:79p heads.given_with:82p 2
+     N Shared<sy.Sym> Option<Shared<sy.Field>> mem.keep .*.6-8 | heads.members:128p 1
+     G fr.fun Option<Shared<fr.Var>> mem.take .0-2 | heads.now:355p heads.now:359p 2
+-- value.elements [('57', 'C arena.back v16')]  reach 341
+     O l make.Items mem.take .* | decl.several:35l decl.several:36l 2
+     O out make.List mem.take .* | expr.first:73l expr.first:73l expr.first:73l make.given:309l make.keep:314l make.keep:314l 10
+     N Shared<fr.Item> Shared<fr.Node> mem.take .*.2-4 | expr.first:73p ops.fit:378p 2
+     N Shared<fr.St> Option<Shared<fr.St>> mem.take .*.2-4 | fr.bare:150p make.add:120p 2
+     O w Option<Shared<fr.Item>> mem.take .*.0-2 | fr.next_item:209p 1
+     N Shared<fr.Node> Shared<fr.Node> mem.take .*.2-4 | fr.one:165p make.deref:273p 2
+     O l Option<Shared<fr.St>> mem.take .*.0-2 | make.add:120p 1
+     O l Option<Shared<fr.St>> mem.take .*.2-4 | make.add:121p 1
+     N Shared<fr.Do> Option<Shared<fr.St>> mem.take .*.2-4 | make.behind:290p 1
+     N Shared<fr.Do> Shared<fr.Node> mem.take .*.4-6 | make.behind:291p make.viewed:211p 2
+     O l make.List mem.take .* | make.bind:440l make.join:129l make.sets:125l make.starts:124l ops.change:560l ops.laid:263l 21
+     N Shared<fr.Call> Option<Shared<fr.Item>> mem.take .*.2-4 | make.call_of:40p 1
+     G fr.fun Option<Shared<fr.Var>> mem.take .0-2 | make.declare:234p 1
+     N Shared<fr.Var> Option<Shared<fr.Var>> mem.take .*.10-12 | make.declare:235p 1
+     G fr.fun Option<Shared<fr.Var>> mem.take .2-4 | make.declare:235p 1
+     G fr.fun Option<Shared<fr.Var>> mem.take .4-6 | make.declare:236p 1
+     N Shared<fr.St> Shared<fr.Node> mem.take .*.4-6 | make.does:62p 1
+     N Shared<fr.St> Shared<fr.Node> mem.take .*.6-8 | make.gets:67p 1
+     N Shared<fr.Item> Option<Shared<fr.Item>> mem.take .*.0-2 | make.item:134p 1
+     O l Option<Shared<fr.Item>> mem.take .*.0-2 | make.item:134p 1
+     O l Option<Shared<fr.Item>> mem.take .*.2-4 | make.item:135p 1
+     N Shared<fr.Loop> Option<Shared<fr.St>> mem.take .*.6-8 | make.looping:433p 1
+     N Shared<fr.Two> Shared<fr.Node> mem.take .*.4-6 | make.node:28p 1
+     N Shared<fr.Var> Option<Shared<fr.Var>> mem.take .*.2-4 | make.variable:17p 1
+     N Shared<fr.Call> Shared<sy.Sym> mem.keep .*.4-6 | ops.calls:530p 1
+     N Shared<fr.Loop> Option<Shared<fr.Node>> mem.take .*.4-6 | ops.nothing:627p 1
+     N Shared<fr.Loop> Option<Shared<fr.St>> mem.take .*.8-10 | ops.nothing:628p 1
+===== parse
+-- mem.forget [('107', 'C arena.forget v4')]  reach 4
+-- mem.spare [('128', 'C arena.back v7')]  reach 13
+-- mem.start [('136', 'C arena.new v10')]  reach 9
+-- stmt.cases [('418', 'C arena.back v49')]  reach 326
+     O l make.Items mem.take .* | decl.several:35l decl.several:36l 2
+     O out make.List mem.take .* | expr.first:73l expr.first:73l expr.first:73l make.given:309l make.keep:314l make.keep:314l 10
+     N Shared<fr.Item> Shared<fr.Node> mem.take .*.2-4 | expr.first:73p ops.fit:378p 2
+     N Shared<fr.St> Option<Shared<fr.St>> mem.take .*.2-4 | fr.bare:150p make.add:120p stmt.cases:417p 3
+     O w Option<Shared<fr.Arm>> mem.take .*.0-2 | fr.next_arm:216p 1
+     O w Option<Shared<fr.Item>> mem.take .*.0-2 | fr.next_item:209p 1
+     N Shared<fr.Node> Shared<fr.Node> mem.take .*.2-4 | fr.one:165p make.deref:273p 2
+     O l Option<Shared<fr.St>> mem.take .*.0-2 | make.add:120p 1
+     O l Option<Shared<fr.St>> mem.take .*.2-4 | make.add:121p 1
+     N Shared<fr.Do> Option<Shared<fr.St>> mem.take .*.2-4 | make.behind:290p 1
+     N Shared<fr.Do> Shared<fr.Node> mem.take .*.4-6 | make.behind:291p make.viewed:211p 2
+     O l make.List mem.take .* | make.bind:440l make.join:129l make.sets:125l make.starts:124l ops.change:560l ops.laid:263l 22
+     N Shared<fr.Call> Option<Shared<fr.Item>> mem.take .*.2-4 | make.call_of:40p 1
+     G fr.fun Option<Shared<fr.Var>> mem.take .0-2 | make.declare:234p 1
+     N Shared<fr.Var> Option<Shared<fr.Var>> mem.take .*.10-12 | make.declare:235p stmt.cases:415p 2
+     G fr.fun Option<Shared<fr.Var>> mem.take .2-4 | make.declare:235p 1
+     G fr.fun Option<Shared<fr.Var>> mem.take .4-6 | make.declare:236p 1
+     N Shared<fr.St> Shared<fr.Node> mem.take .*.4-6 | make.does:62p 1
+     N Shared<fr.St> Shared<fr.Node> mem.take .*.6-8 | make.gets:67p 1
+     N Shared<fr.Item> Option<Shared<fr.Item>> mem.take .*.0-2 | make.item:134p 1
+     O l Option<Shared<fr.Item>> mem.take .*.0-2 | make.item:134p 1
+     O l Option<Shared<fr.Item>> mem.take .*.2-4 | make.item:135p 1
+     N Shared<fr.Loop> Option<Shared<fr.St>> mem.take .*.6-8 | make.looping:433p 1
+     N Shared<fr.Two> Shared<fr.Node> mem.take .*.4-6 | make.node:28p 1
+     N Shared<fr.Var> Option<Shared<fr.Var>> mem.take .*.2-4 | make.variable:17p 1
+     N Shared<fr.Call> Shared<sy.Sym> mem.keep .*.4-6 | ops.calls:530p 1
+     N Shared<fr.Loop> Option<Shared<fr.Node>> mem.take .*.4-6 | ops.nothing:627p 1
+     N Shared<fr.Loop> Option<Shared<fr.St>> mem.take .*.8-10 | ops.nothing:628p 1
+     O binds make.List mem.take .* | stmt.cases:410l stmt.cases:416p take.found:214l take.found:220l 4
+     G fr.fun fr.Fun mem.take  | stmt.cases:414p 1
+     O keys make.Items mem.take .* | stmt.cases:429l stmt.once:388l 2
+===== borrow
+-- mem.forget [('107', 'C arena.forget v4')]  reach 4
+-- mem.spare [('128', 'C arena.back v7')]  reach 13
+-- mem.start [('136', 'C arena.new v10')]  reach 9
+-- put.nothing [('0', 'D arena.Mark')]  reach 128
+     N Shared<fr.St> Option<Shared<fr.St>> mem.take .*.2-4 | fr.bare:150p 1
+     O w Option<Shared<sy.Field>> mem.keep .*.0-2 | sy.next_field:509p 1
+-- put.kept [('0', 'D arena.Mark')]  reach 171
+     N Shared<fr.St> Option<Shared<fr.St>> mem.take .*.2-4 | fr.bare:150p 1
+     O w Option<Shared<fr.Arm>> mem.take .*.0-2 | fr.next_arm:216p 1
+     O w Option<Shared<fr.Item>> mem.take .*.0-2 | fr.next_item:209p 1
+     N Shared<fr.Node> Shared<fr.Node> mem.take .*.2-4 | fr.one:165p 1
+     O w Option<Shared<fr.St>> mem.take .*.0-2 | put.next_st:43p 1
+     O w Option<Shared<sy.Field>> mem.keep .*.0-2 | sy.next_field:509p 1
+-- walk.rest [('0', 'D mem.Kept')]  reach 159
+     O w Option<Shared<event.Use>> mem.take .*.0-2 | event.next_use:191p 1
+     N Shared<event.Fun> Option<Shared<event.Use>> mem.take .*.14-16 | event.used:82p 1
+     G facts.list Option<Shared<facts.Node>> mem.take  | facts.never:60p facts.note:51p facts.unknown:68p 3
+     G judge.who Option<Shared<event.Var>> mem.take  | judge.found:46p 1
+     O to Shared<event.Ev> mem.take .* | room.add:17p 1
+     O to event.Src mem.take .*.@ | room.srcs:22p 1
+     N Shared<walk.Arg> Option<Shared<event.Var>> mem.take .*.2-4 | walk.argument:981p walk.lent_later:1006p 2
+     N Shared<walk.Arg> Option<Shared<walk.Arg>> mem.take .*.0-2 | walk.arguments:991p 1
+     N Shared<event.Var> Option<Shared<event.Leads>> mem.take .*.15-17 | walk.as_there:1107p walk.as_there:1107p walk.leading:1128p 3
+     G walk.it walk.Place mem.take  | walk.at:393p walk.by_it:568p walk.copied:817p walk.goes:1229p walk.goes:1231p walk.half:801p 11
+     G walk.told Option<Shared<event.Own>> mem.take  | walk.block:1316p walk.loaded:832p walk.type:94p 3
+     G walk.it event.Root mem.take .0-3 | walk.by_it:571p walk.by_it:571p walk.by_it:571p walk.follow:589p walk.follow:595p walk.follow:597p 10
+     G walk.open Option<Shared<walk.Open>> mem.take  | walk.gets:156p walk.over_with:178p 2
+     N Shared<event.Fun> Option<Shared<event.Mark>> mem.take .*.26-28 | walk.holds:244p 1
+     O ? event.Src mem.take .* | walk.inner_from:535l walk.loaded:856l 2
+     O ? event.Src mem.take .*.@ | walk.inner_from:535l walk.loaded:856l 2
+     N Shared<event.Leads> Option<Shared<event.Var>> mem.take .*.8-10 | walk.leading:1118p walk.leading:1120p 2
+     N Shared<event.Leads> event.Root mem.take .*.0-3 | walk.leads_to:1099p 1
+     G walk.lent_in Option<Shared<event.Var>> mem.take  | walk.lend:623p walk.lend:629p walk.lend:634p 3
+     N Shared<walk.Arg> Option<Shared<event.Var>> mem.take .*.11-13 | walk.lent_to_it:968p 1
+     N Shared<walk.Open> Option<Shared<walk.Open>> mem.take .*.0-2 | walk.over_with:178p 1
+     G walk.place_of Option<Shared<event.Var>> mem.take  | walk.own_place:436p 1
+     G walk.links Option<Shared<walk.Link>> mem.take  | walk.pair:922p 1
+     N Shared<event.Own> Option<Shared<event.By>> mem.take .*.4-6 | walk.part_of:134p walk.shape:105p 2
+     G walk.stack event.Src mem.take .*.@ | walk.push:293p 1
+     N Shared<event.Own> Option<Shared<event.Goes>> mem.take .*.6-8 | walk.shape:107p 1
+     G event.turns Option<Shared<event.Turn>> mem.take  | walk.turns:1419p 1
+     G walk.owners Option<Shared<event.Own>> mem.take  | walk.type:87p 1
+     G walk.owns Option<Shared<event.Own>> mem.take  | walk.type:93p 1
+     G event.known Option<Shared<event.Var>> mem.take  | walk.variable:273p 1
+===== lower
+-- mem.forget [('107', 'C arena.forget v4')]  reach 4
+-- mem.spare [('128', 'C arena.back v7')]  reach 13
+-- mem.start [('136', 'C arena.new v10')]  reach 9
+-- check.turns [('0', 'D arena.Mark')]  reach 71
+     G check.failed Option<Shared<room.Way>> room.some  | check.arms:341p check.test:372p 2
+     G check.exits Option<Shared<room.Way>> room.some  | check.ended:303p check.list:440p check.turns:247p check.turns:271p 4
+     G check.fails Option<Shared<room.Way>> room.some  | check.list:434p check.test:367p check.test:374p 3
+     G check.back Option<Shared<room.Way>> room.some  | check.turns:248p check.turns:272p 2
+     G check.starts Option<Shared<room.Way>> room.some  | check.turns:249p check.turns:273p 2
+     G check.calls Option<Shared<room.Way>> room.some  | check.turns:254p check.turns:276p 2
+-- check.arms [('0', 'D arena.Mark')]  reach 71
+     G check.failed Option<Shared<room.Way>> room.some  | check.arms:341p check.test:372p 2
+     G check.exits Option<Shared<room.Way>> room.some  | check.ended:303p check.list:440p check.turns:247p check.turns:271p 4
+     G check.fails Option<Shared<room.Way>> room.some  | check.list:434p check.test:367p check.test:374p 3
+     G check.back Option<Shared<room.Way>> room.some  | check.turns:248p check.turns:272p 2
+     G check.starts Option<Shared<room.Way>> room.some  | check.turns:249p check.turns:273p 2
+     G check.calls Option<Shared<room.Way>> room.some  | check.turns:254p check.turns:276p 2
+-- check.maybe [('0', 'D arena.Mark'), ('0', 'D arena.Mark')]  reach 71
+     G check.failed Option<Shared<room.Way>> room.some  | check.arms:341p check.test:372p 2
+     G check.exits Option<Shared<room.Way>> room.some  | check.ended:303p check.list:440p check.turns:247p check.turns:271p 4
+     G check.fails Option<Shared<room.Way>> room.some  | check.list:434p check.test:367p check.test:374p 3
+     G check.back Option<Shared<room.Way>> room.some  | check.turns:248p check.turns:272p 2
+     G check.starts Option<Shared<room.Way>> room.some  | check.turns:249p check.turns:273p 2
+     G check.calls Option<Shared<room.Way>> room.some  | check.turns:254p check.turns:276p 2
+-- check.function [('536', 'D arena.Mark')]  reach 76
+     G check.failed Option<Shared<room.Way>> room.some  | check.arms:341p check.function:519p check.test:372p 3
+     G check.exits Option<Shared<room.Way>> room.some  | check.ended:303p check.function:526p check.list:440p check.turns:247p check.turns:271p 5
+     G check.fails Option<Shared<room.Way>> room.some  | check.function:518p check.list:434p check.test:367p check.test:374p 4
+     G check.calls Option<Shared<room.Way>> room.some  | check.function:522p check.turns:254p check.turns:276p 3
+     G check.back Option<Shared<room.Way>> room.some  | check.function:527p check.turns:248p check.turns:272p 3
+     G check.starts Option<Shared<room.Way>> room.some  | check.function:528p check.turns:249p check.turns:273p 3
+-- bounds.join_to [('0', 'D arena.Mark')]  reach 31
+     O .t room.Fact lend.take .* | bounds.add:62l 1
+     O ? room.Fact lend.take .*.@ | bounds.add:62l 1
+     G bounds.facts room.Fact lend.take .*.@ | bounds.add:69p bounds.gone:57p 2
+     O to room.Fact lend.take .*.@ | bounds.copy:102p 1
+     G bounds.facts room.Fact lend.take .* | bounds.from:112l 1
+     N Shared<room.State> room.Fact lend.take .*.2-6.* | bounds.to:107l 1
+-- bounds.visit [('0', 'D arena.Mark')]  reach 80
+     O .t room.Fact lend.take .* | bounds.add:62l bounds.give:530l 2
+     O ? room.Fact lend.take .*.@ | bounds.add:62l bounds.give:530l 2
+     G bounds.facts room.Fact lend.take .*.@ | bounds.add:69p bounds.gone:57p bounds.turns_with:118p 3
+     O r Option<Shared<fr.Var>> lend.take .*.4-6 | bounds.all:175p bounds.holds:191p bounds.with:291p bounds.with:293p 4
+     O r bounds.Value lend.take .* | bounds.cast:248l bounds.cast:256l bounds.holds:190l bounds.length:515l bounds.length:515l bounds.length:515l 14
+     O to room.Fact lend.take .*.@ | bounds.copy:102p 1
+     G bounds.facts room.Fact lend.take .* | bounds.from:112l 1
+     G bounds.leave Option<Shared<room.State>> lend.take  | bounds.loop_:604p bounds.loop_:629p 2
+     G bounds.again Option<Shared<room.State>> lend.take  | bounds.loop_:605p bounds.loop_:630p 2
+     N Shared<room.State> room.Fact lend.take .*.2-6.*.@ | bounds.loop_:621p bounds.turns_with:119p 2
+     N Shared<room.State> room.Fact lend.take .*.2-6.* | bounds.to:107l 1
+     O x bounds.Value lend.take .* | bounds.with:277p 1
+     O x Option<Shared<fr.Var>> lend.take .*.4-6 | bounds.with:284p 1
+     O w Option<Shared<fr.Arm>> lend.take .*.0-2 | fr.next_arm:255p 1
+     O w Option<Shared<fr.Item>> lend.take .*.0-2 | fr.next_item:248p 1
+     O w Option<Shared<fr.St>> lend.take .*.0-2 | fr.next_st:241p 1
+     N Shared<fr.Known> Option<Shared<fr.Calls>> mem.keep .*.11-13 | reach.calls:62p 1
+-- bounds.loop_ [('0', 'D arena.Mark')]  reach 80
+     O .t room.Fact lend.take .* | bounds.add:62l bounds.give:530l 2
+     O ? room.Fact lend.take .*.@ | bounds.add:62l bounds.give:530l 2
+     G bounds.facts room.Fact lend.take .*.@ | bounds.add:69p bounds.gone:57p bounds.turns_with:118p 3
+     O r Option<Shared<fr.Var>> lend.take .*.4-6 | bounds.all:175p bounds.holds:191p bounds.with:291p bounds.with:293p 4
+     O r bounds.Value lend.take .* | bounds.cast:248l bounds.cast:256l bounds.holds:190l bounds.length:515l bounds.length:515l bounds.length:515l 14
+     O to room.Fact lend.take .*.@ | bounds.copy:102p 1
+     G bounds.facts room.Fact lend.take .* | bounds.from:112l 1
+     G bounds.leave Option<Shared<room.State>> lend.take  | bounds.loop_:604p bounds.loop_:629p 2
+     G bounds.again Option<Shared<room.State>> lend.take  | bounds.loop_:605p bounds.loop_:630p 2
+     N Shared<room.State> room.Fact lend.take .*.2-6.*.@ | bounds.loop_:621p bounds.turns_with:119p 2
+     N Shared<room.State> room.Fact lend.take .*.2-6.* | bounds.to:107l 1
+     O x bounds.Value lend.take .* | bounds.with:277p 1
+     O x Option<Shared<fr.Var>> lend.take .*.4-6 | bounds.with:284p 1
+     O w Option<Shared<fr.Arm>> lend.take .*.0-2 | fr.next_arm:255p 1
+     O w Option<Shared<fr.Item>> lend.take .*.0-2 | fr.next_item:248p 1
+     O w Option<Shared<fr.St>> lend.take .*.0-2 | fr.next_st:241p 1
+     N Shared<fr.Known> Option<Shared<fr.Calls>> mem.keep .*.11-13 | reach.calls:62p 1
+-- bounds.test [('0', 'D arena.Mark')]  reach 80
+     O .t room.Fact lend.take .* | bounds.add:62l bounds.give:530l 2
+     O ? room.Fact lend.take .*.@ | bounds.add:62l bounds.give:530l 2
+     G bounds.facts room.Fact lend.take .*.@ | bounds.add:69p bounds.gone:57p bounds.turns_with:118p 3
+     O r Option<Shared<fr.Var>> lend.take .*.4-6 | bounds.all:175p bounds.holds:191p bounds.with:291p bounds.with:293p 4
+     O r bounds.Value lend.take .* | bounds.cast:248l bounds.cast:256l bounds.holds:190l bounds.length:515l bounds.length:515l bounds.length:515l 14
+     O to room.Fact lend.take .*.@ | bounds.copy:102p 1
+     G bounds.facts room.Fact lend.take .* | bounds.from:112l 1
+     G bounds.leave Option<Shared<room.State>> lend.take  | bounds.loop_:604p bounds.loop_:629p 2
+     G bounds.again Option<Shared<room.State>> lend.take  | bounds.loop_:605p bounds.loop_:630p 2
+     N Shared<room.State> room.Fact lend.take .*.2-6.*.@ | bounds.loop_:621p bounds.turns_with:119p 2
+     N Shared<room.State> room.Fact lend.take .*.2-6.* | bounds.to:107l 1
+     O x bounds.Value lend.take .* | bounds.with:277p 1
+     O x Option<Shared<fr.Var>> lend.take .*.4-6 | bounds.with:284p 1
+     O w Option<Shared<fr.Arm>> lend.take .*.0-2 | fr.next_arm:255p 1
+     O w Option<Shared<fr.Item>> lend.take .*.0-2 | fr.next_item:248p 1
+     O w Option<Shared<fr.St>> lend.take .*.0-2 | fr.next_st:241p 1
+     N Shared<fr.Known> Option<Shared<fr.Calls>> mem.keep .*.11-13 | reach.calls:62p 1
+-- bounds.stmt [('0', 'D arena.Mark'), ('0', 'D arena.Mark')]  reach 80
+     O .t room.Fact lend.take .* | bounds.add:62l bounds.give:530l 2
+     O ? room.Fact lend.take .*.@ | bounds.add:62l bounds.give:530l 2
+     G bounds.facts room.Fact lend.take .*.@ | bounds.add:69p bounds.gone:57p bounds.turns_with:118p 3
+     O r Option<Shared<fr.Var>> lend.take .*.4-6 | bounds.all:175p bounds.holds:191p bounds.with:291p bounds.with:293p 4
+     O r bounds.Value lend.take .* | bounds.cast:248l bounds.cast:256l bounds.holds:190l bounds.length:515l bounds.length:515l bounds.length:515l 14
+     O to room.Fact lend.take .*.@ | bounds.copy:102p 1
+     G bounds.facts room.Fact lend.take .* | bounds.from:112l 1
+     G bounds.leave Option<Shared<room.State>> lend.take  | bounds.loop_:604p bounds.loop_:629p 2
+     G bounds.again Option<Shared<room.State>> lend.take  | bounds.loop_:605p bounds.loop_:630p 2
+     N Shared<room.State> room.Fact lend.take .*.2-6.*.@ | bounds.loop_:621p bounds.turns_with:119p 2
+     N Shared<room.State> room.Fact lend.take .*.2-6.* | bounds.to:107l 1
+     O x bounds.Value lend.take .* | bounds.with:277p 1
+     O x Option<Shared<fr.Var>> lend.take .*.4-6 | bounds.with:284p 1
+     O w Option<Shared<fr.Arm>> lend.take .*.0-2 | fr.next_arm:255p 1
+     O w Option<Shared<fr.Item>> lend.take .*.0-2 | fr.next_item:248p 1
+     O w Option<Shared<fr.St>> lend.take .*.0-2 | fr.next_st:241p 1
+     N Shared<fr.Known> Option<Shared<fr.Calls>> mem.keep .*.11-13 | reach.calls:62p 1
+-- bounds.look [('0', 'D arena.Mark')]  reach 84
+     O .t room.Fact lend.take .* | bounds.add:62l bounds.give:530l 2
+     O ? room.Fact lend.take .*.@ | bounds.add:62l bounds.give:530l 2
+     G bounds.facts room.Fact lend.take .*.@ | bounds.add:69p bounds.gone:57p bounds.turns_with:118p 3
+     O r Option<Shared<fr.Var>> lend.take .*.4-6 | bounds.all:175p bounds.holds:191p bounds.with:291p bounds.with:293p 4
+     O r bounds.Value lend.take .* | bounds.cast:248l bounds.cast:256l bounds.holds:190l bounds.length:515l bounds.length:515l bounds.length:515l 14
+     O to room.Fact lend.take .*.@ | bounds.copy:102p 1
+     G bounds.facts room.Fact lend.take .* | bounds.from:112l 1
+     G bounds.facts []mut room.Fact lend.take  | bounds.look:714p 1
+     G bounds.only Option<Shared<fr.Known>> mem.keep  | bounds.look:717p bounds.look:719p 2
+     G bounds.leave Option<Shared<room.State>> lend.take  | bounds.loop_:604p bounds.loop_:629p 2
+     G bounds.again Option<Shared<room.State>> lend.take  | bounds.loop_:605p bounds.loop_:630p 2
+     N Shared<room.State> room.Fact lend.take .*.2-6.*.@ | bounds.loop_:621p bounds.turns_with:119p 2
+     N Shared<room.State> room.Fact lend.take .*.2-6.* | bounds.to:107l 1
+     O x bounds.Value lend.take .* | bounds.with:277p 1
+     O x Option<Shared<fr.Var>> lend.take .*.4-6 | bounds.with:284p 1
+     O w Option<Shared<fr.Arm>> lend.take .*.0-2 | fr.next_arm:255p 1
+     O w Option<Shared<fr.Item>> lend.take .*.0-2 | fr.next_item:248p 1
+     O w Option<Shared<fr.St>> lend.take .*.0-2 | fr.next_st:241p 1
+     O w Option<Shared<fr.Var>> lend.take .*.0-2 | fr.next_var:262p 1
+     N Shared<fr.Known> Option<Shared<fr.Calls>> mem.keep .*.11-13 | reach.calls:62p 1
+-- string [('193', 'D mem.Kept')]  reach 31
+-- text [('341', 'D mem.Kept')]  reach 21
+-- again [('0', 'D arena.Mark')]  reach 414
+-- record [('497', 'D arena.Mark'), ('505', 'D arena.Mark'), ('542', 'D arena.Mark')]  reach 407
+===== opt
+-- mem.forget [('107', 'C arena.forget v4')]  reach 4
+-- mem.spare [('128', 'C arena.back v7')]  reach 13
+-- mem.start [('136', 'C arena.new v10')]  reach 9
+-- main [('0', 'D mem.Kept'), ('0', 'D arena.Mark')]  reach 308
+     N Shared<tree.St> Option<Shared<tree.St>> mem.take .*.1-3 | fun.block:187p inline.block:114p inline.leave:563p inline.result:453p inline.rets:499p loops.follow:442p 22
+     G fun.span Option<Shared<lives.Span>> mem.take  | fun.block:192p fun.function:328p fun.loop_:284p fun.loop_:306p fun.use_of:46p 5
+     G fun.marks Option<Shared<fun.Mark>> mem.take  | fun.function:332p fun.starts:26p 2
+     G fun.life []mut lives.Life mem.take  | fun.function:335p 1
+     G fun.vars Option<Shared<tree.Var>> mem.take  | fun.function:336p fun.function:341p inline.read:280p opt.join:15p 4
+     G fun.life lives.Life mem.take .*.@ | fun.function:340p fun.inner:57l fun.outer:81l fun.use_of:38l 4
+     N Shared<tree.Var> Option<Shared<tree.Var>> mem.take .*.3-5 | fun.function:341p opt.join:20p 2
+     G fun.params Option<Shared<tree.Param>> mem.take  | fun.function:344p fun.function:352p inline.read:281p 3
+     N Shared<tree.Param> Option<Shared<tree.Param>> mem.take .*.0-2 | fun.function:352p 1
+     O l Option<Shared<lives.Span>> mem.take .*.2-4 | fun.inner:69p fun.use_of:49p 2
+     O l Option<Shared<lives.Span>> mem.take .*.4-6 | fun.inner:70p fun.inner:72p fun.outer:85p 3
+     N Shared<tree.Key> Option<Shared<tree.Key>> mem.take .*.0-2 | fun.switch_:271p 1
+     N Shared<tree.Arm> Option<Shared<tree.Arm>> mem.take .*.0-2 | fun.switch_:275p 1
+     G inline.out opt.Lst mem.take  | inline.block:110p inline.block:120p inline.body:342l inline.push:90l 4
+     G inline.res Option<Shared<tree.Var>> mem.take  | inline.body:311p 1
+     G inline.res2 Option<Shared<tree.Var>> mem.take  | inline.body:312p 1
+     N Shared<tree.Var> Option<Shared<tree.Ex>> mem.take .*.21-23 | inline.body:328p inline.body:333p inline.value:419p loops.better:22p opt.constants:701p opt.settle:23p 6
+     O a Shared<tree.Ex> mem.take .* | inline.calls:223p inline.calls:225p inline.calls:229p inline.calls:238p inline.small:393p inline.small:395p 30
+     O b Shared<tree.Ex> mem.take .* | inline.calls:232p inline.calls:235p inline.calls:239p inline.small:396p loops.replace:398p loops.replace:406p 11
+     N Shared<tree.Item> Shared<tree.Ex> mem.take .*.2-4 | inline.calls:246p inline.small:399p inline.values:214p loops.replace:409p opt.items:128p opt.move:1013p 9
+     O i Option<Shared<tree.St>> mem.take .*.2-4 | inline.rets:511p opt.fold:503p tree.remake:232p 3
+     O i Option<Shared<tree.St>> mem.take .*.4-6 | inline.rets:512p opt.fold:504p tree.remake:233p 3
+     N Shared<tree.Arm> Option<Shared<tree.St>> mem.take .*.4-6 | inline.rets:516p tree.remake:240p 2
+     O q Option<Shared<tree.St>> mem.take .*.5-7 | inline.rets:517p tree.remake:241p 2
+     O p Option<Shared<tree.St>> mem.take .*.3-5 | inline.rets:529p inline.stmt:134p inline.stmt:138p loops.walk_all:149p opt.begun:1068p tree.remake:236p 6
+     O p Option<Shared<tree.Ex>> mem.take .*.7-9 | inline.stmt:128p loops.count:561p loops.count:568p loops.ends_of:388p loops.narrow:104p loops.narrow:106p 9
+     O p Option<Shared<tree.Ex>> mem.take .*.1-3 | inline.stmt:131p inline.stmt:135p loops.ended:596p loops.ends_of:387p loops.narrow:107p opt.fold:511p 9
+     O p Option<Shared<tree.St>> mem.take .*.5-7 | inline.stmt:139p loops.count:567p loops.remove:612p opt.asked:1085p opt.begun:1067p tree.remake:237p 6
+     N Shared<tree.Item> Option<Shared<tree.Item>> mem.take .*.0-2 | look.copy:131p opt.known:107p 2
+     G loops.top Option<Shared<tree.St>> mem.take  | loops.better:32p 1
+     O p Option<Shared<tree.Var>> mem.take .*.9-11 | loops.count:570p loops.narrow:105p opt.map:198p opt.one:1135p 4
+     G loops.list Option<Shared<tree.St>> mem.take  | loops.insert:175p loops.walk_all:151p 2
+     O e Shared<tree.Ex> mem.take .* | loops.narrow:95p loops.narrow:98p opt.constants:698p opt.map:163p opt.map:166p opt.map:178p 9
+     O to Option<Shared<tree.Var>> mem.take .* | loops.narrow:97p opt.constants:702p opt.fold:487p opt.map:169p opt.within:399p 5
+     O i Shared<tree.Ex> mem.take .*.0-2 | loops.narrow:112p opt.fold:493p opt.fold:502p opt.map:211p opt.put_in:884p opt.within:397p 6
+     O q Shared<tree.Ex> mem.take .*.1-3 | loops.narrow:117p opt.map:215p opt.put_in:885p 3
+     O end Shared<tree.Ex> mem.take .* | loops.near:53p 1
+     G loops.found Option<Shared<tree.Ex>> mem.take  | loops.seek:274p loops.seek:286p loops.still:479p loops.taken:506p loops.walk:343p 5
+     G loops.kept Option<Shared<tree.Var>> mem.take  | loops.taken:507p 1
+     G loops.index Option<Shared<tree.Var>> mem.take  | loops.walk:351p loops.walk:359p 2
+     G loops.base Option<Shared<tree.Ex>> mem.take  | loops.walk:352p loops.walk:360p 2
+     G loops.pointer Option<Shared<tree.Var>> mem.take  | loops.walk:368p 1
+     O l Option<Shared<tree.St>> mem.take .*.0-2 | opt.add:326p tree.next_list:221p 2
+     O l Option<Shared<tree.St>> mem.take .*.2-4 | opt.add:329p tree.next_list:225p 2
+     N Shared<opt.After> Option<Shared<tree.St>> mem.take .*.0-2 | opt.constants:707p 1
+     O p Option<Shared<tree.St>> mem.take .*.2-4 | opt.joined:452p 1
+     O p Option<Shared<tree.St>> mem.take .*.4-6 | opt.joined:453p 1
+     O c Option<Shared<tree.Item>> mem.take .*.4-6 | opt.known:107p 1
+     O a Shared<tree.Var> mem.take .* | opt.map:175p 1
+     O b Shared<tree.Var> mem.take .* | opt.map:176p 1
+     O d Shared<tree.Var> mem.take .*.2-4 | opt.map:188p 1
+     O d Shared<tree.Var> mem.take .*.4-6 | opt.map:189p 1
+     O e Option<Shared<tree.Ex>> mem.take .* | opt.map:205p opt.put_in:886p opt.put_in:887p 3
+     O b Option<Shared<tree.Ex>> mem.take .* | opt.map:208p 1
+     O v Shared<tree.Var> mem.take .* | opt.put:69p 1
+     O x Option<Shared<tree.Var>> mem.take .* | opt.renamed:385p 1
+     N Shared<tree.Var> Option<Shared<tree.Part>> mem.take .*.23-25 | opt.seen:767p opt.slots:803p opt.slots:825p 3
+     N Shared<tree.Part> Option<Shared<tree.Var>> mem.take .*.6-8 | opt.slots:812p opt.split:843p 2
+     G simp.old Option<Shared<tree.Ex>> mem.take  | simp.simp:97p simp.simp:100p 2
+     O w Option<Shared<tree.Arm>> mem.take .*.0-2 | tree.next_arm:185p 1
+     O w Option<Shared<tree.Item>> mem.take .*.0-2 | tree.next_item:178p 1
+     O w Option<Shared<tree.Key>> mem.take .*.0-2 | tree.next_key:192p 1
+     O l Option<Shared<tree.Arm>> mem.take .*.4-6 | tree.next_list:216p 1
+     O w Option<Shared<tree.St>> mem.take .*.0-2 | tree.next_st:171p 1
+     O w Option<Shared<tree.Var>> mem.take .*.0-2 | tree.next_var:199p 1
+     N Shared<tree.Var> Option<Shared<tree.Ex>> mem.take .*.1-3 | tree.use_of:160p 1
+-- write [('0', 'D mem.Kept'), ('0', 'D arena.Mark')]  reach 284
+     N Shared<tree.St> Option<Shared<tree.St>> mem.take .*.1-3 | fun.block:187p inline.block:114p inline.leave:563p inline.result:453p inline.rets:499p loops.follow:442p 22
+     G fun.span Option<Shared<lives.Span>> mem.take  | fun.block:192p fun.function:328p fun.loop_:284p fun.loop_:306p fun.use_of:46p 5
+     G fun.marks Option<Shared<fun.Mark>> mem.take  | fun.function:332p fun.starts:26p 2
+     G fun.life []mut lives.Life mem.take  | fun.function:335p 1
+     G fun.vars Option<Shared<tree.Var>> mem.take  | fun.function:336p fun.function:341p inline.read:280p opt.join:15p 4
+     G fun.life lives.Life mem.take .*.@ | fun.function:340p fun.inner:57l fun.outer:81l fun.use_of:38l 4
+     N Shared<tree.Var> Option<Shared<tree.Var>> mem.take .*.3-5 | fun.function:341p opt.join:20p 2
+     G fun.params Option<Shared<tree.Param>> mem.take  | fun.function:344p fun.function:352p inline.read:281p 3
+     N Shared<tree.Param> Option<Shared<tree.Param>> mem.take .*.0-2 | fun.function:352p 1
+     O l Option<Shared<lives.Span>> mem.take .*.2-4 | fun.inner:69p fun.use_of:49p 2
+     O l Option<Shared<lives.Span>> mem.take .*.4-6 | fun.inner:70p fun.inner:72p fun.outer:85p 3
+     N Shared<tree.Key> Option<Shared<tree.Key>> mem.take .*.0-2 | fun.switch_:271p 1
+     N Shared<tree.Arm> Option<Shared<tree.Arm>> mem.take .*.0-2 | fun.switch_:275p 1
+     G inline.out opt.Lst mem.take  | inline.block:110p inline.block:120p inline.body:342l inline.push:90l 4
+     G inline.res Option<Shared<tree.Var>> mem.take  | inline.body:311p 1
+     G inline.res2 Option<Shared<tree.Var>> mem.take  | inline.body:312p 1
+     N Shared<tree.Var> Option<Shared<tree.Ex>> mem.take .*.21-23 | inline.body:328p inline.body:333p inline.value:419p loops.better:22p opt.constants:701p opt.settle:23p 6
+     O a Shared<tree.Ex> mem.take .* | inline.calls:223p inline.calls:225p inline.calls:229p inline.calls:238p inline.small:393p inline.small:395p 30
+     O b Shared<tree.Ex> mem.take .* | inline.calls:232p inline.calls:235p inline.calls:239p inline.small:396p loops.replace:398p loops.replace:406p 11
+     N Shared<tree.Item> Shared<tree.Ex> mem.take .*.2-4 | inline.calls:246p inline.small:399p inline.values:214p loops.replace:409p opt.items:128p opt.move:1013p 9
+     O i Option<Shared<tree.St>> mem.take .*.2-4 | inline.rets:511p opt.fold:503p tree.remake:232p 3
+     O i Option<Shared<tree.St>> mem.take .*.4-6 | inline.rets:512p opt.fold:504p tree.remake:233p 3
+     N Shared<tree.Arm> Option<Shared<tree.St>> mem.take .*.4-6 | inline.rets:516p tree.remake:240p 2
+     O q Option<Shared<tree.St>> mem.take .*.5-7 | inline.rets:517p tree.remake:241p 2
+     O p Option<Shared<tree.St>> mem.take .*.3-5 | inline.rets:529p inline.stmt:134p inline.stmt:138p loops.walk_all:149p opt.begun:1068p tree.remake:236p 6
+     O p Option<Shared<tree.Ex>> mem.take .*.7-9 | inline.stmt:128p loops.count:561p loops.count:568p loops.ends_of:388p loops.narrow:104p loops.narrow:106p 9
+     O p Option<Shared<tree.Ex>> mem.take .*.1-3 | inline.stmt:131p inline.stmt:135p loops.ended:596p loops.ends_of:387p loops.narrow:107p opt.fold:511p 9
+     O p Option<Shared<tree.St>> mem.take .*.5-7 | inline.stmt:139p loops.count:567p loops.remove:612p opt.asked:1085p opt.begun:1067p tree.remake:237p 6
+     N Shared<tree.Item> Option<Shared<tree.Item>> mem.take .*.0-2 | look.copy:131p opt.known:107p 2
+     G loops.top Option<Shared<tree.St>> mem.take  | loops.better:32p 1
+     O p Option<Shared<tree.Var>> mem.take .*.9-11 | loops.count:570p loops.narrow:105p opt.map:198p opt.one:1135p 4
+     G loops.list Option<Shared<tree.St>> mem.take  | loops.insert:175p loops.walk_all:151p 2
+     O e Shared<tree.Ex> mem.take .* | loops.narrow:95p loops.narrow:98p opt.constants:698p opt.map:163p opt.map:166p opt.map:178p 9
+     O to Option<Shared<tree.Var>> mem.take .* | loops.narrow:97p opt.constants:702p opt.fold:487p opt.map:169p opt.within:399p 5
+     O i Shared<tree.Ex> mem.take .*.0-2 | loops.narrow:112p opt.fold:493p opt.fold:502p opt.map:211p opt.put_in:884p opt.within:397p 6
+     O q Shared<tree.Ex> mem.take .*.1-3 | loops.narrow:117p opt.map:215p opt.put_in:885p 3
+     O end Shared<tree.Ex> mem.take .* | loops.near:53p 1
+     G loops.found Option<Shared<tree.Ex>> mem.take  | loops.seek:274p loops.seek:286p loops.still:479p loops.taken:506p loops.walk:343p 5
+     G loops.kept Option<Shared<tree.Var>> mem.take  | loops.taken:507p 1
+     G loops.index Option<Shared<tree.Var>> mem.take  | loops.walk:351p loops.walk:359p 2
+     G loops.base Option<Shared<tree.Ex>> mem.take  | loops.walk:352p loops.walk:360p 2
+     G loops.pointer Option<Shared<tree.Var>> mem.take  | loops.walk:368p 1
+     O l Option<Shared<tree.St>> mem.take .*.0-2 | opt.add:326p tree.next_list:221p 2
+     O l Option<Shared<tree.St>> mem.take .*.2-4 | opt.add:329p tree.next_list:225p 2
+     N Shared<opt.After> Option<Shared<tree.St>> mem.take .*.0-2 | opt.constants:707p 1
+     O p Option<Shared<tree.St>> mem.take .*.2-4 | opt.joined:452p 1
+     O p Option<Shared<tree.St>> mem.take .*.4-6 | opt.joined:453p 1
+     O c Option<Shared<tree.Item>> mem.take .*.4-6 | opt.known:107p 1
+     O a Shared<tree.Var> mem.take .* | opt.map:175p 1
+     O b Shared<tree.Var> mem.take .* | opt.map:176p 1
+     O d Shared<tree.Var> mem.take .*.2-4 | opt.map:188p 1
+     O d Shared<tree.Var> mem.take .*.4-6 | opt.map:189p 1
+     O e Option<Shared<tree.Ex>> mem.take .* | opt.map:205p opt.put_in:886p opt.put_in:887p 3
+     O b Option<Shared<tree.Ex>> mem.take .* | opt.map:208p 1
+     O v Shared<tree.Var> mem.take .* | opt.put:69p 1
+     O x Option<Shared<tree.Var>> mem.take .* | opt.renamed:385p 1
+     N Shared<tree.Var> Option<Shared<tree.Part>> mem.take .*.23-25 | opt.seen:767p opt.slots:803p opt.slots:825p 3
+     N Shared<tree.Part> Option<Shared<tree.Var>> mem.take .*.6-8 | opt.slots:812p opt.split:843p 2
+     G simp.old Option<Shared<tree.Ex>> mem.take  | simp.simp:97p simp.simp:100p 2
+     O w Option<Shared<tree.Arm>> mem.take .*.0-2 | tree.next_arm:185p 1
+     O w Option<Shared<tree.Item>> mem.take .*.0-2 | tree.next_item:178p 1
+     O w Option<Shared<tree.Key>> mem.take .*.0-2 | tree.next_key:192p 1
+     O l Option<Shared<tree.Arm>> mem.take .*.4-6 | tree.next_list:216p 1
+     O w Option<Shared<tree.St>> mem.take .*.0-2 | tree.next_st:171p 1
+     O w Option<Shared<tree.Var>> mem.take .*.0-2 | tree.next_var:199p 1
+     N Shared<tree.Var> Option<Shared<tree.Ex>> mem.take .*.1-3 | tree.use_of:160p 1
+===== gen
+-- mem.forget [('107', 'C arena.forget v4')]  reach 4
+-- mem.spare [('128', 'C arena.back v7')]  reach 13
+-- mem.start [('136', 'C arena.new v10')]  reach 9
+-- main [('45', 'C mem.forget v36'), ('0', 'D arena.Mark'), ('0', 'D mem.Kept'), ('0', 'D arena.Mark')]  reach 232
+     N Shared<tree.St> Option<Shared<tree.St>> mem.take .*.1-3 | fun.block:187p 1
+     G fun.span Option<Shared<lives.Span>> mem.take  | fun.block:192p fun.function:328p fun.loop_:284p fun.loop_:306p fun.use_of:46p 5
+     G fun.marks Option<Shared<fun.Mark>> mem.take  | fun.function:332p fun.starts:26p 2
+     G fun.life []mut lives.Life mem.take  | fun.function:335p 1
+     G fun.vars Option<Shared<tree.Var>> mem.take  | fun.function:336p fun.function:341p 2
+     G fun.life lives.Life mem.take .*.@ | fun.function:340p fun.inner:57l fun.outer:81l fun.use_of:38l 4
+     N Shared<tree.Var> Option<Shared<tree.Var>> mem.take .*.3-5 | fun.function:341p 1
+     G fun.params Option<Shared<tree.Param>> mem.take  | fun.function:344p fun.function:352p 2
+     N Shared<tree.Param> Option<Shared<tree.Param>> mem.take .*.0-2 | fun.function:352p 1
+     O l Option<Shared<lives.Span>> mem.take .*.2-4 | fun.inner:69p fun.use_of:49p 2
+     O l Option<Shared<lives.Span>> mem.take .*.4-6 | fun.inner:70p fun.inner:72p fun.outer:85p 3
+     N Shared<tree.Key> Option<Shared<tree.Key>> mem.take .*.0-2 | fun.switch_:271p 1
+     N Shared<tree.Arm> Option<Shared<tree.Arm>> mem.take .*.0-2 | fun.switch_:275p 1
+     G gen.held Option<Shared<tree.Var>> mem.take  | gen.call:1139p gen.cheaply:1011p gen.d_to_x:124p gen.forget:1200p gen.from_d:1448p gen.function:1624p 22
+     G out.leave Option<Shared<out.Label>> mem.take  | gen.function:1627p 1
+     O a Shared<tree.Ex> mem.take .* | gen.lift:289p gen.lift:293p gen.lift:296p 3
+     O c Shared<tree.Ex> mem.take .* | gen.lift:290p gen.lift:294p 2
+     N Shared<tree.Item> Shared<tree.Ex> mem.take .*.2-4 | gen.lift_all:309p gen.settle:1562p gen.settle:1567p 3
+     G out.on_break Option<Shared<out.Label>> mem.take  | gen.loop_:1429p gen.loop_:1444p 2
+     G out.on_continue Option<Shared<out.Label>> mem.take  | gen.loop_:1430p gen.loop_:1445p 2
+     G gen.written Option<Shared<tree.Ex>> mem.take  | gen.wrote:133p 1
+     N Shared<out.Address> Option<Shared<out.Address>> mem.take .*.0-2 | out.address:24p 1
+     G out.addresses Option<Shared<out.Address>> mem.take  | out.address:24p out.finish:193p 2
+     G out.last_address Option<Shared<out.Address>> mem.take  | out.address:25p out.finish:194p 2
+     G out.ahead Option<Shared<out.Jump>> mem.take  | out.again:69p out.moved:82p 2
+     N Shared<out.Jump> Option<Shared<out.Jump>> mem.take .*.0-2 | out.branch:56p 1
+     G out.jumps Option<Shared<out.Jump>> mem.take  | out.branch:56p out.finish:189p 2
+     G out.last_jump Option<Shared<out.Jump>> mem.take  | out.branch:57p out.finish:190p 2
+     G out.starts Option<Shared<out.Line>> mem.take  | out.finish:191p out.line:49p 2
+     G out.last_start Option<Shared<out.Line>> mem.take  | out.finish:192p out.line:50p 2
+     N Shared<out.Line> Option<Shared<out.Line>> mem.take .*.0-2 | out.line:49p 1
+     N Shared<out.Jump> Shared<out.Label> mem.take .*.4-6 | out.relay:99p 1
+     O w Option<Shared<tree.Item>> mem.take .*.0-2 | tree.next_item:178p 1
+     O w Option<Shared<tree.St>> mem.take .*.0-2 | tree.next_st:171p 1
+     O w Option<Shared<tree.Var>> mem.take .*.0-2 | tree.next_var:199p 1
+     N Shared<tree.Var> Option<Shared<tree.Ex>> mem.take .*.1-3 | tree.use_of:160p 1
+===== gen2
+-- mem.forget [('107', 'C arena.forget v4')]  reach 4
+-- mem.spare [('128', 'C arena.back v7')]  reach 13
+-- mem.start [('136', 'C arena.new v10')]  reach 9
+-- gen.best [('0', 'D arena.Mark'), ('0', 'D arena.Mark'), ('433', 'C mem.forget v50'), ('434', 'D arena.Mark'), ('440', 'C arena.back v58')]  reach 180
+     N Shared<ins.Ins> Option<Shared<ins.Ins>> mem.take .*.0-2.*.0-2 | gen.back:374p gen.best:431p 2
+     G gen.f known.Facts mem.take  | gen.back:376l gen.note:485p gen.place:468p gen.with_zero:1687p 4
+     N Shared<ins.Ins> Option<Shared<ins.Ins>> mem.take .*.0-2 | gen.bare:449p gen.place:474p gen.put:289p gen.put:297p 4
+     G gen.f Option<Shared<tree.Ex>> mem.take .36-38 | gen.clear:42p gen.emit:313p gen.flags:106p gen.forget:261p gen.meet:152p gen.with_zero:1691p 6
+     G gen.target Option<Shared<ins.Ins>> mem.take  | gen.cond:1600p gen.cond:1609p 2
+     G gen.f Option<Shared<tree.Ex>> mem.take .16-24.@ | gen.drop_x:78p gen.forget:255p gen.know_x:71p gen.meet:142p 4
+     G gen.f Option<Shared<tree.Ex>> mem.take .0-8.@ | gen.forget:239p gen.know_d:86p gen.know_d:88p gen.meet:121p 4
+     G gen.f Option<Shared<tree.Ex>> mem.take .8-16.@ | gen.forget:247p gen.know_b:95p gen.know_b:97p gen.meet:132p 4
+     N Shared<tree.Item> Option<Shared<tree.Item>> mem.take .*.0-2 | gen.lift:1755p 1
+     N Shared<known.Snap> Shared<ins.Ins> mem.take .*.0-2 | gen.snap:360p 1
+     N Shared<known.Snap> known.Facts mem.take .*.4-43 | gen.snap:362l 1
+     O to Option<Shared<tree.Ex>> mem.take .*.36-38 | known.copy:29p 1
+     O to Option<Shared<tree.Ex>> mem.take .*.0-8.@ | known.copy:32p 1
+     O to Option<Shared<tree.Ex>> mem.take .*.8-16.@ | known.copy:33p 1
+     O to Option<Shared<tree.Ex>> mem.take .*.16-24.@ | known.copy:36p 1
+     O p Option<Shared<tree.Ex>> mem.take .* | known.pack:55p known.pack:60p known.pack:66p known.pack:72p 4
+     G known.there known.Facts mem.take  | known.unpack:82l 1
+     O o Option<Shared<tree.Ex>> mem.take .*.36-38 | known.unpack:92p 1
+     O o Option<Shared<tree.Ex>> mem.take .*.0-8.@ | known.unpack:97p 1
+     O o Option<Shared<tree.Ex>> mem.take .*.8-16.@ | known.unpack:103p 1
+     O o Option<Shared<tree.Ex>> mem.take .*.16-24.@ | known.unpack:109p 1
+     O a Shared<tree.Ex> mem.take .* | piece.place:16p 1
+     O w Option<Shared<tree.Item>> mem.take .*.0-2 | tree.next_item:178p 1
+     N Shared<tree.Var> Option<Shared<tree.Ex>> mem.take .*.1-3 | tree.use_of:160p 1
+-- gen.only_x [('704', 'D mem.Kept'), ('706', 'D mem.Kept')]  reach 180
+     N Shared<ins.Ins> Option<Shared<ins.Ins>> mem.take .*.0-2.*.0-2 | gen.back:374p gen.best:431p 2
+     G gen.f known.Facts mem.take  | gen.back:376l gen.note:485p gen.place:468p gen.with_zero:1687p 4
+     N Shared<ins.Ins> Option<Shared<ins.Ins>> mem.take .*.0-2 | gen.bare:449p gen.place:474p gen.put:289p gen.put:297p 4
+     G gen.f Option<Shared<tree.Ex>> mem.take .36-38 | gen.clear:42p gen.emit:313p gen.flags:106p gen.forget:261p gen.meet:152p gen.with_zero:1691p 6
+     G gen.target Option<Shared<ins.Ins>> mem.take  | gen.cond:1600p gen.cond:1609p 2
+     G gen.f Option<Shared<tree.Ex>> mem.take .16-24.@ | gen.drop_x:78p gen.forget:255p gen.know_x:71p gen.meet:142p 4
+     G gen.f Option<Shared<tree.Ex>> mem.take .0-8.@ | gen.forget:239p gen.know_d:86p gen.know_d:88p gen.meet:121p 4
+     G gen.f Option<Shared<tree.Ex>> mem.take .8-16.@ | gen.forget:247p gen.know_b:95p gen.know_b:97p gen.meet:132p 4
+     N Shared<tree.Item> Option<Shared<tree.Item>> mem.take .*.0-2 | gen.lift:1755p 1
+     N Shared<known.Snap> Shared<ins.Ins> mem.take .*.0-2 | gen.snap:360p 1
+     N Shared<known.Snap> known.Facts mem.take .*.4-43 | gen.snap:362l 1
+     O to Option<Shared<tree.Ex>> mem.take .*.36-38 | known.copy:29p 1
+     O to Option<Shared<tree.Ex>> mem.take .*.0-8.@ | known.copy:32p 1
+     O to Option<Shared<tree.Ex>> mem.take .*.8-16.@ | known.copy:33p 1
+     O to Option<Shared<tree.Ex>> mem.take .*.16-24.@ | known.copy:36p 1
+     O p Option<Shared<tree.Ex>> mem.take .* | known.pack:55p known.pack:60p known.pack:66p known.pack:72p 4
+     G known.there known.Facts mem.take  | known.unpack:82l 1
+     O o Option<Shared<tree.Ex>> mem.take .*.36-38 | known.unpack:92p 1
+     O o Option<Shared<tree.Ex>> mem.take .*.0-8.@ | known.unpack:97p 1
+     O o Option<Shared<tree.Ex>> mem.take .*.8-16.@ | known.unpack:103p 1
+     O o Option<Shared<tree.Ex>> mem.take .*.16-24.@ | known.unpack:109p 1
+     O a Shared<tree.Ex> mem.take .* | piece.place:16p 1
+     O w Option<Shared<tree.Item>> mem.take .*.0-2 | tree.next_item:178p 1
+     N Shared<tree.Var> Option<Shared<tree.Ex>> mem.take .*.1-3 | tree.use_of:160p 1
+-- gen.turns [('0', 'D mem.Kept'), ('0', 'D arena.Mark')]  reach 224
+     G gen.f known.Facts mem.take  | gen.agrees:2342p gen.agrees:2347p gen.back:376l gen.call_two:1924p gen.note:485p gen.place:468p 9
+     N Shared<ins.Ins> Option<Shared<ins.Ins>> mem.take .*.0-2.*.0-2 | gen.back:374p gen.best:431p 2
+     N Shared<ins.Ins> Option<Shared<ins.Ins>> mem.take .*.0-2 | gen.bare:449p gen.place:474p gen.put:289p gen.put:297p gen.turn:2286p 5
+     G gen.begin Option<Shared<tree.St>> mem.take  | gen.block:1842p 1
+     G gen.f Option<Shared<tree.Ex>> mem.take .36-38 | gen.clear:42p gen.emit:313p gen.flags:106p gen.forget:261p gen.meet:152p gen.with_zero:1691p 6
+     G gen.target Option<Shared<ins.Ins>> mem.take  | gen.cond:1600p gen.cond:1609p 2
+     G gen.f Option<Shared<tree.Ex>> mem.take .16-24.@ | gen.drop_x:78p gen.forget:255p gen.know_x:71p gen.meet:142p 4
+     G gen.f Option<Shared<tree.Ex>> mem.take .0-8.@ | gen.forget:239p gen.know_d:86p gen.know_d:88p gen.meet:121p 4
+     G gen.f Option<Shared<tree.Ex>> mem.take .8-16.@ | gen.forget:247p gen.know_b:95p gen.know_b:97p gen.meet:132p 4
+     G gen.tables Option<Shared<ins.Table>> mem.take  | gen.jumps_to:2380p gen.turns:2252p 2
+     O list Shared<ins.Ins> mem.take .*.@ | gen.jumps_to:2382p gen.jumps_to:2385p 2
+     N Shared<tree.Item> Option<Shared<tree.Item>> mem.take .*.0-2 | gen.lift:1755p 1
+     N Shared<known.Snap> Shared<ins.Ins> mem.take .*.0-2 | gen.snap:360p 1
+     N Shared<known.Snap> known.Facts mem.take .*.4-43 | gen.snap:362l gen.turn:2320p gen.turn:2335p 3
+     O to Shared<ins.Ins> mem.take .*.@ | gen.switch:2422p 1
+     O to Shared<ins.Ins> mem.take .* | gen.switch:2436l gen.switch:2440l gen.switch:2443l 3
+     G gen.loops gen.Out mem.take  | gen.turn:2291p gen.turn:2293p 2
+     O t Option<Shared<tree.Ex>> mem.take .*.6-8 | gen.turn:2301p 1
+     O t Option<Shared<tree.Ex>> mem.take .*.8-10 | gen.turn:2310p 1
+     N Shared<known.Snap> known.Facts mem.take .3-5.*.4-43 | gen.turns:2258p 1
+     O to Option<Shared<tree.Ex>> mem.take .*.36-38 | known.copy:29p 1
+     O to Option<Shared<tree.Ex>> mem.take .*.0-8.@ | known.copy:32p 1
+     O to Option<Shared<tree.Ex>> mem.take .*.8-16.@ | known.copy:33p 1
+     O to Option<Shared<tree.Ex>> mem.take .*.16-24.@ | known.copy:36p 1
+     O p Option<Shared<tree.Ex>> mem.take .* | known.pack:55p known.pack:60p known.pack:66p known.pack:72p 4
+     G known.there known.Facts mem.take  | known.unpack:82l 1
+     O o Option<Shared<tree.Ex>> mem.take .*.36-38 | known.unpack:92p 1
+     O o Option<Shared<tree.Ex>> mem.take .*.0-8.@ | known.unpack:97p 1
+     O o Option<Shared<tree.Ex>> mem.take .*.8-16.@ | known.unpack:103p 1
+     O o Option<Shared<tree.Ex>> mem.take .*.16-24.@ | known.unpack:109p 1
+     O a Shared<tree.Ex> mem.take .* | piece.place:16p 1
+     O w Option<Shared<tree.Arm>> mem.take .*.0-2 | tree.next_arm:185p 1
+     O w Option<Shared<tree.Item>> mem.take .*.0-2 | tree.next_item:178p 1
+     O w Option<Shared<tree.Key>> mem.take .*.0-2 | tree.next_key:192p 1
+     N Shared<tree.Var> Option<Shared<tree.Ex>> mem.take .*.1-3 | tree.use_of:160p 1
+-- gen.agrees [('2346', 'D mem.Kept'), ('2348', 'D mem.Kept')]  reach 26
+     G gen.f known.Facts mem.take  | gen.agrees:2342p gen.agrees:2347p 2
+     G gen.f Option<Shared<tree.Ex>> mem.take .0-8.@ | gen.meet:121p 1
+     G gen.f Option<Shared<tree.Ex>> mem.take .8-16.@ | gen.meet:132p 1
+     G gen.f Option<Shared<tree.Ex>> mem.take .16-24.@ | gen.meet:142p 1
+     G gen.f Option<Shared<tree.Ex>> mem.take .36-38 | gen.meet:152p 1
+     N Shared<known.Snap> Shared<ins.Ins> mem.take .*.0-2 | gen.snap:360p 1
+     N Shared<known.Snap> known.Facts mem.take .*.4-43 | gen.snap:362l 1
+     O to Option<Shared<tree.Ex>> mem.take .*.36-38 | known.copy:29p 1
+     O to Option<Shared<tree.Ex>> mem.take .*.0-8.@ | known.copy:32p 1
+     O to Option<Shared<tree.Ex>> mem.take .*.8-16.@ | known.copy:33p 1
+     O to Option<Shared<tree.Ex>> mem.take .*.16-24.@ | known.copy:36p 1
+     G known.there known.Facts mem.take  | known.unpack:82l 1
+     O o Option<Shared<tree.Ex>> mem.take .*.36-38 | known.unpack:92p 1
+     O o Option<Shared<tree.Ex>> mem.take .*.0-8.@ | known.unpack:97p 1
+     O o Option<Shared<tree.Ex>> mem.take .*.8-16.@ | known.unpack:103p 1
+     O o Option<Shared<tree.Ex>> mem.take .*.16-24.@ | known.unpack:109p 1
+-- main [('0', 'D mem.Kept'), ('0', 'D arena.Mark'), ('0', 'D mem.Kept'), ('0', 'D arena.Mark')]  reach 418
+===== link
+-- mem.forget [('107', 'C arena.forget v4')]  reach 4
+-- mem.spare [('128', 'C arena.back v7')]  reach 13
+-- mem.start [('136', 'C arena.new v10')]  reach 9
+===== cache
+-- mem.forget [('107', 'C arena.forget v4')]  reach 4
+-- mem.spare [('128', 'C arena.back v7')]  reach 13
+-- mem.start [('136', 'C arena.new v10')]  reach 9
+-- names.look [('83', 'C mem.forget v14')]  reach 31
+===== list
+-- mem.forget [('107', 'C arena.forget v4')]  reach 4
+-- mem.spare [('128', 'C arena.back v7')]  reach 13
+-- mem.start [('136', 'C arena.new v10')]  reach 9
+-- syms.names [('0', 'D arena.Mark')]  reach 68
+     N Shared<tree.St> Option<Shared<tree.St>> mem.take .*.1-3 | fun.block:187p 1
+     G fun.span Option<Shared<lives.Span>> mem.take  | fun.block:192p fun.function:328p fun.loop_:284p fun.loop_:306p fun.use_of:46p 5
+     G fun.marks Option<Shared<fun.Mark>> mem.take  | fun.function:332p fun.starts:26p 2
+     G fun.life []mut lives.Life mem.take  | fun.function:335p 1
+     G fun.vars Option<Shared<tree.Var>> mem.take  | fun.function:336p fun.function:341p 2
+     G fun.life lives.Life mem.take .*.@ | fun.function:340p fun.inner:57l fun.outer:81l fun.use_of:38l 4
+     N Shared<tree.Var> Option<Shared<tree.Var>> mem.take .*.3-5 | fun.function:341p 1
+     G fun.params Option<Shared<tree.Param>> mem.take  | fun.function:344p fun.function:352p 2
+     N Shared<tree.Param> Option<Shared<tree.Param>> mem.take .*.0-2 | fun.function:352p 1
+     O l Option<Shared<lives.Span>> mem.take .*.2-4 | fun.inner:69p fun.use_of:49p 2
+     O l Option<Shared<lives.Span>> mem.take .*.4-6 | fun.inner:70p fun.inner:72p fun.outer:85p 3
+     N Shared<tree.Key> Option<Shared<tree.Key>> mem.take .*.0-2 | fun.switch_:271p 1
+     N Shared<tree.Arm> Option<Shared<tree.Arm>> mem.take .*.0-2 | fun.switch_:275p 1
+     N Shared<tree.Var> Option<Shared<tree.Ex>> mem.take .*.1-3 | tree.use_of:160p 1
+-- code.show [('121', 'C mem.forget v80')]  reach 67
+===== pack
+-- mem.forget [('107', 'C arena.forget v4')]  reach 4
+-- mem.spare [('128', 'C arena.back v7')]  reach 13
+-- mem.start [('136', 'C arena.new v10')]  reach 9
+-- heads.one [('0', 'D mem.Kept')]  reach 48
+-- code.names [('0', 'D mem.Kept'), ('0', 'D arena.Mark')]  reach 69
+     N Shared<tree.St> Option<Shared<tree.St>> mem.take .*.1-3 | fun.block:187p 1
+     G fun.span Option<Shared<lives.Span>> mem.take  | fun.block:192p fun.function:328p fun.loop_:284p fun.loop_:306p fun.use_of:46p 5
+     G fun.marks Option<Shared<fun.Mark>> mem.take  | fun.function:332p fun.starts:26p 2
+     G fun.life []mut lives.Life mem.take  | fun.function:335p 1
+     G fun.vars Option<Shared<tree.Var>> mem.take  | fun.function:336p fun.function:341p 2
+     G fun.life lives.Life mem.take .*.@ | fun.function:340p fun.inner:57l fun.outer:81l fun.use_of:38l 4
+     N Shared<tree.Var> Option<Shared<tree.Var>> mem.take .*.3-5 | fun.function:341p 1
+     G fun.params Option<Shared<tree.Param>> mem.take  | fun.function:344p fun.function:352p 2
+     N Shared<tree.Param> Option<Shared<tree.Param>> mem.take .*.0-2 | fun.function:352p 1
+     O l Option<Shared<lives.Span>> mem.take .*.2-4 | fun.inner:69p fun.use_of:49p 2
+     O l Option<Shared<lives.Span>> mem.take .*.4-6 | fun.inner:70p fun.inner:72p fun.outer:85p 3
+     N Shared<tree.Key> Option<Shared<tree.Key>> mem.take .*.0-2 | fun.switch_:271p 1
+     N Shared<tree.Arm> Option<Shared<tree.Arm>> mem.take .*.0-2 | fun.switch_:275p 1
+     N Shared<tree.Var> Option<Shared<tree.Ex>> mem.take .*.1-3 | tree.use_of:160p 1
+-- code.known [('0', 'D arena.Mark'), ('0', 'D mem.Kept')]  reach 48
+===== lex
+-- mem.forget [('107', 'C arena.forget v4')]  reach 4
+-- mem.spare [('128', 'C arena.back v7')]  reach 13
+-- mem.start [('136', 'C arena.new v10')]  reach 9
+===== ku
+-- mem.forget [('107', 'C arena.forget v4')]  reach 4
+-- mem.spare [('128', 'C arena.back v7')]  reach 13
+-- mem.start [('136', 'C arena.new v10')]  reach 9

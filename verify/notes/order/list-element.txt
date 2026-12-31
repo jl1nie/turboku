@@ -1,0 +1,282 @@
+struct S { v: []u8, n: u8, w: [2][]u8 }
+var a0: [4]u8
+fn dirt() -> u16 { var d: [120]u8
+ for i in 0..120 { d[i] = 0x55 }
+ return u16(d[3]) }
+fn fl() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn wl(l: &mut [..4][]u8, n: usize) -> usize { let _ = dirt()
+ l.* = fl()
+ return n }
+fn wl8(l: &mut [..4][]u8, n: u8) -> u8 { return u8(wl(l, usize(n))) }
+fn fm() -> [..4][]mut u8 { var l: [..4][]mut u8 = []
+ return l }
+fn wm(l: &mut [..4][]mut u8, n: usize) -> usize { let _ = dirt()
+ l.* = fm()
+ return n }
+fn wm8(l: &mut [..4][]mut u8, n: u8) -> u8 { return u8(wm(l, usize(n))) }
+fn fs() -> [..4]S { var l: [..4]S = []
+ return l }
+fn ws(l: &mut [..4]S, n: usize) -> usize { let _ = dirt()
+ l.* = fs()
+ return n }
+fn ws8(l: &mut [..4]S, n: u8) -> u8 { return u8(ws(l, usize(n))) }
+fn fo() -> [..4]Option<[]u8> { var l: [..4]Option<[]u8> = []
+ return l }
+fn wo(l: &mut [..4]Option<[]u8>, n: usize) -> usize { let _ = dirt()
+ l.* = fo()
+ return n }
+fn mks() -> S { var w: [2][]u8
+ w[0] = "ab"
+ w[1] = "cd"
+ return S("ef", 3, w) }
+fn sees(s: []u8, n: usize) { print("{s} ") }
+fn seep(s: &[]u8, n: usize) { print("{s.*} ") }
+fn putp(s: &mut u8, n: usize) { s.* = 7 }
+fn sum(s: []u8) -> u8 { return s[0] }
+fn id(n: u8) -> u8 { return n }
+fn see(s: []u8) -> usize { print("{s} ")
+ return 0 }
+fn fnb(s: S, n: usize) { print("{s.v}{s.w[1]} ") }
+fn ret(l: &mut [..4][]u8) -> []u8 { return l[0][wl(l, 1)..] }
+%%
+### index of element: l[0][f]
+fn main() { var l: [..4][]u8 = []
+ l.push("ab")
+ l.push("cd")
+ print("{l[0][wl(&mut l, 1)]}") }
+### field then index: l[0].w[f]
+fn main() { var l: [..4]S = []
+ l.push(mks())
+ l.push(mks())
+ print("{l[0].w[ws(&mut l, 1)]}") }
+### let of it
+fn main() { var l: [..4]S = []
+ l.push(mks())
+ l.push(mks())
+ let s = l[0].w[ws(&mut l, 1)]
+ print("{s}") }
+### slice begin: l[0][f..]
+fn main() { var l: [..4][]u8 = []
+ l.push("ab")
+ l.push("cd")
+ print("{l[0][wl(&mut l, 1)..]}") }
+### slice end: l[0][..f]
+fn main() { var l: [..4][]u8 = []
+ l.push("ab")
+ l.push("cd")
+ print("{l[0][..wl(&mut l, 1)]}") }
+### slice both: l[0][1..f]
+fn main() { var l: [..4][]u8 = []
+ l.push("ab")
+ l.push("cd")
+ print("{l[0][1..wl(&mut l, 2)]}") }
+### slice of field: l[0].w[f..]
+fn main() { var l: [..4]S = []
+ l.push(mks())
+ l.push(mks())
+ let s = l[0].w[ws(&mut l, 1)..]
+ print("{s[0]}") }
+### argument by value: f(l[0], g)
+fn main() { var l: [..4][]u8 = []
+ l.push("ab")
+ l.push("cd")
+ sees(l[0], wl(&mut l, 1)) }
+### argument lent: f(&l[0], g)
+fn main() { var l: [..4][]u8 = []
+ l.push("ab")
+ l.push("cd")
+ seep(&l[0], wl(&mut l, 1)) }
+### argument lent element: f(&l[0].w[1], g)
+fn main() { var l: [..4]S = []
+ l.push(mks())
+ l.push(mks())
+ seep(&l[0].w[1], ws(&mut l, 1)) }
+### argument slice of field: f(l[0].w[..], g)
+fn main() { var l: [..4]S = []
+ l.push(mks())
+ l.push(mks())
+ print("{l[0].w[..][ws(&mut l, 1)]}") }
+### argument lent through: f(&mut l[0][0], g)
+fn main() { var u: [4]u8
+ u[0] = 1
+ u[1] = 1
+ var l: [..4][]mut u8 = []
+ l.push(&mut u)
+ putp(&mut l[0][0], wm(&mut l, 1))
+ print("{u[0]}") }
+### +=: l[0][0] += g
+fn main() { var u: [4]u8
+ u[0] = 1
+ u[1] = 1
+ var l: [..4][]mut u8 = []
+ l.push(&mut u)
+ l[0][0] += wm8(&mut l, 1)
+ print("{u[0]}") }
+### += index: l[0][g] += 1
+fn main() { var u: [4]u8
+ u[0] = 1
+ u[1] = 1
+ var l: [..4][]mut u8 = []
+ l.push(&mut u)
+ l[0][wm(&mut l, 1)] += 1
+ print("{u[1]}") }
+### =: l[0][0] = g
+fn main() { var u: [4]u8
+ u[0] = 1
+ u[1] = 1
+ var l: [..4][]mut u8 = []
+ l.push(&mut u)
+ l[0][0] = wm8(&mut l, 9)
+ print("{u[0]}") }
+### = index: l[0][g] = 1
+fn main() { var u: [4]u8
+ u[0] = 1
+ u[1] = 1
+ var l: [..4][]mut u8 = []
+ l.push(&mut u)
+ l[0][wm(&mut l, 1)] = 9
+ print("{u[1]}") }
+### = field: l[0].w[g] = x
+fn main() { var l: [..4]S = []
+ l.push(mks())
+ l.push(mks())
+ l[0].w[ws(&mut l, 1)] = "zz"
+ print("ok") }
+### sum: l[0][0] + g
+fn main() { var l: [..4][]u8 = []
+ l.push("ab")
+ l.push("cd")
+ print("{id(l[0][0] + wl8(&mut l, 1))}") }
+### sum turned: g + l[0][0]
+fn main() { var l: [..4][]u8 = []
+ l.push("ab")
+ l.push("cd")
+ print("{id(wl8(&mut l, 1) + l[0][0])}") }
+### compare: l[0][0] == g
+fn main() { var l: [..4][]u8 = []
+ l.push("ab")
+ l.push("cd")
+ if l[0][0] == wl8(&mut l, 97) { print("eq") } else { print("ne") } }
+### and: l[0][0] == 97 && g == 1 && l[0]..
+fn main() { var l: [..4][]u8 = []
+ l.push("ab")
+ l.push("cd")
+ if l[0][0] == 97 && wl8(&mut l, 1) == 1 { print("yes") } }
+### struct value: S(l[0], g)
+fn main() { var l: [..4][]u8 = []
+ l.push("ab")
+ l.push("cd")
+ let p = (l[0], wl(&mut l, 1))
+ print("{p.0}") }
+### array element value
+fn main() { var l: [..4][]u8 = []
+ l.push("ab")
+ l.push("cd")
+ var z: [2][]u8
+ z[wl(&mut l, 1)] = l[0]
+ print("{z[1]}") }
+### replace place
+fn main() { var l: [..4]S = []
+ l.push(mks())
+ l.push(mks())
+ let o = replace(&mut l[0].w[ws(&mut l, 1)], "zz")
+ print("{o}") }
+### replace value
+fn main() { var l: [..4][]u8 = []
+ l.push("ab")
+ l.push("cd")
+ var z: [2][]u8
+ let o = replace(&mut z[wl(&mut l, 1)], l[0])
+ print("{z[1]}") }
+### replace big value
+fn main() { var l: [..4]S = []
+ l.push(mks())
+ l.push(mks())
+ var z: [2]S
+ let o = replace(&mut z[ws(&mut l, 1)], l[0])
+ print("{z[1].v}") }
+### set big value
+fn main() { var l: [..4]S = []
+ l.push(mks())
+ l.push(mks())
+ var z: [2]S
+ z[ws(&mut l, 1)] = l[0]
+ print("{z[1].v}") }
+### big argument
+fn main() { var l: [..4]S = []
+ l.push(mks())
+ l.push(mks())
+ fnb(l[0], ws(&mut l, 1)) }
+### big in tuple
+fn main() { var l: [..4]S = []
+ l.push(mks())
+ l.push(mks())
+ let p = (l[0], ws(&mut l, 1))
+ print("{p.0.v}") }
+### for source: for c in l[0].w[g]
+fn main() { var l: [..4]S = []
+ l.push(mks())
+ l.push(mks())
+ for c in l[0].w[ws(&mut l, 1)] { print("{c}") } }
+### for source field
+fn main() { var l: [..4]S = []
+ l.push(mks())
+ l.push(mks())
+ for c in l[ws(&mut l, 0)].w { print("{c}") } }
+### match source
+fn main() { var l: [..4]Option<[]u8> = []
+ l.push(Some("ab"))
+ l.push(Some("cd"))
+ match l[0 + wo(&mut l, 0)] { Some(s) => { print("{s}") }, None => { print("none") } } }
+### push value: l2.push(l[g])
+fn main() { var l: [..4][]u8 = []
+ l.push("ab")
+ l.push("cd")
+ var z: [..4][]u8 = []
+ z.push(l[0])
+ z.push(l[wl(&mut l, 0)])
+ print("{z[1]}") }
+### push itself
+fn main() { var l: [..4][]u8 = []
+ l.push("ab")
+ l.push("cd")
+ l.push(l[wl(&mut l, 0)])
+ print("{l[0]}") }
+### push after wipe
+fn main() { var l: [..4][]u8 = []
+ l.push("ab")
+ l.push("cd")
+ l.push(if wl(&mut l, 1) == 1 { "xy" } else { "zw" })
+ print("{l[0]} {l.len}") }
+### return value
+fn main() { var l: [..4][]u8 = []
+ l.push("ab")
+ l.push("cd")
+ print("{ret(&mut l)}") }
+### if value
+fn main() { var l: [..4][]u8 = []
+ l.push("ab")
+ l.push("cd")
+ let s = if l[0][wl(&mut l, 1)] == 98 { "b" } else { "?" }
+ print("{s}") }
+### print two
+fn main() { var l: [..4][]u8 = []
+ l.push("ab")
+ l.push("cd")
+ print("{l[0]} {wl(&mut l, 1)} {l.len}") }
+### len of element
+fn main() { var l: [..4][]u8 = []
+ l.push("ab")
+ l.push("cd")
+ print("{l[0][..].len + wl(&mut l, 1)}") }
+### nested index: l[0][l[1][f]]
+fn main() { var l: [..4][]u8 = []
+ l.push("ab")
+ l.push("cd")
+ print("{l[0][usize(l[1][wl(&mut l, 0)] - 98)]}") }
+### bound of loop
+fn main() { var l: [..4][]u8 = []
+ l.push("ab")
+ l.push("cd")
+ for i in 0..l[0].len + wl(&mut l, 0) { print("{i}") } }

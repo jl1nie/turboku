@@ -1,0 +1,269 @@
+### dg2 bad: a node with it, and another mark
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+own struct D { a: &mut arena.Mark, n: Shared<N> } drop dd
+fn dd(d: D) { let D(m, n) = d
+ m.* = mark()
+ let z = new N(777)
+ print("{n.v}") }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ let d = D(&mut m, n) }
+### dg3 good: a node with its mark
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+own struct D { a: arena.Mark, n: Shared<N> } drop dd
+fn dd(d: D) { let D(m, n) = d
+ print("{n.v} ") }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let m = mark()
+ let n = new N(1)
+ let d = D(m, n)
+ print("{d.n.v}") }
+### dg4 good but refused, as by a call: a node with it, used before
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+own struct D { a: &mut arena.Mark, n: Shared<N> } drop dd
+fn dd(d: D) { let D(m, n) = d
+ print("{n.v}") }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ let d = D(&mut m, n) }
+### dg5 bad: a mark of another arena put there while it is cleaned up
+use arena
+struct N { v: u16 } new unsafe tree
+struct K { v: u16 } new unsafe tree2
+var room: [400]u8
+var roomb: [400]u8
+var trees: arena.Arena
+var treesb: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn tree2(n: usize) -> *u8 { return arena.take(&mut treesb, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn mark2() -> arena.Mark { return unsafe { arena.mark(&mut treesb) } }
+own struct D { a: &mut arena.Mark } drop dd
+fn dd(d: D) { let D(m) = d
+ m.* = mark2() }
+fn eat(m: arena.Mark) { }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ treesb = unsafe { arena.new(&mut roomb) }
+ var m = mark()
+ if true { let d = D(&mut m) }
+ let k = new K(1)
+ eat(m)
+ let z = new K(777)
+ print("{k.v}") }
+### dg6 good but refused, as by a call: only a mark by drop, node looked at before
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+own struct D { a: &mut arena.Mark, n: Shared<N> } drop dd
+fn dd(d: D) { let D(m, n) = d
+ print("{n.v} ")
+ m.* = mark()
+ let z = new N(777) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ let d = D(&mut m, n) }
+### good but refused?: by a call, node read, mark not changed
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn dd(m: &mut arena.Mark, n: Shared<N>) { print("{n.v}") }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ dd(&mut m, n) }
+### dg1 bad
+enum Q { A([2]u8), B(u32) }
+var g: Q
+let z7: [2]u8 = [7, 7]
+own struct D { a: &Q } drop dd
+fn dd(d: D) { let D(q) = d
+ match q.* { A(ref l) => { g = B(0x55555555)
+ print("{l[0]}") }
+ B(_) => { } } }
+fn main() { g = A(z7)
+ let d = D(&g) }
+### dg1 the same by a call
+enum Q { A([2]u8), B(u32) }
+var g: Q
+let z7: [2]u8 = [7, 7]
+fn dd(q: &Q) { match q.* { A(ref l) => { g = B(0x55555555)
+ print("{l[0]}") }
+ B(_) => { } } }
+fn main() { g = A(z7)
+ dd(&g) }
+### dg8 good: looks at one, changes another
+enum Q { A([2]u8), B(u32) }
+var g: Q
+let z7: [2]u8 = [7, 7]
+var h: Q
+own struct D { a: &Q } drop dd
+fn dd(d: D) { let D(q) = d
+ match q.* { A(ref l) => { h = B(0x55555555)
+ print("{l[0]}") }
+ B(_) => { } } }
+fn main() { g = A(z7)
+ let d = D(&g) }
+### dg9 bad: two levels
+enum Q { A([2]u8), B(u32) }
+var g: Q
+let z7: [2]u8 = [7, 7]
+fn set() { g = B(0x55555555) }
+own struct D { a: Option<&Q> } drop dd
+fn dd(d: D) { let D(o) = d
+ if let Some(q) = o { match q.* { A(ref l) => { set()
+ print("{l[0]}") }
+ B(_) => { } } } }
+fn eat(d: Option<D>) { }
+fn main() { g = A(z7)
+ eat(Some(D(Some(&g)))) }
+### dg10 bad: replaced
+enum Q { A([2]u8), B(u32) }
+var g: Q
+let z7: [2]u8 = [7, 7]
+fn set() { g = B(0x55555555) }
+own struct D { a: Option<&Q> } drop dd
+fn dd(d: D) { let D(o) = d
+ if let Some(q) = o { match q.* { A(ref l) => { set()
+ print("{l[0]}") }
+ B(_) => { } } } }
+fn main() { g = A(z7)
+ var d = D(Some(&g))
+ d = D(None) }
+### bad: ways3 mark|drop|0
+use arena
+use mem
+enum Q { A([2]u8), B(u32) }
+struct N { v: u16 } new unsafe tree
+struct NV { l: [2]u8 } new unsafe tree
+let z2: [2]u8 = [7, 7]
+let y2: [2]u8 = [85, 85]
+var room: [400]u8
+var room2: [100]u8
+var trees: arena.Arena
+var gn: Option<Shared<N>>
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+own struct D { a: &mut arena.Mark } drop dd
+fn dd(d: D) { let D(m) = d
+ m.* = mark() }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ if true { let d = D(&mut m) }
+ let z = new N(777)
+ print("{n.v}") }
+### bad: ways3 mark|dropin|0
+use arena
+use mem
+enum Q { A([2]u8), B(u32) }
+struct N { v: u16 } new unsafe tree
+struct NV { l: [2]u8 } new unsafe tree
+let z2: [2]u8 = [7, 7]
+let y2: [2]u8 = [85, 85]
+var room: [400]u8
+var room2: [100]u8
+var trees: arena.Arena
+var gn: Option<Shared<N>>
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+own struct D { a: &mut arena.Mark } drop dd
+fn dd(d: D) { let D(m) = d
+ run(|| { m.* = mark() }) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ if true { let d = D(&mut m) }
+ let z = new N(777)
+ print("{n.v}") }
+### bad: ways3 swapmark|drop|0
+use arena
+use mem
+enum Q { A([2]u8), B(u32) }
+struct N { v: u16 } new unsafe tree
+struct NV { l: [2]u8 } new unsafe tree
+let z2: [2]u8 = [7, 7]
+let y2: [2]u8 = [85, 85]
+var room: [400]u8
+var room2: [100]u8
+var trees: arena.Arena
+var gn: Option<Shared<N>>
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+own struct D { a: &mut arena.Mark } drop dd
+fn dd(d: D) { let D(m) = d
+ let k = replace(m, mark())
+ arena.back(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ if true { let d = D(&mut m) }
+ let z = new N(777)
+ print("{n.v}") }
+### bad: ways3 swapmark|dropin|0
+use arena
+use mem
+enum Q { A([2]u8), B(u32) }
+struct N { v: u16 } new unsafe tree
+struct NV { l: [2]u8 } new unsafe tree
+let z2: [2]u8 = [7, 7]
+let y2: [2]u8 = [85, 85]
+var room: [400]u8
+var room2: [100]u8
+var trees: arena.Arena
+var gn: Option<Shared<N>>
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+own struct D { a: &mut arena.Mark } drop dd
+fn dd(d: D) { let D(m) = d
+ run(|| { let k = replace(m, mark())
+ arena.back(k) }) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ if true { let d = D(&mut m) }
+ let z = new N(777)
+ print("{n.v}") }

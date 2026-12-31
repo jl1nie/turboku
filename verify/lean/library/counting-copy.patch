@@ -1,0 +1,713 @@
+diff --git a/src/bounds.rs b/src/bounds.rs
+index a75bf33..000b0ee 100644
+--- a/src/bounds.rs
++++ b/src/bounds.rs
+@@ -132,6 +132,7 @@ impl Known {
+             };
+             let lo = if y.0 >= x.0 { Some(x.0) } else if far { self.stops.iter().rev().find(|n| **n <= y.0).copied() } else { Some(y.0) };
+             let hi = if y.1 <= x.1 { Some(x.1) } else if far { self.stops.iter().find(|n| **n >= y.1).copied() } else { Some(y.1) };
++            if (lo, hi) != (Some(x.0), Some(x.1)) && crate::cnt::off(86) { continue }
+             *a = match (lo, hi) {
+                 (None, None) => None,
+                 (lo, hi) => Some((lo.unwrap_or(ANY.0), hi.unwrap_or(ANY.1))),
+@@ -268,7 +269,7 @@ impl Bounds<'_, '_> {
+     /// Whether nobody else can change it.
+     fn mine(&self, v: V) -> bool {
+         let x = &self.f.vars[v];
+-        !x.addr_taken && !x.caught
++        (!x.addr_taken || crate::cnt::off(80)) && (!x.caught || crate::cnt::off(81))
+     }
+     fn full(&self, k: Key) -> (i64, i64) {
+         match k {
+@@ -448,7 +449,7 @@ impl Bounds<'_, '_> {
+         let (t, op) = match (k, &e.k) {
+             (Var(_), TEK::Bin(BinOp::Shr | BinOp::And | BinOp::Div | BinOp::Rem, a, b)) if stirs(a, b) => (None, false),
+             // All bits are 1 then.
+-            (Var(_), TEK::Bin(BinOp::Div, _, b)) if self.span(b).0 <= 0 => (None, false),
++            (Var(_), TEK::Bin(BinOp::Div, _, b)) if self.span(b).0 <= 0 && !crate::cnt::off(83) => (None, false),
+             (Var(_), TEK::Bin(op @ (BinOp::Shr | BinOp::And | BinOp::Div | BinOp::Rem), a, b)) => {
+                 // It is no more than what it is made of.
+                 let other = if *op == BinOp::And { self.term(b).filter(|_| self.span(b).0 >= 0) } else { None };
+@@ -499,7 +500,7 @@ impl Bounds<'_, '_> {
+                     _ => self.lose(*v),
+                 }
+             }
+-            TEK::Field(b, _) | TEK::Index(b, _, true) => self.write(b, None),
++            TEK::Field(b, _) | TEK::Index(b, _, true) => if !crate::cnt::off(85) { self.write(b, None) },
+             _ => (),
+         }
+     }
+@@ -616,6 +617,7 @@ impl Bounds<'_, '_> {
+             turn(self);
+             self.turns.pop();
+             let mut next = less(&head, self.st.take());
++            if next != head && crate::cnt::off(84) { break }
+             if next == head {
+                 break;
+             }
+@@ -804,7 +806,7 @@ fn stirs(a: &TE, b: &TE) -> bool {
+     let mut v = vec![];
+     read(&mut a.clone(), &mut v);
+     let mut b = [TS::Expr(b.clone())];
+-    v.into_iter().any(|v| sets(&mut b, v))
++    v.into_iter().any(|v| sets(&mut b, v)) && !crate::cnt::off(82)
+ }
+ /// Whether the variable, or a part of it, gets another value there.
+ fn sets(b: &mut [TS], v: V) -> bool {
+diff --git a/src/lib.rs b/src/lib.rs
+index 878f6a3..049d40e 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -1,4 +1,5 @@
+ //! ku (working name): a small, type-inferred language compiled to native 6809 code.
++pub mod cnt;
+ pub mod asm;
+ pub mod ast;
+ mod bounds;
+diff --git a/src/safe/calls.rs b/src/safe/calls.rs
+index 4d5f093..e3ddc51 100644
+--- a/src/safe/calls.rs
++++ b/src/safe/calls.rs
+@@ -204,6 +204,7 @@ impl<'a> Known<'a> {
+         while more {
+             more = false;
+             for s in w.sites.iter().filter(|s| s.back) {
++                if crate::cnt::off(54) { continue }
+                 // Who calls this one adds what it hands to it.
+                 let new: Vec<usize> = k.site(s).into_iter().filter(|d| !matches!(w.kinds[*d], Does::Calls(f, _) if f == s.by)).collect();
+                 let old = k.does.entry(s.by).or_default();
+@@ -225,11 +226,11 @@ impl<'a> Known<'a> {
+     /// What a call does, but for the parameters that are called.
+     fn site(&self, s: &Site) -> BTreeSet<usize> {
+         let mut out = BTreeSet::new();
+-        for c in s.who.iter().chain(s.args.iter().flatten()) {
++        for c in s.who.iter().chain(s.args.iter().flatten().filter(|_| !crate::cnt::off(57))) {
+             match c {
+                 Callee::Fn(f) => out.extend(self.does.get(f).into_iter().flatten()),
+-                Callee::Value => out.extend(self.w.values.iter().filter_map(|f| self.does.get(f)).flatten()),
+-                Callee::Param(f, v) => out.extend(self.w.known.get(&Does::Calls(*f, *v))),
++                Callee::Value => if !crate::cnt::off(55) { out.extend(self.w.values.iter().filter_map(|f| self.does.get(f)).flatten()) },
++                Callee::Param(f, v) => if !crate::cnt::off(56) { out.extend(self.w.known.get(&Does::Calls(*f, *v))) },
+             }
+         }
+         out
+@@ -292,6 +293,15 @@ pub(crate) fn check(cx: &Cx) -> Vec<Error> {
+     let k = Known::new(&w);
+     let by_fn = |f: usize| k.sum(k.site(&Site { by: f, who: vec![Callee::Fn(f)], args: vec![], back: true }));
+     let mut sums: HashMap<usize, Sum> = HashMap::new();
++    if std::env::var("LIBSHOW").is_ok() {
++        let g = |s: &BTreeSet<usize>| s.iter().map(|g| cx.globals[*g].0.clone()).collect::<Vec<_>>().join(",");
++        let all: BTreeSet<usize> = k.does.keys().copied().filter(|f| f >> 40 == 0).collect();
++        for f in all {
++            let s = by_fn(f);
++            println!("GLB {}|{}|{}|{}|{}", cx.fn_name(f), g(&s.sets), g(&s.turns), g(&s.reads), s.is.iter().map(|f| cx.fn_name(*f)).collect::<Vec<_>>().join(","));
++        }
++        for (f, l) in &w.gives { if f >> 40 == 0 { println!("GIV {}|{:?}", cx.fn_name(*f), l.iter().map(|o| match o { Of::Place(p) => match p.root { Root::Global(g) => format!("global {}", cx.globals[g].0), _ => "?".into() }, Of::Given(Callee::Fn(f)) => format!("what {} gives", cx.fn_name(*f)), Of::Stays => "stays".into(), Of::Raw => "pointer".into(), o => format!("{o:?}") }).collect::<Vec<_>>()) } }
++    }
+     for p in &w.past {
+         let s = &cx.structs[p.of];
+         // Who got it may have let what was made stay.
+@@ -320,7 +330,7 @@ pub(crate) fn check(cx: &Cx) -> Vec<Error> {
+         let there = k.shows([&o.of]).0;
+         let behind = matches!(&o.of, Of::Place(p) if p.way.contains(&Step::To));
+         let named = matches!(&o.of, Of::Place(p) if lend::inner(p));
+-        let (x, does, how) = match (there.iter().find(|g| sets.contains(g) || !behind && turns.contains(g) || named && strays.contains(g)), there.iter().find(|g| o.change && reads.contains(g))) {
++        let (x, does, how) = match (there.iter().find(|g| sets.contains(g) && !crate::cnt::off(61) || !behind && turns.contains(g) && !crate::cnt::off(58) || named && strays.contains(g) && !crate::cnt::off(59)), there.iter().find(|g| o.change && reads.contains(g) && !crate::cnt::off(60))) {
+             (Some(g), _) => (*g, "changes", "looks at that"),
+             (None, Some(g)) => (*g, "looks at", "may change that"),
+             (None, None) => continue,
+diff --git a/src/safe/lend.rs b/src/safe/lend.rs
+index 0e2fc46..52ba5f9 100644
+--- a/src/safe/lend.rs
++++ b/src/safe/lend.rs
+@@ -46,7 +46,7 @@ fn overlap(loan: &Spot, a: &Access) -> bool {
+     }
+     // What is put into a reference does not change what that led to.
+     let rest = &loan.way[loan.way.len().min(a.spot.way.len())..];
+-    a.deep || !rest.contains(&Step::To)
++    a.deep && !(rest.contains(&Step::To) && crate::cnt::off(26)) || !rest.contains(&Step::To)
+ }
+ impl Origin<'_, '_> {
+     fn access(&self, p: &Place, change: bool, deep: bool) -> Access {
+@@ -65,11 +65,12 @@ impl Origin<'_, '_> {
+         match p {
+             Part::Take(p) => Some(match self.less(p, to) {
+                 Some(p) => self.access(&p, false, true),
+-                None => self.access(p, self.f.cx.moves(&p.ty), true),
++                None => self.access(p, self.f.cx.moves(&p.ty) && !crate::cnt::off(21), true),
+             }),
+             // Who only counts where something is does not look there.
+             Part::Lend(_, false) if self.t.types[to].int() => None,
+-            Part::Lend(p, change) | Part::Uses(p, change) => Some(self.access(p, *change, true)),
++            Part::Lend(p, change) => Some(self.access(p, *change && !crate::cnt::off(22), true)),
++            Part::Uses(p, change) => Some(self.access(p, *change && !crate::cnt::off(23), true)),
+             Part::New | Part::Code(_) => None,
+         }
+     }
+@@ -79,13 +80,15 @@ impl Origin<'_, '_> {
+             Do::Join | Do::Either | Do::Head | Do::Out(_) | Do::Begin(_) | Do::Aim(_) | Do::Call(..) | Do::Drop(_) | Do::End(_) | Do::Turn(_) | Do::Fail(_) | Do::Return(_)
+             | Do::Point(_) | Do::Fill(..) => vec![],
+             Do::Def(v, parts) => parts.iter().filter_map(|p| self.access_of(p, *v)).collect(),
+-            Do::Put(p, _) | Do::Change(p) => vec![self.access(p, true, false)],
+-            Do::Swap(_, p, _) => vec![self.access(p, true, true)],
+-            Do::Look(p, deep) => vec![self.access(p, false, *deep)],
+-            Do::Tag(p) => vec![self.access(p, false, false)],
++            Do::Put(p, _) => if crate::cnt::off(16) { vec![] } else { vec![self.access(p, true, false)] },
++            Do::Change(p) => if crate::cnt::off(17) { vec![] } else { vec![self.access(p, true, false)] },
++            Do::Swap(_, p, _) => if crate::cnt::off(15) { vec![] } else { vec![self.access(p, true, true)] },
++            Do::Look(p, deep) => if crate::cnt::off(18) { vec![] } else { vec![self.access(p, false, *deep)] },
++            Do::Tag(p) => if crate::cnt::off(19) { vec![] } else { vec![self.access(p, false, false)] },
+             Do::Open(p, names, _) => {
+                 let takes = p.all_of().is_some() && names.iter().any(|n| self.f.takes(n.0));
+                 let all = self.access(p, takes, takes);
++                if crate::cnt::off(20) { return vec![] }
+                 names.iter().filter_map(|(v, p)| self.access_of(p, *v)).chain([all]).collect()
+             }
+         }
+@@ -189,15 +192,22 @@ impl View<'_, '_> {
+     pub fn hit(&self, a: &Access, who: &str, has: &Has, line: u32) {
+         for (l, _, c) in has {
+             let loan = &self.o.loans[*l];
++            if let Of::Place(p) = &loan.of && (a.change || *c == May::Change) {
++                use super::trace::cnt;
++                let w = |s: &Spot| s.way.iter().map(|w| match w { Step::Part(..) => ".f", Step::Elem => "[]", Step::To => ">", Step::In(..) => ":" }).collect::<String>();
++                let on = if a.stray && !inner(p) || !overlap(p, a) { "apart" } else { "hit" };
++                cnt::say(format!("PAIR {} {}{} {} {}{} {on}", if *c == May::Change { "lentmut" } else { "lent" }, cnt::root(self.o.f, &p.root, self.o.level), w(p),
++                    if a.change { "change" } else { "look" }, cnt::root(self.o.f, &a.spot.root, self.o.level), w(&a.spot)))
++            }
+             match &loan.of {
+-                Of::Place(p) if (!a.stray || inner(p)) && (a.change || *c == May::Change) && overlap(p, a) => {
++                Of::Place(p) if (!a.stray || inner(p)) && (a.change || *c == May::Change) && overlap(p, a) && !crate::cnt::off(if a.stray { 4 } else if !a.change { 2 } else if *c == May::Change { 3 } else { 1 }) => {
+                     let how = if *c == May::Change { "changed" } else { "looked at" };
+                     let (what, does) = (self.spot(p), if a.change { "changes" } else { "is looked at" });
+                     self.tell(line, format!("{what} {does}, but {who} from line {} is used later, by which it is {how}", loan.line));
+                 }
+                 // Which global variables that leads to is known when all functions are.
+                 Of::Given(f) if !a.stray && (a.change || *c == May::Change) => {
+-                    if let Root::Global(g) = a.spot.root {
++                    if let Root::Global(g) = a.spot.root && !crate::cnt::off(5) {
+                         let text = format!("'{}' {}, but {who} from line {} is used later, which may lead there", self.o.f.cx.globals[g].0, if a.change { "changes" } else { "is looked at" }, loan.line);
+                         self.flows().late(self.file(), line, text, Of::Given(*f), Of::Place(p_of(g)))
+                     }
+diff --git a/src/safe/life.rs b/src/safe/life.rs
+index 68a2f1a..0ad6519 100644
+--- a/src/safe/life.rs
++++ b/src/safe/life.rs
+@@ -78,15 +78,15 @@ impl View<'_, '_> {
+                         Of::Caller(x, _) => *x != v,
+                         Of::Given(_) | Of::Stays | Of::Raw | Of::Held(..) => false,
+                     };
+-                    if bad {
++                    if bad && !crate::cnt::off(31) {
+                         self.tell(line, format!("a closure cannot put a view of {} into {}, which is a variable from outside of it", self.what(of), self.name(v)))
+                     }
+                     continue;
+                 }
+                 match of {
+-                    Of::Place(p) if p.far == 0 && let Root::Var(x) = p.root => self.tell(line, format!("{place} would keep a view of {}, which is gone after the return", self.name(x))),
++                    Of::Place(p) if p.far == 0 && let Root::Var(x) = p.root && !crate::cnt::off(32) => self.tell(line, format!("{place} would keep a view of {}, which is gone after the return", self.name(x))),
+                     // What main gets is there until the end.
+-                    Of::Caller(x, inside) if !(*inside && to == Stay::Behind(*x)) && (self.o.level > 0 || !self.main()) => {
++                    Of::Caller(x, inside) if !(*inside && to == Stay::Behind(*x)) && (self.o.level > 0 || !self.main()) && !crate::cnt::off(33) => {
+                         self.tell(line, format!("{place} would keep a view of what {} leads to, and nobody said that it lives long enough", self.name(*x)))
+                     }
+                     Of::Place(_) | Of::Caller(..) | Of::Given(_) | Of::Stays | Of::Raw | Of::Held(..) => (),
+@@ -101,7 +101,7 @@ impl View<'_, '_> {
+             if let Of::Place(p) = &loan.of
+                 && p.far == 0
+                 && let Root::Var(v) = p.root
+-                && of.contains(&v)
++                && of.contains(&v) && !crate::cnt::off(34)
+             {
+                 self.tell(loan.line, format!("{} is gone where {who} is still used", self.name(v)))
+             }
+@@ -114,13 +114,13 @@ impl View<'_, '_> {
+             let of = &self.o.loans[*l].of;
+             match of {
+                 Of::Place(p) => match p.root {
+-                    Root::Var(x) if p.far == 0 && self.mine(x) => self.tell(line, format!("this leads to {}, which is gone after the return", self.name(x))),
+-                    Root::Global(_) => self.flows().gives(self.id, of),
++                    Root::Var(x) if p.far == 0 && self.mine(x) && !crate::cnt::off(35) => self.tell(line, format!("this leads to {}, which is gone after the return", self.name(x))),
++                    Root::Global(_) => if !crate::cnt::off(37) { self.flows().gives(self.id, of) },
+                     Root::Var(_) => (),
+                 },
+-                Of::Caller(x, _) if self.o.level == 0 && !from.contains(x) => self.tell(line, format!("this leads into {}, which 'from' does not name", self.name(*x))),
++                Of::Caller(x, _) if self.o.level == 0 && !from.contains(x) && !crate::cnt::off(36) => self.tell(line, format!("this leads into {}, which 'from' does not name", self.name(*x))),
+                 Of::Caller(..) | Of::Held(..) => (),
+-                Of::Given(_) | Of::Stays | Of::Raw => self.flows().gives(self.id, of),
++                Of::Given(_) | Of::Stays | Of::Raw => if !crate::cnt::off(38) { self.flows().gives(self.id, of) },
+             }
+         }
+     }
+diff --git a/src/safe/marks.rs b/src/safe/marks.rs
+index d531d0b..a47ded4 100644
+--- a/src/safe/marks.rs
++++ b/src/safe/marks.rs
+@@ -175,7 +175,7 @@ impl View<'_, '_> {
+     }
+     /// What is cleaned up here may be a mark. What a function gives is still used then.
+     pub fn back(&self, e: &Ev, s: &State, later: &[V], gone: &[V]) {
+-        if self.o.marked && !gone.is_empty() {
++        if self.o.marked && !gone.is_empty() && !crate::cnt::off(62) {
+             let mut later = later.to_vec();
+             if let Do::Return(Some(t)) = e.what { later.push(t) }
+             self.went(gone, None, s, &later)
+@@ -185,9 +185,9 @@ impl View<'_, '_> {
+     pub fn passed(&self, args: &[V], by: usize, s: &State, later: &[V]) {
+         if self.o.marked {
+             let all: Vec<V> = later.iter().chain(args).copied().collect();
+-            self.went(args, Some(by), s, &all);
++            if !crate::cnt::off(63) { self.went(args, Some(by), s, &all) };
+             let lent: Vec<V> = args.iter().filter_map(|a| self.lent(*a)).collect();
+-            self.went(&lent, None, s, &all)
++            if !crate::cnt::off(64) { self.went(&lent, None, s, &all) }
+         }
+     }
+ }
+diff --git a/src/safe/origin.rs b/src/safe/origin.rs
+index c3d9967..ebf4b55 100644
+--- a/src/safe/origin.rs
++++ b/src/safe/origin.rs
+@@ -178,6 +178,7 @@ impl<'a, 'b> Origin<'a, 'b> {
+     fn take(&self, s: &State, p: &Place) -> Has {
+         let w = self.ways(p);
+         if w.contains(&Way::Away) || matches!(p.root, Root::Global(_)) {
++            if crate::cnt::off(51) { return Has::new() }
+             return (0..=DEEP).map(|d| (self.away(p), d, May::Change)).collect();
+         }
+         self.of_root(s, p.root).filter(|l| l.1 as usize >= w.len() || l.1 == DEEP).flat_map(|(l, d, c)| (if d == DEEP { DEEP.saturating_sub(w.len() as u8)..=DEEP } else { d - w.len() as u8..=d - w.len() as u8 }).map(move |d| (l, d, c))).collect()
+@@ -185,9 +186,9 @@ impl<'a, 'b> Origin<'a, 'b> {
+     /// The place itself, and what it was reached by. What is in it is one deeper.
+     fn lend(&mut self, s: &State, p: &Place, change: bool, line: u32) -> Has {
+         let w = self.ways(p);
+-        let mut out: Has = self.take(s, p).into_iter().map(|(l, d, c)| (l, shift(d, 1), c.and(change))).collect();
++        let mut out: Has = self.take(s, p).into_iter().filter(|l| !crate::cnt::off(39) || l.1 == 0 && false).map(|(l, d, c)| (l, shift(d, 1), c.and(change))).collect();
+         let spot = self.spot(p);
+-        if !spot.more {
++        if !spot.more && !crate::cnt::off(40) {
+             out.insert((self.loan(Of::Place(spot), line), 0, May::Change.and(change)));
+         }
+         if w.contains(&Way::Away) {
+@@ -199,6 +200,7 @@ impl<'a, 'b> Origin<'a, 'b> {
+             }
+             let there: Vec<(usize, May)> = self.of_root(s, p.root).filter(|l| l.1 as usize == at || l.1 == DEEP && at > DEEP as usize).map(|l| (l.0, l.2)).collect();
+             for (l, c) in there {
++                if crate::cnt::off(41) { continue }
+                 let c = if c == May::Stand { May::Change } else { c };
+                 out.insert((self.behind(l, p, at), 0, c.and(change)));
+             }
+@@ -240,20 +242,22 @@ impl<'a, 'b> Origin<'a, 'b> {
+     pub fn part(&mut self, s: &State, p: &Part, to: V, held: &[V], line: u32) -> Has {
+         match p {
+             Part::Take(p) => match self.less(p, to) {
+-                Some(q) => self.at(s, &q, false, to, line),
++                Some(q) => if crate::cnt::off(48) { Has::new() } else { self.at(s, &q, false, to, line) },
+                 None => {
+                     let mut h = self.take(s, p);
+-                    if let Some(n) = self.node(&p.ty) && !self.old(p) {
++                    if let Some(n) = self.node(&p.ty) && !self.old(p) && !crate::cnt::off(65) {
+                         h.extend(self.got(n, Got::There, held, line))
+                     }
+                     h
+                 }
+             },
++            Part::Uses(..) if crate::cnt::off(49) => Has::new(),
+             Part::Lend(p, change) | Part::Uses(p, change) => {
+                 let mut h = self.at(s, p, *change, to, line);
+                 h.extend(self.within(s, p, held, line));
+                 h
+             }
++            Part::New if crate::cnt::off(67) => Has::new(),
+             Part::New => self.node(&self.t.types[to].clone()).map_or_else(Has::new, |n| self.got(n, Got::Made, held, line)),
+             Part::Code(_) => Has::new(),
+         }
+@@ -285,6 +289,7 @@ impl<'a, 'b> Origin<'a, 'b> {
+             let x = &self.f.vars[v];
+             if (x.param && x.level == self.level || around.contains(&v)) && self.looks(v) {
+                 let line = x.line;
++                if crate::cnt::off(50) { continue }
+                 let h = (0..=DEEP).map(|d| (self.loan(Of::Caller(v, d > 0), line), d, May::Change)).collect();
+                 let h = self.fits(v, h);
+                 s.insert(v, h);
+@@ -302,6 +307,7 @@ impl<'a, 'b> Origin<'a, 'b> {
+     }
+     fn store(&self, s: &mut State, p: &Place, t: V) {
+         let new = s.get(&t).cloned().unwrap_or_default();
++        if !new.is_empty() && crate::cnt::off(42) { return }
+         let n = self.ways(p).len();
+         let there = self.holders(s, p);
+         // What goes where it stays is not followed: it leads to something global.
+@@ -317,7 +323,7 @@ impl<'a, 'b> Origin<'a, 'b> {
+             to.push((v, n))
+         }
+         for (l, n) in there {
+-            if let Of::Place(Spot { root: Root::Var(w), far, .. }) = &self.loans[l].of {
++            if let Of::Place(Spot { root: Root::Var(w), far, .. }) = &self.loans[l].of && !crate::cnt::off(43) {
+                 to.push((*w, far + n))
+             }
+         }
+@@ -361,6 +367,7 @@ impl<'a, 'b> Origin<'a, 'b> {
+             },
+             Do::Swap(old, p, t) => {
+                 let h = self.take(s, p);
++                let h = if !h.is_empty() && crate::cnt::off(44) { Has::new() } else { h };
+                 match p.all_of() {
+                     Some(v) => {
+                         let h = s.get(t).cloned().unwrap_or_default();
+@@ -373,15 +380,15 @@ impl<'a, 'b> Origin<'a, 'b> {
+             Do::Fill(p, t) => self.filled(s, p, *t),
+             Do::Open(_, names, _) => {
+                 let all: Vec<(V, Has)> = names.iter().map(|(v, p)| (*v, self.part(s, p, *v, held, e.line))).collect();
+-                all.into_iter().for_each(|(v, h)| self.def(s, v, h))
++                all.into_iter().for_each(|(v, h)| { let h = if !h.is_empty() && crate::cnt::off(45) { Has::new() } else { h }; self.def(s, v, h) })
+             }
+             Do::Call(r, who, args) => {
+                 let mut h = self.call(s, *r, *who, args, e.line);
+                 let ty = self.t.types[*r].clone();
+-                if let Some(n) = self.node(&ty) {
++                if let Some(n) = self.node(&ty) && !crate::cnt::off(66) {
+                     h.extend(self.got(n, Got::There, held, e.line))
+                 }
+-                if self.marked && views(self.f.cx, &ty) {
++                if self.marked && views(self.f.cx, &ty) && !crate::cnt::off(68) {
+                     for c in self.who(*who) {
+                         h.extend(self.got(ANY, Got::Shown(c), held, e.line))
+                     }
+@@ -416,8 +423,9 @@ impl<'a, 'b> Origin<'a, 'b> {
+             by.push(v)
+         }
+         let solo = self.f.cx.solo(&self.t.types[r]);
+-        let mut all: Vec<(usize, May)> = by.iter().flat_map(|v| s.get(v).into_iter().flatten()).map(|l| (l.0, l.2.and(solo))).collect();
++        let mut all: Vec<(usize, May)> = by.iter().filter(|v| s.get(v).is_none_or(|h| h.is_empty()) || !crate::cnt::off(46)).flat_map(|v| s.get(v).into_iter().flatten()).map(|l| (l.0, l.2.and(solo))).collect();
+         for c in self.who(who) {
++            if crate::cnt::off(47) { continue }
+             all.push((self.loan(Of::Given(c), line), May::Change.and(solo)))
+         }
+         all.into_iter().flat_map(|(l, c)| (0..=DEEP).map(move |d| (l, d, c))).collect()
+diff --git a/src/safe/own.rs b/src/safe/own.rs
+index acfe2bf..001ee53 100644
+--- a/src/safe/own.rs
++++ b/src/safe/own.rs
+@@ -149,7 +149,7 @@ impl Own<'_, '_> {
+                 if let [(_, a), (_, b)] = &ways[..]
+                     && let Some(v) = (0..a.gone.len()).find(|v| self.moves[*v] && a.gone[*v] != b.gone[*v])
+                 {
+-                    return err(self.gave[v].0, format!("'{}' is given away behind && or ||, which may not happen; use an if of its own", self.name(v)));
++                    if !crate::cnt::off(70) { return err(self.gave[v].0, format!("'{}' is given away behind && or ||, which may not happen; use an if of its own", self.name(v))); }
+                 }
+             }
+             Do::Join | Do::Head | Do::Begin(_) | Do::Def(..) | Do::Put(..) | Do::Swap(..) | Do::Fill(..) | Do::Look(..) | Do::Aim(_) | Do::Tag(_) | Do::Change(_) | Do::Open(..) | Do::Call(..)
+@@ -199,11 +199,11 @@ impl Own<'_, '_> {
+         self.used[v] = e.group;
+         if s.gone[v] {
+             let (line, group) = self.gave[v];
+-            return err(e.line, match line {
++            if !crate::cnt::off(71) { return err(e.line, match line {
+                 0 => format!("'{}' may have no value yet", self.name(v)),
+                 _ if group == e.group || s.flight.iter().any(|f| f.1 == v) => format!("'{}' is given away and used in the same expression", self.name(v)),
+                 _ => format!("'{}' was given away on line {line}", self.name(v)),
+-            });
++            }); }
+         }
+         Ok(())
+     }
+@@ -216,10 +216,10 @@ impl Own<'_, '_> {
+         let twice = self.used[v] == e.group;
+         self.look(s, v, e)?;
+         if twice {
+-            return err(e.line, format!("'{}' is given away and used in the same expression", self.name(v)));
++            if !crate::cnt::off(72) { return err(e.line, format!("'{}' is given away and used in the same expression", self.name(v))); }
+         }
+         if self.f.vars[v].level != self.level {
+-            return err(e.line, format!("'{}' is given away inside a closure, which may be called again", self.name(v)));
++            if !crate::cnt::off(73) { return err(e.line, format!("'{}' is given away inside a closure, which may be called again", self.name(v))); }
+         }
+         s.gone[v] = true;
+         self.gave[v] = (e.line, e.group);
+@@ -276,6 +276,7 @@ impl Own<'_, '_> {
+         if !self.f.cx.own(&p.ty) && matches!(p.ty, Ty::Slice(..)) {
+             return err(e.line, format!("a {t} cannot be moved out of {from}; lend it with [..], or use replace"));
+         }
++        if crate::cnt::off(76) { return Ok(()) }
+         err(e.line, format!("a {t} cannot be moved out of {from}; {instead}"))
+     }
+     /// Something may change there.
+@@ -365,7 +366,7 @@ impl Own<'_, '_> {
+             Do::Aim(p) => {
+                 if self.f.cx.own(&p.ty) {
+                     let t = self.show(&p.ty);
+-                    return err(e.line, format!("the address of a {t} cannot be kept; it can only be lent to a parameter of type &{t}"));
++                    if !crate::cnt::off(74) { return err(e.line, format!("the address of a {t} cannot be kept; it can only be lent to a parameter of type &{t}")); }
+                 }
+                 self.touch(p);
+                 self.at(s, p, e)?
+@@ -426,7 +427,7 @@ impl Own<'_, '_> {
+                 continue;
+             }
+             if self.moves[v] && s.gone[v] && !first.gone[v] {
+-                return err(self.gave[v].0, format!("'{}' is given away inside the loop, so the next turn would not have it", self.name(v)));
++                if !crate::cnt::off(75) { return err(self.gave[v].0, format!("'{}' is given away inside the loop, so the next turn would not have it", self.name(v))); }
+             }
+             if first.gone[v] && self.held(s, v) {
+                 self.act(self.t.evs[i].point, Act::Drop(v));
+diff --git a/src/safe/trace.rs b/src/safe/trace.rs
+index 5b83be4..c55a2f2 100644
+--- a/src/safe/trace.rs
++++ b/src/safe/trace.rs
+@@ -199,6 +199,7 @@ pub(crate) fn all(f: &FnCx, body: &[TS]) -> Vec<Trace> {
+             }
+         }
+     }
++    all.iter().enumerate().for_each(|(n, t)| cnt::trace(f, t, n));
+     all
+ }
+ /// The events of a function or of a closure in it.
+@@ -757,3 +758,103 @@ impl Tracer<'_, '_> {
+         self.ev(Do::Put(p, v), l.line);
+     }
+ }
++
++/// Only for counting which cases a set of programs has.
++pub(crate) mod cnt {
++    use super::*;
++    use std::{collections::HashMap, sync::Mutex};
++    static SEEN: Mutex<Option<HashMap<String, usize>>> = Mutex::new(None);
++    pub fn say(k: String) {
++        let mut m = SEEN.lock().unwrap_or_else(|e| e.into_inner());
++        let n = m.get_or_insert_default().entry(k.clone()).or_insert(0);
++        *n += 1;
++        if n.is_power_of_two() {
++            eprintln!("@@{n} {k}")
++        }
++    }
++    pub fn kind(f: &FnCx, t: &Ty) -> &'static str {
++        match t {
++            Ty::Bool => "bool",
++            t if t.int() => "int",
++            Ty::Void => "void",
++            Ty::Ptr(_) => "*T",
++            Ty::Lent(_, true) => "&mut",
++            Ty::Lent(..) => "&",
++            Ty::Slice(_, true) => "[]mut",
++            Ty::Slice(..) => "[]",
++            Ty::Ref(_) => "Shared",
++            Ty::Arr(..) => "array",
++            Ty::List(..) => "list",
++            Ty::Fn(_) => "fn",
++            Ty::Clo(_) => "closure",
++            Ty::Struct(i, _) if f.cx.structs[*i].own => "own",
++            Ty::Struct(i, _) if f.cx.structs[*i].node => "node-struct",
++            Ty::Struct(..) => "struct",
++            Ty::Enum(i, _) if f.cx.enums[*i].node => "node-enum",
++            Ty::Enum(i, a) if f.cx.enums[*i].variants.iter().flat_map(|v| &v.1).all(|t| subst(t, a).int()) => "enum-int",
++            Ty::Enum(..) => "enum",
++            _ => "?",
++        }
++    }
++    pub fn root(f: &FnCx, r: &Root, level: usize) -> &'static str {
++        match r {
++            Root::Global(_) => "global",
++            Root::Var(v) => match f.vars.get(*v) {
++                None => "value",
++                Some(x) if x.level != level => "outer",
++                Some(x) if x.param && x.lent == Lend::Write => "par-&mut",
++                Some(x) if x.param && x.lent == Lend::Read => "par-&",
++                Some(x) if x.param => "par",
++                Some(x) if x.lent != Lend::No => "ref-name",
++                Some(_) => "var",
++            },
++        }
++    }
++    pub fn way(f: &FnCx, w: &[(Step, Ty)]) -> String {
++        w.iter().map(|(s, t)| match s {
++            Step::Part(..) => ".f".to_string(),
++            Step::Elem => format!("[{}]", kind(f, t)),
++            Step::To => format!(">{}", kind(f, t)),
++            Step::In(..) => format!(":{}", kind(f, t)),
++        }).collect()
++    }
++    fn place(f: &FnCx, p: &Place, n: usize) -> String {
++        format!("{} {} {}", root(f, &p.root, n), if p.way.is_empty() { "-".into() } else { way(f, &p.way) }, kind(f, &p.ty))
++    }
++    pub fn trace(f: &FnCx, t: &Trace, n: usize) {
++        for e in &t.evs {
++            let part = |p: &Part, h: &str| match p {
++                Part::Take(p) => say(format!("{h}Take {}", place(f, p, n))),
++                Part::Lend(p, c) => say(format!("{h}Lend{} {}", if *c { "Mut" } else { "" }, place(f, p, n))),
++                Part::Uses(p, c) => say(format!("{h}Uses{} {}", if *c { "Mut" } else { "" }, place(f, p, n))),
++                Part::New => say(format!("{h}New - - -")),
++                Part::Code(_) => say(format!("{h}Code - - -")),
++            };
++            match &e.what {
++                Do::Def(_, v) => v.iter().for_each(|p| part(p, "Def")),
++                Do::Put(p, _) => say(format!("Put {}", place(f, p, n))),
++                Do::Swap(_, p, _) => say(format!("Swap {}", place(f, p, n))),
++                Do::Fill(p, _) => say(format!("Fill {}", place(f, p, n))),
++                Do::Look(p, _) => say(format!("Look {}", place(f, p, n))),
++                Do::Aim(p) => say(format!("Aim {}", place(f, p, n))),
++                Do::Tag(p) => say(format!("Tag {}", place(f, p, n))),
++                Do::Change(p) => say(format!("Change {}", place(f, p, n))),
++                Do::Open(p, v, _) => {
++                    say(format!("Open {}", place(f, p, n)));
++                    v.iter().for_each(|p| part(&p.1, "Open"))
++                }
++                Do::Call(_, w, a) => {
++                    let who = match w { Who::Fn(_) => "Call", _ => "CallValue" };
++                    for (v, l) in a {
++                        say(format!("{who}{} {}", match l { Lend::No => "", Lend::Read => "&", Lend::Write => "&mut" }, place(f, &Place { root: Root::Var(*v), way: vec![], ty: t.types[*v].clone() }, n)))
++                    }
++                }
++                Do::Return(Some(v)) => say(format!("Return {}", place(f, &Place { root: Root::Var(*v), way: vec![], ty: t.types[*v].clone() }, n))),
++                Do::Drop(v) => say(format!("Drop value - {}", kind(f, &t.types[*v]))),
++                Do::End(v) => v.iter().for_each(|v| say(format!("End var - {}", kind(f, &t.types[*v])))),
++                Do::Turn(v) => v.iter().for_each(|v| say(format!("Turn var - {}", kind(f, &t.types[*v])))),
++                _ => (),
++            }
++        }
++    }
++}
+diff --git a/src/safe/views.rs b/src/safe/views.rs
+index 97fb838..f943a5f 100644
+--- a/src/safe/views.rs
++++ b/src/safe/views.rs
+@@ -112,7 +112,7 @@ pub(crate) fn check(f: &FnCx, t: &Trace, codes: &[BTreeSet<Callee>], level: usiz
+             next = before(&o, i, behind(&live, i, &next));
+             if meets[i] && live.get(&i) != Some(&next) {
+                 live.insert(i, next.clone());
+-                again |= from[i].iter().any(|f| *f > i)
++                again |= from[i].iter().any(|f| *f > i) && !crate::cnt::off(53)
+             }
+         }
+     }
+@@ -146,8 +146,10 @@ pub(crate) fn check(f: &FnCx, t: &Trace, codes: &[BTreeSet<Callee>], level: usiz
+             }
+             let new = s.iter().filter(|(v, h)| !h.is_empty() && live[to].contains(v));
+             let mut more = !has.contains_key(to);
++            let has_all = !more;
+             let old = has.entry(*to).or_default();
+             for (v, h) in new {
++                if !more && has_all && old.get(v).is_none_or(|o| !h.is_subset(o)) && crate::cnt::off(52) { continue }
+                 let o = old.entry(*v).or_default();
+                 let k = o.len();
+                 o.extend(h.iter().copied());
+@@ -220,9 +222,10 @@ impl View<'_, '_> {
+     fn event(&self, i: usize, e: &Ev, s: &State, later: &[V], last: &[V], gone: &[V]) {
+         let mut all = self.o.accesses(e);
+         for i in 0..all.len() {
+-            let more = self.also(&all[i], s);
++            let more = if crate::cnt::off(24) { vec![] } else { self.also(&all[i], s) };
+             all.extend(more);
+             let more = self.strays(&all[i], s);
++            let more = if !more.is_empty() && crate::cnt::off(25) { vec![] } else { more };
+             all.extend(more)
+         }
+         for a in all {
+@@ -233,7 +236,7 @@ impl View<'_, '_> {
+             if let Do::Put(p, t) | Do::Swap(_, p, t) = &e.what
+                 && let Root::Var(v) = p.root
+                 && !last.contains(&v)
+-                && let Some(h) = s.get(t)
++                && let Some(h) = s.get(t) && !crate::cnt::off(6)
+             {
+                 self.hit(&a, &self.name(v), h, e.line)
+             }
+@@ -262,19 +265,19 @@ impl View<'_, '_> {
+             // Those that are cleaned up after it use what is in them then.
+             let after = gone[i + 1..].iter().filter(|w| drops(self.o.f.cx, &self.o.t.types[**w], &mut vec![]) && s.contains_key(w));
+             let later: Vec<V> = later.iter().chain(after).copied().collect();
+-            by.into_iter().for_each(|d| self.called(self.site(vec![Callee::Fn(d)], vec![]), s, &later, &[], line));
++            by.into_iter().filter(|_| !crate::cnt::off(28)).for_each(|d| self.called(self.site(vec![Callee::Fn(d)], vec![]), s, &later, &[], line));
+             // Who cleans it up gets it as a whole, and may change what it leads to.
+             if looks {
+                 let spot = Spot { root: Root::Var(*v), way: vec![], far: 0, more: false };
+                 let a = Access { spot, change: true, deep: true, by: 0, who: None, turns: vec![], away: false, stray: false };
+-                later.iter().for_each(|z| self.hit(&a, &self.name(*z), &s[z], line))
++                if !crate::cnt::off(27) { later.iter().for_each(|z| self.hit(&a, &self.name(*z), &s[z], line)) }
+             }
+             // What was cleaned up before it is gone, and at the end of a block all that began after it.
+             if looks && let Some(h) = s.get(v) && !matches!(e.what, Do::Put(..)) {
+-                self.ends(&gone[..i], &self.name(*v), h);
++                if !crate::cnt::off(29) { self.ends(&gone[..i], &self.name(*v), h); }
+                 if let Do::End(of) = &e.what {
+                     let young: Vec<V> = of.iter().copied().filter(|w| self.begun[*w] > self.begun[*v]).collect();
+-                    self.ends(&young, &self.name(*v), h)
++                    if !crate::cnt::off(30) { self.ends(&young, &self.name(*v), h) }
+                 }
+             }
+         }
+@@ -284,7 +287,7 @@ impl View<'_, '_> {
+         for (i, p) in parts.iter().enumerate() {
+             let Part::Uses(p, true) = p else { continue };
+             for (j, q) in parts.iter().enumerate() {
+-                if let Part::Uses(Place { root: Root::Var(w), .. }, _) = q && i != j && let Some(h) = s.get(w) {
++                if let Part::Uses(Place { root: Root::Var(w), .. }, _) = q && i != j && let Some(h) = s.get(w) && !crate::cnt::off(7) {
+                     let a = Access { spot: self.o.spot(p), change: true, deep: true, by: 0, who: None, turns: vec![], away: false, stray: false };
+                     self.hit(&a, &self.name(*w), h, line)
+                 }
+@@ -294,14 +297,24 @@ impl View<'_, '_> {
+     }
+     /// What this function does with global variables, by their names or by what it has of them.
+     fn does(&self, a: &Access, s: &State) {
++        if std::env::var("LIBSHOW").is_ok() && !a.stray {
++            let f = self.o.f;
++            let mut put = |v: V, deep: bool| if f.vars.get(v).is_some_and(|x| x.param) { println!("PAR {}|{}|{}|{}", f.cx.fn_name(self.me), f.vars[v].name, if a.change { "w" } else { "r" }, deep) };
++            if let Root::Var(v) = a.spot.root {
++                if a.by > 0 { put(v, false) }
++                for (l, d, _) in s.get(&v).into_iter().flatten() {
++                    if (*d as usize) < a.by && let Of::Caller(p, deep) = &self.o.loans[*l].of { put(*p, *deep) }
++                }
++            }
++        }
+         let mut w = self.flows();
+         match a.spot.root {
+-            Root::Global(_) if a.stray => w.stray(self.id, a.spot.clone()),
+-            Root::Global(_) => w.does(self.id, &Of::Place(a.spot.clone()), a.change, a.deep),
++            Root::Global(_) if a.stray => if !crate::cnt::off(14) { w.stray(self.id, a.spot.clone()) },
++            Root::Global(_) => if !crate::cnt::off(if a.change { 11 } else { 12 }) { w.does(self.id, &Of::Place(a.spot.clone()), a.change, a.deep) },
+             Root::Var(v) => {
+                 for (l, d, _) in s.get(&v).into_iter().flatten() {
+                     let of = &self.o.loans[*l].of;
+-                    if (*d as usize) < a.by && !matches!(of, Of::Caller(..) | Of::Stays | Of::Raw | Of::Held(..)) {
++                    if (*d as usize) < a.by && !matches!(of, Of::Caller(..) | Of::Stays | Of::Raw | Of::Held(..)) && !crate::cnt::off(13) {
+                         w.does(self.id, of, a.change, true)
+                     }
+                 }
+@@ -313,7 +326,7 @@ impl View<'_, '_> {
+         for (z, name) in later.iter().map(|z| (z, true)).chain(args.iter().filter(|a| self.leads(**a)).map(|a| (a, false))) {
+             for (l, _, change) in s.get(z).into_iter().flatten() {
+                 let of = &self.o.loans[*l].of;
+-                if matches!(of, Of::Given(_)) || matches!(of, Of::Place(Spot { root: Root::Global(_), .. })) {
++                if (matches!(of, Of::Given(_)) || matches!(of, Of::Place(Spot { root: Root::Global(_), .. }))) && !crate::cnt::off(if name { 9 } else { 10 }) {
+                     self.flows().over(Over { file: self.file(), line, name: name.then(|| self.name(*z)), of: of.clone(), change: *change == May::Change, call })
+                 }
+             }
+@@ -328,7 +341,7 @@ impl View<'_, '_> {
+         for z in later {
+             for (l, _, change) in &s[z] {
+                 let loan = &self.o.loans[*l];
+-                if (*change == May::Change || solo) && let Of::Given(c) = loan.of && who.contains(&c) {
++                if (*change == May::Change || solo) && let Of::Given(c) = loan.of && who.contains(&c) && !crate::cnt::off(8) {
+                     let text = format!("this may lead where {} from line {} leads, which is used later: one of them has to go first", self.name(*z), loan.line);
+                     self.flows().late(self.file(), line, text, loan.of.clone(), loan.of.clone())
+                 }
+diff --git a/src/sema.rs b/src/sema.rs
+index a0b609b..2236da6 100644
+--- a/src/sema.rs
++++ b/src/sema.rs
+@@ -1136,7 +1136,7 @@ impl Cx {
+             Ty::Struct(i, a) => self.structs[*i].fields.iter().try_for_each(|f| self.stays(&subst(&f.1, a), place, line)),
+             Ty::Enum(i, a) => self.enums[*i].variants.iter().flat_map(|v| &v.1).try_for_each(|f| self.stays(&subst(f, a), place, line)),
+             Ty::Arr(_, e) => self.stays(e, place, line),
+-            Ty::List(_, e) if !numbers(self, e) => err(line, format!("in {place} a list can only hold integers, not {}", self.show(e))),
++            Ty::List(_, e) if !numbers(self, e) && !crate::cnt::off(69) => err(line, format!("in {place} a list can only hold integers, not {}", self.show(e))),
+             _ => Ok(()),
+         }
+     }
+@@ -2663,6 +2663,7 @@ impl<'a> FnCx<'a> {
+             && !self.cx.enums[id].node
+             && !self.is_at_hand(e)
+             && !self.cx.enums[id].variants.iter().all(|v| v.1.iter().all(|f| self.numbers(&subst(f, &a))))
++            && !crate::cnt::off(78)
+         {
+             return err(line, format!("'{x}' would lead into an enum that is not in a variable of this function; take a copy, '{x}' without &, and put the changed value back"));
+         }

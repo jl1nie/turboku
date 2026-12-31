@@ -1,0 +1,4628 @@
+### 甲 元=ノード しまう所=外の変数 しまう物=外のノード だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Shared<ND>, f: &fn(&mut Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = o
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { k = n })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.line[..]) }
+### 甲 元=ノード しまう所=外の変数 しまう物=外のノード だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Shared<ND>, f: &fn(&mut Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = o
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { run(|| { k = n }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.line[..]) }
+### 甲 元=ノード しまう所=外の変数 しまう物=外のノード だれが=&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Shared<ND>, f: &fn(&mut Shared<ND>)) { f(k) }
+fn ke(c: &mut Shared<ND>, n: Shared<ND>) { c.* = n }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = o
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ ke(&mut k, n)
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.line[..]) }
+### 甲 元=ノード しまう所=外の変数 しまう物=外のノード だれが=クロージャの&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Shared<ND>, f: &fn(&mut Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = o
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ wm(&mut k, |c| { c.* = n })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.line[..]) }
+### 甲 元=ノード しまう所=外の変数 しまう物=中で作る だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Shared<ND>, f: &fn(&mut Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = o
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { k = new ND(z2, "n", None) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.line[..]) }
+### 甲 元=ノード しまう所=外の変数 しまう物=中で作る だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Shared<ND>, f: &fn(&mut Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = o
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { run(|| { k = new ND(z2, "n", None) }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.line[..]) }
+### 甲 元=ノード しまう所=外の変数 しまう物=中で作る だれが=&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Shared<ND>, f: &fn(&mut Shared<ND>)) { f(k) }
+fn ke(c: &mut Shared<ND>, n: Shared<ND>) { c.* = new ND(z2, "n", None) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = o
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ ke(&mut k, n)
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.line[..]) }
+### 甲 元=ノード しまう所=外の変数 しまう物=中で作る だれが=クロージャの&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Shared<ND>, f: &fn(&mut Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = o
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ wm(&mut k, |c| { c.* = new ND(z2, "n", None) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.line[..]) }
+### 甲 元=ノード しまう所=外の変数 しまう物=引数でもらう だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Shared<ND>, f: &fn(&mut Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = o
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ with(n, |q| { k = q })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.line[..]) }
+### 甲 元=ノード しまう所=外の変数 しまう物=引数でもらう だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Shared<ND>, f: &fn(&mut Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = o
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { with(n, |q| { k = q }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.line[..]) }
+### 甲 元=ノード しまう所=外の変数 しまう物=関数の結果 だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Shared<ND>, f: &fn(&mut Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = o
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { k = id(n) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.line[..]) }
+### 甲 元=ノード しまう所=外の変数 しまう物=関数の結果 だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Shared<ND>, f: &fn(&mut Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = o
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { run(|| { k = id(n) }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.line[..]) }
+### 甲 元=ノード しまう所=外の変数 しまう物=関数の結果 だれが=&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Shared<ND>, f: &fn(&mut Shared<ND>)) { f(k) }
+fn ke(c: &mut Shared<ND>, n: Shared<ND>) { c.* = id(n) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = o
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ ke(&mut k, n)
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.line[..]) }
+### 甲 元=ノード しまう所=外の変数 しまう物=関数の結果 だれが=クロージャの&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Shared<ND>, f: &fn(&mut Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = o
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ wm(&mut k, |c| { c.* = id(n) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.line[..]) }
+### 甲 元=ノード しまう所=外の変数 しまう物=クロージャの結果 だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Shared<ND>, f: &fn(&mut Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = o
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { k = got(|| n) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.line[..]) }
+### 甲 元=ノード しまう所=外の変数 しまう物=クロージャの結果 だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Shared<ND>, f: &fn(&mut Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = o
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { run(|| { k = got(|| n) }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.line[..]) }
+### 甲 元=ノード しまう所=外の変数 しまう物=クロージャの結果 だれが=クロージャの&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Shared<ND>, f: &fn(&mut Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = o
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ wm(&mut k, |c| { c.* = got(|| n) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.line[..]) }
+### 甲 元=ノード しまう所=外の変数 しまう物=ノードの欄 だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Shared<ND>, f: &fn(&mut Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = o
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ let w = KF(n, 1)
+ run(|| { k = w.n })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.line[..]) }
+### 甲 元=ノード しまう所=外の変数 しまう物=ノードの欄 だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Shared<ND>, f: &fn(&mut Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = o
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ let w = KF(n, 1)
+ run(|| { run(|| { k = w.n }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.line[..]) }
+### 甲 元=ノード しまう所=外の変数 しまう物=ノードの欄 だれが=クロージャの&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Shared<ND>, f: &fn(&mut Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = o
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ let w = KF(n, 1)
+ wm(&mut k, |c| { c.* = w.n })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.line[..]) }
+### 甲 元=ノード しまう所=外のOption しまう物=外のノード だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Option<Shared<ND>>, f: &fn(&mut Option<Shared<ND>>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: Option<Shared<ND>> = None
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { k = Some(n) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ if let Some(r) = k { see(r.line[..]) } }
+### 甲 元=ノード しまう所=外のOption しまう物=外のノード だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Option<Shared<ND>>, f: &fn(&mut Option<Shared<ND>>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: Option<Shared<ND>> = None
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { run(|| { k = Some(n) }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ if let Some(r) = k { see(r.line[..]) } }
+### 甲 元=ノード しまう所=外のOption しまう物=外のノード だれが=&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Option<Shared<ND>>, f: &fn(&mut Option<Shared<ND>>)) { f(k) }
+fn ke(c: &mut Option<Shared<ND>>, n: Shared<ND>) { c.* = Some(n) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: Option<Shared<ND>> = None
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ ke(&mut k, n)
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ if let Some(r) = k { see(r.line[..]) } }
+### 甲 元=ノード しまう所=外のOption しまう物=外のノード だれが=クロージャの&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Option<Shared<ND>>, f: &fn(&mut Option<Shared<ND>>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: Option<Shared<ND>> = None
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ wm(&mut k, |c| { c.* = Some(n) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ if let Some(r) = k { see(r.line[..]) } }
+### 甲 元=ノード しまう所=外のOption しまう物=中で作る だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Option<Shared<ND>>, f: &fn(&mut Option<Shared<ND>>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: Option<Shared<ND>> = None
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { k = Some(new ND(z2, "n", None)) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ if let Some(r) = k { see(r.line[..]) } }
+### 甲 元=ノード しまう所=外のOption しまう物=中で作る だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Option<Shared<ND>>, f: &fn(&mut Option<Shared<ND>>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: Option<Shared<ND>> = None
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { run(|| { k = Some(new ND(z2, "n", None)) }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ if let Some(r) = k { see(r.line[..]) } }
+### 甲 元=ノード しまう所=外のOption しまう物=中で作る だれが=&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Option<Shared<ND>>, f: &fn(&mut Option<Shared<ND>>)) { f(k) }
+fn ke(c: &mut Option<Shared<ND>>, n: Shared<ND>) { c.* = Some(new ND(z2, "n", None)) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: Option<Shared<ND>> = None
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ ke(&mut k, n)
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ if let Some(r) = k { see(r.line[..]) } }
+### 甲 元=ノード しまう所=外のOption しまう物=中で作る だれが=クロージャの&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Option<Shared<ND>>, f: &fn(&mut Option<Shared<ND>>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: Option<Shared<ND>> = None
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ wm(&mut k, |c| { c.* = Some(new ND(z2, "n", None)) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ if let Some(r) = k { see(r.line[..]) } }
+### 甲 元=ノード しまう所=外のOption しまう物=引数でもらう だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Option<Shared<ND>>, f: &fn(&mut Option<Shared<ND>>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: Option<Shared<ND>> = None
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ with(n, |q| { k = Some(q) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ if let Some(r) = k { see(r.line[..]) } }
+### 甲 元=ノード しまう所=外のOption しまう物=引数でもらう だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Option<Shared<ND>>, f: &fn(&mut Option<Shared<ND>>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: Option<Shared<ND>> = None
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { with(n, |q| { k = Some(q) }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ if let Some(r) = k { see(r.line[..]) } }
+### 甲 元=ノード しまう所=外のOption しまう物=関数の結果 だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Option<Shared<ND>>, f: &fn(&mut Option<Shared<ND>>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: Option<Shared<ND>> = None
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { k = Some(id(n)) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ if let Some(r) = k { see(r.line[..]) } }
+### 甲 元=ノード しまう所=外のOption しまう物=関数の結果 だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Option<Shared<ND>>, f: &fn(&mut Option<Shared<ND>>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: Option<Shared<ND>> = None
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { run(|| { k = Some(id(n)) }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ if let Some(r) = k { see(r.line[..]) } }
+### 甲 元=ノード しまう所=外のOption しまう物=関数の結果 だれが=&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Option<Shared<ND>>, f: &fn(&mut Option<Shared<ND>>)) { f(k) }
+fn ke(c: &mut Option<Shared<ND>>, n: Shared<ND>) { c.* = Some(id(n)) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: Option<Shared<ND>> = None
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ ke(&mut k, n)
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ if let Some(r) = k { see(r.line[..]) } }
+### 甲 元=ノード しまう所=外のOption しまう物=関数の結果 だれが=クロージャの&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Option<Shared<ND>>, f: &fn(&mut Option<Shared<ND>>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: Option<Shared<ND>> = None
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ wm(&mut k, |c| { c.* = Some(id(n)) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ if let Some(r) = k { see(r.line[..]) } }
+### 甲 元=ノード しまう所=外のOption しまう物=クロージャの結果 だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Option<Shared<ND>>, f: &fn(&mut Option<Shared<ND>>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: Option<Shared<ND>> = None
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { k = Some(got(|| n)) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ if let Some(r) = k { see(r.line[..]) } }
+### 甲 元=ノード しまう所=外のOption しまう物=クロージャの結果 だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Option<Shared<ND>>, f: &fn(&mut Option<Shared<ND>>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: Option<Shared<ND>> = None
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { run(|| { k = Some(got(|| n)) }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ if let Some(r) = k { see(r.line[..]) } }
+### 甲 元=ノード しまう所=外のOption しまう物=クロージャの結果 だれが=クロージャの&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Option<Shared<ND>>, f: &fn(&mut Option<Shared<ND>>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: Option<Shared<ND>> = None
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ wm(&mut k, |c| { c.* = Some(got(|| n)) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ if let Some(r) = k { see(r.line[..]) } }
+### 甲 元=ノード しまう所=外のOption しまう物=ノードの欄 だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Option<Shared<ND>>, f: &fn(&mut Option<Shared<ND>>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: Option<Shared<ND>> = None
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ let w = KF(n, 1)
+ run(|| { k = Some(w.n) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ if let Some(r) = k { see(r.line[..]) } }
+### 甲 元=ノード しまう所=外のOption しまう物=ノードの欄 だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Option<Shared<ND>>, f: &fn(&mut Option<Shared<ND>>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: Option<Shared<ND>> = None
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ let w = KF(n, 1)
+ run(|| { run(|| { k = Some(w.n) }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ if let Some(r) = k { see(r.line[..]) } }
+### 甲 元=ノード しまう所=外のOption しまう物=ノードの欄 だれが=クロージャの&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut Option<Shared<ND>>, f: &fn(&mut Option<Shared<ND>>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: Option<Shared<ND>> = None
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ let w = KF(n, 1)
+ wm(&mut k, |c| { c.* = Some(w.n) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ if let Some(r) = k { see(r.line[..]) } }
+### 甲 元=ノード しまう所=外の欄 しまう物=外のノード だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut KF, f: &fn(&mut KF)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = KF(o, 1)
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { k.n = n })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.n.line[..]) }
+### 甲 元=ノード しまう所=外の欄 しまう物=外のノード だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut KF, f: &fn(&mut KF)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = KF(o, 1)
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { run(|| { k.n = n }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.n.line[..]) }
+### 甲 元=ノード しまう所=外の欄 しまう物=外のノード だれが=&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut KF, f: &fn(&mut KF)) { f(k) }
+fn ke(c: &mut KF, n: Shared<ND>) { c.n = n }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = KF(o, 1)
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ ke(&mut k, n)
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.n.line[..]) }
+### 甲 元=ノード しまう所=外の欄 しまう物=外のノード だれが=クロージャの&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut KF, f: &fn(&mut KF)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = KF(o, 1)
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ wm(&mut k, |c| { c.n = n })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.n.line[..]) }
+### 甲 元=ノード しまう所=外の欄 しまう物=中で作る だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut KF, f: &fn(&mut KF)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = KF(o, 1)
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { k.n = new ND(z2, "n", None) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.n.line[..]) }
+### 甲 元=ノード しまう所=外の欄 しまう物=中で作る だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut KF, f: &fn(&mut KF)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = KF(o, 1)
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { run(|| { k.n = new ND(z2, "n", None) }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.n.line[..]) }
+### 甲 元=ノード しまう所=外の欄 しまう物=中で作る だれが=&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut KF, f: &fn(&mut KF)) { f(k) }
+fn ke(c: &mut KF, n: Shared<ND>) { c.n = new ND(z2, "n", None) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = KF(o, 1)
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ ke(&mut k, n)
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.n.line[..]) }
+### 甲 元=ノード しまう所=外の欄 しまう物=中で作る だれが=クロージャの&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut KF, f: &fn(&mut KF)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = KF(o, 1)
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ wm(&mut k, |c| { c.n = new ND(z2, "n", None) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.n.line[..]) }
+### 甲 元=ノード しまう所=外の欄 しまう物=引数でもらう だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut KF, f: &fn(&mut KF)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = KF(o, 1)
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ with(n, |q| { k.n = q })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.n.line[..]) }
+### 甲 元=ノード しまう所=外の欄 しまう物=引数でもらう だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut KF, f: &fn(&mut KF)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = KF(o, 1)
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { with(n, |q| { k.n = q }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.n.line[..]) }
+### 甲 元=ノード しまう所=外の欄 しまう物=関数の結果 だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut KF, f: &fn(&mut KF)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = KF(o, 1)
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { k.n = id(n) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.n.line[..]) }
+### 甲 元=ノード しまう所=外の欄 しまう物=関数の結果 だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut KF, f: &fn(&mut KF)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = KF(o, 1)
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { run(|| { k.n = id(n) }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.n.line[..]) }
+### 甲 元=ノード しまう所=外の欄 しまう物=関数の結果 だれが=&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut KF, f: &fn(&mut KF)) { f(k) }
+fn ke(c: &mut KF, n: Shared<ND>) { c.n = id(n) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = KF(o, 1)
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ ke(&mut k, n)
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.n.line[..]) }
+### 甲 元=ノード しまう所=外の欄 しまう物=関数の結果 だれが=クロージャの&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut KF, f: &fn(&mut KF)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = KF(o, 1)
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ wm(&mut k, |c| { c.n = id(n) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.n.line[..]) }
+### 甲 元=ノード しまう所=外の欄 しまう物=クロージャの結果 だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut KF, f: &fn(&mut KF)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = KF(o, 1)
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { k.n = got(|| n) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.n.line[..]) }
+### 甲 元=ノード しまう所=外の欄 しまう物=クロージャの結果 だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut KF, f: &fn(&mut KF)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = KF(o, 1)
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { run(|| { k.n = got(|| n) }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.n.line[..]) }
+### 甲 元=ノード しまう所=外の欄 しまう物=クロージャの結果 だれが=クロージャの&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut KF, f: &fn(&mut KF)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = KF(o, 1)
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ wm(&mut k, |c| { c.n = got(|| n) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.n.line[..]) }
+### 甲 元=ノード しまう所=外の欄 しまう物=ノードの欄 だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut KF, f: &fn(&mut KF)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = KF(o, 1)
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ let w = KF(n, 1)
+ run(|| { k.n = w.n })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.n.line[..]) }
+### 甲 元=ノード しまう所=外の欄 しまう物=ノードの欄 だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut KF, f: &fn(&mut KF)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = KF(o, 1)
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ let w = KF(n, 1)
+ run(|| { run(|| { k.n = w.n }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.n.line[..]) }
+### 甲 元=ノード しまう所=外の欄 しまう物=ノードの欄 だれが=クロージャの&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut KF, f: &fn(&mut KF)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k = KF(o, 1)
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ let w = KF(n, 1)
+ wm(&mut k, |c| { c.n = w.n })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k.n.line[..]) }
+### 甲 元=ノード しまう所=外の要素 しまう物=外のノード だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [2]Shared<ND>, f: &fn(&mut [2]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [2]Shared<ND> = [o, o]
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { k[1] = n })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[1].line[..]) }
+### 甲 元=ノード しまう所=外の要素 しまう物=外のノード だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [2]Shared<ND>, f: &fn(&mut [2]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [2]Shared<ND> = [o, o]
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { run(|| { k[1] = n }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[1].line[..]) }
+### 甲 元=ノード しまう所=外の要素 しまう物=外のノード だれが=&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [2]Shared<ND>, f: &fn(&mut [2]Shared<ND>)) { f(k) }
+fn ke(c: &mut [2]Shared<ND>, n: Shared<ND>) { c[1] = n }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [2]Shared<ND> = [o, o]
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ ke(&mut k, n)
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[1].line[..]) }
+### 甲 元=ノード しまう所=外の要素 しまう物=外のノード だれが=クロージャの&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [2]Shared<ND>, f: &fn(&mut [2]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [2]Shared<ND> = [o, o]
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ wm(&mut k, |c| { c[1] = n })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[1].line[..]) }
+### 甲 元=ノード しまう所=外の要素 しまう物=中で作る だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [2]Shared<ND>, f: &fn(&mut [2]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [2]Shared<ND> = [o, o]
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { k[1] = new ND(z2, "n", None) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[1].line[..]) }
+### 甲 元=ノード しまう所=外の要素 しまう物=中で作る だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [2]Shared<ND>, f: &fn(&mut [2]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [2]Shared<ND> = [o, o]
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { run(|| { k[1] = new ND(z2, "n", None) }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[1].line[..]) }
+### 甲 元=ノード しまう所=外の要素 しまう物=中で作る だれが=&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [2]Shared<ND>, f: &fn(&mut [2]Shared<ND>)) { f(k) }
+fn ke(c: &mut [2]Shared<ND>, n: Shared<ND>) { c[1] = new ND(z2, "n", None) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [2]Shared<ND> = [o, o]
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ ke(&mut k, n)
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[1].line[..]) }
+### 甲 元=ノード しまう所=外の要素 しまう物=中で作る だれが=クロージャの&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [2]Shared<ND>, f: &fn(&mut [2]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [2]Shared<ND> = [o, o]
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ wm(&mut k, |c| { c[1] = new ND(z2, "n", None) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[1].line[..]) }
+### 甲 元=ノード しまう所=外の要素 しまう物=引数でもらう だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [2]Shared<ND>, f: &fn(&mut [2]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [2]Shared<ND> = [o, o]
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ with(n, |q| { k[1] = q })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[1].line[..]) }
+### 甲 元=ノード しまう所=外の要素 しまう物=引数でもらう だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [2]Shared<ND>, f: &fn(&mut [2]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [2]Shared<ND> = [o, o]
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { with(n, |q| { k[1] = q }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[1].line[..]) }
+### 甲 元=ノード しまう所=外の要素 しまう物=関数の結果 だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [2]Shared<ND>, f: &fn(&mut [2]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [2]Shared<ND> = [o, o]
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { k[1] = id(n) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[1].line[..]) }
+### 甲 元=ノード しまう所=外の要素 しまう物=関数の結果 だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [2]Shared<ND>, f: &fn(&mut [2]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [2]Shared<ND> = [o, o]
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { run(|| { k[1] = id(n) }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[1].line[..]) }
+### 甲 元=ノード しまう所=外の要素 しまう物=関数の結果 だれが=&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [2]Shared<ND>, f: &fn(&mut [2]Shared<ND>)) { f(k) }
+fn ke(c: &mut [2]Shared<ND>, n: Shared<ND>) { c[1] = id(n) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [2]Shared<ND> = [o, o]
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ ke(&mut k, n)
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[1].line[..]) }
+### 甲 元=ノード しまう所=外の要素 しまう物=関数の結果 だれが=クロージャの&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [2]Shared<ND>, f: &fn(&mut [2]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [2]Shared<ND> = [o, o]
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ wm(&mut k, |c| { c[1] = id(n) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[1].line[..]) }
+### 甲 元=ノード しまう所=外の要素 しまう物=クロージャの結果 だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [2]Shared<ND>, f: &fn(&mut [2]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [2]Shared<ND> = [o, o]
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { k[1] = got(|| n) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[1].line[..]) }
+### 甲 元=ノード しまう所=外の要素 しまう物=クロージャの結果 だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [2]Shared<ND>, f: &fn(&mut [2]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [2]Shared<ND> = [o, o]
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { run(|| { k[1] = got(|| n) }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[1].line[..]) }
+### 甲 元=ノード しまう所=外の要素 しまう物=クロージャの結果 だれが=クロージャの&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [2]Shared<ND>, f: &fn(&mut [2]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [2]Shared<ND> = [o, o]
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ wm(&mut k, |c| { c[1] = got(|| n) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[1].line[..]) }
+### 甲 元=ノード しまう所=外の要素 しまう物=ノードの欄 だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [2]Shared<ND>, f: &fn(&mut [2]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [2]Shared<ND> = [o, o]
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ let w = KF(n, 1)
+ run(|| { k[1] = w.n })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[1].line[..]) }
+### 甲 元=ノード しまう所=外の要素 しまう物=ノードの欄 だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [2]Shared<ND>, f: &fn(&mut [2]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [2]Shared<ND> = [o, o]
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ let w = KF(n, 1)
+ run(|| { run(|| { k[1] = w.n }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[1].line[..]) }
+### 甲 元=ノード しまう所=外の要素 しまう物=ノードの欄 だれが=クロージャの&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [2]Shared<ND>, f: &fn(&mut [2]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [2]Shared<ND> = [o, o]
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ let w = KF(n, 1)
+ wm(&mut k, |c| { c[1] = w.n })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[1].line[..]) }
+### 甲 元=ノード しまう所=外のリスト しまう物=外のノード だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [..3]Shared<ND>, f: &fn(&mut [..3]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [..3]Shared<ND> = []
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { k.push(n) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[0].line[..]) }
+### 甲 元=ノード しまう所=外のリスト しまう物=外のノード だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [..3]Shared<ND>, f: &fn(&mut [..3]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [..3]Shared<ND> = []
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { run(|| { k.push(n) }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[0].line[..]) }
+### 甲 元=ノード しまう所=外のリスト しまう物=外のノード だれが=&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [..3]Shared<ND>, f: &fn(&mut [..3]Shared<ND>)) { f(k) }
+fn ke(c: &mut [..3]Shared<ND>, n: Shared<ND>) { c.push(n) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [..3]Shared<ND> = []
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ ke(&mut k, n)
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[0].line[..]) }
+### 甲 元=ノード しまう所=外のリスト しまう物=外のノード だれが=クロージャの&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [..3]Shared<ND>, f: &fn(&mut [..3]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [..3]Shared<ND> = []
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ wm(&mut k, |c| { c.push(n) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[0].line[..]) }
+### 甲 元=ノード しまう所=外のリスト しまう物=中で作る だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [..3]Shared<ND>, f: &fn(&mut [..3]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [..3]Shared<ND> = []
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { k.push(new ND(z2, "n", None)) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[0].line[..]) }
+### 甲 元=ノード しまう所=外のリスト しまう物=中で作る だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [..3]Shared<ND>, f: &fn(&mut [..3]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [..3]Shared<ND> = []
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { run(|| { k.push(new ND(z2, "n", None)) }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[0].line[..]) }
+### 甲 元=ノード しまう所=外のリスト しまう物=中で作る だれが=&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [..3]Shared<ND>, f: &fn(&mut [..3]Shared<ND>)) { f(k) }
+fn ke(c: &mut [..3]Shared<ND>, n: Shared<ND>) { c.push(new ND(z2, "n", None)) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [..3]Shared<ND> = []
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ ke(&mut k, n)
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[0].line[..]) }
+### 甲 元=ノード しまう所=外のリスト しまう物=中で作る だれが=クロージャの&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [..3]Shared<ND>, f: &fn(&mut [..3]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [..3]Shared<ND> = []
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ wm(&mut k, |c| { c.push(new ND(z2, "n", None)) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[0].line[..]) }
+### 甲 元=ノード しまう所=外のリスト しまう物=引数でもらう だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [..3]Shared<ND>, f: &fn(&mut [..3]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [..3]Shared<ND> = []
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ with(n, |q| { k.push(q) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[0].line[..]) }
+### 甲 元=ノード しまう所=外のリスト しまう物=引数でもらう だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [..3]Shared<ND>, f: &fn(&mut [..3]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [..3]Shared<ND> = []
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { with(n, |q| { k.push(q) }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[0].line[..]) }
+### 甲 元=ノード しまう所=外のリスト しまう物=関数の結果 だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [..3]Shared<ND>, f: &fn(&mut [..3]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [..3]Shared<ND> = []
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { k.push(id(n)) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[0].line[..]) }
+### 甲 元=ノード しまう所=外のリスト しまう物=関数の結果 だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [..3]Shared<ND>, f: &fn(&mut [..3]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [..3]Shared<ND> = []
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { run(|| { k.push(id(n)) }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[0].line[..]) }
+### 甲 元=ノード しまう所=外のリスト しまう物=関数の結果 だれが=&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [..3]Shared<ND>, f: &fn(&mut [..3]Shared<ND>)) { f(k) }
+fn ke(c: &mut [..3]Shared<ND>, n: Shared<ND>) { c.push(id(n)) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [..3]Shared<ND> = []
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ ke(&mut k, n)
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[0].line[..]) }
+### 甲 元=ノード しまう所=外のリスト しまう物=関数の結果 だれが=クロージャの&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [..3]Shared<ND>, f: &fn(&mut [..3]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [..3]Shared<ND> = []
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ wm(&mut k, |c| { c.push(id(n)) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[0].line[..]) }
+### 甲 元=ノード しまう所=外のリスト しまう物=クロージャの結果 だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [..3]Shared<ND>, f: &fn(&mut [..3]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [..3]Shared<ND> = []
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { k.push(got(|| n)) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[0].line[..]) }
+### 甲 元=ノード しまう所=外のリスト しまう物=クロージャの結果 だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [..3]Shared<ND>, f: &fn(&mut [..3]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [..3]Shared<ND> = []
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { run(|| { k.push(got(|| n)) }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[0].line[..]) }
+### 甲 元=ノード しまう所=外のリスト しまう物=クロージャの結果 だれが=クロージャの&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [..3]Shared<ND>, f: &fn(&mut [..3]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [..3]Shared<ND> = []
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ wm(&mut k, |c| { c.push(got(|| n)) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[0].line[..]) }
+### 甲 元=ノード しまう所=外のリスト しまう物=ノードの欄 だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [..3]Shared<ND>, f: &fn(&mut [..3]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [..3]Shared<ND> = []
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ let w = KF(n, 1)
+ run(|| { k.push(w.n) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[0].line[..]) }
+### 甲 元=ノード しまう所=外のリスト しまう物=ノードの欄 だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [..3]Shared<ND>, f: &fn(&mut [..3]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [..3]Shared<ND> = []
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ let w = KF(n, 1)
+ run(|| { run(|| { k.push(w.n) }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[0].line[..]) }
+### 甲 元=ノード しまう所=外のリスト しまう物=ノードの欄 だれが=クロージャの&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut [..3]Shared<ND>, f: &fn(&mut [..3]Shared<ND>)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: [..3]Shared<ND> = []
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ let w = KF(n, 1)
+ wm(&mut k, |c| { c.push(w.n) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k[0].line[..]) }
+### 甲 元=ノード しまう所=外の中を見る物 しまう物=外のノード だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut []u8, f: &fn(&mut []u8)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: []u8 = "x"
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { k = n.line[..] })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k) }
+### 甲 元=ノード しまう所=外の中を見る物 しまう物=外のノード だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut []u8, f: &fn(&mut []u8)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: []u8 = "x"
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { run(|| { k = n.line[..] }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k) }
+### 甲 元=ノード しまう所=外の中を見る物 しまう物=外のノード だれが=&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut []u8, f: &fn(&mut []u8)) { f(k) }
+fn ke(c: &mut []u8, n: Shared<ND>) { c.* = n.line[..] }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: []u8 = "x"
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ ke(&mut k, n)
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k) }
+### 甲 元=ノード しまう所=外の中を見る物 しまう物=外のノード だれが=クロージャの&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut []u8, f: &fn(&mut []u8)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: []u8 = "x"
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ wm(&mut k, |c| { c.* = n.line[..] })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k) }
+### 甲 元=ノード しまう所=外の中を見る物 しまう物=引数でもらう だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut []u8, f: &fn(&mut []u8)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: []u8 = "x"
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ with(n, |q| { k = q.line[..] })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k) }
+### 甲 元=ノード しまう所=外の中を見る物 しまう物=引数でもらう だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut []u8, f: &fn(&mut []u8)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: []u8 = "x"
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { with(n, |q| { k = q.line[..] }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k) }
+### 甲 元=ノード しまう所=外の中を見る物 しまう物=関数の結果 だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut []u8, f: &fn(&mut []u8)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: []u8 = "x"
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { k = id(n).line[..] })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k) }
+### 甲 元=ノード しまう所=外の中を見る物 しまう物=関数の結果 だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut []u8, f: &fn(&mut []u8)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: []u8 = "x"
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { run(|| { k = id(n).line[..] }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k) }
+### 甲 元=ノード しまう所=外の中を見る物 しまう物=関数の結果 だれが=&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut []u8, f: &fn(&mut []u8)) { f(k) }
+fn ke(c: &mut []u8, n: Shared<ND>) { c.* = id(n).line[..] }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: []u8 = "x"
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ ke(&mut k, n)
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k) }
+### 甲 元=ノード しまう所=外の中を見る物 しまう物=関数の結果 だれが=クロージャの&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut []u8, f: &fn(&mut []u8)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: []u8 = "x"
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ wm(&mut k, |c| { c.* = id(n).line[..] })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k) }
+### 甲 元=ノード しまう所=外の中を見る物 しまう物=クロージャの結果 だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut []u8, f: &fn(&mut []u8)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: []u8 = "x"
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { k = got(|| n).line[..] })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k) }
+### 甲 元=ノード しまう所=外の中を見る物 しまう物=クロージャの結果 だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut []u8, f: &fn(&mut []u8)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: []u8 = "x"
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ run(|| { run(|| { k = got(|| n).line[..] }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k) }
+### 甲 元=ノード しまう所=外の中を見る物 しまう物=クロージャの結果 だれが=クロージャの&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut []u8, f: &fn(&mut []u8)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: []u8 = "x"
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ wm(&mut k, |c| { c.* = got(|| n).line[..] })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k) }
+### 甲 元=ノード しまう所=外の中を見る物 しまう物=ノードの欄 だれが=クロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut []u8, f: &fn(&mut []u8)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: []u8 = "x"
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ let w = KF(n, 1)
+ run(|| { k = w.n.line[..] })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k) }
+### 甲 元=ノード しまう所=外の中を見る物 しまう物=ノードの欄 だれが=中のクロージャ 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut []u8, f: &fn(&mut []u8)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: []u8 = "x"
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ let w = KF(n, 1)
+ run(|| { run(|| { k = w.n.line[..] }) })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k) }
+### 甲 元=ノード しまう所=外の中を見る物 しまう物=ノードの欄 だれが=クロージャの&mut引数 間の事=印が終わる
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+struct KF { n: Shared<ND>, v: u8 }
+fn id(n: Shared<ND>) -> Shared<ND> { return n }
+fn got(f: &fn() -> Shared<ND>) -> Shared<ND> { return f() }
+fn with(n: Shared<ND>, f: &fn(Shared<ND>)) { f(n) }
+fn wm(k: &mut []u8, f: &fn(&mut []u8)) { f(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new ND(z2, "o", None)
+ var k: []u8 = "x"
+ let m = mark()
+ let n = new ND(z2, "n", None)
+ let w = KF(n, 1)
+ wm(&mut k, |c| { c.* = w.n.line[..] })
+ arena.back(m)
+ let z = new ND(y4, "z", None)
+ see(k) }
+### nested
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new N(5)
+ var k = o
+ let m = mark()
+ let n = new N(1)
+ run(|| { run(|| { k = n }) })
+ arena.back(m)
+ let z = new N(777)
+ print("{k.v}") }
+### three
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new N(5)
+ var k = o
+ let m = mark()
+ let n = new N(1)
+ run(|| { run(|| { run(|| { k = n }) }) })
+ arena.back(m)
+ let z = new N(777)
+ print("{k.v}") }
+### put in nested
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+fn put(k: &mut Shared<N>, n: Shared<N>) { k.* = n }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new N(5)
+ var k = o
+ let m = mark()
+ let n = new N(1)
+ run(|| { run(|| { put(&mut k, n) }) })
+ arena.back(m)
+ let z = new N(777)
+ print("{k.v}") }
+### swap in nested
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let o = new N(5)
+ var k = o
+ let m = mark()
+ let n = new N(1)
+ run(|| { run(|| { let z = replace(&mut k, n) }) })
+ arena.back(m)
+ let z = new N(777)
+ print("{k.v}") }

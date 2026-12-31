@@ -1,0 +1,348 @@
+enum Q { A([4]u8), B(u32) }
+struct W { s: []u8, n: u8 }
+let z4: [4]u8 = [7, 7, 7, 7]
+var k: Q
+var gv: []u8
+var arr: [4]u8
+var sink: u8
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+fn part() -> []u8 { if let A(ref w) = k { return w[..] }
+ return "x" }
+fn put(h: &mut []u8) { if let A(ref w) = k { h.* = w[..] } }
+%%
+### out|1
+
+fn main() { k = A(z4)
+ var h = z4[..]
+ put(&mut h)
+ k = B(99)
+ see(h) }
+### out ok|0
+
+fn main() { k = A(z4)
+ var h = z4[..]
+ put(&mut h)
+ see(h)
+ k = B(99) }
+### out again|0
+
+fn main() { k = A(z4)
+ var h = z4[..]
+ put(&mut h)
+ k = B(99)
+ h = z4[..]
+ see(h) }
+### out field|1
+fn f(h: &mut W) { if let A(ref w) = k { h.s = w[..] } }
+fn main() { k = A(z4)
+ var h = W("x", 0)
+ f(&mut h)
+ k = B(99)
+ see(h.s) }
+### out on|1
+fn f(h: &mut []u8) { put(h) }
+fn main() { k = A(z4)
+ var h = z4[..]
+ f(&mut h)
+ k = B(99)
+ see(h) }
+### out on2|1
+fn f(h: &mut W) { put(&mut h.s) }
+fn main() { k = A(z4)
+ var h = W("x", 0)
+ f(&mut h)
+ k = B(99)
+ see(h.s) }
+### out by fn result|1
+fn f(h: &mut []u8) { h.* = part() }
+fn main() { k = A(z4)
+ var h = z4[..]
+ f(&mut h)
+ k = B(99)
+ see(h) }
+### inside then change|1
+fn f(h: &mut []u8) { if let A(ref w) = k { h.* = w[..] }
+ k = B(99) }
+fn main() { k = A(z4)
+ var h = z4[..]
+ f(&mut h)
+ see(h) }
+### inside then change other|0
+fn f(h: &mut []u8) { h.* = z4[..]
+ k = B(99) }
+fn main() { k = A(z4)
+ var h = z4[..]
+ f(&mut h)
+ see(h) }
+### out slice|1
+fn f(h: []mut []u8) { if let A(ref w) = k { h[0] = w[..] } }
+fn main() { k = A(z4)
+ var h: [2][]u8
+ f(&mut h)
+ k = B(99)
+ see(h[0]) }
+### out option|1
+fn f(h: &mut Option<[]u8>) { if let A(ref w) = k { h.* = Some(w[..]) } }
+fn main() { k = A(z4)
+ var h: Option<[]u8> = None
+ f(&mut h)
+ k = B(99)
+ if let Some(s) = h { see(s) } }
+### out swap|1
+fn f(h: &mut []u8) { if let A(ref w) = k { let o = replace(h, w[..]) } }
+fn main() { k = A(z4)
+ var h = z4[..]
+ f(&mut h)
+ k = B(99)
+ see(h) }
+### local ref|1
+
+fn main() { k = A(z4)
+ var h = z4[..]
+ let r = &mut h
+ put(r)
+ k = B(99)
+ see(h) }
+### clo sets outer|1
+
+fn main() { k = A(z4)
+ var h = z4[..]
+ run(|| { if let A(ref w) = k { h = w[..] } })
+ k = B(99)
+ see(h) }
+### clo puts outer|1
+
+fn main() { k = A(z4)
+ var h = z4[..]
+ run(|| { put(&mut h) })
+ k = B(99)
+ see(h) }
+### clo part outer|1
+
+fn main() { k = A(z4)
+ var h = z4[..]
+ run(|| { h = part() })
+ k = B(99)
+ see(h) }
+### clo outer ok|0
+
+fn main() { k = A(z4)
+ var h = z4[..]
+ run(|| { h = z4[1..] })
+ k = B(99)
+ see(h) }
+### clo direct|1
+
+fn main() { k = A(z4)
+ var h = z4[..]
+ let g: &fn() = || { h = part() }
+ g()
+ k = B(99)
+ see(h) }
+### clo param|1
+fn with(h: &mut []u8, f: &fn(&mut []u8)) { f(h) }
+fn main() { k = A(z4)
+ var h = z4[..]
+ with(&mut h, |q| { q.* = part() })
+ k = B(99)
+ see(h) }
+### fn value|1
+fn with(h: &mut []u8, f: fn(&mut []u8)) { f(h) }
+fn main() { k = A(z4)
+ var h = z4[..]
+ with(&mut h, put)
+ k = B(99)
+ see(h) }
+### fn value direct|1
+
+fn main() { k = A(z4)
+ var h = z4[..]
+ let f: fn(&mut []u8) = put
+ f(&mut h)
+ k = B(99)
+ see(h) }
+### global view|1
+fn f() { if let A(ref w) = k { gv = w[..] } }
+fn main() { k = A(z4)
+ f()
+ k = B(99)
+ see(gv) }
+### global view here|1
+
+fn main() { k = A(z4)
+ if let A(ref w) = k { gv = w[..] }
+ k = B(99)
+ see(gv) }
+### global view part|1
+
+fn main() { k = A(z4)
+ gv = part()
+ k = B(99)
+ see(gv) }
+### global view arr|0
+
+fn main() { k = A(z4)
+ gv = arr[..]
+ arr[0] = 1
+ see(gv) }
+### global view put|1
+
+fn main() { k = A(z4)
+ put(&mut gv)
+ k = B(99)
+ see(gv) }
+### out arr|1
+fn f(h: &mut []u8) { h.* = arr[..] }
+fn main() { k = A(z4)
+ var h = z4[..]
+ f(&mut h)
+ arr[0] = 1
+ see(h) }
+### out arr in|1
+fn f(h: &mut []u8) { h.* = arr[..]
+ arr[0] = 1 }
+fn main() { k = A(z4)
+ var h = z4[..]
+ f(&mut h)
+ see(h) }
+### out from arg|0
+fn f(h: &mut W) { h.s = h.s[1..] }
+fn main() { k = A(z4)
+ var h = W(z4[..], 0)
+ f(&mut h)
+ k = B(1)
+ see(h.s) }
+### two|1
+fn f(a: &mut []u8, b: &mut []u8) { b.* = part()
+ a.* = b.* }
+fn main() { k = A(z4)
+ var h = z4[..]
+ var i = z4[..]
+ f(&mut h, &mut i)
+ k = B(99)
+ see(h) }
+### try|1
+fn f(h: &mut []u8) -> Option<u8> { h.* = part()
+ return None }
+fn g(h: &mut []u8) -> Option<u8> { let x = f(h)?
+ return Some(x) }
+fn main() { k = A(z4)
+ var h = z4[..]
+ g(&mut h)
+ k = B(99)
+ see(h) }
+### drop puts|1
+own struct O { h: &mut []u8 } drop fin
+fn fin(o: O) { let O(h) = o
+ h.* = part() }
+fn main() { k = A(z4)
+ var h = z4[..]
+ { let o = O(&mut h) }
+ k = B(99)
+ see(h) }
+### struct ref|1
+struct R { h: &mut []u8 }
+fn f(r: R) { r.h.* = part() }
+fn main() { k = A(z4)
+ var h = z4[..]
+ f(R(&mut h))
+ k = B(99)
+ see(h) }
+### for each|1
+fn f(h: []mut []u8) { for p in h { p.* = part() } }
+fn main() { k = A(z4)
+ var h: [2][]u8
+ f(&mut h)
+ k = B(99)
+ see(h[1]) }
+### list|1
+fn f(h: &mut [..3]u8) { }
+fn main() { k = A(z4)
+ var h = z4[..]
+ put(&mut h)
+ k = B(99)
+ see(h) }
+### cond in|1
+fn f(h: &mut []u8) { put(h)
+ if sink == 0 { k = B(99) } }
+fn main() { k = A(z4)
+ var h = z4[..]
+ f(&mut h)
+ see(h) }
+### node field|1
+
+fn main() { k = A(z4)
+ let n = z4[..]
+ gv = n
+ put(&mut gv)
+ k = B(99)
+ see(gv) }
+### lean ref|1
+struct BB { x: &[4]u8 }
+var h0: [4]u8
+fn set(a: &mut BB) { a.x = &h0 }
+fn main() { k = A(z4)
+ var a = BB(&h0)
+ set(&mut a)
+ h0[0] = 1
+ print("{a.x[0]}") }
+### lean clo|1
+struct BB { x: &[4]u8 }
+var h0: [4]u8
+var h1: [4]u8
+fn main() { k = A(z4)
+ var a = BB(&h1)
+ run(|| { a.x = &h0 })
+ h0[0] = 1
+ print("{a.x[0]}") }
+### drop in result|1
+own struct O { n: u8 } drop fin
+fn fin(o: O) { let O(n) = o
+ k = B(99) }
+fn f() -> []u8 { let o = O(1)
+ return part() }
+fn main() { k = A(z4)
+ see(f()) }
+### drop in out|1
+own struct O { n: u8 } drop fin
+fn fin(o: O) { let O(n) = o
+ k = B(99) }
+fn f(h: &mut []u8) { let o = O(1)
+ h.* = part() }
+fn main() { k = A(z4)
+ var h = z4[..]
+ f(&mut h)
+ see(h) }
+### other after|0
+fn f(h: &mut []u8, i: &mut u8) { h.* = part()
+ i.* = 3
+ sink = 2 }
+fn main() { k = A(z4)
+ var h = z4[..]
+ var i: u8 = 0
+ f(&mut h, &mut i)
+ sink = 1
+ see(h) }
+### reborrow|0
+fn f(h: &mut W) { let r = &mut h.n
+ r.* = 1
+ h.s = part() }
+fn main() { k = A(z4)
+ var h = W("x", 0)
+ f(&mut h)
+ see(h.s) }
+### clo after|1
+
+fn main() { k = A(z4)
+ var h = z4[..]
+ run(|| { h = part()
+ k = B(99) })
+ see(h) }
+### clo after ok|0
+
+fn main() { k = A(z4)
+ var h = z4[..]
+ run(|| { h = part()
+ sink = 9 })
+ see(h) }

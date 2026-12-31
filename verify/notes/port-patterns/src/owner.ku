@@ -1,0 +1,39 @@
+// HashMap<usize, Vec<Act>>, sort_by_key and partition.
+use room
+use bits
+
+pub enum Act {
+    next: Option<Shared<Act>>
+    point: u16
+    Drop(u8)
+    Flag(u16, u8, bool)
+    DropIf(u16, u8)
+} new unsafe room.take
+var acts: Option<Shared<Act>>
+var last: Option<Shared<Act>>
+// entry(point).or_default().push(a): one list for all, in the order they came.
+pub fn act(a: Shared<Act>) {
+    if let Some(l) = last { l.next = Some(a) } else { acts = Some(a) }
+    last = Some(a)
+}
+pub fn of_point(p: u16) -> usize { return acts.follow(|a| a.next).filter(|a| a.point == p).count() }
+// insert(point, []): what was there goes.
+pub fn clear(p: u16) {
+    let all = acts
+    acts = None
+    last = None
+    var rest = all
+    while let Some(a) = rest {
+        rest = a.next
+        a.next = None
+        if a.point != p { act(a) }
+    }
+}
+// sort_by_key(Reverse(begun)): the next one is the youngest that is older than the last one.
+pub fn youngest(of: Shared<bits.Set>, begun: []u16, below: u16) -> Option<usize> {
+    var best: Option<usize> = None
+    for (v, b) in begun.enumerate() {
+        if bits.has(of, v) && b < below && (if let Some(k) = best { b > begun[k] } else { true }) { best = Some(v) }
+    }
+    return best
+}

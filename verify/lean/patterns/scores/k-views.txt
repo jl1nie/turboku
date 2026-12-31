@@ -1,0 +1,90 @@
+ALL 1280 1280
+KILL 1 99 7 5 0 | sg_pg_pa_us break ; sa_wa_wa_us break ; ts_wp_sp_us break
+KILL 2 67 5 5 0 | pa_sa_sg_rp break ; pg_wa_sg_wp break ; pa_qp_sa_ut break
+KILL 3 66 5 5 1 | pa_wa_qp_ut break ; pq_wq_wp_us break ; qp_pp_wq_ut break
+KILL 4 0 0 0 0 | 
+KILL 5 0 0 0 0 | 
+KILL 6 23 23 0 0 | 
+KILL 7 0 0 0 0 | 
+KILL 8 0 0 0 0 | 
+KILL 9 137 8 5 0 | ts_cr_pg_wp break ; pg_ut_cw_wp break ; pg_pp_cr_us break
+KILL 10 64 64 0 0 | 
+KILL 11 0 0 0 0 | 
+KILL 12 1280 129 5 0 | ts_cr_pg_wp break ; pg_pp_cr_us break ; pg_wp_cr_vs break
+KILL 13 67 67 0 0 | 
+KILL 14 0 0 0 0 | 
+KILL 15 0 0 0 0 | 
+KILL 16 0 0 0 0 | 
+KILL 17 0 0 0 0 | 
+KILL 18 0 0 0 0 | 
+KILL 19 0 0 0 0 | 
+KILL 20 0 0 0 0 | 
+KILL 21 0 0 0 0 | 
+KILL 22 1280 186 5 0 | sg_pg_pa_us break ; sp_pp_cr_us break ; sa_pa_ts_rp head
+KILL 23 0 0 0 0 | 
+KILL 24 0 0 0 0 | 
+KILL 25 0 0 0 0 | 
+KILL 26 0 0 0 0 | 
+KILL 27 0 0 0 0 | 
+KILL 28 0 0 0 0 | 
+KILL 29 0 0 0 0 | 
+KILL 30 0 0 0 0 | 
+KILL 31 0 0 0 0 | 
+KILL 32 316 6 5 0 | sa_cw_sa_vs break ; sa_vs_cr_us break ; pp_vs_sp_ut break
+KILL 33 0 0 0 0 | 
+KILL 34 756 5 5 0 | qp_ra_sd_vs break ; pd_wp_us_wp break ; pd_wa_pp_wq break
+KILL 35 0 0 0 0 | 
+KILL 36 0 0 0 0 | 
+KILL 37 0 0 0 0 | 
+KILL 38 0 0 0 0 | 
+KILL 39 0 0 0 0 | 
+KILL 40 0 0 0 0 | 
+KILL 41 0 0 0 0 | 
+KILL 42 351 351 0 0 | 
+KILL 43 354 354 0 0 | 
+KILL 44 0 0 0 0 | 
+KILL 45 0 0 0 0 | 
+KILL 46 0 0 0 0 | 
+KILL 47 0 0 0 0 | 
+KILL 48 0 0 0 0 | 
+KILL 49 0 0 0 0 | 
+KILL 50 0 0 0 0 | 
+KILL 51 0 0 0 0 | 
+KILL 52 320 7 5 0 | ts_cr_pg_wp break ; pp_vs_sp_ut break ; pp_ts_sp_vs break
+KILL 53 0 0 0 0 | 
+KILL 54 0 0 0 0 | 
+KILL 55 0 0 0 0 | 
+KILL 56 0 0 0 0 | 
+KILL 57 0 0 0 0 | 
+KILL 58 23 5 5 0 | pg_ut_cw_wp break ; sv_cw_pg_rp break ; qp_sg_cw_us head
+KILL 59 0 0 0 0 | 
+KILL 60 21 5 5 0 | ts_cr_pg_wp break ; pg_pp_cr_us break ; pg_wp_cr_vs break
+KILL 61 0 0 0 0 | 
+KILL 62 0 0 0 0 | 
+KILL 63 0 0 0 0 | 
+KILL 64 0 0 0 0 | 
+KILL 65 0 0 0 0 | 
+KILL 66 0 0 0 0 | 
+KILL 67 0 0 0 0 | 
+KILL 68 0 0 0 0 | 
+KILL 69 0 0 0 0 | 
+KILL 70 0 0 0 0 | 
+KILL 71 0 0 0 0 | 
+KILL 72 0 0 0 0 | 
+KILL 73 0 0 0 0 | 
+KILL 74 0 0 0 0 | 
+KILL 75 0 0 0 0 | 
+KILL 76 0 0 0 0 | 
+KILL 77 0 0 0 0 | 
+KILL 78 0 0 0 0 | 
+KILL 79 0 0 0 0 | 
+KILL 80 0 0 0 0 | 
+KILL 81 0 0 0 0 | 
+KILL 82 0 0 0 0 | 
+KILL 83 0 0 0 0 | 
+KILL 84 0 0 0 0 | 
+KILL 85 0 0 0 0 | 
+KILL 86 0 0 0 0 | 
+KILL 87 0 0 0 0 | 
+KILL 88 0 0 0 0 | 
+KILL 89 0 0 0 0 | 

@@ -1,0 +1,1646 @@
+use arena
+use mem
+fn begin() { }
+fn over() { }
+var bad: bool
+%%
+### ref
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+struct T_@ { f: fn(), n: u8 }
+struct TT_@ { t: &T_@, n: u8 }
+struct NF_@ { f: fn(), n: u8 } new unsafe tree_@
+var gt_@: T_@ = T_@(nop_@, 1)
+var gf_@: fn() = nop_@
+fn nop_@() { }
+fn byref_@(s: &T_@) { s.f() }
+fn bycopy_@(s: T_@) { s.f() }
+fn bylocal_@(s: &T_@) { let g = s.f
+ g() }
+fn byderef_@(s: &T_@) { let t = s.*
+ t.f() }
+fn byfn_@(s: &fn()) { s() }
+fn bymut_@(s: &mut T_@) { s.f() }
+fn byslice_@(s: []fn()) { s[0]() }
+fn byslicet_@(s: []T_@) { s[0].f() }
+fn bytwo_@(s: &TT_@) { s.t.f() }
+fn bycopy2_@(s: TT_@) { s.t.f() }
+fn bynode_@(s: Shared<NF_@>) { s.f() }
+fn byglob_@() { gt_@.f() }
+fn byglobf_@() { gf_@() }
+fn putt_@(s: &mut T_@) { s.f = new_@ }
+fn putg_@() { gt_@ = T_@(new_@, 1) }
+fn ret_@(s: &T_@) -> fn() { return s.f }
+fn out_@(s: &T_@, d: &mut T_@) { d.f = s.f }
+fn runs_@(f: &fn(fn()), s: &T_@) { f(s.f) }
+fn pick_@(s: &T_@) -> &T_@ { return s }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ { let m = mark_@()
+ var s = T_@(new_@, 1)
+ byref_@(&s)
+ }
+ let z = new N_@(777)
+ seen_@() }
+### copy
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+struct T_@ { f: fn(), n: u8 }
+struct TT_@ { t: &T_@, n: u8 }
+struct NF_@ { f: fn(), n: u8 } new unsafe tree_@
+var gt_@: T_@ = T_@(nop_@, 1)
+var gf_@: fn() = nop_@
+fn nop_@() { }
+fn byref_@(s: &T_@) { s.f() }
+fn bycopy_@(s: T_@) { s.f() }
+fn bylocal_@(s: &T_@) { let g = s.f
+ g() }
+fn byderef_@(s: &T_@) { let t = s.*
+ t.f() }
+fn byfn_@(s: &fn()) { s() }
+fn bymut_@(s: &mut T_@) { s.f() }
+fn byslice_@(s: []fn()) { s[0]() }
+fn byslicet_@(s: []T_@) { s[0].f() }
+fn bytwo_@(s: &TT_@) { s.t.f() }
+fn bycopy2_@(s: TT_@) { s.t.f() }
+fn bynode_@(s: Shared<NF_@>) { s.f() }
+fn byglob_@() { gt_@.f() }
+fn byglobf_@() { gf_@() }
+fn putt_@(s: &mut T_@) { s.f = new_@ }
+fn putg_@() { gt_@ = T_@(new_@, 1) }
+fn ret_@(s: &T_@) -> fn() { return s.f }
+fn out_@(s: &T_@, d: &mut T_@) { d.f = s.f }
+fn runs_@(f: &fn(fn()), s: &T_@) { f(s.f) }
+fn pick_@(s: &T_@) -> &T_@ { return s }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ { let m = mark_@()
+ var s = T_@(new_@, 1)
+ bycopy_@(s)
+ }
+ let z = new N_@(777)
+ seen_@() }
+### local
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+struct T_@ { f: fn(), n: u8 }
+struct TT_@ { t: &T_@, n: u8 }
+struct NF_@ { f: fn(), n: u8 } new unsafe tree_@
+var gt_@: T_@ = T_@(nop_@, 1)
+var gf_@: fn() = nop_@
+fn nop_@() { }
+fn byref_@(s: &T_@) { s.f() }
+fn bycopy_@(s: T_@) { s.f() }
+fn bylocal_@(s: &T_@) { let g = s.f
+ g() }
+fn byderef_@(s: &T_@) { let t = s.*
+ t.f() }
+fn byfn_@(s: &fn()) { s() }
+fn bymut_@(s: &mut T_@) { s.f() }
+fn byslice_@(s: []fn()) { s[0]() }
+fn byslicet_@(s: []T_@) { s[0].f() }
+fn bytwo_@(s: &TT_@) { s.t.f() }
+fn bycopy2_@(s: TT_@) { s.t.f() }
+fn bynode_@(s: Shared<NF_@>) { s.f() }
+fn byglob_@() { gt_@.f() }
+fn byglobf_@() { gf_@() }
+fn putt_@(s: &mut T_@) { s.f = new_@ }
+fn putg_@() { gt_@ = T_@(new_@, 1) }
+fn ret_@(s: &T_@) -> fn() { return s.f }
+fn out_@(s: &T_@, d: &mut T_@) { d.f = s.f }
+fn runs_@(f: &fn(fn()), s: &T_@) { f(s.f) }
+fn pick_@(s: &T_@) -> &T_@ { return s }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ { let m = mark_@()
+ var s = T_@(new_@, 1)
+ bylocal_@(&s)
+ }
+ let z = new N_@(777)
+ seen_@() }
+### deref
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+struct T_@ { f: fn(), n: u8 }
+struct TT_@ { t: &T_@, n: u8 }
+struct NF_@ { f: fn(), n: u8 } new unsafe tree_@
+var gt_@: T_@ = T_@(nop_@, 1)
+var gf_@: fn() = nop_@
+fn nop_@() { }
+fn byref_@(s: &T_@) { s.f() }
+fn bycopy_@(s: T_@) { s.f() }
+fn bylocal_@(s: &T_@) { let g = s.f
+ g() }
+fn byderef_@(s: &T_@) { let t = s.*
+ t.f() }
+fn byfn_@(s: &fn()) { s() }
+fn bymut_@(s: &mut T_@) { s.f() }
+fn byslice_@(s: []fn()) { s[0]() }
+fn byslicet_@(s: []T_@) { s[0].f() }
+fn bytwo_@(s: &TT_@) { s.t.f() }
+fn bycopy2_@(s: TT_@) { s.t.f() }
+fn bynode_@(s: Shared<NF_@>) { s.f() }
+fn byglob_@() { gt_@.f() }
+fn byglobf_@() { gf_@() }
+fn putt_@(s: &mut T_@) { s.f = new_@ }
+fn putg_@() { gt_@ = T_@(new_@, 1) }
+fn ret_@(s: &T_@) -> fn() { return s.f }
+fn out_@(s: &T_@, d: &mut T_@) { d.f = s.f }
+fn runs_@(f: &fn(fn()), s: &T_@) { f(s.f) }
+fn pick_@(s: &T_@) -> &T_@ { return s }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ { let m = mark_@()
+ var s = T_@(new_@, 1)
+ byderef_@(&s)
+ }
+ let z = new N_@(777)
+ seen_@() }
+### mut
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+struct T_@ { f: fn(), n: u8 }
+struct TT_@ { t: &T_@, n: u8 }
+struct NF_@ { f: fn(), n: u8 } new unsafe tree_@
+var gt_@: T_@ = T_@(nop_@, 1)
+var gf_@: fn() = nop_@
+fn nop_@() { }
+fn byref_@(s: &T_@) { s.f() }
+fn bycopy_@(s: T_@) { s.f() }
+fn bylocal_@(s: &T_@) { let g = s.f
+ g() }
+fn byderef_@(s: &T_@) { let t = s.*
+ t.f() }
+fn byfn_@(s: &fn()) { s() }
+fn bymut_@(s: &mut T_@) { s.f() }
+fn byslice_@(s: []fn()) { s[0]() }
+fn byslicet_@(s: []T_@) { s[0].f() }
+fn bytwo_@(s: &TT_@) { s.t.f() }
+fn bycopy2_@(s: TT_@) { s.t.f() }
+fn bynode_@(s: Shared<NF_@>) { s.f() }
+fn byglob_@() { gt_@.f() }
+fn byglobf_@() { gf_@() }
+fn putt_@(s: &mut T_@) { s.f = new_@ }
+fn putg_@() { gt_@ = T_@(new_@, 1) }
+fn ret_@(s: &T_@) -> fn() { return s.f }
+fn out_@(s: &T_@, d: &mut T_@) { d.f = s.f }
+fn runs_@(f: &fn(fn()), s: &T_@) { f(s.f) }
+fn pick_@(s: &T_@) -> &T_@ { return s }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ { let m = mark_@()
+ var s = T_@(new_@, 1)
+ bymut_@(&mut s)
+ }
+ let z = new N_@(777)
+ seen_@() }
+### direct
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+struct T_@ { f: fn(), n: u8 }
+struct TT_@ { t: &T_@, n: u8 }
+struct NF_@ { f: fn(), n: u8 } new unsafe tree_@
+var gt_@: T_@ = T_@(nop_@, 1)
+var gf_@: fn() = nop_@
+fn nop_@() { }
+fn byref_@(s: &T_@) { s.f() }
+fn bycopy_@(s: T_@) { s.f() }
+fn bylocal_@(s: &T_@) { let g = s.f
+ g() }
+fn byderef_@(s: &T_@) { let t = s.*
+ t.f() }
+fn byfn_@(s: &fn()) { s() }
+fn bymut_@(s: &mut T_@) { s.f() }
+fn byslice_@(s: []fn()) { s[0]() }
+fn byslicet_@(s: []T_@) { s[0].f() }
+fn bytwo_@(s: &TT_@) { s.t.f() }
+fn bycopy2_@(s: TT_@) { s.t.f() }
+fn bynode_@(s: Shared<NF_@>) { s.f() }
+fn byglob_@() { gt_@.f() }
+fn byglobf_@() { gf_@() }
+fn putt_@(s: &mut T_@) { s.f = new_@ }
+fn putg_@() { gt_@ = T_@(new_@, 1) }
+fn ret_@(s: &T_@) -> fn() { return s.f }
+fn out_@(s: &T_@, d: &mut T_@) { d.f = s.f }
+fn runs_@(f: &fn(fn()), s: &T_@) { f(s.f) }
+fn pick_@(s: &T_@) -> &T_@ { return s }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ { let m = mark_@()
+ var s = T_@(new_@, 1)
+ s.f()
+ }
+ let z = new N_@(777)
+ seen_@() }
+### let
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+struct T_@ { f: fn(), n: u8 }
+struct TT_@ { t: &T_@, n: u8 }
+struct NF_@ { f: fn(), n: u8 } new unsafe tree_@
+var gt_@: T_@ = T_@(nop_@, 1)
+var gf_@: fn() = nop_@
+fn nop_@() { }
+fn byref_@(s: &T_@) { s.f() }
+fn bycopy_@(s: T_@) { s.f() }
+fn bylocal_@(s: &T_@) { let g = s.f
+ g() }
+fn byderef_@(s: &T_@) { let t = s.*
+ t.f() }
+fn byfn_@(s: &fn()) { s() }
+fn bymut_@(s: &mut T_@) { s.f() }
+fn byslice_@(s: []fn()) { s[0]() }
+fn byslicet_@(s: []T_@) { s[0].f() }
+fn bytwo_@(s: &TT_@) { s.t.f() }
+fn bycopy2_@(s: TT_@) { s.t.f() }
+fn bynode_@(s: Shared<NF_@>) { s.f() }
+fn byglob_@() { gt_@.f() }
+fn byglobf_@() { gf_@() }
+fn putt_@(s: &mut T_@) { s.f = new_@ }
+fn putg_@() { gt_@ = T_@(new_@, 1) }
+fn ret_@(s: &T_@) -> fn() { return s.f }
+fn out_@(s: &T_@, d: &mut T_@) { d.f = s.f }
+fn runs_@(f: &fn(fn()), s: &T_@) { f(s.f) }
+fn pick_@(s: &T_@) -> &T_@ { return s }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ { let m = mark_@()
+ var s = T_@(new_@, 1)
+ let g = s.f
+ g()
+ }
+ let z = new N_@(777)
+ seen_@() }
+### slice
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+struct T_@ { f: fn(), n: u8 }
+struct TT_@ { t: &T_@, n: u8 }
+struct NF_@ { f: fn(), n: u8 } new unsafe tree_@
+var gt_@: T_@ = T_@(nop_@, 1)
+var gf_@: fn() = nop_@
+fn nop_@() { }
+fn byref_@(s: &T_@) { s.f() }
+fn bycopy_@(s: T_@) { s.f() }
+fn bylocal_@(s: &T_@) { let g = s.f
+ g() }
+fn byderef_@(s: &T_@) { let t = s.*
+ t.f() }
+fn byfn_@(s: &fn()) { s() }
+fn bymut_@(s: &mut T_@) { s.f() }
+fn byslice_@(s: []fn()) { s[0]() }
+fn byslicet_@(s: []T_@) { s[0].f() }
+fn bytwo_@(s: &TT_@) { s.t.f() }
+fn bycopy2_@(s: TT_@) { s.t.f() }
+fn bynode_@(s: Shared<NF_@>) { s.f() }
+fn byglob_@() { gt_@.f() }
+fn byglobf_@() { gf_@() }
+fn putt_@(s: &mut T_@) { s.f = new_@ }
+fn putg_@() { gt_@ = T_@(new_@, 1) }
+fn ret_@(s: &T_@) -> fn() { return s.f }
+fn out_@(s: &T_@, d: &mut T_@) { d.f = s.f }
+fn runs_@(f: &fn(fn()), s: &T_@) { f(s.f) }
+fn pick_@(s: &T_@) -> &T_@ { return s }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ { let m = mark_@()
+ var s = T_@(new_@, 1)
+ let a: [1]fn() = [s.f]
+ byslice_@(a[..])
+ }
+ let z = new N_@(777)
+ seen_@() }
+### slicet
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+struct T_@ { f: fn(), n: u8 }
+struct TT_@ { t: &T_@, n: u8 }
+struct NF_@ { f: fn(), n: u8 } new unsafe tree_@
+var gt_@: T_@ = T_@(nop_@, 1)
+var gf_@: fn() = nop_@
+fn nop_@() { }
+fn byref_@(s: &T_@) { s.f() }
+fn bycopy_@(s: T_@) { s.f() }
+fn bylocal_@(s: &T_@) { let g = s.f
+ g() }
+fn byderef_@(s: &T_@) { let t = s.*
+ t.f() }
+fn byfn_@(s: &fn()) { s() }
+fn bymut_@(s: &mut T_@) { s.f() }
+fn byslice_@(s: []fn()) { s[0]() }
+fn byslicet_@(s: []T_@) { s[0].f() }
+fn bytwo_@(s: &TT_@) { s.t.f() }
+fn bycopy2_@(s: TT_@) { s.t.f() }
+fn bynode_@(s: Shared<NF_@>) { s.f() }
+fn byglob_@() { gt_@.f() }
+fn byglobf_@() { gf_@() }
+fn putt_@(s: &mut T_@) { s.f = new_@ }
+fn putg_@() { gt_@ = T_@(new_@, 1) }
+fn ret_@(s: &T_@) -> fn() { return s.f }
+fn out_@(s: &T_@, d: &mut T_@) { d.f = s.f }
+fn runs_@(f: &fn(fn()), s: &T_@) { f(s.f) }
+fn pick_@(s: &T_@) -> &T_@ { return s }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ { let m = mark_@()
+ var s = T_@(new_@, 1)
+ let a: [1]T_@ = [s]
+ byslicet_@(a[..])
+ }
+ let z = new N_@(777)
+ seen_@() }
+### two
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+struct T_@ { f: fn(), n: u8 }
+struct TT_@ { t: &T_@, n: u8 }
+struct NF_@ { f: fn(), n: u8 } new unsafe tree_@
+var gt_@: T_@ = T_@(nop_@, 1)
+var gf_@: fn() = nop_@
+fn nop_@() { }
+fn byref_@(s: &T_@) { s.f() }
+fn bycopy_@(s: T_@) { s.f() }
+fn bylocal_@(s: &T_@) { let g = s.f
+ g() }
+fn byderef_@(s: &T_@) { let t = s.*
+ t.f() }
+fn byfn_@(s: &fn()) { s() }
+fn bymut_@(s: &mut T_@) { s.f() }
+fn byslice_@(s: []fn()) { s[0]() }
+fn byslicet_@(s: []T_@) { s[0].f() }
+fn bytwo_@(s: &TT_@) { s.t.f() }
+fn bycopy2_@(s: TT_@) { s.t.f() }
+fn bynode_@(s: Shared<NF_@>) { s.f() }
+fn byglob_@() { gt_@.f() }
+fn byglobf_@() { gf_@() }
+fn putt_@(s: &mut T_@) { s.f = new_@ }
+fn putg_@() { gt_@ = T_@(new_@, 1) }
+fn ret_@(s: &T_@) -> fn() { return s.f }
+fn out_@(s: &T_@, d: &mut T_@) { d.f = s.f }
+fn runs_@(f: &fn(fn()), s: &T_@) { f(s.f) }
+fn pick_@(s: &T_@) -> &T_@ { return s }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ { let m = mark_@()
+ var s = T_@(new_@, 1)
+ let tt = TT_@(&s, 1)
+ bytwo_@(&tt)
+ }
+ let z = new N_@(777)
+ seen_@() }
+### copy2
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+struct T_@ { f: fn(), n: u8 }
+struct TT_@ { t: &T_@, n: u8 }
+struct NF_@ { f: fn(), n: u8 } new unsafe tree_@
+var gt_@: T_@ = T_@(nop_@, 1)
+var gf_@: fn() = nop_@
+fn nop_@() { }
+fn byref_@(s: &T_@) { s.f() }
+fn bycopy_@(s: T_@) { s.f() }
+fn bylocal_@(s: &T_@) { let g = s.f
+ g() }
+fn byderef_@(s: &T_@) { let t = s.*
+ t.f() }
+fn byfn_@(s: &fn()) { s() }
+fn bymut_@(s: &mut T_@) { s.f() }
+fn byslice_@(s: []fn()) { s[0]() }
+fn byslicet_@(s: []T_@) { s[0].f() }
+fn bytwo_@(s: &TT_@) { s.t.f() }
+fn bycopy2_@(s: TT_@) { s.t.f() }
+fn bynode_@(s: Shared<NF_@>) { s.f() }
+fn byglob_@() { gt_@.f() }
+fn byglobf_@() { gf_@() }
+fn putt_@(s: &mut T_@) { s.f = new_@ }
+fn putg_@() { gt_@ = T_@(new_@, 1) }
+fn ret_@(s: &T_@) -> fn() { return s.f }
+fn out_@(s: &T_@, d: &mut T_@) { d.f = s.f }
+fn runs_@(f: &fn(fn()), s: &T_@) { f(s.f) }
+fn pick_@(s: &T_@) -> &T_@ { return s }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ { let m = mark_@()
+ var s = T_@(new_@, 1)
+ bycopy2_@(TT_@(&s, 1))
+ }
+ let z = new N_@(777)
+ seen_@() }
+### glob
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+struct T_@ { f: fn(), n: u8 }
+struct TT_@ { t: &T_@, n: u8 }
+struct NF_@ { f: fn(), n: u8 } new unsafe tree_@
+var gt_@: T_@ = T_@(nop_@, 1)
+var gf_@: fn() = nop_@
+fn nop_@() { }
+fn byref_@(s: &T_@) { s.f() }
+fn bycopy_@(s: T_@) { s.f() }
+fn bylocal_@(s: &T_@) { let g = s.f
+ g() }
+fn byderef_@(s: &T_@) { let t = s.*
+ t.f() }
+fn byfn_@(s: &fn()) { s() }
+fn bymut_@(s: &mut T_@) { s.f() }
+fn byslice_@(s: []fn()) { s[0]() }
+fn byslicet_@(s: []T_@) { s[0].f() }
+fn bytwo_@(s: &TT_@) { s.t.f() }
+fn bycopy2_@(s: TT_@) { s.t.f() }
+fn bynode_@(s: Shared<NF_@>) { s.f() }
+fn byglob_@() { gt_@.f() }
+fn byglobf_@() { gf_@() }
+fn putt_@(s: &mut T_@) { s.f = new_@ }
+fn putg_@() { gt_@ = T_@(new_@, 1) }
+fn ret_@(s: &T_@) -> fn() { return s.f }
+fn out_@(s: &T_@, d: &mut T_@) { d.f = s.f }
+fn runs_@(f: &fn(fn()), s: &T_@) { f(s.f) }
+fn pick_@(s: &T_@) -> &T_@ { return s }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ { let m = mark_@()
+ var s = T_@(new_@, 1)
+ gt_@ = s
+ byglob_@()
+ }
+ let z = new N_@(777)
+ seen_@() }
+### globf
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+struct T_@ { f: fn(), n: u8 }
+struct TT_@ { t: &T_@, n: u8 }
+struct NF_@ { f: fn(), n: u8 } new unsafe tree_@
+var gt_@: T_@ = T_@(nop_@, 1)
+var gf_@: fn() = nop_@
+fn nop_@() { }
+fn byref_@(s: &T_@) { s.f() }
+fn bycopy_@(s: T_@) { s.f() }
+fn bylocal_@(s: &T_@) { let g = s.f
+ g() }
+fn byderef_@(s: &T_@) { let t = s.*
+ t.f() }
+fn byfn_@(s: &fn()) { s() }
+fn bymut_@(s: &mut T_@) { s.f() }
+fn byslice_@(s: []fn()) { s[0]() }
+fn byslicet_@(s: []T_@) { s[0].f() }
+fn bytwo_@(s: &TT_@) { s.t.f() }
+fn bycopy2_@(s: TT_@) { s.t.f() }
+fn bynode_@(s: Shared<NF_@>) { s.f() }
+fn byglob_@() { gt_@.f() }
+fn byglobf_@() { gf_@() }
+fn putt_@(s: &mut T_@) { s.f = new_@ }
+fn putg_@() { gt_@ = T_@(new_@, 1) }
+fn ret_@(s: &T_@) -> fn() { return s.f }
+fn out_@(s: &T_@, d: &mut T_@) { d.f = s.f }
+fn runs_@(f: &fn(fn()), s: &T_@) { f(s.f) }
+fn pick_@(s: &T_@) -> &T_@ { return s }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ { let m = mark_@()
+ var s = T_@(new_@, 1)
+ gf_@ = s.f
+ byglobf_@()
+ }
+ let z = new N_@(777)
+ seen_@() }
+### ret
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+struct T_@ { f: fn(), n: u8 }
+struct TT_@ { t: &T_@, n: u8 }
+struct NF_@ { f: fn(), n: u8 } new unsafe tree_@
+var gt_@: T_@ = T_@(nop_@, 1)
+var gf_@: fn() = nop_@
+fn nop_@() { }
+fn byref_@(s: &T_@) { s.f() }
+fn bycopy_@(s: T_@) { s.f() }
+fn bylocal_@(s: &T_@) { let g = s.f
+ g() }
+fn byderef_@(s: &T_@) { let t = s.*
+ t.f() }
+fn byfn_@(s: &fn()) { s() }
+fn bymut_@(s: &mut T_@) { s.f() }
+fn byslice_@(s: []fn()) { s[0]() }
+fn byslicet_@(s: []T_@) { s[0].f() }
+fn bytwo_@(s: &TT_@) { s.t.f() }
+fn bycopy2_@(s: TT_@) { s.t.f() }
+fn bynode_@(s: Shared<NF_@>) { s.f() }
+fn byglob_@() { gt_@.f() }
+fn byglobf_@() { gf_@() }
+fn putt_@(s: &mut T_@) { s.f = new_@ }
+fn putg_@() { gt_@ = T_@(new_@, 1) }
+fn ret_@(s: &T_@) -> fn() { return s.f }
+fn out_@(s: &T_@, d: &mut T_@) { d.f = s.f }
+fn runs_@(f: &fn(fn()), s: &T_@) { f(s.f) }
+fn pick_@(s: &T_@) -> &T_@ { return s }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ { let m = mark_@()
+ var s = T_@(new_@, 1)
+ let g = ret_@(&s)
+ g()
+ }
+ let z = new N_@(777)
+ seen_@() }
+### out
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+struct T_@ { f: fn(), n: u8 }
+struct TT_@ { t: &T_@, n: u8 }
+struct NF_@ { f: fn(), n: u8 } new unsafe tree_@
+var gt_@: T_@ = T_@(nop_@, 1)
+var gf_@: fn() = nop_@
+fn nop_@() { }
+fn byref_@(s: &T_@) { s.f() }
+fn bycopy_@(s: T_@) { s.f() }
+fn bylocal_@(s: &T_@) { let g = s.f
+ g() }
+fn byderef_@(s: &T_@) { let t = s.*
+ t.f() }
+fn byfn_@(s: &fn()) { s() }
+fn bymut_@(s: &mut T_@) { s.f() }
+fn byslice_@(s: []fn()) { s[0]() }
+fn byslicet_@(s: []T_@) { s[0].f() }
+fn bytwo_@(s: &TT_@) { s.t.f() }
+fn bycopy2_@(s: TT_@) { s.t.f() }
+fn bynode_@(s: Shared<NF_@>) { s.f() }
+fn byglob_@() { gt_@.f() }
+fn byglobf_@() { gf_@() }
+fn putt_@(s: &mut T_@) { s.f = new_@ }
+fn putg_@() { gt_@ = T_@(new_@, 1) }
+fn ret_@(s: &T_@) -> fn() { return s.f }
+fn out_@(s: &T_@, d: &mut T_@) { d.f = s.f }
+fn runs_@(f: &fn(fn()), s: &T_@) { f(s.f) }
+fn pick_@(s: &T_@) -> &T_@ { return s }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ { let m = mark_@()
+ var s = T_@(new_@, 1)
+ var d = T_@(nop_@, 1)
+ out_@(&s, &mut d)
+ d.f()
+ }
+ let z = new N_@(777)
+ seen_@() }
+### outref
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+struct T_@ { f: fn(), n: u8 }
+struct TT_@ { t: &T_@, n: u8 }
+struct NF_@ { f: fn(), n: u8 } new unsafe tree_@
+var gt_@: T_@ = T_@(nop_@, 1)
+var gf_@: fn() = nop_@
+fn nop_@() { }
+fn byref_@(s: &T_@) { s.f() }
+fn bycopy_@(s: T_@) { s.f() }
+fn bylocal_@(s: &T_@) { let g = s.f
+ g() }
+fn byderef_@(s: &T_@) { let t = s.*
+ t.f() }
+fn byfn_@(s: &fn()) { s() }
+fn bymut_@(s: &mut T_@) { s.f() }
+fn byslice_@(s: []fn()) { s[0]() }
+fn byslicet_@(s: []T_@) { s[0].f() }
+fn bytwo_@(s: &TT_@) { s.t.f() }
+fn bycopy2_@(s: TT_@) { s.t.f() }
+fn bynode_@(s: Shared<NF_@>) { s.f() }
+fn byglob_@() { gt_@.f() }
+fn byglobf_@() { gf_@() }
+fn putt_@(s: &mut T_@) { s.f = new_@ }
+fn putg_@() { gt_@ = T_@(new_@, 1) }
+fn ret_@(s: &T_@) -> fn() { return s.f }
+fn out_@(s: &T_@, d: &mut T_@) { d.f = s.f }
+fn runs_@(f: &fn(fn()), s: &T_@) { f(s.f) }
+fn pick_@(s: &T_@) -> &T_@ { return s }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ { let m = mark_@()
+ var s = T_@(new_@, 1)
+ var d = T_@(nop_@, 1)
+ out_@(&s, &mut d)
+ byref_@(&d)
+ }
+ let z = new N_@(777)
+ seen_@() }
+### putt
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+struct T_@ { f: fn(), n: u8 }
+struct TT_@ { t: &T_@, n: u8 }
+struct NF_@ { f: fn(), n: u8 } new unsafe tree_@
+var gt_@: T_@ = T_@(nop_@, 1)
+var gf_@: fn() = nop_@
+fn nop_@() { }
+fn byref_@(s: &T_@) { s.f() }
+fn bycopy_@(s: T_@) { s.f() }
+fn bylocal_@(s: &T_@) { let g = s.f
+ g() }
+fn byderef_@(s: &T_@) { let t = s.*
+ t.f() }
+fn byfn_@(s: &fn()) { s() }
+fn bymut_@(s: &mut T_@) { s.f() }
+fn byslice_@(s: []fn()) { s[0]() }
+fn byslicet_@(s: []T_@) { s[0].f() }
+fn bytwo_@(s: &TT_@) { s.t.f() }
+fn bycopy2_@(s: TT_@) { s.t.f() }
+fn bynode_@(s: Shared<NF_@>) { s.f() }
+fn byglob_@() { gt_@.f() }
+fn byglobf_@() { gf_@() }
+fn putt_@(s: &mut T_@) { s.f = new_@ }
+fn putg_@() { gt_@ = T_@(new_@, 1) }
+fn ret_@(s: &T_@) -> fn() { return s.f }
+fn out_@(s: &T_@, d: &mut T_@) { d.f = s.f }
+fn runs_@(f: &fn(fn()), s: &T_@) { f(s.f) }
+fn pick_@(s: &T_@) -> &T_@ { return s }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ { let m = mark_@()
+ var s = T_@(new_@, 1)
+ var d = T_@(nop_@, 1)
+ putt_@(&mut d)
+ d.f()
+ }
+ let z = new N_@(777)
+ seen_@() }
+### puttref
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+struct T_@ { f: fn(), n: u8 }
+struct TT_@ { t: &T_@, n: u8 }
+struct NF_@ { f: fn(), n: u8 } new unsafe tree_@
+var gt_@: T_@ = T_@(nop_@, 1)
+var gf_@: fn() = nop_@
+fn nop_@() { }
+fn byref_@(s: &T_@) { s.f() }
+fn bycopy_@(s: T_@) { s.f() }
+fn bylocal_@(s: &T_@) { let g = s.f
+ g() }
+fn byderef_@(s: &T_@) { let t = s.*
+ t.f() }
+fn byfn_@(s: &fn()) { s() }
+fn bymut_@(s: &mut T_@) { s.f() }
+fn byslice_@(s: []fn()) { s[0]() }
+fn byslicet_@(s: []T_@) { s[0].f() }
+fn bytwo_@(s: &TT_@) { s.t.f() }
+fn bycopy2_@(s: TT_@) { s.t.f() }
+fn bynode_@(s: Shared<NF_@>) { s.f() }
+fn byglob_@() { gt_@.f() }
+fn byglobf_@() { gf_@() }
+fn putt_@(s: &mut T_@) { s.f = new_@ }
+fn putg_@() { gt_@ = T_@(new_@, 1) }
+fn ret_@(s: &T_@) -> fn() { return s.f }
+fn out_@(s: &T_@, d: &mut T_@) { d.f = s.f }
+fn runs_@(f: &fn(fn()), s: &T_@) { f(s.f) }
+fn pick_@(s: &T_@) -> &T_@ { return s }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ { let m = mark_@()
+ var s = T_@(new_@, 1)
+ var d = T_@(nop_@, 1)
+ putt_@(&mut d)
+ byref_@(&d)
+ }
+ let z = new N_@(777)
+ seen_@() }
+### putg
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+struct T_@ { f: fn(), n: u8 }
+struct TT_@ { t: &T_@, n: u8 }
+struct NF_@ { f: fn(), n: u8 } new unsafe tree_@
+var gt_@: T_@ = T_@(nop_@, 1)
+var gf_@: fn() = nop_@
+fn nop_@() { }
+fn byref_@(s: &T_@) { s.f() }
+fn bycopy_@(s: T_@) { s.f() }
+fn bylocal_@(s: &T_@) { let g = s.f
+ g() }
+fn byderef_@(s: &T_@) { let t = s.*
+ t.f() }
+fn byfn_@(s: &fn()) { s() }
+fn bymut_@(s: &mut T_@) { s.f() }
+fn byslice_@(s: []fn()) { s[0]() }
+fn byslicet_@(s: []T_@) { s[0].f() }
+fn bytwo_@(s: &TT_@) { s.t.f() }
+fn bycopy2_@(s: TT_@) { s.t.f() }
+fn bynode_@(s: Shared<NF_@>) { s.f() }
+fn byglob_@() { gt_@.f() }
+fn byglobf_@() { gf_@() }
+fn putt_@(s: &mut T_@) { s.f = new_@ }
+fn putg_@() { gt_@ = T_@(new_@, 1) }
+fn ret_@(s: &T_@) -> fn() { return s.f }
+fn out_@(s: &T_@, d: &mut T_@) { d.f = s.f }
+fn runs_@(f: &fn(fn()), s: &T_@) { f(s.f) }
+fn pick_@(s: &T_@) -> &T_@ { return s }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ { let m = mark_@()
+ var s = T_@(new_@, 1)
+ putg_@()
+ byglob_@()
+ }
+ let z = new N_@(777)
+ seen_@() }
+### putgref
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+struct T_@ { f: fn(), n: u8 }
+struct TT_@ { t: &T_@, n: u8 }
+struct NF_@ { f: fn(), n: u8 } new unsafe tree_@
+var gt_@: T_@ = T_@(nop_@, 1)
+var gf_@: fn() = nop_@
+fn nop_@() { }
+fn byref_@(s: &T_@) { s.f() }
+fn bycopy_@(s: T_@) { s.f() }
+fn bylocal_@(s: &T_@) { let g = s.f
+ g() }
+fn byderef_@(s: &T_@) { let t = s.*
+ t.f() }
+fn byfn_@(s: &fn()) { s() }
+fn bymut_@(s: &mut T_@) { s.f() }
+fn byslice_@(s: []fn()) { s[0]() }
+fn byslicet_@(s: []T_@) { s[0].f() }
+fn bytwo_@(s: &TT_@) { s.t.f() }
+fn bycopy2_@(s: TT_@) { s.t.f() }
+fn bynode_@(s: Shared<NF_@>) { s.f() }
+fn byglob_@() { gt_@.f() }
+fn byglobf_@() { gf_@() }
+fn putt_@(s: &mut T_@) { s.f = new_@ }
+fn putg_@() { gt_@ = T_@(new_@, 1) }
+fn ret_@(s: &T_@) -> fn() { return s.f }
+fn out_@(s: &T_@, d: &mut T_@) { d.f = s.f }
+fn runs_@(f: &fn(fn()), s: &T_@) { f(s.f) }
+fn pick_@(s: &T_@) -> &T_@ { return s }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ { let m = mark_@()
+ var s = T_@(new_@, 1)
+ putg_@()
+ byref_@(&gt_@)
+ }
+ let z = new N_@(777)
+ seen_@() }
+### clo
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+struct T_@ { f: fn(), n: u8 }
+struct TT_@ { t: &T_@, n: u8 }
+struct NF_@ { f: fn(), n: u8 } new unsafe tree_@
+var gt_@: T_@ = T_@(nop_@, 1)
+var gf_@: fn() = nop_@
+fn nop_@() { }
+fn byref_@(s: &T_@) { s.f() }
+fn bycopy_@(s: T_@) { s.f() }
+fn bylocal_@(s: &T_@) { let g = s.f
+ g() }
+fn byderef_@(s: &T_@) { let t = s.*
+ t.f() }
+fn byfn_@(s: &fn()) { s() }
+fn bymut_@(s: &mut T_@) { s.f() }
+fn byslice_@(s: []fn()) { s[0]() }
+fn byslicet_@(s: []T_@) { s[0].f() }
+fn bytwo_@(s: &TT_@) { s.t.f() }
+fn bycopy2_@(s: TT_@) { s.t.f() }
+fn bynode_@(s: Shared<NF_@>) { s.f() }
+fn byglob_@() { gt_@.f() }
+fn byglobf_@() { gf_@() }
+fn putt_@(s: &mut T_@) { s.f = new_@ }
+fn putg_@() { gt_@ = T_@(new_@, 1) }
+fn ret_@(s: &T_@) -> fn() { return s.f }
+fn out_@(s: &T_@, d: &mut T_@) { d.f = s.f }
+fn runs_@(f: &fn(fn()), s: &T_@) { f(s.f) }
+fn pick_@(s: &T_@) -> &T_@ { return s }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ { let m = mark_@()
+ var s = T_@(new_@, 1)
+ let c = || s.f()
+ c()
+ }
+ let z = new N_@(777)
+ seen_@() }
+### cloref
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+struct T_@ { f: fn(), n: u8 }
+struct TT_@ { t: &T_@, n: u8 }
+struct NF_@ { f: fn(), n: u8 } new unsafe tree_@
+var gt_@: T_@ = T_@(nop_@, 1)
+var gf_@: fn() = nop_@
+fn nop_@() { }
+fn byref_@(s: &T_@) { s.f() }
+fn bycopy_@(s: T_@) { s.f() }
+fn bylocal_@(s: &T_@) { let g = s.f
+ g() }
+fn byderef_@(s: &T_@) { let t = s.*
+ t.f() }
+fn byfn_@(s: &fn()) { s() }
+fn bymut_@(s: &mut T_@) { s.f() }
+fn byslice_@(s: []fn()) { s[0]() }
+fn byslicet_@(s: []T_@) { s[0].f() }
+fn bytwo_@(s: &TT_@) { s.t.f() }
+fn bycopy2_@(s: TT_@) { s.t.f() }
+fn bynode_@(s: Shared<NF_@>) { s.f() }
+fn byglob_@() { gt_@.f() }
+fn byglobf_@() { gf_@() }
+fn putt_@(s: &mut T_@) { s.f = new_@ }
+fn putg_@() { gt_@ = T_@(new_@, 1) }
+fn ret_@(s: &T_@) -> fn() { return s.f }
+fn out_@(s: &T_@, d: &mut T_@) { d.f = s.f }
+fn runs_@(f: &fn(fn()), s: &T_@) { f(s.f) }
+fn pick_@(s: &T_@) -> &T_@ { return s }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ { let m = mark_@()
+ var s = T_@(new_@, 1)
+ let r = &s
+ runc_@(|| r.f())
+ }
+ let z = new N_@(777)
+ seen_@() }
+### runs
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+struct T_@ { f: fn(), n: u8 }
+struct TT_@ { t: &T_@, n: u8 }
+struct NF_@ { f: fn(), n: u8 } new unsafe tree_@
+var gt_@: T_@ = T_@(nop_@, 1)
+var gf_@: fn() = nop_@
+fn nop_@() { }
+fn byref_@(s: &T_@) { s.f() }
+fn bycopy_@(s: T_@) { s.f() }
+fn bylocal_@(s: &T_@) { let g = s.f
+ g() }
+fn byderef_@(s: &T_@) { let t = s.*
+ t.f() }
+fn byfn_@(s: &fn()) { s() }
+fn bymut_@(s: &mut T_@) { s.f() }
+fn byslice_@(s: []fn()) { s[0]() }
+fn byslicet_@(s: []T_@) { s[0].f() }
+fn bytwo_@(s: &TT_@) { s.t.f() }
+fn bycopy2_@(s: TT_@) { s.t.f() }
+fn bynode_@(s: Shared<NF_@>) { s.f() }
+fn byglob_@() { gt_@.f() }
+fn byglobf_@() { gf_@() }
+fn putt_@(s: &mut T_@) { s.f = new_@ }
+fn putg_@() { gt_@ = T_@(new_@, 1) }
+fn ret_@(s: &T_@) -> fn() { return s.f }
+fn out_@(s: &T_@, d: &mut T_@) { d.f = s.f }
+fn runs_@(f: &fn(fn()), s: &T_@) { f(s.f) }
+fn pick_@(s: &T_@) -> &T_@ { return s }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ { let m = mark_@()
+ var s = T_@(new_@, 1)
+ runs_@(|g| g(), &s)
+ }
+ let z = new N_@(777)
+ seen_@() }
+### pick
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+struct T_@ { f: fn(), n: u8 }
+struct TT_@ { t: &T_@, n: u8 }
+struct NF_@ { f: fn(), n: u8 } new unsafe tree_@
+var gt_@: T_@ = T_@(nop_@, 1)
+var gf_@: fn() = nop_@
+fn nop_@() { }
+fn byref_@(s: &T_@) { s.f() }
+fn bycopy_@(s: T_@) { s.f() }
+fn bylocal_@(s: &T_@) { let g = s.f
+ g() }
+fn byderef_@(s: &T_@) { let t = s.*
+ t.f() }
+fn byfn_@(s: &fn()) { s() }
+fn bymut_@(s: &mut T_@) { s.f() }
+fn byslice_@(s: []fn()) { s[0]() }
+fn byslicet_@(s: []T_@) { s[0].f() }
+fn bytwo_@(s: &TT_@) { s.t.f() }
+fn bycopy2_@(s: TT_@) { s.t.f() }
+fn bynode_@(s: Shared<NF_@>) { s.f() }
+fn byglob_@() { gt_@.f() }
+fn byglobf_@() { gf_@() }
+fn putt_@(s: &mut T_@) { s.f = new_@ }
+fn putg_@() { gt_@ = T_@(new_@, 1) }
+fn ret_@(s: &T_@) -> fn() { return s.f }
+fn out_@(s: &T_@, d: &mut T_@) { d.f = s.f }
+fn runs_@(f: &fn(fn()), s: &T_@) { f(s.f) }
+fn pick_@(s: &T_@) -> &T_@ { return s }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ { let m = mark_@()
+ var s = T_@(new_@, 1)
+ let r = pick_@(&s)
+ r.f()
+ }
+ let z = new N_@(777)
+ seen_@() }
+### pickref
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+struct T_@ { f: fn(), n: u8 }
+struct TT_@ { t: &T_@, n: u8 }
+struct NF_@ { f: fn(), n: u8 } new unsafe tree_@
+var gt_@: T_@ = T_@(nop_@, 1)
+var gf_@: fn() = nop_@
+fn nop_@() { }
+fn byref_@(s: &T_@) { s.f() }
+fn bycopy_@(s: T_@) { s.f() }
+fn bylocal_@(s: &T_@) { let g = s.f
+ g() }
+fn byderef_@(s: &T_@) { let t = s.*
+ t.f() }
+fn byfn_@(s: &fn()) { s() }
+fn bymut_@(s: &mut T_@) { s.f() }
+fn byslice_@(s: []fn()) { s[0]() }
+fn byslicet_@(s: []T_@) { s[0].f() }
+fn bytwo_@(s: &TT_@) { s.t.f() }
+fn bycopy2_@(s: TT_@) { s.t.f() }
+fn bynode_@(s: Shared<NF_@>) { s.f() }
+fn byglob_@() { gt_@.f() }
+fn byglobf_@() { gf_@() }
+fn putt_@(s: &mut T_@) { s.f = new_@ }
+fn putg_@() { gt_@ = T_@(new_@, 1) }
+fn ret_@(s: &T_@) -> fn() { return s.f }
+fn out_@(s: &T_@, d: &mut T_@) { d.f = s.f }
+fn runs_@(f: &fn(fn()), s: &T_@) { f(s.f) }
+fn pick_@(s: &T_@) -> &T_@ { return s }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ { let m = mark_@()
+ var s = T_@(new_@, 1)
+ byref_@(pick_@(&s))
+ }
+ let z = new N_@(777)
+ seen_@() }
+### node
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+struct T_@ { f: fn(), n: u8 }
+struct TT_@ { t: &T_@, n: u8 }
+struct NF_@ { f: fn(), n: u8 } new unsafe tree_@
+var gt_@: T_@ = T_@(nop_@, 1)
+var gf_@: fn() = nop_@
+fn nop_@() { }
+fn byref_@(s: &T_@) { s.f() }
+fn bycopy_@(s: T_@) { s.f() }
+fn bylocal_@(s: &T_@) { let g = s.f
+ g() }
+fn byderef_@(s: &T_@) { let t = s.*
+ t.f() }
+fn byfn_@(s: &fn()) { s() }
+fn bymut_@(s: &mut T_@) { s.f() }
+fn byslice_@(s: []fn()) { s[0]() }
+fn byslicet_@(s: []T_@) { s[0].f() }
+fn bytwo_@(s: &TT_@) { s.t.f() }
+fn bycopy2_@(s: TT_@) { s.t.f() }
+fn bynode_@(s: Shared<NF_@>) { s.f() }
+fn byglob_@() { gt_@.f() }
+fn byglobf_@() { gf_@() }
+fn putt_@(s: &mut T_@) { s.f = new_@ }
+fn putg_@() { gt_@ = T_@(new_@, 1) }
+fn ret_@(s: &T_@) -> fn() { return s.f }
+fn out_@(s: &T_@, d: &mut T_@) { d.f = s.f }
+fn runs_@(f: &fn(fn()), s: &T_@) { f(s.f) }
+fn pick_@(s: &T_@) -> &T_@ { return s }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ let q = new NF_@(new_@, 1)
+ { let m = mark_@()
+ q.f()
+ }
+ let z = new N_@(777)
+ seen_@() }
+### nodep
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+struct T_@ { f: fn(), n: u8 }
+struct TT_@ { t: &T_@, n: u8 }
+struct NF_@ { f: fn(), n: u8 } new unsafe tree_@
+var gt_@: T_@ = T_@(nop_@, 1)
+var gf_@: fn() = nop_@
+fn nop_@() { }
+fn byref_@(s: &T_@) { s.f() }
+fn bycopy_@(s: T_@) { s.f() }
+fn bylocal_@(s: &T_@) { let g = s.f
+ g() }
+fn byderef_@(s: &T_@) { let t = s.*
+ t.f() }
+fn byfn_@(s: &fn()) { s() }
+fn bymut_@(s: &mut T_@) { s.f() }
+fn byslice_@(s: []fn()) { s[0]() }
+fn byslicet_@(s: []T_@) { s[0].f() }
+fn bytwo_@(s: &TT_@) { s.t.f() }
+fn bycopy2_@(s: TT_@) { s.t.f() }
+fn bynode_@(s: Shared<NF_@>) { s.f() }
+fn byglob_@() { gt_@.f() }
+fn byglobf_@() { gf_@() }
+fn putt_@(s: &mut T_@) { s.f = new_@ }
+fn putg_@() { gt_@ = T_@(new_@, 1) }
+fn ret_@(s: &T_@) -> fn() { return s.f }
+fn out_@(s: &T_@, d: &mut T_@) { d.f = s.f }
+fn runs_@(f: &fn(fn()), s: &T_@) { f(s.f) }
+fn pick_@(s: &T_@) -> &T_@ { return s }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ let q = new NF_@(new_@, 1)
+ { let m = mark_@()
+ bynode_@(q)
+ }
+ let z = new N_@(777)
+ seen_@() }

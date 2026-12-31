@@ -1,0 +1,188 @@
+use arena
+let z4: [4]u8 = [7, 0, 0, 0]
+var room: [400]u8
+var trees: arena.Arena
+var other: arena.Arena
+var bad: bool
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+enum K { No, Num(u16), Two(u8, u8) }
+struct N { v: u16, line: [4]u8, next: Option<Shared<N>>, k: K } new unsafe tree
+struct E2 { v: u16, line: [4]u8 } new unsafe tree
+fn node(v: u16) -> Shared<N> { var l: [4]u8
+ l[0] = u8(v)
+ return new N(v, l, None, Num(v)) }
+fn mkmark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn wipe(m: arena.Mark) { arena.back(m) }
+fn letstay(m: arena.Mark) { arena.stay(m) }
+fn hold(m: arena.Mark) -> arena.Mark { return m }
+fn pass(n: Shared<N>) -> Shared<N> { return n }
+struct TM { f: fn() -> arena.Mark, n: u8 }
+struct TN { f: fn(u16) -> Shared<N>, n: u8 }
+struct TB { f: fn(arena.Mark), n: u8 }
+let gm: [1]fn() -> arena.Mark = [mkmark]
+let gn: [1]fn(u16) -> Shared<N> = [node]
+let gb: [1]fn(arena.Mark) = [wipe]
+let sm: TM = TM(mkmark, 0)
+let sn: TN = TN(node, 0)
+let sb: TB = TB(wipe, 0)
+var vm: [1]fn() -> arena.Mark = [mkmark]
+var vn: [1]fn(u16) -> Shared<N> = [node]
+var vb: [1]fn(arena.Mark) = [wipe]
+fn over() { }
+fn begin() { bad = false
+ trees = unsafe { arena.new(&mut room) } }
+fn at(x: Shared<N>) { if x.v != 7 { bad = true } }
+fn look(s: []u8) { if s[0] != 7 { bad = true } }
+fn look1(s: &[4]u8) { if s[0] != 7 { bad = true } }
+fn num(s: &u16) { if s.* != 7 { bad = true } }
+fn fresh() { for i in 0..3 { let q = node(99) } }
+fn low1() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn f1(f: fn() -> arena.Mark) -> arena.Mark { return f() }
+fn first(x: Shared<N>) -> []u8 { return x.line[..] }
+fn each(f: &fn()) { f() }
+fn got(f: &fn() -> Shared<N>) -> Shared<N> { return f() }
+fn gotm(f: &fn() -> arena.Mark) -> arena.Mark { return f() }
+fn getm(f: &fn(arena.Mark), m: arena.Mark) { f(m) }
+own struct F { n: u8 } drop shut
+fn shut(f: F) { let F(n) = f
+ print("-{n} ") }
+fn open(n: u8) -> F { return F(n) }
+fn eat(f: F) { }
+fn seef(f: &F) -> u8 { return f.n }
+enum V { A([]u8), B(u16) }
+var gs: []u8
+var kept: Option<Shared<N>>
+fn dirt() -> u16 { var d: [60]u8
+ for i in 0..60 { d[i] = 0x55 }
+ return u16(d[3]) }
+fn run(f: &fn()) { f() }
+fn fl() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn wl(l: &mut [..4][]u8, n: usize) -> usize { l.* = fl()
+ return n }
+struct W { w: [2][]u8 }
+fn fw() -> [..4]W { var l: [..4]W = []
+ return l }
+fn ww(l: &mut [..4]W, n: usize) -> usize { l.* = fw()
+ return n }
+fn mw() -> W { var w: [2][]u8
+ return W(w) }
+let ns: [3]u8 = [7, 7, 7]
+%%
+### R1 値がある時だけ使う
+fn t_@(c9: bool) { begin()
+ let f = open(1)
+ eat(f)
+ eat(f)
+ if bad { print("BAD ") }
+ print("ok ") }
+### R2 持ち主は1か所にだけ
+fn t_@(c9: bool) { begin()
+ var a: [2]Option<F>
+ a[0] = Some(open(1))
+ let b = a[0]
+ let c = a[0]
+ if bad { print("BAD ") }
+ print("ok ") }
+### R3 先が終わった後は使わない
+fn t_@(c9: bool) { begin()
+ var s: []u8 = "abc"
+ if c9 { var l: [4]u8
+  s = l[..] }
+ look(s)
+ if bad { print("BAD ") }
+ print("ok ") }
+### R4 見ている物の形を替えない
+fn t_@(c9: bool) { begin()
+ var v = A("abc")
+ if let A(ref s) = v { v = B(9)
+  look(s.*) }
+ if bad { print("BAD ") }
+ print("ok ") }
+### R4b リストを丸ごと替えない
+fn t_@(c9: bool) { begin()
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let s = l[..]
+ l = fl()
+ look(s[0])
+ if bad { print("BAD ") }
+ print("ok ") }
+### R5 印が戻した後のノード
+fn t_@(c9: bool) { begin()
+ let m = mkmark()
+ let n = node(7)
+ arena.back(m)
+ fresh()
+ at(n)
+ if bad { print("BAD ") }
+ print("ok ") }
+### R5b 印の前に、グローバルにしまう
+fn t_@(c9: bool) { begin()
+ let m = mkmark()
+ kept = Some(node(7))
+ arena.back(m)
+ fresh()
+ if let Some(n) = kept { at(n) }
+ if bad { print("BAD ") }
+ print("ok ") }
+### R6 長く生きる所にしまわない
+fn setg_@() { var l: [4]u8
+ gs = l[..] }
+fn t_@(c9: bool) { begin()
+ setg_@()
+ look(gs)
+ if bad { print("BAD ") }
+ print("ok ") }
+### R7 結果は中の変数を見ない
+fn loc_@() -> []u8 { var l: [4]u8
+ return l[..] }
+fn t_@(c9: bool) { begin()
+ let s = loc_@()
+ let _ = dirt()
+ look(s)
+ if bad { print("BAD ") }
+ print("ok ") }
+### R8 呼んだ先がする事を見る
+fn lon_@(a: &mut []u8, b: []u8) { a.* = b }
+fn t_@(c9: bool) { begin()
+ var s: []u8 = "abc"
+ if c9 { var l: [4]u8
+  lon_@(&mut s, l[..]) }
+ look(s)
+ if bad { print("BAD ") }
+ print("ok ") }
+### R9 ループの前の回
+fn t_@(c9: bool) { begin()
+ var s: []u8 = "abc"
+ for i in 0..3 { var l: [4]u8
+  look(s)
+  s = l[..] }
+ if bad { print("BAD ") }
+ print("ok ") }
+### R10 クロージャが使う物
+fn t_@(c9: bool) { begin()
+ var l: [..4][]u8 = []
+ l.push("abc")
+ l.push("abc")
+ let p = &mut l
+ run(|| { let s = l[..]
+  p.* = fl()
+  look(s[1]) })
+ if bad { print("BAD ") }
+ print("ok ") }
+### R11 住所が先
+fn t_@(c9: bool) { begin()
+ var l: [..4]W = []
+ l.push(mw())
+ let s = l[0].w[ww(&mut l, 1)]
+ look(s)
+ if bad { print("BAD ") }
+ print("ok ") }
+### R12 チェーンの値を使う前に終わらせない
+fn t_@(c9: bool) { begin()
+ for n in ns.map(|x| { let m = mkmark()
+  node(u16(x)) }) { fresh()
+  at(n) }
+ if bad { print("BAD ") }
+ print("ok ") }

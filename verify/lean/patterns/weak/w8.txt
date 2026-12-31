@@ -1,0 +1,55 @@
+### 51c replace
+enum Q { A([2]u8), B(u16) }
+let z2: [2]u8 = [7, 7]
+var room: [300]u8
+var low: usize = 300
+fn take(n: usize) -> *u8 { low -= n
+ return (&mut room[low]) as *u8 }
+struct N { q: &mut Q } new unsafe take
+var g: Q
+var h: Q
+fn see(s: []u8) { print("{s[0]} ") }
+fn main() { g = A(z2)
+ let x = new N(&mut g)
+ var s: []u8 = "x"
+ if let A(ref w) = g { s = w[..] }
+ let p = replace(&mut x.q, &mut h)
+ p.* = B(9)
+ see(s) }
+### 51d a function shows what is in a node
+use arena
+let z4: [4]u8 = [7, 0, 0, 0]
+let y4: [4]u8 = [85, 85, 85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct N { line: [4]u8, s: []u8 } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn get(x: Shared<N>) -> []u8 { return x.s }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let x = new N(z4, "x")
+ let m = mark()
+ let y = new N(z4, "y")
+ x.s = y.line[..]
+ let s = get(x)
+ arena.back(m)
+ let z = new N(y4, "z")
+ print("{s[0]}") }
+### 51e the same without a function
+use arena
+let z4: [4]u8 = [7, 0, 0, 0]
+let y4: [4]u8 = [85, 85, 85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct N { line: [4]u8, s: []u8 } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let x = new N(z4, "x")
+ let m = mark()
+ let y = new N(z4, "y")
+ x.s = y.line[..]
+ let s = x.s
+ arena.back(m)
+ let z = new N(y4, "z")
+ print("{s[0]}") }

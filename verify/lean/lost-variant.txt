@@ -1,0 +1,1522 @@
+use arena
+use mem
+fn begin() { }
+fn over() { }
+var bad: bool
+%%
+### set 
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match &e { O_@.B => {
+ set_@(&mut e)
+ }, O_@.A(m) => { } }
+ }
+### own set 
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match e { O_@.B => {
+ set_@(&mut e)
+ }, O_@.A(m) => { } }
+ }
+### iflet set 
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { } else {
+ set_@(&mut e)
+ }
+ }
+### after set 
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { return } else { }
+ set_@(&mut e)
+
+ }
+### set drop
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match &e { O_@.B => {
+ set_@(&mut e)
+ drop(e)
+ }, O_@.A(m) => { } }
+ }
+### own set drop
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match e { O_@.B => {
+ set_@(&mut e)
+ drop(e)
+ }, O_@.A(m) => { } }
+ }
+### iflet set drop
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { } else {
+ set_@(&mut e)
+ drop(e)
+ }
+ }
+### after set drop
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { return } else { }
+ set_@(&mut e)
+ drop(e)
+
+ }
+### set again
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match &e { O_@.B => {
+ set_@(&mut e)
+ e = O_@.B
+ }, O_@.A(m) => { } }
+ }
+### own set again
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match e { O_@.B => {
+ set_@(&mut e)
+ e = O_@.B
+ }, O_@.A(m) => { } }
+ }
+### iflet set again
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { } else {
+ set_@(&mut e)
+ e = O_@.B
+ }
+ }
+### after set again
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { return } else { }
+ set_@(&mut e)
+ e = O_@.B
+
+ }
+### set eat
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match &e { O_@.B => {
+ set_@(&mut e)
+ eat_@(e)
+ }, O_@.A(m) => { } }
+ }
+### own set eat
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match e { O_@.B => {
+ set_@(&mut e)
+ eat_@(e)
+ }, O_@.A(m) => { } }
+ }
+### iflet set eat
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { } else {
+ set_@(&mut e)
+ eat_@(e)
+ }
+ }
+### after set eat
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { return } else { }
+ set_@(&mut e)
+ eat_@(e)
+
+ }
+### repl 
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match &e { O_@.B => {
+ let w = replace(&mut e, O_@.A(mark_@()))
+ }, O_@.A(m) => { } }
+ }
+### own repl 
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match e { O_@.B => {
+ let w = replace(&mut e, O_@.A(mark_@()))
+ }, O_@.A(m) => { } }
+ }
+### iflet repl 
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { } else {
+ let w = replace(&mut e, O_@.A(mark_@()))
+ }
+ }
+### after repl 
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { return } else { }
+ let w = replace(&mut e, O_@.A(mark_@()))
+
+ }
+### repl drop
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match &e { O_@.B => {
+ let w = replace(&mut e, O_@.A(mark_@()))
+ drop(e)
+ }, O_@.A(m) => { } }
+ }
+### own repl drop
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match e { O_@.B => {
+ let w = replace(&mut e, O_@.A(mark_@()))
+ drop(e)
+ }, O_@.A(m) => { } }
+ }
+### iflet repl drop
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { } else {
+ let w = replace(&mut e, O_@.A(mark_@()))
+ drop(e)
+ }
+ }
+### after repl drop
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { return } else { }
+ let w = replace(&mut e, O_@.A(mark_@()))
+ drop(e)
+
+ }
+### repl again
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match &e { O_@.B => {
+ let w = replace(&mut e, O_@.A(mark_@()))
+ e = O_@.B
+ }, O_@.A(m) => { } }
+ }
+### own repl again
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match e { O_@.B => {
+ let w = replace(&mut e, O_@.A(mark_@()))
+ e = O_@.B
+ }, O_@.A(m) => { } }
+ }
+### iflet repl again
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { } else {
+ let w = replace(&mut e, O_@.A(mark_@()))
+ e = O_@.B
+ }
+ }
+### after repl again
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { return } else { }
+ let w = replace(&mut e, O_@.A(mark_@()))
+ e = O_@.B
+
+ }
+### repl eat
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match &e { O_@.B => {
+ let w = replace(&mut e, O_@.A(mark_@()))
+ eat_@(e)
+ }, O_@.A(m) => { } }
+ }
+### own repl eat
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match e { O_@.B => {
+ let w = replace(&mut e, O_@.A(mark_@()))
+ eat_@(e)
+ }, O_@.A(m) => { } }
+ }
+### iflet repl eat
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { } else {
+ let w = replace(&mut e, O_@.A(mark_@()))
+ eat_@(e)
+ }
+ }
+### after repl eat
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { return } else { }
+ let w = replace(&mut e, O_@.A(mark_@()))
+ eat_@(e)
+
+ }
+### assign 
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match &e { O_@.B => {
+ e = O_@.A(mark_@())
+ }, O_@.A(m) => { } }
+ }
+### own assign 
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match e { O_@.B => {
+ e = O_@.A(mark_@())
+ }, O_@.A(m) => { } }
+ }
+### iflet assign 
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { } else {
+ e = O_@.A(mark_@())
+ }
+ }
+### after assign 
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { return } else { }
+ e = O_@.A(mark_@())
+
+ }
+### assign drop
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match &e { O_@.B => {
+ e = O_@.A(mark_@())
+ drop(e)
+ }, O_@.A(m) => { } }
+ }
+### own assign drop
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match e { O_@.B => {
+ e = O_@.A(mark_@())
+ drop(e)
+ }, O_@.A(m) => { } }
+ }
+### iflet assign drop
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { } else {
+ e = O_@.A(mark_@())
+ drop(e)
+ }
+ }
+### after assign drop
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { return } else { }
+ e = O_@.A(mark_@())
+ drop(e)
+
+ }
+### assign again
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match &e { O_@.B => {
+ e = O_@.A(mark_@())
+ e = O_@.B
+ }, O_@.A(m) => { } }
+ }
+### own assign again
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match e { O_@.B => {
+ e = O_@.A(mark_@())
+ e = O_@.B
+ }, O_@.A(m) => { } }
+ }
+### iflet assign again
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { } else {
+ e = O_@.A(mark_@())
+ e = O_@.B
+ }
+ }
+### after assign again
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { return } else { }
+ e = O_@.A(mark_@())
+ e = O_@.B
+
+ }
+### assign eat
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match &e { O_@.B => {
+ e = O_@.A(mark_@())
+ eat_@(e)
+ }, O_@.A(m) => { } }
+ }
+### own assign eat
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match e { O_@.B => {
+ e = O_@.A(mark_@())
+ eat_@(e)
+ }, O_@.A(m) => { } }
+ }
+### iflet assign eat
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { } else {
+ e = O_@.A(mark_@())
+ eat_@(e)
+ }
+ }
+### after assign eat
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { return } else { }
+ e = O_@.A(mark_@())
+ eat_@(e)
+
+ }
+### clo 
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match &e { O_@.B => {
+ run_@(|| { let w = replace(&mut e, O_@.A(mark_@())) })
+ }, O_@.A(m) => { } }
+ }
+### own clo 
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match e { O_@.B => {
+ run_@(|| { let w = replace(&mut e, O_@.A(mark_@())) })
+ }, O_@.A(m) => { } }
+ }
+### iflet clo 
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { } else {
+ run_@(|| { let w = replace(&mut e, O_@.A(mark_@())) })
+ }
+ }
+### after clo 
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { return } else { }
+ run_@(|| { let w = replace(&mut e, O_@.A(mark_@())) })
+
+ }
+### clo drop
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match &e { O_@.B => {
+ run_@(|| { let w = replace(&mut e, O_@.A(mark_@())) })
+ drop(e)
+ }, O_@.A(m) => { } }
+ }
+### own clo drop
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match e { O_@.B => {
+ run_@(|| { let w = replace(&mut e, O_@.A(mark_@())) })
+ drop(e)
+ }, O_@.A(m) => { } }
+ }
+### iflet clo drop
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { } else {
+ run_@(|| { let w = replace(&mut e, O_@.A(mark_@())) })
+ drop(e)
+ }
+ }
+### after clo drop
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { return } else { }
+ run_@(|| { let w = replace(&mut e, O_@.A(mark_@())) })
+ drop(e)
+
+ }
+### clo again
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match &e { O_@.B => {
+ run_@(|| { let w = replace(&mut e, O_@.A(mark_@())) })
+ e = O_@.B
+ }, O_@.A(m) => { } }
+ }
+### own clo again
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match e { O_@.B => {
+ run_@(|| { let w = replace(&mut e, O_@.A(mark_@())) })
+ e = O_@.B
+ }, O_@.A(m) => { } }
+ }
+### iflet clo again
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { } else {
+ run_@(|| { let w = replace(&mut e, O_@.A(mark_@())) })
+ e = O_@.B
+ }
+ }
+### after clo again
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { return } else { }
+ run_@(|| { let w = replace(&mut e, O_@.A(mark_@())) })
+ e = O_@.B
+
+ }
+### clo eat
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match &e { O_@.B => {
+ run_@(|| { let w = replace(&mut e, O_@.A(mark_@())) })
+ eat_@(e)
+ }, O_@.A(m) => { } }
+ }
+### own clo eat
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match e { O_@.B => {
+ run_@(|| { let w = replace(&mut e, O_@.A(mark_@())) })
+ eat_@(e)
+ }, O_@.A(m) => { } }
+ }
+### iflet clo eat
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { } else {
+ run_@(|| { let w = replace(&mut e, O_@.A(mark_@())) })
+ eat_@(e)
+ }
+ }
+### after clo eat
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { return } else { }
+ run_@(|| { let w = replace(&mut e, O_@.A(mark_@())) })
+ eat_@(e)
+
+ }
+### ref 
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match &e { O_@.B => {
+ let r = &mut e
+ let w = replace(r, O_@.A(mark_@()))
+ }, O_@.A(m) => { } }
+ }
+### own ref 
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match e { O_@.B => {
+ let r = &mut e
+ let w = replace(r, O_@.A(mark_@()))
+ }, O_@.A(m) => { } }
+ }
+### iflet ref 
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { } else {
+ let r = &mut e
+ let w = replace(r, O_@.A(mark_@()))
+ }
+ }
+### after ref 
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { return } else { }
+ let r = &mut e
+ let w = replace(r, O_@.A(mark_@()))
+
+ }
+### ref drop
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match &e { O_@.B => {
+ let r = &mut e
+ let w = replace(r, O_@.A(mark_@()))
+ drop(e)
+ }, O_@.A(m) => { } }
+ }
+### own ref drop
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match e { O_@.B => {
+ let r = &mut e
+ let w = replace(r, O_@.A(mark_@()))
+ drop(e)
+ }, O_@.A(m) => { } }
+ }
+### iflet ref drop
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { } else {
+ let r = &mut e
+ let w = replace(r, O_@.A(mark_@()))
+ drop(e)
+ }
+ }
+### after ref drop
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { return } else { }
+ let r = &mut e
+ let w = replace(r, O_@.A(mark_@()))
+ drop(e)
+
+ }
+### ref again
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match &e { O_@.B => {
+ let r = &mut e
+ let w = replace(r, O_@.A(mark_@()))
+ e = O_@.B
+ }, O_@.A(m) => { } }
+ }
+### own ref again
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match e { O_@.B => {
+ let r = &mut e
+ let w = replace(r, O_@.A(mark_@()))
+ e = O_@.B
+ }, O_@.A(m) => { } }
+ }
+### iflet ref again
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { } else {
+ let r = &mut e
+ let w = replace(r, O_@.A(mark_@()))
+ e = O_@.B
+ }
+ }
+### after ref again
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { return } else { }
+ let r = &mut e
+ let w = replace(r, O_@.A(mark_@()))
+ e = O_@.B
+
+ }
+### ref eat
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match &e { O_@.B => {
+ let r = &mut e
+ let w = replace(r, O_@.A(mark_@()))
+ eat_@(e)
+ }, O_@.A(m) => { } }
+ }
+### own ref eat
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ match e { O_@.B => {
+ let r = &mut e
+ let w = replace(r, O_@.A(mark_@()))
+ eat_@(e)
+ }, O_@.A(m) => { } }
+ }
+### iflet ref eat
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { } else {
+ let r = &mut e
+ let w = replace(r, O_@.A(mark_@()))
+ eat_@(e)
+ }
+ }
+### after ref eat
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+enum O_@ { A(arena.Mark), B }
+struct H_@ { o: O_@, n: u8 }
+fn set_@(e: &mut O_@) { let was = replace(e, O_@.A(mark_@())) }
+fn seth_@(e: &mut H_@) { let was = replace(&mut e.o, O_@.A(mark_@())) }
+fn run_@(f: &fn()) { f() }
+fn eat_@(o: O_@) { }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+  var e = O_@.B
+ if let O_@.A(m) = e { return } else { }
+ let r = &mut e
+ let w = replace(r, O_@.A(mark_@()))
+ eat_@(e)
+
+ }

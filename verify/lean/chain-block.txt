@@ -1,0 +1,186 @@
+use arena
+let z4: [4]u8 = [7, 0, 0, 0]
+var room: [400]u8
+var trees: arena.Arena
+var other: arena.Arena
+var bad: bool
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+enum K { No, Num(u16), Two(u8, u8) }
+struct N { v: u16, line: [4]u8, next: Option<Shared<N>>, k: K } new unsafe tree
+struct E2 { v: u16, line: [4]u8 } new unsafe tree
+fn node(v: u16) -> Shared<N> { var l: [4]u8
+ l[0] = u8(v)
+ return new N(v, l, None, Num(v)) }
+fn mkmark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn wipe(m: arena.Mark) { arena.back(m) }
+fn letstay(m: arena.Mark) { arena.stay(m) }
+fn hold(m: arena.Mark) -> arena.Mark { return m }
+fn pass(n: Shared<N>) -> Shared<N> { return n }
+struct TM { f: fn() -> arena.Mark, n: u8 }
+struct TN { f: fn(u16) -> Shared<N>, n: u8 }
+struct TB { f: fn(arena.Mark), n: u8 }
+let gm: [1]fn() -> arena.Mark = [mkmark]
+let gn: [1]fn(u16) -> Shared<N> = [node]
+let gb: [1]fn(arena.Mark) = [wipe]
+let sm: TM = TM(mkmark, 0)
+let sn: TN = TN(node, 0)
+let sb: TB = TB(wipe, 0)
+var vm: [1]fn() -> arena.Mark = [mkmark]
+var vn: [1]fn(u16) -> Shared<N> = [node]
+var vb: [1]fn(arena.Mark) = [wipe]
+fn over() { }
+fn begin() { bad = false
+ trees = unsafe { arena.new(&mut room) } }
+fn at(x: Shared<N>) { if x.v != 7 { bad = true } }
+fn look(s: []u8) { if s[0] != 7 { bad = true } }
+fn look1(s: &[4]u8) { if s[0] != 7 { bad = true } }
+fn num(s: &u16) { if s.* != 7 { bad = true } }
+fn fresh() { for i in 0..3 { let q = node(99) } }
+fn low1() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn f1(f: fn() -> arena.Mark) -> arena.Mark { return f() }
+fn first(x: Shared<N>) -> []u8 { return x.line[..] }
+fn each(f: &fn()) { f() }
+fn got(f: &fn() -> Shared<N>) -> Shared<N> { return f() }
+fn gotm(f: &fn() -> arena.Mark) -> arena.Mark { return f() }
+fn getm(f: &fn(arena.Mark), m: arena.Mark) { f(m) }
+let ns: [3]u8 = [7, 7, 7]
+%%
+### view of local
+fn t_@(c9: bool) { begin()
+ for s in ns.map(|x| { var l: [4]u8
+  l[0] = x
+  l[..] }) { let q = 5
+  look(s) }
+ if bad { print("BAD ") }
+ print("ok ") }
+### ref of local
+fn t_@(c9: bool) { begin()
+ for s in ns.map(|x| { let y = u16(x)
+  &y }) { let q = u16(5)
+  num(s) }
+ if bad { print("BAD ") }
+ print("ok ") }
+### node behind mark
+fn t_@(c9: bool) { begin()
+ for n in ns.map(|x| { let m = mkmark()
+  node(u16(x)) }) { fresh()
+  at(n) }
+ if bad { print("BAD ") }
+ print("ok ") }
+### node behind mark some
+fn t_@(c9: bool) { begin()
+ for n in ns.map(|x| { let m = mkmark()
+  Some(node(u16(x))) }) { fresh()
+  if let Some(k) = n { at(k) } }
+ if bad { print("BAD ") }
+ print("ok ") }
+### fold node behind mark
+fn t_@(c9: bool) { begin()
+ let n = ns.fold(node(7), |a, x| { let m = mkmark()
+  node(u16(x)) })
+ fresh()
+ at(n)
+ if bad { print("BAD ") }
+ print("ok ") }
+### mark out
+fn t_@(c9: bool) { begin()
+ for m in ns.map(|x| { let n = node(7)
+  mkmark() }) { let k = node(7)
+  at(k) }
+ if bad { print("BAD ") }
+ print("ok ") }
+### mark out plain
+fn t_@(c9: bool) { begin()
+ for m in ns.map(|x| mkmark()) { let k = node(7)
+  at(k) }
+ if bad { print("BAD ") }
+ print("ok ") }
+### find behind mark
+fn t_@(c9: bool) { begin()
+ let r = ns.map(|x| { let m = mkmark()
+  node(u16(x)) }).any(|n| { fresh()
+  at(n)
+  n.v == 0 })
+ if bad { print("BAD ") }
+ print("ok ") }
+### filter behind mark
+fn t_@(c9: bool) { begin()
+ for n in ns.map(|x| node(u16(x))).filter(|n| { let m = mkmark()
+  fresh()
+  true }) { fresh()
+  at(n) }
+ if bad { print("BAD ") }
+ print("ok ") }
+### view of local fold
+fn t_@(c9: bool) { begin()
+ let s = ns.fold("abc", |a, x| { var l: [4]u8
+  l[0] = x
+  l[..] })
+ fresh()
+ look(s)
+ if bad { print("BAD ") }
+ print("ok ") }
+### good node
+fn t_@(c9: bool) { begin()
+ for n in ns.map(|x| node(u16(x))) { fresh()
+  at(n) }
+ if bad { print("BAD ") }
+ print("ok ") }
+### c node block
+fn t_@(c9: bool) { begin()
+ let n = if c9 { let m = mkmark()
+  node(7) } else { node(7) }
+ fresh()
+ at(n)
+ if bad { print("BAD ") }
+ print("ok ") }
+### c node after
+fn t_@(c9: bool) { begin()
+ var n = node(7)
+ if c9 { let m = mkmark()
+  n = node(7) }
+ fresh()
+ at(n)
+ if bad { print("BAD ") }
+ print("ok ") }
+### c view
+fn t_@(c9: bool) { begin()
+ let s = if c9 { var l: [4]u8
+  l[0] = 7
+  l[..] } else { "abc" }
+ let q = 5
+ look(s)
+ if bad { print("BAD ") }
+ print("ok ") }
+### l node chain
+fn t_@(c9: bool) { begin()
+ for n in ns.map(|x| { let m = arena.mark(&mut trees)
+  new N(u16(x), [x, 0, 0, 0], None, No) }) { fresh()
+  at(n) }
+ if bad { print("BAD ") }
+ print("ok ") }
+### l node block
+fn t_@(c9: bool) { begin()
+ let n = if c9 { let m = unsafe { arena.mark(&mut trees) }
+  node(7) } else { node(7) }
+ fresh()
+ at(n)
+ if bad { print("BAD ") }
+ print("ok ") }
+### l unsafe chain
+fn t_@(c9: bool) { begin()
+ for n in ns.map(|x| { let m = unsafe { arena.mark(&mut trees) }
+  node(u16(x)) }) { fresh()
+  at(n) }
+ if bad { print("BAD ") }
+ print("ok ") }
+### view reuse
+fn t_@(c9: bool) { begin()
+ for s in ns.map(|x| { var l: [4]u8
+  l[0] = x
+  l[..] }) { var z: [4]u8
+  for i in 0..4 { z[i] = 9 }
+  look(s)
+  look(z[..]) }
+ if bad { print("BAD ") }
+ print("ok ") }

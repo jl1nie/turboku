@@ -1,0 +1,50 @@
+// Places: a root, and the steps from there.
+use room
+
+pub enum Root { Var(u8), Global(u16) }
+pub enum Step { Part(u16, u16), Elem, To(u8), In(u8, u8) }
+// Vec that is made once and then only read: a slice in the room. `clone` is a copy of the slice.
+pub struct Place { root: Root, way: []Step, ty: u8 } new unsafe room.take
+fn steps(n: usize) -> []mut Step from static { return unsafe { &mut (room.take(n * sizeof(Step)) as *Step)[0..n] } }
+pub fn var_(v: u8, ty: u8) -> Shared<Place> { return new Place(Var(v), steps(0), ty) }
+pub fn then(p: Shared<Place>, s: Step, ty: u8) -> Shared<Place> {
+    let to = steps(p.way.len + 1)
+    for i in 0..p.way.len { to[i] = p.way[i] }
+    to[p.way.len] = s
+    return new Place(p.root, to, ty)
+}
+// matches!(..) and derive(PartialEq): a function with every kind written out.
+pub fn same_root(a: Root, b: Root) -> bool {
+    match a {
+        Var(v) => if let Var(w) = b { return v == w }
+        Global(g) => if let Global(h) = b { return g == h }
+    }
+    return false
+}
+pub fn is_to(s: Step) -> bool {
+    return match s {
+        To(_) => true
+        Part(_, _) | Elem | In(_, _) => false
+    }
+}
+pub fn all_of(p: Shared<Place>) -> Option<u8> {
+    if p.way.len == 0 && let Var(v) = p.root { return Some(v) }
+    return None
+}
+// zip, any, rposition.
+pub fn apart(a: Shared<Place>, b: Shared<Place>) -> bool {
+    for i in 0..min(a.way.len, b.way.len) {
+        let (x, y) = (a.way[i], b.way[i])
+        let no = match x {
+            Part(f, t) => if let Part(g, u) = y { t <= g || u <= f } else { false }
+            In(k, f) => if let In(n, g) = y { k == n && f != g } else { false }
+            Elem | To(_) => false
+        }
+        if no { return true }
+    }
+    return false
+}
+pub fn last_to(p: Shared<Place>) -> Option<usize> {
+    for i in (0..p.way.len).rev() { if is_to(p.way[i]) { return Some(i) } }
+    return None
+}

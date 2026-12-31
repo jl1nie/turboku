@@ -1,0 +1,26 @@
+use arena
+struct Node { v: u16, next: Option<Shared<Node>> } new unsafe tree
+var trees: Option<arena.Arena>
+var room: [6000]u8
+fn tree(n: usize) -> *u8 {
+    if let Some(ref mut a) = trees { return arena.take(a, n) }
+    panic("no room yet")
+}
+fn main() {
+    unsafe { trees = Some(arena.new(&mut room)) }
+    var sum: u16 = 0
+    for t in 0..20 {
+        let m = unsafe { marked() }
+        var first: Option<Shared<Node>> = None
+        for i in 0..u16(1000) { first = Some(new Node(i, first)) }
+        while let Some(n) = first {
+            sum += n.v
+            first = n.next
+        }
+    }
+    print("{sum}\n")
+}
+unsafe fn marked() -> arena.Mark {
+    if let Some(ref mut a) = trees { return unsafe { arena.mark(a) } }
+    panic("no room yet")
+}

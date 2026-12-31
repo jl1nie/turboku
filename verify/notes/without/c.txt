@@ -1,0 +1,133 @@
+var gb: [4]u8
+fn c() -> bool { return true }
+fn see(s: []u8) { print("{s[0]}") }
+fn gv() -> []u8 { return gb[..] }
+fn no() -> []u8 { return "abc" }
+struct Q { s: []mut u8, n: u8 }
+fn call(f: &fn()) { f() }
+fn get(f: &fn() -> []u8) -> []u8 { return f() }
+fn pass(f: &fn()) { call(&f) }
+own struct O { s: []u8 } drop shut
+fn shut(o: O) { let O(s) = o
+ see(s) }
+own struct W { n: u8 } drop wipe
+fn wipe(w: W) { let W(n) = w
+ gb[0] = n }
+fn lendw(s: []mut u8) -> []mut u8 { return &mut s[..] }
+fn put(q: &mut Q) { q.s[0] = 1 }
+fn chb() { gb[0] = 2 }
+%%
+### value gives
+fn main() { let f = if c() { gv } else { no }
+ let s = f()
+ gb[0] = 1
+ see(s) }
+### value gives call
+fn main() { let f = if c() { gv } else { no }
+ let s = f()
+ chb()
+ see(s) }
+### closure gives
+fn main() { let s = get(|| gb[..])
+ gb[0] = 1
+ see(s) }
+### param calls
+fn f(g: &fn()) { let s = gb[..]
+ g()
+ see(s) }
+fn main() { f(|| { gb[0] = 1 }) }
+### param calls deep
+fn f(g: &fn()) { let s = gb[..]
+ pass(&g)
+ see(s) }
+fn main() { f(|| { gb[0] = 1 }) }
+### owner end
+fn main() { let s = gb[..]
+ if c() { let w = W(1)
+ }
+ see(s) }
+### owner looks
+fn main() { var a: [4]u8
+ let o = O(a[..])
+ a[0] = 1 }
+### owner overwritten
+fn main() { let s = gb[..]
+ var w = W(1)
+ w = W(2)
+ see(s) }
+### write view then read
+fn main() { var a: [4]u8
+ let s = &mut a[..]
+ see(a[..])
+ s[0] = 1 }
+### twice same function
+fn main() { var a: [4]u8
+ let s = lendw(&mut a[..])
+ let t = lendw(&mut a[..])
+ s[0] = 1
+ t[0] = 1 }
+### behind read
+fn f(q: &Q) { q.s[0] = 1 }
+fn main() { var a: [4]u8
+ let q = Q(&mut a[..], 1)
+ f(&q) }
+### closure two
+fn main() { var a: [4]u8
+ let s = &mut a[..]
+ call(|| { s[0] = 1
+  see(a[..]) }) }
+### give in loop
+fn eat(w: W) { }
+fn main() { let w = W(1)
+ while c() { eat(w) } }
+### give maybe
+fn eat(w: W) { }
+fn main() { let w = W(1)
+ if c() { eat(w) }
+ eat(w) }
+### give both
+fn eat(w: W) -> bool { return true }
+fn main() { let w = W(1)
+ if c() && eat(w) { see("a") } }
+### give twice
+fn eat(w: W, n: u8) { }
+fn main() { let w = W(1)
+ eat(w, w.n) }
+### give in closure
+fn eat(w: W) { }
+fn main() { let w = W(1)
+ call(|| eat(w)) }
+### give from field
+struct P { w: W, n: u8 }
+fn eat(w: W) { }
+fn main() { let p = P(W(1), 1)
+ eat(p.w) }
+### out of block
+fn main() { var s: []u8 = "abc"
+ if c() { var a: [4]u8
+  s = a[..] }
+ see(s) }
+### out by break
+fn main() { var s: []u8 = "abc"
+ loop { var a: [4]u8
+  s = a[..]
+  break }
+ see(s) }
+### return local
+fn f() -> []u8 { var a: [4]u8
+ return a[..] }
+fn main() { see(f()) }
+### global keeps
+var gs: []u8
+fn f(s: []u8) { gs = s }
+fn main() { var a: [4]u8
+ f(a[..]) }
+### closure keeps
+fn main() { var s: []u8 = "abc"
+ var a: [4]u8
+ call(|| { var b: [4]u8
+  s = b[..] })
+ see(s) }
+### from wrong
+fn f(a: []u8, b: []u8) -> []u8 from a { return b }
+fn main() { see(f("a", "b")) }

@@ -1,0 +1,1237 @@
+back borrow kept walk.rest 418
+back decl taken heads.types_of 190
+back decl taken value.elements 1484
+back gen kept main 4903
+back gen taken main 2782
+back gen2 kept gen.best 81783
+back gen2 kept gen.only_x 5214
+back gen2 kept gen.turns 3886
+back gen2 kept main 4450
+back gen2 taken gen.best 88178
+back gen2 taken gen.turns 3582
+back gen2 taken main 2707
+back lower taken again 12
+back lower taken bounds.join_to 6076
+back lower taken bounds.look 3656
+back lower taken bounds.loop_ 2518
+back lower taken bounds.stmt 12360
+back lower taken bounds.test 2320
+back lower taken bounds.visit 5588
+back lower taken check.arms 3492
+back lower taken check.function 1858
+back lower taken check.maybe 1192
+back lower taken check.turns 1096
+back lower taken record 12052
+back opt kept main 11560
+back opt kept write 9806
+back opt taken main 7212
+back opt taken write 5414
+back parse taken stmt.cases 374
+left gen kept main fun.life+0 102
+left gen kept main mem.first+0 4903
+left gen taken main fun.params+0 2231
+left gen taken main fun.vars+0 2574
+left gen taken main gen.held+0 51
+left gen taken main gen.written+0 1780
+left gen taken main out.ahead+0 351
+left gen taken main out.leave+0 2709
+left gen taken main out.leave+1 11
+left gen2 kept gen.best K by gen.snap 103
+left gen2 kept gen.best K by gen.turn 79
+left gen2 kept gen.best K by known.copy 271
+left gen2 kept gen.best N by fun.block 1467
+left gen2 kept gen.best N by fun.call 776
+left gen2 kept gen.best N by fun.call_two 178
+left gen2 kept gen.best N by fun.function 208
+left gen2 kept gen.best N by fun.items 400
+left gen2 kept gen.best N by fun.loop_ 128
+left gen2 kept gen.best N by fun.stmt 459
+left gen2 kept gen.best N by fun.store_ 306
+left gen2 kept gen.best N by fun.switch_ 99
+left gen2 kept gen.best N by fun.use_of 84
+left gen2 kept gen.best N by fun.wide 48
+left gen2 kept gen.best N by gen.back 151
+left gen2 kept gen.best N by gen.best 255
+left gen2 kept gen.best N by gen.jumps_to 10
+left gen2 kept gen.best N by gen.lift 1102
+left gen2 kept gen.best N by gen.place 231
+left gen2 kept gen.best N by gen.put 2506
+left gen2 kept gen.best N by gen.switch 45
+left gen2 kept gen.best N by gen.turn 25
+left gen2 kept gen.best N by known.pack 1000
+left gen2 kept gen.best N by tree.addr 512
+left gen2 kept gen.best N by tree.int 32
+left gen2 kept gen.best N by tree.load 462
+left gen2 kept gen.best N by tree.node 3072
+left gen2 kept gen.best N by tree.set 1061
+left gen2 kept gen.best N by tree.use_of 700
+left gen2 kept gen.best fun.life+0 38471
+left gen2 kept gen.best gen.begin+1 81
+left gen2 kept gen.best gen.loops+1 30
+left gen2 kept gen.best gen.loops+3 12
+left gen2 kept gen.best gen.rs+1 18
+left gen2 kept gen.best gen.tables+1 10
+left gen2 kept gen.best gen.target+1 20
+left gen2 kept gen.best ins.first_+1 31
+left gen2 kept gen.best ins.last_+1 47
+left gen2 kept gen.best known.there+11 64
+left gen2 kept gen.best known.there+17 82
+left gen2 kept gen.best known.there+19 44
+left gen2 kept gen.best known.there+3 182
+left gen2 kept gen.best known.there+9 13
+left gen2 kept gen.best mem.pool+3 88
+left gen2 kept gen.best peep.begin+1 52
+left gen2 kept gen.best peep.below+1 42
+left gen2 kept gen.best peep.low+1 62
+left gen2 kept gen.best peep.placed+1 30
+left gen2 kept gen.best place.last+0 52
+left gen2 kept gen.best place.low+1 31
+left gen2 kept gen.only_x K by known.copy 32
+left gen2 kept gen.only_x N by fun.block 62
+left gen2 kept gen.only_x N by fun.call 12
+left gen2 kept gen.only_x N by fun.loop_ 22
+left gen2 kept gen.only_x N by gen.best 24
+left gen2 kept gen.only_x N by gen.lift 24
+left gen2 kept gen.only_x N by gen.place 44
+left gen2 kept gen.only_x N by gen.put 153
+left gen2 kept gen.only_x N by known.pack 39
+left gen2 kept gen.only_x N by tree.addr 24
+left gen2 kept gen.only_x N by tree.node 179
+left gen2 kept gen.only_x N by tree.set 64
+left gen2 kept gen.only_x N by tree.use_of 58
+left gen2 kept gen.only_x fun.life+0 650
+left gen2 kept gen.turns N by fun.block 36
+left gen2 kept gen.turns N by fun.function 30
+left gen2 kept gen.turns N by fun.items 10
+left gen2 kept gen.turns N by fun.switch_ 14
+left gen2 kept gen.turns N by gen.back 11
+left gen2 kept gen.turns N by gen.lift 32
+left gen2 kept gen.turns N by gen.put 81
+left gen2 kept gen.turns N by known.pack 39
+left gen2 kept gen.turns N by tree.addr 17
+left gen2 kept gen.turns N by tree.node 92
+left gen2 kept gen.turns N by tree.set 38
+left gen2 kept gen.turns fun.life+0 2867
+left gen2 kept gen.turns fun.pos+1 14
+left gen2 kept main N by peep.up 87
+left gen2 kept main fun.life+0 93
+left gen2 kept main mem.first+0 4450
+left gen2 taken gen.best K by gen.snap 16
+left gen2 taken gen.best K by gen.turn 196
+left gen2 taken gen.best K by known.copy 107
+left gen2 taken gen.best N by fun.block 402
+left gen2 taken gen.best N by fun.call 419
+left gen2 taken gen.best N by fun.function 134
+left gen2 taken gen.best N by fun.items 554
+left gen2 taken gen.best N by fun.loop_ 71
+left gen2 taken gen.best N by fun.stmt 343
+left gen2 taken gen.best N by fun.store_ 237
+left gen2 taken gen.best N by fun.switch_ 94
+left gen2 taken gen.best N by fun.use_of 53
+left gen2 taken gen.best N by gen.back 46
+left gen2 taken gen.best N by gen.best 1164
+left gen2 taken gen.best N by gen.lift 497
+left gen2 taken gen.best N by gen.place 131
+left gen2 taken gen.best N by gen.put 84854
+left gen2 taken gen.best N by gen.start 165
+left gen2 taken gen.best N by gen.switch 24
+left gen2 taken gen.best N by gen.turn 12
+left gen2 taken gen.best N by known.pack 20883
+left gen2 taken gen.best N by peep.frame 47
+left gen2 taken gen.best N by tree.addr 93
+left gen2 taken gen.best N by tree.elem 29
+left gen2 taken gen.best N by tree.int 25
+left gen2 taken gen.best N by tree.load 331
+left gen2 taken gen.best N by tree.node 764
+left gen2 taken gen.best N by tree.one 53
+left gen2 taken gen.best N by tree.set 403
+left gen2 taken gen.best N by tree.use_of 987
+left gen2 taken gen.best fun.pos+1 10
+left gen2 taken gen.best gen.begin+1 14
+left gen2 taken gen.best gen.f+0 82
+left gen2 taken gen.best gen.f+10 212
+left gen2 taken gen.best gen.f+12 116
+left gen2 taken gen.best gen.f+14 35
+left gen2 taken gen.best gen.f+16 93
+left gen2 taken gen.best gen.f+18 239
+left gen2 taken gen.best gen.f+2 254
+left gen2 taken gen.best gen.f+20 141
+left gen2 taken gen.best gen.f+30 12
+left gen2 taken gen.best gen.f+4 220
+left gen2 taken gen.best gen.f+6 73
+left gen2 taken gen.best gen.f+8 272
+left gen2 taken gen.best gen.loops+3 12
+left gen2 taken gen.best gen.ms+1 13
+left gen2 taken gen.best gen.rs+0 12
+left gen2 taken gen.best gen.rs+1 21
+left gen2 taken gen.best gen.temps+1 231
+left gen2 taken gen.best ins.last_+0 84326
+left gen2 taken gen.best known.there+0 179
+left gen2 taken gen.best known.there+1 23
+left gen2 taken gen.best known.there+10 261
+left gen2 taken gen.best known.there+11 11
+left gen2 taken gen.best known.there+12 111
+left gen2 taken gen.best known.there+16 108
+left gen2 taken gen.best known.there+17 12
+left gen2 taken gen.best known.there+18 250
+left gen2 taken gen.best known.there+19 11
+left gen2 taken gen.best known.there+2 261
+left gen2 taken gen.best known.there+20 164
+left gen2 taken gen.best known.there+21 12
+left gen2 taken gen.best known.there+3 10
+left gen2 taken gen.best known.there+36 36
+left gen2 taken gen.best known.there+4 276
+left gen2 taken gen.best known.there+6 68
+left gen2 taken gen.best known.there+8 146
+left gen2 taken gen.best known.there+9 29
+left gen2 taken gen.best mem.base+1 12
+left gen2 taken gen.best mem.pool+3 20
+left gen2 taken gen.best peep.begin+0 241
+left gen2 taken gen.best peep.begin+1 16
+left gen2 taken gen.best peep.below+0 121
+left gen2 taken gen.best peep.below+1 12
+left gen2 taken gen.best peep.low+1 21
+left gen2 taken gen.best place.best_u+0 11
+left gen2 taken gen.best place.body+1 13
+left gen2 taken gen.best place.c+3 10
+left gen2 taken gen.best place.last+0 10
+left gen2 taken gen.best place.low+1 27
+left gen2 taken gen.turns K by gen.snap 12
+left gen2 taken gen.turns K by gen.turn 744
+left gen2 taken gen.turns K by known.copy 25
+left gen2 taken gen.turns N by fun.block 253
+left gen2 taken gen.turns N by fun.call 337
+left gen2 taken gen.turns N by fun.function 93
+left gen2 taken gen.turns N by fun.items 428
+left gen2 taken gen.turns N by fun.loop_ 68
+left gen2 taken gen.turns N by fun.stmt 225
+left gen2 taken gen.turns N by fun.store_ 128
+left gen2 taken gen.turns N by fun.switch_ 34
+left gen2 taken gen.turns N by fun.use_of 33
+left gen2 taken gen.turns N by gen.back 15
+left gen2 taken gen.turns N by gen.best 73
+left gen2 taken gen.turns N by gen.lift 314
+left gen2 taken gen.turns N by gen.place 48
+left gen2 taken gen.turns N by gen.put 2723
+left gen2 taken gen.turns N by gen.start 88
+left gen2 taken gen.turns N by gen.turn 1480
+left gen2 taken gen.turns N by known.pack 123
+left gen2 taken gen.turns N by peep.frame 36
+left gen2 taken gen.turns N by tree.addr 52
+left gen2 taken gen.turns N by tree.elem 29
+left gen2 taken gen.turns N by tree.frame 10
+left gen2 taken gen.turns N by tree.load 124
+left gen2 taken gen.turns N by tree.node 500
+left gen2 taken gen.turns N by tree.one 40
+left gen2 taken gen.turns N by tree.set 326
+left gen2 taken gen.turns N by tree.use_of 681
+left gen2 taken gen.turns gen.f+0 13
+left gen2 taken gen.turns gen.f+10 32
+left gen2 taken gen.turns gen.f+12 50
+left gen2 taken gen.turns gen.f+14 31
+left gen2 taken gen.turns gen.f+16 14
+left gen2 taken gen.turns gen.f+18 20
+left gen2 taken gen.turns gen.f+2 40
+left gen2 taken gen.turns gen.f+20 18
+left gen2 taken gen.turns gen.f+4 61
+left gen2 taken gen.turns gen.f+6 24
+left gen2 taken gen.turns gen.f+8 17
+left gen2 taken gen.turns gen.often+15 12
+left gen2 taken gen.turns gen.tables+0 12
+left gen2 taken gen.turns gen.temps+1 148
+left gen2 taken gen.turns ins.last_+0 3582
+left gen2 taken gen.turns ins.last_+1 10
+left gen2 taken gen.turns known.there+0 104
+left gen2 taken gen.turns known.there+1 15
+left gen2 taken gen.turns known.there+10 189
+left gen2 taken gen.turns known.there+12 49
+left gen2 taken gen.turns known.there+16 18
+left gen2 taken gen.turns known.there+17 12
+left gen2 taken gen.turns known.there+18 47
+left gen2 taken gen.turns known.there+2 85
+left gen2 taken gen.turns known.there+20 77
+left gen2 taken gen.turns known.there+3 12
+left gen2 taken gen.turns known.there+36 58
+left gen2 taken gen.turns known.there+4 161
+left gen2 taken gen.turns known.there+6 41
+left gen2 taken gen.turns known.there+8 175
+left gen2 taken gen.turns known.there+9 13
+left gen2 taken gen.turns peep.begin+0 111
+left gen2 taken gen.turns peep.begin+1 11
+left gen2 taken gen.turns peep.below+0 43
+left gen2 taken main N by gen.start 158
+left gen2 taken main N by tree.use_of 732
+left gen2 taken main fun.params+0 2229
+left gen2 taken main fun.params+1 10
+left gen2 taken main fun.vars+0 2573
+left gen2 taken main gen.begin+0 2707
+left gen2 taken main gen.begin+1 31
+left gen2 taken main gen.f+0 1835
+left gen2 taken main gen.f+10 1224
+left gen2 taken main gen.f+12 331
+left gen2 taken main gen.f+14 134
+left gen2 taken main gen.f+16 2395
+left gen2 taken main gen.f+18 1172
+left gen2 taken main gen.f+2 1415
+left gen2 taken main gen.f+20 408
+left gen2 taken main gen.f+22 88
+left gen2 taken main gen.f+26 10
+left gen2 taken main gen.f+28 32
+left gen2 taken main gen.f+30 27
+left gen2 taken main gen.f+36 864
+left gen2 taken main gen.f+4 537
+left gen2 taken main gen.f+6 225
+left gen2 taken main gen.f+8 2292
+left gen2 taken main gen.ms+0 831
+left gen2 taken main gen.ms+1 16
+left gen2 taken main gen.rs+0 317
+left gen2 taken main gen.tables+0 93
+left gen2 taken main gen.temps+1 267
+left gen2 taken main ins.first_+0 2707
+left gen2 taken main ins.first_+1 15
+left gen2 taken main ins.last_+0 2707
+left gen2 taken main ins.last_+1 27
+left gen2 taken main known.there+0 1785
+left gen2 taken main known.there+1 26
+left gen2 taken main known.there+10 1121
+left gen2 taken main known.there+11 10
+left gen2 taken main known.there+12 282
+left gen2 taken main known.there+16 1928
+left gen2 taken main known.there+17 30
+left gen2 taken main known.there+18 1267
+left gen2 taken main known.there+19 27
+left gen2 taken main known.there+2 1330
+left gen2 taken main known.there+20 482
+left gen2 taken main known.there+21 15
+left gen2 taken main known.there+3 34
+left gen2 taken main known.there+36 668
+left gen2 taken main known.there+4 559
+left gen2 taken main known.there+6 182
+left gen2 taken main known.there+8 1999
+left gen2 taken main known.there+9 33
+left gen2 taken main mem.base+0 2707
+left gen2 taken main mem.base+1 16
+left gen2 taken main mem.least+1 15
+left gen2 taken main mem.pool+3 193
+left gen2 taken main peep.begin+0 2707
+left gen2 taken main peep.begin+1 27
+left gen2 taken main peep.below+0 2707
+left gen2 taken main peep.below+1 16
+left gen2 taken main peep.ends_at+1 18
+left gen2 taken main peep.low+1 29
+left gen2 taken main peep.placed+0 1428
+left gen2 taken main place.best_u+0 1595
+left gen2 taken main place.best_y+0 840
+left gen2 taken main place.body+0 2707
+left gen2 taken main place.body+1 24
+left gen2 taken main place.c+0 2293
+left gen2 taken main place.c+2 1829
+left gen2 taken main place.last+0 18
+left gen2 taken main place.last+1 14
+left gen2 taken main place.low+1 27
+left gen2 taken main place.out+0 129
+left lower taken again reach.ends+0 12
+left lower taken bounds.join_to K by known 360
+left lower taken bounds.join_to K by reach.calls 270
+left lower taken bounds.join_to K by reach.of 108
+left lower taken bounds.join_to K by room.known 424
+left lower taken bounds.join_to N by block 56
+left lower taken bounds.join_to N by bounds.copy 70
+left lower taken bounds.join_to N by bounds.turns_with 170
+left lower taken bounds.join_to N by call 56
+left lower taken bounds.join_to N by constant 18
+left lower taken bounds.join_to N by fr.declare 62
+left lower taken bounds.join_to N by fr.in_ 16
+left lower taken bounds.join_to N by fr.item 70
+left lower taken bounds.join_to N by fr.node 78
+left lower taken bounds.join_to N by fr.use_of 30
+left lower taken bounds.join_to N by items 18
+left lower taken bounds.join_to N by moves.head 10
+left lower taken bounds.join_to N by moves.plain_list 96
+left lower taken bounds.join_to N by moves.point 28
+left lower taken bounds.join_to N by moves.put 50
+left lower taken bounds.join_to N by read 84
+left lower taken bounds.join_to N by room.state 26
+left lower taken bounds.join_to N by stmt 68
+left lower taken bounds.join_to N by turns 10
+left lower taken bounds.join_to check.at+0 28
+left lower taken bounds.join_to check.at+1 18
+left lower taken bounds.join_to check.called+0 18
+left lower taken bounds.join_to check.live+0 28
+left lower taken bounds.join_to moves.floor+1 10
+left lower taken bounds.join_to moves.last_point+0 28
+left lower taken bounds.join_to moves.said+1 12
+left lower taken bounds.join_to room.blocks+1 10
+left lower taken bounds.join_to room.now_+0 28
+left lower taken bounds.join_to save.k+0 10
+left lower taken bounds.join_to sy.shape+1 10
+left lower taken bounds.look K by known 90
+left lower taken bounds.look K by reach.calls 76
+left lower taken bounds.look K by reach.of 120
+left lower taken bounds.look K by room.known 180
+left lower taken bounds.look N by block 42
+left lower taken bounds.look N by call 64
+left lower taken bounds.look N by fr.declare 30
+left lower taken bounds.look N by fr.item 30
+left lower taken bounds.look N by fr.node 12
+left lower taken bounds.look N by fr.use_of 20
+left lower taken bounds.look N by items 16
+left lower taken bounds.look N by moves.plain 12
+left lower taken bounds.look N by moves.plain_list 18
+left lower taken bounds.look N by read 32
+left lower taken bounds.look N by stmt 40
+left lower taken bounds.look bounds.facts+0 3656
+left lower taken bounds.look bounds.facts+1 10
+left lower taken bounds.look check.at+0 332
+left lower taken bounds.look check.called+0 72
+left lower taken bounds.look check.live+0 336
+left lower taken bounds.look moves.last_point+0 98
+left lower taken bounds.look moves.turns+0 98
+left lower taken bounds.look room.now_+0 334
+left lower taken bounds.look sy.shape+0 50
+left lower taken bounds.look sy.shape+2 74
+left lower taken bounds.look sy.shape+4 126
+left lower taken bounds.loop_ K by known 382
+left lower taken bounds.loop_ K by reach.calls 390
+left lower taken bounds.loop_ K by reach.of 200
+left lower taken bounds.loop_ K by room.known 432
+left lower taken bounds.loop_ N by block 94
+left lower taken bounds.loop_ N by bounds.copy 40
+left lower taken bounds.loop_ N by bounds.turns_with 58
+left lower taken bounds.loop_ N by call 86
+left lower taken bounds.loop_ N by ex 42
+left lower taken bounds.loop_ N by fr.declare 46
+left lower taken bounds.loop_ N by fr.in_ 22
+left lower taken bounds.loop_ N by fr.item 20
+left lower taken bounds.loop_ N by fr.node 56
+left lower taken bounds.loop_ N by fr.un 12
+left lower taken bounds.loop_ N by fr.use_of 58
+left lower taken bounds.loop_ N by items 16
+left lower taken bounds.loop_ N by moves.head 18
+left lower taken bounds.loop_ N by moves.plain 80
+left lower taken bounds.loop_ N by moves.plain_items 30
+left lower taken bounds.loop_ N by moves.plain_list 124
+left lower taken bounds.loop_ N by moves.point 36
+left lower taken bounds.loop_ N by moves.put 52
+left lower taken bounds.loop_ N by place 14
+left lower taken bounds.loop_ N by read 76
+left lower taken bounds.loop_ N by stmt 132
+left lower taken bounds.loop_ check.at+0 50
+left lower taken bounds.loop_ check.called+0 84
+left lower taken bounds.loop_ check.live+0 50
+left lower taken bounds.loop_ fr.newest+1 18
+left lower taken bounds.loop_ moves.last_point+0 56
+left lower taken bounds.loop_ moves.turns+0 32
+left lower taken bounds.loop_ moves.turns+1 22
+left lower taken bounds.loop_ room.now_+0 50
+left lower taken bounds.loop_ sy.shape+1 10
+left lower taken bounds.stmt K by known 682
+left lower taken bounds.stmt K by reach.calls 662
+left lower taken bounds.stmt K by reach.of 444
+left lower taken bounds.stmt K by room.known 1078
+left lower taken bounds.stmt N by block 236
+left lower taken bounds.stmt N by bounds.copy 186
+left lower taken bounds.stmt N by bounds.turns_with 1430
+left lower taken bounds.stmt N by call 232
+left lower taken bounds.stmt N by cases 34
+left lower taken bounds.stmt N by constant 32
+left lower taken bounds.stmt N by ex 44
+left lower taken bounds.stmt N by fr.declare 136
+left lower taken bounds.stmt N by fr.in_ 64
+left lower taken bounds.stmt N by fr.item 176
+left lower taken bounds.stmt N by fr.node 202
+left lower taken bounds.stmt N by fr.part 42
+left lower taken bounds.stmt N by fr.un 34
+left lower taken bounds.stmt N by fr.use_of 170
+left lower taken bounds.stmt N by items 44
+left lower taken bounds.stmt N by moves.head 82
+left lower taken bounds.stmt N by moves.plain 40
+left lower taken bounds.stmt N by moves.plain_items 24
+left lower taken bounds.stmt N by moves.plain_list 180
+left lower taken bounds.stmt N by moves.put 46
+left lower taken bounds.stmt N by place 12
+left lower taken bounds.stmt N by read 162
+left lower taken bounds.stmt N by room.state 14
+left lower taken bounds.stmt N by stmt 450
+left lower taken bounds.stmt check.at+0 114
+left lower taken bounds.stmt check.at+1 28
+left lower taken bounds.stmt check.called+0 118
+left lower taken bounds.stmt check.live+0 118
+left lower taken bounds.stmt check.live+1 14
+left lower taken bounds.stmt fr.newest+1 18
+left lower taken bounds.stmt moves.floor+1 14
+left lower taken bounds.stmt moves.last_point+0 116
+left lower taken bounds.stmt moves.said+1 26
+left lower taken bounds.stmt moves.turns+0 102
+left lower taken bounds.stmt moves.turns+1 12
+left lower taken bounds.stmt reach.left+1 12
+left lower taken bounds.stmt room.blocks+1 14
+left lower taken bounds.stmt room.now_+0 128
+left lower taken bounds.stmt save.k+0 22
+left lower taken bounds.stmt sy.shape+1 32
+left lower taken bounds.stmt sy.shape+4 32
+left lower taken bounds.stmt sy.shape+5 12
+left lower taken bounds.test K by known 96
+left lower taken bounds.test K by reach.calls 64
+left lower taken bounds.test K by reach.of 18
+left lower taken bounds.test K by room.known 172
+left lower taken bounds.test N by block 16
+left lower taken bounds.test N by bounds.copy 110
+left lower taken bounds.test N by bounds.turns_with 24
+left lower taken bounds.test N by call 30
+left lower taken bounds.test N by ex 16
+left lower taken bounds.test N by fr.declare 18
+left lower taken bounds.test N by fr.in_ 10
+left lower taken bounds.test N by fr.item 26
+left lower taken bounds.test N by fr.node 28
+left lower taken bounds.test N by fr.use_of 14
+left lower taken bounds.test N by moves.head 24
+left lower taken bounds.test N by moves.plain 12
+left lower taken bounds.test N by moves.plain_list 16
+left lower taken bounds.test N by read 14
+left lower taken bounds.test N by stmt 62
+left lower taken bounds.test check.called+0 10
+left lower taken bounds.test sy.shape+5 10
+left lower taken bounds.visit K by known 298
+left lower taken bounds.visit K by reach.calls 360
+left lower taken bounds.visit K by reach.of 238
+left lower taken bounds.visit K by room.known 506
+left lower taken bounds.visit N by block 116
+left lower taken bounds.visit N by bounds.copy 52
+left lower taken bounds.visit N by bounds.turns_with 352
+left lower taken bounds.visit N by call 130
+left lower taken bounds.visit N by constant 18
+left lower taken bounds.visit N by ex 32
+left lower taken bounds.visit N by fr.declare 30
+left lower taken bounds.visit N by fr.item 66
+left lower taken bounds.visit N by fr.node 96
+left lower taken bounds.visit N by fr.part 140
+left lower taken bounds.visit N by fr.un 32
+left lower taken bounds.visit N by fr.use_of 72
+left lower taken bounds.visit N by items 26
+left lower taken bounds.visit N by moves.head 32
+left lower taken bounds.visit N by moves.plain_list 62
+left lower taken bounds.visit N by moves.point 14
+left lower taken bounds.visit N by moves.put 10
+left lower taken bounds.visit N by read 70
+left lower taken bounds.visit N by room.state 18
+left lower taken bounds.visit N by stmt 228
+left lower taken bounds.visit check.at+0 68
+left lower taken bounds.visit check.at+1 26
+left lower taken bounds.visit check.called+0 62
+left lower taken bounds.visit check.live+0 68
+left lower taken bounds.visit moves.last_point+0 66
+left lower taken bounds.visit moves.last_point+1 14
+left lower taken bounds.visit moves.said+1 26
+left lower taken bounds.visit moves.turns+0 66
+left lower taken bounds.visit room.now_+0 68
+left lower taken bounds.visit sy.shape+1 12
+left lower taken bounds.visit sy.shape+5 10
+left lower taken check.arms K by known 40
+left lower taken check.arms K by reach.of 12
+left lower taken check.arms K by room.known 26
+left lower taken check.arms N by moves.head 20
+left lower taken check.arms bounds.facts+0 26
+left lower taken check.arms sy.shape+4 14
+left lower taken check.function K by reach.calls 10
+left lower taken check.function K by reach.of 18
+left lower taken check.function K by room.known 28
+left lower taken check.function check.at+0 1858
+left lower taken check.function check.called+0 10
+left lower taken check.function check.live+0 1858
+left lower taken check.function room.now_+0 1858
+left lower taken check.function sy.shape+4 10
+left lower taken check.turns K by room.known 10
+left lower taken check.turns N by fr.in_ 12
+left lower taken record K by known 1178
+left lower taken record K by reach.calls 1696
+left lower taken record K by reach.of 2522
+left lower taken record K by room.known 5010
+left lower taken record bounds.facts+0 1114
+left lower taken record bounds.facts+1 26
+left lower taken record bounds.only+1 10
+left lower taken record check.at+0 1888
+left lower taken record check.at+1 14
+left lower taken record check.base+1 44
+left lower taken record check.called+0 2520
+left lower taken record check.line+1 24
+left lower taken record check.live+0 1888
+left lower taken record check.text+1 10
+left lower taken record fr.all+0 8200
+left lower taken record fr.all+1 16
+left lower taken record fr.newest+0 8196
+left lower taken record fr.newest+1 104
+left lower taken record fr.result+0 340
+left lower taken record lines.file+0 9096
+left lower taken record lines.line+1 30
+left lower taken record lines.name+0 9702
+left lower taken record mem.pool+1 18
+left lower taken record moves.funs+0 6156
+left lower taken record moves.here+0 6156
+left lower taken record moves.last_point+0 3196
+left lower taken record moves.last_point+1 36
+left lower taken record moves.turns+0 3388
+left lower taken record moves.turns+1 116
+left lower taken record moves.variant+0 630
+left lower taken record reach.ends+0 56
+left lower taken record reach.left+1 154
+left lower taken record reach.newest+1 20
+left lower taken record room.now_+0 1880
+left lower taken record room.now_+1 36
+left lower taken record save.k+0 44
+left lower taken record sy.shape+0 5034
+left lower taken record sy.shape+1 10
+left lower taken record sy.shape+2 4650
+left lower taken record sy.shape+4 3306
+left lower taken record sy.shape+6 46
+left lower taken record sy.shape+8 16
+left lower taken record table+0 8908
+left opt kept main K by main 354
+left opt kept main fun.life+0 410
+left opt kept main mem.pool+3 10
+left opt kept main say.where+0 11456
+left opt kept write K by main 892
+left opt kept write fun.life+0 228
+left opt kept write say.where+0 9806
+left opt taken main K by main 10232
+left opt taken main K by opt.mark 8350
+left opt taken main fun.params+0 5824
+left opt taken main fun.params+1 44
+left opt taken main fun.vars+0 6682
+left opt taken main fun.vars+1 398
+left opt taken main mem.least+1 38
+left opt taken write K by main 43688
+left opt taken write K by opt.mark 37774
+left opt taken write fun.params+0 4458
+left opt taken write fun.params+1 44
+left opt taken write fun.vars+0 5158
+left opt taken write fun.vars+1 644
+left opt taken write inline.res+0 1422
+left opt taken write inline.res+1 14
+left opt taken write inline.res2+0 452
+left opt taken write loops.base+0 1536
+left opt taken write loops.found+0 158
+left opt taken write loops.index+0 2828
+left opt taken write loops.index+1 16
+left opt taken write loops.list+0 2642
+left opt taken write loops.list+1 32
+left opt taken write loops.pointer+0 1198
+left opt taken write loops.top+0 5414
+left opt taken write loops.top+1 36
+left opt taken write mem.all+1 80
+left opt taken write save.k+0 20
+left parse taken stmt.cases chain.known+0 10
+left parse taken stmt.cases chain.known+2 12
+READ borrow below arena.back<mem.bytes<facts.is 36
+READ borrow below arena.back<mem.bytes<names.show 36
+READ borrow below arena.back<mem.bytes<names.start 396
+READ borrow below arena.back<mem.bytes<names.word 396
+READ borrow below arena.back<mem.fits<lines.next 3348
+READ borrow below arena.back<put.ex<lines.next 36
+READ borrow below arena.back<put.is_mark<lines.next 36
+READ borrow below arena.back<room.text<lines.next 36
+READ borrow below arena.kept<mem.bytes<facts.is 16
+READ borrow below arena.kept<mem.bytes<names.show 16
+READ borrow below arena.kept<mem.bytes<names.start 176
+READ borrow below arena.kept<mem.bytes<names.word 176
+READ borrow below arena.kept<mem.fits<lines.next 1488
+READ borrow below arena.kept<put.ex<lines.next 16
+READ borrow below arena.kept<put.is_mark<lines.next 16
+READ borrow below arena.kept<room.text<lines.next 16
+READ borrow below arena.left<mem.bytes<facts.is 20
+READ borrow below arena.left<mem.bytes<names.show 20
+READ borrow below arena.left<mem.bytes<names.start 220
+READ borrow below arena.left<mem.bytes<names.word 220
+READ borrow below arena.left<mem.fits<lines.next 1860
+READ borrow below arena.left<put.ex<lines.next 20
+READ borrow below arena.left<put.is_mark<lines.next 20
+READ borrow below arena.left<room.text<lines.next 20
+READ borrow below arena.mark<mem.bytes<facts.is 28
+READ borrow below arena.mark<mem.bytes<names.show 28
+READ borrow below arena.mark<mem.bytes<names.start 308
+READ borrow below arena.mark<mem.bytes<names.word 308
+READ borrow below arena.mark<mem.fits<lines.next 2604
+READ borrow below arena.mark<put.ex<lines.next 28
+READ borrow below arena.mark<put.is_mark<lines.next 28
+READ borrow below arena.mark<room.text<lines.next 28
+READ borrow below arena.new<mem.bytes<facts.is 68
+READ borrow below arena.new<mem.bytes<names.show 68
+READ borrow below arena.new<mem.bytes<names.start 748
+READ borrow below arena.new<mem.bytes<names.word 748
+READ borrow below arena.new<mem.fits<lines.next 6356
+READ borrow below arena.new<put.ex<lines.next 60
+READ borrow below arena.new<put.is_mark<lines.next 60
+READ borrow below arena.new<room.text<lines.next 60
+READ borrow below con.putc<given.function<halt. 16
+READ borrow below con.write<given.function<halt. 304
+READ borrow below con.write<os.dup2<given.function 24
+READ borrow below disk.go<disk.go<lines.place 1848
+READ borrow below disk.go<disk.go<names.show 728
+READ borrow below disk.go<disk.go<names.start 6048
+READ borrow below disk.go<disk.go<names.word 1848
+READ borrow below disk.go<lines.place<event.used 528
+READ borrow below disk.go<lines.place<facts.look 1584
+READ borrow below disk.go<lines.place<put.giver 528
+READ borrow below disk.go<lines.place<put.on_line 264
+READ borrow below disk.go<names.past<event.used 5616
+READ borrow below disk.go<names.past<facts.look 15516
+READ borrow below disk.go<names.past<put.giver 6048
+READ borrow below disk.go<names.past<put.on_line 6084
+READ borrow below disk.go<names.show<room.text 1228
+READ borrow below disk.go<names.start<room.text 9504
+READ borrow below disk.go<names.word<event.used 440
+READ borrow below disk.go<names.word<facts.look 1584
+READ borrow below disk.go<names.word<put.giver 528
+READ borrow below disk.go<names.word<put.on_line 352
+READ borrow below disk.send<disk.go<lines.place 4224
+READ borrow below disk.send<disk.go<names.show 1664
+READ borrow below disk.send<disk.go<names.start 13856
+READ borrow below disk.send<disk.go<names.word 4256
+READ borrow below disk.send<names.past<event.used 10016
+READ borrow below disk.send<names.past<facts.look 27648
+READ borrow below disk.send<names.past<put.giver 10752
+READ borrow below disk.send<names.past<put.on_line 10816
+READ borrow below disk.write<disk.go<lines.place 2376
+READ borrow below disk.write<disk.go<names.show 936
+READ borrow below disk.write<disk.go<names.start 7844
+READ borrow below disk.write<disk.go<names.word 2444
+READ borrow below disk.write<names.past<event.used 5684
+READ borrow below disk.write<names.past<facts.look 15652
+READ borrow below disk.write<names.past<put.giver 6048
+READ borrow below disk.write<names.past<put.on_line 6084
+READ borrow below halt.<put.stmt 20
+READ borrow below mem.bytes<facts.is<put.ex 64
+READ borrow below mem.bytes<names.show<room.text 64
+READ borrow below mem.bytes<names.start<event.used 128
+READ borrow below mem.bytes<names.start<facts.look 320
+READ borrow below mem.bytes<names.start<put.giver 128
+READ borrow below mem.bytes<names.start<put.on_line 128
+READ borrow below mem.bytes<names.word<event.used 64
+READ borrow below mem.bytes<names.word<facts.look 384
+READ borrow below mem.bytes<names.word<put.giver 128
+READ borrow below mem.bytes<names.word<put.on_line 128
+READ borrow below mem.deep<fr.one<mem.deep 48
+READ borrow below mem.deep<mem.bytes<facts.is 64
+READ borrow below mem.deep<mem.bytes<names.show 64
+READ borrow below mem.deep<mem.bytes<names.start 704
+READ borrow below mem.deep<mem.bytes<names.word 656
+READ borrow below mem.deep<mem.fits<lines.next 5472
+READ borrow below mem.deep<put.ex<lines.next 64
+READ borrow below mem.deep<put.ex<mem.fits 48
+READ borrow below mem.deep<put.is_mark<lines.next 64
+READ borrow below mem.deep<put.is_mark<mem.fits 48
+READ borrow below mem.deep<room.text<lines.next 64
+READ borrow below mem.deep<room.text<mem.fits 48
+READ borrow below mem.deep<sy.fields<mem.deep 48
+READ borrow below mem.deep<sy.inner<mem.deep 48
+READ borrow below mem.deep<sy.next_field<mem.deep 48
+READ borrow below mem.deep<sy.seen<mem.deep 96
+READ borrow below mem.fits<fr.one<mem.deep 28
+READ borrow below mem.fits<lines.next<names.name 9568
+READ borrow below mem.fits<lines.next<next.put 104
+READ borrow below mem.fits<lines.next<put.from_of 104
+READ borrow below mem.fits<lines.next<put.giver 208
+READ borrow below mem.fits<lines.next<sy.make 104
+READ borrow below mem.fits<mem.deep<mem.bytes 644
+READ borrow below mem.fits<mem.deep<mem.fits 2324
+READ borrow below mem.fits<mem.deep<put.ex 28
+READ borrow below mem.fits<mem.deep<put.is_mark 28
+READ borrow below mem.fits<mem.deep<room.text 28
+READ borrow below mem.fits<put.ex<mem.fits 28
+READ borrow below mem.fits<put.is_mark<mem.fits 28
+READ borrow below mem.fits<room.text<mem.fits 28
+READ borrow below mem.fits<sy.fields<mem.deep 28
+READ borrow below mem.fits<sy.inner<mem.deep 28
+READ borrow below mem.fits<sy.next_field<mem.deep 28
+READ borrow below mem.fits<sy.seen<mem.deep 56
+READ borrow below mem.keep<names.start<event.used 16
+READ borrow below mem.keep<names.start<facts.look 40
+READ borrow below mem.keep<names.start<put.giver 16
+READ borrow below mem.keep<names.start<put.on_line 16
+READ borrow below mem.keep<names.word<facts.look 48
+READ borrow below mem.keep<names.word<put.giver 16
+READ borrow below mem.keep<names.word<put.on_line 16
+READ borrow below mem.kept<given.load<given.function 40
+READ borrow below mem.less<lines.next<names.name 5152
+READ borrow below mem.less<lines.next<next.put 56
+READ borrow below mem.less<lines.next<put.from_of 56
+READ borrow below mem.less<lines.next<put.giver 112
+READ borrow below mem.less<lines.next<sy.make 56
+READ borrow below mem.less<names.name<room.text 56
+READ borrow below mem.less<names.show<room.text 56
+READ borrow below mem.mark<given.load<given.function 44
+READ borrow below mem.over<given.load<given.function 72
+READ borrow below mem.since<names.show<room.text 20
+READ borrow below mem.since<names.start<facts.look 20
+READ borrow below mem.since<names.word<facts.look 24
+READ borrow below mem.take<given.load<given.function 56
+READ borrow below next.go<disk.send<disk.go 240
+READ borrow below next.go<disk.send<names.past 360
+READ borrow below os.dup2<say.into<names.show 16
+READ borrow below os.memory<con.write<given.function 144
+READ borrow below os.memory<given.function<halt. 876
+READ borrow below os.memory<os.dup2<given.function 92
+READ borrow below os.named<os.redirect<room.text 604
+READ borrow below os.read<next.go<disk.send 620
+READ borrow below os.redirect<room.text<given.function 88
+READ borrow below os.redirect<say.into<names.show 72
+READ borrow below os.sys.1<os.read<next.go 20
+READ borrow below os.sys<os.memory<con.write 56
+READ borrow below os.sys<os.memory<given.function 56
+READ borrow below os.sys<os.named<os.redirect 28
+READ borrow below os.sys<os.read<next.go 140
+READ borrow below os.sys<os.redirect<say.into 28
+READ borrow below os.unlink<con.write<given.function 40
+READ borrow below os.unlink<given.function<halt. 40
+READ borrow below say.bad<facts.done<event.uses 8904
+READ borrow below say.bad<facts.done<facts.look 23800
+READ borrow below say.bad<facts.done<fr.next_arm 56
+READ borrow below say.bad<facts.done<names.show 56
+READ borrow below say.bad<facts.done<oops.finish 112
+READ borrow below say.bad<facts.done<os.open 112
+READ borrow below say.bad<facts.done<put.apart 56
+READ borrow below say.bad<facts.done<put.block 112
+READ borrow below say.bad<facts.done<put.giver 1288
+READ borrow below say.bad<facts.done<put.owner 448
+READ borrow below say.bad<facts.done<put.part 56
+READ borrow below say.bad<facts.done<spot.where 168
+READ borrow below say.bad<facts.done<sy.said 448
+READ borrow below say.bad<facts.done<walk.copied 392
+READ borrow below say.bad<facts.unknown<event.same 728
+READ borrow below say.bad<facts.unknown<facts.done 448
+READ borrow free mem.over<walk.named<facts.end 32
+READ borrow free mem.over<walk.named<facts.look 32
+READ borrow free mem.over<walk.named<judge.sum 24
+READ borrow free mem.over<walk.named<main 32
+READ borrow free mem.over<walk.named<put.outside 16
+READ borrow free mem.over<walk.named<put.result 16
+READ borrow free mem.over<walk.named<put.type 16
+READ borrow free mem.over<walk.named<walk.argument 12472
+READ borrow free mem.over<walk.named<walk.call 3616
+READ borrow free mem.over<walk.named<walk.function 16
+READ borrow free mem.over<walk.named<walk.goes 2936
+READ borrow free mem.over<walk.named<walk.jump 16
+READ borrow free mem.over<walk.named<walk.lent_later 9624
+READ borrow free mem.over<walk.named<walk.pair 4280
+READ borrow free mem.over<walk.named<walk.parts_of 360
+READ borrow free mem.over<walk.named<walk.returns 736
+READ gen free main<con.write<say.bad 18
+READ gen free main<data<say.bad 146
+READ gen free main<fun.loop_<say.bad 68
+READ gen free main<fun.stmt<say.bad 99
+READ gen free main<fun.use_of<say.bad 18
+READ gen free main<gen.asked<say.bad 42
+READ gen free main<gen.pair<say.bad 100
+READ gen free main<gen.ready<say.bad 34
+READ gen free main<gen.set<say.bad 332
+READ gen free main<gen.switch<say.bad 47
+READ gen free main<gen.two<say.bad 110
+READ gen free main<halt.<say.bad 97
+READ gen free main<next.go<say.bad 87
+READ gen free main<os.close<say.bad 71
+READ gen free main<os.memory<say.bad 144
+READ gen free main<os.open<say.bad 28
+READ gen free main<os.read<say.bad 63
+READ gen free main<os.write<say.bad 62
+READ gen free main<out.to_sym<say.bad 48
+READ gen free main<say.bad<halt. 19615
+READ gen2 below gen.agrees<fun.call_two<fun.outer 108
+READ gen2 below gen.agrees<fun.call_two<gen.switch 344
+READ gen2 below gen.agrees<fun.call_two<gen.turns 3131
+READ gen2 below gen.agrees<fun.function<fun.call 112
+READ gen2 below gen.agrees<fun.other<fun.call_two 227
+READ gen2 below gen.agrees<fun.other<gen.drop_x 16
+READ gen2 below gen.agrees<fun.other<gen.to_x 25
+READ gen2 below gen.agrees<fun.other<gen.turn 2536
+READ gen2 below gen.agrees<fun.other<look.is_io 118
+READ gen2 below gen.agrees<fun.other<look.same 22
+READ gen2 below gen.agrees<fun.other<mem.fits 174
+READ gen2 below gen.agrees<fun.other<next.go 48
+READ gen2 below gen.agrees<fun.other<peep.pushes 10
+READ gen2 below gen.agrees<gen.drop_x<gen.turn 120
+READ gen2 below gen.agrees<gen.drop_x<gen.wide 112
+READ gen2 below gen.agrees<gen.jumps_to<gen.turn 916
+READ gen2 below gen.agrees<gen.only_x<gen.turn 348
+READ gen2 below gen.agrees<gen.to_x<fun.call_two 55
+READ gen2 below gen.agrees<gen.to_x<gen.turn 1974
+READ gen2 below gen.agrees<gen.turn<con.putn 612
+READ gen2 below gen.agrees<gen.turn<fun.from 644
+READ gen2 below gen.agrees<gen.turn<fun.other 244
+READ gen2 below gen.agrees<gen.turn<fun.outer 1116
+READ gen2 below gen.agrees<gen.turn<fun.stmt 108
+READ gen2 below gen.agrees<gen.turn<fun.store_ 108
+READ gen2 below gen.agrees<gen.turn<fun.switch_ 108
+READ gen2 below gen.agrees<gen.turn<fun.use_of 14008
+READ gen2 below gen.agrees<gen.turn<fun.variable 88
+READ gen2 below gen.agrees<gen.turn<fun.with 224
+READ gen2 below gen.agrees<gen.turn<gen.agrees 704
+READ gen2 below gen.agrees<gen.turn<gen.at_once 144
+READ gen2 below gen.agrees<gen.turn<gen.bin1 336
+READ gen2 below gen.agrees<gen.turn<gen.build 76
+READ gen2 below gen.agrees<gen.turn<gen.by_product 164
+READ gen2 below gen.agrees<gen.turn<gen.call 11030
+READ gen2 below gen.agrees<gen.turn<gen.callable 254
+READ gen2 below gen.agrees<gen.turn<gen.compare 1824
+READ gen2 below gen.agrees<gen.turn<gen.compare_way 388
+READ gen2 below gen.agrees<gen.turn<gen.cond 108
+READ gen2 below gen.agrees<gen.turn<gen.direct 360
+READ gen2 below gen.agrees<gen.turn<gen.early 114
+READ gen2 below gen.agrees<gen.turn<gen.ev1 820
+READ gen2 below gen.agrees<gen.turn<gen.goes 56
+READ gen2 below gen.agrees<gen.turn<gen.index 24
+READ gen2 below gen.agrees<gen.turn<gen.jumps_to 944
+READ gen2 below gen.agrees<gen.turn<gen.left 924
+READ gen2 below gen.agrees<gen.turn<gen.low 112
+READ gen2 below gen.agrees<gen.turn<gen.mul2 624
+READ gen2 below gen.agrees<gen.turn<gen.nth 60
+READ gen2 below gen.agrees<gen.turn<gen.only_x 504
+READ gen2 below gen.agrees<gen.turn<gen.operand 772
+READ gen2 below gen.agrees<gen.turn<gen.reach 270
+READ gen2 below gen.agrees<gen.turn<gen.save 596
+READ gen2 below gen.agrees<gen.turn<gen.set 1316
+READ gen2 below gen.agrees<gen.turn<gen.settle 208
+READ gen2 below gen.agrees<gen.turn<gen.shift 172
+READ gen2 below gen.agrees<gen.turn<gen.start 472
+READ gen2 below gen.agrees<gen.turn<gen.stmt 56
+READ gen2 below gen.agrees<gen.turn<gen.store_way 112
+READ gen2 below gen.agrees<gen.turn<gen.switch 390
+READ gen2 below gen.agrees<gen.turn<gen.times 90
+READ gen2 below gen.agrees<gen.turn<gen.to_x 2642
+READ gen2 below gen.agrees<gen.turn<gen.try_ 188
+READ gen2 below gen.agrees<gen.turn<gen.turn 592
+READ gen2 below gen.agrees<gen.turn<gen.turned 282
+READ gen2 below gen.agrees<gen.turn<gen.turns 123902
+READ gen2 below gen.agrees<gen.turn<gen.wide 948
+READ gen2 below gen.agrees<gen.turn<gen.with 120
+READ gen2 below gen.agrees<gen.turn<gen.with_slot 676
+READ gen2 below gen.agrees<gen.turn<gen.with_zero 832
+READ gen2 below gen.agrees<gen.turn<look.is_io 218
+READ gen2 below gen.agrees<gen.turn<look.same 116
+READ gen2 below gen.agrees<gen.turn<main 2054
+READ gen2 below gen.agrees<gen.turn<mem.keep 116
+READ gen2 below gen.agrees<gen.turn<os.open 712
+READ gen2 below gen.agrees<gen.turn<peep.all_bytes 166
+READ gen2 below gen.agrees<gen.turn<peep.branch 444
+READ gen2 below gen.agrees<gen.turn<peep.calls 88
+READ gen2 below gen.agrees<gen.turn<peep.liveness 216
+READ gen2 below gen.agrees<gen.turn<peep.make 348
+READ gen2 below gen.agrees<gen.turn<peep.operand 714
+READ gen2 below gen.agrees<gen.turn<peep.other 1618
+READ gen2 below gen.agrees<gen.turn<peep.straight 142
+READ gen2 below gen.agrees<gen.turn<peep.tidy 88
+READ gen2 below gen.agrees<gen.turn<peep.useless 48
+READ gen2 below gen.agrees<gen.turn<place.attempt 60
+READ gen2 below gen.agrees<gen.turn<place.function 52
+READ gen2 below gen.agrees<gen.turn<say.bad 1044
+READ gen2 below gen.agrees<gen.turn<tree.node 1032
+READ gen2 below gen.agrees<gen.turn<tree.var_ 716
+READ gen2 below gen.agrees<gen.wide<gen.turn 434
+READ gen2 below gen.agrees<gen.with_slot<gen.turn 384
+READ gen2 below gen.agrees<ins.defs<gen.turn 56
+READ gen2 below gen.agrees<look.is_io<gen.turn 1888
+READ gen2 below gen.agrees<look.same<gen.turn 346
+READ gen2 below gen.agrees<main<gen.turn 1170
+READ gen2 below gen.agrees<mem.fits<gen.to_x 102
+READ gen2 below gen.agrees<mem.fits<gen.turn 8680
+READ gen2 below gen.agrees<mem.fits<gen.with_slot 160
+READ gen2 below gen.agrees<mem.fits<main 52
+READ gen2 below gen.agrees<mem.fits<peep.branch 60
+READ gen2 below gen.agrees<next.go<fun.call_two 672
+READ gen2 below gen.agrees<peep.branch<gen.turn 806
+READ gen2 below gen.agrees<peep.pushes<fun.other 30
+READ gen2 below gen.agrees<peep.pushes<gen.turn 192
+READ gen2 below gen.agrees<tree.node<gen.jumps_to 70
+READ gen2 below gen.agrees<tree.node<gen.only_x 20
+READ gen2 below gen.agrees<tree.node<gen.to_x 122
+READ gen2 below gen.agrees<tree.node<gen.turn 10860
+READ gen2 below gen.agrees<tree.node<gen.wide 32
+READ gen2 below gen.agrees<tree.node<gen.with_slot 24
+READ gen2 below gen.agrees<tree.node<main 88
+READ gen2 below gen.agrees<tree.node<mem.fits 436
+READ gen2 below gen.agrees<tree.node<peep.branch 58
+READ gen2 below gen.turn<con.putn<gen.turns 320
+READ gen2 below gen.turn<disk.create<gen.turns 126
+READ gen2 below gen.turn<fun.block<gen.call 12
+READ gen2 below gen.turn<fun.block<gen.turns 84
+READ gen2 below gen.turn<fun.from<gen.agrees 236
+READ gen2 below gen.turn<fun.from<gen.loop_ 212
+READ gen2 below gen.turn<fun.function<fun.use_of 517
+READ gen2 below gen.turn<fun.function<gen.compare 16
+READ gen2 below gen.turn<fun.function<gen.turns 141
+READ gen2 below gen.turn<fun.items<gen.bin1 12
+READ gen2 below gen.turn<fun.items<gen.call 16
+READ gen2 below gen.turn<fun.items<gen.turns 109
+READ gen2 below gen.turn<fun.items<os.open 16
+READ gen2 below gen.turn<fun.other<gen.call 48
+READ gen2 below gen.turn<fun.other<gen.compare 20
+READ gen2 below gen.turn<fun.other<gen.cond 10
+READ gen2 below gen.turn<fun.other<gen.jumps_to 14
+READ gen2 below gen.turn<fun.other<gen.set 13
+READ gen2 below gen.turn<fun.other<gen.turns 753
+READ gen2 below gen.turn<fun.other<main 32
+READ gen2 below gen.turn<fun.other<peep.other 17
+READ gen2 below gen.turn<fun.other<say.bad 10
+READ gen2 below gen.turn<fun.outer<gen.build 26
+READ gen2 below gen.turn<fun.outer<gen.turns 199
+READ gen2 below gen.turn<fun.outer<gen.wide 26
+READ gen2 below gen.turn<fun.stmt<gen.call 24
+READ gen2 below gen.turn<fun.stmt<gen.turns 262
+READ gen2 below gen.turn<fun.stmt<say.bad 56
+READ gen2 below gen.turn<fun.store_<fun.use_of 44
+READ gen2 below gen.turn<fun.store_<gen.call 40
+READ gen2 below gen.turn<fun.store_<gen.compare 40
+READ gen2 below gen.turn<fun.store_<gen.direct 20
+READ gen2 below gen.turn<fun.store_<gen.set 12
+READ gen2 below gen.turn<fun.store_<gen.to_x 12
+READ gen2 below gen.turn<fun.store_<gen.try_ 18
+READ gen2 below gen.turn<fun.store_<gen.turns 736
+READ gen2 below gen.turn<fun.store_<known.unpack 10
+READ gen2 below gen.turn<fun.store_<main 34
+READ gen2 below gen.turn<fun.store_<peep.other 10
+READ gen2 below gen.turn<fun.switch_<gen.turns 69
+READ gen2 below gen.turn<fun.use_of<fun.from 128
+READ gen2 below gen.turn<fun.use_of<gen.at_once 26
+READ gen2 below gen.turn<fun.use_of<gen.call 512
+READ gen2 below gen.turn<fun.use_of<gen.compare 764
+READ gen2 below gen.turn<fun.use_of<gen.ev2 144
+READ gen2 below gen.turn<fun.use_of<gen.lift 110
+READ gen2 below gen.turn<fun.use_of<gen.save 110
+READ gen2 below gen.turn<fun.use_of<gen.set 112
+READ gen2 below gen.turn<fun.use_of<gen.settle 44
+READ gen2 below gen.turn<fun.use_of<gen.turns 5516
+READ gen2 below gen.turn<fun.use_of<ins.defs 56
+READ gen2 below gen.turn<fun.use_of<say.bad 24
+READ gen2 below gen.turn<fun.variable<gen.call 48
+READ gen2 below gen.turn<fun.variable<gen.left 16
+READ gen2 below gen.turn<fun.variable<gen.to_y 16
+READ gen2 below gen.turn<fun.variable<gen.turns 388
+READ gen2 below gen.turn<fun.with<fun.from 12
+READ gen2 below gen.turn<fun.with<gen.call 40
+READ gen2 below gen.turn<fun.with<gen.left 12
+READ gen2 below gen.turn<fun.with<gen.switch 12
+READ gen2 below gen.turn<fun.with<gen.to_x 19
+READ gen2 below gen.turn<fun.with<gen.turns 544
+READ gen2 below gen.turn<fun.with<gen.with_zero 20
+READ gen2 below gen.turn<fun.with<main 16
+READ gen2 below gen.turn<gen.agrees<gen.mul2 168
+READ gen2 below gen.turn<gen.agrees<gen.turns 287
+READ gen2 below gen.turn<gen.aside<os.open 60
+READ gen2 below gen.turn<gen.at_once<gen.turns 46
+READ gen2 below gen.turn<gen.at_once<main 38
+READ gen2 below gen.turn<gen.bin1<gen.to_x 60
+READ gen2 below gen.turn<gen.bin1<gen.turns 168
+READ gen2 below gen.turn<gen.bin2<gen.with_slot 32
+READ gen2 below gen.turn<gen.build<gen.loop_ 60
+READ gen2 below gen.turn<gen.by_product<gen.turns 82
+READ gen2 below gen.turn<gen.call<gen.operand 40
+READ gen2 below gen.turn<gen.call<gen.switch 104
+READ gen2 below gen.turn<gen.call<gen.turns 5658
+READ gen2 below gen.turn<gen.call<gen.with_slot 26
+READ gen2 below gen.turn<gen.callable<gen.turns 108
+READ gen2 below gen.turn<gen.compare<gen.turns 828
+READ gen2 below gen.turn<gen.compare_way<gen.turns 100
+READ gen2 below gen.turn<gen.compare_way<gen.wide 144
+READ gen2 below gen.turn<gen.cond<gen.turns 142
+READ gen2 below gen.turn<gen.direct<gen.compare 23
+READ gen2 below gen.turn<gen.direct<gen.turns 198
+READ gen2 below gen.turn<gen.early<gen.set 32
+READ gen2 below gen.turn<gen.early<gen.turns 26
+READ gen2 below gen.turn<gen.em<gen.call 50
+READ gen2 below gen.turn<gen.ev1<gen.turns 310
+READ gen2 below gen.turn<gen.goes<gen.turns 30
+READ gen2 below gen.turn<gen.in_reg<gen.turns 88
+READ gen2 below gen.turn<gen.index<gen.reach 32
+READ gen2 below gen.turn<gen.jumps_to<gen.call 300
+READ gen2 below gen.turn<gen.jumps_to<gen.cond 52
+READ gen2 below gen.turn<gen.jumps_to<gen.turns 236
+READ gen2 below gen.turn<gen.jumps_to<main 104
+READ gen2 below gen.turn<gen.know_b<gen.turns 28
+READ gen2 below gen.turn<gen.left<gen.call 96
+READ gen2 below gen.turn<gen.left<gen.turns 392
+READ gen2 below gen.turn<gen.low<gen.call 64
+READ gen2 below gen.turn<gen.low<gen.turns 112
+READ gen2 below gen.turn<gen.meet<gen.turns 56
+READ gen2 below gen.turn<gen.mul2<fun.use_of 96
+READ gen2 below gen.turn<gen.mul2<gen.loop_ 88
+READ gen2 below gen.turn<gen.mul2<gen.turns 104
+READ gen2 below gen.turn<gen.nth<gen.turns 60
+READ gen2 below gen.turn<gen.only_x<gen.call 28
+READ gen2 below gen.turn<gen.only_x<gen.turns 376
+READ gen2 below gen.turn<gen.operand<gen.call 104
+READ gen2 below gen.turn<gen.operand<gen.turns 300
+READ gen2 below gen.turn<gen.reach<gen.turns 112
+READ gen2 below gen.turn<gen.save<gen.turns 182
+READ gen2 below gen.turn<gen.set<gen.loop_ 138
+READ gen2 below gen.turn<gen.set<gen.turns 284
+READ gen2 below gen.turn<gen.settle<gen.turns 104
+READ gen2 below gen.turn<gen.shift<gen.turns 96
+READ gen2 below gen.turn<gen.shift<gen.with_zero 24
+READ gen2 below gen.turn<gen.simple<gen.turns 240
+READ gen2 below gen.turn<gen.start<gen.compared 44
+READ gen2 below gen.turn<gen.start<gen.loop_ 344
+READ gen2 below gen.turn<gen.stmt<gen.ev1 28
+READ gen2 below gen.turn<gen.store_way<gen.turns 54
+READ gen2 below gen.turn<gen.switch<gen.agrees 164
+READ gen2 below gen.turn<gen.switch<gen.loop_ 274
+READ gen2 below gen.turn<gen.times<gen.ev1 40
+READ gen2 below gen.turn<gen.times<gen.turns 60
+READ gen2 below gen.turn<gen.to_x<fun.use_of 46
+READ gen2 below gen.turn<gen.to_x<gen.build 26
+READ gen2 below gen.turn<gen.to_x<gen.call 60
+READ gen2 below gen.turn<gen.to_x<gen.compare 120
+READ gen2 below gen.turn<gen.to_x<gen.turns 1445
+READ gen2 below gen.turn<gen.to_x<gen.with_zero 26
+READ gen2 below gen.turn<gen.to_y<gen.wide 240
+READ gen2 below gen.turn<gen.try_<gen.call 40
+READ gen2 below gen.turn<gen.try_<gen.compare 78
+READ gen2 below gen.turn<gen.try_<gen.index 32
+READ gen2 below gen.turn<gen.try_<gen.turns 252
+READ gen2 below gen.turn<gen.turn<gen.call 24
+READ gen2 below gen.turn<gen.turn<gen.switch 44
+READ gen2 below gen.turn<gen.turn<gen.turns 326
+READ gen2 below gen.turn<gen.turned<gen.to_x 48
+READ gen2 below gen.turn<gen.turned<gen.turns 142
+READ gen2 below gen.turn<gen.turns<con.putn 88
+READ gen2 below gen.turn<gen.turns<fun.from 208
+READ gen2 below gen.turn<gen.turns<fun.function 256
+READ gen2 below gen.turn<gen.turns<fun.loop_ 168
+READ gen2 below gen.turn<gen.turns<fun.other 144
+READ gen2 below gen.turn<gen.turns<fun.outer 160
+READ gen2 below gen.turn<gen.turns<fun.switch_ 100
+READ gen2 below gen.turn<gen.turns<fun.variable 271
+READ gen2 below gen.turn<gen.turns<fun.wide 525
+READ gen2 below gen.turn<gen.turns<fun.with 212
+READ gen2 below gen.turn<gen.turns<gen.agrees 602
+READ gen2 below gen.turn<gen.turns<gen.at_once 522
+READ gen2 below gen.turn<gen.turns<gen.best 744
+READ gen2 below gen.turn<gen.turns<gen.build 78
+READ gen2 below gen.turn<gen.turns<gen.call 3702
+READ gen2 below gen.turn<gen.turns<gen.compare_way 104
+READ gen2 below gen.turn<gen.turns<gen.compared 128
+READ gen2 below gen.turn<gen.turns<gen.direct 120
+READ gen2 below gen.turn<gen.turns<gen.divided 96
+READ gen2 below gen.turn<gen.turns<gen.ev1 436
+READ gen2 below gen.turn<gen.turns<gen.ev2 228
+READ gen2 below gen.turn<gen.turns<gen.goes_by_x 30
+READ gen2 below gen.turn<gen.turns<gen.in_reg 177
+READ gen2 below gen.turn<gen.turns<gen.lift 739
+READ gen2 below gen.turn<gen.turns<gen.loop_ 56596
+READ gen2 below gen.turn<gen.turns<gen.mul2 144
+READ gen2 below gen.turn<gen.turns<gen.reach 452
+READ gen2 below gen.turn<gen.turns<gen.reads 187
+READ gen2 below gen.turn<gen.turns<gen.save 380
+READ gen2 below gen.turn<gen.turns<gen.set 479
+READ gen2 below gen.turn<gen.turns<gen.shift 136
+READ gen2 below gen.turn<gen.turns<gen.store_way 300
+READ gen2 below gen.turn<gen.turns<gen.times 244
+READ gen2 below gen.turn<gen.turns<gen.turned 442
+READ gen2 below gen.turn<gen.turns<gen.turns 176
+READ gen2 below gen.turn<gen.turns<gen.with 64
+READ gen2 below gen.turn<gen.turns<known.pack 116
+READ gen2 below gen.turn<gen.turns<look.is_io 318
+READ gen2 below gen.turn<gen.turns<main 144
+READ gen2 below gen.turn<gen.turns<mem.fits 210
+READ gen2 below gen.turn<gen.turns<mem.keep 192
+READ gen2 below gen.turn<gen.turns<next.go 80
+READ gen2 below gen.turn<gen.turns<peep.behind 180
+READ gen2 below gen.turn<gen.turns<peep.calls 410
+READ gen2 below gen.turn<gen.turns<peep.entry 144
+READ gen2 below gen.turn<gen.turns<peep.operand 256
+READ gen2 below gen.turn<gen.turns<peep.other 98
+READ gen2 below gen.turn<gen.turns<peep.steps 156
+READ gen2 below gen.turn<gen.turns<place.attempt 230
+READ gen2 below gen.turn<gen.turns<say.bad 240
+READ gen2 below gen.turn<gen.wide<fun.use_of 48
+READ gen2 below gen.turn<gen.wide<gen.agrees 60
+READ gen2 below gen.turn<gen.wide<gen.call 176
+READ gen2 below gen.turn<gen.wide<gen.turns 320
+READ gen2 below gen.turn<gen.with<gen.turns 128
+READ gen2 below gen.turn<gen.with_slot<fun.use_of 126
+READ gen2 below gen.turn<gen.with_slot<gen.call 22
+READ gen2 below gen.turn<gen.with_slot<gen.reach 74
+READ gen2 below gen.turn<gen.with_slot<gen.turns 260
+READ gen2 below gen.turn<gen.with_zero<gen.turns 518
+READ gen2 below gen.turn<known.unpack<gen.compare 60
+READ gen2 below gen.turn<known.unpack<gen.turns 48
+READ gen2 below gen.turn<look.is_io<gen.turns 104
+READ gen2 below gen.turn<look.same<gen.turns 62
+READ gen2 below gen.turn<main<gen.call 75
+READ gen2 below gen.turn<main<gen.turns 1202
+READ gen2 below gen.turn<main<peep.other 235
+READ gen2 below gen.turn<main<tree.var_ 27
+READ gen2 below gen.turn<mem.keep<gen.turns 56
+READ gen2 below gen.turn<mem.less<tree.node 50
+READ gen2 below gen.turn<os.open<gen.with 416
+READ gen2 below gen.turn<peep.all_bytes<gen.call 62
+READ gen2 below gen.turn<peep.all_bytes<gen.turns 26
+READ gen2 below gen.turn<peep.branch<gen.turns 384
+READ gen2 below gen.turn<peep.calls<gen.operand 38
+READ gen2 below gen.turn<peep.liveness<gen.turns 112
+READ gen2 below gen.turn<peep.make<gen.call 116
+READ gen2 below gen.turn<peep.make<gen.loop_ 60
+READ gen2 below gen.turn<peep.make<peep.other 58
+READ gen2 below gen.turn<peep.operand<gen.turns 284
+READ gen2 below gen.turn<peep.other<gen.call 208
+READ gen2 below gen.turn<peep.other<gen.loop_ 290
+READ gen2 below gen.turn<peep.other<gen.turns 249
+READ gen2 below gen.turn<peep.straight<gen.compared 42
+READ gen2 below gen.turn<peep.straight<gen.loop_ 44
+READ gen2 below gen.turn<peep.tidy<gen.operand 38
+READ gen2 below gen.turn<peep.useless<gen.turns 24
+READ gen2 below gen.turn<place.attempt<gen.turns 92
+READ gen2 below gen.turn<place.function<gen.turns 23
+READ gen2 below gen.turn<say.bad<gen.compare 71
+READ gen2 below gen.turn<say.bad<gen.turns 367
+READ gen2 below gen.turn<tree.node<fun.use_of 80
+READ gen2 below gen.turn<tree.node<gen.callable 56
+READ gen2 below gen.turn<tree.node<gen.turns 676
+READ gen2 below gen.turn<tree.var_<gen.call 104
+READ gen2 below gen.turn<tree.var_<gen.turns 424
+READ gen2 below gen.turn<tree.var_<main 11
+READ lower below moves.begins<low.long<moves.list 36
+READ lower below moves.begins<low.pre<moves.stmt 220
+READ lower below moves.begins<low.shift<moves.list 36
+READ lower below moves.begins<low.stmt<moves.list 28
+READ lower below moves.begins<moves.closures<moves.list 36
+READ lower below moves.begins<moves.stmt<bounds.value 12
+READ lower below moves.begins<moves.stmt<bounds.visit 44
+READ lower below moves.begins<moves.stmt<check.ended 12
+READ lower below moves.begins<moves.stmt<check.variable 16
+READ lower below moves.begins<moves.stmt<fr.deref 24
+READ lower below moves.begins<moves.stmt<low.both 16
+READ lower below moves.begins<moves.stmt<low.busy 48
+READ lower below moves.begins<moves.stmt<low.copy 16
+READ lower below moves.begins<moves.stmt<low.ex 16
+READ lower below moves.begins<moves.stmt<low.inside 40
+READ lower below moves.begins<moves.stmt<low.into 24
+READ lower below moves.begins<moves.stmt<low.keep 40
+READ lower below moves.begins<moves.stmt<low.match_ 28
+READ lower below moves.begins<moves.stmt<main 28
+READ lower below moves.begins<moves.stmt<moves.begins 12
+READ lower below moves.begins<moves.stmt<moves.list 5404
+READ lower below moves.begins<moves.stmt<moves.part 48
+READ lower below moves.begins<moves.stmt<moves.plain 24
+READ lower below moves.begins<moves.stmt<moves.tag_of 48
+READ lower below moves.begins<moves.stmt<next.go 88
+READ lower below moves.begins<moves.stmt<os.redirect 28
+READ lower below moves.begins<moves.stmt<record 16
+READ lower below moves.begins<next.at<moves.list 16
+READ lower below moves.begins<read<moves.stmt 12
+READ lower below moves.made<check.variable<moves.part 12
+READ lower below moves.made<fr.deref<moves.list 12
+READ lower below moves.made<low.into<moves.part 12
+READ lower below moves.made<moves.first<bounds.loop_ 14
+READ lower below moves.made<moves.first<low.arguments 10
+READ lower below moves.made<moves.first<moves.changes 16
+READ lower below moves.made<moves.first<moves.uses 962
+READ lower below moves.made<moves.list<check.variable 160
+READ lower below moves.made<moves.list<low.compare 12
+READ lower below moves.made<moves.list<low.into 24
+READ lower below moves.made<moves.list<moves.drops 28
+READ lower below moves.made<moves.list<moves.look 24
+READ lower below moves.made<moves.list<moves.part 2796
+READ lower below moves.made<moves.list<moves.simple 20
+READ lower below moves.made<moves.list<moves.uses 10
+READ lower below moves.made<moves.list<stmt 40
+READ lower below moves.made<moves.part<moves.look 16
+READ lower below moves.made<moves.plain_list<moves.uses 12

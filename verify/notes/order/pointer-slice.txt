@@ -1,0 +1,9 @@
+var n: usize
+var t: [8]u8
+fn code() -> *u8 { n = 2
+ return (&t[0]) as *u8 }
+%%
+### end
+fn main() { n = 5
+ let s = unsafe { code()[0..n] }
+ print("{s.len}") }

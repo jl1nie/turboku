@@ -1,0 +1,78 @@
+// The events: what is only made here and read by all rules.
+use room
+use place
+
+pub enum Part {
+    next: Option<Shared<Part>>
+    Take(Shared<place.Place>)
+    Lend(Shared<place.Place>, bool)
+    New
+} new unsafe room.take
+pub struct Vars { next: Option<Shared<Vars>>, v: u8 } new unsafe room.take
+pub struct To { next: Option<Shared<To>>, at: u16 } new unsafe room.take
+pub enum Do {
+    line: u16
+    to: Option<Shared<To>>          // the events that may come next
+    Join
+    Head
+    Out(u16)
+    Def(u8, Option<Shared<Part>>)
+    Put(Shared<place.Place>, u8)
+    End(Option<Shared<Vars>>)
+    Return(Option<u8>)
+} new unsafe room.take
+// Vec that is asked by number: a fixed table of Shared, and how many there are.
+const MOST: usize = 64
+var row: [MOST]Option<Shared<Do>>
+pub var count: usize
+pub var full: bool
+pub fn at(i: usize) -> Shared<Do> {
+    let Some(e) = row[i] else { panic("no such event") }
+    return e
+}
+// Where the next event comes from: `cur`. std::mem::take is: look, then None.
+pub var cur: Option<Shared<To>>
+pub fn goes(from: Option<Shared<To>>, to: usize) { for c in from.follow(|c| c.next) { at(usize(c.at)).to = Some(new To(at(usize(c.at)).to, u16(to))) } }
+pub fn ev(e: Shared<Do>) -> usize {
+    let n = count
+    if n == MOST {
+        full = true                     // the caller says: too much for one function; split it
+        return n - 1
+    }
+    let there = n == 0 || cur != None
+    row[n] = Some(e)
+    count += 1
+    goes(cur, n)
+    cur = if there { Some(new To(None, u16(n))) } else { None }
+    return n
+}
+// extend.
+pub fn both(a: Option<Shared<To>>, b: Option<Shared<To>>) -> Option<Shared<To>> {
+    var l = b
+    for c in a.follow(|c| c.next) { l = Some(new To(l, c.at)) }
+    return l
+}
+// `ways` without closures: from, then for each way `way` and its statements and `way_ends`, then `meet`.
+pub struct Ways { from: Option<Shared<To>>, ends: Option<Shared<To>> }
+pub fn ways() -> Ways { return Ways(cur, None) }
+pub fn way(w: &Ways) { cur = w.from }
+pub fn way_ends(w: &mut Ways) { w.ends = both(cur, w.ends) }
+pub fn meet(w: &Ways, line: u16) {
+    cur = w.ends
+    ev(new Join(line, None))
+}
+// The same struct as a stack of loops: a list whose first one is the loop at hand.
+pub struct Turn { up: Option<Shared<Turn>>, head: u16, out: Option<Shared<To>> } new unsafe room.take
+pub var turns: Option<Shared<Turn>>
+pub fn turn_begins(line: u16) -> Shared<Turn> {
+    let t = new Turn(turns, u16(ev(new Head(line, None))), None)
+    turns = Some(t)
+    return t
+}
+pub fn may_leave(t: Shared<Turn>) { t.out = both(cur, t.out) }
+pub fn turn_ends(t: Shared<Turn>, line: u16) {
+    goes(cur, usize(t.head))
+    cur = t.out
+    turns = t.up
+    ev(new Out(line, None, t.head))
+}

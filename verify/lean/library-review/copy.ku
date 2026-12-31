@@ -1,0 +1,15 @@
+use arena
+struct A { v: u16 } new unsafe one
+struct B { v: u16 } new unsafe two
+var room: [100]u8
+var first: arena.Arena
+var second: arena.Arena
+fn one(n: usize) -> *u8 { return arena.take(&mut first, n) }
+fn two(n: usize) -> *u8 { return arena.take(&mut second, n) }
+fn main() {
+    unsafe { first = arena.new(&mut room) }
+    second = first
+    let a = new A(1)
+    let b = new B(7)
+    print("{a.v} {b.v}")
+}

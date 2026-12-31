@@ -1,0 +1,80 @@
+use con
+use room
+use bits
+use place
+use trace
+use origin
+use owner
+
+fn shown(e: Shared<trace.Do>) {
+    // No `_`: a new kind has to be written here too, or this does not compile.
+    match e {
+        Join => print("join")
+        Head => print("head")
+        Out(h) => print("out {h}")
+        Def(v, parts) => print("def {v} {parts.follow(|p| p.next).count()}")
+        Put(p, v) => print("put {p.way.len} {v}")
+        End(l) => for x in l.follow(|x| x.next) { print("end {x.v} ") }
+        Return(v) => if let Some(x) = v { print("return {x}") } else { print("return") }
+    }
+    for t in e.to.follow(|t| t.next) { print(" >{t.at}") }
+    print("\n")
+}
+let begun: [4]u16 = [0, 9, 4, 7]
+// `x == Some(n)`.
+fn is(x: Option<usize>, n: usize) -> bool { return if let Some(k) = x { k == n } else { false } }
+fn is_v(x: Option<u8>, n: u8) -> bool { return if let Some(k) = x { k == n } else { false } }
+fn main() -> u8 {
+    room.start()
+    let s = bits.new_()
+    let t = bits.new_()
+    bits.set(s, 3)
+    bits.set(t, 17)
+    let c = bits.clone(s)
+    bits.remove(c, 3)
+    print("{is(bits.first(c, 0), 3)} {bits.join(s, t)} {bits.join(s, t)} {is(bits.first(s, 4), 17)}\n")
+    let x = place.var_(1, 9)
+    let a = place.then(place.then(x, place.Step.To(9), 8), place.Step.Part(0, 2), 4)
+    let b = place.then(place.then(x, place.Step.To(9), 8), place.Step.Part(2, 3), 2)
+    print("{place.apart(a, b)} {place.apart(a, a)} {is_v(place.all_of(x), 1)} {is(place.last_to(a), 0)} {place.same_root(a.root, place.Root.Global(1))}\n")
+    // if c { x = y } while c { }
+    trace.ev(new trace.Do.Def(1, None, 1, Some(new trace.Part.Take(None, x))))
+    var w = trace.ways()
+    trace.way(&w)
+    trace.ev(new trace.Do.Put(2, None, a, 1))
+    trace.way_ends(&mut w)
+    trace.way(&w)
+    trace.way_ends(&mut w)
+    trace.meet(&w, 2)
+    let k = trace.turn_begins(3)
+    trace.may_leave(k)
+    trace.ev(new trace.Do.End(4, None, Some(new trace.Vars(None, 1))))
+    trace.turn_ends(k, 5)
+    trace.ev(new trace.Do.Return(6, None, None))
+    for i in 0..trace.count { shown(trace.at(i)) }
+    var h = origin.State(None)
+    origin.insert(&mut h, 2, 1, 0, 1)
+    origin.insert(&mut h, 1, 1, 0, 1)
+    print("{origin.insert(&mut h, 1, 1, 0, 1)} ")
+    origin.copied(&mut h, 1, 3, 5)
+    let old = h
+    origin.without(&mut h, 1)
+    print("{origin.count(&h, 1)} {origin.count(&old, 1)} {origin.count(&h, 3)} {origin.join(&mut h, &old, s)}\n")
+    let l = origin.loan(origin.Of.Place(1), 7)
+    let m = origin.loan(origin.Of.Given(1), 7)
+    print("{is_v(l, 0)} {is_v(m, 1)} {is_v(origin.loan(origin.Of.Place(1), 7), 0)}\n")
+    owner.act(new owner.Act.Drop(None, 1, 4))
+    owner.act(new owner.Act.Flag(None, 2, 1, 4, true))
+    owner.act(new owner.Act.DropIf(None, 1, 1, 4))
+    print("{owner.of_point(1)} ")
+    owner.clear(1)
+    let of = bits.new_()
+    for v in 1..4 { bits.set(of, v) }
+    var below: u16 = 0xffff
+    while let Some(v) = owner.youngest(of, &begun, below) {
+        print("{v} ")
+        below = begun[v]
+    }
+    print("{owner.of_point(1)} {owner.of_point(2)}\n")
+    return 0
+}

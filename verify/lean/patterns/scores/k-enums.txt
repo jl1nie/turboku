@@ -1,0 +1,90 @@
+ALL 1135 963
+KILL 1 621 5 5 0 | se_eg_we_us break ; sG_mg_eg_us break ; sg_eg_mg_us break
+KILL 2 0 0 0 0 | 
+KILL 3 0 0 0 0 | 
+KILL 4 8 8 0 0 | 
+KILL 5 250 250 0 0 | 
+KILL 6 0 0 0 0 | 
+KILL 7 146 146 0 0 | 
+KILL 8 0 0 0 0 | 
+KILL 9 584 36 5 0 | sG_cg_cx_us break ; sG_cg_sn_us break ; sn_cg_sG_us break
+KILL 10 697 697 4 0 | sG_cG_mg_ut rune ; sg_cg_us_ut rune ; sg_wg_us_ut runx
+KILL 11 0 0 0 0 | 
+KILL 12 963 963 0 0 | 
+KILL 13 8 8 0 0 | 
+KILL 14 963 687 5 0 | sf_sn_cx_us ing ; sn_cx_sn_us ing ; sg_wn_cx_us inx
+KILL 15 0 0 0 0 | 
+KILL 16 0 0 0 0 | 
+KILL 17 0 0 0 0 | 
+KILL 18 0 0 0 0 | 
+KILL 19 0 0 0 0 | 
+KILL 20 0 0 0 0 | 
+KILL 21 0 0 0 0 | 
+KILL 22 532 5 5 0 | se_eg_we_us break ; sG_cG_mg_us break ; sG_wg_st_us break
+KILL 23 285 23 6 0 | sf_ce_eg_us rune ; sG_we_sn_us rune ; sg_we_we_us rune
+KILL 24 0 0 0 0 | 
+KILL 25 963 695 5 0 | sf_sn_cx_us ing ; sn_cx_sn_us ing ; sg_wn_cx_us inx
+KILL 26 0 0 0 0 | 
+KILL 27 0 0 0 0 | 
+KILL 28 0 0 0 0 | 
+KILL 29 0 0 0 0 | 
+KILL 30 0 0 0 0 | 
+KILL 31 202 7 5 0 | sf_en_se_us rune ; sn_sf_mg_us rune ; sf_cG_se_us rune
+KILL 32 0 0 0 0 | 
+KILL 33 0 0 0 0 | 
+KILL 34 0 0 0 0 | 
+KILL 35 0 0 0 0 | 
+KILL 36 0 0 0 0 | 
+KILL 37 0 0 0 0 | 
+KILL 38 0 0 0 0 | 
+KILL 39 0 0 0 0 | 
+KILL 40 0 0 0 0 | 
+KILL 41 0 0 0 0 | 
+KILL 42 0 0 0 0 | 
+KILL 43 137 137 0 0 | 
+KILL 44 0 0 0 0 | 
+KILL 45 963 13 5 0 | se_eg_we_us break ; sg_eg_mg_us break ; sg_cG_sn_us break
+KILL 46 505 5 5 0 | sG_cg_cx_us break ; sG_mg_eg_us break ; sG_cg_sn_us break
+KILL 47 528 528 0 0 | 
+KILL 48 0 0 0 0 | 
+KILL 49 323 323 4 0 | sG_cG_mg_ut rune ; sg_cg_us_ut rune ; sg_wg_us_ut runx
+KILL 50 0 0 0 0 | 
+KILL 51 815 815 0 0 | 
+KILL 52 507 7 5 0 | se_eg_we_us break ; sg_eg_mg_us break ; sg_cG_sn_us break
+KILL 53 0 0 0 0 | 
+KILL 54 0 0 0 0 | 
+KILL 55 0 0 0 0 | 
+KILL 56 963 963 0 0 | 
+KILL 57 331 61 5 0 | sg_ut_eg_us rune ; sG_wg_sn_us rune ; sG_cG_mg_ut rune
+KILL 58 145 5 5 0 | sG_cg_cx_us break ; sG_cg_sn_us break ; sn_cg_sG_us break
+KILL 59 32 21 5 0 | sf_sn_cx_us ing ; sn_cx_sn_us ing ; sg_wn_cx_us inx
+KILL 60 0 0 0 0 | 
+KILL 61 47 5 5 0 | sG_wg_sn_us rune ; sG_cG_mg_ut rune ; sg_wg_cG_us rune
+KILL 62 0 0 0 0 | 
+KILL 63 0 0 0 0 | 
+KILL 64 0 0 0 0 | 
+KILL 65 0 0 0 0 | 
+KILL 66 0 0 0 0 | 
+KILL 67 963 963 0 0 | 
+KILL 68 0 0 0 0 | 
+KILL 69 0 0 0 0 | 
+KILL 70 0 0 0 0 | 
+KILL 71 0 0 0 0 | 
+KILL 72 0 0 0 0 | 
+KILL 73 0 0 0 0 | 
+KILL 74 0 0 0 0 | 
+KILL 75 0 0 0 0 | 
+KILL 76 0 0 0 0 | 
+KILL 77 0 0 0 0 | 
+KILL 78 0 0 0 0 | 
+KILL 79 0 0 0 0 | 
+KILL 80 72 72 0 0 | 
+KILL 81 29 29 0 0 | 
+KILL 82 0 0 0 0 | 
+KILL 83 0 0 0 0 | 
+KILL 84 9 9 0 0 | 
+KILL 85 172 172 0 0 | 
+KILL 86 2 2 0 0 | 
+KILL 87 0 0 0 0 | 
+KILL 88 0 0 0 0 | 
+KILL 89 0 0 0 0 | 

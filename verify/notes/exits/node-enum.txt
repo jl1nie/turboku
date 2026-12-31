@@ -1,0 +1,42 @@
+enum Q { A([2]u8), B(u16) }
+let z2: [2]u8 = [7, 7]
+var room: [300]u8
+var low: usize = 300
+fn take(n: usize) -> *u8 { low -= n
+ return (&mut room[low]) as *u8 }
+struct N { q: Q, v: u8 } new unsafe take
+fn cx(x: Shared<N>) { x.q = B(9) }
+fn run(f: &fn()) { f() }
+%%
+### call
+fn main() { let x = new N(A(z2), 1)
+ if let A(ref w) = x.q { cx(x)
+ print("{w[0]}") } }
+### direct
+fn main() { let x = new N(A(z2), 1)
+ if let A(ref w) = x.q { x.q = B(9)
+ print("{w[0]}") } }
+### closure
+fn main() { let x = new N(A(z2), 1)
+ if let A(ref w) = x.q { run(|| { x.q = B(9) })
+ print("{w[0]}") } }
+### kept
+fn main() { let x = new N(A(z2), 1)
+ var s: []u8 = "x"
+ if let A(ref w) = x.q { s = w[..] }
+ x.q = B(9)
+ print("{s[0]}") }
+### result
+fn f(x: Shared<N>) -> []u8 from static { if let A(ref w) = x.q { return w[..] }
+ return "x" }
+fn main() { let x = new N(A(z2), 1)
+ let s = f(x)
+ x.q = B(9)
+ print("{s[0]}") }
+### read closure
+fn run2(f: &fn()) { f() }
+fn main() { var a: [2]u8
+ let p = &mut a
+ run(|| { let n = a[0]
+ p[0] = 1 })
+ p[0] = 2 }

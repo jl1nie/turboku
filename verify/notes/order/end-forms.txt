@@ -1,0 +1,249 @@
+var ns: [3]u8 = [1, 2, 3]
+var ps: [2]P
+struct P { a: u8, b: [2]u8 }
+enum E { No, Num(u8), Two(u8, u8) }
+var es: [2]E
+struct It { n: u8 } next step
+fn step(i: &mut It) -> Option<u8> { if i.n == 0 { return None }
+ i.n -= 1
+ return Some(i.n) }
+fn see(s: []u8) { print("{s[0]}") }
+fn nr(n: &u8) { print("{n.*}") }
+fn yes() -> bool { return true }
+fn opt(n: u8) -> Option<[]u8> { return Some(ns[..]) }
+own struct F { n: u8 } drop shut
+fn shut(f: F) { let F(n) = f }
+fn open(n: u8) -> F { return F(n) }
+fn run(f: &fn(u8) -> u8) { print("{f(1)}") }
+fn qr() -> Result<F, u8> { return Ok(open(1)) }
+fn qq() -> Result<u8, u8> { let f = qr()?
+ return Ok(f.n) }
+var ts: [2](u8, [2]u8)
+var tp: [2](u8, u8)
+%%
+### short ref
+fn main() {
+ for s in ns.map(|x| &x) { nr(s) }
+}
+### short add
+fn main() {
+ for s in ns.map(|x| x + 1) { print("{s}") }
+}
+### short slice
+fn main() {
+ for p in (&ps).map(|p| p.b[..]) { see(p) }
+}
+### short pair
+fn main() {
+ for p in ns.enumerate().map(|(i, x)| x + u8(i)) { print("{p}") }
+}
+### short own
+fn main() {
+ for f in ns.map(|x| open(x)) { nr(&f.n) }
+}
+### short some
+fn main() {
+ for f in ns.map(|x| Some(x)) { if let Some(y) = f { nr(&y) } }
+}
+### short filter
+fn main() {
+ for x in ns.filter(|x| x > 1) { nr(&x) }
+}
+### block let
+fn main() {
+ for s in ns.map(|x| { let y = x + 1
+  y }) { nr(&s) }
+}
+### block if
+fn main() {
+ for s in ns.map(|x| if x > 1 { x } else { 0 }) { nr(&s) }
+}
+### block match
+fn main() {
+ for s in (&es).map(|e| { match e { Num(n) => n
+ _ => 0 } }) { nr(&s) }
+}
+### fold short
+fn main() {
+ let r = ns.fold(0, |a, x| a + x)
+ nr(&r)
+}
+### fold block
+fn main() {
+ let r = ns.fold(0, |a, x| { let b = a + x
+  b })
+ nr(&r)
+}
+### any block
+fn main() {
+ if ns.any(|x| { let y = x + 1
+  y == 2 }) { nr(&ns[0]) }
+}
+### all block
+fn main() {
+ if ns.all(|x| { let y = x + 1
+  y == 2 }) { nr(&ns[0]) }
+}
+### find block
+fn main() {
+ if let Some(k) = ns.find(|x| { let y = x + 1
+  y == 2 }) { nr(&k) }
+}
+### position block
+fn main() {
+ if let Some(k) = ns.position(|x| { let y = x + 1
+  y == 2 }) { print("{k}") }
+}
+### filter block
+fn main() {
+ for x in ns.filter(|x| { let y = x + 1
+  y == 2 }) { nr(&x) }
+}
+### filter bool
+fn main() {
+ for x in ns.filter(|x| { let y = x == 1
+  y }) { nr(&x) }
+}
+### sum block
+fn main() {
+ let r = ns.map(|x| { let y = x + 1
+  y }).sum()
+ print("{r}")
+}
+### zip block
+fn main() {
+ for (a, b) in ns.zip(&ns).map(|(a, b)| { let y = a + b.*
+  (y, a) }) { nr(&a) }
+}
+### map map
+fn main() {
+ for s in ns.map(|x| { let y = x + 1
+  y }).map(|z| { let q = z + 1
+  q }) { nr(&s) }
+}
+### nested chain
+fn main() {
+ for s in ns.map(|x| { let y = ns.map(|q| { let r = q + x
+  r }).sum()
+  y }) { print("{s}") }
+}
+### iter for
+fn main() {
+ for x in It(3) { nr(&x) }
+}
+### iter chain
+fn main() {
+ for x in It(3).follow().map(|x| { let y = x + 1
+  y }) { nr(&x) }
+}
+### value if
+fn main() {
+ let s = if yes() { let y = ns[0]
+  y } else { 3 }
+ nr(&s)
+}
+### value if view
+fn main() {
+ let s = if yes() { let y = ns[..]
+  y } else { ns[1..] }
+ see(s)
+}
+### value match
+fn main() {
+ let s = match es[0] { Num(n) => n
+  Two(a, b) => { let y = a + b
+   y }
+  _ => 1 }
+ nr(&s)
+}
+### value block
+fn main() {
+ let s = { let y = ns[0]
+  y }
+ nr(&s)
+}
+### value loop
+fn main() {
+ let s = loop { let y = ns[0]
+  break y }
+ nr(&s)
+}
+### value own
+fn main() {
+ let s = if yes() { let y = open(1)
+  y } else { open(2) }
+ nr(&s.n)
+}
+### if let and
+fn main() {
+ if let Some(s) = opt(1) && s[0] == 1 { see(s) }
+}
+### while let and
+fn main() {
+ var n = 0
+ while let Some(s) = opt(1) && n < 2 { n += 1
+  see(s) }
+}
+### let else
+fn main() {
+ let Some(s) = opt(1) else { return }
+ see(s)
+}
+### while let
+fn main() {
+ var i = It(3)
+ while let Some(n) = step(&mut i) { nr(&n) }
+}
+### question
+fn main() {
+ let f = qq()
+}
+### closure value
+fn main() {
+ run(|x| { let y = x + 1
+  return y })
+}
+### closure short
+fn main() {
+ run(|x| x + 1)
+}
+### replace
+fn main() {
+ var a = 1
+ let b = replace(&mut a, { let y = 2
+  y })
+ nr(&b)
+}
+### pair short add
+fn main() {
+ for s in tp.map(|(a, b)| a + b) { nr(&s) }
+}
+### pair short ref
+fn main() {
+ for s in tp.map(|(a, b)| &a) { nr(s) }
+}
+### pair short view
+fn main() {
+ for s in (&ts).map(|(a, b)| b[..]) { see(s) }
+}
+### pair short id
+fn main() {
+ for s in tp.map(|(a, b)| a) { nr(&s) }
+}
+### pair fold
+fn main() {
+ let r = tp.fold(0, |s, (a, b)| s + a + b)
+ nr(&r)
+}
+### pair filter
+fn main() {
+ for x in tp.filter(|(a, b)| a > b) { nr(&x.0) }
+}
+### pair any
+fn main() {
+ if tp.any(|(a, b)| a > b) { see(ns[..]) }
+}
+### map to pair
+fn main() {
+ for (a, b) in ns.map(|x| (x, x + 1)).filter(|(a, b)| a > b) { nr(&a) }
+}

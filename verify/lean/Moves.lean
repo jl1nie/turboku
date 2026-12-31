@@ -1,0 +1,128 @@
+import Ku.Finds
+/-! # The moves: to read, to write, to lend, and to be good for nothing any more -/
+namespace Ku.Cover
+set_option autoImplicit true
+open Ku.Base Ku.Judge
+/-! ## To know less -/
+/-- The same, but that it may be good for nothing any more. -/
+def LessV (v v' : VF) : Prop := v'.loans = v.loans ∧ v'.codes = v.codes ∧ (v'.has = v.has ∨ ∃ w, v'.has = .bad w)
+theorem LessV.refl : LessV v v := ⟨rfl, rfl, .inl rfl⟩
+theorem LessV.val (h : LessV v v') (hv : Val' g ρ st x v) : Val' g ρ st x v' := by
+  obtain ⟨h1, h2, h3⟩ := h
+  refine ⟨fun e => ?_, fun e => ?_, by rw [h1]; exact hv.loans, by rw [h1, h2]; exact hv.codes, fun e => ?_⟩
+  · rcases h3 with h3 | ⟨w, h3⟩ <;> rw [h3] at e
+    · exact hv.empty e
+    · cases e
+  · rcases h3 with h3 | ⟨w, h3⟩ <;> rw [h3] at e
+    · exact hv.full e
+    · cases e
+  · rcases h3 with h3 | ⟨w, h3⟩ <;> rw [h3] at e
+    · exact hv.good e
+    · rcases e with e | e <;> cases e
+structure Less (f f' : Fact) : Prop where
+  size : f'.vs.size = f.vs.size
+  vs : ∀ x, LessV (f.vs.getD x {}) (f'.vs.getD x {})
+  outs : ∀ l u, (l, u) ∈ f.outs → ∃ u', (l, u') ∈ f'.outs ∧ LessV u u'
+  marks : f'.marks = f.marks
+  flags : ∀ p ∈ f'.flags, p ∈ f.flags
+  rest : f'.stale = f.stale ∧ f'.old = f.old ∧ f'.renew = f.renew ∧ f'.fresh = f.fresh ∧ f'.nums = f.nums ∧ f'.last = f.last
+  asked : f'.asked = f.asked ∨ f'.asked = none
+theorem Less.cov (h : Less f f') (hc : Cov g ρ st f) : Cov g ρ st f' := by
+  obtain ⟨r1, r2, r3, r4, r5, r6⟩ := h.rest
+  refine ⟨by rw [h.size]; exact hc.size, fun x e => ?_, fun x o b h1 h2 => (h.vs x).val (hc.vars x o b h1 h2), fun x d v hl r hr => ?_, by rw [h.marks]; exact hc.marks, by rw [h.marks]; exact hc.made, by rw [h.marks]; exact hc.classes,
+    fun x l e => hc.flags x l (h.flags _ e), by rw [r1, r2, r3, r4]; exact hc.stale, by rw [r5]; exact hc.nums, by rw [r6]; exact hc.last, ?_⟩
+  · rcases (h.vs x).2.2 with h3 | ⟨w, h3⟩ <;> rw [h3] at e
+    · exact hc.there x e
+    · cases e
+  · rcases hc.outs x d v hl r hr with h1 | ⟨u, hu, l, hl, ht⟩
+    · exact .inl h1
+    · obtain ⟨u', hu', h3⟩ := h.outs _ _ hu
+      exact .inr ⟨u', hu', l, by rw [h3.1]; exact hl, ht⟩
+  · rcases h.asked with e | e <;> rw [e]
+    · exact hc.asked
+    · trivial
+theorem less_spoilt : LessV v (v.spoilt now o) := by cases o <;> first | exact ⟨rfl, rfl, .inl rfl⟩ | exact ⟨rfl, rfl, .inr ⟨_, rfl⟩⟩
+theorem less_left {c : Cx} : LessV v (c.left now a how by_ x v) := by
+  unfold Cx.left; dsimp only
+  split
+  · exact LessV.refl
+  · exact less_spoilt
+theorem less_leftOut {c : Cx} : LessV v (c.leftOut now a how v) := by
+  unfold Cx.leftOut; split
+  · exact less_spoilt
+  · exact LessV.refl
+theorem less_refl : Less f f := ⟨rfl, fun _ => LessV.refl, fun _ u h => ⟨u, h, LessV.refl⟩, rfl, fun _ h => h, ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, .inl rfl⟩
+theorem getD_mapIdx {vs : Array VF} {g : Nat → VF → VF} (h : ∀ x, LessV {} (g x {})) (h' : ∀ x v, LessV v (g x v)) (x : Nat) : LessV (vs.getD x {}) ((vs.mapIdx g).getD x {}) := by
+  simp only [Array.getD_eq_getD_getElem?, Array.getElem?_mapIdx]
+  cases vs[x]? with
+  | none => exact LessV.refl
+  | some v => exact h' x v
+theorem less_read {c : Cx} : Less f (c.actOn now a .read by_ busy f) := by
+  unfold Cx.actOn
+  simp only [beq_self_eq_true, if_true]
+  cases busy
+  · exact less_refl
+  · refine ⟨by simp, fun x => ?_, fun l u h => ⟨u, h, LessV.refl⟩, rfl, fun _ h => h, ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, .inl rfl⟩
+    exact getD_mapIdx (fun _ => less_left) (fun _ _ => less_left) x
+theorem tri_told {F : Fact → Prop} : Tri c (fun w => F w.f) (told a how) fun _ w => F w.f := by
+  unfold told
+  refine by_mine fun _ => by_ofClo fun _ => by_read ?_
+  exact tri_ite (fun _ => tri_pure fun _ h => h) fun _ => tri_tell fun _ h => h
+theorem tri_holders {P : W → Prop} : Tri c P (holders a how) fun _ w => P w := by
+  unfold holders
+  refine by_read ?_
+  refine by_get fun w0 => ?_
+  refine (tri_forM (Z := fun _ => True) fun v _ => ?_).post fun _ _ h => h.1.2
+  refine (tri_forM (Z := fun _ => True) fun l _ => ?_).post fun _ _ h => ⟨h.1, trivial⟩
+  split
+  · exact tri_err
+  · exact tri_pure fun _ h => ⟨h, trivial⟩
+/-- Something is done; `G`: what is known then. -/
+theorem tri_act {F G : Fact → Prop} (hF : ∀ now f, F f → G (c.actOn now a how by_ (busy.all (·.contains a.loc)) f)) : Tri c (fun w => F w.f) (act a how by_ busy) fun _ w => G w.f := by
+  unfold act
+  refine by_seq tri_told fun _ => ?_
+  refine by_read ?_
+  refine by_get fun w0 => ?_
+  refine tri_bind (Q := fun _ w => G w.f) (tri_upd fun w hw => hF _ _ hw.2) fun _ => ?_
+  exact tri_ite (fun _ => tri_holders) fun _ => tri_pure fun _ h => h
+/-- Who only looks changes nothing that is known, but that some of it is good for nothing. -/
+theorem tri_act_read {F : Fact → Prop} (hF : ∀ f f', Less f f' → F f → F f') : Tri c (fun w => F w.f) (act a .read by_ busy) fun _ w => F w.f :=
+  tri_act fun _ _ h => hF _ _ less_read h
+theorem usableAt_f {F : Fact → Prop} : Tri c (fun w => F w.f) (usableAt l) fun _ w => F w.f := by
+  unfold usableAt; split
+  · exact tri_usable.post fun _ _ h => h.1
+  · exact tri_pure fun _ h => h
+theorem reads_f {F : Fact → Prop} (hF : ∀ f f', Less f f' → F f → F f') {l : List Loan} {by_ : List Nat} :
+    Tri c (fun w => F w.f) (l.forM fun a => do usableAt a.loc; act a .read by_) fun _ w => F w.f :=
+  (tri_forM (Z := fun _ => True) fun a _ => by_seq usableAt_f fun _ => (tri_act_read hF).post fun _ _ h => ⟨h, trivial⟩).post fun _ _ h => h.1
+/-- **What is there is read.** -/
+theorem tri_there (hb : Tab c g ρ st) (ht : Typ c g ρ st) (hr : Rooted g ρ p.root) (hs : wayTy g.S.D (rootTy c p.root, false) p.way = some (t, b))
+    (hi : ∀ i, .elem i ∈ p.way → okIdx c i) :
+    Tri c (fun w => Cov g ρ st w.f) (there p) fun r w => Cov g ρ st w.f ∧ Finds g ρ st p r t b := by
+  have hF : ∀ f f', Less f f' → Cov g ρ st f → Cov g ρ st f' := fun _ _ h => h.cov
+  have rest : ∀ r : Found, Tri c (fun w => Cov g ρ st w.f) ((r.at_.forM fun a => do usableAt a.loc; act a .read r.by_) >>= fun _ => pure r) fun r' w => Cov g ρ st w.f ∧ r' = r :=
+    fun r => by_seq (reads_f hF) fun _ => tri_pure fun _ h => ⟨h, rfl⟩
+  unfold there
+  refine tri_fix (P0 := fun _ => False) (Q0 := fun _ _ => False) (tri_bind (Q := fun _ _ => False) (find_f (f := default)).no fun r => (rest r).no) fun f hc => ?_
+  by_cases hu : ∀ x, p.root = .var x → (f.vs.getD x {}).has = .full
+  · refine tri_bind (tri_find hb ht hc hr hs hi hu) fun r => ?_
+    refine (tri_pull (P := fun w => Cov g ρ st w.f) (rest r) fun h => (rest r).post fun r' w h' => ⟨h'.1, by rw [h'.2]; exact h⟩).pre fun w hw => ⟨by rw [hw.1]; exact hc, hw.2⟩
+  · -- Without a value somebody says so.
+    simp only [Classical.not_forall] at hu
+    obtain ⟨x, hx, hn⟩ := hu
+    obtain ⟨root, way⟩ := p
+    dsimp only at hx; subst hx
+    have no : ∀ {Z : Unit → W → Prop}, Tri c (fun w => w.f = f) (usable x) Z := ⟨tri_usable.mono (P := fun _ => True) (c := c), fun w hw he => absurd ((tri_usable (P := fun w => w.f = f)).spec w hw he).2 (by rw [((tri_usable (P := fun w => w.f = f)).spec w hw he).1]; exact hn)⟩
+    cases way with
+    | cons s way =>
+      refine tri_bind (Q := fun _ _ => False) ?_ fun r => (rest r).no
+      unfold find
+      exact tri_bind (Q := fun _ _ => False) no fun _ => by_read (tri_bind (Q := fun _ _ => False) (steps_f (f := default)).no fun _ => tri_bind (Q := fun _ _ => False) (forM_touch (f := default)).no fun _ => tri_pure fun _ h => h)
+    | nil =>
+      refine tri_bind (Q := fun r w => w.f = f ∧ r.at_ = [{ loc := .var x, w := true }]) ?_ fun r => ?_
+      · unfold find
+        exact by_seq begun_f fun _ => by_read (by_pure (by_seq forM_touch fun _ => tri_pure fun _ h => ⟨h, rfl⟩))
+      · refine tri_pull' (P := fun w => w.f = f) (rest r).no fun e => ?_
+        rw [e]
+        exact tri_bind (Q := fun _ _ => False) (tri_bind (Q := fun _ _ => False) (tri_bind (Q := fun _ _ => False) no fun _ => (tri_act_read hF).no) fun _ => tri_pure fun _ h => h) fun _ => tri_pure fun _ h => h.elim
+end Ku.Cover

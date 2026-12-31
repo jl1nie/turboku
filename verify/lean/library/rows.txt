@@ -1,0 +1,182 @@
+ROW lib/arena.ku|pub|struct|Arena||drop=None next=None from/new=None|pub struct Arena { low: usize, high: usize }
+ROW lib/arena.ku|pub|fn|new|unsafe fn|0|false|false|pub unsafe fn new(room: []mut u8) -> Arena
+ROW lib/arena.ku|pub|fn|left||0|false|false|pub fn left(a: &Arena) -> usize
+ROW lib/arena.ku|pub|fn|take||0|false|false|pub fn take(a: &mut Arena, n: usize) -> *u8
+ROW lib/arena.ku|pub|fn|keep||0|false|false|pub fn keep(a: &mut Arena, n: usize) -> *u8
+ROW lib/arena.ku|-|fn|full||0|true|false|fn full() -> !
+ROW lib/arena.ku|pub|fn|bytes|unsafe fn|1|false|false|pub unsafe fn bytes(a: &mut Arena, n: usize) -> []mut u8 from static
+ROW lib/arena.ku|pub|fn|text|unsafe fn|2|false|false|pub unsafe fn text(a: &mut Arena, s: []u8) -> []u8 from static
+ROW lib/arena.ku|pub|struct|Mark|own|drop=Some("back") next=None from/new=Some("take")|pub own struct Mark { of: *Arena, was: usize } drop back from unsafe take
+ROW lib/arena.ku|pub|fn|mark|unsafe fn|0|false|false|pub unsafe fn mark(a: &mut Arena) -> Mark
+ROW lib/arena.ku|pub|fn|back||1|false|false|pub fn back(m: Mark)
+ROW lib/arena.ku|pub|fn|stay||0|false|false|pub fn stay(m: Mark)
+ROW lib/arena.ku|pub|struct|Kept|own|drop=Some("forget") next=None from/new=Some("keep")|pub own struct Kept { of: *Arena, was: usize } drop forget from unsafe keep
+ROW lib/arena.ku|pub|fn|kept|unsafe fn|0|false|false|pub unsafe fn kept(a: &mut Arena) -> Kept
+ROW lib/arena.ku|pub|fn|forget||1|false|false|pub fn forget(k: Kept)
+ROW lib/fmt.ku|-|const|HEX|||const HEX: u8 = 1
+ROW lib/fmt.ku|-|const|ZEROS|||const ZEROS: u8 = 2             // filled with 0 instead of blanks
+ROW lib/fmt.ku|-|const|SIGNED|||const SIGNED: u8 = 4
+ROW lib/fmt.ku|-|const|SMALL|||const SMALL: u8 = 32            // with a to f; what makes a small letter of a large one
+ROW lib/fmt.ku|-|global|room|||var room: [40]u8
+ROW lib/fmt.ku|-|fn|shaped||0|false|false|fn shaped(from: u8, minus: bool, shape: u16) -> []u8
+ROW lib/fmt.ku|-|global|hexes|||let hexes: [16]u8 = "0123456789ABCDEF"
+ROW lib/fmt.ku|-|fn|hex||0|false|false|fn hex(n: u8, how: u8) -> u8
+ROW lib/fmt.ku|pub|fn|digits||0|false|false|pub fn digits(n: u16, shape: u16) -> []u8
+ROW lib/fmt.ku|pub|fn|long||0|false|false|pub fn long(n: u32, shape: u16) -> []u8
+ROW lib/fmt.ku|pub|fn|yes||0|false|false|pub fn yes(b: bool) -> []u8
+ROW lib/fmt.ku|pub|fn|one||0|false|false|pub fn one(c: u8, wide: u16) -> []u8
+ROW lib/fmt.ku|pub|fn|fill||0|false|false|pub fn fill(s: []u8, wide: usize) -> []u8
+ROW lib/fmt.ku|pub|fn|add||0|false|false|pub fn add(to: []mut u8, at: usize, s: []u8) -> usize
+ROW lib/fmt.ku|pub|fn|end||0|false|false|pub fn end(to: []mut u8, at: usize) -> []u8
+ROW lib/mem.ku|-|fn|bytes||4|false|false|fn bytes(to: *u8, from: *u8, n: usize)
+ROW lib/mem.ku|pub|fn|copy||0|false|false|pub fn copy(to: []mut u8, from: []u8)
+ROW lib/mem.ku|pub|fn|fill||0|false|false|pub fn fill(to: []mut u8, x: u8)
+ROW lib/mem.ku|pub|fn|move||0|false|false|pub fn move(all: []mut u8, to: usize, from: usize, n: usize)
+ROW lib/names.ku|pub|struct|Name||drop=None next=None from/new=None|pub struct Name { next: Option<*Name>, value: u16, text: []u8 }
+ROW lib/names.ku|pub|struct|Names||drop=None next=None from/new=None|pub struct Names { heads: []mut Option<*Name>, room: arena.Arena }
+ROW lib/names.ku|pub|fn|new|unsafe fn|0|false|false|pub unsafe fn new(heads: []mut Option<*Name>, room: arena.Arena) -> Names
+ROW lib/names.ku|-|fn|place||0|false|false|fn place(t: &Names, s: []u8) -> *Option<*Name>
+ROW lib/names.ku|-|fn|look||2|false|false|fn look(first: Option<*Name>, s: []u8) -> Option<*Name>
+ROW lib/names.ku|pub|fn|find|unsafe fn|1|false|false|pub unsafe fn find(t: &Names, s: []u8) -> Option<*Name>
+ROW lib/names.ku|pub|fn|put|unsafe fn|2|false|false|pub unsafe fn put(t: &mut Names, s: []u8) -> Option<*Name>
+ROW lib/str.ku|pub|fn|eq||0|false|false|pub fn eq(a: []u8, b: []u8) -> bool
+ROW lib/str.ku|pub|fn|starts||0|false|false|pub fn starts(s: []u8, with: []u8) -> bool
+ROW lib/str.ku|pub|fn|find||0|false|false|pub fn find(s: []u8, c: u8) -> Option<usize>
+ROW lib/str.ku|pub|fn|until||0|false|false|pub fn until(s: []u8, c: u8) -> []u8
+ROW lib/str.ku|pub|fn|from|unsafe fn|2|false|false|pub unsafe fn from(p: *u8) -> []u8
+ROW lib/str.ku|pub|fn|number||0|false|false|pub fn number(s: []u8) -> Option<u16>
+ROW targets/fuzix/con.ku|pub|fn|write||1|false|false|pub fn write(s: []u8)
+ROW targets/fuzix/con.ku|pub|fn|putc||1|false|false|pub fn putc(c: u8)
+ROW targets/fuzix/con.ku|pub|fn|getc||1|false|false|pub fn getc() -> Option<u8>
+ROW targets/fuzix/con.ku|pub|fn|putn||0|false|false|pub fn putn(n: u16)
+ROW targets/fuzix/con.ku|-|global|hexes|||let hexes: [16]u8 = "0123456789ABCDEF"
+ROW targets/fuzix/con.ku|pub|fn|puthex||0|false|false|pub fn puthex(n: u16)
+ROW targets/fuzix/con.ku|pub|fn|failed||0|false|false|pub fn failed(text: []u8, code: u16) -> u8
+ROW targets/fuzix/os.ku|pub|const|ENOENT|||pub const ENOENT: u8 = 2
+ROW targets/fuzix/os.ku|pub|const|E2BIG|||pub const E2BIG: u8 = 7
+ROW targets/fuzix/os.ku|pub|const|EACCES|||pub const EACCES: u8 = 13
+ROW targets/fuzix/os.ku|pub|const|EEXIST|||pub const EEXIST: u8 = 17
+ROW targets/fuzix/os.ku|pub|const|EINVAL|||pub const EINVAL: u8 = 22
+ROW targets/fuzix/os.ku|pub|const|ENOSPC|||pub const ENOSPC: u8 = 28
+ROW targets/fuzix/os.ku|pub|const|ENAMETOOLONG|||pub const ENAMETOOLONG: u8 = 37
+ROW targets/fuzix/os.ku|pub|fn|sys|unsafe fn|0|false|true|pub unsafe extern fn sys(call: u16, a: usize, b: usize, c: usize) -> Result<usize, u8>
+ROW targets/fuzix/os.ku|pub|struct|File|own|drop=Some("close") next=None from/new=None|pub own struct File { fd: u8 } drop close
+ROW targets/fuzix/os.ku|-|fn|named||1|false|false|fn named(call: u16, name: []u8, b: usize, c: usize) -> Result<usize, u8>
+ROW targets/fuzix/os.ku|pub|const|READ|||pub const READ: u16 = 0
+ROW targets/fuzix/os.ku|pub|const|WRITE|||pub const WRITE: u16 = 1        // into what is there: see lseek
+ROW targets/fuzix/os.ku|pub|const|APPEND|||pub const APPEND: u16 = 0x105   // behind what is there; a new one when there is none
+ROW targets/fuzix/os.ku|pub|fn|open||0|false|false|pub fn open(name: []u8, how: u16) -> Result<File, u8>
+ROW targets/fuzix/os.ku|pub|fn|creat||0|false|false|pub fn creat(name: []u8) -> Result<File, u8>
+ROW targets/fuzix/os.ku|pub|fn|stdin||0|false|false|pub fn stdin() -> File
+ROW targets/fuzix/os.ku|pub|fn|stdout||0|false|false|pub fn stdout() -> File
+ROW targets/fuzix/os.ku|pub|fn|stderr||0|false|false|pub fn stderr() -> File
+ROW targets/fuzix/os.ku|pub|fn|read||1|false|false|pub fn read(f: &File, to: []mut u8) -> Result<usize, u8>
+ROW targets/fuzix/os.ku|pub|fn|write||1|false|false|pub fn write(f: &File, from: []u8) -> Result<usize, u8>
+ROW targets/fuzix/os.ku|pub|const|SEEK_SET|||pub const SEEK_SET: u16 = 0
+ROW targets/fuzix/os.ku|pub|const|SEEK_CUR|||pub const SEEK_CUR: u16 = 1
+ROW targets/fuzix/os.ku|pub|const|SEEK_END|||pub const SEEK_END: u16 = 2
+ROW targets/fuzix/os.ku|pub|fn|lseek||1|false|false|pub fn lseek(f: &File, at: i32, base: u16) -> Result<u32, u8>
+ROW targets/fuzix/os.ku|pub|fn|dup||1|false|false|pub fn dup(f: &File) -> Result<File, u8>
+ROW targets/fuzix/os.ku|pub|fn|dup2||1|false|false|pub fn dup2(f: &File, to: &File) -> Result<usize, u8>
+ROW targets/fuzix/os.ku|pub|fn|redirect||0|false|false|pub fn redirect(f: &File) -> Result<File, u8>
+ROW targets/fuzix/os.ku|pub|fn|close||1|false|false|pub fn close(f: File) -> Result<usize, u8>
+ROW targets/fuzix/os.ku|pub|fn|unlink||0|false|false|pub fn unlink(name: []u8) -> Result<usize, u8>
+ROW targets/fuzix/os.ku|pub|fn|rename||0|false|false|pub fn rename(from: []u8, to: []u8) -> Result<usize, u8>
+ROW targets/fuzix/os.ku|pub|fn|chmod||0|false|false|pub fn chmod(name: []u8, mode: u16) -> Result<usize, u8>
+ROW targets/fuzix/os.ku|pub|struct|Stat||drop=None next=None from/new=None|pub struct Stat {
+ROW targets/fuzix/os.ku|pub|fn|stat||0|false|false|pub fn stat(name: []u8, s: &mut Stat) -> Result<usize, u8>
+ROW targets/fuzix/os.ku|-|fn|kind||0|false|false|fn kind(name: []u8) -> u16
+ROW targets/fuzix/os.ku|pub|fn|is_there||0|false|false|pub fn is_there(name: []u8) -> bool
+ROW targets/fuzix/os.ku|pub|fn|is_folder||0|false|false|pub fn is_folder(name: []u8) -> bool
+ROW targets/fuzix/os.ku|pub|fn|mkdir||0|false|false|pub fn mkdir(name: []u8, mode: u16) -> Result<usize, u8>
+ROW targets/fuzix/os.ku|pub|const|NAME|||pub const NAME: usize = 32
+ROW targets/fuzix/os.ku|pub|fn|readdir||0|false|false|pub fn readdir(d: &File, to: &mut [NAME]u8) -> Result<[]u8, u8> from to
+ROW targets/fuzix/os.ku|pub|fn|memory||3|false|false|pub fn memory(keep: usize) -> []mut u8
+ROW targets/fuzix/os.ku|pub|fn|ticks||1|false|false|pub fn ticks() -> u32
+ROW targets/fuzix/os.ku|pub|fn|getpid||1|false|false|pub fn getpid() -> u16
+ROW targets/fuzix/os.ku|-|const|ARGS|||const ARGS: usize = 64
+ROW targets/fuzix/os.ku|-|const|ROOM|||const ROOM: usize = (ARGS + 1) * 2 + 494
+ROW targets/fuzix/os.ku|pub|fn|execv||3|false|false|pub fn execv(name: []u8, args: [][]u8) -> Result<usize, u8>
+ROW targets/fuzix/os.ku|pub|fn|exit||1|true|false|pub fn exit(code: u8) -> !
+ROW targets/fuzix/os.ku|pub|fn|strerror||0|false|false|pub fn strerror(e: u8) -> []u8
+ROW targets/fuzix/proc.ku|-|const|FORK|||const FORK: u16 = 32
+ROW targets/fuzix/proc.ku|-|const|SIGNAL|||const SIGNAL: u16 = 35
+ROW targets/fuzix/proc.ku|-|const|DUP2|||const DUP2: u16 = 36
+ROW targets/fuzix/proc.ku|-|const|PIPE|||const PIPE: u16 = 40
+ROW targets/fuzix/proc.ku|-|const|WAIT|||const WAIT: u16 = 55
+ROW targets/fuzix/proc.ku|-|const|INT|||const INT: usize = 2              // control-C
+ROW targets/fuzix/proc.ku|-|const|NOTHING|||const NOTHING: u8 = 255
+ROW targets/fuzix/proc.ku|pub|struct|Child|own|drop=Some("wait") next=None from/new=None|pub own struct Child { id: u16, from: u8, to: u8 } drop wait
+ROW targets/fuzix/proc.ku|pub|struct|End||drop=None next=None from/new=None|pub struct End { code: u8, signal: u8 }
+ROW targets/fuzix/proc.ku|-|fn|close||1|false|false|fn close(fd: u16)
+ROW targets/fuzix/proc.ku|pub|fn|start||0|false|false|pub fn start(args: [][]u8) -> Result<Child, u8>
+ROW targets/fuzix/proc.ku|pub|fn|listen||0|false|false|pub fn listen(args: [][]u8) -> Result<Child, u8>
+ROW targets/fuzix/proc.ku|pub|fn|guide||0|false|false|pub fn guide(args: [][]u8) -> Result<Child, u8>
+ROW targets/fuzix/proc.ku|-|fn|begin||7|false|false|fn begin(args: [][]u8, listens: bool, tells: bool) -> Result<Child, u8>
+ROW targets/fuzix/proc.ku|pub|fn|read||1|false|false|pub fn read(c: &Child, to: []mut u8) -> Result<usize, u8>
+ROW targets/fuzix/proc.ku|pub|fn|tell||1|false|false|pub fn tell(c: &Child, s: []u8)
+ROW targets/fuzix/proc.ku|pub|fn|wait||1|false|false|pub fn wait(c: Child) -> End
+ROW targets/fuzix/proc.ku|pub|fn|stops||1|false|false|pub fn stops(yes: bool)
+ROW targets/fuzix/term.ku|pub|const|ROWS|||pub const ROWS: u8 = 24
+ROW targets/fuzix/term.ku|pub|const|COLS|||pub const COLS: u8 = 80
+ROW targets/fuzix/term.ku|-|global|buf|||var buf: [200]u8
+ROW targets/fuzix/term.ku|-|global|n|||var n: u8
+ROW targets/fuzix/term.ku|pub|fn|flush||0|false|false|pub fn flush()
+ROW targets/fuzix/term.ku|pub|fn|putc||0|false|false|pub fn putc(c: u8)
+ROW targets/fuzix/term.ku|pub|fn|write||0|false|false|pub fn write(s: []u8)
+ROW targets/fuzix/term.ku|-|fn|number||0|false|false|fn number(k: u8)
+ROW targets/fuzix/term.ku|pub|fn|go||0|false|false|pub fn go(row: u8, col: u8)
+ROW targets/fuzix/term.ku|-|global|on|||var on: bool
+ROW targets/fuzix/term.ku|pub|fn|reverse||0|false|false|pub fn reverse(yes: bool)
+ROW targets/fuzix/term.ku|pub|fn|clear||0|false|false|pub fn clear()
+ROW targets/fuzix/term.ku|pub|fn|scroll||0|false|false|pub fn scroll(top: u8, end: u8, up: bool)
+ROW targets/fuzix/term.ku|pub|fn|times||0|false|false|pub fn times(c: u8, k: u8)
+ROW targets/fuzix/term.ku|pub|fn|begin||0|false|false|pub fn begin()
+ROW targets/fuzix/term.ku|pub|fn|end||0|false|false|pub fn end()
+ROW targets/fuzix/term.ku|pub|const|ESC|||pub const ESC: u16 = 27
+ROW targets/fuzix/term.ku|pub|const|UP|||pub const UP: u16 = 0x101
+ROW targets/fuzix/term.ku|pub|const|DOWN|||pub const DOWN: u16 = 0x102
+ROW targets/fuzix/term.ku|pub|const|RIGHT|||pub const RIGHT: u16 = 0x103
+ROW targets/fuzix/term.ku|pub|const|LEFT|||pub const LEFT: u16 = 0x104
+ROW targets/fuzix/term.ku|pub|const|HOME|||pub const HOME: u16 = 0x105
+ROW targets/fuzix/term.ku|pub|const|END|||pub const END: u16 = 0x106
+ROW targets/fuzix/term.ku|pub|const|INS|||pub const INS: u16 = 0x107
+ROW targets/fuzix/term.ku|pub|const|DEL|||pub const DEL: u16 = 0x108
+ROW targets/fuzix/term.ku|pub|const|PGUP|||pub const PGUP: u16 = 0x109
+ROW targets/fuzix/term.ku|pub|const|PGDN|||pub const PGDN: u16 = 0x10a
+ROW targets/fuzix/term.ku|pub|const|F0|||pub const F0: u16 = 0x110       // F1 is one more
+ROW targets/fuzix/term.ku|pub|const|CTRL|||pub const CTRL: u16 = 0x1000
+ROW targets/fuzix/term.ku|pub|const|ALT|||pub const ALT: u16 = 0x2000
+ROW targets/fuzix/term.ku|-|const|NOTHING|||const NOTHING: u16 = 0xffff
+ROW targets/fuzix/term.ku|-|global|keys|||var keys: [32]u8
+ROW targets/fuzix/term.ku|-|global|from|||var from: u8
+ROW targets/fuzix/term.ku|-|global|to|||var to: u8
+ROW targets/fuzix/term.ku|pub|fn|more||0|false|false|pub fn more() -> bool
+ROW targets/fuzix/term.ku|-|fn|byte||0|false|false|fn byte() -> u16
+ROW targets/fuzix/term.ku|pub|fn|key||0|false|false|pub fn key() -> u16
+ROW targets/fuzix/term.ku|-|fn|named||0|false|false|fn named(last: u8, k: u8) -> u16
+ROW targets/fuzix/tty.ku|-|const|IOCTL|||const IOCTL: u16 = 29
+ROW targets/fuzix/tty.ku|-|const|GET|||const GET: usize = 1
+ROW targets/fuzix/tty.ku|-|const|SET|||const SET: usize = 3
+ROW targets/fuzix/tty.ku|-|struct|Mode||drop=None next=None from/new=None|struct Mode { iflag: u16, oflag: u16, cflag: u16, lflag: u16, c: [12]u8 }
+ROW targets/fuzix/tty.ku|-|global|first|||var first: Mode
+ROW targets/fuzix/tty.ku|-|global|ours|||var ours: Mode
+ROW targets/fuzix/tty.ku|pub|fn|start||1|false|false|pub fn start() -> Result<usize, u8>
+ROW targets/fuzix/tty.ku|pub|fn|erase||0|false|false|pub fn erase() -> u8
+ROW targets/fuzix/tty.ku|pub|fn|raw||1|false|false|pub fn raw()
+ROW targets/fuzix/tty.ku|pub|fn|normal||1|false|false|pub fn normal()
+ROW targets/fuzix/tty.ku|-|global|theirs|||var theirs: Mode
+ROW targets/fuzix/tty.ku|pub|fn|take||1|false|false|pub fn take()
+ROW targets/fuzix/tty.ku|pub|fn|give||1|false|false|pub fn give()
+ROW targets/fuzix/tty.ku|pub|fn|lend||0|false|false|pub fn lend()
+ROW targets/fuzix/tty.ku|pub|fn|waits||0|false|false|pub fn waits(yes: bool)
+ROW targets/fuzix/tty.ku|pub|fn|read||1|false|false|pub fn read(to: []mut u8) -> Result<usize, u8>
+ROW targets/fuzix/tty.ku|pub|fn|write||1|false|false|pub fn write(s: []u8)
+ROW targets/multicomp/con.ku|-|const|STATUS|||const STATUS = 0xFFD0 as *u8
+ROW targets/multicomp/con.ku|-|const|DATA|||const DATA = 0xFFD1 as *u8
+ROW targets/multicomp/con.ku|pub|fn|putc||2|false|false|pub fn putc(c: u8)
+ROW targets/multicomp/con.ku|pub|fn|getc||2|false|false|pub fn getc() -> Option<u8>
+ROW targets/multicomp/con.ku|pub|fn|write||0|false|false|pub fn write(s: []u8)
+ROW targets/multicomp/con.ku|pub|fn|putn||0|false|false|pub fn putn(n: u16)
+ROW targets/multicomp/con.ku|pub|fn|puthex||0|false|false|pub fn puthex(n: u16)
+ROW targets/multicomp/con.ku|pub|fn|failed||0|false|false|pub fn failed(text: []u8, code: u16) -> u8

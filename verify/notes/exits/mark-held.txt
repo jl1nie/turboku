@@ -1,0 +1,616 @@
+### held
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn p(h: H) { let H(m, _) = h
+ m.* = mark() }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ p(H(&mut m, 1))
+ let z = new N(777)
+ print("{n.v}") }
+### held field
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn p(h: H) { h.a.* = mark() }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ p(H(&mut m, 1))
+ let z = new N(777)
+ print("{n.v}") }
+### held by &mut
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn p(h: &mut H) { h.a.* = mark() }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ var h = H(&mut m, 1)
+ p(&mut h)
+ let z = new N(777)
+ print("{n.v}") }
+### held by &
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn p(h: &H) { h.a.* = mark() }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ let h = H(&mut m, 1)
+ p(&h)
+ let z = new N(777)
+ print("{n.v}") }
+### held twice
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn p(g: G) { let G(h, _) = g
+ let H(m, _) = h
+ m.* = mark() }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ p(G(H(&mut m, 1), 2))
+ let z = new N(777)
+ print("{n.v}") }
+### opt
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn p(o: Option<&mut arena.Mark>) { if let Some(m) = o { m.* = mark() } }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ p(Some(&mut m))
+ let z = new N(777)
+ print("{n.v}") }
+### opt held
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn p(o: Option<H>) { if let Some(h) = o { h.a.* = mark() } }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ p(Some(H(&mut m, 1)))
+ let z = new N(777)
+ print("{n.v}") }
+### enum
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn p(e: E) { match e { A(m) => m.* = mark()
+ _ => {} } }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ p(A(&mut m))
+ let z = new N(777)
+ print("{n.v}") }
+### tuple
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn p(t: (&mut arena.Mark, u8)) { let (m, _) = t
+ m.* = mark() }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ p((&mut m, 1))
+ let z = new N(777)
+ print("{n.v}") }
+### array
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn p(t: [1]&mut arena.Mark) { t[0].* = mark() }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ p([&mut m])
+ let z = new N(777)
+ print("{n.v}") }
+### handed on
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn q(m: &mut arena.Mark) { m.* = mark() }
+fn p(h: H) { let H(m, _) = h
+ q(m) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ p(H(&mut m, 1))
+ let z = new N(777)
+ print("{n.v}") }
+### handed on whole
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn q(h: H) { h.a.* = mark() }
+fn p(h: H) { q(h) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ p(H(&mut m, 1))
+ let z = new N(777)
+ print("{n.v}") }
+### replace
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn p(h: H) { let k = replace(h.a, mark())
+ arena.back(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ p(H(&mut m, 1))
+ let z = new N(777)
+ print("{n.v}") }
+### given closure
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn w(h: H, f: &fn(H)) { f(h) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ w(H(&mut m, 1), |h| { h.a.* = mark() })
+ let z = new N(777)
+ print("{n.v}") }
+### in closure
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn p(h: H) { h.a.* = mark() }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ run(|| { p(H(&mut m, 1)) })
+ let z = new N(777)
+ print("{n.v}") }
+### back
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn p(h: H) -> H { return h }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ let h = p(H(&mut m, 1))
+ h.a.* = mark()
+ let z = new N(777)
+ print("{n.v}") }
+### fine: held
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn p(h: H) { let H(m, _) = h
+ m.* = mark() }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ print("{n.v} ")
+ p(H(&mut m, 1))
+ let z = new N(777)
+ print("{z.v}") }
+### fine: held field
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn p(h: H) { h.a.* = mark() }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ print("{n.v} ")
+ p(H(&mut m, 1))
+ let z = new N(777)
+ print("{z.v}") }
+### fine: held by &mut
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn p(h: &mut H) { h.a.* = mark() }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ print("{n.v} ")
+ var h = H(&mut m, 1)
+ p(&mut h)
+ let z = new N(777)
+ print("{z.v}") }
+### fine: held by &
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn p(h: &H) { h.a.* = mark() }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ print("{n.v} ")
+ let h = H(&mut m, 1)
+ p(&h)
+ let z = new N(777)
+ print("{z.v}") }
+### fine: held twice
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn p(g: G) { let G(h, _) = g
+ let H(m, _) = h
+ m.* = mark() }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ print("{n.v} ")
+ p(G(H(&mut m, 1), 2))
+ let z = new N(777)
+ print("{z.v}") }
+### fine: opt
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn p(o: Option<&mut arena.Mark>) { if let Some(m) = o { m.* = mark() } }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ print("{n.v} ")
+ p(Some(&mut m))
+ let z = new N(777)
+ print("{z.v}") }
+### fine: opt held
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn p(o: Option<H>) { if let Some(h) = o { h.a.* = mark() } }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ print("{n.v} ")
+ p(Some(H(&mut m, 1)))
+ let z = new N(777)
+ print("{z.v}") }
+### fine: enum
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn p(e: E) { match e { A(m) => m.* = mark()
+ _ => {} } }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ print("{n.v} ")
+ p(A(&mut m))
+ let z = new N(777)
+ print("{z.v}") }
+### fine: tuple
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn p(t: (&mut arena.Mark, u8)) { let (m, _) = t
+ m.* = mark() }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ print("{n.v} ")
+ p((&mut m, 1))
+ let z = new N(777)
+ print("{z.v}") }
+### fine: array
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn p(t: [1]&mut arena.Mark) { t[0].* = mark() }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ print("{n.v} ")
+ p([&mut m])
+ let z = new N(777)
+ print("{z.v}") }
+### fine: handed on
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn q(m: &mut arena.Mark) { m.* = mark() }
+fn p(h: H) { let H(m, _) = h
+ q(m) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ print("{n.v} ")
+ p(H(&mut m, 1))
+ let z = new N(777)
+ print("{z.v}") }
+### fine: handed on whole
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn q(h: H) { h.a.* = mark() }
+fn p(h: H) { q(h) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ print("{n.v} ")
+ p(H(&mut m, 1))
+ let z = new N(777)
+ print("{z.v}") }
+### fine: replace
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn p(h: H) { let k = replace(h.a, mark())
+ arena.back(k) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ print("{n.v} ")
+ p(H(&mut m, 1))
+ let z = new N(777)
+ print("{z.v}") }
+### fine: given closure
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn w(h: H, f: &fn(H)) { f(h) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ print("{n.v} ")
+ w(H(&mut m, 1), |h| { h.a.* = mark() })
+ let z = new N(777)
+ print("{z.v}") }
+### fine: in closure
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn p(h: H) { h.a.* = mark() }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ print("{n.v} ")
+ run(|| { p(H(&mut m, 1)) })
+ let z = new N(777)
+ print("{z.v}") }
+### fine: back
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn run(f: &fn()) { f() }
+struct H { a: &mut arena.Mark, n: u8 }
+struct G { h: H, n: u8 }
+enum E { A(&mut arena.Mark), B(u16) }
+fn p(h: H) -> H { return h }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let n = new N(1)
+ print("{n.v} ")
+ let h = p(H(&mut m, 1))
+ h.a.* = mark()
+ let z = new N(777)
+ print("{z.v}") }

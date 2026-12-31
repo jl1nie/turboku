@@ -1,0 +1,69 @@
+// State = HashMap<V, BTreeSet<(loan, depth, may)>>: one list, in order, each at most once.
+use room
+use bits
+
+pub struct Had { next: Option<Shared<Had>>, v: u8, loan: u8, depth: u8, may: u8 } new unsafe room.take
+pub struct State { all: Option<Shared<Had>> }
+const DEEP: u8 = 3
+fn before(a: Shared<Had>, v: u8, l: u8, d: u8, m: u8) -> bool {
+    if a.v != v { return a.v < v }
+    if a.loan != l { return a.loan < l }
+    if a.depth != d { return a.depth < d }
+    return a.may < m
+}
+// insert: gives whether it is new.
+pub fn insert(s: &mut State, v: u8, l: u8, d: u8, m: u8) -> bool {
+    var last: Option<Shared<Had>> = None
+    var at = s.all
+    while let Some(h) = at && before(h, v, l, d, m) {
+        last = at
+        at = h.next
+    }
+    if let Some(h) = at && h.v == v && h.loan == l && h.depth == d && h.may == m { return false }
+    let n = Some(new Had(at, v, l, d, m))
+    if let Some(k) = last { k.next = n } else { s.all = n }
+    return true
+}
+// retain: the nodes may belong to another state too, so what stays is made anew.
+pub fn without(s: &mut State, v: u8) {
+    var to = State(None)
+    for h in s.all.follow(|h| h.next).filter(|h| h.v != v) { insert(&mut to, h.v, h.loan, h.depth, h.may) }
+    s.* = to
+}
+// extend at a place where ways meet, of those that are used later.
+pub fn join(s: &mut State, more: &State, live: Shared<bits.Set>) -> bool {
+    var any = false
+    for h in more.all.follow(|h| h.next) {
+        if bits.has(live, usize(h.v)) && insert(s, h.v, h.loan, h.depth, h.may) { any = true }
+    }
+    return any
+}
+pub fn shift(d: u8, by: u8) -> u8 { return min(d + by, DEEP) }
+// iter().filter(..).map(..).collect(): one loop that puts into the new state.
+pub fn copied(s: &mut State, from: u8, to: u8, by: u8) {
+    let was = s.*
+    for h in was.all.follow(|h| h.next).filter(|h| h.v == from) { insert(s, to, h.loan, shift(h.depth, by), h.may) }
+}
+pub fn count(s: &State, v: u8) -> usize { return s.all.follow(|h| h.next).filter(|h| h.v == v).count() }
+// Vec and HashMap<Loan, usize> to know it again: a table that is asked from the start. 0 is `Stays`.
+pub enum Of { Stays, Place(u8), Caller(u8, bool), Given(u16) }
+struct Loan { of: Of, line: u16 }
+const LOANS: usize = 40
+var loans: [LOANS]Loan
+var many: u8
+fn same(a: Of, b: Of) -> bool {
+    match a {
+        Stays => if let Stays = b { return true }
+        Place(v) => if let Place(w) = b { return v == w }
+        Caller(v, x) => if let Caller(w, y) = b { return v == w && x == y }
+        Given(f) => if let Given(g) = b { return f == g }
+    }
+    return false
+}
+pub fn loan(of: Of, line: u16) -> Option<u8> {
+    for i in 0..many { if same(loans[i].of, of) && loans[i].line == line { return Some(i) } }
+    if usize(many) == LOANS { return None }        // too many views at once; split it
+    loans[many] = Loan(of, line)
+    many += 1
+    return Some(many - 1)
+}

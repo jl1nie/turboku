@@ -1,0 +1,4 @@
+use arena
+// An ordinary file.
+pub fn more(a: &mut arena.Arena) { a.high += 2 }
+pub fn other(a: &mut arena.Arena, at: usize) { a.* = arena.Arena(0, at) }

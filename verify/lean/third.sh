@@ -1,0 +1,2 @@
+bash ~/w/one/js.sh /tmp/kd/x 1 u | sed -n '7,20p'; grep R5 /tmp/js.all | cut -d: -f1 | sort | uniq -c | sort -rn | head -${1:-40} | tr -s ' \n' ' '; echo
+for f in /tmp/js/*.out; do b=$(basename $f .dump.out); q=$(grep R5 $f | grep global | sed "s/.*global '[^']*'\([0-9]*\).*/\1/" | sort | uniq -c | sort -rn | while read c k; do echo -n "$c×$(grep '^G ' /tmp/kd/x/$b.dump | sed -n "${k}p" | cut -d' ' -f2) "; done); [ -n "$q" ] && echo "$b $q"; done

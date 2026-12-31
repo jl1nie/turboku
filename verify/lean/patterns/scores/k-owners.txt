@@ -1,0 +1,90 @@
+ALL 960 960
+KILL 1 15 8 5 0 | sp_qp_wp_us if ; sp_wp_to_us if ; sa_nh_qa_us if
+KILL 2 100 19 5 0 | pg_sg_sp_ra break ; pa_th_sa_wg break ; qa_ra_sp_qp break
+KILL 3 179 6 5 0 | sp_sp_pa_no break ; th_sg_pa_us break ; no_no_pa_no break
+KILL 4 0 0 0 0 | 
+KILL 5 0 0 0 0 | 
+KILL 6 31 31 0 0 | 
+KILL 7 0 0 0 0 | 
+KILL 8 0 0 0 0 | 
+KILL 9 112 27 5 0 | us_nh_sg_us break ; nh_eh_pg_qp if ; wg_pg_eh_ep if
+KILL 10 27 27 0 0 | 
+KILL 11 0 0 0 0 | 
+KILL 12 178 178 0 0 | 
+KILL 13 43 43 0 0 | 
+KILL 14 0 0 0 0 | 
+KILL 15 0 0 0 0 | 
+KILL 16 0 0 0 0 | 
+KILL 17 0 0 0 0 | 
+KILL 18 0 0 0 0 | 
+KILL 19 0 0 0 0 | 
+KILL 20 0 0 0 0 | 
+KILL 21 0 0 0 0 | 
+KILL 22 457 457 4 0 | sa_nh_qa_us if ; sa_nh_qa_us line ; qa_sg_pg_us line
+KILL 23 0 0 0 0 | 
+KILL 24 0 0 0 0 | 
+KILL 25 0 0 0 0 | 
+KILL 26 7 7 3 0 | to_sp_pa_us line ; sp_pg_eq_us one ; sp_sa_qp_us one
+KILL 27 960 960 3 0 | to_sp_pa_us line ; sp_pg_eq_us one ; sp_sa_qp_us one
+KILL 28 451 126 5 0 | us_nh_sg_us break ; nh_eh_pg_qp if ; wg_pg_eh_ep if
+KILL 29 960 960 0 0 | 
+KILL 30 425 425 0 0 | 
+KILL 31 0 0 0 0 | 
+KILL 32 0 0 0 0 | 
+KILL 33 0 0 0 0 | 
+KILL 34 208 5 5 0 | pd_ra_pd_ep break ; wp_pd_pd_wg break ; pd_wg_sp_us break
+KILL 35 0 0 0 0 | 
+KILL 36 0 0 0 0 | 
+KILL 37 0 0 0 0 | 
+KILL 38 0 0 0 0 | 
+KILL 39 0 0 0 0 | 
+KILL 40 0 0 0 0 | 
+KILL 41 0 0 0 0 | 
+KILL 42 0 0 0 0 | 
+KILL 43 69 69 0 0 | 
+KILL 44 0 0 0 0 | 
+KILL 45 960 960 0 0 | 
+KILL 46 0 0 0 0 | 
+KILL 47 0 0 0 0 | 
+KILL 48 49 35 5 0 | sp_qp_wp_us if ; sp_wp_to_us if ; to_sp_pa_us line
+KILL 49 0 0 0 0 | 
+KILL 50 0 0 0 0 | 
+KILL 51 0 0 0 0 | 
+KILL 52 210 7 5 0 | sp_sp_pa_no break ; th_sg_pa_us break ; no_no_pa_no break
+KILL 53 0 0 0 0 | 
+KILL 54 0 0 0 0 | 
+KILL 55 0 0 0 0 | 
+KILL 56 0 0 0 0 | 
+KILL 57 0 0 0 0 | 
+KILL 58 40 11 5 0 | us_nh_sg_us break ; nh_eh_pg_qp if ; wg_pg_eh_ep if
+KILL 59 0 0 0 0 | 
+KILL 60 0 0 0 0 | 
+KILL 61 0 0 0 0 | 
+KILL 62 0 0 0 0 | 
+KILL 63 0 0 0 0 | 
+KILL 64 0 0 0 0 | 
+KILL 65 0 0 0 0 | 
+KILL 66 0 0 0 0 | 
+KILL 67 0 0 0 0 | 
+KILL 68 0 0 0 0 | 
+KILL 69 0 0 0 0 | 
+KILL 70 0 0 0 0 | 
+KILL 71 284 7 5 0 | qp_ep_pg_ra break ; pq_eq_sg_ep break ; ep_sp_sp_us break
+KILL 72 0 0 0 0 | 
+KILL 73 0 0 0 0 | 
+KILL 74 0 0 0 0 | 
+KILL 75 219 5 5 0 | sg_eq_wg_wp break ; sp_nh_eq_no break ; sg_eq_sg_ep break
+KILL 76 0 0 0 0 | 
+KILL 77 0 0 0 0 | 
+KILL 78 0 0 0 0 | 
+KILL 79 0 0 0 0 | 
+KILL 80 0 0 0 0 | 
+KILL 81 0 0 0 0 | 
+KILL 82 0 0 0 0 | 
+KILL 83 0 0 0 0 | 
+KILL 84 0 0 0 0 | 
+KILL 85 0 0 0 0 | 
+KILL 86 0 0 0 0 | 
+KILL 87 0 0 0 0 | 
+KILL 88 0 0 0 0 | 
+KILL 89 0 0 0 0 | 

@@ -1,0 +1,86 @@
+fn run(f: &fn()) { f() }
+fn see(s: []u8) { print("{s.len} {s[0]} ") }
+fn mk(n: u8) -> [..4][]u8 { var junk: [40]u8
+ for i in 0..40 { junk[i] = 0xee }
+ print("{junk[3]} ")
+ return few() }
+fn few() -> [..4][]u8 { var l: [..4][]u8 = []
+ l.push("q")
+ return l }
+%%
+### list in closure|1
+fn main() { var l: [..4][]u8 = []
+ l.push("abc")
+ l.push("def")
+ l.push("ghi")
+ let p = &mut l
+ run(|| { let s = l[..]
+ p.* = mk(1)
+ see(s[2]) }) }
+### list in closure, p used|1
+fn main() { var l: [..4][]u8 = []
+ l.push("abc")
+ l.push("def")
+ l.push("ghi")
+ let p = &mut l
+ run(|| { let s = l[..]
+ p.* = mk(1)
+ see(s[2]) })
+ p.* = few() }
+### list outside|1
+fn main() { var l: [..4][]u8 = []
+ l.push("abc")
+ l.push("def")
+ l.push("ghi")
+ let p = &mut l
+ let s = l[..]
+ p.* = mk(1)
+ see(s[2]) }
+### list only l in closure|1
+fn main() { var l: [..4][]u8 = []
+ l.push("abc")
+ l.push("def")
+ l.push("ghi")
+ run(|| { let s = l[..]
+ l = mk(1)
+ see(s[2]) }) }
+### two slices|1
+fn main() { var a: [2]u8
+ let p = &mut a
+ run(|| { let s = a[..]
+ p[0] = 1
+ see(s) }) }
+### ints|1
+fn main() { var a: [2]u8
+ let p = &mut a
+ run(|| { let n = a[0]
+ p[0] = 1
+ print("{n}") }) }
+### param slices|1
+fn f(l: &mut [..4][]u8) { let p = &mut l.*
+ run(|| { let s = l[..]
+ p.* = mk(1)
+ see(s[2]) }) }
+fn main() { var l: [..4][]u8 = []
+ l.push("abc")
+ l.push("def")
+ l.push("ghi")
+ f(&mut l) }
+### closure lent to one with a view|1
+fn both(s: [][]u8, f: &fn()) { f()
+ see(s[2]) }
+fn main() { var l: [..4][]u8 = []
+ l.push("abc")
+ l.push("def")
+ l.push("ghi")
+ both(l[..], || { l = mk(1) }) }
+### by ref to list|1
+fn both(l: &[..4][]u8, f: &fn()) { let s = l[..]
+ f()
+ see(s[2]) }
+fn main() { var l: [..4][]u8 = []
+ l.push("abc")
+ l.push("def")
+ l.push("ghi")
+ let p = &mut l
+ both(&l, || { p.* = mk(1) }) }

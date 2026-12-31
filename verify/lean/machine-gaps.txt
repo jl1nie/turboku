@@ -1,0 +1,95 @@
+### ア []mut の引数の要素のリストで clear
+fn k() -> [..3][]u8 { var l: [..3][]u8 = []
+ l.push("ab")
+ return l }
+fn f(x: []mut [..3][]u8) { x[0].clear() }
+fn main() { var y: [2][..3][]u8
+ y[0] = k()
+ y[1] = k()
+ f(&mut y[..])
+ print("{y[0].len}") }
+### イ 鎖が渡す参照
+enum E { N(u16, u16), S([]u8) }
+fn sh(p: &E) { match p.* { N(n, m) => print("N{n} ")
+  S(s) => print("{s} ") } }
+fn main() { var x: [2]E
+ x[0] = S("ab")
+ x[1] = S("cd")
+ for v in (&x).rev() { sh(v) } }
+### ウ 呼び出しの結果を if let で受ける
+use arena
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct N { v: u16 } new unsafe tree
+fn f(n: Shared<N>) -> Option<Shared<N>> { return Some(n) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ if let Some(n) = f(new N(7)) { print("{n.v}") } }
+### エ 自作のenumの中の持ち主
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+enum W { H(O), I(u16, u16) }
+fn mk() -> W { return H(O(1)) }
+fn main() { var x = mk()
+ if let H(ref v) = x { print("{v.n} ") }
+ x = I(1, 2) }
+### オ 片付けが &mut ごしに書く
+enum W { H(u8), I(u16, u16) }
+own struct D { p: &mut W } drop dr
+fn dr(d: D) { let D(p) = d
+ p.* = I(1, 2) }
+fn main() { var x = H(1)
+ if let H(ref v) = x { print("{v.*} ")
+  if true { let d = D(&mut x) } } }
+### カ enumの中の関数の値を、パターンで受けて呼ぶ
+fn ch() { print("c ") }
+fn main() { let c: Option<fn()> = Some(ch)
+ if let Some(q) = c { q() }
+ print("e") }
+### キ 引数の []mut の要素の配列を、forで回す
+fn go(x: []mut [3]u8) { for v in x[0] { print("{v} ") } }
+fn main() { var y: [2][3]u8
+ go(&mut y[..]) }
+### ク 引数の []mut の要素の配列を、revで回す(&x[0] も &mut x[0] も)
+fn go(x: []mut [3]u8) { for v in (&mut x[0]).rev() { v.* = 9 }
+ print("{x[0][1]}") }
+fn main() { var y: [2][3]u8
+ go(&mut y[..]) }
+### ケ 使っていない持ち主の型がある時に、クロージャが &mut の名前を返す(「無い」と言う。Rust版は断る形)
+use arena
+own struct OW { n: u8 } drop fo
+let a1: [3]u8 = [1, 2, 3]
+var room: [600]u8
+var trees: arena.Arena
+fn fo(o: OW) { let OW(n) = o
+ print("o{n} ") }
+fn mkc() -> [3]u8 { return a1 }
+fn got(f: &fn() -> &mut u8) -> &mut u8 { return f() }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ for z9 in a1.map(|q9| {
+ var x = mkc()
+ for v in &mut x {
+ let w = got(|| v)
+ }
+  q9 }) { print("{z9} ") } }
+
+# コ (Load.lean の runs。機械そのものではない)
+コンパイラが main を断り、その main に出来事が無い時(例: may have no value yet、値の無い変数)、機械は main でなく funs の0番(os.sys)を動かし、いつも ok と言う。
+`main := (q.fnames.findIdx? (· == "main")).getD mains` の q.fnames は、出来事のある関数だけの一覧。`p.fs.findIdx? (·.name == "main")` にすると直る(手元で確かめた。組36の1,087本が「値が無い」で壊れると出るようになった)。
+t_ で始まる名前の例は、前から p.fs で探しているので、影響は無い。
+
+# サ (定義の穴。判定も機械も見ない)
+`print("{77}")` は、機械語では fmt.digits などを呼んで fmt.room へ書く。モデルの木では、値を見る(look)だけで、何も書かない。だから、前の fmt.digits の結果を print の後で見る形(P23)を、判定は通し、機械は「替わらない」と言う。
+print と format が呼ぶ関数(数、幅、32ビット、bool、文字)を、木から出来事にする所(Mean.lean)で呼び出しにする必要がある。
+例は patterns/gen/more.py の組41(ライブラリの物を見る)。emulator では、通す290組のうち80組で違う値が出る(「177」。123 の後に 77 を出した)。
+# シ (数え方)
+`panic` や終わらない loop で止まった回は、途中で値が替わって見えても changed に数えない(changed は終わりまで行った時だけ足している)。
+組39 で、`-> !` の終わり方の288本は、判定は断るのに、機械は「ok 0 stop 6 changed 0」としか言わない。止まった回にも St.changed を出すと、値だけの見落としが見える。
+
+# ス (機械の始まりの値)
+値を入れていない配列の要素が、中身の無い enum (`enum C { X, Y, Z }`、`var a: [8]C`)の時、機械は junk で始め、match が [shape] で壊れると言う。
+2757de0 は 0 で始める(LANGUAGE.md 5章: スライス、enum、bool はグローバルと同じ始まり)。中身のある enum、bool、スライスは、機械も0で始まる。
+判定は通すので、このままだと「判定が通すのに壊れる」に数えられる。機械の側を、0で始める形にしてほしい。
+例: enum C { X, Y } fn main() { var a: [3]C  match a[1] { C.X => print("X"), C.Y => print("Y") } }
+スの続き: 中身のある enum でも、1つ目の変わり種の中身が数の配列の時(`enum Q { A([2]u8), B(u16) }`)、配列か構造体の中の配列、グローバルの配列の要素は、機械では中身が none で始まり、読むと [empty] と言う。本物は0。組47(値の無い要素)の約150本がこれ。別に数える。

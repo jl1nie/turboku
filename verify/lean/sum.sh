@@ -1,0 +1,1 @@
+bash ~/w/one/ty.sh "$@" > /tmp/ty.out; echo programs $(cut -f1 /tmp/ty.out | sort -u | wc -l) ok $(grep -c "	ok" /tmp/ty.out); grep -v '	ok' /tmp/ty.out | awk -F'\t' '{print substr($2,1,1) " " $3}' | sort | uniq -c | sort -rn | head -${N:-40}

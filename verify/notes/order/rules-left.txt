@@ -1,0 +1,79 @@
+use arena
+var room: [100]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct N { v: u16, w: []u8 } new unsafe tree
+fn node(v: u16) -> Shared<N> { return new N(v, "abc") }
+fn start() { trees = unsafe { arena.new(&mut room) } }
+fn see(s: []u8) { print("{s[0]} ") }
+%%
+### copy of the arena put back
+fn main() { start()
+ let was = trees
+ let x = node(7)
+ trees = was
+ let y = node(9)
+ print("{x.v}") }
+### arena copied, two of one memory
+fn main() { start()
+ var two = trees
+ let x = node(7)
+ let p = arena.take(&mut two, 2)
+ print("{x.v}") }
+### replace
+fn main() { start()
+ let x = node(7)
+ let was = replace(&mut trees, trees)
+ let y = node(9)
+ trees = was
+ let z = node(11)
+ print("{y.v}") }
+### start twice
+fn main() { start()
+ let x = node(7)
+ start()
+ let y = node(9)
+ print("{x.v}") }
+### value of a variable
+fn main() { var a: [4]u8
+ let s = a[..]
+ a[0] = 1
+ see(s) }
+### two in turn
+fn main() { var a: [4]u8
+ let s = &mut a[..]
+ a[0] = 1
+ s[0] = 2
+ see(a[..]) }
+### through a read view
+fn turn(w: &[]mut u8) { w[0] = 5 }
+fn main() { var a: [4]u8
+ let w = &mut a[..]
+ turn(&w) }
+### use of a closure variable ended
+fn main() { let g = trees.low
+ print("{g}") }
+### plain cast to Shared
+fn main() { let x = 7 as Shared<N>
+ print("{x.v}") }
+### mark order
+fn main() { start()
+ let m = unsafe { arena.mark(&mut trees) }
+ let k = unsafe { arena.mark(&mut trees) }
+ let x = node(7)
+ arena.back(m)
+ let y = node(9)
+ arena.back(k)
+ let z = node(11)
+ print("{y.v}") }
+### mark order 2
+fn main() { start()
+ let m = unsafe { arena.mark(&mut trees) }
+ let a = node(1)
+ let k = unsafe { arena.mark(&mut trees) }
+ arena.back(m)
+ let y = node(9)
+ let z = node(10)
+ arena.back(k)
+ let u = node(11)
+ print("{z.v}") }

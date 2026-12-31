@@ -1,0 +1,3214 @@
+239808 Aim global - array
+28 Aim global - struct
+128 Aim global .f array
+21064 Aim global [array] int
+717 Aim outer - array
+3 Aim outer - struct
+10 Aim outer .f array
+1 Aim outer .f int
+4 Aim outer >& array
+2 Aim outer >[][struct].f list
+3 Aim outer [array] int
+53880 Aim par - int
+4224 Aim par >*T array
+4 Aim par >Shared.f array
+83472 Aim par >[][int] int
+32216 Aim par >[]mut[int] int
+302 Aim par-& >& array
+582 Aim par-& >&.f array
+1 Aim par-& >&.f int
+4 Aim par-& >&.f>Shared.f array
+1024 Aim par-& >&>[][int] int
+4 Aim par-& >&[array] int
+89368 Aim par-&mut >&mut array
+174 Aim ref-name >& array
+48 Aim ref-name >&>[][int] int
+12 Aim ref-name >&mut array
+128 Aim ref-name >&mut.f array
+10 Aim value >&[array] int
+8 Aim value >Shared.f array
+230336 Aim var - array
+89368 Aim var - int
+1153 Aim var - struct
+982 Aim var .f array
+9 Aim var .f int
+8 Aim var .f>Shared.f array
+4 Aim var >& array
+150 Aim var >*T array
+21 Aim var >*T.f array
+30104 Aim var >*T[int] int
+8201 Aim var >Shared.f array
+4 Aim var >[][struct].f array
+12 Aim var >[][struct].f list
+128 Aim var [array] array
+60208 Aim var [array] int
+10 Aim var [array].f list
+1148 Call value - *T
+1922 Call value - Shared
+501632 Call value - []
+35704 Call value - []mut
+194 Call value - array
+107760 Call value - bool
+301 Call value - enum
+84 Call value - fn
+3272192 Call value - int
+128 Call value - own
+863 Call value - struct
+158704 Call& value - &
+12293 Call& value - closure
+37758 Call&mut value - &mut
+6145 CallValue value - *T
+1 CallValue value - Shared
+1602 CallValue value - []
+10402 CallValue value - []mut
+3075 CallValue value - enum
+16 CallValue value - int
+7424 CallValue value - struct
+12358 CallValue& value - &
+17634 CallValue&mut value - &mut
+1088 Change global - list
+14 Change outer - list
+2 Change outer >&mut list
+1 Change par >Shared.f list
+18 Change par-&mut >&mut list
+3151 Change var - list
+128 Change var .f list
+6 Change var >&mut list
+10 Change var >*T list
+2 Change var >Shared.f list
+9667 DefCode - - -
+112 DefLend global - []
+144656 DefLend global - array
+14 DefLend global - enum
+64 DefLend global - int
+112 DefLend global - list
+648 DefLend global - struct
+12 DefLend global .f []
+14 DefLend global .f struct
+128 DefLend global .f>[]mut int
+16904 DefLend global [array] int
+16 DefLend global [array] struct
+128 DefLend global [array].f>[]mut int
+32 DefLend outer - &
+24 DefLend outer - &mut
+642 DefLend outer - array
+4 DefLend outer - enum
+896 DefLend outer - enum-int
+76 DefLend outer - struct
+16 DefLend outer .f enum-int
+1 DefLend outer .f int
+56 DefLend outer .f>& enum-int
+48 DefLend outer .f>&mut enum-int
+4 DefLend outer .f>[][struct].f>[]mut enum
+16 DefLend outer .f>[]mut int
+2 DefLend outer >& array
+80 DefLend outer >& enum-int
+24 DefLend outer >& int
+2 DefLend outer >& struct
+1 DefLend outer >&.f enum-int
+2 DefLend outer >&.f>& enum-int
+2 DefLend outer >&.f>[][struct].f>[]mut enum
+2 DefLend outer >&.f>[][struct].f>[]mut int
+18 DefLend outer >&.f>[]mut int
+2 DefLend outer >&.f>[]mut[struct].f>[]mut int
+2 DefLend outer >&.f[array].f>[]mut int
+2 DefLend outer >&>& enum-int
+4 DefLend outer >&>&mut enum-int
+2 DefLend outer >&>[]mut[struct].f>[]mut int
+2 DefLend outer >&[array].f>[]mut int
+80 DefLend outer >&mut enum-int
+21 DefLend outer >&mut int
+2 DefLend outer >&mut struct
+2 DefLend outer >&mut.f>& enum-int
+3 DefLend outer >&mut.f>&mut enum-int
+2 DefLend outer >&mut.f>[][struct].f>[]mut int
+9 DefLend outer >&mut>& enum-int
+4 DefLend outer >&mut>&mut enum-int
+6 DefLend outer >[] struct
+2 DefLend outer >[][[]mut]>[]mut enum
+2 DefLend outer >[][[]mut]>[]mut int
+2 DefLend outer >[][[]mut]>[]mut struct
+2 DefLend outer >[][struct] struct
+2 DefLend outer >[][struct].f list
+10 DefLend outer >[][struct].f>[]mut enum
+8 DefLend outer >[][struct].f>[]mut int
+2 DefLend outer >[][struct].f>[]mut struct
+2 DefLend outer >[][struct].f[array].f>[]mut int
+4 DefLend outer >[]mut int
+896 DefLend outer [array] enum-int
+2 DefLend outer [array] int
+9 DefLend par - enum
+53880 DefLend par - int
+30 DefLend par - struct
+2 DefLend par .f []
+1 DefLend par .f enum
+4 DefLend par .f struct
+256 DefLend par .f>[]mut int
+4224 DefLend par >*T array
+1 DefLend par >*T struct
+4 DefLend par >Shared.f enum
+2 DefLend par >[] *T
+30104 DefLend par >[] []
+32 DefLend par >[] []mut
+250816 DefLend par >[] int
+288 DefLend par >[] struct
+32 DefLend par >[][[]mut] []mut
+128 DefLend par >[][[]mut]>[]mut enum
+24 DefLend par >[][[]mut]>[]mut int
+64 DefLend par >[][[]mut]>[]mut struct
+83472 DefLend par >[][int] int
+40 DefLend par >[][struct] struct
+1408 DefLend par >[][struct].f>[]mut enum
+24 DefLend par >[][struct].f>[]mut int
+64 DefLend par >[][struct].f>[]mut struct
+8 DefLend par >[][struct].f[array] struct
+24 DefLend par >[][struct].f[array].f>[]mut int
+54392 DefLend par >[]mut int
+192 DefLend par >[]mut struct
+30104 DefLend par >[]mut[int] int
+16 DefLend par >[]mut[struct] struct
+128 DefLend par >[]mut[struct].f>[]mut int
+1 DefLend par [array] enum
+12 DefLend par [array] struct
+128 DefLend par [array].f>[]mut int
+384 DefLend par-& >& []
+16 DefLend par-& >& []mut
+274 DefLend par-& >& array
+1664 DefLend par-& >& enum
+60208 DefLend par-& >& own
+8770 DefLend par-& >& struct
+1568 DefLend par-& >&.f []
+32 DefLend par-& >&.f []mut
+654 DefLend par-& >&.f array
+1 DefLend par-& >&.f int
+32 DefLend par-& >&.f struct
+4 DefLend par-& >&.f>Shared.f array
+10 DefLend par-& >&.f>[][struct] struct
+128 DefLend par-& >&.f>[][struct].f>[]mut enum
+24 DefLend par-& >&.f>[][struct].f>[]mut int
+4 DefLend par-& >&.f>[]mut enum
+2192 DefLend par-& >&.f>[]mut int
+32 DefLend par-& >&.f>[]mut struct
+8 DefLend par-& >&.f>[]mut[struct] struct
+24 DefLend par-& >&.f>[]mut[struct].f>[]mut int
+16 DefLend par-& >&.f[array] struct
+132 DefLend par-& >&.f[array].f>[]mut enum
+40 DefLend par-& >&.f[array].f>[]mut int
+18 DefLend par-& >&.f[array]>[]mut int
+2 DefLend par-& >&>[]mut enum
+20 DefLend par-& >&>[]mut int
+8 DefLend par-& >&>[]mut[struct] struct
+24 DefLend par-& >&>[]mut[struct].f>[]mut int
+16384 DefLend par-& >&[array] enum-int
+4 DefLend par-& >&[array] int
+16 DefLend par-& >&[array] struct
+40 DefLend par-& >&[array].f>[]mut int
+4 DefLend par-&mut - &mut
+60208 DefLend par-&mut >&mut array
+16384 DefLend par-&mut >&mut enum-int
+2 DefLend par-&mut >&mut.f array
+128 DefLend par-&mut >&mut.f struct
+32 DefLend par-&mut >&mut.f>[] struct
+8 DefLend par-&mut >&mut.f>[][struct] struct
+24 DefLend par-&mut >&mut.f>[][struct].f>[]mut int
+224 DefLend par-&mut >&mut.f>[]mut int
+16 DefLend ref-name - &
+546 DefLend ref-name >& []
+2 DefLend ref-name >& []mut
+184 DefLend ref-name >& array
+512 DefLend ref-name >& int
+22 DefLend ref-name >& struct
+4 DefLend ref-name >&.f struct
+36 DefLend ref-name >&.f>[]mut enum
+32 DefLend ref-name >&.f>[]mut int
+13 DefLend ref-name >&>& enum-int
+512 DefLend ref-name >&>&mut enum-int
+2 DefLend ref-name >&>*T struct
+6 DefLend ref-name >&>[][int] int
+2 DefLend ref-name >&>[][struct] struct
+4 DefLend ref-name >&>[]mut enum
+32 DefLend ref-name >&>[]mut int
+4 DefLend ref-name >&mut &mut
+14 DefLend ref-name >&mut array
+320 DefLend ref-name >&mut int
+512 DefLend ref-name >&mut own
+8 DefLend ref-name >&mut struct
+80 DefLend ref-name >&mut.f array
+112 DefLend ref-name >&mut.f>[]mut int
+22 DefLend ref-name >&mut.f[array] enum
+5 DefLend ref-name >&mut>&mut enum-int
+1 DefLend ref-name >&mut>*T struct
+64 DefLend ref-name >&mut>[]mut struct
+256 DefLend ref-name >&mut>[]mut[struct] struct
+2 DefLend value .f>*T struct
+10 DefLend value >&[array] int
+1 DefLend value >*T struct
+2 DefLend value >*T[array] struct
+4 DefLend value >*T[array].f>[]mut enum
+8 DefLend value >Shared.f array
+211 DefLend value >[][*T] *T
+70 DefLend value >[][[]] []
+264 DefLend value >[][[]mut] []mut
+512 DefLend value >[][enum-int] enum-int
+368 DefLend value >[][enum] enum
+110336 DefLend value >[][int] int
+1936 DefLend value >[][struct] struct
+208 DefLend value >[][struct].f>[]mut enum
+56 DefLend value >[][struct].f>[]mut int
+426 DefLend var - &
+336 DefLend var - &mut
+16 DefLend var - *T
+36 DefLend var - []
+32 DefLend var - []mut
+222528 DefLend var - array
+274 DefLend var - enum
+16384 DefLend var - enum-int
+60208 DefLend var - int
+60208 DefLend var - own
+7079 DefLend var - struct
+8 DefLend var .f *T
+2 DefLend var .f []
+64 DefLend var .f []mut
+1527 DefLend var .f array
+513 DefLend var .f enum
+512 DefLend var .f enum-int
+10 DefLend var .f int
+70 DefLend var .f struct
+1 DefLend var .f>& enum
+2048 DefLend var .f>& enum-int
+1 DefLend var .f>&mut enum
+2048 DefLend var .f>&mut enum-int
+4 DefLend var .f>*T struct
+8 DefLend var .f>Shared.f array
+4 DefLend var .f>[] struct
+8 DefLend var .f>[][[]mut]>[]mut enum
+14 DefLend var .f>[][struct] struct
+12 DefLend var .f>[][struct].f>[]mut enum
+1024 DefLend var .f>[]mut int
+64 DefLend var .f[array] []mut
+48 DefLend var .f[array] enum
+32 DefLend var .f[array] struct
+2 DefLend var .f[array].f>[]mut enum
+2 DefLend var .f[array].f>[]mut int
+6 DefLend var >& &
+4 DefLend var >& &mut
+4 DefLend var >& array
+346 DefLend var >& enum
+3584 DefLend var >& enum-int
+16384 DefLend var >& int
+128 DefLend var >& own
+227 DefLend var >& struct
+6 DefLend var >&.f array
+2 DefLend var >&.f enum
+32 DefLend var >&.f enum-int
+22 DefLend var >&.f struct
+64 DefLend var >&.f>& enum-int
+132 DefLend var >&.f>[] struct
+14 DefLend var >&.f>[][struct] struct
+10 DefLend var >&.f>[][struct].f>[]mut enum
+172 DefLend var >&.f>[]mut enum
+528 DefLend var >&.f>[]mut int
+80 DefLend var >&>& enum-int
+48 DefLend var >&>&mut enum-int
+5 DefLend var >&>*T struct
+68 DefLend var >&>[]mut enum
+32 DefLend var >&>[]mut int
+6 DefLend var >&mut &
+6 DefLend var >&mut &mut
+16 DefLend var >&mut enum
+2048 DefLend var >&mut enum-int
+24 DefLend var >&mut struct
+4 DefLend var >&mut.f enum-int
+160 DefLend var >&mut.f>& enum-int
+64 DefLend var >&mut.f>&mut enum-int
+12 DefLend var >&mut.f>[]mut int
+128 DefLend var >&mut>& enum-int
+96 DefLend var >&mut>&mut enum-int
+4 DefLend var >&mut>*T struct
+150 DefLend var >*T array
+108 DefLend var >*T struct
+30 DefLend var >*T.f array
+30104 DefLend var >*T[int] int
+6 DefLend var >Shared.f []
+273 DefLend var >Shared.f array
+48 DefLend var >Shared.f enum
+1 DefLend var >Shared.f list
+7 DefLend var >Shared.f struct
+288 DefLend var >Shared.f>[]mut int
+36 DefLend var >Shared.f[array] enum
+40 DefLend var >[] *T
+6 DefLend var >[] []
+118 DefLend var >[] []mut
+290 DefLend var >[] enum
+30108 DefLend var >[] int
+470 DefLend var >[] struct
+32 DefLend var >[][[]mut] []mut
+24 DefLend var >[][[]mut]>[]mut enum
+6 DefLend var >[][[]mut]>[]mut int
+2 DefLend var >[][enum] enum
+256 DefLend var >[][own] own
+196 DefLend var >[][struct] struct
+8 DefLend var >[][struct].f array
+2 DefLend var >[][struct].f enum
+12 DefLend var >[][struct].f list
+66 DefLend var >[][struct].f struct
+110 DefLend var >[][struct].f>[]mut enum
+56 DefLend var >[][struct].f>[]mut int
+2 DefLend var >[][struct].f[array] struct
+4 DefLend var >[][struct].f[array].f>[]mut enum
+26 DefLend var >[]mut enum
+1763 DefLend var >[]mut int
+134 DefLend var >[]mut struct
+74 DefLend var >[]mut[struct] struct
+128 DefLend var [array] array
+52 DefLend var [array] enum
+16384 DefLend var [array] enum-int
+60208 DefLend var [array] int
+110 DefLend var [array] struct
+10 DefLend var [array].f list
+64 DefLend var [array].f>[]mut int
+106 DefLendMut global - []
+121258 DefLendMut global - array
+58 DefLendMut global - enum
+88 DefLendMut global - int
+2 DefLendMut global - list
+2384 DefLendMut global - struct
+6 DefLendMut global .f []
+128 DefLendMut global .f array
+14 DefLendMut global .f struct
+160 DefLendMut global .f>[]mut int
+6 DefLendMut global [array] []
+8448 DefLendMut global [array] int
+16 DefLendMut global [array] struct
+32 DefLendMut global [array].f>[]mut int
+48 DefLendMut outer - &
+48 DefLendMut outer - &mut
+440 DefLendMut outer - array
+48 DefLendMut outer - enum
+640 DefLendMut outer - enum-int
+7 DefLendMut outer - int
+227 DefLendMut outer - struct
+10 DefLendMut outer .f array
+18 DefLendMut outer .f enum
+17 DefLendMut outer .f enum-int
+7 DefLendMut outer .f int
+32 DefLendMut outer .f>&mut enum-int
+140 DefLendMut outer .f>[]mut enum
+4 DefLendMut outer .f>[]mut int
+20 DefLendMut outer .f[array] enum
+56 DefLendMut outer .f[array].f>[]mut enum
+6 DefLendMut outer >& struct
+32 DefLendMut outer >&.f>[]mut enum
+10 DefLendMut outer >&.f>[]mut int
+2 DefLendMut outer >&.f>[]mut[int] int
+4 DefLendMut outer >&.f[array].f>[]mut enum
+10 DefLendMut outer >&>[]mut enum
+56 DefLendMut outer >&mut enum-int
+33 DefLendMut outer >&mut int
+4 DefLendMut outer >&mut struct
+2 DefLendMut outer >&mut.f enum
+2 DefLendMut outer >&mut.f enum-int
+4 DefLendMut outer >&mut.f>[]mut enum
+5 DefLendMut outer >&mut>&mut enum-int
+18 DefLendMut outer >[] enum
+4 DefLendMut outer >[][[]mut]>[]mut enum
+10 DefLendMut outer >[][struct].f>[]mut enum
+2 DefLendMut outer >[][struct].f[array].f>[]mut enum
+80 DefLendMut outer >[]mut enum
+4 DefLendMut outer >[]mut int
+2 DefLendMut outer >[]mut[struct].f>[]mut enum
+20 DefLendMut outer [array] enum
+512 DefLendMut outer [array] enum-int
+8 DefLendMut outer [array] int
+10 DefLendMut outer [array].f[array] enum
+16 DefLendMut par - struct
+4 DefLendMut par .f struct
+32 DefLendMut par .f>[]mut int
+1 DefLendMut par >*T struct
+1 DefLendMut par >*T.f int
+4 DefLendMut par >Shared.f []
+2 DefLendMut par >Shared.f []mut
+6 DefLendMut par >Shared.f array
+4 DefLendMut par >Shared.f enum
+2 DefLendMut par >Shared.f struct
+32 DefLendMut par >[] []mut
+192 DefLendMut par >[] struct
+32 DefLendMut par >[][[]mut] []mut
+10 DefLendMut par >[][[]mut]>[]mut int
+50 DefLendMut par >[][struct] struct
+10 DefLendMut par >[][struct].f>[]mut int
+6 DefLendMut par >[][struct].f[array] struct
+10 DefLendMut par >[][struct].f[array].f>[]mut int
+544 DefLendMut par >[]mut []
+48 DefLendMut par >[]mut array
+1408 DefLendMut par >[]mut enum
+16420 DefLendMut par >[]mut int
+24 DefLendMut par >[]mut list
+134 DefLendMut par >[]mut struct
+4 DefLendMut par >[]mut[[]] []
+4 DefLendMut par >[]mut[array] array
+8 DefLendMut par >[]mut[enum] enum
+4224 DefLendMut par >[]mut[int] int
+2 DefLendMut par >[]mut[list] list
+32 DefLendMut par >[]mut[struct] struct
+32 DefLendMut par >[]mut[struct].f>[]mut int
+12 DefLendMut par [array] struct
+16 DefLendMut par [array].f>[]mut int
+64 DefLendMut par-& >& array
+70 DefLendMut par-& >& struct
+32 DefLendMut par-& >&.f array
+4 DefLendMut par-& >&.f>Shared.f []
+2 DefLendMut par-& >&.f>Shared.f []mut
+2 DefLendMut par-& >&.f>Shared.f array
+4 DefLendMut par-& >&.f>Shared.f enum
+2 DefLendMut par-& >&.f>Shared.f struct
+6 DefLendMut par-& >&.f>[][struct] struct
+10 DefLendMut par-& >&.f>[][struct].f>[]mut int
+8 DefLendMut par-& >&.f>[]mut enum
+68 DefLendMut par-& >&.f>[]mut int
+32 DefLendMut par-& >&.f>[]mut struct
+12 DefLendMut par-& >&.f>[]mut[int] int
+6 DefLendMut par-& >&.f>[]mut[struct] struct
+10 DefLendMut par-& >&.f>[]mut[struct].f>[]mut int
+8 DefLendMut par-& >&.f[array].f>[]mut enum
+20 DefLendMut par-& >&.f[array].f>[]mut int
+2 DefLendMut par-& >&.f[array].f>[]mut[int] int
+10 DefLendMut par-& >&.f[array]>[]mut int
+2 DefLendMut par-& >&.f[array]>[]mut[int] int
+4 DefLendMut par-& >&>[]mut enum
+10 DefLendMut par-& >&>[]mut int
+2 DefLendMut par-& >&>[]mut[int] int
+6 DefLendMut par-& >&>[]mut[struct] struct
+10 DefLendMut par-& >&>[]mut[struct].f>[]mut int
+6 DefLendMut par-& >&[array] struct
+20 DefLendMut par-& >&[array].f>[]mut int
+2 DefLendMut par-& >&[array].f>[]mut[int] int
+1153 DefLendMut par-&mut >&mut []
+30168 DefLendMut par-&mut >&mut array
+4544 DefLendMut par-&mut >&mut enum
+512 DefLendMut par-&mut >&mut int
+64 DefLendMut par-&mut >&mut list
+9518 DefLendMut par-&mut >&mut struct
+16384 DefLendMut par-&mut >&mut.f enum-int
+16 DefLendMut par-&mut >&mut.f struct
+16384 DefLendMut par-&mut >&mut.f>&mut enum-int
+32 DefLendMut par-&mut >&mut.f>[] struct
+6 DefLendMut par-&mut >&mut.f>[][struct] struct
+10 DefLendMut par-&mut >&mut.f>[][struct].f>[]mut int
+72 DefLendMut par-&mut >&mut.f>[]mut int
+4 DefLendMut par-&mut >&mut.f>[]mut[int] int
+16384 DefLendMut par-&mut >&mut[array] enum-int
+12 DefLendMut ref-name >& struct
+24 DefLendMut ref-name >&.f>[]mut enum
+24 DefLendMut ref-name >&.f>[]mut int
+18 DefLendMut ref-name >&.f>[]mut[enum] enum
+4 DefLendMut ref-name >&.f>[]mut[int] int
+2 DefLendMut ref-name >&>*T struct
+2 DefLendMut ref-name >&>*T.f int
+24 DefLendMut ref-name >&>[]mut int
+4 DefLendMut ref-name >&>[]mut[int] int
+1 DefLendMut ref-name >&mut &mut
+2 DefLendMut ref-name >&mut array
+8 DefLendMut ref-name >&mut enum
+276 DefLendMut ref-name >&mut int
+23 DefLendMut ref-name >&mut struct
+128 DefLendMut ref-name >&mut.f array
+17 DefLendMut ref-name >&mut.f enum
+8 DefLendMut ref-name >&mut.f>[]mut enum
+36 DefLendMut ref-name >&mut.f>[]mut int
+8 DefLendMut ref-name >&mut.f>[]mut[enum] enum
+2 DefLendMut ref-name >&mut.f>[]mut[int] int
+7 DefLendMut ref-name >&mut>&mut enum-int
+1 DefLendMut ref-name >&mut>*T struct
+1 DefLendMut ref-name >&mut>*T.f int
+12 DefLendMut ref-name >&mut>[]mut int
+32 DefLendMut ref-name >&mut>[]mut struct
+2 DefLendMut ref-name >&mut>[]mut[int] int
+32 DefLendMut ref-name >&mut>[]mut[struct].f>[]mut enum
+2 DefLendMut value .f>*T struct
+2 DefLendMut value .f>*T.f int
+1 DefLendMut value >*T struct
+1 DefLendMut value >*T.f int
+6 DefLendMut value >*T[array].f>[]mut enum
+8 DefLendMut value >Shared.f []
+4 DefLendMut value >Shared.f []mut
+4 DefLendMut value >Shared.f array
+8 DefLendMut value >Shared.f enum
+4 DefLendMut value >Shared.f struct
+36 DefLendMut value >[][enum] enum
+18 DefLendMut value >[][int] int
+18 DefLendMut value >[][struct] struct
+14 DefLendMut value >[][struct].f>[]mut enum
+28 DefLendMut value >[][struct].f>[]mut int
+32 DefLendMut value >[]mut enum
+28 DefLendMut value >[]mut[*T] *T
+16 DefLendMut value >[]mut[[]] []
+48 DefLendMut value >[]mut[[]mut] []mut
+8 DefLendMut value >[]mut[array] array
+896 DefLendMut value >[]mut[enum-int] enum-int
+1398 DefLendMut value >[]mut[enum] enum
+609 DefLendMut value >[]mut[int] int
+4 DefLendMut value >[]mut[list] list
+8837 DefLendMut value >[]mut[struct] struct
+512 DefLendMut var - &
+514 DefLendMut var - &mut
+4 DefLendMut var - Shared
+167 DefLendMut var - []
+10298 DefLendMut var - array
+196 DefLendMut var - enum
+16384 DefLendMut var - enum-int
+128 DefLendMut var - int
+20 DefLendMut var - list
+4504 DefLendMut var - struct
+25 DefLendMut var .f []
+395 DefLendMut var .f array
+81 DefLendMut var .f enum
+512 DefLendMut var .f enum-int
+16 DefLendMut var .f int
+12 DefLendMut var .f struct
+1024 DefLendMut var .f>&mut enum-int
+4 DefLendMut var .f>*T struct
+4 DefLendMut var .f>*T.f int
+8 DefLendMut var .f>Shared.f []
+4 DefLendMut var .f>Shared.f []mut
+4 DefLendMut var .f>Shared.f array
+8 DefLendMut var .f>Shared.f enum
+4 DefLendMut var .f>Shared.f struct
+8 DefLendMut var .f>[][struct].f>[]mut enum
+624 DefLendMut var .f>[]mut enum
+220 DefLendMut var .f>[]mut int
+6 DefLendMut var .f>[]mut[[]] []
+10 DefLendMut var .f>[]mut[enum] enum
+4 DefLendMut var .f>[]mut[int] int
+84 DefLendMut var .f[array] enum
+96 DefLendMut var .f[array].f>[]mut enum
+44 DefLendMut var >& struct
+2 DefLendMut var >&.f int
+8 DefLendMut var >&.f>[][struct].f>[]mut enum
+120 DefLendMut var >&.f>[]mut enum
+204 DefLendMut var >&.f>[]mut int
+86 DefLendMut var >&.f>[]mut[enum] enum
+18 DefLendMut var >&.f>[]mut[int] int
+18 DefLendMut var >&>&.f>[]mut int
+16 DefLendMut var >&>&mut.f>[]mut int
+6 DefLendMut var >&>*T struct
+5 DefLendMut var >&>*T.f int
+8 DefLendMut var >&>[] enum
+24 DefLendMut var >&>[] int
+2 DefLendMut var >&>[][enum] enum
+4 DefLendMut var >&>[][int] int
+24 DefLendMut var >&>[]mut enum
+24 DefLendMut var >&>[]mut int
+18 DefLendMut var >&>[]mut[enum] enum
+4 DefLendMut var >&>[]mut[int] int
+10 DefLendMut var >&mut &
+5 DefLendMut var >&mut &mut
+4 DefLendMut var >&mut []
+4 DefLendMut var >&mut array
+300 DefLendMut var >&mut enum
+2048 DefLendMut var >&mut enum-int
+2 DefLendMut var >&mut list
+126 DefLendMut var >&mut struct
+10 DefLendMut var >&mut.f array
+2 DefLendMut var >&mut.f enum
+20 DefLendMut var >&mut.f enum-int
+12 DefLendMut var >&mut.f struct
+48 DefLendMut var >&mut.f>&mut enum-int
+96 DefLendMut var >&mut.f>[]mut int
+16 DefLendMut var >&mut.f>[]mut[int] int
+112 DefLendMut var >&mut>&mut enum-int
+5 DefLendMut var >&mut>*T struct
+4 DefLendMut var >&mut>*T.f int
+12 DefLendMut var >&mut>[] int
+2 DefLendMut var >&mut>[][int] int
+12 DefLendMut var >&mut>[]mut int
+2 DefLendMut var >&mut>[]mut[int] int
+71 DefLendMut var >*T struct
+60 DefLendMut var >*T.f int
+10 DefLendMut var >Shared.f []
+3 DefLendMut var >Shared.f []mut
+8202 DefLendMut var >Shared.f array
+12 DefLendMut var >Shared.f enum
+6 DefLendMut var >Shared.f struct
+264 DefLendMut var >Shared.f>[]mut int
+2 DefLendMut var >Shared.f[array] enum
+190 DefLendMut var >[] enum
+84 DefLendMut var >[] int
+8 DefLendMut var >[] struct
+8 DefLendMut var >[][[]mut]>[]mut enum
+4 DefLendMut var >[][enum] enum
+8 DefLendMut var >[][int] int
+18 DefLendMut var >[][struct] struct
+2 DefLendMut var >[][struct].f struct
+34 DefLendMut var >[][struct].f>[]mut enum
+28 DefLendMut var >[][struct].f>[]mut int
+4 DefLendMut var >[][struct].f[array].f>[]mut enum
+144 DefLendMut var >[]mut enum
+38 DefLendMut var >[]mut int
+212 DefLendMut var >[]mut struct
+6 DefLendMut var >[]mut[[]] []
+16 DefLendMut var >[]mut[enum] enum
+11 DefLendMut var >[]mut[struct] struct
+4 DefLendMut var >[]mut[struct].f>[]mut enum
+12 DefLendMut var >[]mut[struct].f>[]mut int
+22 DefLendMut var [array] []
+112 DefLendMut var [array] enum
+16384 DefLendMut var [array] enum-int
+26 DefLendMut var [array] int
+24 DefLendMut var [array] struct
+6 DefLendMut var [array].f []
+12 DefLendMut var [array].f>[]mut int
+32 DefLendMut var [array].f[array] enum
+14728 DefNew - - -
+36 DefTake global - []
+4874 DefTake global - array
+540 DefTake global - enum
+4277 DefTake global - int
+8314 DefTake global - struct
+350 DefTake global .f []mut
+2 DefTake global .f fn
+56 DefTake global .f int
+128 DefTake global .f struct
+162 DefTake global .f>[][int] int
+528 DefTake global .f>[]mut[int] int
+594 DefTake global .f[array] int
+242 DefTake global >[][int] int
+1 DefTake global >[]mut[enum] enum
+1 DefTake global [array] enum
+9 DefTake global [array] fn
+30808 DefTake global [array] int
+128 DefTake global [array] struct
+64 DefTake global [array].f []mut
+80 DefTake global [array]>[][int] int
+64 DefTake outer - &
+40 DefTake outer - &mut
+8 DefTake outer - *T
+140 DefTake outer - Shared
+58 DefTake outer - []
+8 DefTake outer - []mut
+768 DefTake outer - enum
+512 DefTake outer - enum-int
+168 DefTake outer - struct
+14 DefTake outer .f &
+48 DefTake outer .f []
+28 DefTake outer .f []mut
+10 DefTake outer .f enum-int
+40 DefTake outer .f>& enum-int
+24 DefTake outer .f>&mut enum-int
+2 DefTake outer .f[array] enum
+16 DefTake outer >& []
+56 DefTake outer >& enum-int
+12 DefTake outer >& struct
+6 DefTake outer >&.f []mut
+4 DefTake outer >&mut &
+56 DefTake outer >&mut enum-int
+1 DefTake outer >&mut.f &
+4 DefTake outer >&mut.f []mut
+2 DefTake outer >&mut.f>&mut enum-int
+2 DefTake outer >&mut>& enum-int
+4 DefTake outer >[][[]] []
+20 DefTake outer >[]mut[struct].f []mut
+512 DefTake outer [array] enum-int
+97832 DefTake par - *T
+1669 DefTake par - Shared
+449920 DefTake par - []
+6462 DefTake par - []mut
+64 DefTake par - array
+123403 DefTake par - closure
+3206 DefTake par - enum
+516 DefTake par - fn
+863232 DefTake par - int
+4640 DefTake par - struct
+1088 DefTake par .f []mut
+64 DefTake par .f struct
+2 DefTake par .f>&[array] int
+1 DefTake par >*T struct
+2 DefTake par >*T.f int
+1 DefTake par >Shared.f int
+1 DefTake par >Shared.f[array] enum
+128 DefTake par >[][[]] []
+14 DefTake par >[][[]mut] []mut
+32 DefTake par >[][enum] enum
+110048 DefTake par >[][int] int
+1200 DefTake par >[][struct] struct
+6 DefTake par >[][struct].f []mut
+12 DefTake par >[][struct].f[array] struct
+6 DefTake par >[][struct].f[array].f []mut
+16 DefTake par >[]mut[[]] []
+8192 DefTake par >[]mut[[]mut] []mut
+128 DefTake par >[]mut[struct] struct
+8512 DefTake par >[]mut[struct].f []mut
+2 DefTake par [array] enum
+128 DefTake par [array] struct
+32 DefTake par [array].f []mut
+69456 DefTake par-& - &
+1 DefTake par-& - *T
+35 DefTake par-& >& []
+38 DefTake par-& >& []mut
+129 DefTake par-& >& enum
+2740 DefTake par-& >& struct
+16384 DefTake par-& >&.f &
+3072 DefTake par-& >&.f *T
+1024 DefTake par-& >&.f Shared
+172 DefTake par-& >&.f []
+4156 DefTake par-& >&.f []mut
+32 DefTake par-& >&.f enum
+186928 DefTake par-& >&.f int
+84 DefTake par-& >&.f struct
+65 DefTake par-& >&.f>[][int] int
+12 DefTake par-& >&.f>[][struct] struct
+6 DefTake par-& >&.f>[][struct].f []mut
+12 DefTake par-& >&.f>[]mut[struct] struct
+6 DefTake par-& >&.f>[]mut[struct].f []mut
+6 DefTake par-& >&.f[array] []mut
+65 DefTake par-& >&.f[array] int
+24 DefTake par-& >&.f[array] struct
+28 DefTake par-& >&.f[array].f []mut
+69 DefTake par-& >&>[][int] int
+12 DefTake par-& >&>[]mut[struct] struct
+6 DefTake par-& >&>[]mut[struct].f []mut
+4 DefTake par-& >&[array] int
+24 DefTake par-& >&[array] struct
+12 DefTake par-& >&[array].f []mut
+18028 DefTake par-&mut - &mut
+30104 DefTake par-&mut - *T
+17 DefTake par-&mut >&mut []
+20 DefTake par-&mut >&mut int
+12 DefTake par-&mut >&mut struct
+16 DefTake par-&mut >&mut.f []
+208 DefTake par-&mut >&mut.f []mut
+324 DefTake par-&mut >&mut.f int
+64 DefTake par-&mut >&mut.f struct
+12 DefTake par-&mut >&mut.f>[][struct] struct
+6 DefTake par-&mut >&mut.f>[][struct].f []mut
+197 DefTake par-&mut >&mut>[][int] int
+30104 DefTake par-&mut >&mut[array] int
+161 DefTake ref-name - &
+47 DefTake ref-name - &mut
+10 DefTake ref-name >& &
+80 DefTake ref-name >& []
+12 DefTake ref-name >& []mut
+16 DefTake ref-name >& enum
+8 DefTake ref-name >& int
+62 DefTake ref-name >& struct
+36 DefTake ref-name >&.f []mut
+3 DefTake ref-name >&>& enum-int
+2 DefTake ref-name >&>*T struct
+4 DefTake ref-name >&>*T.f int
+256 DefTake ref-name >&>[]mut[int] int
+300 DefTake ref-name >&mut []mut
+20 DefTake ref-name >&mut enum
+36 DefTake ref-name >&mut struct
+192 DefTake ref-name >&mut.f []mut
+128 DefTake ref-name >&mut.f int
+6 DefTake ref-name >&mut>&mut enum-int
+1 DefTake ref-name >&mut>*T struct
+2 DefTake ref-name >&mut>*T.f int
+32 DefTake ref-name >&mut>[]mut[struct] struct
+44 DefTake ref-name >&mut>[]mut[struct].f []mut
+16763 DefTake value - &
+16717 DefTake value - &mut
+1156096 DefTake value - *T
+10434 DefTake value - Shared
+197632 DefTake value - []
+120996 DefTake value - []mut
+11354 DefTake value - array
+71968 DefTake value - enum
+795392 DefTake value - enum-int
+14 DefTake value - fn
+967296 DefTake value - int
+1608 DefTake value - list
+120416 DefTake value - own
+28818 DefTake value - struct
+412096 DefTake value - void
+16 DefTake value .f []
+64 DefTake value .f struct
+2 DefTake value .f>& int
+2 DefTake value .f>*T struct
+4 DefTake value .f>*T.f int
+6 DefTake value >& int
+1 DefTake value >*T struct
+2 DefTake value >*T.f int
+928 DefTake value >[][int] int
+26 DefTake value >[][struct] struct
+12 DefTake value >[][struct].f []mut
+1074 DefTake var - &
+1296 DefTake var - &mut
+192448 DefTake var - *T
+26592 DefTake var - Shared
+29357 DefTake var - []
+15660 DefTake var - []mut
+15720 DefTake var - array
+111104 DefTake var - bool
+24444 DefTake var - enum
+8708 DefTake var - enum-int
+411 DefTake var - fn
+1428864 DefTake var - int
+1614 DefTake var - list
+60208 DefTake var - own
+8413 DefTake var - struct
+276 DefTake var .f &
+192 DefTake var .f &mut
+33 DefTake var .f *T
+32 DefTake var .f Shared
+54 DefTake var .f []
+1266 DefTake var .f []mut
+36 DefTake var .f enum
+224 DefTake var .f enum-int
+14 DefTake var .f fn
+649 DefTake var .f int
+64 DefTake var .f struct
+28 DefTake var .f>& []
+768 DefTake var .f>& enum-int
+20 DefTake var .f>& int
+8 DefTake var .f>&.f[array] int
+8 DefTake var .f>&>[][int] int
+7 DefTake var .f>&[array] int
+512 DefTake var .f>&mut enum-int
+4 DefTake var .f>*T struct
+8 DefTake var .f>*T.f int
+32 DefTake var .f>[][enum] enum
+274 DefTake var .f>[][int] int
+54 DefTake var .f>[][struct] struct
+24 DefTake var .f>[][struct].f []mut
+451 DefTake var .f>[]mut[int] int
+80 DefTake var .f[array] *T
+16 DefTake var .f[array] []
+2 DefTake var .f[array] []mut
+52 DefTake var .f[array] enum
+88 DefTake var .f[array] struct
+88 DefTake var .f[array].f []mut
+16 DefTake var .f[array]>& []
+4 DefTake var .f[array]>& int
+3 DefTake var .f[array]>&[array] int
+12 DefTake var >& &
+40 DefTake var >& *T
+102 DefTake var >& []
+64 DefTake var >& []mut
+136 DefTake var >& enum
+1024 DefTake var >& enum-int
+35 DefTake var >& int
+487 DefTake var >& struct
+2 DefTake var >&.f &
+8 DefTake var >&.f *T
+20 DefTake var >&.f []
+900 DefTake var >&.f []mut
+7 DefTake var >&.f enum-int
+622 DefTake var >&.f int
+144 DefTake var >&.f struct
+11 DefTake var >&.f>& enum-int
+65 DefTake var >&.f>[][int] int
+16 DefTake var >&.f>[][struct] struct
+24 DefTake var >&.f>[][struct].f []mut
+256 DefTake var >&.f>[]mut[int] int
+16 DefTake var >&>& []
+20 DefTake var >&>& enum-int
+2 DefTake var >&>& int
+14 DefTake var >&>&mut enum-int
+5 DefTake var >&>*T struct
+11 DefTake var >&>*T.f int
+5 DefTake var >&>[][int] int
+63 DefTake var >&[array] int
+20 DefTake var >&mut &
+8 DefTake var >&mut *T
+16 DefTake var >&mut []
+24 DefTake var >&mut []mut
+1024 DefTake var >&mut enum-int
+44 DefTake var >&mut struct
+18 DefTake var >&mut.f &
+148 DefTake var >&mut.f []mut
+6 DefTake var >&mut.f enum-int
+20 DefTake var >&mut.f int
+6 DefTake var >&mut.f struct
+28 DefTake var >&mut.f>& enum-int
+14 DefTake var >&mut.f>&mut enum-int
+24 DefTake var >&mut>& enum-int
+16 DefTake var >&mut>&mut enum-int
+4 DefTake var >&mut>*T struct
+9 DefTake var >&mut>*T.f int
+267 DefTake var >*T *T
+70 DefTake var >*T []
+88 DefTake var >*T []mut
+16 DefTake var >*T enum
+180656 DefTake var >*T int
+67 DefTake var >*T struct
+7 DefTake var >*T.f array
+140 DefTake var >*T.f int
+7 DefTake var >*T.f>[][int] int
+28 DefTake var >*T[*T] *T
+30104 DefTake var >*T[[]] []
+60208 DefTake var >*T[int] int
+7 DefTake var >*T[struct].f int
+1036 DefTake var >Shared.f []mut
+2 DefTake var >Shared.f array
+9 DefTake var >Shared.f enum
+194 DefTake var >Shared.f int
+65 DefTake var >Shared.f struct
+2 DefTake var >Shared.f>& int
+5 DefTake var >Shared.f>[][int] int
+1281 DefTake var >Shared.f>[]mut[int] int
+1 DefTake var >Shared.f[array] enum
+192 DefTake var >Shared.f[array] int
+48 DefTake var >[][[]] []
+2 DefTake var >[][[]mut] []mut
+32 DefTake var >[][enum] enum
+6069 DefTake var >[][int] int
+226 DefTake var >[][struct] struct
+70 DefTake var >[][struct].f []
+52 DefTake var >[][struct].f []mut
+10 DefTake var >[]mut[[]mut] []mut
+32 DefTake var >[]mut[enum] enum
+609 DefTake var >[]mut[int] int
+48 DefTake var >[]mut[struct] struct
+1062 DefTake var >[]mut[struct].f []mut
+128 DefTake var >[]mut[struct].f int
+10 DefTake var [array] []
+12 DefTake var [array] array
+45 DefTake var [array] enum
+8192 DefTake var [array] enum-int
+1717 DefTake var [array] int
+6 DefTake var [array] list
+372 DefTake var [array] struct
+7 DefTake var [array].f []
+20 DefTake var [array].f []mut
+2 DefTake var [array].f enum
+32 DefTake var [array].f struct
+64 DefTake var [array].f>[][int] int
+16 DefTake var [array].f[array] enum
+272 DefTake var [array]>[][int] int
+3 DefUses outer - &
+10 DefUses outer - &mut
+140 DefUses outer - array
+36 DefUses outer - enum
+56 DefUses outer - enum-int
+18 DefUses outer - struct
+1 DefUses par - *T
+26 DefUses par - Shared
+16 DefUses par - []
+20 DefUses par - []mut
+50 DefUses par-& - &
+6 DefUses par-&mut - &mut
+48 DefUses ref-name - &
+19 DefUses ref-name - &mut
+231 DefUses var - &
+196 DefUses var - &mut
+83 DefUses var - *T
+271 DefUses var - Shared
+76 DefUses var - []
+12 DefUses var - []mut
+1412 DefUses var - array
+532 DefUses var - enum
+1024 DefUses var - enum-int
+2 DefUses var - int
+467 DefUses var - struct
+8 DefUsesMut outer - &
+16 DefUsesMut outer - &mut
+2 DefUsesMut outer - []
+18 DefUsesMut outer - []mut
+174 DefUsesMut outer - array
+44 DefUsesMut outer - enum
+96 DefUsesMut outer - enum-int
+6 DefUsesMut outer - list
+34 DefUsesMut outer - struct
+4 DefUsesMut par - []mut
+12 DefUsesMut par - array
+16 DefUsesMut par - struct
+58 DefUsesMut par-& - &
+108 DefUsesMut par-&mut - &mut
+26 DefUsesMut ref-name - &
+165 DefUsesMut ref-name - &mut
+290 DefUsesMut var - &
+272 DefUsesMut var - &mut
+83 DefUsesMut var - []
+204 DefUsesMut var - []mut
+2519 DefUsesMut var - array
+655 DefUsesMut var - enum
+2048 DefUsesMut var - enum-int
+24 DefUsesMut var - int
+54 DefUsesMut var - list
+1143 DefUsesMut var - struct
+4 Drop value - Shared
+56 Drop value - []
+4244 Drop value - []mut
+3713 Drop value - bool
+202 Drop value - enum
+119776 Drop value - enum-int
+60208 Drop value - int
+84 Drop value - struct
+649408 Drop value - void
+37766 End var - &
+27445 End var - &mut
+50576 End var - *T
+23680 End var - Shared
+38224 End var - []
+20319 End var - []mut
+325952 End var - array
+127984 End var - bool
+30073 End var - enum
+33288 End var - enum-int
+411 End var - fn
+1841664 End var - int
+3673 End var - list
+89368 End var - own
+54617 End var - struct
+1176 Fill var >Shared node-enum
+13576 Fill var >Shared node-struct
+379 Look global - []
+6 Look global - []mut
+103368 Look global - int
+196 Look global .f []
+1952 Look global .f []mut
+4480 Look global .f int
+640 Look global .f>[]mut[int] int
+256 Look global .f[array] int
+80 Look global [array] []
+55672 Look global [array] int
+32 Look global [array].f []mut
+54 Look outer - []
+110 Look outer - []mut
+2 Look outer - int
+4 Look outer .f []
+378 Look outer .f []mut
+96 Look outer .f int
+6 Look outer >& []
+18 Look outer >& []mut
+4 Look outer >&.f []
+132 Look outer >&.f []mut
+4 Look outer >&.f int
+4 Look outer >&.f>[]mut[int] int
+2 Look outer >&.f[array] []mut
+2 Look outer >&.f[array].f []mut
+2 Look outer >&[array].f []mut
+2 Look outer >&mut []
+4 Look outer >&mut []mut
+2 Look outer >&mut.f []
+44 Look outer >&mut.f []mut
+4 Look outer >&mut.f int
+132 Look outer >Shared.f []mut
+14 Look outer [array].f []mut
+1042304 Look par - []
+397440 Look par - []mut
+125888 Look par - bool
+957440 Look par - int
+10384 Look par .f []mut
+53880 Look par >*T[int] int
+10272 Look par >Shared.f []mut
+1 Look par >Shared.f int
+128 Look par >[][int] int
+12 Look par [array].f []mut
+1162 Look par-& >& []
+64 Look par-& >& []mut
+16640 Look par-& >& int
+258 Look par-& >&.f []
+3520 Look par-& >&.f []mut
+722 Look par-& >&.f int
+24 Look par-& >&.f>[]mut[int] int
+6 Look par-& >&.f[array] []mut
+134 Look par-& >&.f[array].f []mut
+4 Look par-& >&.f[array].f>[]mut[int] int
+4 Look par-& >&.f[array]>[]mut[int] int
+4 Look par-& >&>[]mut[int] int
+2 Look par-& >&[array] []mut
+6 Look par-& >&[array].f []mut
+4 Look par-& >&[array].f>[]mut[int] int
+394 Look par-&mut >&mut []
+2 Look par-&mut >&mut []mut
+384 Look par-&mut >&mut int
+64 Look par-&mut >&mut.f []
+13314 Look par-&mut >&mut.f []mut
+122 Look par-&mut >&mut.f int
+8 Look par-&mut >&mut.f>[]mut[int] int
+89368 Look par-&mut >&mut[array] int
+56 Look ref-name >& []
+268 Look ref-name >& []mut
+68 Look ref-name >&.f []mut
+8 Look ref-name >&.f>[]mut[int] int
+8 Look ref-name >&>[]mut[int] int
+2 Look ref-name >&[array] []mut
+584 Look ref-name >&mut []mut
+42 Look ref-name >&mut.f []mut
+4 Look ref-name >&mut.f>[]mut[int] int
+4 Look ref-name >&mut>[]mut[int] int
+14728 Look value - *T
+99260 Look value - []
+55224 Look value - bool
+79840 Look value - int
+256 Look value >[][int] int
+16605 Look var - &
+190 Look var - &mut
+62336 Look var - *T
+272 Look var - Shared
+61920 Look var - []
+9896 Look var - []mut
+239328 Look var - bool
+5274112 Look var - int
+500 Look var .f []
+3488 Look var .f []mut
+14105 Look var .f int
+20 Look var .f>& []
+2 Look var .f>&.f []mut
+16 Look var .f>&.f int
+2 Look var .f>&mut.f []mut
+520 Look var .f>[]mut[int] int
+30 Look var >& []
+48 Look var >& []mut
+113 Look var >& int
+136 Look var >&.f []
+1556 Look var >&.f []mut
+624 Look var >&.f int
+36 Look var >&.f>[]mut[int] int
+18 Look var >&>&.f []mut
+16 Look var >&>&mut.f []mut
+2 Look var >&>*T.f int
+8 Look var >&>[][int] int
+8 Look var >&>[]mut[int] int
+320 Look var >&[array] int
+6 Look var >&mut []
+6 Look var >&mut []mut
+268 Look var >&mut.f []mut
+8 Look var >&mut.f int
+32 Look var >&mut.f>[]mut[int] int
+2 Look var >&mut>*T.f int
+4 Look var >&mut>[][int] int
+4 Look var >&mut>[]mut[int] int
+7 Look var >*T.f []
+55 Look var >*T.f int
+5 Look var >Shared.f []
+3591 Look var >Shared.f []mut
+1028 Look var >Shared.f int
+768 Look var >Shared.f>[]mut[int] int
+1024 Look var >Shared.f[array] int
+6 Look var >[][[]] []
+66 Look var >[][[]mut] []mut
+580 Look var >[][int] int
+2 Look var >[][struct].f int
+2048 Look var >[]mut[int] int
+320 Look var >[]mut[struct].f []mut
+256 Look var >[]mut[struct].f int
+368 Look var [array] []
+90392 Look var [array] int
+64 Look var [array].f []
+98 Look var [array].f []mut
+147 Open global - enum
+16 Open global - struct
+16 Open outer - enum
+80 Open outer - enum-int
+2 Open outer .f enum-int
+2 Open outer >& struct
+2 Open outer >&mut.f enum-int
+112 Open outer [array] enum-int
+141 Open par - enum
+55960 Open par - own
+8 Open par - struct
+1 Open par .f enum
+1026 Open par >Shared node-enum
+1 Open par >Shared.f enum
+224 Open par >[][enum] enum
+2 Open par >[][struct] struct
+2 Open par >[][struct].f[array] struct
+1 Open par [array] enum
+4336 Open par-& >& enum
+16384 Open par-& >& enum-int
+40 Open par-& >& struct
+264 Open par-& >&.f enum
+8 Open par-& >&.f struct
+2 Open par-& >&.f>[][struct] struct
+2 Open par-& >&.f>[]mut[struct] struct
+4 Open par-& >&.f[array] struct
+2 Open par-& >&>[]mut[struct] struct
+4 Open par-& >&[array] struct
+2 Open par-&mut >&mut.f>[][struct] struct
+4 Open ref-name >& struct
+86 Open ref-name >&mut enum
+4 Open ref-name >&mut struct
+56 Open ref-name >&mut.f enum
+128 Open ref-name >&mut.f[array] enum
+60400 Open value - enum
+382336 Open value - enum-int
+821 Open value - struct
+4 Open value >[][struct] struct
+4110 Open var - enum
+2048 Open var - enum-int
+70 Open var - struct
+394 Open var .f enum
+44 Open var .f enum-int
+48 Open var .f>[]mut[enum] enum
+660 Open var .f[array] enum
+142 Open var >& enum
+2 Open var >& struct
+2 Open var >&mut struct
+7 Open var >*T struct
+192 Open var >Shared node-enum
+6 Open var >Shared.f enum
+10 Open var >Shared.f enum-int
+162 Open var >[][enum] enum
+4 Open var >[][struct] struct
+12 Open var >[][struct].f enum
+2 Open var >[]mut[struct] struct
+5988 Open var [array] enum
+2048 Open var [array] enum-int
+160 Open var [array].f[array] enum
+16 OpenLend global :enum array
+2 OpenLend outer .f:enum-int int
+112 OpenLend outer :enum-int int
+2 OpenLend outer >&mut.f:enum-int int
+128 OpenLend outer [array]:enum-int int
+1 OpenLend par .f:enum []
+11 OpenLend par :enum []
+1 OpenLend par [array]:enum []
+128 OpenLend ref-name >&mut.f[array]:enum []
+6 OpenLend ref-name >&mut:enum []
+64 OpenLend var .f:enum []mut
+44 OpenLend var .f:enum-int int
+256 OpenLend var .f[array]:enum []
+64 OpenLend var .f[array]:enum []mut
+48 OpenLend var :enum &
+512 OpenLend var :enum &mut
+16 OpenLend var :enum *T
+152 OpenLend var :enum []
+102 OpenLend var :enum []mut
+140 OpenLend var :enum array
+16 OpenLend var :enum enum
+330 OpenLend var :enum struct
+2048 OpenLend var :enum-int int
+8 OpenLend var >Shared.f:enum-int int
+32 OpenLend var [array].f[array]:enum []mut
+324 OpenLend var [array]:enum []
+32 OpenLend var [array]:enum []mut
+32 OpenLend var [array]:enum array
+2048 OpenLend var [array]:enum-int int
+1 OpenLendMut global :enum array
+4 OpenLendMut outer .f:enum-int int
+64 OpenLendMut outer :enum-int int
+2 OpenLendMut outer >&mut.f:enum-int int
+72 OpenLendMut outer [array]:enum-int int
+1026 OpenLendMut par >Shared:node-enum enum
+56 OpenLendMut ref-name >&mut.f:enum int
+80 OpenLendMut ref-name >&mut:enum int
+2 OpenLendMut var .f:enum &mut
+256 OpenLendMut var .f:enum []mut
+72 OpenLendMut var .f:enum int
+44 OpenLendMut var .f:enum-int int
+256 OpenLendMut var .f[array]:enum []mut
+148 OpenLendMut var .f[array]:enum int
+56 OpenLendMut var :enum &mut
+8 OpenLendMut var :enum *T
+32 OpenLendMut var :enum []
+204 OpenLendMut var :enum []mut
+4 OpenLendMut var :enum array
+166 OpenLendMut var :enum enum
+160 OpenLendMut var :enum int
+512 OpenLendMut var :enum own
+652 OpenLendMut var :enum struct
+1280 OpenLendMut var :enum-int int
+1 OpenLendMut var >Shared.f:enum-int int
+32 OpenLendMut var >Shared:node-enum []mut
+20 OpenLendMut var >Shared:node-enum int
+64 OpenLendMut var >Shared:node-enum struct
+128 OpenLendMut var [array].f[array]:enum []mut
+384 OpenLendMut var [array]:enum []mut
+12 OpenLendMut var [array]:enum array
+5184 OpenLendMut var [array]:enum int
+1024 OpenLendMut var [array]:enum-int int
+16 OpenTake global .f []
+16 OpenTake global .f int
+33 OpenTake global :enum []
+3 OpenTake global :enum int
+80 OpenTake global :enum struct
+16 OpenTake outer :enum []
+2 OpenTake outer >&.f []mut
+2 OpenTake outer >&.f int
+10 OpenTake par .f *T
+55944 OpenTake par .f int
+64 OpenTake par .f struct
+2 OpenTake par :enum []mut
+128 OpenTake par :enum struct
+1 OpenTake par >Shared.f:enum []
+80 OpenTake par >[][enum]:enum []mut
+168 OpenTake par >[][enum]:enum struct
+2 OpenTake par >[][struct].f []mut
+2 OpenTake par >[][struct].f int
+2 OpenTake par >[][struct].f[array].f []mut
+2 OpenTake par >[][struct].f[array].f int
+48 OpenTake par-& >&.f []mut
+48 OpenTake par-& >&.f int
+264 OpenTake par-& >&.f:enum struct
+2 OpenTake par-& >&.f>[][struct].f []mut
+2 OpenTake par-& >&.f>[][struct].f int
+2 OpenTake par-& >&.f>[]mut[struct].f []mut
+2 OpenTake par-& >&.f>[]mut[struct].f int
+4 OpenTake par-& >&.f[array].f []mut
+4 OpenTake par-& >&.f[array].f int
+3208 OpenTake par-& >&:enum []
+96 OpenTake par-& >&:enum []mut
+1608 OpenTake par-& >&:enum int
+336 OpenTake par-& >&:enum struct
+16384 OpenTake par-& >&:enum-int int
+2 OpenTake par-& >&>[]mut[struct].f []mut
+2 OpenTake par-& >&>[]mut[struct].f int
+4 OpenTake par-& >&[array].f []mut
+4 OpenTake par-& >&[array].f int
+2 OpenTake par-&mut >&mut.f>[][struct].f []mut
+2 OpenTake par-&mut >&mut.f>[][struct].f int
+4 OpenTake ref-name >&.f []mut
+4 OpenTake ref-name >&.f int
+4 OpenTake ref-name >&mut.f []mut
+4 OpenTake ref-name >&mut.f int
+16 OpenTake value .f &
+33 OpenTake value .f *T
+120 OpenTake value .f []
+960 OpenTake value .f []mut
+501 OpenTake value .f int
+108 OpenTake value .f struct
+64 OpenTake value :enum *T
+18 OpenTake value :enum []
+58 OpenTake value :enum []mut
+30104 OpenTake value :enum int
+30104 OpenTake value :enum own
+78 OpenTake value :enum struct
+382336 OpenTake value :enum-int int
+4 OpenTake value >[][struct].f []mut
+4 OpenTake value >[][struct].f int
+8 OpenTake var .f *T
+16 OpenTake var .f []
+36 OpenTake var .f []mut
+10 OpenTake var .f enum
+70 OpenTake var .f int
+16 OpenTake var .f:enum []mut
+16 OpenTake var .f:enum int
+64 OpenTake var .f:enum struct
+48 OpenTake var .f>[]mut[enum]:enum int
+16 OpenTake var .f[array]:enum []mut
+16 OpenTake var .f[array]:enum int
+8 OpenTake var :enum *T
+322 OpenTake var :enum []
+472 OpenTake var :enum []mut
+10 OpenTake var :enum int
+234 OpenTake var :enum struct
+2 OpenTake var >&.f []mut
+2 OpenTake var >&.f int
+46 OpenTake var >&:enum []mut
+64 OpenTake var >&:enum struct
+2 OpenTake var >&mut.f []mut
+2 OpenTake var >&mut.f int
+7 OpenTake var >*T.f []
+7 OpenTake var >*T.f array
+7 OpenTake var >*T.f int
+4 OpenTake var >Shared.f:enum []
+2 OpenTake var >Shared.f:enum int
+1 OpenTake var >Shared.f:enum-int int
+18 OpenTake var >Shared:node-enum []mut
+52 OpenTake var >Shared:node-enum int
+64 OpenTake var >Shared:node-enum struct
+48 OpenTake var >[][enum]:enum []mut
+82 OpenTake var >[][enum]:enum struct
+4 OpenTake var >[][struct].f []mut
+4 OpenTake var >[][struct].f int
+12 OpenTake var >[][struct].f:enum struct
+2 OpenTake var >[]mut[struct].f []mut
+2 OpenTake var >[]mut[struct].f int
+10 OpenTake var [array].f[array]:enum []mut
+10 OpenTake var [array].f[array]:enum int
+34 OpenTake var [array]:enum []mut
+12 OpenTake var [array]:enum array
+10 OpenTake var [array]:enum int
+598 PAIR lent global change global apart
+1456 PAIR lent global change global hit
+128 PAIR lent global change global.f apart
+20 PAIR lent global change global.f> apart
+40 PAIR lent global change global.f>[] apart
+526 PAIR lent global change global[] apart
+2 PAIR lent global change global[] hit
+2 PAIR lent global change global[].f>[] hit
+20 PAIR lent global change par-&mut> apart
+1 PAIR lent global change par-&mut>.f[] apart
+32 PAIR lent global change ref-name> apart
+8 PAIR lent global change ref-name>.f apart
+4 PAIR lent global change ref-name>.f>[] apart
+2963 PAIR lent global change value apart
+512 PAIR lent global change value.f apart
+26 PAIR lent global change value: apart
+128 PAIR lent global change value> apart
+812 PAIR lent global change value>[] apart
+6 PAIR lent global change value>[].f>[] apart
+59920 PAIR lent global change var apart
+184 PAIR lent global change var.f apart
+8 PAIR lent global change var.f: apart
+128 PAIR lent global change var.f>[] apart
+96 PAIR lent global change var.f[] apart
+8 PAIR lent global change var.f[]: apart
+18 PAIR lent global change var: apart
+392 PAIR lent global change var> apart
+336 PAIR lent global change var>.f apart
+128 PAIR lent global change var>.f>[] apart
+436 PAIR lent global change var>[] apart
+256 PAIR lent global change var>[].f apart
+130 PAIR lent global change var>[].f>[] apart
+4 PAIR lent global change var>[].f[] apart
+402 PAIR lent global change var[] apart
+2 PAIR lent global change var[].f apart
+8 PAIR lent global change var[].f>[] apart
+32 PAIR lent global change var[].f[] apart
+4 PAIR lent global change var[].f[]: apart
+112 PAIR lent global change var[]: apart
+6 PAIR lent global.f change global apart
+12 PAIR lent global.f change var apart
+6 PAIR lent global.f> change global apart
+8 PAIR lent global.f> change global hit
+2 PAIR lent global.f> change global.f> apart
+2 PAIR lent global.f> change global.f>[] apart
+2 PAIR lent global.f> change value apart
+4 PAIR lent global.f> change value>[] apart
+4 PAIR lent global.f> change var> apart
+8 PAIR lent global.f> change var>.f apart
+4 PAIR lent global: change global hit
+1 PAIR lent global: change par-&mut>.f[] apart
+6 PAIR lent global: change var apart
+2 PAIR lent global[] change var apart
+32 PAIR lent outer change global apart
+48 PAIR lent outer change outer apart
+18 PAIR lent outer change outer hit
+2 PAIR lent outer change outer.f> apart
+2 PAIR lent outer change outer: apart
+2 PAIR lent outer change outer> apart
+2 PAIR lent outer change outer>.f[] apart
+8 PAIR lent outer change outer[] apart
+30 PAIR lent outer change outer[] hit
+8 PAIR lent outer change outer[].f> hit
+16 PAIR lent outer change par-&mut apart
+16 PAIR lent outer change par-&mut> apart
+8 PAIR lent outer change par-&mut>.f apart
+8 PAIR lent outer change par-&mut>.f[] apart
+4 PAIR lent outer change par-&mut>[] apart
+32 PAIR lent outer change par>[] apart
+42 PAIR lent outer change value apart
+8 PAIR lent outer change value>[] apart
+56 PAIR lent outer change var apart
+8 PAIR lent outer change var.f> apart
+1 PAIR lent outer change var: apart
+13 PAIR lent outer change var> apart
+2 PAIR lent outer change var>.f[] apart
+4 PAIR lent outer: change outer apart
+2 PAIR lent outer: change outer hit
+3 PAIR lent outer: change outer[] apart
+2 PAIR lent outer: change value apart
+2 PAIR lent outer: change var.f> apart
+25 PAIR lent outer[] change outer apart
+2 PAIR lent outer[] change outer[] hit
+8 PAIR lent outer[] change value apart
+8 PAIR lent outer[] change var apart
+8 PAIR lent outer[].f> change global apart
+2 PAIR lent outer[].f> change outer apart
+2 PAIR lent outer[].f> change outer[].f> hit
+4 PAIR lent outer[].f> change value apart
+2 PAIR lent outer[].f> change value>[] apart
+2 PAIR lent outer[].f> change var> apart
+4 PAIR lent outer[]: change outer apart
+2 PAIR lent outer[]: change outer[] hit
+1 PAIR lent outer[]: change value apart
+4 PAIR lent outer[]: change var apart
+4 PAIR lent par change global apart
+8 PAIR lent par-&mut>.f change par-&mut>.f[] hit
+2 PAIR lent par-&mut>.f> change global apart
+8 PAIR lent par-&mut>.f> change par-&mut apart
+12 PAIR lent par-&mut>.f> change par-&mut hit
+4 PAIR lent par-&mut>.f> change par-&mut> apart
+6 PAIR lent par-&mut>.f> change par-&mut> hit
+8 PAIR lent par-&mut>.f> change par-&mut>.f> apart
+12 PAIR lent par-&mut>.f> change par-&mut>.f> hit
+4 PAIR lent par-&mut>.f> change par-&mut>.f>[] apart
+6 PAIR lent par-&mut>.f> change par-&mut>.f>[] hit
+10 PAIR lent par-&mut>.f> change value>[] apart
+16 PAIR lent par-&mut>.f> change var apart
+10 PAIR lent par-&mut>.f> change var> apart
+10 PAIR lent par-&mut>.f> change var>.f>[] apart
+1 PAIR lent par.f: change global apart
+12 PAIR lent par.f> change par apart
+12 PAIR lent par.f> change par hit
+8 PAIR lent par.f> change par.f> apart
+8 PAIR lent par.f> change par.f> hit
+4 PAIR lent par.f> change par.f>[] apart
+4 PAIR lent par.f> change par.f>[] hit
+8 PAIR lent par.f> change value>[] apart
+8 PAIR lent par.f> change var apart
+8 PAIR lent par.f> change var> apart
+9 PAIR lent par: change global apart
+1 PAIR lent par: change global>[] apart
+1 PAIR lent par: change outer apart
+1 PAIR lent par: change par-&mut> apart
+2 PAIR lent par> change global apart
+2 PAIR lent par> change par> hit
+2 PAIR lent par> change value apart
+2 PAIR lent par> change value>[] apart
+4 PAIR lent par> change var apart
+2 PAIR lent par> change var> apart
+1 PAIR lent par[]: change global apart
+2 PAIR lent ref-name change global apart
+2 PAIR lent ref-name change value apart
+20 PAIR lent ref-name change var apart
+4 PAIR lent ref-name change var> apart
+22 PAIR lent ref-name> change value apart
+8 PAIR lent ref-name> change value>[] apart
+148 PAIR lent ref-name> change var apart
+2 PAIR lent ref-name> change var>[] apart
+18 PAIR lent ref-name> change var[] apart
+48 PAIR lent ref-name>.f change ref-name>.f[] hit
+112 PAIR lent ref-name>.f change var apart
+8 PAIR lent ref-name>.f> change var apart
+28 PAIR lent ref-name>.f[]: change var apart
+96 PAIR lent ref-name>.f[]: change var> apart
+4 PAIR lent ref-name>: change ref-name> hit
+2 PAIR lent ref-name>: change var apart
+2 PAIR lent ref-name>> change ref-name> hit
+2 PAIR lent ref-name>> change ref-name>>[] hit
+46 PAIR lent ref-name>> change value apart
+14 PAIR lent ref-name>> change value: apart
+12 PAIR lent ref-name>> change value>[] apart
+114 PAIR lent ref-name>> change var apart
+32 PAIR lent ref-name>> change var.f apart
+4 PAIR lent ref-name>> change var.f: apart
+40 PAIR lent ref-name>> change var.f[] apart
+4 PAIR lent ref-name>> change var.f[]: apart
+6 PAIR lent ref-name>> change var: apart
+24 PAIR lent ref-name>> change var> apart
+4 PAIR lent ref-name>> change var>.f apart
+8 PAIR lent ref-name>> change var>[] apart
+2 PAIR lent ref-name>> change var>[].f[] apart
+22 PAIR lent ref-name>> change var[] apart
+16 PAIR lent ref-name>> change var[].f[] apart
+2 PAIR lent ref-name>> change var[].f[]: apart
+2 PAIR lent ref-name>> change var[]: apart
+6 PAIR lent value> change global apart
+12 PAIR lent value> change var apart
+814 PAIR lent value>[] change global apart
+7 PAIR lent value>[] change global.f>[] apart
+5 PAIR lent value>[] change outer apart
+2 PAIR lent value>[] change outer[] apart
+24 PAIR lent value>[] change ref-name>.f[] apart
+842 PAIR lent value>[] change value apart
+146 PAIR lent value>[] change value>[] apart
+142 PAIR lent value>[] change value>[] hit
+478 PAIR lent value>[] change var apart
+18 PAIR lent value>[] change var.f apart
+2 PAIR lent value>[] change var.f> apart
+50 PAIR lent value>[] change var.f[] apart
+4 PAIR lent value>[] change var: apart
+150 PAIR lent value>[] change var> apart
+100 PAIR lent value>[] change var[] apart
+2 PAIR lent value>[] change var[].f apart
+8 PAIR lent value>[] change var[].f[] apart
+218 PAIR lent value>[] change var[]: apart
+18 PAIR lent value>[].f> change global apart
+14 PAIR lent value>[].f> change value apart
+6 PAIR lent value>[].f> change value>[] apart
+6 PAIR lent value>[].f> change value>[].f> hit
+32 PAIR lent value>[].f> change var apart
+6 PAIR lent value>[].f> change var> apart
+8 PAIR lent value>[].f> change var[].f> apart
+4 PAIR lent value>[]> change var apart
+8874 PAIR lent var change global apart
+14 PAIR lent var change global.f apart
+436 PAIR lent var change global[] apart
+4 PAIR lent var change ref-name apart
+434 PAIR lent var change ref-name> apart
+32 PAIR lent var change ref-name>.f apart
+14 PAIR lent var change ref-name>.f[] apart
+8 PAIR lent var change ref-name>> apart
+2 PAIR lent var change ref-name>>[] apart
+8 PAIR lent var change ref-name>>[].f> apart
+16 PAIR lent var change ref-name>>[].f>[] apart
+11616 PAIR lent var change value apart
+32 PAIR lent var change value> apart
+2668 PAIR lent var change value>[] apart
+20 PAIR lent var change value>[].f> apart
+16 PAIR lent var change value>[].f>[] apart
+390 PAIR lent var change value>[][] apart
+19478 PAIR lent var change var apart
+5774 PAIR lent var change var hit
+397 PAIR lent var change var.f apart
+18 PAIR lent var change var.f hit
+52 PAIR lent var change var.f: apart
+468 PAIR lent var change var.f> apart
+124 PAIR lent var change var.f>[] apart
+47 PAIR lent var change var.f[] apart
+16 PAIR lent var change var.f[] hit
+548 PAIR lent var change var: apart
+160 PAIR lent var change var: hit
+2793 PAIR lent var change var> apart
+16 PAIR lent var change var> hit
+19 PAIR lent var change var>.f apart
+20 PAIR lent var change var>.f> apart
+2 PAIR lent var change var>.f[] apart
+2 PAIR lent var change var>.f[].f> apart
+26 PAIR lent var change var>> apart
+2 PAIR lent var change var>>.f apart
+270 PAIR lent var change var>[] apart
+3 PAIR lent var change var>[].f apart
+8 PAIR lent var change var>[].f>[] apart
+5128 PAIR lent var change var[] apart
+3706 PAIR lent var change var[] hit
+68 PAIR lent var change var[].f apart
+66 PAIR lent var change var[].f> apart
+56 PAIR lent var change var[].f> hit
+22 PAIR lent var change var[].f>[] apart
+20 PAIR lent var change var[].f>[] hit
+8 PAIR lent var change var[].f[] hit
+3200 PAIR lent var change var[]: apart
+1672 PAIR lent var change var[]: hit
+4 PAIR lent var change var[]:>[].f>[] apart
+4 PAIR lent var change var[]:>[].f>[] hit
+204 PAIR lent var.f change global apart
+14 PAIR lent var.f change global[] apart
+24 PAIR lent var.f change ref-name> apart
+160 PAIR lent var.f change value apart
+64 PAIR lent var.f change value>[] apart
+14 PAIR lent var.f change value>[][] apart
+582 PAIR lent var.f change var apart
+42 PAIR lent var.f change var hit
+10 PAIR lent var.f change var.f apart
+52 PAIR lent var.f change var.f hit
+2 PAIR lent var.f change var.f: hit
+2 PAIR lent var.f change var.f> apart
+110 PAIR lent var.f change var.f[] hit
+1 PAIR lent var.f change var: apart
+74 PAIR lent var.f change var> apart
+4 PAIR lent var.f change var>[] apart
+56 PAIR lent var.f change var[] apart
+148 PAIR lent var.f change var[]: apart
+12 PAIR lent var.f: change value apart
+4 PAIR lent var.f: change value: apart
+8 PAIR lent var.f: change var apart
+16 PAIR lent var.f: change var hit
+40 PAIR lent var.f: change var.f hit
+4 PAIR lent var.f: change var.f: hit
+6 PAIR lent var.f: change var> apart
+2 PAIR lent var.f: change var>.f apart
+12 PAIR lent var.f:> change value apart
+4 PAIR lent var.f:> change value: apart
+7 PAIR lent var.f:> change var apart
+14 PAIR lent var.f:> change var hit
+12 PAIR lent var.f:> change var.f apart
+28 PAIR lent var.f:> change var.f hit
+4 PAIR lent var.f:> change var.f: hit
+6 PAIR lent var.f:> change var> apart
+2 PAIR lent var.f:> change var>.f apart
+4 PAIR lent var.f> change global apart
+58 PAIR lent var.f> change value apart
+14 PAIR lent var.f> change value>[] apart
+252 PAIR lent var.f> change var apart
+68 PAIR lent var.f> change var hit
+2 PAIR lent var.f> change var.f hit
+16 PAIR lent var.f> change var.f> apart
+72 PAIR lent var.f> change var.f> hit
+4 PAIR lent var.f> change var.f>[] apart
+12 PAIR lent var.f> change var.f>[] hit
+2 PAIR lent var.f> change var: apart
+28 PAIR lent var.f> change var> apart
+8 PAIR lent var.f> change var>.f> apart
+2 PAIR lent var.f> change var>> apart
+2 PAIR lent var.f> change var>[] apart
+112 PAIR lent var.f> change var[] apart
+4 PAIR lent var.f> change var[]: apart
+16 PAIR lent var.f[]: change value apart
+4 PAIR lent var.f[]: change value: apart
+4 PAIR lent var.f[]: change value>[] apart
+76 PAIR lent var.f[]: change var apart
+18 PAIR lent var.f[]: change var hit
+4 PAIR lent var.f[]: change var.f hit
+48 PAIR lent var.f[]: change var.f[] hit
+4 PAIR lent var.f[]: change var.f[]: hit
+232 PAIR lent var.f[]: change var> apart
+16 PAIR lent var.f[]:> change value apart
+4 PAIR lent var.f[]:> change value: apart
+4 PAIR lent var.f[]:> change value>[] apart
+20 PAIR lent var.f[]:> change var apart
+8 PAIR lent var.f[]:> change var hit
+4 PAIR lent var.f[]:> change var.f hit
+14 PAIR lent var.f[]:> change var.f[] apart
+24 PAIR lent var.f[]:> change var.f[] hit
+4 PAIR lent var.f[]:> change var.f[]: hit
+8 PAIR lent var.f[]:> change var> apart
+100 PAIR lent var: change global apart
+20 PAIR lent var: change ref-name> apart
+40 PAIR lent var: change ref-name>.f[] apart
+178 PAIR lent var: change value apart
+2 PAIR lent var: change value: apart
+46 PAIR lent var: change value>[] apart
+852 PAIR lent var: change var apart
+490 PAIR lent var: change var hit
+5 PAIR lent var: change var.f apart
+10 PAIR lent var: change var.f> apart
+16 PAIR lent var: change var.f[] apart
+20 PAIR lent var: change var: apart
+38 PAIR lent var: change var: hit
+194 PAIR lent var: change var> apart
+2 PAIR lent var: change var>> apart
+120 PAIR lent var: change var[] apart
+58 PAIR lent var: change var[]: apart
+8 PAIR lent var:.f> change var apart
+2 PAIR lent var:> change ref-name> apart
+2 PAIR lent var:> change ref-name>>[] apart
+2 PAIR lent var:> change value apart
+20 PAIR lent var:> change var apart
+26 PAIR lent var:> change var hit
+4 PAIR lent var:> change var: hit
+2 PAIR lent var:> change var> apart
+2 PAIR lent var:> change var>[] apart
+166 PAIR lent var> change global apart
+24 PAIR lent var> change global.f> apart
+24 PAIR lent var> change global.f>[] apart
+12 PAIR lent var> change global[] apart
+18 PAIR lent var> change ref-name> apart
+2 PAIR lent var> change ref-name>>[] apart
+280 PAIR lent var> change value apart
+14 PAIR lent var> change value: apart
+114 PAIR lent var> change value>[] apart
+12 PAIR lent var> change value>[][] apart
+926 PAIR lent var> change var apart
+36 PAIR lent var> change var hit
+40 PAIR lent var> change var.f apart
+4 PAIR lent var> change var.f: apart
+10 PAIR lent var> change var.f> apart
+40 PAIR lent var> change var.f[] apart
+4 PAIR lent var> change var.f[]: apart
+14 PAIR lent var> change var: apart
+112 PAIR lent var> change var> apart
+138 PAIR lent var> change var> hit
+52 PAIR lent var> change var>.f apart
+4 PAIR lent var> change var>> apart
+14 PAIR lent var> change var>[] apart
+12 PAIR lent var> change var>[] hit
+2 PAIR lent var> change var>[].f[] apart
+270 PAIR lent var> change var[] apart
+16 PAIR lent var> change var[].f[] apart
+2 PAIR lent var> change var[].f[]: apart
+44 PAIR lent var> change var[]: apart
+34 PAIR lent var>.f> change var apart
+8 PAIR lent var>.f> change var>.f> hit
+6 PAIR lent var>.f[].f> change global apart
+6 PAIR lent var>.f[].f> change value apart
+2 PAIR lent var>.f[].f> change value>[] apart
+2 PAIR lent var>.f[].f> change var apart
+2 PAIR lent var>.f[].f> change var> apart
+2 PAIR lent var>.f[].f> change var>.f[].f> hit
+2 PAIR lent var>.f[].f> change var[].f> apart
+12 PAIR lent var>> change value apart
+16 PAIR lent var>> change var apart
+2 PAIR lent var>> change var.f apart
+4 PAIR lent var>> change var> apart
+4 PAIR lent var>> change var>> hit
+16 PAIR lent var>> change var[] apart
+64 PAIR lent var>[] change global apart
+48 PAIR lent var>[] change value apart
+10 PAIR lent var>[] change value>[] apart
+20 PAIR lent var>[] change var apart
+10 PAIR lent var>[] change var> apart
+10 PAIR lent var>[] change var>[] hit
+4 PAIR lent var>[].f> change var apart
+140 PAIR lent var[] change global apart
+2 PAIR lent var[] change ref-name apart
+40 PAIR lent var[] change ref-name> apart
+8 PAIR lent var[] change ref-name>> apart
+2156 PAIR lent var[] change value apart
+168 PAIR lent var[] change value>[] apart
+8340 PAIR lent var[] change var apart
+1024 PAIR lent var[] change var hit
+112 PAIR lent var[] change var.f apart
+32 PAIR lent var[] change var.f: apart
+224 PAIR lent var[] change var.f> apart
+384 PAIR lent var[] change var: apart
+664 PAIR lent var[] change var> apart
+14 PAIR lent var[] change var>.f> apart
+6 PAIR lent var[] change var>> apart
+4124 PAIR lent var[] change var[] hit
+80 PAIR lent var[] change var[]: apart
+384 PAIR lent var[] change var[]: hit
+10 PAIR lent var[].f change value apart
+20 PAIR lent var[].f change var apart
+10 PAIR lent var[].f change var>.f[] apart
+70 PAIR lent var[].f> change global apart
+46 PAIR lent var[].f> change value apart
+24 PAIR lent var[].f> change value>[] apart
+8 PAIR lent var[].f> change value>[].f> apart
+38 PAIR lent var[].f> change var apart
+24 PAIR lent var[].f> change var> apart
+2 PAIR lent var[].f> change var>.f[].f> apart
+12 PAIR lent var[].f> change var[].f> apart
+24 PAIR lent var[].f> change var[].f> hit
+6 PAIR lent var[].f[]: change value apart
+2 PAIR lent var[].f[]: change value: apart
+6 PAIR lent var[].f[]: change value>[] apart
+4 PAIR lent var[].f[]: change var apart
+10 PAIR lent var[].f[]: change var hit
+6 PAIR lent var[].f[]: change var> apart
+2 PAIR lent var[].f[]: change var>.f apart
+2 PAIR lent var[].f[]: change var>[].f[] apart
+2 PAIR lent var[].f[]: change var[] hit
+20 PAIR lent var[].f[]: change var[].f[] hit
+2 PAIR lent var[].f[]: change var[].f[]: hit
+6 PAIR lent var[].f[]:> change value apart
+2 PAIR lent var[].f[]:> change value: apart
+6 PAIR lent var[].f[]:> change value>[] apart
+2 PAIR lent var[].f[]:> change var apart
+10 PAIR lent var[].f[]:> change var hit
+6 PAIR lent var[].f[]:> change var> apart
+2 PAIR lent var[].f[]:> change var>.f apart
+2 PAIR lent var[].f[]:> change var>[].f[] apart
+2 PAIR lent var[].f[]:> change var[] hit
+7 PAIR lent var[].f[]:> change var[].f[] apart
+12 PAIR lent var[].f[]:> change var[].f[] hit
+2 PAIR lent var[].f[]:> change var[].f[]: hit
+2 PAIR lent var[]: change ref-name apart
+7 PAIR lent var[]: change ref-name> apart
+98 PAIR lent var[]: change value apart
+2 PAIR lent var[]: change value: apart
+10 PAIR lent var[]: change value>[] apart
+362 PAIR lent var[]: change var apart
+54 PAIR lent var[]: change var hit
+6 PAIR lent var[]: change var.f> apart
+16 PAIR lent var[]: change var: apart
+274 PAIR lent var[]: change var> apart
+14 PAIR lent var[]: change var>[] apart
+184 PAIR lent var[]: change var[] hit
+16 PAIR lent var[]: change var[]: apart
+18 PAIR lent var[]: change var[]: hit
+6 PAIR lent var[]:> change value apart
+2 PAIR lent var[]:> change value: apart
+4 PAIR lent var[]:> change value>[] apart
+4 PAIR lent var[]:> change var apart
+8 PAIR lent var[]:> change var hit
+6 PAIR lent var[]:> change var> apart
+2 PAIR lent var[]:> change var>[] apart
+9 PAIR lent var[]:> change var[] apart
+12 PAIR lent var[]:> change var[] hit
+2 PAIR lent var[]:> change var[]: hit
+27596 PAIR lentmut global change global apart
+3312 PAIR lentmut global change global hit
+64 PAIR lentmut global change global.f apart
+128 PAIR lentmut global change global[] apart
+300 PAIR lentmut global change global[] hit
+12 PAIR lentmut global change global[].f hit
+8 PAIR lentmut global change global[].f>[] hit
+2 PAIR lentmut global change outer apart
+2 PAIR lentmut global change outer[].f> apart
+6 PAIR lentmut global change par apart
+144 PAIR lentmut global change par-&mut>.f apart
+8 PAIR lentmut global change par> apart
+1552 PAIR lentmut global change ref-name> apart
+24 PAIR lentmut global change ref-name>.f apart
+8 PAIR lentmut global change ref-name>.f>[] apart
+4 PAIR lentmut global change ref-name>> apart
+4 PAIR lentmut global change ref-name>>[].f> apart
+8 PAIR lentmut global change ref-name>>[].f>[] apart
+7096 PAIR lentmut global change value apart
+28 PAIR lentmut global change value: apart
+12 PAIR lentmut global change value> apart
+9614 PAIR lentmut global change value>[] apart
+6 PAIR lentmut global change value>[].f> apart
+8 PAIR lentmut global change value>[].f>[] apart
+268 PAIR lentmut global change value>[][] apart
+13096 PAIR lentmut global change var apart
+372 PAIR lentmut global change var.f apart
+128 PAIR lentmut global change var.f: apart
+32 PAIR lentmut global change var.f>[] apart
+546 PAIR lentmut global change var.f[] apart
+140 PAIR lentmut global change var.f[]: apart
+122 PAIR lentmut global change var: apart
+916 PAIR lentmut global change var> apart
+33974 PAIR lentmut global change var>.f apart
+2 PAIR lentmut global change var>.f[].f> apart
+146 PAIR lentmut global change var>[] apart
+208 PAIR lentmut global change var>[].f apart
+6 PAIR lentmut global change var>[].f>[] apart
+6 PAIR lentmut global change var>[].f[] apart
+3060 PAIR lentmut global change var[] apart
+2 PAIR lentmut global change var[].f apart
+22 PAIR lentmut global change var[].f> apart
+8 PAIR lentmut global change var[].f>[] apart
+256 PAIR lentmut global change var[].f[] apart
+64 PAIR lentmut global change var[].f[]: apart
+712 PAIR lentmut global change var[]: apart
+4 PAIR lentmut global change var[]:>[].f>[] apart
+8192 PAIR lentmut global look global apart
+50 PAIR lentmut global look global hit
+2 PAIR lentmut global look global[] apart
+154 PAIR lentmut global look global[] hit
+108 PAIR lentmut global look outer apart
+168 PAIR lentmut global look outer.f apart
+4 PAIR lentmut global look outer>.f apart
+2 PAIR lentmut global look outer>[].f> apart
+9000 PAIR lentmut global look par apart
+4232 PAIR lentmut global look par-& apart
+3074 PAIR lentmut global look par-&mut>.f apart
+16 PAIR lentmut global look par-&mut>.f> apart
+2176 PAIR lentmut global look par.f apart
+68 PAIR lentmut global look ref-name apart
+300 PAIR lentmut global look ref-name> apart
+30 PAIR lentmut global look ref-name>.f apart
+8 PAIR lentmut global look ref-name>.f> apart
+4 PAIR lentmut global look ref-name>.f>[] apart
+276 PAIR lentmut global look ref-name>> apart
+8 PAIR lentmut global look ref-name>>[] apart
+4 PAIR lentmut global look ref-name>>[].f> apart
+75120 PAIR lentmut global look value apart
+578 PAIR lentmut global look value>[] apart
+164 PAIR lentmut global look value>[].f> apart
+46866 PAIR lentmut global look var apart
+1720 PAIR lentmut global look var.f apart
+56 PAIR lentmut global look var.f: apart
+24 PAIR lentmut global look var.f> apart
+72 PAIR lentmut global look var.f>[] apart
+36 PAIR lentmut global look var.f>[]: apart
+556 PAIR lentmut global look var.f[] apart
+56 PAIR lentmut global look var.f[]: apart
+38 PAIR lentmut global look var: apart
+392 PAIR lentmut global look var> apart
+6 PAIR lentmut global look var>.f apart
+16 PAIR lentmut global look var>[] apart
+12 PAIR lentmut global look var>[].f> apart
+1554 PAIR lentmut global look var[] apart
+76 PAIR lentmut global look var[].f apart
+256 PAIR lentmut global look var[].f[] apart
+24 PAIR lentmut global look var[].f[]: apart
+52 PAIR lentmut global look var[]: apart
+2 PAIR lentmut global.f look value apart
+2 PAIR lentmut global.f look var apart
+2 PAIR lentmut global[] look value apart
+2 PAIR lentmut global[] look var apart
+4 PAIR lentmut global[].f> change value>[] apart
+4 PAIR lentmut global[].f> change var> apart
+8 PAIR lentmut global[].f> look value apart
+4 PAIR lentmut global[].f> look var apart
+2 PAIR lentmut global[]> look var apart
+100 PAIR lentmut outer change outer apart
+28 PAIR lentmut outer change outer hit
+2 PAIR lentmut outer change outer.f> apart
+12 PAIR lentmut outer change outer.f[] apart
+2 PAIR lentmut outer change outer> apart
+2 PAIR lentmut outer change outer[] apart
+32 PAIR lentmut outer change outer[] hit
+72 PAIR lentmut outer change value apart
+60 PAIR lentmut outer change value>[] apart
+64 PAIR lentmut outer change var apart
+9 PAIR lentmut outer change var.f apart
+36 PAIR lentmut outer change var> apart
+2 PAIR lentmut outer change var>.f> apart
+80 PAIR lentmut outer look outer apart
+18 PAIR lentmut outer look outer hit
+28 PAIR lentmut outer look outer.f apart
+2 PAIR lentmut outer look outer.f> apart
+6 PAIR lentmut outer look outer: apart
+6 PAIR lentmut outer look outer> apart
+3 PAIR lentmut outer look outer[] apart
+40 PAIR lentmut outer look outer[] hit
+4 PAIR lentmut outer look outer[]: hit
+3 PAIR lentmut outer look ref-name apart
+8 PAIR lentmut outer look ref-name> apart
+300 PAIR lentmut outer look value apart
+8 PAIR lentmut outer look value>[] apart
+128 PAIR lentmut outer look var apart
+9 PAIR lentmut outer look var.f apart
+4 PAIR lentmut outer look var.f> apart
+4 PAIR lentmut outer look var: apart
+22 PAIR lentmut outer look var> apart
+6 PAIR lentmut outer.f look outer.f apart
+4 PAIR lentmut outer: change outer[] apart
+2 PAIR lentmut outer: look outer.f apart
+4 PAIR lentmut outer: look outer[] apart
+6 PAIR lentmut outer: look value apart
+2 PAIR lentmut outer: look var> apart
+2 PAIR lentmut outer> change outer apart
+4 PAIR lentmut outer> look outer apart
+8 PAIR lentmut outer>.f> change global apart
+8 PAIR lentmut outer>.f> change value apart
+4 PAIR lentmut outer>.f> change value>[] apart
+4 PAIR lentmut outer>.f> change var> apart
+8 PAIR lentmut outer>.f> look value apart
+4 PAIR lentmut outer>[].f> change global apart
+4 PAIR lentmut outer>[].f> change value apart
+2 PAIR lentmut outer>[].f> change value>[] apart
+2 PAIR lentmut outer>[].f> change var> apart
+4 PAIR lentmut outer>[].f> look value apart
+10 PAIR lentmut outer[] change outer apart
+12 PAIR lentmut outer[] change outer hit
+2 PAIR lentmut outer[] change outer.f> apart
+2 PAIR lentmut outer[] change outer[] hit
+4 PAIR lentmut outer[] change value>[] apart
+18 PAIR lentmut outer[] change var apart
+2 PAIR lentmut outer[] change var.f> apart
+8 PAIR lentmut outer[] change var> apart
+22 PAIR lentmut outer[] look outer apart
+8 PAIR lentmut outer[] look outer hit
+4 PAIR lentmut outer[] look outer> apart
+22 PAIR lentmut outer[] look outer[] hit
+2 PAIR lentmut outer[] look ref-name apart
+36 PAIR lentmut outer[] look value apart
+33 PAIR lentmut outer[] look var apart
+8 PAIR lentmut outer[] look var.f> apart
+2 PAIR lentmut outer[] look var: apart
+16 PAIR lentmut outer[] look var> apart
+2 PAIR lentmut outer[]: change outer apart
+4 PAIR lentmut outer[]: change outer hit
+2 PAIR lentmut outer[]: change outer[] hit
+4 PAIR lentmut outer[]: change value apart
+5 PAIR lentmut outer[]: look outer apart
+4 PAIR lentmut outer[]: look outer hit
+4 PAIR lentmut outer[]: look outer[] hit
+4 PAIR lentmut outer[]: look ref-name> apart
+15 PAIR lentmut outer[]: look value apart
+2 PAIR lentmut outer[]: look value>[] apart
+2 PAIR lentmut outer[]: look var apart
+30424 PAIR lentmut par-&mut> look par-& apart
+14 PAIR lentmut par-&mut>.f> change value>[] apart
+14 PAIR lentmut par-&mut>.f> change var> apart
+8 PAIR lentmut par-&mut>.f> look value>[] apart
+20 PAIR lentmut par-&mut>.f> look var apart
+8 PAIR lentmut par.f> change value>[] apart
+8 PAIR lentmut par.f> change var> apart
+2 PAIR lentmut par> change global apart
+12 PAIR lentmut par> change value>[] apart
+4 PAIR lentmut par> change var apart
+2 PAIR lentmut par> change var> apart
+8 PAIR lentmut par> change var>.f apart
+4 PAIR lentmut par> change var>.f[] apart
+4 PAIR lentmut par> change var>[] apart
+24 PAIR lentmut par> look outer apart
+8224 PAIR lentmut par> look par apart
+28 PAIR lentmut par> look value apart
+4 PAIR lentmut par> look var apart
+8 PAIR lentmut par> look var>.f apart
+4 PAIR lentmut ref-name change ref-name apart
+2 PAIR lentmut ref-name change ref-name> apart
+2 PAIR lentmut ref-name change ref-name>.f apart
+16 PAIR lentmut ref-name change var apart
+2 PAIR lentmut ref-name change var.f apart
+4 PAIR lentmut ref-name change var.f[] apart
+10 PAIR lentmut ref-name change var[] apart
+8 PAIR lentmut ref-name> change var apart
+8 PAIR lentmut ref-name> look value apart
+16 PAIR lentmut ref-name> look var apart
+5 PAIR lentmut ref-name>.f change global apart
+34 PAIR lentmut ref-name>.f change ref-name>.f[] hit
+37 PAIR lentmut ref-name>.f change value apart
+96 PAIR lentmut ref-name>.f change value>[] apart
+256 PAIR lentmut ref-name>.f change var apart
+14 PAIR lentmut ref-name>.f change var.f apart
+128 PAIR lentmut ref-name>.f change var> apart
+80 PAIR lentmut ref-name>.f look ref-name apart
+320 PAIR lentmut ref-name>.f look ref-name>.f[] hit
+160 PAIR lentmut ref-name>.f look ref-name>.f[]: hit
+261 PAIR lentmut ref-name>.f look value apart
+320 PAIR lentmut ref-name>.f look var apart
+28 PAIR lentmut ref-name>.f look var.f apart
+40 PAIR lentmut ref-name>.f look var> apart
+32 PAIR lentmut ref-name>.f: change global apart
+2 PAIR lentmut ref-name>.f: change ref-name apart
+26 PAIR lentmut ref-name>.f: change ref-name hit
+8 PAIR lentmut ref-name>.f: change ref-name> apart
+8 PAIR lentmut ref-name>.f: change ref-name> hit
+8 PAIR lentmut ref-name>.f: change ref-name>.f apart
+36 PAIR lentmut ref-name>.f: change ref-name>.f hit
+44 PAIR lentmut ref-name>.f: change value apart
+6 PAIR lentmut ref-name>.f: change var apart
+12 PAIR lentmut ref-name>.f: change var: apart
+5 PAIR lentmut ref-name>.f: change var> apart
+8 PAIR lentmut ref-name>.f: look global apart
+10 PAIR lentmut ref-name>.f: look global[] apart
+64 PAIR lentmut ref-name>.f: look value apart
+8 PAIR lentmut ref-name>.f: look value>[] apart
+32 PAIR lentmut ref-name>.f: look var apart
+8 PAIR lentmut ref-name>.f: look var> apart
+16 PAIR lentmut ref-name>.f> change global apart
+16 PAIR lentmut ref-name>.f> change value apart
+10 PAIR lentmut ref-name>.f> change value>[] apart
+10 PAIR lentmut ref-name>.f> change var> apart
+16 PAIR lentmut ref-name>.f> look value apart
+4 PAIR lentmut ref-name>.f> look value>[] apart
+12 PAIR lentmut ref-name>.f> look var apart
+4 PAIR lentmut ref-name>.f>[] change global apart
+4 PAIR lentmut ref-name>.f>[] change value apart
+4 PAIR lentmut ref-name>.f>[] look value apart
+40 PAIR lentmut ref-name>: change global apart
+3 PAIR lentmut ref-name>: change ref-name apart
+2 PAIR lentmut ref-name>: change ref-name hit
+20 PAIR lentmut ref-name>: change ref-name> apart
+16 PAIR lentmut ref-name>: change ref-name> hit
+60 PAIR lentmut ref-name>: change value apart
+52 PAIR lentmut ref-name>: change var apart
+20 PAIR lentmut ref-name>: change var: apart
+8 PAIR lentmut ref-name>: look global apart
+10 PAIR lentmut ref-name>: look global[] apart
+60 PAIR lentmut ref-name>: look value apart
+8 PAIR lentmut ref-name>: look value>[] apart
+40 PAIR lentmut ref-name>: look var apart
+8 PAIR lentmut ref-name>: look var> apart
+2 PAIR lentmut ref-name>> change value>[] apart
+2 PAIR lentmut ref-name>> change var> apart
+4 PAIR lentmut ref-name>> look value>[] apart
+12 PAIR lentmut ref-name>> look var apart
+26 PAIR lentmut ref-name>>[].f> change value>[] apart
+4 PAIR lentmut ref-name>>[].f> change var apart
+26 PAIR lentmut ref-name>>[].f> change var> apart
+2 PAIR lentmut ref-name>>[].f> change var[].f> apart
+52 PAIR lentmut ref-name>>[].f> look value apart
+2 PAIR lentmut ref-name>[]> look var apart
+528 PAIR lentmut value> change global apart
+56 PAIR lentmut value> change value apart
+240 PAIR lentmut value> change value>[] apart
+56 PAIR lentmut value> change var apart
+28 PAIR lentmut value> change var> apart
+832 PAIR lentmut value> change var>.f apart
+208 PAIR lentmut value> change var>.f>[] apart
+2 PAIR lentmut value> change var>[] apart
+2 PAIR lentmut value> change var[] apart
+472 PAIR lentmut value> look value apart
+416 PAIR lentmut value> look var>.f apart
+9020 PAIR lentmut value>[] change global apart
+16 PAIR lentmut value>[] change outer apart
+2 PAIR lentmut value>[] change outer[] apart
+4 PAIR lentmut value>[] change par-&mut>.f apart
+4 PAIR lentmut value>[] change par> apart
+2 PAIR lentmut value>[] change ref-name> apart
+12 PAIR lentmut value>[] change ref-name>.f[] apart
+594 PAIR lentmut value>[] change value apart
+14 PAIR lentmut value>[] change value>[] apart
+30 PAIR lentmut value>[] change value>[] hit
+432 PAIR lentmut value>[] change var apart
+12 PAIR lentmut value>[] change var.f apart
+6 PAIR lentmut value>[] change var.f> apart
+24 PAIR lentmut value>[] change var.f[] apart
+4 PAIR lentmut value>[] change var: apart
+58 PAIR lentmut value>[] change var> apart
+8448 PAIR lentmut value>[] change var>.f apart
+2 PAIR lentmut value>[] change var>.f[] apart
+72 PAIR lentmut value>[] change var[] apart
+4 PAIR lentmut value>[] change var[].f apart
+16 PAIR lentmut value>[] change var[]: apart
+8 PAIR lentmut value>[] look global apart
+16 PAIR lentmut value>[] look outer apart
+6 PAIR lentmut value>[] look outer[] apart
+8 PAIR lentmut value>[] look par apart
+8 PAIR lentmut value>[] look par-&mut>.f> apart
+4 PAIR lentmut value>[] look ref-name apart
+2 PAIR lentmut value>[] look ref-name> apart
+160 PAIR lentmut value>[] look ref-name>.f[] apart
+80 PAIR lentmut value>[] look ref-name>.f[]: apart
+9998 PAIR lentmut value>[] look value apart
+4 PAIR lentmut value>[] look value>[] apart
+852 PAIR lentmut value>[] look var apart
+178 PAIR lentmut value>[] look var.f apart
+12 PAIR lentmut value>[] look var.f> apart
+256 PAIR lentmut value>[] look var.f[] apart
+128 PAIR lentmut value>[] look var.f[]: apart
+8 PAIR lentmut value>[] look var: apart
+143 PAIR lentmut value>[] look var> apart
+252 PAIR lentmut value>[] look var>.f apart
+16 PAIR lentmut value>[] look var>.f>[] apart
+4 PAIR lentmut value>[] look var>>[] apart
+488 PAIR lentmut value>[] look var[] apart
+194 PAIR lentmut value>[] look var[]: apart
+48 PAIR lentmut value>[].f> change global apart
+2 PAIR lentmut value>[].f> change outer apart
+2 PAIR lentmut value>[].f> change outer[].f> apart
+32 PAIR lentmut value>[].f> change value apart
+28 PAIR lentmut value>[].f> change value>[] apart
+16 PAIR lentmut value>[].f> change var apart
+28 PAIR lentmut value>[].f> change var> apart
+2 PAIR lentmut value>[].f> change var>.f[].f> apart
+16 PAIR lentmut value>[].f> change var[].f> apart
+32 PAIR lentmut value>[].f> look value apart
+12 PAIR lentmut value>[].f> look value>[] apart
+88 PAIR lentmut value>[].f> look var apart
+2 PAIR lentmut value>[]> change value>[] apart
+2 PAIR lentmut value>[]> change var> apart
+2 PAIR lentmut value>[]> look value>[] apart
+10 PAIR lentmut value>[]> look var apart
+2941 PAIR lentmut var change global apart
+228 PAIR lentmut var change global[] apart
+2 PAIR lentmut var change global[].f apart
+2 PAIR lentmut var change global[].f>[] apart
+58 PAIR lentmut var change ref-name apart
+248 PAIR lentmut var change ref-name> apart
+4 PAIR lentmut var change ref-name>.f>[] apart
+41 PAIR lentmut var change ref-name>> apart
+28 PAIR lentmut var change ref-name>>[].f apart
+40 PAIR lentmut var change ref-name>>[].f> apart
+112 PAIR lentmut var change ref-name>>[].f>[] apart
+4992 PAIR lentmut var change value apart
+2 PAIR lentmut var change value> apart
+2277 PAIR lentmut var change value>[] apart
+42 PAIR lentmut var change value>[].f>[] apart
+88 PAIR lentmut var change value>[][] apart
+11943 PAIR lentmut var change var apart
+2576 PAIR lentmut var change var hit
+474 PAIR lentmut var change var.f apart
+24 PAIR lentmut var change var.f hit
+6 PAIR lentmut var change var.f: apart
+896 PAIR lentmut var change var.f> apart
+52 PAIR lentmut var change var.f> hit
+11 PAIR lentmut var change var.f>[] apart
+198 PAIR lentmut var change var.f[] apart
+322 PAIR lentmut var change var: apart
+80 PAIR lentmut var change var: hit
+3262 PAIR lentmut var change var> apart
+28 PAIR lentmut var change var> hit
+140 PAIR lentmut var change var>.f apart
+84 PAIR lentmut var change var>.f> apart
+12 PAIR lentmut var change var>.f[] apart
+160 PAIR lentmut var change var>> apart
+108 PAIR lentmut var change var>[] apart
+44 PAIR lentmut var change var>[].f>[] apart
+3988 PAIR lentmut var change var[] apart
+2480 PAIR lentmut var change var[] hit
+266 PAIR lentmut var change var[].f apart
+264 PAIR lentmut var change var[].f hit
+10 PAIR lentmut var change var[].f.f[] apart
+2 PAIR lentmut var change var[].f> apart
+26 PAIR lentmut var change var[].f>[] apart
+38 PAIR lentmut var change var[].f>[] hit
+18 PAIR lentmut var change var[].f[] apart
+376 PAIR lentmut var change var[]: apart
+3188 PAIR lentmut var change var[]: hit
+36 PAIR lentmut var change var[]:>[].f>[] apart
+20 PAIR lentmut var change var[]:>[].f>[] hit
+104 PAIR lentmut var look global apart
+32 PAIR lentmut var look global[] apart
+28 PAIR lentmut var look par apart
+444 PAIR lentmut var look ref-name apart
+618 PAIR lentmut var look ref-name> apart
+24 PAIR lentmut var look ref-name>.f apart
+207 PAIR lentmut var look ref-name>> apart
+40 PAIR lentmut var look ref-name>>[] apart
+48 PAIR lentmut var look ref-name>>[].f> apart
+39626 PAIR lentmut var look value apart
+4 PAIR lentmut var look value: apart
+652 PAIR lentmut var look value>[] apart
+42 PAIR lentmut var look value>[].f> apart
+20954 PAIR lentmut var look var apart
+2086 PAIR lentmut var look var hit
+2356 PAIR lentmut var look var.f apart
+114 PAIR lentmut var look var.f hit
+18 PAIR lentmut var look var.f: apart
+1050 PAIR lentmut var look var.f> apart
+68 PAIR lentmut var look var.f> hit
+192 PAIR lentmut var look var.f>[] apart
+96 PAIR lentmut var look var.f>[]: apart
+4 PAIR lentmut var look var.f[].f> apart
+518 PAIR lentmut var look var: apart
+146 PAIR lentmut var look var: hit
+2308 PAIR lentmut var look var> apart
+40 PAIR lentmut var look var> hit
+132 PAIR lentmut var look var>.f apart
+80 PAIR lentmut var look var>.f> apart
+88 PAIR lentmut var look var>> apart
+4 PAIR lentmut var look var>[] apart
+4 PAIR lentmut var look var>[].f> apart
+4228 PAIR lentmut var look var[] apart
+10588 PAIR lentmut var look var[] hit
+10 PAIR lentmut var look var[].f apart
+4 PAIR lentmut var look var[].f hit
+258 PAIR lentmut var look var[]: apart
+690 PAIR lentmut var look var[]: hit
+39 PAIR lentmut var.f change global apart
+10 PAIR lentmut var.f change ref-name apart
+2 PAIR lentmut var.f change ref-name> apart
+125 PAIR lentmut var.f change value apart
+259 PAIR lentmut var.f change value>[] apart
+600 PAIR lentmut var.f change var apart
+6 PAIR lentmut var.f change var hit
+36 PAIR lentmut var.f change var.f apart
+16 PAIR lentmut var.f change var.f hit
+2 PAIR lentmut var.f change var.f: hit
+12 PAIR lentmut var.f change var.f> apart
+64 PAIR lentmut var.f change var.f[] hit
+32 PAIR lentmut var.f change var.f[]: hit
+4 PAIR lentmut var.f change var: apart
+295 PAIR lentmut var.f change var> apart
+9 PAIR lentmut var.f change var>.f apart
+8 PAIR lentmut var.f change var>> apart
+10 PAIR lentmut var.f change var[] apart
+11 PAIR lentmut var.f change var[]: apart
+16 PAIR lentmut var.f look global apart
+130 PAIR lentmut var.f look ref-name apart
+1 PAIR lentmut var.f look ref-name> apart
+813 PAIR lentmut var.f look value apart
+958 PAIR lentmut var.f look var apart
+12 PAIR lentmut var.f look var hit
+356 PAIR lentmut var.f look var.f apart
+34 PAIR lentmut var.f look var.f hit
+6 PAIR lentmut var.f look var.f: hit
+1 PAIR lentmut var.f look var.f> apart
+832 PAIR lentmut var.f look var.f[] hit
+384 PAIR lentmut var.f look var.f[]: hit
+4 PAIR lentmut var.f look var: apart
+106 PAIR lentmut var.f look var> apart
+2 PAIR lentmut var.f look var>.f apart
+2 PAIR lentmut var.f look var>.f> apart
+2 PAIR lentmut var.f look var>> apart
+38 PAIR lentmut var.f look var[] apart
+4 PAIR lentmut var.f look var[].f apart
+4 PAIR lentmut var.f look var[]: apart
+160 PAIR lentmut var.f: change global apart
+2 PAIR lentmut var.f: change ref-name apart
+6 PAIR lentmut var.f: change ref-name> apart
+82 PAIR lentmut var.f: change value apart
+12 PAIR lentmut var.f: change value: apart
+2 PAIR lentmut var.f: change value>[] apart
+34 PAIR lentmut var.f: change var apart
+88 PAIR lentmut var.f: change var hit
+4 PAIR lentmut var.f: change var.f apart
+164 PAIR lentmut var.f: change var.f hit
+12 PAIR lentmut var.f: change var.f: hit
+19 PAIR lentmut var.f: change var> apart
+10 PAIR lentmut var.f: change var>.f apart
+8 PAIR lentmut var.f: look global apart
+26 PAIR lentmut var.f: look global[] apart
+66 PAIR lentmut var.f: look ref-name> apart
+324 PAIR lentmut var.f: look value apart
+8 PAIR lentmut var.f: look value>[] apart
+54 PAIR lentmut var.f: look var apart
+2 PAIR lentmut var.f: look var hit
+6 PAIR lentmut var.f: look var.f apart
+24 PAIR lentmut var.f: look var.f hit
+12 PAIR lentmut var.f: look var.f: hit
+8 PAIR lentmut var.f: look var> apart
+376 PAIR lentmut var.f> change global apart
+328 PAIR lentmut var.f> change value apart
+154 PAIR lentmut var.f> change value>[] apart
+150 PAIR lentmut var.f> change var apart
+8 PAIR lentmut var.f> change var hit
+2 PAIR lentmut var.f> change var.f apart
+18 PAIR lentmut var.f> change var.f> hit
+2 PAIR lentmut var.f> change var: apart
+184 PAIR lentmut var.f> change var> apart
+24 PAIR lentmut var.f> change var[] apart
+552 PAIR lentmut var.f> look value apart
+184 PAIR lentmut var.f> look var apart
+12 PAIR lentmut var.f> look var hit
+26 PAIR lentmut var.f> look var.f apart
+16 PAIR lentmut var.f> look var.f> hit
+2 PAIR lentmut var.f> look var: apart
+12 PAIR lentmut var.f> look var> apart
+34 PAIR lentmut var.f> look var[] apart
+4 PAIR lentmut var.f> look var[]: apart
+4 PAIR lentmut var.f>[] change global apart
+4 PAIR lentmut var.f>[] change value apart
+6 PAIR lentmut var.f>[] look value apart
+2 PAIR lentmut var.f>[] look var apart
+4 PAIR lentmut var.f[] change global apart
+4 PAIR lentmut var.f[] change value apart
+20 PAIR lentmut var.f[] look value apart
+40 PAIR lentmut var.f[].f> change global apart
+40 PAIR lentmut var.f[].f> change value apart
+20 PAIR lentmut var.f[].f> change value>[] apart
+28 PAIR lentmut var.f[].f> change var apart
+20 PAIR lentmut var.f[].f> change var> apart
+40 PAIR lentmut var.f[].f> look value apart
+200 PAIR lentmut var.f[]: change global apart
+4 PAIR lentmut var.f[]: change ref-name apart
+10 PAIR lentmut var.f[]: change ref-name> apart
+118 PAIR lentmut var.f[]: change value apart
+10 PAIR lentmut var.f[]: change value: apart
+18 PAIR lentmut var.f[]: change value>[] apart
+108 PAIR lentmut var.f[]: change var apart
+106 PAIR lentmut var.f[]: change var hit
+38 PAIR lentmut var.f[]: change var.f hit
+18 PAIR lentmut var.f[]: change var.f>[] apart
+192 PAIR lentmut var.f[]: change var.f[] hit
+10 PAIR lentmut var.f[]: change var.f[]: hit
+4 PAIR lentmut var.f[]: change var: apart
+32 PAIR lentmut var.f[]: change var> apart
+12 PAIR lentmut var.f[]: change var>[] apart
+4 PAIR lentmut var.f[]: change var[].f>[] apart
+16 PAIR lentmut var.f[]: look global apart
+38 PAIR lentmut var.f[]: look global[] apart
+64 PAIR lentmut var.f[]: look ref-name> apart
+394 PAIR lentmut var.f[]: look value apart
+16 PAIR lentmut var.f[]: look value>[] apart
+96 PAIR lentmut var.f[]: look var apart
+192 PAIR lentmut var.f[]: look var.f apart
+6 PAIR lentmut var.f[]: look var.f hit
+28 PAIR lentmut var.f[]: look var.f[] hit
+10 PAIR lentmut var.f[]: look var.f[]: hit
+16 PAIR lentmut var.f[]: look var> apart
+4 PAIR lentmut var.f[]: look var[].f apart
+478 PAIR lentmut var: change global apart
+39 PAIR lentmut var: change ref-name apart
+110 PAIR lentmut var: change ref-name> apart
+174 PAIR lentmut var: change ref-name>.f apart
+48 PAIR lentmut var: change ref-name>.f: apart
+4 PAIR lentmut var: change ref-name>.f>[] apart
+84 PAIR lentmut var: change ref-name>.f[] apart
+24 PAIR lentmut var: change ref-name>: apart
+3 PAIR lentmut var: change ref-name>> apart
+444 PAIR lentmut var: change value apart
+6 PAIR lentmut var: change value: apart
+170 PAIR lentmut var: change value>[] apart
+720 PAIR lentmut var: change var apart
+748 PAIR lentmut var: change var hit
+34 PAIR lentmut var: change var.f apart
+2 PAIR lentmut var: change var.f> apart
+26 PAIR lentmut var: change var: apart
+30 PAIR lentmut var: change var: hit
+290 PAIR lentmut var: change var> apart
+80 PAIR lentmut var: change var[] apart
+46 PAIR lentmut var: change var[]: apart
+1572 PAIR lentmut var: look global apart
+46 PAIR lentmut var: look global[] apart
+178 PAIR lentmut var: look ref-name apart
+218 PAIR lentmut var: look ref-name> apart
+174 PAIR lentmut var: look ref-name>.f apart
+4 PAIR lentmut var: look ref-name>.f>[] apart
+512 PAIR lentmut var: look ref-name>.f[] apart
+256 PAIR lentmut var: look ref-name>.f[]: apart
+4 PAIR lentmut var: look ref-name>: apart
+13 PAIR lentmut var: look ref-name>> apart
+4 PAIR lentmut var: look ref-name>>[] apart
+2526 PAIR lentmut var: look value apart
+192 PAIR lentmut var: look value: apart
+94 PAIR lentmut var: look value>[] apart
+1492 PAIR lentmut var: look var apart
+94 PAIR lentmut var: look var hit
+66 PAIR lentmut var: look var.f apart
+6 PAIR lentmut var: look var.f> apart
+22 PAIR lentmut var: look var: apart
+10 PAIR lentmut var: look var: hit
+112 PAIR lentmut var: look var> apart
+2 PAIR lentmut var: look var>.f apart
+2 PAIR lentmut var: look var>.f> apart
+192 PAIR lentmut var: look var[] apart
+20 PAIR lentmut var: look var[]: apart
+16 PAIR lentmut var:.f> change global apart
+16 PAIR lentmut var:.f> change value apart
+10 PAIR lentmut var:.f> change value>[] apart
+10 PAIR lentmut var:.f> change var> apart
+16 PAIR lentmut var:.f> look value apart
+4 PAIR lentmut var:.f> look value>[] apart
+16 PAIR lentmut var:.f> look var apart
+2 PAIR lentmut var:> change value>[] apart
+2 PAIR lentmut var:> change var> apart
+4 PAIR lentmut var:> look value>[] apart
+12 PAIR lentmut var:> look var apart
+2 PAIR lentmut var:[]> look var apart
+600 PAIR lentmut var> change global apart
+2 PAIR lentmut var> change ref-name> apart
+200 PAIR lentmut var> change value apart
+310 PAIR lentmut var> change value>[] apart
+444 PAIR lentmut var> change var apart
+20 PAIR lentmut var> change var hit
+10 PAIR lentmut var> change var.f apart
+32 PAIR lentmut var> change var.f> apart
+10 PAIR lentmut var> change var: apart
+148 PAIR lentmut var> change var> apart
+64 PAIR lentmut var> change var> hit
+832 PAIR lentmut var> change var>.f apart
+208 PAIR lentmut var> change var>.f>[] apart
+14 PAIR lentmut var> change var>> apart
+114 PAIR lentmut var> change var[] apart
+8 PAIR lentmut var> change var[].f> apart
+18 PAIR lentmut var> change var[]: apart
+2 PAIR lentmut var> look outer apart
+5 PAIR lentmut var> look ref-name apart
+2 PAIR lentmut var> look ref-name>> apart
+1240 PAIR lentmut var> look value apart
+4 PAIR lentmut var> look value>[] apart
+322 PAIR lentmut var> look var apart
+16 PAIR lentmut var> look var hit
+24 PAIR lentmut var> look var.f apart
+36 PAIR lentmut var> look var.f> apart
+6 PAIR lentmut var> look var: apart
+36 PAIR lentmut var> look var> apart
+56 PAIR lentmut var> look var> hit
+440 PAIR lentmut var> look var>.f apart
+8 PAIR lentmut var> look var>.f> hit
+4 PAIR lentmut var> look var>> apart
+136 PAIR lentmut var> look var[] apart
+22 PAIR lentmut var> look var[]: apart
+10 PAIR lentmut var>.f change value>[] apart
+10 PAIR lentmut var>.f change var> apart
+22 PAIR lentmut var>.f look value apart
+2 PAIR lentmut var>.f look var apart
+16 PAIR lentmut var>.f> change value>[] apart
+2 PAIR lentmut var>.f> change var apart
+2 PAIR lentmut var>.f> change var: apart
+16 PAIR lentmut var>.f> change var> apart
+2 PAIR lentmut var>.f> change var[] apart
+10 PAIR lentmut var>.f> look value apart
+8 PAIR lentmut var>.f> look value>[] apart
+88 PAIR lentmut var>.f> look var apart
+2 PAIR lentmut var>.f> look var: apart
+6 PAIR lentmut var>.f> look var[] apart
+2 PAIR lentmut var>> change value>[] apart
+18 PAIR lentmut var>> change var apart
+14 PAIR lentmut var>> change var> apart
+10 PAIR lentmut var>> change var>> hit
+8 PAIR lentmut var>> change var[] apart
+44 PAIR lentmut var>> look value apart
+2 PAIR lentmut var>> look value>[] apart
+22 PAIR lentmut var>> look var apart
+2 PAIR lentmut var>> look var> apart
+16 PAIR lentmut var>> look var[] apart
+2 PAIR lentmut var>[] look value apart
+2 PAIR lentmut var>[] look var apart
+10 PAIR lentmut var>[].f> change global apart
+10 PAIR lentmut var>[].f> change value apart
+6 PAIR lentmut var>[].f> change value>[] apart
+6 PAIR lentmut var>[].f> change var> apart
+10 PAIR lentmut var>[].f> look value apart
+2 PAIR lentmut var>[].f> look value>[] apart
+10 PAIR lentmut var>[].f> look var apart
+10 PAIR lentmut var[] change global apart
+4 PAIR lentmut var[] change ref-name apart
+24 PAIR lentmut var[] change ref-name> apart
+4 PAIR lentmut var[] change ref-name>> apart
+1034 PAIR lentmut var[] change value apart
+112 PAIR lentmut var[] change value>[] apart
+4098 PAIR lentmut var[] change var apart
+512 PAIR lentmut var[] change var hit
+72 PAIR lentmut var[] change var.f apart
+8 PAIR lentmut var[] change var.f: apart
+448 PAIR lentmut var[] change var.f> apart
+224 PAIR lentmut var[] change var: apart
+1024 PAIR lentmut var[] change var> apart
+8 PAIR lentmut var[] change var>.f> apart
+52 PAIR lentmut var[] change var>> apart
+2050 PAIR lentmut var[] change var[] hit
+2 PAIR lentmut var[] change var[]: apart
+192 PAIR lentmut var[] change var[]: hit
+192 PAIR lentmut var[] look ref-name apart
+42 PAIR lentmut var[] look ref-name> apart
+8 PAIR lentmut var[] look ref-name>> apart
+14368 PAIR lentmut var[] look value apart
+64 PAIR lentmut var[] look value>[] apart
+8202 PAIR lentmut var[] look var apart
+448 PAIR lentmut var[] look var hit
+384 PAIR lentmut var[] look var.f apart
+2 PAIR lentmut var[] look var.f: apart
+640 PAIR lentmut var[] look var.f> apart
+384 PAIR lentmut var[] look var: apart
+1024 PAIR lentmut var[] look var> apart
+12 PAIR lentmut var[] look var>.f apart
+18 PAIR lentmut var[] look var>.f> apart
+24 PAIR lentmut var[] look var>> apart
+4 PAIR lentmut var[] look var[] apart
+3088 PAIR lentmut var[] look var[] hit
+232 PAIR lentmut var[] look var[]: hit
+2 PAIR lentmut var[].f look value apart
+2 PAIR lentmut var[].f look var apart
+10 PAIR lentmut var[].f> change global apart
+10 PAIR lentmut var[].f> change value apart
+30 PAIR lentmut var[].f> change value>[] apart
+4 PAIR lentmut var[].f> change var apart
+30 PAIR lentmut var[].f> change var> apart
+2 PAIR lentmut var[].f> change var[].f> apart
+62 PAIR lentmut var[].f> look value apart
+48 PAIR lentmut var[].f> look var apart
+10 PAIR lentmut var[].f[] look value apart
+64 PAIR lentmut var[].f[]: change global apart
+18 PAIR lentmut var[].f[]: change value apart
+6 PAIR lentmut var[].f[]: change value: apart
+18 PAIR lentmut var[].f[]: change value>[] apart
+12 PAIR lentmut var[].f[]: change var apart
+24 PAIR lentmut var[].f[]: change var hit
+14 PAIR lentmut var[].f[]: change var> apart
+6 PAIR lentmut var[].f[]: change var>.f apart
+6 PAIR lentmut var[].f[]: change var>[].f[] apart
+6 PAIR lentmut var[].f[]: change var[] hit
+64 PAIR lentmut var[].f[]: change var[].f[] hit
+6 PAIR lentmut var[].f[]: change var[].f[]: hit
+10 PAIR lentmut var[].f[]: look global[] apart
+32 PAIR lentmut var[].f[]: look ref-name> apart
+128 PAIR lentmut var[].f[]: look value apart
+22 PAIR lentmut var[].f[]: look var apart
+12 PAIR lentmut var[].f[]: look var[].f[] hit
+6 PAIR lentmut var[].f[]: look var[].f[]: hit
+2440 PAIR lentmut var[]: change global apart
+214 PAIR lentmut var[]: change global[] apart
+2 PAIR lentmut var[]: change global[].f apart
+6 PAIR lentmut var[]: change global[].f>[] apart
+32 PAIR lentmut var[]: change ref-name apart
+76 PAIR lentmut var[]: change ref-name> apart
+12 PAIR lentmut var[]: change ref-name>.f> apart
+32 PAIR lentmut var[]: change ref-name>.f>[] apart
+26 PAIR lentmut var[]: change ref-name>> apart
+26 PAIR lentmut var[]: change ref-name>>[].f> apart
+56 PAIR lentmut var[]: change ref-name>>[].f>[] apart
+2562 PAIR lentmut var[]: change value apart
+48 PAIR lentmut var[]: change value.f apart
+22 PAIR lentmut var[]: change value: apart
+28 PAIR lentmut var[]: change value> apart
+876 PAIR lentmut var[]: change value>[] apart
+26 PAIR lentmut var[]: change value>[].f> apart
+62 PAIR lentmut var[]: change value>[].f>[] apart
+182 PAIR lentmut var[]: change value>[][] apart
+1860 PAIR lentmut var[]: change var apart
+1084 PAIR lentmut var[]: change var hit
+58 PAIR lentmut var[]: change var.f apart
+294 PAIR lentmut var[]: change var.f> apart
+368 PAIR lentmut var[]: change var.f>[] apart
+30 PAIR lentmut var[]: change var.f[] apart
+40 PAIR lentmut var[]: change var.f[].f> apart
+94 PAIR lentmut var[]: change var: apart
+4 PAIR lentmut var[]: change var:.f>[] apart
+24 PAIR lentmut var[]: change var:[] apart
+650 PAIR lentmut var[]: change var> apart
+22 PAIR lentmut var[]: change var>.f apart
+4 PAIR lentmut var[]: change var>.f[].f> apart
+4 PAIR lentmut var[]: change var>.f[].f>[] apart
+286 PAIR lentmut var[]: change var>[] apart
+6 PAIR lentmut var[]: change var>[].f> apart
+36 PAIR lentmut var[]: change var>[].f>[] apart
+12 PAIR lentmut var[]: change var>[][] apart
+646 PAIR lentmut var[]: change var[] apart
+994 PAIR lentmut var[]: change var[] hit
+8 PAIR lentmut var[]: change var[].f apart
+32 PAIR lentmut var[]: change var[].f> apart
+16 PAIR lentmut var[]: change var[].f> hit
+114 PAIR lentmut var[]: change var[].f>[] apart
+22 PAIR lentmut var[]: change var[].f>[] hit
+8 PAIR lentmut var[]: change var[]: apart
+14 PAIR lentmut var[]: change var[]: hit
+26 PAIR lentmut var[]: change var[]:>[].f>[] hit
+22 PAIR lentmut var[]: change var[][] apart
+632 PAIR lentmut var[]: look global apart
+106 PAIR lentmut var[]: look global[] apart
+116 PAIR lentmut var[]: look ref-name apart
+298 PAIR lentmut var[]: look ref-name> apart
+24 PAIR lentmut var[]: look ref-name>.f apart
+16 PAIR lentmut var[]: look ref-name>.f> apart
+112 PAIR lentmut var[]: look ref-name>> apart
+26 PAIR lentmut var[]: look ref-name>>[] apart
+38 PAIR lentmut var[]: look ref-name>>[].f> apart
+5952 PAIR lentmut var[]: look value apart
+32 PAIR lentmut var[]: look value.f apart
+56 PAIR lentmut var[]: look value: apart
+626 PAIR lentmut var[]: look value>[] apart
+88 PAIR lentmut var[]: look value>[].f> apart
+5592 PAIR lentmut var[]: look var apart
+42 PAIR lentmut var[]: look var hit
+546 PAIR lentmut var[]: look var.f apart
+10 PAIR lentmut var[]: look var.f> apart
+56 PAIR lentmut var[]: look var.f>[] apart
+28 PAIR lentmut var[]: look var.f>[]: apart
+32 PAIR lentmut var[]: look var.f[] apart
+95 PAIR lentmut var[]: look var: apart
+300 PAIR lentmut var[]: look var> apart
+24 PAIR lentmut var[]: look var>.f apart
+46 PAIR lentmut var[]: look var>[] apart
+16 PAIR lentmut var[]: look var>[].f> apart
+114 PAIR lentmut var[]: look var[] apart
+92 PAIR lentmut var[]: look var[] hit
+42 PAIR lentmut var[]: look var[].f apart
+4 PAIR lentmut var[]: look var[]: apart
+10 PAIR lentmut var[]: look var[]: hit
+26 PAIR lentmut var[]:> look value apart
+26 PAIR lentmut var[]:> look value>[] apart
+52 PAIR lentmut var[]:> look var apart
+26 PAIR lentmut var[]:>[].f> change value>[] apart
+4 PAIR lentmut var[]:>[].f> change var apart
+26 PAIR lentmut var[]:>[].f> change var> apart
+2 PAIR lentmut var[]:>[].f> change var[].f> apart
+52 PAIR lentmut var[]:>[].f> look value apart
+38 PAIR lentmut var[]:>[].f> look var apart
+1 Put global - *T
+2664 Put global - []
+12 Put global - []mut
+6 Put global - array
+16952 Put global - enum
+40904 Put global - int
+14906 Put global - struct
+42 Put global .f []
+4384 Put global .f []mut
+4096 Put global .f enum
+4096 Put global .f int
+352 Put global .f>[]mut[int] int
+664 Put global .f[array] int
+1 Put global >[]mut[enum] enum
+2 Put global >[]mut[int] int
+512 Put global [array] []
+16 Put global [array] []mut
+5185 Put global [array] enum
+513408 Put global [array] int
+4096 Put global [array] struct
+28 Put global [array].f []mut
+32 Put global [array].f>[]mut[int] int
+62 Put outer - &
+56 Put outer - &mut
+37 Put outer - []
+44 Put outer - []mut
+355 Put outer - enum
+1024 Put outer - enum-int
+20 Put outer - int
+80 Put outer - struct
+2 Put outer .f &
+34 Put outer .f []
+24 Put outer .f []mut
+36 Put outer .f enum
+10 Put outer .f enum-int
+22 Put outer .f int
+32 Put outer .f>&mut enum-int
+4 Put outer .f>*T.f int
+4 Put outer .f>Shared.f []
+28 Put outer .f>[]mut[[]] []
+218 Put outer .f>[]mut[enum] enum
+132 Put outer .f>[]mut[int] int
+48 Put outer .f[array] enum
+12 Put outer .f[array] struct
+2 Put outer >&.f int
+2 Put outer >&.f>Shared.f []
+60 Put outer >&.f>[]mut[enum] enum
+68 Put outer >&.f>[]mut[int] int
+2 Put outer >&.f[array].f>[]mut[int] int
+2 Put outer >&.f[array]>[]mut[int] int
+7 Put outer >&>*T.f int
+2 Put outer >&>[][enum] enum
+4 Put outer >&>[][int] int
+10 Put outer >&>[]mut[enum] enum
+8 Put outer >&>[]mut[int] int
+2 Put outer >&[array].f>[]mut[int] int
+8 Put outer >&mut &
+6 Put outer >&mut &mut
+26 Put outer >&mut []
+11 Put outer >&mut enum
+48 Put outer >&mut enum-int
+120 Put outer >&mut int
+12 Put outer >&mut struct
+8 Put outer >&mut.f []
+18 Put outer >&mut.f enum
+4 Put outer >&mut.f>[]mut[enum] enum
+40 Put outer >&mut.f>[]mut[int] int
+2 Put outer >&mut.f[array] []
+5 Put outer >&mut>*T.f int
+2 Put outer >&mut>[][int] int
+4 Put outer >&mut>[]mut[int] int
+4 Put outer >&mut[array] []
+75 Put outer >*T.f int
+4 Put outer >Shared.f []
+18 Put outer >Shared.f []mut
+3 Put outer >Shared.f enum
+128 Put outer >Shared.f int
+132 Put outer >Shared.f>[]mut[int] int
+4 Put outer >[][enum] enum
+8 Put outer >[][int] int
+28 Put outer >[]mut[[]] []
+52 Put outer >[]mut[enum] enum
+34 Put outer [array] []
+82 Put outer [array] enum
+512 Put outer [array] enum-int
+20 Put outer [array] int
+12 Put outer [array] struct
+28 Put outer [array].f []
+28 Put outer [array].f []mut
+14 Put outer [array].f>[]mut[int] int
+10 Put outer [array].f[array] enum
+4 Put par .f>&mut enum
+2176 Put par .f>[]mut[enum] enum
+8208 Put par .f>[]mut[int] int
+1 Put par >*T int
+1 Put par >*T struct
+2 Put par >*T.f int
+2064 Put par >Shared.f []
+4115 Put par >Shared.f []mut
+6168 Put par >Shared.f enum
+4096 Put par >Shared.f int
+3 Put par >Shared.f struct
+16 Put par >Shared.f>[]mut[[]mut] []mut
+2048 Put par >Shared.f>[]mut[enum] enum
+8192 Put par >Shared.f>[]mut[int] int
+2 Put par >Shared.f[array] []
+3074 Put par >Shared.f[array] enum
+8192 Put par >Shared.f[array] int
+2 Put par >[][[]mut] []mut
+2 Put par >[][struct].f []mut
+2 Put par >[][struct].f[array].f []mut
+12 Put par >[]mut[[]] []
+4864 Put par >[]mut[enum] enum
+129552 Put par >[]mut[int] int
+12 Put par [array].f>[]mut[int] int
+4 Put par-& >&.f>Shared.f []
+2 Put par-& >&.f>Shared.f []mut
+4 Put par-& >&.f>Shared.f enum
+2 Put par-& >&.f>Shared.f struct
+2 Put par-& >&.f>Shared.f[array] []
+2 Put par-& >&.f>Shared.f[array] enum
+2 Put par-& >&.f>[][struct].f []mut
+3328 Put par-& >&.f>[]mut[enum] enum
+64 Put par-& >&.f>[]mut[int] int
+2 Put par-& >&.f>[]mut[struct].f []mut
+128 Put par-& >&.f[array].f>[]mut[enum] enum
+4 Put par-& >&.f[array].f>[]mut[int] int
+4 Put par-& >&.f[array]>[]mut[int] int
+4 Put par-& >&>[]mut[int] int
+2 Put par-& >&>[]mut[struct].f []mut
+2 Put par-& >&[array].f []mut
+4 Put par-& >&[array].f>[]mut[int] int
+577 Put par-&mut >&mut []
+12 Put par-&mut >&mut []mut
+8040 Put par-&mut >&mut enum
+16384 Put par-&mut >&mut enum-int
+20480 Put par-&mut >&mut int
+66 Put par-&mut >&mut struct
+59 Put par-&mut >&mut.f &
+3 Put par-&mut >&mut.f &mut
+613 Put par-&mut >&mut.f []
+4102 Put par-&mut >&mut.f []mut
+4354 Put par-&mut >&mut.f enum
+9874 Put par-&mut >&mut.f int
+2 Put par-&mut >&mut.f>[][struct].f []mut
+3072 Put par-&mut >&mut.f>[]mut[enum] enum
+10242 Put par-&mut >&mut.f>[]mut[int] int
+2 Put par-&mut >&mut.f[array] &
+18 Put par-&mut >&mut.f[array] []
+2048 Put par-&mut >&mut.f[array] enum
+1 Put par-&mut >&mut>[]mut[int] int
+32 Put par-&mut >&mut[array] []
+60208 Put par-&mut >&mut[array] int
+48 Put ref-name >&.f>[]mut[enum] enum
+8 Put ref-name >&.f>[]mut[int] int
+2 Put ref-name >&>*T struct
+4 Put ref-name >&>*T.f int
+8 Put ref-name >&>[]mut[int] int
+6 Put ref-name >&mut &mut
+16 Put ref-name >&mut []
+288 Put ref-name >&mut []mut
+1044 Put ref-name >&mut enum
+5517 Put ref-name >&mut int
+3 Put ref-name >&mut struct
+2 Put ref-name >&mut.f &
+14 Put ref-name >&mut.f []mut
+25 Put ref-name >&mut.f enum
+2 Put ref-name >&mut.f int
+8 Put ref-name >&mut.f>[]mut[enum] enum
+16 Put ref-name >&mut.f>[]mut[int] int
+56 Put ref-name >&mut.f[array] enum
+2 Put ref-name >&mut>&mut enum-int
+2 Put ref-name >&mut>&mut[array] int
+1 Put ref-name >&mut>*T struct
+2 Put ref-name >&mut>*T.f int
+262 Put ref-name >&mut>[]mut[int] int
+24 Put ref-name >&mut>[]mut[struct].f []mut
+2 Put value .f>*T struct
+5 Put value .f>*T.f int
+4225 Put value >*T int
+1 Put value >*T struct
+3 Put value >*T.f int
+12 Put value >Shared.f []
+4 Put value >Shared.f []mut
+8 Put value >Shared.f enum
+2 Put value >Shared.f enum-int
+4 Put value >Shared.f struct
+4 Put value >Shared.f[array] []
+4 Put value >Shared.f[array] enum
+3552 Put value >[][enum] enum
+16978 Put value >[][int] int
+4 Put value >[][struct].f []mut
+1316 Put var - &
+1363 Put var - &mut
+60208 Put var - *T
+8 Put var - Shared
+616 Put var - []
+320 Put var - []mut
+15 Put var - array
+4254 Put var - bool
+5372 Put var - enum
+16900 Put var - enum-int
+969472 Put var - int
+6 Put var - list
+1477 Put var - struct
+8 Put var .f &
+40 Put var .f []
+128 Put var .f []mut
+2 Put var .f array
+1052 Put var .f enum
+256 Put var .f enum-int
+71 Put var .f int
+4 Put var .f struct
+2 Put var .f>&.f>[]mut[int] int
+16 Put var .f>&mut []
+2 Put var .f>&mut enum
+512 Put var .f>&mut enum-int
+2 Put var .f>&mut.f>[]mut[int] int
+4 Put var .f>*T struct
+8 Put var .f>*T.f int
+8 Put var .f>Shared.f []
+4 Put var .f>Shared.f []mut
+8 Put var .f>Shared.f enum
+2 Put var .f>Shared.f enum-int
+1 Put var .f>Shared.f int
+4 Put var .f>Shared.f struct
+4 Put var .f>Shared.f[array] []
+4 Put var .f>Shared.f[array] enum
+20 Put var .f>[]mut[[]] []
+1200 Put var .f>[]mut[enum] enum
+801 Put var .f>[]mut[int] int
+16 Put var .f[array] &
+545 Put var .f[array] *T
+2 Put var .f[array] []
+10 Put var .f[array] []mut
+2744 Put var .f[array] enum
+460 Put var .f[array] struct
+4 Put var >& []
+4 Put var >& []mut
+192 Put var >& int
+2 Put var >& struct
+18 Put var >&.f []mut
+4 Put var >&.f int
+368 Put var >&.f>[]mut[enum] enum
+408 Put var >&.f>[]mut[int] int
+18 Put var >&>&.f>[]mut[int] int
+16 Put var >&>&mut.f>[]mut[int] int
+5 Put var >&>*T struct
+9 Put var >&>*T.f int
+2 Put var >&>[][enum] enum
+8 Put var >&>[][int] int
+18 Put var >&>[]mut[enum] enum
+8 Put var >&>[]mut[int] int
+80 Put var >&mut &
+36 Put var >&mut &mut
+4 Put var >&mut Shared
+82 Put var >&mut []
+18 Put var >&mut []mut
+1572 Put var >&mut enum
+1024 Put var >&mut enum-int
+846 Put var >&mut int
+132 Put var >&mut struct
+4 Put var >&mut.f &
+28 Put var >&mut.f []
+8694 Put var >&mut.f []mut
+18 Put var >&mut.f enum
+3 Put var >&mut.f enum-int
+8581 Put var >&mut.f int
+16 Put var >&mut.f>&mut enum-int
+252 Put var >&mut.f>[]mut[int] int
+2 Put var >&mut.f[array] &
+2 Put var >&mut.f[array] []
+24 Put var >&mut>&mut enum-int
+2 Put var >&mut>&mut.f &
+4 Put var >&mut>*T struct
+7 Put var >&mut>*T.f int
+4 Put var >&mut>[][int] int
+4 Put var >&mut>[]mut[int] int
+4 Put var >&mut[array] []
+2 Put var >&mut[array] int
+8 Put var >*T int
+60 Put var >*T struct
+140 Put var >*T.f int
+7 Put var >*T.f[array] int
+10 Put var >*T.f[array] struct
+60208 Put var >*T[int] int
+23 Put var >Shared.f []
+274 Put var >Shared.f []mut
+4 Put var >Shared.f array
+20 Put var >Shared.f enum
+3 Put var >Shared.f enum-int
+256 Put var >Shared.f int
+6 Put var >Shared.f struct
+1 Put var >Shared.f>[]mut[enum] enum
+389 Put var >Shared.f>[]mut[int] int
+2 Put var >Shared.f[array] []
+6 Put var >Shared.f[array] enum
+8194 Put var >Shared.f[array] int
+72 Put var >[][enum] enum
+1364 Put var >[][int] int
+18 Put var >[][struct].f []mut
+34 Put var >[]mut[[]] []
+16 Put var >[]mut[[]mut] []mut
+734 Put var >[]mut[enum] enum
+1386 Put var >[]mut[int] int
+250 Put var >[]mut[struct].f []mut
+211 Put var >[]mut[struct].f int
+10 Put var >[]mut[struct].f[array] enum
+1470 Put var [array] []
+366 Put var [array] []mut
+12 Put var [array] array
+13366 Put var [array] enum
+8192 Put var [array] enum-int
+252928 Put var [array] int
+6 Put var [array] list
+11380 Put var [array] struct
+24 Put var [array].f []
+128 Put var [array].f []mut
+44 Put var [array].f>[]mut[enum] enum
+54 Put var [array].f>[]mut[int] int
+2 Put var [array].f[array] []
+256 Put var [array].f[array] enum
+18 Put var [array].f[array] struct
+137344 Return value - &
+67136 Return value - &mut
+35154 Return value - *T
+12104 Return value - Shared
+803072 Return value - []
+87856 Return value - []mut
+2 Return value - array
+178736 Return value - bool
+356192 Return value - enum
+873472 Return value - enum-int
+339264 Return value - int
+89368 Return value - own
+34762 Return value - struct
+20 Swap global - []
+7 Swap global - int
+32 Swap global - struct
+4 Swap global .f []
+32 Swap global .f []mut
+4 Swap global [array] []
+2 Swap outer - []
+6 Swap outer - enum
+12 Swap outer - struct
+2 Swap outer .f []
+16 Swap outer .f []mut
+2 Swap outer .f enum
+2 Swap outer .f>[]mut[[]] []
+4 Swap outer .f[array] enum
+4 Swap outer >&mut.f []mut
+2 Swap outer >&mut.f enum
+2 Swap outer >Shared.f enum
+2 Swap outer >[]mut[[]] []
+2 Swap outer [array] []
+10 Swap outer [array] enum
+2 Swap outer [array].f []
+1 Swap par >*T struct
+2 Swap par >Shared.f []
+4114 Swap par >Shared.f []mut
+2 Swap par >Shared.f enum
+4096 Swap par >Shared.f int
+16 Swap par >Shared.f>[]mut[[]mut] []mut
+2 Swap par >[][[]mut] []mut
+2 Swap par >[][struct] struct
+2 Swap par >[][struct].f []mut
+2 Swap par >[][struct].f[array] struct
+2 Swap par >[][struct].f[array].f []mut
+2 Swap par-& >&.f>Shared.f []
+2 Swap par-& >&.f>Shared.f []mut
+2 Swap par-& >&.f>Shared.f enum
+2 Swap par-& >&.f>[][struct] struct
+2 Swap par-& >&.f>[][struct].f []mut
+2 Swap par-& >&.f>[]mut[struct] struct
+2 Swap par-& >&.f>[]mut[struct].f []mut
+2 Swap par-& >&>[]mut[struct] struct
+2 Swap par-& >&>[]mut[struct].f []mut
+2 Swap par-& >&[array] struct
+2 Swap par-& >&[array].f []mut
+7 Swap par-&mut >&mut []
+9 Swap par-&mut >&mut int
+36 Swap par-&mut >&mut.f []mut
+2 Swap par-&mut >&mut.f>[][struct] struct
+2 Swap par-&mut >&mut.f>[][struct].f []mut
+2 Swap ref-name >&>*T struct
+276 Swap ref-name >&mut []mut
+4 Swap ref-name >&mut enum
+4 Swap ref-name >&mut struct
+2 Swap ref-name >&mut.f []mut
+4 Swap ref-name >&mut.f enum
+12 Swap ref-name >&mut.f>[]mut[enum] enum
+1 Swap ref-name >&mut>*T struct
+2 Swap value .f>*T struct
+1 Swap value >*T struct
+4 Swap value >Shared.f []
+4 Swap value >Shared.f []mut
+4 Swap value >Shared.f enum
+14 Swap value >[][enum] enum
+4 Swap value >[][struct] struct
+4 Swap value >[][struct].f []mut
+2 Swap var - &
+8 Swap var - *T
+4 Swap var - Shared
+8 Swap var - []
+66 Swap var - enum
+7 Swap var - int
+58 Swap var - struct
+8 Swap var .f *T
+8 Swap var .f []
+104 Swap var .f []mut
+37 Swap var .f enum
+7 Swap var .f int
+2 Swap var .f struct
+4 Swap var .f>*T struct
+4 Swap var .f>Shared.f []
+4 Swap var .f>Shared.f []mut
+4 Swap var .f>Shared.f enum
+2 Swap var .f>[]mut[[]] []
+48 Swap var .f>[]mut[enum] enum
+36 Swap var .f[array] enum
+4 Swap var >& []
+4 Swap var >& []mut
+4 Swap var >& struct
+18 Swap var >&.f []mut
+28 Swap var >&.f>[]mut[enum] enum
+5 Swap var >&>*T struct
+8 Swap var >&>[]mut[enum] enum
+2 Swap var >&mut []
+2 Swap var >&mut []mut
+2 Swap var >&mut struct
+30 Swap var >&mut.f []mut
+4 Swap var >&mut>*T struct
+60 Swap var >*T struct
+7 Swap var >*T.f int
+4 Swap var >Shared.f []
+130 Swap var >Shared.f []mut
+4 Swap var >Shared.f enum
+1 Swap var >Shared.f[array] enum
+4 Swap var >[][struct] struct
+4 Swap var >[][struct].f []mut
+2 Swap var >[]mut[[]] []
+8 Swap var >[]mut[enum] enum
+2 Swap var >[]mut[struct] struct
+2 Swap var >[]mut[struct].f []mut
+8 Swap var [array] []
+50 Swap var [array] enum
+7 Swap var [array] int
+256 Swap var [array] own
+14 Swap var [array] struct
+2 Swap var [array].f []
+14 Swap var [array].f []mut
+16 Swap var [array].f[array] enum
+147 Tag global - enum
+16 Tag outer - enum
+80 Tag outer - enum-int
+2 Tag outer .f enum-int
+2 Tag outer >&mut.f enum-int
+112 Tag outer [array] enum-int
+141 Tag par - enum
+1 Tag par .f enum
+1026 Tag par >Shared node-enum
+1 Tag par >Shared.f enum
+208 Tag par >[][enum] enum
+1 Tag par [array] enum
+3624 Tag par-& >& enum
+16384 Tag par-& >& enum-int
+264 Tag par-& >&.f enum
+86 Tag ref-name >&mut enum
+56 Tag ref-name >&mut.f enum
+128 Tag ref-name >&mut.f[array] enum
+30712 Tag value - enum
+348000 Tag value - enum-int
+4110 Tag var - enum
+2048 Tag var - enum-int
+394 Tag var .f enum
+44 Tag var .f enum-int
+48 Tag var .f>[]mut[enum] enum
+660 Tag var .f[array] enum
+142 Tag var >& enum
+184 Tag var >Shared node-enum
+4 Tag var >Shared.f enum
+10 Tag var >Shared.f enum-int
+162 Tag var >[][enum] enum
+12 Tag var >[][struct].f enum
+5956 Tag var [array] enum
+2048 Tag var [array] enum-int
+128 Tag var [array].f[array] enum
+8329 Turn var - &
+15821 Turn var - &mut
+166944 Turn var - *T
+64 Turn var - Shared
+31644 Turn var - []
+1070 Turn var - []mut
+1124 Turn var - array
+1446 Turn var - bool
+1656 Turn var - enum
+1540 Turn var - enum-int
+36 Turn var - fn
+938752 Turn var - int
+22 Turn var - list
+256 Turn var - own
+3608 Turn var - struct

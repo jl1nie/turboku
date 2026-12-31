@@ -1,0 +1,13 @@
+own struct O { v: []u8 } drop do
+fn do(o: O) { let O(_) = o }
+fn bad() -> O { var l: [4]u8
+ for p in &mut l { p.* = 'a' }
+ let y = loop { break O(l[..]) }
+ return y }
+fn over() -> u8 { var a: [30]u8
+ for p in &mut a { p.* = 'Z' }
+ return a[3] }
+fn show(o: &O) { print("{o.v}") }
+fn main() { let y = bad()
+ let n = over()
+ show(&y) }

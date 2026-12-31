@@ -1,0 +1,12 @@
+use str
+var b: [4]u8
+fn main() {
+    b[0] = 'a'
+    b[1] = 'b'
+    let s = unsafe { str.from(&b as *u8) }
+    b[0] = 'x'
+    print("{s} ")
+    let t = unsafe { str.from(&b as *u8) }
+    b[1] = 0
+    print("{t}|{t.len}")
+}

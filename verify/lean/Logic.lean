@@ -1,0 +1,145 @@
+import Ku.Cover
+/-! # Talking about what the judge does
+
+A judge that says nothing against a program has done all its steps without a mistake (`errs = []`). `Tri`: if `P` holds before and
+nothing was said until behind it, then `Q` holds behind it; and who said something has not taken it back. -/
+namespace Ku.Cover
+set_option autoImplicit true
+open Ku.Base Ku.Judge
+structure Tri (c : Cx) (P : W → Prop) (m : J α) (Q : α → W → Prop) : Prop where
+  mono : ∀ w, ((m c) w).2.errs = [] → w.errs = []
+  spec : ∀ w, P w → ((m c) w).2.errs = [] → Q ((m c) w).1 ((m c) w).2
+theorem Tri.weak (h : Tri c P m Q) (h1 : ∀ w, P' w → P w) (h2 : ∀ a w, Q a w → Q' a w) : Tri c P' m Q' :=
+  ⟨h.mono, fun w hp he => h2 _ _ (h.spec w (h1 w hp) he)⟩
+theorem Tri.post (h : Tri c P m Q) (h2 : ∀ a w, Q a w → Q' a w) : Tri c P m Q' := h.weak (fun _ h => h) h2
+theorem Tri.pre (h : Tri c P m Q) (h1 : ∀ w, P' w → P w) : Tri c P' m Q := h.weak h1 (fun _ _ h => h)
+theorem tri_pure {a : α} (h : ∀ w, P w → Q a w) : Tri c P (pure a : J α) Q := ⟨fun _ h => h, fun w hp _ => h w hp⟩
+theorem tri_bind {m : J α} {f : α → J β} (h1 : Tri c P m Q) (h2 : ∀ a, Tri c (Q a) (f a) Z) : Tri c P (m >>= f) Z := by
+  refine ⟨fun w he => h1.mono w ((h2 _).mono _ he), fun w hp he => ?_⟩
+  exact (h2 _).spec _ (h1.spec w hp ((h2 _).mono _ he)) he
+theorem tri_read : Tri c P (read : J Cx) (fun a w => a = c ∧ P w) := ⟨fun _ h => h, fun _ hp _ => ⟨rfl, hp⟩⟩
+theorem tri_get : Tri c P (get : J W) (fun a w => a = w ∧ P w) := ⟨fun _ h => h, fun _ hp _ => ⟨rfl, hp⟩⟩
+theorem tri_modify {f : W → W} (h0 : ∀ w, (f w).errs = [] → w.errs = []) (h : ∀ w, P w → Q () (f w)) : Tri c P (modify f : J Unit) Q :=
+  ⟨fun w he => h0 w he, fun w hp _ => h w hp⟩
+theorem un_nil [BEq α] {l k : List α} (h : un l k = []) : l = [] := by
+  unfold un at h
+  induction k generalizing l with
+  | nil => exact h
+  | cons a k ih =>
+    have := ih (l := if l.contains a then l else l ++ [a]) h
+    split at this
+    · exact this
+    · simp at this
+theorem tri_err {s : String} : Tri c P (err s) Q := by
+  have key : ∀ w : W, (un w.errs [s!"{s} #{w.now}"]) ≠ [] := by
+    intro w h
+    have h1 := un_nil h
+    rw [h1] at h; simp [un] at h
+  exact ⟨fun w he => absurd he (key w), fun w _ he => absurd he (key w)⟩
+theorem tri_ite {p : Prop} [Decidable p] {m k : J α} (h1 : p → Tri c P m Q) (h2 : ¬p → Tri c P k Q) : Tri c P (if p then m else k) Q := by
+  split
+  · exact h1 ‹_›
+  · exact h2 ‹_›
+/-- One after the other; `I` holds before and behind each. -/
+theorem tri_for {β : Type} {l : List α} {f : α → β → J (ForInStep β)} {init : β} {I : β → W → Prop}
+    (h : ∀ a ∈ l, ∀ b, Tri c (I b) (f a b) fun s w => match s with | .yield b' => I b' w | .done b' => I b' w) : Tri c (I init) (forIn l init f) I := by
+  induction l generalizing init with
+  | nil => simp only [List.forIn_nil]; exact tri_pure fun _ h => h
+  | cons a l ih =>
+    simp only [List.forIn_cons]
+    refine tri_bind (h a (List.mem_cons_self ..) init) fun s => ?_
+    cases s with
+    | done b => exact tri_pure fun _ h => h
+    | yield b => exact ih (fun a ha => h a (List.mem_cons_of_mem _ ha))
+/-- All in turn: what each says stays said. -/
+theorem tri_each {l : List α} {f : α → β → J (ForInStep β)} {init : β} {I : W → Prop} {Z : α → Prop}
+    (h : ∀ a ∈ l, ∀ b, Tri c I (f a b) fun s w => I w ∧ Z a ∧ ∃ b', s = .yield b') : Tri c I (forIn l init f) fun _ w => I w ∧ ∀ a ∈ l, Z a := by
+  induction l generalizing init with
+  | nil => simp only [List.forIn_nil]; exact tri_pure fun _ h => ⟨h, by simp⟩
+  | cons a l ih =>
+    simp only [List.forIn_cons]
+    refine tri_bind (h a (List.mem_cons_self ..) init) fun s => ?_
+    cases s with
+    | done b => exact ⟨fun _ h => h, fun w hp _ => by obtain ⟨_, _, _, e⟩ := hp; cases e⟩
+    | yield b =>
+      by_cases hr : Z a
+      · refine (ih (init := b) fun a ha => h a (List.mem_cons_of_mem _ ha)).weak (fun w hp => hp.1) fun _ w hp => ⟨hp.1, fun x hx => ?_⟩
+        rcases List.mem_cons.mp hx with rfl | hx
+        · exact hr
+        · exact hp.2 x hx
+      · have := ih (init := b) fun a ha => h a (List.mem_cons_of_mem _ ha)
+        exact ⟨this.mono, fun w hp _ => absurd hp.2.1 hr⟩
+/-! ## Without a word on what holds in between -/
+theorem by_read {k : Cx → J β} (h : Tri c P (k c) Z) : Tri c P (read >>= k) Z := ⟨h.mono, h.spec⟩
+theorem by_get {k : W → J β} (h : ∀ a, Tri c (fun w => w = a ∧ P w) (k a) Z) : Tri c P (get >>= k) Z :=
+  ⟨fun w he => (h w).mono w he, fun w hp he => (h w).spec w ⟨rfl, hp⟩ he⟩
+theorem by_ty {k : Ty → J β} (h : Tri c P (k (c.f.types.getD x .void)) Z) : Tri c P (Judge.ty x >>= k) Z := ⟨h.mono, h.spec⟩
+theorem by_vf {k : VF → J β} (h : ∀ v, Tri c (fun w => v = w.f.vs.getD x {} ∧ P w) (k v) Z) : Tri c P (Judge.vf x >>= k) Z :=
+  ⟨fun w he => (h (w.f.vs.getD x {})).mono w he, fun w hp he => (h (w.f.vs.getD x {})).spec w ⟨rfl, hp⟩ he⟩
+/-- Only that what was said stays said. -/
+theorem Tri.no (h : Tri c P m Q) : Tri c (fun _ => False) m Z := ⟨h.mono, fun _ h => h.elim⟩
+/-- For each thing that is known before. -/
+theorem tri_fix {F : Fact → Prop} (h0 : Tri c P0 m Q0) (h : ∀ f, F f → Tri c (fun w => w.f = f) m Q) : Tri c (fun w => F w.f) m Q :=
+  ⟨h0.mono, fun w hp he => (h w.f hp).spec w rfl he⟩
+/-- It only looks. -/
+theorem by_look {m : J α} {k : α → J β} (hm : ∃ a, ∀ w, (m c) w = (a, w)) (h : ∀ a, Tri c P (k a) Z) : Tri c P (m >>= k) Z := by
+  obtain ⟨a, ha⟩ := hm
+  have e : ∀ w, ((m >>= k) c) w = (k a c) w := fun w => by show (k ((m c) w).1 c) ((m c) w).2 = _; rw [ha w]
+  exact ⟨fun w he => (h a).mono w (by rw [← e]; exact he), fun w hp he => by rw [e] at he ⊢; exact (h a).spec w hp he⟩
+/-- What was so before still is. -/
+theorem by_seq {m : J α} {k : α → J β} (h1 : Tri c P m fun _ w => P w) (h2 : ∀ a, Tri c P (k a) Z) : Tri c P (m >>= k) Z := tri_bind h1 h2
+theorem by_pure {a : α} {k : α → J β} (h : Tri c P (k a) Z) : Tri c P (pure a >>= k) Z := ⟨h.mono, h.spec⟩
+/-- A thing that is so whenever we get here. -/
+theorem tri_have {p : Prop} {m : J α} (hm : ∀ w, ((m c) w).2.errs = [] → w.errs = []) (h1 : ∀ w, P w → p) (h2 : p → Tri c P m Q) : Tri c P m Q :=
+  ⟨hm, fun w hp he => (h2 (h1 w hp)).spec w hp he⟩
+theorem tri_const {p : Prop} {m : J α} (h : p → Tri c P m Q) (hm : ¬p → ∀ w, ((m c) w).2.errs = [] → w.errs = []) : Tri c (fun w => p ∧ P w) m Q := by
+  by_cases hp : p
+  · exact (h hp).pre fun _ h => h.2
+  · exact ⟨hm hp, fun w hw => absurd hw.1 hp⟩
+/-- What is known beforehand helps. `h0`: it does no harm without that. -/
+theorem tri_pull {p : Prop} {m : J α} (h0 : Tri c P m Q0) (h : p → Tri c P m Q) : Tri c (fun w => P w ∧ p) m Q :=
+  ⟨h0.mono, fun w hp he => (h hp.2).spec w hp.1 he⟩
+theorem tri_pull' {p : Prop} {m : J α} (h0 : Tri c (fun _ => False) m fun _ _ => False) (h : p → Tri c P m Q) : Tri c (fun w => P w ∧ p) m Q :=
+  ⟨h0.mono, fun w hp he => (h hp.2).spec w hp.1 he⟩
+theorem tri_forM {l : List α} {f : α → J Unit} {Z : α → Prop} (h : ∀ a ∈ l, Tri c P (f a) fun _ w => P w ∧ Z a) : Tri c P (l.forM f) fun _ w => P w ∧ ∀ a ∈ l, Z a := by
+  induction l with
+  | nil => exact tri_pure fun _ h => ⟨h, by simp⟩
+  | cons a l ih =>
+    show Tri c P (f a >>= fun _ => l.forM f) _
+    have h1 := h a (List.mem_cons_self ..)
+    have h2 := ih fun a ha => h a (List.mem_cons_of_mem _ ha)
+    refine ⟨fun w he => h1.mono w (h2.mono _ he), fun w hp he => ?_⟩
+    have h3 := h1.spec w hp (h2.mono _ he)
+    have h4 := h2.spec _ h3.1 he
+    refine ⟨h4.1, fun x hx => ?_⟩
+    rcases List.mem_cons.mp hx with rfl | hx
+    · exact h3.2
+    · exact h4.2 x hx
+theorem tri_mapM {l : List α} {f : α → J β} {Z : α → β → Prop} (h : ∀ a ∈ l, Tri c P (f a) fun b w => P w ∧ Z a b) :
+    Tri c P (l.mapM f) fun r w => P w ∧ ∀ a ∈ l, ∃ b ∈ r, Z a b := by
+  induction l with
+  | nil => exact tri_pure fun _ h => ⟨h, by simp⟩
+  | cons a l ih =>
+    simp only [List.mapM_cons]
+    have h1 := h a (List.mem_cons_self ..)
+    have h2 := ih fun a ha => h a (List.mem_cons_of_mem _ ha)
+    refine ⟨fun w he => h1.mono w (h2.mono _ he), fun w hp he => ?_⟩
+    have h3 := h1.spec w hp (h2.mono _ he)
+    have h4 := h2.spec _ h3.1 he
+    refine ⟨h4.1, fun x hx => ?_⟩
+    rcases List.mem_cons.mp hx with rfl | hx
+    · exact ⟨_, List.mem_cons_self .., h3.2⟩
+    · obtain ⟨b, hb, hz⟩ := h4.2 x hx; exact ⟨b, List.mem_cons_of_mem _ hb, hz⟩
+/-! ## The small steps -/
+theorem tri_upd {g : Fact → Fact} (h : ∀ w, P w → Q () { w with f := g w.f }) : Tri c P (Judge.upd g) Q := tri_modify (fun _ h => h) h
+theorem tri_tell {g : Sum → Sum} (h : ∀ w, P w → Q () { w with sum := g w.sum }) : Tri c P (Judge.tell g) Q := tri_modify (fun _ h => h) h
+theorem tri_ty : Tri c P (Judge.ty x) (fun t w => t = c.f.types.getD x .void ∧ P w) := ⟨fun _ h => h, fun _ hp _ => ⟨rfl, hp⟩⟩
+theorem tri_vf : Tri c P (Judge.vf x) (fun v w => v = w.f.vs.getD x {} ∧ P w) := ⟨fun _ h => h, fun _ hp _ => ⟨rfl, hp⟩⟩
+/-- **R1**: who gets past this has a value. -/
+theorem tri_usable : Tri c P (Judge.usable x) (fun _ w => P w ∧ (w.f.vs.getD x {}).has = .full) := by
+  unfold Judge.usable
+  refine tri_bind tri_vf fun v => ?_
+  split
+  · rename_i e; exact tri_pure fun w h => ⟨h.2, by rw [← h.1]; exact e⟩
+  all_goals exact tri_err
+end Ku.Cover

@@ -1,0 +1,97 @@
+### 80 the address is taken
+let l4: [4]u8 = [1, 2, 3, 4]
+fn set(p: &mut u8) { p.* = 200 }
+fn main() { let a = l4
+ var i: u8 = 1
+ if i < 4 { set(&mut i)
+  print("{a[i]}") } }
+### 80b by a reference held
+let l4: [4]u8 = [1, 2, 3, 4]
+fn main() { let a = l4
+ var i: u8 = 1
+ let p = &mut i
+ p.* = 200
+ print("{a[i]}") }
+### 80c a slice variable's length
+let l4: [4]u8 = [1, 2, 3, 4]
+let l1: [1]u8 = [5]
+fn set(p: &mut []u8) { p.* = l1[..] }
+fn main() { let a = l4
+ var s: []u8 = a[..]
+ if s.len > 3 { set(&mut s)
+  print("{s[3]}") } }
+### 81 a closure changes it
+let l4: [4]u8 = [1, 2, 3, 4]
+fn run(f: &fn()) { f() }
+fn main() { let a = l4
+ var i: u8 = 1
+ run(|| { i = 200 })
+ print("{a[i]}") }
+### 82 the right side changes the variable
+let l4: [4]u8 = [1, 2, 3, 4]
+fn main() { let a = l4
+ var i: u8 = 1
+ if i < { i = 200
+  4 } { print("{a[i]}") } }
+### 82b in an index
+let l4: [4]u8 = [1, 2, 3, 4]
+fn main() { let a = l4
+ var i: u8 = 1
+ if i + { i = 200
+  0 } < 4 { print("{a[i]}") } }
+### 83 divided by nothing
+let l4: [4]u8 = [1, 2, 3, 4]
+fn main() { let a = l4
+ var i: u8 = 3
+ var z: u8 = 0
+ if z == 9 { z = 1 }
+ i /= z
+ print("{a[i]}") }
+### 83b in an index
+let l4: [4]u8 = [1, 2, 3, 4]
+fn no() -> u8 { return 0 }
+fn main() { let a = l4
+ var i: u8 = 3
+ let z = no()
+ if i < 4 { print("{a[i / z]}") } }
+### 84 the next turn
+let l4: [4]u8 = [1, 2, 3, 4]
+fn main() { let a = l4
+ var i: u8 = 0
+ var n: u8 = 0
+ while n < 2 { print("{a[i]} ")
+  i = 200
+  n += 1 } }
+### 85 a part changes
+let l4: [4]u8 = [1, 2, 3, 4]
+struct T { i: u8, s: []u8 }
+fn main() { let a = l4
+ var t = T(1, a[..])
+ if t.i < 4 { t.i = 200
+  print("{a[t.i]}") } }
+### 85b the parts of a tuple
+let l4: [4]u8 = [1, 2, 3, 4]
+let l1: [1]u8 = [5]
+struct T { i: u8, s: []u8 }
+fn main() { let a = l4
+ var t = T(1, a[..])
+ if t.s.len > 3 { t.s = l1[..]
+  print("{t.s[3]}") } }
+### 86 two calls
+let l4: [4]u8 = [1, 2, 3, 4]
+fn at(a: []u8, i: u8) { print("{a[i]} ") }
+fn main() { let a = l4
+ at(a[..], 1)
+ at(a[..], 200) }
+### 86b two calls, a shorter slice
+let l4: [4]u8 = [1, 2, 3, 4]
+fn at(a: []u8) { print("{a[3]} ") }
+fn main() { let a = l4
+ at(a[..])
+ at(a[..1]) }
+### 86c calls itself
+let l4: [4]u8 = [1, 2, 3, 4]
+fn at(a: []u8, i: u8) { print("{a[i]} ")
+ if i < 9 { at(a, i + 5) } }
+fn main() { let a = l4
+ at(a[..], 1) }

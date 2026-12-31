@@ -1,0 +1,183 @@
+diff --git a/self/common/src/mem.ku b/self/common/src/mem.ku
+index 7952ea5..913c975 100644
+--- a/self/common/src/mem.ku
++++ b/self/common/src/mem.ku
+@@ -1,12 +1,12 @@
+-// Memory: an arena of the library (lib/arena.ku), and what only the compiler needs on top of it: code
++// Memory: like an arena of the library (lib/arena.ku), but with what only the compiler needs: code
+ // that grows behind what stays, a look at the stack, and how much was left at least. What stays
+ // (`keep`) grows up from the start, what a function needs (`take`) down from the end. Both share one
+ // room, as nobody knows before how much each of them will be.
+ use os
+ use say
+-use arena
+ 
+-var pool: arena.Arena
++struct Room { low: usize, high: usize }
++var pool: Room
+ var first: usize                  // where it begins
+ pub var least: usize
+ // Bytes that grow behind what stays: the code of the function at hand.
+@@ -64,7 +64,7 @@ pub fn words(from: usize) -> []mut u16 from static { return unsafe { &mut (from
+ pub fn next() -> *u8 {
+     let p = pool.low as *u8
+     pool.low += 2
+-    if arena.left(&pool) < 64 { room() }
++    if free() < 64 { room() }
+     return p
+ }
+ // Gives the last of what was kept back.
+@@ -91,21 +91,27 @@ pub fn over() -> u32 {
+ // The two ends, for `at`, and what is between them.
+ pub fn here() -> usize { return pool.low }
+ pub fn top() -> usize { return pool.high }
+-pub fn free() -> usize { return arena.left(&pool) }
++pub fn free() -> usize { return pool.high - pool.low }
+ pub fn at(k: usize) -> *u8 { return k as *u8 }
+ pub fn begin() -> usize { return first }
+ 
+ // ---- giving back ----
+ // All that is taken from here on, until the mark goes, unless it is let stay.
+-pub fn mark() -> arena.Mark { return unsafe { arena.mark(&mut pool) } }
++pub own struct Mark { was: usize } drop back from unsafe take
++pub fn mark() -> Mark { return Mark(pool.high) }
++pub fn back(m: Mark) {
++    let Mark(h) = m
++    pool.high = h
++}
++pub fn stay(m: Mark) { let Mark(_) = m }
+ // The code at hand comes down with it.
+-pub own struct Kept { of: arena.Kept } drop forget from unsafe keep
+-pub fn kept() -> Kept { return unsafe { Kept(arena.kept(&mut pool)) } }
++pub own struct Kept { was: usize } drop forget from unsafe keep
++pub fn kept() -> Kept { return Kept(pool.low) }
+ pub fn forget(k: Kept) {
+-    let Kept(a) = k
++    let Kept(l) = k
+     let was = pool.low
+-    arena.forget(a)
+-    down(was - pool.low)
++    pool.low = l
++    down(was - l)
+ }
+ // Where the memory for one function begins, on both sides. A mistake leads back into main without
+ // anything being dropped, so this is not up to a value.
+@@ -125,7 +131,7 @@ pub fn numbers(k: usize) -> []mut u16 from static { return unsafe { &mut (take(k
+ pub fn spare(k: usize) -> *u8 {
+     let m = mark()
+     take(k)
+-    arena.back(m)
++    back(m)
+     return (pool.low + n) as *u8
+ }
+ // Takes all from behind the variables of the stage, but for a stack of `keep` bytes. A function
+@@ -133,7 +139,8 @@ pub fn spare(k: usize) -> *u8 {
+ pub fn start(keep: usize, below: usize) {
+     let got = os.memory(keep)
+     if got.len == 0 { say.bad("out of memory") }
+-    unsafe { pool = arena.new(got) }
++    let p = (&got[0]) as usize
++    pool = Room(p, p + got.len)
+     first = pool.low
+     stack = pool.high + below
+     under = below
+diff --git a/self/decl/src/value.ku b/self/decl/src/value.ku
+index 9e71f58..49c40d3 100644
+--- a/self/decl/src/value.ku
++++ b/self/decl/src/value.ku
+@@ -2,7 +2,6 @@
+ // into its own file. A list says whose they are: the number of the variable, how many bytes there are,
+ // and which functions they lead to, how many of them first.
+ use mem
+-use arena
+ use lex
+ use spot
+ use token
+@@ -54,7 +53,7 @@ fn elements(t: u8, most: u16) -> u16 {
+         // Nothing of it is needed once it is written.
+         let nodes = mem.mark()
+         data(sy.to(t))
+-        arena.back(nodes)
++        mem.back(nodes)
+         i += 1
+         if !lex.eat(',') { break }
+     }
+diff --git a/self/front/src/ops.ku b/self/front/src/ops.ku
+index b002162..cfa7d17 100644
+--- a/self/front/src/ops.ku
++++ b/self/front/src/ops.ku
+@@ -104,7 +104,7 @@ pub fn cast(x: Shared<fr.Node>, ty: u8) -> Shared<fr.Node> {
+     var from = sy.INT
+     if n.ty != fr.LIT { from = make.kind(n) }
+     if make.lent(n) != 0 {
+-        if sy.has_owner(sy.to(n.ty)) { spot.bad(why.THE_ADDRESS_OF) }
++        if n.op == fr.ADDR && sy.has_owner(sy.to(n.ty)) { spot.bad(why.THE_ADDRESS_OF) }
+         // Where a text starts.
+         n = if n.op == fr.ADDR && n.a.op == fr.DEREF && n.a.a.op == fr.STR && n.a.val == 0 { n.a.a } else { make.taken_as(kinds.ptr(sy.to(n.ty)), n) }
+     }
+diff --git a/self/gen2/src/gen.ku b/self/gen2/src/gen.ku
+index 6d1c99b..bcda945 100644
+--- a/self/gen2/src/gen.ku
++++ b/self/gen2/src/gen.ku
+@@ -2,7 +2,6 @@
+ // registers already is used again.
+ use fun
+ use mem
+-use arena
+ use say
+ use tree
+ use piece
+@@ -420,7 +419,7 @@ fn best(site: u8, n: u8, o: u8, a: Shared<tree.Ex>, b: Shared<tree.Ex>) -> bool
+                 cost = c
+                 first = s.last.next
+                 snap(e)
+-                arena.stay(m)
++                mem.stay(m)
+             }
+         }
+         back(s)
+@@ -433,11 +432,11 @@ fn best(site: u8, n: u8, o: u8, a: Shared<tree.Ex>, b: Shared<tree.Ex>) -> bool
+     mem.forget(snaps)
+     if wins == 0 { return !live }
+     if wins == 1 {
+-        arena.stay(nodes)
++        mem.stay(nodes)
+         return true
+     }
+     // Once more, without what the others left in the memory.
+-    arena.back(nodes)
++    mem.back(nodes)
+     depth += 1
+     let r = try_(site, which, o, a, b)
+     depth -= 1
+@@ -2259,7 +2258,7 @@ fn turns(s: &tree.Loop, over: Option<Shared<ins.Ins>>, first: bool) {
+         }
+         let nodes = mem.mark()
+         if turn(s, &mut t, u16(mem.top())) {
+-            arena.stay(nodes)
++            mem.stay(nodes)
+             return
+         }
+         t.pass += 1
+diff --git a/self/parse/src/stmt.ku b/self/parse/src/stmt.ku
+index f7cc6b6..8d4f472 100644
+--- a/self/parse/src/stmt.ku
++++ b/self/parse/src/stmt.ku
+@@ -1,6 +1,5 @@
+ // Statements, and the body of a function.
+ use mem
+-use arena
+ use lex
+ use spot
+ use token
+@@ -423,8 +422,8 @@ fn cases(m: Shared<Left>, r: Shared<fr.Match>, keys: &mut make.Items, binds: &mu
+                     if let Some(n) = before.newest { n.more = None }
+                     binds.* = first
+                     if let Some(l) = first.last { l.next = None }
+-                    arena.back(nodes)
+-                } else { arena.stay(nodes) }
++                    mem.back(nodes)
++                } else { mem.stay(nodes) }
+                 if sy.niche(t) == 0 { to = Some(fr.constant(sy.U8, u16(v.ty))) } else if sy.values(v) == None {
+                     // Only 0 has a number.
+                     to = Some(make.word(0))

@@ -1,0 +1,18 @@
+use con
+use os
+use tty
+use proc
+var big: [32768]u8
+fn main() {
+    for p in &mut big { p.* = '.' }
+    let e = os.stderr()
+    match os.write(&e, &big) { Ok(n) => print("\nos.write {n}\n"), Err(x) => print("\nos.write error {x}\n") }
+    con.write(&big)
+    print("\ncon.write {big.len}\n")
+    tty.write(&big)
+    print("\ntty.write\n")
+    con.write(big[..32767])
+    print("\ncon.write of one less\n")
+    match tty.read(&mut big) { Ok(n) => print("tty.read {n}\n"), Err(x) => print("tty.read error {x}\n") }
+    match tty.read(&mut big[..32767]) { Ok(n) => print("tty.read of one less {n}\n"), Err(x) => print("tty.read error {x}\n") }
+}

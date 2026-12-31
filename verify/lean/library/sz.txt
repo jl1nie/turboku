@@ -1,0 +1,49 @@
+### 大きさ
+use os
+fn main() { print("{sizeof(os.Stat)}") }
+### マークを普通のファイルで組み立てる
+use arena
+use room
+struct N { a: u16, b: u16 } new unsafe room.take
+fn main() {
+ room.start()
+ let m = room.mark()
+ let arena.Mark(p, h) = m }
+@ room
+use arena
+var nodes: arena.Arena
+var mem: [200]u8
+pub fn start() { nodes = unsafe { arena.new(&mut mem) } }
+pub fn take(n: usize) -> *u8 { return arena.take(&mut nodes, n) }
+pub fn mark() -> arena.Mark { return unsafe { arena.mark(&mut nodes) } }
+### 印の番号を読む
+use arena
+use room
+struct N { a: u16, b: u16 } new unsafe room.take
+fn main() {
+ room.start()
+ let m = room.mark()
+ print("{m.was}") }
+@ room
+use arena
+var nodes: arena.Arena
+var mem: [200]u8
+pub fn start() { nodes = unsafe { arena.new(&mut mem) } }
+pub fn take(n: usize) -> *u8 { return arena.take(&mut nodes, n) }
+pub fn mark() -> arena.Mark { return unsafe { arena.mark(&mut nodes) } }
+### アリーナを2度始める
+use arena
+use room
+struct N { a: u16, b: u16 } new unsafe room.take
+fn main() {
+ room.start()
+ let x = new N(1, 2)
+ room.start()
+ let y = new N(7, 8)
+ print("{x.a} {y.a}") }
+@ room
+use arena
+var nodes: arena.Arena
+var mem: [200]u8
+pub fn start() { nodes = unsafe { arena.new(&mut mem) } }
+pub fn take(n: usize) -> *u8 { return arena.take(&mut nodes, n) }

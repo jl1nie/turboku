@@ -1,0 +1,8 @@
+use proc
+use os
+var big: [32768]u8
+let args: [1][]u8 = ["echo"]
+fn main() {
+    let c = proc.guide(&args)
+    if let Ok(ref k) = c { match proc.read(k, &mut big) { Ok(n) => print("read {n}"), Err(e) => print("error {e}") } } else { print("none") }
+}

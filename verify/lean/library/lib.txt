@@ -1,0 +1,12 @@
+### all
+use arena
+use con
+use fmt
+use mem
+use names
+use os
+use proc
+use str
+use term
+use tty
+fn main() { print("x {1}") }

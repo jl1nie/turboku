@@ -1,0 +1,66 @@
+use arena
+var nopen: u8
+own struct F { n: u8 } drop shut
+fn shut(f: F) { let F(n) = f
+ nopen -= 1
+ print("close {n} ") }
+fn open(n: u8) -> F { nopen += 1
+ return F(n) }
+fn see(f: &F) -> u8 { return f.n }
+fn eat(f: F) { print("eat ") }
+fn over() { }
+fn begin() { nopen = 0 }
+let ns: [3]u8 = [1, 2, 3]
+%%
+### map block own
+fn t_@(c9: bool) { begin()
+ for f in ns.map(|x| { let y = x + 1
+  let f = open(y)
+  f }) { print("see {see(&f)} ") }
+ print("ok {nopen}") }
+### map block opt own
+fn t_@(c9: bool) { begin()
+ for f in ns.map(|x| { let y = x + 1
+  Some(open(y)) }) { if let Some(g) = f { print("see {see(&g)} ") } }
+ print("ok {nopen}") }
+### map plain own
+fn t_@(c9: bool) { begin()
+ for f in ns.map(|x| open(x)) { print("see {see(&f)} ") }
+ print("ok {nopen}") }
+### filter map block
+fn t_@(c9: bool) { begin()
+ for f in ns.filter_map(|x| { let y = x + 1
+  if y > 2 { return Some(open(y)) }
+  None }) { print("see {see(&f)} ") }
+ print("ok {nopen}") }
+### for_each
+fn t_@(c9: bool) { begin()
+ ns.map(|x| { let y = x + 1
+  open(y) }).for_each(|f| eat(f))
+ print("ok {nopen}") }
+### fold
+fn t_@(c9: bool) { begin()
+ let r = ns.fold(open(9), |a, x| { let y = x + 1
+  eat(a)
+  open(y) })
+ print("see {see(&r)} ")
+ print("ok {nopen}") }
+### map block array
+fn t_@(c9: bool) { begin()
+ for f in ns.map(|x| { let y = x + 1
+  (y, open(y)) }) { print("see {f.0} ") }
+ print("ok {nopen}") }
+### map id
+fn t_@(c9: bool) { begin()
+ for f in ns.map(|x| open(x)).map(|f| f) { print("see {see(&f)} ") }
+ print("ok {nopen}") }
+### map filter id
+fn t_@(c9: bool) { begin()
+ for f in ns.map(|x| open(x)).filter(|f| f.n > 1) { print("see {see(&f)} ") }
+ print("ok {nopen}") }
+### let in block
+fn t_@(c9: bool) { begin()
+ for f in ns.map(|x| { let g = open(x)
+  let y = x + 1
+  g }) { print("see {see(&f)} ") }
+ print("ok {nopen}") }

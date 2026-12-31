@@ -1,0 +1,255 @@
+diff --git a/src/fuzix.rs b/src/fuzix.rs
+index 46bca8a..a4681ac 100644
+--- a/src/fuzix.rs
++++ b/src/fuzix.rs
+@@ -292,6 +292,71 @@ struct Mem {
+     sp: u16,
+     fences: Option<Box<Fences>>,
+     device: Option<Vec<Use>>,
++    watch: Option<Box<Watch>>,
++}
++/// Scratch: what still leads to memory that an arena got back, and who reads it.
++#[derive(Clone)]
++pub struct Watch { pub pool: u16, pub names: Vec<(u16, String)>, pub stage: String, pub vars: (u16, u16), pc: u16, s: u16, was: [u16; 2], first: u16, top: u16, old: Vec<bool>, by: Vec<u16>, start: Vec<bool> }
++pub static SYMS: std::sync::Mutex<BTreeMap<String, Watch>> = std::sync::Mutex::new(BTreeMap::new());
++pub static FOUND: std::sync::Mutex<BTreeMap<String, (usize, usize)>> = std::sync::Mutex::new(BTreeMap::new());
++impl Watch {
++    pub fn new(stage: &str, syms: &std::collections::HashMap<String, u16>, vars: (u16, u16)) -> Watch {
++        let mut names: Vec<(u16, String)> = syms.iter().map(|(n, a)| (*a, n.clone())).collect();
++        names.sort();
++        Watch { pool: *syms.iter().find(|(n, _)| n.ends_with("mem.pool")).unwrap().1, names, stage: stage.into(), vars, pc: 0, s: 0, was: [0; 2], first: 0, top: 0, old: vec![false; 65536], by: vec![0; 65536], start: vec![false; 65536] }
++    }
++    fn name(&self, a: u16) -> String {
++        let i = self.names.partition_point(|n| n.0 <= a);
++        if i == 0 { return format!("{a:04x}") }
++        let (b, n) = &self.names[i - 1];
++        format!("{n}+{}", a - b)
++    }
++    fn short(&self, a: u16) -> String { let n = self.name(a); n.split('+').next().unwrap().into() }
++    fn callers(&self, ram: &[u8; 65536], n: usize) -> String {
++        let mut l = vec![self.short(self.pc)];
++        let mut a = self.s as usize;
++        while l.len() < n && a < self.s as usize + 700 && a < 65000 {
++            let w = (ram[a] as usize) << 8 | ram[a + 1] as usize;
++            if w > 0x100 && w < self.vars.0 as usize && (ram[w - 3] == 0xbd || ram[w - 3] == 0x17 || ram[w - 2] == 0x8d || ram[w - 2] == 0xad) {
++                let n = self.short(w as u16);
++                if l.last() != Some(&n) { l.push(n) }
++                a += 1
++            }
++            a += 1
++        }
++        l.join("<")
++    }
++    fn say(&self, t: String, n: usize) { let mut f = FOUND.lock().unwrap(); let e = f.entry(format!("{} {t}", self.stage)).or_default(); e.0 += 1; e.1 = e.1.max(n) }
++    fn look(&mut self, ram: &[u8; 65536], pc: u16, s: u16) {
++        self.pc = pc;
++        self.s = s;
++        let word = |a: usize| (ram[a] as u16) << 8 | ram[a + 1] as u16;
++        let now = [word(self.pool as usize), word(self.pool as usize + 2)];
++        if now == self.was { return }
++        let [l, h] = std::mem::replace(&mut self.was, now);
++        if self.first == 0 || now[1] > self.top { if now[1] != 0 && now[0] != 0 { self.first = now[0]; self.top = now[1] } return }
++        if now[1] < h { self.start[now[1] as usize] = true }
++        if now[0] > l { self.start[l as usize] = true }
++        for (from, to, low) in [(h, now[1], false), (now[0], l, true)] {
++            if to <= from { continue }
++            // What goes is no memory of anybody now.
++            for a in from..to { self.old[a as usize] = true }
++            let who = self.callers(ram, 5);
++            let k = if low { "kept" } else { "taken" };
++            self.say(format!("back {k} {who}"), (to - from) as usize);
++            let mut at = |r: std::ops::Range<usize>, what: &str| for a in r {
++                let w = word(a);
++                if w >= from && w < to && !self.old[a] && self.by[a] != 0 && self.by[a] == self.by[a + 1] && self.start[w as usize] && a != self.pool as usize && a != self.pool as usize + 2 {
++                    let of = if what == "G" { self.name(a as u16) } else { format!("{} by {}", what, self.short(self.by[a])) };
++                    self.say(format!("left {k} {} : {of}", who.split('<').take(3).collect::<Vec<_>>().join("<")), 0)
++                }
++            };
++            at(self.names[0].0 as usize..self.vars.0 as usize + self.vars.1 as usize, "G");
++            at(now[1] as usize..self.top as usize, "N");
++            at(self.first as usize..now[0] as usize, "K");
++            for a in from..to { self.start[a as usize] = false }
++        }
++    }
+ }
+ impl Mem {
+     fn text(&self, a: u16) -> Result<String, u16> {
+@@ -336,6 +401,7 @@ impl Bus for Mem {
+         {
+             self.bad.get_or_insert((a, false));
+         }
++        if let Some(w) = &self.watch && w.old[a as usize] { w.say(format!("read {} {}", if a >= w.was[1] { "above" } else if a < w.was[0] { "below" } else { "free" }, w.callers(&self.ram, 4)), 0) }
+         self.ram[a as usize]
+     }
+     fn write(&mut self, a: u16, v: u8) {
+@@ -357,6 +423,7 @@ impl Bus for Mem {
+             self.bad.get_or_insert((a, true));
+             return;
+         }
++        if let Some(w) = &mut self.watch { if w.old[a as usize] && a < w.was[1] && a >= w.was[0] + 200 { w.say(format!("wrote free {}", w.callers(&self.ram, 4)), 0) } w.old[a as usize] = false; w.by[a as usize] = w.pc }
+         self.ram[a as usize] = v
+     }
+ }
+@@ -368,7 +435,7 @@ impl World {
+     /// what the program gave to _exit, or the function returned.
+     pub fn run(&mut self, i: &Image, f: Option<&str>, args: &[&str], max: u64) -> Result<End, String> {
+         // Nobody clears what a program does not say it needs.
+-        let mut p = Proc { id: 1, parent: 0, m: Mem { ram: Box::new([0xa5; 65536]), bad: None, sp: 0, fences: self.fences.then(|| Box::new(Fences { said: [0; 16], at: Box::new([false; 65536]) })), device: self.device.clone() }, cpu: Cpu::default(), open: vec![], end: 0, over: None, signal: 0, deaf: false };
++        let mut p = Proc { id: 1, parent: 0, m: Mem { ram: Box::new([0xa5; 65536]), bad: None, sp: 0, fences: self.fences.then(|| Box::new(Fences { said: [0; 16], at: Box::new([false; 65536]) })), device: self.device.clone(), watch: SYMS.lock().unwrap().get(args.first().copied().unwrap_or("")).cloned().map(Box::new) }, cpu: Cpu::default(), open: vec![], end: 0, over: None, signal: 0, deaf: false };
+         p.open = [Open::In, Open::Out, Open::Err].map(|to| {
+             let read = matches!(to, Open::In);
+             Some(Rc::new(RefCell::new(Handle { to, read, write: !read, append: false })))
+@@ -1033,7 +1100,9 @@ fn stack(m: &mut Mem, cpu: &mut Cpu, args: &[&str]) {
+ /// One instruction.
+ fn step(p: &mut Proc) -> Result<(), String> {
+     let pc = p.cpu.pc;
++    if let Some(w) = &mut p.m.watch { w.pc = pc; w.s = p.cpu.s }
+     p.cpu.step(&mut p.m).map_err(|e| e.to_string())?;
++    if let Some(mut w) = p.m.watch.take() { w.look(&p.m.ram, pc, p.cpu.s); p.m.watch = Some(w) }
+     match p.m.bad.take() {
+         Some((a, w)) => Err(format!("the instruction at ${pc:04x} {} ${a:04x}, which is not the program's memory", if w { "writes" } else { "reads" })),
+         None => Ok(()),
+diff --git a/src/moves.rs b/src/moves.rs
+index 36bfce0..9a77427 100644
+--- a/src/moves.rs
++++ b/src/moves.rs
+@@ -28,6 +28,7 @@ pub(crate) fn check(f: &mut FnCx, body: &mut Vec<TS>, me: usize) -> Res<Vec<bool
+     let bodies = trace::all(f, body);
+     bodies.iter().enumerate().try_for_each(|(n, t)| own::check(f, t, n, &mut plan))?;
+     crate::safe::views::all(f, &bodies, me, &plan);
++    crate::safe::young::tell(f, &bodies, me, &plan);
+     let Plan { acts, whole, bodies: _ } = plan;
+     // What drops a type would call itself without an end.
+     if let Some(v) = acts.values().flatten().find_map(|a| match a { Act::Drop(v) | Act::DropIf(_, v) if f.vars[*v].param && f.vars[*v].level == 0 => Some(*v), _ => None }.filter(|v| matches!(f.res(&f.vars[*v].ty), Ty::Struct(i, _) if f.cx.structs[i].drop == Some(me)))) {
+diff --git a/src/safe/mod.rs b/src/safe/mod.rs
+index ebbe274..e141f74 100644
+--- a/src/safe/mod.rs
++++ b/src/safe/mod.rs
+@@ -13,3 +13,4 @@ pub(crate) mod trace;
+ pub(crate) mod types;
+ pub(crate) mod views;
+ mod who;
++pub(crate) mod young;
+diff --git a/tests/selfhost.rs b/tests/selfhost.rs
+index 87c6f54..480249c 100644
+--- a/tests/selfhost.rs
++++ b/tests/selfhost.rs
+@@ -72,10 +72,14 @@ struct Stages {
+ fn compiler() -> &'static (Stages, BTreeMap<String, Vec<u8>>) {
+     static C: OnceLock<(Stages, BTreeMap<String, Vec<u8>>)> = OnceLock::new();
+     C.get_or_init(|| {
+-        let stage = |n: &str| Image::fuzix(Project::open(&home().join("self").join(n)).unwrap().build(&small()).unwrap().code);
++        let stage = |n: &str| {
++            let i = Project::open(&std::env::var("STAGES").map_or_else(|_| home(), |p| p.into()).join("self").join(n)).unwrap().build(&small()).unwrap();
++            if std::env::var("STALE").is_ok() && i.syms.keys().any(|k| k.ends_with("mem.pool")) { ku::fuzix::SYMS.lock().unwrap().insert(format!("ku-{n}"), ku::fuzix::Watch::new(n, &i.syms, i.bss)); }
++            Image::fuzix(i.code)
++        };
+         let mut d = BTreeMap::new();
+         for f in ["self/lib", "targets/fuzix", "lib"] {
+-            for e in std::fs::read_dir(home().join(f)).unwrap() {
++            for e in std::fs::read_dir(input().join(f)).unwrap() {
+                 let p = e.unwrap().path();
+                 if p.extension().is_some_and(|e| e == "ku") {
+                     d.insert(format!("lib/{}", p.file_name().unwrap().to_str().unwrap()), std::fs::read(&p).unwrap());
+@@ -166,7 +170,7 @@ fn same(name: &str, src: &str, args: &[&str]) {
+     }
+ }
+ /// The two files of the example with nodes.
+-fn slope() -> [String; 2] { ["main", "trees"].map(|f| std::fs::read_to_string(home().join(format!("examples/slope/src/{f}.ku"))).unwrap()) }
++fn slope() -> [String; 2] { ["main", "trees"].map(|f| std::fs::read_to_string(input().join(format!("examples/slope/src/{f}.ku"))).unwrap()) }
+ #[test]
+ fn examples() {
+     for f in ["hello", "files", "copy"] {
+@@ -2578,7 +2582,7 @@ fn sources(n: &str) -> Vec<(String, String)> {
+     let folders = if n == "tku" { vec![n.to_string()] } else { vec![format!("self/{n}"), "self/common".into()] };
+     let folders = if n == "decl" || n == "parse" || n == "borrow" { [folders, vec!["self/front".into()]].concat() } else { folders };
+     for d in folders {
+-        for e in std::fs::read_dir(home().join(d).join("src")).unwrap() {
++        for e in std::fs::read_dir(input().join(d).join("src")).unwrap() {
+             let p = e.unwrap().path();
+             if p.extension().is_some_and(|e| e == "ku") {
+                 files.push((p.file_stem().unwrap().to_str().unwrap().to_string(), std::fs::read_to_string(&p).unwrap()))
+@@ -2683,7 +2687,7 @@ fn the_stack_is_asked_for() {
+             let files = sources(n);
+             // What it says there itself.
+             let below = files[0].1.lines().filter_map(|l| l.trim().strip_prefix("mem.start(")?.strip_suffix(')')?.split_once(", ")?.1.parse::<i32>().ok()).min().unwrap();
+-            let rust = Project::open(&home().join("self").join(n)).unwrap().build(&Options { inline: Inline::Small, ..small() }).unwrap().list();
++            let rust = Project::open(&std::env::var("STAGES").map_or_else(|_| home(), |p| p.into()).join("self").join(n)).unwrap().build(&Options { inline: Inline::Small, ..small() }).unwrap().list();
+             let files: Vec<_> = files.iter().map(|(n, t)| (n.as_str(), t.as_str())).collect();
+             let own = String::from_utf8(listed(n, &files, 2)["out.lst"].clone()).unwrap();
+             for (who, text) in [("by the Rust version", rust), ("by itself with -O2", own)] {
+@@ -3098,3 +3102,29 @@ fn main() {
+         assert!(e.starts_with(&format!("m.ku:{line}:")), "{src}: {e}")
+     }
+ }
++
++#[test]
++fn stale() {
++    let n = std::env::var("STALE").unwrap();
++    if let Some(f) = n.strip_prefix("@") {
++        for c in std::fs::read_to_string(f).unwrap().split("### ").skip(1) {
++            ku::fuzix::FOUND.lock().unwrap().clear();
++            let (n, t) = c.split_once('\n').unwrap();
++            let rust = ku::compile_for(t, &small(), project::target("fuzix").unwrap()).map_or_else(|e| format!("{e:?}"), |i| format!("{:?}", run(&i, &["x"])));
++            let r = with_free(&compiler().0, &[("main", t)], 1);
++            println!("### {n}\n  rust {rust}\n  ku   {:?}", r.map(|r| run(&r.0, &["x"])));
++            for (t, (k, _)) in ku::fuzix::FOUND.lock().unwrap().iter() { if t.contains("wrote") || t.contains("fr.fun") || t.contains(" read free") { println!("  {t} | {k}") } }
++        }
++        return
++    }
++    for n in n.split(' ') {
++        let files = if n == "slope" { slope().into_iter().zip(["slope", "trees"]).map(|(t, n)| (n.to_string(), t)).collect() } else { sources(n) };
++        let files: Vec<_> = files.iter().map(|(n, t)| (n.as_str(), t.as_str())).collect();
++        for level in [1, 2] {
++            let r = with_free(&compiler().0, &files, level);
++            eprintln!("{n} {level} {:?}", r.map(|r| { use std::hash::{Hash, Hasher}; let mut h = std::hash::DefaultHasher::new(); if let Ok(d) = std::env::var("OUTDIR") { std::fs::write(format!("{d}-{n}-{level}"), &r.0.code).unwrap() } r.0.code.hash(&mut h); (r.0.code.len(), h.finish() % 1000000, r.2) }));
++        }
++    }
++    for (t, (k, m)) in ku::fuzix::FOUND.lock().unwrap().iter() { println!("{t} | {k} {m}") }
++}
++fn input() -> std::path::PathBuf { std::env::var("INPUT").map_or_else(|_| home(), |p| p.into()) }
+diff --git a/src/safe/young.rs b/src/safe/young.rs
+new file mode 100644
+index 0000000..46750c7
+--- /dev/null
++++ b/src/safe/young.rs
+@@ -0,0 +1,39 @@
++//! Scratch: calls, stores of what leads to nodes, and marks, one line each.
++use super::trace::{Do, Part, Place, Root, Step, Trace, Who};
++use super::{own::Plan, types};
++use crate::sema::{FnCx, Ty};
++pub(crate) fn tell(f: &FnCx, bodies: &[Trace], me: usize, plan: &Plan) {
++    if std::env::var("KU_YOUNG").is_err() { return }
++    let cx = &*f.cx;
++    let name = |g: usize| cx.fn_name(g);
++    let leads = |t: &Ty| -> Vec<String> {
++        let mut out = std::collections::BTreeSet::new();
++        fn go(cx: &crate::sema::Cx, t: &Ty, seen: &mut Vec<Ty>, out: &mut std::collections::BTreeSet<usize>) {
++            if seen.contains(t) { return } seen.push(t.clone());
++            if let Ty::Ref(r) = t && let Ty::Struct(i, _) | Ty::Enum(i, _) = &**r { let _ = i; if let Some(n) = types::nodes(t) { out.extend(types::room(cx, n)) } }
++            match t { Ty::Ref(_) => (), Ty::Ptr(_) => (), Ty::Arr(_, a) | Ty::List(_, a) | Ty::Slice(a, _) | Ty::Lent(a, _) => go(cx, a, seen, out),
++              Ty::Struct(i, a) => cx.structs[*i].fields.iter().for_each(|x| go(cx, &crate::sema::subst(&x.1, a), seen, out)),
++              Ty::Enum(i, a) => cx.enums[*i].variants.iter().flat_map(|v| &v.1).for_each(|x| go(cx, &crate::sema::subst(x, a), seen, out)), _ => () }
++        }
++        go(cx, t, &mut vec![], &mut out);
++        out.into_iter().map(name).collect()
++    };
++    for (l, t) in bodies.iter().enumerate() {
++        println!("F {} {l}", name(me));
++        for (i, e) in t.evs.iter().enumerate() {
++            let put = |p: &Place, how: &str| {
++                let to = leads(&p.ty);
++                let node = p.way.iter().rev().find(|w| w.0 == Step::To && matches!(w.1, Ty::Ref(_)));
++                let at = match (node, p.root) { (Some(n), _) => format!("N {}", cx.show(&n.1)), (_, Root::Global(g)) => format!("G {}", cx.globals[g].0), (_, Root::Var(v)) if p.way.iter().any(|w| w.0 == Step::To) => format!("O {}", f.vars.get(v).map_or("?", |x| &x.name)), _ => return };
++                println!("P {i} {} {how} {at} : {} : {} : {}", e.line, cx.show(&p.ty), to.join(","), p.way.iter().map(|w| match w.0 { Step::Part(a, b) => format!(".{a}-{b}"), Step::Elem => ".@".into(), Step::To => ".*".into(), Step::In(k, n) => format!(".{k}/{n}") }).collect::<String>())
++            };
++            match &e.what {
++                Do::Put(p, _) => put(p, "put"), Do::Swap(_, p, _) => put(p, "swap"), Do::Fill(p, _) => println!("P {i} {} fill NEW {} : : :", e.line, cx.show(&p.ty)),
++                Do::Def(v, ps) => for p in ps { if let Part::Lend(p, true) = p { put(p, "lend") } let _ = v; },
++                Do::Call(r, w, _) => println!("C {i} {} {} v{r}", e.line, match w { Who::Fn(g) => name(*g), _ => "VALUE".into() }),
++                _ => (),
++            }
++            if let Some(b) = plan.bodies.get(l) { for v in &b[i].0 { println!("D {i} {} {}", e.line, cx.show(&t.types[*v])) } }
++        }
++    }
++}

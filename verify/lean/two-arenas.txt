@@ -1,0 +1,4382 @@
+use arena
+use mem
+fn begin() { }
+fn over() { }
+var bad: bool
+%%
+### direct N
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = mark_@()
+ let n = new N_@(5)
+ arena.back(m)
+ let z = new N_@(7)
+ print("{n.v}")
+ }
+### direct N 1
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 1
+ let m = mark_@()
+ let n = new N_@(5)
+ arena.back(m)
+ let z = new N_@(7)
+ print("{n.v}")
+ }
+### direct N clo
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = mark_@()
+ let first = new N_@(5)
+ var k = first
+ runc_@(|| { k = new N_@(5) })
+ arena.back(m)
+ let z = new N_@(7)
+ print("{k.v}")
+ }
+### direct N made
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn mk_@() -> Shared<N_@> { return new N_@(5) }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = mark_@()
+ let k = mk_@()
+ arena.back(m)
+ let z = new N_@(7)
+ print("{k.v}")
+ }
+### direct M
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = mark_@()
+ let n = new M_@(5)
+ arena.back(m)
+ let z = new M_@(7)
+ print("{n.v}")
+ }
+### direct M 1
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 1
+ let m = mark_@()
+ let n = new M_@(5)
+ arena.back(m)
+ let z = new M_@(7)
+ print("{n.v}")
+ }
+### direct M clo
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = mark_@()
+ let first = new M_@(5)
+ var k = first
+ runc_@(|| { k = new M_@(5) })
+ arena.back(m)
+ let z = new M_@(7)
+ print("{k.v}")
+ }
+### direct M made
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn mk_@() -> Shared<M_@> { return new M_@(5) }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = mark_@()
+ let k = mk_@()
+ arena.back(m)
+ let z = new M_@(7)
+ print("{k.v}")
+ }
+### direct C
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = mark_@()
+ let n = new C_@(5)
+ arena.back(m)
+ let z = new C_@(7)
+ print("{n.v}")
+ }
+### direct C 1
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 1
+ let m = mark_@()
+ let n = new C_@(5)
+ arena.back(m)
+ let z = new C_@(7)
+ print("{n.v}")
+ }
+### direct C clo
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = mark_@()
+ let first = new C_@(5)
+ var k = first
+ runc_@(|| { k = new C_@(5) })
+ arena.back(m)
+ let z = new C_@(7)
+ print("{k.v}")
+ }
+### direct C made
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn mk_@() -> Shared<C_@> { return new C_@(5) }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = mark_@()
+ let k = mk_@()
+ arena.back(m)
+ let z = new C_@(7)
+ print("{k.v}")
+ }
+### direct T
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = mark_@()
+ let n = new T_@(5)
+ arena.back(m)
+ let z = new T_@(7)
+ print("{n.v}")
+ }
+### direct T 1
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 1
+ let m = mark_@()
+ let n = new T_@(5)
+ arena.back(m)
+ let z = new T_@(7)
+ print("{n.v}")
+ }
+### direct T clo
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = mark_@()
+ let first = new T_@(5)
+ var k = first
+ runc_@(|| { k = new T_@(5) })
+ arena.back(m)
+ let z = new T_@(7)
+ print("{k.v}")
+ }
+### direct T made
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn mk_@() -> Shared<T_@> { return new T_@(5) }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = mark_@()
+ let k = mk_@()
+ arena.back(m)
+ let z = new T_@(7)
+ print("{k.v}")
+ }
+### of N
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markof_@(&mut trees_@)
+ let n = new N_@(5)
+ arena.back(m)
+ let z = new N_@(7)
+ print("{n.v}")
+ }
+### of N 1
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 1
+ let m = markof_@(&mut trees_@)
+ let n = new N_@(5)
+ arena.back(m)
+ let z = new N_@(7)
+ print("{n.v}")
+ }
+### of N param
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn p_@(a: &mut arena.Arena) { let m = markof_@(a)
+ let n = new N_@(5)
+ arena.back(m)
+ let z = new N_@(7)
+ print("{n.v}") }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ p_@(&mut trees_@)
+ }
+### of N clo
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markof_@(&mut trees_@)
+ let first = new N_@(5)
+ var k = first
+ runc_@(|| { k = new N_@(5) })
+ arena.back(m)
+ let z = new N_@(7)
+ print("{k.v}")
+ }
+### of N made
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn mk_@() -> Shared<N_@> { return new N_@(5) }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markof_@(&mut trees_@)
+ let k = mk_@()
+ arena.back(m)
+ let z = new N_@(7)
+ print("{k.v}")
+ }
+### of M
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markof_@(&mut trees_@)
+ let n = new M_@(5)
+ arena.back(m)
+ let z = new M_@(7)
+ print("{n.v}")
+ }
+### of M 1
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 1
+ let m = markof_@(&mut trees_@)
+ let n = new M_@(5)
+ arena.back(m)
+ let z = new M_@(7)
+ print("{n.v}")
+ }
+### of M param
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn p_@(a: &mut arena.Arena) { let m = markof_@(a)
+ let n = new M_@(5)
+ arena.back(m)
+ let z = new M_@(7)
+ print("{n.v}") }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ p_@(&mut trees_@)
+ }
+### of M clo
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markof_@(&mut trees_@)
+ let first = new M_@(5)
+ var k = first
+ runc_@(|| { k = new M_@(5) })
+ arena.back(m)
+ let z = new M_@(7)
+ print("{k.v}")
+ }
+### of M made
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn mk_@() -> Shared<M_@> { return new M_@(5) }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markof_@(&mut trees_@)
+ let k = mk_@()
+ arena.back(m)
+ let z = new M_@(7)
+ print("{k.v}")
+ }
+### of C
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markof_@(&mut trees_@)
+ let n = new C_@(5)
+ arena.back(m)
+ let z = new C_@(7)
+ print("{n.v}")
+ }
+### of C 1
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 1
+ let m = markof_@(&mut trees_@)
+ let n = new C_@(5)
+ arena.back(m)
+ let z = new C_@(7)
+ print("{n.v}")
+ }
+### of C param
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn p_@(a: &mut arena.Arena) { let m = markof_@(a)
+ let n = new C_@(5)
+ arena.back(m)
+ let z = new C_@(7)
+ print("{n.v}") }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ p_@(&mut trees_@)
+ }
+### of C clo
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markof_@(&mut trees_@)
+ let first = new C_@(5)
+ var k = first
+ runc_@(|| { k = new C_@(5) })
+ arena.back(m)
+ let z = new C_@(7)
+ print("{k.v}")
+ }
+### of C made
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn mk_@() -> Shared<C_@> { return new C_@(5) }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markof_@(&mut trees_@)
+ let k = mk_@()
+ arena.back(m)
+ let z = new C_@(7)
+ print("{k.v}")
+ }
+### of T
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markof_@(&mut trees_@)
+ let n = new T_@(5)
+ arena.back(m)
+ let z = new T_@(7)
+ print("{n.v}")
+ }
+### of T 1
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 1
+ let m = markof_@(&mut trees_@)
+ let n = new T_@(5)
+ arena.back(m)
+ let z = new T_@(7)
+ print("{n.v}")
+ }
+### of T param
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn p_@(a: &mut arena.Arena) { let m = markof_@(a)
+ let n = new T_@(5)
+ arena.back(m)
+ let z = new T_@(7)
+ print("{n.v}") }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ p_@(&mut trees_@)
+ }
+### of T clo
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markof_@(&mut trees_@)
+ let first = new T_@(5)
+ var k = first
+ runc_@(|| { k = new T_@(5) })
+ arena.back(m)
+ let z = new T_@(7)
+ print("{k.v}")
+ }
+### of T made
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn mk_@() -> Shared<T_@> { return new T_@(5) }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markof_@(&mut trees_@)
+ let k = mk_@()
+ arena.back(m)
+ let z = new T_@(7)
+ print("{k.v}")
+ }
+### of2 N
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markof_@(&mut trees2_@)
+ let n = new N_@(5)
+ arena.back(m)
+ let z = new N_@(7)
+ print("{n.v}")
+ }
+### of2 N 1
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 1
+ let m = markof_@(&mut trees2_@)
+ let n = new N_@(5)
+ arena.back(m)
+ let z = new N_@(7)
+ print("{n.v}")
+ }
+### of2 N param
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn p_@(a: &mut arena.Arena) { let m = markof_@(a)
+ let n = new N_@(5)
+ arena.back(m)
+ let z = new N_@(7)
+ print("{n.v}") }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ p_@(&mut trees2_@)
+ }
+### of2 N clo
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markof_@(&mut trees2_@)
+ let first = new N_@(5)
+ var k = first
+ runc_@(|| { k = new N_@(5) })
+ arena.back(m)
+ let z = new N_@(7)
+ print("{k.v}")
+ }
+### of2 N made
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn mk_@() -> Shared<N_@> { return new N_@(5) }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markof_@(&mut trees2_@)
+ let k = mk_@()
+ arena.back(m)
+ let z = new N_@(7)
+ print("{k.v}")
+ }
+### of2 M
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markof_@(&mut trees2_@)
+ let n = new M_@(5)
+ arena.back(m)
+ let z = new M_@(7)
+ print("{n.v}")
+ }
+### of2 M 1
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 1
+ let m = markof_@(&mut trees2_@)
+ let n = new M_@(5)
+ arena.back(m)
+ let z = new M_@(7)
+ print("{n.v}")
+ }
+### of2 M param
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn p_@(a: &mut arena.Arena) { let m = markof_@(a)
+ let n = new M_@(5)
+ arena.back(m)
+ let z = new M_@(7)
+ print("{n.v}") }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ p_@(&mut trees2_@)
+ }
+### of2 M clo
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markof_@(&mut trees2_@)
+ let first = new M_@(5)
+ var k = first
+ runc_@(|| { k = new M_@(5) })
+ arena.back(m)
+ let z = new M_@(7)
+ print("{k.v}")
+ }
+### of2 M made
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn mk_@() -> Shared<M_@> { return new M_@(5) }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markof_@(&mut trees2_@)
+ let k = mk_@()
+ arena.back(m)
+ let z = new M_@(7)
+ print("{k.v}")
+ }
+### of2 C
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markof_@(&mut trees2_@)
+ let n = new C_@(5)
+ arena.back(m)
+ let z = new C_@(7)
+ print("{n.v}")
+ }
+### of2 C 1
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 1
+ let m = markof_@(&mut trees2_@)
+ let n = new C_@(5)
+ arena.back(m)
+ let z = new C_@(7)
+ print("{n.v}")
+ }
+### of2 C param
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn p_@(a: &mut arena.Arena) { let m = markof_@(a)
+ let n = new C_@(5)
+ arena.back(m)
+ let z = new C_@(7)
+ print("{n.v}") }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ p_@(&mut trees2_@)
+ }
+### of2 C clo
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markof_@(&mut trees2_@)
+ let first = new C_@(5)
+ var k = first
+ runc_@(|| { k = new C_@(5) })
+ arena.back(m)
+ let z = new C_@(7)
+ print("{k.v}")
+ }
+### of2 C made
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn mk_@() -> Shared<C_@> { return new C_@(5) }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markof_@(&mut trees2_@)
+ let k = mk_@()
+ arena.back(m)
+ let z = new C_@(7)
+ print("{k.v}")
+ }
+### of2 T
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markof_@(&mut trees2_@)
+ let n = new T_@(5)
+ arena.back(m)
+ let z = new T_@(7)
+ print("{n.v}")
+ }
+### of2 T 1
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 1
+ let m = markof_@(&mut trees2_@)
+ let n = new T_@(5)
+ arena.back(m)
+ let z = new T_@(7)
+ print("{n.v}")
+ }
+### of2 T param
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn p_@(a: &mut arena.Arena) { let m = markof_@(a)
+ let n = new T_@(5)
+ arena.back(m)
+ let z = new T_@(7)
+ print("{n.v}") }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ p_@(&mut trees2_@)
+ }
+### of2 T clo
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markof_@(&mut trees2_@)
+ let first = new T_@(5)
+ var k = first
+ runc_@(|| { k = new T_@(5) })
+ arena.back(m)
+ let z = new T_@(7)
+ print("{k.v}")
+ }
+### of2 T made
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn mk_@() -> Shared<T_@> { return new T_@(5) }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markof_@(&mut trees2_@)
+ let k = mk_@()
+ arena.back(m)
+ let z = new T_@(7)
+ print("{k.v}")
+ }
+### r N
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markr_@(R_@(&mut trees_@, 1))
+ let n = new N_@(5)
+ arena.back(m)
+ let z = new N_@(7)
+ print("{n.v}")
+ }
+### r N 1
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 1
+ let m = markr_@(R_@(&mut trees_@, 1))
+ let n = new N_@(5)
+ arena.back(m)
+ let z = new N_@(7)
+ print("{n.v}")
+ }
+### r N clo
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markr_@(R_@(&mut trees_@, 1))
+ let first = new N_@(5)
+ var k = first
+ runc_@(|| { k = new N_@(5) })
+ arena.back(m)
+ let z = new N_@(7)
+ print("{k.v}")
+ }
+### r N made
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn mk_@() -> Shared<N_@> { return new N_@(5) }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markr_@(R_@(&mut trees_@, 1))
+ let k = mk_@()
+ arena.back(m)
+ let z = new N_@(7)
+ print("{k.v}")
+ }
+### r M
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markr_@(R_@(&mut trees_@, 1))
+ let n = new M_@(5)
+ arena.back(m)
+ let z = new M_@(7)
+ print("{n.v}")
+ }
+### r M 1
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 1
+ let m = markr_@(R_@(&mut trees_@, 1))
+ let n = new M_@(5)
+ arena.back(m)
+ let z = new M_@(7)
+ print("{n.v}")
+ }
+### r M clo
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markr_@(R_@(&mut trees_@, 1))
+ let first = new M_@(5)
+ var k = first
+ runc_@(|| { k = new M_@(5) })
+ arena.back(m)
+ let z = new M_@(7)
+ print("{k.v}")
+ }
+### r M made
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn mk_@() -> Shared<M_@> { return new M_@(5) }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markr_@(R_@(&mut trees_@, 1))
+ let k = mk_@()
+ arena.back(m)
+ let z = new M_@(7)
+ print("{k.v}")
+ }
+### r C
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markr_@(R_@(&mut trees_@, 1))
+ let n = new C_@(5)
+ arena.back(m)
+ let z = new C_@(7)
+ print("{n.v}")
+ }
+### r C 1
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 1
+ let m = markr_@(R_@(&mut trees_@, 1))
+ let n = new C_@(5)
+ arena.back(m)
+ let z = new C_@(7)
+ print("{n.v}")
+ }
+### r C clo
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markr_@(R_@(&mut trees_@, 1))
+ let first = new C_@(5)
+ var k = first
+ runc_@(|| { k = new C_@(5) })
+ arena.back(m)
+ let z = new C_@(7)
+ print("{k.v}")
+ }
+### r C made
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn mk_@() -> Shared<C_@> { return new C_@(5) }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markr_@(R_@(&mut trees_@, 1))
+ let k = mk_@()
+ arena.back(m)
+ let z = new C_@(7)
+ print("{k.v}")
+ }
+### r T
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markr_@(R_@(&mut trees_@, 1))
+ let n = new T_@(5)
+ arena.back(m)
+ let z = new T_@(7)
+ print("{n.v}")
+ }
+### r T 1
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 1
+ let m = markr_@(R_@(&mut trees_@, 1))
+ let n = new T_@(5)
+ arena.back(m)
+ let z = new T_@(7)
+ print("{n.v}")
+ }
+### r T clo
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markr_@(R_@(&mut trees_@, 1))
+ let first = new T_@(5)
+ var k = first
+ runc_@(|| { k = new T_@(5) })
+ arena.back(m)
+ let z = new T_@(7)
+ print("{k.v}")
+ }
+### r T made
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn mk_@() -> Shared<T_@> { return new T_@(5) }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markr_@(R_@(&mut trees_@, 1))
+ let k = mk_@()
+ arena.back(m)
+ let z = new T_@(7)
+ print("{k.v}")
+ }
+### c1 N
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(true)
+ let n = new N_@(5)
+ arena.back(m)
+ let z = new N_@(7)
+ print("{n.v}")
+ }
+### c1 N 1
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 1
+ let m = markc_@(true)
+ let n = new N_@(5)
+ arena.back(m)
+ let z = new N_@(7)
+ print("{n.v}")
+ }
+### c1 N clo
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(true)
+ let first = new N_@(5)
+ var k = first
+ runc_@(|| { k = new N_@(5) })
+ arena.back(m)
+ let z = new N_@(7)
+ print("{k.v}")
+ }
+### c1 N made
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn mk_@() -> Shared<N_@> { return new N_@(5) }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(true)
+ let k = mk_@()
+ arena.back(m)
+ let z = new N_@(7)
+ print("{k.v}")
+ }
+### c1 M
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(true)
+ let n = new M_@(5)
+ arena.back(m)
+ let z = new M_@(7)
+ print("{n.v}")
+ }
+### c1 M 1
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 1
+ let m = markc_@(true)
+ let n = new M_@(5)
+ arena.back(m)
+ let z = new M_@(7)
+ print("{n.v}")
+ }
+### c1 M clo
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(true)
+ let first = new M_@(5)
+ var k = first
+ runc_@(|| { k = new M_@(5) })
+ arena.back(m)
+ let z = new M_@(7)
+ print("{k.v}")
+ }
+### c1 M made
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn mk_@() -> Shared<M_@> { return new M_@(5) }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(true)
+ let k = mk_@()
+ arena.back(m)
+ let z = new M_@(7)
+ print("{k.v}")
+ }
+### c1 C
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(true)
+ let n = new C_@(5)
+ arena.back(m)
+ let z = new C_@(7)
+ print("{n.v}")
+ }
+### c1 C 1
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 1
+ let m = markc_@(true)
+ let n = new C_@(5)
+ arena.back(m)
+ let z = new C_@(7)
+ print("{n.v}")
+ }
+### c1 C clo
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(true)
+ let first = new C_@(5)
+ var k = first
+ runc_@(|| { k = new C_@(5) })
+ arena.back(m)
+ let z = new C_@(7)
+ print("{k.v}")
+ }
+### c1 C made
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn mk_@() -> Shared<C_@> { return new C_@(5) }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(true)
+ let k = mk_@()
+ arena.back(m)
+ let z = new C_@(7)
+ print("{k.v}")
+ }
+### c1 T
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(true)
+ let n = new T_@(5)
+ arena.back(m)
+ let z = new T_@(7)
+ print("{n.v}")
+ }
+### c1 T 1
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 1
+ let m = markc_@(true)
+ let n = new T_@(5)
+ arena.back(m)
+ let z = new T_@(7)
+ print("{n.v}")
+ }
+### c1 T clo
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(true)
+ let first = new T_@(5)
+ var k = first
+ runc_@(|| { k = new T_@(5) })
+ arena.back(m)
+ let z = new T_@(7)
+ print("{k.v}")
+ }
+### c1 T made
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn mk_@() -> Shared<T_@> { return new T_@(5) }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(true)
+ let k = mk_@()
+ arena.back(m)
+ let z = new T_@(7)
+ print("{k.v}")
+ }
+### c0 N
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(false)
+ let n = new N_@(5)
+ arena.back(m)
+ let z = new N_@(7)
+ print("{n.v}")
+ }
+### c0 N 1
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 1
+ let m = markc_@(false)
+ let n = new N_@(5)
+ arena.back(m)
+ let z = new N_@(7)
+ print("{n.v}")
+ }
+### c0 N clo
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(false)
+ let first = new N_@(5)
+ var k = first
+ runc_@(|| { k = new N_@(5) })
+ arena.back(m)
+ let z = new N_@(7)
+ print("{k.v}")
+ }
+### c0 N made
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn mk_@() -> Shared<N_@> { return new N_@(5) }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(false)
+ let k = mk_@()
+ arena.back(m)
+ let z = new N_@(7)
+ print("{k.v}")
+ }
+### c0 M
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(false)
+ let n = new M_@(5)
+ arena.back(m)
+ let z = new M_@(7)
+ print("{n.v}")
+ }
+### c0 M 1
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 1
+ let m = markc_@(false)
+ let n = new M_@(5)
+ arena.back(m)
+ let z = new M_@(7)
+ print("{n.v}")
+ }
+### c0 M clo
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(false)
+ let first = new M_@(5)
+ var k = first
+ runc_@(|| { k = new M_@(5) })
+ arena.back(m)
+ let z = new M_@(7)
+ print("{k.v}")
+ }
+### c0 M made
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn mk_@() -> Shared<M_@> { return new M_@(5) }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(false)
+ let k = mk_@()
+ arena.back(m)
+ let z = new M_@(7)
+ print("{k.v}")
+ }
+### c0 C
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(false)
+ let n = new C_@(5)
+ arena.back(m)
+ let z = new C_@(7)
+ print("{n.v}")
+ }
+### c0 C 1
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 1
+ let m = markc_@(false)
+ let n = new C_@(5)
+ arena.back(m)
+ let z = new C_@(7)
+ print("{n.v}")
+ }
+### c0 C clo
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(false)
+ let first = new C_@(5)
+ var k = first
+ runc_@(|| { k = new C_@(5) })
+ arena.back(m)
+ let z = new C_@(7)
+ print("{k.v}")
+ }
+### c0 C made
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn mk_@() -> Shared<C_@> { return new C_@(5) }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(false)
+ let k = mk_@()
+ arena.back(m)
+ let z = new C_@(7)
+ print("{k.v}")
+ }
+### c0 T
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(false)
+ let n = new T_@(5)
+ arena.back(m)
+ let z = new T_@(7)
+ print("{n.v}")
+ }
+### c0 T 1
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 1
+ let m = markc_@(false)
+ let n = new T_@(5)
+ arena.back(m)
+ let z = new T_@(7)
+ print("{n.v}")
+ }
+### c0 T clo
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(false)
+ let first = new T_@(5)
+ var k = first
+ runc_@(|| { k = new T_@(5) })
+ arena.back(m)
+ let z = new T_@(7)
+ print("{k.v}")
+ }
+### c0 T made
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn mk_@() -> Shared<T_@> { return new T_@(5) }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(false)
+ let k = mk_@()
+ arena.back(m)
+ let z = new T_@(7)
+ print("{k.v}")
+ }
+### c N
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(c9)
+ let n = new N_@(5)
+ arena.back(m)
+ let z = new N_@(7)
+ print("{n.v}")
+ }
+### c N 1
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 1
+ let m = markc_@(c9)
+ let n = new N_@(5)
+ arena.back(m)
+ let z = new N_@(7)
+ print("{n.v}")
+ }
+### c N clo
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(c9)
+ let first = new N_@(5)
+ var k = first
+ runc_@(|| { k = new N_@(5) })
+ arena.back(m)
+ let z = new N_@(7)
+ print("{k.v}")
+ }
+### c N made
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn mk_@() -> Shared<N_@> { return new N_@(5) }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(c9)
+ let k = mk_@()
+ arena.back(m)
+ let z = new N_@(7)
+ print("{k.v}")
+ }
+### c M
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(c9)
+ let n = new M_@(5)
+ arena.back(m)
+ let z = new M_@(7)
+ print("{n.v}")
+ }
+### c M 1
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 1
+ let m = markc_@(c9)
+ let n = new M_@(5)
+ arena.back(m)
+ let z = new M_@(7)
+ print("{n.v}")
+ }
+### c M clo
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(c9)
+ let first = new M_@(5)
+ var k = first
+ runc_@(|| { k = new M_@(5) })
+ arena.back(m)
+ let z = new M_@(7)
+ print("{k.v}")
+ }
+### c M made
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn mk_@() -> Shared<M_@> { return new M_@(5) }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(c9)
+ let k = mk_@()
+ arena.back(m)
+ let z = new M_@(7)
+ print("{k.v}")
+ }
+### c C
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(c9)
+ let n = new C_@(5)
+ arena.back(m)
+ let z = new C_@(7)
+ print("{n.v}")
+ }
+### c C 1
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 1
+ let m = markc_@(c9)
+ let n = new C_@(5)
+ arena.back(m)
+ let z = new C_@(7)
+ print("{n.v}")
+ }
+### c C clo
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(c9)
+ let first = new C_@(5)
+ var k = first
+ runc_@(|| { k = new C_@(5) })
+ arena.back(m)
+ let z = new C_@(7)
+ print("{k.v}")
+ }
+### c C made
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn mk_@() -> Shared<C_@> { return new C_@(5) }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(c9)
+ let k = mk_@()
+ arena.back(m)
+ let z = new C_@(7)
+ print("{k.v}")
+ }
+### c T
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(c9)
+ let n = new T_@(5)
+ arena.back(m)
+ let z = new T_@(7)
+ print("{n.v}")
+ }
+### c T 1
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 1
+ let m = markc_@(c9)
+ let n = new T_@(5)
+ arena.back(m)
+ let z = new T_@(7)
+ print("{n.v}")
+ }
+### c T clo
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn runc_@(f: &fn()) { f() }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(c9)
+ let first = new T_@(5)
+ var k = first
+ runc_@(|| { k = new T_@(5) })
+ arena.back(m)
+ let z = new T_@(7)
+ print("{k.v}")
+ }
+### c T made
+struct N_@ { v: u16 } new unsafe tree_@
+struct M_@ { v: u16 } new unsafe tree2_@
+struct C_@ { v: u16 } new unsafe treec_@
+struct T_@ { v: u16 } new unsafe treet_@
+var room_@: [300]u8
+var room2_@: [300]u8
+var trees_@: arena.Arena
+var trees2_@: arena.Arena
+var pools_@: [2]arena.Arena
+var which_@: u8
+struct H_@ { a: arena.Arena, n: u8 }
+var hold_@: H_@
+struct R_@ { a: &mut arena.Arena, n: u8 }
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn tree2_@(n: usize) -> *u8 { return arena.take(&mut trees2_@, n) }
+fn treec_@(n: usize) -> *u8 { if which_@ == 0 { return arena.take(&mut trees_@, n) }
+ return arena.take(&mut trees2_@, n) }
+fn from_@(a: &mut arena.Arena, n: usize) -> *u8 { return arena.take(a, n) }
+fn treet_@(n: usize) -> *u8 { return from_@(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+fn markof_@(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn markr_@(r: R_@) -> arena.Mark { return unsafe { arena.mark(r.a) } }
+fn markc_@(c: bool) -> arena.Mark { if c { return unsafe { arena.mark(&mut trees_@) } }
+ return unsafe { arena.mark(&mut trees2_@) } }
+fn seen_@(n: Shared<N_@>) { print("{n.v}") }
+fn mk_@() -> Shared<T_@> { return new T_@(5) }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ trees2_@ = unsafe { arena.new(&mut room2_@) }
+ which_@ = 0
+ let m = markc_@(c9)
+ let k = mk_@()
+ arena.back(m)
+ let z = new T_@(7)
+ print("{k.v}")
+ }

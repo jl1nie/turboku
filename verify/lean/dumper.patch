@@ -1,0 +1,776 @@
+diff -ruN ku19/src/lib.rs ku21d/src/lib.rs
+--- ku19/src/lib.rs	2026-12-31 14:03:16.091302912 +0000
++++ ku21d/src/lib.rs	2026-12-31 17:33:23.004243702 +0000
+@@ -89,10 +89,43 @@
+ }
+ /// What the rules of safety saw in each function, as text (src/safe/shown.rs), and the program or its first mistake:
+ /// for the tests.
++pub fn dumped<T>(f: impl FnOnce() -> T) -> (T, String) {
++    safe::dump::all(f)
++}
+ pub fn shown(mods: &[modules::Module]) -> (Res<ir::Program>, String) {
+     safe::shown::show(|| check(mods))
+ }
+ pub fn check_with(mods: &[modules::Module], range: codegen::Range) -> Res<ir::Program> {
++    if let Ok(dir) = std::env::var("KUDUMP") {
++        let (r, mut d) = safe::dump::all(|| check_in(mods, range));
++        static SEEN: std::sync::Mutex<(usize, std::collections::BTreeSet<String>)> = std::sync::Mutex::new((0, std::collections::BTreeSet::new()));
++        let mut s = SEEN.lock().unwrap_or_else(|e| e.into_inner());
++        // Each function once: those of the library are in all programs.
++        let (all, mut gone, mut skip) = (std::env::var("KUALL").is_ok(), std::collections::BTreeSet::new(), false);
++        let mut keep = String::new();
++        for l in d.lines() {
++            let me = |l: &str| l.split_whitespace().nth(if l.starts_with("F ") { 1 } else { 2 }).unwrap_or("").trim_start_matches('f').split('_').next().unwrap().to_string();
++            let mut l = l.to_string();
++            let yes = match l.split(' ').next().unwrap() {
++                "T" => all,
++                "Y" => { let new = s.1.insert(l.clone()) || std::env::var("KUWHOLE").is_ok(); if !new { gone.insert(me(&l)); } new }
++                "Z" => !gone.contains(&me(&l)),
++                "R" => !gone.contains(l.split_whitespace().nth(1).unwrap()),
++                // Of one that was there before only that it is there.
++                "F" => { skip = gone.contains(&me(&l)); if skip { let n = l.rfind(' ').unwrap(); l.truncate(n); l += " 0" } true }
++                "E" => !skip,
++                _ => true,
++            };
++            if yes { keep += &l; keep += "\n" }
++        }
++        d = keep;
++        s.0 += 1;
++        std::fs::write(format!("{dir}/{}-{}.dump", std::process::id(), s.0), format!("### {}-{}\n{}\n{d}", std::process::id(), s.0, r.as_ref().map_or_else(|e| format!("! {}", e.msg.replace('\n', " ")), |_| "=".into()))).unwrap();
++        return r;
++    }
++    check_in(mods, range)
++}
++fn check_in(mods: &[modules::Module], range: codegen::Range) -> Res<ir::Program> {
+     let mut prog = modules::join(mods)?;
+     let own: Vec<&str> = prog.iter().filter_map(|t| match &t.item {
+         ast::Item::Enum { name, .. } | ast::Item::Struct { name, .. } => Some(name.as_str()),
+diff -ruN ku19/src/moves.rs ku21d/src/moves.rs
+--- ku19/src/moves.rs	2026-12-31 14:03:16.092319582 +0000
++++ ku21d/src/moves.rs	2026-12-31 15:22:34.399120177 +0000
+@@ -24,11 +24,13 @@
+     if owns {
+         points = crate::prepare::prepare(f, body)?
+     }
++    crate::safe::dump::typed(f, me, body, "Z");
+     let mut plan = Plan::default();
+     let bodies = trace::all(f, body);
+     bodies.iter().enumerate().try_for_each(|(n, t)| own::check(f, t, n, &mut plan))?;
++    crate::safe::dump::body(f, &bodies, me, &plan);
+     crate::safe::views::all(f, &bodies, me, &plan);
+-    let Plan { acts, whole, bodies: _ } = plan;
++    let Plan { acts, whole, .. } = plan;
+     // What drops a type would call itself without an end.
+     if let Some(v) = acts.values().flatten().find_map(|a| match a { Act::Drop(v) | Act::DropIf(_, v) if f.vars[*v].param && f.vars[*v].level == 0 => Some(*v), _ => None }.filter(|v| matches!(f.res(&f.vars[*v].ty), Ty::Struct(i, _) if f.cx.structs[i].drop == Some(me)))) {
+         return err(f.vars[v].line, format!("'{}' has to be taken apart here, as this is what drops it: let {}(...) = {0}", f.vars[v].name, f.cx.show(&f.res(&f.vars[v].ty))));
+diff -ruN ku19/src/safe/dump.rs ku21d/src/safe/dump.rs
+--- ku19/src/safe/dump.rs	1970-01-01 00:00:00.000000000 +0000
++++ ku21d/src/safe/dump.rs	2026-12-31 17:45:19.298930379 +0000
+@@ -0,0 +1,296 @@
++//! The events as the machine of the proofs reads them (Ku/Base.lean): not a part of the compiler.
++use super::own::Plan;
++use super::trace::{Ix, Code, Do, How, Part, Pick, Place, Root, Step, Trace, Who};
++use super::types::mark;
++use crate::ast::{EK, Expr, Item};
++use crate::ir::V;
++use crate::sema::{Cx, FnCx, Ty, subst};
++use std::cell::RefCell;
++use std::fmt::Write;
++/// So many places of a list or an array are enough to see what happens.
++const ROOM: u32 = 64;
++thread_local! { static OUT: RefCell<Option<String>> = const { RefCell::new(None) }; }
++pub(crate) fn all<T>(f: impl FnOnce() -> T) -> (T, String) {
++    OUT.set(Some(String::new()));
++    let r = f();
++    (r, OUT.take().unwrap())
++}
++fn on() -> bool { OUT.with_borrow(|o| o.is_some()) }
++fn out(t: &str) { OUT.with_borrow_mut(|o| if let Some(o) = o { o.push_str(t) }) }
++/// A program is gone over from its beginning.
++pub(crate) fn begin() { OUT.with_borrow_mut(|o| if let Some(o) = o { o.clear() }) }
++fn id(f: usize, n: usize) -> String { format!("f{f}_{n}") }
++fn fields(cx: &Cx, i: usize, a: &[Ty]) -> Vec<Ty> { cx.structs[i].fields.iter().map(|f| subst(&f.1, a)).collect() }
++/// Any number of this type.
++fn num(t: &Ty) -> String {
++    match t {
++        Ty::U8 => "num 0 255", Ty::I8 => "num -128 127", Ty::U16 | Ty::Usize => "num 0 65535", Ty::I16 => "num -32768 32767", Ty::U32 => "num 0 4294967295",
++        Ty::I32 => "num -2147483648 2147483647", Ty::Bool => "num 0 1", _ => "num 0 0",
++    }.into()
++}
++/// An enum in which all is numbers: what one of its values is taken for.
++fn raw(cx: &Cx, of: &Ty, t: &Ty) -> String {
++    fn all(cx: &Cx, t: &Ty) -> bool {
++        match t { Ty::Arr(_, t) => all(cx, t), Ty::Struct(i, a) => fields(cx, *i, a).iter().all(|t| all(cx, t)), t => t.int() && *t != Ty::Bool }
++    }
++    fn shape(cx: &Cx, t: &Ty) -> String {
++        match t {
++            Ty::Arr(n, t) => { let n = (*n).min(ROOM) as usize; format!("{} nil", format!("cons {}", shape(cx, t)).split('\n').next().unwrap().to_string().repeat_with(n)) }
++            Ty::Struct(i, a) => fields(cx, *i, a).iter().map(|t| format!("cons {} ", shape(cx, t))).collect::<String>() + "nil",
++            _ => "num".into(),
++        }
++    }
++    let Ty::Enum(i, a) = of else { return "0".into() };
++    if cx.enums[*i].variants.iter().flat_map(|v| &v.1).all(|t| all(cx, &subst(t, a))) { format!("1 {}", shape(cx, t)) } else { "0".into() }
++}
++trait Again { fn repeat_with(&self, n: usize) -> String; }
++impl Again for String { fn repeat_with(&self, n: usize) -> String { vec![self.as_str(); n].join(" ") } }
++/// What a value of this type is before it gets one.
++fn zero(cx: &Cx, t: &Ty, deep: usize) -> String {
++    if deep == 0 { return "none".into() }
++    match t {
++        Ty::Arr(n, t) => { let n = (*n).min(ROOM); format!("tup {n}{}", format!(" {}", zero(cx, t, deep - 1)).repeat(n as usize)) }
++        Ty::List(n, _) => { let n = (*n).min(ROOM); format!("list {n}{} 0", " junk".repeat(n as usize)) }
++        Ty::Slice(..) => "ref 0 0 0 1 0 0 0 0".into(),
++        Ty::Struct(i, a) => { let f = fields(cx, *i, a); format!("tup {}{}", f.len(), f.iter().map(|t| format!(" {}", zero(cx, t, deep - 1))).collect::<String>()) }
++        Ty::Enum(i, a) => { let f = &cx.enums[*i].variants[0].1; format!("alt 0 {}{}", f.len(), f.iter().map(|t| format!(" {}", zero(cx, &subst(t, a), deep - 1))).collect::<String>()) }
++        Ty::U8 | Ty::I8 | Ty::U16 | Ty::I16 | Ty::U32 | Ty::I32 | Ty::Usize => "junk".into(),
++        Ty::Bool | Ty::Void | Ty::Ptr(_) => "int 0".into(),
++        Ty::Lent(..) | Ty::Ref(_) | Ty::Fn(_) | Ty::Clo(_) | Ty::Param(_) | Ty::Var(_) => "none".into(),
++    }
++}
++/// The initial value of a global variable.
++fn first(cx: &Cx, e: &Expr, t: &Ty) -> String {
++    match (&e.k, t) {
++        (EK::Str(s), _) => format!("ref 0 0 0 1 0 {} 0 0", s.len()),
++        (EK::List(l), Ty::Arr(n, t)) => {
++            let mut v: Vec<String> = l.iter().map(|e| first(cx, e, t)).collect();
++            while v.len() < *n as usize && v.len() < ROOM as usize { v.push(zero(cx, t, 4)) }
++            format!("tup {} {}", v.len(), v.join(" "))
++        }
++        (EK::List(l), Ty::List(n, t)) => { let n = ((*n).min(ROOM) as usize).max(l.len()); format!("list {n}{}{} {}", l.iter().map(|e| format!(" {}", first(cx, e, t))).collect::<String>(), " junk".repeat(n - l.len()), l.len()) }
++        (EK::Name(n), Ty::Fn(_)) => cx.fn_ids.get(n).map_or("none".into(), |f| format!("code {} 0", id(*f, 0))),
++        (EK::Name(n), Ty::Enum(i, _)) => format!("alt {} 0", cx.enums[*i].variants.iter().position(|v| *v.0 == *n).unwrap_or(0)),
++        (EK::Call(n, l), Ty::Enum(i, a)) => match cx.enums[*i].variants.iter().position(|v| *v.0 == *n) {
++            Some(k) => format!("alt {k} {}{}", l.len(), l.iter().zip(&cx.enums[*i].variants[k].1).map(|(e, t)| format!(" {}", first(cx, e, &subst(t, a)))).collect::<String>()),
++            None => zero(cx, t, 4),
++        },
++        (EK::Call(_, l), Ty::Struct(i, a)) => format!("tup {}{}", l.len(), l.iter().zip(fields(cx, *i, a)).map(|(e, t)| format!(" {}", first(cx, e, &t))).collect::<String>()),
++        _ => zero(cx, t, 4),
++    }
++}
++/// The tree as `{:?}` writes it, as words with a space between them.
++pub fn tree(t: &impl std::fmt::Debug) -> String {
++    let (s, mut o, mut i) = (format!("{t:?}").into_bytes(), String::new(), 0);
++    while i < s.len() {
++        match s[i] {
++            b'"' => {
++                i += 1;
++                o.push('"');
++                while s[i] != b'"' { if s[i] == b'\\' { o.push(s[i] as char); i += 1 } o.push(if s[i] == b' ' { '~' } else { s[i] as char }); i += 1 }
++                o.push(' ')
++            }
++            c @ (b'(' | b')' | b'[' | b']' | b'{' | b'}' | b',' | b':') => { o.push(' '); o.push(c as char); o.push(' ') }
++            c => o.push(c as char),
++        }
++        i += 1
++    }
++    o
++}
++pub(crate) fn items(items: &[crate::ast::Top]) {
++    if !on() { return }
++    begin();
++    for t in items.iter() { out(&format!("T {}\n", tree(t))) }
++}
++/// The typed tree of a function, before words and sizes become one: all types are known.
++pub(crate) fn typed(c: &crate::sema::FnCx, me: usize, body: &[crate::sema::TS], key: &str) {
++    if !on() { return }
++    if OUT.with_borrow(|o| !o.as_ref().unwrap().contains("\nYF ")) {
++        for s in &c.cx.structs { out(&format!("YS {}\n", tree(s))) }
++        for s in &c.cx.enums { out(&format!("YE {}\n", tree(s))) }
++        for s in &c.cx.globals { out(&format!("YG {}\n", tree(s))) }
++        for (n, s) in c.cx.sigs.iter().enumerate() {
++            out(&format!("YF {}\n", tree(&(c.cx.fn_name(n), s, (c.cx.never.contains(&n), c.cx.is_bare(n), c.cx.roots.contains(&n), c.cx.is_extern(n)), &c.cx.froms[n]))))
++        }
++    }
++    let mut body = body.to_vec();
++    resolve(c, &mut body);
++    let vars: Vec<_> = c.vars.iter().map(|v| (v.name.clone(), v.kind, c.res(&v.ty), v.is_mutable(), v.lent, v.level, v.param, v.caught)).collect();
++    let clos: Vec<_> = c.clos.iter().map(|k| { let mut b = k.body.clone(); resolve(c, &mut b); (k.parent(), k.params.clone(), b, k.kind(), k.caught.iter().map(|x| x.0).collect::<Vec<_>>()) }).collect();
++    out(&format!("{key} {}\n", tree(&(me, c.cx.sigs[me].params.len(), vars, body, clos, c.cx.texts()))));
++}
++/// Which checks were left out, in the order in which they stand in the tree. `was`: before; `now`: after.
++pub(crate) fn left(me: usize, was: &mut [Vec<crate::sema::TS>], now: &mut [Vec<crate::sema::TS>]) {
++    use crate::sema::{TE, TEK, TS};
++    if !on() { return }
++    fn ex(a: &mut TE, b: &mut TE) {
++        if let TEK::Check(v, n, _) = &mut a.k {
++            if let TEK::Check(v2, n2, _) = &mut b.k { ex(v, v2); return ex(n, n2) }
++            ex(v, b);
++            let t = (**v).clone();
++            v.k = TEK::Do(vec![], Box::new(t));
++            return
++        }
++        if let (TEK::Do(x, _), TEK::Do(y, _)) = (&mut a.k, &mut b.k) { all(x, y) }
++        crate::moves::parts_of(a).into_iter().zip(crate::moves::parts_of(b)).for_each(|(a, b)| ex(a, b))
++    }
++    fn all(a: &mut [TS], b: &mut [TS]) {
++        for (a, b) in a.iter_mut().zip(b) {
++            let ((e, s), (f, t)) = (crate::moves::inside_of(a), crate::moves::inside_of(b));
++            e.into_iter().zip(f).for_each(|(a, b)| ex(a, b));
++            s.into_iter().zip(t).for_each(|(a, b)| all(a, b))
++        }
++    }
++    was.iter_mut().zip(now.iter_mut()).for_each(|(a, b)| all(a, b));
++    let n = was.len() - 1;
++    let t = tree(&(&was[n], &was[..n]));
++    let l: String = t.split("Check (").skip(1).map(|r| if r.split_whitespace().take(6).collect::<Vec<_>>().join(" ").starts_with("TE { k : Do (") && r.trim_start().split_whitespace().skip(6).take(2).collect::<Vec<_>>() == ["[", "]"] { '1' } else { '0' }).collect();
++    out(&format!("R {me} {l}\n"))
++}
++fn resolve(c: &crate::sema::FnCx, b: &mut [crate::sema::TS]) {
++    fn ex(c: &crate::sema::FnCx, e: &mut crate::sema::TE) {
++        if let crate::sema::TEK::Do(b, _) = &mut e.k { resolve(c, b) }
++        e.ty = c.res(&e.ty);
++        crate::moves::parts_of(e).into_iter().for_each(|e| ex(c, e))
++    }
++    for s in b {
++        let (e, b) = crate::moves::inside_of(s);
++        e.into_iter().for_each(|e| ex(c, e));
++        b.into_iter().for_each(|b| resolve(c, b))
++    }
++}
++pub(crate) fn global(cx: &Cx, name: &str, t: &Ty, it: &Item) {
++    if !on() { return }
++    let Item::Global { init, .. } = it else { return };
++    out(&format!("G {} {}\n", name.replace(' ', "_"), init.as_ref().map_or_else(|| zero(cx, t, 4), |e| first(cx, e, t))))
++}
++/// The fields that these bytes are, down to one of this type.
++fn down(cx: &Cx, of: &Ty, a: u32, b: u32, want: &Ty, way: &mut Vec<String>) {
++    let Ty::Struct(i, g) = of else { return };
++    let Ok(o) = cx.layout(of, None, 0) else { return };
++    for (n, t) in fields(cx, *i, g).iter().enumerate() {
++        let Ok(size) = cx.size(t, 0) else { continue };
++        let at = o.0[n];
++        if at <= a && b <= at + size && (b > a || at == a) {
++            way.push(format!("part {n}"));
++            if !(at == a && b == at + size && t == want) { down(cx, t, a - at, b - at, want, way) }
++            return;
++        }
++    }
++}
++fn place(cx: &Cx, p: &Place, cut: bool) -> String {
++    let mut way = vec![];
++    let n = p.way.len() - (cut && matches!(p.way.last(), Some((Step::Elem, _)))) as usize;
++    let mut ix = p.ix.iter();
++    for (i, (s, t)) in p.way.iter().enumerate().take(n) {
++        match s {
++            Step::Part(a, b) => down(cx, t, *a, *b, p.way.get(i + 1).map_or(&p.ty, |w| &w.1), &mut way),
++            Step::Elem => {
++                // Only as many places as are kept.
++                let long = matches!(t, Ty::Arr(n, _) | Ty::List(n, _) if *n > ROOM);
++                way.push(match ix.next() { Some(Ix::Lit(n)) if !long && *n >= 0 => format!("elem 1 {n}"), Some(Ix::Var(v)) if !long => format!("elem 2 {v}"), _ => "elem 0".into() })
++            }
++            Step::To => way.push("to".into()),
++            Step::In(k, n) => way.push(format!("in {k} {n} {}", raw(cx, t, p.way.get(i + 1).map_or(&p.ty, |w| &w.1)))),
++        }
++    }
++    format!("{} {}{}", match p.root { Root::Var(v) => format!("v {v}"), Root::Global(g) => format!("g {}", g + 1) }, way.len(), way.iter().map(|w| format!(" {w}")).collect::<String>())
++}
++fn part(f: &FnCx, t: &Trace, me: usize, p: &Part, to: &Ty) -> String {
++    let cx = &f.cx;
++    match p {
++        // Where something is, as a number.
++        Part::Lend(..) if to.int() => num(to),
++        // An address that becomes a number.
++        Part::Take(p) if to.int() && p.all_of().is_some_and(|v| !t.types[v].int()) => num(to),
++        Part::Take(p) => {
++            // One that writes may be taken for one that only reads.
++            format!("take {} {}", place(cx, p, false), cx.own(&p.ty) as u8)
++        }
++        Part::Lend(p, w) => {
++            let cut = matches!(to, Ty::Slice(..) | Ty::Ptr(_)) && matches!(p.way.last(), Some((Step::Elem, _)));
++            format!("lend {} {} {}", place(cx, p, cut), *w as u8, if cut { 2 } else { matches!(to, Ty::Slice(..) | Ty::Ptr(_)) as u8 })
++        }
++        Part::New => "new".into(),
++        Part::Code(Code::Fn(g)) => format!("fn {}", id(*g, 0)),
++        Part::Code(Code::Closure(n)) => format!("fn {}", id(me, n + 1)),
++        Part::Uses(..) => num(to),
++    }
++}
++pub(crate) fn body(f: &FnCx, t: &[Trace], me: usize, plan: &Plan) {
++    if !on() { return }
++    let cx = &f.cx;
++    let rooms: Vec<(usize, usize, usize)> = cx.structs.iter().enumerate().filter(|(_, s)| s.own && s.room.is_some() && s.drop.is_some()).map(|(i, s)| (i, s.room.unwrap(), s.drop.unwrap())).collect();
++    for (n, t) in t.iter().enumerate() {
++        let mut o = String::new();
++        let prim = if n > 0 { "no".into() } else if let Some(r) = rooms.iter().find(|r| r.1 == me) { format!("room {}", r.0) } else if rooms.iter().any(|r| r.2 == me) { "back".into() } else if cx.is_extern(me) { "outside".into() } else { "no".to_string() };
++        let ps: Vec<V> = if n > 0 { f.clos[n - 1].params.clone() } else { (0..f.vars.len()).filter(|v| f.vars[*v].param && f.vars[*v].level == n).collect() };
++        let ret = if n == 0 { zero(cx, &cx.sigs[me].ret, 4) } else { "int 0".into() };
++        writeln!(o, "F {} {} {prim} {}{} {ret} {}", id(me, n), cx.fn_name(me).replace(' ', "_"), ps.len(), ps.iter().map(|p| format!(" {p}")).collect::<String>(), t.evs.len()).unwrap();
++        let vs = |l: &[V]| format!("{}{}", l.len(), l.iter().map(|v| format!(" {v}")).collect::<String>());
++        for (i, e) in t.evs.iter().enumerate() {
++            let what = match &e.what {
++                Do::Join => "join".into(), Do::Either => "either".into(), Do::Head => "head".into(), Do::Out(_) => "out".into(), Do::Point(_) => "point".into(),
++                Do::Begin(v) => format!("begin {v} {}", if cx.has_array(&t.types[*v]) { zero(cx, &t.types[*v], 4) } else { "none".into() }),
++                Do::Def(v, l) => {
++                    let ty = &t.types[*v];
++                    let clo: Option<usize> = l.iter().find_map(|p| if let Part::Code(Code::Closure(n)) = p { Some(*n) } else { None });
++                    if let Some(k) = clo {
++                        let vars: Vec<V> = l.iter().filter_map(|p| if let Part::Uses(p, _) = p { p.all_of() } else { None }).collect();
++                        format!("def {v} clo {} {} 0", id(me, k + 1), vs(&vars))
++                    } else {
++                        let how = match t.how[i] {
++                            How::Text(n) => format!("same 1 text {n}"),
++                            How::Int(n) => format!("same 1 lit {n}"),
++                            How::Empty => format!("empty {} 0", if let Ty::List(n, _) = ty { (*n).min(ROOM) } else { 0 }),
++                            How::Bare(n) if l.len() == 1 => format!("bare {n} 1 {}", part(f, t, me, &l[0], &Ty::Void)),
++                            How::Wrap(n) if l.len() == 1 => format!("wrap {n} 1 {}", part(f, t, me, &l[0], &Ty::Void)),
++                            How::Make(k) => {
++                                let how = match (k, ty) {
++                                    (Some(k), _) => format!("alt {k}"),
++                                    (None, Ty::Struct(s, _)) if mark(cx, ty).is_some() => format!("mark {} {s}", id(cx.structs[*s].drop.unwrap(), 0)),
++                                    (None, Ty::Struct(s, _)) if cx.structs[*s].own && cx.structs[*s].drop.is_some() => format!("own {}", id(cx.structs[*s].drop.unwrap(), 0)),
++                                    _ => "tup".into(),
++                                };
++                                format!("{how} {}{}", l.len(), l.iter().map(|p| format!(" {}", part(f, t, me, p, &Ty::Void))).collect::<String>())
++                            }
++                            // What a number is made from was looked at.
++                            How::Same | How::Bare(_) | How::Wrap(_) if l.is_empty() || ty.int() && !matches!(l[..], [Part::Take(_)]) => format!("same 1 {}", num(ty)),
++                            _ => format!("same {}{}", l.len(), l.iter().map(|p| format!(" {}", part(f, t, me, p, ty))).collect::<String>()),
++                        };
++                        format!("def {v} {how}")
++                    }
++                }
++                Do::Put(p, v) => format!("put {} {v}", place(cx, p, false)),
++                Do::Swap(o, p, v) => format!("swap {o} {} {v}", place(cx, p, false)),
++                Do::Fill(p, v) => format!("fill {} {v}", place(cx, p, false)),
++                Do::Look(p, deep) => format!("look {} {}", place(cx, p, false), *deep as u8),
++                Do::Aim(p) => format!("aim {}", place(cx, p, true)),
++                Do::Tag(p) => format!("tag {}", place(cx, p, false)),
++                Do::Change(p) => format!("change {}", place(cx, p, false)),
++                Do::Open(p, l, apart) => format!("open {} {}{} {}", place(cx, p, false), l.len(), l.iter().map(|(v, p)| format!(" {v} {}", part(f, t, me, p, &t.types[*v]))).collect::<String>(), *apart as u8),
++                Do::Call(r, who, args) => format!("call {r} {} {}", match who { Who::Fn(g) => format!("fn {}", id(*g, 0)), Who::Value(v) => format!("val {v}") }, vs(&args.iter().map(|a| a.0).collect::<Vec<_>>())),
++                Do::Drop(v) => format!("drop {v}"),
++                Do::End(v) => format!("end {}", vs(v)),
++                Do::Turn(v) => format!("turn {}", vs(v)),
++                Do::Fail(v) => format!("fail {}", vs(v)),
++                Do::Return(v) => format!("ret {}", v.map_or("0".into(), |v| format!("1 {v}"))),
++            };
++            let gone: Vec<String> = plan.bodies.get(n).map_or(&[][..], |b| &b[i].0).iter().map(|v| format!(" {} {}", plan.flying.get(&(n, i, *v)).unwrap_or(v), plan.maybe.contains(&(n, i, *v)) as u8)).collect();
++            let mut to = e.to.clone();
++            let pick = match t.pick.get(&i) {
++                Some(Pick::When(a, b, l, all)) if to.len() == 2 && to.contains(a) && to.contains(b) => {
++                    to = vec![*a, *b];
++                    format!("when {}{} {}", l.len(), l.iter().map(|(v, y)| format!(" {v} {}", *y as u8)).collect::<String>(), *all as u8)
++                }
++                Some(Pick::Tag(l, rest)) => {
++                    to = l.iter().map(|a| a.1).chain([*rest]).collect();
++                    format!("tag {}{}", l.len(), l.iter().map(|(t, _)| format!(" {}{}", t.len(), t.iter().map(|t| format!(" {t}")).collect::<String>())).collect::<String>())
++                }
++                _ => "any".into(),
++            };
++            writeln!(o, "E {what} {}{} {} {pick}", gone.len(), gone.concat(), vs(&to)).unwrap()
++        }
++        out(&o)
++    }
++}
+diff -ruN ku19/src/safe/marks.rs ku21d/src/safe/marks.rs
+--- ku19/src/safe/marks.rs	2026-12-31 14:03:16.094472579 +0000
++++ ku21d/src/safe/marks.rs	2026-12-31 14:37:36.909431761 +0000
+@@ -42,7 +42,7 @@
+     pub fn within(&mut self, s: &State, p: &Place, held: &[V], line: u32) -> Has {
+         let Some(at) = p.way.iter().rposition(|w| w.0 == Step::To && matches!(w.1, Ty::Ref(_))) else { return Has::new() };
+         let Some(node) = self.node(&p.way[at].1) else { return Has::new() };
+-        let by = Place { root: p.root, way: p.way[..at].to_vec(), ty: p.way[at].1.clone() };
++        let by = Place { ix: p.ix.clone(), root: p.root, way: p.way[..at].to_vec(), ty: p.way[at].1.clone() };
+         if !self.old(&by) {
+             return self.got(node, Got::There, held, line);
+         }
+diff -ruN ku19/src/safe/mod.rs ku21d/src/safe/mod.rs
+--- ku19/src/safe/mod.rs	2026-12-31 14:03:16.094472579 +0000
++++ ku21d/src/safe/mod.rs	2026-12-31 14:27:27.151006014 +0000
+@@ -3,6 +3,7 @@
+ //! No match here has a `_` that lets something pass: what is new in the tree has to be written here too.
+ #![deny(clippy::wildcard_enum_match_arm)]
+ pub(crate) mod calls;
++pub(crate) mod dump;
+ mod lend;
+ mod life;
+ pub(crate) mod marks;
+diff -ruN ku19/src/safe/own.rs ku21d/src/safe/own.rs
+--- ku19/src/safe/own.rs	2026-12-31 14:03:16.094472579 +0000
++++ ku21d/src/safe/own.rs	2026-12-31 14:27:27.150879147 +0000
+@@ -30,6 +30,9 @@
+     pub bodies: Vec<Vec<(Vec<V>, Vec<V>)>>,
+     /// Variables whose value goes somewhere as a whole, or that may change: the rest are only read.
+     pub whole: Vec<bool>,
++    /// For the machine: whose value is on its way in another one, and who is dropped only if it has one.
++    pub flying: HashMap<(usize, usize, V), V>,
++    pub maybe: std::collections::HashSet<(usize, usize, V)>,
+ }
+ #[derive(Clone, PartialEq, Debug)]
+ struct State {
+@@ -186,6 +189,7 @@
+     /// These end, the last one first; what has a value is dropped.
+     fn ends(&mut self, s: &mut State, of: &[V], i: usize) {
+         let of: Vec<V> = self.order.iter().rev().copied().filter(|v| of.contains(v) && (self.held(s, *v) || self.own[*v] && s.flight.iter().any(|f| f.1 == *v))).collect();
++        for v in &of { if let Some(f) = s.flight.iter().find(|f| f.1 == *v) { self.p.flying.insert((self.level, i, *v), f.0); } }
+         s.flight.retain(|f| !of.contains(&f.1));
+         of.iter().for_each(|v| s.gone[*v] = true);
+         of.iter().for_each(|v| self.drops(i, *v));
+@@ -412,6 +416,7 @@
+             Do::Point(n) => {
+                 let a = std::mem::take(&mut self.after);
+                 for a in &a {
++                    if let Act::DropIf(_, v) = a { self.p.maybe.insert((self.level, i, *v)); }
+                     if let Act::Drop(v) | Act::DropIf(_, v) = a { self.drops(i, *v) }
+                 }
+                 self.p.acts.insert(*n, a);
+diff -ruN ku19/src/safe/trace.rs ku21d/src/safe/trace.rs
+--- ku19/src/safe/trace.rs	2026-12-31 14:03:16.094472579 +0000
++++ ku21d/src/safe/trace.rs	2026-12-31 15:19:16.072237572 +0000
+@@ -25,15 +25,27 @@
+     /// In an enum: the variant, and the number of the value in it.
+     In(usize, usize),
+ }
+-#[derive(Clone, PartialEq, Debug)]
++/// Which element, for the machine: the n-th `Elem` of a place.
++#[derive(Clone, Copy, PartialEq, Debug)]
++pub(crate) enum Ix { Any, Lit(i64), Var(V) }
++#[derive(Clone, Debug)]
+ pub(crate) struct Place {
++    pub ix: Vec<Ix>,
+     pub root: Root,
+     /// Each step, and the type of what it starts from; of a field of a field, that of the outer one.
+     pub way: Vec<(Step, Ty)>,
+     pub ty: Ty,
+ }
++impl PartialEq for Place {
++    fn eq(&self, o: &Place) -> bool { self.root == o.root && self.way == o.way && self.ty == o.ty }
++}
+ impl Place {
++    fn which(mut self, i: Ix) -> Place {
++        if let Some(l) = self.ix.last_mut() { *l = i }
++        self
++    }
+     pub fn then(mut self, s: Step, ty: &Ty) -> Place {
++        if s == Step::Elem { self.ix.push(Ix::Any) }
+         if let (Step::Part(c, d), Some((Step::Part(a, b), _))) = (s, self.way.last_mut()) {
+             (*a, *b) = (*a + c, *a + d);
+             self.ty = ty.clone()
+@@ -129,8 +141,24 @@
+     /// The events that may come next.
+     pub to: Vec<usize>,
+ }
++/// How the parts of a value are put together: only for the machine of the proofs.
++#[derive(Clone, Copy, PartialEq, Debug)]
++pub(crate) enum How { Same, Make(Option<usize>), Empty, Text(usize), Int(i64),
++    /// An Option that is a pointer is taken for the pointer; and back.
++    Bare(usize), Wrap(usize) }
++/// Which way goes on, if that is known.
++#[derive(Clone, PartialEq, Debug)]
++pub(crate) enum Pick {
++    /// The first event of the one way, where the condition holds, and of the other; the variables that are true then,
++    /// or false, and whether that is all of it.
++    When(usize, usize, Vec<(V, bool)>, bool),
++    /// The variants, and the first event of each arm.
++    Tag(Vec<(Vec<i64>, usize)>, usize),
++}
+ pub(crate) struct Trace {
+     pub evs: Vec<Ev>,
++    pub how: Vec<How>,
++    pub pick: std::collections::HashMap<usize, Pick>,
+     /// The types of the variables and, behind them, of the values on their way.
+     pub types: Vec<Ty>,
+ }
+@@ -166,6 +194,7 @@
+ }
+ struct Tracer<'a, 'b> {
+     f: &'a FnCx<'b>,
++    made: How,
+     t: Trace,
+     /// What the next event comes after; nothing if nobody gets here.
+     cur: Vec<usize>,
+@@ -204,7 +233,7 @@
+ /// The events of a function or of a closure in it.
+ pub(crate) fn trace(f: &FnCx, body: &[TS]) -> Trace {
+     let types = f.vars.iter().map(|v| f.res(&v.ty)).collect();
+-    let mut t = Tracer { f, t: Trace { evs: vec![], types }, cur: vec![], turns: vec![], begun: vec![], tests: vec![], group: 0, groups: 0, point: 0 };
++    let mut t = Tracer { f, made: How::Same, t: Trace { evs: vec![], how: vec![], pick: Default::default(), types }, cur: vec![], turns: vec![], begun: vec![], tests: vec![], group: 0, groups: 0, point: 0 };
+     t.ev(Do::Join, 0);
+     t.block(body);
+     t.ev(Do::Return(None), 0);
+@@ -217,6 +246,8 @@
+         for c in std::mem::take(&mut self.cur) {
+             self.t.evs[c].to.push(n)
+         }
++        let how = if let Do::Def(_, l) = &what { let h = std::mem::replace(&mut self.made, How::Same); if matches!(h, How::Int(_) | How::Text(_) | How::Empty) && !l.is_empty() { How::Same } else { h } } else { How::Same };
++        self.t.how.push(how);
+         self.t.evs.push(Ev { what, line, group: self.group, point: self.point, to: vec![] });
+         // Behind a return nobody gets to anything, nor to where ways meet there.
+         if there {
+@@ -228,7 +259,7 @@
+         self.f.res(&e.ty)
+     }
+     fn var(&self, v: V) -> Place {
+-        Place { root: Root::Var(v), way: vec![], ty: self.t.types[v].clone() }
++        Place { ix: vec![], root: Root::Var(v), way: vec![], ty: self.t.types[v].clone() }
+     }
+     /// The value gets a number while the rest of the expression is worked out.
+     fn named(&mut self, ty: Ty, v: Vec<Part>, line: u32) -> V {
+@@ -275,7 +306,7 @@
+         let ty = self.ty(e);
+         match &e.k {
+             TEK::Local(v) => self.var(*v),
+-            TEK::Global(g) => Place { root: Root::Global(*g), way: vec![], ty },
++            TEK::Global(g) => Place { ix: vec![], root: Root::Global(*g), way: vec![], ty },
+             TEK::Field(b, n) => {
+                 let p = self.place(b);
+                 let ty = if let Ty::Struct(i, a) = &p.ty { self.f.res(&subst(&self.f.cx.structs[*i].fields[*n].1, a)) } else { ty };
+@@ -288,7 +319,10 @@
+                 self.seen(i);
+                 // Behind a slice the type is that of an element already.
+                 let ty = if matches!(of, Ty::Arr(..) | Ty::List(..)) || b.ty != ty && matches!(b.ty, Ty::Arr(..) | Ty::List(..)) { self.there(&b.ty, Step::Elem, &ty) } else { b.ty.clone() };
+-                b.then(Step::Elem, &ty)
++                fn which(i: &TE) -> Ix {
++                    match &i.k { TEK::Int(n) => Ix::Lit(*n), TEK::Local(v) => Ix::Var(*v), TEK::Cast(a) | TEK::Plain(a) => which(a), TEK::Check(a, ..) => which(a), _ => Ix::Any }
++                }
++                b.then(Step::Elem, &ty).which(which(i))
+             }
+             TEK::Deref(b) => {
+                 self.led(b)
+@@ -329,13 +363,55 @@
+         }
+     }
+     /// A value is worked out; what it is made from comes back.
++    fn bare(&mut self, from: &Ty, to: &Ty) {
++        let pointer = |t: &Ty| matches!(t, Ty::Ref(_) | Ty::Ptr(_) | Ty::Lent(..)) || t.int();
++        if from == to { return }
++        if let Some(n) = self.f.cx.niche(from) && pointer(to) { self.made = How::Bare(n) } else if let Some(n) = self.f.cx.niche(to) && pointer(from) { self.made = How::Wrap(n) }
++    }
++    /// The variables that have to be true, or false, for this to be true; whether that is all.
++    fn holds(&self, e: &TE, yes: bool, out: &mut Vec<(V, bool)>) -> bool {
++        match &e.k {
++            TEK::Local(v) => { out.push((*v, yes)); true }
++            TEK::Cast(a) | TEK::Plain(a) | TEK::Do(_, a) => self.holds(a, yes, out),
++            TEK::Un(crate::ast::UnOp::LNot, a) => self.holds(a, !yes, out),
++            TEK::Bin(BinOp::LAnd, a, b) if yes => { let x = self.holds(a, yes, out); self.holds(b, yes, out) && x }
++            TEK::Bin(BinOp::LOr, a, b) if !yes => { let x = self.holds(a, yes, out); self.holds(b, yes, out) && x }
++            TEK::Bin(op @ (BinOp::Ne | BinOp::Eq), a, b) if matches!(b.k, TEK::Int(0)) => self.holds(a, yes == (*op == BinOp::Ne), out),
++            _ => false,
++        }
++    }
++    /// Behind a condition: the event that it ends with.
++    fn when(&mut self, c: &TE, end: &[usize], a: usize, b: usize) {
++        if let [w] = end {
++            let mut l = vec![];
++            let all = self.holds(c, true, &mut l);
++            self.t.pick.insert(*w, Pick::When(a, b, l, all));
++        }
++    }
+     fn val(&mut self, e: &TE) -> Vec<Part> {
++        let v = self.val_of(e);
++        match &e.k {
++            TEK::Make(t, _) => self.made = How::Make(*t),
++            TEK::Empty => self.made = How::Empty,
++            TEK::Int(n) => self.made = How::Int(*n),
++            TEK::Str(n) => self.made = How::Text(self.f.cx.texts_len(*n)),
++            TEK::Cast(a) | TEK::Plain(a) => { let (a, b) = (self.ty(a), self.ty(e)); self.bare(&a, &b) }
++            TEK::Bin(..) if v.is_empty() => self.made = How::Same,
++            TEK::Do(..) | TEK::Bin(..) | TEK::Local(_) | TEK::Global(_) | TEK::Field(..) | TEK::Index(..) | TEK::Deref(_) => (),
++            _ => self.made = How::Same,
++        }
++        v
++    }
++    fn val_of(&mut self, e: &TE) -> Vec<Part> {
+         let line = e.line;
+         match &e.k {
+             TEK::Int(_) | TEK::Str(_) | TEK::Empty | TEK::At(_) | TEK::Is(..) => vec![],
+             TEK::Func(n) => vec![Part::Code(Code::Fn(*n))],
+             TEK::Local(_) | TEK::Global(_) | TEK::Field(..) | TEK::Index(..) | TEK::Deref(_) => {
+                 let p = self.place(e);
++                self.made = How::Same;
++                let want = self.ty(e);
++                self.bare(&p.ty, &want);
+                 // A slice to write through may be taken for one that only reads: that looks at the same.
+                 match (&p.ty, self.ty(e)) {
+                     (Ty::Slice(t, true) | Ty::Lent(t, true), Ty::Slice(_, false) | Ty::Lent(_, false)) => {
+@@ -396,9 +472,12 @@
+             TEK::Bin(BinOp::LAnd | BinOp::LOr, a, b) => {
+                 self.seen(a);
+                 let skip = self.cur.clone();
++                let x = self.t.evs.len();
+                 self.seen(b);
+-                self.cur.extend(skip);
++                let z = self.t.evs.len();
++                self.cur.extend(skip.clone());
+                 self.ev(Do::Either, line);
++                if x != z { if matches!(e.k, TEK::Bin(BinOp::LAnd, ..)) { self.when(a, &skip, x, z) } else { self.when(a, &skip, z, x) } }
+                 vec![]
+             }
+             // A number, or a pointer and how far to go from there.
+@@ -602,6 +681,7 @@
+                 let p = self.place(l);
+                 self.ev(Do::Look(p.clone(), true), l.line);
+                 self.seen(e);
++                self.made = How::Same;
+                 let t = self.named(p.ty.clone(), vec![], l.line);
+                 self.ev(Do::Put(p, t), l.line);
+             }
+@@ -617,19 +697,27 @@
+                 self.seen(c);
+                 let (_, fails) = self.tests.pop().unwrap();
+                 // Where a condition that names something does not hold, nobody comes from its end.
++                let sure = fails.is_empty();
+                 let other = if fails.is_empty() { self.cur.clone() } else { fails };
++                let (was, x) = (self.cur.clone(), self.t.evs.len());
+                 self.block(a);
++                let y = self.t.evs.len();
+                 let end = std::mem::replace(&mut self.cur, other);
+                 self.block(b);
++                let z = self.t.evs.len();
+                 self.cur.extend(end);
+                 self.ev(Do::Join, c.line);
++                if sure { self.when(c, &was, if x == y { z } else { x }, if y == z { z } else { y }) }
+             }
+             TS::While(c, b) => {
+                 self.turn_begins(c.line);
+                 self.seen(c);
++                let (was, x) = (self.cur.clone(), self.t.evs.len());
+                 self.may_leave();
+                 self.block(b);
+-                self.turn_ends(c.line)
++                self.turn_ends(c.line);
++                let z = self.t.evs.len() - 1;
++                self.when(c, &was, x, z)
+             }
+             TS::Loop(b, _) => {
+                 self.turn_begins(0);
+@@ -651,6 +739,7 @@
+                 self.seen(b);
+                 self.turn_begins(0);
+                 self.may_leave();
++                self.made = How::Same;
+                 self.def(*v, vec![], a.line);
+                 self.block(body);
+                 self.turn_ends(0)
+@@ -689,8 +778,10 @@
+                 self.ev(Do::Tag(p.clone()), e.line);
+                 let Ty::Enum(id, a) = self.ty(e) else { unreachable!() };
+                 let mut w = self.ways();
++                let (at, mut firsts) = (w.from.clone(), vec![]);
+                 for (tags, binds, b) in arms {
+                     self.way(&w);
++                    firsts.push((tags.clone(), self.t.evs.len()));
+                     let k = tags[0] as usize;
+                     if !binds.is_empty() {
+                         let types: Vec<Ty> = self.f.cx.enums[id].variants[k].1.iter().map(|t| self.f.res(&subst(t, &a))).collect();
+@@ -704,7 +795,18 @@
+                     self.block(o);
+                     self.way_ends(&mut w)
+                 }
+-                self.meet(w, e.line)
++                let rest = firsts.last().map_or(0, |f| f.1);
++                self.meet(w, e.line);
++                let end = self.t.evs.len() - 1;
++                if let [at] = at[..] {
++                    let goes = self.t.evs[at].to.clone();
++                    // An arm in which nothing happens goes on where all meet.
++                    let fix = |n: usize| if goes.contains(&n) { n } else { end };
++                    let o = if *full { end } else { goes.iter().copied().filter(|g| *g > rest && !firsts.iter().any(|f| f.1 == *g)).min().unwrap_or(end) };
++                    let mut l: Vec<(Vec<i64>, usize)> = vec![];
++                    for (k, (t, n)) in firsts.iter().enumerate() { l.push((t.clone(), if firsts.get(k + 1).is_some_and(|m| m.1 == *n) { end } else { fix(*n) })) }
++                    self.t.pick.insert(at, Pick::Tag(l, o));
++                }
+             }
+             TS::Take(e, binds) => {
+                 let p = self.place(e);
+diff -ruN ku19/src/sema.rs ku21d/src/sema.rs
+--- ku19/src/sema.rs	2026-12-31 14:03:16.094472579 +0000
++++ ku21d/src/sema.rs	2026-12-31 17:33:22.996904489 +0000
+@@ -59,7 +59,12 @@
+         }
+     }
+ }
++impl Clo {
++    pub(crate) fn parent(&self) -> usize { self.parent }
++    pub(crate) fn kind(&self) -> Rc<FnTy> { self.ty.clone() }
++}
+ impl Cx {
++    pub(crate) fn is_bare(&self, f: usize) -> bool { self.bare.contains(&f) }
+     pub(crate) fn fn_name(&self, f: usize) -> String {
+         self.fn_ids.iter().find(|x| *x.1 == f).map_or("?".into(), |x| x.0.clone())
+     }
+@@ -355,6 +360,7 @@
+ }
+ 
+ pub fn check(items: &[Top], range: crate::codegen::Range) -> Res<ir::Program> {
++    crate::safe::dump::items(items);
+     let mut cx = Cx { range, ..Cx::default() };
+     let mut file: Rc<str> = "".into();
+     let r = all(&mut cx, items, &mut file);
+@@ -685,6 +691,7 @@
+                 Some([Datum::Byte(h), Datum::Byte(l)]) if !mutable && matches!(t, Ty::Ptr(_)) => Some((*h as u16) << 8 | *l as u16),
+                 _ => None,
+             };
++            crate::safe::dump::global(cx, name, &t, it);
+             cx.globals.push((name.clone(), t, *mutable, to));
+             globals.push(ir::Global { name: name.clone(), size, init })
+         }
+@@ -1035,6 +1042,8 @@
+         (v.len() == 2 && v[1 - n].1.is_empty() && v[n].1.len() == 1 && matches!(subst(&v[n].1[0], a), Ty::Ptr(_) | Ty::Lent(..) | Ty::Ref(_) | Ty::Fn(_)) && !self.enums[*i].node).then_some(n)
+     }
+     /// The struct Error that every program has, unless it has its own.
++    pub(crate) fn texts(&self) -> Vec<usize> { self.strs.iter().map(|s| s.len()).collect() }
++    pub(crate) fn texts_len(&self, n: usize) -> usize { self.strs[n].len() }
+     fn error(&self) -> Option<usize> {
+         self.structs.iter().position(|s| s.name == "Error" && s.module == usize::MAX)
+     }
+@@ -1689,6 +1698,7 @@
+                 return err(v.line, format!("the type of '{}' is not known", v.name));
+             }
+         }
++        crate::safe::dump::typed(c, c.cx.fn_ids[&f.name], &body, "Y");
+         c.plain_words(&mut body);
+         let me = c.cx.fn_ids[&f.name];
+         crate::safe::marks::count(c, &body, f.line);
+@@ -1777,10 +1787,13 @@
+         let id = c.cx.fn_ids[&f.name];
+         let sig = c.cx.sigs[id].clone();
+         let mut clos = std::mem::take(&mut c.clos);
++        let mut was: Vec<Vec<TS>> = clos.iter().map(|k| k.body.clone()).chain([body.clone()]).collect();
+         for k in &mut clos {
+             crate::bounds::clear(c, &mut k.body, c.cx.range, &[])
+         }
+         crate::bounds::clear(c, &mut body, c.cx.range, reach.of(id));
++        let mut now: Vec<Vec<TS>> = clos.iter().map(|k| k.body.clone()).chain([body.clone()]).collect();
++        crate::safe::dump::left(id, &mut was, &mut now);
+         c.clos = clos;
+         // Caught variables of each level share one block.
+         let mut size = vec![0; c.clos.len() + 1];
+diff -ruN ku19/tests/own_check.rs ku21d/tests/own_check.rs
+--- ku19/tests/own_check.rs	2026-12-31 14:03:17.496319632 +0000
++++ ku21d/tests/own_check.rs	2026-12-31 14:51:18.639571809 +0000
+@@ -261,3 +261,33 @@
+     }
+     }
+ }
++
++/// DUMP: every program of PROBE, whether it is taken, and its events for the machine of the proofs.
++#[test]
++fn dump() {
++    let file = std::env::var("PROBE").unwrap();
++    let t = std::fs::read_to_string(&file).unwrap();
++    let (pre, rest) = t.split_once("%%\n").unwrap();
++    let mut cases: Vec<Case> = vec![];
++    for l in rest.lines() {
++        if let Some(n) = l.strip_prefix("### ") { cases.push(Case { name: n.into(), text: String::new() }) } else { let t = &mut cases.last_mut().unwrap().text; *t += l; *t += "\n" }
++    }
++    std::panic::set_hook(Box::new(|_| {}));
++    let ids: Vec<usize> = (0..cases.len()).collect();
++    let all = std::sync::Mutex::new(vec![String::new(); cases.len()]);
++    each(&ids.chunks(8).collect::<Vec<_>>(), |_, l| for i in *l {
++        let t = if cases[*i].text.contains("fn main()") { format!("{pre}{}", cases[*i].text) } else { text(pre, &[(*i, &cases[*i])]) };
++        let (r, d) = ku::dumped(|| quiet(|| judged(&t).map(|_| String::new())));
++        all.lock().unwrap()[*i] = format!("### {}\n{}\n{d}", cases[*i].name, match r { Ok(_) => "=".to_string(), Err(e) => format!("! {}", e.replace('\n', " | ")) })
++    });
++    std::fs::write(std::env::var("DUMP").unwrap(), all.into_inner().unwrap().concat()).unwrap()
++}
++
++#[test]
++fn projects() {
++    let o = ku::codegen::Options::default();
++    for d in std::env::var("DIRS").unwrap_or_default().split_whitespace() {
++        match ku::project::Project::open(std::path::Path::new(d)) { Ok(p) => println!("{d}: {:?}", p.check(&o).map(|_| ())), Err(e) => println!("{d}: {e:?}") }
++    }
++    for d in std::env::var("KUS").unwrap_or_default().split_whitespace() { println!("{d}: {:?}", judged(&std::fs::read_to_string(d).unwrap())) }
++}

@@ -1,0 +1,90 @@
+ALL 26830 18789
+KILL 1 1640 218 5 0 | 中を切る 切る | with ; 中を切る mut 切る | 貸す ; 中を切る mut 切る | replace
+KILL 2 1187 1187 2 0 | 書けるスライスで（欄から） ; 書けるスライスの要素を貸す（欄から）
+KILL 3 3580 718 5 0 | 配列 | 直に ; 配列 | 渡し直す ; 配列 | 別々 逆
+KILL 4 0 0 0 0 | 
+KILL 5 709 419 5 4 | 範囲 | 1つ | for p in &mut far.all()[..] { p.i = 200  p.s = &mut far.t[..0]  p.v[0] = 200 } | 0 ; 範囲 | 1つの中 | far.cells[0] = 200 | 0 ; 範囲 | 1つの中 | for p in &mut far.all()[..] { p.i = 200  p.s = &mut far.t[..0]  p.v[0] = 200 } | 2
+KILL 6 4684 4684 0 0 | 
+KILL 7 125 14 5 0 | 変数 | クロージャの中で両方 ; match | クロージャの中で両方 ; Optionの中 | クロージャの中で両方
+KILL 8 151 24 5 3 | 範囲 | raw | put(far.raw()) | 2 ; 範囲 | raw | far.raw()[1] = 200 | 3 ; 範囲 | 2つ | let (c, d) = far.both()  d[0] = 200  c[1] = 200 | 3
+KILL 9 4302 1361 6 6 | let p | cut() | 0 ; let p | cut() | 4 ; let p | call(cut) | 2
+KILL 10 5326 2695 5 5 | 引数 | cut() | 0 ; 引数 | cut() | 4 ; 引数 | run(|| { cut() }) | 3
+KILL 11 18417 8869 5 5 | 引数 | cut() | 0 ; 引数 | cut() | 4 ; 引数 | call(cut) | 2
+KILL 12 18417 18417 0 0 | 
+KILL 13 18417 18417 0 0 | 
+KILL 14 2071 2071 0 0 | 
+KILL 15 1124 30 5 0 | 欄 | replace ; 変数 | replace ; match | replace
+KILL 16 18417 1703 5 0 | 配列 | 直に ; 変数 | 戻り値のポインタ ; 欄 | 右辺のブロック
+KILL 17 497 227 5 3 | 替える l[0] | l.clear() | if let P(ref mut k) = @ { !  k[0] = 1 } ; 替える l[0] | l.clear() | if let P(ref k) = @ { !  print("{k[0]}") } ; 引数 リスト | cut() | 2
+KILL 18 18417 18417 0 0 | 
+KILL 19 5398 5398 0 0 | 
+KILL 20 18417 2960 5 0 | 替える x | match @ { N(c) => { }  P(ref mut c) => { @ = N(0x9000) } } | if let P(ref mut k) = @ { let q = k[..]  !  print("{q[0]}") } ; 替える d.e | match @ { N(c) => { }  P(ref mut c) => { @ = N(0x9000) } } | if let P(ref mut k) = @ { let q = k[..]  !  print("{q[0]}") } ; 替える d.a[0] | match @ { N(c) => { }  P(ref mut c) => { @ = N(0x9000) } } | if let P(ref mut k) = @ { let q = k[..]  !  print("{q[0]}") }
+KILL 21 15641 3475 5 0 | 替える x | let c = @ | if let P(ref mut k) = @ { let q = k[..]  !  print("{q[0]}") } ; 替える x | let c = @  @ = N(0x9000) | if let P(ref mut k) = @ { let q = k[..]  !  print("{q[0]}") } ; 替える l[0] | let c = l.pop()  let e = l.push(N(0x9000)) | if let P(ref mut k) = @ { let q = k[..]  !  print("{q[0]}") }
+KILL 22 16385 2308 5 0 | 中を切る 切る | with ; 中を切る mut 切る | 貸す ; 中を切る see | with
+KILL 23 919 524 5 0 | 中を切る mut 切る | クロージャ ; 中を切る if式 | クロージャ ; 中を切る 切る | クロージャ
+KILL 24 18417 18417 0 0 | 
+KILL 25 2071 2071 0 0 | 
+KILL 26 145 5 5 0 | 構造体の名前の中 | 渡し直す ; 構造体の名前の中 | 別々 逆 ; 構造体の名前の中 | replace クロージャ
+KILL 27 52 52 0 0 | 
+KILL 28 1174 1174 0 0 | 
+KILL 29 52 52 0 0 | 
+KILL 30 52 52 0 0 | 
+KILL 31 231 5 5 0 | match | 前にクロージャでしまう 変数 ; リスト | 前にクロージャでしまう ; クロージャの中 | 前にクロージャでしまう
+KILL 32 477 20 5 1 | 構造体の配列 | 貸して外から ; グローバル | 直に ; グローバル | クロージャの配列
+KILL 33 333 7 5 0 | グローバル | 引数から ; グローバル | パターン クロージャ ; グローバル | 貸した変数から
+KILL 34 390 5 5 0 | 変数 | 直に ; 変数 | askv ; 変数 | 関数の値
+KILL 35 16 12 5 5 | 構造体 | クロージャの配列を返す ; グローバルの構造体 | クロージャの配列を返す ; 配列 | クロージャの配列を返す
+KILL 36 1038 1025 5 0 | 貸す スライス | &E m.e | x.e = N(0x9000)  x.a[0] = N(0x9000)  x.x = None | m | 353 ; 貸す スライス | &E m.e | x.e = N(0x9000)  x.a[0] = N(0x9000)  x.x = None | w.s | 357 ; 貸す スライス | &E m.e | setm(x) | c | 361
+KILL 37 18417 15071 5 5 | 範囲 | get | far.addr()[0] = 200 | 2 ; 範囲 | get | let c = far.get()  c[0] = 200  c[1] = 200 | 1 ; 範囲 | get | run(|| { put(far.raw()) }) | 4
+KILL 38 18417 18417 0 0 | 
+KILL 39 18417 1827 5 0 | 配列 | 貸してクロージャが名前を使う ; 欄の配列 | 貸してクロージャが名前を使う ; let-else | 貸してクロージャが名前を使う
+KILL 40 18417 1681 6 0 | 配列 | 直に ; 配列 | 渡し直す ; 配列 | 別々 逆
+KILL 41 18417 1855 5 0 | Optionの中 | 直に ; Optionの中 | 2つのクロージャ ; Optionの中 | 名前を貸しながら
+KILL 42 15070 1789 5 0 | 配列 | 前に名前でしまう ; 欄の配列 | 前に名前でしまう ; let-else | 前に名前でしまう
+KILL 43 3258 1029 5 0 | 配列 | 前に名前でしまう ; 欄の配列 | 前に名前でしまう ; let-else | 前に名前でしまう
+KILL 44 1076 19 5 0 | match | 前にreplaceで取り出す ; match | 前にreplaceで取り出す 全体 ; リスト | 前にreplaceで取り出す
+KILL 45 5111 800 6 0 | 配列 | 直に ; 配列 | 渡し直す ; 配列 | 別々 逆
+KILL 46 3318 1379 5 0 | 中を切る see | with ; 中を切る see | 直 ; 中を切る see | スライス
+KILL 47 18417 15072 5 5 | 範囲 | get | far.addr()[0] = 200 | 2 ; 範囲 | get | let c = far.get()  c[0] = 200  c[1] = 200 | 1 ; 範囲 | get | run(|| { put(far.raw()) }) | 4
+KILL 48 5689 21 5 0 | 替える x | run(|| { turn(&@) }) | if let P(ref mut k) = @ { let q = k[..]  !  print("{q[0]}") } ; 替える x | let c = @ | if let P(ref mut k) = @ { let q = k[..]  !  print("{q[0]}") } ; 替える x | match @ { N(c) => { }  P(ref mut c) => { @ = N(0x9000) } } | if let P(ref mut k) = @ { let q = k[..]  !  print("{q[0]}") }
+KILL 49 1232 247 5 0 | 配列 | 貸してクロージャが名前を使う ; 欄の配列 | 貸してクロージャが名前を使う ; let-else | 貸してクロージャが名前を使う
+KILL 50 18417 3870 5 0 | 変数 | 引数から ; 変数 | パターン クロージャ ; 変数 | 貸した変数から
+KILL 51 18417 18417 0 0 | 
+KILL 52 714 140 5 0 | match | 前にforでしまう ; リスト | 前にforでしまう ; クロージャの中 | 前にforでしまう
+KILL 53 18417 2027 5 0 | 欄 | any 名前も中 ; Optionの中 | any 名前も中 ; 変数 | any 名前も中
+KILL 54 7485 3625 5 5 | 引数 | cut() | 4 ; 引数 | cut() | 0 ; 引数 | call(cut) | 2
+KILL 55 360 192 5 4 | 引数 | call(cut) | 2 ; 引数mut | call(cut) | 0 ; 引数mut | call(cut) | 4
+KILL 56 6552 6552 0 0 | 
+KILL 57 1931 1516 5 4 | 引数 | run(|| { cut() }) | 3 ; 引数 | run(|| { gs = "" }) | 0 ; 引数 | run(|| { gs = "" }) | 4
+KILL 58 332 5 5 5 | 引数 | cut() | 4 ; 引数 | cut() | 0 ; 引数 | g = 200 | 1
+KILL 59 0 0 0 0 | 
+KILL 60 4 4 0 0 | 
+KILL 61 831 21 5 0 | ノードの配列とグローバル | cutn(y) | 4 ; ノードの配列とグローバル | cutr(y) | 4 ; ノードの配列とグローバル | run(|| { cutn(y) }) | 4
+KILL 62 0 0 0 0 | 
+KILL 63 0 0 0 0 | 
+KILL 64 0 0 0 0 | 
+KILL 65 0 0 0 0 | 
+KILL 66 0 0 0 0 | 
+KILL 67 2789 2789 0 0 | 
+KILL 68 0 0 0 0 | 
+KILL 69 14 14 0 0 | 
+KILL 70 0 0 0 0 | 
+KILL 71 319 135 5 5 | 引数 | p | 早く返る ; 引数 | pスライス | 早く返る ; 引数 | p | if
+KILL 72 0 0 0 0 | 
+KILL 73 46 46 0 0 | 
+KILL 74 102 102 0 0 | 
+KILL 75 16 16 0 0 | 
+KILL 76 4411 976 5 0 | 中を切る コピーで | with ; 中を切る コピーで | 直 ; 中を切る コピーで | スライス
+KILL 77 0 0 0 0 | 
+KILL 78 1175 12 5 0 | 名前 グローバル | if let P(ref mut k) = @ { ! k[0] = 1 } |  ; 名前 グローバル | match @ { N(c) => { }  P(ref mut k) => { ! k[0] = 1 } } |  ; 名前 グローバル | let P(ref mut k) = @ else { return }  ! k[0] = 1 | 
+KILL 79 0 0 0 0 | 
+KILL 80 7389 7389 0 0 | 
+KILL 81 489 489 0 0 | 
+KILL 82 0 0 0 0 | 
+KILL 83 0 0 0 0 | 
+KILL 84 7389 7389 0 0 | 
+KILL 85 7389 7389 0 0 | 
+KILL 86 7389 7389 0 0 | 
+KILL 87 0 0 0 0 | 
+KILL 88 0 0 0 0 | 
+KILL 89 0 0 0 0 | 

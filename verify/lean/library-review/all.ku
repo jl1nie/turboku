@@ -1,0 +1,182 @@
+use watch
+use os
+use con
+use mem
+use arena
+use names
+use str
+use proc
+use tty
+var buf: [600]u8
+var at: arena.Arena
+var room: [200]u8
+var heads: [4]Option<*names.Name>
+var st: os.Stat
+let none: [2][]u8 = ["w/none", "b"]
+var edge: usize
+fn top() -> usize { return edge }
+fn main() {
+    var x: u8 = 0
+    edge = (&x) as usize
+    go()
+}
+fn b() { watch.before(top()) }
+fn a(n: []u8) { watch.after(top(), n) }
+fn sees(n: []u8, r: Result<usize, u8>) { match r { Ok(k) => print("   {n} {k}\n"), Err(e) => print("   {n} error {e}\n") } }
+fn go() {
+    watch.start()
+    for i in 0..600 { buf[i] = u8(i) & 63 | 64 }
+    b()
+    a("nothing")
+    let here = (&buf) as usize
+    for n in 0..4 {
+        watch.but(here + 100, usize(n))
+        b()
+        mem.copy(&mut buf[100..100 + n], buf2(usize(n)))
+        a("mem.copy")
+    }
+    watch.but(here + 10, 5)
+    b()
+    mem.move(&mut buf, 10, 12, 5)
+    a("mem.move")
+    watch.but(here + 598, 2)
+    b()
+    mem.move(&mut buf, 598, 0, 2)
+    a("mem.move at the end")
+    b()
+    mem.move(&mut buf, 600, 0, 0)
+    a("mem.move of none")
+    b()
+    let r1 = os.unlink("w/none")
+    a("os.unlink")
+    b()
+    let r2 = os.mkdir("w/dir", 0x1ff)
+    a("os.mkdir")
+    b()
+    let r3 = os.chmod("w/dir", 0x1ed)
+    a("os.chmod")
+    b()
+    let r4 = os.is_folder("w/dir")
+    a("os.kind")
+    watch.but((&st) as usize, 34)
+    b()
+    let r5 = os.stat("w/dir", &mut st)
+    a("os.stat")
+    b()
+    let r6 = os.stat("w/none", &mut st)
+    a("os.stat of none")
+    b()
+    let r7 = os.unlink(buf[..127])
+    a("os.unlink of 127")
+    b()
+    let r8 = os.unlink(buf[..128])
+    a("os.unlink of 128")
+    b()
+    let r9 = os.rename(buf[..127], buf[..127])
+    a("os.rename of 127")
+    b()
+    let r10 = os.rename("w/none", buf[..128])
+    a("os.rename to 128")
+    if let Ok(f) = os.creat("w/file") {
+        b()
+        let _ = os.write(&f, buf[..300])
+        a("os.write")
+        b()
+        let _ = os.write(&f, "")
+        a("os.write of none")
+        b()
+        let _ = os.lseek(&f, -10, os.SEEK_CUR)
+        a("os.lseek")
+    }
+    if let Ok(f) = os.open("w/file", os.READ) {
+        for n in 0..3 {
+            watch.but(here + 200, usize(n))
+            b()
+            let _ = os.read(&f, &mut buf[200..200 + n])
+            a("os.read")
+        }
+        watch.but(here + 300, 300)
+        b()
+        let k = os.read(&f, &mut buf[300..])
+        a("os.read to the end")
+        sees("read", k)
+        b()
+        let q = os.dup(&f)
+        a("os.dup")
+        b()
+        let _ = os.close(f)
+        a("os.close")
+    }
+    b()
+    let t = os.ticks()
+    a("os.ticks")
+    b()
+    let p = os.getpid()
+    a("os.getpid")
+    b()
+    con.write("")
+    con.write("x")
+    con.putc('\n')
+    a("con.write")
+    unsafe { at = arena.new(&mut room) }
+    watch.but((&at) as usize, 4)
+    b()
+    let k0 = unsafe { arena.bytes(&mut at, 0) }
+    a("arena.bytes of none, but the arena")
+    watch.but((&at) as usize, 4)
+    b()
+    let k1 = unsafe { arena.bytes(&mut at, 9) }
+    a("arena.bytes, but the arena")
+    b()
+    let k2 = unsafe { arena.bytes(&mut at, 9) }
+    a("arena.bytes and the arena")
+    watch.but((&at) as usize, 4)
+    watch.but((&room) as usize, 3)
+    b()
+    let k3 = unsafe { arena.text(&mut at, "abc") }
+    a("arena.text, but the arena")
+    var t2 = unsafe { names.new(&mut heads, at) }
+    b()
+    let _ = unsafe { names.find(&t2, "ab") }
+    a("names.find")
+    watch.but((&room) as usize, 200)
+    b()
+    let _ = unsafe { names.put(&mut t2, "ab") }
+    a("names.put, but the room")
+    watch.but((&room) as usize, 200)
+    watch.but((&heads) as usize, 8)
+    b()
+    let _ = unsafe { names.put(&mut t2, "cd") }
+    a("names.put, but the room and the heads")
+    b()
+    let _ = unsafe { names.new(&mut heads, at) }
+    a("names.new")
+    b()
+    let e1 = os.execv("w/none", &none)
+    a("os.execv")
+    b()
+    let e2 = os.execv("w/none", none[..0])
+    a("os.execv of none")
+    b()
+    let s1 = tty.start()
+    a("tty.start")
+    b()
+    tty.raw()
+    tty.normal()
+    tty.give()
+    a("tty.raw, normal, give")
+    b()
+    tty.write("")
+    tty.write("y\n")
+    a("tty.write")
+    b()
+    proc.stops(true)
+    a("proc.stops")
+    b()
+    let m1 = os.memory(1000)
+    a("os.memory")
+    let m2 = os.memory(600)
+    let m3 = os.memory(0xffff)
+    print("memory {m1.len} {m2.len} {m3.len} apart {m1.len == 0 || m2.len == 0 || (&m2[0]) as usize >= (&m1[0]) as usize + m1.len}\n")
+}
+fn buf2(n: usize) -> []u8 { return "wxyz"[..n] }

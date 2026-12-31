@@ -1,0 +1,133 @@
+### 24m a list handed on
+let l2: [2]u8 = [7, 7]
+let l4: [4]u8 = [1, 2, 3, 4]
+fn see(s: []u8) { print("{s[0]} ") }
+fn fill(v: []mut u8) { v[0] = 9 }
+fn cut(v: []mut u8) -> []mut u8 { return &mut v[..1] }
+struct S { v: []mut u8, n: u8 }
+fn main() { var x = l2
+ var s: []mut u8 = &mut x
+ let r = s[..]
+ fill(s)
+ see(r) }
+### 24n what comes back
+let l2: [2]u8 = [7, 7]
+let l4: [4]u8 = [1, 2, 3, 4]
+fn see(s: []u8) { print("{s[0]} ") }
+fn fill(v: []mut u8) { v[0] = 9 }
+fn cut(v: []mut u8) -> []mut u8 { return &mut v[..1] }
+struct S { v: []mut u8, n: u8 }
+fn main() { var x = l2
+ var s: []mut u8 = &mut x
+ let r = s[..]
+ cut(s)[0] = 9
+ see(r) }
+### 24o in a struct
+let l2: [2]u8 = [7, 7]
+let l4: [4]u8 = [1, 2, 3, 4]
+fn see(s: []u8) { print("{s[0]} ") }
+fn fill(v: []mut u8) { v[0] = 9 }
+fn cut(v: []mut u8) -> []mut u8 { return &mut v[..1] }
+struct S { v: []mut u8, n: u8 }
+fn main() { var x = l2
+ var s: []mut u8 = &mut x
+ let t = S(s, 1)
+ let r = t.v[..]
+ t.v[0] = 9
+ see(r) }
+### 24p in a struct, handed on
+let l2: [2]u8 = [7, 7]
+let l4: [4]u8 = [1, 2, 3, 4]
+fn see(s: []u8) { print("{s[0]} ") }
+fn fill(v: []mut u8) { v[0] = 9 }
+fn cut(v: []mut u8) -> []mut u8 { return &mut v[..1] }
+struct S { v: []mut u8, n: u8 }
+fn main() { var x = l2
+ var s: []mut u8 = &mut x
+ let t = S(s, 1)
+ let r = t.v[..]
+ fill(t.v)
+ see(r) }
+### 24q what comes back of that
+let l2: [2]u8 = [7, 7]
+let l4: [4]u8 = [1, 2, 3, 4]
+fn see(s: []u8) { print("{s[0]} ") }
+fn fill(v: []mut u8) { v[0] = 9 }
+fn cut(v: []mut u8) -> []mut u8 { return &mut v[..1] }
+struct S { v: []mut u8, n: u8 }
+fn main() { var x = l2
+ var s: []mut u8 = &mut x
+ let t = S(s, 1)
+ let r = t.v[..]
+ cut(t.v)[0] = 9
+ see(r) }
+### 24r two
+let l2: [2]u8 = [7, 7]
+let l4: [4]u8 = [1, 2, 3, 4]
+fn see(s: []u8) { print("{s[0]} ") }
+fn fill(v: []mut u8) { v[0] = 9 }
+fn cut(v: []mut u8) -> []mut u8 { return &mut v[..1] }
+struct S { v: []mut u8, n: u8 }
+fn main() { var x = l2
+ var s: []mut u8 = &mut x
+ let r = s[..]
+ cut(cut(s))[0] = 9
+ see(r) }
+### 24s for
+let l2: [2]u8 = [7, 7]
+let l4: [4]u8 = [1, 2, 3, 4]
+fn see(s: []u8) { print("{s[0]} ") }
+fn fill(v: []mut u8) { v[0] = 9 }
+fn cut(v: []mut u8) -> []mut u8 { return &mut v[..1] }
+struct S { v: []mut u8, n: u8 }
+fn main() { var x = l2
+ var s: []mut u8 = &mut x
+ let r = s[..]
+ for v in cut(s) { v.* = 9 }
+ see(r) }
+### 24t for with write
+let l2: [2]u8 = [7, 7]
+let l4: [4]u8 = [1, 2, 3, 4]
+fn see(s: []u8) { print("{s[0]} ") }
+fn fill(v: []mut u8) { v[0] = 9 }
+fn cut(v: []mut u8) -> []mut u8 { return &mut v[..1] }
+struct S { v: []mut u8, n: u8 }
+fn main() { var x = l2
+ var s: []mut u8 = &mut x
+ let r = s[..]
+ for v in &mut cut(s) { v.* = 9 }
+ see(r) }
+### 24u rev
+let l2: [2]u8 = [7, 7]
+let l4: [4]u8 = [1, 2, 3, 4]
+fn see(s: []u8) { print("{s[0]} ") }
+fn fill(v: []mut u8) { v[0] = 9 }
+fn cut(v: []mut u8) -> []mut u8 { return &mut v[..1] }
+struct S { v: []mut u8, n: u8 }
+fn main() { var x = l2
+ var s: []mut u8 = &mut x
+ let r = s[..]
+ for v in (&mut s).rev() { v.* = 9 }
+ see(r) }
+### 24v lent x
+let l2: [2]u8 = [7, 7]
+let l4: [4]u8 = [1, 2, 3, 4]
+fn see(s: []u8) { print("{s[0]} ") }
+fn fill(v: []mut u8) { v[0] = 9 }
+fn cut(v: []mut u8) -> []mut u8 { return &mut v[..1] }
+struct S { v: []mut u8, n: u8 }
+fn main() { var x = l2
+ var s: []mut u8 = &mut x
+ let r = x[..]
+ cut(&mut x)[0] = 9
+ see(r) }
+### 82f
+let l4: [4]u8 = [1, 2, 3, 4]
+fn main() { let a = l4
+ var i: u8 = 1
+ if i < (replace(&mut i, 200) & 0) + 4 { print("{a[i]}") } }
+### 82g
+let l4: [4]u8 = [1, 2, 3, 4]
+fn main() { let a = l4
+ var i: u8 = 1
+ if i < 4 { print("{a[(replace(&mut i, 200) & 0) + i]}") } }

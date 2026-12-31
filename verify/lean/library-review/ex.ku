@@ -1,0 +1,15 @@
+use os
+let one: [1][]u8 = ["w/none"]
+var many: [65][]u8
+var t: [494]u8
+fn say(r: Result<usize, u8>) { match r { Ok(n) => print("ok "), Err(e) => print("{e} ") } }
+fn main() {
+    for p in &mut many { p.* = "a" }
+    for p in &mut t { p.* = 'a' }
+    say(os.execv("w/none", many[..64]))
+    say(os.execv("w/none", &many))
+    many[0] = t[..493]
+    say(os.execv("w/none", many[..1]))
+    many[0] = t[..494]
+    say(os.execv("w/none", many[..1]))
+}

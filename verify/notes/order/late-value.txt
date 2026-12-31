@@ -1,0 +1,131 @@
+struct S { v: []u8, n: u8 }
+enum E { P([]u8), N(u16) }
+fn see(s: []u8) { print("{s} ") }
+fn ix(s: S, n: usize) -> usize { return n }
+fn dirt() -> u16 { var d: [120]u8
+ for i in 0..120 { d[i] = 0x55 }
+ return u16(d[3]) }
+var gs: S
+fn sg() -> usize { gs = S("new", 1)
+ return 0 }
+own struct O { v: []u8 } drop fin
+fn fin(o: O) { let O(v) = o
+ print("-{v}") }
+%%
+### global value replaced late
+fn main() { gs = S("old", 0)
+ var x: [2]S
+ let o = replace(&mut x[sg()], gs)
+ see(x[0].v) }
+### local view late
+fn main() { var a: [4]u8
+ for i in 0..4 { a[i] = 65 }
+ var x: [2]S
+ { var b: [4]u8
+ for i in 0..4 { b[i] = 66 }
+ var s = S(a[..], 0)
+ let o = replace(&mut x[ix(replace(&mut s, S(b[..], 1)), 0)], s) }
+ let _ = dirt()
+ see(x[0].v) }
+### local view late, named place
+fn main() { var a: [4]u8
+ for i in 0..4 { a[i] = 65 }
+ var x: [2]S
+ var s = S(a[..], 0)
+ var b: [4]u8
+ for i in 0..4 { b[i] = 66 }
+ let o = replace(&mut x[ix(replace(&mut s, S(b[..], 1)), 0)], s)
+ b[0] = 67
+ see(x[0].v) }
+### set the same way
+fn main() { var a: [4]u8
+ for i in 0..4 { a[i] = 65 }
+ var x: [2]S
+ var s = S(a[..], 0)
+ var b: [4]u8
+ for i in 0..4 { b[i] = 66 }
+ x[ix(replace(&mut s, S(b[..], 1)), 0)] = s
+ b[0] = 67
+ see(x[0].v) }
+### replace into a field of what is read
+fn main() { gs = S("old", 0)
+ let o = replace(&mut gs, S("two", gs.n + 1))
+ see(gs.v)
+ see(o.v) }
+### make from itself
+fn main() { var e = P("abc")
+ e = if let P(s) = e { N(u16(s.len)) } else { N(1) }
+ if let N(n) = e { print("{n}") } }
+### swap fields
+struct D { a: []u8, b: []u8 }
+fn main() { var d = D("a", "b")
+ d = D(d.b, d.a)
+ print("{d.a}{d.b}") }
+### swap by call
+struct D { a: []u8, b: []u8 }
+var g: D
+fn turn() -> D { return D(g.b, g.a) }
+fn main() { g = D("a", "b")
+ g = turn()
+ print("{g.a}{g.b}") }
+### swap by call, lent
+struct D { a: []u8, b: []u8 }
+fn turn(d: &D) -> D { return D(d.b, d.a) }
+fn main() { var g = D("a", "b")
+ g = turn(&g)
+ print("{g.a}{g.b}") }
+### result into an element of what is read
+struct D { a: []u8, b: []u8 }
+fn turn(d: []D) -> D { return D(d[0].b, d[0].a) }
+fn main() { var g: [2]D
+ g[0] = D("a", "b")
+ g[0] = turn(g[..])
+ print("{g[0].a}{g[0].b}") }
+### result, big enum changed meanwhile
+enum B { X([]u8, []u8), Y(u32, u32) }
+var g: B
+fn turn() -> B { g = Y(1, 2)
+ if let Y(a, b) = g { return X("p", "q") }
+ return g }
+fn main() { g = X("a", "b")
+ g = turn()
+ if let X(a, b) = g { print("{a}{b}") } }
+### by value while the original changes
+fn main() { gs = S("old", 0)
+ keep(gs) }
+fn keep(s: S) { let _ = sg()
+ see(s.v) }
+### enum by value while the original changes
+var ge: E
+fn main() { ge = P("old")
+ keep(ge) }
+fn keep(s: E) { ge = N(3)
+ if let P(q) = s { see(q) } else { print("changed") } }
+### enum by value from an element
+fn main() { var l: [2]E
+ l[0] = P("old")
+ keep(l[0], || { l[0] = N(3) }) }
+fn keep(s: E, f: &fn()) { f()
+ if let P(q) = s { see(q) } else { print("changed") } }
+### enum in a node by value
+struct N { e: E, z: u8 } new unsafe take
+var room: [64]u8
+var low: usize
+fn take(n: usize) -> *u8 { low += n
+ return (&mut room[low - n]) as *u8 }
+fn main() { low = 0
+ let v = new N(P("old"), 0)
+ let x = v
+ keep(x.e, x) }
+fn keep(s: E, x: Shared<N>) { x.e = N(3)
+ if let P(q) = s { see(q) } else { print("changed") } }
+### match copies
+fn main() { gs = S("old", 0)
+ var l: [2]E
+ l[0] = P("old")
+ match l[0] { P(s) => { l[0] = N(5)
+ see(s) }, N(n) => { } } }
+### drop reads after the new one is there
+fn main() { var o = O("a")
+ o = O("b")
+ print("{o.v}") }

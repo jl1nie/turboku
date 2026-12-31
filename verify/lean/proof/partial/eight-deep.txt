@@ -1,0 +1,320 @@
+### num 1
+struct S0 { r: &mut u8 }
+var t: [10]u8
+fn set(p: &mut S0) { p.r = 200 }
+fn main() {
+  var i: u8 = 3
+  if i < 10 {
+  var s0 = S0(&mut i)
+  set(&mut s0)
+  print("{t[i]}")
+}
+}
+### num 2
+struct S0 { r: &mut u8 }
+struct S1 { r: &mut S0 }
+var t: [10]u8
+fn set(p: &mut S1) { p.r.r = 200 }
+fn main() {
+  var i: u8 = 3
+  if i < 10 {
+  var s0 = S0(&mut i)
+  var s1 = S1(&mut s0)
+  set(&mut s1)
+  print("{t[i]}")
+}
+}
+### num 6
+struct S0 { r: &mut u8 }
+struct S1 { r: &mut S0 }
+struct S2 { r: &mut S1 }
+struct S3 { r: &mut S2 }
+struct S4 { r: &mut S3 }
+struct S5 { r: &mut S4 }
+var t: [10]u8
+fn set(p: &mut S5) { p.r.r.r.r.r.r = 200 }
+fn main() {
+  var i: u8 = 3
+  if i < 10 {
+  var s0 = S0(&mut i)
+  var s1 = S1(&mut s0)
+  var s2 = S2(&mut s1)
+  var s3 = S3(&mut s2)
+  var s4 = S4(&mut s3)
+  var s5 = S5(&mut s4)
+  set(&mut s5)
+  print("{t[i]}")
+}
+}
+### num 7
+struct S0 { r: &mut u8 }
+struct S1 { r: &mut S0 }
+struct S2 { r: &mut S1 }
+struct S3 { r: &mut S2 }
+struct S4 { r: &mut S3 }
+struct S5 { r: &mut S4 }
+struct S6 { r: &mut S5 }
+var t: [10]u8
+fn set(p: &mut S6) { p.r.r.r.r.r.r.r = 200 }
+fn main() {
+  var i: u8 = 3
+  if i < 10 {
+  var s0 = S0(&mut i)
+  var s1 = S1(&mut s0)
+  var s2 = S2(&mut s1)
+  var s3 = S3(&mut s2)
+  var s4 = S4(&mut s3)
+  var s5 = S5(&mut s4)
+  var s6 = S6(&mut s5)
+  set(&mut s6)
+  print("{t[i]}")
+}
+}
+### num 8
+struct S0 { r: &mut u8 }
+struct S1 { r: &mut S0 }
+struct S2 { r: &mut S1 }
+struct S3 { r: &mut S2 }
+struct S4 { r: &mut S3 }
+struct S5 { r: &mut S4 }
+struct S6 { r: &mut S5 }
+struct S7 { r: &mut S6 }
+var t: [10]u8
+fn set(p: &mut S7) { p.r.r.r.r.r.r.r.r = 200 }
+fn main() {
+  var i: u8 = 3
+  if i < 10 {
+  var s0 = S0(&mut i)
+  var s1 = S1(&mut s0)
+  var s2 = S2(&mut s1)
+  var s3 = S3(&mut s2)
+  var s4 = S4(&mut s3)
+  var s5 = S5(&mut s4)
+  var s6 = S6(&mut s5)
+  var s7 = S7(&mut s6)
+  set(&mut s7)
+  print("{t[i]}")
+}
+}
+### num 9
+struct S0 { r: &mut u8 }
+struct S1 { r: &mut S0 }
+struct S2 { r: &mut S1 }
+struct S3 { r: &mut S2 }
+struct S4 { r: &mut S3 }
+struct S5 { r: &mut S4 }
+struct S6 { r: &mut S5 }
+struct S7 { r: &mut S6 }
+struct S8 { r: &mut S7 }
+var t: [10]u8
+fn set(p: &mut S8) { p.r.r.r.r.r.r.r.r.r = 200 }
+fn main() {
+  var i: u8 = 3
+  if i < 10 {
+  var s0 = S0(&mut i)
+  var s1 = S1(&mut s0)
+  var s2 = S2(&mut s1)
+  var s3 = S3(&mut s2)
+  var s4 = S4(&mut s3)
+  var s5 = S5(&mut s4)
+  var s6 = S6(&mut s5)
+  var s7 = S7(&mut s6)
+  var s8 = S8(&mut s7)
+  set(&mut s8)
+  print("{t[i]}")
+}
+}
+### num 12
+struct S0 { r: &mut u8 }
+struct S1 { r: &mut S0 }
+struct S2 { r: &mut S1 }
+struct S3 { r: &mut S2 }
+struct S4 { r: &mut S3 }
+struct S5 { r: &mut S4 }
+struct S6 { r: &mut S5 }
+struct S7 { r: &mut S6 }
+struct S8 { r: &mut S7 }
+struct S9 { r: &mut S8 }
+struct S10 { r: &mut S9 }
+struct S11 { r: &mut S10 }
+var t: [10]u8
+fn set(p: &mut S11) { p.r.r.r.r.r.r.r.r.r.r.r.r = 200 }
+fn main() {
+  var i: u8 = 3
+  if i < 10 {
+  var s0 = S0(&mut i)
+  var s1 = S1(&mut s0)
+  var s2 = S2(&mut s1)
+  var s3 = S3(&mut s2)
+  var s4 = S4(&mut s3)
+  var s5 = S5(&mut s4)
+  var s6 = S6(&mut s5)
+  var s7 = S7(&mut s6)
+  var s8 = S8(&mut s7)
+  var s9 = S9(&mut s8)
+  var s10 = S10(&mut s9)
+  var s11 = S11(&mut s10)
+  set(&mut s11)
+  print("{t[i]}")
+}
+}
+### ref 1
+struct S0 { r: &u8 }
+fn set(p: &mut S0, v: &u8) { p.r = v }
+fn main() {
+  var a: u8 = 1
+  var s0 = S0(&a)
+  if true {
+  var b: u8 = 2
+  set(&mut s0, &b) }
+  let z = s0.r
+  print("{z}")
+}
+### ref 2
+struct S0 { r: &u8 }
+struct S1 { r: &mut S0 }
+fn set(p: &mut S1, v: &u8) { p.r.r = v }
+fn main() {
+  var a: u8 = 1
+  var s0 = S0(&a)
+  var s1 = S1(&mut s0)
+  if true {
+  var b: u8 = 2
+  set(&mut s1, &b) }
+  let z = s0.r
+  print("{z}")
+}
+### ref 6
+struct S0 { r: &u8 }
+struct S1 { r: &mut S0 }
+struct S2 { r: &mut S1 }
+struct S3 { r: &mut S2 }
+struct S4 { r: &mut S3 }
+struct S5 { r: &mut S4 }
+fn set(p: &mut S5, v: &u8) { p.r.r.r.r.r.r = v }
+fn main() {
+  var a: u8 = 1
+  var s0 = S0(&a)
+  var s1 = S1(&mut s0)
+  var s2 = S2(&mut s1)
+  var s3 = S3(&mut s2)
+  var s4 = S4(&mut s3)
+  var s5 = S5(&mut s4)
+  if true {
+  var b: u8 = 2
+  set(&mut s5, &b) }
+  let z = s0.r
+  print("{z}")
+}
+### ref 7
+struct S0 { r: &u8 }
+struct S1 { r: &mut S0 }
+struct S2 { r: &mut S1 }
+struct S3 { r: &mut S2 }
+struct S4 { r: &mut S3 }
+struct S5 { r: &mut S4 }
+struct S6 { r: &mut S5 }
+fn set(p: &mut S6, v: &u8) { p.r.r.r.r.r.r.r = v }
+fn main() {
+  var a: u8 = 1
+  var s0 = S0(&a)
+  var s1 = S1(&mut s0)
+  var s2 = S2(&mut s1)
+  var s3 = S3(&mut s2)
+  var s4 = S4(&mut s3)
+  var s5 = S5(&mut s4)
+  var s6 = S6(&mut s5)
+  if true {
+  var b: u8 = 2
+  set(&mut s6, &b) }
+  let z = s0.r
+  print("{z}")
+}
+### ref 8
+struct S0 { r: &u8 }
+struct S1 { r: &mut S0 }
+struct S2 { r: &mut S1 }
+struct S3 { r: &mut S2 }
+struct S4 { r: &mut S3 }
+struct S5 { r: &mut S4 }
+struct S6 { r: &mut S5 }
+struct S7 { r: &mut S6 }
+fn set(p: &mut S7, v: &u8) { p.r.r.r.r.r.r.r.r = v }
+fn main() {
+  var a: u8 = 1
+  var s0 = S0(&a)
+  var s1 = S1(&mut s0)
+  var s2 = S2(&mut s1)
+  var s3 = S3(&mut s2)
+  var s4 = S4(&mut s3)
+  var s5 = S5(&mut s4)
+  var s6 = S6(&mut s5)
+  var s7 = S7(&mut s6)
+  if true {
+  var b: u8 = 2
+  set(&mut s7, &b) }
+  let z = s0.r
+  print("{z}")
+}
+### ref 9
+struct S0 { r: &u8 }
+struct S1 { r: &mut S0 }
+struct S2 { r: &mut S1 }
+struct S3 { r: &mut S2 }
+struct S4 { r: &mut S3 }
+struct S5 { r: &mut S4 }
+struct S6 { r: &mut S5 }
+struct S7 { r: &mut S6 }
+struct S8 { r: &mut S7 }
+fn set(p: &mut S8, v: &u8) { p.r.r.r.r.r.r.r.r.r = v }
+fn main() {
+  var a: u8 = 1
+  var s0 = S0(&a)
+  var s1 = S1(&mut s0)
+  var s2 = S2(&mut s1)
+  var s3 = S3(&mut s2)
+  var s4 = S4(&mut s3)
+  var s5 = S5(&mut s4)
+  var s6 = S6(&mut s5)
+  var s7 = S7(&mut s6)
+  var s8 = S8(&mut s7)
+  if true {
+  var b: u8 = 2
+  set(&mut s8, &b) }
+  let z = s0.r
+  print("{z}")
+}
+### ref 12
+struct S0 { r: &u8 }
+struct S1 { r: &mut S0 }
+struct S2 { r: &mut S1 }
+struct S3 { r: &mut S2 }
+struct S4 { r: &mut S3 }
+struct S5 { r: &mut S4 }
+struct S6 { r: &mut S5 }
+struct S7 { r: &mut S6 }
+struct S8 { r: &mut S7 }
+struct S9 { r: &mut S8 }
+struct S10 { r: &mut S9 }
+struct S11 { r: &mut S10 }
+fn set(p: &mut S11, v: &u8) { p.r.r.r.r.r.r.r.r.r.r.r.r = v }
+fn main() {
+  var a: u8 = 1
+  var s0 = S0(&a)
+  var s1 = S1(&mut s0)
+  var s2 = S2(&mut s1)
+  var s3 = S3(&mut s2)
+  var s4 = S4(&mut s3)
+  var s5 = S5(&mut s4)
+  var s6 = S6(&mut s5)
+  var s7 = S7(&mut s6)
+  var s8 = S8(&mut s7)
+  var s9 = S9(&mut s8)
+  var s10 = S10(&mut s9)
+  var s11 = S11(&mut s10)
+  if true {
+  var b: u8 = 2
+  set(&mut s11, &b) }
+  let z = s0.r
+  print("{z}")
+}

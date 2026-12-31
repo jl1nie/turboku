@@ -1,0 +1,419 @@
+diff -ru self/common/src/fun.ku self/common/src/fun.ku
+--- self/common/src/fun.ku	2026-12-31 17:11:36.532758620 +0000
++++ self/common/src/fun.ku	2026-12-31 17:35:40.588326283 +0000
+@@ -320,6 +320,14 @@
+     }
+     return v
+ }
++// Nobody asks for it any more: what it is made of may go.
++pub fn over() {
++    vars = None
++    params = None
++    span = None
++    marks = None
++    life = lives.room(0)
++}
+ // Behind its name. The body is what this gives.
+ pub fn function() -> Option<Shared<tree.St>> {
+     ret = load.byte()
+diff -ru self/decl/src/heads.ku self/decl/src/heads.ku
+--- self/decl/src/heads.ku	2026-12-31 17:11:36.535064697 +0000
++++ self/decl/src/heads.ku	2026-12-31 17:35:40.589949071 +0000
+@@ -262,6 +262,7 @@
+                 if s.flags & sy.INIT == 0 { sy.wrong(why.NEEDS_A_TYPE, s) }
+                 // The type is that of the value.
+                 let nodes = mem.mark()
++                let mine = fr.fun
+                 let was = lex.here()
+                 let first = lex.name
+                 if let Some(x) = decl.made() && x.val == 0 { s.ty = x.ty }
+@@ -273,6 +274,7 @@
+                     if e.op == fr.MAKE { sy.wrong(why.NEEDS_A_TYPE, s) }
+                     s.ty = if sy.k(e.ty) == sy.INT { sy.sure(e.ty) } else { make.typed(e) }
+                 }
++                fr.fun = mine
+             }
+             if s.flags & sy.INIT == 0 { lex.over() }
+             // One that is too large is told here.
+@@ -284,7 +286,9 @@
+             if lex.eat(':') { t = decl.ty() }
+             lex.want('=')
+             let nodes = mem.mark()
++            let mine = fr.fun
+             let n = make.exact(t)
++            fr.fun = mine
+             lex.over()
+             if t == sy.VOID && n.ty != fr.LIT { t = n.ty }
+             s.ty = t
+diff -ru self/decl/src/value.ku self/decl/src/value.ku
+--- self/decl/src/value.ku	2026-12-31 17:11:36.535146794 +0000
++++ self/decl/src/value.ku	2026-12-31 17:35:40.590019968 +0000
+@@ -53,7 +53,9 @@
+         if i == most { spot.bad(why.THE_LIST_HAS) }
+         // Nothing of it is needed once it is written.
+         let nodes = mem.mark()
++        let mine = fr.fun
+         data(sy.to(t))
++        fr.fun = mine
+         arena.back(nodes)
+         i += 1
+         if !lex.eat(',') { break }
+diff -ru self/gen/src/gen.ku self/gen/src/gen.ku
+--- self/gen/src/gen.ku	2026-12-31 17:11:36.537876610 +0000
++++ self/gen/src/gen.ku	2026-12-31 17:35:40.598495830 +0000
+@@ -1615,6 +1615,13 @@
+         }
+     }
+ }
++pub fn over() {
++    held = None
++    written = None
++    out.leave = None
++    out.on_break = None
++    out.on_continue = None
++}
+ pub fn function(sym: u16, body: Option<Shared<tree.St>>) {
+     there = 0
+     moved = 0
+diff -ru self/gen/src/main.ku self/gen/src/main.ku
+--- self/gen/src/main.ku	2026-12-31 17:11:36.538227201 +0000
++++ self/gen/src/main.ku	2026-12-31 17:35:40.601960347 +0000
+@@ -65,6 +65,8 @@
+                 let body = fun.function()
+                 if main == sym { how = u16(fun.ret & 7 != 0) | u16(fun.params != None) << 1 }
+                 gen.function(sym, body)
++                fun.over()
++                gen.over()
+             }
+             _ => say.bad("the file between the stages is damaged")
+         }
+diff -ru self/gen2/src/gen.ku self/gen2/src/gen.ku
+--- self/gen2/src/gen.ku	2026-12-31 17:11:36.538525728 +0000
++++ self/gen2/src/gen.ku	2026-12-31 17:35:40.589789812 +0000
+@@ -421,6 +421,8 @@
+                 first = s.last.next
+                 snap(e)
+                 arena.stay(m)
++                back(s)
++                continue
+             }
+         }
+         back(s)
+@@ -2566,6 +2568,14 @@
+     f = g
+     if v.flags & tree.TAKEN != 0 { kill_var(v) }
+ }
++pub fn over() {
++    known.none(&mut f)
++    known.none(&mut known.there)
++    target = None
++    begin = None
++    loops = Out(None, None)
++    tables = None
++}
+ // The code for the variables' registers as they are now, from `head` on.
+ pub fn build(body: Option<Shared<tree.St>>) {
+     clear()
+diff -ru self/gen2/src/known.ku self/gen2/src/known.ku
+--- self/gen2/src/known.ku	2026-12-31 17:11:36.538956226 +0000
++++ self/gen2/src/known.ku	2026-12-31 17:35:40.589366387 +0000
+@@ -38,6 +38,14 @@
+         }
+     }
+ }
++pub fn none(f: &mut Facts) {
++    for i in 0..MANY {
++        f.d[i] = None
++        f.b[i] = None
++        f.x[i] = None
++    }
++    f.z = None
++}
+ // What one label has in `s`: how much of each kind, then that.
+ pub fn pack(l: Shared<ins.Ins>, f_: &Facts) {
+     let f = f_ as *Facts
+diff -ru self/gen2/src/main.ku self/gen2/src/main.ku
+--- self/gen2/src/main.ku	2026-12-31 17:11:36.538956226 +0000
++++ self/gen2/src/main.ku	2026-12-31 17:35:40.589041828 +0000
+@@ -81,6 +81,9 @@
+                     data(sym, true)
+                 } else { place.function(sym, fun.function()) }
+                 if main == sym { how = u16(fun.ret & 7 != 0) | u16(fun.params != None || fun.ret & 32 != 0) << 1 }
++                fun.over()
++                place.over()
++                gen.over()
+             }
+             _ => say.bad("the file between the stages is damaged")
+         }
+diff -ru self/gen2/src/peep.ku self/gen2/src/peep.ku
+--- self/gen2/src/peep.ku	2026-12-31 17:11:36.538956226 +0000
++++ self/gen2/src/peep.ku	2026-12-31 17:35:40.589494049 +0000
+@@ -510,6 +510,12 @@
+ pub fn apart(a: Shared<tree.Var>, b: Shared<tree.Var>) -> bool { return a.last < b.first || b.last < a.first }
+ // Those that need a place in the frame, one after the other by `lo`, which gets its number only
+ // when all have a place. Many of the others are temporaries that this function does not use.
++pub fn over() {
++    above = None
++    below = None
++    placed = None
++    begin = None
++}
+ struct Placed { at: Option<Shared<tree.Var>> } next next_placed
+ fn next_placed(w: &mut Placed) -> Option<Shared<tree.Var>> {
+     let v = w.at
+diff -ru self/gen2/src/place.ku self/gen2/src/place.ku
+--- self/gen2/src/place.ku	2026-12-31 17:11:36.538956226 +0000
++++ self/gen2/src/place.ku	2026-12-31 17:35:40.589078585 +0000
+@@ -135,6 +135,15 @@
+     for v in fun.vars.follow(|v| v.next) { if v.reg == ins.U && Some(v) != u { return true } }
+     return false
+ }
++pub fn over() {
++    body = None
++    best_u = None
++    best_y = None
++    fixed = None
++    out = None
++    peep.over()
++    for v in &mut c { v.* = None }
++}
+ pub fn function(sym: u16, b: Option<Shared<tree.St>>) {
+     body = b
+     have = false
+diff -ru self/list/src/syms.ku self/list/src/syms.ku
+--- self/list/src/syms.ku	2026-12-31 17:11:36.541194048 +0000
++++ self/list/src/syms.ku	2026-12-31 17:35:40.588488391 +0000
+@@ -47,6 +47,7 @@
+             'F' => {
+                 let nodes = mem.mark()
+                 fun.function()
++                fun.over()
+             }
+             _ => say.bad("the file between the stages is damaged")
+         }
+diff -ru self/lower/src/bounds.ku self/lower/src/bounds.ku
+--- self/lower/src/bounds.ku	2026-12-31 17:11:36.542003241 +0000
++++ self/lower/src/bounds.ku	2026-12-31 17:35:40.590245464 +0000
+@@ -719,6 +719,8 @@
+         if early { only = given } else { gets(f) }
+     }
+     block(body)
++    facts = room.facts(0)
++    only = None
+ }
+ fn gets(f: Shared<fr.Known>) {
+     var i: u8 = 0
+diff -ru self/lower/src/check.ku self/lower/src/check.ku
+--- self/lower/src/check.ku	2026-12-31 17:11:36.542278087 +0000
++++ self/lower/src/check.ku	2026-12-31 17:35:40.591334843 +0000
+@@ -229,7 +229,6 @@
+ }
+ // Turns of a loop, or calls of a closure while it is lent; `zero` when there may be none.
+ fn turns(zero: bool, closure: bool) {
+-    let nodes = mem.mark()
+     let before = point
+     let start = saved()
+     let ends = saved()
+@@ -334,7 +333,6 @@
+ }
+ // The arms of an IF or a MATCH, each from what holds before it.
+ fn arms(k: u8) {
+-    let nodes = mem.mark()
+     let start = saved()
+     // Of a condition that takes something: what holds when it fails.
+     let other = failed
+@@ -457,7 +455,6 @@
+ }
+ // What is behind && or ||.
+ fn maybe() {
+-    let nodes = mem.mark()
+     let there = lives
+     let before = saved()
+     list()
+@@ -533,5 +530,11 @@
+         bad(it, "has to be taken apart here, as this is what drops it")
+         end()
+     }
++    failed = None
++    fails = None
++    exits = None
++    back = None
++    starts = None
++    calls = None
+     return !quiet
+ }
+diff -ru self/lower/src/fr.ku self/lower/src/fr.ku
+--- self/lower/src/fr.ku	2026-12-31 17:11:36.542278087 +0000
++++ self/lower/src/fr.ku	2026-12-31 17:35:40.590453342 +0000
+@@ -176,6 +176,11 @@
+ pub var ret: u8
+ pub var result: Option<Shared<Var>> // where the caller wants a large result
+ pub var marks: bool             // there are values with owners
++pub fn over() {
++    all = None
++    newest = None
++    result = None
++}
+ 
+ pub fn un(op: u8, ty: u8, a: Shared<Node>) -> Shared<Node> { return new Node.Un(ty, a, op) }
+ pub fn node(op: u8, ty: u8, a: Shared<Node>, b: Shared<Node>) -> Shared<Node> { return new Node.Bin(ty, a, b, op) }
+diff -ru self/lower/src/main.ku self/lower/src/main.ku
+--- self/lower/src/main.ku	2026-12-31 17:11:36.542278087 +0000
++++ self/lower/src/main.ku	2026-12-31 17:35:40.590788398 +0000
+@@ -487,6 +487,14 @@
+     let k = load.byte()
+     if k == 0 { return false }
+     let nodes = mem.mark()
++    one(k)
++    fr.over()
++    moves.forget()
++    sy.over()
++    table = room.vars(0)
++    return true
++}
++fn one(k: u8) {
+     lend.begins()
+     load.origin()
+     sy.start()
+@@ -494,7 +502,7 @@
+     if k == 'O' {
+         group()
+         say.where = ""
+-        return true
++        return
+     }
+     let number = load.num()
+     let name = text()
+@@ -502,7 +510,7 @@
+         // Nobody uses what comes: it is read for its mistakes.
+         reach.closed = true
+         save.wanted(false)
+-        return true
++        return
+     }
+     if k != 'F' && k != 'U' && k != 'L' { heading(k, number, name) }
+     say.where = name
+@@ -539,5 +547,4 @@
+         _ => {}
+     }
+     say.where = ""
+-    return true
+ }
+diff -ru self/lower/src/moves.ku self/lower/src/moves.ku
+--- self/lower/src/moves.ku	2026-12-31 17:11:36.542278087 +0000
++++ self/lower/src/moves.ku	2026-12-31 17:35:40.590552349 +0000
+@@ -993,6 +993,16 @@
+     return first
+ }
+ 
++pub fn forget() {
++    here = None
++    funs = None
++    last_point = None
++    turns = None
++    variant = None
++    pointer = None
++    flags = None
++    for q in &mut queue { q.* = None }
++}
+ // All of a function: itself, then its closures. False when there is a mistake.
+ pub fn look(all: Shared<fr.Fun>) -> bool {
+     // What was learned about the calls of a closure lies there too, and stays.
+diff -ru self/lower/src/sy.ku self/lower/src/sy.ku
+--- self/lower/src/sy.ku	2026-12-31 17:11:36.542278087 +0000
++++ self/lower/src/sy.ku	2026-12-31 17:35:40.590619919 +0000
+@@ -23,6 +23,7 @@
+     kinds = 0
+     solos = 0
+ }
++pub fn over() { for s in &mut shape { s.* = None } }
+ // Types whose values have an owner, while `moves` is at work: a number from 128 on for each,
+ // what they are without that, and what is in them.
+ pub struct Shape { kind: u8, ty: u8, n: u16, size: u16, parts: Option<Shared<Part>>, next: Option<Shared<Shape>> } new unsafe lend.take
+diff -ru self/opt/src/inline.ku self/opt/src/inline.ku
+--- self/opt/src/inline.ku	2026-12-31 17:11:36.543934683 +0000
++++ self/opt/src/inline.ku	2026-12-31 17:35:40.588628571 +0000
+@@ -28,6 +28,11 @@
+ var often: bool                 // in a function that others call too: what it calls is there more often
+ var loops: u8
+ var out: opt.Lst                // the list being made
++pub fn over() {
++    out = opt.Lst(None, None)
++    res = None
++    res2 = None
++}
+ 
+ fn fits(e: Shared<tree.Ex>) -> bool {
+     let Call(ref c) = e else { return false }
+diff -ru self/opt/src/loops.ku self/opt/src/loops.ku
+--- self/opt/src/loops.ku	2026-12-31 17:11:36.544144176 +0000
++++ self/opt/src/loops.ku	2026-12-31 17:35:40.588679721 +0000
+@@ -10,6 +10,15 @@
+ 
+ const MOST: u8 = 2              // pointers that walk at the same time: there are two registers
+ var list: Option<Shared<tree.St>>      // where the loop stands
++pub fn over() {
++    list = None
++    top = None
++    found = None
++    base = None
++    pointer = None
++    index = None
++    kept = None
++}
+ 
+ pub fn better(b: Option<Shared<tree.St>>) -> Option<Shared<tree.St>> {
+     var any = false
+diff -ru self/opt/src/main.ku self/opt/src/main.ku
+--- self/opt/src/main.ku	2026-12-31 17:11:36.544144176 +0000
++++ self/opt/src/main.ku	2026-12-31 17:35:40.588572258 +0000
+@@ -66,6 +66,7 @@
+                 s.ret = fun.ret
+                 s.size = u16(load.here() - start) - fun.extra
+                 lines += u32(fun.extra)
++                fun.over()
+             }
+             _ => {}
+         }
+@@ -151,6 +152,9 @@
+             }
+             syms.all[i].flags &= ~syms.ACTIVE
+             store.function(fun.ret, fun.vars, fun.params, b)
++            fun.over()
++            inline.over()
++            loops.over()
+         }
+         _ => {}
+     }
+diff -ru self/pack/src/code.ku self/pack/src/code.ku
+--- self/pack/src/code.ku	2026-12-31 17:11:36.545035654 +0000
++++ self/pack/src/code.ku	2026-12-31 17:35:40.588533370 +0000
+@@ -125,6 +125,7 @@
+             'F' => {
+                 all[ok(i)].name = name
+                 fun.function()
++                fun.over()
+             }
+             'S' => {}
+             _ => say.bad("the file between the stages is damaged")
+diff -ru self/parse/src/stmt.ku self/parse/src/stmt.ku
+--- self/parse/src/stmt.ku	2026-12-31 17:11:36.545413224 +0000
++++ self/parse/src/stmt.ku	2026-12-31 17:35:40.590080577 +0000
+@@ -406,7 +406,6 @@
+                 let t = make.typed(e)
+                 let before = fr.fun
+                 let first = binds.*
+-                let nodes = mem.mark()
+                 let v = take.found(s, e, m.from, 0, binds)
+                 if more {
+                     if !alike(first.head, first.last, binds.head) { spot.bad(why.ALTERNATIVES) }
+@@ -415,8 +414,7 @@
+                     if let Some(n) = before.newest { n.more = None }
+                     binds.* = first
+                     if let Some(l) = first.last { l.next = None }
+-                    arena.back(nodes)
+-                } else { arena.stay(nodes) }
++                }
+                 if sy.niche(t) == 0 { to = Some(fr.constant(sy.U8, u16(v.ty))) } else if sy.values(v) == None {
+                     // Only 0 has a number.
+                     to = Some(make.word(0))

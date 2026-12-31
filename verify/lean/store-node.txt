@@ -1,0 +1,121 @@
+### clo swaps outer mark
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn f(c: &fn()) { let x = new N(1)
+ c()
+ let z = new N(777)
+ print("{x.v}") }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ f(|| { m = mark() }) }
+### link
+use arena
+struct N { v: u16, next: Option<Shared<N>> } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn link(x: Shared<N>, n: Shared<N>) { x.next = Some(n) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let x = new N(1, None)
+ let m = mark()
+ let n = new N(2, None)
+ link(x, n)
+ arena.back(m)
+ let z = new N(777, None)
+ if let Some(r) = x.next { print("{r.v}") } }
+### link new ones: right
+use arena
+struct N { v: u16, next: Option<Shared<N>> } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn link(x: Shared<N>, n: Shared<N>) { x.next = Some(n) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let m = mark()
+ let x = new N(1, None)
+ let n = new N(2, None)
+ link(x, n)
+ if let Some(r) = x.next { print("{r.v}") }
+ arena.back(m) }
+### wrap in the other arena
+use arena
+struct N { v: u16 } new unsafe tree
+struct U { of: Shared<N> } new unsafe tree2
+var room: [300]u8
+var trees: arena.Arena
+var room2: [300]u8
+var trees2: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn tree2(n: usize) -> *u8 { return arena.take(&mut trees2, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn wrap(n: Shared<N>) -> Shared<U> { return new U(n) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ trees2 = unsafe { arena.new(&mut room2) }
+ let m = mark()
+ let u = wrap(new N(1))
+ arena.back(m)
+ let z = new N(777)
+ print("{u.of.v}") }
+### wrap and alias
+use arena
+struct N { v: u16 } new unsafe tree
+struct U { of: Option<Shared<N>> } new unsafe tree2
+var room: [300]u8
+var trees: arena.Arena
+var room2: [300]u8
+var trees2: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn tree2(n: usize) -> *u8 { return arena.take(&mut trees2, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn wrap() -> Shared<U> { let z = new U(None)
+ let w = z
+ z.of = Some(new N(1))
+ return w }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ trees2 = unsafe { arena.new(&mut room2) }
+ let m = mark()
+ let u = wrap()
+ arena.back(m)
+ let z = new N(777)
+ if let Some(r) = u.of { print("{r.v}") } }
+### two ends: right
+use arena
+struct N { v: u16 } new unsafe tree
+struct U { w: u16 } new unsafe tree2
+var room: [300]u8
+var trees: arena.Arena
+var room2: [300]u8
+var trees2: arena.Arena
+var gu: Option<Shared<U>>
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn tree2(n: usize) -> *u8 { return arena.take(&mut trees2, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn two() -> u16 { let n = new N(1)
+ gu = Some(new U(2))
+ return n.v }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ trees2 = unsafe { arena.new(&mut room2) }
+ let m = mark()
+ print("{two()}")
+ arena.back(m)
+ if let Some(r) = gu { print("{r.w}") } }
+### global and back: right
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [300]u8
+var trees: arena.Arena
+var g: Option<Shared<N>>
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn f() { g = Some(new N(1))
+ g = None }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let m = mark()
+ f()
+ arena.back(m) }

@@ -1,0 +1,79 @@
+use arena
+use mem
+fn begin() { }
+fn over() { }
+var bad: bool
+%%
+### direct
+var g_@: u8
+fn see_@(p: &u8) { print("{p.*} ") }
+fn t_@(c9: bool) { g_@ = 1
+ let v = &g_@
+ g_@ = 2
+ see_@(v) }
+### node keeps &mut
+var room_@: [100]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+struct N_@ { v: &mut u8 } new unsafe tree_@
+var g_@: u8
+fn see_@(p: &u8) { print("{p.*} ") }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ g_@ = 1
+ let n = new N_@(&mut g_@)
+ let v = &g_@
+ n.v.* = 2
+ see_@(v) }
+### node keeps &mut, by a call
+var room_@: [100]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+struct N_@ { v: &mut u8 } new unsafe tree_@
+var g_@: u8
+fn see_@(p: &u8) { print("{p.*} ") }
+fn set_@(n: Shared<N_@>) { n.v.* = 2 }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ g_@ = 1
+ let n = new N_@(&mut g_@)
+ let v = &g_@
+ set_@(n)
+ see_@(v) }
+### node keeps []mut
+var room_@: [100]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+struct N_@ { v: []mut u8 } new unsafe tree_@
+var g_@: [2]u8
+fn see_@(p: &u8) { print("{p.*} ") }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ g_@[0] = 1
+ let n = new N_@(&mut g_@[..])
+ let v = &g_@[0]
+ n.v[0] = 2
+ see_@(v) }
+### other global
+var room_@: [100]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+struct N_@ { v: &mut u8 } new unsafe tree_@
+var g_@: u8
+var h_@: u8
+fn see_@(p: &u8) { print("{p.*} ") }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ g_@ = 1
+ let n = new N_@(&mut h_@)
+ let v = &g_@
+ n.v.* = 2
+ see_@(v) }
+### node to node
+var room_@: [100]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+struct N_@ { v: u8, next: Option<Shared<N_@>> } new unsafe tree_@
+fn see_@(p: &u8) { print("{p.*} ") }
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ let n = new N_@(1, None)
+ let m = new N_@(1, Some(n))
+ let v = &n.v
+ if let Some(k) = m.next { k.v = 2 }
+ see_@(v) }

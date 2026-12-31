@@ -1,0 +1,55 @@
+### mem.copyとmoveを、短い物の全部で、1つずつ写すのと比べる
+use mem
+fn main() { var a: [14]u8
+ var b: [14]u8
+ var bad: u16 = 0
+ var all: u16 = 0
+ for to in 0..13 { for from in 0..13 { for n in 0..13 {
+  if to + n > 12 || from + n > 12 { continue }
+  for i in 0..14 { a[i] = u8(i) + 65
+   b[i] = u8(i) + 65 }
+  mem.move(&mut a[1..13], to, from, n)
+  var t: [14]u8
+  for i in 0..n { t[i] = b[1 + from + i] }
+  for i in 0..n { b[1 + to + i] = t[i] }
+  for i in 0..14 { if a[i] != b[i] { bad += 1 } }
+  all += 1 } } }
+ for n in 0..12 { for m in 0..12 { for at in 0..2 {
+  for i in 0..14 { a[i] = 1
+   b[i] = u8(i) + 65 }
+  mem.copy(&mut a[1 + at..1 + at + n], b[1..1 + m])
+  for i in 0..14 { let there = i >= 1 + at && i < 1 + at + min(n, m)
+   let w = if there { u8(i - at) + 65 } else { 1 }
+   if a[i] != w { bad += 1 } }
+  all += 1 } } }
+ print("{all} {bad}") }
+### execvの端
+use os
+fn go(k: usize, m: usize, big: []u8) { var l: [66][]u8
+ var guard: u16 = 0x1234
+ for i in 0..k { l[i] = big[..m] }
+ let r = os.execv("none", l[..k])
+ match r { Ok(n) => print("ok ")
+  Err(e) => print("{e} ") }
+ if guard != 0x1234 { print("BAD") } }
+fn main() { var b: [600]u8
+ for i in 0..600 { b[i] = 'a' }
+ go(0, 0, &b)
+ go(1, 493, &b)
+ go(1, 494, &b)
+ go(64, 0, &b)
+ go(65, 0, &b)
+ go(64, 7, &b)
+ go(64, 6, &b)
+ go(2, 246, &b)
+ go(2, 247, &b) }
+### names
+use mem
+fn main() { var a: [4]u8
+ mem.copy(&mut a, "abcdefgh")
+ print("{a[0]} {a[3]}")
+ mem.move(&mut a, 0, 0xffff, 1) }
+### move 2
+use mem
+fn main() { var a: [4]u8
+ mem.move(&mut a, 0, 2, 0xfffe) }

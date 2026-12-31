@@ -1,0 +1,1815 @@
+use arena
+use mem
+fn begin() { }
+fn over() { }
+var bad: bool
+%%
+### elem at B back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut &[]u8, l: &mut [..4][]u8, o: &[]u8) {  k.* = &l[0]
+ l.* = []
+ at_@(k.*)
+ k.* = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = &o
+ p_@(&mut k, &mut l, &o)
+ at_@(k) }
+### struct at B back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut K_@, l: &mut [..4][]u8, o: &[]u8) {  k.a = &l[0]
+ l.* = []
+ at_@(k.a)
+ k.a = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = K_@(&o)
+ p_@(&mut k, &mut l, &o)
+ at_@(k.a) }
+### slice at B back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut [][]u8, l: &mut [..4][]u8, o: [][]u8) {  k.* = l[..]
+ l.* = []
+ show_@(k.*[0])
+ k.* = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let oo: [1][]u8 = [o]
+ var k = oo[..]
+ p_@(&mut k, &mut l, oo[..])
+ show_@(k[0]) }
+### elem at B stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut &[]u8, l: &mut [..4][]u8, o: &[]u8) {  k.* = &l[0]
+ l.* = []
+ at_@(k.*)
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = &o
+ p_@(&mut k, &mut l, &o)
+ at_@(k) }
+### struct at B stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut K_@, l: &mut [..4][]u8, o: &[]u8) {  k.a = &l[0]
+ l.* = []
+ at_@(k.a)
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = K_@(&o)
+ p_@(&mut k, &mut l, &o)
+ at_@(k.a) }
+### slice at B stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut [][]u8, l: &mut [..4][]u8, o: [][]u8) {  k.* = l[..]
+ l.* = []
+ show_@(k.*[0])
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let oo: [1][]u8 = [o]
+ var k = oo[..]
+ p_@(&mut k, &mut l, oo[..])
+ show_@(k[0]) }
+### elem at fl back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut &[]u8, l: &mut [..4][]u8, o: &[]u8) {  k.* = &l[0]
+ l.* = fl_@()
+ at_@(k.*)
+ k.* = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = &o
+ p_@(&mut k, &mut l, &o)
+ at_@(k) }
+### struct at fl back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut K_@, l: &mut [..4][]u8, o: &[]u8) {  k.a = &l[0]
+ l.* = fl_@()
+ at_@(k.a)
+ k.a = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = K_@(&o)
+ p_@(&mut k, &mut l, &o)
+ at_@(k.a) }
+### slice at fl back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut [][]u8, l: &mut [..4][]u8, o: [][]u8) {  k.* = l[..]
+ l.* = fl_@()
+ show_@(k.*[0])
+ k.* = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let oo: [1][]u8 = [o]
+ var k = oo[..]
+ p_@(&mut k, &mut l, oo[..])
+ show_@(k[0]) }
+### elem at fl stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut &[]u8, l: &mut [..4][]u8, o: &[]u8) {  k.* = &l[0]
+ l.* = fl_@()
+ at_@(k.*)
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = &o
+ p_@(&mut k, &mut l, &o)
+ at_@(k) }
+### struct at fl stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut K_@, l: &mut [..4][]u8, o: &[]u8) {  k.a = &l[0]
+ l.* = fl_@()
+ at_@(k.a)
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = K_@(&o)
+ p_@(&mut k, &mut l, &o)
+ at_@(k.a) }
+### slice at fl stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut [][]u8, l: &mut [..4][]u8, o: [][]u8) {  k.* = l[..]
+ l.* = fl_@()
+ show_@(k.*[0])
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let oo: [1][]u8 = [o]
+ var k = oo[..]
+ p_@(&mut k, &mut l, oo[..])
+ show_@(k[0]) }
+### elem at none back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut &[]u8, l: &mut [..4][]u8, o: &[]u8) {  k.* = &l[0]
+ at_@(k.*)
+ k.* = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = &o
+ p_@(&mut k, &mut l, &o)
+ at_@(k) }
+### struct at none back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut K_@, l: &mut [..4][]u8, o: &[]u8) {  k.a = &l[0]
+ at_@(k.a)
+ k.a = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = K_@(&o)
+ p_@(&mut k, &mut l, &o)
+ at_@(k.a) }
+### slice at none back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut [][]u8, l: &mut [..4][]u8, o: [][]u8) {  k.* = l[..]
+ show_@(k.*[0])
+ k.* = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let oo: [1][]u8 = [o]
+ var k = oo[..]
+ p_@(&mut k, &mut l, oo[..])
+ show_@(k[0]) }
+### elem at none stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut &[]u8, l: &mut [..4][]u8, o: &[]u8) {  k.* = &l[0]
+ at_@(k.*)
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = &o
+ p_@(&mut k, &mut l, &o)
+ at_@(k) }
+### struct at none stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut K_@, l: &mut [..4][]u8, o: &[]u8) {  k.a = &l[0]
+ at_@(k.a)
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = K_@(&o)
+ p_@(&mut k, &mut l, &o)
+ at_@(k.a) }
+### slice at none stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut [][]u8, l: &mut [..4][]u8, o: [][]u8) {  k.* = l[..]
+ show_@(k.*[0])
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let oo: [1][]u8 = [o]
+ var k = oo[..]
+ p_@(&mut k, &mut l, oo[..])
+ show_@(k[0]) }
+### elem let B back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut &[]u8, l: &mut [..4][]u8, o: &[]u8) {  k.* = &l[0]
+ l.* = []
+ let j = k.*
+ k.* = o
+ at_@(j)
+ k.* = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = &o
+ p_@(&mut k, &mut l, &o)
+ at_@(k) }
+### struct let B back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut K_@, l: &mut [..4][]u8, o: &[]u8) {  k.a = &l[0]
+ l.* = []
+ let j = k.a
+ k.a = o
+ at_@(j)
+ k.a = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = K_@(&o)
+ p_@(&mut k, &mut l, &o)
+ at_@(k.a) }
+### slice let B back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut [][]u8, l: &mut [..4][]u8, o: [][]u8) {  k.* = l[..]
+ l.* = []
+ let j = k.*
+ k.* = o
+ show_@(j[0])
+ k.* = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let oo: [1][]u8 = [o]
+ var k = oo[..]
+ p_@(&mut k, &mut l, oo[..])
+ show_@(k[0]) }
+### elem let B stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut &[]u8, l: &mut [..4][]u8, o: &[]u8) {  k.* = &l[0]
+ l.* = []
+ let j = k.*
+ k.* = o
+ at_@(j)
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = &o
+ p_@(&mut k, &mut l, &o)
+ at_@(k) }
+### struct let B stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut K_@, l: &mut [..4][]u8, o: &[]u8) {  k.a = &l[0]
+ l.* = []
+ let j = k.a
+ k.a = o
+ at_@(j)
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = K_@(&o)
+ p_@(&mut k, &mut l, &o)
+ at_@(k.a) }
+### slice let B stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut [][]u8, l: &mut [..4][]u8, o: [][]u8) {  k.* = l[..]
+ l.* = []
+ let j = k.*
+ k.* = o
+ show_@(j[0])
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let oo: [1][]u8 = [o]
+ var k = oo[..]
+ p_@(&mut k, &mut l, oo[..])
+ show_@(k[0]) }
+### elem let fl back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut &[]u8, l: &mut [..4][]u8, o: &[]u8) {  k.* = &l[0]
+ l.* = fl_@()
+ let j = k.*
+ k.* = o
+ at_@(j)
+ k.* = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = &o
+ p_@(&mut k, &mut l, &o)
+ at_@(k) }
+### struct let fl back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut K_@, l: &mut [..4][]u8, o: &[]u8) {  k.a = &l[0]
+ l.* = fl_@()
+ let j = k.a
+ k.a = o
+ at_@(j)
+ k.a = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = K_@(&o)
+ p_@(&mut k, &mut l, &o)
+ at_@(k.a) }
+### slice let fl back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut [][]u8, l: &mut [..4][]u8, o: [][]u8) {  k.* = l[..]
+ l.* = fl_@()
+ let j = k.*
+ k.* = o
+ show_@(j[0])
+ k.* = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let oo: [1][]u8 = [o]
+ var k = oo[..]
+ p_@(&mut k, &mut l, oo[..])
+ show_@(k[0]) }
+### elem let fl stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut &[]u8, l: &mut [..4][]u8, o: &[]u8) {  k.* = &l[0]
+ l.* = fl_@()
+ let j = k.*
+ k.* = o
+ at_@(j)
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = &o
+ p_@(&mut k, &mut l, &o)
+ at_@(k) }
+### struct let fl stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut K_@, l: &mut [..4][]u8, o: &[]u8) {  k.a = &l[0]
+ l.* = fl_@()
+ let j = k.a
+ k.a = o
+ at_@(j)
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = K_@(&o)
+ p_@(&mut k, &mut l, &o)
+ at_@(k.a) }
+### slice let fl stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut [][]u8, l: &mut [..4][]u8, o: [][]u8) {  k.* = l[..]
+ l.* = fl_@()
+ let j = k.*
+ k.* = o
+ show_@(j[0])
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let oo: [1][]u8 = [o]
+ var k = oo[..]
+ p_@(&mut k, &mut l, oo[..])
+ show_@(k[0]) }
+### elem let none back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut &[]u8, l: &mut [..4][]u8, o: &[]u8) {  k.* = &l[0]
+ let j = k.*
+ k.* = o
+ at_@(j)
+ k.* = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = &o
+ p_@(&mut k, &mut l, &o)
+ at_@(k) }
+### struct let none back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut K_@, l: &mut [..4][]u8, o: &[]u8) {  k.a = &l[0]
+ let j = k.a
+ k.a = o
+ at_@(j)
+ k.a = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = K_@(&o)
+ p_@(&mut k, &mut l, &o)
+ at_@(k.a) }
+### slice let none back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut [][]u8, l: &mut [..4][]u8, o: [][]u8) {  k.* = l[..]
+ let j = k.*
+ k.* = o
+ show_@(j[0])
+ k.* = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let oo: [1][]u8 = [o]
+ var k = oo[..]
+ p_@(&mut k, &mut l, oo[..])
+ show_@(k[0]) }
+### elem let none stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut &[]u8, l: &mut [..4][]u8, o: &[]u8) {  k.* = &l[0]
+ let j = k.*
+ k.* = o
+ at_@(j)
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = &o
+ p_@(&mut k, &mut l, &o)
+ at_@(k) }
+### struct let none stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut K_@, l: &mut [..4][]u8, o: &[]u8) {  k.a = &l[0]
+ let j = k.a
+ k.a = o
+ at_@(j)
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = K_@(&o)
+ p_@(&mut k, &mut l, &o)
+ at_@(k.a) }
+### slice let none stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut [][]u8, l: &mut [..4][]u8, o: [][]u8) {  k.* = l[..]
+ let j = k.*
+ k.* = o
+ show_@(j[0])
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let oo: [1][]u8 = [o]
+ var k = oo[..]
+ p_@(&mut k, &mut l, oo[..])
+ show_@(k[0]) }
+### elem deref B back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut &[]u8, l: &mut [..4][]u8, o: &[]u8) {  k.* = &l[0]
+ l.* = []
+ let j = k.*.*
+ k.* = o
+ show_@(j)
+ k.* = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = &o
+ p_@(&mut k, &mut l, &o)
+ at_@(k) }
+### struct deref B back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut K_@, l: &mut [..4][]u8, o: &[]u8) {  k.a = &l[0]
+ l.* = []
+ let j = k.a.*
+ k.a = o
+ show_@(j)
+ k.a = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = K_@(&o)
+ p_@(&mut k, &mut l, &o)
+ at_@(k.a) }
+### slice deref B back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut [][]u8, l: &mut [..4][]u8, o: [][]u8) {  k.* = l[..]
+ l.* = []
+ let j = k.*[0]
+ k.* = o
+ show_@(j)
+ k.* = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let oo: [1][]u8 = [o]
+ var k = oo[..]
+ p_@(&mut k, &mut l, oo[..])
+ show_@(k[0]) }
+### elem deref B stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut &[]u8, l: &mut [..4][]u8, o: &[]u8) {  k.* = &l[0]
+ l.* = []
+ let j = k.*.*
+ k.* = o
+ show_@(j)
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = &o
+ p_@(&mut k, &mut l, &o)
+ at_@(k) }
+### struct deref B stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut K_@, l: &mut [..4][]u8, o: &[]u8) {  k.a = &l[0]
+ l.* = []
+ let j = k.a.*
+ k.a = o
+ show_@(j)
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = K_@(&o)
+ p_@(&mut k, &mut l, &o)
+ at_@(k.a) }
+### slice deref B stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut [][]u8, l: &mut [..4][]u8, o: [][]u8) {  k.* = l[..]
+ l.* = []
+ let j = k.*[0]
+ k.* = o
+ show_@(j)
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let oo: [1][]u8 = [o]
+ var k = oo[..]
+ p_@(&mut k, &mut l, oo[..])
+ show_@(k[0]) }
+### elem deref fl back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut &[]u8, l: &mut [..4][]u8, o: &[]u8) {  k.* = &l[0]
+ l.* = fl_@()
+ let j = k.*.*
+ k.* = o
+ show_@(j)
+ k.* = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = &o
+ p_@(&mut k, &mut l, &o)
+ at_@(k) }
+### struct deref fl back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut K_@, l: &mut [..4][]u8, o: &[]u8) {  k.a = &l[0]
+ l.* = fl_@()
+ let j = k.a.*
+ k.a = o
+ show_@(j)
+ k.a = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = K_@(&o)
+ p_@(&mut k, &mut l, &o)
+ at_@(k.a) }
+### slice deref fl back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut [][]u8, l: &mut [..4][]u8, o: [][]u8) {  k.* = l[..]
+ l.* = fl_@()
+ let j = k.*[0]
+ k.* = o
+ show_@(j)
+ k.* = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let oo: [1][]u8 = [o]
+ var k = oo[..]
+ p_@(&mut k, &mut l, oo[..])
+ show_@(k[0]) }
+### elem deref fl stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut &[]u8, l: &mut [..4][]u8, o: &[]u8) {  k.* = &l[0]
+ l.* = fl_@()
+ let j = k.*.*
+ k.* = o
+ show_@(j)
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = &o
+ p_@(&mut k, &mut l, &o)
+ at_@(k) }
+### struct deref fl stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut K_@, l: &mut [..4][]u8, o: &[]u8) {  k.a = &l[0]
+ l.* = fl_@()
+ let j = k.a.*
+ k.a = o
+ show_@(j)
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = K_@(&o)
+ p_@(&mut k, &mut l, &o)
+ at_@(k.a) }
+### slice deref fl stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut [][]u8, l: &mut [..4][]u8, o: [][]u8) {  k.* = l[..]
+ l.* = fl_@()
+ let j = k.*[0]
+ k.* = o
+ show_@(j)
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let oo: [1][]u8 = [o]
+ var k = oo[..]
+ p_@(&mut k, &mut l, oo[..])
+ show_@(k[0]) }
+### elem deref none back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut &[]u8, l: &mut [..4][]u8, o: &[]u8) {  k.* = &l[0]
+ let j = k.*.*
+ k.* = o
+ show_@(j)
+ k.* = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = &o
+ p_@(&mut k, &mut l, &o)
+ at_@(k) }
+### struct deref none back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut K_@, l: &mut [..4][]u8, o: &[]u8) {  k.a = &l[0]
+ let j = k.a.*
+ k.a = o
+ show_@(j)
+ k.a = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = K_@(&o)
+ p_@(&mut k, &mut l, &o)
+ at_@(k.a) }
+### slice deref none back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut [][]u8, l: &mut [..4][]u8, o: [][]u8) {  k.* = l[..]
+ let j = k.*[0]
+ k.* = o
+ show_@(j)
+ k.* = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let oo: [1][]u8 = [o]
+ var k = oo[..]
+ p_@(&mut k, &mut l, oo[..])
+ show_@(k[0]) }
+### elem deref none stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut &[]u8, l: &mut [..4][]u8, o: &[]u8) {  k.* = &l[0]
+ let j = k.*.*
+ k.* = o
+ show_@(j)
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = &o
+ p_@(&mut k, &mut l, &o)
+ at_@(k) }
+### struct deref none stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut K_@, l: &mut [..4][]u8, o: &[]u8) {  k.a = &l[0]
+ let j = k.a.*
+ k.a = o
+ show_@(j)
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = K_@(&o)
+ p_@(&mut k, &mut l, &o)
+ at_@(k.a) }
+### slice deref none stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut [][]u8, l: &mut [..4][]u8, o: [][]u8) {  k.* = l[..]
+ let j = k.*[0]
+ k.* = o
+ show_@(j)
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let oo: [1][]u8 = [o]
+ var k = oo[..]
+ p_@(&mut k, &mut l, oo[..])
+ show_@(k[0]) }
+### elem inner B back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut &[]u8, l: &mut [..4][]u8, o: &[]u8) {  k.* = &l[0]
+ l.* = []
+ print("{k.*.*}")
+ k.* = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = &o
+ p_@(&mut k, &mut l, &o)
+ at_@(k) }
+### struct inner B back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut K_@, l: &mut [..4][]u8, o: &[]u8) {  k.a = &l[0]
+ l.* = []
+ print("{k.a.*}")
+ k.a = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = K_@(&o)
+ p_@(&mut k, &mut l, &o)
+ at_@(k.a) }
+### slice inner B back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut [][]u8, l: &mut [..4][]u8, o: [][]u8) {  k.* = l[..]
+ l.* = []
+ print("{k.*[0]}")
+ k.* = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let oo: [1][]u8 = [o]
+ var k = oo[..]
+ p_@(&mut k, &mut l, oo[..])
+ show_@(k[0]) }
+### elem inner B stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut &[]u8, l: &mut [..4][]u8, o: &[]u8) {  k.* = &l[0]
+ l.* = []
+ print("{k.*.*}")
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = &o
+ p_@(&mut k, &mut l, &o)
+ at_@(k) }
+### struct inner B stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut K_@, l: &mut [..4][]u8, o: &[]u8) {  k.a = &l[0]
+ l.* = []
+ print("{k.a.*}")
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = K_@(&o)
+ p_@(&mut k, &mut l, &o)
+ at_@(k.a) }
+### slice inner B stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut [][]u8, l: &mut [..4][]u8, o: [][]u8) {  k.* = l[..]
+ l.* = []
+ print("{k.*[0]}")
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let oo: [1][]u8 = [o]
+ var k = oo[..]
+ p_@(&mut k, &mut l, oo[..])
+ show_@(k[0]) }
+### elem inner fl back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut &[]u8, l: &mut [..4][]u8, o: &[]u8) {  k.* = &l[0]
+ l.* = fl_@()
+ print("{k.*.*}")
+ k.* = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = &o
+ p_@(&mut k, &mut l, &o)
+ at_@(k) }
+### struct inner fl back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut K_@, l: &mut [..4][]u8, o: &[]u8) {  k.a = &l[0]
+ l.* = fl_@()
+ print("{k.a.*}")
+ k.a = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = K_@(&o)
+ p_@(&mut k, &mut l, &o)
+ at_@(k.a) }
+### slice inner fl back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut [][]u8, l: &mut [..4][]u8, o: [][]u8) {  k.* = l[..]
+ l.* = fl_@()
+ print("{k.*[0]}")
+ k.* = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let oo: [1][]u8 = [o]
+ var k = oo[..]
+ p_@(&mut k, &mut l, oo[..])
+ show_@(k[0]) }
+### elem inner fl stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut &[]u8, l: &mut [..4][]u8, o: &[]u8) {  k.* = &l[0]
+ l.* = fl_@()
+ print("{k.*.*}")
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = &o
+ p_@(&mut k, &mut l, &o)
+ at_@(k) }
+### struct inner fl stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut K_@, l: &mut [..4][]u8, o: &[]u8) {  k.a = &l[0]
+ l.* = fl_@()
+ print("{k.a.*}")
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = K_@(&o)
+ p_@(&mut k, &mut l, &o)
+ at_@(k.a) }
+### slice inner fl stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut [][]u8, l: &mut [..4][]u8, o: [][]u8) {  k.* = l[..]
+ l.* = fl_@()
+ print("{k.*[0]}")
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let oo: [1][]u8 = [o]
+ var k = oo[..]
+ p_@(&mut k, &mut l, oo[..])
+ show_@(k[0]) }
+### elem inner none back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut &[]u8, l: &mut [..4][]u8, o: &[]u8) {  k.* = &l[0]
+ print("{k.*.*}")
+ k.* = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = &o
+ p_@(&mut k, &mut l, &o)
+ at_@(k) }
+### struct inner none back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut K_@, l: &mut [..4][]u8, o: &[]u8) {  k.a = &l[0]
+ print("{k.a.*}")
+ k.a = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = K_@(&o)
+ p_@(&mut k, &mut l, &o)
+ at_@(k.a) }
+### slice inner none back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut [][]u8, l: &mut [..4][]u8, o: [][]u8) {  k.* = l[..]
+ print("{k.*[0]}")
+ k.* = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let oo: [1][]u8 = [o]
+ var k = oo[..]
+ p_@(&mut k, &mut l, oo[..])
+ show_@(k[0]) }
+### elem inner none stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut &[]u8, l: &mut [..4][]u8, o: &[]u8) {  k.* = &l[0]
+ print("{k.*.*}")
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = &o
+ p_@(&mut k, &mut l, &o)
+ at_@(k) }
+### struct inner none stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut K_@, l: &mut [..4][]u8, o: &[]u8) {  k.a = &l[0]
+ print("{k.a.*}")
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = K_@(&o)
+ p_@(&mut k, &mut l, &o)
+ at_@(k.a) }
+### slice inner none stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut [][]u8, l: &mut [..4][]u8, o: [][]u8) {  k.* = l[..]
+ print("{k.*[0]}")
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let oo: [1][]u8 = [o]
+ var k = oo[..]
+ p_@(&mut k, &mut l, oo[..])
+ show_@(k[0]) }
+### elem not B back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut &[]u8, l: &mut [..4][]u8, o: &[]u8) {  k.* = &l[0]
+ l.* = []
+ k.* = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = &o
+ p_@(&mut k, &mut l, &o)
+ at_@(k) }
+### struct not B back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut K_@, l: &mut [..4][]u8, o: &[]u8) {  k.a = &l[0]
+ l.* = []
+ k.a = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = K_@(&o)
+ p_@(&mut k, &mut l, &o)
+ at_@(k.a) }
+### slice not B back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut [][]u8, l: &mut [..4][]u8, o: [][]u8) {  k.* = l[..]
+ l.* = []
+ k.* = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let oo: [1][]u8 = [o]
+ var k = oo[..]
+ p_@(&mut k, &mut l, oo[..])
+ show_@(k[0]) }
+### elem not B stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut &[]u8, l: &mut [..4][]u8, o: &[]u8) {  k.* = &l[0]
+ l.* = []
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = &o
+ p_@(&mut k, &mut l, &o)
+ at_@(k) }
+### struct not B stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut K_@, l: &mut [..4][]u8, o: &[]u8) {  k.a = &l[0]
+ l.* = []
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = K_@(&o)
+ p_@(&mut k, &mut l, &o)
+ at_@(k.a) }
+### slice not B stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut [][]u8, l: &mut [..4][]u8, o: [][]u8) {  k.* = l[..]
+ l.* = []
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let oo: [1][]u8 = [o]
+ var k = oo[..]
+ p_@(&mut k, &mut l, oo[..])
+ show_@(k[0]) }
+### elem not fl back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut &[]u8, l: &mut [..4][]u8, o: &[]u8) {  k.* = &l[0]
+ l.* = fl_@()
+ k.* = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = &o
+ p_@(&mut k, &mut l, &o)
+ at_@(k) }
+### struct not fl back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut K_@, l: &mut [..4][]u8, o: &[]u8) {  k.a = &l[0]
+ l.* = fl_@()
+ k.a = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = K_@(&o)
+ p_@(&mut k, &mut l, &o)
+ at_@(k.a) }
+### slice not fl back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut [][]u8, l: &mut [..4][]u8, o: [][]u8) {  k.* = l[..]
+ l.* = fl_@()
+ k.* = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let oo: [1][]u8 = [o]
+ var k = oo[..]
+ p_@(&mut k, &mut l, oo[..])
+ show_@(k[0]) }
+### elem not fl stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut &[]u8, l: &mut [..4][]u8, o: &[]u8) {  k.* = &l[0]
+ l.* = fl_@()
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = &o
+ p_@(&mut k, &mut l, &o)
+ at_@(k) }
+### struct not fl stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut K_@, l: &mut [..4][]u8, o: &[]u8) {  k.a = &l[0]
+ l.* = fl_@()
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = K_@(&o)
+ p_@(&mut k, &mut l, &o)
+ at_@(k.a) }
+### slice not fl stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut [][]u8, l: &mut [..4][]u8, o: [][]u8) {  k.* = l[..]
+ l.* = fl_@()
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let oo: [1][]u8 = [o]
+ var k = oo[..]
+ p_@(&mut k, &mut l, oo[..])
+ show_@(k[0]) }
+### elem not none back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut &[]u8, l: &mut [..4][]u8, o: &[]u8) {  k.* = &l[0]
+ k.* = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = &o
+ p_@(&mut k, &mut l, &o)
+ at_@(k) }
+### struct not none back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut K_@, l: &mut [..4][]u8, o: &[]u8) {  k.a = &l[0]
+ k.a = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = K_@(&o)
+ p_@(&mut k, &mut l, &o)
+ at_@(k.a) }
+### slice not none back
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut [][]u8, l: &mut [..4][]u8, o: [][]u8) {  k.* = l[..]
+ k.* = o
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let oo: [1][]u8 = [o]
+ var k = oo[..]
+ p_@(&mut k, &mut l, oo[..])
+ show_@(k[0]) }
+### elem not none stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut &[]u8, l: &mut [..4][]u8, o: &[]u8) {  k.* = &l[0]
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = &o
+ p_@(&mut k, &mut l, &o)
+ at_@(k) }
+### struct not none stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut K_@, l: &mut [..4][]u8, o: &[]u8) {  k.a = &l[0]
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ var k = K_@(&o)
+ p_@(&mut k, &mut l, &o)
+ at_@(k.a) }
+### slice not none stay
+enum E_@ { A([]u8), B(u16) }
+struct K_@ { a: &[]u8 }
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+struct S_@ { a: []u8, n: u8 }
+var ge_@: E_@
+fn show_@(x: []u8) { print("{x}") }
+fn at_@(x: &[]u8) { print("{x.*}") }
+fn p_@(k: &mut [][]u8, l: &mut [..4][]u8, o: [][]u8) {  k.* = l[..]
+}
+fn t_@(c9: bool) {  let o: []u8 = "xyz"
+ var l: [..4][]u8 = []
+ l.push("abc")
+ let oo: [1][]u8 = [o]
+ var k = oo[..]
+ p_@(&mut k, &mut l, oo[..])
+ show_@(k[0]) }

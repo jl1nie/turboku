@@ -1,0 +1,13 @@
+use arena
+use names
+var room: [60]u8
+var none: [1]Option<*names.Name>
+fn main() {
+    unsafe {
+        let a = arena.new(&mut room)
+        var t = names.new(&mut none[..0], a)
+        print("made ")
+        let n = names.find(&t, "abc")
+        print("found")
+    }
+}

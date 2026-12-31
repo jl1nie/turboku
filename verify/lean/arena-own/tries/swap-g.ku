@@ -1,0 +1,21 @@
+use arena
+struct A { v: u16 } new unsafe one
+struct B { v: u16 } new unsafe two
+var ra: [40]u8
+var rb: [40]u8
+var trees: arena.Arena
+var more: arena.Arena
+fn one(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn two(n: usize) -> *u8 { return arena.take(&mut more, n) }
+fn start() { unsafe { arena.give(&mut trees, &mut ra)
+ arena.give(&mut more, &mut rb) } }
+fn swap(a: &mut arena.Arena, b: &mut arena.Arena) { b.* = replace(a, replace(b, arena.Arena(None))) }
+fn main() {
+    start()
+let a = new A(1)
+ let b = new B(2)
+ swap(&mut trees, &mut more)
+ let c = new A(3)
+ let d = new B(4)
+ print("{a.v} {b.v} {c.v} {d.v} want 1 2 3 4\n")
+}

@@ -1,0 +1,34 @@
+### a
+use fmt
+fn main() { let s = fmt.digits(123, 0)
+ print("{77}")
+ print(" {s}") }
+### b
+use fmt
+fn main() { let s = fmt.digits(123, 0)
+ print("{77:5}")
+ print(" {s}") }
+### c
+use fmt
+fn main() { let s = fmt.digits(123, 5)
+ print("{0x12345678 as u32} ")
+ print("{s}") }
+### d
+use fmt
+fn main() { let s = fmt.digits(123, 5)
+ print("{"abc":8} {true}")
+ print("{s}") }
+### e
+use fmt
+fn main() { let s = fmt.digits(123, 5)
+ print("{s} {77:5} {s}") }
+### f
+fn main() { var l: [..20]u8
+ l.print("{77:5}{12:3}")
+ print("{l}") }
+### g
+use fmt
+fn main() { let s = fmt.digits(123, 5)
+ var l: [..20]u8
+ l.print("{77:5}{12:3}")
+ print("{s}{l}") }

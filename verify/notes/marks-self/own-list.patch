@@ -1,0 +1,166 @@
+diff -ru self/common/src/tree.ku self/common/src/tree.ku
+--- self/common/src/tree.ku	2026-12-31 17:11:36.532758620 +0000
++++ self/common/src/tree.ku	2026-12-31 17:55:42.310769188 +0000
+@@ -140,7 +140,12 @@
+ pub const WSHRS: u8 = 4
+ 
+ var nothing: rooms.More<Shared<Ex>, Shared<Part>>
+-pub fn var_(w: u8, flags: u8, size: u16) -> Shared<Var> { return new Var(w, None, None, flags, 0, size, 0, 0, 0, 0, 0, nothing) }
++// Its Local is made with it: later no old variable gets a new node.
++pub fn var_(w: u8, flags: u8, size: u16) -> Shared<Var> {
++    let v = new Var(w, None, None, flags, 0, size, 0, 0, 0, 0, 0, nothing)
++    v.node = Some(new Local(w, v))
++    return v
++}
+ pub fn int(w: u8, v: u16) -> Shared<Ex> { return new Int(w, v) }
+ pub fn addr(sym: u16, off: u16) -> Shared<Ex> { return new Addr(2, sym, off) }
+ pub fn frame(v: Shared<Var>, off: u16) -> Shared<Ex> { return new Frame(2, v, off) }
+@@ -156,9 +161,7 @@
+ // The Local of a variable: there is one for all its uses.
+ pub fn use_of(v: Shared<Var>) -> Shared<Ex> {
+     if let Some(n) = v.node { return n }
+-    let n = new Local(v.w, v)
+-    v.node = Some(n)
+-    return n
++    return new Local(v.w, v)
+ }
+ 
+ pub fn set(e: Shared<Ex>, to: Option<Shared<Var>>) -> Shared<St> { return new Set(None, e, to) }
+diff -ru self/gen2/src/gen.ku self/gen2/src/gen.ku
+--- self/gen2/src/gen.ku	2026-12-31 17:11:36.538525728 +0000
++++ self/gen2/src/gen.ku	2026-12-31 17:55:42.316295574 +0000
+@@ -412,14 +412,20 @@
+         // The later ways go through a temporary: only for want of another one.
+         if wins != 0 && (depth > 3 || k >= spare[site]) || !live { break }
+         let m = mem.mark()
++        // It has a list of its own until it is the best: nothing old leads to it.
++        let h = one(7)
++        h.next = None
++        ins.like(h, s.last)
++        ins.ends(h)
+         if try_(site, k, o, a, b) {
+-            let c = cost_since(s.last)
++            let c = cost_since(h)
+             if wins == 0 || c < cost {
+                 which = k
+                 wins += 1
+                 cost = c
+-                first = s.last.next
++                first = h.next
+                 snap(e)
++                if first == None { e.last = s.last }
+                 arena.stay(m)
+             }
+         }
+@@ -520,7 +526,6 @@
+         t.uses = m
+         t.first = 1
+         t.last = 0xffff
+-        tree.use_of(t)
+         temps = Some(t)
+         m >>= 1
+     }
+@@ -2231,8 +2236,8 @@
+     over: Option<Shared<ins.Ins>>
+     start: Shared<known.Snap>       // what holds when a turn begins
+     fresh_: bool
+-    ahead: Option<Shared<tree.Ex>>
+-    comes: Option<Shared<tree.Ex>>  // is loaded before the first turn
++    ahead: Option<Shared<tree.Var>>
++    comes: Option<Shared<tree.Var>>  // is loaded before the first turn
+     pass: u8
+     cuts: u8
+ }
+@@ -2252,7 +2257,7 @@
+         tables = old_tables
+         if let Some(v) = t.comes {
+             t.comes = None
+-            ev(v)
++            ev(tree.use_of(v))
+             snap(at)
+             forget(None, 0, 0, 0, true, 0)
+             t.start.f = f
+@@ -2278,7 +2283,7 @@
+     let out = fresh()
+     let test = fresh()
+     if first {
+-        if let Some(v) = t.ahead { compare(tree.NE, v, piece.int(v.w, 0)) }
++        if let Some(v) = t.ahead { compare(tree.NE, tree.use_of(v), piece.int(v.w, 0)) }
+         branch(0x20, test)
+     }
+     f = start.f
+@@ -2295,10 +2300,10 @@
+     block(s.step)
+     if first {
+         // The flags may tell already what is asked first: then they must at the start too.
+-        var v: Option<Shared<tree.Ex>> = None
++        var v: Option<Shared<tree.Var>> = None
+         if pass == 0 && live && let Some(e) = s.top { v = counter(e) }
+         place(test)
+-        if let Some(x) = v && !told(x) { t.ahead = v }
++        if let Some(x) = v && !told(tree.use_of(x)) { t.ahead = v }
+         if t.fresh_ { forget(None, 0, 0, 0, true, 0) }
+     }
+     // The label itself is behind us: what comes back to it is looked at below.
+@@ -2348,24 +2353,25 @@
+     return true
+ }
+ // The variable that `while v != 0 && ...` begins with, when the flags tell about it.
+-fn counter(e: Shared<tree.Ex>) -> Option<Shared<tree.Ex>> {
++fn counter(e: Shared<tree.Ex>) -> Option<Shared<tree.Var>> {
+     mem.deep()
+     if let Bin(a, b, op) = e {
+         if op == tree.LAND { return counter(a) }
+-        if op == tree.NE && let Local(_) = a && let Int(c) = b && c == 0 && told(a) { return Some(a) }
++        if op == tree.NE && let Local(v) = a && let Int(c) = b && c == 0 && told(a) { return Some(v) }
+     }
+     return None
+ }
+ // The variable that a turn begins with loading, though what jumps back has it in D or B.
+-fn early(top: Shared<ins.Ins>) -> Option<Shared<tree.Ex>> {
++fn early(top: Shared<ins.Ins>) -> Option<Shared<tree.Var>> {
+     known.unpack(top)
+     let o = &known.there
+     var rest = top.next
+     while let Some(i) = rest && i.op < ins.LABEL {
+         if (ins.defs(i) | ins.uses(i)) & ins.D != 0 {
+             if i.op > ins.LDD || i.mode != ins.SLOT { return None }
+-            let e = tree.use_of(ins.variable(i))
+-            if e.w == 2 && in_(o.d[..usize(o.nd)], e) || e.w == 1 && in_(o.b[..usize(o.nb)], e) { return Some(e) }
++            let v = ins.variable(i)
++            let e = tree.use_of(v)
++            if e.w == 2 && in_(o.d[..usize(o.nd)], e) || e.w == 1 && in_(o.b[..usize(o.nb)], e) { return Some(v) }
+             return None
+         }
+         rest = i.next
+diff -ru self/gen2/src/ins.ku self/gen2/src/ins.ku
+--- self/gen2/src/ins.ku	2026-12-31 17:11:36.538956226 +0000
++++ self/gen2/src/ins.ku	2026-12-31 17:55:42.314636989 +0000
+@@ -28,6 +28,14 @@
+ var last_: usize
+ pub fn head() -> Shared<Ins> { return unsafe { ((&first_) as *Shared<Ins>).* } }
+ pub fn last() -> Shared<Ins> { return unsafe { ((&last_) as *Shared<Ins>).* } }
++// One like it, from which a list of its own goes on.
++pub fn like(to: Shared<Ins>, i: Shared<Ins>) {
++    to.op = i.op
++    to.mode = i.mode
++    to.r = i.r
++    to.push = i.push
++    to.w = i.w
++}
+ pub fn starts(i: Shared<Ins>) { first_ = (&i.next) as usize }
+ pub fn ends(i: Shared<Ins>) { last_ = (&i.next) as usize }
+ 
+diff -ru self/gen2/src/place.ku self/gen2/src/place.ku
+--- self/gen2/src/place.ku	2026-12-31 17:11:36.538956226 +0000
++++ self/gen2/src/place.ku	2026-12-31 17:55:42.314365563 +0000
+@@ -141,8 +141,7 @@
+     tries = 0
+     fixed = None
+     out = None
+-    // What is made from here on goes again after each build, but not what stands for a variable.
+-    for v in tree.vars(fun.vars) { tree.use_of(v) }
++    // What is made from here on goes again after each build.
+     mem.settle()
+     // With outer variables Y is not free.
+     let taken = fun.ret & 16 != 0 || fun.makes_env

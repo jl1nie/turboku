@@ -1,0 +1,48 @@
+--- lean/Judge.shared.lean	2026-12-31 19:38:34.079976477 +0000
++++ lean/Ku/Judge.lean	2026-12-31 20:07:56.618413203 +0000
+@@ -532,6 +532,10 @@
+     | _ => pure ()
+ /-- What marks are of. -/
+ def arenaTy (D : Defs) (t : Ty) : Bool := D.structs.any fun s => s.own && s.room.isSome && match s.fields with | (_, .ptr u) :: _ => u == t | _ => false
++/-- A mark that has neither the arena nor another mark in it: its arena is the only one that there is (as in the machine). -/
++def onlyArena (D : Defs) (t : Nat) : Bool := match D.structs[t]? with
++  | some s => s.fields.all fun f => match f.2 with | .ptr _ => false | .struct k _ => !(D.structs.getD k default).own | _ => true
++  | none => false
+ def renames (from_ to : Nat) : J Unit := upd fun f =>
+   let (a, b) := f.marks.partition (·.var == from_)
+   { f with marks := match a.map ({ · with var := to }), b.find? (·.var == to) with
+@@ -615,6 +619,8 @@
+     if let .var x := a.loc then usable x
+     -- One that only goes on from there does what the pointer did that was there.
+     act a (if w && as != .other && !still then .value else .read) r.by_
++    -- Who may write there may put another variant there: nothing is known of what has to be cleaned up.
++    if w then if let .var x := a.loc then setV x { ← vf x with free := false }
+   let ms := (← get).f.marks
+   let sure := match p.root, r.hops with | .var x, 1 => if r.nodes == 1 then ms.filterMap fun m => if m.sure.contains x then some m.var else none else [] | _, _ => []
+   for a in r.at_ do if !(← mine a.loc) then
+@@ -987,6 +993,7 @@
+       let loans := vars.map fun v => loan (.var v) (s.writes.any (·.1 == .var v))
+       for v in vars do
+         usable v; touch (.var v)
++        if s.writes.any (·.1 == .var v) then setV v { ← vf v with free := false }
+         let l := (← vf v).codes
+         if !l.isEmpty then modify fun w => { w with gets := w.gets ++ [(k, v, l)] }
+       gets x { v := { has := .full, loans, codes := [k] }, young := ← ages (vars.map .var) }
+@@ -1004,7 +1011,7 @@
+         let ms := (← get).f.marks
+         gets x { g with v := { has := .full } }
+         let ar := match gs with
+-          | a :: _ => if a.marks.isEmpty then a.v.loans.map fun l => (l.loc, t) else (ms.filter fun m => a.marks.contains m.var).flatMap (·.arenas)
++          | a :: _ => if onlyArena c.D t then [(Loc.glob 0, t)] else if a.marks.isEmpty then a.v.loans.map fun l => (l.loc, t) else (ms.filter fun m => a.marks.contains m.var).flatMap (·.arenas)
+           | [] => []
+         upd fun f => { f with marks := ⟨x, ar, [], [], []⟩ :: f.marks.filter (·.var != x) }
+       | _ =>
+@@ -1184,7 +1191,7 @@
+         for l in v.loans do if let .out p 1 := l.loc then if isClo p then tell fun s => { s with calls := un s.calls [p] }
+         pure v.codes
+     if let .fn k := f then match (c.fs.getD k default).prim with
+-      | .room t => upd fun f => { f with last := match gs with | a :: _ => a.v.loans.map fun l => (l.loc, t) | [] => [] }
++      | .room t => upd fun f => { f with last := if onlyArena c.D t then [(Loc.glob 0, t)] else match gs with | a :: _ => a.v.loans.map fun l => (l.loc, t) | [] => [] }
+                    let a := (← get).f.last; tell fun s => { s with last := a, rooms := un s.rooms a }
+       | .back => for a in gs do a.marks.forM back
+       | _ => pure ()

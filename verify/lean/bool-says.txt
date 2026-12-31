@@ -1,0 +1,1812 @@
+use arena
+use mem
+fn begin() { }
+fn over() { }
+var bad: bool
+%%
+### slice fn
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: []u8
+ var x = false
+ if c9 { y = "abc"
+ x = true }
+ on_@(&mut x)
+ if x { show_@(y) }
+ }
+### slice fn moved
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: []u8
+ var x = false
+ if c9 { y = "abc"
+ x = true }
+ if x { on_@(&mut x)
+ } else { }
+ if x { show_@(y) }
+ }
+### slice clo
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: []u8
+ var x = false
+ if c9 { y = "abc"
+ x = true }
+ runc_@(|| { x = true })
+ if x { show_@(y) }
+ }
+### slice clo moved
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: []u8
+ var x = false
+ if c9 { y = "abc"
+ x = true }
+ if x { runc_@(|| { x = true })
+ } else { }
+ if x { show_@(y) }
+ }
+### slice ref
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: []u8
+ var x = false
+ if c9 { y = "abc"
+ x = true }
+ let r = &mut x
+ r.* = true
+ if x { show_@(y) }
+ }
+### slice ref moved
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: []u8
+ var x = false
+ if c9 { y = "abc"
+ x = true }
+ if x { let r = &mut x
+ r.* = true
+ } else { }
+ if x { show_@(y) }
+ }
+### slice rep
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: []u8
+ var x = false
+ if c9 { y = "abc"
+ x = true }
+ let w = replace(&mut x, true)
+ if x { show_@(y) }
+ }
+### slice rep moved
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: []u8
+ var x = false
+ if c9 { y = "abc"
+ x = true }
+ if x { let w = replace(&mut x, true)
+ } else { }
+ if x { show_@(y) }
+ }
+### slice direct
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: []u8
+ var x = false
+ if c9 { y = "abc"
+ x = true }
+ x = true
+ if x { show_@(y) }
+ }
+### slice direct moved
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: []u8
+ var x = false
+ if c9 { y = "abc"
+ x = true }
+ if x { x = true
+ } else { }
+ if x { show_@(y) }
+ }
+### slice none
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: []u8
+ var x = false
+ if c9 { y = "abc"
+ x = true }
+ 
+ if x { show_@(y) }
+ }
+### slice none moved
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: []u8
+ var x = false
+ if c9 { y = "abc"
+ x = true }
+ if x { 
+ } else { }
+ if x { show_@(y) }
+ }
+### slice not
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: []u8
+ var x = false
+ if c9 { y = "abc"
+ x = true }
+ x = !x
+ if x { show_@(y) }
+ }
+### slice not moved
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: []u8
+ var x = false
+ if c9 { y = "abc"
+ x = true }
+ if x { x = !x
+ } else { }
+ if x { show_@(y) }
+ }
+### slice glob
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: []u8
+ var x = false
+ if c9 { y = "abc"
+ x = true }
+ x = gb_@
+ if x { show_@(y) }
+ }
+### slice glob moved
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: []u8
+ var x = false
+ if c9 { y = "abc"
+ x = true }
+ if x { x = gb_@
+ } else { }
+ if x { show_@(y) }
+ }
+### mark fn
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: arena.Mark
+ var x = false
+ if c9 { y = mark_@()
+ x = true }
+ on_@(&mut x)
+ if x { let k = y }
+ }
+### mark fn moved
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: arena.Mark
+ var x = false
+ if c9 { y = mark_@()
+ x = true }
+ if x { on_@(&mut x)
+ } else { }
+ if x { let k = y }
+ }
+### mark clo
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: arena.Mark
+ var x = false
+ if c9 { y = mark_@()
+ x = true }
+ runc_@(|| { x = true })
+ if x { let k = y }
+ }
+### mark clo moved
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: arena.Mark
+ var x = false
+ if c9 { y = mark_@()
+ x = true }
+ if x { runc_@(|| { x = true })
+ } else { }
+ if x { let k = y }
+ }
+### mark ref
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: arena.Mark
+ var x = false
+ if c9 { y = mark_@()
+ x = true }
+ let r = &mut x
+ r.* = true
+ if x { let k = y }
+ }
+### mark ref moved
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: arena.Mark
+ var x = false
+ if c9 { y = mark_@()
+ x = true }
+ if x { let r = &mut x
+ r.* = true
+ } else { }
+ if x { let k = y }
+ }
+### mark rep
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: arena.Mark
+ var x = false
+ if c9 { y = mark_@()
+ x = true }
+ let w = replace(&mut x, true)
+ if x { let k = y }
+ }
+### mark rep moved
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: arena.Mark
+ var x = false
+ if c9 { y = mark_@()
+ x = true }
+ if x { let w = replace(&mut x, true)
+ } else { }
+ if x { let k = y }
+ }
+### mark direct
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: arena.Mark
+ var x = false
+ if c9 { y = mark_@()
+ x = true }
+ x = true
+ if x { let k = y }
+ }
+### mark direct moved
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: arena.Mark
+ var x = false
+ if c9 { y = mark_@()
+ x = true }
+ if x { x = true
+ } else { }
+ if x { let k = y }
+ }
+### mark none
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: arena.Mark
+ var x = false
+ if c9 { y = mark_@()
+ x = true }
+ 
+ if x { let k = y }
+ }
+### mark none moved
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: arena.Mark
+ var x = false
+ if c9 { y = mark_@()
+ x = true }
+ if x { 
+ } else { }
+ if x { let k = y }
+ }
+### mark not
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: arena.Mark
+ var x = false
+ if c9 { y = mark_@()
+ x = true }
+ x = !x
+ if x { let k = y }
+ }
+### mark not moved
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: arena.Mark
+ var x = false
+ if c9 { y = mark_@()
+ x = true }
+ if x { x = !x
+ } else { }
+ if x { let k = y }
+ }
+### mark glob
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: arena.Mark
+ var x = false
+ if c9 { y = mark_@()
+ x = true }
+ x = gb_@
+ if x { let k = y }
+ }
+### mark glob moved
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: arena.Mark
+ var x = false
+ if c9 { y = mark_@()
+ x = true }
+ if x { x = gb_@
+ } else { }
+ if x { let k = y }
+ }
+### shared fn
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: Shared<N_@>
+ var x = false
+ if c9 { y = new N_@(3)
+ x = true }
+ on_@(&mut x)
+ if x { print("{y.v}") }
+ }
+### shared fn moved
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: Shared<N_@>
+ var x = false
+ if c9 { y = new N_@(3)
+ x = true }
+ if x { on_@(&mut x)
+ } else { }
+ if x { print("{y.v}") }
+ }
+### shared clo
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: Shared<N_@>
+ var x = false
+ if c9 { y = new N_@(3)
+ x = true }
+ runc_@(|| { x = true })
+ if x { print("{y.v}") }
+ }
+### shared clo moved
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: Shared<N_@>
+ var x = false
+ if c9 { y = new N_@(3)
+ x = true }
+ if x { runc_@(|| { x = true })
+ } else { }
+ if x { print("{y.v}") }
+ }
+### shared ref
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: Shared<N_@>
+ var x = false
+ if c9 { y = new N_@(3)
+ x = true }
+ let r = &mut x
+ r.* = true
+ if x { print("{y.v}") }
+ }
+### shared ref moved
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: Shared<N_@>
+ var x = false
+ if c9 { y = new N_@(3)
+ x = true }
+ if x { let r = &mut x
+ r.* = true
+ } else { }
+ if x { print("{y.v}") }
+ }
+### shared rep
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: Shared<N_@>
+ var x = false
+ if c9 { y = new N_@(3)
+ x = true }
+ let w = replace(&mut x, true)
+ if x { print("{y.v}") }
+ }
+### shared rep moved
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: Shared<N_@>
+ var x = false
+ if c9 { y = new N_@(3)
+ x = true }
+ if x { let w = replace(&mut x, true)
+ } else { }
+ if x { print("{y.v}") }
+ }
+### shared direct
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: Shared<N_@>
+ var x = false
+ if c9 { y = new N_@(3)
+ x = true }
+ x = true
+ if x { print("{y.v}") }
+ }
+### shared direct moved
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: Shared<N_@>
+ var x = false
+ if c9 { y = new N_@(3)
+ x = true }
+ if x { x = true
+ } else { }
+ if x { print("{y.v}") }
+ }
+### shared none
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: Shared<N_@>
+ var x = false
+ if c9 { y = new N_@(3)
+ x = true }
+ 
+ if x { print("{y.v}") }
+ }
+### shared none moved
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: Shared<N_@>
+ var x = false
+ if c9 { y = new N_@(3)
+ x = true }
+ if x { 
+ } else { }
+ if x { print("{y.v}") }
+ }
+### shared not
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: Shared<N_@>
+ var x = false
+ if c9 { y = new N_@(3)
+ x = true }
+ x = !x
+ if x { print("{y.v}") }
+ }
+### shared not moved
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: Shared<N_@>
+ var x = false
+ if c9 { y = new N_@(3)
+ x = true }
+ if x { x = !x
+ } else { }
+ if x { print("{y.v}") }
+ }
+### shared glob
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: Shared<N_@>
+ var x = false
+ if c9 { y = new N_@(3)
+ x = true }
+ x = gb_@
+ if x { print("{y.v}") }
+ }
+### shared glob moved
+enum E_@ { A([]u8), B(u16) }
+struct N_@ { v: u16 } new unsafe tree_@
+var room_@: [300]u8
+var trees_@: arena.Arena
+fn tree_@(n: usize) -> *u8 { return arena.take(&mut trees_@, n) }
+fn mark_@() -> arena.Mark { return unsafe { arena.mark(&mut trees_@) } }
+var ge_@: E_@
+var gn_@: Option<Shared<N_@>>
+fn seen_@() { if let Some(x) = gn_@ { print("{x.v}") } }
+fn show_@(x: []u8) { print("{x}") }
+own struct D_@ { f: fn(), n: u8 } drop done_@
+own struct M_@ { m: arena.Mark, n: u8 } drop donem_@
+fn done_@(d: D_@) { let D_@(f, n) = d
+ f() }
+fn donem_@(d: M_@) { let M_@(m, n) = d
+ seen_@() }
+fn turn_@() { ge_@ = E_@.B(7) }
+var gl_@: [..4]u8
+fn clear_@() { gl_@.clear() }
+fn give_@() -> D_@ { return D_@(new_@, 1) }
+fn old_@() { let m = mark_@()
+ gn_@ = Some(new N_@(2)) }
+fn new_@() { gn_@ = Some(new N_@(5)) }
+fn on_@(b: &mut bool) { b.* = true }
+fn runc_@(f: &fn()) { f() }
+struct B_@ { b: bool, n: u8 }
+var gb_@: bool
+fn t_@(c9: bool) { trees_@ = unsafe { arena.new(&mut room_@) }
+ gn_@ = Some(new N_@(1))
+ var y: Shared<N_@>
+ var x = false
+ if c9 { y = new N_@(3)
+ x = true }
+ if x { x = gb_@
+ } else { }
+ if x { print("{y.v}") }
+ }

@@ -1,0 +1,172 @@
+### 24g seen while a loop changes it
+let l3: [3]u8 = [1, 2, 3]
+fn main() { var x = l3
+ var s: []mut u8 = &mut x
+ let r = s[..]
+ for v in &mut s { v.* = 9 }
+ print("{r[1]}") }
+### 24h an enum in it
+enum Q { A([]u8), B(u16, u16) }
+let q3: [2]Q = [A("ab"), A("cd")]
+fn see(s: &[]u8) { print("{s.*} ") }
+fn main() { var x = q3
+ var s: []mut Q = &mut x
+ for v in &mut s { for w in &mut s { w.* = B(21845, 21845) }
+  if let B(a, b) = v.* { print("{a} ") } }
+ print("e") }
+### 24i an outer view
+enum Q { A([]u8), B(u16, u16) }
+let q3: [2]Q = [A("ab"), A("cd")]
+fn see(s: &Q) { if let A(w) = s.* { print("{w} ") } }
+fn main() { var x = q3
+ var s: []mut Q = &mut x
+ let r = &s[1]
+ for v in &mut s { v.* = B(21845, 21845) }
+ see(r) }
+### 51c replace
+enum Q { A([2]u8), B(u16) }
+let z2: [2]u8 = [7, 7]
+var room: [300]u8
+var low: usize = 300
+fn take(n: usize) -> *u8 { low -= n
+ return (&mut room[low]) as *u8 }
+struct N { q: &mut Q } new unsafe take
+var g: Q
+var h: Q
+fn see(s: []u8) { print("{s[0]} ") }
+fn main() { g = A(z2)
+ let x = new N(&mut g)
+ var s: []u8 = "x"
+ if let A(ref w) = g { s = w[..] }
+ let p = replace(x.q, &mut h)
+ p.* = B(9)
+ see(s) }
+### 51d a function shows what is in a node
+use arena
+let z4: [4]u8 = [7, 0, 0, 0]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct N { line: [4]u8, s: []u8 } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn get(x: Shared<N>) -> []u8 { return x.s }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let x = new N(z4, "x")
+ let m = mark()
+ let y = new N(z4, "y")
+ x.s = y.line[..]
+ let s = get(x)
+ arena.back(m)
+ let z = new N("abcd", "z")
+ print("{s[0]}") }
+### 64 the mark is changed in a function
+use arena
+let z4: [4]u8 = [7, 0, 0, 0]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct N { v: u16, s: []u8 } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn other(m: &mut arena.Mark) { m.* = mark() }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let y = new N(7, "y")
+ other(&mut m)
+ let z = new N(21845, "z")
+ print("{y.v}") }
+### 64b replaced in a field
+use arena
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct N { v: u16, s: []u8 } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn other(m: &mut arena.Mark) { let old = replace(m.*, mark())
+ arena.back(old) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let y = new N(7, "y")
+ other(&mut m)
+ let z = new N(21845, "z")
+ print("{y.v}") }
+### 65 taken out of an old node
+use arena
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct N { v: u16, next: Option<Shared<N>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let x = new N(1, None)
+ let m = mark()
+ x.next = Some(new N(7, None))
+ if let Some(y) = x.next { arena.back(m)
+  let z = new N(21845, None)
+  print("{y.v}") } }
+### 65b a field that is a Shared
+use arena
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct L { v: u16 } new unsafe tree
+struct N { l: Shared<L> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let x = new N(new L(1))
+ let m = mark()
+ x.l = new L(7)
+ let y = x.l
+ arena.back(m)
+ let z = new L(21845)
+ print("{y.v}") }
+### 70 given away behind &&
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+fn eat(o: O) -> bool { return true }
+fn main() { let a = O(1)
+ var k: u8 = 1
+ if k == 2 && eat(a) { print("t ") }
+ print("e") }
+### 70b behind ||
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+fn eat(o: O) -> bool { return true }
+fn main() { let a = O(1)
+ var k: u8 = 1
+ let b = k == 1 || eat(a)
+ print("e") }
+### 72 used in the same expression
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+fn two(n: u8, o: O) { print("two ") }
+fn main() { let a = O(1)
+ two(a.n, a)
+ print("e") }
+### 72b lent in the same expression
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+fn two(n: &u8, o: O) { eat(o)
+ print("two{n.*} ") }
+fn eat(o: O) { }
+fn main() { let a = O(1)
+ two(&a.n, a)
+ print("e") }
+### 74 the address of one with an owner
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+fn main() { var a = O(1)
+ let p = (&mut a) as *O
+ unsafe { let b = *p }
+ print("e") }
+### 74b only the address
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+fn main() { var a = O(1)
+ let p = (&mut a) as *O
+ print("e") }

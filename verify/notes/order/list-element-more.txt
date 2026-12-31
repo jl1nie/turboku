@@ -1,0 +1,48 @@
+struct W { w: [2][]u8 }
+fn mw() -> W { var w: [2][]u8
+ w[0] = "ab"
+ w[1] = "cd"
+ return W(w) }
+fn fw() -> [..4]W { var l: [..4]W = []
+ return l }
+fn ww(l: &mut [..4]W, n: usize) -> usize { l.* = fw()
+ return n }
+fn see(s: []u8) { print("{s[0]}") }
+fn sees(s: &[]u8, n: usize) { print("{s[0]}") }
+struct H { l: [..4]W, n: u8 }
+var gn: usize
+fn plain(n: usize) -> usize { return n }
+%%
+### through a parameter
+fn f(l: &mut [..4]W) { see(l[0].w[ww(l.*, 1)]) }
+fn main() { }
+### through a parameter lent
+fn f(l: &mut [..4]W) { see(l[0].w[ww(&mut l.*, 1)]) }
+fn main() { }
+### in a struct
+fn main() { var h = H([], 1)
+ h.l.push(mw())
+ see(h.l[0].w[ww(&mut h.l, 1)]) }
+### in an array of a variable index
+fn main() { var l: [..4]W = []
+ l.push(mw())
+ var i = plain(0)
+ see(l[i].w[ww(&mut l, 1)]) }
+### in a closure
+fn run(f: &fn()) { f() }
+fn main() { var l: [..4]W = []
+ l.push(mw())
+ run(|| { see(l[0].w[ww(&mut l, 1)]) }) }
+### slice of slices
+fn sw(s: &mut [][]u8) -> usize { s.* = []
+ return 0 }
+fn f(s: [][]u8) { see(s[plain(1)]) }
+fn main() { }
+### harmless call
+fn main() { var l: [..4]W = []
+ l.push(mw())
+ see(l[0].w[plain(1)]) }
+### lent, harmless call
+fn main() { var l: [..4]W = []
+ l.push(mw())
+ sees(&l[0].w[1], plain(1)) }

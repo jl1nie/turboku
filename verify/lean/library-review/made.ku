@@ -1,0 +1,11 @@
+use arena
+struct A { v: u16 } new unsafe one
+var trees: arena.Arena
+var x: [2]u16
+fn one(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn main() {
+    x[1] = 5
+    trees = arena.Arena(0, (&x) as usize + 4)
+    let a = new A(9)
+    print("{x[1]} {a.v}")
+}

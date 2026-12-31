@@ -1,0 +1,59 @@
+// Nothing but the bytes that are named may change while something runs.
+use os
+use con
+var old: [8000]u8
+var skip: [16]usize              // from, to: pairs
+var many: usize
+var low: usize
+pub fn start() { if let Ok(n) = unsafe { os.sys(31, 0, 0, 0) } { low = n } }
+pub fn but(a: usize, n: usize) {
+    skip[many] = a
+    skip[many + 1] = a + n
+    many += 2
+}
+fn out(p: usize) -> bool {
+    if (p - ((&skip) as usize)) < 32 || (p - ((&many) as usize)) < 2 { return true }
+    var i: usize = 0
+    while i != many {
+        if p >= skip[i] && p < skip[i + 1] { return true }
+        i += 2
+    }
+    return false
+}
+pub fn before(top: usize) {
+    let own_ = (&old) as usize
+    var k: usize = 0
+    var p: usize = 0x100
+    while p != own_ {
+        old[k] = unsafe { (p as *u8).* }
+        k += 1
+        p += 1
+    }
+    p = own_ + 8000
+    while p != 0xe000 {
+        if p == low { p = top }
+        old[k] = unsafe { (p as *u8).* }
+        k += 1
+        p += 1
+    }
+}
+pub fn after(top: usize, name: []u8) {
+    let own_ = (&old) as usize
+    var k: usize = 0
+    var p: usize = 0x100
+    while p != own_ {
+        if old[k] != unsafe { (p as *u8).* } && !out(p) { print("CHANGED {p:x} ") }
+        k += 1
+        p += 1
+    }
+    p = own_ + 8000
+    while p != 0xe000 {
+        if p == low { p = top }
+        if old[k] != unsafe { (p as *u8).* } && !out(p) { print("CHANGED {p:x} ") }
+        k += 1
+        p += 1
+    }
+    con.write(name)
+    con.putc('\n')
+    many = 0
+}

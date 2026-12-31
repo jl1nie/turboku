@@ -1,0 +1,1 @@
+bash $HOME/w/proj.sh new 2>/dev/null > $HOME/w/out/p.new; cd $HOME/w; paste out/p.old out/p.new | awk -F'\t' '{split($2,a," ");split($4,b," "); print a[1]"->"b[1], (a[1]=="ok"&&$2!=$4&&b[1]=="ok"?"code "$1:"")}' | sort | uniq -c; paste out/p.old out/p.new | awk -F'\t' '$2~/^ok/ && $4~/^no/ {print $3": "$4}' | cut -c1-900

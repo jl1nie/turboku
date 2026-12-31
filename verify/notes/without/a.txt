@@ -1,0 +1,44 @@
+var gk: E
+enum E { A([4]u8), B(u8) }
+fn c() -> bool { return true }
+fn see(s: []u8) { print("{s[0]}") }
+fn part() -> []u8 { if let A(ref w) = gk { return w[..] }
+ return "abc" }
+var gb: [4]u8
+fn gv() -> []u8 { return gb[..] }
+%%
+### two rounds
+fn main() { var a: [4]u8
+ var x: []u8 = "abc"
+ var y: []u8 = "abc"
+ while c() { a[0] = 1
+  see(y)
+  y = x
+  x = a[..] } }
+### three rounds
+fn main() { var a: [4]u8
+ var x: []u8 = "abc"
+ var y: []u8 = "abc"
+ var z: []u8 = "abc"
+ while c() { a[0] = 1
+  see(z)
+  z = y
+  y = x
+  x = a[..] } }
+### nested
+fn main() { var a: [4]u8
+ var x: []u8 = "abc"
+ var y: []u8 = "abc"
+ while c() { a[0] = 1
+  see(y)
+  while c() { y = x
+   x = a[..] } } }
+### given name
+fn main() { let s = gv()
+ gb[0] = 1
+ see(s) }
+### given call
+fn ch() { gb[0] = 1 }
+fn main() { let s = gv()
+ ch()
+ see(s) }

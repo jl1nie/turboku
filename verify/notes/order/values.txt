@@ -1,0 +1,117 @@
+struct S { v: []u8, a: [3]u8 }
+var a0: [4]u8
+var b0: [4]u8
+var gs: S
+var gl: [..4]u8
+var guard: [8]u8
+own struct O { n: u8 } drop fin
+fn fin(o: O) { let O(n) = o
+ gs = S(b0[..], five(b0[..])) }
+fn five(s: []u8) -> [3]u8 { var x: [3]u8
+ for i in 0..3 { x[i] = 5 }
+ return x }
+fn sw() -> u8 { gs = S(b0[..], five(b0[..]))
+ return 3 }
+fn swi() -> usize { gs = S(b0[..], five(b0[..]))
+ return 0 }
+fn mk() -> S { return S(a0[..], five(a0[..])) }
+fn show(s: S, n: u8) { print("{s.v[0]}/{s.a[0]}/{n} ") }
+struct P { s: S, n: u8 }
+fn ret() -> S { let o = O(1)
+ return gs }
+fn add(l: &mut [..4]u8) -> u8 { l.push(8)
+ return 9 }
+fn addg() -> u8 { gl.push(8)
+ return 9 }
+fn pops(l: &mut [..4]u8) -> usize { l.pop()
+ l.pop()
+ return 1 }
+fn popg() -> usize { gl.pop()
+ gl.pop()
+ return 1 }
+fn popg8() -> u8 { return u8(popg()) }
+fn inc(a: &mut u8, n: u8) { a.* = n }
+fn sum2(a: []u8, n: u8) -> usize { return a.len }
+fn init() { for i in 0..4 { a0[i] = 1
+ b0[i] = 2 }
+ var z: [3]u8
+ for i in 0..3 { z[i] = 1 }
+ gs = S(a0[..], z) }
+%%
+### arg big then change
+fn main() { init()
+ show(gs, sw()) }
+### make big then change
+fn main() { init()
+ let p = P(gs, sw())
+ show(p.s, p.n) }
+### set big, place changes it
+fn main() { init()
+ var x: [2]S
+ x[swi()] = gs
+ show(x[0], 0) }
+### return big, drop changes it
+fn main() { init()
+ show(ret(), 0) }
+### replace big, place changes it
+fn main() { init()
+ var x: [2]S
+ let _ = replace(&mut x[swi()], gs)
+ show(x[0], 0) }
+### tuple
+fn main() { init()
+ let (s, n) = (gs, sw())
+ show(s, n) }
+### push pushes, local
+fn main() { var l: [..4]u8 = []
+ l.push(1)
+ l.push(1)
+ l.push(1)
+ l.push(add(&mut l))
+ print("{l.len}") }
+### push pushes, global
+fn main() { gl.push(1)
+ gl.push(1)
+ gl.push(1)
+ gl.push(addg())
+ print("{gl.len} {guard[0]}{guard[1]}") }
+### index after pop, global
+fn main() { gl.push(1)
+ gl.push(2)
+ print("{gl[popg()]}") }
+### assign after pop, global
+fn main() { gl.push(1)
+ gl.push(2)
+ gl[1] = popg8()
+ print("{gl.len}") }
+### += after pop
+fn main() { gl.push(1)
+ gl.push(2)
+ gl[1] += popg8()
+ print("{gl.len}") }
+### lend element then pop
+fn main() { gl.push(1)
+ gl.push(2)
+ inc(&mut gl[1], popg8())
+ print("{gl.len}") }
+### slice then pop
+fn main() { gl.push(1)
+ gl.push(2)
+ print("{sum2(gl[..], popg8())}") }
+### slice end pops
+fn main() { gl.push(1)
+ gl.push(2)
+ print("{gl[..popg()].len}") }
+### slice begin pops
+fn main() { gl.push(1)
+ gl.push(2)
+ print("{gl[popg()..].len}") }
+### slice begin and end
+fn main() { gl.push(1)
+ gl.push(2)
+ print("{gl[1..popg()].len}") }
+### local index pops
+fn main() { var l: [..4]u8 = []
+ l.push(1)
+ l.push(2)
+ print("{l[pops(&mut l)]}") }

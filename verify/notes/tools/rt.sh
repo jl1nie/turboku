@@ -1,0 +1,1 @@
+cd $HOME/turboku; cargo test --release --test rules 2>&1 | grep -E "^error" -A6; cargo test --release --test rules 2>&1 | sed -n '/panicked/,/^note/p' > $HOME/w/out/rules.txt; grep -c "^  wanted" $HOME/w/out/rules.txt

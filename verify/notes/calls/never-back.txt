@@ -1,0 +1,255 @@
+### never through
+var g: [..4]u8
+fn q(s: []u8) -> ! { g.clear()
+ g.push(9)
+ print("{s[0]}")
+ panic("x") }
+fn p(s: []u8) { q(s) }
+fn main() { g.push(7)
+ p(g[..]) }
+### 2 never through
+var g: [..4]u8
+fn q(s: []u8) -> ! { g.clear()
+ g.push(9)
+ print("{s[0]}")
+ panic("x") }
+fn p(s: []u8) -> ! { q(s) }
+fn main() { g.push(7)
+ p(g[..]) }
+### never direct
+var g: [..4]u8
+fn q(s: []u8) -> ! { g.clear()
+ g.push(9)
+ print("{s[0]}")
+ panic("x") }
+fn main() { g.push(7)
+ q(g[..]) }
+### 2 never direct
+var g: [..4]u8
+fn q(s: []u8) -> ! { g.clear()
+ g.push(9)
+ print("{s[0]}")
+ panic("x") }
+fn main() { g.push(7)
+ q(g[..]) }
+### enum never through
+enum Q { A([2]u8), B(u32) }
+var g: Q
+let z7: [2]u8 = [7, 7]
+fn q(s: []u8) -> ! { g = B(0x55555555)
+ print("{s[0]}")
+ panic("x") }
+fn p(s: []u8, b: bool) { if b { q(s) } }
+fn main() { g = A(z7)
+ match g { A(ref l) => p(l[..], true)
+ B(_) => { } } }
+### 2 enum never through
+enum Q { A([2]u8), B(u32) }
+var g: Q
+let z7: [2]u8 = [7, 7]
+fn q(s: []u8) -> ! { g = B(0x55555555)
+ print("{s[0]}")
+ panic("x") }
+fn p(s: []u8, b: bool) -> ! { if b { q(s) } }
+fn main() { g = A(z7)
+ match g { A(ref l) => p(l[..], true)
+ B(_) => { } } }
+### loop through
+enum Q { A([2]u8), B(u32) }
+var g: Q
+let z7: [2]u8 = [7, 7]
+fn q(s: []u8) -> ! { g = B(0x55555555)
+ print("{s[0]}")
+ loop { } }
+fn p(s: []u8) { q(s) }
+fn main() { g = A(z7)
+ match g { A(ref l) => p(l[..])
+ B(_) => { } } }
+### 2 loop through
+enum Q { A([2]u8), B(u32) }
+var g: Q
+let z7: [2]u8 = [7, 7]
+fn q(s: []u8) -> ! { g = B(0x55555555)
+ print("{s[0]}")
+ loop { } }
+fn p(s: []u8) -> ! { q(s) }
+fn main() { g = A(z7)
+ match g { A(ref l) => p(l[..])
+ B(_) => { } } }
+### node through
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn fin(m: arena.Mark) { }
+fn q(m: arena.Mark, z: Shared<N>) -> ! { fin(m)
+ let h = new N(9)
+ print("{z.v}")
+ panic("x") }
+fn p(m: arena.Mark, z: Shared<N>) { q(m, z) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let m = mark()
+ let z = new N(5)
+ p(m, z) }
+### 2 node through
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn fin(m: arena.Mark) { }
+fn q(m: arena.Mark, z: Shared<N>) -> ! { fin(m)
+ let h = new N(9)
+ print("{z.v}")
+ panic("x") }
+fn p(m: arena.Mark, z: Shared<N>) -> ! { q(m, z) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let m = mark()
+ let z = new N(5)
+ p(m, z) }
+### closure around
+enum Q { A([2]u8), B(u32) }
+let z7: [2]u8 = [7, 7]
+fn q(s: []u8, f: &fn()) -> ! { f()
+ print("{s[0]}")
+ panic("x") }
+fn p(s: []u8, f: &fn()) { q(s, &f) }
+fn main() { var g: Q = A(z7)
+ match g { A(ref l) => p(l[..], || { g = B(0x55555555) })
+ B(_) => { } } }
+### 2 closure around
+enum Q { A([2]u8), B(u32) }
+let z7: [2]u8 = [7, 7]
+fn q(s: []u8, f: &fn()) -> ! { f()
+ print("{s[0]}")
+ panic("x") }
+fn p(s: []u8, f: &fn()) -> ! { q(s, &f) }
+fn main() { var g: Q = A(z7)
+ match g { A(ref l) => p(l[..], || { g = B(0x55555555) })
+ B(_) => { } } }
+### closure given never
+enum Q { A([2]u8), B(u32) }
+var g: Q
+let z7: [2]u8 = [7, 7]
+fn set() { g = B(0x55555555) }
+fn q(s: []u8, f: &fn()) -> ! { f()
+ print("{s[0]}")
+ panic("x") }
+fn p(s: []u8, f: &fn()) { q(s, &f) }
+fn main() { g = A(z7)
+ match g { A(ref l) => p(l[..], &set)
+ B(_) => { } } }
+### 2 closure given never
+enum Q { A([2]u8), B(u32) }
+var g: Q
+let z7: [2]u8 = [7, 7]
+fn set() { g = B(0x55555555) }
+fn q(s: []u8, f: &fn()) -> ! { f()
+ print("{s[0]}")
+ panic("x") }
+fn p(s: []u8, f: &fn()) -> ! { q(s, &f) }
+fn main() { g = A(z7)
+ match g { A(ref l) => p(l[..], &set)
+ B(_) => { } } }
+### closure reads
+enum Q { A([2]u8), B(u32) }
+var g: Q
+let z7: [2]u8 = [7, 7]
+fn q(f: &fn()) -> ! { g = B(0x55555555)
+ f()
+ panic("x") }
+fn p(f: &fn()) { q(&f) }
+fn main() { g = A(z7)
+ match g { A(ref l) => p(|| { print("{l[0]}") })
+ B(_) => { } } }
+### in a struct
+enum Q { A([2]u8), B(u32) }
+struct T { s: []u8 }
+var g: Q
+let z7: [2]u8 = [7, 7]
+fn q(t: &T) -> ! { g = B(0x55555555)
+ print("{t.s[0]}")
+ panic("x") }
+fn p(s: []u8) { let t = T(s)
+ q(&t) }
+fn main() { g = A(z7)
+ match g { A(ref l) => p(l[..])
+ B(_) => { } } }
+### through three
+enum Q { A([2]u8), B(u32) }
+var g: Q
+let z7: [2]u8 = [7, 7]
+fn q(s: []u8) -> ! { g = B(0x55555555)
+ print("{s[0]}")
+ panic("x") }
+fn r(n: u8, s: []u8) { if n == 1 { q(s) } }
+fn p(s: []u8) { r(1, s) }
+fn main() { g = A(z7)
+ match g { A(ref l) => p(l[..])
+ B(_) => { } } }
+### by a closure in p
+enum Q { A([2]u8), B(u32) }
+var g: Q
+let z7: [2]u8 = [7, 7]
+fn run(f: &fn()) { f() }
+fn q(s: []u8) -> ! { g = B(0x55555555)
+ print("{s[0]}")
+ panic("x") }
+fn p(s: []u8) { run(|| { q(s) }) }
+fn main() { g = A(z7)
+ match g { A(ref l) => p(l[..])
+ B(_) => { } } }
+### by a value
+enum Q { A([2]u8), B(u32) }
+var g: Q
+let z7: [2]u8 = [7, 7]
+fn q(s: []u8) -> ! { g = B(0x55555555)
+ print("{s[0]}")
+ panic("x") }
+fn p(s: []u8) { q(s) }
+fn main() { g = A(z7)
+ let f: fn([]u8) = p
+ match g { A(ref l) => f(l[..])
+ B(_) => { } } }
+### given back first
+enum Q { A([2]u8), B(u32) }
+var g: Q
+let z7: [2]u8 = [7, 7]
+fn id(s: []u8) -> []u8 { return s }
+fn q(s: []u8) -> ! { g = B(0x55555555)
+ print("{s[0]}")
+ panic("x") }
+fn p(s: []u8) { q(id(s)) }
+fn main() { g = A(z7)
+ match g { A(ref l) => p(l[..])
+ B(_) => { } } }
+### fine: not given
+enum Q { A([2]u8), B(u32) }
+var g: Q
+let z7: [2]u8 = [7, 7]
+fn q() -> ! { g = B(0x55555555)
+ panic("x") }
+fn p(s: []u8, b: bool) { if b { q() }
+ print("{s[0]}") }
+fn main() { g = A(z7)
+ match g { A(ref l) => p(l[..], false)
+ B(_) => { } } }
+### mark by closure
+use arena
+struct N { v: u16 } new unsafe tree
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn q(m: &mut arena.Mark, z: Shared<N>) -> ! { m.* = mark()
+ let h = new N(9)
+ print("{z.v}")
+ panic("x") }
+fn p(m: &mut arena.Mark, z: Shared<N>) { q(m, z) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ let z = new N(5)
+ p(&mut m, z) }

@@ -1,0 +1,608 @@
+use arena
+use mem
+fn begin() { }
+fn over() { }
+var bad: bool
+%%
+### A r=&ev0 elem
+struct W_@ { a: []u8, n: u8 }
+enum E_@ { A([]u8), B(u16) }
+var e_@: E_@
+var es_@: [2]E_@
+var ev_@: []E_@
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn fh_@() -> [..4]E_@ { var l: [..4]E_@ = []
+ return l }
+struct V_@ { a: []E_@ }
+fn wipe_@(l: &mut [..4]E_@) { l.* = [] }
+fn pick_@(l: []E_@) -> &E_@ { return &l[0] }
+fn pick2_@(l: &[..4]E_@) -> &E_@ { return &l[0] }
+fn both_@(l: &mut [..4]E_@, r: []E_@) { l.* = []
+ see_@(&r[0]) }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn t_@(c9: bool) {  es_@ = [E_@.A("abc"), E_@.B(1)]
+ ev_@ = es_@[..]
+ let r = &ev_@[0]
+ es_@[0] = E_@.B(7)
+ see_@(r) }
+### A ref elem
+struct W_@ { a: []u8, n: u8 }
+enum E_@ { A([]u8), B(u16) }
+var e_@: E_@
+var es_@: [2]E_@
+var ev_@: []E_@
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn fh_@() -> [..4]E_@ { var l: [..4]E_@ = []
+ return l }
+struct V_@ { a: []E_@ }
+fn wipe_@(l: &mut [..4]E_@) { l.* = [] }
+fn pick_@(l: []E_@) -> &E_@ { return &l[0] }
+fn pick2_@(l: &[..4]E_@) -> &E_@ { return &l[0] }
+fn both_@(l: &mut [..4]E_@, r: []E_@) { l.* = []
+ see_@(&r[0]) }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn t_@(c9: bool) {  es_@ = [E_@.A("abc"), E_@.B(1)]
+ ev_@ = es_@[..]
+ match ev_@[0] { E_@.A(ref t) => {
+ es_@[0] = E_@.B(7)
+ show_@(t.*) }, E_@.B(n) => print("{n}") } }
+### A &t elem
+struct W_@ { a: []u8, n: u8 }
+enum E_@ { A([]u8), B(u16) }
+var e_@: E_@
+var es_@: [2]E_@
+var ev_@: []E_@
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn fh_@() -> [..4]E_@ { var l: [..4]E_@ = []
+ return l }
+struct V_@ { a: []E_@ }
+fn wipe_@(l: &mut [..4]E_@) { l.* = [] }
+fn pick_@(l: []E_@) -> &E_@ { return &l[0] }
+fn pick2_@(l: &[..4]E_@) -> &E_@ { return &l[0] }
+fn both_@(l: &mut [..4]E_@, r: []E_@) { l.* = []
+ see_@(&r[0]) }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn t_@(c9: bool) {  es_@ = [E_@.A("abc"), E_@.B(1)]
+ ev_@ = es_@[..]
+ match ev_@[0] { E_@.A(t) => { let k = &t
+ es_@[0] = E_@.B(7)
+ show_@(k.*) }, E_@.B(n) => print("{n}") } }
+### A r=&ev0 all
+struct W_@ { a: []u8, n: u8 }
+enum E_@ { A([]u8), B(u16) }
+var e_@: E_@
+var es_@: [2]E_@
+var ev_@: []E_@
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn fh_@() -> [..4]E_@ { var l: [..4]E_@ = []
+ return l }
+struct V_@ { a: []E_@ }
+fn wipe_@(l: &mut [..4]E_@) { l.* = [] }
+fn pick_@(l: []E_@) -> &E_@ { return &l[0] }
+fn pick2_@(l: &[..4]E_@) -> &E_@ { return &l[0] }
+fn both_@(l: &mut [..4]E_@, r: []E_@) { l.* = []
+ see_@(&r[0]) }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn t_@(c9: bool) {  es_@ = [E_@.A("abc"), E_@.B(1)]
+ ev_@ = es_@[..]
+ let r = &ev_@[0]
+ es_@ = [E_@.B(7), E_@.B(1)]
+ see_@(r) }
+### A ref all
+struct W_@ { a: []u8, n: u8 }
+enum E_@ { A([]u8), B(u16) }
+var e_@: E_@
+var es_@: [2]E_@
+var ev_@: []E_@
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn fh_@() -> [..4]E_@ { var l: [..4]E_@ = []
+ return l }
+struct V_@ { a: []E_@ }
+fn wipe_@(l: &mut [..4]E_@) { l.* = [] }
+fn pick_@(l: []E_@) -> &E_@ { return &l[0] }
+fn pick2_@(l: &[..4]E_@) -> &E_@ { return &l[0] }
+fn both_@(l: &mut [..4]E_@, r: []E_@) { l.* = []
+ see_@(&r[0]) }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn t_@(c9: bool) {  es_@ = [E_@.A("abc"), E_@.B(1)]
+ ev_@ = es_@[..]
+ match ev_@[0] { E_@.A(ref t) => {
+ es_@ = [E_@.B(7), E_@.B(1)]
+ show_@(t.*) }, E_@.B(n) => print("{n}") } }
+### A &t all
+struct W_@ { a: []u8, n: u8 }
+enum E_@ { A([]u8), B(u16) }
+var e_@: E_@
+var es_@: [2]E_@
+var ev_@: []E_@
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn fh_@() -> [..4]E_@ { var l: [..4]E_@ = []
+ return l }
+struct V_@ { a: []E_@ }
+fn wipe_@(l: &mut [..4]E_@) { l.* = [] }
+fn pick_@(l: []E_@) -> &E_@ { return &l[0] }
+fn pick2_@(l: &[..4]E_@) -> &E_@ { return &l[0] }
+fn both_@(l: &mut [..4]E_@, r: []E_@) { l.* = []
+ see_@(&r[0]) }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn t_@(c9: bool) {  es_@ = [E_@.A("abc"), E_@.B(1)]
+ ev_@ = es_@[..]
+ match ev_@[0] { E_@.A(t) => { let k = &t
+ es_@ = [E_@.B(7), E_@.B(1)]
+ show_@(k.*) }, E_@.B(n) => print("{n}") } }
+### L r=&v0 empty
+struct W_@ { a: []u8, n: u8 }
+enum E_@ { A([]u8), B(u16) }
+var e_@: E_@
+var es_@: [2]E_@
+var ev_@: []E_@
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn fh_@() -> [..4]E_@ { var l: [..4]E_@ = []
+ return l }
+struct V_@ { a: []E_@ }
+fn wipe_@(l: &mut [..4]E_@) { l.* = [] }
+fn pick_@(l: []E_@) -> &E_@ { return &l[0] }
+fn pick2_@(l: &[..4]E_@) -> &E_@ { return &l[0] }
+fn both_@(l: &mut [..4]E_@, r: []E_@) { l.* = []
+ see_@(&r[0]) }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn t_@(c9: bool) {  var l: [..4]E_@ = []
+ l.push(E_@.A("abc"))
+ let v = l[..]
+ let r = &v[0]
+ l = []
+ see_@(r) }
+### L c empty
+struct W_@ { a: []u8, n: u8 }
+enum E_@ { A([]u8), B(u16) }
+var e_@: E_@
+var es_@: [2]E_@
+var ev_@: []E_@
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn fh_@() -> [..4]E_@ { var l: [..4]E_@ = []
+ return l }
+struct V_@ { a: []E_@ }
+fn wipe_@(l: &mut [..4]E_@) { l.* = [] }
+fn pick_@(l: []E_@) -> &E_@ { return &l[0] }
+fn pick2_@(l: &[..4]E_@) -> &E_@ { return &l[0] }
+fn both_@(l: &mut [..4]E_@, r: []E_@) { l.* = []
+ see_@(&r[0]) }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn t_@(c9: bool) {  var l: [..4]E_@ = []
+ l.push(E_@.A("abc"))
+ let v = V_@(l[..])
+ let r = &v.a[0]
+ l = []
+ see_@(r) }
+### L pick empty
+struct W_@ { a: []u8, n: u8 }
+enum E_@ { A([]u8), B(u16) }
+var e_@: E_@
+var es_@: [2]E_@
+var ev_@: []E_@
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn fh_@() -> [..4]E_@ { var l: [..4]E_@ = []
+ return l }
+struct V_@ { a: []E_@ }
+fn wipe_@(l: &mut [..4]E_@) { l.* = [] }
+fn pick_@(l: []E_@) -> &E_@ { return &l[0] }
+fn pick2_@(l: &[..4]E_@) -> &E_@ { return &l[0] }
+fn both_@(l: &mut [..4]E_@, r: []E_@) { l.* = []
+ see_@(&r[0]) }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn t_@(c9: bool) {  var l: [..4]E_@ = []
+ l.push(E_@.A("abc"))
+ let r = pick_@(l[..])
+ l = []
+ see_@(r) }
+### L pick2 empty
+struct W_@ { a: []u8, n: u8 }
+enum E_@ { A([]u8), B(u16) }
+var e_@: E_@
+var es_@: [2]E_@
+var ev_@: []E_@
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn fh_@() -> [..4]E_@ { var l: [..4]E_@ = []
+ return l }
+struct V_@ { a: []E_@ }
+fn wipe_@(l: &mut [..4]E_@) { l.* = [] }
+fn pick_@(l: []E_@) -> &E_@ { return &l[0] }
+fn pick2_@(l: &[..4]E_@) -> &E_@ { return &l[0] }
+fn both_@(l: &mut [..4]E_@, r: []E_@) { l.* = []
+ see_@(&r[0]) }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn t_@(c9: bool) {  var l: [..4]E_@ = []
+ l.push(E_@.A("abc"))
+ let r = pick2_@(&l)
+ l = []
+ see_@(r) }
+### L in empty
+struct W_@ { a: []u8, n: u8 }
+enum E_@ { A([]u8), B(u16) }
+var e_@: E_@
+var es_@: [2]E_@
+var ev_@: []E_@
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn fh_@() -> [..4]E_@ { var l: [..4]E_@ = []
+ return l }
+struct V_@ { a: []E_@ }
+fn wipe_@(l: &mut [..4]E_@) { l.* = [] }
+fn pick_@(l: []E_@) -> &E_@ { return &l[0] }
+fn pick2_@(l: &[..4]E_@) -> &E_@ { return &l[0] }
+fn both_@(l: &mut [..4]E_@, r: []E_@) { l.* = []
+ see_@(&r[0]) }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn t_@(c9: bool) {  var l: [..4]E_@ = []
+ l.push(E_@.A("abc"))
+ both_@(&mut l, l[..])
+ }
+### L r=&v0 fh
+struct W_@ { a: []u8, n: u8 }
+enum E_@ { A([]u8), B(u16) }
+var e_@: E_@
+var es_@: [2]E_@
+var ev_@: []E_@
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn fh_@() -> [..4]E_@ { var l: [..4]E_@ = []
+ return l }
+struct V_@ { a: []E_@ }
+fn wipe_@(l: &mut [..4]E_@) { l.* = [] }
+fn pick_@(l: []E_@) -> &E_@ { return &l[0] }
+fn pick2_@(l: &[..4]E_@) -> &E_@ { return &l[0] }
+fn both_@(l: &mut [..4]E_@, r: []E_@) { l.* = []
+ see_@(&r[0]) }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn t_@(c9: bool) {  var l: [..4]E_@ = []
+ l.push(E_@.A("abc"))
+ let v = l[..]
+ let r = &v[0]
+ l = fh_@()
+ see_@(r) }
+### L c fh
+struct W_@ { a: []u8, n: u8 }
+enum E_@ { A([]u8), B(u16) }
+var e_@: E_@
+var es_@: [2]E_@
+var ev_@: []E_@
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn fh_@() -> [..4]E_@ { var l: [..4]E_@ = []
+ return l }
+struct V_@ { a: []E_@ }
+fn wipe_@(l: &mut [..4]E_@) { l.* = [] }
+fn pick_@(l: []E_@) -> &E_@ { return &l[0] }
+fn pick2_@(l: &[..4]E_@) -> &E_@ { return &l[0] }
+fn both_@(l: &mut [..4]E_@, r: []E_@) { l.* = []
+ see_@(&r[0]) }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn t_@(c9: bool) {  var l: [..4]E_@ = []
+ l.push(E_@.A("abc"))
+ let v = V_@(l[..])
+ let r = &v.a[0]
+ l = fh_@()
+ see_@(r) }
+### L pick fh
+struct W_@ { a: []u8, n: u8 }
+enum E_@ { A([]u8), B(u16) }
+var e_@: E_@
+var es_@: [2]E_@
+var ev_@: []E_@
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn fh_@() -> [..4]E_@ { var l: [..4]E_@ = []
+ return l }
+struct V_@ { a: []E_@ }
+fn wipe_@(l: &mut [..4]E_@) { l.* = [] }
+fn pick_@(l: []E_@) -> &E_@ { return &l[0] }
+fn pick2_@(l: &[..4]E_@) -> &E_@ { return &l[0] }
+fn both_@(l: &mut [..4]E_@, r: []E_@) { l.* = []
+ see_@(&r[0]) }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn t_@(c9: bool) {  var l: [..4]E_@ = []
+ l.push(E_@.A("abc"))
+ let r = pick_@(l[..])
+ l = fh_@()
+ see_@(r) }
+### L pick2 fh
+struct W_@ { a: []u8, n: u8 }
+enum E_@ { A([]u8), B(u16) }
+var e_@: E_@
+var es_@: [2]E_@
+var ev_@: []E_@
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn fh_@() -> [..4]E_@ { var l: [..4]E_@ = []
+ return l }
+struct V_@ { a: []E_@ }
+fn wipe_@(l: &mut [..4]E_@) { l.* = [] }
+fn pick_@(l: []E_@) -> &E_@ { return &l[0] }
+fn pick2_@(l: &[..4]E_@) -> &E_@ { return &l[0] }
+fn both_@(l: &mut [..4]E_@, r: []E_@) { l.* = []
+ see_@(&r[0]) }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn t_@(c9: bool) {  var l: [..4]E_@ = []
+ l.push(E_@.A("abc"))
+ let r = pick2_@(&l)
+ l = fh_@()
+ see_@(r) }
+### L in fh
+struct W_@ { a: []u8, n: u8 }
+enum E_@ { A([]u8), B(u16) }
+var e_@: E_@
+var es_@: [2]E_@
+var ev_@: []E_@
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn fh_@() -> [..4]E_@ { var l: [..4]E_@ = []
+ return l }
+struct V_@ { a: []E_@ }
+fn wipe_@(l: &mut [..4]E_@) { l.* = [] }
+fn pick_@(l: []E_@) -> &E_@ { return &l[0] }
+fn pick2_@(l: &[..4]E_@) -> &E_@ { return &l[0] }
+fn both_@(l: &mut [..4]E_@, r: []E_@) { l.* = []
+ see_@(&r[0]) }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn t_@(c9: bool) {  var l: [..4]E_@ = []
+ l.push(E_@.A("abc"))
+ both_@(&mut l, l[..])
+ }
+### L r=&v0 clear
+struct W_@ { a: []u8, n: u8 }
+enum E_@ { A([]u8), B(u16) }
+var e_@: E_@
+var es_@: [2]E_@
+var ev_@: []E_@
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn fh_@() -> [..4]E_@ { var l: [..4]E_@ = []
+ return l }
+struct V_@ { a: []E_@ }
+fn wipe_@(l: &mut [..4]E_@) { l.* = [] }
+fn pick_@(l: []E_@) -> &E_@ { return &l[0] }
+fn pick2_@(l: &[..4]E_@) -> &E_@ { return &l[0] }
+fn both_@(l: &mut [..4]E_@, r: []E_@) { l.* = []
+ see_@(&r[0]) }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn t_@(c9: bool) {  var l: [..4]E_@ = []
+ l.push(E_@.A("abc"))
+ let v = l[..]
+ let r = &v[0]
+ l.clear()
+ see_@(r) }
+### L c clear
+struct W_@ { a: []u8, n: u8 }
+enum E_@ { A([]u8), B(u16) }
+var e_@: E_@
+var es_@: [2]E_@
+var ev_@: []E_@
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn fh_@() -> [..4]E_@ { var l: [..4]E_@ = []
+ return l }
+struct V_@ { a: []E_@ }
+fn wipe_@(l: &mut [..4]E_@) { l.* = [] }
+fn pick_@(l: []E_@) -> &E_@ { return &l[0] }
+fn pick2_@(l: &[..4]E_@) -> &E_@ { return &l[0] }
+fn both_@(l: &mut [..4]E_@, r: []E_@) { l.* = []
+ see_@(&r[0]) }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn t_@(c9: bool) {  var l: [..4]E_@ = []
+ l.push(E_@.A("abc"))
+ let v = V_@(l[..])
+ let r = &v.a[0]
+ l.clear()
+ see_@(r) }
+### L pick clear
+struct W_@ { a: []u8, n: u8 }
+enum E_@ { A([]u8), B(u16) }
+var e_@: E_@
+var es_@: [2]E_@
+var ev_@: []E_@
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn fh_@() -> [..4]E_@ { var l: [..4]E_@ = []
+ return l }
+struct V_@ { a: []E_@ }
+fn wipe_@(l: &mut [..4]E_@) { l.* = [] }
+fn pick_@(l: []E_@) -> &E_@ { return &l[0] }
+fn pick2_@(l: &[..4]E_@) -> &E_@ { return &l[0] }
+fn both_@(l: &mut [..4]E_@, r: []E_@) { l.* = []
+ see_@(&r[0]) }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn t_@(c9: bool) {  var l: [..4]E_@ = []
+ l.push(E_@.A("abc"))
+ let r = pick_@(l[..])
+ l.clear()
+ see_@(r) }
+### L pick2 clear
+struct W_@ { a: []u8, n: u8 }
+enum E_@ { A([]u8), B(u16) }
+var e_@: E_@
+var es_@: [2]E_@
+var ev_@: []E_@
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn fh_@() -> [..4]E_@ { var l: [..4]E_@ = []
+ return l }
+struct V_@ { a: []E_@ }
+fn wipe_@(l: &mut [..4]E_@) { l.* = [] }
+fn pick_@(l: []E_@) -> &E_@ { return &l[0] }
+fn pick2_@(l: &[..4]E_@) -> &E_@ { return &l[0] }
+fn both_@(l: &mut [..4]E_@, r: []E_@) { l.* = []
+ see_@(&r[0]) }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn t_@(c9: bool) {  var l: [..4]E_@ = []
+ l.push(E_@.A("abc"))
+ let r = pick2_@(&l)
+ l.clear()
+ see_@(r) }
+### L in clear
+struct W_@ { a: []u8, n: u8 }
+enum E_@ { A([]u8), B(u16) }
+var e_@: E_@
+var es_@: [2]E_@
+var ev_@: []E_@
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn fh_@() -> [..4]E_@ { var l: [..4]E_@ = []
+ return l }
+struct V_@ { a: []E_@ }
+fn wipe_@(l: &mut [..4]E_@) { l.* = [] }
+fn pick_@(l: []E_@) -> &E_@ { return &l[0] }
+fn pick2_@(l: &[..4]E_@) -> &E_@ { return &l[0] }
+fn both_@(l: &mut [..4]E_@, r: []E_@) { l.* = []
+ see_@(&r[0]) }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn t_@(c9: bool) {  var l: [..4]E_@ = []
+ l.push(E_@.A("abc"))
+ both_@(&mut l, l[..])
+ }
+### L r=&v0 wipe
+struct W_@ { a: []u8, n: u8 }
+enum E_@ { A([]u8), B(u16) }
+var e_@: E_@
+var es_@: [2]E_@
+var ev_@: []E_@
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn fh_@() -> [..4]E_@ { var l: [..4]E_@ = []
+ return l }
+struct V_@ { a: []E_@ }
+fn wipe_@(l: &mut [..4]E_@) { l.* = [] }
+fn pick_@(l: []E_@) -> &E_@ { return &l[0] }
+fn pick2_@(l: &[..4]E_@) -> &E_@ { return &l[0] }
+fn both_@(l: &mut [..4]E_@, r: []E_@) { l.* = []
+ see_@(&r[0]) }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn t_@(c9: bool) {  var l: [..4]E_@ = []
+ l.push(E_@.A("abc"))
+ let v = l[..]
+ let r = &v[0]
+ wipe_@(&mut l)
+ see_@(r) }
+### L c wipe
+struct W_@ { a: []u8, n: u8 }
+enum E_@ { A([]u8), B(u16) }
+var e_@: E_@
+var es_@: [2]E_@
+var ev_@: []E_@
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn fh_@() -> [..4]E_@ { var l: [..4]E_@ = []
+ return l }
+struct V_@ { a: []E_@ }
+fn wipe_@(l: &mut [..4]E_@) { l.* = [] }
+fn pick_@(l: []E_@) -> &E_@ { return &l[0] }
+fn pick2_@(l: &[..4]E_@) -> &E_@ { return &l[0] }
+fn both_@(l: &mut [..4]E_@, r: []E_@) { l.* = []
+ see_@(&r[0]) }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn t_@(c9: bool) {  var l: [..4]E_@ = []
+ l.push(E_@.A("abc"))
+ let v = V_@(l[..])
+ let r = &v.a[0]
+ wipe_@(&mut l)
+ see_@(r) }
+### L pick wipe
+struct W_@ { a: []u8, n: u8 }
+enum E_@ { A([]u8), B(u16) }
+var e_@: E_@
+var es_@: [2]E_@
+var ev_@: []E_@
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn fh_@() -> [..4]E_@ { var l: [..4]E_@ = []
+ return l }
+struct V_@ { a: []E_@ }
+fn wipe_@(l: &mut [..4]E_@) { l.* = [] }
+fn pick_@(l: []E_@) -> &E_@ { return &l[0] }
+fn pick2_@(l: &[..4]E_@) -> &E_@ { return &l[0] }
+fn both_@(l: &mut [..4]E_@, r: []E_@) { l.* = []
+ see_@(&r[0]) }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn t_@(c9: bool) {  var l: [..4]E_@ = []
+ l.push(E_@.A("abc"))
+ let r = pick_@(l[..])
+ wipe_@(&mut l)
+ see_@(r) }
+### L pick2 wipe
+struct W_@ { a: []u8, n: u8 }
+enum E_@ { A([]u8), B(u16) }
+var e_@: E_@
+var es_@: [2]E_@
+var ev_@: []E_@
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn fh_@() -> [..4]E_@ { var l: [..4]E_@ = []
+ return l }
+struct V_@ { a: []E_@ }
+fn wipe_@(l: &mut [..4]E_@) { l.* = [] }
+fn pick_@(l: []E_@) -> &E_@ { return &l[0] }
+fn pick2_@(l: &[..4]E_@) -> &E_@ { return &l[0] }
+fn both_@(l: &mut [..4]E_@, r: []E_@) { l.* = []
+ see_@(&r[0]) }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn t_@(c9: bool) {  var l: [..4]E_@ = []
+ l.push(E_@.A("abc"))
+ let r = pick2_@(&l)
+ wipe_@(&mut l)
+ see_@(r) }
+### L in wipe
+struct W_@ { a: []u8, n: u8 }
+enum E_@ { A([]u8), B(u16) }
+var e_@: E_@
+var es_@: [2]E_@
+var ev_@: []E_@
+fn fl_@() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn fh_@() -> [..4]E_@ { var l: [..4]E_@ = []
+ return l }
+struct V_@ { a: []E_@ }
+fn wipe_@(l: &mut [..4]E_@) { l.* = [] }
+fn pick_@(l: []E_@) -> &E_@ { return &l[0] }
+fn pick2_@(l: &[..4]E_@) -> &E_@ { return &l[0] }
+fn both_@(l: &mut [..4]E_@, r: []E_@) { l.* = []
+ see_@(&r[0]) }
+fn show_@(x: []u8) { print("{x}") }
+fn see_@(r: &E_@) { match r.* { E_@.A(t) => show_@(t), E_@.B(n) => print("{n}") } }
+fn t_@(c9: bool) {  var l: [..4]E_@ = []
+ l.push(E_@.A("abc"))
+ both_@(&mut l, l[..])
+ }

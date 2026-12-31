@@ -1,0 +1,56 @@
+### 24j a name to change in what is seen
+enum Q { A([2]u8), B(u16) }
+let z2: [2]u8 = [7, 7]
+fn see(s: []u8) { print("{s[0]} ") }
+fn main() { var o = Some(z2)
+ var r: []u8 = "x"
+ if let Some(ref w) = o { r = w[..] }
+ if let Some(ref mut w) = o { w[0] = 9 }
+ see(r) }
+### 24k in a parameter
+let z2: [2]u8 = [7, 7]
+fn see(s: []u8) { print("{s[0]} ") }
+fn go(o: &mut Option<[2]u8>) { let r = &o.*
+ if let Some(ref mut w) = o.* { w[0] = 9 }
+ if let Some(w) = r.* { see(w[..]) } }
+fn main() { var o = Some(z2)
+ go(&mut o) }
+### 24l the owner's value is replaced by way of the name
+enum E { N(u16, u16), P([]u8) }
+struct S { e: E, n: u8 }
+fn main() { var o = Some(S(P("ab"), 1))
+ var r: &u8 = &z
+ if let Some(ref w) = o { if let P(ref q) = w.e { print("{q.*} ")
+   if let Some(ref mut v) = o { v.e = N(21845, 21845) }
+   print("{q.*} ") } } }
+let z: u8 = 1
+### 83c by a gap
+let l4: [4]u8 = [1, 2, 3, 4]
+fn at(s: []u8, i: u8, z: u8) { if usize(i) < s.len { let j = i / z
+  print("{s[j]} ") } }
+fn main() { let a = l4
+ at(a[..], 3, 1)
+ at(a[..2], 1, 0) }
+### 82c replace in a condition
+let l4: [4]u8 = [1, 2, 3, 4]
+fn main() { let a = l4
+ var i: u8 = 1
+ if i + replace(&mut i, 200) < 4 { print("{a[i]}") } }
+### 82d replace in an index
+let l4: [4]u8 = [1, 2, 3, 4]
+fn main() { let a = l4
+ var i: u8 = 1
+ if i < 4 { print("{a[i + replace(&mut i, 200) * 0 + i]} {a[i]}") } }
+### 82e a chain that changes it
+let l4: [4]u8 = [1, 2, 3, 4]
+fn main() { let a = l4
+ var i: u8 = 1
+ if i < l4.map(|x| { i = 200
+  x }).sum() { print("{a[i]}") } }
+### 85c an array in a struct
+let l4: [4]u8 = [1, 2, 3, 4]
+struct T { i: [2]u8, s: []u8 }
+fn main() { let a = l4
+ var t = T([1, 1], a[..])
+ if t.i[0] < 4 { t.i[0] = 200
+  print("{a[t.i[0]]}") } }

@@ -1,0 +1,39 @@
+### C3
+let z4: [4]u8 = [1, 2, 3, 4]
+var c0: u8
+fn main() { var a = z4
+ let s = a[0..0]
+ let i = usize(c0)
+ print("{s[i % s.len]}") }
+### for
+let z4: [4]u8 = [1, 2, 3, 4]
+fn main() { var a = z4
+ let s = a[..]
+ for i in 0..s.len { print("{s[i]} ") } }
+### while
+let z4: [4]u8 = [1, 2, 3, 4]
+fn main() { var a = z4
+ let s = a[..]
+ var i: usize = 0
+ while i < s.len { print("{s[i]} ")
+  i += 1 } }
+### while and
+let z4: [4]u8 = [1, 2, 3, 4]
+fn main() { var a = z4
+ let s = a[..]
+ var i: usize = 0
+ while i < s.len && s[i] != 3 { print("{s[i]} {s[i / 2]}")
+  i += 1 }
+ if i < s.len { print("{s[i]}") } }
+### parts
+let z4: [4]u8 = [1, 2, 3, 4]
+fn main() { var a = z4
+ var s = a[..]
+ while s.len > 1 { print("{s[0]} {s[s.len - 1]}")
+  s = s[1..] } }
+### call
+let z4: [4]u8 = [1, 2, 3, 4]
+fn f(s: []u8, i: usize) { print("{s[i]}") }
+fn main() { var a = z4
+ f(a[..], 2)
+ f(a[..], 3) }

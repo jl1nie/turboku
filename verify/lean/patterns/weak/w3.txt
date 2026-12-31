@@ -1,0 +1,172 @@
+### 1 slice of s, put(s)
+let l2: [2]u8 = [7, 7]
+fn dirt() -> u16 { var d: [60]u8
+ for i in 0..60 { d[i] = 0x55 }
+ return u16(d[3]) }
+fn see(s: []u8, n: u8) { print("{s[0]} {n} ") }
+fn put(x: []mut u8) -> u8 { x[0] = 9
+ return 1 }
+fn pa(x: &mut [2]u8) -> u8 { x[0] = 9
+ return 1 }
+enum Q { A([]u8), B(u16, u16) }
+fn turn(q: &mut Q) -> u8 { q.* = B(21845, 21845)
+ return 1 }
+fn sq(q: &[]u8, n: u8) { print("{q.*} ") }
+fn go(p: &mut [2]u8) { see(p[..], pa(p)) }
+fn tt(q: &mut Q, n: u8) { print("{n}") }
+fn main() { var x = l2
+ let s: []mut u8 = &mut x
+ see(s[..], put(s)) }
+### 2 s, put(s)
+let l2: [2]u8 = [7, 7]
+fn dirt() -> u16 { var d: [60]u8
+ for i in 0..60 { d[i] = 0x55 }
+ return u16(d[3]) }
+fn see(s: []u8, n: u8) { print("{s[0]} {n} ") }
+fn put(x: []mut u8) -> u8 { x[0] = 9
+ return 1 }
+fn pa(x: &mut [2]u8) -> u8 { x[0] = 9
+ return 1 }
+enum Q { A([]u8), B(u16, u16) }
+fn turn(q: &mut Q) -> u8 { q.* = B(21845, 21845)
+ return 1 }
+fn sq(q: &[]u8, n: u8) { print("{q.*} ") }
+fn go(p: &mut [2]u8) { see(p[..], pa(p)) }
+fn tt(q: &mut Q, n: u8) { print("{n}") }
+fn main() { var x = l2
+ let s: []mut u8 = &mut x
+ see(s, put(s)) }
+### 3 p.*[..], pa(p)
+let l2: [2]u8 = [7, 7]
+fn dirt() -> u16 { var d: [60]u8
+ for i in 0..60 { d[i] = 0x55 }
+ return u16(d[3]) }
+fn see(s: []u8, n: u8) { print("{s[0]} {n} ") }
+fn put(x: []mut u8) -> u8 { x[0] = 9
+ return 1 }
+fn pa(x: &mut [2]u8) -> u8 { x[0] = 9
+ return 1 }
+enum Q { A([]u8), B(u16, u16) }
+fn turn(q: &mut Q) -> u8 { q.* = B(21845, 21845)
+ return 1 }
+fn sq(q: &[]u8, n: u8) { print("{q.*} ") }
+fn go(p: &mut [2]u8) { see(p[..], pa(p)) }
+fn tt(q: &mut Q, n: u8) { print("{n}") }
+fn main() { var x = l2
+ let p = &mut x
+ see(p[..], pa(p)) }
+### 4 let first
+let l2: [2]u8 = [7, 7]
+fn dirt() -> u16 { var d: [60]u8
+ for i in 0..60 { d[i] = 0x55 }
+ return u16(d[3]) }
+fn see(s: []u8, n: u8) { print("{s[0]} {n} ") }
+fn put(x: []mut u8) -> u8 { x[0] = 9
+ return 1 }
+fn pa(x: &mut [2]u8) -> u8 { x[0] = 9
+ return 1 }
+enum Q { A([]u8), B(u16, u16) }
+fn turn(q: &mut Q) -> u8 { q.* = B(21845, 21845)
+ return 1 }
+fn sq(q: &[]u8, n: u8) { print("{q.*} ") }
+fn go(p: &mut [2]u8) { see(p[..], pa(p)) }
+fn tt(q: &mut Q, n: u8) { print("{n}") }
+fn main() { var x = l2
+ let p = &mut x
+ let s = p[..]
+ let n = pa(p)
+ see(s, n) }
+### 5 param
+let l2: [2]u8 = [7, 7]
+fn dirt() -> u16 { var d: [60]u8
+ for i in 0..60 { d[i] = 0x55 }
+ return u16(d[3]) }
+fn see(s: []u8, n: u8) { print("{s[0]} {n} ") }
+fn put(x: []mut u8) -> u8 { x[0] = 9
+ return 1 }
+fn pa(x: &mut [2]u8) -> u8 { x[0] = 9
+ return 1 }
+enum Q { A([]u8), B(u16, u16) }
+fn turn(q: &mut Q) -> u8 { q.* = B(21845, 21845)
+ return 1 }
+fn sq(q: &[]u8, n: u8) { print("{q.*} ") }
+fn go(p: &mut [2]u8) { see(p[..], pa(p)) }
+fn tt(q: &mut Q, n: u8) { print("{n}") }
+fn main() { var x = l2
+ go(&mut x) }
+### 6 name in enum
+let l2: [2]u8 = [7, 7]
+fn dirt() -> u16 { var d: [60]u8
+ for i in 0..60 { d[i] = 0x55 }
+ return u16(d[3]) }
+fn see(s: []u8, n: u8) { print("{s[0]} {n} ") }
+fn put(x: []mut u8) -> u8 { x[0] = 9
+ return 1 }
+fn pa(x: &mut [2]u8) -> u8 { x[0] = 9
+ return 1 }
+enum Q { A([]u8), B(u16, u16) }
+fn turn(q: &mut Q) -> u8 { q.* = B(21845, 21845)
+ return 1 }
+fn sq(q: &[]u8, n: u8) { print("{q.*} ") }
+fn go(p: &mut [2]u8) { see(p[..], pa(p)) }
+fn tt(q: &mut Q, n: u8) { print("{n}") }
+fn main() { var q = A("ab")
+ let p = &mut q
+ if let A(ref w) = p.* { sq(w, turn(p)) } }
+### 7 name in enum, two mut
+let l2: [2]u8 = [7, 7]
+fn dirt() -> u16 { var d: [60]u8
+ for i in 0..60 { d[i] = 0x55 }
+ return u16(d[3]) }
+fn see(s: []u8, n: u8) { print("{s[0]} {n} ") }
+fn put(x: []mut u8) -> u8 { x[0] = 9
+ return 1 }
+fn pa(x: &mut [2]u8) -> u8 { x[0] = 9
+ return 1 }
+enum Q { A([]u8), B(u16, u16) }
+fn turn(q: &mut Q) -> u8 { q.* = B(21845, 21845)
+ return 1 }
+fn sq(q: &[]u8, n: u8) { print("{q.*} ") }
+fn go(p: &mut [2]u8) { see(p[..], pa(p)) }
+fn tt(q: &mut Q, n: u8) { print("{n}") }
+fn main() { var q = A("ab")
+ let p = &mut q
+ tt(p, turn(p)) }
+### 8 name in enum, let
+let l2: [2]u8 = [7, 7]
+fn dirt() -> u16 { var d: [60]u8
+ for i in 0..60 { d[i] = 0x55 }
+ return u16(d[3]) }
+fn see(s: []u8, n: u8) { print("{s[0]} {n} ") }
+fn put(x: []mut u8) -> u8 { x[0] = 9
+ return 1 }
+fn pa(x: &mut [2]u8) -> u8 { x[0] = 9
+ return 1 }
+enum Q { A([]u8), B(u16, u16) }
+fn turn(q: &mut Q) -> u8 { q.* = B(21845, 21845)
+ return 1 }
+fn sq(q: &[]u8, n: u8) { print("{q.*} ") }
+fn go(p: &mut [2]u8) { see(p[..], pa(p)) }
+fn tt(q: &mut Q, n: u8) { print("{n}") }
+fn main() { var q = A("ab")
+ let p = &mut q
+ if let A(ref w) = p.* { let n = turn(p)
+ sq(w, n) } }
+### 9 x itself
+let l2: [2]u8 = [7, 7]
+fn dirt() -> u16 { var d: [60]u8
+ for i in 0..60 { d[i] = 0x55 }
+ return u16(d[3]) }
+fn see(s: []u8, n: u8) { print("{s[0]} {n} ") }
+fn put(x: []mut u8) -> u8 { x[0] = 9
+ return 1 }
+fn pa(x: &mut [2]u8) -> u8 { x[0] = 9
+ return 1 }
+enum Q { A([]u8), B(u16, u16) }
+fn turn(q: &mut Q) -> u8 { q.* = B(21845, 21845)
+ return 1 }
+fn sq(q: &[]u8, n: u8) { print("{q.*} ") }
+fn go(p: &mut [2]u8) { see(p[..], pa(p)) }
+fn tt(q: &mut Q, n: u8) { print("{n}") }
+fn main() { var x = l2
+ see(x[..], pa(&mut x)) }

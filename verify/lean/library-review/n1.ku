@@ -1,0 +1,18 @@
+use arena
+use names
+var room: [60]u8
+var heads: [4]Option<*names.Name>
+fn main() {
+    unsafe {
+        let a = arena.new(&mut room)
+        var t = names.new(&mut heads, a)
+        var b = a
+        let n = names.put(&mut t, "abc")
+        print("{lost(&t)} ")
+        // The same room once more: names.new got a copy of the arena.
+        let k = arena.bytes(&mut b, 8)
+        for i in 0..8 { k[i] = 0 }
+        print("{lost(&t)}\n")
+    }
+}
+unsafe fn lost(t: &names.Names) -> bool { return unsafe { names.find(t, "abc") == None } }

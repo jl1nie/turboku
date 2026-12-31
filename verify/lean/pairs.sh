@@ -1,0 +1,3 @@
+cd ~/w/lean; for f in $(ls -S /tmp/kd/x/*.dump); do echo $f; done | xargs -P4 -I{} sh -c 'bin/judge {} 1 '$1' > /tmp/pr_'$1'_$(basename {} .dump) 2>&1'
+for f in /tmp/pr_$1_*; do b=${f#/tmp/pr_$1_}; grep R5 $f | grep -q . || continue
+echo "== $b: $(grep R5 $f | grep "global '" | sed "s/.*global '[^']*'\([0-9]*\).*/\1/" | sort -n | uniq | while read k; do grep '^G ' /tmp/kd/x/$b.dump | sed -n "${k}p" | cut -d' ' -f2; done | tr '\n' ' ')"; echo "   node/other: $(grep R5 $f | grep -v "global '" | sed 's/ #.*//' | sort -u | sed 's/: R5.*older node.*/ (node)/;s/: R5/ /' | cut -c1-90 | tr -s '\n ' ', ')"; done

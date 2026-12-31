@@ -1,0 +1,389 @@
+diff -ru ownm/self/common/src/fun.ku a2/self/common/src/fun.ku
+--- ownm/self/common/src/fun.ku	2026-12-31 19:36:39.271175298 +0000
++++ a2/self/common/src/fun.ku	2026-12-31 19:46:17.913987724 +0000
+@@ -329,7 +329,7 @@
+     fresh = false
+     makes_env = false
+     extra = 0
+-    if !quiet { marks = None }
++    marks = None
+     let n = load.num()
+     // Only needed until all is read, so it stands on the other side.
+     life = lives.room(n)
+diff -ru ownm/self/common/src/tree.ku a2/self/common/src/tree.ku
+--- ownm/self/common/src/tree.ku	2026-12-31 19:36:39.271350651 +0000
++++ a2/self/common/src/tree.ku	2026-12-31 19:46:17.885064271 +0000
+@@ -140,7 +140,12 @@
+ pub const WSHRS: u8 = 4
+ 
+ var nothing: rooms.More<Shared<Ex>, Shared<Part>>
+-pub fn var_(w: u8, flags: u8, size: u16) -> Shared<Var> { return new Var(w, None, None, flags, 0, size, 0, 0, 0, 0, 0, nothing) }
++// Its Local is made with it: later no old variable gets a new node.
++pub fn var_(w: u8, flags: u8, size: u16) -> Shared<Var> {
++    let v = new Var(w, None, None, flags, 0, size, 0, 0, 0, 0, 0, nothing)
++    v.node = Some(new Local(w, v))
++    return v
++}
+ pub fn int(w: u8, v: u16) -> Shared<Ex> { return new Int(w, v) }
+ pub fn addr(sym: u16, off: u16) -> Shared<Ex> { return new Addr(2, sym, off) }
+ pub fn frame(v: Shared<Var>, off: u16) -> Shared<Ex> { return new Frame(2, v, off) }
+@@ -156,9 +161,7 @@
+ // The Local of a variable: there is one for all its uses.
+ pub fn use_of(v: Shared<Var>) -> Shared<Ex> {
+     if let Some(n) = v.node { return n }
+-    let n = new Local(v.w, v)
+-    v.node = Some(n)
+-    return n
++    return new Local(v.w, v)
+ }
+ 
+ pub fn set(e: Shared<Ex>, to: Option<Shared<Var>>) -> Shared<St> { return new Set(None, e, to) }
+diff -ru ownm/self/gen2/src/gen.ku a2/self/gen2/src/gen.ku
+--- ownm/self/gen2/src/gen.ku	2026-12-31 19:36:39.314044187 +0000
++++ a2/self/gen2/src/gen.ku	2026-12-31 19:46:17.910572323 +0000
+@@ -519,7 +519,6 @@
+         t.uses = m
+         t.first = 1
+         t.last = 0xffff
+-        tree.use_of(t)
+         temps = Some(t)
+         m >>= 1
+     }
+diff -ru ownm/self/gen2/src/place.ku a2/self/gen2/src/place.ku
+--- ownm/self/gen2/src/place.ku	2026-12-31 19:36:39.271887608 +0000
++++ a2/self/gen2/src/place.ku	2026-12-31 19:46:17.885141506 +0000
+@@ -141,8 +141,7 @@
+     tries = 0
+     fixed = None
+     out = None
+-    // What is made from here on goes again after each build, but not what stands for a variable.
+-    for v in tree.vars(fun.vars) { tree.use_of(v) }
++    // What is made from here on goes again after each build.
+     mem.settle()
+     // With outer variables Y is not free.
+     let taken = fun.ret & 16 != 0 || fun.makes_env
+diff -ru ownm/self/lower/src/bounds.ku a2/self/lower/src/bounds.ku
+--- ownm/self/lower/src/bounds.ku	2026-12-31 19:36:39.272351994 +0000
++++ a2/self/lower/src/bounds.ku	2026-12-31 19:46:17.913802948 +0000
+@@ -36,14 +36,14 @@
+ fn most(a: i16, b: i16) -> i16 { return ~sum(sum(~a, ~b), 1) }
+ 
+ // ---- what is known ----
+-fn forget(v: Option<Shared<fr.Var>>) {
++fn forget(v: u16) {
+     // What its numbers say of others stays true.
+-    let lo = direct(None, v)
+-    let hi = direct(v, None)
++    let lo = direct(0, v)
++    let hi = direct(v, 0)
+     for j in 0..many {
+         let f = facts[j]
+-        if f.a == v && lo != LEAST { add(None, f.b, sum(lo, f.d)) }
+-        if f.b == v && hi != LEAST { add(f.a, None, sum(f.d, hi)) }
++        if f.a == v && lo != LEAST { add(0, f.b, sum(lo, f.d)) }
++        if f.b == v && hi != LEAST { add(f.a, 0, sum(f.d, hi)) }
+     }
+     var i: u8 = 0
+     while i < many {
+@@ -57,7 +57,7 @@
+     facts[i] = facts[many]
+ }
+ // a + d <= b from now on.
+-fn add(a: Option<Shared<fr.Var>>, b: Option<Shared<fr.Var>>, d: i16) {
++fn add(a: u16, b: u16, d: i16) {
+     if a == b || d == BIG || d == LEAST { return }
+     for f in &mut facts[..usize(many)] {
+         if f.a == a && f.b == b {
+@@ -69,8 +69,8 @@
+     facts[many] = room.Fact(a, b, d)
+     many += 1
+ }
+-fn direct(a: Option<Shared<fr.Var>>, b: Option<Shared<fr.Var>>) -> i16 { return says(facts[..usize(many)], a, b) }
+-fn says(l: []room.Fact, a: Option<Shared<fr.Var>>, b: Option<Shared<fr.Var>>) -> i16 {
++fn direct(a: u16, b: u16) -> i16 { return says(facts[..usize(many)], a, b) }
++fn says(l: []room.Fact, a: u16, b: u16) -> i16 {
+     if a == b { return 0 }
+     for f in &l {
+         if f.a == a && f.b == b { return f.d }
+@@ -78,8 +78,8 @@
+     return LEAST
+ }
+ // The largest d with a + d <= b, as far as is known, also by way of a third one.
+-fn apart(a: Option<Shared<fr.Var>>, b: Option<Shared<fr.Var>>) -> i16 { return follows(facts[..usize(many)], a, b) }
+-fn follows(l: []room.Fact, a: Option<Shared<fr.Var>>, b: Option<Shared<fr.Var>>) -> i16 {
++fn apart(a: u16, b: u16) -> i16 { return follows(facts[..usize(many)], a, b) }
++fn follows(l: []room.Fact, a: u16, b: u16) -> i16 {
+     var best = says(l, a, b)
+     if a == b { return best }
+     for f in &l {
+@@ -167,12 +167,15 @@
+ 
+ // ---- values ----
+ // The least and the most it can be; and if it is one of the variables and a number, those.
+-struct Value { lo: i16, hi: i16, v: Option<Shared<fr.Var>>, d: i16 }
++struct Value { lo: i16, hi: i16, v: u16, d: i16 }
++// A variable as a number, 0 when there is none: what is known keeps no variable from going.
++fn nr(v: Shared<fr.Var>) -> u16 { return unsafe { ((&v) as *u16).* } }
++fn var_(k: u16) -> Shared<fr.Var> { return unsafe { ((&k) as *Shared<fr.Var>).* } }
+ fn mine(v: Shared<fr.Var>) -> bool { return v.flags & fr.VADDR == 0 && (v.ty >= sy.U8 && v.ty <= sy.I16 || v.ty == sy.SLICE) }
+ fn number(ty: u8) -> bool { return ty >= sy.BOOL && ty <= sy.I16 }
+ // All that a type can hold.
+ fn all(ty: u8, r: &mut Value) {
+-    r.v = None
++    r.v = 0
+     r.lo = 0
+     r.hi = BIG
+     match ty {
+@@ -188,19 +191,19 @@
+ }
+ fn holds(v: Shared<fr.Var>, r: &mut Value) {
+     all(v.ty, r)
+-    r.v = Some(v)
++    r.v = nr(v)
+     r.d = 0
+     if v.flags & fr.VRANGE != 0 && (v.lo | v.hi) < 32768 {
+         r.lo = smaller(v.lo as i16, BIG - 1)
+         r.hi = v.hi as i16
+     }
+-    r.lo = larger(r.lo, direct(None, Some(v)))
+-    let d = direct(Some(v), None)
++    r.lo = larger(r.lo, direct(0, r.v))
++    let d = direct(r.v, 0)
+     if d != LEAST { r.hi = smaller(r.hi, 0 - d) }
+ }
+ // For a slice it is the length.
+ fn of(e: Shared<fr.Node>) -> Value {
+-    var r = Value(0, 0, None, 0)
++    var r = Value(0, 0, 0, 0)
+     if e.ty == sy.SLICE { length(e, &mut r) } else { value(e, &mut r) }
+     return r
+ }
+@@ -266,7 +269,7 @@
+     if o <= fr.SUB {
+         var near = LEAST
+         if o == fr.SUB {
+-            if x.v != None && y.v != None { near = sum(sum(apart(y.v, x.v), x.d), 0 - y.d) }
++            if x.v != 0 && y.v != 0 { near = sum(sum(apart(y.v, x.v), x.d), 0 - y.d) }
+             let lo = y.lo
+             y.lo = LEAST
+             if y.hi != BIG { y.lo = 0 - y.hi }
+@@ -281,16 +284,16 @@
+         var hi = most(x.hi, y.hi)
+         // It has to fit, or what comes out is something else.
+         if lo < r.lo || lo == LEAST { return }
+-        if y.lo != y.hi { x.v = None }
++        if y.lo != y.hi { x.v = 0 }
+         if hi == BIG || hi > r.hi {
+-            if y.hi > 0 && (x.v == None || !fits_in(x, y.hi, ty)) { return }
++            if y.hi > 0 && (x.v == 0 || !fits_in(x, y.hi, ty)) { return }
+             hi = r.hi
+         }
+         r.lo = lo
+         r.hi = hi
+         r.v = x.v
+         r.d = sum(x.d, y.lo)
+-        if r.d == LEAST || r.d == BIG - 1 { r.v = None }
++        if r.d == LEAST || r.d == BIG - 1 { r.v = 0 }
+         return
+     }
+     if o == fr.AND {
+@@ -331,7 +334,7 @@
+ // Below something of its type there is room for as much.
+ fn fits_in(x: &Value, d: i16, ty: u8) -> bool {
+     for f in &facts[..usize(many)] {
+-        if f.a == x.v && f.d >= most(x.d, d) && let Some(b) = f.b { if ty == sy.U16 || b.ty == ty { return true } }
++        if f.a == x.v && f.d >= most(x.d, d) && f.b != 0 && (ty == sy.U16 || var_(f.b).ty == ty) { return true }
+     }
+     return false
+ }
+@@ -340,7 +343,7 @@
+     mem.deep()
+     var x = of(e)
+     if x.hi != BIG && most(x.hi, more) <= n.lo { return true }
+-    if x.v != None && n.v != None {
++    if x.v != 0 && n.v != 0 {
+         let d = apart(x.v, n.v)
+         if most(x.d, more) <= sum(n.d, d) { return true }
+     }
+@@ -375,20 +378,20 @@
+ fn learn(a: Shared<fr.Node>, b: Shared<fr.Node>, more: i16) {
+     var x = of(a)
+     var y = of(b)
+-    if x.v != None {
++    if x.v != 0 {
+         x.d = sum(x.d, more)
+-        if y.hi != BIG { add(x.v, None, sum(x.d, 0 - y.hi)) }
+-        if y.v != None { add(x.v, y.v, sum(x.d, 0 - y.d)) }
++        if y.hi != BIG { add(x.v, 0, sum(x.d, 0 - y.hi)) }
++        if y.v != 0 { add(x.v, y.v, sum(x.d, 0 - y.d)) }
+     }
+-    if y.v != None { add(None, y.v, sum(sum(x.lo, more), 0 - y.d)) }
++    if y.v != 0 { add(0, y.v, sum(sum(x.lo, more), 0 - y.d)) }
+ }
+ // e is not the number at one of its ends.
+ fn differs(e: Shared<fr.Node>, n: Shared<fr.Node>) {
+     var x = of(e)
+     var y = of(n)
+-    if y.lo != y.hi || x.v == None { return }
+-    if x.lo == y.lo { add(None, x.v, sum(x.lo + 1, 0 - x.d)) }
+-    if x.hi == y.lo { add(x.v, None, sum(x.d + 1, 0 - x.hi)) }
++    if y.lo != y.hi || x.v == 0 { return }
++    if x.lo == y.lo { add(0, x.v, sum(x.lo + 1, 0 - x.d)) }
++    if x.hi == y.lo { add(x.v, 0, sum(x.d + 1, 0 - x.hi)) }
+ }
+ // The condition is true, or not; it was looked at before.
+ fn assume(e: Shared<fr.Node>, yes: bool) {
+@@ -496,7 +499,7 @@
+             sure.* = nowhere || same && x.lo >= 0 && under(a, &n, more)
+             if !sure.* { unsure = true }
+             if !sure.* && same {
+-                if x.v != None { add(None, x.v, 0 - x.d) }
++                if x.v != 0 { add(0, x.v, 0 - x.d) }
+                 learn(a, b, more)
+             }
+         }
+@@ -518,7 +521,7 @@
+ fn give(to: Shared<fr.Node>, from: Shared<fr.Node>) {
+     let Local(w, off, _) = to else { return }
+     if !mine(w) { return }
+-    let v = Some(w)
++    let v = nr(w)
+     if off != 0 || to.ty != w.ty {
+         forget(v)
+         return
+@@ -534,26 +537,26 @@
+         }
+         return
+     }
+-    var above: Option<Shared<fr.Var>> = None
++    var above: u16 = 0
+     if let Bin(a, b, o) = e && plain(b) && (o == fr.SHR || o == fr.DIV && least(b) > 0 || o == fr.AND || o == fr.REM) {
+         // No more than what it is made of.
+         var x = of(a)
+         if x.lo >= 0 && x.d == 0 { above = x.v }
+     }
+     forget(v)
+-    if t.v != None {
++    if t.v != 0 {
+         // Of what is known of the other one, the same is true.
+         for i in 0..many {
+             let f = facts[i]
+-            if f.a == t.v && f.b != None { add(v, f.b, sum(f.d, 0 - t.d)) }
+-            if f.b == t.v && f.a != None { add(f.a, v, sum(f.d, t.d)) }
++            if f.a == t.v && f.b != 0 { add(v, f.b, sum(f.d, 0 - t.d)) }
++            if f.b == t.v && f.a != 0 { add(f.a, v, sum(f.d, t.d)) }
+         }
+         add(v, t.v, 0 - t.d)
+         add(t.v, v, t.d)
+     }
+-    if above != None && above != v { add(v, above, 0) }
+-    if t.lo > 0 || t.lo == 0 && sy.signed(w.ty) { add(None, v, t.lo) }
+-    if t.hi != BIG && t.hi != 255 { add(v, None, 0 - t.hi) }
++    if above != 0 && above != v { add(v, above, 0) }
++    if t.lo > 0 || t.lo == 0 && sy.signed(w.ty) { add(0, v, t.lo) }
++    if t.hi != BIG && t.hi != 255 { add(v, 0, 0 - t.hi) }
+ }
+ // What a loop changes is not known in it, but for the side from which it moves away.
+ fn changes(l: Option<Shared<fr.St>>) {
+@@ -566,7 +569,7 @@
+                     side = 1
+                     if o == fr.SUB { side = 2 }
+                 }
+-                drops(Some(w), side)
++                drops(nr(w), side)
+             }
+             If(ref i) => {
+                 changes(i.then)
+@@ -581,12 +584,12 @@
+         }
+     }
+ }
+-fn drops(v: Option<Shared<fr.Var>>, side: u8) {
++fn drops(v: u16, side: u8) {
+     var i: u8 = 0
+     while i < many {
+         let f = facts[i]
+         // Its own bounds may still be true: that is seen at the end.
+-        if (side & 1 != 0 && f.a == v || side & 2 != 0 && f.b == v) && (side != 3 || f.a != None && f.b != None) {
++        if (side & 1 != 0 && f.a == v || side & 2 != 0 && f.b == v) && (side != 3 || f.a != 0 && f.b != 0) {
+             gone(i)
+         } else { i += 1 }
+     }
+@@ -726,8 +729,8 @@
+         if v.flags & fr.VPARAM != 0 && reach.counts(v.ty) {
+             let s = f.spans[i]
+             if mine(v) {
+-                if s.lo > 0 || sy.signed(v.ty) { add(None, Some(v), s.lo) }
+-                if s.hi != BIG { add(Some(v), None, 0 - s.hi) }
++                if s.lo > 0 || sy.signed(v.ty) { add(0, nr(v), s.lo) }
++                if s.hi != BIG { add(nr(v), 0, 0 - s.hi) }
+             }
+             i += 1
+         }
+diff -ru ownm/self/lower/src/check.ku a2/self/lower/src/check.ku
+--- ownm/self/lower/src/check.ku	2026-12-31 19:36:39.272370596 +0000
++++ a2/self/lower/src/check.ku	2026-12-31 19:46:17.884979756 +0000
+@@ -229,7 +229,6 @@
+ }
+ // Turns of a loop, or calls of a closure while it is lent; `zero` when there may be none.
+ fn turns(zero: bool, closure: bool) {
+-    let nodes = mem.mark()
+     let before = point
+     let start = saved()
+     let ends = saved()
+@@ -334,7 +333,6 @@
+ }
+ // The arms of an IF or a MATCH, each from what holds before it.
+ fn arms(k: u8) {
+-    let nodes = mem.mark()
+     let start = saved()
+     // Of a condition that takes something: what holds when it fails.
+     let other = failed
+@@ -457,7 +455,6 @@
+ }
+ // What is behind && or ||.
+ fn maybe() {
+-    let nodes = mem.mark()
+     let there = lives
+     let before = saved()
+     list()
+diff -ru ownm/self/lower/src/room.ku a2/self/lower/src/room.ku
+--- ownm/self/lower/src/room.ku	2026-12-31 19:36:39.272480046 +0000
++++ a2/self/lower/src/room.ku	2026-12-31 19:46:17.913916464 +0000
+@@ -44,7 +44,7 @@
+ pub struct Act { point: u16, turns: u16, v: u8, how: u8 }
+ pub fn acts(n: u16) -> []mut Act from static { return unsafe { &mut (mem.at(mem.here()) as *Act)[0..n] } }
+ // What is known of two variables: a + d <= b. Without one it is 0.
+-pub struct Fact { a: Option<Shared<fr.Var>>, b: Option<Shared<fr.Var>>, d: i16 }
++pub struct Fact { a: u16, b: u16, d: i16 }
+ pub fn facts(n: u16) -> []mut Fact from static { return unsafe { &mut (lend.take(usize(n) * sizeof(Fact)) as *Fact)[0..n] } }
+ // The same at another place: how many there are, and whether nothing gets there.
+ pub struct State { n: u8, dead: bool, facts: []mut Fact } new unsafe lend.take
+diff -ru ownm/self/parse/src/stmt.ku a2/self/parse/src/stmt.ku
+--- ownm/self/parse/src/stmt.ku	2026-12-31 19:36:39.309236356 +0000
++++ a2/self/parse/src/stmt.ku	2026-12-31 19:46:17.884797281 +0000
+@@ -1,5 +1,6 @@
+ // Statements, and the body of a function.
+ use mem
++use arena
+ use lex
+ use spot
+ use token
+@@ -405,7 +406,6 @@
+                 let t = make.typed(e)
+                 let before = fr.fun
+                 let first = binds.*
+-                let nodes = mem.mark()
+                 let v = take.found(s, e, m.from, 0, binds)
+                 if more {
+                     if !alike(first.head, first.last, binds.head) { spot.bad(why.ALTERNATIVES) }
+@@ -414,8 +414,7 @@
+                     if let Some(n) = before.newest { n.more = None }
+                     binds.* = first
+                     if let Some(l) = first.last { l.next = None }
+-                    mem.back(nodes)
+-                } else { mem.stay(nodes) }
++                }
+                 if sy.niche(t) == 0 { to = Some(fr.constant(sy.U8, u16(v.ty))) } else if sy.values(v) == None {
+                     // Only 0 has a number.
+                     to = Some(make.word(0))

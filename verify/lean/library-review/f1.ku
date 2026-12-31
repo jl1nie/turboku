@@ -1,0 +1,15 @@
+use fmt
+fn main() {
+    let a = fmt.digits(12, 0)
+    let b = fmt.digits(345, 0)
+    print("{a}|{b}\n")
+    let c = fmt.fill(fmt.fill("ab", 3), 5)
+    print("[{c}]\n")
+    let d = fmt.fill(fmt.one('q', 2), 5)
+    print("[{d}]\n")
+    let e = fmt.fill(fmt.digits(12, 0), 5)
+    print("[{e}]\n")
+    let f = fmt.long(70000, 0)
+    let g = fmt.yes(true)
+    print("[{f}]\n")
+}

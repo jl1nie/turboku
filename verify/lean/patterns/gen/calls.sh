@@ -1,0 +1,2 @@
+# calls.sh: the programs of the worker who rebuilds the compiler (verify/notes/calls: where-kept.py, never-back.py and the three lists), as two files for judge.py: /tmp/c_where.txt and /tmp/c_never.txt
+C=verify/notes/calls; mkdir -p ../w/calls; cd ../w/calls; for p in where-kept never-back; do python3 $C/$p.py; done; cp d4.txt /tmp/c_where.txt; cat nr.txt $C/never-back.txt $C/closure-param.txt $C/print.txt > /tmp/c_never.txt

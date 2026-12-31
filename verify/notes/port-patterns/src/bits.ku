@@ -1,0 +1,35 @@
+// HashSet<V>, Vec<bool>: a bit for each number below MOST. A node, so that several can be used at a
+// time: of two `[]mut u8` that one function gave only one may be in use.
+use room
+
+const BYTES: usize = 16
+pub const MOST: usize = BYTES * 8
+pub struct Set { b: [BYTES]u8 } new unsafe room.take
+pub fn new_() -> Shared<Set> {
+    var zero: [BYTES]u8
+    for x in &mut zero { x.* = 0 }          // numbers in an array begin with anything: vec![0; n] is this loop
+    return new Set(zero)
+}
+pub fn has(s: Shared<Set>, k: usize) -> bool { return s.b[k >> 3] & 1 << u8(k & 7) != 0 }
+// Gives whether it is new there: `insert`.
+pub fn set(s: Shared<Set>, k: usize) -> bool {
+    if has(s, k) { return false }
+    s.b[k >> 3] |= 1 << u8(k & 7)
+    return true
+}
+pub fn remove(s: Shared<Set>, k: usize) { s.b[k >> 3] &= ~(1 << u8(k & 7)) }
+// `extend`: gives whether there are more now.
+pub fn join(s: Shared<Set>, t: Shared<Set>) -> bool {
+    var more = false
+    for i in 0..BYTES {
+        more = more || t.b[i] & ~s.b[i] != 0
+        s.b[i] |= t.b[i]
+    }
+    return more
+}
+pub fn clone(s: Shared<Set>) -> Shared<Set> { return new Set(s.b) }
+// `pop_first`: the lowest one from `from` on.
+pub fn first(s: Shared<Set>, from: usize) -> Option<usize> {
+    for k in from..MOST { if has(s, k) { return Some(k) } }
+    return None
+}

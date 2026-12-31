@@ -1,0 +1,90 @@
+ALL 4000 1323
+KILL 1 78 21 20 0 | 12 | refuses | field arr between read ; 124 | refuses | opt arr between read ; 432 | refuses | field arr between read
+KILL 2 88 30 20 0 | 380 | refuses | field arr loop mut ; 492 | refuses | field arr between mut ; 812 | refuses | direct arr between mut
+KILL 3 85 32 20 0 | 868 | refuses | id arr between mut ; 1060 | refuses | if arr between mut ; 2384 | takes | field arr between mut
+KILL 4 0 0 0 0 | 
+KILL 5 209 77 20 0 | 356 | refuses | ret arr between read ; 376 | refuses | val arr between read ; 556 | refuses | ret arr between mut
+KILL 6 0 0 0 0 | 
+KILL 7 0 0 0 0 | 
+KILL 8 0 0 0 0 | 
+KILL 9 824 28 20 0 | 4 | refuses | id arr between read ; 16 | refuses | opt arr between mut ; 52 | refuses | box arr between mut
+KILL 10 1080 51 20 0 | 8 | refuses | if arr givenclo read ; 104 | refuses | direct arr given read ; 136 | refuses | val arr inclo read
+KILL 11 1213 43 20 0 | 4 | refuses | id arr between read ; 16 | refuses | opt arr between mut ; 52 | refuses | box arr between mut
+KILL 12 1323 346 20 0 | 248 | refuses | direct arr givenclo mut ; 396 | refuses | ret2 arr between mut ; 496 | refuses | val arr givenclo mut
+KILL 13 945 945 0 0 | 
+KILL 14 0 0 0 0 | 
+KILL 15 384 96 20 0 | 432 | refuses | field arr between read ; 452 | refuses | direct arr between read ; 700 | refuses | field arr between read
+KILL 16 0 0 0 0 | 
+KILL 17 0 0 0 0 | 
+KILL 18 0 0 0 0 | 
+KILL 19 0 0 0 0 | 
+KILL 20 0 0 0 0 | 
+KILL 21 0 0 0 0 | 
+KILL 22 1323 233 20 0 | 12 | refuses | field arr between read ; 240 | refuses | direct arr givenclo read ; 356 | refuses | ret arr between read
+KILL 23 77 77 0 0 | 
+KILL 24 0 0 0 0 | 
+KILL 25 0 0 0 0 | 
+KILL 26 0 0 0 0 | 
+KILL 27 0 0 0 0 | 
+KILL 28 1 1 0 0 | 
+KILL 29 0 0 0 0 | 
+KILL 30 0 0 0 0 | 
+KILL 31 0 0 0 0 | 
+KILL 32 0 0 0 0 | 
+KILL 33 0 0 0 0 | 
+KILL 34 0 0 0 0 | 
+KILL 35 0 0 0 0 | 
+KILL 36 0 0 0 0 | 
+KILL 37 1323 63 20 0 | 84 | refuses | ret2 arr loop mut ; 108 | refuses | val arr loop mut ; 136 | refuses | val arr inclo read
+KILL 38 1323 438 20 0 | 84 | refuses | ret2 arr loop mut ; 236 | refuses | ret2 arr between mut ; 396 | refuses | ret2 arr between mut
+KILL 39 19 19 3 0 | 2216 | refuses | box arr inclo read ; 1353 | refuses | field arr inclo mut ; 2927 | refuses | field arr inclo mut
+KILL 40 68 20 20 0 | 8 | refuses | if arr givenclo read ; 316 | refuses | val arr between read ; 568 | refuses | if arr between mut
+KILL 41 0 0 0 0 | 
+KILL 42 229 83 20 0 | 380 | refuses | field arr loop mut ; 444 | refuses | field arr between read ; 800 | refuses | field arr inclo read
+KILL 43 0 0 0 0 | 
+KILL 44 384 384 0 0 | 
+KILL 45 0 0 0 0 | 
+KILL 46 124 20 20 0 | 4 | refuses | id arr between read ; 552 | refuses | id arr inclo mut ; 572 | refuses | id arr givenclo read
+KILL 47 1323 63 20 0 | 84 | refuses | ret2 arr loop mut ; 108 | refuses | val arr loop mut ; 136 | refuses | val arr inclo read
+KILL 48 0 0 0 0 | 
+KILL 49 1323 173 20 0 | 136 | refuses | val arr inclo read ; 524 | refuses | field arr inclo read ; 544 | refuses | ret2 arr inclo read
+KILL 50 0 0 0 0 | 
+KILL 51 1323 1323 0 0 | 
+KILL 52 187 46 20 0 | 8 | refuses | if arr givenclo read ; 476 | refuses | if arr givenclo read ; 488 | refuses | if arr between read
+KILL 53 0 0 0 0 | 
+KILL 54 825 33 20 0 | 4 | refuses | id arr between read ; 8 | refuses | if arr givenclo read ; 16 | refuses | opt arr between mut
+KILL 55 896 71 20 0 | 16 | refuses | opt arr between mut ; 212 | refuses | if arr between read ; 240 | refuses | direct arr givenclo read
+KILL 56 1323 1323 0 0 | 
+KILL 57 1323 40 20 0 | 4 | refuses | id arr between read ; 8 | refuses | if arr givenclo read ; 72 | refuses | field arr between read
+KILL 58 508 22 20 0 | 4 | refuses | id arr between read ; 52 | refuses | box arr between mut ; 60 | refuses | direct arr between mut
+KILL 59 0 0 0 0 | 
+KILL 60 326 40 20 0 | 248 | refuses | direct arr givenclo mut ; 396 | refuses | ret2 arr between mut ; 496 | refuses | val arr givenclo mut
+KILL 61 376 29 20 0 | 8 | refuses | if arr givenclo read ; 212 | refuses | if arr between read ; 240 | refuses | direct arr givenclo read
+KILL 62 0 0 0 0 | 
+KILL 63 0 0 0 0 | 
+KILL 64 0 0 0 0 | 
+KILL 65 0 0 0 0 | 
+KILL 66 0 0 0 0 | 
+KILL 67 0 0 0 0 | 
+KILL 68 0 0 0 0 | 
+KILL 69 0 0 0 0 | 
+KILL 70 0 0 0 0 | 
+KILL 71 0 0 0 0 | 
+KILL 72 0 0 0 0 | 
+KILL 73 0 0 0 0 | 
+KILL 74 0 0 0 0 | 
+KILL 75 0 0 0 0 | 
+KILL 76 0 0 0 0 | 
+KILL 77 0 0 0 0 | 
+KILL 78 0 0 0 0 | 
+KILL 79 0 0 0 0 | 
+KILL 80 1167 1167 0 0 | 
+KILL 81 314 314 0 0 | 
+KILL 82 0 0 0 0 | 
+KILL 83 0 0 0 0 | 
+KILL 84 0 0 0 0 | 
+KILL 85 2677 2677 0 0 | 
+KILL 86 0 0 0 0 | 
+KILL 87 0 0 0 0 | 
+KILL 88 0 0 0 0 | 
+KILL 89 0 0 0 0 | 

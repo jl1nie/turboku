@@ -1,0 +1,78 @@
+diff --git a/lib/arena.ku b/lib/arena.ku
+index ac948b7..c8c0810 100644
+--- a/lib/arena.ku
++++ b/lib/arena.ku
+@@ -17,16 +17,20 @@
+ // Nothing may be used after its memory is given back. The compiler finds that for a `Shared` in a
+ // variable; one that was put elsewhere shows what is there then. A mark may not outlive the arena
+ // that it is of; for one in a global variable that cannot happen.
+-pub struct Arena { low: usize, high: usize }
+-// One before that is given nothing yet has no room at all.
++// Only this file can make one or look inside, and it is never there twice. One in a global variable
++// begins without any room.
++pub own struct Arena { low: usize, high: usize, end: usize } drop done
++fn done(a: Arena) { let Arena(_, _, _) = a }
+ pub unsafe fn new(room: []mut u8) -> Arena {
+-    if room.len == 0 { return Arena(0, 0) }
++    if room.len == 0 { return Arena(0, 0, 0) }
+     let p = (&room[0]) as usize
+-    return Arena(p, p + room.len)
++    return Arena(p, p + room.len, p + room.len)
++}
++pub unsafe fn give(a: &mut Arena, room: []mut u8) {
++    if a.end != 0 { panic("the arena has its room") }
++    a.* = unsafe { new(room) }
+ }
+-// How many bytes are free.
+ pub fn left(a: &Arena) -> usize { return a.high - a.low }
+-// n bytes, of which nothing is set. Without room for them the program stops; see `left`.
+ pub fn take(a: &mut Arena, n: usize) -> *u8 {
+     if n > a.high - a.low { full() }
+     a.high -= n
+@@ -48,18 +52,23 @@ pub unsafe fn text(a: &mut Arena, s: []u8) -> []u8 from static {
+ }
+ 
+ // All that is taken from here on is given back when this goes, unless it is let stay. `from take`
+-// says that nodes with memory from there go with it.
+-pub own struct Mark { of: *Arena, was: usize } drop back from unsafe take
+-pub unsafe fn mark(a: &mut Arena) -> Mark { return Mark(a as *Arena, a.high) }
++// says that nodes with memory from there go with it. Where the arena got another room meanwhile
++// (an arena can be swapped with another), nothing is given back: `end` says which room it was.
++pub own struct Mark { of: *Arena, was: usize, end: usize } drop back from unsafe take
++pub unsafe fn mark(a: &mut Arena) -> Mark {
++    return Mark(a as *Arena, a.high, a.end)
++}
+ pub fn back(m: Mark) {
+-    let Mark(a, h) = m
+-    unsafe { a.high = h }
++    let Mark(a, h, e) = m
++    unsafe { if a.end == e { a.high = h } }
+ }
+-pub fn stay(m: Mark) { let Mark(_, _) = m }
++pub fn stay(m: Mark) { let Mark(_, _, _) = m }
+ // The same for what is kept.
+-pub own struct Kept { of: *Arena, was: usize } drop forget from unsafe keep
+-pub unsafe fn kept(a: &mut Arena) -> Kept { return Kept(a as *Arena, a.low) }
++pub own struct Kept { of: *Arena, was: usize, end: usize } drop forget from unsafe keep
++pub unsafe fn kept(a: &mut Arena) -> Kept {
++    return Kept(a as *Arena, a.low, a.end)
++}
+ pub fn forget(k: Kept) {
+-    let Kept(a, l) = k
+-    unsafe { a.low = l }
++    let Kept(a, l, e) = k
++    unsafe { if a.end == e { a.low = l } }
+ }
+diff --git a/src/sema.rs b/src/sema.rs
+index a0b609b..9ef0823 100644
+--- a/src/sema.rs
++++ b/src/sema.rs
+@@ -671,7 +671,7 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
+         if let Item::Global { name, mutable, ty, init, line } = it {
+             let (t, init) = cx.global(ty, init, *line)?;
+             let size = cx.size(&t, *line)?;
+-            if cx.own(&t) && !cx.empty(&t) {
++            if cx.own(&t) && !cx.empty(&t) && !matches!(&t, Ty::Struct(i, _) if cx.structs[*i].name.ends_with("Arena")) {
+                 return err(*line, format!("a global starts as zeros, which would make a {} out of nothing; use Option<...>, which starts as None", cx.show(&t)));
+             }
+             if init.is_none() && cx.points(&t) {

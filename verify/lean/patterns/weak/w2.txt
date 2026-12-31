@@ -1,0 +1,292 @@
+### 4 a global's enum, changed through a reference a function gave
+enum Q { A([2]u8), B(u16) }
+let z2: [2]u8 = [7, 7]
+var g: Q
+fn to() -> &mut Q { return &mut g }
+fn see(s: []u8) { print("{s[0]} ") }
+fn main() { g = A(z2)
+ var s: []u8 = "x"
+ if let A(ref w) = g { s = w[..] }
+ let p = to()
+ p.* = B(9)
+ see(s) }
+### 4b through a node
+enum Q { A([2]u8), B(u16) }
+let z2: [2]u8 = [7, 7]
+var room: [300]u8
+var low: usize = 300
+fn take(n: usize) -> *u8 { low -= n
+ return (&mut room[low]) as *u8 }
+struct N { q: &mut Q } new unsafe take
+var g: Q
+fn see(s: []u8) { print("{s[0]} ") }
+fn main() { g = A(z2)
+ let x = new N(&mut g)
+ var s: []u8 = "x"
+ if let A(ref w) = g { s = w[..] }
+ x.q.* = B(9)
+ see(s) }
+### 14 the same in a function
+enum Q { A([2]u8), B(u16) }
+let z2: [2]u8 = [7, 7]
+var room: [300]u8
+var low: usize = 300
+fn take(n: usize) -> *u8 { low -= n
+ return (&mut room[low]) as *u8 }
+struct N { q: &mut Q } new unsafe take
+var g: Q
+fn see(s: []u8) { print("{s[0]} ") }
+fn go(x: Shared<N>) { x.q.* = B(9) }
+fn main() { g = A(z2)
+ let x = new N(&mut g)
+ var s: []u8 = "x"
+ if let A(ref w) = g { s = w[..] }
+ go(x)
+ see(s) }
+### 13 through a reference in a function
+var g: [2]u8 = [7, 7]
+fn see(s: []u8) { print("{s[0]} ") }
+fn go() { let p = &mut g
+ p[0] = 9 }
+fn main() { let s = g[..]
+ go()
+ see(s) }
+### 13b the function that gives it is not called here
+var g: [2]u8 = [7, 7]
+fn see(s: []u8) { print("{s[0]} ") }
+fn to() -> []mut u8 { return &mut g }
+fn go() { to()[0] = 9 }
+fn main() { let s = g[..]
+ go()
+ see(s) }
+### 18 read a number while it is lent
+fn main() { var x: u8 = 1
+ let p = &mut x
+ if x == 1 { print("one ") }
+ p.* = 2
+ print("{x}") }
+### 18b in a print
+fn main() { var x: u8 = 1
+ let p = &mut x
+ print("{x} ")
+ p.* = 2
+ print("{x}") }
+### 18c a list's length
+fn main() { var x: [..4]u8 = []
+ let p = &mut x
+ print("{x.len} ")
+ p.push(1)
+ print("{x.len}") }
+### 18d a slice's length
+fn main() { var x: [4]u8
+ var s: []mut u8 = &mut x
+ let p = &mut s
+ if s.len == 4 { print("4 ") }
+ p.* = &mut p.*[1..]
+ print("{s.len}") }
+### 19 which variant while it is lent
+enum Q { A([2]u8), B(u16) }
+fn main() { var e = B(9)
+ let p = &mut e
+ match e { A(_) => print("A ")
+  B(_) => print("B ") }
+ p.* = B(3)
+ print("ok") }
+### 19b if let
+enum Q { A(u8), B(u16) }
+fn main() { var e = B(9)
+ let p = &mut e
+ if let B(_) = e { print("B ") }
+ p.* = A(3)
+ print("ok") }
+### 19c only names
+enum Q { A, B }
+fn main() { var e: Q = B
+ let p = &mut e
+ match e { A => print("A ")
+  B => print("B ") }
+ p.* = A
+ print("ok") }
+### 51 lent out of a node first
+enum Q { A([2]u8), B(u16) }
+let z2: [2]u8 = [7, 7]
+var room: [300]u8
+var low: usize = 300
+fn take(n: usize) -> *u8 { low -= n
+ return (&mut room[low]) as *u8 }
+struct N { q: &mut Q } new unsafe take
+var g: Q
+fn see(s: []u8) { print("{s[0]} ") }
+fn main() { g = A(z2)
+ let x = new N(&mut g)
+ var s: []u8 = "x"
+ if let A(ref w) = g { s = w[..] }
+ let p = &mut x.q.*
+ p.* = B(9)
+ see(s) }
+### 51b the same in a function
+enum Q { A([2]u8), B(u16) }
+let z2: [2]u8 = [7, 7]
+var room: [300]u8
+var low: usize = 300
+fn take(n: usize) -> *u8 { low -= n
+ return (&mut room[low]) as *u8 }
+struct N { q: &mut Q } new unsafe take
+var g: Q
+fn see(s: []u8) { print("{s[0]} ") }
+fn go(x: Shared<N>) { let p = &mut x.q.*
+ p.* = B(9) }
+fn main() { g = A(z2)
+ let x = new N(&mut g)
+ var s: []u8 = "x"
+ if let A(ref w) = g { s = w[..] }
+ go(x)
+ see(s) }
+### 24 behind a slice
+let l2: [2]u8 = [7, 7]
+fn two(s: []u8, n: u8) { print("{s[0]} {n} ") }
+fn put(x: &mut [2]u8) -> u8 { x[0] = 9
+ return 1 }
+fn main() { var x = l2
+ two(x[..][0..1], put(&mut x)) }
+### 24b for
+let l3: [3]u8 = [1, 2, 3]
+fn main() { var x = l3
+ for v in &mut x[..] { x[1] = 9
+  v.* = 5 }
+ print("{x[1]}") }
+### 24c a slice of a slice that may change
+let l3: [3]u8 = [1, 2, 3]
+fn main() { var x = l3
+ let s = x[..]
+ (&mut x[..])[1] = 9
+ print("{s[1]}") }
+### 24d a slice variable, lent on without a name
+let l3: [3]u8 = [1, 2, 3]
+fn two(a: []mut u8, b: u8) { a[0] = b }
+fn put(x: []mut u8) -> u8 { x[0] = 9
+ return 1 }
+fn main() { var x = l3
+ let s: []mut u8 = &mut x
+ two(s, put(s))
+ print("{x[0]}") }
+### 24e for over a slice that is changed inside
+let l3: [3]u8 = [1, 2, 3]
+fn main() { var x = l3
+ var s: []mut u8 = &mut x
+ for v in &mut s { s[1] = 9
+  v.* += 1 }
+ print("{x[1]}") }
+### 24f each a slice of slices
+let l3: [3]u8 = [1, 2, 3]
+fn main() { var x = l3
+ var s: []mut u8 = &mut x
+ let r = x[..]
+ for v in &mut s { v.* = 9 }
+ print("{r[1]}") }
+### 29 return: what is cleaned up first is seen by the next
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct P { v: &O } drop fp
+fn fp(p: P) { let P(v) = p
+ print("p{v.n} ") }
+fn go() -> u8 { var z = O(1)
+ var p = P(&z)
+ var o = O(2)
+ p.v = &o
+ return 1 }
+fn main() { print("{go()}") }
+### 29b two owners in one loop turn
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct P { v: &O } drop fp
+fn fp(p: P) { let P(v) = p
+ print("p{v.n} ") }
+fn main() { var z = O(1)
+ var i: u8 = 0
+ while i < 3 { i += 1
+  var p = P(&z)
+  var o = O(2)
+  p.v = &o
+  continue }
+ print("e") }
+### 30 the end of a block: a plain variable began later
+own struct P { v: []u8 } drop fp
+let l2: [2]u8 = [7, 7]
+fn fp(p: P) { let P(v) = p
+ print("p{v[0]} ") }
+fn main() { if true { var p = P("x")
+  var a = l2
+  p.v = a[..] }
+ print("e") }
+### 30b in a closure
+own struct P { v: []u8 } drop fp
+let l2: [2]u8 = [7, 7]
+fn fp(p: P) { let P(v) = p
+ print("p{v[0]} ") }
+fn run(f: &fn()) { f() }
+fn main() { run(|| { var p = P("x")
+  var a = l2
+  p.v = a[..] })
+ print("e") }
+### 30c a while
+own struct P { v: []u8 } drop fp
+let l2: [2]u8 = [7, 7]
+fn fp(p: P) { let P(v) = p
+ print("p{v[0]} ") }
+fn main() { var i: u8 = 0
+ while i < 2 { i += 1
+  var p = P("x")
+  var a = l2
+  p.v = a[..] }
+ print("e") }
+### 56 a closure that somebody gave changes a global
+var g: [2]u8 = [7, 7]
+fn see(s: []u8) { print("{s[0]} ") }
+fn go(f: &fn()) { let s = g[..]
+ f()
+ see(s) }
+fn main() { go(|| { g[0] = 9 }) }
+### 56b handed on
+var g: [2]u8 = [7, 7]
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+fn go(f: &fn()) { let s = g[..]
+ run(f)
+ see(s) }
+fn main() { go(|| { g[0] = 9 }) }
+### 69 a list of enums in a global
+enum Q { A(u8), B([]u8) }
+var g: [..4]Q
+fn see(s: []u8) { print("{s} ") }
+fn main() { g.push(B("ab"))
+ g = []
+ print("{g.len}") }
+### 69b a list of slices in a node
+var room: [300]u8
+var low: usize = 300
+fn take(n: usize) -> *u8 { low -= n
+ return (&mut room[low]) as *u8 }
+struct N { q: [..2][]u8 } new unsafe take
+fn main() { let x = new N([])
+ x.q.push("ab")
+ print("{x.q[0]}") }
+### 69c a list replaced while its element is seen
+var room: [300]u8
+var low: usize = 300
+fn take(n: usize) -> *u8 { low -= n
+ return (&mut room[low]) as *u8 }
+struct N { q: [..2][]u8 } new unsafe take
+fn none() -> [..2][]u8 { var l: [..2][]u8 = []
+ return l }
+fn dirt() -> u16 { var d: [60]u8
+ for i in 0..60 { d[i] = 0x55 }
+ return u16(d[3]) }
+fn main() { let x = new N([])
+ x.q.push("ab")
+ let s = &x.q[0]
+ let _ = dirt()
+ x.q = none()
+ print("{s.*}") }

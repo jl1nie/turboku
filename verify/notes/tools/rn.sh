@@ -1,0 +1,1 @@
+cd $HOME/w/rnd;  timeout 280 ../cmp/t-new/release/verd-new . > ../rnd-new.out; paste ../rnd-hd.out ../rnd-new.out | awk -F'\t' '{split($2,b," ");split($4,c," "); k=substr($1,1,1)" "b[1]" "c[1]" "($2==$4?"=":"x"); n[k]++} END{for(k in n)print k, n[k]}'
