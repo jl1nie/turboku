@@ -45,7 +45,7 @@ pub const INSIDE: u16 = 16
 pub const NAMED: u16 = 32
 pub const TYPES: u16 = 216           // less than NOWHERE; each has 5 bytes
 // What file.ku writes goes by way of `buf`. It is here so that all of this is one piece: when the
-// trees are written, ku-borrow has no more use for it and puts tables of its own there.
+// trees are written, ku-tree has no use for it.
 const FOUND: u8 = 32
 pub struct Table { kind: [TYPES]u8, ta: [TYPES]u8, tb: [TYPES]u8, tn: [TYPES]u16, found: [FOUND]u8, buf: [128]u8 }
 pub var table: Table
@@ -120,7 +120,7 @@ pub struct Sym {
 pub fn of(n: u16) -> Shared<Sym> { return unsafe { ((&n) as *Shared<Sym>).* } }
 // Parameters are bytes one behind the other, 0 at the end. The type; when it is lent, LENT and
 // how before it. If SAID there are a bit for each that the result leads into and two bytes more:
-// see image.id in ku-borrow.
+// see image.id in ku-tree.
 pub const LENT: u8 = 252
 pub fn params(s: Shared<Sym>) -> u16 { return s.pos }
 pub fn at(p: u16) -> u8 { return unsafe { (usize(p) as *u8).* } }

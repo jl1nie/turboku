@@ -1,6 +1,7 @@
 // Writes the typed trees that ku-parse has made, and everything else, in the form that the later
 // stages want. SPEC 22 has both.
 use mem
+use disk
 use spot
 use why
 use sy
@@ -85,21 +86,32 @@ const LED: u8 = 12              // and more: a Shared, with the number of what i
 const STAYS: u8 = 128           // of a PTR: what it leads to never becomes of another kind
 // Nodes of one type count as one global: nobody knows which of them a Shared leads to. Types behind
 // the last number share it.
-pub var nodes: u8
-pub const NODES: u8 = 32
+var nodes: u8
+const NODES: u8 = 32
 // What gives the memory of nodes, and of each type of them a bit for each of those that it is from:
 // it itself, and with all that its fields lead to.
 const GIVERS: u8 = 8
-pub var givers: [GIVERS]u16
+var givers: [GIVERS]u16
 var some: u8                    // of them
 var own_: [NODES]u8
 var all: [NODES]u8
-// Of a type as it is written, for where that leads.
-pub fn from_of(t: u8, far: bool) -> u8 {
-    if t & LED != LED { return 0 }
-    let i = t & 3 | t >> 2 & 28
-    return if far { all[i] } else { own_[i] }
+// For ku-borrow: see its types.ku.
+pub fn known(path: []u8) {
+    var k: [KNOWN]u8
+    k[0] = nodes
+    for i in 0..usize(GIVERS) {
+        k[1 + i * 2] = u8(givers[i] >> 8)
+        k[2 + i * 2] = u8(givers[i])
+    }
+    for i in 0..usize(NODES) {
+        k[OWN + i] = own_[i]
+        k[OWN + usize(NODES) + i] = all[i]
+    }
+    var f = disk.create(path)
+    disk.send(&mut f, &k)
 }
+const OWN: usize = usize(GIVERS) * 2 + 1
+const KNOWN: usize = OWN + usize(NODES) * 2
 fn giver(s: Shared<sy.Sym>) -> u8 {
     if s.flags & sy.DONE != 0 { return own_[image.node_of(s)] }
     var i: u8 = 0

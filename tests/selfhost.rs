@@ -59,6 +59,7 @@ struct Stages {
     lex: Image,
     decl: Image,
     parse: Image,
+    tree: Image,
     borrow: Image,
     lower: Image,
     opt: Image,
@@ -83,7 +84,7 @@ fn compiler() -> &'static (Stages, BTreeMap<String, Vec<u8>>) {
             }
         }
         d.insert("lib/parts".into(), ku::parts::file(&texts().into_iter().collect::<Vec<_>>()));
-        (Stages { lex: stage("lex"), decl: stage("decl"), parse: stage("parse"), borrow: stage("borrow"), lower: stage("lower"), opt: stage("opt"), gen1: stage("gen"), gen2: stage("gen2"), link: stage("link"), cache: stage("cache"), list: stage("list") }, d)
+        (Stages { lex: stage("lex"), decl: stage("decl"), parse: stage("parse"), tree: stage("tree"), borrow: stage("borrow"), lower: stage("lower"), opt: stage("opt"), gen1: stage("gen"), gen2: stage("gen2"), link: stage("link"), cache: stage("cache"), list: stage("list") }, d)
     })
 }
 fn step(i: &Image, d: BTreeMap<String, Vec<u8>>, args: &[&str]) -> Result<BTreeMap<String, Vec<u8>>, String> {
@@ -99,9 +100,9 @@ fn step_said(i: &Image, d: BTreeMap<String, Vec<u8>>, args: &[&str]) -> Result<(
     if e.b != 0 { Err(said) } else { Ok((d, said)) }
 }
 /// What the stages look for on the way: ku-list shows the mistakes, and ku-decl looks how large ku-parse
-/// and ku-borrow are, whose memory lies behind them.
+/// and ku-tree are, whose memory lies behind them.
 fn beside(c: &Stages, d: &mut BTreeMap<String, Vec<u8>>, folder: &str) {
-    for (n, i) in [("ku-list", &c.list), ("ku-parse", &c.parse), ("ku-borrow", &c.borrow)] { d.insert(format!("{folder}{n}"), i.code.clone()); }
+    for (n, i) in [("ku-list", &c.list), ("ku-parse", &c.parse), ("ku-tree", &c.tree)] { d.insert(format!("{folder}{n}"), i.code.clone()); }
 }
 /// Compile files with a compiler for FUZIX: the program, or what it says.
 fn with(c: &Stages, files: &[(&str, &str)], level: u8) -> Result<Image, String> {
@@ -135,6 +136,7 @@ fn with_free(c: &Stages, files: &[(&str, &str)], level: u8) -> Result<(Image, Ve
     let first = said.split(' ').next().unwrap().parse().map_err(|_| said.clone())?;
     let d = stage(&c.decl, d, &["ku-decl", "out.j", "out.k0", "out.k"])?;
     let d = stage(&c.parse, d, &["ku-parse", "out.k0", "out.j", "out.kr", "out.k"])?;
+    let d = stage(&c.tree, d, &["ku-tree", "out.kr", "out.j", "out.k0", "out.k"])?;
     let d = stage(&c.borrow, d, &["ku-borrow", "out.kr", "out.j", "out.k0", "out.k"])?;
     let d = stage(&c.lower, d, &["ku-lower", "out.k0", "out.k"])?;
     let (d, k) = if level > 0 { (stage(&c.opt, d, &["ku-opt", "out.k", "out.k3"])?, "out.k3") } else { (d, "out.k") };
@@ -152,6 +154,7 @@ fn all_of_it(c: &Stages, files: &[(&str, &str)]) -> Result<(), String> {
     let d = step(&c.lex, d, &["ku-lex", "out.j", "main", "src", "lib"])?;
     let d = step(&c.decl, d, &["ku-decl", "out.j", "out.k0", "out.k"])?;
     let d = step(&c.parse, d, &["ku-parse", "out.k0", "out.j", "out.kr", "out.k", "-c"])?;
+    let d = step(&c.tree, d, &["ku-tree", "out.kr", "out.j", "out.k0", "out.k"])?;
     let d = step(&c.borrow, d, &["ku-borrow", "out.kr", "out.j", "out.k0", "out.k"])?;
     step(&c.lower, d, &["ku-lower", "out.k0", "out.k"]).map(|_| ())
 }
@@ -384,6 +387,7 @@ fn listed(name: &str, files: &[(&str, &str)], level: u8) -> BTreeMap<String, Vec
     let d = step(&c.lex, d, &["ku-lex", "out.j", files[0].0, "src", "lib"]).unwrap();
     let d = step(&c.decl, d, &["ku-decl", "out.j", "out.k0", "out.k"]).unwrap();
     let d = step(&c.parse, d, &["ku-parse", "out.k0", "out.j", "out.kr", "out.k"]).unwrap();
+    let d = step(&c.tree, d, &["ku-tree", "out.kr", "out.j", "out.k0", "out.k"]).unwrap();
     let d = step(&c.borrow, d, &["ku-borrow", "out.kr", "out.j", "out.k0", "out.k"]).unwrap();
     let d = step(&c.lower, d, &["ku-lower", "out.k0", "out.k", "-S"]).unwrap();
     let (d, k) = if level > 0 { (step(&c.opt, d, &["ku-opt", "out.k", "out.k3"]).unwrap(), "out.k3") } else { (d, "out.k") };
@@ -742,7 +746,7 @@ fn whole_kit() -> (Image, BTreeMap<String, Vec<u8>>) {
     let to = std::env::temp_dir().join(format!("ku-kit-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
     ku::kit(&to).unwrap();
     let mut d = BTreeMap::new();
-    for f in ["ku-lex", "ku-decl", "ku-parse", "ku-gen", "ku-opt", "ku-gen2", "ku-link", "ku-lower", "ku-cache", "ku-borrow", "ku-pack", "ku-list", "parts"] {
+    for f in ["ku-lex", "ku-decl", "ku-parse", "ku-gen", "ku-opt", "ku-gen2", "ku-link", "ku-lower", "ku-cache", "ku-tree", "ku-borrow", "ku-pack", "ku-list", "parts"] {
         d.insert(format!("usr/{f}"), std::fs::read(to.join(f)).unwrap());
     }
     for n in ["code", "facts"] { d.insert(format!("usr/{n}"), std::fs::read(to.join(n)).unwrap()); }
@@ -1142,7 +1146,7 @@ fn programs_with_the_library_made_ahead() {
         d.insert("a/main.ku".into(), src.into());
         if let Some(c) = code { d.insert("usr/code".into(), c); }
         let before = d.len();
-        for (i, args) in [(&c.lex, "ku-lex t main a usr/heads"), (&c.decl, "usr/ku-decl t out.k out.k1"), (&c.parse, "usr/ku-parse out.k t out.kr out.k1"), (&c.borrow, "usr/ku-borrow out.kr t out.k out.k1 -a usr/facts"), (&c.lower, "ku-lower out.k out.k1"), (&c.gen1, "ku-gen out.k1 out")] {
+        for (i, args) in [(&c.lex, "ku-lex t main a usr/heads"), (&c.decl, "usr/ku-decl t out.k out.k1"), (&c.parse, "usr/ku-parse out.k t out.kr out.k1"), (&c.tree, "usr/ku-tree out.kr t out.k out.k1"), (&c.borrow, "usr/ku-borrow out.kr t out.k out.k1 -a usr/facts"), (&c.lower, "ku-lower out.k out.k1"), (&c.gen1, "ku-gen out.k1 out")] {
             d = step(i, d, &args.split(' ').collect::<Vec<_>>())?
         }
         d.remove("t");
@@ -1280,7 +1284,7 @@ fn with_fences() -> Stages {
     assert!(t.contains(open));
     std::fs::write(&p, t.replace(open, &format!("{open}\n (0xfe00 as *usize).* = p as usize\n (0xfe02 as *u16).* = n\n (0xfe04 as *u16).* = 0\n"))).unwrap();
     let stage = |n: &str| Image::fuzix(Project::open(&dir.join(n)).unwrap().build(&small()).unwrap().code);
-    let c = Stages { lex: stage("lex"), decl: stage("decl"), parse: stage("parse"), borrow: stage("borrow"), lower: stage("lower"), opt: stage("opt"), gen1: stage("gen"), gen2: stage("gen2"), link: stage("link"), cache: stage("cache"), list: stage("list") };
+    let c = Stages { lex: stage("lex"), decl: stage("decl"), parse: stage("parse"), tree: stage("tree"), borrow: stage("borrow"), lower: stage("lower"), opt: stage("opt"), gen1: stage("gen"), gen2: stage("gen2"), link: stage("link"), cache: stage("cache"), list: stage("list") };
     std::fs::remove_dir_all(&dir).unwrap();
     c
 }
@@ -1890,16 +1894,17 @@ fn mistakes_that_are_found_at_the_end() {
         let d = step(&c.lex, d, &["ku-lex", "out.j", "main", "src", "lib"]).unwrap();
         let d = step(&c.decl, d, &["ku-decl", "out.j", "out.k0", "out.k"]).unwrap();
         let d = step(&c.parse, d, &["ku-parse", "out.k0", "out.j", "out.kr", "out.k"]).unwrap();
+        let d = step(&c.tree, d, &["ku-tree", "out.kr", "out.j", "out.k0", "out.k"]).unwrap();
         let d = step(&c.borrow, d, &["ku-borrow", "out.kr", "out.j", "out.k0", "out.k"]).unwrap();
         assert!(!d.contains_key("out.kr"))
     }
 }
-/// While ku-borrow makes the trees, what ku-parse had in memory is there as well, in its old place, and
-/// ku-borrow has what is between its own end and that: the difference in size between the two. A
+/// What ku-parse had in memory is still there when ku-tree makes the trees, in its old place, and
+/// ku-tree has what is between its own end and that: the difference in size between the two. A
 /// program needs no more of it than for the longest name. So it can only run out here, when one of
 /// the two has another size.
 #[test]
-fn ku_borrow_is_smaller_than_ku_parse() {
+fn ku_tree_is_smaller_than_ku_parse() {
     let c = &compiler().0;
     let of = |n: &str| sources(n);
     let small = vec![("main".to_string(), "fn main() {}\n".to_string())];
@@ -1909,46 +1914,46 @@ fn ku_borrow_is_smaller_than_ku_parse() {
         name, (0..6).map(|i| format!("{}{i}: Big, ", &name[1..])).collect::<String>().trim_end_matches(", "), " p = None\n".repeat(80), vec!["Big(1, 2, 3, 4)"; 6].join(", "));
     let programs = [("small", small), ("many", vec![("main".to_string(), many)]), ("lex", of("lex")), ("lower", of("lower"))];
     // The names of the files are on the stack, as long as the system lets them be: that is no part of it.
-    let between = |parse: &Image, borrow: &Image, files: &[(String, String)], to: &str| {
+    let between = |parse: &Image, tree: &Image, files: &[(String, String)], to: &str| {
         let t: Vec<String> = ["out.j", "out.kr", "out.k", "out.k0"].iter().map(|n| format!("{to}{n}")).collect();
         let [j, kr, k, k0] = [0, 1, 2, 3].map(|i| t[i].as_str());
         let mut d = compiler().1.clone();
         for (n, t) in files { d.insert(format!("src/{n}.ku"), t.as_bytes().to_vec()); }
         let mut d = step(&c.lex, d, &["ku-lex", j, "main", "src", "lib"])?;
         d.insert("ku-parse".into(), parse.code.clone());
-        d.insert("ku-borrow".into(), borrow.code.clone());
+        d.insert("ku-tree".into(), tree.code.clone());
         d.insert("ku-list".into(), c.list.code.clone());
         let d = step(&c.decl, d, &["ku-decl", j, k0, k])?;
         let d = step(parse, d, &["ku-parse", k0, j, kr, k])?;
-        let said = step_said(borrow, d, &["ku-borrow", kr, j, k0, k])?.1;
-        Ok::<usize, String>(said.split("free, ").nth(1).unwrap().split(' ').next().unwrap().parse().unwrap())
+        let said = step_said(tree, d, &["ku-tree", kr, j, k0, k])?.1;
+        Ok::<usize, String>(said.split(' ').next().unwrap().parse().unwrap())
     };
-    let check = |set: &str, parse: &Image, borrow: &Image| {
+    let check = |set: &str, parse: &Image, tree: &Image| {
         // Stages made with -O0 are too large to compile ku-lex, or one that is larger.
         let programs = &programs[..if set == "-O0" { 2 } else { 4 }];
         let long = "folder/".repeat(15);
-        let all: Vec<_> = programs.iter().map(|p| (p, "")).chain([(&programs[programs.len() / 2], &*long)]).map(|((n, files), to)| match between(parse, borrow, files, to) {
+        let all: Vec<_> = programs.iter().map(|p| (p, "")).chain([(&programs[programs.len() / 2], &*long)]).map(|((n, files), to)| match between(parse, tree, files, to) {
             Ok(k) => k,
-            Err(e) if e.contains("do not belong together") => panic!("{set}: ku-borrow has become too large for the place that ku-parse leaves for it: less than 256 bytes are between the two; make ku-borrow smaller"),
+            Err(e) if e.contains("do not belong together") => panic!("{set}: ku-tree has become too large for the place that ku-parse leaves for it: less than 256 bytes are between the two; make ku-tree smaller"),
             Err(e) => panic!("{set}, {n}: {e}"),
         }).collect();
-        eprintln!("{set}: {all:?} bytes between ku-borrow and what ku-parse had");
+        eprintln!("{set}: {all:?} bytes between ku-tree and what ku-parse had");
         let (least, most) = (*all.iter().min().unwrap(), *all.iter().max().unwrap());
         assert!(most - least <= 60, "{set}: it depends on the program: {all:?}");
-        assert!(least >= 256, "{set}: ku-borrow has become too large for the place that ku-parse leaves for it: only {least} bytes are between the two; make ku-borrow smaller");
+        assert!(least >= 256, "{set}: ku-tree has become too large for the place that ku-parse leaves for it: only {least} bytes are between the two; make ku-tree smaller");
     };
     let make = |n: &str, level: u8| {
         let files = sources(n);
         with(c, &files.iter().map(|(n, t)| (n.as_str(), t.as_str())).collect::<Vec<_>>(), level).unwrap()
     };
     std::thread::scope(|s| {
-        s.spawn(|| check("made by the Rust version", &c.parse, &c.borrow));
+        s.spawn(|| check("made by the Rust version", &c.parse, &c.tree));
         for (set, level) in [("-O0", 0), ("-O1", 1), ("-O2", 2)] {
             let (check, make) = (&check, &make);
             s.spawn(move || std::thread::scope(|s| {
                 let parse = s.spawn(|| make("parse", level));
-                let borrow = make("borrow", level);
-                check(set, &parse.join().unwrap(), &borrow)
+                let tree = make("tree", level);
+                check(set, &parse.join().unwrap(), &tree)
             }));
         }
     })
@@ -2576,7 +2581,7 @@ fn main() {
 fn sources(n: &str) -> Vec<(String, String)> {
     let mut files = vec![];
     let folders = if n == "tku" { vec![n.to_string()] } else { vec![format!("self/{n}"), "self/common".into()] };
-    let folders = if n == "decl" || n == "parse" || n == "borrow" { [folders, vec!["self/front".into()]].concat() } else { folders };
+    let folders = if n == "decl" || n == "parse" || n == "tree" { [folders, vec!["self/front".into()]].concat() } else { folders };
     for d in folders {
         for e in std::fs::read_dir(home().join(d).join("src")).unwrap() {
             let p = e.unwrap().path();
@@ -2595,15 +2600,15 @@ fn compiles_itself() {
         with(c, &files.iter().map(|(n, t)| (n.as_str(), t.as_str())).collect::<Vec<_>>(), level).unwrap()
     };
     let all = |c: &Stages, level: u8| std::thread::scope(|s| {
-        let [lex, decl, parse, borrow, lower, opt, gen1, gen2, link, cache, list] = ["lex", "decl", "parse", "borrow", "lower", "opt", "gen", "gen2", "link", "cache", "list"].map(|n| s.spawn(move || stage(c, n, level))).map(|h| h.join().unwrap());
-        Stages { lex, decl, parse, borrow, lower, opt, gen1, gen2, link, cache, list }
+        let [lex, decl, parse, tree, borrow, lower, opt, gen1, gen2, link, cache, list] = ["lex", "decl", "parse", "tree", "borrow", "lower", "opt", "gen", "gen2", "link", "cache", "list"].map(|n| s.spawn(move || stage(c, n, level))).map(|h| h.join().unwrap());
+        Stages { lex, decl, parse, tree, borrow, lower, opt, gen1, gen2, link, cache, list }
     });
     // Not with -O0: stages made that way are too large to make themselves.
     let mut last = all(&compiler().0, 1);
     for level in [1, 2] {
         let second = all(&last, level);
         let third = all(&second, level);
-        for (n, a, b) in [("lex", &second.lex, &third.lex), ("decl", &second.decl, &third.decl), ("parse", &second.parse, &third.parse), ("borrow", &second.borrow, &third.borrow), ("lower", &second.lower, &third.lower), ("opt", &second.opt, &third.opt), ("gen", &second.gen1, &third.gen1), ("gen2", &second.gen2, &third.gen2), ("link", &second.link, &third.link), ("cache", &second.cache, &third.cache), ("list", &second.list, &third.list)] {
+        for (n, a, b) in [("lex", &second.lex, &third.lex), ("decl", &second.decl, &third.decl), ("parse", &second.parse, &third.parse), ("tree", &second.tree, &third.tree), ("borrow", &second.borrow, &third.borrow), ("lower", &second.lower, &third.lower), ("opt", &second.opt, &third.opt), ("gen", &second.gen1, &third.gen1), ("gen2", &second.gen2, &third.gen2), ("link", &second.link, &third.link), ("cache", &second.cache, &third.cache), ("list", &second.list, &third.list)] {
             assert_eq!(a.code, b.code, "{n}");
             eprintln!("{n}: {} bytes, made with -O{level}", b.code.len())
         }
@@ -2612,7 +2617,7 @@ fn compiles_itself() {
     let third = last;
     // They make the same as those that the Rust version has made. The way that has to stay open
     // is from one -O2 compiler to the next.
-    let programs = ["lower", "parse", "decl", "gen2", "opt", "tku", "gen", "borrow", "list", "lex", "pack", "cache", "link", "ku"];
+    let programs = ["lower", "parse", "decl", "gen2", "opt", "tku", "gen", "borrow", "tree", "list", "lex", "pack", "cache", "link", "ku"];
     let next = std::sync::atomic::AtomicUsize::new(0);
     std::thread::scope(|s| for _ in 0..4 {
         s.spawn(|| while let Some(n) = programs.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
@@ -2640,7 +2645,7 @@ fn compiles_itself() {
     // As a command, twice: what was made the first time is taken by the one that it made too.
     let (ku, d) = whole_kit();
     let mut own = d.clone();
-    for (n, i) in [("ku-lex", &third.lex), ("ku-decl", &third.decl), ("ku-parse", &third.parse), ("ku-borrow", &third.borrow), ("ku-lower", &third.lower), ("ku-opt", &third.opt), ("ku-gen2", &third.gen2), ("ku-link", &third.link), ("ku-cache", &third.cache)] {
+    for (n, i) in [("ku-lex", &third.lex), ("ku-decl", &third.decl), ("ku-parse", &third.parse), ("ku-tree", &third.tree), ("ku-borrow", &third.borrow), ("ku-lower", &third.lower), ("ku-opt", &third.opt), ("ku-gen2", &third.gen2), ("ku-link", &third.link), ("ku-cache", &third.cache)] {
         own.insert(format!("usr/{n}"), i.code.clone());
     }
     let hello = std::fs::read(home().join("examples/files.ku")).unwrap();
@@ -2660,12 +2665,12 @@ fn compiles_itself() {
 /// Every function of the stages that comes back to itself asks for the stack on the way, and from
 /// one that asks to the next there is no more on it than the second number of `mem.start` says:
 /// `mem.stack` lies that much above the end of the memory. An interrupt puts 12 bytes there too.
-/// Not looked at: where a mistake is written (in ku-borrow that takes more, but there is a gap nobody
+/// Not looked at: where a mistake is written (in ku-tree that takes more, but there is a gap nobody
 /// uses, and nothing is made after it), and what a function that is a value uses.
 #[test]
 fn the_stack_is_asked_for() {
-    let mut ends: std::collections::BTreeSet<String> = ["range.", "panic.", "oops.begin"].map(String::from).into();
-    let names = ["parse", "decl", "gen2", "lower", "opt", "borrow", "gen", "lex", "cache", "link"];
+    let mut ends: std::collections::BTreeSet<String> = ["range.", "panic.", "oops.begin", "spot.where"].map(String::from).into();
+    let names = ["parse", "decl", "gen2", "lower", "opt", "borrow", "tree", "gen", "lex", "cache", "link"];
     for (f, t) in names.iter().flat_map(|n| sources(n)) {
         for l in t.lines().filter(|l| l.contains("-> !")) {
             if let Some(n) = l.trim_start_matches("pub ").strip_prefix("fn ") { ends.insert(format!("{f}.{}", n.split('(').next().unwrap())); }

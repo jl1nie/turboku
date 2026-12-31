@@ -1,0 +1,26 @@
+// What ku-tree has found out about nodes, from its put.ku. Nodes of one type count as one global.
+use os
+use disk
+
+const GIVERS: u8 = 8
+const NODES: u8 = 32
+const OWN: usize = usize(GIVERS) * 2 + 1
+const KNOWN: usize = OWN + usize(NODES) * 2
+const LED: u8 = 12              // a Shared, with the number of what it leads to in the other bits
+var known: [KNOWN]u8
+pub fn load(path: []u8) {
+    var f = disk.open(path)
+    disk.read(&mut f, &mut known)
+    let _ = os.unlink(path)
+}
+pub fn count() -> u8 { return known[0] }
+// What gives the memory of nodes.
+pub fn giver(i: u8) -> u16 { return u16(known[1 + usize(i) * 2]) << 8 | u16(known[2 + usize(i) * 2]) }
+pub const MOST: u8 = GIVERS
+// Of a type as it is written, for where that leads: a bit for each of those that it is from, itself or, with `far`,
+// with all that its fields lead to.
+pub fn from_of(t: u8, far: bool) -> u8 {
+    if t & LED != LED { return 0 }
+    let i = usize(t & 3 | t >> 2 & 28)
+    return known[OWN + if far { usize(NODES) + i } else { i }]
+}

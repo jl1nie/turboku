@@ -54,9 +54,7 @@ fn main(args: [][]u8) -> u8 {
         looks.all(args)
         for k in 4..args.len { if next.at(args, k) { next.go(args, k) } }
         con.putn(looks.free)
-        con.write(" bytes were free, ")
-        con.putn(looks.trees)
-        con.write(" for the trees\n")
+        con.write(" bytes were free\n")
         return 0
     }
     if args.len < 5 {

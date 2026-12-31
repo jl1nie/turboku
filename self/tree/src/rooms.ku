@@ -1,0 +1,4 @@
+// How much of a file is in memory at once. Each stage says it for itself: a call of the system
+// takes FUZIX as long as thousands of instructions.
+pub const IN: u16 = 128
+pub const OUT: u8 = 96          // of each of the three files with code

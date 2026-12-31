@@ -40,7 +40,6 @@ var facts: []u16                // of each function: HEAD with its number, and i
 var ids: u16
 var symbols: u16
 pub var free: u16               // what ku-borrow would say of its memory
-pub var trees: u16
 var givers: [8]u16
 fn read(path: []u8) {
     files.open(&mut files.refs, path)
@@ -66,7 +65,6 @@ fn read(path: []u8) {
     ids = word()
     symbols = word()
     free = word()
-    trees = word()
     files.close(&mut files.refs)
     places = mem.numbers(usize(ids))
     for x in &mut places { x.* = 0 }

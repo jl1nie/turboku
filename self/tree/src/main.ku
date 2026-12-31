@@ -1,4 +1,11 @@
-// The first half of this stage: trees with types, from what ku-parse had in memory.
+// Between ku-parse and ku-borrow: trees with types, from what ku-parse had in memory.
+//
+//     ku-tree IN TOKENS TREES OUT [FOR ku-borrow...]
+//
+// OUT is where mistakes go. In IN, which nobody needs any more, comes what is known of nodes. With something behind
+// these, ku-borrow is next and gets all of it: its name need not be among the arguments, for which there is little room.
+use con
+use next
 use mem
 use say
 use os
@@ -11,8 +18,8 @@ use oops
 use catch
 use put
 use image
-use names
 
+var text: [128]u8              // the name of what is at hand
 var letter: u8
 var symbol: Option<Shared<sy.Sym>>
 var body: Option<Shared<fr.St>>
@@ -30,8 +37,8 @@ fn record() {
     let s = sy.of(load.word())
     symbol = Some(s)
     let n = load.num()
-    load.bytes(&mut names.text[..n])
-    put.called = names.text[..n]
+    load.bytes(&mut text[..n])
+    put.called = text[..n]
     put.takes = load.word()
     if letter != 'F' { return }
     spot.file = sy.file(s)
@@ -55,18 +62,34 @@ fn first() {
     }
 }
 var used: u16                   // the number of symbols before those that only unused functions have
-pub fn make(from: []u8, tokens: []u8, to: []u8) {
+fn borrow(args: [][]u8) -> ! {
+    var all: [64][]u8
+    all[0] = args[0]
+    all[1] = "--"
+    all[2] = "*borrow"
+    for i in 1..args.len { all[i + 2] = args[i] }
+    next.go(all[..args.len + 2], 1)
+}
+fn main(args: [][]u8) -> u8 {
+    if args.len < 5 {
+        con.write("ku-tree IN TOKENS TREES OUT [FOR ku-borrow...]\n")
+        return 1
+    }
+    // A little less than ku-parse leaves for the stack: what that has ends lower.
+    mem.start(1344, 150)
+    oops.me = args[0]
+    oops.out = args[4]
     // Only for the texts of names.
-    let Ok(f) = os.open(tokens, os.READ) else { say.bad("cannot open the tokens") }
+    let Ok(f) = os.open(args[2], os.READ) else { say.bad("cannot open the tokens") }
     spot.tokens = Some(f)
-    load.open(from)
+    load.open(args[1])
     let high = load.word()
     let at = u32(high) << 16 | u32(load.word())
     let begin = load.here()
     load.go(at)
     all_common()
     load.go(begin)
-    file.start(to)
+    file.start(args[3])
     file.word(0)
     put.spell(spot.name_of(1))
     oops.caught = true
@@ -107,8 +130,16 @@ pub fn make(from: []u8, tokens: []u8, to: []u8) {
             _ => put.function(s, body)
         }
     }
-    let _ = os.unlink(from)
-    if oops.count != 0 { oops.finish() }
+    load.close()
+    if oops.count != 0 {
+        let _ = os.unlink(args[1])
+        oops.finish()
+    }
     file.byte(0)
     file.closes(file.ids, used, 4)
+    put.known(args[1])
+    if args.len > 5 { borrow(args) }
+    con.putn(u16(mem.least))
+    con.write(" bytes were free\n")
+    return 0
 }

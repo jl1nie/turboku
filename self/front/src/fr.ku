@@ -1,4 +1,4 @@
-// Trees as ku-parse makes them (its make.ku) and ku-borrow writes them (its put.ku).
+// Trees as ku-parse makes them (its make.ku) and ku-tree writes them (its put.ku).
 use mem
 use sy
 

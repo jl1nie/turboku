@@ -14,7 +14,7 @@ use event
 use facts
 use deeds
 use room
-use put
+use types
 
 // ---- mistakes ----
 // The first one of a function, by its line, is said once all is known.
@@ -748,7 +748,7 @@ fn goes_with(i: u16, v: Shared<event.Var>, m: Shared<event.Mark>, d: Shared<even
     let far = d.mask & FAR
     let by = goes_to(ev(i), v, m, far)
     if by == 0xffff { return false }
-    let from = put.from_of(v.ty, far != 0)
+    let from = types.from_of(v.ty, far != 0)
     // Whether it is wrong is known when all functions are.
     if from != 0 && after(i, v) {
         noted(2, m.lent, u16(from), v.name, d.line, 0)
