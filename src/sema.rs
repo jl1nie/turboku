@@ -1935,6 +1935,9 @@ impl<'a> FnCx<'a> {
             {
                 return err(e.line, if *m { "what gets this may change it; write &mut in front" } else { "this is only read; write & alone in front" });
             }
+            if *m && matches!(e.k, TEK::Slice(..) | TEK::Do(..)) && matches!(have, Ty::Slice(_, false)) {
+                return err(e.line, "what gets this may change it; write &mut in front");
+            }
             let x = match self.as_slice(&e, t)? {
                 Some(x) => x,
                 None if self.unify(&have, &w) => e,
@@ -3031,6 +3034,7 @@ impl<'a> FnCx<'a> {
                     }
                     if n == "replace" {
                         let [p, v] = &args[..] else { return err(line, "replace takes a place and its new value") };
+                        let EK::AddrMut(p) = &p.k else { return err(p.line, "replace changes this; write &mut in front") };
                         let p = self.expr(p)?;
                         self.writable(&p)?;
                         self.mark_place(&p);
@@ -3189,6 +3193,14 @@ impl<'a> FnCx<'a> {
             EK::Addr(a) | EK::AddrMut(a) => {
                 let change = matches!(e.k, EK::AddrMut(_));
                 let a = self.expr(a)?;
+                if change
+                    && !a.place()
+                    && let Ty::Slice(t, _) = self.res(&a.ty)
+                {
+                    // &mut x[a..b]: a part to write through; without it, it is one to read.
+                    self.all_change(&a)?;
+                    return Ok(TE { ty: Ty::Slice(t, true), ..a });
+                }
                 if !a.place() {
                     return err(line, "& needs something in memory");
                 }
