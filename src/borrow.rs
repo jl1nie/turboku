@@ -1781,6 +1781,7 @@ fn look(m: &Make, start: State, inner: bool) {
     let twice = std::cell::RefCell::new(vec![]);
     let mut said: HashSet<(u32, String)> = HashSet::new();
     let mut tell = |line: u32, text: String| {
+        if !crate::safe::old() { return }
         if said.insert((line, text.clone())) {
             f.cx.view(line, text)
         }
@@ -2029,7 +2030,7 @@ pub(crate) fn over(cx: &Cx) -> Vec<Error> {
             }
         }
     }
-    for (file, line, text, f) in &w.twice {
+    for (file, line, text, f) in w.twice.iter().filter(|_| crate::safe::old()) {
         let (mut seen, mut todo, mut some) = (HashSet::new(), vec![*f], false);
         while let Some(f) = todo.pop() {
             if !seen.insert(f) {
@@ -2047,7 +2048,7 @@ pub(crate) fn over(cx: &Cx) -> Vec<Error> {
             out.push(Error { line: *line, msg: text.clone(), file: Some(file.clone()), more: vec![] })
         }
     }
-    for (file, line, name, r, g) in &w.over {
+    for (file, line, name, r, g) in w.over.iter().filter(|_| crate::safe::old()) {
         let sets = reach(*g);
         let Some(x) = of(*r).into_iter().find(|x| sets.contains(x)) else { continue };
         if out.iter().any(|e| e.line == *line && e.file.as_ref() == Some(file)) {

@@ -337,6 +337,7 @@ pub(crate) struct Cx {
     /// Mistakes with views, of the function at hand.
     pub found: std::cell::RefCell<Vec<crate::Error>>,
     pub flows: std::cell::RefCell<crate::borrow::Flows>,
+    pub(crate) safe: std::cell::RefCell<crate::safe::calls::Flows>,
     /// Nesting of layouts, to stop at types that contain themselves.
     depth: std::cell::Cell<u32>,
 }
@@ -716,6 +717,7 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
     }
     crate::Error::all(wrong)?;
     viewed.extend(crate::borrow::over(cx));
+    if !crate::safe::old() { viewed.extend(crate::safe::calls::check(cx)) }
     crate::Error::all(viewed)?;
     funcs.append(&mut cx.closures);
     // Calls through values are numbered after the last function.
@@ -1667,7 +1669,7 @@ impl<'a> FnCx<'a> {
             }
         }
         c.plain_words(&mut body);
-        crate::stays::check(c, &mut body)?;
+        if crate::safe::old() { crate::stays::check(c, &mut body)? }
         let me = c.cx.fn_ids[&f.name];
         crate::borrow::check(c, &mut body, me, f.line);
         let whole = {

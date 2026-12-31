@@ -13,7 +13,7 @@
 use crate::ast::BinOp;
 use crate::ir::V;
 use crate::safe::own::{self, Act, Plan};
-use crate::safe::trace::trace;
+use crate::safe::trace::{Trace, trace};
 use crate::sema::{FnCx, LVar, TE, TEK, TS, Ty, subst};
 use crate::{Res, err};
 use std::collections::HashMap;
@@ -30,10 +30,11 @@ pub(crate) fn check(f: &mut FnCx, body: &mut Vec<TS>, me: usize) -> Res<Vec<bool
         points = p.points
     }
     let mut plan = Plan::default();
-    own::check(f, &trace(f, body), 0, &mut plan)?;
-    for n in 0..f.clos.len() {
-        own::check(f, &trace(f, &f.clos[n].body), n + 1, &mut plan)?
-    }
+    let bodies: Vec<Trace> = std::iter::once(&*body).chain(f.clos.iter().map(|c| &c.body)).map(|b| trace(f, b)).collect();
+    let owned = bodies.iter().enumerate().try_for_each(|(n, t)| own::check(f, t, n, &mut plan));
+    if std::env::var("KU_TRACE").is_ok_and(|w| w == f.cx.fn_name(me)) { for t in &bodies { for (i, e) in t.evs.iter().enumerate() { eprintln!("{i} {} {:?} -> {:?}", e.line, e.what, e.to) } } }
+    if !crate::safe::old() { crate::safe::views::all(f, &bodies, me, &plan) }
+    owned?;
     let Plan { acts, whole } = plan;
     // What drops a type would call itself without an end.
     if let Some(v) = acts.values().flatten().find_map(|a| match a { Act::Drop(v) | Act::DropIf(_, v) if f.vars[*v].param && f.vars[*v].level == 0 => Some(*v), _ => None }.filter(|v| matches!(f.res(&f.vars[*v].ty), Ty::Struct(i, _) if f.cx.structs[i].drop == Some(me)))) {

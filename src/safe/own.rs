@@ -128,7 +128,7 @@ impl Own<'_, '_> {
                     return err(self.gave[v].0, format!("'{}' is given away behind && or ||, which may not happen; use an if of its own", self.name(v)));
                 }
             }
-            Do::Join | Do::Head | Do::Begin(_) | Do::Def(..) | Do::Put(..) | Do::Swap(..) | Do::Fill(..) | Do::Look(_) | Do::Aim(_) | Do::Tag(_) | Do::Change(_) | Do::Open(..) | Do::Call(..)
+            Do::Join | Do::Head | Do::Begin(_) | Do::Def(..) | Do::Put(..) | Do::Swap(..) | Do::Fill(..) | Do::Look(..) | Do::Aim(_) | Do::Tag(_) | Do::Change(_) | Do::Open(..) | Do::Call(..)
             | Do::Drop(_) | Do::End(_) | Do::Turn(_) | Do::Fail(_) | Do::Return(_) | Do::Point(_) => (),
         }
         let all = self.join(&ways);
@@ -270,7 +270,7 @@ impl Own<'_, '_> {
                 }
                 self.at(s, p, e)
             }
-            Part::New => Ok(()),
+            Part::New | Part::Code(_) => Ok(()),
         }
     }
     /// Somebody has this value now.
@@ -324,7 +324,7 @@ impl Own<'_, '_> {
                 self.lands(s, *t);
                 self.at(s, p, e)?
             }
-            Do::Look(p) => self.at(s, p, e)?,
+            Do::Look(p, _) => self.at(s, p, e)?,
             Do::Tag(p) => {
                 // What is taken apart behind it is no second use.
                 let used = self.used.clone();
