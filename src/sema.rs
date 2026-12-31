@@ -4237,8 +4237,12 @@ impl<'a> FnCx<'a> {
     /// The result counts as a literal: it must fit the type in the end, and makes that
     /// type large enough. With a type, what is too much is cut off, as when it runs.
     fn fold(&mut self, op: BinOp, x: i64, y: i64, ty: Ty, line: u32) -> Res<TE> {
-        let v = worked(op, x, y);
+        let mut v = worked(op, x, y);
         if !matches!(self.res(&ty), Ty::Var(_)) {
+            if op == BinOp::Mul {
+                // The low bits are right, however large it gets.
+                v = x.wrapping_mul(y)
+            }
             return Ok(TE { k: TEK::Int(self.res(&ty).cut(v)), ty, line });
         }
         if !(i32::MIN as i64..=u32::MAX as i64).contains(&v) {
