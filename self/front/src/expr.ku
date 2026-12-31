@@ -207,7 +207,7 @@ pub fn closure(t: u8, lend: bool) -> Shared<fr.Node> {
     return make.node(fr.PAIR, sy.make(sy.CLO, t, 0, 0), at, f)
 }
 // A function that is a value.
-fn call_value(e: Shared<fr.Node>) -> Shared<fr.Node> {
+pub fn call_value(e: Shared<fr.Node>) -> Shared<fr.Node> {
     let t = make.typed(e)
     var f = t
     if sy.k(t) == sy.CLO { f = sy.to(t) }
@@ -311,7 +311,7 @@ fn replaced(a: Shared<fr.Node>, l: &mut make.List) -> Shared<fr.Node> {
 }
 var lending: bool               // what comes is lent on
 // One that is a part of the language.
-fn builtin(n: u16) -> Shared<fr.Node> {
+pub fn builtin(n: u16) -> Shared<fr.Node> {
     lex.left()
     var l = make.List(None, None)
     let a = if n == token.REPLACE { marked(sy.WRITE) } else { expr() }
@@ -377,13 +377,13 @@ fn name(n: u16) -> Shared<fr.Node> {
     if let Some(s) = syms.known(n) { return symbol(s) }
     if let Some(e) = ops.owner(n) { return build(e, n) }
     if n > token.REPLACE { spot.wrong(why.IS_NOT_DEFINED, n) }
-    return builtin(n)
+    return make.builtin(n)
 }
 // What print and format write, of the function at hand; `put` asks for the calls.
 pub struct Show { next: Option<Shared<Show>>, of: Shared<fr.Node>, line: u16 } new mem.take
 pub var shows: Option<Shared<Show>>
 // print and format: a call for each text and each value.
-fn written(into: bool) -> Shared<fr.Node> {
+pub fn written(into: bool) -> Shared<fr.Node> {
     var l = make.List(None, None)
     let bytes = ops.bytes_as(0)
     var to = make.nothing_at_all()
@@ -478,7 +478,7 @@ fn primary() -> Shared<fr.Node> {
         token.NUM | token.TRUE | token.FALSE => {}
         token.NULL => spot.bad(why.THERE_IS_NO_NULL)
         token.STR => return ops.text()
-        token.PRINT | token.FORMAT => return written(t == token.FORMAT)
+        token.PRINT | token.FORMAT => return make.printed(t == token.FORMAT)
         token.SIZEOF => {
             lex.next()
             lex.left()
@@ -532,7 +532,7 @@ fn member(x: Shared<fr.Node>, n: u16) -> Shared<fr.Node> {
     if make.kind(a) == sy.PTR { a = make.deref(a) }
     let t = make.typed(a)
     let k = sy.k(t)
-    if k == sy.LIST { return list_call(a, n) }
+    if k == sy.LIST { return make.asked(a, n) }
     let node = k == sy.ENUM && sy.is_node(t)
     if k != sy.STRUCT && !node { spot.wrong(why.IS_ASKED_OF, n) }
     let s = sy.sym(t)
@@ -553,7 +553,7 @@ fn member(x: Shared<fr.Node>, n: u16) -> Shared<fr.Node> {
     spot.wrong(why.IS_NOT_IN_THAT_STRUCT, n)
 }
 // push, pop and clear.
-fn list_call(a: Shared<fr.Node>, what: u16) -> Shared<fr.Node> {
+pub fn list_call(a: Shared<fr.Node>, what: u16) -> Shared<fr.Node> {
     if what < token.PUSH || what > token.CLEAR { spot.bad(why.A_LIST_HAS) }
     let t = make.typed(a)
     let of = sy.to(t)
@@ -682,7 +682,7 @@ pub fn unary() -> Shared<fr.Node> {
                 lex.next()
                 e = brackets(e)
             }
-            '(' => e = call_value(e)
+            '(' => e = make.called(e)
             '?' => {
                 lex.next()
                 e = make.pass_on(e)

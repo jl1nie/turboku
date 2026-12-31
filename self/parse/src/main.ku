@@ -78,6 +78,10 @@ fn main(args: []mut *u8) -> u8 {
     make.pass_on = take.pass_on
     make.bound = expr.let_
     make.closure = expr.closure
+    make.called = expr.call_value
+    make.builtin = expr.builtin
+    make.printed = expr.written
+    make.asked = expr.list_call
     file.start(args[3])
     file.word(0)
     spot.file = 1

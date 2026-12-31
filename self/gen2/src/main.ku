@@ -30,8 +30,18 @@ fn data(sym: u16, old: bool) {
         } else { for i in 0..n { obj.byte(load.byte()) } }
     }
 }
+// "-w" for ku-cache, and what this program is: a letter for each 4 bits. So it does not have to read it.
+var kept: [15]u8
+fn told(sum: &[3]u16) {
+    kept[0] = '-'
+    kept[1] = 'w'
+    for i in 0..12 { kept[i + 2] = 'a' + (u8(sum[i >> 2] >> (i & 3) * 4) & 15) }
+}
 fn main(args: []mut *u8) -> u8 {
     if args.len < 3 { say.bad("ku-gen2 IN OUT") }
+    // Before a variable changes.
+    var sum: [3]u16
+    next.sum(&mut sum, &kept[0])
     mem.start(1279, 141)
     gen.start()
     load.open(args[1])
@@ -79,7 +89,13 @@ fn main(args: []mut *u8) -> u8 {
     load.close()
     if main == 0xffff { say.bad("there is no fn main") }
     obj.end(main, gives)
-    if next.at(args, 3) { next.go(args, 3) }
+    if next.at(args, 3) {
+        if args.len > 6 && str.eq(str.from(args[6]), "-w") {
+            told(&sum)
+            args[6] = &kept[0]
+        }
+        next.go(args, 3)
+    }
     con.putn(u16(mem.least))
     con.write(" bytes of the last stage were free\n")
     return 0

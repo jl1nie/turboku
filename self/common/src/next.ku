@@ -35,6 +35,21 @@ pub fn roomy(path: *u8) -> *u8 {
         i += 1
     }
 }
+// Tells one program from another: a sum over the words of this one, behind the first 16 bytes, where FUZIX has
+// something of its own, up to a variable. All is as it was in its file, or 0, until a variable changes.
+pub fn sum(to: &mut [3]u16, end: *u8) {
+    var x: u16 = 0
+    var y: u16 = 0
+    var p = 0x110 as *u16
+    while (p as usize) < end as usize {
+        x += p.*
+        y += x
+        p += 1
+    }
+    to[0] = x
+    to[1] = y
+    to[2] = u16(end as usize)
+}
 // Whether argument k is where that begins.
 pub fn at(args: []*u8, k: usize) -> bool { return k < args.len && args[k][0] == '-' && args[k][1] == '-' && args[k][2] == 0 }
 // The same with None at the end, for the program that starts them all.

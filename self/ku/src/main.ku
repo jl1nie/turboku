@@ -139,7 +139,7 @@ fn stages(out: *u8, name: *u8, inside: *u8, lib: *u8) {
     // What was made of the same functions the last time is in OUT.o.
     if level == 2 {
         // There are no lines in that.
-        if !listed { three("*cache", tree, "-r") }
+        if !listed && os.is_there(str.from(paths.two(out, ".o"))) { three("*cache", tree, "-r") }
         three("*gen2", tree, "*")
         if !listed { three("*cache", tree, "-w") }
     } else { three("*gen", tree, "*") }

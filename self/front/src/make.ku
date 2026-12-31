@@ -436,7 +436,8 @@ pub var expr: fn() -> Shared<fr.Node> = no_expr
 pub var stmt: fn(&mut List) = no_stmt
 pub var block: fn() -> Option<Shared<fr.St>> = no_block
 pub var value: fn(u8) -> Shared<fr.Node> = no_value
-// The same for what no constant has: a step of a chain, `?`, `let`, and a closure.
+// The same for what no constant has: a step of a chain, `?`, `let`, and a closure; a call of a value, a
+// function that every program has, `print` and `format`, and what a list is asked for.
 pub var step: fn(Shared<fr.Node>, u8) -> Shared<fr.Node> = no_step
 pub var pass_on: fn(Shared<fr.Node>) -> Shared<fr.Node> = no_way_on
 pub var bound: fn(bool) -> Shared<fr.Node> = no_name
@@ -445,6 +446,12 @@ fn no_step(e: Shared<fr.Node>, n: u8) -> Shared<fr.Node> { return no_expr() }
 fn no_way_on(e: Shared<fr.Node>) -> Shared<fr.Node> { return no_expr() }
 fn no_name(alone: bool) -> Shared<fr.Node> { return no_expr() }
 fn no_closure(t: u8, lend: bool) -> Shared<fr.Node> { return no_expr() }
+pub var called: fn(Shared<fr.Node>) -> Shared<fr.Node> = no_way_on
+pub var builtin: fn(u16) -> Shared<fr.Node> = no_word
+pub var printed: fn(bool) -> Shared<fr.Node> = no_name
+pub var asked: fn(Shared<fr.Node>, u16) -> Shared<fr.Node> = no_answer
+fn no_word(n: u16) -> Shared<fr.Node> { return no_expr() }
+fn no_answer(e: Shared<fr.Node>, n: u16) -> Shared<fr.Node> { return no_expr() }
 // What ku-decl does for a name whose turn has not come. For ku-parse all are READY, but for those with
 // a mistake, which was told: what uses one of them is left out.
 pub var now: fn(Shared<sy.Sym>) = left_out

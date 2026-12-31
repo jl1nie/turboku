@@ -2,7 +2,8 @@
 //
 //     ku-cache OUT.k2 -r      from that and OUT.o makes OUT.k3: functions that ku-gen2 has translated
 //                        before are there with their code
-//     ku-cache OUT.k2 -w      from that and what ku-gen2 made of it: the new OUT.o
+//     ku-cache OUT.k2 -w      from that and what ku-gen2 made of it: the new OUT.o; behind the -w ku-gen2
+//                        has put what it is, see next.sum
 //
 // OUT.o has all functions of the program with their trees, as ku-gen2 got them, and their code.
 // Symbols have names there, and numbers of its own. A function is the same as before when
@@ -11,7 +12,7 @@
 // expected there is no OUT.o, or it is not used, and all is translated.
 //
 //     'O' 'K', the form, the level, how calls go (0: as in SPEC 9)
-//     4 bytes: a sum over ku-gen2
+//     6 bytes: a sum over ku-gen2, and up to which address
 //     4 bytes: where the symbols are
 //     for each function its tree, from what comes behind the name on, and its code: runs of
 //         bytes with their length (1 to 253) before them, 255 with a symbol and two bytes
@@ -28,10 +29,10 @@ use names
 use walk
 use str
 
-const FORM: u8 = 1
-const HEAD: u16 = 13
+const FORM: u8 = 2
+const HEAD: u16 = 15
 var head: [HEAD]u8
-var sum: [2]u16
+var sum: [3]u16
 var path: [84]u8
 // Puts a name there; gives how long it is.
 fn kept(s: *u8) -> usize {
@@ -51,22 +52,38 @@ fn named(out: *u8, end: []u8) -> *u8 {
     path[k] = 0
     return &path[0]
 }
-// Another ku-gen2 may translate in another way.
-fn sum_up(me: *u8) -> bool {
+// Another ku-gen2 may translate in another way. The same sum as next.sum there, up to the same address.
+fn sum_up(me: *u8, end: u16) -> bool {
     kept(me)
     next.beside(&path[0], "ku-gen2")
     if !files.open(&mut files.a, &path[0]) { return false }
     var x: u16 = 0
     var y: u16 = 0
+    // Where it lies, from its first byte on, and what is left behind the 16 that do not count.
+    var from: usize = 16
+    var left = end - 0x110 + 1 >> 1
     while files.fill(&mut files.a) {
-        for i in 0..files.a.n {
-            x += u16(files.a.buf[i])
+        let b = files.a.buf[..files.a.n]
+        for i in (from..b.len).step_by(2) {
+            if left == 0 { break }
+            left -= 1
+            x += u16(b[i]) << 8
+            if i + 1 < b.len { x += u16(b[i + 1]) }
             y += x
         }
+        from = 0
     }
     files.close(&mut files.a)
+    // Behind the file there are zeros.
     sum[0] = x
-    sum[1] = y
+    sum[1] = y + x * left
+    sum[2] = end
+    return true
+}
+// ku-gen2 says what it is, behind the -w: a letter for each 4 bits.
+fn is_told(s: []u8) -> bool {
+    if s.len != 14 { return false }
+    for i in 0..12 { sum[i >> 2] = sum[i >> 2] >> 4 | u16(s[i + 2] - 'a') << 12 }
     return true
 }
 fn put_head(k: u8, x: u16) {
@@ -81,6 +98,7 @@ fn make_head() {
     head[4] = 0
     put_head(5, sum[0])
     put_head(7, sum[1])
+    put_head(9, sum[2])
 }
 fn begin(f: &mut files.In) -> u16 {
     files.word(&mut f)
@@ -102,10 +120,16 @@ fn learn() {
         } else { walk.other(k) }
     }
 }
+// Whether OUT.o was made with the same ku-gen2.
+fn is_ours(me: *u8) -> bool {
+    make_head()
+    for i in 0..5 { if files.byte(&mut files.b) != head[i] { return false } }
+    let x = files.word(&mut files.b)
+    let y = files.word(&mut files.b)
+    return sum_up(me, files.word(&mut files.b)) && x == sum[0] && y == sum[1]
+}
 // Finds those of OUT.o among them.
 fn meet() -> bool {
-    for i in 0..5 { if files.byte(&mut files.b) != head[i] { return false } }
-    if files.word(&mut files.b) != sum[0] || files.word(&mut files.b) != sum[1] { return false }
     let h = files.word(&mut files.b)
     files.go(&mut files.b, h, files.word(&mut files.b))
     names.start_old(files.word(&mut files.b))
@@ -126,7 +150,6 @@ fn meet() -> bool {
 }
 // OUT.o is open already.
 fn choose(out: *u8) -> bool {
-    make_head()
     if !files.open(&mut files.a, named(out, "k2")) { say.bad("cannot open the file between the stages") }
     let count = begin(&mut files.a)
     names.start(count)
@@ -307,8 +330,8 @@ fn write(out: *u8) -> bool {
         }
     }
     if !names.enough { return false }
-    put_head(9, files.high)
-    put_head(11, files.low)
+    put_head(11, files.high)
+    put_head(13, files.low)
     files.put_word(count)
     for i in 0..count {
         let s = &names.all[i]
@@ -335,13 +358,12 @@ fn main(args: []mut *u8) -> u8 {
     }
     mem.start(3840, 270)
     let out = args[1]
-    let after = str.eq(str.from(args[2]), "-w")
-    // It takes a while to add up ku-gen2. Before it that is only needed when there is an OUT.o.
-    let good = (after || files.open(&mut files.b, named(out, "o"))) && sum_up(args[0])
+    let how = str.from(args[2])
+    let after = str.starts(how, "-w")
     if after {
-        if !good || !write(out) { files.remove(named(out, "o")) }
+        if !is_told(how) || !write(out) { files.remove(named(out, "o")) }
         files.remove(named(out, "k3"))
-    } else if good && choose(out) && next.at(args, 3) && args.len > 5 {
+    } else if files.open(&mut files.b, named(out, "o")) && is_ours(args[0]) && choose(out) && next.at(args, 3) && args.len > 5 {
         // ku-gen2 reads that one then.
         args[5] = "*.k3"
     }
