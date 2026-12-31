@@ -50,12 +50,12 @@ pub const WRONG: &[(&str, &str, &str)] = &[
     ("print(\"{g == 1:c}\")", "", "for integers"),
     ("print(g)", "", "text with the values"),
     ("format(\"{g}\")", "", "expected"),
-    ("let t = format(&g, \"{g}\")", "", "expected []mut u8"),
+    ("let t = format(&mut g, \"{g}\")", "", "expected []mut u8"),
     ("var a: [3]u8\n return a[..]", "[]u8", "the address of 'a'"),
     ("let n: u8 = 1\n return &n", "*u8", "the address of 'n'"),
     ("let n: u8 = 1\n return Some(&n)", "Option<*u8>", "the address of 'n'"),
     ("var a: [3]u8\n let s = a[1..]\n return s", "[]u8", "the address of 'a'"),
-    ("var a: [8]u8\n return format(&a, \"{g}\")", "[]u8", "the address of 'a'"),
+    ("var a: [8]u8\n return format(&mut a, \"{g}\")", "[]u8", "the address of 'a'"),
     ("var a: [8]u8\n last = &a", "", "a global would keep the address of 'a'"),
     ("let n: u8 = 1\n where = Some(&n)", "", "a global would keep the address of 'n'"),
 ];
@@ -249,10 +249,12 @@ pub fn texts(seed: u64) -> (String, String) {
                     let zero = wide > 0 && r.yes(40);
                     let z = if zero { "0" } else { "" };
                     let hex = k < 4;
-                    let x = if hex { format!("{:X}", v & ((1 << bits) - 1)) } else { v.unsigned_abs().to_string() };
+                    // x writes small letters, X large ones.
+                    let large = v & 1 == 0;
+                    let x = if hex && large { format!("{:X}", v & ((1 << bits) - 1)) } else if hex { format!("{:x}", v & ((1 << bits) - 1)) } else { v.unsigned_abs().to_string() };
                     let minus = v < 0 && !hex;
                     let dash = if minus { "-" } else { "" };
-                    text += &format!("{{v{i}{}{z}{w}{}}}", if hex || wide > 0 { ":" } else { "" }, if hex { "x" } else { "" });
+                    text += &format!("{{v{i}{}{z}{w}{}}}", if hex || wide > 0 { ":" } else { "" }, if hex && large { "X" } else if hex { "x" } else { "" });
                     out += &if zero { format!("{dash}{x:0>w$}", w = wide.saturating_sub(minus as usize)) } else { format!("{:>wide$}", format!("{dash}{x}")) }
                 }
             }
@@ -270,7 +272,7 @@ pub fn texts(seed: u64) -> (String, String) {
         out.pop();
         let text = t.trim().strip_prefix("print(").unwrap().replace("\\n\")", "\")");
         out.truncate(if n > 0 { n - 1 } else { 0 });
-        writeln!(s, "    let t{i} = format(room[..{n}], {text}\n    print(\"[{{t{i}}}] {{t{i}.len}}\\n\")").unwrap();
+        writeln!(s, "    let t{i} = format(&mut room[..{n}], {text}\n    print(\"[{{t{i}}}] {{t{i}.len}}\\n\")").unwrap();
         writeln!(want, "[{out}] {}", out.len()).unwrap()
     }
     (s + "}\n", want)
@@ -465,7 +467,7 @@ pub fn flights(seed: u64) -> String {
                         self.line(deep, &format!("if let Some(&{v}) = {o} {{"));
                         self.ways(deep, &format!("s += {v}.n\n}} else {{"))
                     } else {
-                        self.line(deep, &format!("match {o} {{\nSome(&mut {v}) => {{"));
+                        self.line(deep, &format!("match {o} {{\nSome(ref mut {v}) => {{"));
                         let e = self.owned(1);
                         self.line(deep + 1, &format!("s += {v}.n"));
                         self.line(deep + 1, &format!("{v} = {e}"));

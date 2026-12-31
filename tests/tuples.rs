@@ -38,5 +38,5 @@ fn mistakes() {
     assert!(wrong("let x: (u8, u8) = (1, 2, 3)").starts_with("expected (u8, u8), found ("));
     assert!(wrong("let x: (u8, u16) = (1, 2)\nlet y = x.2").ends_with("has no field '2'"));
     assert_eq!(wrong("let x = (1, 2, 3, 4, 5)"), "a tuple has two to four values; use a struct for more");
-    assert_eq!(wrong("let x = (1, 2)\nx.0 = 3"), "'x' does not change; declare it with let mut, or var for short");
+    assert_eq!(wrong("let x = (1, 2)\nx.0 = 3"), "'x' does not change; declare it with var (let mut), or write mut in front of its name in a pattern or a parameter");
 }

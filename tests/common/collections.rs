@@ -29,8 +29,8 @@ pub const SLICES: (&str, &[(&str, u16)]) = ("", &[
     ("return sum(\"ab\") + u16(\"four\".len) + sum(\"abc\"[1..])", 396),
     ("let p = &g\n return sum(p[1..4])", 9),
     ("return wide(&w, 1) + wide(w[1..3], 0)", 151),
-    ("var s: []mut u8 = g[1..5]\n s[0] = 100\n s = s[..2]\n return sum(s) + u16(g[1])", 203),
-    ("var n: u16 = 0\n for p in &g[1..3] { p.* *= 10 }\n for x in g { n += u16(x) }\n return n", 66),
+    ("var s: []mut u8 = &mut g[1..5]\n s[0] = 100\n s = &mut s[..2]\n return sum(s) + u16(g[1])", 203),
+    ("var n: u16 = 0\n for p in &mut g[1..3] { p.* *= 10 }\n for x in g { n += u16(x) }\n return n", 66),
     ("var n: u16 = 0\n for s in words { n = n * 10 + u16(s.len) }\n return n * 1000 + u16(words[1][3])", 48493),
 ]);
 /// Behind PRE, then the bodies.
@@ -54,7 +54,7 @@ pub const LISTS: (&str, &[(&str, u16)]) = ("", &[
     ("full.push(9)\n full[0] = 1\n let n = sum(&full)\n full.clear()\n return n * 10 + u16(full.len)", 180),
     ("var a: [..4]u16\n a.push(1000)\n a.push(200)\n let b = a\n a.push(1)\n return wide(&b, 0) + u16(b.len) + wide(&a, 0) + u16(a.len)", 2406),
     ("var a: [3][..4]u8\n a[1].push(5)\n a[note(1)].push(6)\n a[2].push(7)\n return (u16(a[1].len) * 10 + u16(a[0].len)) * 100 + sum(&a[1]) + sum(&a[2]) + log", 2019),
-    ("var a: [..4]u8 = []\n for x in g[..2] { a.push(x) }\n for p in &a { p.* += 1 }\n return sum(a[..]) * 10 + sum(a[1..])", 53),
+    ("var a: [..4]u8 = []\n for x in g[..2] { a.push(x) }\n for p in &mut a { p.* += 1 }\n return sum(a[..]) * 10 + sum(a[1..])", 53),
     ("l.push(1)\n l.push(u8(l.len) + 1)\n l.push(u8(note(4)))\n return sum(&l) * 10 + log", 74),
     ("var n: u16 = 0\n each(&g, |x| { if x & 1 == 1 { l.push(x) } })\n loop { match l.pop() { Some(x) => n = n * 10 + u16(x), None => break } }\n return n", 531),
 ]);
@@ -169,7 +169,7 @@ impl M {
                 if w == 0 { self.g[at] = v as u8 } else { self.room[at] = v as u8; if at < self.l.len() { self.l[at] = v as u8 } }
                 self.in_l = w == 1;
                 let of = format!("{}[{}..{}]", ["g", "l"][w as usize], self.s.1, self.s.2);
-                format!("it = {e}\n s = text[..]\n put({of}, {i}, u8(it))\n s = {of}")
+                format!("it = {e}\n s = text[..]\n put(&mut {of}, {i}, u8(it))\n s = {of}")
             }
             11 if self.r.n(3) == 0 => { let away = self.away(); self.l.clear(); format!("{away}l.clear()") }
             12 => {
@@ -206,7 +206,7 @@ impl M {
                 format!("if {e} < {e2} {{ {t} }} else {{ {f} }}")
             }
             15 => { let b: u16 = self.bytes().iter().map(|b| *b as u16).sum(); self.x = self.x.wrapping_add(b); "each(s, |b| { x += u16(b) })".into() }
-            16 => { let away = self.away(); for v in &mut self.l { *v = v.wrapping_add(1) } self.sync(); format!("{away}for p in &l {{ p.* += 1 }}") }
+            16 => { let away = self.away(); for v in &mut self.l { *v = v.wrapping_add(1) } self.sync(); format!("{away}for p in &mut l {{ p.* += 1 }}") }
             _ => { self.y ^= self.l.len() as u16; "y ^= u16(l.len)".into() }
         }
     }

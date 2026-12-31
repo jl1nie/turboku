@@ -12,7 +12,7 @@ fn note(n: u16) -> u16 { log = log * 31 + n
  return n }
 fn mk(n: u16, m: u16) -> P { log = log * 31 + 7
  return P(n, u8(m), n ^ m) }
-fn sum(p: P) -> u16 { log = log * 31 + p.c
+fn sum(mut p: P) -> u16 { log = log * 31 + p.c
  p.a += 1
  return p.a + u16(p.b) }
 fn two(p: P, q: u16, r: P) -> u16 { log = log * 31 + q
@@ -27,7 +27,7 @@ fn or(o: Option<u16>, d: u16) -> u16 { log = log * 31 + d
 struct W { h: u8, l: u8 }
 struct N { n: u16 }
 var gw: W
-fn wide(w: W, n: N) -> u16 { log = log * 31 + u16(w.l)
+fn wide(mut w: W, n: N) -> u16 { log = log * 31 + u16(w.l)
  w.h += 1
  return u16(w.h) * 256 + u16(w.l) + n.n }
 fn mw(n: u16) -> W { log = log * 31 + 3
@@ -177,7 +177,7 @@ fn program(seed: u64) -> (String, u16) {
     let mut r = R(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1);
     let mut m = M { log: 1, v: P(11, 22, 33), gp: P(44, 55, 66), x: 77 };
     let mut arr = [P(0, 0, 0); 4];
-    let mut s = format!("{PRE}fn at(i: u16) -> u16 {{ log = log * 31 + i\n return i }}\nfn f() -> u16 {{\n log = 1\n var x = 77\n var v = P(11, 22, 33)\n gp = P(44, 55, 66)\n for p in &arr {{ p.* = P(0, 0, 0) }}\n");
+    let mut s = format!("{PRE}fn at(i: u16) -> u16 {{ log = log * 31 + i\n return i }}\nfn f() -> u16 {{\n log = 1\n var x = 77\n var v = P(11, 22, 33)\n gp = P(44, 55, 66)\n for p in &mut arr {{ p.* = P(0, 0, 0) }}\n");
     for _ in 0..6 {
         match r.n(7) {
             0 | 1 => {

@@ -198,7 +198,7 @@ fn enums_and_match() {
     let shape = "enum S { Dot, Circle(u8), Rect(u8, u16) }\nfn area(s: *S) -> u16 { match s { Dot => return 0, Circle(r) => return u16(r) * 3, Rect(w, h) => return u16(w) * h } }\n";
     assert_eq!(value(&format!("{shape}fn f(n: u16) -> u16 {{ var s = Rect(7, n)\n let a = area(&s)\n s = Circle(5)\n return a + area(&s) + sizeof(S) }}"), &[100]), 700 + 15 + 4);
     // By value: the callee may change its copy only.
-    assert_eq!(value(&format!("{shape}fn g(s: S) -> u16 {{ s = Dot\n return area(&s) }}\nfn f(n: u16) -> u16 {{ let s = Rect(2, n)\n return g(s) + area(&s) }}"), &[50]), 100);
+    assert_eq!(value(&format!("{shape}fn g(mut s: S) -> u16 {{ s = Dot\n return area(&s) }}\nfn f(n: u16) -> u16 {{ let s = Rect(2, n)\n return g(s) + area(&s) }}"), &[50]), 100);
     // Alternatives, constants and '_' in integer matches.
     let m = "const K = 40\nfn f(n: u16) -> u16 { match n { 1 | 2 => return 5, K => return 6, _ => return 7 } }";
     assert_eq!([1, 2, 40, 3, 296].map(|n| value(m, &[n])), [5, 5, 6, 7, 7]);

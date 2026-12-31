@@ -1814,7 +1814,7 @@ fn marks_of_arenas() {
 #[test]
 fn mistakes_that_are_found_at_the_end() {
     let main = "use far\nfn main() { far.start() }\n";
-    let mark = "unsafe\nuse arena\nuse con\nstruct Num { v: u8, line: u16 } new tree\nvar trees: arena.Arena\nvar room: [100]u8\nfn tree(n: usize) -> *u8 { return arena.take(&trees, n) }\npub fn start() {\n trees = arena.new(&room)\n let m = arena.mark(&trees)\n let a = new Num(1, 3)\n arena.back(m)\n con.putn(a.line)\n}\n";
+    let mark = "unsafe\nuse arena\nuse con\nstruct Num { v: u8, line: u16 } new tree\nvar trees: arena.Arena\nvar room: [100]u8\nfn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }\npub fn start() {\n trees = arena.new(&room)\n let m = arena.mark(&mut trees)\n let a = new Num(1, 3)\n arena.back(m)\n con.putn(a.line)\n}\n";
     let many = |n: usize, last: &str| {
         let all = |f: &dyn Fn(usize) -> String| (0..n).map(f).collect::<String>();
         let vars = (0..8).map(|i| format!("var v{i}: u8\n")).collect::<String>();
@@ -1967,8 +1967,8 @@ fn behind_a_pointer() {
         "fn f(p: *[4]u8) -> u16 {\nlet s = p[1..3]\nreturn u16(s.len)\n}",
         "fn f(p: *u8) -> u16 {\nlet s = p[0..3]\nreturn u16(s.len)\n}",
         "fn f(p: *[..4]u8) -> u16 {\nlet s = p[..]\nreturn u16(s.len)\n}",
-        "fn f(p: *[4]u8) -> u16 {\nreturn take(p)\n}",
-        "fn f(p: *[..4]u8) -> u16 {\nreturn take(p)\n}",
+        "fn f(p: *[4]u8) -> u16 {\nreturn &mut take(p)\n}",
+        "fn f(p: *[..4]u8) -> u16 {\nreturn &mut take(p)\n}",
         "fn f(p: *[..4]u8) {\np.push(3)\n}",
         "fn f(p: *[..4]u8) {\np.clear()\n}",
         "fn f(p: *[..4]u8) -> u16 {\nif let Some(n) = p.pop() { return u16(n) }\nreturn 0\n}",
@@ -1984,12 +1984,12 @@ fn behind_a_pointer() {
         "fn f(p: &E) -> u16 {\nif let A(n) = p { return n }\nreturn 0\n}",
         "fn f(p: &[4]u8) -> u16 {\nlet s = p[..]\nreturn u16(s.len)\n}",
         "fn f(p: &mut [..4]u8) {\np.push(3)\n}",
-        "fn f() -> u16 {\nlet p = &g\nmatch p { A(n) => return n, B => return 0 }\n}",
+        "fn f() -> u16 {\nlet p = &mut g\nmatch p { A(n) => return n, B => return 0 }\n}",
         "fn f() -> u16 {\nlet p = &a\nlet s = p[..]\nreturn u16(s.len)\n}",
-        "fn f() -> u16 {\nreturn take(&a) + take(&l) + take(a[1..]) + take(\"abc\")\n}",
+        "fn f() -> u16 {\nreturn &mut take(&a) + take(&l) + take(a[1..]) + take(\"abc\")\n}",
         "fn f() {\nlet p = &l\np.push(3)\n}",
         "fn f(p: *[4]u8) -> u16 {\nreturn u16(p.len)\n}",
-        "fn f() -> u16 {\nlet p = &g\nlet s = format(&a, \"x\")\nreturn u16(s.len) + take(s[..1])\n}",
+        "fn f() -> u16 {\nlet p = &mut g\nlet s = format(&a, \"x\")\nreturn u16(s.len) + take(s[..1])\n}",
     ];
     let bad: Vec<String> = std::thread::scope(|s| {
         let all: Vec<_> = raw.iter().map(|b| (*b, true)).chain(safe.iter().map(|b| (*b, false))).collect();

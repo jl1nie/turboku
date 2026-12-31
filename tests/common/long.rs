@@ -90,7 +90,7 @@ impl M {
             11 => { let (s, x) = self.i(2); (self.l, self.n) = (x as i16, x as i8); format!("l = i16({s})\n n = i8(l)") }
             12 => { let (s, x) = self.u(2); self.g = self.g.wrapping_add(x); format!("g += {s}") }
             13 => { let (s, x) = self.u(2); self.arr[j] = self.arr[j].wrapping_sub(x); format!("arr[u8({j})] -= {s}") }
-            14 => { self.a = self.a.wrapping_add(3); self.b = self.a; "b = bump(&a)".into() }
+            14 => { self.a = self.a.wrapping_add(3); self.b = self.a; "b = bump(&mut a)".into() }
             _ => {
                 let (s, x) = self.cond();
                 let (t, y) = self.u(1);

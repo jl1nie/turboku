@@ -23,17 +23,17 @@ fn each_(s: []u8, f: &fn(u8)) { for c in s { f(c) } }
 pub const ALL: &[(&str, &str, &str)] = &[
     ("two formats", r#"var a: [8]u8
  var b: [8]u8
-let x = format(&a, "one")
- let y = format(&a, "two")
+let x = format(&mut a, "one")
+ let y = format(&mut a, "two")
  use_(x)
  use_(y)"#, "is used later"),
     ("in a loop, behind a pattern", r#"var a: [8]u8
-while let Some(s) = some(&a) && s.len != 0 { use_(s) }"#, ""),
+while let Some(s) = some(&mut a) && s.len != 0 { use_(s) }"#, ""),
     ("last use", r#"var a: [8]u8
  var b: [8]u8
-let x = format(&a, "one")
+let x = format(&mut a, "one")
  use_(x)
- let y = format(&a, "two")
+ let y = format(&mut a, "two")
  use_(y)"#, ""),
     ("write under view", r#"var a: [8]u8
  var b: [8]u8
@@ -52,7 +52,7 @@ let x = a[..3]
  use_(x)"#, ""),
     ("read under change", r#"var a: [8]u8
  var b: [8]u8
-let x: []mut u8 = &a
+let x: []mut u8 = &mut a
  print("{a[0]}")
  x[0] = 1"#, "is used later"),
     ("through a call", r#"var a: [8]u8
@@ -62,22 +62,22 @@ let x = tail(&a)
  use_(x)"#, "is used later"),
     ("from b, a changes", r#"var a: [8]u8
  var b: [8]u8
-let x = part(&a, &b)
+let x = part(&a, &mut b)
  a[0] = 1
  use_(x)"#, ""),
     ("from b, b changes", r#"var a: [8]u8
  var b: [8]u8
-let x = part(&a, &b)
+let x = part(&a, &mut b)
  b[0] = 1
  use_(x)"#, "is used later"),
     ("swap same", r#"var a: [8]u8
  var b: [8]u8
-swap(&b[0], &b[1])
+swap(&mut b[0], &mut b[1])
  var n: u8 = 1
- swap(&n, &n)"#, "is used later"),
+ swap(&mut n, &mut n)"#, "is used later"),
     ("format itself", r#"var a: [8]u8
  var b: [8]u8
-format(&a, "{a[..3]}")"#, "is used later"),
+format(&mut a, "{a[..3]}")"#, "is used later"),
     ("in a struct", r#"var a: [8]u8
  var b: [8]u8
 let x = boxed(&a)
@@ -113,16 +113,16 @@ var x: []u8 = a[..2]
 for c in a { a[1] = c }"#, "is used later"),
     ("for by address", r#"var a: [8]u8
  var b: [8]u8
-for p in &a { p.* = 1 }"#, ""),
+for p in &mut a { p.* = 1 }"#, ""),
     ("reborrow", r#"var a: [8]u8
  var b: [8]u8
-let x: []mut u8 = &a
+let x: []mut u8 = &mut a
  put(x, 1)
  put(x, 2)
  x[1] = 3"#, ""),
     ("reborrow used under", r#"var a: [8]u8
  var b: [8]u8
-let x: []mut u8 = &a
+let x: []mut u8 = &mut a
  let y = x[..2]
  x[0] = 1
  use_(y)"#, "is used later"),
@@ -137,16 +137,16 @@ var x: []u8 = ""
  use_(a)
  use_(b) }
 fn main() { var a: [8]u8
- f(&a) }"#, ""),
-    ("two mut parts of one mut", r#"!fn f(m: []mut u8) { let a: []mut u8 = m[..2]
- let b: []mut u8 = m[2..]
+ f(&mut a) }"#, ""),
+    ("two mut parts of one mut", r#"!fn f(m: []mut u8) { let a: []mut u8 = &mut m[..2]
+ let b: []mut u8 = &mut m[2..]
  a[0] = 1
  b[0] = 1 }
 fn main() { var a: [8]u8
- f(&a) }"#, "is used later"),
+ f(&mut a) }"#, "is used later"),
     ("format to a param itself", r#"!fn f(m: []mut u8) { format(m, "{m[..2]}") }
 fn main() { var a: [8]u8
- f(&a) }"#, "is used later"),
+ f(&mut a) }"#, "is used later"),
     ("fields apart", r#"!struct P { a: [4]u8, b: [4]u8 }
 fn main() { var p = zero()
  let x = p.a[..2]
@@ -172,7 +172,7 @@ fn zero() -> P { return pp }"#, "is used later"),
  return b[0] }
 fn set(b: &mut [8]u8, x: u8) { b[1] = x }
 fn main() { var a: [8]u8
- set(&a, next_(&a)) }"#, ""),
+ set(&mut a, next_(&mut a)) }"#, ""),
     ("let of an address", r#"var a: [8]u8
  var b: [8]u8
 let p = &a[0]
@@ -183,16 +183,16 @@ let p = &a[0]
 fn main() { var a: [3]u8
  f(&a) }"#, "only a view to read"),
     ("let array to write", r#"!let t: [3]u8 = [1, 2, 3]
-fn main() { put(&t, 1) }"#, "only a view to read"),
+fn main() { put(&mut t, 1) }"#, "does not change"),
     ("text to write", r#"put("abc", 1)"#, "only a view to read"),
     ("return of a buffer", r#"!fn temp(w: []u8, to: []mut u8) -> []u8 from to { return format(to, "{w}") }
 fn name() -> []u8 {
  var buf: [20]u8
- return temp("x", &buf) }
+ return temp("x", &mut buf) }
 fn main() { use_(name()) }"#, "this leads"),
     ("wrong from", r#"!fn temp(w: []u8, to: []mut u8) -> []u8 from to { return w }
 fn main() { var b: [4]u8
- use_(temp("x", &b)) }"#, "this leads"),
+ use_(temp("x", &mut b)) }"#, "this leads"),
     ("from without a view", r#"!fn size(w: []u8, to: []u8) -> u16 from to { return w.len + to.len }
 fn main() { let n = size("x", "y")
  assert(n == 2) }"#, "stands behind a result"),
@@ -204,7 +204,7 @@ fn main() { assert(at(2) == 'c' && "xyz"[0] == 'x') }"#, ""),
  assert(c == 0)"#, "outside the"),
     ("change of a letter", r#""abc"[1] = 5"#, "only a view to read"),
     ("letter lent to change", r#"!fn set(x: &mut u8) { x = 3 }
-fn main() { set(&"abc"[1]) }"#, "only a view to read"),
+fn main() { set(&mut "abc"[1]) }"#, "only a view to read"),
     ("letter behind a pointer", r#"let p = "abc"
  assert(p[1] == 'b')"#, "begins with unsafe"),
     ("from missing", r#"!fn temp(w: []u8, to: []u8) -> []u8 { return w }
@@ -217,7 +217,7 @@ fn main() { f("a") }"#, "would keep a view"),
 kept = tail(&a)"#, "would keep a view"),
     ("kept in a parameter", r#"!fn f(b: &mut Box, s: []u8) { b.s = s }
 fn main() { var x = Box("a", 1)
- f(&x, "b") }"#, "would keep a view"),
+ f(&mut x, "b") }"#, "would keep a view"),
     ("global direct", r#"let x = g[..3]
  g[0] = 1
  use_(x)"#, "is used later"),
@@ -283,14 +283,14 @@ let o: Option<[]u8> = Some(a[..2])
  if let Some(x) = o { use_(x) }
  a[0] = 1"#, ""),
     ("read under a pointer that writes", r#"var a: [8]u8
- for p in &a { p.* = a[0] }
- let q = &a[1]
+ for p in &mut a { p.* = a[0] }
+ let q = &mut a[1]
  q.* = a[2]
  a[1] = 3
  print("{q.*}")"#, "is used later"),
     ("read under a pointer that writes, done", r#"var a: [8]u8
- for p in &a { p.* = a[0] }
- let q = &a[1]
+ for p in &mut a { p.* = a[0] }
+ let q = &mut a[1]
  q.* = a[2]
  print("{a[1]}{q.*}")"#, ""),
     ("the global gets another one", r#"!fn other() -> u16 { kept = "xyz"
@@ -307,7 +307,7 @@ fn main() { g[g[1] & 7] = set() }"#, ""),
  b.s = b.s[1..]
  return t }
 fn main() { var b = boxed("  ab")
- use_(skip(&b)) }"#, ""),
+ use_(skip(&mut b)) }"#, ""),
     // What a closure does is done by the call that gets it.
     ("closure for a call changes what is named", r#"!enum Turn { Off, On(u16) }
 struct Has { t: Turn, n: u16 }
@@ -316,7 +316,7 @@ var k: u16
 fn go(g: &fn()) { g() }
 fn on(g: &fn()) { go(&g) }
 fn off() { h.t = Off }
-fn main() { if let On(&mut n) = h.t { go(|| { h.t = Off })
+fn main() { if let On(ref mut n) = h.t { go(|| { h.t = Off })
   n = 1 } }"#, "is used later"),
     ("closure handed on changes it", r#"!enum Turn { Off, On(u16) }
 struct Has { t: Turn, n: u16 }
@@ -325,7 +325,7 @@ var k: u16
 fn go(g: &fn()) { g() }
 fn on(g: &fn()) { go(&g) }
 fn off() { h.t = Off }
-fn main() { if let On(&mut n) = h.t { on(|| { h.t = Off })
+fn main() { if let On(ref mut n) = h.t { on(|| { h.t = Off })
   n = 1 } }"#, "is used later"),
     ("closure calls what changes it", r#"!enum Turn { Off, On(u16) }
 struct Has { t: Turn, n: u16 }
@@ -334,7 +334,7 @@ var k: u16
 fn go(g: &fn()) { g() }
 fn on(g: &fn()) { go(&g) }
 fn off() { h.t = Off }
-fn main() { if let On(&mut n) = h.t { go(|| { off() })
+fn main() { if let On(ref mut n) = h.t { go(|| { off() })
   n = 1 } }"#, "is used later"),
     ("function for a call changes it", r#"!enum Turn { Off, On(u16) }
 struct Has { t: Turn, n: u16 }
@@ -343,7 +343,7 @@ var k: u16
 fn go(g: &fn()) { g() }
 fn on(g: &fn()) { go(&g) }
 fn off() { h.t = Off }
-fn main() { if let On(&mut n) = h.t { go(&off)
+fn main() { if let On(ref mut n) = h.t { go(&off)
   n = 1 } }"#, "is used later"),
     ("closure in what is called", r#"!enum Turn { Off, On(u16) }
 struct Has { t: Turn, n: u16 }
@@ -353,7 +353,7 @@ fn go(g: &fn()) { g() }
 fn on(g: &fn()) { go(&g) }
 fn off() { h.t = Off }
 fn both() { go(|| { h.t = Off }) }
-fn main() { if let On(&mut n) = h.t { both()
+fn main() { if let On(ref mut n) = h.t { both()
   n = 1 } }"#, "is used later"),
     ("closure changes something else", r#"!enum Turn { Off, On(u16) }
 struct Has { t: Turn, n: u16 }
@@ -362,7 +362,7 @@ var k: u16
 fn go(g: &fn()) { g() }
 fn on(g: &fn()) { go(&g) }
 fn off() { h.t = Off }
-fn main() { if let On(&mut n) = h.t { go(|| { k = 2 })
+fn main() { if let On(ref mut n) = h.t { go(|| { k = 2 })
   n = 1 } }"#, ""),
     ("another closure changes it", r#"!enum Turn { Off, On(u16) }
 struct Has { t: Turn, n: u16 }
@@ -372,7 +372,7 @@ fn go(g: &fn()) { g() }
 fn on(g: &fn()) { go(&g) }
 fn off() { h.t = Off }
 fn both() { go(|| { h.t = Off }) }
-fn main() { if let On(&mut n) = h.t { go(|| { k = 2 })
+fn main() { if let On(ref mut n) = h.t { go(|| { k = 2 })
   n = 1 }
  both() }"#, ""),
     ("closure beside what it changes", r#"!enum Turn { Off, On(u16) }
@@ -382,9 +382,9 @@ var k: u16
 fn go(g: &fn()) { g() }
 fn on(g: &fn()) { go(&g) }
 fn off() { h.t = Off }
-fn piece(t: &mut Turn, g: &fn()) { if let On(&mut n) = t { g()
+fn piece(t: &mut Turn, g: &fn()) { if let On(ref mut n) = t { g()
   n = 1 } }
-fn main() { piece(&h.t, || { h.t = Off }) }"#, "another kind"),
+fn main() { piece(&mut h.t, || { h.t = Off }) }"#, "another kind"),
     ("slice while a closure writes", r#"!var a: [8]u8
 fn go(g: &fn()) { g() }
 fn main() { let s = a[..2]
@@ -402,7 +402,7 @@ fn stop_() -> ! {
 fn look(n: u16) { if n == 9 { stop_() } }
 fn main() { back = Some(off)
  h.t = On(1)
- if let On(&mut n) = h.t { look(1)
+ if let On(ref mut n) = h.t { look(1)
   n = 2 } }"#, ""),
     ("one that comes back changes it", r#"!enum Turn { Off, On(u16) }
 struct Has { t: Turn, n: u16 }
@@ -413,7 +413,7 @@ fn stop_() { if let Some(b) = back { b() } }
 fn look(n: u16) { if n == 9 { stop_() } }
 fn main() { back = Some(off)
  h.t = On(1)
- if let On(&mut n) = h.t { look(1)
+ if let On(ref mut n) = h.t { look(1)
   n = 2 } }"#, "is used later"),
     ("a closure that never comes back", r#"!enum Turn { Off, On(u16) }
 struct Has { t: Turn, n: u16 }
@@ -424,7 +424,7 @@ fn off() -> ! {
 }
 fn go(g: &fn()) { g() }
 fn main() { h.t = On(1)
- if let On(&mut n) = h.t { go(|| { off() })
+ if let On(ref mut n) = h.t { go(|| { off() })
   n = 2 } }"#, ""),
 ];
 pub fn program(body: &str) -> String {

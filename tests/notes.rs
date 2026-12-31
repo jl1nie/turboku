@@ -36,12 +36,12 @@ fn copies_with_a_use() {
         "fn f(s: S) { g = s }",
         "fn f(s: S) -> S { return s }",
         "fn f(s: S) { let x = s\n see(&x) }",
-        "fn f(s: S) { s.a += 1\n see(&s) }",
-        "fn f(s: S) { s.b = 3\n see(&s) }",
-        "fn f(s: S) { add(&s) }",
+        "fn f(mut s: S) { s.a += 1\n see(&s) }",
+        "fn f(mut s: S) { s.b = 3\n see(&s) }",
+        "fn f(mut s: S) { add(&mut s) }",
         "fn f(s: S) { let q = &s\n t = q.a }",
-        "fn f(s: [8]u8) { s[t] = 1 }",
-        "fn call(f: &fn()) { f() }\nfn f(s: S) { call(|| { s.a = 1 }) }",
+        "fn f(mut s: [8]u8) { s[t] = 1 }",
+        "fn call(f: &fn()) { f() }\nfn f(mut s: S) { call(|| { s.a = 1 }) }",
     ] {
         assert!(!said(s), "{s}")
     }

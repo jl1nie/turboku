@@ -45,12 +45,12 @@ fn long_integers() {
     t("let x = -100000\n g = u32(x)", (-100000i32) as u32);
     t("var x = 1\n for i in 0..12 { x = x * 10 / 3 }\n g = u32(x * 100000)", { let mut x = 1i32; for _ in 0..12 { x = x * 10 / 3 } (x * 100000) as u32 });
     t("arr[2] = 5\n arr[2] += 0xFFFF\n arr[3] = arr[2]\n var t: u32 = 0\n for v in arr { t += v }\n g = t", 2 * (65535 + 5));
-    t("for p in &arr { p.* += 0x10001 }\n g = arr[0] + arr[3]", 0x20002);
+    t("for p in &mut arr { p.* += 0x10001 }\n g = arr[0] + arr[3]", 0x20002);
     t("s.v = 0x12345678\n s.w = -2\n g = s.v + u32(s.w)", 0x12345676);
-    t("var x: u32 = 9\n g = bump(&x) * 0x10000 + x", 12 * 65536 + 12);
+    t("var x: u32 = 9\n g = bump(&mut x) * 0x10000 + x", 12 * 65536 + 12);
     t("g = or(opt(0x20001), 7) + or(opt(0x20002), 7)", 0x20008);
     t("var n: u32 = 0\n g = each(|x| { n += 1\n return x * 3 + n }, 100000)", (100000 * 3 + 1) * 3 + 2);
-    t("let t = [1]u32".replace("let t = [1]u32", "g = replace(g, 6) + g").as_str(), 6);
+    t("let t = [1]u32".replace("let t = [1]u32", "g = replace(&mut g, 6) + g").as_str(), 6);
     // Constants are worked out exactly, then find their type like any other literal.
     t("let x = 7 << 18\n g = u32(x)", 7 << 18);
     t("let x = 300 * 200\n let y: u16 = x\n g = u32(y)", 60000);

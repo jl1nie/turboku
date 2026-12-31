@@ -72,20 +72,20 @@ fn files() {
     let t = |b: &str, files: &[(&str, &str)]| { let r = run(&format!("use os\nuse con\nvar buf: [10]u8\nfn far(r: Result<u32, u8>) {{ match r {{ Ok(n) => print(\"{{n}}\"), Err(e) => con.putn(u16(e)) }}\n con.putc(' ') }}\nfn say(r: Result<usize, u8>) {{ match r {{ Ok(n) => con.putn(u16(n)), Err(e) => {{ con.putc('E')\n con.putn(u16(e)) }} }}\n con.putc(' ') }}\nfn go(f: os.File) {{ {b}\n let _ = os.close(f) }}\nfn main(args: []*u8) -> u8 {{ match os.open(\"in\", os.READ) {{ Ok(f) => go(f), Err(e) => return e }}\n return 0 }}"), &["t"], "", files); (r.0, r.1, r.2) };
     let one = |s: &str| vec![("in".to_string(), s.to_string())];
     assert_eq!(t("", &[]), (2, "".into(), vec![]));
-    assert_eq!(t("say(os.read(&f, &buf))\n con.write(&buf)\n say(os.read(&f, &buf))\n con.write(buf[..3])\n say(os.read(&f, &buf))", &[("in", "0123456789abc")]), (0, "10 01234567893 abc0 ".into(), one("0123456789abc")));
-    assert_eq!(t("far(os.lseek(&f, 5, os.SEEK_SET))\n say(os.read(&f, buf[..2]))\n con.write(buf[..2])\n say(os.read(&f, buf[..0]))", &[("in", "0123456789abc")]), (0, "5 2 560 ".into(), one("0123456789abc")));
+    assert_eq!(t("say(os.read(&f, &mut buf))\n con.write(&buf)\n say(os.read(&f, &mut buf))\n con.write(buf[..3])\n say(os.read(&f, &mut buf))", &[("in", "0123456789abc")]), (0, "10 01234567893 abc0 ".into(), one("0123456789abc")));
+    assert_eq!(t("far(os.lseek(&f, 5, os.SEEK_SET))\n say(os.read(&f, &mut buf[..2]))\n con.write(buf[..2])\n say(os.read(&f, &mut buf[..0]))", &[("in", "0123456789abc")]), (0, "5 2 560 ".into(), one("0123456789abc")));
     // Open for reading only.
     assert_eq!(t("say(os.write(&f, \"x\"))", &[("in", "")]).1, "E9 ");
     let w = "match os.creat(\"out\") { Ok(o) => { say(os.write(&o, \"hello\"))\n far(os.lseek(&o, 70000, os.SEEK_SET))\n far(os.lseek(&o, 1, os.SEEK_SET))\n say(os.write(&o, \"E\"))\n let _ = os.close(o) }, Err(e) => con.write(os.strerror(e)) }\n match os.open(\"out\", os.APPEND) { Ok(o) => { say(os.write(&o, \"!\"))\n let _ = os.close(o) }, Err(e) => con.write(os.strerror(e)) }\n say(os.unlink(\"in\"))\n say(os.unlink(\"in\"))";
     assert_eq!(t(w, &[("in", ""), ("out", "something long")]), (0, "5 70000 1 1 1 0 E2 ".into(), vec![("out".into(), "hEllo!".into())]));
     // Names that FUZIX could not take; more files than a program may have open.
-    assert_eq!(t("var long: [128]u8\n for p in &long { p.* = 'a' }\n match os.open(&long, os.READ) { Ok(x) => let _ = os.close(x), Err(e) => con.write(os.strerror(e)) }", &[("in", "")]).1, "the name is too long");
+    assert_eq!(t("var long: [128]u8\n for p in &mut long { p.* = 'a' }\n match os.open(&long, os.READ) { Ok(x) => let _ = os.close(x), Err(e) => con.write(os.strerror(e)) }", &[("in", "")]).1, "the name is too long");
     let many = "fn more(n: u8) -> u8 { match os.open(\"in\", os.READ) { Ok(f) => { let r = more(n + 1)\n let _ = os.close(f)\n return r }, Err(e) => { con.putn(u16(e))\n return n } } }";
     assert_eq!(run(&format!("use os\nuse con\n{many}\nfn main() -> u8 {{ return more(3) + more(3) }}"), &["t"], "", &[("in", "")]).0, 32);
 }
 #[test]
 fn input() {
-    let s = "use os\nuse con\nfn main() -> u8 { var b: [4]u8\n let f = os.stdin()\n loop { match os.read(&f, &b) { Ok(n) => { if n == 0 { break }\n con.putn(u16(n))\n con.write(b[..n]) }, Err(e) => { break } } }\n let _ = os.close(f)\n let e = os.stderr()\n let _ = os.write(&e, \"done\")\n let _ = os.close(e)\n con.putc('.')\n match con.getc() { Some(c) => return c, None => return 4 } }";
+    let s = "use os\nuse con\nfn main() -> u8 { var b: [4]u8\n let f = os.stdin()\n loop { match os.read(&f, &mut b) { Ok(n) => { if n == 0 { break }\n con.putn(u16(n))\n con.write(b[..n]) }, Err(e) => { break } } }\n let _ = os.close(f)\n let e = os.stderr()\n let _ = os.write(&e, \"done\")\n let _ = os.close(e)\n con.putc('.')\n match con.getc() { Some(c) => return c, None => return 4 } }";
     let r = run(s, &["t"], "abcdef\nx\n", &[]);
     assert_eq!((r.0, r.1.as_str()), (4, "4abcd3ef\n2x\ndone."));
 }
@@ -103,7 +103,7 @@ fn ticks() {
 fn what_a_file_is() {
     let s = r#"use os
 var s: os.Stat
-fn is(n: []u8) { match os.stat(n, &s) {
+fn is(n: []u8) { match os.stat(n, &mut s) {
   Ok(_) => print("{s.mode >> 12:X} {s.size}, ")
   Err(e) => print("E{e}, ") } }
 fn there(n: []u8) { print("{os.is_there(n)} {os.is_folder(n)}, ") }
@@ -119,7 +119,7 @@ fn main() -> Result<u8, Error> {
     let _ = os.close(f)
     var b: [2]u8
     print("{os.lseek(&g, -2, os.SEEK_END)?} ")
-    os.read(&g, &b)?
+    os.read(&g, &mut b)?
     print("{b[..2]} ")
     os.open("no", os.READ)? "it is not there"
     return Ok(0)

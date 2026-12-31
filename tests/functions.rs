@@ -40,7 +40,7 @@ fn mk(f: &fn(u16) -> P, n: u16) -> u16 { let p = f(n)
 fn find(n: u16, f: &fn(u16) -> Option<u16>) -> u16 { for i in 0..n { match f(i) { Some(v) => return v, None => {} } }
  return 99 }
 fn with(f: &fn(&mut File) -> u16) -> u16 { var x = open(3)
- let r = f(&x)
+ let r = f(&mut x)
  close(x)
  return r }
 fn two(a: File, f: &fn(u16)) { close(a) }
@@ -91,14 +91,14 @@ fn closures_work() {
     t("var s = 0\n times(3, |i| times(2, |j| { s += i * 10 + j }))\n return s", 63);
     t("var s = 0\n let k = 2\n times(2, |i| { var u = i\n times(2, |j| times(2, |m| { u += j + k\n s += u + m })) })\n return s", 54);
     // Parameters are caught too: numbers, structs, lent things and lent functions.
-    t("return g(3, P(1, 2, 3)) }\nfn g(n: u16, p: P) -> u16 { times(2, |i| { n += p.c\n p.a += i })\n return n * 10 + p.a", 92);
-    t("var a = 5\n h(&a)\n return a }\nfn h(x: &mut u16) { times(3, |i| { x += i })", 8);
+    t("return g(3, P(1, 2, 3)) }\nfn g(mut n: u16, mut p: P) -> u16 { times(2, |i| { n += p.c\n p.a += i })\n return n * 10 + p.a", 92);
+    t("var a = 5\n h(&mut a)\n return a }\nfn h(x: &mut u16) { times(3, |i| { x += i })", 8);
     t("return j(&inc) }\nfn j(g: &fn(u16) -> u16) -> u16 { var s = 0\n times(3, |i| { s += g(i) })\n return s", 6);
     // Loop variables.
     t("var s = 0\n for i in 0..3 { times(2, |j| { s += i * j + i }) }\n return s", 9);
     // Owned values: lent inside, taken as parameters.
-    t("var a = open(4)\n var s = 0\n times(2, |i| { s += read(&a) })\n close(a)\n return s * 10 + log", 114);
-    t("give(|x| close(x))\n return with(|x| read(&x) + read(&x)) * 10 + log", 98);
+    t("var a = open(4)\n var s = 0\n times(2, |i| { s += read(&mut a) })\n close(a)\n return s * 10 + log", 114);
+    t("give(|x| close(x))\n return with(|x| read(&mut x) + read(&mut x)) * 10 + log", 98);
 }
 #[test]
 fn mistakes_with_functions() {
@@ -123,8 +123,8 @@ fn mistakes_with_functions() {
     // Owned values.
     t("var a = open(1)\n times(2, |i| close(a))", "inside a closure");
     t("var a = open(1)\n times(1, |i| { close(a)\n return })", "inside a closure");
-    t("var a = open(1)\n close(a)\n times(2, |i| { log = read(&a) })", "was given away");
-    t("var g = open(1)\n two(g, |i| { log = read(&g) })", "in the same expression");
+    t("var a = open(1)\n close(a)\n times(2, |i| { log = read(&mut a) })", "was given away");
+    t("var g = open(1)\n two(g, |i| { log = read(&mut g) })", "in the same expression");
 }
 fn refused(b: &str, why: &str) {
     let e = ku::front(&format!("{PRE}{b}")).err().unwrap_or_else(|| panic!("accepted: {b}")).msg;

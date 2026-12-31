@@ -29,18 +29,18 @@ const TYPES: &[(&str, &str, &str, &str)] = &[
 const PLACES: &[(&str, &str, &str, &str, &str, &str, &str)] = &[
     ("global", "var g: [3]T\nvar h: [3]T", "", "", "", "g", "g[@]"),
     ("local", "", "", "", "var a: [3]T\n", "a", "a[@]"),
-    ("slice", "var g: [3]T\nvar h: [3]T", "s: []mut T", "g[..]", "", "s", "s[@]"),
+    ("slice", "var g: [3]T\nvar h: [3]T", "s: []mut T", "&mut g[..]", "", "s", "s[@]"),
     ("list", "var l: [..5]T\nvar h: [3]T", "", "", "l.clear()\n l.push(nil)\n l.push(nil)\n l.push(nil)\n", "l", "l[@]"),
     ("field", "struct H { x: u8, a: [3]T, y: u16 }\nvar q: H\nvar h: [3]T", "", "", "", "q.a", "q.a[@]"),
-    ("lent field", "struct H { x: u8, a: [3]T, y: u16 }\nvar q: H\nvar h: [3]T", "q: &mut H", "&q", "", "q.a", "q.a[@]"),
-    ("lent array", "var g: [3]T\nvar h: [3]T", "a: &mut [3]T", "&g", "", "a", "a[@]"),
-    ("lent list", "var l: [..5]T\nvar h: [3]T", "l: &mut [..5]T", "&l", "l.clear()\n l.push(nil)\n l.push(nil)\n l.push(nil)\n", "l", "l[@]"),
-    ("pointer", "var g: [3]T\nvar h: [3]T", "", "", "let p = &g\n", "p", "p[@]"),
+    ("lent field", "struct H { x: u8, a: [3]T, y: u16 }\nvar q: H\nvar h: [3]T", "q: &mut H", "&mut q", "", "q.a", "q.a[@]"),
+    ("lent array", "var g: [3]T\nvar h: [3]T", "a: &mut [3]T", "&mut g", "", "a", "a[@]"),
+    ("lent list", "var l: [..5]T\nvar h: [3]T", "l: &mut [..5]T", "&mut l", "l.clear()\n l.push(nil)\n l.push(nil)\n l.push(nil)\n", "l", "l[@]"),
+    ("pointer", "var g: [3]T\nvar h: [3]T", "", "", "let p = &mut g\n", "p", "p[@]"),
     ("rows", "var m: [3][2]T\nvar h: [3]T", "", "", "", "", "m[@][1]"),
     ("columns", "var m: [2][3]T\nvar h: [3]T", "", "", "", "m[1]", "m[1][@]"),
     ("structs", "struct H { x: u8, a: [2]T, y: u16 }\nvar q: [3]H\nvar h: [3]T", "", "", "", "", "q[@].a[1]"),
     ("in structs", "struct H { x: u8, a: [3]T }\nvar q: [2]H\nvar h: [3]T", "", "", "", "q[1].a", "q[1].a[@]"),
-    ("slice of slices", "var g: [3]T\nvar h: [3]T\nvar w: [2]W\nstruct W { s: []mut T }", "", "", "w[1].s = g[..]\n", "w[1].s", "w[1].s[@]"),
+    ("slice of slices", "var g: [3]T\nvar h: [3]T\nvar w: [2]W\nstruct W { s: []mut T }", "", "", "w[1].s = &mut g[..]\n", "w[1].s", "w[1].s[@]"),
 ];
 /// Types of the index, what is outside, and what its value is made of.
 const INDEXES: &[(&str, &str)] = &[("u8", "3"), ("u16", "3"), ("i8", "-1"), ("i16", "3"), ("u8", "255"), ("u16", "40000"), ("i8", "3"), ("i16", "-1")];
@@ -56,21 +56,21 @@ pub fn all() -> Vec<Touch> {
             way(format!("let v = {x}\n keep(&v)"));
             way(format!("var v = nil\n v = {x}\n keep(&v)"));
             way(format!("keep(&{x})"));
-            way(format!("change(&{x})"));
+            way(format!("change(&mut {x})"));
             way(format!("{x} = nil"));
             way(format!("{} = nil\n {x} = {}", one.replace('@', "0"), one.replace('@', "0")));
             way(format!("{} = {x}", one.replace('@', "0")));
-            way(format!("let o = replace({x}, nil)\n keep(&o)"));
+            way(format!("let o = replace(&mut {x}, nil)\n keep(&o)"));
             way(format!("let r = &{x}\n keep(&r.*)"));
             way(format!("let v = ({x}, 1)\n keep(&v.0)"));
-            way(format!("var v = Some({x})\n if let Some(&y) = v {{ keep(&y) }}"));
+            way(format!("var v = Some({x})\n if let Some(ref y) = v {{ keep(&y) }}"));
             if kind != "slice" {
                 way(format!("let v = get()\n keep(&v)"));
             }
             if !v.is_empty() {
                 way(format!("{x} = {v}"));
                 way(format!("{x} = {w}"));
-                way(format!("let o = replace({x}, {v})\n keep(&o)"));
+                way(format!("let o = replace(&mut {x}, {v})\n keep(&o)"));
             }
             if ["int", "bool", "enum"].contains(&kind) {
                 way(format!("if {x} == {v} {{ print(\"=\") }}"));
@@ -103,14 +103,14 @@ pub fn all() -> Vec<Touch> {
                 "enum" => way(format!("match {x} {{ Up => print(\"u\")\n Down => print(\"d\") }}")),
                 "one" => {
                     way(format!("match {x} {{ One(a) => put(a)\n Two(b) => put(u8(b))\n No => print(\"n\") }}"));
-                    way(format!("match {x} {{ One(&mut a) => a += 1\n Two(&mut b) => b += 1\n No => print(\"n\") }}"));
+                    way(format!("match {x} {{ One(ref mut a) => a += 1\n Two(ref mut b) => b += 1\n No => print(\"n\") }}"));
                     way(format!("if let One(a) = {x} {{ put(a) }}"));
                     way(format!("let One(a) = {x} else {{ return }}\n put(a)"))
                 }
                 "some" => {
                     way(format!("if let Some(a) = {x} {{ put(u8(a)) }}"));
-                    way(format!("if let Some(&mut a) = {x} {{ a += 1 }}"));
-                    way(format!("match {x} {{ Some(&a) => put(u8(a))\n None => print(\"n\") }}"))
+                    way(format!("if let Some(ref mut a) = {x} {{ a += 1 }}"));
+                    way(format!("match {x} {{ Some(ref a) => put(u8(a))\n None => print(\"n\") }}"))
                 }
                 "struct" | "large" => {
                     for (f, v) in [("a", "1"), ("b", "2"), ("c", "70000")] {
@@ -118,7 +118,7 @@ pub fn all() -> Vec<Touch> {
                         way(format!("{x}.{f} = {v}"));
                         way(format!("{x}.{f} += 1"));
                         way(format!("{x}.{f} <<= 1"));
-                        way(format!("let o = replace({x}.{f}, {v})\n put(u8(o))"))
+                        way(format!("let o = replace(&mut {x}.{f}, {v})\n put(u8(o))"))
                     }
                     if kind == "struct" {
                         way(format!("let P(a, b, c) = {x}\n put(a)"))
@@ -139,7 +139,7 @@ pub fn all() -> Vec<Touch> {
                     way(format!("{x}[1] += 1"));
                     way(format!("{x}[1] <<= 1"));
                     way(format!("for v in {x} {{ put(u8(v)) }}"));
-                    way(format!("for v in &{x} {{ v.* = 1 }}"));
+                    way(format!("for v in &mut {x} {{ v.* = 1 }}"));
                     way(format!("let v = {x}[..2]\n put(u8(v[1]))"))
                 }
             }
@@ -167,7 +167,7 @@ pub fn all() -> Vec<Touch> {
             if kind != "slice" {
                 src += &format!("fn get_({params}) -> {t} {{ {}return {x} }}\n", first.replace('T', t));
                 for w in &mut ways {
-                    *w = w.replace("get()", &format!("get_({})", if param.is_empty() { String::new() } else if param.starts_with("s:") { "s".into() } else { format!("&{}", param.split(':').next().unwrap()) }))
+                    *w = w.replace("get()", &format!("get_({})", if param.is_empty() { String::new() } else if param.starts_with("s:") { "&mut s[..]".into() } else { format!("&mut {}", param.split(':').next().unwrap()) }))
                 }
             }
             for (k, w) in ways.iter().enumerate() {

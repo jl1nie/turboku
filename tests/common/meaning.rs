@@ -604,8 +604,8 @@ impl<'a> Run<'a> {
                         _ if e.t == T::Bool => (n != 0).to_string(),
                         ":5" => format!("{n:5}"),
                         ":05" => format!("{n:05}"),
-                        ":x" => format!("{n:X}"),
-                        ":04x" => format!("{n:04X}"),
+                        ":x" => format!("{n:x}"),
+                        ":04x" => format!("{n:04x}"),
                         _ => n.to_string(),
                     };
                     self.said += &t;

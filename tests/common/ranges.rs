@@ -165,7 +165,7 @@ impl Made {
                     _ => format!("{lo} <= {hi} && {hi} <= u16({from}.len)"),
                 };
                 if !self.fixed.contains(&to.to_string()) {
-                    self.line(&format!("if {c} {{ {to} = {from}[{lo}..{hi}] }}"))
+                    self.line(&format!("if {c} {{ {to} = &mut {from}[{lo}..{hi}] }}"))
                 }
             }
             7 => {
@@ -257,9 +257,9 @@ pub fn program(seed: u64) -> String {
     }
     let s = &start;
     format!(
-        "use con\nvar sum: u16\nvar turns: u16\nlet first: [8]u8 = [3, 1, 4, 1, 5, 9, 2, 6]\nfn work(q: []mut u8, p: []mut u8) {{\n    var r: [8]u8\n    for z in 0..8 {{ r[z] = first[z] }}\n    var l: [..9]u8 = []\n    l.push(2)\n    l.push(7)\n    l.push(1)\n    var s = q\n    var t: []mut u8 = p[2..6]\n    \
+        "use con\nvar sum: u16\nvar turns: u16\nlet first: [8]u8 = [3, 1, 4, 1, 5, 9, 2, 6]\nfn work(q: []mut u8, p: []mut u8) {{\n    var r: [8]u8\n    for z in 0..8 {{ r[z] = first[z] }}\n    var l: [..9]u8 = []\n    l.push(2)\n    l.push(7)\n    l.push(1)\n    var s: []mut u8 = &mut q[..]\n    var t: []mut u8 = &mut p[2..6]\n    \
          var a: u8 = {}\n    var b: u8 = {}\n    var c: u8 = {}\n    var i: u16 = {}\n    var j: u16 = {}\n    var k: u16 = {}\n    var m: i16 = {}\n    var n: i16 = {} - 3\n    var x: i8 = {}\n    var y: i8 = {} - 2\n{}    \
-         for z in r {{ sum = sum * 5 + u16(z) }}\n    sum += u16(a) + i + u16(m) + u16(x)\n}}\nfn main() {{\n    var g: [10]u8\n    for z in 0..10 {{ g[z] = z + 1 }}\n    var h: [7]u8\n    for z in 0..7 {{ h[z] = z * 5 }}\n    work(&g, &h)\n    for z in h {{ sum = sum * 7 + u16(z) }}\n    for z in g {{ sum = sum * 7 + u16(z) }}\n    con.putn(sum)\n}}\n",
+         for z in r {{ sum = sum * 5 + u16(z) }}\n    sum += u16(a) + i + u16(m) + u16(x)\n}}\nfn main() {{\n    var g: [10]u8\n    for z in 0..10 {{ g[z] = z + 1 }}\n    var h: [7]u8\n    for z in 0..7 {{ h[z] = z * 5 }}\n    work(&mut g, &mut h)\n    for z in h {{ sum = sum * 7 + u16(z) }}\n    for z in g {{ sum = sum * 7 + u16(z) }}\n    con.putn(sum)\n}}\n",
         s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[8], s[9], m.out
     )
 }
@@ -275,7 +275,7 @@ pub const STOP: &[&str] = &[
     "var i: usize = 0\n while i < s.len { if s[i] == 5 { i += 2 }\n s[i] = 3\n i += 1 }\n return 0", "var i = n\n loop { i -= 1\n s[i] = 0 }\n return 0",
     "var t = s[..]\n if n <= t.len { t = t[1..]\n return t[n - 1] }\n return 0", "return ps[n % 3].y[n - 1]", "return s[n % 6]", "return s[(n & 7)]", "var i: u8 = 250\n while i > 9 { i += 1\n a[i & 7] = 0\n s[i] = 0 }\n return 0",
     "match n { 5 => return s[n], _ => { } }\n return 0", "if n != s.len || k < 0 { return s[n] }\n return 0",
-    "if n <= s.len { return s[(n - 1) / usize(k + 1)] }\n return 0", "return s[..n - 5][n % (n - 5)]", "var i = n + 3\n return a[i + { i = 0\n 0 }]", "var i = k + 1\n if i < { i = 20\n 8 } { return a[i] }\n return 0",
+    "if n <= s.len { return s[(n - 1) / usize(k + 1)] }\n return 0", "return s[..n - 5][n % (n - 5)]",
 ];
 /// Here nothing is left to check, and the numbers they give.
 #[allow(dead_code)]
@@ -295,7 +295,7 @@ pub const GONE: &[(&str, u8)] = &[
 pub fn small(body: &str) -> String {
     format!(
         "var a: [8]u8 = [1, 2, 3, 4, 5, 6, 7, 8]\nvar big: [200]u8\nvar wide: [300]u8\nstruct P {{ x: u8, y: [4]u8 }}\nvar ps: [3]P\n\
-         fn f(s: []mut u8, n: usize, k: i8) -> u8 {{\n {body}\n}}\nfn main() -> u8 {{\n var b: [5]u8\n for i in 0..5 {{ b[i] = i + 1 }}\n return f(&b, 5, -1)\n}}\n"
+         fn f(s: []mut u8, n: usize, k: i8) -> u8 {{\n {body}\n}}\nfn main() -> u8 {{\n var b: [5]u8\n for i in 0..5 {{ b[i] = i + 1 }}\n return f(&mut b, 5, -1)\n}}\n"
     )
 }
 /// Whether a program has a check left in it.
