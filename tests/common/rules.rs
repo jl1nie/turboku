@@ -21,7 +21,7 @@ pub struct Case {
 /// The kinds of mistakes, and words that one of the compilers says then.
 #[allow(dead_code)]
 pub const KINDS: &[(&str, &[&str])] = &[
-    ("alternatives", &["the same values"]),
+    ("alternatives", &["the same values", "the same in all alternatives"]),
     ("args", &["arguments", "expected ','"]),
     ("borrow", &["still", "is used"]),
     ("circle", &["circle"]),

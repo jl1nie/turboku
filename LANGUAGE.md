@@ -120,7 +120,7 @@ struct Pair<A, B> { a: A, b: B }
 
 - A value is made with `Shape.Rect(6, 7)`. If only one enum has a variant of that name, `Rect(6, 7)` is enough. For a struct, `Point(3, 4)`.
 - `match` is **checked for missing cases at compile time**. For an enum, every variant or `_` is needed. For an integer, `_` is needed (unless, for example, all 256 values of a `u8` are written). It is an error to write the same value or variant twice, to write `_` twice or next to a `|`, and to write `_` as well as every variant of an enum. `_` may stand before other patterns.
-- Patterns are `Circle(r)`, `Circle(_)`, `Dot | Circle`, and for integers `0`, `1 | 2`, or the name of a constant. Alternatives can name values if all of them give the same names to values of the same type in the same place, that is, with values of the same types before them: `Add(a, b) | Sub(a, b, _)`.
+- Patterns are `Circle(r)`, `Circle(_)`, `Dot | Circle`, and for integers `0`, `1 | 2`, or the name of a constant. Alternatives can name values if all of them give the same names to values of the same type in the same place, that is, with values of the same types before them: `Add(a, b) | Sub(a, b, _)`. If one of the names takes an owned value (chapter 13), the owned values that are left without a name have to be the same in all of them too, since they are cleaned up where the arm begins; where they differ, write an arm for each.
 - **Only types are generic.** All that happens per type is deciding the size and where the tag is, so no machine code is added. Generic functions are left for later; there will be no traits.
 - `match` can also branch on integers and constants.
 
@@ -651,7 +651,7 @@ con.write(x)                    // error: x is still used
 
 ### The details
 
-- A closure cannot put a slice into a variable from outside of it either: from there nobody sees when it is called. One of a string or a global variable can be kept there.
+- A closure cannot put a slice into a variable from outside of it either: from there nobody sees when it is called. One of a string or a global variable can be kept there. The same holds for what a parameter of the closure leads to.
 - A slice of what is lent with `&mut` is not stored in there itself (`d.s = d.a[..]`).
 - The enums of rule 5 are those with values. The same holds while a pattern has named with `&` what is in an enum of integers only.
 - **What cleans up an owned value uses what is in it once more**: at the end of the block, at `return`, `break` and `continue`, and when the value is overwritten. So what an owned value looks at stays and is not changed until then, unless the value was given away or taken apart before. What that function does to global variables counts there too.

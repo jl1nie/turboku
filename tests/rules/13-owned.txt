@@ -376,7 +376,7 @@ fn main() {
     }
 }
 # 13.3 所有型の配列は、スライスにできない
-! 7 lent
+! 6 lent
 own struct F { n: u8 } drop close
 fn close(f: F) { let F(n) = f }
 fn see(v: []Option<F>) -> usize { return v.len }

@@ -523,3 +523,84 @@ fn main() {
  let p = &s
  p.v = t
  print("{s.v.len}") }) }
+# 26.3 クロージャの引数が指す先に、外の関数の変数を見るビューをしまうことはできない
+! 5 escape
+fn withk(k: &mut []u8, f: &fn(&mut []u8)) { f(&k) }
+var g: []u8
+fn put() { var b: [4]u8
+ b[0] = 7
+ withk(&g, |q| { q = b[..] }) }
+fn other() -> u8 { var c: [4]u8
+ c[0] = 99
+ return g[0] }
+fn main() { put()
+ print("{other()}") }
+! 4 escape
+fn withk(k: &mut []mut u8, f: &fn(&mut []mut u8)) { f(&k) }
+var g: []mut u8
+fn put() { var b: [4]u8
+ withk(&g, |q| { q = b[..] }) }
+fn other() -> u8 { var c: [4]u8
+ c[0] = 99
+ g[0] = 5
+ return c[0] }
+fn main() { put()
+ print("{other()}") }
+! 6 escape
+struct S { n: u8, v: []u8 }
+fn withs(s: &mut S, f: &fn(&mut S)) { f(&s) }
+var g: S
+fn put() { var b: [4]u8
+ b[0] = 7
+ withs(&g, |q| { q.v = b[..] }) }
+fn other() -> u8 { var c: [4]u8
+ c[0] = 99
+ return g.v[0] }
+fn main() { put()
+ print("{other()}") }
+! 6 escape
+struct S { n: u8, v: []u8 }
+fn withs(s: &mut S, f: &fn(&mut S)) { f(&s) }
+var g: S
+fn put() { var b: [4]u8
+ b[0] = 7
+ withs(&g, |q| { q = S(1, b[..]) }) }
+fn other() -> u8 { var c: [4]u8
+ c[0] = 99
+ return g.v[0] }
+fn main() { put()
+ print("{other()}") }
+! 5 escape
+fn witha(a: []mut []u8, f: &fn([]mut []u8)) { f(a) }
+var g: [1][]u8
+fn put() { var b: [4]u8
+ b[0] = 7
+ witha(g[..], |q| { q[0] = b[..] }) }
+fn other() -> u8 { var c: [4]u8
+ c[0] = 99
+ return g[0][0] }
+fn main() { put()
+ print("{other()}") }
+! 5 escape
+fn witho(o: &mut Option<[]u8>, f: &fn(&mut Option<[]u8>)) { f(&o) }
+var g: Option<[]u8>
+fn put() { var b: [4]u8
+ b[0] = 7
+ witho(&g, |q| { q = Some(b[..]) }) }
+fn other() -> u8 { var c: [4]u8
+ c[0] = 99
+ if let Some(v) = g { return v[0] }
+ return 0 }
+fn main() { put()
+ print("{other()}") }
+! 5 escape
+fn withl(o: &mut [..2][]u8, f: &fn(&mut [..2][]u8)) { f(&o) }
+var g: [..2][]u8
+fn put() { var b: [4]u8
+ b[0] = 7
+ withl(&g, |q| { let _ = q.push(b[..]) }) }
+fn other() -> u8 { var c: [4]u8
+ c[0] = 99
+ return g[0][0] }
+fn main() { put()
+ print("{other()}") }
