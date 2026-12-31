@@ -666,3 +666,28 @@ fn eat(n: u8, f: F) -> u8 { return n }
 fn go(x: F) -> Option<u8> {
  return Some(eat(see(&x) + may(1)?, x)) }
 fn main() { let _ = go(F(1)) }
+# 13.15 新しい値を入れると前の値が片付く。その中を見ているビューはもう使えない
+! 9 borrow
+own struct O { v: []mut u8 } drop fin
+fn fin(o: O) { let O(v) = o
+ v[0] = 9 }
+fn main() { var a: [2]u8
+ var y: [2]u8
+ var s: []u8 = "x"
+ var p = O(&mut y)
+ s = p.v[..]
+ p = O(&mut a)
+ print("{s[0]}") }
+! 8 borrow
+own struct O { v: []mut u8 } drop fin
+fn fin(o: O) { let O(v) = o
+ v[0] = 9 }
+fn eat(o: O) { }
+fn c() -> bool { return true }
+fn main() { var y: [2]u8
+ var s: []u8 = "x"
+ var p = O(&mut y)
+ if c() { eat(p) } else {
+  s = p.v[..]
+ }
+ print("{s[0]}") }

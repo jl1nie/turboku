@@ -246,6 +246,12 @@ impl View<'_, '_> {
             let after = gone[i + 1..].iter().filter(|w| drops(self.o.f.cx, &self.o.t.types[**w], &mut vec![]) && s.contains_key(w));
             let later: Vec<V> = later.iter().chain(after).copied().collect();
             by.into_iter().for_each(|d| self.called(Some(d), s, &later, &[], line));
+            // Who cleans it up gets it as a whole, and may change what it leads to.
+            if looks {
+                let spot = Spot { root: Root::Var(*v), way: vec![], far: 0, more: false };
+                let a = Access { spot, change: true, deep: true, by: 0, who: None, turns: vec![], away: false, stray: false };
+                later.iter().for_each(|z| self.hit(&a, &self.name(*z), &s[z], line))
+            }
             // What was cleaned up before it is gone, and at the end of a block all that began after it.
             if looks && let Some(h) = s.get(v) && !matches!(e.what, Do::Put(..)) {
                 self.ends(&gone[..i], &self.name(*v), h);
