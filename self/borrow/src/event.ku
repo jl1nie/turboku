@@ -1,10 +1,11 @@
 // What a function does with memory that others look at, in the order in which it happens.
 use mem
 use facts
+use names
 
 pub struct Var {
     next: Option<Shared<Var>>
-    name: u16                   // its number, or NOBODY
+    name: u16                   // its number, or names.NOBODY
     ty: u8                      // as ku-parse writes it
     flags: u8
     how: u8
@@ -31,7 +32,6 @@ pub struct Leads {
     field: u8                   // and which field that was, or 0
 } new mem.take
 pub var lends: bool             // a pattern of the function does it
-pub const NOBODY: u16 = 0xffff
 // Flags.
 pub const ENV: u8 = 1           // where the variables of the function around are
 pub const MUT: u8 = 2

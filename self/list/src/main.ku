@@ -15,6 +15,11 @@
 //     ku-list -e SAID
 //
 // shows the mistakes that a stage found.
+//
+//     ku-list DEEDS -g SAID [-l FACTS]
+//
+// comes behind ku-borrow, when only the whole program tells what is a mistake (see looks.ku). With -e for
+// -g there are some already. FACTS is what the library that is made ahead does.
 use con
 use os
 use mem
@@ -27,6 +32,8 @@ use syms
 use code
 use stops
 use said
+use looks
+use oops
 
 fn header(parts: []u8) -> u16 {
     files.open(&mut files.refs, parts)
@@ -40,6 +47,17 @@ fn main(args: [][]u8) -> u8 {
     if args.len == 3 && str.starts(args[1], "-") {
         said.show(args[2])
         return 1
+    }
+    if args.len > 3 && args[2].len == 2 && args[2][0] == '-' {
+        oops.me = args[0]
+        oops.out = args[3]
+        looks.all(args)
+        for k in 4..args.len { if next.at(args, k) { next.go(args, k) } }
+        con.putn(looks.free)
+        con.write(" bytes were free, ")
+        con.putn(looks.trees)
+        con.write(" for the trees\n")
+        return 0
     }
     if args.len < 5 {
         con.write("ku-list TREE OUT PARTS NAME\n")

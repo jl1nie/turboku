@@ -3,12 +3,13 @@
 //
 //     'K', 1, how many variables, a word
 //     for each function that has something to do with one:
-//         its name, how many words, and these: see facts.ku. Variables have numbers from 0 on
+//         its name, how many words, and these: see deeds.ku. Variables have numbers from 0 on
 //     0
 //
 // ku-pack writes them, from what this stage gives it when the library is made.
 use disk
 use facts
+use deeds
 use mem
 use say
 use str
@@ -38,7 +39,7 @@ pub fn function(id: u16, name: []u8, symbols: u16) {
         if str.eq(data[p + 1..words], name) {
             for i in 0..n {
                 let w = word(words + 1 + i * 2)
-                if w == facts.VALUE { facts.calls(w) } else if w & facts.CHANGE != 0 { facts.changes((w & 0x3fff) + symbols) } else { facts.gives((w & 0x3fff) + symbols) }
+                if w == deeds.VALUE { facts.calls(w) } else if w & deeds.CHANGE != 0 { facts.changes((w & 0x3fff) + symbols) } else { facts.gives((w & 0x3fff) + symbols) }
             }
             facts.done(id, facts.apart())
             return

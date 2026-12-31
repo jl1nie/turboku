@@ -9,7 +9,7 @@ use crate::link::Image;
 use crate::run::End;
 use crate::screen::{Screen, letter};
 use rs6809::{Bus, Cpu};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, VecDeque};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Component, Path, PathBuf};
@@ -57,7 +57,8 @@ enum Open {
     In,
     Out,
     Err,
-    Mem { name: String, at: usize },
+    /// The place is that of all who have it from the same `open`.
+    Mem { name: String, at: Rc<Cell<usize>> },
     Real(std::fs::File),
     /// What there is to read of a folder.
     List(Vec<u8>, usize),
@@ -530,7 +531,8 @@ impl World {
         let (m, cpu) = (&mut p.m, &mut p.cpu);
         let get = |m: &Mem| {
             let mut v = vec![];
-            for n in 0..64 {
+            // The system counts bytes, not names: see below.
+            for n in 0..=494 {
                 match m.word(argv.wrapping_add(n * 2)) {
                     0 => return Ok(v),
                     a => v.push(m.text(a)?),
@@ -721,7 +723,7 @@ impl World {
                     }
                     None => return Err(ENOENT),
                 }
-                Open::Mem { name, at: 0 }
+                Open::Mem { name, at: Rc::new(Cell::new(0)) }
             }
             Disk::Folder(d) => {
                 let p = Self::real(&self.lib, d, &self.here, name)?;
@@ -825,10 +827,10 @@ impl World {
                 // A file that was removed while open is gone here; FUZIX would keep it.
                 let Disk::Memory(f) = &self.disk else { unreachable!() };
                 let f = f.get(name).map_or(&[][..], |f| &f[..]);
-                let from = &f[(*at).min(f.len())..];
+                let from = &f[at.get().min(f.len())..];
                 let k = from.len().min(to.len());
                 to[..k].copy_from_slice(&from[..k]);
-                *at += k;
+                at.set(at.get() + k);
                 k
             }
             Open::Real(f) => f.read(to).map_err(|_| EIO)?,
@@ -895,19 +897,19 @@ impl World {
                 let used: usize = f.values().map(|v| v.len()).sum();
                 let f = f.entry(name.clone()).or_default();
                 if h.append {
-                    *at = f.len()
+                    at.set(f.len())
                 }
                 // What fits, and nothing when it is full.
-                let free = self.room.map_or(usize::MAX, |r| r.saturating_sub(used) + f.len().saturating_sub(*at));
+                let free = self.room.map_or(usize::MAX, |r| r.saturating_sub(used) + f.len().saturating_sub(at.get()));
                 let from = &from[..from.len().min(free)];
                 if from.is_empty() {
                     return Err(ENOSPC);
                 }
-                if f.len() < *at + from.len() {
-                    f.resize(*at + from.len(), 0)
+                if f.len() < at.get() + from.len() {
+                    f.resize(at.get() + from.len(), 0)
                 }
-                f[*at..*at + from.len()].copy_from_slice(from);
-                *at += from.len();
+                f[at.get()..at.get() + from.len()].copy_from_slice(from);
+                at.set(at.get() + from.len());
                 return Ok(from.len() as u16);
             }
             Open::Real(f) => {
@@ -928,11 +930,11 @@ impl World {
         let now = match &mut h.to {
             Open::Mem { name, at } => {
                 let Disk::Memory(f) = &self.disk else { unreachable!() };
-                let to = by + match from { 0 => 0, 1 => *at as i64, 2 => f.get(name).map_or(0, |f| f.len() as i64), _ => return Err(EINVAL) };
+                let to = by + match from { 0 => 0, 1 => at.get() as i64, 2 => f.get(name).map_or(0, |f| f.len() as i64), _ => return Err(EINVAL) };
                 if to < 0 {
                     return Err(EINVAL);
                 }
-                *at = to as usize;
+                at.set(to as usize);
                 to
             }
             Open::Real(f) => {

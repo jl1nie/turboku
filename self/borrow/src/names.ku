@@ -32,6 +32,8 @@ pub fn start(path: []u8) {
     many = word()
     texts += 2
 }
+pub const NOBODY: u16 = 0xffff
+pub fn name(n: u16) { if n != NOBODY { show(n) } else { con.write("a value on its way") } }
 pub fn show(k: u16) {
     disk.go(&mut file, texts, k * 2)
     let from = word()

@@ -1,67 +1,33 @@
-// What each function does with globals, for the whole program: which ones it changes, what it
-// calls, and what its results may lead to. Whoever looks at a global while a function is
-// called must know whether it changes that.
+// What each function does with globals, for the whole program: see `deeds`. Whoever looks at a global
+// while a function is called must know whether it changes that, and that is only known behind the last one: then ku-list
+// goes over it.
 use mem
 use put
-use image
 use os
 use disk
+use con
 use say
+use lines
+use names
+use deeds
 
-pub const CHANGE: u16 = 0x8000      // a global; without it a function that is called
-pub const GIVES: u16 = 0x4000       // the result leads to this global, or to what this function gives
-pub const VALUE: u16 = 0x3fff   // who is called is only known when it runs
-// Nobody is called: two things that a function gave are used by turns.
-pub const ITSELF: u16 = 0x3ffe
-// Of each function: its number with HEAD, and words of the kinds above. Nobody asks for them before the
-// last function was read: until then they go to a file, some at a time, and only then it is noted about
-// where those of each begin: 1 and how many times `1 << step` words are before that, or 0 without any.
-const HEAD: u16 = 0xc000
-const END: u16 = 0xffff         // behind the last ones
-var places: []mut u8
-var step: u8
-var from: usize                   // where those begin that are here
-var gone: usize                   // how many bytes there are in the file
+const MOST: usize = 512         // of bytes that wait here
+var from: usize                 // where those begin that are here
 var file: Option<os.File>
-pub var path: []u8 = ""              // its name; without one all stay here
-var most: usize                   // of bytes that wait here
+var begun: bool
+pub var path: []u8 = ""
+pub var wanted: bool            // there are looks
 fn send() {
-    let n = mem.here() - from
-    // In the end it has to fit in here.
-    if gone > 0x7fff { say.bad("out of memory") }
-    if gone == 0 { file = disk.create(path) }
+    if !begun { file = disk.create(path) }
+    begun = true
     disk.send(&mut file, mem.since(from))
-    mem.give(n)
-    gone += n
+    mem.give(mem.here() - from)
 }
-// All are here from now on. Nothing else of what was kept is needed any more, so they may begin at
-// bottom, and what is noted of the symbols goes where the types were, if it fits.
-pub fn all(bottom: usize) {
-    if gone != 0 {
-        send()
-        let to = image.spare()
-        if usize(ids) <= to.len {
-            for i in 0..ids { to[i] = seen[i] }
-            seen = image.spare()
-            mem.give(from - bottom)
-            from = mem.here()
-        }
-        file = disk.open(path)
-        if disk.read(&mut file, mem.bytes(gone)) != gone { say.bad("the file between the stages is damaged") }
-        file = None
-        let _ = os.unlink(path)
-    }
-    let end = mem.here()
+fn word(w: u16) {
+    let at = mem.here()
     mem.bytes(2)
-    mem.words(end)[0] = END
-    places = mem.some(usize(ids))
-    for x in &mut places { x.* = 0 }
-    let all_ = mem.words(from)
-    step = 0
-    while all_.len >> step > 254 { step += 1 }
-    for (i, w) in all_.enumerate() { if is_head(w) && w != END { places[w & VALUE] = u8(i >> step) + 1 } }
+    mem.words(at)[0] = w
 }
-fn is_head(w: u16) -> bool { return w & HEAD == HEAD }
 pub struct Node { next: Option<Shared<Node>>, w: u16 } new mem.take
 var list: Option<Shared<Node>>         // of the function at hand
 var seen: []mut u8              // a byte for each symbol: 1 changes, 2 calls, 4 gives
@@ -75,7 +41,6 @@ fn set(id: u16, bit: u8) -> bool {
 var values: Option<Shared<Node>>       // functions that are used as values
 var ids: u16                    // of functions and globals
 pub fn start(n: u16) {
-    most = if path.len == 0 { 0xffff } else { 512 }
     ids = n
     seen = mem.bytes(usize(ids))
     for x in &mut seen { x.* = 0 }
@@ -85,9 +50,9 @@ fn note(id: u16, bit: u8, w: u16) {
     if set(id, bit) { return }
     list = Some(new Node(list, w))
 }
-pub fn changes(g: u16) { note(g, 1, g | CHANGE) }
-pub fn calls(f: u16) { if f == VALUE { unknown() } else { note(f, 2, f) } }
-pub fn gives(g: u16) { note(g, 4, g | GIVES) }
+pub fn changes(g: u16) { note(g, 1, g | deeds.CHANGE) }
+pub fn calls(f: u16) { if f == deeds.VALUE { unknown() } else { note(f, 2, f) } }
+pub fn gives(g: u16) { note(g, 4, g | deeds.GIVES) }
 // Function f, which was called last, does not come back: what it does is nothing to those who call
 // the function at hand.
 pub fn never(f: u16) {
@@ -100,7 +65,7 @@ var any: bool
 fn unknown() {
     if any { return }
     any = true
-    list = Some(new Node(list, VALUE))
+    list = Some(new Node(list, deeds.VALUE))
 }
 // Those that are values stay in the symbols: bit 8. Gives whether it is one already.
 pub fn value(f: u16) -> bool {
@@ -127,187 +92,68 @@ pub fn done(id: u16, l: Option<Shared<Node>>) {
         mem.bytes(2)
         mem.words(at)[k] = n.w
     }
-    mem.words(at)[0] = id | HEAD
-    if mem.here() - from > most { send() }
+    mem.words(at)[0] = id | deeds.HEAD
+    if mem.here() - from > MOST { send() }
     list = l
     again()
 }
 // A mistake may have left something.
 pub fn again() {
     for n in list.follow(|n| n.next) {
-        if n.w != VALUE { seen[n.w & 0x3fff] &= 8 }
+        if n.w != deeds.VALUE { seen[n.w & 0x3fff] &= 8 }
     }
     list = None
     any = false
 }
 
 // ---- looks at globals while something is called ----
-// Kind: whether `of` is a function that gave it; see `follow`. Or 2: a Shared that is used after a mark
+// Kind: whether `of` is a function that gave it. Or 2: a Shared that is used after a mark
 // went. Then `of` is the global that was lent for the mark and `what` has a bit for each function in
-// `put.givers` that gave the memory; behind it
+// `put.givers` that gave the memory; before it
 // stands one with kind 3 for the mark: what gives the memory that goes with it, what drops it, its
 // name, what made it, and who got it.
-pub struct Look { next: Option<Shared<Look>>, kind: u8, of: u16, what: u16, name: u16, line: u16, by: u16, file: []u8 } new mem.take
-pub var looks: Option<Shared<Look>>
-fn is_known(id: u16) -> bool { return places[id] != 0 }
-var none: [1]u16
-// Behind its number.
-fn begin(id: u16) -> usize {
-    let w = mem.words(from)
-    var i = usize(places[id] - 1) << step
-    while w[i] != id | HEAD { i += 1 }
-    return i + 1
-}
-fn words(id: u16) -> []u16 from static {
-    if !is_known(id) { return none[..0] }
-    let w = mem.words(from)[begin(id)..]
-    var n: u16 = 0
-    while !is_head(w[n]) { n += 1 }
-    return w[..n]
-}
-// Bits in `seen`: 1 a global that is changed, 16 one that is looked at, 32 a function whose result
-// was followed, 64 one that is called in the end.
-var some: bool                  // it leads to a global, or nobody knows
-fn follow(id: u16) {
-    mem.deep()
-    if set(id, 32) { return }
-    for w in words(id) {
-        // Functions and globals share their numbers: who has facts is a function.
-        let g = w & 0x3fff
-        if w & 0xc000 == GIVES {
-            some = some || g == id || !is_known(g)
-            if is_known(g) { follow(g) } else { set(g, 16) }
-        }
-    }
-}
-var open_: bool                 // who is called is only known when it runs
-var hit: bool                   // what is looked at is among what is changed
-fn anew(keep: u8) {
-    for x in &mut seen { x.* &= keep }
-    open_ = false
-    hit = false
-}
-fn changed(id: u16) {
-    mem.deep()
-    if id == VALUE {
-        if open_ { return }
-        open_ = true
-        for i in 0..ids { if is(i, 8) { changed(i) } }
-        return
-    }
-    if set(id, 64) { return }
-    for w in words(id) {
-        let k = w & 0xc000
-        if k == CHANGE {
-            let g = w & 0x3fff
-            set(g, 1)
-            hit = hit || is(g, 16)
-        }
-        if k == 0 { changed(w) }
-    }
-}
-// Whether the node lies in the arena of the mark: what gave its memory calls what the mark names,
-// and changes a global that the mark has to do with.
-fn comes_to(id: u16, to: u16) -> bool {
-    anew(8)
-    if id != VALUE { follow(id) }
-    changed(id)
-    return is(to, 64)
-}
-fn goes_back(l: Shared<Look>, m: Shared<Look>) -> bool {
-    // Who got it may have let what was made stay.
-    if !comes_to(m.by, m.what) { return false }
-    var rest = l.what
-    for g in put.givers {
-        if rest & 1 != 0 && comes_to(g, m.of) {
-            // 1 is what the one changes, 16 what the other does.
-            for x in &mut seen { x.* = x.* & 8 | (x.* & 1) << 4 }
-            open_ = false
-            hit = l.of != 0xffff && is(l.of, 16)
-            changed(m.what)
-            changed(m.line)
-            if hit { return true }
-        }
-        rest >>= 1
-    }
-    return false
-}
-// The same is among them already: a mark may be made at several places, and go at several.
-fn known(l: Shared<Look>, m: Shared<Look>) -> bool {
-    var rest = looks
-    while let Some(x) = rest && let Some(y) = x.next {
-        if x.line == l.line && x.name == l.name && y.name == m.name { return true }
-        rest = y.next
-    }
-    return false
-}
-// Those that are wrong stay in `looks`.
-pub fn sift() {
-    var rest = at_marks()
-    while let Some(l) = rest { rest = at_global(l) }
-}
-// Gives the others.
-fn at_marks() -> Option<Shared<Look>> {
-    var rest = looks
-    looks = None
-    var plain: Option<Shared<Look>> = None
-    while let Some(l) = rest {
-        rest = l.next
-        if l.kind < 2 {
-            l.next = plain
-            plain = Some(l)
-        } else if let Some(m) = rest {
-            rest = m.next
-            if !known(l, m) && goes_back(l, m) {
-                m.next = looks
-                looks = Some(l)
+pub struct Look { next: Option<Shared<Look>>, kind: u8, of: u16, what: u16, name: u16, line: u16, by: u16 } new mem.take
+pub fn look(l: Shared<Look>, nodes: u16) {
+    wanted = true
+    word(deeds.LOOK)
+    word(u16(l.kind))
+    word(l.of)
+    word(l.what)
+    word(l.name)
+    word(l.line)
+    word(l.by)
+    send()
+    // The text goes there too.
+    if let Some(ref f) = file && let Ok(was) = os.redirect(&f) {
+        if l.kind != 3 {
+            lines.place(l.line)
+            if l.kind == 2 {
+                if let Some(m) = mark { names.name(m.name) }
+                con.write(" gives back what ")
+                names.name(l.name)
+                con.write(" leads to, but that is used later")
+            } else {
+                con.write(if l.of < nodes { "a view of a global" } else { "a view of a node" })
+                con.write(" is used in or behind this call, which changes that")
             }
         }
+        con.putc('\n')
+        let _ = os.redirect(&was)
     }
-    return plain
+    mark = Some(l)
 }
-// The ones at the same global go together: what is known not to change it is not followed again.
-// Gives those behind l at another one.
-fn at_global(l: Shared<Look>) -> Option<Shared<Look>> {
-    anew(8)
-    some = false
-    if l.kind != 0 { follow(l.of) } else { set(l.of, 16) }
-    let some_ = some
-    var others: Option<Shared<Look>> = None
-    var next = Some(l)
-    while let Some(x) = next {
-        next = x.next
-        if x.kind != l.kind || x.of != l.of {
-            x.next = others
-            others = Some(x)
-            continue
-        }
-        if x.what == ITSELF { hit = some_ } else { changed(x.what) }
-        if hit { stays(x) }
-    }
-    return others
-}
-fn stays(x: Shared<Look>) {
-    x.next = looks
-    looks = Some(x)
-    anew(~64)
-}
-
-// ---- for the library that is made ahead ----
-// All of this for ku-pack, which knows the names: the words, for each of the first n symbols the number
-// of its first one, with the upper bit when it is used as a value, and n.
-pub fn write(to: []u8, n: u16) {
-    let at = mem.here()
-    mem.bytes(usize(n) * 2 + 2)
-    let w = mem.words(at)
-    for i in 0..n {
-        var x: u16 = 0
-        if is_known(i) { x = u16(begin(i)) }
-        if is(i, 8) { x |= 0x8000 }
-        w[i] = x
-    }
-    w[n] = n
-    file = disk.create(to)
-    disk.send(&mut file, mem.since(from))
+var mark: Option<Shared<Look>>  // the one before
+// Behind the last function. n are symbols; and for people, how much memory was free, all the time and for
+// the trees.
+pub fn end(n: u16, least: u16, trees: u16) {
+    word(deeds.END)
+    for i in 0..ids { if is(i, 8) { word(i) } }
+    word(deeds.END)
+    for g in put.givers { word(g) }
+    word(ids)
+    word(n)
+    word(least)
+    word(trees)
+    send()
     file = None
 }

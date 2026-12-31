@@ -269,3 +269,31 @@ fn processes() {
     let sum: u32 = (0..200).map(|i| format!("{i} ").bytes().map(|c| c as u32).sum::<u32>()).sum();
     assert_eq!(String::from_utf8_lossy(&e.said), format!("690 bytes, sum {sum}, true, 300\nin the other program\nit gave 7\nnone left: 10\nno terminal: 25\n"))
 }
+/// `os.execv` takes 64 names and no more; the system itself counts only the bytes.
+#[test]
+fn as_many_names_as_execv_takes() {
+    let src = "use os
+use con
+var all: [66][]u8
+fn main(args: [][]u8) -> u8 {
+    if args.len != 2 {
+        con.putn(u16(args.len))
+        con.write(args[args.len - 1])
+        return 0
+    }
+    var n: usize = 0
+    for c in args[1] { n = n * 10 + usize(c - '0') }
+    for i in 0..n { all[i] = \"a\" }
+    all[0] = args[0]
+    all[n - 1] = \"z\"
+    if let Err(e) = os.execv(\"t\", all[..n]) { con.write(os.strerror(e)) }
+    return 1
+}";
+    for o in options() {
+        let i = build(src, &o);
+        for (n, said) in [("63", "63z"), ("64", "64z"), ("65", "that is too much to give to a program")] {
+            let mut w = World::new(Disk::Memory([("t".to_string(), i.code.clone())].into()), b"");
+            assert_eq!(String::from_utf8(w.run(&i, None, &["t", n], 5_000_000).unwrap().said).unwrap(), said);
+        }
+    }
+}

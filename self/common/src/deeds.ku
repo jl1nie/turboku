@@ -1,0 +1,20 @@
+// What a function does with globals, as a word: which one it changes, whom it calls, and where its
+// results may lead. ku-borrow finds that out, one function after the other, and ku-list looks at all of it
+// together.
+pub const CHANGE: u16 = 0x8000  // a global; without it a function that is called
+pub const GIVES: u16 = 0x4000   // the result leads to this global, or to what this function gives
+pub const VALUE: u16 = 0x3fff   // who is called is only known when it runs
+// Nobody is called: two things that a function gave are used by turns.
+pub const ITSELF: u16 = 0x3ffe
+// Before those of a function comes its number with HEAD. In the file between the two, that is
+//
+//     such words, and among them LOOK, for a look at a global while something is called: six words and
+//         what is to be said when that is a mistake, as a line
+//     END
+//     the functions that are used as values, END
+//     what gives the memory of nodes, eight numbers
+//     how many numbers there are for functions and globals, and how many of these are symbols;
+//     how much memory was free, all the time and for the trees
+pub const HEAD: u16 = 0xc000
+pub const LOOK: u16 = 0xfffe
+pub const END: u16 = 0xffff

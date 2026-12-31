@@ -1,0 +1,255 @@
+// Looks at a global while something is called, or a Shared that is used after a mark went: mistakes
+// only when what is called changes that. ku-borrow knows this only behind the last function, and leaves
+// it here with what each function does; see `deeds` and its facts.ku.
+use con
+use disk
+use os
+use str
+use mem
+use oops
+use files
+use deeds
+
+fn word() -> u16 { return files.word(&mut files.refs) }
+fn keep(w: u16) {
+    let at = mem.here()
+    mem.bytes(2)
+    mem.words(at)[0] = w
+}
+struct Look { next: Option<Shared<Look>>, kind: u8, of: u16, what: u16, name: u16, line: u16, by: u16, text: []u8 } new mem.take
+var looks: Option<Shared<Look>>
+fn look() -> Shared<Look> {
+    let l = new Look(looks, u8(word()), word(), word(), word(), word(), word(), "")
+    var t: [255]u8
+    var n: usize = 0
+    loop {
+        let c = files.byte(&mut files.refs)
+        if c == '\n' || c == 0 { break }
+        if n != t.len {
+            t[n] = c
+            n += 1
+        }
+    }
+    let to = mem.some(n)
+    for i in 0..n { to[i] = t[i] }
+    l.text = to
+    return l
+}
+var begin: usize
+var facts: []u16                // of each function: HEAD with its number, and its words
+var ids: u16
+var symbols: u16
+pub var free: u16               // what ku-borrow would say of its memory
+pub var trees: u16
+var givers: [8]u16
+fn read(path: []u8) {
+    files.open(&mut files.refs, path)
+    begin = mem.here()
+    loop {
+        let w = word()
+        if w == deeds.LOOK {
+            looks = Some(look())
+            continue
+        }
+        keep(w)
+        if w == deeds.END { break }
+    }
+    facts = mem.words(begin)
+    let values = mem.here()
+    loop {
+        let w = word()
+        if w == deeds.END { break }
+        keep(w)
+    }
+    let v = mem.words(values)
+    for g in &mut givers { g.* = word() }
+    ids = word()
+    symbols = word()
+    free = word()
+    trees = word()
+    files.close(&mut files.refs)
+    places = mem.numbers(usize(ids))
+    for x in &mut places { x.* = 0 }
+    for (i, w) in facts.enumerate() { if is_head(w) && w != deeds.END { places[w & deeds.VALUE] = u16(i) + 1 } }
+    seen = mem.some(usize(ids))
+    for x in &mut seen { x.* = 0 }
+    for f in v { set(f, 8) }
+}
+fn is_head(w: u16) -> bool { return w & deeds.HEAD == deeds.HEAD }
+var places: []mut u16           // where the first of a function is, or 0 without any
+fn is_known(id: u16) -> bool { return places[id] != 0 }
+fn words(id: u16) -> []u16 from static {
+    let k = usize(places[id])
+    if k == 0 { return facts[..0] }
+    var n = k
+    while !is_head(facts[n]) { n += 1 }
+    return facts[k..n]
+}
+// Of each: 1 a global that is changed, 8 a function that is used as a value, 16 a global that is looked at, 32 a function whose result
+// was followed, 64 one that is called in the end.
+var seen: []mut u8
+fn is(id: u16, bit: u8) -> bool { return seen[id] & bit != 0 }
+// Gives whether it was so already.
+fn set(id: u16, bit: u8) -> bool {
+    let was = is(id, bit)
+    seen[id] |= bit
+    return was
+}
+var some: bool                  // it leads to a global, or nobody knows
+fn follow(id: u16) {
+    mem.deep()
+    if set(id, 32) { return }
+    for w in words(id) {
+        // Functions and globals share their numbers: who has facts is a function.
+        let g = w & deeds.VALUE
+        if w & deeds.HEAD == deeds.GIVES {
+            some = some || g == id || !is_known(g)
+            if is_known(g) { follow(g) } else { set(g, 16) }
+        }
+    }
+}
+var open_: bool                 // who is called is only known when it runs
+var hit: bool                   // what is looked at is among what is changed
+fn anew(keep: u8) {
+    for x in &mut seen { x.* &= keep }
+    open_ = false
+    hit = false
+}
+fn changed(id: u16) {
+    mem.deep()
+    if id == deeds.VALUE {
+        if open_ { return }
+        open_ = true
+        for i in 0..ids { if is(i, 8) { changed(i) } }
+        return
+    }
+    if set(id, 64) { return }
+    for w in words(id) {
+        let k = w & deeds.HEAD
+        if k == deeds.CHANGE {
+            let g = w & deeds.VALUE
+            set(g, 1)
+            hit = hit || is(g, 16)
+        }
+        if k == 0 { changed(w) }
+    }
+}
+// Whether the node lies in the arena of the mark: what gave its memory calls what the mark names,
+// and changes a global that the mark has to do with.
+fn comes_to(id: u16, to: u16) -> bool {
+    anew(8)
+    if id != deeds.VALUE { follow(id) }
+    changed(id)
+    return is(to, 64)
+}
+fn goes_back(l: Shared<Look>, m: Shared<Look>) -> bool {
+    // Who got it may have let what was made stay.
+    if !comes_to(m.by, m.what) { return false }
+    var rest = l.what
+    for g in givers {
+        if rest & 1 != 0 && comes_to(g, m.of) {
+            // 1 is what the one changes, 16 what the other does.
+            for x in &mut seen { x.* = x.* & 8 | (x.* & 1) << 4 }
+            open_ = false
+            hit = l.of != 0xffff && is(l.of, 16)
+            changed(m.what)
+            changed(m.line)
+            if hit { return true }
+        }
+        rest >>= 1
+    }
+    return false
+}
+// The same is among them already: a mark may be made at several places, and go at several.
+fn known(l: Shared<Look>, m: Shared<Look>) -> bool {
+    var rest = looks
+    while let Some(x) = rest && let Some(y) = x.next {
+        if x.line == l.line && x.name == l.name && y.name == m.name { return true }
+        rest = y.next
+    }
+    return false
+}
+// Those that are wrong stay in `looks`.
+fn sift() {
+    var rest = at_marks()
+    while let Some(l) = rest { rest = at_global(l) }
+}
+// Gives the others.
+fn at_marks() -> Option<Shared<Look>> {
+    var rest = looks
+    looks = None
+    var plain: Option<Shared<Look>> = None
+    while let Some(l) = rest {
+        rest = l.next
+        if l.kind < 2 {
+            l.next = plain
+            plain = Some(l)
+        } else if let Some(m) = rest {
+            rest = m.next
+            if !known(l, m) && goes_back(l, m) {
+                m.next = looks
+                looks = Some(l)
+            }
+        }
+    }
+    return plain
+}
+// The ones at the same global go together: what is known not to change it is not followed again.
+// Gives those behind l at another one.
+fn at_global(l: Shared<Look>) -> Option<Shared<Look>> {
+    anew(8)
+    some = false
+    if l.kind != 0 { follow(l.of) } else { set(l.of, 16) }
+    let some_ = some
+    var others: Option<Shared<Look>> = None
+    var next = Some(l)
+    while let Some(x) = next {
+        next = x.next
+        if x.kind != l.kind || x.of != l.of {
+            x.next = others
+            others = Some(x)
+            continue
+        }
+        if x.what == deeds.ITSELF { hit = some_ } else { changed(x.what) }
+        if hit { stays(x) }
+    }
+    return others
+}
+fn stays(x: Shared<Look>) {
+    x.next = looks
+    looks = Some(x)
+    anew(~64)
+}
+
+
+// ---- for the library that is made ahead ----
+// All of this for ku-pack, which knows the names: the words, for each symbol the number
+// of its first one, with the upper bit when it is used as a value, and how many symbols there are.
+fn write(to: []u8) {
+    let at = mem.here()
+    mem.bytes(usize(symbols) * 2 + 2)
+    let w = mem.words(at)
+    for i in 0..symbols { w[i] = places[i] | u16(is(i, 8)) << 15 }
+    w[symbols] = symbols
+    var file = disk.create(to)
+    disk.send(&mut file, mem.since(begin)[..facts.len * 2])
+    disk.send(&mut file, mem.since(at))
+}
+
+// Mistakes go where those of the stage before are.
+pub fn all(args: [][]u8) {
+    mem.start(3840, 270)
+    read(args[1])
+    let _ = os.unlink(args[1])
+    if args.len > 5 && str.eq(args[4], "-l") { write(args[5]) }
+    sift()
+    oops.more(u8(str.eq(args[2], "-e")))
+    for l in looks.follow(|l| l.next) {
+        if l.text.len == 0 { continue }
+        oops.begin()
+        con.write(l.text)
+        con.putc('\n')
+        oops.count += 1
+    }
+    if oops.count != 0 { oops.finish() }
+}

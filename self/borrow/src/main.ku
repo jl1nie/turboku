@@ -76,41 +76,9 @@ fn done() {
     if judge.looks != None { lines.file = room.text(lines.file) }
     mem.clear_kept()
     for f in event.funs(first) { facts.done(f.id, f.facts) }
-    first = None
+    for l in judge.looks.follow(|l| l.next) { facts.look(l, walk.nodes) }
     mem.settle_kept()
-    keep()
     clear()
-}
-// Those who look at a global while something is called wait for the end of the program. They go
-// up to where the function began, over what is not needed any more.
-fn keep() {
-    // The first one made lies highest: beginning with that, none is written over before it is read.
-    var ahead: Option<Shared<facts.Look>> = None
-    var rest = judge.looks
-    while let Some(l) = rest {
-        rest = l.next
-        l.next = ahead
-        ahead = Some(l)
-    }
-    if ahead == None { return }
-    mem.clear()
-    let before = facts.looks
-    var last_: Option<Shared<facts.Look>> = None
-    while let Some(l) = ahead {
-        ahead = l.next
-        let x = Some(new facts.Look(before, l.kind, l.of, l.what, l.name, l.line, l.by, ""))
-        if let Some(k) = last_ { k.next = x } else { facts.looks = x }
-        last_ = x
-    }
-    // The name of the file only now: it may be longer than what lay above them. There is more than
-    // that between the two.
-    let t = room.text(lines.file)
-    rest = facts.looks
-    while let Some(l) = rest && rest != before {
-        l.file = t
-        rest = l.next
-    }
-    mem.settle()
 }
 fn clear() {
     event.lends = false
@@ -143,14 +111,6 @@ fn functions() {
         walk.marks = false
     }
 }
-fn mistakes() {
-    var rest = facts.looks
-    while let Some(l) = rest {
-        rest = l.next
-        say_(l)
-        if l.kind == 2 && let Some(m) = rest { rest = m.next }
-    }
-}
 fn begins() {
     walk.nodes = ids + given.count
     judge.nodes = walk.nodes
@@ -159,6 +119,18 @@ fn begins() {
     mem.settle()
     oops.caught = true
     clear()
+}
+// ku-list comes first, and then what is behind it.
+fn looks(args: [][]u8) {
+    var all: [64][]u8
+    all[0] = args[0]
+    all[1] = "--"
+    all[2] = "*list"
+    all[3] = args[1]
+    all[4] = if oops.count != 0 { "-e" } else { "-g" }
+    for i in 4..args.len { all[i + 1] = args[i] }
+    say.restore()
+    next.go(all[..args.len + 1], 1)
 }
 fn main(args: [][]u8) -> u8 {
     if args.len < 5 {
@@ -196,33 +168,17 @@ fn main(args: [][]u8) -> u8 {
     }
     functions()
     load.close()
-    facts.all(room.bottom())
-    facts.sift()
-    mistakes()
+    if facts.wanted || writes {
+        facts.end(ids, u16(mem.least), u16(between))
+        looks(args)
+    }
     if oops.count != 0 { oops.finish() }
-    if writes { facts.write(args[6], ids) }
     if next.at(args, next_) { next.go(args, next_) }
     con.putn(u16(mem.least))
     con.write(" bytes were free, ")
     con.putn(u16(between))
     con.write(" for the trees\n")
     return 0
-}
-fn say_(l: Shared<facts.Look>) {
-    lines.file = l.file
-    lines.say_(l.line)
-    if l.kind == 2 && let Some(m) = l.next {
-        judge.named(m.name)
-        con.write(" gives back what ")
-        judge.named(l.name)
-        con.write(" leads to, but that is used later\n")
-        oops.count += 1
-        return
-    }
-    con.write("a view of ")
-    judge.global(l.of)
-    con.write(" is used in or behind this call, which changes that\n")
-    oops.count += 1
 }
 // How the next record begins.
 var ready: bool                 // it was read, but not what follows

@@ -12,6 +12,7 @@ use lines
 use names
 use event
 use facts
+use deeds
 use room
 use put
 
@@ -46,8 +47,7 @@ fn found(k: u8, at: u16) -> bool {
     return true
 }
 pub fn here(k: u8) { found(k, lines.line) }
-fn name(v: Option<Shared<event.Var>>) { named(if let Some(x) = v { x.name } else { event.NOBODY }) }
-pub fn named(n: u16) { if n != event.NOBODY { names.show(n) } else { con.write("a value on its way") } }
+fn name(v: Option<Shared<event.Var>>) { names.name(if let Some(x) = v { x.name } else { names.NOBODY }) }
 fn thing() {
     match other {
         Local(v) => name(Some(v))
@@ -117,7 +117,7 @@ var bits: []mut u8
 const LIVE: u8 = 1
 const PASSED: u8 = 2
 fn span(v: Shared<event.Var>, i: u16) {
-    if v.first == event.NOBODY { v.first = i }
+    if v.first == names.NOBODY { v.first = i }
     v.last = i
 }
 // The variables that closure uses.
@@ -541,7 +541,7 @@ fn against(e: Shared<event.Ev>, v: Shared<event.Var>, o: &event.Loan, change: bo
 fn meet(v: Shared<event.Var>, l: &event.Loan, change: bool, line_: u16) {
     // It is right if what this function gives leads to no global.
     if let Static(_) = l.of {
-        look(&l, facts.ITSELF, line_, v.name)
+        look(&l, deeds.ITSELF, line_, v.name)
         return
     }
     if !found(if change { CHANGED } else { SEEN }, line_) { return }
@@ -564,7 +564,7 @@ fn look(l: &event.Loan, what: u16, at: u16, name_: u16) {
     for x in looks.follow(|x| x.next) {
         if x.line == at && x.of == of && x.what == what && x.name == name_ { return }
     }
-    looks = Some(new facts.Look(looks, u8(given), of, what, name_, at, 0, ""))
+    looks = Some(new facts.Look(looks, u8(given), of, what, name_, at, 0))
 }
 
 // ---- a function ----
@@ -577,7 +577,7 @@ fn spans_of(r: event.Root, i: u16) {
 }
 fn spans() {
     for v in event.vars(vars) {
-        v.first = event.NOBODY
+        v.first = names.NOBODY
         v.made = 0
     }
     for i in 0..u16(all.len) {
@@ -596,7 +596,7 @@ fn spans() {
 }
 fn longer_ones() {
     for v in event.vars(vars) {
-        if v.first != event.NOBODY && v.how & event.TEMP == 0 { longer(v) }
+        if v.first != names.NOBODY && v.how & event.TEMP == 0 { longer(v) }
     }
 }
 var turns: Option<Shared<event.Turn>>
@@ -638,14 +638,14 @@ fn quiet(v: Shared<event.Var>, changes: bool) -> bool {
     return true
 }
 fn passing(v: Shared<event.Var>) -> bool {
-    if v.name != event.NOBODY || v.how & event.TEMP != 0 || v.flags & event.LENT != 0 || v.ty & (15 | 64) != 8 { return false }
+    if v.name != names.NOBODY || v.how & event.TEMP != 0 || v.flags & event.LENT != 0 || v.ty & (15 | 64) != 8 { return false }
     // Unless it leads there for somebody else.
     for i in v.first..v.last + 1 { if let Def(_, ref d) = ev(i) && has(&d, v) { return false } }
     return true
 }
 fn each(judge: bool) {
     for v in event.vars(vars) {
-        if v.first == event.NOBODY || v.first == v.last || Some(v.of) != group { continue }
+        if v.first == names.NOBODY || v.first == v.last || Some(v.of) != group { continue }
         if !judge && once(v) { continue }
         // Where the value of `a[i()] = f()` goes: what f does there is done before that.
         if judge && passing(v) { continue }
@@ -671,7 +671,7 @@ fn each(judge: bool) {
 // What is lent of a global may become something else, if the function changes that.
 fn lent_to(i: u16, how: u8, what: u16) {
     sum(i, &mut mine)
-    for l in &there(&mut mine) { if of_all(&l.*) && (how == 3 || l.way != None) { look(&l.*, what, ev(i).line, event.NOBODY) } }
+    for l in &there(&mut mine) { if of_all(&l.*) && (how == 3 || l.way != None) { look(&l.*, what, ev(i).line, names.NOBODY) } }
 }
 fn masks(f: Shared<event.Fun>) {
     var live = true
@@ -756,7 +756,7 @@ fn goes_with(i: u16, v: Shared<event.Var>, m: Shared<event.Mark>, d: Shared<even
     }
     return true
 }
-fn noted(kind_: u8, of: u16, what: u16, name_: u16, line_: u16, by_: u16) { looks = Some(new facts.Look(looks, kind_, of, what, name_, line_, by_, "")) }
+fn noted(kind_: u8, of: u16, what: u16, name_: u16, line_: u16, by_: u16) { looks = Some(new facts.Look(looks, kind_, of, what, name_, line_, by_)) }
 fn from_then(bit: u8) {
     for e in all {
         e.mask = 0

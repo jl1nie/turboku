@@ -1917,6 +1917,7 @@ fn ku_borrow_is_smaller_than_ku_parse() {
         let mut d = step(&c.lex, d, &["ku-lex", j, "main", "src", "lib"])?;
         d.insert("ku-parse".into(), parse.code.clone());
         d.insert("ku-borrow".into(), borrow.code.clone());
+        d.insert("ku-list".into(), c.list.code.clone());
         let d = step(&c.decl, d, &["ku-decl", j, k0, k])?;
         let d = step(parse, d, &["ku-parse", k0, j, kr, k])?;
         let said = step_said(borrow, d, &["ku-borrow", kr, j, k0, k])?.1;

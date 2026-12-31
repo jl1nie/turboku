@@ -42,6 +42,9 @@ pub fn next() {
 }
 pub fn say_(at: u16) {
     oops.begin()
+    place(at)
+}
+pub fn place(at: u16) {
     con.write(file)
     con.write(".ku:")
     con.putn(at)

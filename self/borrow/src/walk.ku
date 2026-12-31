@@ -7,6 +7,8 @@ use lines
 use event
 use room
 use facts
+use names
+use deeds
 use judge
 
 // The numbers of front/src/fr.ku.
@@ -171,7 +173,7 @@ fn over_with(since: Option<Shared<Open>>) {
     var last_: Option<Shared<Open>> = None
     while rest != since && let Some(o) = rest {
         rest = o.next
-        if o.v.name == event.NOBODY {
+        if o.v.name == names.NOBODY {
             clean(o)
             if let Some(l) = last_ { l.next = rest } else { open = rest }
         } else { last_ = Some(o) }
@@ -267,14 +269,14 @@ fn this() -> Shared<event.Fun> {
 fn variable(t: u8, flags: u8) -> Shared<event.Var> {
     // One that is only looked at is one to read from here on.
     let ty = if t & (KIND | VIEWS | TO_READ) == SLICE | VIEWS | TO_READ { t ^ (VIEWS | TO_READ) } else { t }
-    let v = new event.Var(event.known, event.NOBODY, ty, flags, 0, 0, this(), 0, 0, 0, None, event.NOBODY, size)
+    let v = new event.Var(event.known, names.NOBODY, ty, flags, 0, 0, this(), 0, 0, 0, None, names.NOBODY, size)
     event.known = Some(v)
     if views(ty) || pointer(ty) && (flags & event.NAMED == 0 || flags & event.LENT != 0 || ty & HALF != 0) { v.how = event.TRACKED }
     return v
 }
 fn inside(f: Shared<event.Fun>, off: u16) -> Shared<event.Var> {
     for v in f.caught.follow(|v| v.next) {
-        if v.off == event.NOBODY { break }
+        if v.off == names.NOBODY { break }
         if off == v.off || off > v.off && off - v.off < v.size { return v }
     }
     say.bad("a closure uses a variable that is not there")
@@ -1016,7 +1018,7 @@ fn leads_into(first: Option<Shared<Arg>>, mask: u8) {
 fn call(op: u8) -> u8 {
     let from = top
     let t = type()
-    var what = facts.VALUE
+    var what = deeds.VALUE
     var mask: u8 = 255
     var n: u16 = 0
     if op == CALL {
@@ -1139,7 +1141,7 @@ fn begins(v: Shared<event.Var>, from: u8, whole: bool) {
     if pointer(v.ty) {
         // Where all is allowed, one with a name is as it is. Elsewhere a copy with a name is a pointer
         // like any other.
-        if v.how & event.TRACKED == 0 && v.flags & event.MUT == 0 && direct && (source != COPY || v.name == event.NOBODY) && !event.trusted { v.how |= event.TRACKED }
+        if v.how & event.TRACKED == 0 && v.flags & event.MUT == 0 && direct && (source != COPY || v.name == names.NOBODY) && !event.trusted { v.how |= event.TRACKED }
         if solid && direct { v.how |= event.FIXED }
         leading(v)
     }
@@ -1147,9 +1149,9 @@ fn begins(v: Shared<event.Var>, from: u8, whole: bool) {
         var h = how(v.ty)
         // What is done through a pointer counts where it is done.
         if pointer(v.ty) { h = event.LOOKS }
-        if reading && h == event.WRITES && v.name == event.NOBODY { h = event.LOOKS }
+        if reading && h == event.WRITES && v.name == names.NOBODY { h = event.LOOKS }
         // A parameter goes to where closures find it: it is still the same one.
-        if v.off != event.NOBODY && top != from && let Value(w) = stack[from].of { v.no = w.no }
+        if v.off != names.NOBODY && top != from && let Value(w) = stack[from].of { v.no = w.no }
         define(v, from, h, whole)
     }
 }
@@ -1457,7 +1459,7 @@ pub fn function(f: Shared<event.Fun>) {
     goes_on = 0
     // Not all of it is an event yet; 0 is no place to go back to.
     join()
-    shared = event.NOBODY
+    shared = names.NOBODY
     open = None
     deep = 0
     let last_ = own_ones(n)
