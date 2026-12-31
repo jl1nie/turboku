@@ -565,7 +565,11 @@ impl Ck<'_, '_> {
     /// Something may change in this place or keep its address.
     fn touch(&mut self, e: &TE) {
         match &e.k {
-            TEK::Local(v) => self.whole[*v] = true,
+            TEK::Local(v) => {
+                self.whole[*v] = true;
+                // If there was nothing in it, there may be something now.
+                self.st.v[*v].held |= self.own[*v] && !self.st.v[*v].gone
+            }
             TEK::Field(b, _) | TEK::Index(b, _, true) => self.touch(b),
             _ => (),
         }

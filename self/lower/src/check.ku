@@ -328,6 +328,7 @@ fn variable(k: u8, v: u16) {
         event.LOOK | event.TAKE => use_(v, k == event.TAKE)
         event.HOLDS => put(v, HELD)
         event.EMPTY => put(v, 0)
+        event.FILLS => if is(v) & GONE == 0 { put(v, HELD) }
         event.BEGINS => {
             live[lives] = u8(v)
             lives += 1

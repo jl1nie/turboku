@@ -444,6 +444,7 @@ fn uses(e: ref fr.Node, take: bool, maybe: bool, later: bool) {
                 // Behind a pointer nobody knows who gives it a value.
                 if gives && !maybe && is_local(p) { note(event.EMPTY, in_(p)) }
                 ex(p, false, maybe, false)
+                fills(p)
             }
         }
         Call(&c) => items(c.args, maybe, false)
@@ -464,6 +465,8 @@ fn uses(e: ref fr.Node, take: bool, maybe: bool, later: bool) {
         _ => {}
     }
 }
+// If there was nothing in it, there may be something now.
+fn fills(p: ref fr.Node) { if whole(p) && sy.has_owner(p.ty) { note(event.FILLS, in_(p)) } }
 fn closures(k: u16) {
     for c in funs.follow(|c| c.next) {
         if c.number == k {
@@ -671,6 +674,7 @@ fn changes(i: fr.Set, point: u16) {
     } else {
         ex(i.a, false, false, false)
         now()
+        if !empty(i.b) { fills(i.a) }
     }
     flight = 0
 }
