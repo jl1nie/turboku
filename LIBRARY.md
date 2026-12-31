@@ -12,7 +12,7 @@ Read with `use`. If you have a file of the same name, yours is used. **Functions
 
 | File | Contents |
 |---|---|
-| `str` | `eq` `starts` `find` `number` (from a string to a number), `until` (up to that byte, or all if it is not there; `str.until(&name, 0)` is the string held in an array), `from` (from a string that ends in 0) |
+| `str` | `eq` `starts` `find` `number` (from a string to a number), `until` (up to that byte, or all if it is not there; `str.until(&name, 0)` is the string held in an array), `from` (from a string that ends in 0; an `unsafe fn`, chapter 26) |
 | `mem` | `copy` (the two may overlap), `fill`, `move` (from one place of an array to another; it stops when that is outside) |
 | `arena` | A region whose memory is given back all at once, for nodes too (chapter 28). `new` `left`; `take` `bytes` for what goes soon, `mark` `back` `stay`; `keep` `text` for what stays, `kept` `forget` |
 | `names` | A table from names to numbers. `new` `find` `put` |
@@ -119,7 +119,7 @@ match os.open("data", os.READ) {
 | `redirect(&f)` | From here on, output to the screen goes to `f`, including that of programs started. Returns the former destination as a `File`; pass that in to go back |
 | `getpid()` | The number of this program |
 | `ticks()` | How long this program has used the processor, in 1/50 s (`u32`); take the difference of two. FUZIX does not count while it waits. On OS-9 it is the clock |
-| `execv(name, args)` | Replaces this program with another. Returns only if it could not. `args` has the same form as in `proc` |
+| `execv(name, args)` | Replaces this program with another. Returns only if it could not. `args` is a `[][]u8`, as in `proc`, with what the program is called first: at most 64 of them, and 494 bytes together, counting one more for each. Beyond that it is `Err(os.E2BIG)`; with a 0 inside of one, `Err(os.EINVAL)`. It needs 624 bytes of stack |
 | `exit(code)` | Ends on the spot |
 | `strerror(number)` | A few words for an error number |
 | `sys(number, a, b, c)` | Calls any other function of FUZIX directly |
@@ -128,17 +128,18 @@ match os.open("data", os.READ) {
 
 Names and arguments follow the UNIX calls. Only four are not in UNIX: `is_there`, `is_folder`, `redirect` and `memory`, which are short forms of common combinations.
 
-Errors are the OS's own numbers. The numbers differ between OSes, so compare with the names: `os.ENOENT` (not there), `os.EACCES` (not permitted), `os.EEXIST` (already there), `os.ENOSPC` (full), `os.ENAMETOOLONG` (name too long). A file name can be up to 127 bytes.
+Errors are the OS's own numbers. The numbers differ between OSes, so compare with the names: `os.ENOENT` (not there), `os.EACCES` (not permitted), `os.EEXIST` (already there), `os.ENOSPC` (full), `os.ENAMETOOLONG` (name too long), `os.E2BIG` (too much to give to a program). A file name can be up to 127 bytes.
+
+The environment of UNIX (`PATH` and the like) cannot be read: at the start the arguments of `main` take its place (chapter 20 of `ABI-6809.md`). Programs that are started get an empty one.
 
 ### Other programs
 
 Used with `use proc`. `Child` is an owned type (`drop wait`), so if you do not call `wait`, the program waits for it to end when the variable goes out of scope.
 
 ```
-var list: [3]Option<*u8>
-list[0] = Some("/bin/ls")
-list[1] = Some("-l")
-list[2] = None                          // marks the end
+var list: [..8][]u8
+list.push("/bin/ls")
+list.push("-l")
 let c = proc.listen(&list)? "cannot start ls"
 while let Ok(n) = proc.read(&c, &mut buf) && n != 0 { con.write(buf[..n]) }
 let e = proc.wait(c)                    // e.code and e.signal
@@ -146,23 +147,23 @@ let e = proc.wait(c)                    // e.code and e.signal
 
 | Name | What it does |
 |---|---|
-| `start(args)` | Starts it. It shares the screen and the keys. `Result<Child, u8>` |
+| `start(args)` | Starts it. `args` is a `[][]u8`: the file of the program, then its arguments. It shares the screen and the keys. `Result<Child, u8>` |
 | `listen(args)` | Starts it, and its output is read here |
 | `read(&c, place)` | Reads its output. `Result<usize, u8>`; 0 is the end |
 | `wait(c)` | Waits for the end. `code` is the exit code, `signal` the signal that stopped it (0 if none) |
 | `stops(yes or no)` | Whether control-C ends this program too |
 
-`start` and `listen` succeed even if the program is not found: the child writes "cannot start it" and ends with 127. FUZIX has no threads that share memory, so they cannot be made. `fork`, which copies the program itself, is called directly with `os.sys(32, 0, 0, 0)`.
+`start` and `listen` succeed even if the program is not found, or gets more arguments than `os.execv` takes: the child writes "cannot start it" and ends with 127. With no `args` at all they return `Err(os.EINVAL)`. FUZIX has no threads that share memory, so they cannot be made. `fork`, which copies the program itself, is called directly with `os.sys(32, 0, 0, 0)`.
 
 ### The terminal
 
 `tty` handles only the settings. `start()` remembers the current ones (`Err` if there is no terminal), `raw()` switches to reading key by key, and `normal()` goes back. `read(place)` returns the number of bytes typed, or 0 if there were none for 0.1 to 0.2 seconds; after `waits(false)`, called before `raw()`, it does not wait at all. `write(contents)` writes to the screen. `term` is built on it: between `begin()` and `end()` you can use `go(row, column)`, `putc`, `write`, `reverse`, `clear`, `scroll`, `key()` and others. The screen of TurboKu is written with it. The frames and the names of key combinations belong to TurboKu (`tku/src/frame.ku`, `keys.ku`). Characters are those of code page 437, key sequences those of xterm.
 
-The example `copy.ku` is a tool that copies 512 bytes at a time. With the header and its messages it is 994 bytes.
+The example `copy.ku` is a tool that copies 512 bytes at a time. With the header and its messages it is 1,231 bytes.
 
 ## 24. The standard library, listed
 
-All are ordinary `.ku` files read with `use`. Text is passed as `[]u8`; a `*u8` that ends in 0 is used only at the border with the OS (`str.from` makes it a slice). Failure is returned as `Result`, absence as `Option`. **Only the functions used end up in the program.** If you have a file of the same name, yours is used.
+All are ordinary `.ku` files read with `use`. Text is passed as `[]u8`; so are the arguments of `main` and those for other programs. A `*u8` that ends in 0 is only for `unsafe` files, at the border with the OS and with assembly. Failure is returned as `Result`, absence as `Option`. **Only the functions used end up in the program.** If you have a file of the same name, yours is used.
 
 | File | Contents | Where |
 |---|---|---|

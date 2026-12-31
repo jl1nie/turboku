@@ -283,7 +283,8 @@ On OS-9 the arguments at start-up come as one string. Split at spaces and with a
 | The function behind `new` | Any; one in an `unsafe` file | One in an `unsafe` file. This is the second rule. Without it the hole above stays, whatever is marked |
 | Marks (`arena.mark`) | Free; marked | Marked. A node from before that gets a new one leads to memory that is gone, and rule 10 of chapter 28 does not see that |
 | `mem.move` | Marked; checks where it writes | It checks. `tku` uses it in ordinary files, and one comparison for each move is not noticed |
-| `str.from` | Marked; free | Free. It reads too far when there is no 0, but it does not write, and every program with arguments needs it |
+| `str.from` | Marked; free | Marked, since v0.3.0. It was free at first, as it only reads and every program with arguments needed it. But an ordinary file could read the variables next to one with it: `str.from(&a)`. Now `main` gets its arguments as a `[][]u8`, and so do `os.execv` and `proc`; no ordinary program needs `str.from` any more |
+| How `main` gets its arguments | `[]*u8`, with `str.from` marked; `[][]u8` | `[][]u8`. With the first, every program with arguments would have to begin with `unsafe`. The change was made in v0.3.0, with the others that programs have to follow |
 
 What changed: `con`, `tty` and `proc` for FUZIX begin with `unsafe`, as they call `os.sys`, and the example `slope` has a file of 11 lines for its arena. In the compiler no file had to begin with `unsafe` that did not before: 23 do.
 

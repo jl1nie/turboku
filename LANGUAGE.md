@@ -69,6 +69,7 @@ These have another way of writing. Whoever writes them as in Rust gets a message
 | `&T` only for parameters; `from` in place of lifetimes (chapter 26) | `&'a T` everywhere |
 | `unsafe` for a whole file (chapter 26) | `unsafe { }` |
 | No statements in the middle of an expression (chapter 7) | A block can stand anywhere |
+| `main` is only started by the system; the program cannot call it (chapter 20) | `main()` can be called like any other |
 | Generic types, but no generic functions and no traits (chapter 6) | Both |
 
 ## 3. Types
@@ -538,9 +539,9 @@ if (&keys).any(|k| k.name == n) { ... }             // the elements are not copi
 ### Arguments and the exit code
 
 ```
-fn main(args: []*u8) -> u8 {
+fn main(args: [][]u8) -> u8 {
     if args.len < 2 { return 1 }
-    let name = str.from(args[1])        // a string ending in 0 becomes one with a length
+    let name = args[1]                  // a string like any other, without a 0 at its end
     ...
     return 0                            // exit code
 }
@@ -548,7 +549,8 @@ fn main(args: []*u8) -> u8 {
 
 - Leave out `args` and `-> u8` if you do not need them. The exit code of `fn main()` is 0.
 - With `-> Result<u8, Error>`, `?` can be used in `main` too (chapter 23).
-- `args[0]` is the name of the program. Without an OS, `args.len` is 0.
+- `args[0]` is the name of the program. Without an OS, `args.len` is 0. The arguments are there until the program ends, so `main` may store them in a global variable.
+- Only the system calls `main`. To call it, or to use it as a value, in a table, in a closure or behind `drop`, is an error, with or without arguments: what the program passed could be gone before the end. Put what is to be run again in a function of its own, and call that from `main`.
 
 ### `extern fn`
 
@@ -594,8 +596,8 @@ fn load(name: []u8) -> Result<u16, Error> {
     let n = str.number(buf[..got])? "this is not a number"
     return Ok(n)
 }
-fn main(args: []*u8) -> Result<u8, Error> {
-    let n = load(str.from(args[1]))?
+fn main(args: [][]u8) -> Result<u8, Error> {
+    let n = load(args[1])?
     ...
     return Ok(0)
 }
@@ -707,7 +709,7 @@ con.write(x)                    // error: x is still used
 
 2. **A window does not outlive the original.** A slice that views a local variable cannot be returned or stored in a global variable. An array or a list that a function gives back is put in a variable before a part of it is taken (`f()[..]` is an error).
 3. **A window you can write through is `[]mut T`; one you can only read is `[]T`.** `a[..]` and `&a` make a `[]T`, `&mut a[..]` and `&mut a` a `[]mut T`; that holds for a part of a `[]mut T` as well. From strings and `let` arrays only `[]T` can be made. A `[]mut T` can be passed or kept as a `[]T`, and `Some(s)` or a tuple with `s` in it is made as the place it goes to wants it. What is there already stays what it is: a variable with an `Option<[]T>` is never an `Option<[]mut T>`, nor the other way round. What can be written through can be written through a part of it as well, right where the part is taken: `s[1..][0] = 1`, `for p in &mut s[1..] { p.* = 0 }`. While a writable window is in use, the original cannot even be read.
-4. A slice received as a parameter is not stored in a global variable, because the receiver does not know how long it will last.
+4. A slice received as a parameter is not stored in a global variable, because the receiver does not know how long it will last. Only what `main` receives may be (chapter 20).
 5. **While a function is lent an enum in a global variable, that global variable is not changed**, neither by it nor by what it calls.
 6. **A `[]mut T` is not copied, it moves.** When it is assigned, returned or put into something, the variable it was in cannot be used any more, until it gets a new value. The same holds for every value with a `[]mut` in it: a struct, a tuple, an array, a list, an `Option` or another `enum`. That is as with owned values (chapter 13, rules 1, 2 and 4 to 7), but nothing is cleaned up. To let somebody else write there for a while, it is lent.
 
@@ -764,7 +766,7 @@ Arrays, slices and lists are checked for their range there as everywhere (chapte
 
 It is per file, not per function or block, so that `grep -l '^unsafe'` shows what has to be looked over, and ordinary files need not think about it. The checks on slices work in `unsafe` files as in any other. That what is behind a pointer is right is up to whoever writes it.
 
-A string that ends in 0 (such as `args[i]`) can be read without `unsafe` once `str.from` has made it a slice. `str.from` reads up to the next 0, wherever that is: give it only what has one.
+A string that ends in 0 comes from the OS or from assembly. `str.from` makes it a slice. It reads up to the next 0, wherever that is, so it is an `unsafe fn` (below). The arguments of `main` are slices from the start.
 
 ### `unsafe fn`
 
@@ -778,7 +780,7 @@ pub unsafe fn poke(at: usize, n: u8) { (at as *u8).* = n }
 1. **An `unsafe fn` can only be used in a file that begins with `unsafe`.** To name it is to use it: as a value, in a table, in a closure or behind `drop` as well.
 2. **The function behind the `new` of a node or the `from` of a mark (chapter 28) has to be in a file that begins with `unsafe`.** Which memory a node gets is said there, and nobody checks that no other one has it.
 
-The mark goes in front of `fn` or `extern fn`, behind `pub`. A function pointer made from such a function has the same type as any other. A function without the mark, in a file that begins with `unsafe`, is a promise of whoever writes it: whatever an ordinary file does with it, memory stays right. Only the stack is left out of that: nowhere in the language is it checked. A function that calls itself too deeply, or arrays inside of functions that are too large, write over what lies below the stack, variables or memory from `os.memory`, and the program goes on. One that hands out a mark of an arena cannot promise all of that; then look over who uses it as well (chapter 28, "What gets past the checks"). The library marks what cannot promise that (`LIBRARY.md`, 18 and 20).
+The mark goes in front of `fn` or `extern fn`, behind `pub`. A function pointer made from such a function has the same type as any other. A function without the mark, in a file that begins with `unsafe`, is a promise of whoever writes it: whatever an ordinary file does with it, memory stays right. **A function that takes a pointer and gives back a slice cannot promise that, so it needs the mark:** an ordinary file can give it the address of any variable, and nobody knows how much is behind it. Only the stack is left out of that: nowhere in the language is it checked. A function that calls itself too deeply, or arrays inside of functions that are too large, write over what lies below the stack, variables or memory from `os.memory`, and the program goes on. One that hands out a mark of an arena cannot promise all of that; then look over who uses it as well (chapter 28, "What gets past the checks"). The library marks what cannot promise that (`LIBRARY.md`, 18 and 20).
 
 **Do not put values of owned types in raw memory such as an arena.** (The nodes of chapter 28 cannot hold any.) Only variables and the values inside them are cleaned up, so values in memory that an arena takes back are not. Also, `p.* = v` overwrites, so it first cleans up what was there before; in memory where nothing has been put yet, that would clean up a garbage value.
 
