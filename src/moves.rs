@@ -92,7 +92,7 @@ pub(crate) fn check(f: &mut FnCx, body: &mut Vec<TS>, me: usize) -> Res<Vec<bool
         points = p.points
     }
     let own: Vec<bool> = f.vars.iter().map(|v| f.cx.own(&f.res(&v.ty))).collect();
-    let moves: Vec<bool> = f.vars.iter().zip(&own).map(|(v, o)| *o || !v.name.starts_with('.') && f.cx.solo(&f.res(&v.ty))).collect();
+    let moves: Vec<bool> = f.vars.iter().zip(&own).map(|(v, o)| *o || !v.name.starts_with('.') && v.lent == Lend::No && f.cx.solo(&f.res(&v.ty))).collect();
     let track = f.vars.iter().zip(&moves).map(|(v, o)| *o || !v.name.starts_with('.') && !f.cx.has_array(&f.res(&v.ty))).collect();
     let gone = f.vars.iter().zip(&own).map(|(v, o)| *o && !(v.param && v.level == 0)).collect();
     let n = own.len();
@@ -206,7 +206,7 @@ impl Prepare<'_, '_> {
     }
     /// Whether one of these names takes what it stands for out of the rest.
     fn takes(&self, binds: &[(V, usize)]) -> bool {
-        binds.iter().any(|b| self.f.cx.moves(&self.f.res(&self.f.vars[b.0].ty)))
+        binds.iter().any(|b| self.f.takes(b.0))
     }
     fn point(&mut self) -> TS {
         self.points += 1;
@@ -733,7 +733,7 @@ impl Ck<'_, '_> {
             }
             TEK::Global(g) => no(self, format!("the global '{}'; use replace({0}, new value)", self.f.cx.globals[*g].0))?,
             TEK::Deref(p) => {
-                self.ex(p, true, maybe, u)?;
+                self.ex(p, !self.is_solo(&p.ty), maybe, u)?;
                 no(self, match p.k {
                     TEK::Local(v) if self.f.vars[v].lent != Lend::No => format!("'{}', which is only lent here; {} or use replace", self.name(v), if self.f.vars[v].param { "take the parameter by value" } else { "write it without & in the pattern" }),
                     _ => "what a pointer points to; use replace(place, new value)".into(),
@@ -766,17 +766,17 @@ impl Ck<'_, '_> {
                     },
                     _ => unreachable!(),
                 };
-                for (a, lent) in args.iter().zip(&ty.lent) {
+                for (a, lent) in args.iter().zip(ty.lent()) {
                     match &a.k {
-                        TEK::Addr(x, _) if *lent != Lend::No => {
-                            if *lent == Lend::Write {
+                        TEK::Addr(x, _) if lent != Lend::No => {
+                            if lent == Lend::Write {
                                 self.touch(x)
                             }
                             self.ex(x, false, maybe, u)?;
                             self.lends.extend(self.owner(x).map(|v| (v, a.line)))
                         }
                         // A slice to write through is only lent to the call.
-                        _ if a.place() && matches!(self.f.res(&a.ty), Ty::Slice(_, true)) => {
+                        _ if a.place() && matches!(self.f.res(&a.ty), Ty::Slice(_, true) | Ty::Lent(_, true)) => {
                             self.ex(a, false, maybe, u)?;
                             if let TEK::Local(v) = a.k && self.moves[v] {
                                 self.lends.push((v, a.line))
@@ -787,7 +787,7 @@ impl Ck<'_, '_> {
                 }
             }
             TEK::Addr(a, _) => {
-                if self.is_own(&a.ty) {
+                if self.is_own(&a.ty) && !matches!(self.f.res(&e.ty), Ty::Lent(..)) {
                     let t = self.ty(&a.ty);
                     return err(e.line, format!("the address of a {t} cannot be kept; it can only be lent to a parameter of type &{t}"));
                 }
@@ -1021,7 +1021,7 @@ impl Ck<'_, '_> {
     }
     /// The parts of a taken value: which of them get a name, the variable it came from, if any.
     fn parts(&mut self, binds: &[(V, usize)], from: Option<V>, whole: bool, e: &TE) -> Res<()> {
-        let takes = whole || binds.iter().any(|b| self.f.cx.moves(&self.f.res(&self.f.vars[b.0].ty)));
+        let takes = whole || binds.iter().any(|b| self.f.takes(b.0));
         if takes {
             if let Some(v) = from {
                 self.give(v, e.line)?

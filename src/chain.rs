@@ -270,10 +270,7 @@ impl FnCx<'_> {
                 let at = if *places != 0 { te(TEK::Cast(Box::new(from.clone())), Ty::Usize, line) } else { from.clone() };
                 let more = self.bin(BinOp::Ne, at, end, line)?;
                 let step = two(self, &from, if c.back { BinOp::Sub } else { BinOp::Add }, &by)?;
-                if let TEK::Local(v) = from.k {
-                    self.vars[v].view = *places
-                }
-                let item = if *places != 0 { from } else { te(TEK::Deref(Box::new(from)), (**t).clone(), line) };
+                let item = if *places != 0 { self.shows(from, t, *places) } else { te(TEK::Deref(Box::new(from)), (**t).clone(), line) };
                 let (front, step) = if c.back { (step, vec![]) } else { (vec![], step) };
                 Ok(Way { more: Some(more), front, step, item })
             }
@@ -390,10 +387,10 @@ impl FnCx<'_> {
                     return Ok(());
                 }
                 Src::Items(_, t, n, places) => {
-                    let p = self.declare(".p", Ty::Ptr(t.clone()), false, line);
+                    let pt = if *places != 0 { Ty::Lent(t.clone(), *places == 2) } else { Ty::Ptr(t.clone()) };
+                    let p = self.declare(".p", pt.clone(), false, line);
                     let (v, item) = if *places != 0 {
-                        self.vars[p].view = *places;
-                        (None, te(TEK::Local(p), Ty::Ptr(t.clone()), line))
+                        (None, te(TEK::Local(p), pt, line))
                     } else {
                         let v = self.declare(".i", (**t).clone(), false, line);
                         (Some(v), te(TEK::Local(v), (**t).clone(), line))
@@ -612,7 +609,7 @@ impl FnCx<'_> {
         }
         self.mark_addr(&it);
         let ty = it.ty.clone();
-        let call = te(TEK::Call(f, vec![te(TEK::Addr(Box::new(it), false), Ty::Ptr(Rc::new(ty)), line)]), ret.clone(), line);
+        let call = te(TEK::Call(f, vec![te(TEK::Addr(Box::new(it), true), Ty::Lent(Rc::new(ty), true), line)]), ret.clone(), line);
         let some = self.cx.variant(*o, "Some", line)?;
         let v = self.declare(".i", args[0].clone(), false, line);
         let mut b = vec![];
@@ -699,13 +696,18 @@ impl FnCx<'_> {
             _ => err(line, format!("{n} belongs right behind a range, an array, a slice or a list")),
         }
     }
+    /// The pointer that goes along there, for who names it.
+    fn shows(&mut self, p: TE, t: &Rc<Ty>, places: u8) -> TE {
+        let ty = Ty::Lent(t.clone(), places == 2);
+        if let TEK::Local(v) = p.k {
+            self.vars[v].ty = ty.clone()
+        }
+        TE { ty, ..p }
+    }
     /// In a variable that does not change.
     fn hidden_const(&mut self, e: TE, out: &mut Vec<TS>) -> TE {
         let (ty, line) = (e.ty.clone(), e.line);
         let v = self.declare(".v", ty.clone(), false, line);
-        if let TEK::Local(from) = e.k {
-            self.vars[v].view = self.vars[from].view
-        }
         let me = te(TEK::Local(v), ty, line);
         out.push(TS::Init(me.clone(), e));
         me

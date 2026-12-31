@@ -72,7 +72,7 @@ fn show(n: u16, want: u16) {
     fresh()
 }
 fn plain() {
-    let ptr = &g
+    let ptr: *P = &g
     show(x + all(), 1)
     show(all() + x, 2)
     show(x * 10 + all() + x, 12)
@@ -109,7 +109,7 @@ fn compared() {
     show(n, 1)
 }
 fn given() {
-    let ptr = &g
+    let ptr: *P = &g
     show(two(x, all()), 10)
     show(two(all(), x), 2)
     show(three(x, all(), x), 102)
@@ -144,7 +144,7 @@ fn built() {
     show(g.a * 10 + g.b, 12)
 }
 fn places() {
-    let ptr = &g
+    let ptr: *P = &g
     show(u16(s[all()]), 97)
     show(u16(s[x..all() + 3].len), 2)
     show(s[x..][all()] as u16, 98)
@@ -153,7 +153,7 @@ fn places() {
 }
 // What is assigned is worked out before the place, and before what the place holds.
 fn assigned() {
-    let ptr = &g
+    let ptr: *P = &g
     x += all() + 5
     show(x, 7)
     x = x + all() + 5

@@ -9,7 +9,7 @@ fn bench_run(seed: u16) -> u16 {
         nodes[i].value = seed + i * 4051
         nodes[i].next = Some(&nodes[(i + 17) & 31])
     }
-    var p = &nodes[seed & 31]
+    var p: *Node = &nodes[seed & 31]
     var sum = 0
     for i in 0..64 {
         sum = (sum * 3) ^ p.value

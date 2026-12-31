@@ -303,7 +303,7 @@ impl Names2<'_> {
         match &mut t.k {
             TK::Name(_) => (),
             TK::Gen(_, a) => a.iter_mut().try_for_each(|t| self.ty(t))?,
-            TK::Ptr(t) | TK::Ref(t) | TK::Slice(t, _) => self.ty(t)?,
+            TK::Ptr(t) | TK::Lent(t, _) | TK::Ref(t) | TK::Slice(t, _) => self.ty(t)?,
             TK::Arr(n, t) | TK::List(n, t) => {
                 self.ex_const(n)?;
                 self.ty(t)?
@@ -331,7 +331,7 @@ impl Names2<'_> {
                 }
                 Ok(())
             }
-            TK::Ptr(t) | TK::Ref(t) | TK::Slice(t, _) | TK::Arr(_, t) | TK::List(_, t) => self.open(t, what),
+            TK::Ptr(t) | TK::Lent(t, _) | TK::Ref(t) | TK::Slice(t, _) | TK::Arr(_, t) | TK::List(_, t) => self.open(t, what),
             TK::Fn(p, r) => {
                 p.iter().try_for_each(|t| self.open(&t.0, what))?;
                 r.iter().try_for_each(|t| self.open(t, what))

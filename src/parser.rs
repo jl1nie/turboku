@@ -354,6 +354,12 @@ impl P {
         let line = self.line();
         let k = if self.eat("*") {
             TK::Ptr(Box::new(self.ty()?))
+        } else if self.eat("&") {
+            let m = self.eat("mut");
+            if self.is("fn") {
+                return err(line, "only a parameter can be a &fn; without & it is a function, and can be kept");
+            }
+            TK::Lent(Box::new(self.ty()?), m)
         } else if self.eat("[") {
             if self.eat("]") {
                 {

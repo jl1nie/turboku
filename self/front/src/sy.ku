@@ -156,7 +156,7 @@ pub fn file(s: Shared<Sym>) -> u8 {
     var f: u8 = 0
     if name(s) != 0 {
         let at = u16((&s.what) as usize)
-        var p = &spot.all.files[1]
+        var p: *spot.File = &spot.all.files[1]
         while at >= p.syms {
             p += 1
             f += 1
@@ -217,7 +217,7 @@ pub fn fresh(k: u8, a: u8, b: u8, n: u16) -> u8 {
 }
 // Most types are asked for again soon: where the last ones were found.
 pub fn make(k: u8, a: u8, b: u8, n: u16) -> u8 {
-    let last = &table.found[(k ^ a) & (FOUND - 1)]
+    let last = &mut table.found[(k ^ a) & (FOUND - 1)]
     var t = last.*
     // Then all that stay, and those of the function at hand.
     var more: u8 = 10

@@ -45,6 +45,6 @@ pub fn fill(to: []mut u8, x: u8) { for p in &mut to { p.* = x } }
 pub fn move(all: []mut u8, to: usize, from: usize, n: usize) {
     if n == 0 { return }
     if n > all.len || max(to, from) > all.len - n { panic("outside in mem.move") }
-    let p = &all[0]
+    let p: *u8 = &all[0]
     bytes(p + to, p + from, n)
 }

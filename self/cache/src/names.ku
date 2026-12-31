@@ -66,11 +66,11 @@ pub fn add(n: u16, kind: u8, f: &mut files.In) -> u16 {
     let l = &mut lists[hash & 63]
     var last = l.*
     if last == 0 || last > n {
-        s.next = last
+        all[n].next = last
         l.* = n + 1
     } else {
         while all[last - 1].next != 0 && all[last - 1].next <= n { last = all[last - 1].next }
-        s.next = all[last - 1].next
+        all[n].next = all[last - 1].next
         all[last - 1].next = n + 1
     }
     return n

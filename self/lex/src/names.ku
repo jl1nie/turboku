@@ -28,7 +28,7 @@ pub fn intern(s: []u8) -> Shared<Name> {
 pub fn known(s: []u8, h: u8) -> Shared<Name> {
     let head = heads[h & 63]
     let n = u8(s.len)
-    let from = &s[0]
+    let from: *u8 = &s[0]
     var before: Option<Shared<Name>> = None
     for p in head.follow(|p| p.next) {
         if p.len == n {

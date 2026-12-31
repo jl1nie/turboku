@@ -66,7 +66,7 @@ pub fn pack(l: Shared<ins.Ins>, f_: &Facts) {
 pub var there: Facts
 pub fn unpack(l: Shared<ins.Ins>) {
     let c = usize(l.s) as *u8
-    let o = &there
+    let o = &mut there
     o.nd = c[0]
     o.nb = c[1]
     o.nx = c[2]

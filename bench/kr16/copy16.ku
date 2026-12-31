@@ -7,8 +7,8 @@ fn bench_run(seed: u16) -> u16 {
         state = state * 109 + 89
         src[i] = state
     }
-    var p = &src[0]
-    var q = &dst[0]
+    var p: *u16 = &src[0]
+    var q: *u16 = &dst[0]
     for i in 0..64 {
         q.* = p.*
         q += 1
