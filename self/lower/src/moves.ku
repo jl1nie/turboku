@@ -83,7 +83,7 @@ fn line() {
     if pos != said {
         said = pos
         byte(event.LINE)
-        word(pos)
+        num(pos - check.base)
     }
     pos = 0
 }
@@ -91,7 +91,13 @@ fn byte(x: u8) {
     if prep { return }
     mem.add(x)
 }
-fn word(x: u16) {
+// Most are small.
+fn num(x: u16) {
+    if x < 255 {
+        byte(u8(x))
+        return
+    }
+    byte(255)
     byte(u8(x >> 8))
     byte(u8(x))
 }
@@ -668,7 +674,7 @@ fn changes(i: fr.Set, point: u16) {
         now()
         if !i.stays && sy.has_owner(i.a.ty) {
             note(event.LOST, v)
-            word(point)
+            num(point)
         }
         gets(i.a, i.b)
     } else {
@@ -717,7 +723,7 @@ fn stmt(s: ref fr.St, point: u16) {
             if let Some(e) = v { value(e) }
             line()
             byte(event.RETURN)
-            word(point)
+            num(point)
         }
         Break => {
             line()
@@ -748,7 +754,7 @@ fn stmt(s: ref fr.St, point: u16) {
         Fail => {
             line()
             byte(event.FAIL)
-            word(point)
+            num(point)
         }
         Loop(_) => loop_(s)
         Match(e, arms) => {
@@ -776,7 +782,7 @@ fn stmt(s: ref fr.St, point: u16) {
         }
         Point(&p) => {
             byte(event.POINT)
-            word(p.n)
+            num(p.n)
         }
         _ => {}
     }
@@ -964,6 +970,7 @@ pub fn look(all: ref fr.Fun) -> bool {
     // What was learned about the calls of a closure lies there too, and stays.
     if mem.here() - floor != room.bytes { floor = mem.here() }
     funs = Some(all)
+    check.base = all.first
     many = 0
     points = 0
     last_point = None
@@ -989,7 +996,7 @@ pub fn look(all: ref fr.Fun) -> bool {
             if sy.has_owner(t) && let Some(s) = sy.shape_of(t) && s.kind == sy.OWN && s.n == all.number { it = v }
         }
     }
-    let good = check.function(it, all.first)
+    let good = check.function(it)
     if good { fill() }
     // Nobody needs what was written any more, nor what is done where, nor what `room` has kept.
     mem.n = 0

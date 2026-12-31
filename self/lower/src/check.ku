@@ -16,6 +16,7 @@ use room
 pub const MOST: u16 = 251
 const GONE: u8 = 1
 const HELD: u8 = 2
+pub var base: u16               // where the function begins: lines count from there
 var quiet: bool                 // one mistake in a function is enough
 pub var line: u16
 var at: []mut u16              // where each was given away, 0 while it had no value yet
@@ -115,7 +116,9 @@ fn byte() -> u8 {
     pos += 1
     return text[pos - 1]
 }
-fn word() -> u16 {
+fn num() -> u16 {
+    let n = byte()
+    if n != 255 { return u16(n) }
     let h = byte()
     return u16(h) << 8 | u16(byte())
 }
@@ -345,7 +348,7 @@ fn variable(k: u8, v: u16) {
             }
         }
         _ => {
-            point = word()
+            point = num()
             drop(v)
         }
     }
@@ -431,9 +434,9 @@ fn list() {
         }
         match k {
             event.NOW => happens()
-            event.LINE => line = word()
+            event.LINE => line = base + num()
             event.POINT => {
-                point = word()
+                point = num()
                 clear(point)
                 for a in &room.acts(count) { if a.point == AFTER { a.point = point } }
             }
@@ -447,7 +450,7 @@ fn list() {
             event.INNER => within()
             event.TEST => test()
             event.FAIL => {
-                point = word()
+                point = num()
                 leave(before)
                 fails = way(fails, point, true)
                 nowhere()
@@ -464,7 +467,7 @@ fn list() {
                 nowhere()
             }
             event.RETURN => {
-                point = word()
+                point = num()
                 leave(outer)
                 if let Some(c) = calls { room.join(c, room.now()) }
                 nowhere()
@@ -512,7 +515,7 @@ pub fn name(v: u8) {
     room.many = max(room.many, u16(v) + 1)
 }
 // It: the parameter whose type this function drops. False when there is a mistake.
-pub fn function(it: u16, first_line: u16) -> bool {
+pub fn function(it: u16) -> bool {
     // Behind it only what is done at the points counts, and that is kept.
     let nodes = mem.mark()
     // What was written stays where it is while others go behind it.
@@ -542,7 +545,7 @@ pub fn function(it: u16, first_line: u16) -> bool {
     list()
     leave(0)
     if it != 0 && (0..count).any(|i| u16(room.acts(count)[i].v) == it) {
-        line = first_line
+        line = base
         bad(it, "has to be taken apart here, as this is what drops it")
         end()
     }
