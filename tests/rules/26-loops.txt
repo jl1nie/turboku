@@ -147,3 +147,13 @@ fn main() { let s = new N(On(3))
  let p = &g
  put(s)
  if let On(n) = p.* { print("{n}") } }
+# 26.6 []mut の変数に、それ自身の一部を入れ直せる
+= 6 4
+fn main() { var a: [8]u8
+ for i in 0..8 { a[i] = 1 }
+ var s: []mut u8 = &mut a
+ var n: u8 = 0
+ while s.len > 2 { if n & 1 == 0 { s = &mut s[1..] } else { s = &mut s[..s.len - 1] }
+  s[0] += 1
+  n += 1 }
+ print("{n} {s[0] + s[1]}") }

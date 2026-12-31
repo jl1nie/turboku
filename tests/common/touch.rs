@@ -48,6 +48,11 @@ pub fn all() -> Vec<Touch> {
     let mut out = vec![];
     for (n, &(t, v, w, kind)) in TYPES.iter().enumerate() {
         for (m, &(place, globals, param, given, first, whole, one)) in PLACES.iter().enumerate() {
+            // A list of anything but numbers is only in a variable of a function.
+            let mine = place.ends_with("list") && ["bool", "enum", "one", "some", "slice"].contains(&kind);
+            let own = if mine { format!("var l: [..5]{t}\n ") } else { String::new() };
+            let globals = if mine { "var h: [3]T" } else { globals };
+            let first = if param.is_empty() { format!("{own}{first}") } else { first.to_string() };
             let (it, far) = INDEXES[(n * 3 + m) % INDEXES.len()];
             let mut ways: Vec<String> = vec![];
             let mut way = |s: String| ways.push(s);
@@ -173,7 +178,7 @@ pub fn all() -> Vec<Touch> {
             for (k, w) in ways.iter().enumerate() {
                 src += &format!("fn w{k}({params}) {{ {}{w} }}\n", first.replace('T', t))
             }
-            src += &format!("fn main(args: [][]u8) {{ var n = args.len - 1\n if n >= {INSIDE} {{ n -= {INSIDE}\n i = 1\n j = 2 }}\n match n {{\n");
+            src += &format!("fn main(args: [][]u8) {{ {}var n = args.len - 1\n if n >= {INSIDE} {{ n -= {INSIDE}\n i = 1\n j = 2 }}\n match n {{\n", if param.is_empty() { "" } else { &own });
             for k in 0..ways.len() {
                 src += &format!(" {k} => w{k}({gives})\n")
             }

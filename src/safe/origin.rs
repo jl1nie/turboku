@@ -299,13 +299,14 @@ impl<'a, 'b> Origin<'a, 'b> {
             }
         }
     }
-    /// The variable gets this. What was lent of where it led before is not by way of it any more.
+    /// The variable gets this. What was lent of where it led before is not by way of it any more, also not what it
+    /// gets itself: `s = &mut s[1..]`.
     fn def(&self, s: &mut State, v: V, h: Has) {
         let gone: Vec<usize> = (0..self.loans.len()).filter(|l| matches!(&self.loans[*l].of, Of::Place(p) if p.root == Root::Var(v) && p.far > 0)).collect();
+        s.insert(v, self.fits(v, h));
         if !gone.is_empty() {
             s.values_mut().for_each(|h| h.retain(|l| !gone.contains(&l.0)))
         }
-        s.insert(v, self.fits(v, h));
     }
     fn ends(&self, s: &mut State, v: &[V]) {
         v.iter().for_each(|v| _ = s.remove(v));
