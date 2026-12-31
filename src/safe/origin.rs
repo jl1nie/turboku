@@ -64,7 +64,7 @@ pub(crate) enum May {
 }
 impl May {
     fn and(self, change: bool) -> May {
-        if change { self } else { May::Read }
+        if change || super::without("from-read") { self } else { May::Read }
     }
 }
 /// The number of a loan, how deep, and what may be done by it.
@@ -194,7 +194,7 @@ impl<'a, 'b> Origin<'a, 'b> {
             out.insert((self.away(p), 0, May::Change.and(change)));
         }
         for (at, w) in w.iter().enumerate().rev() {
-            if *w == Way::Away {
+            if *w == Way::Away || super::without("from-through") {
                 break;
             }
             let there: Vec<(usize, May)> = self.of_root(s, p.root).filter(|l| l.1 as usize == at || l.1 == DEEP && at > DEEP as usize).map(|l| (l.0, l.2)).collect();
@@ -302,6 +302,9 @@ impl<'a, 'b> Origin<'a, 'b> {
     }
     fn store(&self, s: &mut State, p: &Place, t: V) {
         let new = s.get(&t).cloned().unwrap_or_default();
+        if super::without("from-parts") {
+            return;
+        }
         let n = self.ways(p).len();
         let there = self.holders(s, p);
         // What goes where it stays is not followed: it leads to something global.
@@ -331,6 +334,11 @@ impl<'a, 'b> Origin<'a, 'b> {
     /// gets itself: `s = &mut s[1..]`.
     fn def(&self, s: &mut State, v: V, h: Has) {
         let gone: Vec<usize> = (0..self.loans.len()).filter(|l| matches!(&self.loans[*l].of, Of::Place(p) if p.root == Root::Var(v) && p.far > 0)).collect();
+        if super::without("from-new") {
+            let more = self.fits(v, h);
+            s.entry(v).or_default().extend(more);
+            return;
+        }
         s.insert(v, self.fits(v, h));
         if !gone.is_empty() {
             s.values_mut().for_each(|h| h.retain(|l| !gone.contains(&l.0)))
@@ -378,10 +386,10 @@ impl<'a, 'b> Origin<'a, 'b> {
             Do::Call(r, who, args) => {
                 let mut h = self.call(s, *r, *who, args, e.line);
                 let ty = self.t.types[*r].clone();
-                if let Some(n) = self.node(&ty) {
+                if let Some(n) = self.node(&ty) && !super::without("marks-result") {
                     h.extend(self.got(n, Got::There, held, e.line))
                 }
-                if self.marked && views(self.f.cx, &ty) {
+                if self.marked && views(self.f.cx, &ty) && !super::without("marks-shown") {
                     for c in self.who(*who) {
                         h.extend(self.got(ANY, Got::Shown(c), held, e.line))
                     }
@@ -411,6 +419,7 @@ impl<'a, 'b> Origin<'a, 'b> {
             return Has::new();
         }
         let from = if let Who::Fn(f) = who { self.f.cx.froms[f].clone() } else { None };
+        let from = if super::without("from-args") { Some(vec![]) } else { from };
         let mut by: Vec<V> = from.map_or_else(|| args.iter().map(|a| a.0).collect(), |f| f.iter().map(|i| args[*i].0).collect());
         if let Who::Value(v) = who {
             by.push(v)

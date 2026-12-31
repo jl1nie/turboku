@@ -36,10 +36,16 @@ impl Origin<'_, '_> {
     }
     /// A copy of a variable is as old as that. What lies in anything else is got now.
     pub fn old(&self, p: &Place) -> bool {
+        if super::without("marks-got") {
+            return true;
+        }
         matches!(p.root, Root::Var(v) if self.node(&self.t.types[v]).is_some()) && !p.way.iter().any(|w| w.0 == Step::To)
     }
     /// What leads into a node is as old as the `Shared` by which it was reached.
     pub fn within(&mut self, s: &State, p: &Place, held: &[V], line: u32) -> Has {
+        if super::without("marks-within") {
+            return Has::new();
+        }
         let Some(at) = p.way.iter().rposition(|w| w.0 == Step::To && matches!(w.1, Ty::Ref(_))) else { return Has::new() };
         let Some(node) = self.node(&p.way[at].1) else { return Has::new() };
         let by = Place { root: p.root, way: p.way[..at].to_vec(), ty: p.way[at].1.clone() };
@@ -51,6 +57,9 @@ impl Origin<'_, '_> {
     }
     /// A new node leads to more than itself from now on.
     pub fn filled(&mut self, s: &mut State, p: &Place, t: V) {
+        if super::without("marks-filled") {
+            return;
+        }
         let Root::Var(v) = p.root else { return };
         let Some(node) = self.node(&self.t.types[v]) else { return };
         let of: Vec<(V, u32)> = s.get(&t).into_iter().flatten().filter_map(|l| if let Of::Held(m, ..) = self.loans[l.0].of { Some((m, self.loans[l.0].line)) } else { None }).collect();
@@ -68,7 +77,7 @@ impl Origin<'_, '_> {
             Do::Put(p, t) if self.held(*t) => if let Some(v) = self.mark_of(p) { vec![(*t, v, false)] } else { vec![] },
             Do::Swap(old, p, t) => if let Some(v) = self.mark_of(p) { vec![(v, *old, p.all_of().is_none()), (*t, v, false)] } else { vec![] },
             // Who gets a mark and gives one may give the same.
-            Do::Call(r, _, args) if self.held(*r) => args.iter().filter(|a| self.held(a.0)).map(|a| (a.0, *r, false)).collect(),
+            Do::Call(r, _, args) if self.held(*r) && !super::without("marks-same") => args.iter().filter(|a| self.held(a.0)).map(|a| (a.0, *r, false)).collect(),
             Do::Join | Do::Either | Do::Head | Do::Out(_) | Do::Begin(_) | Do::Put(..) | Do::Fill(..) | Do::Look(..) | Do::Aim(_) | Do::Tag(_) | Do::Change(_) | Do::Call(..)
             | Do::Drop(_) | Do::End(_) | Do::Turn(_) | Do::Fail(_) | Do::Return(_) | Do::Point(_) => vec![],
         }
@@ -81,7 +90,7 @@ impl Origin<'_, '_> {
         if !self.marked {
             return;
         }
-        for (from, to, stays) in self.moves(e) {
+        for (from, to, stays) in self.moves(e).into_iter().filter(|_| !super::without("marks-moves")) {
             let all: Vec<(usize, usize)> = (0..self.loans.len()).filter_map(|l| match self.loans[l].of {
                 Of::Held(m, node, how) if m == from => Some((l, self.loan(Of::Held(to, node, how), self.loans[l].line))),
                 Of::Held(..) | Of::Place(_) | Of::Caller(..) | Of::Given(_) | Of::Stays | Of::Raw => None,
@@ -175,7 +184,7 @@ impl View<'_, '_> {
     }
     /// What is cleaned up here may be a mark. What a function gives is still used then.
     pub fn back(&self, e: &Ev, s: &State, later: &[V], gone: &[V]) {
-        if self.o.marked && !gone.is_empty() {
+        if self.o.marked && !gone.is_empty() && !super::without("marks-back") {
             let mut later = later.to_vec();
             if let Do::Return(Some(t)) = e.what { later.push(t) }
             self.went(gone, None, s, &later)
@@ -184,10 +193,14 @@ impl View<'_, '_> {
     /// A call gets marks; it may use what else it gets after they went.
     pub fn passed(&self, args: &[V], by: usize, s: &State, later: &[V]) {
         if self.o.marked {
-            let all: Vec<V> = later.iter().chain(args).copied().collect();
-            self.went(args, Some(by), s, &all);
+            let all: Vec<V> = later.iter().chain(args.iter().filter(|_| !super::without("marks-args"))).copied().collect();
+            if !super::without("marks-passed") {
+                self.went(args, Some(by), s, &all)
+            }
             let lent: Vec<V> = args.iter().filter_map(|a| self.lent(*a)).collect();
-            self.went(&lent, None, s, &all)
+            if !super::without("marks-lent") {
+                self.went(&lent, None, s, &all)
+            }
         }
     }
 }

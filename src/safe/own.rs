@@ -126,13 +126,16 @@ impl Own<'_, '_> {
         let mut all = ways.first()?.1.clone();
         for (_, s) in &ways[1..] {
             for (a, b) in all.gone.iter_mut().zip(&s.gone) {
-                *a |= b
+                *a = if super::without("own-join") { *a && *b } else { *a || *b }
             }
         }
         Some(all)
     }
     /// Each way drops at its end what it still holds and the others do not.
     fn conv(&mut self, ways: &[(usize, State)], all: &State) {
+        if super::without("own-conv") {
+            return;
+        }
         for v in 0..self.own.len() {
             for (w, s) in ways {
                 if all.gone[v] && self.held(s, v) {
@@ -147,6 +150,7 @@ impl Own<'_, '_> {
             Do::Out(head) => self.leaves(head, &mut ways),
             Do::Either => {
                 if let [(_, a), (_, b)] = &ways[..]
+                    && !super::without("own-both-ways")
                     && let Some(v) = (0..a.gone.len()).find(|v| self.moves[*v] && a.gone[*v] != b.gone[*v])
                 {
                     return err(self.gave[v].0, format!("'{}' is given away behind && or ||, which may not happen; use an if of its own", self.name(v)));
@@ -164,6 +168,9 @@ impl Own<'_, '_> {
     /// Behind a loop. Who leaves it by its condition has no place of its own where it could drop something: that
     /// is done behind the loop, and a flag says whether a `break` has done it already.
     fn leaves(&mut self, head: usize, ways: &mut [(usize, State)]) {
+        if super::without("own-leaves") {
+            return;
+        }
         let before = self.t.evs[head].point;
         let (breaks, ends): (Vec<usize>, Vec<usize>) = (0..ways.len()).partition(|w| matches!(self.t.evs[ways[*w].0].what, Do::Turn(_)));
         for v in 0..self.own.len() {
@@ -197,7 +204,7 @@ impl Own<'_, '_> {
             return Ok(());
         }
         self.used[v] = e.group;
-        if s.gone[v] {
+        if s.gone[v] && !super::without("own-gone") {
             let (line, group) = self.gave[v];
             return err(e.line, match line {
                 0 => format!("'{}' may have no value yet", self.name(v)),
@@ -215,10 +222,10 @@ impl Own<'_, '_> {
         // That it may not be mentioned a second time makes the order inside an expression never matter.
         let twice = self.used[v] == e.group;
         self.look(s, v, e)?;
-        if twice {
+        if twice && !super::without("own-twice") {
             return err(e.line, format!("'{}' is given away and used in the same expression", self.name(v)));
         }
-        if self.f.vars[v].level != self.level {
+        if self.f.vars[v].level != self.level && !super::without("own-outside") {
             return err(e.line, format!("'{}' is given away inside a closure, which may be called again", self.name(v)));
         }
         s.gone[v] = true;
@@ -258,6 +265,9 @@ impl Own<'_, '_> {
     }
     /// Why nothing can be moved out of this place.
     fn stays(&self, p: &Place, e: &Ev) -> Res<()> {
+        if super::without("own-stays") {
+            return Ok(());
+        }
         let t = self.show(&p.ty);
         let (from, instead) = match (p.way.last(), p.root) {
             (None, Root::Global(g)) => (format!("the global '{}'", self.f.cx.globals[g].0), format!("use replace({}, new value)", self.f.cx.globals[g].0)),
@@ -425,7 +435,7 @@ impl Own<'_, '_> {
             if self.begun[v] > head {
                 continue;
             }
-            if self.moves[v] && s.gone[v] && !first.gone[v] {
+            if self.moves[v] && s.gone[v] && !first.gone[v] && !super::without("own-again") {
                 return err(self.gave[v].0, format!("'{}' is given away inside the loop, so the next turn would not have it", self.name(v)));
             }
             if first.gone[v] && self.held(s, v) {

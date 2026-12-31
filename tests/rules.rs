@@ -38,7 +38,7 @@ fn devices() {
 }
 #[test]
 fn what_the_spec_says() {
-    let sets = sets();
+    let sets = &sets()[..if std::env::var_os("KU_WITHOUT").is_some() { 1 } else { 5 }];
     let all = rules::all();
     let next = std::sync::atomic::AtomicUsize::new(0);
     let bad = std::sync::Mutex::new(vec![]);

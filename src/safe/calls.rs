@@ -191,7 +191,7 @@ impl<'a> Known<'a> {
                 for f in k.who(&s.who) {
                     let Some(p) = w.params.get(&f) else { continue };
                     for (p, a) in p.iter().zip(&s.args).filter(|a| !a.1.is_empty()) {
-                        let new = k.who(a);
+                        let new = if super::without("who-param") { BTreeSet::new() } else { k.who(a) };
                         let old = k.gets.entry((f, *p)).or_default();
                         let n = old.len();
                         old.extend(new);
@@ -200,7 +200,7 @@ impl<'a> Known<'a> {
                 }
             }
         }
-        more = true;
+        more = !super::without("does-calls");
         while more {
             more = false;
             for s in w.sites.iter().filter(|s| s.back) {
@@ -218,14 +218,14 @@ impl<'a> Known<'a> {
     fn who(&self, l: &[Callee]) -> BTreeSet<usize> {
         l.iter().flat_map(|c| match c {
             Callee::Fn(f) => BTreeSet::from([*f]),
-            Callee::Value => self.w.values.clone(),
+            Callee::Value => if super::without("who-value") { BTreeSet::new() } else { self.w.values.clone() },
             Callee::Param(f, v) => self.gets.get(&(*f, *v)).cloned().unwrap_or_default(),
         }).collect()
     }
     /// What a call does, but for the parameters that are called.
     fn site(&self, s: &Site) -> BTreeSet<usize> {
         let mut out = BTreeSet::new();
-        for c in s.who.iter().chain(s.args.iter().flatten()) {
+        for c in s.who.iter().chain(s.args.iter().flatten().filter(|_| !super::without("site-closures"))) {
             match c {
                 Callee::Fn(f) => out.extend(self.does.get(f).into_iter().flatten()),
                 Callee::Value => out.extend(self.w.values.iter().filter_map(|f| self.does.get(f)).flatten()),
@@ -264,6 +264,7 @@ impl<'a> Known<'a> {
                         out.insert(g);
                     }
                 }
+                Of::Given(_) if super::without("gives-global") => (),
                 Of::Given(c) => {
                     for f in self.who(&[*c]) {
                         if seen.insert(f) {
@@ -305,22 +306,25 @@ pub(crate) fn check(cx: &Cx) -> Vec<Error> {
         if p.shown.is_some_and(|c| !k.shows([&Of::Given(c)]).2) {
             continue;
         }
-        if p.givers.iter().any(|g| { let all = by_fn(*g); all.is.contains(&s.room.unwrap()) && !arenas.is_disjoint(&all.changes()) }) {
+        if p.givers.iter().any(|g| { let all = by_fn(*g); all.is.contains(&s.room.unwrap()) && (super::without("marks-arena") || !arenas.is_disjoint(&all.changes())) }) {
             tell(&p.file, p.line, p.text.clone())
         }
     }
-    for l in &w.late {
+    for l in w.late.iter().filter(|_| !super::without("late")) {
         let ((a, raw, _), (b, too, _)) = (k.shows([&l.a]), k.shows([&l.b]));
         if raw && too || !a.is_disjoint(&b) {
             tell(&l.file, l.line, l.text.clone())
         }
     }
-    for o in &w.over {
+    for o in w.over.iter().filter(|o| o.name.is_none() || !super::without("after-over")) {
+        if o.name.is_none() && super::without("after-args") {
+            continue;
+        }
         let Sum { sets, turns, reads, strays, .. } = sums.entry(o.call).or_insert_with(|| k.sum(k.site(&w.sites[o.call])));
         let there = k.shows([&o.of]).0;
         let behind = matches!(&o.of, Of::Place(p) if p.way.contains(&Step::To));
         let named = matches!(&o.of, Of::Place(p) if lend::inner(p));
-        let (x, does, how) = match (there.iter().find(|g| sets.contains(g) || !behind && turns.contains(g) || named && strays.contains(g)), there.iter().find(|g| o.change && reads.contains(g))) {
+        let (x, does, how) = match (there.iter().find(|g| sets.contains(g) || !behind && turns.contains(g) || named && !super::without("strays-calls") && strays.contains(g)), there.iter().find(|g| o.change && reads.contains(g))) {
             (Some(g), _) => (*g, "changes", "looks at that"),
             (None, Some(g)) => (*g, "looks at", "may change that"),
             (None, None) => continue,

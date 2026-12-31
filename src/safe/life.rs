@@ -61,7 +61,7 @@ impl View<'_, '_> {
     pub fn stays(&self, s: &State, p: &Place, t: V, line: u32) {
         let none = Has::new();
         let has = s.get(&t).unwrap_or(&none);
-        if has.is_empty() || !self.leads(t) {
+        if has.is_empty() || !self.leads(t) || super::without("life-stays") {
             return;
         }
         for to in self.stay(s, p) {
@@ -78,7 +78,7 @@ impl View<'_, '_> {
                         Of::Caller(x, _) => *x != v,
                         Of::Given(_) | Of::Stays | Of::Raw | Of::Held(..) => false,
                     };
-                    if bad {
+                    if bad && !super::without("life-outside") {
                         self.tell(line, format!("a closure cannot put a view of {} into {}, which is a variable from outside of it", self.what(of), self.name(v)))
                     }
                     continue;
@@ -96,6 +96,9 @@ impl View<'_, '_> {
     }
     /// These end while others are still used.
     pub fn ends(&self, of: &[V], who: &str, has: &Has) {
+        if super::without("life-ends") {
+            return;
+        }
         for (l, ..) in has {
             let loan = &self.o.loans[*l];
             if let Of::Place(p) = &loan.of
@@ -114,11 +117,11 @@ impl View<'_, '_> {
             let of = &self.o.loans[*l].of;
             match of {
                 Of::Place(p) => match p.root {
-                    Root::Var(x) if p.far == 0 && self.mine(x) => self.tell(line, format!("this leads to {}, which is gone after the return", self.name(x))),
+                    Root::Var(x) if p.far == 0 && self.mine(x) && !super::without("life-gives") => self.tell(line, format!("this leads to {}, which is gone after the return", self.name(x))),
                     Root::Global(_) => self.flows().gives(self.id, of),
                     Root::Var(_) => (),
                 },
-                Of::Caller(x, _) if self.o.level == 0 && !from.contains(x) => self.tell(line, format!("this leads into {}, which 'from' does not name", self.name(*x))),
+                Of::Caller(x, _) if self.o.level == 0 && !from.contains(x) && !super::without("life-from") => self.tell(line, format!("this leads into {}, which 'from' does not name", self.name(*x))),
                 Of::Caller(..) | Of::Held(..) => (),
                 Of::Given(_) | Of::Stays | Of::Raw => self.flows().gives(self.id, of),
             }

@@ -153,7 +153,7 @@ pub(crate) fn check(f: &FnCx, t: &Trace, codes: &[BTreeSet<Callee>], level: usiz
                 o.extend(h.iter().copied());
                 more |= o.len() != k
             }
-            again |= more && *to <= i
+            again |= more && *to <= i && !super::without("views-loops")
         }
         again
     };
@@ -262,9 +262,9 @@ impl View<'_, '_> {
             // Those that are cleaned up after it use what is in them then.
             let after = gone[i + 1..].iter().filter(|w| drops(self.o.f.cx, &self.o.t.types[**w], &mut vec![]) && s.contains_key(w));
             let later: Vec<V> = later.iter().chain(after).copied().collect();
-            by.into_iter().for_each(|d| self.called(self.site(vec![Callee::Fn(d)], vec![]), s, &later, &[], line));
+            by.into_iter().filter(|_| !super::without("views-drop-calls")).for_each(|d| self.called(self.site(vec![Callee::Fn(d)], vec![]), s, &later, &[], line));
             // Who cleans it up gets it as a whole, and may change what it leads to.
-            if looks {
+            if looks && !super::without("views-drop") {
                 let spot = Spot { root: Root::Var(*v), way: vec![], far: 0, more: false };
                 let a = Access { spot, change: true, deep: true, by: 0, who: None, turns: vec![], away: false, stray: false };
                 later.iter().for_each(|z| self.hit(&a, &self.name(*z), &s[z], line))
@@ -281,7 +281,7 @@ impl View<'_, '_> {
     }
     /// What a closure changes, nothing else that it uses may look at.
     fn together(&self, s: &State, to: V, parts: &[Part], line: u32) {
-        for (i, p) in parts.iter().enumerate() {
+        for (i, p) in parts.iter().enumerate().filter(|_| !super::without("views-together")) {
             let Part::Uses(p, true) = p else { continue };
             for (j, q) in parts.iter().enumerate() {
                 if let Part::Uses(Place { root: Root::Var(w), .. }, _) = q && i != j && let Some(h) = s.get(w) {
@@ -322,6 +322,9 @@ impl View<'_, '_> {
     /// Two ways to change something that functions gave, used by turns.
     fn twice(&self, r: V, who: &[Callee], s: &State, later: &[V], line: u32) {
         if !self.leads(r) {
+            return;
+        }
+        if super::without("views-twice") {
             return;
         }
         let solo = self.o.f.cx.solo(&self.o.t.types[r]);

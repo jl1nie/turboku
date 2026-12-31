@@ -35,7 +35,7 @@ fn overlap(loan: &Spot, a: &Access) -> bool {
         return false;
     }
     for (x, y) in loan.way.iter().zip(&a.spot.way) {
-        let apart = match (x, y) {
+        let apart = !super::without("lend-parts") && match (x, y) {
             (Step::Part(a, b), Step::Part(c, d)) => b <= c || d <= a,
             (Step::In(k, x), Step::In(n, y)) => k == n && x != y,
             (Step::Part(..) | Step::Elem | Step::To | Step::In(..), _) => false,
@@ -153,6 +153,9 @@ impl View<'_, '_> {
     /// What is done by way of a slice without a name is done where that was made. So is what somebody writes who has
     /// it only to read: no type lets that through, and if one does it counts there.
     pub fn also(&self, a: &Access, s: &State) -> Vec<Access> {
+        if super::without("lend-also") {
+            return vec![];
+        }
         let Root::Var(v) = a.spot.root else { return vec![] };
         let Some(Step::To) = a.spot.way.first() else { return vec![] };
         let by = |l: &(usize, u8, May)| l.2 == May::Stand && self.o.stands(v) || l.2 == May::Read && l.1 == 0 && a.change;
@@ -175,7 +178,7 @@ impl View<'_, '_> {
             Root::Global(_) => a.by > 0,
             Root::Var(v) => s.get(&v).into_iter().flatten().any(|(l, d, _)| (*d as usize) < a.by && far(&self.o.loans[*l].of)),
         };
-        if a.turns.is_empty() || !a.away && !by {
+        if a.turns.is_empty() || !a.away && !by || super::without("lend-strays") {
             return vec![];
         }
         let all = self.o.f.cx.globals.iter().enumerate().filter(|(_, g)| {
@@ -190,13 +193,14 @@ impl View<'_, '_> {
         for (l, _, c) in has {
             let loan = &self.o.loans[*l];
             match &loan.of {
-                Of::Place(p) if (!a.stray || inner(p)) && (a.change || *c == May::Change) && overlap(p, a) => {
+                Of::Place(_) if super::without("lend-hit") => (),
+                Of::Place(p) if (!a.stray || inner(p)) && (a.change || *c == May::Change && !super::without("lend-read")) && overlap(p, a) => {
                     let how = if *c == May::Change { "changed" } else { "looked at" };
                     let (what, does) = (self.spot(p), if a.change { "changes" } else { "is looked at" });
                     self.tell(line, format!("{what} {does}, but {who} from line {} is used later, by which it is {how}", loan.line));
                 }
                 // Which global variables that leads to is known when all functions are.
-                Of::Given(f) if !a.stray && (a.change || *c == May::Change) => {
+                Of::Given(f) if !super::without("lend-given") && !a.stray && (a.change || *c == May::Change) => {
                     if let Root::Global(g) = a.spot.root {
                         let text = format!("'{}' {}, but {who} from line {} is used later, which may lead there", self.o.f.cx.globals[g].0, if a.change { "changes" } else { "is looked at" }, loan.line);
                         self.flows().late(self.file(), line, text, Of::Given(*f), Of::Place(p_of(g)))
