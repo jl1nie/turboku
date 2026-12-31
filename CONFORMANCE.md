@@ -29,6 +29,7 @@ Only the following may differ.
 | These ends of a `for` are an error: `65536` for a `u16`; `-32768..32768` with `.rev()`, or where nothing says that it is `i16` | The numbers need more than 16 bits there |
 | The instructions in the result | They are searched for differently. The answers are the same |
 | `extern fn` is only `os.sys` and the `catch` used by the compiler itself | The ku version has no assembler |
+| Only the Rust version refuses this, with a `[]mut` inside of `p`: `if let A(ref mut p, ref mut q) = o { if let Some(ref mut n) = p { q = 5` and then a use of `n` | A mistake of the Rust version, not fixed yet: it takes the two parts for one place. It refuses too much, so memory stays right. Set `q` before the inner `if let` |
 
 ### How it is checked
 
