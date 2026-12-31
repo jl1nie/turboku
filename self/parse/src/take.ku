@@ -14,24 +14,24 @@ use decl
 use ops
 
 // The address of `p`, a part of `of`, as a pointer of kind n.
-pub fn where_is(p: ref fr.Node, of: ref fr.Node, how: u8, n: u16) -> ref fr.Node {
+pub fn where_is(p: Shared<fr.Node>, of: Shared<fr.Node>, how: u8, n: u16) -> Shared<fr.Node> {
     if how == sy.WRITE { make.writable(of) }
     let a = make.address(p)
     a.ty = sy.make(sy.PTR, p.ty, 0, n)
     return a
 }
-pub fn is_struct(of: Option<ref sy.Sym>) -> bool {
+pub fn is_struct(of: Option<Shared<sy.Sym>>) -> bool {
     let Some(s) = of else { return false }
     return s.what & sy.KIND == sy.TYPE && sy.k(s.ty) == sy.STRUCT
 }
 // Something with variants, itself for its address.
-pub fn led(x: ref fr.Node) -> ref fr.Node {
+pub fn led(x: Shared<fr.Node>) -> Shared<fr.Node> {
     var e = x
     if x.ty != fr.LIT && make.kind(x) == sy.PTR && sy.k(sy.to(x.ty)) == sy.ENUM { e = make.deref(x) }
     make.firm(e)
     return e
 }
-pub fn with_variants(x: ref fr.Node) -> ref fr.Node {
+pub fn with_variants(x: Shared<fr.Node>) -> Shared<fr.Node> {
     let e = led(x)
     if make.kind(e) != sy.ENUM { spot.bad(why.ONLY_AN_ENUM) }
     return e
@@ -39,7 +39,7 @@ pub fn with_variants(x: ref fr.Node) -> ref fr.Node {
 // Whether the variant is there whose pattern comes; its names are variables in `there` then.
 pub var there: make.List
 pub var gone: make.List                  // what is to do when it is not
-pub fn is_there(e: ref fr.Node, flags: u8, l: &mut make.List) -> ref fr.Node {
+pub fn is_there(e: Shared<fr.Node>, flags: u8, l: &mut make.List) -> Shared<fr.Node> {
     mem.deep()
     let s = sy.sym(make.typed(e))
     let some = sy.niche(e.ty)
@@ -72,7 +72,7 @@ pub fn is_error(r: u8) -> bool {
     return is_result(r) && sy.res(sy.other(r)) == ops.prelude(token.ERROR).ty
 }
 // The Error that `v`, which has no value, becomes.
-fn wrong(v: ref fr.Node, option: bool, same: bool, with: Option<ref fr.Node>) -> ref fr.Node {
+fn wrong(v: Shared<fr.Node>, option: bool, same: bool, with: Option<Shared<fr.Node>>) -> Shared<fr.Node> {
     var code = make.word(0)
     if same { code = make.part(v, 5, sy.U16) } else {
         if !option {
@@ -89,7 +89,7 @@ fn wrong(v: ref fr.Node, option: bool, same: bool, with: Option<ref fr.Node>) ->
 // `e?`: the value of Some or Ok; None and Err go back to the caller at once. With a text behind
 // it they become an Error with it, and so do numbers without one where an Error is wanted.
 // What happens without a value in v; same: the function gives the same kind of error.
-fn failing(v: ref fr.Node, place: bool, option: bool, same: bool, with: Option<ref fr.Node>) -> Option<ref fr.St> {
+fn failing(v: Shared<fr.Node>, place: bool, option: bool, same: bool, with: Option<Shared<fr.Node>>) -> Option<Shared<fr.St>> {
     let t = sy.res(v.ty)
     var args = make.Items(None, None)
     var no = make.List(None, None)
@@ -113,7 +113,7 @@ fn failing(v: ref fr.Node, place: bool, option: bool, same: bool, with: Option<r
     ops.returns(&no, make.made(sy.res(fr.fun.ret), args.head, n))
     return no.head
 }
-pub fn pass_on(x: ref fr.Node) -> ref fr.Node {
+pub fn pass_on(x: Shared<fr.Node>) -> Shared<fr.Node> {
     if make.chained { spot.bad(why.IN_A_CHAIN_A) }
     let e = with_variants(x)
     let t = make.typed(e)
@@ -123,7 +123,7 @@ pub fn pass_on(x: ref fr.Node) -> ref fr.Node {
     // An Option has None first, a Result Ok.
     let option = s.val == 1
     let gives = is_error(r)
-    var with: Option<ref fr.Node> = None
+    var with: Option<Shared<fr.Node>> = None
     if lex.tok == token.STR {
         if !gives { spot.bad(why.A_TEXT_BEHIND) }
         with = Some(ops.text())
@@ -151,7 +151,7 @@ pub fn pass_on(x: ref fr.Node) -> ref fr.Node {
     return make.after(&l, y)
 }
 // Whether it is in a variable of this function, where all that may change it is seen.
-fn at_hand(from: ref fr.Node) -> bool {
+fn at_hand(from: Shared<fr.Node>) -> bool {
     var n = from
     while n.op == fr.DEREF {
         n = n.a
@@ -163,7 +163,7 @@ fn at_hand(from: ref fr.Node) -> bool {
     return n.op == fr.LOCAL
 }
 // `x` is to stand for a part of `from`, whose place `p` is.
-fn lend_part(l: &mut make.List, x: u16, p: ref fr.Node, from: ref fr.Node, how: u8) {
+fn lend_part(l: &mut make.List, x: u16, p: Shared<fr.Node>, from: Shared<fr.Node>, how: u8) {
     if x == token.NONE { spot.bad(why.EXPECTED_A_NAME) }
     if !make.is_place(from) || from.op == fr.LOCAL && fr.as_var(from.a).name == 0 { spot.bad(why.ONLY_WHAT_HAS) }
     // VREAD is twice as much as 2, which is what the type has then.
@@ -178,7 +178,7 @@ fn lend_part(l: &mut make.List, x: u16, p: ref fr.Node, from: ref fr.Node, how: 
 // unless it is in a variable. Its name is `_`, which nobody can ask for.
 pub var stays: bool
 // A variant and names for its values, which come from `e`: that is `from`, looked for once.
-pub fn found(s: ref sy.Sym, e: ref fr.Node, from: ref fr.Node, flags: u8, binds: &mut make.List) -> ref sy.Field {
+pub fn found(s: Shared<sy.Sym>, e: Shared<fr.Node>, from: Shared<fr.Node>, flags: u8, binds: &mut make.List) -> Shared<sy.Field> {
     mem.deep()
     let t = make.typed(e)
     var n = lex.id()

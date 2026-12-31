@@ -7,8 +7,8 @@ use trees
 enum Ex {
     Num(u16)
     X
-    Sum(ref Ex, ref Ex)
-    Mul(ref Ex, ref Ex)
+    Sum(Shared<Ex>, Shared<Ex>)
+    Mul(Shared<Ex>, Shared<Ex>)
 } new trees.take
 
 // ---- from a text ----
@@ -19,7 +19,7 @@ fn next(t: &Text) -> u8 {
 }
 fn skip(t: &mut Text) { t.rest = t.rest[1..] }
 // A digit, x, or a sum in brackets.
-fn atom(t: &mut Text) -> ref Ex {
+fn atom(t: &mut Text) -> Shared<Ex> {
     let c = next(&t)
     if c == 0 { panic("something is missing") }
     skip(&t)
@@ -29,7 +29,7 @@ fn atom(t: &mut Text) -> ref Ex {
     skip(&t)
     return e
 }
-fn product(t: &mut Text) -> ref Ex {
+fn product(t: &mut Text) -> Shared<Ex> {
     var e = atom(&t)
     while next(&t) == '*' {
         skip(&t)
@@ -37,7 +37,7 @@ fn product(t: &mut Text) -> ref Ex {
     }
     return e
 }
-fn sum(t: &mut Text) -> ref Ex {
+fn sum(t: &mut Text) -> Shared<Ex> {
     var e = product(&t)
     while next(&t) == '+' {
         skip(&t)
@@ -47,24 +47,24 @@ fn sum(t: &mut Text) -> ref Ex {
 }
 
 // ---- trees ----
-fn is(e: ref Ex, n: u16) -> bool {
+fn is(e: Shared<Ex>, n: u16) -> bool {
     if let Num(m) = e { return m == n }
     return false
 }
-fn add(a: ref Ex, b: ref Ex) -> ref Ex {
+fn add(a: Shared<Ex>, b: Shared<Ex>) -> Shared<Ex> {
     if is(a, 0) { return b }
     if is(b, 0) { return a }
     if let Num(m) = a && let Num(n) = b { return new Num(m + n) }
     return new Sum(a, b)
 }
-fn mul(a: ref Ex, b: ref Ex) -> ref Ex {
+fn mul(a: Shared<Ex>, b: Shared<Ex>) -> Shared<Ex> {
     if is(a, 0) || is(b, 1) { return a }
     if is(b, 0) || is(a, 1) { return b }
     if let Num(m) = a && let Num(n) = b { return new Num(m * n) }
     return new Mul(a, b)
 }
 // A part of the first tree may be in the second one too.
-fn slope(e: ref Ex) -> ref Ex {
+fn slope(e: Shared<Ex>) -> Shared<Ex> {
     match e {
         Num(_) => return new Num(0)
         X => return new Num(1)
@@ -72,7 +72,7 @@ fn slope(e: ref Ex) -> ref Ex {
         Mul(a, b) => return add(mul(slope(a), b), mul(a, slope(b)))
     }
 }
-fn show(e: ref Ex, inside: bool) {
+fn show(e: Shared<Ex>, inside: bool) {
     match e {
         Num(n) => con.putn(n)
         X => con.putc('x')

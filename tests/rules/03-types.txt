@@ -51,7 +51,7 @@ fn main() { print("{sizeof([..4]u8)} {sizeof((u8, u16, u32))} {sizeof([3]u8)}") 
 use room
 const N: u16 = sizeof(S) + 13
 struct T { a: u16 } new room.take
-struct S { a: Option<ref T>, b: Option<*u8>, c: u8 }
+struct S { a: Option<Shared<T>>, b: Option<*u8>, c: u8 }
 struct Q { a: Option<u8>, b: S }
 const M: u16 = sizeof(Q) + 13
 var x: S

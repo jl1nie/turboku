@@ -25,12 +25,12 @@ fn near(x: Option<u16>) -> u16 { if let Some(y) = x { return y }
 fn even(p: *P) -> bool { return true }
 ";
 /// Only a file that begins with `unsafe` can make nodes this way.
-const NODES: &str = "struct N { v: u16, next: Option<ref N> } new room
+const NODES: &str = "struct N { v: u16, next: Option<Shared<N>> } new room
 var rooms: [2000]u8
 var top: usize
 fn room(n: usize) -> *u8 { top += n
  return &rooms[top - n] }
-fn nodes(n: u16) -> Option<ref N> { var l: Option<ref N> = None
+fn nodes(n: u16) -> Option<Shared<N>> { var l: Option<Shared<N>> = None
  for i in (0..n).rev() { l = Some(new N(i + 1, l)) }
  return l }
 ";

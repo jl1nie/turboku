@@ -1,9 +1,9 @@
 /-!
-# A `ref` after memory was given back: core and check
+# A `Shared` after memory was given back: core and check
 
 - The type of a node says which memory it lies in (`arena`). The two ends of one arena count as two memories.
 - When a mark (`mark a { .. }`) ends, the nodes that were made in `a` meanwhile are gone, whichever function made them.
-- Broken is to use a node that is gone by a `ref`.
+- Broken is to use a node that is gone by a `Shared`.
 - The check looks at one function at a time. For each variable it keeps of which memory it is and how many marks were held when it came.
 
 A mark may end by giving the memory back, or by `stay`; both are possible every time.
@@ -11,7 +11,7 @@ A mark may end by giving the memory back, or by `stay`; both are possible every 
 namespace Ku.Refs
 structure Types where
   arena : Nat → Nat
-  /-- for each type, the types that the `ref`s in its fields lead to -/
+  /-- for each type, the types that the `Shared`s in its fields lead to -/
   flds : List (List Nat)
   /-- memories that have marks -/
   marked : Nat → Bool
@@ -135,7 +135,7 @@ def join1 : Option Lv → Option Lv → Option Lv
 def join (A B : Abs) : Abs := List.zipWith join1 A B
 /-- What a rule can choose. -/
 structure Rule where
-  /-- whether a `ref` of type `t` has to do with memory `a` -/
+  /-- whether a `Shared` of type `t` has to do with memory `a` -/
   sees : Nat → Nat → Bool
   /-- a node of type `t` made while `d` marks are held, with `ys` in it; `ys` are the numbers of what went into its fields -/
   made : Nat → Nat → Lv → Lv
@@ -203,12 +203,12 @@ end
 def trial (pr : Prog) (main : Fun) : Bool := check pr ⟨fun t a => pr.types.arena t == a, fun t d _ => [(some (pr.types.arena t), d)]⟩ main
 /-- Too strict: whatever **leads** to the memory of the mark goes with it. -/
 def coarse (pr : Prog) (main : Fun) : Bool := check pr ⟨pr.types.reach, fun _ d _ => now d⟩ main
-/-- The rule: a node made just now has to do only with its own memory and with that of the `ref`s that went into it. All else is as in `coarse`. -/
+/-- The rule: a node made just now has to do only with its own memory and with that of the `Shared`s that went into it. All else is as in `coarse`. -/
 def rule (T : Types) : Rule := ⟨T.reach, fun t d l => (some (T.arena t), d) :: l⟩
 def fixed (pr : Prog) (main : Fun) : Bool := check pr (rule pr.types) main
 
 /-! ## Examples -/
-/-- type 0: A { next: Option<ref A> } in arena 0; type 1: B { a: ref A } in arena 1; type 2: a node in memory 2, which has no marks -/
+/-- type 0: A { next: Option<Shared<A>> } in arena 0; type 1: B { a: Shared<A> } in arena 1; type 2: a node in memory 2, which has no marks -/
 -- type 3 is a node in arena 1 that can be made with its field of type 0 empty
 def T : Types := ⟨fun t => if t = 3 then 1 else t, [[0], [0], [2], [0]], fun a => a < 2⟩
 def P (fs : List Fun) : Prog := ⟨T, fs⟩

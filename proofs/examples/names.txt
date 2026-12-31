@@ -604,7 +604,7 @@ use room
 enum E { N(u16), S([]mut u8) }
 enum T { A(E), B(u8) } new room.take
 var b: [4]u8
-fn turn(t: ref T) { if let A(&mut e) = t { e = S(&b) } }
+fn turn(t: Shared<T>) { if let A(&mut e) = t { e = S(&b) } }
 fn main() { let t = new A(N(1))
  if let A(&mut e) = t { if let N(&mut n) = e { turn(t)
    n = 0xfff0 } }
@@ -616,7 +616,7 @@ pub fn take(n: u16) -> *u8 { return &pool[0] }
 # N3 ノードの名前を持ったまま、ノードの欄を丸ごと替える
 = 65520
 use room
-enum T { A([2]u16), B(ref T), C([]mut u8) } new room.take
+enum T { A([2]u16), B(Shared<T>), C([]mut u8) } new room.take
 var b: [4]u8
 var v: []mut u16
 fn main() { var z: [2]u16
@@ -634,7 +634,7 @@ pub fn take(n: u16) -> *u8 { return &pool[0] }
 = 
 use room
 enum T { A(u16), C([]mut u8) } new room.take
-struct K { t: ref T } new room.take
+struct K { t: Shared<T> } new room.take
 var b: [4]u8
 fn main() { var t = new A(1)
  if let A(&mut n) = t { let old = replace(t, new C(&b))

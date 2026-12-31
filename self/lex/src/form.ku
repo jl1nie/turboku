@@ -59,7 +59,7 @@ fn fresh() {
     if lex.tok == token.NAME { is_new(lex.name()) }
     want(token.NAME)
 }
-fn is_new(m: ref names.Name) {
+fn is_new(m: Shared<names.Name>) {
     put.mark(m, put.HERE)
     if m.used & put.CONSTANT != 0 { fail(why.IS_THE_NAME_OF, 0) }
 }
@@ -408,7 +408,7 @@ fn binding() {
     put.take()
     eat(token.MUT)
     var p = part()
-    var m: Option<ref names.Name> = None
+    var m: Option<Shared<names.Name>> = None
     if lex.tok == token.NAME { m = Some(lex.name()) }
     let how = pattern()
     if how == 0 && let Some(n) = m { is_new(n) }

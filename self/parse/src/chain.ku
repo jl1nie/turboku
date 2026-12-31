@@ -14,14 +14,14 @@ use decl
 use ops
 
 // 0: they are not both constant; 2: a is below b.
-fn below(a: ref fr.Node, b: ref fr.Node) -> u8 {
+fn below(a: Shared<fr.Node>, b: Shared<fr.Node>) -> u8 {
     if a.op != fr.CONST || b.op != fr.CONST { return 0 }
     return 1 + u8(if fr.how(a) == fr.how(b) { a.val < b.val } else { fr.how(a) != 0 })
 }
 // It may be one more than its type holds.
-fn brim(s: ref links.Cur) -> bool { return s.back && s.b.op == fr.CONST && s.b.val & 127 == 0 }
+fn brim(s: Shared<links.Cur>) -> bool { return s.back && s.b.op == fr.CONST && s.b.val & 127 == 0 }
 // Counts from a to below b.
-pub fn count_up(n: u16, a: ref fr.Node, b: ref fr.Node, r: ref fr.Loop, l: &mut make.List) -> ref fr.Node {
+pub fn count_up(n: u16, a: Shared<fr.Node>, b: Shared<fr.Node>, r: Shared<fr.Loop>, l: &mut make.List) -> Shared<fr.Node> {
     let t = a.ty
     var from: u16 = 0
     var flags: u8 = 0
@@ -54,11 +54,11 @@ pub fn count_up(n: u16, a: ref fr.Node, b: ref fr.Node, r: ref fr.Loop, l: &mut 
     r.step = Some(turns(v, 1))
     return v
 }
-fn steps(op: u8, v: ref fr.Node, by: ref fr.Node) -> ref fr.St { return make.set(v, make.node(op, v.ty, v, by)) }
+fn steps(op: u8, v: Shared<fr.Node>, by: Shared<fr.Node>) -> Shared<fr.St> { return make.set(v, make.node(op, v.ty, v, by)) }
 // What counts from 0 on.
-fn counted(c: ref links.Chain) -> ref fr.Node { return make.kept(make.word(0), &c.before) }
-fn turns(v: ref fr.Node, n: u16) -> ref fr.St { return steps(fr.ADD, v, fr.constant(v.ty, n)) }
-pub fn ends(a: ref fr.Node, b: ref fr.Node) {
+fn counted(c: Shared<links.Chain>) -> Shared<fr.Node> { return make.kept(make.word(0), &c.before) }
+fn turns(v: Shared<fr.Node>, n: u16) -> Shared<fr.St> { return steps(fr.ADD, v, fr.constant(v.ty, n)) }
+pub fn ends(a: Shared<fr.Node>, b: Shared<fr.Node>) {
     make.integer(a)
     make.integer(b)
     ops.both(a, b)
@@ -66,7 +66,7 @@ pub fn ends(a: ref fr.Node, b: ref fr.Node) {
     ops.short(b)
 }
 // An address that goes from the first element to behind the last.
-pub fn walk(n: u16, s: ref fr.Node, r: ref fr.Loop, l: &mut make.List) -> ref fr.Node {
+pub fn walk(n: u16, s: Shared<fr.Node>, r: Shared<fr.Loop>, l: &mut make.List) -> Shared<fr.Node> {
     let p = fr.local(make.declare(ops.first_of(s.a), n, 0))
     make.starts(&l, p, s.a)
     // The end is only compared: nobody looks at what is there.
@@ -88,7 +88,7 @@ const ITEMS: u8 = 2             // b elements from a on
 const ASKED: u8 = 3             // a: the place of a struct with next
 const FOLLOWED: u8 = 4          // a: an Option; b: its value, for which `step` gives the next Option
 // Names that stand for variables of a chain.
-var known: [16]Option<ref fr.Var>
+var known: [16]Option<Shared<fr.Var>>
 pub var known_as: u8
 pub fn forget(mark: u8) {
     while known_as != mark {
@@ -96,29 +96,29 @@ pub fn forget(mark: u8) {
         if let Some(v) = known[known_as] { v.name = 0 }
     }
 }
-fn of_next(t: u8) -> Option<ref sy.Sym> {
+fn of_next(t: u8) -> Option<Shared<sy.Sym>> {
     let s = sy.sym(t)
     decl.now(s)
     return s.more
 }
 // What `&a` goes over in front of a chain: the a.
-fn places(e: ref fr.Node) -> Option<ref fr.Node> {
+fn places(e: Shared<fr.Node>) -> Option<Shared<fr.Node>> {
     if e.op == fr.PLACES || e.op == fr.ADDR && holds(make.kind(e.a)) { return Some(e.a) }
     return None
 }
 fn holds(k: u8) -> bool { return k == sy.ARR || k == sy.SLICE || k == sy.LIST }
-fn optional(e: ref fr.Node) -> bool { return make.kind(e) == sy.ENUM && sy.name(sy.sym(make.typed(e))) == token.OPTION }
+fn optional(e: Shared<fr.Node>) -> bool { return make.kind(e) == sy.ENUM && sy.name(sy.sym(make.typed(e))) == token.OPTION }
 // Whether a chain can start here, with the step or end n.
-pub fn goes(e: ref fr.Node, n: u8) -> bool {
+pub fn goes(e: Shared<fr.Node>, n: u8) -> bool {
     if e.op == fr.CHAIN || e.op == fr.RANGE || e.op == fr.STR || places(e) != None { return true }
     if n == token.FOLLOW && optional(e) { return true }
     let k = make.kind(e)
     return holds(k) || k == sy.STRUCT && of_next(make.typed(e)) != None
 }
-fn cur(kind: u8, a: ref fr.Node, b: ref fr.Node) -> ref links.Cur {
+fn cur(kind: u8, a: Shared<fr.Node>, b: Shared<fr.Node>) -> Shared<links.Cur> {
     return new links.Cur(None, kind, false, false, 1, a, b, None, a)
 }
-fn source(c: ref links.Chain, e: ref fr.Node) {
+fn source(c: Shared<links.Chain>, e: Shared<fr.Node>) {
     let t = make.typed(e)
     let s = cur(BETWEEN, e, e)
     if e.op == fr.RANGE {
@@ -158,19 +158,19 @@ fn source(c: ref links.Chain, e: ref fr.Node) {
     }
     sourced(c, s)
 }
-fn sourced(c: ref links.Chain, s: ref links.Cur) {
+fn sourced(c: Shared<links.Chain>, s: Shared<links.Cur>) {
     if c.many == 4 { spot.bad(why.TOO_MANY_AT) }
     c.many += 1
     if let Some(l) = c.last { l.next = Some(s) } else { c.first = Some(s) }
     c.last = Some(s)
 }
-pub fn chain_of(e: ref fr.Node) -> ref links.Chain {
+pub fn chain_of(e: Shared<fr.Node>) -> Shared<links.Chain> {
     if e.op == fr.CHAIN { return links.of(e) }
     let c = empty(e)
     source(c, e)
     return c
 }
-fn empty(e: ref fr.Node) -> ref links.Chain {
+fn empty(e: Shared<fr.Node>) -> Shared<links.Chain> {
     let c = links.of(fr.bare(fr.CHAIN, sy.VOID))
     c.loop_ = make.looping(None)
     c.open = true
@@ -178,7 +178,7 @@ fn empty(e: ref fr.Node) -> ref links.Chain {
     return c
 }
 // How many values it has.
-fn length(s: ref links.Cur, l: &mut make.List) -> ref fr.Node {
+fn length(s: Shared<links.Cur>, l: &mut make.List) -> Shared<fr.Node> {
     var n = s.b
     if s.kind == BETWEEN {
         // The turns are 1 and those behind the first one, so that nothing is above a u16.
@@ -202,21 +202,21 @@ fn length(s: ref links.Cur, l: &mut make.List) -> ref fr.Node {
     if s.by == 1 { return n }
     return make.once(ops.binary(fr.DIV, ops.binary(fr.ADD, kinds.again(n), make.word(s.by - 1)), make.word(s.by)), &l)
 }
-fn after_turn(c: ref links.Chain, n: ref fr.St) {
+fn after_turn(c: Shared<links.Chain>, n: Shared<fr.St>) {
     n.next = c.loop_.step
     c.loop_.step = Some(n)
 }
 // Sets a source off; gives what it has in a turn. With n it goes that many turns, or as far
 // as it can without; `more` is left where the loop looks. `alone`: n is all it has.
-var more: Option<ref fr.Node>
-fn by_items(c: ref links.Chain, s: ref links.Cur, v: ref fr.Node, n: Option<ref fr.Node>, alone: bool) {
+var more: Option<Shared<fr.Node>>
+fn by_items(c: Shared<links.Chain>, s: Shared<links.Cur>, v: Shared<fr.Node>, n: Option<Shared<fr.Node>>, alone: bool) {
     var op = fr.ADD
     if s.back { op = fr.SUB }
     var turns = s.b
     if let Some(k) = n { turns = k }
     let far = ops.binary(fr.MUL, kinds.again(turns), make.word(s.by))
     var from = s.a
-    var last: Option<ref fr.Node> = None
+    var last: Option<Shared<fr.Node>> = None
     if s.back {
         if alone && s.by == 1 && !s.places {
             from = make.once(from, &c.before)
@@ -233,7 +233,7 @@ fn by_items(c: ref links.Chain, s: ref links.Cur, v: ref fr.Node, n: Option<ref 
     }
     if let Some(e) = last { more = Some(make.compare(fr.NE, v, e)) }
 }
-fn by_numbers(c: ref links.Chain, s: ref links.Cur, v: ref fr.Node, n: Option<ref fr.Node>) {
+fn by_numbers(c: Shared<links.Chain>, s: Shared<links.Cur>, v: Shared<fr.Node>, n: Option<Shared<fr.Node>>) {
     var op = fr.LT
     var from = s.a
     var end = s.b
@@ -251,7 +251,7 @@ fn by_numbers(c: ref links.Chain, s: ref links.Cur, v: ref fr.Node, n: Option<re
     make.starts(&c.before, v, from)
     if s.back && s.by != 1 { make.add(&c.before, turns(v, s.by - 1)) }
 }
-fn start(c: ref links.Chain, s: ref links.Cur, n: Option<ref fr.Node>, alone: bool) -> ref fr.Node {
+fn start(c: Shared<links.Chain>, s: Shared<links.Cur>, n: Option<Shared<fr.Node>>, alone: bool) -> Shared<fr.Node> {
     mem.deep()
     more = None
     if s.kind == NUMBERS {
@@ -272,11 +272,11 @@ fn start(c: ref links.Chain, s: ref links.Cur, n: Option<ref fr.Node>, alone: bo
     if s.back { make.add(&c.cur, by) } else { after_turn(c, by) }
     return item
 }
-fn two(a: ref fr.Node, b: ref fr.Node) -> ref fr.Node {
+fn two(a: Shared<fr.Node>, b: Shared<fr.Node>) -> Shared<fr.Node> {
     return make.made(sy.make(sy.TUPLE, a.ty, b.ty, 2), ops.these(a, Some(b)), 0)
 }
 // Asks a struct for its next value, or looks at an Option; without one the loop ends.
-fn ask(c: ref links.Chain, s: ref links.Cur) -> ref fr.Node {
+fn ask(c: Shared<links.Chain>, s: Shared<links.Cur>) -> Shared<fr.Node> {
     var o = s.a
     if s.kind == ASKED {
         let Some(f) = of_next(sy.res(o.ty)) else { return o }
@@ -301,8 +301,8 @@ fn ask(c: ref links.Chain, s: ref links.Cur) -> ref fr.Node {
     }
     return s.b
 }
-fn leave_if(c: ref links.Chain, e: ref fr.Node) { make.add(&c.cur, make.when(e, make.plain(fr.BREAK))) }
-fn least(l: Option<ref fr.Node>, b: ref fr.Node, out: &mut make.List) -> ref fr.Node {
+fn leave_if(c: Shared<links.Chain>, e: Shared<fr.Node>) { make.add(&c.cur, make.when(e, make.plain(fr.BREAK))) }
+fn least(l: Option<Shared<fr.Node>>, b: Shared<fr.Node>, out: &mut make.List) -> Shared<fr.Node> {
     let Some(a) = l else { return b }
     if a.op == fr.CONST && b.op == fr.CONST {
         if a.val < b.val { return a }
@@ -315,22 +315,22 @@ fn least(l: Option<ref fr.Node>, b: ref fr.Node, out: &mut make.List) -> ref fr.
     return r
 }
 // The first source.
-fn first_of(c: ref links.Chain) -> ref links.Cur {
+fn first_of(c: Shared<links.Chain>) -> Shared<links.Cur> {
     let Some(s) = c.first else { spot.bad(why.TOO_MANY_AT) }
     return s
 }
-fn limited(s: ref links.Cur) -> bool { return s.kind == BETWEEN || s.kind == ITEMS }
+fn limited(s: Shared<links.Cur>) -> bool { return s.kind == BETWEEN || s.kind == ITEMS }
 // With numbers beside elements that come in their order, the number finds the elements: then
 // all that is known of the number in a plain `for` is known here too.
-var counter: Option<ref fr.Node>
-fn numbered(c: ref links.Chain) -> bool {
+var counter: Option<Shared<fr.Node>>
+fn numbered(c: Shared<links.Chain>) -> bool {
     var any = false
     for s in c.first.follow(|s| s.next) {
         if s.kind == NUMBERS { any = true } else if s.kind != ITEMS || s.back || s.places || s.by != 1 { return false }
     }
     return any
 }
-fn element(c: ref links.Chain, s: ref links.Cur, i: ref fr.Node) -> ref fr.Node {
+fn element(c: Shared<links.Chain>, s: Shared<links.Cur>, i: Shared<fr.Node>) -> Shared<fr.Node> {
     if s.kind == NUMBERS { return i }
     let q = ops.ahead(make.kept(s.a, &c.before), i)
     if s.b.op == fr.CONST { fr.as_two(q).len = s.b.val }
@@ -338,7 +338,7 @@ fn element(c: ref links.Chain, s: ref links.Cur, i: ref fr.Node) -> ref fr.Node 
 }
 // The first closure is there: the loop starts.
 // What each of them has for a turn. n: how many turns there are, if that is known.
-fn fetch(c: ref links.Chain, n: Option<ref fr.Node>, lead: ref links.Cur, one_limit: bool) {
+fn fetch(c: Shared<links.Chain>, n: Option<Shared<fr.Node>>, lead: Shared<links.Cur>, one_limit: bool) {
     mem.deep()
     for s in c.first.follow(|s| s.next) {
         if let Some(k) = counter { s.item = element(c, s, k) } else if s.kind >= ASKED { s.item = ask(c, s) } else {
@@ -355,7 +355,7 @@ fn fetch(c: ref links.Chain, n: Option<ref fr.Node>, lead: ref links.Cur, one_li
         c.item = x
     }
 }
-pub fn flush(c: ref links.Chain) {
+pub fn flush(c: Shared<links.Chain>) {
     mem.deep()
     if !c.open { return }
     c.open = false
@@ -373,7 +373,7 @@ pub fn flush(c: ref links.Chain) {
         if limited(x) { limits += 1 }
         if x.kind == ITEMS && lead.kind != ITEMS { lead = x }
     }
-    var n: Option<ref fr.Node> = None
+    var n: Option<Shared<fr.Node>> = None
     if limits != 1 || lead.kind == ITEMS || lead.by != 1 || brim(lead) {
         for x in c.first.follow(|x| x.next) { if limited(x) { n = Some(least(n, length(x, &c.before), &c.before)) } }
     }
@@ -382,7 +382,7 @@ pub fn flush(c: ref links.Chain) {
     fetch(c, n, lead, limits == 1)
 }
 // Names for what is at hand: one, or in brackets one for each part.
-pub fn pattern(c: ref links.Chain, e: ref fr.Node) {
+pub fn pattern(c: Shared<links.Chain>, e: Shared<fr.Node>) {
     mem.deep()
     if lex.eat('(') {
         var i: u16 = 0
@@ -414,7 +414,7 @@ pub fn pattern(c: ref links.Chain, e: ref fr.Node) {
     known_as += 1
 }
 // What a closure or a function gives for `e`, with `acc` in front of it for a fold.
-fn apply(c: ref links.Chain, acc: Option<ref fr.Node>, e: ref fr.Node) -> ref fr.Node {
+fn apply(c: Shared<links.Chain>, acc: Option<Shared<fr.Node>>, e: Shared<fr.Node>) -> Shared<fr.Node> {
     if !ops.is_closure() {
         // A function.
         let f = make.expr()
@@ -468,15 +468,15 @@ fn apply(c: ref links.Chain, acc: Option<ref fr.Node>, e: ref fr.Node) -> ref fr
     forget(mark)
     return x
 }
-fn at_hand(c: ref links.Chain) -> ref fr.Node { return apply(c, None, c.item) }
-fn passed(l: &mut make.Items, x: ref fr.Node, p: u8) -> u8 {
+fn at_hand(c: Shared<links.Chain>) -> Shared<fr.Node> { return apply(c, None, c.item) }
+fn passed(l: &mut make.Items, x: Shared<fr.Node>, p: u8) -> u8 {
     if p == 0 || sy.n(p) != 0 { spot.bad(why.THIS_FUNCTION_DOES) }
     make.item(&l, ops.fit(x, sy.to(p)))
     return sy.other(p)
 }
 // Goes from the value of an Option to what the closure gives for it, as long as that is one. This
 // is asked behind the turn: what the turn makes of the links counts.
-fn follow(e: ref fr.Node) -> ref links.Chain {
+fn follow(e: Shared<fr.Node>) -> Shared<links.Chain> {
     if !optional(e) { spot.bad(why.FOLLOW_GOES) }
     if sy.has_owner(e.ty) { spot.bad(why.ITS_VALUES_HAVE) }
     let c = empty(e)
@@ -488,7 +488,7 @@ fn follow(e: ref fr.Node) -> ref links.Chain {
     sourced(c, s)
     return c
 }
-fn zip(c: ref links.Chain) {
+fn zip(c: Shared<links.Chain>) {
     let o = chain_of(make.expr())
     if !o.open || o.many != 1 { spot.bad(why.WHAT_ZIP_TAKES) }
     if o.before.head != None {
@@ -508,7 +508,7 @@ fn zip(c: ref links.Chain) {
         c.item = two(c.item, ask(c, s))
         return
     }
-    var n: Option<ref fr.Node> = None
+    var n: Option<Shared<fr.Node>> = None
     if s.kind == ITEMS || s.by != 1 || brim(s) { n = Some(length(s, &c.before)) }
     // Its steps go into the turn, behind the value.
     let was = c.loop_.step
@@ -519,7 +519,7 @@ fn zip(c: ref links.Chain) {
     c.item = two(c.item, x)
 }
 // An end: the variable with what the chain comes to.
-fn ended(c: ref links.Chain, k: u8) -> ref fr.Node {
+fn ended(c: Shared<links.Chain>, k: u8) -> Shared<fr.Node> {
     let v = make.temp(sy.USIZE)
     var first = make.word(0)
     match k {
@@ -574,7 +574,7 @@ fn ended(c: ref links.Chain, k: u8) -> ref fr.Node {
     make.starts(&c.before, v, first)
     return v
 }
-fn around(c: ref links.Chain, k: u8) {
+fn around(c: Shared<links.Chain>, k: u8) {
     let s = first_of(c)
     if !c.open || c.many != 1 || s.kind >= ASKED { spot.bad(why.REV_AND_STEP) }
     if k == token.REV {
@@ -587,7 +587,7 @@ fn around(c: ref links.Chain, k: u8) {
         s.by = n.val
     }
 }
-pub fn chain_step(e: ref fr.Node, k: u8) -> ref fr.Node {
+pub fn chain_step(e: Shared<fr.Node>, k: u8) -> Shared<fr.Node> {
     lex.left()
     let c = if k == token.FOLLOW { follow(e) } else { chain_of(e) }
     if k < token.ENUMERATE || k > token.FOLLOW { flush(c) }
@@ -627,7 +627,7 @@ pub fn chain_step(e: ref fr.Node, k: u8) -> ref fr.Node {
     return links.node(c)
 }
 // In the middle of a turn: one more of it, or the loop ends.
-fn start_here(c: ref links.Chain, s: ref links.Cur, n: Option<ref fr.Node>) -> ref fr.Node {
+fn start_here(c: Shared<links.Chain>, s: Shared<links.Cur>, n: Option<Shared<fr.Node>>) -> Shared<fr.Node> {
     let was = c.cur
     c.cur = make.List(None, None)
     let x = start(c, s, n, true)
@@ -638,7 +638,7 @@ fn start_here(c: ref links.Chain, s: ref links.Cur, n: Option<ref fr.Node>) -> r
     return make.kept(x, &c.cur)
 }
 // The loop with all that is in it, behind what comes before it. `b`: the body of a `for`.
-pub fn finish(c: ref links.Chain, b: Option<ref fr.St>, skips: bool) {
+pub fn finish(c: Shared<links.Chain>, b: Option<Shared<fr.St>>, skips: bool) {
     make.join(&c.cur, b)
     while let Some(l) = c.level {
         l.at.then = c.cur.head
@@ -654,7 +654,7 @@ pub fn finish(c: ref links.Chain, b: Option<ref fr.St>, skips: bool) {
     make.add(&c.before, kinds.of_loop(c.loop_))
 }
 // All of an array or a slice: a PAIR, its statements in `l`.
-pub fn slice_of(a: ref fr.Node, l: &mut make.List) -> ref fr.Node {
+pub fn slice_of(a: Shared<fr.Node>, l: &mut make.List) -> Shared<fr.Node> {
     mem.deep()
     let k = make.kind(a)
     if k != sy.ARR && k != sy.LIST && k != sy.SLICE && a.op != fr.STR { spot.bad(why.FOR_GOES_OVER) }

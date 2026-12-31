@@ -29,7 +29,7 @@ var often: bool                 // in a function that others call too: what it c
 var loops: u8
 var out: opt.Lst                // the list being made
 
-fn fits(e: ref tree.Ex) -> bool {
+fn fits(e: Shared<tree.Ex>) -> bool {
     let Call(&c) = e else { return false }
     if c.how & tree.VIA != 0 || deep >= DEEP { return false }
     let s = &syms.all[c.f]
@@ -50,14 +50,14 @@ fn fits(e: ref tree.Ex) -> bool {
     if loops != 0 && size <= min(room, MOST) { return true }
     return size <= small + lent || s.calls == 1 && !often && s.size <= ONCE
 }
-fn leaf(e: ref tree.Ex) -> bool {
+fn leaf(e: Shared<tree.Ex>) -> bool {
     match e {
         Int(_) | Local(_) | Addr(_, _) | Frame(_, _) | Help(_) => return true
         _ => return false
     }
 }
 // Adds the calls in it to `left` and `todo`, or takes them away.
-fn tally(e: ref tree.Ex, by: u8) {
+fn tally(e: Shared<tree.Ex>, by: u8) {
     match e {
         Load(a, _) | Un(a, _) => {
             mem.deep()
@@ -77,7 +77,7 @@ fn tally(e: ref tree.Ex, by: u8) {
         _ => {}
     }
 }
-fn wants(e: ref tree.Ex) -> bool {
+fn wants(e: Shared<tree.Ex>) -> bool {
     let l = left
     let t = todo
     todo = 0
@@ -87,22 +87,22 @@ fn wants(e: ref tree.Ex) -> bool {
     todo = t
     return r
 }
-fn push(s: ref tree.St) { opt.add(&out, Some(s)) }
-fn assign(v: ref tree.Var, e: ref tree.Ex) -> ref tree.St { return tree.set(e, Some(v)) }
-fn keep(e: ref tree.Ex) -> ref tree.Ex {
+fn push(s: Shared<tree.St>) { opt.add(&out, Some(s)) }
+fn assign(v: Shared<tree.Var>, e: Shared<tree.Ex>) -> Shared<tree.St> { return tree.set(e, Some(v)) }
+fn keep(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
     var f: u8 = 0
     if let Call(&c) = e && c.how & tree.RETX != 0 { f = tree.PTR }
     let t = opt.fresh(e.w, f)
     push(assign(t, e))
     return tree.use_of(t)
 }
-pub fn all(b: Option<ref tree.St>) -> Option<ref tree.St> {
+pub fn all(b: Option<Shared<tree.St>>) -> Option<Shared<tree.St>> {
     deep = 0
     often = false
     loops = 0
     return block(b)
 }
-fn block(l: Option<ref tree.St>) -> Option<ref tree.St> {
+fn block(l: Option<Shared<tree.St>>) -> Option<Shared<tree.St>> {
     mem.deep()
     let was_out = out
     let was_left = left
@@ -122,7 +122,7 @@ fn block(l: Option<ref tree.St>) -> Option<ref tree.St> {
     todo = was_todo
     return r
 }
-fn stmt(s: ref tree.St) {
+fn stmt(s: Shared<tree.St>) {
     if let Loop(&mut p) = s {
         loops += 1
         if let Some(e) = p.bottom { p.bottom = Some(small(e)) }
@@ -157,7 +157,7 @@ fn stmt(s: ref tree.St) {
     push(s)
 }
 // Where a wanted call is all that the statement works out.
-fn as_whole(s: ref tree.St) -> bool {
+fn as_whole(s: Shared<tree.St>) -> bool {
     match s {
         // The returns of the other function are those of this one.
         Ret(x) => if let Some(e) = x && fits(e) {
@@ -198,7 +198,7 @@ fn as_whole(s: ref tree.St) -> bool {
     }
     return false
 }
-fn parts(s: ref tree.St, n: u8, last: u8) {
+fn parts(s: Shared<tree.St>, n: u8, last: u8) {
     var several = n > 1
     if let Store(_, _, _) = s { several = false }
     var i: u8 = 0
@@ -210,13 +210,13 @@ fn parts(s: ref tree.St, n: u8, last: u8) {
     }
 }
 // The values of a call that is about to go away itself.
-fn values(e: ref tree.Ex) {
+fn values(e: Shared<tree.Ex>) {
     if let Call(&c) = e { for i in tree.items(c.args) { i.a = calls(i.a) } }
     left -= 1
     todo -= 1
 }
 // Calls in it, in their order; what is wanted happens before it.
-fn calls(e: ref tree.Ex) -> ref tree.Ex {
+fn calls(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
     mem.deep()
     if !look.has_call(e) { return e }
     match e {
@@ -253,7 +253,7 @@ fn calls(e: ref tree.Ex) -> ref tree.Ex {
     return e
 }
 // A condition was worked out in the order of its calls; it stays there if others follow.
-fn flag(e: ref tree.Ex) -> ref tree.Ex {
+fn flag(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
     if todo != 0 || left != 0 && (look.has_load(e) || look.has_call(e)) { return keep(e) }
     return e
 }
@@ -262,8 +262,8 @@ fn flag(e: ref tree.Ex) -> ref tree.Ex {
 const VALUE: u8 = 1             // its result becomes a value
 const KEEP: u8 = 2              // its returns stay
 const PAIR: u8 = 3              // its results go to two variables
-struct Other { list: Option<ref tree.St>, vars: Option<ref tree.Var>, params: Option<ref tree.Param>, ret: u8 }
-fn read(e: ref tree.Ex) -> Other {
+struct Other { list: Option<Shared<tree.St>>, vars: Option<Shared<tree.Var>>, params: Option<Shared<tree.Param>>, ret: u8 }
+fn read(e: Shared<tree.Ex>) -> Other {
     let vars = fun.vars
     let params = fun.params
     let ret = fun.ret
@@ -283,7 +283,7 @@ fn read(e: ref tree.Ex) -> Other {
     fun.makes_env = fun.makes_env || env
     return r
 }
-fn count(l: Option<ref tree.St>, v: Option<ref tree.Ex>, vars: Option<ref tree.Var>) {
+fn count(l: Option<Shared<tree.St>>, v: Option<Shared<tree.Ex>>, vars: Option<Shared<tree.Var>>) {
     for x in tree.vars(vars) {
         x.uses = 0
         x.first = 0
@@ -291,15 +291,15 @@ fn count(l: Option<ref tree.St>, v: Option<ref tree.Ex>, vars: Option<ref tree.V
     if let Some(e) = v { opt.apply(e, opt.COUNT) } else { opt.map(l, opt.COUNT) }
 }
 var mode: u8
-var res: Option<ref tree.Var>
-var res2: Option<ref tree.Var>
+var res: Option<Shared<tree.Var>>
+var res2: Option<Shared<tree.Var>>
 var fail: bool
 // What the call becomes, unless it has to stay. `t` is where the result may go.
-fn body(e: ref tree.Ex, how: u8, t: Option<ref tree.Var>, y: Option<ref tree.Var>) -> Option<ref tree.Ex> {
+fn body(e: Shared<tree.Ex>, how: u8, t: Option<Shared<tree.Var>>, y: Option<Shared<tree.Var>>) -> Option<Shared<tree.Ex>> {
     let Call(&c) = e else { return None }
     let o = read(e)
     var list = o.list
-    var v: Option<ref tree.Ex> = None
+    var v: Option<Shared<tree.Ex>> = None
     let nothing = o.ret & 7 == 0
     var to = t
     if how != KEEP {
@@ -347,7 +347,7 @@ fn body(e: ref tree.Ex, how: u8, t: Option<ref tree.Var>, y: Option<ref tree.Var
     syms.all[c.f].flags &= ~syms.ACTIVE
     return v
 }
-fn yes_or_no(e: ref tree.Ex) -> bool {
+fn yes_or_no(e: Shared<tree.Ex>) -> bool {
     match e {
         Int(n) => return n < 2
         Bin(_, _, op) => return op >= tree.EQ
@@ -356,7 +356,7 @@ fn yes_or_no(e: ref tree.Ex) -> bool {
     }
 }
 // `if c { return true } return e` is one value. `rest` follows the list.
-fn as_value(l: Option<ref tree.St>, rest: Option<ref tree.St>) -> Option<ref tree.Ex> {
+fn as_value(l: Option<Shared<tree.St>>, rest: Option<Shared<tree.St>>) -> Option<Shared<tree.Ex>> {
     mem.deep()
     let Some(s) = l else {
         if rest == None { return None }
@@ -387,7 +387,7 @@ fn as_value(l: Option<ref tree.St>, rest: Option<ref tree.St>) -> Option<ref tre
     return None
 }
 // Wanted calls where nothing can go before the value.
-fn small(e: ref tree.Ex) -> ref tree.Ex {
+fn small(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
     mem.deep()
     match e {
         Load(&mut a, _) | Un(&mut a, _) => a = small(a)
@@ -403,7 +403,7 @@ fn small(e: ref tree.Ex) -> ref tree.Ex {
     }
     return e
 }
-fn value(e: ref tree.Ex, given: Option<ref tree.Item>) -> Option<ref tree.Ex> {
+fn value(e: Shared<tree.Ex>, given: Option<Shared<tree.Item>>) -> Option<Shared<tree.Ex>> {
     let o = read(e)
     let Some(v) = as_value(o.list, None) else { return None }
     count(None, Some(v), o.vars)
@@ -429,13 +429,13 @@ fn value(e: ref tree.Ex, given: Option<ref tree.Item>) -> Option<ref tree.Ex> {
 }
 
 // ---- without returns ----
-fn has_ret(s: ref tree.St) -> bool {
+fn has_ret(s: Shared<tree.St>) -> bool {
     match s {
         Ret(_) | RetE(_, _) => return true
         _ => return tree.lists(s).any(|l| any_ret(Some(l)))
     }
 }
-fn any_ret(l: Option<ref tree.St>) -> bool {
+fn any_ret(l: Option<Shared<tree.St>>) -> bool {
     mem.deep()
     for s in tree.sts(l) {
         if has_ret(s) { return true }
@@ -443,7 +443,7 @@ fn any_ret(l: Option<ref tree.St>) -> bool {
     return false
 }
 // What a return does instead.
-fn result(s: ref tree.St) -> Option<ref tree.St> {
+fn result(s: Shared<tree.St>) -> Option<Shared<tree.St>> {
     let Some(to) = res else { return None }
     if mode == KEEP { return None }
     match s {
@@ -457,7 +457,7 @@ fn result(s: ref tree.St) -> Option<ref tree.St> {
     }
     return None
 }
-fn short(l: Option<ref tree.St>) -> bool {
+fn short(l: Option<Shared<tree.St>>) -> bool {
     var n: u8 = 0
     for s in tree.sts(l) {
         n += 1
@@ -470,13 +470,13 @@ fn short(l: Option<ref tree.St>) -> bool {
     return true
 }
 // `rest` itself goes there if only one list needs it.
-fn with(l: Option<ref tree.St>, rest: Option<ref tree.St>, few: bool) -> Option<ref tree.St> {
+fn with(l: Option<Shared<tree.St>>, rest: Option<Shared<tree.St>>, few: bool) -> Option<Shared<tree.St>> {
     mem.deep()
     if opt.ends(l) || rest == None { return rets(l) }
     if few { return rets(opt.behind(l, copy(rest))) }
     return rets(opt.behind(l, rest))
 }
-fn open(s: ref tree.St) -> u8 {
+fn open(s: Shared<tree.St>) -> u8 {
     var n: u8 = 0
     match s {
         If(&i) => n = u8(!opt.ends(i.then)) + u8(!opt.ends(i.other))
@@ -491,7 +491,7 @@ fn open(s: ref tree.St) -> u8 {
 }
 // So that the list goes on at its end instead of returning. Without a jump over the rest
 // this works for most, not for all: then `fail`.
-fn rets(l: Option<ref tree.St>) -> Option<ref tree.St> {
+fn rets(l: Option<Shared<tree.St>>) -> Option<Shared<tree.St>> {
     var r = opt.Lst(None, None)
     var all = l
     while let Some(s) = all {
@@ -536,8 +536,8 @@ fn rets(l: Option<ref tree.St>) -> Option<ref tree.St> {
     return r.head
 }
 // A return with one value at most, and that one known.
-fn plain(t: ref tree.St) -> bool {
-    var e: Option<ref tree.Ex> = None
+fn plain(t: Shared<tree.St>) -> bool {
+    var e: Option<Shared<tree.Ex>> = None
     match t {
         Ret(a) => e = a
         RetE(a, b) => {
@@ -555,7 +555,7 @@ fn plain(t: ref tree.St) -> bool {
     return true
 }
 // Returns inside of a loop: the result, then out of the loop.
-fn leave(l: Option<ref tree.St>) -> Option<ref tree.St> {
+fn leave(l: Option<Shared<tree.St>>) -> Option<Shared<tree.St>> {
     var r = opt.Lst(None, None)
     var all = l
     while let Some(s) = all {
@@ -576,12 +576,12 @@ fn leave(l: Option<ref tree.St>) -> Option<ref tree.St> {
     }
     return r.head
 }
-fn copied(e: Option<ref tree.Ex>) -> Option<ref tree.Ex> {
+fn copied(e: Option<Shared<tree.Ex>>) -> Option<Shared<tree.Ex>> {
     if let Some(x) = e { return Some(look.copy(x)) }
     return None
 }
 // Only simple statements: `short` has looked.
-fn copy(l: Option<ref tree.St>) -> Option<ref tree.St> {
+fn copy(l: Option<Shared<tree.St>>) -> Option<Shared<tree.St>> {
     var r = opt.Lst(None, None)
     for s in tree.sts(l) {
         var n = s

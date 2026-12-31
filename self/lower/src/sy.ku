@@ -24,19 +24,19 @@ pub fn start() {
 }
 // Types whose values have an owner, while `moves` is at work: a number from 128 on for each,
 // what they are without that, and what is in them.
-pub struct Shape { kind: u8, ty: u8, n: u16, size: u16, parts: Option<ref Part>, next: Option<ref Shape> } new lend.take
-pub struct Part { next: Option<ref Part>, off: u16, ty: u8 } new lend.take
+pub struct Shape { kind: u8, ty: u8, n: u16, size: u16, parts: Option<Shared<Part>>, next: Option<Shared<Shape>> } new lend.take
+pub struct Part { next: Option<Shared<Part>>, off: u16, ty: u8 } new lend.take
 pub const OWN: u8 = 1           // the function n drops it and gives a ty
 pub const ARR: u8 = 9           // n of ty, each with that size
 pub const TUPLE: u8 = 11        // parts, or a struct
 pub const STRUCT: u8 = 12
 pub const ENUM: u8 = 13         // the variants are the next ones, with their parts; their kind is 1 while one may be there, see moves.ku
 pub var real: [32]u8
-pub var shape: [32]Option<ref Shape>
+pub var shape: [32]Option<Shared<Shape>>
 pub var kinds: u8
 pub fn has_owner(t: u8) -> bool { return t >= 128 }
 // What is in it, if that has an owner.
-pub fn shape_of(t: u8) -> Option<ref Shape> {
+pub fn shape_of(t: u8) -> Option<Shared<Shape>> {
     if t < 128 { return None }
     return shape[t - 128]
 }

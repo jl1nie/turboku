@@ -61,8 +61,8 @@ pub fn all(bottom: usize) {
     for (i, w) in all_.enumerate() { if is_head(w) && w != END { places[w & VALUE] = u8(i >> step) + 1 } }
 }
 fn is_head(w: u16) -> bool { return w & HEAD == HEAD }
-pub struct Node { next: Option<ref Node>, w: u16 } new mem.take
-var list: Option<ref Node>         // of the function at hand
+pub struct Node { next: Option<Shared<Node>>, w: u16 } new mem.take
+var list: Option<Shared<Node>>         // of the function at hand
 var seen: []mut u8              // a byte for each symbol: 1 changes, 2 calls, 4 gives
 fn is(id: u16, bit: u8) -> bool { return seen[id] & bit != 0 }
 // Gives whether it was so already.
@@ -71,7 +71,7 @@ fn set(id: u16, bit: u8) -> bool {
     seen[id] |= bit
     return was
 }
-var values: Option<ref Node>       // functions that are used as values
+var values: Option<Shared<Node>>       // functions that are used as values
 var ids: u16                    // of functions and globals
 pub fn start(n: u16, to: *u8) {
     path = to
@@ -112,13 +112,13 @@ pub fn passed(f: u16, was: bool) {
     calls(f)
 }
 // What is known of the function at hand, until `done`; the next one begins with nothing.
-pub fn apart() -> Option<ref Node> {
+pub fn apart() -> Option<Shared<Node>> {
     let l = list
     again()
     return l
 }
 // All is known about this function; the row of its events is gone.
-pub fn done(id: u16, l: Option<ref Node>) {
+pub fn done(id: u16, l: Option<Shared<Node>>) {
     let at = mem.here()
     mem.bytes(2)
     var k: u16 = 0
@@ -142,13 +142,13 @@ pub fn again() {
 }
 
 // ---- looks at globals while something is called ----
-// Kind: whether `of` is a function that gave it; see `follow`. Or 2: a ref that is used after a mark
+// Kind: whether `of` is a function that gave it; see `follow`. Or 2: a Shared that is used after a mark
 // went. Then `of` is the global that was lent for the mark and `what` has a bit for each function in
 // `put.givers` that gave the memory; behind it
 // stands one with kind 3 for the mark: what gives the memory that goes with it, what drops it, its
 // name, what made it, and who got it.
-pub struct Look { next: Option<ref Look>, kind: u8, of: u16, what: u16, name: u16, line: u16, by: u16, file: []u8 } new mem.take
-pub var looks: Option<ref Look>
+pub struct Look { next: Option<Shared<Look>>, kind: u8, of: u16, what: u16, name: u16, line: u16, by: u16, file: []u8 } new mem.take
+pub var looks: Option<Shared<Look>>
 fn is_known(id: u16) -> bool { return places[id] != 0 }
 var none: [1]u16
 // Behind its number.
@@ -210,7 +210,7 @@ fn comes_to(id: u16, to: u16) -> bool {
     changed(id)
     return is(to, 64)
 }
-fn goes_back(l: ref Look, m: ref Look) -> bool {
+fn goes_back(l: Shared<Look>, m: Shared<Look>) -> bool {
     // Who got it may have let what was made stay.
     if !comes_to(m.by, m.what) { return false }
     var rest = l.what
@@ -229,7 +229,7 @@ fn goes_back(l: ref Look, m: ref Look) -> bool {
     return false
 }
 // The same is among them already: a mark may be made at several places, and go at several.
-fn known(l: ref Look, m: ref Look) -> bool {
+fn known(l: Shared<Look>, m: Shared<Look>) -> bool {
     var rest = looks
     while let Some(x) = rest && let Some(y) = x.next {
         if x.line == l.line && x.name == l.name && y.name == m.name { return true }
@@ -243,10 +243,10 @@ pub fn sift() {
     while let Some(l) = rest { rest = at_global(l) }
 }
 // Gives the others.
-fn at_marks() -> Option<ref Look> {
+fn at_marks() -> Option<Shared<Look>> {
     var rest = looks
     looks = None
-    var plain: Option<ref Look> = None
+    var plain: Option<Shared<Look>> = None
     while let Some(l) = rest {
         rest = l.next
         if l.kind < 2 {
@@ -264,10 +264,10 @@ fn at_marks() -> Option<ref Look> {
 }
 // The ones at the same global go together: what is known not to change it is not followed again.
 // Gives those behind l at another one.
-fn at_global(l: ref Look) -> Option<ref Look> {
+fn at_global(l: Shared<Look>) -> Option<Shared<Look>> {
     anew(8)
     if l.kind != 0 { follow(l.of) } else { set(l.of, 16) }
-    var others: Option<ref Look> = None
+    var others: Option<Shared<Look>> = None
     var next = Some(l)
     while let Some(x) = next {
         next = x.next
@@ -281,7 +281,7 @@ fn at_global(l: ref Look) -> Option<ref Look> {
     }
     return others
 }
-fn stays(x: ref Look) {
+fn stays(x: Shared<Look>) {
     x.next = looks
     looks = Some(x)
     anew(~64)

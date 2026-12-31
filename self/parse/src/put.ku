@@ -25,14 +25,14 @@ fn w(x: u16) {
 fn n(x: u16) { if x < 128 { b(u8(x)) } else { w(x | 0x8000) } }
 
 // What comes next belongs to this one. With it goes where its parameters are, or its type.
-pub fn known(kind: u8, s: ref sy.Sym) {
+pub fn known(kind: u8, s: Shared<sy.Sym>) {
     file.byte(kind)
     file.word(syms.number(s))
     file.text(lex.called())
     file.word(if s.what & sy.KIND == sy.FN { sy.params(s) } else { u16(s.ty) })
 }
 // A function: all that was taken is of it.
-pub fn function(s: ref sy.Sym, body: Option<ref fr.St>) {
+pub fn function(s: Shared<sy.Sym>, body: Option<Shared<fr.St>>) {
     fr.whole.body = body
     fr.whole.line = spot.line
     // What print writes is a call, now that all types are known.
@@ -180,7 +180,7 @@ fn text(p: []u8, k: u8, t: u8, its: u8) {
     }
 }
 // A value that was read, for a place of type `ty`.
-fn value(v: ref fr.Node, ty: u8) {
+fn value(v: Shared<fr.Node>, ty: u8) {
     mem.deep()
     var e = v
     var t = ty
@@ -220,7 +220,7 @@ fn value(v: ref fr.Node, ty: u8) {
     }
     if sy.size(t) >= 2 { dd(c.val) } else { d(u8(c.val)) }
 }
-pub fn variable(s: ref sy.Sym) {
+pub fn variable(s: Shared<sy.Sym>) {
     make.first_value(s)
     ends()
     make.strict = true

@@ -52,4 +52,4 @@ The numbers are given to topics and are the same as in the `SPEC.md` from before
 | 25. The edges of integers | ● |  |  |  |  | ● |
 | 26. Checking views, and `unsafe` | ● |  |  | ● |  | ● |
 | 27. Range checks | ● |  |  | ● |  | ● |
-| 28. Nodes: `new` and `ref` | ● |  |  | ● | ● | ● |
+| 28. Nodes: `new` and `Shared` | ● |  |  | ● | ● | ● |

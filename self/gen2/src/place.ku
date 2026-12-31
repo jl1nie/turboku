@@ -8,12 +8,12 @@ use peep
 
 const SMALL: u8 = 45            // instructions
 const WORTH: u8 = 2             // more take much longer and gain next to nothing
-var body: Option<ref tree.St>
+var body: Option<Shared<tree.St>>
 var have: bool
 var high: u16
 var low: u16
-var best_u: Option<ref tree.Var>
-var best_y: Option<ref tree.Var>
+var best_u: Option<Shared<tree.Var>>
+var best_y: Option<Shared<tree.Var>>
 var turn: bool                  // the best one would like them the other way round
 // What was tried: the registers of all variables in one number, and how good it was.
 const TRIES: u8 = 6
@@ -21,18 +21,18 @@ struct Tried { key: u16, high: u16, low: u16 }
 var tried: [TRIES]Tried
 var tries: u8
 var last: u16                   // of the code that is there now
-var fixed: Option<ref tree.Var>    // comes in Y and stays there
+var fixed: Option<Shared<tree.Var>>    // comes in Y and stays there
 
-var out: Option<ref tree.Var>      // is no good in a register: only the others with it were
-fn fits(v: ref tree.Var) -> bool { return Some(v) != out && v.reg == 0 && v.w == 2 && v.uses > 0 && v.flags & (tree.TAKEN | tree.BLOCK | tree.BYTES) == 0 }
+var out: Option<Shared<tree.Var>>      // is no good in a register: only the others with it were
+fn fits(v: Shared<tree.Var>) -> bool { return Some(v) != out && v.reg == 0 && v.w == 2 && v.uses > 0 && v.flags & (tree.TAKEN | tree.BLOCK | tree.BYTES) == 0 }
 fn none() {
     for v in tree.vars(fun.vars) {
         v.reg = 0
     }
 }
 // The one of the most worth that can have register `r`; 0: any that is still free.
-fn most(r: u8) -> Option<ref tree.Var> {
-    var best: Option<ref tree.Var> = None
+fn most(r: u8) -> Option<Shared<tree.Var>> {
+    var best: Option<Shared<tree.Var>> = None
     var high: u16 = 0
     for v in fun.vars.follow(|v| v.next) {
         if fits(v) && worth(v) > high && (r == 0 && Some(v) != fixed || r != 0 && free(v, r)) {
@@ -43,20 +43,20 @@ fn most(r: u8) -> Option<ref tree.Var> {
     return best
 }
 // `v` in the register, and all others that go with it.
-fn give(v: Option<ref tree.Var>, r: u8) {
+fn give(v: Option<Shared<tree.Var>>, r: u8) {
     var next = v
     while let Some(o) = next {
         o.reg = r
         next = most(r)
     }
 }
-fn free(v: ref tree.Var, r: u8) -> bool {
+fn free(v: Shared<tree.Var>, r: u8) -> bool {
     for o in tree.vars(fun.vars) {
         if o.reg == r && !peep.apart(o, v) { return false }
     }
     return true
 }
-fn worth(v: ref tree.Var) -> u16 {
+fn worth(v: Shared<tree.Var>) -> u16 {
     if v.flags & tree.PTR != 0 && v.uses < 30000 { return v.uses * 2 }
     return v.uses
 }
@@ -68,7 +68,7 @@ fn key() -> u16 {
     return k
 }
 // Which variables are where. False when that is what the code at hand has.
-fn choose(u: Option<ref tree.Var>, y: Option<ref tree.Var>) -> bool {
+fn choose(u: Option<Shared<tree.Var>>, y: Option<Shared<tree.Var>>) -> bool {
     none()
     if let Some(v) = fixed { v.reg = ins.Y }
     // The second one must not go with the first.
@@ -86,7 +86,7 @@ fn build() {
     gen.build(body)
     peep.tidy()
 }
-fn attempt(u: Option<ref tree.Var>, y: Option<ref tree.Var>) {
+fn attempt(u: Option<Shared<tree.Var>>, y: Option<Shared<tree.Var>>) {
     let was = last
     choose(u, y)
     for i in 0..tries {
@@ -110,15 +110,15 @@ fn attempt(u: Option<ref tree.Var>, y: Option<ref tree.Var>) {
         turn = gen.wish
     }
 }
-fn points(v: Option<ref tree.Var>) -> bool {
+fn points(v: Option<Shared<tree.Var>>) -> bool {
     if let Some(p) = v { return p.flags & tree.PTR != 0 }
     return false
 }
-fn often(v: Option<ref tree.Var>) -> bool {
+fn often(v: Option<Shared<tree.Var>>) -> bool {
     if let Some(p) = v { return p.uses >= 7 }
     return false
 }
-var c: [WORTH]Option<ref tree.Var>
+var c: [WORTH]Option<Shared<tree.Var>>
 var n: u8
 fn likely() {
     none()
@@ -131,11 +131,11 @@ fn likely() {
     }
 }
 // Whether another one is in U too.
-fn shared(u: Option<ref tree.Var>) -> bool {
+fn shared(u: Option<Shared<tree.Var>>) -> bool {
     for v in fun.vars.follow(|v| v.next) { if v.reg == ins.U && Some(v) != u { return true } }
     return false
 }
-pub fn function(sym: u16, b: Option<ref tree.St>) {
+pub fn function(sym: u16, b: Option<Shared<tree.St>>) {
     body = b
     have = false
     tries = 0

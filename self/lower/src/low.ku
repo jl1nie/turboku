@@ -19,18 +19,18 @@ fn w(x: u16) {
     b(u8(x))
 }
 fn n(x: u16) { if x < 128 { b(u8(x)) } else { w(x | 0x8000) } }
-fn width(e: ref fr.Node) -> u8 { return sy.width(e.ty) }
-fn small(e: ref fr.Node) -> bool {
+fn width(e: Shared<fr.Node>) -> u8 { return sy.width(e.ty) }
+fn small(e: Shared<fr.Node>) -> bool {
     let k = width(e)
     return k == 1 || k == 2
 }
 fn is_ptr(ty: u8) -> bool { return ty == sy.PTR }
-fn is_number(e: ref fr.Node) -> bool {
+fn is_number(e: Shared<fr.Node>) -> bool {
     if let Const(_, _, _) = e { return true }
     return false
 }
 // A variable in two parts, or something in one.
-fn split(p: ref fr.Node) -> Option<ref fr.Var> {
+fn split(p: Shared<fr.Node>) -> Option<Shared<fr.Var>> {
     if let Local(v, _, _) = p && v.how == SPLIT { return Some(v) }
     return None
 }
@@ -40,7 +40,7 @@ const LOOSE: u8 = 1             // how: a value of its own
 const SPLIT: u8 = 2             // two: tag and word, or length and address
 const BLOCK: u8 = 3             // in memory
 var ids: u16
-fn number(v: ref fr.Var) {
+fn number(v: Shared<fr.Var>) {
     v.id = ids
     ids += 1
     let k = sy.width(v.ty)
@@ -53,18 +53,18 @@ fn number(v: ref fr.Var) {
         }
     }
 }
-fn temp(ty: u8, flags: u8) -> ref fr.Node {
+fn temp(ty: u8, flags: u8) -> Shared<fr.Node> {
     let v = fr.declare(false, ty, flags)
     number(v)
     return fr.use_of(v)
 }
-fn aside(e: ref fr.Node) -> ref fr.Node {
+fn aside(e: Shared<fr.Node>) -> Shared<fr.Node> {
     let t = temp(e.ty, 0)
     set(t, e)
     return t
 }
 // Which of the two, for a part of a SPLIT one.
-fn half(off: u16, v: ref fr.Var) -> u16 {
+fn half(off: u16, v: Shared<fr.Var>) -> u16 {
     if sy.width(v.ty) >= 4 { return v.id + u16(off == 0) }
     return v.id + u16(off != 0)
 }
@@ -75,7 +75,7 @@ fn int(k: u8, v: u16) {
     op(form.INT, k)
     if k == 1 { b(u8(v)) } else { w(v) }
 }
-fn address(p: ref fr.Node, more: u16) {
+fn address(p: Shared<fr.Node>, more: u16) {
     mem.deep()
     match p {
         Local(v, off, _) => {
@@ -104,7 +104,7 @@ fn address(p: ref fr.Node, more: u16) {
 }
 // ADD to SHR; a second number for signed ones.
 let ops: [10]u8 = [form.ADD, form.SUB, form.AND, form.OR, form.XOR, form.MUL, form.DIVU, form.REMU, form.SHL, form.SHRU]
-fn ex(e: ref fr.Node) {
+fn ex(e: Shared<fr.Node>) {
     mem.deep()
     let k = width(e)
     match e {
@@ -162,7 +162,7 @@ fn ex(e: ref fr.Node) {
     }
 }
 // A part of a variable that is in registers.
-fn variable(v: ref fr.Var, off: u16, k: u8) {
+fn variable(v: Shared<fr.Var>, off: u16, k: u8) {
     var i = v.id
     var all = sy.width(v.ty)
     var at = off
@@ -189,7 +189,7 @@ fn sign_of(how: u8, signed: bool) -> u8 {
 // In the place of a symbol: what is called is the last value, or the one before it when that
 // is a place of outer variables.
 pub const VALUE: u16 = 0xffff
-fn call(what: u16, args: Option<ref fr.Item>, ty: u8) {
+fn call(what: u16, args: Option<Shared<fr.Item>>, ty: u8) {
     var m: u8 = 0
     let all = count(args)
     var k = all
@@ -212,15 +212,15 @@ fn call(what: u16, args: Option<ref fr.Item>, ty: u8) {
     n(all)
     for a in fr.items(args) { ex(a.a) }
 }
-fn count(l: Option<ref fr.Item>) -> u16 {
+fn count(l: Option<Shared<fr.Item>>) -> u16 {
     return u16(fr.items(l).count())
 }
-fn env_of(args: Option<ref fr.Item>) -> u16 {
+fn env_of(args: Option<Shared<fr.Item>>) -> u16 {
     var last = false
     for a in fr.items(args) { last = is_ptr(a.a.ty) }
     return u16(last)
 }
-fn set(p: ref fr.Node, e: ref fr.Node) {
+fn set(p: Shared<fr.Node>, e: Shared<fr.Node>) {
     if let Local(v, off, _) = p && v.how != BLOCK {
         b(form.SET)
         if v.how == SPLIT { n(half(off, v)) } else { n(v.id) }
@@ -233,7 +233,7 @@ fn set(p: ref fr.Node, e: ref fr.Node) {
 
 // ---- what a value needs ----
 // Something about a long value.
-fn of_long(e: ref fr.Node) -> bool {
+fn of_long(e: Shared<fr.Node>) -> bool {
     match e {
         Un(a, o) => return o == fr.CAST && width(a) == 5
         Bin(a, _, o) => return o >= fr.EQ && o <= fr.GT && width(a) == 5
@@ -241,9 +241,9 @@ fn of_long(e: ref fr.Node) -> bool {
     }
 }
 // Something in it calls a function.
-fn calls(e: ref fr.Node) -> bool { return has(e, true) }
+fn calls(e: Shared<fr.Node>) -> bool { return has(e, true) }
 // There is a DO in it, or a call if that counts.
-fn has(e: ref fr.Node, call: bool) -> bool {
+fn has(e: Shared<fr.Node>, call: bool) -> bool {
     mem.deep()
     match e {
         Do(_, _) => return true
@@ -254,12 +254,12 @@ fn has(e: ref fr.Node, call: bool) -> bool {
         _ => return false
     }
 }
-fn among(l: Option<ref fr.Item>, call: bool) -> bool {
+fn among(l: Option<Shared<fr.Item>>, call: bool) -> bool {
     for a in fr.items(l) { if has(a.a, call) { return true } }
     return false
 }
 // Behind `pre`: it looks at something that a call could change, or with d a DO.
-fn reads(e: ref fr.Node, d: bool) -> bool {
+fn reads(e: Shared<fr.Node>, d: bool) -> bool {
     mem.deep()
     match e {
         Local(v, _, _) => return v.how == BLOCK || d && v.flags & fr.VCHANGES != 0
@@ -275,11 +275,11 @@ fn reads(e: ref fr.Node, d: bool) -> bool {
 }
 // Everything is looked at from left to right: x comes before y, which `pre` has not seen. In
 // what stays together calls are made first, and memory is read then.
-fn keep(x: ref fr.Node, y: ref fr.Node) -> ref fr.Node {
+fn keep(x: Shared<fr.Node>, y: Shared<fr.Node>) -> Shared<fr.Node> {
     if calls(x) && busy(y) || calls(y) && reads(x, has(y, false)) { return aside(x) }
     return x
 }
-fn loads(e: ref fr.Node) -> bool {
+fn loads(e: Shared<fr.Node>) -> bool {
     mem.deep()
     match e {
         Local(v, _, _) => return v.how == BLOCK
@@ -292,7 +292,7 @@ fn loads(e: ref fr.Node) -> bool {
     return false
 }
 // Something has to happen before it, if only that `keep` puts a value aside.
-fn busy(e: ref fr.Node) -> bool {
+fn busy(e: Shared<fr.Node>) -> bool {
     mem.deep()
     match e {
         Do(_, _) => return true
@@ -309,7 +309,7 @@ fn busy(e: ref fr.Node) -> bool {
         _ => return false
     }
 }
-fn busy_items(e: ref fr.Node, l: Option<ref fr.Item>) -> bool {
+fn busy_items(e: Shared<fr.Node>, l: Option<Shared<fr.Item>>) -> bool {
     if e.ty != sy.VOID && !small(e) { return true }
     var before = false
     for a in fr.items(l) {
@@ -319,7 +319,7 @@ fn busy_items(e: ref fr.Node, l: Option<ref fr.Item>) -> bool {
     }
     return false
 }
-fn uses(e: ref fr.Node, v: ref fr.Var) -> bool {
+fn uses(e: Shared<fr.Node>, v: Shared<fr.Var>) -> bool {
     mem.deep()
     match e {
         Local(x, _, _) => return x == v
@@ -331,7 +331,7 @@ fn uses(e: ref fr.Node, v: ref fr.Var) -> bool {
 }
 
 // Lets that happen; what remains is a value of one or two bytes for `ex`.
-fn pre(e: ref fr.Node) -> ref fr.Node {
+fn pre(e: Shared<fr.Node>) -> Shared<fr.Node> {
     mem.deep()
     match e {
         Do(l, v) => {
@@ -374,7 +374,7 @@ fn pre(e: ref fr.Node) -> ref fr.Node {
     return e
 }
 // The second one only when it counts.
-fn joined(x: ref fr.Node, y: ref fr.Node, or: bool) -> ref fr.Node {
+fn joined(x: Shared<fr.Node>, y: Shared<fr.Node>, or: bool) -> Shared<fr.Node> {
     let t = aside(x)
     b(form.IF)
     ex(t)
@@ -385,7 +385,7 @@ fn joined(x: ref fr.Node, y: ref fr.Node, or: bool) -> ref fr.Node {
     return t
 }
 // Stops the program when an index is outside.
-fn inside(i: ref fr.Node, end: ref fr.Node, upto: bool) -> ref fr.Node {
+fn inside(i: Shared<fr.Node>, end: Shared<fr.Node>, upto: bool) -> Shared<fr.Node> {
     let x = once(i)
     let n = pre(end)
     var a = x
@@ -411,11 +411,11 @@ fn inside(i: ref fr.Node, end: ref fr.Node, upto: bool) -> ref fr.Node {
     return x
 }
 // The same as `keep` for all values before the one at `end`; busy: that has statements.
-fn hold(first: Option<ref fr.Item>, end: ref fr.Item, busy: bool) {
+fn hold(first: Option<Shared<fr.Item>>, end: Shared<fr.Item>, busy: bool) {
     let c = calls(end.a)
     if !c && !busy { return }
     let d = c && has(end.a, false)
-    var last: Option<ref fr.Item> = None
+    var last: Option<Shared<fr.Item>> = None
     var rest = first
     while let Some(a) = rest && a != end {
         if busy && calls(a.a) || c && reads(a.a, d) { last = rest }
@@ -430,8 +430,8 @@ fn hold(first: Option<ref fr.Item>, end: ref fr.Item, busy: bool) {
     }
 }
 // A call through a value, with calls for its arguments.
-fn through(what: u16, args: Option<ref fr.Item>) -> bool { return what == VALUE && among(args, true) }
-fn arguments(what: u16, all: Option<ref fr.Item>) {
+fn through(what: u16, args: Option<Shared<fr.Item>>) -> bool { return what == VALUE && among(args, true) }
+fn arguments(what: u16, all: Option<Shared<fr.Item>>) {
     if through(what, all) {
         // What is called comes last, but is looked at first. A lent function stays what it is.
         for f in fr.items(all) {
@@ -460,13 +460,13 @@ fn arguments(what: u16, all: Option<ref fr.Item>) {
         } else { a.a = pre(x) }
     }
 }
-fn unsigned(e: ref fr.Node) -> ref fr.Node {
+fn unsigned(e: Shared<fr.Node>) -> Shared<fr.Node> {
     var x = e
     if sy.signed(x.ty) { x = as_(x, sy.U8) }
     return as_(x, sy.U16)
 }
 // One or two values as a word.
-fn word(l: ref fr.Item) -> ref fr.Node {
+fn word(l: Shared<fr.Item>) -> Shared<fr.Node> {
     let x = pre(l.a)
     if width(x) == 2 { return x }
     var r = fr.node(fr.SHL, sy.U16, unsigned(x), fr.constant(8, sy.U8))
@@ -475,7 +475,7 @@ fn word(l: ref fr.Item) -> ref fr.Node {
     return fr.node(fr.OR, sy.U16, r, unsigned(pre(more.a)))
 }
 // A small struct or enum.
-fn packed(tagged: u16, l: Option<ref fr.Item>, ty: u8) -> ref fr.Node {
+fn packed(tagged: u16, l: Option<Shared<fr.Item>>, ty: u8) -> Shared<fr.Node> {
     let tag = tagged - 1
     var r = fr.constant(tag, sy.U8)
     if tagged != 0 && sy.width(ty) != 1 { r = fr.constant(tag << 8, sy.U16) }
@@ -484,9 +484,9 @@ fn packed(tagged: u16, l: Option<ref fr.Item>, ty: u8) -> ref fr.Node {
     }
     return as_(r, ty)
 }
-struct Both { at: ref fr.Node, len: ref fr.Node }
+struct Both { at: Shared<fr.Node>, len: Shared<fr.Node> }
 // Address and length of a slice; high and low word of a long number.
-fn both(e: ref fr.Node) -> Both {
+fn both(e: Shared<fr.Node>) -> Both {
     mem.deep()
     if width(e) == 5 {
         match e {
@@ -510,15 +510,15 @@ fn both(e: ref fr.Node) -> Both {
     return Both(fr.part(p, 0, t), fr.part(p, 2, sy.U16))
 }
 // ---- numbers of 32 bits ----
-fn is(e: ref fr.Node, v: u16) -> bool {
+fn is(e: Shared<fr.Node>, v: u16) -> bool {
     if let Const(n, _, _) = e { return n == v }
     return false
 }
-fn zero() -> ref fr.Node { return fr.constant(0, sy.U16) }
-fn two(op: u8, ty: u8, a: ref fr.Node, b: ref fr.Node) -> ref fr.Node { return fr.node(op, ty, a, b) }
-fn as_(e: ref fr.Node, ty: u8) -> ref fr.Node { return fr.un(fr.CAST, ty, e) }
+fn zero() -> Shared<fr.Node> { return fr.constant(0, sy.U16) }
+fn two(op: u8, ty: u8, a: Shared<fr.Node>, b: Shared<fr.Node>) -> Shared<fr.Node> { return fr.node(op, ty, a, b) }
+fn as_(e: Shared<fr.Node>, ty: u8) -> Shared<fr.Node> { return fr.un(fr.CAST, ty, e) }
 // For more than one use.
-fn once(e: ref fr.Node) -> ref fr.Node {
+fn once(e: Shared<fr.Node>) -> Shared<fr.Node> {
     match e {
         Const(_, _, _) => return e
         Local(v, _, _) => if v.how != BLOCK { return e }
@@ -527,18 +527,18 @@ fn once(e: ref fr.Node) -> ref fr.Node {
     return aside(e)
 }
 // The high word when only the sign is known.
-fn sign(h: ref fr.Node, signed: bool) -> ref fr.Node {
+fn sign(h: Shared<fr.Node>, signed: bool) -> Shared<fr.Node> {
     if signed { return two(fr.SHR, sy.I16, as_(h, sy.I16), fr.constant(15, sy.U8)) }
     return zero()
 }
 // The first side, with the second one still to come.
-fn left(a: ref fr.Node, c: ref fr.Node) -> Both {
+fn left(a: Shared<fr.Node>, c: Shared<fr.Node>) -> Both {
     let x = both(a)
     let h = keep(x.at, c)
     return Both(h, keep(x.len, c))
 }
 fn new_pair() -> Both { return Both(temp(sy.U16, 0), temp(sy.U16, 0)) }
-fn name_of(e: ref fr.Node) { if let Local(v, _, _) = e { n(v.id) } }
+fn name_of(e: Shared<fr.Node>) { if let Local(v, _, _) = e { n(v.id) } }
 fn wide(k: u8, by: u8, r: Both, x: Both, y: Both) {
     b(form.WIDE)
     b(k)
@@ -563,7 +563,7 @@ fn help(name: []u8) {
     for c in name { b(c) }
 }
 // A routine of the runtime that gives 32 bits.
-fn routine(name: []u8, x: ref fr.Node, y: ref fr.Node, more: Option<Both>) -> Both {
+fn routine(name: []u8, x: Shared<fr.Node>, y: Shared<fr.Node>, more: Option<Both>) -> Both {
     let r = new_pair()
     b(form.CALLE)
     name_of(r.len)
@@ -585,12 +585,12 @@ fn routine(name: []u8, x: ref fr.Node, y: ref fr.Node, more: Option<Both>) -> Bo
     return r
 }
 // The 16-bit value that this one was made from.
-fn short(e: ref fr.Node) -> Option<ref fr.Node> {
+fn short(e: Shared<fr.Node>) -> Option<Shared<fr.Node>> {
     if let Un(a, o) = e && o == fr.CAST && width(a) != 5 { return Some(a) }
     return None
 }
 // CAST, NEG or NOT.
-fn long_of(a: ref fr.Node, o: u8) -> Both {
+fn long_of(a: Shared<fr.Node>, o: u8) -> Both {
     if o == fr.CAST && width(a) != 5 {
         let x = pre(a)
         if !sy.signed(a.ty) { return Both(zero(), as_(x, sy.U16)) }
@@ -602,7 +602,7 @@ fn long_of(a: ref fr.Node, o: u8) -> Both {
     if o == fr.NEG { return carry(form.WSUB, Both(zero(), zero()), x) }
     return Both(fr.un(fr.NOT, sy.U16, x.at), fr.un(fr.NOT, sy.U16, x.len))
 }
-fn long(a: ref fr.Node, c: ref fr.Node, o: u8, ty: u8) -> Both {
+fn long(a: Shared<fr.Node>, c: Shared<fr.Node>, o: u8, ty: u8) -> Both {
     let signed = sy.signed(ty)
     if o >= fr.SHL { return shift(a, c, o == fr.SHL, signed) }
     if o == fr.MUL { return product(a, c, signed) }
@@ -617,7 +617,7 @@ fn long(a: ref fr.Node, c: ref fr.Node, o: u8, ty: u8) -> Both {
     }
     return Both(two(o, sy.U16, x.at, y.at), two(o, sy.U16, x.len, y.len))
 }
-fn product(a: ref fr.Node, c: ref fr.Node, signed: bool) -> Both {
+fn product(a: Shared<fr.Node>, c: Shared<fr.Node>, signed: bool) -> Both {
     // From 16-bit values one multiplication is enough. A u8 is of both kinds.
     if let Some(p) = short(a) && let Some(q) = short(c) {
         let s = sy.signed(p.ty) || p.ty == sy.U8 && signed
@@ -636,11 +636,11 @@ fn product(a: ref fr.Node, c: ref fr.Node, signed: bool) -> Both {
     if !is(x.len, 0) && !is(y.at, 0) { r.at = two(fr.ADD, sy.U16, r.at, two(fr.MUL, sy.U16, x.len, y.at)) }
     return r
 }
-fn longer(x: ref fr.Node, from: u8) -> ref fr.Node {
+fn longer(x: Shared<fr.Node>, from: u8) -> Shared<fr.Node> {
     if sy.signed(from) { return as_(x, sy.I16) }
     return as_(x, sy.U16)
 }
-fn shift(a: ref fr.Node, by_: ref fr.Node, up: bool, signed: bool) -> Both {
+fn shift(a: Shared<fr.Node>, by_: Shared<fr.Node>, up: bool, signed: bool) -> Both {
     var x = left(a, by_)
     var k = form.WSHL
     if !up { k = form.WSHRU + u8(signed) }
@@ -694,7 +694,7 @@ fn shift(a: ref fr.Node, by_: ref fr.Node, up: bool, signed: bool) -> Both {
     return r
 }
 // The high words decide unless they are equal.
-fn compare(a: ref fr.Node, c: ref fr.Node, o: u8) -> ref fr.Node {
+fn compare(a: Shared<fr.Node>, c: Shared<fr.Node>, o: u8) -> Shared<fr.Node> {
     let signed = sy.signed(a.ty)
     let x = left(a, c)
     let y = both(c)
@@ -710,7 +710,7 @@ fn compare(a: ref fr.Node, c: ref fr.Node, o: u8) -> ref fr.Node {
     return two(fr.LOR, sy.BOOL, two(strict, sy.BOOL, as_(h, word), as_(k, word)), two(fr.LAND, sy.BOOL, two(fr.EQ, sy.BOOL, h, k), two(o, sy.BOOL, x.len, y.len)))
 }
 // The place of a value to look at more than once.
-fn seen(e: ref fr.Node) -> ref fr.Node {
+fn seen(e: Shared<fr.Node>) -> Shared<fr.Node> {
     if fr.is_place(e) {
         pin(e)
         return e
@@ -720,7 +720,7 @@ fn seen(e: ref fr.Node) -> ref fr.Node {
     return t
 }
 // What its address calls or reads is looked at once.
-fn pin(p: ref fr.Node) {
+fn pin(p: Shared<fr.Node>) {
     if let Deref(&mut a, _, _) = p {
         a = pre(a)
         var again = loads(a) || calls(a)
@@ -730,7 +730,7 @@ fn pin(p: ref fr.Node) {
 }
 
 // ---- values that are more than a word ----
-fn into(to: ref fr.Node, e: ref fr.Node, new_: bool) {
+fn into(to: Shared<fr.Node>, e: Shared<fr.Node>, new_: bool) {
     mem.deep()
     let k = width(e)
     if small(e) {
@@ -791,7 +791,7 @@ fn into(to: ref fr.Node, e: ref fr.Node, new_: bool) {
         }
     }
 }
-fn make(to: ref fr.Node, e: ref fr.Node, tag: u16, all: Option<ref fr.Item>, new_: bool) {
+fn make(to: Shared<fr.Node>, e: Shared<fr.Node>, tag: u16, all: Option<Shared<fr.Item>>, new_: bool) {
     if split(to) != None {
         if let Some(a) = all { set(fr.part(to, 1, sy.U16), word(a)) }
         set(fr.part(to, 0, sy.U8), fr.constant(tag - 1, sy.U8))
@@ -822,7 +822,7 @@ fn make(to: ref fr.Node, e: ref fr.Node, tag: u16, all: Option<ref fr.Item>, new
     }
     if tag != 0 { set(fr.part(to, 0, sy.U8), fr.constant(tag - 1, sy.U8)) }
 }
-fn copy(to: ref fr.Node, from: ref fr.Node) {
+fn copy(to: Shared<fr.Node>, from: Shared<fr.Node>) {
     let size = sy.size(from.ty)
     let k = width(from)
     if k >= 4 {
@@ -847,7 +847,7 @@ fn copy(to: ref fr.Node, from: ref fr.Node) {
     }
     words(to, from, size)
 }
-fn words(to: ref fr.Node, from: ref fr.Node, size: u16) {
+fn words(to: Shared<fr.Node>, from: Shared<fr.Node>, size: u16) {
     var o: u16 = 0
     // A loop over words, an odd byte first.
     if size & 1 != 0 {
@@ -873,15 +873,15 @@ fn words(to: ref fr.Node, from: ref fr.Node, size: u16) {
     let step = fr.set(c, fr.node(fr.SUB, ct, c, fr.constant(1, ct)), false)
     loop_(new fr.St.Loop(None, fr.Loop(Some(end), Some(body), Some(step), true, 0, 0)))
 }
-fn up(p: ref fr.Node) -> ref fr.St { return fr.set(p, fr.node(fr.ADD, p.ty, p, fr.constant(2, sy.U16)), false) }
+fn up(p: Shared<fr.Node>) -> Shared<fr.St> { return fr.set(p, fr.node(fr.ADD, p.ty, p, fr.constant(2, sy.U16)), false) }
 
 // ---- statements ----
-fn stmts(l: Option<ref fr.St>) {
+fn stmts(l: Option<Shared<fr.St>>) {
     for s in fr.sts(l) {
         stmt(s)
     }
 }
-fn store(p: ref fr.Node, e: ref fr.Node, new_: bool) {
+fn store(p: Shared<fr.Node>, e: Shared<fr.Node>, new_: bool) {
     if small(e) {
         var v = pre(e)
         if let Deref(&mut a, _, _) = p {
@@ -902,7 +902,7 @@ fn store(p: ref fr.Node, e: ref fr.Node, new_: bool) {
     pin(p)
     into(p, e, new_)
 }
-fn stmt(s: ref fr.St) {
+fn stmt(s: Shared<fr.St>) {
     mem.deep()
     match s {
         Set(&i) => store(i.a, i.b, i.new)
@@ -945,8 +945,8 @@ fn stmt(s: ref fr.St) {
 // A condition with something to do between its parts, as one IF in the other: so nothing has to
 // remember how it went. `then` is for where all of them hold, and the loop ends where one does
 // not, if `leave` says so.
-struct And { e: ref fr.Node, next: Option<ref And> } new lend.take
-fn when(e: ref fr.Node, and: Option<ref And>, then: Option<ref fr.St>, leave: bool) {
+struct And { e: Shared<fr.Node>, next: Option<Shared<And>> } new lend.take
+fn when(e: Shared<fr.Node>, and: Option<Shared<And>>, then: Option<Shared<fr.St>>, leave: bool) {
     mem.deep()
     if let Bin(x, y, o) = e && o == fr.LAND && busy(e) {
         when(x, Some(new And(y, and)), then, leave)
@@ -961,7 +961,7 @@ fn when(e: ref fr.Node, and: Option<ref And>, then: Option<ref fr.St>, leave: bo
     b(0)
 }
 // A routine that does not come back.
-fn stops(name: []u8, what: Option<ref fr.Node>) {
+fn stops(name: []u8, what: Option<Shared<fr.Node>>) {
     op(form.CALL, 0)
     b(128 | u8(what != None))
     n(1 + u16(what != None))
@@ -969,7 +969,7 @@ fn stops(name: []u8, what: Option<ref fr.Node>) {
     help(name)
     b(form.NEVER)
 }
-fn loop_(s: ref fr.St) {
+fn loop_(s: Shared<fr.St>) {
     let Loop(&p) = s else { return }
     b(form.LOOP)
     if p.until && let Some(c) = p.a {
@@ -1001,10 +1001,10 @@ fn loop_(s: ref fr.St) {
     block(p.body)
     block(p.step)
 }
-fn match_(what: ref fr.Node, arms: Option<ref fr.Arm>) {
+fn match_(what: Shared<fr.Node>, arms: Option<Shared<fr.Arm>>) {
     let e = pre(what)
     var k: u16 = 0
-    var other: Option<ref fr.St> = None
+    var other: Option<Shared<fr.St>> = None
     for a in fr.arms(arms) { if a.keys == None { other = a.body } else { k += 1 } }
     b(form.SWITCH)
     b(0)
@@ -1019,11 +1019,11 @@ fn match_(what: ref fr.Node, arms: Option<ref fr.Arm>) {
     }
     block(other)
 }
-fn block(l: Option<ref fr.St>) {
+fn block(l: Option<Shared<fr.St>>) {
     stmts(l)
     b(0)
 }
-fn effect(e: ref fr.Node) {
+fn effect(e: Shared<fr.Node>) {
     mem.deep()
     if let Do(l, v) = e {
         stmts(l)
@@ -1040,7 +1040,7 @@ fn effect(e: ref fr.Node) {
         ex(v)
     }
 }
-fn give(e: ref fr.Node) {
+fn give(e: Shared<fr.Node>) {
     mem.deep()
     let k = sy.width(fr.ret)
     if let Some(r) = fr.result {
@@ -1089,7 +1089,7 @@ fn give(e: ref fr.Node) {
 // ---- functions ----
 fn result(ty: u8, env: u8) { save.byte(env << 4 | min(sy.width(ty), 4) | u8(is_ptr(ty)) << 3) }
 // Nothing gets behind these statements.
-fn ends(l: Option<ref fr.St>) -> bool {
+fn ends(l: Option<Shared<fr.St>>) -> bool {
     mem.deep()
     for s in fr.sts(l) {
         match s {
@@ -1130,7 +1130,7 @@ fn variables() {
         }
     }
 }
-pub fn function(body: Option<ref fr.St>) {
+pub fn function(body: Option<Shared<fr.St>>) {
     ids = 0
     var last: u8 = 0            // flags of the last parameter
     var many: u16 = 0

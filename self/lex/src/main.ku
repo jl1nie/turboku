@@ -60,7 +60,7 @@ fn table() {
 }
 fn text(s: []u8) { for c in s { put.b(c) } }
 // One of that name; what it says follows.
-fn declare(m: ref names.Name, kind: u8, flags: u8) {
+fn declare(m: Shared<names.Name>, kind: u8, flags: u8) {
     decls[known] = Decl(flags, kind, m.n, here(), lex.line)
     known += 1
     put.mark(m, 0)
@@ -108,7 +108,7 @@ fn constant(public: bool) {
     if lex.tok != token.NAME { lex.bad("expected a name") }
     lex.next()
     var ty = put.FREE
-    var at: Option<ref names.Name> = None
+    var at: Option<Shared<names.Name>> = None
     if lex.tok == ':' {
         lex.next()
         ty = 0
@@ -145,7 +145,7 @@ fn constant(public: bool) {
     if equal { put.b('=') }
     rest(false)
 }
-fn head(public: bool, m: ref names.Name, free: bool, at: Option<ref names.Name>) {
+fn head(public: bool, m: Shared<names.Name>, free: bool, at: Option<Shared<names.Name>>) {
     declare(m, token.A_CONST, u8(public))
     if !free { put.b(':') }
     if let Some(t) = at { put.named(t) }

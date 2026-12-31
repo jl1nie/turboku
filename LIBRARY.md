@@ -36,7 +36,7 @@ pub fn mark() -> arena.Mark { return arena.mark(&nodes) }
 ```
 // main.ku
 use trees
-struct Node { value: u16, next: Option<ref Node> } new trees.take
+struct Node { value: u16, next: Option<Shared<Node>> } new trees.take
 
 fn main() {
     trees.start()
@@ -70,7 +70,7 @@ Each arena is used from both ends, so that what stays and what goes soon can sha
 
 `new`, `bytes`, `text`, `mark` and `kept` are `unsafe fn` (`LANGUAGE.md`, 26). Whoever calls them sees to these:
 
-- Nothing may be used after its memory was given back. For a `ref` in a variable the compiler finds that (`LANGUAGE.md`, 28, rule 10). For one that was put somewhere else, and for bytes and strings, it does not: they show what is there then.
+- Nothing may be used after its memory was given back. For a `Shared` in a variable the compiler finds that (`LANGUAGE.md`, 28, rule 10). For one that was put somewhere else, and for bytes and strings, it does not: they show what is there then.
 - `new` gets a global array or what the system gives, not an array of a function that ends before the arena is done with. A mark may not outlive the arena that it is of; for one in a global variable that cannot happen.
 - Several marks of one arena go in the reverse order of how they were made, as variables do. Do not give back an outer one while an inner one is still held. Marks of different arenas have nothing to do with each other.
 

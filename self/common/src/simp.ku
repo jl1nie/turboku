@@ -9,17 +9,17 @@ fn sx(v: u16, w: u8) -> i16 {
     if w == 1 { return i16(i8(v)) }
     return v as i16
 }
-pub fn un(op: u8, w: u8, a: ref tree.Ex) -> ref tree.Ex { return tree.one(op, w, a) }
+pub fn un(op: u8, w: u8, a: Shared<tree.Ex>) -> Shared<tree.Ex> { return tree.one(op, w, a) }
 // The Bin that is made simpler: it is taken again when it comes out as it was.
-var old: Option<ref tree.Ex>
-pub fn two(op: u8, w: u8, a: ref tree.Ex, b: ref tree.Ex) -> ref tree.Ex {
+var old: Option<Shared<tree.Ex>>
+pub fn two(op: u8, w: u8, a: Shared<tree.Ex>, b: Shared<tree.Ex>) -> Shared<tree.Ex> {
     if let Some(e) = old && e.w == w && let Bin(x, y, o) = e && x == a && y == b && o == op { return e }
     return tree.node(op, w, a, b)
 }
 
 // ---- bytes of words ----
 fn bitwise(op: u8) -> bool { return op >= tree.AND && op <= tree.XOR }
-pub fn lo(e: ref tree.Ex) -> ref tree.Ex {
+pub fn lo(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
     mem.deep()
     if e.w == 1 { return e }
     match e {
@@ -48,7 +48,7 @@ pub fn lo(e: ref tree.Ex) -> ref tree.Ex {
     }
     return un(tree.LO, 1, e)
 }
-pub fn hi(e: ref tree.Ex) -> ref tree.Ex {
+pub fn hi(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
     mem.deep()
     match e {
         Int(v) => return piece.int(1, v >> 8)
@@ -62,7 +62,7 @@ pub fn hi(e: ref tree.Ex) -> ref tree.Ex {
     }
     return un(tree.HI, 1, e)
 }
-pub fn plus(a: ref tree.Ex, c: u16) -> ref tree.Ex {
+pub fn plus(a: Shared<tree.Ex>, c: u16) -> Shared<tree.Ex> {
     if c == 0 { return a }
     match a {
         Int(v) => return piece.int(2, v + c)
@@ -80,7 +80,7 @@ pub fn plus(a: ref tree.Ex, c: u16) -> ref tree.Ex {
     return two(tree.ADD, 2, a, piece.int(2, c))
 }
 // ---- one node whose parts are simple already ----
-pub fn simp(e: ref tree.Ex) -> ref tree.Ex {
+pub fn simp(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
     match e {
         Load(&mut a, &mut off) => piece.place(&a, &off)
         Un(a, op) => return unary(e, op, a)
@@ -108,7 +108,7 @@ pub fn simp(e: ref tree.Ex) -> ref tree.Ex {
     }
     return e
 }
-fn unary(e: ref tree.Ex, op: u8, a: ref tree.Ex) -> ref tree.Ex {
+fn unary(e: Shared<tree.Ex>, op: u8, a: Shared<tree.Ex>) -> Shared<tree.Ex> {
     let w = e.w
     match op {
         tree.LO => {
@@ -144,8 +144,8 @@ fn unary(e: ref tree.Ex, op: u8, a: ref tree.Ex) -> ref tree.Ex {
     if op == tree.NEG && let Un(x, o) = a && o == tree.NEG { return x }
     return e
 }
-pub fn contrary(c: ref tree.Ex) -> ref tree.Ex { return not(un(tree.NOT, 1, c), c) }
-fn not(e: ref tree.Ex, a: ref tree.Ex) -> ref tree.Ex {
+pub fn contrary(c: Shared<tree.Ex>) -> Shared<tree.Ex> { return not(un(tree.NOT, 1, c), c) }
+fn not(e: Shared<tree.Ex>, a: Shared<tree.Ex>) -> Shared<tree.Ex> {
     mem.deep()
     match a {
         Bin(x, y, op) => {
@@ -169,7 +169,7 @@ fn power(n: u16) -> u8 {
     }
     return k
 }
-fn both(op: u8, w: u8, x: u16, y: u16) -> ref tree.Ex {
+fn both(op: u8, w: u8, x: u16, y: u16) -> Shared<tree.Ex> {
     let a = sx(x, w)
     let b = sx(y, w)
     var v: u16 = 0
@@ -195,11 +195,11 @@ fn both(op: u8, w: u8, x: u16, y: u16) -> ref tree.Ex {
     }
     return piece.int(w, v)
 }
-fn widened(e: ref tree.Ex) -> Option<ref tree.Ex> {
+fn widened(e: Shared<tree.Ex>) -> Option<Shared<tree.Ex>> {
     if let Un(a, op) = e && op == tree.ZEXT { return Some(a) }
     return None
 }
-pub fn bin(op: u8, w: u8, a: ref tree.Ex, b: ref tree.Ex) -> ref tree.Ex {
+pub fn bin(op: u8, w: u8, a: Shared<tree.Ex>, b: Shared<tree.Ex>) -> Shared<tree.Ex> {
     mem.deep()
     if let Int(x) = a {
         if let Int(y) = b { return both(op, w, x, y) }
@@ -220,7 +220,7 @@ pub fn bin(op: u8, w: u8, a: ref tree.Ex, b: ref tree.Ex) -> ref tree.Ex {
     return two(op, w, a, b)
 }
 // With the number b, which is c, if that is simpler.
-fn by(op: u8, w: u8, a: ref tree.Ex, b: ref tree.Ex, c: u16) -> Option<ref tree.Ex> {
+fn by(op: u8, w: u8, a: Shared<tree.Ex>, b: Shared<tree.Ex>, c: u16) -> Option<Shared<tree.Ex>> {
     let all: u16 = 0xffff >> (16 - w * 8)
     let p = power(c)
     match op {
@@ -289,7 +289,7 @@ pub fn known(op: u8, w: u8, x: u16, y: u16) -> bool {
     }
     return r == (op & 1 == 0)
 }
-pub fn cmp(op: u8, x: ref tree.Ex, y: ref tree.Ex) -> ref tree.Ex {
+pub fn cmp(op: u8, x: Shared<tree.Ex>, y: Shared<tree.Ex>) -> Shared<tree.Ex> {
     mem.deep()
     let w = x.w
     if let Int(v) = x {
@@ -304,7 +304,7 @@ pub fn cmp(op: u8, x: ref tree.Ex, y: ref tree.Ex) -> ref tree.Ex {
     return two(op, 1, x, y)
 }
 // x, which is no number, and y, which is the number n.
-fn against(o: u8, x: ref tree.Ex, y: ref tree.Ex, n: u16) -> ref tree.Ex {
+fn against(o: u8, x: Shared<tree.Ex>, y: Shared<tree.Ex>, n: u16) -> Shared<tree.Ex> {
     var op = o
     let w = x.w
     var c = n
@@ -381,7 +381,7 @@ fn if_(c: bool, a: u8, b: u8) -> u8 {
     if c { return a }
     return b
 }
-pub fn simplify(e: ref tree.Ex) -> ref tree.Ex {
+pub fn simplify(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
     match e {
         Call(&c) => {
             mem.deep()
@@ -404,13 +404,13 @@ pub fn simplify(e: ref tree.Ex) -> ref tree.Ex {
 
 // ---- array elements, as the last step ----
 // Constant parts of an index go into the base, small arrays take a byte as index.
-fn range(e: ref tree.Ex) -> Option<ref tree.Var> {
+fn range(e: Shared<tree.Ex>) -> Option<Shared<tree.Var>> {
     var x = e
     if let Un(a, op) = x && op == tree.LO { x = a }
     if let Local(v) = x && v.flags & tree.RANGE != 0 { return Some(v) }
     return None
 }
-pub fn finish(e: ref tree.Ex) -> ref tree.Ex {
+pub fn finish(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
     match e {
         Call(&c) => {
             mem.deep()
@@ -434,7 +434,7 @@ pub fn finish(e: ref tree.Ex) -> ref tree.Ex {
     }
     return simp(e)
 }
-fn element(a: ref tree.Ex, b: ref tree.Ex, scale: u16, n: u16, s: bool) -> ref tree.Ex {
+fn element(a: Shared<tree.Ex>, b: Shared<tree.Ex>, scale: u16, n: u16, s: bool) -> Shared<tree.Ex> {
     var i = b
     var signed = s
     if let Un(x, op) = i && (op == tree.ZEXT || op == tree.SEXT) {

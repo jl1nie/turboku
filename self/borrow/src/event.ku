@@ -3,31 +3,31 @@ use mem
 use facts
 
 pub struct Var {
-    next: Option<ref Var>
+    next: Option<Shared<Var>>
     name: u16                   // its number, or NOBODY
     ty: u8                      // as ku-parse writes it
     flags: u8
     how: u8
     no: u8                      // of a parameter, from 1 on
-    of: ref Fun
+    of: Shared<Fun>
     first: u16                  // the events between which it is of interest
     last: u16
     made: u8                    // how often it gets a value; 2 stands for more
-    leads: Option<ref Leads>
+    leads: Option<Shared<Leads>>
     // A value that got a name on the way does not have these: see room.brief.
     off: u16                    // among those that closures use
     size: u16
 } new mem.take
 // A type with owners in it: the functions that clean up, and whether one of them gets a slice.
-pub struct Own { next: Option<ref Own>, kind: u8, sees: bool, by: Option<ref By>, goes: Option<ref Goes> } new mem.take
-pub struct By { next: Option<ref By>, f: u16 } new mem.take
+pub struct Own { next: Option<Shared<Own>>, kind: u8, sees: bool, by: Option<Shared<By>>, goes: Option<Shared<Goes>> } new mem.take
+pub struct By { next: Option<Shared<By>>, f: u16 } new mem.take
 // Where a variable leads that a pattern or `for p in &` has made.
 pub struct Leads {
     to: Root                    // Raw when nobody knows
     part: u8                    // as in a Src
     id: u16                     // of the pattern, or 0
     at: u16                     // where the value is in there
-    base: Option<ref Var>       // the variable that led there
+    base: Option<Shared<Var>>       // the variable that led there
     field: u8                   // and which field that was, or 0
 } new mem.take
 pub var lends: bool             // a pattern of the function does it
@@ -51,29 +51,29 @@ pub const RICH: u8 = 64         // a pointer: there are slices to write through 
 
 // A function or closure.
 pub struct Fun {
-    next: Option<ref Fun>
-    up: Option<ref Fun>         // the one around it
+    next: Option<Shared<Fun>>
+    up: Option<Shared<Fun>>         // the one around it
     id: u16
     first: u16                  // its line
     from: u8                    // into which parameters the result leads
     gives: bool                 // something with a slice in it
     trusted: bool
     is_main: bool
-    caught: Option<ref Var>     // the last of those that closures use; they stand together
-    uses: Option<ref Use>       // a closure: variables of others
-    events: []mut ref Ev
-    turns: Option<ref Turn>
-    vars: Option<ref Var>
-    facts: Option<ref facts.Node> // what is known of it
-    marks: Option<ref Mark>
+    caught: Option<Shared<Var>>     // the last of those that closures use; they stand together
+    uses: Option<Shared<Use>>       // a closure: variables of others
+    events: []mut Shared<Ev>
+    turns: Option<Shared<Turn>>
+    vars: Option<Shared<Var>>
+    facts: Option<Shared<facts.Node>> // what is known of it
+    marks: Option<Shared<Mark>>
 } new mem.take
 // How a variable got a mark: made by which function, and the last global that was lent to that.
-pub struct Mark { next: Option<ref Mark>, v: ref Var, goes: ref Goes, made: u16, lent: u16 } new mem.take
+pub struct Mark { next: Option<Shared<Mark>>, v: Shared<Var>, goes: Shared<Goes>, made: u16, lent: u16 } new mem.take
 // Of a type that is a mark: what drops it, and what gives the memory that goes with it.
 pub struct Goes { drop: u16, base: u16 } new mem.take
-pub struct Use { next: Option<ref Use>, v: ref Var, change: bool } new mem.take
+pub struct Use { next: Option<Shared<Use>>, v: Shared<Var>, change: bool } new mem.take
 // A closure does something with a variable of a function around it.
-pub fn used(f: ref Fun, v: ref Var, change: bool) {
+pub fn used(f: Shared<Fun>, v: Shared<Var>, change: bool) {
     for u in uses(f.uses) {
         if u.v == v {
             u.change = u.change || change
@@ -82,23 +82,23 @@ pub fn used(f: ref Fun, v: ref Var, change: bool) {
     }
     f.uses = Some(new Use(f.uses, v, change))
 }
-pub struct Turn { next: Option<ref Turn>, from: u16, to: u16 } new mem.take
+pub struct Turn { next: Option<Shared<Turn>>, from: u16, to: u16 } new mem.take
 
 // Whose memory it is, or where a value comes from.
 pub enum Root {
     Raw                         // nobody knows
-    Local(ref Var)
-    Behind(ref Var)             // what the caller has lent by it, or what a slice in it leads to
+    Local(Shared<Var>)
+    Behind(Shared<Var>)             // what the caller has lent by it, or what a slice in it leads to
     Global(u16)                 // its number
     Static(u16)                 // some global that this function has given
-    Via(ref Var)                // whatever this pointer leads to
-    Value(ref Var)              // what it has in it
+    Via(Shared<Var>)                // whatever this pointer leads to
+    Value(Shared<Var>)              // what it has in it
     Closure(u16)                // the variables that this one uses
     Solid(u16)                  // a global that does not change
-    Room(ref Fun)               // where the variables are that closures use
+    Room(Shared<Fun>)               // where the variables are that closures use
     Held(u8)                    // it is from somewhere, while these marks were held: a bit for each
     Nothing                     // no memory that anybody could change, but not raw
-    From(ref Var)               // it was copied out of what this leads to, and has nothing of it
+    From(Shared<Var>)               // it was copied out of what this leads to, and has nothing of it
 }
 pub fn same(a: Root, b: Root) -> bool {
     match a {
@@ -142,27 +142,27 @@ pub const MOST: u8 = 120        // parts of a value, and steps on the way to whe
 // it, or the variable that leads to a struct and the number of the field. Two of one pattern, or by
 // one variable, are two places, also when it leads elsewhere by now: both times it was the same
 // type, and nothing can be inside of another thing of its own type.
-pub struct Way { next: Option<ref Way>, rest: Option<ref Way>, by: Option<ref Var>, id: u16, at: u16 } new mem.take
+pub struct Way { next: Option<Shared<Way>>, rest: Option<Shared<Way>>, by: Option<Shared<Var>>, id: u16, at: u16 } new mem.take
 // A step to what a value leads to: the event that made it.
-pub struct Step { at: u16, how: u8, way: Option<ref Way> }
+pub struct Step { at: u16, how: u8, way: Option<Shared<Way>> }
 
 // A place that a value leads to; the line is where it began to.
 pub const LOANS: u8 = 60        // of one value
 // how: WRITES when it may be changed, and INNER.
-pub struct Loan { of: Root, part: u8, how: u8, line: u16, way: Option<ref Way> }
+pub struct Loan { of: Root, part: u8, how: u8, line: u16, way: Option<Shared<Way>> }
 
 pub enum Ev {
     line: u16
     mask: u8                    // a few bits of what it is about
-    from: Option<ref Edge>
+    from: Option<Shared<Edge>>
     Join
-    Use(ref Var, u8, u16)       // 1 when the function behind it gets it, 3 when it has an enum in it
-    Def(ref Var, Def)
+    Use(Shared<Var>, u8, u16)       // 1 when the function behind it gets it, 3 when it has an enum in it
+    Def(Shared<Var>, Def)
     At(At)
     Call(u16)                   // the number of the function, or 0xffff
-    Dead(ref Var)
-    Return(ref Var, bool)       // whether it is a view
-    Keep(ref Var, bool, Option<ref Var>) // the same; it goes to a global, or to what the last one leads to
+    Dead(Shared<Var>)
+    Return(Shared<Var>, bool)       // whether it is a view
+    Keep(Shared<Var>, bool, Option<Shared<Var>>) // the same; it goes to a global, or to what the last one leads to
     Branch(u16)                 // to the next or to this one
     Goto(u16)
     Stop(bool)                  // whether it is behind a call that does not come back
@@ -173,14 +173,14 @@ pub const WHOLE: u8 = 4
 pub const CHANGES: u8 = 8
 pub struct At { of: Root, part: u8, change: bool } // part: of a struct, or 0
 // The value that is used there was made here.
-pub struct Edge { next: Option<ref Edge>, at: u16 } new mem.take
+pub struct Edge { next: Option<Shared<Edge>>, at: u16 } new mem.take
 
-pub var now: Option<ref Fun>
+pub var now: Option<Shared<Fun>>
 pub var count: u16              // its events
 pub var trusted: bool
-pub var known: Option<ref Var>  // its variables
-pub var turns: Option<ref Turn>
-pub fn begin(f: ref Fun) {
+pub var known: Option<Shared<Var>>  // its variables
+pub var turns: Option<Shared<Turn>>
+pub fn begin(f: Shared<Fun>) {
     now = Some(f)
     count = 0
     trusted = f.trusted
@@ -190,23 +190,23 @@ pub fn begin(f: ref Fun) {
 
 // Going over lists with `for`, from l on. The next one is looked for when it is asked for: what a
 // turn puts behind its own comes too.
-pub struct EachUse { at: Option<ref Use>, on: bool } next next_use
-pub fn uses(l: Option<ref Use>) -> EachUse { return EachUse(l, false) }
-fn next_use(w: &mut EachUse) -> Option<ref Use> {
+pub struct EachUse { at: Option<Shared<Use>>, on: bool } next next_use
+pub fn uses(l: Option<Shared<Use>>) -> EachUse { return EachUse(l, false) }
+fn next_use(w: &mut EachUse) -> Option<Shared<Use>> {
     if w.on && let Some(x) = w.at { w.at = x.next }
     w.on = true
     return w.at
 }
-pub struct EachFun { at: Option<ref Fun>, on: bool } next next_fun
-pub fn funs(l: Option<ref Fun>) -> EachFun { return EachFun(l, false) }
-fn next_fun(w: &mut EachFun) -> Option<ref Fun> {
+pub struct EachFun { at: Option<Shared<Fun>>, on: bool } next next_fun
+pub fn funs(l: Option<Shared<Fun>>) -> EachFun { return EachFun(l, false) }
+fn next_fun(w: &mut EachFun) -> Option<Shared<Fun>> {
     if w.on && let Some(x) = w.at { w.at = x.next }
     w.on = true
     return w.at
 }
-pub struct EachVar { at: Option<ref Var>, on: bool } next next_var
-pub fn vars(l: Option<ref Var>) -> EachVar { return EachVar(l, false) }
-fn next_var(w: &mut EachVar) -> Option<ref Var> {
+pub struct EachVar { at: Option<Shared<Var>>, on: bool } next next_var
+pub fn vars(l: Option<Shared<Var>>) -> EachVar { return EachVar(l, false) }
+fn next_var(w: &mut EachVar) -> Option<Shared<Var>> {
     if w.on && let Some(x) = w.at { w.at = x.next }
     w.on = true
     return w.at

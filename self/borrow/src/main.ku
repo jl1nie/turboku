@@ -27,8 +27,8 @@ use put
 
 // Not in main, as a mistake leads back there.
 var ids: u16
-var first: Option<ref event.Fun>   // a function, and its closures behind it
-var last: Option<ref event.Fun>
+var first: Option<Shared<event.Fun>>   // a function, and its closures behind it
+var last: Option<Shared<event.Fun>>
 var seen: bool                  // the first of all is main
 // Its name is in `lines`.
 fn fun(trusted: bool, k: u16) {
@@ -42,12 +42,12 @@ fn fun(trusted: bool, k: u16) {
     lines.named()
     walk.function(f)
 }
-fn comes_not_back(e: ref event.Ev) -> bool {
+fn comes_not_back(e: Shared<event.Ev>) -> bool {
     if let Stop(never) = e { return never }
     return false
 }
 // What a closure calls and changes.
-fn facts_of(c: ref event.Fun) {
+fn facts_of(c: Shared<event.Fun>) {
     let l = c.events
     for i in 0..l.len {
         match l[i] {
@@ -85,7 +85,7 @@ fn done() {
 // up to where the function began, over what is not needed any more.
 fn keep() {
     // The first one made lies highest: beginning with that, none is written over before it is read.
-    var ahead: Option<ref facts.Look> = None
+    var ahead: Option<Shared<facts.Look>> = None
     var rest = judge.looks
     while let Some(l) = rest {
         rest = l.next
@@ -95,7 +95,7 @@ fn keep() {
     if ahead == None { return }
     mem.clear()
     let before = facts.looks
-    var last_: Option<ref facts.Look> = None
+    var last_: Option<Shared<facts.Look>> = None
     while let Some(l) = ahead {
         ahead = l.next
         let x = Some(new facts.Look(before, l.kind, l.of, l.what, l.name, l.line, l.by, ""))
@@ -206,7 +206,7 @@ fn main(args: []mut *u8) -> u8 {
     con.write(" while it made the trees\n")
     return 0
 }
-fn say_(l: ref facts.Look) {
+fn say_(l: Shared<facts.Look>) {
     lines.file = l.file
     lines.say_(l.line)
     if l.kind == 2 && let Some(m) = l.next {

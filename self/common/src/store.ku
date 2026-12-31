@@ -5,7 +5,7 @@ use tree
 use save
 use fun
 
-pub fn ex(e: ref tree.Ex) {
+pub fn ex(e: Shared<tree.Ex>) {
     mem.deep()
     let w = e.w << 6
     match e {
@@ -50,7 +50,7 @@ pub fn ex(e: ref tree.Ex) {
     }
 }
 // An address and some bytes more.
-fn at(e: ref tree.Ex, more: u16) {
+fn at(e: Shared<tree.Ex>, more: u16) {
     match e {
         Addr(s, off) => {
             let v = off + more
@@ -73,22 +73,22 @@ fn at(e: ref tree.Ex, more: u16) {
         }
     }
 }
-fn call(e: ref tree.Ex) {
+fn call(e: Shared<tree.Ex>) {
     let Call(&c) = e else { return }
     save.byte(u8(c.how))
     if c.how & tree.VIA == 0 { save.num(c.f) }
     items(c.args)
 }
-fn items(l: Option<ref tree.Item>) {
+fn items(l: Option<Shared<tree.Item>>) {
     save.num(u16(tree.items(l).count()))
     for i in tree.items(l) { ex(i.a) }
 }
-fn block(l: Option<ref tree.St>) {
+fn block(l: Option<Shared<tree.St>>) {
     mem.deep()
     for s in tree.sts(l) { stmt(s) }
     save.byte(0)
 }
-fn stmt(s: ref tree.St) {
+fn stmt(s: Shared<tree.St>) {
     if fun.marks != None {
         let l = fun.line_of(s)
         if l != 0 {
@@ -157,11 +157,11 @@ fn stmt(s: ref tree.St) {
         Never => save.byte(tree.NEVER)
     }
 }
-fn keys(l: Option<ref tree.Key>) {
+fn keys(l: Option<Shared<tree.Key>>) {
     save.num(u16(tree.keys(l).count()))
     for k in tree.keys(l) { save.word(k.val) }
 }
-fn loop_(s: ref tree.St) {
+fn loop_(s: Shared<tree.St>) {
     let Loop(&p) = s else { return }
     save.byte(tree.LOOP)
     save.byte(u8(p.top != None) | u8(p.bottom != None) << 1 | u8(p.count != None) << 2)
@@ -176,7 +176,7 @@ fn loop_(s: ref tree.St) {
     if let Some(e) = p.bottom { ex(e) }
 }
 // Behind the name of a function. Variables with `reg` 1 are left out.
-pub fn function(ret: u8, vars: Option<ref tree.Var>, params: Option<ref tree.Param>, body: Option<ref tree.St>) {
+pub fn function(ret: u8, vars: Option<Shared<tree.Var>>, params: Option<Shared<tree.Param>>, body: Option<Shared<tree.St>>) {
     save.byte(ret)
     var n: u16 = 0
     for v in tree.vars(vars) {

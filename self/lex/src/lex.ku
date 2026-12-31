@@ -29,7 +29,7 @@ pub fn start() {
 }
 
 // ---- files ----
-pub var files: [token.FILES]Option<ref names.Name>
+pub var files: [token.FILES]Option<Shared<names.Name>>
 pub fn name_of(f: u8) -> []u8 {
     if let Some(n) = files[f] { return names.text(n) }
     return ""
@@ -141,10 +141,10 @@ pub fn bad(t: []u8) -> ! {
 
 // ---- tokens ----
 pub var tok: u8
-var last: Option<ref names.Name>
+var last: Option<Shared<names.Name>>
 pub var word: u16               // its number
 // The name at hand, or the last one.
-pub fn name() -> ref names.Name {
+pub fn name() -> Shared<names.Name> {
     if let Some(n) = last { return n }
     bad("expected a name")
 }
@@ -172,7 +172,7 @@ let kinds: [256]u8 = [
 ]
 fn letter(c: u8) -> bool { return kinds[c] == 1 }
 fn digit(c: u8) -> bool { return kinds[c] == 2 }
-fn name_here() -> ref names.Name {
+fn name_here() -> Shared<names.Name> {
     var from = at
     var p = from
     var h: u8 = 0

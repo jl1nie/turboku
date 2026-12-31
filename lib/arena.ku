@@ -3,7 +3,7 @@
 // (`take`). A program has as many arenas as it likes. In which one a node lies is said once, by the
 // function behind `new`:
 //
-//     struct Node { value: u16, next: Option<ref Node> } new tree
+//     struct Node { value: u16, next: Option<Shared Node> } new tree
 //     var trees: arena.Arena
 //     fn tree(n: usize) -> *u8 { return arena.take(&trees, n) }
 //     var room: [1000]u8
@@ -14,7 +14,7 @@
 //         ...                             // of each turn
 //     }
 //
-// Nothing may be used after its memory is given back. The compiler finds that for a `ref` in a
+// Nothing may be used after its memory is given back. The compiler finds that for a `Shared` in a
 // variable; one that was put elsewhere shows what is there then. A mark may not outlive the arena
 // that it is of; for one in a global variable that cannot happen.
 unsafe

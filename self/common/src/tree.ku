@@ -6,19 +6,19 @@ use rooms
 pub enum Ex {
     w: u8
     Int(u16)
-    Local(ref Var)
+    Local(Shared<Var>)
     Addr(u16, u16)              // number of a symbol, and bytes behind it
-    Frame(ref Var, u16)
-    Load(ref Ex, u16)           // from the address, so many bytes on
-    Un(ref Ex, u8)              // NEG to NOT
-    Bin(ref Ex, ref Ex, u8)     // ADD to LOR
-    Elem(ref Ex, ref Ex, Elem)  // base, index
+    Frame(Shared<Var>, u16)
+    Load(Shared<Ex>, u16)           // from the address, so many bytes on
+    Un(Shared<Ex>, u8)              // NEG to NOT
+    Bin(Shared<Ex>, Shared<Ex>, u8)     // ADD to LOR
+    Elem(Shared<Ex>, Shared<Ex>, Elem)  // base, index
     Call(Call)
     Help([]u8)                  // a routine: its name
 } new mem.take
 pub struct Elem { scale: u16, len: u16, signed: bool } // len: how many, or 0
-pub struct Call { how: u16, f: u16, args: Option<ref Item> } // see below, and the symbol
-pub struct Item { next: Option<ref Item>, a: ref Ex } new mem.take
+pub struct Call { how: u16, f: u16, args: Option<Shared<Item>> } // see below, and the symbol
+pub struct Item { next: Option<Shared<Item>>, a: Shared<Ex> } new mem.take
 // How these are written in the file.
 pub const INT: u8 = 1
 pub const LOCAL: u8 = 2
@@ -65,8 +65,8 @@ pub const VIA: u16 = 128        // the target is the last value, or the one befo
 
 pub struct Var {
     w: u8
-    node: Option<ref Ex>        // the Local of all its uses
-    next: Option<ref Var>
+    node: Option<Shared<Ex>>        // the Local of all its uses
+    next: Option<Shared<Var>>
     flags: u8
     reg: u8
     size: u16
@@ -76,47 +76,47 @@ pub struct Var {
     last: u16
     lo: u16
     hi: u16
-    more: rooms.More<ref Ex, ref Part> // `off`, where it is, and what only one stage has to know
+    more: rooms.More<Shared<Ex>, Shared<Part>> // `off`, where it is, and what only one stage has to know
 } new mem.take
-pub struct Part { next: Option<ref Part>, at: u16, w: u8, ptr: bool, to: Option<ref Var> } new mem.take
+pub struct Part { next: Option<Shared<Part>>, at: u16, w: u8, ptr: bool, to: Option<Shared<Var>> } new mem.take
 pub const PTR: u8 = 4           // flags, as in the file
 pub const TAKEN: u8 = 8         // its address is known elsewhere
 pub const BLOCK: u8 = 16        // an array or a struct
 pub const RANGE: u8 = 32        // from lo to hi in a loop
 pub const NAMED: u8 = 64
 pub const BYTES: u8 = 128       // its bytes are used one by one: no register
-pub struct Param { next: Option<ref Param>, v: ref Var } new mem.take
+pub struct Param { next: Option<Shared<Param>>, v: Shared<Var> } new mem.take
 
 pub enum St {
-    next: Option<ref St>
-    Set(ref Ex, Option<ref Var>) // where its value goes, if anywhere
-    Store(ref Ex, u16, ref Ex)  // the address and bytes behind it, the value
+    next: Option<Shared<St>>
+    Set(Shared<Ex>, Option<Shared<Var>>) // where its value goes, if anywhere
+    Store(Shared<Ex>, u16, Shared<Ex>)  // the address and bytes behind it, the value
     If(If)
     Loop(Loop)
     Switch(Switch)
     Break
     Continue
-    Ret(Option<ref Ex>)
-    CallE(ref Ex, ref Var, ref Var) // the Call, byte or low word, word
-    RetE(ref Ex, Option<ref Ex>)
+    Ret(Option<Shared<Ex>>)
+    CallE(Shared<Ex>, Shared<Var>, Shared<Var>) // the Call, byte or low word, word
+    RetE(Shared<Ex>, Option<Shared<Ex>>)
     Wide(Wide)
     Never                       // what was called before does not come back
 } new mem.take
-pub struct If { a: ref Ex, then: Option<ref St>, other: Option<ref St> }
+pub struct If { a: Shared<Ex>, then: Option<Shared<St>>, other: Option<Shared<St>> }
 // k: turns, if known. `count` runs from there to 0.
 pub struct Loop {
     k: u8
-    top: Option<ref Ex>         // looked at before each turn; with a bottom, before the first
-    body: Option<ref St>
-    step: Option<ref St>        // after each turn, and where a turn goes that ends early
-    bottom: Option<ref Ex>      // looked at after each turn
-    count: Option<ref Var>
+    top: Option<Shared<Ex>>         // looked at before each turn; with a bottom, before the first
+    body: Option<Shared<St>>
+    step: Option<Shared<St>>        // after each turn, and where a turn goes that ends early
+    bottom: Option<Shared<Ex>>      // looked at after each turn
+    count: Option<Shared<Var>>
     n: u16
 }
-pub struct Switch { k: u8, a: ref Ex, arms: Option<ref Arm>, other: Option<ref St> } // k: 1 when `other` never happens
-pub struct Arm { next: Option<ref Arm>, keys: Option<ref Key>, body: Option<ref St> } new mem.take
-pub struct Key { next: Option<ref Key>, val: u16 } new mem.take
-pub struct Wide { k: u8, n: u8, h: ref Var, l: ref Var, from: Option<ref Item> } // k: WADD.., n: how far
+pub struct Switch { k: u8, a: Shared<Ex>, arms: Option<Shared<Arm>>, other: Option<Shared<St>> } // k: 1 when `other` never happens
+pub struct Arm { next: Option<Shared<Arm>>, keys: Option<Shared<Key>>, body: Option<Shared<St>> } new mem.take
+pub struct Key { next: Option<Shared<Key>>, val: u16 } new mem.take
+pub struct Wide { k: u8, n: u8, h: Shared<Var>, l: Shared<Var>, from: Option<Shared<Item>> } // k: WADD.., n: how far
 // How they are written in the file.
 pub const SET: u8 = 1
 pub const STORE: u8 = 2
@@ -139,71 +139,71 @@ pub const WSHL: u8 = 2
 pub const WSHRU: u8 = 3
 pub const WSHRS: u8 = 4
 
-var nothing: rooms.More<ref Ex, ref Part>
-pub fn var_(w: u8, flags: u8, size: u16) -> ref Var { return new Var(w, None, None, flags, 0, size, 0, 0, 0, 0, 0, nothing) }
-pub fn int(w: u8, v: u16) -> ref Ex { return new Int(w, v) }
-pub fn addr(sym: u16, off: u16) -> ref Ex { return new Addr(2, sym, off) }
-pub fn frame(v: ref Var, off: u16) -> ref Ex { return new Frame(2, v, off) }
-pub fn elem(a: ref Ex, b: ref Ex, scale: u16, len: u16, signed: bool) -> ref Ex { return new Ex.Elem(2, a, b, Elem(scale, len, signed)) }
-pub fn load(w: u8, a: ref Ex, off: u16) -> ref Ex { return new Load(w, a, off) }
-pub fn one(op: u8, w: u8, a: ref Ex) -> ref Ex { return new Un(w, a, op) }
-pub fn node(op: u8, w: u8, a: ref Ex, b: ref Ex) -> ref Ex { return new Bin(w, a, b, op) }
+var nothing: rooms.More<Shared<Ex>, Shared<Part>>
+pub fn var_(w: u8, flags: u8, size: u16) -> Shared<Var> { return new Var(w, None, None, flags, 0, size, 0, 0, 0, 0, 0, nothing) }
+pub fn int(w: u8, v: u16) -> Shared<Ex> { return new Int(w, v) }
+pub fn addr(sym: u16, off: u16) -> Shared<Ex> { return new Addr(2, sym, off) }
+pub fn frame(v: Shared<Var>, off: u16) -> Shared<Ex> { return new Frame(2, v, off) }
+pub fn elem(a: Shared<Ex>, b: Shared<Ex>, scale: u16, len: u16, signed: bool) -> Shared<Ex> { return new Ex.Elem(2, a, b, Elem(scale, len, signed)) }
+pub fn load(w: u8, a: Shared<Ex>, off: u16) -> Shared<Ex> { return new Load(w, a, off) }
+pub fn one(op: u8, w: u8, a: Shared<Ex>) -> Shared<Ex> { return new Un(w, a, op) }
+pub fn node(op: u8, w: u8, a: Shared<Ex>, b: Shared<Ex>) -> Shared<Ex> { return new Bin(w, a, b, op) }
 // What is under it, if it is an Un that does this.
-pub fn in_un(e: ref Ex, op: u8) -> Option<ref Ex> {
+pub fn in_un(e: Shared<Ex>, op: u8) -> Option<Shared<Ex>> {
     if let Un(a, o) = e && o == op { return Some(a) }
     return None
 }
 // The Local of a variable: there is one for all its uses.
-pub fn use_of(v: ref Var) -> ref Ex {
+pub fn use_of(v: Shared<Var>) -> Shared<Ex> {
     if let Some(n) = v.node { return n }
     let n = new Local(v.w, v)
     v.node = Some(n)
     return n
 }
 
-pub fn set(e: ref Ex, to: Option<ref Var>) -> ref St { return new Set(None, e, to) }
+pub fn set(e: Shared<Ex>, to: Option<Shared<Var>>) -> Shared<St> { return new Set(None, e, to) }
 
 // Going over lists with `for`, from l on. The next one is looked for when it is asked for: what a
 // turn puts behind its own comes too.
-pub struct EachSt { at: Option<ref St>, on: bool } next next_st
-pub fn sts(l: Option<ref St>) -> EachSt { return EachSt(l, false) }
-fn next_st(w: &mut EachSt) -> Option<ref St> {
+pub struct EachSt { at: Option<Shared<St>>, on: bool } next next_st
+pub fn sts(l: Option<Shared<St>>) -> EachSt { return EachSt(l, false) }
+fn next_st(w: &mut EachSt) -> Option<Shared<St>> {
     if w.on && let Some(x) = w.at { w.at = x.next }
     w.on = true
     return w.at
 }
-pub struct EachItem { at: Option<ref Item>, on: bool } next next_item
-pub fn items(l: Option<ref Item>) -> EachItem { return EachItem(l, false) }
-fn next_item(w: &mut EachItem) -> Option<ref Item> {
+pub struct EachItem { at: Option<Shared<Item>>, on: bool } next next_item
+pub fn items(l: Option<Shared<Item>>) -> EachItem { return EachItem(l, false) }
+fn next_item(w: &mut EachItem) -> Option<Shared<Item>> {
     if w.on && let Some(x) = w.at { w.at = x.next }
     w.on = true
     return w.at
 }
-pub struct EachArm { at: Option<ref Arm>, on: bool } next next_arm
-pub fn arms(l: Option<ref Arm>) -> EachArm { return EachArm(l, false) }
-fn next_arm(w: &mut EachArm) -> Option<ref Arm> {
+pub struct EachArm { at: Option<Shared<Arm>>, on: bool } next next_arm
+pub fn arms(l: Option<Shared<Arm>>) -> EachArm { return EachArm(l, false) }
+fn next_arm(w: &mut EachArm) -> Option<Shared<Arm>> {
     if w.on && let Some(x) = w.at { w.at = x.next }
     w.on = true
     return w.at
 }
-pub struct EachKey { at: Option<ref Key>, on: bool } next next_key
-pub fn keys(l: Option<ref Key>) -> EachKey { return EachKey(l, false) }
-fn next_key(w: &mut EachKey) -> Option<ref Key> {
+pub struct EachKey { at: Option<Shared<Key>>, on: bool } next next_key
+pub fn keys(l: Option<Shared<Key>>) -> EachKey { return EachKey(l, false) }
+fn next_key(w: &mut EachKey) -> Option<Shared<Key>> {
     if w.on && let Some(x) = w.at { w.at = x.next }
     w.on = true
     return w.at
 }
-pub struct EachVar { at: Option<ref Var>, on: bool } next next_var
-pub fn vars(l: Option<ref Var>) -> EachVar { return EachVar(l, false) }
-fn next_var(w: &mut EachVar) -> Option<ref Var> {
+pub struct EachVar { at: Option<Shared<Var>>, on: bool } next next_var
+pub fn vars(l: Option<Shared<Var>>) -> EachVar { return EachVar(l, false) }
+fn next_var(w: &mut EachVar) -> Option<Shared<Var>> {
     if w.on && let Some(x) = w.at { w.at = x.next }
     w.on = true
     return w.at
 }
 // The lists of statements inside of a statement: what an If or a Loop does, or the arms of a
 // Switch and then what it does else. Those with nothing in them are left out.
-pub struct Lists { a: Option<ref St>, b: Option<ref St>, arms: Option<ref Arm> } next next_list
-pub fn lists(s: ref St) -> Lists {
+pub struct Lists { a: Option<Shared<St>>, b: Option<Shared<St>>, arms: Option<Shared<Arm>> } next next_list
+pub fn lists(s: Shared<St>) -> Lists {
     match s {
         If(&i) => return Lists(i.then, i.other, None)
         Loop(&p) => return Lists(p.body, p.step, None)
@@ -211,7 +211,7 @@ pub fn lists(s: ref St) -> Lists {
         _ => return Lists(None, None, None)
     }
 }
-fn next_list(l: &mut Lists) -> Option<ref St> {
+fn next_list(l: &mut Lists) -> Option<Shared<St>> {
     while let Some(a) = l.arms {
         l.arms = a.next
         if a.body != None { return a.body }
@@ -226,7 +226,7 @@ fn next_list(l: &mut Lists) -> Option<ref St> {
     return q
 }
 // Each of them becomes what `f` makes of it.
-pub fn remake(s: ref St, f: fn(Option<ref St>) -> Option<ref St>) {
+pub fn remake(s: Shared<St>, f: fn(Option<Shared<St>>) -> Option<Shared<St>>) {
     match s {
         If(&mut i) => {
             i.then = f(i.then)

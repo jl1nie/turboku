@@ -94,7 +94,7 @@ Programs are made from random numbers and compared with the right answer. The sa
 | `answers` | Whether every setting gives the right answer |
 | `indexes` | Small functions full of indexes are worked out with 300 sets of numbers each; with those that lead outside, the program has to stop right there |
 | `verdicts` | Whether both compilers refuse a program that was broken a little at the same line |
-| `nodes_that_went` | Whether both say the same about programs with marks of an arena and `ref`, in which memory is given back on the way |
+| `nodes_that_went` | Whether both say the same about programs with marks of an arena and `Shared`, in which memory is given back on the way |
 | `arrays_that_went` | Whether both refuse programs that use an array of a block, through a slice, when it is gone |
 
 ```
@@ -208,7 +208,7 @@ cargo test --release --test selfhost compiles_itself -- --nocapture    # also sh
 cargo test --release --test selfhost the_stack -- --nocapture          # also shows the deepest way
 ```
 
-**Found this way:** when the check of `ref` was added, one level of nesting less could be compiled, and this test told. The stages now use less stack there, and the limit is what it was.
+**Found this way:** when the check of `Shared` was added, one level of nesting less could be compiled, and this test told. The stages now use less stack there, and the limit is what it was.
 
 ## Proofs in Lean
 
@@ -217,7 +217,7 @@ Those of the safety rules that are easy to get wrong were checked with Lean, a p
 | What | What was proved |
 |---|---|
 | Names for what is in an `enum` (chapters 6 and 26) | It does not become another variant while the name is used |
-| `ref` after memory was given back (chapter 28) | Within the ways of writing that are allowed for, no node that is gone is used |
+| `Shared` after memory was given back (chapter 28) | Within the ways of writing that are allowed for, no node that is gone is used |
 | How long slices live (chapter 26) | No array or struct that is gone is used through a slice |
 | When a range check goes away (chapter 27) | A check that was left out would not have failed |
 
@@ -226,7 +226,7 @@ Those of the safety rules that are easy to get wrong were checked with Lean, a p
 Some things are not in the models.
 
 - That of the range checks has no `u8` and `i8`, no bit operations, no `for`, no `match` and nothing of what is known of parameters
-- That of `ref` does not cover a node of memory that is given back later being put into a node from before. The check in the compilers can miss that too (chapter 28 of `LANGUAGE.md`)
+- That of `Shared` does not cover a node of memory that is given back later being put into a node from before. The check in the compilers can miss that too (chapter 28 of `LANGUAGE.md`)
 - None has the machine code, the optimizations, the library or files with `unsafe`
 
 These were checked by running examples.

@@ -284,7 +284,7 @@ What they share (trees, reading and writing, memory management) is in `self/comm
 The memory of a stage is one piece, used from both ends: what stays grows up from the start (`mem.keep`), nodes and other things for the function at hand down from the end (`mem.take`). Only `mem.ku` moves the two ends. It gives a value with an owner for a place on the way, and what was made since is thrown away when that value goes (`DESIGN.md`, 28):
 
 ```
-fn only_x(e: ref tree.Ex) -> bool {
+fn only_x(e: Shared<tree.Ex>) -> bool {
     let snaps = mem.kept()          // what is kept from here on goes at each `return`
     ...
 }
@@ -533,12 +533,12 @@ In the ku version `ku-lower` reads one function at a time and keeps no trees, so
 
 ## 28. Nodes in memory
 
-A `ref` is the address of its node, two bytes, and is passed and returned like a pointer. An `Option<ref T>` is two bytes as well, and 0 is `None`. The node of a struct has its fields one behind the other. That of an enum has one byte for which variant it is, the fields that all have, and then the values of that variant only; there is nothing behind them, unlike with an enum that is a value.
+A `Shared` is the address of its node, two bytes, and is passed and returned like a pointer. An `Option<Shared<T>>` is two bytes as well, and 0 is `None`. The node of a struct has its fields one behind the other. That of an enum has one byte for which variant it is, the fields that all have, and then the values of that variant only; there is nothing behind them, unlike with an enum that is a value.
 
 `new Bin(line, op, f(), g())` becomes: the values into variables, a call of the function that gives the memory with the number of bytes, and each value put where it belongs. A value stays where it is and needs no variable if it is a constant, a variable whose address nobody has, or made of such: what gives the memory cannot change it.
 
 For the check of views, all nodes of one type are one global variable that has no name, so the rules and the code are those of chapter 26. What `new` puts into its node does not count as a change, since nobody else can know that node yet. In the ku version up to 31 types of nodes are told apart in one program and the others count as one, which may refuse something that is right but never lets a mistake pass.
 
-`ku-parse` gives a `ref` to the later stages as the pointer it is. Only `ku-borrow` sees which it was, from the byte for the type.
+`ku-parse` gives a `Shared` to the later stages as the pointer it is. Only `ku-borrow` sees which it was, from the byte for the type.
 
-**Marks.** For a function with a mark in one of its variables, the check of views follows each `ref` from where it was got. It notes which marks were held then, a bit for each, so there are eight at most. Where ways meet, a mark that was given away on one of them goes on the others, as `drop` does it. Then each mark is followed by itself: a `ref` from its time that is still used where the mark goes is put on a list, with who gave the memory of the node, who made the mark and what was lent to it, and who got the mark. Which of these are mistakes is known at the end, when it is known of all functions whom they call and what they change. What a type of nodes leads to by its fields is worked out once, as a bit for each function that stands behind a `new`; in a program with marks there may be eight of these. A node that was just made is noted with its own only, until it gets a `ref` that is followed. A function without a mark takes no more time than before. In the tree a type that is a mark says 2 in front of what drops it, where another own struct says 1, and what gives the memory stands behind that.
+**Marks.** For a function with a mark in one of its variables, the check of views follows each `Shared` from where it was got. It notes which marks were held then, a bit for each, so there are eight at most. Where ways meet, a mark that was given away on one of them goes on the others, as `drop` does it. Then each mark is followed by itself: a `Shared` from its time that is still used where the mark goes is put on a list, with who gave the memory of the node, who made the mark and what was lent to it, and who got the mark. Which of these are mistakes is known at the end, when it is known of all functions whom they call and what they change. What a type of nodes leads to by its fields is worked out once, as a bit for each function that stands behind a `new`; in a program with marks there may be eight of these. A node that was just made is noted with its own only, until it gets a `Shared` that is followed. A function without a mark takes no more time than before. In the tree a type that is a mark says 2 in front of what drops it, where another own struct says 1, and what gives the memory stands behind that.
