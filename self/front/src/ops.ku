@@ -495,7 +495,7 @@ pub fn given_by(f: u16, name: u16) -> Shared<sy.Sym> {
     var i: u8 = 1
     while spot.name_of(i) != f { i += 1 }
     let Some(s) = syms.find(i, name) else { spot.wrong(why.IS_NOT_IN, name) }
-    decl.now(s)
+    make.ready(s)
     return s
 }
 // One value or two, for a call or a MAKE.
@@ -511,7 +511,7 @@ pub fn calls_with(of: u16, a: Shared<fr.Node>, b: Option<Shared<fr.Node>>) -> Sh
 }
 pub fn prelude(name: u16) -> Shared<sy.Sym> {
     let Some(s) = syms.find(0, name) else { spot.bad(why.THE_FILE_OF) }
-    decl.now(s)
+    make.ready(s)
     return s
 }
 pub fn returns(l: &mut make.List, e: Shared<fr.Node>) {

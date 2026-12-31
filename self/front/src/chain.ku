@@ -99,7 +99,7 @@ pub fn forget(mark: u8) {
 }
 fn of_next(t: u8) -> Option<Shared<sy.Sym>> {
     let s = sy.sym(t)
-    decl.now(s)
+    make.ready(s)
     return s.more
 }
 // What `&a` goes over in front of a chain: the a.

@@ -1,0 +1,152 @@
+// Types as they are written.
+use mem
+use lex
+use spot
+use token
+use why
+use sy
+use kinds
+use syms
+use say
+use fr
+use make
+
+pub var tparam: [2]u16           // the names of the parameters of the struct or enum that is read
+// How many values the last tuple type has.
+var many: u16
+fn tuple(a: u8, b: u8) -> u8 {
+    many += 1
+    if many > 4 { spot.bad(why.A_TUPLE_HAS) }
+    return sy.make(sy.TUPLE, a, b, many)
+}
+fn types() -> u8 {
+    mem.deep()
+    let a = ty()
+    if lex.eat(',') { return tuple(a, types()) }
+    lex.right()
+    many = 1
+    return a
+}
+// The values of a tuple from `e` on.
+pub fn several(it: Shared<fr.Node>, l: &mut make.Items) -> u8 {
+    mem.deep()
+    let e = make.written(it)
+    make.firm(e)
+    make.item(&mut l, e)
+    if lex.eat(',') { return tuple(sy.plain(e.ty), several(make.expr(), &mut l)) }
+    lex.right()
+    many = 1
+    return sy.plain(e.ty)
+}
+// `&` and a function type: what is lent.
+pub fn by() -> u8 {
+    if !lex.eat('&') { return 0 }
+    return sy.READ + u8(lex.eat(token.MUT))
+}
+// How it is lent goes to `how`.
+pub var how: u8
+pub fn lent_type() -> u8 {
+    let by_ = by()
+    let t = ty()
+    how = by_
+    if how != 0 && sy.k(t) == sy.FUN {
+        how = 0
+        return sy.make(sy.CLO, t, 0, 0)
+    }
+    return t
+}
+fn arg_types() -> u8 {
+    mem.deep()
+    if lex.eat(')') { return 0 }
+    let t = lent_type()
+    let by_ = how
+    if !lex.eat(',') && lex.tok != ')' { lex.right() }
+    return sy.make(sy.ARG, t, arg_types(), u16(by_))
+}
+pub fn args_of(p: u16) -> u8 {
+    mem.deep()
+    if sy.at(p) == 0 { return 0 }
+    let next = sy.param(p)
+    let t = sy.pty
+    let how = sy.phow
+    return sy.make(sy.ARG, t, args_of(next), u16(how))
+}
+pub var open_: bool             // others see the types that are read now
+var led: bool                   // the type that comes stands in Shared<...>
+pub fn ty() -> u8 {
+    mem.deep()
+    if lex.eat(token.FN) {
+        lex.left()
+        let a = arg_types()
+        var t = sy.VOID
+        if lex.eat(token.ARROW) { t = ty() }
+        return sy.make(sy.FUN, t, a, 0)
+    }
+    if lex.eat('*') { return kinds.ptr(ty()) }
+    if lex.eat('(') {
+        let t = types()
+        if many < 2 { spot.bad(why.A_TUPLE_HAS) }
+        return t
+    }
+    if lex.eat('[') {
+        if lex.eat(']') {
+            let change = lex.eat(token.MUT)
+            return sy.make(sy.SLICE, ty(), 0, u16(change))
+        }
+        var k = sy.ARR
+        if lex.eat(token.DOTS) { k = sy.LIST }
+        let n = make.exact(sy.VOID)
+        if fr.high(n) != 0 || n.val == 0 { spot.bad(why.THIS_NUMBER_DOES) }
+        lex.want(']')
+        let t = ty()
+        if k == sy.LIST && sy.has_owner(make.whole(t)) { spot.bad(why.A_LIST_CANNOT) }
+        return sy.make(k, t, 0, n.val)
+    }
+    return named(lex.id())
+}
+// What n or n.name stands for.
+pub fn meant(n: u16) -> Option<Shared<sy.Sym>> {
+    if lex.eat('.') {
+        let f = syms.file_of(n)
+        if f == sy.NOWHERE { spot.wrong(why.IS_NOT_DEFINED, n) }
+        return Some(syms.there(f))
+    }
+    return syms.known(n)
+}
+// The struct that is made here, if it is one.
+pub fn made() -> Option<Shared<sy.Sym>> {
+    if lex.tok != token.NAME { return None }
+    let n = lex.id()
+    if lex.tok == '.' && syms.file_of(n) == sy.NOWHERE { return None }
+    let s = meant(n)
+    if let Some(x) = s && x.what & sy.KIND == sy.TYPE && sy.k(x.ty) == sy.STRUCT && x.flags & sy.NODE == 0 { return s }
+    return None
+}
+// One with a name, which was read.
+fn named(n: u16) -> u8 {
+    let ref = led
+    led = false
+    for i in 0..2 { if tparam[i] == n && !ref { return sy.make(sy.PARAM, 0, 0, i) } }
+    let Some(s) = meant(n) else {
+        if n != token.SHARED { spot.wrong(why.IS_NOT_A, n) }
+        if ref { spot.wrong(why.IS_MADE_BY_NEW + 1, n) }
+        lex.want('<')
+        led = true
+        let t = named(lex.id())
+        lex.close()
+        return sy.make(sy.PTR, t, 0, sy.REF)
+    }
+    if s.what & sy.KIND != sy.TYPE { spot.wrong(why.IS_NOT_A, n) }
+    if open_ && s.flags & sy.PUB == 0 && sy.is_in(s, spot.file) { spot.wrong(why.IS_NOT_PUB, n) }
+    if ref != (s.flags & sy.NODE != 0) { spot.wrong(why.IS_MADE_BY_NEW + u8(ref), n) }
+    if s.val == 0 { return s.ty }
+    lex.want('<')
+    let a = ty()
+    var b: u8 = 0
+    if s.val == 2 {
+        lex.comma()
+        b = ty()
+    }
+    lex.close()
+    return sy.make(sy.k(s.ty), a, b, syms.number(s))
+}

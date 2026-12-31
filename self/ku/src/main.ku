@@ -30,7 +30,7 @@ use paths
 use project
 use ready
 
-var list: [64]Option<*u8>       // behind the last one is None
+var list: [80]Option<*u8>       // behind the last one is None
 var k: usize
 fn add(s: *u8) {
     list[k] = Some(s)
@@ -111,7 +111,10 @@ fn stages(out: *u8, name: *u8, inside: *u8, lib: *u8) {
     add(name)
     for j in 0..project.count { add(paths.join(project.folder(j), inside)) }
     if made { add(heads) } else { add(lib) }
-    three("*ku-parse", "*.j", "*.k0")
+    three("*ku-decl", "*.j", "*.k")
+    add("*.k1")
+    three("*ku-parse", "*.k", "*.j")
+    add("*.k0")
     add("*.k1")
     if check { add("-c") }
     three("*ku-borrow", "*.k0", "*.j")
@@ -165,7 +168,10 @@ fn library(lib: *u8) -> u8 {
     three("*ku-lex", "*.j", "all")
     add(home)
     add(lib)
-    three("*ku-parse", "*.j", "*.k0")
+    three("*ku-decl", "*.j", "*.k")
+    add("*.k1")
+    three("*ku-parse", "*.k", "*.j")
+    add("*.k0")
     add("*.k1")
     add("-c")
     three("*ku-borrow", "*.k0", "*.j")

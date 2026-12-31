@@ -9,6 +9,7 @@ use sy
 use syms
 use fr
 use kinds
+use oops
 
 pub fn variable(ty: u8, n: u16, flags: u8) -> Shared<fr.Var> {
     sy.seen(ty)
@@ -436,6 +437,14 @@ pub var expr: fn() -> Shared<fr.Node> = no_expr
 pub var stmt: fn(&mut List) = no_stmt
 pub var block: fn() -> Option<Shared<fr.St>> = no_block
 pub var value: fn(u8) -> Shared<fr.Node> = no_value
+// What ku-decl does for a name whose turn has not come. For ku-parse all are READY, but for those with
+// a mistake, which was told: what uses one of them is left out.
+pub var now: fn(Shared<sy.Sym>) = left_out
+fn left_out(s: Shared<sy.Sym>) { oops.again() }
+pub fn ready(s: Shared<sy.Sym>) { if s.flags & sy.READY == 0 { now(s) } }
+// The same for a type whose size is asked for.
+pub var whole: fn(u8) -> u8 = all_there
+fn all_there(t: u8) -> u8 { return t }
 fn no_expr() -> Shared<fr.Node> { spot.bad(why.EXPECTED_AN_EXPRESSION) }
 fn no_stmt(l: &mut List) { no_expr() }
 fn no_value(t: u8) -> Shared<fr.Node> { spot.bad(why.EXPECTED_AN_EXPRESSION) }

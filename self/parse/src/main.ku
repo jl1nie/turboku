@@ -1,8 +1,8 @@
-// The second stage of ku for FUZIX: from tokens to the file between the stages.
+// The third stage of ku for FUZIX: from tokens to the file between the stages.
 //
-//     ku-parse IN OUT SAID [-c]
+//     ku-parse IN TOKENS OUT SAID [-c]
 //
-// Mistakes go to SAID. The next stage looks at the functions without any, and finds more of them.
+// What the names mean ku-decl has found out: that is IN. Mistakes go to SAID. The next stage looks at the functions without any, and finds more of them.
 // With -c what nobody uses is looked at too.
 use con
 use mem
@@ -15,8 +15,8 @@ use token
 use why
 use sy
 use syms
+use raw
 use make
-use decl
 use expr
 use stmt
 use put
@@ -38,11 +38,7 @@ fn all_used(last: u16) {
             at = syms.first
             if whole != 0 { whole -= 1 }
         }
-        if first && s.what & sy.KIND != sy.TYPE {
-            mem.clear()
-            decl.now(s)
-            if s.what & sy.KIND != sy.CONST { sy.use_(s) }
-        }
+        if first && s.what & sy.KIND < sy.CONST { sy.use_(s) }
         if s.flags & (sy.USED | sy.DONE) != sy.USED { continue }
         s.flags |= sy.DONE
         sy.todo -= 1
@@ -50,78 +46,45 @@ fn all_used(last: u16) {
         sy.begins()
         mem.clear()
         sy.temps = u8(sy.TYPES)
-        decl.now(s)
+        make.ready(s)
+        // The first values of variables come later.
+        if s.what & sy.KIND == sy.GLOBAL && s.flags & sy.INIT != 0 { continue }
         lex.keep = false
         make.open(s)
         lex.keep = true
         if s.what & sy.KIND == sy.FN {
-            if s.flags & sy.EXT != 0 { put.known('X', s) } else { put.function(s, stmt.body(s)) }
-        } else if s.flags & sy.INIT != 0 { put.variable(s) } else { put.known('G', s) }
-    }
-}
-// All types are known: nobody would close what a node holds.
-fn nodes(last: u16) {
-    at = syms.first
-    while at != last {
-        let s = sy.of(at)
-        if s.what & sy.KIND == sy.TYPE && s.flags & sy.NODE != 0 {
-            if sy.has_owner(s.ty) {
-                make.open(s)
-                sy.wrong(why.A_NODE_CANNOT, s)
-            }
-            s.pos = 0
-        }
-        at = syms.after(at)
+            if s.flags & sy.EXT != 0 { raw.known('X', s) } else { put.function(s, stmt.body(s)) }
+        } else { raw.known('G', s) }
     }
 }
 fn main(args: []mut *u8) -> u8 {
-    if args.len < 4 {
-        con.write("ku-parse IN OUT SAID [-c]\n")
+    if args.len < 5 {
+        con.write("ku-parse IN TOKENS OUT SAID [-c]\n")
         return 1
     }
     mem.start(1473, 148)
     oops.me = args[0]
-    lex.start(args[1])
-    oops.out = args[3]
-    syms.start()
-    lex.keep = true
+    lex.open(args[2])
+    oops.out = args[4]
+    raw.read(args[1])
+    let last = raw.last
     make.expr = expr.expr
     make.stmt = stmt.stmt
     make.block = stmt.block
     make.value = stmt.value
-    file.start(args[2])
+    file.start(args[3])
     file.word(0)
-    for f in 0..lex.many {
-        syms.none(f)
-        for t in &lex.tables {
-            if t.file == f {
-                lex.seek(f, t.at)
-                decl.names()
-            }
-        }
-    }
-    // What is in the structs and enums. The rest is looked at when it is used.
-    let last = syms.end()
-    at = syms.first
-    while at != last {
-        let s = sy.of(at)
-        if s.what & sy.KIND == sy.TYPE { decl.head(s) }
-        at = syms.after(at)
-    }
-    decl.lists = syms.end()
-    nodes(last)
     spot.file = 1
     let Some(main) = syms.find(1, token.MAIN) else { spot.bad(why.THERE_IS_NO_FN) }
-    decl.now(main)
     sy.use_(main)
     at = syms.number(main)
     // Behind a mistake it goes on from here.
     // The first function in the file has to be main, so the first turn begins behind it.
-    if args.len > 4 {
-        let a = str.from(args[4])
+    if args.len > 5 {
+        let a = str.from(args[5])
         if a.len > 1 && a[1] == 'c' { whole = 2 }
     }
-    let next_ = 4 + usize(whole != 0)
+    let next_ = 5 + usize(whole != 0)
     mem.settle()
     oops.caught = true
     catch.keep(&catch.place)
@@ -131,16 +94,21 @@ fn main(args: []mut *u8) -> u8 {
         s.flags &= ~sy.DONE
         sy.todo += 1
     }
-    decl.again(last)
     stmt.again()
     put.again()
-    all_used(last)
+    loop {
+        all_used(last)
+        mem.clear()
+        raw.values()
+        // They may lead to more functions.
+        if sy.todo == 0 { break }
+    }
     put.rest()
     // The next stage would tell it too.
     if sy.told { oops.finish() }
     if oops.count != 0 { say.restore() }
     if next.at(args, next_) { next.go(args, next_) }
     con.putn(u16(mem.least))
-    con.write(" bytes of the second stage were free\n")
+    con.write(" bytes of the third stage were free\n")
     return 0
 }

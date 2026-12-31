@@ -119,7 +119,7 @@ pub fn known(n: u16) -> Option<Shared<sy.Sym>> {
 }
 // The names that all files know have the lowest numbers, up to this one. Few files have one of them
 // for something else.
-var most: u16
+pub var most: u16
 const TWICE: u8 = 128
 // The file of that name, if it is used here.
 pub fn file_of(n: u16) -> u8 {

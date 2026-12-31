@@ -253,14 +253,14 @@ fn call(s: Shared<sy.Sym>) -> Shared<fr.Node> {
     return ops.calls(s, r.head)
 }
 fn symbol(s: Shared<sy.Sym>) -> Shared<fr.Node> {
-    decl.now(s)
+    make.ready(s)
     match s.what & sy.KIND {
         sy.CONST => {
             if s.flags & sy.USED != 0 { spot.bad(why.IN_A_CIRCLE) }
             let n = fr.number(u8(s.flags & sy.MUT != 0), s.pos)
-            if s.flags & sy.READY == 0 {
-                n.val = decl.said
-                fr.as_num(n).high = decl.said_high
+            if s.flags & sy.LONG != 0 {
+                n.val = sy.word(s.pos + 2)
+                fr.as_num(n).high = sy.word(s.pos)
             }
             if s.ty != sy.VOID { n.ty = s.ty }
             return n
@@ -482,7 +482,7 @@ fn primary() -> Shared<fr.Node> {
         token.SIZEOF => {
             lex.next()
             lex.left()
-            let r = fr.number(0, sy.size(decl.whole(decl.ty())))
+            let r = fr.number(0, sy.size(make.whole(decl.ty())))
             lex.right()
             return r
         }

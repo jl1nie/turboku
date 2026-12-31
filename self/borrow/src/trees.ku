@@ -46,6 +46,8 @@ fn record() {
     body = image.function()
     spot.line = fr.whole.line
 }
+// From the number of a text to the one it has from here on: those of a first value come right before it.
+var far: u16
 fn copied(n: u16) { for i in 0..n { file.byte(load.byte()) } }
 // The first value of a variable: what is in it has numbers from here on.
 fn first() {
@@ -55,7 +57,7 @@ fn first() {
         match n {
             0 => return
             254 => file.num(image.id(sy.of(load.word())))
-            255 => file.num(load.num())
+            255 => file.num(load.num() + far)
             _ => copied(u16(n))
         }
     }
@@ -86,7 +88,13 @@ pub fn make(from: *u8, tokens: *u8, to: *u8) {
             0 => break
             'S' => {
                 file.byte(letter)
-                file.num(load.num())
+                far = 0
+                let i = load.num()
+                if i >= file.AHEAD {
+                    far = file.ids - i
+                    file.ids += 1
+                }
+                file.num(i + far)
                 let n = load.num()
                 file.num(n)
                 copied(n)

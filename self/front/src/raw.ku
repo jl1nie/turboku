@@ -1,10 +1,21 @@
-// What ku-parse leaves to ku-borrow as it was in memory. Both have it in the same place: what
-// one has behind its variables, the other has there, too, and is shorter.
+// What one stage leaves to the next as it was in memory. Both have it in the same place, behind all
+// that they have there themselves.
 unsafe
-use file
+use os
+use disk
+use str
+use say
+use mem
+use next
+use oops
+use spot
+use lex
 use sy
+use syms
+use file
 use fr
 
+// ---- from ku-parse to ku-borrow ----
 pub fn write(p: *u8, n: u16) { file.bytes(p[0..n]) }
 // Types from a to below b.
 pub fn types(a: u8, b: u8) {
@@ -21,3 +32,125 @@ pub fn fun() {
     write((&fr.whole) as *u8, sizeof(fr.Whole))
     write((&fr.fun) as *u8, sizeof(fr.Fun))
 }
+
+// ---- from ku-decl to ku-parse ----
+// The symbols and types. The first values of variables are in the same file before that, as they go into
+// the next one.
+struct Past {
+    many: u8, parts: u8, mistakes: u8, types: u8
+    owners: bool, nodes: bool, marks: bool, wrong: u8
+    names: u16, text_at: u32, begin: u32
+    files: usize, tables: usize
+    first: u16, last: u16, most: u16, enums: Option<Shared<sy.Sym>>
+    from: u16, size: u16        // what is in memory
+    list: u16                   // how long the list of first values is: see value.ku in ku-decl
+}
+const TABLE: usize = sizeof([sy.TYPES]u8) * 5
+var past: Past
+var from: usize
+pub var last: u16               // behind all symbols that have a name
+
+// What comes next belongs to this one. With it goes where its parameters are, or its type.
+pub fn known(kind: u8, s: Shared<sy.Sym>) {
+    file.byte(kind)
+    file.word(syms.number(s))
+    file.text(lex.called())
+    file.word(if s.what & sy.KIND == sy.FN { sy.params(s) } else { u16(s.ty) })
+}
+
+// Where the memory of another stage in the same folder begins; 0 if it is not there.
+fn begin_of(name: *u8) -> usize {
+    let me = str.from(oops.me)
+    let p = mem.spare(me.len + 16)
+    for i in 0..me.len + 1 { p[i] = oops.me[i] }
+    next.beside(p, name)
+    let Ok(f) = os.open(str.from(p), os.READ) else { return 0 }
+    // As FUZIX has it: where it lies, and how much there is of its code and of its variables.
+    var head: [8]u16
+    let Ok(_) = os.read(&f, &mut ((&head) as *u8)[0..16]) else { return 0 }
+    return head[2] as usize + head[3] as usize + head[4] as usize + head[5] as usize
+}
+// Before anything else is kept.
+pub fn start() {
+    // ku-borrow has something of its own before all that: see image.common there.
+    from = max(max(begin_of("ku-parse"), begin_of("ku-borrow") + 320), mem.begin())
+    mem.keep(from - mem.begin())
+}
+// `list` is where the list begins; all before it stays.
+pub fn leave(list: usize, last: u16, begin: u32) {
+    let l = mem.since(list)
+    file.bytes(l)
+    let at = file.here()
+    past = Past(lex.many, lex.parts, oops.count, sy.types, sy.owners, sy.nodes, sy.marks, 0, spot.count, spot.text_at, begin, spot.files as usize, (&lex.tables[0]) as usize, syms.first, last, syms.most, syms.enums, u16(from), u16(list - from), u16(l.len))
+    file.bytes(((&past) as *u8)[0..sizeof(Past)])
+    file.bytes(((&sy.table) as *u8)[0..TABLE])
+    write(from as *u8, u16(list - from))
+    file.closes(u16(at >> 16), u16(at), 4)
+}
+
+// What comes now is ku-parse.
+var it: Option<os.File>
+var at: u32                     // where all this is in the file
+fn part(to: []mut u8) { if disk.read(&mut it, to) != to.len { wrong() } }
+fn wrong() -> ! { say.bad("ku-decl and ku-parse do not belong together") }
+pub fn read(path: *u8) {
+    it = disk.open(str.from(path))
+    disk.go(&mut it, 0, 2)
+    part(&mut ((&at) as *u8)[0..4])
+    disk.go(&mut it, at, 0)
+    part(&mut ((&past) as *u8)[0..sizeof(Past)])
+    part(&mut ((&sy.table) as *u8)[0..TABLE])
+    from = usize(past.from)
+    if from < mem.begin() { wrong() }
+    mem.keep(from - mem.begin())
+    part(&mut mem.bytes(usize(past.size)))
+    lex.many = past.many
+    lex.parts = past.parts
+    lex.tables = &mut (past.tables as *lex.Table)[0..usize(past.parts)]
+    sy.types = past.types
+    sy.owners = past.owners
+    sy.nodes = past.nodes
+    sy.marks = past.marks
+    spot.files = past.files as *spot.File
+    spot.count = past.names
+    spot.text_at = past.text_at
+    syms.first = past.first
+    last = past.last
+    syms.most = past.most
+    syms.enums = past.enums
+    oops.more(past.mistakes)
+}
+// Writes the first values of all variables that are used and for which that has not been done; what
+// they lead to is used, too.
+pub fn values() {
+    let list = mem.some(usize(past.list))
+    disk.go(&mut it, at - u32(past.list), 0)
+    part(list)
+    var start = past.begin
+    var i: usize = 0
+    while i != list.len {
+        let s = sy.of(word(list, i))
+        let size = word(list, i + 2)
+        let n = list[i + 4]
+        i += 5
+        let wanted = s.flags & (sy.DONE | sy.THERE) == sy.DONE
+        for j in 0..n {
+            if wanted { sy.use_(sy.of(word(list, i))) }
+            i += 2
+        }
+        if wanted {
+            s.flags |= sy.THERE
+            disk.go(&mut it, start, 0)
+            var left = usize(size)
+            while left != 0 {
+                var some: [64]u8
+                let k = min(left, 64)
+                part(&mut some[..k])
+                file.bytes(some[..k])
+                left -= k
+            }
+        }
+        start += u32(size)
+    }
+}
+fn word(l: []u8, i: usize) -> u16 { return u16(l[i]) << 8 | u16(l[i + 1]) }

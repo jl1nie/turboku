@@ -1,0 +1,155 @@
+// The second stage of ku for FUZIX: from tokens to what the names in the program mean.
+//
+//     ku-decl IN OUT SAID
+//
+// All declarations are looked at, but not what functions do. Mistakes go to SAID; the next stage finds
+// more of them in the functions that use none of the declarations with one.
+use con
+use mem
+use say
+use next
+use lex
+use spot
+use token
+use why
+use sy
+use syms
+use fr
+use make
+use heads
+use decl
+use expr
+use value
+use raw
+use file
+use catch
+use oops
+
+// The one at hand; not in main, as a mistake leads back there.
+var at: u16
+const TYPES: u8 = 0             // what `all` goes over: these first,
+const NUMBERS: u8 = 1           // so that nothing of these gets between the parameters of a function,
+const REST: u8 = 2
+const VALUES: u8 = 3            // and what comes last is not kept
+var turn: u8
+var list: usize                 // of the first values,
+var begin: u32                  // and where they are
+fn all(last: u16) {
+    while turn <= VALUES {
+        while at != last {
+            let s = sy.of(at)
+            at = syms.after(at)
+            let k = s.what & sy.KIND
+            mem.clear()
+            if turn == VALUES {
+                if k == sy.GLOBAL && s.flags & (sy.READY | sy.INIT) == sy.READY | sy.INIT {
+                    sy.temps = u8(sy.TYPES)
+                    lex.keep = false
+                    make.open(s)
+                    lex.keep = true
+                    value.variable(s)
+                }
+            } else if turn == if k == sy.TYPE { TYPES } else if k == sy.CONST { NUMBERS } else { REST } { heads.now(s) }
+        }
+        turn += 1
+        at = syms.first
+        if turn == NUMBERS {
+            heads.lists = syms.end()
+            nodes(last)
+            // What is found until now others may need: only from here on it goes on behind a mistake.
+            oops.caught = true
+        }
+        if turn == VALUES {
+            list = mem.here()
+            begin = file.here()
+            sy.brief = true
+        }
+    }
+}
+// All types are known: nobody would close what a node holds.
+fn nodes(last: u16) {
+    while at != last {
+        let s = sy.of(at)
+        if s.what & sy.KIND == sy.TYPE && s.flags & sy.NODE != 0 {
+            if sy.has_owner(s.ty) {
+                make.open(s)
+                sy.wrong(why.A_NODE_CANNOT, s)
+            }
+            s.pos = 0
+        }
+        at = syms.after(at)
+    }
+    at = syms.first
+}
+// Behind a mistake: nothing is being read any more.
+fn again(last: u16) {
+    mem.n = 0
+    mem.clear()
+    make.strict = false
+    make.chained = false
+    expr.making = false
+    decl.open_ = false
+    sy.deep = 0
+    sy.brief = turn == VALUES
+    fr.fun.vars = None
+    heads.again(last)
+}
+// Which functions the program needs is not known before the next stage; those that are looked at in any
+// case have a mistake in their grammar.
+fn wanted(last: u16) {
+    at = syms.first
+    while at != last {
+        let s = sy.of(at)
+        if s.what & sy.KIND < sy.CONST {
+            s.flags &= ~sy.USED
+            if s.flags & sy.DONE != 0 { s.flags ^= sy.USED | sy.DONE }
+        }
+        at = syms.after(at)
+    }
+}
+fn main(args: []mut *u8) -> u8 {
+    if args.len < 4 {
+        con.write("ku-decl IN OUT SAID\n")
+        return 1
+    }
+    mem.start(1473, 148)
+    oops.me = args[0]
+    raw.start()
+    lex.start(args[1])
+    oops.out = args[3]
+    syms.start()
+    lex.keep = true
+    make.expr = expr.expr
+    make.now = heads.now
+    make.whole = heads.whole
+    // Where the rest begins, and whose number stands behind that: see raw.ku.
+    file.start(args[2])
+    file.word(0)
+    file.ids = file.AHEAD
+    for f in 0..lex.many {
+        syms.none(f)
+        for t in &lex.tables {
+            if t.file == f {
+                lex.seek(f, t.at)
+                heads.names()
+            }
+        }
+    }
+    let last = syms.end()
+    at = syms.first
+    mem.settle()
+    catch.keep(&catch.place)
+    again(last)
+    all(last)
+    // The next stage would tell it too.
+    if sy.told { oops.finish() }
+    wanted(last)
+    // Behind a mistake there is one that is not all there, and no program is made.
+    if oops.count != 0 { list = mem.here() }
+    raw.leave(list, last, begin)
+    if oops.count != 0 { say.restore() }
+    if next.at(args, 4) { next.go(args, 4) }
+    con.putn(u16(mem.least))
+    con.write(" bytes of the second stage were free\n")
+    return 0
+}

@@ -1,36 +1,14 @@
 // Writes what this stage found out, as it is in memory: the next one makes trees of it for those
-// behind it (self/borrow/src/trees.ku). The first values of variables are written here.
+// behind it (self/borrow/src/trees.ku).
 use mem
-use arena
-use lex
 use spot
-use token
-use why
 use sy
-use syms
 use fr
-use make
-use decl
-use ops
 use expr
 use file
 use raw
 use oops
 
-fn b(x: u8) { mem.add(x) }
-fn w(x: u16) {
-    b(u8(x >> 8))
-    b(u8(x))
-}
-fn n(x: u16) { if x < 128 { b(u8(x)) } else { w(x | 0x8000) } }
-
-// What comes next belongs to this one. With it goes where its parameters are, or its type.
-pub fn known(kind: u8, s: Shared<sy.Sym>) {
-    file.byte(kind)
-    file.word(syms.number(s))
-    file.text(lex.called())
-    file.word(if s.what & sy.KIND == sy.FN { sy.params(s) } else { u16(s.ty) })
-}
 // A function: all that was taken is of it.
 pub fn function(s: Shared<sy.Sym>, body: Option<Shared<fr.St>>) {
     fr.whole.body = body
@@ -41,7 +19,7 @@ pub fn function(s: Shared<sy.Sym>, body: Option<Shared<fr.St>>) {
         x.of.a = expr.shown(x.of)
     }
     expr.shows = None
-    known('F', s)
+    raw.known('F', s)
     file.byte(u8(sy.owns))
     raw.fun()
     // The types of this function, and the trees.
@@ -71,166 +49,5 @@ pub fn rest() {
     file.closes(u16(at >> 16), u16(at), 4)
 }
 pub fn again() {
-    mem.n = 0
     expr.shows = None
-    // Those of the function with the mistake went with its memory, and first values are read next.
-    fr.fun.vars = None
-}
-// The first value of a variable: runs of bytes with their length before them.
-// `much` of them so far; 253, too, while there is none.
-var run: usize
-var much: u8
-fn ends() { much = 253 }
-fn patch(at: usize, x: u8) { mem.made()[at] = x }
-fn d(x: u8) {
-    if much == 253 {
-        run = mem.n
-        much = 0
-        b(0)
-    }
-    much += 1
-    patch(run, much)
-    b(x)
-}
-// Two of them.
-fn dd(x: u16) {
-    d(u8(x >> 8))
-    d(u8(x))
-}
-fn zeros(n: u16) { for i in 0..n { d(0) } }
-// The first values of elements, `most` at most; gives how many.
-fn elements(t: u8, most: u16) -> u16 {
-    mem.deep()
-    var i: u16 = 0
-    while lex.tok != ']' {
-        if i == most { spot.bad(why.THE_LIST_HAS) }
-        // Nothing of it is needed once it is written.
-        let nodes = mem.mark()
-        data(sy.to(t))
-        arena.back(nodes)
-        i += 1
-        if !lex.eat(',') { break }
-    }
-    lex.want(']')
-    return i
-}
-fn data(ty: u8) {
-    var t = sy.res(ty)
-    let k = sy.k(t)
-    // One by one, as there may be an array among them.
-    if k == sy.TUPLE && lex.eat('(') {
-        for i in 1..sy.n(t) {
-            data(sy.to(t))
-            lex.comma()
-            t = sy.res(sy.other(t))
-        }
-        data(t)
-        lex.closes()
-        return
-    }
-    if (k >= sy.ARR && k <= sy.STRUCT || k == sy.LIST) && lex.eat('(') {
-        data(t)
-        lex.closes()
-        return
-    }
-    if k == sy.STRUCT {
-        let Some(s) = decl.made() else { spot.bad(why.EXPECTED_A_CONSTANT) }
-        if s != sy.sym(t) { syms.differ(t, s.ty) }
-        lex.left()
-        for f in s.list.follow(sy.behind) {
-            data(sy.subst(f.ty, t))
-            if sy.behind(f) != None { lex.comma() }
-        }
-        lex.closes()
-        return
-    }
-    if k == sy.ARR && lex.eat('[') {
-        if elements(t, 0xffff) != sy.n(t) { spot.bad(why.THE_ARRAY_HAS) }
-        return
-    }
-    if k == sy.LIST && lex.eat('[') {
-        // How many there are comes first, and is known last.
-        let n = sy.n(t)
-        ends()
-        if n > 255 { d(0) }
-        d(0)
-        let at = mem.n - 1
-        let i = elements(t, n)
-        patch(at, u8(i))
-        if n > 255 { patch(at - 1, u8(i >> 8)) }
-        zeros((n - i) * sy.size(sy.to(t)))
-        return
-    }
-    value(expr.expr(), t)
-}
-fn text(p: []u8, k: u8, t: u8, its: u8) {
-    if k < sy.PTR || k > sy.SLICE || sy.k(sy.to(t)) != sy.U8 { syms.differ(t, its) }
-    let l = p.len
-    if k == sy.ARR {
-        if l > usize(sy.n(t)) { spot.bad(why.THE_ARRAY_HAS) }
-        for c in p { d(c) }
-        zeros(sy.n(t) - u16(l))
-        return
-    }
-    let i = file.string(p)
-    b(255)
-    n(i)
-    ends()
-    if k == sy.SLICE {
-        if sy.n(t) != 0 && l != 0 { spot.bad(why.THIS_IS_ONLY) }
-        dd(u16(l))
-    }
-}
-// A value that was read, for a place of type `ty`.
-fn value(v: Shared<fr.Node>, ty: u8) {
-    mem.deep()
-    var e = v
-    var t = ty
-    var k = sy.k(t)
-    if e.op == fr.PAIR && e.a.op == fr.STR {
-        // A text for a slice in a struct.
-        k = sy.SLICE
-        e = e.a
-    }
-    if e.op == fr.MAKE && sy.niche(t) != 0 {
-        // A pointer, or none.
-        ops.fit(e, t)
-        let Some(a) = fr.as_call(e).args else {
-            dd(0)
-            return
-        }
-        e = a.a
-        t = sy.res(e.ty)
-        k = sy.k(t)
-    }
-    if e.op == fr.ADDR && sy.k(e.ty) == sy.FUN {
-        make.same(e, t)
-        b(254)
-        w(syms.number(fr.as_sym(e.a.a)))
-        ends()
-        return
-    }
-    if e.op == fr.STR {
-        text(fr.as_text(e).text, k, t, e.ty)
-        return
-    }
-    let c = ops.fit(e, t)
-    if c.op != fr.CONST { spot.bad(why.EXPECTED_A_CONSTANT) }
-    make.settle(c)
-    if sy.size(t) == 4 {
-        dd(fr.high(c))
-    }
-    if sy.size(t) >= 2 { dd(c.val) } else { d(u8(c.val)) }
-}
-pub fn variable(s: Shared<sy.Sym>) {
-    make.first_value(s)
-    ends()
-    make.strict = true
-    if sy.has_owner(s.ty) { spot.bad(why.EXPECTED_A_CONSTANT) }
-    data(s.ty)
-    make.strict = false
-    lex.over()
-    b(0)
-    known('D', s)
-    file.body()
 }
