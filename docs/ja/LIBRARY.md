@@ -36,7 +36,7 @@ pub fn mark() -> arena.Mark { return arena.mark(&nodes) }
 ```
 // main.ku
 use trees
-struct Node { value: u16, next: Option<ref Node> } new trees.take
+struct Node { value: u16, next: Option<Shared<Node>> } new trees.take
 
 fn main() {
     trees.start()
@@ -70,7 +70,7 @@ if good(e) { arena.stay(m) }        // それ以外では、全部捨てる
 
 `new`、`bytes`、`text`、`mark`、`kept` は `unsafe fn`（`LANGUAGE.md` の26章）。呼ぶ側が、次のことを守る。
 
-- メモリを戻した後は、そこにあったものを使ってはいけない。変数にある `ref` なら、コンパイラがこの誤りを見つける（`LANGUAGE.md` の28章、規則10）。ほかの場所に入れた `ref` や、バイト列、文字列は見つけられず、そのときそこにある内容が見える。
+- メモリを戻した後は、そこにあったものを使ってはいけない。変数にある `Shared` なら、コンパイラがこの誤りを見つける（`LANGUAGE.md` の28章、規則10）。ほかの場所に入れた `Shared` や、バイト列、文字列は見つけられず、そのときそこにある内容が見える。
 - `new` に渡すのは、グローバル変数の配列か、OSから受け取った領域。アリーナを使い終わる前に終わる関数の、ローカル変数の配列は渡さない。また、印を、そのアリーナより長く残してはいけない。アリーナがグローバル変数なら、その心配はない。
 - 1つのアリーナに印が複数あるときは、変数と同じで、作った順の逆に消える。内側の印を持ったまま、外側の印で戻してはいけない。別々のアリーナの印は、互いに関係しない。
 

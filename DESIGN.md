@@ -215,11 +215,11 @@ Measured on an expression tree of 25 nodes. All are compiled in the same way and
 - All it gains is 20 to 30% in speed. Making indexes faster is better than adding rules for that, since it also helps ordinary arrays.
 - Rewriting the nodes of the compiler itself would mean changing about 80 places, such as those that carry a place around as a pointer.
 
-For small trees numbers of a `u8` are still the smallest. With more than 256 nodes, or nodes of very different sizes, use `ref` (chapter 28).
+For small trees numbers of a `u8` are still the smallest. With more than 256 nodes, or nodes of very different sizes, use `Shared` (chapter 28).
 
 ### Arenas and a heap for the trees of the compiler (rejected)
 
-The aim was a compiler whose trees need no `unsafe`. In the arena proposal, `arena tree { types }` declares nodes that live and go together, `new` makes one, `ref T` leads to it, and `tree.clear()` throws all of them away; the checker refuses what is used afterwards. It was tried out in the Rust version.
+The aim was a compiler whose trees need no `unsafe`. In the arena proposal, `arena tree { types }` declares nodes that live and go together, `new` makes one, `Shared<T>` leads to it, and `tree.clear()` throws all of them away; the checker refuses what is used afterwards. It was tried out in the Rust version.
 
 **It is not added.** The rules are too many for what they give. What the trees are made with now is in chapter 28.
 
@@ -278,12 +278,12 @@ A copy of a `[]mut` writes to the same place as the original. As long as copies 
 | How to end that | Follow every copy; no copies | No copies: it moves, as an owned value does. Then there are never two, and nothing has to be followed. It is what people know from Rust |
 | Behind `&` and in a `[]S` | It can still be written through; only read | Only read. `&` says that nothing changes, and now that holds for what is behind it as well |
 | `let t: []mut u8 = s` | Lends; moves | Moves, with the type and without. To lend a part or all of it there is `s[..]` |
-| In a node | Only read, as many a `ref` leads there; like in a global variable | Like in a global variable. Three places in the compiler needed `[..]`; read only would have stopped nine, and they would have needed another way to write |
+| In a node | Only read, as many a `Shared` leads there; like in a global variable | Like in a global variable. Three places in the compiler needed `[..]`; read only would have stopped nine, and they would have needed another way to write |
 | A function that cuts one in two halves that are both written | Now; later | Later. Nothing in this repository needs it, and the compiler would have to be told that the halves do not overlap |
 
-## 28. Nodes: `new` and `ref` (decided)
+## 28. Nodes: `new` and `Shared` (decided)
 
-The trees of the compiler were linked by `*T` in files with `unsafe`. Two kinds of mistakes pass there: to take a node for one of another variant, and to use one whose memory was given back. `ref` ends the first. The second stays, see below.
+The trees of the compiler were linked by `*T` in files with `unsafe`. Two kinds of mistakes pass there: to take a node for one of another variant, and to use one whose memory was given back. `Shared` ends the first. The second stays, see below.
 
 | Question | Compared | Taken, and why |
 |---|---|---|
@@ -293,9 +293,9 @@ The trees of the compiler were linked by `*T` in files with `unsafe`. Two kinds 
 | Changing what is in a node | Marked in the definition; `&mut` in the pattern | `&mut`, as in every other `match` |
 | Changing the variant | A special way to write it; making a new node | A new node. Then a name for what is in a node is always right, and hardly any check is needed |
 | Names in alternatives with `\|` | Not at all; if the place and the type are the same | If they are the same. Without it each variant needs an arm of its own, which was 367 bytes more in a part of `ku-gen`. It holds for every `enum`, not only for nodes |
-| Which node a `ref` leads to | Followed from variable to variable; not at all | Not at all: all nodes of a type are one global variable for the check. The only things that can turn are `enum` values in nodes |
+| Which node a `Shared` leads to | Followed from variable to variable; not at all | Not at all: all nodes of a type are one global variable for the check. The only things that can turn are `enum` values in nodes |
 
-**What is still open.** That nobody uses what was given back is not checked. For that a type could own the memory and be named behind `new` in place of the function. What is written with `new` and `ref` would stay as it is, as only the end of the definition changes. It was tried out and is not part of this.
+**What is still open.** That nobody uses what was given back is not checked. For that a type could own the memory and be named behind `new` in place of the function. What is written with `new` and `Shared` would stay as it is, as only the end of the definition changes. It was tried out and is not part of this.
 
 **The trees of the compiler.** They are nodes in every stage now, and so are the events of `ku-borrow` and the instructions of `ku-gen2`. The code for programs stayed the same, except that in the very largest functions `ku-opt` may inline a call more or less, as it stops by the memory in use. A mistake with memory can pass unseen in 23 short files in place of 57:
 
@@ -326,14 +326,14 @@ pub fn stay(m: Mark) { let Mark(_, _) = m }
 
 At first a mark knew only how far to go back, two bytes. The stages grew by 87 bytes together, and compiling the compiler takes 0.3% more cycles, mostly for the sources that were added. The least memory left went from 4,406 to 4,266 bytes in `ku-parse`; what comes out is the same.
 
-**A `ref` that is used after its memory went.** Inside of one function the compiler finds it (`LANGUAGE.md`, 28, rule 10). It is there to find common mistakes, not to promise that there are none. It found one place in `ku-gen2` itself: the memory of what had been noted about the registers was given back, and read once more right after that. It did no harm, as nothing was put there in between.
+**A `Shared` that is used after its memory went.** Inside of one function the compiler finds it (`LANGUAGE.md`, 28, rule 10). It is there to find common mistakes, not to promise that there are none. It found one place in `ku-gen2` itself: the memory of what had been noted about the registers was given back, and read once more right after that. It did no harm, as nothing was put there in between.
 
 | Question | Compared | Taken, and why |
 |---|---|---|
 | How the compiler learns that nodes go with a value | It knows the library; the type says it | The type: `own struct Mark { ... } drop back from take`. So an arena that a program writes itself can say the same, as `mem.ku` does |
 | Which nodes go with a mark | All that were made since; those from the same memory | Those from the same memory: what gives it calls the function that the mark names, and has to do with the same global arena. Otherwise the mark of one arena would forbid the nodes of another |
-| What a `ref` from a function or out of a node counts as | As old as what was handed in; as new | As new. The other would need to know of each function which `ref` its result may be, and one that was missed would be a mistake that nobody tells. What is right and refused can be written with the `ref` taken before the mark |
-| A node in another arena that leads into this one | It counts by itself; with all that its fields lead to by their types | With all. Otherwise a new node could carry a `ref` past the end of the mark. A node just made counts by itself until it gets a `ref` from the time of the mark, as some functions make an empty one and hand it back |
+| What a `Shared` from a function or out of a node counts as | As old as what was handed in; as new | As new. The other would need to know of each function which `Shared` its result may be, and one that was missed would be a mistake that nobody tells. What is right and refused can be written with the `Shared` taken before the mark |
+| A node in another arena that leads into this one | It counts by itself; with all that its fields lead to by their types | With all. Otherwise a new node could carry a `Shared` past the end of the mark. A node just made counts by itself until it gets a `Shared` from the time of the mark, as some functions make an empty one and hand it back |
 | A mark of an arena that is a parameter | Not looked at; taken for any arena | Not looked at. Who hands over an arena mostly has a second one for a short time, and then all nodes of the first would be refused |
 | How far to look | One function; all of the program | One function. That is where marks are held, and the ku version has no room for more. `LANGUAGE.md` lists what gets past |
 | A mark that a function gets | It stays; it goes; what that function does | What it does: if it comes to the one that gives back, the mark went |
@@ -368,7 +368,7 @@ Written with each `new`, a trial took 1% more cycles than with the type, and as 
 
 The same programs come out of the same sources, to the byte. The code of all stages grew by 0.4%. A mark takes four bytes in place of two, as it knows its arena. Compiling the same sources takes 1.0% more cycles with `-O2` and 1.1% with `-O0`. The least memory left went from 5,003 to 4,678 bytes in `ku-parse` and from 5,289 to 5,041 in `ku-gen2`.
 
-What is left gives memory and takes it back (`mem.ku`, the `room.ku` of the stages), keeps the process going (`next.ku`, `catch.ku`), hands over what lies in memory (`image.ku`, `raw.ku`), packs what is known at a label (`known.ku`), and takes a node for what it is made of. The last is for the trees with types and the instructions, which are not an `enum`: a variant of its own for each kind took 3KB more in `ku-parse`, which does not have them. There each kind is a type of its own that begins with the same fields, and one line in `fr.ku`, `kinds.ku` or `ins.ku` makes a `ref` to the one into a `ref` to the other. It becomes no code at all. Whether the kind is right is not checked, but it can be seen where that is taken on trust: at about 200 places with a name like `fr.as_call`.
+What is left gives memory and takes it back (`mem.ku`, the `room.ku` of the stages), keeps the process going (`next.ku`, `catch.ku`), hands over what lies in memory (`image.ku`, `raw.ku`), packs what is known at a label (`known.ku`), and takes a node for what it is made of. The last is for the trees with types and the instructions, which are not an `enum`: a variant of its own for each kind took 3KB more in `ku-parse`, which does not have them. There each kind is a type of its own that begins with the same fields, and one line in `fr.ku`, `kinds.ku` or `ins.ku` makes a `Shared` to the one into a `Shared` to the other. It becomes no code at all. Whether the kind is right is not checked, but it can be seen where that is taken on trust: at about 200 places with a name like `fr.as_call`.
 
 This is what it costs:
 

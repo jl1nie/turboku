@@ -56,7 +56,7 @@ fn area(s: *Shape) -> u16 {
 | `(A, B)` | A tuple of two to four values (chapter 21) |
 | `fn(u8) -> bool` | A function as a value (chapter 14) |
 | `enum` | One of several shapes (chapter 6) |
-| `ref T` | Leads to a node that `new` has made (chapter 28) |
+| `Shared<T>` | Leads to a node that `new` has made (chapter 28) |
 
 Integers have these widths on every machine, `usize` excepted. The width of a pointer and of `usize`, and the size and layout of the other types, are decided per target (for the 6809, chapter 3 of `ABI-6809.md`). `sizeof(T)` is the size on the target being compiled for. It can stand in a constant, also when `T` is declared further down. A constant or a size that is needed to know itself is an error.
 
@@ -105,7 +105,7 @@ let half = n / 2       // the same type as n
 A variable declared without a value **must have been given one before it is used, on every path**. Reading something that only one side of a branch has set is the error `'x' may have no value yet`. `Option<*T>` is no different: to start with `None`, write `= None`. There are three exceptions.
 
 - Global variables start filled with zeros (`None` for an `Option`).
-- Arrays, and structs that contain arrays, are filled element by element, so they are not checked. In them, slices, enums and `bool`s start as in a global variable: an empty slice, the first variant (`None` for an `Option`), `false`. Numbers are not set; what they are is undefined. Where the first variant holds a pointer, a `ref` or a function, there is no such start, and leaving out the first value is an error, for a global variable too. Arrays of owned values are checked.
+- Arrays, and structs that contain arrays, are filled element by element, so they are not checked. In them, slices, enums and `bool`s start as in a global variable: an empty slice, the first variant (`None` for an `Option`), `false`. Numbers are not set; what they are is undefined. Where the first variant holds a pointer, a `Shared` or a function, there is no such start, and leaving out the first value is an error, for a global variable too. Arrays of owned values are checked.
 - Lists start empty.
 
 The address of a local variable (`&x`, `&x.n`, a slice of a local array) **cannot be used once the function has ended**. Returning it, or storing it in a global variable, is an error. The compiler follows the address through other variables, structs and functions (chapter 26).
@@ -180,7 +180,7 @@ Precedence, strongest first: `f(x) a[i] s.f p.* e? as` → `- ~ ! &` → `* / %`
 
 Comparison is weaker than `&` and `|`, so unlike in C, `x & 2 == 0` means what it says. Comparisons cannot be chained.
 
-`<`, `<=`, `>` and `>=` are for integers and for addresses (`*T`). A `bool`, an enum, a `ref` and a function are only equal or not.
+`<`, `<=`, `>` and `>=` are for integers and for addresses (`*T`). A `bool`, an enum, a `Shared` and a function are only equal or not.
 
 ### `if`, `match`, blocks and `loop` as values
 
@@ -645,8 +645,8 @@ For memory to be safe there are nine things to remember. For everything else in 
 | 5 | `&T` lends for reading, `&mut T` for changing | 13 |
 | 6 | `&n` in a pattern is for an enum in your own variable and for what is in a node. Elsewhere take a copy and put the changed value back | 6 |
 | 7 | What a pointer leads to, and an `unsafe fn`, is only for a file that begins with `unsafe` | 26 |
-| 8 | `new` makes a node and a `ref` leads to it. It never becomes another variant | 28 |
-| 9 | Once a mark went, a `ref` that was got while it was held is not used | 28 |
+| 8 | `new` makes a node and a `Shared` leads to it. It never becomes another variant | 28 |
+| 9 | Once a mark went, a `Shared` that was got while it was held is not used | 28 |
 
 ### Rules
 
@@ -755,7 +755,7 @@ The address is that of the call at the place that failed. Compare it with the ou
 
 Compiling with `ku -R` (`--no-range-checks` in the Rust version) removes the checks from all files. It is separate from the levels and applies only when written. In a program made this way, anything may happen on a read or write out of range. Mistakes that can be seen at compile time are still errors.
 
-## 28. Nodes: `new` and `ref`
+## 28. Nodes: `new` and `Shared`
 
 Trees and lists, whose parts lead to one another and of which each takes only the memory it needs, can be written in a file without `unsafe`. The parts are called nodes here.
 
@@ -764,12 +764,12 @@ use room
 enum Ex {
     line: u16                   // all of them have this
     Num(u16)
-    Name(ref Var)
-    Bin(u8, ref Ex, ref Ex)
+    Name(Shared<Var>)
+    Bin(u8, Shared<Ex>, Shared<Ex>)
 } new room.take
-struct Var { value: u16, uses: u8, next: Option<ref Var> } new room.take
+struct Var { value: u16, uses: u8, next: Option<Shared<Var>> } new room.take
 
-fn value(e: ref Ex) -> u16 {
+fn value(e: Shared<Ex>) -> u16 {
     match e {
         Num(n) => return n
         Name(v) => {
@@ -779,7 +779,7 @@ fn value(e: ref Ex) -> u16 {
         Bin(_, a, b) => return value(a) + value(b)
     }
 }
-fn sum(line: u16, a: u16, v: ref Var) -> ref Ex {
+fn sum(line: u16, a: u16, v: Shared<Var>) -> Shared<Ex> {
     return new Bin(line, '+', new Num(line, a), new Name(line, v))
 }
 ```
@@ -787,15 +787,15 @@ fn sum(line: u16, a: u16, v: ref Var) -> ref Ex {
 ### Rules
 
 1. **A `struct` or `enum` whose definition ends in `new` and the name of a function is made of nodes.** The function gives the memory: it takes how many bytes are needed and is a `fn(usize) -> *u8`. Such a type can be neither `own` nor have type parameters, and holds nothing that has an owner (chapter 13), because the nodes are thrown away without looking at each.
-2. **A node is only reached by a `ref`.** `ref T` always leads to a node; one that may be missing is an `Option<ref T>`, which is as large as a pointer. The type itself cannot be written for a variable, a parameter, a field or an element, nor behind `*` or in `sizeof`. A `ref` is copied like a number, and any number of them may lead to one node.
-3. **`new Variant(values)` and `new Struct(values)` make a node.** The values are worked out first, from left to right, then the memory is asked for, then they are put there. Each variant takes only what it needs, not as much as the largest. What stands behind is asked of the `ref`: `new Num(1, 3).line`.
+2. **A node is only reached by a `Shared`.** `Shared<T>` always leads to a node; one that may be missing is an `Option<Shared<T>>`, which is as large as a pointer. The type itself cannot be written for a variable, a parameter, a field or an element, nor behind `*` or in `sizeof`. A `Shared` is copied like a number, and any number of them may lead to one node.
+3. **`new Variant(values)` and `new Struct(values)` make a node.** The values are worked out first, from left to right, then the memory is asked for, then they are put there. Each variant takes only what it needs, not as much as the largest. What stands behind is asked of the `Shared`: `new Num(1, 3).line`.
 4. Fields written in front of the variants are in all of them. They come first in `new`, are read and written by name (`e.line = 2`) without asking which variant it is, and do not appear in patterns. Only an `enum` made of nodes can have them.
-5. What is in a variant is reached with `match`, `if let`, `while let` and `let ... else`, as in chapter 6. A plain name gets a copy; `&n` and `&mut n` stand for the value in the node (`Bin(_, &mut a, _) => a = fold(a)`), by whatever `ref` it is reached. Fields of a struct are read and written by name.
-6. A `ref` comes from `new` and from nowhere else. It is not calculated with, put in order, indexed or converted with `as`, and what it leads to is not replaced as a whole. So **a node stays the variant it was made as**, and to change a tree is to put another `ref` in it. `a == b` tells whether both lead to the same node.
-7. An `enum` that is a value in a node (an `Option` too) can become another variant, by way of any `ref` that leads there. So take a copy of what is in it and put the changed value back (chapter 6; `if let Some(a) = c.args { c.args = Some(fold(a)) }`). All nodes of one type are looked at as one global variable (chapter 26): while an enum of integers in a node is named into, nothing may be done that changes an `enum` in a node of that type, also not in the functions called. A `[]mut T` in a node is used like one in a global variable as well (chapter 26, rule 6): `f.events[i] = e` where it is, `f.events[..]` to lend it, `replace` to take it out. That does not depend on how the `ref` was reached: behind a `&T`, too, what a `ref` leads to can be changed.
+5. What is in a variant is reached with `match`, `if let`, `while let` and `let ... else`, as in chapter 6. A plain name gets a copy; `&n` and `&mut n` stand for the value in the node (`Bin(_, &mut a, _) => a = fold(a)`), by whatever `Shared` it is reached. Fields of a struct are read and written by name.
+6. A `Shared` comes from `new` and from nowhere else. It is not calculated with, put in order, indexed or converted with `as`, and what it leads to is not replaced as a whole. So **a node stays the variant it was made as**, and to change a tree is to put another `Shared` in it. `a == b` tells whether both lead to the same node.
+7. An `enum` that is a value in a node (an `Option` too) can become another variant, by way of any `Shared` that leads there. So take a copy of what is in it and put the changed value back (chapter 6; `if let Some(a) = c.args { c.args = Some(fold(a)) }`). All nodes of one type are looked at as one global variable (chapter 26): while an enum of integers in a node is named into, nothing may be done that changes an `enum` in a node of that type, also not in the functions called. A `[]mut T` in a node is used like one in a global variable as well (chapter 26, rule 6): `f.events[i] = e` where it is, `f.events[..]` to lend it, `replace` to take it out. That does not depend on how the `Shared` was reached: behind a `&T`, too, what a `Shared` leads to can be changed.
 8. Nodes stay when the function ends. So the address of a local variable, or a slice of it, is not put into one, and neither is a slice received as a parameter (except in a file with `unsafe`).
 9. `new` is a word of the language only there: in front of a name in an expression, and behind a definition. Elsewhere it can be used as a name. `Shared` is the name of a type that is there from the start, like `Option`: a type of the program with this name comes first.
-10. **An `own struct` whose definition ends in `new` and the name of a function is a mark. Once it went, a `ref` that was got while it was held cannot be used:**
+10. **An `own struct` whose definition ends in `new` and the name of a function is a mark. Once it went, a `Shared` that was got while it was held cannot be used:**
 
 ```
 let m = arena.mark(&trees)
@@ -806,16 +806,16 @@ con.putn(a.line)            // 'm' gives back what 'a' leads to, but that is use
 
 ### The details of marks
 
-- `own struct Mark { ... } drop back from take` says that a value of `Mark`, when it goes, gives back the memory that `take` has given since it was made.
-- The mistake is shown at the line where the `ref` was got. It is one no matter how the mark goes: at the end of its block, by `return`, `break` or `continue`, when its variable gets a new value or is lent with `&mut`, or when a function gets it that comes to the one behind `drop`. A function that does not come there lets the nodes stay, as `arena.stay(m)`.
+- `own struct Mark { ... } drop back new take` says that a value of `Mark`, when it goes, gives back the memory that `take` has given since it was made.
+- The mistake is shown at the line where the `Shared` was got. It is one no matter how the mark goes: at the end of its block, by `return`, `break` or `continue`, when its variable gets a new value or is lent with `&mut`, or when a function gets it that comes to the one behind `drop`. A function that does not come there lets the nodes stay, as `arena.stay(m)`.
 - Only nodes from the same memory count: the function behind the `new` of the node has to come to the one that the mark names, and to change the global variable that was lent when the mark was made (or that the function that made it changes). So a mark of one arena has nothing to do with the nodes of another.
-- "Got" is what `new`, a function or a node gave. That may be an older `ref`, which would still be good; the compiler does not know that. Take such a one before the mark is made, or get it again when the mark went. A copy of a variable is as old as the variable.
-- It is enough that the node leads to such memory by the types of its fields: `b.of.v` would look there. Only a node that this function has just made counts by itself alone, until it gets a `ref` from the time of the mark.
+- "Got" is what `new`, a function or a node gave. That may be an older `Shared`, which would still be good; the compiler does not know that. Take such a one before the mark is made, or get it again when the mark went. A copy of a variable is as old as the variable.
+- It is enough that the node leads to such memory by the types of its fields: `b.of.v` would look there. Only a node that this function has just made counts by itself alone, until it gets a `Shared` from the time of the mark.
 - The function behind `new` gives a `*u8`. A mark cannot have `next`.
 
 ### What gets past the checks
 
-When memory is taken back and given out again, a `ref` that was kept shows what is there now, as if it were still the old node. **Rule 10 finds common mistakes; it does not show that a program has none.** The most usual thing that it does not see is a node that was there before and gets a new one:
+When memory is taken back and given out again, a `Shared` that was kept shows what is there now, as if it were still the old node. **Rule 10 finds common mistakes; it does not show that a program has none.** The most usual thing that it does not see is a node that was there before and gets a new one:
 
 ```
 let list = new Node(1, None)
@@ -826,7 +826,7 @@ arena.back(m)               // nothing is said, but list.next leads to memory th
 
 Lists and trees are often built that way. Then it is up to you that nothing leads there any more when the mark goes.
 
-Neither does it find a `ref` that gets away in between
+Neither does it find a `Shared` that gets away in between
 
 - into a global variable, a struct, a tuple or an array;
 - as a slice of an array in a node, or as the address of a part of it (`&mut n` of a pattern counts, `&a.line as *u16` does not);
@@ -836,7 +836,7 @@ And it does not look at these marks: one that is a parameter, that is in an `Opt
 
 You can rely on the rule where all of this holds. For the core of the language that was proven; for the rest, such as `return`, closures and giving a mark away, there are only tests.
 
-1. Each `ref` is in a local variable, a parameter or a result, or was given to `new`.
+1. Each `Shared` is in a local variable, a parameter or a result, or was given to `new`.
 2. What goes into a field of an older node, or into a global variable, leads only to nodes whose memory has no marks.
 3. Each arena is a global variable that is not passed on, copied, or filled anew, except to the functions of `arena`.
 4. A mark stays in the variable that it was made for, and the one that was made last goes first.

@@ -23,7 +23,7 @@ It fails too when a proof has a gap (`sorry`) or rests on an axiom that was adde
 |---|---|---|---|---|
 | Names for what is inside an enum: while one is used, the enum does not become another variant | chapters 6 and 26 | `Core`, `Names` | `names_safe` in `NamesProof` | `src/borrow.rs`, `self/borrow` |
 | Slices do not outlive what they look at | chapter 26, rules 2 and 4, `from` | `Life` | `life_safe` in `LifeProof` | the same |
-| A `ref` is not used when its memory was given back | chapter 28 | `Refs` | `fixed_safe` in `RefsProof` | the same |
+| A `Shared` is not used when its memory was given back | chapter 28 | `Refs` | `fixed_safe` in `RefsProof` | the same |
 | A range check that is left out would never have failed | chapter 27 | `Range` | `range_safe` in `RangeProof` | `src/bounds.rs`, `self/lower/src/bounds.ku` |
 
 Each model has three parts: what a program is, what happens when it runs (with a result `bad` for what must not happen), and the check, a function that says yes or no. The theorem says that a program for which the check says yes never comes to `bad`.
@@ -37,7 +37,7 @@ A hole may still be in anything that stands here. Such things were only tried wi
 - **All of them:** the machine code, the optimizer, the library, files with `unsafe`, running out of stack.
 - **Names in enums:** nodes; enums of numbers alone, which may be named anywhere; which element of an array and which field of a struct it is; `return`, `?` and `break`; moving values that have an owner. The model is stricter than the compilers in how long a name counts as used (to the end of its block) and in what is remembered of a view in a local variable. The compilers are stricter about closures, which do not store a view in a variable from outside.
 - **Slices:** changing the original while it is viewed, closures, names in patterns, `replace`, values with owners and `drop`, nodes, fields told apart.
-- **`ref`:** it holds only if what goes into a node that was there before, or into a global variable, leads to no memory that is given back. The compilers do not refuse the rest, and chapter 28 says what they may miss; for that reason `arena.mark` is an `unsafe fn` (chapter 26), and the examples begin with `unsafe`. Not in the model: `return` and `break`, giving a mark away early or to a function, a `ref` in a struct or array, closures, names and slices of what is in a node.
+- **`Shared`:** it holds only if what goes into a node that was there before, or into a global variable, leads to no memory that is given back. The compilers do not refuse the rest, and chapter 28 says what they may miss; for that reason `arena.mark` is an `unsafe fn` (chapter 26), and the examples begin with `unsafe`. Not in the model: `return` and `break`, giving a mark away early or to a function, a `Shared` in a struct or array, closures, names and slices of what is in a node.
 - **Range checks:** it is the way the ku version works it out, with its 16 bits. The Rust version has the same rules, but counts with more bits. Not in the model: `u8` and `i8`, `&`, `>>` and conversions, `for` with its range, `match`, the ranges of parameters. What holds at the start of every turn of a loop is given, not found.
 
 ## The examples
