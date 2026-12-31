@@ -920,6 +920,8 @@ fn argument() -> ref Arg {
     let u = ex(load.byte())
     let a = new Arg(None, None, was, top, how(u), views(u) && u & (KIND | TO_READ) != SLICE | TO_READ, u & TURNS != 0, passed, None)
     if pointer(u) { lent_to_it(a, u) }
+    // Who gets it may write through the slices in it, also when it is only lent to be read.
+    if a.how == event.SEEN { a.how = event.AS_IT_WAS }
     // Of what is lent only the address was taken: it counts from the call on.
     if a.from != top && !(pointer(u) && made) {
         let v = named(was, a.how)

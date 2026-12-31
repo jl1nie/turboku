@@ -1935,3 +1935,62 @@ fn main() {
     let q = &a[0]
     print("{p.v[0]}{q.v[0]}")
 }
+# 26.3 読むために貸しても、中の []mut が見る元は、その呼び出しで変わったことになる
+! 7 borrow
+struct S { n: u8, v: []mut u8 }
+fn see(s: &S) { s.v[0] = 1 }
+fn main() {
+    var x: [2]u8
+    var s = S(0, x[..])
+    let k: []u8 = s.v
+    see(&s)
+    print("{k[0]}")
+}
+! 9 borrow
+struct S { n: u8, v: []mut u8 }
+fn see(w: []S) { w[0].v[0] = 1 }
+fn main() {
+    var x: [2]u8
+    var a: [1]S
+    a[0] = S(0, x[..])
+    let w: []S = a[..]
+    let k: []u8 = w[0].v
+    see(w)
+    print("{k[0]}")
+}
+! 11 borrow
+enum E { N(u16), P([]mut u8) }
+struct S { n: u8, v: []mut E }
+var b: [4]u8
+fn turn(s: &S) { s.v[0] = P(b[..]) }
+fn main() {
+    var x: [2]E
+    x[0] = N(1)
+    var a: [1]S
+    a[0] = S(0, x[..])
+    let w: []S = a[..]
+    if let N(&mut n) = x[0] { turn(&w[0])
+        n = 0x9000
+    }
+}
+# 26.3 使い終わったビューや、[]mut の無いものなら、読むために貸せる
+= 7 1 7 7
+struct S { n: u8, v: []mut u8 }
+struct R { n: u8, v: []u8 }
+fn see(s: &S) { s.v[0] = 1 }
+fn read(r: &R) -> u8 { return r.v[0] }
+fn main() {
+    var x: [2]u8
+    x[0] = 7
+    var s = S(0, x[..])
+    let k: []u8 = s.v
+    print("{k[0]} ")
+    see(&s)
+    let j: []u8 = s.v
+    print("{j[0]} ")
+    var y: [2]u8
+    y[0] = 7
+    let r = R(0, y[..])
+    let i = r.v
+    print("{read(&r)} {i[0]}")
+}
