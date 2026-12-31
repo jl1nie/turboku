@@ -118,7 +118,7 @@ enum Result<T, E> { Ok(T), Err(E) }       // built in
 struct Pair<A, B> { a: A, b: B }
 ```
 
-- A value is made with `Shape.Rect(6, 7)`. If only one enum has a variant of that name, `Rect(6, 7)` is enough. For a struct, `Point(3, 4)`.
+- A value is made with `Shape.Rect(6, 7)`. If only one enum has a variant of that name, `Rect(6, 7)` is enough. If a constant of the file has the same name, the name alone is the constant, and the variant is written `Shape.Rect`, in patterns too. For a struct, `Point(3, 4)`.
 - `match` is **checked for missing cases at compile time**. For an enum, every variant or `_` is needed. For an integer, `_` is needed (unless, for example, all 256 values of a `u8` are written). It is an error to write the same value or variant twice, to write `_` twice or next to a `|`, and to write `_` as well as every variant of an enum. `_` may stand before other patterns.
 - Patterns are `Circle(r)`, `Circle(_)`, `Dot | Circle`, and for integers `0`, `1 | 2`, or the name of a constant. Alternatives can name values if all of them give the same names to values of the same type in the same place, that is, with values of the same types before them: `Add(a, b) | Sub(a, b, _)`. If one of the names takes an owned value (chapter 13), the owned values that are left without a name have to be the same, at the same place, in all of them too, since they are cleaned up where the arm begins; where they differ, write an arm for each.
 - **Only types are generic.** All that happens per type is deciding the size and where the tag is, so no machine code is added. Generic functions are left for later; there will be no traits.
@@ -168,7 +168,7 @@ for p in &pool { if let Num(n) = p.is { p.is = Num(n + 1) } }
 
 Notes:
 
-- "Your own variable" includes its fields and elements; in a closure it is one of the closure. A global variable, a parameter, a slice, what a pointer leads to (the `p` of `for p in &x` too) and an enum in a field of a node are "elsewhere".
+- "Your own variable" includes its fields and elements; in a closure it is one of the closure. A parameter that is received by value is a variable of the function, so it counts as your own. A global variable, a parameter that borrows (`&T`, `&mut T`), a slice, what a pointer leads to (the `p` of `for p in &x` too) and an enum in a field of a node are "elsewhere".
 - An enum that has nothing but integers in all its variants can be named into wherever it is, as no memory breaks whatever it becomes. A file in a global variable (`disk` above) is one. Structs and arrays of integers count too; a `bool`, a slice, a pointer or another enum is not an integer.
 - To put an owned value back, it is taken out with `replace`.
 
@@ -264,7 +264,7 @@ You can also write `close(f)` yourself. A value given away is not closed twice. 
 3. A parameter that borrows is written `&T` to read and `&mut T` to change. These can be written **only for parameters**. The caller writes `read(&f)` for both; if `f` is a `let` variable it cannot be lent to a `&mut T`. Inside, `f` stands for the thing itself: with `&mut`, `f.pos += 1` changes the caller's value; with `&` it is an error. Lending it again follows the same rule (what was borrowed with `&` cannot be lent to a `&mut`). It cannot be kept, returned or given away. This works for types that are not owned, too. An array of owned values can only be lent as a whole or by element: `x[..]` is an error.
 4. A value cannot be taken straight out of a field, an array element, a global variable, or through a pointer. Swap it with **`replace(place, new value)`** and receive the old value.
 5. A struct is taken apart with `let File(id, _) = f`. When `match` names a value, the value moves to that name. With `Some(_)` it does not move. `let _ = f` takes the value and cleans it up at once.
-6. A variable given away on only one side of a branch cannot be used after the branches meet. A variable from outside a loop can be given away inside it only if that turn leaves the loop or gives the variable a new value.
+6. A variable given away on only one side of a branch cannot be used after the branches meet. On the side that kept it, it is cleaned up where the `if` or `match` ends. A variable from outside a loop can be given away inside it only if that turn leaves the loop or gives the variable a new value.
 7. A variable that is given away cannot be used again in the same expression (`g(f, read(&f))` is an error; use two lines). The parts of an expression are worked out from left to right (chapter 7), and what a part has given away or lent stays so until the call that gets it. A block in a later part may neither give such a variable away nor put a new value into it: `see(&f, { close(f); 1 })` and `g(f, { f = open(n); 1 })` are errors. Do that in a line before.
 8. An `own struct` must name the function that cleans it up with `drop name`. That function must be in the same file and take exactly one value of the type. Its result is thrown away (it cannot return an owned value). The type cannot have type parameters.
 9. **A value still held when its variable goes out of scope is cleaned up by that function.** It does not matter whether the scope is left by the end of the block, `return`, `?`, `let ... else`, `break` or `continue`. The order is the reverse of the order of creation. When one value contains several, they go in the order of the fields or elements. In `if let Some(f) = open(n) && small(&f) { A } else { B }` the scope of `f` is the conditions after it and `A`: if `small` is false, `f` is closed before `B`. If several `let` have taken something by then, it goes in the reverse order here as well, and in a `while` before the loop is left. If the value was in a variable, that variable cannot be used in `B`, as it may have been given away (rule 6). The same holds for a parameter taken by value: give a file to `fn f(x: File) {}` and it is closed there.
@@ -721,7 +721,7 @@ The address is that of the call at the place that failed. Compare it with the ou
 1. In an ordinary file the checks are made at every level of optimization. `-O2` does not remove them.
 2. Where the compiler can tell that it is within the range, there is no check.
 3. In a file that starts with `unsafe` there are no checks.
-4. What is known at compile time to be out of range (`a[8]`, `a[..9]`, `a[5..3]`) is an error before anything runs.
+4. What is known at compile time to be out of range (`a[8]`, `a[..9]`, `a[5..3]`) is an error before anything runs. It is known if it is made of numbers, `const`s, the `.len` of an array and calculations with these alone. With a variable (`let` or `var`) or a call in it, the program stops when it gets there, even if there is only one value it can have.
 
 `s[i]` needs `i < s.len`; `s[a..b]` needs `a <= b` and `b <= s.len`. A negative index of type `i8` or `i16` counts as outside. For a list, the comparison is with the number of elements in it now, not with how many it can hold. In an empty slice `&s[0]` is outside too, so make sure the length is not 0 before giving the address to the OS. Numbers in an array that have not been set are not noticed (chapter 5).
 
