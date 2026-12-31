@@ -1,0 +1,286 @@
+use arena
+use mem
+fn begin() { }
+fn over() { }
+var bad: bool
+%%
+### self|slice|var
+enum E_@ { A([]u8), B([2]u8) }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = E_@.B(ar)
+ match y { E_@.B(ref n) => { y = E_@.A(n[..]) }, E_@.A(s) => { } }
+ match y { E_@.A(s) => { out_@ = s[0] }, E_@.B(n) => { } } }
+### self|slice|field
+enum E_@ { A([]u8), B([2]u8) }
+struct S_@ { e: E_@, v: u8 }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = S_@(E_@.B(ar), 1)
+ match y.e { E_@.B(ref n) => { y.e = E_@.A(n[..]) }, E_@.A(s) => { } }
+ match y.e { E_@.A(s) => { out_@ = s[0] }, E_@.B(n) => { } } }
+### self|slice|elem
+enum E_@ { A([]u8), B([2]u8) }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y: [2]E_@
+ y[0] = E_@.B(ar)
+ match y[0] { E_@.B(ref n) => { y[0] = E_@.A(n[..]) }, E_@.A(s) => { } }
+ match y[0] { E_@.A(s) => { out_@ = s[0] }, E_@.B(n) => { } } }
+### self|slice|whole
+enum E_@ { A([]u8), B([2]u8) }
+struct S_@ { e: E_@, v: u8 }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = S_@(E_@.B(ar), 1)
+ match y.e { E_@.B(ref n) => { y = S_@(E_@.A(n[..]), 2) }, E_@.A(s) => { } }
+ match y.e { E_@.A(s) => { out_@ = s[0] }, E_@.B(n) => { } } }
+### self|slice|replace
+enum E_@ { A([]u8), B([2]u8) }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = E_@.B(ar)
+ match y { E_@.B(ref n) => { let o = replace(&mut y, E_@.A(n[..])) }, E_@.A(s) => { } }
+ match y { E_@.A(s) => { out_@ = s[0] }, E_@.B(n) => { } } }
+### self|slice|replfield
+enum E_@ { A([]u8), B([2]u8) }
+struct S_@ { e: E_@, v: u8 }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = S_@(E_@.B(ar), 1)
+ match y.e { E_@.B(ref n) => { let o = replace(&mut y.e, E_@.A(n[..])) }, E_@.A(s) => { } }
+ match y.e { E_@.A(s) => { out_@ = s[0] }, E_@.B(n) => { } } }
+### self|slice|result
+enum E_@ { A([]u8), B([2]u8) }
+fn mk_@(n: []u8) -> E_@ { var ar: [2]u8
+ return E_@.A(n) }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = E_@.B(ar)
+ match y { E_@.B(ref n) => { y = mk_@(n[..]) }, E_@.A(s) => { } }
+ match y { E_@.A(s) => { out_@ = s[0] }, E_@.B(n) => { } } }
+### self|slice|closure
+enum E_@ { A([]u8), B([2]u8) }
+fn run_@(f: &fn()) { f() }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = E_@.B(ar)
+ match y { E_@.B(ref n) => { run_@(|| { y = E_@.A(n[..]) }) }, E_@.A(s) => { } }
+ match y { E_@.A(s) => { out_@ = s[0] }, E_@.B(n) => { } } }
+### self|slice|later
+enum E_@ { A([]u8), B([2]u8) }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = E_@.B(ar)
+ match y { E_@.B(ref n) => { let t = E_@.A(n[..]); y = t }, E_@.A(s) => { } }
+ match y { E_@.A(s) => { out_@ = s[0] }, E_@.B(n) => { } } }
+### self|one|var
+enum E_@ { A(&u8), B(u8, u32) }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = E_@.B(1, 2)
+ match y { E_@.B(ref n, k) => { y = E_@.A(n) }, E_@.A(s) => { } }
+ match y { E_@.A(s) => { out_@ = s.* }, E_@.B(n, k) => { } } }
+### self|one|field
+enum E_@ { A(&u8), B(u8, u32) }
+struct S_@ { e: E_@, v: u8 }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = S_@(E_@.B(1, 2), 1)
+ match y.e { E_@.B(ref n, k) => { y.e = E_@.A(n) }, E_@.A(s) => { } }
+ match y.e { E_@.A(s) => { out_@ = s.* }, E_@.B(n, k) => { } } }
+### self|one|elem
+enum E_@ { A(&u8), B(u8, u32) }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y: [2]E_@
+ y[0] = E_@.B(1, 2)
+ match y[0] { E_@.B(ref n, k) => { y[0] = E_@.A(n) }, E_@.A(s) => { } }
+ match y[0] { E_@.A(s) => { out_@ = s.* }, E_@.B(n, k) => { } } }
+### self|one|whole
+enum E_@ { A(&u8), B(u8, u32) }
+struct S_@ { e: E_@, v: u8 }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = S_@(E_@.B(1, 2), 1)
+ match y.e { E_@.B(ref n, k) => { y = S_@(E_@.A(n), 2) }, E_@.A(s) => { } }
+ match y.e { E_@.A(s) => { out_@ = s.* }, E_@.B(n, k) => { } } }
+### self|one|replace
+enum E_@ { A(&u8), B(u8, u32) }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = E_@.B(1, 2)
+ match y { E_@.B(ref n, k) => { let o = replace(&mut y, E_@.A(n)) }, E_@.A(s) => { } }
+ match y { E_@.A(s) => { out_@ = s.* }, E_@.B(n, k) => { } } }
+### self|one|replfield
+enum E_@ { A(&u8), B(u8, u32) }
+struct S_@ { e: E_@, v: u8 }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = S_@(E_@.B(1, 2), 1)
+ match y.e { E_@.B(ref n, k) => { let o = replace(&mut y.e, E_@.A(n)) }, E_@.A(s) => { } }
+ match y.e { E_@.A(s) => { out_@ = s.* }, E_@.B(n, k) => { } } }
+### self|one|result
+enum E_@ { A(&u8), B(u8, u32) }
+fn mk_@(n: &u8) -> E_@ { var ar: [2]u8
+ return E_@.A(n) }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = E_@.B(1, 2)
+ match y { E_@.B(ref n, k) => { y = mk_@(n) }, E_@.A(s) => { } }
+ match y { E_@.A(s) => { out_@ = s.* }, E_@.B(n, k) => { } } }
+### self|one|closure
+enum E_@ { A(&u8), B(u8, u32) }
+fn run_@(f: &fn()) { f() }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = E_@.B(1, 2)
+ match y { E_@.B(ref n, k) => { run_@(|| { y = E_@.A(n) }) }, E_@.A(s) => { } }
+ match y { E_@.A(s) => { out_@ = s.* }, E_@.B(n, k) => { } } }
+### self|one|later
+enum E_@ { A(&u8), B(u8, u32) }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = E_@.B(1, 2)
+ match y { E_@.B(ref n, k) => { let t = E_@.A(n); y = t }, E_@.A(s) => { } }
+ match y { E_@.A(s) => { out_@ = s.* }, E_@.B(n, k) => { } } }
+### self|same|var
+enum E_@ { A([]u8, [2]u8), B }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = E_@.A("ab", ar)
+ match y { E_@.A(q, ref n) => { y = E_@.A(n[..], ar) }, E_@.B => { } }
+ match y { E_@.A(s, m) => { out_@ = s[0] }, E_@.B => { } } }
+### self|same|field
+enum E_@ { A([]u8, [2]u8), B }
+struct S_@ { e: E_@, v: u8 }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = S_@(E_@.A("ab", ar), 1)
+ match y.e { E_@.A(q, ref n) => { y.e = E_@.A(n[..], ar) }, E_@.B => { } }
+ match y.e { E_@.A(s, m) => { out_@ = s[0] }, E_@.B => { } } }
+### self|same|elem
+enum E_@ { A([]u8, [2]u8), B }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y: [2]E_@
+ y[0] = E_@.A("ab", ar)
+ match y[0] { E_@.A(q, ref n) => { y[0] = E_@.A(n[..], ar) }, E_@.B => { } }
+ match y[0] { E_@.A(s, m) => { out_@ = s[0] }, E_@.B => { } } }
+### self|same|whole
+enum E_@ { A([]u8, [2]u8), B }
+struct S_@ { e: E_@, v: u8 }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = S_@(E_@.A("ab", ar), 1)
+ match y.e { E_@.A(q, ref n) => { y = S_@(E_@.A(n[..], ar), 2) }, E_@.B => { } }
+ match y.e { E_@.A(s, m) => { out_@ = s[0] }, E_@.B => { } } }
+### self|same|replace
+enum E_@ { A([]u8, [2]u8), B }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = E_@.A("ab", ar)
+ match y { E_@.A(q, ref n) => { let o = replace(&mut y, E_@.A(n[..], ar)) }, E_@.B => { } }
+ match y { E_@.A(s, m) => { out_@ = s[0] }, E_@.B => { } } }
+### self|same|replfield
+enum E_@ { A([]u8, [2]u8), B }
+struct S_@ { e: E_@, v: u8 }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = S_@(E_@.A("ab", ar), 1)
+ match y.e { E_@.A(q, ref n) => { let o = replace(&mut y.e, E_@.A(n[..], ar)) }, E_@.B => { } }
+ match y.e { E_@.A(s, m) => { out_@ = s[0] }, E_@.B => { } } }
+### self|same|result
+enum E_@ { A([]u8, [2]u8), B }
+fn mk_@(n: []u8) -> E_@ { var ar: [2]u8
+ return E_@.A(n, ar) }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = E_@.A("ab", ar)
+ match y { E_@.A(q, ref n) => { y = mk_@(n[..]) }, E_@.B => { } }
+ match y { E_@.A(s, m) => { out_@ = s[0] }, E_@.B => { } } }
+### self|same|closure
+enum E_@ { A([]u8, [2]u8), B }
+fn run_@(f: &fn()) { f() }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = E_@.A("ab", ar)
+ match y { E_@.A(q, ref n) => { run_@(|| { y = E_@.A(n[..], ar) }) }, E_@.B => { } }
+ match y { E_@.A(s, m) => { out_@ = s[0] }, E_@.B => { } } }
+### self|same|later
+enum E_@ { A([]u8, [2]u8), B }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = E_@.A("ab", ar)
+ match y { E_@.A(q, ref n) => { let t = E_@.A(n[..], ar); y = t }, E_@.B => { } }
+ match y { E_@.A(s, m) => { out_@ = s[0] }, E_@.B => { } } }
+### self|other|var
+enum E_@ { A([]u8, [2]u8), B, C([]u8) }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = E_@.A("ab", ar)
+ match y { E_@.A(q, ref n) => { y = E_@.C(n[..]) }, E_@.B => { }, E_@.C(s) => { } }
+ match y { E_@.C(s) => { out_@ = s[0] }, E_@.A(q, m) => { }, E_@.B => { } } }
+### self|other|field
+enum E_@ { A([]u8, [2]u8), B, C([]u8) }
+struct S_@ { e: E_@, v: u8 }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = S_@(E_@.A("ab", ar), 1)
+ match y.e { E_@.A(q, ref n) => { y.e = E_@.C(n[..]) }, E_@.B => { }, E_@.C(s) => { } }
+ match y.e { E_@.C(s) => { out_@ = s[0] }, E_@.A(q, m) => { }, E_@.B => { } } }
+### self|other|elem
+enum E_@ { A([]u8, [2]u8), B, C([]u8) }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y: [2]E_@
+ y[0] = E_@.A("ab", ar)
+ match y[0] { E_@.A(q, ref n) => { y[0] = E_@.C(n[..]) }, E_@.B => { }, E_@.C(s) => { } }
+ match y[0] { E_@.C(s) => { out_@ = s[0] }, E_@.A(q, m) => { }, E_@.B => { } } }
+### self|other|whole
+enum E_@ { A([]u8, [2]u8), B, C([]u8) }
+struct S_@ { e: E_@, v: u8 }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = S_@(E_@.A("ab", ar), 1)
+ match y.e { E_@.A(q, ref n) => { y = S_@(E_@.C(n[..]), 2) }, E_@.B => { }, E_@.C(s) => { } }
+ match y.e { E_@.C(s) => { out_@ = s[0] }, E_@.A(q, m) => { }, E_@.B => { } } }
+### self|other|replace
+enum E_@ { A([]u8, [2]u8), B, C([]u8) }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = E_@.A("ab", ar)
+ match y { E_@.A(q, ref n) => { let o = replace(&mut y, E_@.C(n[..])) }, E_@.B => { }, E_@.C(s) => { } }
+ match y { E_@.C(s) => { out_@ = s[0] }, E_@.A(q, m) => { }, E_@.B => { } } }
+### self|other|replfield
+enum E_@ { A([]u8, [2]u8), B, C([]u8) }
+struct S_@ { e: E_@, v: u8 }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = S_@(E_@.A("ab", ar), 1)
+ match y.e { E_@.A(q, ref n) => { let o = replace(&mut y.e, E_@.C(n[..])) }, E_@.B => { }, E_@.C(s) => { } }
+ match y.e { E_@.C(s) => { out_@ = s[0] }, E_@.A(q, m) => { }, E_@.B => { } } }
+### self|other|result
+enum E_@ { A([]u8, [2]u8), B, C([]u8) }
+fn mk_@(n: []u8) -> E_@ { var ar: [2]u8
+ return E_@.C(n) }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = E_@.A("ab", ar)
+ match y { E_@.A(q, ref n) => { y = mk_@(n[..]) }, E_@.B => { }, E_@.C(s) => { } }
+ match y { E_@.C(s) => { out_@ = s[0] }, E_@.A(q, m) => { }, E_@.B => { } } }
+### self|other|closure
+enum E_@ { A([]u8, [2]u8), B, C([]u8) }
+fn run_@(f: &fn()) { f() }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = E_@.A("ab", ar)
+ match y { E_@.A(q, ref n) => { run_@(|| { y = E_@.C(n[..]) }) }, E_@.B => { }, E_@.C(s) => { } }
+ match y { E_@.C(s) => { out_@ = s[0] }, E_@.A(q, m) => { }, E_@.B => { } } }
+### self|other|later
+enum E_@ { A([]u8, [2]u8), B, C([]u8) }
+var out_@: u8
+fn t_@(i: bool) { var ar: [2]u8
+ var y = E_@.A("ab", ar)
+ match y { E_@.A(q, ref n) => { let t = E_@.C(n[..]); y = t }, E_@.B => { }, E_@.C(s) => { } }
+ match y { E_@.C(s) => { out_@ = s[0] }, E_@.A(q, m) => { }, E_@.B => { } } }

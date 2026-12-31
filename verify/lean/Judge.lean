@@ -27,7 +27,7 @@ inductive Loc
 some of those, which is where a slice of such a list leads. -/
 inductive S
   | part (n : Nat) | elem | cell | run
-  /-- `e`: which enum it is -/
+  /-- `e`: which enum it is, and one more; 0: one of numbers, where something is there whatever variant it is -/
   | in_ (e tag n : Nat)
   deriving DecidableEq, Repr
 /-- One way after the other. An element of a slice of a list is one of the list. -/
@@ -422,7 +422,7 @@ def inLoc (l : Loc) : J (List Loan × List Nat) := do
   | .text => return ([], [])
   | .raw => return ([loan (.raw) (true)], [])
 /-! ## What breaks a loan -/
-def insides (l : List S) : List Nat := l.filterMap fun | .in_ e _ _ => some e | .cell | .run => some CELLS | _ => none
+def insides (l : List S) : List Nat := l.filterMap fun | .in_ e _ _ => if e = 0 then none else some (e - 1) | .cell | .run => some CELLS | _ => none
 inductive Hit | read | value
   /-- these enums may be another variant then -/
   | turn (es : List Nat)
@@ -452,8 +452,9 @@ def Cx.left (c : Cx) (now : Nat) (a : Loan) (how : Hit) (by_ : List Nat) (x : Na
   let only := x ≥ c.f.names.size && (match c.f.types.getD x .void with | .lent .. | .clo .. | .slice _ true => true | _ => false)
   if quiet && (how == .read || how == .value) || !v.has_ then v
   else v.spoilt now (v.loans.findSome? fun l => c.hits a how (quiet || only && l.w) l)
-def Cx.leftOut (c : Cx) (now : Nat) (a : Loan) (how : Hit) (v : VF) : VF :=
-  if v.has == .full then v.spoilt now (v.loans.findSome? fun l => if l.loc == .node then none else c.hits a how false l) else v
+def Cx.leftOut (c : Cx) (now : Nat) (a : Loan) (how : Hit) (v : VF) : VF := match v.has with
+  | .bad _ => v
+  | _ => v.spoilt now (v.loans.findSome? fun l => if l.loc == .node then none else c.hits a how false l)
 /-- All places that somebody holds a loan of. -/
 def lentNow : J (List Loc) := do
   let w ← get
@@ -463,11 +464,12 @@ def lentNow : J (List Loc) := do
 def Cx.other (c : Cx) (l : Loc) (f : Fact) : Fact := match l with
   | .var x => { f with nums := c.loses x f.nums, vs := let v := f.vs.getD x {}; if v.free then f.vs.setIfInBounds x { v with free := false } else f.vs, flags := f.flags.filter (·.1 != x) }
   | _ => f
-/-- What is known behind it. `busy`: somebody has that place. -/
+/-- What is known behind it. `busy`: somebody has that place. The variant that was asked for is the same one only behind what is done with
+another variable: two parameters may lead to one place. -/
 def Cx.actOn (c : Cx) (now : Nat) (a : Loan) (how : Hit) (by_ : List Nat) (busy : Bool) (f : Fact) : Fact :=
   let f := if how == .read then f else c.other a.loc f
   let f := if busy then { f with vs := f.vs.mapIdx fun x v => c.left now a how by_ x v, outs := if how == .read then f.outs else f.outs.map fun (k, v) => (k, c.leftOut now a how v) } else f
-  if how == .read then f else { f with more := none, asked := match f.asked with | some (p, l, v) => if v.contains a.loc then none else some (p, l, v) | none => none }
+  if how == .read then f else { f with more := none, asked := match f.asked, a.loc with | some (p, l, v), .var _ => if v.contains a.loc then none else some (p, l, v) | _, _ => none }
 /-- What somebody else has is changed. -/
 def told (a : Loan) (how : Hit) : J Unit := do
   let mine ← mine a.loc
@@ -530,7 +532,7 @@ def stepOn (p : Place) (names : Bool) (k : Nat) (r : Found) (s : Step) : J Found
     let ty_ := Ty.of_ c.D t n r.ty
     let known := names && match (← get).f.asked with | some (q, l, _) => q.root == p.root && q.way == p.way.take k && l == [t] | _ => false
     if !known && (raw.isNone || c.D.own ty_) then err s!"R4 nobody knows which variant is there"
-    return r.on (.in_ (match r.ty with | .enum i _ => i | _ => 0) t n) ty_
+    return r.on (.in_ (if raw.isSome then 0 else match r.ty with | .enum i _ => i + 1 | _ => 0) t n) ty_
   | .to => match deref r.ty with
     | none => do err "a step out of what leads nowhere"; return r
     | some (t, b) =>
@@ -701,6 +703,9 @@ def take (p : Place) (mv names : Bool) : J Got := do
       moveOut x
     else if !names && own then err "R2 a part of it is taken out"
   return { (← fit r.ty g) with marks }
+/-- Nobody follows who leads into a global variable or a node: so nobody leads there into what may be something else. -/
+def lone (a : Loan) : J Unit := do
+  if (a.loc matches .glob _ | .node | .text) && !(insides a.way).isEmpty then err "R4 a reference into an enum or a list that is in no variable"
 def lend (p : Place) (w names : Bool) (as : View := .one) (still : Bool := false) : J Got := do
   let r ← find p names
   let D := (← read).D
@@ -717,6 +722,7 @@ def lend (p : Place) (w names : Bool) (as : View := .one) (still : Bool := false
     if let .var x := a.loc then usable x
     -- One that only goes on from there does what the pointer did that was there.
     act a (if w && as != .other && !still then .value else .read) r.by_
+    lone a
   let ms := (← get).f.marks
   let sure := match p.root, r.hops with | .var x, 1 => if r.nodes == 1 then ms.filterMap fun m => if m.sure.contains x then some m.var else none else [] | _, _ => []
   for a in r.at_ do if !(← mine a.loc) then
@@ -736,19 +742,35 @@ def part (p : Part) (names : Bool := false) : J Got := do match p with
     let y := (← get).f.marks.map fun m => (m.var, if isClass m.var then own.contains m.arenas else m.arenas.isEmpty || last.isEmpty || last.any m.arenas.contains)
     return { v := { has := .full, loans := [loan (.node) (true)] }, young := y, sure := y.filterMap fun (m, y) => if y then some m else none }
   | .fn k => return { v := { has := .full, codes := [k] }, sure := ← allMarks }
+/-- Something is done while these are on their way to where they stay: nobody but them knows where they lead. -/
+def bringing (l : List VF) (m : J Unit) : J Unit := do
+  let was := (← get).held
+  modify fun w => { w with held := was ++ l }
+  m
+  modify fun w => { w with held := was }
+/-- What `x` has is something else from now on. -/
+def over (x : Nat) (t : Ty) (g : Got) : J Unit := do
+  let turn ← ofD (turns · t)
+  -- What it gets may lead into what it had.
+  bringing [g.v] (write { loc := .var x } (.of turn))
+def lostIn (x : Nat) (t : Ty) : J Unit := do
+  if (← isOwned t) && !(← vf x).free then err s!"R2 what {x} has is lost"
+def clears (x : Nat) (t : Ty) (g : Got) : J Unit := do
+  if (← vf x).has != .none then do lostIn x t; over x t g
+/-- What is known of `x`, and nothing of what was said of it before. -/
+def knows (x : Nat) (g : Got) : J Unit := upd fun f =>
+  { f with vs := f.vs.setIfInBounds x { g.v with has := .full, free := false }, flags := f.flags.filter (·.1 != x),
+           asked := match f.asked with | some (p, l, v) => if v.contains (.var x) then none else some (p, l, v) | none => none }
+def marked (x m : Nat) : J Unit := do
+  if !(← get).f.marks.any (·.var == m) then err s!"R5 nobody knows what the mark is of that {x} gets"
 /-- A variable gets it. -/
 def gets (x : Nat) (g : Got) : J Unit := do
   let t ← ty x
   let g ← fit t g
-  let was := (← vf x).has
-  if was != .none then
-    if (← isOwned t) && !(← vf x).free then err s!"R2 what {x} has is lost"
-    write { loc := .var x } (.of (← ofD (turns · t)))
-  setV x { g.v with has := .full, free := false }
+  clears x t g
+  knows x g
   loses x
-  for m in g.marks do
-    if !(← get).f.marks.any (·.var == m) then err s!"R5 nobody knows what the mark is of that {x} gets"
-    renames m x
+  g.marks.forM fun m => do marked x m; renames m x
   if ← ofD fun D => shares D t || views D t then aged (.var x) g.young g.sure true
 /-- This value is on its way while something is cleaned up: did a mark go that it is of the time of? -/
 def stands (g : Got) : J Unit := do
@@ -884,6 +906,7 @@ def calls (k : Nat) (args : List (Nat × Got)) (known : Bool) (via : List Loan) 
       touch a.loc
       if let .var y := a.loc then if let .bad w := (← vf y).has then err s!"{w} ({y}, in {g.name})"
       act a .read (a.by_ ++ by1) busy
+  for (l, _) in s.inner do for a in ← as_ { loc := l } do if a.loc matches .glob _ | .node | .text then err s!"R4 a reference into an enum or a list that is in no variable, in {g.name}"
   for (l, e) in s.inner do for a in ← as_ { loc := l } do if !(← mine a.loc) then tell fun s => { s with inner := un s.inner [(a.loc, e)] }
   for (l, way, turn) in s.writes do do
     let by1 := match l with | .out x _ => (match args.lookup x with | some g => (g.v.loans.map (·.by_)).flatten | none => [x]) | _ => []
@@ -1166,7 +1189,7 @@ def does (e : Mean.Node) (gone : Option (List (Nat × Bool))) : J Unit := do
       if arenaTy c.D r.ty then anew
       let turn ← ofD (turns · r.ty)
       let sure := false
-      for a in r.at_ do write a (.of turn) r.by_
+      bringing [g.v] (for a in r.at_ do write a (.of turn) r.by_)
       -- The node that a variable leads to itself.
       let base : Base ← match p.root with
         | .var z => do
@@ -1189,7 +1212,13 @@ def does (e : Mean.Node) (gone : Option (List (Nat × Bool))) : J Unit := do
     -- A variable outside of a closure is a place like any other.
     let whole := match p.root, p.way with | .var y, [] => if c.f.mine.getD y true then some y else none | _, _ => none
     let was ← match whole with
-      | some y => take p true false <* pure y
+      | some y => do
+        -- What goes there may lead into what was there.
+        let held := (← get).held
+        modify fun w => { w with held := held ++ [g.v] }
+        let was ← take p true false
+        modify fun w => { w with held := held }
+        pure was
       | none => do
         let mut loans : List Loan := []; let mut codes : List Nat := []
         for a in r.at_ do let (l, k) ← inLoc a.loc; loans := un loans l; codes := un codes k
@@ -1201,9 +1230,9 @@ def does (e : Mean.Node) (gone : Option (List (Nat × Bool))) : J Unit := do
     | some y =>
       -- The mark that it had goes with what it had: what comes now is another one.
       if was.marks.contains y then renames y old
-      gets y g
+      bringing [was.v] (gets y g)
     | none =>
-      for a in r.at_ do write a (.of turn) r.by_
+      bringing [g.v, was.v] (for a in r.at_ do write a (.of turn) r.by_)
       for a in r.at_ do store a g r.ty false (r.at_.length == 1 && a.way.isEmpty)
       -- A mark that lies in something is known by the variable that this is in; there may be others beside it.
       if ← ofD (marky · r.ty) then
