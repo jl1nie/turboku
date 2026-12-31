@@ -17,8 +17,7 @@ theorem Up.trans (h : Up a b) (k : Up b c) : Up a c := ⟨fun _ x => k.touch _ (
 /-- What the table says of this function. -/
 def _root_.Ku.Judge.Cx.said (c : Cx) : Sum := c.t.sums.getD c.me {}
 /-- So far nothing was said against it, and all that it does is in the table: that was made in rounds until nothing was new. -/
-def Ok (c : Cx) (w : W) : Prop := w.errs = [] ∧ Up w.sum c.said
-theorem ok_of {w w' : W} (h1 : w'.errs = [] → w.errs = []) (h2 : Up w.sum w'.sum) (h : Ok c w') : Ok c w := ⟨h1 h.1, h2.trans h.2⟩
+def Ok (c : Cx) (w : W) : Prop := w.errs = [] ∧ Up w.sum c.said ∧ (∀ n v, (n, v) ∈ w.globs → ∀ l ∈ v.loans, l ∈ (c.t.globs.getD n {}).loans) ∧ ∀ l ∈ w.nodes.loans, l ∈ c.t.nodes.loans
 structure Tri (c : Cx) (P : W → Prop) (m : J α) (Q : α → W → Prop) : Prop where
   mono : ∀ w, Ok c ((m c) w).2 → Ok c w
   spec : ∀ w, P w → Ok c ((m c) w).2 → Q ((m c) w).1 ((m c) w).2
@@ -147,7 +146,7 @@ theorem tri_mapM {l : List α} {f : α → J β} {Z : α → β → Prop} (h : �
 theorem tri_upd {g : Fact → Fact} (h : ∀ w, P w → Q () { w with f := g w.f }) : Tri c P (Judge.upd g) Q := tri_modify (fun _ h => h) h
 /-- What is told is in the table. -/
 theorem tri_tell {g : Sum → Sum} (hg : ∀ s, Up s (g s)) (h : ∀ w, P w → Up (g w.sum) c.said → Q () { w with sum := g w.sum }) : Tri c P (Judge.tell g) Q :=
-  ⟨fun _ h => ⟨h.1, (hg _).trans h.2⟩, fun w hp he => h w hp he.2⟩
+  ⟨fun _ h => ⟨h.1, (hg _).trans h.2.1, h.2.2⟩, fun w hp he => h w hp he.2.1⟩
 theorem tri_ty : Tri c P (Judge.ty x) (fun t w => t = c.f.types.getD x .void ∧ P w) := ⟨fun _ h => h, fun _ hp _ => ⟨rfl, hp⟩⟩
 theorem tri_vf : Tri c P (Judge.vf x) (fun v w => v = w.f.vs.getD x {} ∧ P w) := ⟨fun _ h => h, fun _ hp _ => ⟨rfl, hp⟩⟩
 /-- **R1**: who gets past this has a value. -/

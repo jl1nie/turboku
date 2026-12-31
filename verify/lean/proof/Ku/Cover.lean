@@ -133,7 +133,7 @@ def Stp (D : Defs) : Ty → S → Sel → Prop
   | _, .part n, .part m => n = m
   | .arr .., x, .idx _ => x = .elem
   | .list _ t, x, .idx _ => x = cellOf D t
-  | .enum i _, .in_ e t n, .in_ u m _ => e = i ∧ t = u ∧ n = m
+  | .enum i _, .in_ e t n, .in_ u m raw => e = (if raw.isSome then 0 else i + 1) ∧ t = u ∧ n = m
   | _, _, _ => False
 /-- Where the way of the judge ends; `b`: a slice leads there, so it is of some of the elements. -/
 def endOf (D : Defs) (b : Bool) : Ty → List S
@@ -169,7 +169,7 @@ end
 /-- What this way goes through that may be something else then: variants, by the enum, and lists of more than numbers. -/
 def marksOf (D : Defs) : Ty → List Sel → List Nat
   | _, [] => []
-  | t, s :: k => (match t, s with | .enum i _, .in_ .. => [i] | .list _ u, .idx _ => if D.numbers Defs.deep u then [] else [CELLS] | _, _ => []) ++ match tySel D t s with | some u => marksOf D u k | none => []
+  | t, s :: k => (match t, s with | .enum i _, .in_ _ _ raw => if raw.isSome then [] else [i] | .list _ u, .idx _ => if D.numbers Defs.deep u then [] else [CELLS] | _, _ => []) ++ match tySel D t s with | some u => marksOf D u k | none => []
 /-- Where it leads by the types, also into what a slice shows. -/
 def Ext (k : Ref) (e : List Sel) : Prop := e = [] ∨ ∃ i n j, k.s = some (i, n) ∧ j < n ∧ e = [.idx (i + j)]
 /-- Nothing on its way may be something else then. -/
@@ -240,7 +240,7 @@ def numOf (ν : Num.Key → Int) : Prop :=
 /-- The variant that was asked for last is this one still. -/
 def Asked : Option (Place × List Nat × List Loc) → Prop
   | none => True
-  | some (p, tags, _) => ∃ a, st.asked = some (p, a) ∧ (tags ≠ [] → ∃ t l, st.read a = .ok (.alt t l) ∧ t ∈ tags)
+  | some (p, tags, v) => ∃ a, st.asked = some (p, a) ∧ (∃ l : Loan, l.loc ∈ v ∧ g.hot l.loc ∧ Way g ρ l false a.o a.way) ∧ (tags ≠ [] → ∃ t l, st.read a = .ok (.alt t l) ∧ t ∈ tags)
 /-- What a mark is known by: the variable that it is in, or the parameter that leads there. -/
 structure Cov (f : Fact) : Prop where
   size : ∀ x o, ρ.lookup x = some o → x < f.vs.size
@@ -248,8 +248,8 @@ structure Cov (f : Fact) : Prop where
   there : ∀ x, (f.vs.getD x {}).has = .full → ∃ o b, ρ.lookup x = some o ∧ st.objs[o]? = some b ∧ b.live = true
   vars : ∀ x o b, ρ.lookup x = some o → st.objs[o]? = some b → Val' g ρ st b.val (f.vs.getD x {})
   /-- behind the references of the caller: what lay there when the function began, or what was put there since -/
-  outs : ∀ x d v, Lies g ρ st (.out x d) v → ∀ r ∈ refs v, ∃ a, (a = loan (.out x (min (d + 1) 3)) true ∨ ∃ u, (Loc.out x d, u) ∈ f.outs ∧ a ∈ u.loans) ∧ Tells g ρ a r ∧
-    (g.hot (.out x d) → .out x d ∉ f.stale → (f.old = true → OfNode st r → .out x d ∈ f.renew) → (∀ u w, (Loc.out x d, u) ∈ f.outs → u.has ≠ .bad w) → g.hot a.loc ∨ Firm g r → There st r)
+  outs : ∀ x d v, g.hot (.out x d) → Lies g ρ st (.out x d) v → ∀ r ∈ refs v, ∃ a, (a = loan (.out x (min (d + 1) 3)) true ∨ ∃ u, (Loc.out x d, u) ∈ f.outs ∧ a ∈ u.loans) ∧ Tells g ρ a r ∧
+    (.out x d ∉ f.stale → (f.old = true → OfNode st r → .out x d ∈ f.renew) → (∀ u w, (Loc.out x d, u) ∈ f.outs → u.has ≠ .bad w) → g.hot a.loc ∨ Firm g r → There st r)
   marks : ∀ l n v k a s, l.mark = some n → Lies g ρ st l v → .mark k a s ∈ v.owned → ∃ m ∈ f.marks, m.var = n ∧ Mark' g ρ st m a s
   /-- nodes that were made here -/
   made : ∃ m ∈ f.marks, m.var = START ∧ (∀ l v, l ≠ .raw → l ≠ .text → Lies g ρ st l v → ∀ r ∈ refs v, OfNode st r → g.start ≤ r.o → l ∈ m.young) ∧
@@ -257,11 +257,11 @@ structure Cov (f : Fact) : Prop where
   classes : ∀ l v a, l ≠ .raw → l ≠ .text → Lies g ρ st l v → ∀ r ∈ refs v, Of st a g.start r → ∃ m ∈ f.marks, isClass m.var = true ∧ l ∈ m.young ∧ (m.arenas = [] ∨ ∃ l t o, (l, t) ∈ m.arenas ∧ Is g ρ st l o ∧ a = arena o t)
   flags : ∀ x l, (x, l) ∈ f.flags → Flag ρ st x l
   /-- if an arena began again, only what got another value since is known to be there -/
-  stale : ∀ l v n, l = .glob n ∨ (∃ x d, l = .out x d ∧ g.firm x) → Lies g ρ st (.glob n) v → g.hot l → l ∉ f.stale →
+  stale : ∀ l v n, l = .glob n ∨ (∃ x d, l = .out x d ∧ g.firm x ∧ 2 ≤ d) → Lies g ρ st (.glob n) v → g.hot l → l ∉ f.stale →
     ∀ r ∈ refs v, (f.old = true → OfNode st r → l = .glob n ∧ n ∈ f.fresh ∨ l ∈ f.renew) → There st r
   nums : ∃ ν, numOf ρ st ν ∧ Num.Holds f.nums ν
   last : f.last = [] ∨ ∃ l t o, (l, t) ∈ f.last ∧ Is g ρ st l o ∧ st.last = arena o t
-  asked : Asked st f.asked
+  asked : Asked g ρ st f.asked
 /-- What it is that a variable has. -/
 theorem var_ok (h : st.var ρ x = .ok v) : ∃ o b, ρ.lookup x = some o ∧ st.objs[o]? = some b ∧ b.live = true ∧ v = b.val := by
   simp only [St.var, Env.obj, bind, Got.bind] at h
@@ -341,8 +341,8 @@ theorem cov_has {a b : Fact} (h : a.has b = true) (hs : a.vs.size = b.vs.size) (
     have := hb.size x o hx
     have h1 := (Array.all_eq_true (as := Array.range b.vs.size)).mp (by simpa using hvs) x (by simpa using this)
     simpa using h1
-  · intro x d v hl r hr
-    obtain ⟨a', h1, h2, h3⟩ := hb.outs x d v hl r hr
+  · intro x d v hot hl r hr
+    obtain ⟨a', h1, h2, h3⟩ := hb.outs x d v hot hl r hr
     have up : ∀ u, (Loc.out x d, u) ∈ b.outs → ∃ w, (Loc.out x d, w) ∈ a.outs ∧ (∀ l ∈ u.loans, l ∈ w.loans) ∧ w.has.join u.has = w.has := by
       intro u hu
       have := all_mem houts _ hu
@@ -353,9 +353,9 @@ theorem cov_has {a b : Fact} (h : a.has b = true) (hs : a.vs.size = b.vs.size) (
       rcases h1 with h1 | ⟨u, hu, ha⟩
       · exact .inl h1
       · obtain ⟨w, hw, h4, _⟩ := up u hu; exact .inr ⟨w, hw, h4 _ ha⟩
-    refine ⟨a', w1, h2, fun q1 q2 q3 q4 => ?_⟩
+    refine ⟨a', w1, h2, fun q2 q3 q4 => ?_⟩
     have w3 : b.old = true → OfNode st r → .out x d ∈ b.renew := fun e ho => sub_mem hrenew _ (q3 (by simpa [e] using hold) ho)
-    refine h3 q1 (fun e => q2 (sub_mem hstale _ e)) w3 fun u w hu hw => ?_
+    refine h3 (fun e => q2 (sub_mem hstale _ e)) w3 fun u w hu hw => ?_
     obtain ⟨w', hw', _, h4⟩ := up u hu
     rw [hw] at h4; have := q4 w'
     cases e : w'.has <;> rw [e] at h4 <;> simp [Has.join] at h4

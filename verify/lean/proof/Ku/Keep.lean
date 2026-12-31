@@ -42,7 +42,7 @@ theorem spoilt_weak (h : Fit_ S T v t) : Fit_ S T v.spoilt t := by
   | shared h0 h1 h2 => exact .shared h0 h1 h2
   | slice h0 h1 h2 h3 => exact .slice h0 h1 h2 h3
   | zero => exact .zero
-  | code h1 h2 h3 h4 => exact .code h1 h2 h3 h4
+  | code h1 h2 h3 h4 h5 => exact .code h1 h2 h3 h4 h5
 theorem set_get {l : List α} (h : (l.set i x)[n]? = some v) : n = i ∧ v = x ∨ l[n]? = some v := by
   rw [List.getElem?_set] at h; split at h
   · split at h
@@ -404,7 +404,7 @@ theorem fits_le (hl : Objs.le T U) (h : Fits S H T v t) : Fits S H U v t := by
   | shared h0 h1 h2 => exact .shared (Nat.lt_of_lt_of_le h0 hl.1) (by rw [hl.2 _ h0]; exact h1) (by rw [hl.2 _ h0]; exact h2)
   | slice h0 h1 h2 h3 => exact .slice (Nat.lt_of_lt_of_le h0 hl.1) (by rw [hl.2 _ h0]; exact h1) h2 (by rw [hl.2 _ h0]; exact h3)
   | zero => exact .zero
-  | code h1 h2 h3 h4 => exact .code h1 h2 h3 fun x o ho => ⟨Nat.lt_of_lt_of_le (h4 x o ho).1 hl.1, by rw [hl.2 _ (h4 x o ho).1]; exact (h4 x o ho).2.1, by rw [hl.2 _ (h4 x o ho).1]; exact (h4 x o ho).2.2⟩
+  | code h1 h2 h3 h4 h5 => exact .code h1 h2 h3 (fun x o ho => ⟨Nat.lt_of_lt_of_le (h4 x o ho).1 hl.1, by rw [hl.2 _ (h4 x o ho).1]; exact (h4 x o ho).2.1, by rw [hl.2 _ (h4 x o ho).1]; exact (h4 x o ho).2.2⟩) h5
 /-- One more object, with something that fits. -/
 theorem mem_push (hm : Mem S T st) (h1 : Fit_ S (T.push i) b.val i.ty) (h2 : i.node = true ↔ b.arena.isSome = true) (h3 : i.text = true → (∃ n, i.ty = .arr n .u8) ∧ i.node = false) (h4 : st'.objs = st.objs ++ [b]) : Mem S (T.push i) st' := by
   have here : (T.push i) T.n = i := by show (if T.n = T.n then i else T T.n) = i; rw [ite_eq_left rfl]

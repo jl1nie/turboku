@@ -169,7 +169,7 @@ theorem part_keeps {p : Part} (hm : Mem S T st) (he : EnvT S T k ρ) (hg : GlobT
   | fn j =>
     simp only [Part.make, Got.ok.injEq, Prod.mk.injEq] at ok; obtain ⟨rfl, rfl⟩ := ok
     simp only [Shape.part, Bool.or_eq_true] at h
-    refine .same .rfl_ hm (.code (p := S.params j) (r := S.ret j) ?_ rfl rfl (by simp))
+    refine .same .rfl_ hm (.code (p := S.params j) (r := S.ret j) ?_ rfl rfl (by simp) fun _ _ _ => rfl)
     rcases h with h | h
     · exact .inl (same_eq _ _ h)
     · exact .inr (same_eq _ _ h)
@@ -281,7 +281,7 @@ theorem make_keeps {l : List Part} (hm : Mem S T st) (he : EnvT S T k ρ) (hg : 
   | clo j xs =>
     cases hb
     simp only [Shape.make, Bool.and_eq_true] at h; obtain ⟨⟨h1, h2⟩, h3⟩ := h
-    refine go _ (all_parts h3) fun U hl _ => .code (.inr (same_eq _ _ h1)) rfl rfl fun x o hx => ?_
+    refine go _ (all_parts h3) fun U hl _ => .code (.inr (same_eq _ _ h1)) rfl rfl (fun x o hx => ?_) fun _ _ e => by rw [same_eq _ _ h1] at e; cases e
     obtain ⟨y, hy, e⟩ := List.mem_filterMap.mp hx
     simp only [Option.map_eq_some_iff, Prod.mk.injEq] at e; obtain ⟨o', e, rfl, rfl⟩ := e
     obtain ⟨k1, k2, k3⟩ := (he.le hl) y o' e

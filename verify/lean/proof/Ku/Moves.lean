@@ -29,18 +29,18 @@ structure Less (f f' : Fact) : Prop where
   asked : f'.asked = f.asked ∨ f'.asked = none
 theorem Less.cov (h : Less f f') (hc : Cov g ρ st f) : Cov g ρ st f' := by
   obtain ⟨r1, r2, r3, r4, r5, r6⟩ := h.rest
-  refine ⟨by rw [h.size]; exact hc.size, fun x e => ?_, fun x o b h1 h2 => (h.vs x).val (hc.vars x o b h1 h2), fun x d v hl r hr => ?_, by rw [h.marks]; exact hc.marks, by rw [h.marks]; exact hc.made, by rw [h.marks]; exact hc.classes,
+  refine ⟨by rw [h.size]; exact hc.size, fun x e => ?_, fun x o b h1 h2 => (h.vs x).val (hc.vars x o b h1 h2), fun x d v hot hl r hr => ?_, by rw [h.marks]; exact hc.marks, by rw [h.marks]; exact hc.made, by rw [h.marks]; exact hc.classes,
     fun x l e => hc.flags x l (h.flags _ e), by rw [r1, r2, r3, r4]; exact hc.stale, by rw [r5]; exact hc.nums, by rw [r6]; exact hc.last, ?_⟩
   · rcases (h.vs x).2.2 with h3 | ⟨w, h3⟩ <;> rw [h3] at e
     · exact hc.there x e
     · cases e
-  · obtain ⟨a, h1, h2, h3⟩ := hc.outs x d v hl r hr
+  · obtain ⟨a, h1, h2, h3⟩ := hc.outs x d v hot hl r hr
     have w1 : a = loan (.out x (min (d + 1) 3)) true ∨ ∃ u, (Loc.out x d, u) ∈ f'.outs ∧ a ∈ u.loans := by
       rcases h1 with h1 | ⟨u, hu, ha⟩
       · exact .inl h1
       · obtain ⟨u', hu', h3⟩ := h.outs _ _ hu
         exact .inr ⟨u', hu', by rw [h3.1]; exact ha⟩
-    refine ⟨a, w1, h2, fun q1 q2 q3 q4 => h3 q1 (by rw [← r1]; exact q2) (by rw [← r2, ← r3]; exact q3) fun u w hu hw => ?_⟩
+    refine ⟨a, w1, h2, fun q2 q3 q4 => h3 (by rw [← r1]; exact q2) (by rw [← r2, ← r3]; exact q3) fun u w hu hw => ?_⟩
     obtain ⟨u', hu', h3⟩ := h.outs _ _ hu
     rcases h3.2.2 with e | ⟨w', e⟩
     · exact q4 u' w hu' (e.trans hw)
@@ -56,8 +56,8 @@ theorem less_left {c : Cx} : LessV v (c.left now a how by_ x v) := by
   · exact less_spoilt
 theorem less_leftOut {c : Cx} : LessV v (c.leftOut now a how v) := by
   unfold Cx.leftOut; split
-  · exact less_spoilt
   · exact LessV.refl
+  · exact less_spoilt
 theorem less_refl : Less f f := ⟨rfl, fun _ => LessV.refl, fun _ u h => ⟨u, h, LessV.refl⟩, rfl, fun _ h => h, ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, .inl rfl⟩
 theorem getD_mapIdx {vs : Array VF} {g : Nat → VF → VF} (h : ∀ x, LessV {} (g x {})) (h' : ∀ x v, LessV v (g x v)) (x : Nat) : LessV (vs.getD x {}) ((vs.mapIdx g).getD x {}) := by
   simp only [Array.getD_eq_getD_getElem?, Array.getElem?_mapIdx]

@@ -91,7 +91,9 @@ theorem along_marks (h : Along D b t l r) (hi : e = [] ∨ b = true ∧ ∃ i, e
           · simp [hn] at hm; subst hm
             have : x = .cell := by simpa [Stp, cellOf, hn] using h1
             subst this; simp [insides]
-        · simp at hm; subst hm
+        · rename_i raw
+          cases raw <;> simp at hm
+          subst hm
           cases x <;> simp [Stp] at h1
           rw [h1.1]; simp [insides]
       · exact tail (ih h3 m hm)

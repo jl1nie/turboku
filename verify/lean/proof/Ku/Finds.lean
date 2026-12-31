@@ -181,8 +181,8 @@ theorem tri_inLoc (ht : Typ c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f)
       have hk := refs_of g2 k hk
       obtain ⟨⟨hk0, _, hcl, hsn⟩, hbad⟩ := hw
       have h1 := hcl (by simp) (by simp) (by simp)
-      obtain ⟨a, h2, h3, h4⟩ := hc.outs x d _ hlies k hk
-      refine ⟨a, ?_, h3, h4 (ht.hot _ hsn) h1.1 (fun hold hnode => ?_) fun u w hu hw => ?_⟩
+      obtain ⟨a, h2, h3, h4⟩ := hc.outs x d _ (ht.hot _ hsn) hlies k hk
+      refine ⟨a, ?_, h3, h4 h1.1 (fun hold hnode => ?_) fun u w hu hw => ?_⟩
       · rcases h2 with rfl | ⟨u, hu, ha⟩
         · exact loans_un.mpr (.inl (List.mem_singleton.mpr rfl))
         · refine loans_un.mpr (.inr ⟨u, ?_, ha⟩)
@@ -244,7 +244,7 @@ theorem tri_inLoc (ht : Typ c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f)
       rcases hfirm.1 with h4 | h4 | h4
       · have hlies : Lies g ρ st (.glob r0.o) b.val := ⟨r0.o, b, ⟨rfl, h4⟩, ho, hl, rfl⟩
         obtain ⟨a, ha, ht1⟩ := hb.globs _ _ hlies k hk
-        refine fin ⟨_, a, ha, hb.only _ a ha, ht1⟩ (hc.stale (.out x d) _ r0.o (.inr ⟨x, d, rfl, hf⟩) hlies (ht.hot _ hw.1.2.2.2) hcl.1 k hk fun hold hnode => ?_)
+        refine fin ⟨_, a, ha, hb.only _ a ha, ht1⟩ (hc.stale (.out x d) _ r0.o (.inr ⟨x, d, rfl, hf, hd⟩) hlies (ht.hot _ hw.1.2.2.2) hcl.1 k hk fun hold hnode => ?_)
         rcases hcl.2 hold with h2 | h2
         · exact .inr h2
         · exact absurd hnode (ht.outs x d _ (.inr ⟨x, d, _, rfl, hf, hlies⟩) h2 k hk)
@@ -434,7 +434,7 @@ theorem step_on {names : Bool} (ht : Typ c g ρ st) (hb : Tab c g ρ st) (hc : C
             simp [Ty.of_, h1, h2]
           · simp at hu
         · simp at hu
-      have fin : ∀ w : W, w.f = f → (raw = none → names = true) → w.f = f ∧ Both g ρ st a (.in_ i n raw) (r.on (.in_ (match r.ty with | .enum i _ => i | _ => 0) i n) (Ty.of_ c.D i n r.ty)) u' false := by
+      have fin : ∀ w : W, w.f = f → (raw = none → names = true) → w.f = f ∧ Both g ρ st a (.in_ i n raw) (r.on (.in_ (if raw.isSome then 0 else match r.ty with | .enum i _ => i + 1 | _ => 0) i n) (Ty.of_ c.D i n r.ty)) u' false := by
         refine fun w hw hr => ⟨hw, .inr fun rest => ?_⟩
         refine (goes_in h.here hs fun e => hk i n (by rw [e]) (hr e)).mono fun a' st' h1 h2 => ?_
         rw [e, h.ty]

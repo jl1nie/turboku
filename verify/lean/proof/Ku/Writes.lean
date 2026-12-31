@@ -737,7 +737,11 @@ can see that from in here, where a parameter may lead to what another one leads 
 structure Apart (c : Cx) (g : Call) (ρ : Env) (q : Loan) (es : List Nat) : Prop where
   /-- nobody else leads to the variables of this call -/
   own : ∀ x k, g.mine x = true → From g ρ (.var x) k → ∀ l k', From g ρ l k' → k'.o = k.o → l = .var x
-  one : ∀ x d k k', c.exact (.out x d) = true → g.outs x d k → g.outs x d k' → k.way = k'.way ∧ k.s = k'.s ∧ d < 2
+  /-- what is written by another name is none of the variables that lie outside of a closure -/
+  vars : ∀ x k, From g ρ (.var x) k → ∀ k', From g ρ q.loc k' → k'.o = k.o → q.loc = .var x
+  /-- and nobody who is asked for here leads into such a variable by another name while it is written -/
+  alone : ∀ x k, q.loc = .var x → From g ρ (.var x) k → ∀ l k', g.hot l ∨ Still l → From g ρ l k' → k'.o = k.o → l = .var x
+  one : ∀ x d k k', c.exact (.out x d) = true → g.outs x d k → g.outs x d k' → k = k' ∧ d < 2
   noin : ∀ x d m, g.firm x → (.out x d, m) ∉ g.inner
   /-- what lies before where a parameter leads is no other variant then -/
   base : mineOf g q.loc = false → ∀ a : Base.At, Way g ρ q false a.o a.way → ∀ x d k0, g.hot (.out x d) → g.outs x d k0 → k0.o = a.o → ¬(q.loc = .out x d ∧ c.exact q.loc = true) →
@@ -747,7 +751,7 @@ structure Apart (c : Cx) (g : Call) (ρ : Env) (q : Loan) (es : List Nat) : Prop
     ∀ e r, Ext k e → Und a.way (k.way ++ e) r → ∀ m ∈ insides l.way, m ∉ es
 /-- **What is still good for something behind a write leads to what is there behind it.** `hh`: the judge saw no hit. -/
 theorem tells_safe {c : Cx} {q l : Loan} (hA : Apart c g ρ q (turns g.S.D tw)) (ht : Tells g ρ l k) (hq : Way g ρ q false a.o a.way)
-    (hhot : g.hot l.loc ∨ Firm g k) (hh : l.loc = q.loc → l.loc ≠ .text → l.loc ≠ .raw → NoHit c l q (turns g.S.D tw)) : Safe g.S g.T tw a k := by
+    (hhot : g.hot l.loc ∨ Firm g k) (hh : l.loc = q.loc → ¬ Still l.loc → l.loc ≠ .raw → NoHit c l q (turns g.S.D tw)) : Safe g.S g.T tw a k := by
   obtain ⟨⟨k0, t, r0, h1, h2, h3, h4, h5, h6⟩, i1, i2⟩ := ht
   have hfull : Tells g ρ l k := ⟨⟨k0, t, r0, h1, h2, h3, h4, h5, h6⟩, i1, i2⟩
   -- Where nobody follows.
@@ -774,7 +778,7 @@ theorem tells_safe {c : Cx} {q l : Loan} (hA : Apart c g ρ q (turns g.S.D tw)) 
     have hb : e = [] ∨ k.s.isSome = true ∧ ∃ i, e = [.idx i] := he.imp id fun ⟨i, n, j, h1, _, h2⟩ => ⟨by rw [h1]; rfl, _, h2⟩
     have ht1 : l.loc ≠ .text := by intro e; rw [e] at hs; exact hs trivial
     have ht2 : l.loc ≠ .raw := by intro e; rw [e] at h1; exact h1
-    have hno := hh ht1 ht2 m hin
+    have hno := hh hs ht2 m hin
     cases hx : c.exact l.loc with
     | true =>
       -- Both begin at the same place.
@@ -783,8 +787,8 @@ theorem tells_safe {c : Cx} {q l : Loan} (hA : Apart c g ρ q (turns g.S.D tw)) 
         · rw [e] at h1; rw [← heq, e] at q1; exact ⟨q1.2.1.trans h1.2.1.symm, q1.2.2.trans h1.2.2.symm⟩
         · rw [← heq, e] at q1; rw [e] at hx
           rcases q1 with q1 | ⟨_, q1, _⟩
-          · have := hA.one _ _ _ _ hx q1 h7; exact ⟨this.1, this.2.1⟩
-          · have := (hA.one _ _ _ _ hx h7 h7).2.2; omega
+          · have := hA.one _ _ _ _ hx q1 h7; rw [this.1]; exact ⟨rfl, rfl⟩
+          · have := (hA.one _ _ _ _ hx h7 h7).2; omega
         · exact absurd hin (h7 eo e he k1 r hu hk1 htw m hm)
       rw [same.1] at q3
       have hsee : t' = t := by
