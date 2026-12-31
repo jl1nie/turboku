@@ -179,6 +179,26 @@ fn plain(ty: u8) -> u8 {
     }
     return t
 }
+// The byte for a type that is one pointer.
+fn leading(t: u8) -> u8 {
+    var p = sy.PTR
+    if sy.sure(t) != p { return p }
+    // See sy.PTR.
+    let n = sy.n(t)
+    if n & (sy.REF | sy.INSIDE) != 0 {
+        return node(if n & sy.REF != 0 { sy.to(t) } else { sy.other(t) })
+    }
+    p |= u8(n & 3) << 5
+    if n & 5 != 0 || n == 0 && sy.nodes {
+        let may = turns(sy.to(t))
+        if n != 0 { p |= may }
+        if may == 0 && n & 2 == 0 && sy.nodes { p |= STAYS }
+    }
+    // With slices to write through where it leads: two bits that do not come together else.
+    if n & 2 != 0 { p &= 111 }
+    if sy.has(sy.to(t), sy.WRITES) { p |= if n & 2 != 0 { 16 } else { 192 | turns(sy.to(t)) } }
+    return p
+}
 fn type(ty: u8) {
     let t = plain(ty)
     let k = sy.sure(t)
@@ -191,25 +211,7 @@ fn type(ty: u8) {
         return
     }
     if is_ptr(t) {
-        var p = sy.PTR
-        if k == p {
-            // See sy.PTR.
-            let n = sy.n(t)
-            if n & (sy.REF | sy.INSIDE) != 0 {
-                b(node(if n & sy.REF != 0 { sy.to(t) } else { sy.other(t) }))
-                return
-            }
-            p |= u8(n & 3) << 5
-            if n & 5 != 0 || n == 0 && sy.nodes {
-                let may = turns(sy.to(t))
-                if n != 0 { p |= may }
-                if may == 0 && n & 2 == 0 && sy.nodes { p |= STAYS }
-            }
-            // With slices to write through where it leads: two bits that do not come together else.
-            if n & 2 != 0 { p &= 111 }
-            if sy.has(sy.to(t), sy.WRITES) { p |= if n & 2 != 0 { 16 } else { 192 | turns(sy.to(t)) } }
-        }
-        b(p)
+        b(leading(t))
         return
     }
     var o: u8 = 0
