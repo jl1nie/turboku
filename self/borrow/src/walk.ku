@@ -271,7 +271,7 @@ fn variable(t: u8, flags: u8) -> Shared<event.Var> {
     let ty = if t & (KIND | VIEWS | TO_READ) == SLICE | VIEWS | TO_READ { t ^ (VIEWS | TO_READ) } else { t }
     let v = new event.Var(event.known, names.NOBODY, ty, flags, 0, 0, this(), 0, 0, 0, None, names.NOBODY, size)
     event.known = Some(v)
-    if views(ty) || pointer(ty) && (flags & event.NAMED == 0 || flags & event.LENT != 0 || ty & HALF != 0) { v.how = event.TRACKED }
+    if views(ty) || pointer(ty) && (flags & event.LENT != 0 || ty & HALF != 0 || flags & event.NAMED == 0 && (event.trusted || flags & event.PARAM != 0)) { v.how = event.TRACKED }
     return v
 }
 fn inside(f: Shared<event.Fun>, off: u16) -> Shared<event.Var> {
@@ -564,7 +564,7 @@ fn known() {
 // From the place of a pointer to where it leads.
 // To where a variable leads.
 fn by_it(v: Shared<event.Var>) {
-    if v.flags & event.ENV != 0 && let Some(f) = v.of.up {
+    if v.flags & (event.ENV | event.PARAM) == event.ENV | event.PARAM && let Some(f) = v.of.up {
         it = Place(event.Root.Room(f), 0, false, false)
         return
     }
@@ -1141,7 +1141,11 @@ fn begins(v: Shared<event.Var>, from: u8, whole: bool) {
     if pointer(v.ty) {
         // Where all is allowed, one with a name is as it is. Elsewhere a copy with a name is a pointer
         // like any other.
-        if v.how & event.TRACKED == 0 && v.flags & event.MUT == 0 && direct && (source != COPY || v.name == names.NOBODY) && !event.trusted { v.how |= event.TRACKED }
+        // The only place where a pointer gets that it leads somewhere for certain: when it is an address
+        // that was made just now, or has no name and is a copy of one that has it.
+        if !event.trusted && v.ty & HALF == 0 {
+            if !direct { v.how &= ~event.TRACKED } else if v.flags & event.MUT == 0 && (source != COPY || v.name == names.NOBODY) { v.how |= event.TRACKED }
+        }
         if solid && direct { v.how |= event.FIXED }
         leading(v)
     }
@@ -1426,7 +1430,7 @@ fn outside(f: Shared<event.Fun>) {
         let ty = type()
         var flags = m & (event.NAMED | event.MUT | event.LENT) | event.ADDR
         if ref(ty) { flags &= ~event.LENT }
-        if m & 8 != 0 { flags |= event.ENV }
+        if m & 8 != 0 { flags |= event.ENV | event.PARAM }
         let v = variable(ty, flags)
         v.off = load.num()
         if v.size == 0 { v.size = bytes(ty) }

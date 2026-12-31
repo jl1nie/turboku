@@ -2086,6 +2086,11 @@ fn a_pointer_that_came_from_elsewhere() {
         "let k = arena.take(&mut r, 2)\n k.* = 7", "let k = oe(&e)\n match k { A(ref mut n) => n = 7\n B => {} }", "let k = oa(&l)\n for p in &mut k.* { p.* = 7 }", "for q in &mut l { let k = os(&s)\n k.n = q.* }",
         "let k = with(|| { return at(&a) })\n k.* = 7", "let f = at\n let k = f(&a)\n k.* = 7", "let k = if a == 1 { at(&a) } else { &a }\n k.* = 7", "let k = match a { 1 => at(&a)\n _ => &a }\n k.* = 7",
         "var j: *u16 = &a\n let k = replace(&mut j, &a)\n k.* = 7", "let q = Q(&a)\n let k = q.p\n k.* = 7", "let q = Q(&a)\n q.p.* = 7", "let (k, n) = (at(&a), 1)\n k.* = 7", "let k = at(&a) as *u8\n k.* = 7", "let k = at(&a)\n w(&mut k.*)",
+        // What a loop or a chain goes over, and what a part of an expression gives.
+        "var x: [..2]*S\n x.push(&s + 500)\n for k in x { k.n = 7 }", "for k in (&mut l).map(|q| q + 500) { k.* = 7 }", "for k in (0..2).map(|i| &a + 500) { print(\"{k.*}\") }", "let k = (0..2).map(|i| &a + 500).any(|k| k.* == 9)",
+        "let k = (0..2).map(|i| &a + 500).fold(0, |z, k| z + k.*)", "for k in (&mut l).map(|q| at(&a)) { k.* = 7 }", "var x: [..2]*u16\n x.push(&a)\n for (i, k) in x.enumerate() { k.* = 7 }", "var x: [..2]*u16\n x.push(&a)\n for (p, k) in (&mut l).zip(x) { k.* = 7 }",
+        "if let Some(k) = (&l).find(|q| q.* == 0) { print(\"{k.*}\") }", "for k in (&mut l).map(|q| if q.* == 0 { q } else { q + 9 }) { k.* = 7 }", "let k = (if a == 0 { &a + 500 } else { &a }).*", "let k = (0..2).fold(&a, |p, i| if p.* == 0 { p + 500 } else { p })",
+        "for k in (&l).map(|q| q + 9).map(|q| &q.*) { print(\"{k.*}\") }", "for k in (&mut l).map(|q| q + 500) {\n for n in (0..2).map(|i| k.*) { } }",
         "if let Some(k) = may(&a) { k.* = 7 }", "let o = Some(&a)\n if let Some(k) = o { k.* = 7 }", "let o: Option<*S> = Some(&s)\n if let Some(k) = o { k.n = 7 }", "let o = Some(&l)\n if let Some(k) = o { for x in k.* { print(\"{x}\") } }", "let o = Some(&a)\n match o { Some(k) => k.* = 7\n None => {} }",
     ];
     let bad: Vec<String> = std::thread::scope(|s| {
@@ -2101,6 +2106,39 @@ fn a_pointer_that_came_from_elsewhere() {
         all.into_iter().flat_map(|h| h.join().unwrap()).collect()
     });
     assert!(bad.is_empty(), "{}", bad.join("\n\n"))
+}
+/// The elements themselves in a chain, and addresses that `map` makes of them, may be followed. As long as they
+/// are, nobody may change what they lead to.
+#[test]
+fn addresses_on_their_way_through_a_chain() {
+    let t = project::target("fuzix").unwrap();
+    let head = "struct S { n: u16, m: u16 }\nvar g: [3]u16\nfn go(f: &fn(u16) -> u16) -> u16 { return f(3) }\nfn main() { var l: [3]S\n for s in &mut l { s.* = S(1, 2) }\n for p in &mut g { p.* = 5 }\n var v: u16 = 4\n";
+    let fine = [
+        ("for p in (&mut l).map(|s| &mut s.m) { p.* += 1 }\n for (i, p) in (&l).map(|s| &s.m).enumerate() { print(\"{i}{p.*} \") }", "03 13 23 "),
+        ("for p in (0..2).map(|i| &g[i]) { print(\"{go(|x| x + p.*)} \") }", "8 8 "),
+        ("for p in (&mut g).map(|p| p).filter(|p| p.* > 4) { p.* -= 1 }\n print(\"{g[2]} {(&l).map(|s| &s.m).any(|m| m.* == 2)}\")", "4 true"),
+        ("for (a, b) in (&mut g).rev().zip(&l) { a.* += b.n }\n print(\"{g[0]} {(0..2).fold(&g[0], |p, i| p + 1) == &g[2]}\")", "6 true"),
+        ("print(\"{(if v == 4 { &v } else { &g[0] }) == &v}\")", "true"),
+    ];
+    for (b, want) in fine {
+        let src = format!("{head} {b}\n}}\n");
+        let ours = ku::compile_for(&src, &Options::default(), t).unwrap_or_else(|e| panic!("{e}\n{b}"));
+        assert_eq!(run(&ours, &["x"]).unwrap().1, want, "{b}");
+        for level in [0, 2] { assert_eq!(run(&with(&compiler().0, &[("main", &src)], level).unwrap_or_else(|e| panic!("{e}\n{b}")), &["x"]).unwrap().1, want, "-O{level}: {b}") }
+    }
+    let wrong = [
+        ("for p in (0..2).map(|i| &g[i]) {\n g[0] = 7\n print(\"{p.*}\") }", 1), ("for p in (0..2).map(|i| &v) {\n v = 7\n print(\"{p.*}\") }", 1), ("let k = (0..2).map(|i| &v).any(|p| {\n v = 7\n p.* == 7 })", 1),
+        ("for p in (&mut l).map(|s| &s.m) { p.* = 1 }", 0), ("for p in (&l).map(|s| &mut s.m) { p.* = 1 }", 0),
+    ];
+    for (b, line) in wrong {
+        let src = format!("{head} {b}\n}}\n");
+        assert_eq!(ku::front_for(&src, t).err().unwrap_or_else(|| panic!("accepted: {b}")).line, 8 + line, "{b}");
+        let own = with(&compiler().0, &[("main", &src)], 0).err().unwrap_or_else(|| panic!("ku accepts: {b}"));
+        assert!(own.starts_with(&format!("main.ku:{}: ", 8 + line)), "{b}: {own}")
+    }
+    // A mistake in a closure without lines of its own is told where that stands.
+    let src = format!("{head} let k = &v + 9\n\n print(\"{{go(|x| x + k.*)}}\")\n}}\n");
+    assert!(with(&compiler().0, &[("main", &src)], 0).unwrap_err().starts_with("main.ku:10: "))
 }
 /// Both compilers accept the same, and nothing that has an owner is left behind.
 #[test]

@@ -192,6 +192,7 @@ pub fn closure(t: u8, lend: bool) -> Shared<fr.Node> {
     make.envs[make.level] = Some(env)
     var b = make.List(None, None)
     if lex.tok == '{' { b.head = make.block() } else if fr.fun.ret == sy.VOID { make.add(&mut b, make.does(fr.EXPR, expr())) } else { ops.returns(&mut b, given(fr.fun.ret)) }
+    make.on_line(b.head, line)
     // Without outer variables it is a function like any other.
     if env.flags & fr.VUSED == 0 { env.flags = 0 } else if !lend { spot.bad(why.THIS_CLOSURE_USES) }
     let s = syms.unnamed(file.ids)

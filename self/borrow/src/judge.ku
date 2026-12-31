@@ -638,7 +638,7 @@ fn quiet(v: Shared<event.Var>, changes: bool) -> bool {
     return true
 }
 fn passing(v: Shared<event.Var>) -> bool {
-    if v.name != names.NOBODY || v.how & event.TEMP != 0 || v.flags & event.LENT != 0 || v.ty & (15 | 64) != 8 { return false }
+    if v.name != names.NOBODY || v.how & event.TEMP != 0 || v.flags & (event.LENT | event.ENV) != 0 || v.ty & (15 | 64) != 8 { return false }
     // Unless it leads there for somebody else.
     for i in v.first..v.last + 1 { if let Def(_, ref d) = ev(i) && has(&d, v) { return false } }
     return true

@@ -94,7 +94,10 @@ pub var known_as: u8
 pub fn forget(mark: u8) {
     while known_as != mark {
         known_as -= 1
-        if let Some(v) = known[known_as] { v.name = 0 }
+        if let Some(v) = known[known_as] {
+            v.name = 0
+            v.flags |= fr.VUSED
+        }
     }
 }
 fn of_next(t: u8) -> Option<Shared<sy.Sym>> {
@@ -545,6 +548,7 @@ fn ended(c: Shared<links.Chain>, k: u8) -> Shared<fr.Node> {
             v.ty = first.ty
             lex.comma()
             let x = apply(c, Some(v), c.item)
+            fr.as_var(v.a).flags |= fr.VMUT
             make.sets(&mut c.cur, v, ops.fit(x, v.ty))
         }
         _ => {

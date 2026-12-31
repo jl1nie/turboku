@@ -120,7 +120,7 @@ pub const VADDR: u8 = 8         // must be in memory
 pub const VPARAM: u8 = 16
 pub const VRANGE: u8 = 32       // from lo to hi in its loop
 pub const VCAUGHT: u8 = 64      // used by a closure; when all is known, hi: its place among those
-pub const VUSED: u8 = 128       // of the last parameter of a closure: where outer variables are
+pub const VUSED: u8 = 128       // of the last parameter of a closure: where outer variables are; of others: had a name in a chain
 // A closure of the function at hand.
 pub struct Clo { next: Option<Shared<Clo>>, body: Option<Shared<St>>, all: Option<Shared<Var>>, result: Option<Shared<Var>>, env: Shared<Var>, id: u16, ret: u8, line: u16 } new mem.take
 // What ku-parse writes of all of a function. first: its first line, line: the last one.

@@ -38,7 +38,7 @@ pub fn value(want: u8) -> Shared<fr.Node> {
     let s = fr.fun.sink
     let g = fr.fun.goal
     let line = spot.line
-    let v = make.temp(want)
+    let v = fr.local(make.fresh(want, fr.VMUT))
     var l = make.List(None, None)
     fr.fun.sink = want
     fr.fun.goal = Some(v)
@@ -120,16 +120,13 @@ fn binding(l: &mut make.List) {
     }
     var value: Option<Shared<fr.Node>> = None
     if flags & fr.VMUT == 0 && lex.tok != '=' { lex.want('=') }
-    var reads: u8 = 0               // what it leads to is only read
     if lex.eat('=') {
         if t != sy.VOID { value = Some(expr.given(t)) } else {
             if ops.is_closure() { spot.bad(why.A_CLOSURE_NEEDS) }
             let e = make.written(expr.expr())
             make.firm(e)
             if named == token.NONE && make.is_place(e) && sy.has_owner(e.ty) { spot.bad(why.LET_GOES) }
-            if e.op == fr.ADDR {
-                if e.val == 2 { make.writable(e.a) } else if e.val != 0 && !spot.trusted() { reads = fr.VREAD }
-            }
+            if e.op == fr.ADDR && e.val == 2 { make.writable(e.a) }
             value = Some(make.leads_to(e))
             t = sy.plain(e.ty)
             if t == sy.VOID { spot.bad(why.THIS_GIVES_NOTHING) }
@@ -137,8 +134,7 @@ fn binding(l: &mut make.List) {
     }
     if named != 0 && value == None && kinds.points(t) { spot.wrong(why.HOLDS_POINTERS, named) }
     let old = fr.fun.vars
-    if flags != 0 { reads = 0 }
-    let v = fr.local(make.declare(t, named, flags | reads))
+    let v = fr.local(make.declare(t, named, flags))
     if let Some(e) = value {
         make.starts(&mut l, v, e)
         if flags & fr.VMUT == 0 && e.op == fr.ADDR && !spot.trusted() { make.goes_on(v, e) }
@@ -529,11 +525,7 @@ pub fn stmt(l: &mut make.List) {
     // The first one that it became tells where it starts.
     var n = l.head
     if let Some(k) = last { n = k.next }
-    if let Some(s) = n && s.ty == 0 {
-        var k = line - fr.whole.first
-        while k >= 254 { k -= 254 }
-        s.ty = u8(k) + 1
-    }
+    make.on_line(n, line)
 }
 // An assignment, or something that is called.
 fn a_value(l: &mut make.List, want: u8, alone: bool) {

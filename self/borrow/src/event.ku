@@ -33,7 +33,7 @@ pub struct Leads {
 } new mem.take
 pub var lends: bool             // a pattern of the function does it
 // Flags.
-pub const ENV: u8 = 1           // where the variables of the function around are
+pub const ENV: u8 = 1           // where the variables of the function around are; when no PARAM: had a name in a chain
 pub const MUT: u8 = 2
 pub const LENT: u8 = 4
 pub const ADDR: u8 = 8          // it is in memory, so it may be looked at

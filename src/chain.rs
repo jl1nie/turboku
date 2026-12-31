@@ -703,9 +703,12 @@ impl FnCx<'_> {
     fn hidden_const(&mut self, e: TE, out: &mut Vec<TS>) -> TE {
         let (ty, line) = (e.ty.clone(), e.line);
         let v = self.declare(".v", ty.clone(), false, line);
-        if let TEK::Local(from) = e.k {
-            self.vars[v].view = self.vars[from].view
-        }
+        // It leads somewhere for certain, as a `let` does with an address that is made there.
+        self.vars[v].view = match e.k {
+            TEK::Local(from) => self.vars[from].view,
+            TEK::Addr(_, change) => 1 + change as u8,
+            _ => 0,
+        };
         let me = te(TEK::Local(v), ty, line);
         out.push(TS::Init(me.clone(), e));
         me

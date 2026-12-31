@@ -48,6 +48,14 @@ pub fn made(ty: u8, args: Option<Shared<fr.Item>>, val: u16) -> Shared<fr.Node> 
     return n
 }
 pub fn statement(op: u8) -> Shared<fr.If> { return kinds.as_if(plain(op)) }
+// A statement that says where it starts.
+pub fn on_line(n: Option<Shared<fr.St>>, line: u16) {
+    if let Some(s) = n && s.ty == 0 {
+        var k = line - fr.whole.first
+        while k >= 254 { k -= 254 }
+        s.ty = u8(k) + 1
+    }
+}
 pub fn plain(op: u8) -> Shared<fr.St> { return fr.as_st(fr.bare(op, 0)) }
 pub fn does(op: u8, a: Shared<fr.Node>) -> Shared<fr.St> {
     let s = plain(op)
@@ -64,8 +72,12 @@ fn init(to: Shared<fr.Node>, from: Shared<fr.Node>) -> Shared<fr.St> {
     if to.op == fr.LOCAL && fr.as_var(to.a).name == 0 { goes_on(to, from) }
     return gets(fr.INIT, to, from)
 }
-// A pointer that leads to what another one leads to, which may be only to read.
-pub fn goes_on(to: Shared<fr.Node>, from: Shared<fr.Node>) { if is_read(from, true) { fr.as_var(to.a).lo = 4 } }
+// A pointer that leads to what another one leads to, which may be only to read, or to where `&` says so.
+pub fn goes_on(to: Shared<fr.Node>, from: Shared<fr.Node>) {
+    let v = fr.as_var(to.a)
+    if from.op == fr.ADDR && from.val == 1 && !spot.trusted() { v.flags |= fr.VREAD }
+    if is_read(from, true) { v.lo = 4 }
+}
 // Whether a place is reached only for reading, or that is where an address leads.
 fn is_read(n: Shared<fr.Node>, address: bool) -> bool {
     var e = n

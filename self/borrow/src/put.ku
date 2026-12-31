@@ -720,7 +720,7 @@ fn table(first: Option<Shared<fr.Var>>, result: Option<Shared<fr.Var>>, env: Opt
             var m = v.flags & 0x38 | (v.flags & fr.VMUT) << 1
             if caught { m &= 0x32 }
             m |= (v.flags & fr.VLENT) << 1
-            b(m | u8(v.name != 0) << 7 | u8(Some(v) == result) << 6 | u8(Some(v) == env && param))
+            b(m | u8(v.name != 0) << 7 | u8(Some(v) == result) << 6 | v.flags >> 7)
             if v.flags & fr.VRANGE != 0 {
                 w(v.lo)
                 w(v.hi)
