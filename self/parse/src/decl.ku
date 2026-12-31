@@ -105,7 +105,11 @@ pub fn ty() -> u8 {
 }
 // What n or n.name stands for.
 fn meant(n: u16) -> Option<ref sy.Sym> {
-    if lex.eat('.') { return Some(syms.there(syms.file_of(n))) }
+    if lex.eat('.') {
+        let f = syms.file_of(n)
+        if f == sy.NOWHERE { spot.wrong(why.IS_NOT_DEFINED, n) }
+        return Some(syms.there(f))
+    }
     return syms.known(n)
 }
 // One with a name, which was read.

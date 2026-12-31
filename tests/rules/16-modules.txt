@@ -10,6 +10,14 @@ use a
 fn main() { f() }
 @ a
 pub fn f() { }
+! 1 name
+fn main() { let x: a.T = 1 }
+! 1 name
+struct S { x: []a.T }
+fn main() { }
+! 1 name
+fn f(x: a.T) { }
+fn main() { }
 # 16.2 外から見えるのは pub だけ
 ! 2 private
 use a
