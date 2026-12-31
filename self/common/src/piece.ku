@@ -1,16 +1,16 @@
 // Small things that both the stage which makes trees simpler and the one behind it need.
 use tree
 
-pub fn int(w: u8, v: u16) -> ref tree.Ex {
+pub fn int(w: u8, v: u16) -> Shared<tree.Ex> {
     if w == 1 { return tree.int(1, v & 255) }
     return tree.int(2, v)
 }
-pub fn zext(e: ref tree.Ex) -> ref tree.Ex {
+pub fn zext(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
     if let Int(v) = e { return int(2, v) }
     return tree.one(tree.ZEXT, 2, e)
 }
 // The constant part of the address of a load or a store stands beside it.
-pub fn place(a: &mut ref tree.Ex, off: &mut u16) {
+pub fn place(a: &mut Shared<tree.Ex>, off: &mut u16) {
     if let Bin(x, y, op) = a && op == tree.ADD && let Int(v) = y {
         off += v
         a = x

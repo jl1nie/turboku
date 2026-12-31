@@ -29,7 +29,7 @@ var k: usize
 var n: usize
 var at: u32                     // where the next line begins
 fn go(to: u32) {
-    if let Some(&f) = file { let _ = os.lseek(&f, i32(to), os.SEEK_SET) }
+    if let Some(ref f) = file { let _ = os.lseek(&f, i32(to), os.SEEK_SET) }
     at = to
     k = 0
     n = 0
@@ -41,7 +41,7 @@ fn next() -> Option<usize> {
         if k == n {
             k = 0
             n = 0
-            if let Some(&f) = file { if let Ok(got) = os.read(&f, &buf) { n = got } }
+            if let Some(ref f) = file { if let Ok(got) = os.read(&f, &mut buf) { n = got } }
             if n == 0 { return None }
         }
         let c = buf[k]
@@ -75,7 +75,7 @@ fn remark(s: []u8) -> bool {
     var i: usize = 2
     while i < s.len && s[i] != ':' { i += 1 }
     if i + 1 >= s.len || i > 33 { return false }
-    format(&whose, "{s[2..i]}")
+    format(&mut whose, "{s[2..i]}")
     its = number(s[i + 1..])
     return true
 }
@@ -113,7 +113,7 @@ fn statement(end: u32) -> Option<usize> {
 pub fn find(back: usize, name: &mut [64]u8) -> usize {
     var from: u32 = 0
     var to: u32 = 0
-    if let Some(&f) = file { if let Ok(n) = os.lseek(&f, 0, os.SEEK_END) { to = n } }
+    if let Some(ref f) = file { if let Ok(n) = os.lseek(&f, 0, os.SEEK_END) { to = n } }
     now = AGAIN
     while to - from > 512 {
         let mid = from + (to - from) / 2
@@ -126,7 +126,7 @@ pub fn find(back: usize, name: &mut [64]u8) -> usize {
     go(from)
     while let Some(a) = statement(to + 1) && a <= back {
         l = its
-        format(&name, "{str.until(&whose, 0)}")
+        format(&mut name, "{str.until(&whose, 0)}")
     }
     return l
 }
@@ -137,7 +137,7 @@ pub fn learn() {
     now = AGAIN
     var path: [build.PATH + 4]u8
     file = None
-    if let Ok(f) = os.open(format(&path, "{build.program()}.lst"), os.READ) { file = Some(f) }
+    if let Ok(f) = os.open(format(&mut path, "{build.program()}.lst"), os.READ) { file = Some(f) }
     let all = str.until(&view.name, 0)
     let name = all[files.folder(all)..]
     go(0)

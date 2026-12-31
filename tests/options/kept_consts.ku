@@ -9,12 +9,12 @@ fn add(l: &mut L, p: *u8) {
     l.last = Some(p)
 }
 fn kept(x: *u16, l: &mut L) -> *u16 {
-    add(&l, x as *u8)
+    add(&mut l, x as *u8)
     return x
 }
 fn once(x: *u16, l: &mut L) -> *u16 {
     if x.* == 3 { return x }
-    return kept(x, &l)
+    return kept(x, &mut l)
 }
 fn name(k: u16, a: *u16, b: *u16) -> *u16 {
     if k > 5 { panic("no") }
@@ -22,13 +22,13 @@ fn name(k: u16, a: *u16, b: *u16) -> *u16 {
     var r = a
     match k {
         MI | MA => {
-            r = kept(a, &l)
-            let y = once(b, &l)
+            r = kept(a, &mut l)
+            let y = once(b, &mut l)
             var op = 1
             if k == 1 { op = 2 }
             con.putn(u16(op) + y.*)
         }
-        AB => { r = kept(b, &l) }
+        AB => { r = kept(b, &mut l) }
         3 => { con.write("three")
             r = b }
         _ => con.write("other")

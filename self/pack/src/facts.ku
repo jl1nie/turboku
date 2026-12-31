@@ -28,7 +28,7 @@ pub fn start(path: *u8) {
     places = s.len - usize(ids) * 2 - 2
     seen = mem.some(usize(ids))
     number = mem.numbers(usize(ids))
-    for x in &number { x.* = VALUE }
+    for x in &mut number { x.* = VALUE }
     many = 0
 }
 // Where what function f has begins, 0 for none.
@@ -68,7 +68,7 @@ fn changed(f: u16) {
 }
 // All that f does. Gives how many words tell it.
 fn all_of(f: u16) -> u16 {
-    for x in &seen { x.* = 0 }
+    for x in &mut seen { x.* = 0 }
     open_ = false
     follow(f)
     changed(f)

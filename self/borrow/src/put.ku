@@ -18,11 +18,11 @@ fn w(x: u16) {
 const FAILED: u16 = 52         // as in token.ku; its other names would only take room in ku-parse
 fn n(x: u16) { if x < 128 { b(u8(x)) } else { w(x | 0x8000) } }
 // Only its own file can call it, and there all is checked.
-fn closed(s: ref sy.Sym) -> bool { return s.flags & (sy.PUB | sy.EXT) == 0 && !spot.may(sy.file(s)) }
+fn closed(s: Shared<sy.Sym>) -> bool { return s.flags & (sy.PUB | sy.EXT) == 0 && !spot.may(sy.file(s)) }
 fn is_ptr(x: u8) -> bool { return sy.k(x) == sy.PTR || sy.niche(x) == sy.PTR }
-fn owner_in(l: Option<ref sy.Field>, of: u8) -> bool { return sy.owners && sy.any_in(l, of, sy.OWNER) }
+fn owner_in(l: Option<Shared<sy.Field>>, of: u8) -> bool { return sy.owners && sy.any_in(l, of, sy.OWNER) }
 // The variable that `e` is or is a part of.
-fn holder(e: ref fr.Node) -> Option<ref fr.Var> {
+fn holder(e: Shared<fr.Node>) -> Option<Shared<fr.Var>> {
     var n = e
     if n.op == fr.DEREF {
         n = n.a
@@ -37,14 +37,14 @@ fn holder(e: ref fr.Node) -> Option<ref fr.Var> {
     return Some(fr.as_var(n.a))
 }
 // Going over statements with `for`, from l on.
-struct EachSt { at: Option<ref fr.St>, on: bool } next next_st
-fn sts(l: Option<ref fr.St>) -> EachSt { return EachSt(l, false) }
-fn next_st(w: &mut EachSt) -> Option<ref fr.St> {
+struct EachSt { at: Option<Shared<fr.St>>, on: bool } next next_st
+fn sts(l: Option<Shared<fr.St>>) -> EachSt { return EachSt(l, false) }
+fn next_st(w: &mut EachSt) -> Option<Shared<fr.St>> {
     if w.on && let Some(x) = w.at { w.at = x.next }
     w.on = true
     return w.at
 }
-fn check(e: ref fr.Node) {
+fn check(e: Shared<fr.Node>) {
     var v = e.val
     let h = fr.high(e)
     let below = fr.how(e) == 1
@@ -77,9 +77,9 @@ fn check(e: ref fr.Node) {
 const SLICE: u8 = 9
 const SMALL: u8 = 10            // an enum of three bytes
 const MEMORY: u8 = 11           // its size follows
-const LED: u8 = 12              // and more: a ref, with the number of what it leads to in the other bits
+const LED: u8 = 12              // and more: a Shared, with the number of what it leads to in the other bits
 const STAYS: u8 = 128           // of a PTR: what it leads to never becomes of another kind
-// Nodes of one type count as one global: nobody knows which of them a ref leads to. Types behind
+// Nodes of one type count as one global: nobody knows which of them a Shared leads to. Types behind
 // the last number share it.
 pub var nodes: u8
 pub const NODES: u8 = 32
@@ -96,7 +96,7 @@ pub fn from_of(t: u8, far: bool) -> u8 {
     let i = t & 3 | t >> 2 & 28
     return if far { all[i] } else { own_[i] }
 }
-fn giver(s: ref sy.Sym) -> u8 {
+fn giver(s: Shared<sy.Sym>) -> u8 {
     if s.flags & sy.DONE != 0 { return own_[image.node_of(s)] }
     var i: u8 = 0
     if let Some(f) = s.drops {
@@ -135,7 +135,7 @@ fn reach(x: u8) {
         _ => {}
     }
 }
-fn reach_all(l: Option<ref sy.Field>, of: u8) { for f in sy.fields(l) { reach(sy.subst(f.ty, of)) } }
+fn reach_all(l: Option<Shared<sy.Field>>, of: u8) { for f in sy.fields(l) { reach(sy.subst(f.ty, of)) } }
 // Whether a value of this type is a mark: nodes go with it.
 fn is_mark(t: u8) -> bool {
     if !sy.marks || sy.k(t) != sy.STRUCT { return false }
@@ -170,7 +170,7 @@ fn node(t: u8) -> u8 {
 }
 // Whether what is lent has values that may become of another kind.
 fn turns(t: u8) -> u8 { return u8(sy.has(t, sy.TURNS)) << 4 }
-// An Option of a ref goes like the ref in it.
+// An Option of a Shared goes like the Shared in it.
 fn plain(ty: u8) -> u8 {
     let t = sy.res(ty)
     if sy.marks && sy.niche(t) == sy.PTR {
@@ -237,7 +237,7 @@ fn type(ty: u8) {
     }
 }
 // Into which parameters the result of a function leads, if there is a slice in it.
-fn leads(s: ref sy.Sym) {
+fn leads(s: Shared<sy.Sym>) {
     if !sy.has(s.ty, sy.VIEW) { return }
     b(if s.flags & sy.SAID != 0 { sy.at(sy.said(s)) } else { 255 })
 }
@@ -254,7 +254,7 @@ fn part(off: u16, ty: u8) {
         type(ty)
     }
 }
-fn parts(l: Option<ref sy.Field>, of: u8, from: u16) {
+fn parts(l: Option<Shared<sy.Field>>, of: u8, from: u16) {
     var off = from
     for f in sy.fields(l) {
         let q = sy.subst(f.ty, of)
@@ -264,7 +264,7 @@ fn parts(l: Option<ref sy.Field>, of: u8, from: u16) {
     b(0)
 }
 // What drops it, and of a mark what gives the memory that goes with it.
-fn dropped(t: u8, f: ref sy.Sym) {
+fn dropped(t: u8, f: Shared<sy.Sym>) {
     // Not before all types are known.
     if sy.has_owner(f.ty) { spot.wrong(why.TAKES_THAT_STRUCT, sy.name(f)) }
     let goes = is_mark(t)
@@ -310,13 +310,13 @@ fn owner(t: u8) {
         }
     }
 }
-fn is_owned(v: ref fr.Var) -> bool { return (v.flags & fr.VLENT == 0 || v.lo == 1) && sy.has_owner(type_of(v)) }
-fn type_of(v: ref fr.Var) -> u8 {
+fn is_owned(v: Shared<fr.Var>) -> bool { return (v.flags & fr.VLENT == 0 || v.lo == 1) && sy.has_owner(type_of(v)) }
+fn type_of(v: Shared<fr.Var>) -> u8 {
     if v.flags & fr.VLENT != 0 { return sy.to(v.ty) }
     return v.ty
 }
 // Gives a number to each that is looked after.
-fn looks_after(l: Option<ref fr.Var>) {
+fn looks_after(l: Option<Shared<fr.Var>>) {
     for v in l.follow(|v| v.more) {
         v.how = 0
         if v.flags & fr.VRANGE == 0 && (v.lo == 2 || is_owned(v)) {
@@ -327,14 +327,14 @@ fn looks_after(l: Option<ref fr.Var>) {
     }
 }
 // Which of them a place is in, and whether it is all of it.
-fn which(e: ref fr.Node) {
+fn which(e: Shared<fr.Node>) {
     if !sy.owns { return }
     if let Some(v) = holder(e) && v.how != 0 { n(u16(v.how) << 1 | u16(e.val == 0 && sy.unify(e.ty, type_of(v)))) } else { b(0) }
 }
 pub fn spell(n: u16) {
     file.text(spot.spell(n))
 }
-fn items(l: Option<ref fr.Item>) {
+fn items(l: Option<Shared<fr.Item>>) {
     n(u16(fr.items(l).count()))
     for a in fr.items(l) {
         ex(a.a)
@@ -352,7 +352,7 @@ fn outer_place(off: u16) {
     more(0)
 }
 // Where the variables that closures use are, or one of them.
-fn caught(e: ref fr.Node) {
+fn caught(e: Shared<fr.Node>) {
     if e.op == fr.HERE {
         b(fr.ADDR)
         b(sy.PTR)
@@ -373,7 +373,7 @@ fn caught(e: ref fr.Node) {
     w(fr.as_var(fr.as_two(e).b).hi)
 }
 // Which field of a struct of type t this place is in, from 1 on; 0 when it is all of it.
-fn field(e: ref fr.Node, t: u8) -> u8 {
+fn field(e: Shared<fr.Node>, t: u8) -> u8 {
     var q = sy.res(e.ty)
     if e.op == fr.CAST && sy.k(q) == sy.PTR { q = sy.res(sy.to(q)) }
     if sy.k(t) != sy.STRUCT || q == t { return 0 }
@@ -388,7 +388,7 @@ fn field(e: ref fr.Node, t: u8) -> u8 {
     return i
 }
 // What it is, and its type.
-fn first(e: ref fr.Node, o: u8) {
+fn first(e: Shared<fr.Node>, o: u8) {
     // The end of a range is known by its number.
     var op = o
     if o == fr.CONST && fr.how(e) == 2 { op = fr.END }
@@ -412,13 +412,13 @@ fn first(e: ref fr.Node, o: u8) {
     b(op)
     type(e.ty)
 }
-fn local(v: ref fr.Var, at: u16) {
+fn local(v: Shared<fr.Var>, at: u16) {
     var off = at
     if v.flags & fr.VCAUGHT != 0 { off += v.hi }
     n(v.id)
     n(off)
 }
-fn behind(e: ref fr.Node) -> ref fr.Node {
+fn behind(e: Shared<fr.Node>) -> Shared<fr.Node> {
     var off = e.val
     var a = e.a
     if a.op == fr.OFF {
@@ -429,7 +429,7 @@ fn behind(e: ref fr.Node) -> ref fr.Node {
     which(e)
     return a
 }
-fn element(t: ref fr.Two) -> ref fr.Node {
+fn element(t: Shared<fr.Two>) -> Shared<fr.Node> {
     n(t.val)
     n(t.len)
     ex(t.a)
@@ -449,7 +449,7 @@ fn nothing(ty: u8) {
     w(0)
 }
 // The last one that is in it comes in its place, so only those before it need the stack.
-fn ex(all: ref fr.Node) {
+fn ex(all: Shared<fr.Node>) {
     mem.deep()
     var e = all
     loop {
@@ -522,7 +522,7 @@ fn ex(all: ref fr.Node) {
     }
 }
 // Who takes a variable apart that has an owner has taken what is in it.
-fn apart(s: ref fr.St, from: Option<ref fr.Node>) -> Option<ref fr.Node> {
+fn apart(s: Shared<fr.St>, from: Option<Shared<fr.Node>>) -> Option<Shared<fr.Node>> {
     if s.op == fr.APART {
         let v = fr.as_var(s.a.a)
         if v.how == 0 { return from }
@@ -538,13 +538,13 @@ fn apart(s: ref fr.St, from: Option<ref fr.Node>) -> Option<ref fr.Node> {
 }
 // Where the last one is an if, what stands behind its else goes on here: a long row of them needs
 // no more of the stack than one.
-fn block(all: Option<ref fr.St>) {
+fn block(all: Option<Shared<fr.St>>) {
     var l = all
     var ends: u16 = 0
     loop {
-        var last: Option<ref fr.Loop> = None
+        var last: Option<Shared<fr.Loop>> = None
         // The variable of which a part with an owner got a name just now.
-        var from: Option<ref fr.Node> = None
+        var from: Option<Shared<fr.Node>> = None
         for s in sts(l) {
             if s.ty != 0 && s.ty != fr.NEW { on_line(s.ty) }
             if s.op == fr.IF && s.next == None { last = Some(chosen(s)) } else if s.op <= fr.NEVER || s.op == fr.PUTS || sy.owns && fr.as_var(s.a.a).how != 0 { stmt(s) }
@@ -566,7 +566,7 @@ fn on_line(k: u8) {
     spot.line = at
 }
 // An if or a loop, but for the last of its two lists. They look the same.
-fn chosen(s: ref fr.St) -> ref fr.Loop {
+fn chosen(s: Shared<fr.St>) -> Shared<fr.Loop> {
     mem.deep()
     b(s.op)
     let l = fr.as_loop(s)
@@ -577,20 +577,20 @@ fn chosen(s: ref fr.St) -> ref fr.Loop {
     return l
 }
 // Its block ends: 2, or it was taken apart; 1: not all parts with an owner have a name.
-fn gone(v: ref fr.Var, how: u8) {
+fn gone(v: Shared<fr.Var>, how: u8) {
     if v.flags & fr.VADDR == 0 && (!sy.owns || v.how == 0) { return }
     b(fr.SCOPE)
     n(v.id)
     if v.flags & fr.VCAUGHT != 0 { n(v.hi) } else { b(0) }
     b(how)
 }
-fn maybe(a: Option<ref fr.Node>) { if let Some(e) = a { ex(e) } else { b(0) } }
+fn maybe(a: Option<Shared<fr.Node>>) { if let Some(e) = a { ex(e) } else { b(0) } }
 // main says what is wrong when all else is done.
-fn tells(a: Option<ref fr.Node>) -> bool {
+fn tells(a: Option<Shared<fr.Node>>) -> bool {
     let Some(e) = a else { return false }
     return e.op == fr.CALL && sy.name(fr.as_call(e).what) == FAILED
 }
-fn stmt(s: ref fr.St) {
+fn stmt(s: Shared<fr.St>) {
     mem.deep()
     if s.op == fr.IF || s.op == fr.LOOP || s.op == fr.UNTIL {
         block(chosen(s).step)
@@ -626,14 +626,14 @@ fn stmt(s: ref fr.St) {
 // ---- functions and variables ----
 pub var called: []u8 = ""
 pub var takes: u16              // and its parameters, see sy.params, or the type of a variable
-pub fn heading(kind: u8, s: ref sy.Sym) {
+pub fn heading(kind: u8, s: Shared<sy.Sym>) {
     file.byte(kind)
     file.num(image.id(s))
     file.text(called)
 }
 fn result(ty: u8) { file.byte(min(sy.width(ty), 4) | u8(is_ptr(ty)) << 3) }
 // Where each variable that is used by closures is among those of its function.
-fn offsets(first: Option<ref fr.Var>) {
+fn offsets(first: Option<Shared<fr.Var>>) {
     var o: u16 = 0
     for v in first.follow(|v| v.more) {
         if v.flags & fr.VCAUGHT != 0 {
@@ -643,7 +643,7 @@ fn offsets(first: Option<ref fr.Var>) {
     }
 }
 var last: u16                   // its last line
-pub fn function(s: ref sy.Sym, body: Option<ref fr.St>) {
+pub fn function(s: Shared<sy.Sym>, body: Option<Shared<fr.St>>) {
     last = spot.line
     count = 0
     kinds = 0
@@ -673,10 +673,10 @@ pub fn function(s: ref sy.Sym, body: Option<ref fr.St>) {
         rest = c.next
     }
 }
-var itself: Option<ref sy.Sym>
+var itself: Option<Shared<sy.Sym>>
 var line: u16                   // where it starts
 var place: u16                  // the number of the closure to write, when it is not the function itself
-fn table(first: Option<ref fr.Var>, result: Option<ref fr.Var>, env: Option<ref fr.Var>) {
+fn table(first: Option<Shared<fr.Var>>, result: Option<Shared<fr.Var>>, env: Option<Shared<fr.Var>>) {
     for v in first.follow(|v| v.more) {
         let param = v.flags & fr.VPARAM != 0
         let caught = v.flags & fr.VCAUGHT != 0
@@ -709,7 +709,7 @@ fn table(first: Option<ref fr.Var>, result: Option<ref fr.Var>, env: Option<ref 
     }
     b(0)
 }
-fn outer(first: Option<ref fr.Var>) {
+fn outer(first: Option<Shared<fr.Var>>) {
     // Parameters that closures use come elsewhere first.
     for v in first.follow(|v| v.more) {
         if v.flags & fr.VCAUGHT != 0 {
@@ -731,7 +731,7 @@ fn outer(first: Option<ref fr.Var>) {
         }
     }
 }
-fn kept(first: Option<ref fr.Var>) {
+fn kept(first: Option<Shared<fr.Var>>) {
     // The variables that are looked after: their names and where they are.
     for v in first.follow(|v| v.more) {
         if v.how != 0 {
@@ -746,7 +746,7 @@ fn kept(first: Option<ref fr.Var>) {
     }
     b(0)
 }
-fn one(first: Option<ref fr.Var>, body: Option<ref fr.St>, ret: u8, result: Option<ref fr.Var>, env: Option<ref fr.Var>) {
+fn one(first: Option<Shared<fr.Var>>, body: Option<Shared<fr.St>>, ret: u8, result: Option<Shared<fr.Var>>, env: Option<Shared<fr.Var>>) {
     var k: u16 = 0
     room = 0
     for v in first.follow(|v| v.more) {
@@ -787,7 +787,7 @@ fn one(first: Option<ref fr.Var>, body: Option<ref fr.St>, ret: u8, result: Opti
     if sy.owns { kept(first) }
 }
 // One written in assembly.
-pub fn outside(s: ref sy.Sym) {
+pub fn outside(s: Shared<sy.Sym>) {
     heading('X', s)
     result(s.ty)
     var k: u8 = 0
@@ -807,7 +807,7 @@ pub fn outside(s: ref sy.Sym) {
         } else { file.byte(w) }
     }
 }
-pub fn empty(s: ref sy.Sym) {
+pub fn empty(s: Shared<sy.Sym>) {
     heading('G', s)
     file.word(sy.size(u8(takes)))
 }

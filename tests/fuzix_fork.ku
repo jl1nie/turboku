@@ -38,7 +38,7 @@ fn main(args: []*u8) -> u8 {
     }
     var how: u16 = 0
     let who = call(55, 0xffff, (&how) as usize, 0)
-    print("{n} bytes, sum {sum}, {who == kid}, {how:x}\n")
+    print("{n} bytes, sum {sum}, {who == kid}, {how:X}\n")
     if call(32, 0, 0, 0) == 0 {
         var list: [3]Option<*u8>
         list[0] = Some(args[0])

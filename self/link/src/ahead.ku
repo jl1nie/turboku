@@ -18,20 +18,20 @@ var data: []mut u8 = ""         // up to where the bytes begin
 fn number(p: usize) -> u16 { return u16(data[p]) << 8 | u16(data[p + 1]) }
 fn text(p: usize) -> []u8 { return data[p + 1..p + 1 + usize(data[p])] }
 pub fn load(name: *u8) {
-    files.open(&files.more, name, 0)
+    files.open(&mut files.more, name, 0)
     // In one piece, and not a byte at a time.
     var start: [4]u8
-    let n = disk.read(&files.more.file, &start)
+    let n = disk.read(&mut files.more.file, &mut start)
     if n != start.len || start[0] != 'L' || start[1] != FORM { say.bad("the code of the library has another form") }
     let size = u16(start[2]) << 8 | u16(start[3])
     data = mem.bytes(max(usize(size), 6))
-    disk.go(&files.more.file, 0, 0)
-    if disk.read(&files.more.file, data) != usize(size) { say.bad("the code of the library is damaged") }
+    disk.go(&mut files.more.file, 0, 0)
+    if disk.read(&mut files.more.file, data) != usize(size) { say.bad("the code of the library is damaged") }
     files.more.at = size
     count = number(4)
     if count > MOST { say.bad("the code of the library is damaged") }
     var p: usize = 6
-    for y in &all[..count] {
+    for y in &mut all[..count] {
         y.kind = data[p]
         p += 1
         if y.kind == 'C' || y.kind == 'G' {
@@ -48,7 +48,7 @@ pub fn load(name: *u8) {
         }
     }
     var from = size
-    for y in &all[..count] {
+    for y in &mut all[..count] {
         if y.kind == 'C' {
             y.refs = p
             p += usize(y.n) * 4
@@ -80,7 +80,7 @@ fn needed(i: u16) {
 // Gives them places from `here` on: the code, and what has no value. Both give where that ends.
 fn lay(kind: u8, here: u16) -> u16 {
     var next = here
-    for y in &all[..count] {
+    for y in &mut all[..count] {
         if y.need && y.kind == kind {
             y.place = next
             next += y.size
@@ -99,19 +99,19 @@ pub fn write() {
     files.over = false
     for i in 0..count {
         if !all[i].need || all[i].kind != 'C' { continue }
-        files.go(&files.more, all[i].from)
+        files.go(&mut files.more, all[i].from)
         var r = all[i].refs
         let end = r + usize(all[i].n) * 4
         var k: u16 = 0
         while k < all[i].size {
             if r != end && number(r) == k {
-                let v = files.word(&files.more) + address(number(r + 2))
+                let v = files.word(&mut files.more) + address(number(r + 2))
                 files.put(u8(v >> 8))
                 files.put(u8(v))
                 k += 2
                 r += 4
             } else {
-                files.put(files.get(&files.more))
+                files.put(files.get(&mut files.more))
                 k += 1
             }
         }

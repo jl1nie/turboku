@@ -127,18 +127,18 @@ fn num() -> u16 {
 // ---- what holds ----
 fn nowhere() { room.none(room.now()) }
 // What holds now, for later.
-fn way(all: Option<ref room.Way>, p: u16, keep: bool) -> Option<ref room.Way> {
+fn way(all: Option<Shared<room.Way>>, p: u16, keep: bool) -> Option<Shared<room.Way>> {
     let w = room.way(all, p, keep)
     room.copy(w, room.now())
     return Some(w)
 }
-fn saved() -> ref room.Way {
+fn saved() -> Shared<room.Way> {
     let w = room.way(None, 0, false)
     room.copy(w, room.now())
     return w
 }
-fn back_to(w: ref room.Way) { room.copy(room.now(), w) }
-fn merge(all: Option<ref room.Way>) {
+fn back_to(w: Shared<room.Way>) { room.copy(room.now(), w) }
+fn merge(all: Option<Shared<room.Way>>) {
     nowhere()
     for w in all.follow(|w| w.next) {
         room.join(room.now(), w)
@@ -212,12 +212,12 @@ fn happens() {
 // ---- loops ----
 // Of the loop at hand: the ways where it is left, what holds where a turn ends early and where
 // one starts; the first variable inside, and the first one inside of the closure.
-var exits: Option<ref room.Way>
-var back: Option<ref room.Way>
-var starts: Option<ref room.Way>
+var exits: Option<Shared<room.Way>>
+var back: Option<Shared<room.Way>>
+var starts: Option<Shared<room.Way>>
 var inner: u16
 var outer: u16
-var calls: Option<ref room.Way>    // where the closure ends early
+var calls: Option<Shared<room.Way>>    // where the closure ends early
 // The end of a turn: what the next one has not at its start is dropped.
 fn again() {
     if let Some(s) = starts {
@@ -297,9 +297,9 @@ fn turns_(zero: bool, closure: bool) {
     outer = o
     calls = c
 }
-fn held(w: ref room.Way, v: u16, x: u8) { room.set(w, v, room.of(w, v) | x & HELD) }
+fn held(w: Shared<room.Way>, v: u16, x: u8) { room.set(w, v, room.of(w, v) | x & HELD) }
 // Where it ends by itself.
-fn ended(out: ref room.Way, there: u16, before: u16) {
+fn ended(out: Shared<room.Way>, there: u16, before: u16) {
     for v in 1..room.many {
         if room.of(out, v) & HELD == 0 { continue }
         var away = !(0..there).any(|j| there_is(j) == v)
@@ -363,7 +363,7 @@ fn arms(k: u8) {
     // Of a condition that takes something: what holds when it fails.
     let other = failed
     failed = None
-    var all: Option<ref room.Way> = None
+    var all: Option<Shared<room.Way>> = None
     if k == event.IF {
         list()
         all = way(all, point, false)
@@ -382,9 +382,9 @@ fn arms(k: u8) {
 }
 // A condition that takes values with an owner. They are there only when it holds: where it fails,
 // those so far end, the last one first.
-var fails: Option<ref room.Way>
+var fails: Option<Shared<room.Way>>
 var before: u16                 // how many variables there were
-var failed: Option<ref room.Way>
+var failed: Option<Shared<room.Way>>
 fn test() {
     let f = fails
     let b = before
@@ -441,7 +441,7 @@ fn list() {
             event.POINT => {
                 point = num()
                 clear(point, 0)
-                for a in &room.acts(count) { if a.point == AFTER { a.point = point } }
+                for a in &mut room.acts(count) { if a.point == AFTER { a.point = point } }
             }
             event.IF | event.MATCH => arms(k)
             event.LOOP => turns(byte() != 0, false)
@@ -530,7 +530,7 @@ pub fn function(it: u16) -> bool {
     point = 0
     at = mem.numbers(usize(room.many))
     live = mem.some(usize(room.many))
-    for x in &at { x.* = 0 }
+    for x in &mut at { x.* = 0 }
     lives = 0
     uses = 0
     pends = 0

@@ -60,13 +60,13 @@ fn main() {
   var t: u32 = 0
   for v in arr { t += v }
   show(t)
-  for p in &arr { p.* += 0x10001 }
+  for p in &mut arr { p.* += 0x10001 }
   show(arr[0] + arr[3])
   s.v = 0x12345678
   s.w = -2
   show(s.v + u32(s.w))
   var z: u32 = 9
-  show(bump(&z) * 0x10000 + z)
+  show(bump(&mut z) * 0x10000 + z)
   show(or(opt(0x20001), 7) + or(opt(0x20002), 7))
   let q = 7 << 18
   show(u32(q))

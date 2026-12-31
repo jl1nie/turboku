@@ -7,15 +7,15 @@ use ins
 
 pub const MANY: u8 = 4
 pub struct Facts {
-    d: [MANY]Option<ref tree.Ex>
-    b: [MANY]Option<ref tree.Ex>
-    x: [MANY]Option<ref tree.Ex>           // with xo more
+    d: [MANY]Option<Shared<tree.Ex>>
+    b: [MANY]Option<Shared<tree.Ex>>
+    x: [MANY]Option<Shared<tree.Ex>>           // with xo more
     xo: [MANY]u16
     nd: u8
     nb: u8
     nx: u8
     a0: bool                    // A is zero
-    z: Option<ref tree.Ex>         // N and Z tell about this value
+    z: Option<Shared<tree.Ex>>         // N and Z tell about this value
     only: bool                  // no, only Z
 }
 // Only the entries that count: this is done very often.
@@ -36,7 +36,7 @@ pub fn copy(to_: &mut Facts, from_: &Facts) {
     }
 }
 // What one label has in `s`: how much of each kind, then that.
-pub fn pack(l: ref ins.Ins, f_: &Facts) {
+pub fn pack(l: Shared<ins.Ins>, f_: &Facts) {
     let f = (&f_) as *Facts
     // Always a new place: a way that is given up must leave the old one as it was.
     let c = mem.take(usize(f.nd + f.nb) * 2 + usize(f.nx) * 4 + 6)
@@ -45,7 +45,7 @@ pub fn pack(l: ref ins.Ins, f_: &Facts) {
     c[1] = f.nb
     c[2] = f.nx
     c[3] = u8(f.a0) | u8(f.only) << 1
-    var p = (c + 4) as *Option<ref tree.Ex>
+    var p = (c + 4) as *Option<Shared<tree.Ex>>
     p.* = f.z
     p = &p[1]
     for i in 0..f.nd {
@@ -64,7 +64,7 @@ pub fn pack(l: ref ins.Ins, f_: &Facts) {
 }
 // Goes to `there`.
 pub var there: Facts
-pub fn unpack(l: ref ins.Ins) {
+pub fn unpack(l: Shared<ins.Ins>) {
     let c = usize(l.s) as *u8
     let o = &there
     o.nd = c[0]
@@ -72,7 +72,7 @@ pub fn unpack(l: ref ins.Ins) {
     o.nx = c[2]
     o.a0 = c[3] & 1 != 0
     o.only = c[3] & 2 != 0
-    var p = (c + 4) as *Option<ref tree.Ex>
+    var p = (c + 4) as *Option<Shared<tree.Ex>>
     o.z = p.*
     p = &p[1]
     for i in 0..o.nd {
@@ -91,9 +91,9 @@ pub fn unpack(l: ref ins.Ins) {
 }
 // Everything that a try changes. Not on the stack, which is small: at the other end of the
 // memory, until what is kept there goes.
-pub struct Snap { last: ref ins.Ins, used: u16, f: Facts, live: bool, nz: u8, nv: bool, push: u8, lr: u8, ls: u16 } new mem.keep
+pub struct Snap { last: Shared<ins.Ins>, used: u16, f: Facts, live: bool, nz: u8, nv: bool, push: u8, lr: u8, ls: u16 } new mem.keep
 fn each() -> usize { return sizeof(Facts) + 11 }
-pub fn room() -> ref Snap {
+pub fn room() -> Shared<Snap> {
     let p = mem.keep(each()) as usize
-    return ((&p) as *ref Snap).*
+    return ((&p) as *Shared<Snap>).*
 }

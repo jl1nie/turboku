@@ -27,7 +27,7 @@ pub fn flush() {
 }
 
 pub var count: u8                   // of files
-pub fn number(n: ref names.Name) -> u8 {
+pub fn number(n: Shared<names.Name>) -> u8 {
     if n.file != 0 { return n.file - 1 }
     if count == token.FILES { lex.bad("too many files") }
     lex.files[count] = Some(n)
@@ -36,7 +36,7 @@ pub fn number(n: ref names.Name) -> u8 {
     return count - 1
 }
 // ---- constants ----
-pub fn find(n: ref names.Name, f: u8) -> Option<ref names.Const> {
+pub fn find(n: Shared<names.Name>, f: u8) -> Option<Shared<names.Const>> {
     var rest = n.consts
     while let Some(c) = rest && c.file != f { rest = c.next }
     return rest
@@ -46,7 +46,7 @@ fn typed(ty: u8, val: u16) {
     b(ty)
     w(val)
 }
-pub fn named(m: ref names.Name) {
+pub fn named(m: Shared<names.Name>) {
     m.used = lex.file + 1
     b(token.NAME)
     n(m.n)
@@ -169,7 +169,7 @@ fn name(as_it_is: bool) -> bool {
     return true
 }
 // `file.NAME`
-fn named_file(m: ref names.Name) {
+fn named_file(m: Shared<names.Name>) {
     let f = file_of(m)
     lex.next()
     if f == NOBODY || lex.tok != '.' {
@@ -191,7 +191,7 @@ fn named_file(m: ref names.Name) {
     }
 }
 const NOBODY: u8 = 255
-fn file_of(m: ref names.Name) -> u8 {
+fn file_of(m: Shared<names.Name>) -> u8 {
     if m.file < 2 || uses & u32(1) << (m.file - 1) == 0 { return NOBODY }
     return m.file - 1
 }

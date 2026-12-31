@@ -106,7 +106,7 @@ fn keys() -> bool {
     for i in 0..16 { if held[i] != 0 { held[i] -= 1 } }
     var b: [16]u8
     var n: usize = 0
-    if let Ok(k) = tty.read(&b) { n = k }
+    if let Ok(k) = tty.read(&mut b) { n = k }
     if n == 0 && after == 1 { return false }
     for c in b[..n] {
         if after == 1 {

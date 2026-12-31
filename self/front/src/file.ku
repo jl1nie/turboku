@@ -16,7 +16,7 @@ pub fn byte(x: u8) {
     if k == ROOM { sends() }
 }
 fn send(s: []u8) {
-    disk.send(&file, s)
+    disk.send(&mut file, s)
     at += u32(s.len)
 }
 fn sends() {
@@ -81,7 +81,7 @@ pub fn bytes(s: []u8) {
 // Puts a number behind the first two bytes, where the place was left.
 pub fn closes(high: u16, low: u16, n: usize) {
     if k != 0 { sends() }
-    disk.go(&file, 0, 2)
+    disk.go(&mut file, 0, 2)
     k = 0
     word(high)
     word(low)

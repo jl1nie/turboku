@@ -15,8 +15,8 @@ use image
 use names
 
 var letter: u8
-var symbol: Option<ref sy.Sym>
-var body: Option<ref fr.St>
+var symbol: Option<Shared<sy.Sym>>
+var body: Option<Shared<fr.St>>
 fn all_common() {
     oops.more(load.byte())
     file.ids = load.word()

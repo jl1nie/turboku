@@ -24,11 +24,11 @@ use code
 use stops
 
 fn header(parts: *u8) -> u16 {
-    files.open(&files.refs, str.from(parts))
-    files.byte(&files.refs)
-    for i in 0..files.byte(&files.refs) { files.byte(&files.refs) }
-    let n = files.word(&files.refs)
-    files.close(&files.refs)
+    files.open(&mut files.refs, str.from(parts))
+    files.byte(&mut files.refs)
+    for i in 0..files.byte(&mut files.refs) { files.byte(&mut files.refs) }
+    let n = files.word(&mut files.refs)
+    files.close(&mut files.refs)
     return n
 }
 fn main(args: []mut *u8) -> u8 {
@@ -40,15 +40,15 @@ fn main(args: []mut *u8) -> u8 {
     let out = args[2]
     syms.names(args[1])
     syms.first = syms.ORG + header(args[3])
-    files.open(&files.syms, files.named(out, "s"))
+    files.open(&mut files.syms, files.named(out, "s"))
     syms.places()
-    files.close(&files.syms)
+    files.close(&mut files.syms)
     line.create(files.named(out, "lst"))
     stops.create(files.named(out, "dbg"))
     code.open(out)
     code.source = str.from(args[4])
     // Where one ends, the next begins.
-    files.open(&files.syms, files.named(out, "s"))
+    files.open(&mut files.syms, files.named(out, "s"))
     var last = syms.count
     var from: u16 = 0
     loop {
@@ -57,7 +57,7 @@ fn main(args: []mut *u8) -> u8 {
         if k == 'X' || k == 'N' {
             var n = a
             if k == 'X' { n = b }
-            for i in 0..n { files.byte(&files.syms) }
+            for i in 0..n { files.byte(&mut files.syms) }
         }
         if k == 'L' { code.starts(a, b) }
         if k == 'A' || k == 'E' {
@@ -69,7 +69,7 @@ fn main(args: []mut *u8) -> u8 {
         }
         if k == 'E' || k == 0 { break }
     }
-    files.close(&files.syms)
+    files.close(&mut files.syms)
     syms.variables()
     line.close()
     stops.close()

@@ -29,7 +29,7 @@ pub fn open(f: &mut In, name: []u8) {
 pub fn byte(f: &mut In) -> u8 {
     if f.k == f.n {
         f.k = 0
-        f.n = disk.read(&f.file, &f.buf)
+        f.n = disk.read(&mut f.file, &mut f.buf)
         if f.n == 0 {
             f.over = true
             return 0
@@ -39,7 +39,7 @@ pub fn byte(f: &mut In) -> u8 {
     return f.buf[f.k - 1]
 }
 pub fn word(f: &mut In) -> u16 {
-    let h = byte(&f)
-    return u16(h) << 8 | u16(byte(&f))
+    let h = byte(&mut f)
+    return u16(h) << 8 | u16(byte(&mut f))
 }
 pub fn close(f: &mut In) { f.file = None }

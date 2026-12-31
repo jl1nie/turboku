@@ -297,7 +297,7 @@ pub fn back() { cursor(column_of(cur)) }
 fn status(x: usize) {
     var b: [24]u8
     term.go(FIRST + high, 4)
-    let s = format(&b, " {line}:{x + 1} ")
+    let s = format(&mut b, " {line}:{x + 1} ")
     if text.changed { term.putc('*') } else { term.putc(frame.ACROSS) }
     term.write(s)
     if over { term.write("Over ") }

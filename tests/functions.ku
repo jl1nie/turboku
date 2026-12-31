@@ -71,7 +71,7 @@ fn c2() -> u16 { var s = 0
  times(2, |j| times(2, |m| { u += j + k
  s += u + m })) })
  return s }
-fn g(n: u16, p: P) -> u16 { times(2, |i| { n += p.c
+fn g(mut n: u16, mut p: P) -> u16 { times(2, |i| { n += p.c
  p.a += i })
  return n * 10 + p.a }
 fn h(x: &mut u16) { times(3, |i| { x += i }) }
@@ -79,7 +79,7 @@ fn j(g: &fn(u16) -> u16) -> u16 { var s = 0
  times(3, |i| { s += g(i) })
  return s }
 fn d1() -> u16 { var a = 5
- h(&a)
+ h(&mut a)
  return a }
 fn d2() -> u16 { var s = 0
  for i in 0..3 { times(2, |j| { s += i * j + i }) }

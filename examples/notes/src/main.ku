@@ -6,17 +6,17 @@ var keys: ring.Ring
 
 fn save(f: &mut file.File) -> u16 {
     loop {
-        match ring.take(&keys) {
-            Some(c) => file.write(&f, c)
+        match ring.take(&mut keys) {
+            Some(c) => file.write(&mut f, c)
             None => return file.length(&f)
         }
     }
 }
 fn main() {
-    for i in 0..5 { ring.put(&keys, 'a' + i) }
+    for i in 0..5 { ring.put(&mut keys, 'a' + i) }
     match file.open() {
-        Ok(f) => {
-            con.putn(save(&f))
+        Ok(mut f) => {
+            con.putn(save(&mut f))
             con.write(" bytes, ")
             con.putn(u16(file.free()))
             con.write(" slots free\n")

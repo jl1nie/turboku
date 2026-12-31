@@ -14,7 +14,7 @@ pub fn word(x: u16) {
     k += 2
 }
 fn flush() {
-    disk.send(&file, buf[..k])
+    disk.send(&mut file, buf[..k])
     k = 0
 }
 pub fn close() {

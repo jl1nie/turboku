@@ -14,19 +14,19 @@ var syms: Out
 fn send(f: &mut Out, x: u8) {
     var n = f.n
     if n >= rooms.OUT {
-        flush(&f)
+        flush(&mut f)
         n = 0
     }
     f.buf[n] = x
     f.n = n + 1
 }
 fn word_to(f: &mut Out, x: u16) {
-    send(&f, u8(x >> 8))
-    send(&f, u8(x))
+    send(&mut f, u8(x >> 8))
+    send(&mut f, u8(x))
 }
 fn flush(f: &mut Out) {
     let n = f.n
-    if n <= rooms.OUT { disk.send(&f.file, f.buf[..usize(n)]) }
+    if n <= rooms.OUT { disk.send(&mut f.file, f.buf[..usize(n)]) }
     f.n = 0
 }
 pub var here: u16               // where the next byte is, from the first function on
@@ -48,21 +48,21 @@ pub fn start(name: *u8, n: u16) {
     record('C', n, 0)
 }
 pub fn record(k: u8, a: u16, b: u16) {
-    send(&syms, k)
-    word_to(&syms, a)
-    word_to(&syms, b)
+    send(&mut syms, k)
+    word_to(&mut syms, a)
+    word_to(&mut syms, b)
 }
 // `gives`: main has a result.
 pub fn end(main: u16, gives: bool) {
     record('M', main, u16(gives))
     record('E', here, 0)
-    send(&syms, 0)
-    close(&code)
-    close(&refs)
-    close(&syms)
+    send(&mut syms, 0)
+    close(&mut code)
+    close(&mut refs)
+    close(&mut syms)
 }
 fn close(f: &mut Out) {
-    flush(&f)
+    flush(&mut f)
     f.file = None
 }
 // A variable without a value.
@@ -95,7 +95,7 @@ pub fn find(s: []u8) -> u8 {
         if at >= names.len - 2 { say.bad("too many routines") }
         names[at] = c
         at += 1
-        send(&syms, c)
+        send(&mut syms, c)
     }
     end_of = at + 1
     return k
@@ -103,7 +103,7 @@ pub fn find(s: []u8) -> u8 {
 // A function that is written in assembly.
 pub fn part_is(sym: u16, name: []u8) {
     record('X', sym, u16(name.len))
-    for c in name { send(&syms, c) }
+    for c in name { send(&mut syms, c) }
 }
 
 // ---- code that is written at once ----
@@ -111,18 +111,18 @@ pub var dry: bool               // only counted
 pub fn begin(sym: u16) { record('A', sym, here) }
 pub fn byte(x: u8) {
     here += 1
-    if !dry { send(&code, x) }
+    if !dry { send(&mut code, x) }
 }
 pub fn word(x: u16) {
     byte(u8(x >> 8))
     byte(u8(x))
 }
 // A byte that is not counted here.
-pub fn put(x: u8) { send(&code, x) }
+pub fn put(x: u8) { send(&mut code, x) }
 // At this place comes the address of a symbol.
 pub fn open_at(at: u16, s: u16) {
-    word_to(&refs, at)
-    word_to(&refs, s)
+    word_to(&mut refs, at)
+    word_to(&mut refs, s)
 }
 pub fn to_sym(s: u16, more: u16) {
     if !dry { open_at(here, s) }

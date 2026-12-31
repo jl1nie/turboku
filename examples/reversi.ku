@@ -244,7 +244,7 @@ fn draw(at: u8) {
     for sq in 44..46 { redraw(sq, at) }
     for sq in 54..56 { redraw(sq, at) }
     var t: [28]u8
-    say(7, format(&t, "you {count(BLACK)}   computer {count(WHITE)}"))
+    say(7, format(&mut t, "you {count(BLACK)}   computer {count(WHITE)}"))
 }
 fn redraw(sq: u8, at: u8) {
     var now = board[sq]
@@ -256,7 +256,7 @@ fn redraw(sq: u8, at: u8) {
 }
 fn level(depth: u8) {
     var t: [28]u8
-    say(9, format(&t, "looks {depth} moves ahead"))
+    say(9, format(&mut t, "looks {depth} moves ahead"))
 }
 fn answer(depth: u8) {
     say(15, "thinking ...")
@@ -270,9 +270,9 @@ fn answer(depth: u8) {
     var where: [2]u8
     where[0] = '`' + move % 10
     where[1] = '0' + move / 10
-    say(11, format(&s, "its move: {where[..]}"))
-    say(12, format(&s, "{seen} positions"))
-    say(13, format(&s, "in {t / 50}.{t % 50 / 5} s, {seen * 50 / t} a second"))
+    say(11, format(&mut s, "its move: {where[..]}"))
+    say(12, format(&mut s, "{seen} positions"))
+    say(13, format(&mut s, "in {t / 50}.{t % 50 / 5} s, {seen * 50 / t} a second"))
     say(15, "")
 }
 fn play() {

@@ -29,12 +29,12 @@ pub fn fill(f: &mut In) -> bool {
     f.low += u16(f.n)
     if f.low < u16(f.n) { f.high += 1 }
     f.k = 0
-    f.n = disk.read(&f.file, &f.buf)
+    f.n = disk.read(&mut f.file, &mut f.buf)
     return f.n != 0
 }
 // Behind the end there are zeros, and `short` says so.
 pub fn byte(f: &mut In) -> u8 {
-    if f.k == f.n && !fill(&f) {
+    if f.k == f.n && !fill(&mut f) {
         f.short = true
         return 0
     }
@@ -42,13 +42,13 @@ pub fn byte(f: &mut In) -> u8 {
     return f.buf[f.k - 1]
 }
 pub fn word(f: &mut In) -> u16 {
-    let h = byte(&f)
-    return u16(h) << 8 | u16(byte(&f))
+    let h = byte(&mut f)
+    return u16(h) << 8 | u16(byte(&mut f))
 }
 pub fn num(f: &mut In) -> u16 {
-    let h = byte(&f)
+    let h = byte(&mut f)
     if h < 128 { return u16(h) }
-    return u16(h & 127) << 8 | u16(byte(&f))
+    return u16(h & 127) << 8 | u16(byte(&mut f))
 }
 pub fn go(f: &mut In, high: u16, low: u16) {
     let on = usize(low - f.low)
@@ -56,7 +56,7 @@ pub fn go(f: &mut In, high: u16, low: u16) {
         f.k = on
         return
     }
-    disk.go(&f.file, u32(high) << 16, low)
+    disk.go(&mut f.file, u32(high) << 16, low)
     f.high = high
     f.low = low
     f.n = 0
@@ -109,21 +109,21 @@ pub fn kept(f: &mut In) {
 }
 // The next n bytes.
 pub fn copy(f: &mut In, n: u16) {
-    keep(&f)
+    keep(&mut f)
     var left = usize(n)
     while left > f.n - f.k {
         left -= f.n - f.k
         f.k = f.n
-        if !fill(&f) {
+        if !fill(&mut f) {
             f.short = true
             left = 0
         }
     }
     f.k += left
-    kept(&f)
+    kept(&mut f)
 }
 fn send() {
-    match disk.write(&out, buf[..k]) { Ok(n) => if n != k { failed = true }, Err(_) => failed = true }
+    match disk.write(&mut out, buf[..k]) { Ok(n) => if n != k { failed = true }, Err(_) => failed = true }
     k = 0
 }
 pub fn put_word(x: u16) {
@@ -139,7 +139,7 @@ pub fn put_text(s: []u8) {
 pub fn finish(head: []u8) -> bool {
     send()
     if failed { return false }
-    disk.go(&out, 0, 0)
+    disk.go(&mut out, 0, 0)
     for c in head { put(c) }
     send()
     out = None

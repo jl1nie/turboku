@@ -4,8 +4,8 @@ unsafe
 use arena
 var nodes: arena.Arena
 var room: [90]u8                // enough for one line, not for all
-pub fn start() { nodes = arena.new(&room) }
-pub fn take(n: usize) -> *u8 { return arena.take(&nodes, n) }
+pub fn start() { nodes = arena.new(&mut room) }
+pub fn take(n: usize) -> *u8 { return arena.take(&mut nodes, n) }
 // The nodes made from here on go with it.
-pub fn mark() -> arena.Mark { return arena.mark(&nodes) }
+pub fn mark() -> arena.Mark { return arena.mark(&mut nodes) }
 pub fn used() -> usize { return room.len - arena.left(&nodes) }

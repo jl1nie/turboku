@@ -23,7 +23,7 @@ pub fn shorten(path: []mut u8, len: usize) -> usize {
 }
 fn is_folder(path: []u8, one: []u8) -> bool {
     var b: [80]u8
-    return path.len + one.len < b.len && os.is_folder(format(&b, "{path}{one}"))
+    return path.len + one.len < b.len && os.is_folder(format(&mut b, "{path}{one}"))
 }
 // Whether a name in a list is that of a folder.
 fn is_slashed(name: []u8) -> bool { return name[str.until(name, 0).len - 1] == '/' }
@@ -54,10 +54,10 @@ pub fn list(path: []u8, to: []mut u8) -> usize {
     let Ok(d) = os.open(at, os.READ) else { return 0 }
     var one: [NAME]u8
     while (n + 1) * NAME <= to.len {
-        let Ok(s) = os.readdir(&d, &one) else { break }
+        let Ok(s) = os.readdir(&d, &mut one) else { break }
         let len = s.len
         if len == 0 { break }
-        if shows(path, &one, len) {
+        if shows(path, &mut one, len) {
             // To its place.
             var i = n
             while i != 0 && before(&one, to[(i - 1) * NAME..i * NAME]) {

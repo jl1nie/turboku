@@ -40,7 +40,7 @@ pub fn copy(to: []mut u8, from: []u8) {
     let n = min(to.len, from.len)
     if n != 0 { bytes(&to[0], &from[0], n) }
 }
-pub fn fill(to: []mut u8, x: u8) { for p in &to { p.* = x } }
+pub fn fill(to: []mut u8, x: u8) { for p in &mut to { p.* = x } }
 // n bytes from one place of `all` to another; the two may overlap. Both have to be within it.
 pub fn move(all: []mut u8, to: usize, from: usize, n: usize) {
     if n == 0 { return }

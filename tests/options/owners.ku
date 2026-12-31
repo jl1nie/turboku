@@ -5,7 +5,7 @@ fn drop(f: F) { let F(n) = f
 fn main() -> Result<u8, Error> {
  let f = F(3)
  var b: [9]u8
- con.write(format(&b, "{f.n:03}-"))
+ con.write(format(&mut b, "{f.n:03}-"))
  let k: Option<u8> = Some(4)
  drop(f)
  let z = k? "no k"

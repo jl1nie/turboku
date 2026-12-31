@@ -1,6 +1,6 @@
 fn main() {
     let s: []u8 = "\x41\x7a\x00\xfF!"
-    for c in s { print("{c:x} ") }
+    for c in s { print("{c:X} ") }
     let c: u8 = '\x1b'
     print("{c} {s.len} \x7b\x7d{'\n' + 1}{s[1]:c}")
 }

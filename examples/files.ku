@@ -25,9 +25,9 @@ var kept: Option<File>
 
 fn main() {
     match open(1) {
-        Ok(f) => {
-            con.putc(read(&f))
-            con.putc(read(&f))
+        Ok(mut f) => {
+            con.putc(read(&mut f))
+            con.putc(read(&mut f))
             con.putc('\n')
             // Here f ends, and so it is closed.
         }

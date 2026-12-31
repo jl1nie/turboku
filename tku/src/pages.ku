@@ -37,13 +37,13 @@ pub fn forget() {
     if !there { return }
     there = false
     var b: [16]u8
-    let _ = os.unlink(temp("a", &b))
-    let _ = os.unlink(temp("b", &b))
+    let _ = os.unlink(temp("a", &mut b))
+    let _ = os.unlink(temp("b", &mut b))
 }
 pub fn load(name: []u8) -> Result<usize, Error> {
     let f = os.open(name, os.READ)? "The file cannot be opened"
     forget()
-    format(&origin, "{name}")
+    format(&mut origin, "{name}")
     let to = text.room_behind()
     var n: usize = 0
     loop {
@@ -92,12 +92,12 @@ fn fill(f: &os.File, to: []mut u8) -> usize {
 // Writes behind the first `at` bytes of one of the two files.
 fn put(which: []u8, at: u32, s: []u8, more: []u8) -> bool {
     var b: [16]u8
-    let name = temp(which, &b)
+    let name = temp(which, &mut b)
     if !there {
         var c: [16]u8
-        let Ok(f) = os.creat(temp("a", &c)) else { return false }
+        let Ok(f) = os.creat(temp("a", &mut c)) else { return false }
         let _ = os.close(f)
-        let Ok(g) = os.creat(temp("b", &c)) else { return false }
+        let Ok(g) = os.creat(temp("b", &mut c)) else { return false }
         let _ = os.close(g)
         there = true
     }
@@ -142,14 +142,14 @@ fn piece() -> usize {
     if below == 0 { return step }
     var b: [16]u8
     var size: [2]u8
-    if get(temp("b", &b), below - 2, &size) != 2 { return 0 }
+    if get(temp("b", &mut b), below - 2, &mut size) != 2 { return 0 }
     return usize(size[0]) << 8 | usize(size[1])
 }
 fn end_comes(n: usize) -> bool {
     let to: []mut u8 = text.room_behind()[..n]
     var b: [16]u8
     if below != 0 {
-        if get(temp("b", &b), below - u32(n) - 2, to) != n { return false }
+        if get(temp("b", &mut b), below - u32(n) - 2, to) != n { return false }
         below -= u32(n) + 2
         text.came(n, false)
         return true
@@ -165,7 +165,7 @@ fn front_comes() -> bool {
     if above < u32(n) { n = usize(above) }
     let to = text.room_before(n)
     var b: [16]u8
-    if get(temp("a", &b), above - u32(n), to) != n { return false }
+    if get(temp("a", &mut b), above - u32(n), to) != n { return false }
     if above != u32(n) {
         // From the start of a line.
         let i = str.until(to[..n], '\n').len
@@ -240,13 +240,13 @@ pub fn write(name: []u8, from: usize, to: usize) -> Result<usize, Error> {
 var full: u32
 fn collect(f: &os.File) -> bool {
     var b: [16]u8
-    var ok = all_of(&f, temp("a", &b), 0, above) == above && text_part(&f, 0, text.len)
+    var ok = all_of(&f, temp("a", &mut b), 0, above) == above && text_part(&f, 0, text.len)
     full = above + u32(text.len)
     let was = below
     while ok && below != 0 {
         let n = u32(piece())
         below -= n + 2
-        ok = n != 0 && all_of(&f, temp("b", &b), below, n) == n
+        ok = n != 0 && all_of(&f, temp("b", &mut b), below, n) == n
         full += n
     }
     below = was
@@ -265,8 +265,8 @@ pub fn save(name: []u8) -> Result<u16, Error> {
     }
     var new: [100]u8
     var b: [16]u8
-    let last = temp("c", &b)
-    let s = format(&new, "{name[..files.folder(name)]}{last}")
+    let last = temp("c", &mut b)
+    let s = format(&mut new, "{name[..files.folder(name)]}{last}")
     let f = os.creat(s)? "The file cannot be written"
     var ok = collect(&f)
     let _ = os.close(f)
@@ -275,7 +275,7 @@ pub fn save(name: []u8) -> Result<u16, Error> {
         let _ = os.unlink(s)
         return Err(Error("The disk is full"))
     }
-    format(&origin, "{name}")
+    format(&mut origin, "{name}")
     tail = full
     return Ok(0)
 }

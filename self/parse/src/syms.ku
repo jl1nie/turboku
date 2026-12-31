@@ -15,7 +15,7 @@ const SMALL: u16 = 4
 const SIZE: u16 = 6
 const LARGE: u16 = 13
 // One that no name leads to, for a closure.
-pub fn unnamed(id: u16) -> ref sy.Sym {
+pub fn unnamed(id: u16) -> Shared<sy.Sym> {
     let s = sy.of(u16(mem.take(usize(SIZE)) as usize))
     s.what = sy.FN
     s.low = 0
@@ -26,7 +26,7 @@ pub fn unnamed(id: u16) -> ref sy.Sym {
 }
 // They lie one behind the other, from here on.
 pub var first: u16
-fn room(s: ref sy.Sym) -> u16 {
+fn room(s: Shared<sy.Sym>) -> u16 {
     let k = s.what & sy.KIND
     if k == sy.GLOBAL { return SMALL }
     if k != sy.TYPE { return SIZE }
@@ -34,16 +34,16 @@ fn room(s: ref sy.Sym) -> u16 {
     return LARGE
 }
 // Each has a number, which types and the next stage know it by.
-pub fn number(s: ref sy.Sym) -> u16 { return u16((&s.what) as usize) }
+pub fn number(s: Shared<sy.Sym>) -> u16 { return u16((&s.what) as usize) }
 pub fn after(n: u16) -> u16 { return n + room(sy.of(n)) }
 pub fn end() -> u16 { return u16(mem.here()) }
-pub var enums: Option<ref sy.Sym>
+pub var enums: Option<Shared<sy.Sym>>
 // Where it stands. The parameters of a function that is READY took the place of that, and a global never
 // says it: then the table that ku-lex made of this file does. They are asked for one behind the other, so it goes on from the
 // last one.
 var near: u16
 var far: u16                    // so many are before that one in its file
-pub fn place(s: ref sy.Sym) -> u16 {
+pub fn place(s: Shared<sy.Sym>) -> u16 {
     if s.what & sy.KIND != sy.GLOBAL && (s.what & sy.KIND != sy.FN || s.flags & sy.READY == 0) { return s.pos }
     let f = sy.file(s)
     let at = number(s)
@@ -70,7 +70,7 @@ pub fn place(s: ref sy.Sym) -> u16 {
 
 // None in this file yet.
 pub fn none(f: u8) { spot.files[f + 1].syms = end() }
-pub fn find(f: u8, n: u16) -> Option<ref sy.Sym> {
+pub fn find(f: u8, n: u16) -> Option<Shared<sy.Sym>> {
     let last = spot.files[f + 1].syms
     let low = u8(n)
     let above = u8(n >> 8)
@@ -83,7 +83,7 @@ pub fn find(f: u8, n: u16) -> Option<ref sy.Sym> {
     }
     return None
 }
-pub fn add(n: u16, kind: u8, flags: u8) -> ref sy.Sym {
+pub fn add(n: u16, kind: u8, flags: u8) -> Shared<sy.Sym> {
     if find(spot.file, n) != None { spot.wrong(why.IS_ALREADY_DEFINED, n) }
     if spot.file == 0 { most = max(most, n) } else if n <= most && let Some(x) = find(0, n) { x.flags |= TWICE }
     let s = sy.of(end())
@@ -102,10 +102,10 @@ pub fn add(n: u16, kind: u8, flags: u8) -> ref sy.Sym {
     return s
 }
 // It is named here.
-pub fn usable(s: ref sy.Sym) { if s.what & sy.KIND == sy.FN && s.flags & sy.BARE != 0 && !spot.trusted() { spot.wrong(why.IS_UNSAFE, sy.name(s)) } }
+pub fn usable(s: Shared<sy.Sym>) { if s.what & sy.KIND == sy.FN && s.flags & sy.BARE != 0 && !spot.trusted() { spot.wrong(why.IS_UNSAFE, sy.name(s)) } }
 // A name of this file, or one that all files know.
-pub fn known(n: u16) -> Option<ref sy.Sym> {
-    var s: Option<ref sy.Sym> = None
+pub fn known(n: u16) -> Option<Shared<sy.Sym>> {
+    var s: Option<Shared<sy.Sym>> = None
     if n <= most {
         s = find(0, n)
         if let Some(x) = s && x.flags & TWICE == 0 { return s }
@@ -133,7 +133,7 @@ pub fn file_of(n: u16) -> u8 {
     return sy.NOWHERE
 }
 // The name behind 'file.', which must be public.
-pub fn there(f: u8) -> ref sy.Sym {
+pub fn there(f: u8) -> Shared<sy.Sym> {
     let n = lex.id()
     let Some(s) = find(f, n) else { spot.wrong(why.IS_NOT_IN, n) }
     if s.flags & sy.PUB == 0 { spot.wrong(why.IS_NOT_PUB, n) }

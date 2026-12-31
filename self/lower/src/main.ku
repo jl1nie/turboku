@@ -41,7 +41,7 @@ fn type() -> u8 {
     }
     return i + 128
 }
-fn shape() -> ref sy.Shape {
+fn shape() -> Shared<sy.Shape> {
     let s = new_shape(load.byte())
     match s.kind {
         sy.STRUCT => {
@@ -77,9 +77,9 @@ fn shape() -> ref sy.Shape {
     }
     return s
 }
-fn new_shape(kind: u8) -> ref sy.Shape { return new sy.Shape(kind, 0, 0, 0, None, None) }
-fn parts() -> Option<ref sy.Part> {
-    var first: Option<ref sy.Part> = None
+fn new_shape(kind: u8) -> Shared<sy.Shape> { return new sy.Shape(kind, 0, 0, 0, None, None) }
+fn parts() -> Option<Shared<sy.Part>> {
+    var first: Option<Shared<sy.Part>> = None
     var last = first
     while load.byte() != 0 {
         let off = load.num()
@@ -89,9 +89,9 @@ fn parts() -> Option<ref sy.Part> {
     }
     return first
 }
-var table: []mut ref fr.Var
-fn items() -> Option<ref fr.Item> {
-    var first: Option<ref fr.Item> = None
+var table: []mut Shared<fr.Var>
+fn items() -> Option<Shared<fr.Item>> {
+    var first: Option<Shared<fr.Item>> = None
     var last = first
     for i in 0..load.num() {
         let e = Some(fr.item(some(), None))
@@ -100,7 +100,7 @@ fn items() -> Option<ref fr.Item> {
     }
     return first
 }
-fn some() -> ref fr.Node {
+fn some() -> Shared<fr.Node> {
     mem.deep()
     return ex(load.byte())
 }
@@ -108,7 +108,7 @@ fn mark() -> u16 {
     if fr.marks { return load.num() }
     return 0
 }
-fn place(op: u8, ty: u8) -> ref fr.Node {
+fn place(op: u8, ty: u8) -> Shared<fr.Node> {
     if op == fr.DEREF {
         let off = load.word()
         let m = mark()
@@ -125,7 +125,7 @@ fn place(op: u8, ty: u8) -> ref fr.Node {
     return new fr.Node.Glob(ty, k, off)
 }
 var unchecked: bool              // nobody wants to know of an index outside
-fn ex(what: u8) -> ref fr.Node {
+fn ex(what: u8) -> Shared<fr.Node> {
     var op = what
     // Which field of a struct it is.
     if op & 64 != 0 {
@@ -173,7 +173,7 @@ fn ex(what: u8) -> ref fr.Node {
     bounds.found = true
     return new fr.Node.Check(ty, a, c, op == fr.UPTO, false)
 }
-fn constant(op: u8, ty: u8) -> ref fr.Node {
+fn constant(op: u8, ty: u8) -> Shared<fr.Node> {
     var high: u16 = 0
     if sy.width(ty) == 5 { high = load.word() }
     let v = load.word()
@@ -181,7 +181,7 @@ fn constant(op: u8, ty: u8) -> ref fr.Node {
     return new fr.Node.Const(ty, v, high, op == fr.END)
 }
 // The text itself is for the file at once.
-fn string(ty: u8) -> ref fr.Node {
+fn string(ty: u8) -> Shared<fr.Node> {
     let k = load.num()
     let kept = mem.kept()
     let t = load.text()
@@ -192,7 +192,7 @@ fn string(ty: u8) -> ref fr.Node {
     }
     return new fr.Node.Str(ty, k)
 }
-fn call(op: u8, ty: u8) -> ref fr.Node {
+fn call(op: u8, ty: u8) -> Shared<fr.Node> {
     let v = views
     var what = low.VALUE
     if op != fr.CALLV {
@@ -200,7 +200,7 @@ fn call(op: u8, ty: u8) -> ref fr.Node {
         if v { load.byte() }
     }
     let args = items()
-    var to: Option<ref fr.Known> = None
+    var to: Option<Shared<fr.Known>> = None
     if op == fr.CALLO {
         let n = u8(fr.items(args).filter(|a| reach.counts(a.a.ty)).count())
         to = reach.of(what, n)
@@ -208,15 +208,15 @@ fn call(op: u8, ty: u8) -> ref fr.Node {
     }
     return new fr.Node.Call(ty, fr.Call(what, args, to))
 }
-fn maybe() -> Option<ref fr.Node> {
+fn maybe() -> Option<Shared<fr.Node>> {
     let op = load.byte()
     if op == 0 { return None }
     return Some(ex(op))
 }
 var left: bool                  // there was a break for the loop at hand
-fn block() -> Option<ref fr.St> {
+fn block() -> Option<Shared<fr.St>> {
     mem.deep()
-    var first: Option<ref fr.St> = None
+    var first: Option<Shared<fr.St>> = None
     var last = first
     loop {
         let op = load.byte()
@@ -237,7 +237,7 @@ fn flag() -> u8 {
     if fr.marks { return load.byte() }
     return 0
 }
-fn turns(until: bool) -> ref fr.St {
+fn turns(until: bool) -> Shared<fr.St> {
     var how = flag()
     let a = maybe()
     var from: u16 = 0
@@ -250,9 +250,9 @@ fn turns(until: bool) -> ref fr.St {
     left = was
     return new fr.St.Loop(None, fr.Loop(a, body, step, until, how, from))
 }
-fn cases() -> ref fr.St {
+fn cases() -> Shared<fr.St> {
     let e = some()
-    var first: Option<ref fr.Arm> = None
+    var first: Option<Shared<fr.Arm>> = None
     var last = first
     while load.byte() != 0 {
         let keys = items()
@@ -262,7 +262,7 @@ fn cases() -> ref fr.St {
     }
     return new fr.St.Match(None, e, first)
 }
-fn stmt(op: u8) -> ref fr.St {
+fn stmt(op: u8) -> Shared<fr.St> {
     match op {
         fr.SET | fr.INIT => {
             let stays = flag() != 0
@@ -296,7 +296,7 @@ fn stmt(op: u8) -> ref fr.St {
     }
 }
 
-fn read(f: ref fr.Fun) {
+fn read(f: Shared<fr.Fun>) {
     fr.start()
     fr.ret = type()
     f.ret = fr.ret
@@ -348,7 +348,7 @@ const LAST: u8 = 2
 var turn: u8
 var begun: bool                 // not the first function, which is main
 // Who has what this function gets, if that is known or will be.
-fn known(f: ref fr.Fun, letter: u8) -> Option<ref fr.Known> {
+fn known(f: Shared<fr.Fun>, letter: u8) -> Option<Shared<fr.Known>> {
     let main = !begun
     begun = true
     if letter != 'L' { return None }
@@ -362,7 +362,7 @@ fn known(f: ref fr.Fun, letter: u8) -> Option<ref fr.Known> {
     return r
 }
 // Whether the function is ready to be written.
-fn look(f: ref fr.Fun, by: Option<ref fr.Known>) -> bool {
+fn look(f: Shared<fr.Fun>, by: Option<Shared<fr.Known>>) -> bool {
     fr.go_on(f.all)
     bounds.look(f.body, by, turn == FIRST)
     if turn == FIRST && bounds.unsure && let Some(k) = by {
@@ -371,7 +371,7 @@ fn look(f: ref fr.Fun, by: Option<ref fr.Known>) -> bool {
     }
     return turn != AGAIN
 }
-fn write(f: ref fr.Fun) {
+fn write(f: Shared<fr.Fun>) {
     say.where = f.name
     fr.go_on(f.all)
     fr.ret = f.ret
@@ -384,8 +384,8 @@ fn write(f: ref fr.Fun) {
 fn group() {
     let many = load.num()
     fr.marks = true
-    var by: Option<ref fr.Known> = None
-    var first: Option<ref fr.Fun> = None
+    var by: Option<Shared<fr.Known>> = None
+    var first: Option<Shared<fr.Fun>> = None
     var last = first
     for i in 0..many + 1 {
         let letter = load.byte()
@@ -472,7 +472,7 @@ fn main(args: []mut *u8) -> u8 {
     con.write(" bytes of the third stage were free\n")
     return 0
 }
-fn again(f: ref fr.Known) {
+fn again(f: Shared<fr.Known>) {
     let nodes = mem.mark()
     // Not by the numbers in its closures.
     reach.grows(f)

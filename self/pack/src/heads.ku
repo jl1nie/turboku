@@ -36,7 +36,7 @@ fn before(a: []u8, b: []u8) -> bool {
 fn list(folder: []u8) {
     let Ok(d) = os.open(folder, os.READ) else { say.bad("cannot open the folder with the library") }
     var one: [os.NAME]u8
-    while let Ok(s) = os.readdir(&d, &one) {
+    while let Ok(s) = os.readdir(&d, &mut one) {
         if s.len == 0 { break }
         if s.len < 4 || !str.eq(s[s.len - 3..], ".ku") { continue }
         if count == MOST { say.bad("too many files in the library") }
@@ -45,7 +45,7 @@ fn list(folder: []u8) {
             names[k] = names[k - 1]
             k -= 1
         }
-        for c in &names[k] { c.* = 0 }
+        for c in &mut names[k] { c.* = 0 }
         for i in 0..s.len { names[k][i] = s[i] }
         count += 1
     }
@@ -188,7 +188,7 @@ fn one(from: []u8, to: []u8, i: u8) {
     // The first time only to know what is mentioned.
     room.start(12000)
     go_over()
-    for u in &uses[..many] { u.kept = mentions(room.made(), t[u.from..u.to]) }
+    for u in &mut uses[..many] { u.kept = mentions(room.made(), t[u.from..u.to]) }
     room.n = 0
     // Only that may have functions from outside; the prelude must not say it.
     if given { room.bytes("unsafe\n") }

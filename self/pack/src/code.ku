@@ -145,7 +145,7 @@ fn known(path: *u8) {
 }
 // Whose each address in r is: both are in the order of the places.
 fn whose(r: []u8) {
-    for y in &all[..count] {
+    for y in &mut all[..count] {
         if y.kind != 'C' { continue }
         var k: usize = 0
         while k < r.len && number(r, k) < y.at { k += 4 }

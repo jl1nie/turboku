@@ -4,38 +4,38 @@ use tree
 use load
 use lives
 
-pub var vars: Option<ref tree.Var> // all, in the order of their numbers
-pub var params: Option<ref tree.Param>
+pub var vars: Option<Shared<tree.Var>> // all, in the order of their numbers
+pub var params: Option<Shared<tree.Param>>
 pub var ret: u8                 // bytes of the result, 8: in X, 16: with outer variables
 pub var makes_env: bool         // calls something that wants a place of outer variables
 var pos: u16                    // number of the statement
 var life: []mut lives.Life        // of the variables, in that order
-var span: Option<ref lives.Span> // the innermost loop, or branch with something of its own
+var span: Option<Shared<lives.Span>> // the innermost loop, or branch with something of its own
 var fresh: bool                 // directly in the body of that loop, or of a branch in it
 var mine: bool                  // and the span is that of this block
 var weight: u16
 
 // For a listing: in which line statements start. They are kept apart, and what they take is not
 // counted, so that a program is the same with it.
-pub struct Mark { next: Option<ref Mark>, st: ref tree.St, line: u16 } new mem.take
-pub var marks: Option<ref Mark>
+pub struct Mark { next: Option<Shared<Mark>>, st: Shared<tree.St>, line: u16 } new mem.take
+pub var marks: Option<Shared<Mark>>
 pub var extra: u16              // bytes of the file that lines took
 pub var quiet: bool             // the lines of this function are not wanted
-fn starts(s: ref tree.St, line: u16) {
+fn starts(s: Shared<tree.St>, line: u16) {
     if quiet { return }
     marks = Some(new Mark(marks, s, line))
     mem.had -= 6
 }
 // 0 when that is not known.
-pub fn line_of(s: ref tree.St) -> u16 {
+pub fn line_of(s: Shared<tree.St>) -> u16 {
     for m in marks.follow(|m| m.next) {
         if m.st == s { return m.line }
     }
     return 0
 }
 
-fn use_of(n: u16, set: bool) -> ref tree.Var {
-    let l = &life[n]
+fn use_of(n: u16, set: bool) -> Shared<tree.Var> {
+    let l = &mut life[n]
     let v = l.v
     let p = pos + u16(set)
     if v.uses < 50000 { v.uses += weight }
@@ -54,9 +54,9 @@ fn use_of(n: u16, set: bool) -> ref tree.Var {
 }
 // Seen before: in a loop inside of its home it lasts until the end of that.
 fn inner(n: u16) {
-    let l = &life[n]
+    let l = &mut life[n]
     if span == l.home { return }
-    var loop_: Option<ref lives.Span> = None
+    var loop_: Option<Shared<lives.Span>> = None
     var s = span
     while let Some(p) = s && s != l.home {
         if p.first != 0 { loop_ = s }
@@ -71,14 +71,14 @@ fn inner(n: u16) {
     }
     if loop_ != None { l.until = loop_ }
 }
-fn outermost(l: ref lives.Span) -> ref lives.Span {
+fn outermost(l: Shared<lives.Span>) -> Shared<lives.Span> {
     var s = l
     while let Some(p) = s.up { s = p }
     return s
 }
 // First seen inside of loops, and not as something new.
 fn outer(n: u16) {
-    let l = &life[n]
+    let l = &mut life[n]
     l.v.first = pos
     if let Some(p) = span {
         let s = outermost(p)
@@ -86,7 +86,7 @@ fn outer(n: u16) {
         l.v.first = s.first
     }
 }
-fn counts(n: u16) -> ref tree.Var {
+fn counts(n: u16) -> Shared<tree.Var> {
     let v = life[n].v
     if v.first == 0 { outer(n) } else { inner(n) }
     v.last = pos + 1
@@ -94,13 +94,13 @@ fn counts(n: u16) -> ref tree.Var {
 }
 // A long sum is deep. So nothing but the first byte is kept while the first part is read, and what
 // has more to remember is a function of its own. `elem` stays one, as it is called twice.
-fn ex() -> ref tree.Ex { return from(load.byte()) }
-fn from(o: u8) -> ref tree.Ex {
+fn ex() -> Shared<tree.Ex> { return from(load.byte()) }
+fn from(o: u8) -> Shared<tree.Ex> {
     if o & 63 < tree.ADD && (o & 63 < tree.NEG || o & 63 > tree.NOT) || o & 63 == tree.HELP { return other(o) }
     mem.deep()
     return with(o, from(load.byte()))
 }
-fn with(o: u8, a: ref tree.Ex) -> ref tree.Ex {
+fn with(o: u8, a: Shared<tree.Ex>) -> Shared<tree.Ex> {
     let op = o & 63
     if op < tree.ADD { return tree.one(op, o >> 6, a) }
     let b = ex()
@@ -109,7 +109,7 @@ fn with(o: u8, a: ref tree.Ex) -> ref tree.Ex {
     if let Local(v) = b && (op < tree.MUL || op > tree.REMS) { v.uses -= min(weight, v.uses) }
     return tree.node(op, o >> 6, a, b)
 }
-fn other(o: u8) -> ref tree.Ex {
+fn other(o: u8) -> Shared<tree.Ex> {
     let w = o >> 6
     match o & 63 {
         tree.INT => {
@@ -141,7 +141,7 @@ fn other(o: u8) -> ref tree.Ex {
         _ => return new tree.Ex.Help(2, lives.text())
     }
 }
-fn elem() -> ref tree.Ex {
+fn elem() -> Shared<tree.Ex> {
     mem.deep()
     let signed = load.byte() != 0
     let scale = load.word()
@@ -149,27 +149,27 @@ fn elem() -> ref tree.Ex {
     let a = ex()
     return tree.elem(a, ex(), scale, len, signed)
 }
-fn call(w: u8) -> ref tree.Ex {
+fn call(w: u8) -> Shared<tree.Ex> {
     let m = u16(load.byte())
     if m & tree.ENV != 0 { makes_env = true }
     var f: u16 = 0
     if m & tree.VIA == 0 { f = load.num() }
     return new tree.Ex.Call(w, tree.Call(m, f, items(load.num())))
 }
-fn items(n: u16) -> Option<ref tree.Item> {
+fn items(n: u16) -> Option<Shared<tree.Item>> {
     if n == 0 { return None }
     mem.deep()
     let e = ex()
     return Some(new tree.Item(items(n - 1), e))
 }
-fn block(inside: bool) -> Option<ref tree.St> {
+fn block(inside: bool) -> Option<Shared<tree.St>> {
     mem.deep()
     let was = fresh
     let had = mine
     let out = span
     mine = inside
     fresh = inside || span != None
-    var first: Option<ref tree.St> = None
+    var first: Option<Shared<tree.St>> = None
     var last = first
     var line: u16 = 0
     loop {
@@ -192,14 +192,14 @@ fn block(inside: bool) -> Option<ref tree.St> {
     span = out
     return first
 }
-fn call_two() -> ref tree.St {
+fn call_two() -> Shared<tree.St> {
     let t = load.num()
     let x = load.num()
     let c = call(0)
     let a = use_of(t, true)
     return new tree.St.CallE(None, c, a, use_of(x, true))
 }
-fn store_() -> ref tree.St {
+fn store_() -> Shared<tree.St> {
     var a = ex()
     var off: u16 = 0
     if let Bin(x, y, o) = a && o == tree.ADD && let Int(v) = y {
@@ -208,7 +208,7 @@ fn store_() -> ref tree.St {
     }
     return new tree.St.Store(None, a, off, ex())
 }
-fn stmt(op: u8) -> ref tree.St {
+fn stmt(op: u8) -> Shared<tree.St> {
     pos += 2
     match op {
         tree.SET => {
@@ -240,12 +240,12 @@ fn stmt(op: u8) -> ref tree.St {
         _ => return new tree.St.Never(None)
     }
 }
-fn wide() -> ref tree.St {
+fn wide() -> Shared<tree.St> {
     let k = load.byte()
     let n = load.byte()
     let h = load.num()
     let l = load.num()
-    var from: Option<ref tree.Item> = None
+    var from: Option<Shared<tree.Item>> = None
     if k <= tree.WSUB { from = items(4) }
     // What it reads must not lie where it writes.
     pos += 1
@@ -258,13 +258,13 @@ fn wide() -> ref tree.St {
     pos += 1
     return new tree.St.Wide(None, tree.Wide(k, n, x, y, from))
 }
-fn switch_() -> ref tree.St {
+fn switch_() -> Shared<tree.St> {
     let k = load.byte()
     let e = ex()
-    var first: Option<ref tree.Arm> = None
+    var first: Option<Shared<tree.Arm>> = None
     var last = first
     for i in 0..load.num() {
-        var keys: Option<ref tree.Key> = None
+        var keys: Option<Shared<tree.Key>> = None
         var end = keys
         for j in 0..load.num() {
             let x = new tree.Key(None, load.word())
@@ -277,7 +277,7 @@ fn switch_() -> ref tree.St {
     }
     return new tree.St.Switch(None, tree.Switch(k, e, first, block(false)))
 }
-fn loop_() -> ref tree.St {
+fn loop_() -> Shared<tree.St> {
     let m = load.byte()
     let k = load.byte()
     let l = new lives.Span(span, pos, 0)
@@ -286,20 +286,20 @@ fn loop_() -> ref tree.St {
     let w = weight
     fresh = false
     if weight < 200 { weight *= 5 }
-    var count: Option<ref tree.Var> = None
+    var count: Option<Shared<tree.Var>> = None
     var n: u16 = 0
     if m & 4 != 0 {
         count = Some(counts(load.num()))
         n = load.word()
     }
-    var top: Option<ref tree.Ex> = None
+    var top: Option<Shared<tree.Ex>> = None
     if m & 1 != 0 { top = Some(ex()) }
     fresh = true
     let body = block(true)
     fresh = false
     let step = block(false)
     pos += 2
-    var bottom: Option<ref tree.Ex> = None
+    var bottom: Option<Shared<tree.Ex>> = None
     if m & 2 != 0 { bottom = Some(ex()) }
     pos += 1
     l.last = pos
@@ -308,7 +308,7 @@ fn loop_() -> ref tree.St {
     weight = w
     return new tree.St.Loop(None, tree.Loop(k, top, body, step, bottom, count, n))
 }
-fn variable() -> ref tree.Var {
+fn variable() -> Shared<tree.Var> {
     let m = load.byte()
     let w = m & 3
     var size = u16(w)
@@ -321,7 +321,7 @@ fn variable() -> ref tree.Var {
     return v
 }
 // Behind its name. The body is what this gives.
-pub fn function() -> Option<ref tree.St> {
+pub fn function() -> Option<Shared<tree.St>> {
     ret = load.byte()
     pos = 1
     weight = 1

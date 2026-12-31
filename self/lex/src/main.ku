@@ -60,7 +60,7 @@ fn table() {
 }
 fn text(s: []u8) { for c in s { put.b(c) } }
 // One of that name; what it says follows.
-fn declare(m: ref names.Name, kind: u8, flags: u8) {
+fn declare(m: Shared<names.Name>, kind: u8, flags: u8) {
     decls[known] = Decl(flags, kind, m.n, here(), lex.line)
     known += 1
     m.used = lex.file + 1
@@ -102,7 +102,7 @@ fn constant(public: bool) {
     if lex.tok != token.NAME { lex.bad("expected a name") }
     lex.next()
     var ty = put.FREE
-    var at: Option<ref names.Name> = None
+    var at: Option<Shared<names.Name>> = None
     if lex.tok == ':' {
         lex.next()
         ty = 0
@@ -136,7 +136,7 @@ fn constant(public: bool) {
     if equal { put.b('=') }
     rest(false)
 }
-fn head(public: bool, m: ref names.Name, free: bool, at: Option<ref names.Name>) {
+fn head(public: bool, m: Shared<names.Name>, free: bool, at: Option<Shared<names.Name>>) {
     declare(m, token.A_CONST, u8(public))
     if !free { put.b(':') }
     if let Some(t) = at { put.named(t) }
@@ -255,7 +255,7 @@ fn marked() -> bool {
 }
 fn uses(f: u8) {
     begin(f, true)
-    let to = &files[f]
+    let to = &mut files[f]
     to.uses = u32(marked())
     to.done = false
     while lex.tok == token.USE {
@@ -308,7 +308,7 @@ fn cut(t: []u8) -> usize {
     var k: usize = 0
     var i: usize = 0
     while i < t.len && k < said.len {
-        let s = &said[k]
+        let s = &mut said[k]
         s.* = Said(i, 0, 0, 0)
         while i < t.len && t[i] != '\n' {
             if t[i] == 1 || t[i] == 2 { i += 1 }
@@ -340,7 +340,7 @@ fn first_of(t: []u8, a: usize, k: usize) -> Option<[]u8> {
     }
     let Some(l) = best else { return None }
     for b in a..k {
-        let s = &said[b]
+        let s = &mut said[b]
         if s.size == l.len && str.eq(l, t[s.from..s.from + s.size]) { s.size = 0 }
     }
     return best
@@ -399,7 +399,7 @@ fn main(args: []mut *u8) -> u8 {
             if (0..put.count).all(|j| files[j].done) { break }
             circle()
         }
-        let to = &files[f]
+        let to = &mut files[f]
         to.done = true
         done |= u32(1) << f
         begin(f, false)

@@ -20,7 +20,7 @@ fn show(name: []u8) {
         print("{name} is not there\n")
         return
     }
-    if let Ok(n) = os.read(&f, &b) { print("{name}: {b[..n]}\n") }
+    if let Ok(n) = os.read(&f, &mut b) { print("{name}: {b[..n]}\n") }
     let _ = os.close(f)
 }
 fn files() {
@@ -48,7 +48,7 @@ fn files() {
     let Ok(d) = os.open("d", os.READ) else { return }
     var name: [os.NAME]u8
     loop {
-        let Ok(s) = os.readdir(&d, &name) else { break }
+        let Ok(s) = os.readdir(&d, &mut name) else { break }
         if s.len == 0 { break }
         print("[{s}]")
     }
@@ -65,7 +65,7 @@ fn others(me: *u8) {
     let Ok(c) = proc.listen(&list) else { return }
     var b: [10]u8
     var n: usize = 0
-    while let Ok(k) = proc.read(&c, &b) && k != 0 { n += k }
+    while let Ok(k) = proc.read(&c, &mut b) && k != 0 { n += k }
     let e = proc.wait(c)
     print("{n} bytes, {e.code} {e.signal}\n")
     let Ok(d) = proc.start(&list) else { return }
@@ -73,7 +73,7 @@ fn others(me: *u8) {
     print("{g.code}\n")
     list[0] = Some("nothing")
     let Ok(h) = proc.listen(&list) else { return }
-    let Ok(k) = proc.read(&h, &b) else { return }
+    let Ok(k) = proc.read(&h, &mut b) else { return }
     print("{b[..k]} {proc.wait(h).code}\n")
 }
 // What it writes goes into a file for a while.
@@ -109,7 +109,7 @@ fn main(args: []*u8) -> u8 {
     others(args[0])
     print("{first == os.getpid()}\n")
     let m = os.memory(1000)
-    for x in &m { x.* = 7 }
+    for x in &mut m { x.* = 7 }
     print("{m.len > 30000}\n")
     return 0
 }

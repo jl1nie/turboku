@@ -379,7 +379,7 @@ fn let_() {
     put.take()
     var p = part()
     pattern()
-    ends(&p)
+    ends(&mut p)
     leave('=')
     above(2)
     put.b('=')
@@ -418,7 +418,7 @@ fn binding() {
     eat(token.MUT)
     var p = part()
     let how = pattern()
-    ends(&p)
+    ends(&mut p)
     var typed = false
     if how == 0 && eat(':') {
         typed = true
@@ -463,7 +463,7 @@ fn whole(valued: bool) -> bool {
         token.FOR => {
             var p = part()
             names()
-            ends(&p)
+            ends(&mut p)
             leave(token.IN)
             expr()
             if eat(token.DOTS) { expr() }

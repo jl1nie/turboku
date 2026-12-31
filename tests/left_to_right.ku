@@ -171,16 +171,16 @@ fn assigned() {
 }
 fn locals() {
     var n: u16 = 1
-    show(n + bump(&n), 1)
+    show(n + bump(&mut n), 1)
     n = 1
-    show(n * 10 + bump(&n) + n, 12)
+    show(n * 10 + bump(&mut n) + n, 12)
     n = 1
-    show(two(n, bump(&n)), 10)
+    show(two(n, bump(&mut n)), 10)
     var p = P(1, 1)
-    show(p.a * 10 + bump(&p.a) + p.a, 12)
+    show(p.a * 10 + bump(&mut p.a) + p.a, 12)
     var a: [3]u16
-    for y in &a { y.* = 1 }
-    show(a[1] * 10 + bump(&a[1]) + a[1], 12)
+    for y in &mut a { y.* = 1 }
+    show(a[1] * 10 + bump(&mut a[1]) + a[1], 12)
     n = 1
     show(n * 10 + apply(|m| {
         n += m

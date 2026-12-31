@@ -27,7 +27,7 @@ pub fn empty() {
     changed = false
     used = 0
     base = 0
-    for m in &marks { m.* = 0 }
+    for m in &mut marks { m.* = 0 }
 }
 pub fn at(p: usize) -> u8 {
     if p < gap { return room[p] }
@@ -57,7 +57,7 @@ pub fn insert(p: usize, s: []u8) -> bool {
     gap += s.len
     free -= s.len
     len += s.len
-    for m in &marks { if m.* > p { m.* += s.len } }
+    for m in &mut marks { if m.* > p { m.* += s.len } }
     tell(p, p + s.len, true)
     changed = true
     return true
@@ -77,7 +77,7 @@ pub fn again(p: usize, from: usize, n: usize) -> bool {
     gap += n
     free -= n
     len += n
-    for m in &marks { if m.* > p { m.* += n } }
+    for m in &mut marks { if m.* > p { m.* += n } }
     tell(p, p + n, true)
     changed = true
     return true
@@ -89,7 +89,7 @@ pub fn delete(p: usize, n: usize) {
     note(p, n, 1)
     free += n
     len -= n
-    for m in &marks { if m.* > p { m.* = max(m.* - min(n, m.*), p) } }
+    for m in &mut marks { if m.* > p { m.* = max(m.* - min(n, m.*), p) } }
     changed = true
 }
 // ---- what was done, to take it back ----
@@ -130,7 +130,7 @@ fn note(p: usize, n: usize, gone: u8) {
         // Only the newest ones stay.
         var a = used
         while a != 0 && used - start_of(a) + need <= LOG / 4 * 3 { a = start_of(a) }
-        mem.move(&log, 0, a, used - a)
+        mem.move(&mut log, 0, a, used - a)
         used -= a
     }
     if gone != 0 {
@@ -243,7 +243,7 @@ pub fn came(n: usize, before: bool) {
         return
     }
     var i: u8 = 0
-    for m in &marks {
+    for m in &mut marks {
         if i < WRONG || m.* != 0 { m.* += n }
         i += 1
     }
@@ -258,7 +258,7 @@ pub fn went(n: usize, before: bool) {
     free += n
     len -= n
     var i: u8 = 0
-    for m in &marks {
+    for m in &mut marks {
         var out = m.* > len
         if before {
             gap = 0
@@ -287,7 +287,7 @@ pub fn went(n: usize, before: bool) {
         u = start_of(u)
     }
     if u != 0 {
-        mem.move(&log, 0, u, used - u)
+        mem.move(&mut log, 0, u, used - u)
         used -= u
     }
 }

@@ -10,7 +10,7 @@ fn copy(from: []u8, to: []u8) -> Result<usize, u8> {
     var buf: [512]u8
     var all: usize = 0
     loop {
-        let n = os.read(&f, &buf)?
+        let n = os.read(&f, &mut buf)?
         if n == 0 { break }
         all += os.write(&t, buf[..n])?
     }
