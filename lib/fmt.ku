@@ -4,6 +4,7 @@
 const HEX: u8 = 1
 const ZEROS: u8 = 2             // filled with 0 instead of blanks
 const SIGNED: u8 = 4
+const SMALL: u8 = 32            // with a to f; what makes a small letter of a large one
 
 var room: [40]u8
 // The digits of n end at the end of the room; from there to the front come the fill and the sign.
@@ -31,8 +32,8 @@ fn shaped(from: u8, minus: bool, shape: u16) -> []u8 {
     return room[u16(at)..]
 }
 let hexes: [16]u8 = "0123456789ABCDEF"
-fn hex(n: u8) -> u8 {
-    return hexes[n & 15]
+fn hex(n: u8, how: u8) -> u8 {
+    return hexes[n & 15] | how & SMALL
 }
 pub fn digits(n: u16, shape: u16) -> []u8 {
     var at: u8 = 40
@@ -43,7 +44,7 @@ pub fn digits(n: u16, shape: u16) -> []u8 {
     loop {
         at -= 1
         if how & HEX != 0 {
-            room[at] = hex(u8(rest))
+            room[at] = hex(u8(rest), how)
             rest >>= 4
         } else {
             // In this order it is one division: it gives both.
@@ -64,7 +65,7 @@ pub fn long(n: u32, shape: u16) -> []u8 {
     loop {
         at -= 1
         if how & HEX != 0 {
-            room[at] = hex(u8(rest))
+            room[at] = hex(u8(rest), how)
             rest >>= 4
         } else {
             room[at] = u8(rest % 10) + '0'

@@ -76,7 +76,7 @@ fn part(e: &Expr) -> Res<()> {
         // That is a function of its own.
         EK::Closure(_, b, _) => block(b),
         EK::Int(_) | EK::Bool(_) | EK::Str(_) | EK::Name(_) | EK::SizeOf(_) => Ok(()),
-        EK::Un(_, a) | EK::Deref(a) | EK::As(a, _) | EK::Try(a, _) | EK::Field(a, _) | EK::Addr(a) | EK::AddrMut(a) | EK::New(a) => part(a),
+        EK::Un(_, a) | EK::Deref(a) | EK::As(a, _) | EK::Try(a, _) | EK::Field(a, _) | EK::Addr(a) | EK::AddrMut(a) | EK::Ref(a, _) | EK::Mut(a) | EK::New(a) => part(a),
         EK::Bin(_, a, b) | EK::Index(a, b) | EK::Range(a, b) | EK::Let(a, b) => {
             part(a)?;
             part(b)

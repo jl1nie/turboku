@@ -4,18 +4,18 @@ pub struct Expr {
     pub line: u32,
 }
 impl Expr {
-    /// The name of a value in a pattern, and whether it is only lent.
-    pub fn named(&self) -> Option<(&str, Lend)> {
-        let (e, lent) = match &self.k {
-            EK::Addr(e) => (&**e, Lend::Read),
-            EK::AddrMut(e) => (&**e, Lend::Write),
-            _ => (self, Lend::No),
+    /// The name of a value in a pattern, whether it is only lent, and whether it is `mut`.
+    pub fn named(&self) -> Option<(&str, Lend, bool)> {
+        let (e, lent, change) = match &self.k {
+            EK::Ref(e, change) => (&**e, if *change { Lend::Write } else { Lend::Read }, false),
+            EK::Mut(e) => (&**e, Lend::No, true),
+            _ => (self, Lend::No, false),
         };
-        if let EK::Name(n) = &e.k { Some((n, lent)) } else { None }
+        if let EK::Name(n) = &e.k { Some((n, lent, change)) } else { None }
     }
     /// Whether this pattern lends something.
     pub fn lends(&self) -> bool {
-        matches!(&self.k, EK::Call(_, a) | EK::Variant(_, _, a) if a.iter().any(|a| matches!(a.k, EK::Addr(_) | EK::AddrMut(_))))
+        matches!(&self.k, EK::Call(_, a) | EK::Variant(_, _, a) if a.iter().any(|a| matches!(a.k, EK::Ref(..))))
     }
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,6 +49,10 @@ pub enum EK {
     Addr(Box<Expr>),
     /// `&mut n`, which stands only in a pattern.
     AddrMut(Box<Expr>),
+    /// ref n, or ref mut n: a name in a pattern that stands for what is there.
+    Ref(Box<Expr>, bool),
+    /// mut n: a name in a pattern for a copy that changes.
+    Mut(Box<Expr>),
     As(Box<Expr>, TyE),
     /// new Variant(values), new Struct(values)
     New(Box<Expr>),
@@ -72,12 +76,14 @@ pub enum EK {
 #[derive(Debug, Clone)]
 pub enum Pat {
     Name(String),
+    /// mut n
+    Mut(String),
     Both(Vec<Pat>),
 }
 impl Pat {
     pub fn names(&self) -> Vec<String> {
         match self {
-            Pat::Name(n) => vec![n.clone()],
+            Pat::Name(n) | Pat::Mut(n) => vec![n.clone()],
             Pat::Both(v) => v.iter().flat_map(Pat::names).collect(),
         }
     }
@@ -122,7 +128,7 @@ pub enum SK {
     While(Expr, Block),
     Loop(Block),
     For { var: String, lo: Expr, hi: Expr, body: Block },
-    Each { var: String, by_ref: bool, arr: Expr, body: Block },
+    Each { var: String, by_ref: Lend, arr: Expr, body: Block },
     /// for (i, x) in chain
     Chain { pat: Pat, over: Expr, body: Block },
     Match(Expr, Vec<(Vec<Expr>, Block)>, Option<Block>),
@@ -137,8 +143,8 @@ pub struct Func {
     /// Written `unsafe fn`: only files that begin with `unsafe` may use it.
     pub bare: bool,
     pub name: String,
-    /// Name, type, and whether the caller only lends it (`&T`, `&mut T`).
-    pub params: Vec<(String, TyE, Lend)>,
+    /// Name, type, whether the caller only lends it (`&T`, `&mut T`), and whether it is `mut`.
+    pub params: Vec<(String, TyE, Lend, bool)>,
     pub ret: Option<TyE>,
     /// `from a`: parameters whose memory the result leads into; `static`: none of them.
     pub from: Option<Vec<(String, u32)>>,

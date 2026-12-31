@@ -116,7 +116,7 @@ impl Stays<'_, '_> {
             return None;
         }
         match &e.k {
-            TEK::Addr(a) => self.place(a),
+            TEK::Addr(a, _) => self.place(a),
             TEK::Local(v) => self.kept.get(v).copied(),
             TEK::Field(a, _) | TEK::Half(a, _) | TEK::Cast(a) | TEK::Plain(a) | TEK::Do(_, a) | TEK::Slice(a, _) => self.from(a),
             TEK::Bin(_, a, b) => self.from(a).or_else(|| self.from(b)),

@@ -310,7 +310,7 @@ impl Names2<'_> {
             Item::Func(f) => {
                 f.name = full;
                 let mut v = Vec::new();
-                for (n, t, _) in &mut f.params {
+                for (n, t, ..) in &mut f.params {
                     self.ty(t)?;
                     v.push(n.clone());
                     if public {
@@ -502,7 +502,7 @@ impl Names2<'_> {
                 }
                 self.plain(n)
             }
-            EK::Un(_, a) | EK::Deref(a) | EK::Try(a, _) | EK::Addr(a) | EK::AddrMut(a) | EK::New(a) => self.ex(a)?,
+            EK::Un(_, a) | EK::Deref(a) | EK::Try(a, _) | EK::Addr(a) | EK::AddrMut(a) | EK::Ref(a, _) | EK::Mut(a) | EK::New(a) => self.ex(a)?,
             EK::Bin(_, a, b) | EK::Index(a, b) => {
                 self.ex(a)?;
                 self.ex(b)?

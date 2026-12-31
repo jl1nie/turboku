@@ -107,7 +107,7 @@ impl FnCx<'_> {
         for c in all {
             let Src::Items(e, ..) = &mut c.src else { continue };
             for e in if let TEK::Slice(p, n) = &mut e.k { vec![&mut **p, &mut **n] } else { vec![e] } {
-                if !matches!(&e.k, TEK::Int(_)) && !matches!(&e.k, TEK::Addr(a) if stays(a)) {
+                if !matches!(&e.k, TEK::Int(_)) && !matches!(&e.k, TEK::Addr(a, _) if stays(a)) {
                     *e = self.fresh_var(e.clone(), e.ty.clone(), e.line, &mut first)
                 }
             }
@@ -121,9 +121,12 @@ impl FnCx<'_> {
             let (a, b) = (self.still_once(a, out), self.still_once(b, out));
             return Ok(Some(Src::Range(a, b, t)));
         }
-        if let EK::Addr(a) = &e.k {
+        if let EK::Addr(a) | EK::AddrMut(a) = &e.k {
             let b = self.expr(a)?;
-            let w = if b.place() && !matches!(self.res(&b.ty), Ty::Slice(..)) { self.writable(&b).is_ok() } else { self.may_change(&b) };
+            let w = matches!(e.k, EK::AddrMut(_));
+            if w {
+                self.all_change(&b)?
+            }
             return Ok(match self.source(a, out)? {
                 Some(Src::Items(a, t, n, _)) => Some(Src::Items(a, t, n, 1 + w as u8)),
                 _ => None,
@@ -137,7 +140,7 @@ impl FnCx<'_> {
                     return err(e.line, "this has no place of its own yet; put it in a variable first");
                 }
                 self.mark_addr(&a);
-                let p = te(TEK::Addr(Box::new(a)), Ty::Ptr(t.clone()), e.line);
+                let p = te(TEK::Addr(Box::new(a), false), Ty::Ptr(t.clone()), e.line);
                 Src::Items(p, t, n, 0)
             }
             Ty::Slice(t, change) => {
@@ -167,7 +170,7 @@ impl FnCx<'_> {
         if matches!(e.k, EK::Range(..)) {
             return true;
         }
-        if let EK::Addr(a) = &e.k {
+        if let EK::Addr(a) | EK::AddrMut(a) = &e.k {
             let Ok(a) = self.expr(a) else { return false };
             return matches!(self.res(&a.ty), Ty::Arr(..) | Ty::Slice(..) | Ty::List(..));
         }
@@ -403,7 +406,7 @@ impl FnCx<'_> {
                     }
                     let Src::Items(a, ..) = &all[0].src else { unreachable!() };
                     let a = match &a.k {
-                        TEK::Addr(a) if n != 0 => (**a).clone(),
+                        TEK::Addr(a, _) if n != 0 => (**a).clone(),
                         _ if n != 0 => te(TEK::Deref(Box::new(a.clone())), Ty::Arr(n, t), line),
                         _ => a.clone(),
                     };
@@ -609,7 +612,7 @@ impl FnCx<'_> {
         }
         self.mark_addr(&it);
         let ty = it.ty.clone();
-        let call = te(TEK::Call(f, vec![te(TEK::Addr(Box::new(it)), Ty::Ptr(Rc::new(ty)), line)]), ret.clone(), line);
+        let call = te(TEK::Call(f, vec![te(TEK::Addr(Box::new(it), false), Ty::Ptr(Rc::new(ty)), line)]), ret.clone(), line);
         let some = self.cx.variant(*o, "Some", line)?;
         let v = self.declare(".i", args[0].clone(), false, line);
         let mut b = vec![];
@@ -784,6 +787,7 @@ impl FnCx<'_> {
     fn bind(&mut self, p: &Pat, item: Item, line: u32, out: &mut Vec<TS>) -> Res<()> {
         match (p, item) {
             (Pat::Name(n), _) if n == "_" => (),
+            (Pat::Mut(n), _) => return err(line, format!("'{n}' of a chain or a loop does not change; put it in a variable of your own")),
             (Pat::Name(n), Item::One(e)) => {
                 let e = self.one(e, out);
                 let e = if matches!(e.k, TEK::Local(_)) { e } else { self.hidden_const(e, out) };
