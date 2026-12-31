@@ -140,7 +140,7 @@ let Some(p) = find(3) else { return None }     // no match: leave here
 
 ### Using a value where it is: `&n` and `&mut n`
 
-A name in a pattern gets a copy. With `&` in front it stands for the value inside the enum itself.
+A name in a pattern gets a copy, or the value itself where that is not copied (an owned value, chapter 13; a `[]mut`, chapter 26). With `&` in front it stands for the value inside the enum itself.
 
 ```
 var is = next()                      // a variable of this function
@@ -170,7 +170,7 @@ Notes:
 
 - "Your own variable" includes its fields and elements; in a closure it is one of the closure. A global variable, a parameter, a slice, what a pointer leads to (the `p` of `for p in &x` too) and an enum in a field of a node are "elsewhere".
 - An enum that has nothing but integers in all its variants can be named into wherever it is, as no memory breaks whatever it becomes. A file in a global variable (`disk` above) is one. Structs and arrays of integers count too; a `bool`, a slice, a pointer or another enum is not an integer.
-- To put an owned value back, it is taken out with `replace`.
+- An owned value, and one with a `[]mut` in it, is not copied. Take it out with `replace` and put it back: `if let Text(s, n) = replace(t.is, No) { t.is = Text(s, n + 1) }`.
 
 What an arm works out may itself change the enum: that is an error too. Take the value by name first and store the result afterwards.
 
@@ -184,7 +184,7 @@ Comparison is weaker than `&` and `|`, so unlike in C, `x & 2 == 0` means what i
 
 ### `if`, `match`, blocks and `loop` as values
 
-They can stand wherever a value can. **The value of a block is the expression that is its last statement.**
+**The value of a block is the expression that is its last statement.** It can be all of a value: behind the `=` of a `let`, a `var` or an assignment, behind `return` and `break`, and as the last expression of another block, of an arm or of a body.
 
 ```
 let x = if a > 2 { 10 } else { 20 }
@@ -200,13 +200,27 @@ let n = loop {
 fn area(w: u8, h: u8) -> u16 { u16(w) * u16(h) }    // no return needed
 ```
 
+**In the middle of an expression there are no statements.** Only an `if` or a `match` can stand there whose ways are one value each:
+
+```
+f(x, if c { 1 } else { 2 })
+f(x, { count += 1; count })     // error: take its value with let on the line before
+let q = c && { s = b; true }    // error, likewise
+```
+
+- The middle is every place that is not named above: an argument, what an operator such as `+` or `&&` joins, an index, the condition of an `if` or a `while`, what a `match` or a `for` looks at, and what stands behind `+=` and its like (`x += e` is `x + e`). A block with something behind it, as in `{ ... }.len`, is in the middle too.
+- `return`, `break` and `continue` are statements there. A call of a function that never returns is a value.
+- The body of a closure is a body of its own, wherever the closure stands.
+
+What else holds for them:
+
 - The body of a function that returns something, and of such a closure, gives its last expression back. `return` still works, at the end too.
 - Every way through has to give a value, so an `if` needs its `else`. All the values have the same type. A way that leaves instead (`return`, `break`, `continue`, `panic`, a function that never returns) needs none.
 - A `loop` gets its value from `break value`. In a loop that is a value, each `break` has one. `while` and `for` are no values.
 - What stands before the last expression are statements, and an expression without an effect is an error there.
 - When nobody wants the value, they are statements as before: `if a { f() } else { g() }` throws away what `f` and `g` return.
 - Variables of a block end with it. An owned value (chapter 13) that is the value of the block moves out of it; the others are cleaned up at its end.
-- Behind `&&` and `||`, a block cannot give away an owned variable from outside, because it may not run.
+- What stands behind `&&` and `||` cannot give away an owned variable from outside, because it may not run.
 
 ### Order of evaluation
 
@@ -265,10 +279,10 @@ You can also write `close(f)` yourself. A value given away is not closed twice. 
 4. A value cannot be taken straight out of a field, an array element, a global variable, or through a pointer. Swap it with **`replace(place, new value)`** and receive the old value.
 5. A struct is taken apart with `let File(id, _) = f`. When `match` names a value, the value moves to that name. With `Some(_)` it does not move. `let _ = f` takes the value and cleans it up at once.
 6. A variable given away on only one side of a branch cannot be used after the branches meet. A variable from outside a loop can be given away inside it only if that turn leaves the loop or gives the variable a new value.
-7. A variable that is given away cannot be used again in the same expression (`g(f, read(&f))` is an error; use two lines). The parts of an expression are worked out from left to right (chapter 7), and what a part has given away or lent stays so until the call that gets it. A block in a later part may neither give such a variable away nor put a new value into it: `see(&f, { close(f); 1 })` and `g(f, { f = open(n); 1 })` are errors. Do that in a line before.
+7. **A variable that is given away in an expression is used nowhere else in it**, and gets no new value there, also not in a closure that stands in it: `g(f, read(&f))`, `see(&f, close(f))` and `g(f, (0..n).any(|i| { f = open(i); true }))` are errors. Use two lines. Of the ways of an `if` or a `match` only one is taken, and what is looked at to choose it is done with before: `g(if size(&f) > 1 { eat(f) } else { 0 })` is right. So is `f = next(f)`, as the place is no part of what stands on the right.
 8. An `own struct` must name the function that cleans it up with `drop name`. That function must be in the same file and take exactly one value of the type. Its result is thrown away (it cannot return an owned value). The type cannot have type parameters.
 9. **A value still held when its variable goes out of scope is cleaned up by that function.** It does not matter whether the scope is left by the end of the block, `return`, `?`, `let ... else`, `break` or `continue`. The order is the reverse of the order of creation. When one value contains several, they go in the order of the fields or elements. In `if let Some(f) = open(n) && small(&f) { A } else { B }` the scope of `f` is the conditions after it and `A`: if `small` is false, `f` is closed before `B`. If several `let` have taken something by then, it goes in the reverse order here as well, and in a `while` before the loop is left. If the value was in a variable, that variable cannot be used in `B`, as it may have been given away (rule 6). The same holds for a parameter taken by value: give a file to `fn f(x: File) {}` and it is closed there.
-10. A value that is overwritten, and a result that nobody receives, are cleaned up too. When overwriting, the new value is worked out first and then the old one is cleaned up. The value of a `return` is also worked out before the cleaning.
+10. A value that is overwritten, and a result that nobody receives, are cleaned up too. When overwriting, the new value is worked out first and then the old one is cleaned up. The value of a `return` is also worked out before the cleaning. When only a part is taken of a value that has no name, as in `pair().1` or `(open(n), 1).1`, the rest is cleaned up at the end of the statement; where that is in a way of an `if` or a `match`, or behind `&&` or `||`, at the end of that.
 11. The same holds when an expression is left halfway. If `take(f, g()?)` returns at the `?`, `f` has not been given away yet and is cleaned up.
 12. The cleaning function itself must end its value by taking it apart (`let File(id, _) = f`). Leaving it whole would call the function again, so it is an error.
 13. `os.exit` and `panic` do not clean up. Values in global variables are not cleaned up at the end of the program. In both cases the OS closes the files.
@@ -307,7 +321,7 @@ putc(modes[1]('a'))
 
 ### Ownership and moves
 
-- A closure only **borrows** outer variables. It can read and write them and lend them with `&`, but it cannot give an owned value away (nobody knows how often it will be called).
+- A closure only **borrows** outer variables. It can read and write them and lend them with `&`, but it cannot give an owned value or a `[]mut` (chapter 26) away (nobody knows how often it will be called).
 - Using a variable inside a closure of the same call that gives it away is an error.
 - Owned values that a closure receives as parameters are treated as in any function.
 - A closure cannot put a slice into an outer variable, unless it is one of a string or a global variable (chapter 26).
@@ -380,7 +394,7 @@ sum("abc")           // the 3 characters; the 0 at the end is not counted
 ```
 
 - `s.len` is the length (`usize`), and `s[i]` an element that can be read and written. An index or an end of a cut is a `usize`, or as it is a `u8`, `i8`, `u16` or `i16`. `s[1..]` cuts it further.
-- `for x in s` gives values, `for p in &s` pointers to the elements. The length is looked at once, at the start.
+- `for x in s` gives values, `for p in &s` pointers to the elements. The length is looked at once, at the start. Elements with an owner, or with a `[]mut` in them, are not copied, so for those only `for p in &s` is there. In a chain it is `(&s)`.
 - Slices cannot be compared with `==`. It would not be clear whether the addresses or the contents are compared, so it is an error that points to `str.eq(a, b)`.
 - Tables of strings can be written: `let words: [3][]u8 = ["if", "else", "while"]`.
 - Strings as `*u8` remain. Which of the two `"abc"` is depends on the type wanted where it is used.
@@ -626,7 +640,7 @@ For memory to be safe there are nine things to remember. For everything else in 
 |---|---|---|
 | 1 | While a slice is in use, the original is not changed | 26 |
 | 2 | A slice does not outlive the original | 26 |
-| 3 | `[]mut T` to change what is there, `[]T` only to read it | 26 |
+| 3 | `[]mut T` to change what is there, `[]T` only to read it. A `[]mut T` is not copied: it moves, or `s[..]` lends it | 26 |
 | 4 | An owned value cannot be used once it was given away; one that is still held at the end of the block is cleaned up | 13 |
 | 5 | `&T` lends for reading, `&mut T` for changing | 13 |
 | 6 | `&n` in a pattern is for an enum in your own variable and for what is in a node. Elsewhere take a copy and put the changed value back | 6 |
@@ -648,6 +662,15 @@ con.write(x)                    // error: x is still used
 3. **A window you can write through is `[]mut T`; one you can only read is `[]T`.** From strings and `let` arrays only `[]T` can be made. A `[]mut T` can be passed or kept as a `[]T`, and `Some(s)` or a tuple with `s` in it is made as the place it goes to wants it. What is there already stays what it is: a variable with an `Option<[]T>` is never an `Option<[]mut T>`, nor the other way round. What can be written through can be written through a part of it as well, right where the part is taken: `s[1..][0] = 1`, `for p in &s[1..] { p.* = 0 }`. While a writable window is in use, the original cannot even be read.
 4. A slice received as a parameter is not stored in a global variable, because the receiver does not know how long it will last.
 5. **While a function is lent an enum in a global variable, that global variable is not changed**, neither by it nor by what it calls.
+6. **A `[]mut T` is not copied, it moves.** When it is assigned, returned or put into something, the variable it was in cannot be used any more, until it gets a new value. The same holds for every value with a `[]mut` in it: a struct, a tuple, an array, a list, an `Option` or another `enum`. That is as with owned values (chapter 13, rules 1, 2 and 4 to 7), but nothing is cleaned up. To let somebody else write there for a while, it is lent.
+
+```
+let t = s                       // moves: s cannot be used any more
+fill(t)                         // to a parameter that is a []mut T: only lent
+let head: []mut u8 = t[..4]     // a part is lent too, until the last use of head
+w.out = w.out[1..]              // goes on by one
+let old = replace(w.out, more)  // out of a field, an element, a global variable, a node
+```
 
 ### The details
 
@@ -656,7 +679,10 @@ con.write(x)                    // error: x is still used
 - The enums of rule 5 are those with values. The same holds while a pattern has named with `&` what is in an enum of integers only.
 - **What cleans up an owned value uses what is in it once more**: at the end of the block, at `return`, `break` and `continue`, and when the value is overwritten. So what an owned value looks at stays and is not changed until then, unless the value was given away or taken apart before. What that function does to global variables counts there too.
 - Different fields of a struct are treated as different places. Elements of an array are not told apart.
-- What has a `[]mut T` in it (a struct, `enum`, array or list) can write through that wherever it came from, also when it was copied out of something that was only lent with `&`, or seen through a `[]S`. So such a copy and the original are not used by turns while both are still needed. A function that gets it may do so too, also with `&` or as a `[]S`: such a call counts as a change of what the `[]mut` in it lead to. Views of that are used up before the call, or made again behind it.
+- A `[]mut T` is lent where a parameter is a `[]mut T` or a `[]T`, and where a part of it is taken, `s[a..b]` or `s[..]`. Until the last use of that, or of what the function gives back out of it, `s` is not used. As a `[]T` (`let k: []u8 = s`) it is only looked at: then `s` can still be read, but not written through. What has a `[]mut` in it is lent with `&`; passed without, it moves.
+- **Behind `&T` and in a `[]S`, what a `[]mut` leads to is only read, too.** To write there, the parameter is a `&mut T`, or the slice a `[]mut S`. So a call with a `&T` changes nothing by way of it, and one value can be lent twice in it.
+- It cannot be taken straight out of a field, an element, a global variable, a node or through a pointer. There it is used where it is (`w.out[0] = 1`), lent (`put(w.out)`, `w.out[..]`), named with `&` in a pattern where that is allowed (chapter 6), or taken out with `replace`. A struct or a tuple is taken apart as a whole: `let W(out, n) = w`.
+- **In a global variable and in a node (chapter 28)** the same holds. What is kept there is not followed any further, though: after `a = b[..]`, two global variables lead to the same place, and what is written through one is seen through the other. That is no error, and memory is not damaged.
 - What is lent with `&` to be changed is the thing itself. What a `[]T` in it views does not change by that, so other views of it stay usable: after `set(&s)`, a view of what `s.v` leads to is still good if `v` is a `[]u8`, but not if it is a `[]mut u8`.
 - For global variables, changes made inside the functions called are followed too, through all the calls beyond them; what a function does that never comes back (`-> !`) does not count. What a closure or function does that is handed over in a call counts as done by that call.
 
@@ -766,7 +792,7 @@ fn sum(line: u16, a: u16, v: ref Var) -> ref Ex {
 4. Fields written in front of the variants are in all of them. They come first in `new`, are read and written by name (`e.line = 2`) without asking which variant it is, and do not appear in patterns. Only an `enum` made of nodes can have them.
 5. What is in a variant is reached with `match`, `if let`, `while let` and `let ... else`, as in chapter 6. A plain name gets a copy; `&n` and `&mut n` stand for the value in the node (`Bin(_, &mut a, _) => a = fold(a)`), by whatever `ref` it is reached. Fields of a struct are read and written by name.
 6. A `ref` comes from `new` and from nowhere else. It is not calculated with, put in order, indexed or converted with `as`, and what it leads to is not replaced as a whole. So **a node stays the variant it was made as**, and to change a tree is to put another `ref` in it. `a == b` tells whether both lead to the same node.
-7. An `enum` that is a value in a node (an `Option` too) can become another variant, by way of any `ref` that leads there. So take a copy of what is in it and put the changed value back (chapter 6; `if let Some(a) = c.args { c.args = Some(fold(a)) }`). All nodes of one type are looked at as one global variable (chapter 26): while an enum of integers in a node is named into, nothing may be done that changes an `enum` in a node of that type, also not in the functions called.
+7. An `enum` that is a value in a node (an `Option` too) can become another variant, by way of any `ref` that leads there. So take a copy of what is in it and put the changed value back (chapter 6; `if let Some(a) = c.args { c.args = Some(fold(a)) }`). All nodes of one type are looked at as one global variable (chapter 26): while an enum of integers in a node is named into, nothing may be done that changes an `enum` in a node of that type, also not in the functions called. A `[]mut T` in a node is used like one in a global variable as well (chapter 26, rule 6): `f.events[i] = e` where it is, `f.events[..]` to lend it, `replace` to take it out. That does not depend on how the `ref` was reached: behind a `&T`, too, what a `ref` leads to can be changed.
 8. Nodes stay when the function ends. So the address of a local variable, or a slice of it, is not put into one, and neither is a slice received as a parameter (except in a file with `unsafe`).
 9. `new` and `ref` are words of the language only there: in front of a name in an expression, in front of the name of a type, and behind a definition. Elsewhere they can be used as names.
 10. **An `own struct` whose definition ends in `new` and the name of a function is a mark. Once it went, a `ref` that was got while it was held cannot be used:**

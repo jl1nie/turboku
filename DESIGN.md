@@ -22,6 +22,19 @@ The chapter numbers are numbers of topics, shared with the other documents that 
 
 The reason: nothing spreads outside a function, so only the information for one function has to be remembered, and a small machine can compile it. It is also easier to see where a mistake is.
 
+## 7. No statements in the middle of an expression (decided)
+
+A block could stand wherever a value can. So `see(&f, { close(f); 1 })` closes a file while it is lent, and `c && { s = b; true }` sets a variable that may stay without a value. The checks for owners and views had to follow statements in the middle of an expression, and of the nine holes that were found on one day, four came from there.
+
+| Question | Compared | Taken, and why |
+|---|---|---|
+| Blocks with statements | Everywhere, with more checks; only as all of a value | Only as all of a value. In 218 files with 38,725 lines there was none in the middle, and it is hard to read |
+| `if` and `match` there | Not at all; if each way is one value | If each way is one value: `f(x, if c { 1 } else { 2 })` is easy to read, and nothing happens in it but what happens in every expression |
+| Behind `=` | Not either; yes | Yes. The right side is done before the place is looked at, so nothing gets mixed up |
+| Behind `+=` | Like `=`; like `+` | Like `+`. The place is read as well, and `d.k += { eat(d); 2 }` had passed in one of the compilers |
+
+What this does not end: a closure in a chain becomes part of the loop, so its statements still run while the arguments to its left are on their way. The checks for that stay.
+
 ## 8. What was left out (decided)
 
 | Left out | Why |
@@ -255,6 +268,18 @@ On OS-9 the arguments at start-up come as one string. Split at spaces and with a
 | `str.from` | Marked; free | Free. It reads too far when there is no 0, but it does not write, and every program with arguments needs it |
 
 What changed: `con`, `tty` and `proc` for FUZIX begin with `unsafe`, as they call `os.sys`, and the example `slope` has a file of 11 lines for its arena. In the compiler no file had to begin with `unsafe` that did not before: 23 do.
+
+## 26. A `[]mut` is not copied (decided)
+
+A copy of a `[]mut` writes to the same place as the original. As long as copies were free, everything that holds one could write by a way that nobody saw: a struct that was lent only to read could be copied, and the copy written through. Checks were added for each way that was found, and each time there was another.
+
+| Question | Compared | Taken, and why |
+|---|---|---|
+| How to end that | Follow every copy; no copies | No copies: it moves, as an owned value does. Then there are never two, and nothing has to be followed. It is what people know from Rust |
+| Behind `&` and in a `[]S` | It can still be written through; only read | Only read. `&` says that nothing changes, and now that holds for what is behind it as well |
+| `let t: []mut u8 = s` | Lends; moves | Moves, with the type and without. To lend a part or all of it there is `s[..]` |
+| In a node | Only read, as many a `ref` leads there; like in a global variable | Like in a global variable. Three places in the compiler needed `[..]`; read only would have stopped nine, and they would have needed another way to write |
+| A function that cuts one in two halves that are both written | Now; later | Later. Nothing in this repository needs it, and the compiler would have to be told that the halves do not overlap |
 
 ## 28. Nodes: `new` and `ref` (decided)
 

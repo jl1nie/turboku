@@ -45,6 +45,8 @@ This is what concerns both versions. What is checked altogether, how to run it a
 
 `tests/left_to_right.ku` checks about 80 expressions in both implementations with all settings.
 
+Statements in the middle of an expression are an error in both, on the line where the block begins (`tests/rules/07-blocks.txt`). Both see it from the way the block is written, before any type is known.
+
 ## 14. Closures
 
 - **FUZIX**: the address is fixed, so they work as they are. The output of the example `closures.ku` was checked to be the same as without an OS.
@@ -78,7 +80,7 @@ Random sets of functions that return failures to each other, and `print` and `fo
 
 ## 26. Checking views
 
-`tests/borrow.rs` has right and wrong examples.
+`tests/borrow.rs` has right and wrong examples. `tests/rules/26-moves.txt` has those for rule 6, that a `[]mut` is not copied: each way to make a second one, each way to lend it, and the same in a struct, an `Option`, an array, a list, a global variable and a node.
 
 ## 27. Range checks
 

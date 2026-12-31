@@ -45,6 +45,8 @@ cargo test --release --test selfhost what_the_spec_says   # 規則のテスト�
 
 `tests/left_to_right.ku` で、約80通りの式を、両方のコンパイラのすべての設定で確かめる。
 
+式の途中に書いた文は、どちらでもエラーになる。示すのは、そのブロックが始まる行（`tests/rules/07-blocks.txt`）。型が分かる前に、書き方だけで判定する。
+
 ## 14. クロージャ
 
 - **FUZIX**: 固定アドレスに配置されるので、そのまま使える。サンプル `closures.ku` の出力が、OSなしの環境と一致することを確かめた。
@@ -78,7 +80,7 @@ cargo test --release --test selfhost what_the_spec_says   # 規則のテスト�
 
 ## 26. ビューの検査
 
-`tests/borrow.rs` に、正しい例と誤った例がある。
+`tests/borrow.rs` に、正しい例と誤った例がある。`[]mut` がコピーされないこと（規則6）の例は `tests/rules/26-moves.txt` にある。2つ目を作ろうとする書き方、貸す書き方のそれぞれと、構造体、`Option`、配列、リスト、グローバル変数、ノードに入れた場合を確かめる。
 
 ## 27. 範囲チェック
 
