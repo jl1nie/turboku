@@ -5,7 +5,8 @@
 //! one. Variables, values on their way and global variables are counted as they first come up in the function. A
 //! place is `v3.2-4.*.@`: the bytes of a field, where something leads, an element; `.1/0` is the first value of the
 //! second variant.
-use super::origin::{Loan, May, Of, Spot, State};
+use super::calls::Callee;
+use super::origin::{Got, Loan, May, Of, Spot, State};
 use super::own::{Act, Plan};
 use super::trace::{Code, Do, Part, Place, Root, Step, Trace, Who};
 use crate::ir::V;
@@ -123,6 +124,14 @@ impl Names {
             Act::DropIf(p, v) => format!("dropif {p} {}", self.v(*v)),
         }
     }
+    fn callee(&mut self, c: &Callee, name: &impl Fn(usize) -> String) -> String {
+        match c {
+            Callee::Fn(f) if f >> 40 == 0 => name(*f),
+            Callee::Fn(f) => format!("closure {}", f & 0xffff),
+            Callee::Value => "a value".into(),
+            Callee::Param(_, v) => self.v(*v),
+        }
+    }
     fn spot(&mut self, s: &Spot) -> String {
         format!("{}{}", self.way(s.root, s.way.iter().copied()), if s.more { ".." } else { "" })
     }
@@ -133,9 +142,10 @@ impl Names {
                 let of = match &loans[*l].of {
                     Of::Place(s) => self.spot(s),
                     Of::Caller(v, inside) => format!("caller {}{}", self.v(*v), if *inside { ".." } else { "" }),
-                    Of::Given(f) => format!("given {}", f.map_or("?".into(), &name)),
+                    Of::Given(c) => format!("given {}", self.callee(c, &name)),
                     Of::Stays => "stays".into(),
-                    Of::Held(m, n, made) => format!("held {} {n}{}", self.v(*m), if *made { " made" } else { "" }),
+                    Of::Raw => "raw".into(),
+                    Of::Held(m, _, got) => format!("held {}{}", self.v(*m), match got { Got::Made => " made".into(), Got::There => String::new(), Got::Shown(c) => format!(" by {}", self.callee(c, &name)) }),
                 };
                 format!("{of}/{d}{}", match may { May::Read => "", May::Stand => " stand", May::Change => " mut" })
             }).collect();

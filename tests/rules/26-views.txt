@@ -1679,6 +1679,113 @@ fn main() {
     }
     if let Some(n) = o { print("{n}") }
 }
+# 26.11 もらったクロージャを呼ぶ関数の中で見ているものを、そのクロージャが変えてはいけない
+! 6 borrow
+enum M { A([4]u8), B(u16) }
+var k: M
+var z: u16
+fn wipe() { k = B(99) }
+fn other() { z += 1 }
+fn see(f: &fn()) { if let A(ref r) = k { f()
+ print("{r[0]}") } }
+fn on(f: &fn()) { see(&f) }
+fn main() { var n: [4]u8
+ n[0] = 7
+ k = A(n)
+ see(|| { k = B(99) }) }
+! 6 borrow
+enum M { A([4]u8), B(u16) }
+var k: M
+var z: u16
+fn wipe() { k = B(99) }
+fn other() { z += 1 }
+fn see(f: &fn()) { if let A(ref r) = k { f()
+ print("{r[0]}") } }
+fn on(f: &fn()) { see(&f) }
+fn main() { var n: [4]u8
+ n[0] = 7
+ k = A(n)
+ on(|| { wipe() }) }
+! 6 borrow
+enum M { A([4]u8), B(u16) }
+var k: M
+var z: u16
+fn wipe() { k = B(99) }
+fn other() { z += 1 }
+fn see(f: &fn()) { if let A(ref r) = k { f()
+ print("{r[0]}") } }
+fn on(f: &fn()) { see(&f) }
+fn main() { var n: [4]u8
+ n[0] = 7
+ k = A(n)
+ see(&wipe) }
+! 6 borrow
+enum M { A([4]u8), B(u16) }
+var k: M
+var z: u16
+fn wipe() { k = B(99) }
+fn other() { z += 1 }
+fn seen(f: fn()) { if let A(ref r) = k { f()
+ print("{r[0]}") } }
+fn main() { var n: [4]u8
+ n[0] = 7
+ k = A(n)
+ seen(wipe) }
+= 7
+enum M { A([4]u8), B(u16) }
+var k: M
+var z: u16
+fn wipe() { k = B(99) }
+fn other() { z += 1 }
+fn see(f: &fn()) { if let A(ref r) = k { f()
+ print("{r[0]}") } }
+fn on(f: &fn()) { see(&f) }
+fn main() { var n: [4]u8
+ n[0] = 7
+ k = A(n)
+ on(|| { z += 1 }) }
+= 7
+enum M { A([4]u8), B(u16) }
+var k: M
+var z: u16
+fn wipe() { k = B(99) }
+fn other() { z += 1 }
+fn see(f: &fn()) { if let A(ref r) = k { f()
+ print("{r[0]}") } }
+fn on(f: &fn()) { see(&f) }
+fn main() { var n: [4]u8
+ n[0] = 7
+ k = A(n)
+ see(&other)
+ wipe() }
+= 7
+enum M { A([4]u8), B(u16) }
+var k: M
+var z: u16
+fn wipe() { k = B(99) }
+fn other() { z += 1 }
+fn seen(f: fn()) { if let A(ref r) = k { f()
+ print("{r[0]}") } }
+fn main() { var n: [4]u8
+ n[0] = 7
+ k = A(n)
+ seen(other)
+ wipe() }
+= 7
+enum M { A([4]u8), B(u16) }
+var k: M
+var z: u16
+fn wipe() { k = B(99) }
+fn other() { z += 1 }
+fn see(f: &fn()) { if let A(ref r) = k { f()
+ print("{r[0]}") } }
+fn on(f: &fn()) { see(&f) }
+fn no(f: &fn()) { f() }
+fn main() { var n: [4]u8
+ n[0] = 7
+ k = A(n)
+ see(|| { other() })
+ no(|| { wipe() }) }
 # 26.12 クロージャーの中からも、先に消えるものはグローバルに残せない
 ! 7 escape
 var g: []u8 = "x"

@@ -6,7 +6,7 @@
 //! nothing has to be remembered at run time, but for a loop that ends by itself or by a break that has given
 //! a value away. All ways lead forward, but those to the head of a loop, where what holds is what held before it.
 use super::trace::{Do, Ev, Part, Place, Root, Step, Trace};
-use super::types::mark;
+use super::types::has_mark;
 use crate::ast::Lend;
 use crate::ir::V;
 use crate::sema::{FnCx, Kind, Ty};
@@ -68,7 +68,7 @@ pub(crate) fn check(f: &FnCx, t: &Trace, level: usize, plan: &mut Plan) -> Res<(
     let n = f.vars.len();
     plan.whole.resize(n, false);
     plan.bodies.push(vec![(vec![], vec![]); t.evs.len()]);
-    let marks: Vec<V> = (0..n).filter(|v| f.vars[*v].level == level && !f.vars[*v].param && mark(f.cx, &t.types[*v]).is_some()).collect();
+    let marks: Vec<V> = (0..n).filter(|v| f.vars[*v].level == level && !f.vars[*v].param && has_mark(f.cx, &t.types[*v]).is_some()).collect();
     let mut o = Own { f, t, level, own, moves, track, gave: vec![(0, 0); n], used: vec![usize::MAX; n], begun: vec![0; n], order: (0..n).collect(), after: vec![], p: plan };
     // What is behind an event: only kept where ways part or meet, and at the head of a loop.
     let mut after: HashMap<usize, State> = HashMap::new();

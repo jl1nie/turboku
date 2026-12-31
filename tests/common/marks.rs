@@ -187,12 +187,30 @@ fn g(p: Shared<Node>) -> Shared<Node> { p.v = call(|x| x + p.v)
  on(seven, m)
  return a.v }
 fn on(n: u16, m: arena.Mark) { if n == 7 { arena.stay(m) } else { arena.stay(m) } }", 4),
-    ("the function that gets it still uses it", "fn f() -> u16 { let m = unsafe { arena.mark(&mut trees) }
+    ("older than the mark, given with it", "fn f() -> u16 { let a = cons(4, None)
+ let m = here()
+ return last(m, a) }
+fn last(m: arena.Mark, n: Shared<Node>) -> u16 { arena.back(m)
+ return n.v }", 4),
+    ("a function in a table lets it stay", "var all: [1]fn(arena.Mark) = [arena.stay]
+fn f() -> u16 { let m = here()
  let a = cons(4, None)
- return unsafe { last(m, a) + last(arena.mark(&mut trees), cons(5, None)) } }
-fn last(m: arena.Mark, n: Shared<Node>) -> u16 { let v = n.v
+ all[0](m)
+ return a.v }", 4),
+    ("a function in a table for another arena", "fn that(m: arena.Mark) { arena.back(m) }
+fn far() -> arena.Mark { return unsafe { arena.mark(&mut names) } }
+var all: [1]fn() -> arena.Mark = [far]
+fn f() -> u16 { let m = all[0]()
+ let a = cons(4, None)
+ that(m)
+ return a.v }", 4),
+    ("a view of an older one", "fn line(x: Shared<Node>) -> &u16 { return &x.v }
+fn f() -> u16 { let a = cons(4, None)
+ let r = line(a)
+ let m = here()
+ let b = cons(5, None)
  arena.back(m)
- return v }", 9),
+ return r.* }", 4),
     ("nobody gets there", "fn f() -> u16 { loop { return 4 }
  let m = unsafe { arena.mark(&mut trees) }
  let a = cons(1, None)
@@ -230,6 +248,67 @@ return v + b.v }", 7),
 /// What is wrong: which Shared is used, and the mark that gives its memory back. Without a name it is
 /// a value on its way.
 pub const WRONG: &[(&str, &str, &str, &str)] = &[
+    ("given with it to one function", "", "m", "fn f() -> u16 { let m = here()
+ let a = cons(4, None)
+ return last(m, a) }
+fn last(m: arena.Mark, n: Shared<Node>) -> u16 { arena.back(m)
+ return n.v }"),
+    ("given with it, the node first", "", "m", "fn f() -> u16 { let m = here()
+ let a = cons(4, None)
+ return last(a, m) }
+fn last(n: Shared<Node>, m: arena.Mark) -> u16 { arena.back(m)
+ return n.v }"),
+    ("given with it, and seen before that", "", "m", "fn f() -> u16 { let m = here()
+ let a = cons(4, None)
+ return last(m, a) }
+fn last(m: arena.Mark, n: Shared<Node>) -> u16 { let v = n.v
+ arena.back(m)
+ return v }"),
+    ("a function in a table gives it back", "a", "m", "var all: [1]fn(arena.Mark) = [arena.back]
+fn f() -> u16 { let m = here()
+ let a = cons(4, None)
+ all[0](m)
+ return a.v }"),
+    ("a function in a table makes the mark", "a", "m", "var all: [1]fn() -> arena.Mark = [here]
+fn f() -> u16 { let m = all[0]()
+ let a = cons(4, None)
+ arena.back(m)
+ return a.v }"),
+    ("a closure gives it back", "a", "m", "fn with(g: &fn(arena.Mark), m: arena.Mark) { g(m) }
+fn f() -> u16 { let m = here()
+ let a = cons(4, None)
+ with(|k| { arena.back(k) }, m)
+ return a.v }"),
+    ("a view from a function", "r", "m", "fn line(x: Shared<Node>) -> &u16 { return &x.v }
+fn f() -> u16 { let m = here()
+ let a = cons(4, None)
+ let r = line(a)
+ arena.back(m)
+ return r.* }"),
+    ("a view of what the function made", "r", "m", "fn line(x: Shared<Node>) -> &u16 { return &x.v }
+fn made() -> &u16 { return line(cons(4, None)) }
+fn f() -> u16 { let m = here()
+ let r = made()
+ arena.back(m)
+ return r.* }"),
+    ("a view in a struct from a function", "r", "m", "struct See { n: &u16 }
+fn see(x: Shared<Node>) -> See { return See(&x.v) }
+fn f() -> u16 { let m = here()
+ let a = cons(4, None)
+ let r = see(a)
+ arena.back(m)
+ return r.n.* }"),
+    ("the mark came back from a function", "a", "k", "fn same(m: arena.Mark) -> arena.Mark { return m }
+fn f() -> u16 { let m = here()
+ let a = cons(4, None)
+ let k = same(m)
+ arena.back(k)
+ return a.v }"),
+    ("a mark in an Option", "a", "k", "fn f() -> u16 { let m = here()
+ let a = cons(4, None)
+ let o = Some(m)
+ if let Some(k) = o { arena.back(k) }
+ return a.v }"),
     ("another function does nothing with it", "a", "m", "fn f() -> u16 { let m = unsafe { arena.mark(&mut trees) }
  let a = cons(4, None)
  on(m)

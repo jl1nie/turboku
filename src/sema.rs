@@ -1509,7 +1509,7 @@ impl Cx {
                 return err(e.line, format!("expected {}, found {}", self.show(t), self.show(&Ty::Fn(self.sigs[f].clone()))));
             }
             // It may be what a call of a value reaches.
-            self.safe.get_mut().values.insert(f);
+            self.safe.get_mut().value(f);
             out.push(Datum::Func(f));
             return Ok(());
         }

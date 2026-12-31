@@ -167,7 +167,7 @@ impl View<'_, '_> {
     /// itself finds another value the next time, which is right. Only a name for what is in it must not be there.
     pub fn strays(&self, a: &Access, s: &State) -> Vec<Access> {
         let far = |of: &Of| match of {
-            Of::Given(_) | Of::Stays => true,
+            Of::Given(_) | Of::Stays | Of::Raw => true,
             Of::Place(p) => matches!(p.root, Root::Global(_)) && p.way.contains(&Step::To),
             Of::Caller(..) | Of::Held(..) => false,
         };
@@ -199,10 +199,10 @@ impl View<'_, '_> {
                 Of::Given(f) if !a.stray && (a.change || *c == May::Change) => {
                     if let Root::Global(g) = a.spot.root {
                         let text = format!("'{}' {}, but {who} from line {} is used later, which may lead there", self.o.f.cx.globals[g].0, if a.change { "changes" } else { "is looked at" }, loan.line);
-                        self.flows().late(self.file(), line, text, vec![Of::Given(*f)], vec![Of::Place(p_of(g))])
+                        self.flows().late(self.file(), line, text, Of::Given(*f), Of::Place(p_of(g)))
                     }
                 }
-                Of::Place(_) | Of::Caller(..) | Of::Given(_) | Of::Stays | Of::Held(..) => (),
+                Of::Place(_) | Of::Caller(..) | Of::Given(_) | Of::Stays | Of::Raw | Of::Held(..) => (),
             }
         }
     }

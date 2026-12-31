@@ -5,8 +5,9 @@
 //! `&S` has what the `&S` has from 1 on, and nothing of the reference itself.
 //! What lies in a global variable or in a node leads to others of those: that is what `life` sees to, and no
 //! loan is needed for it.
+use super::calls::Callee;
 use super::trace::{Do, Ev, Part, Place, Root, Step, Trace, Who};
-use super::types::{giver, views};
+use super::types::{ANY, giver, has_mark, shares, views};
 use crate::ast::Lend;
 use crate::ir::V;
 use crate::sema::{FnCx, Kind, Ty};
@@ -28,13 +29,24 @@ pub(crate) enum Of {
     /// What the caller has lent by this parameter, or, for a closure, what a variable around it leads to;
     /// whether it is what that has in it.
     Caller(V, bool),
-    /// What this function gave besides what it got: something global.
-    Given(Option<usize>),
+    /// What this one gave besides what it got: something global.
+    Given(Callee),
     /// Something that stays: in a node, or where something global leads. Nobody watches it.
     Stays,
-    /// A node of this type that was got while this mark was held; whether it was made here, and so has nothing
-    /// else of that time in it.
-    Held(V, usize, bool),
+    /// Where a pointer of the source leads: who follows one answers for it.
+    Raw,
+    /// A node of this type that was got while this mark was held.
+    Held(V, usize, Got),
+}
+/// How a node was got.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub(crate) enum Got {
+    /// It was made here, and so has nothing else of that time in it.
+    Made,
+    /// It was there, or a function gave it.
+    There,
+    /// This one gave a view, which may lead into a node.
+    Shown(Callee),
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub(crate) struct Loan {
@@ -58,8 +70,9 @@ impl May {
 /// The number of a loan, how deep, and what may be done by it.
 pub(crate) type Has = BTreeSet<(usize, u8, May)>;
 pub(crate) type State = HashMap<V, Has>;
-/// The number of `Of::Stays`.
+/// The numbers of `Of::Stays` and `Of::Raw`.
 const STAYS: usize = 0;
+const RAW: usize = 1;
 /// From here on all depths are one.
 const DEEP: u8 = 3;
 
@@ -81,14 +94,17 @@ pub(crate) struct Origin<'a, 'b> {
     known: HashMap<Loan, usize>,
     /// Whether there is a mark here: only then is it of interest where a `Shared` comes from.
     pub marked: bool,
+    /// Which functions and closures the variables may be.
+    pub codes: &'a [BTreeSet<Callee>],
 }
 fn shift(d: u8, by: usize) -> u8 {
     (d as usize + by).min(DEEP as usize) as u8
 }
 impl<'a, 'b> Origin<'a, 'b> {
-    pub fn new(f: &'a FnCx<'b>, t: &'a Trace, level: usize) -> Self {
-        let mut o = Origin { f, t, level, loans: vec![], known: HashMap::new(), marked: false };
+    pub fn new(f: &'a FnCx<'b>, t: &'a Trace, codes: &'a [BTreeSet<Callee>], level: usize) -> Self {
+        let mut o = Origin { f, t, level, loans: vec![], known: HashMap::new(), marked: false, codes };
         o.loan(Of::Stays, 0);
+        o.loan(Of::Raw, 0);
         o
     }
     pub fn hidden(&self, v: V) -> bool {
@@ -96,11 +112,11 @@ impl<'a, 'b> Origin<'a, 'b> {
     }
     /// Whether this variable can have a loan at all.
     pub fn looks(&self, v: V) -> bool {
-        self.matters(&self.t.types[v]) && (!matches!(self.t.types[v], Ty::Ptr(_)) || self.hidden(v))
+        self.marked && has_mark(self.f.cx, &self.t.types[v]).is_some() || self.matters(&self.t.types[v]) && (!matches!(self.t.types[v], Ty::Ptr(_)) || self.hidden(v))
     }
     /// The nodes that this leads to, if that matters here.
     pub fn node(&self, t: &Ty) -> Option<usize> {
-        if self.marked { giver(self.f.cx, t) } else { None }
+        if self.marked { giver(self.f.cx, t).or_else(|| shares(self.f.cx, t).then_some(ANY)) } else { None }
     }
     pub fn matters(&self, t: &Ty) -> bool {
         views(self.f.cx, t) || matches!(t, Ty::Ptr(_)) || self.node(t).is_some() || self.marked && self.f.cx.node(t)
@@ -149,11 +165,20 @@ impl<'a, 'b> Origin<'a, 'b> {
         let v = if let Root::Var(v) = r { s.get(&v) } else { None };
         v.into_iter().flatten().copied()
     }
+    /// What a place is that nobody watches any more.
+    fn away(&self, p: &Place) -> usize {
+        let first = p.way.iter().find_map(|w| match w {
+            (Step::To, Ty::Ref(_)) => Some(STAYS),
+            (Step::To, Ty::Ptr(_)) => Some(RAW),
+            _ => None,
+        });
+        first.unwrap_or(STAYS)
+    }
     /// What is in a place, for who gets a copy or the thing itself.
     fn take(&self, s: &State, p: &Place) -> Has {
         let w = self.ways(p);
         if w.contains(&Way::Away) || matches!(p.root, Root::Global(_)) {
-            return (0..=DEEP).map(|d| (STAYS, d, May::Change)).collect();
+            return (0..=DEEP).map(|d| (self.away(p), d, May::Change)).collect();
         }
         self.of_root(s, p.root).filter(|l| l.1 as usize >= w.len() || l.1 == DEEP).flat_map(|(l, d, c)| (if d == DEEP { DEEP.saturating_sub(w.len() as u8)..=DEEP } else { d - w.len() as u8..=d - w.len() as u8 }).map(move |d| (l, d, c))).collect()
     }
@@ -166,7 +191,7 @@ impl<'a, 'b> Origin<'a, 'b> {
             out.insert((self.loan(Of::Place(spot), line), 0, May::Change.and(change)));
         }
         if w.contains(&Way::Away) {
-            out.insert((STAYS, 0, May::Change.and(change)));
+            out.insert((self.away(p), 0, May::Change.and(change)));
         }
         for (at, w) in w.iter().enumerate().rev() {
             if *w == Way::Away {
@@ -216,17 +241,20 @@ impl<'a, 'b> Origin<'a, 'b> {
         match p {
             Part::Take(p) => match self.less(p, to) {
                 Some(q) => self.at(s, &q, false, to, line),
-                None => match self.node(&p.ty) {
-                    Some(n) if !self.old(p) => self.got(n, false, held, line),
-                    _ => self.take(s, p),
-                },
+                None => {
+                    let mut h = self.take(s, p);
+                    if let Some(n) = self.node(&p.ty) && !self.old(p) {
+                        h.extend(self.got(n, Got::There, held, line))
+                    }
+                    h
+                }
             },
             Part::Lend(p, change) | Part::Uses(p, change) => {
                 let mut h = self.at(s, p, *change, to, line);
                 h.extend(self.within(s, p, held, line));
                 h
             }
-            Part::New => self.node(&self.t.types[to].clone()).map_or_else(Has::new, |n| self.got(n, true, held, line)),
+            Part::New => self.node(&self.t.types[to].clone()).map_or_else(Has::new, |n| self.got(n, Got::Made, held, line)),
             Part::Code(_) => Has::new(),
         }
     }
@@ -278,7 +306,7 @@ impl<'a, 'b> Origin<'a, 'b> {
         let there = self.holders(s, p);
         // What goes where it stays is not followed: it leads to something global.
         let near = |l: usize| match &self.loans[l].of {
-            Of::Given(_) | Of::Stays | Of::Caller(..) | Of::Held(..) => false,
+            Of::Given(_) | Of::Stays | Of::Raw | Of::Caller(..) | Of::Held(..) => false,
             Of::Place(p) => p.far == 0 && matches!(p.root, Root::Var(_)),
         };
         if n > 0 && !there.iter().any(|h| near(h.0)) {
@@ -349,8 +377,14 @@ impl<'a, 'b> Origin<'a, 'b> {
             }
             Do::Call(r, who, args) => {
                 let mut h = self.call(s, *r, *who, args, e.line);
-                if let Some(n) = self.node(&self.t.types[*r].clone()) {
-                    h = self.got(n, false, held, e.line)
+                let ty = self.t.types[*r].clone();
+                if let Some(n) = self.node(&ty) {
+                    h.extend(self.got(n, Got::There, held, e.line))
+                }
+                if self.marked && views(self.f.cx, &ty) {
+                    for c in self.who(*who) {
+                        h.extend(self.got(ANY, Got::Shown(c), held, e.line))
+                    }
                 }
                 self.def(s, *r, h)
             }
@@ -363,6 +397,14 @@ impl<'a, 'b> Origin<'a, 'b> {
         }
         self.gone(s, gone);
     }
+    /// Whom this call may reach.
+    pub fn who(&self, who: Who) -> Vec<Callee> {
+        match who {
+            Who::Fn(f) => vec![Callee::Fn(f)],
+            Who::Value(v) if matches!(self.t.types[v], Ty::Clo(_)) && !self.codes[v].is_empty() => self.codes[v].iter().copied().collect(),
+            Who::Value(_) => vec![Callee::Value],
+        }
+    }
     /// What a function gives leads to what it got, as far as it says, or to something global.
     fn call(&mut self, s: &State, r: V, who: Who, args: &[(V, Lend)], line: u32) -> Has {
         if !self.looks(r) {
@@ -370,16 +412,14 @@ impl<'a, 'b> Origin<'a, 'b> {
         }
         let from = if let Who::Fn(f) = who { self.f.cx.froms[f].clone() } else { None };
         let mut by: Vec<V> = from.map_or_else(|| args.iter().map(|a| a.0).collect(), |f| f.iter().map(|i| args[*i].0).collect());
-        let given = match who {
-            Who::Fn(f) => Of::Given(Some(f)),
-            Who::Value(v) => {
-                by.push(v);
-                Of::Given(None)
-            }
-        };
+        if let Who::Value(v) = who {
+            by.push(v)
+        }
         let solo = self.f.cx.solo(&self.t.types[r]);
         let mut all: Vec<(usize, May)> = by.iter().flat_map(|v| s.get(v).into_iter().flatten()).map(|l| (l.0, l.2.and(solo))).collect();
-        all.push((self.loan(given, line), May::Change.and(solo)));
+        for c in self.who(who) {
+            all.push((self.loan(Of::Given(c), line), May::Change.and(solo)))
+        }
         all.into_iter().flat_map(|(l, c)| (0..=DEEP).map(move |d| (l, d, c))).collect()
     }
 }

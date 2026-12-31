@@ -42,6 +42,20 @@ pub(crate) fn drops(cx: &Cx, t: &Ty, out: &mut Vec<usize>) -> bool {
 pub(crate) fn mark(cx: &Cx, t: &Ty) -> Option<usize> {
     if let Ty::Struct(i, _) = t && cx.structs[*i].own && cx.structs[*i].room.is_some() { Some(*i) } else { None }
 }
+/// The type of the mark that is in it, if there is one.
+pub(crate) fn has_mark(cx: &Cx, t: &Ty) -> Option<usize> {
+    mark(cx, t).or_else(|| inside(cx, t).iter().find_map(|t| has_mark(cx, t)))
+}
+/// The functions that arenas are named by: who gives the memory that goes with a mark, and who takes it back.
+pub(crate) fn rooms(cx: &Cx) -> BTreeSet<usize> {
+    cx.structs.iter().filter(|s| s.own && s.room.is_some()).flat_map(|s| [s.room, s.drop]).flatten().collect()
+}
+/// Whether a `Shared` is in it.
+pub(crate) fn shares(cx: &Cx, t: &Ty) -> bool {
+    matches!(t, Ty::Ref(_)) || inside(cx, t).iter().any(|t| shares(cx, t))
+}
+/// Nodes of a type that is not known.
+pub(crate) const ANY: usize = usize::MAX;
 /// A type of nodes: even for structs, odd for enums.
 fn node_of(t: &Ty) -> Option<usize> {
     if let Ty::Struct(i, _) = t { Some(i * 2) } else if let Ty::Enum(i, _) = t { Some(i * 2 + 1) } else { None }
@@ -76,6 +90,9 @@ pub(crate) fn givers(cx: &Cx, node: usize) -> Vec<usize> {
         inside(cx, t).iter().for_each(|t| go(cx, t, seen, out))
     }
     let mut out = BTreeSet::new();
+    if node == ANY {
+        return cx.structs.iter().filter(|s| s.node).filter_map(|s| s.room).chain(cx.enums.iter().filter(|e| e.node).filter_map(|e| e.room)).collect();
+    }
     let none = std::rc::Rc::new(vec![]);
     go(cx, &if node.is_multiple_of(2) { Ty::Struct(node / 2, none) } else { Ty::Enum(node / 2, none) }, &mut vec![], &mut out);
     out.into_iter().collect()
