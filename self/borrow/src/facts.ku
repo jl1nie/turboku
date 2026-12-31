@@ -13,11 +13,12 @@ pub const CHANGE: u16 = 0x8000      // a global; without it a function that is c
 pub const GIVES: u16 = 0x4000       // the result leads to this global, or to what this function gives
 pub const VALUE: u16 = 0x3fff   // who is called is only known when it runs
 // Of each function: its number with HEAD, and words of the kinds above. Nobody asks for them before the
-// last function was read: until then they go to a file, some at a time, and only then it is noted where
-// those of each begin.
+// last function was read: until then they go to a file, some at a time, and only then it is noted about
+// where those of each begin: 1 and how many times `1 << step` words are before that, or 0 without any.
 const HEAD: u16 = 0xc000
 const END: u16 = 0xffff         // behind the last ones
-var places: []mut u16
+var places: []mut u8
+var step: u8
 var from: usize                   // where those begin that are here
 var gone: usize                   // how many bytes there are in the file
 var file: Option<os.File>
@@ -52,9 +53,12 @@ pub fn all(bottom: usize) {
     let end = mem.here()
     mem.bytes(2)
     mem.words(end)[0] = END
-    places = mem.numbers(usize(ids))
+    places = mem.some(usize(ids))
     for x in &places { x.* = 0 }
-    for (i, w) in mem.words(from).enumerate() { if is_head(w) && w != END { places[w & VALUE] = u16(i) + 1 } }
+    let all_ = mem.words(from)
+    step = 0
+    while all_.len >> step > 254 { step += 1 }
+    for (i, w) in all_.enumerate() { if is_head(w) && w != END { places[w & VALUE] = u8(i >> step) + 1 } }
 }
 fn is_head(w: u16) -> bool { return w & HEAD == HEAD }
 pub struct Node { next: Option<ref Node>, w: u16 } new mem.take
@@ -143,9 +147,16 @@ pub struct Look { next: Option<ref Look>, kind: u8, of: u16, what: u16, name: u1
 pub var looks: Option<ref Look>
 fn is_known(id: u16) -> bool { return places[id] != 0 }
 var none: [1]u16
+// Behind its number.
+fn begin(id: u16) -> usize {
+    let w = mem.words(from)
+    var i = usize(places[id] - 1) << step
+    while w[i] != id | HEAD { i += 1 }
+    return i + 1
+}
 fn words(id: u16) -> []u16 from static {
     if !is_known(id) { return none[..0] }
-    let w = mem.words(from)[places[id]..]
+    let w = mem.words(from)[begin(id)..]
     var n: u16 = 0
     while !is_head(w[n]) { n += 1 }
     return w[..n]
@@ -281,7 +292,10 @@ pub fn write(to: *u8, n: u16) {
     let at = mem.here()
     mem.bytes(usize(n) * 2 + 2)
     let w = mem.words(at)
-    for i in 0..n { w[i] = places[i] | u16(seen[i] & 8) << 12 }
+    for i in 0..n {
+        w[i] = u16(seen[i] & 8) << 12
+        if is_known(i) { w[i] |= u16(begin(i)) }
+    }
     w[n] = n
     file = disk.create(str.from(to))
     disk.send(&file, mem.since(from))
