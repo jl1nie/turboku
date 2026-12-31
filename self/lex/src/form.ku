@@ -137,12 +137,7 @@ fn ty() {
             ty()
         }
         _ => {
-            let to = word(token.REF)
             want(token.NAME)
-            if to && lex.tok == token.NAME {
-                ty()
-                return
-            }
             if eat('.') { want(token.NAME) }
             if eat('<') {
                 ty()

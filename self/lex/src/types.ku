@@ -77,7 +77,13 @@ pub fn show(t: []u8) -> usize {
     while t[at] < VOID { at += 1 }
     let more = t[1..at]
     match k {
-        PTR => if more[0] == '8' { con.write("ref ") } else { con.putc('*') }
+        PTR => {
+            if more[0] == '8' {
+                con.write("Shared")
+                return named(t, at)
+            }
+            con.putc('*')
+        }
         SLICE => if more[0] == '0' { con.write("[]") } else { con.write("[]mut ") }
         ARR | LIST => {
             con.putc('[')

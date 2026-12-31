@@ -70,7 +70,7 @@ pub fn args_of(p: u16) -> u8 {
     let how = sy.phow
     return sy.make(sy.ARG, t, args_of(next), u16(how))
 }
-var led: bool                   // a ref leads to the type that comes
+var led: bool                   // the type that comes stands in Shared<...>
 pub fn ty() -> u8 {
     mem.deep()
     if lex.eat(token.FN) {
@@ -96,12 +96,7 @@ pub fn ty() -> u8 {
         if k == sy.LIST && sy.has_owner(whole(t)) { spot.bad(why.A_LIST_CANNOT) }
         return sy.make(k, t, 0, n.val)
     }
-    let n = lex.id()
-    if n == token.REF && lex.tok == token.NAME {
-        led = true
-        return sy.make(sy.PTR, ty(), 0, sy.REF)
-    }
-    return named(n)
+    return named(lex.id())
 }
 // What n or n.name stands for.
 fn meant(n: u16) -> Option<ref sy.Sym> {
@@ -116,8 +111,16 @@ fn meant(n: u16) -> Option<ref sy.Sym> {
 fn named(n: u16) -> u8 {
     let ref = led
     led = false
-    for i in 0..2 { if tparam[i] == n { return sy.make(sy.PARAM, 0, 0, i) } }
-    let Some(s) = meant(n) else { spot.wrong(why.IS_NOT_A, n) }
+    for i in 0..2 { if tparam[i] == n && !ref { return sy.make(sy.PARAM, 0, 0, i) } }
+    let Some(s) = meant(n) else {
+        if n != token.SHARED { spot.wrong(why.IS_NOT_A, n) }
+        if ref { spot.wrong(why.IS_MADE_BY_NEW + 1, n) }
+        lex.want('<')
+        led = true
+        let t = named(lex.id())
+        lex.close()
+        return sy.make(sy.PTR, t, 0, sy.REF)
+    }
     if s.what & sy.KIND != sy.TYPE { spot.wrong(why.IS_NOT_A, n) }
     if open_ && s.flags & sy.PUB == 0 && sy.is_in(s, spot.file) { spot.wrong(why.IS_NOT_PUB, n) }
     if ref != (s.flags & sy.NODE != 0) { spot.wrong(why.IS_MADE_BY_NEW + u8(ref), n) }

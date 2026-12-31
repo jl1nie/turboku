@@ -810,7 +810,7 @@ impl Cx {
             Ty::Bool => "bool".into(),
             Ty::Void => "nothing".into(),
             Ty::Ptr(t) => format!("*{}", self.show(t)),
-            Ty::Ref(t) => format!("ref {}", self.show(t)),
+            Ty::Ref(t) => format!("Shared<{}>", self.show(t)),
             Ty::Arr(n, t) => format!("[{n}]{}", self.show(t)),
             Ty::Slice(t, m) => format!("[]{}{}", if *m { "mut " } else { "" }, self.show(t)),
             Ty::List(n, t) => format!("[..{n}]{}", self.show(t)),
@@ -1113,7 +1113,7 @@ impl Cx {
     fn ty(&self, t: &TyE) -> Res<Ty> {
         let r = self.any_ty(t)?;
         if self.node(&r) {
-            return err(t.line, format!("{0} is made by new, so it stands behind ref only; write ref {0}", self.show(&r)));
+            return err(t.line, format!("{0} is made by new, so it stands in Shared only; write Shared<{0}>", self.show(&r)));
         }
         Ok(r)
     }
@@ -1159,7 +1159,7 @@ impl Cx {
             TK::Ref(p) => {
                 let r = self.any_ty(p)?;
                 if !self.node(&r) {
-                    return err(t.line, format!("a ref leads to what new makes, and {0} is not made that way; end its definition in new and what gives the memory", self.show(&r)));
+                    return err(t.line, format!("Shared leads to what new makes, and {0} is not made that way; end its definition in new and what gives the memory", self.show(&r)));
                 }
                 Ty::Ref(Rc::new(r))
             }
@@ -3170,7 +3170,7 @@ impl<'a> FnCx<'a> {
                 let from = self.res(&a.ty);
                 let led = |t: &Ty| matches!(t, Ty::Ref(_)) || matches!(t, Ty::Enum(_, a) if matches!(a.first(), Some(Ty::Ref(_))));
                 if led(&from) || led(&t) {
-                    return err(line, "a ref comes from new and from nowhere else, and is nothing but a ref; 'as' does not make or change one");
+                    return err(line, "a Shared comes from new and from nowhere else, and is nothing but that; 'as' does not make or change one");
                 }
                 let width = |t: &Ty| if t.wide() { 2 } else { self.cx.w(t) };
                 let fw = if matches!(from, Ty::Var(_)) { 2 } else { width(&from) };

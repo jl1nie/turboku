@@ -347,11 +347,7 @@ impl P {
     }
     fn ty(&mut self) -> Res<TyE> {
         let line = self.line();
-        // `ref` and `new` are words only in front of a name.
-        let k = if matches!(self.peek(), T::Id(s) if s == "ref") && matches!(self.toks[self.i + 1].t, T::Id(_)) {
-            self.next();
-            TK::Ref(Box::new(self.ty()?))
-        } else if self.eat("*") {
+        let k = if self.eat("*") {
             TK::Ptr(Box::new(self.ty()?))
         } else if self.eat("[") {
             if self.eat("]") {
@@ -679,7 +675,7 @@ impl P {
             }
             EK::Addr(Box::new(self.unary()?))
         } else {
-            // `new`, like `ref`, is a word only in front of a name.
+            // `new` is a word only in front of a name.
             let mut new = matches!(self.peek(), T::Id(s) if s == "new") && matches!(self.toks[self.i + 1].t, T::Id(_));
             if new {
                 self.next();
