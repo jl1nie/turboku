@@ -833,7 +833,8 @@ impl Make<'_, '_> {
                         Some(Lend::Write) => How::All(true),
                         _ => self.how(&a.ty),
                     };
-                    let h = if matches!(a.k, TEK::Closure(_)) { How::Same } else { h };
+                    // Who gets it may write through the slices in it, also when it is only lent to be read.
+                    let h = if h == How::Seen || matches!(a.k, TEK::Closure(_)) { How::Same } else { h };
                     let handed = match &a.k {
                         TEK::Closure(n) if matches!(self.f.res(&a.ty), Ty::Clo(_)) => Some(inner(self.me, *n)),
                         TEK::Plain(f) if let TEK::Func(n) = f.k => Some(n),

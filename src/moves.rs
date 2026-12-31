@@ -249,9 +249,15 @@ impl Prepare<'_, '_> {
                     seen.extend(tags.iter().map(|t| *t as usize));
                     if binds.iter().any(|b| self.is_own(&self.f.vars[b.0].ty)) {
                         // They are dropped where the arm begins, whichever variant it is.
-                        let rest = |t: &i64| all[*t as usize].iter().enumerate().filter(|(n, t)| self.is_own(t) && !binds.iter().any(|b| b.1 == *n)).map(|(n, t)| (n, t.clone())).collect::<Vec<_>>();
-                        if tags.iter().any(|t| rest(t) != rest(&tags[0])) {
-                            return err(self.f.vars[binds[0].0].line, "what has an owner and no name here is not the same in all alternatives; write an arm for each");
+                        let line = self.f.vars[binds[0].0].line;
+                        let ty = self.f.res(&e.ty);
+                        let at = |t: i64| self.f.cx.layout(&ty, Some(t as usize), line).map(|l| l.0);
+                        let first = at(tags[0])?;
+                        let named: Vec<u32> = binds.iter().map(|b| first[b.1]).collect();
+                        let rest = |t: i64| Ok(at(t)?.into_iter().zip(&all[t as usize]).filter(|(at, t)| self.is_own(t) && !named.contains(at)).map(|(at, t)| (at, t.clone())).collect::<Vec<_>>());
+                        let same = rest(tags[0])?;
+                        if tags.iter().map(|t| rest(*t)).collect::<Res<Vec<_>>>()?.iter().any(|r| *r != same) {
+                            return err(line, "what has an owner and no name here is not the same in all alternatives; write an arm for each");
                         }
                         self.rest(&all[tags[0] as usize], binds, e.line, b)
                     } else {
