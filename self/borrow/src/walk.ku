@@ -944,7 +944,7 @@ var last_call: u16             // which function
 fn lent_to_it(a: Shared<Arg>, u: u8) {
     a.how = u8(u & (HALF | 32) == 32)
     if a.how != 0 && source == LEND && let Some(v) = lent_in { foreign(v, true) }
-    a.leads = made || a.how != 0
+    a.leads = made || a.how != 0 || source == LEND && a.from != a.to
     if made && a.how != 0 && let Local(v) = it.of { a.mark = Some(v) }
 }
 fn argument() -> Shared<Arg> {
