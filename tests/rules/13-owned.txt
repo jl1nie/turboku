@@ -405,3 +405,97 @@ fn main() {
     let f = F(z)
     print("{all(&x)} {see(f.b[..])}")
 }
+# 13.7 前の部分で渡したものや貸したものは、受け取る呼び出しまで使用中。後の部分のブロックで、渡すことも、入れ直すこともできない
+! 12 moved
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("d{n} ")
+}
+fn see(f: &F, n: u8) { print("s{f.n} ") }
+fn eat(f: F) { }
+fn two(f: F, n: u8) { }
+struct S { v: F, k: u8 }
+fn eats(s: S) { }
+fn t(c: bool) {
+    var x = F(1)
+    see(&x, { eat(x); 1 })
+}
+fn main() { t(true) }
+! 12 moved
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("d{n} ")
+}
+fn see(f: &F, n: u8) { print("s{f.n} ") }
+fn eat(f: F) { }
+fn two(f: F, n: u8) { }
+struct S { v: F, k: u8 }
+fn eats(s: S) { }
+fn t(c: bool) {
+    var x = F(1)
+    two(x, { x = F(2); 1 })
+}
+fn main() { t(true) }
+! 12 moved
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("d{n} ")
+}
+fn see(f: &F, n: u8) { print("s{f.n} ") }
+fn eat(f: F) { }
+fn two(f: F, n: u8) { }
+struct S { v: F, k: u8 }
+fn eats(s: S) { }
+fn t(c: bool) {
+    var x = F(1)
+    let o = Some((x, { if c { x = F(2) }; 1 }))
+}
+fn main() { t(true) }
+! 12 moved
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("d{n} ")
+}
+fn see(f: &F, n: u8) { print("s{f.n} ") }
+fn eat(f: F) { }
+fn two(f: F, n: u8) { }
+struct S { v: F, k: u8 }
+fn eats(s: S) { }
+fn t(c: bool) {
+    var x = F(1)
+    let r = replace(x, { let y = x; F(2) })
+}
+fn main() { t(true) }
+! 12 moved
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("d{n} ")
+}
+fn see(f: &F, n: u8) { print("s{f.n} ") }
+fn eat(f: F) { }
+fn two(f: F, n: u8) { }
+struct S { v: F, k: u8 }
+fn eats(s: S) { }
+fn t(c: bool) {
+    var s = S(F(1), 1)
+    s.v = { eats(s); F(2) }
+}
+fn main() { t(true) }
+# 13.7 ブロックで済ませるのが先なら通る。13.10 受け取られなかったブロックの値も解放する
+= d1 d2 d4 s3 d3
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("d{n} ")
+}
+fn see(f: &F, n: u8) { print("s{f.n} ") }
+fn eat(f: F) { }
+fn two(f: F, n: u8) { }
+struct S { v: F, k: u8 }
+fn eats(s: S) { }
+fn mk(n: u8) -> F { return F(n) }
+fn main() {
+    var x = F(1)
+    two({ x = F(2); x }, 1)
+    var y = F(3)
+    see(&y, { mk(4); 1 })
+}
