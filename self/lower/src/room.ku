@@ -85,12 +85,6 @@ pub fn none(w: Shared<Way>) {
     for i in 0..long() { p[i] = 0 }
     p[0] = 1
 }
-pub fn same(a: Shared<Way>, b: Shared<Way>) -> bool {
-    let p = all(a)
-    let q = all(b)
-    for i in 0..long() { if p[i] != q[i] { return false } }
-    return true
-}
 // What holds when both ways lead to the first one.
 pub fn join(a: Shared<Way>, b: Shared<Way>) {
     let p = all(a)

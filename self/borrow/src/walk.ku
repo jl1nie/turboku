@@ -1269,6 +1269,9 @@ fn scope() {
         gives(v, 0xffff)
         if if v.how & event.GOES == 0 { v.flags & event.ADDR != 0 } else { lets_go(v) != 0 } { dead(v) }
     } else {
+        // Nobody may look at it any more, also when nothing in it got a name.
+        let all = Place(event.Root.Local(v), 0, true, true)
+        touch(&all, true)
         if how_ != 0 && let Some(o) = opened(v) { cleaned(o.by, Some(v)) }
         gives(v, event.count)
         empties(v)

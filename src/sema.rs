@@ -5187,15 +5187,20 @@ impl<'a> FnCx<'a> {
                 v.push(p);
                 continue;
             }
-            let t = self.temp(0, false);
-            self.ivars[t].agg = self.cx.size(&ty, a.line)?;
-            self.ivars[t].addr_taken = true;
-            let p = Ex::new(2, K::Addr(Base::Local(t), 0));
-            self.into(Place::Mem(p.clone()), a, true)?;
+            let p = self.placed(a)?;
             self.hold(mark, &mut v, &[]);
             v.push(p)
         }
         Ok(v)
+    }
+    /// The address of a place that gets this value.
+    fn placed(&mut self, e: &TE) -> Res<Ex> {
+        let t = self.temp(0, false);
+        self.ivars[t].agg = self.cx.size(&self.res(&e.ty), e.line)?;
+        self.ivars[t].addr_taken = true;
+        let p = Ex::new(2, K::Addr(Base::Local(t), 0));
+        self.into(Place::Mem(p.clone()), e, true)?;
+        Ok(p)
     }
     /// Target and place of outer variables of a lent function.
     fn lent_fn(&mut self, a: &TE) -> Res<(Ex, Ex)> {

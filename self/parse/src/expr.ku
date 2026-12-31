@@ -235,7 +235,7 @@ fn marked(how: u8) -> Shared<fr.Node> {
 }
 fn lent(ty: u8, how: u8) -> Shared<fr.Node> {
     let e = marked(how)
-    if !make.is_place(e) { spot.bad(why.NEEDS_SOMETHING_IN) }
+    if !make.is_lasting(e) { spot.bad(why.NEEDS_SOMETHING_IN) }
     make.same(e, ty)
     return take.where_is(e, e, how, u16(how == sy.READ) * 3 + 1)
 }
@@ -595,7 +595,7 @@ fn list_call(a: Shared<fr.Node>, what: u16) -> Shared<fr.Node> {
 // With the sign t before it.
 fn before(t: u8, e: Shared<fr.Node>) -> Shared<fr.Node> {
     if t == '&' {
-        if !make.is_place(e) {
+        if !make.is_lasting(e) {
             if make.kind(e) == sy.SLICE { return fr.one(fr.PLACES, sy.VOID, e) }
             spot.bad(why.NEEDS_SOMETHING_IN)
         }

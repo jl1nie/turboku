@@ -211,9 +211,8 @@ fn ready(at: Shared<fr.St>, s: Shared<fr.St>) -> bool {
 var named: [16]u16
 var names: u8
 var whose: u16                  // the variable
-// The variant that is there, when only one can be, and whether any that can has an owner in it.
+// The variant that is there, when only one can be.
 var variant: Option<Shared<sy.Shape>>
-var some: bool
 // The next one without a name.
 fn unnamed(l: Option<Shared<sy.Part>>) -> Option<Shared<sy.Part>> {
     for p in l.follow(|p| p.next) { if !(0..names).any(|i| named[i] == p.off) { return Some(p) } }
@@ -259,7 +258,6 @@ fn taken(at: Shared<fr.St>, s: Shared<fr.St>) -> bool {
     let e = room.kept(u16(v)).place
     if whose != u16(v) { names = 0 }
     var any = names != 0
-    what = fr.EMPTY
     let Some(all) = sy.shape_of(e.ty) else {
         // Nothing has to be dropped.
         if any { what = fr.GIVE } else { v = 0 }
@@ -269,10 +267,9 @@ fn taken(at: Shared<fr.St>, s: Shared<fr.St>) -> bool {
     if all.kind == sy.ENUM { h = variant } else {
         // One that has no place goes with all its parts.
         any = any || all.kind == sy.OWN || room.kept(u16(v)).how & HIDDEN != 0
-        some = true
     }
     if !any {
-        if some { v = 0 }
+        v = 0
         return false
     }
     what = fr.GIVE
@@ -335,12 +332,10 @@ fn may(v: Shared<sy.Shape>, it: bool) {
     v.kind = u8(it)
     if !it { return }
     variant = Some(v)
-    some = some || v.parts != None
 }
 // In this arm; without keys it has what the others leave.
 fn in_arm(h: Shared<sy.Shape>, all: Option<Shared<fr.Arm>>, a: Shared<fr.Arm>) {
     var tag: u16 = 0
-    some = false
     for v in h.next.follow(|v| v.next) {
         var it = has(a.keys, tag)
         if a.keys == None {
@@ -354,13 +349,11 @@ fn in_arm(h: Shared<sy.Shape>, all: Option<Shared<fr.Arm>>, a: Shared<fr.Arm>) {
 // Behind a test of the tag that went this way.
 fn behind(c: Shared<fr.Node>, yes: bool) {
     variant = None
-    some = true
     var t = c
     while let Do(_, v) = t { t = v }
     let Bin(x, y, o) = t else { return }
     if o != fr.EQ && o != fr.NE { return }
     let Some(h) = tag_of(x) else { return }
-    some = false
     var tag: u16 = 0
     for v in h.next.follow(|v| v.next) {
         may(v, is(y, tag) == (yes == (o == fr.EQ)))
@@ -457,7 +450,7 @@ fn place(e: Shared<fr.Node>, take: bool, maybe: bool) {
     }
     note(event.LOOK, v)
     // What has no name and no place of its own is nobody else's.
-    if take && sy.moves(e.ty) && (v != 0 || !is_local(e)) {
+    if take && sy.moves(e.ty) && if v != 0 { sy.has_owner(e.ty) || room.kept(v).how & HIDDEN == 0 } else { !is_local(e) } {
         line()
         check.stuck(sy.has_owner(e.ty))
     }
@@ -468,7 +461,7 @@ fn uses(e: Shared<fr.Node>, take: bool, maybe: bool, later: bool) {
         Do(ref mut l, v) => {
             let h = head(l)
             l = Some(h)
-            first(h, maybe)
+            first(h, maybe, false)
             ex(v, take, maybe, later)
         }
         Local(_, _, _) | Glob(_, _) | Deref(_, _, _) => place(e, take, maybe)
@@ -478,19 +471,25 @@ fn uses(e: Shared<fr.Node>, take: bool, maybe: bool, later: bool) {
                 // Behind a pointer nobody knows who gives it a value.
                 if gives && !maybe && is_local(p) { note(event.EMPTY, in_(p)) }
                 ex(p, false, maybe, false)
-                fills(p)
             }
         }
         Call(ref c) => items(c.args, maybe, false, true)
         Make(_, l) => items(l, maybe, later, false)
         Un(a, _) => ex(a, true, maybe, false)
-        Bin(a, b, o) => {
+        Bin(a, ref mut b, o) => {
             ex(a, true, maybe, false)
-            if o <= fr.LOR && !maybe {
-                byte(event.MAYBE)
-                ex(b, true, true, false)
-                byte(0)
-            } else { ex(b, true, maybe, false) }
+            let mark = many
+            let new_ = o <= fr.LOR && !maybe
+            if new_ { byte(event.MAYBE) }
+            ex(b, true, maybe || new_, false)
+            if new_ { byte(0) }
+            if o <= fr.LOR && many != mark {
+                // What it needs a name for ends with it, as it may never be there.
+                let v = all_of(declare(sy.BOOL))
+                let s = init(v, b)
+                over(s, mark)
+                b = new fr.Node.Do(sy.BOOL, Some(head(Some(s))), again(v))
+            }
         }
         Pair(a, b) | Elem(a, b, _, _) | Check(a, b, _, _) => {
             ex(a, true, maybe, false)
@@ -500,7 +499,6 @@ fn uses(e: Shared<fr.Node>, take: bool, maybe: bool, later: bool) {
     }
 }
 // If there was nothing in it, there may be something now.
-fn fills(p: Shared<fr.Node>) { if in_(p) != 0 && sy.has_owner(p.ty) { note(event.FILLS, in_(p)) } }
 fn closures(k: u16) {
     for c in funs.follow(|c| c.next) {
         if c.number == k {
@@ -511,20 +509,22 @@ fn closures(k: u16) {
     }
 }
 // Statements that the compiler put before a value; their variables are its own.
-fn first(h: Shared<fr.St>, maybe: bool) {
+// In a way of an `if` each ends what it needs a name for: the others go without it.
+fn first(h: Shared<fr.St>, maybe: bool, way: bool) {
     mem.deep()
     var at = h
     let n = flight
+    let start = many
     while let Some(s) = at.next {
         flight = n
         if prep && taken(at, s) { continue }
+        let mark = many
         match s {
             Set(ref i) => {
                 if sy.has_owner(i.a.ty) { inner(s) } else {
                     ex(i.b, !i.new || !i.stays, maybe, false)
                     if !i.new { if mine(i.a) == 0 { ex(i.a, false, maybe, false) } else if !maybe { note(event.EMPTY, in_(i.a)) } }
                 }
-                if prep && i.new { made(i.a) }
             }
             If(ref mut i) => {
                 if !i.whole && let Some(c) = i.a {
@@ -533,8 +533,8 @@ fn first(h: Shared<fr.St>, maybe: bool) {
                     let b = head(i.other)
                     i.then = Some(a)
                     i.other = Some(b)
-                    first(a, true)
-                    first(b, true)
+                    first(a, true, true)
+                    first(b, true, true)
                 } else { inner(s) }
             }
             Expr(e) | Panic(e) => ex(e, true, maybe, false)
@@ -547,16 +547,18 @@ fn first(h: Shared<fr.St>, maybe: bool) {
             // With a return in it, or the loop of a chain, with whole statements.
             _ => inner(s)
         }
+        at = s
         if prep {
+            if way { at = over(s, mark) }
+            if let Set(ref i) = s && i.new { made(i.a) }
             names_part(s)
             if let Owner(v, what) = s && what == fr.BEGINS && sy.has_owner(room.kept(u16(v)).place.ty) {
                 goes_with(u16(v))
                 room.kept(u16(v)).how |= FILLED
             }
         }
-        at = s
-
     }
+    if way { over(at, start) }
     flight = n
 }
 // A whole statement in an expression. What is on its way there is still where it was.
@@ -618,10 +620,8 @@ fn empty(e: Shared<fr.Node>) -> bool {
     let Make(tag, l) = e else { return false }
     return tag != 0 && !fr.items(l).any(|a| sy.has_owner(a.a.ty) && !empty(a.a))
 }
-fn gets(p: Shared<fr.Node>, e: Shared<fr.Node>) {
-    var k = event.HOLDS
-    if !sy.has_owner(p.ty) || empty(e) { k = event.EMPTY }
-    note(k, in_(p))
+fn gets(p: Shared<fr.Node>) {
+    note(if sy.has_owner(p.ty) { event.HOLDS } else { event.EMPTY }, in_(p))
 }
 
 // ---- statements ----
@@ -691,7 +691,7 @@ fn begins(i: fr.Set) {
     now()
     flight = base
     if room.kept(in_(i.a)).how & FILLED == 0 { note(event.BEGINS, in_(i.a)) }
-    gets(i.a, i.b)
+    gets(i.a)
     if let Addr(p, _) = i.b && in_(p) != 0 {
         pointer = None
         if let Local(v, _, _) = i.a { pointer = Some(v) }
@@ -708,11 +708,10 @@ fn changes(i: fr.Set, point: u16) {
             note(event.LOST, v)
             num(point)
         }
-        gets(i.a, i.b)
+        gets(i.a)
     } else {
         ex(i.a, false, false, false)
         now()
-        if !empty(i.b) { fills(i.a) }
     }
     flight = base
 }
@@ -806,7 +805,6 @@ fn stmt(s: Shared<fr.St>, point: u16) {
                     note(event.TAKE, u16(v))
                     byte(event.NOW)
                 }
-                fr.EMPTY => note(event.EMPTY, u16(v))
                 fr.BEGINS => note(event.BEGINS, u16(v))
                 fr.OVER => note(event.OVER, u16(v))
                 _ => {}

@@ -165,7 +165,7 @@ fn at_hand(from: Shared<fr.Node>) -> bool {
 // `x` is to stand for a part of `from`, whose place `p` is.
 fn lend_part(l: &mut make.List, x: u16, p: Shared<fr.Node>, from: Shared<fr.Node>, how: u8) {
     if x == token.NONE { spot.bad(why.EXPECTED_A_NAME) }
-    if !make.is_place(from) || from.op == fr.LOCAL && fr.as_var(from.a).name == 0 { spot.bad(why.ONLY_WHAT_HAS) }
+    if !make.is_lasting(from) { spot.bad(why.ONLY_WHAT_HAS) }
     // VREAD is twice as much as 2, which is what the type has then.
     let read = u8(how == sy.READ) * 2
     let a = where_is(p, from, how, u16(read) | sy.NAMED)

@@ -64,41 +64,34 @@ fn init(to: Shared<fr.Node>, from: Shared<fr.Node>) -> Shared<fr.St> {
     return gets(fr.INIT, to, from)
 }
 // A pointer that leads to what another one leads to, which may be only to read.
-pub fn goes_on(to: Shared<fr.Node>, from: Shared<fr.Node>) { if is_read(from) { fr.as_var(to.a).lo = 4 } }
+pub fn goes_on(to: Shared<fr.Node>, from: Shared<fr.Node>) { if is_read(from, true) { fr.as_var(to.a).lo = 4 } }
 // Whether a place is reached only for reading, or that is where an address leads.
-fn is_read(n: Shared<fr.Node>) -> bool {
+fn is_read(n: Shared<fr.Node>, address: bool) -> bool {
     var e = n
+    var by = address
     loop {
-        var v = e
         let t = if e.ty == fr.LIT { 0 } else { sy.res(e.ty) }
-        if sy.k(t) == sy.PTR {
-            if sy.n(t) & 2 != 0 { return sy.n(t) & 1 == 0 }
-            // A node is like a global variable, whoever leads there.
-            if sy.n(t) & sy.REF != 0 && e.op != fr.LOCAL { return false }
-        }
+        if by && sy.k(t) == sy.PTR && sy.n(t) & 2 != 0 { return sy.n(t) & 1 == 0 }
+        // An address that lies in a value was made for something else.
+        if by == (e.op == fr.DEREF) { return false }
+        by = e.op != fr.ADDR
         match e.op {
-            fr.DEREF | fr.ADD | fr.SUB | fr.ELEM | fr.CAST | fr.ADDR => {
-                e = e.a
-                continue
+            fr.DEREF | fr.ADD | fr.SUB | fr.ELEM | fr.CAST | fr.ADDR => e = e.a
+            fr.DO => e = fr.as_do(e).b
+            fr.LOCAL => {
+                // One that is given does not change without `mut`, but what it leads to is his who got it.
+                let how = fr.as_var(e.a).lo
+                return how == 4 || how != 1 && fr.as_var(e.a).flags & fr.VREAD != 0
             }
-            fr.DO => {
-                e = fr.as_do(e).b
-                continue
-            }
-            fr.LOCAL => v = e.a
-            fr.OFF => v = fr.as_two(e).b
             _ => return false
         }
-        // One that is given does not change without `mut`, but what it leads to is his who got it.
-        let how = fr.as_var(v).lo
-        return how == 4 || how != 1 && fr.as_var(v).flags & fr.VREAD != 0
     }
     return false
 }
 // The type t of what lies in a place, for who gets it from there: a slice is one to read if the place is
 // reached only for reading, whatever it was made for.
 pub fn found_in(n: Shared<fr.Node>, t: u8) -> u8 {
-    if sy.k(t) != sy.SLICE || sy.n(sy.res(t)) == 0 || !is_place(n) || !is_read(n) { return t }
+    if sy.k(t) != sy.SLICE || sy.n(sy.res(t)) == 0 || !is_place(n) || !is_read(n, false) { return t }
     return sy.make(sy.SLICE, sy.to(t), 0, 0)
 }
 pub fn if_of(a: Shared<fr.Node>) -> Shared<fr.If> {
@@ -166,6 +159,25 @@ pub fn integer(n: Shared<fr.Node>) {
     if !kinds.is_int(n.ty) { spot.bad(why.EXPECTED_AN_INTEGER) }
 }
 pub fn is_place(n: Shared<fr.Node>) -> bool { return n.op >= fr.LOCAL && n.op <= fr.DEREF }
+// One that somebody made, not of a value that is only being made.
+pub fn is_lasting(p: Shared<fr.Node>) -> bool {
+    var n = p
+    var place = is_place(n)
+    if !place { return false }
+    loop {
+        match n.op {
+            fr.LOCAL => return !place || fr.as_var(n.a).name != 0
+            fr.DO => {
+                n = fr.as_do(n).b
+                continue
+            }
+            fr.DEREF | fr.ELEM | fr.ADD | fr.ADDR => place = n.op == fr.ADDR
+            _ => return true
+        }
+        n = n.a
+    }
+    return true
+}
 pub fn part(n: Shared<fr.Node>, off: u16, ty: u8) -> Shared<fr.Node> {
     let r = fr.one(n.op, ty, n.a)
     r.val = n.val + off

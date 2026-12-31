@@ -3,10 +3,9 @@
 pub const LOOK: u8 = 1
 pub const TAKE: u8 = 2
 pub const HOLDS: u8 = 3         // gets a value
-pub const EMPTY: u8 = 4         // gets one that nobody has to drop, or turns out to have it
+pub const EMPTY: u8 = 4         // gets one that nobody has to drop
 pub const BEGINS: u8 = 5        // is there from now on, without a value
 pub const OVER: u8 = 6          // is not there any more
-pub const FILLS: u8 = 7         // may get a value where it is, if it has one
 pub const LOST: u8 = 8          // gets another value: the old one is dropped at a point, which follows
 pub const NOW: u8 = 9           // the statement so far happens
 pub const LINE: u8 = 10          // how far it is from the first one

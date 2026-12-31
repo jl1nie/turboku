@@ -16,15 +16,11 @@ use crate::sema::{FnCx, LVar, TE, TEK, TS, Ty, subst};
 use crate::{Res, err};
 use std::collections::HashMap;
 
-#[derive(Clone, Copy, Default, PartialEq, Debug)]
-struct Bits {
-    gone: bool,
-    held: bool,
-}
-const GONE: Bits = Bits { gone: true, held: false };
 #[derive(Clone)]
 struct St {
-    v: Vec<Bits>,
+    /// Whether it has been given away, or is not there yet. One with an owner that is not gone is dropped
+    /// where it ends, also when it is `None`.
+    gone: Vec<bool>,
     /// Nothing gets here.
     dead: bool,
 }
@@ -98,16 +94,16 @@ pub(crate) fn check(f: &mut FnCx, body: &mut Vec<TS>, me: usize) -> Res<Vec<bool
     let own: Vec<bool> = f.vars.iter().map(|v| f.cx.own(&f.res(&v.ty))).collect();
     let moves: Vec<bool> = f.vars.iter().zip(&own).map(|(v, o)| *o || !v.name.starts_with('.') && f.cx.solo(&f.res(&v.ty))).collect();
     let track = f.vars.iter().zip(&moves).map(|(v, o)| *o || !v.name.starts_with('.') && !f.cx.has_array(&f.res(&v.ty))).collect();
+    let gone = f.vars.iter().zip(&own).map(|(v, o)| *o && !(v.param && v.level == 0)).collect();
     let n = own.len();
     let mut c = Ck {
-        f, own, moves, track, st: St { v: vec![Bits::default(); n], dead: false }, at: vec![0; n], live: vec![], turns: vec![], tests: vec![], locked: vec![], later: vec![], inside: vec![],
+        f, own, moves, track, st: St { gone, dead: false }, at: vec![0; n], live: vec![], turns: vec![], tests: vec![], locked: vec![], later: vec![], inside: vec![],
         flight: vec![], pending: vec![], lends: vec![], lending: vec![], point: 0, acts: HashMap::new(), after: vec![], whole: vec![false; n],
     };
     for (v, x) in c.f.vars.iter().enumerate().filter(|(_, x)| x.param && x.level == 0) {
         if c.moves[v] {
             debug_assert!(x.lent == Lend::No);
-            c.live.push(v);
-            c.st.v[v].held = c.own[v]
+            c.live.push(v)
         }
     }
     c.block(body)?;
@@ -163,7 +159,7 @@ pub(crate) fn parts_of(e: &mut TE) -> Vec<&mut TE> {
 fn returns(e: &mut TE) -> bool {
     fn any(b: &mut [TS]) -> bool {
         b.iter_mut().any(|s| {
-            matches!(s, TS::Return(_)) || {
+            matches!(s, TS::Return(_) | TS::Break | TS::Continue) || {
                 let (e, b) = inside_of(s);
                 e.into_iter().any(returns) || b.into_iter().any(|b| any(b))
             }
@@ -229,8 +225,18 @@ impl Prepare<'_, '_> {
         b.push(p);
         Ok(())
     }
-    fn stmt(&mut self, mut s: TS, out: &mut Vec<TS>) -> Res<()> {
+    fn stmt(&mut self, s: TS, out: &mut Vec<TS>) -> Res<()> {
         let outer = std::mem::take(&mut self.temps);
+        self.piece(s, out)?;
+        let mine = std::mem::replace(&mut self.temps, outer);
+        if !mine.is_empty() {
+            let p = self.point();
+            out.extend([p, TS::End(mine)])
+        }
+        Ok(())
+    }
+    /// The same without the end of what it needs a name for: that is where the statement around it ends.
+    fn piece(&mut self, mut s: TS, out: &mut Vec<TS>) -> Res<()> {
         if let TS::Set(l, e) = &mut s
             && self.is_own(&l.ty)
             && !matches!(l.k, TEK::Local(v) if self.f.vars[v].level == self.level)
@@ -317,11 +323,6 @@ impl Prepare<'_, '_> {
                 }
             }
         }
-        let mine = std::mem::replace(&mut self.temps, outer);
-        if !mine.is_empty() {
-            let p = self.point();
-            out.extend([p, TS::End(mine)])
-        }
         Ok(())
     }
     /// Nobody takes this value.
@@ -358,9 +359,7 @@ impl Prepare<'_, '_> {
                     _ => false,
                 };
                 if !part {
-                    let outer = std::mem::take(&mut self.temps);
-                    self.stmt(s, &mut out)?;
-                    self.temps = outer
+                    self.piece(s, &mut out)?
                 } else {
                     let (e, b) = inside_of(&mut s);
                     for e in e {
@@ -416,6 +415,21 @@ impl Prepare<'_, '_> {
                 *e = TE { k: TEK::Do(vec![TS::Init(local(v, &ty, line), b)], Box::new(r)), ty: all, line };
                 return Ok(());
             }
+        }
+        if let TEK::Bin(BinOp::LAnd | BinOp::LOr, a, b) = &mut e.k {
+            self.ex(a, later || returns(b))?;
+            // What the right side needs a name for ends with it, as it may never be there.
+            let outer = std::mem::take(&mut self.temps);
+            self.ex(b, later)?;
+            let mine = std::mem::replace(&mut self.temps, outer);
+            if !mine.is_empty() {
+                let (p, line) = (self.point(), b.line);
+                let x = self.name(&Ty::Bool, line);
+                let e = std::mem::replace(&mut **b, local(x, &Ty::Bool, line));
+                let r = std::mem::replace(&mut **b, local(x, &Ty::Bool, line));
+                b.k = TEK::Do(vec![TS::Decl(x), TS::Set(local(x, &Ty::Bool, line), e), p, TS::End(mine)], Box::new(r))
+            }
+            return Ok(());
         }
         let made = matches!(e.k, TEK::Make(..));
         let mut p = parts_of(e);
@@ -573,11 +587,7 @@ impl Ck<'_, '_> {
     /// Something may change in this place or keep its address.
     fn touch(&mut self, e: &TE) {
         match &e.k {
-            TEK::Local(v) => {
-                self.whole[*v] = true;
-                // If there was nothing in it, there may be something now.
-                self.st.v[*v].held |= self.own[*v] && !self.st.v[*v].gone
-            }
+            TEK::Local(v) => self.whole[*v] = true,
             TEK::Field(b, _) | TEK::Index(b, _, true) => self.touch(b),
             _ => (),
         }
@@ -620,7 +630,10 @@ impl Ck<'_, '_> {
         &self.f.vars[v].name
     }
     fn dead(&self) -> St {
-        St { v: vec![Bits::default(); self.own.len()], dead: true }
+        St { gone: vec![false; self.own.len()], dead: true }
+    }
+    fn held(&self, s: &St, v: V) -> bool {
+        self.own[v] && !s.gone[v]
     }
     /// What holds where these ways meet, each with the point at its end. A value that only some
     /// of them have given away is dropped by the others.
@@ -628,17 +641,14 @@ impl Ck<'_, '_> {
         let mut all = self.dead();
         for (_, s) in ways.iter().filter(|w| !w.1.dead) {
             all.dead = false;
-            for (a, b) in all.v.iter_mut().zip(&s.v) {
-                a.gone |= b.gone;
-                a.held |= b.held
+            for (a, b) in all.gone.iter_mut().zip(&s.gone) {
+                *a |= b
             }
         }
-        for (v, a) in all.v.iter_mut().enumerate().filter(|(_, a)| a.gone && a.held) {
-            for (p, s) in ways.iter().filter(|w| !w.1.dead && w.1.v[v].held) {
-                let _ = s;
+        for v in (0..all.gone.len()).filter(|v| all.gone[*v]) {
+            for (p, _) in ways.iter().filter(|w| !w.1.dead && self.own[v] && !w.1.gone[v]) {
                 self.acts.entry(*p).or_default().push(Act::Drop(v))
             }
-            a.held = false
         }
         all
     }
@@ -784,7 +794,7 @@ impl Ck<'_, '_> {
                 self.touch(a);
                 // Behind a pointer nobody knows who gives it a value.
                 if !maybe && let Some(v) = root(a) {
-                    self.st.v[v].gone &= self.own[v]
+                    self.st.gone[v] &= self.own[v]
                 }
                 self.ex(a, false, maybe, u)?
             }
@@ -807,7 +817,7 @@ impl Ck<'_, '_> {
         let (n, m) = (self.flight.len(), self.lends.len());
         // Those of an if or a match that is a value were written by somebody: whole statements.
         let written = b.iter().any(|s| matches!(s, TS::Decl(_)));
-        let before = (maybe && written).then(|| self.st.v.clone());
+        let before = maybe.then(|| self.st.clone());
         for s in b {
             self.flight.truncate(n);
             self.lends.truncate(m);
@@ -820,7 +830,7 @@ impl Ck<'_, '_> {
                     self.touch(l);
                     self.ex(e, true, maybe, u)?;
                     match l.k {
-                        TEK::Local(v) => self.st.v[v].gone &= maybe,
+                        TEK::Local(v) => self.st.gone[v] &= maybe,
                         _ => self.ex(l, false, maybe, u)?,
                     }
                 }
@@ -836,10 +846,13 @@ impl Ck<'_, '_> {
         }
         self.flight.truncate(n);
         self.lends.truncate(m);
-        if let Some(b) = before
-            && let Some(v) = (0..b.len()).find(|v| self.moves[*v] && !b[*v].gone && self.st.v[*v].gone)
-        {
-            return err(self.at[v], format!("'{}' is given away behind && or ||, which may not happen; use an if of its own", self.name(v)));
+        if let Some(b) = before {
+            if self.st.dead {
+                // It has left for good: behind it is what was there without it.
+                self.st = b
+            } else if let Some(v) = (0..b.gone.len()).find(|v| self.moves[*v] && !b.gone[*v] && self.st.gone[*v]) {
+                return err(self.at[v], format!("'{}' is given away behind && or ||, which may not happen; use an if of its own", self.name(v)));
+            }
         }
         Ok(())
     }
@@ -868,7 +881,7 @@ impl Ck<'_, '_> {
             if self.pending.contains(&x.v) || x.taken && self.lending.iter().any(|l| l.0 == x.v) || x.taken && u.iter().filter(|y| y.v == x.v).count() > 1 {
                 return err(x.line, format!("'{}' is given away and used in the same expression", self.name(x.v)));
             }
-            if self.st.v[x.v].gone {
+            if self.st.gone[x.v] {
                 let n = self.name(x.v);
                 return err(x.line, match self.at[x.v] {
                     0 => format!("'{n}' may have no value yet"),
@@ -892,7 +905,7 @@ impl Ck<'_, '_> {
         if self.locked.contains(&v) {
             return err(line, format!("'{}' cannot be given away while 'for' goes over it", self.name(v)));
         }
-        self.st.v[v] = GONE;
+        self.st.gone[v] = true;
         self.at[v] = line;
         Ok(())
     }
@@ -913,19 +926,12 @@ impl Ck<'_, '_> {
         self.flight.truncate(n);
         Ok(())
     }
-    /// A value like None: of an own type, with nothing in it.
-    fn empty(&self, e: &TE) -> bool {
-        matches!(&e.k, TEK::Make(Some(_), a) if a.iter().all(|a| !self.is_own(&a.ty) || self.empty(a)))
-    }
-    fn set(&mut self, v: V, e: &TE) {
-        self.st.v[v] = Bits { gone: false, held: self.own[v] && !self.empty(e) }
-    }
     /// The variables that are not among these end at a point; the last ones first.
     fn leave(&mut self, stay: &[V], point: usize) {
         let mut a = vec![];
         for v in self.live.iter().rev().filter(|v| !stay.contains(v)) {
-            if self.st.v[*v].held {
-                self.st.v[*v] = GONE;
+            if self.held(&self.st, *v) {
+                self.st.gone[*v] = true;
                 if !self.st.dead {
                     a.push(Act::Drop(*v))
                 }
@@ -941,11 +947,11 @@ impl Ck<'_, '_> {
     }
     /// The end of a turn: what the next one has not at its start is dropped.
     fn again(&mut self, point: usize) {
-        let t = self.turns.last().unwrap();
         let mut a = vec![];
-        for (v, b) in self.st.v.iter_mut().enumerate() {
-            if t.start.v[v].gone && b.held && t.live.contains(&v) {
-                *b = GONE;
+        for v in 0..self.own.len() {
+            let t = self.turns.last().unwrap();
+            if t.start.gone[v] && self.held(&self.st, v) && t.live.contains(&v) {
+                self.st.gone[v] = true;
                 if !self.st.dead {
                     a.push(Act::Drop(v))
                 }
@@ -961,96 +967,60 @@ impl Ck<'_, '_> {
         let before = self.point;
         let start = self.st.clone();
         let live = self.live.clone();
-        let mut head = start.clone();
-        for again in [true, false] {
-            self.st = head.clone();
-            self.live = live.clone();
-            if let Some(c) = cond {
-                self.value(c)?
-            }
-            let mut out = if zero { self.st.clone() } else { self.dead() };
-            if params.is_some() {
-                self.inside.push(self.turns.len())
-            }
-            self.turns.push(Turn { live: live.clone(), start: head.clone(), exits: vec![], back: vec![] });
-            for &p in params.unwrap_or_default() {
-                self.st.v[p] = Bits { gone: false, held: self.own[p] };
-                if self.moves[p] {
-                    self.live.push(p)
-                }
-            }
-            self.block(body)?;
-            let end = self.point;
-            self.leave(&live, end);
-            self.again(end);
-            if params.is_some() {
-                self.inside.pop();
-            }
-            let t = self.turns.pop().unwrap();
-            let mut back = self.dead();
-            for s in t.back.iter().filter(|s| !s.dead) {
-                back.dead = false;
-                for (a, b) in back.v.iter_mut().zip(&s.v) {
-                    a.gone |= b.gone;
-                    a.held |= b.held
-                }
-            }
-            for &v in &live {
-                if back.v[v].gone && !start.v[v].gone {
-                    let why = if params.is_some() { "a closure, which may be called again" } else { "the loop, so the next turn would not have it" };
-                    return err(self.at[v], format!("'{}' is given away inside {why}", self.name(v)));
-                }
-            }
-            if zero && !back.dead {
-                for &v in &live {
-                    out.v[v].held |= back.v[v].held
-                }
-            }
-            let mut acts = vec![];
-            let mut ways = t.exits;
-            if !out.dead {
-                for v in 0..out.v.len() {
-                    if !out.v[v].held {
-                        continue;
-                    }
-                    let away: Vec<usize> = ways.iter().filter(|w| !w.1.dead && w.1.v[v].gone).map(|w| w.0).collect();
-                    let inner = !live.contains(&v);
-                    if inner || !away.is_empty() {
-                        out.v[v] = GONE;
-                        if ways.iter().all(|w| w.1.dead) {
-                            acts.push(Act::Drop(v));
-                            continue;
-                        }
-                        self.acts.entry(before).or_default().push(Act::Flag(before, v, false));
-                        for p in ways.iter().filter(|w| !w.1.dead).map(|w| w.0) {
-                            self.acts.entry(p).or_default().push(Act::Flag(before, v, true))
-                        }
-                        acts.push(Act::DropIf(before, v))
-                    }
-                }
-                ways.push((before, out))
-            }
-            self.after = acts;
-            self.st = self.merge(ways);
-            self.live = live.clone();
-            // A value that a turn leaves behind is there for the next.
-            for &v in &live {
-                head.v[v].held |= !back.dead && back.v[v].held
-            }
-            if !again || head.v == start.v {
-                break;
-            }
-            // What the first time has found out is found again, but what was there before it stays.
-            self.after.clear();
-            if let Some(a) = self.acts.get_mut(&before) {
-                a.retain(|a| !matches!(a, Act::Flag(..)))
+        if let Some(c) = cond {
+            self.value(c)?
+        }
+        let mut out = if zero { self.st.clone() } else { self.dead() };
+        if params.is_some() {
+            self.inside.push(self.turns.len())
+        }
+        self.turns.push(Turn { live: live.clone(), start: start.clone(), exits: vec![], back: vec![] });
+        for &p in params.unwrap_or_default() {
+            self.st.gone[p] = false;
+            if self.moves[p] {
+                self.live.push(p)
             }
         }
+        self.block(body)?;
+        let end = self.point;
+        self.leave(&live, end);
+        self.again(end);
+        if params.is_some() {
+            self.inside.pop();
+        }
+        let t = self.turns.pop().unwrap();
+        for &v in &live {
+            if !start.gone[v] && t.back.iter().any(|s| !s.dead && s.gone[v]) {
+                let why = if params.is_some() { "a closure, which may be called again" } else { "the loop, so the next turn would not have it" };
+                return err(self.at[v], format!("'{}' is given away inside {why}", self.name(v)));
+            }
+        }
+        self.after.clear();
+        let mut ways = t.exits;
+        if !out.dead {
+            for v in 0..out.gone.len() {
+                if !self.held(&out, v) || live.contains(&v) && !ways.iter().any(|w| !w.1.dead && w.1.gone[v]) {
+                    continue;
+                }
+                out.gone[v] = true;
+                if ways.iter().all(|w| w.1.dead) {
+                    self.after.push(Act::Drop(v));
+                    continue;
+                }
+                self.acts.entry(before).or_default().push(Act::Flag(before, v, false));
+                for p in ways.iter().filter(|w| !w.1.dead).map(|w| w.0) {
+                    self.acts.entry(p).or_default().push(Act::Flag(before, v, true))
+                }
+                self.after.push(Act::DropIf(before, v))
+            }
+            ways.push((before, out))
+        }
+        self.st = self.merge(ways);
+        self.live = live;
         Ok(())
     }
-    /// The parts of a taken value: which of `f` get a name, the variable it came from, if any.
-    fn parts(&mut self, f: &[Ty], binds: &[(V, usize)], from: Option<V>, whole: bool, e: &TE) -> Res<()> {
-        let owns = f.iter().any(|t| self.is_own(t));
+    /// The parts of a taken value: which of them get a name, the variable it came from, if any.
+    fn parts(&mut self, binds: &[(V, usize)], from: Option<V>, whole: bool, e: &TE) -> Res<()> {
         let takes = whole || binds.iter().any(|b| self.f.cx.moves(&self.f.res(&self.f.vars[b.0].ty)));
         if takes {
             if let Some(v) = from {
@@ -1059,16 +1029,11 @@ impl Ck<'_, '_> {
                 // Reports where it cannot be moved from.
                 self.value(e)?
             }
-        } else if let Some(v) = from
-            && !owns
-        {
-            // This variant holds nothing to look after.
-            self.st.v[v].held = false
         }
         for (v, _) in binds {
             if self.moves[*v] {
                 self.live.push(*v);
-                self.st.v[*v] = Bits { gone: false, held: self.own[*v] }
+                self.st.gone[*v] = false
             }
         }
         Ok(())
@@ -1099,7 +1064,7 @@ impl Ck<'_, '_> {
                 if self.track[*v] {
                     // One with an array in it begins with zeros.
                     let zeros = !self.own[*v] && self.f.cx.has_array(&self.f.res(&self.f.vars[*v].ty));
-                    self.st.v[*v] = Bits { gone: !zeros, held: false };
+                    self.st.gone[*v] = !zeros;
                     self.at[*v] = 0
                 }
                 if self.moves[*v] {
@@ -1112,7 +1077,7 @@ impl Ck<'_, '_> {
                     && self.moves[v]
                 {
                     self.live.push(v);
-                    self.set(v, e)
+                    self.st.gone[v] = false
                 }
             }
             TS::Set(l, e) => {
@@ -1123,12 +1088,12 @@ impl Ck<'_, '_> {
                         return err(l.line, format!("'{}' is given away and used in the same expression", self.name(v)));
                     }
                     if self.own[v] {
-                        if self.st.v[v].held && !self.st.dead {
+                        if self.held(&self.st, v) && !self.st.dead {
                             self.acts.insert(point, vec![Act::Drop(v)]);
                         }
-                        self.set(v, e)
+                        self.st.gone[v] = false
                     } else if self.track[v] {
-                        self.st.v[v].gone = false
+                        self.st.gone[v] = false
                     }
                     return Ok(());
                 }
@@ -1199,25 +1164,17 @@ impl Ck<'_, '_> {
                     self.touch(e)
                 }
                 let from = self.source(e)?.filter(|v| self.moves[*v]);
-                let Ty::Enum(id, targs) = self.f.res(&e.ty) else { unreachable!() };
-                let all: Vec<Vec<Ty>> = self.f.cx.enums[id].variants.iter().map(|v| v.1.iter().map(|t| subst(t, &targs)).collect()).collect();
                 let (start, live, mut names, mut ways) = (self.st.clone(), self.live.clone(), vec![], vec![]);
-                let mut rest: Vec<usize> = (0..all.len()).collect();
-                for (tags, binds, b) in arms {
+                for (_, binds, b) in arms {
                     self.st = start.clone();
                     self.live = live.clone();
-                    rest.retain(|r| !tags.contains(&(*r as i64)));
-                    // Alternatives name nothing; together they hold what any of them holds.
-                    let f: Vec<Ty> = tags.iter().flat_map(|t| all[*t as usize].clone()).collect();
-                    self.parts(&f, binds, from, false, e)?;
+                    self.parts(binds, from, false, e)?;
                     self.block(b)?;
                     self.met(&mut names, &mut ways)
                 }
                 if !full {
                     self.st = start;
                     self.live = live;
-                    let f: Vec<Ty> = rest.iter().flat_map(|t| all[*t].clone()).collect();
-                    self.parts(&f, &[], from, false, e)?;
                     self.block(o)?;
                     self.met(&mut names, &mut ways)
                 }
@@ -1226,11 +1183,9 @@ impl Ck<'_, '_> {
             }
             TS::Take(e, binds) => {
                 let from = self.source(e)?.filter(|v| self.moves[*v]);
-                let Ty::Struct(id, targs) = self.f.res(&e.ty) else { unreachable!() };
-                let d = &self.f.cx.structs[id];
-                let f: Vec<Ty> = d.fields.iter().map(|f| subst(&f.1, &targs)).collect();
-                let whole = d.own;
-                self.parts(&f, binds, from, whole, e)?
+                let Ty::Struct(id, _) = self.f.res(&e.ty) else { unreachable!() };
+                let whole = self.f.cx.structs[id].own;
+                self.parts(binds, from, whole, e)?
             }
             TS::Return(e) => {
                 if let Some(e) = e {
