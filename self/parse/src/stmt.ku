@@ -187,8 +187,9 @@ fn taken_apart(l: &mut make.List, name: u16, f: u8, flags: u8) {
             q = sy.to(q)
             rest = sy.res(sy.other(rest))
         }
-        if names[i] != token.NONE {
-            make.bind(&l, fr.local(make.declare(q, names[i], flags)), make.part(p, off, q))
+        let n = names[i]
+        if n != token.NONE {
+            make.bind(&l, fr.local(make.declare(q, n, flags)), make.part(p, off, q))
             if sy.has_owner(q) { make.leaves(p, place) }
         } else if sy.has_owner(q) { make.unnamed = true }
         off += sy.size(q)

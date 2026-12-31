@@ -170,7 +170,7 @@ pub fn ahead(p: ref fr.Node, i: ref fr.Node) -> ref fr.Node { return move(fr.ADD
 // How many elements a list has, and the room for them.
 pub fn count(l: ref fr.Node) -> ref fr.Node {
     if l.op == fr.LOCAL { fr.as_var(l.a).flags |= fr.VADDR }
-    if sy.table.tn[make.typed(l)] > 255 { return make.part(l, 0, sy.USIZE) }
+    if sy.n(make.typed(l)) > 255 { return make.part(l, 0, sy.USIZE) }
     return make.tag(l)
 }
 pub fn room(l: ref fr.Node) -> ref fr.Node {

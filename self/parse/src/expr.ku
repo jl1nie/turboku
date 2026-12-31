@@ -686,10 +686,12 @@ fn on(first: ref fr.Node, least: u8) -> ref fr.Node {
     var a = first
     loop {
         let i = token.sign(lex.tok)
-        if i == 18 || token.tight[i] <= least { return a }
+        if i == 18 { return a }
+        let tight = token.tight[i]
+        if tight <= least { return a }
         lex.next()
         // `let` may stand behind an && that nothing is around.
-        if i == 0 && least == 0 && lex.tok == token.LET { a = ops.binary(fr.LAND, a, let_(false)) } else { a = ops.binary(fr.LAND + i, a, above(token.tight[i])) }
+        if i == 0 && least == 0 && lex.tok == token.LET { a = ops.binary(fr.LAND, a, let_(false)) } else { a = ops.binary(fr.LAND + i, a, above(tight)) }
     }
 }
 pub fn expr() -> ref fr.Node { return above(0) }
