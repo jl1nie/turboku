@@ -708,6 +708,7 @@ fn ex(what: u8) -> u8 {
     made = false
     solid = false
     source = OTHER
+    direct = false
     let off_ = for_good
     for_good = false
     if op == USED {
@@ -1030,6 +1031,7 @@ fn call(op: u8) -> u8 {
     }
     solid = how(t) == event.LOOKS
     made = false
+    direct = false
     source = OTHER
     if !views(t) {
         since(t, false)

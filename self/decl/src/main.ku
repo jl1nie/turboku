@@ -71,7 +71,7 @@ fn all(last: u16) {
 fn nodes(last: u16) {
     while at != last {
         let s = sy.of(at)
-        if s.what & sy.KIND == sy.TYPE && sy.owners {
+        if s.what & sy.KIND == sy.TYPE && spot.all.owners {
             if s.flags & sy.NODE != 0 && sy.has_owner(s.ty) {
                 make.open(s)
                 sy.wrong(why.A_NODE_CANNOT, s)

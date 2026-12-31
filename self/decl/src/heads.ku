@@ -303,7 +303,7 @@ fn types_of(s: Shared<sy.Sym>) {
             members(s)
             s.flags &= ~sy.USED
             // It may still be needed: see main.
-            if s.flags & sy.NODE == 0 && !sy.owners { s.pos = 0 }
+            if s.flags & sy.NODE == 0 && !spot.all.owners { s.pos = 0 }
             return
         }
     }

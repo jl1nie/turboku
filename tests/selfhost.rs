@@ -1157,7 +1157,7 @@ fn programs_with_the_library_made_ahead() {
     // Nothing of the library at all.
     let none = "fn main() -> u8 { return 3 }\n";
     // One whose result leads into what it gets.
-    let from = "use con\nuse os\nvar a: u8\nfn list() {\n    let Ok(d) = os.open(\".\", os.READ) else { return }\n    var one: [os.NAME]u8\n    while let Ok(s) = os.readdir(&d, &one) {\n        if s.len == 0 { break }\n        con.write(s)\n    }\n}\nfn main() {\n    if a != 0 { list() }\n    con.putn(u16(a))\n}\n";
+    let from = "use con\nuse os\nvar a: u8\nfn list() {\n    let Ok(d) = os.open(\".\", os.READ) else { return }\n    var one: [os.NAME]u8\n    while let Ok(s) = os.readdir(&d, &mut one) {\n        if s.len == 0 { break }\n        con.write(s)\n    }\n}\nfn main() {\n    if a != 0 { list() }\n    con.putn(u16(a))\n}\n";
     for src in [lots, &hello, vars, none, from] {
         let there = run(&Image::fuzix(make(src, None).unwrap()), &["main"]).unwrap();
         assert_eq!(there, run(&with(c, &[("main", src)], 0).unwrap(), &["main"]).unwrap());
@@ -1202,18 +1202,18 @@ fn main(args: []*u8) -> u8 {
     let z: []u8 = "ab"
     print("{args.len} {-5:4} {0xbeef:04X} {70000} {true} {q:c} {z:5}|\n")
     var b: [20]u8
-    let t = format(&b, "{12}+{34}")
+    let t = format(&mut b, "{12}+{34}")
     con.write(t)
     con.putn(65535)
     con.puthex(0x1a2b)
     if let Some(n) = str.number("1234") { con.putn(n) }
-    mem.move(&b, 1, 0, 5)
+    mem.move(&mut b, 1, 0, 5)
     con.write(b[..6])
     con.write(os.strerror(2))
     if let Ok(f) = os.creat("zz") { let _ = os.write(&f, "hello") }
     if let Ok(f) = os.open("zz", os.READ) {
         var r: [9]u8
-        if let Ok(n) = os.read(&f, &r) { con.write(r[..n]) }
+        if let Ok(n) = os.read(&f, &mut r) { con.write(r[..n]) }
     }
     let _ = os.unlink("zz")
     if !os.is_there("zz") { con.write(" gone") }
@@ -2046,6 +2046,34 @@ fn behind_a_pointer() {
             }).collect::<Vec<_>>())
         }).collect();
         parts.into_iter().flat_map(|h| h.join().unwrap()).collect()
+    });
+    assert!(bad.is_empty(), "{}", bad.join("\n\n"))
+}
+/// Only an address that was made in this function may be followed where the file does not begin with
+/// `unsafe`: one that a function gave, or that was in something, may lead anywhere.
+#[test]
+fn a_pointer_that_came_from_elsewhere() {
+    let t = project::target("fuzix").unwrap();
+    let head = "use arena\nstruct S { n: u8, l: [..4]u8 }\nstruct Q { p: *u16 }\nenum E { A(u16), B }\nfn at(p: *u16) -> *u16 { return p + 5000 }\nfn os(p: *S) -> *S { return p + 50 }\nfn oe(p: *E) -> *E { return p + 50 }\nfn oa(p: *[4]u8) -> *[4]u8 { return p + 50 }\nfn may(p: *u16) -> Option<*u16> { return Some(p + 5000) }\nfn with(f: &fn() -> *u16) -> *u16 { return f() }\nfn w(p: &mut u16) { p = 7 }\n";
+    let first = "fn main() { var a: u16 = 1\n var s = S(1, [])\n var e = A(1)\n var l: [4]u8\n var r = arena.Arena(0, 60000)\n";
+    let wrong = [
+        "let k = at(&a)\n k.* = 7", "let k: *u16 = at(&a)\n print(\"{k.*}\")", "var k = at(&a)\n k.* = 7", "at(&a).* = 7", "let k = os(&s)\n k.n = 7", "let k = os(&s)\n k.l.push(1)", "let k = os(&s)\n let c = k.*",
+        "let k = arena.take(&mut r, 2)\n k.* = 7", "let k = oe(&e)\n match k { A(ref mut n) => n = 7\n B => {} }", "let k = oa(&l)\n for p in &mut k.* { p.* = 7 }", "for q in &mut l { let k = os(&s)\n k.n = q.* }",
+        "let k = with(|| { return at(&a) })\n k.* = 7", "let f = at\n let k = f(&a)\n k.* = 7", "let k = if a == 1 { at(&a) } else { &a }\n k.* = 7", "let k = match a { 1 => at(&a)\n _ => &a }\n k.* = 7",
+        "var j: *u16 = &a\n let k = replace(&mut j, &a)\n k.* = 7", "let q = Q(&a)\n let k = q.p\n k.* = 7", "let q = Q(&a)\n q.p.* = 7", "let (k, n) = (at(&a), 1)\n k.* = 7", "let k = at(&a) as *u8\n k.* = 7", "let k = at(&a)\n w(&mut k.*)",
+        "if let Some(k) = may(&a) { k.* = 7 }", "let o = Some(&a)\n if let Some(k) = o { k.* = 7 }", "let o: Option<*S> = Some(&s)\n if let Some(k) = o { k.n = 7 }", "let o = Some(&l)\n if let Some(k) = o { for x in k.* { print(\"{x}\") } }", "let o = Some(&a)\n match o { Some(k) => k.* = 7\n None => {} }",
+    ];
+    let bad: Vec<String> = std::thread::scope(|s| {
+        let all: Vec<_> = wrong.chunks(wrong.len().div_ceil(4)).map(|c| s.spawn(move || c.iter().filter_map(|b| {
+            let src = format!("{head}{first} {b}\n}}\n");
+            let ours = ku::front_for(&src, t).err().map(|e| format!("main.ku:{}: {}", e.line, e.msg));
+            let own = with(&compiler().0, &[("main", &src)], 0).err();
+            let ok = |e: &Option<String>| e.as_ref().is_some_and(|e| e.contains("begins with unsafe"));
+            let same = ours.as_ref().zip(own.as_ref()).is_some_and(|(a, b)| a.split(' ').next() == b.split(' ').next());
+            let trusted = ku::front_for(&format!("unsafe\n{src}"), t).err();
+            (!ok(&ours) || !ok(&own) || !same || trusted.is_some()).then(|| format!("{ours:?} and {own:?}, unsafe: {trusted:?}\n{b}"))
+        }).collect::<Vec<_>>())).collect();
+        all.into_iter().flat_map(|h| h.join().unwrap()).collect()
     });
     assert!(bad.is_empty(), "{}", bad.join("\n\n"))
 }

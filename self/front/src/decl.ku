@@ -151,6 +151,6 @@ fn named(n: u16) -> u8 {
     }
     lex.close()
     let t = sy.make(sy.k(s.ty), a, b, syms.number(s))
-    if ready && sy.owners && sy.has(t, sy.LISTS) { spot.bad(why.A_LIST_CANNOT) }
+    if ready && spot.all.owners && sy.has(t, sy.LISTS) { spot.bad(why.A_LIST_CANNOT) }
     return t
 }

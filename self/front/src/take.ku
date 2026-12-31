@@ -213,7 +213,10 @@ pub fn found(s: Shared<sy.Sym>, e: Shared<fr.Node>, from: Shared<fr.Node>, flags
                 lends = true
                 lend_part(&mut binds, x, a, from, how)
             } else if x != token.NONE || stays && sy.has_owner(q) && !make.is_place(from) {
-                if off == 0 { a = make.taken_as(q, e) }
+                if off == 0 { a = make.taken_as(q, e)
+                    // Twice for a pointer: it is no address that was made here, as `&p.*` is.
+                    if sy.k(q) == sy.PTR && sy.n(sy.res(q)) == 0 { a = make.taken_as(q, a) }
+                }
                 make.bind(&mut binds, fr.local(make.declare(q, x, flags | change)), a)
                 if sy.moves(q) {
                     make.leaves(e, make.is_place(from))
