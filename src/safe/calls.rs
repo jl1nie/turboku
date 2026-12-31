@@ -82,6 +82,8 @@ pub(crate) struct Past {
     pub of: usize,
     pub made: Vec<usize>,
     pub lent: Vec<usize>,
+    /// It was made outside of the function: by any of them, then.
+    pub any: bool,
     /// Which call got it, if it did not go by itself.
     pub by: Option<usize>,
     /// What gave the memory of the node, and of all that its fields lead to by their types.
@@ -305,7 +307,7 @@ pub(crate) fn check(cx: &Cx) -> Vec<Error> {
         if p.shown.is_some_and(|c| !k.shows([&Of::Given(c)]).2) {
             continue;
         }
-        if p.givers.iter().any(|g| { let all = by_fn(*g); all.is.contains(&s.room.unwrap()) && !arenas.is_disjoint(&all.changes()) }) {
+        if p.givers.iter().any(|g| { let all = by_fn(*g); all.is.contains(&s.room.unwrap()) && (p.any || !arenas.is_disjoint(&all.changes())) }) {
             tell(&p.file, p.line, p.text.clone())
         }
     }

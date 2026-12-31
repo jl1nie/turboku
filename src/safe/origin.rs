@@ -92,7 +92,9 @@ pub(crate) struct Origin<'a, 'b> {
     pub level: usize,
     pub loans: Vec<Loan>,
     known: HashMap<Loan, usize>,
-    /// Whether there is a mark here: only then is it of interest where a `Shared` comes from.
+    /// The variables that have a mark, or by which the function reaches one that is outside: only with one is it of
+    /// interest where a `Shared` comes from.
+    pub marks: Vec<V>,
     pub marked: bool,
     /// Which functions and closures the variables may be.
     pub codes: &'a [BTreeSet<Callee>],
@@ -102,7 +104,7 @@ fn shift(d: u8, by: usize) -> u8 {
 }
 impl<'a, 'b> Origin<'a, 'b> {
     pub fn new(f: &'a FnCx<'b>, t: &'a Trace, codes: &'a [BTreeSet<Callee>], level: usize) -> Self {
-        let mut o = Origin { f, t, level, loans: vec![], known: HashMap::new(), marked: false, codes };
+        let mut o = Origin { f, t, level, loans: vec![], known: HashMap::new(), marks: vec![], marked: false, codes };
         o.loan(Of::Stays, 0);
         o.loan(Of::Raw, 0);
         o
@@ -344,6 +346,8 @@ impl<'a, 'b> Origin<'a, 'b> {
     /// What the variables have behind this event.
     /// `held` are the marks that are held before it, `gone` what is cleaned up there.
     pub fn after(&mut self, e: &Ev, s: &mut State, held: &[V], gone: &[V]) {
+        // The old one goes before another one takes its name.
+        self.gone(s, gone);
         self.marks(e, s);
         match &e.what {
             Do::Join | Do::Either | Do::Head | Do::Out(_) | Do::Look(..) | Do::Aim(_) | Do::Tag(_) | Do::Change(_) | Do::Drop(_) => (),
@@ -395,7 +399,6 @@ impl<'a, 'b> Origin<'a, 'b> {
         if !matches!(e.what, Do::Put(..)) {
             self.ends(s, gone)
         }
-        self.gone(s, gone);
     }
     /// Whom this call may reach.
     pub fn who(&self, who: Who) -> Vec<Callee> {

@@ -68,7 +68,7 @@ pub(crate) fn check(f: &FnCx, t: &Trace, level: usize, plan: &mut Plan) -> Res<(
     let n = f.vars.len();
     plan.whole.resize(n, false);
     plan.bodies.push(vec![(vec![], vec![]); t.evs.len()]);
-    let marks: Vec<V> = (0..n).filter(|v| f.vars[*v].level == level && !f.vars[*v].param && has_mark(f.cx, &t.types[*v]).is_some()).collect();
+    let marks: Vec<V> = (0..n).filter(|v| f.vars[*v].level == level && has_mark(f.cx, &t.types[*v]).is_some()).collect();
     let mut o = Own { f, t, level, own, moves, track, gave: vec![(0, 0); n], used: vec![usize::MAX; n], begun: vec![0; n], order: (0..n).collect(), after: vec![], p: plan };
     // What is behind an event: only kept where ways part or meet, and at the head of a loop.
     let mut after: HashMap<usize, State> = HashMap::new();
@@ -91,7 +91,7 @@ pub(crate) fn check(f: &FnCx, t: &Trace, level: usize, plan: &mut Plan) -> Res<(
         last = None;
         let Some(mut s) = s else { continue };
         if !marks.is_empty() {
-            o.p.bodies[level][i].1 = marks.iter().copied().filter(|v| o.begun[*v] > 0 && !s.gone[*v]).collect()
+            o.p.bodies[level][i].1 = marks.iter().copied().filter(|v| (f.vars[*v].param || o.begun[*v] > 0) && !s.gone[*v]).collect()
         }
         o.event(i, e, &mut s, &after)?;
         if e.to[..] != [i + 1] || !plain(i + 1) || matches!(e.what, Do::Head) {

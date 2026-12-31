@@ -10,7 +10,7 @@ use super::trace::{Do, Ev, Part, Place, Root, Trace};
 use super::types::{drops, has_mark, rooms, views};
 use super::who;
 use crate::ir::V;
-use crate::sema::{FnCx, Kind};
+use crate::sema::{FnCx, Kind, Ty};
 use std::cell::{RefCell, RefMut};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
@@ -86,7 +86,10 @@ pub(crate) fn check(f: &FnCx, t: &Trace, codes: &[BTreeSet<Callee>], level: usiz
     let n = t.evs.len();
     let gone = |i: usize| plan.bodies.get(level).map_or(&[][..], |b| &b[i].0);
     let held = |i: usize| plan.bodies.get(level).map_or(&[][..], |b| &b[i].1);
-    o.marked = marks::marked(f, level);
+    o.marks = marks::marks(f, level, around);
+    o.marked = !o.marks.is_empty();
+    // Those outside of the function are there all the time.
+    let outside: Vec<V> = o.marks.iter().copied().filter(|v| f.vars[*v].level != level || matches!(t.types[*v], Ty::Lent(..))).collect();
     let mut from = vec![vec![]; n];
     for (i, e) in t.evs.iter().enumerate() {
         e.to.iter().for_each(|t| from[*t].push(i))
@@ -136,7 +139,7 @@ pub(crate) fn check(f: &FnCx, t: &Trace, codes: &[BTreeSet<Callee>], level: usiz
     // Forward: what everybody looks at.
     let mut has: HashMap<usize, State> = HashMap::from([(0, o.start(around))]);
     let next = |o: &mut Origin, has: &mut HashMap<usize, State>, i: usize, s: &mut State| -> bool {
-        o.after(&t.evs[i], s, &[held(i), &flying[i]].concat(), gone(i));
+        o.after(&t.evs[i], s, &[held(i), &flying[i], &outside].concat(), gone(i));
         let mut again = false;
         for to in &t.evs[i].to {
             // Of who is not used any more nothing matters.

@@ -46,6 +46,18 @@ pub(crate) fn mark(cx: &Cx, t: &Ty) -> Option<usize> {
 pub(crate) fn has_mark(cx: &Cx, t: &Ty) -> Option<usize> {
     mark(cx, t).or_else(|| inside(cx, t).iter().find_map(|t| has_mark(cx, t)))
 }
+/// The same behind a reference by which another one can be put there.
+pub(crate) fn lent_mark(cx: &Cx, t: &Ty) -> Option<usize> {
+    has_mark(cx, if let Ty::Lent(t, true) = t { t } else { t })
+}
+/// Whether who gets such a value can put another mark in the place of one: by a reference, or by a closure.
+pub(crate) fn sets_marks(cx: &Cx, t: &Ty) -> bool {
+    match t {
+        Ty::Lent(t, true) | Ty::Slice(t, true) => has_mark(cx, t).is_some(),
+        Ty::Clo(_) => true,
+        _ => inside(cx, t).iter().any(|t| sets_marks(cx, t)),
+    }
+}
 /// The functions that arenas are named by: who gives the memory that goes with a mark, and who takes it back.
 pub(crate) fn rooms(cx: &Cx) -> BTreeSet<usize> {
     cx.structs.iter().filter(|s| s.own && s.room.is_some()).flat_map(|s| [s.room, s.drop]).flatten().collect()
