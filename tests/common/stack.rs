@@ -61,6 +61,8 @@ fn uses(name: &str, lines: &[Line], sure: &dyn Fn(&str) -> bool, all: &dyn Fn(&s
             }
             let Some((d, asked)) = &mut now else { continue };
             let mut left = false;
+            // As in `cmpu ,s++`, which takes from it what it compares with.
+            *d += match a { ",--s" => 2, ",-s" => 1, ",s+" => -1, ",s++" => -2, _ => 0 };
             match op {
                 "pshs" => *d += size(a),
                 "puls" => {
@@ -93,6 +95,8 @@ fn uses(name: &str, lines: &[Line], sure: &dyn Fn(&str) -> bool, all: &dyn Fn(&s
             if left { now = None }
         }
         if at == before { return u }
+        // More with every round: it does not see that something in there never comes back.
+        assert!(at.values().all(|s| s.0 < 10_000), "{name}: what is on the stack has no end");
     }
 }
 pub struct Found {

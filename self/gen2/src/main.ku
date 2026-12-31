@@ -42,7 +42,7 @@ fn main(args: []mut []u8) -> u8 {
     // Before a variable changes.
     var sum: [3]u16
     next.sum(&mut sum, &kept[0] as *u8)
-    mem.start(1279, 141)
+    mem.start(1400, 141)
     gen.start()
     load.open(args[1])
     let n = load.word()
