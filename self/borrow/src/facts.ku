@@ -64,6 +64,13 @@ fn is_head(w: u16) -> bool { return w & HEAD == HEAD }
 pub struct Node { next: Option<ref Node>, w: u16 } new mem.take
 var list: Option<ref Node>         // of the function at hand
 var seen: []mut u8              // a byte for each symbol: 1 changes, 2 calls, 4 gives
+fn is(id: u16, bit: u8) -> bool { return seen[id] & bit != 0 }
+// Gives whether it was so already.
+fn set(id: u16, bit: u8) -> bool {
+    let was = is(id, bit)
+    seen[id] |= bit
+    return was
+}
 var values: Option<ref Node>       // functions that are used as values
 var ids: u16                    // of functions and globals
 pub fn start(n: u16, to: *u8) {
@@ -75,8 +82,7 @@ pub fn start(n: u16, to: *u8) {
     from = mem.here()
 }
 fn note(id: u16, bit: u8, w: u16) {
-    if seen[id] & bit != 0 { return }
-    seen[id] |= bit
+    if set(id, bit) { return }
     list = Some(new Node(list, w))
 }
 pub fn changes(g: u16) { note(g, 1, g | CHANGE) }
@@ -98,9 +104,7 @@ fn unknown() {
 }
 // Those that are values stay in the symbols: bit 8. Gives whether it is one already.
 pub fn value(f: u16) -> bool {
-    let was = seen[f] & 8 != 0
-    seen[f] |= 8
-    return was
+    return set(f, 8)
 }
 // This one was only handed to a function: who does that calls it.
 pub fn passed(f: u16, was: bool) {
@@ -165,12 +169,11 @@ fn words(id: u16) -> []u16 from static {
 // was followed, 64 one that is called in the end.
 fn follow(id: u16) {
     mem.deep()
-    if seen[id] & 32 != 0 { return }
-    seen[id] |= 32
+    if set(id, 32) { return }
     for w in words(id) {
         // Functions and globals share their numbers: who has facts is a function.
         let g = w & 0x3fff
-        if w & 0xc000 == GIVES { if is_known(g) { follow(g) } else { seen[g] |= 16 } }
+        if w & 0xc000 == GIVES { if is_known(g) { follow(g) } else { set(g, 16) } }
     }
 }
 var open_: bool                 // who is called is only known when it runs
@@ -185,17 +188,16 @@ fn changed(id: u16) {
     if id == VALUE {
         if open_ { return }
         open_ = true
-        for i in 0..ids { if seen[i] & 8 != 0 { changed(i) } }
+        for i in 0..ids { if is(i, 8) { changed(i) } }
         return
     }
-    if seen[id] & 64 != 0 { return }
-    seen[id] |= 64
+    if set(id, 64) { return }
     for w in words(id) {
         let k = w & 0xc000
         if k == CHANGE {
-            let g = &seen[w & 0x3fff]
-            g.* |= 1
-            if g.* & 16 != 0 { hit = true }
+            let g = w & 0x3fff
+            set(g, 1)
+            hit = hit || is(g, 16)
         }
         if k == 0 { changed(w) }
     }
@@ -206,7 +208,7 @@ fn comes_to(id: u16, to: u16) -> bool {
     anew(8)
     if id != VALUE { follow(id) }
     changed(id)
-    return seen[to] & 64 != 0
+    return is(to, 64)
 }
 fn goes_back(l: ref Look, m: ref Look) -> bool {
     // Who got it may have let what was made stay.
@@ -217,7 +219,7 @@ fn goes_back(l: ref Look, m: ref Look) -> bool {
             // 1 is what the one changes, 16 what the other does.
             for x in &seen { x.* = x.* & 8 | (x.* & 1) << 4 }
             open_ = false
-            hit = l.of != 0xffff && seen[l.of] & 16 != 0
+            hit = l.of != 0xffff && is(l.of, 16)
             changed(m.what)
             changed(m.line)
             if hit { return true }
@@ -264,7 +266,7 @@ fn at_marks() -> Option<ref Look> {
 // Gives those behind l at another one.
 fn at_global(l: ref Look) -> Option<ref Look> {
     anew(8)
-    if l.kind != 0 { follow(l.of) } else { seen[l.of] |= 16 }
+    if l.kind != 0 { follow(l.of) } else { set(l.of, 16) }
     var others: Option<ref Look> = None
     var next = Some(l)
     while let Some(x) = next {
@@ -293,8 +295,10 @@ pub fn write(to: *u8, n: u16) {
     mem.bytes(usize(n) * 2 + 2)
     let w = mem.words(at)
     for i in 0..n {
-        w[i] = u16(seen[i] & 8) << 12
-        if is_known(i) { w[i] |= u16(begin(i)) }
+        var x: u16 = 0
+        if is_known(i) { x = u16(begin(i)) }
+        if is(i, 8) { x |= 0x8000 }
+        w[i] = x
     }
     w[n] = n
     file = disk.create(str.from(to))
