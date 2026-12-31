@@ -169,3 +169,10 @@ pub fn kit(to: &std::path::Path) -> Result<(), String> {
     let e = w.run(&ku, None, &["ku", "-l", "-L", "."], 8_000_000_000)?;
     if e.b != 0 { Err(format!("the library: {}", String::from_utf8_lossy(&e.said))) } else { Ok(()) }
 }
+/// For the tests: what the rules do not know of the calls in this program.
+pub fn unknown(m: &[modules::Module]) -> Result<Vec<String>, Error> {
+    safe::calls::HEARD.set(Some(vec![]));
+    let r = check(m);
+    let all = safe::calls::HEARD.take().unwrap();
+    r.map(|_| all)
+}

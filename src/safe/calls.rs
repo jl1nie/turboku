@@ -399,3 +399,82 @@ pub(crate) fn check(cx: &Cx) -> Vec<Error> {
     }
     out
 }
+
+thread_local!(pub static HEARD: std::cell::RefCell<Option<Vec<String>>> = const { std::cell::RefCell::new(None) });
+/// Calls that nobody knows whom they reach, and calls and functions as values in what was made that `Flows` has not.
+pub(crate) fn watch(cx: &Cx, funcs: &[crate::ir::Func], whose: &[usize], globals: &[crate::ir::Global]) {
+    use crate::ir::{Base, Datum, K, SIG, S, each_ex, each_s};
+    let w = cx.safe.borrow();
+    let k = Known::new(&w);
+    let main = funcs.iter().position(|f| f.name == "main" || f.name.ends_with(".main"));
+    // Only what runs, and only what that hands on.
+    let mut k = k;
+    k.gets.clear();
+    let mut runs: BTreeSet<usize> = main.into_iter().collect();
+    let mut more = true;
+    while more {
+        more = false;
+        for s in &w.sites {
+            if !runs.contains(&s.by) {
+                continue;
+            }
+            for f in k.who(&s.who) {
+                more |= runs.insert(f);
+                for (p, a) in w.params.get(&f).into_iter().flatten().zip(&s.args).filter(|a| !a.1.is_empty()) {
+                    let new = k.who(a);
+                    let old = k.gets.entry((f, *p)).or_default();
+                    let n = old.len();
+                    old.extend(new);
+                    more |= old.len() != n
+                }
+            }
+        }
+    }
+    let name = |f: usize| if f >> 40 == 0 { funcs.get(f).map_or("?".into(), |f| f.name.clone()) } else { format!("{}#{}", funcs[outer(f)].name, f & 0xffff) };
+    let mut out = BTreeSet::new();
+    for s in w.sites.iter().filter(|s| runs.contains(&s.by)) {
+        for c in s.who.iter().chain(s.args.iter().flatten()).filter(|c| k.who(&[**c]).is_empty()) {
+            out.insert(format!("{} {:?} in {}", "UNKNOWN", c, name(s.by)));
+        }
+        if s.who.is_empty() {
+            out.insert(format!("NOBODY in {}", name(s.by)));
+        }
+    }
+    let edges: HashSet<(usize, usize)> = w.sites.iter().flat_map(|s| s.who.iter().filter_map(|c| if let Callee::Fn(f) = c { Some((outer(s.by), *f)) } else { None })).collect();
+    let through: HashSet<usize> = w.sites.iter().filter(|s| s.who.iter().any(|c| !matches!(c, Callee::Fn(f) if f >> 40 == 0))).map(|s| outer(s.by)).collect();
+    let known: HashSet<usize> = w.values.iter().copied().chain(w.sites.iter().flat_map(|s| s.who.iter().chain(s.args.iter().flatten())).filter_map(|c| if let Callee::Fn(f) = c { Some(*f) } else { None })).collect();
+    let n = funcs.len();
+    for (i, f) in funcs.iter().chain(&cx.closures).enumerate() {
+        let me = if i < n { i } else { whose[i - n] };
+        let (mut calls, mut vals) = (vec![], vec![]);
+        each_ex(&f.body, &mut |e| _ = e.any(&mut |e| {
+            match &e.k {
+                // These do not come back.
+                K::Call(_, a) if matches!(a.last().map(|e| &e.k), Some(K::Addr(Base::Help(_), _))) => (),
+                K::Call(g, _) => calls.push(*g),
+                K::Addr(Base::Func(g), _) => vals.push(*g),
+                _ => (),
+            }
+            false
+        }));
+        each_s(&f.body, &mut |s| if let S::CallE(g, a, ..) = s && !matches!(a.last().map(|e| &e.k), Some(K::Addr(Base::Help(_), _))) { calls.push(*g) });
+        for g in calls {
+            if g >= SIG && !through.contains(&me) {
+                out.insert(format!("THROUGH in {}", name(me)));
+            } else if g < n && !edges.contains(&(me, g)) {
+                out.insert(format!("NOEDGE {} to {}", name(me), name(g)));
+            }
+        }
+        for g in vals.into_iter().filter(|g| *g < n && !known.contains(g)) {
+            out.insert(format!("NOVALUE {} in {}", name(g), name(me)));
+        }
+    }
+    for g in globals {
+        for d in g.init.iter().flatten() {
+            if let Datum::Func(f) = d && *f < n && !known.contains(f) {
+                out.insert(format!("NOVALUE {} in {}", name(*f), g.name));
+            }
+        }
+    }
+    HEARD.with_borrow_mut(|h| h.iter_mut().for_each(|h| h.extend(out.clone())));
+}

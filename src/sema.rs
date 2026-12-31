@@ -324,7 +324,7 @@ pub(crate) struct Cx {
     /// Kinds of calls through values.
     kinds: Vec<ir::Sig>,
     /// Closures, numbered after the functions.
-    closures: Vec<ir::Func>,
+    pub(crate) closures: Vec<ir::Func>,
     funcs: usize,
     pub fn_ids: HashMap<String, usize>,
     /// Functions that do not come back.
@@ -694,6 +694,8 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
     let mut viewed = cx.found.take();
     let mut spare: Vec<Cx> = items.iter().map(|_| Cx::default()).collect();
     let mut read = Vec::new();
+    // In which function each closure is.
+    let mut whose: Vec<usize> = vec![];
     for (top, own) in items.iter().zip(&mut spare) {
         *file = top.file.clone();
         cx.module = top.module;
@@ -724,6 +726,7 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
         match g {
             Ok(mut g) => {
                 g.text = f.text.clone();
+                whose.resize(cx.closures.len(), funcs.len());
                 funcs.push(g)
             }
             Err(e) => wrong.push(e.in_file(&top.file)),
@@ -732,6 +735,9 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
     crate::Error::all(wrong)?;
     viewed.extend(crate::safe::calls::check(cx));
     crate::Error::all(viewed)?;
+    if crate::safe::calls::HEARD.with_borrow(|h| h.is_some()) {
+        crate::safe::calls::watch(cx, &funcs, &whose, &globals)
+    }
     funcs.append(&mut cx.closures);
     // Calls through values are numbered after the last function.
     let n = funcs.len();
