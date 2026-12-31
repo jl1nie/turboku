@@ -38,7 +38,7 @@ pub fn fun() {
 // the next one.
 struct Past {
     many: u8, parts: u8, mistakes: u8, types: u8
-    owners: bool, nodes: bool, marks: bool, wrong: u8
+    owners: bool, nodes: bool, marks: bool, wrong: u8 // functions to be looked at in any case
     names: u16, text_at: u32, begin: u32
     files: usize, tables: usize
     first: u16, last: u16, most: u16, enums: Option<Shared<sy.Sym>>
@@ -47,7 +47,7 @@ struct Past {
 }
 const TABLE: usize = sizeof([sy.TYPES]u8) * 5
 var past: Past
-var from: usize
+pub var from: usize             // where that is
 pub var last: u16               // behind all symbols that have a name
 
 // What comes next belongs to this one. With it goes where its parameters are, or its type.
@@ -81,7 +81,7 @@ pub fn leave(list: usize, last: u16, begin: u32) {
     let l = mem.since(list)
     file.bytes(l)
     let at = file.here()
-    past = Past(lex.many, lex.parts, oops.count, sy.types, sy.owners, sy.nodes, sy.marks, 0, spot.count, spot.text_at, begin, spot.files as usize, (&lex.tables[0]) as usize, syms.first, last, syms.most, syms.enums, u16(from), u16(list - from), u16(l.len))
+    past = Past(lex.many, lex.parts, oops.count, sy.types, sy.owners, sy.nodes, sy.marks, u8(sy.todo), spot.count, spot.text_at, begin, spot.files as usize, (&lex.tables[0]) as usize, syms.first, last, syms.most, syms.enums, u16(from), u16(list - from), u16(l.len))
     file.bytes(((&past) as *u8)[0..sizeof(Past)])
     file.bytes(((&sy.table) as *u8)[0..TABLE])
     write(from as *u8, u16(list - from))
@@ -111,6 +111,7 @@ pub fn read(path: *u8) {
     sy.owners = past.owners
     sy.nodes = past.nodes
     sy.marks = past.marks
+    sy.todo = u16(past.wrong)
     spot.files = past.files as *spot.File
     spot.count = past.names
     spot.text_at = past.text_at

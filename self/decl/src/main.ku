@@ -97,12 +97,16 @@ fn again(last: u16) {
 // Which functions the program needs is not known before the next stage; those that are looked at in any
 // case have a mistake in their grammar.
 fn wanted(last: u16) {
+    sy.todo = 0
     at = syms.first
     while at != last {
         let s = sy.of(at)
         if s.what & sy.KIND < sy.CONST {
             s.flags &= ~sy.USED
-            if s.flags & sy.DONE != 0 { s.flags ^= sy.USED | sy.DONE }
+            if s.flags & sy.DONE != 0 {
+                s.flags ^= sy.DONE
+                sy.use_(s)
+            }
         }
         at = syms.after(at)
     }
@@ -112,7 +116,7 @@ fn main(args: []mut *u8) -> u8 {
         con.write("ku-decl IN OUT SAID\n")
         return 1
     }
-    mem.start(1473, 148)
+    mem.start(1473, 162)
     oops.me = args[0]
     raw.start()
     lex.start(args[1])

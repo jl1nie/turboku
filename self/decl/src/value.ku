@@ -62,6 +62,7 @@ fn elements(t: u8, most: u16) -> u16 {
     return i
 }
 fn data(ty: u8) {
+    mem.deep()
     var t = sy.res(ty)
     let k = sy.k(t)
     // One by one, as there may be an array among them.

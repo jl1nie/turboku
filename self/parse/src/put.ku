@@ -42,7 +42,7 @@ pub fn rest() {
     file.word(u16(spot.text_at))
     file.byte(u8(sy.owners) | u8(sy.nodes) << 1 | u8(sy.marks) << 2)
     raw.types(0, sy.types)
-    let from = mem.begin()
+    let from = raw.from
     file.word(u16(from))
     file.word(u16(mem.here() - from))
     raw.write(mem.at(from), u16(mem.here() - from))

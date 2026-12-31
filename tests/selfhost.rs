@@ -1865,10 +1865,10 @@ fn ku_borrow_is_smaller_than_ku_parse() {
         Ok::<usize, String>(said.split("free, ").nth(1).unwrap().split(' ').next().unwrap().parse().unwrap())
     };
     let check = |set: &str, parse: &Image, borrow: &Image| {
-        // Stages made with -O0 are too large to compile one as large as ku-lower.
-        let programs = &programs[..if set == "-O0" { 3 } else { 4 }];
+        // Stages made with -O0 are too large to compile ku-lex, or one that is larger.
+        let programs = &programs[..if set == "-O0" { 2 } else { 4 }];
         let long = "folder/".repeat(15);
-        let all: Vec<_> = programs.iter().map(|p| (p, "")).chain([(&programs[2], &*long)]).map(|((n, files), to)| match between(parse, borrow, files, to) {
+        let all: Vec<_> = programs.iter().map(|p| (p, "")).chain([(&programs[programs.len() / 2], &*long)]).map(|((n, files), to)| match between(parse, borrow, files, to) {
             Ok(k) => k,
             Err(e) if e.contains("do not belong together") => panic!("{set}: ku-borrow has become too large for the place that ku-parse leaves for it: less than 256 bytes are between the two; make ku-borrow smaller"),
             Err(e) => panic!("{set}, {n}: {e}"),

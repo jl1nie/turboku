@@ -1,7 +1,7 @@
 // The stages start each other: behind `--` come the name of the next one and what it gets.
 //
-// FUZIX takes 494 bytes of arguments, so names can be short: `*ku-lower` is in the same folder as
-// this program, and `*.k` as an argument is the first one of this stage with .k in place of
+// FUZIX takes 494 bytes of arguments, so names can be short: `*lower` is ku-lower in the same folder as
+// this program, whose name begins with `ku-` too, and `*.k` as an argument is the first one of this stage with .k in place of
 // what is behind the last dot.
 unsafe
 use os
@@ -49,7 +49,7 @@ pub fn go(args: []mut *u8, k: usize) -> ! {
                 if s.* == c { end = p }
                 s += 1
             }
-            if c == '.' { end -= 1 }
+            if c == '.' { end -= 1 } else { end += 3 }
             p = end
             loop {
                 rest += 1

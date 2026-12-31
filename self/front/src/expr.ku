@@ -119,7 +119,7 @@ pub fn given(want: u8) -> Shared<fr.Node> {
     }
     if ops.is_closure() {
         if sy.k(want) != sy.FUN { spot.bad(why.A_CLOSURE_NEEDS) }
-        return closure(sy.res(want), false)
+        return make.closure(sy.res(want), false)
     }
     if is_value(lex.tok) { return make.value(want) }
     return ops.fit(expr(), want)
@@ -130,7 +130,7 @@ fn argument(ty: u8, how: u8) -> Shared<fr.Node> {
     mem.deep()
     let t = sy.res(ty)
     if sy.k(t) == sy.CLO {
-        if ops.is_closure() { return closure(sy.to(t), true) }
+        if ops.is_closure() { return make.closure(sy.to(t), true) }
         lex.want('&')
         lending = true
         let e = unary()
@@ -166,7 +166,7 @@ pub fn large_result() {
     // main gives a number, also when it is written with an Error.
     if !fr.fun.fails && fr.fun.ret != sy.VOID && sy.width(fr.fun.ret) == 0 { fr.fun.result = Some(make.fresh(kinds.ptr(fr.fun.ret), fr.VPARAM)) }
 }
-fn closure(t: u8, lend: bool) -> Shared<fr.Node> {
+pub fn closure(t: u8, lend: bool) -> Shared<fr.Node> {
     // What belongs to the function around it.
     let outer = fr.fun
     let line = spot.line
@@ -675,7 +675,7 @@ pub fn unary() -> Shared<fr.Node> {
                     lex.next()
                 } else {
                     let n = lex.id()
-                    if n >= u16(token.MAP) && n <= u16(token.POSITION) && lex.tok == '(' && chain.goes(e, u8(n)) { e = chain.chain_step(e, u8(n)) } else { e = member(e, n) }
+                    if n >= u16(token.MAP) && n <= u16(token.POSITION) && lex.tok == '(' && chain.goes(e, u8(n)) { e = make.step(e, u8(n)) } else { e = member(e, n) }
                 }
             }
             '[' => {
@@ -685,7 +685,7 @@ pub fn unary() -> Shared<fr.Node> {
             '(' => e = call_value(e)
             '?' => {
                 lex.next()
-                e = take.pass_on(e)
+                e = make.pass_on(e)
             }
             _ => return e
         }
@@ -706,14 +706,14 @@ fn on(first: Shared<fr.Node>, least: u8) -> Shared<fr.Node> {
         if tight <= least { return a }
         lex.next()
         // `let` may stand behind an && that nothing is around.
-        if i == 0 && least == 0 && lex.tok == token.LET { a = ops.binary(fr.LAND, a, let_(false)) } else { a = ops.binary(fr.LAND + i, a, above(tight)) }
+        if i == 0 && least == 0 && lex.tok == token.LET { a = ops.binary(fr.LAND, a, make.bound(false)) } else { a = ops.binary(fr.LAND + i, a, above(tight)) }
     }
 }
 pub fn expr() -> Shared<fr.Node> { return above(0) }
 // Behind `let` in a condition. When that is all of it, and no pointer, the test goes to
 // `find`, for an IF of its own.
 pub var find: bool
-fn let_(alone: bool) -> Shared<fr.Node> {
+pub fn let_(alone: bool) -> Shared<fr.Node> {
     mem.deep()
     lex.next()
     let e = take.with_variants(above(2))
@@ -791,7 +791,7 @@ fn last(l: Option<Shared<fr.St>>, n: Shared<fr.St>) -> Option<Shared<fr.St>> {
 }
 fn expr_or_let() -> Shared<fr.Node> {
     if lex.tok != token.LET { return expr() }
-    let c = let_(true)
+    let c = make.bound(true)
     if find { return c }
     return on(c, 0)
 }

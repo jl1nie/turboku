@@ -124,6 +124,7 @@ pub fn made() -> Option<Shared<sy.Sym>> {
 }
 // One with a name, which was read.
 fn named(n: u16) -> u8 {
+    mem.deep()
     let ref = led
     led = false
     for i in 0..2 { if tparam[i] == n && !ref { return sy.make(sy.PARAM, 0, 0, i) } }

@@ -66,7 +66,7 @@ folder examples "$d1,examples"
 folder tests/os9 "$d1,tests"
 {
 	echo "* The compiler compiles itself, and tku. Each must be what is in /dd/lib/ku."
-	for p in lex parse borrow lower opt gen gen2 cache link list ku tku; do
+	for p in lex decl parse borrow lower opt gen gen2 cache link list ku tku; do
 		case $p in
 		ku) d=self/ku n=ku ;;
 		tku) d=tku n=tku ;;

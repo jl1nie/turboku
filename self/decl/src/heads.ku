@@ -12,6 +12,7 @@ use say
 use fr
 use make
 use decl
+use oops
 
 // The names in a table. What they are is looked at once all files are known.
 pub fn names() {
@@ -317,8 +318,8 @@ pub fn again(last: u16) {
     var n = syms.first
     while n != last {
         let s = sy.of(n)
-        // Nobody may use that one.
-        if s.what & sy.KIND == sy.CONST && s.flags & sy.USED != 0 { s.flags &= ~(sy.USED | sy.READY) }
+        // Who uses that one is left out: there is no need to tell it again.
+        if s.what & sy.KIND == sy.CONST && s.flags & sy.USED != 0 { s.flags ^= sy.USED | sy.READY | sy.LONG }
         n = syms.after(n)
     }
 }
@@ -347,6 +348,7 @@ pub fn whole(x: u8) -> u8 {
 // A constant may be needed before its turn has come.
 pub fn now(s: Shared<sy.Sym>) {
     if s.flags & sy.READY != 0 { return }
+    if s.what & sy.KIND == sy.CONST && s.flags & sy.LONG != 0 { oops.again() }
     let was = lex.here()
     let brief = sy.brief
     let seen = fr.fun.vars

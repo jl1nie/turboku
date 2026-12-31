@@ -111,45 +111,45 @@ fn stages(out: *u8, name: *u8, inside: *u8, lib: *u8) {
     add(name)
     for j in 0..project.count { add(paths.join(project.folder(j), inside)) }
     if made { add(heads) } else { add(lib) }
-    three("*ku-decl", "*.j", "*.k")
+    three("*decl", "*.j", "*.k")
     add("*.k1")
-    three("*ku-parse", "*.k", "*.j")
+    three("*parse", "*.k", "*.j")
     add("*.k0")
     add("*.k1")
     if check { add("-c") }
-    three("*ku-borrow", "*.k0", "*.j")
+    three("*borrow", "*.k0", "*.j")
     add("*.k")
     add("*.k1")
     if made {
         add("-a")
         add(paths.two(home, "/facts"))
     }
-    three("*ku-lower", "*.k", "*.k1")
+    three("*lower", "*.k", "*.k1")
     if free { add("-R") }
     if listed { add("-S") }
     if check {
-        three("*ku-link", "*", "-")
+        three("*link", "*", "-")
         return
     }
     var tree = "*.k1"
     if level != 0 {
-        three("*ku-opt", tree, "*.k2")
+        three("*opt", tree, "*.k2")
         tree = "*.k2"
     }
     // What was made of the same functions the last time is in OUT.o.
     if level == 2 {
         // There are no lines in that.
-        if !listed { three("*ku-cache", tree, "-r") }
-        three("*ku-gen2", tree, "*")
-        if !listed { three("*ku-cache", tree, "-w") }
-    } else { three("*ku-gen", tree, "*") }
+        if !listed { three("*cache", tree, "-r") }
+        three("*gen2", tree, "*")
+        if !listed { three("*cache", tree, "-w") }
+    } else { three("*gen", tree, "*") }
     let parts = paths.two(home, "/parts")
     if listed {
-        three("*ku-list", tree, "*")
+        three("*list", tree, "*")
         add(parts)
         add(name)
     }
-    three("*ku-link", "*", parts)
+    three("*link", "*", parts)
     add("-")
     let kur = paths.two(home, "/kur")
     if !alone && os.is_there(str.from(kur)) {
@@ -165,25 +165,25 @@ fn library(lib: *u8) -> u8 {
     add(paths.two(home, "/all.ku"))
     add(lib)
     add(paths.two(home, "/heads"))
-    three("*ku-lex", "*.j", "all")
+    three("*lex", "*.j", "all")
     add(home)
     add(lib)
-    three("*ku-decl", "*.j", "*.k")
+    three("*decl", "*.j", "*.k")
     add("*.k1")
-    three("*ku-parse", "*.k", "*.j")
+    three("*parse", "*.k", "*.j")
     add("*.k0")
     add("*.k1")
     add("-c")
-    three("*ku-borrow", "*.k0", "*.j")
+    three("*borrow", "*.k0", "*.j")
     add("*.k")
     add("*.k1")
     add("-l")
     add(paths.two(home, "/facts"))
-    three("*ku-lower", "*.k", "*.k1")
-    three("*ku-opt", "*.k1", "*.k2")
+    three("*lower", "*.k", "*.k1")
+    three("*opt", "*.k1", "*.k2")
     add("-l")
-    three("*ku-gen2", "*.k2", "*")
-    three("*ku-pack", "*", "*.k2")
+    three("*gen2", "*.k2", "*")
+    three("*pack", "*", "*.k2")
     add(paths.two(home, "/code"))
     add(paths.two(home, "/facts"))
     if !fits() {

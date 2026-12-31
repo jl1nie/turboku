@@ -1,4 +1,4 @@
-// Making of trees, and places: each file of this stage that reads the program (decl, ops, take, chain,
+// Making of trees, and places: each file that reads the program (decl, ops, take, chain,
 // expr and stmt) uses only those before it, and this one is the lowest.
 use mem
 use lex
@@ -436,6 +436,15 @@ pub var expr: fn() -> Shared<fr.Node> = no_expr
 pub var stmt: fn(&mut List) = no_stmt
 pub var block: fn() -> Option<Shared<fr.St>> = no_block
 pub var value: fn(u8) -> Shared<fr.Node> = no_value
+// The same for what no constant has: a step of a chain, `?`, `let`, and a closure.
+pub var step: fn(Shared<fr.Node>, u8) -> Shared<fr.Node> = no_step
+pub var pass_on: fn(Shared<fr.Node>) -> Shared<fr.Node> = no_way_on
+pub var bound: fn(bool) -> Shared<fr.Node> = no_name
+pub var closure: fn(u8, bool) -> Shared<fr.Node> = no_closure
+fn no_step(e: Shared<fr.Node>, n: u8) -> Shared<fr.Node> { return no_expr() }
+fn no_way_on(e: Shared<fr.Node>) -> Shared<fr.Node> { return no_expr() }
+fn no_name(alone: bool) -> Shared<fr.Node> { return no_expr() }
+fn no_closure(t: u8, lend: bool) -> Shared<fr.Node> { return no_expr() }
 // What ku-decl does for a name whose turn has not come. For ku-parse all are READY, but for those with
 // a mistake, which was told: what uses one of them is left out.
 pub var now: fn(Shared<sy.Sym>) = left_out
@@ -444,7 +453,7 @@ pub fn ready(s: Shared<sy.Sym>) { if s.flags & sy.READY == 0 { now(s) } }
 // The same for a type whose size is asked for.
 pub var whole: fn(u8) -> u8 = all_there
 fn all_there(t: u8) -> u8 { return t }
-fn no_expr() -> Shared<fr.Node> { spot.bad(why.EXPECTED_AN_EXPRESSION) }
+fn no_expr() -> Shared<fr.Node> { spot.bad(why.EXPECTED_A_CONSTANT) }
 fn no_stmt(l: &mut List) { no_expr() }
 fn no_value(t: u8) -> Shared<fr.Node> { spot.bad(why.EXPECTED_AN_EXPRESSION) }
 fn no_block() -> Option<Shared<fr.St>> { spot.bad(why.EXPECTED_AN_EXPRESSION) }

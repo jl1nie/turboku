@@ -18,6 +18,8 @@ use syms
 use raw
 use make
 use expr
+use take
+use chain
 use stmt
 use put
 use file
@@ -72,6 +74,10 @@ fn main(args: []mut *u8) -> u8 {
     make.stmt = stmt.stmt
     make.block = stmt.block
     make.value = stmt.value
+    make.step = chain.chain_step
+    make.pass_on = take.pass_on
+    make.bound = expr.let_
+    make.closure = expr.closure
     file.start(args[3])
     file.word(0)
     spot.file = 1
