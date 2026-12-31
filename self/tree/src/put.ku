@@ -6,6 +6,8 @@ use spot
 use why
 use sy
 use fr
+use kinds
+use begin
 use file
 use image
 
@@ -19,7 +21,7 @@ fn w(x: u16) {
 const FAILED: u16 = 52         // as in token.ku; its other names would only take room in ku-parse
 fn n(x: u16) { if x < 128 { b(u8(x)) } else { w(x | 0x8000) } }
 // Only its own file can call it, and there all is checked.
-fn closed(s: Shared<sy.Sym>) -> bool { return s.flags & (sy.PUB | sy.EXT) == 0 && !spot.may(sy.file(s)) }
+fn closed(s: Shared<sy.Sym>) -> bool { return s.flags & (sy.PUB | sy.EXT) == 0 }
 fn is_ptr(x: u8) -> bool { return sy.k(x) == sy.PTR || sy.niche(x) == sy.PTR }
 fn owner_in(l: Option<Shared<sy.Field>>, of: u8) -> bool { return spot.all.owners && sy.any_in(l, of, sy.OWNER) }
 // The variable that `e` is or is a part of.
@@ -186,12 +188,12 @@ fn node(t: u8) -> u8 {
 }
 // Whether what is lent has values that may become of another kind.
 fn turns(t: u8) -> u8 { return u8(sy.has(t, sy.TURNS)) << 4 }
-// An Option of a Shared goes like the Shared in it.
+// An Option of a Shared or a reference goes like what is in it.
 fn plain(ty: u8) -> u8 {
     let t = sy.res(ty)
-    if spot.all.marks && sy.niche(t) == sy.PTR {
+    if sy.niche(t) == sy.PTR {
         let i = inner(t)
-        if sy.n(i) & sy.REF != 0 { return i }
+        if spot.all.marks && sy.n(i) & sy.REF != 0 || sy.lent(i) != 0 { return i }
     }
     return t
 }
@@ -280,7 +282,7 @@ fn leads(s: Shared<sy.Sym>) {
 // variables that begin without one, the trees say more: see SPEC 22.
 var count: u16                  // of the variables that are looked after
 var shapes: [32]u8              // types with owners that the function has used so far
-var kinds: u8
+var shaped: u8
 fn part(off: u16, ty: u8) {
     if sy.has_owner(ty) {
         b(1)
@@ -322,12 +324,12 @@ fn same(x: u8, y: u8) -> bool {
 // The number of such a type, and the first time what is in it.
 fn owner(t: u8) {
     var i: u8 = 0
-    while i != kinds && !same(shapes[i], t) { i += 1 }
+    while i != shaped && !same(shapes[i], t) { i += 1 }
     b(i)
-    if i != kinds { return }
+    if i != shaped { return }
     if i == 32 { spot.bad(why.TOO_MANY_AT) }
     shapes[i] = t
-    kinds += 1
+    shaped += 1
     let k = sy.k(t)
     let s = sy.sym(t)
     b(k)
@@ -594,6 +596,10 @@ fn block(all: Option<Shared<fr.St>>) {
         var from: Option<Shared<fr.Node>> = None
         for s in sts(l) {
             if s.ty != 0 && s.ty != fr.NEW { on_line(s.ty) }
+            if s.op == fr.BLANK {
+                for x in sts(kinds.as_if(s).then) { stmt(x) }
+                continue
+            }
             if s.op == fr.IF && s.next == None { last = Some(chosen(s)) } else if s.op <= fr.NEVER || s.op == fr.PUTS || sy.owns && fr.as_var(s.a.a).how != 0 { stmt(s) }
             if s.op == fr.OVER { gone(fr.as_var(s.a.a), 2) }
             if sy.owns { from = apart(s, from) }
@@ -693,8 +699,9 @@ var last: u16                   // its last line
 pub fn function(s: Shared<sy.Sym>, body: Option<Shared<fr.St>>) {
     last = spot.line
     count = 0
-    kinds = 0
+    shaped = 0
     var many: u16 = 0
+    begin.all()
     offsets(fr.fun.all)
     if sy.owns { looks_after(fr.fun.all) }
     itself = Some(s)
@@ -732,7 +739,7 @@ fn table(first: Option<Shared<fr.Var>>, result: Option<Shared<fr.Var>>, env: Opt
             var m = v.flags & 0x38 | (v.flags & fr.VMUT) << 1
             if caught { m &= 0x32 }
             m |= (v.flags & fr.VLENT) << 1
-            b(m | u8(v.name != 0) << 7 | u8(Some(v) == result) << 6 | v.flags >> 7)
+            b(m | u8(v.name != 0) << 7 | u8(Some(v) == result) << 6 | u8(Some(v) == env && param))
             if v.flags & fr.VRANGE != 0 {
                 w(v.lo)
                 w(v.hi)
@@ -806,12 +813,11 @@ fn one(first: Option<Shared<fr.Var>>, body: Option<Shared<fr.St>>, ret: u8, resu
     }
     shared = k
     spot.line = line
-    // A function of a file that may do anything has another letter.
-    var letter: u8 = 'F'
-    if spot.trusted() { letter = 'U' }
+    // One that follows pointers has another letter.
+    var letter: u8 = if fr.whole.follows { 'U' } else { 'F' }
     if let Some(s) = itself {
         behind_from(s, first, result)
-        if closed(s) { letter = 'L' }
+        if closed(s) { letter = if fr.whole.follows { 'V' } else { 'L' } }
         heading(letter, s)
     } else {
         file.byte(letter)
@@ -840,15 +846,16 @@ pub fn outside(s: Shared<sy.Sym>) {
     var k: u8 = 0
     var p = takes
     while sy.at(p) != 0 {
-        p = sy.param(p)
-        k += 1 + u8(sy.phow == 0 && sy.width(sy.pty) >= 4)
+        k += 1 + u8(sy.width(sy.at(p)) >= 4)
+        p += 1
     }
     file.byte(k)
     p = takes
     while sy.at(p) != 0 {
-        p = sy.param(p)
-        let w = sy.width(sy.pty)
-        if sy.phow != 0 || w == 0 || w == 3 || is_ptr(sy.pty) { file.byte(6) } else if w >= 4 {
+        let t = sy.at(p)
+        p += 1
+        let w = sy.width(t)
+        if w == 0 || w == 3 || is_ptr(t) { file.byte(6) } else if w >= 4 {
             file.byte(2)
             file.byte(2 | u8(w == 4) << 2)
         } else { file.byte(w) }

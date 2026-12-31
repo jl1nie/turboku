@@ -79,8 +79,13 @@ pub fn wrong(t: u8, n: u16) -> ! {
 }
 pub var line: u16
 
-// Whether this file begins with `unsafe`.
-pub fn trusted() -> bool { return may(file) }
-pub fn may(f: u8) -> bool { return unsafe { all.files[f].uses & 1 != 0 } }
+// ---- unsafe { } ----
+pub var open: u8                // how many are around what is read
+pub var used: bool              // something was there that needs it
+// What this is about is only for these.
+pub fn bare() -> bool {
+    used = true
+    return open != 0
+}
 // Whether it came with ku: what nobody uses there is right.
 pub fn comes_along(f: u8) -> bool { return unsafe { all.files[f].uses & 2 != 0 } }

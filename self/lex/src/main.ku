@@ -201,9 +201,14 @@ fn declarations() {
         }
         let outside = lex.tok == token.EXTERN
         if outside {
-            if files[lex.file].uses & 1 == 0 { told(why.NEEDS_UNSAFE) }
+            if flags & token.IS_UNSAFE == 0 { told(why.NOBODY_CHECKS) }
             flags |= token.IS_EXTERN
             lex.next()
+            if lex.tok == token.NAME && lex.word == token.SAFE {
+                flags ^= token.IS_UNSAFE
+                lex.next()
+            }
+            if lex.tok != token.FN { told(why.EXTERN_GOES_BEFORE) }
         }
         if lex.tok == token.OWN {
             lex.next()
@@ -259,17 +264,10 @@ fn begin(f: u8, first: bool) {
     lex.next()
     while lex.tok == token.NL { lex.next() }
 }
-// Whether it begins with `unsafe`: then its uses have the bit of the prelude.
-fn marked() -> bool {
-    if lex.tok != token.NAME || lex.word != token.UNSAFE { return false }
-    lex.next()
-    end_of_line()
-    return true
-}
 fn uses(f: u8) {
     begin(f, true)
     let to = &mut files[f]
-    to.uses = u32(marked())
+    to.uses = 0
     to.done = false
     while lex.tok == token.USE {
         lex.next()
@@ -287,7 +285,6 @@ fn circle() -> ! {
     loop {
         seen |= u32(1) << f
         begin(f, false)
-        marked()
         loop {
             lex.next()
             f = put.number(lex.name())
@@ -336,7 +333,6 @@ fn main(args: [][]u8) -> u8 {
         to.done = true
         done |= u32(1) << f
         begin(f, false)
-        marked()
         while lex.tok == token.USE {
             lex.next()
             lex.next()

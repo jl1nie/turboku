@@ -49,9 +49,6 @@ fn function(t: []u8, from: usize) -> usize {
     var at = from
     con.write("fn(")
     while t[at] != VOID {
-        // How it is lent: not, to read or to write.
-        if t[at + 1] != '0' { con.putc('&') }
-        if t[at + 1] == '2' { con.write("mut ") }
         at += 2
         at += show(t[at..])
         if t[at] != VOID { con.write(", ") }
@@ -82,7 +79,7 @@ pub fn show(t: []u8) -> usize {
                 con.write("Shared")
                 return named(t, at)
             }
-            con.putc('*')
+            con.write(if more[0] == '1' { "&" } else if more[0] == '2' { "&mut " } else { "*" })
         }
         SLICE => if more[0] == '0' { con.write("[]") } else { con.write("[]mut ") }
         ARR | LIST => {

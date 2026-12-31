@@ -20,7 +20,6 @@ use types
 // The first one of a function, by its line, is said once all is known.
 const NONE: u8 = 0
 pub const ONLY: u8 = 1
-pub const UNSAFE: u8 = 2
 const CHANGED: u8 = 3
 const SEEN: u8 = 4
 const OUTLIVES: u8 = 5
@@ -81,7 +80,6 @@ pub fn tell() {
     lines.say_(line)
     match kind {
         ONLY => con.write("this is only a view to read; to write through it takes a []mut")
-        UNSAFE => con.write("what a pointer leads to is only for a file that begins with unsafe")
         CHANGED | SEEN => two_sides()
         OUTLIVES => {
             thing()

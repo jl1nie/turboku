@@ -87,10 +87,10 @@ fn fold(op: u8, a: Shared<fr.Node>, b: Shared<fr.Node>) -> Shared<fr.Node> {
     if a.ty != fr.LIT { make.settle(a) }
     return a
 }
-// A Shared, or one that may be missing.
-fn to_node(t: u8) -> bool {
+// A Shared or a reference, or one that may be missing, does not come from `as`.
+fn no_way(t: u8) {
     let q = if sy.niche(t) != 0 { sy.to(t) } else { t }
-    return sy.k(q) == sy.PTR && !kinds.raw(q)
+    if sy.k(q) == sy.PTR && !kinds.raw(q) { spot.bad(if sy.lent(q) != 0 { why.NO_LENT_BY_AS } else { why.NO_REF_BY_AS }) }
 }
 // Whether `as` can make this from something or something from this: 0, or 1, or 2 when it is an address.
 fn single(t: u8, k: u8) -> u8 {
@@ -98,14 +98,22 @@ fn single(t: u8, k: u8) -> u8 {
     if k == sy.ENUM && !sy.is_node(t) { return if sy.niche(t) != 0 { 2 } else { u8(sy.size(t) == 1) } }
     return u8(k >= sy.BOOL && k <= sy.I32 || k == sy.ANY || k == sy.INT)
 }
-pub fn cast(n: Shared<fr.Node>, ty: u8) -> Shared<fr.Node> {
+pub fn cast(x: Shared<fr.Node>, ty: u8) -> Shared<fr.Node> {
+    var n = make.written(x)
     let k = sy.k(ty)
     var from = sy.INT
     if n.ty != fr.LIT { from = make.kind(n) }
-    if to_node(ty) || from != sy.INT && to_node(n.ty) { spot.bad(why.NO_REF_BY_AS) }
+    if make.lent(n) != 0 {
+        if sy.has_owner(sy.to(n.ty)) { spot.bad(why.THE_ADDRESS_OF) }
+        // Where a text starts.
+        n = if n.op == fr.ADDR && n.a.op == fr.DEREF && n.a.a.op == fr.STR && n.a.val == 0 { n.a.a } else { make.taken_as(kinds.ptr(sy.to(n.ty)), n) }
+    }
+    no_way(ty)
+    if from != sy.INT { no_way(n.ty) }
     let to = single(ty, k)
     let a = single(n.ty, from)
-    if to == 2 { bare_() }
+    // Nobody sees where it is called that it was a number.
+    if k == sy.FUN && !spot.bare() { spot.bad(why.A_FN_BY_AS) }
     if k == sy.BOOL && from != sy.BOOL { spot.bad(why.TO_GET_A) }
     if to == 0 || a == 0 || to == 1 && k == sy.ENUM && n.ty != ty { spot.bad(why.THIS_DOES_NOT_CONVERT) }
     // An address is a number of one type only.
@@ -195,8 +203,8 @@ fn checked(op: u8, i: Shared<fr.Node>, n: Shared<fr.Node>) -> Shared<fr.Node> {
 }
 fn inside(i: Shared<fr.Node>, n: Shared<fr.Node>) -> Shared<fr.Node> { return checked(fr.CHECK, i, n) }
 // acting: i has calls or statements in it.
-fn bare_() { if !spot.trusted() { spot.bad(why.NEEDS_UNSAFE) } }
-pub fn index(x: Shared<fr.Node>, i: Shared<fr.Node>, acting: bool) -> Shared<fr.Node> {
+pub fn index(of: Shared<fr.Node>, i: Shared<fr.Node>, acting: bool) -> Shared<fr.Node> {
+    let x = make.there(of)
     let t = make.typed(x)
     if i.op == fr.CONST && fr.how(i) == 0 && sy.k(t) == sy.ARR && i.val < sy.n(t) {
         // There are many of these: they take no more than what stays.
@@ -210,7 +218,7 @@ pub fn index(x: Shared<fr.Node>, i: Shared<fr.Node>, acting: bool) -> Shared<fr.
     let n = s.b
     // What is behind a bare pointer nobody knows.
     if n.ty == sy.VOID {
-        bare_()
+        make.raw(s.a)
         return make.deref(ahead(s.a, i))
     }
     let most = if n.op == fr.CONST { n.val } else { room_of }
@@ -253,6 +261,7 @@ fn laid(x: Shared<fr.Node>, acting: bool, at_once: bool, l: &mut make.List) -> L
     var t = make.typed(a)
     room_of = 0xffff
     if sy.k(t) == sy.PTR && holds(sy.to(t)) {
+        make.raw(a)
         a = make.deref(a)
         t = make.typed(a)
     }
@@ -266,9 +275,10 @@ fn laid(x: Shared<fr.Node>, acting: bool, at_once: bool, l: &mut make.List) -> L
         sy.SLICE => {}
         _ => {
             if !kinds.raw(t) { spot.bad(why.WORKS_ON_ARRAYS + u8(!at_once)) }
-            return Laid(a, if a.op == fr.STR { make.word(u16(fr.as_text(a).text.len)) } else { make.nothing_at_all() })
+            return Laid(a, make.nothing_at_all())
         }
     }
+    if a.op == fr.PAIR && a.a.op == fr.STR { return Laid(a.a, fr.as_two(a).b) }
     var hold = acting && (a.op != fr.LOCAL || fr.as_var(a.a).flags & fr.VMUT != 0)
     var r = Laid(a, a)
     if let Some(s) = taken(a, l) {
@@ -289,7 +299,7 @@ fn laid(x: Shared<fr.Node>, acting: bool, at_once: bool, l: &mut make.List) -> L
 }
 // The type []u8, or with 1 []mut u8.
 pub fn bytes_as(how: u16) -> u8 { return sy.make(sy.SLICE, sy.U8, 0, how) }
-fn pair(p: Shared<fr.Node>, n: Shared<fr.Node>) -> Shared<fr.Node> { return make.node(fr.PAIR, sy.make(sy.SLICE, sy.to(p.ty), 0, 0), p, n) }
+pub fn pair(p: Shared<fr.Node>, n: Shared<fr.Node>) -> Shared<fr.Node> { return make.node(fr.PAIR, sy.make(sy.SLICE, sy.to(p.ty), 0, 0), p, n) }
 // acting: one of the ends has calls or statements in it; kept: somebody may keep what comes out.
 pub fn slice(x: Shared<fr.Node>, lo: Option<Shared<fr.Node>>, hi: Option<Shared<fr.Node>>, acting: bool, kept: bool) -> Shared<fr.Node> {
     if kept && sy.has_owner(x.ty) { spot.bad(why.THE_ADDRESS_OF) }
@@ -300,7 +310,7 @@ pub fn slice(x: Shared<fr.Node>, lo: Option<Shared<fr.Node>>, hi: Option<Shared<
     let bare = e.ty == sy.VOID
     // The next stage sees that something is looked at there.
     if bare {
-        bare_()
+        make.raw(p)
         p = make.address(make.deref(p))
     } else { e = wide(e) }
     if let Some(h) = hi {
@@ -337,19 +347,32 @@ pub fn fit(e: Shared<fr.Node>, want: u8) -> Shared<fr.Node> {
     let w = sy.res(want)
     let k = sy.k(w)
     let h = make.typed(n)
+    let of = sy.to(w)
+    let has = sy.to(h)
     if sy.k(h) == sy.PTR {
-        let e = sy.res(sy.to(h))
-        let part = k == sy.SLICE && (n.op == fr.STR || holds(e))
-        if part || k == sy.PTR && sy.k(e) == sy.ARR && sy.k(sy.to(w)) != sy.ARR {
-            if !sy.unify(sy.to(w), if_arr(e)) { syms.differ(want, n.ty) }
-            if !part { return make.taken_as(w, n) }
-            if n.op == fr.ADDR && n.val != 0 && n.val != sy.n(w) + 1 { spot.bad(why.IS_LENT_HERE + 1 + u8(sy.n(w))) }
+        let from = sy.lent(h)
+        let to = sy.lent(w)
+        if k == sy.SLICE && holds(has) {
+            if !sy.unify(of, sy.to(has)) { syms.differ(want, n.ty) }
+            if from != 0 { differs(n, from, u8(sy.n(w)) + sy.READ) }
             return make.viewed(w, slice(n, None, None, false, false))
         }
+        if k == sy.PTR {
+            // One to an array where one to its elements is wanted: a reference says so.
+            let first = sy.k(has) == sy.ARR && sy.k(of) != sy.ARR && to == 0 && sy.unify(of, sy.to(has))
+            if from != 0 && (first || sy.unify(of, has)) {
+                if to == 0 { spot.bad(why.WRITE_AS) }
+                differs(n, from, to)
+                // One that nobody writes through from here on.
+                return if from == to { n } else { make.taken_as(w, n) }
+            }
+            if first { return make.taken_as(w, n) }
+        }
     }
-    if k == sy.SLICE && sy.k(h) == k && sy.unify(sy.to(w), sy.to(h)) {
+    if k == sy.SLICE && sy.k(h) == k && sy.unify(of, has) {
         if sy.n(w) == sy.n(h) { return n }
-        if sy.n(w) != 0 {
+        // Nothing can be written into nothing.
+        if sy.n(w) != 0 && !(n.op == fr.PAIR && n.a.op == fr.STR && fr.as_two(n).b.val == 0) {
             make.through(n)
             spot.bad(why.IS_LENT_HERE + 2)
         }
@@ -358,9 +381,13 @@ pub fn fit(e: Shared<fr.Node>, want: u8) -> Shared<fr.Node> {
     if make.agree(n, want) { return n }
     // What is made here can be made for what is wanted, one value at a time.
     if n.op != fr.MAKE || k != sy.k(h) || sy.n(w) != sy.n(h) { syms.differ(want, n.ty) }
+    fits(n, w)
+    return n
+}
+fn fits(n: Shared<fr.Node>, w: u8) {
     var part = w
     var f: Option<Shared<sy.Field>> = None
-    if k != sy.TUPLE {
+    if sy.k(w) != sy.TUPLE {
         f = sy.sym(w).list
         if n.val != 0 {
             for v in f.follow(sy.behind) { if u16(v.ty) + 1 == n.val { f = sy.values(v) } }
@@ -378,11 +405,25 @@ pub fn fit(e: Shared<fr.Node>, want: u8) -> Shared<fr.Node> {
         a.a = fit(a.a, t)
     }
     n.ty = w
-    return n
 }
-fn if_arr(e: u8) -> u8 {
-    if holds(e) { return sy.to(e) }
-    return e
+// What a parameter gets that is lent: an address, or a reference that was made before, which goes on.
+pub fn passes(x: Shared<fr.Node>, t: u8) -> Shared<fr.Node> {
+    let e = fit(x, t)
+    let how = sy.lent(t)
+    if how == 0 || !make.is_place(e) { return e }
+    // It is only lent: what it leads to is, when the call begins.
+    return goes_to(make.deref(e), how)
+}
+// The address of `e` for a parameter.
+pub fn goes_to(e: Shared<fr.Node>, how: u8) -> Shared<fr.Node> {
+    let a = make.address(e)
+    a.ty = sy.make(sy.PTR, e.ty, 0, u16(how == sy.READ) * 3 + 1)
+    return a
+}
+// A reference goes where another is wanted: `&` in front has to say how.
+fn differs(n: Shared<fr.Node>, from: u8, to: u8) {
+    if n.op == fr.ADDR && n.val != 0 && from != to { spot.bad(why.IS_LENT_HERE + to) }
+    if from < to { spot.bad(why.ONLY_TO_READ) }
 }
 pub fn both(a: Shared<fr.Node>, b: Shared<fr.Node>) {
     if a.ty == fr.LIT {
@@ -421,6 +462,7 @@ pub fn binary(op: u8, a: Shared<fr.Node>, b: Shared<fr.Node>) -> Shared<fr.Node>
         return make.compare(op, a, b)
     }
     if op <= fr.GT {
+        if make.lent(a) != 0 || make.lent(b) != 0 { spot.bad(why.COMPARES_PLACES) }
         both(a, b)
         let k = make.kind(a)
         if k >= sy.ARR && k <= sy.STRUCT || k == sy.LIST { spot.bad(why.THIS_TYPE_CANNOT) }
@@ -428,7 +470,6 @@ pub fn binary(op: u8, a: Shared<fr.Node>, b: Shared<fr.Node>) -> Shared<fr.Node>
         if op > fr.NE && !kinds.raw(a.ty) { make.integer(a) }
         if op <= fr.NE {
             var t = make.typed(a)
-            if k == sy.PTR && a.op == fr.ADDR && b.op == fr.ADDR { spot.bad(why.COMPARES_PLACES) }
             // With None it is asked if there is one.
             if sy.niche(t) != 0 && !is_none(a) && !is_none(b) { t = sy.led }
             if sy.k(t) == sy.PTR && sy.res(sy.to(t)) == sy.U8 { spot.bad(why.COMPARES_TEXTS) }
@@ -436,12 +477,7 @@ pub fn binary(op: u8, a: Shared<fr.Node>, b: Shared<fr.Node>) -> Shared<fr.Node>
         if k == sy.ENUM && sy.niche(a.ty) == 0 && sy.size(a.ty) != 1 { spot.bad(why.AN_ENUM_WITH) }
         return make.compare(op, a, b)
     }
-    if op <= fr.SUB && a.ty != fr.LIT && kinds.raw(a.ty) {
-        let p = move(op, a, b)
-        // Where that leads nobody knows. To the next stage it is what `as` makes of a number.
-        if spot.trusted() { return p }
-        return make.taken_as(kinds.ptr(sy.to(p.ty)), make.taken_as(sy.USIZE, p))
-    }
+    if op <= fr.SUB && a.ty != fr.LIT && kinds.raw(a.ty) { return move(op, a, b) }
     make.integer(a)
     if op < fr.SHL { make.integer(b) } else {
         if b.op == fr.CONST && (fr.high(b) != 0 || b.val > 31) { spot.bad(why.SUCH_A_SHIFT) }
@@ -534,6 +570,11 @@ pub fn truth(n: Shared<fr.Node>) -> Shared<fr.Node> {
     make.expect(n, sy.BOOL)
     return n
 }
+// What stands in quotes, as a value.
+pub fn quoted() -> Shared<fr.Node> {
+    let t = text()
+    return pair(t, make.word(u16(fr.as_text(t).text.len)))
+}
 pub fn text() -> Shared<fr.Node> {
     let n = fr.as_text(fr.bare(fr.STR, kinds.ptr(sy.U8)))
     n.text = texts.token(usize(lex.size))
@@ -560,8 +601,7 @@ pub fn change(l: &mut make.List, n: Shared<fr.Node>, op: u8) {
     make.sets(l, n, e)
 }
 pub fn nth(x: Shared<fr.Node>, n: u16) -> Shared<fr.Node> {
-    var a = x
-    if make.kind(a) == sy.PTR { a = make.deref(a) }
+    let a = make.behind_it(x)
     var t = make.typed(a)
     var left = sy.n(t)
     if sy.k(t) != sy.TUPLE || n >= left { spot.bad(why.THERE_IS_NO) }
@@ -573,59 +613,4 @@ pub fn nth(x: Shared<fr.Node>, n: u16) -> Shared<fr.Node> {
     }
     if left != 1 { t = sy.to(t) }
     return piece(a, off, t)
-}
-// Lists in a new variable start with nothing in them. Of arrays, and what has some, nobody looks
-// whether something was put there before it is read. So that it is a value of its type all the
-// same, slices, enums and bools start as in a global: empty, the first variant, false.
-pub fn nothing(l: &mut make.List, n: Shared<fr.Node>) {
-    mem.deep()
-    let t = make.typed(n)
-    let k = sy.k(t)
-    if sy.niche(t) != 0 {
-        make.sets(l, n, make.made(t, None, 1))
-        return
-    }
-    let zero = match k {
-        sy.LIST => Some(count(n))
-        sy.BOOL => Some(n)
-        sy.SLICE => Some(make.part(n, 2, sy.USIZE))
-        sy.ENUM => Some(make.tag(n))
-        _ => None
-    }
-    if let Some(z) = zero { change(l, z, 0) }
-    if k == sy.TUPLE {
-        let first = sy.to(t)
-        nothing(l, make.part(n, 0, first))
-        nothing(l, make.part(n, sy.size(first), sy.other(t)))
-    }
-    if k == sy.STRUCT || k == sy.ENUM {
-        var rest = sy.sym(t).list
-        var off: u16 = 0
-        if k == sy.ENUM {
-            off = 1
-            if let Some(v) = rest { rest = sy.values(v) }
-        }
-        for f in rest.follow(sy.behind) {
-            let q = sy.subst(f.ty, t)
-            nothing(l, make.part(n, off, q))
-            off += sy.size(q)
-        }
-    }
-    if k == sy.ARR {
-        let e = sy.to(t)
-        var b = make.List(None, None)
-        let p = make.temp(kinds.ptr(e))
-        nothing(&mut b, fr.one(fr.DEREF, e, p))
-        if b.head == None { return }
-        let from = make.address(n)
-        from.ty = p.ty
-        make.starts(l, p, from)
-        // Behind the last one there may be another variable: it is no part of this address.
-        let end = make.temp(p.ty)
-        make.starts(l, end, ahead(p, make.word(sy.n(t))))
-        let r = make.looping(b.head)
-        r.a = Some(make.compare(fr.NE, p, end))
-        r.step = Some(make.set(p, ahead(p, make.word(1))))
-        make.add(l, kinds.of_loop(r))
-    }
 }

@@ -68,6 +68,9 @@ pub const TITLE: u8 = 18
 // The grammar is wrong here: the number of the text, and of the token that was expected. The
 // rest of the function is left out.
 pub const WRONG: u8 = 19
+// `unsafe`, and behind it a { with statements, or a ( with a value and nothing else, whatever is around that: it is
+// a } that ends both.
+pub const BARE: u8 = 20
 
 // What is needed first stands first, so nobody has to look ahead:
 //     let P = e else { }      LET MUT? ELSE e { } P
@@ -83,7 +86,7 @@ pub const IS_NODE: u8 = 2       // of a struct or enum: it ends in `new` and wha
 pub const IS_WRONG: u8 = 4      // of a function: its grammar is, so it has to be looked at
 pub const IS_EXTERN: u8 = 16
 pub const IS_OWN: u8 = 16
-pub const IS_UNSAFE: u8 = 128   // of a function: only for files that begin with `unsafe`
+pub const IS_UNSAFE: u8 = 128   // of a function: only `unsafe { }` may use it
 pub const A_FN: u8 = 32
 pub const A_VARIABLE: u8 = 64
 pub const A_CONST: u8 = 96
@@ -157,5 +160,6 @@ pub const STATIC: u16 = 55
 pub const NEW: u16 = 56         // a word only in front of another name
 pub const SHARED: u16 = 57
 pub const USIZE: u16 = 58
-pub const REF: u16 = 59          // a word only in front of a name in a pattern
+pub const REF: u16 = 59         // a word only in front of a name in a pattern
+pub const SAFE: u16 = 60        // a word only behind `unsafe extern`
 pub const FILES: u8 = 32

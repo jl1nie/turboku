@@ -43,33 +43,25 @@ pub fn by() -> u8 {
     if !lex.eat('&') { return 0 }
     return sy.READ + u8(lex.eat(token.MUT))
 }
-// How it is lent goes to `how`.
-pub var how: u8
+// Of a parameter: only there a function can be lent.
 pub fn lent_type() -> u8 {
-    let by_ = by()
+    let how = by()
+    if how != 0 && lex.tok == token.FN { return sy.make(sy.CLO, ty(), 0, 0) }
     let t = ty()
-    how = by_
-    if how != 0 && sy.k(t) == sy.FUN {
-        how = 0
-        return sy.make(sy.CLO, t, 0, 0)
-    }
+    if how != 0 { return sy.lent_to(t, how) }
     return t
 }
 fn arg_types() -> u8 {
     mem.deep()
     if lex.eat(')') { return 0 }
     let t = lent_type()
-    let by_ = how
     if !lex.eat(',') && lex.tok != ')' { lex.right() }
-    return sy.make(sy.ARG, t, arg_types(), u16(by_))
+    return sy.make(sy.ARG, t, arg_types(), 0)
 }
 pub fn args_of(p: u16) -> u8 {
     mem.deep()
     if sy.at(p) == 0 { return 0 }
-    let next = sy.param(p)
-    let t = sy.pty
-    let how = sy.phow
-    return sy.make(sy.ARG, t, args_of(next), u16(how))
+    return sy.make(sy.ARG, sy.at(p), args_of(p + 1), 0)
 }
 pub var open_: bool             // others see the types that are read now
 pub var ready: bool             // all types are known
@@ -84,6 +76,11 @@ pub fn ty() -> u8 {
         return sy.make(sy.FUN, t, a, 0)
     }
     if lex.eat('*') { return kinds.ptr(ty()) }
+    if lex.tok == '&' {
+        let how = by()
+        if lex.tok == token.FN { spot.bad(why.ONLY_A_PARAMETER) }
+        return sy.lent_to(ty(), how)
+    }
     if lex.eat('(') {
         let t = types()
         if many < 2 { spot.bad(why.A_TUPLE_HAS) }

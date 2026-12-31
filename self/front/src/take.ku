@@ -13,13 +13,6 @@ use make
 use decl
 use ops
 
-// The address of `p`, a part of `of`, as a pointer of kind n.
-pub fn where_is(p: Shared<fr.Node>, of: Shared<fr.Node>, how: u8, n: u16) -> Shared<fr.Node> {
-    if how == sy.WRITE { make.writable(of) }
-    let a = make.address(p)
-    a.ty = sy.make(sy.PTR, p.ty, 0, n)
-    return a
-}
 pub fn is_struct(of: Option<Shared<sy.Sym>>) -> bool {
     let Some(s) = of else { return false }
     return s.what & sy.KIND == sy.TYPE && sy.k(s.ty) == sy.STRUCT
@@ -27,7 +20,10 @@ pub fn is_struct(of: Option<Shared<sy.Sym>>) -> bool {
 // Something with variants, itself for its address.
 pub fn led(x: Shared<fr.Node>) -> Shared<fr.Node> {
     var e = x
-    if x.ty != fr.LIT && make.kind(x) == sy.PTR && sy.k(sy.to(x.ty)) == sy.ENUM { e = make.deref(x) }
+    if x.ty != fr.LIT && make.kind(x) == sy.PTR {
+        if sy.n(make.typed(x)) & sy.REF == 0 { spot.bad(why.ONLY_SAYS_WHERE) }
+        if sy.k(sy.to(x.ty)) == sy.ENUM { e = make.deref(x) }
+    }
     make.firm(e)
     return e
 }
@@ -80,11 +76,13 @@ fn wrong(v: Shared<fr.Node>, option: bool, same: bool, with: Option<Shared<fr.No
             if kinds.is_int(w) || w == sy.BOOL || sy.k(w) == sy.ENUM && sy.size(w) == 1 { code = ops.cast(make.part(v, 1, w), sy.U16) } else if with == None { spot.bad(why.DOES_NOT_BECOME) }
         }
     }
-    var a = fr.bare(fr.STR, kinds.ptr(sy.U8))
+    var a = code
     if let Some(x) = with { a = x } else {
-        fr.as_text(a).text = texts.error()
+        let t = fr.bare(fr.STR, kinds.ptr(sy.U8))
+        fr.as_text(t).text = texts.error()
+        a = ops.pair(t, make.word(u16(texts.error().len)))
     }
-    return make.made(ops.prelude(token.ERROR).ty, ops.these(ops.fit(a, ops.bytes_as(0)), Some(code)), 0)
+    return make.made(ops.prelude(token.ERROR).ty, ops.these(a, Some(code)), 0)
 }
 // `e?`: the value of Some or Ok; None and Err go back to the caller at once. With a text behind
 // it they become an Error with it, and so do numbers without one where an Error is wanted.
@@ -126,7 +124,7 @@ pub fn pass_on(x: Shared<fr.Node>) -> Shared<fr.Node> {
     var with: Option<Shared<fr.Node>> = None
     if lex.tok == token.STR {
         if !gives { spot.bad(why.A_TEXT_BEHIND) }
-        with = Some(ops.text())
+        with = Some(ops.quoted())
     }
     let same = sy.k(r) == sy.ENUM && sy.n(r) == syms.number(s) && (option || sy.unify(sy.other(t), sy.other(r)))
     if !same && !gives { spot.bad(why.THIS_FUNCTION_CANNOT) }
@@ -166,17 +164,18 @@ fn at_hand(from: Shared<fr.Node>) -> bool {
 fn lend_part(l: &mut make.List, x: u16, p: Shared<fr.Node>, from: Shared<fr.Node>, how: u8) {
     if x == token.NONE { spot.bad(why.EXPECTED_A_NAME) }
     if !make.is_lasting(from) { spot.bad(why.ONLY_WHAT_HAS) }
-    // VREAD is twice as much as 2, which is what the type has then.
-    let read = u8(how == sy.READ) * 2
-    let a = where_is(p, from, how, u16(read) | sy.NAMED)
+    if how == sy.WRITE { make.writable(from) }
+    let a = make.address(p)
     // A node stays what it is, so the name always leads to the same.
     let t = make.typed(from)
-    if sy.is_node(t) { a.ty = sy.make(sy.PTR, p.ty, t, sy.INSIDE) } else if !at_hand(from) && sy.inner(sy.sym(t), t, sy.MORE) && !spot.trusted() { spot.wrong(why.LEADS_INTO_AN, x) }
-    make.bind(l, fr.local(make.declare(a.ty, x, fr.VLENT | read * 2)), a)
+    let node = sy.is_node(t)
+    if !node && !at_hand(from) && sy.inner(sy.sym(t), t, sy.MORE) { spot.wrong(why.LEADS_INTO_AN, x) }
+    a.ty = sy.make(sy.PTR, p.ty, if node { t } else { 0 }, if node { sy.INSIDE } else { sy.NAMED } | u16(how) + 1)
+    make.bind(l, fr.local(make.declare(a.ty, x, fr.VLENT | u8(how == sy.READ) * fr.VREAD)), a)
 }
-// In a condition with more behind it: what has an owner and no name stays as long as the others,
-// unless it is in a variable. Its name is `_`, which nobody can ask for.
+// In a condition: what has an owner and is in no variable has to get a name, or it would be left.
 pub var stays: bool
+fn none_left(s: Shared<sy.Sym>, v: Shared<sy.Field>, t: u8) { for w in s.list.follow(sy.behind) { if w != v && sy.any_in(sy.values(w), t, sy.OWNER) { spot.bad(why.LEFT_WITHOUT) } } }
 // A variant and names for its values, which come from `e`: that is `from`, looked for once.
 pub fn found(s: Shared<sy.Sym>, e: Shared<fr.Node>, from: Shared<fr.Node>, flags: u8, binds: &mut make.List) -> Shared<sy.Field> {
     mem.deep()
@@ -186,6 +185,8 @@ pub fn found(s: Shared<sy.Sym>, e: Shared<fr.Node>, from: Shared<fr.Node>, flags
     while lex.eat('.') { n = lex.id() }
     let v = ops.variant(s, n)
     var rest = sy.values(v)
+    let leaves = stays && spot.all.owners && !make.is_place(from)
+    if leaves { none_left(s, v, t) }
     // A pointer has no tag in front of it.
     var off = u16(sy.niche(t) == 0)
     // What all variants have is read by name.
@@ -198,6 +199,7 @@ pub fn found(s: Shared<sy.Sym>, e: Shared<fr.Node>, from: Shared<fr.Node>, flags
     if names || rest != None {
         var lends = false
         var named = false
+        var left = false
         while let Some(f) = rest {
             let q = make.found_in(from, sy.subst(f.ty, t))
             var how: u8 = 0
@@ -212,7 +214,7 @@ pub fn found(s: Shared<sy.Sym>, e: Shared<fr.Node>, from: Shared<fr.Node>, flags
             if how != 0 {
                 lends = true
                 lend_part(binds, x, a, from, how)
-            } else if x != token.NONE || stays && sy.has_owner(q) && !make.is_place(from) {
+            } else if x != token.NONE {
                 if off == 0 { a = make.taken_as(q, e)
                     // Twice for a pointer: it is no address that was made here, as `&p.*` is.
                     if sy.k(q) == sy.PTR && sy.n(sy.res(q)) == 0 { a = make.taken_as(q, a) }
@@ -222,7 +224,11 @@ pub fn found(s: Shared<sy.Sym>, e: Shared<fr.Node>, from: Shared<fr.Node>, flags
                     make.leaves(e, make.is_place(from))
                     named = true
                 }
-            } else if sy.has_owner(q) { make.unnamed = true }
+            } else if sy.has_owner(q) {
+                if leaves { spot.bad(why.LEFT_WITHOUT) }
+                make.unnamed = true
+                left = true
+            }
             rest = sy.behind(f)
             if rest != None {
                 off += sy.size(q)
@@ -231,6 +237,8 @@ pub fn found(s: Shared<sy.Sym>, e: Shared<fr.Node>, from: Shared<fr.Node>, flags
         }
         if names { lex.closes() }
         if lends && named { spot.bad(why.IT_WOULD_BE) }
+        // Who takes a value apart says who gets each part with an owner.
+        if left && named { spot.bad(why.HAS_NO_NAME) }
     }
     return v
 }

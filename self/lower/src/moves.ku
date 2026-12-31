@@ -497,7 +497,9 @@ fn uses(e: Shared<fr.Node>, take: bool, maybe: bool, later: bool) {
 }
 // If there was nothing in it, there may be something now.
 fn closures(k: u16) {
-    for c in funs.follow(|c| c.next) {
+    // The first one is the function itself, which may give itself to somebody.
+    let Some(all) = funs else { return }
+    for c in all.next.follow(|c| c.next) {
         if c.number == k {
             if to == 32 { say.bad("too many closures at once") }
             queue[to] = Some(c)

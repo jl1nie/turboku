@@ -1052,8 +1052,8 @@ fn the_library_made_ahead() {
     let files: Vec<&str> = d.keys().filter_map(|k| k.strip_prefix("usr/lib/")).collect();
     assert_eq!(made.len(), files.len() + 2);
     let head = |n: &str| String::from_utf8(after[&format!("usr/heads/{n}.ku")].clone()).unwrap();
-    assert!(head("con").starts_with("unsafe\npub extern fn write(s: []u8)\n"));
-    assert!(head("os").contains("\npub extern fn exit(code: u8) -> !\npub extern fn strerror"));
+    assert!(head("con").starts_with("pub unsafe extern safe fn write(s: []u8)\n"));
+    assert!(head("os").contains("\npub unsafe extern safe fn exit(code: u8) -> !\npub unsafe extern safe fn strerror"));
     assert!(head("prelude").starts_with("pub enum Option<T>"));
     // Every function in the headings is in the code, and all of the file is accounted for.
     let c = &after["usr/code"];
@@ -1078,7 +1078,7 @@ fn the_library_made_ahead() {
     assert_eq!(i + code.iter().map(|c| c.0).sum::<usize>(), c.len());
     for f in files {
         let f = f.strip_suffix(".ku").unwrap();
-        for l in head(f).lines().filter_map(|l| l.strip_prefix("pub extern fn ")) {
+        for l in head(f).lines().filter_map(|l| l.strip_prefix("pub unsafe extern ")).map(|l| l.trim_start_matches("safe ").strip_prefix("fn ").unwrap()) {
             let name = format!("{f}.{}", l.split('(').next().unwrap());
             assert!(names.contains(&name), "{name}")
         }
@@ -1092,7 +1092,7 @@ fn the_library_made_ahead() {
     };
     assert_eq!(wrong("pub var x: u8\n"), "a variable for others cannot be made ahead in own.ku\n");
     assert_eq!(wrong("pub fn id<T>(x: T) -> T { return x }\n"), "a function for any type cannot be made ahead in own.ku\n");
-    assert_eq!(wrong("struct N { a: u8 } new take\nvar p: [9]u8\nfn take(n: usize) -> *u8 { return &p[0] }\n"), "what new makes cannot be made ahead in own.ku\n");
+    assert_eq!(wrong("struct N { a: u8 } new unsafe take\nvar p: [9]u8\nfn take(n: usize) -> *u8 { return &p[0] as *u8 }\n"), "what new makes cannot be made ahead in own.ku\n");
 }
 /// `ku -O0` takes the library made ahead, but not when the program has a file in place of one of it.
 #[test]
@@ -1282,7 +1282,7 @@ fn with_fences() -> Stages {
     let t = std::fs::read_to_string(&p).unwrap();
     let open = "pub fn write(p: *u8, n: u16) {";
     assert!(t.contains(open));
-    std::fs::write(&p, t.replace(open, &format!("{open}\n (0xfe00 as *usize).* = p as usize\n (0xfe02 as *u16).* = n\n (0xfe04 as *u16).* = 0\n"))).unwrap();
+    std::fs::write(&p, t.replace(open, &format!("{open}\n unsafe {{\n (0xfe00 as *usize).* = p as usize\n (0xfe02 as *u16).* = n\n (0xfe04 as *u16).* = 0\n }}\n"))).unwrap();
     let stage = |n: &str| Image::fuzix(Project::open(&dir.join(n)).unwrap().build(&small()).unwrap().code);
     let c = Stages { lex: stage("lex"), decl: stage("decl"), parse: stage("parse"), tree: stage("tree"), borrow: stage("borrow"), lower: stage("lower"), opt: stage("opt"), gen1: stage("gen"), gen2: stage("gen2"), link: stage("link"), cache: stage("cache"), list: stage("list") };
     std::fs::remove_dir_all(&dir).unwrap();
@@ -1388,8 +1388,8 @@ var s: S
 fn id(x: u32) -> u32 { return x }
 fn mix(x: u32, k: u16, y: i32) -> u32 { return (x ^ u32(k)) + u32(y) }
 fn neg(x: i32) -> i32 { return -x }
-fn bump(x: &mut u32) -> u32 { x += 3
- return x }
+fn bump(x: &mut u32) -> u32 { x.* += 3
+ return x.* }
 fn bh(x: i32, y: i32) -> i32 { if x < y { return x }
  return y }
 fn main() { f()
@@ -1683,7 +1683,7 @@ fn main() {
 /// An assertion that does not hold says where it stands.
 #[test]
 fn an_assertion_says_where() {
-    let src = "use con\nfn main(args: []mut *u8) {\n con.putc('a')\n assert(args.len == 2)\n con.putc('b')\n}\n";
+    let src = "use con\nfn main(args: [][]u8) {\n con.putc('a')\n assert(args.len == 2)\n con.putc('b')\n}\n";
     for level in 0..3 {
         let i = with(&compiler().0, &[("where", src)], level).unwrap();
         assert_eq!(run(&i, &["x"]), Ok((255, "awhere.ku:4\n".into())), "-O{level}");
@@ -1872,7 +1872,7 @@ fn mistakes_in_what_nobody_uses() {
 #[test]
 fn mistakes_that_are_found_at_the_end() {
     let main = "use far\nfn main() { far.start() }\n";
-    let mark = "unsafe\nuse arena\nuse con\nstruct Num { v: u8, line: u16 } new tree\nvar trees: arena.Arena\nvar room: [100]u8\nfn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }\npub fn start() {\n trees = arena.new(&mut room)\n let m = arena.mark(&mut trees)\n let a = new Num(1, 3)\n arena.back(m)\n con.putn(a.line)\n}\n";
+    let mark = "use arena\nuse con\nstruct Num { v: u8, line: u16 } new unsafe tree\nvar trees: arena.Arena\nvar room: [100]u8\nfn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }\npub fn start() {\n unsafe { trees = arena.new(&mut room) }\n let m = unsafe { arena.mark(&mut trees) }\n let a = new Num(1, 3)\n arena.back(m)\n con.putn(a.line)\n}\n";
     let many = |n: usize, last: &str| {
         let all = |f: &dyn Fn(usize) -> String| (0..n).map(f).collect::<String>();
         let vars = (0..8).map(|i| format!("var v{i}: u8\n")).collect::<String>();
@@ -1881,7 +1881,7 @@ fn mistakes_that_are_found_at_the_end() {
     };
     let c = &compiler().0;
     let of = |far: &str| with(c, &[("main", main), ("far", far)], 0);
-    assert_eq!(of(mark).unwrap_err(), "far.ku:11: 'm' gives back what 'a' leads to, but that is used later\n");
+    assert_eq!(of(mark).unwrap_err(), "far.ku:10: 'm' gives back what 'a' leads to, but that is used later\n");
     for n in [3, 100] {
         let line = 2 * n + 15;
         assert_eq!(of(&many(n, "deep()")).unwrap_err(), format!("far.ku:{line}: a view of a global is used in or behind this call, which changes that\n"));
@@ -1901,8 +1901,8 @@ fn mistakes_that_are_found_at_the_end() {
 }
 /// What ku-parse had in memory is still there when ku-tree makes the trees, in its old place, and
 /// ku-tree has what is between its own end and that: the difference in size between the two. A
-/// program needs no more of it than for the longest name. So it can only run out here, when one of
-/// the two has another size.
+/// program needs no more of it than for the longest name, and for the statements that give a variable without a
+/// value what it begins with. So it can only run out here, when one of the two has another size.
 #[test]
 fn ku_tree_is_smaller_than_ku_parse() {
     let c = &compiler().0;
@@ -1939,7 +1939,7 @@ fn ku_tree_is_smaller_than_ku_parse() {
         }).collect();
         eprintln!("{set}: {all:?} bytes between ku-tree and what ku-parse had");
         let (least, most) = (*all.iter().min().unwrap(), *all.iter().max().unwrap());
-        assert!(most - least <= 60, "{set}: it depends on the program: {all:?}");
+        assert!(most - least <= 400, "{set}: it depends on the program: {all:?}");
         assert!(least >= 256, "{set}: ku-tree has become too large for the place that ku-parse leaves for it: only {least} bytes are between the two; make ku-tree smaller");
     };
     let make = |n: &str, level: u8| {
@@ -2015,36 +2015,33 @@ fn behind_a_pointer() {
     let t = project::target("fuzix").unwrap();
     let head = "enum E { A(u16), B }\nstruct S { e: E, n: u16 }\nvar g: E\nvar s: S\nvar o: Option<u16>\nvar l: [..4]u8\nvar a: [4]u8\nfn take(s: []u8) -> u16 { return u16(s.len) }\n";
     let raw = [
-        "fn f(p: *E) -> u16 {\nmatch p { A(n) => return n, B => return 0 }\n}",
         "fn f(p: *E) -> u16 {\nmatch p.* { A(n) => return n, B => return 0 }\n}",
-        "fn f(p: *E) {\nmatch p { A(ref mut n) => n = 3, B => {} }\n}",
+        "fn f(p: *E) {\nmatch p.* { A(ref mut n) => n.* = 3, B => {} }\n}",
         "fn f(p: *S) -> u16 {\nmatch p.e { A(n) => return n, B => return 0 }\n}",
-        "fn f(p: *E) -> u16 {\nif let A(n) = p { return n }\nreturn 0\n}",
-        "fn f(p: *E) -> u16 {\nlet A(n) = p else { return 0 }\nreturn n\n}",
-        "fn f(p: *E) {\nwhile let A(n) = p { g = A(n) }\n}",
-        "fn f(p: *Option<u16>) -> u16 {\nif let Some(n) = p { return n }\nreturn 0\n}",
+        "fn f(p: *E) -> u16 {\nif let A(n) = p.* { return n }\nreturn 0\n}",
+        "fn f(p: *E) -> u16 {\nlet A(n) = p.* else { return 0 }\nreturn n\n}",
+        "fn f(p: *E) {\nwhile let A(n) = p.* { g = A(n) }\n}",
+        "fn f(p: *Option<u16>) -> u16 {\nif let Some(n) = p.* { return n }\nreturn 0\n}",
         "fn f(p: *[4]u8) -> u16 {\nlet s = p[..]\nreturn u16(s.len)\n}",
         "fn f(p: *[4]u8) -> u16 {\nlet s = p[1..3]\nreturn u16(s.len)\n}",
         "fn f(p: *u8) -> u16 {\nlet s = p[0..3]\nreturn u16(s.len)\n}",
         "fn f(p: *[..4]u8) -> u16 {\nlet s = p[..]\nreturn u16(s.len)\n}",
-        "fn f(p: *[4]u8) -> u16 {\nreturn take(p)\n}",
-        "fn f(p: *[..4]u8) -> u16 {\nreturn take(p)\n}",
         "fn f(p: *[..4]u8) {\np.push(3)\n}",
         "fn f(p: *[..4]u8) {\np.clear()\n}",
         "fn f(p: *[..4]u8) -> u16 {\nif let Some(n) = p.pop() { return u16(n) }\nreturn 0\n}",
         "fn f(p: *[..4]u8) -> u16 {\nreturn u16(p.len)\n}",
         "fn f(p: *u8) -> u8 {\nreturn p[1]\n}",
         "fn f(p: *S) {\np.n = 1\n}",
-        "fn f(p: *S) -> *u16 {\nreturn &p.n\n}",
-        "fn f(p: *u8) -> *u8 {\nreturn &p[1]\n}",
+        "fn f(p: *S) -> *u16 {\nreturn &p.n as *u16\n}",
+        "fn f(p: *u8) -> *u8 {\nreturn &p[1] as *u8\n}",
     ];
     let safe = [
-        "fn f(p: &E) -> u16 {\nmatch p { A(n) => return n, B => return 0 }\n}",
-        "fn f(p: &mut E) {\nmatch p { A(ref mut n) => n = 3, B => {} }\n}",
-        "fn f(p: &E) -> u16 {\nif let A(n) = p { return n }\nreturn 0\n}",
+        "fn f(p: &E) -> u16 {\nmatch p.* { A(n) => return n, B => return 0 }\n}",
+        "fn f(p: &mut E) {\nmatch p.* { A(ref mut n) => n.* = 3, B => {} }\n}",
+        "fn f(p: &E) -> u16 {\nif let A(n) = p.* { return n }\nreturn 0\n}",
         "fn f(p: &[4]u8) -> u16 {\nlet s = p[..]\nreturn u16(s.len)\n}",
         "fn f(p: &mut [..4]u8) {\np.push(3)\n}",
-        "fn f() -> u16 {\nlet p = &g\nmatch p { A(n) => return n, B => return 0 }\n}",
+        "fn f() -> u16 {\nlet p = &g\nmatch p.* { A(n) => return n, B => return 0 }\n}",
         "fn f() -> u16 {\nlet p = &a\nlet s = p[..]\nreturn u16(s.len)\n}",
         "fn f() -> u16 {\nreturn take(&a) + take(&l) + take(a[1..]) + take(\"abc\")\n}",
         "fn f() {\nlet p = &mut l\np.push(3)\n}",
@@ -2057,17 +2054,21 @@ fn behind_a_pointer() {
             let c = c.to_vec();
             s.spawn(move || c.into_iter().filter_map(|(b, raw)| {
                 let mut wrong = vec![];
-                for trusted in [false, true] {
+                // With `unsafe` around all of it, where that is needed.
+                for trusted in if raw { &[false, true][..] } else { &[false] } {
+                    let trusted = *trusted;
                     // Only what is called is looked at.
                     let of = [("()", ""), ("[4]u8", "a"), ("[..4]u8", "l"), ("Option<", "o"), ("u8", "a[0]"), ("E", "g"), ("S", "s")];
                     let (_, given) = of.iter().find(|(t, _)| ["fn f(p: *", "fn f(p: &", "fn f(p: &mut ", "fn f"].iter().any(|h| b.starts_with(&format!("{h}{t}")))).unwrap();
-                    let given = if given.is_empty() { String::new() } else { format!("&{}{given}", if b.starts_with("fn f(p: &mut ") { "mut " } else { "" }) };
-                    let src = format!("{}{head}{b}\nfn main() {{ f({given}) }}\n", if trusted { "unsafe\n" } else { "" });
+                    let given = if given.is_empty() { String::new() } else { format!("&{}{given}{}", if b.starts_with("fn f(p: &mut ") { "mut " } else { "" }, b.strip_prefix("fn f(p: *").map_or(String::new(), |t| format!(" as *{}", &t[..t.find(')').unwrap()]))) };
+                    let b = if trusted { b.replacen("{\n", "{ unsafe {\n", 1) + " }" } else { b.to_string() };
+                    let src = format!("{head}{b}\nfn main() {{ let r = f({given}) }}\n");
+                    let src = if b.contains("->") { src } else { src.replace("let r = ", "") };
                     let line = src[..src.find("fn f(").unwrap()].lines().count() + 2;
                     let ours = ku::front_for(&src, t).err().map(|e| format!("main.ku:{}: {}", e.line, e.msg));
                     let own = with(&compiler().0, &[("main", &src)], 0).err();
                     let ok = |e: &Option<String>| match e {
-                        Some(e) => raw && !trusted && e.starts_with(&format!("main.ku:{line}: ")) && e.contains("begins with unsafe"),
+                        Some(e) => raw && !trusted && e.starts_with(&format!("main.ku:{line}: ")) && e.contains("only used in unsafe"),
                         None => !raw || trusted,
                     };
                     if !ok(&ours) || !ok(&own) { wrong.push(format!("unsafe {trusted}: {ours:?} and {own:?}\n{b}")) }
@@ -2079,33 +2080,30 @@ fn behind_a_pointer() {
     });
     assert!(bad.is_empty(), "{}", bad.join("\n\n"))
 }
-/// Only an address that was made in this function may be followed where the file does not begin with
-/// `unsafe`: one that a function gave, or that was in something, may lead anywhere.
+/// What a pointer leads to is only used in `unsafe { }`, wherever it came from.
 #[test]
 fn a_pointer_that_came_from_elsewhere() {
     let t = project::target("fuzix").unwrap();
-    let head = "use arena\nstruct S { n: u8, l: [..4]u8 }\nstruct Q { p: *u16 }\nenum E { A(u16), B }\nfn at(p: *u16) -> *u16 { return p + 5000 }\nfn os(p: *S) -> *S { return p + 50 }\nfn oe(p: *E) -> *E { return p + 50 }\nfn oa(p: *[4]u8) -> *[4]u8 { return p + 50 }\nfn may(p: *u16) -> Option<*u16> { return Some(p + 5000) }\nfn with(f: &fn() -> *u16) -> *u16 { return f() }\nfn w(p: &mut u16) { p = 7 }\n";
+    let head = "use arena\nstruct S { n: u8, l: [..4]u8 }\nstruct Q { p: *u16 }\nenum E { A(u16), B }\nfn at(p: *u16) -> *u16 { return p + 5000 }\nfn os(p: *S) -> *S { return p + 50 }\nfn oe(p: *E) -> *E { return p + 50 }\nfn oa(p: *[4]u8) -> *[4]u8 { return p + 50 }\nfn may(p: *u16) -> Option<*u16> { return Some(p + 5000) }\nfn with(f: &fn() -> *u16) -> *u16 { return f() }\nfn w(p: &mut u16) { p.* = 7 }\n";
     let first = "fn main() { var a: u16 = 1\n var s = S(1, [])\n var e = A(1)\n var l: [4]u8\n var r = arena.Arena(0, 60000)\n";
     let wrong = [
-        "let k = at(&a)\n k.* = 7", "let k: *u16 = at(&a)\n print(\"{k.*}\")", "var k = at(&a)\n k.* = 7", "at(&a).* = 7", "let k = os(&s)\n k.n = 7", "let k = os(&s)\n k.l.push(1)", "let k = os(&s)\n let c = k.*",
-        "let k = arena.take(&mut r, 2)\n k.* = 7", "let k = oe(&e)\n match k { A(ref mut n) => n = 7\n B => {} }", "let k = oa(&l)\n for p in &mut k.* { p.* = 7 }", "for q in &mut l { let k = os(&s)\n k.n = q.* }",
-        "let k = with(|| { return at(&a) })\n k.* = 7", "let f = at\n let k = f(&a)\n k.* = 7", "let k = if a == 1 { at(&a) } else { &a }\n k.* = 7", "let k = match a { 1 => at(&a)\n _ => &a }\n k.* = 7",
-        "var j: *u16 = &a\n let k = replace(&mut j, &a)\n k.* = 7", "let q = Q(&a)\n let k = q.p\n k.* = 7", "let q = Q(&a)\n q.p.* = 7", "let (k, n) = (at(&a), 1)\n k.* = 7", "let k = at(&a) as *u8\n k.* = 7", "let k = at(&a)\n w(&mut k.*)",
+        "let k = at(&a as *u16)\n k.* = 7", "let k: *u16 = at(&a as *u16)\n print(\"{k.*}\")", "at(&a as *u16).* = 7", "let k = os(&s as *S)\n k.n = 7", "let k = os(&s as *S)\n k.l.push(1)", "let k = os(&s as *S)\n let c = k.*",
+        "let k = arena.take(&mut r, 2)\n k.* = 7", "let k = oe(&e as *E)\n match k.* { A(ref mut n) => n.* = 7\n B => {} }", "let k = oa(&l as *[4]u8)\n for p in &mut k.* { p.* = 7 }", "for q in &mut l { let k = os(&s as *S)\n k.n = q.* }",
+        "let k = with(|| { return at(&a as *u16) })\n k.* = 7", "let f = at\n let k = f(&a as *u16)\n k.* = 7", "let k = if a == 1 { at(&a as *u16) } else { &a as *u16 }\n k.* = 7", "let q = Q(&a as *u16)\n q.p.* = 7",
+        "let (k, n) = (at(&a as *u16), 1)\n k.* = 7", "let k = at(&a as *u16) as *u8\n k.* = 7", "let k = at(&a as *u16)\n w(&mut k.*)",
         // What a loop or a chain goes over, and what a part of an expression gives.
-        "var x: [..2]*S\n x.push(&s + 500)\n for k in x { k.n = 7 }", "for k in (&mut l).map(|q| q + 500) { k.* = 7 }", "for k in (0..2).map(|i| &a + 500) { print(\"{k.*}\") }", "let k = (0..2).map(|i| &a + 500).any(|k| k.* == 9)",
-        "let k = (0..2).map(|i| &a + 500).fold(0, |z, k| z + k.*)", "for k in (&mut l).map(|q| at(&a)) { k.* = 7 }", "var x: [..2]*u16\n x.push(&a)\n for (i, k) in x.enumerate() { k.* = 7 }", "var x: [..2]*u16\n x.push(&a)\n for (p, k) in (&mut l).zip(x) { k.* = 7 }",
-        "if let Some(k) = (&l).find(|q| q.* == 0) { print(\"{k.*}\") }", "for k in (&mut l).map(|q| if q.* == 0 { q } else { q + 9 }) { k.* = 7 }", "let k = (if a == 0 { &a + 500 } else { &a }).*", "let k = (0..2).fold(&a, |p, i| if p.* == 0 { p + 500 } else { p })",
-        "for k in (&l).map(|q| q + 9).map(|q| &q.*) { print(\"{k.*}\") }", "for k in (&mut l).map(|q| q + 500) {\n for n in (0..2).map(|i| k.*) { } }",
-        "if let Some(k) = may(&a) { k.* = 7 }", "let o = Some(&a)\n if let Some(k) = o { k.* = 7 }", "let o: Option<*S> = Some(&s)\n if let Some(k) = o { k.n = 7 }", "let o = Some(&l)\n if let Some(k) = o { for x in k.* { print(\"{x}\") } }", "let o = Some(&a)\n match o { Some(k) => k.* = 7\n None => {} }",
+        "var x: [..2]*S\n x.push((&s as *S) + 500)\n for k in x { k.n = 7 }", "for k in (&mut l).map(|q| (q as *u8) + 500) { k.* = 7 }", "let k = (0..2).map(|i| (&a as *u16) + 500).any(|k| k.* == 9)",
+        "let k = (0..2).map(|i| (&a as *u16) + 500).fold(0, |z, k| z + k.*)", "var x: [..2]*u16\n x.push(&a as *u16)\n for (p, k) in (&mut l).zip(x) { k.* = 7 }", "let k = (if a == 0 { (&a as *u16) + 500 } else { &a as *u16 }).*",
+        "if let Some(k) = may(&a as *u16) { k.* = 7 }", "let o = Some(&a as *u16)\n match o { Some(k) => k.* = 7\n None => {} }",
     ];
     let bad: Vec<String> = std::thread::scope(|s| {
         let all: Vec<_> = wrong.chunks(wrong.len().div_ceil(4)).map(|c| s.spawn(move || c.iter().filter_map(|b| {
             let src = format!("{head}{first} {b}\n}}\n");
             let ours = ku::front_for(&src, t).err().map(|e| format!("main.ku:{}: {}", e.line, e.msg));
             let own = with(&compiler().0, &[("main", &src)], 0).err();
-            let ok = |e: &Option<String>| e.as_ref().is_some_and(|e| e.contains("begins with unsafe"));
+            let ok = |e: &Option<String>| e.as_ref().is_some_and(|e| e.contains("only used in unsafe"));
             let same = ours.as_ref().zip(own.as_ref()).is_some_and(|(a, b)| a.split(' ').next() == b.split(' ').next());
-            let trusted = ku::front_for(&format!("unsafe\n{src}"), t).err();
+            let trusted = ku::front_for(&format!("{head}{first} unsafe {{ {b} }}\n}}\n"), t).err();
             (!ok(&ours) || !ok(&own) || !same || trusted.is_some()).then(|| format!("{ours:?} and {own:?}, unsafe: {trusted:?}\n{b}"))
         }).collect::<Vec<_>>())).collect();
         all.into_iter().flat_map(|h| h.join().unwrap()).collect()
@@ -3069,7 +3067,7 @@ var c: [3]u32 = [
     A,
     7,
 ]
-let d = "text"
+let d: []u8 = "text"
 var n: i32 = E
 var e: u16
 fn main() {

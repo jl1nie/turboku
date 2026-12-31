@@ -133,7 +133,6 @@ fn ty() {
             put.take()
             want('(')
             while lex.tok != ')' {
-                if eat('&') { eat(token.MUT) }
                 ty()
                 if !eat(',') { break }
             }
@@ -142,6 +141,11 @@ fn ty() {
         }
         '*' => {
             put.take()
+            ty()
+        }
+        '&' => {
+            put.take()
+            eat(token.MUT)
             ty()
         }
         '(' => {
@@ -218,7 +222,6 @@ pub fn head() {
         }
         fresh()
         want(':')
-        if eat('&') { eat(token.MUT) }
         ty()
         if !eat(',') { break }
     }
@@ -302,6 +305,10 @@ fn is_behind(t: u8) -> bool { return t == '.' || t == '[' || t == '(' || t == '?
 fn primary(all: bool) {
     let t = lex.tok
     let made = word(token.NEW)
+    if word(token.UNSAFE) {
+        opened(all)
+        return
+    }
     match t {
         token.NAME | token.NUM | token.STR | token.TRUE | token.FALSE | token.NULL => put.take()
         '(' => {
@@ -354,21 +361,25 @@ fn primary(all: bool) {
             ty()
             want(')')
         }
-        token.IF | token.MATCH | token.LOOP | '{' => {
-            let line = lex.line
-            let at = mem.n
-            busy = !whole(true)
-            began = line
-            if busy && !all { is_part() }
-            // It is a part of more: the next stage has to know that before it reads it.
-            if token.sign(lex.tok) != 18 || is_behind(lex.tok) {
-                front(at, '(')
-                put.b(')')
-            }
-        }
+        token.IF | token.MATCH | token.LOOP | '{' => opened(all)
         _ => fail(why.EXPECTED_AN_EXPRESSION, 0)
     }
     if made && lex.tok == token.NAME { put.take() }
+}
+// What begins with a word, or is a block, as a value.
+fn opened(all: bool) {
+    let line = lex.line
+    let at = mem.n
+    let bare = lex.tok == token.NAME
+    busy = !whole(true)
+    if bare && only { mem.made()[brace] = '(' }
+    began = line
+    if busy && !all { is_part() }
+    // It is a part of more: the next stage has to know that before it reads it.
+    if token.sign(lex.tok) != 18 || is_behind(lex.tok) {
+        front(at, '(')
+        put.b(')')
+    }
 }
 fn unary() {
     var all = alone
@@ -496,10 +507,22 @@ fn binding() {
         last(&p)
     } else if how == 1 { missing('(') }
 }
+var brace: usize                // where that of the last `unsafe` is
+var only: bool                  // all that is in it is a value, no word in front
 // Those that begin with a word and end with a block. Gives whether it is a value and nothing else.
 fn whole(valued: bool) -> bool {
     mem.deep()
     let t = lex.tok
+    if t == token.NAME {
+        lex.tok = token.BARE
+        put.take()
+        put.line()
+        let at = mem.n
+        let r = block(valued)
+        only = only && r
+        brace = at
+        return r
+    }
     if t == '{' { return block(valued) }
     var plain = false
     put.take()
@@ -557,9 +580,18 @@ fn stmt(valued: bool) -> bool {
     mem.deep()
     let t = lex.tok
     var plain = false
+    if word(token.UNSAFE) {
+        plain = whole(valued)
+        only = false
+        return plain
+    }
     match t {
         token.LET | token.VAR => binding()
-        token.IF | token.WHILE | token.LOOP | token.FOR | token.MATCH | '{' => return whole(valued)
+        token.IF | token.WHILE | token.LOOP | token.FOR | token.MATCH | '{' => {
+            plain = whole(valued)
+            only = false
+            return plain
+        }
         token.BREAK | token.RETURN | token.CONTINUE => {
             put.take()
             if t != token.CONTINUE && lex.tok != token.NL && lex.tok != '}' && lex.tok != ';' && lex.tok != ',' { value() }
@@ -578,5 +610,6 @@ fn stmt(valued: bool) -> bool {
         }
     }
     if lex.tok == token.NL || lex.tok == ';' { lines() } else if lex.tok != '}' && lex.tok != ',' { fail(why.EXPECTED_END_OF, 0) }
+    only = plain
     return plain
 }

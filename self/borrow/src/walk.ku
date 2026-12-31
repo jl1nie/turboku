@@ -244,7 +244,8 @@ fn holds(v: Shared<event.Var>) {
     if let Some(m) = mark[v.how >> 5] && let Some(f) = event.now { f.marks = Some(new event.Mark(f.marks, v, m.goes, if last_call == 0xffff { m.goes.drop } else { last_call }, lent_to)) }
 }
 
-fn views(t: u8) -> bool { return t & KIND == SLICE || t & (KIND | VIEWS) == MEMORY | VIEWS }
+// A slice, a reference, or what has one in it.
+fn views(t: u8) -> bool { return t & KIND == SLICE || t & (KIND | VIEWS) == MEMORY | VIEWS || t & (KIND | HALF) == PTR | HALF }
 fn pointer(t: u8) -> bool { return t & KIND == PTR }
 fn ref(t: u8) -> bool { return t & LED == LED }
 // Where a Shared of this type leads: to some node, and nobody knows which.
@@ -409,7 +410,6 @@ fn at(op: u8, part: u8) -> u8 {
             own_place(v, off - v.off, part, t, n)
             return t
         }
-        if event.is_raw(it.of) && !still { raw() }
         if part != 0 { it.part = part | it.part & event.DEEP }
         it.whole = false
         return t
@@ -445,7 +445,6 @@ fn has(v: Shared<event.Var>) {
         if v.of != this() { push(event.Root.Behind(v), event.WITHIN, event.LOOKS) }
     }
 }
-fn raw() { if !event.trusted { judge.here(judge.UNSAFE) } }
 fn in_room() -> bool {
     if let Room(_) = it.of { return true }
     return false
@@ -903,7 +902,7 @@ fn pair(t: u8) -> u8 {
     let op = load.byte()
     direct = false
     // A part of what a pointer leads to: nothing is read yet, but later nobody could tell.
-    if pointer(ex(op)) && !direct && op != STR && t & TO_READ == 0 { raw() }
+    ex(op)
     if how(t) == event.WRITES && !reading && source == LEND && let Some(v) = lent_in { foreign(v, true) }
     let s = solid
     let text = empty

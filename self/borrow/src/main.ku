@@ -192,7 +192,7 @@ fn heading() {
         }
     }
 }
-fn code() -> bool { return letter == 'F' || letter == 'U' || letter == 'L' }
+fn code() -> bool { return letter == 'F' || letter == 'U' || letter == 'L' || letter == 'V' }
 fn record() {
     if !code() {
         skip(letter)
@@ -208,7 +208,7 @@ fn record() {
     let to = mem.bytes(held)
     for i in 0..held { to[i] = names.text[i] }
     lines.name = to
-    fun(letter == 'U', id)
+    fun(letter == 'U' || letter == 'V', id)
 }
 fn skip(k: u8) {
     match k {
