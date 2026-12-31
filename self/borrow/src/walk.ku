@@ -1350,14 +1350,14 @@ fn cases() {
     meet(&w)
 }
 // Those from `last_` back to `was` come here. If they leave a turn early, they have not come by the
-// ends of the blocks in it.
+// ends of the blocks in it. What was there before the loop ended only where the function was left.
 fn over(last_: u16, was: u16, first: u16) {
     all_here(last_)
     if last_ == was { return }
     var i = event.count
     while i > first {
         i -= 1
-        if let Dead(v) = room.all()[i] { dead(v) }
+        if let Dead(v) = room.all()[i] && opened(v) == None { dead(v) }
     }
 }
 fn turns(op: u8) {

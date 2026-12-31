@@ -2085,3 +2085,24 @@ fn main() {
         print("{k[0]}")
     }
 }
+# 26.6 return で消えるのは、そこで抜けるときだけ。ループの後ろには、外の変数がまだある
+= s9 d9 ax
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("d{n} ")
+}
+fn see(f: &F) { print("s{f.n} ") }
+fn go() -> Option<u8> {
+    var v: Option<F> = Some(F(9))
+    if let Some(&mut x) = v {
+        loop { if x.n == 1 { return None }
+            break
+        }
+        see(&x)
+    }
+    return Some(0)
+}
+fn main() {
+    if let Some(n) = go() { print("a") }
+    print("x")
+}
