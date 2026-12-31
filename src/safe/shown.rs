@@ -14,11 +14,19 @@ use std::cell::RefCell;
 use std::fmt::Write;
 
 thread_local! { static OUT: RefCell<Option<String>> = const { RefCell::new(None) }; }
-/// All functions that this checks are shown.
+/// All functions that this checks are shown. One that is gone over again is shown as it was the last time.
 pub(crate) fn show<T>(f: impl FnOnce() -> T) -> (T, String) {
     OUT.set(Some(String::new()));
     let r = f();
-    (r, OUT.take().unwrap())
+    let mut all: Vec<(String, String)> = vec![];
+    for l in OUT.take().unwrap().lines() {
+        if l.starts_with("== ") {
+            all.retain(|f| f.0 != l);
+            all.push((l.to_string(), String::new()))
+        }
+        writeln!(all.last_mut().unwrap().1, "{l}").unwrap()
+    }
+    (r, all.into_iter().map(|f| f.1).collect())
 }
 pub(crate) fn wanted() -> bool {
     OUT.with_borrow(|o| o.is_some())
