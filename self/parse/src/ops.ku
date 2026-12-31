@@ -389,6 +389,7 @@ pub fn both(a: Shared<fr.Node>, b: Shared<fr.Node>) {
         make.expect(a, b.ty)
     } else { make.expect(b, a.ty) }
 }
+fn is_none(n: Shared<fr.Node>) -> bool { return n.op == fr.MAKE && fr.as_call(n).args == None }
 pub fn binary(op: u8, a: Shared<fr.Node>, b: Shared<fr.Node>) -> Shared<fr.Node> {
     mem.deep()
     if op == fr.LAND && (a.ty == fr.COND || b.ty == fr.COND) {
@@ -407,9 +408,12 @@ pub fn binary(op: u8, a: Shared<fr.Node>, b: Shared<fr.Node>) -> Shared<fr.Node>
         if k >= sy.ARR && k <= sy.STRUCT || k == sy.LIST { spot.bad(why.THIS_TYPE_CANNOT) }
         // There is no order but that of numbers and addresses.
         if op > fr.NE && !kinds.raw(a.ty) { make.integer(a) }
-        if op <= fr.NE && k == sy.PTR {
-            if a.op == fr.ADDR && b.op == fr.ADDR { spot.bad(why.COMPARES_PLACES) }
-            if sy.res(sy.to(make.typed(a))) == sy.U8 { spot.bad(why.COMPARES_TEXTS) }
+        if op <= fr.NE {
+            var t = make.typed(a)
+            if k == sy.PTR && a.op == fr.ADDR && b.op == fr.ADDR { spot.bad(why.COMPARES_PLACES) }
+            // With None it is asked if there is one.
+            if sy.niche(t) != 0 && !is_none(a) && !is_none(b) { t = sy.led }
+            if sy.k(t) == sy.PTR && sy.res(sy.to(t)) == sy.U8 { spot.bad(why.COMPARES_TEXTS) }
         }
         if k == sy.ENUM && sy.niche(a.ty) == 0 && sy.size(a.ty) != 1 { spot.bad(why.AN_ENUM_WITH) }
         return make.compare(op, a, b)

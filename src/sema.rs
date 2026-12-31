@@ -3007,8 +3007,11 @@ impl<'a> FnCx<'a> {
                 let (a, b) = (self.expr(a)?, self.expr(b)?);
                 let e = self.bin(*op, a, b, line)?;
                 if two
-                    && let TEK::Bin(_, a, _) = &e.k
-                    && matches!(self.res(&a.ty), Ty::Ptr(t) if self.res(&t) == Ty::U8)
+                    && let TEK::Bin(_, a, b) = &e.k
+                    && let t = self.res(&a.ty)
+                    && let none = [a, b].iter().any(|x| matches!(&x.k, TEK::Make(_, v) if v.is_empty()))
+                    && let t = if let (Ty::Enum(i, v), Some(n), false) = (&t, self.cx.niche(&t), none) { subst(&self.cx.enums[*i].variants[n].1[0], v) } else { t }
+                    && matches!(self.res(&t), Ty::Ptr(t) if self.res(&t) == Ty::U8)
                 {
                     return err(line, "this compares addresses, not texts; str.eq(a, b) looks at the bytes, and `as usize` behind both compares where they are");
                 }

@@ -487,6 +487,23 @@ fn main() {
     print("{c} {str.eq(str.from(a), str.from(b))} ")
     print("{a as usize == b as usize} {a as usize == a as usize}")
 }
+! 2 compare
+fn main() { let a: Option<*u8> = Some("on")
+ let b = a == Some("on") }
+! 4 compare
+enum M { No, At(*u8) }
+fn main() { let a = M.At("on")
+ let b = M.At("off")
+ let c = a != b }
+= true false false true
+enum M { No, At(*u8) }
+fn main() {
+    let a: Option<*u8> = Some("on")
+    let m = M.At("on")
+    let n: Option<*u16> = None
+    let b = a != None
+    print("{b} {a == None} {m == M.No} {n == n}")
+}
 # 7 &a == &b は中身ではなく番地を比べるので、誤り。番地は as usize で比べる
 ! 4 compare
 fn main() {

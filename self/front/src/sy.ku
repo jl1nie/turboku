@@ -274,6 +274,7 @@ pub fn sum(l: Option<Shared<Field>>, of: u8) -> u16 {
 }
 // An enum of two variants, one with a pointer or a function and one with nothing, is kept as
 // that pointer, or 0: gives PTR or FUN then.
+pub var led: u8                 // what is in it, after `niche` found one
 pub fn niche(x: u8) -> u8 {
     let t = res(x)
     if table.kind[t] != ENUM || is_node(t) { return 0 }
@@ -283,7 +284,8 @@ pub fn niche(x: u8) -> u8 {
     var l = values(a)
     if l == None { l = values(b) } else if values(b) != None { return 0 }
     let Some(f) = l else { return 0 }
-    let q = k(subst(f.ty, t))
+    led = res(subst(f.ty, t))
+    let q = k(led)
     if behind(b) != None || behind(f) != None || q != PTR && q != FUN { return 0 }
     return q
 }
