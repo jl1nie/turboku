@@ -1,0 +1,17 @@
+// Memory for texts that are put together: all of them stay.
+unsafe
+use con
+use os
+
+var all: [4000]u8
+var n: usize
+// So many bytes, which nobody else has.
+pub fn some(k: usize) -> []mut u8 from static {
+    if k > all.len - n {
+        con.write("the names are too long\n")
+        os.exit(1)
+    }
+    let p = (&all) as *u8 + n
+    n += k
+    return &mut p[0..k]
+}

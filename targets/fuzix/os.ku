@@ -2,8 +2,10 @@
 // Errors are its numbers too; `strerror` has words for the common ones.
 unsafe
 pub const ENOENT: u8 = 2
+pub const E2BIG: u8 = 7
 pub const EACCES: u8 = 13
 pub const EEXIST: u8 = 17
+pub const EINVAL: u8 = 22
 pub const ENOSPC: u8 = 28
 pub const ENAMETOOLONG: u8 = 37
 
@@ -157,10 +159,30 @@ pub fn getpid() -> u16 {
     if let Ok(n) = sys(18, 0, 0, 0) { return u16(n) }
     return 0
 }
-// Puts another program in the place of this one: `args` has what it is called first, and None
-// at its end. It only comes back when that cannot be done.
-pub fn execv(name: []u8, args: []Option<*u8>) -> Result<usize, u8> {
-    return named(23, name, (&args[0]) as usize, (&args[args.len - 1]) as usize)
+// Puts another program in the place of this one: `args` has what it is called first. It only comes
+// back when that cannot be done: E2BIG when there are more than 64, or more than 494 bytes with one
+// more for each; EINVAL when there is a 0 in one, which is where the other program would see its end.
+const ARGS: usize = 64
+const ROOM: usize = (ARGS + 1) * 2 + 494
+pub fn execv(name: []u8, args: [][]u8) -> Result<usize, u8> {
+    // Their addresses with a 0 behind them, and then their texts, each with a 0.
+    var room: [ROOM]u8
+    if args.len > ARGS { return Err(E2BIG) }
+    let list = (&room[0]) as *usize
+    var k = (args.len + 1) * 2
+    for (i, a) in args.enumerate() {
+        if a.len >= ROOM - k { return Err(E2BIG) }
+        list[i] = (&room[k]) as usize
+        for c in a {
+            if c == 0 { return Err(EINVAL) }
+            room[k] = c
+            k += 1
+        }
+        room[k] = 0
+        k += 1
+    }
+    list[args.len] = 0
+    return named(23, name, list as usize, (&list[args.len]) as usize)
 }
 // Ends the program here. From main, returning the number is enough.
 pub fn exit(code: u8) -> ! {
@@ -169,6 +191,7 @@ pub fn exit(code: u8) -> ! {
 pub fn strerror(e: u8) -> []u8 {
     match e {
         ENOENT => return "no such file"
+        E2BIG => return "that is too much to give to a program"
         EACCES => return "not allowed"
         EEXIST => return "it is there already"
         ENOSPC => return "the disk is full"

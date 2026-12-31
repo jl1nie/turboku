@@ -479,6 +479,7 @@ fn main() { let b = "on" != "on" }
 fn same(name: *u8, other: *u8) -> bool { return name == other }
 fn main() { }
 = true false false true
+unsafe
 use str
 fn main() {
     let a: *u8 = "on"

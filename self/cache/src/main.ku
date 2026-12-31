@@ -35,28 +35,24 @@ var head: [HEAD]u8
 var sum: [3]u16
 var path: [84]u8
 // Puts a name there; gives how long it is.
-fn kept(s: *u8) -> usize {
-    let t = str.from(s)
+fn kept(s: []u8) -> usize {
+    let t = s
     let n = min(t.len, 82)
     for (i, x) in t[..n].enumerate() { path[i] = x }
-    path[n] = 0
     return n
 }
 // The same as OUT.k2 with another end.
-fn named(out: *u8, end: []u8) -> *u8 {
+fn named(out: []u8, end: []u8) -> []u8 from static {
     let k = kept(out)
     if k < 3 { say.bad("ku-cache OUT.k2 -r or -w") }
     path[k - 2] = end[0]
-    path[k - 1] = 0
-    if end.len > 1 { path[k - 1] = end[1] }
-    path[k] = 0
-    return &path[0]
+    if end.len == 1 { return path[..k - 1] }
+    path[k - 1] = end[1]
+    return path[..k]
 }
 // Another ku-gen2 may translate in another way. The same sum as next.sum there, up to the same address.
-fn sum_up(me: *u8, end: u16) -> bool {
-    kept(me)
-    next.beside(&path[0], "ku-gen2")
-    if !files.open(&mut files.a, &path[0]) { return false }
+fn sum_up(me: []u8, end: u16) -> bool {
+    if !files.open(&mut files.a, next.beside(&mut path, me, "ku-gen2")) { return false }
     var x: u16 = 0
     var y: u16 = 0
     // Where it lies, from its first byte on, and what is left behind the 16 that do not count.
@@ -121,7 +117,7 @@ fn learn() {
     }
 }
 // Whether OUT.o was made with the same ku-gen2.
-fn is_ours(me: *u8) -> bool {
+fn is_ours(me: []u8) -> bool {
     make_head()
     for i in 0..5 { if files.byte(&mut files.b) != head[i] { return false } }
     let x = files.word(&mut files.b)
@@ -149,7 +145,7 @@ fn meet() -> bool {
     }
 }
 // OUT.o is open already.
-fn choose(out: *u8) -> bool {
+fn choose(out: []u8) -> bool {
     if !files.open(&mut files.a, named(out, "k2")) { say.bad("cannot open the file between the stages") }
     let count = begin(&mut files.a)
     names.start(count)
@@ -293,7 +289,7 @@ fn encode(end: u16, count: u16) {
     }
     files.put(0)
 }
-fn write(out: *u8) -> bool {
+fn write(out: []u8) -> bool {
     make_head()
     if !files.open(&mut files.a, named(out, "k2")) || !files.open(&mut files.b, named(out, "s")) { return false }
     let count = begin(&mut files.a)
@@ -351,14 +347,14 @@ fn write(out: *u8) -> bool {
     // Only now it is one.
     return files.finish(&head)
 }
-fn main(args: []mut *u8) -> u8 {
+fn main(args: []mut []u8) -> u8 {
     if args.len < 3 {
         con.write("ku-cache OUT.k2 -r or -w\n")
         return 1
     }
     mem.start(3840, 270)
     let out = args[1]
-    let how = str.from(args[2])
+    let how = args[2]
     let after = str.starts(how, "-w")
     if after {
         if !is_told(how) || !write(out) { files.remove(named(out, "o")) }

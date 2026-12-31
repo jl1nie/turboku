@@ -13,7 +13,7 @@ pub var count: u16
 var routines: [32][]u8
 pub var first: u16              // where the first function is
 // The names. The trees are only passed over.
-pub fn names(tree: *u8) {
+pub fn names(tree: []u8) {
     load.open(tree)
     count = load.word()
     all = table.room(usize(count))

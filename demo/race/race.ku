@@ -18,11 +18,8 @@ fn used() -> u32 {
 // How long it takes, in ticks of 1/50 s; what it writes goes to `said`.
 fn run(folder: []u8, name: []u8, said: &mut u32) -> Option<u32> {
     var path: [32]u8
-    let s = format(&mut path, "{folder}{name}")
-    path[s.len] = 0
-    var list: [2]Option<*u8>
-    list[0] = Some(&path[0])
-    list[1] = None
+    var list: [1][]u8
+    list[0] = format(&mut path, "{folder}{name}")
     let from = used()
     let Ok(c) = proc.listen(&list) else { return None }
     var buf: [128]u8

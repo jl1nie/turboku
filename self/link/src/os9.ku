@@ -3,7 +3,6 @@
 // That file is a module of OS-9: kur without its last three bytes, the program, the name of the
 // module, whose last letter has bit 7, and the check over all of it.
 use files
-use str
 
 var length: u16                 // of kur
 var size: u16                   // of the module
@@ -14,14 +13,14 @@ fn word(k: usize, v: u16) {
     h[k + 1] = u8(v)
 }
 // The name of the file without its folder.
-fn base(path: *u8) -> []u8 {
-    let s = str.from(path)
+fn base(path: []u8) -> []u8 {
+    let s = path
     var k = s.len
     while k != 0 && s[k - 1] != '/' { k -= 1 }
     return s[k..]
 }
 // Whether a program of n bytes that needs memory up to `last` can be in one file with this kur.
-pub fn fits(kur: *u8, path: *u8, n: u16, last: u16) -> bool {
+pub fn fits(kur: []u8, path: []u8, n: u16, last: u16) -> bool {
     files.open(&mut files.syms, kur, 0)
     for b in &mut h { b.* = files.get(&mut files.syms) }
     length = (u16(h[2]) << 8 | u16(h[3])) - 3
@@ -47,7 +46,7 @@ pub fn begin(n: u16) {
     files.close(&mut files.syms, "", 0)
 }
 // And behind it.
-pub fn end(path: *u8) {
+pub fn end(path: []u8) {
     let s = base(path)
     for i in 0..s.len - 1 { files.put(s[i]) }
     files.put(s[s.len - 1] | 0x80)

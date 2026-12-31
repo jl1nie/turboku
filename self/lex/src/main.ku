@@ -7,7 +7,6 @@
 // Behind the tokens come the files and the names, and where these start.
 use con
 use os
-use str
 use mem
 use next
 use save
@@ -85,7 +84,7 @@ fn told(n: u8) -> ! {
     form.begins()
     form.tell(n)
     con.putc('\n')
-    form.shown()
+    oops.finish()
 }
 // To its end: that of the line, or a ';'. Behind a type the next one may stand on its line.
 var wrong: usize                // the declaration at hand
@@ -299,7 +298,7 @@ fn circle() -> ! {
         if seen >> f & 1 != 0 { lex.bad("files cannot use each other in a circle") }
     }
 }
-fn main(args: []mut *u8) -> u8 {
+fn main(args: [][]u8) -> u8 {
     if args.len < 4 {
         con.write("ku-lex OUT MAIN FOLDER...\n")
         return 1
@@ -312,7 +311,7 @@ fn main(args: []mut *u8) -> u8 {
     oops.me = args[0]
     oops.out = args[1]
     put.number(names.intern("prelude"))
-    put.number(names.intern(str.from(args[2])))
+    put.number(names.intern(args[2]))
     save.open(args[1], 0)
     put.low = 6
     // Behind these: where the names are.

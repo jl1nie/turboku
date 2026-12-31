@@ -1,7 +1,6 @@
 // Files, folders and other programs by their names in the library.
 use os
 use proc
-use str
 
 fn say(what: []u8, r: Result<usize, u8>) {
     match r {
@@ -57,11 +56,10 @@ fn files() {
     say("remove", os.unlink("d/two"))
     say("remove", os.unlink("d/two"))
 }
-fn others(me: *u8) {
-    var list: [3]Option<*u8>
-    list[0] = Some(me)
-    list[1] = Some("child")
-    list[2] = None
+fn others(me: []u8) {
+    var list: [2][]u8
+    list[0] = me
+    list[1] = "child"
     let Ok(c) = proc.listen(&list) else { return }
     var b: [10]u8
     var n: usize = 0
@@ -71,7 +69,7 @@ fn others(me: *u8) {
     let Ok(d) = proc.start(&list) else { return }
     let g = proc.wait(d)
     print("{g.code}\n")
-    list[0] = Some("nothing")
+    list[0] = "nothing"
     let Ok(h) = proc.listen(&list) else { return }
     let Ok(k) = proc.read(&h, &mut b) else { return }
     print("{b[..k]} {proc.wait(h).code}\n")
@@ -87,20 +85,19 @@ fn into_a_file() {
     say("executable", os.chmod("said", 0x1ed))
     say("executable", os.chmod("missing", 0x1ed))
 }
-fn main(args: []*u8) -> u8 {
+fn main(args: [][]u8) -> u8 {
     if args.len == 2 {
         print("the child says this\n")
         return 5
     }
     if args.len == 3 {
         // Becomes the child.
-        var list: [3]Option<*u8>
-        list[0] = Some("nothing")
-        list[1] = Some("child")
-        list[2] = None
+        var list: [2][]u8
+        list[0] = "nothing"
+        list[1] = "child"
         say("exec", os.execv("nothing", &list))
-        list[0] = Some(args[0])
-        let _ = os.execv(str.from(args[0]), &list)
+        list[0] = args[0]
+        let _ = os.execv(args[0], &list)
         return 9
     }
     files()

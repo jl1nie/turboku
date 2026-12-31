@@ -54,6 +54,7 @@ fn address(w: u16) -> u16 {
 fn too_much() -> ! { bad("the program needs too much memory") }
 var main_: u16 = 0xffff
 var gives: bool                 // it has a result
+var gets: bool                  // arguments
 fn record_all() -> u16 {
     let start = ORG + parts.length(0)
     var r: u8 = 0
@@ -92,7 +93,8 @@ fn record_all() -> u16 {
             'L' => {}               // of ku-list
             'M' => {
                 main_ = a
-                gives = b != 0
+                gives = b & 1 != 0
+                gets = b & 2 != 0
             }
             'E' => return a + start
             _ => bad("the file with the symbols is damaged")
@@ -124,14 +126,14 @@ fn functions() {
     }
 }
 // What the stages have left for each other.
-fn clean(name: *u8) {
+fn clean(name: []u8) {
     files.remove(name, 'j', 0)
     files.remove(name, 'k', 0)
     files.remove(name, 'k', '1')
     files.remove(name, 'k', '2')
 }
 // What the symbols are. Gives where the code of the functions ends.
-fn sizes(name: *u8) -> u16 {
+fn sizes(name: []u8) -> u16 {
     files.open(&mut files.syms, name, 's')
     files.get(&mut files.syms)
     symbols = files.word(&mut files.syms)
@@ -163,13 +165,13 @@ fn done(size: u16, last: u16, one: bool, wanted: bool) {
     } else if wanted { con.write("; too big for one file with kur") }
     con.write("\n")
 }
-fn main(args: []*u8) -> u8 {
+fn main(args: [][]u8) -> u8 {
     if args.len < 3 {
         con.write("ku-link OUT PARTS [-] [-m KUR] [CODE]\n")
         return 1
     }
     let name = args[1]
-    if str.eq(str.from(args[2]), "-") {
+    if str.eq(args[2], "-") {
         // Nothing was made: it was only checked.
         clean(name)
         con.write("no mistakes\n")
@@ -178,17 +180,18 @@ fn main(args: []*u8) -> u8 {
     mem.start(3840, 270)
     parts.load(args[2])
     var tidy = false
-    var kur: Option<*u8> = None
+    var kur: []u8 = ""
     var i: usize = 3
     while i < args.len {
-        let a = str.from(args[i])
+        let a = args[i]
         if str.eq(a, "-m") && i + 1 < args.len {
             i += 1
-            kur = Some(args[i])
+            kur = args[i]
         } else if str.eq(a, "-") { tidy = true } else { ahead.load(args[i]) }
         i += 1
     }
     let end = sizes(name)
+    if gets { parts.find("args") }
     // Where everything is: the code of functions, the parts, variables without a value.
     files.open(&mut files.code, name, 't')
     files.open(&mut files.refs, name, 'r')
@@ -210,10 +213,11 @@ fn main(args: []*u8) -> u8 {
     header(size)
     let entry = address(main_)
     var one = false
-    if let Some(k) = kur { one = os9.fits(k, name, size, last) }
+    if kur.len != 0 { one = os9.fits(kur, name, size, last) }
     files.create(name)
     if one { os9.begin(size) }
-    parts.write(0, entry)
+    // What makes the arguments goes first.
+    parts.write(0, if gets { parts.place[parts.find("args")] } else { entry })
     functions()
     for j in 1..parts.count { if parts.need[j] { parts.write(j, entry) } }
     ahead.write()
@@ -221,10 +225,10 @@ fn main(args: []*u8) -> u8 {
     if one { os9.end(name) }
     files.flush()
     files.close(&mut files.out, name, 0)
-    let _ = os.chmod(str.from(name), 0x1ed)
+    let _ = os.chmod(name, 0x1ed)
     files.close(&mut files.code, name, 't')
     files.close(&mut files.refs, name, 'r')
     if tidy { clean(name) }
-    done(size, last, one, kur != None)
+    done(size, last, one, kur.len != 0)
     return 0
 }

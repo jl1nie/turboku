@@ -5,7 +5,6 @@ use con
 use long
 use token
 use names
-use str
 
 let given: []u8 = "? min max abs panic assert replace len main _ prelude bool u8 i8 u16 i16 u32 i32 Option next push pop clear map filter enumerate zip rev step_by follow sum count fold any all find position con fmt putc str putn write digits long yes one from "
 let more: []u8 = "fill add end Error failed drop unsafe static new Shared usize ref "
@@ -35,7 +34,7 @@ pub fn name_of(f: u8) -> []u8 {
     return ""
 }
 pub var file: u8                // the one being read
-pub var dirs: []*u8
+pub var dirs: [][]u8
 // The first files stay open for the second time, as opening one costs a lot. Those behind them
 // take turns in the last place: only so many can be open.
 const HELD: u8 = 8
@@ -50,7 +49,6 @@ fn put(s: []u8) {
             plen += 1
         }
     }
-    path[plen] = 0
 }
 var place_of: [token.FILES]u8     // the folder in which it is
 // Each file is read twice; only the first time is it looked for.
@@ -75,9 +73,9 @@ pub fn open(f: u8, first: bool) {
 }
 // After the second time: what comes behind this stage has no use for it.
 pub fn close(f: u8) { sources[slot(f)] = None }
-fn in_(d: *u8, f: u8) -> Result<os.File, u8> {
+fn in_(d: []u8, f: u8) -> Result<os.File, u8> {
     plen = 0
-    put(str.from(d))
+    put(d)
     put("/")
     put(name_of(f))
     put(".ku")

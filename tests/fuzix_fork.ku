@@ -13,7 +13,7 @@ fn call(n: u16, a: usize, b: usize, c: usize) -> usize {
 }
 var ends: [2]u16
 var buf: [20]u8
-fn main(args: []*u8) -> u8 {
+fn main(args: [][]u8) -> u8 {
     if args.len == 2 {
         print("in the other program\n")
         return 7
@@ -41,9 +41,9 @@ fn main(args: []*u8) -> u8 {
     print("{n} bytes, sum {sum}, {who == kid}, {how:X}\n")
     if call(32, 0, 0, 0) == 0 {
         var list: [3]Option<*u8>
-        list[0] = Some(args[0])
+        list[0] = Some(&args[0][0])
         list[1] = Some("x")
-        call(23, args[0] as usize, (&list) as usize, (&list[2]) as usize)
+        call(23, (&args[0][0]) as usize, (&list) as usize, (&list[2]) as usize)
     }
     call(55, 0xffff, (&how) as usize, 0)
     print("it gave {how >> 8}\n")

@@ -19,7 +19,7 @@ fn number(p: usize) -> u16 { return u16(data[p]) << 8 | u16(data[p + 1]) }
 // Where the next one begins.
 fn behind(p: usize) -> usize { return p + usize(number(p)) + usize(data[p + 2]) * 3 + 3 }
 pub fn length(i: u8) -> u16 { return number(parts[i]) }
-pub fn load(name: *u8) {
+pub fn load(name: []u8) {
     files.open(&mut files.code, name, 0)
     let size: usize = 8000
     data = mem.bytes(size)

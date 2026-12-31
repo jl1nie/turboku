@@ -8,7 +8,6 @@
 use con
 use mem
 use say
-use str
 use next
 use lex
 use spot
@@ -62,7 +61,7 @@ fn all_used(last: u16) {
         } else { raw.known('G', s) }
     }
 }
-fn main(args: []mut *u8) -> u8 {
+fn main(args: [][]u8) -> u8 {
     if args.len < 5 {
         con.write("ku-parse IN TOKENS OUT SAID [-c]\n")
         return 1
@@ -96,7 +95,7 @@ fn main(args: []mut *u8) -> u8 {
     // Behind a mistake it goes on from here.
     // The first function in the file has to be main, so the first turn begins behind it.
     if args.len > 5 {
-        let a = str.from(args[5])
+        let a = args[5]
         if a.len > 1 && a[1] == 'c' { whole = 2 }
     }
     let next_ = 5 + usize(whole) / 2

@@ -23,7 +23,7 @@ fn look(first: Option<*Name>, s: []u8) -> Option<*Name> {
     return rest
 }
 // The name with this text.
-pub fn find(t: &Names, s: []u8) -> Option<*Name> { return look(place(&t, s).*, s) }
+pub unsafe fn find(t: &Names, s: []u8) -> Option<*Name> { return look(place(&t, s).*, s) }
 // The same, put in with value 0 if it is new. None when the memory is used up.
 pub unsafe fn put(t: &mut Names, s: []u8) -> Option<*Name> {
     let at = place(&t, s)

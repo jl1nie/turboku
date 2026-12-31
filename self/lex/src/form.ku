@@ -12,7 +12,6 @@ use lex
 use token
 use why
 use oops
-use next
 use put
 
 var start: usize                // where the function begins that is read
@@ -51,7 +50,7 @@ pub fn say() -> ! {
         }
         con.putc('\n')
     }
-    shown()
+    oops.finish()
 }
 // One goes into the file that would be the output: ku-list has the texts and shows them.
 pub fn begins() { oops.begin() }
@@ -59,11 +58,6 @@ pub fn tell(n: u8) {
     lex.place()
     con.putc(1)
     con.putc(n + 1)
-}
-pub fn shown() -> ! {
-    // The name of this program is too short to be changed where it is.
-    oops.me = next.roomy(oops.me)
-    oops.finish()
 }
 fn eat(t: u8) -> bool {
     if lex.tok != t { return false }

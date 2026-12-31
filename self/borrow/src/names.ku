@@ -3,7 +3,6 @@ use con
 use os
 use disk
 use say
-use str
 
 pub var text: [128]u8           // that of the function or variable at hand
 var file: Option<os.File>
@@ -21,8 +20,8 @@ fn past(size: u16) {
     disk.read(&mut file, &mut n)
     texts += u32(u16(n[0]) * size + 1)
 }
-pub fn start(path: *u8) {
-    file = disk.open(str.from(path))
+pub fn start(path: []u8) {
+    file = disk.open(path)
     word()
     texts = u32(word()) << 16
     texts |= u32(word())

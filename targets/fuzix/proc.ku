@@ -1,7 +1,6 @@
-// Other programs. `args` has the name of the program first, and None at its end.
+// Other programs. `args` has the name of the program first; see os.execv for how much there may be.
 unsafe
 use os
-use str
 
 const FORK: u16 = 32
 const SIGNAL: u16 = 35
@@ -17,12 +16,13 @@ pub own struct Child { id: u16, from: u8, to: u8 } drop wait
 pub struct End { code: u8, signal: u8 }
 fn close(fd: u16) { let _ = os.sys(2, usize(fd), 0, 0) }
 // Starts one that uses the screen and the keys of this one.
-pub fn start(args: []Option<*u8>) -> Result<Child, u8> { return begin(args, false, false) }
+pub fn start(args: [][]u8) -> Result<Child, u8> { return begin(args, false, false) }
 // Starts one whose output comes to read().
-pub fn listen(args: []Option<*u8>) -> Result<Child, u8> { return begin(args, true, false) }
+pub fn listen(args: [][]u8) -> Result<Child, u8> { return begin(args, true, false) }
 // Starts one that also gets at 3 what tell() writes. Its end comes when nobody can tell any more.
-pub fn guide(args: []Option<*u8>) -> Result<Child, u8> { return begin(args, true, true) }
-fn begin(args: []Option<*u8>, listens: bool, tells: bool) -> Result<Child, u8> {
+pub fn guide(args: [][]u8) -> Result<Child, u8> { return begin(args, true, true) }
+fn begin(args: [][]u8, listens: bool, tells: bool) -> Result<Child, u8> {
+    if args.len == 0 { return Err(os.EINVAL) }
     var ends: [2]u16
     if listens { if let Err(e) = os.sys(PIPE, (&ends) as usize, 0, 0) { return Err(e) } }
     var more: [2]u16
@@ -65,7 +65,7 @@ fn begin(args: []Option<*u8>, listens: bool, tells: bool) -> Result<Child, u8> {
                 close(more[0])
             }
         }
-        if let Some(p) = args[0] { let _ = os.execv(str.from(p), args) }
+        let _ = os.execv(args[0], args)
         let e = os.stderr()
         let _ = os.write(&e, "cannot start it\n")
         let _ = os.close(e)

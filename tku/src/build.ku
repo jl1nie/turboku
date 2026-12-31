@@ -11,7 +11,7 @@ use str
 use stops
 
 pub const PATH: usize = 64
-pub var home: *u8 = "/usr/lib/ku"
+pub var home: []u8 = "/usr/lib/ku"
 pub var primary: [PATH]u8       // compiled in place of what is in the window
 pub var args: [PATH]u8
 pub var level: u8
@@ -93,31 +93,27 @@ pub fn source() -> []u8 {
 var where: [400]u8
 var known: usize
 fn learn() -> bool {
-    var list: [6]Option<*u8>
-    list[0] = Some("-p")
+    var list: [1][]u8
+    list[0] = "-p"
     known = 0
     let Ok(c) = start_ku(&list, 1) else { return false }
     while known < where.len && let Ok(n) = proc.read(&c, &mut where[known..]) && n != 0 { known += n }
     return proc.wait(c).code == 0
 }
 // Runs ku with these, the folder of the compiler and the source.
-fn start_ku(list: []Option<*u8>, from: usize) -> Result<proc.Child, u8> {
+fn start_ku(list: [][]u8, from: usize) -> Result<proc.Child, u8> {
     var ku: [PATH]u8
-    format(&mut ku, "{home}/ku")
-    var file: [PATH]u8
-    format(&mut file, "{source()}")
-    var all: [12]Option<*u8>
-    all[0] = Some(&ku[0])
+    var all: [12][]u8
+    all[0] = format(&mut ku, "{home}/ku")
     var n: usize = 1
     for i in 0..from {
         all[n] = list[i]
         n += 1
     }
-    all[n] = Some("-L")
-    all[n + 1] = Some(home)
-    all[n + 2] = Some(&file[0])
-    all[n + 3] = None
-    return proc.listen(all[..n + 4])
+    all[n] = "-L"
+    all[n + 1] = home
+    all[n + 2] = source()
+    return proc.listen(all[..n + 3])
 }
 // Line k of what is known.
 fn line(k: u8) -> []u8 {
@@ -176,22 +172,20 @@ fn ask(s: []u8) -> Result<proc.Child, u8> {
     }
     show()
     var how: [4]u8
-    format(&mut how, "-O{level}")
-    var list: [6]Option<*u8>
-    list[0] = Some(&how[0])
+    var list: [6][]u8
+    list[0] = format(&mut how, "-O{level}")
     var n: usize = 1
     if alone {
-        list[1] = Some("-k")
+        list[1] = "-k"
         n = 2
     }
     if listed || debug {
-        list[n] = Some("-S")
+        list[n] = "-S"
         n += 1
     }
     if !str.eq(s, ".") {
-        program()
-        list[n] = Some("-o")
-        list[n + 1] = Some(&out[0])
+        list[n] = "-o"
+        list[n + 1] = program()
         n += 2
     }
     return start_ku(&list, n)
@@ -264,42 +258,41 @@ pub fn replay() {
     if full { tty.write(kept[at..]) }
     tty.write(kept[..at])
 }
+// The next of its arguments, from i on: empty when there is no more.
+fn given(i: &mut usize) -> []u8 from static {
+    while i < args.len && args[i] == ' ' { i += 1 }
+    let from = i
+    while i < args.len && args[i] != ' ' && args[i] != 0 { i += 1 }
+    return args[from..i]
+}
 // Starts the program with its arguments.
 fn start_it(guided: bool) -> Result<proc.Child, u8> {
     var path: [PATH]u8
-    format(&mut path, "./{program()}")
-    var words: [PATH]u8
-    var list: [14]Option<*u8>
+    let name = format(&mut path, "./{program()}")
+    var list: [14][]u8
     var n: usize = 0
     // The program that watches it, and where the statements are.
     var guide: [PATH]u8
     var table: [PATH + 4]u8
     if guided {
-        list[0] = Some(&guide[0])
-        list[1] = Some(&table[0])
-        format(&mut guide, "{home}/ku-debug")
-        format(&mut table, "{program()}.dbg")
+        list[0] = format(&mut guide, "{home}/ku-debug")
+        list[1] = format(&mut table, "{program()}.dbg")
         n = 2
     }
-    list[n] = Some(&path[0])
+    list[n] = name
     n += 1
-    let most = n + 10
-    var inside = false
-    for i in 0..str.until(&args, 0).len {
-        let c = args[i]
-        words[i] = c
-        words[i + 1] = 0
-        if c == ' ' { words[i] = 0 } else if !inside && n < most {
-            list[n] = Some(&words[i])
-            n += 1
-        }
-        inside = c != ' '
+    // Where the next of its arguments begins, up to ten.
+    var i: usize = 0
+    for k in 0..10 {
+        let word = given(&mut i)
+        if word.len == 0 { break }
+        list[n] = word
+        n += 1
     }
-    list[n] = None
     at = 0
     full = false
-    if guided { return proc.guide(list[..n + 1]) }
-    return proc.listen(list[..n + 1])
+    if guided { return proc.guide(list[..n]) }
+    return proc.listen(list[..n])
 }
 pub fn run() {
     term.end()

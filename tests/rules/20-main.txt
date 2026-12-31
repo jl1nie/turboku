@@ -1,0 +1,52 @@
+# 20.1 `main` の引数は `[][]u8`。グローバル変数にしまえる
+= [][]
+use con
+var last: []u8
+var all: [][]u8
+fn main(args: [][]u8) {
+    all = args
+    if args.len > 1 { last = args[1] }
+    print("[{last}]")
+    if all.len == args.len { print("[]") }
+}
+= 0
+var last: []u8
+fn main(args: [][]u8) -> Result<u8, Error> {
+    if args.len > 1 { last = args[1] }
+    print("{last.len}")
+    return Ok(0)
+}
+! 1 main
+fn main(args: []*u8) { }
+! 1 main
+fn main(args: [][]mut u8) { }
+! 1 main
+fn main(args: []u8) { }
+
+# 20.2 `main` を呼ぶのはシステムだけ。呼ぶことも、値として使うこともできない
+! 10 main
+var last: []u8
+fn main(args: [][]u8) {
+    if last.len != 0 { return }
+    if args.len > 0 { last = args[0] }
+    f()
+}
+fn f() { var l: [2]u8
+    var all: [1][]u8
+    all[0] = l[..]
+    main(all[..]) }
+! 1 main
+fn main() { main() }
+! 1 main
+fn main() { let f = main }
+! 1 main
+let all: [1]fn() = [main]
+fn main() { }
+! 2 main
+fn go(f: &fn()) { f() }
+fn main() { go(|| main()) }
+! 2 main
+fn go(f: fn()) { f() }
+fn main() { go(main) }
+! 1 main
+fn main() -> Result<u8, Error> { return main() }

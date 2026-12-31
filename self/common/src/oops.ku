@@ -2,25 +2,24 @@
 // At the end ku-list shows them in order; some are only the number of a text it has.
 use con
 use os
-use str
 use say
 use catch
 use next
 
 pub var count: u8
 pub var caught: bool            // main goes on with the next function
-pub var me: *u8 = ""            // the path of this stage
-pub var out: *u8 = ""
+pub var me: []u8 = ""            // the path of this stage
+pub var out: []u8 = ""
 // One begins.
 pub fn begin() {
     if count == 0 {
-        if let Ok(f) = os.creat(str.from(out)) { say.into(&f) }
+        if let Ok(f) = os.creat(out) { say.into(&f) }
     }
 }
 // Some are there already, from the stage before.
 pub fn more(n: u8) {
     count = n
-    if n != 0 && let Ok(f) = os.open(str.from(out), os.APPEND) { say.into(&f) }
+    if n != 0 && let Ok(f) = os.open(out, os.APPEND) { say.into(&f) }
 }
 pub fn end() -> ! {
     con.putc('\n')
@@ -34,14 +33,12 @@ pub fn again() -> ! {
     finish()
 }
 pub fn finish() -> ! {
-    // Its name is no longer than that of this one: see form.ku in ku-lex.
-    next.beside(me, "ku-list")
-    var args: [4]Option<*u8>
-    args[0] = Some(me)
-    args[1] = Some("-e")
-    args[2] = Some(out)
-    args[3] = None
+    var args: [5][]u8
+    args[0] = me
+    args[1] = "--"
+    args[2] = "*list"
+    args[3] = "-e"
+    args[4] = out
     say.restore()
-    let _ = os.execv(str.from(me), &args)
-    say.bad("cannot start ku-list")
+    next.go(&args, 1)
 }

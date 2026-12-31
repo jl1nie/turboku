@@ -22,7 +22,7 @@ fn data(sym: u16) {
     }
     out.finish(sym)
 }
-fn main(args: []mut *u8) -> u8 {
+fn main(args: [][]u8) -> u8 {
     if args.len < 3 {
         con.write("ku-gen IN OUT\n")
         return 1
@@ -32,7 +32,7 @@ fn main(args: []mut *u8) -> u8 {
     let n = load.word()
     obj.start(args[2], n)
     var main: u16 = 0xffff
-    var gives = false
+    var how: u16 = 0
     loop {
         let k = load.byte()
         if k == 0 { break }
@@ -63,7 +63,7 @@ fn main(args: []mut *u8) -> u8 {
             'F' => {
                 if str.eq(name, "main") { main = sym }
                 let body = fun.function()
-                if main == sym { gives = fun.ret & 7 != 0 }
+                if main == sym { how = u16(fun.ret & 7 != 0) | u16(fun.params != None) << 1 }
                 gen.function(sym, body)
             }
             _ => say.bad("the file between the stages is damaged")
@@ -72,7 +72,7 @@ fn main(args: []mut *u8) -> u8 {
     }
     load.close()
     if main == 0xffff { say.bad("there is no fn main") }
-    obj.end(main, gives)
+    obj.end(main, how)
     if next.at(args, 3) { next.go(args, 3) }
     con.putn(u16(mem.least))
     con.write(" bytes of the last stage were free\n")

@@ -2,7 +2,6 @@
 use disk
 use os
 use say
-use str
 
 // at: how far it was read; n bytes of that are in memory, and k of these were taken.
 pub struct File { file: Option<os.File>, at: u16, n: usize, k: usize, buf: [256]u8 }
@@ -12,8 +11,8 @@ pub var syms: File
 pub var more: File               // the library
 pub var out: File
 var path: [84]u8
-fn set_path(name: *u8, end: u8) -> u8 {
-    let s = str.from(name)
+fn set_path(name: []u8, end: u8) -> u8 {
+    let s = name
     var k = u8(min(s.len, 80))
     for i in 0..k { path[i] = s[i] }
     if end != 0 {
@@ -24,7 +23,7 @@ fn set_path(name: *u8, end: u8) -> u8 {
     path[k] = 0
     return k
 }
-pub fn open(f: &mut File, name: *u8, end: u8) {
+pub fn open(f: &mut File, name: []u8, end: u8) {
     let k = set_path(name, end)
     f.at = 0
     f.n = 0
@@ -115,13 +114,13 @@ pub fn checked() {
     put(~c1)
     put(~c2)
 }
-pub fn remove(name: *u8, end: u8, more: u8) {
+pub fn remove(name: []u8, end: u8, more: u8) {
     let k = usize(set_path(name, end))
     path[k] = more
     let _ = os.unlink(path[..k + usize(more != 0)])
 }
-pub fn close(f: &mut File, name: *u8, end: u8) {
+pub fn close(f: &mut File, name: []u8, end: u8) {
     f.file = None
     if end != 0 { remove(name, end, 0) }
 }
-pub fn create(name: *u8) { out.file = disk.create(str.from(name)) }
+pub fn create(name: []u8) { out.file = disk.create(name) }

@@ -7,7 +7,6 @@ use mem
 use token
 use why
 use say
-use str
 use oops
 use spot
 use sy
@@ -62,12 +61,12 @@ pub fn seek(f: u8, pos: u16) {
     at = start + (pos - base - u16(start as usize))
 }
 pub fn tables() -> []mut spot.Table from static { return &mut spot.all.tables[0..spot.all.parts] }
-pub fn open(path: *u8) {
-    let Ok(f) = os.open(str.from(path), os.READ) else { say.bad("cannot open the tokens") }
+pub fn open(path: []u8) {
+    let Ok(f) = os.open(path, os.READ) else { say.bad("cannot open the tokens") }
     spot.tokens = Some(f)
     held = sy.NOWHERE
 }
-pub fn start(path: *u8) {
+pub fn start(path: []u8) {
     open(path)
     word()
     spot.all.text_at = long_()

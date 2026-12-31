@@ -1,7 +1,6 @@
 // The first half of this stage: trees with types, from what ku-parse had in memory.
 use mem
 use say
-use str
 use os
 use load
 use file
@@ -56,9 +55,9 @@ fn first() {
     }
 }
 var used: u16                   // the number of symbols before those that only unused functions have
-pub fn make(from: *u8, tokens: *u8, to: *u8) {
+pub fn make(from: []u8, tokens: []u8, to: []u8) {
     // Only for the texts of names.
-    let Ok(f) = os.open(str.from(tokens), os.READ) else { say.bad("cannot open the tokens") }
+    let Ok(f) = os.open(tokens, os.READ) else { say.bad("cannot open the tokens") }
     spot.tokens = Some(f)
     load.open(from)
     let high = load.word()
@@ -108,7 +107,7 @@ pub fn make(from: *u8, tokens: *u8, to: *u8) {
             _ => put.function(s, body)
         }
     }
-    let _ = os.unlink(str.from(from))
+    let _ = os.unlink(from)
     if oops.count != 0 { oops.finish() }
     file.byte(0)
     file.closes(file.ids, used, 4)

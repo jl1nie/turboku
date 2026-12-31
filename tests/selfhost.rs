@@ -2275,9 +2275,9 @@ fn ranges_agree(from: u64, program: fn(u64) -> String) {
 #[test]
 fn the_form_of_main() {
     for (head, good) in [
-        ("main()", true), ("main() -> u8", true), ("main(args: []*u8)", true), ("main(args: []*u8) -> u8", true), ("main(args: []*u8) -> Result<u8, Error>", true),
-        ("main(n: u16)", false), ("main() -> u16", false), ("main() -> bool", false), ("main(args: []u8)", false), ("main(args: []*u16)", false), ("main(args: *u8)", false),
-        ("main(args: []*u8, n: u8)", false), ("main(a: u8, b: []*u8)", false), ("main(args: []*u8) -> i8", false), ("main(n: u8) -> Result<u8, Error>", false), ("main() -> Result<u16, Error>", false),
+        ("main()", true), ("main() -> u8", true), ("main(args: [][]u8)", true), ("main(args: [][]u8) -> u8", true), ("main(args: [][]u8) -> Result<u8, Error>", true),
+        ("main(n: u16)", false), ("main() -> u16", false), ("main() -> bool", false), ("main(args: []u8)", false), ("main(args: []*u8)", false), ("main(args: []*u16)", false), ("main(args: *u8)", false),
+        ("main(args: [][]u8, n: u8)", false), ("main(a: u8, b: [][]u8)", false), ("main(args: [][]u8) -> i8", false), ("main(n: u8) -> Result<u8, Error>", false), ("main() -> Result<u16, Error>", false),
     ] {
         let src = format!("\nfn {head} {{ {} }}\n", if head.contains("Result") { "return Ok(0)" } else if head.contains("bool") { "return true" } else if head.contains("->") { "return 0" } else { "" });
         let r = ku::compile_for(&src, &small(), project::target("fuzix").unwrap());

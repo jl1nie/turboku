@@ -5,7 +5,6 @@ use mem
 use put
 use image
 use os
-use str
 use disk
 use say
 
@@ -24,13 +23,13 @@ var step: u8
 var from: usize                   // where those begin that are here
 var gone: usize                   // how many bytes there are in the file
 var file: Option<os.File>
-var path: *u8 = ""              // its name; without one all stay here
+pub var path: []u8 = ""              // its name; without one all stay here
 var most: usize                   // of bytes that wait here
 fn send() {
     let n = mem.here() - from
     // In the end it has to fit in here.
     if gone > 0x7fff { say.bad("out of memory") }
-    if gone == 0 { file = disk.create(str.from(path)) }
+    if gone == 0 { file = disk.create(path) }
     disk.send(&mut file, mem.since(from))
     mem.give(n)
     gone += n
@@ -47,10 +46,10 @@ pub fn all(bottom: usize) {
             mem.give(from - bottom)
             from = mem.here()
         }
-        file = disk.open(str.from(path))
+        file = disk.open(path)
         if disk.read(&mut file, mem.bytes(gone)) != gone { say.bad("the file between the stages is damaged") }
         file = None
-        let _ = os.unlink(str.from(path))
+        let _ = os.unlink(path)
     }
     let end = mem.here()
     mem.bytes(2)
@@ -75,9 +74,8 @@ fn set(id: u16, bit: u8) -> bool {
 }
 var values: Option<Shared<Node>>       // functions that are used as values
 var ids: u16                    // of functions and globals
-pub fn start(n: u16, to: *u8) {
-    path = to
-    most = if str.from(to).len == 0 { 0xffff } else { 512 }
+pub fn start(n: u16) {
+    most = if path.len == 0 { 0xffff } else { 512 }
     ids = n
     seen = mem.bytes(usize(ids))
     for x in &mut seen { x.* = 0 }
@@ -298,7 +296,7 @@ fn stays(x: Shared<Look>) {
 // ---- for the library that is made ahead ----
 // All of this for ku-pack, which knows the names: the words, for each of the first n symbols the number
 // of its first one, with the upper bit when it is used as a value, and n.
-pub fn write(to: *u8, n: u16) {
+pub fn write(to: []u8, n: u16) {
     let at = mem.here()
     mem.bytes(usize(n) * 2 + 2)
     let w = mem.words(at)
@@ -309,7 +307,7 @@ pub fn write(to: *u8, n: u16) {
         w[i] = x
     }
     w[n] = n
-    file = disk.create(str.from(to))
+    file = disk.create(to)
     disk.send(&mut file, mem.since(from))
     file = None
 }

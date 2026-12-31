@@ -6,7 +6,6 @@
 // reversi.b09 does the second in BASIC09, with the same moves.
 use con
 use os
-use str
 use term
 use tty
 
@@ -326,9 +325,9 @@ fn play() {
         }
     }
 }
-fn main(args: []*u8) -> u8 {
+fn main(args: [][]u8) -> u8 {
     if args.len == 3 {
-        itself(number(str.from(args[1])), number(str.from(args[2])))
+        itself(number(args[1]), number(args[2]))
         return 0
     }
     if let Err(_) = tty.start() {

@@ -84,13 +84,12 @@ fn texts() -> Result<u16, u8> {
     return Ok(0)
 }
 fn children() -> Result<u16, u8> {
-    var list: [4]Option<*u8>
-    list[0] = Some("hello")
-    list[1] = None
-    let c = proc.start(list[..2])?
+    var list: [1][]u8
+    list[0] = "hello"
+    let c = proc.start(&list)?
     let e = proc.wait(c)
     print("code {e.code} signal {e.signal}\n")
-    let l = proc.listen(list[..2])?
+    let l = proc.listen(&list)?
     var t: [64]u8
     var all: usize = 0
     loop {
@@ -100,14 +99,14 @@ fn children() -> Result<u16, u8> {
     }
     let g = proc.wait(l)
     print("heard {all} bytes, code {g.code}\n")
-    list[0] = Some("nobody")
-    let x = proc.wait(proc.start(list[..2])?)
+    list[0] = "nobody"
+    let x = proc.wait(proc.start(&list)?)
     print("not there: {x.code}\n")
     print("done\n")
     return Ok(0)
 }
-fn main(args: []*u8) -> u8 {
-    for a in args { print("<{str.from(a)}>") }
+fn main(args: [][]u8) -> u8 {
+    for a in args { print("<{a}>") }
     print("\npid is there: {os.getpid() != 0}\n")
     if let Err(e) = files() { bad("files", e) }
     if let Err(e) = texts() { bad("texts", e) }

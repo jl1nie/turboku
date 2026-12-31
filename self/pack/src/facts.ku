@@ -4,7 +4,6 @@
 use mem
 use room
 use say
-use str
 
 const CHANGE: u16 = 0x8000
 const GIVES: u16 = 0x4000
@@ -22,8 +21,8 @@ fn word(p: usize) -> u16 {
     if p >= s.len - 1 { say.bad("the facts of the library are damaged") }
     return u16(s[p]) << 8 | u16(s[p + 1])
 }
-pub fn start(path: *u8) {
-    s = room.all(str.from(path), 16000)
+pub fn start(path: []u8) {
+    s = room.all(path, 16000)
     ids = word(s.len - 2)
     places = s.len - usize(ids) * 2 - 2
     seen = mem.some(usize(ids))
@@ -107,7 +106,7 @@ pub fn tell(f: u16, name: []u8) {
         if seen[i] & 16 != 0 { room.word(number[i] | GIVES) }
     }
 }
-pub fn end(path: *u8) {
+pub fn end(path: []u8) {
     room.byte(0)
-    room.write(str.from(path))
+    room.write(path)
 }

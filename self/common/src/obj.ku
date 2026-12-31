@@ -2,7 +2,6 @@
 use os
 use disk
 use rooms
-use str
 use say
 
 // OUT.t has the code, OUT.r where addresses are in it and of what, OUT.s what the symbols are.
@@ -31,11 +30,11 @@ fn flush(f: &mut Out) {
 }
 pub var here: u16               // where the next byte is, from the first function on
 pub var symbols: u16
-pub fn start(name: *u8, n: u16) {
+pub fn start(name: []u8, n: u16) {
     symbols = n
     here = 0
     var path: [84]u8
-    let s = str.from(name)
+    let s = name
     let i = min(s.len, 80)
     for (i, x) in s[..i].enumerate() { path[i] = x }
     path[i] = '.'
@@ -52,9 +51,9 @@ pub fn record(k: u8, a: u16, b: u16) {
     word_to(&mut syms, a)
     word_to(&mut syms, b)
 }
-// `gives`: main has a result.
-pub fn end(main: u16, gives: bool) {
-    record('M', main, u16(gives))
+// `how`: 1 when main has a result, and 2 when it gets arguments.
+pub fn end(main: u16, how: u16) {
+    record('M', main, how)
     record('E', here, 0)
     send(&mut syms, 0)
     close(&mut code)

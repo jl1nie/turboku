@@ -1911,7 +1911,7 @@ fn look(m: &Make, start: State, inner: bool) {
                         // A copy of something: where that leads is said by what else it has.
                         Root::Behind(x) if !f.vars[x].param && f.vars[x].lent == Lend::No && f.vars[x].level == m.level() => (),
                         // What main gets is there until the end; in an unsafe file who writes it knows.
-                        Root::Behind(x) if (Some(x) != *to || !is_deep(l.part)) && !f.cx.trusts() && (inner || f.cx.fn_ids.get("main") != Some(&m.me)) => tell(e.line, format!("{place} would keep a view of what {} leads to, and nobody said that it lives long enough", name(x))),
+                        Root::Behind(x) if (Some(x) != *to || !is_deep(l.part)) && !f.cx.trusts() && (inner || !f.cx.roots.contains(&m.me)) => tell(e.line, format!("{place} would keep a view of what {} leads to, and nobody said that it lives long enough", name(x))),
                         _ => (),
                     }
                 }

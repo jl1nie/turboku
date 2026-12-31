@@ -937,11 +937,11 @@ fn turn() {
     again()
     key(k)
 }
-fn main(args: []*u8) -> u8 {
+fn main(args: [][]u8) -> u8 {
     var i: usize = 1
-    var file: Option<*u8> = None
+    var file: Option<[]u8> = None
     while i < args.len {
-        if str.eq(str.from(args[i]), "-L") && i + 1 < args.len {
+        if str.eq(args[i], "-L") && i + 1 < args.len {
             i += 1
             build.home = args[i]
         } else { file = Some(args[i]) }
@@ -962,7 +962,7 @@ fn main(args: []*u8) -> u8 {
     term.clear()
     view.reset()
     redraw()
-    if let Some(f) = file { open(str.from(f)) }
+    if let Some(f) = file { open(f) }
     near()
     view.show()
     box.splash()

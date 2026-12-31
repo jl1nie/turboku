@@ -151,17 +151,16 @@ fn mistakes() {
         if l.kind == 2 && let Some(m) = rest { rest = m.next }
     }
 }
-// `spare`: a file of the stage before that nobody needs any more.
-fn begins(spare: *u8) {
+fn begins() {
     walk.nodes = ids + given.count
     judge.nodes = walk.nodes
-    facts.start(walk.nodes + u16(put.nodes) + 1, spare)
+    facts.start(walk.nodes + u16(put.nodes) + 1)
     mem.settle_kept()
     mem.settle()
     oops.caught = true
     clear()
 }
-fn main(args: []mut *u8) -> u8 {
+fn main(args: [][]u8) -> u8 {
     if args.len < 5 {
         con.write("ku-borrow IN TOKENS TREES OUT [-l FACTS | -a FACTS]\n")
         return 1
@@ -183,11 +182,13 @@ fn main(args: []mut *u8) -> u8 {
     load.word()
     lines.start()
     // What is known of the library, and what is to be written about it.
-    let writes = args.len > 6 && str.eq(str.from(args[5]), "-l")
-    let more = writes || args.len > 6 && str.eq(str.from(args[5]), "-a")
+    let writes = args.len > 6 && str.eq(args[5], "-l")
+    let more = writes || args.len > 6 && str.eq(args[5], "-a")
     let next_ = 5 + usize(more) * 2
     if more && !writes { given.load(args[6]) }
-    begins(args[1])
+    // Of the stage before; nobody needs it any more.
+    facts.path = args[1]
+    begins()
     // Behind a mistake it goes on from here.
     if catch.keep(&catch.place) {
         facts.again()

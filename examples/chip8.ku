@@ -329,18 +329,18 @@ fn load(name: []u8) -> Result<usize, u8> {
     }
     return Ok(to - usize(START))
 }
-fn main(args: []*u8) -> u8 {
+fn main(args: [][]u8) -> u8 {
     for i in 0..80 { mem[i] = digits[i] }
     for i in 0..bricks.len {
         mem[START + i * 2] = u8(bricks[i] >> 8)
         mem[START + i * 2 + 1] = u8(bricks[i])
     }
     pc = START
-    let testing = args.len > 1 && str.eq(str.from(args[1]), "-t")
+    let testing = args.len > 1 && str.eq(args[1], "-t")
     let k = 1 + usize(testing)
     var name: []u8 = "BRICKS"
     if args.len > k {
-        name = str.from(args[k])
+        name = args[k]
         if let Err(e) = load(name) { return con.failed(name, u16(e)) }
     }
     if testing { test() } else if !play(name) { return 1 }

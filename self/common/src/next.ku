@@ -9,31 +9,18 @@ use str
 use say
 use mem
 
-// Makes the path of one stage that of another, which is in the same folder. There must be room.
-pub fn beside(path: *u8, name: *u8) {
-    var end = path
-    var p = path
-    while p.* != 0 {
-        if p.* == '/' { end = p + 1 }
-        p += 1
-    }
-    var n = name
-    loop {
-        end.* = n.*
-        if n.* == 0 { return }
-        end += 1
-        n += 1
-    }
+// What of it ends with the last c: nothing without one.
+fn up_to(s: []u8, c: u8) -> []u8 {
+    var n = s.len
+    while n != 0 && s[n - 1] != c { n -= 1 }
+    return s[..n]
 }
-// The same path with room for a longer name, at the start of the memory: nothing there is needed any more.
-pub fn roomy(path: *u8) -> *u8 {
-    let p = mem.at(mem.begin())
-    var i: usize = 0
-    loop {
-        p[i] = path[i]
-        if p[i] == 0 { return p }
-        i += 1
-    }
+// The path of another stage, which is in the same folder as that one.
+pub fn beside(to: []mut u8, path: []u8, name: []u8) -> []u8 from to {
+    let k = up_to(path, '/').len
+    for i in 0..k { to[i] = path[i] }
+    for (i, c) in name.enumerate() { to[k + i] = c }
+    return to[..k + name.len]
 }
 // Tells one program from another: a sum over the words of this one, behind the first 16 bytes, where FUZIX has
 // something of its own, up to a variable. All is as it was in its file, or 0, until a variable changes.
@@ -51,43 +38,37 @@ pub fn sum(to: &mut [3]u16, end: *u8) {
     to[2] = u16(end as usize)
 }
 // Whether argument k is where that begins.
-pub fn at(args: []*u8, k: usize) -> bool { return k < args.len && args[k][0] == '-' && args[k][1] == '-' && args[k][2] == 0 }
-// The same with None at the end, for the program that starts them all.
-pub fn first(args: []mut Option<*u8>) -> ! { go(&mut ((&args[0]) as **u8)[0..args.len - 1], 0) }
-pub fn go(args: []mut *u8, k: usize) -> ! {
-    // What was in memory is no longer needed.
-    var p = mem.at(mem.begin())
-    // The first name is in the folder of this program.
-    var from = args[0]
-    var c: u8 = '/'
-    for i in k + 1..args.len {
-        var rest = args[i]
-        if rest[0] == '-' && rest[1] == '-' { break }
-        if rest[0] == '*' {
-            args[i] = p
-            // Up to the last of these comes from there.
-            var end = p
-            var s = from
-            while s.* != 0 {
-                p.* = s.*
-                p += 1
-                if s.* == c { end = p }
-                s += 1
-            }
-            if c == '.' { end -= 1 } else { end += 3 }
-            p = end
-            loop {
-                rest += 1
-                p.* = rest.*
-                p += 1
-                if rest.* == 0 { break }
-            }
-        }
-        from = args[1]
-        c = '.'
+pub fn at(args: [][]u8, k: usize) -> bool { return k < args.len && str.eq(args[k], "--") }
+var texts: []mut u8
+var used: usize
+fn put(s: []u8) {
+    for c in s {
+        texts[used] = c
+        used += 1
     }
-    // Behind the last one there is a 0.
-    let _ = os.execv(str.from(args[k + 1]), ((&args[k + 1]) as *Option<*u8>)[0..args.len - k])
+}
+// What was in memory is no longer needed: there go the addresses of what the next one gets, a 0, and the texts.
+pub fn go(args: [][]u8, k: usize) -> ! {
+    let rest = args[k + 1..]
+    let list = mem.at(mem.begin()) as *usize
+    texts = &mut mem.at(mem.begin())[(rest.len + 1) * 2..1200]
+    // The first name is in the folder of this program, and up to the next `--` they may be short.
+    var before = up_to(args[0], '/')
+    var mine = true
+    for (i, a) in rest.enumerate() {
+        list[i] = (&texts[used]) as usize
+        mine = mine && !str.eq(a, "--")
+        if mine && a.len != 0 && a[0] == '*' {
+            put(before)
+            if i == 0 { put("ku-") }
+            put(a[1..])
+        } else { put(a) }
+        put("\0")
+        before = up_to(args[1], '.')
+        if before.len != 0 { before = before[..before.len - 1] }
+    }
+    list[rest.len] = 0
+    let _ = os.sys(23, list[0], list as usize, (&list[rest.len]) as usize)
     say.where = ""
     say.bad("cannot start the next stage")
 }

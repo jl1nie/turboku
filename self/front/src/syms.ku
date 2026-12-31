@@ -104,7 +104,12 @@ pub fn add(n: u16, kind: u8, flags: u8) -> Shared<sy.Sym> {
     return s
 }
 // It is named here.
-pub fn usable(s: Shared<sy.Sym>) { if s.what & sy.KIND == sy.FN && s.flags & sy.BARE != 0 && !spot.trusted() { sy.wrong(why.IS_UNSAFE, s) } }
+pub fn usable(s: Shared<sy.Sym>) {
+    if s.what & sy.KIND != sy.FN { return }
+    if s.flags & sy.BARE != 0 && !spot.trusted() { sy.wrong(why.IS_UNSAFE, s) }
+    // It may keep what it gets.
+    if sy.name(s) == token.MAIN && sy.is_in(s, 1) { sy.wrong(why.MAIN_IS_CALLED, s) }
+}
 // A name of this file, or one that all files know.
 pub fn known(n: u16) -> Option<Shared<sy.Sym>> {
     var s: Option<Shared<sy.Sym>> = None

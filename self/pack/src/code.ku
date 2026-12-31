@@ -17,7 +17,6 @@ use load
 use mem
 use os
 use say
-use str
 use room
 use facts
 
@@ -53,7 +52,7 @@ fn put(name: []u8, end: u8) -> usize {
     path[n + 1] = end
     return n + 2
 }
-fn part(name: []u8, end: u8, most: usize) -> []u8 {
+fn part(name: []u8, end: u8, most: usize) -> []u8 from static {
     let n = put(name, end)
     return room.all(path[..n], most)
 }
@@ -99,7 +98,7 @@ fn symbols() -> u16 {
     }
 }
 // Only the trees know the names of functions.
-fn names(trees: *u8) {
+fn names(trees: []u8) {
     load.open(trees)
     load.word()
     loop {
@@ -134,7 +133,7 @@ fn names(trees: *u8) {
     load.close()
 }
 // Only functions have a name now.
-fn known(path: *u8) {
+fn known(path: []u8) {
     let k = mem.kept()
     let m = mem.mark()
     facts.start(path)
@@ -174,10 +173,10 @@ fn listed(r: []u8) {
         }
     }
 }
-pub fn make(out: *u8, trees: *u8, to: []u8, what: *u8) {
+pub fn make(out: []u8, trees: []u8, to: []u8, what: []u8) {
     names(trees)
     known(what)
-    let base = str.from(out)
+    let base = out
     s = part(base, 's', 8000)
     let end = symbols()
     let t = part(base, 't', 16000)

@@ -17,7 +17,7 @@ var count: u16
 var data: []mut u8 = ""         // up to where the bytes begin
 fn number(p: usize) -> u16 { return u16(data[p]) << 8 | u16(data[p + 1]) }
 fn text(p: usize) -> []u8 { return data[p + 1..p + 1 + usize(data[p])] }
-pub fn load(name: *u8) {
+pub fn load(name: []u8) {
     files.open(&mut files.more, name, 0)
     // In one piece, and not a byte at a time.
     var start: [4]u8

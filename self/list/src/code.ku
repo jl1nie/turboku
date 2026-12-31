@@ -68,7 +68,7 @@ fn single() -> bool {
     let one = c >= 0x40 && c < 0x60 || c == 0x12 || c == 0x13 || c == 0x19 || c == 0x1d || c >= 0x39 && c < 0x40 && c != 0x3c
     return one && (pc + 1 == body.len || marks[pc + 1] != 0)
 }
-pub fn open(out: *u8) {
+pub fn open(out: []u8) {
     file = disk.open(files.named(out, "t"))
     files.open(&mut files.refs, files.named(out, "r"))
     next_ref()

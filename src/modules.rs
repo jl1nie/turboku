@@ -91,6 +91,11 @@ pub fn load(file: &str, src: &str, places: &Places) -> Res<Vec<Module>> {
 }
 /// A main that gives a Result<u8, Error> gets another one around it, which says what went wrong.
 fn starter(m: &mut Module) -> Res<Vec<Top>> {
+    for t in &mut m.items {
+        if let Item::Func(f) = &mut t.item {
+            f.root = f.name == "main"
+        }
+    }
     if m.items.iter().any(|t| name(&t.item).0 == "Error") {
         return Ok(vec![]);
     }
@@ -103,14 +108,23 @@ fn starter(m: &mut Module) -> Res<Vec<Top>> {
     if !matches!(&f.ret, Some(TyE { k: TK::Gen(r, a), .. }) if r == "Result" && matches!(&a[..], [_, TyE { k: TK::Name(e), .. }] if e == "Error")) {
         return Ok(vec![]);
     }
-    f.name = "really_main".into();
-    let (p, a) = if f.params.is_empty() { ("", "") } else { ("args: []*u8", "args") };
+    // No program can write this name.
+    const REALLY: &str = "main.really";
+    f.name = REALLY.into();
+    let (p, a) = if f.params.is_empty() { ("", "") } else { ("args: [][]u8", "args") };
     let line = f.line;
-    let text = format!("fn main({p}) -> u8 {{ match really_main({a}) {{ Ok(n) => return n, Err(e) => return con.failed(e.text, e.code) }} }}");
+    let text = format!("fn main({p}) -> u8 {{ match really({a}) {{ Ok(n) => return n, Err(e) => return con.failed(e.text, e.code) }} }}");
     if !m.uses.iter().any(|u| u.0 == "con") {
         m.uses.push(("con".into(), line))
     }
-    Ok(parser::parse(lexer::lex(&text)?)?.1)
+    let mut all = parser::parse(lexer::lex(&text)?)?.1;
+    if let Some(Top { item: Item::Func(f), .. }) = all.first_mut() {
+        f.root = true;
+        if let Some(SK::Match(Expr { k: EK::Call(n, _), .. }, ..)) = f.body.first_mut().map(|s| &mut s.k) {
+            *n = REALLY.into()
+        }
+    }
+    Ok(all)
 }
 fn visit(m: Module, places: &Places, open: &mut Vec<String>, done: &mut Vec<Module>) -> Res<()> {
     open.push(m.name.clone());

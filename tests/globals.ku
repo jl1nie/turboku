@@ -1,8 +1,7 @@
 use con
-use str
 struct P { a: u16, b: u8, l: [..3]u8 }
 enum E { A, B(u16), C(u8, u8) }
-let name = "abc"
+let name: []u8 = "abc"
 var n = 5
 var m = 60000
 var big = 100000
@@ -24,7 +23,7 @@ fn main() {
  t = (3, 400)
  q[1].l.push(8)
  q[1].l.push(9)
-  con.write(str.from(name))
+  con.write(name)
   n += 1
   con.putn(u16(n))
   con.putn(m / 7)

@@ -18,8 +18,8 @@ pub fn until(s: []u8, c: u8) -> []u8 {
     for (i, x) in s.enumerate() { if x == c { return s[..i] } }
     return s
 }
-// A text that ends in 0, as a slice without the 0.
-pub fn from(p: *u8) -> []u8 {
+// A text that ends in 0, as a slice without the 0. There has to be one.
+pub unsafe fn from(p: *u8) -> []u8 {
     var n: usize = 0
     while p[n] != 0 { n += 1 }
     return p[0..n]

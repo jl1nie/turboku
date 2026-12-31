@@ -1,7 +1,6 @@
 // Copies a file, on FUZIX:  ku run --target fuzix examples/copy.ku -- FROM TO
 use con
 use os
-use str
 
 // Both files are closed wherever this ends.
 fn copy(from: []u8, to: []u8) -> Result<usize, u8> {
@@ -18,19 +17,19 @@ fn copy(from: []u8, to: []u8) -> Result<usize, u8> {
     os.close(t)?
     return Ok(all)
 }
-fn main(args: []*u8) -> u8 {
+fn main(args: [][]u8) -> u8 {
     if args.len != 3 {
         con.write("copy FROM TO\n")
         return 1
     }
-    match copy(str.from(args[1]), str.from(args[2])) {
+    match copy(args[1], args[2]) {
         Ok(n) => {
             print("{n}")
             con.write(" bytes\n")
             return 0
         }
         Err(e) => {
-            con.write(str.from(args[1]))
+            con.write(args[1])
             con.write(": ")
             con.write(os.strerror(e))
             con.putc('\n')

@@ -145,6 +145,9 @@ pub enum SK {
 pub struct Func {
     /// Written `unsafe fn`: only files that begin with `unsafe` may use it.
     pub bare: bool,
+    /// What the program starts with: `main`, and what is around it when that gives a `Result`. Only the
+    /// system calls it, so what it gets is there until the end.
+    pub root: bool,
     pub name: String,
     /// Name, type, whether the caller only lends it (`&T`, `&mut T`), and whether it is `mut`.
     pub params: Vec<(String, TyE, Lend, bool)>,

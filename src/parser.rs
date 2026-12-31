@@ -190,11 +190,11 @@ impl P {
                 self.end()?;
                 // As for anything seen from outside only: a body that says nothing.
                 let body = vec![Stmt { k: SK::Loop(vec![]), line, on: None }];
-                return Ok(Item::Func(Func { bare, name, params, ret, from, never, body, text: Some("".into()), line, end_line: line }));
+                return Ok(Item::Func(Func { bare, root: false, name, params, ret, from, never, body, text: Some("".into()), line, end_line: line }));
             }
             let body = self.block()?;
             let end_line = self.toks[self.i - 1].line;
-            return Ok(Item::Func(Func { bare, name, params, ret, from, never, body, text: None, line, end_line }));
+            return Ok(Item::Func(Func { bare, root: false, name, params, ret, from, never, body, text: None, line, end_line }));
         }
         if self.is("var") || self.is("let") {
             let mutable = self.binding();

@@ -66,6 +66,10 @@ impl Cx {
         if self.bare.contains(&f) && !self.trusts() {
             return err(line, format!("'{}' is an unsafe fn: only a file that begins with unsafe can use it", self.fn_name(f)));
         }
+        // It may keep what it gets. The one around it was made for it.
+        if self.fn_ids.get("main") == Some(&f) && self.roots.contains(&f) {
+            return err(line, "'main' is only called by the system; put what it does into another fn, and use that");
+        }
         Ok(())
     }
     /// Raw memory, which only a file that begins with `unsafe` may touch.
@@ -309,6 +313,7 @@ pub(crate) struct Cx {
     outside: std::collections::HashSet<usize>,
     /// Written `unsafe fn`.
     bare: std::collections::HashSet<usize>,
+    pub(crate) roots: std::collections::HashSet<usize>,
     /// Into which parameters what a function gives may lead; `None`: nothing was said.
     pub froms: Vec<Option<Vec<usize>>>,
     /// Mistakes with views, of the function at hand.
@@ -530,11 +535,11 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
             if f.name == "main" {
                 let ok = match &t.params[..] {
                     [] => true,
-                    [Ty::Slice(a, _)] => **a == Ty::Ptr(Rc::new(Ty::U8)),
+                    [Ty::Slice(a, _)] => matches!(&**a, Ty::Slice(b, false) if **b == Ty::U8),
                     _ => false,
                 };
                 if !ok || !matches!(t.ret, Ty::Void | Ty::U8) {
-                    return err(f.line, "main is written fn main(), with (args: []*u8) for the arguments and -> u8 for a result if it needs them");
+                    return err(f.line, "main is written fn main(), with (args: [][]u8) for the arguments and -> u8 for a result if it needs them");
                 }
             }
             if f.never {
@@ -542,6 +547,9 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
             }
             if f.bare {
                 cx.bare.insert(cx.sigs.len());
+            }
+            if f.root {
+                cx.roots.insert(cx.sigs.len());
             }
             if f.text.is_some() {
                 cx.raw(f.line, "a function in assembly");

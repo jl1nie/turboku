@@ -1,63 +1,45 @@
-// Names of files and other texts that are put together here. Each ends in 0.
-use con
-use os
+// Names of files and other texts that are put together here.
+use room
 use str
 
-var text: [1500]u8
-var n: usize
-pub fn put(s: []u8) {
-    for c in s {
-        if n == text.len - 1 {
-            con.write("the names are too long\n")
-            os.exit(1)
-        }
-        text[n] = c
-        n += 1
-    }
+pub fn keep(s: []u8) -> []u8 from static { return two(s, "") }
+pub fn two(a: []u8, b: []u8) -> []u8 from static {
+    let to = room.some(a.len + b.len)
+    for (i, c) in a.enumerate() { to[i] = c }
+    for (i, c) in b.enumerate() { to[a.len + i] = c }
+    return to
 }
-pub fn length(s: *u8) -> usize { return str.from(s).len }
-fn end() {
-    text[n] = 0
-    n += 1
-}
-pub fn keep(s: []u8) -> *u8 {
-    let start = n
-    put(s)
-    end()
-    return &text[start]
-}
-pub fn two(a: *u8, b: *u8) -> *u8 {
-    let start = n
-    put(str.from(a))
-    put(str.from(b))
-    end()
-    return &text[start]
-}
-pub fn same(a: *u8, b: *u8) -> bool { return str.eq(str.from(a), str.from(b)) }
 // A path as seen from a folder: "../b" from "x/a" is "x/b", and anything from "." is itself.
 // The same place always comes out the same.
-pub fn join(folder: *u8, path: *u8) -> *u8 {
-    let start = n
-    if !str.starts(str.from(path), "/") {
-        put(str.from(folder))
-        put("/")
+pub fn join(folder: []u8, path: []u8) -> []u8 from static {
+    // With room for a '.'.
+    let r = room.some(folder.len + path.len + 1)
+    var all: usize = 0
+    if !str.starts(path, "/") {
+        for c in folder {
+            r[all] = c
+            all += 1
+        }
+        r[all] = '/'
+        all += 1
     }
-    put(str.from(path))
-    end()
-    let r: []mut u8 = &mut text[start..]
+    for c in path {
+        r[all] = c
+        all += 1
+    }
     // Parts go to `to` one by one, each with a / before it if there is something.
     var from: usize = 0
-    var to: u16 = 0
-    let root = u16(r[0] == '/')
+    var to: usize = 0
+    let root = usize(r[0] == '/')
     to = root
     var kept = root             // before here is nothing that a .. takes away
-    while r[from] != 0 {
+    while from < all {
         if r[from] == '/' {
             from += 1
             continue
         }
         var e = from
-        while r[e] != 0 && r[e] != '/' { e += 1 }
+        while e < all && r[e] != '/' { e += 1 }
         let dots = r[from] == '.' && (e == from + 1 || r[from + 1] == '.' && e == from + 2)
         let up = dots && e == from + 2
         if up && to > kept {
@@ -81,6 +63,5 @@ pub fn join(folder: *u8, path: *u8) -> *u8 {
         r[0] = '.'
         to = 1
     }
-    r[to] = 0
-    return &text[start]
+    return r[..to]
 }

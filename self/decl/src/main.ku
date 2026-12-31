@@ -127,7 +127,7 @@ fn wanted(last: u16) {
         at = syms.after(at)
     }
 }
-fn main(args: []mut *u8) -> u8 {
+fn main(args: [][]u8) -> u8 {
     if args.len < 4 {
         con.write("ku-decl IN OUT SAID\n")
         return 1

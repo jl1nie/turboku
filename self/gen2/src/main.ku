@@ -31,13 +31,13 @@ fn data(sym: u16, old: bool) {
     }
 }
 // "-w" for ku-cache, and what this program is: a letter for each 4 bits. So it does not have to read it.
-var kept: [15]u8
+var kept: [14]u8
 fn told(sum: &[3]u16) {
     kept[0] = '-'
     kept[1] = 'w'
     for i in 0..12 { kept[i + 2] = 'a' + (u8(sum[i >> 2] >> (i & 3) * 4) & 15) }
 }
-fn main(args: []mut *u8) -> u8 {
+fn main(args: []mut []u8) -> u8 {
     if args.len < 3 { say.bad("ku-gen2 IN OUT") }
     // Before a variable changes.
     var sum: [3]u16
@@ -48,7 +48,7 @@ fn main(args: []mut *u8) -> u8 {
     let n = load.word()
     obj.start(args[2], n)
     var main: u16 = 0xffff
-    var gives = false
+    var how: u16 = 0
     loop {
         let k = load.byte()
         if k == 0 { break }
@@ -80,7 +80,7 @@ fn main(args: []mut *u8) -> u8 {
                     fun.ret = load.byte()
                     data(sym, true)
                 } else { place.function(sym, fun.function()) }
-                if main == sym { gives = fun.ret & 7 != 0 }
+                if main == sym { how = u16(fun.ret & 7 != 0) | u16(fun.params != None || fun.ret & 32 != 0) << 1 }
             }
             _ => say.bad("the file between the stages is damaged")
         }
@@ -88,11 +88,11 @@ fn main(args: []mut *u8) -> u8 {
     }
     load.close()
     if main == 0xffff { say.bad("there is no fn main") }
-    obj.end(main, gives)
+    obj.end(main, how)
     if next.at(args, 3) {
-        if args.len > 6 && str.eq(str.from(args[6]), "-w") {
+        if args.len > 6 && str.eq(args[6], "-w") {
             told(&sum)
-            args[6] = &kept[0]
+            args[6] = &kept
         }
         next.go(args, 3)
     }

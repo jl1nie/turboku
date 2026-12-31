@@ -9,7 +9,7 @@ use names
 pub var copying: bool           // what is read goes to the next stage as well
 pub var twice: bool             // OUT.o is read along with it, and compared:
 pub var same: bool
-pub var ret: u8
+pub var ret: u8                 // and 32 when it gets something
 fn byte() -> u8 {
     let x = files.byte(&mut files.a)
     if copying { save.byte(x) } else if twice && files.byte(&mut files.b) != x { differs() }
@@ -149,7 +149,9 @@ pub fn function() {
             word()
         }
     }
-    for i in 0..num() { num() }
+    let n = num()
+    if n != 0 { ret |= 32 }
+    for i in 0..n { num() }
     block()
 }
 // What is no function.

@@ -63,7 +63,7 @@ fn main() {
 }
 ! 3 lost
 fn f(a: u8) -> Result<u8, u8> { return Err(a) }
-fn main(args: []*u8) {
+fn main(args: [][]u8) {
     if args.len == 9 { print("9") } else { f(2) }
 }
 = 1 2 3 5

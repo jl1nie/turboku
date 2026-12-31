@@ -28,17 +28,17 @@ use code
 use stops
 use said
 
-fn header(parts: *u8) -> u16 {
-    files.open(&mut files.refs, str.from(parts))
+fn header(parts: []u8) -> u16 {
+    files.open(&mut files.refs, parts)
     files.byte(&mut files.refs)
     for i in 0..files.byte(&mut files.refs) { files.byte(&mut files.refs) }
     let n = files.word(&mut files.refs)
     files.close(&mut files.refs)
     return n
 }
-fn main(args: []mut *u8) -> u8 {
-    if args.len == 3 && str.starts(str.from(args[1]), "-") {
-        said.show(str.from(args[2]))
+fn main(args: [][]u8) -> u8 {
+    if args.len == 3 && str.starts(args[1], "-") {
+        said.show(args[2])
         return 1
     }
     if args.len < 5 {
@@ -55,7 +55,7 @@ fn main(args: []mut *u8) -> u8 {
     line.create(files.named(out, "lst"))
     stops.create(files.named(out, "dbg"))
     code.open(out)
-    code.source = str.from(args[4])
+    code.source = args[4]
     // Where one ends, the next begins.
     files.open(&mut files.syms, files.named(out, "s"))
     var last = syms.count

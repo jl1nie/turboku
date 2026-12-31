@@ -23,6 +23,7 @@
 // are there; -O1 and -O2 put small functions into others and so need the sources. When a file
 // in lib changes, -l has to be done again.
 use con
+use mem
 use os
 use str
 use next
@@ -30,13 +31,13 @@ use paths
 use project
 use ready
 
-var list: [80]Option<*u8>       // behind the last one is None
+var list: [80][]u8
 var k: usize
-fn add(s: *u8) {
-    list[k] = Some(s)
+fn add(s: []u8) {
+    list[k] = paths.keep(s)
     k += 1
 }
-fn three(stage: *u8, a: *u8, b: *u8) {
+fn three(stage: []u8, a: []u8, b: []u8) {
     add("--")
     add(stage)
     add(a)
@@ -46,61 +47,39 @@ fn help() -> ! {
     con.write("ku [-O0 | -O1 | -O2] [-R] [-S] [-k] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]\nku -c [-L FOLDER] [FILE.ku | PROJECT]\nku -p [PROJECT]\nku -l [-L FOLDER]\n")
     os.exit(1)
 }
-fn tell(s: *u8) {
-    con.write(str.from(s))
+fn tell(s: []u8) {
+    con.write(s)
     con.putc('\n')
 }
 // FUZIX takes no more than this, with a 0 behind each.
 const MOST: usize = 494
 fn fits() -> bool {
     var n = k
-    for i in 0..k { if let Some(s) = list[i] { n += paths.length(s) } }
+    for s in list[..k] { n += s.len }
     return n <= MOST
+}
+fn starts() -> ! {
+    // There it puts together what the first stage gets.
+    mem.start(1024, 270)
+    next.go(list[..k], 0)
 }
 // What was asked for.
 var level: u8
-var home: *u8 = "/usr/lib/ku"
-var to: Option<*u8>
-var file: *u8 = "."
+var home: []u8 = "/usr/lib/ku"
+var to: []u8
+var file: []u8 = "."
 var only: bool
 var free: bool
 var check: bool
 var ahead: bool
 var alone: bool
 var listed: bool
-fn options(args: []*u8) {
-    var i: usize = 1
-    while i < args.len {
-        let a = str.from(args[i])
-        i += 1
-        if a.len > 1 && a[0] == '-' {
-            match a[1] {
-                'O' => {
-                    if a.len != 3 || a[2] < '0' || a[2] > '2' { help() }
-                    level = a[2] - '0'
-                }
-                'L' | 'o' => {
-                    if i == args.len { help() }
-                    if a[1] == 'L' { home = args[i] } else { to = Some(args[i]) }
-                    i += 1
-                }
-                'p' => only = true
-                'R' => free = true
-                'c' => check = true
-                'l' => ahead = true
-                'k' => alone = true
-                'S' => listed = true
-                _ => help()
-            }
-        } else { file = args[i - 1] }
-    }
-}
 // Whether the library made ahead can be taken.
-fn is_ready(inside: *u8, heads: *u8) -> bool {
-    if level != 0 || check || !os.is_there(str.from(paths.two(home, "/code"))) || !ready.start(str.from(heads)) { return false }
-    return (0..project.count).all(|j| ready.beside(str.from(paths.join(project.folder(j), inside))))
+fn is_ready(inside: []u8, heads: []u8) -> bool {
+    if level != 0 || check || !os.is_there(paths.two(home, "/code")) || !ready.start(heads) { return false }
+    return (0..project.count).all(|j| ready.beside(paths.join(project.folder(j), inside)))
 }
-fn stages(out: *u8, name: *u8, inside: *u8, lib: *u8) {
+fn stages(out: []u8, name: []u8, inside: []u8, lib: []u8) {
     let heads = paths.two(home, "/heads")
     let made = is_ready(inside, heads)
     // All stages, what they get, and `--` before each. How the short names are meant is in
@@ -131,7 +110,7 @@ fn stages(out: *u8, name: *u8, inside: *u8, lib: *u8) {
         three("*link", "*", "-")
         return
     }
-    var tree = "*.k1"
+    var tree: []u8 = "*.k1"
     if level != 0 {
         three("*opt", tree, "*.k2")
         tree = "*.k2"
@@ -139,7 +118,7 @@ fn stages(out: *u8, name: *u8, inside: *u8, lib: *u8) {
     // What was made of the same functions the last time is in OUT.o.
     if level == 2 {
         // There are no lines in that.
-        if !listed && os.is_there(str.from(paths.two(out, ".o"))) { three("*cache", tree, "-r") }
+        if !listed && os.is_there(paths.two(out, ".o")) { three("*cache", tree, "-r") }
         three("*gen2", tree, "*")
         if !listed { three("*cache", tree, "-w") }
     } else { three("*gen", tree, "*") }
@@ -152,14 +131,14 @@ fn stages(out: *u8, name: *u8, inside: *u8, lib: *u8) {
     three("*link", "*", parts)
     add("-")
     let kur = paths.two(home, "/kur")
-    if !alone && os.is_there(str.from(kur)) {
+    if !alone && os.is_there(kur) {
         add("-m")
         add(kur)
     }
     if made { add(paths.two(home, "/code")) }
 }
 // The library: its headings, all stages over all of it, and its code.
-fn library(lib: *u8) -> u8 {
+fn library(lib: []u8) -> u8 {
     add("--")
     add(paths.two(home, "/ku-pack"))
     add(paths.two(home, "/all.ku"))
@@ -190,15 +169,15 @@ fn library(lib: *u8) -> u8 {
         con.write("the name of the folder is too long\n")
         return 1
     }
-    next.first(&mut list[..k + 1])
+    starts()
 }
 // A program: from its files to what comes out. With -p it only tells where these are.
-fn program(lib: *u8) -> u8 {
+fn program(lib: []u8) -> u8 {
     // The first file without .ku, the folders with sources, and what comes out.
-    var name: *u8 = "main"
-    var out: *u8 = ""
-    var inside: *u8 = "."
-    let f = str.from(file)
+    var name: []u8 = "main"
+    var out: []u8 = ""
+    var inside: []u8 = "."
+    let f = file
     let last = f.len
     if last > 3 && str.eq(f[last - 3..], ".ku") {
         var base = last
@@ -210,10 +189,10 @@ fn program(lib: *u8) -> u8 {
         project.open(file)
         inside = "src"
         let build = paths.join(file, "build")
-        if !only { let _ = os.mkdir(str.from(build), 0x1ff) }
+        if !only { let _ = os.mkdir(build, 0x1ff) }
         out = paths.two(paths.two(build, "/"), project.name)
     }
-    if let Some(o) = to { out = o }
+    if to.len != 0 { out = to }
     if only {
         tell(out)
         for j in 0..project.count { tell(paths.join(project.folder(j), inside)) }
@@ -222,14 +201,38 @@ fn program(lib: *u8) -> u8 {
     }
     stages(out, name, inside, lib)
     // The stages have room for 80 letters.
-    if !fits() || paths.length(out) > 76 {
+    if !fits() || out.len > 76 {
         con.write("the names of the folders are too long; go to the folder of the project first\n")
         return 1
     }
-    next.first(&mut list[..k + 1])
+    starts()
 }
-fn main(args: []*u8) -> u8 {
-    options(args)
+fn main(args: [][]u8) -> u8 {
+    var i: usize = 1
+    while i < args.len {
+        let a = args[i]
+        i += 1
+        if a.len > 1 && a[0] == '-' {
+            match a[1] {
+                'O' => {
+                    if a.len != 3 || a[2] < '0' || a[2] > '2' { help() }
+                    level = a[2] - '0'
+                }
+                'L' | 'o' => {
+                    if i == args.len { help() }
+                    if a[1] == 'L' { home = args[i] } else { to = args[i] }
+                    i += 1
+                }
+                'p' => only = true
+                'R' => free = true
+                'c' => check = true
+                'l' => ahead = true
+                'k' => alone = true
+                'S' => listed = true
+                _ => help()
+            }
+        } else { file = args[i - 1] }
+    }
     let lib = paths.two(home, "/lib")
     if ahead { return library(lib) }
     return program(lib)

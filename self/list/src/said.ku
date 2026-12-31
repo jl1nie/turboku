@@ -3,7 +3,7 @@ use con
 use os
 use mem
 use str
-use why
+use what
 use types
 
 // The mistakes in a file, one a line like "name.ku:12: ...": those of one file together, by
@@ -71,7 +71,7 @@ fn write(t: []u8) {
     while j != t.len {
         if t[j] == 1 {
             j += 1
-            con.write(str.from(why.texts[t[j] - 1]))
+            con.write(what.texts[t[j] - 1])
         } else if t[j] == 2 {
             // What had to come.
             j += 1

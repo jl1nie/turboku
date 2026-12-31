@@ -6,7 +6,7 @@ fn each(s: []u8, f: &fn(u8) -> bool) -> u8 { var n: u8 = 0
 fn low(n: u8) -> Result<u8, u8> { if n > 5 { return Err(n) }
  return Ok(n) }
 fn pick(n: u8, f: &fn(u8) -> Result<u8, Error>) -> u8 { match f(n) { Ok(v) => return v, Err(e) => return u8(e.code) + 100 } }
-fn main(args: []*u8) -> Result<u8, Error> {
+fn main(args: [][]u8) -> Result<u8, Error> {
  let k = u8(args.len)
  let n = each("abcabc", |c| { if c == 'a' { return false }
    return c != 'z' || k == 9 })

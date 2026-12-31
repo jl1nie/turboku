@@ -1,5 +1,5 @@
 ; What ku puts into programs for FUZIX, besides the arithmetic of runtime.rs.
-; The header, and what runs before main. The sizes, main and the clrb behind it (nop
+; The header, and what runs before main. The sizes, main (or args) and the clrb behind it (nop
 ; when main gives a number) are filled in by ku.
 start:  fdb $80a8
         fcb 4,0,1,0
@@ -7,14 +7,41 @@ start:  fdb $80a8
         fdb 0
         fdb 0
         fcb 16,0,0,0
-        ldd ,s
-        ldx 2,s
         jsr main
         clrb
         clra
         tfr d,x
         clrb
         swi
+; For a main that gets arguments: as in targets/fuzix/start.s, with the way back below them.
+args:   puls y
+        ldd ,s
+        ldu 2,s
+        addd ,s
+        ldx ,s
+        stx d,u
+        pshs d
+        tfr u,d
+        subd ,s
+        tfr d,s
+        pshs y
+        tfr d,y
+1:      pshs y
+        cmpu ,s++
+        beq 3f
+        ldx ,u++
+        stx ,y++
+2:      lda ,x+
+        bne 2b
+        tfr x,d
+        subd -2,y
+        subd #1
+        std ,y++
+        bra 1b
+3:      ldd ,u
+        leax 2,s
+        jsr main
+        rts
 ; os.sys: the last value is in D, the others on the stack, the call highest.
 sys:    pshs d
         ldd 4,s

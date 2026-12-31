@@ -1,7 +1,6 @@
 // The file between the stages, as it is written. SPEC 22 has its form.
 use os
 use disk
-use str
 use mem
 use sy
 
@@ -37,8 +36,8 @@ pub fn text(s: []u8) {
     num(u16(s.len))
     for c in s { byte(c) }
 }
-pub fn start(path: *u8) {
-    file = disk.create(str.from(path))
+pub fn start(path: []u8) {
+    file = disk.create(path)
     k = 0
     byte('K')
     byte(1)

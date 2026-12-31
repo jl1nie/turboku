@@ -3,7 +3,6 @@
 unsafe
 use os
 use disk
-use str
 use say
 use mem
 use next
@@ -45,12 +44,9 @@ pub fn known(kind: u8, s: Shared<sy.Sym>) {
 }
 
 // Where the memory of another stage in the same folder begins; 0 if it is not there.
-fn begin_of(name: *u8) -> usize {
-    let me = str.from(oops.me)
-    let p = mem.spare(me.len + 16)
-    for i in 0..me.len + 1 { p[i] = oops.me[i] }
-    next.beside(p, name)
-    let Ok(f) = os.open(str.from(p), os.READ) else { return 0 }
+fn begin_of(name: []u8) -> usize {
+    let k = oops.me.len + name.len
+    let Ok(f) = os.open(next.beside(&mut mem.spare(k)[0..k], oops.me, name), os.READ) else { return 0 }
     // As FUZIX has it: where it lies, and how much there is of its code and of its variables.
     var head: [8]u16
     let Ok(_) = os.read(&f, &mut ((&head) as *u8)[0..16]) else { return 0 }
@@ -79,8 +75,8 @@ var it: Option<os.File>
 var at: u32                     // where all this is in the file
 fn part(to: []mut u8) { if disk.read(&mut it, to) != to.len { wrong() } }
 fn wrong() -> ! { say.bad("ku-decl and ku-parse do not belong together") }
-pub fn read(path: *u8) {
-    it = disk.open(str.from(path))
+pub fn read(path: []u8) {
+    it = disk.open(path)
     disk.go(&mut it, 0, 2)
     part(&mut ((&at) as *u8)[0..4])
     disk.go(&mut it, at, 0)

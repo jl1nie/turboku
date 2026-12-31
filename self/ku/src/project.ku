@@ -14,33 +14,33 @@ use paths
 const MOST: u8 = 12
 // The folder of the project first, then those of what it needs, each once, and the names
 // that they are needed under.
-var folders: [MOST]Option<*u8>
-var names: [MOST]Option<*u8>
+var folders: [MOST][]u8
+var names: [MOST][]u8
 var wants: [MOST]u16            // which ones each of them needs, as bits
 var now: u8                     // the one that is being read
 pub var count: u8
-pub var name: *u8 = ""
+pub var name: []u8 = ""
 var file: [1024]u8
 var size: usize
 var at: usize
 var line: u16
-var here: *u8 = ""              // the folder at hand
-fn bad(t: *u8) -> ! {
+var here: []u8 = ""              // the folder at hand
+fn bad(t: []u8) -> ! {
     let p = paths.join(here, "ku.toml")
-    con.write(str.from(p))
+    con.write(p)
     if line != 0 {
         con.putc(':')
         con.putn(line)
     }
     con.write(": ")
-    con.write(str.from(t))
+    con.write(t)
     con.putc('\n')
     os.exit(1)
 }
-fn read(folder: *u8) {
-    here = folder
+fn read(i: u8) {
+    here = folders[i]
     line = 0
-    match os.open(str.from(paths.join(folder, "ku.toml")), os.READ) {
+    match os.open(paths.join(here, "ku.toml"), os.READ) {
         Ok(f) => take(f)
         Err(e) => if e == os.ENAMETOOLONG { bad("the name of this file is too long") } else { bad("this file is not there") }
     }
@@ -61,12 +61,12 @@ fn peek() -> u8 {
 }
 fn blanks() { while peek() == ' ' || peek() == '\t' || peek() == '\r' { at += 1 } }
 fn letter(c: u8) -> bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '-' }
-fn word() -> *u8 {
+fn word() -> []u8 from static {
     let from = at
     while letter(peek()) { at += 1 }
     return paths.keep(file[from..at])
 }
-fn value() -> *u8 {
+fn value() -> []u8 from static {
     blanks()
     if peek() != '=' { bad("expected name = \"text\"") }
     at += 1
@@ -81,39 +81,38 @@ fn value() -> *u8 {
     at += 1
     return paths.keep(file[from..at - 1])
 }
-pub fn folder(i: u8) -> *u8 {
-    let Some(f) = folders[i] else { return "" }
-    return f
+pub fn folder(i: u8) -> []u8 {
+    return folders[i]
 }
-fn add(where: *u8, called: *u8) {
+fn add(where: []u8, called: []u8) {
     for i in 0..count {
-        if paths.same(folder(i), where) {
+        if str.eq(folder(i), where) {
             wants[now] |= u16(1) << i
             return
         }
     }
     if count == MOST { bad("too many projects") }
     wants[now] |= u16(1) << count
-    folders[count] = Some(where)
-    names[count] = Some(called)
+    folders[count] = paths.keep(where)
+    names[count] = paths.keep(called)
     count += 1
 }
 // Reads one of these files and gives its name.
-fn settings() -> *u8 {
-    var called: *u8 = ""
-    var target: *u8 = "multicomp"
+fn settings() -> []u8 from static {
+    var called: []u8 = ""
+    var target: []u8 = "multicomp"
     var deps = false
     loop {
         blanks()
         if peek() == '[' {
             at += 1
-            if !paths.same(word(), "deps") || peek() != ']' { bad("only [deps] is known here") }
+            if !str.eq(word(), "deps") || peek() != ']' { bad("only [deps] is known here") }
             at += 1
             deps = true
         } else if letter(peek()) {
             let k = word()
             let v = value()
-            if deps { add(paths.join(here, v), k) } else if paths.same(k, "name") { called = v } else if paths.same(k, "target") { target = v } else { bad("there are name, target and [deps]") }
+            if deps { add(paths.join(here, v), k) } else if str.eq(k, "name") { called = v } else if str.eq(k, "target") { target = v } else { bad("there are name, target and [deps]") }
         }
         blanks()
         if peek() == '#' { while peek() != '\n' { at += 1 } }
@@ -123,21 +122,21 @@ fn settings() -> *u8 {
         line += 1
     }
     line = 0
-    if paths.length(called) == 0 { bad("the name is missing") }
-    if !paths.same(target, "fuzix") { bad("this is not for the target fuzix") }
+    if called.len == 0 { bad("the name is missing") }
+    if !str.eq(target, "fuzix") { bad("this is not for the target fuzix") }
     return called
 }
 // Without a project: one folder.
-pub fn single(where: *u8) { add(where, "") }
-pub fn open(first: *u8) {
+pub fn single(where: []u8) { add(where, "") }
+pub fn open(first: []u8) {
     add(paths.join(first, ""), "")
     wants[0] = 0
     var i: u8 = 0
     while i < count {
         now = i
-        read(folder(i))
+        read(i)
         let called = settings()
-        if i == 0 { name = called } else if let Some(n) = names[i] && !paths.same(called, n) { bad(paths.two("this project is needed under another name, ", n)) }
+        if i == 0 { name = called } else if names[i].len != 0 && !str.eq(called, names[i]) { bad(paths.two("this project is needed under another name, ", names[i])) }
         i += 1
     }
     // Those whose needs are all met go, until none is left.

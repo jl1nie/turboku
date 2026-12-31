@@ -15,7 +15,7 @@ pub fn ours() -> Vec<(String, std::rc::Rc<str>)> {
 /// `more`: functions written in assembly, by name.
 pub fn file(more: &[(String, std::rc::Rc<str>)]) -> Vec<u8> {
     let mut all: Vec<(String, String)> = vec![];
-    for n in ["start", "panic.", "copy"] {
+    for n in ["start", "panic.", "copy", "args"] {
         all.push((n.into(), crate::modules::part(TEXT, n.trim_end_matches('.')).unwrap()))
     }
     all.extend(crate::runtime::HELPERS.iter().map(|h| (h.0.to_string(), h.1.to_string())));
