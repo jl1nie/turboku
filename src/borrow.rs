@@ -710,7 +710,7 @@ impl Make<'_, '_> {
                 }
                 out
             }
-            TEK::Addr(p) => {
+            TEK::Addr(p, _) => {
                 let (root, src) = self.read(p, false);
                 let mut src = self.in_it(root, src);
                 if let Some((Root::Global(g), _)) = root {
@@ -840,7 +840,7 @@ impl Make<'_, '_> {
                     }.filter(|n| !self.f.cx.flows.borrow().values.contains(n));
                     let s = self.val(a);
                     // It may put another one there.
-                    if let (TEK::Addr(p), Some(Lend::Write)) = (&a.k, lent.get(i))
+                    if let (TEK::Addr(p, _), Some(Lend::Write)) = (&a.k, lent.get(i))
                         && let TEK::Local(v) = p.k
                     {
                         other.push(v)
@@ -850,7 +850,7 @@ impl Make<'_, '_> {
                     }
                     within.extend(handed);
                     // Of what is lent only the address was taken; it counts from the call on.
-                    if lent.get(i).is_some_and(|l| *l != Lend::No) && matches!(a.k, TEK::Addr(_)) {
+                    if lent.get(i).is_some_and(|l| *l != Lend::No) && matches!(a.k, TEK::Addr(..)) {
                         later.push((i, s, h));
                         t.push(None);
                         continue;
@@ -898,7 +898,7 @@ impl Make<'_, '_> {
     fn base(&self, e: &TE) -> Option<Spot> {
         match &e.k {
             TEK::Do(_, x) | TEK::Slice(x, _) | TEK::Bin(_, x, _) => self.base(x),
-            TEK::Addr(p) => self.spot(p),
+            TEK::Addr(p, _) => self.spot(p),
             TEK::Local(v) if let Some(s) = self.leads.get(v) => Some(*s),
             TEK::Half(a, _) => self.base(a),
             _ if self.is_mut(&e.ty) == Some(true) && e.place() => self.spot(e).map(behind),
@@ -1517,13 +1517,13 @@ pub(crate) fn changed(f: &FnCx, b: &[TS], v: V) -> bool {
                 while let TEK::Bin(_, a, _) = &p.k {
                     p = a
                 }
-                if matches!(&p.k, TEK::Addr(a) | TEK::Half(a, _) if root(a, v)) {
+                if matches!(&p.k, TEK::Addr(a, _) | TEK::Half(a, _) if root(a, v)) {
                     return true;
                 }
             }
             TEK::Call(g, a) => {
                 for (a, l) in a.iter().zip(&f.cx.sigs[*g].lent) {
-                    if *l == Lend::Write && matches!(&a.k, TEK::Addr(p) if root(p, v)) {
+                    if *l == Lend::Write && matches!(&a.k, TEK::Addr(p, _) if root(p, v)) {
                         return true;
                     }
                 }

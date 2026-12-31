@@ -146,13 +146,14 @@ impl P {
             self.want("(")?;
             let mut params = Vec::new();
             while !self.is(")") {
+                let change = self.eat("mut");
                 let n = self.id()?;
                 if !self.is(":") {
                     return err(self.line(), format!("parameter '{n}' needs a type (types are inferred inside functions only)"));
                 }
                 self.next();
                 let lent = self.lend();
-                params.push((n, self.ty()?, lent));
+                params.push((n, self.ty()?, lent, change));
                 if !self.eat(",") {
                     break;
                 }
@@ -188,7 +189,7 @@ impl P {
                 }
                 self.end()?;
                 // As for anything seen from outside only: a body that says nothing.
-                let body = vec![Stmt { k: SK::Loop(vec![]), line }];
+                let body = vec![Stmt { k: SK::Loop(vec![]), line, on: None }];
                 return Ok(Item::Func(Func { bare, name, params, ret, from, never, body, text: Some("".into()), line, end_line: line }));
             }
             let body = self.block()?;
@@ -250,7 +251,10 @@ impl P {
             };
             let drop = if own { told("drop")? } else { None };
             let next = told("next")?;
-            let room = self.room()?;
+            if own && matches!(self.peek(), T::Id(s) if s == "new") {
+                return err(self.line(), "an own struct has no new; where the memory is from that goes with it stands behind from, like drop back from take");
+            }
+            let room = self.room(if own { "from" } else { "new" })?;
             return Ok(Item::Struct { name, own, params, fields, drop, next, room, line });
         }
         if self.eat("enum") {
@@ -287,14 +291,15 @@ impl P {
                     self.end()?
                 }
             }
-            let room = self.room()?;
+            let room = self.room("new")?;
             return Ok(Item::Enum { name, params, common, variants, room, line });
         }
         err(line, format!("expected fn, var, let, const, struct or enum, found {}", self.show()))
     }
-    /// `new take`: values of this type are nodes, and that function gives the memory.
-    fn room(&mut self) -> Res<Option<(String, u32)>> {
-        if !matches!(self.peek(), T::Id(s) if s == "new") {
+    /// `new take`: values of this type are nodes, and that function gives the memory. With `from`,
+    /// the memory that it gave goes back with the value.
+    fn room(&mut self, word: &str) -> Res<Option<(String, u32)>> {
+        if !matches!(self.peek(), T::Id(s) if s == word) {
             return Ok(None);
         }
         self.id()?;
@@ -347,11 +352,7 @@ impl P {
     }
     fn ty(&mut self) -> Res<TyE> {
         let line = self.line();
-        // `ref` and `new` are words only in front of a name.
-        let k = if matches!(self.peek(), T::Id(s) if s == "ref") && matches!(self.toks[self.i + 1].t, T::Id(_)) {
-            self.next();
-            TK::Ref(Box::new(self.ty()?))
-        } else if self.eat("*") {
+        let k = if self.eat("*") {
             TK::Ptr(Box::new(self.ty()?))
         } else if self.eat("[") {
             if self.eat("]") {
@@ -418,8 +419,19 @@ impl P {
             if self.peek() == &T::Eof {
                 return err(self.line(), "'}' is missing");
             }
-            v.push(self.stmt()?);
+            let mut s = self.stmt()?;
+            s.on = self.goes_on();
+            if let (SK::Return(Some(_)), Some(line)) = (&s.k, s.on) {
+                return err(line, GOES_ON);
+            }
+            v.push(s);
         }
+    }
+    /// The line that starts here, if only its first token says that it does not go on with the one before.
+    fn goes_on(&self) -> Option<u32> {
+        let ended = self.toks[..self.i].iter().rev().take_while(|t| t.t == T::Nl || t.t == T::P(";"));
+        let lines = ended.clone().count() > 0 && ended.clone().all(|t| t.t == T::Nl);
+        (lines && ["-", "(", "[", "&"].iter().any(|t| self.is(t))).then(|| self.line())
     }
     /// `let mut`, or `var` for short: whether the variable may change.
     fn binding(&mut self) -> bool {
@@ -462,10 +474,10 @@ impl P {
                         };
                         let other = self.block()?;
                         self.end()?;
-                        return Ok(Stmt { k: SK::LetElse { mutable, pat: Expr { k, line }, init, other }, line });
+                        return Ok(Stmt { k: SK::LetElse { mutable, pat: Expr { k, line }, init, other }, line, on: None });
                     }
                     self.end()?;
-                    return Ok(Stmt { k: SK::Take { mutable, name, parts, init }, line });
+                    return Ok(Stmt { k: SK::Take { mutable, name, parts, init }, line, on: None });
                 }
                 let ty = if self.eat(":") { Some(self.ty()?) } else { None };
                 let init = if self.eat("=") { Some(self.expr()?) } else { None };
@@ -488,18 +500,19 @@ impl P {
                 self.want("in")?;
                 let Pat::Name(var) = pat.clone() else {
                     let over = self.expr()?;
-                    return Ok(Stmt { k: SK::Chain { pat, over, body: self.block()? }, line });
+                    return Ok(Stmt { k: SK::Chain { pat, over, body: self.block()? }, line, on: None });
                 };
-                if self.eat("&") {
+                let by_ref = self.lend();
+                if by_ref != Lend::No {
                     let arr = self.unary()?;
-                    SK::Each { var, by_ref: true, arr, body: self.block()? }
+                    SK::Each { var, by_ref, arr, body: self.block()? }
                 } else {
                     let lo = self.expr()?;
                     if self.eat("..") {
                         let hi = self.expr()?;
                         SK::For { var, lo, hi, body: self.block()? }
                     } else {
-                        SK::Each { var, by_ref: false, arr: lo, body: self.block()? }
+                        SK::Each { var, by_ref: Lend::No, arr: lo, body: self.block()? }
                     }
                 }
             }
@@ -589,7 +602,7 @@ impl P {
                 k
             }
         };
-        Ok(Stmt { k, line })
+        Ok(Stmt { k, line, on: None })
     }
     fn if_(&mut self) -> Res<SK> {
         self.want("if")?;
@@ -604,7 +617,7 @@ impl P {
         if self.eat("else") {
             if self.is("if") {
                 let line = self.line();
-                e.push(Stmt { k: self.if_()?, line })
+                e.push(Stmt { k: self.if_()?, line, on: None })
             } else {
                 e = self.block()?
             }
@@ -629,7 +642,7 @@ impl P {
         self.bin(0)
     }
     fn bin(&mut self, min: u8) -> Res<Expr> {
-        let mut a = self.unary()?;
+        let mut a = self.turned()?;
         loop {
             let (op, pr) = match self.peek() {
                 T::P("||") => (BinOp::LOr, 1),
@@ -668,6 +681,17 @@ impl P {
     fn lend(&mut self) -> Lend {
         if !self.eat("&") { Lend::No } else if self.eat("mut") { Lend::Write } else { Lend::Read }
     }
+    /// `as` holds less than - ~ ! & and what stands behind a value, and more than *.
+    fn turned(&mut self) -> Res<Expr> {
+        let mut e = self.unary()?;
+        loop {
+            let line = self.line();
+            if !self.eat("as") {
+                return Ok(e);
+            }
+            e = Expr { k: EK::As(Box::new(e), self.ty()?), line }
+        }
+    }
     fn unary(&mut self) -> Res<Expr> {
         let line = self.line();
         let k = if self.eat("-") {
@@ -681,8 +705,15 @@ impl P {
                 return Ok(Expr { k: EK::AddrMut(Box::new(self.unary()?)), line });
             }
             EK::Addr(Box::new(self.unary()?))
+        } else if matches!(self.peek(), T::Id(s) if s == "ref") && matches!(self.toks[self.i + 1].t, T::Id(_) | T::P("mut")) {
+            // A word only in front of a name in a pattern. Those are read as expressions.
+            self.next();
+            let change = self.eat("mut");
+            EK::Ref(Box::new(self.primary()?), change)
+        } else if self.eat("mut") {
+            EK::Mut(Box::new(self.primary()?))
         } else {
-            // `new`, like `ref`, is a word only in front of a name.
+            // `new` is a word only in front of a name.
             let mut new = matches!(self.peek(), T::Id(s) if s == "new") && matches!(self.toks[self.i + 1].t, T::Id(_));
             if new {
                 self.next();
@@ -734,8 +765,6 @@ impl P {
                     k
                 } else if self.is("(") {
                     EK::CallP(Box::new(e), self.args()?)
-                } else if self.eat("as") {
-                    EK::As(Box::new(e), self.ty()?)
                 } else {
                     return Ok(e);
                 };
@@ -746,6 +775,9 @@ impl P {
     }
     /// A name, or names in brackets for the parts of a value.
     fn pat(&mut self) -> Res<Pat> {
+        if self.eat("mut") {
+            return Ok(Pat::Mut(self.id()?));
+        }
         if !self.eat("(") {
             return Ok(Pat::Name(self.id()?));
         }
@@ -829,7 +861,7 @@ impl P {
                     EK::Closure(v, self.block()?, false)
                 } else {
                     let e = self.expr()?;
-                    EK::Closure(v, vec![Stmt { line, k: SK::Expr(e) }], true)
+                    EK::Closure(v, vec![Stmt { line, on: None, k: SK::Expr(e) }], true)
                 }
             }
             T::P(w @ ("print" | "format")) => {

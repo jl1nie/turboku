@@ -512,20 +512,31 @@ fn end(f: F) { let F(n) = f
 fn main() { let t = (F(1), F(2))
  let (_, k) = t
  print("a{k.n} ") }
-# 13.5 let _ は値を受け取り、その場で解放する
+# 13.5 let _ は、呼び出しなどの結果を受け取り、その場で解放する。所有する値の変数には書けない
 = d1 a 
 own struct F { n: u8 } drop end
 fn end(f: F) { let F(n) = f
  print("d{n} ") }
 fn main() { let _ = F(1)
  print("a ") }
-= d1 a 
+! 5 letgo
 own struct F { n: u8 } drop end
 fn end(f: F) { let F(n) = f
  print("d{n} ") }
 fn main() { let f = F(1)
  let _ = f
  print("a ") }
+! 6 letgo
+own struct F { n: u8 } drop end
+struct S { f: Option<F>, n: u8 }
+fn end(f: F) { let F(n) = f
+ print("d{n} ") }
+fn main() { let s = S(None, 1)
+ let _ = s.f }
+= 1
+let n = 1
+let _ = n
+print("{n}")
 = d3 a 
 own struct F { n: u8 } drop end
 fn end(f: F) { let F(n) = f
@@ -541,13 +552,6 @@ var g: Option<F>
 fn main() { g = Some(F(9))
  let _ = replace(&mut g, None)
  print("a ") }
-! 6 moved
-own struct F { n: u8 } drop end
-fn end(f: F) { let F(n) = f
- print("d{n} ") }
-fn main() { let f = F(1)
- let _ = f
- print("{f.n}") }
 ! 2 name
 fn main() { let _ = 3
  print("{_}") }

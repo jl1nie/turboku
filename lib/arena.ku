@@ -3,14 +3,14 @@
 // (`take`). A program has as many arenas as it likes. In which one a node lies is said once, by the
 // function behind `new`:
 //
-//     struct Node { value: u16, next: Option<Shared Node> } new tree
+//     struct Node { value: u16, next: Option<Shared<Node>> } new tree
 //     var trees: arena.Arena
-//     fn tree(n: usize) -> *u8 { return arena.take(&trees, n) }
+//     fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
 //     var room: [1000]u8
 //
-//     trees = arena.new(&room)            // or what the system has: os.memory(1024)
+//     trees = arena.new(&mut room)            // or what the system has: os.memory(1024)
 //     for line in lines {
-//         let m = arena.mark(&trees)      // the nodes made from here on go with it, at the end
+//         let m = arena.mark(&mut trees)  // the nodes made from here on go with it, at the end
 //         ...                             // of each turn
 //     }
 //
@@ -48,9 +48,9 @@ pub unsafe fn text(a: &mut Arena, s: []u8) -> []u8 from static {
     return to[0..s.len]
 }
 
-// All that is taken from here on is given back when this goes, unless it is let stay. `new take`
+// All that is taken from here on is given back when this goes, unless it is let stay. `from take`
 // says that nodes with memory from there go with it.
-pub own struct Mark { of: *Arena, was: usize } drop back new take
+pub own struct Mark { of: *Arena, was: usize } drop back from take
 pub unsafe fn mark(a: &mut Arena) -> Mark { return Mark(&a, a.high) }
 pub fn back(m: Mark) {
     let Mark(a, h) = m
@@ -58,7 +58,7 @@ pub fn back(m: Mark) {
 }
 pub fn stay(m: Mark) { let Mark(_, _) = m }
 // The same for what is kept.
-pub own struct Kept { of: *Arena, was: usize } drop forget new keep
+pub own struct Kept { of: *Arena, was: usize } drop forget from keep
 pub unsafe fn kept(a: &mut Arena) -> Kept { return Kept(&a, a.low) }
 pub fn forget(k: Kept) {
     let Kept(a, l) = k

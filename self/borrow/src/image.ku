@@ -15,6 +15,7 @@ pub fn types() -> u8 {
     let a = load.byte()
     let b = load.byte()
     let n = usize(b - a)
+    if n == 0 { return a }
     load.bytes(&mut (&sy.table.kind[a])[0..n])
     load.bytes(&mut (&sy.table.ta[a])[0..n])
     load.bytes(&mut (&sy.table.tb[a])[0..n])

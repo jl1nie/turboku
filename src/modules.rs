@@ -149,7 +149,7 @@ pub fn public(m: &Module) -> Module {
     m.items.retain(|t| t.public);
     for t in &mut m.items {
         if let Item::Func(f) = &mut t.item {
-            f.body = vec![Stmt { k: SK::Loop(vec![]), line: f.line }]
+            f.body = vec![Stmt { k: SK::Loop(vec![]), line: f.line, on: None }]
         }
     }
     m
@@ -244,6 +244,13 @@ impl Names2<'_> {
                     *n = self.there(m, x, line)?
                 } else if !self.types.contains(n.as_str()) && self.own.contains_key(n.as_str()) {
                     *n = self.full(n)
+                } else if n == "Shared" && !self.types.contains(n.as_str()) {
+                    // As with all that is there without `use`: a type of the program comes first.
+                    match &mut t.k {
+                        TK::Gen(_, a) if a.len() == 1 => t.k = TK::Ref(Box::new(a.remove(0))),
+                        TK::Gen(_, a) => return err(line, format!("Shared takes 1 type arguments, not {}", a.len())),
+                        _ => return err(line, "Shared needs its type arguments, like Shared<Node>"),
+                    }
                 }
             }
             _ => (),
@@ -310,7 +317,7 @@ impl Names2<'_> {
             Item::Func(f) => {
                 f.name = full;
                 let mut v = Vec::new();
-                for (n, t, _) in &mut f.params {
+                for (n, t, ..) in &mut f.params {
                     self.ty(t)?;
                     self.fresh(n, f.line)?;
                     v.push(n.clone());
@@ -416,9 +423,9 @@ impl Names2<'_> {
                     None => if self.own.contains_key(name.as_str()) { *name = self.full(name) },
                 }
                 for p in parts {
-                    if let EK::Name(n) = &p.k {
+                    if let Some((n, ..)) = p.named() {
                         self.fresh(n, p.line)?;
-                        self.declare(&n.clone())
+                        self.declare(n)
                     }
                 }
             }
@@ -509,7 +516,7 @@ impl Names2<'_> {
                 }
                 self.plain(n)
             }
-            EK::Un(_, a) | EK::Deref(a) | EK::Try(a, _) | EK::Addr(a) | EK::AddrMut(a) | EK::New(a) => self.ex(a)?,
+            EK::Un(_, a) | EK::Deref(a) | EK::Try(a, _) | EK::Addr(a) | EK::AddrMut(a) | EK::Ref(a, _) | EK::Mut(a) | EK::New(a) => self.ex(a)?,
             EK::Bin(_, a, b) | EK::Index(a, b) => {
                 self.ex(a)?;
                 self.ex(b)?

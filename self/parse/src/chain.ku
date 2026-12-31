@@ -146,6 +146,7 @@ fn source(c: Shared<links.Chain>, e: Shared<fr.Node>) {
         if let Some(a) = places(e) {
             of = a
             s.places = true
+            if e.val == 2 { ops.changes(a) } else { c.reads = true }
         }
         let p = slice_of(of, &mut l)
         c.before = l
@@ -410,6 +411,7 @@ pub fn pattern(c: Shared<links.Chain>, e: Shared<fr.Node>) {
     if x.op != fr.LOCAL || x.a != x || fr.as_var(x.a).name != 0 { x = make.kept(x, &mut c.cur) }
     let v = fr.as_var(x.a)
     v.name = n
+    if c.reads && kinds.raw(v.ty) { v.flags |= fr.VREAD }
     if known_as == 16 { spot.bad(why.TOO_MANY_NAMES) }
     known[known_as] = Some(v)
     known_as += 1

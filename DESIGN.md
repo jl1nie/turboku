@@ -288,7 +288,7 @@ The trees of the compiler were linked by `*T` in files with `unsafe`. Two kinds 
 | Question | Compared | Taken, and why |
 |---|---|---|
 | Where the memory comes from | An array; a declaration `arena`; a function named by the type | A function. The language needs to know nothing about how memory is kept, and the definition has the same form as `drop close` and `next step` |
-| How to write the type | `ref T`; the name of the type alone | `ref T`. It can be seen that a copy leads to the same node |
+| How to write the type | A word in front of the type; the name of the type alone; `Shared<T>` | `Shared<T>`. It can be seen that a copy leads to the same node. It is the name of a type like `Option<T>`, so no word is taken from the names of the program |
 | Fields that all variants have | Written in each variant; once, in front | In front. They are at one place, so they are read without asking which variant it is |
 | Changing what is in a node | Marked in the definition; `&mut` in the pattern | `&mut`, as in every other `match` |
 | Changing the variant | A special way to write it; making a new node | A new node. Then a name for what is in a node is always right, and hardly any check is needed |
@@ -330,7 +330,7 @@ At first a mark knew only how far to go back, two bytes. The stages grew by 87 b
 
 | Question | Compared | Taken, and why |
 |---|---|---|
-| How the compiler learns that nodes go with a value | It knows the library; the type says it | The type: `own struct Mark { ... } drop back new take`. So an arena that a program writes itself can say the same, as `mem.ku` does |
+| How the compiler learns that nodes go with a value | It knows the library; the type says it | The type: `own struct Mark { ... } drop back from take`. So an arena that a program writes itself can say the same, as `mem.ku` does |
 | Which nodes go with a mark | All that were made since; those from the same memory | Those from the same memory: what gives it calls the function that the mark names, and has to do with the same global arena. Otherwise the mark of one arena would forbid the nodes of another |
 | What a `ref` from a function or out of a node counts as | As old as what was handed in; as new | As new. The other would need to know of each function which `ref` its result may be, and one that was missed would be a mistake that nobody tells. What is right and refused can be written with the `ref` taken before the mark |
 | A node in another arena that leads into this one | It counts by itself; with all that its fields lead to by their types | With all. Otherwise a new node could carry a `ref` past the end of the mark. A node just made counts by itself until it gets a `ref` from the time of the mark, as some functions make an empty one and hand it back |

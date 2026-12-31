@@ -1190,7 +1190,7 @@ use mem
 fn main(args: []*u8) -> u8 {
     let q: u8 = 65
     let z: []u8 = "ab"
-    print("{args.len} {-5:4} {0xbeef:04x} {70000} {true} {q:c} {z:5}|\n")
+    print("{args.len} {-5:4} {0xbeef:04X} {70000} {true} {q:c} {z:5}|\n")
     var b: [20]u8
     let t = format(&b, "{12}+{34}")
     con.write(t)

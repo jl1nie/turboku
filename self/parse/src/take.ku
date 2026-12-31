@@ -201,9 +201,11 @@ pub fn found(s: Shared<sy.Sym>, e: Shared<fr.Node>, from: Shared<fr.Node>, flags
         while let Some(f) = rest {
             let q = make.found_in(from, sy.subst(f.ty, t))
             var how: u8 = 0
+            var change: u8 = 0
             var x = token.NONE
             if names {
                 how = decl.by()
+                change = u8(lex.eat(token.MUT))
                 x = lex.id()
             }
             var a = make.part(e, off, q)
@@ -212,7 +214,7 @@ pub fn found(s: Shared<sy.Sym>, e: Shared<fr.Node>, from: Shared<fr.Node>, flags
                 lend_part(&mut binds, x, a, from, how)
             } else if x != token.NONE || stays && sy.has_owner(q) && !make.is_place(from) {
                 if off == 0 { a = make.taken_as(q, e) }
-                make.bind(&mut binds, fr.local(make.declare(q, x, flags)), a)
+                make.bind(&mut binds, fr.local(make.declare(q, x, flags | change)), a)
                 if sy.moves(q) {
                     make.leaves(e, make.is_place(from))
                     named = true

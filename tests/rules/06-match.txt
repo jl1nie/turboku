@@ -39,6 +39,54 @@ fn main() {
     } }
     match s { N(n) => print(" {n}") }
 }
+# 6.3 写しを変えるなら、名前の前に mut を書く。元は変わらない
+= 2 1
+enum E { Num(u8), No }
+fn main() {
+    let e = Num(1)
+    match e {
+        Num(mut n) => {
+            n += 1
+            print("{n} ")
+        }
+        No => {}
+    }
+    if let Num(n) = e { print("{n}") }
+}
+= 4 9 3
+let t = (3, 9)
+let (mut a, b) = t
+a += 1
+let o = Some(2)
+if let Some(mut n) = o && b == 9 {
+    n += 1
+    print("{a} {b} {n}")
+}
+= 6
+let o = Some(5)
+let Some(mut n) = o else { return }
+n += 1
+print("{n}")
+! 5 constant
+enum E { Num(u8), No }
+fn main() {
+    let e = Num(1)
+    match e {
+        Num(n) => n += 1
+        No => {}
+    }
+}
+! 2 constant
+let o = Some(5)
+if let Some(n) = o { n += 1 }
+! 2 constant
+let (a, mut b) = (1, 2)
+a = b
+! 3 constant
+struct P { x: u8 }
+fn main() {
+    if let Some(p) = Some(P(1)) { p.x = 2 }
+}
 # 6.4 条件の中の let は && でつなげる
 = 34
 fn f(n: u8) -> Option<u8> {
@@ -79,7 +127,7 @@ fn main() {
     let p: Pair<u16, u8> = Pair(300, 5)
     print("{p.a} {p.b}")
 }
-# 6.8 &mut で書き換えると、元の enum が変わる
+# 6.8 ref mut で書き換えると、元の enum が変わる
 = 6 6 9
 enum S { Dot, N(u8), R(u8, u16) }
 var g: S
@@ -104,7 +152,7 @@ fn main() {
     let R(_, ref b) = s else { return }
     print("{b}")
 }
-# 6.8 & は写さずに読む
+# 6.8 ref は写さずに読む
 = 7 40 3
 enum B { Empty, Full([40]u8, u8) }
 fn sum(a: &[40]u8) -> u8 {
@@ -234,7 +282,7 @@ fn main() { let o: Option<u8> = Some(1)
 ! 2 lent
 fn f() -> Option<u8> { return Some(1) }
 fn main() { if let Some(ref n) = f() { print("{n}") } }
-# 6.8 名前だけに & をつける
+# 6.8 名前だけに ref をつける。& は、Rust では逆の意味なので書けない
 ! 2 syntax
 var o: Option<u8> = Some(1)
 if let Some(ref _) = o { print("x") }
@@ -243,7 +291,24 @@ var o: Option<u8> = Some(1)
 if let Some(&1) = o { print("x") }
 ! 2 syntax
 var o: u8 = 1
-let p = &mut o
+let p = ref o
+! 2 syntax
+var o: Option<u8> = Some(1)
+if let Some(&n) = o { print("{n}") }
+! 2 syntax
+var o: Option<u8> = Some(1)
+if let Some(&mut n) = o { print("{n}") }
+! 3 syntax
+var o: Option<u8> = Some(1)
+match o {
+    Some(&n) => print("{n}")
+    None => {}
+}
+# 6.8 `ref` は、ほかの場所ではただの名前
+= 5 5
+var ref: Option<u8> = Some(5)
+if let Some(ref) = ref { print("{ref} ") }
+if let Some(ref ref) = ref { print("{ref}") }
 # 6.8 使い終わるまで元は変えられない
 ! 4 borrow
 var o: Option<u8> = Some(1)

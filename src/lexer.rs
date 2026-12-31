@@ -69,13 +69,15 @@ fn shape(s: &[u8], i: &mut usize, line: u32) -> Res<i64> {
         }
     }
     match s.get(*i) {
-        Some(b'x') => how |= 1,
+        // A small letter is the large one with 32 more; the digits have that already.
+        Some(b'x') => how |= 33,
+        Some(b'X') => how |= 1,
         Some(b'c') => how |= 8,
         _ => *i -= 1,
     }
     *i += 1;
     if s.get(*i) != Some(&b'}') {
-        return err(line, "behind the : of a value comes how wide it is, and x or c, like {n:5}, {n:04x} or {k:c}");
+        return err(line, "behind the : of a value comes how wide it is, and x, X or c, like {n:5}, {n:04x} or {k:c}");
     }
     Ok(how << 8 | wide)
 }

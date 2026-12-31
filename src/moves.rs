@@ -152,7 +152,7 @@ pub(crate) fn inside_of<'a>(s: &'a mut TS) -> (Vec<&'a mut TE>, Vec<&'a mut Vec<
 pub(crate) fn parts_of(e: &mut TE) -> Vec<&mut TE> {
     match &mut e.k {
         TEK::Int(_) | TEK::Local(_) | TEK::Global(_) | TEK::Str(_) | TEK::Func(_) | TEK::Closure(_) | TEK::At(_) | TEK::Is(..) | TEK::Empty => vec![],
-        TEK::Deref(a) | TEK::Field(a, _) | TEK::Un(_, a) | TEK::Cast(a) | TEK::Addr(a) | TEK::Plain(a) | TEK::Half(a, _) | TEK::Panic(a) | TEK::Do(_, a) => vec![a],
+        TEK::Deref(a) | TEK::Field(a, _) | TEK::Un(_, a) | TEK::Cast(a) | TEK::Addr(a, _) | TEK::Plain(a) | TEK::Half(a, _) | TEK::Panic(a) | TEK::Do(_, a) => vec![a],
         TEK::Index(a, b, _) | TEK::Bin(_, a, b) | TEK::Replace(a, b) | TEK::Slice(a, b) | TEK::Check(a, b, _) => vec![a, b],
         TEK::Call(_, a) | TEK::Make(_, a) => a.iter_mut().collect(),
         TEK::CallP(f, a) => [&mut **f].into_iter().chain(a).collect(),
@@ -758,7 +758,7 @@ impl Ck<'_, '_> {
                 };
                 for (a, lent) in args.iter().zip(&ty.lent) {
                     match &a.k {
-                        TEK::Addr(x) if *lent != Lend::No => {
+                        TEK::Addr(x, _) if *lent != Lend::No => {
                             if *lent == Lend::Write {
                                 self.touch(x)
                             }
@@ -776,7 +776,7 @@ impl Ck<'_, '_> {
                     }
                 }
             }
-            TEK::Addr(a) => {
+            TEK::Addr(a, _) => {
                 if self.is_own(&a.ty) {
                     let t = self.ty(&a.ty);
                     return err(e.line, format!("the address of a {t} cannot be kept; it can only be lent to a parameter of type &{t}"));

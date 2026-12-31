@@ -373,3 +373,40 @@ fn main() { let n: u8 = 9
 var a: [8]u8
 fn main() { let s = a[2..4]
  print("{s[3]}") }
+# 27.9 `unsafe` のファイルでも同じにチェックする。チェックしないのは、長さの分からないポインタの添字だけ
+= index out of range at $ [255]
+unsafe
+var a: [4]u8
+fn f(i: u8) -> u8 { return a[i] }
+fn main() { print("{f(4)}") }
+= index out of range at $ [255]
+unsafe
+fn f(s: []u8, i: u16) -> u8 { return s[i] }
+fn main() { let a: *u8 = "abcd"
+ print("{f(a[0..4], 4)}") }
+= index out of range at $ [255]
+unsafe
+var a: [4]u8
+fn f(n: u8) -> []u8 { return a[1..n] }
+fn main() { print("{f(5).len}") }
+= index out of range at $ [255]
+unsafe
+var a: [..4]u8
+fn f(i: u8) -> u8 { return a[i] }
+fn main() { a.push(1)
+ print("{f(1)}") }
+= index out of range at $ [255]
+unsafe
+fn f(p: *u8, a: u16, b: u16) -> usize { return p[a..b].len }
+fn main() { let n = f("abcd", 3, 2)
+ print("{n}") }
+= 100
+unsafe
+var a: [4]u8
+var b: [4]u8 = [100, 2, 3, 4]
+fn f(p: *u8, i: u16) -> u8 { return p[i] }
+fn main() { print("{f(&b[2], 65534)}") }
+! 3 range
+unsafe
+var a: [4]u8
+fn main() { let s = a[..5] }

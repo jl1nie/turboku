@@ -84,7 +84,7 @@ fn arena() {
     let head = "unsafe
 use arena
 use con
-struct Node { value: u16, next: Option<ref Node> } new node
+struct Node { value: u16, next: Option<Shared<Node>> } new node
 struct Name { value: u16 } new name
 struct Other { value: u16 } new other
 var a: arena.Arena
@@ -94,12 +94,12 @@ var small: [10]u8
 fn node(n: usize) -> *u8 { return arena.take(&a, n) }
 fn name(n: usize) -> *u8 { return arena.keep(&a, n) }
 fn other(n: usize) -> *u8 { return arena.take(&b, n) }
-fn list(n: u16) -> Option<ref Node> {
-    var l: Option<ref Node> = None
+fn list(n: u16) -> Option<Shared<Node>> {
+    var l: Option<Shared<Node>> = None
     for i in 0..n { l = Some(new Node(i, l)) }
     return l
 }
-fn sum(l: Option<ref Node>) -> u16 {
+fn sum(l: Option<Shared<Node>>) -> u16 {
     var n: u16 = 0
     var rest = l
     while let Some(p) = rest { n += p.value
@@ -131,7 +131,7 @@ fn f() -> u16 {
         ("return u16(wins(2)) * 1000 + u16(wins(4)) * 100 + u16(arena.left(&a))", 144),
         ("let x = arena.mark(&a)\n list(2)\n let y = arena.mark(&a)\n list(3)\n arena.back(y)\n let n = u16(arena.left(&a))\n arena.back(x)\n return n * 100 + u16(arena.left(&a))", 5260),
         // What is kept is on the other side.
-        ("var k: Option<ref Name> = None\n if room[0] == 0 { let m = arena.mark(&a)\n list(4)\n k = Some(new Name(7))\n list(1) }\n list(5)\n if let Some(x) = k { return x.value * 100 + u16(arena.left(&a)) }\n return 0", 738),
+        ("var k: Option<Shared<Name>> = None\n if room[0] == 0 { let m = arena.mark(&a)\n list(4)\n k = Some(new Name(7))\n list(1) }\n list(5)\n if let Some(x) = k { return x.value * 100 + u16(arena.left(&a)) }\n return 0", 738),
         ("if room[0] == 0 { let k = arena.kept(&a)\n new Name(1)\n list(1)\n arena.text(&a, \"abc\") }\n return u16(arena.left(&a))", 56),
         ("let l = arena.bytes(&a, 10)\n for i in 0..10 { l[i] = u8(i) }\n return u16(l[9]) * 100 + u16(arena.left(&a))", 950),
         // Two of them: each mark knows its own, whichever goes first.

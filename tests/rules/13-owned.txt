@@ -60,6 +60,92 @@ fn main() { var x: u8 = 5
 fn g(p: &mut u8) { p = 1 }
 fn f(p: &u8) { g(&mut p) }
 fn main() { }
+# 13.3 呼ぶ側も、読むだけなら `&`、変えるなら `&mut` を書く
+= 5 5 9 9
+fn set(n: &mut u8) { n = 5 }
+fn on(n: &mut u8) { set(&mut n) }
+fn see(n: &u8) -> u8 { return n }
+fn fill(b: []mut u8) { b[0] = 9 }
+fn sum(b: []u8) -> u8 { return b[0] }
+fn main() {
+    var x: u8 = 1
+    on(&mut x)
+    var b: [2]u8
+    fill(&mut b)
+    print("{x} {see(&x)} {b[0]} {sum(&b)}")
+}
+! 4 lend
+fn set(n: &mut u8) { n = 5 }
+fn main() {
+    var x: u8 = 1
+    set(&x)
+}
+! 4 lend
+fn see(n: &u8) -> u8 { return n }
+fn main() {
+    var x: u8 = 1
+    see(&mut x)
+}
+! 2 lend
+fn set(n: &mut u8) { n = 5 }
+fn on(n: &mut u8) { set(&n) }
+fn main() { }
+! 4 lend
+fn fill(b: []mut u8) { b[0] = 9 }
+fn main() {
+    var b: [2]u8
+    fill(&b)
+}
+! 4 lend
+fn sum(b: []u8) -> u8 { return b[0] }
+fn main() {
+    var b: [2]u8
+    sum(&mut b)
+}
+! 2 lend
+var b: [20]u8
+let s = format(&b, "x")
+! 3 constant
+fn fill(b: []mut u8) { b[0] = 9 }
+let b: [2]u8 = [1, 2]
+fn main() { fill(&mut b) }
+# 13.3 切って渡すときも、変える相手には `&mut` を書く
+= 7 2 9 8 5
+fn set(s: []mut u8, n: u8) { s[0] = n }
+fn on(s: []mut u8) { set(&mut s[1..], 9) }
+fn see(s: []u8) -> u8 { return s[0] }
+var a: [4]u8 = [1, 2, 3, 4]
+fn main() {
+    set(&mut a[..2], 7)
+    print("{a[0]} {see(a[1..])} ")
+    on(&mut a[1..])
+    let t = &mut a[3..]
+    t[0] = 8
+    print("{a[2]} {a[3]} ")
+    let r: []mut u8 = &mut a[..]
+    r[1] = 5
+    print("{a[1]}")
+}
+! 4 lend
+fn set(s: []mut u8, n: u8) { s[0] = n }
+fn main() {
+    var a: [4]u8
+    set(a[..2], 7)
+}
+! 2 lend
+fn set(s: []mut u8, n: u8) { s[0] = n }
+fn on(s: []mut u8) { set(s[1..], 9) }
+fn main() { }
+! 2 constant
+fn set(s: []mut u8, n: u8) { s[0] = n }
+fn on(s: []u8) { set(&mut s[1..], 9) }
+fn main() { }
+! 4 constant
+fn set(s: []mut u8, n: u8) { s[0] = n }
+let a: [4]u8 = [1, 2, 3, 4]
+fn main() {
+    set(&mut a[1..], 9)
+}
 # 13.4 フィールドやグローバルからは持ち出せない。replace で入れ替える
 ! 4 moved
 own struct F { n: u8 } drop end
@@ -76,6 +162,23 @@ fn main() {
     if let Some(f) = replace(&mut g, None) { }
     if let Some(f) = replace(&mut g, None) { }
     print(".")
+}
+# 13.4 replace も、変える相手に `&mut` を書く
+= 1 2
+fn main() {
+    var a: u8 = 1
+    print("{replace(&mut a, 2)} ")
+    print("{a}")
+}
+! 3 lend
+fn main() {
+    var a: u8 = 1
+    let b = replace(a, 2)
+}
+! 3 constant
+fn main() {
+    let a: u8 = 1
+    let b = replace(&mut a, 2)
 }
 # 13.6 片方の分岐で渡した変数は、合流したあと使えない
 ! 6 moved

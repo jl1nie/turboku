@@ -3,7 +3,7 @@
 //! Every integer literal and every `var`/`let` without a type starts as an unknown;
 //! using it with a typed value fixes it. What is still unknown at the end of the
 //! function gets a default, so inference never crosses a function boundary.
-use crate::ast::{self, BinOp, EK, Expr, Item, Lend, SK, Stmt, TK, Top, TyE, UnOp};
+use crate::ast::{self, BinOp, EK, Expr, GOES_ON, Item, Lend, SK, Stmt, TK, Top, TyE, UnOp};
 use crate::ir::{self, Base, Datum, Ex, K, Op, Rel, S, V};
 use crate::{Res, err, opt};
 use std::collections::HashMap;
@@ -178,7 +178,8 @@ pub(crate) enum TEK {
     Un(UnOp, Box<TE>),
     Cast(Box<TE>),
     Call(usize, Vec<TE>),
-    Addr(Box<TE>),
+    /// & or &mut: whether it says that this may be changed.
+    Addr(Box<TE>, bool),
     /// Build an enum (variant number) or a struct from its values.
     Make(Option<usize>, Vec<TE>),
     /// Put a value in a place; what was there is the result.
@@ -467,10 +468,10 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
         match it {
             Item::Struct { name, params, own, room, next, .. } => {
                 if let Some((_, l)) = room && !params.is_empty() {
-                    return err(*l, "what ends in new cannot have type parameters");
+                    return err(*l, "what ends in new or from cannot have type parameters");
                 }
                 if let (Some((_, l)), Some(_), true) = (room, next, *own) {
-                    return err(*l, "an own struct that ends in new cannot have a next");
+                    return err(*l, "an own struct that ends in from cannot have a next");
                 }
                 cx.struct_ids.insert(name.clone(), cx.structs.len());
                 cx.structs.push(StructDef { name: name.clone(), params: params.clone(), fields: vec![], known: false, own: *own, drop: None, next: None, node: room.is_some() && !own, room: None, module: top.module })
@@ -749,10 +750,6 @@ fn reach(cx: &Cx, read: &mut [(&Top, &ast::Func, FnCx, Vec<TS>)], globals: &[ir:
     let mut all = vec![];
     let mut closed = std::collections::HashSet::new();
     for (top, f, c, body) in read.iter_mut() {
-        // Files that begin with `unsafe` have no checks.
-        if top.trusted {
-            continue;
-        }
         let id = cx.fn_ids[&f.name];
         if !top.public && f.name != "main" && f.text.is_none() && !open.contains(&id) {
             closed.insert(id);
@@ -789,7 +786,7 @@ impl TE {
             TEK::Call(..) | TEK::CallP(..) | TEK::Replace(..) | TEK::Do(..) | TEK::Panic(_) | TEK::Check(..) | TEK::Show(..) => true,
             TEK::Plain(a) | TEK::Half(a, _) => a.calls(),
             TEK::Empty | TEK::At(_) | TEK::Is(..) | TEK::Func(_) | TEK::Closure(_) | TEK::Int(_) | TEK::Local(_) | TEK::Global(_) | TEK::Str(_) => false,
-            TEK::Deref(a) | TEK::Field(a, _) | TEK::Un(_, a) | TEK::Cast(a) | TEK::Addr(a) => a.calls(),
+            TEK::Deref(a) | TEK::Field(a, _) | TEK::Un(_, a) | TEK::Cast(a) | TEK::Addr(a, _) => a.calls(),
             TEK::Index(a, b, _) | TEK::Bin(_, a, b) | TEK::Slice(a, b) => a.calls() || b.calls(),
             TEK::Make(_, a) => a.iter().any(|a| a.calls()),
         }
@@ -798,7 +795,7 @@ impl TE {
     pub(crate) fn acts(&self) -> bool {
         match &self.k {
             TEK::Check(a, b, _) => a.acts() || b.acts(),
-            TEK::Plain(a) | TEK::Half(a, _) | TEK::Deref(a) | TEK::Field(a, _) | TEK::Un(_, a) | TEK::Cast(a) | TEK::Addr(a) => a.acts(),
+            TEK::Plain(a) | TEK::Half(a, _) | TEK::Deref(a) | TEK::Field(a, _) | TEK::Un(_, a) | TEK::Cast(a) | TEK::Addr(a, _) => a.acts(),
             TEK::Index(a, b, _) | TEK::Bin(_, a, b) | TEK::Slice(a, b) => a.acts() || b.acts(),
             TEK::Make(_, a) => a.iter().any(|a| a.acts()),
             _ => self.calls(),
@@ -835,7 +832,7 @@ impl Cx {
             Ty::Bool => "bool".into(),
             Ty::Void => "nothing".into(),
             Ty::Ptr(t) => format!("*{}", self.show(t)),
-            Ty::Ref(t) => format!("ref {}", self.show(t)),
+            Ty::Ref(t) => format!("Shared<{}>", self.show(t)),
             Ty::Arr(n, t) => format!("[{n}]{}", self.show(t)),
             Ty::Slice(t, m) => format!("[]{}{}", if *m { "mut " } else { "" }, self.show(t)),
             Ty::List(n, t) => format!("[..{n}]{}", self.show(t)),
@@ -1153,7 +1150,7 @@ impl Cx {
     fn ty(&self, t: &TyE) -> Res<Ty> {
         let r = self.any_ty(t)?;
         if self.node(&r) {
-            return err(t.line, format!("{0} is made by new, so it stands behind ref only; write ref {0}", self.show(&r)));
+            return err(t.line, format!("{0} is made by new, so it stands in Shared only; write Shared<{0}>", self.show(&r)));
         }
         Ok(r)
     }
@@ -1199,7 +1196,7 @@ impl Cx {
             TK::Ref(p) => {
                 let r = self.any_ty(p)?;
                 if !self.node(&r) {
-                    return err(t.line, format!("a ref leads to what new makes, and {0} is not made that way; end its definition in new and what gives the memory", self.show(&r)));
+                    return err(t.line, format!("Shared leads to what new makes, and {0} is not made that way; end its definition in new and what gives the memory", self.show(&r)));
                 }
                 Ty::Ref(Rc::new(r))
             }
@@ -1630,8 +1627,8 @@ impl<'a> FnCx<'a> {
         let c = self;
         let sig = c.cx.sigs[c.cx.fn_ids[&f.name]].clone();
         c.ret = sig.ret.clone();
-        for ((n, _, lent), t) in f.params.iter().zip(&sig.params) {
-            let v = c.declare(n, t.clone(), true, f.line);
+        for ((n, _, lent, change), t) in f.params.iter().zip(&sig.params) {
+            let v = c.declare(n, t.clone(), *change, f.line);
             c.vars[v].lent = if matches!(t, Ty::Clo(_)) { Lend::No } else { *lent };
             c.vars[v].param = true
         }
@@ -2011,6 +2008,14 @@ impl<'a> FnCx<'a> {
             return Ok(TE { ty: w, ..e });
         }
         if let Ty::Slice(t, m) = &w {
+            if let TEK::Addr(_, change) = &e.k
+                && change != m
+            {
+                return err(e.line, if *m { "what gets this may change it; write &mut in front" } else { "this is only read; write & alone in front" });
+            }
+            if *m && matches!(e.k, TEK::Slice(..) | TEK::Do(..)) && matches!(have, Ty::Slice(_, false)) {
+                return err(e.line, "what gets this may change it; write &mut in front");
+            }
             let x = match self.as_slice(&e, t)? {
                 Some(x) => x,
                 None if self.unify(&have, &w) => e,
@@ -2038,6 +2043,16 @@ impl<'a> FnCx<'a> {
         let args = args.into_iter().zip(&f).map(|(x, t)| self.fit(x, t)).collect::<Res<Vec<TE>>>()?;
         Ok(TE { k: TEK::Make(k, args), ty: w, line })
     }
+    /// The elements of this are gone over to change them.
+    pub(crate) fn all_change(&self, a: &TE) -> Res<()> {
+        if a.place() && !matches!(self.res(&a.ty), Ty::Slice(..)) {
+            return self.writable(a);
+        }
+        if !self.may_change(a) {
+            self.cx.view(a.line, "this is only a view to read; to write through it takes a []mut")
+        }
+        Ok(())
+    }
     /// Whether what this slice shows may be written through it.
     pub(crate) fn may_change(&self, e: &TE) -> bool {
         fn from(c: &FnCx, e: &TE, b: &[TS]) -> bool {
@@ -2046,7 +2061,7 @@ impl<'a> FnCx<'a> {
                 TEK::Slice(p, _) | TEK::Bin(_, p, _) | TEK::Half(p, _) => from(c, p, b),
                 // Nothing can be written into nothing.
                 TEK::Str(n) => c.cx.strs[*n].is_empty(),
-                TEK::Addr(a) => c.is_open(a),
+                TEK::Addr(a, _) => c.is_open(a),
                 // Of one that is set later nobody knows what it shows then.
                 TEK::Local(v) if b.iter().all(|s| matches!(s, TS::Init(..) | TS::Expr(_) | TS::Decl(_) | TS::End(_) | TS::Point(_))) || !matches!(c.res(&e.ty), Ty::Slice(..)) => {
                     if let Some(x) = b.iter().find_map(|s| match s { TS::Init(TE { k: TEK::Local(x), .. }, e) if x == v => Some(e), _ => None }) {
@@ -2272,7 +2287,7 @@ impl<'a> FnCx<'a> {
         if let EK::Let(p, v) = &e.k {
             let x = self.looked(v)?;
             if self.cx.niche(&self.res(&x.ty)).is_none() || p.lends() {
-                let (k, binds) = self.pattern(p, &x, true)?;
+                let (k, binds) = self.pattern(p, &x, false)?;
                 return Ok(Test::Find(x, k, binds));
             }
             return Ok(Test::Is(self.found(p, x, e.line)?));
@@ -2342,7 +2357,7 @@ impl<'a> FnCx<'a> {
                 if self.cx.moves(&self.res(&x.ty)) {
                     return err(e.line, "internal: an owner in steps");
                 }
-                let (k, binds) = self.pattern(p, &x, true)?;
+                let (k, binds) = self.pattern(p, &x, false)?;
                 all.push(Link::Take(x, k, binds))
             }
             _ => {
@@ -2368,7 +2383,7 @@ impl<'a> FnCx<'a> {
             EK::Let(p, v) => {
                 let x = self.looked(v)?;
                 if self.cx.moves(&self.res(&x.ty)) {
-                    let (k, mut binds) = self.pattern(p, &x, true)?;
+                    let (k, mut binds) = self.pattern(p, &x, false)?;
                     self.unnamed(&x, k, &mut binds, e.line);
                     all.push(Link::Take(x, k, binds))
                 } else {
@@ -2420,7 +2435,7 @@ impl<'a> FnCx<'a> {
     fn found(&mut self, p: &Expr, x: TE, line: u32) -> Res<TE> {
         let te = |k, ty| TE { k, ty, line };
         let some = self.cx.niche(&self.res(&x.ty)).filter(|_| !p.lends());
-        let (k, binds) = self.pattern(p, &x, true)?;
+        let (k, binds) = self.pattern(p, &x, false)?;
         if let Some(n) = some {
             // The pointer may be 0 in the variable, as long as nothing asks for it.
             let rel = if k == n { BinOp::Ne } else { BinOp::Eq };
@@ -2477,7 +2492,15 @@ impl<'a> FnCx<'a> {
                 return err(k.line, format!("'{n}' carries {} values, not {}", f.len(), args.len()));
             }
             for (at, (a, t)) in args.iter().zip(f).enumerate().map(|(n, x)| (n + skip, x)) {
-                let Some((x, lent)) = a.named() else { return err(a.line, "expected a name for the value") };
+                let Some((x, lent, change)) = a.named() else {
+                    if let EK::Addr(x) | EK::AddrMut(x) = &a.k
+                        && let EK::Name(x) = &x.k
+                    {
+                        let how = if matches!(a.k, EK::Addr(_)) { "ref" } else { "ref mut" };
+                        return err(a.line, format!("expected {how}: & in a pattern would take a copy of what a pointer leads to, as in Rust; to have '{x}' stand for what is there, write {how} {x}"));
+                    }
+                    return err(a.line, "expected a name for the value");
+                };
                 if lent != Lend::No {
                     self.lend_part(e, x, lent, a.line)?;
                     let hand = self.is_at_hand(e);
@@ -2489,13 +2512,13 @@ impl<'a> FnCx<'a> {
                     binds.push((v, at))
                 } else if x != "_" {
                     let t = self.found_in(e, t);
-                    binds.push((self.declare(x, t, mutable, a.line), at))
+                    binds.push((self.declare(x, t, mutable || change, a.line), at))
                 }
             }
             if k.lends()
                 && let Some(b) = binds.iter().find(|b| self.vars[b.0].lent == Lend::No && self.cx.moves(&self.res(&self.vars[b.0].ty)))
             {
-                return err(k.line, format!("'{}' would be moved out of what the other names are lent from; write &{0} for it too", self.vars[b.0].name));
+                return err(k.line, format!("'{}' would be moved out of what the other names are lent from; write ref {0} for it too", self.vars[b.0].name));
             }
         }
         Ok((t, binds))
@@ -2508,7 +2531,7 @@ impl<'a> FnCx<'a> {
             TEK::Field(b, _) | TEK::Index(b, _, true) | TEK::Do(_, b) => self.is_at_hand(b),
             TEK::Deref(p) => match &p.k {
                 TEK::Local(v) => self.vars[*v].level == self.level && self.at_hand.contains(v),
-                TEK::Addr(a) => self.is_at_hand(a),
+                TEK::Addr(a, _) => self.is_at_hand(a),
                 _ => false,
             },
             _ => false,
@@ -2533,10 +2556,10 @@ impl<'a> FnCx<'a> {
             }
         }
         if x == "_" {
-            return err(line, "expected a name behind &; '_' alone takes nothing");
+            return err(line, "expected a name behind ref; '_' alone takes nothing");
         }
         if !stays(e) {
-            return err(line, format!("'{x}' cannot be lent from a value that has no place of its own; put it in a variable first, or write {x} without &"));
+            return err(line, format!("'{x}' cannot be lent from a value that has no place of its own; put it in a variable first, or write {x} without ref"));
         }
         if lent == Lend::Write {
             self.writable(e).map_err(|e| crate::Error { line, ..e })?
@@ -2563,7 +2586,7 @@ impl<'a> FnCx<'a> {
                     Some(t) => self.cx.ty(t)?,
                     None => self.fresh(Slot::Any),
                 };
-                let to = !*mutable && matches!(init, Some(Expr { k: EK::Addr(_), .. })) && !self.cx.trusted.contains(&self.cx.module);
+                let to = !*mutable && matches!(init, Some(Expr { k: EK::Addr(_) | EK::AddrMut(_), .. })) && !self.cx.trusted.contains(&self.cx.module);
                 let init = match init {
                     Some(e) => {
                         let e = self.wanted(e, &t)?;
@@ -2579,6 +2602,9 @@ impl<'a> FnCx<'a> {
                 };
                 // Nobody has the value.
                 let init = match init {
+                    Some(e) if name == "_" && e.place() && self.cx.own(&self.res(&e.ty)) => {
+                        return err(line, "let _ = lets go of what a call gives, not of a variable; call the function that takes it, like close(f)");
+                    }
                     Some(e) if name == "_" => {
                         out.push(TS::Expr(e));
                         return Ok(());
@@ -2587,9 +2613,9 @@ impl<'a> FnCx<'a> {
                 };
                 let v = self.declare(name, t.clone(), *mutable, line);
                 if to
-                    && let Some(TE { k: TEK::Addr(a), .. }) = &init
+                    && let Some(TE { k: TEK::Addr(_, change), .. }) = &init
                 {
-                    self.vars[v].view = 1 + self.is_open(a) as u8
+                    self.vars[v].view = 1 + *change as u8
                 }
                 out.push(match init {
                     Some(e) => TS::Init(TE { k: TEK::Local(v), ty: t, line }, e),
@@ -2611,10 +2637,10 @@ impl<'a> FnCx<'a> {
                 self.mark_place(&e);
                 let mut binds = Vec::new();
                 for (n, (p, t)) in parts.iter().zip(f).enumerate() {
-                    let EK::Name(x) = &p.k else { return err(p.line, "expected a name for the field") };
+                    let Some((x, Lend::No, change)) = p.named() else { return err(p.line, "expected a name for the field") };
                     if x != "_" {
                         let t = self.found_in(&e, t);
-                        binds.push((self.declare(x, t, *mutable, p.line), n))
+                        binds.push((self.declare(x, t, *mutable || change, p.line), n))
                     }
                 }
                 out.push(TS::Take(e, binds))
@@ -2667,6 +2693,11 @@ impl<'a> FnCx<'a> {
                 }
                 if matches!(self.res(&x.ty), Ty::Enum(o, _) if self.cx.enum_ids.get("Result") == Some(&o)) {
                     return err(line, "this may have failed; use what it gives, or write let _ = in front to let it go");
+                }
+                if let Some(line) = s.on
+                    && self.res(&x.ty) != Ty::Void
+                {
+                    return err(line, GOES_ON);
                 }
                 let never = matches!(x.k, TEK::Call(f, _) if self.cx.never.contains(&f));
                 out.push(TS::Expr(x));
@@ -2737,9 +2768,9 @@ impl<'a> FnCx<'a> {
                 out.push(TS::For(v, a, b, body))
             }
             SK::Chain { pat, over, body } => self.for_chain(pat, over, body, line, out)?,
-            SK::Each { var, by_ref: false, arr, body } if matches!(arr.k, EK::Range(..)) || {
+            SK::Each { var, by_ref: Lend::No, arr, body } if matches!(arr.k, EK::Range(..)) || {
                 let (base, steps) = crate::chain::steps(arr);
-                if steps.is_empty() { matches!(arr.k, EK::Addr(_)) && self.is_source(&base) } else { self.starts(&base, steps[0].0) }
+                if steps.is_empty() { matches!(arr.k, EK::Addr(_) | EK::AddrMut(_)) && self.is_source(&base) } else { self.starts(&base, steps[0].0) }
             } => self.for_chain(&ast::Pat::Name(var.clone()), arr, body, line, out)?,
             SK::Each { var, by_ref, arr, body } => {
                 let a = self.expr(arr)?;
@@ -2756,10 +2787,12 @@ impl<'a> FnCx<'a> {
                 };
                 self.scope.push(vec![]);
                 let pt = Ty::Ptr(t.clone());
-                let (p, v) = if *by_ref {
-                    let w = if a.place() && !matches!(self.res(&a.ty), Ty::Slice(..)) { self.is_open(&a) } else { self.may_change(&a) };
+                let (p, v) = if *by_ref != Lend::No {
+                    if *by_ref == Lend::Write {
+                        self.all_change(&a)?
+                    }
                     let p = self.declare(var, pt, false, line);
-                    self.vars[p].view = 1 + w as u8;
+                    self.vars[p].view = 1 + (*by_ref == Lend::Write) as u8;
                     (p, None)
                 } else {
                     if self.agg(&t) && !t.pair() || matches!(*t, Ty::Struct(..)) {
@@ -2884,7 +2917,7 @@ impl<'a> FnCx<'a> {
             self.scope.push(vec![]);
             let (mut binds, mut first) = (Vec::new(), 0);
             for k in keys {
-                let (t, found) = self.pattern(k, &e, true)?;
+                let (t, found) = self.pattern(k, &e, false)?;
                 if seen.contains(&t) {
                     return err(k.line, format!("'{}' is matched twice", self.cx.enums[id].variants[t].0));
                 }
@@ -2934,7 +2967,7 @@ impl<'a> FnCx<'a> {
     pub(crate) fn writable(&self, l: &TE) -> Res<()> {
         match &l.k {
             TEK::Local(v) if !self.vars[*v].mutable => {
-                err(l.line, format!("'{}' does not change; declare it with let mut, or var for short", self.vars[*v].name))
+                err(l.line, format!("'{}' does not change; declare it with var (let mut), or write mut in front of its name in a pattern or a parameter", self.vars[*v].name))
             }
             TEK::Global(g) if !self.cx.globals[*g].2 => {
                 err(l.line, format!("'{}' does not change; declare it with let mut, or var for short", self.cx.globals[*g].0))
@@ -2942,19 +2975,19 @@ impl<'a> FnCx<'a> {
             TEK::Deref(p) if matches!(p.k, TEK::Local(v) if self.vars[v].lent == Lend::Read) => {
                 let TEK::Local(v) = p.k else { unreachable!() };
                 if !self.vars[v].param {
-                    return err(l.line, format!("'{0}' is only lent for reading; to change it, write &mut {0} in the pattern", self.vars[v].name));
+                    return err(l.line, format!("'{0}' is only lent for reading; to change it, write ref mut {0} in the pattern", self.vars[v].name));
                 }
                 err(l.line, format!("'{0}' is only lent for reading; to change it, take it as '{0}: &mut {1}'", self.vars[v].name, self.cx.show(&self.res(&l.ty))))
             }
             TEK::Deref(p) if matches!(p.k, TEK::Local(v) if self.vars[v].view == 1) => {
-                self.cx.view(l.line, "this is only a view to read; to write through it takes a []mut");
+                self.cx.view(l.line, "this is only a view to read; to write through it takes &mut where it is made");
                 Ok(())
             }
             TEK::Deref(p) | TEK::Index(p, _, false) if matches!(p.k, TEK::Str(_)) => {
                 self.cx.view(l.line, "this is only a view to read; to write through it takes a []mut");
                 Ok(())
             }
-            TEK::Deref(p) if let TEK::Addr(a) = &p.k => self.writable(a),
+            TEK::Deref(p) if let TEK::Addr(a, _) = &p.k => self.writable(a),
             TEK::Local(_) | TEK::Global(_) | TEK::Deref(_) => Ok(()),
             TEK::Index(b, _, true) | TEK::Field(b, _) => self.writable(b),
             TEK::Index(b, ..) => {
@@ -2994,7 +3027,7 @@ impl<'a> FnCx<'a> {
         match &p.k {
             _ if let Ty::Slice(_, m) = self.res(&p.ty) => !m,
             TEK::Half(a, _) | TEK::Slice(a, _) | TEK::Bin(_, a, _) | TEK::Do(_, a) | TEK::Cast(a) => self.leads_to_read(a),
-            TEK::Addr(a) => self.is_read(a),
+            TEK::Addr(a, _) => self.is_read(a),
             TEK::Local(v) => self.vars[*v].lent == Lend::Read || self.vars[*v].view == 1 || self.to_read.contains(v),
             _ => false,
         }
@@ -3027,7 +3060,8 @@ impl<'a> FnCx<'a> {
             EK::Bool(b) => te(TEK::Int(*b as i64), Ty::Bool),
             EK::Print(b, v) => return self.print(b.as_deref(), v, line),
             EK::Try(a, text) => return self.pass_on(a, text.as_ref(), line),
-            EK::AddrMut(_) => err(line, "expected & alone: &mut stands in front of a name in a pattern and in the type of a parameter"),
+            EK::Mut(_) => err(line, "expected an expression: mut stands in front of a name that is new here"),
+            EK::Ref(..) => err(line, "expected & or &mut: ref stands in front of a name in a pattern"),
             EK::Let(..) => err(line, "let ... = ... stands in the condition of an if or a while, alone or joined with &&"),
             EK::Str(s) => {
                 let i = match self.cx.strs.iter().position(|x| x == s) {
@@ -3119,8 +3153,23 @@ impl<'a> FnCx<'a> {
             }
             EK::New(a) => return self.new_node(a, line),
             EK::Bin(op, a, b) => {
+                let two = matches!(op, BinOp::Eq | BinOp::Ne);
+                let lent = |e: &Expr| matches!(e.k, EK::Addr(_) | EK::AddrMut(_));
+                if two && lent(a) && lent(b) {
+                    return err(line, "this compares where the two are, not what they hold; leave out the &, or write `as usize` behind both");
+                }
                 let (a, b) = (self.expr(a)?, self.expr(b)?);
-                self.bin(*op, a, b, line)
+                let e = self.bin(*op, a, b, line)?;
+                if two
+                    && let TEK::Bin(_, a, b) = &e.k
+                    && let t = self.res(&a.ty)
+                    && let none = [a, b].iter().any(|x| matches!(&x.k, TEK::Make(_, v) if v.is_empty()))
+                    && let t = if let (Ty::Enum(i, v), Some(n), false) = (&t, self.cx.niche(&t), none) { subst(&self.cx.enums[*i].variants[n].1[0], v) } else { t }
+                    && matches!(self.res(&t), Ty::Ptr(t) if self.res(&t) == Ty::U8)
+                {
+                    return err(line, "this compares addresses, not texts; str.eq(a, b) looks at the bytes, and `as usize` behind both compares where they are");
+                }
+                Ok(e)
             }
             EK::Stmt(s) => {
                 let t = self.fresh(Slot::Any);
@@ -3160,6 +3209,7 @@ impl<'a> FnCx<'a> {
                     }
                     if n == "replace" {
                         let [p, v] = &args[..] else { return err(line, "replace takes a place and its new value") };
+                        let EK::AddrMut(p) = &p.k else { return err(p.line, "replace changes this; write &mut in front") };
                         let p = self.expr(p)?;
                         self.writable(&p)?;
                         self.mark_place(&p);
@@ -3185,7 +3235,6 @@ impl<'a> FnCx<'a> {
             EK::Index(a, i) => {
                 let (a, i) = (self.expr(a)?, self.expr(i)?);
                 self.need_int(&i)?;
-                let free = self.cx.trusts();
                 match self.res(&a.ty) {
                     Ty::Arr(n, t) => {
                         if let Some(v) = self.sure(&i)
@@ -3193,7 +3242,7 @@ impl<'a> FnCx<'a> {
                         {
                             return err(line, format!("index {v} is outside the array of {n}"));
                         }
-                        let i = if free { i } else { below(i, made(TEK::Int(n as i64), Ty::U16, line), false) };
+                        let i = below(i, made(TEK::Int(n as i64), Ty::U16, line), false);
                         te(TEK::Index(Box::new(a), Box::new(i), true), (*t).clone())
                     }
                     Ty::Ptr(_) if let (TEK::Str(n), TEK::Int(v)) = (&a.k, &i.k)
@@ -3201,7 +3250,7 @@ impl<'a> FnCx<'a> {
                     {
                         err(line, format!("index {v} is outside the text of {}", self.cx.strs[*n].len()))
                     }
-                    Ty::Ptr(t) if !free && let TEK::Str(n) = a.k => {
+                    Ty::Ptr(t) if let TEK::Str(n) = a.k => {
                         let i = below(i, made(TEK::Int(self.cx.strs[n].len() as i64), Ty::U16, line), false);
                         te(TEK::Index(Box::new(a), Box::new(i), false), (*t).clone())
                     }
@@ -3213,7 +3262,7 @@ impl<'a> FnCx<'a> {
                             {
                                 return err(line, format!("index {v} is outside the array of {n}"));
                             }
-                            let i = if free { i } else { below(i, made(TEK::Int(*n as i64), Ty::U16, line), false) };
+                            let i = below(i, made(TEK::Int(*n as i64), Ty::U16, line), false);
                             let d = TE { k: TEK::Deref(Box::new(a)), ty: (*t).clone(), line };
                             te(TEK::Index(Box::new(d), Box::new(i), true), ety)
                         }
@@ -3231,14 +3280,12 @@ impl<'a> FnCx<'a> {
                             return err(line, format!("index {v} is outside the slice"));
                         }
                         // Its address and its length belong together, whatever the index does.
-                        let (a, i) = if free { (a, i) } else {
-                            let (a, again) = if !a.calls() && !i.calls() || matches!(a.k, TEK::Local(v) if !self.moves_on(v, &[&i])) { (a.clone(), a) } else {
-                                let mut first = vec![];
-                                let v = self.fresh_var(a, Ty::Slice(t.clone(), false), line, &mut first);
-                                (after(first, v.clone()), v)
-                            };
-                            (a, below(i, made(TEK::Half(Box::new(again), false), Ty::U16, line), false))
+                        let (a, again) = if !a.calls() && !i.calls() || matches!(a.k, TEK::Local(v) if !self.moves_on(v, &[&i])) { (a.clone(), a) } else {
+                            let mut first = vec![];
+                            let v = self.fresh_var(a, Ty::Slice(t.clone(), false), line, &mut first);
+                            (after(first, v.clone()), v)
                         };
+                        let i = below(i, made(TEK::Half(Box::new(again), false), Ty::U16, line), false);
                         let p = TE { k: TEK::Half(Box::new(a), true), ty: Ty::Ptr(t.clone()), line };
                         te(TEK::Index(Box::new(p), Box::new(i), false), (*t).clone())
                     }
@@ -3323,21 +3370,33 @@ impl<'a> FnCx<'a> {
                 };
                 Ok(self.behind(a, &t, line))
             }
-            EK::Addr(a) => {
+            EK::Addr(a) | EK::AddrMut(a) => {
+                let change = matches!(e.k, EK::AddrMut(_));
                 let a = self.expr(a)?;
+                if change
+                    && !a.place()
+                    && let Ty::Slice(t, _) = self.res(&a.ty)
+                {
+                    // &mut x[a..b]: a part to write through; without it, it is one to read.
+                    self.all_change(&a)?;
+                    return Ok(TE { ty: Ty::Slice(t, true), ..a });
+                }
                 if !a.lasts() {
                     return err(line, "& needs something in memory");
                 }
+                if change {
+                    self.writable(&a)?
+                }
                 self.mark_addr(&a);
                 let t = Ty::Ptr(Rc::new(a.ty.clone()));
-                te(TEK::Addr(Box::new(a)), t)
+                te(TEK::Addr(Box::new(a), change), t)
             }
             EK::As(a, t) => {
                 let (a, t) = (self.expr(a)?, self.cx.ty(t)?);
                 let from = self.res(&a.ty);
                 let led = |t: &Ty| matches!(t, Ty::Ref(_)) || matches!(t, Ty::Enum(_, a) if matches!(a.first(), Some(Ty::Ref(_))));
                 if led(&from) || led(&t) {
-                    return err(line, "a ref comes from new and from nowhere else, and is nothing but a ref; 'as' does not make or change one");
+                    return err(line, "a Shared comes from new and from nowhere else, and is nothing but that; 'as' does not make or change one");
                 }
                 let width = |t: &Ty| if t.wide() { 2 } else { self.cx.w(t) };
                 let fw = if matches!(from, Ty::Var(_)) { 2 } else { width(&from) };
@@ -3405,7 +3464,7 @@ impl<'a> FnCx<'a> {
     /// What this pointer leads to is looked at or changed.
     fn raw_at(&self, p: &TE) {
         // A text in the source is there for ever, and `index` knows its length.
-        if !matches!(self.res(&p.ty), Ty::Ref(_)) && !matches!(p.k, TEK::Str(_) | TEK::Addr(_)) && !matches!(p.k, TEK::Local(v) if self.vars[v].lent != Lend::No || self.vars[v].view != 0) {
+        if !matches!(self.res(&p.ty), Ty::Ref(_)) && !matches!(p.k, TEK::Str(_) | TEK::Addr(..)) && !matches!(p.k, TEK::Local(v) if self.vars[v].lent != Lend::No || self.vars[v].view != 0) {
             self.cx.raw(p.line, "what a pointer leads to")
         }
     }
@@ -3435,8 +3494,14 @@ impl<'a> FnCx<'a> {
             }
             let Ty::Ptr(want) = t else { unreachable!() };
             let write = *lent == Lend::Write;
-            let EK::Addr(x) = &a.k else {
-                return err(a.line, format!("'{n}' takes this as &{}{}; write & and the variable", if write { "mut " } else { "" }, self.cx.show(want)));
+            let x = match &a.k {
+                EK::Addr(x) if !write => x,
+                EK::AddrMut(x) if write => x,
+                _ => return err(a.line, if write {
+                    format!("'{n}' takes this as &mut {} and may change it; write &mut and the variable", self.cx.show(want))
+                } else {
+                    format!("'{n}' takes this as &{} and only reads it; write & and the variable", self.cx.show(want))
+                }),
             };
             let x = self.expr(x)?;
             if !self.alike(&x.ty, want) {
@@ -3450,7 +3515,7 @@ impl<'a> FnCx<'a> {
                 self.writable(&x)?
             }
             self.mark_addr(&x);
-            v.push(TE { k: TEK::Addr(Box::new(x)), ty: t.clone(), line: a.line })
+            v.push(TE { k: TEK::Addr(Box::new(x), write), ty: t.clone(), line: a.line })
         }
         Ok(v)
     }
@@ -3473,9 +3538,6 @@ impl<'a> FnCx<'a> {
         }
         self.mark_addr(&l);
         let line = l.line;
-        if self.cx.trusts() {
-            return Ok(TE { k: TEK::Index(Box::new(self.room(&l)), Box::new(i), true), ty: (*t).clone(), line });
-        }
         let mut first = vec![];
         let l = if l.calls() { self.place_once(l, &mut first) } else { l };
         let n = made(TEK::Cast(Box::new(self.count(&l))), Ty::U16, line);
@@ -3484,7 +3546,7 @@ impl<'a> FnCx<'a> {
         if first.is_empty() {
             return Ok(made(TEK::Index(Box::new(self.room(&l)), Box::new(i), true), (*t).clone(), line));
         }
-        let p = made(TEK::Addr(Box::new(self.room(&l))), Ty::Ptr(Rc::new(self.room(&l).ty)), line);
+        let p = made(TEK::Addr(Box::new(self.room(&l)), false), Ty::Ptr(Rc::new(self.room(&l).ty)), line);
         let all = made(TEK::Deref(Box::new(after(first, p))), self.room(&l).ty, line);
         Ok(made(TEK::Index(Box::new(all), Box::new(i), true), (*t).clone(), line))
     }
@@ -3500,7 +3562,7 @@ impl<'a> FnCx<'a> {
             Ty::List(_, t) => (self.room(a), TE { k: TEK::Cast(Box::new(self.count(a))), ty: Ty::U16, line }, t),
             _ => unreachable!(),
         };
-        let p = TE { k: TEK::Addr(Box::new(from)), ty: Ty::Ptr(t.clone()), line };
+        let p = TE { k: TEK::Addr(Box::new(from), false), ty: Ty::Ptr(t.clone()), line };
         Ok(TE { k: TEK::Slice(Box::new(p), Box::new(len)), ty: Ty::Slice(t, false), line })
     }
     /// Where a slice of `t` is wanted: a text, or the address of an array or a list.
@@ -3517,7 +3579,7 @@ impl<'a> FnCx<'a> {
         if !self.unify(x, t) {
             return Ok(None);
         }
-        if let TEK::Addr(a) = &e.k {
+        if let TEK::Addr(a, _) = &e.k {
             return self.items(a).map(Some);
         }
         self.raw_at(e);
@@ -3600,7 +3662,7 @@ impl<'a> FnCx<'a> {
             return e;
         }
         let (ty, line) = (e.ty.clone(), e.line);
-        let p = TE { k: TEK::Addr(Box::new(e)), ty: Ty::Ptr(Rc::new(ty.clone())), line };
+        let p = TE { k: TEK::Addr(Box::new(e), false), ty: Ty::Ptr(Rc::new(ty.clone())), line };
         let p = self.once(p, first);
         TE { k: TEK::Deref(Box::new(p)), ty, line }
     }
@@ -3670,7 +3732,7 @@ impl<'a> FnCx<'a> {
             Some(e) => Some(self.once(e, &mut first)),
             None => None,
         };
-        let whole = len.clone().filter(|_| !self.cx.trusts());
+        let whole = len.clone();
         let hi = match (hi, len) {
             (Some(e), Some(n)) if whole.is_some() => {
                 if let (TEK::Int(x), TEK::Int(n)) = (&e.k, &n.k)
@@ -3690,7 +3752,7 @@ impl<'a> FnCx<'a> {
             return err(line, format!("{x}..{y} runs backwards"));
         }
         let (lo, hi) = match lo {
-            Some(l) if whole.is_some() && !matches!(l.k, TEK::Int(0)) => {
+            Some(l) if !matches!(l.k, TEK::Int(0)) => {
                 let l = self.once(l, &mut first);
                 let hi = self.once(hi, &mut first);
                 let l = below(l, hi.clone(), true);
@@ -3777,26 +3839,26 @@ impl<'a> FnCx<'a> {
     }
     /// `for x in it`: call the 'next' of its file until it gives None.
     #[allow(clippy::too_many_arguments)]
-    fn iterate(&mut self, id: usize, var: &str, by_ref: bool, arr: &Expr, place: bool, body: &[Stmt], line: u32, out: &mut Vec<TS>) -> Res<()> {
+    fn iterate(&mut self, id: usize, var: &str, by_ref: Lend, arr: &Expr, place: bool, body: &[Stmt], line: u32, out: &mut Vec<TS>) -> Res<()> {
         let name = self.cx.structs[id].name.clone();
         let own = Ty::Struct(id, Rc::default());
         let Some(f) = self.next_of(id) else {
             return err(line, format!("'for' over a {name} needs to know what gives the next one: struct {name} {{ ... }} next step"));
         };
         let next = self.cx.fn_ids.iter().find(|n| *n.1 == f).unwrap().0.clone();
-        if by_ref {
+        if by_ref != Lend::No {
             return err(line, format!("write 'for {var} in it'; a {name} gives its values one by one"));
         }
         if let Ty::Enum(_, args) = &self.cx.sigs[self.cx.fn_ids[&next]].ret
             && self.cx.own(&args[0])
         {
-            return err(line, format!("its values have owners; write 'while let Some({var}) = {next}(&it)'"));
+            return err(line, format!("its values have owners; write 'while let Some({var}) = {next}(&mut it)'"));
         }
         if !place && self.cx.own(&own) {
             return err(line, "this has an owner; put it in a variable first");
         }
         let ex = |k| Expr { k, line };
-        let st = |k| Stmt { k, line };
+        let st = |k| Stmt { k, line, on: None };
         self.scope.push(vec![]);
         let it = if place {
             arr.clone()
@@ -3804,7 +3866,7 @@ impl<'a> FnCx<'a> {
             self.stmt(&st(SK::Var { name: ".it".into(), mutable: true, ty: None, init: Some(arr.clone()) }), out)?;
             ex(EK::Name(".it".into()))
         };
-        let call = ex(EK::Call(format!("{NEXT}{next}"), vec![ex(EK::Addr(Box::new(it)))]));
+        let call = ex(EK::Call(format!("{NEXT}{next}"), vec![ex(EK::AddrMut(Box::new(it)))]));
         let some = ex(EK::Call("Some".into(), vec![ex(EK::Name(var.into()))]));
         let none = ex(EK::Name("None".into()));
         self.stmt(&st(SK::Loop(vec![st(SK::Match(call, vec![(vec![some], body.to_vec()), (vec![none], vec![st(SK::Break(None))])], None))])), out)?;
@@ -4016,15 +4078,16 @@ impl<'a> FnCx<'a> {
         self.vars[env].param = true;
         self.clos.push(Clo { parent, params: vec![], body: vec![], ty: f.clone(), env, caught: vec![], names: None });
         for ((x, t), lent) in names.iter().zip(&f.params).zip(&f.lent) {
-            let ast::Pat::Name(x) = x else { return err(e.line, "names for the parts of a value belong in a chain; take it apart with let") };
-            let v = self.declare(x, t.clone(), true, e.line);
+            let change = matches!(x, ast::Pat::Mut(_));
+            let (ast::Pat::Name(x) | ast::Pat::Mut(x)) = x else { return err(e.line, "names for the parts of a value belong in a chain; take it apart with let") };
+            let v = self.declare(x, t.clone(), change, e.line);
             self.vars[v].lent = if matches!(t, Ty::Clo(_)) { Lend::No } else { *lent };
             self.vars[v].param = true;
             self.clos[n].params.push(v)
         }
         let b = if *short && f.ret != Ty::Void {
             let SK::Expr(x) = &body[0].k else { unreachable!() };
-            self.block(&[Stmt { k: SK::Return(Some(x.clone())), line: e.line }])?
+            self.block(&[Stmt { k: SK::Return(Some(x.clone())), line: e.line, on: None }])?
         } else {
             self.arm(body, &Some(f.ret.clone()).filter(|t| *t != Ty::Void))?
         };
@@ -4064,7 +4127,7 @@ impl<'a> FnCx<'a> {
         match &e.k {
             TEK::Int(_) | TEK::Str(_) => true,
             TEK::Local(v) => !self.vars[*v].addr_taken,
-            TEK::Addr(a) => matches!(a.k, TEK::Local(_) | TEK::Global(_)),
+            TEK::Addr(a, _) => matches!(a.k, TEK::Local(_) | TEK::Global(_)),
             TEK::Make(_, a) => a.iter().all(|a| self.still(a)),
             _ => false,
         }
@@ -5522,7 +5585,7 @@ impl<'a> FnCx<'a> {
                 }
                 Ex::load(w, self.addr(e)?)
             }
-            TEK::Addr(a) => self.addr(a)?,
+            TEK::Addr(a, _) => self.addr(a)?,
             TEK::Call(f, args) => {
                 let v = self.args(args)?;
                 Ex::new(w, K::Call(*f, v))
@@ -5668,7 +5731,7 @@ fn leaves_at_end(b: &[Stmt]) -> bool {
 fn checked(e: &TE) -> bool {
     match &e.k {
         TEK::Index(b, i, _) => matches!(i.k, TEK::Check(..)) || checked(b),
-        TEK::Field(b, _) | TEK::Deref(b) | TEK::Half(b, _) | TEK::Addr(b) => checked(b),
+        TEK::Field(b, _) | TEK::Deref(b) | TEK::Half(b, _) | TEK::Addr(b, _) => checked(b),
         TEK::Do(..) => true,
         _ => false,
     }

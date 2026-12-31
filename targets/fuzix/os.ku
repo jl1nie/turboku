@@ -38,10 +38,12 @@ pub fn stderr() -> File { return File(2) }
 
 // Fills `to` from the start, as far as there is something; 0 bytes mean the end.
 pub fn read(f: &File, to: []mut u8) -> Result<usize, u8> {
+    if to.len == 0 { return Ok(0) }
     return sys(7, usize(f.fd), (&to[0]) as usize, min(to.len, 0x7fff))
 }
 // How many bytes went.
 pub fn write(f: &File, from: []u8) -> Result<usize, u8> {
+    if from.len == 0 { return Ok(0) }
     return sys(8, usize(f.fd), (&from[0]) as usize, min(from.len, 0x7fff))
 }
 // The next read or write is `at` bytes behind the start, this place, or the end. Gives how far

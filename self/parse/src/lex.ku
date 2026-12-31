@@ -17,7 +17,7 @@ var end: *u8 = say.NOWHERE as *u8
 var held: u8                    // buf is of this file, which may be another than `file`
 var base: u16                   // where it begins in it, less the address of buf
 pub fn take() -> u8 {
-    if at == end { more() }
+    if at as usize == end as usize { more() }
     at = &at[1]
     return (at - 1).*
 }
@@ -29,7 +29,7 @@ fn more() {
     empty()
     base -= u16(at as usize)
     end = at + disk.read(&mut spot.tokens, &mut buf)
-    if end == at { spot.bad(why.THE_FILE_OF) }
+    if end as usize == at as usize { spot.bad(why.THE_FILE_OF) }
 }
 fn empty() {
     at = &buf[0]
@@ -219,6 +219,8 @@ pub fn stmt_end() {
     over()
     lines()
 }
+// The value of the last line goes nowhere, and what starts this one could be meant to go on with it.
+pub fn starts_new() { if tok == '-' || tok == '(' || tok == '[' || tok == '&' { spot.bad(why.GOES_ON) } }
 // The '>' of type arguments may be the first half of '>>' or of '>='.
 pub fn close() {
     if tok == token.SHR { tok = '>' } else if tok == token.GE { tok = '=' } else { want('>') }

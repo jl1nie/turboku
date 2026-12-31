@@ -151,12 +151,7 @@ fn ty() {
             ty()
         }
         _ => {
-            let to = word(token.REF)
             want(token.NAME)
-            if to && lex.tok == token.NAME {
-                ty()
-                return
-            }
             if eat('.') { want(token.NAME) }
             if eat('<') {
                 ty()
@@ -205,6 +200,7 @@ pub fn head() {
     many = 0
     want('(')
     while lex.tok != ')' {
+        eat(token.MUT)
         if lex.tok == token.NAME && many < 8 {
             params[many] = lex.word
             many += 1
@@ -223,6 +219,26 @@ pub fn head() {
 }
 
 // ---- patterns ----
+// A name for a value: `ref n` and `ref mut n` go as the & that they are, `mut n` as it is.
+fn named() {
+    if lex.tok == '&' { fail(why.IN_A_PATTERN, 0) }
+    if !eat(token.MUT) && word(token.REF) {
+        put.take()
+        if lex.tok != token.NAME && lex.tok != token.MUT { return }
+        mem.n -= 1
+        mem.made()[mem.n - 1] = '&'
+        eat(token.MUT)
+    }
+    fresh()
+}
+// Up to the ')'.
+fn holds() {
+    while lex.tok != ')' {
+        named()
+        if !eat(',') { break }
+    }
+    want(')')
+}
 // A name; with a file or an enum in front of it, 1; with names for its values, 2.
 fn pattern() -> u8 {
     var r: u8 = 0
@@ -237,18 +253,10 @@ fn pattern() -> u8 {
         }
     }
     if eat('(') {
-        values()
+        holds()
         r = 2
     }
     return r
-}
-fn values() {
-    while lex.tok != ')' {
-        if eat('&') { eat(token.MUT) }
-        fresh()
-        if !eat(',') { break }
-    }
-    want(')')
 }
 fn several() {
     mem.deep()
@@ -258,10 +266,14 @@ fn several() {
             if !eat(',') { break }
         }
         want(')')
-    } else { fresh() }
+    } else {
+        eat(token.MUT)
+        fresh()
+    }
 }
 
 // ---- expressions ----
+var arm: bool                   // what comes stands in front of a =>
 // Up to the ')'.
 fn list(end: u8) {
     while lex.tok != end {
@@ -347,13 +359,11 @@ fn primary(all: bool) {
     }
     if made && lex.tok == token.NAME { put.take() }
 }
-var arm: bool                   // in front of a =>
 fn unary() {
     var all = alone
     alone = false
     busy = false
     while lex.tok == '-' || lex.tok == '~' || lex.tok == '!' || lex.tok == '&' {
-        // `&mut` only stands in front of a =>, which the next stage knows.
         if eat('&') { eat(token.MUT) } else { put.take() }
         all = false
     }
@@ -377,19 +387,16 @@ fn unary() {
             }
             '(' => {
                 put.take()
-                if one { values() } else { list(')') }
+                if one { holds() } else { list(')') }
             }
             '?' => {
                 put.take()
                 eat(token.STR)
             }
-            token.AS => {
-                put.take()
-                ty()
-            }
-            _ => return
+            _ => break
         }
     }
+    while eat(token.AS) { ty() }
 }
 fn large() -> bool {
     let c = names.text(lex.name())[0]

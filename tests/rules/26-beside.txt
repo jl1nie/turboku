@@ -53,7 +53,7 @@ fn main() { match &g[1] + 700 { A(n) => print("{n}")
 fn main() { let p = "abc" + 1000
  print("{p.*}") }
 = true false
-var g: [4]u8
+var g: [4]u16
 fn main() { let p = &g[1]
  let q = p + 1
  print("{q == &g[2]} {q == p}") }
