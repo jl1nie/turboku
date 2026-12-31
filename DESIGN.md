@@ -350,8 +350,8 @@ This is what it costs:
 | Made with `-O2` | `ku-parse` | `ku-borrow` | `ku-lower` | `ku-opt` | `ku-gen` | `ku-gen2` |
 |---|---|---|---|---|---|---|
 | Code before, bytes | 36,334 | 27,654 | 33,271 | 28,347 | 16,770 | 35,420 |
-| Code now | 40,272 | 36,206 | 37,527 | 32,717 | 18,801 | 38,421 |
+| Code now | 40,373 | 36,931 | 37,531 | 32,717 | 18,801 | 38,421 |
 | Memory left at least, before | 4,595 | 5,829 | 7,548 | 9,601 | 27,345 | 7,609 |
-| Memory left now | 4,619 | 5,533 | 6,470 | 5,960 | 26,120 | 5,600 |
+| Memory left now | 4,841 | 4,709 | 6,426 | 5,731 | 26,079 | 5,558 |
 
 An index is checked now where a pointer was not, and compiling the same programs takes 6% more cycles, 2% of them for looking at the stack. 4KB is what every stage has to have left. Stages made with `-O0` have become too large to compile the compiler. A function may be as large as before or larger. With the compiler that `ku kit` makes, and `-O0`, 215 statements like `a[1] = a[2] + 3` go into one, where it was 137, and 69 variables with an owner, where it was 62; an `if` may be 34 deep, where it was 28. Before, some that were too large even broke the memory of a stage; now each of them is told. The checks also found two places that read or wrote outside of an array. Splitting the largest functions gave more memory than anything else, as the tree of one function has to be there as a whole.

@@ -91,6 +91,12 @@ pub fn tell() {
             name(who)
             con.write(", which looks at it and is used later")
         }
+        _ => tell_more()
+    }
+    oops.end()
+}
+fn tell_more() {
+    match kind {
         GONE => of_it("this leads to ", ", which is gone after the return")
         NOT_NAMED => of_it("this leads into ", ", which is not behind 'from'")
         KEPT => of_it("", " is gone when the function ends, but a view of it is kept")
@@ -102,7 +108,6 @@ pub fn tell() {
             con.write(" is behind from, but neither lent nor a slice")
         }
     }
-    oops.end()
 }
 
 // ---- events ----
@@ -424,6 +429,13 @@ fn gone(x: ref event.Var, v: ref event.Var) {
         }
     }
 }
+// Function f is called while v is alive.
+fn looks_at(f: u16, line_: u16, v: ref event.Var) {
+    for k in 0..mine.n {
+        let l = &mine.all[k]
+        if of_all(&l.*) { look(&l.*, f, line_, v.name) }
+    }
+}
 fn meets(i: u16, e: ref event.Ev, v: ref event.Var) {
     match e {
         At(a) => {
@@ -438,15 +450,10 @@ fn meets(i: u16, e: ref event.Ev, v: ref event.Var) {
             if after(i, v) && x != v { row(i, e, v, d.how & 16 == 0, false) }
         }
         Call(f) => {
-            if !after(i, v) { return }
-            for k in 0..mine.n {
-                let l = &mine.all[k]
-                if of_all(&l.*) { look(&l.*, f, e.line, v.name) }
-            }
+            if after(i, v) { looks_at(f, e.line, v) }
         }
         Dead(x) => {
-            if !after(i, v) { return }
-            gone(x, v)
+            if after(i, v) { gone(x, v) }
         }
         _ => {}
     }
@@ -474,16 +481,18 @@ fn itself(e: ref event.Ev, v: ref event.Var, srcs: []event.Src) {
         let Closure(id) = s.of else { continue }
         if !in_closure(id, v) { continue }
         for u in event.uses(closure(id)) {
-            if !u.change || u.v == v { continue }
-            theirs.n = 0
-            if u.v.leads == None { one_of(u, &theirs, 0, false) } else {
-                for p in e.from.follow(|p| p.next) {
-                    if about(all[p.at]) == Some(u.v) { sum(p.at, &theirs) }
-                }
-            }
-            for l in &theirs.all[..theirs.n] { against(e, v, &l.*, true, Some(u.v)) }
+            if u.change && u.v != v { by_that(e, v, u) }
         }
     }
+}
+fn by_that(e: ref event.Ev, v: ref event.Var, u: ref event.Use) {
+    theirs.n = 0
+    if u.v.leads == None { one_of(u, &theirs, 0, false) } else {
+        for p in e.from.follow(|p| p.next) {
+            if about(all[p.at]) == Some(u.v) { sum(p.at, &theirs) }
+        }
+    }
+    for l in &theirs.all[..theirs.n] { against(e, v, &l.*, true, Some(u.v)) }
 }
 // The variable that an event is about.
 fn about(e: ref event.Ev) -> Option<ref event.Var> {
@@ -502,17 +511,16 @@ fn against(e: ref event.Ev, v: ref event.Var, o: &event.Loan, change: bool, by_:
             // Who was made from another one does it in the name of that.
             var made_ = true
             if let At(a) = e { made_ = event.is_via(a.of) }
-            if made_ && family(e, v, by_, o.of) { return }
-            var what = SEEN
-            if change { what = CHANGED }
-            if found(what, e.line) {
-                who = Some(v)
-                other = l.of
-                since = l.line
-            }
+            if !made_ || !family(e, v, by_, o.of) { meet(v, &l.*, change, e.line) }
             return
         }
     }
+}
+fn meet(v: ref event.Var, l: &event.Loan, change: bool, line_: u16) {
+    if !found(if change { CHANGED } else { SEEN }, line_) { return }
+    who = Some(v)
+    other = l.of
+    since = l.line
 }
 pub var looks: Option<ref facts.Look> // of this function; they stay when it is all right
 fn look(l: &event.Loan, what: u16, at: u16, name_: u16) {
@@ -705,11 +713,12 @@ fn goes_with(i: u16, v: ref event.Var, m: ref event.Mark, d: ref event.Ev) -> bo
     let from = put.from_of(v.ty, far != 0)
     // Whether it is wrong is known when all functions are.
     if from != 0 && after(i, v) {
-        looks = Some(new facts.Look(looks, 2, m.lent, u16(from), v.name, d.line, 0, ""))
-        looks = Some(new facts.Look(looks, 3, m.goes.base, m.goes.drop, m.v.name, m.made, by, ""))
+        noted(2, m.lent, u16(from), v.name, d.line, 0)
+        noted(3, m.goes.base, m.goes.drop, m.v.name, m.made, by)
     }
     return true
 }
+fn noted(kind_: u8, of: u16, what: u16, name_: u16, line_: u16, by_: u16) { looks = Some(new facts.Look(looks, kind_, of, what, name_, line_, by_, "")) }
 fn from_then(bit: u8) {
     for e in all {
         e.mask = 0

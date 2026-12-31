@@ -537,6 +537,16 @@ fn known() {
     }
 }
 // From the place of a pointer to where it leads.
+// To where a variable leads.
+fn by_it(v: ref event.Var) {
+    if v.flags & event.ENV != 0 && let Some(f) = v.of.up {
+        it = Place(event.Root.Room(f), 0, false, false)
+        return
+    }
+    if v.how & event.TRACKED == 0 { it.of = event.Root.Raw } else if given(v) { it.solid = false } else if lent(v) && v.leads == None { it.of = event.Root.Behind(v) } else { it.of = event.Root.Via(v) }
+    if !given(v) { it.solid = v.how & event.FIXED != 0 || v.ty & (HALF | 32) == HALF }
+    it.part = 0
+}
 fn follow(t: u8) {
     if ref(t) {
         touch(&it, false)
@@ -546,13 +556,7 @@ fn follow(t: u8) {
     if in_room() { return }
     // Of a large value that was given this is only the way to it.
     if let Local(v) = it.of && pointer(v.ty) && (it.whole || !given(v)) {
-        if v.flags & event.ENV != 0 && let Some(f) = v.of.up {
-            it = Place(event.Root.Room(f), 0, false, false)
-            return
-        }
-        if v.how & event.TRACKED == 0 { it.of = event.Root.Raw } else if given(v) { it.solid = false } else if lent(v) && v.leads == None { it.of = event.Root.Behind(v) } else { it.of = event.Root.Via(v) }
-        if !given(v) { it.solid = v.how & event.FIXED != 0 || v.ty & (HALF | 32) == HALF }
-        it.part = 0
+        by_it(v)
         return
     }
     touch(&it, false)
@@ -903,17 +907,19 @@ fn called(first: Option<ref Arg>, what: u16) {
     room.add(new event.Ev.Call(lines.line, 0, None, what))
 }
 var last_call: u16             // which function
+// The function gets an address.
+fn lent_to_it(a: ref Arg, u: u8) {
+    a.how = if u & (HALF | 32) == 32 { event.WRITES } else if rich { event.SEEN } else { event.LOOKS }
+    if a.how == event.WRITES && source == LEND && let Some(v) = lent_in { foreign(v, true) }
+    a.leads = made || a.how == event.WRITES || source == LEND && a.from != a.to
+    if made && a.how == event.WRITES && let Local(v) = it.of { a.mark = Some(v) }
+}
 fn argument() -> ref Arg {
     let was = top
     passed = 0xffff
     let u = ex(load.byte())
     let a = new Arg(None, None, was, top, how(u), views(u) && u & (KIND | TO_READ) != SLICE | TO_READ, u & TURNS != 0, passed, None)
-    if pointer(u) {
-        a.how = if u & (HALF | 32) == 32 { event.WRITES } else if rich { event.SEEN } else { event.LOOKS }
-        if a.how == event.WRITES && source == LEND && let Some(v) = lent_in { foreign(v, true) }
-        a.leads = made || a.how == event.WRITES || source == LEND && a.from != a.to
-        if made && a.how == event.WRITES && let Local(v) = it.of { a.mark = Some(v) }
-    }
+    if pointer(u) { lent_to_it(a, u) }
     // Of what is lent only the address was taken: it counts from the call on.
     if a.from != top && !(pointer(u) && made) {
         let v = named(was, a.how)
