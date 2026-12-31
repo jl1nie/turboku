@@ -78,7 +78,8 @@ fn nodes(last: u16) {
             }
             if s.val == 0 {
                 for v in s.list.follow(sy.behind) {
-                    lists(s, v.ty)
+                    // Of an enum that is only the number of the variant.
+                    if sy.k(s.ty) == sy.STRUCT { lists(s, v.ty) }
                     for f in sy.values(v).follow(sy.behind) { lists(s, f.ty) }
                 }
             }
