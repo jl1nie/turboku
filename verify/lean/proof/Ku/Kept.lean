@@ -51,15 +51,17 @@ theorem set_keeps (h : Fine S T k ρ st) (hv : Fit_ S T v (S.ty k x)) (ok : Base
     simp only [Got.ok.injEq, Prod.mk.injEq] at ok; obtain ⟨rfl, rfl⟩ := ok
     exact ⟨T, .refl, (h.same same_loses).write (a := { o := o }) (h.var_ty e) hv h2⟩
   · exact new_keeps h hv (ok_inj ok)
-theorem hand_keeps (h : Fine S T k ρ st) (ok : st.hand ρ x = .ok (v, st')) : Fine S T k ρ st' ∧ Fit_ S T v (S.ty k x) := by
+theorem hand_keeps (h : Fine S T k ρ st) (ok : st.hand ρ x own = .ok (v, st')) : Fine S T k ρ st' ∧ Fit_ S T v (S.ty k x) := by
   simp only [St.hand, bind] at ok; obtain ⟨w, h1, ok⟩ := Got.bind_ok ok
   have hf := h.var_fits h1
+  split at ok
+  · simp at ok
   split at ok
   · simp only [Got.ok.injEq, Prod.mk.injEq] at ok; obtain ⟨rfl, rfl⟩ := ok; exact ⟨h, hf⟩
   · obtain ⟨o, h2, ok⟩ := Got.bind_ok ok; obtain ⟨s2, h3, ok⟩ := Got.bind_ok ok
     simp only [Got.ok.injEq, Prod.mk.injEq] at ok; obtain ⟨rfl, rfl⟩ := ok
     exact ⟨h.write (a := { o := o }) (h.var_ty (env_ok h2)) (.none rfl) h3, hf⟩
-theorem args_keep {l : List Nat} (h : Fine S T k ρ st) (hl : FitL S T vs ts) (ok : l.foldlM (argE ρ) (vs, st) = .ok (vs', st')) : Fine S T k ρ st' ∧ FitL S T vs' (ts ++ l.map (S.ty k)) := by
+theorem args_keep {l : List Nat} (h : Fine S T k ρ st) (hl : FitL S T vs ts) (ok : l.foldlM (argE own ρ) (vs, st) = .ok (vs', st')) : Fine S T k ρ st' ∧ FitL S T vs' (ts ++ l.map (S.ty k)) := by
   induction l generalizing vs ts st with
   | nil => simp only [List.foldlM, pure, Got.ok.injEq, Prod.mk.injEq] at ok; obtain ⟨rfl, rfl⟩ := ok; exact ⟨h, by simpa using hl⟩
   | cons x l ih =>
@@ -211,6 +213,10 @@ theorem apart_keeps (h : Fine S T k ρ st) (ha : AdrM S T a q) (ok : apartE st a
   · exact (h.same (same_foldl (fun _ _ => same_loses) _)).write hu (.none rfl) ok
   · exact h.write hu (.none rfl) ok
   · cases ok; exact h
+theorem spend_keeps (h : Fine S T k ρ st) (ha : AdrM S T a q) (ok : st.spend a = .ok st') : Fine S T k ρ st' := by
+  obtain ⟨t, b, m⟩ := q; obtain ⟨u, hu⟩ := ha.some_
+  simp only [St.spend, bind] at ok; obtain ⟨v, _, ok⟩ := Got.bind_ok ok
+  exact (h.same (same_foldl (fun _ _ => same_loses) _)).write hu (.none rfl) ok
 theorem size_fits (h : Fit_ S T (.ref o w wr (some (i, n)) b nd) (.slice t m)) (hm : m' ≤ n) : Fit_ S T (.ref o w wr (some (i, m')) b nd) (.slice t m) := by
   cases h with
   | slice h1 h2 h3 h4 => exact .slice h1 h2 h3 h4
@@ -249,7 +255,7 @@ theorem ev_ends (hr : Keeps S pr seen rest) (hn : Next pr seen k e) (hs : Shape.
   | put p x =>
     simp only [Shape.ev] at hs; split at hs
     · rename_i u hp; have hs := none_of hs
-      refine .bind fun (v, s1) h1 => .bind fun (_, s2) h2 => .bind fun (a, s3) h3 => ?_
+      refine .bind fun (v, s1) h1 => .bind fun _ _ => .bind fun (_, s2) h2 => .bind fun (a, s3) h3 => ?_
       obtain ⟨k1, k2⟩ := hand_keeps h h1
       obtain ⟨U, k3, k4⟩ := hr.vars k1 h2
       have k5 := k4.same (place_same h3)
@@ -268,7 +274,7 @@ theorem ev_ends (hr : Keeps S pr seen rest) (hn : Next pr seen k e) (hs : Shape.
     simp only [Shape.ev] at hs; split at hs
     · rename_i u hp; have hs := none_of hs
       simp only [Bool.and_eq_true] at hs
-      refine .bind fun (v, s1) h1 => .bind fun (a, s3) h3 => .bind fun was h4 => .bind fun s5 h5 => .bind fun (s6, ρ6) h6 => ?_
+      refine .bind fun (v, s1) h1 => .bind fun (a, s3) h3 => .bind fun was h4 => .ite (fun _ => .bad) fun _ => .bind fun s5 h5 => .bind fun (s6, ρ6) h6 => ?_
       obtain ⟨k1, k2⟩ := hand_keeps h h1
       have ha := place_adr k1.mem k1.env k1.glob hp h3
       have k3 := k1.same (place_same h3)
@@ -329,10 +335,10 @@ theorem ev_ends (hr : Keeps S pr seen rest) (hn : Next pr seen k e) (hs : Shape.
     have hs := none_of hs
     simp only [Bool.and_eq_true] at hs
     obtain ⟨q, hp⟩ := Option.isSome_iff_exists.mp hs.1
-    refine .bind fun (a, s1) h1 => .bind fun (s2, ρ2) h2 => ?_
+    refine .bind fun (a, s1) h1 => .bind fun _ _ => .bind fun (s2, ρ2) h2 => ?_
     have ha := find_adr h.mem h.env h.glob (knownE_ask h) hp h1
     obtain ⟨U, k1, k2⟩ := open_keeps (h.same (find_same h1)) (fun p' a' e r hr => by cases e; rw [hp] at hr; cases hr; exact ha) hs.2 h2
-    exact .le k1 (.ite (fun _ => .bind fun s3 h3 => done (apart_keeps k2 (ha.le k1) h3)) fun _ => done k2)
+    exact .le k1 (.ite (fun _ => .bind fun s3 h3 => done (spend_keeps k2 (ha.le k1) h3)) fun _ => .ite (fun _ => .bind fun s3 h3 => done (apart_keeps k2 (ha.le k1) h3)) fun _ => done k2)
   | call r f args =>
     refine .bind fun (l, s1) h1 => .bind fun (j, vars) h2 => .bind fun (v, s2) h3 => .bind fun (s3, ρ3) h4 => ?_
     obtain ⟨k1, k2⟩ := args_keep h .nil h1
@@ -364,7 +370,7 @@ theorem ev_ends (hr : Keeps S pr seen rest) (hn : Next pr seen k e) (hs : Shape.
   | turn l => exact .bind fun (_, s1) h1 => by obtain ⟨U, k1, k2⟩ := hr.vars h h1; exact .le k1 (on (ends_keeps k2))
   | fail l => exact .bind fun (_, s1) h1 => by obtain ⟨U, k1, k2⟩ := hr.vars h h1; exact .le k1 (on (ends_keeps k2))
   | ret x =>
-    have fin : ∀ {v s1}, Fine S T k ρ s1 → Fit_ S T v (S.ret k) → Ends S T k ((rest (.vars e.gone ρ) s1).bind fun (_, st) => .ok (v, ρ.ends st ((pr.funs[k]?).elim [] step.mine))) := by
+    have fin : ∀ {v s1}, Fine S T k ρ s1 → Fit_ S T v (S.ret k) → Ends S T k ((rest (.vars e.gone ρ) s1).bind fun (_, st) => .ok (v, ρ.ends st ((pr.funs[k]?).elim [] (·.mine)))) := by
       intro v s1 h3 h4
       refine .bind fun (_, s2) h2 => ?_
       obtain ⟨U, k1, k2⟩ := hr.vars h3 h2
@@ -415,7 +421,7 @@ theorem step_keeps (hp : Fit S pr seen) (hr : Keeps S pr seen rest) : Keeps S pr
         obtain ⟨t, ht⟩ := hd _ (List.mem_cons_self ..)
         have hf : FitL S T [Val.own j vs] (S.params j) := by
           cases ht with
-          | own h0 h1 h2 => rw [h0]; exact .cons (.own h0 h1 h2) .nil
+          | own h0 h1 h2 => rw [h0.1]; exact .cons (.own h0 h1 h2) .nil
         obtain ⟨U, k1, k2, k3, _⟩ := hr (.call j [Val.own j vs] []) st T _ _ hm hg ⟨hf, fun _ _ e => by simp at e⟩ h1
         exact key k1 k2 (k3 rfl) ok
       · exact key .refl hm rfl ok
@@ -459,6 +465,8 @@ theorem step_keeps (hp : Fit S pr seen) (hr : Keeps S pr seen rest) : Keeps S pr
       · rename_i hx _; exact (fun a b c => num a b c ok) ⟨hm.size, hm.first, hm.plain, hm.fits, hm.node, hm.text⟩ rfl (hp.prims hf (by simp [hx]) (by simp [hx]))
       · simp at ok
       · rename_i hx
+        split at ok
+        · simp at ok
         simp only [bind] at ok; obtain ⟨⟨w, s1⟩, h3, ok⟩ := Got.bind_ok ok
         simp only [Got.ok.injEq, Prod.mk.injEq] at ok; obtain ⟨rfl, rfl⟩ := ok
         obtain ⟨U, k1, k2, k3, k4, kk⟩ := params_env hm hg h2 (by rw [← hp.params hf]; exact h1)

@@ -25,7 +25,7 @@ def apartE (st : St) (a : At) : Got St := do match (← st.read a) with
         | .own _ l => (l.foldl St.loses st).write a .none
         | .mark .. => st.write a .none
         | _ => .ok st
-def argE (ρ : Env) : List Val × St → Nat → Got (List Val × St) := fun (l, st) x => do let (v, st) ← st.hand ρ x; .ok (l ++ [v], st)
+def argE (own : Nat → Bool) (ρ : Env) : List Val × St → Nat → Got (List Val × St) := fun (l, st) x => do let (v, st) ← st.hand ρ x (own x); .ok (l ++ [v], st)
 def whoE (st : St) (ρ : Env) : Who → Got (Nat × List (Nat × Nat))
         | .fn j => .ok (j, [])
         | .val x => do match ← st.var ρ x with | .code j vars => .ok (j, vars) | .none => .bad .empty | _ => .bad .shape
@@ -40,19 +40,21 @@ def evE (pr : Prog) (rest : Rest) (n k : Nat) (e : Ev) (ρ : Env) (st : St) : Go
       let (st, ρ) ← set st ρ x (← built st ρ how l)
       done st ρ
     | .put p x => do
-      let (v, st) ← st.hand ρ x
+      let (v, st) ← st.hand ρ x (pr.solo k x)
+      st.kept pr ρ k p
       let (_, st) ← rest (.vars e.gone ρ) st
       let (a, st) ← st.place ρ p true
       let was := match st.read a with | .ok w => w | _ => .none
       on (← (st.loses was).write a v) ρ
     | .fill p x => do
-      let (v, st) ← st.hand ρ x
+      let (v, st) ← st.hand ρ x (pr.solo k x)
       let (a, st) ← st.place ρ p
       done (← st.write a v) ρ
     | .swap old p x => do
-      let (v, st) ← st.hand ρ x
+      let (v, st) ← st.hand ρ x (pr.solo k x)
       let (a, st) ← st.place ρ p
       let was ← st.read a
+      if was.isNone then .bad .empty
       let (st, ρ) ← set (← st.write a v) ρ old was
       done st ρ
     | .look p deep => do
@@ -74,8 +76,9 @@ def evE (pr : Prog) (rest : Rest) (n k : Nat) (e : Ev) (ρ : Env) (st : St) : Go
     | .open_ p names apart => do
       let known := knownE st p
       let (a, st) ← st.find ρ known p
+      St.right pr ρ k p a
       let (st, ρ) ← names.foldlM (openE p a) (st, ρ)
-      let st ← if apart then apartE st a else .ok st
+      let st ← if pr.spent k p names apart then st.spend a else if apart then apartE st a else .ok st
       done st ρ
     | .check a n le sure => do
       let (a, st) ← a.eval st ρ; let (n, st) ← n.eval st ρ
@@ -87,7 +90,7 @@ def evE (pr : Prog) (rest : Rest) (n k : Nat) (e : Ev) (ρ : Env) (st : St) : Go
       | .none => .bad .empty
       | _ => .bad .shape
     | .call r f args => do
-      let (l, st) ← args.foldlM (argE ρ) (([] : List Val), st)
+      let (l, st) ← args.foldlM (argE (pr.solo k) ρ) (([] : List Val), st)
       let (j, vars) ← whoE st ρ f
       let (v, st) ← rest (.call j l vars) st
       let (st, ρ) ← set st ρ r v
@@ -95,9 +98,9 @@ def evE (pr : Prog) (rest : Rest) (n k : Nat) (e : Ev) (ρ : Env) (st : St) : Go
     | .drop x => do done (← rest (.vars [(x, true)] ρ) st).2 ρ
     | .end_ l | .turn l | .fail l => do let (_, st) ← rest (.vars e.gone ρ) st; on (ρ.ends st l) ρ
     | .ret x => do
-      let (v, st) ← match x with | some x => st.hand ρ x | _ => .ok (.int 0, st)
+      let (v, st) ← match x with | some x => st.hand ρ x (pr.solo k x) | _ => .ok (.int 0, st)
       let (_, st) ← rest (.vars e.gone ρ) st
-      .ok (v, ρ.ends st ((pr.funs[k]?).elim [] step.mine))
+      .ok (v, ρ.ends st ((pr.funs[k]?).elim [] (·.mine)))
 theorem step_ev {pr : Prog} {rest : Rest} (hf : pr.funs[k]? = some f) (he : f.evs[i]? = some e) : step pr rest n (.ev k i ρ) st = evE pr rest n k e ρ st := by
   simp only [step, hf, he, Option.bind]
   obtain ⟨what, gone, to, by_⟩ := e
@@ -105,14 +108,18 @@ theorem step_ev {pr : Prog} {rest : Rest} (hf : pr.funs[k]? = some f) (he : f.ev
   | open_ p names apart =>
     show Got.bind _ _ = Got.bind _ _
     refine congrArg _ (funext fun (a, s1) => ?_)
+    refine congrArg _ (funext fun _ => ?_)
     refine congrArg _ (funext fun (s2, ρ2) => ?_)
-    cases apart with
-    | false => rfl
-    | true =>
-      show Got.bind _ _ = Got.bind (Got.bind _ _) _
-      cases s2.read a with
-      | ok v => cases v <;> rfl
-      | _ => rfl
+    by_cases hs : pr.spent k p names apart = true
+    · simp only [hs, ite_true]; rfl
+    · simp only [hs]
+      cases apart with
+      | false => rfl
+      | true =>
+        show Got.bind _ _ = Got.bind (Got.bind _ _) _
+        cases s2.read a with
+        | ok v => cases v <;> rfl
+        | _ => rfl
   | call r f args =>
     show Got.bind _ _ = Got.bind _ _
     refine congrArg _ (funext fun (l, s1) => ?_)

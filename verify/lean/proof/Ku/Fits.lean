@@ -14,7 +14,7 @@ inductive Fits (S : World) (H : Bool) (T : Objs) : Val → Ty → Prop
   | junk {t : Ty} : (t.int = true ∨ t = .bool ∨ t = .void) → Fits S H T .junk t
   | tup {l : List Val} {i : Nat} {a : List Ty} : l.length = (S.D.fields i a).length → (∀ (n : Nat) v t, l[n]? = some v → (S.D.fields i a)[n]? = some t → Fits S H T v t) → Fits S H T (.tup l) (.struct i a)
   -- what cleans it up takes one of these
-  | own {l : List Val} {i k : Nat} {a : List Ty} : S.params k = [.struct i a] → l.length = (S.D.fields i a).length → (∀ (n : Nat) v t, l[n]? = some v → (S.D.fields i a)[n]? = some t → Fits S H T v t) → Fits S H T (.own k l) (.struct i a)
+  | own {l : List Val} {i k : Nat} {a : List Ty} : S.params k = [.struct i a] ∧ S.D.isOwn (.struct i a) = true → l.length = (S.D.fields i a).length → (∀ (n : Nat) v t, l[n]? = some v → (S.D.fields i a)[n]? = some t → Fits S H T v t) → Fits S H T (.own k l) (.struct i a)
   | mark {i k x s : Nat} {a : List Ty} : (Mean.isMark S.D (.struct i a)).isSome = true → Fits S H T (.mark k x s) (.struct i a)
   -- all places are there, as many as the type says
   | arr {l : List Val} {t : Ty} {n : Nat} : l.length = n → (∀ v ∈ l, Fits S H T v t) → Fits S H T (.tup l) (.arr n t)

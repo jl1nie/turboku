@@ -266,7 +266,7 @@ theorem make_keeps {l : List Part} (hm : Mem S T st) (he : EnvT S T k ρ) (hg : 
     cases hb
     simp only [Shape.make, Bool.and_eq_true] at h; obtain ⟨h1, h⟩ := h; split at h
     · rename_i ts e; cases t <;> simp [Shape.fields] at e; subst e
-      exact go _ h fun U _ hf => .own (sameL_eq _ _ h1) hf.1 hf.2
+      exact go _ h fun U _ hf => .own ⟨sameL_eq _ _ h1.1, h1.2⟩ hf.1 hf.2
     · simp at h
   | mark j n =>
     simp only [Shape.make, Bool.and_eq_true] at h; obtain ⟨h1, h⟩ := h; split at h
