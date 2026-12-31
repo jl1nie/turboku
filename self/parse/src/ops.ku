@@ -289,8 +289,9 @@ fn laid(x: ref fr.Node, acting: bool, at_once: bool, l: &mut make.List) -> Laid 
 // The type []u8, or with 1 []mut u8.
 pub fn bytes_as(how: u16) -> u8 { return sy.make(sy.SLICE, sy.U8, 0, how) }
 fn pair(p: ref fr.Node, n: ref fr.Node) -> ref fr.Node { return make.node(fr.PAIR, sy.make(sy.SLICE, sy.to(p.ty), 0, 0), p, n) }
-// acting: one of the ends has calls or statements in it.
-pub fn slice(x: ref fr.Node, lo: Option<ref fr.Node>, hi: Option<ref fr.Node>, acting: bool) -> ref fr.Node {
+// acting: one of the ends has calls or statements in it; kept: somebody may keep what comes out.
+pub fn slice(x: ref fr.Node, lo: Option<ref fr.Node>, hi: Option<ref fr.Node>, acting: bool, kept: bool) -> ref fr.Node {
+    if kept && sy.has_owner(x.ty) { spot.bad(why.THE_ADDRESS_OF) }
     var l = make.List(None, None)
     let s = laid(x, acting, false, &l)
     var p = s.a
@@ -338,7 +339,7 @@ pub fn fit(n: ref fr.Node, want: u8) -> ref fr.Node {
         if part || k == sy.PTR && sy.k(e) == sy.ARR && sy.k(sy.to(w)) != sy.ARR {
             if !sy.unify(sy.to(w), if_arr(e)) { syms.differ(want, n.ty) }
             if !part { return make.taken_as(w, n) }
-            return fit(slice(n, None, None, false), want)
+            return fit(slice(n, None, None, false, false), want)
         }
     }
     if k == sy.SLICE && sy.k(h) == k && sy.unify(sy.to(w), sy.to(h)) {

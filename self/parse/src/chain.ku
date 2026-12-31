@@ -659,5 +659,5 @@ pub fn slice_of(a: ref fr.Node, l: &mut make.List) -> ref fr.Node {
     let k = make.kind(a)
     if k != sy.ARR && k != sy.LIST && k != sy.SLICE && a.op != fr.STR { spot.bad(why.FOR_GOES_OVER) }
     if let Some(s) = ops.taken(a, &l) { return s }
-    return slice_of(ops.slice(a, None, None, false), &l)
+    return slice_of(ops.slice(a, None, None, false, false), &l)
 }
