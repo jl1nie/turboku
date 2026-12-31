@@ -134,12 +134,17 @@ pub(crate) fn check(f: &FnCx, t: &Trace, codes: &[BTreeSet<Callee>], level: usiz
     let mut last: Vec<Vec<V>> = vec![vec![]; n];
     // Marks on their way while something else happens: those are held too.
     let mut flying: Vec<Vec<V>> = vec![vec![]; n];
+    // Who may be given something by way of what is lent there, if it is used behind that.
+    let mut to: Vec<Vec<V>> = vec![vec![]; n];
     let mut next = HashSet::new();
     for i in (0..n).rev() {
         let after = behind(&live, i, &next);
         next = before(&o, i, after.clone());
         if o.marked {
             flying[i] = next.iter().copied().filter(|v| *v >= f.vars.len() && after.contains(v) && has_mark(f.cx, &t.types[*v]).is_some()).collect()
+        }
+        if matches!(t.evs[i].what, Do::Call(..)) || !gone(i).is_empty() {
+            to[i] = after.iter().copied().filter(|v| o.gets(*v)).collect()
         }
         let to = if let Do::Put(Place { root: Root::Var(v), .. }, _) | Do::Swap(_, Place { root: Root::Var(v), .. }, _) = &t.evs[i].what { Some(*v) } else { None };
         let mut l: Vec<V> = next.iter().copied().chain(touched(&o, i, gone(i)).1).chain(to).filter(|v| !after.contains(v)).collect();
@@ -150,7 +155,7 @@ pub(crate) fn check(f: &FnCx, t: &Trace, codes: &[BTreeSet<Callee>], level: usiz
     // Forward: what everybody looks at.
     let mut has: HashMap<usize, State> = HashMap::from([(0, o.start(around))]);
     let next = |o: &mut Origin, has: &mut HashMap<usize, State>, i: usize, s: &mut State| -> bool {
-        o.after(&t.evs[i], s, &[held(i), &flying[i], &outside].concat(), gone(i));
+        o.after(&t.evs[i], s, &[held(i), &flying[i], &outside].concat(), gone(i), &to[i]);
         let mut again = false;
         for to in &t.evs[i].to {
             // Of who is not used any more nothing matters.

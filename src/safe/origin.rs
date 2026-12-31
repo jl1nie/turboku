@@ -339,6 +339,11 @@ impl<'a, 'b> Origin<'a, 'b> {
             Of::Place(_) | Of::Given(..) | Of::Stays | Of::Raw | Of::Held(..) => None,
         }
     }
+    /// Whether something may be put into this variable, or behind it.
+    pub fn gets(&self, v: V) -> bool {
+        let t = &self.t.types[v];
+        self.looks(v) && (puts(self.f.cx, t) || views(self.f.cx, t) || self.marked && shares(self.f.cx, t))
+    }
     /// The variables in which, or behind which, a call may put something by what it gets, and how deep.
     pub fn lent_to(&self, s: &State, args: &[V]) -> Vec<(V, usize)> {
         let mut out: Vec<(V, usize)> = args.iter().filter(|a| puts(self.f.cx, &self.t.types[**a])).filter_map(|a| s.get(a)).flatten().filter(|l| l.2 != May::Read).filter_map(|l| self.home(l.0)).collect();
@@ -356,12 +361,12 @@ impl<'a, 'b> Origin<'a, 'b> {
         out
     }
     /// What a call gives besides its result.
-    fn put_by(&mut self, s: &mut State, who: Who, args: &[V], held: &[V], line: u32) {
+    fn put_by(&mut self, s: &mut State, who: Who, args: &[V], held: &[V], later: &[V], line: u32) {
         let mut all = args.to_vec();
         if let Who::Value(v) = who {
             all.push(v)
         }
-        for (v, at) in self.lent_to(s, &all) {
+        for (v, at) in self.lent_to(s, &all).into_iter().filter(|v| later.contains(&v.0)) {
             let t = match &self.t.types[v] {
                 Ty::Lent(t, _) | Ty::Slice(t, _) if at > 0 => (**t).clone(),
                 t => t.clone(),
@@ -397,12 +402,13 @@ impl<'a, 'b> Origin<'a, 'b> {
     }
     /// What the variables have behind this event.
     /// `held` are the marks that are held before it, `gone` what is cleaned up there.
-    pub fn after(&mut self, e: &Ev, s: &mut State, held: &[V], gone: &[V]) {
+    /// Behind it these are still used that something may be put into.
+    pub fn after(&mut self, e: &Ev, s: &mut State, held: &[V], gone: &[V], later: &[V]) {
         // What cleans one up may put something behind what that leads to.
         for v in gone {
             let mut by = vec![];
             drops(self.f.cx, &self.t.types[*v], &mut by);
-            by.into_iter().for_each(|d| self.put_by(s, Who::Fn(d), &[*v], held, e.line))
+            by.into_iter().for_each(|d| self.put_by(s, Who::Fn(d), &[*v], held, later, e.line))
         }
         // The old one goes before another one takes its name.
         self.gone(s, gone);
@@ -440,7 +446,7 @@ impl<'a, 'b> Origin<'a, 'b> {
             Do::Call(r, who, args) => {
                 let mut h = self.call(s, *r, *who, args, e.line);
                 let by: Vec<V> = args.iter().map(|a| a.0).collect();
-                self.put_by(s, *who, &by, held, e.line);
+                self.put_by(s, *who, &by, held, later, e.line);
                 let ty = self.t.types[*r].clone();
                 if let Some(n) = self.node(&ty) {
                     h.extend(self.got(n, Got::There, held, e.line))
