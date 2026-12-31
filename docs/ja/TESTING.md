@@ -17,6 +17,7 @@ kuのコンパイラを、何を使って、どこまで確かめているかを
 | [セルフコンパイル](#セルフコンパイル) | 大きな実際のプログラムで出る誤り | 何度コンパイルしても同じ結果になる誤り |
 | [変更の前後の比較](#変更の前後の比較) | 変えるつもりのなかった所が変わること。大きさ、速さ、空きメモリの悪化 | 前の版にもある誤り |
 | [制限と空きメモリ](#制限と空きメモリ) | メモリ不足で、誤ったコードを生成すること | 試している15通り以外の大きくなり方 |
+| [出来事と機械語](#出来事と機械語) | 安全の規則が見ている物や時と、機械語がする事の違い | 機械語だけがする呼び出し。生のポインタ |
 | [Leanによる証明](#leanによる証明) | 規則そのものの穴 | コンパイラが規則どおりに作られていない誤り |
 
 どれか1つで足りるものはない。たとえば範囲チェックの誤りには、証明で見つかったものも、ランダムなプログラムで見つかったものもある。
@@ -53,6 +54,7 @@ NitrOS-9のROMとディスクは、再配布の許可がはっきりしないの
 | 文書だけ | なし |
 | 型や借用の検査、誤りの文 | `--test rules`、`--test selfhost what_the_spec_says`、`--test selfhost mistakes`、`--test compare verdicts` |
 | 範囲チェック | `--test ranges`、`--test selfhost ranges`、`--test compare indexes`、`no_way_to_an_element` |
+| `src/safe/trace.rs`、木からコードを作る所（`src/sema.rs`） | `--test moments` も |
 | Rust版の最適化、生成コード | `--test programs`、`--test fuzz`、`--test order`、`--test compare answers` |
 | ku版のステージ（`self/`） | `--test selfhost compiles_itself`、`--test selfhost what_is_too_large`、`--test selfhost the_stack`、`--test selfhost random`、`--test stages`、`--test compare` |
 | ライブラリ（`lib/`） | `--test collections`、`--test chains`、`--test nodes`、`--test marks`、`--test selfhost library` |
@@ -209,6 +211,12 @@ cargo test --release --test selfhost the_stack -- --nocapture          # 一番�
 ```
 
 **見つけた例:** `Shared` の検査を加えたとき、コンパイルできる入れ子が1段浅くなり、このテストで気づいた。スタックの使用量を減らして、元に戻した。
+
+## 出来事と機械語
+
+安全の規則（`src/safe/`）は「出来事」の列を見て判断し、証明もその列についてのもの。機械語は、同じ木から別の道で作る（`src/sema.rs`）。`tests/moments.rs` は、文ごとにこの2つを比べる。呼び出しで文を区切り、機械語がその区切りで読むものは、出来事もそこで読んでいなければならない（`src/safe/order.rs`）。伝えることは4つ。読むのが早い、遅い、出来事がない、そして、リストの要素を呼び出しの前に調べて後で使うのに、その間それを持っている出来事がない。ライブラリ、例、kuで書いたコンパイラ、規則の例、ランダムなプログラムに当てる。
+
+**限界:** わかるのは、呼び出しをはさんだ順番だけ。間に呼び出しのない2つの読み取りの順番と、書き込む場所は比べない。まだ合っていないものは `tests/common/moments.txt` にあり、見つかることを期待している。直すとこのテストが失敗するので、例を `tests/rules` に移す。
 
 ## Leanによる証明
 

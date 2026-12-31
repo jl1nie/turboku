@@ -293,6 +293,7 @@ pub(crate) struct LVar {
     /// A pointer that stays what it is: a number in the source.
     number: Option<u16>,
 }
+#[derive(Clone)]
 pub(crate) struct Clo {
     parent: usize,
     pub params: Vec<V>,
@@ -1793,7 +1794,8 @@ impl<'a> FnCx<'a> {
                 size[l] += if c.vars[v].param && c.agg(&t) && !t.pair() { 2 } else { c.cx.size(&t, f.line)? }
             }
         }
-        let clos = std::mem::take(&mut c.clos);
+        // `safe::order` looks at them once more.
+        let clos = if crate::safe::order::wanted() { c.clos.clone() } else { std::mem::take(&mut c.clos) };
         c.envs = clos.iter().map(|k| k.env).collect();
         c.used = clos.iter().map(|k| !k.caught.is_empty()).collect();
         c.up = clos.iter().map(|k| k.parent).collect();
@@ -1845,6 +1847,7 @@ impl<'a> FnCx<'a> {
     /// Lower one level: the function itself or one of its closures.
     #[allow(clippy::too_many_arguments)]
     fn function(&mut self, name: String, level: usize, params: Vec<V>, ret: &Ty, env: Option<V>, block: u32, body: &[TS], first: usize) -> Res<ir::Func> {
+        crate::safe::order::of(&name);
         self.level = level;
         self.first = first;
         self.ivars.clear();
@@ -1954,6 +1957,36 @@ impl<'a> FnCx<'a> {
             e = Ex::load(2, opt::add_const(e, self.caught[self.envs[m - 1]].unwrap() as i32))
         }
         e
+    }
+    /// For `safe::order`: the variable that lies at this address if a closure uses it, and how far in; the one that this is a half of,
+    /// and whether this one holds the address of its value.
+    pub(crate) fn at_home(&self, a: &Ex) -> Option<(V, u32)> {
+        fn split(a: Ex) -> (Ex, i32) {
+            match a.k {
+                K::Addr(b @ Base::Local(_), o) => (Ex::new(a.w, K::Addr(b, 0)), o),
+                K::Bin(Op::Add, a, b) if let K::Int(o) = b.k => (*a, o),
+                k => (Ex::new(a.w, k), 0),
+            }
+        }
+        let mut levels = vec![self.level];
+        while let Some(m) = levels.last().copied().filter(|m| *m > 0 && (*m == self.level || self.caught[self.envs[m - 1]].is_some())) {
+            levels.push(self.up[m - 1])
+        }
+        let (at, o) = split(a.clone());
+        (0..self.vars.len()).find_map(|v| {
+            let l = self.vars[v].level;
+            if self.caught.get(v).is_none_or(|c| c.is_none()) || !levels.contains(&l) || l == self.level && self.block_var.is_none() {
+                return None;
+            }
+            let (home, from) = split(self.home(v));
+            (home == at && (from..from + self.cx.size(&self.res(&self.vars[v].ty), 0).unwrap_or(4) as i32).contains(&o)).then_some((v, (o - from) as u32))
+        })
+    }
+    pub(crate) fn of_pair(&self, t: V) -> Option<V> {
+        self.split.iter().position(|s| s.is_some_and(|(a, b)| a == t || b == t))
+    }
+    pub(crate) fn by_address(&self, v: V) -> bool {
+        self.boxed.get(v) == Some(&true)
     }
     /// In a variable of its own, not in memory.
     fn loose_var(&self, v: V) -> bool {
@@ -4486,7 +4519,11 @@ impl<'a> FnCx<'a> {
     fn low_block(&mut self, b: &[TS]) -> Res<Vec<S>> {
         let outer = std::mem::take(&mut self.pre);
         for s in b {
-            self.low(s)?
+            let mark = self.pre.len();
+            self.low(s)?;
+            if crate::safe::order::wanted() {
+                crate::safe::order::compare(self, s, &self.pre[mark..])
+            }
         }
         Ok(std::mem::replace(&mut self.pre, outer))
     }

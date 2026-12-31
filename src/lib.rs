@@ -92,6 +92,11 @@ pub fn check(mods: &[modules::Module]) -> Res<ir::Program> {
 pub fn shown(mods: &[modules::Module]) -> (Res<ir::Program>, String) {
     safe::shown::show(|| check(mods))
 }
+/// Where the machine does not read what the events say, or not then (src/safe/order.rs), in all that is checked
+/// meanwhile: for the tests.
+pub fn order<T>(f: impl FnOnce() -> T) -> (T, Vec<String>) {
+    safe::order::show(f)
+}
 pub fn check_with(mods: &[modules::Module], range: codegen::Range) -> Res<ir::Program> {
     let mut prog = modules::join(mods)?;
     let own: Vec<&str> = prog.iter().filter_map(|t| match &t.item {

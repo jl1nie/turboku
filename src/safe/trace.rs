@@ -7,7 +7,7 @@ use crate::ast::{BinOp, Lend};
 use crate::ir::V;
 use crate::sema::{FnCx, TE, TEK, TS, Ty, subst};
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
 pub(crate) enum Root {
     /// A variable, or a value on its way.
     Var(V),
@@ -208,6 +208,15 @@ pub(crate) fn trace(f: &FnCx, body: &[TS]) -> Trace {
     t.ev(Do::Join, 0);
     t.block(body);
     t.ev(Do::Return(None), 0);
+    t.t
+}
+/// The events of one statement by itself, for `order`: what leaves the loop around it leaves this.
+pub(crate) fn piece(f: &FnCx, s: &TS) -> Trace {
+    let types = f.vars.iter().map(|v| f.res(&v.ty)).collect();
+    let mut t = Tracer { f, t: Trace { evs: vec![], types }, cur: vec![], turns: vec![], begun: vec![], tests: vec![(0, vec![])], group: 0, groups: 0, point: 0 };
+    t.ev(Do::Join, 0);
+    t.turn_begins(0);
+    t.stmt(s);
     t.t
 }
 impl Tracer<'_, '_> {

@@ -1,0 +1,619 @@
+Programs whose events are not in step with the machine, and what tests/moments.rs says of them. When that is mended, they go to
+tests/rules, with the answer that is right.
+### LATE global value replaced late
+struct S { v: []u8, n: u8 }
+enum E { P([]u8), N(u16) }
+fn see(s: []u8) { print("{s} ") }
+fn ix(s: S, n: usize) -> usize { return n }
+fn dirt() -> u16 { var d: [120]u8
+ for i in 0..120 { d[i] = 0x55 }
+ return u16(d[3]) }
+var gs: S
+fn sg() -> usize { gs = S("new", 1)
+ return 0 }
+own struct O { v: []u8 } drop fin
+fn fin(o: O) { let O(v) = o
+ print("-{v}") }
+fn main() { gs = S("old", 0)
+ var x: [2]S
+ let o = replace(&mut x[sg()], gs)
+ see(x[0].v) }
+### LATE local view late
+struct S { v: []u8, n: u8 }
+enum E { P([]u8), N(u16) }
+fn see(s: []u8) { print("{s} ") }
+fn ix(s: S, n: usize) -> usize { return n }
+fn dirt() -> u16 { var d: [120]u8
+ for i in 0..120 { d[i] = 0x55 }
+ return u16(d[3]) }
+var gs: S
+fn sg() -> usize { gs = S("new", 1)
+ return 0 }
+own struct O { v: []u8 } drop fin
+fn fin(o: O) { let O(v) = o
+ print("-{v}") }
+fn main() { var a: [4]u8
+ for i in 0..4 { a[i] = 65 }
+ var x: [2]S
+ { var b: [4]u8
+ for i in 0..4 { b[i] = 66 }
+ var s = S(a[..], 0)
+ let o = replace(&mut x[ix(replace(&mut s, S(b[..], 1)), 0)], s) }
+ let _ = dirt()
+ see(x[0].v) }
+### LATE local view late, named place
+struct S { v: []u8, n: u8 }
+enum E { P([]u8), N(u16) }
+fn see(s: []u8) { print("{s} ") }
+fn ix(s: S, n: usize) -> usize { return n }
+fn dirt() -> u16 { var d: [120]u8
+ for i in 0..120 { d[i] = 0x55 }
+ return u16(d[3]) }
+var gs: S
+fn sg() -> usize { gs = S("new", 1)
+ return 0 }
+own struct O { v: []u8 } drop fin
+fn fin(o: O) { let O(v) = o
+ print("-{v}") }
+fn main() { var a: [4]u8
+ for i in 0..4 { a[i] = 65 }
+ var x: [2]S
+ var s = S(a[..], 0)
+ var b: [4]u8
+ for i in 0..4 { b[i] = 66 }
+ let o = replace(&mut x[ix(replace(&mut s, S(b[..], 1)), 0)], s)
+ b[0] = 67
+ see(x[0].v) }
+### HELD field then index: l[0].w[f]
+struct S { v: []u8, n: u8, w: [2][]u8 }
+var a0: [4]u8
+fn dirt() -> u16 { var d: [120]u8
+ for i in 0..120 { d[i] = 0x55 }
+ return u16(d[3]) }
+fn fl() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn wl(l: &mut [..4][]u8, n: usize) -> usize { let _ = dirt()
+ l.* = fl()
+ return n }
+fn wl8(l: &mut [..4][]u8, n: u8) -> u8 { return u8(wl(l, usize(n))) }
+fn fm() -> [..4][]mut u8 { var l: [..4][]mut u8 = []
+ return l }
+fn wm(l: &mut [..4][]mut u8, n: usize) -> usize { let _ = dirt()
+ l.* = fm()
+ return n }
+fn wm8(l: &mut [..4][]mut u8, n: u8) -> u8 { return u8(wm(l, usize(n))) }
+fn fs() -> [..4]S { var l: [..4]S = []
+ return l }
+fn ws(l: &mut [..4]S, n: usize) -> usize { let _ = dirt()
+ l.* = fs()
+ return n }
+fn ws8(l: &mut [..4]S, n: u8) -> u8 { return u8(ws(l, usize(n))) }
+fn fo() -> [..4]Option<[]u8> { var l: [..4]Option<[]u8> = []
+ return l }
+fn wo(l: &mut [..4]Option<[]u8>, n: usize) -> usize { let _ = dirt()
+ l.* = fo()
+ return n }
+fn mks() -> S { var w: [2][]u8
+ w[0] = "ab"
+ w[1] = "cd"
+ return S("ef", 3, w) }
+fn sees(s: []u8, n: usize) { print("{s} ") }
+fn seep(s: &[]u8, n: usize) { print("{s.*} ") }
+fn putp(s: &mut u8, n: usize) { s.* = 7 }
+fn sum(s: []u8) -> u8 { return s[0] }
+fn id(n: u8) -> u8 { return n }
+fn see(s: []u8) -> usize { print("{s} ")
+ return 0 }
+fn fnb(s: S, n: usize) { print("{s.v}{s.w[1]} ") }
+fn ret(l: &mut [..4][]u8) -> []u8 { return l[0][wl(l, 1)..] }
+fn main() { var l: [..4]S = []
+ l.push(mks())
+ l.push(mks())
+ print("{l[0].w[ws(&mut l, 1)]}") }
+### HELD let of it
+struct S { v: []u8, n: u8, w: [2][]u8 }
+var a0: [4]u8
+fn dirt() -> u16 { var d: [120]u8
+ for i in 0..120 { d[i] = 0x55 }
+ return u16(d[3]) }
+fn fl() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn wl(l: &mut [..4][]u8, n: usize) -> usize { let _ = dirt()
+ l.* = fl()
+ return n }
+fn wl8(l: &mut [..4][]u8, n: u8) -> u8 { return u8(wl(l, usize(n))) }
+fn fm() -> [..4][]mut u8 { var l: [..4][]mut u8 = []
+ return l }
+fn wm(l: &mut [..4][]mut u8, n: usize) -> usize { let _ = dirt()
+ l.* = fm()
+ return n }
+fn wm8(l: &mut [..4][]mut u8, n: u8) -> u8 { return u8(wm(l, usize(n))) }
+fn fs() -> [..4]S { var l: [..4]S = []
+ return l }
+fn ws(l: &mut [..4]S, n: usize) -> usize { let _ = dirt()
+ l.* = fs()
+ return n }
+fn ws8(l: &mut [..4]S, n: u8) -> u8 { return u8(ws(l, usize(n))) }
+fn fo() -> [..4]Option<[]u8> { var l: [..4]Option<[]u8> = []
+ return l }
+fn wo(l: &mut [..4]Option<[]u8>, n: usize) -> usize { let _ = dirt()
+ l.* = fo()
+ return n }
+fn mks() -> S { var w: [2][]u8
+ w[0] = "ab"
+ w[1] = "cd"
+ return S("ef", 3, w) }
+fn sees(s: []u8, n: usize) { print("{s} ") }
+fn seep(s: &[]u8, n: usize) { print("{s.*} ") }
+fn putp(s: &mut u8, n: usize) { s.* = 7 }
+fn sum(s: []u8) -> u8 { return s[0] }
+fn id(n: u8) -> u8 { return n }
+fn see(s: []u8) -> usize { print("{s} ")
+ return 0 }
+fn fnb(s: S, n: usize) { print("{s.v}{s.w[1]} ") }
+fn ret(l: &mut [..4][]u8) -> []u8 { return l[0][wl(l, 1)..] }
+fn main() { var l: [..4]S = []
+ l.push(mks())
+ l.push(mks())
+ let s = l[0].w[ws(&mut l, 1)]
+ print("{s}") }
+### HELD argument lent: f(&l[0], g)
+struct S { v: []u8, n: u8, w: [2][]u8 }
+var a0: [4]u8
+fn dirt() -> u16 { var d: [120]u8
+ for i in 0..120 { d[i] = 0x55 }
+ return u16(d[3]) }
+fn fl() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn wl(l: &mut [..4][]u8, n: usize) -> usize { let _ = dirt()
+ l.* = fl()
+ return n }
+fn wl8(l: &mut [..4][]u8, n: u8) -> u8 { return u8(wl(l, usize(n))) }
+fn fm() -> [..4][]mut u8 { var l: [..4][]mut u8 = []
+ return l }
+fn wm(l: &mut [..4][]mut u8, n: usize) -> usize { let _ = dirt()
+ l.* = fm()
+ return n }
+fn wm8(l: &mut [..4][]mut u8, n: u8) -> u8 { return u8(wm(l, usize(n))) }
+fn fs() -> [..4]S { var l: [..4]S = []
+ return l }
+fn ws(l: &mut [..4]S, n: usize) -> usize { let _ = dirt()
+ l.* = fs()
+ return n }
+fn ws8(l: &mut [..4]S, n: u8) -> u8 { return u8(ws(l, usize(n))) }
+fn fo() -> [..4]Option<[]u8> { var l: [..4]Option<[]u8> = []
+ return l }
+fn wo(l: &mut [..4]Option<[]u8>, n: usize) -> usize { let _ = dirt()
+ l.* = fo()
+ return n }
+fn mks() -> S { var w: [2][]u8
+ w[0] = "ab"
+ w[1] = "cd"
+ return S("ef", 3, w) }
+fn sees(s: []u8, n: usize) { print("{s} ") }
+fn seep(s: &[]u8, n: usize) { print("{s.*} ") }
+fn putp(s: &mut u8, n: usize) { s.* = 7 }
+fn sum(s: []u8) -> u8 { return s[0] }
+fn id(n: u8) -> u8 { return n }
+fn see(s: []u8) -> usize { print("{s} ")
+ return 0 }
+fn fnb(s: S, n: usize) { print("{s.v}{s.w[1]} ") }
+fn ret(l: &mut [..4][]u8) -> []u8 { return l[0][wl(l, 1)..] }
+fn main() { var l: [..4][]u8 = []
+ l.push("ab")
+ l.push("cd")
+ seep(&l[0], wl(&mut l, 1)) }
+### HELD argument lent element: f(&l[0].w[1], g)
+struct S { v: []u8, n: u8, w: [2][]u8 }
+var a0: [4]u8
+fn dirt() -> u16 { var d: [120]u8
+ for i in 0..120 { d[i] = 0x55 }
+ return u16(d[3]) }
+fn fl() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn wl(l: &mut [..4][]u8, n: usize) -> usize { let _ = dirt()
+ l.* = fl()
+ return n }
+fn wl8(l: &mut [..4][]u8, n: u8) -> u8 { return u8(wl(l, usize(n))) }
+fn fm() -> [..4][]mut u8 { var l: [..4][]mut u8 = []
+ return l }
+fn wm(l: &mut [..4][]mut u8, n: usize) -> usize { let _ = dirt()
+ l.* = fm()
+ return n }
+fn wm8(l: &mut [..4][]mut u8, n: u8) -> u8 { return u8(wm(l, usize(n))) }
+fn fs() -> [..4]S { var l: [..4]S = []
+ return l }
+fn ws(l: &mut [..4]S, n: usize) -> usize { let _ = dirt()
+ l.* = fs()
+ return n }
+fn ws8(l: &mut [..4]S, n: u8) -> u8 { return u8(ws(l, usize(n))) }
+fn fo() -> [..4]Option<[]u8> { var l: [..4]Option<[]u8> = []
+ return l }
+fn wo(l: &mut [..4]Option<[]u8>, n: usize) -> usize { let _ = dirt()
+ l.* = fo()
+ return n }
+fn mks() -> S { var w: [2][]u8
+ w[0] = "ab"
+ w[1] = "cd"
+ return S("ef", 3, w) }
+fn sees(s: []u8, n: usize) { print("{s} ") }
+fn seep(s: &[]u8, n: usize) { print("{s.*} ") }
+fn putp(s: &mut u8, n: usize) { s.* = 7 }
+fn sum(s: []u8) -> u8 { return s[0] }
+fn id(n: u8) -> u8 { return n }
+fn see(s: []u8) -> usize { print("{s} ")
+ return 0 }
+fn fnb(s: S, n: usize) { print("{s.v}{s.w[1]} ") }
+fn ret(l: &mut [..4][]u8) -> []u8 { return l[0][wl(l, 1)..] }
+fn main() { var l: [..4]S = []
+ l.push(mks())
+ l.push(mks())
+ seep(&l[0].w[1], ws(&mut l, 1)) }
+### HELD = field: l[0].w[g] = x
+struct S { v: []u8, n: u8, w: [2][]u8 }
+var a0: [4]u8
+fn dirt() -> u16 { var d: [120]u8
+ for i in 0..120 { d[i] = 0x55 }
+ return u16(d[3]) }
+fn fl() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn wl(l: &mut [..4][]u8, n: usize) -> usize { let _ = dirt()
+ l.* = fl()
+ return n }
+fn wl8(l: &mut [..4][]u8, n: u8) -> u8 { return u8(wl(l, usize(n))) }
+fn fm() -> [..4][]mut u8 { var l: [..4][]mut u8 = []
+ return l }
+fn wm(l: &mut [..4][]mut u8, n: usize) -> usize { let _ = dirt()
+ l.* = fm()
+ return n }
+fn wm8(l: &mut [..4][]mut u8, n: u8) -> u8 { return u8(wm(l, usize(n))) }
+fn fs() -> [..4]S { var l: [..4]S = []
+ return l }
+fn ws(l: &mut [..4]S, n: usize) -> usize { let _ = dirt()
+ l.* = fs()
+ return n }
+fn ws8(l: &mut [..4]S, n: u8) -> u8 { return u8(ws(l, usize(n))) }
+fn fo() -> [..4]Option<[]u8> { var l: [..4]Option<[]u8> = []
+ return l }
+fn wo(l: &mut [..4]Option<[]u8>, n: usize) -> usize { let _ = dirt()
+ l.* = fo()
+ return n }
+fn mks() -> S { var w: [2][]u8
+ w[0] = "ab"
+ w[1] = "cd"
+ return S("ef", 3, w) }
+fn sees(s: []u8, n: usize) { print("{s} ") }
+fn seep(s: &[]u8, n: usize) { print("{s.*} ") }
+fn putp(s: &mut u8, n: usize) { s.* = 7 }
+fn sum(s: []u8) -> u8 { return s[0] }
+fn id(n: u8) -> u8 { return n }
+fn see(s: []u8) -> usize { print("{s} ")
+ return 0 }
+fn fnb(s: S, n: usize) { print("{s.v}{s.w[1]} ") }
+fn ret(l: &mut [..4][]u8) -> []u8 { return l[0][wl(l, 1)..] }
+fn main() { var l: [..4]S = []
+ l.push(mks())
+ l.push(mks())
+ l[0].w[ws(&mut l, 1)] = "zz"
+ print("ok") }
+### HELD replace place
+struct S { v: []u8, n: u8, w: [2][]u8 }
+var a0: [4]u8
+fn dirt() -> u16 { var d: [120]u8
+ for i in 0..120 { d[i] = 0x55 }
+ return u16(d[3]) }
+fn fl() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn wl(l: &mut [..4][]u8, n: usize) -> usize { let _ = dirt()
+ l.* = fl()
+ return n }
+fn wl8(l: &mut [..4][]u8, n: u8) -> u8 { return u8(wl(l, usize(n))) }
+fn fm() -> [..4][]mut u8 { var l: [..4][]mut u8 = []
+ return l }
+fn wm(l: &mut [..4][]mut u8, n: usize) -> usize { let _ = dirt()
+ l.* = fm()
+ return n }
+fn wm8(l: &mut [..4][]mut u8, n: u8) -> u8 { return u8(wm(l, usize(n))) }
+fn fs() -> [..4]S { var l: [..4]S = []
+ return l }
+fn ws(l: &mut [..4]S, n: usize) -> usize { let _ = dirt()
+ l.* = fs()
+ return n }
+fn ws8(l: &mut [..4]S, n: u8) -> u8 { return u8(ws(l, usize(n))) }
+fn fo() -> [..4]Option<[]u8> { var l: [..4]Option<[]u8> = []
+ return l }
+fn wo(l: &mut [..4]Option<[]u8>, n: usize) -> usize { let _ = dirt()
+ l.* = fo()
+ return n }
+fn mks() -> S { var w: [2][]u8
+ w[0] = "ab"
+ w[1] = "cd"
+ return S("ef", 3, w) }
+fn sees(s: []u8, n: usize) { print("{s} ") }
+fn seep(s: &[]u8, n: usize) { print("{s.*} ") }
+fn putp(s: &mut u8, n: usize) { s.* = 7 }
+fn sum(s: []u8) -> u8 { return s[0] }
+fn id(n: u8) -> u8 { return n }
+fn see(s: []u8) -> usize { print("{s} ")
+ return 0 }
+fn fnb(s: S, n: usize) { print("{s.v}{s.w[1]} ") }
+fn ret(l: &mut [..4][]u8) -> []u8 { return l[0][wl(l, 1)..] }
+fn main() { var l: [..4]S = []
+ l.push(mks())
+ l.push(mks())
+ let o = replace(&mut l[0].w[ws(&mut l, 1)], "zz")
+ print("{o}") }
+### HELD for source: for c in l[0].w[g]
+struct S { v: []u8, n: u8, w: [2][]u8 }
+var a0: [4]u8
+fn dirt() -> u16 { var d: [120]u8
+ for i in 0..120 { d[i] = 0x55 }
+ return u16(d[3]) }
+fn fl() -> [..4][]u8 { var l: [..4][]u8 = []
+ return l }
+fn wl(l: &mut [..4][]u8, n: usize) -> usize { let _ = dirt()
+ l.* = fl()
+ return n }
+fn wl8(l: &mut [..4][]u8, n: u8) -> u8 { return u8(wl(l, usize(n))) }
+fn fm() -> [..4][]mut u8 { var l: [..4][]mut u8 = []
+ return l }
+fn wm(l: &mut [..4][]mut u8, n: usize) -> usize { let _ = dirt()
+ l.* = fm()
+ return n }
+fn wm8(l: &mut [..4][]mut u8, n: u8) -> u8 { return u8(wm(l, usize(n))) }
+fn fs() -> [..4]S { var l: [..4]S = []
+ return l }
+fn ws(l: &mut [..4]S, n: usize) -> usize { let _ = dirt()
+ l.* = fs()
+ return n }
+fn ws8(l: &mut [..4]S, n: u8) -> u8 { return u8(ws(l, usize(n))) }
+fn fo() -> [..4]Option<[]u8> { var l: [..4]Option<[]u8> = []
+ return l }
+fn wo(l: &mut [..4]Option<[]u8>, n: usize) -> usize { let _ = dirt()
+ l.* = fo()
+ return n }
+fn mks() -> S { var w: [2][]u8
+ w[0] = "ab"
+ w[1] = "cd"
+ return S("ef", 3, w) }
+fn sees(s: []u8, n: usize) { print("{s} ") }
+fn seep(s: &[]u8, n: usize) { print("{s.*} ") }
+fn putp(s: &mut u8, n: usize) { s.* = 7 }
+fn sum(s: []u8) -> u8 { return s[0] }
+fn id(n: u8) -> u8 { return n }
+fn see(s: []u8) -> usize { print("{s} ")
+ return 0 }
+fn fnb(s: S, n: usize) { print("{s.v}{s.w[1]} ") }
+fn ret(l: &mut [..4][]u8) -> []u8 { return l[0][wl(l, 1)..] }
+fn main() { var l: [..4]S = []
+ l.push(mks())
+ l.push(mks())
+ for c in l[0].w[ws(&mut l, 1)] { print("{c}") } }
+### LATE replace big, place changes it
+struct S { v: []u8, a: [3]u8 }
+var a0: [4]u8
+var b0: [4]u8
+var gs: S
+var gl: [..4]u8
+var guard: [8]u8
+own struct O { n: u8 } drop fin
+fn fin(o: O) { let O(n) = o
+ gs = S(b0[..], five(b0[..])) }
+fn five(s: []u8) -> [3]u8 { var x: [3]u8
+ for i in 0..3 { x[i] = 5 }
+ return x }
+fn sw() -> u8 { gs = S(b0[..], five(b0[..]))
+ return 3 }
+fn swi() -> usize { gs = S(b0[..], five(b0[..]))
+ return 0 }
+fn mk() -> S { return S(a0[..], five(a0[..])) }
+fn show(s: S, n: u8) { print("{s.v[0]}/{s.a[0]}/{n} ") }
+struct P { s: S, n: u8 }
+fn ret() -> S { let o = O(1)
+ return gs }
+fn add(l: &mut [..4]u8) -> u8 { l.push(8)
+ return 9 }
+fn addg() -> u8 { gl.push(8)
+ return 9 }
+fn pops(l: &mut [..4]u8) -> usize { l.pop()
+ l.pop()
+ return 1 }
+fn popg() -> usize { gl.pop()
+ gl.pop()
+ return 1 }
+fn popg8() -> u8 { return u8(popg()) }
+fn inc(a: &mut u8, n: u8) { a.* = n }
+fn sum2(a: []u8, n: u8) -> usize { return a.len }
+fn init() { for i in 0..4 { a0[i] = 1
+ b0[i] = 2 }
+ var z: [3]u8
+ for i in 0..3 { z[i] = 1 }
+ gs = S(a0[..], z) }
+fn main() { init()
+ var x: [2]S
+ let _ = replace(&mut x[swi()], gs)
+ show(x[0], 0) }
+### HELD lend element then pop
+struct S { v: []u8, a: [3]u8 }
+var a0: [4]u8
+var b0: [4]u8
+var gs: S
+var gl: [..4]u8
+var guard: [8]u8
+own struct O { n: u8 } drop fin
+fn fin(o: O) { let O(n) = o
+ gs = S(b0[..], five(b0[..])) }
+fn five(s: []u8) -> [3]u8 { var x: [3]u8
+ for i in 0..3 { x[i] = 5 }
+ return x }
+fn sw() -> u8 { gs = S(b0[..], five(b0[..]))
+ return 3 }
+fn swi() -> usize { gs = S(b0[..], five(b0[..]))
+ return 0 }
+fn mk() -> S { return S(a0[..], five(a0[..])) }
+fn show(s: S, n: u8) { print("{s.v[0]}/{s.a[0]}/{n} ") }
+struct P { s: S, n: u8 }
+fn ret() -> S { let o = O(1)
+ return gs }
+fn add(l: &mut [..4]u8) -> u8 { l.push(8)
+ return 9 }
+fn addg() -> u8 { gl.push(8)
+ return 9 }
+fn pops(l: &mut [..4]u8) -> usize { l.pop()
+ l.pop()
+ return 1 }
+fn popg() -> usize { gl.pop()
+ gl.pop()
+ return 1 }
+fn popg8() -> u8 { return u8(popg()) }
+fn inc(a: &mut u8, n: u8) { a.* = n }
+fn sum2(a: []u8, n: u8) -> usize { return a.len }
+fn init() { for i in 0..4 { a0[i] = 1
+ b0[i] = 2 }
+ var z: [3]u8
+ for i in 0..3 { z[i] = 1 }
+ gs = S(a0[..], z) }
+fn main() { gl.push(1)
+ gl.push(2)
+ inc(&mut gl[1], popg8())
+ print("{gl.len}") }
+### HELD through a parameter lent
+struct W { w: [2][]u8 }
+fn mw() -> W { var w: [2][]u8
+ w[0] = "ab"
+ w[1] = "cd"
+ return W(w) }
+fn fw() -> [..4]W { var l: [..4]W = []
+ return l }
+fn ww(l: &mut [..4]W, n: usize) -> usize { l.* = fw()
+ return n }
+fn see(s: []u8) { print("{s[0]}") }
+fn sees(s: &[]u8, n: usize) { print("{s[0]}") }
+struct H { l: [..4]W, n: u8 }
+var gn: usize
+fn plain(n: usize) -> usize { return n }
+fn f(l: &mut [..4]W) { see(l[0].w[ww(&mut l.*, 1)]) }
+fn main() { }
+### HELD in a struct
+struct W { w: [2][]u8 }
+fn mw() -> W { var w: [2][]u8
+ w[0] = "ab"
+ w[1] = "cd"
+ return W(w) }
+fn fw() -> [..4]W { var l: [..4]W = []
+ return l }
+fn ww(l: &mut [..4]W, n: usize) -> usize { l.* = fw()
+ return n }
+fn see(s: []u8) { print("{s[0]}") }
+fn sees(s: &[]u8, n: usize) { print("{s[0]}") }
+struct H { l: [..4]W, n: u8 }
+var gn: usize
+fn plain(n: usize) -> usize { return n }
+fn main() { var h = H([], 1)
+ h.l.push(mw())
+ see(h.l[0].w[ww(&mut h.l, 1)]) }
+### HELD in an array of a variable index
+struct W { w: [2][]u8 }
+fn mw() -> W { var w: [2][]u8
+ w[0] = "ab"
+ w[1] = "cd"
+ return W(w) }
+fn fw() -> [..4]W { var l: [..4]W = []
+ return l }
+fn ww(l: &mut [..4]W, n: usize) -> usize { l.* = fw()
+ return n }
+fn see(s: []u8) { print("{s[0]}") }
+fn sees(s: &[]u8, n: usize) { print("{s[0]}") }
+struct H { l: [..4]W, n: u8 }
+var gn: usize
+fn plain(n: usize) -> usize { return n }
+fn main() { var l: [..4]W = []
+ l.push(mw())
+ var i = plain(0)
+ see(l[i].w[ww(&mut l, 1)]) }
+### HELD in a closure
+struct W { w: [2][]u8 }
+fn mw() -> W { var w: [2][]u8
+ w[0] = "ab"
+ w[1] = "cd"
+ return W(w) }
+fn fw() -> [..4]W { var l: [..4]W = []
+ return l }
+fn ww(l: &mut [..4]W, n: usize) -> usize { l.* = fw()
+ return n }
+fn see(s: []u8) { print("{s[0]}") }
+fn sees(s: &[]u8, n: usize) { print("{s[0]}") }
+struct H { l: [..4]W, n: u8 }
+var gn: usize
+fn plain(n: usize) -> usize { return n }
+fn run(f: &fn()) { f() }
+fn main() { var l: [..4]W = []
+ l.push(mw())
+ run(|| { see(l[0].w[ww(&mut l, 1)]) }) }
+### HELD hole fresh let 0
+fn dirt() -> u16 { var d: [60]u8
+ for i in 0..60 { d[i] = 0x55 }
+ return u16(d[3]) }
+fn fresh() -> [..4][2][]u8 { var l: [..4][2][]u8 = []
+ return l }
+fn mk() -> [2][]u8 { var e: [2][]u8
+ e[0] = "ab"
+ e[1] = "cd"
+ return e }
+fn wipe(y: &mut [..4][2][]u8) -> usize { let _ = dirt()
+ y.* = fresh()
+ return 1 }
+fn main() { var y: [..4][2][]u8 = []
+ y.push(mk())
+ let s = y[0][wipe(&mut y)]
+ print("{s}") }
+### HELD hole fresh 1
+fn dirt() -> u16 { var d: [60]u8
+ for i in 0..60 { d[i] = 0x55 }
+ return u16(d[3]) }
+fn fresh() -> [..4][2][]u8 { var l: [..4][2][]u8 = []
+ return l }
+fn mk() -> [2][]u8 { var e: [2][]u8
+ e[0] = "ab"
+ e[1] = "cd"
+ return e }
+fn wipe(y: &mut [..4][2][]u8) -> usize { let _ = dirt()
+ y.* = fresh()
+ return 1 }
+fn main() { var y: [..4][2][]u8 = []
+ y.push(mk())
+ print("{y[0][wipe(&mut y)].len}") }
+### HELD hole fresh for 2
+fn dirt() -> u16 { var d: [60]u8
+ for i in 0..60 { d[i] = 0x55 }
+ return u16(d[3]) }
+fn fresh() -> [..4][2][]u8 { var l: [..4][2][]u8 = []
+ return l }
+fn mk() -> [2][]u8 { var e: [2][]u8
+ e[0] = "ab"
+ e[1] = "cd"
+ return e }
+fn wipe(y: &mut [..4][2][]u8) -> usize { let _ = dirt()
+ y.* = fresh()
+ return 1 }
+fn main() { var y: [..4][2][]u8 = []
+ y.push(mk())
+ for x in y[0][wipe(&mut y)] { print("{x} ") } }
+### HELD hole fresh 3
+fn dirt() -> u16 { var d: [60]u8
+ for i in 0..60 { d[i] = 0x55 }
+ return u16(d[3]) }
+fn fresh() -> [..4][2][]u8 { var l: [..4][2][]u8 = []
+ return l }
+fn mk() -> [2][]u8 { var e: [2][]u8
+ e[0] = "ab"
+ e[1] = "cd"
+ return e }
+fn wipe(y: &mut [..4][2][]u8) -> usize { let _ = dirt()
+ y.* = fresh()
+ return 1 }
+fn go(p: &mut [..4][2][]u8) { let s = p[0][wipe(p)]
+ print("{s}") }
+fn main() { var y: [..4][2][]u8 = []
+ y.push(mk())
+ go(&mut y) }

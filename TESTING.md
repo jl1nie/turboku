@@ -17,6 +17,7 @@ What both compilers have to agree on, and the examples for each rule, are in [CO
 | [Compiling itself](#compiling-itself) | Mistakes that show in large, real programs | Mistakes that come out the same every time |
 | [Before and after a change](#before-and-after-a-change) | What changed and was not meant to; larger, slower, less free memory | Mistakes that were there before |
 | [Limits and free memory](#limits-and-free-memory) | Wrong code when memory runs out | Ways to be too large other than the 15 that are tried |
+| [Events and machine](#events-and-machine) | The rules of safety look at something else than the machine does, or at another moment | Calls that the machine makes for itself; raw pointers |
 | [Proofs in Lean](#proofs-in-lean) | Holes in the rules themselves | A compiler that does not follow the rules |
 
 None of them is enough alone. Of the mistakes with range checks, for example, some were found by the proofs and some by programs made by chance.
@@ -53,6 +54,7 @@ This was tried on Linux on x86-64. It takes about 200 MB of disk besides Rust it
 | Only documents | Nothing |
 | The checks of types and views, the text of mistakes | `--test rules`, `--test selfhost what_the_spec_says`, `--test selfhost mistakes`, `--test compare verdicts` |
 | Range checks | `--test ranges`, `--test selfhost ranges`, `--test compare indexes`, `no_way_to_an_element` |
+| `src/safe/trace.rs`, or how `src/sema.rs` makes code from the tree | `--test moments` too |
 | The optimizations and the code of the Rust version | `--test programs`, `--test fuzz`, `--test order`, `--test compare answers` |
 | A stage of the ku version (`self/`) | `--test selfhost compiles_itself`, `--test selfhost what_is_too_large`, `--test selfhost the_stack`, `--test selfhost random`, `--test stages`, `--test compare` |
 | The library (`lib/`) | `--test collections`, `--test chains`, `--test nodes`, `--test marks`, `--test selfhost library` |
@@ -209,6 +211,12 @@ cargo test --release --test selfhost the_stack -- --nocapture          # also sh
 ```
 
 **Found this way:** when the check of `Shared` was added, one level of nesting less could be compiled, and this test told. The stages now use less stack there, and the limit is what it was.
+
+## Events and machine
+
+The rules of safety (`src/safe/`) look at a row of events, and the proofs are about those. The machine code comes from the same tree on another way (`src/sema.rs`). `tests/moments.rs` compares the two, statement by statement: the calls cut a statement into pieces, and what the machine reads in a piece has to be read there by an event too (`src/safe/order.rs`). It tells four things: something is read too early, too late, or never, and an element of a list is looked up before a call and used behind it while no event holds it. The library, the examples, the compilers written in ku, the examples of the rules and programs made by chance are gone over.
+
+**Limits:** only the order around calls is seen, not that of two reads without a call between them. Where a store goes is not compared. What is not in step yet is in `tests/common/moments.txt`; it is expected to be told, so the test fails once it is mended, and then the example goes to `tests/rules`.
 
 ## Proofs in Lean
 
