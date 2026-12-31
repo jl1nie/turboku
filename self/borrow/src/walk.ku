@@ -460,7 +460,9 @@ fn leads(op: u8, part: u8) -> u8 {
         return address(load.byte())
     }
     if op >= LOCAL && op <= DEREF || op == FIXED {
+        let from = top
         let t = at(op, part)
+        half(from, t)
         follow(t)
         return t
     }
@@ -777,6 +779,25 @@ fn goes_away(p: &Place, by: Option<Shared<event.Own>>) {
         _ => {}
     }
 }
+// What a pointer leads to is in a variable of this function: a view that is there has nothing of the
+// pointer.
+fn of_that(from: u8, p: &Place) {
+    if let Via(v) = p.of && let Local(w) = it.of && w.of == this() && w.how & event.TRACKED != 0 && !pointer(w.ty) {
+        // What is in a variable of this function has nothing of the pointer that led there.
+        top = from
+        use_(w)
+        push(event.Root.From(v), 0, 0)
+        push_value(w)
+    }
+}
+// The same for where a slice begins, that is in `it`.
+fn half(from: u8, t: u8) {
+    if !pointer(t) || t & HALF == 0 { return }
+    let p = it
+    known()
+    of_that(from, &p)
+    it = p
+}
 // A value with slices in it comes from p. Gives whether all is known of where these lead.
 fn copied(from: u8, p: &Place, t: u8) -> bool {
     known()
@@ -790,13 +811,7 @@ fn copied(from: u8, p: &Place, t: u8) -> bool {
         source = COPY
         return true
     }
-    if let Via(v) = p.of && let Local(w) = it.of && w.of == this() && w.how & event.TRACKED != 0 && !pointer(w.ty) {
-        // What is in a variable of this function has nothing of the pointer that led there.
-        top = from
-        use_(w)
-        push(event.Root.From(v), 0, 0)
-        push_value(w)
-    }
+    of_that(from, &p)
     it = p
     return false
 }
@@ -835,6 +850,7 @@ fn loaded(from: u8, op: u8, part: u8, gone: bool) -> u8 {
         return t
     }
     if views(t) && copied(from, &p, if looks { t | VIEWS | TO_READ } else { t }) { return t }
+    half(from, t)
     if let Via(_) = p.of { for s in &mut pushed(from) { s.how |= event.OUT } }
     return lying(from, t, &p, looks || writes && !(gone && p.whole && t & KIND == SLICE && op == LOCAL), own_)
 }
