@@ -706,6 +706,7 @@ fn ex(what: u8) -> u8 {
     fun = 0xffff
     empty = false
     made = false
+    solid = false
     source = OTHER
     let off_ = for_good
     for_good = false
@@ -1035,7 +1036,7 @@ fn call(op: u8) -> u8 {
         return t
     }
     leads_into(first, mask)
-    if op == CALL { push(event.Root.Static(what), 0, event.LOOKS) }
+    if op == CALL { push(event.Root.Static(what), 0, u8(opens(t))) }
     push_value(named(from, how(t)))
     return t
 }

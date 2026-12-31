@@ -2035,7 +2035,7 @@ fn main() {
     a[0] = S(0, &mut x[..])
     let w: []mut S = &mut a[..]
     if let N(ref mut n) = x[0] {
-        for p in &w { for z in &mut p.v { z.* = P(&mut b[..]) } }
+        for p in &mut w { for z in &mut p.v { z.* = P(&mut b[..]) } }
         n = 0x9000
     }
 }

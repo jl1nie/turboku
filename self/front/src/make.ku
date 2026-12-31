@@ -71,10 +71,9 @@ fn is_read(n: Shared<fr.Node>, address: bool) -> bool {
     var e = n
     var by = address
     loop {
-        if by && e.op == fr.LOCAL {
+        if by && let Some(v) = variable_at(e) {
             // One that is given does not change without `mut`, but what it leads to is his who got it.
-            let how = fr.as_var(e.a).lo
-            if how == 4 || how != 1 && fr.as_var(e.a).flags & fr.VREAD != 0 { return true }
+            if v.lo == 4 || v.lo != 1 && v.flags & fr.VREAD != 0 { return true }
         }
         let t = if e.ty == fr.LIT { 0 } else { sy.res(e.ty) }
         if by && sy.k(t) == sy.PTR && sy.n(t) & 2 != 0 { return sy.n(t) & 1 == 0 }
