@@ -1,0 +1,51 @@
+== fin
+0 0 join
+1 2 begin v0
+2 2 apart v1: v0 = v1.0-4
+3 0 point 1
+4 3 def v2 =
+5 3 look v0 only
+6 3 put v0.*.@ = v2
+7 0 point 2
+8 0 end v0
+9 0 point 3
+10 0 return >
+0 sees v1: caller v1../1 mut; caller v1../2 mut; caller v1../3 mut; caller v1/0 mut
+3 sees v0: caller v1../1 mut; caller v1../2 mut; caller v1../3 mut; caller v1/0 mut
+7 sees 
+== main
+0 0 join
+1 4 begin v0
+2 5 aim v0
+3 5 def v1 = &mut v0
+4 5 def v2 = v1
+5 5 begin v3
+6 5 def v3 = v2
+7 6 begin v4
+8 6 def v4 =
+9 0 point 3
+10 7 head
+11 7 look v4 >12,23
+12 0 point 1
+13 7 def v5 = v4
+14 7 look v4
+15 7 look v3.0-4 only
+16 7 put v3.0-4.*.@ = v5
+17 8 look v4
+18 8 look v4
+19 8 def v6 =
+20 8 put v4 = v6
+21 0 point 2
+22 0 turn >10
+23 7 out 10
+24 0 point 4
+25 0 point 5
+25 acts drop v3
+26 0 end v0 v3 v4
+26 gone v3
+27 0 point 6
+28 0 return >
+4 sees v1: v0/0 mut
+5 sees v2: v0/0 mut
+7 sees v3: v0/0 mut
+27 sees 

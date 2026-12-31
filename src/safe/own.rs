@@ -9,7 +9,7 @@ use super::trace::{Do, Ev, Part, Place, Root, Step, Trace};
 use super::types::mark;
 use crate::ast::Lend;
 use crate::ir::V;
-use crate::sema::{FnCx, Ty};
+use crate::sema::{FnCx, Kind, Ty};
 use crate::{Res, err};
 use std::collections::HashMap;
 
@@ -52,15 +52,16 @@ struct Own<'a, 'b> {
     gave: Vec<(u32, usize)>,
     /// The last expression that used it.
     used: Vec<usize>,
-    /// The event where it began.
+    /// The event where it began, and all in the order in which they did.
     begun: Vec<usize>,
+    order: Vec<V>,
     /// Is to be done at the next point: what a loop has left.
     after: Vec<Act>,
     p: &'a mut Plan,
 }
 /// Finds what is given away twice, and says what is dropped where.
 pub(crate) fn check(f: &FnCx, t: &Trace, level: usize, plan: &mut Plan) -> Res<()> {
-    let hidden = |v: &crate::sema::LVar| v.name.starts_with('.');
+    let hidden = |v: &crate::sema::LVar| matches!(v.kind, Kind::Made | Kind::Kept);
     let own: Vec<bool> = f.vars.iter().map(|v| f.cx.own(&f.res(&v.ty))).collect();
     let moves: Vec<bool> = f.vars.iter().zip(&own).map(|(v, o)| *o || !hidden(v) && f.cx.solo(&f.res(&v.ty))).collect();
     let track = f.vars.iter().zip(&moves).map(|(v, o)| *o || !hidden(v) && !f.cx.has_array(&f.res(&v.ty))).collect();
@@ -68,7 +69,7 @@ pub(crate) fn check(f: &FnCx, t: &Trace, level: usize, plan: &mut Plan) -> Res<(
     plan.whole.resize(n, false);
     plan.bodies.push(vec![(vec![], vec![]); t.evs.len()]);
     let marks: Vec<V> = (0..n).filter(|v| f.vars[*v].level == level && !f.vars[*v].param && mark(f.cx, &t.types[*v]).is_some()).collect();
-    let mut o = Own { f, t, level, own, moves, track, gave: vec![(0, 0); n], used: vec![usize::MAX; n], begun: vec![0; n], after: vec![], p: plan };
+    let mut o = Own { f, t, level, own, moves, track, gave: vec![(0, 0); n], used: vec![usize::MAX; n], begun: vec![0; n], order: (0..n).collect(), after: vec![], p: plan };
     // What is behind an event: only kept where ways part or meet, and at the head of a loop.
     let mut after: HashMap<usize, State> = HashMap::new();
     let mut last: Option<State> = None;
@@ -143,7 +144,7 @@ impl Own<'_, '_> {
     }
     fn meet(&mut self, i: usize, mut ways: Vec<(usize, State)>) -> Res<Option<State>> {
         match self.t.evs[i].what {
-            Do::Out(before) => self.leaves(i, before, &mut ways),
+            Do::Out(head) => self.leaves(head, &mut ways),
             Do::Either => {
                 if let [(_, a), (_, b)] = &ways[..]
                     && let Some(v) = (0..a.gone.len()).find(|v| self.moves[*v] && a.gone[*v] != b.gone[*v])
@@ -162,8 +163,8 @@ impl Own<'_, '_> {
     }
     /// Behind a loop. Who leaves it by its condition has no place of its own where it could drop something: that
     /// is done behind the loop, and a flag says whether a `break` has done it already.
-    fn leaves(&mut self, i: usize, before: usize, ways: &mut [(usize, State)]) {
-        let head = (0..i).rev().find(|h| matches!(self.t.evs[*h].what, Do::Head) && self.t.evs[*h].point == before).unwrap();
+    fn leaves(&mut self, head: usize, ways: &mut [(usize, State)]) {
+        let before = self.t.evs[head].point;
         let (breaks, ends): (Vec<usize>, Vec<usize>) = (0..ways.len()).partition(|w| matches!(self.t.evs[ways[*w].0].what, Do::Turn(_)));
         for v in 0..self.own.len() {
             let outside = self.begun[v] < head;
@@ -184,8 +185,7 @@ impl Own<'_, '_> {
     }
     /// These end, the last one first; what has a value is dropped.
     fn ends(&mut self, s: &mut State, of: &[V], i: usize) {
-        let mut of: Vec<V> = of.iter().copied().filter(|v| self.held(s, *v) || self.own[*v] && s.flight.iter().any(|f| f.1 == *v)).collect();
-        of.sort_by_key(|v| std::cmp::Reverse((self.begun[*v], *v)));
+        let of: Vec<V> = self.order.iter().rev().copied().filter(|v| of.contains(v) && (self.held(s, *v) || self.own[*v] && s.flight.iter().any(|f| f.1 == *v))).collect();
         s.flight.retain(|f| !of.contains(&f.1));
         of.iter().for_each(|v| s.gone[*v] = true);
         of.iter().for_each(|v| self.drops(i, *v));
@@ -229,7 +229,7 @@ impl Own<'_, '_> {
     fn hand(&mut self, s: &mut State, p: &Place, to: V, e: &Ev) -> Res<()> {
         let (own, solo) = (self.f.cx.own(&p.ty), self.f.cx.solo(&p.ty));
         // One without a name is only another way to look at a slice.
-        let look = to < self.own.len() && self.name(to).starts_with('.') && self.name(to) != ".m" && !own;
+        let look = to < self.own.len() && self.f.vars[to].kind == Kind::Made && !own;
         if let Some(v) = p.all_of() {
             if v >= self.own.len() {
                 // What it had on its way goes on with it, or somebody has it now.
@@ -250,7 +250,7 @@ impl Own<'_, '_> {
         }
         self.at(s, p, e)?;
         // What has no name and no place of its own is nobody else's.
-        let loose = matches!(p.root, Root::Var(v) if v >= self.own.len() || self.name(v).starts_with('.')) && !p.way.iter().any(|w| w.0 == Step::To);
+        let loose = matches!(p.root, Root::Var(v) if v >= self.own.len() || matches!(self.f.vars[v].kind, Kind::Made | Kind::Kept)) && !p.way.iter().any(|w| w.0 == Step::To);
         if own && !loose || solo && !loose && !look || own && loose && !p.way.is_empty() {
             return self.stays(p, e);
         }
@@ -262,7 +262,7 @@ impl Own<'_, '_> {
         let (from, instead) = match (p.way.last(), p.root) {
             (None, Root::Global(g)) => (format!("the global '{}'", self.f.cx.globals[g].0), format!("use replace({}, new value)", self.f.cx.globals[g].0)),
             (None, Root::Var(v)) => (format!("'{}'", self.name(v)), "use replace".into()),
-            (Some((Step::To, _)), Root::Var(v)) if p.way.len() == 1 && self.f.vars.get(v).is_some_and(|x| x.name.ends_with("$p")) => {
+            (Some((Step::To, _)), Root::Var(v)) if p.way.len() == 1 && self.f.vars.get(v).is_some_and(|x| x.kind == Kind::Walks) => {
                 return err(e.line, "these elements cannot be copied; write 'for x in &...'");
             }
             (Some((Step::To, _)), Root::Var(v)) if p.way.len() == 1 && self.f.vars.get(v).is_some_and(|x| x.lent != Lend::No) => {
@@ -271,7 +271,7 @@ impl Own<'_, '_> {
             }
             (Some((Step::To, _)), _) => ("what a pointer points to".into(), "use replace(place, new value)".into()),
             (Some((Step::Elem, _)), _) => ("an array".into(), "use replace(element, new value)".into()),
-            (Some((Step::Field(_) | Step::In(..), of)), _) => ("a field".into(), format!("take the whole apart: let {}(...) = value", self.show(of).split('<').next().unwrap())),
+            (Some((Step::Part(..) | Step::In(..), of)), _) => ("a field".into(), format!("take the whole apart: let {}(...) = value", self.show(of).split('<').next().unwrap())),
         };
         if !self.f.cx.own(&p.ty) && matches!(p.ty, Ty::Slice(..)) {
             return err(e.line, format!("a {t} cannot be moved out of {from}; lend it with [..], or use replace"));
@@ -311,6 +311,8 @@ impl Own<'_, '_> {
             Do::Join | Do::Either | Do::Head | Do::Out(_) => (),
             Do::Begin(v) => {
                 self.begun[*v] = i;
+                self.order.retain(|w| w != v);
+                self.order.push(*v);
                 // One with an array in it begins with zeros.
                 s.gone[*v] = self.track[*v] && (self.own[*v] || !self.f.cx.has_array(&self.t.types[*v]));
                 self.gave[*v] = (0, 0)

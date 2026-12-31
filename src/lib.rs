@@ -13,7 +13,9 @@ pub mod lexer;
 pub mod link;
 pub mod modules;
 pub mod project;
+mod fill;
 mod moves;
+mod prepare;
 mod whole;
 pub mod opt;
 pub mod parts;
@@ -84,6 +86,11 @@ pub fn tuple(n: usize) -> String {
 /// Check the files of a program, already in order.
 pub fn check(mods: &[modules::Module]) -> Res<ir::Program> {
     check_with(mods, codegen::Range::Open)
+}
+/// What the rules of safety saw in each function, as text (src/safe/shown.rs), and the program or its first mistake:
+/// for the tests.
+pub fn shown(mods: &[modules::Module]) -> (Res<ir::Program>, String) {
+    safe::shown::show(|| check(mods))
 }
 pub fn check_with(mods: &[modules::Module], range: codegen::Range) -> Res<ir::Program> {
     let mut prog = modules::join(mods)?;

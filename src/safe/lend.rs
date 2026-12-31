@@ -36,9 +36,9 @@ fn overlap(loan: &Spot, a: &Access) -> bool {
     }
     for (x, y) in loan.way.iter().zip(&a.spot.way) {
         let apart = match (x, y) {
-            (Step::Field(x), Step::Field(y)) => x != y,
+            (Step::Part(a, b), Step::Part(c, d)) => b <= c || d <= a,
             (Step::In(k, x), Step::In(n, y)) => k == n && x != y,
-            (Step::Field(_) | Step::Elem | Step::To | Step::In(..), _) => false,
+            (Step::Part(..) | Step::Elem | Step::To | Step::In(..), _) => false,
         };
         if apart {
             return false;

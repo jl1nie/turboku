@@ -263,9 +263,22 @@ pub(crate) enum TS {
     /// A place where values may be dropped, only while `moves` is at work.
     Point(usize),
 }
+/// What a variable is there for.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum Kind {
+    /// It has a name in the source.
+    Named,
+    /// It walks over what a `for` goes through, for a name in the source.
+    Walks,
+    /// What a pattern takes apart, which is there as long as the names are.
+    Kept,
+    /// Another name of the compiler: it is there while the statement is.
+    Made,
+}
 #[derive(Debug, Clone)]
 pub(crate) struct LVar {
     pub name: String,
+    pub kind: Kind,
     pub ty: Ty,
     mutable: bool,
     pub addr_taken: bool,
@@ -873,7 +886,7 @@ impl Cx {
             Ty::Var(_) => "an unknown type".into(),
         }
     }
-    fn size(&self, t: &Ty, line: u32) -> Res<u32> {
+    pub(crate) fn size(&self, t: &Ty, line: u32) -> Res<u32> {
         Ok(match t {
             Ty::Arr(n, t) => {
                 let s = n * self.size(t, line)?;
@@ -1626,7 +1639,7 @@ pub(crate) struct FnCx<'a> {
 }
 impl LVar {
     pub fn new(name: &str, ty: Ty, line: u32, level: usize) -> LVar {
-        LVar { name: name.into(), ty, mutable: true, addr_taken: false, line, lent: Lend::No, level, param: false, caught: false, number: None }
+        LVar { name: name.into(), kind: Kind::Named, ty, mutable: true, addr_taken: false, line, lent: Lend::No, level, param: false, caught: false, number: None }
     }
     pub fn in_memory(&self) -> bool {
         self.addr_taken || self.caught
@@ -2138,7 +2151,8 @@ impl<'a> FnCx<'a> {
         err(e.line, format!("expected {w2}, found {h}{hint}"))
     }
     pub(crate) fn declare(&mut self, name: &str, ty: Ty, mutable: bool, line: u32) -> V {
-        self.vars.push(LVar { name: name.into(), ty, mutable, addr_taken: false, line, lent: Lend::No, level: self.level, param: false, caught: false, number: None });
+        let kind = if name == ".m" { Kind::Kept } else if name.starts_with('.') { Kind::Made } else if name.ends_with("$p") { Kind::Walks } else { Kind::Named };
+        self.vars.push(LVar { name: name.into(), kind, ty, mutable, addr_taken: false, line, lent: Lend::No, level: self.level, param: false, caught: false, number: None });
         let v = self.vars.len() - 1;
         self.scope.last_mut().unwrap().push((name.into(), v));
         v

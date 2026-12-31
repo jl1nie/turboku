@@ -9,7 +9,7 @@ use super::trace::{Do, Ev, Part, Place, Root, Step, Trace, Who};
 use super::types::{giver, views};
 use crate::ast::Lend;
 use crate::ir::V;
-use crate::sema::{FnCx, Ty};
+use crate::sema::{FnCx, Kind, Ty};
 use std::collections::{BTreeSet, HashMap};
 
 /// A place as far as anybody watches it: up to where a `&T`, a node or a pointer leads away from it.
@@ -92,7 +92,7 @@ impl<'a, 'b> Origin<'a, 'b> {
         o
     }
     pub fn hidden(&self, v: V) -> bool {
-        self.f.vars.get(v).is_none_or(|x| x.name.starts_with('.') || x.name.ends_with("$p"))
+        self.f.vars.get(v).is_none_or(|x| x.kind != Kind::Named)
     }
     /// Whether this variable can have a loan at all.
     pub fn looks(&self, v: V) -> bool {
@@ -185,7 +185,7 @@ impl<'a, 'b> Origin<'a, 'b> {
     }
     /// A slice or reference without a name in the source: it is only there while the place it was made from is used.
     pub fn stands(&self, v: V) -> bool {
-        self.f.vars.get(v).is_none_or(|x| x.name.starts_with('.') && x.name != ".m") && matches!(self.t.types[v], Ty::Slice(..) | Ty::Lent(..))
+        self.f.vars.get(v).is_none_or(|x| x.kind == Kind::Made) && matches!(self.t.types[v], Ty::Slice(..) | Ty::Lent(..))
     }
     /// The loan is of what the reference at `at` leads to. What is reached by another one there is not that
     /// itself: it stays when that gets another value.

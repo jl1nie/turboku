@@ -5,7 +5,7 @@
 //! move along in place of an index, one comparison a turn, and values that go from step to
 //! step in variables.
 use crate::ast::{self, BinOp, EK, Expr, Pat, SK};
-use crate::sema::{FnCx, TE, TEK, TS, Ty};
+use crate::sema::{FnCx, Kind, TE, TEK, TS, Ty};
 use crate::{Res, err};
 use std::rc::Rc;
 
@@ -797,8 +797,9 @@ impl FnCx<'_> {
                 let e = self.one(e, out);
                 let e = if matches!(e.k, TEK::Local(_)) { e } else { self.hidden_const(e, out) };
                 let TEK::Local(v) = e.k else { unreachable!() };
-                if self.vars[v].name.starts_with('.') && !n.starts_with('.') {
-                    self.vars[v].name = n.clone()
+                if self.vars[v].kind != Kind::Named && !n.starts_with('.') {
+                    self.vars[v].name = n.clone();
+                    self.vars[v].kind = Kind::Named
                 }
                 self.scope.last_mut().unwrap().push((n.clone(), v))
             }

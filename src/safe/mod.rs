@@ -8,6 +8,7 @@ mod life;
 pub(crate) mod marks;
 pub(crate) mod origin;
 pub(crate) mod own;
+pub(crate) mod shown;
 pub(crate) mod trace;
 pub(crate) mod types;
 pub(crate) mod views;

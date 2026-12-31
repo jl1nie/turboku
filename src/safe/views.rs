@@ -5,10 +5,11 @@ use super::lend::Access;
 use super::origin::{May, Of, Origin, Spot, State};
 use super::marks;
 use super::own::Plan;
+use super::shown;
 use super::trace::{Code, Do, Ev, Part, Place, Root, Trace, Who};
 use super::types::{drops, views};
 use crate::ir::V;
-use crate::sema::{FnCx, Ty};
+use crate::sema::{FnCx, Kind, Ty};
 use std::cell::{RefCell, RefMut};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -46,7 +47,7 @@ impl View<'_, '_> {
     }
     pub fn name(&self, v: V) -> String {
         match self.o.f.vars.get(v) {
-            Some(x) if !x.name.starts_with('.') => format!("'{}'", x.name.trim_end_matches("$p")),
+            Some(x) if matches!(x.kind, Kind::Named | Kind::Walks) => format!("'{}'", x.name.trim_end_matches("$p")),
             _ => "a value on its way".to_string(),
         }
     }
@@ -68,6 +69,16 @@ impl View<'_, '_> {
         }
     }
 }
+/// The variables whose values an event reads, and those that get a new one or none.
+fn touched(o: &Origin, i: usize, gone: &[V]) -> (Vec<V>, Vec<V>) {
+    let (mut used, mut new) = (vec![], vec![]);
+    o.uses(&o.t.evs[i], &mut used, &mut new);
+    // What cleans it up gets what is in it.
+    used.extend(gone.iter().filter(|v| drops(o.f.cx, &o.t.types[**v], &mut vec![])));
+    new.extend(gone);
+    used.retain(|v| o.looks(*v));
+    (used, new)
+}
 /// The events of one body, asked for all rules of chapter 26.
 pub(crate) fn check(f: &FnCx, t: &Trace, level: usize, me: usize, around: &[V], plan: &Plan) {
     let mut o = Origin::new(f, t, level);
@@ -79,47 +90,55 @@ pub(crate) fn check(f: &FnCx, t: &Trace, level: usize, me: usize, around: &[V], 
     for (i, e) in t.evs.iter().enumerate() {
         e.to.iter().for_each(|t| from[*t].push(i))
     }
-    // Backward: who is used later.
-    let (mut uses, mut news) = (vec![], vec![]);
-    for (i, e) in t.evs.iter().enumerate() {
-        let (mut u, mut n) = (vec![], vec![]);
-        o.uses(e, &mut u, &mut n);
-        for v in gone(i) {
-            // What cleans it up gets what is in it.
-            if drops(f.cx, &t.types[*v], &mut vec![]) {
-                u.push(*v)
-            }
-            n.push(*v)
-        }
-        u.retain(|v| o.looks(*v));
-        uses.push(u);
-        news.push(n)
-    }
-    let mut live: Vec<HashSet<V>> = vec![HashSet::new(); n]; // before it
-    let behind = |live: &[HashSet<V>], i: usize| -> HashSet<V> { t.evs[i].to.iter().flat_map(|t| live[*t].iter().copied()).filter(|v| !news[i].contains(v)).collect() };
-    let mut todo: Vec<usize> = (0..n).collect();
-    while let Some(i) = todo.pop() {
-        let mut l = behind(&live, i);
-        l.extend(&uses[i]);
-        if l != live[i] {
-            live[i] = l;
-            todo.extend(&from[i])
-        }
-    }
-    // Forward: what everybody looks at, in as many walks as it takes. It is only kept where ways meet or part:
-    // everywhere else it is what the event before left.
+    // Everything is only kept where ways meet or part: everywhere else it is what the event beside it left.
     let meets: Vec<bool> = (0..n).map(|i| i == 0 || from[i][..] != [i - 1] || t.evs[i - 1].to.len() > 1).collect();
+    // Backward: who is used later, in as many walks as it takes.
+    let mut live: HashMap<usize, HashSet<V>> = HashMap::new();
+    let behind = |live: &HashMap<usize, HashSet<V>>, i: usize, next: &HashSet<V>| -> HashSet<V> {
+        t.evs[i].to.iter().flat_map(|t| if meets[*t] { live.get(t) } else { Some(next) }).flatten().copied().collect()
+    };
+    let before = |o: &Origin, i: usize, mut l: HashSet<V>| -> HashSet<V> {
+        let (used, new) = touched(o, i, gone(i));
+        new.iter().for_each(|v| _ = l.remove(v));
+        l.extend(used);
+        l
+    };
+    let mut again = true;
+    while again {
+        again = false;
+        let mut next = HashSet::new();
+        for i in (0..n).rev() {
+            next = before(&o, i, behind(&live, i, &next));
+            if meets[i] && live.get(&i) != Some(&next) {
+                live.insert(i, next.clone());
+                again |= from[i].iter().any(|f| *f > i)
+            }
+        }
+    }
+    // Who is not used any more behind an event.
+    let mut last: Vec<Vec<V>> = vec![vec![]; n];
+    let mut next = HashSet::new();
+    for i in (0..n).rev() {
+        let after = behind(&live, i, &next);
+        next = before(&o, i, after.clone());
+        let to = if let Do::Put(Place { root: Root::Var(v), .. }, _) | Do::Swap(_, Place { root: Root::Var(v), .. }, _) = &t.evs[i].what { Some(*v) } else { None };
+        let mut l: Vec<V> = next.iter().copied().chain(touched(&o, i, gone(i)).1).chain(to).filter(|v| !after.contains(v)).collect();
+        l.sort();
+        l.dedup();
+        last[i] = l
+    }
+    // Forward: what everybody looks at.
     let mut has: HashMap<usize, State> = HashMap::from([(0, o.start(around))]);
     let next = |o: &mut Origin, has: &mut HashMap<usize, State>, i: usize, s: &mut State| -> bool {
         o.after(&t.evs[i], s, held(i), gone(i));
         let mut again = false;
         for to in &t.evs[i].to {
             // Of who is not used any more nothing matters.
-            let new = s.iter().filter(|(v, h)| !h.is_empty() && live[*to].contains(v));
             if !meets[*to] {
-                *s = new.map(|(v, h)| (*v, h.clone())).collect();
+                s.retain(|v, h| !h.is_empty() && !last[i].contains(v));
                 break;
             }
+            let new = s.iter().filter(|(v, h)| !h.is_empty() && live[to].contains(v));
             let mut more = !has.contains_key(to);
             let old = has.entry(*to).or_default();
             for (v, h) in new {
@@ -154,17 +173,20 @@ pub(crate) fn check(f: &FnCx, t: &Trace, level: usize, me: usize, around: &[V], 
     let mut v = View { o, me, id: if level == 0 { me } else { inner(me, level - 1) }, said: RefCell::default(), codes: HashMap::new(), begun, made: HashMap::new() };
     v.functions();
     v.makes();
+    let mut names = shown::wanted().then(|| shown::body(&f.cx.fn_name(me), t, level, plan, |g| f.cx.fn_name(g).to_string()));
     let mut s = None;
     for (i, e) in t.evs.iter().enumerate() {
         if meets[i] {
             s = has.get(&i).cloned()
         }
         let Some(s) = &mut s else { continue };
-        let later = behind(&live, i);
-        let mut later: Vec<V> = later.into_iter().filter(|v| s.contains_key(v)).collect();
+        let new = touched(&v.o, i, gone(i)).1;
+        let mut later: Vec<V> = s.keys().copied().filter(|v| !last[i].contains(v) && !new.contains(v)).collect();
         later.sort();
-        let kept = e.to.iter().flat_map(|t| live[*t].iter().copied()).collect();
-        v.event(e, s, &later, &kept, gone(i));
+        if let Some(n) = &mut names {
+            n.state(i, s, &v.o.loans, |g| f.cx.fn_name(g).to_string())
+        }
+        v.event(e, s, &later, &last[i], gone(i));
         next(&mut v.o, &mut has, i, s);
     }
 }
@@ -196,8 +218,8 @@ impl View<'_, '_> {
         }
     }
     /// All rules at one event. `later` are those that are used behind it, but for who gets a new value here.
-    /// `kept` are all that are used behind it.
-    fn event(&self, e: &Ev, s: &State, later: &[V], kept: &HashSet<V>, gone: &[V]) {
+    /// `last` are those that are not used behind it any more.
+    fn event(&self, e: &Ev, s: &State, later: &[V], last: &[V], gone: &[V]) {
         let mut all = self.o.accesses(e);
         for i in 0..all.len() {
             let more = self.also(&all[i], s);
@@ -212,7 +234,7 @@ impl View<'_, '_> {
             // What it gets may look at itself.
             if let Do::Put(p, t) | Do::Swap(_, p, t) = &e.what
                 && let Root::Var(v) = p.root
-                && kept.contains(&v)
+                && !last.contains(&v)
                 && let Some(h) = s.get(t)
             {
                 self.hit(&a, &self.name(v), h, e.line)
