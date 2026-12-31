@@ -656,6 +656,7 @@ con.write(x)                    // error: x is still used
 - The enums of rule 5 are those with values. The same holds while a pattern has named with `&` what is in an enum of integers only.
 - **What cleans up an owned value uses what is in it once more**: at the end of the block, at `return`, `break` and `continue`, and when the value is overwritten. So what an owned value looks at stays and is not changed until then, unless the value was given away or taken apart before. What that function does to global variables counts there too.
 - Different fields of a struct are treated as different places. Elements of an array are not told apart.
+- What has a `[]mut T` in it (a struct, `enum`, array or list) can write through that wherever it came from, also when it was copied out of something that was only lent with `&`, or seen through a `[]S`. So such a copy and the original are not used by turns while both are still needed.
 - For global variables, changes made inside the functions called are followed too, through all the calls beyond them; what a function does that never comes back (`-> !`) does not count. What a closure or function does that is handed over in a call counts as done by that call.
 
 ### `from`: which parameter the result views

@@ -1723,3 +1723,215 @@ fn f() {
     a[0] = 1
     each(|i| { g = a[..] })
 }
+# 26.3 読むために貸しても、スライスで見ても、中の []mut は書けるまま。写したものは元を変えられる
+! 10 borrow
+enum E { N(u16), P([]mut u8) }
+struct S { n: u8, v: []mut E }
+var b: [4]u8
+fn copy(s: &S) -> S { return S(s.n, s.v) }
+fn main() {
+    var x: [2]E
+    x[0] = N(1)
+    let a = S(0, x[..])
+    let h = copy(&a)
+    if let N(&mut n) = x[0] {
+        h.v[0] = P(b[..])
+        n = 0x9000
+    }
+}
+! 10 borrow
+enum E { N(u16), P([]mut u8) }
+struct S { v: []mut E }
+var b: [4]u8
+fn main() {
+    var x: [1]E
+    x[0] = N(1)
+    var a: [1]S
+    a[0] = S(x[..])
+    let h = a[..][0]
+    if let N(&mut n) = x[0] {
+        h.v[0] = P(b[..])
+        n = 0x9000
+    }
+}
+! 9 borrow
+struct S { v: []mut u8 }
+enum O { A(S), B }
+fn copy(o: &O) -> O { return o }
+fn main() {
+    var x: [2]u8
+    let o = A(S(x[..]))
+    let p = &o
+    let h = copy(&p.*)
+    let k = x[0] + 1
+    if let A(s) = h { s.v[0] = k }
+}
+! 8 borrow
+struct S { v: []mut u8 }
+fn main() {
+    var x: [2]u8
+    var a: [..2]S
+    a.push(S(x[..]))
+    for p in &a {
+        let h = p.*
+        x[0] = 1
+        h.v[0] = 2
+    }
+}
+# 26.1 []mut を中に持つ値は、どこから来ても、書けば元が変わる
+! 4 borrow
+struct S { n: u8, v: []mut u8 }
+fn f(s: S) -> u8 {
+    let k: []u8 = s.v
+    s.v[0] = 1
+    return k[0]
+}
+fn main() {
+    var x: [2]u8
+    print("{f(S(0, x[..]))}")
+}
+! 7 borrow
+struct S { n: u8, v: []mut u8 }
+var x: [2]u8
+var g: S
+fn main() {
+    g = S(0, x[..])
+    let k: []u8 = g.v
+    var t = g
+    t.v[0] = 1
+    print("{k[0]}")
+}
+! 9 borrow
+struct S { n: u8, v: []mut u8 }
+var x: [2]u8
+var g: S
+fn get() -> S from static { return g }
+fn main() {
+    g = S(0, x[..])
+    let s = get()
+    let k: []u8 = s.v
+    s.v[0] = 1
+    print("{k[0]}")
+}
+! 6 borrow
+struct S { v: []mut u8 }
+struct T { s: S, n: u8 }
+fn set(s: &mut S) { s.v[0] = 1 }
+fn f(t: &mut T) -> u8 {
+    let k: []u8 = t.s.v
+    var c = t.s
+    set(&c)
+    return k[0]
+}
+fn main() {
+    var x: [2]u8
+    var t = T(S(x[..]), 1)
+    print("{f(&t)}")
+}
+! 5 borrow
+struct S { n: u8, v: []mut u8 }
+fn with(s: S, f: &fn(S)) { f(s) }
+fn main() {
+    var x: [2]u8
+    with(S(0, x[..]), |s| { let k: []u8 = s.v; s.v[0] = 1; print("{k[0]}") })
+}
+! 4 borrow
+fn f(o: Option<[]mut u8>) {
+    if let Some(s) = o {
+        let k: []u8 = s
+        s[0] = 1
+        print("{k[0]}")
+    }
+}
+fn main() {
+    var x: [2]u8
+    f(Some(x[..]))
+}
+# 26.1 読むだけのスライスにしても、元を見ているのは同じ
+! 6 borrow
+fn main() {
+    var x: [2]u8
+    let s: []mut u8 = x[..]
+    let k: []u8 = s
+    print("{k[0]}")
+    s[0] = 1
+    print("{k[0]}")
+}
+! 7 borrow
+struct S { n: u8, v: []mut u8 }
+fn see(s: &S) -> []u8 { return s.v }
+fn main() {
+    var x: [2]u8
+    var s = S(0, x[..])
+    let k = see(&s)
+    s.v[0] = 1
+    print("{k[0]}")
+}
+# 26.1 使い終わった後や、別の場所を変えるのは誤りではない
+= 7 1 9
+struct S { n: u8, v: []mut u8 }
+fn see(s: &S) -> []u8 { return s.v }
+fn copy(s: &S) -> S { return s }
+fn main() {
+    var x: [2]u8
+    x[0] = 7
+    var s = S(0, x[..])
+    let k = see(&s)
+    s.n = k[0]
+    let h = copy(&s)
+    print("{h.n} ")
+    h.v[0] = 1
+    print("{s.v[0]} ")
+    s.v[1] = 9
+    print("{x[1]}")
+}
+= 3 4
+struct S { a: []mut u8, b: []mut u8 }
+fn f(s: S) {
+    let k: []u8 = s.a
+    s.b[0] = 4
+    print("{k[0]} {s.b[0]}")
+}
+fn main() {
+    var x: [1]u8
+    var y: [1]u8
+    x[0] = 3
+    f(S(x[..], y[..]))
+}
+# 26.3 読むだけのスライスの要素の中の []mut を通して書いても、元が変わる
+! 8 borrow
+struct S { v: []mut u8 }
+fn main() {
+    var x: [2]u8
+    var a: [2]S
+    a[0].v = x[..]
+    let w: []S = a[..]
+    let k: []u8 = w[0].v
+    w[0].v[0] = 1
+    print("{k[0]}")
+}
+# 26.3 同じものを2回貸すと、片方が変えるものをもう片方が見る
+! 7 borrow
+struct S { n: u8, v: []mut u8 }
+fn two(a: &S, b: &S) -> u8 { return a.n + b.n }
+fn main() {
+    var x: [2]u8
+    var a = S(1, x[..])
+    print("{a.n}")
+    print("{two(&a, &a)}")
+}
+# 26.3 2つのポインタが同じものを見るだけなら、誤りではない
+= 7711 77
+struct S { n: u8, v: []mut u8 }
+fn main() {
+    var x: [2]u8
+    x[0] = 7
+    var a: [1]S
+    a[0] = S(1, x[..])
+    for p in &a {
+        for q in &a { print("{p.v[0]}{q.v[0]}{p.n}{q.n} ") }
+    }
+    let p = &a[0]
+    let q = &a[0]
+    print("{p.v[0]}{q.v[0]}")
+}
