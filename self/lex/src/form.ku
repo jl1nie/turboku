@@ -97,6 +97,14 @@ fn last(p: &Part) {
     mem.n -= p.size
 }
 
+// Something in front of what is written already.
+fn front(at: usize, t: u8) {
+    put.b(0)
+    let all = mem.made()
+    for i in (at + 1..all.len).rev() { all[i] = all[i - 1] }
+    all[at] = t
+}
+
 // Whether this name is one that is a word in front of another name.
 fn word(n: u16) -> bool { return lex.tok == token.NAME && lex.word == n }
 
@@ -313,7 +321,15 @@ fn primary() {
             ty()
             want(')')
         }
-        token.IF | token.MATCH | token.LOOP | '{' => whole(true)
+        token.IF | token.MATCH | token.LOOP | '{' => {
+            let at = mem.n
+            whole(true)
+            // It is a part of more: the next stage has to know that before it reads it.
+            if token.sign(lex.tok) != 18 || lex.tok == '.' || lex.tok == '[' || lex.tok == '(' || lex.tok == '?' || lex.tok == token.AS || lex.tok == token.AT {
+                front(at, '(')
+                put.b(')')
+            }
+        }
         _ => fail(why.EXPECTED_AN_EXPRESSION, 0)
     }
     if made && lex.tok == token.NAME { put.take() }
@@ -402,10 +418,7 @@ pub fn block(valued: bool) {
         stmt(valued)
         lines()
         if valued && lex.tok == '}' {
-            put.b(0)
-            let all = mem.made()
-            for i in (at + 1..all.len).rev() { all[i] = all[i - 1] }
-            all[at] = token.LAST
+            front(at, token.LAST)
         }
     }
 }

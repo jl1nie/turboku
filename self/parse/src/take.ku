@@ -193,13 +193,19 @@ pub fn found(s: ref sy.Sym, e: ref fr.Node, from: ref fr.Node, flags: u8, binds:
         off += sy.size(f.ty)
         rest = sy.behind(f)
     }
-    if lex.eat('(') {
+    // Without them it is as with a `_` for each.
+    let names = lex.eat('(')
+    if names || rest != None {
         var lends = false
         var named = false
         while let Some(f) = rest {
             let q = sy.subst(f.ty, t)
-            let how = decl.by()
-            let x = lex.id()
+            var how: u8 = 0
+            var x = token.NONE
+            if names {
+                how = decl.by()
+                x = lex.id()
+            }
             var a = make.part(e, off, q)
             if how != 0 {
                 lends = true
@@ -215,11 +221,11 @@ pub fn found(s: ref sy.Sym, e: ref fr.Node, from: ref fr.Node, flags: u8, binds:
             rest = sy.behind(f)
             if rest != None {
                 off += sy.size(q)
-                lex.comma()
+                if names { lex.comma() }
             }
         }
-        lex.closes()
+        if names { lex.closes() }
         if lends && named { spot.bad(why.IT_WOULD_BE) }
-    } else if rest != None { spot.wrong(why.CARRIES_VALUES_NAME, n) }
+    }
     return v
 }

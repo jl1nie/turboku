@@ -773,6 +773,13 @@ impl TE {
     pub(crate) fn place(&self) -> bool {
         matches!(self.k, TEK::Local(_) | TEK::Global(_) | TEK::Deref(_) | TEK::Index(..) | TEK::Field(..))
     }
+    /// A place that is there before and after: no part of a value that is made on the spot.
+    fn lasts(&self) -> bool {
+        match &self.k {
+            TEK::Field(b, _) | TEK::Index(b, _, true) => b.lasts(),
+            _ => self.place(),
+        }
+    }
     /// A value being made, not one that already has a place.
     fn fresh(&self) -> bool {
         matches!(self.k, TEK::Make(..) | TEK::Call(..) | TEK::CallP(..) | TEK::Replace(..) | TEK::Do(..) | TEK::Empty)
@@ -3265,7 +3272,7 @@ impl<'a> FnCx<'a> {
             }
             EK::Addr(a) => {
                 let a = self.expr(a)?;
-                if !a.place() {
+                if !a.lasts() {
                     return err(line, "& needs something in memory");
                 }
                 self.mark_addr(&a);
@@ -3383,7 +3390,7 @@ impl<'a> FnCx<'a> {
                 let have = x.ty.clone();
                 return self.differ(TE { line: a.line, ..x }, &have, want).map(|_| vec![]);
             }
-            if !x.place() {
+            if !x.lasts() {
                 return err(a.line, "& needs something in memory");
             }
             if write {
@@ -3431,7 +3438,7 @@ impl<'a> FnCx<'a> {
     /// All elements of a list, or of an array, as a slice. `a` is the place itself.
     pub(crate) fn items(&mut self, a: &TE) -> Res<TE> {
         let line = a.line;
-        if !a.place() {
+        if !a.lasts() {
             return err(line, "this has no place of its own yet; put it in a variable first");
         }
         self.mark_addr(a);
@@ -3593,7 +3600,7 @@ impl<'a> FnCx<'a> {
                 } else {
                     a
                 };
-                if !a.place() {
+                if !a.lasts() {
                     return err(line, "this has no place of its own yet; put it in a variable first");
                 }
                 let a = self.place_once(a, &mut first);
@@ -3663,7 +3670,7 @@ impl<'a> FnCx<'a> {
         if args.len() != (n == "push") as usize {
             return err(line, format!("{n} takes {}", if n == "push" { "one value" } else { "nothing" }));
         }
-        if !l.place() {
+        if !l.lasts() {
             return err(line, "this list has no place of its own; put it in a variable first");
         }
         self.writable(&l)?;
@@ -5332,6 +5339,15 @@ impl<'a> FnCx<'a> {
                 self.hold(mark, &mut b, &[&idx]);
                 let [base] = b;
                 Ex::new(2, K::Elem { base: Box::new(base), idx: Box::new(idx), signed, scale, len })
+            }
+            // What is made on the spot, of which a part is wanted: it stays until that is read.
+            _ if self.agg(&e.ty) => {
+                let t = self.temp(0, false);
+                self.ivars[t].agg = self.cx.size(&self.res(&e.ty), e.line)?;
+                self.ivars[t].addr_taken = true;
+                let p = Ex::new(2, K::Addr(Base::Local(t), 0));
+                self.into(Place::Mem(p.clone()), e, true)?;
+                p
             }
             _ => return err(e.line, "this has no address"),
         })
