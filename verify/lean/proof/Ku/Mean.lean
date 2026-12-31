@@ -239,6 +239,8 @@ def bit (b : Bit) (want : Ty) : M Part := do
   | .rest p w => return .lend p.at_ w .rest
   | .fn f => return .fn (c.code f 0)
   | .clo n => return .fn (c.code c.F.id (n + 1))
+/-- A number that lies there, as one that is asked for once. -/
+def lone (t : Ty) (p : Base.Place) : Base.Part := let r := if t.int then t.range else (0, 1); .num (.cut r.1 r.2 (.at_ p))
 /-- `num`: the number that it is, if that is known. -/
 def define (v : Nat) (x : Value) (num? : Option NumE := .none) : M Unit := do
   let c ← read
@@ -251,8 +253,9 @@ def define (v : Nat) (x : Value) (num? : Option NumE := .none) : M Unit := do
       let l ← l.mapM (bit · t)
       let l' := l'.zip l
       -- A number that nobody knows is one number from here on.
-      does (.def_ v .same (if c.first && t.int then l'.map fun (b, p) => match b, p with
-        | .take q, .take p false => .num (.cut t.range.1 t.range.2 (if q.ty.int then .cut q.ty.range.1 q.ty.range.2 (.at_ p) else .at_ p)) | _, p => p else l))
+      does (.def_ v .same (if c.first then l'.map fun (b, p) => match b, p with
+        | .take q, .take p false => if t.int then .num (.cut t.range.1 t.range.2 (if q.ty.int then .cut q.ty.range.1 q.ty.range.2 (.at_ p) else .at_ p)) else if t == .bool && !p.way.isEmpty then lone t p else .take p false
+        | _, p => p else l))
   if let some n := x.2.findSome? (fun | .clo n => some n | _ => none) then
     return ← does (.def_ v (.clo (c.code c.F.id (n + 1)) (x.2.filterMap fun | .uses v => some v | _ => none)) [])
   match x with
@@ -498,7 +501,8 @@ partial def val (e : TE) : M Value := do
     let v ← whole v
     let p ← place p
     let old ← fresh p.ty
-    does (.swap old p.at_ v)
+    if (← read).first && (p.ty.int || p.ty == .bool) then do does (.def_ old .same [lone p.ty p.at_]); does (.put p.at_ v)
+    else does (.swap old p.at_ v)
     took old
   | .do_ b x => do before b; val x
   | .show_ x _ to => do
@@ -541,7 +545,8 @@ partial def names (from_ : Pl) (binds : List (Nat × Nat)) (tag : Option Nat) (t
     let t := types.getD n .void
     let p := from_.then (match tag with | none => .part n | some k => .in_ k n (raw c.D from_.ty t)) t
     let b : Bit := match (c.F.vars.getD v default).lent with | .no => .take p | .read => .lend p false | .write => .lend p true
-    return (v, ← bit b (← typeOf v))
+    let part ← bit b (← typeOf v)
+    return (v, match part with | .take q false => if c.first && (t.int || t == .bool) then lone t q else part | _ => part)
   does (.open_ from_.at_ l apart)
 /-- The list, if this is how many are in it: with that all of it changes. -/
 partial def count (l : TE) : Option TE := match l.k with | .field a 0 => (match a.ty with | .list .. => some a | _ => none) | _ => none

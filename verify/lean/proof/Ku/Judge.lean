@@ -724,6 +724,7 @@ def lend (p : Place) (w names : Bool) (as : View := .one) (still : Bool := false
     if !es.isEmpty then tell fun s => { s with inner := un s.inner (es.map (a.loc, ·)) }
   return { v := { has := .full, loans := r.at_.map fun l => { l with w := l.w && w, by_ := r.by_ } }, young := ← ages r.via, sure, from_ := r.at_.map (·.loc) }
 def part (p : Part) (names : Bool := false) : J Got := do match p with
+  | .num (.cut _ _ (.at_ p)) => discard <| there p names; return {}
   | .num e => num e; return {}
   | .take p mv => take p mv names
   | .lend p w as => lend p w names as

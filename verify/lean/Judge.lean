@@ -31,9 +31,10 @@ inductive S
   | in_ (e tag n : Nat)
   deriving DecidableEq, Repr
 /-- One way after the other. An element of a slice of a list is one of the list. -/
-def S.join (a b : List S) : List S := match a.getLast?, b with
-  | some .run, .elem :: r => a.dropLast ++ .cell :: r
-  | _, _ => a ++ b
+def S.join : List S → List S → List S
+  | [.run], .elem :: r => .cell :: r
+  | a :: l, b => a :: S.join l b
+  | [], b => b
 structure Loan where
   loc : Loc
   way : List S := []
@@ -287,10 +288,12 @@ def fullOf (types : Array Ty) : Num.Full
   | .len x => match types.getD x .void with | .slice .. => some (0, 65535) | _ => none
 def nums (g : Num.State → Num.State) : J Unit := do if (← read).nums then upd fun f => { f with nums := g f.nums }
 /-- It is another number now: any that the type allows. -/
-def loses (x : Nat) : J Unit := do
-  if !(← read).nums then return
-  let full := fullOf (← read).f.types
-  nums fun s => [Num.Key.var x, .len x].foldl (fun s k => match full k with | some a => { s with span := Num.put s.span k a } | none => s) (s.lose x)
+def Cx.loses (c : Cx) (x : Nat) (s : Num.State) : Num.State :=
+  if c.nums then
+    let full := fullOf c.f.types
+    [Num.Key.var x, .len x].foldl (fun s k => match full k with | some a => { s with span := Num.put s.span k a } | none => s) (s.lose x)
+  else s
+def loses (x : Nat) : J Unit := do let c ← read; upd fun f => { f with nums := c.loses x f.nums }
 /-- `x` gets this number, or a slice with so many; `was`: what was known before. -/
 def counts (was : Num.State) (x : Nat) (e : NumE) : J Unit := do
   let full := fullOf (← read).f.types
@@ -342,10 +345,11 @@ def meets : List S → List S → Bool
   | _ :: r, _ :: s => meets r s
   | _, _ => true
 /-- One thing only, so ways into it can be compared. -/
-def exact (l : Loc) : J Bool := do match l with
-  | .var _ | .glob _ | .text => return true
-  | .out x 1 => return match ← ty x with | .lent .. | .slice .. => true | _ => false
-  | _ => return false
+def Cx.exact (c : Cx) : Loc → Bool
+  | .var _ | .glob _ | .text => true
+  | .out x 1 => match c.f.types.getD x .void with | .lent .. | .slice .. => true | _ => false
+  | _ => false
+def exact (l : Loc) : J Bool := return (← read).exact l
 /-- Where a closure leads that somebody else gave: what is done there is told where it was given. -/
 def ofClo (l : Loc) : J Bool := do match l with | .out x _ => return (match ← ty x with | .clo .. => true | _ => false) | _ => return false
 /-- `out z 1` for a parameter that is a `Shared` is a name for one node: any node may be that one. -/
@@ -411,9 +415,9 @@ def inLoc (l : Loc) : J (List Loan × List Nat) := do
   | .var x => usable x; let v ← vf x; return (v.loans, v.codes)
   | .glob g => let v := (← read).t.globs.getD g {}; return (v.loans.map ({ · with far := true }), v.codes)
   | .out x d =>
-    let v := (((← get).f.outs.find? (·.1 == l)).map (·.2)).getD {}
-    if let .bad w := v.has then err s!"{w} (what {x} leads to)"
-    return (un [loan (.out x (min (d + 1) 3)) (true)] v.loans, un v.codes (← behind x))
+    let vs := ((← get).f.outs.filter (·.1 == l)).map (·.2)
+    vs.forM fun v => match v.has with | .bad w => err s!"{w} (what {x} leads to)" | _ => pure ()
+    return (vs.foldl (fun l v => un l v.loans) [loan (.out x (min (d + 1) 3)) true], un (vs.flatMap (·.codes)) (← behind x))
   | .node => let v := (← read).t.nodes; return (v.loans.map ({ · with far := true }), v.codes)
   | .text => return ([], [])
   | .raw => return ([loan (.raw) (true)], [])
@@ -425,56 +429,64 @@ inductive Hit | read | value
   | gone
   deriving DecidableEq
 def Hit.of (es : List Nat) : Hit := if es.isEmpty then .value else .turn es
-def hits (l a : Loan) (how : Hit) (quiet : Bool) : J (Option String) := do
-  if l.loc != a.loc || l.loc == .text || l.loc == .raw then return none
-  let e ← exact l.loc
-  if e && !meets l.way a.way then return none
+def Cx.hits (c : Cx) (a : Loan) (how : Hit) (quiet : Bool) (l : Loan) : Option String :=
+  if l.loc != a.loc || l.loc == .text || l.loc == .raw then none else
+  let e := c.exact l.loc
+  if e && !meets l.way a.way then none else
   let below := if e then l.way.drop a.way.length else l.way
   let inner := match how with
     | .turn es => (insides below).any es.contains
     | _ => false
-  if how == .gone then return some "R3 what it leads to is gone"
-  if inner then return some "R4 what it leads to is something else now"
+  if how == .gone then some "R3 what it leads to is gone" else
+  if inner then some "R4 what it leads to is something else now" else
   -- A node may get another value while it is looked at.
-  if l.loc == .node || l.far || quiet then return none
-  if how == .read then return if l.w then some "R14 what it may change is read by somebody else" else none
-  return some (if l.w then "R14 what it may change is changed by somebody else" else "R14 what it looks at changes")
+  if l.loc == .node || l.far || quiet then none else
+  if how == .read then if l.w then some "R14 what it may change is read by somebody else" else none else
+  some (if l.w then "R14 what it may change is changed by somebody else" else "R14 what it looks at changes")
+def VF.spoilt (v : VF) (now : Nat) : Option String → VF | some w => { v with has := .bad s!"{w} #{now}" } | none => v
+def VF.has_ (v : VF) : Bool := v.has == .full || v.has == .maybe
+/-- What is left of what variable `x` has. Who has a pointer of the source answers for what it shows. What is lent to write counts from
+the call on: until then only its place was found. What is lent to look at counts at once. -/
+def Cx.left (c : Cx) (now : Nat) (a : Loan) (how : Hit) (by_ : List Nat) (x : Nat) (v : VF) : VF :=
+  let quiet := by_.contains x || c.f.ptrs.getD x false
+  let only := x ≥ c.f.names.size && (match c.f.types.getD x .void with | .lent .. | .clo .. | .slice _ true => true | _ => false)
+  if quiet && (how == .read || how == .value) || !v.has_ then v
+  else v.spoilt now (v.loans.findSome? fun l => c.hits a how (quiet || only && l.w) l)
+def Cx.leftOut (c : Cx) (now : Nat) (a : Loan) (how : Hit) (v : VF) : VF :=
+  if v.has == .full then v.spoilt now (v.loans.findSome? fun l => if l.loc == .node then none else c.hits a how false l) else v
 /-- All places that somebody holds a loan of. -/
 def lentNow : J (List Loc) := do
   let w ← get
   let add (l : List Loc) (v : VF) : List Loc := v.loans.foldl (fun l a => if l.contains a.loc then l else a.loc :: l) l
   return w.held.foldl add (w.f.outs.foldl (fun l (_, v) => add l v) (w.f.vs.foldl add []))
+/-- Variable `x` is another value now. It may be a variant with an owner, and it does not say any more which others have a value. -/
+def Cx.other (c : Cx) (l : Loc) (f : Fact) : Fact := match l with
+  | .var x => { f with nums := c.loses x f.nums, vs := let v := f.vs.getD x {}; if v.free then f.vs.setIfInBounds x { v with free := false } else f.vs, flags := f.flags.filter (·.1 != x) }
+  | _ => f
+/-- What is known behind it. `busy`: somebody has that place. -/
+def Cx.actOn (c : Cx) (now : Nat) (a : Loan) (how : Hit) (by_ : List Nat) (busy : Bool) (f : Fact) : Fact :=
+  let f := if how == .read then f else c.other a.loc f
+  let f := if busy then { f with vs := f.vs.mapIdx fun x v => c.left now a how by_ x v, outs := if how == .read then f.outs else f.outs.map fun (k, v) => (k, c.leftOut now a how v) } else f
+  if how == .read then f else { f with more := none, asked := match f.asked with | some (p, l, v) => if v.contains a.loc then none else some (p, l, v) | none => none }
+/-- What somebody else has is changed. -/
+def told (a : Loan) (how : Hit) : J Unit := do
+  let mine ← mine a.loc
+  let clo ← ofClo a.loc
+  let c ← read
+  if how == .read || mine || clo then pure ()
+  else tell fun s => { s with writes := un s.writes [(a.loc, if c.exact a.loc then a.way else [], match how with | .turn es => es | _ => [])] }
+/-- What a call has got that goes on now. -/
+def holders (a : Loan) (how : Hit) : J Unit := do
+  let c ← read
+  let w ← get
+  w.held.forM fun v => v.loans.forM fun l => match c.hits a how false l with | some w => err s!"R8 done while a call, a result or a new value has something else: {w}" | none => pure ()
 /-- Something is done there. `busy`: the places that somebody holds, if that was asked for before. -/
 def act (a : Loan) (how : Hit) (by_ : List Nat := []) (busy : Option (List Loc) := .none) : J Unit := do
-  if how != .read && !(← mine a.loc) && !(← ofClo a.loc) then
-    let way := if ← exact a.loc then a.way else []
-    tell fun s => { s with writes := un s.writes [(a.loc, way, match how with | .turn es => es | _ => [])] }
-  if how != .read then if let .var x := a.loc then
-    loses x
-    -- It may be a variant with an owner now.
-    let v ← vf x
-    if v.free then setV x { v with free := false }
-    -- Nor does it say any more which others have a value.
-    upd fun f => if f.flags.isEmpty then f else { f with flags := f.flags.filter (·.1 != x) }
-  if busy.all (·.contains a.loc) then
-    let vs := (← get).f.vs
-    for x in [0:vs.size] do
-      let v := vs.getD x {}
-      -- Who has a pointer of the source answers for what it shows.
-      -- What is lent to write counts from the call on: until then only its place was found. What is lent to look at counts at once.
-      let c ← read
-      let quiet := by_.contains x || c.f.ptrs.getD x false
-      let only := x ≥ c.f.names.size && (match c.f.types.getD x .void with | .lent .. | .clo .. | .slice _ true => true | _ => false)
-      if quiet && (how == .read || how == .value) then continue
-      if v.has == .full || v.has == .maybe then
-        for l in v.loans do
-          if let some w ← hits l a how (quiet || only && l.w) then setV x { v with has := .bad s!"{w} #{(← get).now}" }; break
-    if how != .read then for (o, v) in (← get).f.outs do if v.has == .full then
-      for l in v.loans do if l.loc != .node then if let some w ← hits l a how false then
-        let now := (← get).now
-        upd fun f => { f with outs := f.outs.map fun (k, v) => (k, if k == o then { v with has := .bad s!"{w} #{now}" } else v) }; break
-    for v in (← get).held do for l in v.loans do if let some w ← hits l a how false then err s!"R8 done while a call, a result or a new value has something else: {w}"
-  if how != .read then upd fun f => { f with more := none, asked := match f.asked with | some (p, l, v) => if v.contains a.loc then none else some (p, l, v) | none => none }
+  told a how
+  let c ← read
+  let w ← get
+  upd (c.actOn w.now a how by_ (busy.all (·.contains a.loc)))
+  if busy.all (·.contains a.loc) then holders a how
 abbrev write := @act
 structure Found where
   at_ : List Loan
@@ -493,57 +505,59 @@ def idx (i : Idx) : J Unit := do match i with
   | .var x s => usable x; if s then err "R13 a check was left out"
   | .lit _ true => err "R13 a check was left out"
   | _ => return
-/-- `names`: these are the names for what is in the enum that was asked for its variant. -/
-def find (p : Place) (names : Bool := false) : J Found := do
+def Ty.part_ (D : Defs) (n : Nat) : Ty → Ty
+  | .struct i a => (D.fields i a).getD n .void | .enum i a => ((D.variants i a).headD []).getD n .void | _ => .void
+def Ty.of_ (D : Defs) (t n : Nat) : Ty → Ty | .enum i a => ((D.variants i a).getD t []).getD n .void | _ => .void
+/-- An element, and what it is one of. -/
+def Ty.elem_ (D : Defs) (bare : Bool) (t : Ty) : S × Ty := if bare then (.elem, t) else match t with
+  | .arr _ t => (.elem, t) | .list _ t => (if D.numbers Defs.deep t then .elem else .cell, t) | t => (.elem, t)
+def Found.on (r : Found) (s : S) (t : Ty) : Found := { r with at_ := r.at_.map fun l => { l with way := S.join l.way [s] }, ty := t, bare := false }
+/-- Behind a pointer of the source nobody follows whether the value stays the same. -/
+def cares (c : Cx) (p : Place) (k : Nat) (t : Ty) : Bool := match t, p.root, k with | .ptr _, .var x, 0 => c.f.hidden.getD x true | .ptr _, _, _ => false | _, _, _ => true
+def Ty.isU8 : Ty → Bool | .u8 => true | _ => false
+def Ty.isRef : Ty → Bool | .ref _ => true | _ => false
+def Ty.mut_ : Ty → Bool | .slice _ m | .lent _ m => m | _ => false
+/-- One step further. `names`: these are the names for what is in the enum that was asked for its variant; `k`: how many steps were done. -/
+def stepOn (p : Place) (names : Bool) (k : Nat) (r : Found) (s : Step) : J Found := do
   let c ← read
-  let (start, t) ← match p.root with
-    | .var x => do if !p.way.isEmpty then usable x
-                   pure (Loc.var x, ← ty x)
-    | .glob g => pure (Loc.glob g, (c.D.globals.getD (g - 1) default).ty)
-  let mut r : Found := { at_ := [{ loc := start, w := true }], ty := t, via := [start] }
-  let mut bare := false
-  let mut k := 0
-  for s in p.way do
-    match s with
-    | .part n =>
-      let t := match r.ty with | .struct i a => (c.D.fields i a).getD n .void | .enum i a => ((c.D.variants i a).headD []).getD n .void | _ => .void
-      r := { r with at_ := r.at_.map fun l => { l with way := l.way ++ [.part n] }, ty := t }; bare := false
-    | .elem .near => r := { r with at_ := r.at_.map fun l => match l.way.getLast? with | some .elem | some .cell => l | _ => { l with way := l.way ++ [S.elem] } }
-    | .elem i =>
-      idx i
-      let (s, t) := if bare then (S.elem, r.ty) else match r.ty with | .arr _ t => (.elem, t) | .list _ t => (if c.D.numbers Defs.deep t then .elem else .cell, t) | t => (.elem, t)
-      r := { r with at_ := r.at_.map fun l => { l with way := if bare then S.join l.way [s] else l.way ++ [s] }, ty := t }; bare := false
-    | .in_ t n raw =>
-      let ty_ := match r.ty with | .enum i a => ((c.D.variants i a).getD t []).getD n .void | _ => .void
-      let known := names && match (← get).f.asked with | some (q, l, _) => q.root == p.root && q.way == p.way.take k && l == [t] | _ => false
-      if !known && (raw.isNone || c.D.own ty_) then err s!"R4 nobody knows which variant is there"
-      let e := match r.ty with | .enum i _ => i | _ => 0
-      r := { r with at_ := r.at_.map fun l => { l with way := l.way ++ [.in_ e t n] }, ty := ty_ }; bare := false
-    | .to => match deref r.ty with
-      | none => err "a step out of what leads nowhere"
-      | some (t, b) =>
-        let away := match r.ty with | .ref _ => true | _ => false
-        let mut l : List Loan := []
-        for a in r.at_ do
-          let (m, _) ← inLoc a.loc
-          l := un l m
-        let by1 := (r.at_.filterMap fun a => match a.loc with | .var x => some x | _ => none) ++ (l.map (·.by_)).flatten
-        let by_ := un r.by_ by1
-        -- Behind a pointer of the source nobody follows whether the value stays the same.
-        let own := match r.ty, p.root, k with | .ptr _, .var x, 0 => c.f.hidden.getD x true | .ptr _, _, _ => false | _, _, _ => true
-        if !own then l := l.map ({ · with far := true })
-        l := l.filter fun a => a.loc != .text || t == .u8 && (match r.ty with | .slice _ true | .lent _ true => false | _ => true)
-        l := if away then if l.any (·.loc == .raw) then [loan (.raw) (true), loan (.node) (true)] else [loan (.node) (true)] else l
-        r := { at_ := l, ty := t, via := un r.via (l.map (·.loc)), nodes := r.nodes + (if away then 1 else 0), hops := r.hops + 1, by_ }; bare := b
-    k := k + 1
+  match s with
+  | .part n => return r.on (.part n) (Ty.part_ c.D n r.ty)
+  | .elem .near => return { r with at_ := r.at_.map fun l => match l.way.getLast? with | some .elem | some .cell | some .run => l | _ => { l with way := l.way ++ [S.elem] } }
+  | .elem i =>
+    idx i
+    return r.on (Ty.elem_ c.D r.bare r.ty).1 (Ty.elem_ c.D r.bare r.ty).2
+  | .in_ t n raw =>
+    let ty_ := Ty.of_ c.D t n r.ty
+    let known := names && match (← get).f.asked with | some (q, l, _) => q.root == p.root && q.way == p.way.take k && l == [t] | _ => false
+    if !known && (raw.isNone || c.D.own ty_) then err s!"R4 nobody knows which variant is there"
+    return r.on (.in_ (match r.ty with | .enum i _ => i | _ => 0) t n) ty_
+  | .to => match deref r.ty with
+    | none => do err "a step out of what leads nowhere"; return r
+    | some (t, b) =>
+      let away := Ty.isRef r.ty
+      let l := (← r.at_.mapM fun a => return (← inLoc a.loc).1).foldl un []
+      let by_ := un r.by_ ((r.at_.filterMap fun a => match a.loc with | .var x => some x | _ => none) ++ (l.map (·.by_)).flatten)
+      let l := if cares c p k r.ty then l else l.map ({ · with far := true })
+      let l := l.filter fun a => a.loc != .text || Ty.isU8 t && !Ty.mut_ r.ty
+      let l := if away then if l.any (·.loc == .raw) then [loan (.raw) (true), loan (.node) (true)] else [loan (.node) (true)] else l
+      return { at_ := l, ty := t, via := un r.via (l.map (·.loc)), nodes := r.nodes + (if away then 1 else 0), hops := r.hops + 1, by_, bare := b }
+def stepsOn (p : Place) (names : Bool) (k : Nat) (r : Found) : List Step → J Found
+  | [] => return r
+  | s :: l => do stepsOn p names (k + 1) (← stepOn p names k r s) l
+def rootLoc : Root → Loc | .var x => .var x | .glob g => .glob g
+def rootTy (c : Cx) : Root → Ty | .var x => c.f.types.getD x .void | .glob g => (c.D.globals.getD (g - 1) default).ty
+def begun (p : Place) : J Unit := match p.root with | .var x => if p.way.isEmpty then pure () else usable x | _ => pure ()
+def find (p : Place) (names : Bool := false) : J Found := do
+  begun p
+  let c ← read
+  let r ← stepsOn p names 0 { at_ := [{ loc := rootLoc p.root, w := true }], ty := rootTy c p.root, via := [rootLoc p.root] } p.way
   r.at_.forM fun a => touch a.loc
-  return { r with bare }
+  return r
+def usableAt : Loc → J Unit | .var x => usable x | _ => pure ()
 /-- What is there is read. -/
 def there (p : Place) (names : Bool := false) : J Found := do
   let r ← find p names
-  for a in r.at_ do
-    if let .var x := a.loc then usable x
-    act a .read r.by_
+  r.at_.forM fun a => do usableAt a.loc; act a .read r.by_
   return r
 /-! ## Marks -/
 def ages (via : List Loc) : J (List (Nat × Bool)) := do let c ← read; return (← get).f.marks.map fun m => (m.var, via.any (c.among m.young))
@@ -710,6 +724,7 @@ def lend (p : Place) (w names : Bool) (as : View := .one) (still : Bool := false
     if !es.isEmpty then tell fun s => { s with inner := un s.inner (es.map (a.loc, ·)) }
   return { v := { has := .full, loans := r.at_.map fun l => { l with w := l.w && w, by_ := r.by_ } }, young := ← ages r.via, sure, from_ := r.at_.map (·.loc) }
 def part (p : Part) (names : Bool := false) : J Got := do match p with
+  | .num (.cut _ _ (.at_ p)) => discard <| there p names; return {}
   | .num e => num e; return {}
   | .take p mv => take p mv names
   | .lend p w as => lend p w names as

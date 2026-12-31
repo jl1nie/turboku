@@ -228,6 +228,8 @@ inductive Why
   | outside
   /-- what has one owner would have two: both would clean it up -/
   | twice
+  /-- it is cleaned up again: there is nothing any more, though it was said that there is -/
+  | again
   deriving Repr, DecidableEq
 inductive Got (α : Type)
   | ok (a : α)
@@ -389,6 +391,11 @@ def St.find (st : St) (ρ : Env) (known : Option (Place × At)) (p : Place) : Go
   | some (q, a) => if q.root = p.root ∧ q.way.isPrefixOf p.way then st.at_ ρ false a (p.way.drop q.way.length) else st.place ρ p
   | _ => st.place ρ p
 def Part.make (st : St) (ρ : Env) (known : Option (Place × At) := .none) : Part → Got (Val × St)
+  -- A number that lies somewhere: where that is may be known. A name gets it as one that nobody asks for again.
+  | .num (.cut lo hi (.at_ p)) => do
+    let (a, st) ← st.find ρ known p
+    let (n, st) ← st.num (← st.read a)
+    .ok (.int (lo + (n - lo) % (hi - lo + 1)), st.saw a)
   | .num e => do let (n, st) ← e.eval st ρ; .ok (.int n, st)
   | .take p mv => do
     let (a, st) ← st.find ρ known p
@@ -496,7 +503,7 @@ def step (pr : Prog) (rest : Rest) (n : Nat) : Rest
     let v ← st.var ρ x
     let st ← match v, maybe with
       | .none, true => .ok st
-      | .none, false => .bad .empty
+      | .none, false => .bad .again
       | v, _ => do .ok (← rest (.clean v.owned) (← st.write { o := ← ρ.obj x } .none)).2
     rest (.vars r ρ) st
   | .call k args vars, st => do match pr.funs[k]? with
