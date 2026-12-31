@@ -352,9 +352,9 @@ fn main() {
     var x: [3]u8
     var l: [..3][]mut u8
     l.push(&mut x[..])
-    for p in &l { p.*[0] = 1 }
+    for p in &mut l { p.*[0] = 1 }
     print("{l[0][0]} ")
-    for p in (&l).rev() { p.*[0] = 2 }
+    for p in (&mut l).rev() { p.*[0] = 2 }
     print("{l[0][0]} ")
     l[0][0] = 3
     print("{x[0]} ")
@@ -405,7 +405,7 @@ fn see(w: &W) -> u8 { return w.out[0] }
 fn view(w: &W) -> []u8 { return w.out }
 fn two(a: &W, b: &W) -> u8 { return a.n + b.n }
 fn set(w: &mut W, n: u8) { w.out[0] = n }
-fn all(w: []mut W) { for p in &w { p.out[0] = 5 } }
+fn all(w: []mut W) { for p in &mut w { p.out[0] = 5 } }
 fn main() {
     var x: [2]u8
     var a: [1]W

@@ -1395,7 +1395,7 @@ fn t0() {
  x[1] = 2
  var l: [..4][]mut u8
  l.push(&mut x[..])
- for (i, p) in (&l).enumerate() { p.*[1] = 7 }
+ for (i, p) in (&mut l).enumerate() { p.*[1] = 7 }
  print("{x[1]} ")
 }
 fn t1() {
@@ -1485,19 +1485,19 @@ var e: []mut u8 = ""
 fn main() { print("{g[0].a}{t.b} {u.0.1}{u.1} {e.len}") }
 # 26.3 書ける窓のリストも、for で順に書ける。元のリストが変わったあとは使えない
 = 712345
-fn all(l: []mut []mut u8) { for p in &l { p.*[0] = 7 } }
+fn all(l: []mut []mut u8) { for p in &mut l { p.*[0] = 7 } }
 fn main() {
     var x: [6]u8
     var a: [1][]mut u8
     a[0] = &mut x[..]
     all(&mut a[..])
-    for p in &a { p.*[1] = 1 }
+    for p in &mut a { p.*[1] = 1 }
     var l: [..3][]mut u8
     l.push(&mut a[0][..])
-    for p in &l { p.*[2] = 2 }
-    for p in (&l).rev() { p.*[3] = 3 }
-    for p in (&l).step_by(2) { p.*[4] = 4 }
-    for (i, p) in (&l).rev().enumerate() { p.*[5] = u8(i) + 5 }
+    for p in &mut l { p.*[2] = 2 }
+    for p in (&mut l).rev() { p.*[3] = 3 }
+    for p in (&mut l).step_by(2) { p.*[4] = 4 }
+    for (i, p) in (&mut l).rev().enumerate() { p.*[5] = u8(i) + 5 }
     for i in 0..6 { print("{x[i]}") }
 }
 ! 6 borrow
@@ -2046,7 +2046,7 @@ fn main() {
     var a: [1]S
     a[0] = S(0, &mut x[..])
     let w: []mut S = &mut a[..]
-    for p in &w { let k: []u8 = x[..]
+    for p in &mut w { let k: []u8 = x[..]
         let z = &mut p.v[0]
         z.* = 1
         print("{k[0]}")
@@ -2098,7 +2098,7 @@ fn main() { var a = none()
  var c: [4]u8
  a.to = Some(&mut c[..])
  b.n = 2
- if let Some(t) = a.to { t[0] = 1 }
+ if let Some(ref mut t) = a.to { t[0] = 1 }
  print("{a.n}{b.n}{c[0]}") }
 = 0
 struct W { to: Option<[]mut u8>, n: usize }
