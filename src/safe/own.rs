@@ -69,24 +69,34 @@ pub(crate) fn check(f: &FnCx, t: &Trace, level: usize, plan: &mut Plan) -> Res<(
     plan.bodies.push(vec![(vec![], vec![]); t.evs.len()]);
     let marks: Vec<V> = (0..n).filter(|v| f.vars[*v].level == level && !f.vars[*v].param && mark(f.cx, &t.types[*v]).is_some()).collect();
     let mut o = Own { f, t, level, own, moves, track, gave: vec![(0, 0); n], used: vec![usize::MAX; n], begun: vec![0; n], after: vec![], p: plan };
-    let mut after: Vec<Option<State>> = Vec::with_capacity(t.evs.len());
+    // What is behind an event: only kept where ways part or meet, and at the head of a loop.
+    let mut after: HashMap<usize, State> = HashMap::new();
+    let mut last: Option<State> = None;
     let mut from: Vec<Vec<usize>> = vec![vec![]; t.evs.len()];
     for (i, e) in t.evs.iter().enumerate() {
         e.to.iter().filter(|t| **t > i).for_each(|t| from[*t].push(i))
     }
+    // There is one way to it, from the event before, and nothing to do for it.
+    let plain = |i: usize| i > 0 && i < from.len() && from[i][..] == [i - 1] && !matches!(t.evs[i].what, Do::Out(_) | Do::Either);
     for (i, e) in t.evs.iter().enumerate() {
-        let ways: Vec<(usize, State)> = from[i].iter().filter_map(|w| after[*w].clone().map(|s| (*w, s))).collect();
-        let s = if i == 0 { Some(o.start()) } else { o.meet(i, ways)? };
-        after.push(match s {
-            Some(mut s) => {
-                if !marks.is_empty() {
-                    o.p.bodies[level][i].1 = marks.iter().copied().filter(|v| o.begun[*v] > 0 && !s.gone[*v]).collect()
-                }
-                o.event(i, e, &mut s, &after)?;
-                Some(s)
-            }
-            None => None,
-        });
+        let s = if i == 0 {
+            Some(o.start())
+        } else if plain(i) {
+            last.take()
+        } else {
+            let ways = from[i].iter().filter_map(|w| after.get(w).map(|s| (*w, s.clone()))).collect();
+            o.meet(i, ways)?
+        };
+        last = None;
+        let Some(mut s) = s else { continue };
+        if !marks.is_empty() {
+            o.p.bodies[level][i].1 = marks.iter().copied().filter(|v| o.begun[*v] > 0 && !s.gone[*v]).collect()
+        }
+        o.event(i, e, &mut s, &after)?;
+        if e.to[..] != [i + 1] || !plain(i + 1) || matches!(e.what, Do::Head) {
+            after.insert(i, s.clone());
+        }
+        last = Some(s)
     }
     Ok(())
 }
@@ -296,7 +306,7 @@ impl Own<'_, '_> {
             s.gone[v] = false
         }
     }
-    fn event(&mut self, i: usize, e: &Ev, s: &mut State, after: &[Option<State>]) -> Res<()> {
+    fn event(&mut self, i: usize, e: &Ev, s: &mut State, after: &HashMap<usize, State>) -> Res<()> {
         match &e.what {
             Do::Join | Do::Either | Do::Head | Do::Out(_) => (),
             Do::Begin(v) => {
@@ -342,9 +352,10 @@ impl Own<'_, '_> {
             Do::Look(p, _) => self.at(s, p, e)?,
             Do::Tag(p) => {
                 // What is taken apart behind it is no second use.
-                let used = self.used.clone();
+                let own = |p: &Place| if let Root::Var(v) = p.root && v < self.own.len() { Some((v, self.used[v])) } else { None };
+                let was = own(p);
                 self.at(s, p, e)?;
-                self.used = used;
+                if let Some((v, used)) = was { self.used[v] = used }
                 if let Some(t) = p.all_of() {
                     self.lands(s, t)
                 }
@@ -387,7 +398,7 @@ impl Own<'_, '_> {
             Do::Turn(v) => {
                 self.ends(s, v, i);
                 if let Some(h) = e.to.iter().find(|h| **h < i) {
-                    self.again(s, after[*h].as_ref().unwrap(), *h, i)?
+                    self.again(s, &after[h], *h, i)?
                 }
             }
             Do::Return(t) => {
