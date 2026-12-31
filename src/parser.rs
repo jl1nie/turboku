@@ -251,7 +251,10 @@ impl P {
             };
             let drop = if own { told("drop")? } else { None };
             let next = told("next")?;
-            let room = self.room()?;
+            if own && matches!(self.peek(), T::Id(s) if s == "new") {
+                return err(self.line(), "an own struct has no new; where the memory is from that goes with it stands behind from, like drop back from take");
+            }
+            let room = self.room(if own { "from" } else { "new" })?;
             return Ok(Item::Struct { name, own, params, fields, drop, next, room, line });
         }
         if self.eat("enum") {
@@ -288,14 +291,15 @@ impl P {
                     self.end()?
                 }
             }
-            let room = self.room()?;
+            let room = self.room("new")?;
             return Ok(Item::Enum { name, params, common, variants, room, line });
         }
         err(line, format!("expected fn, var, let, const, struct or enum, found {}", self.show()))
     }
-    /// `new take`: values of this type are nodes, and that function gives the memory.
-    fn room(&mut self) -> Res<Option<(String, u32)>> {
-        if !matches!(self.peek(), T::Id(s) if s == "new") {
+    /// `new take`: values of this type are nodes, and that function gives the memory. With `from`,
+    /// the memory that it gave goes back with the value.
+    fn room(&mut self, word: &str) -> Res<Option<(String, u32)>> {
+        if !matches!(self.peek(), T::Id(s) if s == word) {
             return Ok(None);
         }
         self.id()?;

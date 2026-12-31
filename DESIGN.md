@@ -305,7 +305,7 @@ At first a mark knew only how far to go back, two bytes. The stages grew by 87 b
 
 | Question | Compared | Taken, and why |
 |---|---|---|
-| How the compiler learns that nodes go with a value | It knows the library; the type says it | The type: `own struct Mark { ... } drop back new take`. So an arena that a program writes itself can say the same, as `mem.ku` does |
+| How the compiler learns that nodes go with a value | It knows the library; the type says it | The type: `own struct Mark { ... } drop back from take`. So an arena that a program writes itself can say the same, as `mem.ku` does |
 | Which nodes go with a mark | All that were made since; those from the same memory | Those from the same memory: what gives it calls the function that the mark names, and has to do with the same global arena. Otherwise the mark of one arena would forbid the nodes of another |
 | What a `ref` from a function or out of a node counts as | As old as what was handed in; as new | As new. The other would need to know of each function which `ref` its result may be, and one that was missed would be a mistake that nobody tells. What is right and refused can be written with the `ref` taken before the mark |
 | A node in another arena that leads into this one | It counts by itself; with all that its fields lead to by their types | With all. Otherwise a new node could carry a `ref` past the end of the mark. A node just made counts by itself until it gets a `ref` from the time of the mark, as some functions make an empty one and hand it back |

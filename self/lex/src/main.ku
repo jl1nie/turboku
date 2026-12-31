@@ -79,6 +79,7 @@ fn declare(m: Shared<names.Name>, kind: u8, flags: u8) {
 }
 fn told(n: u8) -> ! { lex.bad(str.from(why.texts[n])) }
 // To its end: that of the line, or a ';'. Behind a type the next one may stand on its line.
+var wrong: usize                // the declaration at hand
 var node: bool                  // `new` stood there in front of a name, outside of all brackets
 fn rest(a_type: bool) {
     node = false
@@ -89,7 +90,10 @@ fn rest(a_type: bool) {
             break
         }
         let name = lex.tok == token.NAME && lex.deep == 0
-        if name && new { node = true }
+        if name && new {
+            if decls[wrong].flags & token.IS_OWN != 0 { told(why.A_MARK_SAYS) }
+            node = true
+        }
         new = name && lex.word == token.NEW
         put.take()
     }
@@ -142,7 +146,6 @@ fn head(public: bool, m: Shared<names.Name>, free: bool, at: Option<Shared<names
     if let Some(t) = at { put.named(t) }
 }
 
-var wrong: usize                // the declaration at hand
 fn function(outside: bool) {
     form.begin()
     if !catch.keep(&catch.place) {
@@ -232,8 +235,7 @@ fn declarations() {
         put.plain = kind == token.AN_ENUM
         rest(kind >= token.A_STRUCT)
         put.plain = false
-        // One with an owner is told that this cannot be.
-        if node && kind >= token.A_STRUCT && flags & token.IS_OWN == 0 { decls[wrong].flags |= token.IS_NODE }
+        if node && kind >= token.A_STRUCT { decls[wrong].flags |= token.IS_NODE }
     }
     put.b(token.EOF)
     put.flush()

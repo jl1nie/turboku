@@ -780,7 +780,7 @@ con.putn(a.line)            // 'm' gives back what 'a' leads to, but that is use
 
 ### The details of marks
 
-- `own struct Mark { ... } drop back new take` says that a value of `Mark`, when it goes, gives back the memory that `take` has given since it was made.
+- `own struct Mark { ... } drop back from take` says that a value of `Mark`, when it goes, gives back the memory that `take` has given since it was made.
 - The mistake is shown at the line where the `ref` was got. It is one no matter how the mark goes: at the end of its block, by `return`, `break` or `continue`, when its variable gets a new value or is lent with `&mut`, or when a function gets it that comes to the one behind `drop`. A function that does not come there lets the nodes stay, as `arena.stay(m)`.
 - Only nodes from the same memory count: the function behind the `new` of the node has to come to the one that the mark names, and to change the global variable that was lent when the mark was made (or that the function that made it changes). So a mark of one arena has nothing to do with the nodes of another.
 - "Got" is what `new`, a function or a node gave. That may be an older `ref`, which would still be good; the compiler does not know that. Take such a one before the mark is made, or get it again when the mark went. A copy of a variable is as old as the variable.

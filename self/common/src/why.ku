@@ -158,7 +158,8 @@ pub const LET_GOES: u8 = 155
 pub const GOES_ON: u8 = 156
 pub const COMPARES_PLACES: u8 = 157
 pub const COMPARES_TEXTS: u8 = 158
-pub let texts: [159]*u8 = [
+pub const A_MARK_SAYS: u8 = 159
+pub let texts: [160]*u8 = [
     "the file of tokens is not complete",
     "expected a name",
     "expected end of statement",
@@ -289,7 +290,7 @@ pub let texts: [159]*u8 = [
     "is made by new, so it stands in Shared only: write Shared<...> around it",
     "is not made by new, so no Shared leads to it; end its definition in new and what gives the memory",
     "is a field of all variants; only an enum that ends in new has such",
-    "ends in new, so it can have no type parameters, and with an owner no next",
+    "ends in new or from, so it can have no type parameters, and with an owner no next",
     "has to be a fn(usize) -> *u8, which gives so many bytes",
     "is made by new, so it cannot hold what has an owner: nobody would close it",
     "behind new stands a variant or a struct with its values",
@@ -318,4 +319,5 @@ pub let texts: [159]*u8 = [
     "this looks like it goes on with the line before; put the operator at the end of that line, or let go of its value with let _ = in front",
     "this compares where the two are, not what they hold; leave out the &, or write `as usize` behind both",
     "this compares addresses, not texts; str.eq(a, b) looks at the bytes, and `as usize` behind both compares where they are",
+    "an own struct has no new; where the memory is from that goes with it stands behind from, like drop back from take",
 ]

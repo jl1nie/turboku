@@ -451,10 +451,10 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
         match it {
             Item::Struct { name, params, own, room, next, .. } => {
                 if let Some((_, l)) = room && !params.is_empty() {
-                    return err(*l, "what ends in new cannot have type parameters");
+                    return err(*l, "what ends in new or from cannot have type parameters");
                 }
                 if let (Some((_, l)), Some(_), true) = (room, next, *own) {
-                    return err(*l, "an own struct that ends in new cannot have a next");
+                    return err(*l, "an own struct that ends in from cannot have a next");
                 }
                 cx.struct_ids.insert(name.clone(), cx.structs.len());
                 cx.structs.push(StructDef { name: name.clone(), params: params.clone(), fields: vec![], known: false, own: *own, drop: None, next: None, node: room.is_some() && !own, room: None, module: top.module })

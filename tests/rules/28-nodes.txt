@@ -432,3 +432,59 @@ struct Hidden { n: u16 } new room.take
 unsafe
 var pool: [100]u8
 pub fn take(n: usize) -> *u8 { return &pool[0] }
+# 28.10 印は `from` で、どの関数のメモリが一緒に戻るかを言う。`new` は書けない
+= 7
+use room
+fn f() -> u8 {
+    let m = room.mark()
+    let n = new room.N(7)
+    return n.a
+}
+fn main() { print("{f()}") }
+@ room
+unsafe
+var pool: [100]u8
+var at: u16
+pub struct N { a: u8 } new take
+pub own struct Mark { was: u16 } drop back from take
+pub fn take(n: usize) -> *u8 { let p = &pool[at]
+ at += u16(n)
+ return p }
+pub fn mark() -> Mark { return Mark(at) }
+pub fn back(m: Mark) { let Mark(w) = m
+ at = w }
+! 3 borrow
+use room
+fn main() { let m = room.mark()
+ let n = new room.N(7)
+ room.back(m)
+ print("{n.a}") }
+@ room
+unsafe
+var pool: [100]u8
+var at: u16
+pub struct N { a: u8 } new take
+pub own struct Mark { was: u16 } drop back from take
+pub fn take(n: usize) -> *u8 { let p = &pool[at]
+ at += u16(n)
+ return p }
+pub fn mark() -> Mark { return Mark(at) }
+pub fn back(m: Mark) { let Mark(w) = m
+ at = w }
+! room:3 mark
+use room
+fn main() { let m = room.mark() }
+@ room
+unsafe
+var at: u16
+pub own struct Mark { was: u16 } drop back new take
+pub fn take(n: usize) -> *u8 { return &at as *u8 }
+pub fn mark() -> Mark { return Mark(at) }
+pub fn back(m: Mark) { let Mark(w) = m }
+! room:3 syntax
+use room
+fn main() { }
+@ room
+unsafe
+fn take(n: usize) -> *u8 { return n as *u8 }
+pub struct N { a: u8 } from take

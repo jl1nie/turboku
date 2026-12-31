@@ -190,7 +190,7 @@ fn given_with(s: Shared<sy.Sym>) {
         }
         if told(token.NEXT) { next = lex.id() }
     }
-    if told(token.NEW) {
+    if told(if own_ { token.FROM } else { token.NEW }) {
         if s.flags & (sy.NODE | sy.OWN) == 0 || s.val != 0 || own_ && next != 0 { spot.wrong(why.NODES_ARE_PLAIN, sy.name(s)) }
         let g = Some(giver(own_))
         if own_ {

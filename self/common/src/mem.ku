@@ -100,7 +100,7 @@ pub fn begin() -> usize { return first }
 // All that is taken from here on, until the mark goes, unless it is let stay.
 pub fn mark() -> arena.Mark { return arena.mark(&mut pool) }
 // The code at hand comes down with it.
-pub own struct Kept { of: arena.Kept } drop forget new keep
+pub own struct Kept { of: arena.Kept } drop forget from keep
 pub fn kept() -> Kept { return Kept(arena.kept(&mut pool)) }
 pub fn forget(k: Kept) {
     let Kept(a) = k
