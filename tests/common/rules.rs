@@ -43,6 +43,7 @@ pub const KINDS: &[(&str, &[&str])] = &[
     ("node", &["ref", "node", "behind new", "in front", "with new", "by new", "ends in new", "fn(usize) -> *u8", "not every", "not in all variants", "have no order", "expected an integer", "cannot be compared", "plain value", "works on pointers"]),
     ("number", &["does not fit", "leaves nothing"]),
     ("order", &["have no order", "expected an integer"]),
+    ("part", &["no part of an expression"]),
     ("owned", &["one owner", "values with owners", "values have owners", "has an owner"]),
     ("pointer", &["Option<", "is 0"]),
     ("private", &["not pub", "which is not", "only the file"]),

@@ -451,7 +451,7 @@ fn main() {
  if let Some(s) = o { s[1] = 7 }
 }
 ! 6 type
-fn f(o: &Option<[]mut u8>) { if let Some(s) = o { s[1] = 7 } }
+fn f(o: &Option<[]mut u8>) { }
 fn main() {
  var x: [4]u8
  let r: []u8 = x[..]
@@ -491,24 +491,21 @@ fn main() {
  var x: [4]u8
  let r: []u8 = x[..]
  let o: ([]mut u8, u8) = (r, 1)
- let s = o.0
- s[1] = 7
+ o.0[1] = 7
 }
 ! 4 constant
 fn main() {
  var x: [4]u8
  let r: []u8 = x[..]
  let o: (u8, []mut u8) = (1, r)
- let s = o.1
- s[1] = 7
+ o.1[1] = 7
 }
 ! 4 constant
 fn main() {
  var x: [4]u8
  let r: []u8 = x[..]
  let o: (u8, []mut u8, u8) = (1, r, 2)
- let s = o.1
- s[1] = 7
+ o.1[1] = 7
 }
 ! 1 constant
 fn f(p: []mut u8, q: []u8) -> (u8, []mut u8) from (p, q) { (1, q) }
@@ -516,23 +513,21 @@ fn main() {
  var x: [4]u8
  var y: [4]u8
  let o = f(x[..], y[..])
- let s = o.1
- s[1] = 7
+ o.1[1] = 7
 }
 ! 4 constant
 fn main() {
  var x: [4]u8
  let r: []u8 = x[..]
  let o: Option<([]mut u8, u8)> = Some((r, 1))
- if let Some(t) = o { let s = t.0
- s[1] = 7 }
+ if let Some(t) = o { t.0[1] = 7 }
 }
 ! 4 constant
 fn main() {
  var x: [4]u8
  let r: []u8 = x[..]
- let o: (Option<[]mut u8>, u8) = (Some(r), 1)
- if let Some(s) = o.0 { s[1] = 7 }
+ var o: (Option<[]mut u8>, u8) = (Some(r), 1)
+ if let Some(&mut s) = o.0 { s[1] = 7 }
 }
 ! 4 constant
 fn main() {
@@ -547,8 +542,7 @@ fn main() {
  var x: [4]u8
  let r: []u8 = x[..]
  let o: Option<Two<[]mut u8>> = Some(Two(r, 1))
- if let Some(t) = o { let s = t.a
- s[1] = 7 }
+ if let Some(t) = o { t.a[1] = 7 }
 }
 ! 5 constant
 struct Two<T> { a: T, b: u8 }
@@ -556,8 +550,7 @@ fn main() {
  var x: [4]u8
  let r: []u8 = x[..]
  let o: Two<([]mut u8, u8)> = Two((r, 2), 1)
- let s = o.a.0
- s[1] = 7
+ o.a.0[1] = 7
 }
 ! 6 type
 struct Two<T> { a: T, b: u8 }
@@ -566,13 +559,11 @@ fn main() {
  let r: []u8 = x[..]
  let m = Two(r, 1)
  let o: Two<[]mut u8> = m
- let s = o.a
- s[1] = 7
+ o.a[1] = 7
 }
-! 7 constant
+! 6 constant
 struct Two<T> { a: T, b: u8 }
-fn f(o: Two<[]mut u8>) { let s = o.a
- s[1] = 7 }
+fn f(o: Two<[]mut u8>) { o.a[1] = 7 }
 fn main() {
  var x: [4]u8
  let r: []u8 = x[..]
@@ -591,8 +582,8 @@ struct H { o: Option<[]mut u8> }
 fn main() {
  var x: [4]u8
  let r: []u8 = x[..]
- let h = H(Some(r))
- if let Some(s) = h.o { s[1] = 7 }
+ var h = H(Some(r))
+ if let Some(&mut s) = h.o { s[1] = 7 }
 }
 ! 5 constant
 fn f(s: []mut u8) { s[1] = 7 }
@@ -651,8 +642,7 @@ fn main() {
  let r: []u8 = x[..]
  var l: [..4][]mut u8
  l.push(r)
- let s = l[0]
- s[1] = 7
+ l[0][1] = 7
 }
 ! 6 constant
 let k: [4]u8 = [1, 2, 3, 4]
@@ -661,8 +651,7 @@ fn main() {
  var l: [..4][]mut u8
  l.push(x[..])
  l[0] = k[..]
- let s = l[0]
- s[1] = 7
+ l[0][1] = 7
 }
 ! 5 constant
 fn main() {
@@ -670,7 +659,7 @@ fn main() {
  let r: []u8 = x[..]
  var l: [..4]Option<[]mut u8>
  l.push(Some(r))
- if let Some(s) = l[0] { s[1] = 7 }
+ if let Some(&mut s) = l[0] { s[1] = 7 }
 }
 ! 1 constant
 fn f(l: &mut [..4][]mut u8, p: []mut u8, q: []u8) { l.push(q) }
@@ -679,8 +668,7 @@ fn main() {
  var y: [4]u8
  var l: [..4][]mut u8
  f(&l, x[..], y[..])
- let s = l[0]
- s[1] = 7
+ l[0][1] = 7
 }
 ! 1 constant
 fn f(l: &mut Option<[]mut u8>, p: []mut u8, q: []u8) { l = Some(q) }
@@ -691,9 +679,8 @@ fn main() {
  f(&l, x[..], y[..])
  if let Some(s) = l { s[1] = 7 }
 }
-! 6 type
-fn f(l: &mut []mut u8) { let s = l
- s[1] = 7 }
+! 5 type
+fn f(l: &mut []mut u8) { l[1] = 7 }
 fn main() {
  var x: [4]u8
  var l: []u8 = x[..]
@@ -705,11 +692,10 @@ fn main() {
  let r: []u8 = x[..]
  var a: [2]Option<[]mut u8>
  a[0] = Some(r)
- if let Some(s) = a[0] { s[1] = 7 }
+ if let Some(&mut s) = a[0] { s[1] = 7 }
 }
-! 7 constant
-fn f(l: [][]mut u8) { let s = l[0]
- s[1] = 7 }
+! 6 constant
+fn f(l: []mut []mut u8) { l[0][1] = 7 }
 fn main() {
  var x: [4]u8
  let r: []u8 = x[..]
@@ -723,8 +709,7 @@ let k: [4]u8 = [1, 2, 3, 4]
 struct N { s: []mut u8, n: u8 } new room.take
 fn main() {
  let n = new N(k[..], 1)
- let s = n.s
- s[1] = 7
+ n.s[1] = 7
 }
 @ room
 unsafe
@@ -736,7 +721,7 @@ let k: [4]u8 = [1, 2, 3, 4]
 struct N { s: Option<[]mut u8>, n: u8 } new room.take
 fn main() {
  let n = new N(Some(k[..]), 1)
- if let Some(s) = n.s { s[1] = 7 }
+ if let Some(s) = replace(n.s, None) { s[1] = 7 }
 }
 @ room
 unsafe
@@ -750,8 +735,7 @@ struct N { s: []mut u8, n: u8 } new room.take
 fn main() {
  let n = new N(x[..], 1)
  n.s = k[..]
- let s = n.s
- s[1] = 7
+ n.s[1] = 7
 }
 @ room
 unsafe
@@ -764,8 +748,7 @@ enum N { q: []mut u8
  A1(u8), B1(u8) } new room.take
 fn main() {
  let n = new A1(k[..], 1)
- let s = n.q
- s[1] = 7
+ n.q[1] = 7
 }
 @ room
 unsafe
@@ -807,7 +790,7 @@ fn main() {
  let r: []u8 = x[..]
  var l: [..4][]mut u8
  l.push(r)
- for (i, s) in l.enumerate() { s[1] = 7 }
+ for (i, p) in (&l).enumerate() { p.*[1] = 7 }
 }
 ! 5 constant
 fn main() {
@@ -877,20 +860,18 @@ let k: [4]u8 = [1, 2, 3, 4]
 var go: Option<[]mut u8>
 fn main() {
  go = Some(k[..])
- if let Some(s) = go { s[1] = 7 }
+ if let Some(s) = replace(go, None) { s[1] = 7 }
 }
 ! 1 constant
 let gs: ([]mut u8, u8) = ("abc", 1)
 fn main() {
- let s = gs.0
- s[1] = 7
+ gs.0[1] = 7
 }
 ! 2 constant
 struct Two<T> { a: T, b: u8 }
 let gs: Two<[]mut u8> = Two("abc", 1)
 fn main() {
- let s = gs.a
- s[1] = 7
+ gs.a[1] = 7
 }
 # 26.3 書ける窓は、何かに入れて渡しても書ける。読むだけの場所へも行ける
 = 7 2 7 7 2 2 7 3 7
@@ -1020,8 +1001,7 @@ fn t5() {
  var x: [4]u8
  x[1] = 2
  let o: ([]mut u8, u8) = (x[..], 1)
- let s = o.0
- s[1] = 7
+ o.0[1] = 7
  print("{x[1]} ")
 }
 fn t6() {
@@ -1036,8 +1016,7 @@ fn t7() {
  var x: [4]u8
  x[1] = 2
  let o: (u8, []mut u8) = (1, x[..])
- let s = o.1
- s[1] = 7
+ o.1[1] = 7
  print("{x[1]} ")
 }
 fn t8() {
@@ -1065,9 +1044,8 @@ fn see(s: []u8) -> u8 { return s[1] }
 fn t0() {
  var x: [4]u8
  x[1] = 2
- let o: (u8, []mut u8, u8) = (1, x[..], 2)
- let s = o.1
- s[1] = 7
+ var o: (u8, []mut u8, u8) = (1, x[..], 2)
+ o.1[1] = 7
  print("{x[1]} ")
 }
 fn f1(p: []mut u8, q: []u8) -> (u8, []mut u8) from (p, q) { (1, p) }
@@ -1077,8 +1055,7 @@ fn t1() {
  var y: [4]u8
  y[1] = 3
  let o = f1(x[..], y[..])
- let s = o.1
- s[1] = 7
+ o.1[1] = 7
  print("{x[1]} ")
 }
 fn f2(p: []mut u8, q: []u8) -> (u8, []u8) from (p, q) { (1, q) }
@@ -1096,15 +1073,14 @@ fn t3() {
  var x: [4]u8
  x[1] = 2
  let o: Option<([]mut u8, u8)> = Some((x[..], 1))
- if let Some(t) = o { let s = t.0
- s[1] = 7 }
+ if let Some(t) = o { t.0[1] = 7 }
  print("{x[1]} ")
 }
 fn t4() {
  var x: [4]u8
  x[1] = 2
- let o: (Option<[]mut u8>, u8) = (Some(x[..]), 1)
- if let Some(s) = o.0 { s[1] = 7 }
+ var o: (Option<[]mut u8>, u8) = (Some(x[..]), 1)
+ if let Some(&mut s) = o.0 { s[1] = 7 }
  print("{x[1]} ")
 }
 fn t5() {
@@ -1118,20 +1094,17 @@ fn t6() {
  var x: [4]u8
  x[1] = 2
  let o: Option<Two<[]mut u8>> = Some(Two(x[..], 1))
- if let Some(t) = o { let s = t.a
- s[1] = 7 }
+ if let Some(t) = o { t.a[1] = 7 }
  print("{x[1]} ")
 }
 fn t7() {
  var x: [4]u8
  x[1] = 2
  let o: Two<([]mut u8, u8)> = Two((x[..], 2), 1)
- let s = o.a.0
- s[1] = 7
+ o.a.0[1] = 7
  print("{x[1]} ")
 }
-fn f8(o: Two<[]mut u8>) { let s = o.a
- s[1] = 7 }
+fn f8(o: Two<[]mut u8>) { o.a[1] = 7 }
 fn t8() {
  var x: [4]u8
  x[1] = 2
@@ -1179,8 +1152,8 @@ struct H3 { o: Option<[]mut u8> }
 fn t3() {
  var x: [4]u8
  x[1] = 2
- let h3 = H3(Some(x[..]))
- if let Some(s) = h3.o { s[1] = 7 }
+ var h3 = H3(Some(x[..]))
+ if let Some(&mut s) = h3.o { s[1] = 7 }
  print("{x[1]} ")
 }
 struct H4 { o: Option<[]u8> }
@@ -1344,8 +1317,7 @@ fn t1() {
  x[1] = 2
  var l: [..4][]mut u8
  l.push(x[..])
- let s = l[0]
- s[1] = 7
+ l[0][1] = 7
  print("{x[1]} ")
 }
 fn t2() {
@@ -1353,7 +1325,7 @@ fn t2() {
  x[1] = 2
  var l: [..4]Option<[]mut u8>
  l.push(Some(x[..]))
- if let Some(s) = l[0] { s[1] = 7 }
+ if let Some(&mut s) = l[0] { s[1] = 7 }
  print("{x[1]} ")
 }
 fn t3() {
@@ -1361,11 +1333,10 @@ fn t3() {
  x[1] = 2
  var a: [2]Option<[]mut u8>
  a[0] = Some(x[..])
- if let Some(s) = a[0] { s[1] = 7 }
+ if let Some(&mut s) = a[0] { s[1] = 7 }
  print("{x[1]} ")
 }
-fn f4(l: [][]mut u8) { let s = l[0]
- s[1] = 7 }
+fn f4(l: []mut []mut u8) { l[0][1] = 7 }
 fn t4() {
  var x: [4]u8
  x[1] = 2
@@ -1424,7 +1395,7 @@ fn t0() {
  x[1] = 2
  var l: [..4][]mut u8
  l.push(x[..])
- for (i, s) in l.enumerate() { s[1] = 7 }
+ for (i, p) in (&l).enumerate() { p.*[1] = 7 }
  print("{x[1]} ")
 }
 fn t1() {
@@ -1477,7 +1448,7 @@ fn t6() {
 var go7: Option<[]mut u8>
 fn t7() {
  go7 = Some(gx[..])
- if let Some(s) = go7 { s[1] = 7 }
+ if let Some(s) = replace(go7, None) { s[1] = 7 }
  print("{gx[1]} ")
 }
 var go8: Option<[]u8>
@@ -1514,19 +1485,19 @@ var e: []mut u8 = ""
 fn main() { print("{g[0].a}{t.b} {u.0.1}{u.1} {e.len}") }
 # 26.3 書ける窓のリストも、for で順に書ける。元のリストが変わったあとは使えない
 = 712345
-fn all(l: [][]mut u8) { for s in l { s[0] = 7 } }
+fn all(l: []mut []mut u8) { for p in &l { p.*[0] = 7 } }
 fn main() {
     var x: [6]u8
     var a: [1][]mut u8
     a[0] = x[..]
     all(a[..])
-    for s in a { s[1] = 1 }
+    for p in &a { p.*[1] = 1 }
     var l: [..3][]mut u8
-    l.push(a[0])
-    for s in l { s[2] = 2 }
-    for s in l.rev() { s[3] = 3 }
-    for s in l.step_by(2) { s[4] = 4 }
-    for (i, s) in l.rev().enumerate() { s[5] = u8(i) + 5 }
+    l.push(a[0][..])
+    for p in &l { p.*[2] = 2 }
+    for p in (&l).rev() { p.*[3] = 3 }
+    for p in (&l).step_by(2) { p.*[4] = 4 }
+    for (i, p) in (&l).rev().enumerate() { p.*[5] = u8(i) + 5 }
     for i in 0..6 { print("{x[i]}") }
 }
 ! 6 borrow
@@ -1534,9 +1505,9 @@ fn main() {
     var x: [4]u8
     var l: [1][]mut u8
     l[0] = x[..]
-    for s in l.rev() {
+    for p in (&l).rev() {
         x[0] = 1
-        s[1] = 1
+        p.*[1] = 1
     }
 }
 ! 5 borrow
@@ -1544,7 +1515,7 @@ fn main() {
     var x: [4]u8
     var l: [..3][]mut u8
     l.push(x[..])
-    for s in l.rev() { l.clear() }
+    for p in (&l).rev() { l.clear() }
 }
 # 26.4 受け取ったスライスをグローバル変数にしまわない
 ! 4 escape
@@ -1723,8 +1694,8 @@ fn f() {
     a[0] = 1
     each(|i| { g = a[..] })
 }
-# 26.3 読むために貸しても、スライスで見ても、中の []mut は書けるまま。写したものは元を変えられる
-! 10 borrow
+# 26.6 読むために貸したものや、スライスで見たものから、[]mut の入った値は写せない
+! 4 moved
 enum E { N(u16), P([]mut u8) }
 struct S { n: u8, v: []mut E }
 var b: [4]u8
@@ -1739,7 +1710,7 @@ fn main() {
         n = 0x9000
     }
 }
-! 10 borrow
+! 9 moved
 enum E { N(u16), P([]mut u8) }
 struct S { v: []mut E }
 var b: [4]u8
@@ -1754,7 +1725,7 @@ fn main() {
         n = 0x9000
     }
 }
-! 9 borrow
+! 3 moved
 struct S { v: []mut u8 }
 enum O { A(S), B }
 fn copy(o: &O) -> O { return o }
@@ -1766,7 +1737,7 @@ fn main() {
     let k = x[0] + 1
     if let A(s) = h { s.v[0] = k }
 }
-! 8 borrow
+! 7 moved
 struct S { v: []mut u8 }
 fn main() {
     var x: [2]u8
@@ -1778,7 +1749,7 @@ fn main() {
         h.v[0] = 2
     }
 }
-# 26.1 []mut を中に持つ値は、どこから来ても、書けば元が変わる
+# 26.1 []mut を中に持つ値を通して書けば、元が変わる
 ! 4 borrow
 struct S { n: u8, v: []mut u8 }
 fn f(s: S) -> u8 {
@@ -1790,22 +1761,22 @@ fn main() {
     var x: [2]u8
     print("{f(S(0, x[..]))}")
 }
-! 7 borrow
+! 8 borrow
 struct S { n: u8, v: []mut u8 }
 var x: [2]u8
 var g: S
+fn set(s: &mut S) { s.v[0] = 1 }
 fn main() {
     g = S(0, x[..])
     let k: []u8 = g.v
-    var t = g
-    t.v[0] = 1
+    set(&g)
     print("{k[0]}")
 }
 ! 9 borrow
 struct S { n: u8, v: []mut u8 }
 var x: [2]u8
 var g: S
-fn get() -> S from static { return g }
+fn get() -> S from static { return replace(g, S(0, x[..0])) }
 fn main() {
     g = S(0, x[..])
     let s = get()
@@ -1819,8 +1790,7 @@ struct T { s: S, n: u8 }
 fn set(s: &mut S) { s.v[0] = 1 }
 fn f(t: &mut T) -> u8 {
     let k: []u8 = t.s.v
-    var c = t.s
-    set(&c)
+    set(&t.s)
     return k[0]
 }
 fn main() {
@@ -1871,14 +1841,14 @@ fn main() {
 = 7 1 9
 struct S { n: u8, v: []mut u8 }
 fn see(s: &S) -> []u8 { return s.v }
-fn copy(s: &S) -> S { return s }
+fn part(s: &mut S) -> S { return S(s.n, s.v[..]) }
 fn main() {
     var x: [2]u8
     x[0] = 7
     var s = S(0, x[..])
     let k = see(&s)
     s.n = k[0]
-    let h = copy(&s)
+    let h = part(&s)
     print("{h.n} ")
     h.v[0] = 1
     print("{s.v[0]} ")
@@ -1898,8 +1868,8 @@ fn main() {
     x[0] = 3
     f(S(x[..], y[..]))
 }
-# 26.3 読むだけのスライスの要素の中の []mut を通して書いても、元が変わる
-! 8 borrow
+# 26.6 読むだけのスライスの要素の中の []mut を通しては、書けない
+! 8 constant
 struct S { v: []mut u8 }
 fn main() {
     var x: [2]u8
@@ -1910,8 +1880,8 @@ fn main() {
     w[0].v[0] = 1
     print("{k[0]}")
 }
-# 26.3 同じものを2回貸すと、片方が変えるものをもう片方が見る
-! 7 borrow
+# 26.6 読むためなら、同じものを1つの呼び出しに2回貸せる
+= 12
 struct S { n: u8, v: []mut u8 }
 fn two(a: &S, b: &S) -> u8 { return a.n + b.n }
 fn main() {
@@ -1935,8 +1905,8 @@ fn main() {
     let q = &a[0]
     print("{p.v[0]}{q.v[0]}")
 }
-# 26.3 読むために貸しても、中の []mut が見る元は、その呼び出しで変わったことになる
-! 7 borrow
+# 26.6 読むために借りたら、中の []mut を通しても書けない
+! 2 constant
 struct S { n: u8, v: []mut u8 }
 fn see(s: &S) { s.v[0] = 1 }
 fn main() {
@@ -1946,7 +1916,7 @@ fn main() {
     see(&s)
     print("{k[0]}")
 }
-! 9 borrow
+! 2 constant
 struct S { n: u8, v: []mut u8 }
 fn see(w: []S) { w[0].v[0] = 1 }
 fn main() {
@@ -1958,7 +1928,7 @@ fn main() {
     see(w)
     print("{k[0]}")
 }
-! 11 borrow
+! 4 constant
 enum E { N(u16), P([]mut u8) }
 struct S { n: u8, v: []mut E }
 var b: [4]u8
@@ -1973,19 +1943,21 @@ fn main() {
         n = 0x9000
     }
 }
-# 26.3 使い終わったビューや、[]mut の無いものなら、読むために貸せる
+# 26.6 読むために貸している間も、元を見るビューは使える。書くために貸すなら、使い終わってから
 = 7 1 7 7
 struct S { n: u8, v: []mut u8 }
 struct R { n: u8, v: []u8 }
-fn see(s: &S) { s.v[0] = 1 }
+fn set(s: &mut S) { s.v[0] = 1 }
+fn see(s: &S) -> u8 { return s.v[0] }
 fn read(r: &R) -> u8 { return r.v[0] }
 fn main() {
     var x: [2]u8
     x[0] = 7
     var s = S(0, x[..])
     let k: []u8 = s.v
-    print("{k[0]} ")
-    see(&s)
+    let e = see(&s)
+    if e == 7 { print("{k[0]} ") }
+    set(&s)
     let j: []u8 = s.v
     print("{j[0]} ")
     var y: [2]u8
@@ -2053,12 +2025,12 @@ fn main() {
     var x: [2]E
     var a: [1]S
     a[0] = S(0, x[..])
-    let w: []S = a[..]
+    let w: []mut S = a[..]
     if let N(&mut n) = x[0] { w[0].v[0] = P(b[..])
         n = 0x9000
     }
 }
-! 10 borrow
+! 9 borrow
 enum E { N(u16), P([]mut u8) }
 struct S { n: u8, v: []mut E }
 var b: [4]u8
@@ -2066,7 +2038,7 @@ fn main() {
     var x: [2]E
     var a: [1]S
     a[0] = S(0, x[..])
-    let w: []S = a[..]
+    let w: []mut S = a[..]
     if let N(&mut n) = x[0] {
         for p in &w { for z in &p.v { z.* = P(b[..]) } }
         n = 0x9000
@@ -2078,7 +2050,7 @@ fn main() {
     var x: [2]u8
     var a: [1]S
     a[0] = S(0, x[..])
-    let w: []S = a[..]
+    let w: []mut S = a[..]
     for p in &w { let k: []u8 = x[..]
         let z = &p.v[0]
         z.* = 1

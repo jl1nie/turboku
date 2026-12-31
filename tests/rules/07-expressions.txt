@@ -105,8 +105,8 @@ fn main() {
 var t: [8]u8 = [0, 1, 2, 3, 4, 5, 6, 7]
 fn main() {
     var i: u16 = 2
-    let r = t[i..{ i = 5
-        8 }]
+    let r = t[i..(0..1).fold(8, |a, k| { i = 5
+        a })]
     print("{r.len} {r[0]} {i}")
 }
 = 1 7
@@ -170,21 +170,21 @@ fn main() {
     var t: [3]u8
     t[2] = 12
     var i: u8 = 1
-    t[{ i = 5
-        2 }] += i + 1
+    t[(0..1).fold(2, |a, k| { i = 5
+        a })] += i + 1
     print("{t[2]} ")
     t[2] = 12
     t[set()] += g
     print("{t[2]} ")
     t[2] = 12
     i = 1
-    t[{ i = 5
-        2 }] <<= i
+    t[(0..1).fold(2, |a, k| { i = 5
+        a })] <<= i
     print("{t[2]} / ")
     t[2] = 11
     i = 3
-    let o = replace(t[{ i = 5
-        2 }], i)
+    let o = replace(t[(0..1).fold(2, |a, k| { i = 5
+        a })], i)
     print("{o} {t[2]}")
 }
 = 70001 300
@@ -195,10 +195,10 @@ fn main() {
     w[1] = 0
     var x: u32 = 70000
     var y: u16 = 300
-    d[{ x = 5
-        1 }] += x
-    w[{ y = 5
-        1 }] += y
+    d[(0..1).fold(1, |a, k| { x = 5
+        a })] += x
+    w[(0..1).fold(1, |a, k| { y = 5
+        a })] += y
     print("{d[1]} {w[1]}")
 }
 # 7.5 引数、構造体、配列の値も左から
@@ -280,10 +280,10 @@ fn main() {
     let (a, b) = two(!q)
     print("{g} {a}{b} ")
     var arr: [4]u16
-    arr[{
+    arr[(0..1).fold(0, |a, k| {
         g = 1
         g
-    }] = if g == 1 { 11 } else { 12 }
+    })] = if g == 1 { 11 } else { 12 }
     print("{arr[1]} ")
     for i in 0..if q { 3 } else { 5 } { print("{i}") }
 }
@@ -292,10 +292,10 @@ fn main() {
 fn add(a: u8, b: u8, c: u8) -> u8 { a * 100 + b * 10 + c }
 fn main() {
     var x: u8 = 1
-    let r = add(x, {
+    let r = add(x, (0..1).fold(0, |a, k| {
         x += 1
         x
-    }, x)
+    }), x)
     print("{r}")
 }
 # 7.6 クロージャの本体も、最後の式が値になる
@@ -327,7 +327,7 @@ fn main() {
     var i: u8 = 0
     let n = loop {
         i += 1
-        while if i < 3 { true } else { break } { i += 1 }
+        while if i < 3 { true } else { false } { i += 1 }
         if i > 4 { break i * 10 }
     }
     print("{f(0)} {f(1)} {f(2)} {n}")

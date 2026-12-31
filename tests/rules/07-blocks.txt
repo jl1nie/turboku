@@ -1,0 +1,271 @@
+# 7.7 文の入ったブロックは、値の全体としてだけ書ける
+= 7 8 9 3 5 6 4 1 12
+fn say(n: u8) { print("{n} ") }
+fn last(n: u8) -> u8 { say(n)
+    { let m = n + 1; m } }
+fn early(n: u8) -> u8 { return { say(n)
+    n + 1 } }
+fn main() {
+    let a = { say(7); 8 }
+    say(a)
+    var b: u8 = 0
+    b = if a == 8 { b = 3; b * 3 } else { 1 }
+    say(b)
+    let c = loop { break { say(3)
+        5 } }
+    say(c)
+    let d = match c { 5 => { let k = c; if k == 5 { let m = k; m + 1 } else { 0 } }
+        _ => 0 }
+    say(d)
+    let e = last(4)
+    print("{early(1) + e * 2}")
+}
+= 14 2 3
+fn some(n: u8) -> Option<u8> { return Some(n) }
+fn main() {
+    let Some(x) = { let k: u8 = 4; some(k) } else { return }
+    let (a, b) = { let k: u8 = 2; (k, k + 1) }
+    print("1{x} {a} {b}")
+}
+# 7.7 どの枝も値1つだけの if と match は、式の途中にも書ける
+= 12 9 5 1 30 4
+fn two(a: u8, b: u8) -> u8 { return a * 10 + b }
+fn main() {
+    let c = true
+    var t: [3]u8
+    print("{two(1, if c { 2 } else { 3 })} ")
+    t[if c { 1 } else { 0 }] = 9
+    print("{t[1]} {1 + match c { true => 4, false => 5 }} ")
+    if c && if t[1] == 9 { true } else { false } { print("1 ") }
+    var n: u8 = 10
+    n += if c { if n > 5 { 20 } else { 1 } } else { 2 }
+    print("{n} {if c { { 4 } } else { 5 }}")
+}
+= 2
+fn main() {
+    let c = true
+    let n = 1 + if c { 1 } else { panic("no") }
+    print("{n}")
+}
+# 7.7 クロージャの本体は、どこに書いても1つの本体
+= 6 1 3
+fn with(n: u8, f: &fn(u8) -> u8) -> u8 { return f(n) }
+fn main() {
+    var seen: u8 = 0
+    print("{with(2, |x| { let y = x * 3; seen += 1; y })} {seen} ")
+    print("{1 + (0..3).fold(0, |a, x| { let y = a + 1; y }) - 1}")
+}
+# 7.7 式の途中に文は書けない
+! 2 part
+fn f(a: u8, b: u8) { }
+fn main() { f(1, { print("x"); 2 }) }
+! 5 part
+fn f(a: u8, b: u8) { }
+fn main() {
+    f(
+        1,
+        {
+            print("x")
+            2
+        })
+}
+! 3 part
+struct P { a: u8, b: u8 }
+fn main() { var n: u8 = 0
+    let p = P(1, { n += 1; n }) }
+! 2 part
+fn main() { var n: u8 = 0
+    let p = Some({ n += 1; n }) }
+! 2 part
+fn main() { var n: u8 = 0
+    let p = (n, { n += 1; n }) }
+! 2 part
+fn main() { var n: u8 = 0
+    let p = n + { n += 1; n } }
+! 2 part
+fn main() { var n: u8 = 0
+    let p = { n += 1; n } + n }
+! 2 part
+fn main() { var n: u8 = 0
+    let p = -{ n += 1; 1 } }
+! 2 part
+fn main() { var n: u8 = 0
+    let p = u16({ n += 1; n }) }
+! 2 part
+fn main() { var n: u8 = 0
+    let p = { n += 1; n } as u16 }
+! 2 part
+fn main() { var n: u8 = 0
+    let p = n == 0 && { n += 1; true } }
+! 2 part
+fn main() { var n: u8 = 0
+    let p = n == 0 || { n += 1; true } }
+! 3 part
+fn main() { var n: u8 = 0
+    var t: [4]u8
+    let p = t[{ n += 1; n }] }
+! 3 part
+fn main() { var n: u8 = 0
+    var t: [4]u8
+    t[{ n += 1; n }] = 1 }
+! 3 part
+fn main() { var n: u8 = 0
+    var t: [4]u8
+    let p = t[0..{ n += 1; n }] }
+! 3 part
+fn main() { var n: u8 = 0
+    var t: [4]u8
+    let p = { n += 1; t }[0] }
+! 4 part
+struct P { a: u8, b: u8 }
+fn main() { var n: u8 = 0
+    let q = P(1, 2)
+    let p = { n += 1; q }.a }
+! 3 part
+fn g(o: Option<u8>) -> Option<u8> {
+    var n: u8 = 0
+    let p = { n += 1; o }?
+    return Some(p)
+}
+fn main() { g(None) }
+! 2 part
+fn main() { var n: u8 = 0
+    if { n += 1; n == 1 } { print("x") } }
+! 2 part
+fn main() { var n: u8 = 0
+    while { n += 1; n < 3 } { print("x") } }
+! 2 part
+fn main() { var n: u8 = 0
+    match { n += 1; n } { 1 => print("x")
+        _ => {} } }
+! 2 part
+fn main() { var n: u8 = 0
+    if let Some(x) = { n += 1; Some(n) } { print("{x}") } }
+! 2 part
+fn main() { var n: u8 = 0
+    for i in 0..{ n += 1; n } { print("x") } }
+! 3 part
+fn main() { var n: u8 = 0
+    var t: [4]u8
+    for x in { n += 1; t } { print("x") } }
+! 2 part
+fn main() { var n: u8 = 0
+    print("{({ n += 1; n })}") }
+! 3 part
+fn main() { var n: u8 = 0
+    var t: [4]u8
+    let old = replace(t[0], { n += 1; n }) }
+! 2 part
+fn main() { var n: u8 = 0
+    n += { n = 5; 2 } }
+! 2 part
+fn main() { var n: u8 = 0
+    n <<= { n = 5; 2 } }
+# 7.7 途中では、抜ける文も、loop も書けない
+! 3 part
+fn f(a: u8, b: u8) { }
+fn g(c: bool) {
+    f(1, if c { 2 } else { return })
+}
+fn main() { g(true) }
+! 3 part
+fn main() { var n: u8 = 0
+    loop {
+        n = 1 + if n < 3 { n } else { break } } }
+! 3 part
+fn main() { var n: u8 = 0
+    for i in 0..3 {
+        n = 1 + match i { 1 => { continue }
+            _ => 1 } } }
+! 2 part
+fn main() { var n: u8 = 0
+    n = 1 + loop { n += 1; break n } }
+! 3 part
+fn f(a: u8, b: u8) { }
+fn main() { let c = true
+    f(1, if c { 2 } else { let k: u8 = 3; k }) }
+! 3 part
+fn f(a: u8, b: u8) { }
+fn main() { let c = true
+    f(1, if c { if c { print("x") }; 2 } else { 3 }) }
+# 13.10 名前のない値から一部だけを取り出すと、残りは文の終わりで、枝の中と && の後ろではそこの終わりで片づける
+= s4 t54 d2 s6 d2 e11
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("d{n} ") }
+fn pair() -> (F, u8) { return (F(2), 5) }
+fn say(n: u8) -> u8 { print("s{n} ")
+    return n }
+fn two(a: u8, b: u8) { print("t{a}{b} ") }
+fn main() {
+    two(pair().1, say(4))
+    let y = pair().1 + say(6)
+    print("e{y}")
+}
+= in d2 five d2 s8 d2 d2 s7 e
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("d{n} ") }
+fn pair() -> (F, u8) { return (F(2), 5) }
+fn say(n: u8) -> u8 { print("s{n} ")
+    return n }
+fn two(a: u8, b: u8) { }
+fn main() {
+    let c = true
+    if pair().1 == 5 { print("in ") }
+    match pair().1 { 5 => print("five ")
+        _ => {} }
+    let x = if pair().1 == 5 { say(8) } else { 0 }
+    two(if c { pair().1 } else { 0 }, say(7))
+    print("e")
+}
+= s1 d2 in s1 e
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("d{n} ") }
+fn pair() -> (F, u8) { return (F(2), 5) }
+fn say(n: u8) -> u8 { print("s{n} ")
+    return n }
+fn main() {
+    if say(1) == 1 && pair().1 == 5 { print("in ") }
+    if say(1) == 2 && pair().1 == 5 { print("no ") }
+    print("e")
+}
+= s1 d2 in s1 e
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("d{n} ") }
+fn pair() -> (F, u8) { return (F(2), 5) }
+fn say(n: u8) -> u8 { print("s{n} ")
+    return n }
+fn main() {
+    if say(1) == 1 && if pair().1 == 5 { true } else { false } { print("in ") }
+    if say(1) == 2 && if pair().1 == 5 { true } else { false } { print("no ") }
+    print("e")
+}
+# 13.7 渡す変数は、同じ式のほかの場所で使えず、入れ直せない。代入先と、枝を選ぶための計算は別
+! 6 moved
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f }
+fn see(f: &F, n: u8) { }
+fn gone(f: F) -> u8 { return 1 }
+fn main() { let f = F(1)
+    see(&f, gone(f)) }
+! 5 moved
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f }
+fn give(f: F, b: bool) { }
+fn main() { var f = F(1)
+    give(f, (0..2).any(|i| { f = F(3); true })) }
+= 1 7 e
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f }
+fn gone(f: F) -> u8 { return 7 }
+fn next(f: F) -> F { return f }
+fn show(a: u8, b: u8) { print("{a} {b} ") }
+fn main() {
+    var f = F(1)
+    f = next(f)
+    show(f.n, if f.n == 1 { gone(f) } else { gone(f) })
+    print("e")
+}

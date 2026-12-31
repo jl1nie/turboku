@@ -190,7 +190,7 @@ fn end(h: H) { let H(s) = h
  s[0] = 9 }
 fn main() { var a: [2]u8
  var o = Some(H(&a))
- if let Some(&h) = o { h.s[0] = 1 }
+ if let Some(&mut h) = o { h.s[0] = 1 }
  a[0] = 2
  print("{a[0]}") }
 ! 10 borrow

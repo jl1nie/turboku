@@ -588,8 +588,8 @@ fn main() { let a = A(1)
 # 18.4 回す範囲の両端は、左から1度だけ、ループの前に決まる
 = 200 201
 fn main() { var i: u8 = 200
- for k in i..{ i = 3
- 202 } { print("{k} ") } }
+ for k in i..(0..1).fold(202, |a, k| { i = 3
+ a }) { print("{k} ") } }
 = 5 6 7
 var g: u8 = 5
 fn e() -> u8 { g = 1
@@ -597,16 +597,16 @@ fn e() -> u8 { g = 1
 fn main() { for k in g..e() { print("{k} ") } }
 = 1 2
 fn main() { var i: u8 = 5
- for k in { i = 3
- 1 }..i { print("{k} ") } }
+ for k in (0..1).fold(1, |a, k| { i = 3
+ a })..i { print("{k} ") } }
 = 7 6 5
 fn main() { var i: u8 = 5
- for k in (i..{ i = 1
- 8 }).rev() { print("{k} ") } }
+ for k in (i..(0..1).fold(8, |a, k| { i = 1
+ a })).rev() { print("{k} ") } }
 = 5 8 11
 fn main() { var i: u8 = 5
- for k in (i..{ i = 1
- 12 }).step_by(3) { print("{k} ") } }
+ for k in (i..(0..1).fold(12, |a, k| { i = 1
+ a })).step_by(3) { print("{k} ") } }
 = 9 8 7 6 5
 fn main() { var k: u8 = 5
  for i in (k..10).rev() { k = 8
@@ -646,13 +646,13 @@ fn ch() -> []u8 { g = t[3..]
 fn main() { g = t[..]
  for x in g.zip(ch()) { print("{x.0},{x.1} ") }
  var p = P(t[..])
- for x in p.s.zip({ p.s = t[2..]
- t[..] }) { print("{x.0},{x.1} ") } }
+ for x in p.s.zip((0..1).fold(t[..], |a, k| { p.s = t[2..]
+ a })) { print("{x.0},{x.1} ") } }
 = 2,1 3,2 4,3 5,4 
 var t: [4]u8 = [1, 2, 3, 4]
 fn main() { var s: []u8 = t[..]
- for x in s.map(|x| x + 1).zip({ s = t[3..]
- t[..] }) { print("{x.0},{x.1} ") } }
+ for x in s.map(|x| x + 1).zip((0..1).fold(t[..], |a, k| { s = t[3..]
+ a })) { print("{x.0},{x.1} ") } }
 = 8,1 1,2 1,3 1,4 10 
 var t: [4]u8 = [1, 2, 3, 4]
 var m: [3][4]u8
@@ -660,8 +660,8 @@ fn main() { var i: u8 = 1
  m[1][0] = 7
  m[2][0] = 9
  var k: u8 = 0
- for x in m[i].map(|x| x + 1).zip({ i = 2
- t[..] }) { print("{x.0},{x.1} ") }
+ for x in m[i].map(|x| x + 1).zip((0..1).fold(t[..], |a, k| { i = 2
+ a })) { print("{x.0},{x.1} ") }
  for x in m[i].map(|x| x + 1).filter(|x| x > 5) { k = 1
  print("{x} ") } }
 = 7,0 0,0 0,0 8,0 
@@ -671,15 +671,15 @@ fn main() { var i: u8 = 1
  m[1][0] = 7
  m[1][3] = 8
  m[2][0] = 9
- for x in m[i].zip({ i = 2
- t[..] }) { print("{x.0},{x.1} ") } }
+ for x in m[i].zip((0..1).fold(t[..], |a, k| { i = 2
+ a })) { print("{x.0},{x.1} ") } }
 = 3,10 4,11
 var t: [4]u8 = [10, 11, 12, 13]
 fn main() { var v: [..4]u8 = []
  v.push(3)
  v.push(4)
- for x in v.zip({ v.clear()
- t[..] }) { print("{x.0},{x.1} ") } }
+ for x in v.zip((0..1).fold(t[..], |a, k| { v.clear()
+ a })) { print("{x.0},{x.1} ") } }
 # 18.4 step_by は、型の端まである範囲でも、負の数からでも回る
 = 656 34 / -128 -28 72 / 0 100 200 / -128 -28 72 / -3 -1 1 -3 / 257
 fn below(j: i8) { for i in (j..127).step_by(100) { print("{i} ") } }

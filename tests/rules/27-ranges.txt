@@ -260,8 +260,8 @@ var t: [8]u8
 var secret: [4]u8
 fn main() {
     var i: u16 = 0
-    if i < { i = 8
-        8 } { t[i] = 99 }
+    if i < (0..1).fold(8, |a, k| { i = 8
+        a }) { t[i] = 99 }
     print("{secret[0]}") }
 = index out of range at $ [255]
 var t: [8]u8
@@ -274,14 +274,14 @@ fn main() {
 var t: [8]u8
 var u: [250]u8
 fn main() { var i: u8 = 200
- t[i + { i = 0
- 0 }] = 1
+ t[i + (0..1).fold(0, |a, k| { i = 0
+ a })] = 1
  print("on") }
 = index out of range at $ [255]
 var t: [8]u8
 fn main() { var i: u8 = 200
- let j = i + { i = 0
- 0 }
+ let j = i + (0..1).fold(0, |a, k| { i = 0
+ a })
  t[j] = 1
  print("on") }
 = index out of range at $ [255]
@@ -293,51 +293,51 @@ fn main() { var i: u8 = 100
 = index out of range at $ [255]
 var t: [8]u8
 fn main() { var i: u8 = 200
- let s = t[..i + { i = 0
- 0 }]
+ let s = t[..i + (0..1).fold(0, |a, k| { i = 0
+ a })]
  print("on") }
 = index out of range at $ [255]
 var t: [8]u8
 fn main() { var i: u8 = 9
- let s = t[i..{ i = 0
- 8 }]
+ let s = t[i..(0..1).fold(8, |a, k| { i = 0
+ a })]
  print("on") }
 = index out of range at $ [255]
 var t: [8]u8
 fn main() { var i: u8 = 9
- if i < { i = 200
- 8 } { } else { t[i - 9] = 1 }
+ if i < (0..1).fold(8, |a, k| { i = 200
+ a }) { } else { t[i - 9] = 1 }
  print("on") }
 = index out of range at $ [255]
 var t: [8]u8
 fn main() { var i: u8 = 0
- while i < { i += 100
- 8 } { t[i] = 1 }
+ while i < (0..1).fold(8, |a, k| { i += 100
+ a }) { t[i] = 1 }
  print("on") }
 = index out of range at $ [255]
 var t: [8]u8
 fn main() { var i: u8 = 0
  var j: u8 = 0
- if i + j < { j = 200
- 8 } { t[j] = 1 }
+ if i + j < (0..1).fold(8, |a, k| { j = 200
+ a }) { t[j] = 1 }
  print("on") }
 = index out of range at $ [255]
 var t: [8]u8
 fn main() { var s: []u8 = t[..]
  let i: usize = 5
- if i < s.len + { s = t[..2]
- 0 } { print("{s[i]}") }
+ if i < s.len + (0..1).fold(0, |a, k| { s = t[..2]
+ a }) { print("{s[i]}") }
  print("on") }
 = index out of range at $ [255]
 var t: [8]u8
 fn f(i: u8) { t[i] = 1 }
 fn main() { var i: u8 = 200
- f(i + { i = 0
- 0 })
+ f(i + (0..1).fold(0, |a, k| { i = 0
+ a }))
  print("on") }
 = index out of range at $ [255]
 var t: [8]u8
 fn main() { var s: []u8 = t[..2]
- let x = s[{ s = t[..]
- 5 }]
+ let x = s[(0..1).fold(5, |a, k| { s = t[..]
+ a })]
  print("on") }
