@@ -173,7 +173,7 @@ pub fn all() -> Vec<Touch> {
             for (k, w) in ways.iter().enumerate() {
                 src += &format!("fn w{k}({params}) {{ {}{w} }}\n", first.replace('T', t))
             }
-            src += &format!("fn main(args: []*u8) {{ var n = args.len - 1\n if n >= {INSIDE} {{ n -= {INSIDE}\n i = 1\n j = 2 }}\n match n {{\n");
+            src += &format!("fn main(args: [][]u8) {{ var n = args.len - 1\n if n >= {INSIDE} {{ n -= {INSIDE}\n i = 1\n j = 2 }}\n match n {{\n");
             for k in 0..ways.len() {
                 src += &format!(" {k} => w{k}({gives})\n")
             }

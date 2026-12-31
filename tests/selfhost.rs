@@ -482,7 +482,7 @@ fn source_size(l: &[(String, String, String)]) -> usize {
 fn listings_are_the_program() {
     let stages: Vec<(String, Vec<(String, String)>)> = ["list", "link", "opt"].map(|n| (n.to_string(), sources(n))).into();
     let read = |f: &str| std::fs::read_to_string(home().join(f)).unwrap();
-    let own = "use con\nstruct P { x: u8, name: []u8 }\nlet two: [2]P = [P(1, \"one\"), P(2, \"a;b\\n\")]\nvar grid: [300]u8\nvar n: u32\nfn pick(k: u8) -> u16 {\n    return match k { 0 => 10, 1 => 21, 2 => 35, 3 => 41, 4 => 59, 5 => 60, 6 => 71, _ => 8 }\n}\nfn down(k: u8) -> u8 {\n    if k == 0 { return 0 }\n    return down(k - 1) + 1\n}\nfn main(args: []*u8) {\n    for p in &two { con.write(p.name) }\n    grid[u16(args.len) + 7] = 3\n    n += 70000\n    con.putn(pick(u8(args.len)) + u16(grid[8]) + u16(down(9)))\n}\n";
+    let own = "use con\nstruct P { x: u8, name: []u8 }\nlet two: [2]P = [P(1, \"one\"), P(2, \"a;b\\n\")]\nvar grid: [300]u8\nvar n: u32\nfn pick(k: u8) -> u16 {\n    return match k { 0 => 10, 1 => 21, 2 => 35, 3 => 41, 4 => 59, 5 => 60, 6 => 71, _ => 8 }\n}\nfn down(k: u8) -> u8 {\n    if k == 0 { return 0 }\n    return down(k - 1) + 1\n}\nfn main(args: [][]u8) {\n    for p in &two { con.write(p.name) }\n    grid[u16(args.len) + 7] = 3\n    n += 70000\n    con.putn(pick(u8(args.len)) + u16(grid[8]) + u16(down(9)))\n}\n";
     let all = [("own", own.to_string()), ("hello", read("examples/hello.ku")), ("files", read("examples/files.ku")), ("chip8", read("examples/chip8.ku")), ("reversi", read("examples/reversi.ku"))];
     std::thread::scope(|s| {
         for (n, f) in &stages {
@@ -639,13 +639,13 @@ fn sum(k: u8) -> u8 {
     return n
 }
 fn main() {
-    for x in &b { x.* = 3 }
-    for x in &w { x.* += 500 }
-    for x in &p { x.b += u16(x.a) + 7 }
-    for r in &m { for x in &r.* { x.* += 2 } }
+    for x in &mut b { x.* = 3 }
+    for x in &mut w { x.* += 500 }
+    for x in &mut p { x.b += u16(x.a) + 7 }
+    for r in &mut m { for x in &mut r.* { x.* += 2 } }
     for i in 0..2 { for x in m[i] { con.putn(u16(x)) } }
     var here: [5]u8
-    for x in &here { x.* = 9 }
+    for x in &mut here { x.* = 9 }
     for x in here { con.putn(u16(x)) }
     for x in b[4..9] { con.putn(u16(x)) }
     for (x, y) in b.zip(ways) { con.putn(u16(x) + u16(u8(y))) }
@@ -655,7 +655,7 @@ fn main() {
 }
 ";
     same("main", src, &["x"]);
-    let i = with(&compiler().0, &[("main", "use con\nvar b: [30]u8\nfn main() {\n    for x in &b { x.* = 3 }\n    con.putn(u16(b[7]))\n}\n")], 2).unwrap();
+    let i = with(&compiler().0, &[("main", "use con\nvar b: [30]u8\nfn main() {\n    for x in &mut b { x.* = 3 }\n    con.putn(u16(b[7]))\n}\n")], 2).unwrap();
     // cmpu #
     assert!(i.code.windows(2).any(|w| w == [0x11, 0x83]));
 }
@@ -829,7 +829,7 @@ fn one_file_with_kur() {
     let (ku, mut d) = whole_kit();
     // More than 8 KB with kur, less, and too much.
     let lots = std::fs::read_to_string(home().join("examples/reversi.ku")).unwrap();
-    let big = "var a: [55000]u8\nfn main(w: []*u8) { a[w.len * 1000] = 1 }\n";
+    let big = "var a: [55000]u8\nfn main(w: [][]u8) { a[w.len * 1000] = 1 }\n";
     let sources = [("w/hello.ku", LOTS), ("w/x.ku", "fn main() {}\n"), ("w/yy.ku", "fn main() -> u8 { return 3 }\n"), ("w/a-long_name.of.it.ku", &lots), ("w/big.ku", big)];
     for (n, s) in sources { d.insert(n.into(), s.into()); }
     let make = |d: &BTreeMap<String, Vec<u8>>, args: &[&str]| {
@@ -882,7 +882,8 @@ fn functions_from_before() {
         let n = |k: usize| if said.contains(" of ") { said.split(' ').nth(k).unwrap().parse::<u32>().unwrap() } else { 0 };
         Ok((d, n(0), n(2)))
     };
-    let first = "use con
+    let first = "unsafe
+use con
 use str
 var a: [10]u16
 var b: [20]u8
@@ -1197,7 +1198,7 @@ use os
 use str
 use fmt
 use mem
-fn main(args: []*u8) -> u8 {
+fn main(args: [][]u8) -> u8 {
     let q: u8 = 65
     let z: []u8 = "ab"
     print("{args.len} {-5:4} {0xbeef:04X} {70000} {true} {q:c} {z:5}|\n")
@@ -3011,7 +3012,7 @@ fn mistakes_with_integers() {
         ("var b = 40000; b = -1", "does not fit", "does not fit"),
         ("var b = 3000000000; b = -1", "does not fit", "does not fit"),
     ] {
-        let src = format!("fn main(args: []*u8) {{\n    let n = u16(args.len)\n    var a: u16 = n\n    {line}\n    print(\"{{a}}\")\n}}\n");
+        let src = format!("fn main(args: [][]u8) {{\n    let n = u16(args.len)\n    var a: u16 = n\n    {line}\n    print(\"{{a}}\")\n}}\n");
         for o in [Options::default(), small()] {
             let e = ku::compile_for(&src, &o, project::target("fuzix").unwrap()).err().unwrap_or_else(|| panic!("{line}: taken"));
             assert!(e.msg.contains(rust) && e.line == 4, "{line}: {e:?}")
