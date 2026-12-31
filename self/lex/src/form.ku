@@ -11,6 +11,8 @@ use catch
 use lex
 use token
 use why
+use oops
+use next
 use put
 
 var start: usize                // where the function begins that is read
@@ -38,15 +40,30 @@ fn fail_at(at: u16, what: u8, t: u8) -> ! {
 }
 // Says all of them. For a function without an end: with it everything behind is lost.
 pub fn say() -> ! {
+    begins()
     for w in &wrong[..many_wrong] {
         lex.file = w.file
         lex.line = w.line
-        lex.place()
-        con.write(str.from(why.texts[w.what]))
-        if w.what == why.EXPECTED { if w.which < 32 { con.write("something else") } else { print("'{w.which:c}'") } }
+        tell(w.what)
+        if w.what == why.EXPECTED {
+            con.putc(2)
+            con.putc(w.which)
+        }
         con.putc('\n')
     }
-    os.exit(1)
+    shown()
+}
+// One goes into the file that would be the output: ku-list has the texts and shows them.
+pub fn begins() { oops.begin() }
+pub fn tell(n: u8) {
+    lex.place()
+    con.putc(1)
+    con.putc(n + 1)
+}
+pub fn shown() -> ! {
+    // The name of this program is too short to be changed where it is.
+    oops.me = next.roomy(oops.me)
+    oops.finish()
 }
 fn eat(t: u8) -> bool {
     if lex.tok != t { return false }

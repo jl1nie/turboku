@@ -25,6 +25,16 @@ pub fn beside(path: *u8, name: *u8) {
         n += 1
     }
 }
+// The same path with room for a longer name, at the start of the memory: nothing there is needed any more.
+pub fn roomy(path: *u8) -> *u8 {
+    let p = mem.at(mem.begin())
+    var i: usize = 0
+    loop {
+        p[i] = path[i]
+        if p[i] == 0 { return p }
+        i += 1
+    }
+}
 // Whether argument k is where that begins.
 pub fn at(args: []*u8, k: usize) -> bool { return k < args.len && args[k][0] == '-' && args[k][1] == '-' && args[k][2] == 0 }
 // The same with None at the end, for the program that starts them all.

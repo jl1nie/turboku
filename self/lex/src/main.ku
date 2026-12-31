@@ -16,7 +16,7 @@ use lex
 use names
 use token
 use why
-use types
+use oops
 use say
 use catch
 use put
@@ -82,7 +82,10 @@ fn declare(m: Shared<names.Name>, kind: u8, flags: u8) {
 fn told(n: u8) -> ! {
     // At the end of a line the next one is counted already.
     if lex.tok == token.NL { lex.line -= 1 }
-    lex.bad(str.from(why.texts[n]))
+    form.begins()
+    form.tell(n)
+    con.putc('\n')
+    form.shown()
 }
 // To its end: that of the line, or a ';'. Behind a type the next one may stand on its line.
 var wrong: usize                // the declaration at hand
@@ -296,89 +299,7 @@ fn circle() -> ! {
         if seen >> f & 1 != 0 { lex.bad("files cannot use each other in a circle") }
     }
 }
-// The mistakes in a file, one a line like "name.ku:12: ...": those of one file together, by
-// their lines, and the same ones only once.
-struct Said { from: usize, size: usize, name: usize, line: u16 }
-var said: [12]Said
-fn show(path: []u8) {
-    mem.start(1982, 270)
-    let Ok(f) = os.open(path, os.READ) else { return }
-    let t = mem.bytes(4000)
-    var n: usize = 0
-    while let Ok(k) = os.read(&f, &mut t[n..]) {
-        if k == 0 { break }
-        n += k
-    }
-    let _ = os.close(f)
-    let _ = os.unlink(path)
-    let k = cut(t[..n])
-    for a in 0..k { if said[a].size != 0 { while let Some(l) = first_of(t, a, k) { write(l) } } }
-}
-// What is said there. Gives how much that is.
-fn cut(t: []u8) -> usize {
-    var k: usize = 0
-    var i: usize = 0
-    while i < t.len && k < said.len {
-        let s = &mut said[k]
-        s.* = Said(i, 0, 0, 0)
-        while i < t.len && t[i] != '\n' {
-            if t[i] == 1 || t[i] == 2 { i += 1 }
-            if t[i] == ':' && s.name == 0 { s.name = i - s.from }
-            if s.name != 0 && s.line == 0 && t[i] >= '0' && t[i] <= '9' {
-                while t[i] >= '0' && t[i] <= '9' {
-                    s.line = s.line * 10 + u16(t[i]) - '0'
-                    i += 1
-                }
-            }
-            i += 1
-        }
-        i += 1
-        s.size = i - s.from
-        k += 1
-    }
-    return k
-}
-// The first line that is left of the file of a, which goes, and with it those that are the same.
-fn first_of(t: []u8, a: usize, k: usize) -> Option<[]u8> {
-    let file = t[said[a].from..said[a].from + said[a].name]
-    var best: Option<[]u8> = None
-    var line: u16 = 0xffff
-    for s in &said[a..k] {
-        if s.size != 0 && s.line < line && str.eq(t[s.from..s.from + s.name], file) {
-            best = Some(t[s.from..s.from + s.size])
-            line = s.line
-        }
-    }
-    let Some(l) = best else { return None }
-    for b in a..k {
-        let s = &mut said[b]
-        if s.size == l.len && str.eq(l, t[s.from..s.from + s.size]) { s.size = 0 }
-    }
-    return best
-}
-fn write(t: []u8) {
-    var j: usize = 0
-    while j != t.len {
-        if t[j] == 1 {
-            j += 1
-            con.write(str.from(why.texts[t[j] - 1]))
-        } else if t[j] == 2 {
-            // What had to come.
-            j += 1
-            if t[j] > 126 { con.write("something else") } else { print("'{t[j]:c}'") }
-        } else if t[j] >= 128 {
-            j += types.show(t[j..])
-            continue
-        } else { con.putc(t[j]) }
-        j += 1
-    }
-}
 fn main(args: []mut *u8) -> u8 {
-    if args.len == 3 && str.starts(str.from(args[1]), "-") {
-        // What the next stage wants to say.
-        show(str.from(args[2]))
-        return 1
-    }
     if args.len < 4 {
         con.write("ku-lex OUT MAIN FOLDER...\n")
         return 1
@@ -388,6 +309,8 @@ fn main(args: []mut *u8) -> u8 {
     var k: usize = 3
     while k < args.len && !next.at(args, k) { k += 1 }
     lex.dirs = args[3..k]
+    oops.me = args[0]
+    oops.out = args[1]
     put.number(names.intern("prelude"))
     put.number(names.intern(str.from(args[2])))
     save.open(args[1], 0)

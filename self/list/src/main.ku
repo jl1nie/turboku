@@ -11,6 +11,10 @@
 // What is in there are the functions, texts and variables of the program. Routines in assembly,
 // and the library when it was made ahead, are only named: where they come is not known yet, so
 // their addresses are "...." among the bytes.
+//
+//     ku-list -e SAID
+//
+// shows the mistakes that a stage found.
 use con
 use os
 use mem
@@ -22,6 +26,7 @@ use line
 use syms
 use code
 use stops
+use said
 
 fn header(parts: *u8) -> u16 {
     files.open(&mut files.refs, str.from(parts))
@@ -32,6 +37,10 @@ fn header(parts: *u8) -> u16 {
     return n
 }
 fn main(args: []mut *u8) -> u8 {
+    if args.len == 3 && str.starts(str.from(args[1]), "-") {
+        said.show(str.from(args[2]))
+        return 1
+    }
     if args.len < 5 {
         con.write("ku-list TREE OUT PARTS NAME\n")
         return 1

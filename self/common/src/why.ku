@@ -1,5 +1,5 @@
-// What is said about mistakes. The texts are only in the first stage, which has room for them:
-// the others start it with the number.
+// What is said about mistakes. The texts are only in ku-list, which has room for them: the
+// stages that find mistakes start it with the number.
 pub const THE_FILE_OF: u8 = 0
 pub const EXPECTED_A_NAME: u8 = 1
 pub const EXPECTED_END_OF: u8 = 2

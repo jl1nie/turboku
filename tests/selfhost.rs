@@ -98,10 +98,10 @@ fn step_said(i: &Image, d: BTreeMap<String, Vec<u8>>, args: &[&str]) -> Result<(
     let said = String::from_utf8_lossy(&e.said).into_owned();
     if e.b != 0 { Err(said) } else { Ok((d, said)) }
 }
-/// What the next stages look for on the way: ku-lex shows the mistakes, and ku-decl looks how large
-/// ku-parse and ku-borrow are, whose memory lies behind them.
+/// What the stages look for on the way: ku-list shows the mistakes, and ku-decl looks how large ku-parse
+/// and ku-borrow are, whose memory lies behind them.
 fn beside(c: &Stages, d: &mut BTreeMap<String, Vec<u8>>, folder: &str) {
-    for (n, i) in [("ku-lex", &c.lex), ("ku-parse", &c.parse), ("ku-borrow", &c.borrow)] { d.insert(format!("{folder}{n}"), i.code.clone()); }
+    for (n, i) in [("ku-list", &c.list), ("ku-parse", &c.parse), ("ku-borrow", &c.borrow)] { d.insert(format!("{folder}{n}"), i.code.clone()); }
 }
 /// Compile files with a compiler for FUZIX: the program, or what it says.
 fn with(c: &Stages, files: &[(&str, &str)], level: u8) -> Result<Image, String> {
@@ -130,9 +130,9 @@ fn with_free(c: &Stages, files: &[(&str, &str)], level: u8) -> Result<(Image, Ve
         free.push((args[0], said.split(' ').next().unwrap().parse().map_err(|_| said.clone())?));
         Ok::<_, String>(d)
     };
-    let (mut d, said) = step_said(&c.lex, d, &["ku-lex", "out.j", files[0].0, "src", "lib"])?;
-    let first = said.split(' ').next().unwrap().parse().map_err(|_| said.clone())?;
     beside(c, &mut d, "");
+    let (d, said) = step_said(&c.lex, d, &["ku-lex", "out.j", files[0].0, "src", "lib"])?;
+    let first = said.split(' ').next().unwrap().parse().map_err(|_| said.clone())?;
     let d = stage(&c.decl, d, &["ku-decl", "out.j", "out.k0", "out.k"])?;
     let d = stage(&c.parse, d, &["ku-parse", "out.k0", "out.j", "out.kr", "out.k"])?;
     let d = stage(&c.borrow, d, &["ku-borrow", "out.kr", "out.j", "out.k0", "out.k"])?;
@@ -148,8 +148,8 @@ fn with_free(c: &Stages, files: &[(&str, &str)], level: u8) -> Result<(Image, Ve
 fn all_of_it(c: &Stages, files: &[(&str, &str)]) -> Result<(), String> {
     let mut d = compiler().1.clone();
     for (n, t) in files { d.insert(format!("src/{n}.ku"), t.as_bytes().to_vec()); }
-    let mut d = step(&c.lex, d, &["ku-lex", "out.j", "main", "src", "lib"])?;
     beside(c, &mut d, "");
+    let d = step(&c.lex, d, &["ku-lex", "out.j", "main", "src", "lib"])?;
     let d = step(&c.decl, d, &["ku-decl", "out.j", "out.k0", "out.k"])?;
     let d = step(&c.parse, d, &["ku-parse", "out.k0", "out.j", "out.kr", "out.k", "-c"])?;
     let d = step(&c.borrow, d, &["ku-borrow", "out.kr", "out.j", "out.k0", "out.k"])?;
@@ -380,8 +380,10 @@ fn listed(name: &str, files: &[(&str, &str)], level: u8) -> BTreeMap<String, Vec
     for (n, t) in files {
         d.insert(format!("src/{n}.ku"), t.as_bytes().to_vec());
     }
-    let mut d = step(&c.lex, d, &["ku-lex", "out.j", files[0].0, "src", "lib"]).unwrap();
-    beside(c, &mut d, "");    let d = step(&c.decl, d, &["ku-decl", "out.j", "out.k0", "out.k"]).unwrap();    let d = step(&c.parse, d, &["ku-parse", "out.k0", "out.j", "out.kr", "out.k"]).unwrap();
+    beside(c, &mut d, "");
+    let d = step(&c.lex, d, &["ku-lex", "out.j", files[0].0, "src", "lib"]).unwrap();
+    let d = step(&c.decl, d, &["ku-decl", "out.j", "out.k0", "out.k"]).unwrap();
+    let d = step(&c.parse, d, &["ku-parse", "out.k0", "out.j", "out.kr", "out.k"]).unwrap();
     let d = step(&c.borrow, d, &["ku-borrow", "out.kr", "out.j", "out.k0", "out.k"]).unwrap();
     let d = step(&c.lower, d, &["ku-lower", "out.k0", "out.k", "-S"]).unwrap();
     let (d, k) = if level > 0 { (step(&c.opt, d, &["ku-opt", "out.k", "out.k3"]).unwrap(), "out.k3") } else { (d, "out.k") };
@@ -1830,8 +1832,10 @@ fn mistakes_that_are_found_at_the_end() {
         let mut d = compiler().1.clone();
         d.insert("src/main.ku".into(), main.into());
         d.insert("src/far.ku".into(), many(n, "f1()").into());
-        let mut d = step(&c.lex, d, &["ku-lex", "out.j", "main", "src", "lib"]).unwrap();
-        beside(c, &mut d, "");        let d = step(&c.decl, d, &["ku-decl", "out.j", "out.k0", "out.k"]).unwrap();        let d = step(&c.parse, d, &["ku-parse", "out.k0", "out.j", "out.kr", "out.k"]).unwrap();
+        beside(c, &mut d, "");
+        let d = step(&c.lex, d, &["ku-lex", "out.j", "main", "src", "lib"]).unwrap();
+        let d = step(&c.decl, d, &["ku-decl", "out.j", "out.k0", "out.k"]).unwrap();
+        let d = step(&c.parse, d, &["ku-parse", "out.k0", "out.j", "out.kr", "out.k"]).unwrap();
         let d = step(&c.borrow, d, &["ku-borrow", "out.kr", "out.j", "out.k0", "out.k"]).unwrap();
         assert!(!d.contains_key("out.kr"))
     }
