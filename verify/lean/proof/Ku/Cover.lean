@@ -46,13 +46,15 @@ def value (D : Defs) (H : Bool) : Nat → Val → Ty → Bool
   | _, .none, _ => H
   | _, .int _, t | _, .junk, t => isNum t
   | _, .ref 0 [] _ (some (0, 0)) _ false, .slice .. => true
-  | d + 1, .tup l, .arr _ u => l.all fun v => value D H d v u
+  | d + 1, .tup l, .arr n u => l.length == n && l.all fun v => value D H d v u
   | d + 1, .tup l, .struct i a => l.length == (D.fields i a).length && (l.zip (D.fields i a)).all fun (v, t) => value D H d v t
-  | d + 1, .list l n, .list _ u => n ≤ l.length && l.all fun v => value D H d v u
+  | d + 1, .list l n, .list m u => l.length == m && n ≤ l.length && l.all fun v => value D H d v u
   | d + 1, .alt n l, .enum i a => match (D.variants i a)[n]? with | some ts => l.length == ts.length && (l.zip ts).all fun (v, t) => value D H d v t | none => false
   | _, _, _ => false
 /-- What is there if nobody asked: only numbers may be anything. -/
 def rawOk (D : Defs) (raw : Option Shp) (t : Ty) : Bool := match raw with | none => true | some z => value D false 60 z.junk t
+/-- Another variant of it is another thing: not all that is in it is numbers. What is in an enum of numbers is taken for what is asked for. -/
+def hard (D : Defs) (i : Nat) (a : List Ty) : Bool := (D.variants i a).any (!·.isEmpty) && !(D.variants i a).flatten.all (D.numbers Defs.deep)
 /-- One step into a type. A field of an enum, without a word of which variant, is there only in a node; one of a variant that nobody
 asked for has to be a number. -/
 def tySel (D : Defs) : Ty → Sel → Option Ty
@@ -63,7 +65,7 @@ def tySel (D : Defs) : Ty → Sel → Option Ty
     | none => none
   | .arr _ t, .idx _ | .list _ t, .idx _ => some t
   | .enum i a, .in_ t n raw => match ((D.variants i a)[t]?).bind (·[n]?) with
-    | some u => if rawOk D raw u then some u else none
+    | some u => if rawOk D raw u && (raw.isSome || hard D i a) then some u else none
     | none => none
   | _, _ => none
 def tyAt (D : Defs) : Ty → List Sel → Option Ty
@@ -160,8 +162,8 @@ def codesL : List Val → List (Nat × List (Nat × Nat))
 end
 /-- This reference is told by this loan. -/
 def Tells (a : Loan) (r : Ref) : Prop := Is g ρ st a.loc r.o ∧ (One a.loc → Along g.S.D r.s.isSome (g.T r.o).ty a.way r.way)
-/-- There is something where it leads. -/
-def Leads (r : Ref) : Prop := ∃ v, st.read { o := r.o, way := r.way } = .ok v ∧ v ≠ .none ∧ ∀ i n, r.s = some (i, n) → ∃ k, count v = .ok k ∧ i + n ≤ k
+/-- There is something where it leads; of a slice: each of its elements, also those of a list that do not count any more. -/
+def Leads (r : Ref) : Prop := ∃ v, st.read { o := r.o, way := r.way } = .ok v ∧ v ≠ .none ∧ ∀ i n, r.s = some (i, n) → ∀ j, j < n → ∃ y, v.sel (.idx (i + j)) = .ok y ∧ y ≠ .none
 /-- By nodes alone it goes on to there. -/
 inductive Reach : Ref → Ref → Prop
   | here : Reach r r

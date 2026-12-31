@@ -112,8 +112,8 @@ theorem owned_fits (h : Fit_ S T v t) (hw : w ∈ v.owned) : ∃ t, Fit_ S T w t
     obtain ⟨v, h3, h4⟩ := owned_all hw; obtain ⟨n, h5⟩ := List.getElem?_of_mem h3
     have hlt := (List.getElem?_eq_some_iff.mp h5).1
     exact ih n v _ h5 (List.getElem?_eq_getElem (by rw [← h1]; exact hlt)) h4
-  | arr h ih => obtain ⟨v, h3, h4⟩ := owned_all hw; exact ih v h3 h4
-  | list h1 h2 ih =>
+  | arr _ h ih => obtain ⟨v, h3, h4⟩ := owned_all hw; exact ih v h3 h4
+  | list _ h1 h2 ih =>
     obtain ⟨v, h3, h4⟩ := owned_all hw; obtain ⟨n, h5⟩ := List.getElem?_of_mem h3
     exact ih n v (.inl fun e => by subst e; simp [Val.owned] at h4) h5 h4
   | alt h0 h1 h2 ih =>
@@ -317,8 +317,8 @@ theorem ev_ends (hr : Keeps S pr seen rest) (hn : Next pr seen k e) (hs : Shape.
       dsimp only; split
       · refine .ite (fun hc => .bind fun s3 h4 => done (k2.write ha.at_ ?_ h4)) fun _ => .stop
         cases hv with
-        | list h5 h6 =>
-          refine .list (by omega) fun i v _ h7 => ?_
+        | list hn h5 h6 =>
+          refine .list hn (by omega) fun i v _ h7 => ?_
           · by_cases hv : v = .none
             · subst hv; exact .none rfl
             · exact h6 i v (.inl hv) h7

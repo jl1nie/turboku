@@ -23,7 +23,7 @@ def place (S : World) (k : Nat) (p : Place) : Option (Ty × Bool × Bool) := (ro
 def num (S : World) (k : Nat) : NumE → Bool
   | .any | .lit _ => true
   | .at_ p => match place S k p with | some (t, false, _) => isNum t | _ => false
-  | .len p => match place S k p with | some (_, true, _) | some (.slice .., _) | some (.arr .., _) | some (.list .., _) => true | _ => false
+  | .len p => match place S k p with | some (.slice .., _) | some (.arr .., _) | some (.list .., _) => true | _ => false
   | .bin _ a b => num S k a && num S k b
   | .cut _ _ a => num S k a
 def part (S : World) (k : Nat) (t : Ty) : Part → Bool
@@ -46,12 +46,12 @@ def parts (S : World) (k : Nat) : List Ty → List Part → Bool
 /-- What a struct, or this variant of an enum, is made of. -/
 def fields (S : World) : Ty → Option (List Ty) | .struct i a => some (S.D.fields i a) | _ => none
 def variant (S : World) (n : Nat) : Ty → Option (List Ty) | .enum i a => (S.D.variants i a)[n]? | _ => none
-def element : Ty → Option Ty | .arr _ u => some u | _ => none
-def listed : Ty → Option Ty | .list _ u => some u | _ => none
+def element : Ty → Option (Nat × Ty) | .arr n u => some (n, u) | _ => none
+def listed : Ty → Option (Nat × Ty) | .list n u => some (n, u) | _ => none
 def make (S : World) (k : Nat) (t : Ty) (how : Make) (l : List Part) : Bool := match how with
   | .same => match l with | [p] => part S k t p | _ => false
-  | .tup => match fields S t, element t with | some ts, _ => parts S k ts l | none, some u => l.all (part S k u) | none, none => false
-  | .empty _ => match listed t with | some u => l.all (part S k .u8) && (!l.isEmpty || isNum u) | none => false
+  | .tup => match fields S t, element t with | some ts, _ => parts S k ts l | none, some (n, u) => l.length == n && l.all (part S k u) | none, none => false
+  | .empty room => match listed t with | some (n, u) => room == n && l.all (part S k .u8) && (!l.isEmpty || isNum u) | none => false
   | .alt n => match variant S n t with | some ts => parts S k ts l | none => false
   | .wrap n => match variant S n t, variant S (1 - n) t, l with | some [u], some [], [p] => part S k u p | _, _, _ => false
   | .own j => sameL (S.params j) [t] && match fields S t with | some ts => parts S k ts l | none => false

@@ -16,8 +16,10 @@ inductive Fits (S : World) (H : Bool) (T : Objs) : Val → Ty → Prop
   -- what cleans it up takes one of these
   | own {l : List Val} {i k : Nat} {a : List Ty} : S.params k = [.struct i a] → l.length = (S.D.fields i a).length → (∀ (n : Nat) v t, l[n]? = some v → (S.D.fields i a)[n]? = some t → Fits S H T v t) → Fits S H T (.own k l) (.struct i a)
   | mark {i k x s : Nat} {a : List Ty} : (Mean.isMark S.D (.struct i a)).isSome = true → Fits S H T (.mark k x s) (.struct i a)
-  | arr {l : List Val} {t : Ty} {n : Nat} : (∀ v ∈ l, Fits S H T v t) → Fits S H T (.tup l) (.arr n t)
-  | list {l : List Val} {t : Ty} {n k : Nat} : k ≤ l.length → (∀ (i : Nat) v, v ≠ .none ∨ i < k → l[i]? = some v → Fits S H T v t) → Fits S H T (.list l k) (.list n t)
+  -- all places are there, as many as the type says
+  | arr {l : List Val} {t : Ty} {n : Nat} : l.length = n → (∀ v ∈ l, Fits S H T v t) → Fits S H T (.tup l) (.arr n t)
+  -- places that do not count may be empty, but not where numbers are
+  | list {l : List Val} {t : Ty} {n k : Nat} : l.length = n → k ≤ l.length → (∀ (i : Nat) v, v ≠ .none ∨ i < k ∨ S.D.numbers Defs.deep t = true → l[i]? = some v → Fits S H T v t) → Fits S H T (.list l k) (.list n t)
   | alt {l : List Val} {i tag : Nat} {a ts : List Ty} : (S.D.variants i a)[tag]? = some ts → l.length = ts.length → (∀ (n : Nat) v t, l[n]? = some v → ts[n]? = some t → Fits S H T v t) → Fits S H T (.alt tag l) (.enum i a)
   | lent : o < T.n → tyAt S.D (T o).ty w = some t → (m = true → wr = true) → ((T o).text = true → wr = false ∧ t = .u8) → Fits S H T (.ref o w wr none b false) (.lent t m)
   | shared : o < T.n → (T o).ty = t → (T o).node = true → Fits S H T (.ref o [] wr none b true) (.ref t)
@@ -53,11 +55,11 @@ theorem value_fits {H K : Bool} (h : value S.D H d v t = true) (hk : H = true �
     | junk => simp only [value] at h; exact .junk (num_or h)
     | tup l =>
       cases t <;> simp only [value] at h <;> try simp at h
-      · exact .arr fun v hv => ih (by simpa using h v hv)
+      · exact .arr h.1 fun v hv => ih (by simpa using h.2 v hv)
       · exact .tup h.1 fun n v t h1 h2 => ih (h.2 _ _ (zip_get h1 h2))
     | list l n =>
       cases t <;> simp only [value] at h <;> try simp at h
-      exact .list h.1 fun i v _ h2 => ih (h.2 v (List.mem_of_getElem? h2))
+      exact .list h.1.1 h.1.2 fun i v _ h2 => ih (h.2 v (List.mem_of_getElem? h2))
     | alt n l =>
       cases t <;> simp only [value] at h <;> try simp at h
       split at h
@@ -82,15 +84,15 @@ theorem sel_fits {H : Bool} (h : Fits S H T v t) (hs : tySel S.D t s = some u) (
     cases s <;> simp only [tySel, Val.sel] at hs he <;> try simp at hs
     exact .inr (h _ _ _ (nth_ok he) hs.2)
   | mark => simp [Val.sel] at he
-  | arr h =>
+  | arr _ h =>
     cases s <;> simp only [tySel, Val.sel] at hs he <;> try simp at hs
     subst hs; exact .inr (h _ (List.mem_of_getElem? (nth_ok he)))
-  | @list l _ _ c hk h =>
+  | @list l _ _ c _ hk h =>
     cases s <;> simp only [tySel, Val.sel] at hs he <;> try simp at hs
     subst hs
     rename_i i
     by_cases hx : x ≠ .none ∨ i < c
-    · exact .inr (h _ _ hx (nth_ok he))
+    · exact .inr (h _ _ (hx.imp id .inl) (nth_ok he))
     · simp only [not_or, Classical.not_not] at hx; exact .inl ⟨hx.1, _, _, _, rfl, rfl, by omega⟩
   | alt ht hl h =>
     cases s with
@@ -110,7 +112,7 @@ theorem sel_fits {H : Bool} (h : Fits S H T v t) (hs : tySel S.D t s = some u) (
           · rename_i e; subst e; rw [ht] at h1; exact .inr (h _ _ _ (nth_ok he) h1)
           · cases raw with
             | none => simp at he
-            | some z => simp only [Got.ok.injEq] at he; subst he; exact .inr (value_fits hr fun e => by simp at e)
+            | some z => simp only [Got.ok.injEq] at he; subst he; exact .inr (value_fits (by simp only [Bool.and_eq_true] at hr; exact hr.1) fun e => by simp at e)
         · simp at hs
   | lent => simp [Val.sel] at he
   | shared => simp [Val.sel] at he
@@ -144,7 +146,7 @@ theorem nth_in {l : List Val} (h : n < l.length) (w : Why) : ∃ x, nth l n w = 
 structure Typed (S : World) (T : Objs) (st : St) : Prop where
   fits : ∀ o b, st.objs[o]? = some b → b.val = .none ∨ Fits S false T b.val (T o).ty
   node : ∀ o b, st.objs[o]? = some b → ((T o).node = true ↔ b.arena.isSome = true)
-  text : ∀ o b, st.objs[o]? = some b → (T o).text = true → (T o).ty = .arr 0 .u8
+  text : ∀ o b, st.objs[o]? = some b → (T o).text = true → ∃ n, (T o).ty = .arr n .u8
 /-- Nothing in memory is another one now; what nobody knows was asked for, and who saw what. -/
 structure Same (st st' : St) : Prop where
   objs : st'.objs = st.objs
@@ -213,7 +215,7 @@ def stepTy (D : Defs) : Ty × Bool → Step → Option (Ty × Bool)
 def Here (S : World) (T : Objs) (st : St) (a : Base.At) (t : Ty) (bare : Bool) : Prop :=
   ∃ v, st.read a = .ok v ∧ v ≠ .none ∧ match bare, a.s with
     | false, none => tyAt S.D (T a.o).ty a.way = some t ∧ Fits S false T v t
-    | true, some (i, k) => ∃ n, (tyAt S.D (T a.o).ty a.way = some (.arr n t) ∧ Fits S false T v (.arr n t) ∨ tyAt S.D (T a.o).ty a.way = some (.list n t) ∧ Fits S false T v (.list n t)) ∧ ∃ m, count v = .ok m ∧ i + k ≤ m
+    | true, some (i, k) => ∃ n, (tyAt S.D (T a.o).ty a.way = some (.arr n t) ∧ Fits S false T v (.arr n t) ∨ tyAt S.D (T a.o).ty a.way = some (.list n t) ∧ Fits S false T v (.list n t)) ∧ ∀ j, j < k → ∃ y, v.sel (.idx (i + j)) = .ok y ∧ y ≠ .none
     | _, _ => False
 theorem tyAt_app : tyAt S.D t (l ++ k) = (tyAt S.D t l).bind (tyAt S.D · k) := by
   induction l generalizing t with
@@ -298,13 +300,13 @@ theorem goes_elem (h : Here S T st a t bare) (hs : stepTy S.D (t, bare) (.elem i
       intro l m w ht hf k hk
       obtain ⟨x, hx⟩ := nth_in hk .outside
       refine ⟨x, hx, ?_, by rw [tyAt_app, ht]; rfl⟩
-      cases hf with | arr h => exact h _ (List.mem_of_getElem? (nth_ok hx))
+      cases hf with | arr _ h => exact h _ (List.mem_of_getElem? (nth_ok hx))
     have lst : ∀ (l : List Val) c m w, tyAt S.D (T a.o).ty a.way = some (.list m w) → Fits S false T (.list l c) (.list m w) → ∀ k, k < c → ∃ x, (Val.list l c).sel (.idx k) = .ok x ∧ Fits S false T x w ∧ tyAt S.D (T a.o).ty (a.way ++ [.idx k]) = some w := by
       intro l c m w ht hf k hk
       cases hf with
-      | list hc h =>
+      | list _ hc h =>
         obtain ⟨x, hx⟩ := nth_in (l := l) (n := k) (by omega) .outside
-        exact ⟨x, hx, h _ _ (.inr hk) (nth_ok hx), by rw [tyAt_app, ht]; rfl⟩
+        exact ⟨x, hx, h _ _ (.inr (.inl hk)) (nth_ok hx), by rw [tyAt_app, ht]; rfl⟩
     cases bare with
     | true =>
       have hu : u = t ∧ b = false := by cases i <;> simp_all [stepTy]
@@ -314,18 +316,19 @@ theorem goes_elem (h : Here S T st a t bare) (hs : stepTy S.D (t, bare) (.elem i
       | some s =>
         obtain ⟨f, n⟩ := s
         rw [hs'] at h1
-        obtain ⟨m, h2, c, hc, hle⟩ := h1
+        obtain ⟨m, h2, hc⟩ := h1
         refine ⟨f, n, rfl, rfl, fun k hk => ?_⟩
+        obtain ⟨x, hx, hn⟩ := hc k hk
         rcases h2 with ⟨ht, hf⟩ | ⟨ht, hf⟩
         · cases hf with
         | none e => simp at e
-          | arr h => simp only [count, Got.ok.injEq] at hc; exact arr _ _ _ ht (.arr h) _ (by omega)
+          | arr _ h => exact ⟨x, hx, h _ (List.mem_of_getElem? (nth_ok hx)), by rw [tyAt_app, ht]; rfl⟩
           | int h => rcases h with h | h | h <;> simp [Ty.int] at h
           | junk h => rcases h with h | h | h <;> simp [Ty.int] at h
           | code h => rcases h with h | h <;> cases h
         · cases hf with
         | none e => simp at e
-          | list hc' h => simp only [count, Got.ok.injEq] at hc; exact lst _ _ _ _ ht (.list hc' h) _ (by omega)
+          | list _ _ h => exact ⟨x, hx, h _ _ (.inl hn) (nth_ok hx), by rw [tyAt_app, ht]; rfl⟩
           | int h => rcases h with h | h | h <;> simp [Ty.int] at h
           | junk h => rcases h with h | h | h <;> simp [Ty.int] at h
           | code h => rcases h with h | h <;> cases h
@@ -338,13 +341,13 @@ theorem goes_elem (h : Here S T st a t bare) (hs : stepTy S.D (t, bare) (.elem i
         obtain ⟨rfl, m, rfl | rfl⟩ := hu
         · cases h1.2 with
         | none e => simp at e
-          | arr h => exact ⟨0, _, rfl, rfl, fun k hk => by rw [Nat.zero_add]; exact arr _ _ _ h1.1 (.arr h) _ hk⟩
+          | arr hn h => exact ⟨0, _, rfl, rfl, fun k hk => by rw [Nat.zero_add]; exact arr _ _ _ h1.1 (.arr hn h) _ hk⟩
           | int h => rcases h with h | h | h <;> simp [Ty.int] at h
           | junk h => rcases h with h | h | h <;> simp [Ty.int] at h
           | code h => rcases h with h | h <;> cases h
         · cases h1.2 with
         | none e => simp at e
-          | list hc h => exact ⟨0, _, rfl, rfl, fun k hk => by rw [Nat.zero_add]; exact lst _ _ _ _ h1.1 (.list hc h) _ hk⟩
+          | list hn hc h => exact ⟨0, _, rfl, rfl, fun k hk => by rw [Nat.zero_add]; exact lst _ _ _ _ h1.1 (.list hn hc h) _ hk⟩
           | int h => rcases h with h | h | h <;> simp [Ty.int] at h
           | junk h => rcases h with h | h | h <;> simp [Ty.int] at h
           | code h => rcases h with h | h <;> cases h
@@ -447,7 +450,7 @@ theorem goes_to (ht : Typed S T st) (h : Here S T st a t false) (hs : stepTy S.D
       intro e
       refine ⟨?_, by cases m' <;> simp_all [Judge.Ty.mut_]⟩
       obtain ⟨c, hc, _, _⟩ := read_get hx
-      have := ht.text _ c hc e
+      obtain ⟨_, this⟩ := ht.text _ c hc e
       rw [this] at h2
       cases w' with
       | nil => rcases h2 with h2 | h2 <;> simp [tyAt] at h2; exact h2.2.symm
@@ -503,4 +506,8 @@ theorem goes_in (h : Here S T st a t false) (hs : stepTy S.D (t, false) (.in_ i 
     · cases e
     · exact h
   exact ⟨x, read_app (a := a) hv (by simp only [Val.get, hx]; rfl), hf.some, by rw [tyAt_app, h1.1]; simp only [Option.bind, tyAt, hu], hf⟩
+/-- The type of a place, one step after the other. -/
+def wayTy (D : Defs) : Ty × Bool → List Step → Option (Ty × Bool)
+  | q, [] => some q
+  | q, s :: l => (stepTy D q s).bind (wayTy D · l)
 end Ku.Cover

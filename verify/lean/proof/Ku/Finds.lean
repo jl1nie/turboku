@@ -155,9 +155,9 @@ theorem tri_looks : Tri c (fun w => w.f = f) (looks l) (fun _ w => w.f = f ∧ C
   | glob g => exact by_get fun k => tri_ite (fun _ => tri_tell fun w h => h.2) fun _ => tri_pure fun w h => h.2
   | _ => exact tri_pure fun _ h => h
 theorem by_behind {k : List Nat → J β} (h : Tri c P (k (((c.t.gets.getD c.me []).lookup (FUNS x)).getD [])) Z) : Tri c P (behind x >>= k) Z := ⟨h.mono, h.spec⟩
-theorem text_refs {s : World} (h : Fits s false T v (.arr 0 .u8)) : refs v = [] := by
+theorem text_refs {s : World} (h : Fits s false T v (.arr n .u8)) : refs v = [] := by
   cases h with
-  | arr h =>
+  | arr _ h =>
     simp only [refs]
     cases e : refsL _ with
     | nil => rfl
@@ -222,7 +222,7 @@ theorem tri_inLoc (ht : Typ c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f)
     have : refs b.val = [] := by
       rcases ht.typed.fits o b ho with e | e
       · rw [e]; rfl
-      · rw [ht.typed.text o b ho hi] at e; exact text_refs e
+      · obtain ⟨_, h9⟩ := ht.typed.text o b ho hi; rw [h9] at e; exact text_refs e
     rw [this] at hk; simp at hk
   | raw => exact hi.elim
 theorem tri_inLoc_f : Tri c (fun w => w.f = f) (inLoc l) fun _ w => w.f = f := by
@@ -458,10 +458,6 @@ theorem Same.typ (h : Same st st') (ht : Typ c g ρ st) : Typ c g ρ st' := by
 theorem Same.tab (h : Same st st') (ht : Tab c g ρ st) : Tab c g ρ st' := by
   have hl : ∀ l v, Lies g ρ st' l v ↔ Lies g ρ st l v := by intro l v; simp only [Lies, h.is, h.objs]
   exact ⟨by simp only [hl, Tells, h.is]; exact ht.globs, by simp only [hl, Tells, h.is]; exact ht.nodes, ht.only⟩
-/-- What the types say of the rest of the way. -/
-def wayTy (D : Defs) : Ty × Bool → List Step → Option (Ty × Bool)
-  | q, [] => some q
-  | q, s :: l => (stepTy D q s).bind (wayTy D · l)
 /-- There is no element where nothing is. -/
 theorem step_zero {names : Bool} (ht : Typ c g ρ st) (hc : Cov g ρ st f) (h : Zero a) (hs : stepTy g.S.D (t, true) s = some (u, b')) (hi : ∀ i, s = .elem i → okIdx c i) :
     Tri c (fun w => w.f = f) (stepOn p names k r s) fun r' w => w.f = f ∧ Both g ρ st a s r' u b' := by

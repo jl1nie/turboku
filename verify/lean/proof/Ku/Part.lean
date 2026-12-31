@@ -51,7 +51,7 @@ theorem Grows.on (h : Same st s1) (k : Grows S T s1 st' P) : Grows S T st st' P 
   obtain ⟨U, h1, h2, h3, h4⟩ := k; exact ⟨U, h1, h2, h3.trans h.asked, h4⟩
 theorem Grows.off (k : Grows S T st s1 P) (h : Same s1 st') : Grows S T st st' P := by
   obtain ⟨U, h1, h2, h3, h4⟩ := k; exact ⟨U, h1, h.mem h2, h.asked.trans h3, h4⟩
-theorem grows_push (hm : Mem S T st) (i : Is_) (h1 : Fit_ S (T.push i) b.val i.ty) (h2 : i.node = true ↔ b.arena.isSome = true) (h3 : i.text = true → i.ty = .arr 0 .u8 ∧ i.node = false) (h4 : st'.objs = st.objs ++ [b]) (h5 : st'.asked = st.asked)
+theorem grows_push (hm : Mem S T st) (i : Is_) (h1 : Fit_ S (T.push i) b.val i.ty) (h2 : i.node = true ↔ b.arena.isSome = true) (h3 : i.text = true → (∃ n, i.ty = .arr n .u8) ∧ i.node = false) (h4 : st'.objs = st.objs ++ [b]) (h5 : st'.asked = st.asked)
     (hp : ∀ U, U.n = T.n + 1 → U T.n = i → P U) : Grows S T st st' P := ⟨T.push i, Objs.le_push, mem_push hm h1 h2 h3 h4, h5, hp _ rfl (by show (if T.n = T.n then i else T T.n) = i; rw [ite_eq_left rfl])⟩
 /-- What is lent from there. -/
 theorem lent_fits (ha : AdrM S T a (u, b, m)) (hw : (m || !w) = true) (hb : b = false) : Fit_ S T (.ref a.o a.way w a.s born false) (.lent u w) := by
@@ -80,9 +80,16 @@ theorem part_keeps {p : Part} (hm : Mem S T st) (he : EnvT S T k ρ) (hg : GlobT
   cases p with
   | num e =>
     simp only [Shape.part, Bool.and_eq_true] at h
-    simp only [Part.make, bind] at ok
-    obtain ⟨⟨n, s1⟩, h1, ok⟩ := Got.bind_ok ok; simp only [Got.ok.injEq, Prod.mk.injEq] at ok; obtain ⟨rfl, rfl⟩ := ok
-    exact .same (eval_same h1) hm (isNum_fits h.1)
+    unfold Part.make at ok; split at ok
+    · simp only [bind] at ok
+      obtain ⟨⟨a, s1⟩, h1, ok⟩ := Got.bind_ok ok; obtain ⟨w, _, ok⟩ := Got.bind_ok ok; obtain ⟨⟨n, s2⟩, h2, ok⟩ := Got.bind_ok ok
+      simp only [Got.ok.injEq, Prod.mk.injEq] at ok; obtain ⟨rfl, rfl⟩ := ok
+      exact .same (((find_same h1).trans (num_same h2)).trans same_saw) hm (isNum_fits h.1)
+    all_goals first
+      | (rename_i e; cases e; done)
+      | (rename_i e; injection e with e; subst e; simp only [bind] at ok
+         obtain ⟨⟨n, s1⟩, h1, ok⟩ := Got.bind_ok ok; simp only [Got.ok.injEq, Prod.mk.injEq] at ok; obtain ⟨rfl, rfl⟩ := ok
+         exact .same (eval_same h1) hm (isNum_fits h.1))
   | take p mv =>
     simp only [Shape.part] at h; split at h
     · rename_i u m hq
@@ -147,11 +154,11 @@ theorem part_keeps {p : Part} (hm : Mem S T st) (he : EnvT S T k ρ) (hg : GlobT
       | rest => simp at h
   | text n =>
     simp only [Part.make, Got.ok.injEq, Prod.mk.injEq] at ok; obtain ⟨rfl, rfl⟩ := ok
-    refine grows_push hm ⟨.arr 0 .u8, false, true⟩ (.arr fun v hv => ?_) (by simp) (by simp) rfl rfl fun U h1 h2 => ?_
+    refine grows_push hm ⟨.arr n .u8, false, true⟩ (.arr List.length_replicate fun v hv => ?_) (by simp) (by simp) rfl rfl fun U h1 h2 => ?_
     · rw [(List.mem_replicate.mp hv).2]; exact .junk (.inl rfl)
     · rw [hm.size]
       refine gives_fits ?_ h
-      exact .slice (by omega) (n := 0) (.inl (by rw [h2]; rfl)) (by simp) (by simp)
+      exact .slice (by omega) (n := n) (.inl (by rw [h2]; rfl)) (by simp) (by simp)
   | new =>
     simp only [Shape.part] at h; split at h
     · rename_i t
@@ -215,8 +222,8 @@ theorem make_keeps {l : List Part} (hm : Mem S T st) (he : EnvT S T k ρ) (hg : 
     simp only [Shape.make] at h; split at h
     · rename_i ts e; cases t <;> simp [Shape.fields] at e; subst e
       exact go _ h fun U _ hf => .tup hf.1 hf.2
-    · rename_i u _ e; cases t <;> simp [Shape.element] at e; subst e
-      refine go _ (all_parts h) fun U _ hf => .arr fun v hv => ?_
+    · rename_i n u _ e; cases t <;> simp [Shape.element] at e; obtain ⟨rfl, rfl⟩ := e; simp only [Bool.and_eq_true, beq_iff_eq] at h
+      refine go _ (all_parts h.2) fun U _ hf => .arr (by rw [hf.1, List.length_replicate]; exact h.1) fun v hv => ?_
       obtain ⟨n, hn⟩ := List.getElem?_of_mem hv
       have hlt := (List.getElem?_eq_some_iff.mp hn).1
       exact hf.2 n v _ hn (by rw [List.getElem?_replicate, ite_eq_left (by rw [← List.length_replicate (n := l.length), ← hf.1]; exact hlt)])
@@ -224,9 +231,9 @@ theorem make_keeps {l : List Part} (hm : Mem S T st) (he : EnvT S T k ρ) (hg : 
   | empty room =>
     cases hb
     simp only [Shape.make] at h; split at h
-    · rename_i u e; cases t <;> simp [Shape.listed] at e; subst e
-      simp only [Bool.and_eq_true, Bool.or_eq_true] at h
-      refine go _ (all_parts h.1) fun U _ hf => .list (Nat.zero_le _) fun i v _ hv => ?_
+    · rename_i n u e; cases t <;> simp [Shape.listed] at e; obtain ⟨rfl, rfl⟩ := e
+      simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at h
+      refine go _ (all_parts h.1.2) fun U _ hf => .list (by rw [List.length_replicate]; exact h.1.1) (Nat.zero_le _) fun i v _ hv => ?_
       rw [(List.mem_replicate.mp (List.mem_of_getElem? hv)).2]
       split
       · rename_i he
@@ -234,7 +241,7 @@ theorem make_keeps {l : List Part} (hm : Mem S T st) (he : EnvT S T k ρ) (hg : 
         subst h0
         have h1 := hf.1; simp at h1
         have : l = [] := List.eq_nil_of_length_eq_zero (by omega)
-        subst this; simp at h; exact .junk (num_or h)
+        subst this; simp at h; exact .junk (num_or h.2)
       · exact .none rfl
     · simp at h
   | alt n =>
