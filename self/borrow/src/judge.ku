@@ -270,22 +270,24 @@ fn apart(a: Option<ref event.Way>, b: Option<ref event.Way>) -> bool {
 struct Row { n: u8, all: []mut event.Loan }
 var mine: Row
 var theirs: Row
-fn loan(to: &mut Row, of: event.Root, part: u8, change: bool, at: u16, way: Option<ref event.Way>) {
+fn loan(to: &mut Row, of: event.Root, part: u8, how: u8, at: u16, way: Option<ref event.Way>) {
     for l in &to.all[..to.n] {
-        if l.part == part && l.way == way && event.same(l.of, of) {
-            l.change = l.change || change
+        if l.part == part && l.way == way && l.how & event.INNER == how & event.INNER && event.same(l.of, of) {
+            l.how |= how
             return
         }
     }
     if to.n == event.LOANS { say.bad("a value leads to too many places") }
-    to.all[to.n] = event.Loan(of, part, change, at, way)
+    to.all[to.n] = event.Loan(of, part, how, at, way)
     to.n += 1
 }
 var steps: []mut event.Step
 // The first n of them are there. What is made of more than one is looked at once.
-fn more_steps(n: u8, from: Option<ref event.Edge>, how: u8, way: Option<ref event.Way>) -> u8 {
+fn more_steps(n: u8, e: ref event.Ev, how_: u8, way: Option<ref event.Way>) -> u8 {
     var k = n
-    for p in from.follow(|p| p.next) {
+    for p in e.from.follow(|p| p.next) {
+        let f = in_it(e, p.at)
+        let how = if f & event.INNER != 0 { inner(how_) } else { how_ | f }
         var j: u8 = 0
         while j != k && (steps[j].at != p.at || steps[j].how != how || steps[j].way != way) { j += 1 }
         if j == k {
@@ -296,15 +298,32 @@ fn more_steps(n: u8, from: Option<ref event.Edge>, how: u8, way: Option<ref even
     }
     return k
 }
+// INNER if what comes from there is only in the value that this leads to, OUT if it was copied out of
+// what that leads to.
+fn in_it(e: ref event.Ev, at: u16) -> u8 {
+    var some: u8 = 0
+    if let Def(_, &d) = e && let Def(v, _) = all[at] {
+        for s in &d.srcs {
+            if let Value(w) = s.of && w == v {
+                if s.how & event.INNER == 0 { return s.how & event.OUT }
+                some = event.INNER
+            }
+        }
+    }
+    return some
+}
+fn inner(how: u8) -> u8 {
+    if how & event.OUT != 0 { return how }
+    return if how & 63 == event.WRITES { event.AS_IT_WAS | event.INNER } else { how | event.INNER }
+}
 // Of the value that is made at event i, or is in v when that is not where it is made.
 fn lent(to: &mut Row, x: &event.Src, how: u8, way: Option<ref event.Way>, line: u16) {
     match x.of {
-        Closure(id) => inside(id, &to, line, how == event.WRITES)
+        Closure(id) => inside(id, &to, line, how & 63 == event.WRITES)
         Value(_) | Room(_) | Held(_) | From(_) => {}
         _ => {
-            var c = x.how
-            if how != event.AS_IT_WAS { c = how }
-            loan(&to, x.of, x.part, c == event.WRITES, line, way)
+            let h = if x.how & event.INNER != 0 { inner(how) } else { how }
+            loan(&to, x.of, x.part, h & event.INNER | (if h & 63 == event.AS_IT_WAS { x.how } else { h }) & event.WRITES, line, way)
         }
     }
 }
@@ -329,10 +348,10 @@ fn sum(i: u16, to: &mut Row) {
         k += 1
         if let Def(v, d) = e {
             if let Some(l) = v.leads && l.id != 0 { way = through(l, way) }
-            if how == event.AS_IT_WAS { how = if k == 1 && d.how & 32 != 0 { event.LOOKS } else { d.how & 3 } }
+            if how & 63 == event.AS_IT_WAS { how = how & (event.INNER | event.OUT) | (if k == 1 && d.how & 32 != 0 { event.LOOKS } else { d.how & 3 }) }
             for x in &d.srcs { lent(&to, &x.*, how, way, e.line) }
         }
-        n = more_steps(n, e.from, how, way)
+        n = more_steps(n, e, how, way)
     }
 }
 // What a closure has. What it gives back may be written through.
@@ -342,11 +361,11 @@ fn inside(id: u16, to: &mut Row, at: u16, writes: bool) {
 fn one_of(u: ref event.Use, to: &mut Row, at: u16, writes: bool) {
     let v = u.v
     if let Some(l) = v.leads && !event.is_raw(l.to) {
-        loan(&to, l.to, l.part, u.change || writes, at, None)
+        loan(&to, l.to, l.part, u8(u.change || writes), at, None)
         return
     }
     let of = if v.flags & event.LENT != 0 && v.ty & 96 != 32 { event.Root.Behind(v) } else { event.Root.Local(v) }
-    loan(&to, of, 0, u.change || writes, at, None)
+    loan(&to, of, 0, u8(u.change || writes), at, None)
 }
 
 // ---- what comes across ----
@@ -441,7 +460,7 @@ fn meets(i: u16, e: ref event.Ev, v: ref event.Var) {
         At(a) => {
             if !after(i, v) { return }
             if event.is_via(a.of) { if by(a.of) != Some(v) { row(i, e, v, false, a.change) } } else if e.mask & mask != 0 {
-                let l = event.Loan(a.of, a.part, a.change, 0, None)
+                let l = event.Loan(a.of, a.part, u8(a.change), 0, None)
                 against(e, v, &l, a.change, None)
             }
         }
@@ -465,14 +484,18 @@ fn row(i: u16, e: ref event.Ev, v: ref event.Var, own_: bool, change: bool) {
     // What a pointer leads to is the place; with DEEP it is what a slice there leads to.
     var deep: u8 = 0
     var place = false
+    var outer_ = false
     if let At(a) = e {
         deep = a.part & event.DEEP
-        if deep == 0 { for l in &theirs.all[..theirs.n] { if l.part < event.DEEP { place = true } } }
+        if deep == 0 {
+            for l in &theirs.all[..theirs.n] { if l.part < event.DEEP { place = true } }
+            for l in &theirs.all[..theirs.n] { if l.how & event.INNER == 0 && !(place && l.part >= event.DEEP) { outer_ = true } }
+        }
     }
     for l in &theirs.all[..theirs.n] {
-        if place && l.part >= event.DEEP { continue }
+        if place && l.part >= event.DEEP || outer_ && l.how & (event.INNER | event.WRITES) == event.INNER { continue }
         l.part |= deep
-        against(e, v, &l.*, change || own_ && l.change, None)
+        against(e, v, &l.*, change || own_ && l.how & event.WRITES != 0, None)
     }
 }
 // What a closure changes may not be what something else in it looks at.
@@ -506,7 +529,7 @@ fn against(e: ref event.Ev, v: ref event.Var, o: &event.Loan, change: bool, by_:
     if let Behind(w) = o.of && w == v { return }
     if o.part == event.WITHIN { return }
     for l in &mine.all[..mine.n] {
-        if (change || l.change) && l.part != event.WITHIN && (o.part >= event.DEEP || l.part < event.DEEP) && (o.part & 127 == 0 || l.part & 127 == 0 || (o.part ^ l.part) & 127 == 0) && event.same(l.of, o.of) && !apart(o.way, l.way) {
+        if (change || l.how & event.WRITES != 0) && l.part != event.WITHIN && (o.part >= event.DEEP || l.part < event.DEEP) && (o.part & 127 == 0 || l.part & 127 == 0 || (o.part ^ l.part) & 127 == 0) && event.same(l.of, o.of) && !apart(o.way, l.way) {
             if kind != NONE && e.line >= line { return }
             // Who was made from another one does it in the name of that.
             var made_ = true
@@ -677,7 +700,7 @@ fn leads(i: usize, e: ref event.Ev, change: bool) {
     for l in &mine.all[..mine.n] {
         e.mask |= bit(l.of)
         var changes = change
-        if let Def(_, &mut d) = e && l.change {
+        if let Def(_, &mut d) = e && l.how & event.WRITES != 0 {
             d.how |= event.CHANGES
             changes = d.how & 16 == 0
         }

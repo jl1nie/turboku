@@ -131,6 +131,11 @@ pub const SEEN: u8 = 18         // the same, but nothing changes yet: it only lo
 // Of a variable that only looks: not even while it is used. What is done through it counts where it is
 // done, and what is copied out of it is as it was.
 pub const KEPT: u8 = 34
+// Of a part of a value that is an address: not where it leads, but what a value there has in it. Who
+// may change the value may not change that because of it.
+pub const INNER: u8 = 128
+// Of a part that was copied out of what a variable leads to: it has what was INNER there for its own.
+pub const OUT: u8 = 64
 
 pub const MOST: u8 = 120        // parts of a value, and steps on the way to where it comes from
 // The part of what a variable leads to, from the outside in: the pattern and where the value is in
@@ -143,7 +148,8 @@ pub struct Step { at: u16, how: u8, way: Option<ref Way> }
 
 // A place that a value leads to; the line is where it began to.
 pub const LOANS: u8 = 60        // of one value
-pub struct Loan { of: Root, part: u8, change: bool, line: u16, way: Option<ref Way> }
+// how: WRITES when it may be changed, and INNER.
+pub struct Loan { of: Root, part: u8, how: u8, line: u16, way: Option<ref Way> }
 
 pub enum Ev {
     line: u16

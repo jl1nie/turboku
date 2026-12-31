@@ -1994,3 +1994,53 @@ fn main() {
     let i = r.v
     print("{read(&r)} {i[0]}")
 }
+# 26.3 & で貸したものの中の読むだけのスライスが見る元は、変わったことにならない
+= 7 1 9
+struct S { n: u8, v: []u8 }
+fn set(s: &mut S) { s.n = 9 }
+fn main() {
+    var b: [2]u8
+    b[0] = 7
+    b[1] = 1
+    var s = S(1, b[..])
+    let k: []u8 = b[..]
+    set(&s)
+    print("{k[0]} {k[1]} {s.n}")
+}
+= 7 9 7
+struct S { n: u8, v: []u8 }
+fn main() {
+    var b: [2]u8
+    b[0] = 7
+    var a: [2]S
+    a[0].v = b[..]
+    let k = a[0].v
+    for p in &a { p.n = 9 }
+    let q = &a[1]
+    q.v = b[..1]
+    print("{k[0]} {a[0].n} {a[1].v[0]}")
+}
+# 26.3 貸したもの自身を見ていれば誤り
+! 9 borrow
+struct S { n: [2]u8, v: []u8 }
+fn set(s: &mut S) { s.n[0] = 9 }
+fn main() {
+    var b: [2]u8
+    var s: S
+    s.v = b[..]
+    let k = s.n[..]
+    print("{s.v.len}")
+    set(&s)
+    print("{k[0]}")
+}
+# 26.3 中の []mut が見る元は、変わったことになる
+! 7 borrow
+struct S { n: u8, v: []mut u8 }
+fn set(s: &mut S) { s.v[0] = 9 }
+fn main() {
+    var b: [2]u8
+    var s = S(1, b[..])
+    let k: []u8 = s.v
+    set(&s)
+    print("{k[0]}")
+}

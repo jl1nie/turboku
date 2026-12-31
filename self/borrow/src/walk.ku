@@ -522,9 +522,25 @@ fn moved(op: u8, t: u8) -> u8 {
     return t
 }
 var rich: bool                  // there are slices to write through in the place whose address it is
+// What is on the stack from there on is not the place, but what is in it.
+fn inner_from(from: u8) { for s in &stack[from..top] { s.how |= event.INNER } }
+fn in_it(from: u8) {
+    if from == top { return }
+    // What a pointer or slice itself has stands first.
+    match it.of {
+        Via(_) => {
+            if it.part >= event.DEEP { stack[from].how |= event.OUT }
+            inner_from(from + 1)
+        }
+        Behind(v) => inner_from(if v.ty & KIND == SLICE { from + 1 } else { from })
+        _ => inner_from(from)
+    }
+}
 // Of an address that somebody gets.
 fn taken(op: u8, t: u8) -> u8 {
+    let from = top
     moved(op, t)
+    in_it(from)
     if rich { through(&it, true) }
     return lend(t)
 }
@@ -604,7 +620,9 @@ fn lend(t: u8) -> u8 {
     source = LEND
     lent_in = None
     if let Via(v) = it.of {
+        let from = top
         touch(&it, false)
+        inner_from(from)
         if Some(v.of) != event.now {
             lent_in = Some(v)
             known()
@@ -662,6 +680,7 @@ fn cast(t: u8, part: u8, from: u8) {
         return
     }
     address(next)
+    in_it(from)
     offset = 0
     in_field(part)
     lend(t)
@@ -810,6 +829,7 @@ fn loaded(from: u8, op: u8, part: u8) -> u8 {
         return t
     }
     if views(t) && copied(from, &p, t) { return t }
+    if let Via(_) = p.of { for s in &stack[from..top] { s.how |= event.OUT } }
     return lying(from, t, &p, writes, own_)
 }
 // Neither a ref nor a copy of a view.
