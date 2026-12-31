@@ -104,7 +104,7 @@ fn what_a_file_is() {
     let s = r#"use os
 var s: os.Stat
 fn is(n: []u8) { match os.stat(n, &s) {
-  Ok(_) => print("{s.mode >> 12:x} {s.size}, ")
+  Ok(_) => print("{s.mode >> 12:X} {s.size}, ")
   Err(e) => print("E{e}, ") } }
 fn there(n: []u8) { print("{os.is_there(n)} {os.is_folder(n)}, ") }
 fn main() -> Result<u8, Error> {

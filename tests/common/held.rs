@@ -8,27 +8,27 @@ use std::collections::{BTreeMap, BTreeSet};
 const MORE: &str = "fn away(m: arena.Mark) { arena.back(m) }
 fn off(m: arena.Mark) {}
 fn on(n: u16, m: arena.Mark) { if n == 7 { arena.stay(m) } else { let k = m } }
-fn last(m: arena.Mark, n: ref Node) -> u16 { let v = n.v
+fn last(m: arena.Mark, n: Shared<Node>) -> u16 { let v = n.v
  arena.back(m)
  return v }
-fn last2(n: ref Node, m: arena.Mark) -> u16 { let v = n.v
+fn last2(n: Shared<Node>, m: arena.Mark) -> u16 { let v = n.v
  arena.back(m)
  return v }
 fn gone(m: arena.Mark) -> u16 { arena.back(m)
  return 1 }
-fn add(n: ref Node, k: u16) -> u16 { return n.v + k }
-fn same(n: ref Node) -> ref Node { return n }
-fn pick(a: ref Node, b: Option<ref Node>) -> ref Node { if let Some(x) = b && x.v > a.v { return x }
+fn add(n: Shared<Node>, k: u16) -> u16 { return n.v + k }
+fn same(n: Shared<Node>) -> Shared<Node> { return n }
+fn pick(a: Shared<Node>, b: Option<Shared<Node>>) -> Shared<Node> { if let Some(x) = b && x.v > a.v { return x }
  return a }
 fn other_(a: &mut arena.Arena) -> arena.Mark { return arena.mark(&a) }
 fn again(m: &mut arena.Mark) { m = arena.mark(&trees) }
-fn tell(n: ref Name) -> u16 { return n.v + sum(n.of) }
-fn wrap(n: ref Node) -> ref Name { return new Name(n.v, Some(n)) }
-fn empty(n: ref Node) -> ref Name { let m = arena.mark(&trees)
+fn tell(n: Shared<Name>) -> u16 { return n.v + sum(n.of) }
+fn wrap(n: Shared<Node>) -> Shared<Name> { return new Name(n.v, Some(n)) }
+fn empty(n: Shared<Node>) -> Shared<Name> { let m = arena.mark(&trees)
  let k = cons(1, None)
  return new Name(n.v + k.v, None) }
 var makers: [2]fn() -> arena.Mark = [here, here]
-struct Two { a: ref Node, n: u16 }
+struct Two { a: Shared<Node>, n: u16 }
 fn done(n: u16) -> bool { return n == seven }
 ";
 /// What there is by now: nodes, those that may change, nodes that may be none, marks and whether they
@@ -89,11 +89,11 @@ impl Marks {
                 }
                 14..30 => {
                     let (a, var, e) = (self.fresh("a"), self.r.yes(50), self.node(&h));
-                    self.put(ind, &format!("{} {a}: ref Node = {e}", if var { "var" } else { "let" }));
+                    self.put(ind, &format!("{} {a}: Shared<Node> = {e}", if var { "var" } else { "let" }));
                     if var { h.nv.push(a.clone()) }
                     h.n.push(a)
                 }
-                30..38 => { let (a, e) = (self.fresh("o"), self.maybe(&h)); self.put(ind, &format!("var {a}: Option<ref Node> = {e}")); h.o.push(a) }
+                30..38 => { let (a, e) = (self.fresh("o"), self.maybe(&h)); self.put(ind, &format!("var {a}: Option<Shared<Node>> = {e}")); h.o.push(a) }
                 38..44 if !h.nv.is_empty() => { let (a, e) = (self.r.of(&h.nv).clone(), self.node(&h)); self.put(ind, &format!("{a} = {e}")) }
                 44..50 if !h.o.is_empty() => { let (a, e) = (self.r.of(&h.o).clone(), self.maybe(&h)); self.put(ind, &format!("{a} = {e}")) }
                 50..60 if !h.n.is_empty() => { let a = self.r.of(&h.n).clone(); self.put(ind, &format!("con.putn({a}.v)")) }
@@ -223,7 +223,7 @@ pub fn marks(k: u64) -> String {
     if gives { names.push("p".into()) }
     let end = if names.is_empty() { "3".to_string() } else { let n = g.r.of(&names).clone(); if gives { n } else { format!("{n}.v") } };
     let body: Vec<String> = g.l.iter().map(|l| if !gives { l.clone() } else if let Some((a, b)) = l.split_once("return ") { format!("{a}return {}", if b == "3" { "p" } else { b.trim_end_matches(".v") }) } else { l.clone() }).collect();
-    let head = if gives { "fn f() -> u16 { return g(cons(9, None)).v }\nfn g(p: ref Node) -> ref Node {" } else { "fn f() -> u16 {" };
+    let head = if gives { "fn f() -> u16 { return g(cons(9, None)).v }\nfn g(p: Shared<Node>) -> Shared<Node> {" } else { "fn f() -> u16 {" };
     format!("{}{MORE}{head}\n{}\n return {end}\n}}{}", marks::HEAD, body.join("\n"), marks::MAIN)
 }
 

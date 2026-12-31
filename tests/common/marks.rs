@@ -7,15 +7,15 @@ var names: arena.Arena
 fn tree(n: usize) -> *u8 { return arena.take(&trees, n) }
 fn long(n: usize) -> *u8 { return arena.keep(&trees, n) }
 fn name(n: usize) -> *u8 { return arena.take(&names, n) }
-struct Node { v: u16, next: Option<ref Node> } new tree
+struct Node { v: u16, next: Option<Shared<Node>> } new tree
 struct Long { v: u16 } new long
-struct Name { v: u16, of: Option<ref Node> } new name
-enum Ex { Num(u16), Neg(ref Ex) } new tree
+struct Name { v: u16, of: Option<Shared<Node>> } new name
+enum Ex { Num(u16), Neg(Shared<Ex>) } new tree
 var room: [300]u8
 var other: [100]u8
 var seven: u16 = 7
-fn cons(v: u16, n: Option<ref Node>) -> ref Node { return new Node(v, n) }
-fn sum(n: Option<ref Node>) -> u16 {
+fn cons(v: u16, n: Option<Shared<Node>>) -> Shared<Node> { return new Node(v, n) }
+fn sum(n: Option<Shared<Node>>) -> u16 {
     var s: u16 = 0
     var p = n
     while let Some(x) = p {
@@ -62,7 +62,7 @@ pub const RIGHT: &[(&str, &str, u16)] = &[
  let a = cons(4, None)
  arena.stay(m)
  return a.v }", 4),
-    ("the best one", "fn f() -> u16 { var best: Option<ref Node> = None
+    ("the best one", "fn f() -> u16 { var best: Option<Shared<Node>> = None
  var most: u16 = 0
  for i in 0..6 { let m = arena.mark(&trees)
  let a = cons(i ^ 2, None)
@@ -70,7 +70,7 @@ pub const RIGHT: &[(&str, &str, u16)] = &[
  arena.stay(m)
  best = Some(a) } }
  return sum(best) * 100 + used() }", 716),
-    ("the best one, first", "fn f() -> u16 { var best: Option<ref Node> = None
+    ("the best one, first", "fn f() -> u16 { var best: Option<Shared<Node>> = None
  var most: u16 = 0
  for i in 0..6 { let m = arena.mark(&trees)
  let a = cons(i ^ 2, None)
@@ -97,7 +97,7 @@ pub const RIGHT: &[(&str, &str, u16)] = &[
  arena.stay(y)
  return a.v }", 6),
     ("one way out", "fn f() -> u16 { return sum(Some(g(seven))) }
-fn g(n: u16) -> ref Node { let l = cons(n, None)
+fn g(n: u16) -> Shared<Node> { let l = cons(n, None)
  let m = arena.mark(&trees)
  let a = cons(1, Some(l))
  if n == 7 { arena.stay(m)
@@ -110,13 +110,13 @@ fn g(n: u16) -> ref Node { let l = cons(n, None)
  return n }", 6),
     ("out of a loop", "fn f() -> u16 { let l = g()
  return l.v }
-fn g() -> ref Node { var i: u16 = 0
+fn g() -> Shared<Node> { var i: u16 = 0
  loop { let m = arena.mark(&trees)
  let a = cons(i, None)
  if a.v == 5 { arena.stay(m)
  return a }
  i += 1 } }", 5),
-    ("a turn that breaks", "fn f() -> u16 { var l: Option<ref Node> = None
+    ("a turn that breaks", "fn f() -> u16 { var l: Option<Shared<Node>> = None
  loop { let m = arena.mark(&trees)
  let a = cons(9, None)
  arena.stay(m)
@@ -130,7 +130,7 @@ fn g() -> ref Node { var i: u16 = 0
  match e { Neg(x) => match x { Num(n) => l.v = n, Neg(_) => {} }, Num(_) => {} }
  arena.back(m)
  return r.v }", 7),
-    ("in the end nothing", "fn f() -> u16 { var l: Option<ref Node> = None
+    ("in the end nothing", "fn f() -> u16 { var l: Option<Shared<Node>> = None
  let m = arena.mark(&trees)
  l = Some(cons(1, l))
  l = None
@@ -175,10 +175,10 @@ fn g() -> ref Node { var i: u16 = 0
 own struct File { id: u8 } drop close
 fn close(f: File) { let File(n) = f
  seven += u16(n) }
-fn g() -> ref Node { let f = File(1)
+fn g() -> Shared<Node> { let f = File(1)
  return cons(4, None) }", 4),
     ("a closure uses an older one", "fn f() -> u16 { return g(cons(9, None)).v }
-fn g(p: ref Node) -> ref Node { p.v = call(|x| x + p.v)
+fn g(p: Shared<Node>) -> Shared<Node> { p.v = call(|x| x + p.v)
  let m = arena.mark(&trees)
  return p }", 12),
     ("another function lets it stay", "fn f() -> u16 { let m = arena.mark(&trees)
@@ -189,7 +189,7 @@ fn on(n: u16, m: arena.Mark) { if n == 7 { arena.stay(m) } else { arena.stay(m) 
     ("the function that gets it still uses it", "fn f() -> u16 { let m = arena.mark(&trees)
  let a = cons(4, None)
  return last(m, a) + last(arena.mark(&trees), cons(5, None)) }
-fn last(m: arena.Mark, n: ref Node) -> u16 { let v = n.v
+fn last(m: arena.Mark, n: Shared<Node>) -> u16 { let v = n.v
  arena.back(m)
  return v }", 9),
     ("nobody gets there", "fn f() -> u16 { loop { return 4 }
@@ -218,11 +218,11 @@ fn last(m: arena.Mark, n: ref Node) -> u16 { let v = n.v
  arena.back(m)
  return a.v }", 4),
     // What was just made leads only to what it got.
-    ("a new node with nothing from there", "fn g() -> ref Name { let m = arena.mark(&trees)
+    ("a new node with nothing from there", "fn g() -> Shared<Name> { let m = arena.mark(&trees)
 let a = cons(4, None)
 return new Name(a.v, None) }
 fn f() -> u16 { return g().v }", 4),
-    ("a new node with an older one", "fn g(a: ref Node) -> ref Name { let m = arena.mark(&trees)
+    ("a new node with an older one", "fn g(a: Shared<Node>) -> Shared<Name> { let m = arena.mark(&trees)
 let t = cons(3, None)
 return new Name(t.v, Some(a)) }
 fn f() -> u16 { let b = g(cons(5, None))
@@ -238,7 +238,7 @@ arena.back(replace(m, arena.mark(&trees)))
 let b = cons(3, None)
 return v + b.v }", 7),
 ];
-/// What is wrong: which ref is used, and the mark that gives its memory back. Without a name it is
+/// What is wrong: which Shared is used, and the mark that gives its memory back. Without a name it is
 /// a value on its way.
 pub const WRONG: &[(&str, &str, &str, &str)] = &[
     ("another function does nothing with it", "a", "m", "fn f() -> u16 { let m = arena.mark(&trees)
@@ -256,17 +256,17 @@ fn on(n: u16, m: arena.Mark) { if n == 7 { arena.stay(m) } else { let k = m } }"
  arena.back(m)
  return a.v }"),
     ("out of the function", "", "m", "fn f() -> u16 { return g().v }
-fn g() -> ref Node { let m = arena.mark(&trees)
+fn g() -> Shared<Node> { let m = arena.mark(&trees)
  return cons(4, None) }"),
     ("out of the function, by name", "", "m", "fn f() -> u16 { return g().v }
-fn g() -> ref Node { let m = arena.mark(&trees)
+fn g() -> Shared<Node> { let m = arena.mark(&trees)
  let a = cons(4, None)
  return a }"),
-    ("out of the block", "l", "m", "fn f() -> u16 { var l: Option<ref Node> = None
+    ("out of the block", "l", "m", "fn f() -> u16 { var l: Option<Shared<Node>> = None
  if seven == 7 { let m = arena.mark(&trees)
  l = Some(cons(4, None)) }
  return sum(l) }"),
-    ("into the next turn", "l", "m", "fn f() -> u16 { var l: Option<ref Node> = None
+    ("into the next turn", "l", "m", "fn f() -> u16 { var l: Option<Shared<Node>> = None
  for i in 0..4 { let m = arena.mark(&trees)
  l = Some(cons(i, l)) }
  return used() }"),
@@ -363,7 +363,7 @@ fn away(n: u16, m: arena.Mark) { if n > 1 { away(n - 1, m) } else { arena.back(m
  return add(cons(4, None), gone(m)) }
 fn gone(m: arena.Mark) -> u16 { arena.back(m)
  return 1 }
-fn add(n: ref Node, k: u16) -> u16 { return n.v + k }"),
+fn add(n: Shared<Node>, k: u16) -> u16 { return n.v + k }"),
     ("in a closure", "a", "m", "fn f() -> u16 { let m = arena.mark(&trees)
  let a = cons(4, None)
  arena.back(m)
@@ -389,10 +389,10 @@ fn add(n: ref Node, k: u16) -> u16 { return n.v + k }"),
 let b = new Name(5, Some(cons(4, None)))
 arena.back(m)
 return b.v }"),
-    ("in a new node out of the function", "", "m", "fn g() -> ref Name { let m = arena.mark(&trees)
+    ("in a new node out of the function", "", "m", "fn g() -> Shared<Name> { let m = arena.mark(&trees)
 return new Name(5, Some(cons(4, None))) }
 fn f() -> u16 { return g().v }"),
-    ("in a new node at the other side", "b", "m", "struct Both { a: ref Node, k: u8 } new long
+    ("in a new node at the other side", "b", "m", "struct Both { a: Shared<Node>, k: u8 } new long
 fn f() -> u16 { let m = arena.mark(&trees)
 let b = new Both(cons(4, None), 5)
 arena.back(m)

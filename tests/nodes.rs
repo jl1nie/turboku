@@ -1,4 +1,4 @@
-//! Nodes: what `new` makes and a `ref` leads to, in files that do not begin with `unsafe`.
+//! Nodes: what `new` makes and a `Shared` leads to, in files that do not begin with `unsafe`.
 use ku::codegen::{Inline, Options};
 use ku::project;
 #[path = "common/nodes.rs"]

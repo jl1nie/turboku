@@ -46,7 +46,7 @@ pub const WRONG: &[(&str, &str, &str)] = &[
     ("print(\"{g g}\")", "", "expected '}'"),
     ("print(\"{&g}{&b}\")", "", "cannot be written"),
     ("print(\"{A}\")", "", "cannot be written"),
-    ("print(\"{b[..]:x}\")", "", "for integers"),
+    ("print(\"{b[..]:X}\")", "", "for integers"),
     ("print(\"{g == 1:c}\")", "", "for integers"),
     ("print(g)", "", "text with the values"),
     ("format(\"{g}\")", "", "expected"),

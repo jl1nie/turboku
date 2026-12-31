@@ -1,4 +1,4 @@
-//! Marks of an arena: nobody uses a ref when its memory went.
+//! Marks of an arena: nobody uses a Shared when its memory went.
 use ku::project::TARGETS;
 #[path = "common/marks.rs"]
 mod marks;
