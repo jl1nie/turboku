@@ -46,15 +46,19 @@ var far: u16                    // so many are before that one in its file
 pub fn place(s: ref sy.Sym) -> u16 {
     if s.what & sy.KIND != sy.GLOBAL && (s.what & sy.KIND != sy.FN || s.flags & sy.READY == 0) { return s.pos }
     let f = sy.file(s)
-    if near > number(s) || !sy.is_in(sy.of(near), f) {
-        near = spot.files[f].syms
-        far = 0
-    }
-    while near != number(s) {
-        far += 1
-        near = after(near)
-    }
+    let at = number(s)
+    var it = near
     var n = far
+    if it > at || it < spot.files[f].syms {
+        it = spot.files[f].syms
+        n = 0
+    }
+    while it != at {
+        n += 1
+        it = after(it)
+    }
+    near = at
+    far = n
     for t in &lex.tables {
         if t.file == f {
             if n < u16(token.TOGETHER) { return lex.word_in(&t.*, 5 + n * 8) }

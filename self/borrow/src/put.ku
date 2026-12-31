@@ -561,7 +561,7 @@ fn on_line(k: u8) {
     b(fr.LINE)
     b(k)
     // Of mistakes that are found here.
-    var at = fr.first + u16(k) - 1
+    var at = fr.whole.first + u16(k) - 1
     while at + 127 < spot.line { at += 254 }
     spot.line = at
 }
@@ -651,7 +651,7 @@ pub fn function(s: ref sy.Sym, body: Option<ref fr.St>) {
     offsets(fr.fun.all)
     if sy.owns { looks_after(fr.fun.all) }
     itself = Some(s)
-    var rest = fr.closures
+    var rest = fr.whole.closures
     while let Some(c) = rest {
         offsets(c.all)
         if sy.owns { looks_after(c.all) }
@@ -663,9 +663,9 @@ pub fn function(s: ref sy.Sym, body: Option<ref fr.St>) {
         b('O')
         n(many)
     }
-    line = fr.first
+    line = fr.whole.first
     one(fr.fun.all, body, fr.fun.ret, fr.fun.result, None)
-    rest = fr.closures
+    rest = fr.whole.closures
     while let Some(c) = rest {
         place = c.id
         line = c.line
@@ -776,7 +776,7 @@ fn one(first: Option<ref fr.Var>, body: Option<ref fr.St>, ret: u8, result: Opti
     if sy.has(ret, sy.VIEW) { if let Some(s) = itself { leads(s) } else { b(255) } }
     itself = None
     // The lines in it are told from that of the function, less 254 as often as that goes.
-    var at = fr.first
+    var at = fr.whole.first
     while at + 127 < line { at += 254 }
     w(at)
     w(last)

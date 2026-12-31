@@ -190,7 +190,7 @@ fn closure(t: u8, lend: bool) -> ref fr.Node {
     // Without outer variables it is a function like any other.
     if env.flags & fr.VUSED == 0 { env.flags = 0 } else if !lend { spot.bad(why.THIS_CLOSURE_USES) }
     let s = syms.unnamed(file.ids)
-    fr.closures = Some(new fr.Clo(fr.closures, b.head, fr.fun.all, fr.fun.result, env, file.ids, fr.fun.ret, line))
+    fr.whole.closures = Some(new fr.Clo(fr.whole.closures, b.head, fr.fun.all, fr.fun.result, env, file.ids, fr.fun.ret, line))
     file.ids += 1
     make.level -= 1
     fr.fun = outer

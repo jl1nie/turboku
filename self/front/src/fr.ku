@@ -123,7 +123,9 @@ pub const VCAUGHT: u8 = 64      // used by a closure; when all is known, hi: its
 pub const VUSED: u8 = 128       // of the last parameter of a closure: where outer variables are
 // A closure of the function at hand.
 pub struct Clo { next: Option<ref Clo>, body: Option<ref St>, all: Option<ref Var>, result: Option<ref Var>, env: ref Var, id: u16, ret: u8, line: u16 } new mem.take
-pub var closures: Option<ref Clo>
+// What ku-parse writes of all of a function. first: its first line, line: the last one.
+pub struct Whole { body: Option<ref St>, closures: Option<ref Clo>, first: u16, line: u16 }
+pub var whole: Whole
 // What belongs to the function or closure at hand.
 pub struct Fun {
     vars: Option<ref Var>          // those in sight, the newest first
@@ -199,7 +201,6 @@ pub fn constant(ty: u8, v: u16) -> ref Node {
 pub fn how(n: ref Node) -> u8 { return ((&n) as *ref Const).*.how }
 pub fn high(n: ref Node) -> u16 { return ((&n) as *ref Const).*.high }
 pub fn local(v: ref Var) -> ref Node { return ((&v) as *ref Node).* }
-pub var first: u16              // its first line
 
 // Going over lists with `for`, from l on. The next one is looked for when it is asked for: what a
 // turn puts behind its own comes too.

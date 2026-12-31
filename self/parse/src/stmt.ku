@@ -511,7 +511,7 @@ pub fn stmt(l: &mut make.List) {
     var n = l.head
     if let Some(k) = last { n = k.next }
     if let Some(s) = n && s.ty == 0 {
-        var k = line - fr.first
+        var k = line - fr.whole.first
         while k >= 254 { k -= 254 }
         s.ty = u8(k) + 1
     }
@@ -641,12 +641,12 @@ pub fn body(s: ref sy.Sym) -> Option<ref fr.St> {
     fr.fun.vars = None
     ops.begins(s.ty)
     make.level = 0
-    fr.closures = None
+    fr.whole.closures = None
     sy.owns = false
     sy.lately = 0
     var p = sy.params(s)
     make.open(s)
-    fr.first = spot.line
+    fr.whole.first = spot.line
     if sy.is_in(s, 1) && sy.name(s) == token.MAIN {
         if sy.k(fr.fun.ret) == sy.ENUM && take.is_error(fr.fun.ret) { fr.fun.fails = sy.k(sy.to(fr.fun.ret)) == sy.U8 }
         // Its arguments are there as a []*u8, and what it gives goes out in B.
