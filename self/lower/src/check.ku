@@ -167,8 +167,13 @@ var taken: [64]bool
 var uses: usize
 // Given away in an expression around this statement.
 var pending: [64]u8
+var lent: [64]bool              // only its address waits for the call
 var pends: usize
-fn is_pending(v: u8) -> bool { return (0..pends).any(|i| pending[i] == v) }
+fn is_pending(v: u8, take: bool) -> bool { return (0..pends).any(|i| pending[i] == v && (take || !lent[i])) }
+fn twice(v: u16) {
+    bad(v, "is given away and used in the same expression")
+    end()
+}
 fn use_(v: u16, take: bool) {
     if !take && (0..uses).any(|i| seen[i] == u8(v) && !taken[i]) { return }
     if uses == 64 { say.bad("too many values with owners in one expression") }
@@ -181,10 +186,7 @@ fn happens() {
         let v = seen[i]
         var n: usize = 0
         if taken[i] { n = (0..uses).filter(|j| seen[j] == v).count() }
-        if n > 1 || is_pending(v) {
-            bad(u16(v), "is given away and used in the same expression")
-            end()
-        }
+        if n > 1 || is_pending(v, taken[i]) { twice(u16(v)) }
         if is(u16(v)) & GONE != 0 {
             if at[v] == 0 { bad(u16(v), "may have no value yet") } else {
                 bad(u16(v), "was given away on line ")
@@ -320,6 +322,8 @@ fn ended(out: ref room.Way, there: u16, before: u16) {
 
 // ---- events ----
 fn variable(k: u8, v: u16) {
+    // It gets another value while the old one is on its way.
+    if (k == event.HOLDS || k == event.EMPTY || k == event.LOST) && is_pending(u8(v), false) { twice(v) }
     match k {
         event.LOOK | event.TAKE => use_(v, k == event.TAKE)
         event.HOLDS => put(v, HELD)
@@ -397,7 +401,9 @@ fn within() {
         if v == 0 { break }
         if n == 64 { say.bad("too many values with owners in one expression") }
         pending[n] = v
+        lent[n] = byte() != 0
         n += 1
+        if lent[n - 1] { continue }
         var j: usize = 0
         while j != uses {
             if seen[j] == v && taken[j] {
@@ -411,7 +417,7 @@ fn within() {
     pends = n
     list()
     pends = old
-    for i in old..n { use_(u16(pending[i]), true) }
+    for i in old..n { use_(u16(pending[i]), !lent[i]) }
 }
 fn list() {
     mem.deep()

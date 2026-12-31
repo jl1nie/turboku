@@ -383,6 +383,7 @@ var to: u8
 // Variables whose value the expression at hand has given away but not yet handed over: a `?`
 // further on drops them.
 var flying: [32]u8
+var lent: [32]bool              // only its address, until the call
 var flight: u8
 // Take: the value itself is wanted. Later: a `?` may come before it is where it goes.
 fn ex(e: ref fr.Node, take: bool, maybe: bool, later: bool) {
@@ -392,13 +393,20 @@ fn ex(e: ref fr.Node, take: bool, maybe: bool, later: bool) {
     // What was on its way into a call is in it now; the parts of a value go on with it.
     match e {
         Make(_, _) | Do(_, _) => {}
-        _ => flight = n
+        Addr(p, _) => {
+            flight = n
+            let v = in_(p)
+            if v != 0 && sy.has_owner(room.kept(v).place.ty) { flies(v, true) }
+        }
+        _ => if e.ty != sy.PTR { flight = n }
     }
-    if take && whole(e) && sy.has_owner(e.ty) {
-        if flight == 32 { say.bad("too many values with owners in one expression") }
-        flying[flight] = u8(in_(e))
-        flight += 1
-    }
+    if take && whole(e) && sy.has_owner(e.ty) { flies(in_(e), false) }
+}
+fn flies(v: u16, lent_: bool) {
+    if flight == 32 { say.bad("too many values with owners in one expression") }
+    flying[flight] = u8(v)
+    lent[flight] = lent_
+    flight += 1
 }
 fn place(e: ref fr.Node, take: bool, maybe: bool) {
     let v = in_(e)
@@ -518,7 +526,10 @@ fn first(h: ref fr.St, maybe: bool) {
 fn inner(s: ref fr.St) {
     let n = flight
     byte(event.INNER)
-    for i in 0..n { byte(flying[i]) }
+    for i in 0..n {
+        byte(flying[i])
+        byte(u8(lent[i]))
+    }
     byte(0)
     flight = 0
     stmt(s, 0)

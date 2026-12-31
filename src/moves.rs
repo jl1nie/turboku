@@ -70,6 +70,9 @@ struct Ck<'a, 'b> {
     /// Variables whose value the expression at hand has given away but not yet handed over:
     /// a `?` further on drops them. Those of an expression around it may not be used in it.
     flight: Vec<V>,
+    /// Those whose address waits for a call, and those of the expressions around this statement.
+    lends: Vec<(V, u32)>,
+    lending: Vec<(V, u32)>,
     pending: Vec<V>,
     /// The point before the statement at hand, and what is done at each.
     point: usize,
@@ -94,7 +97,7 @@ pub(crate) fn check(f: &mut FnCx, body: &mut Vec<TS>, me: usize) -> Res<Vec<bool
     let n = own.len();
     let mut c = Ck {
         f, own, track, st: St { v: vec![Bits::default(); n], dead: false }, at: vec![0; n], live: vec![], turns: vec![], tests: vec![], locked: vec![], later: vec![], inside: vec![],
-        flight: vec![], pending: vec![], point: 0, acts: HashMap::new(), after: vec![], whole: vec![false; n],
+        flight: vec![], pending: vec![], lends: vec![], lending: vec![], point: 0, acts: HashMap::new(), after: vec![], whole: vec![false; n],
     };
     for (v, x) in c.f.vars.iter().enumerate().filter(|(_, x)| x.param && x.level == 0) {
         if c.own[v] {
@@ -341,7 +344,8 @@ impl Prepare<'_, '_> {
             let mut out = vec![];
             for mut s in std::mem::take(b) {
                 let part = match &s {
-                    TS::Init(..) | TS::Expr(_) | TS::If(..) => true,
+                    TS::Expr(e) => !self.is_own(&e.ty),
+                    TS::Init(..) | TS::If(..) => true,
                     TS::Set(l, _) => !self.is_own(&l.ty),
                     _ => false,
                 };
@@ -566,6 +570,14 @@ impl Ck<'_, '_> {
             _ => (),
         }
     }
+    /// The variable with an owner in it that this is a part of.
+    fn owner(&self, e: &TE) -> Option<V> {
+        match &e.k {
+            TEK::Local(v) => self.own[*v].then_some(*v),
+            TEK::Field(b, _) | TEK::Index(b, _, true) => self.owner(b),
+            _ => None,
+        }
+    }
     fn is_own(&self, t: &Ty) -> bool {
         self.f.cx.own(&self.f.res(t))
     }
@@ -616,11 +628,12 @@ impl Ck<'_, '_> {
     }
     /// Collect the uses of variables; `take` when the value itself is wanted.
     fn ex(&mut self, e: &TE, take: bool, maybe: bool, u: &mut Vec<Use>) -> Res<()> {
-        let n = self.flight.len();
+        let (n, m) = (self.flight.len(), self.lends.len());
         self.uses(e, take, maybe, u)?;
         // What was on its way into a call is in it now; the parts of a value go on with it.
         if !matches!(e.k, TEK::Make(..) | TEK::Do(..)) {
-            self.flight.truncate(n)
+            self.flight.truncate(n);
+            self.lends.truncate(m)
         }
         if let TEK::Local(v) = e.k
             && take
@@ -710,7 +723,8 @@ impl Ck<'_, '_> {
                             if *lent == Lend::Write {
                                 self.touch(x)
                             }
-                            self.ex(x, false, maybe, u)?
+                            self.ex(x, false, maybe, u)?;
+                            self.lends.extend(self.owner(x).map(|v| (v, a.line)))
                         }
                         _ => self.ex(a, true, maybe, u)?,
                     }
@@ -734,21 +748,23 @@ impl Ck<'_, '_> {
                 }
             }
             TEK::Replace(p, v) => {
+                // The value comes first, and then its place.
+                self.ex(v, true, maybe, u)?;
                 self.touch(p);
-                self.ex(p, false, maybe, u)?;
-                self.ex(v, true, maybe, u)?
+                self.ex(p, false, maybe, u)?
             }
         }
         Ok(())
     }
     /// Statements the compiler put before a value; their variables are its own.
     fn first(&mut self, b: &[TS], maybe: bool, u: &mut Vec<Use>) -> Res<()> {
-        let n = self.flight.len();
+        let (n, m) = (self.flight.len(), self.lends.len());
         // Those of an if or a match that is a value were written by somebody: whole statements.
         let written = b.iter().any(|s| matches!(s, TS::Decl(_)));
         let before = (maybe && written).then(|| self.st.v.clone());
         for s in b {
             self.flight.truncate(n);
+            self.lends.truncate(m);
             match s {
                 _ if written && !matches!(s, TS::Point(_)) => self.whole(s, u)?,
                 TS::Init(l, _) if maybe && self.is_own(&l.ty) => return err(l.line, format!("a {} behind && or || may never be there; use an if of its own", self.ty(&l.ty))),
@@ -773,6 +789,7 @@ impl Ck<'_, '_> {
             }
         }
         self.flight.truncate(n);
+        self.lends.truncate(m);
         if let Some(b) = before
             && let Some(v) = (0..b.len()).find(|v| self.own[*v] && b[*v].held && self.st.v[*v].gone)
         {
@@ -785,18 +802,24 @@ impl Ck<'_, '_> {
         let (kept, so_far): (Vec<Use>, Vec<Use>) = std::mem::take(u).into_iter().partition(|x| x.taken && self.flight.contains(&x.v));
         self.happen(&so_far)?;
         let (n, flight) = (self.pending.len(), std::mem::take(&mut self.flight));
+        let (m, lends) = (self.lending.len(), std::mem::take(&mut self.lends));
         self.pending.extend(&flight);
+        self.lending.extend(&lends);
         self.stmt(s)?;
         self.flight = flight;
         self.pending.truncate(n);
+        self.lending.truncate(m);
         *u = kept;
+        // What is lent stays so until the call.
+        u.extend(lends.iter().map(|v| Use { v: v.0, taken: false, line: v.1 }));
+        self.lends = lends;
         Ok(())
     }
     /// The uses of one statement happen. A variable that is given away may not be
     /// mentioned a second time, so the order inside an expression never matters.
     fn happen(&mut self, u: &[Use]) -> Res<()> {
         for x in u {
-            if self.pending.contains(&x.v) || x.taken && u.iter().filter(|y| y.v == x.v).count() > 1 {
+            if self.pending.contains(&x.v) || x.taken && self.lending.iter().any(|l| l.0 == x.v) || x.taken && u.iter().filter(|y| y.v == x.v).count() > 1 {
                 return err(x.line, format!("'{}' is given away and used in the same expression", self.name(x.v)));
             }
             if self.st.v[x.v].gone {
@@ -1034,6 +1057,9 @@ impl Ck<'_, '_> {
                 self.touch(l);
                 if let TEK::Local(v) = l.k {
                     self.value(e)?;
+                    if self.pending.contains(&v) {
+                        return err(l.line, format!("'{}' is given away and used in the same expression", self.name(v)));
+                    }
                     if self.own[v] {
                         if self.st.v[v].held && !self.st.dead {
                             self.acts.insert(point, vec![Act::Drop(v)]);
