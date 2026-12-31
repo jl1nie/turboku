@@ -1831,6 +1831,30 @@ fn mistakes_in_what_nobody_uses() {
         let said = with(&compiler().0, &[("main", &src)], 0).err().unwrap_or_else(|| panic!("ku accepts: {b}"));
         assert!(said.starts_with(&format!("main.ku:{line}: ")), "{b}: line {line} and {said}")
     }
+    // Also in another file, but not in one that comes with ku: here `term` finds too little in the
+    // tty.ku that the program has.
+    let dir = std::env::temp_dir().join(format!("ku-{}-comes", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let both = |main: &str, tty: &str, level: u8| {
+        std::fs::write(dir.join("tty.ku"), tty).unwrap();
+        let places = ku::modules::Places { dirs: vec![dir.clone()], target: t.files, ..Default::default() };
+        let mine = ku::modules::load("main.ku", main, &places).and_then(|m| ku::check(&m)).err().map(|e| (std::path::Path::new(&*e.file.unwrap()).file_name().unwrap().to_str().unwrap().replace(" (comes with ku)", ""), e.line));
+        let said = with(&compiler().0, &[("main", main), ("tty", tty)], level).err();
+        match (&mine, &said) {
+            (None, None) => (),
+            (Some((f, line)), Some(s)) if s.starts_with(&format!("{f}:{line}: ")) => (),
+            _ => panic!("{mine:?} and {said:?}")
+        }
+        mine.map(|m| m.0)
+    };
+    let tty = "use con\npub fn write(s: []u8) { con.write(s) }\n";
+    let write = "use term\nfn main() { term.write(\"a\")\n term.flush() }\n";
+    for level in [0, 2] {
+        assert_eq!(both(write, tty, level), None);
+        assert_eq!(both(&write.replace(" }", "\n term.key() }"), tty, level).as_deref(), Some("term.ku"));
+        assert_eq!(both(write, &format!("{tty}fn f() -> u8 {{ return 300 }}\n"), level).as_deref(), Some("tty.ku"))
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
     // Neither what it calls with nor its texts and variables matter.
     let more = "var room: [90]u8\nvar word = \"not there\"\nfn f(i: u8) -> u8 { room[i] = 1\n print(\"{word} and this\")\n return get(room[..], i) + get(g[..], 200) }\nfn h() -> u8 { return f(3) }";
     for level in 0..3 {

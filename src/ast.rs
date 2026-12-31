@@ -169,6 +169,8 @@ pub struct Top {
     /// Set when the files are joined.
     pub module: usize,
     pub file: std::rc::Rc<str>,
+    /// In a file that comes with ku, and nobody uses it: what is wrong with it does not matter.
+    pub idle: bool,
 }
 #[derive(Debug, Clone)]
 pub enum Item {

@@ -3,8 +3,8 @@
 //     ku-parse IN TOKENS OUT SAID [-c]
 //
 // What the names mean ku-decl has found out: that is IN. Mistakes go to SAID. The next stage looks at the functions without any, and finds more of them.
-// What nobody uses is looked at too, behind a record 'N': nothing comes out for that. With -c it is
-// as if all were used.
+// What nobody uses is looked at too, but for what came with ku, behind a record 'N': nothing comes out
+// for that. With -c it is as if all were used.
 use con
 use mem
 use say
@@ -43,7 +43,7 @@ fn all_used(last: u16) {
             at = spot.all.first
             if whole != 0 { whole -= 1 }
         }
-        if first && s.what & sy.KIND < sy.CONST && !(rest && s.flags & sy.EXT != 0) { sy.use_(s) }
+        if first && s.what & sy.KIND < sy.CONST { sy.use_(s) }
         if s.flags & (sy.USED | sy.DONE) != sy.USED { continue }
         s.flags |= sy.DONE
         sy.todo -= 1
@@ -119,8 +119,8 @@ fn main(args: []mut *u8) -> u8 {
         // They may lead to more functions.
         if sy.todo == 0 {
             rest = true
-            whole = 2
             raw.known('N', main)
+            for f in 1..spot.all.many { if !spot.comes_along(f) { syms.wanted(f) } }
         }
     }
     put.rest()

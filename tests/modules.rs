@@ -181,6 +181,21 @@ fn public_parts_are_enough() {
         assert!(n > 0)
     }
 }
+/// What comes with ku, all of it. In the programs that use it nobody looks at what is not used: so this has to.
+#[test]
+fn all_that_comes_with_ku_is_right() {
+    let home = Path::new(env!("CARGO_MANIFEST_DIR"));
+    for t in project::TARGETS {
+        let dirs = vec![home.join("lib"), home.join("targets").join(t.name)];
+        let files: Vec<String> = dirs.iter().flat_map(|d| fs::read_dir(d).unwrap()).filter_map(|e| e.unwrap().file_name().to_str()?.strip_suffix(".ku").map(String::from)).collect();
+        assert!(files.len() > 5);
+        let src = files.iter().map(|f| format!("use {f}\n")).collect::<String>() + "fn main() { }\n";
+        // As files of the program: then all counts.
+        let m = modules::load("all.ku", &src, &Places { dirs, target: t.files, ..Default::default() }).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(m.len(), files.len() + 1);
+        ku::check(&m).unwrap_or_else(|e| panic!("{e}"));
+    }
+}
 /// Every program of this repository but the compiler itself, which `selfhost` builds: also those that no other
 /// test runs by itself, as they need a machine for it.
 #[test]

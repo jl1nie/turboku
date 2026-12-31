@@ -167,7 +167,9 @@ type Names = HashMap<String, bool>;
 pub fn join(mods: &[Module]) -> Res<Vec<Top>> {
     let mut names: HashMap<&str, Names> = HashMap::new();
     let mut wrong = vec![];
-    let mut out = Vec::new();
+    let mut out: Vec<Top> = Vec::new();
+    // The names that each of them mentions.
+    let mut said = vec![];
     for (n, m) in mods.iter().enumerate() {
         let mut own = Names::new();
         for t in &m.items {
@@ -178,21 +180,43 @@ pub fn join(mods: &[Module]) -> Res<Vec<Top>> {
             own.insert(n.clone(), t.public);
         }
         let consts = m.items.iter().filter_map(|t| if let Item::Const { name, line, .. } = &t.item { Some((name.as_str(), *line)) } else { None }).collect();
-        let mut r = Names2 { me: &m.name, own: &own, consts, all: &names, uses: m.uses.iter().map(|u| u.0.as_str()).collect(), scope: vec![], types: HashSet::new() };
+        let mut r = Names2 { me: &m.name, own: &own, consts, all: &names, uses: m.uses.iter().map(|u| u.0.as_str()).collect(), scope: vec![], types: HashSet::new(), said: Default::default() };
         for t in &m.items {
             let mut t = t.clone();
             t.module = n;
             t.file = m.file.clone();
             if let Err(e) = r.item(&mut t) {
-                wrong.push(e.in_file(&m.file))
+                wrong.push((out.len(), e.in_file(&m.file)))
             }
+            said.push(r.said.take());
             out.push(t)
         }
         names.insert(&m.name, own);
     }
-    Error::all(wrong)?;
+    idle(&mut out, &said);
+    Error::all(wrong.into_iter().filter(|w| !out[w.0].idle).map(|w| w.1).collect())?;
     Ok(out)
 }
+/// Marks the functions and variables of files that come with ku which nobody uses.
+fn idle(all: &mut [Top], said: &[Vec<String>]) {
+    let at: HashMap<String, usize> = all.iter().enumerate().map(|(n, t)| (name(&t.item).0.clone(), n)).collect();
+    let mut todo = vec![];
+    for (n, t) in all.iter_mut().enumerate() {
+        t.idle = t.file.ends_with(COMES) && matches!(t.item, Item::Func(_) | Item::Global { .. });
+        if !t.idle {
+            todo.push(n)
+        }
+    }
+    while let Some(n) = todo.pop() {
+        for n in said[n].iter().filter_map(|s| at.get(s)) {
+            if std::mem::take(&mut all[*n].idle) {
+                todo.push(*n)
+            }
+        }
+    }
+}
+/// What `print` and `format` call: see `sema::shown`.
+const WRITES: [&str; 11] = ["con.write", "con.putc", "con.putn", "fmt.add", "fmt.digits", "fmt.end", "fmt.fill", "fmt.long", "fmt.one", "fmt.yes", "str.from"];
 struct Names2<'a> {
     me: &'a str,
     own: &'a Names,
@@ -203,11 +227,15 @@ struct Names2<'a> {
     scope: Vec<Vec<String>>,
     /// Type parameters of the item.
     types: HashSet<String>,
+    /// The full names that were met in it.
+    said: std::cell::RefCell<Vec<String>>,
 }
 impl Names2<'_> {
     fn full(&self, n: &str) -> String {
         // What every file has without `use` stays that in the others, whatever this program calls so.
-        if self.me.is_empty() && !matches!(n, "min" | "max" | "abs" | "panic" | "assert" | "usize") { n.into() } else { format!("{}.{n}", if self.me.is_empty() { "main" } else { self.me }) }
+        let n = if self.me.is_empty() && !matches!(n, "min" | "max" | "abs" | "panic" | "assert" | "usize") { n.into() } else { format!("{}.{n}", if self.me.is_empty() { "main" } else { self.me }) };
+        self.said.borrow_mut().push(n.clone());
+        n
     }
     fn var(&self, n: &str) -> bool {
         self.scope.iter().flatten().any(|v| v == n)
@@ -223,7 +251,10 @@ impl Names2<'_> {
     /// con.name, seen from here.
     fn there(&self, m: &str, n: &str, line: u32) -> Res<String> {
         match self.all[m].get(n) {
-            Some(true) => Ok(format!("{m}.{n}")),
+            Some(true) => {
+                self.said.borrow_mut().push(format!("{m}.{n}"));
+                Ok(format!("{m}.{n}"))
+            }
             Some(false) => err(line, format!("'{n}' in {m}.ku is not pub")),
             None => err(line, format!("{m}.ku has no '{n}'")),
         }
@@ -503,7 +534,7 @@ impl Names2<'_> {
         Ok(v)
     }
     fn ex_const(&self, e: &mut Expr) -> Res<()> {
-        let mut me = Names2 { me: self.me, own: self.own, consts: self.consts.clone(), all: self.all, uses: self.uses.clone(), scope: vec![], types: HashSet::new() };
+        let mut me = Names2 { me: self.me, own: self.own, consts: self.consts.clone(), all: self.all, uses: self.uses.clone(), scope: vec![], types: HashSet::new(), said: Default::default() };
         me.ex(e)
     }
     fn ex(&mut self, e: &mut Expr) -> Res<()> {
@@ -534,6 +565,7 @@ impl Names2<'_> {
                 self.ty(t)?
             }
             EK::Print(b, v) => {
+                self.said.borrow_mut().extend(WRITES.map(String::from));
                 if let Some(b) = b {
                     self.ex(b)?
                 }

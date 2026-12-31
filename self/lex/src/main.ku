@@ -360,7 +360,8 @@ fn main(args: []mut *u8) -> u8 {
         save.word(files[i].high)
         save.word(files[i].low)
         save.word(u16(files[i].uses >> 16))
-        save.word(u16(files[i].uses))
+        // Nobody uses the first file, so its bit says something else: see spot.comes_along.
+        save.word(u16(files[i].uses) | u16(lex.comes_along(i)) << 1)
     }
     save.byte(parts)
     for p in &tables[..parts] {

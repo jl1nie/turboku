@@ -103,6 +103,8 @@ fn look(f: u8) -> bool {
     }
     return place_of[f] != last
 }
+// Whether it came with ku.
+pub fn comes_along(f: u8) -> bool { return dirs.len > 1 && usize(place_of[f]) == dirs.len - 1 }
 // Behind what was read is a 0, so only that needs a look at where the end is. In front is
 // room for a name that began in what was read before.
 const FRONT: usize = 64

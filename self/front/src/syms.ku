@@ -119,6 +119,16 @@ pub fn known(n: u16) -> Option<Shared<sy.Sym>> {
     }
     return s
 }
+// All of a file is wanted.
+pub fn wanted(f: u8) {
+    let files = spot.all.files
+    var n = files[f].syms
+    while n != files[f + 1].syms {
+        let s = sy.of(n)
+        if s.what & sy.KIND < sy.CONST && s.flags & sy.EXT == 0 { sy.use_(s) }
+        n = after(n)
+    }
+}
 // The names that all files know have the lowest numbers, up to this one. Few files have one of them
 // for something else.
 const TWICE: u8 = 128

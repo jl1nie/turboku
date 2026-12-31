@@ -36,7 +36,7 @@ pub fn parse(toks: Vec<Tok>) -> Res<File> {
         let start = p.i;
         let item = p.item().and_then(|i| if let Item::Func(f) = &i { crate::whole::block(&f.body).map(|_| i) } else { Ok(i) });
         match item {
-            Ok(item) => out.push(Top { item, public, trusted, module: 0, file: "".into() }),
+            Ok(item) => out.push(Top { item, public, trusted, module: 0, file: "".into(), idle: false }),
             Err(e) => {
                 // On with what comes behind this function, if there is an end of it.
                 wrong.push(e);
