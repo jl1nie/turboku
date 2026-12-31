@@ -97,10 +97,10 @@ pub fn goes_over(v: u16) {
     bad(v, "cannot be given away while 'for' goes over it")
     end()
 }
-pub fn stuck() {
+pub fn stuck(owner: bool) {
     if quiet { return }
     head()
-    con.write("this has an owner and cannot be moved out of its place; use replace(place, new value), or take the whole apart")
+    con.write(if owner { "this has an owner and cannot be moved out of its place; use replace(place, new value), or take the whole apart" } else { "a []mut, or what has one in it, cannot be moved out of its place; lend it with [..], or use replace(place, new value)" })
     end()
 }
 pub fn unlike() {
@@ -487,7 +487,7 @@ fn maybe() {
     list()
     for i in 0..there {
         let v = there_is(i)
-        if room.of(before, v) == HELD && is(v) & GONE != 0 {
+        if room.of(before, v) & GONE == 0 && is(v) & GONE != 0 {
             line = at[v]
             away(v)
         }

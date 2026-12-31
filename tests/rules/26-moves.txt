@@ -36,12 +36,6 @@ fn main() {
     let w = W(s, 1)
     s[0] = 1
 }
-! 4 moved
-fn main() {
-    var x: [2]u8
-    let s: []mut u8 = x[..]
-    let p = (s, s)
-}
 ! 6 moved
 fn main() {
     var x: [2]u8

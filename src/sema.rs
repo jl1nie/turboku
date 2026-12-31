@@ -1038,6 +1038,21 @@ impl Cx {
             _ => false,
         }
     }
+    /// Only one may write through a slice at a time: what is one to write through, or has one in it, moves like
+    /// an owned value when it goes somewhere. What a slice leads to is not in it.
+    pub fn solo(&self, t: &Ty) -> bool {
+        match t {
+            Ty::Slice(_, m) => *m,
+            Ty::Struct(i, a) => self.structs[*i].fields.iter().any(|f| self.solo(&subst(&f.1, a))),
+            Ty::Enum(i, a) => self.enums[*i].variants.iter().any(|v| v.1.iter().any(|f| self.solo(&subst(f, a)))),
+            Ty::Arr(_, t) | Ty::List(_, t) => self.solo(t),
+            _ => false,
+        }
+    }
+    /// Values of this type move: whoever has it put somewhere has it no more.
+    pub fn moves(&self, t: &Ty) -> bool {
+        self.own(t) || self.solo(t)
+    }
     /// The elements of a list.
     fn listed(&self, e: &Ty, line: u32) -> Res<()> {
         if self.own(e) { err(line, format!("a list cannot hold a {}, which has one owner; use an array of Option and replace", self.show(e))) } else { Ok(()) }
@@ -1505,6 +1520,8 @@ pub(crate) struct FnCx<'a> {
     level: usize,
     /// Names for places inside of enums that are in a variable of this function.
     at_hand: Vec<V>,
+    /// Pointers without a name to what is reached only for reading.
+    to_read: Vec<V>,
     /// Target and place of a lent function.
     pairs: HashMap<V, (V, V)>,
     /// Where caught variables are in the block of their level.
@@ -1540,7 +1557,7 @@ impl<'a> FnCx<'a> {
             making: false,
             cx, slots: vec![], vars: vec![], scope: vec![vec![]], lits: vec![], ranges: vec![],
             loops: 0, chained: false, behind: vec![], sieved: false, ret: Ty::Void, sink: None, goal: None, outlet: None, left: false, ivars: vec![], out: None, boxed: vec![], split: vec![],
-            clos: vec![], level: 0, at_hand: vec![], pairs: HashMap::new(), caught: vec![], block_var: None, first: 0, envs: vec![], up: vec![], used: vec![],
+            clos: vec![], level: 0, at_hand: vec![], to_read: vec![], pairs: HashMap::new(), caught: vec![], block_var: None, first: 0, envs: vec![], up: vec![], used: vec![],
         }
     }
     /// Types, and all that can be wrong.
@@ -1964,7 +1981,7 @@ impl<'a> FnCx<'a> {
                 TEK::Slice(p, _) | TEK::Bin(_, p, _) | TEK::Half(p, _) => from(c, p, b),
                 // Nothing can be written into nothing.
                 TEK::Str(n) => c.cx.strs[*n].is_empty(),
-                TEK::Addr(a) => c.writable(a).is_ok(),
+                TEK::Addr(a) => c.can_write(a),
                 // Of one that is set later nobody knows what it shows then.
                 TEK::Local(v) if b.iter().all(|s| matches!(s, TS::Init(..) | TS::Expr(_) | TS::Decl(_) | TS::End(_) | TS::Point(_))) || !matches!(c.res(&e.ty), Ty::Slice(..)) => {
                     if let Some(x) = b.iter().find_map(|s| match s { TS::Init(TE { k: TEK::Local(x), .. }, e) if x == v => Some(e), _ => None }) {
@@ -2233,7 +2250,7 @@ impl<'a> FnCx<'a> {
                 }
                 let Ok(x) = self.expr(v) else { return false };
                 let t = self.res(&x.ty);
-                if self.cx.own(&t) || contains_var(&t) {
+                if self.cx.moves(&t) || contains_var(&t) {
                     return false;
                 }
                 continue;
@@ -2241,7 +2258,7 @@ impl<'a> FnCx<'a> {
             tag = true;
             // Which enum it is, the name of the variant says well enough.
             for i in 0..self.cx.enums.len() {
-                if self.cx.enums[i].variants.iter().any(|v| v.0 == n) && (!self.cx.enums[i].params.is_empty() || self.cx.own(&Ty::Enum(i, Rc::default()))) {
+                if self.cx.enums[i].variants.iter().any(|v| v.0 == n) && (!self.cx.enums[i].params.is_empty() || self.cx.moves(&Ty::Enum(i, Rc::default()))) {
                     return false;
                 }
             }
@@ -2257,7 +2274,7 @@ impl<'a> FnCx<'a> {
             }
             EK::Let(p, v) => {
                 let x = self.looked(v)?;
-                if self.cx.own(&self.res(&x.ty)) {
+                if self.cx.moves(&self.res(&x.ty)) {
                     return err(e.line, "internal: an owner in steps");
                 }
                 let (k, binds) = self.pattern(p, &x, true)?;
@@ -2285,7 +2302,7 @@ impl<'a> FnCx<'a> {
             }
             EK::Let(p, v) => {
                 let x = self.looked(v)?;
-                if self.cx.own(&self.res(&x.ty)) {
+                if self.cx.moves(&self.res(&x.ty)) {
                     let (k, mut binds) = self.pattern(p, &x, true)?;
                     self.unnamed(&x, k, &mut binds, e.line);
                     all.push(Link::Take(x, k, binds))
@@ -2399,11 +2416,12 @@ impl<'a> FnCx<'a> {
                     }
                     binds.push((v, at))
                 } else if x != "_" {
+                    let t = self.found_in(e, t);
                     binds.push((self.declare(x, t, mutable, a.line), at))
                 }
             }
             if k.lends()
-                && let Some(b) = binds.iter().find(|b| self.vars[b.0].lent == Lend::No && self.cx.own(&self.res(&self.vars[b.0].ty)))
+                && let Some(b) = binds.iter().find(|b| self.vars[b.0].lent == Lend::No && self.cx.moves(&self.res(&self.vars[b.0].ty)))
             {
                 return err(k.line, format!("'{}' would be moved out of what the other names are lent from; write &{0} for it too", self.vars[b.0].name));
             }
@@ -2499,7 +2517,7 @@ impl<'a> FnCx<'a> {
                 if to
                     && let Some(TE { k: TEK::Addr(a), .. }) = &init
                 {
-                    self.vars[v].view = 1 + self.writable(a).is_ok() as u8
+                    self.vars[v].view = 1 + self.can_write(a) as u8
                 }
                 out.push(match init {
                     Some(e) => TS::Init(TE { k: TEK::Local(v), ty: t, line }, e),
@@ -2523,6 +2541,7 @@ impl<'a> FnCx<'a> {
                 for (n, (p, t)) in parts.iter().zip(f).enumerate() {
                     let EK::Name(x) = &p.k else { return err(p.line, "expected a name for the field") };
                     if x != "_" {
+                        let t = self.found_in(&e, t);
                         binds.push((self.declare(x, t, *mutable, p.line), n))
                     }
                 }
@@ -2666,7 +2685,7 @@ impl<'a> FnCx<'a> {
                 self.scope.push(vec![]);
                 let pt = Ty::Ptr(t.clone());
                 let (p, v) = if *by_ref {
-                    let w = if a.place() && !matches!(self.res(&a.ty), Ty::Slice(..)) { self.writable(&a).is_ok() } else { self.may_change(&a) };
+                    let w = if a.place() && !matches!(self.res(&a.ty), Ty::Slice(..)) { self.can_write(&a) } else { self.may_change(&a) };
                     let p = self.declare(var, pt, false, line);
                     self.vars[p].view = 1 + w as u8;
                     (p, None)
@@ -2827,6 +2846,13 @@ impl<'a> FnCx<'a> {
         out.push(TS::MatchE(e, v, o, full));
         Ok(())
     }
+    /// The same without a mistake: it is only asked.
+    pub(crate) fn can_write(&self, l: &TE) -> bool {
+        let n = self.cx.found.borrow().len();
+        let good = self.writable(l).is_ok() && self.cx.found.borrow().len() == n;
+        self.cx.found.borrow_mut().truncate(n);
+        good
+    }
     pub(crate) fn writable(&self, l: &TE) -> Res<()> {
         match &l.k {
             TEK::Local(v) if !self.vars[*v].mutable => {
@@ -2876,7 +2902,41 @@ impl<'a> FnCx<'a> {
             _ => (),
         }
     }
+    /// Whether this place is reached only for reading. Then a slice there is one to read, whatever it was
+    /// made for.
+    fn is_read(&self, e: &TE) -> bool {
+        match &e.k {
+            TEK::Field(b, _) | TEK::Index(b, _, true) | TEK::Do(_, b) => self.is_read(b),
+            TEK::Deref(p) | TEK::Index(p, _, false) => self.leads_to_read(p),
+            _ => false,
+        }
+    }
+    fn leads_to_read(&self, p: &TE) -> bool {
+        match &p.k {
+            _ if let Ty::Slice(_, m) = self.res(&p.ty) => !m,
+            TEK::Half(a, _) | TEK::Slice(a, _) | TEK::Bin(_, a, _) | TEK::Do(_, a) | TEK::Cast(a) => self.leads_to_read(a),
+            TEK::Addr(a) => self.is_read(a),
+            TEK::Local(v) => self.vars[*v].lent == Lend::Read || self.vars[*v].view == 1 || self.to_read.contains(v),
+            _ => false,
+        }
+    }
+    /// The type that what is in this place has for who gets it from there.
+    fn found_in(&self, e: &TE, t: Ty) -> Ty {
+        if let Ty::Slice(x, true) = self.res(&t)
+            && self.is_read(e)
+        {
+            return Ty::Slice(x, false);
+        }
+        t
+    }
     pub(crate) fn expr(&mut self, e: &Expr) -> Res<TE> {
+        let mut x = self.expr_(e)?;
+        if x.place() && matches!(self.res(&x.ty), Ty::Slice(_, true)) {
+            x.ty = self.found_in(&x, x.ty.clone())
+        }
+        Ok(x)
+    }
+    fn expr_(&mut self, e: &Expr) -> Res<TE> {
         let line = e.line;
         let te = |k, ty| Ok(TE { k, ty, line });
         match &e.k {
@@ -3377,6 +3437,9 @@ impl<'a> FnCx<'a> {
     }
     pub(crate) fn fresh_var(&mut self, e: TE, ty: Ty, line: u32, first: &mut Vec<TS>) -> TE {
         let v = self.declare(".t", ty.clone(), true, line);
+        if matches!(self.res(&ty), Ty::Ptr(_)) && self.leads_to_read(&e) {
+            self.to_read.push(v)
+        }
         let me = TE { k: TEK::Local(v), ty, line };
         first.push(TS::Init(me.clone(), e));
         me
@@ -3564,7 +3627,17 @@ impl<'a> FnCx<'a> {
             "push" => {
                 let x = self.wanted(&args[0], &t)?;
                 let x = self.fit(x, &t)?;
-                let x = if x.calls() { self.once(x, &mut b) } else { x };
+                let x = if self.cx.solo(&self.res(&t)) {
+                    // It is given away in any case.
+                    let v = self.declare(".m", (*t).clone(), true, line);
+                    let me = te(TEK::Local(v), (*t).clone());
+                    b.push(TS::Init(me.clone(), x));
+                    me
+                } else if x.calls() {
+                    self.once(x, &mut b)
+                } else {
+                    x
+                };
                 let ok = self.fresh_var(te(TEK::Int(0), Ty::Bool), Ty::Bool, line, &mut b);
                 b.push(TS::If(has(room as i64), vec![TS::Set(next, x), TS::Set(count.clone(), step(BinOp::Add)), TS::Set(ok.clone(), te(TEK::Int(1), Ty::Bool))], vec![]));
                 te(TEK::Do(b, Box::new(ok)), Ty::Bool)
@@ -3574,7 +3647,11 @@ impl<'a> FnCx<'a> {
                 let ty = Ty::Enum(id, Rc::new(vec![(*t).clone()]));
                 let (none, some) = (self.cx.variant(id, "None", line)?, self.cx.variant(id, "Some", line)?);
                 let r = self.fresh_var(te(TEK::Make(Some(none), vec![]), ty.clone()), ty.clone(), line, &mut b);
-                b.push(TS::If(has(0), vec![TS::Set(count.clone(), step(BinOp::Sub)), TS::Set(r.clone(), te(TEK::Make(Some(some), vec![next]), ty.clone()))], vec![]));
+                let mut then = vec![TS::Set(count.clone(), step(BinOp::Sub))];
+                // It is nobody else's from now on.
+                let x = if self.cx.solo(&self.res(&t)) { self.fresh_var(next, (*t).clone(), line, &mut then) } else { next };
+                then.push(TS::Set(r.clone(), te(TEK::Make(Some(some), vec![x]), ty.clone())));
+                b.push(TS::If(has(0), then, vec![]));
                 te(TEK::Do(b, Box::new(r)), ty)
             }
         }))

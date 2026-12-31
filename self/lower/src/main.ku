@@ -22,14 +22,15 @@ use str
 var views: bool                 // there is a slice in the last type
 fn type() -> u8 {
     let t = load.byte()
-    // The other bits are for the stage that looks after slices, 128 too when it is one.
+    // The two bits between are for the stage that looks after slices.
     var ty = t & 15
     // So is what it leads to.
     if ty > sy.MEMORY { ty = sy.PTR }
     let v = ty == 9 || ty == sy.MEMORY && t & 64 != 0
     if ty == sy.MEMORY { ty = sy.memory(load.word()) }
     views = v
-    if t < 128 || ty == sy.PTR || ty == 9 { return ty }
+    if fr.marks && v && t & 224 == (if ty == sy.SLICE { 64 } else { 96 }) { return sy.as_solo(ty) }
+    if t < 128 || ty == sy.PTR { return ty }
     // One with an owner has a number, and is told once.
     let i = load.byte()
     if i == sy.kinds {

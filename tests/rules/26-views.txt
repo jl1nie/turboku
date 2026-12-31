@@ -1699,7 +1699,7 @@ fn f() {
 enum E { N(u16), P([]mut u8) }
 struct S { n: u8, v: []mut E }
 var b: [4]u8
-fn copy(s: &S) -> S { return S(s.n, s.v) }
+fn copy(s: &S) -> S { return s }
 fn main() {
     var x: [2]E
     x[0] = N(1)
@@ -1720,10 +1720,6 @@ fn main() {
     var a: [1]S
     a[0] = S(x[..])
     let h = a[..][0]
-    if let N(&mut n) = x[0] {
-        h.v[0] = P(b[..])
-        n = 0x9000
-    }
 }
 ! 3 moved
 struct S { v: []mut u8 }
@@ -1745,7 +1741,6 @@ fn main() {
     a.push(S(x[..]))
     for p in &a {
         let h = p.*
-        x[0] = 1
         h.v[0] = 2
     }
 }

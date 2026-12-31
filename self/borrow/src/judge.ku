@@ -348,7 +348,7 @@ fn sum(i: u16, to: &mut Row) {
         k += 1
         if let Def(v, d) = e {
             if let Some(l) = v.leads && l.id != 0 { way = through(l, way) }
-            if how & 63 == event.AS_IT_WAS { how = how & (event.INNER | event.OUT) | (if k == 1 && d.how & 32 != 0 { event.LOOKS } else { d.how & 3 }) }
+            if how & 63 == event.AS_IT_WAS { how = how & (event.INNER | event.OUT) | d.how & 3 }
             for x in &d.srcs { lent(&to, &x.*, how, way, e.line) }
         }
         n = more_steps(n, e, how, way)
@@ -466,7 +466,7 @@ fn meets(i: u16, e: ref event.Ev, v: ref event.Var) {
         }
         Def(x, d) => {
             if e.mask & mask != 0 { itself(e, v, d.srcs) }
-            if after(i, v) && x != v { row(i, e, v, d.how & 16 == 0, false) }
+            if after(i, v) && x != v { row(i, e, v, true, false) }
         }
         Call(f) => {
             if after(i, v) { looks_at(f, e.line, v) }
@@ -702,7 +702,7 @@ fn leads(i: usize, e: ref event.Ev, change: bool) {
         var changes = change
         if let Def(_, &mut d) = e && l.how & event.WRITES != 0 {
             d.how |= event.CHANGES
-            changes = d.how & 16 == 0
+            changes = true
         }
         if let Global(n) = l.of && changes { facts.changes(n) }
     }
@@ -828,7 +828,7 @@ pub fn function(f: ref event.Fun) {
     vars = f.vars
     outer = f.uses
     turns = f.turns
-    all = f.events
+    all = f.events[..]
     header(f)
     bits = mem.some(all.len + 1)
     known = None

@@ -59,7 +59,40 @@ fn gets(op: u8, to: ref fr.Node, from: ref fr.Node) -> ref fr.St {
     return s
 }
 pub fn set(to: ref fr.Node, from: ref fr.Node) -> ref fr.St { return gets(fr.SET, to, from) }
-fn init(to: ref fr.Node, from: ref fr.Node) -> ref fr.St { return gets(fr.INIT, to, from) }
+fn init(to: ref fr.Node, from: ref fr.Node) -> ref fr.St {
+    if to.op == fr.LOCAL && fr.as_var(to.a).name == 0 { goes_on(to, from) }
+    return gets(fr.INIT, to, from)
+}
+// A pointer that leads to what another one leads to, which may be only to read.
+pub fn goes_on(to: ref fr.Node, from: ref fr.Node) {
+    if from.ty != fr.LIT && kind(from) == sy.PTR && fr.as_var(to.a).lo == 0 && leads_to_read(from) { fr.as_var(to.a).lo = 4 }
+}
+// Whether a place is reached only for reading. Then a slice there is one to read, whatever it was
+// made for.
+fn is_read(n: ref fr.Node) -> bool { return n.op == fr.DEREF && n.a.op != fr.OFF && leads_to_read(n.a) }
+fn leads_to_read(p: ref fr.Node) -> bool {
+    mem.deep()
+    var e = p
+    loop {
+        if kind(e) == sy.PTR && sy.n(sy.res(e.ty)) & 2 != 0 { return sy.n(sy.res(e.ty)) & 1 == 0 }
+        match e.op {
+            fr.ADD | fr.SUB | fr.ELEM | fr.CAST => e = e.a
+            fr.DO => e = fr.as_do(e).b
+            fr.ADDR => return is_read(e.a)
+            _ => {
+                if !is_place(e) { return false }
+                let Some(v) = variable_at(e) else { return false }
+                return v.flags & fr.VREAD != 0 || v.lo == 4
+            }
+        }
+    }
+    return false
+}
+// The type t of what lies in a place, for who gets it from there.
+pub fn found_in(n: ref fr.Node, t: u8) -> u8 {
+    if sy.k(t) != sy.SLICE || sy.n(sy.res(t)) == 0 || !is_place(n) || !is_read(n) { return t }
+    return sy.make(sy.SLICE, sy.to(t), 0, 0)
+}
 pub fn if_of(a: ref fr.Node) -> ref fr.If {
     let s = statement(fr.IF)
     s.a = Some(a)
@@ -137,6 +170,7 @@ pub fn none(o: ref fr.Node) -> ref fr.Node {
 }
 pub fn held(o: ref fr.Node) -> ref fr.Node { return part(o, u16(sy.niche(o.ty) == 0), sy.to(o.ty)) }
 pub fn declare(ty: u8, n: u16, flags: u8) -> ref fr.Var {
+    if n != 0 && sy.has(ty, sy.SOLO) { sy.owns = true }
     let v = variable(ty, n, flags)
     fr.fun.vars = Some(v)
     if let Some(k) = fr.fun.newest { k.more = fr.fun.vars } else { fr.fun.all = fr.fun.vars }
@@ -210,13 +244,18 @@ pub fn placed(n: ref fr.Node) -> ref fr.Node {
 pub fn simple(n: ref fr.Node) -> bool {
     return n.op == fr.LOCAL || n.op == fr.GLOB || n.op == fr.CONST || n.op == fr.DEREF && (n.a.op == fr.LOCAL || n.a.op == fr.CONST || n.a.op == fr.OFF && n.a.a.op == fr.LOCAL)
 }
-// In a new variable.
-pub fn kept(n: ref fr.Node, out: &mut List) -> ref fr.Node {
+// In a new variable. For a slice to write through that is only another way to look at it.
+pub fn kept(n: ref fr.Node, out: &mut List) -> ref fr.Node { return keep(n, &out, is_place(n) && sy.has(n.ty, sy.SOLO)) }
+// The same for what goes on from there.
+pub fn given(n: ref fr.Node, out: &mut List) -> ref fr.Node { return keep(n, &out, false) }
+fn keep(n: ref fr.Node, out: &mut List, looks: bool) -> ref fr.Node {
     mem.deep()
     firm(n)
-    let v = fresh(n.ty, 0)
-    starts(&out, fr.local(v), n)
-    return fr.local(v)
+    // One that is only looked at is one to read from here on.
+    let t = sy.res(n.ty)
+    let v = fr.local(fresh(if sy.k(t) == sy.SLICE && sy.n(t) == 2 { sy.make(sy.SLICE, sy.to(t), 0, 0) } else { n.ty }, 0))
+    if looks { bind(&out, v, n) } else { starts(&out, v, n) }
+    return v
 }
 // The same value for more than one use; statements go to `out`.
 pub fn once(n: ref fr.Node, out: &mut List) -> ref fr.Node {
@@ -252,7 +291,7 @@ fn variable_of(n: ref fr.Node) -> Option<ref fr.Node> {
 // `e` is taken apart here, and names have been given: the next stage but one finds out what
 // becomes of the other parts.
 pub fn apart(l: &mut List, e: ref fr.Node) {
-    if sy.owners && let Some(v) = variable_of(e) {
+    if (sy.owners || sy.owns) && let Some(v) = variable_of(e) {
         let s = does(fr.APART, v)
         s.val = u8(unnamed)
         add(&l, s)
@@ -260,7 +299,7 @@ pub fn apart(l: &mut List, e: ref fr.Node) {
     unnamed = false
 }
 pub var unnamed: bool           // a part with an owner has no name
-// A part with an owner gets a name. It can only leave a variable, or what had no place.
+// A part that moves gets a name. It can only leave a variable, or what had no place.
 pub fn leaves(e: ref fr.Node, place: bool) { if place && variable_of(e) == None { stuck(e) } }
 pub fn stay(l: &mut List, old: Option<ref fr.Var>) {
     var rest = fr.fun.vars

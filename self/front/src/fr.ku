@@ -110,7 +110,7 @@ pub struct Var {
     how: u8                     // in how many closures it is
     id: u16
     lo: u16                     // while VRANGE; 1: given by its address, 2: made without a value,
-                                // 3: a pointer that stays the number `hi`
+                                // 3: a pointer that stays the number `hi`, 4: one to what is only read
     hi: u16
 } new mem.take
 pub const VMUT: u8 = 1

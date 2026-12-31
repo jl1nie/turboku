@@ -53,6 +53,9 @@ enum Act {
 struct Ck<'a, 'b> {
     f: &'a FnCx<'b>,
     own: Vec<bool>,
+    /// Those that are gone once their value was put somewhere: the ones with an owner, and those with a name
+    /// that a slice to write through is in. Of these nothing has to be dropped.
+    moves: Vec<bool>,
     /// These may be without a value too.
     track: Vec<bool>,
     st: St,
@@ -93,17 +96,18 @@ pub(crate) fn check(f: &mut FnCx, body: &mut Vec<TS>, me: usize) -> Res<Vec<bool
         points = p.points
     }
     let own: Vec<bool> = f.vars.iter().map(|v| f.cx.own(&f.res(&v.ty))).collect();
-    let track = f.vars.iter().zip(&own).map(|(v, o)| *o || !v.name.starts_with('.') && !f.cx.has_array(&f.res(&v.ty))).collect();
+    let moves: Vec<bool> = f.vars.iter().zip(&own).map(|(v, o)| *o || !v.name.starts_with('.') && f.cx.solo(&f.res(&v.ty))).collect();
+    let track = f.vars.iter().zip(&moves).map(|(v, o)| *o || !v.name.starts_with('.') && !f.cx.has_array(&f.res(&v.ty))).collect();
     let n = own.len();
     let mut c = Ck {
-        f, own, track, st: St { v: vec![Bits::default(); n], dead: false }, at: vec![0; n], live: vec![], turns: vec![], tests: vec![], locked: vec![], later: vec![], inside: vec![],
+        f, own, moves, track, st: St { v: vec![Bits::default(); n], dead: false }, at: vec![0; n], live: vec![], turns: vec![], tests: vec![], locked: vec![], later: vec![], inside: vec![],
         flight: vec![], pending: vec![], lends: vec![], lending: vec![], point: 0, acts: HashMap::new(), after: vec![], whole: vec![false; n],
     };
     for (v, x) in c.f.vars.iter().enumerate().filter(|(_, x)| x.param && x.level == 0) {
-        if c.own[v] {
+        if c.moves[v] {
             debug_assert!(x.lent == Lend::No);
             c.live.push(v);
-            c.st.v[v].held = true
+            c.st.v[v].held = c.own[v]
         }
     }
     c.block(body)?;
@@ -204,6 +208,10 @@ impl Prepare<'_, '_> {
     fn is_own(&self, t: &Ty) -> bool {
         self.f.cx.own(&self.f.res(t))
     }
+    /// Whether one of these names takes what it stands for out of the rest.
+    fn takes(&self, binds: &[(V, usize)]) -> bool {
+        binds.iter().any(|b| self.f.cx.moves(&self.f.res(&self.f.vars[b.0].ty)))
+    }
     fn point(&mut self) -> TS {
         self.points += 1;
         TS::Point(self.points)
@@ -250,7 +258,7 @@ impl Prepare<'_, '_> {
                 let mut seen = vec![];
                 for (tags, binds, b) in &mut arms {
                     seen.extend(tags.iter().map(|t| *t as usize));
-                    if binds.iter().any(|b| self.is_own(&self.f.vars[b.0].ty)) {
+                    if self.takes(binds) {
                         // They are dropped where the arm begins, whichever variant it is.
                         let line = self.f.vars[binds[0].0].line;
                         let ty = self.f.res(&e.ty);
@@ -283,7 +291,7 @@ impl Prepare<'_, '_> {
                 let f: Vec<Ty> = self.f.cx.structs[id].fields.iter().map(|f| subst(&f.1, &targs)).collect();
                 let fresh = !matches!(e.k, TEK::Local(_) | TEK::Global(_) | TEK::Deref(_) | TEK::Index(..) | TEK::Field(..));
                 let mut b = vec![];
-                if self.is_own(&e.ty) && (fresh || self.f.cx.structs[id].own || binds.iter().any(|b| self.is_own(&self.f.vars[b.0].ty))) {
+                if self.is_own(&e.ty) && (fresh || self.f.cx.structs[id].own || self.takes(&binds)) {
                     self.rest(&f, &mut binds, e.line, &mut b)
                 }
                 if fresh && self.is_own(&e.ty) && !matches!(e.k, TEK::Call(..) | TEK::CallP(..) | TEK::Make(..) | TEK::Replace(..)) {
@@ -585,6 +593,26 @@ impl Ck<'_, '_> {
     fn is_own(&self, t: &Ty) -> bool {
         self.f.cx.own(&self.f.res(t))
     }
+    fn is_solo(&self, t: &Ty) -> bool {
+        self.f.cx.solo(&self.f.res(t))
+    }
+    /// Whether this variable is gone once its value, seen as one of type `t`, is put somewhere.
+    fn goes(&self, v: V, t: &Ty) -> bool {
+        self.own[v] || self.moves[v] && self.is_solo(t)
+    }
+    /// A part of a value that has no name.
+    fn is_loose(&self, e: &TE) -> bool {
+        match &e.k {
+            TEK::Local(v) => self.name(*v).starts_with('.'),
+            TEK::Field(b, _) | TEK::Index(b, _, true) => self.is_loose(b),
+            TEK::Global(_) | TEK::Deref(_) | TEK::Index(..) => false,
+            _ => true,
+        }
+    }
+    /// A value that is only looked at.
+    fn look(&mut self, e: &TE, maybe: bool, u: &mut Vec<Use>) -> Res<()> {
+        self.ex(e, !self.is_solo(&e.ty), maybe, u)
+    }
     fn ty(&self, t: &Ty) -> String {
         self.f.cx.show(&self.f.res(t))
     }
@@ -641,7 +669,7 @@ impl Ck<'_, '_> {
         }
         if let TEK::Local(v) = e.k
             && take
-            && self.own[v]
+            && self.goes(v, &e.ty)
         {
             self.flight.push(v)
         }
@@ -649,8 +677,14 @@ impl Ck<'_, '_> {
     }
     fn uses(&mut self, e: &TE, take: bool, maybe: bool, u: &mut Vec<Use>) -> Res<()> {
         let no = |s: &Self, from: String| {
-            if take && s.is_own(&e.ty) {
+            let own = s.is_own(&e.ty);
+            // What has no name and no place of its own is nobody else's.
+            if take && (own || s.is_solo(&e.ty) && !s.is_loose(e)) {
                 let t = s.ty(&e.ty);
+                if !own && matches!(s.f.res(&e.ty), Ty::Slice(..)) {
+                    let from = from.split("; ").next().unwrap();
+                    return err(e.line, format!("a {t} cannot be moved out of {from}; lend it with [..], or use replace"));
+                }
                 return err(e.line, format!("a {t} cannot be moved out of {from}"));
             }
             Ok(())
@@ -666,7 +700,7 @@ impl Ck<'_, '_> {
                 self.ex(b, true, maybe, u)?
             }
             TEK::Half(a, _) => self.ex(a, false, maybe, u)?,
-            TEK::Panic(a) | TEK::Show(a, ..) => self.ex(a, true, maybe, u)?,
+            TEK::Panic(a) | TEK::Show(a, ..) => self.look(a, maybe, u)?,
             TEK::Plain(a) => self.ex(a, true, maybe, u)?,
             TEK::Closure(n) => {
                 // It may run any number of times while the call lasts.
@@ -679,11 +713,12 @@ impl Ck<'_, '_> {
             }
             TEK::Local(v) => {
                 self.whole[*v] |= take;
-                if take && maybe && self.own[*v] {
+                let take = take && self.goes(*v, &e.ty);
+                if take && maybe {
                     return err(e.line, format!("'{}' is given away behind && or ||, which may not happen; use an if of its own", self.name(*v)));
                 }
                 if self.track[*v] {
-                    u.push(Use { v: *v, taken: take && self.own[*v], line: e.line })
+                    u.push(Use { v: *v, taken: take, line: e.line })
                 }
             }
             TEK::Global(g) => no(self, format!("the global '{}'; use replace({0}, new value)", self.f.cx.globals[*g].0))?,
@@ -695,7 +730,7 @@ impl Ck<'_, '_> {
                 })?
             }
             TEK::Index(b, i, place) => {
-                self.ex(b, !*place, maybe, u)?;
+                if *place { self.ex(b, false, maybe, u)? } else { self.look(b, maybe, u)? }
                 self.ex(i, true, maybe, u)?;
                 no(self, "an array; use replace(element, new value)".into())?
             }
@@ -704,10 +739,10 @@ impl Ck<'_, '_> {
                 no(self, format!("a field; take the whole apart: let {}(...) = value", self.ty(&b.ty).split('<').next().unwrap()))?
             }
             TEK::Bin(op, a, b) => {
-                self.ex(a, true, maybe, u)?;
-                self.ex(b, true, maybe || matches!(op, BinOp::LAnd | BinOp::LOr), u)?
+                self.look(a, maybe, u)?;
+                self.look(b, maybe || matches!(op, BinOp::LAnd | BinOp::LOr), u)?
             }
-            TEK::Un(_, a) | TEK::Cast(a) | TEK::Check(a, ..) => self.ex(a, true, maybe, u)?,
+            TEK::Un(_, a) | TEK::Cast(a) | TEK::Check(a, ..) => self.look(a, maybe, u)?,
             TEK::Call(..) | TEK::CallP(..) => {
                 let (args, ty) = match &e.k {
                     TEK::Call(f, args) => (args, self.f.cx.sigs[*f].clone()),
@@ -729,6 +764,13 @@ impl Ck<'_, '_> {
                             }
                             self.ex(x, false, maybe, u)?;
                             self.lends.extend(self.owner(x).map(|v| (v, a.line)))
+                        }
+                        // A slice to write through is only lent to the call.
+                        _ if a.place() && matches!(self.f.res(&a.ty), Ty::Slice(_, true)) => {
+                            self.ex(a, false, maybe, u)?;
+                            if let TEK::Local(v) = a.k && self.moves[v] {
+                                self.lends.push((v, a.line))
+                            }
                         }
                         _ => self.ex(a, true, maybe, u)?,
                     }
@@ -772,7 +814,7 @@ impl Ck<'_, '_> {
             match s {
                 _ if written && !matches!(s, TS::Point(_)) => self.whole(s, u)?,
                 TS::Init(l, _) if maybe && self.is_own(&l.ty) => return err(l.line, format!("a {} behind && or || may never be there; use an if of its own", self.ty(&l.ty))),
-                TS::Init(l, e) if !self.is_own(&l.ty) => self.ex(e, true, maybe, u)?,
+                TS::Init(l, e) if !self.is_own(&l.ty) => self.ex(e, !self.is_look(l, e), maybe, u)?,
                 TS::Expr(e) => self.ex(e, true, maybe, u)?,
                 TS::Set(l, e) if !self.is_own(&l.ty) => {
                     self.touch(l);
@@ -795,7 +837,7 @@ impl Ck<'_, '_> {
         self.flight.truncate(n);
         self.lends.truncate(m);
         if let Some(b) = before
-            && let Some(v) = (0..b.len()).find(|v| self.own[*v] && b[*v].held && self.st.v[*v].gone)
+            && let Some(v) = (0..b.len()).find(|v| self.moves[*v] && !b[*v].gone && self.st.v[*v].gone)
         {
             return err(self.at[v], format!("'{}' is given away behind && or ||, which may not happen; use an if of its own", self.name(v)));
         }
@@ -855,8 +897,18 @@ impl Ck<'_, '_> {
         Ok(())
     }
     fn value(&mut self, e: &TE) -> Res<()> {
+        self.valued(e, true)
+    }
+    /// The same for the value of a variable: one without a name is only another way to look at a slice.
+    fn first_value(&mut self, l: &TE, e: &TE) -> Res<()> {
+        self.valued(e, !self.is_look(l, e))
+    }
+    fn is_look(&self, l: &TE, e: &TE) -> bool {
+        e.place() && matches!(l.k, TEK::Local(v) if self.name(v).starts_with('.') && self.name(v) != ".m") && self.is_solo(&e.ty)
+    }
+    fn valued(&mut self, e: &TE, take: bool) -> Res<()> {
         let (mut u, n) = (Vec::new(), self.flight.len());
-        self.ex(e, true, false, &mut u)?;
+        self.ex(e, take, false, &mut u)?;
         self.happen(&u)?;
         self.flight.truncate(n);
         Ok(())
@@ -866,7 +918,7 @@ impl Ck<'_, '_> {
         matches!(&e.k, TEK::Make(Some(_), a) if a.iter().all(|a| !self.is_own(&a.ty) || self.empty(a)))
     }
     fn set(&mut self, v: V, e: &TE) {
-        self.st.v[v] = Bits { gone: false, held: !self.empty(e) }
+        self.st.v[v] = Bits { gone: false, held: self.own[v] && !self.empty(e) }
     }
     /// The variables that are not among these end at a point; the last ones first.
     fn leave(&mut self, stay: &[V], point: usize) {
@@ -923,7 +975,7 @@ impl Ck<'_, '_> {
             self.turns.push(Turn { live: live.clone(), start: head.clone(), exits: vec![], back: vec![] });
             for &p in params.unwrap_or_default() {
                 self.st.v[p] = Bits { gone: false, held: self.own[p] };
-                if self.own[p] {
+                if self.moves[p] {
                     self.live.push(p)
                 }
             }
@@ -999,7 +1051,7 @@ impl Ck<'_, '_> {
     /// The parts of a taken value: which of `f` get a name, the variable it came from, if any.
     fn parts(&mut self, f: &[Ty], binds: &[(V, usize)], from: Option<V>, whole: bool, e: &TE) -> Res<()> {
         let owns = f.iter().any(|t| self.is_own(t));
-        let takes = whole || binds.iter().any(|b| self.own[b.0]);
+        let takes = whole || binds.iter().any(|b| self.f.cx.moves(&self.f.res(&self.f.vars[b.0].ty)));
         if takes {
             if let Some(v) = from {
                 self.give(v, e.line)?
@@ -1014,9 +1066,9 @@ impl Ck<'_, '_> {
             self.st.v[v].held = false
         }
         for (v, _) in binds {
-            if self.own[*v] {
+            if self.moves[*v] {
                 self.live.push(*v);
-                self.st.v[*v] = Bits { gone: false, held: true }
+                self.st.v[*v] = Bits { gone: false, held: self.own[*v] }
             }
         }
         Ok(())
@@ -1045,17 +1097,19 @@ impl Ck<'_, '_> {
             TS::Never => self.st = self.dead(),
             TS::Decl(v) => {
                 if self.track[*v] {
-                    self.st.v[*v] = GONE;
+                    // One with an array in it begins with zeros.
+                    let zeros = !self.own[*v] && self.f.cx.has_array(&self.f.res(&self.f.vars[*v].ty));
+                    self.st.v[*v] = Bits { gone: !zeros, held: false };
                     self.at[*v] = 0
                 }
-                if self.own[*v] {
+                if self.moves[*v] {
                     self.live.push(*v)
                 }
             }
             TS::Init(l, e) => {
-                self.value(e)?;
+                self.first_value(l, e)?;
                 if let TEK::Local(v) = l.k
-                    && self.own[v]
+                    && self.moves[v]
                 {
                     self.live.push(v);
                     self.set(v, e)
@@ -1116,7 +1170,7 @@ impl Ck<'_, '_> {
                 self.turns(None, true, body, None)?
             }
             TS::Each(_, v, a, _, body) => {
-                if v.is_some() && self.is_own(match &self.f.res(&a.ty) { Ty::Arr(_, t) => t, t => t }) {
+                if v.is_some() && match &self.f.res(&a.ty) { Ty::Arr(_, t) | Ty::Slice(t, _) => self.is_own(t) || self.is_solo(t), _ => false } {
                     return err(a.line, "these elements cannot be copied; write 'for x in &...'");
                 }
                 let mut u = Vec::new();
@@ -1144,7 +1198,7 @@ impl Ck<'_, '_> {
                 if arms.iter().any(|a| a.1.iter().any(|b| self.f.vars[b.0].lent == Lend::Write)) {
                     self.touch(e)
                 }
-                let from = self.source(e)?.filter(|v| self.own[*v]);
+                let from = self.source(e)?.filter(|v| self.moves[*v]);
                 let Ty::Enum(id, targs) = self.f.res(&e.ty) else { unreachable!() };
                 let all: Vec<Vec<Ty>> = self.f.cx.enums[id].variants.iter().map(|v| v.1.iter().map(|t| subst(t, &targs)).collect()).collect();
                 let (start, live, mut names, mut ways) = (self.st.clone(), self.live.clone(), vec![], vec![]);
@@ -1171,7 +1225,7 @@ impl Ck<'_, '_> {
                 self.live = names
             }
             TS::Take(e, binds) => {
-                let from = self.source(e)?.filter(|v| self.own[*v]);
+                let from = self.source(e)?.filter(|v| self.moves[*v]);
                 let Ty::Struct(id, targs) = self.f.res(&e.ty) else { unreachable!() };
                 let d = &self.f.cx.structs[id];
                 let f: Vec<Ty> = d.fields.iter().map(|f| subst(&f.1, &targs)).collect();

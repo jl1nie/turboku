@@ -48,7 +48,7 @@ fn comes_not_back(e: ref event.Ev) -> bool {
 }
 // What a closure calls and changes.
 fn facts_of(c: ref event.Fun) {
-    let l = c.events
+    let l = c.events[..]
     for i in 0..l.len {
         match l[i] {
             Call(n) => if !(i + 1 < l.len && comes_not_back(l[i + 1])) { facts.calls(n) }

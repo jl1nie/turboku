@@ -13,7 +13,7 @@ use why
 use put
 
 const NOWHERE: usize = 0xffff
-var pattern_at = NOWHERE        // where the one begins that is read
+var pattern_at = NOWHERE        // where the first one begins that is not yet where it belongs
 // Those found so far, for when they have to be said here.
 struct Wrong { file: u8, line: u16, what: u8, which: u8 }
 var wrong: [10]Wrong
@@ -70,12 +70,11 @@ fn leave(t: u8) {
 struct Part { at: usize, size: usize, line: u16 }
 fn part() -> Part {
     put.line()
-    pattern_at = mem.n
+    if pattern_at == NOWHERE { pattern_at = mem.n }
     return Part(mem.n, 0, put.said)
 }
 fn ends(p: &mut Part) {
     p.size = mem.n - p.at
-    pattern_at = NOWHERE
     // It goes over several lines: the next token says its own.
     if put.said != p.line { put.said = 0 }
 }
@@ -90,6 +89,7 @@ fn last(p: &Part) {
     let all = mem.made()
     for i in p.at + p.size..all.len { all[i - p.size] = all[i] }
     mem.n -= p.size
+    if pattern_at == p.at { pattern_at = NOWHERE }
 }
 
 // Whether this name is one that is a word in front of another name.
@@ -424,6 +424,8 @@ fn binding() {
     var p = part()
     let how = pattern()
     ends(&p)
+    // It is where it belongs, as long as no else comes.
+    if pattern_at == p.at { pattern_at = NOWHERE }
     var typed = false
     if how == 0 && eat(':') {
         typed = true

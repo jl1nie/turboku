@@ -194,9 +194,6 @@ fn leading(t: u8) -> u8 {
         if n != 0 { p |= may }
         if may == 0 && n & 2 == 0 && sy.nodes { p |= STAYS }
     }
-    // With slices to write through where it leads: two bits that do not come together else.
-    if n & 2 != 0 { p &= 111 }
-    if sy.has(sy.to(t), sy.WRITES) { p |= if n & 2 != 0 { 16 } else { 192 | turns(sy.to(t)) } }
     return p
 }
 fn type(ty: u8) {
@@ -220,13 +217,11 @@ fn type(ty: u8) {
         1 => b(sy.U8 | o)
         2 => b(sy.U16 | o)
         3 => b(SMALL | o)
-        4 => if k == sy.CLO { b(SLICE | 32) } else {
-            var how = u8(sy.n(t))
-            if how != 1 && sy.has(t, sy.WRITES) { how = 3 }
-            b(SLICE | how << 6 | turns(t))
-        }
+        4 => if k == sy.CLO { b(SLICE | 32) } else { b(SLICE | (if sy.n(t) == 2 { 96 } else { u8(sy.n(t)) << 6 }) | turns(t)) }
         _ => {
-            if sy.has(t, sy.VIEW) { o |= 64 | turns(t) | u8(sy.has(t, sy.WRITES)) << 5 }
+            if sy.has(t, sy.VIEW) { o |= 64 | turns(t) }
+            // Only what looks after such values asks for it.
+            if sy.owns && sy.has(t, sy.SOLO) { o |= 32 }
             b(MEMORY | o)
             w(sy.size(t))
         }
@@ -310,7 +305,8 @@ fn owner(t: u8) {
         }
     }
 }
-fn is_owned(v: ref fr.Var) -> bool { return (v.flags & fr.VLENT == 0 || v.lo == 1) && sy.has_owner(type_of(v)) }
+// One without a name never is there again when its slice has gone on.
+fn is_owned(v: ref fr.Var) -> bool { return (v.flags & fr.VLENT == 0 || v.lo == 1) && (sy.has_owner(type_of(v)) || v.name != 0 && sy.has(type_of(v), sy.SOLO)) }
 fn type_of(v: ref fr.Var) -> u8 {
     if v.flags & fr.VLENT != 0 { return sy.to(v.ty) }
     return v.ty

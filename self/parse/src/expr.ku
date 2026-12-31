@@ -70,7 +70,7 @@ fn first(x: ref fr.Node, act: bool, out: &mut make.List) {
     mem.deep()
     for a in fr.items(fr.as_call(x).args) {
         let e = a.a
-        if e.op == fr.MAKE { first(e, act, &out) } else if e.op != fr.CONST && (act || !still(e)) { a.a = make.kept(e, &out) }
+        if e.op == fr.MAKE { first(e, act, &out) } else if e.op != fr.CONST && (act || !still(e)) { a.a = if x.op == fr.MAKE || sy.k(e.ty) != sy.SLICE { make.given(e, &out) } else { make.kept(e, &out) } }
     }
 }
 // Behind `new`: the values first, then the memory, and then they go there.
@@ -154,6 +154,7 @@ pub fn parameter(n: u16, ty: u8, how: u8) {
         flags = fr.VLENT | fr.VPARAM
         if how == sy.READ { flags |= fr.VREAD }
     }
+    if how == 0 && sy.has(ty, sy.SOLO) { sy.owns = true }
     let v = make.declare(t, n, flags)
     // A large one that comes by value.
     if how == 0 { v.lo = 1 }
@@ -290,7 +291,7 @@ fn replaced(a: ref fr.Node, l: &mut make.List) -> ref fr.Node {
     lex.comma()
     // The new value is there before its place is looked for.
     var b = given(a.ty)
-    if b.op == fr.LOCAL && !sy.has_owner(a.ty) { b = make.once(b, &l) } else if b.op != fr.CONST && (b.op != fr.MAKE || fr.as_call(b).args != None) { b = make.kept(b, &l) }
+    if b.op == fr.LOCAL && !sy.moves(a.ty) { b = make.once(b, &l) } else if b.op != fr.CONST && (b.op != fr.MAKE || fr.as_call(b).args != None) { b = make.given(b, &l) }
     let p = make.place_once(a, &l)
     let r = make.temp(p.ty)
     make.bind(&l, r, p)
@@ -548,7 +549,9 @@ fn list_call(a: ref fr.Node, what: u16) -> ref fr.Node {
         let there = make.deref(ops.ahead(make.address(make.part(ops.room(p), 0, of)), n))
         if what == token.PUSH {
             end = sy.n(t)
-            let x = make.once(given(of), &l)
+            var x = given(of)
+            // One that moves is given away in any case.
+            x = if sy.has(of, sy.SOLO) { make.given(x, &l) } else { make.once(x, &l) }
             r = make.temp(sy.BOOL)
             make.starts(&l, r, make.truth(false))
             make.sets(&do, there, x)
@@ -559,7 +562,7 @@ fn list_call(a: ref fr.Node, what: u16) -> ref fr.Node {
             r = make.temp(o)
             make.starts(&l, r, make.made(o, None, 1))
             ops.change(&do, n, fr.SUB)
-            make.sets(&do, r, ops.some(o, there))
+            make.sets(&do, r, ops.some(o, if sy.has(of, sy.SOLO) { make.kept(there, &do) } else { there }))
         }
         let i = make.if_of(make.against(fr.NE, kinds.again(n), end))
         i.then = do.head
@@ -626,6 +629,11 @@ pub fn unary() -> ref fr.Node {
     }
     var e = primary()
     loop {
+        if make.is_place(e) && make.kind(e) >= sy.ARR {
+            e.ty = make.found_in(e, e.ty)
+            // The stage that looks after such values has to see where it goes.
+            if sy.has(e.ty, sy.SOLO) { sy.owns = true }
+        }
         match lex.tok {
             token.AT => {
                 lex.next()
@@ -689,7 +697,7 @@ fn let_(alone: bool) -> ref fr.Node {
     find = alone && lex.tok != token.AND && sy.niche(e.ty) == 0
     let there = take.there
     if sy.niche(e.ty) != 0 { c = make.after(&there, c) } else if !find {
-        if sy.has_owner(e.ty) {
+        if sy.moves(e.ty) {
             // No other condition is an LOR: a has the statements, b the IF at their end.
             owned = true
             let i = make.if_of(c)

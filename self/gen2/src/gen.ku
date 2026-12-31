@@ -2378,7 +2378,7 @@ pub var tables: Option<ref ins.Table>
 fn jumps_to(s: &tree.Switch, to: []mut ref ins.Ins, arms: usize, most: u16, other: ref ins.Ins) {
     let t = ins.new_table(tables, fresh(), most + 1)
     tables = Some(t)
-    let list = t.to
+    let list: []mut ref ins.Ins = t.to[..]
     for i in 0..list.len { list[i] = other }
     var i: u16 = 0
     for a in tree.arms(s.arms) {

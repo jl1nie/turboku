@@ -97,7 +97,7 @@ fn failing(v: ref fr.Node, place: bool, option: bool, same: bool, with: Option<r
     if with == None && same {
         if !option {
             var x = make.part(v, 1, sy.other(t))
-            if sy.has_owner(x.ty) {
+            if sy.moves(x.ty) {
                 make.leaves(v, place)
                 let k = make.temp(x.ty)
                 make.bind(&no, k, x)
@@ -141,7 +141,7 @@ pub fn pass_on(x: ref fr.Node) -> ref fr.Node {
     i.then = failing(v, place, option, same, with)
     i.ty = fr.NEW
     make.add(&l, kinds.of_if(i))
-    if sy.has_owner(q) {
+    if sy.moves(q) {
         make.leaves(v, place)
         let k = make.temp(q)
         make.bind(&l, k, y)
@@ -195,7 +195,7 @@ pub fn found(s: ref sy.Sym, e: ref fr.Node, from: ref fr.Node, flags: u8, binds:
         var lends = false
         var named = false
         while let Some(f) = rest {
-            let q = sy.subst(f.ty, t)
+            let q = make.found_in(from, sy.subst(f.ty, t))
             let how = decl.by()
             let x = lex.id()
             var a = make.part(e, off, q)
@@ -205,7 +205,7 @@ pub fn found(s: ref sy.Sym, e: ref fr.Node, from: ref fr.Node, flags: u8, binds:
             } else if x != token.NONE || stays && sy.has_owner(q) && !make.is_place(from) {
                 if off == 0 { a = make.taken_as(q, e) }
                 make.bind(&binds, fr.local(make.declare(q, x, flags)), a)
-                if sy.has_owner(q) {
+                if sy.moves(q) {
                     make.leaves(e, make.is_place(from))
                     named = true
                 }

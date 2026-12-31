@@ -47,7 +47,6 @@ pub const MARK: u8 = 8
 pub const TEMP: u8 = 16
 pub const GOES: u8 = 2          // it is a mark, and the bits from 32 on say which one
 pub const LEFT: u8 = 32         // a large parameter that is cleaned up here
-pub const RICH: u8 = 64         // a pointer: there are slices to write through where it leads
 
 // A function or closure.
 pub struct Fun {
@@ -127,10 +126,6 @@ pub const DEEP: u8 = 128
 pub const LOOKS: u8 = 0
 pub const WRITES: u8 = 1
 pub const AS_IT_WAS: u8 = 2
-pub const SEEN: u8 = 18         // the same, but nothing changes yet: it only looks at a place, or at elements
-// Of a variable that only looks: not even while it is used. What is done through it counts where it is
-// done, and what is copied out of it is as it was.
-pub const KEPT: u8 = 34
 // Of a part of a value that is an address: not where it leads, but what a value there has in it. Who
 // may change the value may not change that because of it.
 pub const INNER: u8 = 128

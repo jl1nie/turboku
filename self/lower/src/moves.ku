@@ -233,7 +233,7 @@ fn alike(a: Option<ref sy.Part>, b: Option<ref sy.Part>) -> bool {
 fn names_part(s: ref fr.St) {
     if let Line(_) = s { return }
     if let Set(&i) = s && i.new && i.stays {
-        if !sy.has_owner(i.a.ty) || in_(i.b) == 0 || whole(i.b) { return }
+        if !sy.moves(i.a.ty) || in_(i.b) == 0 || whole(i.b) { return }
         if in_(i.b) != whose {
             whose = in_(i.b)
             names = 0
@@ -260,7 +260,11 @@ fn taken(at: ref fr.St, s: ref fr.St) -> bool {
     if whose != u16(v) { names = 0 }
     var any = names != 0
     what = fr.EMPTY
-    let Some(all) = sy.shape_of(e.ty) else { return false }
+    let Some(all) = sy.shape_of(e.ty) else {
+        // Nothing has to be dropped.
+        if any { what = fr.GIVE } else { v = 0 }
+        return false
+    }
     var h = Some(all)
     if all.kind == sy.ENUM { h = variant } else {
         // One that has no place goes with all its parts.
@@ -370,7 +374,8 @@ fn is_new(ty: u8) -> bool {
     if let Some(s) = sy.shape_of(ty) { return s.kind == sy.OWN }
     return false
 }
-fn items(l: Option<ref fr.Item>, maybe: bool, later: bool) {
+// A slice to write through is only lent to a call.
+fn items(l: Option<ref fr.Item>, maybe: bool, later: bool, call: bool) {
     for a in fr.items(l) {
         // Does a `?` behind it leave the function? It may, if there is more than a name.
         var more = later
@@ -386,7 +391,15 @@ fn items(l: Option<ref fr.Item>, maybe: bool, later: bool) {
             let v = hidden(e.ty)
             a.a = new fr.Node.Do(e.ty, Some(init(v, e)), again(v))
         }
-        ex(a.a, true, maybe, more)
+        let lends = call && is_place(e) && sy.plain(e.ty) == sy.SLICE
+        ex(a.a, !lends, maybe, more)
+        if lends && sy.moves(e.ty) && in_(e) != 0 { flies(in_(e), true) }
+    }
+}
+fn is_place(e: ref fr.Node) -> bool {
+    match e {
+        Local(_, _, _) | Glob(_, _) | Deref(_, _, _) => return true
+        _ => return false
     }
 }
 fn is_name(e: ref fr.Node) -> bool {
@@ -420,7 +433,7 @@ fn ex(e: ref fr.Node, take: bool, maybe: bool, later: bool) {
         }
         _ => if e.ty != sy.PTR { flight = n }
     }
-    if take && whole(e) && sy.has_owner(e.ty) { flies(in_(e), false) }
+    if take && whole(e) && sy.moves(e.ty) { flies(in_(e), false) }
 }
 fn flies(v: u16, lent_: bool) {
     if flight == 32 { say.bad("too many values with owners in one expression") }
@@ -430,7 +443,7 @@ fn flies(v: u16, lent_: bool) {
 }
 fn place(e: ref fr.Node, take: bool, maybe: bool) {
     let v = in_(e)
-    if take && whole(e) && sy.has_owner(e.ty) {
+    if take && whole(e) && sy.moves(e.ty) {
         if maybe && room.kept(v).how & HIDDEN == 0 {
             line()
             check.away(v)
@@ -443,9 +456,10 @@ fn place(e: ref fr.Node, take: bool, maybe: bool) {
         return
     }
     note(event.LOOK, v)
-    if take && sy.has_owner(e.ty) {
+    // What has no name and no place of its own is nobody else's.
+    if take && sy.moves(e.ty) && (v != 0 || !is_local(e)) {
         line()
-        check.stuck()
+        check.stuck(sy.has_owner(e.ty))
     }
     if let Deref(a, _, _) = e { ex(a, true, maybe, false) }
 }
@@ -467,8 +481,8 @@ fn uses(e: ref fr.Node, take: bool, maybe: bool, later: bool) {
                 fills(p)
             }
         }
-        Call(&c) => items(c.args, maybe, false)
-        Make(_, l) => items(l, maybe, later)
+        Call(&c) => items(c.args, maybe, false, true)
+        Make(_, l) => items(l, maybe, later, false)
         Un(a, _) => ex(a, true, maybe, false)
         Bin(a, b, o) => {
             ex(a, true, maybe, false)

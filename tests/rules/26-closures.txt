@@ -6,7 +6,7 @@ fn main() { var a: [2]u8
  var y: [2]u8
  var h = H(&y)
  let t: []mut u8 = &a
- call(|| { h.v = t })
+ call(|| { h.v = t[..] })
  a[0] = 5
  h.v[0] = 6
  print("{a[0]}") }
@@ -22,7 +22,7 @@ var g: []mut u8
 fn call(f: &fn()) { f() }
 fn mk() { var a: [4]u8
  let t: []mut u8 = &a
- call(|| { g = t }) }
+ call(|| { g = t[..] }) }
 fn dirt() { var z: [40]u8
  for p in &z { p.* = 0x55 }
  g[0] = 9
@@ -33,7 +33,7 @@ fn main() { mk()
 ! 3 escape
 var g: []mut u8
 fn call(f: &fn()) { f() }
-fn mk(t: []mut u8) { call(|| { g = t }) }
+fn mk(t: []mut u8) { call(|| { g = t[..] }) }
 fn main() { var a: [4]u8
  mk(&a)
  print("x") }

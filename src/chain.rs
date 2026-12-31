@@ -123,7 +123,7 @@ impl FnCx<'_> {
         }
         if let EK::Addr(a) = &e.k {
             let b = self.expr(a)?;
-            let w = if b.place() && !matches!(self.res(&b.ty), Ty::Slice(..)) { self.writable(&b).is_ok() } else { self.may_change(&b) };
+            let w = if b.place() && !matches!(self.res(&b.ty), Ty::Slice(..)) { self.can_write(&b) } else { self.may_change(&b) };
             return Ok(match self.source(a, out)? {
                 Some(Src::Items(a, t, n, _)) => Some(Src::Items(a, t, n, 1 + w as u8)),
                 _ => None,
@@ -553,7 +553,7 @@ impl FnCx<'_> {
             *steps = &steps[1..]
         }
         let own = match &c.src {
-            Src::Items(_, t, ..) => self.cx.own(&self.res(t)),
+            Src::Items(_, t, _, places) => self.cx.own(&self.res(t)) || *places == 0 && self.cx.solo(&self.res(t)),
             _ => false,
         };
         if own {
@@ -621,7 +621,7 @@ impl FnCx<'_> {
     /// the links counts.
     fn go_on(&mut self, at: &TE, f: &Expr, on: Option<TE>, line: u32, then: &mut dyn FnMut(&mut Self, TE, &mut Vec<TS>) -> Res<()>, body: &mut Vec<TS>) -> Res<()> {
         let of = self.behind_it(at).unwrap();
-        if self.cx.own(&of) {
+        if self.cx.moves(&of) {
             return err(line, "its values have owners; go over them with loop and match");
         }
         let &id = self.cx.enum_ids.get("Option").unwrap();

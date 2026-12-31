@@ -69,6 +69,7 @@ pub fn ends(a: ref fr.Node, b: ref fr.Node) {
 pub fn walk(n: u16, s: ref fr.Node, r: ref fr.Loop, l: &mut make.List) -> ref fr.Node {
     let p = fr.local(make.declare(ops.first_of(s.a), n, 0))
     make.starts(&l, p, s.a)
+    make.goes_on(p, s.a)
     // The end is only compared: nobody looks at what is there.
     let q = ops.ahead(p, fr.as_two(s).b)
     if q.op >= fr.ADD { q.ty = sy.USIZE }
@@ -149,7 +150,7 @@ fn source(c: ref links.Chain, e: ref fr.Node) {
         let p = slice_of(of, &l)
         c.before = l
         let q = sy.to(p.ty)
-        if sy.has_owner(q) { spot.bad(why.THESE_ELEMENTS_HAVE) }
+        if sy.has_owner(q) || !s.places && sy.has(q, sy.SOLO) { spot.bad(why.THESE_ELEMENTS_HAVE) }
         if !s.places { copied(q) }
         s.kind = ITEMS
         s.a = p.a
@@ -478,7 +479,7 @@ fn passed(l: &mut make.Items, x: ref fr.Node, p: u8) -> u8 {
 // is asked behind the turn: what the turn makes of the links counts.
 fn follow(e: ref fr.Node) -> ref links.Chain {
     if !optional(e) { spot.bad(why.FOLLOW_GOES) }
-    if sy.has_owner(e.ty) { spot.bad(why.ITS_VALUES_HAVE) }
+    if sy.moves(e.ty) { spot.bad(why.ITS_VALUES_HAVE) }
     let c = empty(e)
     let s = cur(FOLLOWED, make.kept(e, &c.before), make.temp(sy.to(e.ty)))
     let y = apply(c, None, s.b)

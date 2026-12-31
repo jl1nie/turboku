@@ -377,13 +377,13 @@ pub fn fit(n: ref fr.Node, want: u8) -> ref fr.Node {
     return n
 }
 // A part that was just taken is one to write through if that is wanted, and what is to write
-// through is only looked at if not. The next stage has to see which place it comes from may change:
-// there it is 2 and not 0.
-fn seen_as(t: u8, n: ref fr.Node) -> ref fr.Node {
-    var ty = t
-    if make.is_place(n) { ty = sy.make(sy.SLICE, sy.to(t), 0, 2) }
-    if n.op == fr.LOCAL { return make.part(n, 0, ty) }
-    n.ty = ty
+// through is only looked at if not.
+fn seen_as(w: u8, n: ref fr.Node) -> ref fr.Node {
+    var t = w
+    // The next stage has to know that somebody may write there.
+    if make.is_place(n) && sy.n(sy.res(w)) == 0 { t = sy.make(sy.SLICE, sy.to(w), 0, 2) }
+    if n.op == fr.LOCAL { return make.part(n, 0, t) }
+    n.ty = t
     return n
 }
 fn if_arr(e: u8) -> u8 {
