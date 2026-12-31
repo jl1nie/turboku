@@ -16,6 +16,7 @@ pub mod modules;
 pub mod project;
 mod moves;
 mod stays;
+mod whole;
 pub mod opt;
 pub mod parts;
 pub mod os9;

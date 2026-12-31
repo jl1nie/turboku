@@ -18,9 +18,9 @@ var pattern_at = NOWHERE        // where the one begins that is read
 struct Wrong { file: u8, line: u16, what: u8, which: u8 }
 var wrong: [10]Wrong
 var many_wrong: u8
-fn fail(what: u8, t: u8) -> ! {
-    // At the end of a line the next one is counted already.
-    let at = lex.line - u16(lex.tok == token.NL)
+// At the end of a line the next one is counted already.
+fn fail(what: u8, t: u8) -> ! { fail_at(lex.line - u16(lex.tok == token.NL), what, t) }
+fn fail_at(at: u16, what: u8, t: u8) -> ! {
     if many_wrong < 10 {
         wrong[many_wrong] = Wrong(lex.file, at, what, t)
         many_wrong += 1
@@ -253,14 +253,22 @@ fn list(end: u8) {
     }
     want(end)
 }
-fn primary() {
+// A block with statements in it is all of a value, and no part of an expression.
+var alone: bool                 // what comes is all of a value, so far
+var busy: bool                  // what was read is such a block
+var began: u16                  // the line where it began
+fn is_part() -> ! { fail_at(began, why.A_BLOCK_WITH, 0) }
+fn is_behind(t: u8) -> bool { return t == '.' || t == '[' || t == '(' || t == '?' || t == token.AS || t == token.AT }
+fn primary(all: bool) {
     let t = lex.tok
     let made = word(token.NEW)
     match t {
         token.NAME | token.NUM | token.STR | token.TRUE | token.FALSE | token.NULL => put.take()
         '(' => {
             put.take()
+            alone = all
             expr()
+            if busy && lex.tok != ')' { is_part() }
             if eat(token.DOTS) { expr() } else { while eat(',') { expr() } }
             want(')')
         }
@@ -277,7 +285,9 @@ fn primary() {
                 }
                 want('|')
             }
-            if lex.tok == '{' { block(true) } else { expr() }
+            // That is a function of its own.
+            if lex.tok == '{' { block(true) } else { value() }
+            busy = false
         }
         token.PRINT | token.FORMAT => {
             put.take()
@@ -301,17 +311,27 @@ fn primary() {
             ty()
             want(')')
         }
-        token.IF | token.MATCH | token.LOOP | '{' => whole(true)
+        token.IF | token.MATCH | token.LOOP | '{' => {
+            let line = lex.line
+            busy = !whole(true)
+            began = line
+            if busy && !all { is_part() }
+        }
         _ => fail(why.EXPECTED_AN_EXPRESSION, 0)
     }
     if made && lex.tok == token.NAME { put.take() }
 }
 fn unary() {
+    var all = alone
+    alone = false
+    busy = false
     while lex.tok == '-' || lex.tok == '~' || lex.tok == '!' || lex.tok == '&' {
         // `&mut` only stands in front of a =>, which the next stage knows.
         if eat('&') { eat(token.MUT) } else { put.take() }
+        all = false
     }
-    primary()
+    primary(all)
+    if busy && (token.sign(lex.tok) != 18 || is_behind(lex.tok)) { is_part() }
     loop {
         match lex.tok {
             token.AT => put.take()
@@ -355,6 +375,11 @@ fn above(least: u8) {
     on(least)
 }
 fn expr() { above(0) }
+// All of a value.
+fn value() {
+    alone = true
+    expr()
+}
 fn let_() {
     put.take()
     var p = part()
@@ -372,13 +397,17 @@ fn condition() {
 
 // ---- statements ----
 fn lines() { while lex.tok == token.NL || lex.tok == ';' { put.take() } }
-// `valued`: what the last one gives may be wanted.
-pub fn block(valued: bool) {
+// `valued`: what the last one gives may be wanted. Gives whether there is a value in it and
+// nothing else.
+pub fn block(valued: bool) -> bool {
     want('{')
     lines()
+    var many: u8 = 0
+    var plain = false
     while !eat('}') {
         let at = mem.n
-        stmt(valued)
+        plain = stmt(valued) && many == 0
+        many = 1
         lines()
         if valued && lex.tok == '}' {
             put.b(0)
@@ -387,6 +416,7 @@ pub fn block(valued: bool) {
             all[at] = token.LAST
         }
     }
+    return plain
 }
 fn binding() {
     put.take()
@@ -405,7 +435,7 @@ fn binding() {
     }
     put.take()
     let sign = mem.n - 1
-    expr()
+    value()
     if lex.tok == token.ELSE && !typed {
         mem.made()[sign] = token.ELSE
         put.next()
@@ -413,22 +443,21 @@ fn binding() {
         last(&p)
     } else if how == 1 { missing('(') }
 }
-// Those that begin with a word and end with a block.
-fn whole(valued: bool) {
+// Those that begin with a word and end with a block. Gives whether it is a value and nothing else.
+fn whole(valued: bool) -> bool {
     mem.deep()
     let t = lex.tok
-    if t == '{' {
-        block(valued)
-        return
-    }
+    if t == '{' { return block(valued) }
+    var plain = false
     put.take()
     match t {
         token.IF => {
             condition()
-            block(valued)
+            let first = block(valued)
             if put.otherwise() {
                 put.take()
-                if lex.tok == token.IF { whole(valued) } else { block(valued) }
+                let second = if lex.tok == token.IF { whole(valued) } else { block(valued) }
+                plain = first && second
             }
         }
         token.WHILE => {
@@ -451,38 +480,47 @@ fn whole(valued: bool) {
             expr()
             want('{')
             lines()
+            plain = true
             while !eat('}') {
                 loop {
                     above(4)
                     if !eat('|') { break }
                 }
                 want(token.FAT)
-                if lex.tok == '{' { block(valued) } else { stmt(valued) }
+                let one = if lex.tok == '{' { block(valued) } else { stmt(valued) }
+                plain = plain && one
                 eat(',')
                 lines()
             }
         }
     }
+    return plain
 }
-fn stmt(valued: bool) {
+// The same.
+fn stmt(valued: bool) -> bool {
     mem.deep()
     let t = lex.tok
+    var plain = false
     match t {
         token.LET | token.VAR => binding()
-        token.IF | token.WHILE | token.LOOP | token.FOR | token.MATCH | '{' => {
-            whole(valued)
-            return
-        }
+        token.IF | token.WHILE | token.LOOP | token.FOR | token.MATCH | '{' => return whole(valued)
         token.BREAK | token.RETURN | token.CONTINUE => {
             put.take()
-            if t != token.CONTINUE && lex.tok != token.NL && lex.tok != '}' && lex.tok != ';' && lex.tok != ',' { expr() }
+            if t != token.CONTINUE && lex.tok != token.NL && lex.tok != '}' && lex.tok != ';' && lex.tok != ',' { value() }
         }
         _ => {
-            expr()
+            value()
+            plain = true
             // = and those with one behind them, which are no operators.
-            if lex.tok == '=' || lex.tok >= 128 && lex.tok < token.FN || lex.tok == 0xde || lex.tok == 0xfc { put.take()
-                expr() }
+            if lex.tok == '=' || lex.tok >= 128 && lex.tok < token.FN || lex.tok == 0xde || lex.tok == 0xfc {
+                // x += e is x + e, too.
+                alone = lex.tok == '='
+                plain = false
+                put.take()
+                expr()
+            }
         }
     }
     if lex.tok == token.NL || lex.tok == ';' { lines() } else if lex.tok != '}' && lex.tok != ',' { fail(why.EXPECTED_END_OF, 0) }
+    return plain
 }

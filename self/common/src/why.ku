@@ -151,7 +151,8 @@ pub const FOLLOW_GOES: u8 = 147
 pub const IS_MATCHED_TWICE: u8 = 148
 pub const POINTERS_CONVERT: u8 = 149
 pub const STARTS_AS_ZEROS: u8 = 150
-pub let texts: [151]*u8 = [
+pub const A_BLOCK_WITH: u8 = 151
+pub let texts: [152]*u8 = [
     "the file of tokens is not complete",
     "expected a name",
     "expected end of statement",
@@ -303,4 +304,5 @@ pub let texts: [151]*u8 = [
     "something is matched twice, or '_' does not stand alone, or there is nothing left for it",
     "pointers convert to and from usize only",
     "starts as zeros, which would make a value with an owner out of nothing; use an Option, which starts as None",
+    "a block with statements in it is no part of an expression; take its value with let on the line before",
 ]
