@@ -67,7 +67,7 @@ fn nodes(last: u16) {
         if s.what & sy.KIND == sy.TYPE && s.flags & sy.NODE != 0 {
             if sy.has_owner(s.ty) {
                 make.open(s)
-                spot.wrong(why.A_NODE_CANNOT, sy.name(s))
+                sy.wrong(why.A_NODE_CANNOT, s)
             }
             s.pos = 0
         }
@@ -117,7 +117,10 @@ fn main(args: []mut *u8) -> u8 {
     at = syms.number(main)
     // Behind a mistake it goes on from here.
     // The first function in the file has to be main, so the first turn begins behind it.
-    if args.len > 4 && str.eq(str.from(args[4]), "-c") { whole = 2 }
+    if args.len > 4 {
+        let a = str.from(args[4])
+        if a.len > 1 && a[1] == 'c' { whole = 2 }
+    }
     let next_ = 4 + usize(whole != 0)
     mem.settle()
     oops.caught = true

@@ -152,7 +152,10 @@ pub const IS_MATCHED_TWICE: u8 = 148
 pub const POINTERS_CONVERT: u8 = 149
 pub const STARTS_AS_ZEROS: u8 = 150
 pub const A_BLOCK_WITH: u8 = 151
-pub let texts: [152]*u8 = [
+pub const IS_THE_NAME_OF: u8 = 152
+pub const SAY_INTO_WHICH: u8 = 153
+pub const NOTHING_CAN_LEAD: u8 = 154
+pub let texts: [155]*u8 = [
     "the file of tokens is not complete",
     "expected a name",
     "expected end of statement",
@@ -235,7 +238,7 @@ pub let texts: [152]*u8 = [
     "does not change; declare it with let mut",
     "is only lent for reading; write &mut there to change it",
     "is not a type",
-    "needs a type or a value",
+    "needs a type, or a value that tells it",
     "is not in that enum",
     "is in two enums; write the enum in front",
     "takes more than that",
@@ -305,4 +308,7 @@ pub let texts: [152]*u8 = [
     "pointers convert to and from usize only",
     "starts as zeros, which would make a value with an owner out of nothing; use an Option, which starts as None",
     "a block with statements in it is no part of an expression; take its value with let on the line before",
+    "this is the name of a constant in this file",
+    "the result may lead into more than one parameter; say into which with from",
+    "what is behind from is neither lent nor a slice, and has none in it",
 ]

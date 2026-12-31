@@ -48,7 +48,7 @@ var room: u16                   // how many bytes the last one takes
 fn makes(s: ref sy.Sym) -> bool {
     let new = making
     making = false
-    if (s.flags & sy.NODE != 0) != new { spot.wrong(why.NEEDS_NEW - u8(new), sy.name(s)) }
+    if (s.flags & sy.NODE != 0) != new { sy.wrong(why.NEEDS_NEW - u8(new), s) }
     return new
 }
 // Whether what gives the memory can change nothing about this value.
@@ -167,6 +167,8 @@ fn closure(t: u8, lend: bool) -> ref fr.Node {
     // What belongs to the function around it.
     let outer = fr.fun
     let line = spot.line
+    let in_chain = make.chained
+    make.chained = false
     make.level += 1
     if make.level == make.LEVELS { spot.bad(why.CLOSURES_INSIDE_OF) }
     ops.begins(sy.to(t))
@@ -194,6 +196,7 @@ fn closure(t: u8, lend: bool) -> ref fr.Node {
     file.ids += 1
     make.level -= 1
     fr.fun = outer
+    make.chained = in_chain
     let f = ops.function(s, t)
     if !lend { return f }
     var at = fr.constant(kinds.ptr(sy.U8), 0)
@@ -234,7 +237,7 @@ fn call(s: ref sy.Sym) -> ref fr.Node {
     lex.left()
     var p = sy.params(s)
     while sy.at(p) != 0 {
-        if lex.tok == ')' { spot.wrong(why.TAKES_MORE_THAN, sy.name(s)) }
+        if lex.tok == ')' { sy.wrong(why.TAKES_MORE_THAN, s) }
         p = sy.param(p)
         make.item(&r, argument(sy.pty, sy.phow))
         if sy.at(p) != 0 { lex.comma() }
@@ -279,10 +282,10 @@ fn symbol(s: ref sy.Sym) -> ref fr.Node {
         if node { room = sy.sum(s.list, t) }
         return make.made(t, a, 0)
     }
+    if s.ty == sy.BOOL { spot.bad(why.TO_GET_A) }
     lex.left()
     let n = expr()
     lex.closes()
-    ops.integer_or_bool(n)
     return ops.cast(n, s.ty)
 }
 fn replaced(a: ref fr.Node, l: &mut make.List) -> ref fr.Node {
@@ -312,17 +315,23 @@ fn builtin(n: u16) -> ref fr.Node {
             let b = expr()
             make.integer(a)
             make.integer(b)
-            ops.both(a, b)
-            r = make.kept(a, &l)
-            let y = make.once(b, &l)
-            var op = fr.LT
-            if n == token.MAX { op = fr.GT }
-            make.add(&l, make.when(make.compare(op, kinds.again(y), r), make.set(r, y)))
+            if !make.strict && ops.numbers(a, b) {
+                if ops.less(b, a) != (n == token.MAX) { r = b }
+            } else {
+                ops.both(a, b)
+                r = make.kept(a, &l)
+                let y = make.once(b, &l)
+                var op = fr.LT
+                if n == token.MAX { op = fr.GT }
+                make.add(&l, make.when(make.compare(op, kinds.again(y), r), make.set(r, y)))
+            }
         }
         token.ABS => {
             make.integer(a)
-            r = make.kept(a, &l)
-            make.add(&l, make.when(make.against(fr.LT, r, 0), make.set(r, fr.one(fr.NEG, a.ty, r))))
+            if !make.strict && ops.numbers(a, a) { if fr.how(a) != 0 { r = before('-', a) } } else {
+                r = make.kept(a, &l)
+                make.add(&l, make.when(make.against(fr.LT, r, 0), make.set(r, fr.one(fr.NEG, a.ty, r))))
+            }
         }
         token.PANIC => {
             make.add(&l, make.does(fr.PANIC, ops.fit(a, kinds.ptr(sy.U8))))
@@ -419,34 +428,40 @@ pub fn shown(e: ref fr.Node) -> ref fr.Node {
     let plain = !into && wide == 0
     var x = e.a
     let k = sy.sure(x.ty)
-    let int = k >= sy.U8 && k <= sy.I32
-    if !int && how & 9 != 0 { spot.bad(why.X_AND_C) }
-    var fill = wide != 0
-    if int {
+    // What is called with it, and with which number.
+    var f: u16 = 0
+    if k < sy.U8 || k > sy.I32 {
+        if how & 9 != 0 { spot.bad(why.X_AND_C) }
+        if k == sy.BOOL { f = token.FMT << 8 | token.YES } else {
+            if k != sy.PTR && k != sy.SLICE || sy.k(sy.to(x.ty)) != sy.U8 { spot.bad(why.CANNOT_BE_WRITTEN) }
+            if k == sy.PTR { f = token.TEXTS << 8 | token.FROM }
+        }
+        if f != 0 { x = ops.calls_with(f, x, None) }
+        f = 0
+        if wide != 0 { f = token.FMT << 8 | token.FILL }
+        how = 0
+    } else {
+        let sign = kinds.signed(x.ty)
+        let long = sy.long(x.ty)
+        var t = sy.U16
         if how & 8 != 0 {
-            x = ops.cast(x, sy.U8)
-            if plain { return ops.calls_with(token.CON << 8 | token.PUTC, x, None) }
-            x = ops.calls_with(token.FMT << 8 | token.SINGLE, x, Some(make.word(wide)))
-            fill = false
-        } else {
-            let sign = kinds.signed(x.ty)
-            if plain && how == 0 && !sign && !sy.long(x.ty) { return ops.calls_with(token.CON << 8 | token.PUTN, ops.cast(x, sy.U16), None) }
+            f = if plain { token.CON << 8 | token.PUTC } else { token.FMT << 8 | token.SINGLE }
+            t = sy.U8
+            how = 0
+        } else if plain && how == 0 && !sign && !long { f = token.CON << 8 | token.PUTN } else {
             if sign && how & 1 == 0 { how |= 4 }
             // In hex a negative byte has two digits.
             if k == sy.I8 && how & 1 != 0 { x = ops.cast(x, sy.U8) }
-            var f = token.DIGITS
-            var t = sy.U16
-            if sy.long(x.ty) {
-                f = token.WIDE
+            f = token.FMT << 8 | token.DIGITS
+            if long {
+                f = token.FMT << 8 | token.WIDE
                 t = sy.U32
             }
-            x = ops.calls_with(token.FMT << 8 | f, ops.cast(x, t), Some(make.word(u16(how) << 8 | wide)))
-            fill = false
         }
-    } else if k == sy.BOOL { x = ops.calls_with(token.FMT << 8 | token.YES, x, None) } else if k == sy.PTR && sy.k(sy.to(x.ty)) == sy.U8 {
-        x = ops.calls_with(token.TEXTS << 8 | token.FROM, x, None)
-    } else if k != sy.SLICE || sy.k(sy.to(x.ty)) != sy.U8 { spot.bad(why.CANNOT_BE_WRITTEN) }
-    if fill { x = ops.calls_with(token.FMT << 8 | token.FILL, x, Some(make.word(wide))) }
+        x = ops.cast(x, t)
+        if f >> 8 == token.CON { return ops.calls_with(f, x, None) }
+    }
+    if f != 0 { x = ops.calls_with(f, x, Some(make.word(u16(how) << 8 | wide))) }
     if into { return x }
     return ops.calls_with(token.CON << 8 | token.WRITE, x, None)
 }
@@ -584,6 +599,10 @@ fn before(t: u8, e: ref fr.Node) -> ref fr.Node {
     }
     if t == '!' {
         make.expect(e, sy.BOOL)
+        if e.op == fr.CONST {
+            e.val ^= 1
+            return e
+        }
         return make.unless(e)
     }
     make.integer(e)
@@ -674,10 +693,12 @@ fn on(first: ref fr.Node, least: u8) -> ref fr.Node {
     var a = first
     loop {
         let i = token.sign(lex.tok)
-        if i == 18 || token.tight[i] <= least { return a }
+        if i == 18 { return a }
+        let tight = token.tight[i]
+        if tight <= least { return a }
         lex.next()
         // `let` may stand behind an && that nothing is around.
-        if i == 0 && least == 0 && lex.tok == token.LET { a = ops.binary(fr.LAND, a, let_(false)) } else { a = ops.binary(fr.LAND + i, a, above(token.tight[i])) }
+        if i == 0 && least == 0 && lex.tok == token.LET { a = ops.binary(fr.LAND, a, let_(false)) } else { a = ops.binary(fr.LAND + i, a, above(tight)) }
     }
 }
 pub fn expr() -> ref fr.Node { return above(0) }

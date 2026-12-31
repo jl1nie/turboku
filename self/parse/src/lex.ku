@@ -72,6 +72,7 @@ pub fn start(path: *u8) {
     spot.text_at = long_()
     disk.go(&spot.tokens, spot.text_at, 0)
     empty()
+    base = 0 - u16(at as usize)
     let n = take()
     many = n
     spot.files = mem.keep(usize(n + 1) * sizeof(spot.File)) as *spot.File
@@ -88,7 +89,7 @@ pub fn start(path: *u8) {
     }
     spot.count = word()
     // From here on: where the numbers for the texts are.
-    spot.text_at += u32(u16(n) * 10 + u16(parts) * 3 + 4)
+    spot.text_at += u32(base + u16(at as usize))
     empty()
 }
 // Two bytes from the file, on the side. The end of a table may lie more than 65,535 bytes behind the
@@ -208,6 +209,8 @@ pub fn id() -> u16 {
     next()
     return n
 }
+// Nothing more of this statement comes.
+pub fn ended() -> bool { return tok == token.NL || tok == '}' || tok == ';' }
 pub fn lines() { while tok == token.NL || tok == ';' { next() } }
 // Nothing more belongs to it.
 pub fn over() { if tok != token.NL && tok != ';' && tok != token.EOF { spot.bad(why.EXPECTED_END_OF) } }

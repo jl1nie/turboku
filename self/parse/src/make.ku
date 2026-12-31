@@ -125,11 +125,12 @@ pub fn item(l: &mut Items, e: ref fr.Node) {
 }
 pub fn nothing_at_all() -> ref fr.Node { return fr.constant(sy.VOID, 0) }
 fn big(n: ref fr.Node) -> u16 {
-    if fr.how(n) == 0 {
-        if fr.high(n) != 0 { return 3 }
-        return u16(n.val > 32767)
-    }
-    return u16(fr.how(n) == 1 && (fr.high(n) != 0xffff || n.val < 0x8000)) << 2
+    let w = fr.how(n)
+    if w == 1 { return u16(fr.high(n) != 0xffff || n.val < 0x8000) << 2 }
+    // Behind a ~ it is what that stands before.
+    let c = if w == 3 { 0xffff } else { 0 }
+    if fr.high(n) != c { return 3 }
+    return u16(n.val ^ c > 32767)
 }
 // The type of a node: its kind, and what it was found out to be.
 pub fn kind(n: ref fr.Node) -> u8 { return sy.k(n.ty) }
@@ -277,7 +278,7 @@ fn stuck(n: ref fr.Node) -> ! {
     if n.op == fr.DEREF && n.a.op == fr.LOCAL && fr.as_var(n.a.a).flags & fr.VLENT != 0 && n.val == 0 { refuse(fr.as_var(n.a.a), why.IS_ONLY_LENT) }
     spot.bad(why.THIS_HAS_AN)
 }
-pub fn inside(s: ref sy.Sym) { if s.flags & sy.OWN != 0 && !sy.is_in(s, spot.file) { spot.wrong(why.IS_AN_OWN, sy.name(s)) } }
+pub fn inside(s: ref sy.Sym) { if s.flags & sy.OWN != 0 && !sy.is_in(s, spot.file) { sy.wrong(why.IS_AN_OWN, s) } }
 // The variable that this is, if it is a whole one.
 fn variable_of(n: ref fr.Node) -> Option<ref fr.Node> {
     if n.val != 0 { return None }
@@ -322,7 +323,7 @@ pub fn writable(n: ref fr.Node) {
     }
     if n.op == fr.GLOB {
         let s = fr.as_sym(n.a)
-        if s.flags & sy.MUT == 0 { spot.wrong(why.DOES_NOT_CHANGE, sy.name(s)) }
+        if s.flags & sy.MUT == 0 { sy.wrong(why.DOES_NOT_CHANGE, s) }
     }
     if n.op == fr.DEREF && let Some(v) = variable_at(n.a) && v.flags & fr.VREAD != 0 { refuse(v, why.IS_ONLY_LENT_FOR) }
     if !is_place(n) { spot.bad(why.THIS_CANNOT_BE) }

@@ -31,3 +31,29 @@ a = a << 32
 = -128 -32768
 fn f(a: i8, b: i16) { print("{-a} {abs(b)}") }
 fn main() { f(-128, -32768) }
+# 25 型の決まった式の中の数が、その型に収まらない
+! 3 number
+use con
+fn f(a: u16) { con.putn(a) }
+fn main() { f(u16(u8(181) * 70000)) }
+! 2 number
+use con
+fn main() { let x = u8(3) * 300
+ con.putn(u16(x)) }
+! 2 number
+use con
+fn main() { let x = u8(3) + 300
+ con.putn(u16(x)) }
+! 2 number
+use con
+fn main() { let x = 300 * u8(3)
+ con.putn(u16(x)) }
+! 3 number
+use con
+const A: u8 = 4
+fn main() { let x = A * 300
+ con.putn(u16(x)) }
+! 2 number
+use con
+fn main() { let x = i8(3) & 200
+ con.putn(u16(x)) }

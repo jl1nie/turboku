@@ -119,6 +119,7 @@ fn binding(l: &mut make.List) {
         sy.size(t)
     }
     var value: Option<ref fr.Node> = None
+    if flags & fr.VMUT == 0 && lex.tok != '=' { lex.want('=') }
     if lex.eat('=') {
         if t != sy.VOID { value = Some(expr.given(t)) } else {
             if ops.is_closure() { spot.bad(why.A_CLOSURE_NEEDS) }
@@ -188,8 +189,9 @@ fn taken_apart(l: &mut make.List, name: u16, f: u8, flags: u8) {
             rest = sy.res(sy.other(rest))
         }
         q = make.found_in(e, q)
-        if names[i] != token.NONE {
-            make.bind(&l, fr.local(make.declare(q, names[i], flags)), make.part(p, off, q))
+        let n = names[i]
+        if n != token.NONE {
+            make.bind(&l, fr.local(make.declare(q, n, flags)), make.part(p, off, q))
             if sy.moves(q) { make.leaves(p, place) }
         } else if sy.has_owner(q) { make.unnamed = true }
         off += sy.size(q)
@@ -325,9 +327,14 @@ fn for_(l: &mut make.List) {
     make.add(&l, kinds.of_loop(r))
 }
 fn key(ty: u8) -> ref fr.Node {
+    let was = make.strict
+    make.strict = true
     let k = expr.above(4)
+    make.strict = was
     if k.op != fr.CONST { spot.bad(why.EXPECTED_A_CONSTANT) }
+    let any = fr.how(k) == 3
     make.expect(k, ty)
+    if any { make.cut(k, sy.res(ty)) }
     return k
 }
 // How many values a bool or a byte has; 0: too many for a match without _.
@@ -457,7 +464,7 @@ fn subject(l: &mut make.List, line: u16) -> ref Left {
     if sy.k(t) == sy.ENUM {
         m.of = Some(sy.sym(t))
         m.e = make.place_once(e, &l)
-        for v in sy.fields(sy.sym(t).list) { m.many += 1 }
+        for v in sy.sym(t).list.follow(sy.behind) { m.many += 1 }
     } else { m.many = values_of(e, t) }
     return m
 }
@@ -547,11 +554,15 @@ fn a_value(l: &mut make.List, want: u8, alone: bool) {
         if want != sy.VOID && e.ty != sy.VOID {
             let line = spot.line
             lex.lines()
+            let here = spot.line
+            // What is wrong with it is said where it stands.
+            spot.line = line
             if alone || lex.tok == '}' {
                 give(&l, ops.fit(e, want))
+                spot.line = here
                 return
             }
-            if !acts || lost { spot.line = line }
+            if acts && !lost { spot.line = here }
         }
         if !acts { spot.bad(why.THIS_EXPRESSION_HAS) }
         if lost { spot.bad(why.THIS_MAY_HAVE) }
@@ -587,7 +598,7 @@ fn a_stmt(l: &mut make.List, want: u8, alone: bool) {
             var op = fr.BREAK
             if lex.tok == token.CONTINUE { op = fr.CONTINUE }
             lex.next()
-            if op == fr.BREAK && out.sink != sy.VOID && lex.tok != token.NL && lex.tok != '}' && lex.tok != ';' && lex.tok != ',' {
+            if op == fr.BREAK && out.sink != sy.VOID && !lex.ended() && lex.tok != ',' {
                 let g = fr.fun.goal
                 let e = expr.given(out.sink)
                 fr.fun.goal = out.goal
@@ -605,7 +616,7 @@ fn a_stmt(l: &mut make.List, want: u8, alone: bool) {
             if make.chained { spot.bad(why.IN_A_CHAIN_A) }
             lex.next()
             var e: Option<ref fr.Node> = None
-            if lex.tok != token.NL && lex.tok != '}' && lex.tok != ';' {
+            if !lex.ended() {
                 if fr.fun.ret == sy.VOID { spot.bad(why.THIS_FUNCTION_RETURNS) }
                 e = Some(expr.given(fr.fun.ret))
             } else if fr.fun.ret != sy.VOID { spot.bad(why.RETURN_NEEDS_A) }
@@ -668,7 +679,7 @@ pub fn body(s: ref sy.Sym) -> Option<ref fr.St> {
     expr.large_result()
     while lex.tok != '{' { lex.next() }
     let b = block()
-    if s.flags & sy.NEVER != 0 && !leaves(b, false) { spot.wrong(why.NEVER_COMES_BACK, sy.name(s)) }
+    if s.flags & sy.NEVER != 0 && !leaves(b, false) { sy.wrong(why.NEVER_COMES_BACK, s) }
     if fr.fun.fails { fr.fun.ret = sy.U8 }
     return b
 }

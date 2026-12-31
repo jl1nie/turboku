@@ -156,7 +156,8 @@ fn at_hand(from: ref fr.Node) -> bool {
     while n.op == fr.DEREF {
         n = n.a
         while n.op == fr.ELEM || n.op == fr.ADD { n = n.a }
-        if n.op != fr.ADDR { return n.op == fr.LOCAL && make.kind(n) == sy.PTR && sy.n(sy.res(n.ty)) & (sy.NAMED | sy.INSIDE) == sy.NAMED }
+        // Or a large one that came by value: that is a copy.
+        if n.op != fr.ADDR { return n.op == fr.LOCAL && (fr.as_var(n.a).flags & fr.VLENT != 0 && fr.as_var(n.a).lo == 1 || make.kind(n) == sy.PTR && sy.n(sy.res(n.ty)) & (sy.NAMED | sy.INSIDE) == sy.NAMED) }
         n = n.a
     }
     return n.op == fr.LOCAL
@@ -181,6 +182,7 @@ pub fn found(s: ref sy.Sym, e: ref fr.Node, from: ref fr.Node, flags: u8, binds:
     mem.deep()
     let t = make.typed(e)
     var n = lex.id()
+    if lex.tok != '.' && let Some(x) = syms.known(n) && x.what & sy.KIND == sy.CONST { spot.bad(why.IS_THE_NAME_OF) }
     while lex.eat('.') { n = lex.id() }
     let v = ops.variant(s, n)
     var rest = sy.values(v)
@@ -191,13 +193,19 @@ pub fn found(s: ref sy.Sym, e: ref fr.Node, from: ref fr.Node, flags: u8, binds:
         off += sy.size(f.ty)
         rest = sy.behind(f)
     }
-    if lex.eat('(') {
+    // Without them it is as with a `_` for each.
+    let names = lex.eat('(')
+    if names || rest != None {
         var lends = false
         var named = false
         while let Some(f) = rest {
             let q = make.found_in(from, sy.subst(f.ty, t))
-            let how = decl.by()
-            let x = lex.id()
+            var how: u8 = 0
+            var x = token.NONE
+            if names {
+                how = decl.by()
+                x = lex.id()
+            }
             var a = make.part(e, off, q)
             if how != 0 {
                 lends = true
@@ -213,11 +221,11 @@ pub fn found(s: ref sy.Sym, e: ref fr.Node, from: ref fr.Node, flags: u8, binds:
             rest = sy.behind(f)
             if rest != None {
                 off += sy.size(q)
-                lex.comma()
+                if names { lex.comma() }
             }
         }
-        lex.closes()
+        if names { lex.closes() }
         if lends && named { spot.bad(why.IT_WOULD_BE) }
-    } else if rest != None { spot.wrong(why.CARRIES_VALUES_NAME, n) }
+    }
     return v
 }

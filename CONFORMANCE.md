@@ -21,7 +21,8 @@ Only the following may differ.
 
 | Difference | Why |
 |---|---|
-| The texts of mistakes | The ku version has less memory for texts, so they are short. The line and the kind are the same |
+| The texts of mistakes | The ku version has less memory for texts, so they are short. The line and the kind are the same, but for the next row |
+| For a mistake in an expression that goes over several lines, another line of that expression may be named | There is no memory to keep the line of each part |
 | Mistakes in unused functions appear in the ku version only with `-c` | To keep ordinary compilation from taking longer |
 | Only the Rust version gives the note about large copies (chapter 9 of `IMPLEMENTATION.md`) | It is not a mistake |
 | Up to 200 types in one function, 65,535 bytes of tokens in one source file (about 60KB of source), how deep expressions nest, running out of memory | To fit in 64KB. Beyond that it says why and stops; it never makes something wrong |

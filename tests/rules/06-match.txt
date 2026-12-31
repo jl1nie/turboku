@@ -790,3 +790,46 @@ fn main() {
     go(B(F(2), 1, 1, F(3)))
     go(A(F(4), 5, F(6)))
 }
+# 6 値で受けた引数の中には & で名前を付けられる。& で借りた引数の中には付けられない
+= 2
+use con
+struct Y0 { f0: u16, f1: bool }
+enum Y4 { A, B(u8, u8), D(Y0) }
+fn f3(p11: Y4) { match p11 { B(&mut n, m) => { con.putn(1) }
+ _ => { con.putn(2) } } }
+fn main() { f3(A) }
+= 2
+use con
+enum Y4 { A, B(u8, bool) }
+fn f3(p11: Y4) { match p11 { B(&mut n, m) => { con.putn(1) }
+ _ => { con.putn(2) } } }
+fn main() { f3(A) }
+= 2
+use con
+enum Y4 { A, B([]u8, bool) }
+fn f3(p11: Y4) { match p11 { B(&n, m) => { con.putn(1) }
+ _ => { con.putn(2) } } }
+fn main() { f3(A) }
+= 4
+use con
+enum Y4 { A, B(u8, bool) }
+fn f3(p11: Y4) { match p11 { B(&mut n, m) => { n = 4
+ con.putn(u16(n)) }
+ _ => { con.putn(2) } } }
+fn main() { f3(B(3, true)) }
+= 3
+use con
+enum Y4 { A, B(u8, bool) }
+fn f(p: Y4) { if let B(&n, m) = p { con.putn(u16(n)) } }
+fn main() { f(B(3, true)) }
+= 3
+enum E { N(u16), P([]u8) }
+fn f(e: E) -> u16 { if let N(&n) = e { return n }
+ return 0 }
+fn main() { print("{f(N(3))}") }
+! 2 inside
+enum E { N(u16), P([]u8) }
+fn f(e: &E) -> u16 { if let N(&n) = e { return n }
+ return 0 }
+fn main() { let x = N(3)
+ print("{f(&x)}") }

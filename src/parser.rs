@@ -518,6 +518,9 @@ impl P {
                     let mut wild = false;
                     loop {
                         if matches!(self.peek(), T::Id(s) if s == "_") {
+                            if wild {
+                                return err(self.line(), "'_' must stand alone, once");
+                            }
                             self.next();
                             wild = true
                         } else {

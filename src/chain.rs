@@ -123,7 +123,7 @@ impl FnCx<'_> {
         }
         if let EK::Addr(a) = &e.k {
             let b = self.expr(a)?;
-            let w = if b.place() && !matches!(self.res(&b.ty), Ty::Slice(..)) { self.can_write(&b) } else { self.may_change(&b) };
+            let w = if b.place() && !matches!(self.res(&b.ty), Ty::Slice(..)) { self.is_open(&b) } else { self.may_change(&b) };
             return Ok(match self.source(a, out)? {
                 Some(Src::Items(a, t, n, _)) => Some(Src::Items(a, t, n, 1 + w as u8)),
                 _ => None,

@@ -46,14 +46,18 @@ fn next_st(w: &mut EachSt) -> Option<ref fr.St> {
 }
 fn check(e: ref fr.Node) {
     var v = e.val
-    let h = fr.high(e)
+    var h = fr.high(e)
     let below = fr.how(e) == 1
     if fr.how(e) == 2 {
         // The end of a range.
         if v == 0 { return }
         v -= 1
     }
-    if fr.how(e) == 3 { return }
+    if fr.how(e) == 3 {
+        // Behind a ~: what that stands before has to fit.
+        v = ~v
+        h = ~h
+    }
     var ok = true
     let k = sy.sure(e.ty)
     match k {
@@ -230,6 +234,29 @@ fn type(ty: u8) {
         mem.deep()
         owner(t)
     }
+}
+// What `from` says, and whether it has to.
+fn behind_from(s: ref sy.Sym, first: Option<ref fr.Var>, result: Option<ref fr.Var>) {
+    let said = s.flags & sy.SAID != 0
+    if !sy.has(s.ty, sy.VIEW) {
+        if said { spot.bad(why.FROM_STANDS) }
+        return
+    }
+    var named: u8 = 0
+    if said { named = sy.at(sy.said(s)) }
+    var many: u8 = 0
+    for v in first.follow(|v| v.more) {
+        if v.flags & fr.VPARAM == 0 || Some(v) == result { break }
+        var t = sy.res(v.ty)
+        // One that came by its address, but is not lent.
+        let large = v.flags & fr.VLENT != 0 && v.lo == 1
+        if large { t = sy.to(t) }
+        let may = v.flags & fr.VLENT != 0 && !large || sy.has(t, sy.VIEW)
+        if named & 1 != 0 && !may { spot.bad(why.NOTHING_CAN_LEAD) }
+        named >>= 1
+        many += u8(may)
+    }
+    if !said && many > 1 { spot.bad(why.SAY_INTO_WHICH) }
 }
 // Into which parameters the result of a function leads, if there is a slice in it.
 fn leads(s: ref sy.Sym) {
@@ -771,7 +798,7 @@ fn one(first: Option<ref fr.Var>, body: Option<ref fr.St>, ret: u8, result: Opti
     var letter: u8 = 'F'
     if spot.trusted() { letter = 'U' }
     if let Some(s) = itself {
-        if s.flags & sy.SAID != 0 && !sy.has(s.ty, sy.VIEW) { spot.bad(why.FROM_STANDS) }
+        behind_from(s, first, result)
         if closed(s) { letter = 'L' }
         heading(letter, s)
     } else {

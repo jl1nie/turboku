@@ -27,6 +27,7 @@ pub const KINDS: &[(&str, &[&str])] = &[
     ("circle", &["circle"]),
     ("compare", &["not compared", "cannot be compared"]),
     ("constant", &["does not change", "only lent for reading", "only a view to read"]),
+    ("convert", &["convert with", "to get a bool", "'bool' is not defined"]),
     ("drop", &["what drops it"]),
     ("escape", &["outlive", "gone", "long", "ends before", "cannot put a view"]),
     ("inside", &["would lead into an enum"]),
@@ -52,8 +53,9 @@ pub const KINDS: &[(&str, &[&str])] = &[
     ("twice", &["matched twice", "must stand alone", "is never used"]),
     ("type", &["usize only", "expected", "must be bool", "differ", "cannot be used here", "u8", "?"]),
     ("unsafe", &["unsafe"]),
-    ("unset", &["no value yet", "needs a value"]),
+    ("unset", &["no value yet", "needs a value", "expected '='"]),
     ("value", &["gives nothing", "has no effect"]),
+    ("variant", &["the variant is", "expected a name"]),
     ("zero", &["by 0", "by zero"]),
     ("zeros", &["out of nothing"]),
 ];

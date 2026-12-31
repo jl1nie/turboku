@@ -747,3 +747,25 @@ fn go() -> Result<u8, F> {
     return Ok(0)
 }
 fn main() { if let Ok(n) = go() { print("a") } }
+# 13.6 片方の枝だけで渡したら、もう片方では if や match の終わりで片づける
+= d1 x d1 x
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ print("d{n} ") }
+fn eat(f: F) {}
+fn t(c: bool) { let f = F(1)
+ if c { eat(f) }
+ print("x ") }
+fn main() { t(true)
+ t(false) }
+= d1 x d1 x
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ print("d{n} ") }
+fn eat(f: F) {}
+fn t(c: u8) { let f = F(1)
+ match c { 0 => eat(f)
+  _ => {} }
+ print("x ") }
+fn main() { t(0)
+ t(1) }

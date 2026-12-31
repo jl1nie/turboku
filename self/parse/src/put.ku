@@ -77,13 +77,19 @@ pub fn again() {
     fr.fun.vars = None
 }
 // The first value of a variable: runs of bytes with their length before them.
+// `much` of them so far; 253, too, while there is none.
 var run: usize
+var much: u8
+fn ends() { much = 253 }
+fn patch(at: usize, x: u8) { mem.made()[at] = x }
 fn d(x: u8) {
-    if run == 0xffff || mem.made()[run] == 253 {
+    if much == 253 {
         run = mem.n
+        much = 0
         b(0)
     }
-    mem.made()[run] += 1
+    much += 1
+    patch(run, much)
     b(x)
 }
 // Two of them.
@@ -91,6 +97,7 @@ fn dd(x: u16) {
     d(u8(x >> 8))
     d(u8(x))
 }
+fn zeros(n: u16) { for i in 0..n { d(0) } }
 // The first values of elements, `most` at most; gives how many.
 fn elements(t: u8, most: u16) -> u16 {
     mem.deep()
@@ -108,8 +115,35 @@ fn elements(t: u8, most: u16) -> u16 {
     return i
 }
 fn data(ty: u8) {
-    let t = ty
+    var t = sy.res(ty)
     let k = sy.k(t)
+    // One by one, as there may be an array among them.
+    if k == sy.TUPLE && lex.eat('(') {
+        for i in 1..sy.n(t) {
+            data(sy.to(t))
+            lex.comma()
+            t = sy.res(sy.other(t))
+        }
+        data(t)
+        lex.closes()
+        return
+    }
+    if (k >= sy.ARR && k <= sy.STRUCT || k == sy.LIST) && lex.eat('(') {
+        data(t)
+        lex.closes()
+        return
+    }
+    if k == sy.STRUCT {
+        let Some(s) = decl.made() else { spot.bad(why.EXPECTED_A_CONSTANT) }
+        if s != sy.sym(t) { syms.differ(t, s.ty) }
+        lex.left()
+        for f in s.list.follow(sy.behind) {
+            data(sy.subst(f.ty, t))
+            if sy.behind(f) != None { lex.comma() }
+        }
+        lex.closes()
+        return
+    }
     if k == sy.ARR && lex.eat('[') {
         if elements(t, 0xffff) != sy.n(t) { spot.bad(why.THE_ARRAY_HAS) }
         return
@@ -117,14 +151,14 @@ fn data(ty: u8) {
     if k == sy.LIST && lex.eat('[') {
         // How many there are comes first, and is known last.
         let n = sy.n(t)
-        run = 0xffff
+        ends()
         if n > 255 { d(0) }
         d(0)
         let at = mem.n - 1
         let i = elements(t, n)
-        mem.made()[at] = u8(i)
-        if n > 255 { mem.made()[at - 1] = u8(i >> 8) }
-        for j in 0..(n - i) * sy.size(sy.to(t)) { d(0) }
+        patch(at, u8(i))
+        if n > 255 { patch(at - 1, u8(i >> 8)) }
+        zeros((n - i) * sy.size(sy.to(t)))
         return
     }
     value(expr.expr(), t)
@@ -133,13 +167,15 @@ fn text(p: []u8, k: u8, t: u8, its: u8) {
     if k < sy.PTR || k > sy.SLICE || sy.k(sy.to(t)) != sy.U8 { syms.differ(t, its) }
     let l = p.len
     if k == sy.ARR {
-        for i in 0..sy.n(t) { if usize(i) < l { d(p[i]) } else { d(0) } }
+        if l > usize(sy.n(t)) { spot.bad(why.THE_ARRAY_HAS) }
+        for c in p { d(c) }
+        zeros(sy.n(t) - u16(l))
         return
     }
     let i = file.string(p)
     b(255)
     n(i)
-    run = 0xffff
+    ends()
     if k == sy.SLICE {
         if sy.n(t) != 0 && l != 0 { spot.bad(why.THIS_IS_ONLY) }
         dd(u16(l))
@@ -151,13 +187,6 @@ fn value(v: ref fr.Node, ty: u8) {
     var e = v
     var t = ty
     var k = sy.k(t)
-    if e.op == fr.MAKE && (k == sy.STRUCT || k == sy.TUPLE) {
-        ops.fit(e, t)
-        for a in fr.items(fr.as_call(e).args) {
-            value(a.a, sy.res(a.a.ty))
-        }
-        return
-    }
     if e.op == fr.PAIR && e.a.op == fr.STR {
         // A text for a slice in a struct.
         k = sy.SLICE
@@ -178,7 +207,7 @@ fn value(v: ref fr.Node, ty: u8) {
         make.same(e, t)
         b(254)
         w(syms.number(fr.as_sym(e.a.a)))
-        run = 0xffff
+        ends()
         return
     }
     if e.op == fr.STR {
@@ -195,8 +224,9 @@ fn value(v: ref fr.Node, ty: u8) {
 }
 pub fn variable(s: ref sy.Sym) {
     make.first_value(s)
-    run = 0xffff
+    ends()
     make.strict = true
+    if sy.has_owner(s.ty) { spot.bad(why.EXPECTED_A_CONSTANT) }
     data(s.ty)
     make.strict = false
     lex.over()

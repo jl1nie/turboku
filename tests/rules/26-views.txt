@@ -2073,3 +2073,64 @@ fn main() {
     if let Some(n) = go() { print("a") }
     print("x")
 }
+# 26 & で作ったポインタは、型を書いても同じ
+= 5
+use con
+fn main() { let x: u8 = 5
+ let p: *u8 = &x
+ con.putn(u16(p.*)) }
+# 26.6 return の後ろの、動かない所は、変わったことにならない
+= 1
+use con
+var g2: [6]u8
+fn f0(p: []mut u8, q: &fn(i8) -> i16) { }
+fn main() { var v25: []mut u8 = g2[..]
+ con.putn(1)
+ return
+ f0(v25, |c| { g2[1] = 2
+  return i16(v25[0]) }) }
+# 26.6 グローバル変数を見せない関数の結果は、何度作っても別々に使える。見せるなら、交互には使えない
+= 021
+struct W { to: Option<[]mut u8>, n: usize }
+fn none() -> W { return W(None, 0) }
+fn main() { var a = none()
+ var b = none()
+ var c: [4]u8
+ a.to = Some(c[..])
+ b.n = 2
+ if let Some(t) = a.to { t[0] = 1 }
+ print("{a.n}{b.n}{c[0]}") }
+= 0
+struct W { to: Option<[]mut u8>, n: usize }
+fn none() -> W { return W(None, 0) }
+fn main() { var a: [2]W
+ a[0] = none()
+ a[1] = none()
+ print("{a[0].n}") }
+! 4 borrow
+var buf: [4]u8
+fn cur() -> []mut u8 { return buf[..] }
+fn main() { let a = cur()
+ let b = cur()
+ a[0] = 1
+ b[0] = 2
+ print("{a[0]}") }
+! 3 borrow
+var buf: [4]u8
+fn main() { let a = cut()
+ let b = cut()
+ a[0] = 1
+ b[0] = 2
+ print("{a[0]}") }
+fn cut() -> []mut u8 { return cur()[1..] }
+fn cur() -> []mut u8 { return buf[..] }
+! 6 borrow
+struct W { to: []mut u8, n: usize }
+var buf: [4]u8
+fn mk(k: bool) -> W { if k { return W(buf[..], 0) }
+ return W("", 1) }
+fn main() { let a = mk(true)
+ let b = mk(true)
+ a.to[0] = 1
+ b.to[0] = 2
+ print("{a.to[0]}") }

@@ -291,9 +291,10 @@ fn push(of: event.Root, part: u8, change: u8) {
     stack[top] = event.Src(of, part, change)
     top += 1
 }
+fn pushed(from: u8) -> []mut event.Src { return stack[from..top] }
 fn push_value(v: ref event.Var) { push(event.Root.Value(v), 0, 0) }
 fn take(from: u8) -> []event.Src from static {
-    let l = room.srcs(stack[from..top])
+    let l = room.srcs(pushed(from))
     top = from
     return l
 }
@@ -379,6 +380,7 @@ fn place(what: u8) -> u8 {
 }
 fn at(op: u8, part: u8) -> u8 {
     let t = type()
+    only_read = only_read && !views(t) && !pointer(t)
     let n = size
     if op == LOCAL {
         let k = load.num()
@@ -492,7 +494,13 @@ fn moved(op: u8, t: u8) -> u8 {
         return t
     }
     rich = false
-    if op == DO { block() }
+    if op == DO {
+        let was = reading
+        reading = only_read
+        block()
+        reading = was
+        only_read = false
+    }
     if op == ELEM {
         load.num()
         load.num()
@@ -520,7 +528,7 @@ fn moved(op: u8, t: u8) -> u8 {
 var rich: bool                  // there are such slices in the place whose address it is
 fn opens(t: u8) -> bool { return how(t) == event.WRITES || t & (KIND | VIEWS | TO_READ) == MEMORY | VIEWS | TO_READ }
 // What is on the stack from there on is not the place, but what is in it.
-fn inner_from(from: u8) { for s in &stack[from..top] { s.how |= event.INNER } }
+fn inner_from(from: u8) { for s in &pushed(from) { s.how |= event.INNER } }
 fn in_it(from: u8) {
     if from == top { return }
     // What a pointer or slice itself has stands first.
@@ -795,7 +803,9 @@ var for_good: bool
 fn loaded(from: u8, op: u8, part: u8, gone: bool) -> u8 {
     let around_ = told
     asked = true
+    only_read = true
     var t = at(op, part)
+    only_read = false
     // One to write through, which is only read from here.
     let looks = t & (KIND | VIEWS | TO_READ) == SLICE | VIEWS | TO_READ
     if looks { t ^= VIEWS | TO_READ }
@@ -823,7 +833,7 @@ fn loaded(from: u8, op: u8, part: u8, gone: bool) -> u8 {
         return t
     }
     if views(t) && copied(from, &p, if looks { t | VIEWS | TO_READ } else { t }) { return t }
-    if let Via(_) = p.of { for s in &stack[from..top] { s.how |= event.OUT } }
+    if let Via(_) = p.of { for s in &pushed(from) { s.how |= event.OUT } }
     return lying(from, t, &p, looks || writes && !(gone && p.whole && t & KIND == SLICE && op == LOCAL), own_)
 }
 // Neither a ref nor a copy of a view.
@@ -867,6 +877,7 @@ pub fn around(id: u16, or: ref event.Fun) -> ref event.Fun {
 }
 var value: bool                 // the function whose address was read last was a value before
 var reading: bool               // in what is done for a slice that is only read
+var only_read: bool             // an address is worked out to read what is there
 fn pair(t: u8) -> u8 {
     let from = top
     let op = load.byte()
@@ -911,12 +922,22 @@ struct Arg {
     mark: Option<ref event.Var> // it is lent to be changed, and may get another one there
 } new mem.take
 var passed: u16                 // the closure that was just read, or 0xffff
-// `what` is called, and has all of these.
+// `what` is called and has all of these, and with it the closures among them.
 fn called(first: Option<ref Arg>, what: u16) {
+    for k in 0..2 {
+        one(first, what, k == 1)
+        for a in first.follow(|a| a.next) { if a.fun != 0xffff { one(first, a.fun, k == 1) } }
+    }
+}
+// Before and behind that everybody has used what he got.
+fn one(first: Option<ref Arg>, what: u16, done: bool) {
+    if done {
+        room.add(new event.Ev.Call(lines.line, 0, None, what))
+        return
+    }
     for a in first.follow(|a| a.next) {
         if let Some(v) = a.v { used(v, 1 | u8(a.turns) << 1, what) }
     }
-    room.add(new event.Ev.Call(lines.line, 0, None, what))
 }
 var last_call: u16             // which function
 // The function gets an address.
@@ -928,6 +949,7 @@ fn lent_to_it(a: ref Arg, u: u8) {
 }
 fn argument() -> ref Arg {
     let was = top
+    only_read = false
     passed = 0xffff
     let u = ex(load.byte())
     let a = new Arg(None, None, was, top, how(u), views(u) && u & (KIND | TO_READ) != SLICE | TO_READ, u & TURNS != 0, passed, None)
@@ -994,19 +1016,13 @@ fn call(op: u8) -> u8 {
     lent_later(first)
     top = from
     called(first, what)
-    // It calls the closures it has.
-    var rest = first
-    while let Some(a) = rest {
-        if a.fun != 0xffff { called(first, a.fun) }
-        rest = a.next
-    }
     facts.calls(what)
     hands(giving, what)
     giving = was
     last_call = what
     lent_to = lent_
     lent_ = around_
-    rest = first
+    var rest = first
     while let Some(a) = rest {
         if let Some(v) = a.mark { holds(v) }
         rest = a.next
