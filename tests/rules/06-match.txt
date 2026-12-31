@@ -703,3 +703,67 @@ fn f(n: u8, m: u8) -> u8 { match n {
   1 => match m { 1 => return 1, _ => return 2 }
   _ => return 3 } }
 fn main() { print("{f(1, 1)} {f(1, 5)}") }
+# 6 並べたパターンで所有する値に名前を付けるなら、名前の付かない所有する値は、どのバリアントでも同じでなければならない
+! 8 alternatives
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f }
+own struct H { s: []mut u8 } drop fin
+fn fin(h: H) { let H(s) = h
+    s[0] = 85
+}
+enum E { A(F, H), B(F, u16, u16) }
+fn go(e: E) { match e { A(f, _) | B(f, _, _) => {} } }
+fn main() { go(B(F(2), 0x9000, 1)) }
+! 8 alternatives
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f }
+own struct H { s: []mut u8 } drop fin
+fn fin(h: H) { let H(s) = h
+    s[0] = 85
+}
+enum E { A(F, H), B(F, u16, u16) }
+fn go(e: E) { match e { B(f, _, _) | A(f, _) => {} } }
+fn main() { go(B(F(2), 0x9000, 1)) }
+! 8 alternatives
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f }
+own struct H { s: []mut u8 } drop fin
+fn fin(h: H) { let H(s) = h
+    s[0] = 85
+}
+enum E { B(F, u16, u16), A(F, H) }
+fn go(e: E) { match e { A(f, _) | B(f, _, _) => {} } }
+fn main() { go(B(F(2), 0x9000, 1)) }
+! 8 alternatives
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f }
+own struct H { s: []mut u8 } drop fin
+fn fin(h: H) { let H(s) = h
+    s[0] = 85
+}
+enum E { B(F, u16, u16), A(F, H) }
+fn go(e: E) { match e { B(f, _, _) | A(f, _) => {} } }
+fn main() { go(B(F(2), 0x9000, 1)) }
+= g2 m1 f1 g4 m3 f3 f5 g6 m f7 f8 m f9
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("f{n} ")
+}
+own struct G { n: u8 } drop eng
+fn eng(g: G) { let G(n) = g
+    print("g{n} ")
+}
+enum E { A(F, G), B(F, G), C(F, F), D(F, u8) }
+fn go(e: E) {
+    match e {
+        A(f, _) | B(f, _) => print("m{f.n} ")
+        C(_, _) | D(_, _) => print("m ")
+    }
+}
+fn main() {
+    go(A(F(1), G(2)))
+    go(B(F(3), G(4)))
+    let A(_, _) = A(F(5), G(6)) else { return }
+    go(C(F(7), F(8)))
+    go(D(F(9), 1))
+}
