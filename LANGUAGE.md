@@ -860,6 +860,8 @@ con.putn(a.line)            // 'm' gives back what 'a' leads to, but that is use
 - "Got" is what `new`, a function or a node gave. That may be an older `Shared`, which would still be good; the compiler does not know that. Take such a one before the mark is made, or get it again when the mark went. A copy of a variable is as old as the variable.
 - It is enough that the node leads to such memory by the types of its fields: `b.of.v` would look there. Only a node that this function has just made counts by itself alone, until it gets a `Shared` from the time of the mark.
 - The function behind `from` gives a `*u8`. A mark cannot have `next`.
+- **A function can have at most eight marks.** Count the places where one is put: each variable, and each name in a pattern, that gets a mark. A variable counts once however often it gets a new one, and so does a `let` in a loop; those in different blocks, or on different sides of an `if`, are added up. A closure has eight of its own. With more, the line where the function begins is told: `more than 8 marks in one function; split it`. Put a part of it in a function of its own, or use a variable again: `m = trees.mark()`, where the mark that was in `m` goes.
+- Some places without a name count as well: two for a `replace` of a mark; one for an `if`, a `match` or a `{ }` that has a mark as its value, besides the variable that gets it; one for `let _ =`. A parameter, a mark in an `Option`, and one that goes straight to a function, as in `arena.back(trees.mark())`, do not count.
 
 ### What gets past the checks
 
@@ -880,7 +882,7 @@ Neither does it find a `Shared` that gets away in between
 - as a slice of an array in a node, or as the address of a part of it (`ref mut n` of a pattern counts, `&a.line as *u16` does not);
 - through a closure that changes a variable outside.
 
-And it does not look at these marks: one that is a parameter, that is in an `Option`, a struct or a global variable, or that went from one variable to another; one of an arena that is a parameter; the ninth and further ones of a function; and one that was made by a function out of a table that was filled where it is declared. A function that gets a mark and only lets it end, without calling the one behind `drop`, counts as if the nodes stayed. Giving an arena new memory (`trees = arena.new(&mut room)`), or a copy of what it was before, counts as nothing at all.
+And it does not look at these marks: one that is a parameter, that is in an `Option`, a struct or a global variable, or that went from one variable to another; one of an arena that is a parameter; and one that was made by a function out of a table that was filled where it is declared. A function that gets a mark and only lets it end, without calling the one behind `drop`, counts as if the nodes stayed. Giving an arena new memory (`trees = arena.new(&mut room)`), or a copy of what it was before, counts as nothing at all.
 
 You can rely on the rule where all of this holds. For the core of the language that was proven; for the rest, such as `return`, closures and giving a mark away, there are only tests.
 
