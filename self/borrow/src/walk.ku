@@ -390,6 +390,7 @@ fn place(what: u8) -> u8 {
 }
 fn at(op: u8, part: u8) -> u8 {
     let t = type()
+    only_read = only_read && !views(t) && !pointer(t)
     let was = inner
     there(op, part, t, size)
     inner = was
@@ -510,7 +511,13 @@ fn moved(op: u8, t: u8) -> u8 {
         return t
     }
     rich = false
-    if op == DO { block() }
+    if op == DO {
+        let was = reading
+        reading = u8(!only_read)
+        block()
+        reading = was
+        only_read = false
+    }
     if op == ELEM {
         load.num()
         load.num()
@@ -816,7 +823,9 @@ fn copied(from: u8, p: &Place, t: u8) -> bool {
 fn loaded(from: u8, op: u8, part: u8) -> u8 {
     let around_ = told
     asked = true
+    only_read = true
     let t = at(op, part)
+    only_read = false
     let whole = told
     told = around_
     var p = it
@@ -887,6 +896,7 @@ pub fn around(id: u16, or: ref event.Fun) -> ref event.Fun {
 var value: bool                 // the function whose address was read last was a value before
 // In what is done for a slice that is only read: how that is used.
 var reading: u8 = 1
+var only_read: bool             // an address is worked out to read what is there
 fn pair(t: u8) -> u8 {
     let from = top
     let op = load.byte()
@@ -948,6 +958,7 @@ fn lent_to_it(a: ref Arg, u: u8) {
 }
 fn argument() -> ref Arg {
     let was = top
+    only_read = false
     passed = 0xffff
     let u = ex(load.byte())
     let a = new Arg(None, None, was, top, how(u), views(u) && u & (KIND | TO_READ) != SLICE | TO_READ, u & TURNS != 0, passed, None)
