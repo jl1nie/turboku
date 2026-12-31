@@ -21,8 +21,8 @@ fn main() {
     a[0] = 9
     print("{s[0]}")
 }
-# 26.1 添字の中で元の変数が変わると、そこから切り出したものはもう使えない
-! 9 borrow
+# 26.1 添字の中でグローバル変数のスライスが別のものに替わっても、先に読んだスライスから切り出す
+= 3
 var a: [4]u8
 var b: [4]u8
 var g: []mut u8
@@ -147,12 +147,12 @@ fn f() {
 }
 fn main() { f() }
 ! 6 escape
-struct L { l: [..3][]u8 }
+struct L { l: [3][]u8 }
 var g: L
 fn f() {
     var b: [4]u8
     let p = &mut g
-    p.l.push(b[..])
+    p.l[0] = b[..]
 }
 fn main() { f() }
 = 7 xy

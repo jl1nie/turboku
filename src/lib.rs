@@ -1,7 +1,6 @@
 //! ku (working name): a small, type-inferred language compiled to native 6809 code.
 pub mod asm;
 pub mod ast;
-mod borrow;
 mod bounds;
 mod chain;
 pub mod codegen;
@@ -15,7 +14,6 @@ pub mod link;
 pub mod modules;
 pub mod project;
 mod moves;
-mod stays;
 mod whole;
 pub mod opt;
 pub mod parts;

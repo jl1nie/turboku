@@ -6,7 +6,7 @@
 //! What lies in a global variable or in a node leads to others of those: that is what `life` sees to, and no
 //! loan is needed for it.
 use super::trace::{Do, Ev, Part, Place, Root, Step, Trace, Who};
-use super::types::views;
+use super::types::{giver, views};
 use crate::ast::Lend;
 use crate::ir::V;
 use crate::sema::{FnCx, Ty};
@@ -32,6 +32,9 @@ pub(crate) enum Of {
     Given(Option<usize>),
     /// Something that stays: in a node, or where something global leads. Nobody watches it.
     Stays,
+    /// A node of this type that was got while this mark was held; whether it was made here, and so has nothing
+    /// else of that time in it.
+    Held(V, usize, bool),
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub(crate) struct Loan {
@@ -76,13 +79,15 @@ pub(crate) struct Origin<'a, 'b> {
     pub level: usize,
     pub loans: Vec<Loan>,
     known: HashMap<Loan, usize>,
+    /// Whether there is a mark here: only then is it of interest where a `Shared` comes from.
+    pub marked: bool,
 }
 fn shift(d: u8, by: usize) -> u8 {
     (d as usize + by).min(DEEP as usize) as u8
 }
 impl<'a, 'b> Origin<'a, 'b> {
     pub fn new(f: &'a FnCx<'b>, t: &'a Trace, level: usize) -> Self {
-        let mut o = Origin { f, t, level, loans: vec![], known: HashMap::new() };
+        let mut o = Origin { f, t, level, loans: vec![], known: HashMap::new(), marked: false };
         o.loan(Of::Stays, 0);
         o
     }
@@ -91,8 +96,14 @@ impl<'a, 'b> Origin<'a, 'b> {
     }
     /// Whether this variable can have a loan at all.
     pub fn looks(&self, v: V) -> bool {
-        let t = &self.t.types[v];
-        views(self.f.cx, t) || matches!(t, Ty::Ptr(_)) && self.hidden(v)
+        self.matters(&self.t.types[v]) && (!matches!(self.t.types[v], Ty::Ptr(_)) || self.hidden(v))
+    }
+    /// The nodes that this leads to, if that matters here.
+    pub fn node(&self, t: &Ty) -> Option<usize> {
+        if self.marked { giver(self.f.cx, t) } else { None }
+    }
+    pub fn matters(&self, t: &Ty) -> bool {
+        views(self.f.cx, t) || matches!(t, Ty::Ptr(_)) || self.node(t).is_some() || self.marked && self.f.cx.node(t)
     }
     /// How the reference leads on that lies there.
     fn way(&self, root: Root, at: usize, t: &Ty) -> Way {
@@ -201,14 +212,22 @@ impl<'a, 'b> Origin<'a, 'b> {
     pub fn less(&self, p: &Place, to: V) -> Option<Place> {
         if (self.stands(to) && self.f.vars.get(to).is_some() || matches!(self.t.types[to], Ty::Slice(_, false) | Ty::Lent(_, false))) && let Ty::Slice(t, true) | Ty::Lent(t, true) = &p.ty { Some(p.clone().then(Step::To, t)) } else { None }
     }
-    pub fn part(&mut self, s: &State, p: &Part, to: V, line: u32) -> Has {
+    pub fn part(&mut self, s: &State, p: &Part, to: V, held: &[V], line: u32) -> Has {
         match p {
             Part::Take(p) => match self.less(p, to) {
                 Some(q) => self.at(s, &q, false, to, line),
-                None => self.take(s, p),
+                None => match self.node(&p.ty) {
+                    Some(n) if !self.old(p) => self.got(n, false, held, line),
+                    _ => self.take(s, p),
+                },
             },
-            Part::Lend(p, change) | Part::Uses(p, change) => self.at(s, p, *change, to, line),
-            Part::New | Part::Code(_) => Has::new(),
+            Part::Lend(p, change) | Part::Uses(p, change) => {
+                let mut h = self.at(s, p, *change, to, line);
+                h.extend(self.within(s, p, held, line));
+                h
+            }
+            Part::New => self.node(&self.t.types[to].clone()).map_or_else(Has::new, |n| self.got(n, true, held, line)),
+            Part::Code(_) => Has::new(),
         }
     }
     /// A loan for this variable.
@@ -225,6 +244,9 @@ impl<'a, 'b> Origin<'a, 'b> {
             return Has::new();
         }
         let t = &self.t.types[v];
+        if !views(self.f.cx, t) && !matches!(t, Ty::Ptr(_)) {
+            return h.into_iter().filter(|l| matches!(self.loans[l.0].of, Of::Held(..))).collect();
+        }
         let solo = self.f.cx.solo(t) || matches!(t, Ty::Clo(_) | Ty::Ptr(_));
         if self.stands(v) { h } else { h.into_iter().map(|(l, d, c)| (l, d, if c == May::Change { c.and(solo) } else { May::Read })).collect() }
     }
@@ -256,7 +278,7 @@ impl<'a, 'b> Origin<'a, 'b> {
         let there = self.holders(s, p);
         // What goes where it stays is not followed: it leads to something global.
         let near = |l: usize| match &self.loans[l].of {
-            Of::Given(_) | Of::Stays | Of::Caller(..) => false,
+            Of::Given(_) | Of::Stays | Of::Caller(..) | Of::Held(..) => false,
             Of::Place(p) => p.far == 0 && matches!(p.root, Root::Var(_)),
         };
         if n > 0 && !there.iter().any(|h| near(h.0)) {
@@ -291,12 +313,14 @@ impl<'a, 'b> Origin<'a, 'b> {
         s.values_mut().for_each(|h| h.retain(|l| !of(l.0)))
     }
     /// What the variables have behind this event.
-    pub fn after(&mut self, e: &Ev, s: &mut State, drops: &[V]) {
+    /// `held` are the marks that are held before it, `gone` what is cleaned up there.
+    pub fn after(&mut self, e: &Ev, s: &mut State, held: &[V], gone: &[V]) {
+        self.marks(e, s);
         match &e.what {
             Do::Join | Do::Either | Do::Head | Do::Out(_) | Do::Look(..) | Do::Aim(_) | Do::Tag(_) | Do::Change(_) | Do::Drop(_) => (),
             Do::Begin(v) => self.ends(s, &[*v]),
             Do::Def(v, parts) => {
-                let h = parts.iter().flat_map(|p| self.part(s, p, *v, e.line)).collect();
+                let h = parts.iter().flat_map(|p| self.part(s, p, *v, held, e.line)).collect();
                 self.def(s, *v, h)
             }
             Do::Put(p, t) => match p.all_of() {
@@ -317,19 +341,26 @@ impl<'a, 'b> Origin<'a, 'b> {
                 }
                 self.def(s, *old, h)
             }
-            Do::Fill(..) => (),
+            Do::Fill(p, t) => self.filled(s, p, *t),
             Do::Open(_, names, _) => {
-                let all: Vec<(V, Has)> = names.iter().map(|(v, p)| (*v, self.part(s, p, *v, e.line))).collect();
+                let all: Vec<(V, Has)> = names.iter().map(|(v, p)| (*v, self.part(s, p, *v, held, e.line))).collect();
                 all.into_iter().for_each(|(v, h)| self.def(s, v, h))
             }
             Do::Call(r, who, args) => {
-                let h = self.call(s, *r, *who, args, e.line);
+                let mut h = self.call(s, *r, *who, args, e.line);
+                if let Some(n) = self.node(&self.t.types[*r].clone()) {
+                    h = self.got(n, false, held, e.line)
+                }
                 self.def(s, *r, h)
             }
             Do::End(v) | Do::Turn(v) | Do::Fail(v) => self.ends(s, v),
             Do::Return(_) => (),
-            Do::Point(_) => self.ends(s, drops),
+            Do::Point(_) => (),
         }
+        if !matches!(e.what, Do::Put(..)) {
+            self.ends(s, gone)
+        }
+        self.gone(s, gone);
     }
     /// What a function gives leads to what it got, as far as it says, or to something global.
     fn call(&mut self, s: &State, r: V, who: Who, args: &[(V, Lend)], line: u32) -> Has {

@@ -3,7 +3,8 @@
 use super::calls::{Flows, Over, inner};
 use super::lend::Access;
 use super::origin::{May, Of, Origin, Spot, State};
-use super::own::{Act, Plan};
+use super::marks;
+use super::own::Plan;
 use super::trace::{Code, Do, Ev, Part, Place, Root, Trace, Who};
 use super::types::{drops, views};
 use crate::ir::V;
@@ -22,6 +23,7 @@ pub(crate) struct View<'a, 'b> {
     codes: HashMap<V, usize>,
     /// The event at which each variable began.
     begun: Vec<usize>,
+    pub made: HashMap<V, Vec<marks::Made>>,
 }
 impl View<'_, '_> {
     pub fn tell(&self, line: u32, text: String) {
@@ -50,7 +52,7 @@ impl View<'_, '_> {
     }
     pub fn spot(&self, p: &Spot) -> String {
         match p.root {
-            Root::Global(g) => format!("'{}'", self.o.f.cx.global_name(g)),
+            Root::Global(g) => format!("'{}'", self.o.f.cx.globals[g].0),
             Root::Var(v) if p.far > 0 => format!("what {} leads to", self.name(v)),
             Root::Var(v) => self.name(v),
         }
@@ -62,32 +64,17 @@ impl View<'_, '_> {
             Of::Given(Some(f)) => format!("what '{}' gave", self.o.f.cx.fn_name(*f)),
             Of::Given(None) => "what a function gave".to_string(),
             Of::Stays => "something global".to_string(),
+            Of::Held(m, ..) => self.name(*m),
         }
-    }
-}
-/// What is dropped at an event, in this order.
-struct Dropped(Vec<Vec<V>>);
-impl Dropped {
-    fn new(t: &Trace, plan: &Plan) -> Dropped {
-        // The old value of a variable goes when the new one is there, not before that is worked out.
-        let puts: HashSet<(usize, V)> = t.evs.iter().filter_map(|e| if let Do::Put(p, _) = &e.what { p.all_of().map(|v| (e.point, v)) } else { None }).collect();
-        let at = |p: usize| plan.acts.get(&p).into_iter().flatten().filter_map(|a| match a {
-            Act::Drop(v) | Act::DropIf(_, v) => Some(*v),
-            Act::Flag(..) => None,
-        });
-        Dropped(t.evs.iter().map(|e| match &e.what {
-            Do::Point(n) => at(*n).filter(|v| !puts.contains(&(*n, *v))).collect(),
-            Do::Put(p, _) => p.all_of().filter(|v| at(e.point).any(|w| w == *v)).into_iter().collect(),
-            Do::Join | Do::Either | Do::Head | Do::Out(_) | Do::Begin(_) | Do::Def(..) | Do::Swap(..) | Do::Fill(..) | Do::Look(..) | Do::Aim(_) | Do::Tag(_) | Do::Change(_)
-            | Do::Open(..) | Do::Call(..) | Do::Drop(_) | Do::End(_) | Do::Turn(_) | Do::Fail(_) | Do::Return(_) => vec![],
-        }).collect())
     }
 }
 /// The events of one body, asked for all rules of chapter 26.
 pub(crate) fn check(f: &FnCx, t: &Trace, level: usize, me: usize, around: &[V], plan: &Plan) {
     let mut o = Origin::new(f, t, level);
     let n = t.evs.len();
-    let gone = Dropped::new(t, plan).0;
+    let gone = |i: usize| plan.bodies.get(level).map_or(&[][..], |b| &b[i].0);
+    let held = |i: usize| plan.bodies.get(level).map_or(&[][..], |b| &b[i].1);
+    o.marked = marks::marked(f, level);
     let mut from = vec![vec![]; n];
     for (i, e) in t.evs.iter().enumerate() {
         e.to.iter().for_each(|t| from[*t].push(i))
@@ -97,7 +84,7 @@ pub(crate) fn check(f: &FnCx, t: &Trace, level: usize, me: usize, around: &[V], 
     for (i, e) in t.evs.iter().enumerate() {
         let (mut u, mut n) = (vec![], vec![]);
         o.uses(e, &mut u, &mut n);
-        for v in &gone[i] {
+        for v in gone(i) {
             // What cleans it up gets what is in it.
             if drops(f.cx, &t.types[*v], &mut vec![]) {
                 u.push(*v)
@@ -125,7 +112,7 @@ pub(crate) fn check(f: &FnCx, t: &Trace, level: usize, me: usize, around: &[V], 
     let mut todo = BTreeSet::from([0]);
     while let Some(i) = todo.pop_first() {
         let mut s = has[i].clone().unwrap();
-        o.after(&t.evs[i], &mut s, &gone[i]);
+        o.after(&t.evs[i], &mut s, held(i), gone(i));
         for to in &t.evs[i].to {
             // Of who is not used any more nothing matters.
             let new = s.iter().filter(|(v, h)| !h.is_empty() && live[*to].contains(v));
@@ -156,15 +143,16 @@ pub(crate) fn check(f: &FnCx, t: &Trace, level: usize, me: usize, around: &[V], 
             begun[v] = i
         }
     }
-    let mut v = View { o, me, id: if level == 0 { me } else { inner(me, level - 1) }, said: RefCell::default(), codes: HashMap::new(), begun };
+    let mut v = View { o, me, id: if level == 0 { me } else { inner(me, level - 1) }, said: RefCell::default(), codes: HashMap::new(), begun, made: HashMap::new() };
     v.functions();
+    v.makes();
     for (i, e) in t.evs.iter().enumerate() {
         let Some(s) = &has[i] else { continue };
         let later = behind(&live, i);
         let mut later: Vec<V> = later.into_iter().filter(|v| s.contains_key(v)).collect();
         later.sort();
         let kept = e.to.iter().flat_map(|t| live[*t].iter().copied()).collect();
-        v.event(e, s, &later, &kept, &gone[i])
+        v.event(e, s, &later, &kept, gone(i))
     }
 }
 impl View<'_, '_> {
@@ -200,6 +188,8 @@ impl View<'_, '_> {
         let mut all = self.o.accesses(e);
         for i in 0..all.len() {
             let more = self.also(&all[i], s);
+            all.extend(more);
+            let more = self.strays(&all[i], s);
             all.extend(more)
         }
         for a in all {
@@ -228,11 +218,13 @@ impl View<'_, '_> {
                 for c in args.iter().filter_map(|a| self.codes.get(a)) {
                     self.called(Some(*c), s, later, &args, e.line)
                 }
-                self.twice(*r, id, s, later, e.line)
+                self.twice(*r, id, s, later, e.line);
+                self.passed(&args, id, s, later)
             }
             Do::End(v) | Do::Turn(v) | Do::Fail(v) => later.iter().for_each(|z| self.ends(v, &self.name(*z), &s[z])),
             Do::Return(Some(t)) => if let Some(h) = s.get(t) && self.leads(*t) { self.gives(h, e.line) },
         }
+        self.back(e, s, later, gone);
         for (i, v) in gone.iter().enumerate() {
             let mut by = vec![];
             let looks = drops(self.o.f.cx, &self.o.t.types[*v], &mut by);
@@ -242,9 +234,9 @@ impl View<'_, '_> {
             let later: Vec<V> = later.iter().chain(after).copied().collect();
             by.into_iter().for_each(|d| self.called(Some(d), s, &later, &[], line));
             // What was cleaned up before it is gone, and at the end of a block all that began after it.
-            if looks && let Some(h) = s.get(v) && let Do::Point(_) = e.what {
+            if looks && let Some(h) = s.get(v) && !matches!(e.what, Do::Put(..)) {
                 self.ends(&gone[..i], &self.name(*v), h);
-                if let Some(Ev { what: Do::End(of), .. }) = e.to.first().map(|n| &self.o.t.evs[*n]) {
+                if let Do::End(of) = &e.what {
                     let young: Vec<V> = of.iter().copied().filter(|w| self.begun[*w] > self.begun[*v]).collect();
                     self.ends(&young, &self.name(*v), h)
                 }
@@ -257,7 +249,7 @@ impl View<'_, '_> {
             let Part::Uses(p, true) = p else { continue };
             for (j, q) in parts.iter().enumerate() {
                 if let Part::Uses(Place { root: Root::Var(w), .. }, _) = q && i != j && let Some(h) = s.get(w) {
-                    let a = Access { spot: self.o.spot(p), change: true, deep: true, by: 0, who: None };
+                    let a = Access { spot: self.o.spot(p), change: true, deep: true, by: 0, who: None, turns: vec![], away: false, stray: false };
                     self.hit(&a, &self.name(*w), h, line)
                 }
             }
@@ -268,11 +260,12 @@ impl View<'_, '_> {
     fn does(&self, a: &Access, s: &State) {
         let mut w = self.flows();
         match a.spot.root {
+            Root::Global(_) if a.stray => w.stray(self.id, a.spot.clone()),
             Root::Global(_) => w.does(self.id, &Of::Place(a.spot.clone()), a.change, a.deep),
             Root::Var(v) => {
                 for (l, d, _) in s.get(&v).into_iter().flatten() {
                     let of = &self.o.loans[*l].of;
-                    if (*d as usize) < a.by && !matches!(of, Of::Caller(..) | Of::Stays) {
+                    if (*d as usize) < a.by && !matches!(of, Of::Caller(..) | Of::Stays | Of::Held(..)) {
                         w.does(self.id, of, a.change, true)
                     }
                 }

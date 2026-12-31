@@ -153,21 +153,14 @@ pub const WRONG: &[(&str, &str, &str)] = &[
     ("plain", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { let x = new On(3) }", "new makes what is defined with new"),
     ("no value", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { var x: Shared<Ex>\n eval(x) }", "needs a value; if it may be missing"),
     ("may be none", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { eval(v.node) }", "expected Shared<Ex>, found Option<Shared<Ex>>"),
-    ("local", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { var n: u16 = 1\n keeps(&n as *u16)\n}\nstruct K { p: *u16 } new unsafe room.take\nfn keeps(p: *u16) {}\nfn g() { var n: u16 = 1\n let k = new K(&n as *u16) }", "a node would keep the address of 'n'"),
-    ("local in a value", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { }\nstruct K { p: Option<*u16>, n: u8 } new unsafe room.take\nfn g(k: u8) { var n: u16 = 1\n let a = new K(Some(&n as *u16), k) }", "a node would keep the address of 'n'"),
-    ("local later", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { }\nstruct K { p: *u16 } new unsafe room.take\nlet one: u16 = 1\nfn g() { var n: u16 = 1\n let k = new K(&one as *u16)\n k.p = &n as *u16 }", "a node would keep the address of 'n'"),
-    ("view", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { }\nstruct K { s: []u8 } new unsafe room.take\nfn g(k: Shared<K>) { var a: [4]u8\n k.s = a[..2] }", "a node would keep the address of 'a'"),
-    ("view new", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { }\nstruct K { s: []u8 } new unsafe room.take\nfn g() { var a: [4]u8\n let k = new K(a[..2]) }", "a node would keep the address of 'a'"),
+    ("view", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { }\nstruct K { s: []u8 } new unsafe room.take\nfn g(k: Shared<K>) { var a: [4]u8\n k.s = a[..2] }", "a node would keep a view of 'a'"),
+    ("view new", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { }\nstruct K { s: []u8 } new unsafe room.take\nfn g() { var a: [4]u8\n let k = new K(a[..2]) }", "a node would keep a view of 'a'"),
     ("view given", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { }\nstruct K { s: []u8 } new unsafe room.take\nfn g(s: []u8) { let k = new K(s) }", "nobody said that it lives long enough"),
     // What is in a node may still turn, by another Shared to it.
     ("turns deep", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { match e { Call(ref mut p) => if let Some(ref mut i) = p.args { none(e)\n i = i }, _ => {} }\n}\nfn none(e: Shared<Ex>) { if let Call(ref mut p) = e { p.args = None } }", "would lead into an enum"),
-    ("lent to one that turns it", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { part(&mut h.t, h)\n}\nfn part(t: &mut Turn, h: Shared<Has>) { if let On(ref mut n) = t.* { h.t = Off\n n.* = 1 } }", "is used by what is lent to it"),
-    ("turns", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { if let On(ref mut n) = h.t { h.t = Off\n n.* = 1 } }", "is used later"),
-    ("turns in a call", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { if let On(ref mut n) = h.t { off(h)\n n.* = 1 }\n}\nfn off(h: Shared<Has>) { h.t = Off }", "changes 'nodes of Has'"),
     ("gone", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { if let Some(ref mut i) = h.r { h.r = None\n i = i } }", "would lead into an enum"),
     ("a list of nodes themselves", "var l: [..4]Ex", "write Shared<Ex>"),
     ("no value for each", "fn g() { var a: [2]Shared<Ex>\n eval(a[0]) }", "needs a value"),
-    ("view and closure", "fn g(h: Shared<Has>) { if let On(ref mut n) = h.t { go(|| { h.t = Off })\n n.* = 1 } }\nfn go(g: &fn()) { g() }", "is used later"),
     ("not a function", "struct S { a: u8 } new unsafe ADD", "there is no fn"),
     ("either place", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { match e { Bin(_, a, _) | Neg(a) => {}, _ => {} } }", "can only name the same values, of the same type and in the same place"),
     ("either type", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { match e { Num(a) | Neg(a) => {}, _ => {} } }", "can only name the same values, of the same type and in the same place"),
@@ -183,4 +176,15 @@ pub const WRONG: &[(&str, &str, &str)] = &[
     ("types", "struct S<T> { a: T } new unsafe room.take", "cannot have type parameters"),
     ("owner", "own struct F { a: u8 } drop c\nfn c(f: F) { let F(_) = f }\nstruct S { a: Option<F> } new unsafe room.take", "a node cannot hold what has an owner"),
     ("taker", "struct S { a: u8 } new unsafe room.high", "has to be a fn(usize) -> *u8"),
+];
+/// Right: who follows an address in `unsafe` has to know that it is still there, and a number in a node may be
+/// another one the next time, also one with a name.
+pub const RIGHT: &[(&str, &str)] = &[
+    ("local", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { var n: u16 = 1\n keeps(&n as *u16)\n}\nstruct K { p: *u16 } new unsafe room.take\nfn keeps(p: *u16) {}\nfn g() { var n: u16 = 1\n let k = new K(&n as *u16) }"),
+    ("local in a value", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { }\nstruct K { p: Option<*u16>, n: u8 } new unsafe room.take\nfn g(k: u8) { var n: u16 = 1\n let a = new K(Some(&n as *u16), k) }"),
+    ("local later", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { }\nstruct K { p: *u16 } new unsafe room.take\nlet one: u16 = 1\nfn g() { var n: u16 = 1\n let k = new K(&one as *u16)\n k.p = &n as *u16 }"),
+    ("lent to one that turns it", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { part(&mut h.t, h)\n}\nfn part(t: &mut Turn, h: Shared<Has>) { if let On(ref mut n) = t.* { h.t = Off\n n.* = 1 } }"),
+    ("turns", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { if let On(ref mut n) = h.t { h.t = Off\n n.* = 1 } }"),
+    ("turns in a call", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { if let On(ref mut n) = h.t { off(h)\n n.* = 1 }\n}\nfn off(h: Shared<Has>) { h.t = Off }"),
+    ("view and closure", "fn g(h: Shared<Has>) { if let On(ref mut n) = h.t { go(|| { h.t = Off })\n n.* = 1 } }\nfn go(g: &fn()) { g() }"),
 ];

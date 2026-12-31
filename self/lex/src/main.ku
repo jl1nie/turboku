@@ -349,7 +349,7 @@ fn main(args: [][]u8) -> u8 {
         put.uses = to.uses
         declarations()
         lex.close(f)
-        to.uses = put.uses
+        files[f].uses = put.uses
     }
     let l = put.low
     let h = put.high

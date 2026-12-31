@@ -361,7 +361,7 @@ fn add(n: Shared<Node>, k: u16) -> u16 { return n.v + k }"),
  let a = cons(4, None)
  arena.back(m)
  return a.v }"),
-    ("behind a loop that only one way leaves", "a", "m", "fn f() -> u16 { let m = unsafe { arena.mark(&mut trees) }
+    ("behind a loop that only one way leaves", "a", "n", "fn f() -> u16 { let m = unsafe { arena.mark(&mut trees) }
  loop { if seven == 6 { continue } else { break }
  if seven == 5 { break } }
  let a = cons(4, None)
@@ -374,6 +374,11 @@ fn add(n: Shared<Node>, k: u16) -> u16 { return n.v + k }"),
  if i == 1 { continue }
  l = cons(i, None) }
  return l.v }"),
+    ("in a variable from before the loop", "l", "m", "fn f() -> u16 { var l = cons(1, None)
+ var m = unsafe { arena.mark(&mut trees) }
+ for i in 0..3 { l = cons(u16(i), Some(l))
+ m = unsafe { arena.mark(&mut trees) } }
+ return 0 }"),
     ("in a new node in another arena", "b", "m", "fn f() -> u16 { let m = unsafe { arena.mark(&mut trees) }
 let b = new Name(5, Some(cons(4, None)))
 arena.back(m)

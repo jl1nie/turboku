@@ -336,7 +336,6 @@ pub(crate) struct Cx {
     pub froms: Vec<Option<Vec<usize>>>,
     /// Mistakes with views, of the function at hand.
     pub found: std::cell::RefCell<Vec<crate::Error>>,
-    pub flows: std::cell::RefCell<crate::borrow::Flows>,
     pub(crate) safe: std::cell::RefCell<crate::safe::calls::Flows>,
     /// Nesting of layouts, to stop at types that contain themselves.
     depth: std::cell::Cell<u32>,
@@ -570,7 +569,7 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
             if f.text.is_some() {
                 cx.outside.insert(cx.sigs.len());
             }
-            let from = crate::borrow::leads(cx, f, &t)?;
+            let from = crate::safe::types::leads(cx, f, &t)?;
             cx.froms.push(from);
             cx.fn_ids.insert(f.name.clone(), cx.sigs.len());
             cx.sigs.push(t)
@@ -611,6 +610,7 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
         if cx.own(&t) {
             return err(line, "a node cannot hold what has an owner: nobody would close it when the nodes are thrown away");
         }
+        cx.stays(&t, "a node", line)?;
         match t {
             Ty::Enum(i, _) => cx.enums[i].room = Some(f),
             Ty::Struct(i, _) => cx.structs[i].room = Some(f),
@@ -664,6 +664,7 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
             if init.is_none() && cx.points(&t) {
                 return err(*line, cx.unset(name, &t))
             }
+            cx.stays(&t, "a global variable", *line)?;
             cx.global_ids.insert(name.clone(), cx.globals.len());
             // A pointer that never changes and is a number in the source may lead to a device:
             // who follows it has to see that.
@@ -716,8 +717,7 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
         }
     }
     crate::Error::all(wrong)?;
-    viewed.extend(crate::borrow::over(cx));
-    if !crate::safe::old() { viewed.extend(crate::safe::calls::check(cx)) }
+    viewed.extend(crate::safe::calls::check(cx));
     crate::Error::all(viewed)?;
     funcs.append(&mut cx.closures);
     // Calls through values are numbered after the last function.
@@ -923,10 +923,6 @@ impl Cx {
         self.kind_of(ir::Sig { params, ret_w, ret_ptr: self.pointer(&f.ret), env })
     }
     /// Whether a value of this type would have another one in it, and so on without an end.
-    /// It gives a part of its first argument: what is behind format.
-    pub fn is_format(&self, f: usize) -> bool {
-        self.fn_ids.get("fmt.end") == Some(&f)
-    }
     /// An array somewhere in it: such a thing is filled piece by piece.
     pub fn has_array(&self, t: &Ty) -> bool {
         match t {
@@ -1113,6 +1109,24 @@ impl Cx {
             _ => Ok(()),
         }
     }
+    /// What others may change while it is looked at has only lists of numbers in it: another list put there as a
+    /// whole brings along what lies behind its last element, and a view from before would read that as a value.
+    fn stays(&self, t: &Ty, place: &str, line: u32) -> Res<()> {
+        fn numbers(cx: &Cx, t: &Ty) -> bool {
+            match t {
+                Ty::Arr(_, t) => numbers(cx, t),
+                Ty::Struct(i, a) => cx.structs[*i].fields.iter().all(|f| numbers(cx, &subst(&f.1, a))),
+                t => t.int(),
+            }
+        }
+        match t {
+            Ty::Struct(i, a) => self.structs[*i].fields.iter().try_for_each(|f| self.stays(&subst(&f.1, a), place, line)),
+            Ty::Enum(i, a) => self.enums[*i].variants.iter().flat_map(|v| &v.1).try_for_each(|f| self.stays(&subst(f, a), place, line)),
+            Ty::Arr(_, e) => self.stays(e, place, line),
+            Ty::List(_, e) if !numbers(self, e) => err(line, format!("in {place} a list can only hold integers, not {}", self.show(e))),
+            _ => Ok(()),
+        }
+    }
     /// Zeros in memory are a value of this type that holds nothing owned.
     fn empty(&self, t: &Ty) -> bool {
         match t {
@@ -1146,14 +1160,6 @@ impl Cx {
             return String::new();
         }
         format!("<{}>", a.iter().map(|t| self.show(t)).collect::<Vec<_>>().join(", "))
-    }
-    /// The name of a global, or of all nodes of a type, which count as one.
-    pub(crate) fn global_name(&self, g: usize) -> String {
-        match g.checked_sub(crate::borrow::NODES) {
-            None => self.globals[g].0.clone(),
-            Some(n) if n % 2 == 0 => format!("nodes of {}", self.structs[n / 2].name),
-            Some(n) => format!("nodes of {}", self.enums[n / 2].name),
-        }
     }
     pub(crate) fn node(&self, t: &Ty) -> bool {
         match t {
@@ -1669,13 +1675,9 @@ impl<'a> FnCx<'a> {
             }
         }
         c.plain_words(&mut body);
-        if crate::safe::old() { crate::stays::check(c, &mut body)? }
         let me = c.cx.fn_ids[&f.name];
-        crate::borrow::check(c, &mut body, me, f.line);
-        let whole = {
-            let me = c.cx.fn_ids[&f.name];
-            crate::moves::check(c, &mut body, me)?
-        };
+        crate::safe::marks::count(c, &body, f.line);
+        let whole = crate::moves::check(c, &mut body, me)?;
         for v in 0..f.params.len() {
             let t = c.res(&c.vars[v].ty);
             if whole[v] || c.vars[v].lent != Lend::No || c.cx.own(&t) || !matches!(t, Ty::Struct(..) | Ty::Enum(..) | Ty::Arr(..) | Ty::List(..)) {
@@ -2679,7 +2681,7 @@ impl<'a> FnCx<'a> {
                         return err(line, "let _ = lets go of what a call gives, not of a variable; call the function that takes it, like close(f)");
                     }
                     Some(e) if name == "_" => {
-                        // Not the same as a call whose result nobody wants: see borrow::marks.
+                        // Not the same as a call whose result nobody wants: see safe::marks.
                         let (ty, line) = (e.ty.clone(), e.line);
                         out.push(TS::Expr(if self.cx.own(&self.res(&ty)) { TE { k: TEK::Do(vec![], Box::new(e)), ty, line } } else { e }));
                         return Ok(());
@@ -3825,7 +3827,7 @@ impl<'a> FnCx<'a> {
     }
     /// Whether this variable may have another value once those are worked out.
     fn moves_on(&self, v: V, then: &[&TE]) -> bool {
-        (self.vars[v].addr_taken || self.vars[v].caught) && then.iter().any(|e| e.calls()) || then.iter().any(|e| crate::borrow::changed(self, &[TS::Expr((*e).clone())], v))
+        (self.vars[v].addr_taken || self.vars[v].caught) && then.iter().any(|e| e.calls()) || then.iter().any(|e| crate::safe::trace::trace(self, &[TS::Expr((*e).clone())]).changes(v))
     }
     fn slice(&mut self, a: TE, lo: Option<&Expr>, hi: Option<&Expr>, line: u32) -> Res<TE> {
         let lo = lo.map(|e| self.end(e)).transpose()?;

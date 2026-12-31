@@ -41,7 +41,7 @@ pub const KINDS: &[(&str, &[&str])] = &[
     ("lend", &["replace changes this", "write & and", "write &mut and", "write &mut in front", "write & alone"]),
     ("letgo", &["lets go of"]),
     ("lost", &["may have failed"]),
-    ("list", &["a list belongs in", "expected an expression"]),
+    ("list", &["a list belongs in", "expected an expression", "can only hold integers"]),
     ("missing", &["misses", "does not cover"]),
     ("moved", &["given away", "moved out", "cannot be copied", "are not copied"]),
     ("name", &["not defined", "not a file used", "already", "there is no fn"]),

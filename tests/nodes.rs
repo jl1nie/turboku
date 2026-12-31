@@ -23,3 +23,9 @@ fn mistakes_with_nodes() {
         assert!(e.to_string().contains(why), "{name}: {e}")
     });
 }
+#[test]
+fn right_with_nodes() {
+    all::each(nodes::RIGHT, |(name, body)| {
+        nodes::checked(body, &project::TARGETS[0]).unwrap_or_else(|e| panic!("{name}: {e}"));
+    });
+}

@@ -787,8 +787,8 @@ fn main() { door = Open(3, "me")
   print("{n}") } }
 = ab2
 enum Item { No, Text([]u8, u8) }
-var rows: [..4]Item
-fn main() { let _ = rows.push(Text("ab", 1))
+var rows: [4]Item
+fn main() { rows[0] = Text("ab", 1)
  if let Text(s, n) = rows[0] { rows[0] = Text(s, n + 1) }
  if let Text(s, n) = rows[0] { print("{s}{n}") } }
 ! 2 escape
@@ -1069,7 +1069,8 @@ fn main() { c.name = &mut a
  let x: []u8 = c.name[..2]
  c.name[0] = 4
  print("{x[0]}") }
-! 6 borrow
+# 26.1 グローバル変数にしまってあったビューの先は、見ている間に変わってよい
+= 4
 use room
 struct T { name: []mut u8, k: u8 } new unsafe room.take
 var b: [8]u8
@@ -1080,6 +1081,7 @@ fn main() { let t = new T(&mut b, 0)
 @ room
 var pool: [100]u8
 pub fn take(n: usize) -> *u8 { return &pool[0] as *u8 }
+# 6.11 書き戻しても、スライスを通した変更は見逃さない
 ! 5 moved
 enum E { No, S([]mut u8) }
 var a: [4]u8

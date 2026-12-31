@@ -1,5 +1,6 @@
 //! What a type says of its values. Nothing here looks at a program.
 use crate::sema::{Cx, Ty, subst};
+use crate::{Res, ast, err};
 use std::collections::BTreeSet;
 
 /// The types right inside of this one: of the parts that are in it, not of what they lead to.
@@ -17,15 +18,12 @@ fn inside(cx: &Cx, t: &Ty) -> Vec<Ty> {
 pub(crate) fn views(cx: &Cx, t: &Ty) -> bool {
     matches!(t, Ty::Slice(..) | Ty::Lent(..) | Ty::Clo(_)) || inside(cx, t).iter().any(|t| views(cx, t))
 }
-/// Whether there is an enum in it, or where it leads, that carries values: another variant, and they are something else.
-pub(crate) fn turns(cx: &Cx, t: &Ty) -> bool {
-    if let Ty::Enum(i, _) = t {
-        cx.enums[*i].variants.iter().any(|v| !v.1.is_empty())
-    } else if let Ty::Slice(t, _) | Ty::Lent(t, _) = t {
-        turns(cx, t)
-    } else {
-        inside(cx, t).iter().any(|t| turns(cx, t))
+/// The enums in it that carry values: another variant, and they are something else.
+pub(crate) fn turns(cx: &Cx, t: &Ty, out: &mut Vec<Ty>) {
+    if let Ty::Enum(i, _) = t && cx.enums[*i].variants.iter().any(|v| !v.1.is_empty()) && !out.contains(t) {
+        out.push(t.clone())
     }
+    inside(cx, t).iter().for_each(|t| turns(cx, t, out))
 }
 /// The functions that clean up what is in it, and whether one of them gets a view.
 pub(crate) fn drops(cx: &Cx, t: &Ty, out: &mut Vec<usize>) -> bool {
@@ -48,7 +46,7 @@ pub(crate) fn mark(cx: &Cx, t: &Ty) -> Option<usize> {
 fn node_of(t: &Ty) -> Option<usize> {
     if let Ty::Struct(i, _) = t { Some(i * 2) } else if let Ty::Enum(i, _) = t { Some(i * 2 + 1) } else { None }
 }
-fn room(cx: &Cx, node: usize) -> Option<usize> {
+pub(crate) fn room(cx: &Cx, node: usize) -> Option<usize> {
     if node.is_multiple_of(2) { cx.structs[node / 2].room } else { cx.enums[node / 2].room }
 }
 /// The nodes that a ref leads to.
@@ -81,4 +79,31 @@ pub(crate) fn givers(cx: &Cx, node: usize) -> Vec<usize> {
     let none = std::rc::Rc::new(vec![]);
     go(cx, &if node.is_multiple_of(2) { Ty::Struct(node / 2, none) } else { Ty::Enum(node / 2, none) }, &mut vec![], &mut out);
     out.into_iter().collect()
+}
+
+/// Into which parameters the result leads.
+pub(crate) fn leads(cx: &Cx, f: &ast::Func, t: &crate::sema::FnTy) -> Res<Option<Vec<usize>>> {
+    let some: Vec<usize> = (0..t.params.len()).filter(|i| views(cx, &t.params[*i])).collect();
+    if let Some(v) = &f.from {
+        if !views(cx, &t.ret) {
+            return err(f.line, "'from' stands behind a result that is a slice or has one in it");
+        }
+        let mut out = vec![];
+        for (n, l) in v {
+            let Some(i) = f.params.iter().position(|p| p.0 == *n) else { return err(*l, format!("'{n}' is not a parameter")) };
+            if !some.contains(&i) {
+                return err(*l, format!("nothing can lead into '{n}': it is neither lent nor a slice"));
+            }
+            out.push(i)
+        }
+        return Ok(Some(out));
+    }
+    if !views(cx, &t.ret) {
+        return Ok(Some(vec![]));
+    }
+    if some.len() > 1 {
+        let n: Vec<&str> = some.iter().map(|i| f.params[*i].0.as_str()).collect();
+        cx.view(f.line, format!("'{}' has to say into which of {} it leads", f.name, n.join(", ")))
+    }
+    Ok(Some(some))
 }

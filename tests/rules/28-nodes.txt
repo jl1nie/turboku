@@ -268,8 +268,8 @@ fn f(s: Shared<S>, t: Shared<S>) { s.* = t.* }
 @ room
 var pool: [100]u8
 pub fn take(n: usize) -> *u8 { return &pool[0] as *u8 }
-# 28.7 ノードの中の enum を見ている間は、同じ型のどのノードの enum も変えられない
-! 7 borrow
+# 28.7 整数だけの enum の中に名前を付けたものは、見ている間に、ほかの Shared から変わってよい
+= 
 use room
 enum T { Off, On(u8) }
 struct S { t: T } new unsafe room.take
@@ -454,3 +454,35 @@ fn main() { }
 @ room
 fn take(n: usize) -> *u8 { return n as *u8 }
 pub struct N { a: u8 } from unsafe take
+# 28.10 ループの前で宣言した変数に入れた印も、次の回で入れ替わる時に戻る
+! 14 borrow
+var room: [240]u8
+var low: usize = 240
+fn take(n: usize) -> *u8 { low -= n
+ return (&mut room[low]) as *u8 }
+struct Node { v: u16, next: Option<Shared<Node>> } new unsafe take
+own struct Mark { was: usize } drop back from unsafe take
+fn mark() -> Mark { return Mark(low) }
+fn back(m: Mark) { let Mark(w) = m
+ for i in low..w { room[i] = 0xee }
+ low = w }
+fn main() { var x = new Node(0, None)
+ var m: Mark
+ for i in 0..3 { m = mark()
+  x = new Node(x.v + 1, Some(x)) } }
+= 3
+var room: [240]u8
+var low: usize = 240
+fn take(n: usize) -> *u8 { low -= n
+ return (&mut room[low]) as *u8 }
+struct Node { v: u16, next: Option<Shared<Node>> } new unsafe take
+own struct Mark { was: usize } drop back from unsafe take
+fn mark() -> Mark { return Mark(low) }
+fn back(m: Mark) { let Mark(w) = m
+ for i in low..w { room[i] = 0xee }
+ low = w }
+fn main() { var x = new Node(0, None)
+ var m: Mark
+ m = mark()
+ for i in 0..3 { x = new Node(x.v + 1, Some(x)) }
+ print("{x.v}") }

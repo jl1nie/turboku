@@ -472,7 +472,8 @@ fn main() {
 @ room
 var pool: [64]u8
 pub fn take(n: usize) -> *u8 { return &pool[0] as *u8 }
-! 8 borrow
+# 26.6 ノードの中の []mut の先は、2つの道から書いてよい
+= 
 use room
 struct N { s: []mut u8, m: u8 } new unsafe room.take
 var b: [4]u8
@@ -486,7 +487,7 @@ fn main() {
 @ room
 var pool: [64]u8
 pub fn take(n: usize) -> *u8 { return &pool[0] as *u8 }
-! 7 borrow
+= 
 use room
 struct N { s: []mut u8, m: u8 } new unsafe room.take
 var b: [4]u8

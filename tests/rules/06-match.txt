@@ -338,7 +338,7 @@ fn clear() -> u8 {
 fn main() {
     if let Some(ref mut n) = o { n.* = n.* + clear() + n.* }
 }
-! 5 borrow
+! 4 borrow
 enum E { A(u8), P(*u8) }
 fn main() {
     var e = A(1)
@@ -543,9 +543,11 @@ fn main() { var e = A(S(Some(3), 4))
 = 1 0
 enum X { Num(u16), Neg(u8), Add(u8, u8) }
 struct T { is: X, up: u8 }
-var pool: [..16]T
-fn new(x: X) -> u8 { pool.push(T(x, 0))
-  return u8(pool.len - 1) }
+var pool: [16]T
+var top: u8
+fn new(x: X) -> u8 { pool[top] = T(x, 0)
+  top += 1
+  return top - 1 }
 fn main() {
     let a = new(Num(3))
     let b = new(Num(4))
@@ -558,12 +560,14 @@ fn main() {
     }
     if let Add(l, r) = pool[c].is { print("{l} {r}") }
 }
-! 10 borrow
+! 12 borrow
 enum X { Num(u16), Neg(u8), Add(u8, u8) }
 struct T { is: X, up: u8 }
-var pool: [..16]T
-fn new(x: X) -> u8 { pool.push(T(x, 0))
-  return u8(pool.len - 1) }
+var pool: [16]T
+var top: u8
+fn new(x: X) -> u8 { pool[top] = T(x, 0)
+  top += 1
+  return top - 1 }
 fn main() {
     let a = new(Num(3))
     let c = new(Neg(a))
@@ -612,7 +616,7 @@ fn main() {
 # 6.8 貸された所に、先に消えるものは入れられない
 ! 6 inside
 enum E { N(u16), S([]u8) }
-var l: [..8]E
+var l: [8]E
 fn f() {
     var a: [4]u8
     a[0] = 1
@@ -640,7 +644,8 @@ fn f() {
  if let Some(ref mut s) = g {
   each(|i| { s = a[..] })
  } }
-! 4 escape
+# 6.8 ポインタの先がいつまであるかは、unsafe で読む人が見る
+= 
 var g: Option<*u8>
 fn main() { f() }
 fn f() { var o: Option<u8> = Some(3)

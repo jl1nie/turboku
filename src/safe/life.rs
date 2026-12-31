@@ -28,7 +28,8 @@ impl View<'_, '_> {
         let away = p.way.iter().find_map(|w| match w.1 {
             Ty::Ref(_) => Some(true),
             Ty::Ptr(_) => Some(false),
-            _ => None,
+            Ty::U8 | Ty::I8 | Ty::U16 | Ty::I16 | Ty::U32 | Ty::I32 | Ty::Usize | Ty::Bool | Ty::Void | Ty::Lent(..) | Ty::Arr(..) | Ty::Slice(..) | Ty::List(..)
+            | Ty::Fn(_) | Ty::Clo(_) | Ty::Struct(..) | Ty::Enum(..) | Ty::Param(_) | Ty::Var(_) => None,
         });
         let ways = self.o.ways(p);
         if ways.contains(&Way::Away) {
@@ -45,6 +46,7 @@ impl View<'_, '_> {
         for (l, _) in there {
             match &self.o.loans[l].of {
                 Of::Given(_) | Of::Stays => out.push(Stay::Global),
+                Of::Held(..) => (),
                 Of::Caller(x, _) => out.push(if self.o.f.vars[*x].param && self.mine(*x) { Stay::Behind(*x) } else { Stay::Outside(*x) }),
                 Of::Place(p) => match p.root {
                     Root::Global(_) => out.push(Stay::Global),
@@ -74,7 +76,7 @@ impl View<'_, '_> {
                     let bad = match of {
                         Of::Place(p) => matches!(p.root, Root::Var(_)) && p.far == 0,
                         Of::Caller(x, _) => *x != v,
-                        Of::Given(_) | Of::Stays => false,
+                        Of::Given(_) | Of::Stays | Of::Held(..) => false,
                     };
                     if bad {
                         self.tell(line, format!("a closure cannot put a view of {} into {}, which is a variable from outside of it", self.what(of), self.name(v)))
@@ -87,7 +89,7 @@ impl View<'_, '_> {
                     Of::Caller(x, inside) if !(*inside && to == Stay::Behind(*x)) && (self.o.level > 0 || !self.main()) => {
                         self.tell(line, format!("{place} would keep a view of what {} leads to, and nobody said that it lives long enough", self.name(*x)))
                     }
-                    Of::Place(_) | Of::Caller(..) | Of::Given(_) | Of::Stays => (),
+                    Of::Place(_) | Of::Caller(..) | Of::Given(_) | Of::Stays | Of::Held(..) => (),
                 }
             }
         }
@@ -117,7 +119,7 @@ impl View<'_, '_> {
                     Root::Var(_) => (),
                 },
                 Of::Caller(x, _) if self.o.level == 0 && !from.contains(x) => self.tell(line, format!("this leads into {}, which 'from' does not name", self.name(*x))),
-                Of::Caller(..) | Of::Stays => (),
+                Of::Caller(..) | Of::Stays | Of::Held(..) => (),
                 Of::Given(_) => self.flows().gives(self.id, of),
             }
         }

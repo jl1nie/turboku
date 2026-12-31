@@ -40,6 +40,9 @@ fn mistakes() {
         let e = ku::front_for(&options::wrong(b, ret), project::target("fuzix").unwrap()).err().unwrap_or_else(|| panic!("accepted: {b}")).msg;
         assert!(e.contains(why), "{e}\n{b}")
     });
+    all::each(options::RIGHT, |(b, ret)| {
+        ku::front_for(&options::wrong(b, ret), &ku::project::TARGETS[0]).unwrap_or_else(|e| panic!("{e}\n{b}"));
+    });
 }
 fn random(count: &str, many: u64, make: fn(u64) -> (String, String)) {
     let env = |n: &str, d: u64| std::env::var(n).ok().and_then(|v| v.parse().ok()).unwrap_or(d);

@@ -6,10 +6,10 @@
 //! place here. Not so a node: what is in it may change while it is looked at (Node.lean).
 use super::origin::{Has, May, Of, Origin, Spot, State, Way};
 use super::trace::{Do, Ev, Part, Place, Root, Step, Who};
-use super::types::views;
 use super::views::View;
-use crate::sema::Ty;
+use super::types::turns;
 use crate::ir::V;
+use crate::sema::Ty;
 use std::cell::RefCell;
 
 /// Something is done with a place.
@@ -22,6 +22,12 @@ pub(crate) struct Access {
     pub by: usize,
     /// Whoever stands for this place does it.
     pub who: Option<V>,
+    /// The enums that get another variant by it, wherever they are.
+    pub turns: Vec<Ty>,
+    /// It is reached by way of a node or a pointer.
+    pub away: bool,
+    /// It may be this place, by its type: that is wrong for who has a name for something in an enum.
+    pub stray: bool,
 }
 /// Whether something of the one is something of the other.
 fn overlap(loan: &Spot, a: &Access) -> bool {
@@ -45,9 +51,14 @@ fn overlap(loan: &Spot, a: &Access) -> bool {
 impl Origin<'_, '_> {
     fn access(&self, p: &Place, change: bool, deep: bool) -> Access {
         let spot = self.spot(p);
+        let mut turned = vec![];
+        if change && p.way.iter().any(|w| w.0 == Step::To) {
+            turns(self.f.cx, &p.ty, &mut turned)
+        }
+        let ways = self.ways(p);
         // Behind a `&T`, in a node and behind a pointer it is not this place that changes.
         let change = change && !spot.more;
-        Access { change, deep, spot, who: None, by: self.ways(p).iter().take_while(|w| **w != Way::Away).count() }
+        Access { change, deep, spot, who: None, by: ways.iter().take_while(|w| **w != Way::Away).count(), turns: turned, away: ways.contains(&Way::Away), stray: false }
     }
     /// What this part of a value does with the place that it comes from.
     fn access_of(&self, p: &Part, to: V) -> Option<Access> {
@@ -82,7 +93,7 @@ impl Origin<'_, '_> {
         let out = RefCell::new(out);
         let root = |p: &Place| if let Root::Var(v) = p.root { out.borrow_mut().push(v) };
         // Who reads a number in it does not ask where the rest leads.
-        let read = |p: &Place| if p.way.iter().any(|w| w.0 == Step::To) || views(self.f.cx, &p.ty) || matches!(p.ty, Ty::Ptr(_)) { root(p) };
+        let read = |p: &Place| if p.way.iter().any(|w| w.0 == Step::To) || self.matters(&p.ty) { root(p) };
         let part = |p: &Part| match p {
             Part::Take(p) => read(p),
             Part::Lend(p, _) | Part::Uses(p, _) => root(p),
@@ -147,30 +158,57 @@ impl View<'_, '_> {
         s.get(&v).into_iter().flatten().filter(|l| l.2 == May::Stand).filter_map(|l| if let Of::Place(p) = &self.o.loans[l.0].of { Some(p) } else { None }).map(|p| {
             let mut spot = p.clone();
             spot.way.extend(&a.spot.way[1..]);
-            Access { spot, who: Some(v), ..*a }
+            Access { spot, who: Some(v), turns: vec![], ..*a }
         }).collect()
+    }
+    /// Nobody knows which enum it is that changes in a node, or where a view leads that was in a global variable. It
+    /// may be any of that type in a global variable (26.1 rule 5; rule E of Small.lean). Who looks at the enum
+    /// itself finds another value the next time, which is right. Only a name for what is in it must not be there.
+    pub fn strays(&self, a: &Access, s: &State) -> Vec<Access> {
+        let far = |of: &Of| match of {
+            Of::Given(_) | Of::Stays => true,
+            Of::Place(p) => matches!(p.root, Root::Global(_)) && p.way.contains(&Step::To),
+            Of::Caller(..) | Of::Held(..) => false,
+        };
+        let by = match a.spot.root {
+            Root::Global(_) => a.by > 0,
+            Root::Var(v) => s.get(&v).into_iter().flatten().any(|(l, d, _)| (*d as usize) < a.by && far(&self.o.loans[*l].of)),
+        };
+        if a.turns.is_empty() || !a.away && !by {
+            return vec![];
+        }
+        let all = self.o.f.cx.globals.iter().enumerate().filter(|(_, g)| {
+            let mut has = vec![];
+            turns(self.o.f.cx, &g.1, &mut has);
+            has.iter().any(|t| a.turns.contains(t))
+        });
+        all.map(|(g, _)| Access { spot: p_of(g), change: true, deep: false, by: 0, who: None, turns: vec![], away: false, stray: true }).collect()
     }
     /// Nobody who is used later may have a loan that this is against.
     pub fn hit(&self, a: &Access, who: &str, has: &Has, line: u32) {
         for (l, _, c) in has {
             let loan = &self.o.loans[*l];
             match &loan.of {
-                Of::Place(p) if (a.change || *c == May::Change) && overlap(p, a) => {
+                Of::Place(p) if (!a.stray || inner(p)) && (a.change || *c == May::Change) && overlap(p, a) => {
                     let how = if *c == May::Change { "changed" } else { "looked at" };
                     let (what, does) = (self.spot(p), if a.change { "changes" } else { "is looked at" });
                     self.tell(line, format!("{what} {does}, but {who} from line {} is used later, by which it is {how}", loan.line));
                 }
                 // Which global variables that leads to is known when all functions are.
-                Of::Given(f) if a.change || *c == May::Change => {
+                Of::Given(f) if !a.stray && (a.change || *c == May::Change) => {
                     if let Root::Global(g) = a.spot.root {
-                        let text = format!("'{}' {}, but {who} from line {} is used later, which may lead there", self.o.f.cx.global_name(g), if a.change { "changes" } else { "is looked at" }, loan.line);
+                        let text = format!("'{}' {}, but {who} from line {} is used later, which may lead there", self.o.f.cx.globals[g].0, if a.change { "changes" } else { "is looked at" }, loan.line);
                         self.flows().late(self.file(), line, text, vec![Of::Given(*f)], vec![Of::Place(p_of(g))])
                     }
                 }
-                Of::Place(_) | Of::Caller(..) | Of::Given(_) | Of::Stays => (),
+                Of::Place(_) | Of::Caller(..) | Of::Given(_) | Of::Stays | Of::Held(..) => (),
             }
         }
     }
+}
+/// Whether this is something in an enum.
+pub(crate) fn inner(p: &Spot) -> bool {
+    p.way.iter().any(|w| matches!(w, Step::In(..)))
 }
 fn p_of(g: usize) -> Spot {
     Spot { root: Root::Global(g), way: vec![], far: 0, more: false }

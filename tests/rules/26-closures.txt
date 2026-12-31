@@ -593,11 +593,11 @@ fn other() -> u8 { var c: [4]u8
 fn main() { put()
  print("{other()}") }
 ! 5 escape
-fn withl(o: &mut [..2][]u8, f: &fn(&mut [..2][]u8)) { f(o) }
-var g: [..2][]u8
+fn withl(o: &mut [2][]u8, f: &fn(&mut [2][]u8)) { f(o) }
+var g: [2][]u8
 fn put() { var b: [4]u8
  b[0] = 7
- withl(&mut g, |q| { let _ = q.push(b[..]) }) }
+ withl(&mut g, |q| { q[0] = b[..] }) }
 fn other() -> u8 { var c: [4]u8
  c[0] = 99
  return g[0][0] }

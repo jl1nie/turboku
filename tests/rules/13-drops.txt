@@ -96,7 +96,7 @@ fn main() { var a: [2]u8
  { let h = H(&mut a)
   if a.len == 2 { eat(h) } }
  print("{a[0]}") }
-! 8 borrow
+= 2
 own struct H { s: []mut u8 } drop end
 fn end(h: H) { let H(s) = h
  s[0] = 9 }
@@ -150,7 +150,7 @@ fn main() { { var h: Option<H> = None
   var a: [2]u8
   h = Some(H(&mut a)) }
  print("x") }
-! 9 borrow
+= 2
 own struct H { s: []mut u8 } drop end
 fn end(h: H) { let H(s) = h
  s[0] = 9 }
@@ -161,7 +161,7 @@ fn main() { var a: [2]u8
  if let B(h) = o { eat(h) }
  a[0] = 2
  print("{a[0]}") }
-! 10 borrow
+= 2
 own struct H { s: []mut u8 } drop end
 fn end(h: H) { let H(s) = h
  s[0] = 9 }
@@ -193,7 +193,7 @@ fn main() { var a: [2]u8
  if let Some(ref mut h) = o { h.s[0] = 1 }
  a[0] = 2
  print("{a[0]}") }
-! 10 borrow
+= 2
 own struct H { s: []mut u8 } drop end
 fn end(h: H) { let H(s) = h
  s[0] = 9 }
@@ -584,7 +584,7 @@ fn main() { let t = (F(1), F(2))
  { let (_f, k) = t
  print("{k.n} ") }
  print("{s[0]}") }
-! 8 borrow
+! 6 borrow
 var buf: [4]u8
 own struct F { n: u8 } drop end
 fn end(f: F) { let F(n) = f
@@ -595,7 +595,7 @@ fn main() { let e = E.A(F(1), F(2))
  match e { A(_f, k) => print("{k.n} ")
  B => {} }
  print("{s[0]}") }
-! 8 borrow
+= 2 0
 var buf: [4]u8
 own struct F { n: u8 } drop end
 fn end(f: F) { let F(n) = f

@@ -51,13 +51,16 @@ pub const WRONG: &[(&str, &str, &str)] = &[
     ("print(g)", "", "text with the values"),
     ("format(\"{g}\")", "", "expected"),
     ("let t = format(&mut g, \"{g}\")", "", "expected []mut u8"),
-    ("var a: [3]u8\n return a[..]", "[]u8", "the address of 'a'"),
-    ("let n: u8 = 1\n return &n as *u8", "*u8", "the address of 'n'"),
-    ("let n: u8 = 1\n return Some(&n as *u8)", "Option<*u8>", "the address of 'n'"),
-    ("var a: [3]u8\n let s = a[1..]\n return s", "[]u8", "the address of 'a'"),
-    ("var a: [8]u8\n return format(&mut a, \"{g}\")", "[]u8", "the address of 'a'"),
-    ("var a: [8]u8\n last = &a", "", "a global would keep the address of 'a'"),
-    ("let n: u8 = 1\n where = Some(&n as *u8)", "", "a global would keep the address of 'n'"),
+    ("var a: [3]u8\n return a[..]", "[]u8", "this leads to 'a', which is gone after the return"),
+    ("var a: [3]u8\n let s = a[1..]\n return s", "[]u8", "this leads to 'a', which is gone after the return"),
+    ("var a: [8]u8\n return format(&mut a, \"{g}\")", "[]u8", "this leads to 'a', which is gone after the return"),
+    ("var a: [8]u8\n last = &a", "", "a global would keep a view of 'a'"),
+];
+/// Right: what a pointer leads to is for `unsafe` to know.
+pub const RIGHT: &[(&str, &str)] = &[
+    ("let n: u8 = 1\n return &n as *u8", "*u8"),
+    ("let n: u8 = 1\n return Some(&n as *u8)", "Option<*u8>"),
+    ("let n: u8 = 1\n where = Some(&n as *u8)", ""),
 ];
 pub fn wrong(body: &str, ret: &str) -> String {
     let main = if ret.is_empty() { "try_()" } else { "let _ = try_()" };

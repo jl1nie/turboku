@@ -32,10 +32,9 @@ pub(crate) fn check(f: &mut FnCx, body: &mut Vec<TS>, me: usize) -> Res<Vec<bool
     let mut plan = Plan::default();
     let bodies: Vec<Trace> = std::iter::once(&*body).chain(f.clos.iter().map(|c| &c.body)).map(|b| trace(f, b)).collect();
     let owned = bodies.iter().enumerate().try_for_each(|(n, t)| own::check(f, t, n, &mut plan));
-    if std::env::var("KU_TRACE").is_ok_and(|w| w == f.cx.fn_name(me)) { for t in &bodies { for (i, e) in t.evs.iter().enumerate() { eprintln!("{i} {} {:?} -> {:?}", e.line, e.what, e.to) } } }
-    if !crate::safe::old() { crate::safe::views::all(f, &bodies, me, &plan) }
+    crate::safe::views::all(f, &bodies, me, &plan);
     owned?;
-    let Plan { acts, whole } = plan;
+    let Plan { acts, whole, bodies: _ } = plan;
     // What drops a type would call itself without an end.
     if let Some(v) = acts.values().flatten().find_map(|a| match a { Act::Drop(v) | Act::DropIf(_, v) if f.vars[*v].param && f.vars[*v].level == 0 => Some(*v), _ => None }.filter(|v| matches!(f.res(&f.vars[*v].ty), Ty::Struct(i, _) if f.cx.structs[i].drop == Some(me)))) {
         return err(f.vars[v].line, format!("'{}' has to be taken apart here, as this is what drops it: let {}(...) = {0}", f.vars[v].name, f.cx.show(&f.res(&f.vars[v].ty))));

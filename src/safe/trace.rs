@@ -269,7 +269,9 @@ impl Tracer<'_, '_> {
                 self.first(b);
                 return self.led(x);
             }
-            _ => (),
+            TEK::Int(_) | TEK::Local(_) | TEK::Global(_) | TEK::Str(_) | TEK::Deref(_) | TEK::Index(..) | TEK::Field(..) | TEK::Un(..) | TEK::Call(..)
+            | TEK::Make(..) | TEK::Replace(..) | TEK::Func(_) | TEK::CallP(..) | TEK::Closure(_) | TEK::At(_) | TEK::Is(..) | TEK::Do(..) | TEK::Half(..) | TEK::Empty
+            | TEK::Panic(_) | TEK::Check(..) | TEK::Show(..) | TEK::Bin(..) | TEK::Cast(_) | TEK::Plain(_) | TEK::Addr(..) => (),
         }
         let p = self.place(b);
         match self.ty(b) {
@@ -430,7 +432,9 @@ impl Tracer<'_, '_> {
                 self.seen(n);
                 p
             }
-            _ => self.led(p),
+            TEK::Int(_) | TEK::Local(_) | TEK::Global(_) | TEK::Str(_) | TEK::Deref(_) | TEK::Index(..) | TEK::Field(..) | TEK::Un(..) | TEK::Call(..)
+            | TEK::Make(..) | TEK::Replace(..) | TEK::Func(_) | TEK::CallP(..) | TEK::Closure(_) | TEK::At(_) | TEK::Is(..) | TEK::Do(..) | TEK::Half(..) | TEK::Empty
+            | TEK::Panic(_) | TEK::Check(..) | TEK::Show(..) | TEK::Bin(..) | TEK::Cast(_) | TEK::Plain(_) | TEK::Slice(..) => self.led(p),
         }
     }
     fn call(&mut self, who: Who, lent: Vec<Lend>, args: &[TE], e: &TE) -> Vec<Part> {

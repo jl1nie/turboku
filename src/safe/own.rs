@@ -6,6 +6,7 @@
 //! nothing has to be remembered at run time, but for a loop that ends by itself or by a break that has given
 //! a value away. All ways lead forward, but those to the head of a loop, where what holds is what held before it.
 use super::trace::{Do, Ev, Part, Place, Root, Step, Trace};
+use super::types::mark;
 use crate::ast::Lend;
 use crate::ir::V;
 use crate::sema::{FnCx, Ty};
@@ -24,6 +25,9 @@ pub(crate) enum Act {
 #[derive(Default)]
 pub(crate) struct Plan {
     pub acts: HashMap<usize, Vec<Act>>,
+    /// Of the function and of each closure, for each event: what is dropped there, in this order, and the marks
+    /// that are held before it.
+    pub bodies: Vec<Vec<(Vec<V>, Vec<V>)>>,
     /// Variables whose value goes somewhere as a whole, or that may change: the rest are only read.
     pub whole: Vec<bool>,
 }
@@ -62,6 +66,8 @@ pub(crate) fn check(f: &FnCx, t: &Trace, level: usize, plan: &mut Plan) -> Res<(
     let track = f.vars.iter().zip(&moves).map(|(v, o)| *o || !hidden(v) && !f.cx.has_array(&f.res(&v.ty))).collect();
     let n = f.vars.len();
     plan.whole.resize(n, false);
+    plan.bodies.push(vec![(vec![], vec![]); t.evs.len()]);
+    let marks: Vec<V> = (0..n).filter(|v| f.vars[*v].level == level && !f.vars[*v].param && mark(f.cx, &t.types[*v]).is_some()).collect();
     let mut o = Own { f, t, level, own, moves, track, gave: vec![(0, 0); n], used: vec![usize::MAX; n], begun: vec![0; n], after: vec![], p: plan };
     let mut after: Vec<Option<State>> = Vec::with_capacity(t.evs.len());
     let mut from: Vec<Vec<usize>> = vec![vec![]; t.evs.len()];
@@ -73,6 +79,9 @@ pub(crate) fn check(f: &FnCx, t: &Trace, level: usize, plan: &mut Plan) -> Res<(
         let s = if i == 0 { Some(o.start()) } else { o.meet(i, ways)? };
         after.push(match s {
             Some(mut s) => {
+                if !marks.is_empty() {
+                    o.p.bodies[level][i].1 = marks.iter().copied().filter(|v| o.begun[*v] > 0 && !s.gone[*v]).collect()
+                }
                 o.event(i, e, &mut s, &after)?;
                 Some(s)
             }
@@ -98,6 +107,9 @@ impl Own<'_, '_> {
     fn act(&mut self, point: usize, a: Act) {
         self.p.acts.entry(point).or_default().push(a)
     }
+    fn drops(&mut self, i: usize, v: V) {
+        self.p.bodies[self.level][i].0.push(v)
+    }
     /// What holds where these ways meet: gone on one of them is gone.
     fn join(&self, ways: &[(usize, State)]) -> Option<State> {
         let mut all = ways.first()?.1.clone();
@@ -113,7 +125,8 @@ impl Own<'_, '_> {
         for v in 0..self.own.len() {
             for (w, s) in ways {
                 if all.gone[v] && self.held(s, v) {
-                    self.act(self.t.evs[*w].point, Act::Drop(v))
+                    self.act(self.t.evs[*w].point, Act::Drop(v));
+                    self.drops(*w, v)
                 }
             }
         }
@@ -160,12 +173,13 @@ impl Own<'_, '_> {
         }
     }
     /// These end, the last one first; what has a value is dropped.
-    fn ends(&mut self, s: &mut State, of: &[V], point: usize) {
+    fn ends(&mut self, s: &mut State, of: &[V], i: usize) {
         let mut of: Vec<V> = of.iter().copied().filter(|v| self.held(s, *v) || self.own[*v] && s.flight.iter().any(|f| f.1 == *v)).collect();
         of.sort_by_key(|v| std::cmp::Reverse((self.begun[*v], *v)));
         s.flight.retain(|f| !of.contains(&f.1));
         of.iter().for_each(|v| s.gone[*v] = true);
-        self.p.acts.insert(point, of.into_iter().map(Act::Drop).collect());
+        of.iter().for_each(|v| self.drops(i, *v));
+        self.p.acts.insert(self.t.evs[i].point, of.into_iter().map(Act::Drop).collect());
     }
     /// A variable is used, but its value stays.
     fn look(&mut self, s: &State, v: V, e: &Ev) -> Res<()> {
@@ -308,6 +322,7 @@ impl Own<'_, '_> {
                         let old = if self.held(s, v) { vec![Act::Drop(v)] } else { vec![] };
                         if !old.is_empty() {
                             self.p.acts.insert(e.point, old);
+                            self.drops(i, v)
                         }
                     }
                     self.gets(s, v)
@@ -368,27 +383,30 @@ impl Own<'_, '_> {
             }
             Do::Call(_, _, args) => args.iter().for_each(|a| self.lands(s, a.0)),
             Do::Drop(t) => self.lands(s, *t),
-            Do::End(v) | Do::Fail(v) => self.ends(s, v, e.point),
+            Do::End(v) | Do::Fail(v) => self.ends(s, v, i),
             Do::Turn(v) => {
-                self.ends(s, v, e.point);
+                self.ends(s, v, i);
                 if let Some(h) = e.to.iter().find(|h| **h < i) {
-                    self.again(s, after[*h].as_ref().unwrap(), *h, e.point)?
+                    self.again(s, after[*h].as_ref().unwrap(), *h, i)?
                 }
             }
             Do::Return(t) => {
                 t.iter().for_each(|t| self.lands(s, *t));
                 let all: Vec<V> = (0..self.own.len()).filter(|v| self.f.vars[*v].level == self.level).collect();
-                self.ends(s, &all, e.point)
+                self.ends(s, &all, i)
             }
             Do::Point(n) => {
                 let a = std::mem::take(&mut self.after);
+                for a in &a {
+                    if let Act::Drop(v) | Act::DropIf(_, v) = a { self.drops(i, *v) }
+                }
                 self.p.acts.insert(*n, a);
             }
         }
         Ok(())
     }
     /// The next turn has what the first one had: nothing less, and what is more is dropped.
-    fn again(&mut self, s: &State, first: &State, head: usize, point: usize) -> Res<()> {
+    fn again(&mut self, s: &State, first: &State, head: usize, i: usize) -> Res<()> {
         for v in 0..self.own.len() {
             if self.begun[v] > head {
                 continue;
@@ -397,7 +415,8 @@ impl Own<'_, '_> {
                 return err(self.gave[v].0, format!("'{}' is given away inside the loop, so the next turn would not have it", self.name(v)));
             }
             if first.gone[v] && self.held(s, v) {
-                self.act(point, Act::Drop(v))
+                self.act(self.t.evs[i].point, Act::Drop(v));
+                self.drops(i, v)
             }
         }
         Ok(())

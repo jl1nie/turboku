@@ -1,5 +1,7 @@
 //! Marks of an arena: nobody uses a Shared when its memory went.
 use ku::project::TARGETS;
+#[path = "common/all.rs"]
+mod all;
 #[path = "common/marks.rs"]
 mod marks;
 
@@ -15,11 +17,11 @@ fn right() {
 }
 #[test]
 fn wrong() {
-    for (name, who, mark, body) in marks::WRONG {
+    all::each(marks::WRONG, |(name, who, mark, body)| {
         let e = ku::front_for(&whole(body), &TARGETS[0]).err().unwrap_or_else(|| panic!("accepted: {name}")).to_string();
         let who = if who.is_empty() { "a value on its way".into() } else { format!("'{who}'") };
         assert!(e.contains(&format!("'{mark}' gives back what {who} leads to")), "{name}: {e}")
-    }
+    })
 }
 #[test]
 fn eight_and_no_more() {

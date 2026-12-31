@@ -1,0 +1,149 @@
+# 26.2 ループの中で値を入れた変数も、ループで作った値も、見ている先を忘れない
+! 9 escape
+own struct O { v: []u8 } drop do
+fn do(o: O) { let O(_) = o }
+var g: [8]u8
+fn see(o: &O) { print("{o.v[0]} ") }
+fn k(f: &fn() -> O) { let o = f()
+ see(&o) }
+fn f() -> O { var l: [8]u8
+ let y = loop { break O(l[..]) }
+ return y }
+fn main() { let o = f()
+ see(&o) }
+! 11 escape
+own struct O { v: []u8 } drop do
+fn do(o: O) { let O(_) = o }
+var g: [8]u8
+fn see(o: &O) { print("{o.v[0]} ") }
+fn k(f: &fn() -> O) { let o = f()
+ see(&o) }
+fn f() -> O { var l: [8]u8
+ var y: O
+ loop { y = O(l[..])
+  break }
+ return y }
+fn main() { let o = f()
+ see(&o) }
+! 9 escape
+own struct O { v: []u8 } drop do
+fn do(o: O) { let O(_) = o }
+var g: [8]u8
+fn see(o: &O) { print("{o.v[0]} ") }
+fn k(f: &fn() -> O) { let o = f()
+ see(&o) }
+fn main() { var y = O(g[..])
+ { var l: [8]u8
+   y = loop { break O(l[..]) } }
+ see(&y) }
+! 7 from
+own struct O { v: []u8 } drop do
+fn do(o: O) { let O(_) = o }
+var g: [8]u8
+fn see(o: &O) { print("{o.v[0]} ") }
+fn k(f: &fn() -> O) { let o = f()
+ see(&o) }
+fn h(o: O, p: O) -> O from p { return loop { break o } }
+fn main() { let o = h(O(g[..]), O(g[..]))
+ see(&o) }
+! 5 escape
+struct S { v: []u8 }
+fn main() { var y = S("")
+ for i in 0..2 { var l: [8]u8
+  if i == 1 { print("{y.v[0]}") }
+  y = S(l[..]) } }
+= 0 0 
+own struct O { v: []u8 } drop do
+fn do(o: O) { let O(_) = o }
+var g: [8]u8
+fn see(o: &O) { print("{o.v[0]} ") }
+fn k(f: &fn() -> O) { let o = f()
+ see(&o) }
+fn main() { k(|| { return loop { break O(g[..]) } })
+ var y: O
+ loop { y = O(g[..])
+  break }
+ see(&y) }
+# 26.2 クロージャが返すものも、その中の変数を見ていてはいけない
+! 8 escape
+own struct O { v: []u8 } drop do
+fn do(o: O) { let O(_) = o }
+var g: [8]u8
+fn see(o: &O) { print("{o.v[0]} ") }
+fn k(f: &fn() -> O) { let o = f()
+ see(&o) }
+fn main() { k(|| { var l: [8]u8
+ return loop { break O(l[..]) } }) }
+! 8 escape
+own struct O { v: []u8 } drop do
+fn do(o: O) { let O(_) = o }
+var g: [8]u8
+fn see(o: &O) { print("{o.v[0]} ") }
+fn k(f: &fn() -> O) { let o = f()
+ see(&o) }
+fn main() { k(|| { var l: [8]u8
+ return O(l[..]) }) }
+! 10 escape
+own struct O { v: []u8 } drop do
+fn do(o: O) { let O(_) = o }
+var g: [8]u8
+fn see(o: &O) { print("{o.v[0]} ") }
+fn k(f: &fn() -> O) { let o = f()
+ see(&o) }
+fn kk(f: &fn()) { f() }
+fn main() { var y = O(g[..])
+ kk(|| { var l: [8]u8
+ y = loop { break O(l[..]) } })
+ see(&y) }
+# 26.1 &mut で貸している間は、呼んだ関数もそのグローバル変数を読めない
+! 5 borrow
+var g: [4]u8
+fn sum() -> u8 { return g[0] + g[1] }
+fn main() { let p = &mut g
+ p[0] = 1
+ let n = sum()
+ p[1] = n
+ print("{n}") }
+= 1
+var g: [4]u8
+fn sum() -> u8 { return g[0] + g[1] }
+fn main() { let p = &mut g
+ p[0] = 1
+ let n = sum()
+ print("{n}") }
+# 26.1 ノードの中の enum を変えると、同じ型の enum を持つグローバル変数の、中に付けた名前も使えなくなる
+! 9 borrow
+enum E { No, On(u8) }
+struct N { e: E } new unsafe take
+var g: E
+var room: [64]u8
+fn take(n: usize) -> *u8 { return (&mut room[0]) as *u8 }
+fn main() { let s = new N(On(3))
+ g = On(5)
+ if let On(ref mut n) = g { n.* += 1
+  s.e = No
+  n.* += 1 } }
+! 10 borrow
+enum E { No, On(u8) }
+struct N { e: E } new unsafe take
+var g: E
+var room: [64]u8
+fn take(n: usize) -> *u8 { return (&mut room[0]) as *u8 }
+fn put(s: Shared<N>) { s.e = No }
+fn main() { let s = new N(On(3))
+ g = On(5)
+ if let On(ref mut n) = g { n.* += 1
+  put(s)
+  n.* += 1 } }
+= 5
+enum E { No, On(u8) }
+struct N { e: E } new unsafe take
+var g: E
+var room: [64]u8
+fn take(n: usize) -> *u8 { return (&mut room[0]) as *u8 }
+fn put(s: Shared<N>) { s.e = No }
+fn main() { let s = new N(On(3))
+ g = On(5)
+ let p = &g
+ put(s)
+ if let On(n) = p.* { print("{n}") } }

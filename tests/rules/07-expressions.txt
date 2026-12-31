@@ -61,7 +61,7 @@ fn main() {
     a[1] = 7
     print("{g[f()]}")
 }
-! 10 borrow
+= 5 0
 var a: [4]u8
 var b: [4]u8
 var g: []mut u8
