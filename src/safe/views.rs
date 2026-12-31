@@ -10,7 +10,7 @@ use super::types::{drops, views};
 use crate::ir::V;
 use crate::sema::{FnCx, Ty};
 use std::cell::{RefCell, RefMut};
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 pub(crate) struct View<'a, 'b> {
@@ -106,34 +106,42 @@ pub(crate) fn check(f: &FnCx, t: &Trace, level: usize, me: usize, around: &[V], 
             todo.extend(&from[i])
         }
     }
-    // Forward: what everybody looks at.
-    let mut has: Vec<Option<State>> = vec![None; n];
-    has[0] = Some(o.start(around));
-    let mut todo = BTreeSet::from([0]);
-    while let Some(i) = todo.pop_first() {
-        let mut s = has[i].clone().unwrap();
-        o.after(&t.evs[i], &mut s, held(i), gone(i));
+    // Forward: what everybody looks at, in as many walks as it takes. It is only kept where ways meet or part:
+    // everywhere else it is what the event before left.
+    let meets: Vec<bool> = (0..n).map(|i| i == 0 || from[i][..] != [i - 1] || t.evs[i - 1].to.len() > 1).collect();
+    let mut has: HashMap<usize, State> = HashMap::from([(0, o.start(around))]);
+    let next = |o: &mut Origin, has: &mut HashMap<usize, State>, i: usize, s: &mut State| -> bool {
+        o.after(&t.evs[i], s, held(i), gone(i));
+        let mut again = false;
         for to in &t.evs[i].to {
             // Of who is not used any more nothing matters.
             let new = s.iter().filter(|(v, h)| !h.is_empty() && live[*to].contains(v));
-            let more = match &mut has[*to] {
-                x @ None => {
-                    *x = Some(new.map(|(v, h)| (*v, h.clone())).collect());
-                    true
-                }
-                Some(old) => {
-                    let mut more = false;
-                    for (v, h) in new {
-                        let o = old.entry(*v).or_default();
-                        let k = o.len();
-                        o.extend(h.iter().copied());
-                        more |= o.len() != k
-                    }
-                    more
-                }
-            };
-            if more {
-                todo.insert(*to);
+            if !meets[*to] {
+                *s = new.map(|(v, h)| (*v, h.clone())).collect();
+                break;
+            }
+            let mut more = !has.contains_key(to);
+            let old = has.entry(*to).or_default();
+            for (v, h) in new {
+                let o = old.entry(*v).or_default();
+                let k = o.len();
+                o.extend(h.iter().copied());
+                more |= o.len() != k
+            }
+            again |= more && *to <= i
+        }
+        again
+    };
+    let mut again = true;
+    while again {
+        again = false;
+        let mut s = None;
+        for i in 0..n {
+            if meets[i] {
+                s = has.get(&i).cloned()
+            }
+            if let Some(s) = &mut s {
+                again |= next(&mut o, &mut has, i, s)
             }
         }
     }
@@ -146,13 +154,18 @@ pub(crate) fn check(f: &FnCx, t: &Trace, level: usize, me: usize, around: &[V], 
     let mut v = View { o, me, id: if level == 0 { me } else { inner(me, level - 1) }, said: RefCell::default(), codes: HashMap::new(), begun, made: HashMap::new() };
     v.functions();
     v.makes();
+    let mut s = None;
     for (i, e) in t.evs.iter().enumerate() {
-        let Some(s) = &has[i] else { continue };
+        if meets[i] {
+            s = has.get(&i).cloned()
+        }
+        let Some(s) = &mut s else { continue };
         let later = behind(&live, i);
         let mut later: Vec<V> = later.into_iter().filter(|v| s.contains_key(v)).collect();
         later.sort();
         let kept = e.to.iter().flat_map(|t| live[*t].iter().copied()).collect();
-        v.event(e, s, &later, &kept, gone(i))
+        v.event(e, s, &later, &kept, gone(i));
+        next(&mut v.o, &mut has, i, s);
     }
 }
 impl View<'_, '_> {
