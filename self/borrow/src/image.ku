@@ -1,5 +1,4 @@
 // What ku-parse had in memory goes back to where it was.
-unsafe
 use mem
 use say
 use load
@@ -16,13 +15,15 @@ pub fn types() -> u8 {
     let b = load.byte()
     let n = usize(b - a)
     if n == 0 { return a }
-    load.bytes(&mut (&sy.table.kind[a])[0..n])
-    load.bytes(&mut (&sy.table.ta[a])[0..n])
-    load.bytes(&mut (&sy.table.tb[a])[0..n])
-    load.bytes(&mut ((&sy.table.tn[a]) as *u8)[0..n * 2])
+    unsafe {
+        load.bytes(&mut ((&sy.table.kind[a]) as *u8)[0..n])
+        load.bytes(&mut ((&sy.table.ta[a]) as *u8)[0..n])
+        load.bytes(&mut ((&sy.table.tb[a]) as *u8)[0..n])
+        load.bytes(&mut ((&sy.table.tn[a]) as *u8)[0..n * 2])
+    }
     return a
 }
-pub fn all() { load.bytes(&mut ((&spot.all) as *u8)[0..sizeof(spot.All)]) }
+pub fn all() { unsafe { load.bytes(&mut ((&spot.all) as *u8)[0..sizeof(spot.All)]) } }
 // What all functions have in common.
 pub fn common() {
     // It has to be behind what this stage has, and to end where the stack begins.
@@ -32,37 +33,39 @@ pub fn common() {
     top = u16(mem.top())
     if from < u16(mem.begin()) + 256 || from + n > top { wrong() }
     mem.take(usize(top - from))
-    load.bytes(&mut (usize(from) as *u8)[0..n])
+    unsafe { load.bytes(&mut (usize(from) as *u8)[0..n]) }
 }
 // What one has: gives its statements.
 pub fn function() -> Option<Shared<fr.St>> {
     sy.owns = load.byte() != 0
-    load.bytes(&mut ((&fr.whole) as *u8)[0..sizeof(fr.Whole)])
-    load.bytes(&mut ((&fr.fun) as *u8)[0..sizeof(fr.Fun)])
+    unsafe {
+        load.bytes(&mut ((&fr.whole) as *u8)[0..sizeof(fr.Whole)])
+        load.bytes(&mut ((&fr.fun) as *u8)[0..sizeof(fr.Fun)])
+    }
     sy.temps = types()
     let from = load.word()
     let k = load.word()
     if from + k > top { wrong() }
     // What all have in common has grown since that function was there: now it needs more.
     if from < behind { say.bad("out of memory") }
-    load.bytes(&mut (usize(from) as *u8)[0..k])
+    unsafe { load.bytes(&mut (usize(from) as *u8)[0..k]) }
     return fr.whole.body
 }
 // The next stage has the number of a node where this one has what gives its memory.
-pub fn node_of(s: Shared<sy.Sym>) -> u8 { return ((&s.drops) as *u16).* as u8 }
-pub fn set_node(s: Shared<sy.Sym>, n: u8) { ((&s.drops) as *u16).* = u16(n) }
+pub fn node_of(s: Shared<sy.Sym>) -> u8 { return unsafe { ((&s.drops) as *u16).* as u8 } }
+pub fn set_node(s: Shared<sy.Sym>, n: u8) { unsafe { ((&s.drops) as *u16).* = u16(n) } }
 // The number of a function or a variable of the program. The first time it takes the place of its
 // parameters, or of the name of a variable, which nobody needs here, and it is no longer READY. With
 // SAID a call needs the parameters: there are two bytes behind them.
 pub fn id(s: Shared<sy.Sym>) -> u16 {
     if s.what & sy.GLOBAL != 0 { return of_global(s) }
-    let at = if s.what & sy.KIND == sy.FN && s.flags & sy.SAID != 0 { usize(sy.said(s) + 1) as *u16 } else { &s.pos }
+    let at = if s.what & sy.KIND == sy.FN && s.flags & sy.SAID != 0 { usize(sy.said(s) + 1) as *u16 } else { &s.pos as *u16 }
     if s.flags & sy.READY != 0 {
         s.flags &= ~sy.READY
-        at.* = file.ids
+        unsafe { at.* = file.ids }
         file.ids += 1
     }
-    return at.*
+    return unsafe { at.* }
 }
 // It has 15 bits: 8 in `low`, and 7 in `what`, all but the one of GLOBAL.
 fn of_global(s: Shared<sy.Sym>) -> u16 {
@@ -76,4 +79,4 @@ fn of_global(s: Shared<sy.Sym>) -> u16 {
     return u16((s.what & 63) | (s.what >> 1) & 64) << 8 | u16(s.low)
 }
 // Where the types were, for when nothing is there any more: see room.start.
-pub fn spare() -> []mut u8 from static { return &mut ((&sy.table) as *u8)[0..sizeof(sy.Table)] }
+pub fn spare() -> []mut u8 from static { return unsafe { &mut ((&sy.table) as *u8)[0..sizeof(sy.Table)] } }

@@ -2,7 +2,6 @@
 // that grows behind what stays, a look at the stack, and how much was left at least. What stays
 // (`keep`) grows up from the start, what a function needs (`take`) down from the end. Both share one
 // room, as nobody knows before how much each of them will be.
-unsafe
 use os
 use say
 use arena
@@ -13,9 +12,9 @@ pub var least: usize
 // Bytes that grow behind what stays: the code of the function at hand.
 pub var n: usize
 fn code() -> *u8 { return pool.low as *u8 }
-pub fn made() -> []mut u8 { return &mut code()[0..n] }
+pub fn made() -> []mut u8 { return unsafe { &mut code()[0..n] } }
 pub fn add(x: u8) {
-    code()[n] = x
+    unsafe { code()[n] = x }
     n += 1
     if n & 15 == 0 { room() }
 }
@@ -52,15 +51,15 @@ pub fn keep(k: usize) -> *u8 {
     let p = pool.low as *u8
     pool.low += k
     if n != 0 {
-        for i in (0..n).rev() { p[i + k] = p[i] }
+        for i in (0..n).rev() { unsafe { p[i + k] = p[i] } }
     }
     return p
 }
 // The same as a slice.
-pub fn bytes(k: usize) -> []mut u8 from static { return &mut keep(k)[0..k] }
+pub fn bytes(k: usize) -> []mut u8 from static { return unsafe { &mut keep(k)[0..k] } }
 // What was kept since `here` was that, and the same as numbers.
-pub fn since(from: usize) -> []u8 from static { return (from as *u8)[0..pool.low - from] }
-pub fn words(from: usize) -> []mut u16 from static { return &mut (from as *u16)[0..(pool.low - from) >> 1] }
+pub fn since(from: usize) -> []u8 from static { return unsafe { (from as *u8)[0..pool.low - from] } }
+pub fn words(from: usize) -> []mut u16 from static { return unsafe { &mut (from as *u16)[0..(pool.low - from) >> 1] } }
 // A word for a row that grows behind what stays, while nothing else does. This is done very often.
 pub fn next() -> *u8 {
     let p = pool.low as *u8
@@ -76,7 +75,7 @@ pub fn give(k: usize) {
 // The code at hand was k bytes higher.
 fn down(k: usize) {
     let p = code()
-    for i in 0..n { p[i] = p[i + k] }
+    for i in 0..n { unsafe { p[i] = p[i + k] } }
 }
 pub fn take(k: usize) -> *u8 {
     fits(k)
@@ -87,7 +86,7 @@ pub fn take(k: usize) -> *u8 {
 pub fn over() -> u32 {
     let p = pool.high as *u32
     pool.high += 4
-    return p.*
+    return unsafe { p.* }
 }
 // The two ends, for `at`, and what is between them.
 pub fn here() -> usize { return pool.low }
@@ -98,10 +97,10 @@ pub fn begin() -> usize { return first }
 
 // ---- giving back ----
 // All that is taken from here on, until the mark goes, unless it is let stay.
-pub fn mark() -> arena.Mark { return arena.mark(&mut pool) }
+pub fn mark() -> arena.Mark { return unsafe { arena.mark(&mut pool) } }
 // The code at hand comes down with it.
-pub own struct Kept { of: arena.Kept } drop forget from keep
-pub fn kept() -> Kept { return Kept(arena.kept(&mut pool)) }
+pub own struct Kept { of: arena.Kept } drop forget from unsafe keep
+pub fn kept() -> Kept { return unsafe { Kept(arena.kept(&mut pool)) } }
 pub fn forget(k: Kept) {
     let Kept(a) = k
     let was = pool.low
@@ -120,8 +119,8 @@ pub fn clear_kept() { pool.low = floor }
 pub fn taken() -> usize { return base - pool.high }
 
 // Bytes and numbers there, of which nothing is set.
-pub fn some(k: usize) -> []mut u8 from static { return &mut take(k)[0..k] }
-pub fn numbers(k: usize) -> []mut u16 from static { return &mut (take(k * 2) as *u16)[0..k] }
+pub fn some(k: usize) -> []mut u8 from static { return unsafe { &mut take(k)[0..k] } }
+pub fn numbers(k: usize) -> []mut u16 from static { return unsafe { &mut (take(k * 2) as *u16)[0..k] } }
 // The start of what is free, with room for k bytes: for something short that is not kept.
 pub fn spare(k: usize) -> *u8 {
     let m = mark()
@@ -134,7 +133,7 @@ pub fn spare(k: usize) -> *u8 {
 pub fn start(keep: usize, below: usize) {
     let got = os.memory(keep)
     if got.len == 0 { say.bad("out of memory") }
-    pool = arena.new(got)
+    unsafe { pool = arena.new(got) }
     first = pool.low
     stack = pool.high + below
     under = below

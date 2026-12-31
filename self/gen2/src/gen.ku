@@ -1531,11 +1531,11 @@ fn call(e: Shared<tree.Ex>) {
     var outer: Option<Shared<tree.Ex>> = None
     var via: Option<Shared<tree.Ex>> = None
     if m & tree.ENV != 0 {
-        outer = Some(nth(&c, n))
+        outer = Some(nth(c, n))
         n -= 1
     }
     if m & tree.VIA != 0 {
-        via = Some(nth(&c, n))
+        via = Some(nth(c, n))
         n -= 1
     }
     let was = used
@@ -1545,14 +1545,14 @@ fn call(e: Shared<tree.Ex>) {
     var pa: u16 = 0
     if px != 1 && n > 0 { pa = 1 } else if n > 1 { pa = 2 }
     let before = push
-    for k in (1..n + 1).rev() { if k != px && k != pa { pushed(nth(&c, k)) } }
+    for k in (1..n + 1).rev() { if k != px && k != pa { pushed(nth(c, k)) } }
     let stack = push - before
     var need: u8 = 0
     if pa != 0 {
-        let a = nth(&c, pa)
+        let a = nth(c, pa)
         need = acc(a)
-        if px != 0 { best(PAIR, 3, 0, a, nth(&c, px)) } else { ev(a) }
-    } else if px != 0 { to_x(nth(&c, px)) }
+        if px != 0 { best(PAIR, 3, 0, a, nth(c, px)) } else { ev(a) }
+    } else if px != 0 { to_x(nth(c, px)) }
     if px != 0 { need |= ins.X }
     if let Some(env) = outer {
         need |= ins.Y
@@ -1873,8 +1873,8 @@ fn stmt(s: Shared<tree.St>) {
                 place(end)
             }
         }
-        Loop(ref p) => loop_(s, &p)
-        Switch(ref q) => switch(&q)
+        Loop(ref p) => loop_(s, p)
+        Switch(ref q) => switch(q)
         _ => simple(s)
     }
 }
@@ -1906,7 +1906,7 @@ fn simple(s: Shared<tree.St>) {
             ret()
         }
         CallE(c, t, x) => call_two(c, t, x)
-        Wide(ref d) => wide(&d)
+        Wide(ref d) => wide(d)
         _ => {}
     }
 }
@@ -2223,7 +2223,7 @@ fn loop_(s: Shared<tree.St>, p: &tree.Loop) {
             over = Some(l)
         }
     }
-    turns(&p, over, test)
+    turns(p, over, test)
 }
 // `first`: begins with the test at the end.
 struct Turns {
@@ -2258,7 +2258,7 @@ fn turns(s: &tree.Loop, over: Option<Shared<ins.Ins>>, first: bool) {
             t.start.f = f
         }
         let nodes = mem.mark()
-        if turn(&s, &mut t, u16(mem.top())) {
+        if turn(s, &mut t, u16(mem.top())) {
             arena.stay(nodes)
             return
         }
@@ -2416,7 +2416,7 @@ fn switch(s: &tree.Switch) {
     let other = fresh()
     var e = lift(s.a, true)
     var most: u16 = 0
-    let n = keys(&s, &mut most)
+    let n = keys(s, &mut most)
     let arms = tree.arms(s.arms).count()
     let to = ins.labels(arms)
     for i in 0..arms { to[i] = fresh() }
@@ -2433,14 +2433,14 @@ fn switch(s: &tree.Switch) {
             if e.w == 1 { imm(ins.CMPB, most + 1) } else { imm(ins.CMPD, most + 1) }
             branch(0x24, other)
         }
-        jumps_to(&s, to, arms, most, other)
+        jumps_to(s, to, arms, most, other)
         if !all { note(other) }
         live = false
     } else {
-        compared(&s, to, e, n, all)
+        compared(s, to, e, n, all)
         branch(0x20, other)
     }
-    bodies(&s, to, other)
+    bodies(s, to, other)
 }
 fn bodies(s: &tree.Switch, to: []mut Shared<ins.Ins>, other: Shared<ins.Ins>) {
     let end = fresh()
@@ -2461,7 +2461,7 @@ fn keys(s: &tree.Switch, most: &mut u16) -> u16 {
     for a in tree.arms(s.arms) {
         for k in tree.keys(a.keys) {
             n += 1
-            most = max(most, k.val)
+            most.* = max(most.*, k.val)
         }
     }
     return n

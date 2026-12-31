@@ -52,6 +52,10 @@ fn tell(p: usize, q: usize, come: bool) {
 pub fn insert(p: usize, s: []u8) -> bool {
     if s.len >= free { return false }
     note(p, s.len, 0)
+    into(p, s)
+    return true
+}
+fn into(p: usize, s: []u8) {
     move_to(p)
     mem.copy(&mut room[gap..gap + s.len], s)
     gap += s.len
@@ -60,7 +64,6 @@ pub fn insert(p: usize, s: []u8) -> bool {
     for m in &mut marks { if m.* > p { m.* += s.len } }
     tell(p, p + s.len, true)
     changed = true
-    return true
 }
 // A part of the text once more at another place.
 pub fn again(p: usize, from: usize, n: usize) -> bool {
@@ -154,7 +157,7 @@ pub fn back() -> usize {
     let p = word(used - 5)
     used = start_of(used)
     held = true
-    if gone { insert(p, log[used..used + n]) } else { delete(p, n) }
+    if gone { into(p, log[used..used + n]) } else { delete(p, n) }
     held = false
     if gone { return p + n }
     return p

@@ -1,5 +1,4 @@
 // The program as text: its files, the texts of its names, and where a mistake is.
-unsafe
 use os
 use disk
 use con
@@ -34,26 +33,26 @@ pub struct All {
     begin: u32, list: u16       // the first values: where they are, and how long the list of them is
 }
 pub var all = All(say.NOWHERE as *File, 0, say.NOWHERE as *Table, 0, 0, 0, 0, 0, 0, 0, 0, false, false, false, 0, 0, 0, 0, 0, 0, 0)
-pub fn name_of(f: u8) -> u16 { return all.files[f].name }
+pub fn name_of(f: u8) -> u16 { return unsafe { all.files[f].name } }
 pub var file: u8                // the one being read
 // The text of a name, until the next is asked for or the next token comes.
 pub fn spell(n: u16) -> []u8 {
     var at: [2]u16
     disk.go(&mut tokens, all.text_at, n * 2)
-    disk.read(&mut tokens, &mut ((&at) as *u8)[0..4])
+    unsafe { disk.read(&mut tokens, &mut ((&at) as *u8)[0..4]) }
     let size = at[1] - at[0]
     // The first stage had all of them in memory: it is not far.
     disk.go(&mut tokens, all.text_at, all.names * 2 + 2 + at[0])
     let p = mem.spare(usize(size))
-    disk.read(&mut tokens, &mut p[0..size])
+    unsafe { disk.read(&mut tokens, &mut p[0..size]) }
     moved = true
-    return p[0..size]
+    return unsafe { p[0..size] }
 }
 
 // ---- mistakes ----
 pub fn where() {
     oops.begin()
-    con.write(spell(all.files[file].name))
+    unsafe { con.write(spell(all.files[file].name)) }
     con.write(".ku:")
     con.putn(line)
     con.write(": ")
@@ -82,6 +81,6 @@ pub var line: u16
 
 // Whether this file begins with `unsafe`.
 pub fn trusted() -> bool { return may(file) }
-pub fn may(f: u8) -> bool { return all.files[f].uses & 1 != 0 }
+pub fn may(f: u8) -> bool { return unsafe { all.files[f].uses & 1 != 0 } }
 // Whether it came with ku: what nobody uses there is right.
-pub fn comes_along(f: u8) -> bool { return all.files[f].uses & 2 != 0 }
+pub fn comes_along(f: u8) -> bool { return unsafe { all.files[f].uses & 2 != 0 } }

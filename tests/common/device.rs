@@ -40,7 +40,9 @@ const CASES: &[(&str, &str)] = &[
 pub fn check(name: &str, compile: impl Fn(&str) -> Result<Image, String>) {
     let mut bad = vec![];
     for (body, want) in CASES {
-        let src = format!("unsafe\nstruct Regs {{ state: u8, data: u8 }}\nvar g: u8\nlet port = 0xFE88 as *u8\nfn put(p: *u8, n: u8) {{ p.* = n }}\nlet regs = 0xFE80 as *Regs\nfn look(p: *u8) {{ let a = p.* }}\nfn wipe(p: *u8, n: u8) {{ for i in 0..n {{ p[i] = 0 }} }}\nfn wait(p: *u8) {{ while p.* < 3 {{ }} }}\nfn main() {{ let d = 0xFE80 as *u8\n {body}\n}}\n");
+        let plain = !body.contains(['*', '[', '.']);
+        let (open, close) = if plain { ("", "") } else { ("unsafe {", "}") };
+        let src = format!("struct Regs {{ state: u8, data: u8 }}\nvar g: u8\nlet port = 0xFE88 as *u8\nfn put(p: *u8, n: u8) {{ unsafe {{ p.* = n }} }}\nlet regs = 0xFE80 as *Regs\nfn look(p: *u8) {{ let a = unsafe {{ p.* }} }}\nfn wipe(p: *u8, n: u8) {{ for i in 0..n {{ unsafe {{ p[i] = 0 }} }} }}\nfn wait(p: *u8) {{ while unsafe {{ p.* < 3 }} {{ }} }}\nfn main() {{ let d = 0xFE80 as *u8\n {open} {body}\n{close} }}\n");
         let i = compile(&src).unwrap_or_else(|e| panic!("{body}: {e}"));
         let mut w = World { device: Some(vec![]), ..World::default() };
         w.run(&i, None, &["x"], 1_000_000).unwrap_or_else(|e| panic!("{name}: {body}: {e}"));

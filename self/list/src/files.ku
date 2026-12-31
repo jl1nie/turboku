@@ -38,7 +38,7 @@ pub fn byte(f: &mut In) -> u8 {
     return f.buf[f.k - 1]
 }
 pub fn word(f: &mut In) -> u16 {
-    let h = byte(&mut f)
-    return u16(h) << 8 | u16(byte(&mut f))
+    let h = byte(f)
+    return u16(h) << 8 | u16(byte(f))
 }
 pub fn close(f: &mut In) { f.file = None }

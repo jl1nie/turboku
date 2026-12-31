@@ -65,7 +65,7 @@ impl Marks {
     }
     fn mark(&mut self) -> &'static str {
         match self.r.n(100) {
-            0..55 => "arena.mark(&mut trees)", 55..70 => "arena.mark(&mut names)", 70..78 => "here()", 78..84 => "other_(&mut trees)", 84..88 => "other_(&mut names)", 88..91 => "makers[1]()",
+            0..55 => "unsafe { arena.mark(&mut trees) }", 55..70 => "unsafe { arena.mark(&mut names) }", 70..78 => "here()", 78..84 => "other_(&mut trees)", 84..88 => "other_(&mut names)", 88..91 => "makers[1]()",
             91..95 => "if seven == 7 { arena.mark(&mut trees) } else { arena.mark(&mut names) }",
             _ => "if seven == 7 { arena.mark(&mut names) } else { here() }",
         }

@@ -340,29 +340,29 @@ fn pre(e: Shared<fr.Node>) -> Shared<fr.Node> {
         }
         Call(ref c) => arguments(c.what, c.args)
         Make(tag, l) => return packed(tag, l, e.ty)
-        Deref(ref mut a, _, _) | Addr(ref mut a, _) => a = pre(a)
+        Deref(ref mut a, _, _) | Addr(ref mut a, _) => a.* = pre(a.*)
         Un(ref mut a, o) => {
-            if o == fr.CAST && width(a) == 5 {
-                let x = both(a)
+            if o == fr.CAST && width(a.*) == 5 {
+                let x = both(a.*)
                 return fr.un(fr.CAST, e.ty, x.len)
             }
-            a = pre(a)
+            a.* = pre(a.*)
         }
         Bin(ref mut a, ref mut c, o) => {
-            if of_long(e) { return compare(a, c, o) }
-            a = pre(a)
+            if of_long(e) { return compare(a.*, c.*, o) }
+            a.* = pre(a.*)
             if o > fr.LOR {
-                a = keep(a, c)
-                c = pre(c)
+                a.* = keep(a.*, c.*)
+                c.* = pre(c.*)
             } else {
-                if busy(c) { return joined(a, c, o == fr.LOR) }
-                c = pre(c)
+                if busy(c.*) { return joined(a.*, c.*, o == fr.LOR) }
+                c.* = pre(c.*)
             }
         }
         Elem(ref mut a, ref mut c, _, _) | Pair(ref mut a, ref mut c) => {
-            a = pre(a)
-            a = keep(a, c)
-            c = pre(c)
+            a.* = pre(a.*)
+            a.* = keep(a.*, c.*)
+            c.* = pre(c.*)
         }
         Check(a, c, upto, sure) => {
             let x = pre(a)
@@ -722,10 +722,10 @@ fn seen(e: Shared<fr.Node>) -> Shared<fr.Node> {
 // What its address calls or reads is looked at once.
 fn pin(p: Shared<fr.Node>) {
     if let Deref(ref mut a, _, _) = p {
-        a = pre(a)
-        var again = loads(a) || calls(a)
-        if let Elem(_, _, _, _) = a { again = true }
-        if again { a = aside(a) }
+        a.* = pre(a.*)
+        var again = loads(a.*) || calls(a.*)
+        if let Elem(_, _, _, _) = a.* { again = true }
+        if again { a.* = aside(a.*) }
     }
 }
 
@@ -885,8 +885,8 @@ fn store(p: Shared<fr.Node>, e: Shared<fr.Node>, new_: bool) {
     if small(e) {
         var v = pre(e)
         if let Deref(ref mut a, _, _) = p {
-            v = keep(v, a)
-            a = pre(a)
+            v = keep(v, a.*)
+            a.* = pre(a.*)
         }
         set(p, v)
         return
@@ -945,7 +945,7 @@ fn stmt(s: Shared<fr.St>) {
 // A condition with something to do between its parts, as one IF in the other: so nothing has to
 // remember how it went. `then` is for where all of them hold, and the loop ends where one does
 // not, if `leave` says so.
-struct And { e: Shared<fr.Node>, next: Option<Shared<And>> } new lend.take
+struct And { e: Shared<fr.Node>, next: Option<Shared<And>> } new unsafe lend.take
 fn when(e: Shared<fr.Node>, and: Option<Shared<And>>, then: Option<Shared<fr.St>>, leave: bool) {
     mem.deep()
     if let Bin(x, y, o) = e && o == fr.LAND && busy(e) {

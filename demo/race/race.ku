@@ -1,6 +1,5 @@
 // The same six programs from GCC and from ku, one after the other. What counts is the
 // time of the processor in the program itself, as FUZIX has it, without the time of the system.
-unsafe
 use con
 use os
 use proc
@@ -12,7 +11,7 @@ struct Clock { mine: u32, system: u32, below: u32, below_system: u32, now: u32 }
 
 fn used() -> u32 {
     var c: Clock
-    let _ = os.sys(TIMES, (&c) as usize, 0, 0)
+    let _ = unsafe { os.sys(TIMES, (&c) as usize, 0, 0) }
     return c.below
 }
 // How long it takes, in ticks of 1/50 s; what it writes goes to `said`.
@@ -25,7 +24,7 @@ fn run(folder: []u8, name: []u8, said: &mut u32) -> Option<u32> {
     var buf: [128]u8
     var sum: u32 = 0
     while let Ok(n) = proc.read(&c, &mut buf) && n != 0 { for b in buf[..n] { sum = sum * 31 + u32(b) } }
-    said = sum
+    said.* = sum
     let e = proc.wait(c)
     if e.code != 0 || e.signal != 0 { return None }
     return Some(used() - from)

@@ -1,5 +1,4 @@
 // Loops whose test leaves something in the registers for the turn, and counters that go down.
-unsafe
 use con
 var flag: u8
 var words: [10]u16
@@ -26,10 +25,12 @@ fn sort(n: i16) {
 }
 fn down(p: *u8) -> u16 {
     var n: u16 = 0
-    while p.* != 0 {
-        n = n * 3 + u16(p.*)
-        p.* = p.* - 1
-        if p.* & 7 == 5 { p.* = p.* >> 1 }
+    while unsafe { p.* != 0 } {
+        unsafe {
+            n = n * 3 + u16(p.*)
+            p.* = p.* - 1
+        }
+        if unsafe { p.* & 7 == 5 } { unsafe { p.* = p.* >> 1 } }
     }
     return n
 }
@@ -65,18 +66,20 @@ fn skips(from: u8) -> u16 {
 // Written through another name while the test looks at it.
 fn other(p: *u16, q: *u16) -> u16 {
     var n: u16 = 0
-    while p.* < 1000 {
-        q.* = q.* + 77
-        n += p.*
-        p.* = p.* + 1
+    while unsafe { p.* < 1000 } {
+        unsafe {
+            q.* = q.* + 77
+            n += p.*
+            p.* = p.* + 1
+        }
     }
     return n
 }
 fn length(s: *u8) -> u16 {
     var p = s
     var h: u16 = 1
-    while p.* != 0 {
-        h = h * 31 ^ u16(p.*)
+    while unsafe { p.* != 0 } {
+        unsafe { h = h * 31 ^ u16(p.*) }
         p += 1
     }
     return h
@@ -86,18 +89,18 @@ fn copies(a: *u8, b: *u8, n: u8) -> u16 {
     var q = b
     var k = n
     while k != 0 {
-        p.* = q.*
+        unsafe { p.* = q.* }
         p += 1
         q += 1
         k -= 1
     }
     p = a
     for i in 0..n {
-        p.* = p.* ^ 85
+        unsafe { p.* = p.* ^ 85 }
         p += 1
     }
     var z: u8 = 0
-    for i in 0..n { z ^= b[i] }
+    for i in 0..n { unsafe { z ^= b[i] } }
     return u16(z) + u16(k)
 }
 // Counters that may stay in A.
@@ -105,7 +108,7 @@ fn set(p: *u8, x: u8, n: u8) -> u8 {
     var d = p
     var k = n
     loop {
-        d.* = x
+        unsafe { d.* = x }
         d += 1
         k -= 1
         if k == 0 { break }
@@ -116,9 +119,9 @@ fn some(p: *u8, n: u8) -> u16 {
     var d = p
     var k = n
     if k == 0 { return 7 }
-    for i in 0..k { d[i] = i }
+    for i in 0..k { unsafe { d[i] = i } }
     while k != 0 {
-        d.* ^= 3
+        unsafe { d.* ^= 3 }
         d += 1
         k -= 1
     }
@@ -129,7 +132,7 @@ fn left(p: *u8, n: u8, stop: u8) -> u16 {
     var q = p
     var k = n
     while k != 0 {
-        if q.* == stop { return u16(k) + 1000 }
+        if unsafe { q.* == stop } { return u16(k) + 1000 }
         q += 1
         k -= 1
     }
@@ -138,41 +141,41 @@ fn left(p: *u8, n: u8, stop: u8) -> u16 {
 // A is needed around the loop, and in it.
 fn around(a: u16, p: *u8) -> u16 {
     var h = a * 3
-    for i in 0..6 { p[i] = 9 }
+    for i in 0..6 { unsafe { p[i] = 9 } }
     h ^= 0x1234
     for i in 0..5 {
-        for j in 0..7 { p[j] = i }
-        h = h * 2 + u16(p[2])
-        for j in 0..7 { p[j] = p[j + 1] }
+        for j in 0..7 { unsafe { p[j] = i } }
+        unsafe { h = h * 2 + u16(p[2]) }
+        for j in 0..7 { unsafe { p[j] = p[j + 1] } }
     }
-    return h + u16(p[0])
+    return unsafe { h + u16(p[0]) }
 }
 fn main() {
-    show(u16(set(&bytes, 7, 20)))
-    show(u16(set(&bytes[4], 1, 1)))
-    show(some(&bytes[2], 11))
-    show(some(&bytes[2], 0))
-    show(left(&bytes, 20, 9))
-    show(left(&bytes, 20, 200))
-    show(left(&bytes, 0, 9))
-    show(around(777, &bytes))
+    show(u16(set(&bytes as *u8, 7, 20)))
+    show(u16(set(&bytes[4] as *u8, 1, 1)))
+    show(some(&bytes[2] as *u8, 11))
+    show(some(&bytes[2] as *u8, 0))
+    show(left(&bytes as *u8, 20, 9))
+    show(left(&bytes as *u8, 20, 200))
+    show(left(&bytes as *u8, 0, 9))
+    show(around(777, &bytes as *u8))
     for b in bytes { show(u16(b)) }
     for k in 0..3 {
         fill(k * 300)
         sort(10)
         for w in words { show(w) }
-        show(down(&bytes[k + 3]))
+        show(down(&bytes[k + 3] as *u8))
         show(until(bytes[7]))
-        show(other(&words[2], &words[2]))
-        show(other(&words[1], &words[4]))
+        show(other(&words[2] as *u16, &words[2] as *u16))
+        show(other(&words[1] as *u16, &words[4] as *u16))
         show(skips(u8(k) * 40 + 9))
-        show(copies(&bytes, &bytes[9], 9))
-        show(copies(&bytes, &bytes[3], 1))
+        show(copies(&bytes as *u8, &bytes[9] as *u8, 9))
+        show(copies(&bytes as *u8, &bytes[3] as *u8, 1))
     }
     show(below(12))
     show(below(0))
     show(below(-3))
-    show(length("the length of this"))
+    show(length(&"the length of this"[0] as *u8))
     flag = 3
     while flag > 0 {
         calls += u16(flag)

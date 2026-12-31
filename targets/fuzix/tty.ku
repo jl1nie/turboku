@@ -1,5 +1,4 @@
 // The terminal: keys as they are typed, without echo and without waiting for a line.
-unsafe
 use os
 
 const IOCTL: u16 = 29
@@ -11,7 +10,7 @@ var first: Mode
 var ours: Mode
 // Looks at how it is set. An error when there is no terminal.
 pub fn start() -> Result<usize, u8> {
-    os.sys(IOCTL, 0, GET, (&first) as usize)?
+    unsafe { os.sys(IOCTL, 0, GET, (&first) as usize)? }
     ours = first
     ours.iflag = 0              // nothing is changed, and ^S and ^Q are keys
     ours.oflag = 0
@@ -25,15 +24,15 @@ pub fn start() -> Result<usize, u8> {
 // The character that Backspace sends, as the system knows it.
 pub fn erase() -> u8 { return first.c[2] }
 // Key by key, and as it was.
-pub fn raw() { let _ = os.sys(IOCTL, 0, SET, (&ours) as usize) }
-pub fn normal() { let _ = os.sys(IOCTL, 0, SET, (&first) as usize) }
+pub fn raw() { let _ = unsafe { os.sys(IOCTL, 0, SET, (&ours) as usize) } }
+pub fn normal() { let _ = unsafe { os.sys(IOCTL, 0, SET, (&first) as usize) } }
 // Another program had the terminal, and gets it back later as it was.
 var theirs: Mode
 pub fn take() {
-    let _ = os.sys(IOCTL, 0, GET, (&theirs) as usize)
+    let _ = unsafe { os.sys(IOCTL, 0, GET, (&theirs) as usize) }
     raw()
 }
-pub fn give() { let _ = os.sys(IOCTL, 0, SET, (&theirs) as usize) }
+pub fn give() { let _ = unsafe { os.sys(IOCTL, 0, SET, (&theirs) as usize) } }
 pub fn lend() { theirs = first }
 // Whether a read waits a moment for a key, or only takes what is there, for a program that has
 // other things to do. Before `raw`.
@@ -41,12 +40,12 @@ pub fn waits(yes: bool) { ours.c[1] = if yes { 2 } else { 0 } }
 // How much was typed; 0 when the time is over.
 pub fn read(to: []mut u8) -> Result<usize, u8> {
     if to.len == 0 { return Ok(0) }
-    return os.sys(7, 0, (&to[0]) as usize, to.len)
+    return unsafe { os.sys(7, 0, (&to[0]) as usize, to.len) }
 }
 pub fn write(s: []u8) {
     var rest = s
     while rest.len != 0 {
-        let Ok(n) = os.sys(8, 1, (&rest[0]) as usize, rest.len) else { return }
+        let Ok(n) = unsafe { os.sys(8, 1, (&rest[0]) as usize, rest.len) } else { return }
         rest = rest[n..]
     }
 }

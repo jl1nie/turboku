@@ -206,7 +206,7 @@ impl Prepare<'_, '_> {
     }
     /// Whether one of these names takes what it stands for out of the rest.
     fn takes(&self, binds: &[(V, usize)]) -> bool {
-        binds.iter().any(|b| self.f.cx.moves(&self.f.res(&self.f.vars[b.0].ty)))
+        binds.iter().any(|b| self.f.takes(b.0))
     }
     fn point(&mut self) -> TS {
         self.points += 1;
@@ -244,6 +244,9 @@ impl Prepare<'_, '_> {
             let (ty, line) = (l.ty.clone(), l.line);
             let (l, e) = (std::mem::replace(l, local(0, &ty, line)), std::mem::replace(e, local(0, &ty, line)));
             s = TS::Expr(TE { k: TEK::Replace(Box::new(l), Box::new(e)), ty, line })
+        }
+        if let TS::If(c, ..) | TS::While(c, _) = &s {
+            self.none_left(c)?
         }
         {
             let (e, b) = inside_of(&mut s);
@@ -324,6 +327,21 @@ impl Prepare<'_, '_> {
             }
         }
         Ok(())
+    }
+    /// A condition leaves nothing with an owner that has no name.
+    fn none_left(&self, e: &TE) -> Res<()> {
+        if let TEK::Field(b, _) | TEK::Index(b, ..) = &e.k
+            && self.is_own(&b.ty)
+            && !self.is_own(&e.ty)
+            && !b.place()
+        {
+            return err(e.line, "the rest of this has an owner and is left without a name; take it with let on the line before");
+        }
+        match &e.k {
+            TEK::Closure(_) => Ok(()),
+            TEK::Do(_, x) => self.none_left(x),
+            _ => parts_of(&mut e.clone()).into_iter().try_for_each(|x| self.none_left(x)),
+        }
     }
     /// Nobody takes this value.
     fn thrown(&mut self, e: TE, out: &mut Vec<TS>) {
@@ -733,7 +751,7 @@ impl Ck<'_, '_> {
             }
             TEK::Global(g) => no(self, format!("the global '{}'; use replace({0}, new value)", self.f.cx.globals[*g].0))?,
             TEK::Deref(p) => {
-                self.ex(p, true, maybe, u)?;
+                self.ex(p, !self.is_solo(&p.ty), maybe, u)?;
                 no(self, match p.k {
                     TEK::Local(v) if self.f.vars[v].lent != Lend::No => format!("'{}', which is only lent here; {} or use replace", self.name(v), if self.f.vars[v].param { "take the parameter by value" } else { "write it without & in the pattern" }),
                     _ => "what a pointer points to; use replace(place, new value)".into(),
@@ -766,17 +784,17 @@ impl Ck<'_, '_> {
                     },
                     _ => unreachable!(),
                 };
-                for (a, lent) in args.iter().zip(&ty.lent) {
+                for (a, lent) in args.iter().zip(ty.lent()) {
                     match &a.k {
-                        TEK::Addr(x, _) if *lent != Lend::No => {
-                            if *lent == Lend::Write {
+                        TEK::Addr(x, _) if lent != Lend::No => {
+                            if lent == Lend::Write {
                                 self.touch(x)
                             }
                             self.ex(x, false, maybe, u)?;
                             self.lends.extend(self.owner(x).map(|v| (v, a.line)))
                         }
                         // A slice to write through is only lent to the call.
-                        _ if a.place() && matches!(self.f.res(&a.ty), Ty::Slice(_, true)) => {
+                        _ if a.place() && matches!(self.f.res(&a.ty), Ty::Slice(_, true) | Ty::Lent(_, true)) => {
                             self.ex(a, false, maybe, u)?;
                             if let TEK::Local(v) = a.k && self.moves[v] {
                                 self.lends.push((v, a.line))
@@ -787,7 +805,7 @@ impl Ck<'_, '_> {
                 }
             }
             TEK::Addr(a, _) => {
-                if self.is_own(&a.ty) {
+                if self.is_own(&a.ty) && !matches!(self.f.res(&e.ty), Ty::Lent(..)) {
                     let t = self.ty(&a.ty);
                     return err(e.line, format!("the address of a {t} cannot be kept; it can only be lent to a parameter of type &{t}"));
                 }
@@ -1021,7 +1039,7 @@ impl Ck<'_, '_> {
     }
     /// The parts of a taken value: which of them get a name, the variable it came from, if any.
     fn parts(&mut self, binds: &[(V, usize)], from: Option<V>, whole: bool, e: &TE) -> Res<()> {
-        let takes = whole || binds.iter().any(|b| self.f.cx.moves(&self.f.res(&self.f.vars[b.0].ty)));
+        let takes = whole || binds.iter().any(|b| self.f.takes(b.0));
         if takes {
             if let Some(v) = from {
                 self.give(v, e.line)?

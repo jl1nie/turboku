@@ -64,8 +64,6 @@ fn outside_stops_and_inside_costs_nothing() {
         for b in STOP {
             let (_, n, said) = run(&small(b), o);
             assert!(n == 255 && said.starts_with("index out of range at $"), "{b}: {n} {said}");
-            // The same in files that begin with `unsafe`; with the option there are none.
-            assert_eq!(run(&format!("unsafe\n{}", small(b)), o).1, 255, "{b}");
             let i = ku::compile_for(&small(b), &Options { range: Range::None, ..*o }, fuzix).unwrap();
             assert!(!checks(&i.code), "{b}")
         }

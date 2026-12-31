@@ -516,8 +516,8 @@ fn lines_with_mistakes() -> u8 {
 }
 // The file with this name is in the window then, unless that cannot be.
 fn turn_to(file: &mut [64]u8) -> bool {
-    if !build.found(&mut file) { return false }
-    let f = str.until(&file, 0)
+    if !build.found(file) { return false }
+    let f = str.until(file, 0)
     if str.eq(f, name()) { return true }
     if !may_go() { return false }
     remember()

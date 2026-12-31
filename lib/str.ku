@@ -1,5 +1,4 @@
 // Texts and other bytes, by address and length.
-unsafe
 pub fn eq(a: []u8, b: []u8) -> bool {
     if a.len != b.len { return false }
     for (x, y) in a.zip(b) { if x != y { return false } }
@@ -21,8 +20,8 @@ pub fn until(s: []u8, c: u8) -> []u8 {
 // A text that ends in 0, as a slice without the 0. There has to be one.
 pub unsafe fn from(p: *u8) -> []u8 {
     var n: usize = 0
-    while p[n] != 0 { n += 1 }
-    return p[0..n]
+    while unsafe { p[n] != 0 } { n += 1 }
+    return unsafe { p[0..n] }
 }
 pub fn number(s: []u8) -> Option<u16> {
     if s.len == 0 { return None }

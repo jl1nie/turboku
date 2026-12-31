@@ -1,5 +1,4 @@
 // The tokens of the program, from the file that the first stage wrote.
-unsafe
 use os
 use disk
 use con
@@ -18,13 +17,13 @@ var held: u8                    // buf is of this file, which may be another tha
 var base: u16                   // where it begins in it, less the address of buf
 pub fn take() -> u8 {
     if at as usize == end as usize { more() }
-    at = &at[1]
-    return (at - 1).*
+    unsafe { at = &at[1] as *u8 }
+    return unsafe { (at - 1).* }
 }
 fn more() {
     mem.deep()
     base += u16(end as usize)
-    if spot.moved { disk.go(&mut spot.tokens, spot.all.files[held].start, base) }
+    if spot.moved { unsafe { disk.go(&mut spot.tokens, spot.all.files[held].start, base) } }
     spot.moved = false
     empty()
     base -= u16(at as usize)
@@ -32,7 +31,7 @@ fn more() {
     if end as usize == at as usize { spot.bad(why.THE_FILE_OF) }
 }
 fn empty() {
-    at = &buf[0]
+    at = &buf[0] as *u8
     end = at
 }
 pub fn word() -> u16 {
@@ -50,17 +49,17 @@ fn long_() -> u32 {
 }
 pub fn seek(f: u8, pos: u16) {
     spot.file = f
-    let start = &buf[0]
+    let start = &buf[0] as *u8
     if f != held || pos - base - u16(start as usize) >= u16(end as usize - start as usize) {
         held = f
         empty()
         base = pos - u16(start as usize)
-        disk.go(&mut spot.tokens, spot.all.files[f].start, pos)
+        unsafe { disk.go(&mut spot.tokens, spot.all.files[f].start, pos) }
         spot.moved = false
     }
     at = start + (pos - base - u16(start as usize))
 }
-pub fn tables() -> []mut spot.Table from static { return &mut spot.all.tables[0..spot.all.parts] }
+pub fn tables() -> []mut spot.Table from static { return unsafe { &mut spot.all.tables[0..spot.all.parts] } }
 pub fn open(path: []u8) {
     let Ok(f) = os.open(path, os.READ) else { say.bad("cannot open the tokens") }
     spot.tokens = Some(f)
@@ -76,7 +75,7 @@ pub fn start(path: []u8) {
     let n = take()
     spot.all.many = n
     spot.all.files = mem.keep(usize(n + 1) * sizeof(spot.File)) as *spot.File
-    for f in &mut spot.all.files[..n] {
+    for f in &mut unsafe { spot.all.files[..n] } {
         f.name = word()
         f.start = long_()
         f.uses = long_()
@@ -96,8 +95,10 @@ pub fn start(path: []u8) {
 // start of its file.
 pub fn word_in(t: &spot.Table, at: u16) -> u16 {
     var w: u16 = 0
-    disk.go(&mut spot.tokens, spot.all.files[t.file].start + u32(t.at), at)
-    disk.read(&mut spot.tokens, &mut ((&w) as *u8)[0..2])
+    unsafe {
+        disk.go(&mut spot.tokens, spot.all.files[t.file].start + u32(t.at), at)
+        disk.read(&mut spot.tokens, &mut ((&w) as *u8)[0..2])
+    }
     spot.moved = true
     return w
 }
@@ -161,7 +162,7 @@ pub fn next() {
         token.STR => {
             size = take()
             let p = mem.spare(usize(size))
-            for i in 0..size { p[i] = take() }
+            for i in 0..size { unsafe { p[i] = take() } }
         }
         _ => {}
     }

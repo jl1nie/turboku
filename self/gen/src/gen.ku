@@ -286,14 +286,14 @@ fn lift(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
         Call(_) => return waits(e)
         Bin(ref mut a, ref mut c, op) => {
             if op >= tree.LAND { return waits(e) }
-            a = lift(a)
-            c = lift(c)
+            a.* = lift(a.*)
+            c.* = lift(c.*)
         }
         Elem(ref mut a, ref mut c, _) => {
-            a = lift(a)
-            c = lift(c)
+            a.* = lift(a.*)
+            c.* = lift(c.*)
         }
-        Load(ref mut a, _) | Un(ref mut a, _) => a = lift(a)
+        Load(ref mut a, _) | Un(ref mut a, _) => a.* = lift(a.*)
         _ => {}
     }
     return e
@@ -1335,8 +1335,8 @@ fn stmt(s: Shared<tree.St>) {
             set(p, x)
             drop(d)
         }
-        If(ref i) => if_(&i)
-        Loop(ref p) => loop_(&p)
+        If(ref i) => if_(i)
+        Loop(ref p) => loop_(p)
         Break => go(out.on_break)
         Never => dead = true
         Continue => go(out.on_continue)
@@ -1377,8 +1377,8 @@ fn stmt(s: Shared<tree.St>) {
             }
             held = Some(x)
         }
-        Switch(ref q) => switch(&q)
-        Wide(ref p) => wide(&p)
+        Switch(ref q) => switch(q)
+        Wide(ref p) => wide(p)
     }
 }
 fn returns() {

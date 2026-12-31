@@ -260,10 +260,10 @@ pub fn replay() {
 }
 // The next of its arguments, from i on: empty when there is no more.
 fn given(i: &mut usize) -> []u8 from static {
-    while i < args.len && args[i] == ' ' { i += 1 }
-    let from = i
-    while i < args.len && args[i] != ' ' && args[i] != 0 { i += 1 }
-    return args[from..i]
+    while i.* < args.len && args[i.*] == ' ' { i.* += 1 }
+    let from = i.*
+    while i.* < args.len && args[i.*] != ' ' && args[i.*] != 0 { i.* += 1 }
+    return args[from..i.*]
 }
 // Starts the program with its arguments.
 fn start_it(guided: bool) -> Result<proc.Child, u8> {
@@ -328,14 +328,14 @@ pub fn go_on(c: &proc.Child, how: u8) {
     what[1] = 'u'
     what[2] = how
     stops.put(&mut what[4..])
-    proc.tell(&c, &what)
+    proc.tell(c, &what)
 }
 // What it writes, until it stops: where. None when it has ended.
 pub fn follow(c: &proc.Child, shown: bool) -> Option<usize> {
     var note: [17]u8
     var k: usize = 0
     var got: [64]u8
-    while let Ok(n) = proc.read(&c, &mut got) && n != 0 {
+    while let Ok(n) = proc.read(c, &mut got) && n != 0 {
         for b in got[..n] {
             // 27, 0, 'D', the registers with PC as the last one, and S.
             if k > 2 || k == 0 && b == 27 || k == 1 && b == 0 || k == 2 && b == 'D' {

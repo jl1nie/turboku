@@ -1,11 +1,10 @@
 // Where the nodes lie. Nobody else gets at the memory. For `mark` who uses it has to see to one
 // thing: a node that was there before may not lead to one that goes with the mark.
-unsafe
 use arena
 var nodes: arena.Arena
 var room: [90]u8                // enough for one line, not for all
-pub fn start() { nodes = arena.new(&mut room) }
+pub fn start() { unsafe { nodes = arena.new(&mut room) } }
 pub fn take(n: usize) -> *u8 { return arena.take(&mut nodes, n) }
 // The nodes made from here on go with it.
-pub fn mark() -> arena.Mark { return arena.mark(&mut nodes) }
+pub fn mark() -> arena.Mark { return unsafe { arena.mark(&mut nodes) } }
 pub fn used() -> usize { return room.len - arena.left(&nodes) }

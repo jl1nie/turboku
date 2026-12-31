@@ -1,5 +1,4 @@
 // Texts for as long as the trees.
-unsafe
 use mem
 
 // That of the token at hand, which lies in what is free.
@@ -7,15 +6,15 @@ pub fn token(n: usize) -> []u8 from static {
     let to = mem.take(n)
     // With room for both, so that neither lies on the other.
     let from = mem.spare(n)
-    for i in 0..n { to[i] = from[i] }
-    return to[0..n]
+    for i in 0..n { unsafe { to[i] = from[i] } }
+    return unsafe { to[0..n] }
 }
 // The next stage has only what is in memory that was taken.
 pub fn error() -> []u8 from static {
-    let from: *u8 = "error"
+    let from = &"error"[0] as *u8
     let to = mem.take(5)
-    for i in 0..5 { to[i] = from[i] }
-    return to[0..5]
+    for i in 0..5 { unsafe { to[i] = from[i] } }
+    return unsafe { to[0..5] }
 }
 // "file.ku:line", from its end on.
 pub fn place(file: []u8, line: u16) -> []u8 from static {
@@ -25,17 +24,17 @@ pub fn place(file: []u8, line: u16) -> []u8 from static {
     var n = line
     while n != 0 {
         k -= 1
-        to[k] = u8(n % 10) + '0'
+        unsafe { to[k] = u8(n % 10) + '0' }
         n /= 10
     }
-    let e: *u8 = ":uk."
+    let e = &":uk."[0] as *u8
     for i in 0..4 {
         k -= 1
-        to[k] = e[i]
+        unsafe { to[k] = e[i] }
     }
     for c in (&file).rev() {
         k -= 1
-        to[k] = c.*
+        unsafe { to[k] = c.* }
     }
-    return to[k..all]
+    return unsafe { to[k..all] }
 }

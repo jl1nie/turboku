@@ -13,10 +13,10 @@ fn try(n: u8) -> Result<File, u8> { if n == 0 { return Err(9) }
  return Ok(open(n)) }
 fn read(f: &mut File) -> u16 { f.pos += 1
  return f.pos + u16(f.id) }
-fn peek(o: &Option<File>) -> u16 { match o { Some(_) => return 1, None => return 0 } }
+fn peek(o: &Option<File>) -> u16 { match o.* { Some(_) => return 1, None => return 0 } }
 fn close(f: File) { let File(id, _) = f
  note(u16(id) + 4) }
-fn apart(p: Pair) { let Pair(_, _, n) = p
+fn apart(p: Pair) { let Pair(a, b, n) = p
  note(n) }
 fn both(a: File, b: File) { close(b)
  close(a) }
@@ -60,12 +60,12 @@ pub const WORK: &[(&str, u16)] = &[
     ("table[1] = Some(open(1))\n table[1] = Some(open(2))\n table[1] = None", 1256),
     ("match try(1) { Ok(_) => note(3), Err(_) => {} }", 135),
     ("match try(1) { Err(_) => {}, _ => note(3) }", 135),
-    ("let p = Pair(open(1), open(2), 3)\n let Pair(a, _, _) = p\n close(a)", 1265),
+    ("let p = Pair(open(1), open(2), 3)\n let Pair(a, _b, _) = p\n close(a)", 1256),
     // Names for parts without an owner stand between, and tuples of more than two.
-    ("let p = Pair(open(1), open(2), 3)\n let Pair(_, b, n) = p\n note(n)\n close(b)", 12536),
-    ("let (_, b, _, d) = (1, open(1), open(2), 4)\n close(b)\n note(u16(d))", 12654),
-    ("let t = (open(1), 3, open(2), 4)\n let (_, n, c, _) = t\n note(u16(n))\n close(c)", 12536),
-    ("let p = Pair(open(1), open(2), 3)", 12653),
+    ("let p = Pair(open(1), open(2), 3)\n let Pair(_a, b, n) = p\n note(n)\n close(b)", 12365),
+    ("let (_, b, _c, d) = (1, open(1), open(2), 4)\n close(b)\n note(u16(d))", 12546),
+    ("let t = (open(1), 3, open(2), 4)\n let (_a, n, c, _) = t\n note(u16(n))\n close(c)", 12365),
+    ("let p = Pair(open(1), open(2), 3)", 12365),
     ("var a: Option<File> = None\n for i in 0..2 { a = Some(open(i + 1)) }\n match a { Some(f) => close(f), None => {} }", 1256),
     ("for i in 0..2 { let a = open(i + 1)\n if log == 1 { continue }\n close(a) }", 1526),
     ("loop { var a = open(1)\n if log == 1 { break }\n close(a) }", 15),
@@ -73,7 +73,7 @@ pub const WORK: &[(&str, u16)] = &[
     ("var a = open(1)\n var i = 0\n while i < 2 { i += 1\n if log == 7 { close(a)\n break } }\n note(0)", 150),
     ("var a: File\n a = open(1)", 15),
     ("var a: File\n for i in 0..2 { a = open(i + 1) }", 1526),
-    ("let (a, _) = (open(1), open(2))\n note(0)", 12605),
+    ("let (a, _b) = (open(1), open(2))\n note(0)", 12065),
     ("var x: u8\n if log == 0 { x = 4 } else { x = 5 }\n note(u16(x))", 4),
 ];
 pub const PUT: &str = "fn put(i: u8, o: Option<File>) { match replace(&mut table[i], o) { Some(f) => close(f), None => {} } }\n";
@@ -112,22 +112,22 @@ pub const WRONG: &[(&str, &str)] = &[
     ("let x = table[0]", "out of an array"),
     ("match slot { Some(a) => close(a), None => {} }", "out of the global"),
     ("match table[1] { Some(a) => close(a), None => {} }", "out of an array"),
-    ("for p in &table { match p { Some(a) => close(a), None => {} } }", "what a pointer points to"),
+    ("for p in &table { match p.* { Some(a) => close(a), None => {} } }", "what a pointer points to"),
     ("for v in table { note(1) }", "are not copied"),
-    ("var a = open(1)\n let p = &a\n close(a)", "cannot be kept"),
-    ("var p: Option<*File> = None\n var a = open(1)\n p = Some(&a)\n close(a)", "cannot be kept"),
-    ("var p = Pair(open(1), open(2), 3)\n let q = &p.a\n both(open(3), open(4))", "cannot be kept"),
+    ("var a = open(1)\n let p = &a\n close(a)\n note(u16(p.id))", "is used later"),
+    ("var p: Option<*File> = None\n var a = open(1)\n p = Some(&a as *File)\n close(a)", "cannot be kept"),
+    ("var p = Pair(open(1), open(2), 3)\n let q = &p.a\n p = Pair(open(3), open(4), 3)\n note(u16(q.id))", "is used later"),
     ("var a = open(1)\n close(&a)", "expected File"),
     ("var a = open(1)\n note(read(a))", "takes this as &mut File"),
 ];
 /// Whole functions.
 pub const WRONG_ITEMS: &[(&str, &str)] = &[
-    ("fn g(f: &File) { close(f) }", "only lent"),
-    ("fn g(f: &File) -> File { return f }", "only lent"),
-    ("fn g(f: &File) { let File(a, b) = f }", "only lent"),
-    ("fn g(o: &Option<File>) { match o { Some(f) => close(f), None => {} } }", "only lent"),
+    ("fn g(f: &File) { close(f.*) }", "only lent"),
+    ("fn g(f: &File) -> File { return f.* }", "only lent"),
+    ("fn g(f: &File) { let File(a, b) = f.* }", "only lent"),
+    ("fn g(o: &Option<File>) { match o.* { Some(f) => close(f), None => {} } }", "only lent"),
     ("fn g(o: &Pair) { slot = Some(o.a) }", "out of a field"),
-    ("struct Keep { p: *File }\nfn g(f: &File) -> Keep { return Keep(&f) }", "cannot be kept"),
+    ("var kept: Option<&File>\nfn g(f: &File) { kept = Some(f) }", "nobody said that it lives long enough"),
     ("struct Box<T> { v: T }\nfn g(b: Box<File>) { let c = b\n let d = b }", "was given away"),
     ("enum E { A, B(File) }\nfn g(b: E) { let c = b\n let d = b }", "was given away"),
     ("own struct G { n: u8 }", "names what drops it"),

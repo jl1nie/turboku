@@ -159,7 +159,7 @@ fn head(public: bool, m: Shared<names.Name>, free: bool, at: Option<Shared<names
 
 fn function(outside: bool) {
     form.begin()
-    if !catch.keep(&catch.place) {
+    if !catch.keep(&catch.place as *u16) {
         form.head()
         if outside {
             rest(false)

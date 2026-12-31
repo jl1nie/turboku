@@ -24,12 +24,12 @@ pub fn more(n: u8) {
 pub fn end() -> ! {
     con.putc('\n')
     count += 1
-    if caught && count < 10 { catch.back(&catch.place) }
+    if caught && count < 10 { catch.back(&catch.place as *u16) }
     finish()
 }
 // The same without one: the function is to be read once more.
 pub fn again() -> ! {
-    catch.back(&catch.place)
+    catch.back(&catch.place as *u16)
     finish()
 }
 pub fn finish() -> ! {

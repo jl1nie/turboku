@@ -1,6 +1,5 @@
 // What one stage leaves to the next as it was in memory. Both have it in the same place, behind all
 // that they have there themselves.
-unsafe
 use os
 use disk
 use say
@@ -15,16 +14,16 @@ use file
 use fr
 
 // ---- from ku-parse to ku-borrow ----
-pub fn write(p: *u8, n: u16) { file.bytes(p[0..n]) }
+pub fn write(p: *u8, n: u16) { unsafe { file.bytes(p[0..n]) } }
 // Types from a to below b.
 pub fn types(a: u8, b: u8) {
     file.byte(a)
     file.byte(b)
     let n = u16(b - a)
     if n == 0 { return }
-    write(&sy.table.kind[a], n)
-    write(&sy.table.ta[a], n)
-    write(&sy.table.tb[a], n)
+    write(&sy.table.kind[a] as *u8, n)
+    write(&sy.table.ta[a] as *u8, n)
+    write(&sy.table.tb[a] as *u8, n)
     write((&sy.table.tn[a]) as *u8, n * 2)
 }
 pub fn fun() {
@@ -46,10 +45,10 @@ pub fn known(kind: u8, s: Shared<sy.Sym>) {
 // Where the memory of another stage in the same folder begins; 0 if it is not there.
 fn begin_of(name: []u8) -> usize {
     let k = oops.me.len + name.len
-    let Ok(f) = os.open(next.beside(&mut mem.spare(k)[0..k], oops.me, name), os.READ) else { return 0 }
+    let Ok(f) = unsafe { os.open(next.beside(&mut mem.spare(k)[0..k], oops.me, name), os.READ) } else { return 0 }
     // As FUZIX has it: where it lies, and how much there is of its code and of its variables.
     var head: [8]u16
-    let Ok(_) = os.read(&f, &mut ((&head) as *u8)[0..16]) else { return 0 }
+    let Ok(_) = unsafe { os.read(&f, &mut ((&head) as *u8)[0..16]) } else { return 0 }
     return head[2] as usize + head[3] as usize + head[4] as usize + head[5] as usize
 }
 // Before anything else is kept.
@@ -78,16 +77,16 @@ fn wrong() -> ! { say.bad("ku-decl and ku-parse do not belong together") }
 pub fn read(path: []u8) {
     it = disk.open(path)
     disk.go(&mut it, 0, 2)
-    part(&mut ((&at) as *u8)[0..4])
+    unsafe { part(&mut ((&at) as *u8)[0..4]) }
     disk.go(&mut it, at, 0)
-    part(&mut ((&spot.all) as *u8)[0..sizeof(spot.All)])
+    unsafe { part(&mut ((&spot.all) as *u8)[0..sizeof(spot.All)]) }
     // From 0 to below all.types: these two bytes are known.
     let n = usize(spot.all.types)
     part(&mut sy.table.buf[..2])
     part(&mut sy.table.kind[..n])
     part(&mut sy.table.ta[..n])
     part(&mut sy.table.tb[..n])
-    part(&mut ((&sy.table.tn) as *u8)[0..n * 2])
+    unsafe { part(&mut ((&sy.table.tn) as *u8)[0..n * 2]) }
     let from = usize(spot.all.from)
     if from < mem.begin() { wrong() }
     mem.keep(from - mem.begin())

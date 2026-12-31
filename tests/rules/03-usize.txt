@@ -90,12 +90,11 @@ fn main() {
 }
 # ポインタと `as` で行き来できる
 = 7 7
-unsafe
 var x: u8 = 7
 fn main() {
     let n = (&x) as usize
     let p = n as *u8
-    print("{p.*} {(p + 0).*}")
+    unsafe { print("{p.*} {(p + 0).*}") }
 }
 # 自分で定義した型や関数が優先される
 = 3
@@ -160,15 +159,12 @@ let y: usize = a.len
 let z: u16 = sizeof(usize)
 print("{x} {y} {z}")
 # ポインタと行き来できる整数は `usize` だけ
-! 3 type
-unsafe
+! 2 type
 var x: u8 = 7
 fn main() { let n = (&x) as u16 }
-! 2 type
-unsafe
+! 1 type
 fn f(at: u16) -> *u8 { return at as *u8 }
-! 3 type
-unsafe
+! 2 type
 const PLACE: u16 = 0xfe00
 let p = PLACE as *u8
 fn main() { }

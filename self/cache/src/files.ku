@@ -33,7 +33,7 @@ pub fn fill(f: &mut In) -> bool {
 }
 // Behind the end there are zeros, and `short` says so.
 pub fn byte(f: &mut In) -> u8 {
-    if f.k == f.n && !fill(&mut f) {
+    if f.k == f.n && !fill(f) {
         f.short = true
         return 0
     }
@@ -41,13 +41,13 @@ pub fn byte(f: &mut In) -> u8 {
     return f.buf[f.k - 1]
 }
 pub fn word(f: &mut In) -> u16 {
-    let h = byte(&mut f)
-    return u16(h) << 8 | u16(byte(&mut f))
+    let h = byte(f)
+    return u16(h) << 8 | u16(byte(f))
 }
 pub fn num(f: &mut In) -> u16 {
-    let h = byte(&mut f)
+    let h = byte(f)
     if h < 128 { return u16(h) }
-    return u16(h & 127) << 8 | u16(byte(&mut f))
+    return u16(h & 127) << 8 | u16(byte(f))
 }
 pub fn go(f: &mut In, high: u16, low: u16) {
     let on = usize(low - f.low)
@@ -108,18 +108,18 @@ pub fn kept(f: &mut In) {
 }
 // The next n bytes.
 pub fn copy(f: &mut In, n: u16) {
-    keep(&mut f)
+    keep(f)
     var left = usize(n)
     while left > f.n - f.k {
         left -= f.n - f.k
         f.k = f.n
-        if !fill(&mut f) {
+        if !fill(f) {
             f.short = true
             left = 0
         }
     }
     f.k += left
-    kept(&mut f)
+    kept(f)
 }
 fn send() {
     match disk.write(&mut out, buf[..k]) { Ok(n) => if n != k { failed = true }, Err(_) => failed = true }

@@ -167,7 +167,7 @@ fn hello_on_the_machine() {
 fn value(src: &str, args: &[u16]) -> u16 {
     let mut r = None;
     for o in all_options() {
-        let i = ku::compile(&format!("unsafe\n{src}"), &o).unwrap_or_else(|e| panic!("{e}: {src}"));
+        let i = ku::compile(src, &o).unwrap_or_else(|e| panic!("{e}: {src}"));
         let v = call(&i, &mut load(&i), "f", args).unwrap().ret;
         assert!(r.is_none_or(|r| r == v));
         r = Some(v)
@@ -195,7 +195,7 @@ fn division() {
 fn enums_and_match() {
     // Variants are numbered in order; a byte when nothing carries a value.
     assert_eq!(value("enum C { Red, Green, Blue }\nfn f(n: u8) -> u8 {\n var c = Red\n if n > 5 { c = C.Blue }\n match c { Red => return 10, Green => return 20, Blue => return u8(sizeof(C)) + 30 }\n}", &[9]), 31);
-    let shape = "enum S { Dot, Circle(u8), Rect(u8, u16) }\nfn area(s: *S) -> u16 { match s { Dot => return 0, Circle(r) => return u16(r) * 3, Rect(w, h) => return u16(w) * h } }\n";
+    let shape = "enum S { Dot, Circle(u8), Rect(u8, u16) }\nfn area(s: &S) -> u16 { match s.* { Dot => return 0, Circle(r) => return u16(r) * 3, Rect(w, h) => return u16(w) * h } }\n";
     assert_eq!(value(&format!("{shape}fn f(n: u16) -> u16 {{ var s = Rect(7, n)\n let a = area(&s)\n s = Circle(5)\n return a + area(&s) + sizeof(S) }}"), &[100]), 700 + 15 + 4);
     // By value: the callee may change its copy only.
     assert_eq!(value(&format!("{shape}fn g(mut s: S) -> u16 {{ s = Dot\n return area(&s) }}\nfn f(n: u16) -> u16 {{ let s = Rect(2, n)\n return g(s) + area(&s) }}"), &[50]), 100);
@@ -230,7 +230,7 @@ fn f(n: u16) -> u16 {
     // The argument of a type is inferred from later use.
     assert_eq!(value("fn f(n: u16) -> u16 { var r = None\n if n > 3 { r = Some(n) }\n match r { Some(v) => return v, None => return 1 } }", &[9]), 9);
     // Linked data through pointers to a generic type.
-    assert_eq!(value("struct List<T> { v: T, next: Option<*List<T>> }\nfn f() -> u16 { var a: List<u16> = List(0, None)\n var b: List<u16> = List(0, None)\n a.v = 1\n a.next = Some(&b)\n b.v = 20\n b.next = None\n var rest = Some(&a)\n var s = 0\n while let Some(p) = rest { s += p.v\n rest = p.next }\n return s }", &[]), 21);
+    assert_eq!(value("struct List<T> { v: T, next: Option<&List<T>> }\nfn f() -> u16 { var a: List<u16> = List(0, None)\n var b: List<u16> = List(0, None)\n a.v = 1\n b.v = 20\n b.next = None\n a.next = Some(&b)\n var rest = Some(&a)\n var s = 0\n while let Some(p) = rest { s += p.v\n rest = p.next }\n return s }", &[]), 21);
 }
 #[test]
 fn inference() {
@@ -269,7 +269,7 @@ fn mistakes_are_reported() {
 }
 #[test]
 fn devices_are_not_cached() {
-    let s = "unsafe\nconst S = 0xFFD0 as *u8\nfn f() -> u8 { let a = S.*\n let b = S.*\n S.* = 1\n S.* = 1\n return a + b }";
+    let s = "const S = 0xFFD0 as *u8\nfn f() -> u8 { let a = unsafe { S.* }\n let b = unsafe { S.* }\n unsafe {\n     S.* = 1\n     S.* = 1\n }\n return a + b }";
     let i = ku::compile(s, &Options::default()).unwrap();
     let t = i.list();
     assert_eq!((t.matches("ldb   $ffd0").count() + t.matches("addb  $ffd0").count(), t.matches("stb   $ffd0").count()), (2, 2), "{t}");
@@ -293,8 +293,8 @@ enum Big { Z, W(u16, u8), P(i16, i16) }
 var g: Q
 var e: Big
 fn sw() -> Q { return Q(g.b, g.a) }
-fn fl(b: *Big) -> Big { match b.* { Z => return Z, W(x, y) => return W(x, y), P(x, y) => return P(y, x) } }
-fn cp(p: *Q) -> Q { let t = Q(p.b, p.a)
+fn fl(b: *Big) -> Big { match unsafe { b.* } { Z => return Z, W(x, y) => return W(x, y), P(x, y) => return P(y, x) } }
+fn cp(p: *Q) -> Q { let t = unsafe { Q(p.b, p.a) }
  return t }
 fn f() -> u16 { g = Q(P2(1, 2, 3), P2(4, 5, 6))
  g = sw()
@@ -303,10 +303,10 @@ fn f() -> u16 { g = Q(P2(1, 2, 3), P2(4, 5, 6))
  var bad = 0
  if g.a.a != 4 || g.a.c != 6 || g.b.a != 1 || g.b.c != 3 { bad |= 1 }
  if l.a.a != 1 || l.a.c != 3 || l.b.a != 4 || l.b.c != 6 { bad |= 2 }
- l = cp(&l)
+ l = cp(&l as *Q)
  if l.a.a != 4 || l.a.c != 6 || l.b.a != 1 || l.b.c != 3 { bad |= 4 }
  e = P(7, 9)
- e = fl(&e)
+ e = fl(&e as *Big)
  match e { P(x, y) => if x != 9 || y != 7 { bad |= 8 }, _ => bad |= 16 }
  return bad }
 "#;

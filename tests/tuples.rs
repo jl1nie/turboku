@@ -30,7 +30,7 @@ fn owned_values() {
     assert_eq!(wrong("let p = (open(1), 5)\nlet (a, _) = p\nclose(a)"), "fine");
     assert_eq!(wrong("let (a, b) = (open(1), open(2))\nclose(b)"), "fine");
     assert_eq!(wrong("let p = (open(1), 5)\nlet q = p\nlet (a, _) = p\nclose(a)"), "'p' was given away on line 6");
-    assert_eq!(wrong("let (a, _) = (open(1), open(2))\nclose(a)"), "fine");
+    assert_eq!(wrong("let (a, _b) = (open(1), open(2))\nclose(a)"), "fine");
 }
 #[test]
 fn mistakes() {

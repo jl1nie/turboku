@@ -25,8 +25,8 @@ pub fn start() {
 }
 // Types whose values have an owner, while `moves` is at work: a number from 128 on for each,
 // what they are without that, and what is in them.
-pub struct Shape { kind: u8, ty: u8, n: u16, size: u16, parts: Option<Shared<Part>>, next: Option<Shared<Shape>> } new lend.take
-pub struct Part { next: Option<Shared<Part>>, off: u16, ty: u8 } new lend.take
+pub struct Shape { kind: u8, ty: u8, n: u16, size: u16, parts: Option<Shared<Part>>, next: Option<Shared<Shape>> } new unsafe lend.take
+pub struct Part { next: Option<Shared<Part>>, off: u16, ty: u8 } new unsafe lend.take
 pub const OWN: u8 = 1           // the function n drops it and gives a ty
 pub const ARR: u8 = 9           // n of ty, each with that size
 pub const TUPLE: u8 = 11        // parts, or a struct

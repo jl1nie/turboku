@@ -17,7 +17,6 @@
 // Nothing may be used after its memory is given back. The compiler finds that for a `Shared` in a
 // variable; one that was put elsewhere shows what is there then. A mark may not outlive the arena
 // that it is of; for one in a global variable that cannot happen.
-unsafe
 pub struct Arena { low: usize, high: usize }
 // One before that is given nothing yet has no room at all.
 pub unsafe fn new(room: []mut u8) -> Arena {
@@ -41,26 +40,26 @@ pub fn keep(a: &mut Arena, n: usize) -> *u8 {
 }
 fn full() -> ! { panic("out of memory in the arena") }
 // n bytes that were taken, and the bytes of a text, kept.
-pub unsafe fn bytes(a: &mut Arena, n: usize) -> []mut u8 from static { return &mut take(&mut a, n)[0..n] }
+pub unsafe fn bytes(a: &mut Arena, n: usize) -> []mut u8 from static { return unsafe { &mut take(a, n)[0..n] } }
 pub unsafe fn text(a: &mut Arena, s: []u8) -> []u8 from static {
-    let to = keep(&mut a, s.len)
-    for i in 0..s.len { to[i] = s[i] }
-    return to[0..s.len]
+    let to = keep(a, s.len)
+    for i in 0..s.len { unsafe { to[i] = s[i] } }
+    return unsafe { to[0..s.len] }
 }
 
 // All that is taken from here on is given back when this goes, unless it is let stay. `from take`
 // says that nodes with memory from there go with it.
-pub own struct Mark { of: *Arena, was: usize } drop back from take
-pub unsafe fn mark(a: &mut Arena) -> Mark { return Mark(&a, a.high) }
+pub own struct Mark { of: *Arena, was: usize } drop back from unsafe take
+pub unsafe fn mark(a: &mut Arena) -> Mark { return Mark(a as *Arena, a.high) }
 pub fn back(m: Mark) {
     let Mark(a, h) = m
-    a.high = h
+    unsafe { a.high = h }
 }
 pub fn stay(m: Mark) { let Mark(_, _) = m }
 // The same for what is kept.
-pub own struct Kept { of: *Arena, was: usize } drop forget from keep
-pub unsafe fn kept(a: &mut Arena) -> Kept { return Kept(&a, a.low) }
+pub own struct Kept { of: *Arena, was: usize } drop forget from unsafe keep
+pub unsafe fn kept(a: &mut Arena) -> Kept { return Kept(a as *Arena, a.low) }
 pub fn forget(k: Kept) {
     let Kept(a, l) = k
-    a.low = l
+    unsafe { a.low = l }
 }

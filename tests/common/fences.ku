@@ -1,7 +1,7 @@
 // In place of the ends of `take`, `spare`, `over` and `start` in self/common/src/mem.ku: a gap behind each piece
 // that nobody may touch. The emulator watches it (`Fences` in src/fuzix.rs).
 const GAP: usize = 4
-fn tell(at: usize, v: usize) { (at as *usize).* = v }
+fn tell(at: usize, v: usize) { unsafe { (at as *usize).* = v } }
 fn fence(at: usize, n: usize, on: usize) {
     tell(0xfe00, at)
     tell(0xfe02, n)

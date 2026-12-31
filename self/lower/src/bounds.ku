@@ -187,7 +187,7 @@ fn all(ty: u8, r: &mut Value) {
     }
 }
 fn holds(v: Shared<fr.Var>, r: &mut Value) {
-    all(v.ty, &mut r)
+    all(v.ty, r)
     r.v = Some(v)
     r.d = 0
     if v.flags & fr.VRANGE != 0 && (v.lo | v.hi) < 32768 {
@@ -206,17 +206,17 @@ fn of(e: Shared<fr.Node>) -> Value {
 }
 fn value(e: Shared<fr.Node>, r: &mut Value) {
     mem.deep()
-    all(e.ty, &mut r)
+    all(e.ty, r)
     match e {
-        Do(_, a) => value(a, &mut r)
-        Un(a, o) => if o == fr.CAST { cast(a, e.ty, &mut r) }
+        Do(_, a) => value(a, r)
+        Un(a, o) => if o == fr.CAST { cast(a, e.ty, r) }
         Check(a, _, _, _) => {
-            value(a, &mut r)
+            value(a, r)
             r.lo = larger(r.lo, 0)
         }
         // Behind a statement in b, what is known is not about what a was.
-        Bin(a, b, o) => if o >= fr.ADD && number(e.ty) && plain(b) { made(a, b, o, e.ty, &mut r) }
-        _ => simple(e, &mut r)
+        Bin(a, b, o) => if o >= fr.ADD && number(e.ty) && plain(b) { made(a, b, o, e.ty, r) }
+        _ => simple(e, r)
     }
 }
 // One without others in it. Apart from the ones above, which come back to themselves and
@@ -224,7 +224,7 @@ fn value(e: Shared<fr.Node>, r: &mut Value) {
 fn simple(e: Shared<fr.Node>, r: &mut Value) {
     match e {
         // A slice stands for its length.
-        Local(v, off, _) => if mine(v) && (e.ty == v.ty && off == 0 || v.ty == sy.SLICE && off == 2) { holds(v, &mut r) }
+        Local(v, off, _) => if mine(v) && (e.ty == v.ty && off == 0 || v.ty == sy.SLICE && off == 2) { holds(v, r) }
         Const(v, _, _) => {
             let n = v as i16
             r.hi = n
@@ -245,7 +245,7 @@ fn cast(a: Shared<fr.Node>, ty: u8, r: &mut Value) {
     let lo = r.lo
     let hi = r.hi
     if number(a.ty) {
-        value(a, &mut r)
+        value(a, r)
         // Only a u16 can be too large to tell.
         if r.lo >= lo && (r.hi <= hi && r.hi != BIG || ty == sy.U16) { return }
     } else if let Bin(_, b, o) = a && o == fr.AND && let Const(v, high, _) = b && high == 0 && v <= hi as u16 {
@@ -253,13 +253,13 @@ fn cast(a: Shared<fr.Node>, ty: u8, r: &mut Value) {
         r.hi = v as i16
         return
     }
-    all(ty, &mut r)
+    all(ty, r)
 }
 // Of two numbers; r: all that the type can hold.
 fn made(a: Shared<fr.Node>, b: Shared<fr.Node>, o: u8, ty: u8, r: &mut Value) {
     // Only this much of the stack stays taken while it looks at what is within.
     var x = of(a)
-    with(&mut x, b, o, ty, &mut r)
+    with(&mut x, b, o, ty, r)
 }
 fn with(x: &mut Value, b: Shared<fr.Node>, o: u8, ty: u8, r: &mut Value) {
     var y = of(b)
@@ -273,8 +273,8 @@ fn with(x: &mut Value, b: Shared<fr.Node>, o: u8, ty: u8, r: &mut Value) {
             y.hi = BIG
             if lo != LEAST { y.hi = 0 - lo }
         } else if x.lo == x.hi {
-            let z = x
-            x = y
+            let z = x.*
+            x.* = y
             y = z
         }
         let lo = larger(sum(x.lo, y.lo), near)
@@ -283,7 +283,7 @@ fn with(x: &mut Value, b: Shared<fr.Node>, o: u8, ty: u8, r: &mut Value) {
         if lo < r.lo || lo == LEAST { return }
         if y.lo != y.hi { x.v = None }
         if hi == BIG || hi > r.hi {
-            if y.hi > 0 && (x.v == None || !fits_in(&x, y.hi, ty)) { return }
+            if y.hi > 0 && (x.v == None || !fits_in(x, y.hi, ty)) { return }
             hi = r.hi
         }
         r.lo = lo
@@ -347,17 +347,17 @@ fn under(e: Shared<fr.Node>, n: &Value, more: i16) -> bool {
     // It is no more than what it is made of.
     if x.lo < 0 { return false }
     match e {
-        Do(_, v) => return under(v, &n, more)
-        Un(a, o) => return o == fr.CAST && less(a, &n, more)
-        Check(a, _, _, _) => return less(a, &n, more)
+        Do(_, v) => return under(v, n, more)
+        Un(a, o) => return o == fr.CAST && less(a, n, more)
+        Check(a, _, _, _) => return less(a, n, more)
         Bin(a, b, o) => {
             if o != fr.SHR && o != fr.DIV && o != fr.AND && o != fr.REM || !plain(b) { return false }
             // By 0 all bits of a quotient are 1, and what is left is a.
             let some = least(b) > 0
-            if (some || o != fr.DIV) && less(a, &n, more) { return true }
+            if (some || o != fr.DIV) && less(a, n, more) { return true }
             if !number(a.ty) || o != fr.AND && (o != fr.REM || !some) { return false }
             value(a, &mut x)
-            return (o == fr.AND || x.lo >= 0) && less(b, &n, more - i16(o == fr.REM))
+            return (o == fr.AND || x.lo >= 0) && less(b, n, more - i16(o == fr.REM))
         }
         _ => return false
     }
@@ -369,7 +369,7 @@ fn least(e: Shared<fr.Node>) -> i16 {
 fn less(e: Shared<fr.Node>, n: &Value, more: i16) -> bool {
     if !number(e.ty) { return false }
     let x = of(e)
-    return x.lo >= 0 && under(e, &n, more)
+    return x.lo >= 0 && under(e, n, more)
 }
 // From here on a + more <= b.
 fn learn(a: Shared<fr.Node>, b: Shared<fr.Node>, more: i16) {
@@ -493,9 +493,9 @@ fn visit(e: Shared<fr.Node>) {
             // What b does comes behind a.
             let same = plain(b)
             // Where nothing gets, nothing is to be checked.
-            sure = nowhere || same && x.lo >= 0 && under(a, &n, more)
-            if !sure { unsure = true }
-            if !sure && same {
+            sure.* = nowhere || same && x.lo >= 0 && under(a, &n, more)
+            if !sure.* { unsure = true }
+            if !sure.* && same {
                 if x.v != None { add(None, x.v, 0 - x.d) }
                 learn(a, b, more)
             }
@@ -512,7 +512,7 @@ fn last(e: Shared<fr.Node>) -> Shared<fr.Node> {
 // How long a slice is.
 fn length(s: Shared<fr.Node>, r: &mut Value) {
     let e = last(s)
-    if let Pair(_, b) = e { value(b, &mut r) } else if let Local(v, off, _) = e && off == 0 && mine(v) { holds(v, &mut r) } else { all(sy.SLICE, &mut r) }
+    if let Pair(_, b) = e { value(b, r) } else if let Local(v, off, _) = e && off == 0 && mine(v) { holds(v, r) } else { all(sy.SLICE, r) }
 }
 // The place gets this value.
 fn give(to: Shared<fr.Node>, from: Shared<fr.Node>) {

@@ -93,7 +93,7 @@ fn main() {
 = index out of range at $ [255]
 let b: [6]u8 = [5, 6, 7, 8, 9, 10]
 fn f(x: &mut []u8) -> u8 {
-    x = &b
+    x.* = &b
     return 5
 }
 fn main() {
@@ -412,7 +412,7 @@ fn end(f: F) { let F(n) = f
     print("-{n} ") }
 enum E { A(F, F), B(F) }
 fn num(e: E) -> u8 {
-    let k = if let A(x, _) = e { x.n } else { 40 }
+    let k = if let A(x, _y) = e { x.n } else { 40 }
     k
 }
 fn main() {
@@ -461,46 +461,55 @@ fn main() {
 ! 5 order
 fn main() {
  var x: u8 = 0
- let a: Option<*u8> = Some(&x)
+ let a: Option<*u8> = Some(&x as *u8)
  let b: Option<*u8> = None
  print("{a >= b}") }
 = false true true true
 enum E { A, B }
 fn main() { var x: [2]u8
  let a = E.A
- print("{true == false} {true != false} {a == E.A} {&x[0] < &x[1]}") }
+ print("{true == false} {true != false} {a == E.A} {(&x[0] as *u8) < (&x[1] as *u8)}") }
+! 2 compare
+fn same(p: &u8, q: &u8) -> bool {
+ return p == q }
+fn main() { }
+= true false
+fn same(p: &u8, q: &u8) -> bool { return p.* == q.* }
+fn main() { var x: [2]u8
+ x[1] = 3
+ let y: u8 = 3
+ print("{same(&x[1], &y)} {same(&x[0], &y)}") }
 # 7 *u8 の == は番地を比べるので、文字列のつもりで書くと違う結果になる。誤りにして str.eq を案内する
 ! 1 compare
-fn is(name: *u8) -> bool { return name == "on" }
-fn main() { let _ = is("on") }
+fn is(name: *u8) -> bool { return name == &"on"[0] as *u8 }
+fn main() { let _ = is(&"on"[0] as *u8) }
 ! 1 compare
 fn main() { let b = "on" != "on" }
 ! 1 compare
 fn same(name: *u8, other: *u8) -> bool { return name == other }
 fn main() { }
 = true false false true
-unsafe
 use str
 fn main() {
-    let a: *u8 = "on"
-    let b: *u8 = "off"
-    let c = str.eq(str.from(a), "on")
-    print("{c} {str.eq(str.from(a), str.from(b))} ")
+    let a: *u8 = &"on"[0] as *u8
+    let b: *u8 = &"off"[0] as *u8
+    let c = unsafe { str.eq(str.from(a), "on") }
+    unsafe { print("{c} {str.eq(str.from(a), str.from(b))} ") }
     print("{a as usize == b as usize} {a as usize == a as usize}")
 }
 ! 2 compare
-fn main() { let a: Option<*u8> = Some("on")
- let b = a == Some("on") }
+fn main() { let a: Option<*u8> = Some(&"on"[0] as *u8)
+ let b = a == Some(&"on"[0] as *u8) }
 ! 4 compare
 enum M { No, At(*u8) }
-fn main() { let a = M.At("on")
- let b = M.At("off")
+fn main() { let a = M.At(&"on"[0] as *u8)
+ let b = M.At(&"off"[0] as *u8)
  let c = a != b }
 = true false false true
 enum M { No, At(*u8) }
 fn main() {
-    let a: Option<*u8> = Some("on")
-    let m = M.At("on")
+    let a: Option<*u8> = Some(&"on"[0] as *u8)
+    let m = M.At(&"on"[0] as *u8)
     let n: Option<*u16> = None
     let b = a != None
     print("{b} {a == None} {m == M.No} {n == n}")
@@ -524,10 +533,9 @@ fn main() {
     print("{a == b} {&a as usize == &b as usize} {&a as usize == &a as usize}")
 }
 = true false
-unsafe
 fn main() {
     let a: u16 = 1
     let b: u16 = 1
-    let p: *u16 = &a
-    print("{p == &a} {&b as *u16 == p}")
+    let p: *u16 = &a as *u16
+    print("{p == &a as *u16} {&b as *u16 == p}")
 }

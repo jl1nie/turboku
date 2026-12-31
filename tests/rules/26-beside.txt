@@ -2,90 +2,91 @@
 ! 4 unsafe
 fn main() { var a: [4]u8
  let p = &a[0]
- let q = p + 3000
+ let q = p as *u8 + 3000
  q.* = 1 }
 ! 3 unsafe
 fn main() { var a: [4]u8
- let p = &a[0] + 3000
+ let p = &a[0] as *u8 + 3000
  p.* = 1 }
 ! 2 unsafe
 var g: [4]u8
-fn main() { (&g[0] + 3).* = 1 }
+fn main() { (&g[0] as *u8 + 3).* = 1 }
 ! 4 unsafe
 fn main() { var a: [4]u8
  let p = &a[3]
- let q = p - 3000
+ let q = p as *u8 - 3000
  print("{q.*}") }
 ! 4 unsafe
 fn main() { var a: [4]u8
- var p = &a[1]
+ var p = &a[1] as *u8
  p += 3000
  p.* = 1 }
 ! 3 unsafe
 var g: [2]u16
-fn main() { for p in &g { let q = p + 1
+fn main() { for p in &g { let q = p as *u16 + 1
   q.* = 1 } }
 ! 3 unsafe
 struct P { a: u8, b: u8 }
 var g: [2]P
-fn main() { for p in &g { (p + 1).b = 1 } }
+fn main() { for p in &g { (p as *P + 1).b = 1 } }
 ! 4 unsafe
 fn f(p: *u8) -> *u8 { return p + 3000 }
 fn main() { var a: [4]u8
  print("x")
- f(&a[1]).* = 1 }
+ f(&a[1] as *u8).* = 1 }
 ! 5 unsafe
 struct S { p: *u8 }
 fn main() { var a: [4]u8
- let s = S(&a[1] + 3000)
+ let s = S(&a[1] as *u8 + 3000)
  print("x")
  s.p.* = 1 }
 ! 3 unsafe
-fn f(x: &mut u16) { x = 1 }
+fn f(x: &mut u16) { x.* = 1 }
 var g: [4]u16
-fn main() { for p in &g { f(&mut (p + 1).*) } }
+fn main() { for p in &g { f(&mut (p as *u16 + 1).*) } }
 ! 3 unsafe
 enum E { A(u8), B }
 var g: [4]E
-fn main() { match &g[1] + 700 { A(n) => print("{n}")
+fn main() { match (&g[1] as *E + 700).* { A(n) => print("{n}")
   _ => print("x") } }
 ! 2 unsafe
-fn main() { let p = "abc" + 1000
+fn main() { let p = &"abc"[0] as *u8 + 1000
  print("{p.*}") }
 = true false
 var g: [4]u16
 fn main() { let p = &g[1]
- let q = p + 1
- print("{q == &g[2]} {q == p}") }
+ let q = p as *u16 + 1
+ print("{q == &g[2] as *u16} {q == p as *u16}") }
 = 013
-unsafe
 var g: [4]u8
-fn main() { let p = &g[1]
+fn main() { let p = &g[1] as *u8
  let q = p + 1
- q.* = 1
- (q + 1).* = 3
+ unsafe {
+     q.* = 1
+     (q + 1).* = 3
+ }
  print("{g[1]}{g[2]}{g[3]}") }
 # 26.16 1つのものを指すポインタには、添字も範囲もない
 ! 3 unsafe
 fn main() { var a: [4]u8
- let p = &a[0]
+ let p = &a[0] as *u8
  p[3] = 1 }
 ! 2 unsafe
 fn main() { var a: [4]u8
- (&a[1])[2] = 1 }
+ (&a[1] as *u8)[2] = 1 }
 ! 4 unsafe
 struct P { a: u8, b: [3]u8 }
 var g: P
-fn main() { let p = &g
+fn main() { let p = &g as *P
  p[1].a = 1 }
 ! 3 unsafe
 fn main() { var a: [4]u8
- let p = &a[1]
+ let p = &a[1] as *u8
  let s = p[0..2]
  print("{s.len}") }
 ! 2 unsafe
 var g: [3]u8
-fn main() { for p in &g { p[1] = 1 } }
+fn main() { for p in &g { (p as *u8)[1] = 1 } }
 ! 3 range
 var g: [3][4]u8
 fn main() { let p = &g[1]
@@ -103,3 +104,109 @@ fn main() { let p = &mut g[1]
  p[2] = 9
  let l = p[1..]
  print("{g[1][2]} {l.len}") }
+# 26.4 引数の参照を、名前を変えても、何かに入れても、しまわない
+! 4 escape
+struct F { n: u8 }
+var k: Option<&F>
+fn g(x: &F) { let y = x
+ k = Some(y) }
+fn main() { let f = F(1)
+ g(&f) }
+! 4 escape
+struct F { n: u8 }
+var k: Option<&mut F>
+fn g(x: &mut F) { let n = 1
+ k = Some(x) }
+fn main() { var f = F(1)
+ g(&mut f) }
+! 3 escape
+struct F { n: u8 }
+struct S { r: &F }
+fn g(s: &mut S, x: &F) { s.r = x }
+var h: F
+fn main() { let f = F(1)
+ var s = S(&h)
+ g(&mut s, &f) }
+! 2 escape
+struct F { n: u8 }
+fn g(l: &mut [..4]&F, x: &F) { let _ = l.push(x) }
+fn main() { }
+! 2 escape
+struct F { n: u8 }
+fn g(l: &mut Option<&F>, x: &F) { let o = replace(l, Some(x)) }
+fn main() { }
+! 5 escape
+struct F { n: u8 }
+var k: Option<&F>
+fn run(f: &fn(&F)) { let a = F(1)
+ f(&a) }
+fn main() { run(|x| { k = Some(x) }) }
+# 26.4 引数の参照は返せる。返したものは、元を見ている
+! 6 borrow
+struct F { n: u8 }
+fn g(x: &F) -> &F { return x }
+fn main() { var f = F(1)
+ let r = g(&f)
+ print("{r.n}")
+ f.n = 2
+ print("{r.n}") }
+! 5 borrow
+struct F { n: u8 }
+fn g(x: &F) -> Option<&F> { return Some(x) }
+fn main() { var f = F(1)
+ let r = g(&f)
+ f.n = 2
+ if let Some(q) = r { print("{q.n}") } }
+= 1 1
+struct F { n: u8 }
+fn g(x: &F) -> &F { let y = x
+ return y }
+fn main() { let f = F(1)
+ print("{g(&f).n} {f.n}") }
+# 13.10 if と while の条件では、所有する値を名前のないまま残せない
+! 7 unnamed
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ print("d{n} ") }
+fn pair() -> (F, u8) { return (F(2), 5) }
+fn open() -> Option<F> { return Some(F(3)) }
+fn main() {
+ if pair().1 == 5 { print("in") } }
+! 7 unnamed
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ print("d{n} ") }
+fn pair() -> (F, u8) { return (F(2), 5) }
+fn open() -> Option<F> { return Some(F(3)) }
+fn main() {
+ while true && pair().1 != 5 { print("in") } }
+! 7 unnamed
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ print("d{n} ") }
+fn open() -> Option<F> { return Some(F(3)) }
+fn main() {
+ print("a")
+ if let Some(_) = open() { print("in") } }
+! 7 unnamed
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ print("d{n} ") }
+fn open() -> Result<u8, F> { return Err(F(3)) }
+fn main() {
+ print("a")
+ if let Ok(n) = open() { print("in {n}") } }
+! 5 unnamed
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ print("d{n} ") }
+fn main() { let t = (F(1), 2)
+ let (_, k) = t
+ print("{k}") }
+= m d3 in d1
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ print("d{n} ") }
+fn open(n: u8) -> Option<F> { return Some(F(n)) }
+fn main() { match open(3) { Some(_) => print("m "), None => {} }
+ if let Some(f) = open(1) { print("in ") } }

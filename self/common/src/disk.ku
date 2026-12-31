@@ -12,20 +12,20 @@ pub fn create(name: []u8) -> Option<os.File> {
 }
 // How much came; 0 at the end.
 pub fn read(file: &mut Option<os.File>, to: []mut u8) -> usize {
-    let Some(ref f) = file else { return 0 }
-    let Ok(n) = os.read(&f, to) else { return 0 }
+    let Some(ref f) = file.* else { return 0 }
+    let Ok(n) = os.read(f, to) else { return 0 }
     return n
 }
 pub fn write(file: &mut Option<os.File>, s: []u8) -> Result<usize, u8> {
-    let Some(ref f) = file else { return Err(os.ENOENT) }
-    return os.write(&f, s)
+    let Some(ref f) = file.* else { return Err(os.ENOENT) }
+    return os.write(f, s)
 }
 pub fn send(file: &mut Option<os.File>, s: []u8) {
-    if let Ok(n) = write(&mut file, s) { if n == s.len { return } }
+    if let Ok(n) = write(file, s) { if n == s.len { return } }
     say.bad("cannot write; the disk may be full")
 }
 // To the place `at`, counted from `from`.
 pub fn go(file: &mut Option<os.File>, from: u32, at: u16) {
-    let Some(ref f) = file else { return }
-    let _ = os.lseek(&f, i32(from + u32(at)), os.SEEK_SET)
+    let Some(ref f) = file.* else { return }
+    let _ = os.lseek(f, i32(from + u32(at)), os.SEEK_SET)
 }

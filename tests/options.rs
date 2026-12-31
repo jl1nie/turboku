@@ -2,6 +2,8 @@
 use ku::codegen::{Inline, Options};
 use ku::fuzix::World;
 use ku::project;
+#[path = "common/all.rs"]
+mod all;
 #[path = "common/options.rs"]
 mod options;
 #[allow(dead_code)]
@@ -21,23 +23,23 @@ fn run(name: &str, src: &str) -> Vec<String> {
 }
 #[test]
 fn samples() {
-    for (n, src, want) in options::samples() {
+    all::each(options::samples(), |(n, src, want)| {
         if std::env::var("KU_WANT").is_ok() {
             let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("tests/options/{n}.want"));
             std::fs::write(p, &run(&n, &src)[0]).unwrap();
-            continue;
+            return;
         }
         for got in run(&n, &src) {
             assert_eq!(got, want, "{n}")
         }
-    }
+    });
 }
 #[test]
 fn mistakes() {
-    for (b, ret, why) in options::WRONG {
+    all::each(options::WRONG, |(b, ret, why)| {
         let e = ku::front_for(&options::wrong(b, ret), project::target("fuzix").unwrap()).err().unwrap_or_else(|| panic!("accepted: {b}")).msg;
         assert!(e.contains(why), "{e}\n{b}")
-    }
+    });
 }
 fn random(count: &str, many: u64, make: fn(u64) -> (String, String)) {
     let env = |n: &str, d: u64| std::env::var(n).ok().and_then(|v| v.parse().ok()).unwrap_or(d);

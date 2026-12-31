@@ -1,6 +1,5 @@
 // What names mean: symbols lie one behind the other from the start of the memory, each with only
 // what it needs.
-unsafe
 use lex
 use spot
 use token
@@ -51,8 +50,8 @@ pub fn place(s: Shared<sy.Sym>) -> u16 {
     let at = number(s)
     var it = near
     var n = far
-    if it > at || it < spot.all.files[f].syms {
-        it = spot.all.files[f].syms
+    if unsafe { it > at || it < spot.all.files[f].syms } {
+        unsafe { it = spot.all.files[f].syms }
         n = 0
     }
     while it != at {
@@ -71,12 +70,12 @@ pub fn place(s: Shared<sy.Sym>) -> u16 {
 }
 
 // None in this file yet.
-pub fn none(f: u8) { spot.all.files[f + 1].syms = end() }
+pub fn none(f: u8) { unsafe { spot.all.files[f + 1].syms = end() } }
 pub fn find(f: u8, n: u16) -> Option<Shared<sy.Sym>> {
-    let last = spot.all.files[f + 1].syms
+    let last = unsafe { spot.all.files[f + 1].syms }
     let low = u8(n)
     let above = u8(n >> 8)
-    var at = spot.all.files[f].syms
+    var at = unsafe { spot.all.files[f].syms }
     while at != last {
         let s = sy.of(at)
         if s.low == low && s.what & sy.ABOVE == above { return Some(s) }
@@ -127,8 +126,8 @@ pub fn known(n: u16) -> Option<Shared<sy.Sym>> {
 // All of a file is wanted.
 pub fn wanted(f: u8) {
     let files = spot.all.files
-    var n = files[f].syms
-    while n != files[f + 1].syms {
+    var n = unsafe { files[f].syms }
+    while unsafe { n != files[f + 1].syms } {
         let s = sy.of(n)
         if s.what & sy.KIND < sy.CONST && s.flags & sy.EXT == 0 { sy.use_(s) }
         n = after(n)
@@ -139,10 +138,10 @@ pub fn wanted(f: u8) {
 const TWICE: u8 = 128
 // The file of that name, if it is used here.
 pub fn file_of(n: u16) -> u8 {
-    var m = spot.all.files[spot.file].uses
+    var m = unsafe { spot.all.files[spot.file].uses }
     var f: u8 = 0
     while m != 0 {
-        if m & 1 != 0 && spot.all.files[f].name == n { return f }
+        if unsafe { m & 1 != 0 && spot.all.files[f].name == n } { return f }
         m >>= 1
         f += 1
     }
@@ -192,7 +191,7 @@ pub fn start() {
     sy.fresh(sy.U16, 0, 0, 1)
     spot.all.first = end()
     spot.all.most = 0
-    spot.all.files[0].syms = spot.all.first
+    unsafe { spot.all.files[0].syms = spot.all.first }
     none(0)
     for i in 0..7 {
         add(token.TYPES + i, sy.TYPE, sy.READY | sy.PUB).ty = u8(i) + sy.BOOL

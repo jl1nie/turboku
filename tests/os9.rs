@@ -48,14 +48,13 @@ seek:   pshs u
         fcb $88
         puls u,pc
 ";
-const LOW: &str = "unsafe
-extern fn open(name: *u8, how: u8) -> Result<u8, u8>
-extern fn read(path: u8, to: *u8, n: usize) -> Result<usize, u8>
-extern fn seek(path: u8, at: u32)
-extern fn close(path: u8)
+const LOW: &str = "unsafe extern fn open(name: *u8, how: u8) -> Result<u8, u8>
+unsafe extern fn read(path: u8, to: *u8, n: usize) -> Result<usize, u8>
+unsafe extern safe fn seek(path: u8, at: u32)
+unsafe extern safe fn close(path: u8)
 pub own struct File { path: u8 } drop end
-pub fn start(name: *u8) -> Result<File, u8> { match open(name, 1) { Ok(p) => return Ok(File(p)), Err(e) => return Err(e) } }
-pub fn get(f: &File, to: []mut u8) -> Result<usize, u8> { return read(f.path, &to[0], to.len) }
+pub fn start(name: []u8) -> Result<File, u8> { match unsafe { open(&name[0] as *u8, 1) } { Ok(p) => return Ok(File(p)), Err(e) => return Err(e) } }
+pub fn get(f: &File, to: []mut u8) -> Result<usize, u8> { return unsafe { read(f.path, &to[0] as *u8, to.len) } }
 pub fn go(f: &File, at: u32) { seek(f.path, at) }
 pub fn end(f: File) { let File(p) = f
  close(p) }
@@ -69,7 +68,7 @@ fn f() -> u16 {
     match low.start(\"data\") {
         Ok(f) => {
             low.go(&f, 0x10002)
-            loop { match low.get(&f, &buf) {
+            loop { match low.get(&f, &mut buf) {
                 Ok(k) => { if k == 0 { break }
                     n += u16(k) * 1000 + u16(buf[0]) }
                 Err(_) => n += 1

@@ -388,7 +388,7 @@ impl G {
         self.ret = ret;
         let mut p = String::new();
         for (i, t) in params.iter().enumerate() {
-            write!(p, "{}p{i}: {t}", if i > 0 { ", " } else { "" }).unwrap();
+            write!(p, "{}mut p{i}: {t}", if i > 0 { ", " } else { "" }).unwrap();
             self.v.push(Var { n: format!("p{i}"), t, mutable: true, small: false })
         }
         self.line(&format!("fn {name}({p}) -> {ret} {{"));

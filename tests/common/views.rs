@@ -4,9 +4,9 @@ fn put(to: []mut u8, c: u8) { to[0] = c }
 fn tail(s: []u8) -> []u8 { return s[1..] }
 fn part(a: []u8, b: []mut u8) -> []u8 from b { return b[..2] }
 fn fill(b: &mut [8]u8) { b[0] = 1 }
-fn swap(a: &mut u8, b: &mut u8) { let t = a
- a = b
- b = t }
+fn swap(a: &mut u8, b: &mut u8) { let t = a.*
+ a.* = b.*
+ b.* = t }
 struct Box { s: []u8, n: u8 }
 fn boxed(s: []u8) -> Box { return Box(s, 1) }
 var g: [8]u8
@@ -184,7 +184,7 @@ fn main() { var a: [3]u8
  f(&a) }"#, "only a view to read"),
     ("let array to write", r#"!let t: [3]u8 = [1, 2, 3]
 fn main() { put(&mut t, 1) }"#, "does not change"),
-    ("text to write", r#"put("abc", 1)"#, "only a view to read"),
+    ("text to write", r#"put("abc", 1)"#, "write &mut in front"),
     ("return of a buffer", r#"!fn temp(w: []u8, to: []mut u8) -> []u8 from to { return format(to, "{w}") }
 fn name() -> []u8 {
  var buf: [20]u8
@@ -203,10 +203,10 @@ fn main() { assert(at(2) == 'c' && "xyz"[0] == 'x') }"#, ""),
     ("letter behind a text", r#"let c = "abc"[3]
  assert(c == 0)"#, "outside the"),
     ("change of a letter", r#""abc"[1] = 5"#, "only a view to read"),
-    ("letter lent to change", r#"!fn set(x: &mut u8) { x = 3 }
+    ("letter lent to change", r#"!fn set(x: &mut u8) { x.* = 3 }
 fn main() { set(&mut "abc"[1]) }"#, "only a view to read"),
-    ("letter behind a pointer", r#"let p = "abc"
- assert(p[1] == 'b')"#, "begins with unsafe"),
+    ("letter behind a pointer", r#"let p = &"abc"[0] as *u8
+ assert(p[1] == 'b')"#, "only used in unsafe"),
     ("from missing", r#"!fn temp(w: []u8, to: []u8) -> []u8 { return w }
 fn main() { var b: [4]u8
  use_(temp("x", &b)) }"#, "has to say into which"),
@@ -228,7 +228,7 @@ fn main() { var x = Box("a", 1)
  calm()
  use_(x)"#, ""),
     ("raw write", r#"let p = 0x1234 as *u8
- p[0] = 1"#, "begins with unsafe"),
+ p[0] = 1"#, "only used in unsafe"),
     ("closure reads", r#"var a: [8]u8
  var b: [8]u8
 let x = a[..3]
@@ -283,16 +283,18 @@ let o: Option<[]u8> = Some(a[..2])
  if let Some(x) = o { use_(x) }
  a[0] = 1"#, ""),
     ("read under a pointer that writes", r#"var a: [8]u8
- for p in &mut a { p.* = a[0] }
+ let x = a[0]
+ for p in &mut a { p.* = x }
  let q = &mut a[1]
- q.* = a[2]
+ q.* = x
  a[1] = 3
  print("{q.*}")"#, "is used later"),
     ("read under a pointer that writes, done", r#"var a: [8]u8
- for p in &mut a { p.* = a[0] }
+ let x = a[0]
+ for p in &mut a { p.* = x }
  let q = &mut a[1]
- q.* = a[2]
- print("{a[1]}{q.*}")"#, ""),
+ q.* = x
+ print("{q.*}{a[1]}")"#, ""),
     ("the global gets another one", r#"!fn other() -> u16 { kept = "xyz"
  return 0 }
 fn both(s: []u8, n: u16) -> usize { return s.len * 10 + usize(n) }
@@ -317,7 +319,7 @@ fn go(g: &fn()) { g() }
 fn on(g: &fn()) { go(&g) }
 fn off() { h.t = Off }
 fn main() { if let On(ref mut n) = h.t { go(|| { h.t = Off })
-  n = 1 } }"#, "is used later"),
+  n.* = 1 } }"#, "is used later"),
     ("closure handed on changes it", r#"!enum Turn { Off, On(u16) }
 struct Has { t: Turn, n: u16 }
 var h: Has
@@ -326,7 +328,7 @@ fn go(g: &fn()) { g() }
 fn on(g: &fn()) { go(&g) }
 fn off() { h.t = Off }
 fn main() { if let On(ref mut n) = h.t { on(|| { h.t = Off })
-  n = 1 } }"#, "is used later"),
+  n.* = 1 } }"#, "is used later"),
     ("closure calls what changes it", r#"!enum Turn { Off, On(u16) }
 struct Has { t: Turn, n: u16 }
 var h: Has
@@ -335,7 +337,7 @@ fn go(g: &fn()) { g() }
 fn on(g: &fn()) { go(&g) }
 fn off() { h.t = Off }
 fn main() { if let On(ref mut n) = h.t { go(|| { off() })
-  n = 1 } }"#, "is used later"),
+  n.* = 1 } }"#, "is used later"),
     ("function for a call changes it", r#"!enum Turn { Off, On(u16) }
 struct Has { t: Turn, n: u16 }
 var h: Has
@@ -344,7 +346,7 @@ fn go(g: &fn()) { g() }
 fn on(g: &fn()) { go(&g) }
 fn off() { h.t = Off }
 fn main() { if let On(ref mut n) = h.t { go(&off)
-  n = 1 } }"#, "is used later"),
+  n.* = 1 } }"#, "is used later"),
     ("closure in what is called", r#"!enum Turn { Off, On(u16) }
 struct Has { t: Turn, n: u16 }
 var h: Has
@@ -354,7 +356,7 @@ fn on(g: &fn()) { go(&g) }
 fn off() { h.t = Off }
 fn both() { go(|| { h.t = Off }) }
 fn main() { if let On(ref mut n) = h.t { both()
-  n = 1 } }"#, "is used later"),
+  n.* = 1 } }"#, "is used later"),
     ("closure changes something else", r#"!enum Turn { Off, On(u16) }
 struct Has { t: Turn, n: u16 }
 var h: Has
@@ -363,7 +365,7 @@ fn go(g: &fn()) { g() }
 fn on(g: &fn()) { go(&g) }
 fn off() { h.t = Off }
 fn main() { if let On(ref mut n) = h.t { go(|| { k = 2 })
-  n = 1 } }"#, ""),
+  n.* = 1 } }"#, ""),
     ("another closure changes it", r#"!enum Turn { Off, On(u16) }
 struct Has { t: Turn, n: u16 }
 var h: Has
@@ -373,7 +375,7 @@ fn on(g: &fn()) { go(&g) }
 fn off() { h.t = Off }
 fn both() { go(|| { h.t = Off }) }
 fn main() { if let On(ref mut n) = h.t { go(|| { k = 2 })
-  n = 1 }
+  n.* = 1 }
  both() }"#, ""),
     ("closure beside what it changes", r#"!enum Turn { Off, On(u16) }
 struct Has { t: Turn, n: u16 }
@@ -382,9 +384,9 @@ var k: u16
 fn go(g: &fn()) { g() }
 fn on(g: &fn()) { go(&g) }
 fn off() { h.t = Off }
-fn piece(t: &mut Turn, g: &fn()) { if let On(ref mut n) = t { g()
-  n = 1 } }
-fn main() { piece(&mut h.t, || { h.t = Off }) }"#, "another kind"),
+fn piece(t: &mut Turn, g: &fn()) { if let On(ref mut n) = t.* { g()
+  n.* = 1 } }
+fn main() { piece(&mut h.t, || { h.t = Off }) }"#, "is used by what is lent to it"),
     ("slice while a closure writes", r#"!var a: [8]u8
 fn go(g: &fn()) { g() }
 fn main() { let s = a[..2]
@@ -403,7 +405,7 @@ fn look(n: u16) { if n == 9 { stop_() } }
 fn main() { back = Some(off)
  h.t = On(1)
  if let On(ref mut n) = h.t { look(1)
-  n = 2 } }"#, ""),
+  n.* = 2 } }"#, ""),
     ("one that comes back changes it", r#"!enum Turn { Off, On(u16) }
 struct Has { t: Turn, n: u16 }
 var h: Has
@@ -414,7 +416,7 @@ fn look(n: u16) { if n == 9 { stop_() } }
 fn main() { back = Some(off)
  h.t = On(1)
  if let On(ref mut n) = h.t { look(1)
-  n = 2 } }"#, "is used later"),
+  n.* = 2 } }"#, "is used later"),
     ("a closure that never comes back", r#"!enum Turn { Off, On(u16) }
 struct Has { t: Turn, n: u16 }
 var h: Has
@@ -425,7 +427,7 @@ fn off() -> ! {
 fn go(g: &fn()) { g() }
 fn main() { h.t = On(1)
  if let On(ref mut n) = h.t { go(|| { off() })
-  n = 2 } }"#, ""),
+  n.* = 2 } }"#, ""),
 ];
 pub fn program(body: &str) -> String {
     match body.strip_prefix('!') {

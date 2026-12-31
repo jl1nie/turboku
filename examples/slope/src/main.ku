@@ -9,7 +9,7 @@ enum Ex {
     X
     Sum(Shared<Ex>, Shared<Ex>)
     Mul(Shared<Ex>, Shared<Ex>)
-} new trees.take
+} new unsafe trees.take
 
 // ---- from a text ----
 struct Text { rest: []u8 }
@@ -20,28 +20,28 @@ fn next(t: &Text) -> u8 {
 fn skip(t: &mut Text) { t.rest = t.rest[1..] }
 // A digit, x, or a sum in brackets.
 fn atom(t: &mut Text) -> Shared<Ex> {
-    let c = next(&t)
+    let c = next(t)
     if c == 0 { panic("something is missing") }
-    skip(&mut t)
+    skip(t)
     if c == 'x' { return new X }
     if c != '(' { return new Num(u16(c - '0')) }
-    let e = sum(&mut t)
-    skip(&mut t)
+    let e = sum(t)
+    skip(t)
     return e
 }
 fn product(t: &mut Text) -> Shared<Ex> {
-    var e = atom(&mut t)
-    while next(&t) == '*' {
-        skip(&mut t)
-        e = new Mul(e, atom(&mut t))
+    var e = atom(t)
+    while next(t) == '*' {
+        skip(t)
+        e = new Mul(e, atom(t))
     }
     return e
 }
 fn sum(t: &mut Text) -> Shared<Ex> {
-    var e = product(&mut t)
-    while next(&t) == '+' {
-        skip(&mut t)
-        e = new Sum(e, product(&mut t))
+    var e = product(t)
+    while next(t) == '+' {
+        skip(t)
+        e = new Sum(e, product(t))
     }
     return e
 }

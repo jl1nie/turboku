@@ -92,13 +92,13 @@ fn closures_work() {
     t("var s = 0\n let k = 2\n times(2, |i| { var u = i\n times(2, |j| times(2, |m| { u += j + k\n s += u + m })) })\n return s", 54);
     // Parameters are caught too: numbers, structs, lent things and lent functions.
     t("return g(3, P(1, 2, 3)) }\nfn g(mut n: u16, mut p: P) -> u16 { times(2, |i| { n += p.c\n p.a += i })\n return n * 10 + p.a", 92);
-    t("var a = 5\n h(&mut a)\n return a }\nfn h(x: &mut u16) { times(3, |i| { x += i })", 8);
+    t("var a = 5\n h(&mut a)\n return a }\nfn h(x: &mut u16) { times(3, |i| { x.* += i })", 8);
     t("return j(&inc) }\nfn j(g: &fn(u16) -> u16) -> u16 { var s = 0\n times(3, |i| { s += g(i) })\n return s", 6);
     // Loop variables.
     t("var s = 0\n for i in 0..3 { times(2, |j| { s += i * j + i }) }\n return s", 9);
     // Owned values: lent inside, taken as parameters.
     t("var a = open(4)\n var s = 0\n times(2, |i| { s += read(&mut a) })\n close(a)\n return s * 10 + log", 114);
-    t("give(|x| close(x))\n return with(|x| read(&mut x) + read(&mut x)) * 10 + log", 98);
+    t("give(|x| close(x))\n return with(|x| read(x) + read(x)) * 10 + log", 98);
 }
 #[test]
 fn mistakes_with_functions() {

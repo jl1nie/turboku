@@ -101,7 +101,7 @@ fn main(args: [][]u8) -> u8 {
     let next_ = 5 + usize(whole) / 2
     mem.settle()
     oops.caught = true
-    catch.keep(&catch.place)
+    catch.keep(&catch.place as *u16)
     if sy.more {
         at = hand
         let s = sy.of(at)

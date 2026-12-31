@@ -121,12 +121,12 @@ pub fn add(l: &mut List, n: Shared<fr.St>) {
     l.last = Some(n)
 }
 // A variable gets its first value, or something gets another one.
-pub fn starts(l: &mut List, v: Shared<fr.Node>, e: Shared<fr.Node>) { add(&mut l, init(v, e)) }
-pub fn sets(l: &mut List, v: Shared<fr.Node>, e: Shared<fr.Node>) { add(&mut l, set(v, e)) }
+pub fn starts(l: &mut List, v: Shared<fr.Node>, e: Shared<fr.Node>) { add(l, init(v, e)) }
+pub fn sets(l: &mut List, v: Shared<fr.Node>, e: Shared<fr.Node>) { add(l, set(v, e)) }
 // Any number of statements.
 pub fn join(l: &mut List, n: Option<Shared<fr.St>>) {
     for s in n.follow(|s| s.next) {
-        add(&mut l, s)
+        add(l, s)
     }
 }
 pub fn item(l: &mut Items, e: Shared<fr.Node>) {
@@ -304,26 +304,26 @@ pub fn simple(n: Shared<fr.Node>) -> bool {
     return n.op == fr.LOCAL || n.op == fr.GLOB || n.op == fr.CONST || n.op == fr.DEREF && (n.a.op == fr.LOCAL || n.a.op == fr.CONST || n.a.op == fr.OFF && n.a.a.op == fr.LOCAL)
 }
 // In a new variable. For a slice to write through that is only another way to look at it.
-pub fn kept(n: Shared<fr.Node>, out: &mut List) -> Shared<fr.Node> { return keep(n, &mut out, is_place(n) && sy.has(n.ty, sy.SOLO)) }
+pub fn kept(n: Shared<fr.Node>, out: &mut List) -> Shared<fr.Node> { return keep(n, out, is_place(n) && sy.has(n.ty, sy.SOLO)) }
 // The same for what goes on from there.
-pub fn given(n: Shared<fr.Node>, out: &mut List) -> Shared<fr.Node> { return keep(n, &mut out, false) }
+pub fn given(n: Shared<fr.Node>, out: &mut List) -> Shared<fr.Node> { return keep(n, out, false) }
 fn keep(n: Shared<fr.Node>, out: &mut List, looks: bool) -> Shared<fr.Node> {
     mem.deep()
     firm(n)
     let v = fr.local(fresh(n.ty, 0))
-    if looks { bind(&mut out, v, n) } else { starts(&mut out, v, n) }
+    if looks { bind(out, v, n) } else { starts(out, v, n) }
     return v
 }
 // The same value for more than one use; statements go to `out`.
 pub fn once(n: Shared<fr.Node>, out: &mut List) -> Shared<fr.Node> {
     if n.op == fr.CONST || n.op == fr.LOCAL && fr.as_var(n.a).flags & (fr.VMUT | fr.VADDR) == 0 { return n }
-    return kept(n, &mut out)
+    return kept(n, out)
 }
 pub fn place_once(n: Shared<fr.Node>, out: &mut List) -> Shared<fr.Node> {
     if simple(n) { return n }
-    if !is_place(n) { return kept(n, &mut out) }
+    if !is_place(n) { return kept(n, out) }
     let v = fresh(kinds.ptr(n.ty), 0)
-    starts(&mut out, fr.local(v), address(n))
+    starts(out, fr.local(v), address(n))
     return fr.one(fr.DEREF, n.ty, fr.local(v))
 }
 fn refuse(v: Shared<fr.Var>, t: u8) -> ! {
@@ -351,7 +351,7 @@ pub fn apart(l: &mut List, e: Shared<fr.Node>) {
     if (spot.all.owners || sy.owns) && let Some(v) = variable_of(e) {
         let s = does(fr.APART, v)
         s.val = u8(unnamed)
-        add(&mut l, s)
+        add(l, s)
     }
     unnamed = false
 }
@@ -361,7 +361,7 @@ pub fn leaves(e: Shared<fr.Node>, place: bool) { if place && variable_of(e) == N
 pub fn stay(l: &mut List, old: Option<Shared<fr.Var>>) {
     var rest = fr.fun.vars
     while let Some(v) = rest && rest != old {
-        if v.name != 0 && (v.flags & fr.VADDR != 0 || sy.owns && (v.lo == 2 || sy.k(v.ty) == sy.ANY || sy.moves(v.ty))) { add(&mut l, does(fr.OVER, fr.local(v))) }
+        if v.name != 0 && (v.flags & fr.VADDR != 0 || sy.owns && (v.lo == 2 || sy.k(v.ty) == sy.ANY || sy.moves(v.ty))) { add(l, does(fr.OVER, fr.local(v))) }
         rest = v.next
     }
     fr.fun.vars = old
@@ -437,7 +437,7 @@ pub fn looping(b: Option<Shared<fr.St>>) -> Shared<fr.Loop> {
 pub fn bind(l: &mut List, v: Shared<fr.Node>, e: Shared<fr.Node>) {
     let i = init(v, e)
     i.val = 1
-    add(&mut l, i)
+    add(l, i)
 }
 pub var chained: bool
 pub fn word(n: u16) -> Shared<fr.Node> { return fr.constant(sy.USIZE, n) }

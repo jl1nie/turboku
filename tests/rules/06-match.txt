@@ -112,9 +112,9 @@ let Some(x) = o else { }
 # 6.6 while let
 = 321
 fn next(n: &mut u8) -> Option<u8> {
-    if n == 0 { return None }
-    n -= 1
-    return Some(n + 1)
+    if n.* == 0 { return None }
+    n.* -= 1
+    return Some(n.* + 1)
 }
 fn main() {
     var n: u8 = 3
@@ -134,21 +134,21 @@ var g: S
 fn main() {
     g = N(5)
     match g {
-        N(ref mut n) => n += 1
+        N(ref mut n) => n.* += 1
         _ => {}
     }
     if let N(n) = g { print("{n} ") }
     var s = R(1, 2)
     match s {
         R(ref mut a, ref mut b) => {
-            a = 4
-            b = b * 3
-            a = 6
+            a.* = 4
+            b.* = b.* * 3
+            a.* = 6
         }
         _ => {}
     }
     if let R(a, _) = s { print("{a} ") }
-    if let R(_, ref mut b) = s { b += 3 }
+    if let R(_, ref mut b) = s { b.* += 3 }
     let R(_, ref b) = s else { return }
     print("{b}")
 }
@@ -157,7 +157,7 @@ fn main() {
 enum B { Empty, Full([40]u8, u8) }
 fn sum(a: &[40]u8) -> u8 {
     var t: u8 = 0
-    for x in a { t += x }
+    for x in a.* { t += x }
     return t
 }
 fn main() {
@@ -165,7 +165,7 @@ fn main() {
     for i in 0..40 { a[i] = 1 }
     var b = Full(a, 7)
     match b {
-        Full(ref a, ref n) => print("{n} {sum(&a)} ")
+        Full(ref a, ref n) => print("{n} {sum(a)} ")
         Empty => {}
     }
     if let Full(ref mut a, _) = b { a[5] = 3 }
@@ -177,8 +177,8 @@ fn main() {
     var o: Option<u8> = Some(0)
     while let Some(ref mut n) = o {
         print("{n}")
-        n += 1
-        if n == 3 { break }
+        n.* += 1
+        if n.* == 3 { break }
     }
     let Some(ref n) = o else { return }
     print(" {n}")
@@ -187,11 +187,11 @@ fn main() {
 = 5 6
 fn main() {
     var o: Option<u16> = Some(5)
-    if let Some(ref mut n) = o && n == 5 {
+    if let Some(ref mut n) = o && n.* == 5 {
         print("{n} ")
-        n = 6
+        n.* = 6
     }
-    if let Some(ref n) = o && n == 6 { print("{n}") }
+    if let Some(ref n) = o && n.* == 6 { print("{n}") }
 }
 # 6.8 小さい enum でも元が変わる
 = 3 true
@@ -199,14 +199,14 @@ enum E { A(u8), B(bool) }
 fn main() {
     var e = A(1)
     match e {
-        A(ref mut n) => n = 3
+        A(ref mut n) => n.* = 3
         B(_) => {}
     }
     if let A(n) = e { print("{n} ") }
     e = B(false)
     match e {
         A(_) => {}
-        B(ref mut b) => b = !b
+        B(ref mut b) => b.* = !b.*
     }
     if let B(b) = e { print("{b}") }
 }
@@ -221,7 +221,7 @@ fn main() {
     var p: [4]Node
     for i in 0..4 { p[i] = Node(i, Some(i as u16)) }
     match p[at(1)].is {
-        Some(ref mut n) => n += 7
+        Some(ref mut n) => n.* += 7
         None => {}
     }
     if let Some(n) = p[2].is { print("{n} ") }
@@ -229,14 +229,14 @@ fn main() {
 }
 # 6.8 関数に貸せる
 = 11
-fn more(n: &mut u8) { n += 1 }
+fn more(n: &mut u8) { n.* += 1 }
 fn twice(n: &mut u8) {
-    more(&mut n)
-    more(&mut n)
+    more(n)
+    more(n)
 }
 fn main() {
     var o: Option<u8> = Some(9)
-    if let Some(ref mut n) = o { twice(&mut n) }
+    if let Some(ref mut n) = o { twice(n) }
     if let Some(n) = o { print("{n}") }
 }
 # 6.8 中の enum をさらに調べる
@@ -247,12 +247,12 @@ fn main() {
     var o = X(P(1, 2), 3)
     match o {
         X(ref mut i, ref mut k) => {
-            match i {
+            match i.* {
                 P(ref mut a, ref mut b) => {
-                    a = 5
-                    b = 3
-                    k = 4
-                    a = a + b
+                    a.* = 5
+                    b.* = 3
+                    k.* = 4
+                    a.* = a.* + b.*
                 }
                 Q => {}
             }
@@ -274,7 +274,7 @@ if let Some(ref n) = o {
 }
 ! 2 constant
 fn f(o: &Option<u8>) {
-    if let Some(ref mut n) = o { n = 2 }
+    if let Some(ref mut n) = o.* { n = 2 }
 }
 fn main() { let o: Option<u8> = Some(1)
     f(&o) }
@@ -323,7 +323,7 @@ match o {
 var o: Option<u8> = Some(1)
 match o {
     Some(ref mut n) => {
-        n = 2
+        n.* = 2
         o = None
     }
     None => {}
@@ -336,15 +336,15 @@ fn clear() -> u8 {
     return 1
 }
 fn main() {
-    if let Some(ref mut n) = o { n = n + clear() + n }
+    if let Some(ref mut n) = o { n.* = n.* + clear() + n.* }
 }
 ! 5 borrow
 enum E { A(u8), P(*u8) }
 fn main() {
     var e = A(1)
     if let A(ref mut a) = e && let A(ref mut b) = e {
-        b = 2
-        a = 3
+        b.* = 2
+        a.* = 3
     }
 }
 ! 7 borrow
@@ -353,9 +353,9 @@ enum Out { X(In), Y }
 fn main() {
     var o = X(P(1))
     if let X(ref mut i) = o {
-        if let P(ref mut a) = i {
-            i = Q
-            a = 2
+        if let P(ref mut a) = i.* {
+            i.* = Q
+            a.* = 2
         }
     }
 }
@@ -371,7 +371,7 @@ fn main() { print("{f()}") }
 = abcd
 enum B { E, F([4]u8) }
 fn f(b: &B) -> []u8 {
-    if let F(ref a) = b { return a[..] }
+    if let F(ref a) = b.* { return a[..] }
     return "x"
 }
 fn main() {
@@ -390,7 +390,7 @@ fn f() { var a: [4]u8
 fn f(o: &mut Option<[]u8>) {
     var a: [4]u8
     a[0] = 1
-    match o {
+    match o.* {
         Some(ref mut s) => {
             s = a[..]
         }
@@ -410,12 +410,12 @@ fn main() {
     l.push(S("ab"))
     for i in 0..l.len {
         match l[i] {
-            N(ref mut n) => n = n * 2
-            S(ref mut s) => s = "xyz"
+            N(ref mut n) => n.* = n.* * 2
+            S(ref mut s) => s.* = "xyz"
         }
     }
     for p in &mut l {
-        match p {
+        match p.* {
             N(n) => p.* = N(n + 1)
             S(s) => print("{s} {s.len} ")
         }
@@ -427,15 +427,15 @@ struct S { o: Option<u8>, k: u8 }
 fn main() { var a: [3]S
  for i in 0..3 { a[i] = S(Some(i), 1) }
  for p in &mut a { if let Some(ref mut n) = p.o { p.k += 2
-   n += p.k } }
+   n.* += p.k } }
  for p in &a { if let Some(ref n) = p.o { print("{n}{p.k} ") } } }
 = 4 5 2.....
 fn inc(x: u8) -> u8 { return x + 1 }
 fn main() { var o: Option<fn(u8) -> u8> = Some(inc)
- if let Some(ref f) = o { print("{f(3)}") }
+ if let Some(ref f) = o { print("{f.*(3)}") }
  var t: Option<(u8, u16)> = Some((1, 2))
  if let Some(ref mut p) = t { p.0 = 5
-   let (x, y) = p
+   let (x, y) = p.*
    print(" {x} {y}") }
  if let Some(ref p) = t { for i in 0..p.0 { print(".") } } }
 = ok none
@@ -443,12 +443,12 @@ struct N { v: u8 }
 let nn: N = N(7)
 let mm: N = N(8)
 fn main() {
-    var o: Option<*N> = Some(&nn)
-    if let Some(ref mut p) = o { p = &mm }
-    if let Some(ref p) = o && true { let q = p
-      if q == &mm { print("ok ") } }
+    var o: Option<*N> = Some(&nn as *N)
+    if let Some(ref mut p) = o { p.* = &mm as *N }
+    if let Some(ref p) = o && true { let q = p.*
+      if q == &mm as *N { print("ok ") } }
     o = None
-    if let Some(ref mut p) = o { p = &nn } else { print("none") }
+    if let Some(ref mut p) = o { p.* = &nn as *N } else { print("none") }
 }
 = 28 8 6 7
 enum E { N([8]u8), Z }
@@ -459,12 +459,12 @@ fn mk() -> E { var a: [8]u8
  for i in 0..8 { a[i] = i }
  return N(a) }
 fn main() { let e = mk()
- if let N(ref a) = e { print("{total(&a)} {a.len} {a[..3].map(|x| x + 1).sum()}") }
+ if let N(ref a) = e { print("{total(a)} {a.len} {a[..3].map(|x| x + 1).sum()}") }
  match mk() { N(a) => print(" {a[7]}")
   Z => {} } }
 = false true 256
-fn f(o: &mut Option<u16>) -> bool { let Some(ref mut n) = o else { return false }
- n += 1
+fn f(o: &mut Option<u16>) -> bool { let Some(ref mut n) = o.* else { return false }
+ n.* += 1
  return true }
 fn main() { var a: Option<u16> = None
  print("{f(&mut a)} ")
@@ -493,15 +493,15 @@ fn main() {
     for i in 0..4 { a[i] = i }
     var o = X(P(a, 1), P(a, 2))
     if let X(ref mut l, ref mut r) = o {
-        if let P(ref mut u, ref mut n) = l {
+        if let P(ref mut u, ref mut n) = l.* {
             let s = u[1..]
-            if let P(ref mut v, ref mut m) = r {
+            if let P(ref mut v, ref mut m) = r.* {
                 v[0] = 9
-                m = 7
-                n = s[0]
-                r = Q
-                n += s[1]
-                l = P(a, n)
+                m.* = 7
+                n.* = s[0]
+                r.* = Q
+                n.* += s[1]
+                l.* = P(a, n.*)
             }
         }
     }
@@ -515,9 +515,9 @@ fn main() {
     for i in 0..4 { a[i] = i }
     var o = X(P(a, 1), P(a, 2))
     if let X(ref mut l, ref mut r) = o {
-        if let P(ref mut u, _) = r {
+        if let P(ref mut u, _) = r.* {
             let s = u[1..]
-            r = Q
+            r.* = Q
             print("{s[0]}")
         }
     }
@@ -528,7 +528,7 @@ enum E { A(S), B }
 fn main() { var e = A(S(Some(3), 4))
  if let A(ref mut s) = e {
   if let Some(ref mut n) = s.o { s.k = 9
-    n += s.k }
+    n.* += s.k }
   print("{s.k} ")
  }
  if let A(s) = e && let Some(n) = s.o { print("{n}") } }
@@ -538,7 +538,7 @@ enum E { A(S), B }
 fn main() { var e = A(S(Some(3), 4))
  if let A(ref mut s) = e {
   if let Some(ref mut n) = s.o { s.o = None
-    n += s.k }
+    n.* += s.k }
  } }
 = 1 0
 enum X { Num(u16), Neg(u8), Add(u8, u8) }
@@ -551,9 +551,9 @@ fn main() {
     let b = new(Num(4))
     let c = new(Add(a, b))
     match pool[c].is {
-        Add(ref mut l, ref mut r) => { let t = l
-            l = r
-            r = t }
+        Add(ref mut l, ref mut r) => { let t = l.*
+            l.* = r.*
+            r.* = t }
         _ => {}
     }
     if let Add(l, r) = pool[c].is { print("{l} {r}") }
@@ -568,11 +568,11 @@ fn main() {
     let a = new(Num(3))
     let c = new(Neg(a))
     match pool[c].is {
-        Neg(ref mut l) => l = new(Num(5)) + l
+        Neg(ref mut l) => l.* = new(Num(5)) + l.*
         _ => {}
     }
     match pool[c].is {
-        Neg(ref mut l) => l = new(Num(5))
+        Neg(ref mut l) => l.* = new(Num(5))
         _ => {}
     }
 }
@@ -587,8 +587,8 @@ fn main() {
     for i in 0..4 { a[i] = 0 }
     b = F(a, 5)
     if let F(ref mut x, ref mut n) = b {
-        each(|i| { n += i
-            x[i] = n })
+        each(|i| { n.* += i
+            x[i] = n.* })
         print("{n} ")
     }
     if let F(ref x, ref n) = b { print("{x[1]} {x[2]} {n}") }
@@ -597,7 +597,7 @@ fn main() {
 fn each(f: &fn(u8)) { f(1)
  f(2) }
 fn main() { var o: Option<u8> = Some(1)
- each(|i| { if let Some(ref mut n) = o { n += i } })
+ each(|i| { if let Some(ref mut n) = o { n.* += i } })
  if let Some(n) = o { print("{n}") } }
 ! 5 borrow
 fn each(f: &fn(u8)) { f(1) }
@@ -605,7 +605,7 @@ fn main() {
     var o: Option<u8> = Some(1)
     if let Some(ref mut n) = o {
         each(|i| { o = None
-            n += i })
+            n.* += i })
         print("{n}")
     }
 }
@@ -626,7 +626,7 @@ fn main() { f() }
 fn f() {
     var a: [4]u8
     a[0] = 1
-    for p in &mut g { if let S(ref mut s) = p { s = a[..] } }
+    for p in &mut g { if let S(ref mut s) = p.* { s = a[..] } }
 }
 ! 9 inside
 var g: Option<[]u8>
@@ -644,10 +644,10 @@ fn f() {
 var g: Option<*u8>
 fn main() { f() }
 fn f() { var o: Option<u8> = Some(3)
- if let Some(ref n) = o { g = Some(&n) } }
+ if let Some(ref n) = o { g = Some(n as *u8) } }
 # 6.8 関数が変えるときも同じ
 ! 3 borrow
-fn clr(o: &mut Option<u16>) { o = None }
+fn clr(o: &mut Option<u16>) { o.* = None }
 fn main() { var a: Option<u16> = Some(1)
  if let Some(ref n) = a { clr(&mut a)
   print("{n}") } }
@@ -769,7 +769,7 @@ fn f(n: u8, m: u8) -> u8 { match n {
   _ => return 3 } }
 fn main() { print("{f(1, 1)} {f(1, 5)}") }
 # 6 並べたパターンで所有する値に名前を付けるなら、名前の付かない所有する値は、どのバリアントでも同じでなければならない
-! 8 alternatives
+! 8 unnamed
 own struct F { n: u8 } drop end
 fn end(f: F) { let F(n) = f }
 own struct H { s: []mut u8 } drop fin
@@ -779,7 +779,7 @@ fn fin(h: H) { let H(s) = h
 enum E { A(F, H), B(F, u16, u16) }
 fn go(e: E) { match e { A(f, _) | B(f, _, _) => {} } }
 fn main() { go(B(F(2), 0x9000, 1)) }
-! 8 alternatives
+! 8 unnamed
 own struct F { n: u8 } drop end
 fn end(f: F) { let F(n) = f }
 own struct H { s: []mut u8 } drop fin
@@ -789,7 +789,7 @@ fn fin(h: H) { let H(s) = h
 enum E { A(F, H), B(F, u16, u16) }
 fn go(e: E) { match e { B(f, _, _) | A(f, _) => {} } }
 fn main() { go(B(F(2), 0x9000, 1)) }
-! 8 alternatives
+! 8 unnamed
 own struct F { n: u8 } drop end
 fn end(f: F) { let F(n) = f }
 own struct H { s: []mut u8 } drop fin
@@ -799,7 +799,7 @@ fn fin(h: H) { let H(s) = h
 enum E { B(F, u16, u16), A(F, H) }
 fn go(e: E) { match e { A(f, _) | B(f, _, _) => {} } }
 fn main() { go(B(F(2), 0x9000, 1)) }
-! 8 alternatives
+! 8 unnamed
 own struct F { n: u8 } drop end
 fn end(f: F) { let F(n) = f }
 own struct H { s: []mut u8 } drop fin
@@ -809,7 +809,7 @@ fn fin(h: H) { let H(s) = h
 enum E { B(F, u16, u16), A(F, H) }
 fn go(e: E) { match e { B(f, _, _) | A(f, _) => {} } }
 fn main() { go(B(F(2), 0x9000, 1)) }
-= g2 m1 f1 g4 m3 f3 f5 g6 m f7 f8 m f9
+= m1 g2 f1 m3 g4 f3 m f7 f8 m f9 g6 f5
 own struct F { n: u8 } drop end
 fn end(f: F) { let F(n) = f
     print("f{n} ")
@@ -821,19 +821,19 @@ fn eng(g: G) { let G(n) = g
 enum E { A(F, G), B(F, G), C(F, F), D(F, u8) }
 fn go(e: E) {
     match e {
-        A(f, _) | B(f, _) => print("m{f.n} ")
+        A(f, _g) | B(f, _g) => print("m{f.n} ")
         C(_, _) | D(_, _) => print("m ")
     }
 }
 fn main() {
     go(A(F(1), G(2)))
     go(B(F(3), G(4)))
-    let A(_, _) = A(F(5), G(6)) else { return }
+    let A(_f, _g) = A(F(5), G(6)) else { return }
     go(C(F(7), F(8)))
     go(D(F(9), 1))
 }
 # 6 残りの所有する値は、メモリの同じ場所になければならない。前にある値の大きさが違えば、何番目かが同じでも場所は違う
-! 9 alternatives
+! 9 unnamed
 own struct F { n: u8 } drop end
 fn end(f: F) { let F(n) = f }
 own struct H { s: []mut u8 } drop fin
@@ -850,7 +850,7 @@ fn end(f: F) { let F(n) = f
     print("d{n} ")
 }
 enum E { A(F, u16, F), B(F, u8, u8, F) }
-fn go(e: E) { match e { A(f, _, _) | B(f, _, _, _) => {} } }
+fn go(e: E) { match e { A(f, _, g) | B(f, _, _, g) => {} } }
 fn main() {
     go(B(F(2), 1, 1, F(3)))
     go(A(F(4), 5, F(6)))
@@ -878,23 +878,23 @@ fn main() { f3(A) }
 = 4
 use con
 enum Y4 { A, B(u8, bool) }
-fn f3(mut p11: Y4) { match p11 { B(ref mut n, m) => { n = 4
- con.putn(u16(n)) }
+fn f3(mut p11: Y4) { match p11 { B(ref mut n, m) => { n.* = 4
+ con.putn(u16(n.*)) }
  _ => { con.putn(2) } } }
 fn main() { f3(B(3, true)) }
 = 3
 use con
 enum Y4 { A, B(u8, bool) }
-fn f(p: Y4) { if let B(ref n, m) = p { con.putn(u16(n)) } }
+fn f(p: Y4) { if let B(ref n, m) = p { con.putn(u16(n.*)) } }
 fn main() { f(B(3, true)) }
 = 3
 enum E { N(u16), P([]u8) }
-fn f(e: E) -> u16 { if let N(ref n) = e { return n }
+fn f(e: E) -> u16 { if let N(ref n) = e { return n.* }
  return 0 }
 fn main() { print("{f(N(3))}") }
 ! 2 inside
 enum E { N(u16), P([]u8) }
-fn f(e: &E) -> u16 { if let N(ref n) = e { return n }
+fn f(e: &E) -> u16 { if let N(ref n) = e.* { return n }
  return 0 }
 fn main() { let x = N(3)
  print("{f(&x)}") }

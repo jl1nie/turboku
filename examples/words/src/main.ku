@@ -1,4 +1,3 @@
-unsafe
 use con
 use arena
 use names
@@ -11,29 +10,29 @@ var room: [400]u8
 fn show(s: []u8) { for c in s { con.putc(c) } }
 
 fn main() {
-    var table = names.new(&mut heads, arena.new(&mut room))
+    var table = unsafe { names.new(&mut heads, arena.new(&mut room)) }
     for k in keywords {
-        match names.put(&mut table, k) {
-            Some(p) => p.value = 1000
+        match unsafe { names.put(&mut table, k) } {
+            Some(p) => unsafe { p.value = 1000 }
             None => panic("no room for the keywords")
         }
     }
     var order: [..8]*names.Name
     for t in lex.new("let sum = a + b let b = sum + 10") {
         if t.kind != lex.Kind.Word { continue }
-        match names.put(&mut table, t.text) {
+        match unsafe { names.put(&mut table, t.text) } {
             Some(p) => {
-                if p.value == 0 { assert(order.push(p)) }
-                p.value += 1
+                if unsafe { p.value == 0 } { assert(order.push(p)) }
+                unsafe { p.value += 1 }
             }
             None => panic("no room for a name")
         }
     }
     // Keywords started at 1000, so what is below was new.
     for p in order {
-        show(p.text)
+        unsafe { show(p.text) }
         con.putc(' ')
-        con.putn(p.value)
+        unsafe { con.putn(p.value) }
         con.putc('\n')
     }
 }

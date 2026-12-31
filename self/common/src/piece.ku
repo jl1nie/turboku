@@ -11,9 +11,9 @@ pub fn zext(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
 }
 // The constant part of the address of a load or a store stands beside it.
 pub fn place(a: &mut Shared<tree.Ex>, off: &mut u16) {
-    if let Bin(x, y, op) = a && op == tree.ADD && let Int(v) = y {
-        off += v
-        a = x
+    if let Bin(x, y, op) = a.* && op == tree.ADD && let Int(v) = y {
+        off.* += v
+        a.* = x
     }
 }
 // The comparison that says the same with its two sides changed over.

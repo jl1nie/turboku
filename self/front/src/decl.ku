@@ -32,8 +32,8 @@ pub fn several(it: Shared<fr.Node>, l: &mut make.Items) -> u8 {
     mem.deep()
     let e = make.written(it)
     make.firm(e)
-    make.item(&mut l, e)
-    if lex.eat(',') { return tuple(sy.plain(e.ty), several(make.expr(), &mut l)) }
+    make.item(l, e)
+    if lex.eat(',') { return tuple(sy.plain(e.ty), several(make.expr(), l)) }
     lex.right()
     many = 1
     return sy.plain(e.ty)

@@ -1,9 +1,8 @@
 // Memory for the table of symbols.
-unsafe
 use mem
 
 // kind: F a function, D a variable with a value, S a text, G a variable without one, X written
 // in assembly or in the library made ahead. at: the address, of G the size.
 pub struct Sym { kind: u8, at: u16, name: []u8 }
 // So many, of which nothing is set.
-pub fn room(n: usize) -> []mut Sym { return &mut (mem.keep(n * sizeof(Sym)) as *Sym)[0..n] }
+pub fn room(n: usize) -> []mut Sym { return unsafe { &mut (mem.keep(n * sizeof(Sym)) as *Sym)[0..n] } }

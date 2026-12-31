@@ -1,6 +1,6 @@
 //! Large values that a function only reads: said, but not an error.
 fn notes(src: &str) -> Vec<String> {
-    let head = "unsafe\nstruct S { a: u16, b: u16, c: u16 }\nown struct F { a: u16, b: u16, c: u16 } drop end\nfn end(f: F) { let F(_, _, _) = f }\nvar g: S\nvar p: Option<*S>\nvar t: u16\nfn add(s: &mut S) { s.a += 1 }\nfn see(s: &S) { t += s.a }\n";
+    let head = "struct S { a: u16, b: u16, c: u16 }\nown struct F { a: u16, b: u16, c: u16 } drop end\nfn end(f: F) { let F(_, _, _) = f }\nvar g: S\nvar p: Option<*S>\nvar t: u16\nfn add(s: &mut S) { s.a += 1 }\nfn see(s: &S) { t += s.a }\n";
     ku::front(&format!("{head}{src}\nfn main() {{ }}\n")).unwrap_or_else(|e| panic!("{e}\n{src}")).notes.into_iter().map(|n| n.msg).collect()
 }
 fn said(src: &str) -> bool {
@@ -31,7 +31,7 @@ fn copies_with_a_use() {
         "struct P { x: u16, y: u16 }\nfn f(s: P) -> u16 { return s.x }",
         "fn f(s: []u8) -> u8 { return s[0] }",
         "fn f(s: &S) -> u16 { return s.a }",
-        "fn f(s: *S) -> u16 { return s.a }",
+        "fn f(s: *S) -> u16 { return unsafe { s.a } }",
         "fn f(s: F) { let F(a, _, _) = s\n t = a }",
         "fn f(s: S) { g = s }",
         "fn f(s: S) -> S { return s }",

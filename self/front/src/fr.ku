@@ -1,28 +1,27 @@
 // Trees as ku-parse makes them (its make.ku) and ku-borrow writes them (its put.ku).
-unsafe
 use mem
 use sy
 
 // Values and places begin with op, ty and a; statements with op, ty and next. Behind that each has
 // what it needs: see `bare`.
-pub struct Node { op: u8, ty: u8, a: Shared<Node>, val: u16 } new mem.take
-pub struct Two { op: u8, ty: u8, a: Shared<Node>, b: Shared<Node>, val: u16, len: u16 } new mem.take // the last two: only of an ELEM
+pub struct Node { op: u8, ty: u8, a: Shared<Node>, val: u16 } new unsafe mem.take
+pub struct Two { op: u8, ty: u8, a: Shared<Node>, b: Shared<Node>, val: u16, len: u16 } new unsafe mem.take // the last two: only of an ELEM
 // how: 1 below zero, 2 the end of a range, 3 any type may cut it; high: the word above.
-pub struct Const { op: u8, ty: u8, high: u16, val: u16, how: u8 } new mem.take
-pub struct Text { op: u8, ty: u8, text: []u8 } new mem.take
-pub struct Call { op: u8, ty: u8, args: Option<Shared<Item>>, what: Shared<sy.Sym> } new mem.take // MAKE, with val, and CALLV as well
-pub struct Do { op: u8, ty: u8, first: Option<Shared<St>>, b: Shared<Node> } new mem.take
-pub struct Item { next: Option<Shared<Item>>, a: Shared<Node> } new mem.take
+pub struct Const { op: u8, ty: u8, high: u16, val: u16, how: u8 } new unsafe mem.take
+pub struct Text { op: u8, ty: u8, text: []u8 } new unsafe mem.take
+pub struct Call { op: u8, ty: u8, args: Option<Shared<Item>>, what: Shared<sy.Sym> } new unsafe mem.take // MAKE, with val, and CALLV as well
+pub struct Do { op: u8, ty: u8, first: Option<Shared<St>>, b: Shared<Node> } new unsafe mem.take
+pub struct Item { next: Option<Shared<Item>>, a: Shared<Node> } new unsafe mem.take
 // Statements.
-pub struct St { op: u8, ty: u8, next: Option<Shared<St>>, a: Shared<Node>, b: Shared<Node>, val: u8 } new mem.take // val: only of INIT and APART
+pub struct St { op: u8, ty: u8, next: Option<Shared<St>>, a: Shared<Node>, b: Shared<Node>, val: u8 } new unsafe mem.take // val: only of INIT and APART
 // ty: 1 and how many lines it is behind `first`, less 254 as often as that goes; 0 when it is
 // not the first of a statement in the source.
 pub const NEW: u8 = 255         // the same, of an IF or LOOP whose variables get no line of their own
-pub struct If { op: u8, ty: u8, next: Option<Shared<St>>, a: Option<Shared<Node>>, then: Option<Shared<St>>, other: Option<Shared<St>> } new mem.take
-pub struct Loop { op: u8, ty: u8, next: Option<Shared<St>>, a: Option<Shared<Node>>, body: Option<Shared<St>>, step: Option<Shared<St>>, stays: bool } new mem.take // no break leaves it
-pub struct Match { op: u8, ty: u8, next: Option<Shared<St>>, a: Shared<Node>, arms: Option<Shared<Arm>> } new mem.take
-pub struct Arm { next: Option<Shared<Arm>>, keys: Option<Shared<Item>>, body: Option<Shared<St>> } new mem.take // without keys: all the others
-pub struct Ret { op: u8, ty: u8, next: Option<Shared<St>>, a: Option<Shared<Node>> } new mem.take
+pub struct If { op: u8, ty: u8, next: Option<Shared<St>>, a: Option<Shared<Node>>, then: Option<Shared<St>>, other: Option<Shared<St>> } new unsafe mem.take
+pub struct Loop { op: u8, ty: u8, next: Option<Shared<St>>, a: Option<Shared<Node>>, body: Option<Shared<St>>, step: Option<Shared<St>>, stays: bool } new unsafe mem.take // no break leaves it
+pub struct Match { op: u8, ty: u8, next: Option<Shared<St>>, a: Shared<Node>, arms: Option<Shared<Arm>> } new unsafe mem.take
+pub struct Arm { next: Option<Shared<Arm>>, keys: Option<Shared<Item>>, body: Option<Shared<St>> } new unsafe mem.take // without keys: all the others
+pub struct Ret { op: u8, ty: u8, next: Option<Shared<St>>, a: Option<Shared<Node>> } new unsafe mem.take
 // Values.
 pub const CONST: u8 = 1
 pub const STR: u8 = 2
@@ -112,7 +111,7 @@ pub struct Var {
     lo: u16                     // while VRANGE; 1: given by its address, 2: made without a value,
                                 // 3: a pointer that stays the number `hi`, 4: one to what is only read
     hi: u16
-} new mem.take
+} new unsafe mem.take
 pub const VMUT: u8 = 1
 pub const VLENT: u8 = 2
 pub const VREAD: u8 = 4         // lent for reading
@@ -122,7 +121,7 @@ pub const VRANGE: u8 = 32       // from lo to hi in its loop
 pub const VCAUGHT: u8 = 64      // used by a closure; when all is known, hi: its place among those
 pub const VUSED: u8 = 128       // of the last parameter of a closure: where outer variables are; of others: had a name in a chain
 // A closure of the function at hand.
-pub struct Clo { next: Option<Shared<Clo>>, body: Option<Shared<St>>, all: Option<Shared<Var>>, result: Option<Shared<Var>>, env: Shared<Var>, id: u16, ret: u8, line: u16 } new mem.take
+pub struct Clo { next: Option<Shared<Clo>>, body: Option<Shared<St>>, all: Option<Shared<Var>>, result: Option<Shared<Var>>, env: Shared<Var>, id: u16, ret: u8, line: u16 } new unsafe mem.take
 // What ku-parse writes of all of a function. first: its first line, line: the last one.
 pub struct Whole { body: Option<Shared<St>>, closures: Option<Shared<Clo>>, first: u16, line: u16 }
 pub var whole: Whole
@@ -151,7 +150,7 @@ pub fn bare(op: u8, ty: u8) -> Shared<Node> {
     as_st(n).next = None
     n.val = 0
     // What is behind these.
-    for i in (6..size).rev() { p[i] = 0 }
+    for i in (6..size).rev() { unsafe { p[i] = 0 } }
     return n
 }
 pub fn bytes(op: u8) -> usize {
@@ -168,20 +167,20 @@ pub fn one(op: u8, ty: u8, a: Shared<Node>) -> Shared<Node> {
 }
 // Nodes begin alike, and what is behind that depends on op: who knows what it is takes it for that.
 // Nobody looks whether it is right: these are the only places where one is taken for another.
-fn made(n: usize) -> Shared<Node> { return ((&n) as *Shared<Node>).* }
-pub fn as_two(n: Shared<Node>) -> Shared<Two> { return ((&n) as *Shared<Two>).* }
-pub fn as_num(n: Shared<Node>) -> Shared<Const> { return ((&n) as *Shared<Const>).* }
-pub fn of_num(n: Shared<Const>) -> Shared<Node> { return ((&n) as *Shared<Node>).* }
-pub fn as_text(n: Shared<Node>) -> Shared<Text> { return ((&n) as *Shared<Text>).* }
-pub fn as_call(n: Shared<Node>) -> Shared<Call> { return ((&n) as *Shared<Call>).* }
-pub fn as_do(n: Shared<Node>) -> Shared<Do> { return ((&n) as *Shared<Do>).* }
-pub fn as_var(n: Shared<Node>) -> Shared<Var> { return ((&n) as *Shared<Var>).* }
-pub fn as_st(n: Shared<Node>) -> Shared<St> { return ((&n) as *Shared<St>).* }
+fn made(n: usize) -> Shared<Node> { return unsafe { ((&n) as *Shared<Node>).* } }
+pub fn as_two(n: Shared<Node>) -> Shared<Two> { return unsafe { ((&n) as *Shared<Two>).* } }
+pub fn as_num(n: Shared<Node>) -> Shared<Const> { return unsafe { ((&n) as *Shared<Const>).* } }
+pub fn of_num(n: Shared<Const>) -> Shared<Node> { return unsafe { ((&n) as *Shared<Node>).* } }
+pub fn as_text(n: Shared<Node>) -> Shared<Text> { return unsafe { ((&n) as *Shared<Text>).* } }
+pub fn as_call(n: Shared<Node>) -> Shared<Call> { return unsafe { ((&n) as *Shared<Call>).* } }
+pub fn as_do(n: Shared<Node>) -> Shared<Do> { return unsafe { ((&n) as *Shared<Do>).* } }
+pub fn as_var(n: Shared<Node>) -> Shared<Var> { return unsafe { ((&n) as *Shared<Var>).* } }
+pub fn as_st(n: Shared<Node>) -> Shared<St> { return unsafe { ((&n) as *Shared<St>).* } }
 // What a GLOB has at a.
-pub fn as_sym(n: Shared<Node>) -> Shared<sy.Sym> { return ((&n) as *Shared<sy.Sym>).* }
-pub fn as_loop(n: Shared<St>) -> Shared<Loop> { return ((&n) as *Shared<Loop>).* }
-pub fn as_match(n: Shared<St>) -> Shared<Match> { return ((&n) as *Shared<Match>).* }
-pub fn as_ret(n: Shared<St>) -> Shared<Ret> { return ((&n) as *Shared<Ret>).* }
+pub fn as_sym(n: Shared<Node>) -> Shared<sy.Sym> { return unsafe { ((&n) as *Shared<sy.Sym>).* } }
+pub fn as_loop(n: Shared<St>) -> Shared<Loop> { return unsafe { ((&n) as *Shared<Loop>).* } }
+pub fn as_match(n: Shared<St>) -> Shared<Match> { return unsafe { ((&n) as *Shared<Match>).* } }
+pub fn as_ret(n: Shared<St>) -> Shared<Ret> { return unsafe { ((&n) as *Shared<Ret>).* } }
 // Types of a number that nothing has decided yet, and of a condition with `let` in it. Only
 // nodes have them.
 pub const LIT: u8 = 8
@@ -198,9 +197,9 @@ pub fn constant(ty: u8, v: u16) -> Shared<Node> {
     n.ty = ty
     return n
 }
-pub fn how(n: Shared<Node>) -> u8 { return ((&n) as *Shared<Const>).*.how }
-pub fn high(n: Shared<Node>) -> u16 { return ((&n) as *Shared<Const>).*.high }
-pub fn local(v: Shared<Var>) -> Shared<Node> { return ((&v) as *Shared<Node>).* }
+pub fn how(n: Shared<Node>) -> u8 { return unsafe { ((&n) as *Shared<Const>).*.how } }
+pub fn high(n: Shared<Node>) -> u16 { return unsafe { ((&n) as *Shared<Const>).*.high } }
+pub fn local(v: Shared<Var>) -> Shared<Node> { return unsafe { ((&v) as *Shared<Node>).* } }
 
 // Going over lists with `for`, from l on. The next one is looked for when it is asked for: what a
 // turn puts behind its own comes too.

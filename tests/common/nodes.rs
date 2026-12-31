@@ -6,11 +6,10 @@ use std::fs;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 pub const ROOM: &str = "
-unsafe
 var pool: [600]u8
 pub var used: usize
 pub fn take(n: usize) -> *u8 {
-    let p = &pool[used]
+    let p = &pool[used] as *u8
     used += n
     return p
 }
@@ -28,12 +27,12 @@ enum Ex {
     Bin(u8, Shared<Ex>, Shared<Ex>)
     Call(Parts)
     Nil
-} new room.take
+} new unsafe room.take
 struct Parts { f: u8, args: Option<Shared<Item>>, n: u8 }
-struct Item { next: Option<Shared<Item>>, a: Shared<Ex> } new room.take
-struct Var { value: u16, uses: u8, node: Option<Shared<Ex>> } new room.take
+struct Item { next: Option<Shared<Item>>, a: Shared<Ex> } new unsafe room.take
+struct Var { value: u16, uses: u8, node: Option<Shared<Ex>> } new unsafe room.take
 enum Turn { Off, On(u16) }
-struct Has { t: Turn, r: Option<Shared<Item>>, n: u16 } new room.take
+struct Has { t: Turn, r: Option<Shared<Item>>, n: u16 } new unsafe room.take
 fn num(v: u16) -> Shared<Ex> { return new Num(2, v) }
 fn bin(op: u8, a: Shared<Ex>, b: Shared<Ex>) -> Shared<Ex> { return new Bin(2, op, a, b) }
 fn eval(e: Shared<Ex>) -> u16 {
@@ -63,11 +62,11 @@ fn eval(e: Shared<Ex>) -> u16 {
 // The kinds stay, what is in them changes.
 fn fold(e: Shared<Ex>) -> Shared<Ex> {
     match e {
-        Neg(ref mut a) => a = fold(a)
+        Neg(ref mut a) => a.* = fold(a.*)
         Bin(op, ref mut a, ref mut b) => {
-            a = fold(a)
-            b = fold(b)
-            if let Num(x) = a && let Num(y) = b {
+            a.* = fold(a.*)
+            b.* = fold(b.*)
+            if let Num(x) = a.* && let Num(y) = b.* {
                 if op == ADD { return num(x + y) }
                 return num(x * y)
             }
@@ -104,11 +103,11 @@ pub const RUNS: &[(&str, &str, u16)] = &[
     ("sizes", "fn f() -> u16 { let v = new Var(0, 0, None)\n var at = room.used\n let n = num(1)\n var r = u16(room.used - at)\n at = room.used\n use_of(v).w = 1\n r = r * 10 + u16(room.used - at)\n at = room.used\n bin(ADD, n, n).w = 1\n r = r * 10 + u16(room.used - at)\n at = room.used\n let nil = new Nil(1)\n r = r * 10 + u16(room.used - at)\n return r * 10 + u16(nil.w) }", 44721),
     ("common", "fn f() -> u16 { let e = num(3)\n e.w = 1\n e.w += 4\n return u16(e.w) }", 5),
     ("inside", "fn f() -> u16 { let e = new Call(2, Parts(1, None, 3))\n if let Call(ref mut p) = e { p.n += 4 }\n if let Call(p) = e { return u16(p.n) }\n return 0 }", 7),
-    ("two of one", "fn f() -> u16 { let e = bin(ADD, num(1), num(2))\n if let Bin(ref mut o, ref mut a, ref mut b) = e { swap(&mut a, &mut b) }\n if let Bin(_, a, _) = e { return eval(a) }\n return 0\n }\nfn swap(a: &mut Shared<Ex>, b: &mut Shared<Ex>) { let t = a\n a = b\n b = t }", 2),
+    ("two of one", "fn f() -> u16 { let e = bin(ADD, num(1), num(2))\n if let Bin(ref mut o, ref mut a, ref mut b) = e { swap(a, b) }\n if let Bin(_, a, _) = e { return eval(a) }\n return 0\n }\nfn swap(a: &mut Shared<Ex>, b: &mut Shared<Ex>) { let t = a.*\n a.* = b.*\n b.* = t }", 2),
     ("changed by others", "fn f() -> u16 { let e = new Call(2, Parts(1, None, 3))\n if let Call(ref mut p) = e { more(e)\n p.n += 4 }\n if let Call(p) = e { return u16(p.n) }\n return 0\n }\nfn more(e: Shared<Ex>) { if let Call(ref mut p) = e { p.n += 1\n p.args = None } }", 8),
     ("in a field", "fn f() -> u16 { let h = new Has(On(3), None, 5)\n if let On(n) = h.t { h.t = Off\n h.n += n }\n return h.n * 10 + u16(h.r == None) }", 81),
     // One arm for several kinds that have the same in the same place, to read and to write.
-    ("either", "fn f() -> u16 { let e = new Add(2, num(3), num(4))\n let g = new Sub(2, num(9), num(5), 6)\n return both(e) * 10 + both(g)\n }\nenum Two { w: u8, Add(Shared<Ex>, Shared<Ex>), Sub(Shared<Ex>, Shared<Ex>, u8), One(Shared<Ex>) } new room.take\nfn both(e: Shared<Two>) -> u16 {\n match e { Add(ref mut a, b) | Sub(ref mut a, b, _) => { a = num(eval(a) + 1)\n return eval(a) + eval(b) }\n One(a) => return eval(a) } }", 95),
+    ("either", "fn f() -> u16 { let e = new Add(2, num(3), num(4))\n let g = new Sub(2, num(9), num(5), 6)\n return both(e) * 10 + both(g)\n }\nenum Two { w: u8, Add(Shared<Ex>, Shared<Ex>), Sub(Shared<Ex>, Shared<Ex>, u8), One(Shared<Ex>) } new unsafe room.take\nfn both(e: Shared<Two>) -> u16 {\n match e { Add(ref mut a, b) | Sub(ref mut a, b, _) => { a.* = num(eval(a.*) + 1)\n return eval(a.*) + eval(b) }\n One(a) => return eval(a) } }", 95),
     ("either value", "fn f() -> u16 { return sum(A(3, 4)) * 10 + sum(B(5, 6, 7))\n }\nenum V { A(u16, u8), B(u16, u8, u8), C }\nfn sum(v: V) -> u16 {\n match v { A(n, k) | B(n, k, _) => return n + u16(k)\n C => return 0 } }", 81),
     // Several looks in one condition.
     ("looks", "fn f() -> u16 { return ask(num(1)) * 1000 + ask(new Neg(2, num(30))) * 100 + ask(new Neg(2, num(3))) * 10 + ask(bin(ADD, num(2), num(9)))\n }\nfn ask(e: Shared<Ex>) -> u16 {\n if let Neg(a) = e && let Num(n) = a && n > 9 { return 7 }\n if let Bin(op, a, _) = e && op == ADD && let Num(n) = a { return n }\n if let Neg(a) = e && let Num(n) = a { return n } else { return 4 } }", 4732),
@@ -117,7 +116,7 @@ pub const RUNS: &[(&str, &str, u16)] = &[
     // What stands behind the values is asked of the Shared.
     ("at once", "fn f() -> u16 { return u16(new Num(3, 7).w) * 100 + new Var(5, 0, None).value }", 305),
     // The values are read before the memory is taken: what gives it may change them.
-    ("values first", "struct At { a: u16, b: u8 } new room.take\nfn f() -> u16 { let at = room.used\n let a = new At(u16(room.used), 1)\n return (a.a - u16(at)) * 10 + u16(room.used - at) }", 3),
+    ("values first", "struct At { a: u16, b: u8 } new unsafe room.take\nfn f() -> u16 { let at = room.used\n let a = new At(u16(room.used), 1)\n return (a.a - u16(at)) * 10 + u16(room.used - at) }", 3),
     ("a value of its own", "fn f() -> u16 { let h = new Has(On(u16(num(3).w)), Some(new Item(None, num(6))), 7)\n if let On(n) = h.t && let Some(i) = h.r { return n * 100 + eval(i.a) * 10 + h.n }\n return 0 }", 267),
     // With the rest of the language: closures, owners, lists, tuples, failures, long numbers.
     ("closures", "fn each(l: Option<Shared<Item>>, g: &fn(Shared<Item>)) { var r = l\n while let Some(i) = r { g(i)\n r = i.next } }\nfn f() -> u16 { var l: Option<Shared<Item>> = None\n for i in 1..4 { l = Some(new Item(l, num(i))) }\n var n: u16 = 0\n let v = new Var(10, 0, None)\n each(l, |i| { n = n * 10 + eval(i.a)\n v.uses += 1\n i.a = use_of(v) })\n each(l, |i| { n += eval(i.a) })\n return n + u16(v.uses) }", 357),
@@ -126,7 +125,7 @@ pub const RUNS: &[(&str, &str, u16)] = &[
     ("lists", "fn f() -> u16 { var l: [..4]Shared<Ex>\n l.push(num(3))\n l.push(num(4))\n var n: u16 = 0\n for e in l { n = n * 10 + eval(e) }\n l[0] = l[1]\n let s = l[..]\n return n * 100 + eval(s[0]) + u16(s[0] == s[1]) * 10 }", 3414),
     ("pairs", "fn two(n: u16) -> (Shared<Ex>, u8) { return (num(n), 5) }\nfn f() -> u16 { let (e, k) = two(7)\n return eval(e) * 10 + u16(k) }", 75),
     ("failures", "fn some(n: u16) -> Result<Shared<Ex>, u8> { if n > 5 { return Err(9) }\n return Ok(num(n)) }\nfn both(n: u16) -> Result<u16, u8> { return Ok(eval(some(n)?) + eval(some(n + 1)?)) }\nfn f() -> u16 { var r: u16 = 0\n for i in 4..7 { match both(i) { Ok(n) => r = r * 10 + n, Err(k) => r = r * 10 + u16(k) } }\n return r }", 999),
-    ("long", "enum L { at: u32, k: u8, A(u32, u8), B(i32) } new room.take\nfn f() -> u16 { let a = new A(70000, 1, 80000, 2)\n let b = new B(1, 2, 0 - 5)\n a.at += 5\n var r: u16 = 0\n if let A(ref mut n, k) = a { n += a.at\n r = u16(n - 150000) * 10 + u16(k) }\n if let B(n) = b && n < 0 { r = r * 10 + u16(b.k) }\n return r }", 522),
+    ("long", "enum L { at: u32, k: u8, A(u32, u8), B(i32) } new unsafe room.take\nfn f() -> u16 { let a = new A(70000, 1, 80000, 2)\n let b = new B(1, 2, 0 - 5)\n a.at += 5\n var r: u16 = 0\n if let A(ref mut n, k) = a { n.* += a.at\n r = u16(n.* - 150000) * 10 + u16(k) }\n if let B(n) = b && n < 0 { r = r * 10 + u16(b.k) }\n return r }", 522),
     ("or else", "fn first(e: Shared<Ex>) -> u16 { let Bin(_, a, _) = e else { return 9 }\n let Num(n) = a else { return 8 }\n return n }\nfn f() -> u16 { return first(bin(ADD, num(4), num(5))) * 100 + first(num(1)) * 10 + first(bin(ADD, new Nil(1), num(5))) }", 498),
     ("moved to global", "var top: Option<Shared<Ex>>\nfn f() -> u16 { top = Some(num(5))\n let was = replace(&mut top, None)\n if let Some(e) = was && top == None { return eval(e) }\n return 0 }", 5),
     ("while it changes", "fn f() -> u16 { let l = new Item(Some(new Item(None, num(2))), num(1))\n var n: u16 = 0\n var at = Some(l)\n while let Some(i) = at { match i.next { Some(x) => { i.next = None\n n += 10\n at = Some(x) }\n None => at = None }\n n += eval(i.a) }\n return n + u16(l.next == None) * 100 }", 113),
@@ -154,22 +153,22 @@ pub const WRONG: &[(&str, &str, &str)] = &[
     ("plain", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { let x = new On(3) }", "new makes what is defined with new"),
     ("no value", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { var x: Shared<Ex>\n eval(x) }", "needs a value; if it may be missing"),
     ("may be none", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { eval(v.node) }", "expected Shared<Ex>, found Option<Shared<Ex>>"),
-    ("local", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { var n: u16 = 1\n keeps(&n)\n}\nstruct K { p: *u16 } new room.take\nfn keeps(p: *u16) {}\nfn g() { var n: u16 = 1\n let k = new K(&n) }", "a node would keep the address of 'n'"),
-    ("local in a value", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { }\nstruct K { p: Option<*u16>, n: u8 } new room.take\nfn g(k: u8) { var n: u16 = 1\n let a = new K(Some(&n), k) }", "a node would keep the address of 'n'"),
-    ("local later", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { }\nstruct K { p: *u16 } new room.take\nlet one: u16 = 1\nfn g() { var n: u16 = 1\n let k = new K(&one)\n k.p = &n }", "a node would keep the address of 'n'"),
-    ("view", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { }\nstruct K { s: []u8 } new room.take\nfn g(k: Shared<K>) { var a: [4]u8\n k.s = a[..2] }", "a node would keep the address of 'a'"),
-    ("view new", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { }\nstruct K { s: []u8 } new room.take\nfn g() { var a: [4]u8\n let k = new K(a[..2]) }", "a node would keep the address of 'a'"),
-    ("view given", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { }\nstruct K { s: []u8 } new room.take\nfn g(s: []u8) { let k = new K(s) }", "nobody said that it lives long enough"),
+    ("local", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { var n: u16 = 1\n keeps(&n as *u16)\n}\nstruct K { p: *u16 } new unsafe room.take\nfn keeps(p: *u16) {}\nfn g() { var n: u16 = 1\n let k = new K(&n as *u16) }", "a node would keep the address of 'n'"),
+    ("local in a value", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { }\nstruct K { p: Option<*u16>, n: u8 } new unsafe room.take\nfn g(k: u8) { var n: u16 = 1\n let a = new K(Some(&n as *u16), k) }", "a node would keep the address of 'n'"),
+    ("local later", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { }\nstruct K { p: *u16 } new unsafe room.take\nlet one: u16 = 1\nfn g() { var n: u16 = 1\n let k = new K(&one as *u16)\n k.p = &n as *u16 }", "a node would keep the address of 'n'"),
+    ("view", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { }\nstruct K { s: []u8 } new unsafe room.take\nfn g(k: Shared<K>) { var a: [4]u8\n k.s = a[..2] }", "a node would keep the address of 'a'"),
+    ("view new", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { }\nstruct K { s: []u8 } new unsafe room.take\nfn g() { var a: [4]u8\n let k = new K(a[..2]) }", "a node would keep the address of 'a'"),
+    ("view given", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { }\nstruct K { s: []u8 } new unsafe room.take\nfn g(s: []u8) { let k = new K(s) }", "nobody said that it lives long enough"),
     // What is in a node may still turn, by another Shared to it.
     ("turns deep", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { match e { Call(ref mut p) => if let Some(ref mut i) = p.args { none(e)\n i = i }, _ => {} }\n}\nfn none(e: Shared<Ex>) { if let Call(ref mut p) = e { p.args = None } }", "would lead into an enum"),
-    ("lent to one that turns it", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { part(&mut h.t, h)\n}\nfn part(t: &mut Turn, h: Shared<Has>) { if let On(ref mut n) = t { h.t = Off\n n = 1 } }", "may be of another kind then"),
-    ("turns", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { if let On(ref mut n) = h.t { h.t = Off\n n = 1 } }", "is used later"),
-    ("turns in a call", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { if let On(ref mut n) = h.t { off(h)\n n = 1 }\n}\nfn off(h: Shared<Has>) { h.t = Off }", "changes 'nodes of Has'"),
+    ("lent to one that turns it", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { part(&mut h.t, h)\n}\nfn part(t: &mut Turn, h: Shared<Has>) { if let On(ref mut n) = t.* { h.t = Off\n n.* = 1 } }", "is used by what is lent to it"),
+    ("turns", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { if let On(ref mut n) = h.t { h.t = Off\n n.* = 1 } }", "is used later"),
+    ("turns in a call", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { if let On(ref mut n) = h.t { off(h)\n n.* = 1 }\n}\nfn off(h: Shared<Has>) { h.t = Off }", "changes 'nodes of Has'"),
     ("gone", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { if let Some(ref mut i) = h.r { h.r = None\n i = i } }", "would lead into an enum"),
     ("a list of nodes themselves", "var l: [..4]Ex", "write Shared<Ex>"),
     ("no value for each", "fn g() { var a: [2]Shared<Ex>\n eval(a[0]) }", "needs a value"),
-    ("view and closure", "fn g(h: Shared<Has>) { if let On(ref mut n) = h.t { go(|| { h.t = Off })\n n = 1 } }\nfn go(g: &fn()) { g() }", "is used later"),
-    ("not a function", "struct S { a: u8 } new ADD", "there is no fn"),
+    ("view and closure", "fn g(h: Shared<Has>) { if let On(ref mut n) = h.t { go(|| { h.t = Off })\n n.* = 1 } }\nfn go(g: &fn()) { g() }", "is used later"),
+    ("not a function", "struct S { a: u8 } new unsafe ADD", "there is no fn"),
     ("either place", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { match e { Bin(_, a, _) | Neg(a) => {}, _ => {} } }", "can only name the same values, of the same type and in the same place"),
     ("either type", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { match e { Num(a) | Neg(a) => {}, _ => {} } }", "can only name the same values, of the same type and in the same place"),
     ("either names", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { match e { Neg(a) | Nil => {}, _ => {} } }", "can only name the same values, of the same type and in the same place"),
@@ -181,7 +180,7 @@ pub const WRONG: &[(&str, &str, &str)] = &[
     ("no node", "fn g(p: Shared<Parts>) {}", "Shared leads to what new makes, and Parts is not made that way"),
     ("global", "var g: Shared<Ex>", "needs a value"),
     ("shared", "enum S { w: u8, A }", "only an enum that ends in new"),
-    ("types", "struct S<T> { a: T } new room.take", "cannot have type parameters"),
-    ("owner", "own struct F { a: u8 } drop c\nfn c(f: F) { let F(_) = f }\nstruct S { a: Option<F> } new room.take", "a node cannot hold what has an owner"),
-    ("taker", "struct S { a: u8 } new room.high", "has to be a fn(usize) -> *u8"),
+    ("types", "struct S<T> { a: T } new unsafe room.take", "cannot have type parameters"),
+    ("owner", "own struct F { a: u8 } drop c\nfn c(f: F) { let F(_) = f }\nstruct S { a: Option<F> } new unsafe room.take", "a node cannot hold what has an owner"),
+    ("taker", "struct S { a: u8 } new unsafe room.high", "has to be a fn(usize) -> *u8"),
 ];

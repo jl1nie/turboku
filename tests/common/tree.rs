@@ -232,7 +232,7 @@ impl Prog {
             let params = f.params.iter().map(|(n, t)| format!("{n}: {}", self.ty(t))).collect::<Vec<_>>().join(", ");
             let ret = if f.ret == T::None { String::new() } else { format!(" -> {}{}", self.ty(&f.ret), f.from.as_ref().map_or(String::new(), |n| format!(" from {n}"))) };
             writeln!(o.s, "{}fn {}({params}){ret} {{", if f.open { "pub " } else { "" }, f.name).unwrap();
-            if f.name == "main" && !self.nodes.is_empty() { o.s += "    trees = arena.new(&mut room)\n" }
+            if f.name == "main" && !self.nodes.is_empty() { o.s += "    unsafe {\n        trees = arena.new(&mut room)\n }" }
             o.block(&f.body);
             o.s += "}\n"
         }

@@ -16,7 +16,7 @@ fn keep(w: u16) {
     mem.bytes(2)
     mem.words(at)[0] = w
 }
-struct Look { next: Option<Shared<Look>>, kind: u8, of: u16, what: u16, name: u16, line: u16, by: u16, text: []u8 } new mem.take
+struct Look { next: Option<Shared<Look>>, kind: u8, of: u16, what: u16, name: u16, line: u16, by: u16, text: []u8 } new unsafe mem.take
 var looks: Option<Shared<Look>>
 fn look() -> Shared<Look> {
     let l = new Look(looks, u8(word()), word(), word(), word(), word(), word(), "")

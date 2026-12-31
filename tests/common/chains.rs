@@ -22,22 +22,21 @@ fn place(x: Option<usize>) -> u16 { if let Some(y) = x { return u16(y) }
  return 999 }
 fn near(x: Option<u16>) -> u16 { if let Some(y) = x { return y }
  return 999 }
-fn even(p: *P) -> bool { return true }
+fn even(p: &P) -> bool { return true }
 ";
-/// Only a file that begins with `unsafe` can make nodes this way.
-const NODES: &str = "struct N { v: u16, next: Option<Shared<N>> } new room
+const NODES: &str = "struct N { v: u16, next: Option<Shared<N>> } new unsafe room
 var rooms: [2000]u8
 var top: usize
 fn room(n: usize) -> *u8 { top += n
- return &rooms[top - n] }
+ return &rooms[top - n] as *u8 }
 fn nodes(n: u16) -> Option<Shared<N>> { var l: Option<Shared<N>> = None
  for i in (0..n).rev() { l = Some(new N(i + 1, l)) }
  return l }
 ";
 /// `body` and what it needs, with `uses` in front.
 pub fn with(uses: &str, body: &str) -> String {
-    let (first, nodes) = if body.contains("nodes(") { ("unsafe\n", NODES) } else { ("", "") };
-    format!("{first}{uses}{PRE}{nodes}{body}")
+    let nodes = if body.contains("nodes(") { NODES } else { "" };
+    format!("{uses}{PRE}{nodes}{body}")
 }
 pub fn cases() -> Vec<(&'static str, u16)> {
     let g = [1u8, 2, 3, 4, 5, 6];
@@ -191,7 +190,7 @@ pub const WRONG: &[(&str, &str)] = &[
     ("for x in ps.filter(|p| true) { }", "(&...) in front of a chain"),
     ("if let Some(x) = g.find(|x| x) { }", "must give a bool"),
     ("let p = &ps[1..]", "needs something in memory"),
-    ("if let Some(p) = (&ps).find(|p| p.a > 3) { log = p.a }", "only for a file that begins with unsafe"),
+    ("if let Some(p) = (&ps).find(|p| p.a > 3) { ps[1].a = 1\n log = p.a }", "used later"),
     ("let s: []P = ps[1..]\n for p in (&mut s).filter(|p| p.a > 3) { p.a = 1 }", "only a view to read"),
     ("for p in (&ps).filter(|p| p.a > 3) { ps[2].a = 1\n log = p.a }", "used later"),
     ("for (i, p) in (&ps).rev().enumerate() { ps[2].a = 1\n log = p.a }", "used later"),

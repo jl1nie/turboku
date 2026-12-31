@@ -15,8 +15,8 @@ var bytes: [4]u8
 fn id(x: u32) -> u32 { return x }
 fn mix(x: u32, k: u16, y: i32) -> u32 { return (x ^ u32(k)) + u32(y) }
 fn neg(x: i32) -> i32 { return -x }
-fn bump(x: &mut u32) -> u32 { x += 3
- return x }
+fn bump(x: &mut u32) -> u32 { x.* += 3
+ return x.* }
 fn bh(x: i32, y: i32) -> i32 { if x < y { return x }
  return y }
 fn opt(x: u32) -> Option<u32> { if x & 1 == 0 { return None }

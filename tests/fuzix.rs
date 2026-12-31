@@ -39,7 +39,7 @@ fn header() {
     let i = build("fn main() { }", &Options::default());
     assert_eq!(i.code[..16], [0x80, 0xa8, 4, 0, 1, 0, 0, 64, 0, 0, 0, 0, 16, 0, 0, 0]);
     assert_eq!((i.org, i.code.len()), (0x100, 64));
-    let i = build("var g: [1000]u8\nfn main(a: []*u8) -> u8 { g[a.len] = 1\n return g[1] }", &Options::default());
+    let i = build("var g: [1000]u8\nfn main(a: [][]u8) -> u8 { g[a.len] = 1\n return g[1] }", &Options::default());
     assert_eq!((i.code[6] as usize) << 8 | i.code[7] as usize, i.code.len());
     assert_eq!(i.code[10..12], [3, 0xe8]);
     // 1 KB is left for the stack.
@@ -52,8 +52,8 @@ fn begin_and_end() {
     let r = |s: &str, a: &[&str]| { let r = run(s, a, "", &[]); (r.0, r.1) };
     assert_eq!(r("fn main() { }", &["x"]), (0, "".into()));
     assert_eq!(r("fn main() -> u8 { return 7 }", &["x"]), (7, "".into()));
-    assert_eq!(r("fn main(a: []*u8) -> u8 { return u8(a.len) }", &["x", "", "z"]), (3, "".into()));
-    let all = "use con\nuse str\nfn main(args: []*u8) { for a in args { con.write(str.from(a))\n con.putc('|') } }";
+    assert_eq!(r("fn main(a: [][]u8) -> u8 { return u8(a.len) }", &["x", "", "z"]), (3, "".into()));
+    let all = "use con\nuse str\nfn main(args: [][]u8) { for a in args { con.write(a)\n con.putc('|') } }";
     assert_eq!(r(all, &["name", "one", "", "two words"]), (0, "name|one||two words|".into()));
     // Variables start as zeros, whatever memory held.
     assert_eq!(r("var g: [300]u8\nvar s: u8\nfn main() -> u8 { for x in g { s |= x }\n return s }", &["x"]), (0, "".into()));
@@ -61,7 +61,7 @@ fn begin_and_end() {
     assert_eq!(r("fn main() { panic(\"no way\") }", &["x"]), (255, "no way\n".into()));
     assert_eq!(r("fn main() -> u8 { assert(1 == 2)\n return 1 }", &["x"]).0, 255);
     // The board gives no arguments, and takes the number.
-    let i = ku::compile("use con\nfn main(args: []*u8) -> u8 { con.putn(u16(args.len))\n return 3 }", &Options::default()).unwrap();
+    let i = ku::compile("use con\nfn main(args: [][]u8) -> u8 { con.putn(u16(args.len))\n return 3 }", &Options::default()).unwrap();
     assert_eq!(ku::run::machine(&i, 100_000).unwrap().0, b"0");
     for bad in ["fn main(n: u16) { }", "fn main() -> u16 { return 1 }", "fn main(a: []u8) { }", "fn main(a: &u8) { }"] {
         assert!(ku::front(bad).unwrap_err().msg.contains("main is written"), "{bad}")
@@ -69,7 +69,7 @@ fn begin_and_end() {
 }
 #[test]
 fn files() {
-    let t = |b: &str, files: &[(&str, &str)]| { let r = run(&format!("use os\nuse con\nvar buf: [10]u8\nfn far(r: Result<u32, u8>) {{ match r {{ Ok(n) => print(\"{{n}}\"), Err(e) => con.putn(u16(e)) }}\n con.putc(' ') }}\nfn say(r: Result<usize, u8>) {{ match r {{ Ok(n) => con.putn(u16(n)), Err(e) => {{ con.putc('E')\n con.putn(u16(e)) }} }}\n con.putc(' ') }}\nfn go(f: os.File) {{ {b}\n let _ = os.close(f) }}\nfn main(args: []*u8) -> u8 {{ match os.open(\"in\", os.READ) {{ Ok(f) => go(f), Err(e) => return e }}\n return 0 }}"), &["t"], "", files); (r.0, r.1, r.2) };
+    let t = |b: &str, files: &[(&str, &str)]| { let r = run(&format!("use os\nuse con\nvar buf: [10]u8\nfn far(r: Result<u32, u8>) {{ match r {{ Ok(n) => print(\"{{n}}\"), Err(e) => con.putn(u16(e)) }}\n con.putc(' ') }}\nfn say(r: Result<usize, u8>) {{ match r {{ Ok(n) => con.putn(u16(n)), Err(e) => {{ con.putc('E')\n con.putn(u16(e)) }} }}\n con.putc(' ') }}\nfn go(f: os.File) {{ {b}\n let _ = os.close(f) }}\nfn main(args: [][]u8) -> u8 {{ match os.open(\"in\", os.READ) {{ Ok(f) => go(f), Err(e) => return e }}\n return 0 }}"), &["t"], "", files); (r.0, r.1, r.2) };
     let one = |s: &str| vec![("in".to_string(), s.to_string())];
     assert_eq!(t("", &[]), (2, "".into(), vec![]));
     assert_eq!(t("say(os.read(&f, &mut buf))\n con.write(&buf)\n say(os.read(&f, &mut buf))\n con.write(buf[..3])\n say(os.read(&f, &mut buf))", &[("in", "0123456789abc")]), (0, "10 01234567893 abc0 ".into(), one("0123456789abc")));
@@ -157,7 +157,7 @@ fn a_real_folder() {
 #[test]
 fn memory_of_its_own() {
     for (b, why) in [("let p = 0xe000 as *u8\n p.* = 1", "writes $e000"), ("let p = 0xff as *u8\n return p.*", "reads $00ff")] {
-        let i = build(&format!("unsafe\nfn main() -> u8 {{ {b}\n return 0 }}"), &Options::default());
+        let i = build(&format!("fn main() -> u8 {{ unsafe {{ {b} }}\n return 0 }}"), &Options::default());
         let e = World::default().run(&i, None, &["t"], 10_000).err().unwrap();
         assert!(e.contains(why), "{e}")
     }
@@ -176,7 +176,7 @@ fn both_targets() {
 fn a_project() {
     let d = folder("project").join("tool");
     project::new(&d, fuzix()).unwrap();
-    fs::write(d.join("src/main.ku"), "unsafe\nuse os\nextern fn swap(n: u16) -> u16\nfn main() -> u8 { return u8(swap(0x0503)) }\nfn test_swap() -> bool { return swap(0x1234) == 0x3412 }\nfn test_disk() -> bool { match os.open(\"x\", os.READ) { Ok(f) => { let _ = os.close(f)\n return false }, Err(e) => {} }\n match os.creat(\"x\") { Ok(f) => { let _ = os.close(f)\n return true }, Err(e) => return false } }\nfn test_exit() -> bool { os.exit(1)\n return true }\n").unwrap();
+    fs::write(d.join("src/main.ku"), "use os\nunsafe extern safe fn swap(n: u16) -> u16\nfn main() -> u8 { return u8(swap(0x0503)) }\nfn test_swap() -> bool { return swap(0x1234) == 0x3412 }\nfn test_disk() -> bool { match os.open(\"x\", os.READ) { Ok(f) => { let _ = os.close(f)\n return false }, Err(e) => {} }\n match os.creat(\"x\") { Ok(f) => { let _ = os.close(f)\n return true }, Err(e) => return false } }\nfn test_exit() -> bool { os.exit(1)\n return true }\n").unwrap();
     fs::write(d.join("src/main.s"), "; high and low byte change places\nswap:   exg a,b\n        rts\n").unwrap();
     let p = Project::open(&d).unwrap();
     let i = p.build(&Options::default()).unwrap();
@@ -238,7 +238,7 @@ half:   lsra
 start_of: ldx #bss.
         rts
 ");
-    let low = "unsafe\npub extern fn sub3(a: u16, b: u16, c: u16) -> u16\npub extern fn sum(s: []u8) -> u16\npub extern fn half(n: u16) -> Option<u16>\npub extern fn start_of() -> *u8\n";
+    let low = "pub unsafe extern safe fn sub3(a: u16, b: u16, c: u16) -> u16\npub unsafe extern safe fn sum(s: []u8) -> u16\npub unsafe extern safe fn half(n: u16) -> Option<u16>\npub unsafe extern safe fn start_of() -> *u8\n";
     // An Option is None (0) or Some (1), so 'half' above gives Some for odd numbers.
     let main = "use low\nvar buf: [4]u8\nfn call(f: fn(u16, u16, u16) -> u16) -> u16 { return f(100, 20, 3) }\nfn f() -> u16 { var n: u16 = 0\n for i in 0..4 { buf[i] = u8(i) * 100 }\n n += low.sub3(1000, 200, 30)\n n += low.sum(&buf)\n n += call(low.sub3)\n if low.start_of() as usize == (&buf[0]) as usize { n += 1 }\n match low.half(9) { Some(_) => n += 10000, None => n += 20000 }\n match low.half(8) { Some(_) => n += 10000, None => n += 20000 }\n return n }";
     let p = m.front(low, main).unwrap();
@@ -250,15 +250,15 @@ start_of: ldx #bss.
         let e = m.front(low, main).and_then(|p| ku::link::build(&p, &Options::default(), &project::TARGETS[0]).map_err(|e| e.to_string())).err().unwrap_or_else(|| panic!("accepted: {low}"));
         assert!(e.contains(why), "{e}")
     };
-    refused("unsafe\nextern fn other()", "use low\nfn main() { }", "there is no 'other:'");
-    refused("unsafe\nextern fn sum(s: []u8) -> u16 { return 1 }", "use low\nfn main() { }", "its body is in the .s file");
-    refused("extern var x: u8", "use low\nfn main() { }", "'extern' goes before fn");
-    refused("unsafe\nextern fn sum(s: []u8) -> u16", "use low\nfn main() { low.sum(\"x\") }", "is not pub");
-    refused("", "unsafe\nextern fn sum(s: []u8) -> u16\nfn main() { }", "belongs in main.s");
+    refused("unsafe extern safe fn other()", "use low\nfn main() { }", "there is no 'other:'");
+    refused("unsafe extern safe fn sum(s: []u8) -> u16 { return 1 }", "use low\nfn main() { }", "its body is in the .s file");
+    refused("unsafe extern var x: u8", "use low\nfn main() { }", "'extern' goes before fn");
+    refused("unsafe extern safe fn sum(s: []u8) -> u16", "use low\nfn main() { low.sum(\"x\") }", "is not pub");
+    refused("", "unsafe extern safe fn sum(s: []u8) -> u16\nfn main() { }", "belongs in main.s");
     fs::write(m.0.join("low.s"), "sum: frob\n").unwrap();
-    refused("unsafe\npub extern fn sum(s: []u8) -> u16", "use low\nfn main() { low.sum(\"x\") }", "assembly text of low.sum");
+    refused("pub unsafe extern safe fn sum(s: []u8) -> u16", "use low\nfn main() { low.sum(\"x\") }", "assembly text of low.sum");
     fs::write(m.0.join("low.s"), "sum: bra far\n").unwrap();
-    refused("unsafe\npub extern fn sum(s: []u8) -> u16", "use low\nfn main() { low.sum(\"x\") }", "'far' is not known");
+    refused("pub unsafe extern safe fn sum(s: []u8) -> u16", "use low\nfn main() { low.sum(\"x\") }", "'far' is not known");
 }
 /// fork, waitpid, pipe, dup2 and execve.
 #[test]

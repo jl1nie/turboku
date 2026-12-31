@@ -19,6 +19,8 @@ pub enum Ty {
     Usize,
     Bool, Void,
     Ptr(Rc<Ty>),
+    /// &T or, with true, &mut T: where something is that somebody else has. Like a slice of one element.
+    Lent(Rc<Ty>, bool),
     /// Leads to a node, which `new` has made: always there, and always of the kind it was made as.
     Ref(Rc<Ty>),
     Arr(u32, Rc<Ty>),
@@ -40,9 +42,22 @@ pub enum Ty {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FnTy {
     pub params: Vec<Ty>,
-    /// A lent parameter has a pointer type here.
-    pub lent: Vec<Lend>,
     pub ret: Ty,
+}
+impl FnTy {
+    /// How each parameter is lent.
+    pub fn lent(&self) -> impl Iterator<Item = Lend> {
+        self.params.iter().map(Ty::lent)
+    }
+}
+impl Ty {
+    pub fn lent(&self) -> Lend {
+        match self {
+            Ty::Lent(_, true) => Lend::Write,
+            Ty::Lent(_, false) | Ty::Clo(_) => Lend::Read,
+            _ => Lend::No,
+        }
+    }
 }
 impl Cx {
     pub(crate) fn fn_name(&self, f: usize) -> String {
@@ -58,13 +73,11 @@ impl Cx {
     pub(crate) fn view(&self, line: u32, msg: impl Into<String>) {
         self.found.borrow_mut().push(crate::Error { line, msg: msg.into(), file: Some(self.file.clone()), more: vec![] })
     }
-    pub(crate) fn trusts(&self) -> bool {
-        self.trusted.contains(&self.module)
-    }
-    /// The function is named here; an `unsafe fn` only in a file that begins with `unsafe`.
+    /// The function is named here; an `unsafe fn` only in `unsafe { }`.
     fn usable(&self, f: usize, line: u32) -> Res<()> {
-        if self.bare.contains(&f) && !self.trusts() {
-            return err(line, format!("'{}' is an unsafe fn: only a file that begins with unsafe can use it", self.fn_name(f)));
+        self.used.set(self.used.get() || self.bare.contains(&f));
+        if self.bare.contains(&f) && self.open == 0 {
+            return err(line, format!("'{}' is an unsafe fn: write unsafe {{ }} around what uses it", self.fn_name(f)));
         }
         // It may keep what it gets. The one around it was made for it.
         if self.fn_ids.get("main") == Some(&f) && self.roots.contains(&f) {
@@ -72,10 +85,12 @@ impl Cx {
         }
         Ok(())
     }
-    /// Raw memory, which only a file that begins with `unsafe` may touch.
+    /// Raw memory, which is only touched in `unsafe { }`.
     fn raw(&self, line: u32, what: &str) {
-        if !self.trusts() {
-            self.view(line, format!("{what} is only for a file that begins with unsafe"))
+        self.used.set(true);
+        self.follows.set(true);
+        if self.open == 0 {
+            self.view(line, format!("{what} is only used in unsafe {{ }}"))
         }
     }
 }
@@ -262,8 +277,6 @@ pub(crate) struct LVar {
     pub param: bool,
     /// A closure inside uses it, so it lives in memory with the others of its kind.
     pub caught: bool,
-    /// Of `for p in &...`: 1 when what it goes over is only read, 2 when it may be written.
-    pub view: u8,
     /// A pointer that stays what it is: a number in the source.
     number: Option<u16>,
 }
@@ -309,7 +322,12 @@ pub(crate) struct Cx {
     module: usize,
     file: Rc<str>,
     /// Files that begin with `unsafe`.
-    trusted: std::collections::HashSet<usize>,
+    /// How many `unsafe { }` are around this.
+    open: usize,
+    /// Whether something was there that needs it.
+    used: std::cell::Cell<bool>,
+    /// Whether the function at hand follows a pointer: nobody knows where what it gives leads.
+    pub(crate) follows: std::cell::Cell<bool>,
     outside: std::collections::HashSet<usize>,
     /// Written `unsafe fn`.
     bare: std::collections::HashSet<usize>,
@@ -341,7 +359,7 @@ fn needs<'a>(t: &'a TyE, whole: bool, out: &mut Vec<&'a str>) {
             }
             a.iter().for_each(|t| needs(t, whole, out))
         }
-        TK::Ptr(t) | TK::Ref(t) | TK::Slice(t, _) => needs(t, false, out),
+        TK::Ptr(t) | TK::Lent(t, _) | TK::Ref(t) | TK::Slice(t, _) => needs(t, false, out),
         TK::Arr(n, t) | TK::List(n, t) => {
             counts(n, out);
             // Whether something in a list has an owner is asked at once.
@@ -456,9 +474,6 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
         *file = top.file.clone();
         cx.module = top.module;
         cx.file = top.file.clone();
-        if top.trusted {
-            cx.trusted.insert(top.module);
-        }
         let it = &top.item;
         let (n, l) = match it {
             Item::Func(f) => (&f.name, f.line),
@@ -552,7 +567,6 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
                 cx.roots.insert(cx.sigs.len());
             }
             if f.text.is_some() {
-                cx.raw(f.line, "a function in assembly");
                 cx.outside.insert(cx.sigs.len());
             }
             let from = crate::borrow::leads(cx, f, &t)?;
@@ -562,14 +576,13 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
         }
     }
     cx.funcs = cx.sigs.len();
-    // What gives the memory of nodes is trusted with it.
-    let gives = |cx: &Cx, r: &(String, u32)| -> Res<usize> {
+    // `unsafe` stands in front of its name.
+    let gives = |cx: &mut Cx, r: &(String, u32)| -> Res<usize> {
         let Some(&f) = cx.fn_ids.get(&r.0) else { return err(r.1, format!("there is no fn '{}'", r.0)) };
-        cx.usable(f, r.1)?;
-        if !items.iter().any(|t| t.trusted && matches!(&t.item, Item::Func(x) if x.name == r.0)) {
-            return err(r.1, format!("'{}' gives memory to nodes, so it has to be in a file that begins with unsafe", r.0));
-        }
-        Ok(f)
+        cx.open += 1;
+        let y = cx.usable(f, r.1);
+        cx.open -= 1;
+        y.map(|_| f)
     };
     for top in items {
         *file = top.file.clone();
@@ -590,7 +603,7 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
         };
         let f = gives(cx, r)?;
         let s = &cx.sigs[f];
-        if s.lent != [Lend::No] || s.params[0] != Ty::Usize || s.ret != Ty::Ptr(Rc::new(Ty::U8)) {
+        if s.params[..] != [Ty::Usize] || s.ret != Ty::Ptr(Rc::new(Ty::U8)) {
             return err(r.1, format!("'{}' has to be a fn(usize) -> *u8, which gives so many bytes", r.0));
         }
         let t = if is_enum { Ty::Enum(cx.enum_ids[name], Rc::default()) } else { Ty::Struct(cx.struct_ids[name], Rc::default()) };
@@ -620,7 +633,7 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
             let Some(&f) = cx.fn_ids.get(d) else { return err(*at, format!("there is no fn '{d}'")) };
             cx.usable(f, *at)?;
             let s = &cx.sigs[f];
-            if s.lent != [Lend::No] || !this(&s.params[0]) || cx.own(&s.ret) {
+            if !matches!(&s.params[..], [t] if this(t)) || cx.own(&s.ret) {
                 return err(*at, format!("'{d}' has to be a fn that takes a {name} and nothing else"));
             }
             cx.structs[id].drop = Some(f)
@@ -629,7 +642,7 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
             let Some(&f) = cx.fn_ids.get(n) else { return err(*at, format!("there is no fn '{n}'")) };
             cx.usable(f, *at)?;
             let s = &cx.sigs[f];
-            if s.lent != [Lend::Write] || !matches!(&s.params[0], Ty::Ptr(t) if this(t)) || !matches!(&s.ret, Ty::Enum(o, _) if cx.enums[*o].name == "Option") {
+            if !matches!(&s.params[..], [Ty::Lent(t, true)] if this(t)) || !matches!(&s.ret, Ty::Enum(o, _) if cx.enums[*o].name == "Option") {
                 return err(*at, format!("'{n}' has to be a fn(&mut {name}) -> Option<...>"));
             }
             cx.structs[id].next = Some(f)
@@ -840,6 +853,7 @@ impl Cx {
             Ty::Bool => "bool".into(),
             Ty::Void => "nothing".into(),
             Ty::Ptr(t) => format!("*{}", self.show(t)),
+            Ty::Lent(t, m) => format!("&{}{}", if *m { "mut " } else { "" }, self.show(t)),
             Ty::Ref(t) => format!("Shared<{}>", self.show(t)),
             Ty::Arr(n, t) => format!("[{n}]{}", self.show(t)),
             Ty::Slice(t, m) => format!("[]{}{}", if *m { "mut " } else { "" }, self.show(t)),
@@ -848,10 +862,7 @@ impl Cx {
             Ty::Struct(i, a) => self.structs[*i].name.clone() + &self.show_args(a),
             Ty::Enum(i, a) => self.enums[*i].name.clone() + &self.show_args(a),
             Ty::Fn(f) | Ty::Clo(f) => {
-                let p: Vec<String> = f.params.iter().zip(&f.lent).map(|(t, l)| match t {
-                    Ty::Ptr(t) if *l != Lend::No => format!("&{}{}", if *l == Lend::Write { "mut " } else { "" }, self.show(t)),
-                    t => self.show(t),
-                }).collect();
+                let p: Vec<String> = f.params.iter().map(|t| self.show(t)).collect();
                 let amp = if matches!(t, Ty::Clo(_)) { "&" } else { "" };
                 let ret = if f.ret == Ty::Void { String::new() } else { format!(" -> {}", self.show(&f.ret)) };
                 format!("{amp}fn({}){ret}", p.join(", "))
@@ -873,19 +884,18 @@ impl Cx {
             Ty::Var(_) | Ty::Param(_) => return err(line, "the size of this type is not known here"),
             Ty::Void => 0,
             Ty::U8 | Ty::I8 | Ty::Bool => 1,
-            Ty::U16 | Ty::I16 | Ty::Usize | Ty::Ptr(_) | Ty::Ref(_) | Ty::Fn(_) => 2,
+            Ty::U16 | Ty::I16 | Ty::Usize | Ty::Ptr(_) | Ty::Lent(..) | Ty::Ref(_) | Ty::Fn(_) => 2,
             Ty::Clo(_) | Ty::Slice(..) | Ty::U32 | Ty::I32 => 4,
         })
     }
     fn fn_ty(&self, params: &[(TyE, Lend)], ret: &Option<Box<TyE>>) -> Res<Rc<FnTy>> {
-        let mut f = FnTy { params: vec![], lent: vec![], ret: Ty::Void };
+        let mut f = FnTy { params: vec![], ret: Ty::Void };
         for (t, lent) in params {
             let t = self.ty(t)?;
-            f.lent.push(*lent);
-            f.params.push(match t {
-                Ty::Fn(f) if *lent != Lend::No => Ty::Clo(f),
-                t if *lent != Lend::No => Ty::Ptr(Rc::new(t)),
-                t => t,
+            f.params.push(match (t, lent) {
+                (t, Lend::No) => t,
+                (Ty::Fn(f), _) => Ty::Clo(f),
+                (t, _) => Ty::Lent(Rc::new(t), *lent == Lend::Write),
             })
         }
         if let Some(t) = ret {
@@ -1011,7 +1021,7 @@ impl Cx {
         let Ty::Enum(i, a) = t else { return None };
         let v = &self.enums[*i].variants;
         let n = v.iter().position(|v| !v.1.is_empty())?;
-        (v.len() == 2 && v[1 - n].1.is_empty() && v[n].1.len() == 1 && matches!(subst(&v[n].1[0], a), Ty::Ptr(_) | Ty::Ref(_) | Ty::Fn(_)) && !self.enums[*i].node).then_some(n)
+        (v.len() == 2 && v[1 - n].1.is_empty() && v[n].1.len() == 1 && matches!(subst(&v[n].1[0], a), Ty::Ptr(_) | Ty::Lent(..) | Ty::Ref(_) | Ty::Fn(_)) && !self.enums[*i].node).then_some(n)
     }
     /// The struct Error that every program has, unless it has its own.
     fn error(&self) -> Option<usize> {
@@ -1030,7 +1040,7 @@ impl Cx {
     /// Zeros would be a pointer to nowhere in it.
     fn points(&self, t: &Ty) -> bool {
         match t {
-            Ty::Ptr(_) | Ty::Ref(_) | Ty::Fn(_) => true,
+            Ty::Ptr(_) | Ty::Lent(..) | Ty::Ref(_) | Ty::Fn(_) => true,
             Ty::Struct(i, a) => self.structs[*i].fields.iter().any(|f| self.points(&subst(&f.1, a))),
             Ty::Enum(i, a) => self.niche(t).is_none() && self.enums[*i].variants[0].1.iter().any(|f| self.points(&subst(f, a))),
             Ty::Arr(_, t) => self.points(t),
@@ -1039,14 +1049,14 @@ impl Cx {
     }
     /// It is a pointer, or none.
     fn pointer(&self, t: &Ty) -> bool {
-        matches!(t, Ty::Ptr(_) | Ty::Ref(_)) || self.niche(t).is_some()
+        matches!(t, Ty::Ptr(_) | Ty::Lent(..) | Ty::Ref(_)) || self.niche(t).is_some()
     }
     /// Width of a value in registers: 1 (B), 2 (D), 3 (tag in B, the rest in X); 0 for memory only.
     fn w(&self, t: &Ty) -> u8 {
         match t {
             t if self.node(t) => 0,
             Ty::U8 | Ty::I8 | Ty::Bool => 1,
-            Ty::U16 | Ty::I16 | Ty::Usize | Ty::Ptr(_) | Ty::Ref(_) | Ty::Fn(_) => 2,
+            Ty::U16 | Ty::I16 | Ty::Usize | Ty::Ptr(_) | Ty::Lent(..) | Ty::Ref(_) | Ty::Fn(_) => 2,
             Ty::Enum(i, a) => match self.size(t, 0) {
                 Ok(n @ 1..=3) if self.enums[*i].variants.iter().all(|v| v.1.iter().all(|f| self.w(&subst(f, a)) != 0)) => n as u8,
                 _ => 0,
@@ -1072,7 +1082,7 @@ impl Cx {
     /// an owned value when it goes somewhere. What a slice leads to is not in it.
     pub fn solo(&self, t: &Ty) -> bool {
         match t {
-            Ty::Slice(_, m) => *m,
+            Ty::Slice(_, m) | Ty::Lent(_, m) => *m,
             Ty::Struct(i, a) => self.structs[*i].fields.iter().any(|f| self.solo(&subst(&f.1, a))),
             Ty::Enum(i, a) => self.enums[*i].variants.iter().any(|v| v.1.iter().any(|f| self.solo(&subst(f, a)))),
             Ty::Arr(_, t) | Ty::List(_, t) => self.solo(t),
@@ -1112,7 +1122,7 @@ impl Cx {
         }
     }
     fn unset(&self, name: &str, t: &Ty) -> String {
-        if matches!(t, Ty::Ptr(_) | Ty::Ref(_) | Ty::Fn(_)) {
+        if matches!(t, Ty::Ptr(_) | Ty::Lent(..) | Ty::Ref(_) | Ty::Fn(_)) {
             format!("'{name}' needs a value; if it may be missing, make it an Option<{}>", self.show(t))
         } else {
             format!("'{name}' holds pointers, so it needs a value; those that may be missing are an Option<*T>")
@@ -1202,6 +1212,7 @@ impl Cx {
             }
             TK::Fn(p, r) => Ty::Fn(self.fn_ty(p, r)?),
             TK::Ptr(p) => Ty::Ptr(Rc::new(self.ty(p)?)),
+            TK::Lent(p, m) => Ty::Lent(Rc::new(self.ty(p)?), *m),
             TK::Ref(p) => {
                 let r = self.any_ty(p)?;
                 if !self.node(&r) {
@@ -1292,7 +1303,6 @@ impl Cx {
                     if !matches!(a.ty, None | Some(Ty::Usize)) {
                         return err(e.line, "pointers convert to and from usize only");
                     }
-                    self.raw(e.line, "a pointer made with `as`");
                     if a.v as u16 == 0 {
                         return err(e.line, "nothing is at address 0; what may be missing is an Option<*T>");
                     }
@@ -1608,7 +1618,7 @@ pub(crate) struct FnCx<'a> {
 }
 impl LVar {
     pub fn new(name: &str, ty: Ty, line: u32, level: usize) -> LVar {
-        LVar { name: name.into(), ty, mutable: true, addr_taken: false, line, lent: Lend::No, level, param: false, caught: false, view: 0, number: None }
+        LVar { name: name.into(), ty, mutable: true, addr_taken: false, line, lent: Lend::No, level, param: false, caught: false, number: None }
     }
     pub fn in_memory(&self) -> bool {
         self.addr_taken || self.caught
@@ -1636,12 +1646,13 @@ impl<'a> FnCx<'a> {
         let c = self;
         let sig = c.cx.sigs[c.cx.fn_ids[&f.name]].clone();
         c.ret = sig.ret.clone();
-        for ((n, _, lent, change), t) in f.params.iter().zip(&sig.params) {
+        for ((n, _, _, change), t) in f.params.iter().zip(&sig.params) {
             let v = c.declare(n, t.clone(), *change, f.line);
-            c.vars[v].lent = if matches!(t, Ty::Clo(_)) { Lend::No } else { *lent };
+            c.vars[v].lent = if matches!(t, Ty::Clo(_)) { Lend::No } else { t.lent() };
             c.vars[v].param = true
         }
         let ret = c.ret.clone();
+        c.cx.follows.set(false);
         let mut body = c.arm(&f.body, &Some(ret).filter(|t| *t != Ty::Void))?;
         if f.never && !returns(&body) {
             return err(f.end_line, format!("'{}' never comes back, but its end can be reached", f.name));
@@ -1683,11 +1694,12 @@ impl<'a> FnCx<'a> {
             match t {
                 Ty::Usize => Ty::U16,
                 Ty::Ptr(p) => Ty::Ptr(Rc::new(ty(p))),
+                Ty::Lent(p, m) => Ty::Lent(Rc::new(ty(p)), *m),
                 Ty::Arr(n, p) => Ty::Arr(*n, Rc::new(ty(p))),
                 Ty::Slice(p, m) => Ty::Slice(Rc::new(ty(p)), *m),
                 Ty::List(n, p) => Ty::List(*n, Rc::new(ty(p))),
-                Ty::Fn(f) => Ty::Fn(Rc::new(FnTy { params: f.params.iter().map(ty).collect(), lent: f.lent.clone(), ret: ty(&f.ret) })),
-                Ty::Clo(f) => Ty::Clo(Rc::new(FnTy { params: f.params.iter().map(ty).collect(), lent: f.lent.clone(), ret: ty(&f.ret) })),
+                Ty::Fn(f) => Ty::Fn(Rc::new(FnTy { params: f.params.iter().map(ty).collect(), ret: ty(&f.ret) })),
+                Ty::Clo(f) => Ty::Clo(Rc::new(FnTy { params: f.params.iter().map(ty).collect(), ret: ty(&f.ret) })),
                 Ty::Struct(i, a) if !a.is_empty() => Ty::Struct(*i, Rc::new(a.iter().map(ty).collect())),
                 Ty::Enum(i, a) if !a.is_empty() => Ty::Enum(*i, Rc::new(a.iter().map(ty).collect())),
                 _ => t.clone(),
@@ -1928,6 +1940,10 @@ impl<'a> FnCx<'a> {
     fn loose_var(&self, v: V) -> bool {
         !self.ivars[v].addr_taken && self.caught[v].is_none()
     }
+    /// Whether this name of a pattern takes what it stands for out of there.
+    pub(crate) fn takes(&self, v: V) -> bool {
+        self.vars[v].lent == Lend::No && self.cx.moves(&self.res(&self.vars[v].ty))
+    }
     // ---- inference ----
     fn fresh(&mut self, s: Slot) -> Ty {
         self.slots.push(s);
@@ -1941,12 +1957,13 @@ impl<'a> FnCx<'a> {
                 _ => t.clone(),
             },
             Ty::Ptr(p) => Ty::Ptr(Rc::new(self.res(p))),
+            Ty::Lent(p, m) => Ty::Lent(Rc::new(self.res(p)), *m),
             // A node has no type parameters.
             Ty::Ref(_) => t.clone(),
             Ty::Arr(n, p) => Ty::Arr(*n, Rc::new(self.res(p))),
             Ty::Slice(p, m) => Ty::Slice(Rc::new(self.res(p)), *m),
             Ty::List(n, p) => Ty::List(*n, Rc::new(self.res(p))),
-            Ty::Fn(f) => Ty::Fn(Rc::new(FnTy { params: f.params.iter().map(|t| self.res(t)).collect(), lent: f.lent.clone(), ret: self.res(&f.ret) })),
+            Ty::Fn(f) => Ty::Fn(Rc::new(FnTy { params: f.params.iter().map(|t| self.res(t)).collect(), ret: self.res(&f.ret) })),
             Ty::Struct(i, a) if !a.is_empty() => Ty::Struct(*i, Rc::new(a.iter().map(|t| self.res(t)).collect())),
             Ty::Enum(i, a) if !a.is_empty() => Ty::Enum(*i, Rc::new(a.iter().map(|t| self.res(t)).collect())),
             _ => t.clone(),
@@ -1972,11 +1989,11 @@ impl<'a> FnCx<'a> {
                 self.slots[*x] = Slot::Is((*t).clone());
                 true
             }
-            (Ty::Ptr(x), Ty::Ptr(y)) | (Ty::Slice(x, _), Ty::Slice(y, _)) => self.alike(x, y),
+            (Ty::Ptr(x), Ty::Ptr(y)) | (Ty::Slice(x, _), Ty::Slice(y, _)) | (Ty::Lent(x, _), Ty::Lent(y, _)) => self.alike(x, y),
             (Ty::List(n, x), Ty::List(m, y)) => n == m && self.alike(x, y),
             (Ty::Arr(n, x), Ty::Arr(m, y)) => n == m && self.alike(x, y),
             (Ty::Fn(x), Ty::Fn(y)) => {
-                x.lent == y.lent && x.params.len() == y.params.len() && x.params.iter().zip(&y.params).all(|(x, y)| self.alike(x, y)) && (x.ret == y.ret || self.alike(&x.ret, &y.ret))
+                x.params.len() == y.params.len() && x.params.iter().zip(&y.params).all(|(x, y)| self.alike(x, y)) && (x.ret == y.ret || self.alike(&x.ret, &y.ret))
             }
             (Ty::Struct(i, x), Ty::Struct(j, y)) | (Ty::Enum(i, x), Ty::Enum(j, y)) => {
                 std::mem::discriminant(&a) == std::mem::discriminant(&b) && i == j && x.iter().zip(y.iter()).all(|(x, y)| self.alike(x, y))
@@ -1986,7 +2003,7 @@ impl<'a> FnCx<'a> {
     }
     /// The same inside another type, where a slice to write through and one to read are not.
     fn alike(&mut self, a: &Ty, b: &Ty) -> bool {
-        !matches!((self.res(a), self.res(b)), (Ty::Slice(_, x), Ty::Slice(_, y)) if x != y) && self.unify(a, b)
+        !matches!((self.res(a), self.res(b)), (Ty::Slice(_, x), Ty::Slice(_, y)) | (Ty::Lent(_, x), Ty::Lent(_, y)) if x != y) && self.unify(a, b)
     }
     pub(crate) fn agg(&self, t: &Ty) -> bool {
         self.cx.agg(&self.res(t))
@@ -2016,13 +2033,32 @@ impl<'a> FnCx<'a> {
         {
             return Ok(TE { ty: w, ..e });
         }
+        if let (Ty::Lent(a, _), Ty::Ptr(b)) = (&have, &w) {
+            // From there on nobody knows more of it than of any pointer.
+            let fits = self.alike(a, b) || matches!(&**a, Ty::Arr(_, t) if self.unify(t, b));
+            return if fits { err(e.line, format!("expected {0}, found {1}; write `as {0}` behind it", self.cx.show(&w), self.cx.show(&have))) } else { self.differ(e, &have, &w) };
+        }
+        if let (Ty::Lent(a, n), Ty::Lent(b, m)) = (&have, &w) {
+            if !self.alike(a, b) {
+                return self.differ(e, &have, &w);
+            }
+            if matches!(e.k, TEK::Addr(..)) && n != m {
+                return err(e.line, if *m { "what gets this may change it; write &mut in front" } else { "this is only read; write & alone in front" });
+            }
+            if *m && !n {
+                self.cx.view(e.line, "this is only a view to read; to write through it takes a &mut")
+            }
+            return Ok(TE { ty: w, ..e });
+        }
         if let Ty::Slice(t, m) = &w {
             if let TEK::Addr(_, change) = &e.k
                 && change != m
             {
                 return err(e.line, if *m { "what gets this may change it; write &mut in front" } else { "this is only read; write & alone in front" });
             }
-            if *m && matches!(e.k, TEK::Slice(..) | TEK::Do(..)) && matches!(have, Ty::Slice(_, false)) {
+            // Nothing can be written into nothing.
+            let none = matches!(&e.k, TEK::Slice(p, _) if matches!(p.k, TEK::Str(n) if self.cx.strs[n].is_empty()));
+            if *m && !none && matches!(e.k, TEK::Slice(..) | TEK::Do(..)) && matches!(have, Ty::Slice(_, false)) {
                 return err(e.line, "what gets this may change it; write &mut in front");
             }
             let x = match self.as_slice(&e, t)? {
@@ -2098,7 +2134,7 @@ impl<'a> FnCx<'a> {
         err(e.line, format!("expected {w2}, found {h}{hint}"))
     }
     pub(crate) fn declare(&mut self, name: &str, ty: Ty, mutable: bool, line: u32) -> V {
-        self.vars.push(LVar { name: name.into(), ty, mutable, addr_taken: false, line, lent: Lend::No, level: self.level, param: false, caught: false, view: 0, number: None });
+        self.vars.push(LVar { name: name.into(), ty, mutable, addr_taken: false, line, lent: Lend::No, level: self.level, param: false, caught: false, number: None });
         let v = self.vars.len() - 1;
         self.scope.last_mut().unwrap().push((name.into(), v));
         v
@@ -2157,6 +2193,17 @@ impl<'a> FnCx<'a> {
     pub(crate) fn loop_block(&mut self, b: &[Stmt]) -> Res<Vec<TS>> {
         self.in_loop(|c| c.block(b))
     }
+    /// In `unsafe { }`.
+    fn open<T>(&mut self, line: u32, f: impl FnOnce(&mut Self) -> Res<T>) -> Res<T> {
+        self.cx.open += 1;
+        let was = self.cx.used.replace(false);
+        let r = f(self);
+        self.cx.open -= 1;
+        if !self.cx.used.replace(was) && r.is_ok() {
+            return err(line, "nothing in here needs unsafe { }");
+        }
+        r
+    }
     /// Where `break` and `continue` are those of another loop.
     fn in_loop<T>(&mut self, f: impl FnOnce(&mut Self) -> Res<T>) -> Res<T> {
         let (out, left) = (self.outlet.take(), self.left);
@@ -2197,11 +2244,12 @@ impl<'a> FnCx<'a> {
         }
         Ok(c)
     }
-    /// The value of a pattern: an enum, or a pointer to one.
+    /// The value of a pattern: an enum, or a node of one.
     fn looked(&mut self, e: &Expr) -> Res<TE> {
         let line = e.line;
         let mut e = self.expr(e)?;
-        if let Ty::Ptr(t) | Ty::Ref(t) = self.res(&e.ty)
+        self.no_ref(&e)?;
+        if let Ty::Ref(t) = self.res(&e.ty)
             && let Ty::Enum(..) = *t
         {
             e = self.behind(e, &t, line)
@@ -2297,6 +2345,7 @@ impl<'a> FnCx<'a> {
             let x = self.looked(v)?;
             if self.cx.niche(&self.res(&x.ty)).is_none() || p.lends() {
                 let (k, binds) = self.pattern(p, &x, false)?;
+                self.none_left(&x, k, &binds)?;
                 return Ok(Test::Find(x, k, binds));
             }
             return Ok(Test::Is(self.found(p, x, e.line)?));
@@ -2367,6 +2416,7 @@ impl<'a> FnCx<'a> {
                     return err(e.line, "internal: an owner in steps");
                 }
                 let (k, binds) = self.pattern(p, &x, false)?;
+                self.none_left(&x, k, &binds)?;
                 all.push(Link::Take(x, k, binds))
             }
             _ => {
@@ -2392,8 +2442,8 @@ impl<'a> FnCx<'a> {
             EK::Let(p, v) => {
                 let x = self.looked(v)?;
                 if self.cx.moves(&self.res(&x.ty)) {
-                    let (k, mut binds) = self.pattern(p, &x, false)?;
-                    self.unnamed(&x, k, &mut binds, e.line);
+                    let (k, binds) = self.pattern(p, &x, false)?;
+                    self.none_left(&x, k, &binds)?;
                     all.push(Link::Take(x, k, binds))
                 } else {
                     let c = self.found(p, x, e.line)?;
@@ -2406,20 +2456,6 @@ impl<'a> FnCx<'a> {
             }
         }
         Ok(())
-    }
-    /// Parts with an owner that the pattern does not name are there as long as the others, when
-    /// the value is in no variable.
-    fn unnamed(&mut self, x: &TE, k: usize, binds: &mut Vec<(V, usize)>, line: u32) {
-        if matches!(x.k, TEK::Local(_) | TEK::Global(_) | TEK::Deref(_) | TEK::Index(..) | TEK::Field(..)) {
-            return;
-        }
-        let Ty::Enum(id, targs) = self.res(&x.ty) else { unreachable!() };
-        let f: Vec<Ty> = self.cx.enums[id].variants[k].1.iter().map(|t| subst(t, &targs)).collect();
-        for (n, t) in f.into_iter().enumerate() {
-            if self.cx.own(&self.res(&t)) && !binds.iter().any(|b| b.1 == n) {
-                binds.push((self.declare(".t", t, true, line), n))
-            }
-        }
     }
     /// A condition that takes values with an owner. Where a part of it does not hold, `Fail` says
     /// that those taken so far end: ok = false; if a { match x { P => if b { ok = true } else
@@ -2445,6 +2481,7 @@ impl<'a> FnCx<'a> {
         let te = |k, ty| TE { k, ty, line };
         let some = self.cx.niche(&self.res(&x.ty)).filter(|_| !p.lends());
         let (k, binds) = self.pattern(p, &x, false)?;
+        self.none_left(&x, k, &binds)?;
         if let Some(n) = some {
             // The pointer may be 0 in the variable, as long as nothing asks for it.
             let rel = if k == n { BinOp::Ne } else { BinOp::Eq };
@@ -2513,7 +2550,7 @@ impl<'a> FnCx<'a> {
                 if lent != Lend::No {
                     self.lend_part(e, x, lent, a.line)?;
                     let hand = self.is_at_hand(e);
-                    let v = self.declare(x, Ty::Ptr(Rc::new(t)), mutable, a.line);
+                    let v = self.declare(x, Ty::Lent(Rc::new(t), lent == Lend::Write), mutable, a.line);
                     self.vars[v].lent = lent;
                     if hand {
                         self.at_hand.push(v)
@@ -2525,12 +2562,39 @@ impl<'a> FnCx<'a> {
                 }
             }
             if k.lends()
-                && let Some(b) = binds.iter().find(|b| self.vars[b.0].lent == Lend::No && self.cx.moves(&self.res(&self.vars[b.0].ty)))
+                && let Some(b) = binds.iter().find(|b| self.takes(b.0))
             {
                 return err(k.line, format!("'{}' would be moved out of what the other names are lent from; write ref {0} for it too", self.vars[b.0].name));
             }
         }
+        if binds.iter().any(|b| self.takes(b.0)) {
+            self.all_named(k.line, &e.ty, t, &binds)?
+        }
         Ok((t, binds))
+    }
+    /// Who takes a value apart says who gets each part with an owner: when it would go is not guessed.
+    fn all_named(&self, line: u32, ty: &Ty, variant: usize, binds: &[(V, usize)]) -> Res<()> {
+        let (first, parts): (usize, Vec<Ty>) = match self.res(ty) {
+            Ty::Enum(id, a) => {
+                let first = self.cx.enums[id].common.len();
+                (first, self.cx.enums[id].variants[variant].1[first..].iter().map(|t| subst(t, &a)).collect())
+            }
+            Ty::Struct(id, a) => (0, self.cx.structs[id].fields.iter().map(|f| subst(&f.1, &a)).collect()),
+            t => unreachable!("{t:?} is not taken apart"),
+        };
+        if (first..).zip(&parts).any(|(n, t)| self.cx.own(&self.res(t)) && !binds.iter().any(|b| b.1 == n)) {
+            return err(line, "a part with an owner has no name here; give it one, and it goes at the end of the block");
+        }
+        Ok(())
+    }
+    /// The same for what a condition looks at and leaves.
+    fn none_left(&self, x: &TE, k: usize, binds: &[(V, usize)]) -> Res<()> {
+        let Ty::Enum(id, a) = self.res(&x.ty) else { return Ok(()) };
+        let mut parts = self.cx.enums[id].variants.iter().enumerate().flat_map(|(n, v)| v.1.iter().enumerate().map(move |(m, t)| (n, m, t)));
+        if !x.place() && parts.any(|(n, m, t)| self.cx.own(&self.res(&subst(t, &a))) && !(n == k && binds.iter().any(|b| b.1 == m))) {
+            return err(x.line, "this has an owner, and a condition leaves it without a name; give it one, use match, or take it with let on the line before");
+        }
+        Ok(())
     }
     /// Whether it is in a variable of the function or closure itself, where all that may change it
     /// is seen.
@@ -2577,7 +2641,6 @@ impl<'a> FnCx<'a> {
         // was made as, and numbers may be any.
         if let Ty::Enum(id, a) = self.res(&e.ty)
             && !self.cx.enums[id].node
-            && !self.cx.trusts()
             && !self.is_at_hand(e)
             && !self.cx.enums[id].variants.iter().all(|v| v.1.iter().all(|f| self.numbers(&subst(f, &a))))
         {
@@ -2595,7 +2658,6 @@ impl<'a> FnCx<'a> {
                     Some(t) => self.cx.ty(t)?,
                     None => self.fresh(Slot::Any),
                 };
-                let to = !*mutable && matches!(init, Some(Expr { k: EK::Addr(_) | EK::AddrMut(_), .. })) && !self.cx.trusted.contains(&self.cx.module);
                 let init = match init {
                     Some(e) => {
                         let e = self.wanted(e, &t)?;
@@ -2623,11 +2685,6 @@ impl<'a> FnCx<'a> {
                     e => e,
                 };
                 let v = self.declare(name, t.clone(), *mutable, line);
-                if to
-                    && let Some(TE { k: TEK::Addr(_, change), .. }) = &init
-                {
-                    self.vars[v].view = 1 + *change as u8
-                }
                 out.push(match init {
                     Some(e) => TS::Init(TE { k: TEK::Local(v), ty: t, line }, e),
                     None => TS::Decl(v),
@@ -2654,6 +2711,7 @@ impl<'a> FnCx<'a> {
                         binds.push((self.declare(x, t, *mutable || change, p.line), n))
                     }
                 }
+                self.all_named(line, &e.ty, 0, &binds)?;
                 out.push(TS::Take(e, binds))
             }
             SK::LetElse { mutable, pat, init, other } => {
@@ -2797,19 +2855,16 @@ impl<'a> FnCx<'a> {
                     t => return err(line, format!("'for' goes over a range, an array, a slice, a list or a struct with a 'next', found {}", self.cx.show(&t))),
                 };
                 self.scope.push(vec![]);
-                let pt = Ty::Ptr(t.clone());
                 let (p, v) = if *by_ref != Lend::No {
                     if *by_ref == Lend::Write {
                         self.all_change(&a)?
                     }
-                    let p = self.declare(var, pt, false, line);
-                    self.vars[p].view = 1 + (*by_ref == Lend::Write) as u8;
-                    (p, None)
+                    (self.declare(var, Ty::Lent(t.clone(), *by_ref == Lend::Write), false, line), None)
                 } else {
                     if self.agg(&t) && !t.pair() || matches!(*t, Ty::Struct(..)) {
                         return err(line, format!("the elements are not copied; write 'for {var} in &...'"));
                     }
-                    let p = self.declare(&format!("{var}$p"), pt, false, line);
+                    let p = self.declare(&format!("{var}$p"), Ty::Ptr(t.clone()), false, line);
                     (p, Some(self.declare(var, (*t).clone(), false, line)))
                 };
                 // Of a slice only its value is read.
@@ -2822,7 +2877,8 @@ impl<'a> FnCx<'a> {
             }
             SK::Match(e, arms, other) => {
                 let mut e = self.expr(e)?;
-                if let Ty::Ptr(t) | Ty::Ref(t) = self.res(&e.ty)
+                self.no_ref(&e)?;
+                if let Ty::Ref(t) = self.res(&e.ty)
                     && let Ty::Enum(..) = *t
                 {
                     e = self.behind(e, &t, line)
@@ -2917,6 +2973,10 @@ impl<'a> FnCx<'a> {
                 let b = self.arm(b, &want)?;
                 out.extend(b)
             }
+            SK::Unsafe(b) => {
+                let b = self.open(line, |c| c.arm(b, &want))?;
+                out.extend(b)
+            }
         }
         Ok(())
     }
@@ -2990,7 +3050,7 @@ impl<'a> FnCx<'a> {
                 }
                 err(l.line, format!("'{0}' is only lent for reading; to change it, take it as '{0}: &mut {1}'", self.vars[v].name, self.cx.show(&self.res(&l.ty))))
             }
-            TEK::Deref(p) if matches!(p.k, TEK::Local(v) if self.vars[v].view == 1) => {
+            TEK::Deref(p) if matches!(self.res(&p.ty), Ty::Lent(_, false)) && !matches!(p.k, TEK::Addr(..)) => {
                 self.cx.view(l.line, "this is only a view to read; to write through it takes &mut where it is made");
                 Ok(())
             }
@@ -3036,25 +3096,24 @@ impl<'a> FnCx<'a> {
     }
     fn leads_to_read(&self, p: &TE) -> bool {
         match &p.k {
-            _ if let Ty::Slice(_, m) = self.res(&p.ty) => !m,
+            _ if let Ty::Slice(_, m) | Ty::Lent(_, m) = self.res(&p.ty) => !m,
             TEK::Half(a, _) | TEK::Slice(a, _) | TEK::Bin(_, a, _) | TEK::Do(_, a) | TEK::Cast(a) => self.leads_to_read(a),
             TEK::Addr(a, _) => self.is_read(a),
-            TEK::Local(v) => self.vars[*v].lent == Lend::Read || self.vars[*v].view == 1 || self.to_read.contains(v),
+            TEK::Local(v) => self.to_read.contains(v),
             _ => false,
         }
     }
     /// The type that what is in this place has for who gets it from there.
     fn found_in(&self, e: &TE, t: Ty) -> Ty {
-        if let Ty::Slice(x, true) = self.res(&t)
-            && self.is_read(e)
-        {
-            return Ty::Slice(x, false);
+        match self.res(&t) {
+            Ty::Slice(x, true) if self.is_read(e) => Ty::Slice(x, false),
+            Ty::Lent(x, true) if self.is_read(e) => Ty::Lent(x, false),
+            _ => t,
         }
-        t
     }
     pub(crate) fn expr(&mut self, e: &Expr) -> Res<TE> {
         let mut x = self.expr_(e)?;
-        if x.place() && matches!(self.res(&x.ty), Ty::Slice(_, true)) {
+        if x.place() && matches!(self.res(&x.ty), Ty::Slice(_, true) | Ty::Lent(_, true)) {
             x.ty = self.found_in(&x, x.ty.clone())
         }
         Ok(x)
@@ -3082,18 +3141,15 @@ impl<'a> FnCx<'a> {
                         self.cx.strs.len() - 1
                     }
                 };
-                te(TEK::Str(i), Ty::Ptr(Rc::new(Ty::U8)))
+                let p = TE { k: TEK::Str(i), ty: Ty::Ptr(Rc::new(Ty::U8)), line };
+                let n = TE { k: TEK::Int(s.len() as i64), ty: Ty::U16, line };
+                te(TEK::Slice(Box::new(p), Box::new(n)), Ty::Slice(Rc::new(Ty::U8), false))
             }
             EK::Name(n) => {
                 if let Some(v) = self.find(n, line) {
                     let ty = self.vars[v].ty.clone();
                     if matches!(ty, Ty::Clo(_)) {
                         return err(line, format!("'{n}' is only lent here: call it, or lend it on with &{n}"));
-                    }
-                    if self.vars[v].lent != Lend::No {
-                        let Ty::Ptr(t) = &ty else { unreachable!() };
-                        let t = (**t).clone();
-                        return te(TEK::Deref(Box::new(TE { k: TEK::Local(v), ty, line })), t);
                     }
                     return te(TEK::Local(v), ty);
                 }
@@ -3182,6 +3238,7 @@ impl<'a> FnCx<'a> {
                 }
                 Ok(e)
             }
+            EK::Unsafe(a) => self.open(line, |c| c.expr(a)),
             EK::Stmt(s) => {
                 let t = self.fresh(Slot::Any);
                 return self.value(s, t);
@@ -3220,8 +3277,13 @@ impl<'a> FnCx<'a> {
                     }
                     if n == "replace" {
                         let [p, v] = &args[..] else { return err(line, "replace takes a place and its new value") };
-                        let EK::AddrMut(p) = &p.k else { return err(p.line, "replace changes this; write &mut in front") };
-                        let p = self.expr(p)?;
+                        let p = if let EK::AddrMut(p) = &p.k { self.expr(p)? } else {
+                            let at = self.expr(p)?;
+                            if !matches!(self.res(&at.ty), Ty::Lent(_, true)) {
+                                return err(p.line, "replace changes this; write &mut in front");
+                            }
+                            self.there(at)
+                        };
                         self.writable(&p)?;
                         self.mark_place(&p);
                         let v = self.expr(v)?;
@@ -3246,6 +3308,11 @@ impl<'a> FnCx<'a> {
             EK::Index(a, i) => {
                 let (a, i) = (self.expr(a)?, self.expr(i)?);
                 self.need_int(&i)?;
+                let a = match self.there(a) {
+                    // Of a text in the source the length is known.
+                    TE { k: TEK::Slice(p, _), .. } if matches!(p.k, TEK::Str(_)) => *p,
+                    a => a,
+                };
                 match self.res(&a.ty) {
                     Ty::Arr(n, t) => {
                         if let Some(v) = self.sure(&i)
@@ -3305,6 +3372,7 @@ impl<'a> FnCx<'a> {
             }
             EK::Slice(a, lo, hi) => {
                 let a = self.expr(a)?;
+                let a = self.there(a);
                 let a = self.text(a)?;
                 self.slice(a, lo.as_deref(), hi.as_deref(), line)
             }
@@ -3328,7 +3396,8 @@ impl<'a> FnCx<'a> {
             },
             EK::Field(a, n) => {
                 let seen = (n == "len").then(|| (self.vars.iter().map(|v| v.caught).collect::<Vec<_>>(), self.clos.iter().map(|c| c.caught.len()).collect::<Vec<_>>()));
-                let mut a = self.expr(a)?;
+                let a = self.expr(a)?;
+                let mut a = self.there(a);
                 if n == "len" {
                     a = self.text(a)?
                 }
@@ -3376,7 +3445,7 @@ impl<'a> FnCx<'a> {
             }
             EK::Deref(a) => {
                 let a = self.expr(a)?;
-                let Ty::Ptr(t) = self.res(&a.ty) else {
+                let (Ty::Ptr(t) | Ty::Lent(t, _)) = self.res(&a.ty) else {
                     return err(line, format!(".* works on pointers, found {}", self.cx.show(&self.res(&a.ty))));
                 };
                 Ok(self.behind(a, &t, line))
@@ -3399,15 +3468,32 @@ impl<'a> FnCx<'a> {
                     self.writable(&a)?
                 }
                 self.mark_addr(&a);
-                let t = Ty::Ptr(Rc::new(a.ty.clone()));
+                let t = Ty::Lent(Rc::new(a.ty.clone()), change);
                 te(TEK::Addr(Box::new(a), change), t)
             }
             EK::As(a, t) => {
-                let (a, t) = (self.expr(a)?, self.cx.ty(t)?);
+                let (mut a, t) = (self.expr(a)?, self.cx.ty(t)?);
+                if let Ty::Lent(x, _) = self.res(&a.ty) {
+                    a.ty = Ty::Ptr(x);
+                    // Where a text starts.
+                    if let TEK::Addr(p, _) = &a.k
+                        && let TEK::Index(s, i, _) = &p.k
+                        && let (TEK::Str(n), TEK::Int(0)) = (&s.k, &i.k)
+                    {
+                        a.k = TEK::Str(*n)
+                    }
+                }
                 let from = self.res(&a.ty);
-                let led = |t: &Ty| matches!(t, Ty::Ref(_)) || matches!(t, Ty::Enum(_, a) if matches!(a.first(), Some(Ty::Ref(_))));
-                if led(&from) || led(&t) {
+                // What is there at the most, of what may be missing.
+                let inner = |t: &Ty| match t {
+                    Ty::Enum(i, a) => self.cx.niche(t).map(|n| subst(&self.cx.enums[*i].variants[n].1[0], a)),
+                    t => Some(t.clone()),
+                };
+                if [&from, &t].iter().any(|t| matches!(inner(t), Some(Ty::Ref(_)))) {
                     return err(line, "a Shared comes from new and from nowhere else, and is nothing but that; 'as' does not make or change one");
+                }
+                if [&from, &t].iter().any(|t| matches!(inner(t), Some(Ty::Lent(..)))) {
+                    return err(line, "a & comes from & in front of something in memory, not from 'as'");
                 }
                 let width = |t: &Ty| if t.wide() { 2 } else { self.cx.w(t) };
                 let fw = if matches!(from, Ty::Var(_)) { 2 } else { width(&from) };
@@ -3438,8 +3524,9 @@ impl<'a> FnCx<'a> {
                         return err(line, "pointers convert to and from usize only");
                     }
                 }
-                if far(&t) {
-                    self.cx.raw(line, "a pointer made with `as`")
+                // Nobody sees where it is called that it was a number.
+                if let Some(Ty::Fn(_)) = inner(&t) {
+                    self.cx.raw(line, "a function made with `as`")
                 }
                 if let TEK::Int(v) = a.k {
                     // The literal itself takes the new type.
@@ -3475,7 +3562,7 @@ impl<'a> FnCx<'a> {
     /// What this pointer leads to is looked at or changed.
     fn raw_at(&self, p: &TE) {
         // A text in the source is there for ever, and `index` knows its length.
-        if !matches!(self.res(&p.ty), Ty::Ref(_)) && !matches!(p.k, TEK::Str(_) | TEK::Addr(..)) && !matches!(p.k, TEK::Local(v) if self.vars[v].lent != Lend::No || self.vars[v].view != 0) {
+        if !matches!(self.res(&p.ty), Ty::Ref(_) | Ty::Lent(..)) && !matches!(p.k, TEK::Str(_)) {
             self.cx.raw(p.line, "what a pointer leads to")
         }
     }
@@ -3483,31 +3570,57 @@ impl<'a> FnCx<'a> {
     fn raw_into(&self, p: &TE, to: &Ty) {
         if matches!(to, Ty::Arr(..) | Ty::List(..)) { self.raw_at(p) } else { self.cx.raw(p.line, "what a pointer leads to") }
     }
-    /// What this pointer leads to, as a place.
+    /// What this pointer leads to, as a place. One that is a `*T` is raw.
     fn behind(&self, p: TE, t: &Ty, line: u32) -> TE {
         self.raw_at(&p);
-        TE { k: TEK::Deref(Box::new(p)), ty: t.clone(), line }
+        let ty = self.found_in(&TE { k: TEK::Deref(Box::new(p.clone())), ty: t.clone(), line }, t.clone());
+        TE { k: TEK::Deref(Box::new(p)), ty, line }
+    }
+    /// The place itself, when this is a `&T` that leads there.
+    pub(crate) fn there(&self, mut e: TE) -> TE {
+        while let Ty::Lent(t, _) = self.res(&e.ty) {
+            let line = e.line;
+            e = self.behind(e, &t, line)
+        }
+        e
+    }
+    /// What is asked about here is a value, not where one is.
+    fn no_ref(&self, e: &TE) -> Res<()> {
+        let t = self.res(&e.ty);
+        if !matches!(t, Ty::Lent(..) | Ty::Ptr(_)) {
+            return Ok(());
+        }
+        err(e.line, format!("this is a {}, which only says where the value is; write .* behind it for the value", self.cx.show(&t)))
     }
     fn arguments(&mut self, n: &str, args: &[Expr], sig: &FnTy, line: u32) -> Res<Vec<TE>> {
         if sig.params.len() != args.len() {
             return err(line, format!("'{n}' takes {} arguments, not {}", sig.params.len(), args.len()));
         }
         let mut v = Vec::new();
-        for ((a, t), lent) in args.iter().zip(&sig.params).zip(&sig.lent) {
+        for (a, t) in args.iter().zip(&sig.params) {
             if let Ty::Clo(f) = t {
                 v.push(self.lend_fn(n, a, f)?);
                 continue;
             }
-            if *lent == Lend::No {
+            let Ty::Lent(want, write) = t else {
                 let a = self.wanted(a, t)?;
                 v.push(self.fit(a, t)?);
                 continue;
-            }
-            let Ty::Ptr(want) = t else { unreachable!() };
-            let write = *lent == Lend::Write;
+            };
+            let write = *write;
             let x = match &a.k {
                 EK::Addr(x) if !write => x,
                 EK::AddrMut(x) if write => x,
+                // One that was made before goes on.
+                k if !matches!(k, EK::Addr(_) | EK::AddrMut(_)) && let Some(x) = self.lent_on(a)? => {
+                    let x = self.fit(x, t)?;
+                    // It is only lent: what it leads to is, when the call begins.
+                    v.push(if x.place() {
+                        let to = self.behind(x, want, a.line);
+                        TE { k: TEK::Addr(Box::new(to), write), ty: t.clone(), line: a.line }
+                    } else { x });
+                    continue;
+                }
                 _ => return err(a.line, if write {
                     format!("'{n}' takes this as &mut {} and may change it; write &mut and the variable", self.cx.show(want))
                 } else {
@@ -3529,6 +3642,11 @@ impl<'a> FnCx<'a> {
             v.push(TE { k: TEK::Addr(Box::new(x), write), ty: t.clone(), line: a.line })
         }
         Ok(v)
+    }
+    /// The value of this, if it is a `&T`.
+    fn lent_on(&mut self, a: &Expr) -> Res<Option<TE>> {
+        let x = self.expr(a)?;
+        Ok(if matches!(self.res(&x.ty), Ty::Lent(..)) { Some(x) } else { None })
     }
     // ---- slices, lists, iterators ----
     /// How many elements a list has, as it is kept, and the room for them.
@@ -3585,7 +3703,7 @@ impl<'a> FnCx<'a> {
             let len = TE { k: TEK::Int(self.cx.strs[n].len() as i64), ty: Ty::U16, line };
             return Ok(Some(TE { k: TEK::Slice(Box::new(e.clone()), Box::new(len)), ty: Ty::Slice(t.clone(), false), line }));
         }
-        let Ty::Ptr(to) = self.res(&e.ty) else { return Ok(None) };
+        let (Ty::Ptr(to) | Ty::Lent(to, _)) = self.res(&e.ty) else { return Ok(None) };
         let (Ty::Arr(_, x) | Ty::List(_, x)) = &*to else { return Ok(None) };
         if !self.unify(x, t) {
             return Ok(None);
@@ -3595,7 +3713,12 @@ impl<'a> FnCx<'a> {
         }
         self.raw_at(e);
         let mut first = Vec::new();
-        let p = self.once(e.clone(), &mut first);
+        let read = self.leads_to_read(e);
+        // Only the compiler has this one.
+        let p = self.once(TE { ty: Ty::Ptr(to.clone()), ..e.clone() }, &mut first);
+        if let (TEK::Local(v), true) = (&p.k, read) {
+            self.to_read.push(*v)
+        }
         let x = self.items(&TE { k: TEK::Deref(Box::new(p)), ty: (*to).clone(), line })?;
         Ok(Some(after(first, x)))
     }
@@ -3792,6 +3915,7 @@ impl<'a> FnCx<'a> {
             return Ok(None);
         }
         let mut l = self.expr(r)?;
+        l = self.there(l);
         if let Ty::Ptr(t) = self.res(&l.ty) {
             l = self.behind(l, &t, line)
         }
@@ -3900,6 +4024,10 @@ impl<'a> FnCx<'a> {
         for (x, how) in parts {
             let line = x.line;
             let x = self.expr(x)?;
+            let x = self.there(x);
+            if let Ty::Ptr(_) = self.res(&x.ty) {
+                self.cx.raw(line, "the text that a pointer leads to")
+            }
             let x = TE { k: TEK::Show(Box::new(x), *how, to.clone()), ty: if to.is_empty() { Ty::Void } else { Ty::Usize }, line };
             b.push(match to.get(1) {
                 Some(at) => TS::Set(at.clone(), x),
@@ -4007,14 +4135,19 @@ impl<'a> FnCx<'a> {
             }
             ("panic", [x]) => {
                 let x = self.expr(x)?;
-                let x = self.fit(x, &Ty::Ptr(Rc::new(Ty::U8)))?;
-                te(TEK::Panic(Box::new(x)), Ty::Void)
+                // The 0 behind it ends it.
+                let TEK::Slice(x, _) = x.k else { return err(line, "panic takes a text in quotes") };
+                if !matches!(x.k, TEK::Str(_)) {
+                    return err(line, "panic takes a text in quotes");
+                }
+                te(TEK::Panic(x), Ty::Void)
             }
             ("assert", [c]) => {
                 let c = self.cond(c)?;
                 let file = self.cx.file.rsplit('/').next().unwrap();
                 let s = self.expr(&Expr { k: EK::Str(format!("{file}:{line}").into_bytes()), line })?;
-                b.push(TS::If(te(TEK::Un(UnOp::LNot, Box::new(c)), Ty::Bool), vec![TS::Expr(te(TEK::Panic(Box::new(s)), Ty::Void))], vec![]));
+                let TEK::Slice(s, _) = s.k else { unreachable!() };
+                b.push(TS::If(te(TEK::Un(UnOp::LNot, Box::new(c)), Ty::Bool), vec![TS::Expr(te(TEK::Panic(s), Ty::Void))], vec![]));
                 te(TEK::Do(b, Box::new(te(TEK::Int(0), Ty::U8))), Ty::Void)
             }
             ("min" | "max", _) => return err(line, format!("{n} takes two integers")),
@@ -4074,6 +4207,9 @@ impl<'a> FnCx<'a> {
         if let EK::Stmt(s) = &e.k {
             return self.value(s, want.clone());
         }
+        if let EK::Unsafe(e) = &e.k {
+            return self.open(e.line, |c| c.wanted(e, want));
+        }
         self.expr(e)
     }
     fn closure(&mut self, e: &Expr, f: &Rc<FnTy>) -> Res<usize> {
@@ -4088,11 +4224,11 @@ impl<'a> FnCx<'a> {
         let env = self.declare(".env", Ty::Ptr(Rc::new(Ty::U8)), false, e.line);
         self.vars[env].param = true;
         self.clos.push(Clo { parent, params: vec![], body: vec![], ty: f.clone(), env, caught: vec![], names: None });
-        for ((x, t), lent) in names.iter().zip(&f.params).zip(&f.lent) {
+        for (x, t) in names.iter().zip(&f.params) {
             let change = matches!(x, ast::Pat::Mut(_));
             let (ast::Pat::Name(x) | ast::Pat::Mut(x)) = x else { return err(e.line, "names for the parts of a value belong in a chain; take it apart with let") };
             let v = self.declare(x, t.clone(), change, e.line);
-            self.vars[v].lent = if matches!(t, Ty::Clo(_)) { Lend::No } else { *lent };
+            self.vars[v].lent = if matches!(t, Ty::Clo(_)) { Lend::No } else { t.lent() };
             self.vars[v].param = true;
             self.clos[n].params.push(v)
         }
@@ -4305,6 +4441,9 @@ impl<'a> FnCx<'a> {
                     return err(line, "slices are not compared with ==; 'use str' and str.eq(a, b) looks at the bytes");
                 } else if self.agg(&ta) && !ta.wide() || matches!(ta, Ty::Struct(..)) || ta == Ty::Void || matches!(ta, Ty::Enum(..)) && self.cx.w(&ta) != 1 && self.cx.niche(&ta).is_none() {
                     return err(line, format!("{} cannot be compared; use match or compare the parts", self.cx.show(&ta)));
+                }
+                if cmp && let Ty::Lent(..) = ta {
+                    return err(line, format!("a {} says where a value is; compare the values with .*, or the addresses with as", self.cx.show(&ta)));
                 }
                 if cmp && matches!(ta, Ty::Bool | Ty::Enum(..) | Ty::Fn(_) | Ty::Ref(_)) && !matches!(op, Eq | Ne) {
                     return err(line, "bool, enums, refs and functions have no order");
@@ -5734,10 +5873,11 @@ pub(crate) fn subst(t: &Ty, a: &[Ty]) -> Ty {
     match t {
         Ty::Param(i) => a[*i].clone(),
         Ty::Ptr(t) => Ty::Ptr(Rc::new(subst(t, a))),
+        Ty::Lent(t, m) => Ty::Lent(Rc::new(subst(t, a)), *m),
         Ty::Slice(t, m) => Ty::Slice(Rc::new(subst(t, a)), *m),
         Ty::List(n, t) => Ty::List(*n, Rc::new(subst(t, a))),
         Ty::Arr(n, t) => Ty::Arr(*n, Rc::new(subst(t, a))),
-        Ty::Fn(f) => Ty::Fn(Rc::new(FnTy { params: f.params.iter().map(|t| subst(t, a)).collect(), lent: f.lent.clone(), ret: subst(&f.ret, a) })),
+        Ty::Fn(f) => Ty::Fn(Rc::new(FnTy { params: f.params.iter().map(|t| subst(t, a)).collect(), ret: subst(&f.ret, a) })),
         Ty::Struct(i, v) => Ty::Struct(*i, s(v)),
         Ty::Enum(i, v) => Ty::Enum(*i, s(v)),
         t => t.clone(),
@@ -5786,7 +5926,7 @@ fn contains_var(t: &Ty) -> bool {
     match t {
         Ty::Var(_) => true,
         Ty::Struct(_, a) | Ty::Enum(_, a) => a.iter().any(contains_var),
-        Ty::Ptr(t) | Ty::Slice(t, _) | Ty::Arr(_, t) | Ty::List(_, t) => contains_var(t),
+        Ty::Ptr(t) | Ty::Lent(t, _) | Ty::Slice(t, _) | Ty::Arr(_, t) | Ty::List(_, t) => contains_var(t),
         Ty::Ref(_) => false,
         Ty::Fn(f) => f.params.iter().any(contains_var) || contains_var(&f.ret),
         _ => false,

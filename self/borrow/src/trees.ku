@@ -71,7 +71,7 @@ pub fn make(from: []u8, tokens: []u8, to: []u8) {
     put.spell(spot.name_of(1))
     oops.caught = true
     mem.settle()
-    catch.keep(&catch.place)
+    catch.keep(&catch.place as *u16)
     sy.brief = true
     loop {
         sy.deep = 0

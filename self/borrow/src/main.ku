@@ -162,7 +162,7 @@ fn main(args: [][]u8) -> u8 {
     facts.path = args[1]
     begins()
     // Behind a mistake it goes on from here.
-    if catch.keep(&catch.place) {
+    if catch.keep(&catch.place as *u16) {
         facts.again()
         clear()
     }

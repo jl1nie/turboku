@@ -46,8 +46,8 @@ pub fn get(f: &mut File) -> u8 {
     return f.buf[f.k - 1]
 }
 pub fn word(f: &mut File) -> u16 {
-    let h = get(&mut f)
-    return u16(h) << 8 | u16(get(&mut f))
+    let h = get(f)
+    return u16(h) << 8 | u16(get(f))
 }
 // To the place `at`. What is in memory already is not read again.
 pub fn go(f: &mut File, at: u16) {

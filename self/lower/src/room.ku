@@ -1,19 +1,18 @@
 // Memory for tables, of which nothing is set.
-unsafe
 use mem
 use fr
 use lend
 
 // What the calls give a function; that is kept.
 pub fn known(id: u16, n: u16) -> Shared<fr.Known> {
-    let spans: []mut fr.Span = &mut (mem.keep(usize(n) * sizeof(fr.Span)) as *fr.Span)[0..n]
+    let spans: []mut fr.Span = unsafe { &mut (mem.keep(usize(n) * sizeof(fr.Span)) as *fr.Span)[0..n] }
     return new fr.Known(None, id, 0, 0, 0, 0, None, spans)
 }
-pub fn ends(n: usize) -> []mut fr.Span from static { return &mut (mem.take(n * sizeof(fr.Span)) as *fr.Span)[0..n] }
+pub fn ends(n: usize) -> []mut fr.Span from static { return unsafe { &mut (mem.take(n * sizeof(fr.Span)) as *fr.Span)[0..n] } }
 // The variables of a function by their numbers.
-pub fn vars(n: u16) -> []mut Shared<fr.Var> from static { return &mut (mem.take(usize(n) * 2) as *Shared<fr.Var>)[0..n] }
+pub fn vars(n: u16) -> []mut Shared<fr.Var> from static { return unsafe { &mut (mem.take(usize(n) * 2) as *Shared<fr.Var>)[0..n] } }
 // One that `moves` looks after: how it is written, whose it is, and its name.
-pub struct Kept { place: Shared<fr.Node>, of: Shared<fr.Fun>, name: []u8, how: u8 } new lend.take
+pub struct Kept { place: Shared<fr.Node>, of: Shared<fr.Fun>, name: []u8, how: u8 } new unsafe lend.take
 // By their numbers, below 256. Most functions have only a few: memory is taken for 16 at a time, until
 // `moves` is done with the function.
 const EACH: u16 = 9
@@ -31,29 +30,29 @@ pub fn starts() {
 }
 pub fn kept(v: u16) -> Shared<Kept> {
     let p = blocks[v >> 4] + (v & 15) * EACH
-    return ((&p) as *Shared<Kept>).*
+    return unsafe { ((&p) as *Shared<Kept>).* }
 }
-pub fn keep(v: u16, place: Shared<fr.Node>, of_: Shared<fr.Fun>, name: []u8, how: u8) {
+pub fn keep(v: u16, place: Shared<fr.Node>, of_: Shared<fr.Fun>, how: u8) -> Shared<Kept> {
     block(v)
     let k = kept(v)
     k.place = place
     k.of = of_
-    k.name = name
     k.how = how
+    return k
 }
 // What is done at the points. It lies behind what is kept, and moves with that.
 pub struct Act { point: u16, turns: u16, v: u8, how: u8 }
-pub fn acts(n: u16) -> []mut Act from static { return &mut (mem.at(mem.here()) as *Act)[0..n] }
+pub fn acts(n: u16) -> []mut Act from static { return unsafe { &mut (mem.at(mem.here()) as *Act)[0..n] } }
 // What is known of two variables: a + d <= b. Without one it is 0.
 pub struct Fact { a: Option<Shared<fr.Var>>, b: Option<Shared<fr.Var>>, d: i16 }
-pub fn facts(n: u16) -> []mut Fact from static { return &mut (lend.take(usize(n) * sizeof(Fact)) as *Fact)[0..n] }
+pub fn facts(n: u16) -> []mut Fact from static { return unsafe { &mut (lend.take(usize(n) * sizeof(Fact)) as *Fact)[0..n] } }
 // The same at another place: how many there are, and whether nothing gets there.
-pub struct State { n: u8, dead: bool, facts: []mut Fact } new lend.take
+pub struct State { n: u8, dead: bool, facts: []mut Fact } new unsafe lend.take
 pub fn state() -> Shared<State> { return new State(0, true, facts(MOST)) }
 pub const MOST: u16 = 16
 // One of the ways that meet, with the point at its end. What holds there is behind it: two bits for
 // each of the variables that `check` looks after, of which there are `many`.
-pub struct Way { next: Option<Shared<Way>>, point: u16 } new some
+pub struct Way { next: Option<Shared<Way>>, point: u16 } new unsafe some
 pub var many: u16
 var stays: bool
 // Bytes of that.
@@ -69,31 +68,31 @@ pub fn way(next: Option<Shared<Way>>, point: u16, keep: bool) -> Shared<Way> {
     return new Way(next, point)
 }
 fn all(w: Shared<Way>) -> *u8 { return (&w.next) as *u8 + 4 }
-pub fn of(w: Shared<Way>, v: u16) -> u8 { return (all(w)[v >> 2] >> ((u8(v) & 3) * 2)) & 3 }
+pub fn of(w: Shared<Way>, v: u16) -> u8 { return unsafe { (all(w)[v >> 2] >> ((u8(v) & 3) * 2)) & 3 } }
 pub fn set(w: Shared<Way>, v: u16, x: u8) {
     let p = all(w) + (v >> 2)
     let by = (u8(v) & 3) * 2
-    p.* = (p.* & ~(3 << by)) | (x << by)
+    unsafe { p.* = (p.* & ~(3 << by)) | (x << by) }
 }
 pub fn copy(to: Shared<Way>, from: Shared<Way>) {
     let p = all(to)
     let q = all(from)
-    for i in 0..long() { p[i] = q[i] }
+    for i in 0..long() { unsafe { p[i] = q[i] } }
 }
 pub fn none(w: Shared<Way>) {
     let p = all(w)
-    for i in 0..long() { p[i] = 0 }
-    p[0] = 1
+    for i in 0..long() { unsafe { p[i] = 0 } }
+    unsafe { p[0] = 1 }
 }
 // What holds when both ways lead to the first one.
 pub fn join(a: Shared<Way>, b: Shared<Way>) {
     let p = all(a)
     let q = all(b)
-    if q[0] & 3 != 0 { return }
-    for i in 0..long() { p[i] |= q[i] }
-    p[0] &= ~3
+    if unsafe { q[0] & 3 != 0 } { return }
+    for i in 0..long() { unsafe { p[i] |= q[i] } }
+    unsafe { p[0] &= ~3 }
 }
 // What holds now.
 var now_: usize
-pub fn now() -> Shared<Way> { return ((&now_) as *Shared<Way>).* }
+pub fn now() -> Shared<Way> { return unsafe { ((&now_) as *Shared<Way>).* } }
 pub fn begins() { now_ = (&way(None, 0, false).next) as usize }

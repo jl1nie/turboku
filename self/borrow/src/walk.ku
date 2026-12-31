@@ -144,7 +144,7 @@ fn cleaned(own_: Option<Shared<event.Own>>, v: Option<Shared<event.Var>>) {
 }
 // Variables with something in them that is cleaned up, the last one first: in how many loops they
 // are, and the event at which one gave its value away, or 0.
-struct Open { next: Option<Shared<Open>>, v: Shared<event.Var>, by: Option<Shared<event.Own>>, deep: u8, given: u16 } new mem.take
+struct Open { next: Option<Shared<Open>>, v: Shared<event.Var>, by: Option<Shared<event.Own>>, deep: u8, given: u16 } new unsafe mem.take
 var open: Option<Shared<Open>>
 var deep: u8
 var straight: u16               // since then one event came after the other
@@ -226,7 +226,7 @@ fn comes(w: &mut Ways) {
 }
 fn way(w: &mut Ways) {
     block()
-    comes(&mut w)
+    comes(w)
 }
 // What one way has given away is not held any more, and goes here on the others.
 fn meet(w: &Ways) {
@@ -813,8 +813,8 @@ fn copied(from: u8, p: &Place, t: u8) -> bool {
         source = COPY
         return true
     }
-    of_that(from, &p)
-    it = p
+    of_that(from, p)
+    it = p.*
     return false
 }
 // The next value goes to somebody for good: a slice to write through is no more where it was.
@@ -873,7 +873,7 @@ fn lying(from: u8, t: u8, p: &Place, writes: bool, own_: bool) -> u8 {
     if !direct_ {
         if t & (KIND | HALF | 32) == PTR | HALF { solid = true }
         // Another way to change the same.
-        if writes { through(&p, if t & VIEWS == 0 { event.LOOKS } else { event.WRITES }) }
+        if writes { through(p, if t & VIEWS == 0 { event.LOOKS } else { event.WRITES }) }
     }
     direct = keeps
     source = COPY
@@ -887,7 +887,7 @@ fn lying(from: u8, t: u8, p: &Place, writes: bool, own_: bool) -> u8 {
     return t
 }
 // Where a closure stands.
-pub struct Link { next: Option<Shared<Link>>, id: u16, up: Shared<event.Fun> } new mem.take
+pub struct Link { next: Option<Shared<Link>>, id: u16, up: Shared<event.Fun> } new unsafe mem.take
 pub var links: Option<Shared<Link>>
 pub fn around(id: u16, or: Shared<event.Fun>) -> Shared<event.Fun> {
     for l in links.follow(|l| l.next) {
@@ -940,7 +940,7 @@ struct Arg {
     turns: bool
     fun: u16
     mark: Option<Shared<event.Var>> // it is lent to be changed, and may get another one there
-} new mem.take
+} new unsafe mem.take
 var passed: u16                 // the closure that was just read, or 0xffff
 // `what` is called and has all of these, and with it the closures among them.
 fn called(first: Option<Shared<Arg>>, what: u16) {
@@ -1082,7 +1082,7 @@ fn stop(never: bool) {
 fn to_here(k: u16) -> u16 {
     straight = event.count
     match room.all()[k] {
-        Branch(ref mut x) | Goto(ref mut x) => return replace(&mut x, event.count)
+        Branch(ref mut x) | Goto(ref mut x) => return replace(x, event.count)
         _ => return 0
     }
 }
@@ -1225,7 +1225,7 @@ fn assign(op: u8) {
 fn goes(op: u8, to: &Place, t: u8, from: u8, node: Option<Shared<event.Var>>) {
     var x: Option<Shared<event.Var>> = None
     if top != from { x = Some(named(from, how(t))) }
-    var p = to
+    var p = to.*
     it = p
     if op == SET || !in_node() { touch(&p, true) } else { fills(x, node) }
     it = p

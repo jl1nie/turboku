@@ -220,23 +220,23 @@ fn calls(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
     mem.deep()
     if !look.has_call(e) { return e }
     match e {
-        Load(ref mut a, _) => a = calls(a)
+        Load(ref mut a, _) => a.* = calls(a.*)
         Un(ref mut a, op) => {
-            a = calls(a)
+            a.* = calls(a.*)
             if op == tree.NOT { return flag(e) }
         }
         Bin(ref mut a, ref mut b, op) => {
-            a = calls(a)
+            a.* = calls(a.*)
             if op >= tree.LAND {
-                tally(b, 255)
-                b = small(b)
+                tally(b.*, 255)
+                b.* = small(b.*)
                 return flag(e)
             }
-            b = calls(b)
+            b.* = calls(b.*)
         }
         Elem(ref mut a, ref mut b, _) => {
-            a = calls(a)
-            b = calls(b)
+            a.* = calls(a.*)
+            b.* = calls(b.*)
         }
         Call(ref c) => {
             if fits(e) {
@@ -390,10 +390,10 @@ fn as_value(l: Option<Shared<tree.St>>, rest: Option<Shared<tree.St>>) -> Option
 fn small(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
     mem.deep()
     match e {
-        Load(ref mut a, _) | Un(ref mut a, _) => a = small(a)
+        Load(ref mut a, _) | Un(ref mut a, _) => a.* = small(a.*)
         Bin(ref mut a, ref mut b, _) | Elem(ref mut a, ref mut b, _) => {
-            a = small(a)
-            b = small(b)
+            a.* = small(a.*)
+            b.* = small(b.*)
         }
         Call(ref c) => {
             for i in tree.items(c.args) { i.a = small(i.a) }
@@ -518,7 +518,7 @@ fn rets(l: Option<Shared<tree.St>>) -> Option<Shared<tree.St>> {
                 opt.add(&mut r, Some(s))
             }
             Loop(ref mut p) => {
-                if !opt.forever(&p) && let Some(t) = rest {
+                if !opt.forever(p) && let Some(t) = rest {
                     // Leaving the loop goes to its end: that result must be known before.
                     if t.next != None || !plain(t) {
                         fail = true

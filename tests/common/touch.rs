@@ -63,7 +63,7 @@ pub fn all() -> Vec<Touch> {
             way(format!("let o = replace(&mut {x}, nil)\n keep(&o)"));
             way(format!("let r = &{x}\n keep(&r.*)"));
             way(format!("let v = ({x}, 1)\n keep(&v.0)"));
-            way(format!("var v = Some({x})\n if let Some(ref y) = v {{ keep(&y) }}"));
+            way(format!("var v = Some({x})\n if let Some(ref y) = v {{ keep(y) }}"));
             if kind != "slice" {
                 way(format!("let v = get()\n keep(&v)"));
             }
@@ -103,14 +103,14 @@ pub fn all() -> Vec<Touch> {
                 "enum" => way(format!("match {x} {{ Up => print(\"u\")\n Down => print(\"d\") }}")),
                 "one" => {
                     way(format!("match {x} {{ One(a) => put(a)\n Two(b) => put(u8(b))\n No => print(\"n\") }}"));
-                    way(format!("match {x} {{ One(ref mut a) => a += 1\n Two(ref mut b) => b += 1\n No => print(\"n\") }}"));
+                    way(format!("match {x} {{ One(ref mut a) => a.* += 1\n Two(ref mut b) => b.* += 1\n No => print(\"n\") }}"));
                     way(format!("if let One(a) = {x} {{ put(a) }}"));
                     way(format!("let One(a) = {x} else {{ return }}\n put(a)"))
                 }
                 "some" => {
                     way(format!("if let Some(a) = {x} {{ put(u8(a)) }}"));
-                    way(format!("if let Some(ref mut a) = {x} {{ a += 1 }}"));
-                    way(format!("match {x} {{ Some(ref a) => put(u8(a))\n None => print(\"n\") }}"))
+                    way(format!("if let Some(ref mut a) = {x} {{ a.* += 1 }}"));
+                    way(format!("match {x} {{ Some(ref a) => put(u8(a.*))\n None => print(\"n\") }}"))
                 }
                 "struct" | "large" => {
                     for (f, v) in [("a", "1"), ("b", "2"), ("c", "70000")] {
@@ -159,7 +159,7 @@ pub fn all() -> Vec<Touch> {
                 ways.retain(|w| !w.contains("replace") && !(w.contains(" = ") && w.contains(&one.replace('@', "0"))) && !w.contains("[..2][i]"))
             }
             let mut src = format!("struct P {{ a: u8, b: u16, c: u32 }}\nstruct Q {{ a: u8, m: [5]u8, b: u16, w: [2]u32, c: u32 }}\nenum C {{ Up, Down }}\nenum E {{ One(u8), Two(u32), No }}\n{}\nvar i: {it} = {far}\nvar j: u16 = {end}\nvar sink: u8\nvar nil: {t}\n", globals.replace('T', t).replace(&format!("{t}wo"), "Two"));
-            src += &format!("fn put(v: u8) {{ sink ^= v }}\nfn keep(v: &{t}) {{ sink += 1 }}\nfn change(v: &mut {t}) {{ v = nil }}\nfn each(s: []{t}) {{ for v in &s {{ sink += 1 }} }}\n");
+            src += &format!("fn put(v: u8) {{ sink ^= v }}\nfn keep(v: &{t}) {{ sink += 1 }}\nfn change(v: &mut {t}) {{ v.* = nil }}\nfn each(s: []{t}) {{ for v in &s {{ sink += 1 }} }}\n");
             if ["int", "bool", "enum"].contains(&kind) {
                 src += &format!("var k: {t}{}\nfn take(v: {t}) {{ if v == k {{ sink += 1 }} }}\n", if kind == "enum" { String::new() } else { format!(" = {w}") })
             }
@@ -167,13 +167,13 @@ pub fn all() -> Vec<Touch> {
             if kind != "slice" {
                 src += &format!("fn get_({params}) -> {t} {{ {}return {x} }}\n", first.replace('T', t));
                 for w in &mut ways {
-                    *w = w.replace("get()", &format!("get_({})", if param.is_empty() { String::new() } else if param.starts_with("s:") { "&mut s[..]".into() } else { format!("&mut {}", param.split(':').next().unwrap()) }))
+                    *w = w.replace("get()", &format!("get_({})", if param.is_empty() { String::new() } else if param.starts_with("s:") { "&mut s[..]".into() } else { param.split(':').next().unwrap().to_string() }))
                 }
             }
             for (k, w) in ways.iter().enumerate() {
                 src += &format!("fn w{k}({params}) {{ {}{w} }}\n", first.replace('T', t))
             }
-            src += &format!("fn main(args: []*u8) {{ var n = args.len - 1\n if n >= {INSIDE} {{ n -= {INSIDE}\n i = 1\n j = 2 }}\n match n {{\n");
+            src += &format!("fn main(args: [][]u8) {{ var n = args.len - 1\n if n >= {INSIDE} {{ n -= {INSIDE}\n i = 1\n j = 2 }}\n match n {{\n");
             for k in 0..ways.len() {
                 src += &format!(" {k} => w{k}({gives})\n")
             }

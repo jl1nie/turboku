@@ -2,17 +2,17 @@
 use mem
 use obj
 
-pub struct Label { at: u16, used: bool } new mem.take
+pub struct Label { at: u16, used: bool } new unsafe mem.take
 // Where a list may go from anywhere in it: the end of the function, and of the innermost loop
 // and its turn.
 pub var leave: Option<Shared<Label>>
 pub var on_break: Option<Shared<Label>>
 pub var on_continue: Option<Shared<Label>>
 // Places in the code, in order. kind: 0 short, 1 long, 2 gone, 3 over one byte
-struct Jump { next: Option<Shared<Jump>>, at: u16, to: Shared<Label>, kind: u8 } new mem.take
+struct Jump { next: Option<Shared<Jump>>, at: u16, to: Shared<Label>, kind: u8 } new unsafe mem.take
 // Two bytes that become an address: of a symbol, or behind those of a part.
-struct Address { next: Option<Shared<Address>>, at: u16, sym: u16, to: Option<Shared<Label>> } new mem.take
-struct Line { next: Option<Shared<Line>>, at: u16, line: u16 } new mem.take
+struct Address { next: Option<Shared<Address>>, at: u16, sym: u16, to: Option<Shared<Label>> } new unsafe mem.take
+struct Line { next: Option<Shared<Line>>, at: u16, line: u16 } new unsafe mem.take
 var jumps: Option<Shared<Jump>>
 var last_jump: Option<Shared<Jump>>
 var addresses: Option<Shared<Address>>

@@ -7,8 +7,8 @@ var keys: ring.Ring
 fn save(f: &mut file.File) -> u16 {
     loop {
         match ring.take(&mut keys) {
-            Some(c) => file.write(&mut f, c)
-            None => return file.length(&f)
+            Some(c) => file.write(f, c)
+            None => return file.length(f)
         }
     }
 }

@@ -1,4 +1,3 @@
-unsafe
 use con
 use str
 struct N { v: u8, next: Option<*N> }
@@ -8,19 +7,19 @@ let word: Option<*u8> = Some("hi")
 fn find(k: u8) -> Option<*N> {
     var c = head
     while let Some(p) = c {
-        if p.v == k { return c }
-        c = p.next
+        if unsafe { p.v == k } { return c }
+        unsafe { c = p.next }
     }
     return None
 }
 fn next_of(k: u8) -> Option<*N> {
     let Some(p) = find(k) else { return None }
-    return p.next
+    return unsafe { p.next }
 }
 fn skip(k: u8) -> u8 {
     var c = head
     var n: u8 = 0
-    while let Some(p) = c && p.v != k { c = p.next
+    while let Some(p) = c && unsafe { p.v } != k { unsafe { c = p.next }
         n += 1 }
     return n
 }
@@ -30,26 +29,28 @@ fn stop(n: u8) -> ! { con.putn(u16(n))
     panic("stop") }
 fn get(k: u8) -> u8 {
     let Some(p) = find(k) else { stop(99) }
-    return p.v
+    return unsafe { p.v }
 }
 fn main() {
     for i in 0..u8(5) {
         pool[i] = N(i, head)
-        head = Some(&pool[i])
+        head = Some(&pool[i] as *N)
     }
     var c = head
-    while let Some(p) = c { con.putn(u16(p.v))
-        c = p.next }
+    while let Some(p) = c { unsafe {
+        con.putn(u16(p.v))
+            c = p.next
+    } }
     if find(3) == None { con.write("no") } else { con.write("yes") }
-    if let Some(p) = find(9) { con.putn(u16(p.v)) } else { con.write("none") }
-    if let Some(p) = next_of(2) && p.v == 1 && let Some(q) = p.next { con.putn(u16(q.v)) }
+    if let Some(p) = find(9) { unsafe { con.putn(u16(p.v)) } } else { con.write("none") }
+    if let Some(p) = next_of(2) && unsafe { p.v } == 1 && let Some(q) = unsafe { p.next } { unsafe { con.putn(u16(q.v)) } }
     if let None = next_of(0) { con.write("end") }
     con.putn(u16(skip(1)))
     if let Ok(x) = half(6) && x > 2 { con.putn(u16(x)) } else { con.write("bad") }
     if let Ok(x) = half(7) { con.putn(u16(x)) } else { con.write("odd") }
     let Ok(y) = half(8) else { return }
     con.putn(u16(y))
-    match word { Some(s) => con.write(str.from(s))
+    match word { Some(s) => unsafe { con.write(str.from(s)) }
         None => {} }
     var all: [4]Option<*N>
     for a in all { if a != None { con.write("?") } }

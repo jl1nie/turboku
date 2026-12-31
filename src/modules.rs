@@ -303,7 +303,7 @@ impl Names2<'_> {
         match &mut t.k {
             TK::Name(_) => (),
             TK::Gen(_, a) => a.iter_mut().try_for_each(|t| self.ty(t))?,
-            TK::Ptr(t) | TK::Ref(t) | TK::Slice(t, _) => self.ty(t)?,
+            TK::Ptr(t) | TK::Lent(t, _) | TK::Ref(t) | TK::Slice(t, _) => self.ty(t)?,
             TK::Arr(n, t) | TK::List(n, t) => {
                 self.ex_const(n)?;
                 self.ty(t)?
@@ -331,7 +331,7 @@ impl Names2<'_> {
                 }
                 Ok(())
             }
-            TK::Ptr(t) | TK::Ref(t) | TK::Slice(t, _) | TK::Arr(_, t) | TK::List(_, t) => self.open(t, what),
+            TK::Ptr(t) | TK::Lent(t, _) | TK::Ref(t) | TK::Slice(t, _) | TK::Arr(_, t) | TK::List(_, t) => self.open(t, what),
             TK::Fn(p, r) => {
                 p.iter().try_for_each(|t| self.open(&t.0, what))?;
                 r.iter().try_for_each(|t| self.open(t, what))
@@ -497,7 +497,7 @@ impl Names2<'_> {
                 self.block(b)?;
                 self.scope.pop();
             }
-            SK::Loop(b) | SK::Block(b) => self.block(b)?,
+            SK::Loop(b) | SK::Block(b) | SK::Unsafe(b) => self.block(b)?,
             SK::For { var, lo, hi, body } => {
                 self.ex(lo)?;
                 self.ex(hi)?;
@@ -561,7 +561,7 @@ impl Names2<'_> {
                 }
                 self.plain(n)
             }
-            EK::Un(_, a) | EK::Deref(a) | EK::Try(a, _) | EK::Addr(a) | EK::AddrMut(a) | EK::Ref(a, _) | EK::Mut(a) | EK::New(a) => self.ex(a)?,
+            EK::Un(_, a) | EK::Deref(a) | EK::Unsafe(a) | EK::Try(a, _) | EK::Addr(a) | EK::AddrMut(a) | EK::Ref(a, _) | EK::Mut(a) | EK::New(a) => self.ex(a)?,
             EK::Bin(_, a, b) | EK::Index(a, b) => {
                 self.ex(a)?;
                 self.ex(b)?

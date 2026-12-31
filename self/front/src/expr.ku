@@ -70,7 +70,7 @@ fn first(x: Shared<fr.Node>, act: bool, out: &mut make.List) {
     mem.deep()
     for a in fr.items(fr.as_call(x).args) {
         let e = a.a
-        if e.op == fr.MAKE { first(e, act, &mut out) } else if e.op != fr.CONST && (act || !still(e)) { a.a = if x.op == fr.MAKE || sy.k(e.ty) != sy.SLICE { make.given(e, &mut out) } else { make.kept(e, &mut out) } }
+        if e.op == fr.MAKE { first(e, act, out) } else if e.op != fr.CONST && (act || !still(e)) { a.a = if x.op == fr.MAKE || sy.k(e.ty) != sy.SLICE { make.given(e, out) } else { make.kept(e, out) } }
     }
 }
 // Behind `new`: the values first, then the memory, and then they go there.
@@ -301,13 +301,13 @@ fn replaced(a: Shared<fr.Node>, l: &mut make.List) -> Shared<fr.Node> {
     lex.comma()
     // The new value is there before its place is looked for.
     var b = given(a.ty)
-    if b.op == fr.LOCAL && !sy.moves(a.ty) { b = make.once(b, &mut l) } else if b.op != fr.CONST && (b.op != fr.MAKE || fr.as_call(b).args != None) { b = make.given(b, &mut l) }
-    let p = make.place_once(a, &mut l)
+    if b.op == fr.LOCAL && !sy.moves(a.ty) { b = make.once(b, l) } else if b.op != fr.CONST && (b.op != fr.MAKE || fr.as_call(b).args != None) { b = make.given(b, l) }
+    let p = make.place_once(a, l)
     let r = make.temp(p.ty)
-    make.bind(&mut l, r, p)
+    make.bind(l, r, p)
     let s = make.set(make.part(p, 0, p.ty), b)
     s.op = fr.PUTS
-    make.add(&mut l, s)
+    make.add(l, s)
     return r
 }
 var lending: bool               // what comes is lent on
@@ -381,7 +381,7 @@ fn name(n: u16) -> Shared<fr.Node> {
     return make.builtin(n)
 }
 // What print and format write, of the function at hand; `put` asks for the calls.
-pub struct Show { next: Option<Shared<Show>>, of: Shared<fr.Node>, line: u16 } new mem.take
+pub struct Show { next: Option<Shared<Show>>, of: Shared<fr.Node>, line: u16 } new unsafe mem.take
 pub var shows: Option<Shared<Show>>
 // print and format: a call for each text and each value.
 pub fn written(into: bool) -> Shared<fr.Node> {

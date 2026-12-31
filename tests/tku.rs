@@ -201,7 +201,7 @@ fn runs_what_is_there() {
 }
 #[test]
 fn a_program_reads_keys_and_arguments() {
-    let echo = "unsafe\nuse con\nuse os\nuse str\nfn main(args: []*u8) -> u8 {\n    for a in args[1..] { print(\"[{str.from(a)}]\") }\n    var b: [20]u8\n    let Ok(n) = os.sys(7, 0, (&b) as usize, 20) else { return 1 }\n    print(\"{n} bytes\\n\")\n    return 7\n}\n";
+    let echo = "use con\nuse os\nfn main(args: [][]u8) -> u8 {\n    for a in args[1..] { print(\"[{a}]\") }\n    var b: [20]u8\n    let Ok(n) = os.sys(7, 0, (&b) as usize, 20) else { return 1 }\n    print(\"{n} bytes\\n\")\n    return 7\n}\n";
     // Run, Arguments, the words, then run it; it gets a line.
     let e = play_all(&[("echo.ku", echo)], &["echo.ku"], &["\x1br", DOWN, "\r", "one  two\r", RUN, "abc\r", " "]);
     let ran = &e.shots[e.shots.len() - 2];
@@ -397,7 +397,7 @@ fn the_menus() {
 /// They are there again the next time.
 #[test]
 fn keeps_the_options() {
-    let files = [("a.ku", "fn main(a: []*u8) {\n    print(\"{a[1]}\\n\")\n}\n"), ("b.ku", "b\n")];
+    let files = [("a.ku", "fn main(a: [][]u8) {\n    print(\"{a[1]}\\n\")\n}\n"), ("b.ku", "b\n")];
     let e = play_all(&files, &["b.ku"], &["\x1bo\x1b[B\x1b[B\r", "\x1bop", "a.ku\r", "\x1bra", "one\r", "\x1bos", " ", RUN]);
     assert!(e.last().starts_with("one\n"), "{}", e.last());
     assert_eq!(e.file("tku.cfg"), "-O2\nprimary a.ku\narguments one\n");

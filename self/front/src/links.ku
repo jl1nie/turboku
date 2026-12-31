@@ -1,14 +1,13 @@
 // What a chain is made of, and the node that stands for one until it ends.
-unsafe
 use mem
 use fr
 use make
 
 // Each step works on what the turn has at hand, so all of them become one loop. Until the
 // first closure only the sources are known: they decide how the loop goes.
-pub struct Cur { next: Option<Shared<Cur>>, kind: u8, back: bool, places: bool, by: u16, a: Shared<fr.Node>, b: Shared<fr.Node>, step: Option<Shared<fr.St>>, item: Shared<fr.Node> } new mem.take
+pub struct Cur { next: Option<Shared<Cur>>, kind: u8, back: bool, places: bool, by: u16, a: Shared<fr.Node>, b: Shared<fr.Node>, step: Option<Shared<fr.St>>, item: Shared<fr.Node> } new unsafe mem.take
 // An IF that a filter opened, and what was before it.
-pub struct Level { up: Option<Shared<Level>>, at: Shared<fr.If>, was: make.List } new mem.take
+pub struct Level { up: Option<Shared<Level>>, at: Shared<fr.If>, was: make.List } new unsafe mem.take
 pub struct Chain {
     op: u8
     ty: u8
@@ -23,6 +22,6 @@ pub struct Chain {
     item: Shared<fr.Node>                 // a value, or a MAKE of two
     first: Option<Shared<Cur>>
     last: Option<Shared<Cur>>
-} new mem.take
-pub fn of(e: Shared<fr.Node>) -> Shared<Chain> { return ((&e) as *Shared<Chain>).* }
-pub fn node(c: Shared<Chain>) -> Shared<fr.Node> { return ((&c) as *Shared<fr.Node>).* }
+} new unsafe mem.take
+pub fn of(e: Shared<fr.Node>) -> Shared<Chain> { return unsafe { ((&e) as *Shared<Chain>).* } }
+pub fn node(c: Shared<Chain>) -> Shared<fr.Node> { return unsafe { ((&c) as *Shared<fr.Node>).* } }

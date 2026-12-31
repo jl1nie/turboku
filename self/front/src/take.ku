@@ -44,7 +44,7 @@ pub fn is_there(e: Shared<fr.Node>, flags: u8, l: &mut make.List) -> Shared<fr.N
     let s = sy.sym(make.typed(e))
     let some = sy.niche(e.ty)
     var x = e
-    if some == 0 { x = make.place_once(e, &mut l) }
+    if some == 0 { x = make.place_once(e, l) }
     var yes = make.List(None, None)
     var no = yes
     let v = found(s, x, e, flags, &mut yes)
@@ -172,7 +172,7 @@ fn lend_part(l: &mut make.List, x: u16, p: Shared<fr.Node>, from: Shared<fr.Node
     // A node stays what it is, so the name always leads to the same.
     let t = make.typed(from)
     if sy.is_node(t) { a.ty = sy.make(sy.PTR, p.ty, t, sy.INSIDE) } else if !at_hand(from) && sy.inner(sy.sym(t), t, sy.MORE) && !spot.trusted() { spot.wrong(why.LEADS_INTO_AN, x) }
-    make.bind(&mut l, fr.local(make.declare(a.ty, x, fr.VLENT | read * 2)), a)
+    make.bind(l, fr.local(make.declare(a.ty, x, fr.VLENT | read * 2)), a)
 }
 // In a condition with more behind it: what has an owner and no name stays as long as the others,
 // unless it is in a variable. Its name is `_`, which nobody can ask for.
@@ -211,13 +211,13 @@ pub fn found(s: Shared<sy.Sym>, e: Shared<fr.Node>, from: Shared<fr.Node>, flags
             var a = make.part(e, off, q)
             if how != 0 {
                 lends = true
-                lend_part(&mut binds, x, a, from, how)
+                lend_part(binds, x, a, from, how)
             } else if x != token.NONE || stays && sy.has_owner(q) && !make.is_place(from) {
                 if off == 0 { a = make.taken_as(q, e)
                     // Twice for a pointer: it is no address that was made here, as `&p.*` is.
                     if sy.k(q) == sy.PTR && sy.n(sy.res(q)) == 0 { a = make.taken_as(q, a) }
                 }
-                make.bind(&mut binds, fr.local(make.declare(q, x, flags | change)), a)
+                make.bind(binds, fr.local(make.declare(q, x, flags | change)), a)
                 if sy.moves(q) {
                     make.leaves(e, make.is_place(from))
                     named = true

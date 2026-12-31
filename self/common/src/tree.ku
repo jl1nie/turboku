@@ -15,10 +15,10 @@ pub enum Ex {
     Elem(Shared<Ex>, Shared<Ex>, Elem)  // base, index
     Call(Call)
     Help([]u8)                  // a routine: its name
-} new mem.take
+} new unsafe mem.take
 pub struct Elem { scale: u16, len: u16, signed: bool } // len: how many, or 0
 pub struct Call { how: u16, f: u16, args: Option<Shared<Item>> } // see below, and the symbol
-pub struct Item { next: Option<Shared<Item>>, a: Shared<Ex> } new mem.take
+pub struct Item { next: Option<Shared<Item>>, a: Shared<Ex> } new unsafe mem.take
 // How these are written in the file.
 pub const INT: u8 = 1
 pub const LOCAL: u8 = 2
@@ -77,15 +77,15 @@ pub struct Var {
     lo: u16
     hi: u16
     more: rooms.More<Shared<Ex>, Shared<Part>> // `off`, where it is, and what only one stage has to know
-} new mem.take
-pub struct Part { next: Option<Shared<Part>>, at: u16, w: u8, ptr: bool, to: Option<Shared<Var>> } new mem.take
+} new unsafe mem.take
+pub struct Part { next: Option<Shared<Part>>, at: u16, w: u8, ptr: bool, to: Option<Shared<Var>> } new unsafe mem.take
 pub const PTR: u8 = 4           // flags, as in the file
 pub const TAKEN: u8 = 8         // its address is known elsewhere
 pub const BLOCK: u8 = 16        // an array or a struct
 pub const RANGE: u8 = 32        // from lo to hi in a loop
 pub const NAMED: u8 = 64
 pub const BYTES: u8 = 128       // its bytes are used one by one: no register
-pub struct Param { next: Option<Shared<Param>>, v: Shared<Var> } new mem.take
+pub struct Param { next: Option<Shared<Param>>, v: Shared<Var> } new unsafe mem.take
 
 pub enum St {
     next: Option<Shared<St>>
@@ -101,7 +101,7 @@ pub enum St {
     RetE(Shared<Ex>, Option<Shared<Ex>>)
     Wide(Wide)
     Never                       // what was called before does not come back
-} new mem.take
+} new unsafe mem.take
 pub struct If { a: Shared<Ex>, then: Option<Shared<St>>, other: Option<Shared<St>> }
 // k: turns, if known. `count` runs from there to 0.
 pub struct Loop {
@@ -114,8 +114,8 @@ pub struct Loop {
     n: u16
 }
 pub struct Switch { k: u8, a: Shared<Ex>, arms: Option<Shared<Arm>>, other: Option<Shared<St>> } // k: 1 when `other` never happens
-pub struct Arm { next: Option<Shared<Arm>>, keys: Option<Shared<Key>>, body: Option<Shared<St>> } new mem.take
-pub struct Key { next: Option<Shared<Key>>, val: u16 } new mem.take
+pub struct Arm { next: Option<Shared<Arm>>, keys: Option<Shared<Key>>, body: Option<Shared<St>> } new unsafe mem.take
+pub struct Key { next: Option<Shared<Key>>, val: u16 } new unsafe mem.take
 pub struct Wide { k: u8, n: u8, h: Shared<Var>, l: Shared<Var>, from: Option<Shared<Item>> } // k: WADD.., n: how far
 // How they are written in the file.
 pub const SET: u8 = 1

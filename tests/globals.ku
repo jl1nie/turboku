@@ -16,7 +16,7 @@ struct Count { at: u16, end: u16 } next next
 fn next(c: &mut Count) -> Option<u16> { if c.at == c.end { return None }
  c.at += 1
  return Some(c.at) }
-fn e(x: &E) -> u16 { match x { A => return 1, B(n) => return n, C(a, b) => return u16(a) * 10 + u16(b) } }
+fn e(x: &E) -> u16 { match x.* { A => return 1, B(n) => return n, C(a, b) => return u16(a) * 10 + u16(b) } }
 fn main() {
  es[1] = E.B(500)
  es[2] = C(1, 2)

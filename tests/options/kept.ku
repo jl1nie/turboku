@@ -1,4 +1,3 @@
-unsafe
 use con
 struct L { head: Option<*u8>, last: Option<*u8> }
 fn add(l: &mut L, p: *u8) {
@@ -6,12 +5,12 @@ fn add(l: &mut L, p: *u8) {
     l.last = Some(p)
 }
 fn kept(x: *u16, l: &mut L) -> *u16 {
-    add(&mut l, x as *u8)
+    add(l, x as *u8)
     return x
 }
 fn once(x: *u16, l: &mut L) -> *u16 {
-    if x.* == 3 { return x }
-    return kept(x, &mut l)
+    if unsafe { x.* == 3 } { return x }
+    return kept(x, l)
 }
 fn name(k: u16, a: *u16, b: *u16) -> *u16 {
     if k > 5 { panic("no") }
@@ -23,7 +22,7 @@ fn name(k: u16, a: *u16, b: *u16) -> *u16 {
             let y = once(b, &mut l)
             var op = 1
             if k == 1 { op = 2 }
-            con.putn(u16(op) + y.*)
+            unsafe { con.putn(u16(op) + y.*) }
         }
         2 => { r = kept(b, &mut l) }
         3 => { con.write("three")
@@ -36,6 +35,6 @@ fn name(k: u16, a: *u16, b: *u16) -> *u16 {
 fn main() {
     var a: u16 = 11
     var b: u16 = 22
-    for i in 0..6 { con.putn(name(i, &a, &b).*)
+    for i in 0..6 { unsafe { con.putn(name(i, &a as *u16, &b as *u16).*) }
      con.putc(' ') }
 }

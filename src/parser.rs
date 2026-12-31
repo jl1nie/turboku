@@ -13,11 +13,6 @@ pub fn parse(toks: Vec<Tok>) -> Res<File> {
     let mut p = P { toks, i: 0 };
     let (mut uses, mut out, mut wrong) = (Vec::new(), Vec::new(), Vec::new());
     p.newlines();
-    let trusted = matches!(p.peek(), T::Id(s) if s == "unsafe");
-    if trusted {
-        p.next();
-        p.end()?
-    }
     loop {
         p.newlines();
         if p.peek() == &T::Eof {
@@ -36,7 +31,7 @@ pub fn parse(toks: Vec<Tok>) -> Res<File> {
         let start = p.i;
         let item = p.item().and_then(|i| if let Item::Func(f) = &i { crate::whole::block(&f.body).map(|_| i) } else { Ok(i) });
         match item {
-            Ok(item) => out.push(Top { item, public, trusted, module: 0, file: "".into(), idle: false }),
+            Ok(item) => out.push(Top { item, public, module: 0, file: "".into(), idle: false }),
             Err(e) => {
                 // On with what comes behind this function, if there is an end of it.
                 wrong.push(e);
@@ -103,6 +98,14 @@ impl P {
             T::Eof => "end of file".into(),
         }
     }
+    /// This name, where it is a word.
+    fn word(&mut self, w: &str) -> bool {
+        let y = matches!(self.peek(), T::Id(s) if s == w);
+        if y {
+            self.next();
+        }
+        y
+    }
     fn id(&mut self) -> Res<String> {
         if let T::Id(s) = self.peek() {
             let s = s.clone();
@@ -130,14 +133,17 @@ impl P {
     }
     fn item(&mut self) -> Res<Item> {
         let line = self.line();
-        let bare = matches!(self.peek(), T::Id(s) if s == "unsafe");
-        if bare {
-            self.next();
-            if !self.is("fn") && !self.is("extern") {
-                return err(line, "'unsafe' goes before fn, or it is the first line of the file");
-            }
+        let mut bare = self.word("unsafe");
+        if bare && !self.is("fn") && !self.is("extern") {
+            return err(line, "'unsafe' goes before fn, or before { } around what needs it");
         }
         let outside = self.eat("extern");
+        if outside && !bare {
+            return err(line, "nobody checks what is written in assembly: write unsafe extern fn, or unsafe extern safe fn if no call of it can go wrong");
+        }
+        if outside && self.word("safe") {
+            bare = false
+        }
         if outside && !self.is("fn") {
             return err(line, "'extern' goes before fn: a function written in assembly");
         }
@@ -304,9 +310,13 @@ impl P {
         }
         self.id()?;
         let line = self.line();
+        let sure = self.word("unsafe");
         let mut n = self.id()?;
         if self.eat(".") {
             n = format!("{n}.{}", self.id()?)
+        }
+        if !sure {
+            return err(line, format!("nobody checks that the memory from '{n}' is free: write {word} unsafe {n}"));
         }
         Ok(Some((n, line)))
     }
@@ -354,6 +364,12 @@ impl P {
         let line = self.line();
         let k = if self.eat("*") {
             TK::Ptr(Box::new(self.ty()?))
+        } else if self.eat("&") {
+            let m = self.eat("mut");
+            if self.is("fn") {
+                return err(line, "only a parameter can be a &fn; without & it is a function, and can be kept");
+            }
+            TK::Lent(Box::new(self.ty()?), m)
         } else if self.eat("[") {
             if self.eat("]") {
                 {
@@ -576,6 +592,10 @@ impl P {
                 SK::Return(e)
             }
             T::P("{") => SK::Block(self.block()?),
+            T::Id(s) if s == "unsafe" && self.toks[self.i + 1].t == T::P("{") => {
+                self.next();
+                SK::Unsafe(self.block()?)
+            }
             _ => {
                 let e = self.expr()?;
                 let op = match self.peek() {
@@ -898,6 +918,17 @@ impl P {
                     }
                 }
                 EK::Print(buf, v)
+            }
+            T::Id(n) if n == "unsafe" && self.toks[self.i + 1].t == T::P("{") => {
+                self.next();
+                let mut b = self.block()?;
+                match &b[..] {
+                    [Stmt { k: SK::Expr(_), .. }] => {
+                        let Some(Stmt { k: SK::Expr(e), .. }) = b.pop() else { unreachable!() };
+                        EK::Unsafe(Box::new(e))
+                    }
+                    _ => EK::Stmt(Box::new(Stmt { k: SK::Unsafe(b), line, on: None })),
+                }
             }
             T::Id(n) => {
                 self.next();

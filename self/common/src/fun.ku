@@ -17,7 +17,7 @@ var weight: u16
 
 // For a listing: in which line statements start. They are kept apart, and what they take is not
 // counted, so that a program is the same with it.
-pub struct Mark { next: Option<Shared<Mark>>, st: Shared<tree.St>, line: u16 } new mem.take
+pub struct Mark { next: Option<Shared<Mark>>, st: Shared<tree.St>, line: u16 } new unsafe mem.take
 pub var marks: Option<Shared<Mark>>
 pub var extra: u16              // bytes of the file that lines took
 pub var quiet: bool             // the lines of this function are not wanted

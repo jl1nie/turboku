@@ -34,7 +34,7 @@ fn fail_at(at: u16, what: u8, t: u8) -> ! {
     put.b(token.WRONG)
     put.b(what)
     put.b(t)
-    catch.back(&catch.place)
+    catch.back(&catch.place as *u16)
     os.exit(1)
 }
 // Says all of them. For a function without an end: with it everything behind is lost.

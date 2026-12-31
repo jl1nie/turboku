@@ -1,5 +1,7 @@
 //! Chains of steps over ranges, arrays and slices, made into one loop.
 use ku::codegen::{Inline, Options};
+#[path = "common/all.rs"]
+mod all;
 #[path = "common/chains.rs"]
 mod chains;
 fn options() -> [Options; 6] {
@@ -23,11 +25,11 @@ fn chains_work() {
 }
 #[test]
 fn mistakes() {
-    for (b, why) in chains::WRONG {
+    all::each(chains::WRONG, |(b, why)| {
         let e = ku::front(&chains::with("", &format!("fn f() {{ {b} }}"))).err().unwrap_or_else(|| panic!("accepted: {b}")).msg;
         assert!(e.contains(why), "{e}\n{b}");
         println!("{e}")
-    }
+    });
 }
 #[test]
 fn random_chains() {

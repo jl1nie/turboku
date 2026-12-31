@@ -1,16 +1,15 @@
 // The console of the Multicomp board: the ACIA at $FFD0.
-unsafe
 const STATUS = 0xFFD0 as *u8
 const DATA = 0xFFD1 as *u8
 
 pub fn putc(c: u8) {
-    while STATUS.* & 2 == 0 {}
-    DATA.* = c
+    while unsafe { STATUS.* & 2 == 0 } {}
+    unsafe { DATA.* = c }
 }
 // Waits for a key. Here the input has no end.
 pub fn getc() -> Option<u8> {
-    while STATUS.* & 1 == 0 {}
-    return Some(DATA.*)
+    while unsafe { STATUS.* & 1 == 0 } {}
+    return unsafe { Some(DATA.*) }
 }
 pub fn write(s: []u8) { for c in s { putc(c) } }
 pub fn putn(n: u16) {

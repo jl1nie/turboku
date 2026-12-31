@@ -1,4 +1,3 @@
-unsafe
 struct Node {
     value: u16
     next: Option<*Node>
@@ -7,13 +6,13 @@ fn bench_run(seed: u16) -> u16 {
     var nodes: [32]Node
     for i in 0..32 {
         nodes[i].value = seed + i * 4051
-        nodes[i].next = Some(&nodes[(i + 17) & 31])
+        nodes[i].next = Some(&nodes[(i + 17) & 31] as *Node)
     }
-    var p = &nodes[seed & 31]
+    var p: *Node = &nodes[seed & 31] as *Node
     var sum = 0
     for i in 0..64 {
-        sum = (sum * 3) ^ p.value
-        if let Some(n) = p.next { p = n }
+        unsafe { sum = (sum * 3) ^ p.value }
+        if let Some(n) = unsafe { p.next } { p = n }
     }
     return sum
 }

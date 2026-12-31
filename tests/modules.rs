@@ -39,7 +39,7 @@ fn half(n: u16) -> u16 { return n / 2 }
 pub fn twice(n: u16) -> u16 { return n * 2 }
 pub fn at(x: u16) -> Point { return Point(x, SIDES) }
 pub fn size(s: &Shape) -> u16 { seen += 1
- match s { Dot => return 0, Line(n) => return n, Box(p, n) => return p.x + u16(n) } }
+ match s.* { Dot => return 0, Line(n) => return n, Box(p, n) => return p.x + u16(n) } }
 ";
 #[test]
 fn names_of_other_files() {

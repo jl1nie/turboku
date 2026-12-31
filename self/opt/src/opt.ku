@@ -66,7 +66,7 @@ fn put(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
             return e
         }
         // Another variable in memory stands for it.
-        Frame(ref mut v, _) => v = other(v)
+        Frame(ref mut v, _) => v.* = other(v.*)
         _ => {
             kids(e, PUT)
             known(e)
@@ -110,12 +110,12 @@ pub fn kids(e: Shared<tree.Ex>, how: u8) {
     match e {
         Load(ref mut a, _) | Un(ref mut a, _) => {
             mem.deep()
-            a = apply(a, how)
+            a.* = apply(a.*, how)
         }
         Bin(ref mut a, ref mut b, _) | Elem(ref mut a, ref mut b, _) => {
             mem.deep()
-            a = apply(a, how)
-            b = apply(b, how)
+            a.* = apply(a.*, how)
+            b.* = apply(b.*, how)
         }
         Call(ref c) => {
             mem.deep()
@@ -155,27 +155,27 @@ pub fn map(l: Option<Shared<tree.St>>, how: u8) {
         match s {
             Store(ref mut a, ref mut off, ref mut e) => {
                 // Its target stays a place.
-                if how != SEE || !seen_at(a, off, e.w, pointer(e)) {
-                    through(a, how)
-                    a = apply(a, how)
-                    if how <= FINISH { piece.place(&mut a, &mut off) }
+                if how != SEE || !seen_at(a.*, off.*, e.w, pointer(e.*)) {
+                    through(a.*, how)
+                    a.* = apply(a.*, how)
+                    if how <= FINISH { piece.place(a, off) }
                 }
-                e = apply(e, how)
+                e.* = apply(e.*, how)
             }
             Set(ref mut e, ref mut to) => {
-                e = apply(e, how)
-                if let Some(v) = to {
+                e.* = apply(e.*, how)
+                if let Some(v) = to.* {
                     if how == COUNT { v.first += 1 }
-                    if how == PUT { to = Some(other(v)) }
+                    if how == PUT { to.* = Some(other(v)) }
                 }
             }
             CallE(ref mut e, ref mut a, ref mut b) => {
-                two(a, b, how)
+                two(a.*, b.*, how)
                 if how == PUT {
-                    a = other(a)
-                    b = other(b)
+                    a.* = other(a.*)
+                    b.* = other(b.*)
                 }
-                e = apply(e, how)
+                e.* = apply(e.*, how)
             }
             Wide(ref mut d) => {
                 two(d.h, d.l, how)
@@ -202,10 +202,10 @@ pub fn map(l: Option<Shared<tree.St>>, how: u8) {
                 p.bottom = part(p.bottom, how)
                 continue
             }
-            Ret(ref mut e) => e = part(e, how)
+            Ret(ref mut e) => e.* = part(e.*, how)
             RetE(ref mut a, ref mut b) => {
-                a = apply(a, how)
-                b = part(b, how)
+                a.* = apply(a.*, how)
+                b.* = part(b.*, how)
             }
             If(ref mut i) => {
                 i.a = apply(i.a, how)
@@ -277,7 +277,7 @@ pub fn ends_here(s: Shared<tree.St>) -> bool {
             mem.deep()
             return ends(i.then) && ends(i.other)
         }
-        Loop(ref p) => return forever(&p)
+        Loop(ref p) => return forever(p)
         Switch(ref q) => {
             mem.deep()
             for a in tree.arms(q.arms) {
@@ -382,7 +382,7 @@ pub fn behind(l: Option<Shared<tree.St>>, more: Option<Shared<tree.St>>) -> Opti
 }
 fn renamed(l: Option<Shared<tree.St>>, v: Shared<tree.Var>, to: Option<Shared<tree.Var>>) {
     // To nothing where nobody reads it.
-    for s in tree.sts(l) { if let Set(_, ref mut x) = s && x == Some(v) { x = to } }
+    for s in tree.sts(l) { if let Set(_, ref mut x) = s && x.* == Some(v) { x.* = to } }
 }
 // `if a { ... v = b } else { v = 0 }` and `if v { ... }`: b is asked where it is worked out.
 // n: how often v is read.
@@ -393,10 +393,10 @@ fn within(l: Option<Shared<tree.St>>, s: Shared<tree.St>, v: Shared<tree.Var>, n
     while let Some(k) = last.next { last = k }
     if v.uses != n || v.first != 2 || i.other != None { return false }
     let Set(ref mut e, ref mut to) = last else { return false }
-    if to != Some(v) { return false }
-    i.a = move(i.a, v, e)
-    e = tree.int(1, 0)
-    to = None
+    if to.* != Some(v) { return false }
+    i.a = move(i.a, v, e.*)
+    e.* = tree.int(1, 0)
+    to.* = None
     last.next = Some(s)
     return true
 }
@@ -409,7 +409,7 @@ fn joined(last: Shared<tree.St>, s: Shared<tree.St>) -> bool {
     let If(ref mut p) = last else { return false }
     if let Set(e, ref mut to) = s {
         // A copy of what both have set: they set the copy.
-        let Some(x) = to else { return false }
+        let Some(x) = to.* else { return false }
         let Local(v) = e else { return false }
         if v.first != 2 || v.uses != 1 || x.first != 1 || v.w != x.w || !plain(v) || !plain(x) || is_param(x) || given(p.then, v) == None || given(p.other, v) == None { return false }
         renamed(p.then, v, Some(x))
@@ -480,14 +480,14 @@ fn fold(b: Option<Shared<tree.St>>) -> Option<Shared<tree.St>> {
         if let Some(v) = counts { v.reg = 0 }
         match s {
             Set(e, ref mut to) => {
-                if let Some(v) = to {
+                if let Some(v) = to.* {
                     if v.uses == 0 {
                         // Never read.
                         hit = true
-                        to = None
+                        to.* = None
                     } else if let Local(x) = e && x == v { now = None }
                 }
-                if to == None && look.idle(e) { now = None }
+                if to.* == None && look.idle(e) { now = None }
             }
             If(ref mut i) => {
                 if let Some(c) = below(i.a) { i.a = c }
@@ -512,7 +512,7 @@ fn fold(b: Option<Shared<tree.St>>) -> Option<Shared<tree.St>> {
             }
             Switch(ref q) => if let Int(v) = q.a {
                 stirred = true
-                now = chosen(&q, v)
+                now = chosen(q, v)
             }
             _ => {}
         }
@@ -625,7 +625,7 @@ fn lasts(l: Option<Shared<tree.St>>, v: Shared<tree.Var>, u: Shared<tree.Var>, e
 }
 // What is done behind the end of a list: `rest`, and then what `up` says. None in the lists of a
 // loop, which go on from their start.
-struct After { rest: Option<Shared<tree.St>>, up: Option<Shared<After>>, inside: bool } new mem.take
+struct After { rest: Option<Shared<tree.St>>, up: Option<Shared<After>>, inside: bool } new unsafe mem.take
 // v = u stands before the list. Whether u can be v: it keeps its value as long as v is needed,
 // or v changes and nobody needs u any more.
 fn merges(l: Option<Shared<tree.St>>, v: Shared<tree.Var>, u: Shared<tree.Var>, end: Shared<After>) -> bool {
@@ -691,15 +691,15 @@ fn constants(l: Option<Shared<tree.St>>, end: Shared<After>) -> bool {
     var last: Option<Shared<tree.St>> = None
     let a = new After(None, Some(end), end.inside)
     for s in tree.sts(l) {
-        if let Set(ref mut e, ref mut to) = s && let Some(v) = to {
+        if let Set(ref mut e, ref mut to) = s && let Some(v) = to.* {
             // Where a walk through an array ends: p = array; end = p + bytes.
-            if let Some(p) = last && let Set(from, q) = p && let Addr(n, off) = from && let Bin(ref mut a, b, op) = e && op == tree.ADD && let Int(_) = b && let Local(x) = a && q == Some(x) {
-                a = tree.addr(n, off)
-                e = simp.simplify(e)
+            if let Some(p) = last && let Set(from, q) = p && let Addr(n, off) = from && let Bin(ref mut a, b, op) = e.* && op == tree.ADD && let Int(_) = b && let Local(x) = a.* && q == Some(x) {
+                a.* = tree.addr(n, off)
+                e.* = simp.simplify(e.*)
             }
-            if stands(s.next, v, e, end) {
-                v.more.is = Some(e)
-                to = None
+            if stands(s.next, v, e.*, end) {
+                v.more.is = Some(e.*)
+                to.* = None
                 any = true
             }
         }
@@ -879,12 +879,12 @@ pub fn direct(s: Shared<tree.St>, n: u8) -> Option<Shared<tree.Ex>> {
 // Puts another one there.
 pub fn put_in(s: Shared<tree.St>, n: u8, now: Shared<tree.Ex>) {
     match s {
-        Set(ref mut e, _) | CallE(ref mut e, _, _) => e = now
-        Store(ref mut a, _, ref mut e) => if n == 0 { e = now } else { a = now }
+        Set(ref mut e, _) | CallE(ref mut e, _, _) => e.* = now
+        Store(ref mut a, _, ref mut e) => if n == 0 { e.* = now } else { a.* = now }
         If(ref mut i) => i.a = now
         Switch(ref mut q) => q.a = now
-        Ret(ref mut e) => e = Some(now)
-        RetE(ref mut a, ref mut e) => if n == 0 { a = now } else { e = Some(now) }
+        Ret(ref mut e) => e.* = Some(now)
+        RetE(ref mut a, ref mut e) => if n == 0 { a.* = now } else { e.* = Some(now) }
         Wide(ref d) => {
             var k = n
             for i in tree.items(d.from) {
@@ -1005,10 +1005,10 @@ fn move(e: Shared<tree.Ex>, v: Shared<tree.Var>, to: Shared<tree.Ex>) -> Shared<
     mem.deep()
     match e {
         Local(x) => if x == v { return to }
-        Load(ref mut a, _) | Un(ref mut a, _) => a = move(a, v, to)
+        Load(ref mut a, _) | Un(ref mut a, _) => a.* = move(a.*, v, to)
         Bin(ref mut a, ref mut b, _) | Elem(ref mut a, ref mut b, _) => {
-            a = move(a, v, to)
-            b = move(b, v, to)
+            a.* = move(a.*, v, to)
+            b.* = move(b.*, v, to)
         }
         Call(ref c) => for i in tree.items(c.args) { i.a = move(i.a, v, to) }
         _ => {}

@@ -19,8 +19,8 @@ fn main() {
     var small: [8]u8
     let q = format(&mut small, "{x:5}{y}{x == 5}")
     print("[{q}] {q.len}\n")
-    let w: *u8 = "text"
-    print("{w}|{w:6}|{sizeof(P)}\n")
+    let w = &"text"[0] as *u8
+    unsafe { print("{w}|{w:6}|{sizeof(P)}\n") }
     let big: u32 = 4000000000
     print("{big} {big:X} {0 - 32768}\n")
     var n: u8 = 3

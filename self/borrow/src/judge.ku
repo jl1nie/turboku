@@ -146,7 +146,7 @@ fn in_closure(id: u16, v: Shared<event.Var>) -> bool {
 }
 fn uses(e: Shared<event.Ev>, v: Shared<event.Var>) -> bool {
     match e {
-        Def(_, ref d) => return has(&d, v)
+        Def(_, ref d) => return has(d, v)
         Use(w, _, _) | Return(w, _) | Keep(w, _, _) => return w == v
         At(ref a) => return by(a.of) == Some(v)
         _ => return false
@@ -268,7 +268,7 @@ fn there(r: &mut Row) -> []mut event.Loan from r { return &mut r.all[..r.n] }
 var mine: Row
 var theirs: Row
 fn loan(to: &mut Row, of: event.Root, part: u8, how: u8, at: u16, way: Option<Shared<event.Way>>) {
-    for l in &mut there(&mut to) {
+    for l in &mut there(to) {
         if l.part == part && l.way == way && l.how & event.INNER == how & event.INNER && event.same(l.of, of) {
             l.how |= how
             return
@@ -317,11 +317,11 @@ fn inner(how: u8) -> u8 {
 // Of the value that is made at event i, or is in v when that is not where it is made.
 fn lent(to: &mut Row, x: &event.Src, how: u8, way: Option<Shared<event.Way>>, line: u16) {
     match x.of {
-        Closure(id) => inside(id, &mut to, line, how & 63 == event.WRITES)
+        Closure(id) => inside(id, to, line, how & 63 == event.WRITES)
         Value(_) | Room(_) | Held(_) | From(_) => {}
         _ => {
             let h = if x.how & event.INNER != 0 { inner(how) } else { how }
-            loan(&mut to, x.of, x.part, h & event.INNER | (if h & 63 == event.AS_IT_WAS { x.how } else { h }) & event.WRITES, line, way)
+            loan(to, x.of, x.part, h & event.INNER | (if h & 63 == event.AS_IT_WAS { x.how } else { h }) & event.WRITES, line, way)
         }
     }
 }
@@ -348,23 +348,23 @@ fn sum(i: u16, to: &mut Row) {
         if let Def(v, d) = e {
             if let Some(l) = v.leads && l.id != 0 { way = through(l, way) }
             if how & 63 == event.AS_IT_WAS { how = how & (event.INNER | event.OUT) | d.how & 3 }
-            for x in &d.srcs { lent(&mut to, &x.*, how, way, e.line) }
+            for x in &d.srcs { lent(to, &x.*, how, way, e.line) }
         }
         n = more_steps(n, e, how, way)
     }
 }
 // What a closure has. What it gives back may be written through.
 fn inside(id: u16, to: &mut Row, at: u16, writes: bool) {
-    for u in event.uses(closure(id)) { one_of(u, &mut to, at, writes) }
+    for u in event.uses(closure(id)) { one_of(u, to, at, writes) }
 }
 fn one_of(u: Shared<event.Use>, to: &mut Row, at: u16, writes: bool) {
     let v = u.v
     if let Some(l) = v.leads && !event.is_raw(l.to) {
-        loan(&mut to, l.to, l.part, u8(u.change || writes), at, None)
+        loan(to, l.to, l.part, u8(u.change || writes), at, None)
         return
     }
     let of = if v.flags & event.LENT != 0 && v.ty & 96 != 32 { event.Root.Behind(v) } else { event.Root.Local(v) }
-    loan(&mut to, of, 0, u8(u.change || writes), at, None)
+    loan(to, of, 0, u8(u.change || writes), at, None)
 }
 
 // ---- what comes across ----
@@ -385,7 +385,7 @@ fn begin(e: Shared<event.Ev>, by_: Option<Shared<event.Var>>) {
             At(a) => if let Some(x) = by(a.of) { x.how |= event.MARK }
             Def(x, ref d) => {
                 x.how |= event.MARK
-                mark(&d)
+                mark(d)
             }
             _ => {}
         }
@@ -399,7 +399,7 @@ fn family(e: Shared<event.Ev>, v: Shared<event.Var>, by_: Option<Shared<event.Va
         if v.how & event.MARK != 0 { return true }
         var more = false
         // What was put into the place before does not matter for who may put something else there.
-        for d in all { if let Def(x, ref y) = d && x.how & event.MARK != 0 && Some(x) != place && mark(&y) { more = true } }
+        for d in all { if let Def(x, ref y) = d && x.how & event.MARK != 0 && Some(x) != place && mark(y) { more = true } }
         if !more { return false }
     }
 }
@@ -541,7 +541,7 @@ fn against(e: Shared<event.Ev>, v: Shared<event.Var>, o: &event.Loan, change: bo
 fn meet(v: Shared<event.Var>, l: &event.Loan, change: bool, line_: u16) {
     // It is right if what this function gives leads to no global.
     if let Static(_) = l.of {
-        look(&l, deeds.ITSELF, line_, v.name)
+        look(l, deeds.ITSELF, line_, v.name)
         return
     }
     if !found(if change { CHANGED } else { SEEN }, line_) { return }
@@ -640,7 +640,7 @@ fn quiet(v: Shared<event.Var>, changes: bool) -> bool {
 fn passing(v: Shared<event.Var>) -> bool {
     if v.name != names.NOBODY || v.how & event.TEMP != 0 || v.flags & (event.LENT | event.ENV) != 0 || v.ty & (15 | 64) != 8 { return false }
     // Unless it leads there for somebody else.
-    for i in v.first..v.last + 1 { if let Def(_, ref d) = ev(i) && has(&d, v) { return false } }
+    for i in v.first..v.last + 1 { if let Def(_, ref d) = ev(i) && has(d, v) { return false } }
     return true
 }
 fn each(judge: bool) {
@@ -735,7 +735,7 @@ fn gets(e: Shared<event.Ev>, far: u8) { if e.mask == 0 || far & ~e.mask != 0 { e
 // What an event does with such a value in v. Gives which function the mark goes to there, or 0xffff.
 fn goes_to(e: Shared<event.Ev>, v: Shared<event.Var>, m: Shared<event.Mark>, far: u8) -> u16 {
     match e {
-        Def(_, ref x) => if has(&x, v) { gets(e, far) }
+        Def(_, ref x) => if has(x, v) { gets(e, far) }
         Keep(w, _, _) => if w == v { gets(e, FAR) }
         Dead(w) => if w == m.v { return m.goes.drop }
         Use(w, _, to) => if w == m.v { return to }
@@ -795,8 +795,8 @@ fn wrong(k: u8, at: u16, l: &event.Loan) { if found(k, at) { other = l.of } }
 fn gives(f: Shared<event.Fun>, at: u16, l: &event.Loan, views: bool) {
     match l.of {
         Global(n) | Static(n) => if f.up == None { facts.gives(n) }
-        Local(v) => if v.of == f { wrong(GONE, at, &l) }
-        Behind(v) => if views && f.up == None && v.no != 0 && f.from != 255 && (v.no > 8 || f.from >> (v.no - 1) & 1 == 0) { wrong(NOT_NAMED, at, &l) }
+        Local(v) => if v.of == f { wrong(GONE, at, l) }
+        Behind(v) => if views && f.up == None && v.no != 0 && f.from != 255 && (v.no > 8 || f.from >> (v.no - 1) & 1 == 0) { wrong(NOT_NAMED, at, l) }
         _ => {}
     }
 }
@@ -806,13 +806,13 @@ fn stays(f: Shared<event.Fun>, at: u16, l: &event.Loan, views: bool, to: Option<
     var out = false
     if let Some(w) = to { out = w.of != f }
     match l.of {
-        Local(_) => wrong(if out { OUT } else { KEPT }, at, &l)
+        Local(_) => wrong(if out { OUT } else { KEPT }, at, l)
         Behind(v) => {
             // A copy of something: where that leads is said by what else it has.
             if f.trusted || v.no == 0 && v.of == f { return }
             if out {
-                if to != Some(v) { wrong(OUT, at, &l) }
-            } else if v.of != f || views && !f.is_main && (to != Some(v) || l.part < event.DEEP) { wrong(KEPT_LENT, at, &l) }
+                if to != Some(v) { wrong(OUT, at, l) }
+            } else if v.of != f || views && !f.is_main && (to != Some(v) || l.part < event.DEEP) { wrong(KEPT_LENT, at, l) }
         }
         _ => {}
     }

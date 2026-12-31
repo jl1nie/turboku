@@ -28,7 +28,7 @@ fn word(w: u16) {
     mem.bytes(2)
     mem.words(at)[0] = w
 }
-pub struct Node { next: Option<Shared<Node>>, w: u16 } new mem.take
+pub struct Node { next: Option<Shared<Node>>, w: u16 } new unsafe mem.take
 var list: Option<Shared<Node>>         // of the function at hand
 var seen: []mut u8              // a byte for each symbol: 1 changes, 2 calls, 4 gives
 fn is(id: u16, bit: u8) -> bool { return seen[id] & bit != 0 }
@@ -112,7 +112,7 @@ pub fn again() {
 // `put.givers` that gave the memory; before it
 // stands one with kind 3 for the mark: what gives the memory that goes with it, what drops it, its
 // name, what made it, and who got it.
-pub struct Look { next: Option<Shared<Look>>, kind: u8, of: u16, what: u16, name: u16, line: u16, by: u16 } new mem.take
+pub struct Look { next: Option<Shared<Look>>, kind: u8, of: u16, what: u16, name: u16, line: u16, by: u16 } new unsafe mem.take
 pub fn look(l: Shared<Look>, nodes: u16) {
     wanted = true
     word(deeds.LOOK)
@@ -124,7 +124,7 @@ pub fn look(l: Shared<Look>, nodes: u16) {
     word(l.by)
     send()
     // The text goes there too.
-    if let Some(ref f) = file && let Ok(was) = os.redirect(&f) {
+    if let Some(ref f) = file && let Ok(was) = os.redirect(f) {
         if l.kind != 3 {
             lines.place(l.line)
             if l.kind == 2 {

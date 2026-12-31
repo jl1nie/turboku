@@ -19,7 +19,7 @@ pub const WRONG: &[(&str, &str, &str)] = &[
     ("var a: [3]*u8", "", "holds pointers"),
     ("let p = 0 as *u8", "", "address 0"),
     ("let q: Option<*u8> = None\n let p = q as *u8", "", "None"),
-    ("let q: Option<*u8> = Some(&g)\n g = q.*", "", "works on pointers"),
+    ("let q: Option<*u8> = Some(&g as *u8)\n g = q.*", "", "works on pointers"),
     ("if let Some(x) = g { }", "", "enum"),
     ("if let Some(x) = opt(1) { }\n g = x", "", "not defined"),
     ("let Some(x) = opt(1) else { g = 1 }", "", "must leave"),
@@ -52,12 +52,12 @@ pub const WRONG: &[(&str, &str, &str)] = &[
     ("format(\"{g}\")", "", "expected"),
     ("let t = format(&mut g, \"{g}\")", "", "expected []mut u8"),
     ("var a: [3]u8\n return a[..]", "[]u8", "the address of 'a'"),
-    ("let n: u8 = 1\n return &n", "*u8", "the address of 'n'"),
-    ("let n: u8 = 1\n return Some(&n)", "Option<*u8>", "the address of 'n'"),
+    ("let n: u8 = 1\n return &n as *u8", "*u8", "the address of 'n'"),
+    ("let n: u8 = 1\n return Some(&n as *u8)", "Option<*u8>", "the address of 'n'"),
     ("var a: [3]u8\n let s = a[1..]\n return s", "[]u8", "the address of 'a'"),
     ("var a: [8]u8\n return format(&mut a, \"{g}\")", "[]u8", "the address of 'a'"),
     ("var a: [8]u8\n last = &a", "", "a global would keep the address of 'a'"),
-    ("let n: u8 = 1\n where = Some(&n)", "", "a global would keep the address of 'n'"),
+    ("let n: u8 = 1\n where = Some(&n as *u8)", "", "a global would keep the address of 'n'"),
 ];
 pub fn wrong(body: &str, ret: &str) -> String {
     let main = if ret.is_empty() { "try_()" } else { "let _ = try_()" };
@@ -226,7 +226,7 @@ pub fn texts(seed: u64) -> (String, String) {
         writeln!(s, "    let v{i}: {t} = {}", if v < 0 { format!("0 - {}", -v) } else { v.to_string() }.replace("0 - 2147483648", "0 - 2147483647 - 1")).unwrap();
         vars.push((v, bits))
     }
-    s += "    let yes = v0 == v0\n    let word: *u8 = \"word\"\n    let part = \"a longer one\"[2..8]\n";
+    s += "    let yes = v0 == v0\n    let word = \"word\"\n    let part = \"a longer one\"[2..8]\n";
     let line = |r: &mut Rng, s: &mut String| {
         let mut text = String::new();
         let mut out = String::new();
@@ -410,8 +410,8 @@ pub fn flights(seed: u64) -> String {
                         self.line(deep, &format!("s += {w}"));
                         self.one.push(v)
                     } else {
-                        self.line(deep, &format!("let mut P(_, {w}) = P({e}, {n})"));
-                        self.line(deep, &format!("s += {w}"))
+                        self.line(deep, &format!("let mut P({v}, {w}) = P({e}, {n})"));
+                        self.line(deep, &format!("s += {w} + done({v})"))
                     }
                 }
                 11 => {
@@ -435,7 +435,8 @@ pub fn flights(seed: u64) -> String {
                         self.line(deep, &format!("if let Some({v}) = {e} {{"));
                         self.line(deep + 1, &format!("s += done({v})"))
                     } else {
-                        self.line(deep, &format!("if let Some(_) = {e} {{"))
+                        self.line(deep, &format!("if let Some({v}) = {e} {{"));
+                        self.line(deep + 1, &format!("s += {v}.n"))
                     }
                     self.ways(deep, "} else {");
                     self.line(deep, "}")
@@ -453,11 +454,8 @@ pub fn flights(seed: u64) -> String {
                 16 => {
                     let (e, v) = (self.option(), self.name());
                     let how = if self.loops > 0 { *self.r.of(&["return Some(s)", "break", "continue"]) } else { "return None" };
-                    let v = if self.r.yes(20) { "_".into() } else { v };
                     self.line(deep, &format!("let mut Some({v}) = {e} else {{ {how} }}"));
-                    if v != "_" {
-                        self.one.push(v)
-                    }
+                    self.one.push(v)
                 }
                 20 if !self.maybe.is_empty() => {
                     // Where it is: read, or another one put there. Nobody else touches it meanwhile.
@@ -470,7 +468,7 @@ pub fn flights(seed: u64) -> String {
                         self.line(deep, &format!("match {o} {{\nSome(ref mut {v}) => {{"));
                         let e = self.owned(1);
                         self.line(deep + 1, &format!("s += {v}.n"));
-                        self.line(deep + 1, &format!("{v} = {e}"));
+                        self.line(deep + 1, &format!("{v}.* = {e}"));
                         self.ways(deep + 1, &format!("s += {v}.n\n}}\nNone => {{"));
                         self.line(deep + 1, "}")
                     }

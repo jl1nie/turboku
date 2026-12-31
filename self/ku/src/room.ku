@@ -1,5 +1,4 @@
 // Memory for texts that are put together: all of them stay.
-unsafe
 use con
 use os
 
@@ -13,5 +12,5 @@ pub fn some(k: usize) -> []mut u8 from static {
     }
     let p = (&all) as *u8 + n
     n += k
-    return &mut p[0..k]
+    return unsafe { &mut p[0..k] }
 }

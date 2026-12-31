@@ -41,7 +41,7 @@ fn main(args: []mut []u8) -> u8 {
     if args.len < 3 { say.bad("ku-gen2 IN OUT") }
     // Before a variable changes.
     var sum: [3]u16
-    next.sum(&mut sum, &kept[0])
+    next.sum(&mut sum, &kept[0] as *u8)
     mem.start(1279, 141)
     gen.start()
     load.open(args[1])

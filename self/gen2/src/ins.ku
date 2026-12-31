@@ -1,5 +1,4 @@
 // Instructions of a function as a list, before variables have their places.
-unsafe
 use mem
 use tree
 
@@ -13,52 +12,52 @@ pub struct Ins {
     w: u8                       // how often it runs, as its place in gen.often
     o: u16                      // number or distance; of a label its position
     s: u16                      // what is told here, or the number of a symbol
-} new mem.take
+} new unsafe mem.take
 // Room for one of so many bytes. For a listing it has its line behind it, wherever it ends.
 pub fn made(size: u16) -> Shared<Ins> {
     let p = mem.take(usize(size)) as usize
-    return ((&p) as *Shared<Ins>).*
+    return unsafe { ((&p) as *Shared<Ins>).* }
 }
 const ALL: u8 = 11              // bytes of one that has everything
 pub const WITH_LINE: u16 = 13
 fn line(i: Shared<Ins>) -> *u16 { return (((&i.next) as *u8) + ALL) as *u16 }
-pub fn set_line(i: Shared<Ins>, l: u16) { line(i).* = l }
-pub fn line_of(i: Shared<Ins>) -> u16 { return line(i).* }
+pub fn set_line(i: Shared<Ins>, l: u16) { unsafe { line(i).* = l } }
+pub fn line_of(i: Shared<Ins>) -> u16 { return unsafe { line(i).* } }
 // The first and the last of the list.
 var first_: usize
 var last_: usize
-pub fn head() -> Shared<Ins> { return ((&first_) as *Shared<Ins>).* }
-pub fn last() -> Shared<Ins> { return ((&last_) as *Shared<Ins>).* }
+pub fn head() -> Shared<Ins> { return unsafe { ((&first_) as *Shared<Ins>).* } }
+pub fn last() -> Shared<Ins> { return unsafe { ((&last_) as *Shared<Ins>).* } }
 pub fn starts(i: Shared<Ins>) { first_ = (&i.next) as usize }
 pub fn ends(i: Shared<Ins>) { last_ = (&i.next) as usize }
 
 // ---- what `s` is ----
 // Of SLOT and SLOTI a variable.
-pub fn variable(i: Shared<Ins>) -> Shared<tree.Var> { return ((&i.s) as *Shared<tree.Var>).* }
-pub fn number(v: Shared<tree.Var>) -> u16 { return ((&v) as *u16).* }
+pub fn variable(i: Shared<Ins>) -> Shared<tree.Var> { return unsafe { ((&i.s) as *Shared<tree.Var>).* } }
+pub fn number(v: Shared<tree.Var>) -> u16 { return unsafe { ((&v) as *u16).* } }
 // Of BR, LAB and FDB a label.
-pub fn label(i: Shared<Ins>) -> Shared<Ins> { return ((&i.s) as *Shared<Ins>).* }
-pub fn to(l: Shared<Ins>) -> u16 { return ((&l) as *u16).* }
+pub fn label(i: Shared<Ins>) -> Shared<Ins> { return unsafe { ((&i.s) as *Shared<Ins>).* } }
+pub fn to(l: Shared<Ins>) -> u16 { return unsafe { ((&l) as *u16).* } }
 // Of a label, once all of them are made: what is needed there, registers and a bit for each variable.
 pub const BITS: u8 = 6
-pub struct Need { r: u8, v: [BITS]u8 } new mem.take
-pub fn need(l: Shared<Ins>) -> Shared<Need> { return ((&l.s) as *Shared<Need>).* }
+pub struct Need { r: u8, v: [BITS]u8 } new unsafe mem.take
+pub fn need(l: Shared<Ins>) -> Shared<Need> { return unsafe { ((&l.s) as *Shared<Need>).* } }
 pub fn needs(l: Shared<Ins>) { l.s = u16(mem.take(1 + usize(BITS)) as usize) }
 // Of JMP a table with a label for each value.
-pub struct Table { next: Option<Shared<Table>>, label: Shared<Ins>, to: []mut Shared<Ins> } new mem.take
-pub fn table(i: Shared<Ins>) -> Shared<Table> { return ((&i.s) as *Shared<Table>).* }
-pub fn jumps(t: Shared<Table>) -> u16 { return ((&t) as *u16).* }
+pub struct Table { next: Option<Shared<Table>>, label: Shared<Ins>, to: []mut Shared<Ins> } new unsafe mem.take
+pub fn table(i: Shared<Ins>) -> Shared<Table> { return unsafe { ((&i.s) as *Shared<Table>).* } }
+pub fn jumps(t: Shared<Table>) -> u16 { return unsafe { ((&t) as *u16).* } }
 // A table with n values goes in front of the others.
 pub fn new_table(next: Option<Shared<Table>>, l: Shared<Ins>, n: u16) -> Shared<Table> { return new Table(next, l, labels(usize(n))) }
-pub fn labels(n: usize) -> []mut Shared<Ins> from static { return &mut (mem.take(n * 2) as *Shared<Ins>)[0..n] }
+pub fn labels(n: usize) -> []mut Shared<Ins> from static { return unsafe { &mut (mem.take(n * 2) as *Shared<Ins>)[0..n] } }
 // Of HELP a name, as long as `o` says.
-pub fn name(i: Shared<Ins>) -> []u8 from static { return (usize(i.s) as *u8)[0..i.o] }
+pub fn name(i: Shared<Ins>) -> []u8 from static { return unsafe { (usize(i.s) as *u8)[0..i.o] } }
 pub fn named(s: []u8) -> usize { return (&s[0]) as usize }
 
 // ---- trees and variables by their place ----
-pub fn place(e: Shared<tree.Ex>) -> u16 { return ((&e) as *u16).* }
+pub fn place(e: Shared<tree.Ex>) -> u16 { return unsafe { ((&e) as *u16).* } }
 // The variable whose number is in `lo`, or none.
-pub fn in_lo(v: Shared<tree.Var>) -> Option<Shared<tree.Var>> { return ((&v.lo) as *Option<Shared<tree.Var>>).* }
+pub fn in_lo(v: Shared<tree.Var>) -> Option<Shared<tree.Var>> { return unsafe { ((&v.lo) as *Option<Shared<tree.Var>>).* } }
 
 // Registers, also as sets.
 pub const A: u8 = 1

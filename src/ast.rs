@@ -67,6 +67,8 @@ pub enum EK {
     Range(Box<Expr>, Box<Expr>),
     /// let Some(p) = x, in the condition of if or while.
     Let(Box<Expr>, Box<Expr>),
+    /// unsafe { value }
+    Unsafe(Box<Expr>),
     /// An if, a match, a block or a loop that is a value.
     Stmt(Box<Stmt>),
     /// The initial value of a global, or [] for an empty list.
@@ -99,6 +101,8 @@ pub enum TK {
     /// Name<types>
     Gen(String, Vec<TyE>),
     Ptr(Box<TyE>),
+    /// &T, or &mut T with true.
+    Lent(Box<TyE>, bool),
     /// Shared<T>: leads to a node, which `new` has made. It is a `Gen` until the names are known.
     Ref(Box<TyE>),
     Arr(Box<Expr>, Box<TyE>),
@@ -140,10 +144,12 @@ pub enum SK {
     Continue,
     Return(Option<Expr>),
     Block(Block),
+    /// unsafe { ... }: where pointers are followed and what is marked `unsafe` is used.
+    Unsafe(Block),
 }
 #[derive(Debug, Clone)]
 pub struct Func {
-    /// Written `unsafe fn`: only files that begin with `unsafe` may use it.
+    /// Written `unsafe fn`: only `unsafe { }` may use it.
     pub bare: bool,
     /// What the program starts with: `main`, and what is around it when that gives a `Result`. Only the
     /// system calls it, so what it gets is there until the end.
@@ -167,8 +173,6 @@ pub struct Func {
 pub struct Top {
     pub item: Item,
     pub public: bool,
-    /// In a file that begins with `unsafe`.
-    pub trusted: bool,
     /// Set when the files are joined.
     pub module: usize,
     pub file: std::rc::Rc<str>,

@@ -16,7 +16,7 @@ enum Shape {
     Rect(u8, u8)
 }
 fn area(s: &Shape) -> u16 {
-    match s {
+    match s.* {
         Dot => return 0
         Circle(r) => return u16(r) * u16(r) * 3
         Rect(w, h) => return u16(w) * u16(h)

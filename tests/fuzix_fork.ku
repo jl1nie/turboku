@@ -1,9 +1,8 @@
 // A program that forks, waits, talks through a pipe, and starts another one.
-unsafe
 use con
 use os
 fn call(n: u16, a: usize, b: usize, c: usize) -> usize {
-    match os.sys(n, a, b, c) {
+    match unsafe { os.sys(n, a, b, c) } {
         Ok(v) => return v
         Err(e) => {
             print("error {e}\n")
@@ -41,13 +40,13 @@ fn main(args: [][]u8) -> u8 {
     print("{n} bytes, sum {sum}, {who == kid}, {how:X}\n")
     if call(32, 0, 0, 0) == 0 {
         var list: [3]Option<*u8>
-        list[0] = Some(&args[0][0])
-        list[1] = Some("x")
+        list[0] = Some(&args[0][0] as *u8)
+        list[1] = Some(&"x"[0] as *u8)
         call(23, (&args[0][0]) as usize, (&list) as usize, (&list[2]) as usize)
     }
     call(55, 0xffff, (&how) as usize, 0)
     print("it gave {how >> 8}\n")
-    match os.sys(55, 0xffff, 0, 0) { Ok(_) => print("?"), Err(e) => print("none left: {e}\n") }
-    match os.sys(29, 0, 1, (&buf) as usize) { Ok(_) => print("a terminal\n"), Err(e) => print("no terminal: {e}\n") }
+    match unsafe { os.sys(55, 0xffff, 0, 0) } { Ok(_) => print("?"), Err(e) => print("none left: {e}\n") }
+    match unsafe { os.sys(29, 0, 1, (&buf) as usize) } { Ok(_) => print("a terminal\n"), Err(e) => print("no terminal: {e}\n") }
     return 0
 }

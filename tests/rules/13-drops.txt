@@ -407,7 +407,7 @@ fn end(h: H) { let H(s) = h
 struct D { h: H, n: u8 }
 fn main() { var a: [2]u8
  let d = D(H(&mut a), 1)
- let D(_, n) = d
+ let D(_h, n) = d
  a[0] = 2
  print("{a[0]}{n}") }
 = 0
@@ -498,19 +498,19 @@ fn main() { g = Some(F(3))
  g = None
  print("{s[0]}") }
 # 13.13 名前の付かない部分は、その場で片づく
-= d2 a4 
+= a4 d2 
 own struct F { n: u8 } drop end
 fn end(f: F) { let F(n) = f
  print("d{n} ") }
 fn two() -> (u8, F) { return (4, F(2)) }
-fn main() { let (b, _) = two()
+fn main() { let (b, _f) = two()
  print("a{b} ") }
-= d1 a2 d2 
+= a2 d2 d1 
 own struct F { n: u8 } drop end
 fn end(f: F) { let F(n) = f
  print("d{n} ") }
 fn main() { let t = (F(1), F(2))
- let (_, k) = t
+ let (_f, k) = t
  print("a{k.n} ") }
 # 13.5 let _ は、呼び出しなどの結果を受け取り、その場で解放する。所有する値の変数には書けない
 = d1 a 
@@ -571,8 +571,9 @@ fn end(f: F) { let F(n) = f
  buf[0] = n }
 fn two() -> (F, u8) { return (F(1), 2) }
 fn main() { let s = buf[..2]
- let (_, k) = two()
- print("{k} {s[0]}") }
+ { let (_f, k) = two()
+ print("{k} ") }
+ print("{s[0]}") }
 ! 7 borrow
 var buf: [4]u8
 own struct F { n: u8 } drop end
@@ -580,8 +581,9 @@ fn end(f: F) { let F(n) = f
  buf[0] = n }
 fn main() { let t = (F(1), F(2))
  let s = buf[..2]
- let (_, k) = t
- print("{k.n} {s[0]}") }
+ { let (_f, k) = t
+ print("{k.n} ") }
+ print("{s[0]}") }
 ! 8 borrow
 var buf: [4]u8
 own struct F { n: u8 } drop end
@@ -590,8 +592,9 @@ fn end(f: F) { let F(n) = f
 enum E { A(F, F), B }
 fn main() { let e = E.A(F(1), F(2))
  let s = buf[..2]
- match e { A(_, k) => print("{k.n} {s[0]}")
- B => {} } }
+ match e { A(_f, k) => print("{k.n} ")
+ B => {} }
+ print("{s[0]}") }
 ! 8 borrow
 var buf: [4]u8
 own struct F { n: u8 } drop end
@@ -600,7 +603,7 @@ fn end(f: F) { let F(n) = f
 enum E { A(F, F), B }
 fn make() -> E { return E.A(F(1), F(2)) }
 fn main() { let s = buf[..2]
- let A(_, k) = make() else { return }
+ let A(_f, k) = make() else { return }
  print("{k.n} {s[0]}") }
 ! 7 borrow
 var buf: [4]u8
@@ -609,7 +612,7 @@ fn end(f: F) { let F(n) = f
  buf[0] = n }
 fn make() -> Option<F> { return Some(F(3)) }
 fn main() { let s = buf[..2]
- if let Some(_) = make() { print("in ") }
+ if let Some(_f) = make() { print("in ") }
  print("{s[0]}") }
 = in 0
 var buf: [4]u8
@@ -618,7 +621,7 @@ fn end(f: F) { let F(n) = f
  buf[0] = n }
 fn make() -> Option<F> { return Some(F(3)) }
 fn main() { let s = buf[..2]
- if let Some(_) = make() { print("in {s[0]}") } }
+ if let Some(_f) = make() { print("in {s[0]}") } }
 = 0 2 0
 var buf: [4]u8
 own struct F { n: u8 } drop end
@@ -627,5 +630,5 @@ fn end(f: F) { let F(n) = f
 fn main() { let t = (F(1), 2)
  let s = buf[..2]
  print("{s[0]} ")
- let (_, k) = t
+ let (_f, k) = t
  print("{k} {s[0]}") }

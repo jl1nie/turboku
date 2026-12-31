@@ -159,7 +159,7 @@ fn main(args: [][]u8) -> u8 {
     let last = syms.end()
     at = spot.all.first
     mem.settle()
-    catch.keep(&catch.place)
+    catch.keep(&catch.place as *u16)
     again(last)
     all(last)
     // The next stage would tell it too.

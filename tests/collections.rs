@@ -1,5 +1,7 @@
 //! Slices, lists, iterators, the files that come with the language, min and its like.
 use ku::codegen::{Inline, Options};
+#[path = "common/all.rs"]
+mod all;
 
 fn options() -> [Options; 6] {
     let quick = Options { effort: 15_000, ..Options::default() };
@@ -17,9 +19,9 @@ fn run(src: &str) -> u16 {
 mod cases;
 use cases::PRE;
 fn all(cases: &(&str, &[(&str, u16)])) {
-    for (b, want) in cases.1 {
+    all::each(cases.1, |(b, want)| {
         assert_eq!(run(&format!("{PRE}{}fn f() -> u16 {{ {b} }}", cases.0)), *want, "{b}")
-    }
+    });
 }
 #[test]
 fn slices() {
@@ -61,32 +63,31 @@ fn stopping() {
 }
 #[test]
 fn library() {
-    let t = |b: &str, want: u16| assert_eq!(run(&format!("unsafe\nuse str\nuse mem\nuse arena\nuse names\nvar room: [100]u8\nvar heads: [8]Option<*names.Name>\nvar buf: [8]u8 = \"abcdefgh\"\nfn n(o: Option<u16>) -> u16 {{ match o {{ Some(x) => return x, None => return 60000 }} }}\nfn w(o: Option<usize>) -> u16 {{ match o {{ Some(x) => return u16(x), None => return 60000 }} }}\nfn b(x: bool) -> u16 {{ if x {{ return 1 }}\n return 0 }}\nfn f() -> u16 {{ {b} }}")), want, "{b}");
+    let t = |b: &str, want: u16| assert_eq!(run(&format!("use str\nuse mem\nuse arena\nuse names\nvar room: [100]u8\nvar heads: [8]Option<*names.Name>\nvar buf: [8]u8 = \"abcdefgh\"\nfn n(o: Option<u16>) -> u16 {{ match o {{ Some(x) => return x, None => return 60000 }} }}\nfn w(o: Option<usize>) -> u16 {{ match o {{ Some(x) => return u16(x), None => return 60000 }} }}\nfn b(x: bool) -> u16 {{ if x {{ return 1 }}\n return 0 }}\nfn f() -> u16 {{ {b} }}")), want, "{b}");
     t("return b(str.eq(\"abc\", \"abc\")) * 100 + b(str.eq(\"abc\", \"abd\")) * 10 + b(str.eq(\"ab\", \"abc\"))", 100);
     t("return b(str.starts(\"while\", \"wh\")) * 100 + b(str.starts(\"wh\", \"while\")) * 10 + b(str.starts(\"x\", \"\"))", 101);
-    t("return w(str.find(\"abc\", 'c')) * 10 + u16(str.from(\"hello\").len)", 25);
+    t("return unsafe { w(str.find(\"abc\", 'c')) * 10 + u16(str.from(&\"hello\"[0] as *u8).len) }", 25);
     t("return u16(str.until(\"ab=c\", '=').len * 100 + str.until(\"abc\", '=').len * 10 + str.until(\"\", 0).len)", 230);
     t("return n(str.number(\"65535\")) - n(str.number(\"65500\"))", 35);
     t("return n(str.number(\"65536\")) - n(str.number(\"12a\")) + n(str.number(\"\"))", 60000);
     t("mem.move(&mut buf, 2, 0, 4)\n return u16(buf[2] - 'a') * 1000 + u16(buf[5] - 'a') * 100 + u16(buf[6] - 'a')", 306);
     t("mem.move(&mut buf, 0, 2, 4)\n return u16(buf[0] - 'a') * 1000 + u16(buf[3] - 'a') * 100 + u16(buf[4] - 'a')", 2504);
     t("mem.fill(&mut buf[1..3], 'z')\n return u16(buf[0]) + u16(buf[2]) + u16(buf[3])", 97 + 122 + 100);
-    t("var a = arena.new(&mut room)\n var k: u16 = 0\n if k == 0 { let m = arena.mark(&mut a)\n while u16(arena.left(&a)) >= 30 { arena.take(&mut a, 30)\n k += 1 }\n k = k * 100 + u16(arena.left(&a)) }\n return k * 10 + b(u16(arena.left(&a)) == 100)", 3101);
-    t("var a = arena.new(&mut room)\n let s = arena.text(&mut a, \"xyz\")\n return b(str.eq(s, \"xyz\") && (&s[0]) as usize == (&room[0]) as usize) * 100 + u16(arena.left(&a))", 197);
-    t("var t = names.new(&mut heads, arena.new(&mut room))\n var i: u16 = 0\n for c in \"abcdefghi\" { i += 1\n match names.put(&mut t, buf[..1]) { Some(p) => p.value += i, None => return 1 }\n buf[0] = c }\n buf[0] = 'd'\n let p = names.find(&t, buf[..1])\n let q = names.find(&t, \"zz\")\n if q != None { return 2 }\n if let Some(n) = p { return n.value }\n return 3", 5);
-    t("var t = names.new(&mut heads, arena.new(&mut room))\n match names.put(&mut t, \"same\") { Some(p) => p.value = 7, None => return 1 }\n match names.put(&mut t, \"same\") { Some(p) => return p.value + u16(p.text.len), None => return 1 }", 11);
+    t("var a = unsafe { arena.new(&mut room) }\n var k: u16 = 0\n if k == 0 { let m = unsafe { arena.mark(&mut a) }\n while u16(arena.left(&a)) >= 30 { arena.take(&mut a, 30)\n k += 1 }\n k = k * 100 + u16(arena.left(&a)) }\n return k * 10 + b(u16(arena.left(&a)) == 100)", 3101);
+    t("var a = unsafe { arena.new(&mut room) }\n let s = unsafe { arena.text(&mut a, \"xyz\") }\n return b(str.eq(s, \"xyz\") && (&s[0]) as usize == (&room[0]) as usize) * 100 + u16(arena.left(&a))", 197);
+    t("var t = unsafe { names.new(&mut heads, arena.new(&mut room)) }\n var i: u16 = 0\n for c in \"abcdefghi\" { i += 1\n match unsafe { names.put(&mut t, buf[..1]) } { Some(p) => unsafe { p.value += i }, None => return 1 }\n buf[0] = c }\n buf[0] = 'd'\n let p = unsafe { names.find(&t, buf[..1]) }\n let q = unsafe { names.find(&t, \"zz\") }\n if q != None { return 2 }\n if let Some(n) = p { return unsafe { n.value } }\n return 3", 5);
+    t("var t = unsafe { names.new(&mut heads, arena.new(&mut room)) }\n match unsafe { names.put(&mut t, \"same\") } { Some(p) => unsafe { p.value = 7 }, None => return 1 }\n match unsafe { names.put(&mut t, \"same\") } { Some(p) => return unsafe { p.value + u16(p.text.len) }, None => return 1 }", 11);
     // Without room for a name there is none, and those before it are still there.
-    t("var t = names.new(&mut heads, arena.new(&mut room[..18]))\n if names.put(&mut t, \"one\") == None || names.put(&mut t, \"two\") != None { return 1 }\n return b(names.find(&t, \"one\") != None) * 10 + b(names.find(&t, \"two\") != None)", 10);
+    t("var t = unsafe { names.new(&mut heads, arena.new(&mut room[..18])) }\n if unsafe { names.put(&mut t, \"one\") == None || names.put(&mut t, \"two\") != None } { return 1 }\n return unsafe { b(names.find(&t, \"one\") != None) * 10 + b(names.find(&t, \"two\") != None) }", 10);
 }
 /// Nodes in the arena of the library: what goes when.
 #[test]
 fn arena() {
-    let head = "unsafe
-use arena
+    let head = "use arena
 use con
-struct Node { value: u16, next: Option<Shared<Node>> } new node
-struct Name { value: u16 } new name
-struct Other { value: u16 } new other
+struct Node { value: u16, next: Option<Shared<Node>> } new unsafe node
+struct Name { value: u16 } new unsafe name
+struct Other { value: u16 } new unsafe other
 var a: arena.Arena
 var b: arena.Arena
 var room: [60]u8
@@ -108,40 +109,40 @@ fn sum(l: Option<Shared<Node>>) -> u16 {
 }
 fn b2(x: bool) -> u16 { return if x { 1 } else { 0 } }
 fn early(n: u16) -> u16 {
-    let m = arena.mark(&mut a)
+    let m = unsafe { arena.mark(&mut a) }
     let l = list(n)
     if n > 5 { return sum(l) }
     return 100
 }
 fn wins(n: u16) -> bool {
-    let m = arena.mark(&mut a)
+    let m = unsafe { arena.mark(&mut a) }
     list(n)
     if n < 3 { return false }
     arena.stay(m)
     return true
 }
 fn f() -> u16 {
-    a = arena.new(&mut room)
+    unsafe { a = arena.new(&mut room) }
 ";
     for (body, want) in [
         // Each turn gives back what it took, also when it is left in the middle.
-        ("var n: u16 = 0\n for i in 0..20 { let m = arena.mark(&mut a)\n n += sum(list(8))\n if i & 1 != 0 { continue }\n n += 1 }\n return n * 100 + u16(arena.left(&a))", 57060),
+        ("var n: u16 = 0\n for i in 0..20 { let m = unsafe { arena.mark(&mut a) }\n n += sum(list(8))\n if i & 1 != 0 { continue }\n n += 1 }\n return n * 100 + u16(arena.left(&a))", 57060),
         ("return early(8) * 100 + early(3) * 10 + u16(arena.left(&a))", 3860),
         // A try that is good stays, one that is not goes.
         ("return u16(wins(2)) * 1000 + u16(wins(4)) * 100 + u16(arena.left(&a))", 144),
-        ("let x = arena.mark(&mut a)\n list(2)\n let y = arena.mark(&mut a)\n list(3)\n arena.back(y)\n let n = u16(arena.left(&a))\n arena.back(x)\n return n * 100 + u16(arena.left(&a))", 5260),
+        ("let x = unsafe { arena.mark(&mut a) }\n list(2)\n let y = unsafe { arena.mark(&mut a) }\n list(3)\n arena.back(y)\n let n = u16(arena.left(&a))\n arena.back(x)\n return n * 100 + u16(arena.left(&a))", 5260),
         // What is kept is on the other side.
-        ("var k: Option<Shared<Name>> = None\n if room[0] == 0 { let m = arena.mark(&mut a)\n list(4)\n k = Some(new Name(7))\n list(1) }\n list(5)\n if let Some(x) = k { return x.value * 100 + u16(arena.left(&a)) }\n return 0", 738),
-        ("if room[0] == 0 { let k = arena.kept(&mut a)\n new Name(1)\n list(1)\n arena.text(&mut a, \"abc\") }\n return u16(arena.left(&a))", 56),
-        ("let l = arena.bytes(&mut a, 10)\n for i in 0..10 { l[i] = u8(i) }\n return u16(l[9]) * 100 + u16(arena.left(&a))", 950),
+        ("var k: Option<Shared<Name>> = None\n if room[0] == 0 { let m = unsafe { arena.mark(&mut a) }\n list(4)\n k = Some(new Name(7))\n list(1) }\n list(5)\n if let Some(x) = k { return x.value * 100 + u16(arena.left(&a)) }\n return 0", 738),
+        ("if room[0] == 0 { let k = unsafe { arena.kept(&mut a) }\n new Name(1)\n list(1)\n unsafe { arena.text(&mut a, \"abc\") } }\n return u16(arena.left(&a))", 56),
+        ("let l = unsafe { arena.bytes(&mut a, 10) }\n for i in 0..10 { l[i] = u8(i) }\n return u16(l[9]) * 100 + u16(arena.left(&a))", 950),
         // Two of them: each mark knows its own, whichever goes first.
-        ("b = arena.new(&mut small)\n let x = arena.mark(&mut a)\n list(2)\n let y = arena.mark(&mut b)\n let o = new Other(5)\n list(1)\n arena.back(x)\n let n = u16(arena.left(&a)) * 100 + u16(arena.left(&b)) * 10 + o.value\n arena.back(y)\n return n + u16(arena.left(&b)) * 1000", 16085),
-        ("b = arena.new(&mut small)\n if room[0] == 0 { let y = arena.mark(&mut b)\n new Other(5)\n list(2) }\n return u16(arena.left(&a)) * 100 + u16(arena.left(&b))", 5210),
+        ("unsafe { b = arena.new(&mut small) }\n let x = unsafe { arena.mark(&mut a) }\n list(2)\n let y = unsafe { arena.mark(&mut b) }\n let o = new Other(5)\n list(1)\n arena.back(x)\n let n = u16(arena.left(&a)) * 100 + u16(arena.left(&b)) * 10 + o.value\n arena.back(y)\n return n + u16(arena.left(&b)) * 1000", 16085),
+        ("unsafe { b = arena.new(&mut small) }\n if room[0] == 0 { let y = unsafe { arena.mark(&mut b) }\n new Other(5)\n list(2) }\n return u16(arena.left(&a)) * 100 + u16(arena.left(&b))", 5210),
         // One in another, and one that is made anew.
-        ("b = arena.new(arena.bytes(&mut a, 20))\n new Other(1)\n list(1)\n let n = u16(arena.left(&a)) * 100 + u16(arena.left(&b))\n a = arena.new(&mut room)\n return n * 10 + b2(u16(arena.left(&a)) == 60)", 36181),
+        ("unsafe { b = arena.new(arena.bytes(&mut a, 20)) }\n new Other(1)\n list(1)\n let n = u16(arena.left(&a)) * 100 + u16(arena.left(&b))\n unsafe { a = arena.new(&mut room) }\n return n * 10 + b2(u16(arena.left(&a)) == 60)", 36181),
     ] { assert_eq!(run(&format!("{head}{body}\n}}")), want, "{body}") }
     // More than there is, and before there is any.
-    for (first, n) in [("a = arena.new(&mut room)\n", 16), ("", 1)] {
+    for (first, n) in [("unsafe { a = arena.new(&mut room) }\n", 16), ("", 1)] {
         let i = ku::compile(&format!("{head}return 0\n}}\nfn main() {{ {first}list({n})\n con.write(\"wrong\") }}"), &Options::default()).unwrap();
         assert_eq!(String::from_utf8(ku::run::machine(&i, 1_000_000).unwrap().0).unwrap(), "out of memory in the arena\n")
     }
@@ -155,7 +156,7 @@ fn mistakes() {
     };
     t("fn f() -> bool { return g[..] == g[..] }", "slices are not compared with ==");
     t("fn f() { let s = g[4..2] }", "4..2 runs backwards");
-    t("fn f(p: *u8) { let s = p[1..] }", "a pointer does not know where its data ends");
+    t("fn f(p: *u8) { let s = unsafe { p[1..] } }", "a pointer does not know where its data ends");
     t("fn f() { g[1..2] = 5 }", "cannot be assigned");
     t("fn f() { let s: []u16 = &g }", "expected []u16");
     t("fn f() -> u8 { return l[5] }", "index 5 is outside the list");

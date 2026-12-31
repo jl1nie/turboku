@@ -18,10 +18,10 @@ pub struct Var {
     // A value that got a name on the way does not have these: see room.brief.
     off: u16                    // among those that closures use
     size: u16
-} new mem.take
+} new unsafe mem.take
 // A type with owners in it: the functions that clean up, and whether one of them gets a slice.
-pub struct Own { next: Option<Shared<Own>>, kind: u8, sees: bool, by: Option<Shared<By>>, goes: Option<Shared<Goes>> } new mem.take
-pub struct By { next: Option<Shared<By>>, f: u16 } new mem.take
+pub struct Own { next: Option<Shared<Own>>, kind: u8, sees: bool, by: Option<Shared<By>>, goes: Option<Shared<Goes>> } new unsafe mem.take
+pub struct By { next: Option<Shared<By>>, f: u16 } new unsafe mem.take
 // Where a variable leads that a pattern or `for p in &` has made.
 pub struct Leads {
     to: Root                    // Raw when nobody knows
@@ -30,7 +30,7 @@ pub struct Leads {
     at: u16                     // where the value is in there
     base: Option<Shared<Var>>       // the variable that led there
     field: u8                   // and which field that was, or 0
-} new mem.take
+} new unsafe mem.take
 pub var lends: bool             // a pattern of the function does it
 // Flags.
 pub const ENV: u8 = 1           // where the variables of the function around are; when no PARAM: had a name in a chain
@@ -65,12 +65,12 @@ pub struct Fun {
     vars: Option<Shared<Var>>
     facts: Option<Shared<facts.Node>> // what is known of it
     marks: Option<Shared<Mark>>
-} new mem.take
+} new unsafe mem.take
 // How a variable got a mark: made by which function, and the last global that was lent to that.
-pub struct Mark { next: Option<Shared<Mark>>, v: Shared<Var>, goes: Shared<Goes>, made: u16, lent: u16 } new mem.take
+pub struct Mark { next: Option<Shared<Mark>>, v: Shared<Var>, goes: Shared<Goes>, made: u16, lent: u16 } new unsafe mem.take
 // Of a type that is a mark: what drops it, and what gives the memory that goes with it.
-pub struct Goes { drop: u16, base: u16 } new mem.take
-pub struct Use { next: Option<Shared<Use>>, v: Shared<Var>, change: bool } new mem.take
+pub struct Goes { drop: u16, base: u16 } new unsafe mem.take
+pub struct Use { next: Option<Shared<Use>>, v: Shared<Var>, change: bool } new unsafe mem.take
 // A closure does something with a variable of a function around it.
 pub fn used(f: Shared<Fun>, v: Shared<Var>, change: bool) {
     for u in uses(f.uses) {
@@ -81,7 +81,7 @@ pub fn used(f: Shared<Fun>, v: Shared<Var>, change: bool) {
     }
     f.uses = Some(new Use(f.uses, v, change))
 }
-pub struct Turn { next: Option<Shared<Turn>>, from: u16, to: u16 } new mem.take
+pub struct Turn { next: Option<Shared<Turn>>, from: u16, to: u16 } new unsafe mem.take
 
 // Whose memory it is, or where a value comes from.
 pub enum Root {
@@ -137,7 +137,7 @@ pub const MOST: u8 = 120        // parts of a value, and steps on the way to whe
 // it, or the variable that leads to a struct and the number of the field. Two of one pattern, or by
 // one variable, are two places, also when it leads elsewhere by now: both times it was the same
 // type, and nothing can be inside of another thing of its own type.
-pub struct Way { next: Option<Shared<Way>>, rest: Option<Shared<Way>>, by: Option<Shared<Var>>, id: u16, at: u16 } new mem.take
+pub struct Way { next: Option<Shared<Way>>, rest: Option<Shared<Way>>, by: Option<Shared<Var>>, id: u16, at: u16 } new unsafe mem.take
 // A step to what a value leads to: the event that made it.
 pub struct Step { at: u16, how: u8, way: Option<Shared<Way>> }
 
@@ -161,14 +161,14 @@ pub enum Ev {
     Branch(u16)                 // to the next or to this one
     Goto(u16)
     Stop(bool)                  // whether it is behind a call that does not come back
-} new mem.take
+} new unsafe mem.take
 pub struct Def { how: u8, srcs: []Src }
 // With the how of it: nothing is left of what was there; it leads to something that it may change.
 pub const WHOLE: u8 = 4
 pub const CHANGES: u8 = 8
 pub struct At { of: Root, part: u8, change: bool } // part: of a struct, or 0
 // The value that is used there was made here.
-pub struct Edge { next: Option<Shared<Edge>>, at: u16 } new mem.take
+pub struct Edge { next: Option<Shared<Edge>>, at: u16 } new unsafe mem.take
 
 pub var now: Option<Shared<Fun>>
 pub var count: u16              // its events

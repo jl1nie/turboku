@@ -183,7 +183,7 @@ fn main() {
     var e = V("abc")
     if let V(ref mut v) = e {
         { var b: [4]u8
-            v = b[..] }
+            v.* = b[..] }
         print("{v[0]}")
     }
 }
@@ -228,14 +228,17 @@ fn main() {
     b[0] = 7
     print("{p.v[0]}")
 }
-= 1 xy abc cd z
+! 6 escape
 struct S { v: []u8, n: u8 }
 fn main() {
     var o = S("abc", 1)
     let q = &mut o
     { var b: [4]u8
         q.v = b[..] }
-    print("{q.n} ")
+    print("{q.n} ") }
+= xy abc cd z
+struct S { v: []u8, n: u8 }
+fn main() {
     var s = S("abc", 1)
     let p = &mut s
     let k = p.v
@@ -340,9 +343,9 @@ fn main() {
 }
 = 3
 fn next(n: &mut u8, b: &mut [4]u8) -> Option<[]u8> from b {
-    n += 1
-    b[0] = n
-    return Some(b[..n])
+    n.* += 1
+    b[0] = n.*
+    return Some(b[..n.*])
 }
 fn main() {
     var n: u8 = 0
@@ -361,7 +364,7 @@ fn main() { let s = made()[..]
 ! 1 constant
 fn f(s: []u8) { s[0] = 1 }
 fn main() { }
-! 1 constant
+! 1 lend
 let s: []mut u8 = "abc"
 # 26.3 書ける窓は、切り出しても書ける
 = 0770 9
@@ -403,7 +406,7 @@ fn main() { for s in &mut g[1..3] { s.* = 7 } }
 # 26.3 読むだけの場所には、書ける窓も入る。そのあと書けるのは、読まれなくなってから
 = 7 7
 use room
-enum N { A(u8, []u8) } new room.take
+enum N { A(u8, []u8) } new unsafe room.take
 var g: []u8
 fn main() {
     let t = room.bytes(3)
@@ -414,10 +417,9 @@ fn main() {
     print("{g[0]}")
 }
 @ room
-unsafe
 var pool: [100]u8
 var buf: [8]u8
-pub fn take(n: usize) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] as *u8 }
 pub fn bytes(n: u16) -> []mut u8 from static { return &mut buf[..n] }
 # 26.3 読むだけの窓は、何かに入れて渡しても、書ける窓にはならない
 ! 4 constant
@@ -671,7 +673,7 @@ fn main() {
  l[0][1] = 7
 }
 ! 1 constant
-fn f(l: &mut Option<[]mut u8>, p: []mut u8, q: []u8) { l = Some(q) }
+fn f(l: &mut Option<[]mut u8>, p: []mut u8, q: []u8) { l.* = Some(q) }
 fn main() {
  var x: [4]u8
  var y: [4]u8
@@ -706,54 +708,50 @@ fn main() {
 ! 5 constant
 use room
 let k: [4]u8 = [1, 2, 3, 4]
-struct N { s: []mut u8, n: u8 } new room.take
+struct N { s: []mut u8, n: u8 } new unsafe room.take
 fn main() {
  let n = new N(&mut k[..], 1)
  n.s[1] = 7
 }
 @ room
-unsafe
 var pool: [100]u8
-pub fn take(n: usize) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] as *u8 }
 ! 5 constant
 use room
 let k: [4]u8 = [1, 2, 3, 4]
-struct N { s: Option<[]mut u8>, n: u8 } new room.take
+struct N { s: Option<[]mut u8>, n: u8 } new unsafe room.take
 fn main() {
  let n = new N(Some(&mut k[..]), 1)
  if let Some(s) = replace(&mut n.s, None) { s[1] = 7 }
 }
 @ room
-unsafe
 var pool: [100]u8
-pub fn take(n: usize) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] as *u8 }
 ! 7 constant
 use room
 let k: [4]u8 = [1, 2, 3, 4]
 var x: [4]u8
-struct N { s: []mut u8, n: u8 } new room.take
+struct N { s: []mut u8, n: u8 } new unsafe room.take
 fn main() {
  let n = new N(&mut x[..], 1)
  n.s = &mut k[..]
  n.s[1] = 7
 }
 @ room
-unsafe
 var pool: [100]u8
-pub fn take(n: usize) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] as *u8 }
 ! 6 constant
 use room
 let k: [4]u8 = [1, 2, 3, 4]
 enum N { q: []mut u8
- A1(u8), B1(u8) } new room.take
+ A1(u8), B1(u8) } new unsafe room.take
 fn main() {
  let n = new A1(&mut k[..], 1)
  n.q[1] = 7
 }
 @ room
-unsafe
 var pool: [100]u8
-pub fn take(n: usize) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] as *u8 }
 ! 4 constant
 fn main() {
  var x: [4]u8
@@ -912,7 +910,7 @@ fn t4() {
  f4(Some(x[..]))
  print(" ")
 }
-fn f5(o: &Option<[]u8>) { if let Some(s) = o { print("{see(s)}") } }
+fn f5(o: &Option<[]u8>) { if let Some(s) = o.* { print("{see(s)}") } }
 fn t5() {
  var x: [4]u8
  x[1] = 2
@@ -1550,47 +1548,44 @@ fn main() { }
 ! 1 unsafe
 fn f(p: *u8) -> u8 { return p[1] }
 fn main() { }
-! 1 unsafe
+= 
 let p = 0x1234 as *u8
 = 7
-unsafe
 var n: u8 = 7
-fn f(p: *u8) -> u8 { return p.* }
-fn main() { print("{f(&n)}") }
+fn f(p: *u8) -> u8 { return unsafe { p.* } }
+fn main() { print("{f(&n as *u8)}") }
 ! 1 unsafe
 fn f(p: *u8, n: u16) { for t in &mut p[..n] { t.* = 0 } }
-fn main() { f("abc", 3) }
+fn main() { f(&"abc"[0] as *u8, 3) }
 ! 1 unsafe
 fn f(p: *u8, n: u16) { for t in p[..n] { print("{t}") } }
-fn main() { f("abc", 3) }
+fn main() { f(&"abc"[0] as *u8, 3) }
 ! 2 unsafe
 struct S { n: u8, a: [4]u8 }
 fn f(s: *S) { for t in s.a[1..2] { print("{t}") } }
 var g: S
-fn main() { f(&g) }
+fn main() { f(&g as *S) }
 ! 3 unsafe
 struct S { n: u8 }
 fn go(s: &mut S) { s.n = 1 }
 fn f(s: *S) { go(&mut s.*) }
 var g: S
-fn main() { f(&g) }
+fn main() { f(&g as *S) }
 ! 2 unsafe
-fn go(s: &mut u8) { s = 1 }
+fn go(s: &mut u8) { s.* = 1 }
 fn f(s: *u8) { go(&mut s[0]) }
 var g: u8
-fn main() { f(&g) }
+fn main() { f(&g as *u8) }
 = 6
-unsafe
 fn f(p: *u8, n: u16) -> u16 {
     var r: u16 = 0
-    for t in &p[..n] { r += u16(t.*) }
+    for t in &unsafe { p[..n] } { r += u16(t.*) }
     return r
 }
 let a: [3]u8 = [1, 2, 3]
-fn main() { print("{f(&a, 3)}") }
+fn main() { print("{f(&a as *u8, 3)}") }
 # 26.7 unsafe でも、スライスの検査は働く
-! 5 borrow
-unsafe
+! 4 borrow
 var b: [8]u8
 fn main() {
     let x = format(&mut b, "one")
@@ -1626,7 +1621,7 @@ fn main() { var a: [4]u8
 enum E { N(u16), S([]u8) }
 var g: E
 fn h(n: &mut u16) { g = S("abc")
-  n = 77 }
+  n.* = 77 }
 fn main() { g = N(1)
  if let N(ref mut n) = g { h(&n) }
  if let S(s) = g { print("{s.len}") } }
@@ -1634,7 +1629,7 @@ fn main() { g = N(1)
 enum E { N(u16), S([]u8) }
 var g: E
 fn other() { g = S("abc") }
-fn h(a: &mut E) { if let N(ref mut n) = a { other()
+fn h(a: &mut E) { if let N(ref mut n) = a.* { other()
   n = 77 } }
 fn main() { g = N(1)
  h(&mut g)
@@ -1656,17 +1651,17 @@ fn each(f: &fn(u8)) { f(1)
 fn main() {
     g = Some(1)
     if let Some(ref mut n) = g {
-        each(|i| { n += i })
+        each(|i| { n.* += i })
     }
 }
 ! 2 inside
 enum E { N(u16), S([]u8) }
-fn h(a: &mut E, b: &mut E) { if let N(ref mut n) = a { b = S("abc")
+fn h(a: &mut E, b: &mut E) { if let N(ref mut n) = a.* { b = S("abc")
   n = 77 } }
 fn main() { var e = N(1)
  h(&mut e, &mut e)
  if let S(s) = e { print("{s.len}") } }
-= 3 5
+! 10 borrow
 struct P { v: u8 }
 var g: P
 fn other() { g.v += 1 }
@@ -1680,7 +1675,7 @@ fn main() {
     var o: Option<u8> = Some(4)
     if let Some(ref mut n) = o {
         other()
-        n += 1
+        n.* += 1
     }
     if let Some(n) = o { print("{n}") }
 }
@@ -1699,7 +1694,7 @@ fn f() {
 enum E { N(u16), P([]mut u8) }
 struct S { n: u8, v: []mut E }
 var b: [4]u8
-fn copy(s: &S) -> S { return s }
+fn copy(s: &S) -> S { return s.* }
 fn main() {
     var x: [2]E
     x[0] = N(1)
@@ -1707,7 +1702,7 @@ fn main() {
     let h = copy(&a)
     if let N(ref mut n) = x[0] {
         h.v[0] = P(&mut b[..])
-        n = 0x9000
+        n.* = 0x9000
     }
 }
 ! 9 moved
@@ -1724,7 +1719,7 @@ fn main() {
 ! 3 moved
 struct S { v: []mut u8 }
 enum O { A(S), B }
-fn copy(o: &O) -> O { return o }
+fn copy(o: &O) -> O { return o.* }
 fn main() {
     var x: [2]u8
     let o = A(S(&mut x[..]))
@@ -1935,7 +1930,7 @@ fn main() {
     a[0] = S(0, &mut x[..])
     let w: []S = a[..]
     if let N(ref mut n) = x[0] { turn(&w[0])
-        n = 0x9000
+        n.* = 0x9000
     }
 }
 # 26.6 読むために貸している間も、元を見るビューは使える。書くために貸すなら、使い終わってから
@@ -2022,7 +2017,7 @@ fn main() {
     a[0] = S(0, &mut x[..])
     let w: []mut S = &mut a[..]
     if let N(ref mut n) = x[0] { w[0].v[0] = P(&mut b[..])
-        n = 0x9000
+        n.* = 0x9000
     }
 }
 ! 9 borrow
@@ -2036,10 +2031,10 @@ fn main() {
     let w: []mut S = &mut a[..]
     if let N(ref mut n) = x[0] {
         for p in &mut w { for z in &mut p.v { z.* = P(&mut b[..]) } }
-        n = 0x9000
+        n.* = 0x9000
     }
 }
-! 9 borrow
+! 7 borrow
 struct S { n: u8, v: []mut u8 }
 fn main() {
     var x: [2]u8
@@ -2065,7 +2060,7 @@ fn go() -> Option<u8> {
         loop { if x.n == 1 { return None }
             break
         }
-        see(&x)
+        see(x)
     }
     return Some(0)
 }
@@ -2077,7 +2072,7 @@ fn main() {
 = 5
 use con
 fn main() { let x: u8 = 5
- let p: *u8 = &x
+ let p: &u8 = &x
  con.putn(u16(p.*)) }
 # 26.6 return の後ろの、動かない所は、変わったことにならない
 = 1

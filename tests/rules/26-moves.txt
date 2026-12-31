@@ -389,11 +389,11 @@ fn main() { }
 ! 3 constant
 struct W { out: []mut u8, n: u8 }
 fn set(w: &mut W) { w.out[0] = 1 }
-fn f(w: &W) { set(&mut w) }
+fn f(w: &W) { set(w) }
 fn main() { }
 ! 2 moved
 struct W { out: []mut u8, n: u8 }
-fn f(w: &W) -> W { return w }
+fn f(w: &W) -> W { return w.* }
 fn main() { }
 ! 2 moved
 struct W { out: []mut u8, n: u8 }
@@ -433,7 +433,7 @@ fn main() {
 # 26.6 ノードの中の []mut は、グローバル変数の中のものと同じ
 = 1 2 3 4
 use room
-struct N { s: []mut u8, m: u8 } new room.take
+struct N { s: []mut u8, m: u8 } new unsafe room.take
 struct H { n: Shared<N>, k: u8 }
 var b: [4]u8
 var c: [4]u8
@@ -456,14 +456,13 @@ fn main() {
     print("{b[0]}")
 }
 @ room
-unsafe
 var pool: [64]u8
 var used: usize
 pub fn take(n: usize) -> *u8 { used += n
-    return &pool[used - n] }
+    return &pool[used - n] as *u8 }
 ! 6 moved
 use room
-struct N { s: []mut u8, m: u8 } new room.take
+struct N { s: []mut u8, m: u8 } new unsafe room.take
 var b: [4]u8
 fn main() {
     let n = new N(&mut b[..], 1)
@@ -471,12 +470,11 @@ fn main() {
     s[0] = 1
 }
 @ room
-unsafe
 var pool: [64]u8
-pub fn take(n: usize) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] as *u8 }
 ! 8 borrow
 use room
-struct N { s: []mut u8, m: u8 } new room.take
+struct N { s: []mut u8, m: u8 } new unsafe room.take
 var b: [4]u8
 fn main() {
     let n = new N(&mut b[..], 1)
@@ -486,12 +484,11 @@ fn main() {
     s[0] = 2
 }
 @ room
-unsafe
 var pool: [64]u8
-pub fn take(n: usize) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] as *u8 }
 ! 7 borrow
 use room
-struct N { s: []mut u8, m: u8 } new room.take
+struct N { s: []mut u8, m: u8 } new unsafe room.take
 var b: [4]u8
 fn two(x: []mut u8, y: []mut u8) { x[0] = y[0] }
 fn main() {
@@ -499,9 +496,8 @@ fn main() {
     two(n.s, n.s)
 }
 @ room
-unsafe
 var pool: [64]u8
-pub fn take(n: usize) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] as *u8 }
 # 26.6 グローバル変数にしまったスライスどうしが同じ場所を指しても、誤りではない
 = 1 2
 var a: [4]u8

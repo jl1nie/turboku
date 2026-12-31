@@ -13,7 +13,7 @@ pub var back: Option<fn()>              // only the stages that call `into` have
 
 pub fn into(f: &os.File) {
     back = Some(restore)
-    if let Ok(s) = os.redirect(&f) { screen = Some(s) }
+    if let Ok(s) = os.redirect(f) { screen = Some(s) }
 }
 pub fn restore() { if let Some(f) = replace(&mut screen, None) { let _ = os.redirect(&f) } }
 pub fn bad(t: []u8) -> ! {

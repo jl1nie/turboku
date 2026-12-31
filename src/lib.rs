@@ -25,6 +25,7 @@ pub mod peephole;
 pub mod run;
 pub mod screen;
 pub mod runtime;
+mod safe;
 pub mod sema;
 pub mod text;
 

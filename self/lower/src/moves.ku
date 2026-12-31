@@ -32,11 +32,11 @@ pub fn keeps(v: u8, param: bool, place: Shared<fr.Node>, of: Shared<fr.Fun>) {
     // The node may be there for others too.
     if let Local(x, off, _) = place { p = fr.in_(x, off, place.ty, m) } else { is_in(place, m) }
     check.name(v)
-    room.keep(u16(v), p, of, check.called, how)
+    room.keep(u16(v), p, of, how).name = check.called
 }
 fn is_in(e: Shared<fr.Node>, m: u16) {
     match e {
-        Local(_, _, ref mut k) | Deref(_, _, ref mut k) => k = m
+        Local(_, _, ref mut k) | Deref(_, _, ref mut k) => k.* = m
         _ => {}
     }
 }
@@ -119,7 +119,7 @@ var prep: bool                  // the first time
 var points: u16
 var last_point: Option<Shared<fr.St>> // they are linked
 // Where those of another function or closure begin.
-struct Turn { next: Option<Shared<Turn>>, from: u16, of: Shared<fr.Fun> } new lend.take
+struct Turn { next: Option<Shared<Turn>>, from: u16, of: Shared<fr.Fun> } new unsafe lend.take
 var turns: Option<Shared<Turn>>
 fn turn_to(f: Option<Shared<fr.Fun>>) {
     here = f
@@ -254,13 +254,13 @@ fn off_of(e: Shared<fr.Node>) -> u16 {
 // something before it now.
 fn taken(at: Shared<fr.St>, s: Shared<fr.St>) -> bool {
     let Owner(v, ref mut what) = s else { return false }
-    if what != fr.APART { return false }
+    if what.* != fr.APART { return false }
     let e = room.kept(u16(v)).place
     if whose != u16(v) { names = 0 }
     var any = names != 0
     let Some(all) = sy.shape_of(e.ty) else {
         // Nothing has to be dropped.
-        if any { what = fr.GIVE }
+        if any { what.* = fr.GIVE }
         return false
     }
     var h = Some(all)
@@ -269,7 +269,7 @@ fn taken(at: Shared<fr.St>, s: Shared<fr.St>) -> bool {
         any = any || all.kind == sy.OWN || room.kept(u16(v)).how & HIDDEN != 0
     }
     if !any { return false }
-    what = fr.GIVE
+    what.* = fr.GIVE
     let Some(l) = h else { return false }
     // The rest is dropped where the arm begins, whichever of them is there.
     if names != 0 && all.kind == sy.ENUM {
@@ -456,8 +456,8 @@ fn place(e: Shared<fr.Node>, take: bool, maybe: bool) {
 fn uses(e: Shared<fr.Node>, take: bool, maybe: bool, later: bool) {
     match e {
         Do(ref mut l, v) => {
-            let h = head(l)
-            l = Some(h)
+            let h = head(l.*)
+            l.* = Some(h)
             first(h, maybe, false)
             ex(v, take, maybe, later)
         }
@@ -478,14 +478,14 @@ fn uses(e: Shared<fr.Node>, take: bool, maybe: bool, later: bool) {
             let mark = many
             let new_ = o <= fr.LOR && !maybe
             if new_ { byte(event.MAYBE) }
-            ex(b, true, maybe || new_, false)
+            ex(b.*, true, maybe || new_, false)
             if new_ { byte(0) }
             if o <= fr.LOR && many != mark {
                 // What it needs a name for ends with it, as it may never be there.
                 let v = all_of(declare(sy.BOOL))
-                let s = init(v, b)
+                let s = init(v, b.*)
                 over(s, mark)
-                b = new fr.Node.Do(sy.BOOL, Some(head(Some(s))), again(v))
+                b.* = new fr.Node.Do(sy.BOOL, Some(head(Some(s))), again(v))
             }
         }
         Pair(a, b) | Elem(a, b, _, _) | Check(a, b, _, _) => {
@@ -682,7 +682,7 @@ fn before(from: Shared<fr.St>, s: Shared<fr.St>, mark: u8, ended: bool) -> Share
     }
     return at
 }
-fn is_late(p: Shared<fr.St>) { if let Point(ref mut n, _) = p { n |= fr.LATE } }
+fn is_late(p: Shared<fr.St>) { if let Point(ref mut n, _) = p { n.* |= fr.LATE } }
 fn begins(i: fr.Set) {
     ex(i.b, !i.stays, false, false)
     now()
@@ -740,7 +740,7 @@ fn stmt(s: Shared<fr.St>, point: u16) {
     mem.deep()
     match s {
         Line(l) => pos = l
-        Set(ref i) => if i.new { begins(i) } else { changes(i, point) }
+        Set(ref i) => if i.new { begins(i.*) } else { changes(i.*, point) }
         Expr(e) => value(e)
         Panic(e) => {
             value(e)
@@ -817,7 +817,7 @@ fn stmt(s: Shared<fr.St>, point: u16) {
 
 // ---- drops ----
 // Whether a break has given the value away: a variable for each loop and value.
-struct Flag { next: Option<Shared<Flag>>, turns: u16, v: u8, is: Shared<fr.Var> } new lend.take
+struct Flag { next: Option<Shared<Flag>>, turns: u16, v: u8, is: Shared<fr.Var> } new unsafe lend.take
 var flags: Option<Shared<Flag>>
 fn flag(a: &room.Act) -> Shared<fr.Node> {
     for f in flags.follow(|f| f.next) { if f.turns == a.turns && f.v == a.v { return all_of(f.is) } }
@@ -898,7 +898,7 @@ fn value_first(at: Shared<fr.St>) -> Shared<fr.St> {
         let t = all_of(declare(x.ty))
         match s {
             Set(ref mut i) => i.b = again(t)
-            Return(ref mut v, _) => v = Some(again(t))
+            Return(ref mut v, _) => v.* = Some(again(t))
             _ => {}
         }
         return put(at, init(t, x))
@@ -947,13 +947,13 @@ fn plain(e: Shared<fr.Node>) -> Shared<fr.Node> {
         Call(ref c) => plain_items(c.args)
         Make(_, l) => plain_items(l)
         Do(ref mut l, ref mut v) => {
-            l = plain_list(l)
-            v = plain(v)
+            l.* = plain_list(l.*)
+            v.* = plain(v.*)
         }
-        Deref(ref mut a, _, _) | Addr(ref mut a, _) | Un(ref mut a, _) => a = plain(a)
+        Deref(ref mut a, _, _) | Addr(ref mut a, _) | Un(ref mut a, _) => a.* = plain(a.*)
         Bin(ref mut a, ref mut b, _) | Elem(ref mut a, ref mut b, _, _) | Pair(ref mut a, ref mut b) | Check(ref mut a, ref mut b, _, _) => {
-            a = plain(a)
-            b = plain(b)
+            a.* = plain(a.*)
+            b.* = plain(b.*)
         }
         _ => {}
     }
@@ -971,8 +971,8 @@ fn plain_list(l: Option<Shared<fr.St>>) -> Option<Shared<fr.St>> {
                 i.a = plain(i.a)
                 i.b = plain(i.b)
             }
-            Expr(ref mut e) | Panic(ref mut e) => e = plain(e)
-            Return(ref mut v, _) => if let Some(e) = v { v = Some(plain(e)) }
+            Expr(ref mut e) | Panic(ref mut e) => e.* = plain(e.*)
+            Return(ref mut v, _) => if let Some(e) = v.* { v.* = Some(plain(e)) }
             If(ref mut i) => {
                 if let Some(e) = i.a { i.a = Some(plain(e)) }
                 i.then = plain_list(i.then)
@@ -984,7 +984,7 @@ fn plain_list(l: Option<Shared<fr.St>>) -> Option<Shared<fr.St>> {
                 i.step = plain_list(i.step)
             }
             Match(ref mut e, arms) => {
-                e = plain(e)
+                e.* = plain(e.*)
                 for a in fr.arms(arms) { a.body = plain_list(a.body) }
             }
             _ => {}

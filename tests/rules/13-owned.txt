@@ -44,27 +44,27 @@ fn main() { f()
     print(".") }
 # 13.3 &T は読むだけ、&mut T は書き換えられる
 ! 1 constant
-fn f(p: &u8) { p = 1 }
+fn f(p: &u8) { p.* = 1 }
 fn main() { }
 ! 3 constant
-fn f(p: &mut u8) { p = 1 }
+fn f(p: &mut u8) { p.* = 1 }
 fn main() { let x: u8 = 0
     f(&mut x)
 }
 = 9
-fn f(p: &mut u8) { p += 4 }
+fn f(p: &mut u8) { p.* += 4 }
 fn main() { var x: u8 = 5
     f(&mut x)
     print("{x}") }
 ! 2 constant
-fn g(p: &mut u8) { p = 1 }
-fn f(p: &u8) { g(&mut p) }
+fn g(p: &mut u8) { p.* = 1 }
+fn f(p: &u8) { g(p) }
 fn main() { }
 # 13.3 呼ぶ側も、読むだけなら `&`、変えるなら `&mut` を書く
 = 5 5 9 9
-fn set(n: &mut u8) { n = 5 }
-fn on(n: &mut u8) { set(&mut n) }
-fn see(n: &u8) -> u8 { return n }
+fn set(n: &mut u8) { n.* = 5 }
+fn on(n: &mut u8) { set(n) }
+fn see(n: &u8) -> u8 { return n.* }
 fn fill(b: []mut u8) { b[0] = 9 }
 fn sum(b: []u8) -> u8 { return b[0] }
 fn main() {
@@ -75,19 +75,19 @@ fn main() {
     print("{x} {see(&x)} {b[0]} {sum(&b)}")
 }
 ! 4 lend
-fn set(n: &mut u8) { n = 5 }
+fn set(n: &mut u8) { n.* = 5 }
 fn main() {
     var x: u8 = 1
     set(&x)
 }
 ! 4 lend
-fn see(n: &u8) -> u8 { return n }
+fn see(n: &u8) -> u8 { return n.* }
 fn main() {
     var x: u8 = 1
     see(&mut x)
 }
 ! 2 lend
-fn set(n: &mut u8) { n = 5 }
+fn set(n: &mut u8) { n.* = 5 }
 fn on(n: &mut u8) { set(&n) }
 fn main() { }
 ! 4 lend
@@ -300,7 +300,7 @@ fn open(n: u8) -> Option<F> {
     return Some(F(n))
 }
 fn small(f: &F) -> bool { return f.n < 4 }
-fn t(n: u8) { if let Some(_) = open(n) && n == 1 { print("A ") } else { print("B ") } }
+fn t(n: u8) { if let Some(_f) = open(n) && n == 1 { print("A ") } else { print("B ") } }
 fn main() {
     t(1)
     t(2)
@@ -406,10 +406,10 @@ fn close(f: F) {
 fn look(f: &F) { print("{f.n} ") }
 fn main() {
     var o = Some(F(3))
-    if let Some(ref f) = o { look(&f) }
+    if let Some(ref f) = o { look(f) }
     if let Some(ref mut f) = o {
         f.n = 4
-        look(&f)
+        look(f)
     }
     print("end ")
 }
@@ -443,7 +443,7 @@ fn close(f: F) {
 }
 fn main() {
     var o = Some(F(1))
-    if let Some(ref mut f) = o { f = F(2) }
+    if let Some(ref mut f) = o { f.* = F(2) }
     print("end ")
 }
 # 13.12 貸した名前からは持ち出せない
@@ -453,7 +453,7 @@ fn close(f: F) { let F(n) = f }
 fn main() {
     var o = Some(F(1))
     if let Some(ref f) = o {
-        close(f)
+        close(f.*)
     }
 }
 ! 6 borrow
@@ -610,7 +610,7 @@ own struct F { n: u8 } drop end
 fn end(f: F) { let F(n) = f
     print("d{n} ")
 }
-fn fill(o: &mut Option<F>) { o = Some(F(1)) }
+fn fill(o: &mut Option<F>) { o.* = Some(F(1)) }
 fn main() {
     var o: Option<F> = None
     fill(&mut o)
@@ -688,7 +688,7 @@ fn end(f: F) { let F(n) = f
 }
 struct D { k: u8, f: F }
 fn main() {
-    if let Some(x) = Some(D(1, F(2))) { let D(k, _) = x }
+    if let Some(x) = Some(D(1, F(2))) { let D(k, _f) = x }
     print("x")
 }
 # 13.9 ループの中で渡して break で抜けた値は、もう片づけない。前のループの後に片づける物は残る
@@ -779,7 +779,7 @@ enum E { B(u16, u16), A(F) }
 fn go() {
     var v: Option<E> = Some(B(1, 2))
     match v { None => {}
-        Some(ref mut x) => replace(&mut x, A(F(1)))
+        Some(ref mut x) => replace(x, A(F(1)))
     }
 }
 fn main() { go()
@@ -841,15 +841,15 @@ fn end(f: F) { let F(n) = f
     print("d{n} ")
 }
 own struct P { a: F, k: u8 } drop endp
-fn endp(p: P) { let P(_, _) = p }
+fn endp(p: P) { let P(_a, _) = p }
 fn may(p: P) -> Result<P, F> { return Ok(p) }
-fn swap(x: &mut P, z: P) -> P { return replace(&mut x, z) }
+fn swap(x: &mut P, z: P) -> P { return replace(x, z) }
 fn go() -> Result<u8, F> {
     var v = P(F(2), 1)
     let w = swap(&mut v, may(P(F(1), 1))?)
     return Ok(0)
 }
-fn main() { if let Ok(n) = go() { print("a") } }
+fn main() { match go() { Ok(_) => print("a"), Err(_) => {} } }
 # 13.6 片方の枝だけで渡したら、もう片方では if や match の終わりで片づける
 = d1 x d1 x
 own struct F { n: u8 } drop end

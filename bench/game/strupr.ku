@@ -1,4 +1,3 @@
-unsafe
 var sdst: [32]u8
 let ssrc = "Hello Vectrex World 123"
 
@@ -6,14 +5,14 @@ fn str_upper(dst: *u8, src: *u8) {
     var d = dst
     var s = src
     loop {
-        var c = s.*
+        var c = unsafe { s.* }
         s += 1
         if c == 0 { break }
         if c >= 'a' && c <= 'z' { c -= 32 }
-        d.* = c
+        unsafe { d.* = c }
         d += 1
     }
-    d.* = 0
+    unsafe { d.* = 0 }
 }
 fn init() {}
-fn run() { str_upper(&sdst, ssrc) }
+fn run() { str_upper(&sdst as *u8, ssrc) }

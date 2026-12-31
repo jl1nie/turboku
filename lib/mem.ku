@@ -1,18 +1,17 @@
 // Whole stretches of memory, two bytes at a time.
-unsafe
 fn bytes(to: *u8, from: *u8, n: usize) {
     var a = to
     var b = from
     var k = n
     if a <= b {
         if k & 1 != 0 {
-            a.* = b.*
+            unsafe { a.* = b.* }
             a += 1
             b += 1
             k -= 1
         }
         while k != 0 {
-            (a as *u16).* = (b as *u16).*
+            unsafe { (a as *u16).* = (b as *u16).* }
             a += 2
             b += 2
             k -= 2
@@ -25,26 +24,26 @@ fn bytes(to: *u8, from: *u8, n: usize) {
     if k & 1 != 0 {
         a -= 1
         b -= 1
-        a.* = b.*
+        unsafe { a.* = b.* }
         k -= 1
     }
     while k != 0 {
         a -= 2
         b -= 2
-        (a as *u16).* = (b as *u16).*
+        unsafe { (a as *u16).* = (b as *u16).* }
         k -= 2
     }
 }
 // As much as fits. For two places in the same array there is move.
 pub fn copy(to: []mut u8, from: []u8) {
     let n = min(to.len, from.len)
-    if n != 0 { bytes(&to[0], &from[0], n) }
+    if n != 0 { bytes(&to[0] as *u8, &from[0] as *u8, n) }
 }
 pub fn fill(to: []mut u8, x: u8) { for p in &mut to { p.* = x } }
 // n bytes from one place of `all` to another; the two may overlap. Both have to be within it.
 pub fn move(all: []mut u8, to: usize, from: usize, n: usize) {
     if n == 0 { return }
     if n > all.len || max(to, from) > all.len - n { panic("outside in mem.move") }
-    let p = &all[0]
+    let p = &all[0] as *u8
     bytes(p + to, p + from, n)
 }

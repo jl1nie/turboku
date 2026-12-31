@@ -1,4 +1,3 @@
-unsafe
 fn bench_run(seed: u16) -> u16 {
     var src: [64]u16
     var dst: [64]u16
@@ -7,17 +6,17 @@ fn bench_run(seed: u16) -> u16 {
         state = state * 109 + 89
         src[i] = state
     }
-    var p = &src[0]
-    var q = &dst[0]
+    var p: *u16 = &src[0] as *u16
+    var q: *u16 = &dst[0] as *u16
     for i in 0..64 {
-        q.* = p.*
+        unsafe { q.* = p.* }
         q += 1
         p += 1
     }
-    p = &dst[1]
-    q = &dst[0]
+    p = &dst[1] as *u16
+    q = &dst[0] as *u16
     for i in 0..63 {
-        q.* = p.*
+        unsafe { q.* = p.* }
         q += 1
         p += 1
     }

@@ -28,12 +28,10 @@ var p: *u8
 ! 1 pointer
 var p: *u8
 fn main() { }
-! 2 pointer
-unsafe
+! 1 pointer
 let p = 0 as *u8
 fn main() { }
-! 2 pointer
-unsafe
+! 1 pointer
 fn main() { let p = 0 as *u8 }
 = true
 var p: Option<*u8>
@@ -50,16 +48,15 @@ fn main() { print("{sizeof([..4]u8)} {sizeof((u8, u16, u32))} {sizeof([3]u8)}") 
 = 18 5 20 7
 use room
 const N: u16 = sizeof(S) + 13
-struct T { a: u16 } new room.take
+struct T { a: u16 } new unsafe room.take
 struct S { a: Option<Shared<T>>, b: Option<*u8>, c: u8 }
 struct Q { a: Option<u8>, b: S }
 const M: u16 = sizeof(Q) + 13
 var x: S
 fn main() { print("{N} {sizeof(S)} {M} {sizeof(Q)}") }
 @ room
-unsafe
 var pool: [100]u8
-pub fn take(n: usize) -> *u8 { return &pool[0] }
+pub fn take(n: usize) -> *u8 { return &pool[0] as *u8 }
 = 2 3 4 9
 const N: u16 = sizeof(Option<*u8>)
 const M: u16 = sizeof(Option<u16>)

@@ -3,7 +3,6 @@
 // FUZIX takes 494 bytes of arguments, so names can be short: `*lower` is ku-lower in the same folder as
 // this program, whose name begins with `ku-` too, and `*.k` as an argument is the first one of this stage with .k in place of
 // what is behind the last dot.
-unsafe
 use os
 use str
 use say
@@ -29,7 +28,7 @@ pub fn sum(to: &mut [3]u16, end: *u8) {
     var y: u16 = 0
     var p = 0x110 as *u16
     while (p as usize) < end as usize {
-        x += p.*
+        unsafe { x += p.* }
         y += x
         p += 1
     }
@@ -51,12 +50,12 @@ fn put(s: []u8) {
 pub fn go(args: [][]u8, k: usize) -> ! {
     let rest = args[k + 1..]
     let list = mem.at(mem.begin()) as *usize
-    texts = &mut mem.at(mem.begin())[(rest.len + 1) * 2..1200]
+    unsafe { texts = &mut mem.at(mem.begin())[(rest.len + 1) * 2..1200] }
     // The first name is in the folder of this program, and up to the next `--` they may be short.
     var before = up_to(args[0], '/')
     var mine = true
     for (i, a) in rest.enumerate() {
-        list[i] = (&texts[used]) as usize
+        unsafe { list[i] = (&texts[used]) as usize }
         mine = mine && !str.eq(a, "--")
         if mine && a.len != 0 && a[0] == '*' {
             put(before)
@@ -67,8 +66,8 @@ pub fn go(args: [][]u8, k: usize) -> ! {
         before = up_to(args[1], '.')
         if before.len != 0 { before = before[..before.len - 1] }
     }
-    list[rest.len] = 0
-    let _ = os.sys(23, list[0], list as usize, (&list[rest.len]) as usize)
+    unsafe { list[rest.len] = 0 }
+    let _ = unsafe { os.sys(23, list[0], list as usize, (&list[rest.len]) as usize) }
     say.where = ""
     say.bad("cannot start the next stage")
 }

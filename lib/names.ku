@@ -1,6 +1,5 @@
 // A table from names to a number of the program's own, like the place of a symbol.
 // Names are never taken out one by one; they go when their arena does.
-unsafe
 use arena
 use str
 
@@ -15,23 +14,25 @@ pub unsafe fn new(heads: []mut Option<*Name>, room: arena.Arena) -> Names {
 fn place(t: &Names, s: []u8) -> *Option<*Name> {
     var h: u8 = 0
     for c in s { h = h * 2 + h + c }
-    return &t.heads[usize(h) & (t.heads.len - 1)]
+    return &t.heads[usize(h) & (t.heads.len - 1)] as *Option<*Name>
 }
 fn look(first: Option<*Name>, s: []u8) -> Option<*Name> {
     var rest = first
-    while let Some(p) = rest && !str.eq(p.text, s) { rest = p.next }
+    while let Some(p) = rest && unsafe { !str.eq(p.text, s) } { unsafe { rest = p.next } }
     return rest
 }
 // The name with this text.
-pub unsafe fn find(t: &Names, s: []u8) -> Option<*Name> { return look(place(&t, s).*, s) }
+pub unsafe fn find(t: &Names, s: []u8) -> Option<*Name> { return unsafe { look(place(t, s).*, s) } }
 // The same, put in with value 0 if it is new. None when the memory is used up.
 pub unsafe fn put(t: &mut Names, s: []u8) -> Option<*Name> {
-    let at = place(&t, s)
-    let old = look(at.*, s)
+    let at = place(t, s)
+    let old = unsafe { look(at.*, s) }
     if old != None { return old }
     if arena.left(&t.room) < sizeof(Name) + s.len { return None }
     let n = arena.take(&mut t.room, sizeof(Name)) as *Name
-    n.* = Name(at.*, 0, arena.text(&mut t.room, s))
-    at.* = Some(n)
+    unsafe {
+        n.* = Name(at.*, 0, arena.text(&mut t.room, s))
+        at.* = Some(n)
+    }
     return Some(n)
 }

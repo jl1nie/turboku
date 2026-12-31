@@ -13,15 +13,15 @@ var syms: Out
 fn send(f: &mut Out, x: u8) {
     var n = f.n
     if n >= rooms.OUT {
-        flush(&mut f)
+        flush(f)
         n = 0
     }
     f.buf[n] = x
     f.n = n + 1
 }
 fn word_to(f: &mut Out, x: u16) {
-    send(&mut f, u8(x >> 8))
-    send(&mut f, u8(x))
+    send(f, u8(x >> 8))
+    send(f, u8(x))
 }
 fn flush(f: &mut Out) {
     let n = f.n
@@ -61,7 +61,7 @@ pub fn end(main: u16, how: u16) {
     close(&mut syms)
 }
 fn close(f: &mut Out) {
-    flush(&mut f)
+    flush(f)
     f.file = None
 }
 // A variable without a value.

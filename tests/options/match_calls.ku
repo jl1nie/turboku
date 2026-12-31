@@ -1,4 +1,3 @@
-unsafe
 use con
 fn both(a: *u8, b: *u8) { con.write("both ") }
 struct N { op: u8, ty: u8 }
@@ -13,12 +12,12 @@ fn name(n: u16, a: *N, b: *N) -> u8 {
         }
         _ => { con.write("x") }
     }
-    return r.ty
+    return unsafe { r.ty }
 }
 fn main() {
     var a = N(1, 2)
     var b = N(3, 4)
-    con.putn(u16(name(0, &a, &b)))
-    con.putn(u16(name(1, &a, &b)))
-    con.putn(u16(name(2, &a, &b)))
+    con.putn(u16(name(0, &a as *N, &b as *N)))
+    con.putn(u16(name(1, &a as *N, &b as *N)))
+    con.putn(u16(name(2, &a as *N, &b as *N)))
 }

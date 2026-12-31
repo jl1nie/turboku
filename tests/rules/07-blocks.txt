@@ -202,7 +202,7 @@ fn main() {
     let y = pair().1 + say(6)
     print("e{y}")
 }
-= in d2 five d2 s8 d2 d2 s7 e
+= d2 in five d2 d2 s8 d2 s7 e
 own struct F { n: u8 } drop end
 fn end(f: F) { let F(n) = f
     print("d{n} ") }
@@ -212,10 +212,12 @@ fn say(n: u8) -> u8 { print("s{n} ")
 fn two(a: u8, b: u8) { }
 fn main() {
     let c = true
-    if pair().1 == 5 { print("in ") }
+    if true { let n = pair().1
+        if n == 5 { print("in ") } }
     match pair().1 { 5 => print("five ")
         _ => {} }
-    let x = if pair().1 == 5 { say(8) } else { 0 }
+    let five = pair().1 == 5
+    let x = if five { say(8) } else { 0 }
     two(if c { pair().1 } else { 0 }, say(7))
     print("e")
 }
@@ -227,8 +229,10 @@ fn pair() -> (F, u8) { return (F(2), 5) }
 fn say(n: u8) -> u8 { print("s{n} ")
     return n }
 fn main() {
-    if say(1) == 1 && pair().1 == 5 { print("in ") }
-    if say(1) == 2 && pair().1 == 5 { print("no ") }
+    let a = say(1) == 1 && pair().1 == 5
+    if a { print("in ") }
+    let b = say(1) == 2 && pair().1 == 5
+    if b { print("no ") }
     print("e")
 }
 = s1 d2 in s1 e

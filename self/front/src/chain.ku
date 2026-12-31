@@ -37,11 +37,11 @@ pub fn count_up(n: u16, a: Shared<fr.Node>, b: Shared<fr.Node>, r: Shared<fr.Loo
     }
     // From left to right, but a number may as well come later.
     var end = b
-    if a.op == fr.CONST { end = make.once(b, &mut l) }
+    if a.op == fr.CONST { end = make.once(b, l) }
     let x = make.declare(t, n, 0)
     let v = fr.local(x)
-    make.starts(&mut l, v, a)
-    end = make.once(end, &mut l)
+    make.starts(l, v, a)
+    end = make.once(end, l)
     var op = fr.LT
     if r.op == fr.UNTIL { op = fr.NE }
     let c = make.compare(op, v, end)
@@ -68,12 +68,12 @@ pub fn ends(a: Shared<fr.Node>, b: Shared<fr.Node>) {
 // An address that goes from the first element to behind the last.
 pub fn walk(n: u16, s: Shared<fr.Node>, r: Shared<fr.Loop>, l: &mut make.List) -> Shared<fr.Node> {
     let p = fr.local(make.declare(ops.first_of(s.a), n, 0))
-    make.starts(&mut l, p, s.a)
+    make.starts(l, p, s.a)
     make.goes_on(p, s.a)
     // The end is only compared: nobody looks at what is there.
     let q = ops.ahead(p, fr.as_two(s).b)
     if q.op >= fr.ADD { q.ty = sy.USIZE }
-    let e = make.once(q, &mut l)
+    let e = make.once(q, l)
     r.a = Some(make.compare(fr.NE, p, e))
     r.step = Some(make.set(p, ops.ahead(p, fr.number(0, 1))))
     return p
@@ -195,17 +195,17 @@ fn length(s: Shared<links.Cur>, l: &mut make.List) -> Shared<fr.Node> {
                 if n.val == 0 { spot.bad(why.THIS_NUMBER_DOES) }
             }
         } else {
-            n = make.kept(make.word(0), &mut l)
+            n = make.kept(make.word(0), l)
             var d = make.taken_as(sy.USIZE, make.node(fr.SUB, s.a.ty, kinds.again(s.b), kinds.again(s.a)))
             if sy.k(s.a.ty) == sy.I8 { d = make.node(fr.AND, sy.USIZE, d, make.word(255)) }
             // One more than there are steps before the last one: this fits.
             if s.by != 1 { d = ops.binary(fr.ADD, ops.binary(fr.DIV, ops.binary(fr.SUB, d, make.word(1)), make.word(s.by)), make.word(1)) }
-            make.add(&mut l, make.when(make.compare(fr.LT, kinds.again(s.a), kinds.again(s.b)), make.set(n, d)))
+            make.add(l, make.when(make.compare(fr.LT, kinds.again(s.a), kinds.again(s.b)), make.set(n, d)))
         }
         return n
     }
     if s.by == 1 { return n }
-    return make.once(ops.binary(fr.DIV, ops.binary(fr.ADD, kinds.again(n), make.word(s.by - 1)), make.word(s.by)), &mut l)
+    return make.once(ops.binary(fr.DIV, ops.binary(fr.ADD, kinds.again(n), make.word(s.by - 1)), make.word(s.by)), l)
 }
 fn after_turn(c: Shared<links.Chain>, n: Shared<fr.St>) {
     n.next = c.loop_.step
@@ -313,10 +313,10 @@ fn least(l: Option<Shared<fr.Node>>, b: Shared<fr.Node>, out: &mut make.List) ->
         if a.val < b.val { return a }
         return b
     }
-    let y = make.once(kinds.again(b), &mut out)
+    let y = make.once(kinds.again(b), out)
     let r = make.temp(sy.USIZE)
-    make.starts(&mut out, r, kinds.again(a))
-    make.add(&mut out, make.when(make.compare(fr.LT, kinds.again(y), r), make.set(r, kinds.again(y))))
+    make.starts(out, r, kinds.again(a))
+    make.add(out, make.when(make.compare(fr.LT, kinds.again(y), r), make.set(r, kinds.again(y))))
     return r
 }
 // The first source.
@@ -477,7 +477,7 @@ fn apply(c: Shared<links.Chain>, acc: Option<Shared<fr.Node>>, e: Shared<fr.Node
 fn at_hand(c: Shared<links.Chain>) -> Shared<fr.Node> { return apply(c, None, c.item) }
 fn passed(l: &mut make.Items, x: Shared<fr.Node>, p: u8) -> u8 {
     if p == 0 || sy.n(p) != 0 { spot.bad(why.THIS_FUNCTION_DOES) }
-    make.item(&mut l, ops.fit(x, sy.to(p)))
+    make.item(l, ops.fit(x, sy.to(p)))
     return sy.other(p)
 }
 // Goes from the value of an Option to what the closure gives for it, as long as that is one. This
@@ -665,6 +665,6 @@ pub fn slice_of(a: Shared<fr.Node>, l: &mut make.List) -> Shared<fr.Node> {
     mem.deep()
     let k = make.kind(a)
     if k != sy.ARR && k != sy.LIST && k != sy.SLICE && a.op != fr.STR { spot.bad(why.FOR_GOES_OVER) }
-    if let Some(s) = ops.taken(a, &mut l) { return s }
-    return slice_of(ops.slice(a, None, None, false, false), &mut l)
+    if let Some(s) = ops.taken(a, l) { return s }
+    return slice_of(ops.slice(a, None, None, false, false), l)
 }

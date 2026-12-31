@@ -233,7 +233,7 @@ fn half(s: Shared<fr.Node>) -> Shared<fr.Node> {
 pub fn taken(a: Shared<fr.Node>, l: &mut make.List) -> Option<Shared<fr.Node>> {
     if a.op == fr.PAIR { return Some(a) }
     if a.op != fr.DO || fr.as_do(a).b.op != fr.PAIR { return None }
-    make.join(&mut l, fr.as_do(a).first)
+    make.join(l, fr.as_do(a).first)
     return Some(fr.as_do(a).b)
 }
 // The type of a variable that has where a slice begins, as p does: the next stage takes it as a slice.
@@ -260,7 +260,7 @@ fn laid(x: Shared<fr.Node>, acting: bool, at_once: bool, l: &mut make.List) -> L
         sy.ARR => return Laid(elements(make.placed(a), t), make.word(sy.n(t)))
         sy.LIST => {
             room_of = sy.n(t)
-            a = make.place_once(a, &mut l)
+            a = make.place_once(a, l)
             return Laid(elements(room(a), t), count(a))
         }
         sy.SLICE => {}
@@ -271,19 +271,19 @@ fn laid(x: Shared<fr.Node>, acting: bool, at_once: bool, l: &mut make.List) -> L
     }
     var hold = acting && (a.op != fr.LOCAL || fr.as_var(a.a).flags & fr.VMUT != 0)
     var r = Laid(a, a)
-    if let Some(s) = taken(a, &mut l) {
+    if let Some(s) = taken(a, l) {
         r = Laid(s.a, fr.as_two(s).b)
         hold = true
     } else {
-        if !make.simple(a) { a = make.kept(a, &mut l) }
+        if !make.simple(a) { a = make.kept(a, l) }
         r = Laid(half(a), make.part(a, 2, sy.USIZE))
     }
     if hold {
         t = first_of(r.a)
         if at_once { t = kinds.ptr(sy.to(t)) }
         let v = make.temp(t)
-        make.starts(&mut l, v, r.a)
-        r = Laid(v, make.kept(r.b, &mut l))
+        make.starts(l, v, r.a)
+        r = Laid(v, make.kept(r.b, l))
     }
     return r
 }
@@ -315,18 +315,18 @@ pub fn slice(x: Shared<fr.Node>, lo: Option<Shared<fr.Node>>, hi: Option<Shared<
 fn later(a: Shared<fr.Node>, end: Shared<fr.Node>, i: Shared<fr.Node>, l: &mut make.List) -> Shared<fr.Node> {
     var p = a
     var n = end
-    let from = make.once(i, &mut l)
-    if from.op == fr.CONST && from.val == 0 { return make.after(&l, pair(p, n)) }
+    let from = make.once(i, l)
+    if from.op == fr.CONST && from.val == 0 { return make.after(l, pair(p, n)) }
     if n.op == fr.CONST && from.op == fr.CONST {
         if from.val > n.val { spot.bad(why.THIS_PART_RUNS) }
         n = make.word(n.val - from.val)
         p = ahead(p, kinds.again(from))
     } else {
-        if !make.simple(n) { n = make.kept(n, &mut l) }
+        if !make.simple(n) { n = make.kept(n, l) }
         p = ahead(p, checked(fr.UPTO, kinds.again(from), n))
         n = make.node(fr.SUB, sy.USIZE, n, kinds.again(from))
     }
-    return make.after(&l, pair(p, n))
+    return make.after(l, pair(p, n))
 }
 // The elements of it are gone over with `&mut`.
 pub fn changes(e: Shared<fr.Node>) { if make.kind(e) == sy.SLICE { make.through(e) } else { make.writable(e) } }
@@ -517,12 +517,12 @@ pub fn prelude(name: u16) -> Shared<sy.Sym> {
 pub fn returns(l: &mut make.List, e: Shared<fr.Node>) {
     mem.deep()
     if !fr.fun.fails {
-        make.add(&mut l, back(Some(e)))
+        make.add(l, back(Some(e)))
         return
     }
-    let v = make.kept(e, &mut l)
-    make.add(&mut l, make.when(make.against(fr.NE, make.tag(v), 0), back(Some(calls_with(token.CON << 8 | token.FAILED, make.part(v, 1, bytes_as(0)), Some(make.part(v, 5, sy.U16)))))))
-    make.add(&mut l, back(Some(make.part(v, 1, sy.U8))))
+    let v = make.kept(e, l)
+    make.add(l, make.when(make.against(fr.NE, make.tag(v), 0), back(Some(calls_with(token.CON << 8 | token.FAILED, make.part(v, 1, bytes_as(0)), Some(make.part(v, 5, sy.U16)))))))
+    make.add(l, back(Some(make.part(v, 1, sy.U8))))
 }
 pub fn calls(s: Shared<sy.Sym>, args: Option<Shared<fr.Item>>) -> Shared<fr.Node> {
     sy.use_(s)
@@ -557,7 +557,7 @@ pub fn piece(n: Shared<fr.Node>, off: u16, ty: u8) -> Shared<fr.Node> {
 pub fn change(l: &mut make.List, n: Shared<fr.Node>, op: u8) {
     var e = fr.constant(n.ty, u16(op != 0))
     if op != 0 { e = make.node(op, n.ty, kinds.again(n), e) }
-    make.sets(&mut l, n, e)
+    make.sets(l, n, e)
 }
 pub fn nth(x: Shared<fr.Node>, n: u16) -> Shared<fr.Node> {
     var a = x
@@ -582,7 +582,7 @@ pub fn nothing(l: &mut make.List, n: Shared<fr.Node>) {
     let t = make.typed(n)
     let k = sy.k(t)
     if sy.niche(t) != 0 {
-        make.sets(&mut l, n, make.made(t, None, 1))
+        make.sets(l, n, make.made(t, None, 1))
         return
     }
     let zero = match k {
@@ -592,11 +592,11 @@ pub fn nothing(l: &mut make.List, n: Shared<fr.Node>) {
         sy.ENUM => Some(make.tag(n))
         _ => None
     }
-    if let Some(z) = zero { change(&mut l, z, 0) }
+    if let Some(z) = zero { change(l, z, 0) }
     if k == sy.TUPLE {
         let first = sy.to(t)
-        nothing(&mut l, make.part(n, 0, first))
-        nothing(&mut l, make.part(n, sy.size(first), sy.other(t)))
+        nothing(l, make.part(n, 0, first))
+        nothing(l, make.part(n, sy.size(first), sy.other(t)))
     }
     if k == sy.STRUCT || k == sy.ENUM {
         var rest = sy.sym(t).list
@@ -607,7 +607,7 @@ pub fn nothing(l: &mut make.List, n: Shared<fr.Node>) {
         }
         for f in rest.follow(sy.behind) {
             let q = sy.subst(f.ty, t)
-            nothing(&mut l, make.part(n, off, q))
+            nothing(l, make.part(n, off, q))
             off += sy.size(q)
         }
     }
@@ -619,13 +619,13 @@ pub fn nothing(l: &mut make.List, n: Shared<fr.Node>) {
         if b.head == None { return }
         let from = make.address(n)
         from.ty = p.ty
-        make.starts(&mut l, p, from)
+        make.starts(l, p, from)
         // Behind the last one there may be another variable: it is no part of this address.
         let end = make.temp(p.ty)
-        make.starts(&mut l, end, ahead(p, make.word(sy.n(t))))
+        make.starts(l, end, ahead(p, make.word(sy.n(t))))
         let r = make.looping(b.head)
         r.a = Some(make.compare(fr.NE, p, end))
         r.step = Some(make.set(p, ahead(p, make.word(1))))
-        make.add(&mut l, kinds.of_loop(r))
+        make.add(l, kinds.of_loop(r))
     }
 }

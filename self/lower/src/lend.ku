@@ -1,5 +1,4 @@
 // Memory for nodes.
-unsafe
 use mem
 
 // The same as `mem.take`, but the last of it comes from what is kept for the stack, as long as

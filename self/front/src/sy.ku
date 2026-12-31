@@ -1,6 +1,5 @@
 // What names mean, and types. A type is a number; equal types have equal numbers, unless
 // something in them is still unknown.
-unsafe
 use spot
 use oops
 use why
@@ -82,8 +81,8 @@ const FREE: u8 = 32             // of a struct or enum: nothing in it has an own
 // the other, a variant right before its values. step: how far the next one is, always even, 0
 // for the last; and VALUES, or COMMON of a value that all variants have: they come first, and
 // in the first variant they have names.
-pub struct Field { ty: u8, step: u8, name: u16 } new mem.keep
-pub fn field_at(p: u16) -> Shared<Field> { return ((&p) as *Shared<Field>).* }
+pub struct Field { ty: u8, step: u8, name: u16 } new unsafe mem.keep
+pub fn field_at(p: u16) -> Shared<Field> { return unsafe { ((&p) as *Shared<Field>).* } }
 pub fn place(f: Shared<Field>) -> u16 { return u16((&f.ty) as usize) }
 pub const VALUES: u8 = 1
 pub const COMMON: u8 = 1
@@ -116,16 +115,16 @@ pub struct Sym {
     // Only for own structs, and for nodes: what gives the memory. The next stage has the number
     // of a node there.
     drops: Option<Shared<Sym>>
-} new mem.keep
+} new unsafe mem.keep
 // Each has a number, which types and the next stage know it by.
-pub fn of(n: u16) -> Shared<Sym> { return ((&n) as *Shared<Sym>).* }
+pub fn of(n: u16) -> Shared<Sym> { return unsafe { ((&n) as *Shared<Sym>).* } }
 // Parameters are bytes one behind the other, 0 at the end. The type; when it is lent, LENT and
 // how before it. If SAID there are a bit for each that the result leads into and two bytes more:
 // see image.id in ku-borrow.
 pub const LENT: u8 = 252
 pub fn params(s: Shared<Sym>) -> u16 { return s.pos }
-pub fn at(p: u16) -> u8 { return (usize(p) as *u8).* }
-pub fn word(p: u16) -> u16 { return (usize(p) as *u16).* }
+pub fn at(p: u16) -> u8 { return unsafe { (usize(p) as *u8).* } }
+pub fn word(p: u16) -> u16 { return unsafe { (usize(p) as *u16).* } }
 // Where those bits are.
 pub fn said(s: Shared<Sym>) -> u16 {
     var p = params(s)
@@ -149,15 +148,15 @@ pub fn wrong(t: u8, s: Shared<Sym>) -> ! { spot.wrong(t, name(s)) }
 // The symbols of a file lie together.
 pub fn is_in(s: Shared<Sym>, f: u8) -> bool {
     let at = u16((&s.what) as usize)
-    return at >= spot.all.files[f].syms && at < spot.all.files[f + 1].syms
+    return unsafe { at >= spot.all.files[f].syms && at < spot.all.files[f + 1].syms }
 }
 // One without a name is of none: it counts for the first.
 pub fn file(s: Shared<Sym>) -> u8 {
     var f: u8 = 0
     if name(s) != 0 {
         let at = u16((&s.what) as usize)
-        var p = &spot.all.files[1]
-        while at >= p.syms {
+        var p: *spot.File = unsafe { &spot.all.files[1] as *spot.File }
+        while unsafe { at >= p.syms } {
             p += 1
             f += 1
         }
@@ -217,7 +216,7 @@ pub fn fresh(k: u8, a: u8, b: u8, n: u16) -> u8 {
 }
 // Most types are asked for again soon: where the last ones were found.
 pub fn make(k: u8, a: u8, b: u8, n: u16) -> u8 {
-    let last = &table.found[(k ^ a) & (FOUND - 1)]
+    let last = &mut table.found[(k ^ a) & (FOUND - 1)]
     var t = last.*
     // Then all that stay, and those of the function at hand.
     var more: u8 = 10

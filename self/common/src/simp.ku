@@ -26,14 +26,14 @@ pub fn lo(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
         Int(v) => return piece.int(1, v)
         Load(a, ref mut off) => if !look.is_io(a) {
             e.w = 1
-            off += 1
+            off.* += 1
             return e
         }
         Un(ref mut a, op) => {
-            if op == tree.ZEXT || op == tree.SEXT { return a }
+            if op == tree.ZEXT || op == tree.SEXT { return a.* }
             if op == tree.NEG || op == tree.COM {
                 e.w = 1
-                a = lo(a)
+                a.* = lo(a.*)
                 return simp(e)
             }
         }
@@ -67,7 +67,7 @@ pub fn plus(a: Shared<tree.Ex>, c: u16) -> Shared<tree.Ex> {
     match a {
         Int(v) => return piece.int(2, v + c)
         Addr(_, ref mut off) | Frame(_, ref mut off) => {
-            off += c
+            off.* += c
             return a
         }
         Bin(x, y, op) => if op == tree.ADD && let Int(v) = y {
@@ -82,7 +82,7 @@ pub fn plus(a: Shared<tree.Ex>, c: u16) -> Shared<tree.Ex> {
 // ---- one node whose parts are simple already ----
 pub fn simp(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
     match e {
-        Load(ref mut a, ref mut off) => piece.place(&mut a, &mut off)
+        Load(ref mut a, ref mut off) => piece.place(a, off)
         Un(a, op) => return unary(e, op, a)
         Bin(a, b, op) => {
             if op >= tree.LAND {
@@ -390,12 +390,12 @@ pub fn simplify(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
         }
         Load(ref mut a, _) | Un(ref mut a, _) => {
             mem.deep()
-            a = simplify(a)
+            a.* = simplify(a.*)
         }
         Bin(ref mut a, ref mut b, _) | Elem(ref mut a, ref mut b, _) => {
             mem.deep()
-            a = simplify(a)
-            b = simplify(b)
+            a.* = simplify(a.*)
+            b.* = simplify(b.*)
         }
         _ => return e
     }
@@ -419,12 +419,12 @@ pub fn finish(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
         }
         Load(ref mut a, _) | Un(ref mut a, _) => {
             mem.deep()
-            a = finish(a)
+            a.* = finish(a.*)
         }
         Bin(ref mut a, ref mut b, _) => {
             mem.deep()
-            a = finish(a)
-            b = finish(b)
+            a.* = finish(a.*)
+            b.* = finish(b.*)
         }
         Elem(x, y, ref m) => {
             mem.deep()

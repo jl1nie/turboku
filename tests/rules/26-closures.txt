@@ -126,23 +126,23 @@ fn dirt() { var z: [40]u8
 fn main() { mk()
  dirt()
  print("{g.v[0]}") }
-# 26.6 `for p in &x` や `let p = &x` の `p` を写したものは、ただのポインタ
-! 4 unsafe
+# 26.6 参照は写しても参照。ポインタにした先は `unsafe { }` の中だけ
+= 3 6
 struct Big { a: u16, b: u8, c: u16 }
 var bs: [2]Big = [Big(1, 2, 3), Big(4, 5, 6)]
 fn main() { for p in &bs { let q = p
         print("{q.c} ") } }
-! 4 unsafe
+= 3 6
 struct Big { a: u16, b: u8, c: u16 }
 var bs: [2]Big = [Big(1, 2, 3), Big(4, 5, 6)]
 fn main() { for p in &bs { let q = Some(p)
         if let Some(r) = q { print("{r.c} ") } } }
-! 4 unsafe
+= 3 6
 struct Big { a: u16, b: u8, c: u16 }
 var bs: [2]Big = [Big(1, 2, 3), Big(4, 5, 6)]
 fn main() { for p in &bs { let q = (p, 1)
         print("{q.0.c} ") } }
-! 4 unsafe
+= 6
 var g: [2]u16 = [5, 6]
 fn main() { let p = &g
     let q = p
@@ -168,28 +168,28 @@ fn main() { var t: Two
 ! 5 unsafe
 var g: [2]u16 = [5, 6]
 var h: [2]u16 = [5, 6]
-fn main() { var p = &g
-    p = &h
+fn main() { var p = &g as *[2]u16
+    p = &h as *[2]u16
     print("{p[1]}") }
 ! 4 unsafe
 var g: [2]u16 = [5, 6]
 var h: [2]u16 = [5, 6]
-fn main() { let p = if g[0] == 5 { &g } else { &h }
+fn main() { let p = if g[0] == 5 { &g as *[2]u16 } else { &h as *[2]u16 }
     print("{p[1]}") }
 ! 4 unsafe
 var g: [2]u16 = [5, 6]
-fn f() -> *[2]u16 { return &g }
+fn f() -> *[2]u16 { return &g as *[2]u16 }
 fn main() { let p = f()
     print("{p[1]}") }
 ! 4 unsafe
 var g: [2]u16 = [5, 6]
 struct S { p: *[2]u16 }
-fn main() { let s = S(&g)
+fn main() { let s = S(&g as *[2]u16)
     print("{s.p[1]}") }
 ! 5 unsafe
 var g: [2]u16 = [5, 6]
 struct S { p: *[2]u16 }
-fn main() { let s = S(&g)
+fn main() { let s = S(&g as *[2]u16)
     let p = s.p
     print("{p[1]}") }
 = 6
@@ -200,8 +200,8 @@ fn main() { let p = &g
 ! 2 unsafe
 var g: [2]u16 = [5, 6]
 fn f(p: *[2]u16) -> u16 { return p[1] }
-fn main() { print("{f(&g)}") }
-! 5 unsafe
+fn main() { print("{f(&g as *[2]u16)}") }
+= 3 6
 struct Big { a: u16, b: u8, c: u16 }
 var bs: [2]Big = [Big(1, 2, 3), Big(4, 5, 6)]
 fn main() { for p in &bs { let q = p
@@ -210,20 +210,20 @@ fn main() { for p in &bs { let q = p
 ! 5 unsafe
 struct Big { a: u16, b: u8, c: u16 }
 var bs: [2]Big = [Big(1, 2, 3), Big(4, 5, 6)]
-fn main() { var k: *Big = &bs[0]
-    for p in &bs { k = p }
+fn main() { var k: *Big = &bs[0] as *Big
+    for p in &bs { k = p as *Big }
     print("{k.c} ") }
 ! 5 unsafe
 struct Big { a: u16, b: u8, c: u16 }
 struct S { p: *Big }
 var bs: [2]Big = [Big(1, 2, 3), Big(4, 5, 6)]
-fn main() { for p in &bs { let s = S(p)
+fn main() { for p in &bs { let s = S(p as *Big)
     print("{s.p.c} ") } }
 ! 6 unsafe
 struct Big { a: u16, b: u8, c: u16 }
 var bs: [2]Big = [Big(1, 2, 3), Big(4, 5, 6)]
-fn get() -> *Big { for p in &bs { return p }
-  return &bs[1] }
+fn get() -> *Big { for p in &bs { return p as *Big }
+  return &bs[1] as *Big }
 fn main() { let q = get()
     print("{q.c} ") }
 ! 5 borrow
@@ -234,21 +234,20 @@ fn main() { var bs: [2]Big
    bs[0] = Big(1, 2, 3)
    n += q.a }
  print("{n}") }
-! 3 unsafe
+= 0 0
 var bs: [2][2]u8
 fn main() { for p in &bs { let q = (1, p)
         print("{q.1[0]} ") } }
 = 6 4 10
-unsafe
 struct Big { a: u16, b: u8, c: u16 }
 var bs: [2]Big = [Big(1, 2, 3), Big(4, 5, 6)]
-fn get(k: u8) -> Option<*Big> { for p in &bs { if p.b == k { return Some(p) } }
+fn get(k: u8) -> Option<*Big> { for p in &bs { if p.b == k { return Some(p as *Big) } }
   return None }
-fn main() { if let Some(q) = get(5) { print("{q.c}") }
-  for p in &bs { let (a, b) = (p, p.a)
+fn main() { if let Some(q) = get(5) { unsafe { print("{q.c}") } }
+  for p in &mut bs { let b = p.a
     let q = p
     q.c += b
-    print(" {a.c}") } }
+    print(" {q.c}") } }
 # 26.1 `for` で取り出したスライスは、入っていた所と同じものを見ている
 ! 7 escape
 fn f() -> []u8 {
@@ -414,7 +413,7 @@ fn main() { var a = P(1, 2)
  var l: [4]u8
  for p in &mut l { p.* = 1 }
  let r = each(&a, |n| { var t = n
-  if let N(ref k) = e { t += k }
+  if let N(ref k) = e { t += k.* }
   for p in &l { t += p.* }
   let P(k, m) = a
   return t + k + m })
@@ -438,10 +437,10 @@ fn main() { var a: [4]u8
 ! 6 borrow
 enum E { N(u8), T }
 fn each(s: &E, f: &fn(u8)) -> u8 { f(1)
- if let N(n) = s { return n }
+ if let N(n) = s.* { return n }
  return 0 }
 fn main() { var a = E.N(3)
- let r = each(&a, |n| { if let N(ref mut k) = a { k = n } })
+ let r = each(&a, |n| { if let N(ref mut k) = a { k.* = n } })
  print("{r}") }
 # 26 クロージャの外の変数には、ポインタを通してもスライスをしまえない
 ! 8 escape
@@ -525,21 +524,21 @@ fn main() {
  print("{s.v.len}") }) }
 # 26.3 クロージャの引数が指す先に、外の関数の変数を見るビューをしまうことはできない
 ! 5 escape
-fn withk(k: &mut []u8, f: &fn(&mut []u8)) { f(&mut k) }
+fn withk(k: &mut []u8, f: &fn(&mut []u8)) { f(k) }
 var g: []u8
 fn put() { var b: [4]u8
  b[0] = 7
- withk(&mut g, |q| { q = b[..] }) }
+ withk(&mut g, |q| { q.* = b[..] }) }
 fn other() -> u8 { var c: [4]u8
  c[0] = 99
  return g[0] }
 fn main() { put()
  print("{other()}") }
 ! 4 escape
-fn withk(k: &mut []mut u8, f: &fn(&mut []mut u8)) { f(&mut k) }
+fn withk(k: &mut []mut u8, f: &fn(&mut []mut u8)) { f(k) }
 var g: []mut u8
 fn put() { var b: [4]u8
- withk(&mut g, |q| { q = &mut b[..] }) }
+ withk(&mut g, |q| { q.* = &mut b[..] }) }
 fn other() -> u8 { var c: [4]u8
  c[0] = 99
  g[0] = 5
@@ -548,7 +547,7 @@ fn main() { put()
  print("{other()}") }
 ! 6 escape
 struct S { n: u8, v: []u8 }
-fn withs(s: &mut S, f: &fn(&mut S)) { f(&mut s) }
+fn withs(s: &mut S, f: &fn(&mut S)) { f(s) }
 var g: S
 fn put() { var b: [4]u8
  b[0] = 7
@@ -560,11 +559,11 @@ fn main() { put()
  print("{other()}") }
 ! 6 escape
 struct S { n: u8, v: []u8 }
-fn withs(s: &mut S, f: &fn(&mut S)) { f(&mut s) }
+fn withs(s: &mut S, f: &fn(&mut S)) { f(s) }
 var g: S
 fn put() { var b: [4]u8
  b[0] = 7
- withs(&mut g, |q| { q = S(1, b[..]) }) }
+ withs(&mut g, |q| { q.* = S(1, b[..]) }) }
 fn other() -> u8 { var c: [4]u8
  c[0] = 99
  return g.v[0] }
@@ -582,11 +581,11 @@ fn other() -> u8 { var c: [4]u8
 fn main() { put()
  print("{other()}") }
 ! 5 escape
-fn witho(o: &mut Option<[]u8>, f: &fn(&mut Option<[]u8>)) { f(&mut o) }
+fn witho(o: &mut Option<[]u8>, f: &fn(&mut Option<[]u8>)) { f(o) }
 var g: Option<[]u8>
 fn put() { var b: [4]u8
  b[0] = 7
- witho(&mut g, |q| { q = Some(b[..]) }) }
+ witho(&mut g, |q| { q.* = Some(b[..]) }) }
 fn other() -> u8 { var c: [4]u8
  c[0] = 99
  if let Some(v) = g { return v[0] }
@@ -594,7 +593,7 @@ fn other() -> u8 { var c: [4]u8
 fn main() { put()
  print("{other()}") }
 ! 5 escape
-fn withl(o: &mut [..2][]u8, f: &fn(&mut [..2][]u8)) { f(&mut o) }
+fn withl(o: &mut [..2][]u8, f: &fn(&mut [..2][]u8)) { f(o) }
 var g: [..2][]u8
 fn put() { var b: [4]u8
  b[0] = 7

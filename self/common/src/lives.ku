@@ -1,5 +1,4 @@
 // Memory that is no tree: the variables by their numbers while a function is read, and names.
-unsafe
 use mem
 use say
 use tree
@@ -9,15 +8,15 @@ use load
 // the one until whose end it lasts.
 pub struct Life { v: Shared<tree.Var>, home: Option<Shared<Span>>, until: Option<Shared<Span>> }
 // A loop: the numbers of its first and last statement. Or a branch in one: `first` is 0.
-pub struct Span { up: Option<Shared<Span>>, first: u16, last: u16 } new mem.take
+pub struct Span { up: Option<Shared<Span>>, first: u16, last: u16 } new unsafe mem.take
 const EACH: u16 = 6
 // Room for so many, which `gone` gives back.
-pub fn room(n: u16) -> []mut Life { return &mut (mem.keep(usize(n * EACH)) as *Life)[0..n] }
+pub fn room(n: u16) -> []mut Life { return unsafe { &mut (mem.keep(usize(n * EACH)) as *Life)[0..n] } }
 pub fn gone(n: u16) { mem.give(usize(n * EACH)) }
 // Goes when the nodes of the function go.
 pub fn text() -> []u8 from static {
     let k = load.num()
     let p = mem.take(usize(k))
-    for i in 0..k { p[i] = load.byte() }
-    return p[0..k]
+    for i in 0..k { unsafe { p[i] = load.byte() } }
+    return unsafe { p[0..k] }
 }

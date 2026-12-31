@@ -1,6 +1,5 @@
 // The calls of FUZIX, under the names that UNIX has for them.
 // Errors are its numbers too; `strerror` has words for the common ones.
-unsafe
 pub const ENOENT: u8 = 2
 pub const E2BIG: u8 = 7
 pub const EACCES: u8 = 13
@@ -21,7 +20,7 @@ fn named(call: u16, name: []u8, b: usize, c: usize) -> Result<usize, u8> {
     if name.len >= 128 { return Err(ENAMETOOLONG) }
     for i in 0..name.len { text[i] = name[i] }
     text[name.len] = 0
-    return sys(call, (&text) as usize, b, c)
+    return unsafe { sys(call, (&text) as usize, b, c) }
 }
 // How a file is opened.
 pub const READ: u16 = 0
@@ -41,12 +40,12 @@ pub fn stderr() -> File { return File(2) }
 // Fills `to` from the start, as far as there is something; 0 bytes mean the end.
 pub fn read(f: &File, to: []mut u8) -> Result<usize, u8> {
     if to.len == 0 { return Ok(0) }
-    return sys(7, usize(f.fd), (&to[0]) as usize, min(to.len, 0x7fff))
+    return unsafe { sys(7, usize(f.fd), (&to[0]) as usize, min(to.len, 0x7fff)) }
 }
 // How many bytes went.
 pub fn write(f: &File, from: []u8) -> Result<usize, u8> {
     if from.len == 0 { return Ok(0) }
-    return sys(8, usize(f.fd), (&from[0]) as usize, min(from.len, 0x7fff))
+    return unsafe { sys(8, usize(f.fd), (&from[0]) as usize, min(from.len, 0x7fff)) }
 }
 // The next read or write is `at` bytes behind the start, this place, or the end. Gives how far
 // that is from the start.
@@ -55,28 +54,28 @@ pub const SEEK_CUR: u16 = 1
 pub const SEEK_END: u16 = 2
 pub fn lseek(f: &File, at: i32, base: u16) -> Result<u32, u8> {
     var place = at
-    sys(9, usize(f.fd), (&place) as usize, usize(base))?
+    unsafe { sys(9, usize(f.fd), (&place) as usize, usize(base))? }
     return Ok(u32(place))
 }
 // The same file once more.
 pub fn dup(f: &File) -> Result<File, u8> {
-    let fd = sys(17, usize(f.fd), 0, 0)?
+    let fd = unsafe { sys(17, usize(f.fd), 0, 0)? }
     return Ok(File(u8(fd)))
 }
 // `to` is that file from now on.
-pub fn dup2(f: &File, to: &File) -> Result<usize, u8> { return sys(36, usize(f.fd), usize(to.fd), 0) }
+pub fn dup2(f: &File, to: &File) -> Result<usize, u8> { return unsafe { sys(36, usize(f.fd), usize(to.fd), 0) } }
 // What this program writes on the screen goes there from now on, and so does that of those
 // it starts. Gives back where it went before.
 pub fn redirect(f: &File) -> Result<File, u8> {
     let screen = stdout()
     let was = dup(&screen)?
-    dup2(&f, &screen)?
+    dup2(f, &screen)?
     return Ok(was)
 }
 // Only a call of it can tell that the last bytes did not go.
 pub fn close(f: File) -> Result<usize, u8> {
     let File(fd) = f
-    if fd > 2 { return sys(2, usize(fd), 0, 0) }
+    if fd > 2 { return unsafe { sys(2, usize(fd), 0, 0) } }
     return Ok(0)
 }
 pub fn unlink(name: []u8) -> Result<usize, u8> { return named(6, name, 0, 0) }
@@ -106,7 +105,7 @@ pub struct Stat {
     ctime: u32
     high: u32                   // of the times
 }
-pub fn stat(name: []u8, s: &mut Stat) -> Result<usize, u8> { return named(15, name, (&s) as usize, 0) }
+pub fn stat(name: []u8, s: &mut Stat) -> Result<usize, u8> { return named(15, name, s as usize, 0) }
 // The short form for the two questions that are asked most: what it is, or 0 when it is not there.
 fn kind(name: []u8) -> u16 {
     var s: [sizeof(Stat) / 2]u16
@@ -123,7 +122,7 @@ pub fn mkdir(name: []u8, mode: u16) -> Result<usize, u8> { return named(51, name
 pub const NAME: usize = 32
 pub fn readdir(d: &File, to: &mut [NAME]u8) -> Result<[]u8, u8> from to {
     loop {
-        let k = read(&d, &mut to)?
+        let k = read(d, to)?
         if k < NAME { return Ok(to[..0]) }
         // The number of the file is before it, 0 when it was removed.
         if to[0] | to[1] == 0 { continue }
@@ -141,8 +140,8 @@ pub fn readdir(d: &File, to: &mut [NAME]u8) -> Result<[]u8, u8> from to {
 pub fn memory(keep: usize) -> []mut u8 {
     var here: u8 = 0
     let end = (&here) as usize - keep
-    if let Ok(from) = sys(31, 0, 0, 0) {
-        if end > from { if let Ok(_) = sys(30, end, 0, 0) { return &mut (from as *u8)[0..end - from] } }
+    if let Ok(from) = unsafe { sys(31, 0, 0, 0) } {
+        if end > from { if let Ok(_) = unsafe { sys(30, end, 0, 0) } { return unsafe { &mut (from as *u8)[0..end - from] } } }
     }
     return ""
 }
@@ -152,11 +151,11 @@ pub fn memory(keep: usize) -> []mut u8 {
 pub fn ticks() -> u32 {
     // Its own time, that of the system for it, the same two of those it started, the clock.
     var t: [5]u32
-    if let Ok(_) = sys(42, (&t) as usize, 0, 0) { return t[0] + t[1] }
+    if let Ok(_) = unsafe { sys(42, (&t) as usize, 0, 0) } { return t[0] + t[1] }
     return 0
 }
 pub fn getpid() -> u16 {
-    if let Ok(n) = sys(18, 0, 0, 0) { return u16(n) }
+    if let Ok(n) = unsafe { sys(18, 0, 0, 0) } { return u16(n) }
     return 0
 }
 // Puts another program in the place of this one: `args` has what it is called first. It only comes
@@ -172,7 +171,7 @@ pub fn execv(name: []u8, args: [][]u8) -> Result<usize, u8> {
     var k = (args.len + 1) * 2
     for (i, a) in args.enumerate() {
         if a.len >= ROOM - k { return Err(E2BIG) }
-        list[i] = (&room[k]) as usize
+        unsafe { list[i] = (&room[k]) as usize }
         for c in a {
             if c == 0 { return Err(EINVAL) }
             room[k] = c
@@ -181,12 +180,12 @@ pub fn execv(name: []u8, args: [][]u8) -> Result<usize, u8> {
         room[k] = 0
         k += 1
     }
-    list[args.len] = 0
-    return named(23, name, list as usize, (&list[args.len]) as usize)
+    unsafe { list[args.len] = 0 }
+    return unsafe { named(23, name, list as usize, (&list[args.len]) as usize) }
 }
 // Ends the program here. From main, returning the number is enough.
 pub fn exit(code: u8) -> ! {
-    loop { let _ = sys(0, usize(code), 0, 0) }
+    loop { let _ = unsafe { sys(0, usize(code), 0, 0) } }
 }
 pub fn strerror(e: u8) -> []u8 {
     match e {
