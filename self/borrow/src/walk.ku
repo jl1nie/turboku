@@ -171,6 +171,18 @@ fn clean(o: ref Open) {
     if o.by != None { empties(o.v) }
 }
 // The function is left here, or that many loops are.
+// A statement is over: values without a name that came since then are cleaned up.
+fn over_with(since: Option<ref Open>) {
+    var rest = open
+    var last_: Option<ref Open> = None
+    while rest != since && let Some(o) = rest {
+        rest = o.next
+        if o.v.name == event.NOBODY {
+            clean(o)
+            if let Some(l) = last_ { l.next = rest } else { open = rest }
+        } else { last_ = Some(o) }
+    }
+}
 fn leaves_all(from: u8) {
     var rest = open
     while let Some(o) = rest && o.deep >= from {
@@ -1268,6 +1280,7 @@ fn scope() {
 }
 fn block() {
     mem.deep()
+    var there = open
     loop {
         let op = load.byte()
         if op == 0 { return }
@@ -1299,7 +1312,11 @@ fn block() {
                 facts.never(last_call)
                 stop(true)
             }
-            LINE => lines.next()
+            LINE => {
+                over_with(there)
+                there = open
+                lines.next()
+            }
             SCOPE => scope()
             BEGINS | OVER | APART => load.byte()
             FAIL => {}
