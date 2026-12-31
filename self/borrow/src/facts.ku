@@ -12,6 +12,8 @@ use say
 pub const CHANGE: u16 = 0x8000      // a global; without it a function that is called
 pub const GIVES: u16 = 0x4000       // the result leads to this global, or to what this function gives
 pub const VALUE: u16 = 0x3fff   // who is called is only known when it runs
+// Nobody is called: two things that a function gave are used by turns.
+pub const ITSELF: u16 = 0x3ffe
 // Of each function: its number with HEAD, and words of the kinds above. Nobody asks for them before the
 // last function was read: until then they go to a file, some at a time, and only then it is noted about
 // where those of each begin: 1 and how many times `1 << step` words are before that, or 0 without any.
@@ -163,6 +165,7 @@ fn words(id: u16) -> []u16 from static {
 }
 // Bits in `seen`: 1 a global that is changed, 16 one that is looked at, 32 a function whose result
 // was followed, 64 one that is called in the end.
+var some: bool                  // it leads to a global, or nobody knows
 fn follow(id: u16) {
     mem.deep()
     if seen[id] & 32 != 0 { return }
@@ -170,7 +173,10 @@ fn follow(id: u16) {
     for w in words(id) {
         // Functions and globals share their numbers: who has facts is a function.
         let g = w & 0x3fff
-        if w & 0xc000 == GIVES { if is_known(g) { follow(g) } else { seen[g] |= 16 } }
+        if w & 0xc000 == GIVES {
+            some = some || g == id || !is_known(g)
+            if is_known(g) { follow(g) } else { seen[g] |= 16 }
+        }
     }
 }
 var open_: bool                 // who is called is only known when it runs
@@ -264,7 +270,9 @@ fn at_marks() -> Option<ref Look> {
 // Gives those behind l at another one.
 fn at_global(l: ref Look) -> Option<ref Look> {
     anew(8)
+    some = false
     if l.kind != 0 { follow(l.of) } else { seen[l.of] |= 16 }
+    let some_ = some
     var others: Option<ref Look> = None
     var next = Some(l)
     while let Some(x) = next {
@@ -274,7 +282,7 @@ fn at_global(l: ref Look) -> Option<ref Look> {
             others = Some(x)
             continue
         }
-        changed(x.what)
+        if x.what == ITSELF { hit = some_ } else { changed(x.what) }
         if hit { stays(x) }
     }
     return others

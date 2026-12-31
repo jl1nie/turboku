@@ -189,6 +189,11 @@ pub(crate) struct Flows {
     /// Without a name: it is lent to that call itself.
     over: Vec<(std::rc::Rc<str>, u32, Option<String>, Root, Option<usize>)>,
     past: Vec<Past>,
+    /// Two things that this function gave are used by turns: file, line and what is wrong. That is right
+    /// if they lead to no global.
+    twice: Vec<(std::rc::Rc<str>, u32, String, usize)>,
+    /// Functions of files with `unsafe`: nobody knows where what they give leads.
+    raw: HashSet<usize>,
 }
 /// A ref that is used again after a mark went that was held when it was made. It is wrong if the
 /// node lies in the arena of that mark: if its memory is from the function that the mark names, and
@@ -1826,6 +1831,10 @@ fn look(m: &Make, start: State, inner: bool) {
         }
         l
     };
+    if !inner && f.cx.trusts() {
+        flows.raw.insert(m.id);
+    }
+    let twice = std::cell::RefCell::new(vec![]);
     let mut said: HashSet<(u32, String)> = HashSet::new();
     let mut tell = |line: u32, text: String| {
         if said.insert((line, text.clone())) {
@@ -1856,7 +1865,9 @@ fn look(m: &Make, start: State, inner: bool) {
                 }
                 if let Some(l) = s.get(x).into_iter().flatten().find(|l| l.of == r && (change || l.change && !looks.contains(x)) && meet(part, l.part) && (is_deep(part) || !is_deep(l.part)) && !picks.borrow().apart(pick, l.pick)) {
                     let (a, b) = if change { ("changes", if l.change { "changed" } else { "looked at" }) } else { ("is looked at", "changed") };
-                    tell(line, format!("{} {a}, but {} from line {} is used later, by which it is {b}", what(r), name(*x), l.line))
+                    let text = format!("{} {a}, but {} from line {} is used later, by which it is {b}", what(r), name(*x), l.line);
+                    // Not before all functions are known.
+                    if let Root::Static(g) = r { twice.borrow_mut().push((f.cx.file(), line, text, g)) } else { tell(line, text) }
                 }
             }
         };
@@ -1975,6 +1986,7 @@ fn look(m: &Make, start: State, inner: bool) {
             _ => (),
         }
     }
+    flows.twice.extend(twice.into_inner());
 }
 /// Views of globals that are used again behind a call which changes those in the end.
 pub(crate) fn over(cx: &Cx) -> Vec<Error> {
@@ -2044,6 +2056,24 @@ pub(crate) fn over(cx: &Cx) -> Vec<Error> {
             if !out.iter().any(|e| e.line == p.line && e.msg == msg && e.file.as_ref() == Some(&p.file)) {
                 out.push(Error { line: p.line, msg, file: Some(p.file.clone()), more: vec![] })
             }
+        }
+    }
+    for (file, line, text, f) in &w.twice {
+        let (mut seen, mut todo, mut some) = (HashSet::new(), vec![*f], false);
+        while let Some(f) = todo.pop() {
+            if !seen.insert(f) {
+                continue;
+            }
+            some |= w.raw.contains(&f);
+            for r in w.gives.get(&f).into_iter().flatten() {
+                match r {
+                    Root::Static(g) => todo.push(*g),
+                    _ => some = true,
+                }
+            }
+        }
+        if some && !out.iter().any(|e| e.line == *line && e.file.as_ref() == Some(file)) {
+            out.push(Error { line: *line, msg: text.clone(), file: Some(file.clone()), more: vec![] })
         }
     }
     for (file, line, name, r, g) in &w.over {

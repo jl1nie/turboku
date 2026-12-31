@@ -534,6 +534,11 @@ fn against(e: ref event.Ev, v: ref event.Var, o: &event.Loan, change: bool, by_:
     }
 }
 fn meet(v: ref event.Var, l: &event.Loan, change: bool, line_: u16) {
+    // It is right if what this function gives leads to no global.
+    if let Static(_) = l.of {
+        look(&l, facts.ITSELF, line_, v.name)
+        return
+    }
     if !found(if change { CHANGED } else { SEEN }, line_) { return }
     who = Some(v)
     other = l.of
@@ -830,5 +835,7 @@ pub fn function(f: ref event.Fun) {
     each(false)
     masks(f)
     each(true)
+    // Nobody knows where that leads.
+    if f.trusted && f.gives && f.up == None { facts.gives(f.id) }
     for m in f.marks.follow(|m| m.next) { one_mark(m) }
 }
