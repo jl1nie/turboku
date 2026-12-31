@@ -190,13 +190,13 @@ fn given_with(s: ref sy.Sym) {
     let own_ = s.flags & sy.OWN != 0
     if sy.k(s.ty) == sy.STRUCT {
         if own_ {
-            if !told(token.DROP) { spot.wrong(why.NAMES_WHAT_DROPS, sy.name(s)) }
+            if !told(token.DROP) { sy.wrong(why.NAMES_WHAT_DROPS, s) }
             drops = lex.id()
         }
         if told(token.NEXT) { next = lex.id() }
     }
     if told(token.NEW) {
-        if s.flags & (sy.NODE | sy.OWN) == 0 || s.val != 0 || own_ && next != 0 { spot.wrong(why.NODES_ARE_PLAIN, sy.name(s)) }
+        if s.flags & (sy.NODE | sy.OWN) == 0 || s.val != 0 || own_ && next != 0 { sy.wrong(why.NODES_ARE_PLAIN, s) }
         let g = Some(giver(own_))
         if own_ {
             // A mark: nodes with memory from there go with it.
@@ -210,27 +210,10 @@ fn given_with(s: ref sy.Sym) {
 // The parts of a declaration that others may need.
 // What is in a struct or an enum.
 // Its values: first those that all have, with names in the first one.
-fn variant(f: ref sy.Field, types: []u8, names: []u16) {
-    var value: Option<ref sy.Field> = None
-    for j in 0..types.len {
-        let v = field(value, 4 - u16(names.len == 0) * 2)
-        value = Some(v)
-        v.ty = types[j]
-        if names.len != 0 { v.name = names[j] }
-        f.step = sy.VALUES
-    }
-    // They are told from the others by this.
-    for v in sy.fields(sy.values(f)) { v.step |= sy.COMMON }
-    if lex.eat('(') {
-        while lex.tok != ')' {
-            let v = field(value, 4 - 2)
-            value = Some(v)
-            v.ty = ty()
-            f.step = sy.VALUES
-            if !lex.eat(',') { break }
-        }
-        lex.right()
-    }
+// One more value of the variant f, behind `last`.
+fn carries(f: ref sy.Field, last: Option<ref sy.Field>, size: u16) -> ref sy.Field {
+    f.step = sy.VALUES
+    return field(last, size)
 }
 fn members(s: ref sy.Sym) {
     var last: Option<ref sy.Field> = None
@@ -275,8 +258,27 @@ fn members(s: ref sy.Sym) {
             f.ty = ty()
         } else {
             f.ty = i
+            // Its values: first those that all have, with names in the first one.
+            var value: Option<ref sy.Field> = None
+            for j in 0..many {
+                let v = carries(f, value, if i == 0 { 4 } else { 2 })
+                value = Some(v)
+                v.ty = types[j]
+                if i == 0 { v.name = names[j] }
+            }
+            // They are told from the others by this.
+            for v in sy.values(f).follow(sy.behind) { v.step |= sy.COMMON }
+            if lex.eat('(') {
+                while lex.tok != ')' {
+                    // It is there before its type is read, which may put others behind it.
+                    let v = carries(f, value, 2)
+                    value = Some(v)
+                    v.ty = ty()
+                    if !lex.eat(',') { break }
+                }
+                lex.right()
+            }
             i += 1
-            variant(f, types[..usize(many)], names[..if i == 1 { usize(many) } else { 0 }])
         }
         if !lex.eat(',') { lex.stmt_end() }
     }
@@ -293,11 +295,11 @@ fn giver(of_mark: bool) -> ref sy.Sym {
     if !spot.may(sy.file(f)) { spot.wrong(why.GIVES_TO_NODES, n) }
     let p = sy.params(f)
     if f.what & sy.KIND == sy.FN && f.ty == kinds.ptr(sy.U8) && (of_mark || sy.at(p) == sy.USIZE && sy.at(p + 1) == 0) { return f }
-    spot.wrong(why.GIVES_BYTES, sy.name(f))
+    sy.wrong(why.GIVES_BYTES, f)
 }
 // The function n of the same file, which takes that struct and nothing else.
 fn given(s: ref sy.Sym, n: u16, how: u8) -> ref sy.Sym {
-    if s.val != 0 { spot.wrong(why.NO_PARAMETERS, sy.name(s)) }
+    if s.val != 0 { sy.wrong(why.NO_PARAMETERS, s) }
     let Some(f) = syms.find(sy.file(s), n) else { spot.wrong(why.IS_NOT_DEFINED, n) }
     syms.usable(f)
     now(f)
@@ -379,10 +381,10 @@ fn types_of(s: ref sy.Sym) {
         sy.GLOBAL => {
             if lex.eat(':') { s.ty = ty() }
             if lex.eat('=') { s.flags |= sy.INIT }
-            if sy.has(s.ty, sy.STARTS) { spot.wrong(why.STARTS_AS_ZEROS, sy.name(s)) }
-            if s.flags & sy.INIT == 0 && kinds.points(s.ty) { spot.wrong(why.HOLDS_POINTERS, sy.name(s)) }
+            if sy.has(s.ty, sy.STARTS) { sy.wrong(why.STARTS_AS_ZEROS, s) }
+            if s.flags & sy.INIT == 0 && kinds.points(s.ty) { sy.wrong(why.HOLDS_POINTERS, s) }
             if s.ty == sy.VOID {
-                if s.flags & sy.INIT == 0 { spot.wrong(why.NEEDS_A_TYPE, sy.name(s)) }
+                if s.flags & sy.INIT == 0 { sy.wrong(why.NEEDS_A_TYPE, s) }
                 // The type is that of the value.
                 let nodes = mem.mark()
                 let was = lex.here()
@@ -393,7 +395,7 @@ fn types_of(s: ref sy.Sym) {
                     lex.name = first
                     let e = make.expr()
                     make.firm(e)
-                    if e.op == fr.MAKE { spot.wrong(why.NEEDS_A_TYPE, sy.name(s)) }
+                    if e.op == fr.MAKE { sy.wrong(why.NEEDS_A_TYPE, s) }
                     s.ty = if sy.k(e.ty) == sy.INT { sy.sure(e.ty) } else { make.typed(e) }
                 }
             }
@@ -458,9 +460,9 @@ pub fn whole(x: u8) -> u8 {
         let s = sy.sym(t)
         if s.flags & sy.USED != 0 { spot.bad(why.IN_A_CIRCLE) }
         now(s)
-        for v in sy.fields(s.list) {
+        for v in s.list.follow(sy.behind) {
             if k == sy.STRUCT { whole(v.ty) }
-            for f in sy.fields(sy.values(v)) { whole(f.ty) }
+            for f in sy.values(v).follow(sy.behind) { whole(f.ty) }
         }
     }
     whole(sy.to(t))

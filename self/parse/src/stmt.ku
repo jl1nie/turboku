@@ -461,7 +461,7 @@ fn subject(l: &mut make.List, line: u16) -> ref Left {
     if sy.k(t) == sy.ENUM {
         m.of = Some(sy.sym(t))
         m.e = make.place_once(e, &l)
-        for v in sy.fields(sy.sym(t).list) { m.many += 1 }
+        for v in sy.sym(t).list.follow(sy.behind) { m.many += 1 }
     } else { m.many = values_of(e, t) }
     return m
 }
@@ -595,7 +595,7 @@ fn a_stmt(l: &mut make.List, want: u8, alone: bool) {
             var op = fr.BREAK
             if lex.tok == token.CONTINUE { op = fr.CONTINUE }
             lex.next()
-            if op == fr.BREAK && out.sink != sy.VOID && lex.tok != token.NL && lex.tok != '}' && lex.tok != ';' && lex.tok != ',' {
+            if op == fr.BREAK && out.sink != sy.VOID && !lex.ended() && lex.tok != ',' {
                 let g = fr.fun.goal
                 let e = expr.given(out.sink)
                 fr.fun.goal = out.goal
@@ -613,7 +613,7 @@ fn a_stmt(l: &mut make.List, want: u8, alone: bool) {
             if make.chained { spot.bad(why.IN_A_CHAIN_A) }
             lex.next()
             var e: Option<ref fr.Node> = None
-            if lex.tok != token.NL && lex.tok != '}' && lex.tok != ';' {
+            if !lex.ended() {
                 if fr.fun.ret == sy.VOID { spot.bad(why.THIS_FUNCTION_RETURNS) }
                 e = Some(expr.given(fr.fun.ret))
             } else if fr.fun.ret != sy.VOID { spot.bad(why.RETURN_NEEDS_A) }
@@ -676,7 +676,7 @@ pub fn body(s: ref sy.Sym) -> Option<ref fr.St> {
     expr.large_result()
     while lex.tok != '{' { lex.next() }
     let b = block()
-    if s.flags & sy.NEVER != 0 && !leaves(b, false) { spot.wrong(why.NEVER_COMES_BACK, sy.name(s)) }
+    if s.flags & sy.NEVER != 0 && !leaves(b, false) { sy.wrong(why.NEVER_COMES_BACK, s) }
     if fr.fun.fails { fr.fun.ret = sy.U8 }
     return b
 }

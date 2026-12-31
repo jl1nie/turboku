@@ -208,6 +208,8 @@ pub fn id() -> u16 {
     next()
     return n
 }
+// Nothing more of this statement comes.
+pub fn ended() -> bool { return tok == token.NL || tok == '}' || tok == ';' }
 pub fn lines() { while tok == token.NL || tok == ';' { next() } }
 // Nothing more belongs to it.
 pub fn over() { if tok != token.NL && tok != ';' && tok != token.EOF { spot.bad(why.EXPECTED_END_OF) } }

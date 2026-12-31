@@ -143,6 +143,7 @@ pub fn param(p: u16) -> u16 {
 }
 // 13 bits are enough: ku-lex has no room for 8,192 names.
 pub fn name(s: ref Sym) -> u16 { return u16(s.what & ABOVE) << 8 | u16(s.low) }
+pub fn wrong(t: u8, s: ref Sym) -> ! { spot.wrong(t, name(s)) }
 // The symbols of a file lie together.
 pub fn is_in(s: ref Sym, f: u8) -> bool {
     let at = u16((&s.what) as usize)

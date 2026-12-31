@@ -102,7 +102,7 @@ pub fn add(n: u16, kind: u8, flags: u8) -> ref sy.Sym {
     return s
 }
 // It is named here.
-pub fn usable(s: ref sy.Sym) { if s.what & sy.KIND == sy.FN && s.flags & sy.BARE != 0 && !spot.trusted() { spot.wrong(why.IS_UNSAFE, sy.name(s)) } }
+pub fn usable(s: ref sy.Sym) { if s.what & sy.KIND == sy.FN && s.flags & sy.BARE != 0 && !spot.trusted() { sy.wrong(why.IS_UNSAFE, s) } }
 // A name of this file, or one that all files know.
 pub fn known(n: u16) -> Option<ref sy.Sym> {
     var s: Option<ref sy.Sym> = None
