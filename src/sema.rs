@@ -1188,7 +1188,8 @@ impl Cx {
                 if want != a.len() {
                     return err(t.line, format!("{n} takes {want} type arguments, not {}", a.len()));
                 }
-                self.lists(&r, t.line)?;
+                // One without an end is told where all are known.
+                if !self.endless(&r, 0) { self.lists(&r, t.line)? }
                 r
             }
             TK::Fn(p, r) => Ty::Fn(self.fn_ty(p, r)?),
