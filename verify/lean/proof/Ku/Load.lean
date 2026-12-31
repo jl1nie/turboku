@@ -48,7 +48,7 @@ def Loaded.runs (p : Loaded) (r : Said) (seeds steps : Nat) : String :=
       | .def_ x (.empty n) _ => .def_ x (.empty n) (if list x then [.num (.lit 0)] else [])
       | .begin_ x (.list l n) => .begin_ x (.list (if list x then l.map fun _ => .none else l) n)
       | d => d
-    { was with evs := (f.evs.mapIdx fun i e => ({ what := what e.what, to := e.to, by_ := e.by_, gone := gone.getD i [] } : Base.Ev)).toList }
+    { was with solo := (List.range f.types.size).filter fun x => p.D.own (f.types.getD x .void), evs := (f.evs.mapIdx fun i e => ({ what := what e.what, to := e.to, by_ := e.by_, gone := gone.getD i [] } : Base.Ev)).toList }
   -- Whether there is an array longer than what is kept of one.
   let long (t : Ty) : Bool := p.D.some_ (fun | .arr n _ | .list n _ => n > Mean.ROOM | _ => false) Defs.deep t
   let small := p.D.globals.any (fun g => long g.ty) || p.fs.any fun f => f.types.any long

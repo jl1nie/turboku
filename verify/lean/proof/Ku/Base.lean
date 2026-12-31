@@ -273,6 +273,9 @@ def Val.sel : Val → Sel → Got Val
   | .alt t l, .in_ u n raw => if t = u then nth l n .shape else match raw with | some s => .ok s.junk | _ => .bad .shape
   | .none, _ => .bad .empty
   | _, _ => .bad .shape
+def Val.isNone : Val → Bool | .none => true | _ => false
+/-- What is left of a value whose parts got names. -/
+def Val.left : Val → List Val | .own _ l => l | .mark .. => [] | v => [v]
 def Val.get (v : Val) : List Sel → Got Val
   | [] => .ok v
   | s :: r => (v.sel s).bind (·.get r)
@@ -378,10 +381,11 @@ def St.whole (st : St) : Nat → List Val → Got Unit
     | .list l k => st.whole n (l.take k ++ r)
     | .ref o w _ .none _ _ => do st.whole n ((← st.read { o := o, way := w }) :: r)
     | .ref o w _ (some (i, k)) _ _ => do st.whole n ((← (List.range k).mapM fun j => st.read { o := o, way := w ++ [.idx (i + j)] }) ++ r)
-/-- A value in a name goes somewhere: one with an owner in it is not in the name any more. -/
-def St.hand (st : St) (ρ : Env) (x : Nat) : Got (Val × St) := do
+/-- A value in a name goes somewhere: one with an owner in it is not in the name any more. `own`: the type of the name has an owner in it, so that
+holds also if this value is one without. -/
+def St.hand (st : St) (ρ : Env) (x : Nat) (own : Bool := false) : Got (Val × St) := do
   let v ← st.var ρ x
-  if v.owned.isEmpty then .ok (v, st) else .ok (v, ← st.write { o := ← ρ.obj x } .none)
+  if v.isNone then .bad .empty else if v.owned.isEmpty && !own then .ok (v, st) else .ok (v, ← st.write { o := ← ρ.obj x } .none)
 /-- What nobody may have looked past. -/
 def St.sees (st : St) (a : At) (v : Val) : St := match v with
   | .ref o w false _ born false => (st.saw a).saw { o := o, way := w, since := some born }
@@ -446,6 +450,8 @@ structure Fun where
   prim : Prim := .no
   /-- what it gives if nothing else is known -/
   zero : Val := .int 0
+  /-- the variables whose type has an owner in it -/
+  solo : List Nat := []
   /-- what is promised of code that is not in ku: the worst step that the promise allows (Library.lean) -/
   does : Option (List Val → St → Got (Val × St)) := .none
 structure Prog where
@@ -487,6 +493,25 @@ inductive Todo
   | clean (l : List Val)
   /-- what is in these variables is cleaned up -/
   | vars (l : List (Nat × Bool)) (ρ : Env)
+/-- the variables that begin in this function -/
+def Fun.mine (f : Fun) : List Nat := f.params ++ f.evs.flatMap fun e => match e.what with
+  | .begin_ x _ | .def_ x .. | .swap x .. | .call x .. => [x]
+  | .open_ _ l _ => l.map (·.1)
+  | _ => []
+def Prog.solo (pr : Prog) (k x : Nat) : Bool := (pr.funs[k]?).elim false (·.solo.contains x)
+/-- A variable with an owner that lies outside of the closure `k` gets another value: it still has to have one. -/
+def St.kept (pr : Prog) (st : St) (ρ : Env) (k : Nat) (p : Place) : Got Unit := match p with
+  | ⟨.var y, []⟩ => if pr.solo k y && !((pr.funs[k]?).elim [] (·.mine)).contains y then do if (← st.var ρ y).isNone then .bad .empty else .ok () else .ok ()
+  | _ => .ok ()
+/-- It is a name whose type has an owner in it, and a part of it was given away: then it has no value any more. -/
+def Prog.spent (pr : Prog) (k : Nat) (p : Place) (names : List (Nat × Part)) (apart : Bool) : Bool := match p with
+  | ⟨.var y, []⟩ => pr.solo k y && (apart || names.any fun (_, q) => match q with | .take _ mv => mv | _ => false)
+  | _ => false
+def St.spend (st : St) (a : At) : Got St := do ((← st.read a).left.foldl St.loses st).write a .none
+/-- What is taken apart is what this name stands for now, not what it stood for when it was asked for its variant. -/
+def St.right (pr : Prog) (ρ : Env) (k : Nat) (p : Place) (a : At) : Got Unit := match p with
+  | ⟨.var y, []⟩ => if pr.solo k y then do if (← ρ.obj y) = a.o ∧ a.way = [] then .ok () else .bad .shape else .ok ()
+  | _ => .ok ()
 /-- What is left to do by somebody else: how a call or a clean-up comes out. -/
 abbrev Rest := Todo → St → Got (Val × St)
 /-- **One step of the machine**; `rest` does what comes behind it. `n`: how far a value is looked through. -/
@@ -515,6 +540,7 @@ def step (pr : Prog) (rest : Rest) (n : Nat) : Rest
       | .room t, _ => .ok (.int 0, { st with last := arena 0 t })
       | .back, _ => .bad .shape
       | .no, _ =>
+        if f.mine.any fun x => vars.any (·.1 == x) then .bad .shape else
         let (st, ρ) := (f.params.zip args).foldl (fun (st, ρ) (x, v) => new st ρ x v) (st, vars)
         -- What was asked for its variant is known in its own function only.
         let (v, new) ← rest (.ev k 0 ρ) { st with asked := .none }
@@ -548,19 +574,21 @@ def step (pr : Prog) (rest : Rest) (n : Nat) : Rest
       done st ρ
     | .put p x => do
       -- the value is there, then what was in the place goes, then it is put there
-      let (v, st) ← st.hand ρ x
+      let (v, st) ← st.hand ρ x (pr.solo k x)
+      st.kept pr ρ k p
       let (_, st) ← rest (.vars e.gone ρ) st
       let (a, st) ← st.place ρ p true
       let was := match st.read a with | .ok w => w | _ => .none
       on (← (st.loses was).write a v) ρ
     | .fill p x => do
-      let (v, st) ← st.hand ρ x
+      let (v, st) ← st.hand ρ x (pr.solo k x)
       let (a, st) ← st.place ρ p
       done (← st.write a v) ρ
     | .swap old p x => do
-      let (v, st) ← st.hand ρ x
+      let (v, st) ← st.hand ρ x (pr.solo k x)
       let (a, st) ← st.place ρ p
       let was ← st.read a
+      if was.isNone then .bad .empty
       let (st, ρ) ← set (← st.write a v) ρ old was
       done st ρ
     | .look p deep => do
@@ -582,9 +610,10 @@ def step (pr : Prog) (rest : Rest) (n : Nat) : Rest
     | .open_ p names apart => do
       let known := match st.asked with | some (q, a) => if q = p then some (q, a) else .none | _ => .none
       let (a, st) ← st.find ρ known p
+      St.right pr ρ k p a
       let (st, ρ) ← names.foldlM (fun (st, ρ) (x, q) => do let (v, st) ← q.make st ρ (some (p, a)); set st ρ x v) (st, ρ)
       -- a struct with an owner that is taken apart is not there any more
-      let st ← if apart then match (← st.read a) with
+      let st ← if pr.spent k p names apart then st.spend a else if apart then match (← st.read a) with
         | .own _ l => (l.foldl St.loses st).write a .none
         | .mark .. => st.write a .none
         | _ => .ok st else .ok st
@@ -599,7 +628,7 @@ def step (pr : Prog) (rest : Rest) (n : Nat) : Rest
       | .none => .bad .empty
       | _ => .bad .shape
     | .call r f args => do
-      let (l, st) ← args.foldlM (fun (l, st) x => do let (v, st) ← st.hand ρ x; .ok (l ++ [v], st)) (([] : List Val), st)
+      let (l, st) ← args.foldlM (fun (l, st) x => do let (v, st) ← st.hand ρ x (pr.solo k x); .ok (l ++ [v], st)) (([] : List Val), st)
       let (j, vars) ← match f with
         | .fn j => .ok (j, [])
         | .val x => do match ← st.var ρ x with | .code j vars => .ok (j, vars) | .none => .bad .empty | _ => .bad .shape
@@ -609,16 +638,10 @@ def step (pr : Prog) (rest : Rest) (n : Nat) : Rest
     | .drop x => do done (← rest (.vars [(x, true)] ρ) st).2 ρ
     | .end_ l | .turn l | .fail l => do let (_, st) ← rest (.vars e.gone ρ) st; on (ρ.ends st l) ρ
     | .ret x => do
-      let (v, st) ← match x with | some x => st.hand ρ x | _ => .ok (.int 0, st)
+      let (v, st) ← match x with | some x => st.hand ρ x (pr.solo k x) | _ => .ok (.int 0, st)
       let (_, st) ← rest (.vars e.gone ρ) st
       -- its own variables end; those outside of a closure do not
-      .ok (v, ρ.ends st ((pr.funs[k]?).elim [] mine))
-where
-  /-- the variables that begin in this function -/
-  mine (f : Fun) : List Nat := f.params ++ f.evs.flatMap fun e => match e.what with
-    | .begin_ x _ | .def_ x .. | .swap x .. | .call x .. => [x]
-    | .open_ _ l _ => l.map (·.1)
-    | _ => []
+      .ok (v, ρ.ends st ((pr.funs[k]?).elim [] (·.mine)))
 /-- **The machine.** Gives a result and what memory is like then; it stops when the steps are used up. -/
 def run (pr : Prog) : Nat → Rest
   | 0 => fun _ _ => .stop
