@@ -2859,7 +2859,7 @@ impl<'a> FnCx<'a> {
     pub(crate) fn writable(&self, l: &TE) -> Res<()> {
         match &l.k {
             TEK::Local(v) if !self.vars[*v].mutable => {
-                err(l.line, format!("'{}' does not change; declare it with let mut, or var for short", self.vars[*v].name))
+                err(l.line, format!("'{}' does not change; declare it with var (let mut), or write mut in front of its name in a pattern or a parameter", self.vars[*v].name))
             }
             TEK::Global(g) if !self.cx.globals[*g].2 => {
                 err(l.line, format!("'{}' does not change; declare it with let mut, or var for short", self.cx.globals[*g].0))
