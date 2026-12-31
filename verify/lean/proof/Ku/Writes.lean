@@ -254,20 +254,20 @@ theorem sel_alt {i : Nat} {a ts : List Ty} (ht : (S.D.variants i a)[tag]? = some
     · simp at hs
 /-- **What is there behind a write, by types.** Only what lies in the written place has to be looked for in the new value, and there the old one had it. -/
 theorem write_has {v x : Val} {t : Ty} (hv : Fit_ S T v t) (hs : v.set w x = .ok v') (hk : Has v k) (hw : tyAt S.D t w = some tw) (ht : tyAt S.D t k = some tk)
-    (hx : ∀ r y, Und w k r → Fit_ S T y tw → Has y r → tyAt S.D tw r = some tk → Has x r) : Has v' k := by
+    (hx : ∀ k1 r y, Und w k r → k = k1 ++ r → tyAt S.D t k1 = some tw → Fit_ S T y tw → Has y r → tyAt S.D tw r = some tk → Has x r) : Has v' k := by
   -- Where the ways part, all is as it was; else it is the same part, of the same type.
-  by_cases hu : ∃ r y, Und w k r ∧ Fit_ S T y tw ∧ Has y r ∧ tyAt S.D tw r = some tk
-  · obtain ⟨r, y, h1, h2, h3, h4⟩ := hu
+  by_cases hu : ∃ k1 r y, Und w k r ∧ (k = k1 ++ r ∧ tyAt S.D t k1 = some tw) ∧ Fit_ S T y tw ∧ Has y r ∧ tyAt S.D tw r = some tk
+  · obtain ⟨k1, r, y, h1, ⟨h0, h00⟩, h2, h3, h4⟩ := hu
     refine set_has hs hk fun r' h5 => ?_
     have : r' = r := by
-      clear h2 h3 h4 hx hs hw ht hk
+      clear h0 h00 h2 h3 h4 hx hs hw ht hk
       induction h1 with
       | nil => cases h5; rfl
       | cons _ _ ih => cases h5 with | cons _ h => exact ih h
-    subst this; exact hx _ y h1 h2 h3 h4
+    subst this; exact hx k1 _ y h1 h0 h00 h2 h3 h4
   · clear hx
     induction w generalizing v v' k t with
-    | nil => cases hs; simp only [tyAt, Option.some.injEq] at hw; subst hw; exact absurd ⟨k, v, .nil, hv, hk, ht⟩ hu
+    | nil => cases hs; simp only [tyAt, Option.some.injEq] at hw; subst hw; exact absurd ⟨[], k, v, .nil, ⟨rfl, rfl⟩, hv, hk, ht⟩ hu
     | cons s w ih =>
       cases k with
       | nil => exact set_has hs hk fun r h => by cases h
@@ -281,7 +281,7 @@ theorem write_has {v x : Val} {t : Ty} (hv : Fit_ S T v t) (hs : v.set w x = .ok
           subst g4
           have : u = y := by have := nth_ok g1; rw [nth_ok g6] at this; cases this; rfl
           subst this
-          exact ih g3 g2 h2 h4 h6 fun ⟨r, z, q1, q2, q3, q4⟩ => hu ⟨r, z, .cons g5 q1, q2, q3, q4⟩
+          exact ih g3 g2 h2 h4 h6 fun ⟨k1, r, z, q1, ⟨q0, q00⟩, q2, q3, q4⟩ => hu ⟨s' :: k1, r, z, .cons g5 q1, ⟨by rw [q0]; rfl, by simp only [tyAt, h5, Option.bind]; exact q00⟩, q2, q3, q4⟩
         have all : ∀ {l : List Val} {n m : Nat} {a c : Why} {u u' : Val}, nth l n a = .ok u → u.set w x = .ok u' → Fit_ S T u t1 → (n = m → t1 = t2) → pos s = n → pos s' = m → nth l m c = .ok y → ∃ z, nth (l.set n u') m c = .ok z ∧ Has z k := by
           intro l n m a c u u' g1 g2 g3 g4 g5 g6 g7
           refine ⟨_, nth_set g7, ?_⟩
@@ -433,4 +433,287 @@ theorem calm_of {D : Defs} (ht : tyAt D t k = some u) (h : ∀ e ∈ marksOf D t
         refine ih (d := d) h2 fun e he hm => h e (.inr he) ?_
         simp only [turnsN, List.mem_eraseDups, List.mem_append]; right
         exact List.mem_flatten.mpr ⟨_, List.mem_map.mpr ⟨_, sel_inside h1, rfl⟩, hm⟩
+/-! ## Where references lead behind a write -/
+mutual
+theorem refs_spoilt : ∀ v : Val, refs v.spoilt = refs v := by
+  intro v; cases v with
+  | tup l => simp only [Val.spoilt, refs]; exact refsL_spoilt l
+  | int n => rfl
+  | _ => rfl
+theorem refsL_spoilt : ∀ l : List Val, refsL (spoiltL l) = refsL l := by
+  intro l; cases l with
+  | nil => rfl
+  | cons v l => simp only [spoiltL, refsL, refs_spoilt v, refsL_spoilt l]
+end
+theorem refsL_set {l : List Val} (h : nth l n a = .ok u) (hr : r ∈ refsL (l.set n u')) (hu : r ∈ refs u' → r ∈ refs u ∨ r ∈ refs x) : r ∈ refsL l ∨ r ∈ refs x := by
+  obtain ⟨v, hv, hq⟩ := refsL_mem.mp hr
+  rcases List.mem_or_eq_of_mem_set hv with h1 | rfl
+  · exact .inl (refsL_mem.mpr ⟨v, h1, hq⟩)
+  · exact (hu hq).imp (fun h2 => refsL_mem.mpr ⟨u, List.mem_of_getElem? (nth_ok h), h2⟩) id
+/-- What is in it behind a write was in it, or came with the new value. -/
+theorem refs_set {v x : Val} (hs : v.set w x = .ok v') (hr : r ∈ refs v') : r ∈ refs v ∨ r ∈ refs x := by
+  induction w generalizing v v' with
+  | nil => cases hs; exact .inr hr
+  | cons s w ih =>
+    have one : ∀ {l : List Val} {n : Nat} {a : Why} {u u' : Val}, nth l n a = .ok u → u.set w x = .ok u' → r ∈ refsL (l.set n u') → r ∈ refsL l ∨ r ∈ refs x := fun h1 h2 h3 => refsL_set h1 h3 (ih h2)
+    cases v with
+    | alt t l =>
+      cases s <;> simp only [Val.set] at hs <;> try simp at hs
+      · obtain ⟨u, g1, hs⟩ := Got.bind_ok hs; obtain ⟨u', g2, e⟩ := Got.bind_ok hs; cases e
+        exact one g1 g2 hr
+      · split at hs
+        · rename_i e
+          obtain ⟨u, g1, hs⟩ := Got.bind_ok hs; obtain ⟨u', g2, e⟩ := Got.bind_ok hs; cases e
+          exact one (by simpa only [Val.sel, e, ite_true] using g1) g2 hr
+        · split at hs
+          · cases hs; simp only [refs, refsL_spoilt] at hr; exact .inl hr
+          · simp at hs
+    | tup l =>
+      cases s <;> simp only [Val.set] at hs <;> try simp at hs
+      all_goals (obtain ⟨u, g1, hs⟩ := Got.bind_ok hs; obtain ⟨u', g2, e⟩ := Got.bind_ok hs; cases e; exact one g1 g2 hr)
+    | list l n =>
+      cases s <;> simp only [Val.set] at hs <;> try simp at hs
+      obtain ⟨u, g1, hs⟩ := Got.bind_ok hs; obtain ⟨u', g2, e⟩ := Got.bind_ok hs; cases e; exact one g1 g2 hr
+    | own j l =>
+      cases s <;> simp only [Val.set] at hs <;> try simp at hs
+      obtain ⟨u, g1, hs⟩ := Got.bind_ok hs; obtain ⟨u', g2, e⟩ := Got.bind_ok hs; cases e; exact one g1 g2 hr
+    | _ => cases s <;> simp [Val.set] at hs
+/-- All that this one leads to by nodes is there, and stays there behind the write (`F`). -/
+def Stays (st : St) (F : Ref → Prop) (r : Ref) : Prop := ∀ k, Reach st r k → Leads st k ∧ F k
+theorem Stays.next (h : Stays st F r) (hb : st.objs[r.o]? = some b) (ha : b.arena.isSome = true) (hl : l ∈ refs b.val) : Stays st F l := fun k hk => by
+  refine h k ?_
+  clear h
+  induction hk with
+  | here => exact .on .here hb ha hl
+  | on _ h1 h2 h3 ih => exact .on ih h1 h2 h3
+/-- **Behind a write all that was there, and stays, is there.** -/
+theorem there_write {st st' : St} (ho : ∀ (o : Nat) (b' : Obj), st'.objs[o]? = some b' → ∃ b, st.objs[o]? = some b ∧ b'.arena = b.arena ∧ (b'.val = b.val ∨ ∃ w v, b.val.set w x = .ok v ∧ b'.val = v))
+    (hF : ∀ k, Leads st k → F k → Leads st' k) (hx : ∀ l ∈ refs x, Stays st F l) (hr : Stays st F r) : There st' r := by
+  intro k hk
+  have : Stays st F k := by
+    induction hk with
+    | here => exact hr
+    | on _ h1 h2 h3 ih =>
+      obtain ⟨b, g1, g2, g3⟩ := ho _ _ h1
+      rcases g3 with g3 | ⟨w, v, g3, g4⟩
+      · exact ih.next g1 (by rw [← g2]; exact h2) (by rw [← g3]; exact h3)
+      · rw [g4] at h3
+        rcases refs_set g3 h3 with h4 | h4
+        · exact ih.next g1 (by rw [← g2]; exact h2) h4
+        · exact hx _ h4
+  exact hF k (this k .here).1 (this k .here).2
+/-! ## What the judge compares -/
+theorem und_split (h : Und w k r) : ∃ k1, k = k1 ++ r ∧ k1.length = w.length := by
+  induction h with
+  | nil => exact ⟨[], rfl, rfl⟩
+  | cons _ _ ih => obtain ⟨k1, h1, h2⟩ := ih; exact ⟨_ :: k1, by rw [h1]; rfl, by simp [h2]⟩
+theorem stp_pos {x y : Judge.S} {s s' : Sel} (h1 : Stp D t x s) (h2 : Stp D t' y s') (h : pos s = pos s') (hm : meets l k = true) : meets (x :: l) (y :: k) = true := by
+  have ex : ∀ {t x s}, Stp D t x s → (∃ n, x = .part n ∧ n = pos s) ∨ (∃ e u n, x = .in_ e u n ∧ n = pos s) ∨ x = .elem ∨ x = .cell := by
+    intro t x s h
+    cases s with
+    | part n => cases x <;> (try cases t) <;> simp [Stp] at h; all_goals exact .inl ⟨_, rfl, h⟩
+    | idx n =>
+      cases t with
+      | arr => have h : x = .elem := by cases x <;> exact h
+               exact .inr (.inr (.inl h))
+      | list _ t =>
+        have h : x = cellOf D t := by cases x <;> exact h
+        rw [h]; unfold cellOf; split; exact .inr (.inr (.inl rfl)); exact .inr (.inr (.inr rfl))
+      | _ => simp [Stp] at h
+    | in_ u n raw =>
+      cases t <;> (try cases x) <;> simp [Stp] at h
+      exact .inr (.inl ⟨_, _, _, rfl, h.2.2⟩)
+  rcases ex h1 with ⟨n, rfl, e1⟩ | ⟨e, u, n, rfl, e1⟩ | rfl | rfl <;> rcases ex h2 with ⟨m, rfl, e2⟩ | ⟨e', u', m, rfl, e2⟩ | rfl | rfl <;> simp only [meets, hm, Bool.and_true, beq_iff_eq, Bool.or_eq_true]
+  · rw [e1, e2, h]
+  · exact .inr (by rw [e1, e2, h])
+theorem endOf_two : endOf D b t = [] ∨ endOf D b t = [.run] := by
+  unfold endOf; split
+  · split; exact .inr rfl; exact .inl rfl
+  · exact .inl rfl
+/-- **Ways that can be told apart part somewhere.** `e`: further, into what a slice leads to. -/
+theorem meets_und (hu : Und w (k ++ e) r) (hl : Along D b t l k) (ha : Along D false t' a w) : meets l a = true := by
+  induction w generalizing k t t' l a r with
+  | nil =>
+    simp only [Along, endOf] at ha
+    have : a = [] := by rw [ha]; cases t' <;> simp
+    subst this; cases l with | nil => simp [meets] | cons x l => cases x <;> simp [meets]
+  | cons s w ih =>
+    cases a with
+    | nil => simp [Along] at ha
+    | cons y a =>
+      obtain ⟨h1, u, _, h2⟩ := ha
+      cases k with
+      | nil =>
+        simp only [Along] at hl
+        have : l = [] ∨ l = [.run] := by rw [hl]; exact endOf_two
+        rcases this with rfl | rfl
+        · simp [meets]
+        · cases a <;> simp [meets]
+      | cons s' k =>
+        cases l with
+        | nil => simp [Along] at hl
+        | cons x l =>
+          obtain ⟨g1, u', _, g2⟩ := hl
+          cases hu with
+          | cons hp hu => exact stp_pos g1 h1 hp.symm (ih hu g2 h2)
+theorem along_drop (h : Along D b t l (k1 ++ r)) (ht : tyAt D t k1 = some u) : Along D b u (l.drop k1.length) r := by
+  induction k1 generalizing t l with
+  | nil => simp only [tyAt, Option.some.injEq] at ht; subst ht; exact h
+  | cons s k1 ih =>
+    cases l with
+    | nil => simp [Along] at h
+    | cons x l =>
+      obtain ⟨_, u', h1, h2⟩ := h
+      simp only [tyAt, h1, Option.bind] at ht
+      exact ih h2 ht
+theorem along_len (h : Along D false t a w) : a.length = w.length := by
+  induction w generalizing t a with
+  | nil => simp only [Along, endOf] at h; rw [h]; cases t <;> simp
+  | cons s w ih =>
+    cases a with
+    | nil => simp [Along] at h
+    | cons x a => obtain ⟨_, _, _, h⟩ := h; simp [ih h]
+/-- The way of the judge tells all that may be something else. -/
+theorem along_marks (h : Along D b t l r) (hi : e = [] ∨ b = true ∧ ∃ i, e = [.idx i]) : ∀ m ∈ marksOf D t (r ++ e), m ∈ insides l := by
+  induction r generalizing t l with
+  | nil =>
+    rcases hi with rfl | ⟨rfl, i, rfl⟩
+    · simp [marksOf]
+    · intro m hm
+      simp only [Along] at h
+      cases t <;> simp [marksOf, tySel] at hm
+      · rename_i n t
+        by_cases hn : D.numbers Defs.deep t = true
+        · simp [hn] at hm
+        · simp only [endOf, hn, Bool.not_false, Bool.and_self, ite_true, Bool.true_and, Bool.not_eq_true'] at h hm
+          simp at hm h; subst h hm; simp [insides]
+      all_goals (try (split at hm <;> simp [marksOf] at hm))
+  | cons s r ih =>
+    cases l with
+    | nil => simp [Along] at h
+    | cons x l =>
+      obtain ⟨h1, u, h2, h3⟩ := h
+      intro m hm
+      simp only [List.cons_append, marksOf, h2, List.mem_append] at hm
+      have tail : ∀ {z}, z ∈ insides l → z ∈ insides (x :: l) := fun hz => by
+        unfold insides at hz ⊢; rw [List.filterMap_cons]; split
+        · exact hz
+        · exact List.mem_cons_of_mem _ hz
+      rcases hm with hm | hm
+      · cases t <;> cases s <;> simp only [List.not_mem_nil] at hm
+        · rename_i n t i
+          by_cases hn : D.numbers Defs.deep t = true
+          · simp [hn] at hm
+          · simp [hn] at hm; subst hm
+            have : x = .cell := by simpa [Stp, cellOf, hn] using h1
+            subst this; simp [insides]
+        · simp at hm; subst hm
+          cases x <;> simp [Stp] at h1
+          rw [h1.1]; simp [insides]
+      · exact tail (ih h3 m hm)
+/-! ## A reference behind a write -/
+/-- Where it leads by the types, also into what a slice shows. -/
+def Ext (k : Ref) (e : List Sel) : Prop := e = [] ∨ ∃ i n j, k.s = some (i, n) ∧ j < n ∧ e = [.idx (i + j)]
+def RefT (S : World) (T : Objs) (k : Ref) : Prop := ∀ e, Ext k e → ∃ t, tyAt S.D (T k.o).ty (k.way ++ e) = some t
+/-- If it leads into what is written, then nothing on the rest of its way may be something else then. -/
+def Safe (S : World) (T : Objs) (tw : Ty) (a : Base.At) (k : Ref) : Prop := k.o = a.o → ∀ e, Ext k e → ∀ k1 r, Und a.way (k.way ++ e) r → k.way ++ e = k1 ++ r →
+  tyAt S.D (T k.o).ty k1 = some tw → ∀ m ∈ marksOf S.D tw r, m ∉ turns S.D tw
+/-- Nothing dies by it: it is no arena that is written as a whole. -/
+def Lasts (st st' : St) : Prop := ∀ (o : Nat) (b b' : Obj), st.objs[o]? = some b → st'.objs[o]? = some b' → b'.live = b.live
+/-- What a write does to memory. -/
+theorem write_objs {st st' : St} {a : Base.At} {x : Val} (h : st.write a x = .ok st') : st'.objs.length = st.objs.length ∧ ∀ (o : Nat) (b : Obj), st.objs[o]? = some b → ∃ b' : Obj, st'.objs[o]? = some b' ∧ b'.arena = b.arena ∧
+    (o ≠ a.o ∧ b'.val = b.val ∨ o = a.o ∧ b.live = true ∧ b.val.set a.way x = .ok b'.val) := by
+  simp only [St.write, bind] at h
+  obtain ⟨c, h1, h⟩ := Got.bind_ok h; obtain ⟨v, h2, h⟩ := Got.bind_ok h; cases h
+  have hc : st.objs[a.o]? = some c ∧ c.live = true := by
+    unfold St.obj at h1; split at h1
+    · split at h1
+      · rename_i e e2; cases h1; exact ⟨e, e2⟩
+      · simp at h1
+    · simp at h1
+  have hlt := (List.getElem?_eq_some_iff.mp hc.1).1
+  refine ⟨by dsimp only; split <;> simp, fun o b hb => ?_⟩
+  have one : ∃ b' : Obj, (st.objs.set a.o { c with val := v, log := (a.way, st.now + 1) :: c.log })[o]? = some b' ∧ b'.arena = b.arena ∧ (o ≠ a.o ∧ b'.val = b.val ∨ o = a.o ∧ b.live = true ∧ b.val.set a.way x = .ok b'.val) := by
+    by_cases e : a.o = o
+    · subst e; rw [hc.1] at hb; cases hb
+      exact ⟨{ c with val := v, log := (a.way, st.now + 1) :: c.log }, by rw [List.getElem?_set_self hlt], rfl, .inr ⟨rfl, hc.2, h2⟩⟩
+    · exact ⟨b, by rw [List.getElem?_set_ne e]; exact hb, rfl, .inl ⟨Ne.symm e, rfl⟩⟩
+  obtain ⟨b', h3, h4, h5⟩ := one
+  dsimp only; split
+  · refine ⟨if b'.arena.any (· / 256 == a.o) then { b' with live := false } else b', by rw [List.getElem?_map, h3]; rfl, ?_⟩
+    split <;> exact ⟨h4, h5⟩
+  · exact ⟨b', h3, h4, h5⟩
+/-- **What a reference leads to is there behind the write.** -/
+theorem leads_write (hm : Mem S T st) (hw : st.write a x = .ok st') (hl : Lasts st st') (ha : tyAt S.D (T a.o).ty a.way = some tw) (hx : Fits S false U x tw)
+    (hk : Leads st k) (ht : RefT S T k) (hs : Safe S T tw a k) : Leads st' k := by
+  obtain ⟨b, h1, h2, h3, h4⟩ := leads_iff.mp hk
+  obtain ⟨b', g1, _, g2⟩ := (write_objs hw).2 _ _ h1
+  have hv : b'.live = true := by rw [hl _ _ _ h1 g1]; exact h2
+  have key : ∀ e, Ext k e → Has b.val (k.way ++ e) → Has b'.val (k.way ++ e) := by
+    intro e he hh
+    rcases g2 with ⟨_, g2⟩ | ⟨e1, _, g2⟩
+    · rw [g2]; exact hh
+    · obtain ⟨tk, htk⟩ := ht e he
+      rw [← e1] at ha
+      refine write_has (hm.fits _ _ h1) g2 hh ha htk fun k1 r y q1 q2 q3 q4 q5 q6 => ?_
+      exact calm_has q4 q5 hx q6 (calm_of (d := Defs.deep) q6 (hs e1 e he k1 r q1 q2 q3))
+  exact leads_iff.mpr ⟨b', g1, hv, by simpa using key [] (.inl rfl) (by simpa using h3), fun i n e j hj => key _ (.inr ⟨i, n, j, e, hj, rfl⟩) (h4 i n e j hj)⟩
+/-! ## The judge says so -/
+/-- **No hit in one and the same thing: it is safe.** `hq`: said without what is excused. -/
+theorem safe_of_hits {c : Cx} {l q : Loan} (htx : q.loc ≠ .text) (ho : k.o = a.o → l.loc = q.loc) (hone : One l.loc ∨ l.loc = .node)
+    (hl : One l.loc → Along S.D k.s.isSome (T k.o).ty l.way k.way) (hq : One q.loc → Along S.D false (T a.o).ty q.way a.way)
+    (hn : l.loc = .node → ∀ e, Ext k e → ∀ k1 r, k.way ++ e = k1 ++ r → ∀ t, tyAt S.D (T k.o).ty k1 = some t → ∀ m ∈ marksOf S.D t r, m ∈ insides l.way)
+    (hh : c.hits q (.of (turns S.D tw)) quiet l = none) : Safe S T tw a k := by
+  intro eo e he k1 r hu hk1 ht m hm hin
+  have eloc := ho eo
+  -- What may be something else is asked for, whoever is excused.
+  have hne : turns S.D tw ≠ [] := by intro h; rw [h] at hin; simp at hin
+  have hof : Hit.of (turns S.D tw) = .turn (turns S.D tw) := by unfold Hit.of; cases h : turns S.D tw with | nil => exact absurd h hne | cons => rfl
+  rw [hof] at hh
+  have hb : e = [] ∨ k.s.isSome = true ∧ ∃ i, e = [.idx i] := he.imp id fun ⟨i, n, j, h1, _, h2⟩ => ⟨by rw [h1]; rfl, _, h2⟩
+  unfold Cx.hits at hh
+  rcases hone with hone | hone
+  · have hx : c.exact l.loc = true := by cases h : l.loc <;> rw [h] at hone <;> simp_all [One, Cx.exact]
+    have hl := hl hone; have hq := hq (by rw [← eloc]; exact hone)
+    have hmeet : meets l.way q.way = true := meets_und hu hl hq
+    have hdrop : m ∈ insides (l.way.drop q.way.length) := by
+      -- The rest of the way is in both.
+      have hlen : k1.length = q.way.length := by
+        obtain ⟨k2, h1, h2⟩ := und_split hu
+        rw [along_len hq, ← h2]; rw [hk1] at h1; rw [List.append_cancel_right h1]
+      rw [← hlen]
+      by_cases hr : k1.length ≤ k.way.length
+      · obtain ⟨r0, h0⟩ : ∃ r0, k.way = k1 ++ r0 := ⟨k.way.drop k1.length, by
+          have := congrArg (List.take k1.length) hk1
+          rw [List.take_append_of_le_length hr, List.take_left] at this
+          exact (List.take_append_drop k1.length k.way).symm.trans (by rw [this])⟩
+        have h9 : r = r0 ++ e := by rw [h0, List.append_assoc] at hk1; exact (List.append_cancel_left hk1).symm
+        rw [h0] at hl
+        rw [h9] at hm
+        exact along_marks (along_drop hl ht) hb m hm
+      · -- It ends in the element itself: nothing is left of the way.
+        have : r = [] := by
+          have := congrArg List.length hk1
+          rcases hb with rfl | ⟨_, i, rfl⟩ <;> simp at this <;> exact List.eq_nil_of_length_eq_zero (by omega)
+        subst this; simp [marksOf] at hm
+    have ht2 : l.loc ≠ .text := by rw [eloc]; exact htx
+    have hr2 : l.loc ≠ .raw := by intro h; rw [h] at hone; exact hone
+    rw [← eloc] at hh
+    simp only [bne_self_eq_false, Bool.false_or, Bool.or_eq_true, beq_iff_eq, ht2, hr2, or_self, ite_false, hx, hmeet, Bool.not_true, Bool.and_false, ite_true, List.any_eq_true, Bool.false_eq_true] at hh
+    split at hh
+    · simp at hh
+    · split at hh
+      · simp at hh
+      · rename_i h; exact h ⟨m, hdrop, by simpa using hin⟩
+  · have hx : c.exact l.loc = false := by rw [hone]; rfl
+    have h5 := hn hone e he k1 r hk1 tw ht m hm
+    have ht2 : l.loc ≠ .text := by rw [hone]; simp
+    have hr2 : l.loc ≠ .raw := by rw [hone]; simp
+    rw [← eloc] at hh
+    simp only [bne_self_eq_false, Bool.false_or, Bool.or_eq_true, beq_iff_eq, ht2, hr2, or_self, ite_false, hx, Bool.false_and, List.any_eq_true, Bool.false_eq_true] at hh
+    split at hh
+    · simp at hh
+    · split at hh
+      · simp at hh
+      · rename_i h; exact h ⟨m, h5, by simpa using hin⟩
 end Ku.Cover
