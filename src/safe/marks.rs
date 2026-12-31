@@ -8,7 +8,7 @@
 use super::calls::Past;
 use super::origin::{Got, Has, May, Of, Origin, State};
 use super::trace::{Do, Ev, Part, Place, Root, Step};
-use super::types::{givers, has_mark, lent_mark, mark, room, sets_marks};
+use super::types::{givers, has_mark, leads_to_arena, lent_mark, mark, room, sets_marks};
 use super::views::{Goes, View};
 use crate::ir::V;
 use crate::moves::{inside_of, parts_of};
@@ -173,7 +173,11 @@ impl View<'_, '_> {
             for m in run.args.iter().copied().filter(|a| sets_marks(self.o.f.cx, &self.o.t.types[*a])).chain(r) {
                 let m = made.entry(m).or_default();
                 m.by.insert(run.site);
-                m.lent.extend(run.args.iter().filter_map(|a| self.global(*a)))
+                for a in &run.args {
+                    let (lent, any) = self.arenas(*a);
+                    m.lent.extend(lent);
+                    m.any |= any
+                }
             }
         }
         // Only what may have a mark, or lead to one, passes it on.
@@ -198,10 +202,36 @@ impl View<'_, '_> {
         let x = &self.o.f.vars[v];
         x.param || x.level != self.o.level
     }
-    /// The global variable that this value on its way was made to lead to.
-    fn global(&self, a: V) -> Option<usize> {
-        let parts = self.o.t.evs.iter().filter_map(|e| if let Do::Def(t, parts) = &e.what && *t == a { Some(parts) } else { None }).flatten();
-        parts.filter_map(|p| if let Part::Lend(Place { root: Root::Global(g), .. }, _) = p { Some(*g) } else { None }).next()
+    /// The global variables that this may lead to, and whether an arena from outside of the function is among it.
+    fn arenas(&self, a: V) -> (BTreeSet<usize>, bool) {
+        let (mut out, mut any, mut seen, mut todo) = (BTreeSet::new(), false, BTreeSet::new(), vec![a]);
+        while let Some(v) = todo.pop() {
+            if !seen.insert(v) {
+                continue;
+            }
+            any |= self.o.f.vars.get(v).is_some() && self.outside(v) && leads_to_arena(self.o.f.cx, &self.o.t.types[v]);
+            for e in &self.o.t.evs {
+                let part = |p: &Part| match p {
+                    Part::Take(p) | Part::Lend(p, _) | Part::Uses(p, _) => Some(p.root),
+                    Part::Code(_) | Part::New => None,
+                };
+                let from: Vec<Root> = match &e.what {
+                    Do::Def(t, parts) if *t == v => parts.iter().filter_map(part).collect(),
+                    Do::Open(_, names, _) => names.iter().filter(|n| n.0 == v).filter_map(|n| part(&n.1)).collect(),
+                    Do::Put(p, t) | Do::Swap(_, p, t) | Do::Fill(p, t) if p.root == Root::Var(v) => vec![Root::Var(*t)],
+                    Do::Call(r, _, args) if *r == v => args.iter().map(|a| Root::Var(a.0)).collect(),
+                    _ => vec![],
+                };
+                for r in from {
+                    match r {
+                        Root::Var(v) => todo.push(v),
+                        Root::Global(g) => _ = out.insert(g),
+                        _ => (),
+                    }
+                }
+            }
+        }
+        (out, any)
     }
     /// The variable that a mark on its way was in.
     fn named(&self, m: V) -> V {

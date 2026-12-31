@@ -69,6 +69,15 @@ pub(crate) fn sets_marks(cx: &Cx, t: &Ty) -> bool {
 pub(crate) fn puts(cx: &Cx, t: &Ty) -> bool {
     reaches(cx, t, |cx, t| views(cx, t) || shares(cx, t))
 }
+/// Whether this is something that nodes are made of, or leads to one: what the functions are lent that give memory.
+pub(crate) fn leads_to_arena(cx: &Cx, t: &Ty) -> bool {
+    let is = |t: &Ty| cx.structs.iter().filter_map(|s| s.room.filter(|_| s.own)).any(|f| matches!(cx.sigs[f].params.first(), Some(Ty::Lent(a, _)) if **a == *t));
+    is(t) || match t {
+        Ty::Lent(t, _) | Ty::Slice(t, _) => leads_to_arena(cx, t),
+        Ty::Clo(_) => true,
+        _ => inside(cx, t).iter().any(|t| leads_to_arena(cx, t)),
+    }
+}
 /// The functions that arenas are named by: who gives the memory that goes with a mark, and who takes it back.
 pub(crate) fn rooms(cx: &Cx) -> BTreeSet<usize> {
     cx.structs.iter().filter(|s| s.own && s.room.is_some()).flat_map(|s| [s.room, s.drop]).flatten().collect()

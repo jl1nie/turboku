@@ -486,3 +486,186 @@ fn main() { var x = new Node(0, None)
  m = mark()
  for i in 0..3 { x = new Node(x.v + 1, Some(x)) }
  print("{x.v}") }
+# 28.10 どのアリーナの印かは、アリーナを構造体や組に入れて渡しても、関数から返しても分かる
+! 22 borrow
+use arena
+struct N { v: u16 } new unsafe tree
+struct M { v: u16 } new unsafe tree2
+struct R { a: &mut arena.Arena, n: u8 }
+var room: [300]u8
+var room2: [300]u8
+var trees: arena.Arena
+var trees2: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn tree2(n: usize) -> *u8 { return arena.take(&mut trees2, n) }
+fn of(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn ofr(r: R) -> arena.Mark { return of(r.a) }
+fn oft(r: (&mut arena.Arena, u8)) -> arena.Mark { let (a, _) = r
+ return of(a) }
+fn same(a: &mut arena.Arena) -> &mut arena.Arena { return a }
+fn ask(f: &fn() -> arena.Mark) -> arena.Mark { return f() }
+fn ofs(a: []mut arena.Arena) -> arena.Mark { return of(&mut a[0]) }
+var two: [2]arena.Arena
+fn main() { trees = unsafe { arena.new(&mut room) }
+ trees2 = unsafe { arena.new(&mut room2) }
+ let m = ofr(R(&mut trees, 1))
+ let n = new N(5)
+ arena.back(m)
+ let z = new N(7)
+ print("{n.v}") }
+! 22 borrow
+use arena
+struct N { v: u16 } new unsafe tree
+struct M { v: u16 } new unsafe tree2
+struct R { a: &mut arena.Arena, n: u8 }
+var room: [300]u8
+var room2: [300]u8
+var trees: arena.Arena
+var trees2: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn tree2(n: usize) -> *u8 { return arena.take(&mut trees2, n) }
+fn of(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn ofr(r: R) -> arena.Mark { return of(r.a) }
+fn oft(r: (&mut arena.Arena, u8)) -> arena.Mark { let (a, _) = r
+ return of(a) }
+fn same(a: &mut arena.Arena) -> &mut arena.Arena { return a }
+fn ask(f: &fn() -> arena.Mark) -> arena.Mark { return f() }
+fn ofs(a: []mut arena.Arena) -> arena.Mark { return of(&mut a[0]) }
+var two: [2]arena.Arena
+fn main() { trees = unsafe { arena.new(&mut room) }
+ trees2 = unsafe { arena.new(&mut room2) }
+ let m = oft((&mut trees, 1))
+ let n = new N(5)
+ arena.back(m)
+ let z = new N(7)
+ print("{n.v}") }
+! 22 borrow
+use arena
+struct N { v: u16 } new unsafe tree
+struct M { v: u16 } new unsafe tree2
+struct R { a: &mut arena.Arena, n: u8 }
+var room: [300]u8
+var room2: [300]u8
+var trees: arena.Arena
+var trees2: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn tree2(n: usize) -> *u8 { return arena.take(&mut trees2, n) }
+fn of(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn ofr(r: R) -> arena.Mark { return of(r.a) }
+fn oft(r: (&mut arena.Arena, u8)) -> arena.Mark { let (a, _) = r
+ return of(a) }
+fn same(a: &mut arena.Arena) -> &mut arena.Arena { return a }
+fn ask(f: &fn() -> arena.Mark) -> arena.Mark { return f() }
+fn ofs(a: []mut arena.Arena) -> arena.Mark { return of(&mut a[0]) }
+var two: [2]arena.Arena
+fn main() { trees = unsafe { arena.new(&mut room) }
+ trees2 = unsafe { arena.new(&mut room2) }
+ let m = of(same(&mut trees))
+ let n = new N(5)
+ arena.back(m)
+ let z = new N(7)
+ print("{n.v}") }
+! 22 borrow
+use arena
+struct N { v: u16 } new unsafe tree
+struct M { v: u16 } new unsafe tree2
+struct R { a: &mut arena.Arena, n: u8 }
+var room: [300]u8
+var room2: [300]u8
+var trees: arena.Arena
+var trees2: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn tree2(n: usize) -> *u8 { return arena.take(&mut trees2, n) }
+fn of(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn ofr(r: R) -> arena.Mark { return of(r.a) }
+fn oft(r: (&mut arena.Arena, u8)) -> arena.Mark { let (a, _) = r
+ return of(a) }
+fn same(a: &mut arena.Arena) -> &mut arena.Arena { return a }
+fn ask(f: &fn() -> arena.Mark) -> arena.Mark { return f() }
+fn ofs(a: []mut arena.Arena) -> arena.Mark { return of(&mut a[0]) }
+var two: [2]arena.Arena
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let r = R(&mut trees, 1)
+ let m = ofr(r)
+ let n = new N(5)
+ arena.back(m)
+ let z = new N(7)
+ print("{n.v}") }
+! 21 borrow
+use arena
+struct N { v: u16 } new unsafe tree
+struct M { v: u16 } new unsafe tree2
+struct R { a: &mut arena.Arena, n: u8 }
+var room: [300]u8
+var room2: [300]u8
+var trees: arena.Arena
+var trees2: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn tree2(n: usize) -> *u8 { return arena.take(&mut trees2, n) }
+fn of(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn ofr(r: R) -> arena.Mark { return of(r.a) }
+fn oft(r: (&mut arena.Arena, u8)) -> arena.Mark { let (a, _) = r
+ return of(a) }
+fn same(a: &mut arena.Arena) -> &mut arena.Arena { return a }
+fn ask(f: &fn() -> arena.Mark) -> arena.Mark { return f() }
+fn ofs(a: []mut arena.Arena) -> arena.Mark { return of(&mut a[0]) }
+var two: [2]arena.Arena
+fn p(r: R) { 
+ let m = ofr(r)
+ let n = new N(5)
+ arena.back(m)
+ let z = new N(7)
+ print("{n.v}") }
+fn main() { }
+= 5
+use arena
+struct N { v: u16 } new unsafe tree
+struct M { v: u16 } new unsafe tree2
+struct R { a: &mut arena.Arena, n: u8 }
+var room: [300]u8
+var room2: [300]u8
+var trees: arena.Arena
+var trees2: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn tree2(n: usize) -> *u8 { return arena.take(&mut trees2, n) }
+fn of(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn ofr(r: R) -> arena.Mark { return of(r.a) }
+fn oft(r: (&mut arena.Arena, u8)) -> arena.Mark { let (a, _) = r
+ return of(a) }
+fn same(a: &mut arena.Arena) -> &mut arena.Arena { return a }
+fn ask(f: &fn() -> arena.Mark) -> arena.Mark { return f() }
+fn ofs(a: []mut arena.Arena) -> arena.Mark { return of(&mut a[0]) }
+var two: [2]arena.Arena
+fn main() { trees = unsafe { arena.new(&mut room) }
+ trees2 = unsafe { arena.new(&mut room2) }
+ let m = ofr(R(&mut trees, 1))
+ let n = new M(5)
+ arena.back(m)
+ let z = new N(7)
+ print("{n.v}") }
+= 5
+use arena
+struct N { v: u16 } new unsafe tree
+struct M { v: u16 } new unsafe tree2
+struct R { a: &mut arena.Arena, n: u8 }
+var room: [300]u8
+var room2: [300]u8
+var trees: arena.Arena
+var trees2: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn tree2(n: usize) -> *u8 { return arena.take(&mut trees2, n) }
+fn of(a: &mut arena.Arena) -> arena.Mark { return unsafe { arena.mark(a) } }
+fn ofr(r: R) -> arena.Mark { return of(r.a) }
+fn oft(r: (&mut arena.Arena, u8)) -> arena.Mark { let (a, _) = r
+ return of(a) }
+fn same(a: &mut arena.Arena) -> &mut arena.Arena { return a }
+fn ask(f: &fn() -> arena.Mark) -> arena.Mark { return f() }
+fn ofs(a: []mut arena.Arena) -> arena.Mark { return of(&mut a[0]) }
+var two: [2]arena.Arena
+fn main() { trees = unsafe { arena.new(&mut room) }
+ trees2 = unsafe { arena.new(&mut room2) }
+ let m = of(same(&mut trees))
+ let n = new M(5)
+ arena.back(m)
+ let z = new N(7)
+ print("{n.v}") }
