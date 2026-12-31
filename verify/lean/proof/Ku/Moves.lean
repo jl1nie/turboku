@@ -17,7 +17,7 @@ theorem LessV.val (h : LessV v v') (hv : Val' g ρ st x v) : Val' g ρ st x v' :
     · exact hv.full e
     · cases e
   · rcases h3 with h3 | ⟨w, h3⟩ <;> rw [h3] at e
-    · exact hv.good e
+    · rw [h1]; exact hv.good e
     · rcases e with e | e <;> cases e
 structure Less (f f' : Fact) : Prop where
   size : f'.vs.size = f.vs.size
@@ -34,10 +34,17 @@ theorem Less.cov (h : Less f f') (hc : Cov g ρ st f) : Cov g ρ st f' := by
   · rcases (h.vs x).2.2 with h3 | ⟨w, h3⟩ <;> rw [h3] at e
     · exact hc.there x e
     · cases e
-  · rcases hc.outs x d v hl r hr with h1 | ⟨u, hu, l, hl, ht⟩
-    · exact .inl h1
-    · obtain ⟨u', hu', h3⟩ := h.outs _ _ hu
-      exact .inr ⟨u', hu', l, by rw [h3.1]; exact hl, ht⟩
+  · obtain ⟨a, h1, h2, h3⟩ := hc.outs x d v hl r hr
+    have w1 : a = loan (.out x (min (d + 1) 3)) true ∨ ∃ u, (Loc.out x d, u) ∈ f'.outs ∧ a ∈ u.loans := by
+      rcases h1 with h1 | ⟨u, hu, ha⟩
+      · exact .inl h1
+      · obtain ⟨u', hu', h3⟩ := h.outs _ _ hu
+        exact .inr ⟨u', hu', by rw [h3.1]; exact ha⟩
+    refine ⟨a, w1, h2, fun q1 q2 q3 q4 => h3 q1 (by rw [← r1]; exact q2) (by rw [← r2, ← r3]; exact q3) fun u w hu hw => ?_⟩
+    obtain ⟨u', hu', h3⟩ := h.outs _ _ hu
+    rcases h3.2.2 with e | ⟨w', e⟩
+    · exact q4 u' w hu' (e.trans hw)
+    · exact q4 u' w' hu' e
   · rcases h.asked with e | e <;> rw [e]
     · exact hc.asked
     · trivial
@@ -64,10 +71,19 @@ theorem less_read {c : Cx} : Less f (c.actOn now a .read by_ busy f) := by
   · exact less_refl
   · refine ⟨by simp, fun x => ?_, fun l u h => ⟨u, h, LessV.refl⟩, rfl, fun _ h => h, ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, .inl rfl⟩
     exact getD_mapIdx (fun _ => less_left) (fun _ _ => less_left) x
-theorem tri_told {F : Fact → Prop} : Tri c (fun w => F w.f) (told a how) fun _ w => F w.f := by
+/-- What is changed is told, unless it is of this call alone. -/
+def Told (c : Cx) (a : Loan) (how : Hit) : Prop := how = .read ∨ mineB c a.loc = true ∨ cloB c a.loc = true ∨
+  (a.loc, if c.exact a.loc then a.way else [], match how with | .turn es => es | _ => []) ∈ c.said.writes
+theorem tri_told' {F : W → Prop} (hF : ∀ w s, F w → F { w with sum := s }) : Tri c F (told a how) fun _ w => F w ∧ Told c a how := by
   unfold told
-  refine by_mine fun _ => by_ofClo fun _ => by_read ?_
-  exact tri_ite (fun _ => tri_pure fun _ h => h) fun _ => tri_tell fun _ h => h
+  refine by_mineB (by_cloB (by_read (tri_ite (fun h => tri_pure fun _ hw => ⟨hw, ?_⟩) fun _ => ?_)))
+  · simp only [Bool.or_eq_true, beq_iff_eq] at h
+    rcases h with (h | h) | h
+    · exact .inl h
+    · exact .inr (.inl h)
+    · exact .inr (.inr (.inl h))
+  · exact tri_tell (fun s => ⟨fun _ h => h, fun _ h => h, fun _ h => mem_un.mpr (.inl h), fun _ h => h⟩) fun w h hu => ⟨hF _ _ h, .inr (.inr (.inr (hu.writes _ (mem_un.mpr (.inr (List.mem_singleton.mpr rfl))))))⟩
+theorem tri_told {F : Fact → Prop} : Tri c (fun w => F w.f) (told a how) fun _ w => F w.f := (tri_told' (F := fun w => F w.f) fun _ _ h => h).post fun _ _ h => h.1
 theorem tri_holders {P : W → Prop} : Tri c P (holders a how) fun _ w => P w := by
   unfold holders
   refine by_read ?_
@@ -121,7 +137,7 @@ theorem tri_there (hb : Tab c g ρ st) (ht : Typ c g ρ st) (hr : Rooted g ρ p.
     | nil =>
       refine tri_bind (Q := fun r w => w.f = f ∧ r.at_ = [{ loc := .var x, w := true }]) ?_ fun r => ?_
       · unfold find
-        exact by_seq begun_f fun _ => by_read (by_pure (by_seq forM_touch fun _ => tri_pure fun _ h => ⟨h, rfl⟩))
+        exact by_seq begun_f fun _ => by_read (by_pure (by_seq (forM_touch.post fun _ _ h => h.1) fun _ => tri_pure fun _ h => ⟨h, rfl⟩))
       · refine tri_pull' (P := fun w => w.f = f) (rest r).no fun e => ?_
         rw [e]
         exact tri_bind (Q := fun _ _ => False) (tri_bind (Q := fun _ _ => False) (tri_bind (Q := fun _ _ => False) no fun _ => (tri_act_read hF).no) fun _ => tri_pure fun _ h => h) fun _ => tri_pure fun _ h => h.elim

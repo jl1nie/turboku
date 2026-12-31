@@ -1,4 +1,4 @@
-import Ku.Fits
+import Ku.Ways
 /-! # What lies in memory stays of its type
 
 `Fits S true`: as `Fits S false`, but something may have been taken out of it. No step of the machine that comes out right puts anything where it does not
@@ -168,11 +168,6 @@ def Adr (S : World) (T : Objs) (a : Base.At) (t : Ty) (bare : Bool) : Prop := a.
 theorem mem_read (h : Mem S T st) (hr : st.read a = .ok v) (ht : tyAt S.D (T a.o).ty a.way = some t) : Fit_ S T v t := by
   obtain ⟨b, h1, _, h3⟩ := read_get hr
   exact get_weak (h.fits _ _ h1) ht h3
-theorem Got.bind_ok {m : Got α} {f : α → Got β} (h : m.bind f = .ok b) : ∃ a, m = .ok a ∧ f a = .ok b := by
-  cases m with
-  | ok a => exact ⟨a, rfl, h⟩
-  | bad => simp [Got.bind] at h
-  | stop => simp [Got.bind] at h
 theorem coin_ok {f m : Nat} {a : Base.At} (h : (if m = 0 then .stop else st.coin.2.at_ ρ more { a with way := a.way ++ [.idx (f + st.coin.1 % m)], s := .none } r) = .ok x) :
     m ≠ 0 ∧ ∃ k st1, Same st st1 ∧ st1.at_ ρ more { a with way := a.way ++ [.idx k], s := .none } r = .ok x := by
   split at h

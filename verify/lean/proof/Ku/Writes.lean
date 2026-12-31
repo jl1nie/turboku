@@ -366,10 +366,6 @@ theorem write_has {v x : Val} {t : Ty} (hv : Fit_ S T v t) (hs : v.set w x = .ok
         | code => cases s <;> simp [Val.set] at hs
         | mark => cases s <;> simp [Val.set] at hs
 /-! ## What another value may turn into something else -/
-/-- What this way goes through that may be something else then: variants, by the enum, and lists of more than numbers. -/
-def marksOf (D : Defs) : Ty → List Sel → List Nat
-  | _, [] => []
-  | t, s :: k => (match t, s with | .enum i _, .in_ .. => [i] | .list _ u, .idx _ => if D.numbers Defs.deep u then [] else [CELLS] | _, _ => []) ++ match tySel D t s with | some u => marksOf D u k | none => []
 theorem sel_inside {D : Defs} (h : tySel D t s = some u) : u ∈ D.inside t := by
   cases t <;> cases s <;> simp only [tySel] at h <;> try simp at h
   · subst h; simp [Defs.inside]
@@ -556,64 +552,7 @@ theorem meets_und (hu : Und w (k ++ e) r) (hl : Along D b t l k) (ha : Along D f
           obtain ⟨g1, u', _, g2⟩ := hl
           cases hu with
           | cons hp hu => exact stp_pos g1 h1 hp.symm (ih hu g2 h2)
-theorem along_drop (h : Along D b t l (k1 ++ r)) (ht : tyAt D t k1 = some u) : Along D b u (l.drop k1.length) r := by
-  induction k1 generalizing t l with
-  | nil => simp only [tyAt, Option.some.injEq] at ht; subst ht; exact h
-  | cons s k1 ih =>
-    cases l with
-    | nil => simp [Along] at h
-    | cons x l =>
-      obtain ⟨_, u', h1, h2⟩ := h
-      simp only [tyAt, h1, Option.bind] at ht
-      exact ih h2 ht
-theorem along_len (h : Along D false t a w) : a.length = w.length := by
-  induction w generalizing t a with
-  | nil => simp only [Along, endOf] at h; rw [h]; cases t <;> simp
-  | cons s w ih =>
-    cases a with
-    | nil => simp [Along] at h
-    | cons x a => obtain ⟨_, _, _, h⟩ := h; simp [ih h]
-/-- The way of the judge tells all that may be something else. -/
-theorem along_marks (h : Along D b t l r) (hi : e = [] ∨ b = true ∧ ∃ i, e = [.idx i]) : ∀ m ∈ marksOf D t (r ++ e), m ∈ insides l := by
-  induction r generalizing t l with
-  | nil =>
-    rcases hi with rfl | ⟨rfl, i, rfl⟩
-    · simp [marksOf]
-    · intro m hm
-      simp only [Along] at h
-      cases t <;> simp [marksOf, tySel] at hm
-      · rename_i n t
-        by_cases hn : D.numbers Defs.deep t = true
-        · simp [hn] at hm
-        · simp only [endOf, hn, Bool.not_false, Bool.and_self, ite_true, Bool.true_and, Bool.not_eq_true'] at h hm
-          simp at hm h; subst h hm; simp [insides]
-      all_goals (try (split at hm <;> simp [marksOf] at hm))
-  | cons s r ih =>
-    cases l with
-    | nil => simp [Along] at h
-    | cons x l =>
-      obtain ⟨h1, u, h2, h3⟩ := h
-      intro m hm
-      simp only [List.cons_append, marksOf, h2, List.mem_append] at hm
-      have tail : ∀ {z}, z ∈ insides l → z ∈ insides (x :: l) := fun hz => by
-        unfold insides at hz ⊢; rw [List.filterMap_cons]; split
-        · exact hz
-        · exact List.mem_cons_of_mem _ hz
-      rcases hm with hm | hm
-      · cases t <;> cases s <;> simp only [List.not_mem_nil] at hm
-        · rename_i n t i
-          by_cases hn : D.numbers Defs.deep t = true
-          · simp [hn] at hm
-          · simp [hn] at hm; subst hm
-            have : x = .cell := by simpa [Stp, cellOf, hn] using h1
-            subst this; simp [insides]
-        · simp at hm; subst hm
-          cases x <;> simp [Stp] at h1
-          rw [h1.1]; simp [insides]
-      · exact tail (ih h3 m hm)
 /-! ## A reference behind a write -/
-/-- Where it leads by the types, also into what a slice shows. -/
-def Ext (k : Ref) (e : List Sel) : Prop := e = [] ∨ ∃ i n j, k.s = some (i, n) ∧ j < n ∧ e = [.idx (i + j)]
 def RefT (S : World) (T : Objs) (k : Ref) : Prop := ∀ e, Ext k e → ∃ t, tyAt S.D (T k.o).ty (k.way ++ e) = some t
 /-- If it leads into what is written, then nothing on the rest of its way may be something else then. -/
 def Safe (S : World) (T : Objs) (tw : Ty) (a : Base.At) (k : Ref) : Prop := k.o = a.o → ∀ e, Ext k e → ∀ k1 r, Und a.way (k.way ++ e) r → k.way ++ e = k1 ++ r →
@@ -659,61 +598,258 @@ theorem leads_write (hm : Mem S T st) (hw : st.write a x = .ok st') (hl : Lasts 
       exact calm_has q4 q5 hx q6 (calm_of (d := Defs.deep) q6 (hs e1 e he k1 r q1 q2 q3))
   exact leads_iff.mpr ⟨b', g1, hv, by simpa using key [] (.inl rfl) (by simpa using h3), fun i n e j hj => key _ (.inr ⟨i, n, j, e, hj, rfl⟩) (h4 i n e j hj)⟩
 /-! ## The judge says so -/
-/-- **No hit in one and the same thing: it is safe.** `hq`: said without what is excused. -/
-theorem safe_of_hits {c : Cx} {l q : Loan} (htx : q.loc ≠ .text) (ho : k.o = a.o → l.loc = q.loc) (hone : One l.loc ∨ l.loc = .node)
-    (hl : One l.loc → Along S.D k.s.isSome (T k.o).ty l.way k.way) (hq : One q.loc → Along S.D false (T a.o).ty q.way a.way)
-    (hn : l.loc = .node → ∀ e, Ext k e → ∀ k1 r, k.way ++ e = k1 ++ r → ∀ t, tyAt S.D (T k.o).ty k1 = some t → ∀ m ∈ marksOf S.D t r, m ∈ insides l.way)
-    (hh : c.hits q (.of (turns S.D tw)) quiet l = none) : Safe S T tw a k := by
-  intro eo e he k1 r hu hk1 ht m hm hin
-  have eloc := ho eo
-  -- What may be something else is asked for, whoever is excused.
-  have hne : turns S.D tw ≠ [] := by intro h; rw [h] at hin; simp at hin
-  have hof : Hit.of (turns S.D tw) = .turn (turns S.D tw) := by unfold Hit.of; cases h : turns S.D tw with | nil => exact absurd h hne | cons => rfl
-  rw [hof] at hh
-  have hb : e = [] ∨ k.s.isSome = true ∧ ∃ i, e = [.idx i] := he.imp id fun ⟨i, n, j, h1, _, h2⟩ => ⟨by rw [h1]; rfl, _, h2⟩
-  unfold Cx.hits at hh
-  rcases hone with hone | hone
-  · have hx : c.exact l.loc = true := by cases h : l.loc <;> rw [h] at hone <;> simp_all [One, Cx.exact]
-    have hl := hl hone; have hq := hq (by rw [← eloc]; exact hone)
-    have hmeet : meets l.way q.way = true := meets_und hu hl hq
-    have hdrop : m ∈ insides (l.way.drop q.way.length) := by
-      -- The rest of the way is in both.
-      have hlen : k1.length = q.way.length := by
-        obtain ⟨k2, h1, h2⟩ := und_split hu
-        rw [along_len hq, ← h2]; rw [hk1] at h1; rw [List.append_cancel_right h1]
-      rw [← hlen]
-      by_cases hr : k1.length ≤ k.way.length
-      · obtain ⟨r0, h0⟩ : ∃ r0, k.way = k1 ++ r0 := ⟨k.way.drop k1.length, by
-          have := congrArg (List.take k1.length) hk1
-          rw [List.take_append_of_le_length hr, List.take_left] at this
-          exact (List.take_append_drop k1.length k.way).symm.trans (by rw [this])⟩
-        have h9 : r = r0 ++ e := by rw [h0, List.append_assoc] at hk1; exact (List.append_cancel_left hk1).symm
-        rw [h0] at hl
-        rw [h9] at hm
-        exact along_marks (along_drop hl ht) hb m hm
-      · -- It ends in the element itself: nothing is left of the way.
-        have : r = [] := by
-          have := congrArg List.length hk1
-          rcases hb with rfl | ⟨_, i, rfl⟩ <;> simp at this <;> exact List.eq_nil_of_length_eq_zero (by omega)
-        subst this; simp [marksOf] at hm
-    have ht2 : l.loc ≠ .text := by rw [eloc]; exact htx
-    have hr2 : l.loc ≠ .raw := by intro h; rw [h] at hone; exact hone
-    rw [← eloc] at hh
-    simp only [bne_self_eq_false, Bool.false_or, Bool.or_eq_true, beq_iff_eq, ht2, hr2, or_self, ite_false, hx, hmeet, Bool.not_true, Bool.and_false, ite_true, List.any_eq_true, Bool.false_eq_true] at hh
-    split at hh
-    · simp at hh
-    · split at hh
-      · simp at hh
-      · rename_i h; exact h ⟨m, hdrop, by simpa using hin⟩
-  · have hx : c.exact l.loc = false := by rw [hone]; rfl
-    have h5 := hn hone e he k1 r hk1 tw ht m hm
-    have ht2 : l.loc ≠ .text := by rw [hone]; simp
-    have hr2 : l.loc ≠ .raw := by rw [hone]; simp
-    rw [← eloc] at hh
-    simp only [bne_self_eq_false, Bool.false_or, Bool.or_eq_true, beq_iff_eq, ht2, hr2, or_self, ite_false, hx, Bool.false_and, List.any_eq_true, Bool.false_eq_true] at hh
-    split at hh
-    · simp at hh
-    · split at hh
-      · simp at hh
-      · rename_i h; exact h ⟨m, h5, by simpa using hin⟩
+theorem und_cut (h : Und w (k1 ++ r) r) (hl : k1.length = w.length) : Und w (k1 ++ r') r' := by
+  induction w generalizing k1 with
+  | nil => have : k1 = [] := List.eq_nil_of_length_eq_zero (by simpa using hl)
+           subst this; exact .nil
+  | cons s w ih =>
+    cases k1 with
+    | nil => simp at hl
+    | cons z k1 => cases h with | cons h1 h2 => exact .cons h1 (ih h2 (by simpa using hl))
+theorem und_len (h : Und w k r) (hk : k = k1 ++ r) : k1.length = w.length := by
+  obtain ⟨k2, h1, h2⟩ := und_split h
+  rw [h1] at hk; rw [← h2, List.append_cancel_right hk]
+theorem und_app (h : Und (p ++ w) (p ++ k) r) : Und w k r := by
+  induction p with
+  | nil => exact h
+  | cons s p ih => cases h with | cons _ h => exact ih h
+theorem app_or {k1 r b s : List α} (h : k1 ++ r = b ++ s) : (∃ x, k1 = b ++ x ∧ s = x ++ r) ∨ ∃ x, b = k1 ++ x ∧ r = x ++ s := by
+  rcases List.append_eq_append_iff.mp h with ⟨x, h1, h2⟩ | ⟨x, h1, h2⟩
+  · exact .inr ⟨x, h1, h2⟩
+  · exact .inl ⟨x, h1, h2⟩
+/-- What may be something else behind `k1` lies on the way of the loan, or before that begins. -/
+theorem split_marks {D : Defs} {X : List Nat} (hf : k1 ++ r = B ++ rest) (hB : tyAt D t B = some tb) (hr : ∀ m ∈ marksOf D tb rest, m ∈ X) (hk : tyAt D t k1 = some tw)
+    (hm : m ∈ marksOf D tw r) : m ∈ X ∨ ∃ rb, B = k1 ++ rb ∧ m ∈ marksOf D tw rb := by
+  rcases app_or hf with ⟨x, h1, h2⟩ | ⟨x, h1, h2⟩
+  · left; apply hr
+    rw [h1, tyAt_app', hB] at hk; rw [h2, marks_app hk]; simp [hm]
+  · rw [h1, tyAt_app', hk] at hB; rw [h2, marks_app hB, List.mem_append] at hm
+    exact hm.elim (fun h => .inr ⟨x, h1, h⟩) fun h => .inl (hr _ h)
+/-- The way of `k`, and what a slice shows, behind `k1`. -/
+theorem way_split {k0 : Ref} (hw : way = k0.way ++ r0) (hs : k0.s.isSome = true → r0 = [] → b = true) (hsee : Sees D t k0 u) (hal : Along D b u l r0)
+    (he : e = [] ∨ b = true ∧ ∃ i, e = [.idx i]) (hf : way ++ e = k1 ++ r) (hk : tyAt D t k1 = some tw) (hm : m ∈ marksOf D tw r) :
+    m ∈ insides l ∨ ∃ e1 rb, (e1 = [] ∨ k0.s.isSome = true ∧ ∃ i, e1 = [.idx i]) ∧ k0.way ++ e1 = k1 ++ rb ∧ m ∈ marksOf D tw rb := by
+  obtain ⟨v, g1, g2⟩ := hsee
+  have hf' : k1 ++ r = k0.way ++ (r0 ++ e) := by rw [← hf, hw, List.append_assoc]
+  cases h : k0.s.isSome with
+  | false =>
+    rw [h] at g2; simp only [Bool.false_eq_true, ite_false] at g2; subst g2
+    exact (split_marks hf' g1 (along_marks hal he) hk hm).imp id fun ⟨rb, h1, h2⟩ => ⟨[], rb, .inl rfl, by simpa using h1, h2⟩
+  | true =>
+    rw [h] at g2; obtain ⟨u', g2, rfl⟩ := g2
+    have key : ∀ i rest, r0 ++ e = .idx i :: rest → (∀ m ∈ marksOf D u' rest, m ∈ insides l) → m ∈ insides l ∨ ∃ e1 rb, (e1 = [] ∨ true = true ∧ ∃ i, e1 = [.idx i]) ∧ k0.way ++ e1 = k1 ++ rb ∧ m ∈ marksOf D tw rb := by
+      intro i rest h1 h2
+      have g3 : tySel D v (.idx i) = some u' := by cases v <;> simp [tySel] at g2 ⊢ <;> exact g2
+      have g4 : tyAt D t (k0.way ++ [.idx i]) = some u' := by rw [tyAt_app', g1]; simp [tyAt, g3]
+      exact (split_marks (by rw [hf', h1]; simp) g4 h2 hk hm).imp id fun ⟨rb, h1, h2⟩ => ⟨[.idx i], rb, .inr ⟨rfl, i, rfl⟩, h1, h2⟩
+    cases r0 with
+    | nil =>
+      rcases he with rfl | ⟨_, i, rfl⟩
+      · exact .inr ⟨[], r, .inl rfl, by rw [hf']; rfl, hm⟩
+      · exact key i [] rfl (by simp [marksOf])
+    | cons z r0 =>
+      have hi : ∃ i, z = .idx i := by
+        cases hz : l with
+        | nil => rw [hz] at hal; simp [Along] at hal
+        | cons a rest => rw [hz] at hal; obtain ⟨q1, w', q2, q3⟩ := hal; cases z <;> simp [tySel] at q2; exact ⟨_, rfl⟩
+      obtain ⟨i, rfl⟩ := hi
+      exact key i (r0 ++ e) rfl fun m hm => along_marks hal he m (by simp [marksOf, tySel, hm])
+theorem sees_uniq {D : Defs} (h : Sees D t k u) (h' : Sees D t k u') : u = u' := by
+  obtain ⟨v, h1, h2⟩ := h; obtain ⟨v', h3, h4⟩ := h'
+  rw [h1] at h3; cases h3
+  cases e : k.s.isSome <;> rw [e] at h2 h4
+  · exact h2.trans h4.symm
+  · obtain ⟨x, h5, h6⟩ := h2; obtain ⟨y, h7, h8⟩ := h4; rw [h5] at h7; cases h7; exact h6.trans h8.symm
+/-- **No hit where both ways begin at the same place**: what may be something else then is not on the rest of the way. -/
+theorem exact_marks {D : Defs} (hl : Along D b t l rk) (hq : Along D false t q ra) (he : e = [] ∨ b = true ∧ ∃ i, e = [.idx i]) (hu : Und ra (rk ++ e) r) (hk : rk ++ e = k1 ++ r)
+    (ht : tyAt D t k1 = some tw) (hm : m ∈ marksOf D tw r) : meets l q = true ∧ m ∈ insides (l.drop q.length) := by
+  refine ⟨meets_und hu hl hq, ?_⟩
+  have hlen : k1.length = q.length := by rw [along_len hq]; exact und_len hu hk
+  rw [← hlen]
+  rcases app_or hk.symm with ⟨x, h1, h2⟩ | ⟨x, h1, h2⟩
+  · -- It ends in the element itself: nothing is left of the way.
+    rcases he with rfl | ⟨_, i, rfl⟩
+    · simp at h2; rw [h2.2] at hm; simp [marksOf] at hm
+    · cases x with
+      | nil =>
+        simp at h2 h1; subst h1 h2
+        have := along_drop (k1 := k1) (r := []) (by simpa using hl) ht
+        exact along_marks this (.inr ⟨by assumption, i, rfl⟩) m hm
+      | cons z x => simp at h2; rw [h2.2.2] at hm; simp [marksOf] at hm
+  · rw [h1] at hl; rw [h2] at hm
+    exact along_marks (along_drop hl ht) he m hm
+/-- What the judge has looked at if there was no hit. -/
+def NoHit (c : Cx) (l q : Loan) (es : List Nat) : Prop := ∀ m ∈ es, (c.exact l.loc = true → meets l.way q.way = true → m ∉ insides (l.way.drop q.way.length)) ∧ (c.exact l.loc = false → m ∉ insides l.way)
+theorem nohit_nil {c : Cx} {l q : Loan} (h : l.way = []) : NoHit c l q es := fun _ _ => ⟨fun _ _ => by rw [h]; simp [insides], fun _ => by rw [h]; simp [insides]⟩
+/-- What the judge has looked at if there was no hit. -/
+theorem no_hit {c : Cx} {l q : Loan} (h : c.hits q (.of es) quiet l = none) (e : l.loc = q.loc) (h1 : l.loc ≠ .text) (h2 : l.loc ≠ .raw) (hm : m ∈ es) :
+    (c.exact l.loc = true → meets l.way q.way = true → m ∉ insides (l.way.drop q.way.length)) ∧ (c.exact l.loc = false → m ∉ insides l.way) := by
+  have hof : Hit.of es = .turn es := by unfold Hit.of; cases es <;> first | rfl | simp at hm
+  rw [hof] at h; unfold Cx.hits at h
+  rw [e] at h h1 h2 ⊢
+  simp only [bne_self_eq_false, Bool.false_or, Bool.or_eq_true, beq_iff_eq, h1, h2, or_self, ite_false] at h
+  constructor
+  · intro hx hmeet hin
+    simp only [hx, hmeet, Bool.not_true, Bool.and_false, Bool.false_eq_true, ite_false, ite_true] at h
+    split at h
+    · simp at h
+    · split at h
+      · simp at h
+      · rename_i h3; exact h3 (List.any_eq_true.mpr ⟨m, hin, by simpa using hm⟩)
+  · intro hx hin
+    simp only [hx, Bool.false_and, Bool.false_eq_true, ite_false] at h
+    split at h
+    · simp at h
+    · split at h
+      · simp at h
+      · rename_i h3; exact h3 (List.any_eq_true.mpr ⟨m, hin, by simpa using hm⟩)
+/-- What nobody follows leads nowhere where something may turn into something else. -/
+theorem safe_plain (h : Plain S.D (T k.o).ty k) : Safe S T tw a k := by
+  intro _ e he k1 r _ h1 h2 m hm
+  have := h e (he.imp id fun ⟨i, n, j, h1, _, h2⟩ => ⟨by rw [h1]; rfl, _, h2⟩); rw [h1, marks_app h2, List.append_eq_nil_iff] at this
+  rw [this.2] at hm; simp at hm
+/-- A step from where it begins, for the type that is seen there. -/
+theorem sees_at {D : Defs} {t0 : Ty} (h : Sees D t0 k t) (ht : tyAt D t0 (k.way ++ w) = some u) (hs : k.s.isSome = true → ∃ i r, w = .idx i :: r) : tyAt D t w = some u := by
+  obtain ⟨v, h1, h2⟩ := h
+  rw [tyAt_app', h1] at ht; simp only [Option.bind] at ht
+  cases e : k.s.isSome with
+  | false => rw [e] at h2; simp only [Bool.false_eq_true, ite_false] at h2; rw [h2]; exact ht
+  | true =>
+    rw [e] at h2; obtain ⟨x, h2, rfl⟩ := h2
+    obtain ⟨i, r, rfl⟩ := hs e
+    have : tySel D v (.idx i) = some x := by cases v <;> simp [tySel] at h2 ⊢ <;> exact h2
+    simp only [tyAt, this, Option.bind] at ht
+    simpa [tyAt, tySel] using ht
+theorem along_idx {D : Defs} (h : Along D b (.arr n u) l (z :: r)) : ∃ i, z = .idx i := by
+  cases l with
+  | nil => simp [Along] at h
+  | cons a l => obtain ⟨_, w, h, _⟩ := h; cases z <;> simp [tySel] at h; exact ⟨_, rfl⟩
+theorem plain_from {r : Ref} (hw : k.way = r.way ++ r0) (hs : r.s.isSome = true → r0 = [] → k.s.isSome = true) (hsee : Sees D t r u) (hal : Along D k.s.isSome u l r0) (hi : insides l = [])
+    (hp : Plain D t r) : Plain D t k := by
+  intro e he
+  apply List.eq_nil_iff_forall_not_mem.mpr
+  intro m hm
+  rcases way_split (k1 := []) hw hs hsee hal he rfl rfl hm with h | ⟨e1, rb, h1, h2, h3⟩
+  · rw [hi] at h; simp at h
+  · simp only [List.nil_append] at h2; rw [← h2, hp e1 h1] at h3; simp at h3
+/-- What whoever called this function has seen to, for what is written here: `q` is where, and `es` what is something else then. Nobody
+can see that from in here, where a parameter may lead to what another one leads to. -/
+structure Apart (c : Cx) (g : Call) (ρ : Env) (q : Loan) (es : List Nat) : Prop where
+  /-- nobody else leads to the variables of this call -/
+  own : ∀ x k, g.mine x = true → From g ρ (.var x) k → ∀ l k', From g ρ l k' → k'.o = k.o → l = .var x
+  one : ∀ x d k k', c.exact (.out x d) = true → g.outs x d k → g.outs x d k' → k.way = k'.way ∧ k.s = k'.s ∧ d < 2
+  noin : ∀ x d m, g.firm x → (.out x d, m) ∉ g.inner
+  /-- what lies before where a parameter leads is no other variant then -/
+  base : mineOf g q.loc = false → ∀ a : Base.At, Way g ρ q false a.o a.way → ∀ x d k0, g.hot (.out x d) → g.outs x d k0 → k0.o = a.o → ¬(q.loc = .out x d ∧ c.exact q.loc = true) →
+    ∀ e k1 rb tw, (e = [] ∨ k0.s.isSome = true ∧ ∃ i, e = [.idx i]) → Und a.way (k0.way ++ e) rb → k0.way ++ e = k1 ++ rb → tyAt g.S.D (g.T k0.o).ty k1 = some tw → ∀ m ∈ marksOf g.S.D tw rb, m ∉ es
+  /-- by another name nobody here has a reference to something in it that may be something else then (`Sum.inner`) -/
+  other : mineOf g q.loc = false → ∀ a : Base.At, Way g ρ q false a.o a.way → ∀ l k, l.loc ≠ q.loc → mineOf g l.loc = false → g.hot l.loc → Tells g ρ l k → k.o = a.o →
+    ∀ e r, Ext k e → Und a.way (k.way ++ e) r → ∀ m ∈ insides l.way, m ∉ es
+/-- **What is still good for something behind a write leads to what is there behind it.** `hh`: the judge saw no hit. -/
+theorem tells_safe {c : Cx} {q l : Loan} (hA : Apart c g ρ q (turns g.S.D tw)) (ht : Tells g ρ l k) (hq : Way g ρ q false a.o a.way)
+    (hhot : g.hot l.loc ∨ Firm g k) (hh : l.loc = q.loc → l.loc ≠ .text → l.loc ≠ .raw → NoHit c l q (turns g.S.D tw)) : Safe g.S g.T tw a k := by
+  obtain ⟨⟨k0, t, r0, h1, h2, h3, h4, h5, h6⟩, i1, i2⟩ := ht
+  have hfull : Tells g ρ l k := ⟨⟨k0, t, r0, h1, h2, h3, h4, h5, h6⟩, i1, i2⟩
+  -- Where nobody follows.
+  rcases hhot.symm with hf | hhot
+  · exact safe_plain hf.2
+  by_cases hs : Still l.loc
+  · exact safe_plain (plain_from h3 h4 h5 h6 (i1 hs) (by rw [← h2]; exact (still_plain h1 hs).2))
+  have strict : (∃ x, l.loc = .var x) ∨ (∃ x d, l.loc = .out x d ∧ g.outs x d k0) ∨ Safe g.S g.T tw a k := by
+    cases e : l.loc <;> rw [e] at hs h1 <;> simp only [Still, not_true_eq_false] at hs
+    · exact .inl ⟨_, rfl⟩
+    · rcases h1 with h1 | ⟨h1, _, h7⟩
+      · exact .inr (.inl ⟨_, _, rfl, h1⟩)
+      · refine .inr (.inr (safe_plain (plain_from h3 h4 h5 h6 ?_ (by rw [← h2]; exact h7.2))))
+        apply List.eq_nil_iff_forall_not_mem.mpr; intro m hm
+        have := i2 (by rw [e]; rfl) m hm; rw [e] at this
+        exact hA.noin _ _ m h1 this
+    · exact h1.elim
+  have h1' := h1
+  obtain ⟨k0', t', ra, q1, q2, q3, q4, q5, q6⟩ := hq
+  have hq : Way g ρ q false a.o a.way := ⟨k0', t', ra, q1, q2, q3, q4, q5, q6⟩
+  by_cases heq : l.loc = q.loc
+  · have hh := hh heq
+    intro eo e he k1 r hu hk1 htw m hm hin
+    have hb : e = [] ∨ k.s.isSome = true ∧ ∃ i, e = [.idx i] := he.imp id fun ⟨i, n, j, h1, _, h2⟩ => ⟨by rw [h1]; rfl, _, h2⟩
+    have ht1 : l.loc ≠ .text := by intro e; rw [e] at hs; exact hs trivial
+    have ht2 : l.loc ≠ .raw := by intro e; rw [e] at h1; exact h1
+    have hno := hh ht1 ht2 m hin
+    cases hx : c.exact l.loc with
+    | true =>
+      -- Both begin at the same place.
+      have same : k0'.way = k0.way ∧ k0'.s = k0.s := by
+        rcases strict with ⟨x, e⟩ | ⟨x, d, e, h7⟩ | h7
+        · rw [e] at h1; rw [← heq, e] at q1; exact ⟨q1.2.1.trans h1.2.1.symm, q1.2.2.trans h1.2.2.symm⟩
+        · rw [← heq, e] at q1; rw [e] at hx
+          rcases q1 with q1 | ⟨_, q1, _⟩
+          · have := hA.one _ _ _ _ hx q1 h7; exact ⟨this.1, this.2.1⟩
+          · have := (hA.one _ _ _ _ hx h7 h7).2.2; omega
+        · exact absurd hin (h7 eo e he k1 r hu hk1 htw m hm)
+      rw [same.1] at q3
+      have hsee : t' = t := by
+        obtain ⟨v, g1, g2⟩ := q5; rw [same.1, ← eo] at g1; rw [same.2] at g2
+        exact sees_uniq ⟨v, g1, g2⟩ h5
+      subst hsee
+      rw [h3, List.append_assoc] at hu hk1; rw [q3] at hu
+      have hu' := und_app hu
+      have hk2 : ∃ k2, k1 = k0.way ++ k2 ∧ r0 ++ e = k2 ++ r := by
+        rcases app_or hk1.symm with h | ⟨x, h7, h8⟩
+        · exact h
+        · have := und_len hu hk1; have h9 := congrArg List.length h7; simp only [List.length_append] at this h9
+          have hx' : x = [] := List.eq_nil_of_length_eq_zero (by omega)
+          subst hx'; exact ⟨[], by simpa using h7.symm, by simpa using h8.symm⟩
+      obtain ⟨k2, h7, h8⟩ := hk2
+      have hlen := und_len hu' h8
+      have htw' : tyAt g.S.D t' k2 = some tw := by
+        refine sees_at h5 (by rw [← h7]; exact htw) fun hss => ?_
+        have hra : ra ≠ [] := by
+          intro e; have := q4 (by rw [same.2]; exact hss) e; simp at this
+        cases k2 with
+        | nil => simp at hlen; exact absurd (List.eq_nil_of_length_eq_zero (by omega)) hra
+        | cons z k2 =>
+          have harr : ∃ u, t' = .arr 0 u := by obtain ⟨v, _, g2⟩ := h5; rw [hss] at g2; obtain ⟨u, _, g2⟩ := g2; exact ⟨u, g2⟩
+          obtain ⟨u, rfl⟩ := harr
+          cases r0 with
+          | nil =>
+            rcases hb with rfl | ⟨_, i, rfl⟩
+            · simp at h8
+            · simp at h8; exact ⟨i, k2, by rw [h8.1]⟩
+          | cons z' r0 => simp at h8; obtain ⟨i, hi⟩ := along_idx h6; exact ⟨i, k2, by rw [← h8.1, hi]⟩
+      have := exact_marks h6 q6 hb hu' h8 htw' hm
+      exact hno.1 hx this.1 this.2
+    | false =>
+      rcases way_split h3 h4 h5 h6 hb hk1 htw hm with h7 | ⟨e1, rb, h7, h8, h9⟩
+      · exact hno.2 hx h7
+      · rcases strict with ⟨x, e⟩ | ⟨x, d, e, h10⟩ | h10
+        · rw [e] at hx; simp [Cx.exact] at hx
+        · refine hA.base (by rw [← heq, e]; rfl) a hq x d k0 (by rw [← e]; exact hhot) h10 (h2.trans eo) (by rw [← heq, hx]; simp) e1 k1 rb tw h7 ?_ h8 (by rw [h2]; exact htw) m h9 hin
+          rw [h8]; exact und_cut (hk1 ▸ hu) (und_len hu hk1)
+        · exact h10 eo e he k1 r hu hk1 htw m hm hin
+  · intro eo e he k1 r hu hk1 htw m hm hin
+    have hb : e = [] ∨ k.s.isSome = true ∧ ∃ i, e = [.idx i] := he.imp id fun ⟨i, n, j, h1, _, h2⟩ => ⟨by rw [h1]; rfl, _, h2⟩
+    have mq : mineOf g q.loc = false := by
+      cases e : q.loc <;> try rfl
+      rename_i x
+      rw [e] at q1
+      cases hm : g.mine x with
+      | false => simp [mineOf, hm]
+      | true => exact absurd ((hA.own x k0' hm q1 l.loc k0 h1 (by rw [h2, q2, eo])).trans e.symm) heq
+    have ml : mineOf g l.loc = false := by
+      cases e : l.loc <;> try rfl
+      rename_i x
+      rw [e] at h1
+      cases hm : g.mine x with
+      | false => simp [mineOf, hm]
+      | true => exact absurd (e.trans (hA.own x k0 hm h1 q.loc k0' q1 (by rw [h2, q2, eo])).symm) heq
+    rcases way_split h3 h4 h5 h6 hb hk1 htw hm with h7 | ⟨e1, rb, h7, h8, h9⟩
+    · exact hA.other mq a hq l k heq ml hhot hfull eo e r he hu m h7 hin
+    · rcases strict with ⟨x, e⟩ | ⟨x, d, e, h10⟩ | h10
+      · rw [e] at h1
+        rcases h7 with rfl | ⟨h7, _⟩
+        · rw [h1.2.1] at h8; have := (List.append_eq_nil_iff.mp h8.symm).2; rw [this] at h9; simp [marksOf] at h9
+        · rw [h1.2.2] at h7; simp at h7
+      · refine hA.base mq a hq x d k0 (by rw [← e]; exact hhot) h10 (h2.trans eo) (fun h => heq (e.trans h.1.symm)) e1 k1 rb tw h7 ?_ h8 (by rw [h2]; exact htw) m h9 hin
+        rw [h8]; exact und_cut (hk1 ▸ hu) (und_len hu hk1)
+      · exact h10 eo e he k1 r hu hk1 htw m hm hin
 end Ku.Cover

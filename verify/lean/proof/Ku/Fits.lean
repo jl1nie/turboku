@@ -162,6 +162,8 @@ theorem same_saw : Same st (st.saw a) := by unfold St.saw; repeat' split
 theorem Same.read (h : Same st st') : st'.read a = st.read a := by simp only [St.read, St.obj, h.objs]
 theorem Same.var (h : Same st st') : st'.var ρ x = st.var ρ x := by simp only [St.var, h.read]
 theorem Same.typed (h : Same st st') (ht : Typed S T st) : Typed S T st' := ⟨by rw [h.objs]; exact ht.fits, by rw [h.objs]; exact ht.node, by rw [h.objs]; exact ht.text⟩
+theorem Same.lies (h : Same st st') : Lies g ρ st' l v ↔ Lies g ρ st l v := by cases l <;> simp only [Lies, Is, h.objs]
+theorem Same.lies' (h : Same st st') : Lies' g ρ st' l v ↔ Lies' g ρ st l v := by simp only [Lies', h.lies]
 theorem Same.is (h : Same st st') : Is g ρ st' l o ↔ Is g ρ st l o := by cases l <;> simp only [Is, h.objs]
 theorem Same.reach {s1 s2 : St} (e : s2.objs = s1.objs) (hk : Reach s1 r k) : Reach s2 r k := by
   induction hk with
@@ -173,18 +175,17 @@ theorem Same.there (h : Same st st') : There st' r ↔ There st r := by
 /-- What the judge knows is so whatever is asked. -/
 theorem Same.cov (h : Same st st') (hc : Cov g ρ st f) : Cov g ρ st' f := by
   have hi : ∀ l o, Is g ρ st' l o ↔ Is g ρ st l o := fun l o => h.is
-  have hl : ∀ l v, Lies g ρ st' l v ↔ Lies g ρ st l v := by intro l v; simp only [Lies, hi, h.objs]
-  have ht : ∀ a r, Tells g ρ st' a r ↔ Tells g ρ st a r := by intro a r; simp only [Tells, hi]
+  have hl : ∀ l v, Lies g ρ st' l v ↔ Lies g ρ st l v := fun l v => h.lies
   have hr : ∀ r, There st' r ↔ There st r := fun r => h.there
   have ho : ∀ a s r, Of st' a s r ↔ Of st a s r := by intro a s r; simp only [Of, h.objs]
   have hn : ∀ r, OfNode st' r ↔ OfNode st r := by intro r; simp only [OfNode, h.objs]
   have hv : ∀ v a, Val' g ρ st v a → Val' g ρ st' v a := by
     intro v a hv
-    exact ⟨hv.empty, hv.full, by simp only [ht]; exact hv.loans, by simp only [hi]; exact hv.codes, by simp only [hr]; exact hv.good⟩
+    exact ⟨hv.empty, hv.full, hv.loans, by simp only [hi]; exact hv.codes, by simp only [hr]; exact hv.good⟩
   have hm : ∀ m a s, Mark' g ρ st m a s → Mark' g ρ st' m a s := by
     intro m a s hm
     exact ⟨by simp only [hi]; exact hm.arena, by simp only [hl, ho]; exact hm.young, by simp only [hl, hn]; exact hm.sure⟩
-  refine ⟨hc.size, by simp only [h.objs]; exact hc.there, fun x o b hx hb => hv _ _ (hc.vars x o b hx (by rw [← h.objs]; exact hb)), by simp only [hl, ht]; exact hc.outs, ?_, by simp only [hl, hn]; exact hc.made, by simp only [hl, ho, hi]; exact hc.classes, ?_, by simp only [hl, hr, hn]; exact hc.stale, ?_, by simp only [hi, h.last]; exact hc.last, ?_⟩
+  refine ⟨hc.size, by simp only [h.objs]; exact hc.there, fun x o b hx hb => hv _ _ (hc.vars x o b hx (by rw [← h.objs]; exact hb)), by simp only [hl, hr, hn]; exact hc.outs, ?_, by simp only [hl, hn]; exact hc.made, by simp only [hl, ho, hi]; exact hc.classes, ?_, by simp only [hl, hr, hn]; exact hc.stale, ?_, by simp only [hi, h.last]; exact hc.last, ?_⟩
   · intro l n v k a s e hv hk
     obtain ⟨m, h1, h2, h3⟩ := hc.marks l n v k a s e ((hl _ _).mp hv) hk
     exact ⟨m, h1, h2, hm _ _ _ h3⟩
@@ -414,7 +415,7 @@ theorem refs_ref (h : ¬(o = 0 ∧ w = [] ∧ s = some (0, 0))) : refs (.ref o w
   all_goals (rename_i e; cases e)
 /-- What a reference fits to is there: one thing, or some of an array or a list. -/
 theorem goes_to (ht : Typed S T st) (h : Here S T st a t false) (hs : stepTy S.D (t, false) .to = some (u, b)) :
-    ∃ v, st.read a = .ok v ∧ ((∃ since, (∀ ρ more l, st.at_ ρ more a (.to :: l) = st.at_ ρ more ⟨0, [], some (0, 0), since⟩ l) ∧ b = true) ∨ ∃ r, refs v = [r] ∧ (Leads st r → ∃ since, (∀ ρ more l, st.at_ ρ more a (.to :: l) = st.at_ ρ more ⟨r.o, r.way, r.s, since⟩ l) ∧ Here S T st ⟨r.o, r.way, r.s, since⟩ u b ∧
+    ∃ v, st.read a = .ok v ∧ ((∃ since, (∀ ρ more l, st.at_ ρ more a (.to :: l) = st.at_ ρ more ⟨0, [], some (0, 0), since⟩ l) ∧ b = true) ∨ ∃ r, refs v = [r] ∧ ((∃ t', t = .ref t') → (T r.o).node = true ∧ r.way = [] ∧ r.s = none) ∧ (Leads st r → ∃ since, (∀ ρ more l, st.at_ ρ more a (.to :: l) = st.at_ ρ more ⟨r.o, r.way, r.s, since⟩ l) ∧ Here S T st ⟨r.o, r.way, r.s, since⟩ u b ∧
       r.s.isSome = b ∧ ((T r.o).node = true ∧ r.way = [] ∧ (∃ t', t = .ref t') ∨ (∀ t', t ≠ .ref t') ∧ ((T r.o).text = true → u = .u8 ∧ Judge.Ty.mut_ t = false)))) := by
   obtain ⟨v, hr, h0, h1⟩ := h
   have hs' : a.s = none := by cases e : a.s <;> simp_all
@@ -430,12 +431,12 @@ theorem goes_to (ht : Typed S T st) (h : Here S T st a t false) (hs : stepTy S.D
   cases h1.2 with
   | @lent _ _ _ m' _ _ _ h2 h3 h4 =>
     simp only [stepTy, Option.some.injEq, Prod.mk.injEq] at hs; obtain ⟨rfl, rfl⟩ := hs
-    refine ⟨_, hr, .inr ⟨_, refs_ref (by simp), fun hh => ⟨_, fun ρ more l => by simp only [St.at_, hr, bind, Got.bind]; rfl, ?_⟩⟩⟩
+    refine ⟨_, hr, .inr ⟨_, refs_ref (by simp), by simp, fun hh => ⟨_, fun ρ more l => by simp only [St.at_, hr, bind, Got.bind]; rfl, ?_⟩⟩⟩
     obtain ⟨x, hx, hn, _⟩ := hh
     exact ⟨⟨x, hx, hn, h2, key _ _ _ _ _ _ hx hn h2⟩, rfl, .inr ⟨by simp, fun e => ⟨(h4 e).2, by cases m' <;> simp_all [Judge.Ty.mut_]⟩⟩⟩
   | shared _ h2 h3 =>
     simp only [stepTy, Option.some.injEq, Prod.mk.injEq] at hs; obtain ⟨rfl, rfl⟩ := hs
-    refine ⟨_, hr, .inr ⟨_, refs_ref (by simp), fun hh => ⟨_, fun ρ more l => by simp only [St.at_, hr, bind, Got.bind]; rfl, ?_⟩⟩⟩
+    refine ⟨_, hr, .inr ⟨_, refs_ref (by simp), fun _ => ⟨h3, rfl, rfl⟩, fun hh => ⟨_, fun ρ more l => by simp only [St.at_, hr, bind, Got.bind]; rfl, ?_⟩⟩⟩
     obtain ⟨x, hx, hn, _⟩ := hh
     have h4 : tyAt S.D (T _).ty [] = some _ := congrArg some h2
     exact ⟨⟨x, hx, hn, h4, key _ _ _ _ _ _ hx hn h4⟩, rfl, .inl ⟨h3, rfl, _, rfl⟩⟩
@@ -444,7 +445,7 @@ theorem goes_to (ht : Typed S T st) (h : Here S T st a t false) (hs : stepTy S.D
     by_cases hz : o1 = 0 ∧ w' = [] ∧ some s1 = some (0, 0)
     · obtain ⟨rfl, rfl, e⟩ := hz; cases e
       exact ⟨_, hr, .inl ⟨_, fun ρ more l => by simp only [St.at_, hr, bind, Got.bind]; rfl, rfl⟩⟩
-    refine ⟨_, hr, .inr ⟨_, refs_ref hz, fun hh => ⟨_, fun ρ more l => by simp only [St.at_, hr, bind, Got.bind]; rfl, ?_⟩⟩⟩
+    refine ⟨_, hr, .inr ⟨_, refs_ref hz, by simp, fun hh => ⟨_, fun ρ more l => by simp only [St.at_, hr, bind, Got.bind]; rfl, ?_⟩⟩⟩
     obtain ⟨x, hx, hn, hk⟩ := hh
     have htx : (T o1).text = true → t1 = Ty.u8 ∧ Judge.Ty.mut_ (.slice t1 m') = false := by
       intro e

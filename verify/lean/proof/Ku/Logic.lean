@@ -6,9 +6,22 @@ nothing was said until behind it, then `Q` holds behind it; and who said somethi
 namespace Ku.Cover
 set_option autoImplicit true
 open Ku.Base Ku.Judge
+/-- All that one says that it does is said by the other too. -/
+structure Up (s s' : Sum) : Prop where
+  touch : ∀ l ∈ s.touch, l ∈ s'.touch
+  inner : ∀ l ∈ s.inner, l ∈ s'.inner
+  writes : ∀ l ∈ s.writes, l ∈ s'.writes
+  stores : ∀ l ∈ s.stores, l ∈ s'.stores
+theorem Up.refl : Up s s := ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h⟩
+theorem Up.trans (h : Up a b) (k : Up b c) : Up a c := ⟨fun _ x => k.touch _ (h.touch _ x), fun _ x => k.inner _ (h.inner _ x), fun _ x => k.writes _ (h.writes _ x), fun _ x => k.stores _ (h.stores _ x)⟩
+/-- What the table says of this function. -/
+def _root_.Ku.Judge.Cx.said (c : Cx) : Sum := c.t.sums.getD c.me {}
+/-- So far nothing was said against it, and all that it does is in the table: that was made in rounds until nothing was new. -/
+def Ok (c : Cx) (w : W) : Prop := w.errs = [] ∧ Up w.sum c.said
+theorem ok_of {w w' : W} (h1 : w'.errs = [] → w.errs = []) (h2 : Up w.sum w'.sum) (h : Ok c w') : Ok c w := ⟨h1 h.1, h2.trans h.2⟩
 structure Tri (c : Cx) (P : W → Prop) (m : J α) (Q : α → W → Prop) : Prop where
-  mono : ∀ w, ((m c) w).2.errs = [] → w.errs = []
-  spec : ∀ w, P w → ((m c) w).2.errs = [] → Q ((m c) w).1 ((m c) w).2
+  mono : ∀ w, Ok c ((m c) w).2 → Ok c w
+  spec : ∀ w, P w → Ok c ((m c) w).2 → Q ((m c) w).1 ((m c) w).2
 theorem Tri.weak (h : Tri c P m Q) (h1 : ∀ w, P' w → P w) (h2 : ∀ a w, Q a w → Q' a w) : Tri c P' m Q' :=
   ⟨h.mono, fun w hp he => h2 _ _ (h.spec w (h1 w hp) he)⟩
 theorem Tri.post (h : Tri c P m Q) (h2 : ∀ a w, Q a w → Q' a w) : Tri c P m Q' := h.weak (fun _ h => h) h2
@@ -19,7 +32,7 @@ theorem tri_bind {m : J α} {f : α → J β} (h1 : Tri c P m Q) (h2 : ∀ a, Tr
   exact (h2 _).spec _ (h1.spec w hp ((h2 _).mono _ he)) he
 theorem tri_read : Tri c P (read : J Cx) (fun a w => a = c ∧ P w) := ⟨fun _ h => h, fun _ hp _ => ⟨rfl, hp⟩⟩
 theorem tri_get : Tri c P (get : J W) (fun a w => a = w ∧ P w) := ⟨fun _ h => h, fun _ hp _ => ⟨rfl, hp⟩⟩
-theorem tri_modify {f : W → W} (h0 : ∀ w, (f w).errs = [] → w.errs = []) (h : ∀ w, P w → Q () (f w)) : Tri c P (modify f : J Unit) Q :=
+theorem tri_modify {f : W → W} (h0 : ∀ w, Ok c (f w) → Ok c w) (h : ∀ w, P w → Q () (f w)) : Tri c P (modify f : J Unit) Q :=
   ⟨fun w he => h0 w he, fun w hp _ => h w hp⟩
 theorem un_nil [BEq α] {l k : List α} (h : un l k = []) : l = [] := by
   unfold un at h
@@ -35,7 +48,7 @@ theorem tri_err {s : String} : Tri c P (err s) Q := by
     intro w h
     have h1 := un_nil h
     rw [h1] at h; simp [un] at h
-  exact ⟨fun w he => absurd he (key w), fun w _ he => absurd he (key w)⟩
+  exact ⟨fun w he => absurd he.1 (key w), fun w _ he => absurd he.1 (key w)⟩
 theorem tri_ite {p : Prop} [Decidable p] {m k : J α} (h1 : p → Tri c P m Q) (h2 : ¬p → Tri c P k Q) : Tri c P (if p then m else k) Q := by
   split
   · exact h1 ‹_›
@@ -90,9 +103,9 @@ theorem by_look {m : J α} {k : α → J β} (hm : ∃ a, ∀ w, (m c) w = (a, w
 theorem by_seq {m : J α} {k : α → J β} (h1 : Tri c P m fun _ w => P w) (h2 : ∀ a, Tri c P (k a) Z) : Tri c P (m >>= k) Z := tri_bind h1 h2
 theorem by_pure {a : α} {k : α → J β} (h : Tri c P (k a) Z) : Tri c P (pure a >>= k) Z := ⟨h.mono, h.spec⟩
 /-- A thing that is so whenever we get here. -/
-theorem tri_have {p : Prop} {m : J α} (hm : ∀ w, ((m c) w).2.errs = [] → w.errs = []) (h1 : ∀ w, P w → p) (h2 : p → Tri c P m Q) : Tri c P m Q :=
+theorem tri_have {p : Prop} {m : J α} (hm : ∀ w, Ok c ((m c) w).2 → Ok c w) (h1 : ∀ w, P w → p) (h2 : p → Tri c P m Q) : Tri c P m Q :=
   ⟨hm, fun w hp he => (h2 (h1 w hp)).spec w hp he⟩
-theorem tri_const {p : Prop} {m : J α} (h : p → Tri c P m Q) (hm : ¬p → ∀ w, ((m c) w).2.errs = [] → w.errs = []) : Tri c (fun w => p ∧ P w) m Q := by
+theorem tri_const {p : Prop} {m : J α} (h : p → Tri c P m Q) (hm : ¬p → ∀ w, Ok c ((m c) w).2 → Ok c w) : Tri c (fun w => p ∧ P w) m Q := by
   by_cases hp : p
   · exact (h hp).pre fun _ h => h.2
   · exact ⟨hm hp, fun w hw => absurd hw.1 hp⟩
@@ -132,7 +145,9 @@ theorem tri_mapM {l : List α} {f : α → J β} {Z : α → β → Prop} (h : �
     · obtain ⟨b, hb, hz⟩ := h4.2 x hx; exact ⟨b, List.mem_cons_of_mem _ hb, hz⟩
 /-! ## The small steps -/
 theorem tri_upd {g : Fact → Fact} (h : ∀ w, P w → Q () { w with f := g w.f }) : Tri c P (Judge.upd g) Q := tri_modify (fun _ h => h) h
-theorem tri_tell {g : Sum → Sum} (h : ∀ w, P w → Q () { w with sum := g w.sum }) : Tri c P (Judge.tell g) Q := tri_modify (fun _ h => h) h
+/-- What is told is in the table. -/
+theorem tri_tell {g : Sum → Sum} (hg : ∀ s, Up s (g s)) (h : ∀ w, P w → Up (g w.sum) c.said → Q () { w with sum := g w.sum }) : Tri c P (Judge.tell g) Q :=
+  ⟨fun _ h => ⟨h.1, (hg _).trans h.2⟩, fun w hp he => h w hp he.2⟩
 theorem tri_ty : Tri c P (Judge.ty x) (fun t w => t = c.f.types.getD x .void ∧ P w) := ⟨fun _ h => h, fun _ hp _ => ⟨rfl, hp⟩⟩
 theorem tri_vf : Tri c P (Judge.vf x) (fun v w => v = w.f.vs.getD x {} ∧ P w) := ⟨fun _ h => h, fun _ hp _ => ⟨rfl, hp⟩⟩
 /-- **R1**: who gets past this has a value. -/
