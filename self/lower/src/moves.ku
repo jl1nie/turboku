@@ -385,6 +385,7 @@ var to: u8
 var flying: [32]u8
 var lent: [32]bool              // only its address, until the call
 var flight: u8
+var base: u8                    // where those of the statement at hand begin; the ones before are around it
 // Take: the value itself is wanted. Later: a `?` may come before it is where it goes.
 fn ex(e: ref fr.Node, take: bool, maybe: bool, later: bool) {
     mem.deep()
@@ -529,14 +530,16 @@ fn first(h: ref fr.St, maybe: bool) {
 fn inner(s: ref fr.St) {
     let n = flight
     byte(event.INNER)
-    for i in 0..n {
+    let b = base
+    for i in b..n {
         byte(flying[i])
         byte(u8(lent[i]))
     }
     byte(0)
-    flight = 0
+    base = n
     stmt(s, 0)
     byte(0)
+    base = b
     flight = n
 }
 fn now() {
@@ -546,7 +549,8 @@ fn now() {
     // A return in a closure does not leave the function.
     let n = flight
     let h = here
-    flight = 0
+    let b = base
+    base = n
     for i in start..from {
         if let Some(c) = queue[i] {
             byte(event.CLOSURE)
@@ -558,6 +562,7 @@ fn now() {
     here = h
     to = start
     from = start
+    base = b
     flight = n
 }
 fn starts() {
@@ -651,7 +656,7 @@ fn is_late(p: ref fr.St) { if let Point(&mut q) = p { q.late = true } }
 fn begins(i: fr.Set) {
     ex(i.b, !i.stays, false, false)
     now()
-    flight = 0
+    flight = base
     if room.kept(in_(i.a)).how & FILLED == 0 { note(event.BEGINS, in_(i.a)) }
     gets(i.a, i.b)
     if let Addr(p, _) = i.b && in_(p) != 0 {
@@ -676,7 +681,7 @@ fn changes(i: fr.Set, point: u16) {
         now()
         if !empty(i.b) { fills(i.a) }
     }
-    flight = 0
+    flight = base
 }
 fn loop_(s: ref fr.St) {
     let Loop(&mut l) = s else { return }
@@ -968,6 +973,7 @@ pub fn look(all: ref fr.Fun) -> bool {
     points = 0
     last_point = None
     flight = 0
+    base = 0
     from = 0
     to = 0
     loops = 0

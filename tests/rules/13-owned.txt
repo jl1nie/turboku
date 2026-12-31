@@ -697,3 +697,51 @@ fn go() {
 fn main() { go()
     print("x")
 }
+# 13.7 後の部分が ? で抜けることがあっても、前の部分で渡したものは使用中
+! 12 moved
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("d{n} ")
+}
+fn res() -> Result<u8, u8> { return Ok(1) }
+fn keep(f: F, n: u8) -> F { return f }
+fn two(f: F, n: u8, g: F) { }
+fn see(f: &F, n: u8, g: F) { }
+fn go() -> Result<u8, u8> {
+    let v = F(1)
+    print("x")
+    two(v, res()?, keep(v, res()?))
+    return Ok(0)
+}
+fn main() { let _ = go() }
+! 12 moved
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("d{n} ")
+}
+fn res() -> Result<u8, u8> { return Ok(1) }
+fn keep(f: F, n: u8) -> F { return f }
+fn two(f: F, n: u8, g: F) { }
+fn see(f: &F, n: u8, g: F) { }
+fn go() -> Result<u8, u8> {
+    let v = F(1)
+    print("x")
+    see(&v, res()?, keep(v, res()?))
+    return Ok(0)
+}
+fn main() { let _ = go() }
+= d2 d1 a
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("d{n} ")
+}
+own struct P { a: F, k: u8 } drop endp
+fn endp(p: P) { let P(_, _) = p }
+fn may(p: P) -> Result<P, F> { return Ok(p) }
+fn swap(x: &mut P, z: P) -> P { return replace(x, z) }
+fn go() -> Result<u8, F> {
+    var v = P(F(2), 1)
+    let w = swap(&v, may(P(F(1), 1))?)
+    return Ok(0)
+}
+fn main() { if let Ok(n) = go() { print("a") } }
