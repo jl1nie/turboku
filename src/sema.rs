@@ -732,10 +732,6 @@ fn reach(cx: &Cx, read: &mut [(&Top, &ast::Func, FnCx, Vec<TS>)], globals: &[ir:
     let mut all = vec![];
     let mut closed = std::collections::HashSet::new();
     for (top, f, c, body) in read.iter_mut() {
-        // Files that begin with `unsafe` have no checks.
-        if top.trusted {
-            continue;
-        }
         let id = cx.fn_ids[&f.name];
         if !top.public && f.name != "main" && f.text.is_none() && !open.contains(&id) {
             closed.insert(id);
@@ -3080,7 +3076,6 @@ impl<'a> FnCx<'a> {
             EK::Index(a, i) => {
                 let (a, i) = (self.expr(a)?, self.expr(i)?);
                 self.need_int(&i)?;
-                let free = self.cx.trusts();
                 match self.res(&a.ty) {
                     Ty::Arr(n, t) => {
                         if let TEK::Int(v) = i.k
@@ -3088,7 +3083,7 @@ impl<'a> FnCx<'a> {
                         {
                             return err(line, format!("index {v} is outside the array of {n}"));
                         }
-                        let i = if free { i } else { below(i, made(TEK::Int(n as i64), Ty::U16, line), false) };
+                        let i = below(i, made(TEK::Int(n as i64), Ty::U16, line), false);
                         te(TEK::Index(Box::new(a), Box::new(i), true), (*t).clone())
                     }
                     Ty::Ptr(_) if let (TEK::Str(n), TEK::Int(v)) = (&a.k, &i.k)
@@ -3096,7 +3091,7 @@ impl<'a> FnCx<'a> {
                     {
                         err(line, format!("index {v} is outside the text of {}", self.cx.strs[*n].len()))
                     }
-                    Ty::Ptr(t) if !free && let TEK::Str(n) = a.k => {
+                    Ty::Ptr(t) if let TEK::Str(n) = a.k => {
                         let i = below(i, made(TEK::Int(self.cx.strs[n].len() as i64), Ty::U16, line), false);
                         te(TEK::Index(Box::new(a), Box::new(i), false), (*t).clone())
                     }
@@ -3108,7 +3103,7 @@ impl<'a> FnCx<'a> {
                             {
                                 return err(line, format!("index {v} is outside the array of {n}"));
                             }
-                            let i = if free { i } else { below(i, made(TEK::Int(*n as i64), Ty::U16, line), false) };
+                            let i = below(i, made(TEK::Int(*n as i64), Ty::U16, line), false);
                             let d = TE { k: TEK::Deref(Box::new(a)), ty: (*t).clone(), line };
                             te(TEK::Index(Box::new(d), Box::new(i), true), ety)
                         }
@@ -3126,14 +3121,12 @@ impl<'a> FnCx<'a> {
                             return err(line, format!("index {v} is outside the slice"));
                         }
                         // Its address and its length belong together, whatever the index does.
-                        let (a, i) = if free { (a, i) } else {
-                            let (a, again) = if !a.calls() && !i.calls() || matches!(a.k, TEK::Local(v) if !self.moves_on(v, &[&i])) { (a.clone(), a) } else {
-                                let mut first = vec![];
-                                let v = self.fresh_var(a, Ty::Slice(t.clone(), false), line, &mut first);
-                                (after(first, v.clone()), v)
-                            };
-                            (a, below(i, made(TEK::Half(Box::new(again), false), Ty::U16, line), false))
+                        let (a, again) = if !a.calls() && !i.calls() || matches!(a.k, TEK::Local(v) if !self.moves_on(v, &[&i])) { (a.clone(), a) } else {
+                            let mut first = vec![];
+                            let v = self.fresh_var(a, Ty::Slice(t.clone(), false), line, &mut first);
+                            (after(first, v.clone()), v)
                         };
+                        let i = below(i, made(TEK::Half(Box::new(again), false), Ty::U16, line), false);
                         let p = TE { k: TEK::Half(Box::new(a), true), ty: Ty::Ptr(t.clone()), line };
                         te(TEK::Index(Box::new(p), Box::new(i), false), (*t).clone())
                     }
@@ -3372,9 +3365,6 @@ impl<'a> FnCx<'a> {
         }
         self.mark_addr(&l);
         let line = l.line;
-        if self.cx.trusts() {
-            return Ok(TE { k: TEK::Index(Box::new(self.room(&l)), Box::new(i), true), ty: (*t).clone(), line });
-        }
         let mut first = vec![];
         let l = if l.calls() { self.place_once(l, &mut first) } else { l };
         let n = made(TEK::Cast(Box::new(self.count(&l))), Ty::U16, line);
@@ -3560,7 +3550,7 @@ impl<'a> FnCx<'a> {
             Some(e) => Some(self.once(e, &mut first)),
             None => None,
         };
-        let whole = len.clone().filter(|_| !self.cx.trusts());
+        let whole = len.clone();
         let hi = match (hi, len) {
             (Some(e), Some(n)) if whole.is_some() => {
                 if let (TEK::Int(x), TEK::Int(n)) = (&e.k, &n.k)
@@ -3580,7 +3570,7 @@ impl<'a> FnCx<'a> {
             return err(line, format!("{x}..{y} runs backwards"));
         }
         let (lo, hi) = match lo {
-            Some(l) if whole.is_some() && !matches!(l.k, TEK::Int(0)) => {
+            Some(l) if !matches!(l.k, TEK::Int(0)) => {
                 let l = self.once(l, &mut first);
                 let hi = self.once(hi, &mut first);
                 let l = below(l, hi.clone(), true);

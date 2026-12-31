@@ -183,7 +183,6 @@ fn elements(a: Shared<fr.Node>, t: u8) -> Shared<fr.Node> {
 }
 // i, which has to be less than n, or no more: the next but one stage finds out where it is.
 fn checked(op: u8, i: Shared<fr.Node>, n: Shared<fr.Node>) -> Shared<fr.Node> {
-    if spot.trusted() { return i }
     make.integer(i)
     short(i)
     if i.op == fr.CONST {
@@ -304,7 +303,7 @@ pub fn slice(x: Shared<fr.Node>, lo: Option<Shared<fr.Node>>, hi: Option<Shared<
     } else { e = wide(e) }
     if let Some(h) = hi {
         let x = wide(h)
-        if x.op == fr.CONST && e.op == fr.CONST && x.val > e.val && !bare && !spot.trusted() { spot.bad(why.THIS_PART_ENDS) }
+        if x.op == fr.CONST && e.op == fr.CONST && x.val > e.val && !bare { spot.bad(why.THIS_PART_ENDS) }
         e = if bare { x } else { checked(fr.UPTO, x, e) }
     } else if bare { spot.bad(why.A_POINTER_DOES) }
     let Some(i) = lo else { return make.after(&l, pair(p, e)) }
@@ -321,7 +320,7 @@ fn later(a: Shared<fr.Node>, end: Shared<fr.Node>, i: Shared<fr.Node>, l: &mut m
         n = make.word(n.val - from.val)
         p = ahead(p, kinds.again(from))
     } else {
-        if !spot.trusted() && !make.simple(n) { n = make.kept(n, &mut l) }
+        if !make.simple(n) { n = make.kept(n, &mut l) }
         p = ahead(p, checked(fr.UPTO, kinds.again(from), n))
         n = make.node(fr.SUB, sy.USIZE, n, kinds.again(from))
     }
