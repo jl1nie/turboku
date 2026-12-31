@@ -6,11 +6,11 @@ var r: ring.Ring
 fn main() {}
 
 fn test_order() -> bool {
-    ring.put(&r, 5)
-    ring.put(&r, 6)
-    match ring.take(&r) { Some(x) => return x == 5, None => return false }
+    ring.put(&mut r, 5)
+    ring.put(&mut r, 6)
+    match ring.take(&mut r) { Some(x) => return x == 5, None => return false }
 }
 fn test_full() -> bool {
-    for i in 0..16 { ring.put(&r, i) }
-    return !ring.put(&r, 99)
+    for i in 0..16 { ring.put(&mut r, i) }
+    return !ring.put(&mut r, 99)
 }

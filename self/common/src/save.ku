@@ -25,7 +25,7 @@ pub fn bytes(s: []u8) {
 }
 fn send(n: u16) {
     if say.back != None { return }            // mistakes go there now
-    disk.send(&file, buf[..n])
+    disk.send(&mut file, buf[..n])
 }
 pub fn word(x: u16) {
     byte(u8(x >> 8))
@@ -53,7 +53,7 @@ fn finish() {
 // Writes this number behind the first two bytes, where its place was left.
 pub fn close_with(start: u32) {
     finish()
-    disk.go(&file, 0, 2)
+    disk.go(&mut file, 0, 2)
     k = 0
     word(u16(start >> 16))
     word(u16(start))

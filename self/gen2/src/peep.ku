@@ -15,19 +15,19 @@ var now: u8
 var now_v: [ins.BITS]u8
 
 // Goes down the list. The one after this is taken first, so this one may go away.
-struct Each { at: Option<ref ins.Ins> } next next_ins
-fn next_ins(w: &mut Each) -> Option<ref ins.Ins> {
+struct Each { at: Option<Shared<ins.Ins>> } next next_ins
+fn next_ins(w: &mut Each) -> Option<Shared<ins.Ins>> {
     let i = w.at
     if let Some(k) = i { w.at = k.next }
     return i
 }
-fn from(i: Option<ref ins.Ins>) -> Each { return Each(i) }
+fn from(i: Option<Shared<ins.Ins>>) -> Each { return Each(i) }
 fn all() -> Each { return Each(Some(ins.head())) }
 // And up, without a second list: `turn` makes each lead to the one before it, and `up` gives
 // the last of these and puts it right again. So from where it is, `next` leads down as ever,
 // and `above` leads up. It has to go up to the end.
-var above: Option<ref ins.Ins>
-var below: Option<ref ins.Ins>
+var above: Option<Shared<ins.Ins>>
+var below: Option<Shared<ins.Ins>>
 fn turn() {
     above = None
     below = None
@@ -36,7 +36,7 @@ fn turn() {
         above = Some(i)
     }
 }
-fn up() -> Option<ref ins.Ins> {
+fn up() -> Option<Shared<ins.Ins>> {
     let l = above
     if let Some(i) = l {
         above = i.next
@@ -55,29 +55,29 @@ fn empty() {
     now = 0
     for i in 0..ins.BITS { now_v[i] = 0 }
 }
-fn keep(o: ref ins.Need) {
+fn keep(o: Shared<ins.Need>) {
     o.r = now
     for i in 0..ins.BITS { o.v[i] = now_v[i] }
 }
-fn width(i: ref ins.Ins) -> u8 { return 1 + u8(i.op >= ins.STD && i.op <= ins.STY) }
-fn known(i: ref ins.Ins) -> Option<ref tree.Var> {
+fn width(i: Shared<ins.Ins>) -> u8 { return 1 + u8(i.op >= ins.STD && i.op <= ins.STY) }
+fn known(i: Shared<ins.Ins>) -> Option<Shared<tree.Var>> {
     // The variable of an instruction, if nothing else can reach it.
     if i.mode != ins.SLOT && i.mode != ins.SLOTI { return None }
     let v = ins.variable(i)
     if v.flags & (tree.TAKEN | tree.BLOCK) != 0 || v.lo >= u16(ins.BITS) * 8 { return None }
     return Some(v)
 }
-fn wanted(v: ref tree.Var) -> bool { return (now_v[u8(v.lo) >> 3] >> (u8(v.lo) & 7)) & 1 != 0 }
-fn join(l: ref ins.Ins) {
+fn wanted(v: Shared<tree.Var>) -> bool { return (now_v[u8(v.lo) >> 3] >> (u8(v.lo) & 7)) & 1 != 0 }
+fn join(l: Shared<ins.Ins>) {
     // Asked for before the walk came to it: a jump back.
     if l.push == 0 { l.push = 1 }
     let o = ins.need(l)
     now |= o.r
     for i in 0..ins.BITS { now_v[i] |= o.v[i] }
 }
-fn ends(i: ref ins.Ins) -> bool { return i.op == ins.BR && i.r == 0x20 || i.op == ins.RET || i.op == ins.JMP }
+fn ends(i: Shared<ins.Ins>) -> bool { return i.op == ins.BR && i.r == 0x20 || i.op == ins.RET || i.op == ins.JMP }
 // From what is needed before the next instruction to what is needed behind this one,
-fn behind(i: ref ins.Ins) {
+fn behind(i: Shared<ins.Ins>) {
     if i.op < ins.LABEL { return }
     if ends(i) { empty() }
     if i.op == ins.BR { join(ins.label(i)) }
@@ -87,7 +87,7 @@ fn behind(i: ref ins.Ins) {
     }
 }
 // and to that before it.
-fn through(i: ref ins.Ins) {
+fn through(i: Shared<ins.Ins>) {
     // Most are like this.
     if i.op < ins.TFR && i.mode < ins.SLOT {
         now = ~ins.gives[i.op] & now | ins.takes[i.op]
@@ -100,7 +100,7 @@ fn through(i: ref ins.Ins) {
         if i.mode == ins.SLOTI || !ins.stores(i) { now_v[at] |= b } else if i.o == 0 && u16(width(i)) == v.size || v.flags & gen.TMP != 0 { now_v[at] &= ~b }
     }
 }
-fn differ(o: ref ins.Need) -> bool {
+fn differ(o: Shared<ins.Need>) -> bool {
     if o.r != now { return true }
     for j in 0..ins.BITS { if o.v[j] != now_v[j] { return true } }
     return false
@@ -170,7 +170,7 @@ fn dead() {
     if hit { clean() }
 }
 // Another instruction that does the same and is shorter, as what it changes besides is not needed.
-fn shorter(i: ref ins.Ins) {
+fn shorter(i: Shared<ins.Ins>) {
     if i.op == ins.STD || i.op == ins.PSHS && i.r == ins.D {
         // From X, Y or U by way of D.
         if now & ins.D == 0 && i.mode < ins.IXB && let Some(p) = above && p.op == ins.TFR && u8(p.o) == ins.D && p.r >= ins.X {
@@ -189,7 +189,7 @@ fn shorter(i: ref ins.Ins) {
         i.r = ins.C & ~now
     }
 }
-fn useless(i: ref ins.Ins) -> bool {
+fn useless(i: Shared<ins.Ins>) -> bool {
     let writes = ins.stores(i) || ins.both(i)
     var idle = false
     var plain = false
@@ -216,12 +216,12 @@ fn useless(i: ref ins.Ins) -> bool {
     return plain && read_back(i)
 }
 // Whether this one loads what the one above has just stored.
-fn read_back(i: ref ins.Ins) -> bool {
+fn read_back(i: Shared<ins.Ins>) -> bool {
     let Some(p) = above else { return false }
     return i.op <= ins.LDY && i.mode == ins.SLOT && p.op == i.op + ins.STA && p.mode == ins.SLOT && p.s == i.s && p.o == i.o && known(i) != None
 }
 // The first behind it that is still there.
-fn follows(i: ref ins.Ins) -> Option<ref ins.Ins> {
+fn follows(i: Shared<ins.Ins>) -> Option<Shared<ins.Ins>> {
     return from(i.next).find(|k| k.op != GONE)
 }
 fn lea_reg(op: u8) -> u8 {
@@ -230,9 +230,9 @@ fn lea_reg(op: u8) -> u8 {
     if op == ins.LEAU { return ins.U }
     return 0
 }
-fn stops(i: ref ins.Ins) -> bool { return i.op >= ins.LABEL }
+fn stops(i: Shared<ins.Ins>) -> bool { return i.op >= ins.LABEL }
 // Can step its register: r is not what it loads, stores or compares.
-fn can(i: ref ins.Ins, r: u8) -> bool {
+fn can(i: Shared<ins.Ins>, r: u8) -> bool {
     if ins.is_lea(i.op) { return false }
     let base = i.r
     i.r = 0
@@ -266,7 +266,7 @@ fn steps() -> bool {
         var size = d
         if !up { size = 0 - d }
         // Back to the earliest use with the right distance; the later ones can be adjusted.
-        var best: Option<ref ins.Ins> = None
+        var best: Option<Shared<ins.Ins>> = None
         for i in from(above) {
             if i.op == GONE { continue }
             if stops(i) || ins.defs(i) & r != 0 { break }
@@ -309,7 +309,7 @@ fn steps() -> bool {
     return hit
 }
 // `ldx slot` and `op ,x` without X afterwards: `op [slot]`. `after`: X is needed.
-fn direct(l: ref ins.Ins, i: ref ins.Ins, after: bool) -> bool {
+fn direct(l: Shared<ins.Ins>, i: Shared<ins.Ins>, after: bool) -> bool {
     if l.op != ins.LDX || l.mode != ins.SLOT || i.op >= ins.CLRA || i.mode != ins.IX || i.r != ins.X || i.o != 0 || i.op == ins.STX || ins.is_lea(i.op) || i.op != ins.LDX && after { return false }
     // The upper one has room for the variable.
     l.op = i.op
@@ -318,7 +318,7 @@ fn direct(l: ref ins.Ins, i: ref ins.Ins, after: bool) -> bool {
     return true
 }
 // The label that this one stands for: the last of a group, behind jumps that follow.
-fn real(l: ref ins.Ins) -> ref ins.Ins {
+fn real(l: Shared<ins.Ins>) -> Shared<ins.Ins> {
     var r = l
     for t in 0..8 {
         while let Some(k) = r.next && k.op == ins.LABEL { r = k }
@@ -329,7 +329,7 @@ fn real(l: ref ins.Ins) -> ref ins.Ins {
     return r
 }
 // push: 1 for a label that somebody jumps back to, 2 for the others.
-fn goes(l: ref ins.Ins) {
+fn goes(l: Shared<ins.Ins>) {
     l.r = 1
     if l.push != 0 {
         backs = true
@@ -339,7 +339,7 @@ fn goes(l: ref ins.Ins) {
 // Each jump goes to where one that it leads to would go.
 fn led() -> bool {
     var hit = false
-    var rest: Option<ref ins.Ins> = Some(ins.head())
+    var rest: Option<Shared<ins.Ins>> = Some(ins.head())
     for i in rest.follow(|i| i.next) {
         if i.op == ins.BR {
             let t = real(ins.label(i))
@@ -375,7 +375,7 @@ fn unused() -> bool {
             for j in 0..q.to.len { goes(q.to[j]) }
         }
     }
-    var rest: Option<ref ins.Ins> = Some(ins.head())
+    var rest: Option<Shared<ins.Ins>> = Some(ins.head())
     for i in rest.follow(|i| i.next) {
         while let Some(k) = i.next && k.op == ins.LABEL && k.r == 0 {
             i.next = k.next
@@ -387,7 +387,7 @@ fn unused() -> bool {
 fn jumps() -> bool {
     var hit = led()
     // Over a jump; behind a jump; to the next instruction.
-    var rest: Option<ref ins.Ins> = Some(ins.head())
+    var rest: Option<Shared<ins.Ins>> = Some(ins.head())
     while let Some(i) = rest {
         let Some(n) = i.next else { break }
         if i.op < ins.BR && n.op != ins.BR {
@@ -435,7 +435,7 @@ fn mask(r: u8) -> u8 {
     return (r & 3) << 1 | (r & 28) << 2
 }
 // Goes through all variables and temporaries.
-fn next(from: Option<ref tree.Var>) -> Option<ref tree.Var> {
+fn next(from: Option<Shared<tree.Var>>) -> Option<Shared<tree.Var>> {
     var n = fun.vars
     if let Some(v) = from {
         n = v.next
@@ -445,7 +445,7 @@ fn next(from: Option<ref tree.Var>) -> Option<ref tree.Var> {
     return n
 }
 // Whether the flags are needed from there on, as far as that is easy to see.
-fn flags_used(k: Option<ref ins.Ins>) -> bool {
+fn flags_used(k: Option<Shared<ins.Ins>>) -> bool {
     for i in from(k) {
         if i.op == GONE { continue }
         if ins.uses(i) & ins.NZV != 0 || stops(i) { return true }
@@ -464,12 +464,12 @@ fn in_a() -> bool {
     }
     return false
 }
-fn count_in_a(d: ref ins.Ins, b: ref ins.Ins, v: ref tree.Var) -> bool {
+fn count_in_a(d: Shared<ins.Ins>, b: Shared<ins.Ins>, v: Shared<tree.Var>) -> bool {
     let top = ins.label(b)
     if ins.need(top).r & ins.A != 0 { return false }
     // From where it gets its number to the end of the loop: one label, no A. Nobody else
     // looks at it or comes to the label.
-    var m: Option<ref ins.Ins> = None
+    var m: Option<Shared<ins.Ins>> = None
     var l = ins.head()            // the one before that
     var p = l
     var ahead = true            // not at the end of the loop yet
@@ -507,19 +507,19 @@ fn count_in_a(d: ref ins.Ins, b: ref ins.Ins, v: ref tree.Var) -> bool {
     return true
 }
 const FREE: u16 = 0xffff
-pub fn apart(a: ref tree.Var, b: ref tree.Var) -> bool { return a.last < b.first || b.last < a.first }
+pub fn apart(a: Shared<tree.Var>, b: Shared<tree.Var>) -> bool { return a.last < b.first || b.last < a.first }
 // Those that need a place in the frame, one after the other by `lo`, which gets its number only
 // when all have a place. Many of the others are temporaries that this function does not use.
-struct Placed { at: Option<ref tree.Var> } next next_placed
-fn next_placed(w: &mut Placed) -> Option<ref tree.Var> {
+struct Placed { at: Option<Shared<tree.Var>> } next next_placed
+fn next_placed(w: &mut Placed) -> Option<Shared<tree.Var>> {
     let v = w.at
     if let Some(k) = v { w.at = ins.in_lo(k) }
     return v
 }
-var placed: Option<ref tree.Var>
+var placed: Option<Shared<tree.Var>>
 fn collect() {
     placed = None
-    var end: Option<ref tree.Var> = None
+    var end: Option<Shared<tree.Var>> = None
     var rest = next(None)
     while let Some(v) = rest {
         if v.more.off == FREE && v.hi != 0 {
@@ -530,7 +530,7 @@ fn collect() {
         rest = next(rest)
     }
 }
-fn alone(v: ref tree.Var, off: u16) -> bool {
+fn alone(v: Shared<tree.Var>, off: u16) -> bool {
     for o in Placed(placed) { if o.more.off == off && !apart(o, v) { return false } }
     return true
 }
@@ -566,7 +566,7 @@ fn places() {
     collect()
     for large in 0..2 {
         loop {
-            var most: Option<ref tree.Var> = None
+            var most: Option<Shared<tree.Var>> = None
             var uses: u16 = 0
             for v in Placed(placed) {
                 if v.more.off == FREE && v.hi > uses && (v.size > 2) == (large != 0) {
@@ -635,7 +635,7 @@ struct Move { from: u8, to: u8 }
 const MOVES: u8 = 4
 var moves: [MOVES]Move
 var first: u8                   // how many
-var begin: Option<ref ins.Ins>     // the one behind them
+var begin: Option<Shared<ins.Ins>>     // the one behind them
 var home: u8                    // what the pointer in X is put into: Y, U or 0
 var fixed: bool                 // somebody has the address of what is in the frame
 var early: bool                 // it ends somewhere without a frame
@@ -643,15 +643,15 @@ var early: bool                 // it ends somewhere without a frame
 const LATE: u8 = 1              // the frame is there
 const MORE: u8 = 2              // somebody behind it needs the frame
 const FREE_: u8 = 4             // a way comes there on which nobody did
-fn is(l: ref ins.Ins, what: u8) -> bool { return l.push & what != 0 }
+fn is(l: Shared<ins.Ins>, what: u8) -> bool { return l.push & what != 0 }
 // True when that is news.
-fn tell(l: ref ins.Ins, what: u8) -> bool {
+fn tell(l: Shared<ins.Ins>, what: u8) -> bool {
     let news = !is(l, what)
     l.push |= what
     return news
 }
 // Where a jump may go: the labels one by one.
-fn target(i: ref ins.Ins, j: u8) -> Option<ref ins.Ins> {
+fn target(i: Shared<ins.Ins>, j: u8) -> Option<Shared<ins.Ins>> {
     if i.op == ins.BR && j == 0 { return Some(ins.label(i)) }
     if i.op == ins.JMP {
         let t = ins.table(i)
@@ -660,7 +660,7 @@ fn target(i: ref ins.Ins, j: u8) -> Option<ref ins.Ins> {
     return None
 }
 // Tells it to all of them, or asks (`tells` false) whether one has it.
-fn targets(i: ref ins.Ins, what: u8, tells: bool) -> bool {
+fn targets(i: Shared<ins.Ins>, what: u8, tells: bool) -> bool {
     var j: u8 = 0
     var r = false
     while let Some(l) = target(i, j) {
@@ -685,7 +685,7 @@ fn entry() {
     }
 }
 // Whether somebody from there on may want the parameter.
-fn lives(k: Option<ref ins.Ins>, to: u8) -> bool {
+fn lives(k: Option<Shared<ins.Ins>>, to: u8) -> bool {
     for i in from(k) {
         if i.op == GONE { continue }
         if i.op == ins.RET { return false }
@@ -700,16 +700,16 @@ fn lives(k: Option<ref ins.Ins>, to: u8) -> bool {
     return true
 }
 // Whether it needs the frame for what it does itself.
-fn framed(i: ref ins.Ins) -> bool { return i.op == ins.PSHS || i.op == ins.LEAS || i.mode == ins.SLOT || i.mode == ins.SLOTI || (ins.defs(i) | ins.uses(i)) & saved != 0 }
+fn framed(i: Shared<ins.Ins>) -> bool { return i.op == ins.PSHS || i.op == ins.LEAS || i.mode == ins.SLOT || i.mode == ins.SLOTI || (ins.defs(i) | ins.uses(i)) & saved != 0 }
 // leax ,u
-fn no_step(i: ref ins.Ins) -> bool { return i.op == ins.LEAX && i.mode == ins.IX && i.r == home && i.o == 0 }
+fn no_step(i: Shared<ins.Ins>) -> bool { return i.op == ins.LEAX && i.mode == ins.IX && i.r == home && i.o == 0 }
 // Whether X does instead of `home`.
-fn by_x(i: ref ins.Ins) -> bool {
+fn by_x(i: Shared<ins.Ins>) -> bool {
     if home == 0 || i.op >= ins.LABEL || i.r != home || ins.defs(i) & saved != 0 { return false }
     if i.op == ins.TFR { return true }
     return i.mode >= ins.IX && i.mode <= ins.IXD && i.op != ins.STU && i.op != ins.STY && i.op != ins.CMPU && i.op != ins.CMPY
 }
-fn needs(i: ref ins.Ins) -> bool {
+fn needs(i: Shared<ins.Ins>) -> bool {
     if framed(i) && !by_x(i) { return true }
     if no_step(i) { return false }
     for m in &moves[..first] { if ins.defs(i) & m.from != 0 && lives(i.next, m.to) { return true } }
@@ -921,7 +921,7 @@ fn tfr_code(r: u8) -> u8 {
         _ => return 0
     }
 }
-fn operand(i: ref ins.Ins, idx: u8, ext: u8) {
+fn operand(i: Shared<ins.Ins>, idx: u8, ext: u8) {
     match i.mode {
         ins.ABS => {
             code(i.op, ext)
@@ -965,7 +965,7 @@ fn gives_back(r: u8, size: u16, keep: u8) {
     } else { obj.byte(0x39) }
 }
 // Those that only do something to registers and memory.
-fn other(i: ref ins.Ins, sym: u16, start: u16) {
+fn other(i: Shared<ins.Ins>, sym: u16, start: u16) {
     match i.op {
         ins.TFR => {
             obj.byte(0x1f)
@@ -1045,7 +1045,7 @@ pub fn write(sym: u16) {
     all_bytes(sym, start)
 }
 // A jump over one instruction of one byte: `brn` with that byte as its distance does nothing.
-fn over_one(i: ref ins.Ins) -> bool {
+fn over_one(i: Shared<ins.Ins>) -> bool {
     var seen = false
     for k in from(i.next) {
         if k.w & (MAKE | DROP) != 0 { return false }
@@ -1056,7 +1056,7 @@ fn over_one(i: ref ins.Ins) -> bool {
     }
     return false
 }
-fn branch(i: ref ins.Ins) {
+fn branch(i: Shared<ins.Ins>) {
     if i.r == 0x20 && over_one(i) {
         obj.byte(0x21)
         i.o = obj.here
@@ -1076,7 +1076,7 @@ fn branch(i: ref ins.Ins) {
 }
 // Returns that are there already: where, or 0. The second gives 0 in B, the third 1.
 var ends_at: [3]u16
-fn return_of(i: ref ins.Ins) -> u8 {
+fn return_of(i: Shared<ins.Ins>) -> u8 {
     var k: u8 = 0
     var r = i
     if i.op == ins.CLRB { k = 1 } else if i.op == ins.LDB && i.mode == ins.IMM && i.o == 1 { k = 2 }
@@ -1088,7 +1088,7 @@ fn return_of(i: ref ins.Ins) -> u8 {
 }
 var line: u16
 var owed: u16                   // what a call was given on the stack, when the return takes it away
-fn calls(i: ref ins.Ins, jump: u8) {
+fn calls(i: Shared<ins.Ins>, jump: u8) {
     match i.mode {
         ins.IMMS => {
             obj.byte(0xbd - jump)
@@ -1115,8 +1115,8 @@ fn calls(i: ref ins.Ins, jump: u8) {
 }
 fn all_bytes(sym: u16, start: u16) {
     line = 0
-    for e in &ends_at { e.* = 0 }
-    var rest: Option<ref ins.Ins> = Some(ins.head())
+    for e in &mut ends_at { e.* = 0 }
+    var rest: Option<Shared<ins.Ins>> = Some(ins.head())
     while let Some(i) = rest {
         rest = i.next
         if fun.marks != None && !obj.dry && i.op != ins.LABEL && i.op != GONE {

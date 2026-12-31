@@ -70,12 +70,12 @@ fn single() -> bool {
 }
 pub fn open(out: *u8) {
     file = disk.open(files.named(out, "t"))
-    files.open(&files.refs, files.named(out, "r"))
+    files.open(&mut files.refs, files.named(out, "r"))
     next_ref()
 }
 fn next_ref() {
-    ref_at = files.word(&files.refs)
-    ref_to = files.word(&files.refs)
+    ref_at = files.word(&mut files.refs)
+    ref_to = files.word(&mut files.refs)
 }
 // from, size: counted from the first function.
 pub fn show(n: u16, from: u16, size: usize) {
@@ -93,12 +93,12 @@ pub fn show(n: u16, from: u16, size: usize) {
     body = mem.bytes(size)
     var got: usize = 0
     while got < size {
-        let k = disk.read(&file, body[got..])
+        let k = disk.read(&mut file, &mut body[got..])
         if k == 0 { say.bad("the file with the code is damaged") }
         got += k
     }
     marks = mem.bytes(size)
-    for m in &marks { m.* = 0 }
+    for m in &mut marks { m.* = 0 }
     let start = mem.here()
     many = 0
     while !files.refs.over && usize(ref_at - from) < size {

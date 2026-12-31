@@ -11,8 +11,8 @@ pub var twice: bool             // OUT.o is read along with it, and compared:
 pub var same: bool
 pub var ret: u8
 fn byte() -> u8 {
-    let x = files.byte(&files.a)
-    if copying { save.byte(x) } else if twice && files.byte(&files.b) != x { differs() }
+    let x = files.byte(&mut files.a)
+    if copying { save.byte(x) } else if twice && files.byte(&mut files.b) != x { differs() }
     return x
 }
 fn differs() {
@@ -36,7 +36,7 @@ fn symbol() {
     twice = false
     let n = num()
     twice = true
-    if names.new(files.num(&files.b)) != n { differs() }
+    if names.new(files.num(&mut files.b)) != n { differs() }
 }
 pub fn text() { for i in 0..num() { byte() } }
 

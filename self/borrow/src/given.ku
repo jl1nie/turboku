@@ -21,7 +21,7 @@ pub fn load(path: *u8) {
     let to = mem.bytes(MOST)
     let Some(d) = disk.open(str.from(path)) else { say.bad("cannot open the facts of the library") }
     var file = Some(d)
-    let n = disk.read(&file, to)
+    let n = disk.read(&mut file, to)
     if n < 5 || n == MOST || to[0] != 'K' || to[1] != 1 || to[n - 1] != 0 { say.bad("the facts of the library are damaged") }
     mem.give(MOST - n)
     data = mem.since(from)

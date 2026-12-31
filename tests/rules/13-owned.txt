@@ -49,16 +49,16 @@ fn main() { }
 ! 3 constant
 fn f(p: &mut u8) { p = 1 }
 fn main() { let x: u8 = 0
-    f(&x)
+    f(&mut x)
 }
 = 9
 fn f(p: &mut u8) { p += 4 }
 fn main() { var x: u8 = 5
-    f(&x)
+    f(&mut x)
     print("{x}") }
 ! 2 constant
 fn g(p: &mut u8) { p = 1 }
-fn f(p: &u8) { g(&p) }
+fn f(p: &u8) { g(&mut p) }
 fn main() { }
 # 13.4 フィールドやグローバルからは持ち出せない。replace で入れ替える
 ! 4 moved
@@ -73,8 +73,8 @@ fn end(f: F) { let F(n) = f
 var g: Option<F>
 fn main() {
     g = Some(F(1))
-    if let Some(f) = replace(g, None) { }
-    if let Some(f) = replace(g, None) { }
+    if let Some(f) = replace(&mut g, None) { }
+    if let Some(f) = replace(&mut g, None) { }
     print(".")
 }
 # 13.6 片方の分岐で渡した変数は、合流したあと使えない
@@ -303,8 +303,8 @@ fn close(f: F) {
 fn look(f: &F) { print("{f.n} ") }
 fn main() {
     var o = Some(F(3))
-    if let Some(&f) = o { look(&f) }
-    if let Some(&mut f) = o {
+    if let Some(ref f) = o { look(&f) }
+    if let Some(ref mut f) = o {
         f.n = 4
         look(&f)
     }
@@ -321,7 +321,7 @@ var g: Option<F>
 fn main() {
     g = Some(F(1))
     match g {
-        Some(&mut f) => {
+        Some(ref mut f) => {
             print("{f.n} ")
             f.n += 1
             print("{f.n} ")
@@ -329,7 +329,7 @@ fn main() {
         None => {}
     }
     g = None
-    if let Some(&f) = g { print("{f.n}") } else { print("0") }
+    if let Some(ref f) = g { print("{f.n}") } else { print("0") }
 }
 # 13.12 入れ替えると、前の値は捨てられる
 = drop1 end drop2
@@ -340,7 +340,7 @@ fn close(f: F) {
 }
 fn main() {
     var o = Some(F(1))
-    if let Some(&mut f) = o { f = F(2) }
+    if let Some(ref mut f) = o { f = F(2) }
     print("end ")
 }
 # 13.12 貸した名前からは持ち出せない
@@ -349,7 +349,7 @@ own struct F { n: u8 } drop close
 fn close(f: F) { let F(n) = f }
 fn main() {
     var o = Some(F(1))
-    if let Some(&f) = o {
+    if let Some(ref f) = o {
         close(f)
     }
 }
@@ -358,7 +358,7 @@ own struct F { n: u8 } drop close
 fn close(f: F) { let F(n) = f }
 fn main() {
     var o = Some(F(1))
-    if let Some(&f) = o {
+    if let Some(ref f) = o {
         let p = o
         print("{f.n}")
     }
@@ -371,7 +371,7 @@ enum T { Two(F, u8), No }
 fn main() {
     var o = Two(F(1), 2)
     match o {
-        Two(f, &mut n) => n = 1
+        Two(f, ref mut n) => n = 1
         No => {}
     }
 }
@@ -389,7 +389,7 @@ own struct F { n: u8 } drop close
 fn close(f: F) { let F(n) = f }
 struct T { n: u8, f: Option<F> }
 fn main() {
-    for p in &x[1..] { p.n = 1 }
+    for p in &mut x[1..] { p.n = 1 }
 }
 var x: [2]T
 # 13.3 全体や要素は貸せて、中の所有型でない配列はスライスにできる
@@ -401,7 +401,7 @@ fn see(v: []u8) -> usize { return v.len }
 var x: [2]Option<F>
 fn main() {
     var z: [4]u8
-    for p in &z { p.* = 1 }
+    for p in &mut z { p.* = 1 }
     let f = F(z)
     print("{all(&x)} {see(f.b[..])}")
 }
@@ -463,7 +463,7 @@ struct S { v: F, k: u8 }
 fn same(f: F) -> F { return f }
 fn t(c: bool) {
     var x = F(1)
-    let r = replace(x, same(x))
+    let r = replace(&mut x, same(x))
 }
 fn main() { t(true) }
 ! 12 moved
@@ -510,7 +510,7 @@ fn end(f: F) { let F(n) = f
 fn fill(o: &mut Option<F>) { o = Some(F(1)) }
 fn main() {
     var o: Option<F> = None
-    fill(&o)
+    fill(&mut o)
     print("x ")
 }
 = x d1
@@ -532,7 +532,7 @@ fn end(f: F) { let F(n) = f
 struct S { a: Option<F>, b: u8 }
 fn main() {
     var o = S(None, 1)
-    let was = replace(o.a, Some(F(1)))
+    let was = replace(&mut o.a, Some(F(1)))
     print("x ")
 }
 # 13.9 match が見る名前の無い値は、その文の終わりまで。次の文では、もう無い
@@ -544,7 +544,7 @@ fn fin(h: H) { let H(s) = h
 }
 var b: [4]u8
 enum E { B(u8), A(H) }
-fn mk() -> E { return A(H(b[..])) }
+fn mk() -> E { return A(H(&mut b[..])) }
 fn main() {
     match mk() { B(_) => {}
         _ => {}
@@ -676,7 +676,7 @@ enum E { B(u16, u16), A(F) }
 fn go() {
     var v: Option<E> = Some(B(1, 2))
     match v { None => {}
-        Some(&mut x) => replace(x, A(F(1)))
+        Some(ref mut x) => replace(&mut x, A(F(1)))
     }
 }
 fn main() { go()
@@ -692,7 +692,7 @@ fn run(f: &fn()) { f() }
 fn go() {
     var v: E = A(F(1))
     v = B(1, 2)
-    run(|| { for i in 0..2 { match v { A(&mut x) => {}
+    run(|| { for i in 0..2 { match v { A(ref mut x) => {}
         _ => {}
     } } })
 }
@@ -740,10 +740,10 @@ fn end(f: F) { let F(n) = f
 own struct P { a: F, k: u8 } drop endp
 fn endp(p: P) { let P(_, _) = p }
 fn may(p: P) -> Result<P, F> { return Ok(p) }
-fn swap(x: &mut P, z: P) -> P { return replace(x, z) }
+fn swap(x: &mut P, z: P) -> P { return replace(&mut x, z) }
 fn go() -> Result<u8, F> {
     var v = P(F(2), 1)
-    let w = swap(&v, may(P(F(1), 1))?)
+    let w = swap(&mut v, may(P(F(1), 1))?)
     return Ok(0)
 }
 fn main() { if let Ok(n) = go() { print("a") } }

@@ -25,13 +25,13 @@ pub var file: u8                // the one being read
 // The text of a name, until the next is asked for or the next token comes.
 pub fn spell(n: u16) -> []u8 {
     var at: [2]u16
-    disk.go(&tokens, text_at, n * 2)
-    disk.read(&tokens, ((&at) as *u8)[0..4])
+    disk.go(&mut tokens, text_at, n * 2)
+    disk.read(&mut tokens, &mut ((&at) as *u8)[0..4])
     let size = at[1] - at[0]
     // The first stage had all of them in memory: it is not far.
-    disk.go(&tokens, text_at, count * 2 + 2 + at[0])
+    disk.go(&mut tokens, text_at, count * 2 + 2 + at[0])
     let p = mem.spare(usize(size))
-    disk.read(&tokens, p[0..size])
+    disk.read(&mut tokens, &mut p[0..size])
     moved = true
     return p[0..size]
 }

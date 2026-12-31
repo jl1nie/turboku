@@ -61,7 +61,7 @@ fn main(args: []mut *u8) -> u8 {
                 let b = fun.function()
                 opt.lent = 0
                 opt.map(b, opt.CALLS)
-                let s = &syms.all[i]
+                let s = &mut syms.all[i]
                 s.lent = opt.lent
                 s.ret = fun.ret
                 s.size = u16(load.here() - start) - fun.extra
@@ -76,7 +76,7 @@ fn main(args: []mut *u8) -> u8 {
     // it is known how far apart they are.
     var far: u16 = 0
     for i in 0..n {
-        let s = &syms.all[i]
+        let s = &mut syms.all[i]
         if s.kind == 'G' {
             let k = s.size
             s.size = far

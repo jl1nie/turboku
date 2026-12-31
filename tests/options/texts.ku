@@ -7,22 +7,22 @@ fn main() {
     print("x = {x}, y = {y}\n")
     print("{{braces}} {twice(21)} {x == 5} {y > 3}\n")
     let p = P(0 - 300, 0 - 1234567)
-    print("[{p.x:8}] [{p.x:08}] [{p.y:12}] [{p.x:x}] [{p.y:x}] [{p.y}]\n")
+    print("[{p.x:8}] [{p.x:08}] [{p.y:12}] [{p.x:X}] [{p.y:X}] [{p.y}]\n")
     let c: u8 = 'A'
     let s: i8 = 0 - 1
-    print("{c} {c:c} {c:x} {c:3c}| {s} {s:x} {s:04x}\n")
+    print("{c} {c:c} {c:X} {c:3c}| {s} {s:X} {s:04X}\n")
     var buf: [16]u8
-    let t = format(&buf, "conf{x}.txt")
+    let t = format(&mut buf, "conf{x}.txt")
     print("[{t}] {t.len} [{t:12}] [{t:3}]\n")
-    let z = name(&buf, 7)
+    let z = name(&mut buf, 7)
     print("{z}\n")
     var small: [8]u8
-    let q = format(&small, "{x:5}{y}{x == 5}")
+    let q = format(&mut small, "{x:5}{y}{x == 5}")
     print("[{q}] {q.len}\n")
     let w: *u8 = "text"
     print("{w}|{w:6}|{sizeof(P)}\n")
     let big: u32 = 4000000000
-    print("{big} {big:x} {0 - 32768}\n")
+    print("{big} {big:X} {0 - 32768}\n")
     var n: u8 = 3
     if n > 2 { print("big\n") } else { print("small\n") }
     print("")

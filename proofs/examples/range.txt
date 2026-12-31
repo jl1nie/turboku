@@ -85,7 +85,7 @@ fn main() {
 var t: [8]u8
 fn main() {
     var i: u8 = 0
-    if i < 8 - replace(i, 200) { t[i] = 1
+    if i < 8 - replace(&mut i, 200) { t[i] = 1
         print("{i}") }
 }
 # C3w 空のスライスから別の変数に書く
@@ -95,7 +95,7 @@ var secret: [4]u8
 var n: u16 = 0
 fn put(s: []mut u8, i: u16) { s[i % s.len] = 99 }
 fn main() {
-    for i in 0..60 { put(t[..n], i) }
+    for i in 0..60 { put(&mut t[..n], i) }
     print("{secret[0]} {secret[3]}")
 }
 # C4w
@@ -118,7 +118,7 @@ fn main() {
     let x = v
     let y = w
     if x >= 32000 && u16(y) <= x {
-        let r: []mut u8 = t[10..(x - 32000) - (u16(y) + 1000)]
+        let r: []mut u8 = &mut t[10..(x - 32000) - (u16(y) + 1000)]
         r[30] = 99 }
     print("{secret[0]}") }
 # C7w
@@ -138,7 +138,7 @@ fn put(s: []mut u8, i: u16, z: u16) { if i < s.len { let m = i / z
   s[m] = 99 } }
 var z: u16 = 0
 fn main() {
-    put(t[..], 2, z)
+    put(&mut t[..], 2, z)
     print("{secret[3]}") }
 # D1 rev の下の端の変数を中で変える
 = 9 8 7 6 5 \n8
@@ -191,7 +191,7 @@ fn main() {
 var a: [8]u8
 fn main() {
     var i: u8 = 0
-    if i < 8 { let old = replace(i, 200)
+    if i < 8 { let old = replace(&mut i, 200)
         a[i] = 1
         print("{i} {old}") }
 }
@@ -394,7 +394,7 @@ fn step(i: &mut It) -> Option<u8> { if i.n > 30 { return None }
   return Some(i.n) }
 fn put(k: u8, s: []mut u8) { s[k] = 1
   if s.len > 3 { s[3] = 1 } }
-fn main() { for x in It(0) { put(x, t[..])
+fn main() { for x in It(0) { put(x, &mut t[..])
    print("{x} ") } }
 # C18 閉じた関数の中のクロージャ
 = aindex out of range at $ [255]
@@ -481,7 +481,7 @@ var i: u16 = 7
 fn e() -> u16 { i = 0
   return 3 }
 fn main() {
-    let q: []mut u8 = t[i..e()]
+    let q: []mut u8 = &mut t[i..e()]
     for k in 0..q.len { q[k] = 99 }
     print("{q.len} {secret[0]}")
 }
@@ -503,7 +503,7 @@ var t: [8]u8
 var secret: [8]u8
 fn main() {
     var i: u16 = 7
-    let q: []mut u8 = t[i..replace(i, 0) - 4]
+    let q: []mut u8 = &mut t[i..replace(&mut i, 0) - 4]
     for k in 0..q.len { q[k] = 99 }
     print("{q.len} {secret[0]}")
 }
@@ -531,7 +531,7 @@ fn go(s: []mut u8) {
         s[((x + 2) - 32760) - 32760] = 9
         print("written") }
 }
-fn main() { go(t[..]) }
+fn main() { go(&mut t[..]) }
 # C25 足す途中で変える
 = index out of range at $ [255]
 var t: [8]u8
@@ -548,7 +548,7 @@ var t: [8]u8
 var secret: [300]u8
 fn main() {
     var i: u16 = 200
-    t[i + replace(i, 3)] = 99
+    t[i + replace(&mut i, 3)] = 99
     print("{i}")
 }
 # C25c 足す途中で変える、変数に入れる

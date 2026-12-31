@@ -8,7 +8,7 @@ fn dirt() { var z: [40]u8
  for i in 0..40 { z[i] = 99 }
  for i in 0..40 { sink += u16(z[i]) } }
 fn main() { var s = S("abc")
- let p = &s
+ let p = &mut s
  { var b: [4]u8
    b[0] = 7
    p.v = b[..] }
@@ -23,7 +23,7 @@ var gt: S
 fn dirt() { var z: [40]u8
  for i in 0..40 { z[i] = 99 }
  for i in 0..40 { sink += u16(z[i]) } }
-fn f() { let p = &gt
+fn f() { let p = &mut gt
  var b: [4]u8
  b[0] = 7
  p.v = b[..] }
@@ -401,13 +401,13 @@ fn dirt() { var z: [40]u8
  for i in 0..40 { z[i] = 99 }
  for i in 0..40 { sink += u16(z[i]) } }
 enum E { N(u16), P([]mut u8) }
-fn main() { var keep: []mut u16 = gw[..]
+fn main() { var keep: []mut u16 = &mut gw[..]
  var t: [4]u8
  for j in 0..2 {
   if j == 1 { keep[0] = 0xfff0 }
   loop { var b: [2]u16
    b[0] = 7
-   keep = b[..]
+   keep = &mut b[..]
    if sink == 0 { break } } } }
 var gw: [4]u16
 # V17s 所有型がbreakで消えた後
@@ -441,8 +441,8 @@ fn dirt() { var z: [40]u8
 fn f() { var b: [4]u8
  b[0] = 7
  var n: [2][]mut u8
- n[0] = b[..]
- n[1] = gb[..]
+ n[0] = &mut b[..]
+ n[1] = &mut gb[..]
  for s in n { gm = s
    break } }
 var gm: []mut u8
@@ -489,13 +489,13 @@ var gt: S
 fn dirt() { var z: [40]u8
  for i in 0..40 { z[i] = 99 }
  for i in 0..40 { sink += u16(z[i]) } }
-fn f(s: &mut S) { let p = &gt
+fn f(s: &mut S) { let p = &mut gt
  var b: [4]u8
  b[0] = 7
  p.v = b[..] }
 fn main() { let q = &gt
  var x = S("abc")
- f(&x)
+ f(&mut x)
  var w: u16 = 0
  for i in 0..4 { w += u16(gt.v[i]) }
  dirt()
@@ -639,7 +639,7 @@ fn main() { var s = S("abc")
  { var b: [4]u8
    b[0] = 7
    var t = S(b[..])
-   put(&s, &t) }
+   put(&mut s, &mut t) }
  dirt()
  print("{s.v[0]}") }
 # V53b replaceで移す
@@ -651,13 +651,13 @@ var gt: S
 fn dirt() { var z: [40]u8
  for i in 0..40 { z[i] = 99 }
  for i in 0..40 { sink += u16(z[i]) } }
-fn put(s: &mut S, a: &mut S) { let t = replace(a.v, "zz")
+fn put(s: &mut S, a: &mut S) { let t = replace(&mut a.v, "zz")
  s.v = t }
 fn main() { var s = S("abc")
  { var b: [4]u8
    b[0] = 7
    var t = S(b[..])
-   put(&s, &t) }
+   put(&mut s, &mut t) }
  dirt()
  print("{s.v[0]}") }
 # V53c 構造体ごと
@@ -669,12 +669,12 @@ var gt: S
 fn dirt() { var z: [40]u8
  for i in 0..40 { z[i] = 99 }
  for i in 0..40 { sink += u16(z[i]) } }
-fn put(s: &mut S, a: &mut S) { s = replace(a, S("zz")) }
+fn put(s: &mut S, a: &mut S) { s = replace(&mut a, S("zz")) }
 fn main() { var s = S("abc")
  { var b: [4]u8
    b[0] = 7
    var t = S(b[..])
-   put(&s, &t) }
+   put(&mut s, &mut t) }
  dirt()
  print("{s.v[0]}") }
 # V66 mainのクロージャが受け取ったスライスをグローバルに
@@ -720,7 +720,7 @@ fn dirt() { var z: [40]u8
 fn main() { var a: [2]S
  { var b: [4]u8
    b[0] = 7
-   for p in &a { p.v = b[..] } }
+   for p in &mut a { p.v = b[..] } }
  dirt()
  print("{a[0].v[0]}") }
 # V67b グローバルの配列に
@@ -735,7 +735,7 @@ fn dirt() { var z: [40]u8
 var ga: [2]S
 fn f() { var b: [4]u8
    b[0] = 7
-   for p in &ga { p.v = b[..] } }
+   for p in &mut ga { p.v = b[..] } }
 fn main() { f()
  dirt()
  print("{ga[0].v[0]}") }
@@ -752,7 +752,7 @@ struct W { a: [2]S }
 var gw: [2]W
 fn f() { var b: [4]u8
    b[0] = 7
-   for w in &gw { for p in &w.a { p.v = b[..] } } }
+   for w in &mut gw { for p in &mut w.a { p.v = b[..] } } }
 fn main() { f()
  dirt()
  print("{gw[0].a[0].v[0]}") }
@@ -768,8 +768,8 @@ fn dirt() { var z: [40]u8
 var ga: [2]S
 fn f() { var b: [4]u8
    b[0] = 7
-   let t: []mut S = ga[..]
-   for p in &t { p.v = b[..] } }
+   let t: []mut S = &mut ga[..]
+   for p in &mut t { p.v = b[..] } }
 fn main() { f()
  dirt()
  print("{ga[0].v[0]}") }
@@ -786,7 +786,7 @@ var gl: [..2]S
 fn f() { var b: [4]u8
    b[0] = 7
    gl.push(S("q"))
-   for p in &gl { p.v = b[..] } }
+   for p in &mut gl { p.v = b[..] } }
 fn main() { f()
  dirt()
  print("{gl[0].v[0]}") }
@@ -802,7 +802,7 @@ fn dirt() { var z: [40]u8
 var ga: [2]S
 fn f() { var b: [4]u8
    b[0] = 7
-   for i in 0..2 { let p = &ga[i]
+   for i in 0..2 { let p = &mut ga[i]
      p.v = b[..] } }
 fn main() { f()
  dirt()
@@ -821,7 +821,7 @@ var gq: Q
 fn f() { var b: [4]u8
  b[0] = 7
  gq = V("q")
- if let V(&mut v) = gq { v = b[..] } }
+ if let V(ref mut v) = gq { v = b[..] } }
 fn main() { f()
  dirt()
  if let V(v) = gq { print("{v[0]}") } }
@@ -840,8 +840,8 @@ var gr: R
 fn f() { var b: [4]u8
  b[0] = 7
  gr.q = V("q")
- let p = &gr
- if let V(&mut v) = p.q { v = b[..] } }
+ let p = &mut gr
+ if let V(ref mut v) = p.q { v = b[..] } }
 fn main() { f()
  dirt()
  if let V(v) = gr.q { print("{v[0]}") } }
@@ -858,7 +858,7 @@ struct L { l: [..3][]u8 }
 var gl: L
 fn f() { var b: [4]u8
  b[0] = 7
- let p = &gl
+ let p = &mut gl
  p.l.push(b[..]) }
 fn main() { f()
  dirt()
@@ -892,10 +892,10 @@ fn dirt() { var z: [40]u8
 fn f(s: &mut S) { var b: [4]u8
  b[0] = 7
  let p = &s.v
- let q = &s
+ let q = &mut s
  q.v = b[..] }
 fn main() { var s = S("abc")
- f(&s)
+ f(&mut s)
  dirt()
  print("{s.v[0]}") }
 # V71 引数の構造体のスライスを、let pの先に
@@ -907,7 +907,7 @@ var gt: S
 fn dirt() { var z: [40]u8
  for i in 0..40 { z[i] = 99 }
  for i in 0..40 { sink += u16(z[i]) } }
-fn f(s: S) { let p = &gt
+fn f(s: S) { let p = &mut gt
  p.v = s.v }
 fn main() { { var b: [4]u8
   b[0] = 7
@@ -1034,7 +1034,7 @@ fn f() { var b: [1]E
  var n: [2][]E
  n[0] = b[..]
  n[1] = b[..]
- let p = &gh
+ let p = &mut gh
  p.v = b[..] }
 fn g(k: u16) { var w: [12]u16
  for i in 0..12 { w[i] = 0xfff0 }
@@ -1113,11 +1113,11 @@ var gt: S
 fn dirt() { var z: [40]u8
  for i in 0..40 { z[i] = 99 }
  for i in 0..40 { sink += u16(z[i]) } }
-fn out(s: &mut S) -> []u8 { return replace(s.v, "") }
+fn out(s: &mut S) -> []u8 { return replace(&mut s.v, "") }
 fn f() { var b: [4]u8
  b[0] = 7
  var s = S(b[..])
- gs = out(&s) }
+ gs = out(&mut s) }
 fn main() { f()
  dirt()
  print("{gs[0]}") }
@@ -1181,7 +1181,7 @@ fn dirt() { var z: [40]u8
  for i in 0..40 { z[i] = 99 }
  for i in 0..40 { sink += u16(z[i]) } }
 fn g() -> []u8 from static { var b: [8]u8
- return format(&b, "{sink}ab") }
+ return format(&mut b, "{sink}ab") }
 fn main() { let k = g()
  dirt()
  print("{k[0]}") }
@@ -1277,7 +1277,7 @@ fn main() { var keep: []u8 = "abc"
 ! 6 escape
 struct S { v: []u8, n: u8 }
 fn main() { var s = S("abc", 1)
- let p = &s
+ let p = &mut s
  { var b: [4]u8
    b[0] = 7
    p.v = b[..] }
@@ -1286,7 +1286,7 @@ fn main() { var s = S("abc", 1)
 ! 6 escape
 struct S { v: []u8, n: u8 }
 fn main() { var s = S("abc", 1)
- let p = &s
+ let p = &mut s
  { var b: [4]u8
    b[0] = 7
    p.v = b[..] }
@@ -1295,7 +1295,7 @@ fn main() { var s = S("abc", 1)
 ! 5 borrow
 struct S { v: []u8, n: u8 }
 fn main() { var s: [2]S
- for p in &s { p.n = 1
+ for p in &mut s { p.n = 1
   { var b: [4]u8
     b[0] = 7
     p.v = b[..] }
@@ -1304,7 +1304,7 @@ fn main() { var s: [2]S
 ! 6 escape
 enum E { V([]u8), N }
 fn main() { var e = V("abc")
- if let V(&mut v) = e {
+ if let V(ref mut v) = e {
   { var b: [4]u8
     b[0] = 7
     v = b[..] }
@@ -1319,12 +1319,12 @@ fn f(p: &mut S) {
   print("{p.v[0]}")
   p.v = "x" }
 fn main() { var s = S("abc", 1)
- f(&s) }
+ f(&mut s) }
 # W6 pを通して読み、別の変数へ
 ! 7 escape
 struct S { v: []u8, n: u8 }
 fn main() { var s = S("abc", 1)
- let p = &s
+ let p = &mut s
  var k: []u8 = "a"
  { var b: [4]u8
    b[0] = 7
@@ -1335,7 +1335,7 @@ fn main() { var s = S("abc", 1)
 ! 6 escape
 struct S { v: []u8, n: u8 }
 var g: S
-fn main() { let p = &g
+fn main() { let p = &mut g
  { var b: [4]u8
    b[0] = 7
    p.v = b[..]
@@ -1346,7 +1346,7 @@ fn main() { let p = &g
 struct S { v: []u8, n: u8 }
 fn main() { var s = S("abc", 1)
  var b: [4]u8
- let p = &s
+ let p = &mut s
  p.v = b[..]
  b[0] = 7
  print("{p.v[0]}") }
@@ -1355,7 +1355,7 @@ fn main() { var s = S("abc", 1)
 struct S { v: []u8, n: u8 }
 fn main() { var s = S("abc", 1)
  var b: [4]u8
- let p = &s
+ let p = &mut s
  p.v = b[..]
  b[0] = 7
  print("{s.v[0]}") }
@@ -1363,18 +1363,18 @@ fn main() { var s = S("abc", 1)
 ! 7 escape
 struct S { v: []mut u8, n: u8 }
 fn main() { var a: [4]u8
- var s = S(a[..], 1)
- let p = &s
+ var s = S(&mut a[..], 1)
+ let p = &mut s
  { var b: [4]u8
    b[0] = 7
-   p.v = b[..] }
+   p.v = &mut b[..] }
  p.v[0] = 3 }
 # W13 matchで
 ! 7 escape
 enum E { V([]u8), N }
 struct S { e: E, n: u8 }
 fn main() { var s = S(N, 1)
- let p = &s
+ let p = &mut s
  { var b: [4]u8
    b[0] = 7
    p.e = V(b[..]) }
@@ -1383,7 +1383,7 @@ fn main() { var s = S(N, 1)
 ! 6 escape
 struct S { v: []u8, n: u8 }
 fn main() { var s = S("abc", 1)
- let p = &s
+ let p = &mut s
  { var b: [4]u8
    b[0] = 7
    p.v = b[..] }
@@ -1394,7 +1394,7 @@ struct S { v: []u8, n: u8 }
 fn main() { var s = S("abc", 1)
  var b: [4]u8
  b[0] = 7
- let p = &s
+ let p = &mut s
  p.v = b[..]
  p.n = 3
  print("{p.v[0]}{p.n}") }
@@ -1403,7 +1403,7 @@ fn main() { var s = S("abc", 1)
 struct S { v: []u8, n: u8 }
 fn each(f: &fn()) { f() }
 fn main() { var s = S("abc", 1)
- let p = &s
+ let p = &mut s
  { var b: [4]u8
    b[0] = 7
    p.v = b[..] }
@@ -1412,18 +1412,18 @@ fn main() { var s = S("abc", 1)
 ! 6 escape
 struct S { v: []u8, n: u8 }
 fn main() { var s = S("abc", 1)
- let p = &s
+ let p = &mut s
  { var b: [4]u8
    b[0] = 7
    p.v = b[..] }
- let o = replace(p.v, "x")
+ let o = replace(&mut p.v, "x")
  print("{o[0]}") }
 # W18 &p.v を貸す
 ! 7 escape
 struct S { v: []u8, n: u8 }
 fn show(p: &[]u8) { print("{p[0]}") }
 fn main() { var s = S("abc", 1)
- let p = &s
+ let p = &mut s
  { var b: [4]u8
    b[0] = 7
    p.v = b[..] }
@@ -1432,7 +1432,7 @@ fn main() { var s = S("abc", 1)
 ! 6 escape
 struct L { l: [..3][]u8 }
 fn main() { var s: L
- let p = &s
+ let p = &mut s
  { var b: [4]u8
    b[0] = 7
    p.l.push(b[..]) }
@@ -1443,7 +1443,7 @@ fn main() { var s: L
 struct S { v: []u8, n: u8 }
 fn show(p: &S) { print("{p.v[0]}") }
 fn main() { var s = S("abc", 1)
- let p = &s
+ let p = &mut s
  { var b: [4]u8
    b[0] = 7
    p.v = b[..] }
@@ -1452,7 +1452,7 @@ fn main() { var s = S("abc", 1)
 = 1
 struct S { v: []u8, n: u8 }
 fn main() { var s = S("abc", 1)
- let p = &s
+ let p = &mut s
  { var b: [4]u8
    b[0] = 7
    p.v = b[..] }
@@ -1461,7 +1461,7 @@ fn main() { var s = S("abc", 1)
 = 
 struct S { v: []u8, n: u8 }
 fn main() { var s = S("abc", 1)
- let p = &s
+ let p = &mut s
  { var b: [4]u8
    b[0] = 7
    p.v = b[..] }
@@ -1489,7 +1489,7 @@ fn main() { var s = S("abc", 1)
 struct S { v: []u8, n: u8 }
 fn each(f: &fn()) { f() }
 fn main() { var s = S("abc", 1)
- let p = &s
+ let p = &mut s
  { var b: [4]u8
    b[0] = 7
    p.v = b[..] }
@@ -1499,7 +1499,7 @@ fn main() { var s = S("abc", 1)
 enum E { V([]u8), N }
 fn each(f: &fn()) { f() }
 fn main() { var e = V("abc")
- if let V(&mut v) = e {
+ if let V(ref mut v) = e {
   { var b: [4]u8
     b[0] = 7
     v = b[..] }
@@ -1509,7 +1509,7 @@ fn main() { var e = V("abc")
 struct S { v: []u8, n: u8 }
 fn each(f: &fn()) { f() }
 fn main() { var s = S("abc", 1)
- let p = &s
+ let p = &mut s
  each(|| { print("{p.n}") })
  { var b: [4]u8
    b[0] = 7
@@ -1529,7 +1529,7 @@ fn main() { var n: u8 = 0
 = abcx
 struct S { v: []u8, n: u8 }
 fn main() { var s = S("abc", 1)
- let p = &s
+ let p = &mut s
  let k = p.v
  p.v = "x"
  print("{k}{s.v}") }

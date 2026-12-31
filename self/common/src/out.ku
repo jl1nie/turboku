@@ -5,21 +5,21 @@ use obj
 pub struct Label { at: u16, used: bool } new mem.take
 // Where a list may go from anywhere in it: the end of the function, and of the innermost loop
 // and its turn.
-pub var leave: Option<ref Label>
-pub var on_break: Option<ref Label>
-pub var on_continue: Option<ref Label>
+pub var leave: Option<Shared<Label>>
+pub var on_break: Option<Shared<Label>>
+pub var on_continue: Option<Shared<Label>>
 // Places in the code, in order. kind: 0 short, 1 long, 2 gone, 3 over one byte
-struct Jump { next: Option<ref Jump>, at: u16, to: ref Label, kind: u8 } new mem.take
+struct Jump { next: Option<Shared<Jump>>, at: u16, to: Shared<Label>, kind: u8 } new mem.take
 // Two bytes that become an address: of a symbol, or behind those of a part.
-struct Address { next: Option<ref Address>, at: u16, sym: u16, to: Option<ref Label> } new mem.take
-struct Line { next: Option<ref Line>, at: u16, line: u16 } new mem.take
-var jumps: Option<ref Jump>
-var last_jump: Option<ref Jump>
-var addresses: Option<ref Address>
-var last_address: Option<ref Address>
-var starts: Option<ref Line>
-var last_start: Option<ref Line>
-fn address(sym: u16, to: Option<ref Label>) {
+struct Address { next: Option<Shared<Address>>, at: u16, sym: u16, to: Option<Shared<Label>> } new mem.take
+struct Line { next: Option<Shared<Line>>, at: u16, line: u16 } new mem.take
+var jumps: Option<Shared<Jump>>
+var last_jump: Option<Shared<Jump>>
+var addresses: Option<Shared<Address>>
+var last_address: Option<Shared<Address>>
+var starts: Option<Shared<Line>>
+var last_start: Option<Shared<Line>>
+fn address(sym: u16, to: Option<Shared<Label>>) {
     let a = new Address(None, u16(mem.n), sym, to)
     if let Some(p) = last_address { p.next = Some(a) } else { addresses = Some(a) }
     last_address = Some(a)
@@ -36,7 +36,7 @@ pub fn to_sym(s: u16, more: u16) {
     word(more)
 }
 // The address of a place in this function.
-pub fn to_label(l: ref Label) {
+pub fn to_label(l: Shared<Label>) {
     address(0, Some(l))
     word(0)
 }
@@ -49,9 +49,9 @@ pub fn line(n: u16) {
     if let Some(p) = last_start { p.next = Some(l) } else { starts = Some(l) }
     last_start = Some(l)
 }
-pub fn fresh() -> ref Label { return new Label(0, false) }
-pub fn label(l: ref Label) { l.at = u16(mem.n) }
-pub fn branch(op: u8, l: ref Label) {
+pub fn fresh() -> Shared<Label> { return new Label(0, false) }
+pub fn label(l: Shared<Label>) { l.at = u16(mem.n) }
+pub fn branch(op: u8, l: Shared<Label>) {
     let j = new Jump(None, u16(mem.n), l, 0)
     if let Some(p) = last_jump { p.next = Some(j) } else { jumps = Some(j) }
     last_jump = Some(j)
@@ -62,7 +62,7 @@ pub fn branch(op: u8, l: ref Label) {
 // Where a place is once the jumps before it have their sizes. Most are asked for in order, so
 // it goes on from the last one: the first jump that is not before it, and what those before
 // it have grown.
-var ahead: Option<ref Jump>
+var ahead: Option<Shared<Jump>>
 var so_far: u16
 var asked: u16
 fn again() {
@@ -83,7 +83,7 @@ fn moved(at: u16) -> u16 {
     so_far = d
     return at + d
 }
-fn grown(j: ref Jump) -> u16 {
+fn grown(j: Shared<Jump>) -> u16 {
     if j.kind == 0 { return 0 }
     if j.kind == 2 { return 0xfffe }
     if j.kind == 3 { return 0xffff }
@@ -92,7 +92,7 @@ fn grown(j: ref Jump) -> u16 {
 }
 
 // Too far for a short one: to the next jump that goes to the same place, or else a long one.
-fn relay(j: ref Jump) {
+fn relay(j: Shared<Jump>) {
     var rest = j.next
     while let Some(k) = rest && k.at - j.at < 120 {
         if k.to == j.to && mem.made()[k.at] == 0x20 {

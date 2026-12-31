@@ -17,7 +17,7 @@ pub fn turn(path: []u8) {
     here = 0
     now = 0
     for i in 0..count {
-        let s = &all[i]
+        let s = &mut all[i]
         s.here = str.eq(str.until(&s.file, 0), n)
         here += u8(s.here)
     }
@@ -38,11 +38,11 @@ pub fn set(path: []u8, line: usize) -> bool {
     }
     let n = base(path)
     if count == MOST || n.len >= usize(NAME) { return false }
-    let s = &all[count]
+    let s = &mut all[count]
     s.line = line
     s.at = 0
     s.here = true
-    format(&s.file, "{n}")
+    format(&mut s.file, "{n}")
     count += 1
     here += 1
     return true
@@ -50,14 +50,14 @@ pub fn set(path: []u8, line: usize) -> bool {
 // Behind this line k lines have come; `front`: before the line itself.
 pub fn came(line: usize, k: usize, front: bool) {
     for i in 0..count {
-        let s = &all[i]
+        let s = &mut all[i]
         if s.here && (s.line > line || front && s.line == line) { s.line += k }
     }
 }
 // k of them are gone.
 pub fn went(line: usize, k: usize) {
     for i in 0..count {
-        let s = &all[i]
+        let s = &mut all[i]
         if s.here && s.line > line { s.line = max(s.line - min(k, s.line), line) }
     }
 }
@@ -66,7 +66,7 @@ pub fn went(line: usize, k: usize) {
 pub fn forget() { for i in 0..count { all[i].at = 0 } }
 pub fn learn(file: []u8, line: usize, at: usize) {
     for i in 0..count {
-        let s = &all[i]
+        let s = &mut all[i]
         if s.line == line && s.at == 0 && str.eq(str.until(&s.file, 0), file) { s.at = at }
     }
 }

@@ -11,14 +11,14 @@ var texts: u32                  // where they start; numbers come first
 var many: u16
 fn word() -> u16 {
     var b: [2]u8
-    disk.read(&file, &b)
+    disk.read(&mut file, &mut b)
     return u16(b[0]) << 8 | u16(b[1])
 }
 // Behind a table: a byte for how many there are, and these.
 fn past(size: u16) {
-    disk.go(&file, texts, 0)
+    disk.go(&mut file, texts, 0)
     var n: [1]u8
-    disk.read(&file, &n)
+    disk.read(&mut file, &mut n)
     texts += u32(u16(n[0]) * size + 1)
 }
 pub fn start(path: *u8) {
@@ -29,17 +29,17 @@ pub fn start(path: *u8) {
     past(10)
     // The tables of declarations are in between.
     past(3)
-    disk.go(&file, texts, 0)
+    disk.go(&mut file, texts, 0)
     many = word()
     texts += 2
 }
 pub fn show(k: u16) {
-    disk.go(&file, texts, k * 2)
+    disk.go(&mut file, texts, k * 2)
     let from = word()
     let n = word() - from
-    disk.go(&file, texts, many * 2 + 2 + from)
+    disk.go(&mut file, texts, many * 2 + 2 + from)
     var t: [64]u8
-    disk.read(&file, t[..n])
+    disk.read(&mut file, &mut t[..n])
     con.putc('\'')
     con.write(t[..n])
     con.putc('\'')

@@ -16,23 +16,23 @@ use ops
 use take
 use chain
 
-fn look(n: u16) -> Option<ref fr.Var> {
+fn look(n: u16) -> Option<Shared<fr.Var>> {
     var rest = fr.fun.vars
     while let Some(v) = rest && v.name != n { rest = v.next }
     return rest
 }
 // `short`: the last one may be missing, and is 0 then.
-fn values(l: Option<ref sy.Field>, of: u8, short: bool) -> Option<ref fr.Item> {
+fn values(l: Option<Shared<sy.Field>>, of: u8, short: bool) -> Option<Shared<fr.Item>> {
     var r = make.Items(None, None)
     var rest = l
     if rest != None || lex.tok == '(' {
         lex.left()
         while let Some(f) = rest {
             if lex.tok == ')' { spot.bad(why.A_VALUE_IS) }
-            make.item(&r, given(sy.subst(f.ty, of)))
+            make.item(&mut r, given(sy.subst(f.ty, of)))
             rest = sy.behind(f)
             if short && rest != None && lex.tok == ')' {
-                make.item(&r, make.word(0))
+                make.item(&mut r, make.word(0))
                 break
             }
             if rest != None { lex.comma() }
@@ -45,14 +45,14 @@ fn values(l: Option<ref sy.Field>, of: u8, short: bool) -> Option<ref fr.Item> {
 pub var making: bool               // `new` stands in front
 var room: u16                   // how many bytes the last one takes
 // A value of this type is made here. Gives whether it is a node.
-fn makes(s: ref sy.Sym) -> bool {
+fn makes(s: Shared<sy.Sym>) -> bool {
     let new = making
     making = false
     if (s.flags & sy.NODE != 0) != new { sy.wrong(why.NEEDS_NEW - u8(new), s) }
     return new
 }
 // Whether what gives the memory can change nothing about this value.
-fn still(e: ref fr.Node) -> bool {
+fn still(e: Shared<fr.Node>) -> bool {
     mem.deep()
     match e.op {
         fr.CONST | fr.STR => return true
@@ -66,15 +66,15 @@ fn still(e: ref fr.Node) -> bool {
     }
 }
 // The values for it go into variables, unless they can wait; of one that is made here, its own.
-fn first(x: ref fr.Node, act: bool, out: &mut make.List) {
+fn first(x: Shared<fr.Node>, act: bool, out: &mut make.List) {
     mem.deep()
     for a in fr.items(fr.as_call(x).args) {
         let e = a.a
-        if e.op == fr.MAKE { first(e, act, &out) } else if e.op != fr.CONST && (act || !still(e)) { a.a = if x.op == fr.MAKE || sy.k(e.ty) != sy.SLICE { make.given(e, &out) } else { make.kept(e, &out) } }
+        if e.op == fr.MAKE { first(e, act, &mut out) } else if e.op != fr.CONST && (act || !still(e)) { a.a = if x.op == fr.MAKE || sy.k(e.ty) != sy.SLICE { make.given(e, &mut out) } else { make.kept(e, &mut out) } }
     }
 }
 // Behind `new`: the values first, then the memory, and then they go there.
-fn new() -> ref fr.Node {
+fn new() -> Shared<fr.Node> {
     let before = make.acts - make.makes
     making = true
     let x = name(lex.id())
@@ -82,13 +82,13 @@ fn new() -> ref fr.Node {
     let size = make.word(room)
     var l = make.List(None, None)
     let act = make.acts - make.makes != before
-    first(x, act, &l)
+    first(x, act, &mut l)
     let p = make.temp(sy.make(sy.PTR, x.ty, 0, sy.REF))
-    if let Some(f) = sy.sym(x.ty).drops { make.starts(&l, p, make.taken_as(p.ty, ops.calls(f, ops.these(size, None)))) }
-    make.starts(&l, fr.one(fr.DEREF, x.ty, p), x)
+    if let Some(f) = sy.sym(x.ty).drops { make.starts(&mut l, p, make.taken_as(p.ty, ops.calls(f, ops.these(size, None)))) }
+    make.starts(&mut l, fr.one(fr.DEREF, x.ty, p), x)
     return make.after(&l, p)
 }
-fn build(s: ref sy.Sym, n: u16) -> ref fr.Node {
+fn build(s: Shared<sy.Sym>, n: u16) -> Shared<fr.Node> {
     let node = makes(s)
     let v = ops.variant(s, n)
     let t = ops.opened(s)
@@ -97,7 +97,7 @@ fn build(s: ref sy.Sym, n: u16) -> ref fr.Node {
     return make.made(t, a, u16(v.ty) + 1)
 }
 // A variable by its name. That of an outer function is reached by way of what it left.
-fn reach(v: ref fr.Var) -> ref fr.Node {
+fn reach(v: Shared<fr.Var>) -> Shared<fr.Node> {
     mem.deep()
     if v.how == make.level { return fr.local(v) }
     let Some(e) = make.envs[v.how + 1] else { return fr.local(v) }
@@ -106,7 +106,7 @@ fn reach(v: ref fr.Var) -> ref fr.Node {
     return fr.one(fr.DEREF, v.ty, make.node(fr.OFF, kinds.ptr(v.ty), reach(e), kinds.of_var(v)))
 }
 // A value for a place whose type is known: that may be a closure.
-pub fn given(want: u8) -> ref fr.Node {
+pub fn given(want: u8) -> Shared<fr.Node> {
     mem.deep()
     if lex.tok == '[' && sy.k(want) == sy.LIST {
         // Only [].
@@ -114,7 +114,7 @@ pub fn given(want: u8) -> ref fr.Node {
         lex.want(']')
         var l = make.List(None, None)
         let v = make.temp(want)
-        ops.nothing(&l, v)
+        ops.nothing(&mut l, v)
         return make.after(&l, v)
     }
     if ops.is_closure() {
@@ -126,7 +126,7 @@ pub fn given(want: u8) -> ref fr.Node {
 }
 // These are statements, too.
 pub fn is_value(t: u8) -> bool { return t == token.IF || t == token.MATCH || t == '{' || t == token.LOOP }
-fn argument(ty: u8, how: u8) -> ref fr.Node {
+fn argument(ty: u8, how: u8) -> Shared<fr.Node> {
     mem.deep()
     let t = sy.res(ty)
     if sy.k(t) == sy.CLO {
@@ -163,7 +163,7 @@ pub fn large_result() {
     // main gives a number, also when it is written with an Error.
     if !fr.fun.fails && fr.fun.ret != sy.VOID && sy.width(fr.fun.ret) == 0 { fr.fun.result = Some(make.fresh(kinds.ptr(fr.fun.ret), fr.VPARAM)) }
 }
-fn closure(t: u8, lend: bool) -> ref fr.Node {
+fn closure(t: u8, lend: bool) -> Shared<fr.Node> {
     // What belongs to the function around it.
     let outer = fr.fun
     let line = spot.line
@@ -188,7 +188,7 @@ fn closure(t: u8, lend: bool) -> ref fr.Node {
     let env = make.fresh(kinds.ptr(sy.U8), fr.VPARAM)
     make.envs[make.level] = Some(env)
     var b = make.List(None, None)
-    if lex.tok == '{' { b.head = make.block() } else if fr.fun.ret == sy.VOID { make.add(&b, make.does(fr.EXPR, expr())) } else { ops.returns(&b, given(fr.fun.ret)) }
+    if lex.tok == '{' { b.head = make.block() } else if fr.fun.ret == sy.VOID { make.add(&mut b, make.does(fr.EXPR, expr())) } else { ops.returns(&mut b, given(fr.fun.ret)) }
     // Without outer variables it is a function like any other.
     if env.flags & fr.VUSED == 0 { env.flags = 0 } else if !lend { spot.bad(why.THIS_CLOSURE_USES) }
     let s = syms.unnamed(file.ids)
@@ -204,48 +204,48 @@ fn closure(t: u8, lend: bool) -> ref fr.Node {
     return make.node(fr.PAIR, sy.make(sy.CLO, t, 0, 0), at, f)
 }
 // A function that is a value.
-fn call_value(e: ref fr.Node) -> ref fr.Node {
+fn call_value(e: Shared<fr.Node>) -> Shared<fr.Node> {
     let t = make.typed(e)
     var f = t
     if sy.k(t) == sy.CLO { f = sy.to(t) }
     if e.ty == fr.LIT || sy.k(f) != sy.FUN { spot.bad(why.ONLY_FUNCTIONS_CAN) }
     var l = make.List(None, None)
     var to = e
-    if sy.k(t) == sy.FUN && !make.simple(e) { to = make.once(e, &l) }
+    if sy.k(t) == sy.FUN && !make.simple(e) { to = make.once(e, &mut l) }
     var r = make.Items(None, None)
     lex.left()
     var p = sy.other(f)
     while p != 0 {
         if lex.tok == ')' { spot.bad(why.A_VALUE_IS) }
-        make.item(&r, argument(sy.to(p), u8(sy.n(p))))
+        make.item(&mut r, argument(sy.to(p), u8(sy.n(p))))
         p = sy.other(p)
         if p != 0 { lex.comma() }
     }
     lex.closes()
-    make.item(&r, to)
+    make.item(&mut r, to)
     return make.after(&l, kinds.of_call(make.call_of(fr.CALLV, sy.to(f), r.head)))
 }
-fn lent(ty: u8, how: u8) -> ref fr.Node {
+fn lent(ty: u8, how: u8) -> Shared<fr.Node> {
     lex.want('&')
     let e = unary()
     if !make.is_place(e) { spot.bad(why.NEEDS_SOMETHING_IN) }
     make.same(e, ty)
     return take.where_is(e, e, how, u16(how == sy.READ) * 3 + 1)
 }
-fn call(s: ref sy.Sym) -> ref fr.Node {
+fn call(s: Shared<sy.Sym>) -> Shared<fr.Node> {
     var r = make.Items(None, None)
     lex.left()
     var p = sy.params(s)
     while sy.at(p) != 0 {
         if lex.tok == ')' { sy.wrong(why.TAKES_MORE_THAN, s) }
         p = sy.param(p)
-        make.item(&r, argument(sy.pty, sy.phow))
+        make.item(&mut r, argument(sy.pty, sy.phow))
         if sy.at(p) != 0 { lex.comma() }
     }
     lex.closes()
     return ops.calls(s, r.head)
 }
-fn symbol(s: ref sy.Sym) -> ref fr.Node {
+fn symbol(s: Shared<sy.Sym>) -> Shared<fr.Node> {
     decl.now(s)
     match s.what & sy.KIND {
         sy.CONST => {
@@ -288,23 +288,23 @@ fn symbol(s: ref sy.Sym) -> ref fr.Node {
     lex.closes()
     return ops.cast(n, s.ty)
 }
-fn replaced(a: ref fr.Node, l: &mut make.List) -> ref fr.Node {
+fn replaced(a: Shared<fr.Node>, l: &mut make.List) -> Shared<fr.Node> {
     make.writable(a)
     lex.comma()
     // The new value is there before its place is looked for.
     var b = given(a.ty)
-    if b.op == fr.LOCAL && !sy.moves(a.ty) { b = make.once(b, &l) } else if b.op != fr.CONST && (b.op != fr.MAKE || fr.as_call(b).args != None) { b = make.given(b, &l) }
-    let p = make.place_once(a, &l)
+    if b.op == fr.LOCAL && !sy.moves(a.ty) { b = make.once(b, &mut l) } else if b.op != fr.CONST && (b.op != fr.MAKE || fr.as_call(b).args != None) { b = make.given(b, &mut l) }
+    let p = make.place_once(a, &mut l)
     let r = make.temp(p.ty)
-    make.bind(&l, r, p)
+    make.bind(&mut l, r, p)
     let s = make.set(make.part(p, 0, p.ty), b)
     s.op = fr.PUTS
-    make.add(&l, s)
+    make.add(&mut l, s)
     return r
 }
 var lending: bool               // what comes is lent on
 // One that is a part of the language.
-fn builtin(n: u16) -> ref fr.Node {
+fn builtin(n: u16) -> Shared<fr.Node> {
     lex.left()
     var l = make.List(None, None)
     let a = expr()
@@ -319,36 +319,36 @@ fn builtin(n: u16) -> ref fr.Node {
                 if ops.less(b, a) != (n == token.MAX) { r = b }
             } else {
                 ops.both(a, b)
-                r = make.kept(a, &l)
-                let y = make.once(b, &l)
+                r = make.kept(a, &mut l)
+                let y = make.once(b, &mut l)
                 var op = fr.LT
                 if n == token.MAX { op = fr.GT }
-                make.add(&l, make.when(make.compare(op, kinds.again(y), r), make.set(r, y)))
+                make.add(&mut l, make.when(make.compare(op, kinds.again(y), r), make.set(r, y)))
             }
         }
         token.ABS => {
             make.integer(a)
             if !make.strict && ops.numbers(a, a) { if fr.how(a) != 0 { r = before('-', a) } } else {
-                r = make.kept(a, &l)
-                make.add(&l, make.when(make.against(fr.LT, r, 0), make.set(r, fr.one(fr.NEG, a.ty, r))))
+                r = make.kept(a, &mut l)
+                make.add(&mut l, make.when(make.against(fr.LT, r, 0), make.set(r, fr.one(fr.NEG, a.ty, r))))
             }
         }
         token.PANIC => {
-            make.add(&l, make.does(fr.PANIC, ops.fit(a, kinds.ptr(sy.U8))))
+            make.add(&mut l, make.does(fr.PANIC, ops.fit(a, kinds.ptr(sy.U8))))
             r = fr.constant(sy.VOID, 0)
         }
         token.ASSERT => {
             let t = fr.as_text(fr.bare(fr.STR, kinds.ptr(sy.U8)))
             t.text = texts.place(spot.spell(spot.name_of(spot.file)), spot.line)
-            make.add(&l, make.when(make.unless(ops.truth(a)), make.does(fr.PANIC, kinds.of_text(t))))
+            make.add(&mut l, make.when(make.unless(ops.truth(a)), make.does(fr.PANIC, kinds.of_text(t))))
             r = fr.constant(sy.VOID, 0)
         }
-        _ => r = replaced(a, &l)
+        _ => r = replaced(a, &mut l)
     }
     lex.closes()
     return make.after(&l, r)
 }
-fn name(n: u16) -> ref fr.Node {
+fn name(n: u16) -> Shared<fr.Node> {
     mem.deep()
     if n == token.NEW && lex.tok == token.NAME { return new() }
     if n == token.NONE { spot.wrong(why.IS_NOT_DEFINED, n) }
@@ -373,10 +373,10 @@ fn name(n: u16) -> ref fr.Node {
     return builtin(n)
 }
 // What print and format write, of the function at hand; `put` asks for the calls.
-pub struct Show { next: Option<ref Show>, of: ref fr.Node, line: u16 } new mem.take
-pub var shows: Option<ref Show>
+pub struct Show { next: Option<Shared<Show>>, of: Shared<fr.Node>, line: u16 } new mem.take
+pub var shows: Option<Shared<Show>>
 // print and format: a call for each text and each value.
-fn written(into: bool) -> ref fr.Node {
+fn written(into: bool) -> Shared<fr.Node> {
     var l = make.List(None, None)
     let bytes = ops.bytes_as(0)
     var to = make.nothing_at_all()
@@ -384,8 +384,8 @@ fn written(into: bool) -> ref fr.Node {
     lex.next()
     lex.left()
     if into {
-        to = make.kept(ops.fit(expr(), ops.bytes_as(1)), &l)
-        at = make.kept(make.word(0), &l)
+        to = make.kept(ops.fit(expr(), ops.bytes_as(1)), &mut l)
+        at = make.kept(make.word(0), &mut l)
         lex.comma()
     }
     while !lex.eat(')') {
@@ -414,14 +414,14 @@ fn written(into: bool) -> ref fr.Node {
         }
         if into {
             let r = Some(new fr.Item(ops.these(at, Some(e)), to))
-            make.sets(&l, at, ops.calls(ops.given_by(token.FMT, token.ADD), r))
-        } else { make.add(&l, make.does(fr.EXPR, e)) }
+            make.sets(&mut l, at, ops.calls(ops.given_by(token.FMT, token.ADD), r))
+        } else { make.add(&mut l, make.does(fr.EXPR, e)) }
     }
     if into { return make.behind(l.head, ops.calls_with(token.FMT << 8 | token.FINISH, to, Some(at))) }
     return make.behind(l.head, to)
 }
 // The call for a SHOW, now that all types are known.
-pub fn shown(e: ref fr.Node) -> ref fr.Node {
+pub fn shown(e: Shared<fr.Node>) -> Shared<fr.Node> {
     let into = e.val & fr.FORMAT != 0
     var how = u8(e.val >> 8) & 127
     let wide = e.val & 255
@@ -465,7 +465,7 @@ pub fn shown(e: ref fr.Node) -> ref fr.Node {
     if into { return x }
     return ops.calls_with(token.CON << 8 | token.WRITE, x, None)
 }
-fn primary() -> ref fr.Node {
+fn primary() -> Shared<fr.Node> {
     let t = lex.tok
     match t {
         token.NUM | token.TRUE | token.FALSE => {}
@@ -484,7 +484,7 @@ fn primary() -> ref fr.Node {
             var r = expr()
             if lex.tok == ',' {
                 var l = make.Items(None, None)
-                let t = decl.several(r, &l)
+                let t = decl.several(r, &mut l)
                 return make.made(t, l.head, 0)
             }
             if lex.eat(token.DOTS) { r = make.node(fr.RANGE, sy.VOID, r, expr()) }
@@ -506,7 +506,7 @@ fn primary() -> ref fr.Node {
     lex.next()
     return r
 }
-fn member(x: ref fr.Node, n: u16) -> ref fr.Node {
+fn member(x: Shared<fr.Node>, n: u16) -> Shared<fr.Node> {
     var a = x
     if n == token.LEN {
         if a.op == fr.STR { return fr.number(0, u16(fr.as_text(a).text.len)) }
@@ -546,17 +546,17 @@ fn member(x: ref fr.Node, n: u16) -> ref fr.Node {
     spot.wrong(why.IS_NOT_IN_THAT_STRUCT, n)
 }
 // push, pop and clear.
-fn list_call(a: ref fr.Node, what: u16) -> ref fr.Node {
+fn list_call(a: Shared<fr.Node>, what: u16) -> Shared<fr.Node> {
     if what < token.PUSH || what > token.CLEAR { spot.bad(why.A_LIST_HAS) }
     let t = make.typed(a)
     let of = sy.to(t)
     make.writable(a)
     var l = make.List(None, None)
-    let p = make.place_once(a, &l)
+    let p = make.place_once(a, &mut l)
     let n = ops.count(p)
     lex.left()
     var r = fr.constant(sy.VOID, 0)
-    if what == token.CLEAR { ops.change(&l, n, 0) } else {
+    if what == token.CLEAR { ops.change(&mut l, n, 0) } else {
         // How many there are for which it cannot be done.
         var end: u16 = 0
         var do = make.List(None, None)
@@ -565,28 +565,28 @@ fn list_call(a: ref fr.Node, what: u16) -> ref fr.Node {
             end = sy.n(t)
             var x = given(of)
             // One that moves is given away in any case.
-            x = if sy.has(of, sy.SOLO) { make.given(x, &l) } else { make.once(x, &l) }
+            x = if sy.has(of, sy.SOLO) { make.given(x, &mut l) } else { make.once(x, &mut l) }
             r = make.temp(sy.BOOL)
-            make.starts(&l, r, make.truth(false))
-            make.sets(&do, there, x)
-            ops.change(&do, n, fr.ADD)
-            make.sets(&do, r, make.truth(true))
+            make.starts(&mut l, r, make.truth(false))
+            make.sets(&mut do, there, x)
+            ops.change(&mut do, n, fr.ADD)
+            make.sets(&mut do, r, make.truth(true))
         } else {
             let o = ops.option(of)
             r = make.temp(o)
-            make.starts(&l, r, make.made(o, None, 1))
-            ops.change(&do, n, fr.SUB)
-            make.sets(&do, r, ops.some(o, if sy.has(of, sy.SOLO) { make.kept(there, &do) } else { there }))
+            make.starts(&mut l, r, make.made(o, None, 1))
+            ops.change(&mut do, n, fr.SUB)
+            make.sets(&mut do, r, ops.some(o, if sy.has(of, sy.SOLO) { make.kept(there, &mut do) } else { there }))
         }
         let i = make.if_of(make.against(fr.NE, kinds.again(n), end))
         i.then = do.head
-        make.add(&l, kinds.of_if(i))
+        make.add(&mut l, kinds.of_if(i))
     }
     lex.closes()
     return make.after(&l, r)
 }
 // With the sign t before it.
-fn before(t: u8, e: ref fr.Node) -> ref fr.Node {
+fn before(t: u8, e: Shared<fr.Node>) -> Shared<fr.Node> {
     if t == '&' {
         if !make.is_place(e) {
             if make.kind(e) == sy.SLICE { return fr.one(fr.PLACES, sy.VOID, e) }
@@ -624,13 +624,13 @@ fn before(t: u8, e: ref fr.Node) -> ref fr.Node {
     if t == '~' { op = fr.NOT }
     return fr.one(op, e.ty, e)
 }
-fn brackets(e: ref fr.Node) -> ref fr.Node {
+fn brackets(e: Shared<fr.Node>) -> Shared<fr.Node> {
     let was = make.acts
     var r = e
-    var lo: Option<ref fr.Node> = None
+    var lo: Option<Shared<fr.Node>> = None
     if lex.tok != token.DOTS { lo = Some(expr()) }
     if lex.eat(token.DOTS) {
-        var hi: Option<ref fr.Node> = None
+        var hi: Option<Shared<fr.Node>> = None
         if lex.tok != ']' { hi = Some(expr()) }
         if ops.holds(make.typed(e)) && !make.is_place(e) { spot.bad(why.ONLY_WHAT_HAS) }
         r = ops.slice(e, lo, hi, make.acts != was, true)
@@ -638,7 +638,7 @@ fn brackets(e: ref fr.Node) -> ref fr.Node {
     lex.want(']')
     return r
 }
-pub fn unary() -> ref fr.Node {
+pub fn unary() -> Shared<fr.Node> {
     mem.deep()
     let t = lex.tok
     if t == '-' || t == '~' || t == '!' || t == '&' {
@@ -685,11 +685,11 @@ pub fn unary() -> ref fr.Node {
         }
     }
 }
-pub fn above(least: u8) -> ref fr.Node {
+pub fn above(least: u8) -> Shared<fr.Node> {
     mem.deep()
     return on(unary(), least)
 }
-fn on(first: ref fr.Node, least: u8) -> ref fr.Node {
+fn on(first: Shared<fr.Node>, least: u8) -> Shared<fr.Node> {
     var a = first
     loop {
         let i = token.sign(lex.tok)
@@ -701,18 +701,18 @@ fn on(first: ref fr.Node, least: u8) -> ref fr.Node {
         if i == 0 && least == 0 && lex.tok == token.LET { a = ops.binary(fr.LAND, a, let_(false)) } else { a = ops.binary(fr.LAND + i, a, above(tight)) }
     }
 }
-pub fn expr() -> ref fr.Node { return above(0) }
+pub fn expr() -> Shared<fr.Node> { return above(0) }
 // Behind `let` in a condition. When that is all of it, and no pointer, the test goes to
 // `find`, for an IF of its own.
 pub var find: bool
-fn let_(alone: bool) -> ref fr.Node {
+fn let_(alone: bool) -> Shared<fr.Node> {
     mem.deep()
     lex.next()
     let e = take.with_variants(above(2))
     lex.want('=')
     var l = make.List(None, None)
     take.stays = true
-    var c = take.is_there(e, fr.VMUT, &l)
+    var c = take.is_there(e, fr.VMUT, &mut l)
     take.stays = false
     find = alone && lex.tok != token.AND && sy.niche(e.ty) == 0
     let there = take.there
@@ -723,7 +723,7 @@ fn let_(alone: bool) -> ref fr.Node {
             let i = make.if_of(c)
             i.then = there.head
             i.other = take.gone.head
-            make.add(&l, kinds.of_if(i))
+            make.add(&mut l, kinds.of_if(i))
             c = kinds.of_st(kinds.of_if(i))
             if let Some(k) = l.head { c = make.node(fr.LOR, fr.COND, kinds.of_st(k), c) }
             return c
@@ -734,7 +734,7 @@ fn let_(alone: bool) -> ref fr.Node {
     c.ty = fr.COND
     return c
 }
-pub fn condition() -> ref fr.Node {
+pub fn condition() -> Shared<fr.Node> {
     let was = owned
     owned = false
     find = false
@@ -746,8 +746,8 @@ pub fn condition() -> ref fr.Node {
     if owned {
         let ok = make.temp(sy.BOOL)
         var l = make.List(None, None)
-        make.starts(&l, ok, make.truth(false))
-        make.add(&l, nest(c, make.set(ok, make.truth(true))))
+        make.starts(&mut l, ok, make.truth(false))
+        make.add(&mut l, nest(c, make.set(ok, make.truth(true))))
         c = make.behind(l.head, ok)
         find = true
     } else if c.ty != fr.COND { make.expect(c, sy.BOOL) }
@@ -758,7 +758,7 @@ pub fn condition() -> ref fr.Node {
 // { ok = true } else { FAIL }, _ => FAIL } } else { FAIL }. So each of them ends where a part
 // behind it does not hold, and the condition is the value of ok.
 var owned: bool
-fn nest(c: ref fr.Node, inner: ref fr.St) -> ref fr.St {
+fn nest(c: Shared<fr.Node>, inner: Shared<fr.St>) -> Shared<fr.St> {
     mem.deep()
     let b = fr.as_two(c).b
     // Without a `let` in it, it is one condition.
@@ -774,14 +774,14 @@ fn nest(c: ref fr.Node, inner: ref fr.St) -> ref fr.St {
     i.other = last(i.other, make.plain(fr.FAIL))
     return l
 }
-fn last(l: Option<ref fr.St>, n: ref fr.St) -> Option<ref fr.St> {
+fn last(l: Option<Shared<fr.St>>, n: Shared<fr.St>) -> Option<Shared<fr.St>> {
     let Some(first) = l else { return Some(n) }
     var s = first
     while let Some(x) = s.next { s = x }
     s.next = Some(n)
     return l
 }
-fn expr_or_let() -> ref fr.Node {
+fn expr_or_let() -> Shared<fr.Node> {
     if lex.tok != token.LET { return expr() }
     let c = let_(true)
     if find { return c }

@@ -9,9 +9,9 @@ fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
 fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
 var ra: [200]u8
 var rb: [200]u8
-struct A { v: u16, next: Option<ref A> } new na
-struct B { a: ref A, k: u16 } new nb
-struct K { a: ref A, k: u16 } new nk
+struct A { v: u16, next: Option<Shared<A>> } new na
+struct B { a: Shared<A>, k: u16 } new nb
+struct K { a: Shared<A>, k: u16 } new nk
 struct T { x: [4]u8 } new na
 fn dirt() { let d = new A(99, None) }
 fn ready() { ta = arena.new(&ra)
@@ -33,9 +33,9 @@ fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
 fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
 var ra: [200]u8
 var rb: [200]u8
-struct A { v: u16, next: Option<ref A> } new na
-struct B { a: ref A, k: u16 } new nb
-struct K { a: ref A, k: u16 } new nk
+struct A { v: u16, next: Option<Shared<A>> } new na
+struct B { a: Shared<A>, k: u16 } new nb
+struct K { a: Shared<A>, k: u16 } new nk
 struct T { x: [4]u8 } new na
 fn dirt() { let d = new A(99, None) }
 fn ready() { ta = arena.new(&ra)
@@ -57,14 +57,14 @@ fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
 fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
 var ra: [200]u8
 var rb: [200]u8
-struct A { v: u16, next: Option<ref A> } new na
-struct B { a: ref A, k: u16 } new nb
-struct K { a: ref A, k: u16 } new nk
+struct A { v: u16, next: Option<Shared<A>> } new na
+struct B { a: Shared<A>, k: u16 } new nb
+struct K { a: Shared<A>, k: u16 } new nk
 struct T { x: [4]u8 } new na
 fn dirt() { let d = new A(99, None) }
 fn ready() { ta = arena.new(&ra)
  tb = arena.new(&rb) }
-fn make() -> ref B { let m = arena.mark(&ta)
+fn make() -> Shared<B> { let m = arena.mark(&ta)
  return new B(new A(1, None), 5) }
 fn main() { ready()
  let b = make()
@@ -81,9 +81,9 @@ fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
 fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
 var ra: [200]u8
 var rb: [200]u8
-struct A { v: u16, next: Option<ref A> } new na
-struct B { a: ref A, k: u16 } new nb
-struct K { a: ref A, k: u16 } new nk
+struct A { v: u16, next: Option<Shared<A>> } new na
+struct B { a: Shared<A>, k: u16 } new nb
+struct K { a: Shared<A>, k: u16 } new nk
 struct T { x: [4]u8 } new na
 fn dirt() { let d = new A(99, None) }
 fn ready() { ta = arena.new(&ra)
@@ -105,9 +105,9 @@ fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
 fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
 var ra: [200]u8
 var rb: [200]u8
-struct A { v: u16, next: Option<ref A> } new na
-struct B { a: ref A, k: u16 } new nb
-struct K { a: ref A, k: u16 } new nk
+struct A { v: u16, next: Option<Shared<A>> } new na
+struct B { a: Shared<A>, k: u16 } new nb
+struct K { a: Shared<A>, k: u16 } new nk
 struct T { x: [4]u8 } new na
 fn dirt() { let d = new A(99, None) }
 fn ready() { ta = arena.new(&ra)
@@ -130,9 +130,9 @@ fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
 fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
 var ra: [200]u8
 var rb: [200]u8
-struct A { v: u16, next: Option<ref A> } new na
-struct B { a: ref A, k: u16 } new nb
-struct K { a: ref A, k: u16 } new nk
+struct A { v: u16, next: Option<Shared<A>> } new na
+struct B { a: Shared<A>, k: u16 } new nb
+struct K { a: Shared<A>, k: u16 } new nk
 struct T { x: [4]u8 } new na
 fn dirt() { let d = new A(99, None) }
 fn ready() { ta = arena.new(&ra)
@@ -154,9 +154,9 @@ fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
 fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
 var ra: [200]u8
 var rb: [200]u8
-struct A { v: u16, next: Option<ref A> } new na
-struct B { a: ref A, k: u16 } new nb
-struct K { a: ref A, k: u16 } new nk
+struct A { v: u16, next: Option<Shared<A>> } new na
+struct B { a: Shared<A>, k: u16 } new nb
+struct K { a: Shared<A>, k: u16 } new nk
 struct T { x: [4]u8 } new na
 fn dirt() { let d = new A(99, None) }
 fn ready() { ta = arena.new(&ra)
@@ -179,9 +179,9 @@ fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
 fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
 var ra: [200]u8
 var rb: [200]u8
-struct A { v: u16, next: Option<ref A> } new na
-struct B { a: ref A, k: u16 } new nb
-struct K { a: ref A, k: u16 } new nk
+struct A { v: u16, next: Option<Shared<A>> } new na
+struct B { a: Shared<A>, k: u16 } new nb
+struct K { a: Shared<A>, k: u16 } new nk
 struct T { x: [4]u8 } new na
 fn dirt() { let d = new A(99, None) }
 fn ready() { ta = arena.new(&ra)
@@ -205,9 +205,9 @@ fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
 fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
 var ra: [200]u8
 var rb: [200]u8
-struct A { v: u16, next: Option<ref A> } new na
-struct B { a: ref A, k: u16 } new nb
-struct K { a: ref A, k: u16 } new nk
+struct A { v: u16, next: Option<Shared<A>> } new na
+struct B { a: Shared<A>, k: u16 } new nb
+struct K { a: Shared<A>, k: u16 } new nk
 struct T { x: [4]u8 } new na
 fn dirt() { let d = new A(99, None) }
 fn ready() { ta = arena.new(&ra)
@@ -230,9 +230,9 @@ fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
 fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
 var ra: [200]u8
 var rb: [200]u8
-struct A { v: u16, next: Option<ref A> } new na
-struct B { a: ref A, k: u16 } new nb
-struct K { a: ref A, k: u16 } new nk
+struct A { v: u16, next: Option<Shared<A>> } new na
+struct B { a: Shared<A>, k: u16 } new nb
+struct K { a: Shared<A>, k: u16 } new nk
 struct T { x: [4]u8 } new na
 fn dirt() { let d = new A(99, None) }
 fn ready() { ta = arena.new(&ra)
@@ -255,14 +255,14 @@ fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
 fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
 var ra: [200]u8
 var rb: [200]u8
-struct A { v: u16, next: Option<ref A> } new na
-struct B { a: ref A, k: u16 } new nb
-struct K { a: ref A, k: u16 } new nk
+struct A { v: u16, next: Option<Shared<A>> } new na
+struct B { a: Shared<A>, k: u16 } new nb
+struct K { a: Shared<A>, k: u16 } new nk
 struct T { x: [4]u8 } new na
 fn dirt() { let d = new A(99, None) }
 fn ready() { ta = arena.new(&ra)
  tb = arena.new(&rb) }
-fn get(f: &fn() -> ref A) -> ref A { return f() }
+fn get(f: &fn() -> Shared<A>) -> Shared<A> { return f() }
 fn main() { ready()
  let m = arena.mark(&ta)
  let a = get(|| new A(1, None))
@@ -280,14 +280,14 @@ fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
 fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
 var ra: [200]u8
 var rb: [200]u8
-struct A { v: u16, next: Option<ref A> } new na
-struct B { a: ref A, k: u16 } new nb
-struct K { a: ref A, k: u16 } new nk
+struct A { v: u16, next: Option<Shared<A>> } new na
+struct B { a: Shared<A>, k: u16 } new nb
+struct K { a: Shared<A>, k: u16 } new nk
 struct T { x: [4]u8 } new na
 fn dirt() { let d = new A(99, None) }
 fn ready() { ta = arena.new(&ra)
  tb = arena.new(&rb) }
-fn same(a: ref A) -> ref A { return a }
+fn same(a: Shared<A>) -> Shared<A> { return a }
 fn main() { ready()
  let m = arena.mark(&ta)
  let a = same(new A(1, None))
@@ -305,9 +305,9 @@ fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
 fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
 var ra: [200]u8
 var rb: [200]u8
-struct A { v: u16, next: Option<ref A> } new na
-struct B { a: ref A, k: u16 } new nb
-struct K { a: ref A, k: u16 } new nk
+struct A { v: u16, next: Option<Shared<A>> } new na
+struct B { a: Shared<A>, k: u16 } new nb
+struct K { a: Shared<A>, k: u16 } new nk
 struct T { x: [4]u8 } new na
 fn dirt() { let d = new A(99, None) }
 fn ready() { ta = arena.new(&ra)
@@ -330,9 +330,9 @@ fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
 fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
 var ra: [200]u8
 var rb: [200]u8
-struct A { v: u16, next: Option<ref A> } new na
-struct B { a: ref A, k: u16 } new nb
-struct K { a: ref A, k: u16 } new nk
+struct A { v: u16, next: Option<Shared<A>> } new na
+struct B { a: Shared<A>, k: u16 } new nb
+struct K { a: Shared<A>, k: u16 } new nk
 struct T { x: [4]u8 } new na
 fn dirt() { let d = new A(99, None) }
 fn ready() { ta = arena.new(&ra)
@@ -355,9 +355,9 @@ fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
 fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
 var ra: [200]u8
 var rb: [200]u8
-struct A { v: u16, next: Option<ref A> } new na
-struct B { a: ref A, k: u16 } new nb
-struct K { a: ref A, k: u16 } new nk
+struct A { v: u16, next: Option<Shared<A>> } new na
+struct B { a: Shared<A>, k: u16 } new nb
+struct K { a: Shared<A>, k: u16 } new nk
 struct T { x: [4]u8 } new na
 fn dirt() { let d = new A(99, None) }
 fn ready() { ta = arena.new(&ra)
@@ -381,9 +381,9 @@ fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
 fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
 var ra: [200]u8
 var rb: [200]u8
-struct A { v: u16, next: Option<ref A> } new na
-struct B { a: ref A, k: u16 } new nb
-struct K { a: ref A, k: u16 } new nk
+struct A { v: u16, next: Option<Shared<A>> } new na
+struct B { a: Shared<A>, k: u16 } new nb
+struct K { a: Shared<A>, k: u16 } new nk
 struct T { x: [4]u8 } new na
 fn dirt() { let d = new A(99, None) }
 fn ready() { ta = arena.new(&ra)
@@ -405,16 +405,16 @@ fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
 fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
 var ra: [200]u8
 var rb: [200]u8
-struct A { v: u16, next: Option<ref A> } new na
-struct B { a: ref A, k: u16 } new nb
-struct K { a: ref A, k: u16 } new nk
+struct A { v: u16, next: Option<Shared<A>> } new na
+struct B { a: Shared<A>, k: u16 } new nb
+struct K { a: Shared<A>, k: u16 } new nk
 struct T { x: [4]u8 } new na
 fn dirt() { let d = new A(99, None) }
 fn ready() { ta = arena.new(&ra)
  tb = arena.new(&rb) }
 fn main() { ready()
  let m = arena.mark(&ta)
- var p: Option<ref A> = Some(new A(1, Some(new A(2, None))))
+ var p: Option<Shared<A>> = Some(new A(1, Some(new A(2, None))))
  arena.back(m)
  dirt()
  while let Some(x) = p { print("{x.v} ")
@@ -430,9 +430,9 @@ fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
 fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
 var ra: [200]u8
 var rb: [200]u8
-struct A { v: u16, next: Option<ref A> } new na
-struct B { a: ref A, k: u16 } new nb
-struct K { a: ref A, k: u16 } new nk
+struct A { v: u16, next: Option<Shared<A>> } new na
+struct B { a: Shared<A>, k: u16 } new nb
+struct K { a: Shared<A>, k: u16 } new nk
 struct T { x: [4]u8 } new na
 fn dirt() { let d = new A(99, None) }
 fn ready() { ta = arena.new(&ra)
@@ -454,9 +454,9 @@ fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
 fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
 var ra: [200]u8
 var rb: [200]u8
-struct A { v: u16, next: Option<ref A> } new na
-struct B { a: ref A, k: u16 } new nb
-struct K { a: ref A, k: u16 } new nk
+struct A { v: u16, next: Option<Shared<A>> } new na
+struct B { a: Shared<A>, k: u16 } new nb
+struct K { a: Shared<A>, k: u16 } new nk
 struct T { x: [4]u8 } new na
 fn dirt() { let d = new A(99, None) }
 fn ready() { ta = arena.new(&ra)
@@ -471,7 +471,7 @@ fn main() { ready()
  arena.back(m)
  dirt()
  print("{a.v} {b.v}") }
-# R27 タプルで返した ref
+# R27 タプルで返した Shared
 ! 20 borrow
 unsafe
 use arena
@@ -482,21 +482,21 @@ fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
 fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
 var ra: [200]u8
 var rb: [200]u8
-struct A { v: u16, next: Option<ref A> } new na
-struct B { a: ref A, k: u16 } new nb
-struct K { a: ref A, k: u16 } new nk
+struct A { v: u16, next: Option<Shared<A>> } new na
+struct B { a: Shared<A>, k: u16 } new nb
+struct K { a: Shared<A>, k: u16 } new nk
 struct T { x: [4]u8 } new na
 fn dirt() { let d = new A(99, None) }
 fn ready() { ta = arena.new(&ra)
  tb = arena.new(&rb) }
-fn two() -> (ref A, u8) { return (new A(1, None), 3) }
+fn two() -> (Shared<A>, u8) { return (new A(1, None), 3) }
 fn main() { ready()
  let m = arena.mark(&ta)
  let (a, n) = two()
  arena.back(m)
  dirt()
  print("{a.v}") }
-# R28 自作のイテレータが返す ref
+# R28 自作のイテレータが返す Shared
 ! 25 borrow
 unsafe
 use arena
@@ -507,15 +507,15 @@ fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
 fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
 var ra: [200]u8
 var rb: [200]u8
-struct A { v: u16, next: Option<ref A> } new na
-struct B { a: ref A, k: u16 } new nb
-struct K { a: ref A, k: u16 } new nk
+struct A { v: u16, next: Option<Shared<A>> } new na
+struct B { a: Shared<A>, k: u16 } new nb
+struct K { a: Shared<A>, k: u16 } new nk
 struct T { x: [4]u8 } new na
 fn dirt() { let d = new A(99, None) }
 fn ready() { ta = arena.new(&ra)
  tb = arena.new(&rb) }
-struct It { p: Option<ref A> } next step
-fn step(i: &mut It) -> Option<ref A> { if let Some(x) = i.p { i.p = x.next
+struct It { p: Option<Shared<A>> } next step
+fn step(i: &mut It) -> Option<Shared<A>> { if let Some(x) = i.p { i.p = x.next
   return Some(x) }
  return None }
 fn main() { ready()
@@ -536,15 +536,15 @@ fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
 fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
 var ra: [200]u8
 var rb: [200]u8
-struct A { v: u16, next: Option<ref A> } new na
-struct B { a: ref A, k: u16 } new nb
-struct K { a: ref A, k: u16 } new nk
+struct A { v: u16, next: Option<Shared<A>> } new na
+struct B { a: Shared<A>, k: u16 } new nb
+struct K { a: Shared<A>, k: u16 } new nk
 struct T { x: [4]u8 } new na
 fn dirt() { let d = new A(99, None) }
 fn ready() { ta = arena.new(&ra)
  tb = arena.new(&rb) }
-struct C { a: Option<ref A>, k: u16 } new nb
-fn make() -> ref C { let m = arena.mark(&ta)
+struct C { a: Option<Shared<A>>, k: u16 } new nb
+fn make() -> Shared<C> { let m = arena.mark(&ta)
  let a = new A(1, None)
  return new C(None, a.v) }
 fn main() { ready()
@@ -562,14 +562,14 @@ fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
 fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
 var ra: [200]u8
 var rb: [200]u8
-struct A { v: u16, next: Option<ref A> } new na
-struct B { a: ref A, k: u16 } new nb
-struct K { a: ref A, k: u16 } new nk
+struct A { v: u16, next: Option<Shared<A>> } new na
+struct B { a: Shared<A>, k: u16 } new nb
+struct K { a: Shared<A>, k: u16 } new nk
 struct T { x: [4]u8 } new na
 fn dirt() { let d = new A(99, None) }
 fn ready() { ta = arena.new(&ra)
  tb = arena.new(&rb) }
-enum E { Leaf(u16), Up(ref A) } new nb
+enum E { Leaf(u16), Up(Shared<A>) } new nb
 fn main() { ready()
  let m = arena.mark(&ta)
  let e = new E.Up(new A(1, None))
@@ -588,14 +588,14 @@ fn nb(n: u16) -> *u8 { return arena.take(&tb, n) }
 fn nk(n: u16) -> *u8 { return arena.keep(&ta, n) }
 var ra: [200]u8
 var rb: [200]u8
-struct A { v: u16, next: Option<ref A> } new na
-struct B { a: ref A, k: u16 } new nb
-struct K { a: ref A, k: u16 } new nk
+struct A { v: u16, next: Option<Shared<A>> } new na
+struct B { a: Shared<A>, k: u16 } new nb
+struct K { a: Shared<A>, k: u16 } new nk
 struct T { x: [4]u8 } new na
 fn dirt() { let d = new A(99, None) }
 fn ready() { ta = arena.new(&ra)
  tb = arena.new(&rb) }
-fn make(a: ref A) -> ref B { let m = arena.mark(&ta)
+fn make(a: Shared<A>) -> Shared<B> { let m = arena.mark(&ta)
  let t = new A(7, None)
  return new B(a, t.v) }
 fn main() { ready()

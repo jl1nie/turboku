@@ -39,7 +39,7 @@ pub const CLO: u8 = 21          // a function that is lent, with its outer varia
 pub const LIST: u8 = 22         // a: of what, n: how many at most
 // The number of a type: of the kind U16, but none of its own number and so another type.
 pub const USIZE: u8 = 10
-// Of a PTR. A ref leads to a node, which `new` has made. A name of a pattern for what is right in
+// Of a PTR. A Shared leads to a node, which `new` has made. A name of a pattern for what is right in
 // a node is as good as one: b has the type of that. NAMED: a name for a part of something else.
 pub const REF: u16 = 8
 pub const INSIDE: u16 = 16
@@ -70,7 +70,7 @@ pub const USED: u8 = 4          // of a constant or a type: it is being read
 pub const READY: u8 = 8
 pub const EXT: u8 = 16
 pub const OWN: u8 = 16         // of a struct
-pub const NODE: u8 = 2         // of a struct or enum: only `new` makes it, and only a ref leads there
+pub const NODE: u8 = 2         // of a struct or enum: only `new` makes it, and only a Shared leads there
 pub const INIT: u8 = 32
 pub const SAID: u8 = 32         // of a function: there is a `from`
 pub const DONE: u8 = 64         // of a function or variable: it is in the program
@@ -82,18 +82,18 @@ const FREE: u8 = 32             // of a struct or enum: nothing in it has an own
 // for the last; and VALUES, or COMMON of a value that all variants have: they come first, and
 // in the first variant they have names.
 pub struct Field { ty: u8, step: u8, name: u16 } new mem.keep
-pub fn field_at(p: u16) -> ref Field { return ((&p) as *ref Field).* }
-pub fn place(f: ref Field) -> u16 { return u16((&f.ty) as usize) }
+pub fn field_at(p: u16) -> Shared<Field> { return ((&p) as *Shared<Field>).* }
+pub fn place(f: Shared<Field>) -> u16 { return u16((&f.ty) as usize) }
 pub const VALUES: u8 = 1
 pub const COMMON: u8 = 1
 pub const READ: u8 = 1          // how: &T
 pub const WRITE: u8 = 2         // how: &mut T
-pub fn behind(f: ref Field) -> Option<ref Field> {
+pub fn behind(f: Shared<Field>) -> Option<Shared<Field>> {
     let n = f.step & ~VALUES
     if n == 0 { return None }
     return Some(field_at(place(f) + u16(n)))
 }
-pub fn values(v: ref Field) -> Option<ref Field> {
+pub fn values(v: Shared<Field>) -> Option<Shared<Field>> {
     if v.step & VALUES == 0 { return None }
     return Some(field_at(place(v) + 4))
 }
@@ -108,24 +108,24 @@ pub struct Sym {
                                 // function in the next stage: see image.id there, and of one that
                                 // is READY, until then: see params. A global ends before it.
     // Only for types.
-    list: Option<ref Field>
+    list: Option<Shared<Field>>
     val: u8                     // how many type parameters
-    more: Option<ref Sym>          // the next enum; of a struct: the function that gives the next value, or
+    more: Option<Shared<Sym>>          // the next enum; of a struct: the function that gives the next value, or
                                 // of a mark what gives the memory that goes with it
     // Only for own structs, and for nodes: what gives the memory. The next stage has the number
     // of a node there.
-    drops: Option<ref Sym>
+    drops: Option<Shared<Sym>>
 } new mem.keep
 // Each has a number, which types and the next stage know it by.
-pub fn of(n: u16) -> ref Sym { return ((&n) as *ref Sym).* }
+pub fn of(n: u16) -> Shared<Sym> { return ((&n) as *Shared<Sym>).* }
 // Parameters are bytes one behind the other, 0 at the end. The type; when it is lent, LENT and
 // how before it. If SAID there are a bit for each that the result leads into and two bytes more:
 // see image.id in ku-borrow.
 pub const LENT: u8 = 252
-pub fn params(s: ref Sym) -> u16 { return s.pos }
+pub fn params(s: Shared<Sym>) -> u16 { return s.pos }
 pub fn at(p: u16) -> u8 { return (usize(p) as *u8).* }
 // Where those bits are.
-pub fn said(s: ref Sym) -> u16 {
+pub fn said(s: Shared<Sym>) -> u16 {
     var p = params(s)
     while at(p) != 0 { p = param(p) }
     return p + 1
@@ -142,15 +142,15 @@ pub fn param(p: u16) -> u16 {
     return p + 2
 }
 // 13 bits are enough: ku-lex has no room for 8,192 names.
-pub fn name(s: ref Sym) -> u16 { return u16(s.what & ABOVE) << 8 | u16(s.low) }
-pub fn wrong(t: u8, s: ref Sym) -> ! { spot.wrong(t, name(s)) }
+pub fn name(s: Shared<Sym>) -> u16 { return u16(s.what & ABOVE) << 8 | u16(s.low) }
+pub fn wrong(t: u8, s: Shared<Sym>) -> ! { spot.wrong(t, name(s)) }
 // The symbols of a file lie together.
-pub fn is_in(s: ref Sym, f: u8) -> bool {
+pub fn is_in(s: Shared<Sym>, f: u8) -> bool {
     let at = u16((&s.what) as usize)
     return at >= spot.files[f].syms && at < spot.files[f + 1].syms
 }
 // One without a name is of none: it counts for the first.
-pub fn file(s: ref Sym) -> u8 {
+pub fn file(s: Shared<Sym>) -> u8 {
     var f: u8 = 0
     if name(s) != 0 {
         let at = u16((&s.what) as usize)
@@ -234,7 +234,7 @@ pub fn make(k: u8, a: u8, b: u8, n: u16) -> u8 {
 }
 // What is read in many places: how many or how, and the symbol of a struct or enum.
 pub fn n(t: u8) -> u16 { return table.tn[t] }
-pub fn sym(t: u8) -> ref Sym { return of(table.tn[t]) }
+pub fn sym(t: u8) -> Shared<Sym> { return of(table.tn[t]) }
 pub fn res(t: u8) -> u8 {
     var r = t
     while table.kind[r] == LINK { r = table.ta[r] }
@@ -312,10 +312,10 @@ pub fn subst(t: u8, of: u8) -> u8 {
     if a == table.ta[t] && b == table.tb[t] { return t }
     return make(q, a, b, n(t))
 }
-// A pointer that is no ref.
+// A pointer that is no Shared.
 // Whether values of this type are nodes.
 pub fn is_node(t: u8) -> bool { return (table.kind[t] == STRUCT || table.kind[t] == ENUM) && sym(t).flags & NODE != 0 }
-pub fn sum(l: Option<ref Field>, of: u8) -> u16 {
+pub fn sum(l: Option<Shared<Field>>, of: u8) -> u16 {
     var n: u16 = 0
     for f in l.follow(behind) { n = both(n, size(subst(f.ty, of))) }
     return n
@@ -358,7 +358,7 @@ pub fn width(x: u8) -> u8 {
     }
     return u8(n)
 }
-fn narrow(l: Option<ref Field>, of: u8) -> bool {
+fn narrow(l: Option<Shared<Field>>, of: u8) -> bool {
     for f in l.follow(behind) {
         if width(subst(f.ty, of)) == 0 { return false }
     }
@@ -455,7 +455,7 @@ pub fn has(x: u8, what: u8) -> bool {
     if what == OWNER && !some && brief && s.val == 0 { s.flags |= FREE }
     return some
 }
-pub fn inner(s: ref Sym, t: u8, what: u8) -> bool {
+pub fn inner(s: Shared<Sym>, t: u8, what: u8) -> bool {
     deep += 1
     if deep > 20 { spot.bad(why.A_TYPE_CONTAINS) }
     var some = false
@@ -471,7 +471,7 @@ pub fn inner(s: ref Sym, t: u8, what: u8) -> bool {
     deep -= 1
     return some
 }
-pub fn any_in(l: Option<ref Field>, of: u8, what: u8) -> bool {
+pub fn any_in(l: Option<Shared<Field>>, of: u8, what: u8) -> bool {
     var rest = l
     while let Some(f) = rest && !has(subst(f.ty, of), what) { rest = behind(f) }
     return rest != None
@@ -490,7 +490,7 @@ pub fn seen(t: u8) {
 pub var lately: u8
 // How many functions and variables the program needs that are still to do.
 pub var todo: u16
-pub fn use_(s: ref Sym) {
+pub fn use_(s: Shared<Sym>) {
     if s.flags & USED == 0 {
         s.flags |= USED
         todo += 1
@@ -499,9 +499,9 @@ pub fn use_(s: ref Sym) {
 
 // Going over lists with `for`, from l on. The next one is looked for when it is asked for: what a
 // turn puts behind its own comes too.
-pub struct EachField { at: Option<ref Field>, on: bool } next next_field
-pub fn fields(l: Option<ref Field>) -> EachField { return EachField(l, false) }
-fn next_field(w: &mut EachField) -> Option<ref Field> {
+pub struct EachField { at: Option<Shared<Field>>, on: bool } next next_field
+pub fn fields(l: Option<Shared<Field>>) -> EachField { return EachField(l, false) }
+fn next_field(w: &mut EachField) -> Option<Shared<Field>> {
     if w.on && let Some(x) = w.at { w.at = behind(x) }
     w.on = true
     return w.at

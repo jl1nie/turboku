@@ -5,7 +5,7 @@ use tree
 
 // Cut behind what it uses: see `size`.
 pub struct Ins {
-    next: Option<ref Ins>
+    next: Option<Shared<Ins>>
     op: u8
     mode: u8
     r: u8                       // a register, or what a call, a return or a branch needs to know
@@ -15,50 +15,50 @@ pub struct Ins {
     s: u16                      // what is told here, or the number of a symbol
 } new mem.take
 // Room for one of so many bytes. For a listing it has its line behind it, wherever it ends.
-pub fn made(size: u16) -> ref Ins {
+pub fn made(size: u16) -> Shared<Ins> {
     let p = mem.take(usize(size)) as usize
-    return ((&p) as *ref Ins).*
+    return ((&p) as *Shared<Ins>).*
 }
 const ALL: u8 = 11              // bytes of one that has everything
 pub const WITH_LINE: u16 = 13
-fn line(i: ref Ins) -> *u16 { return (((&i.next) as *u8) + ALL) as *u16 }
-pub fn set_line(i: ref Ins, l: u16) { line(i).* = l }
-pub fn line_of(i: ref Ins) -> u16 { return line(i).* }
+fn line(i: Shared<Ins>) -> *u16 { return (((&i.next) as *u8) + ALL) as *u16 }
+pub fn set_line(i: Shared<Ins>, l: u16) { line(i).* = l }
+pub fn line_of(i: Shared<Ins>) -> u16 { return line(i).* }
 // The first and the last of the list.
 var first_: usize
 var last_: usize
-pub fn head() -> ref Ins { return ((&first_) as *ref Ins).* }
-pub fn last() -> ref Ins { return ((&last_) as *ref Ins).* }
-pub fn starts(i: ref Ins) { first_ = (&i.next) as usize }
-pub fn ends(i: ref Ins) { last_ = (&i.next) as usize }
+pub fn head() -> Shared<Ins> { return ((&first_) as *Shared<Ins>).* }
+pub fn last() -> Shared<Ins> { return ((&last_) as *Shared<Ins>).* }
+pub fn starts(i: Shared<Ins>) { first_ = (&i.next) as usize }
+pub fn ends(i: Shared<Ins>) { last_ = (&i.next) as usize }
 
 // ---- what `s` is ----
 // Of SLOT and SLOTI a variable.
-pub fn variable(i: ref Ins) -> ref tree.Var { return ((&i.s) as *ref tree.Var).* }
-pub fn number(v: ref tree.Var) -> u16 { return ((&v) as *u16).* }
+pub fn variable(i: Shared<Ins>) -> Shared<tree.Var> { return ((&i.s) as *Shared<tree.Var>).* }
+pub fn number(v: Shared<tree.Var>) -> u16 { return ((&v) as *u16).* }
 // Of BR, LAB and FDB a label.
-pub fn label(i: ref Ins) -> ref Ins { return ((&i.s) as *ref Ins).* }
-pub fn to(l: ref Ins) -> u16 { return ((&l) as *u16).* }
+pub fn label(i: Shared<Ins>) -> Shared<Ins> { return ((&i.s) as *Shared<Ins>).* }
+pub fn to(l: Shared<Ins>) -> u16 { return ((&l) as *u16).* }
 // Of a label, once all of them are made: what is needed there, registers and a bit for each variable.
 pub const BITS: u8 = 6
 pub struct Need { r: u8, v: [BITS]u8 } new mem.take
-pub fn need(l: ref Ins) -> ref Need { return ((&l.s) as *ref Need).* }
-pub fn needs(l: ref Ins) { l.s = u16(mem.take(1 + usize(BITS)) as usize) }
+pub fn need(l: Shared<Ins>) -> Shared<Need> { return ((&l.s) as *Shared<Need>).* }
+pub fn needs(l: Shared<Ins>) { l.s = u16(mem.take(1 + usize(BITS)) as usize) }
 // Of JMP a table with a label for each value.
-pub struct Table { next: Option<ref Table>, label: ref Ins, to: []mut ref Ins } new mem.take
-pub fn table(i: ref Ins) -> ref Table { return ((&i.s) as *ref Table).* }
-pub fn jumps(t: ref Table) -> u16 { return ((&t) as *u16).* }
+pub struct Table { next: Option<Shared<Table>>, label: Shared<Ins>, to: []mut Shared<Ins> } new mem.take
+pub fn table(i: Shared<Ins>) -> Shared<Table> { return ((&i.s) as *Shared<Table>).* }
+pub fn jumps(t: Shared<Table>) -> u16 { return ((&t) as *u16).* }
 // A table with n values goes in front of the others.
-pub fn new_table(next: Option<ref Table>, l: ref Ins, n: u16) -> ref Table { return new Table(next, l, labels(usize(n))) }
-pub fn labels(n: usize) -> []mut ref Ins from static { return (mem.take(n * 2) as *ref Ins)[0..n] }
+pub fn new_table(next: Option<Shared<Table>>, l: Shared<Ins>, n: u16) -> Shared<Table> { return new Table(next, l, labels(usize(n))) }
+pub fn labels(n: usize) -> []mut Shared<Ins> from static { return &mut (mem.take(n * 2) as *Shared<Ins>)[0..n] }
 // Of HELP a name, as long as `o` says.
-pub fn name(i: ref Ins) -> []u8 from static { return (usize(i.s) as *u8)[0..i.o] }
+pub fn name(i: Shared<Ins>) -> []u8 from static { return (usize(i.s) as *u8)[0..i.o] }
 pub fn named(s: []u8) -> usize { return (&s[0]) as usize }
 
 // ---- trees and variables by their place ----
-pub fn place(e: ref tree.Ex) -> u16 { return ((&e) as *u16).* }
+pub fn place(e: Shared<tree.Ex>) -> u16 { return ((&e) as *u16).* }
 // The variable whose number is in `lo`, or none.
-pub fn in_lo(v: ref tree.Var) -> Option<ref tree.Var> { return ((&v.lo) as *Option<ref tree.Var>).* }
+pub fn in_lo(v: Shared<tree.Var>) -> Option<Shared<tree.Var>> { return ((&v.lo) as *Option<Shared<tree.Var>>).* }
 
 // Registers, also as sets.
 pub const A: u8 = 1
@@ -203,7 +203,7 @@ pub let gives: [72]u8 = [
     0xc1, 0xc1, 0x41, 0x41, 0x41, 0xc0, 0xc1, 0xc1, 0xc3, 0xc3, 0xc0, 0xc0, 0xc0, 0xc0, 0xc0, 0xc0, 0xc0, 0xc0, 0xc0, 0xc0, 0x40, 0x40, 0x40, 0xc0,
     0x44, 0x48, 0x20, 0x10, 0xc1, 0xc2, 0xc1, 0xc2, 0xc2, 0xc2, 0xc1, 0xc1, 0xc2, 0xc1, 0xc2, 0xc2, 0xc2, 0x40, 0x40, 0x42, 0x42, 0x41, 0xc3, 4, 0x41, 0, 0x20
 ]
-pub fn uses(i: ref Ins) -> u8 {
+pub fn uses(i: Shared<Ins>) -> u8 {
     if i.op >= LABEL {
         if i.op == CALL || i.op == RET { return i.r }
         if i.op == HELP { return D | X }
@@ -225,7 +225,7 @@ pub fn uses(i: ref Ins) -> u8 {
     if i.mode == IXD { u |= D }
     return u
 }
-pub fn defs(i: ref Ins) -> u8 {
+pub fn defs(i: Shared<Ins>) -> u8 {
     if i.op >= LABEL {
         if i.op == CALL || i.op == HELP { return D | X | NZV | C }
         return 0
@@ -234,14 +234,14 @@ pub fn defs(i: ref Ins) -> u8 {
     if i.mode == INC || i.mode == DEC { return gives[i.op] | i.r }
     return gives[i.op]
 }
-pub fn stores(i: ref Ins) -> bool { return i.op >= STA && i.op <= STY || i.op == CLR }
-pub fn both(i: ref Ins) -> bool { return i.op >= NEG && i.op <= INC_ }
-pub fn loads(i: ref Ins) -> bool { return i.mode >= ABS && (i.op < STA || i.op > STY && i.op < NEG || i.op == TST) }
+pub fn stores(i: Shared<Ins>) -> bool { return i.op >= STA && i.op <= STY || i.op == CLR }
+pub fn both(i: Shared<Ins>) -> bool { return i.op >= NEG && i.op <= INC_ }
+pub fn loads(i: Shared<Ins>) -> bool { return i.mode >= ABS && (i.op < STA || i.op > STY && i.op < NEG || i.op == TST) }
 pub fn is_lea(op: u8) -> bool { return op >= LEAX && op <= LEAU }
 pub fn is_word(op: u8) -> bool { return op >= LDD && op <= LDY || op >= STD && op <= STY || op >= ADDD && op <= CMPY }
 // Cycles; bytes in `bytes`.
 pub var bytes: u8
-pub fn cycles(i: ref Ins) -> u8 {
+pub fn cycles(i: Shared<Ins>) -> u8 {
     let op = i.op
     bytes = 1
     if op >= CLRA {

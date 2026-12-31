@@ -30,7 +30,7 @@ const KEPT_LENT: u8 = 9
 const OUT: u8 = 10
 var kind: u8
 var line: u16
-var who: Option<ref event.Var>
+var who: Option<Shared<event.Var>>
 var other: event.Root
 var since: u16
 pub fn start() {
@@ -46,7 +46,7 @@ fn found(k: u8, at: u16) -> bool {
 }
 pub fn only() { found(ONLY, lines.line) }
 pub fn unsafe_() { found(UNSAFE, lines.line) }
-fn name(v: Option<ref event.Var>) { named(if let Some(x) = v { x.name } else { event.NOBODY }) }
+fn name(v: Option<Shared<event.Var>>) { named(if let Some(x) = v { x.name } else { event.NOBODY }) }
 pub fn named(n: u16) { if n != event.NOBODY { names.show(n) } else { con.write("a value on its way") } }
 fn thing() {
     match other {
@@ -105,29 +105,29 @@ fn tell_more() {
 }
 
 // ---- events ----
-var group: Option<ref event.Fun> // the function at hand, and those behind it
-var vars: Option<ref event.Var> // what it has
-var outer: Option<ref event.Use>
-var all: []mut ref event.Ev
-fn ev(i: u16) -> ref event.Ev { return all[i] }
+var group: Option<Shared<event.Fun>> // the function at hand, and those behind it
+var vars: Option<Shared<event.Var>> // what it has
+var outer: Option<Shared<event.Use>>
+var all: []mut Shared<event.Ev>
+fn ev(i: u16) -> Shared<event.Ev> { return all[i] }
 // For each event: whether the variable at hand is used behind the start of it, and whether it
 // was passed.
 var bits: []mut u8
 const LIVE: u8 = 1
 const PASSED: u8 = 2
-fn span(v: ref event.Var, i: u16) {
+fn span(v: Shared<event.Var>, i: u16) {
     if v.first == event.NOBODY { v.first = i }
     v.last = i
 }
 // The variables that closure uses.
-fn closure(id: u16) -> Option<ref event.Use> {
+fn closure(id: u16) -> Option<Shared<event.Use>> {
     for c in event.funs(group) {
         if c.id == id { return c.uses }
     }
     return outer
 }
 // The variables in a value count as used there.
-fn has(d: &event.Def, v: ref event.Var) -> bool {
+fn has(d: &event.Def, v: Shared<event.Var>) -> bool {
     for s in &d.srcs {
         match s.of {
             Value(w) => if w == v { return true }
@@ -137,38 +137,38 @@ fn has(d: &event.Def, v: ref event.Var) -> bool {
     }
     return false
 }
-fn in_closure(id: u16, v: ref event.Var) -> bool {
+fn in_closure(id: u16, v: Shared<event.Var>) -> bool {
     for u in event.uses(closure(id)) {
         if u.v == v { return true }
     }
     return false
 }
-fn uses(e: ref event.Ev, v: ref event.Var) -> bool {
+fn uses(e: Shared<event.Ev>, v: Shared<event.Var>) -> bool {
     match e {
-        Def(_, &d) => return has(&d, v)
+        Def(_, ref d) => return has(&d, v)
         Use(w, _, _) | Return(w, _) | Keep(w, _, _) => return w == v
-        At(&a) => return by(a.of) == Some(v)
+        At(ref a) => return by(a.of) == Some(v)
         _ => return false
     }
 }
 // The variable by way of which it is looked at, or that has lent it.
-fn by(of: event.Root) -> Option<ref event.Var> {
+fn by(of: event.Root) -> Option<Shared<event.Var>> {
     match of {
         Via(v) | Behind(v) => return Some(v)
         _ => return None
     }
 }
-fn made(e: ref event.Ev, v: ref event.Var) -> bool {
+fn made(e: Shared<event.Ev>, v: Shared<event.Var>) -> bool {
     if let Def(w, _) = e { return w == v }
     return false
 }
-fn ends(e: ref event.Ev, v: ref event.Var) -> bool {
-    if let Def(w, &d) = e { return d.how & event.WHOLE != 0 && w == v }
+fn ends(e: Shared<event.Ev>, v: Shared<event.Var>) -> bool {
+    if let Def(w, ref d) = e { return d.how & event.WHOLE != 0 && w == v }
     return false
 }
-fn live(i: u16, v: ref event.Var) -> bool { return i >= v.first && i <= v.last && bits[i] & LIVE != 0 }
+fn live(i: u16, v: Shared<event.Var>) -> bool { return i >= v.first && i <= v.last && bits[i] & LIVE != 0 }
 // Whether v is still used behind this event.
-fn after(i: u16, v: ref event.Var) -> bool {
+fn after(i: u16, v: Shared<event.Var>) -> bool {
     match ev(i) {
         Goto(x) => return live(x, v)
         Stop(_) => return false
@@ -176,7 +176,7 @@ fn after(i: u16, v: ref event.Var) -> bool {
         _ => return live(i + 1, v)
     }
 }
-fn backward(v: ref event.Var) {
+fn backward(v: Shared<event.Var>) {
     for i in v.first..v.last + 1 { bits[i] = 0 }
     loop {
         var more = false
@@ -202,12 +202,12 @@ fn way(i: u16) {
     open += 1
 }
 // Gives whether that is the end of it.
-fn deals(i: u16, e: ref event.Ev, v: ref event.Var, d: u16, judge: bool) -> bool {
+fn deals(i: u16, e: Shared<event.Ev>, v: Shared<event.Var>, d: u16, judge: bool) -> bool {
     if let Some(m) = going { return goes_with(i, v, m, ev(d)) }
     if judge { meets(i, e, v) } else if uses(e, v) { came(e, d) }
     return false
 }
-fn forward(d: u16, v: ref event.Var, judge: bool) {
+fn forward(d: u16, v: Shared<event.Var>, judge: bool) {
     open = 0
     way(d + 1)
     var low = v.last
@@ -236,8 +236,8 @@ fn forward(d: u16, v: ref event.Var, judge: bool) {
 fn unpass(low: u16, high: u16) { for i in low..high + 1 { bits[i] &= ~PASSED } }
 
 // ---- what a value leads to ----
-var known: Option<ref event.Way>
-fn inside_of(by: Option<ref event.Var>, id: u16, at: u16, rest: Option<ref event.Way>) -> Option<ref event.Way> {
+var known: Option<Shared<event.Way>>
+fn inside_of(by: Option<Shared<event.Var>>, id: u16, at: u16, rest: Option<Shared<event.Way>>) -> Option<Shared<event.Way>> {
     var n: u8 = 0
     for w in rest.follow(|w| w.rest) {
         n += 1
@@ -250,7 +250,7 @@ fn inside_of(by: Option<ref event.Var>, id: u16, at: u16, rest: Option<ref event
     known = Some(new event.Way(known, rest, by, id, at))
     return known
 }
-fn apart(a: Option<ref event.Way>, b: Option<ref event.Way>) -> bool {
+fn apart(a: Option<Shared<event.Way>>, b: Option<Shared<event.Way>>) -> bool {
     var x = a
     var y = b
     while let Some(v) = x {
@@ -263,11 +263,11 @@ fn apart(a: Option<ref event.Way>, b: Option<ref event.Way>) -> bool {
     return false
 }
 struct Row { n: u8, all: []mut event.Loan }
-fn there(r: &mut Row) -> []mut event.Loan from r { return r.all[..r.n] }
+fn there(r: &mut Row) -> []mut event.Loan from r { return &mut r.all[..r.n] }
 var mine: Row
 var theirs: Row
-fn loan(to: &mut Row, of: event.Root, part: u8, how: u8, at: u16, way: Option<ref event.Way>) {
-    for l in &there(&to) {
+fn loan(to: &mut Row, of: event.Root, part: u8, how: u8, at: u16, way: Option<Shared<event.Way>>) {
+    for l in &mut there(&mut to) {
         if l.part == part && l.way == way && l.how & event.INNER == how & event.INNER && event.same(l.of, of) {
             l.how |= how
             return
@@ -278,9 +278,9 @@ fn loan(to: &mut Row, of: event.Root, part: u8, how: u8, at: u16, way: Option<re
     to.n += 1
 }
 var steps: []mut event.Step
-fn is_step(s: &event.Step, at: u16, how: u8, way: Option<ref event.Way>) -> bool { return s.at == at && s.how == how && s.way == way }
+fn is_step(s: &event.Step, at: u16, how: u8, way: Option<Shared<event.Way>>) -> bool { return s.at == at && s.how == how && s.way == way }
 // The first n of them are there. What is made of more than one is looked at once.
-fn more_steps(n: u8, e: ref event.Ev, how_: u8, way: Option<ref event.Way>) -> u8 {
+fn more_steps(n: u8, e: Shared<event.Ev>, how_: u8, way: Option<Shared<event.Way>>) -> u8 {
     var k = n
     for p in e.from.follow(|p| p.next) {
         let f = in_it(e, p.at)
@@ -297,9 +297,9 @@ fn more_steps(n: u8, e: ref event.Ev, how_: u8, way: Option<ref event.Way>) -> u
 }
 // INNER if what comes from there is only in the value that this leads to, OUT if it was copied out of
 // what that leads to.
-fn in_it(e: ref event.Ev, at: u16) -> u8 {
+fn in_it(e: Shared<event.Ev>, at: u16) -> u8 {
     var some: u8 = 0
-    if let Def(_, &d) = e && let Def(v, _) = ev(at) {
+    if let Def(_, ref d) = e && let Def(v, _) = ev(at) {
         for s in &d.srcs {
             if let Value(w) = s.of && w == v {
                 if s.how & event.INNER == 0 { return s.how & event.OUT }
@@ -314,17 +314,17 @@ fn inner(how: u8) -> u8 {
     return if how & 63 == event.WRITES { event.AS_IT_WAS | event.INNER } else { how | event.INNER }
 }
 // Of the value that is made at event i, or is in v when that is not where it is made.
-fn lent(to: &mut Row, x: &event.Src, how: u8, way: Option<ref event.Way>, line: u16) {
+fn lent(to: &mut Row, x: &event.Src, how: u8, way: Option<Shared<event.Way>>, line: u16) {
     match x.of {
-        Closure(id) => inside(id, &to, line, how & 63 == event.WRITES)
+        Closure(id) => inside(id, &mut to, line, how & 63 == event.WRITES)
         Value(_) | Room(_) | Held(_) | From(_) => {}
         _ => {
             let h = if x.how & event.INNER != 0 { inner(how) } else { how }
-            loan(&to, x.of, x.part, h & event.INNER | (if h & 63 == event.AS_IT_WAS { x.how } else { h }) & event.WRITES, line, way)
+            loan(&mut to, x.of, x.part, h & event.INNER | (if h & 63 == event.AS_IT_WAS { x.how } else { h }) & event.WRITES, line, way)
         }
     }
 }
-fn through(l: ref event.Leads, way: Option<ref event.Way>) -> Option<ref event.Way> {
+fn through(l: Shared<event.Leads>, way: Option<Shared<event.Way>>) -> Option<Shared<event.Way>> {
     let w = inside_of(None, l.id, l.at, way)
     if l.field == 0 { return w }
     return inside_of(l.base, 0, u16(l.field), w)
@@ -347,23 +347,23 @@ fn sum(i: u16, to: &mut Row) {
         if let Def(v, d) = e {
             if let Some(l) = v.leads && l.id != 0 { way = through(l, way) }
             if how & 63 == event.AS_IT_WAS { how = how & (event.INNER | event.OUT) | d.how & 3 }
-            for x in &d.srcs { lent(&to, &x.*, how, way, e.line) }
+            for x in &d.srcs { lent(&mut to, &x.*, how, way, e.line) }
         }
         n = more_steps(n, e, how, way)
     }
 }
 // What a closure has. What it gives back may be written through.
 fn inside(id: u16, to: &mut Row, at: u16, writes: bool) {
-    for u in event.uses(closure(id)) { one_of(u, &to, at, writes) }
+    for u in event.uses(closure(id)) { one_of(u, &mut to, at, writes) }
 }
-fn one_of(u: ref event.Use, to: &mut Row, at: u16, writes: bool) {
+fn one_of(u: Shared<event.Use>, to: &mut Row, at: u16, writes: bool) {
     let v = u.v
     if let Some(l) = v.leads && !event.is_raw(l.to) {
-        loan(&to, l.to, l.part, u8(u.change || writes), at, None)
+        loan(&mut to, l.to, l.part, u8(u.change || writes), at, None)
         return
     }
     let of = if v.flags & event.LENT != 0 && v.ty & 96 != 32 { event.Root.Behind(v) } else { event.Root.Local(v) }
-    loan(&to, of, 0, u8(u.change || writes), at, None)
+    loan(&mut to, of, 0, u8(u.change || writes), at, None)
 }
 
 // ---- what comes across ----
@@ -377,12 +377,12 @@ fn unmark() {
         u.v.how &= ~event.MARK
     }
 }
-fn begin(e: ref event.Ev, by_: Option<ref event.Var>) {
+fn begin(e: Shared<event.Ev>, by_: Option<Shared<event.Var>>) {
     unmark()
     if let Some(x) = by_ { x.how |= event.MARK } else {
         match e {
             At(a) => if let Some(x) = by(a.of) { x.how |= event.MARK }
-            Def(x, &d) => {
+            Def(x, ref d) => {
                 x.how |= event.MARK
                 mark(&d)
             }
@@ -390,15 +390,15 @@ fn begin(e: ref event.Ev, by_: Option<ref event.Var>) {
         }
     }
 }
-fn family(e: ref event.Ev, v: ref event.Var, by_: Option<ref event.Var>, of: event.Root) -> bool {
+fn family(e: Shared<event.Ev>, v: Shared<event.Var>, by_: Option<Shared<event.Var>>, of: event.Root) -> bool {
     begin(e, by_)
-    var place: Option<ref event.Var> = None
+    var place: Option<Shared<event.Var>> = None
     if let Local(x) = of { place = Some(x) }
     loop {
         if v.how & event.MARK != 0 { return true }
         var more = false
         // What was put into the place before does not matter for who may put something else there.
-        for d in all { if let Def(x, &y) = d && x.how & event.MARK != 0 && Some(x) != place && mark(&y) { more = true } }
+        for d in all { if let Def(x, ref y) = d && x.how & event.MARK != 0 && Some(x) != place && mark(&y) { more = true } }
         if !more { return false }
     }
 }
@@ -413,7 +413,7 @@ fn mark(d: &event.Def) -> bool {
     }
     return more
 }
-fn one(v: ref event.Var) -> bool {
+fn one(v: Shared<event.Var>) -> bool {
     if v.how & event.MARK != 0 { return false }
     v.how |= event.MARK
     return true
@@ -438,8 +438,8 @@ fn of_all(l: &event.Loan) -> bool {
 }
 var mask: u8                    // of `mine`
 // Where v leads, x is no more.
-fn gone(x: ref event.Var, v: ref event.Var) {
-    for l in &there(&mine) {
+fn gone(x: Shared<event.Var>, v: Shared<event.Var>) {
+    for l in &there(&mut mine) {
         if let Local(w) = l.of && w == x && found(OUTLIVES, l.line) {
             who = Some(v)
             other = l.of
@@ -447,13 +447,13 @@ fn gone(x: ref event.Var, v: ref event.Var) {
     }
 }
 // Function f is called while v is alive.
-fn looks_at(f: u16, line_: u16, v: ref event.Var) {
+fn looks_at(f: u16, line_: u16, v: Shared<event.Var>) {
     for k in 0..mine.n {
         let l = &mine.all[k]
         if of_all(&l.*) { look(&l.*, f, line_, v.name) }
     }
 }
-fn meets(i: u16, e: ref event.Ev, v: ref event.Var) {
+fn meets(i: u16, e: Shared<event.Ev>, v: Shared<event.Var>) {
     match e {
         At(a) => {
             if !after(i, v) { return }
@@ -476,9 +476,9 @@ fn meets(i: u16, e: ref event.Ev, v: ref event.Var) {
     }
 }
 // own: what a value changes counts where it is made; change: all of it does.
-fn row(i: u16, e: ref event.Ev, v: ref event.Var, own_: bool, change: bool) {
+fn row(i: u16, e: Shared<event.Ev>, v: Shared<event.Var>, own_: bool, change: bool) {
     if e.mask & mask == 0 { return }
-    sum(i, &theirs)
+    sum(i, &mut theirs)
     // What a pointer leads to is the place; with DEEP it is what a slice there leads to.
     var deep: u8 = 0
     var place = false
@@ -486,18 +486,18 @@ fn row(i: u16, e: ref event.Ev, v: ref event.Var, own_: bool, change: bool) {
     if let At(a) = e {
         deep = a.part & event.DEEP
         if deep == 0 {
-            for l in &there(&theirs) { if l.part < event.DEEP { place = true } }
-            for l in &there(&theirs) { if l.how & event.INNER == 0 && !(place && l.part >= event.DEEP) { outer_ = true } }
+            for l in &there(&mut theirs) { if l.part < event.DEEP { place = true } }
+            for l in &there(&mut theirs) { if l.how & event.INNER == 0 && !(place && l.part >= event.DEEP) { outer_ = true } }
         }
     }
-    for l in &there(&theirs) {
+    for l in &mut there(&mut theirs) {
         if place && l.part >= event.DEEP || outer_ && l.how & (event.INNER | event.WRITES) == event.INNER { continue }
         l.part |= deep
         against(e, v, &l.*, change || own_ && l.how & event.WRITES != 0, None)
     }
 }
 // What a closure changes may not be what something else in it looks at.
-fn itself(e: ref event.Ev, v: ref event.Var, srcs: []event.Src) {
+fn itself(e: Shared<event.Ev>, v: Shared<event.Var>, srcs: []event.Src) {
     for s in &srcs {
         let Closure(id) = s.of else { continue }
         if !in_closure(id, v) { continue }
@@ -506,27 +506,27 @@ fn itself(e: ref event.Ev, v: ref event.Var, srcs: []event.Src) {
         }
     }
 }
-fn by_that(e: ref event.Ev, v: ref event.Var, u: ref event.Use) {
+fn by_that(e: Shared<event.Ev>, v: Shared<event.Var>, u: Shared<event.Use>) {
     theirs.n = 0
-    if u.v.leads == None { one_of(u, &theirs, 0, false) } else {
+    if u.v.leads == None { one_of(u, &mut theirs, 0, false) } else {
         for p in e.from.follow(|p| p.next) {
-            if about(ev(p.at)) == Some(u.v) { sum(p.at, &theirs) }
+            if about(ev(p.at)) == Some(u.v) { sum(p.at, &mut theirs) }
         }
     }
-    for l in &there(&theirs) { against(e, v, &l.*, true, Some(u.v)) }
+    for l in &there(&mut theirs) { against(e, v, &l.*, true, Some(u.v)) }
 }
 // The variable that an event is about.
-fn about(e: ref event.Ev) -> Option<ref event.Var> {
+fn about(e: Shared<event.Ev>) -> Option<Shared<event.Var>> {
     match e {
         Def(v, _) | Use(v, _, _) | Return(v, _) | Keep(v, _, _) | Dead(v) => return Some(v)
         _ => return None
     }
 }
 // Of what is done with o, against what v has.
-fn against(e: ref event.Ev, v: ref event.Var, o: &event.Loan, change: bool, by_: Option<ref event.Var>) {
+fn against(e: Shared<event.Ev>, v: Shared<event.Var>, o: &event.Loan, change: bool, by_: Option<Shared<event.Var>>) {
     if let Behind(w) = o.of && w == v { return }
     if o.part == event.WITHIN { return }
-    for l in &there(&mine) {
+    for l in &there(&mut mine) {
         if (change || l.how & event.WRITES != 0) && l.part != event.WITHIN && (o.part >= event.DEEP || l.part < event.DEEP) && (o.part & 127 == 0 || l.part & 127 == 0 || (o.part ^ l.part) & 127 == 0) && event.same(l.of, o.of) && !apart(o.way, l.way) {
             if kind != NONE && e.line >= line { return }
             // Who was made from another one does it in the name of that.
@@ -537,7 +537,7 @@ fn against(e: ref event.Ev, v: ref event.Var, o: &event.Loan, change: bool, by_:
         }
     }
 }
-fn meet(v: ref event.Var, l: &event.Loan, change: bool, line_: u16) {
+fn meet(v: Shared<event.Var>, l: &event.Loan, change: bool, line_: u16) {
     // It is right if what this function gives leads to no global.
     if let Static(_) = l.of {
         look(&l, facts.ITSELF, line_, v.name)
@@ -548,7 +548,7 @@ fn meet(v: ref event.Var, l: &event.Loan, change: bool, line_: u16) {
     other = l.of
     since = l.line
 }
-pub var looks: Option<ref facts.Look> // of this function; they stay when it is all right
+pub var looks: Option<Shared<facts.Look>> // of this function; they stay when it is all right
 fn look(l: &event.Loan, what: u16, at: u16, name_: u16) {
     var of: u16 = 0
     var given = false
@@ -598,9 +598,9 @@ fn longer_ones() {
         if v.first != event.NOBODY && v.how & event.TEMP == 0 { longer(v) }
     }
 }
-var turns: Option<ref event.Turn>
+var turns: Option<Shared<event.Turn>>
 // What was there before a loop, and is used in it, is needed until its end.
-fn longer(v: ref event.Var) {
+fn longer(v: Shared<event.Var>) {
     loop {
         var more = false
         for l in turns.follow(|l| l.next) {
@@ -613,14 +613,14 @@ fn longer(v: ref event.Var) {
     }
 }
 // Most get one value only: that is what is there wherever they are used.
-fn once(v: ref event.Var) -> bool {
+fn once(v: Shared<event.Var>) -> bool {
     if v.made != 1 || !made(ev(v.first), v) { return false }
     for i in v.first + 1..v.last + 1 { if uses(ev(i), v) { came(ev(i), v.first) } }
     return true
 }
-fn came(e: ref event.Ev, from: u16) { e.from = Some(new event.Edge(e.from, from)) }
+fn came(e: Shared<event.Ev>, from: u16) { e.from = Some(new event.Edge(e.from, from)) }
 // Whether anything happens there that may matter to who has `mine`.
-fn quiet(v: ref event.Var, changes: bool) -> bool {
+fn quiet(v: Shared<event.Var>, changes: bool) -> bool {
     var global = false
     for k in 0..mine.n { if of_all(&mine.all[k]) { global = true } }
     for i in v.first..v.last + 1 {
@@ -629,17 +629,17 @@ fn quiet(v: ref event.Var, changes: bool) -> bool {
         match e {
             At(a) => if some && (changes || a.change) { return false }
             Dead(_) => if some { return false }
-            Def(w, &d) => if some && w != v && (changes || d.how & event.CHANGES != 0) { return false }
+            Def(w, ref d) => if some && w != v && (changes || d.how & event.CHANGES != 0) { return false }
             Call(_) => if global { return false }
             _ => {}
         }
     }
     return true
 }
-fn passing(v: ref event.Var) -> bool {
+fn passing(v: Shared<event.Var>) -> bool {
     if v.name != event.NOBODY || v.how & event.TEMP != 0 || v.flags & event.LENT != 0 || v.ty & (15 | 64) != 8 { return false }
     // Unless it leads there for somebody else.
-    for i in v.first..v.last + 1 { if let Def(_, &d) = ev(i) && has(&d, v) { return false } }
+    for i in v.first..v.last + 1 { if let Def(_, ref d) = ev(i) && has(&d, v) { return false } }
     return true
 }
 fn each(judge: bool) {
@@ -655,7 +655,7 @@ fn each(judge: bool) {
             if w != v { continue }
             if judge {
                 if e.mask == 0 { continue }
-                sum(i, &mine)
+                sum(i, &mut mine)
                 mask = e.mask
                 if quiet(v, d.how & event.CHANGES != 0) { continue }
             }
@@ -669,10 +669,10 @@ fn each(judge: bool) {
 }
 // What is lent of a global may become something else, if the function changes that.
 fn lent_to(i: u16, how: u8, what: u16) {
-    sum(i, &mine)
-    for l in &there(&mine) { if of_all(&l.*) && (how == 3 || l.way != None) { look(&l.*, what, ev(i).line, event.NOBODY) } }
+    sum(i, &mut mine)
+    for l in &there(&mut mine) { if of_all(&l.*) && (how == 3 || l.way != None) { look(&l.*, what, ev(i).line, event.NOBODY) } }
 }
-fn masks(f: ref event.Fun) {
+fn masks(f: Shared<event.Fun>) {
     var live = true
     for i in 0..u16(all.len) {
         let e = ev(i)
@@ -697,10 +697,10 @@ fn masks(f: ref event.Fun) {
         }
     }
 }
-fn leaves(f: ref event.Fun, i: u16) {
+fn leaves(f: Shared<event.Fun>, i: u16) {
     let e = ev(i)
-    sum(i, &mine)
-    for l in &there(&mine) {
+    sum(i, &mut mine)
+    for l in &there(&mut mine) {
         match e {
             Return(_, views) => gives(f, e.line, &l.*, views)
             Keep(_, views, to) => stays(f, e.line, &l.*, views, to)
@@ -709,12 +709,12 @@ fn leaves(f: ref event.Fun, i: u16) {
     }
 }
 // change: what is there changes now.
-fn leads(i: u16, e: ref event.Ev, change: bool) {
-    sum(i, &mine)
-    for l in &there(&mine) {
+fn leads(i: u16, e: Shared<event.Ev>, change: bool) {
+    sum(i, &mut mine)
+    for l in &there(&mut mine) {
         e.mask |= bit(l.of)
         var changes = change
-        if let Def(_, &mut d) = e && l.how & event.WRITES != 0 {
+        if let Def(_, ref mut d) = e && l.how & event.WRITES != 0 {
             d.how |= event.CHANGES
             changes = true
         }
@@ -722,19 +722,19 @@ fn leads(i: u16, e: ref event.Ev, change: bool) {
     }
 }
 // ---- marks ----
-// Who has a ref that was got while a mark was held may not be used once that went. Each mark is
+// Who has a Shared that was got while a mark was held may not be used once that went. Each mark is
 // looked at by itself: first the values that are from then, and then, going forward, what else gets
 // one of them. The mask of an event has TODO where such a value is made, and FAR unless that is a
 // node that was just made: then only its own memory is from there, until it gets one of them. What
 // was followed has 4.
-var going: Option<ref event.Mark>
+var going: Option<Shared<event.Mark>>
 const TODO: u8 = 1
 const FAR: u8 = 2
-fn gets(e: ref event.Ev, far: u8) { if e.mask == 0 || far & ~e.mask != 0 { e.mask = TODO | far } }
+fn gets(e: Shared<event.Ev>, far: u8) { if e.mask == 0 || far & ~e.mask != 0 { e.mask = TODO | far } }
 // What an event does with such a value in v. Gives which function the mark goes to there, or 0xffff.
-fn goes_to(e: ref event.Ev, v: ref event.Var, m: ref event.Mark, far: u8) -> u16 {
+fn goes_to(e: Shared<event.Ev>, v: Shared<event.Var>, m: Shared<event.Mark>, far: u8) -> u16 {
     match e {
-        Def(_, &x) => if has(&x, v) { gets(e, far) }
+        Def(_, ref x) => if has(&x, v) { gets(e, far) }
         Keep(w, _, _) => if w == v { gets(e, FAR) }
         Dead(w) => if w == m.v { return m.goes.drop }
         Use(w, _, to) => if w == m.v { return to }
@@ -743,7 +743,7 @@ fn goes_to(e: ref event.Ev, v: ref event.Var, m: ref event.Mark, far: u8) -> u16
     return 0xffff
 }
 // The same for one that was made at d. Gives whether that is the end of it.
-fn goes_with(i: u16, v: ref event.Var, m: ref event.Mark, d: ref event.Ev) -> bool {
+fn goes_with(i: u16, v: Shared<event.Var>, m: Shared<event.Mark>, d: Shared<event.Ev>) -> bool {
     let far = d.mask & FAR
     let by = goes_to(ev(i), v, m, far)
     if by == 0xffff { return false }
@@ -759,7 +759,7 @@ fn noted(kind_: u8, of: u16, what: u16, name_: u16, line_: u16, by_: u16) { look
 fn from_then(bit: u8) {
     for e in all {
         e.mask = 0
-        if let Def(_, &d) = e { for s in &d.srcs { if let Held(b) = s.of && b & bit != 0 { gets(e, if s.part == 0 { FAR } else { 0 }) } } }
+        if let Def(_, ref d) = e { for s in &d.srcs { if let Held(b) = s.of && b & bit != 0 { gets(e, if s.part == 0 { FAR } else { 0 }) } } }
     }
 }
 // Gives whether there was something to do.
@@ -767,7 +767,7 @@ fn goes_on(i: u16) -> bool {
     let e = ev(i)
     if e.mask & TODO == 0 { return false }
     e.mask ^= TODO | 4
-    var to: Option<ref event.Var> = None
+    var to: Option<Shared<event.Var>> = None
     match e {
         Def(v, _) => to = Some(v)
         Keep(_, _, v) => to = v
@@ -779,7 +779,7 @@ fn goes_on(i: u16) -> bool {
     }
     return true
 }
-fn one_mark(m: ref event.Mark) {
+fn one_mark(m: Shared<event.Mark>) {
     from_then(1 << (m.v.how >> 5))
     going = Some(m)
     var more = true
@@ -791,7 +791,7 @@ fn one_mark(m: ref event.Mark) {
 }
 fn wrong(k: u8, at: u16, l: &event.Loan) { if found(k, at) { other = l.of } }
 // It goes to the caller.
-fn gives(f: ref event.Fun, at: u16, l: &event.Loan, views: bool) {
+fn gives(f: Shared<event.Fun>, at: u16, l: &event.Loan, views: bool) {
     match l.of {
         Global(n) | Static(n) => if f.up == None { facts.gives(n) }
         Local(v) => if v.of == f { wrong(GONE, at, &l) }
@@ -800,7 +800,7 @@ fn gives(f: ref event.Fun, at: u16, l: &event.Loan, views: bool) {
     }
 }
 // It goes to a global, or to what `to` leads to.
-fn stays(f: ref event.Fun, at: u16, l: &event.Loan, views: bool, to: Option<ref event.Var>) {
+fn stays(f: Shared<event.Fun>, at: u16, l: &event.Loan, views: bool, to: Option<Shared<event.Var>>) {
     // The function around a closure does not see what that puts into its variables.
     var out = false
     if let Some(w) = to { out = w.of != f }
@@ -817,18 +817,18 @@ fn stays(f: ref event.Fun, at: u16, l: &event.Loan, views: bool, to: Option<ref 
     }
 }
 // A closure that uses variables of the function two around it needs the one between for that.
-pub fn share(c: ref event.Fun) {
+pub fn share(c: Shared<event.Fun>) {
     let Some(up) = c.up else { return }
     for u in event.uses(c.uses) {
         if u.v.of != up { event.used(up, u.v, u.change) }
     }
 }
-pub fn function(f: ref event.Fun) {
+pub fn function(f: Shared<event.Fun>) {
     group = Some(f)
     vars = f.vars
     outer = f.uses
     turns = f.turns
-    all = f.events[..]
+    all = &mut f.events[..]
     bits = mem.some(all.len + 1)
     known = None
     steps = room.steps()

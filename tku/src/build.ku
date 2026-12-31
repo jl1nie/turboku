@@ -97,15 +97,15 @@ fn learn() -> bool {
     list[0] = Some("-p")
     known = 0
     let Ok(c) = start_ku(&list, 1) else { return false }
-    while known < where.len && let Ok(n) = proc.read(&c, where[known..]) && n != 0 { known += n }
+    while known < where.len && let Ok(n) = proc.read(&c, &mut where[known..]) && n != 0 { known += n }
     return proc.wait(c).code == 0
 }
 // Runs ku with these, the folder of the compiler and the source.
 fn start_ku(list: []Option<*u8>, from: usize) -> Result<proc.Child, u8> {
     var ku: [PATH]u8
-    format(&ku, "{home}/ku")
+    format(&mut ku, "{home}/ku")
     var file: [PATH]u8
-    format(&file, "{source()}")
+    format(&mut file, "{source()}")
     var all: [12]Option<*u8>
     all[0] = Some(&ku[0])
     var n: usize = 1
@@ -138,7 +138,7 @@ pub fn found(name: []mut u8) -> bool {
             let f = line(k)
             if f.len == 0 { break }
             if f.len + n + 2 > PATH { continue }
-            var s = format(&path, "{f}/{name[..n]}")
+            var s = format(&mut path, "{f}/{name[..n]}")
             if str.eq(f, ".") { s = s[2..] }
             if os.is_there(s) {
                 for i in 0..s.len { name[i] = s[i] }
@@ -156,10 +156,10 @@ pub var held: bool              // it runs: it stays the same whatever file is i
 pub fn program() -> []u8 {
     if held { return str.until(&out, 0) }
     let s = source()
-    if str.eq(s, ".") { return format(&out, "{line(0)}") }
+    if str.eq(s, ".") { return format(&mut out, "{line(0)}") }
     var n = s.len
     if n > 3 && s[n - 3] == '.' { n -= 3 }
-    return format(&out, "{s[files.folder(s)..n]}")
+    return format(&mut out, "{s[files.folder(s)..n]}")
 }
 // What the program was made of the last time; empty when a file has changed since.
 var made: [PATH]u8
@@ -172,11 +172,11 @@ pub fn ready() -> bool { return str.eq(str.until(&made, 0), source()) && made_le
 fn ask(s: []u8) -> Result<proc.Child, u8> {
     if str.eq(s, ".") { say("Compiling the project ...") } else {
         var note: [90]u8
-        say(format(&note, "Compiling {s} ..."))
+        say(format(&mut note, "Compiling {s} ..."))
     }
     show()
     var how: [4]u8
-    format(&how, "-O{level}")
+    format(&mut how, "-O{level}")
     var list: [6]Option<*u8>
     list[0] = Some(&how[0])
     var n: usize = 1
@@ -209,14 +209,14 @@ pub fn compile() -> bool {
     }
     clear()
     var got: [64]u8
-    while let Ok(n) = proc.read(&c, &got) && n != 0 { say(got[..n]) }
+    while let Ok(n) = proc.read(&c, &mut got) && n != 0 { say(got[..n]) }
     let end = proc.wait(c)
     let ok = end.code == 0 && end.signal == 0
     var file: [PATH]u8
-    while place(many, &file) != 0 { many += 1 }
+    while place(many, &mut file) != 0 { many += 1 }
     if many != 0 || ok && (project || debug) { learn() }
     if ok {
-        format(&made, "{s}")
+        format(&mut made, "{s}")
         made_level = level
         made_alone = alone
         made_listed = listed || debug
@@ -267,7 +267,7 @@ pub fn replay() {
 // Starts the program with its arguments.
 fn start_it(guided: bool) -> Result<proc.Child, u8> {
     var path: [PATH]u8
-    format(&path, "./{program()}")
+    format(&mut path, "./{program()}")
     var words: [PATH]u8
     var list: [14]Option<*u8>
     var n: usize = 0
@@ -277,8 +277,8 @@ fn start_it(guided: bool) -> Result<proc.Child, u8> {
     if guided {
         list[0] = Some(&guide[0])
         list[1] = Some(&table[0])
-        format(&guide, "{home}/ku-debug")
-        format(&table, "{program()}.dbg")
+        format(&mut guide, "{home}/ku-debug")
+        format(&mut table, "{program()}.dbg")
         n = 2
     }
     list[n] = Some(&path[0])
@@ -309,7 +309,7 @@ pub fn run() {
         return
     }
     var got: [64]u8
-    while let Ok(k) = proc.read(&c, &got) && k != 0 {
+    while let Ok(k) = proc.read(&c, &mut got) && k != 0 {
         tty.write(got[..k])
         keep(got[..k])
     }
@@ -320,7 +320,7 @@ pub fn run() {
 pub fn ended(end: &proc.End) {
     var note: [80]u8
     clear()
-    if end.signal != 0 { say(format(&note, "{program()} was stopped")) } else { say(format(&note, "{program()} ended with {end.code}")) }
+    if end.signal != 0 { say(format(&mut note, "{program()} was stopped")) } else { say(format(&mut note, "{program()} ended with {end.code}")) }
 }
 // ---- the program runs, and stops at statements: see targets/fuzix/debug.s ----
 pub fn guide() -> Result<proc.Child, u8> { return start_it(true) }
@@ -330,11 +330,11 @@ pub const OVER: u8 = 1
 pub const INTO: u8 = 2
 pub fn go_on(c: &proc.Child, how: u8) {
     var what: [20]u8
-    for b in &what { b.* = 0 }
+    for b in &mut what { b.* = 0 }
     what[0] = 'k'
     what[1] = 'u'
     what[2] = how
-    stops.put(what[4..])
+    stops.put(&mut what[4..])
     proc.tell(&c, &what)
 }
 // What it writes, until it stops: where. None when it has ended.
@@ -342,7 +342,7 @@ pub fn follow(c: &proc.Child, shown: bool) -> Option<usize> {
     var note: [17]u8
     var k: usize = 0
     var got: [64]u8
-    while let Ok(n) = proc.read(&c, &got) && n != 0 {
+    while let Ok(n) = proc.read(&c, &mut got) && n != 0 {
         for b in got[..n] {
             // 27, 0, 'D', the registers with PC as the last one, and S.
             if k > 2 || k == 0 && b == 27 || k == 1 && b == 0 || k == 2 && b == 'D' {

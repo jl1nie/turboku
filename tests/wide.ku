@@ -39,7 +39,7 @@ fn more(z: u32) {
   show(u32(i32(m) * i32(m)))
   show(~x)
   show(max(x, g))
-  show(replace(g, 6) + g)
+  show(replace(&mut g, 6) + g)
   show(u32(4294967295 / 65537))
   show(u32(-2147483647 - 1))
   show(u32(-7 >> 1))
@@ -60,13 +60,13 @@ fn main() {
   var t: u32 = 0
   for v in arr { t += v }
   show(t)
-  for p in &arr { p.* += 0x10001 }
+  for p in &mut arr { p.* += 0x10001 }
   show(arr[0] + arr[3])
   s.v = 0x12345678
   s.w = -2
   show(s.v + u32(s.w))
   var z: u32 = 9
-  show(bump(&z) * 0x10000 + z)
+  show(bump(&mut z) * 0x10000 + z)
   show(or(opt(0x20001), 7) + or(opt(0x20002), 7))
   let q = 7 << 18
   show(u32(q))

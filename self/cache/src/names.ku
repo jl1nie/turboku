@@ -22,10 +22,10 @@ pub fn room(n: usize) -> bool {
 pub fn start(n: u16) {
     enough = n < 2000
     count = n
-    for l in &lists { l.* = 0 }
+    for l in &mut lists { l.* = 0 }
     if !room(usize(n) * sizeof(table.Sy)) { return }
     all = table.room(usize(n))
-    for s in &all {
+    for s in &mut all {
         s.kind = 0
         s.met = false
         s.old[0] = 0
@@ -40,7 +40,7 @@ pub fn start_old(n: u16) {
     let start = mem.here()
     mem.keep(usize(n) * 2)
     now = mem.words(start)
-    for x in &now { x.* = NONE }
+    for x in &mut now { x.* = NONE }
 }
 var hash: u8
 // Reads as many bytes. Without room they are only passed over.
@@ -49,7 +49,7 @@ pub fn text(f: &mut files.In, n: usize) -> []u8 from static {
     if room(n) { to = mem.bytes(n) }
     hash = u8(n)
     for i in 0..n {
-        let c = files.byte(&f)
+        let c = files.byte(&mut f)
         hash = (hash << 1 | hash >> 7) ^ c
         if i < to.len { to[i] = c }
     }
@@ -57,13 +57,13 @@ pub fn text(f: &mut files.In, n: usize) -> []u8 from static {
 }
 // Gives n.
 pub fn add(n: u16, kind: u8, f: &mut files.In) -> u16 {
-    let p = text(&f, usize(files.num(&f)))
+    let p = text(&mut f, usize(files.num(&mut f)))
     if n >= count { say.bad("the file between the stages is damaged") }
-    let s = &all[n]
+    let s = &mut all[n]
     s.kind = kind
     s.name = p
     // Its list goes by the numbers, as OUT.o does: so two of one name are met in the same order.
-    let l = &lists[hash & 63]
+    let l = &mut lists[hash & 63]
     var last = l.*
     if last == 0 || last > n {
         s.next = last
@@ -79,12 +79,12 @@ pub fn add(n: u16, kind: u8, f: &mut files.In) -> u16 {
 pub fn look(n: u16, kind: u8, f: &mut files.In) -> Option<u16> {
     // Only to compare: nothing else is kept before that is done.
     let name = mem.kept()
-    let p = text(&f, usize(files.num(&f)))
+    let p = text(&mut f, usize(files.num(&mut f)))
     mem.forget(name)
     if !enough || usize(n) >= now.len { return None }
     var rest = lists[hash & 63]
     while rest != 0 {
-        let s = &all[rest - 1]
+        let s = &mut all[rest - 1]
         if !s.met && s.kind == kind && str.eq(s.name, p) {
             s.met = true
             now[n] = rest - 1

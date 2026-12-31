@@ -7,12 +7,12 @@ use load
 
 // Until it is known how long each is needed: its innermost loop or branch where it is new, and
 // the one until whose end it lasts.
-pub struct Life { v: ref tree.Var, home: Option<ref Span>, until: Option<ref Span> }
+pub struct Life { v: Shared<tree.Var>, home: Option<Shared<Span>>, until: Option<Shared<Span>> }
 // A loop: the numbers of its first and last statement. Or a branch in one: `first` is 0.
-pub struct Span { up: Option<ref Span>, first: u16, last: u16 } new mem.take
+pub struct Span { up: Option<Shared<Span>>, first: u16, last: u16 } new mem.take
 const EACH: u16 = 6
 // Room for so many, which `gone` gives back.
-pub fn room(n: u16) -> []mut Life { return (mem.keep(usize(n * EACH)) as *Life)[0..n] }
+pub fn room(n: u16) -> []mut Life { return &mut (mem.keep(usize(n * EACH)) as *Life)[0..n] }
 pub fn gone(n: u16) { mem.give(usize(n * EACH)) }
 // Goes when the nodes of the function go.
 pub fn text() -> []u8 from static {

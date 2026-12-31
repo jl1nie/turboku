@@ -29,7 +29,7 @@ fn main() {
     con.putn(sum)
     con.putc('\n')
 
-    sort(&text, |a, b| a > b)                // uses nothing from outside: a plain pointer
+    sort(&mut text, |a, b| a > b)                // uses nothing from outside: a plain pointer
     for m in 0..2 {
         let f = modes[m]
         each(text[..], |c| con.putc(f(c)))

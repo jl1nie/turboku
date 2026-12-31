@@ -6,7 +6,7 @@ struct Obj {
 var objs: [NOBJ]Obj
 
 fn obj_update() {
-    for o in &objs {
+    for o in &mut objs {
         o.x += i16(o.dx)
         o.y += i16(o.dy)
         if o.x > 127 * 16 { o.x -= 256 * 16 }

@@ -11,7 +11,7 @@ print("{a} {b}")
 ! 1 constant
 for i in 0..3 { i = 1 }
 = 8
-fn f(n: u8) -> u8 {
+fn f(mut n: u8) -> u8 {
     n += 1
     return n
 }
@@ -26,7 +26,7 @@ print(".")
 = 246 6
 var a: [3]u8 = [1, 2, 3]
 fn main() {
-    for p in &a { p.* *= 2 }
+    for p in &mut a { p.* *= 2 }
     for v in a { print("{v}") }
     print(" {a[2]}")
 }
@@ -115,7 +115,7 @@ enum E { A, B, C, D, F }
 struct S { s: []u8, a: [3]E, t: (u8, [..4]u8, bool), o: Option<[]u8> }
 fn dirt() {
     var a: [60]u8
-    for p in &a { p.* = 0x55 }
+    for p in &mut a { p.* = 0x55 }
 }
 fn f() {
     var s: [2]S
@@ -133,7 +133,7 @@ enum E { P(B, bool), Q }
 enum B { R(u8, []u8), T }
 fn dirt() {
     var a: [60]u8
-    for p in &a { p.* = 0x55 }
+    for p in &mut a { p.* = 0x55 }
 }
 fn f() {
     var a: [3]E
@@ -153,7 +153,7 @@ fn each(f: &fn(u8)) {
 }
 fn dirt() {
     var a: [60]u8
-    for p in &a { p.* = 0x55 }
+    for p in &mut a { p.* = 0x55 }
 }
 fn f() {
     var seen: [3]bool
@@ -179,7 +179,7 @@ fn main() {
 = index out of range at $ [255]
 fn dirt() {
     var a: [60]u8
-    for p in &a { p.* = 0x55 }
+    for p in &mut a { p.* = 0x55 }
 }
 fn f() {
     var a: [4][]mut u8

@@ -20,12 +20,12 @@ fn number(p: usize) -> u16 { return u16(data[p]) << 8 | u16(data[p + 1]) }
 fn behind(p: usize) -> usize { return p + usize(number(p)) + usize(data[p + 2]) * 3 + 3 }
 pub fn length(i: u8) -> u16 { return number(parts[i]) }
 pub fn load(name: *u8) {
-    files.open(&files.code, name, 0)
+    files.open(&mut files.code, name, 0)
     let size: usize = 8000
     data = mem.bytes(size)
-    let n = disk.read(&files.code.file, data)
+    let n = disk.read(&mut files.code.file, data)
     if n == 0 || n == size { say.bad("cannot read the file with the parts") }
-    files.close(&files.code, name, 0)
+    files.close(&mut files.code, name, 0)
     count = data[0]
     if count >= PARTS { say.bad("too many parts") }
     var p: usize = 1

@@ -24,11 +24,11 @@ pub fn take() -> u8 {
 fn more() {
     mem.deep()
     base += u16(end as usize)
-    if spot.moved { disk.go(&spot.tokens, spot.files[held].start, base) }
+    if spot.moved { disk.go(&mut spot.tokens, spot.files[held].start, base) }
     spot.moved = false
     empty()
     base -= u16(at as usize)
-    end = at + disk.read(&spot.tokens, &buf)
+    end = at + disk.read(&mut spot.tokens, &mut buf)
     if end == at { spot.bad(why.THE_FILE_OF) }
 }
 fn empty() {
@@ -55,7 +55,7 @@ pub fn seek(f: u8, pos: u16) {
         held = f
         empty()
         base = pos - u16(start as usize)
-        disk.go(&spot.tokens, spot.files[f].start, pos)
+        disk.go(&mut spot.tokens, spot.files[f].start, pos)
         spot.moved = false
     }
     at = start + (pos - base - u16(start as usize))
@@ -70,20 +70,20 @@ pub fn start(path: *u8) {
     spot.tokens = Some(f)
     word()
     spot.text_at = long_()
-    disk.go(&spot.tokens, spot.text_at, 0)
+    disk.go(&mut spot.tokens, spot.text_at, 0)
     empty()
     base = 0 - u16(at as usize)
     let n = take()
     many = n
     spot.files = mem.keep(usize(n + 1) * sizeof(spot.File)) as *spot.File
-    for f in &spot.files[..n] {
+    for f in &mut spot.files[..n] {
         f.name = word()
         f.start = long_()
         f.uses = long_()
     }
     parts = take()
-    tables = (mem.keep(usize(parts) * sizeof(Table)) as *Table)[0..parts]
-    for t in &tables {
+    tables = &mut (mem.keep(usize(parts) * sizeof(Table)) as *Table)[0..parts]
+    for t in &mut tables {
         t.file = take()
         t.at = word()
     }
@@ -96,8 +96,8 @@ pub fn start(path: *u8) {
 // start of its file.
 pub fn word_in(t: &Table, at: u16) -> u16 {
     var w: u16 = 0
-    disk.go(&spot.tokens, spot.files[t.file].start + u32(t.at), at)
-    disk.read(&spot.tokens, ((&w) as *u8)[0..2])
+    disk.go(&mut spot.tokens, spot.files[t.file].start + u32(t.at), at)
+    disk.read(&mut spot.tokens, &mut ((&w) as *u8)[0..2])
     spot.moved = true
     return w
 }

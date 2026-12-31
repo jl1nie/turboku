@@ -12,7 +12,7 @@ fn send(c: u8) {
     if k == buf.len { flush() }
 }
 fn flush() {
-    disk.send(&file, buf[..k])
+    disk.send(&mut file, buf[..k])
     k = 0
 }
 pub fn close() {

@@ -28,11 +28,11 @@ fn types() -> u8 {
     return a
 }
 // The values of a tuple from `e` on.
-pub fn several(e: ref fr.Node, l: &mut make.Items) -> u8 {
+pub fn several(e: Shared<fr.Node>, l: &mut make.Items) -> u8 {
     mem.deep()
     make.firm(e)
-    make.item(&l, e)
-    if lex.eat(',') { return tuple(sy.plain(e.ty), several(make.expr(), &l)) }
+    make.item(&mut l, e)
+    if lex.eat(',') { return tuple(sy.plain(e.ty), several(make.expr(), &mut l)) }
     lex.right()
     many = 1
     return sy.plain(e.ty)
@@ -70,7 +70,7 @@ pub fn args_of(p: u16) -> u8 {
     let how = sy.phow
     return sy.make(sy.ARG, t, args_of(next), u16(how))
 }
-var led: bool                   // a ref leads to the type that comes
+var led: bool                   // a Shared leads to the type that comes
 pub fn ty() -> u8 {
     mem.deep()
     if lex.eat(token.FN) {
@@ -108,7 +108,7 @@ pub fn ty() -> u8 {
     return named(n)
 }
 // What n or n.name stands for.
-fn meant(n: u16) -> Option<ref sy.Sym> {
+fn meant(n: u16) -> Option<Shared<sy.Sym>> {
     if lex.eat('.') {
         let f = syms.file_of(n)
         if f == sy.NOWHERE { spot.wrong(why.IS_NOT_DEFINED, n) }
@@ -117,7 +117,7 @@ fn meant(n: u16) -> Option<ref sy.Sym> {
     return syms.known(n)
 }
 // The struct that is made here, if it is one.
-pub fn made() -> Option<ref sy.Sym> {
+pub fn made() -> Option<Shared<sy.Sym>> {
     if lex.tok != token.NAME { return None }
     let n = lex.id()
     if lex.tok == '.' && syms.file_of(n) == sy.NOWHERE { return None }
@@ -170,7 +170,7 @@ pub fn names() {
         s.val = kind & 3
     }
 }
-fn field(last: Option<ref sy.Field>, size: u16) -> ref sy.Field {
+fn field(last: Option<Shared<sy.Field>>, size: u16) -> Shared<sy.Field> {
     let f = sy.field_at(u16(mem.keep(usize(size)) as usize))
     f.step = 0
     if let Some(l) = last {
@@ -187,7 +187,7 @@ fn told(n: u16) -> bool {
     return true
 }
 // What stands behind the } of a struct or an enum: functions that belong to it.
-fn given_with(s: ref sy.Sym) {
+fn given_with(s: Shared<sy.Sym>) {
     // All of it is read first: to look at one of them is to read somewhere else.
     var drops: u16 = 0
     var next: u16 = 0
@@ -215,12 +215,12 @@ fn given_with(s: ref sy.Sym) {
 // What is in a struct or an enum.
 // Its values: first those that all have, with names in the first one.
 // One more value of the variant f, behind `last`.
-fn carries(f: ref sy.Field, last: Option<ref sy.Field>, size: u16) -> ref sy.Field {
+fn carries(f: Shared<sy.Field>, last: Option<Shared<sy.Field>>, size: u16) -> Shared<sy.Field> {
     f.step = sy.VALUES
     return field(last, size)
 }
-fn members(s: ref sy.Sym) {
-    var last: Option<ref sy.Field> = None
+fn members(s: Shared<sy.Sym>) {
+    var last: Option<Shared<sy.Field>> = None
     // The fields that all variants have.
     var names: [8]u16
     var types: [8]u8
@@ -263,7 +263,7 @@ fn members(s: ref sy.Sym) {
         } else {
             f.ty = i
             // Its values: first those that all have, with names in the first one.
-            var value: Option<ref sy.Field> = None
+            var value: Option<Shared<sy.Field>> = None
             for j in 0..many {
                 let v = carries(f, value, if i == 0 { 4 } else { 2 })
                 value = Some(v)
@@ -292,7 +292,7 @@ fn members(s: ref sy.Sym) {
     lex.over()
 }
 // Behind `new`: what gives so many bytes for a node.
-fn giver(of_mark: bool) -> ref sy.Sym {
+fn giver(of_mark: bool) -> Shared<sy.Sym> {
     let n = lex.id()
     let Some(f) = meant(n) else { spot.wrong(why.IS_NOT_DEFINED, n) }
     now(f)
@@ -302,7 +302,7 @@ fn giver(of_mark: bool) -> ref sy.Sym {
     sy.wrong(why.GIVES_BYTES, f)
 }
 // The function n of the same file, which takes that struct and nothing else.
-fn given(s: ref sy.Sym, n: u16, how: u8) -> ref sy.Sym {
+fn given(s: Shared<sy.Sym>, n: u16, how: u8) -> Shared<sy.Sym> {
     if s.val != 0 { sy.wrong(why.NO_PARAMETERS, s) }
     let Some(f) = syms.find(sy.file(s), n) else { spot.wrong(why.IS_NOT_DEFINED, n) }
     syms.usable(f)
@@ -316,7 +316,7 @@ fn given(s: ref sy.Sym, n: u16, how: u8) -> ref sy.Sym {
 }
 // The same parameters are kept once: those before `list` that are like it, or itself. With SAID there are
 // two bytes behind them that are only for this function.
-fn shared(s: ref sy.Sym, list: u16) {
+fn shared(s: Shared<sy.Sym>, list: u16) {
     s.pos = list
     if s.flags & sy.SAID != 0 { return }
     let n = syms.end() - list
@@ -341,7 +341,7 @@ pub var lists: u16 = 0xffff
 pub var said: u16
 pub var said_high: u16
 var open_: bool                 // others see the types that are read now
-pub fn head(s: ref sy.Sym) {
+pub fn head(s: Shared<sy.Sym>) {
     mem.deep()
     if s.flags & sy.READY != 0 { return }
     let was = open_
@@ -350,7 +350,7 @@ pub fn head(s: ref sy.Sym) {
     open_ = was
 }
 fn also(x: u8) { mem.bytes(1)[0] = x }
-fn types_of(s: ref sy.Sym) {
+fn types_of(s: Shared<sy.Sym>) {
     // A function is ready at the end: behind a mistake in here nobody may use it.
     let kind = s.what & sy.KIND
     if kind == sy.CONST || kind == sy.TYPE { part(s) } else if kind != sy.FN { s.flags |= sy.READY }
@@ -439,7 +439,7 @@ fn types_of(s: ref sy.Sym) {
     }
 }
 // It is being read from here on, which must not need itself.
-fn part(s: ref sy.Sym) {
+fn part(s: Shared<sy.Sym>) {
     if s.flags & sy.USED != 0 { spot.bad(why.IN_A_CIRCLE) }
     s.flags |= sy.READY | sy.USED
 }
@@ -475,7 +475,7 @@ pub fn whole(x: u8) -> u8 {
     return x
 }
 // A constant may be needed before its turn has come.
-pub fn now(s: ref sy.Sym) {
+pub fn now(s: Shared<sy.Sym>) {
     if s.flags & sy.READY != 0 { return }
     let was = lex.here()
     let brief = sy.brief

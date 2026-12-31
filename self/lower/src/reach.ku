@@ -16,8 +16,8 @@ pub const TODO: u8 = 16
 pub const LEAST: i16 = -32767 - 1
 pub const BIG: i16 = 32767
 const ROOM: u16 = 2048          // for all this
-pub var first: Option<ref fr.Known>
-var newest: Option<ref fr.Known>
+pub var first: Option<Shared<fr.Known>>
+var newest: Option<Shared<fr.Known>>
 var left: u16
 pub fn start(on: bool) { if on { left = ROOM } }
 
@@ -27,7 +27,7 @@ fn fits(k: u16) -> bool {
     return left != 0
 }
 // The one with this number, a new one if need be.
-pub fn of(id: u16, n: u8) -> Option<ref fr.Known> {
+pub fn of(id: u16, n: u8) -> Option<Shared<fr.Known>> {
     for f in first.follow(|f| f.next) {
         if f.id == id {
             if f.spans.len != usize(n) { f.state |= OPEN }
@@ -51,7 +51,7 @@ pub fn counts(t: u8) -> bool {
     let ty = sy.plain(t)
     return ty >= sy.U8 && ty <= sy.I16 || ty == sy.SLICE
 }
-pub fn calls(f: ref fr.Known, to: ref fr.Known) {
+pub fn calls(f: Shared<fr.Known>, to: Shared<fr.Known>) {
     for c in f.calls.follow(|c| c.next) { if c.to == to { return } }
     if f.many == 255 || !fits(2) {
         to.state |= OPEN
@@ -61,7 +61,7 @@ pub fn calls(f: ref fr.Known, to: ref fr.Known) {
     f.many += 1
 }
 // One more call gives this as number i.
-pub fn gives(f: ref fr.Known, i: u8, lo: i16, hi: i16) {
+pub fn gives(f: Shared<fr.Known>, i: u8, lo: i16, hi: i16) {
     if usize(i) >= f.spans.len { return }
     let s = f.spans[i]
     if lo >= s.lo && hi <= s.hi { return }
@@ -71,14 +71,14 @@ pub fn gives(f: ref fr.Known, i: u8, lo: i16, hi: i16) {
 }
 
 // What still grows after some times goes on to the next number that is in the function.
-var stops: Option<ref fr.Known>
+var stops: Option<Shared<fr.Known>>
 var ends: []mut fr.Span
-pub fn grows(f: ref fr.Known) {
+pub fn grows(f: Shared<fr.Known>) {
     stops = None
     if f.grew < 5 { return }
     stops = Some(f)
     ends = room.ends(f.spans.len)
-    for e in &ends { e.* = fr.Span(LEAST, BIG) }
+    for e in &mut ends { e.* = fr.Span(LEAST, BIG) }
 }
 pub fn number(v: u16) {
     let Some(f) = stops else { return }
@@ -86,7 +86,7 @@ pub fn number(v: u16) {
     if k > BIG - 2 || k < LEAST + 2 { return }
     for i in 0..ends.len {
         let s = f.spans[i]
-        let e = &ends[i]
+        let e = &mut ends[i]
         for c in k - 1..k + 2 {
             if c <= s.lo && c > e.lo { e.lo = c }
             if c >= s.hi && c < e.hi { e.hi = c }
@@ -125,8 +125,8 @@ pub fn sort() -> bool {
     return some
 }
 // The next one to look at.
-pub fn next() -> Option<ref fr.Known> {
-    var idle: Option<ref fr.Known> = None
+pub fn next() -> Option<Shared<fr.Known>> {
+    var idle: Option<Shared<fr.Known>> = None
     for f in first.follow(|f| f.next) {
         if f.state & MATTERS != 0 {
             if f.state & TODO != 0 {

@@ -24,7 +24,7 @@ fn is_ours(at: usize) -> bool {
 }
 pub fn start(heads: []u8) -> bool {
     let Ok(d) = os.open(heads, os.READ) else { return false }
-    while let Ok(n) = os.read(&d, ours[many..]) {
+    while let Ok(n) = os.read(&d, &mut ours[many..]) {
         // As long as that is whole files.
         if n & ONE - 1 != 0 { return false }
         if n == 0 { return many != 0 }
@@ -36,7 +36,7 @@ pub fn start(heads: []u8) -> bool {
 // Nothing in that folder is in the way.
 pub fn beside(folder: []u8) -> bool {
     let Ok(d) = os.open(folder, os.READ) else { return false }
-    while let Ok(n) = os.read(&d, &theirs) {
+    while let Ok(n) = os.read(&d, &mut theirs) {
         if n & ONE - 1 != 0 { return false }
         if n == 0 { return true }
         var at: usize = 0

@@ -9,7 +9,7 @@ pub struct Names { heads: []mut Option<*Name>, room: arena.Arena }
 
 // `heads` has 1, 2, 4, 8 ... 256 places; more of them make looking up faster.
 pub unsafe fn new(heads: []mut Option<*Name>, room: arena.Arena) -> Names {
-    for h in &heads { h.* = None }
+    for h in &mut heads { h.* = None }
     return Names(heads, room)
 }
 fn place(t: &Names, s: []u8) -> *Option<*Name> {
@@ -30,8 +30,8 @@ pub unsafe fn put(t: &mut Names, s: []u8) -> Option<*Name> {
     let old = look(at.*, s)
     if old != None { return old }
     if arena.left(&t.room) < sizeof(Name) + s.len { return None }
-    let n = arena.take(&t.room, sizeof(Name)) as *Name
-    n.* = Name(at.*, 0, arena.text(&t.room, s))
+    let n = arena.take(&mut t.room, sizeof(Name)) as *Name
+    n.* = Name(at.*, 0, arena.text(&mut t.room, s))
     at.* = Some(n)
     return Some(n)
 }

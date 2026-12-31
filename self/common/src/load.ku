@@ -31,7 +31,7 @@ pub fn here() -> u32 { return base - u32(end - at) }
 pub fn go(pos: u32) {
     // Its first one is read anew when there are 256: it would look like all are read.
     if pos < base && base - pos <= u32(len) && base - pos < 256 { at = end - u8(base - pos) } else {
-        disk.go(&file, pos, 0)
+        disk.go(&mut file, pos, 0)
         base = pos
         nothing()
     }
@@ -48,7 +48,7 @@ pub fn byte() -> u8 {
 }
 // The first one of the next part.
 fn more() -> u8 {
-    len = disk.read(&file, &buf)
+    len = disk.read(&mut file, &mut buf)
     if len == 0 { say.bad("the file between the stages is damaged") }
     base += u32(len)
     end = u8(len)
@@ -66,7 +66,7 @@ pub fn bytes(to: []mut u8) {
     if k == n { return }
     base += u32(n - k)
     nothing()
-    if disk.read(&file, to[k..]) != n - k { say.bad("the file between the stages is damaged") }
+    if disk.read(&mut file, &mut to[k..]) != n - k { say.bad("the file between the stages is damaged") }
 }
 pub fn word() -> u16 {
     let h = byte()
@@ -80,6 +80,6 @@ pub fn num() -> u16 {
 // Kept for good.
 pub fn text() -> []u8 from static {
     let to = mem.bytes(usize(num()))
-    for c in &to { c.* = byte() }
+    for c in &mut to { c.* = byte() }
     return to
 }

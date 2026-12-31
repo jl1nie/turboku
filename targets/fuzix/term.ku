@@ -110,7 +110,7 @@ pub fn more() -> bool {
 }
 // One byte; NOTHING when no one comes in time.
 fn byte() -> u16 {
-    if !more() { if let Ok(n) = tty.read(&keys) { to = u8(n) } }
+    if !more() { if let Ok(n) = tty.read(&mut keys) { to = u8(n) } }
     if from == to { return NOTHING }
     from += 1
     return u16(keys[from - 1])

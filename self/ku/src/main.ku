@@ -184,7 +184,7 @@ fn library(lib: *u8) -> u8 {
         con.write("the name of the folder is too long\n")
         return 1
     }
-    next.first(list[..k + 1])
+    next.first(&mut list[..k + 1])
 }
 // A program: from its files to what comes out. With -p it only tells where these are.
 fn program(lib: *u8) -> u8 {
@@ -220,7 +220,7 @@ fn program(lib: *u8) -> u8 {
         con.write("the names of the folders are too long; go to the folder of the project first\n")
         return 1
     }
-    next.first(list[..k + 1])
+    next.first(&mut list[..k + 1])
 }
 fn main(args: []*u8) -> u8 {
     options(args)

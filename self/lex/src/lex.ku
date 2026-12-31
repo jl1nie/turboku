@@ -8,7 +8,7 @@ use names
 use str
 
 let given: []u8 = "? min max abs panic assert replace len main _ prelude bool u8 i8 u16 i16 u32 i32 Option next push pop clear map filter enumerate zip rev step_by follow sum count fold any all find position con fmt putc str putn write digits long yes one from "
-let more: []u8 = "fill add end Error failed drop unsafe static new ref usize "
+let more: []u8 = "fill add end Error failed drop unsafe static new Shared<usize> "
 let words: []u8 = "fn let var const struct if else while loop for in break continue return match true false null as sizeof enum own use pub mut extern print format "
 
 fn list(s: []u8, word: u8) {
@@ -29,7 +29,7 @@ pub fn start() {
 }
 
 // ---- files ----
-pub var files: [token.FILES]Option<ref names.Name>
+pub var files: [token.FILES]Option<Shared<names.Name>>
 pub fn name_of(f: u8) -> []u8 {
     if let Some(n) = files[f] { return names.text(n) }
     return ""
@@ -67,7 +67,7 @@ pub fn open(f: u8, first: bool) {
     inside = false
     part = 0
     if first { if look(f) { return } } else if f < HELD {
-        disk.go(&sources[usize(f)], 0, 0)
+        disk.go(&mut sources[usize(f)], 0, 0)
         return
     }
     let Ok(s) = in_(dirs[usize(place_of[f])], f) else { none(f, "' is not in any of the folders\n") }
@@ -112,7 +112,7 @@ var end: usize
 // At a 0: whether there is more now.
 fn more_() -> bool {
     if at != end { return false }
-    let n = disk.read(&sources[slot(file)], buf[FRONT..320])
+    let n = disk.read(&mut sources[slot(file)], &mut buf[FRONT..320])
     if n == 0 { return false }
     at = FRONT
     end = at + n
@@ -141,10 +141,10 @@ pub fn bad(t: []u8) -> ! {
 
 // ---- tokens ----
 pub var tok: u8
-var last: Option<ref names.Name>
+var last: Option<Shared<names.Name>>
 pub var word: u16               // its number
 // The name at hand, or the last one.
-pub fn name() -> ref names.Name {
+pub fn name() -> Shared<names.Name> {
     if let Some(n) = last { return n }
     bad("expected a name")
 }
@@ -172,7 +172,7 @@ let kinds: [256]u8 = [
 ]
 fn letter(c: u8) -> bool { return kinds[c] == 1 }
 fn digit(c: u8) -> bool { return kinds[c] == 2 }
-fn name_here() -> ref names.Name {
+fn name_here() -> Shared<names.Name> {
     var from = at
     var p = from
     var h: u8 = 0
@@ -312,7 +312,7 @@ fn shape() {
         how |= 8
         step()
     }
-    if peek() != '}' { bad("behind the : of a value comes how wide it is, and x or c, like {n:5}, {n:04x} or {k:c}") }
+    if peek() != '}' { bad("behind the : of a value comes how wide it is, and x or c, like {n:5}, {n:04X} or {k:c}") }
     tok = ':'
     long.is(0, u16(how) << 8 | u16(wide))
 }

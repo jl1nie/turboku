@@ -8,7 +8,7 @@ pub fn save() -> Result<usize, Error> {
     var b: [240]u8
     var k = ""
     if menu.alone { k = "\n-k" }
-    let s = format(&b, "-O{menu.level}{k}\nprimary {str.until(&build.primary, 0)}\narguments {str.until(&build.args, 0)}\n")
+    let s = format(&mut b, "-O{menu.level}{k}\nprimary {str.until(&build.primary, 0)}\narguments {str.until(&build.args, 0)}\n")
     let f = os.creat("tku.cfg")? "The options cannot be written"
     let r = os.write(&f, s)
     let _ = os.close(f)
@@ -19,7 +19,7 @@ pub fn load() {
     let Ok(f) = os.open("tku.cfg", os.READ) else { return }
     var b: [240]u8
     var n: usize = 0
-    if let Ok(k) = os.read(&f, &b) { n = k }
+    if let Ok(k) = os.read(&f, &mut b) { n = k }
     let _ = os.close(f)
     var at: usize = 0
     while at < n {
@@ -30,8 +30,8 @@ pub fn load() {
         if from < end { from += 1 }
         match b[at] {
             '-' => if at + 2 < end && b[at + 2] >= '0' && b[at + 2] <= '2' { menu.level = b[at + 2] - '0' } else if at + 1 < end && b[at + 1] == 'k' { menu.alone = true }
-            'p' => format(&build.primary, "{b[from..end]}")
-            'a' => format(&build.args, "{b[from..end]}")
+            'p' => format(&mut build.primary, "{b[from..end]}")
+            'a' => format(&mut build.args, "{b[from..end]}")
             _ => {}
         }
         at = end + 1

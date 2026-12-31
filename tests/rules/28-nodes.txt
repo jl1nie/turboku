@@ -32,7 +32,7 @@ fn main() { }
 unsafe
 var pool: [100]u8
 pub fn take(n: usize) -> *u8 { return &pool[0] }
-# 28.2 ノードは `ref` でだけ扱う。`ref` は必ずノードを指す
+# 28.2 ノードは `Shared` でだけ扱う。`Shared` は必ずノードを指す
 ! 3 node
 use room
 struct S { a: u8 } new room.take
@@ -53,21 +53,21 @@ var pool: [100]u8
 pub fn take(n: usize) -> *u8 { return &pool[0] }
 ! 2 node
 struct S { a: u8 }
-fn f(s: ref S) { }
+fn f(s: Shared<S>) { }
 fn main() { }
 ! 4 unset
 use room
 struct S { a: u8 } new room.take
-fn f(s: ref S) { }
-fn main() { var s: ref S; f(s) }
+fn f(s: Shared<S>) { }
+fn main() { var s: Shared<S>; f(s) }
 @ room
 unsafe
 var pool: [100]u8
 pub fn take(n: usize) -> *u8 { return &pool[0] }
 = 2 true
 use room
-struct S { a: u8, next: Option<ref S> } new room.take
-var first: Option<ref S>
+struct S { a: u8, next: Option<Shared<S>> } new room.take
+var first: Option<Shared<S>>
 fn main() {
     let none = first == None
     first = Some(new S(1, first))
@@ -83,11 +83,11 @@ pub fn take(n: usize) -> *u8 {
     used += n
     return p
 }
-# 28.2 ないかもしれない `ref` は、`if` の値としても入れられる
+# 28.2 ないかもしれない `Shared` は、`if` の値としても入れられる
 = 5
 use room
 struct Y { a: u16 } new room.take
-var g: Option<ref Y>
+var g: Option<Shared<Y>>
 fn f(empty: bool) -> u32 {
     g = if empty { None } else { Some(new Y(5)) }
     return 0
@@ -154,7 +154,7 @@ pub fn take(n: usize) -> *u8 { return &pool[0] }
 ! 4 node
 use room
 enum E { A(u8), B } new room.take
-fn f(e: ref E) { }
+fn f(e: Shared<E>) { }
 fn main() { let e = A(1) }
 @ room
 unsafe
@@ -171,7 +171,7 @@ enum E {
     A(u8)
     B(u16)
 } new room.take
-fn set(e: ref E) { e.line += 1 }
+fn set(e: Shared<E>) { e.line += 1 }
 fn main() {
     let e = new B(3, 6)
     set(e)
@@ -185,7 +185,7 @@ pub fn take(n: usize) -> *u8 { return &pool[0] }
 use room
 enum E { line: u8, A(u8), B } new room.take
 fn main() { }
-fn f(e: ref E) -> u8 { return e.a }
+fn f(e: Shared<E>) -> u8 { return e.a }
 @ room
 unsafe
 var pool: [100]u8
@@ -196,9 +196,9 @@ fn main() { }
 # 28.5 中身は `match` などで取り出す。`&mut` で、その場で書き換える
 = 12 5
 use room
-enum E { Num(u16), Sum(ref E, ref E), Name(ref V) } new room.take
+enum E { Num(u16), Sum(Shared<E>, Shared<E>), Name(Shared<V>) } new room.take
 struct V { n: u16 } new room.take
-fn value(e: ref E) -> u16 {
+fn value(e: Shared<E>) -> u16 {
     match e {
         Num(n) => return n
         Sum(a, b) => return value(a) + value(b)
@@ -208,7 +208,7 @@ fn value(e: ref E) -> u16 {
 fn main() {
     let v = new V(4)
     let e = new Sum(new Num(3), new Name(v))
-    if let Sum(&mut a, _) = e { a = new Num(8) }
+    if let Sum(ref mut a, _) = e { a = new Num(8) }
     print("{value(e)} ")
     v.n = 5
     if let Sum(_, b) = e { print("{value(b)}") }
@@ -225,7 +225,7 @@ pub fn take(n: usize) -> *u8 {
 ! 4 missing
 use room
 enum E { A, B, C } new room.take
-fn f(e: ref E) {
+fn f(e: Shared<E>) {
     match e { A => {}, B => {} }
 }
 fn main() { }
@@ -256,7 +256,7 @@ pub fn take(n: usize) -> *u8 {
 use room
 struct S { a: u8 } new room.take
 fn main() { }
-fn f(s: ref S) { let x = s + 1 }
+fn f(s: Shared<S>) { let x = s + 1 }
 @ room
 unsafe
 var pool: [100]u8
@@ -265,7 +265,7 @@ pub fn take(n: usize) -> *u8 { return &pool[0] }
 use room
 struct S { a: u8 } new room.take
 fn main() { }
-fn f(s: ref S) { let x = s < s }
+fn f(s: Shared<S>) { let x = s < s }
 @ room
 unsafe
 var pool: [100]u8
@@ -275,7 +275,7 @@ unsafe
 use room
 struct S { a: u8 } new room.take
 fn main() { }
-fn f(s: ref S) { let x = s as *u8 }
+fn f(s: Shared<S>) { let x = s as *u8 }
 @ room
 unsafe
 var pool: [100]u8
@@ -285,7 +285,7 @@ unsafe
 use room
 struct S { a: u8 } new room.take
 fn main() { }
-fn f(s: ref S, t: ref S) { s.* = t.* }
+fn f(s: Shared<S>, t: Shared<S>) { s.* = t.* }
 @ room
 unsafe
 var pool: [100]u8
@@ -296,8 +296,8 @@ use room
 enum T { Off, On(u8) }
 struct S { t: T } new room.take
 fn main() { }
-fn f(a: ref S, b: ref S) {
-    if let On(&mut n) = a.t {
+fn f(a: Shared<S>, b: Shared<S>) {
+    if let On(ref mut n) = a.t {
         b.t = Off
         n = 1
     }
@@ -311,13 +311,13 @@ use room
 enum E { A(u8), B } new room.take
 fn main() {
     let e = new A(3)
-    if let A(&mut n) = e {
+    if let A(ref mut n) = e {
         more(e)
         n += 1
     }
     if let A(n) = e { print("{n}") }
 }
-fn more(e: ref E) { if let A(&mut n) = e { n += 1 } }
+fn more(e: Shared<E>) { if let A(ref mut n) = e { n += 1 } }
 @ room
 unsafe
 var pool: [100]u8
@@ -344,7 +344,7 @@ fn f(t: []u8) { let s = new S(t) }
 unsafe
 var pool: [100]u8
 pub fn take(n: usize) -> *u8 { return &pool[0] }
-# 28.9 `new` と `ref` は、ほかの場所ではただの名前
+# 28.9 `new` と `Shared` は、ほかの場所ではただの名前
 = 4
 fn new(n: u8) -> u8 { return n + 1 }
 fn main() {
@@ -354,7 +354,7 @@ fn main() {
 # 28.2 ほかのファイルの型でも同じ
 = 7 2 9
 use tree
-fn value(e: ref tree.Ex) -> u16 {
+fn value(e: Shared<tree.Ex>) -> u16 {
     match e {
         Num(n) => return n
         Sum(a, b) => return value(a) + value(b)
@@ -377,11 +377,11 @@ use room
 pub enum Ex {
     w: u8
     Num(u16)
-    Sum(ref Ex, ref Ex)
-    Name(ref Var)
+    Sum(Shared<Ex>, Shared<Ex>)
+    Name(Shared<Var>)
 } new room.take
 pub struct Var { n: u16, uses: u8 } new room.take
-pub fn num(n: u16) -> ref Ex { return new Num(2, n) }
+pub fn num(n: u16) -> Shared<Ex> { return new Num(2, n) }
 @ room
 unsafe
 var pool: [100]u8
@@ -394,7 +394,7 @@ pub fn take(n: usize) -> *u8 {
 ! 4 private
 use tree
 fn main() { }
-fn f(v: ref tree.Var) -> u16 { return v.n }
+fn f(v: Shared<tree.Var>) -> u16 { return v.n }
 fn g() { let x = new tree.Hidden(1) }
 @ tree
 use room

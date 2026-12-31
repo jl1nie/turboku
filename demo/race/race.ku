@@ -18,7 +18,7 @@ fn used() -> u32 {
 // How long it takes, in ticks of 1/50 s; what it writes goes to `said`.
 fn run(folder: []u8, name: []u8, said: &mut u32) -> Option<u32> {
     var path: [32]u8
-    let s = format(&path, "{folder}{name}")
+    let s = format(&mut path, "{folder}{name}")
     path[s.len] = 0
     var list: [2]Option<*u8>
     list[0] = Some(&path[0])
@@ -27,7 +27,7 @@ fn run(folder: []u8, name: []u8, said: &mut u32) -> Option<u32> {
     let Ok(c) = proc.listen(&list) else { return None }
     var buf: [128]u8
     var sum: u32 = 0
-    while let Ok(n) = proc.read(&c, &buf) && n != 0 { for b in buf[..n] { sum = sum * 31 + u32(b) } }
+    while let Ok(n) = proc.read(&c, &mut buf) && n != 0 { for b in buf[..n] { sum = sum * 31 + u32(b) } }
     said = sum
     let e = proc.wait(c)
     if e.code != 0 || e.signal != 0 { return None }
@@ -51,14 +51,14 @@ fn main() -> u8 {
         print("{name}\n  C  ")
         var a: u32 = 0
         var b: u32 = 0
-        let Some(c) = run("c/", name, &a) else {
+        let Some(c) = run("c/", name, &mut a) else {
             print("does not run\n")
             return 1
         }
         bar(0xb0, LONG)
         seconds(c)
         print("\n  ku ")
-        let Some(k) = run("./", name, &b) else {
+        let Some(k) = run("./", name, &mut b) else {
             print("does not run\n")
             return 1
         }

@@ -229,7 +229,7 @@ fn delete_block() {
 fn read_block() {
     var file: [64]u8
     file[0] = 0
-    if box.line("Read block from file", &file) {
+    if box.line("Read block from file", &mut file) {
         match include(str.until(&file, 0)) {
             Ok(n) => {
                 text.marks[text.FROM] = view.cur
@@ -247,7 +247,7 @@ fn include(file: []u8) -> Result<usize, Error> {
     var buf: [128]u8
     var n: usize = 0
     loop {
-        let r = os.read(&f, &buf)
+        let r = os.read(&f, &mut buf)
         let Ok(k) = r else { break }
         if k == 0 || !text.insert(view.cur + n, buf[..k]) { break }
         n += k
@@ -259,7 +259,7 @@ fn write_block() {
     if block() == 0 { return }
     var file: [64]u8
     file[0] = 0
-    if box.line("Write block to file", &file) {
+    if box.line("Write block to file", &mut file) {
         build.changed()
         match pages.write(str.until(&file, 0), text.marks[text.FROM], text.marks[text.TO]) {
             Ok(_) => {}
@@ -286,7 +286,7 @@ fn save() -> bool {
 fn save_as() -> bool {
     var to: [64]u8
     for i in 0..64 { to[i] = view.name[i] }
-    let ok = box.line("Save as", &to)
+    let ok = box.line("Save as", &mut to)
     if ok {
         view.name = to
         stops.turn(name())
@@ -304,7 +304,7 @@ fn may_go() -> bool {
 fn open(file: []u8) -> bool {
     match pages.load(file) {
         Ok(_) => {
-            format(&view.name, "{file}")
+            format(&mut view.name, "{file}")
         }
         Err(e) => {
             view.name[0] = 0
@@ -329,11 +329,11 @@ fn ask_open() {
     var file: [64]u8
     file[0] = 0
     if view.name[0] != 0 { file = view.name } else if build.project {
-        format(&file, "src/")
+        format(&mut file, "src/")
         file[4] = 0
     }
     file[files.folder(str.until(&file, 0))] = 0
-    let ok = box.file("Open", &file)
+    let ok = box.file("Open", &mut file)
     redraw()
     if !ok || !may_go() { return }
     remember()
@@ -421,13 +421,13 @@ fn find_again() {
     if let Some(p) = search(view.cur + 1) { found(p) } else { tell("It is not there from here to the end") }
 }
 fn find() {
-    let ok = box.line("Find", &word)
+    let ok = box.line("Find", &mut word)
     redraw()
     if !ok || word[0] == 0 { return }
     if let Some(p) = search(view.cur) { found(p) } else { tell("It is not there from here to the end") }
 }
 fn replace_() {
-    let ok = box.line("Find", &word) && box.line("Replace with", &other)
+    let ok = box.line("Find", &mut word) && box.line("Replace with", &mut other)
     redraw()
     if !ok || word[0] == 0 { return }
     var all = false
@@ -460,7 +460,7 @@ fn replace_() {
 fn go_to() {
     var number: [6]u8
     number[0] = 0
-    let ok = box.line("Go to line", &number)
+    let ok = box.line("Go to line", &mut number)
     redraw()
     if ok && let Some(n) = str.number(str.until(&number, 0)) {
         view.want = 0
@@ -501,9 +501,9 @@ fn lines_with_mistakes() -> u8 {
     var p: usize = 0
     var at = text.base + 1
     for k in 0..build.many {
-        let line = build.place(k, &file)
+        let line = build.place(k, &mut file)
         text.marks[text.WRONG + k] = 0
-        if !build.found(&file) || !str.eq(str.until(&file, 0), name()) { continue }
+        if !build.found(&mut file) || !str.eq(str.until(&file, 0), name()) { continue }
         if first == 255 { first = k }
         while at < line && p != text.len {
             p = text.next_line(p)
@@ -516,7 +516,7 @@ fn lines_with_mistakes() -> u8 {
 }
 // The file with this name is in the window then, unless that cannot be.
 fn turn_to(file: &mut [64]u8) -> bool {
-    if !build.found(&file) { return false }
+    if !build.found(&mut file) { return false }
     let f = str.until(&file, 0)
     if str.eq(f, name()) { return true }
     if !may_go() { return false }
@@ -529,9 +529,9 @@ fn turn_to(file: &mut [64]u8) -> bool {
 fn mistake() {
     if build.many == 0 { return }
     var file: [64]u8
-    let line = build.place(build.now, &file)
+    let line = build.place(build.now, &mut file)
     build.show()
-    if !turn_to(&file) { return }
+    if !turn_to(&mut file) { return }
     let p = text.marks[text.WRONG + build.now]
     view.want = 0
     if p == 0 && pages.any() { to_line(line) } else { view.go(text.begin_of(p)) }
@@ -570,7 +570,7 @@ fn debug(first: Order) {
     let lost = stops.lost()
     if lost != 0 {
         var note: [60]u8
-        tell(format(&note, "The program cannot stop in line {lost}"))
+        tell(format(&mut note, "The program cannot stop in line {lost}"))
     }
     let Ok(c) = build.guide() else {
         build.debug = false
@@ -634,11 +634,11 @@ fn waits_at(at: usize) {
     var file: [64]u8
     file[0] = 0
     menu.waits = true
-    let line = side.find(at, &file)
+    let line = side.find(at, &mut file)
     build.clear()
     var note: [90]u8
-    build.say(format(&note, "Stopped at {str.until(&file, 0)}, line {line}"))
-    if line != 0 && turn_to(&file) {
+    build.say(format(&mut note, "Stopped at {str.until(&file, 0)}, line {line}"))
+    if line != 0 && turn_to(&mut file) {
         stops.now = line
         view.want = 0
         to_line(line)
@@ -745,7 +745,7 @@ fn do_(what: menu.Do) {
         Stop => set_stop()
         End => order = Order.End
         Args => {
-            box.line("Arguments for the program", &build.args)
+            box.line("Arguments for the program", &mut build.args)
             redraw()
         }
         Screen => screen()
@@ -758,7 +758,7 @@ fn do_(what: menu.Do) {
         Best => menu.level = 2
         One => menu.alone = !menu.alone
         Primary => {
-            box.line("Primary file (empty: the one in the window)", &build.primary)
+            box.line("Primary file (empty: the one in the window)", &mut build.primary)
             redraw()
         }
         Keep => {
@@ -956,7 +956,7 @@ fn main(args: []*u8) -> u8 {
     pages.start()
     options.load()
     var kur: [build.PATH]u8
-    menu.os9 = os.is_there(format(&kur, "{build.home}/kur"))
+    menu.os9 = os.is_there(format(&mut kur, "{build.home}/kur"))
     build.project = os.is_there("ku.toml")
     term.begin()
     term.clear()

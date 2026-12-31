@@ -5,31 +5,31 @@ use mem
 use save
 use token
 
-pub struct Name { next: Option<ref Name>, consts: Option<ref Const>, n: u16, tok: u8, len: u8, used: u8, file: u8 } new room
+pub struct Name { next: Option<Shared<Name>>, consts: Option<Shared<Const>>, n: u16, tok: u8, len: u8, used: u8, file: u8 } new room
 // A constant whose value is a number, in the file `file`.
-pub struct Const { next: Option<ref Const>, file: u8, public: bool, ty: u8, val: u16 } new mem.take
+pub struct Const { next: Option<Shared<Const>>, file: u8, public: bool, ty: u8, val: u16 } new mem.take
 const SIZE: u8 = 10             // of a Name
 const LEN: u8 = 7               // where `len` is in it
-var heads: [64]Option<ref Name>
+var heads: [64]Option<Shared<Name>>
 var first: usize
 pub var count: u16
 
 // Room for one, and for its text.
 var more: usize
 fn room(k: usize) -> *u8 { return mem.keep(k + more) }
-fn place(n: ref Name) -> *u8 { return (&n.next) as *u8 }
-pub fn text(n: ref Name) -> []u8 from static { return (place(n) + SIZE)[0..usize(n.len)] }
-pub fn intern(s: []u8) -> ref Name {
+fn place(n: Shared<Name>) -> *u8 { return (&n.next) as *u8 }
+pub fn text(n: Shared<Name>) -> []u8 from static { return (place(n) + SIZE)[0..usize(n.len)] }
+pub fn intern(s: []u8) -> Shared<Name> {
     var h: u8 = 0
     for c in s { h = h + h + c }
     return known(s, h)
 }
 // With h from all of its characters.
-pub fn known(s: []u8, h: u8) -> ref Name {
+pub fn known(s: []u8, h: u8) -> Shared<Name> {
     let head = heads[h & 63]
     let n = u8(s.len)
     let from = &s[0]
-    var before: Option<ref Name> = None
+    var before: Option<Shared<Name>> = None
     for p in head.follow(|p| p.next) {
         if p.len == n {
             var a = place(p) + SIZE

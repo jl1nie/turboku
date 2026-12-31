@@ -51,7 +51,7 @@ fn main() { print("{sizeof([..4]u8)} {sizeof((u8, u16, u32))} {sizeof([3]u8)}") 
 use room
 const N: u16 = sizeof(S) + 13
 struct T { a: u16 } new room.take
-struct S { a: Option<ref T>, b: Option<*u8>, c: u8 }
+struct S { a: Option<Shared<T>>, b: Option<*u8>, c: u8 }
 struct Q { a: Option<u8>, b: S }
 const M: u16 = sizeof(Q) + 13
 var x: S
@@ -80,7 +80,7 @@ fn main() { print("{A}") }
 # 3.5 すべての型は値として代入、引数、戻り値に使える
 = 1 2 9 2
 struct P { a: u8, b: (u8, u8) }
-fn set(p: P) -> P {
+fn set(mut p: P) -> P {
     p.a = 9
     return p
 }

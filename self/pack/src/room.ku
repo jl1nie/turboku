@@ -9,7 +9,7 @@ pub fn all(name: []u8, most: usize) -> []u8 from static {
     var file = Some(f)
     var n: usize = 0
     while n < most {
-        let k = disk.read(&file, to[n..])
+        let k = disk.read(&mut file, &mut to[n..])
         if k == 0 {
             mem.give(most - n)
             return to[..n]
@@ -45,6 +45,6 @@ pub fn bytes(s: []u8) { for c in s { byte(c) } }
 pub fn trim() { while n != 0 && out[n - 1] == ' ' { n -= 1 } }
 pub fn write(name: []u8) {
     var file = disk.create(name)
-    disk.send(&file, out[..n])
+    disk.send(&mut file, out[..n])
 }
 pub fn made() -> []u8 { return out[..n] }

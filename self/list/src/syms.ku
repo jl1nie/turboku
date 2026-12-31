@@ -17,12 +17,12 @@ pub fn names(tree: *u8) {
     load.open(tree)
     count = load.word()
     all = table.room(usize(count))
-    for s in &all { s.kind = 0 }
+    for s in &mut all { s.kind = 0 }
     loop {
         let k = load.byte()
         if k == 0 { break }
         let n = load.num()
-        let s = &all[check(n)]
+        let s = &mut all[check(n)]
         s.kind = k
         s.at = 0
         s.name = load.text()
@@ -61,14 +61,14 @@ fn check(n: u16) -> u16 {
 pub var a: u16
 pub var b: u16
 pub fn record() -> u8 {
-    let k = files.byte(&files.syms)
-    a = files.word(&files.syms)
-    b = files.word(&files.syms)
+    let k = files.byte(&mut files.syms)
+    a = files.word(&mut files.syms)
+    b = files.word(&mut files.syms)
     return k
 }
 fn text(n: u16) -> []u8 from static {
     let to = mem.bytes(usize(n))
-    for c in &to { c.* = files.byte(&files.syms) }
+    for c in &mut to { c.* = files.byte(&mut files.syms) }
     return to
 }
 pub fn places() {
@@ -78,7 +78,7 @@ pub fn places() {
         if k == 'E' || k == 0 { return }
         match k {
             'A' => all[check(a)].at = first + b
-            'X' => for i in 0..b { files.byte(&files.syms) }
+            'X' => for i in 0..b { files.byte(&mut files.syms) }
             'N' => {
                 if r == 32 { say.bad("too many routines") }
                 routines[r] = text(a)

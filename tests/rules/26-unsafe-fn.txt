@@ -155,23 +155,23 @@ fn main() { var a = arena.Arena(0x200, 0xd000)
 use arena
 use names
 var heads: [1]Option<*names.Name>
-fn main() { var t = names.Names(&heads, arena.Arena(0x200, 0xd000))
+fn main() { var t = names.Names(&mut heads, arena.Arena(0x200, 0xd000))
  names.put(&t, "x") }
 = abab
 use mem
 var a: [4]u8 = "ab  "
-fn main() { mem.move(&a, 2, 0, 2)
+fn main() { mem.move(&mut a, 2, 0, 2)
  print("{a[..]}") }
 # 範囲の外への `mem.move` は、書く前に止まる
 = outside in mem.move\n [255]
 use mem
 var a: [4]u8
-fn main() { mem.move(&a, 3, 0, 2) }
+fn main() { mem.move(&mut a, 3, 0, 2) }
 = outside in mem.move\n [255]
 use mem
 var a: [4]u8
-fn main() { mem.move(&a, 0, 65535, 2) }
+fn main() { mem.move(&mut a, 0, 65535, 2) }
 = outside in mem.move\n [255]
 use mem
 var a: [4]u8
-fn main() { mem.move(&a, 0, 0, 5) }
+fn main() { mem.move(&mut a, 0, 0, 5) }

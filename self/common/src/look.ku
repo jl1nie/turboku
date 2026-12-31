@@ -3,7 +3,7 @@ use mem
 use tree
 
 // What an address is made from.
-fn root(e: ref tree.Ex) -> ref tree.Ex {
+fn root(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
     var a = e
     loop {
         match a {
@@ -17,12 +17,12 @@ fn root(e: ref tree.Ex) -> ref tree.Ex {
     }
 }
 // A number in the source: a device may be there.
-pub fn is_io(a: ref tree.Ex) -> bool {
+pub fn is_io(a: Shared<tree.Ex>) -> bool {
     if let Int(_) = root(a) { return true }
     return false
 }
 // A variable of the program, or something in it.
-pub fn is_ours(a: ref tree.Ex) -> bool {
+pub fn is_ours(a: Shared<tree.Ex>) -> bool {
     match root(a) {
         Addr(_, _) | Frame(_, _) => return true
         _ => return false
@@ -34,12 +34,12 @@ const OTHER: u8 = 2             // something behind a pointer: there may be a de
 const DEVICE: u8 = 4
 const CALLS: u8 = 8
 // This and `same` go down the first parts in turns, as sums are deep there.
-fn acts(e: ref tree.Ex) -> u8 {
+fn acts(e: Shared<tree.Ex>) -> u8 {
     var r: u8 = 0
     var x = e
     loop {
         match x {
-            Call(&c) => {
+            Call(ref c) => {
                 mem.deep()
                 for i in tree.items(c.args) { r |= acts(i.a) }
                 return r | CALLS
@@ -58,14 +58,14 @@ fn acts(e: ref tree.Ex) -> u8 {
         }
     }
 }
-pub fn has_call(e: ref tree.Ex) -> bool { return acts(e) & CALLS != 0 }
-pub fn has_io(e: ref tree.Ex) -> bool { return acts(e) & DEVICE != 0 }
-pub fn has_load(e: ref tree.Ex) -> bool { return acts(e) & (OURS | OTHER | DEVICE) != 0 }
+pub fn has_call(e: Shared<tree.Ex>) -> bool { return acts(e) & CALLS != 0 }
+pub fn has_io(e: Shared<tree.Ex>) -> bool { return acts(e) & DEVICE != 0 }
+pub fn has_load(e: Shared<tree.Ex>) -> bool { return acts(e) & (OURS | OTHER | DEVICE) != 0 }
 // It may be worked out elsewhere.
-pub fn pure(e: ref tree.Ex) -> bool { return acts(e) & (CALLS | DEVICE) == 0 }
+pub fn pure(e: Shared<tree.Ex>) -> bool { return acts(e) & (CALLS | DEVICE) == 0 }
 // It can go away: nothing is read but from variables.
-pub fn idle(e: ref tree.Ex) -> bool { return acts(e) & (CALLS | DEVICE | OTHER) == 0 }
-pub fn same(e: ref tree.Ex, f: ref tree.Ex) -> bool {
+pub fn idle(e: Shared<tree.Ex>) -> bool { return acts(e) & (CALLS | DEVICE | OTHER) == 0 }
+pub fn same(e: Shared<tree.Ex>, f: Shared<tree.Ex>) -> bool {
     mem.deep()
     var x = e
     var y = f
@@ -102,8 +102,8 @@ pub fn same(e: ref tree.Ex, f: ref tree.Ex) -> bool {
                 x = a
                 y = b
             }
-            Elem(a, c, &m) => {
-                let Elem(b, d, &n) = y else { return false }
+            Elem(a, c, ref m) => {
+                let Elem(b, d, ref n) = y else { return false }
                 if m.scale != n.scale || m.signed != n.signed || !same(c, d) { return false }
                 x = a
                 y = b
@@ -113,7 +113,7 @@ pub fn same(e: ref tree.Ex, f: ref tree.Ex) -> bool {
     }
     return true
 }
-pub fn copy(e: ref tree.Ex) -> ref tree.Ex {
+pub fn copy(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
     mem.deep()
     match e {
         Int(v) => return tree.int(e.w, v)
@@ -122,9 +122,9 @@ pub fn copy(e: ref tree.Ex) -> ref tree.Ex {
         Load(a, m) => return tree.load(e.w, copy(a), m)
         Un(a, o) => return tree.one(o, e.w, copy(a))
         Bin(a, b, o) => return tree.node(o, e.w, copy(a), copy(b))
-        Elem(a, b, &m) => return tree.elem(copy(a), copy(b), m.scale, m.len, m.signed)
-        Call(&c) => {
-            var first: Option<ref tree.Item> = None
+        Elem(a, b, ref m) => return tree.elem(copy(a), copy(b), m.scale, m.len, m.signed)
+        Call(ref c) => {
+            var first: Option<Shared<tree.Item>> = None
             var last = first
             for i in tree.items(c.args) {
                 let m = new tree.Item(None, copy(i.a))

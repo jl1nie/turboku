@@ -93,10 +93,10 @@ print("|{n:5}|{n:05}|{n:x}|{n:04x}|{n:c}|{s:5}|")
 # 24.2 format は入りきらない分を切り捨てる
 = abc 3
 var b: [4]u8
-let s = format(&b, "abcdef")
+let s = format(&mut b, "abcdef")
 print("{s} {s.len}")
 = 42, and a text behind it
 var b: [40]u8
 let n: u8 = 42
-let s = format(&b, "{n}, and a text behind it")
+let s = format(&mut b, "{n}, and a text behind it")
 print("{s}")

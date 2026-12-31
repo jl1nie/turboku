@@ -49,7 +49,7 @@ fn read(folder: *u8) {
 }
 fn take(f: os.File) {
     size = 0
-    while let Ok(n) = os.read(&f, file[size..]) {
+    while let Ok(n) = os.read(&f, &mut file[size..]) {
         if n == 0 { break }
         size += n
         if size == file.len { bad("this file is too long") }

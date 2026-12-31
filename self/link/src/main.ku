@@ -36,7 +36,7 @@ var routines: [32]u8            // which part each routine is
 var s: [40]u8
 fn name(n: u16) {
     if n > 40 { bad("a name is too long") }
-    for i in 0..n { s[i] = files.get(&files.syms) }
+    for i in 0..n { s[i] = files.get(&mut files.syms) }
 }
 var rest: u16
 var top: u16
@@ -58,10 +58,10 @@ fn record_all() -> u16 {
     let start = ORG + parts.length(0)
     var r: u8 = 0
     loop {
-        let k = files.get(&files.syms)
+        let k = files.get(&mut files.syms)
         if k == 0 { bad("the file with the symbols is damaged") }
-        let a = files.word(&files.syms)
-        let b = files.word(&files.syms)
+        let a = files.word(&mut files.syms)
+        let b = files.word(&mut files.syms)
         match k {
             'A' => {
                 how[a] = ABS
@@ -102,19 +102,19 @@ fn record_all() -> u16 {
 // Their code, with the addresses in it.
 fn functions() {
     files.over = false
-    var next = files.word(&files.refs)
+    var next = files.word(&mut files.refs)
     var at: u16 = 0
     var more = !files.over
     files.over = false
     loop {
-        let x = files.get(&files.code)
+        let x = files.get(&mut files.code)
         if files.over { break }
         if more && at == next {
-            let v = (u16(x) << 8 | u16(files.get(&files.code))) + address(files.word(&files.refs))
+            let v = (u16(x) << 8 | u16(files.get(&mut files.code))) + address(files.word(&mut files.refs))
             files.put(u8(v >> 8))
             files.put(u8(v))
             at += 2
-            next = files.word(&files.refs)
+            next = files.word(&mut files.refs)
             more = !files.over
             files.over = false
         } else {
@@ -132,15 +132,15 @@ fn clean(name: *u8) {
 }
 // What the symbols are. Gives where the code of the functions ends.
 fn sizes(name: *u8) -> u16 {
-    files.open(&files.syms, name, 's')
-    files.get(&files.syms)
-    symbols = files.word(&files.syms)
-    files.word(&files.syms)
+    files.open(&mut files.syms, name, 's')
+    files.get(&mut files.syms)
+    symbols = files.word(&mut files.syms)
+    files.word(&mut files.syms)
     where = mem.bytes(usize(symbols) * 2)
     how = mem.bytes(usize(symbols))
-    for h in &how { h.* = 0 }
+    for h in &mut how { h.* = 0 }
     let end = record_all()
-    files.close(&files.syms, name, 's')
+    files.close(&mut files.syms, name, 's')
     if main_ == 0xffff { bad("there is no fn main") }
     return end
 }
@@ -190,8 +190,8 @@ fn main(args: []*u8) -> u8 {
     }
     let end = sizes(name)
     // Where everything is: the code of functions, the parts, variables without a value.
-    files.open(&files.code, name, 't')
-    files.open(&files.refs, name, 'r')
+    files.open(&mut files.code, name, 't')
+    files.open(&mut files.refs, name, 'r')
     var here = end
     for i in 1..parts.count {
         if parts.need[i] {
@@ -220,10 +220,10 @@ fn main(args: []*u8) -> u8 {
     for j in full..here { files.put(0) }
     if one { os9.end(name) }
     files.flush()
-    files.close(&files.out, name, 0)
+    files.close(&mut files.out, name, 0)
     let _ = os.chmod(str.from(name), 0x1ed)
-    files.close(&files.code, name, 't')
-    files.close(&files.refs, name, 'r')
+    files.close(&mut files.code, name, 't')
+    files.close(&mut files.refs, name, 'r')
     if tidy { clean(name) }
     done(size, last, one, kur != None)
     return 0

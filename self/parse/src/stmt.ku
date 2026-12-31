@@ -19,22 +19,22 @@ use expr
 var single: bool                // the next statement is all of an arm
 // What `break` has to do in the loop at hand: see fr.Fun. ends: LEFT and SKIPS. Every loop around
 // has one of these on the stack.
-struct Out { goal: Option<ref fr.Node>, sink: u8, ends: u8 }
+struct Out { goal: Option<Shared<fr.Node>>, sink: u8, ends: u8 }
 const LEFT: u8 = 1              // a break without a value leaves it
 const SKIPS: u8 = 2             // a continue ends a turn early
 var out: Out
 var stays: bool                 // nothing left the last loop that ended
 var skips: bool                 // a turn of it may end early, by `continue`
-fn give(l: &mut make.List, e: ref fr.Node) {
+fn give(l: &mut make.List, e: Shared<fr.Node>) {
     let Some(v) = fr.fun.goal else {
-        ops.returns(&l, e)
+        ops.returns(&mut l, e)
         return
     }
     make.firm(e)
-    make.starts(&l, v, e)
+    make.starts(&mut l, v, e)
 }
 // An if, a match, a block or a loop that is a value.
-pub fn value(want: u8) -> ref fr.Node {
+pub fn value(want: u8) -> Shared<fr.Node> {
     let s = fr.fun.sink
     let g = fr.fun.goal
     let line = spot.line
@@ -43,11 +43,11 @@ pub fn value(want: u8) -> ref fr.Node {
     fr.fun.sink = want
     fr.fun.goal = Some(v)
     single = false
-    make.add(&l, make.does(fr.BEGINS, v))
+    make.add(&mut l, make.does(fr.BEGINS, v))
     match lex.tok {
-        token.IF => make.add(&l, if_())
-        token.MATCH => match_(&l)
-        _ => a_stmt(&l, want, true)
+        token.IF => make.add(&mut l, if_())
+        token.MATCH => match_(&mut l)
+        _ => a_stmt(&mut l, want, true)
     }
     // There are whole statements in it.
     if let Some(i) = l.last && i.op == fr.IF { i.ty = fr.NEW }
@@ -60,7 +60,7 @@ pub fn value(want: u8) -> ref fr.Node {
     expr.find = false
     return make.after(&l, v)
 }
-pub fn block() -> Option<ref fr.St> {
+pub fn block() -> Option<Shared<fr.St>> {
     var l = make.List(None, None)
     lex.want('{')
     let v = fr.fun.vars
@@ -68,12 +68,12 @@ pub fn block() -> Option<ref fr.St> {
         lex.lines()
         if lex.eat('}') { break }
         if lex.tok == token.EOF { spot.bad(why.IS_MISSING) }
-        stmt(&l)
+        stmt(&mut l)
     }
-    make.stay(&l, v)
+    make.stay(&mut l, v)
     return l.head
 }
-fn turn() -> Option<ref fr.St> {
+fn turn() -> Option<Shared<fr.St>> {
     let was = out
     out = Out(fr.fun.goal, fr.fun.sink, 0)
     fr.fun.sink = sy.VOID
@@ -91,7 +91,7 @@ fn binding(l: &mut make.List) {
     lex.next()
     if short || lex.eat(token.MUT) { flags = fr.VMUT }
     if lex.eat(token.ELSE) {
-        or_else(&l, flags)
+        or_else(&mut l, flags)
         return
     }
     var named: u16 = 0
@@ -109,7 +109,7 @@ fn binding(l: &mut make.List) {
             while !lex.eat('=') { lex.next() }
             take.with_variants(expr.expr())
             lex.want(token.ELSE)
-        } else { taken_apart(&l, named, f, flags) }
+        } else { taken_apart(&mut l, named, f, flags) }
         return
     }
     if f != spot.file { lex.left() }
@@ -118,7 +118,7 @@ fn binding(l: &mut make.List) {
         t = decl.ty()
         sy.size(t)
     }
-    var value: Option<ref fr.Node> = None
+    var value: Option<Shared<fr.Node>> = None
     if flags & fr.VMUT == 0 && lex.tok != '=' { lex.want('=') }
     if lex.eat('=') {
         if t != sy.VOID { value = Some(expr.given(t)) } else {
@@ -134,27 +134,27 @@ fn binding(l: &mut make.List) {
     let old = fr.fun.vars
     let v = fr.local(make.declare(t, named, flags))
     if let Some(e) = value {
-        make.starts(&l, v, e)
+        make.starts(&mut l, v, e)
         if flags & fr.VMUT == 0 && e.op == fr.ADDR && !spot.trusted() { make.goes_on(v, e) }
         // Nobody has the value.
-        if named == token.NONE { make.stay(&l, old) }
+        if named == token.NONE { make.stay(&mut l, old) }
         if e.op == fr.CONST && flags & fr.VMUT == 0 && sy.k(t) == sy.PTR {
             fr.as_var(v).lo = 3
             fr.as_var(v).hi = e.val
         }
     } else {
-        if sy.has(t, sy.ARRAY) && !sy.has_owner(t) { ops.nothing(&l, v) } else {
+        if sy.has(t, sy.ARRAY) && !sy.has_owner(t) { ops.nothing(&mut l, v) } else {
             // It may not be used before it has one.
             fr.as_var(v).lo = 2
             sy.owns = true
-            make.add(&l, make.does(fr.BEGINS, v))
+            make.add(&mut l, make.does(fr.BEGINS, v))
         }
     }
 }
 // A struct or a tuple, from behind the '(' on.
 fn taken_apart(l: &mut make.List, name: u16, f: u8, flags: u8) {
     mem.deep()
-    var of: Option<ref sy.Sym> = None
+    var of: Option<Shared<sy.Sym>> = None
     if name != 0 { of = syms.find(f, name) }
     var names: [16]u16
     var k: u8 = 0
@@ -168,13 +168,13 @@ fn taken_apart(l: &mut make.List, name: u16, f: u8, flags: u8) {
     let e = expr.expr()
     let t = make.typed(e)
     var rest = t
-    var fields: Option<ref sy.Field> = None
+    var fields: Option<Shared<sy.Field>> = None
     if let Some(s) = of {
         if sy.n(t) != syms.number(s) { syms.differ(s.ty, t) }
         make.inside(s)
         fields = s.list
     } else if sy.k(t) != sy.TUPLE || sy.n(t) != u16(k) { spot.bad(why.THAT_IS_NOT) }
-    let p = make.place_once(e, &l)
+    let p = make.place_once(e, &mut l)
     let place = make.is_place(e)
     if let Some(s) = of && s.flags & sy.OWN != 0 { make.leaves(p, place) }
     var off: u16 = 0
@@ -191,15 +191,15 @@ fn taken_apart(l: &mut make.List, name: u16, f: u8, flags: u8) {
         q = make.found_in(e, q)
         let n = names[i]
         if n != token.NONE {
-            make.bind(&l, fr.local(make.declare(q, n, flags)), make.part(p, off, q))
+            make.bind(&mut l, fr.local(make.declare(q, n, flags)), make.part(p, off, q))
             if sy.moves(q) { make.leaves(p, place) }
         } else if sy.has_owner(q) { make.unnamed = true }
         off += sy.size(q)
     }
     if fields != None { spot.bad(why.A_NAME_IS) }
-    make.apart(&l, p)
+    make.apart(&mut l, p)
 }
-fn if_() -> ref fr.St {
+fn if_() -> Shared<fr.St> {
     mem.deep()
     lex.next()
     let r = make.statement(fr.IF)
@@ -207,10 +207,10 @@ fn if_() -> ref fr.St {
     r.a = Some(expr.condition())
     var then = take.there
     var other = take.gone
-    make.join(&then, block())
-    make.stay(&then, seen)
+    make.join(&mut then, block())
+    make.stay(&mut then, seen)
     r.then = then.head
-    if lex.eat(token.ELSE) { if lex.tok == token.IF { make.add(&other, if_()) } else { make.join(&other, block()) } }
+    if lex.eat(token.ELSE) { if lex.tok == token.IF { make.add(&mut other, if_()) } else { make.join(&mut other, block()) } }
     r.other = other.head
     return kinds.of_if(r)
 }
@@ -228,43 +228,43 @@ fn while_(l: &mut make.List) {
     if expr.find {
         var then = take.there
         var other = take.gone
-        make.join(&then, turn())
-        make.stay(&then, seen)
-        make.add(&other, make.plain(fr.BREAK))
+        make.join(&mut then, turn())
+        make.stay(&mut then, seen)
+        make.add(&mut other, make.plain(fr.BREAK))
         let i = make.if_of(c)
         i.then = then.head
         i.other = other.head
-        make.add(&body, kinds.of_if(i))
+        make.add(&mut body, kinds.of_if(i))
     } else {
         r.a = Some(c)
-        make.join(&body, turn())
-        make.stay(&body, seen)
+        make.join(&mut body, turn())
+        make.stay(&mut body, seen)
     }
     r.body = body.head
-    make.add(&l, kinds.of_loop(r))
+    make.add(&mut l, kinds.of_loop(r))
 }
 // let P = e else { ... }: the pattern is last.
 fn or_else(l: &mut make.List, flags: u8) {
     let e = take.with_variants(expr.expr())
     let b = block()
     if !leaves(b, true) { spot.bad(why.THE_BLOCK_MUST) }
-    let c = take.is_there(e, flags, &l)
+    let c = take.is_there(e, flags, &mut l)
     let r = make.if_of(c)
     if sy.niche(e.ty) != 0 {
-        make.join(&l, take.there.head)
+        make.join(&mut l, take.there.head)
         c.op ^= 3               // EQ and NE
         r.then = b
     } else {
         r.then = take.there.head
-        make.join(&take.gone, b)
+        make.join(&mut take.gone, b)
         r.other = take.gone.head
     }
-    make.add(&l, kinds.of_if(r))
+    make.add(&mut l, kinds.of_if(r))
 }
 // This is the value of what is at hand.
-fn gives(s: ref fr.St) -> bool { return s.op == fr.INIT && fr.fun.goal != None && fr.fun.goal == Some(s.a) }
+fn gives(s: Shared<fr.St>) -> bool { return s.op == fr.INIT && fr.fun.goal != None && fr.fun.goal == Some(s.a) }
 // Nothing gets behind these statements; `turns`: or not in this turn.
-fn leaves(l: Option<ref fr.St>, turns: bool) -> bool {
+fn leaves(l: Option<Shared<fr.St>>, turns: bool) -> bool {
     mem.deep()
     for s in l.follow(|s| s.next) {
         match s.op {
@@ -298,7 +298,7 @@ fn for_(l: &mut make.List) {
         let a = expr.unary()
         if make.kind(a) == sy.STRUCT { spot.bad(why.THIS_GIVES_ITS) }
         lex.want(token.IN)
-        chain.walk(lex.id(), chain.slice_of(a, &l), r, &l)
+        chain.walk(lex.id(), chain.slice_of(a, &mut l), r, &mut l)
         r.ty = fr.NEW
         r.body = turn()
     } else {
@@ -307,7 +307,7 @@ fn for_(l: &mut make.List) {
             let b = expr.expr()
             chain.ends(a, b)
             lex.want(token.IN)
-            chain.count_up(lex.id(), a, b, r, &l)
+            chain.count_up(lex.id(), a, b, r, &mut l)
             r.body = turn()
         } else {
             let c = chain.chain_of(a)
@@ -319,14 +319,14 @@ fn for_(l: &mut make.List) {
             chain.forget(mark)
             chain.finish(c, b, skips)
             fr.fun.vars = seen
-            make.join(&l, c.before.head)
+            make.join(&mut l, c.before.head)
             return
         }
     }
     fr.fun.vars = seen
-    make.add(&l, kinds.of_loop(r))
+    make.add(&mut l, kinds.of_loop(r))
 }
-fn key(ty: u8) -> ref fr.Node {
+fn key(ty: u8) -> Shared<fr.Node> {
     let was = make.strict
     make.strict = true
     let k = expr.above(4)
@@ -338,7 +338,7 @@ fn key(ty: u8) -> ref fr.Node {
     return k
 }
 // How many values a bool or a byte has; 0: too many for a match without _.
-fn values_of(e: ref fr.Node, t: u8) -> u16 {
+fn values_of(e: Shared<fr.Node>, t: u8) -> u16 {
     if sy.k(t) == sy.BOOL { return 2 }
     make.integer(e)
     ops.short(e)
@@ -348,12 +348,12 @@ fn values_of(e: ref fr.Node, t: u8) -> u16 {
 // A match: what is left of the variants, what it asks for, its last arm, that for all others, and
 // how it was before it. It is no variable, as one match may stand in another, and the stack is small.
 struct Left {
-    of: Option<ref sy.Sym>, from: ref fr.Node, e: ref fr.Node, many: u16, pointer: bool, full: bool,
-    last: Option<ref fr.Arm>, other: Option<ref fr.Arm>, vars: Option<ref fr.Var>, line: u16
+    of: Option<Shared<sy.Sym>>, from: Shared<fr.Node>, e: Shared<fr.Node>, many: u16, pointer: bool, full: bool,
+    last: Option<Shared<fr.Arm>>, other: Option<Shared<fr.Arm>>, vars: Option<Shared<fr.Var>>, line: u16
 } new mem.take
 // Whether the names that stand behind `last` are those from `all` on: the same values, of the same
 // types and in the same places.
-fn alike(all: Option<ref fr.St>, last: Option<ref fr.St>, again: Option<ref fr.St>) -> bool {
+fn alike(all: Option<Shared<fr.St>>, last: Option<Shared<fr.St>>, again: Option<Shared<fr.St>>) -> bool {
     var a = all
     var b = again
     if let Some(l) = last { b = l.next }
@@ -369,26 +369,26 @@ fn alike(all: Option<ref fr.St>, last: Option<ref fr.St>, again: Option<ref fr.S
     }
     return b == None
 }
-fn where(e: ref fr.Node) -> u16 {
+fn where(e: Shared<fr.Node>) -> u16 {
     if make.is_place(e) { return e.val }
     return e.a.val
 }
 // One more to compare to. What stands there twice would be counted twice, and another one left out.
-fn once(r: ref fr.Match, keys: &mut make.Items, k: ref fr.Node) {
+fn once(r: Shared<fr.Match>, keys: &mut make.Items, k: Shared<fr.Node>) {
     for i in fr.items(keys.head) { if i.a.val == k.val { spot.bad(why.IS_MATCHED_TWICE) } }
     for a in fr.arms(r.arms) {
         for i in fr.items(a.keys) { if i.a.val == k.val { spot.bad(why.IS_MATCHED_TWICE) } }
     }
-    make.item(&keys, k)
+    make.item(&mut keys, k)
 }
 // What stands before the => of an arm. True when it takes all that is left.
-fn cases(m: ref Left, r: ref fr.Match, keys: &mut make.Items, binds: &mut make.List) -> bool {
+fn cases(m: Shared<Left>, r: Shared<fr.Match>, keys: &mut make.Items, binds: &mut make.List) -> bool {
     let e = m.e
     var wild = false
     var more = false
     loop {
         // What it is compared to; without that it takes all.
-        var to: Option<ref fr.Node> = None
+        var to: Option<Shared<fr.Node>> = None
         if lex.tok == token.NAME && lex.name == token.NONE {
             lex.next()
             if m.full || more || lex.tok == '|' { spot.bad(why.IS_MATCHED_TWICE) }
@@ -401,7 +401,7 @@ fn cases(m: ref Left, r: ref fr.Match, keys: &mut make.Items, binds: &mut make.L
                 let before = fr.fun
                 let first = binds
                 let nodes = mem.mark()
-                let v = take.found(s, e, m.from, fr.VMUT, &binds)
+                let v = take.found(s, e, m.from, fr.VMUT, &mut binds)
                 if more {
                     if !alike(first.head, first.last, binds.head) { spot.bad(why.ALTERNATIVES) }
                     // The names are there already.
@@ -420,25 +420,25 @@ fn cases(m: ref Left, r: ref fr.Match, keys: &mut make.Items, binds: &mut make.L
                 }
             } else { to = Some(key(e.ty)) }
         }
-        if let Some(k) = to { once(r, &keys, k) } else { wild = true }
+        if let Some(k) = to { once(r, &mut keys, k) } else { wild = true }
         if !lex.eat('|') { return wild }
         more = true
     }
 }
 // Whether it is for all others.
-fn an_arm(m: ref Left, r: ref fr.Match) {
+fn an_arm(m: Shared<Left>, r: Shared<fr.Match>) {
     let arm = new fr.Arm(None, None, None)
     var keys = make.Items(None, None)
     var binds = make.List(None, None)
     let mine = fr.fun.vars
-    let wild = cases(m, r, &keys, &binds)
-    if m.of != None { make.apart(&binds, m.e) }
+    let wild = cases(m, r, &mut keys, &mut binds)
+    if m.of != None { make.apart(&mut binds, m.e) }
     lex.want(token.FAT)
-    if lex.tok == '{' { make.join(&binds, block()) } else {
+    if lex.tok == '{' { make.join(&mut binds, block()) } else {
         single = true
-        stmt(&binds)
+        stmt(&mut binds)
     }
-    make.stay(&binds, mine)
+    make.stay(&mut binds, mine)
     arm.body = binds.head
     if wild {
         // A _ that came before Some(p) is for None.
@@ -453,22 +453,22 @@ fn an_arm(m: ref Left, r: ref fr.Match) {
     }
     lex.eat(',')
 }
-fn joins(m: ref Left, r: ref fr.Match, arm: ref fr.Arm) {
+fn joins(m: Shared<Left>, r: Shared<fr.Match>, arm: Shared<fr.Arm>) {
     if let Some(a) = m.last { a.next = Some(arm) } else { r.arms = Some(arm) }
     m.last = Some(arm)
 }
-fn subject(l: &mut make.List, line: u16) -> ref Left {
+fn subject(l: &mut make.List, line: u16) -> Shared<Left> {
     let e = take.led(expr.expr())
     let t = make.typed(e)
     let m = new Left(None, e, e, 0, false, false, None, None, fr.fun.vars, line)
     if sy.k(t) == sy.ENUM {
         m.of = Some(sy.sym(t))
-        m.e = make.place_once(e, &l)
+        m.e = make.place_once(e, &mut l)
         for v in sy.sym(t).list.follow(sy.behind) { m.many += 1 }
     } else { m.many = values_of(e, t) }
     return m
 }
-fn asks(m: ref Left) -> ref fr.Match {
+fn asks(m: Shared<Left>) -> Shared<fr.Match> {
     let r = fr.as_match(make.plain(fr.MATCH))
     r.a = m.e
     if m.of != None && sy.niche(make.typed(m.e)) == 0 { r.a = make.tag(m.e) }
@@ -478,7 +478,7 @@ fn asks(m: ref Left) -> ref fr.Match {
 fn match_(l: &mut make.List) {
     let line = spot.line
     lex.next()
-    let m = subject(&l, line)
+    let m = subject(&mut l, line)
     let r = asks(m)
     loop {
         lex.lines()
@@ -486,9 +486,9 @@ fn match_(l: &mut make.List) {
         an_arm(m, r)
     }
     all_arms(m, r)
-    make.add(&l, kinds.of_match(r))
+    make.add(&mut l, kinds.of_match(r))
 }
-fn all_arms(m: ref Left, r: ref fr.Match) {
+fn all_arms(m: Shared<Left>, r: Shared<fr.Match>) {
     if m.full == (m.many == 0) && (m.full && m.of != None || !m.full) {
         spot.line = m.line
         spot.bad(if m.full { why.IS_MATCHED_TWICE } else { why.MATCH_DOES_NOT })
@@ -499,7 +499,7 @@ fn all_arms(m: ref Left, r: ref fr.Match) {
     } else { r.arms = m.other }
     fr.fun.vars = m.vars
 }
-fn loops(l: &mut make.List) { if lex.tok == token.FOR { for_(&l) } else { while_(&l) } }
+fn loops(l: &mut make.List) { if lex.tok == token.FOR { for_(&mut l) } else { while_(&mut l) } }
 pub fn stmt(l: &mut make.List) {
     mem.deep()
     let line = spot.line
@@ -510,10 +510,10 @@ pub fn stmt(l: &mut make.List) {
     if want == sy.VOID || !expr.is_value(lex.tok) || !alone && !lex.last { fr.fun.sink = sy.VOID }
     // What stands within these comes back to here, and `a_stmt` needs much of the stack.
     match lex.tok {
-        token.IF => make.add(&l, if_())
-        token.FOR | token.WHILE => loops(&l)
-        token.MATCH => match_(&l)
-        _ => a_stmt(&l, want, alone)
+        token.IF => make.add(&mut l, if_())
+        token.FOR | token.WHILE => loops(&mut l)
+        token.MATCH => match_(&mut l)
+        _ => a_stmt(&mut l, want, alone)
     }
     fr.fun.sink = want
     // The first one that it became tells where it starts.
@@ -528,7 +528,7 @@ pub fn stmt(l: &mut make.List) {
 // An assignment, or something that is called.
 fn a_value(l: &mut make.List, want: u8, alone: bool) {
     if want != sy.VOID && ops.is_closure() {
-        give(&l, expr.given(want))
+        give(&mut l, expr.given(want))
         return
     }
     let before = make.acts
@@ -540,13 +540,13 @@ fn a_value(l: &mut make.List, want: u8, alone: bool) {
         lex.next()
         make.writable(e)
         if op == '=' {
-            make.sets(&l, e, expr.given(e.ty))
+            make.sets(&mut l, e, expr.given(e.ty))
         } else {
             // The value first, then the place and what it holds.
             var x = expr.expr()
-            if make.acts != before { x = make.once(x, &l) }
-            e = make.place_once(e, &l)
-            make.sets(&l, e, ops.fit(ops.binary(fr.LAND + i, make.part(e, 0, e.ty), x), e.ty))
+            if make.acts != before { x = make.once(x, &mut l) }
+            e = make.place_once(e, &mut l)
+            make.sets(&mut l, e, ops.fit(ops.binary(fr.LAND + i, make.part(e, 0, e.ty), x), e.ty))
         }
     } else {
         let acts = e.op == fr.CALL || e.op == fr.CALLV || e.op == fr.DO
@@ -558,7 +558,7 @@ fn a_value(l: &mut make.List, want: u8, alone: bool) {
             // What is wrong with it is said where it stands.
             spot.line = line
             if alone || lex.tok == '}' {
-                give(&l, ops.fit(e, want))
+                give(&mut l, ops.fit(e, want))
                 spot.line = here
                 return
             }
@@ -566,8 +566,8 @@ fn a_value(l: &mut make.List, want: u8, alone: bool) {
         }
         if !acts { spot.bad(why.THIS_EXPRESSION_HAS) }
         if lost { spot.bad(why.THIS_MAY_HAVE) }
-        if e.op == fr.DO && fr.as_do(e).b.op == fr.CONST { make.join(&l, fr.as_do(e).first) } else { make.add(&l, make.does(fr.EXPR, e)) }
-        if e.op == fr.CALL && fr.as_call(e).what.flags & sy.NEVER != 0 { make.add(&l, make.plain(fr.NEVER)) }
+        if e.op == fr.DO && fr.as_do(e).b.op == fr.CONST { make.join(&mut l, fr.as_do(e).first) } else { make.add(&mut l, make.does(fr.EXPR, e)) }
+        if e.op == fr.CALL && fr.as_call(e).what.flags & sy.NEVER != 0 { make.add(&mut l, make.plain(fr.NEVER)) }
         // The end of its line is behind it already.
         if want != sy.VOID && e.ty != sy.VOID {
             if !(op == token.NL || op == ';') { lex.stmt_end() }
@@ -581,16 +581,16 @@ fn a_stmt(l: &mut make.List, want: u8, alone: bool) {
         // Never from `stmt`, but with two callers this is not put into that one, which would
         // need more of the stack for all that it does.
         token.FOR | token.WHILE => {
-            loops(&l)
+            loops(&mut l)
             return
         }
-        token.VAR | token.LET => binding(&l)
+        token.VAR | token.LET => binding(&mut l)
         token.LOOP => {
             lex.next()
             let r = make.looping(None)
             r.body = turn()
             r.stays = stays
-            make.add(&l, kinds.of_loop(r))
+            make.add(&mut l, kinds.of_loop(r))
             return
         }
         token.BREAK | token.CONTINUE => {
@@ -602,7 +602,7 @@ fn a_stmt(l: &mut make.List, want: u8, alone: bool) {
                 let g = fr.fun.goal
                 let e = expr.given(out.sink)
                 fr.fun.goal = out.goal
-                give(&l, e)
+                give(&mut l, e)
                 fr.fun.goal = g
                 // It has gone back to the caller with it.
                 if out.goal == None {
@@ -610,29 +610,29 @@ fn a_stmt(l: &mut make.List, want: u8, alone: bool) {
                     return
                 }
             } else if op == fr.BREAK { out.ends |= LEFT } else { out.ends |= SKIPS }
-            make.add(&l, make.plain(op))
+            make.add(&mut l, make.plain(op))
         }
         token.RETURN => {
             if make.chained { spot.bad(why.IN_A_CHAIN_A) }
             lex.next()
-            var e: Option<ref fr.Node> = None
+            var e: Option<Shared<fr.Node>> = None
             if !lex.ended() {
                 if fr.fun.ret == sy.VOID { spot.bad(why.THIS_FUNCTION_RETURNS) }
                 e = Some(expr.given(fr.fun.ret))
             } else if fr.fun.ret != sy.VOID { spot.bad(why.RETURN_NEEDS_A) }
-            if let Some(x) = e { ops.returns(&l, x) } else { make.add(&l, ops.back(None)) }
+            if let Some(x) = e { ops.returns(&mut l, x) } else { make.add(&mut l, ops.back(None)) }
         }
         '{' => {
             let b = block()
             if b != None {
                 let r = make.statement(fr.IF)
                 r.then = b
-                make.add(&l, kinds.of_if(r))
+                make.add(&mut l, kinds.of_if(r))
             }
             return
         }
         _ => {
-            a_value(&l, want, alone)
+            a_value(&mut l, want, alone)
             return
         }
     }
@@ -650,7 +650,7 @@ pub fn again() {
     expr.making = false
     out.sink = sy.VOID
 }
-pub fn body(s: ref sy.Sym) -> Option<ref fr.St> {
+pub fn body(s: Shared<sy.Sym>) -> Option<Shared<fr.St>> {
     fr.fun.vars = None
     ops.begins(s.ty)
     make.level = 0
