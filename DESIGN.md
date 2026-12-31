@@ -16,7 +16,8 @@ The chapter numbers are numbers of topics, shared with the other documents that 
 
 - Decided: lengths, places and addresses are `usize`, which is as wide as an address of the target. It does not mix with `u16` on the 6809 either, although both have 16 bits there, so that a program that compiles for one machine does so for the other.
 - `sizeof(T)` and the `len` of an array are constants without a type, as before.
-- The limit of 65,535 bytes for a type comes from the width of an address, and is a larger one where that is wider.
+- The limit of 65,535 bytes for a type comes from the width of an address, and is a larger one where that is wider. So it is no rule of the language but stands in `ABI-6809.md`.
+- What gives memory (the function behind `new`, a global array) gives an address where any type can lie. On the 6809 every address is one. On the 68000 two bytes and more need an even one, and programs that are written now should be right there too. `arena` can round up on its own, so nothing that uses it changes.
 
 ## 4. Inference only within functions (decided)
 
@@ -34,6 +35,23 @@ A block could stand wherever a value can. So `see(&f, { close(f); 1 })` closes a
 | Behind `+=` | Like `=`; like `+` | Like `+`. The place is read as well, and `d.k += { eat(d); 2 }` had passed in one of the compilers |
 
 What this does not end: a closure in a chain becomes part of the loop, so its statements still run while the arguments to its left are on their way. The checks for that stay.
+
+## 7, 13, 24. As in Rust, or with a message (decided)
+
+Much of ku is written as in Rust. What looks the same and does something else is the worst kind of difference, because nobody tells. So 78 small programs were run in both languages, and everything that is alike to look at was made to do the same or to give a message, if that could be had. `LANGUAGE.md`, 2, lists what is left.
+
+| Question | Compared | Taken, and why |
+|---|---|---|
+| A name for what is in an enum | `&n`; `ref n` | `ref n`. `&n` in a pattern means the opposite in Rust, and there it compiles as well |
+| What the caller writes to have something changed | `f(&x)` for both; `f(&mut x)` | `f(&mut x)`. One line shows what may change. It holds for a `[]mut T`, for a `for`, a chain, `format` and `replace` alike, so there is one rule |
+| How strong `as` is | Like a call; between `-` and `*` | Between them. `-1 as u16` had been `-(1 as u16)` |
+| Changing a parameter or a name of a pattern | Without a mark; with `mut` | With `mut`. Whoever expects that the caller sees the change finds out at once |
+| Hexadecimal | Always capitals; `x` and `X` | `x` and `X` |
+| `let _ = f` with a variable | Cleans it up; leaves it; an error | An error. Rust leaves it, here it was cleaned up, and `close(f)` says what is meant |
+| A line that begins with `-`, `(`, `[` or `&` | A new statement; goes on with the line before; an error where it can be taken for the other | An error where the value of the line before would be lost. ku ends a statement with the line and Rust does not. In all of the programs here two lines had to change |
+| `==` between strings as `*u8`, `&a == &b` | Compares addresses; what is there; an error | An error. What is there cannot be compared without a loop that nobody sees, and the address is hardly ever meant |
+
+What stays different does so for a reason: a result for every sum (chapter 25), `i16` where nothing decides, and `print`, which writes as it goes, since on a small machine nothing should be kept that need not be.
 
 ## 8. What was left out (decided)
 
@@ -80,7 +98,7 @@ On 2026-12-26 these were decided as recommended, except that number 7 was moved 
 | 3. Strings | Slices with a length are added too. **Done** (chapter 18) | Needed for writing a compiler. The `*u8` that ends in 0 stays as well |
 | 4. Reach of inference | Within functions only | Needs little memory, and shows where a mistake is |
 | 5. Integers without a type | `i16` | No surprise when a subtraction goes negative |
-| 6. Range checks | **Always**. Checks on indexes that cannot fail are removed, and files with `unsafe` and an option go without (chapter 27). At first it was "normally none" | Checks remain only on indexes that might fail. Loops with `for` or `while i < s.len` do not become slower |
+| 6. Range checks | **Always**. Checks on indexes that cannot fail are removed, and an option leaves all of them out (chapter 27). At first it was "normally none", and until v0.3.0 files with `unsafe` had none. They have them now, as in Rust: a slice means the same in every file, and whoever wants none takes a pointer. For the compiler that is 0.4% more code and 0.5% more time | Checks remain only on indexes that might fail. Loops with `for` or `while i < s.len` do not become slower |
 | 7. 32-bit integers | Before self-hosting. **Done** (chapter 15) | The wish to use them early |
 | 8. Automatic cleaning up (drop) | **Yes**. A value still held is cleaned up when its variable goes out of scope. At first forgetting to close was an error; changed on 2026-12-27 | It is too much to ask people to write even the path that leaves halfway at a `?`. The speed is the same (chapter 13) |
 | 9. A `Result` that nobody looks at | **An error** (chapter 23, 2026-12-28); `let _ =` lets it go | A forgotten `os.write` hides a full disk. About 40 places in the compiler, tku and the library dropped one, nearly all on purpose, and now say so. There are no warnings in ku, and the sooner it comes, the fewer programs it breaks |
@@ -98,7 +116,7 @@ On 2026-12-26 these were decided as recommended, except that number 7 was moved 
 | Forgetting to dispose is not looked at | Cleaned up on leaving the scope; the same for parameters | Nothing is left open |
 | Not specified | `replace` is added | Without it, a value put in a global variable or an array could never be taken out again |
 | Not specified | Using a variable twice in one expression with a move is forbidden | It is clear that it is safe without knowing the order of evaluation |
-| One kind of `&T`, always writable | Split into `&T` and `&mut T`; the caller writes `&f` for both | There was a hole: lending a `let` variable let it be changed |
+| One kind of `&T`, always writable | Split into `&T` and `&mut T`; the caller writes the same mark (at first `&f` for both) | There was a hole: lending a `let` variable let it be changed |
 
 ### Why it is cleaned up automatically and not an error
 
@@ -277,8 +295,8 @@ A copy of a `[]mut` writes to the same place as the original. As long as copies 
 |---|---|---|
 | How to end that | Follow every copy; no copies | No copies: it moves, as an owned value does. Then there are never two, and nothing has to be followed. It is what people know from Rust |
 | Behind `&` and in a `[]S` | It can still be written through; only read | Only read. `&` says that nothing changes, and now that holds for what is behind it as well |
-| `let t: []mut u8 = s` | Lends; moves | Moves, with the type and without. To lend a part or all of it there is `s[..]` |
-| In a node | Only read, as many a `Shared` leads there; like in a global variable | Like in a global variable. Three places in the compiler needed `[..]`; read only would have stopped nine, and they would have needed another way to write |
+| `let t: []mut u8 = s` | Lends; moves | Moves, with the type and without. To lend a part or all of it there is `&mut s[..]` |
+| In a node | Only read, as many a `Shared` leads there; like in a global variable | Like in a global variable. Three places in the compiler had to lend it with `[..]`; read only would have stopped nine, and they would have needed another way to write |
 | A function that cuts one in two halves that are both written | Now; later | Later. Nothing in this repository needs it, and the compiler would have to be told that the halves do not overlap |
 
 ## 28. Nodes: `new` and `Shared` (decided)
@@ -290,12 +308,37 @@ The trees of the compiler were linked by `*T` in files with `unsafe`. Two kinds 
 | Where the memory comes from | An array; a declaration `arena`; a function named by the type | A function. The language needs to know nothing about how memory is kept, and the definition has the same form as `drop close` and `next step` |
 | How to write the type | A word in front of the type; the name of the type alone; `Shared<T>` | `Shared<T>`. It can be seen that a copy leads to the same node. It is the name of a type like `Option<T>`, so no word is taken from the names of the program |
 | Fields that all variants have | Written in each variant; once, in front | In front. They are at one place, so they are read without asking which variant it is |
-| Changing what is in a node | Marked in the definition; `&mut` in the pattern | `&mut`, as in every other `match` |
+| Changing what is in a node | Marked in the definition; `ref mut` in the pattern | `ref mut`, as in every other `match` |
 | Changing the variant | A special way to write it; making a new node | A new node. Then a name for what is in a node is always right, and hardly any check is needed |
 | Names in alternatives with `\|` | Not at all; if the place and the type are the same | If they are the same. Without it each variant needs an arm of its own, which was 367 bytes more in a part of `ku-gen`. It holds for every `enum`, not only for nodes |
 | Which node a `Shared` leads to | Followed from variable to variable; not at all | Not at all: all nodes of a type are one global variable for the check. The only things that can turn are `enum` values in nodes |
 
 **What is still open.** That nobody uses what was given back is not checked. For that a type could own the memory and be named behind `new` in place of the function. What is written with `new` and `Shared` would stay as it is, as only the end of the definition changes. It was tried out and is not part of this.
+
+**What is to come.** On the 68000 there is room for more ways to keep memory. How they are to look was settled before v0.3.0, so that no program written now breaks by them. None of it is there yet.
+
+```
+// a place that takes back single nodes says how
+pub fn take(n: usize) -> *u8 drop give
+
+own struct Item { file: File, next: Option<Box<Item>> } drop close new heap.take
+enum Ex<P = room.take> { Num(u16), Neg(Shared<Ex<P>>) } new P
+```
+
+- **The type knows where its nodes are.** So `new Num(5)` stays as it is.
+- **`Box<T>`** is what `new` gives where the function that gives the memory names one that takes it back (`drop give`). It has one owner, and the node goes back with it. Where there is none, it is `Shared<T>` as now. A `Box` is only an address, since its type says where it goes back to.
+- **One type in two places:** the place is a parameter of the type, with a default. What says `Shared<Ex>` need not change.
+- **`Vec<T>`** is an `own struct` around a `Box<[]T>` and a length. For lists of any type, functions need type parameters too, and one is made for each type that is used.
+- **`Rc<T>`** is the name for one that counts, should it be wanted.
+
+About 20 ways of writing of this kind were given to both compilers, and all but one are errors today, so a meaning can be added. The one was the definition of a mark, which is why it says `from` now.
+
+| Question | Compared | Taken, and why |
+|---|---|---|
+| Who says where a node goes | The type; each `new`, as in `new(room) Num(5)` | The type. Otherwise a `Box` has to hold the place and is twice as large, a mark cannot tell which nodes are its own, and about 180 places change. It had also been 1% slower when it was measured |
+| A place chosen while the program runs, such as an arena for each document | Now; later | Later. It would be written with `from` behind the result of a function, which is an error today |
+
+Not known yet: whether `Box` and functions with type parameters fit into the ku version. And a long list of `Box` has to be cleaned up in a loop, not by functions that call themselves, as the stack of the 6809 is small.
 
 **The trees of the compiler.** They are nodes in every stage now, and so are the events of `ku-borrow` and the instructions of `ku-gen2`. The code for programs stayed the same, except that in the very largest functions `ku-opt` may inline a call more or less, as it stops by the memory in use. A mistake with memory can pass unseen in 23 short files in place of 57:
 
@@ -331,6 +374,7 @@ At first a mark knew only how far to go back, two bytes. The stages grew by 87 b
 | Question | Compared | Taken, and why |
 |---|---|---|
 | How the compiler learns that nodes go with a value | It knows the library; the type says it | The type: `own struct Mark { ... } drop back from take`. So an arena that a program writes itself can say the same, as `mem.ku` does |
+| The word for that | `new`; `from` | `from`. At first it was `new`, as behind a node. But a node that has an owner, which is to come, would be written in the very same way, and mean something else |
 | Which nodes go with a mark | All that were made since; those from the same memory | Those from the same memory: what gives it calls the function that the mark names, and has to do with the same global arena. Otherwise the mark of one arena would forbid the nodes of another |
 | What a `Shared` from a function or out of a node counts as | As old as what was handed in; as new | As new. The other would need to know of each function which `Shared` its result may be, and one that was missed would be a mistake that nobody tells. What is right and refused can be written with the `Shared` taken before the mark |
 | A node in another arena that leads into this one | It counts by itself; with all that its fields lead to by their types | With all. Otherwise a new node could carry a `Shared` past the end of the mark. A node just made counts by itself until it gets a `Shared` from the time of the mark, as some functions make an empty one and hand it back |

@@ -506,7 +506,7 @@ A check that remains is 7 to 12 bytes: a comparison, a branch and a call. If eve
 
 ### How it is done
 
-Marking and removing are separate stages. `ku-parse` marks every index that is not a number, in files that are not `unsafe`, with kind 62 (less than) or 63 (at most). `bounds.ku` in `ku-lower` decides for each whether it is needed. For a loop, it verifies whether what is known at the start still holds after one turn, throws away what does not, and goes over it again. Up to 16 facts are remembered at a place; any more are taken as not known (which only leaves a check in). In the Rust version it is `src/bounds.rs`.
+Marking and removing are separate stages. `ku-parse` marks every index that is not a number and does not go through a pointer, with kind 62 (less than) or 63 (at most). `bounds.ku` in `ku-lower` decides for each whether it is needed. For a loop, it verifies whether what is known at the start still holds after one turn, throws away what does not, and goes over it again. Up to 16 facts are remembered at a place; any more are taken as not known (which only leaves a check in). In the Rust version it is `src/bounds.rs`.
 
 ### Ranges of parameters
 

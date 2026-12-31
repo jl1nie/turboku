@@ -29,9 +29,9 @@ unsafe
 use arena
 var nodes: arena.Arena
 var room: [1000]u8
-pub fn start() { nodes = arena.new(&room) }     // 空きメモリ全部なら os.memory(1024)
-pub fn take(n: usize) -> *u8 { return arena.take(&nodes, n) }
-pub fn mark() -> arena.Mark { return arena.mark(&nodes) }
+pub fn start() { nodes = arena.new(&mut room) }     // 空きメモリ全部なら os.memory(1024)
+pub fn take(n: usize) -> *u8 { return arena.take(&mut nodes, n) }
+pub fn mark() -> arena.Mark { return arena.mark(&mut nodes) }
 ```
 ```
 // main.ku
@@ -48,9 +48,9 @@ fn main() {
 }
 ```
 
-アリーナを増やすには、`var texts: arena.Arena` と `pub fn text(n: usize) -> *u8 { return arena.take(&texts, n) }` の2行を足す。同じ型のノードは、すべて同じアリーナに置かれる。
+アリーナを増やすには、`var texts: arena.Arena` と `pub fn text(n: usize) -> *u8 { return arena.take(&mut texts, n) }` の2行を足す。同じ型のノードは、すべて同じアリーナに置かれる。
 
-**`arena.mark(&nodes)` は所有型の値（13章）を返し、その値がなくなると、それ以降にそのアリーナから確保したメモリがまとめて戻る。** ブロックの終わりだけでなく、途中の `return`、`break`、`continue`、`?` でも戻るので、戻し忘れがない。値は必ず変数で受け取る。受け取らないと、その場で消える。印は自分のアリーナを覚えているので、ほかのアリーナには影響しない。もっと早く戻すには `back(m)` を呼ぶ。`stay(m)` は、メモリを戻さずに印だけを手放す。うまくいった試行の結果を残すときに使う。
+**`arena.mark(&mut nodes)` は所有型の値（13章）を返し、その値がなくなると、それ以降にそのアリーナから確保したメモリがまとめて戻る。** ブロックの終わりだけでなく、途中の `return`、`break`、`continue`、`?` でも戻るので、戻し忘れがない。値は必ず変数で受け取る。受け取らないと、その場で消える。印は自分のアリーナを覚えているので、ほかのアリーナには影響しない。もっと早く戻すには `back(m)` を呼ぶ。`stay(m)` は、メモリを戻さずに印だけを手放す。うまくいった試行の結果を残すときに使う。
 
 ```
 let m = trees.mark()
@@ -62,11 +62,11 @@ if good(e) { arena.stay(m) }        // それ以外では、全部捨てる
 
 | | 末尾から：すぐ捨てるもの | 先頭から：残すもの |
 |---|---|---|
-| バイト（`new` の後ろの関数用） | `take(&a, n)` | `keep(&a, n)` |
-| スライス | `bytes(&a, n)`（初期化されていない） | `text(&a, s)`（文字列のコピー） |
-| 戻す | `mark(&a)`、`back(m)`、`stay(m)` | `kept(&a)`、`forget(k)` |
+| バイト（`new` の後ろの関数用） | `take(&mut a, n)` | `keep(&mut a, n)` |
+| スライス | `bytes(&mut a, n)`（初期化されていない） | `text(&mut a, s)`（文字列のコピー） |
+| 戻す | `mark(&mut a)`、`back(m)`、`stay(m)` | `kept(&mut a)`、`forget(k)` |
 
-`left(&a)` は空きのバイト数を返す。足りないときは「out of memory in the arena」と表示して止まる。`new` でメモリを渡す前のアリーナは、空きが0バイトになる。`arena.new(arena.bytes(&a, 200))` とすれば、アリーナの中に小さいアリーナを作れる。
+`left(&a)` は空きのバイト数を返す。足りないときは「out of memory in the arena」と表示して止まる。`new` でメモリを渡す前のアリーナは、空きが0バイトになる。`arena.new(arena.bytes(&mut a, 200))` とすれば、アリーナの中に小さいアリーナを作れる。
 
 `new`、`bytes`、`text`、`mark`、`kept` は `unsafe fn`（`LANGUAGE.md` の26章）。呼ぶ側が、次のことを守る。
 
@@ -78,7 +78,7 @@ if good(e) { arena.stay(m) }        // それ以外では、全部捨てる
 
 ### `names`
 
-`names` は、コンパイラの名前表と同じもの。キーは文字列だけなので、型引数なしで書けた。名前と `value`（使う側が決める番号）は、`names.new(&heads, arena.new(&room))` のように渡した、名前表だけのアリーナに置く。いっぱいになると `put` は `None` を返す。`new` と `put` は、渡されたアリーナに書くので `unsafe fn`。ハッシュ表の配列は使う側が渡し、その要素数は2の累乗にする。
+`names` は、コンパイラの名前表と同じもの。キーは文字列だけなので、型引数なしで書けた。名前と `value`（使う側が決める番号）は、`names.new(&mut heads, arena.new(&mut room))` のように渡した、名前表だけのアリーナに置く。いっぱいになると `put` は `None` を返す。`new` と `put` は、渡されたアリーナに書くので `unsafe fn`。ハッシュ表の配列は使う側が渡し、その要素数は2の累乗にする。
 
 サンプルの `words` は、`lex`（イテレータ）、`names`、`arena`、リストを使って、文中に出てきた単語とその回数を数える。コンパイラの最初のステージを小さくしたような構成になっている。
 
@@ -91,7 +91,7 @@ if good(e) { arena.stay(m) }        // それ以外では、全部捨てる
 ```
 match os.open("data", os.READ) {
     Ok(f) => {
-        match os.read(&f, &buf) {
+        match os.read(&f, &mut buf) {
             Ok(n) => con.write(buf[..n])    // 0ならファイルの終わり
             Err(e) => con.write(os.strerror(e))
         }
@@ -108,10 +108,10 @@ match os.open("data", os.READ) {
 | `read(&f, バッファ)` `write(&f, データ)` | スライスで渡す。読み書きしたバイト数を返す |
 | `lseek(&f, 位置, 起点)` | 起点は `os.SEEK_SET`（先頭）、`os.SEEK_CUR`（現在位置）、`os.SEEK_END`（末尾）。先頭から数えた新しい位置を返す（32ビット） |
 | `close(f)` `unlink(名前)` `rename(前, 後)` | 閉じる、削除する、名前を変更する |
-| `stat(名前, &s)` | `os.Stat` に、種類とアクセス権（`mode`）、サイズ（`size`）、時刻などを入れる |
+| `stat(名前, &mut s)` | `os.Stat` に、種類とアクセス権（`mode`）、サイズ（`size`）、時刻などを入れる |
 | `is_there(名前)` `is_folder(名前)` | 存在するかどうか、フォルダかどうか。`stat` の簡易版 |
 | `chmod(名前, モード)` `mkdir(名前, モード)` | アクセス権を変更する（プログラムなら `0x1ed`）、フォルダを作る（通常は `0x1ff`） |
-| `readdir(&d, &名前)` | `open` で開いたフォルダから、中の名前を1つずつ取り出す。`Result<[]u8, u8>` を返し、空の名前なら終わり |
+| `readdir(&d, &mut 名前)` | `open` で開いたフォルダから、中の名前を1つずつ取り出す。`Result<[]u8, u8>` を返し、空の名前なら終わり |
 | `sys(番号, a, b, c)` | 番号を指定して、FUZIXのシステムコールを直接呼ぶ。アドレスを数値で渡すので `unsafe fn` |
 | `memory(残す量)` | スタック用に指定した量だけ残し、空いているメモリをすべて確保する |
 | `stdin()` `stdout()` `stderr()` | 標準入力、標準出力、標準エラー出力。`close` しても、実際には閉じない |
@@ -140,7 +140,7 @@ list[0] = Some("/bin/ls")
 list[1] = Some("-l")
 list[2] = None                          // 引数の終わり
 let c = proc.listen(&list)? "cannot start ls"
-while let Ok(n) = proc.read(&c, &buf) && n != 0 { con.write(buf[..n]) }
+while let Ok(n) = proc.read(&c, &mut buf) && n != 0 { con.write(buf[..n]) }
 let e = proc.wait(c)                    // e.code と e.signal
 ```
 

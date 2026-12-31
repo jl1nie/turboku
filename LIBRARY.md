@@ -29,9 +29,9 @@ unsafe
 use arena
 var nodes: arena.Arena
 var room: [1000]u8
-pub fn start() { nodes = arena.new(&room) }     // or all that is free: os.memory(1024)
-pub fn take(n: usize) -> *u8 { return arena.take(&nodes, n) }
-pub fn mark() -> arena.Mark { return arena.mark(&nodes) }
+pub fn start() { nodes = arena.new(&mut room) }     // or all that is free: os.memory(1024)
+pub fn take(n: usize) -> *u8 { return arena.take(&mut nodes, n) }
+pub fn mark() -> arena.Mark { return arena.mark(&mut nodes) }
 ```
 ```
 // main.ku
@@ -48,9 +48,9 @@ fn main() {
 }
 ```
 
-A second arena is two more lines, `var texts: arena.Arena` and `pub fn text(n: usize) -> *u8 { return arena.take(&texts, n) }`. Nodes of one type are all in the same arena.
+A second arena is two more lines, `var texts: arena.Arena` and `pub fn text(n: usize) -> *u8 { return arena.take(&mut texts, n) }`. Nodes of one type are all in the same arena.
 
-**`arena.mark(&nodes)` gives a value with an owner (chapter 13), and when that goes, everything taken from that arena since is given back.** So it cannot be forgotten: it happens at the end of the block, and also at an early `return`, `break`, `continue` or `?`. Give the value a name; one that nobody receives goes at once. A mark knows which arena it is of, so others are not touched. `back(m)` does it earlier. `stay(m)` lets the mark go without giving anything back, for a try that was good:
+**`arena.mark(&mut nodes)` gives a value with an owner (chapter 13), and when that goes, everything taken from that arena since is given back.** So it cannot be forgotten: it happens at the end of the block, and also at an early `return`, `break`, `continue` or `?`. Give the value a name; one that nobody receives goes at once. A mark knows which arena it is of, so others are not touched. `back(m)` does it earlier. `stay(m)` lets the mark go without giving anything back, for a try that was good:
 
 ```
 let m = trees.mark()
@@ -62,11 +62,11 @@ Each arena is used from both ends, so that what stays and what goes soon can sha
 
 | | From the end, for what goes soon | From the start, for what stays |
 |---|---|---|
-| Bytes, for the function behind `new` | `take(&a, n)` | `keep(&a, n)` |
-| As a slice | `bytes(&a, n)`, of which nothing is set | `text(&a, s)`, a copy of a string |
-| Gives back | `mark(&a)`, `back(m)`, `stay(m)` | `kept(&a)`, `forget(k)` |
+| Bytes, for the function behind `new` | `take(&mut a, n)` | `keep(&mut a, n)` |
+| As a slice | `bytes(&mut a, n)`, of which nothing is set | `text(&mut a, s)`, a copy of a string |
+| Gives back | `mark(&mut a)`, `back(m)`, `stay(m)` | `kept(&mut a)`, `forget(k)` |
 
-`left(&a)` says how many bytes are free. When there is not enough, the program stops with "out of memory in the arena"; an arena without `new` has no bytes at all. `arena.new(arena.bytes(&a, 200))` makes a small one inside of another.
+`left(&a)` says how many bytes are free. When there is not enough, the program stops with "out of memory in the arena"; an arena without `new` has no bytes at all. `arena.new(arena.bytes(&mut a, 200))` makes a small one inside of another.
 
 `new`, `bytes`, `text`, `mark` and `kept` are `unsafe fn` (`LANGUAGE.md`, 26). Whoever calls them sees to these:
 
@@ -78,7 +78,7 @@ The example `slope` works out derivatives with trees. `trees.ku` there has 11 li
 
 ### `names`
 
-`names` is a compiler's name table as it stands. The keys are always strings, so it could be written without type parameters. Names and their `value` (a number for the user's purposes) are piled up in an arena of its own, `names.new(&heads, arena.new(&room))`; the array of heads is passed in by the user. `put` gives `None` when that is full. `new` and `put` are `unsafe fn`, since they write into that arena. The number of heads is a power of 2.
+`names` is a compiler's name table as it stands. The keys are always strings, so it could be written without type parameters. Names and their `value` (a number for the user's purposes) are piled up in an arena of its own, `names.new(&mut heads, arena.new(&mut room))`; the array of heads is passed in by the user. `put` gives `None` when that is full. `new` and `put` are `unsafe fn`, since they write into that arena. The number of heads is a power of 2.
 
 The example `words` uses `lex` (an iterator), `names`, `arena` and a list to count new names in a text and how often they occur. It is a small version of the first stage of a compiler.
 
@@ -91,7 +91,7 @@ Used with `use os`. `File` is an owned type (`drop close`), so if you do not clo
 ```
 match os.open("data", os.READ) {
     Ok(f) => {
-        match os.read(&f, &buf) {
+        match os.read(&f, &mut buf) {
             Ok(n) => con.write(buf[..n])    // 0 is the end
             Err(e) => con.write(os.strerror(e))
         }
@@ -108,10 +108,10 @@ match os.open("data", os.READ) {
 | `read(&f, place)` `write(&f, contents)` | Take slices. Return the number of bytes read or written |
 | `lseek(&f, position, origin)` | `origin` is `os.SEEK_SET` (the start), `os.SEEK_CUR` (here) or `os.SEEK_END` (the end). Returns the new position from the start (32 bits) |
 | `close(f)` `unlink(name)` `rename(old, new)` | Close, delete, rename |
-| `stat(name, &s)` | Fills an `os.Stat` with the kind and permissions (`mode`), the size (`size`), times and so on |
+| `stat(name, &mut s)` | Fills an `os.Stat` with the kind and permissions (`mode`), the size (`size`), times and so on |
 | `is_there(name)` `is_folder(name)` | Whether it exists, whether it is a folder. Short forms of `stat` |
 | `chmod(name, mode)` `mkdir(name, mode)` | Change permissions (`0x1ed` for a program), make a folder (usually `0x1ff`) |
-| `readdir(&d, &name)` | Open a folder with `open` and take out the names in it one at a time. `Result<[]u8, u8>`; an empty name is the end |
+| `readdir(&d, &mut name)` | Open a folder with `open` and take out the names in it one at a time. `Result<[]u8, u8>`; an empty name is the end |
 | `sys(call, a, b, c)` | Any call of FUZIX by its number. An `unsafe fn`: addresses are handed over as numbers |
 | `memory(leave)` | Takes all the free memory, leaving that much for the stack |
 | `stdin()` `stdout()` `stderr()` | The three that are open from the start. `close` does not really close them |
@@ -140,7 +140,7 @@ list[0] = Some("/bin/ls")
 list[1] = Some("-l")
 list[2] = None                          // marks the end
 let c = proc.listen(&list)? "cannot start ls"
-while let Ok(n) = proc.read(&c, &buf) && n != 0 { con.write(buf[..n]) }
+while let Ok(n) = proc.read(&c, &mut buf) && n != 0 { con.write(buf[..n]) }
 let e = proc.wait(c)                    // e.code and e.signal
 ```
 
