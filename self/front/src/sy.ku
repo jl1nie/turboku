@@ -51,7 +51,6 @@ const FOUND: u8 = 32
 pub struct Table { kind: [TYPES]u8, ta: [TYPES]u8, tb: [TYPES]u8, tn: [TYPES]u16, found: [FOUND]u8, buf: [128]u8 }
 pub var table: Table
 // Those that stay grow up from the start, those of a function down from the end.
-pub var types: u8
 pub var temps: u8
 pub var brief: bool
 
@@ -150,14 +149,14 @@ pub fn wrong(t: u8, s: Shared<Sym>) -> ! { spot.wrong(t, name(s)) }
 // The symbols of a file lie together.
 pub fn is_in(s: Shared<Sym>, f: u8) -> bool {
     let at = u16((&s.what) as usize)
-    return at >= spot.files[f].syms && at < spot.files[f + 1].syms
+    return at >= spot.all.files[f].syms && at < spot.all.files[f + 1].syms
 }
 // One without a name is of none: it counts for the first.
 pub fn file(s: Shared<Sym>) -> u8 {
     var f: u8 = 0
     if name(s) != 0 {
         let at = u16((&s.what) as usize)
-        var p = &spot.files[1]
+        var p = &spot.all.files[1]
         while at >= p.syms {
             p += 1
             f += 1
@@ -206,10 +205,10 @@ pub fn holds(t: u8, big: u16) {
     table.tn[t] |= big
 }
 pub fn fresh(k: u8, a: u8, b: u8, n: u16) -> u8 {
-    if types == temps { spot.bad(why.TOO_MANY_TYPES) }
+    if spot.all.types == temps { spot.bad(why.TOO_MANY_TYPES) }
     if brief { temps -= 1 }
-    var t = types
-    if brief { t = temps } else { types += 1 }
+    var t = spot.all.types
+    if brief { t = temps } else { spot.all.types += 1 }
     table.kind[t] = k
     table.ta[t] = a
     table.tb[t] = b
@@ -224,7 +223,7 @@ pub fn make(k: u8, a: u8, b: u8, n: u16) -> u8 {
     var more: u8 = 10
     loop {
         if table.kind[t] == k && table.ta[t] == a && table.tb[t] == b && table.tn[t] == n { break }
-        if more == types {
+        if more == spot.all.types {
             if !brief { return fresh(k, a, b, n) }
             more = temps
         }
@@ -232,7 +231,7 @@ pub fn make(k: u8, a: u8, b: u8, n: u16) -> u8 {
         t = more
         more += 1
     }
-    if t < types { last.* = t }
+    if t < spot.all.types { last.* = t }
     return t
 }
 // What is read in many places: how many or how, and the symbol of a struct or enum.
@@ -414,11 +413,8 @@ pub fn size(x: u8) -> u16 {
     if brief && s.val == 0 { s.pos = n }
     return n
 }
-pub var owners: bool            // there is an own struct in the program
-pub var nodes: bool             // and something that `new` makes
-pub var marks: bool             // and own structs with which nodes go
 // Values of this type have one owner: an own struct, or what holds one.
-pub fn has_owner(x: u8) -> bool { return owners && has(x, OWNER) }
+pub fn has_owner(x: u8) -> bool { return spot.all.owners && has(x, OWNER) }
 // Whoever has such a value put somewhere has it no more: one with an owner, and one with a slice to
 // write through in it, as only one may write there.
 pub fn moves(x: u8) -> bool { return has(x, SOLO) || has_owner(x) }

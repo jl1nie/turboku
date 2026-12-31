@@ -9,27 +9,41 @@ use say
 use oops
 use str
 
-// A name is its number everywhere; 0 is none.
-pub var count: u16
-
 pub var tokens: Option<os.File>
 // They are read from somewhere else now: who goes on has to go back.
 pub var moved: bool
-pub var text_at: u32                // where the texts of the names start; the numbers before
 // The number of its name, where it starts, the files used, a bit each, and where its symbols begin.
 // One more stands behind the last: the symbols end there.
 pub struct File { name: u16, start: u32, uses: u32, syms: u16 }
-pub var files = say.NOWHERE as *File
-pub fn name_of(f: u8) -> u16 { return files[f].name }
+// Where declarations are said to be: the file, and where in it.
+pub struct Table { file: u8, at: u16 }
+// What one stage leaves to the next about all of the program: see raw.ku. A name is its number everywhere,
+// and 0 is none.
+pub struct All {
+    files: *File, many: u8
+    tables: *Table, parts: u8
+    names: u16                  // how many
+    text_at: u32                // where their texts start; the numbers before
+    first: u16, last: u16       // symbols lie one behind the other from here on, and behind those with a name
+    most: u16, enums: u16       // see syms.ku
+    types: u8                   // those that stay grow up from the start of sy.table
+    owners: bool, nodes: bool, marks: bool  // there is an own struct, something that `new` makes, own structs with which nodes go
+    mistakes: u8, wrong: u8     // how many so far, and functions that are looked at in any case
+    from: u16, size: u16        // what is in memory
+    ids: u16                    // see file.ids
+    begin: u32, list: u16       // the first values: where they are, and how long the list of them is
+}
+pub var all = All(say.NOWHERE as *File, 0, say.NOWHERE as *Table, 0, 0, 0, 0, 0, 0, 0, 0, false, false, false, 0, 0, 0, 0, 0, 0, 0)
+pub fn name_of(f: u8) -> u16 { return all.files[f].name }
 pub var file: u8                // the one being read
 // The text of a name, until the next is asked for or the next token comes.
 pub fn spell(n: u16) -> []u8 {
     var at: [2]u16
-    disk.go(&mut tokens, text_at, n * 2)
+    disk.go(&mut tokens, all.text_at, n * 2)
     disk.read(&mut tokens, &mut ((&at) as *u8)[0..4])
     let size = at[1] - at[0]
     // The first stage had all of them in memory: it is not far.
-    disk.go(&mut tokens, text_at, count * 2 + 2 + at[0])
+    disk.go(&mut tokens, all.text_at, all.names * 2 + 2 + at[0])
     let p = mem.spare(usize(size))
     disk.read(&mut tokens, &mut p[0..size])
     moved = true
@@ -39,7 +53,7 @@ pub fn spell(n: u16) -> []u8 {
 // ---- mistakes ----
 pub fn where() {
     oops.begin()
-    con.write(spell(files[file].name))
+    con.write(spell(all.files[file].name))
     con.write(".ku:")
     con.putn(line)
     con.write(": ")
@@ -68,4 +82,4 @@ pub var line: u16
 
 // Whether this file begins with `unsafe`.
 pub fn trusted() -> bool { return may(file) }
-pub fn may(f: u8) -> bool { return files[f].uses & 1 != 0 }
+pub fn may(f: u8) -> bool { return all.files[f].uses & 1 != 0 }

@@ -18,16 +18,9 @@ var letter: u8
 var symbol: Option<Shared<sy.Sym>>
 var body: Option<Shared<fr.St>>
 fn all_common() {
-    oops.more(load.byte())
-    file.ids = load.word()
-    image.files()
-    spot.count = load.word()
-    spot.text_at = u32(load.word()) << 16
-    spot.text_at |= u32(load.word())
-    let some = load.byte()
-    sy.owners = some & 1 != 0
-    sy.nodes = some & 2 != 0
-    sy.marks = some & 4 != 0
+    image.all()
+    oops.more(spot.all.mistakes)
+    file.ids = spot.all.ids
     image.types()
     image.common()
 }

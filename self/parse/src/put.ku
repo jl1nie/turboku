@@ -33,20 +33,8 @@ pub fn function(s: Shared<sy.Sym>, body: Option<Shared<fr.St>>) {
 // Behind all of them: what all functions have in common.
 pub fn rest() {
     file.byte(0)
-    let at = file.here()
-    file.byte(oops.count)
-    file.word(file.ids)
-    file.word(u16(spot.files as usize))
-    file.word(spot.count)
-    file.word(u16(spot.text_at >> 16))
-    file.word(u16(spot.text_at))
-    file.byte(u8(sy.owners) | u8(sy.nodes) << 1 | u8(sy.marks) << 2)
-    raw.types(0, sy.types)
-    let from = raw.from
-    file.word(u16(from))
-    file.word(u16(mem.here() - from))
-    raw.write(mem.at(from), u16(mem.here() - from))
-    file.closes(u16(at >> 16), u16(at), 4)
+    spot.all.ids = file.ids
+    raw.leave(mem.here())
 }
 pub fn again() {
     expr.shows = None

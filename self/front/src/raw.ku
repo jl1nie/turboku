@@ -36,20 +36,6 @@ pub fn fun() {
 // ---- from ku-decl to ku-parse ----
 // The symbols and types. The first values of variables are in the same file before that, as they go into
 // the next one.
-struct Past {
-    many: u8, parts: u8, mistakes: u8, types: u8
-    owners: bool, nodes: bool, marks: bool, wrong: u8 // functions to be looked at in any case
-    names: u16, text_at: u32, begin: u32
-    files: usize, tables: usize
-    first: u16, last: u16, most: u16, enums: Option<Shared<sy.Sym>>
-    from: u16, size: u16        // what is in memory
-    list: u16                   // how long the list of first values is: see value.ku in ku-decl
-}
-const TABLE: usize = sizeof([sy.TYPES]u8) * 5
-var past: Past
-pub var from: usize             // where that is
-pub var last: u16               // behind all symbols that have a name
-
 // What comes next belongs to this one. With it goes where its parameters are, or its type.
 pub fn known(kind: u8, s: Shared<sy.Sym>) {
     file.byte(kind)
@@ -73,18 +59,18 @@ fn begin_of(name: *u8) -> usize {
 // Before anything else is kept.
 pub fn start() {
     // ku-borrow has something of its own before all that: see image.common there.
-    from = max(max(begin_of("ku-parse"), begin_of("ku-borrow") + 320), mem.begin())
+    let from = max(max(begin_of("ku-parse"), begin_of("ku-borrow") + 320), mem.begin())
     mem.keep(from - mem.begin())
+    spot.all.from = u16(from)
 }
-// `list` is where the list begins; all before it stays.
-pub fn leave(list: usize, last: u16, begin: u32) {
-    let l = mem.since(list)
-    file.bytes(l)
+// All of the program: what ku-parse and ku-borrow read first. `to` is where in memory that ends.
+pub fn leave(to: usize) {
     let at = file.here()
-    past = Past(lex.many, lex.parts, oops.count, sy.types, sy.owners, sy.nodes, sy.marks, u8(sy.todo), spot.count, spot.text_at, begin, spot.files as usize, (&lex.tables[0]) as usize, syms.first, last, syms.most, syms.enums, u16(from), u16(list - from), u16(l.len))
-    file.bytes(((&past) as *u8)[0..sizeof(Past)])
-    file.bytes(((&sy.table) as *u8)[0..TABLE])
-    write(from as *u8, u16(list - from))
+    spot.all.mistakes = oops.count
+    spot.all.size = u16(to) - spot.all.from
+    write((&spot.all) as *u8, sizeof(spot.All))
+    types(0, spot.all.types)
+    write(usize(spot.all.from) as *u8, spot.all.size)
     file.closes(u16(at >> 16), u16(at), 4)
 }
 
@@ -98,36 +84,28 @@ pub fn read(path: *u8) {
     disk.go(&mut it, 0, 2)
     part(&mut ((&at) as *u8)[0..4])
     disk.go(&mut it, at, 0)
-    part(&mut ((&past) as *u8)[0..sizeof(Past)])
-    part(&mut ((&sy.table) as *u8)[0..TABLE])
-    from = usize(past.from)
+    part(&mut ((&spot.all) as *u8)[0..sizeof(spot.All)])
+    // From 0 to below all.types: these two bytes are known.
+    let n = usize(spot.all.types)
+    part(&mut sy.table.buf[..2])
+    part(&mut sy.table.kind[..n])
+    part(&mut sy.table.ta[..n])
+    part(&mut sy.table.tb[..n])
+    part(&mut ((&sy.table.tn) as *u8)[0..n * 2])
+    let from = usize(spot.all.from)
     if from < mem.begin() { wrong() }
     mem.keep(from - mem.begin())
-    part(&mut mem.bytes(usize(past.size)))
-    lex.many = past.many
-    lex.parts = past.parts
-    lex.tables = &mut (past.tables as *lex.Table)[0..usize(past.parts)]
-    sy.types = past.types
-    sy.owners = past.owners
-    sy.nodes = past.nodes
-    sy.marks = past.marks
-    sy.todo = u16(past.wrong)
-    spot.files = past.files as *spot.File
-    spot.count = past.names
-    spot.text_at = past.text_at
-    syms.first = past.first
-    last = past.last
-    syms.most = past.most
-    syms.enums = past.enums
-    oops.more(past.mistakes)
+    part(&mut mem.bytes(usize(spot.all.size)))
+    sy.todo = u16(spot.all.wrong)
+    oops.more(spot.all.mistakes)
 }
 // Writes the first values of all variables that are used and for which that has not been done; what
 // they lead to is used, too.
 pub fn values() {
-    let list = mem.some(usize(past.list))
-    disk.go(&mut it, at - u32(past.list), 0)
+    let list = mem.some(usize(spot.all.list))
+    disk.go(&mut it, at - u32(spot.all.list), 0)
     part(list)
-    var start = past.begin
+    var start = spot.all.begin
     var i: usize = 0
     while i != list.len {
         let s = sy.of(word(list, i))

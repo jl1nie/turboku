@@ -37,7 +37,7 @@ fn all_used(last: u16) {
         let first = whole != 0
         at = syms.after(at)
         if at == last {
-            at = syms.first
+            at = spot.all.first
             if whole != 0 { whole -= 1 }
         }
         if first && s.what & sy.KIND < sy.CONST { sy.use_(s) }
@@ -69,7 +69,7 @@ fn main(args: []mut *u8) -> u8 {
     lex.open(args[2])
     oops.out = args[4]
     raw.read(args[1])
-    let last = raw.last
+    let last = spot.all.last
     make.expr = expr.expr
     make.stmt = stmt.stmt
     make.block = stmt.block

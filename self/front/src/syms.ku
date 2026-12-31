@@ -24,8 +24,6 @@ pub fn unnamed(id: u16) -> Shared<sy.Sym> {
     s.ty = sy.VOID
     return s
 }
-// They lie one behind the other, from here on.
-pub var first: u16
 fn room(s: Shared<sy.Sym>) -> u16 {
     let k = s.what & sy.KIND
     if k == sy.GLOBAL { return SMALL }
@@ -37,7 +35,11 @@ fn room(s: Shared<sy.Sym>) -> u16 {
 pub fn number(s: Shared<sy.Sym>) -> u16 { return u16((&s.what) as usize) }
 pub fn after(n: u16) -> u16 { return n + room(sy.of(n)) }
 pub fn end() -> u16 { return u16(mem.here()) }
-pub var enums: Option<Shared<sy.Sym>>
+// The last enum; each leads to the one before.
+pub fn enums() -> Option<Shared<sy.Sym>> {
+    if spot.all.enums == 0 { return None }
+    return Some(sy.of(spot.all.enums))
+}
 // Where it stands. The parameters of a function that is READY took the place of that, and a global never
 // says it: then the table that ku-lex made of this file does. They are asked for one behind the other, so it goes on from the
 // last one.
@@ -49,8 +51,8 @@ pub fn place(s: Shared<sy.Sym>) -> u16 {
     let at = number(s)
     var it = near
     var n = far
-    if it > at || it < spot.files[f].syms {
-        it = spot.files[f].syms
+    if it > at || it < spot.all.files[f].syms {
+        it = spot.all.files[f].syms
         n = 0
     }
     while it != at {
@@ -59,7 +61,7 @@ pub fn place(s: Shared<sy.Sym>) -> u16 {
     }
     near = at
     far = n
-    for t in &lex.tables {
+    for t in &lex.tables() {
         if t.file == f {
             if n < u16(token.TOGETHER) { return lex.word_in(&t.*, 5 + n * 8) }
             n -= u16(token.TOGETHER)
@@ -69,12 +71,12 @@ pub fn place(s: Shared<sy.Sym>) -> u16 {
 }
 
 // None in this file yet.
-pub fn none(f: u8) { spot.files[f + 1].syms = end() }
+pub fn none(f: u8) { spot.all.files[f + 1].syms = end() }
 pub fn find(f: u8, n: u16) -> Option<Shared<sy.Sym>> {
-    let last = spot.files[f + 1].syms
+    let last = spot.all.files[f + 1].syms
     let low = u8(n)
     let above = u8(n >> 8)
-    var at = spot.files[f].syms
+    var at = spot.all.files[f].syms
     while at != last {
         let s = sy.of(at)
         if s.low == low && s.what & sy.ABOVE == above { return Some(s) }
@@ -85,7 +87,7 @@ pub fn find(f: u8, n: u16) -> Option<Shared<sy.Sym>> {
 }
 pub fn add(n: u16, kind: u8, flags: u8) -> Shared<sy.Sym> {
     if find(spot.file, n) != None { spot.wrong(why.IS_ALREADY_DEFINED, n) }
-    if spot.file == 0 { most = max(most, n) } else if n <= most && let Some(x) = find(0, n) { x.flags |= TWICE }
+    if spot.file == 0 { spot.all.most = max(spot.all.most, n) } else if n <= spot.all.most && let Some(x) = find(0, n) { x.flags |= TWICE }
     let s = sy.of(end())
     s.what = kind | u8(n >> 8)
     s.low = u8(n)
@@ -106,7 +108,7 @@ pub fn usable(s: Shared<sy.Sym>) { if s.what & sy.KIND == sy.FN && s.flags & sy.
 // A name of this file, or one that all files know.
 pub fn known(n: u16) -> Option<Shared<sy.Sym>> {
     var s: Option<Shared<sy.Sym>> = None
-    if n <= most {
+    if n <= spot.all.most {
         s = find(0, n)
         if let Some(x) = s && x.flags & TWICE == 0 { return s }
     }
@@ -119,14 +121,13 @@ pub fn known(n: u16) -> Option<Shared<sy.Sym>> {
 }
 // The names that all files know have the lowest numbers, up to this one. Few files have one of them
 // for something else.
-pub var most: u16
 const TWICE: u8 = 128
 // The file of that name, if it is used here.
 pub fn file_of(n: u16) -> u8 {
-    var m = spot.files[spot.file].uses
+    var m = spot.all.files[spot.file].uses
     var f: u8 = 0
     while m != 0 {
-        if m & 1 != 0 && spot.files[f].name == n { return f }
+        if m & 1 != 0 && spot.all.files[f].name == n { return f }
         m >>= 1
         f += 1
     }
@@ -166,7 +167,7 @@ pub fn differ(want: u8, have: u8) -> ! {
 }
 pub fn start() {
     spot.file = 0
-    sy.types = 0
+    spot.all.types = 0
     sy.temps = u8(sy.TYPES)
     for i in 0..8 { sy.fresh(i, 0, 0, 0) }
     // For numbers and conditions in trees; never bound.
@@ -174,9 +175,9 @@ pub fn start() {
     sy.fresh(sy.COND, 0, 0, 0)
     // Here it is as wide as a u16.
     sy.fresh(sy.U16, 0, 0, 1)
-    first = end()
-    most = 0
-    spot.files[0].syms = first
+    spot.all.first = end()
+    spot.all.most = 0
+    spot.all.files[0].syms = spot.all.first
     none(0)
     for i in 0..7 {
         add(token.TYPES + i, sy.TYPE, sy.READY | sy.PUB).ty = u8(i) + sy.BOOL

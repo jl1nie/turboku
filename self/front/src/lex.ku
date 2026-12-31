@@ -25,7 +25,7 @@ pub fn take() -> u8 {
 fn more() {
     mem.deep()
     base += u16(end as usize)
-    if spot.moved { disk.go(&mut spot.tokens, spot.files[held].start, base) }
+    if spot.moved { disk.go(&mut spot.tokens, spot.all.files[held].start, base) }
     spot.moved = false
     empty()
     base -= u16(at as usize)
@@ -56,16 +56,12 @@ pub fn seek(f: u8, pos: u16) {
         held = f
         empty()
         base = pos - u16(start as usize)
-        disk.go(&mut spot.tokens, spot.files[f].start, pos)
+        disk.go(&mut spot.tokens, spot.all.files[f].start, pos)
         spot.moved = false
     }
     at = start + (pos - base - u16(start as usize))
 }
-// Where declarations are said to be: the file, and where in it.
-pub struct Table { file: u8, at: u16 }
-pub var tables: []mut Table
-pub var parts: u8
-pub var many: u8               // files
+pub fn tables() -> []mut spot.Table from static { return &mut spot.all.tables[0..spot.all.parts] }
 pub fn open(path: *u8) {
     let Ok(f) = os.open(str.from(path), os.READ) else { say.bad("cannot open the tokens") }
     spot.tokens = Some(f)
@@ -74,34 +70,34 @@ pub fn open(path: *u8) {
 pub fn start(path: *u8) {
     open(path)
     word()
-    spot.text_at = long_()
-    disk.go(&mut spot.tokens, spot.text_at, 0)
+    spot.all.text_at = long_()
+    disk.go(&mut spot.tokens, spot.all.text_at, 0)
     empty()
     base = 0 - u16(at as usize)
     let n = take()
-    many = n
-    spot.files = mem.keep(usize(n + 1) * sizeof(spot.File)) as *spot.File
-    for f in &mut spot.files[..n] {
+    spot.all.many = n
+    spot.all.files = mem.keep(usize(n + 1) * sizeof(spot.File)) as *spot.File
+    for f in &mut spot.all.files[..n] {
         f.name = word()
         f.start = long_()
         f.uses = long_()
     }
-    parts = take()
-    tables = &mut (mem.keep(usize(parts) * sizeof(Table)) as *Table)[0..parts]
-    for t in &mut tables {
+    spot.all.parts = take()
+    spot.all.tables = mem.keep(usize(spot.all.parts) * sizeof(spot.Table)) as *spot.Table
+    for t in &mut tables() {
         t.file = take()
         t.at = word()
     }
-    spot.count = word()
+    spot.all.names = word()
     // From here on: where the numbers for the texts are.
-    spot.text_at += u32(base + u16(at as usize))
+    spot.all.text_at += u32(base + u16(at as usize))
     empty()
 }
 // Two bytes from the file, on the side. The end of a table may lie more than 65,535 bytes behind the
 // start of its file.
-pub fn word_in(t: &Table, at: u16) -> u16 {
+pub fn word_in(t: &spot.Table, at: u16) -> u16 {
     var w: u16 = 0
-    disk.go(&mut spot.tokens, spot.files[t.file].start + u32(t.at), at)
+    disk.go(&mut spot.tokens, spot.all.files[t.file].start + u32(t.at), at)
     disk.read(&mut spot.tokens, &mut ((&w) as *u8)[0..2])
     spot.moved = true
     return w

@@ -20,7 +20,7 @@ fn n(x: u16) { if x < 128 { b(u8(x)) } else { w(x | 0x8000) } }
 // Only its own file can call it, and there all is checked.
 fn closed(s: Shared<sy.Sym>) -> bool { return s.flags & (sy.PUB | sy.EXT) == 0 && !spot.may(sy.file(s)) }
 fn is_ptr(x: u8) -> bool { return sy.k(x) == sy.PTR || sy.niche(x) == sy.PTR }
-fn owner_in(l: Option<Shared<sy.Field>>, of: u8) -> bool { return sy.owners && sy.any_in(l, of, sy.OWNER) }
+fn owner_in(l: Option<Shared<sy.Field>>, of: u8) -> bool { return spot.all.owners && sy.any_in(l, of, sy.OWNER) }
 // The variable that `e` is or is a part of.
 fn holder(e: Shared<fr.Node>) -> Option<Shared<fr.Var>> {
     var n = e
@@ -142,7 +142,7 @@ fn reach(x: u8) {
 fn reach_all(l: Option<Shared<sy.Field>>, of: u8) { for f in sy.fields(l) { reach(sy.subst(f.ty, of)) } }
 // Whether a value of this type is a mark: nodes go with it.
 fn is_mark(t: u8) -> bool {
-    if !sy.marks || sy.k(t) != sy.STRUCT { return false }
+    if !spot.all.marks || sy.k(t) != sy.STRUCT { return false }
     let s = sy.sym(sy.res(t))
     if s.flags & sy.OWN == 0 { return false }
     if let Some(f) = s.more { return sy.k(f.ty) == sy.PTR }
@@ -156,7 +156,7 @@ fn inner(t: u8) -> u8 {
 fn node(t: u8) -> u8 {
     let s = sy.sym(sy.res(t))
     if s.flags & sy.DONE == 0 {
-        if sy.marks {
+        if spot.all.marks {
             own_[nodes] = giver(s)
             found = 0
             there = sy.USED
@@ -177,7 +177,7 @@ fn turns(t: u8) -> u8 { return u8(sy.has(t, sy.TURNS)) << 4 }
 // An Option of a Shared goes like the Shared in it.
 fn plain(ty: u8) -> u8 {
     let t = sy.res(ty)
-    if sy.marks && sy.niche(t) == sy.PTR {
+    if spot.all.marks && sy.niche(t) == sy.PTR {
         let i = inner(t)
         if sy.n(i) & sy.REF != 0 { return i }
     }
@@ -193,10 +193,10 @@ fn leading(t: u8) -> u8 {
         return node(if n & sy.REF != 0 { sy.to(t) } else { sy.other(t) })
     }
     p |= u8(n & 3) << 5
-    if n & 5 != 0 || n == 0 && sy.nodes {
+    if n & 5 != 0 || n == 0 && spot.all.nodes {
         let may = turns(sy.to(t))
         if n != 0 { p |= may }
-        if may == 0 && n & 2 == 0 && sy.nodes { p |= STAYS }
+        if may == 0 && n & 2 == 0 && spot.all.nodes { p |= STAYS }
     }
     return p
 }

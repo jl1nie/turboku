@@ -336,7 +336,7 @@ fn variable_of(n: Shared<fr.Node>) -> Option<Shared<fr.Node>> {
 // `e` is taken apart here, and names have been given: the next stage but one finds out what
 // becomes of the other parts.
 pub fn apart(l: &mut List, e: Shared<fr.Node>) {
-    if (sy.owners || sy.owns) && let Some(v) = variable_of(e) {
+    if (spot.all.owners || sy.owns) && let Some(v) = variable_of(e) {
         let s = does(fr.APART, v)
         s.val = u8(unnamed)
         add(&mut l, s)

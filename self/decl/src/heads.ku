@@ -28,13 +28,13 @@ pub fn names() {
         // To be looked at by the next stage: see main.
         if flags & token.IS_WRONG != 0 { s.flags ^= sy.USED | sy.DONE }
         if kind < token.A_STRUCT { continue }
-        if flags & token.IS_OWN != 0 { sy.owners = true }
-        if flags & token.IS_NODE != 0 { sy.nodes = true }
+        if flags & token.IS_OWN != 0 { spot.all.owners = true }
+        if flags & token.IS_NODE != 0 { spot.all.nodes = true }
         var k = sy.STRUCT
         if kind >= token.AN_ENUM {
             k = sy.ENUM
-            s.more = syms.enums
-            syms.enums = Some(s)
+            s.more = syms.enums()
+            spot.all.enums = syms.number(s)
         }
         s.ty = sy.make(k, 0, 0, syms.number(s))
         s.val = kind & 3
@@ -75,7 +75,7 @@ fn given_with(s: Shared<sy.Sym>) {
         if own_ {
             // A mark: nodes with memory from there go with it.
             s.more = g
-            sy.marks = true
+            spot.all.marks = true
         } else { s.drops = g }
     }
     if next != 0 { s.more = Some(given(s, next, sy.WRITE)) }
@@ -315,7 +315,7 @@ fn part(s: Shared<sy.Sym>) {
 }
 // After a mistake nothing is being read; `last` is behind all symbols.
 pub fn again(last: u16) {
-    var n = syms.first
+    var n = spot.all.first
     while n != last {
         let s = sy.of(n)
         // Who uses that one is left out: there is no need to tell it again.

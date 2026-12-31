@@ -469,7 +469,7 @@ pub fn variant(s: Shared<sy.Sym>, n: u16) -> Shared<sy.Field> {
 // The enum that has this variant, among those of this file and the ones all files know.
 pub fn owner(n: u16) -> Option<Shared<sy.Sym>> {
     var r: Option<Shared<sy.Sym>> = None
-    for s in syms.enums.follow(|s| s.more) {
+    for s in syms.enums().follow(|s| s.more) {
         if sy.is_in(s, spot.file) || sy.is_in(s, 0) {
             for v in s.list.follow(sy.behind) {
                 if v.name == n {

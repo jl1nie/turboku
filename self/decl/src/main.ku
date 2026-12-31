@@ -52,7 +52,7 @@ fn all(last: u16) {
             } else if turn == if k == sy.TYPE { TYPES } else if k == sy.CONST { NUMBERS } else { REST } { heads.now(s) }
         }
         turn += 1
-        at = syms.first
+        at = spot.all.first
         if turn == NUMBERS {
             heads.lists = syms.end()
             nodes(last)
@@ -79,7 +79,7 @@ fn nodes(last: u16) {
         }
         at = syms.after(at)
     }
-    at = syms.first
+    at = spot.all.first
 }
 // Behind a mistake: nothing is being read any more.
 fn again(last: u16) {
@@ -98,7 +98,7 @@ fn again(last: u16) {
 // case have a mistake in their grammar.
 fn wanted(last: u16) {
     sy.todo = 0
-    at = syms.first
+    at = spot.all.first
     while at != last {
         let s = sy.of(at)
         if s.what & sy.KIND < sy.CONST {
@@ -130,9 +130,9 @@ fn main(args: []mut *u8) -> u8 {
     file.start(args[2])
     file.word(0)
     file.ids = file.AHEAD
-    for f in 0..lex.many {
+    for f in 0..spot.all.many {
         syms.none(f)
-        for t in &lex.tables {
+        for t in &lex.tables() {
             if t.file == f {
                 lex.seek(f, t.at)
                 heads.names()
@@ -140,7 +140,7 @@ fn main(args: []mut *u8) -> u8 {
         }
     }
     let last = syms.end()
-    at = syms.first
+    at = spot.all.first
     mem.settle()
     catch.keep(&catch.place)
     again(last)
@@ -150,7 +150,13 @@ fn main(args: []mut *u8) -> u8 {
     wanted(last)
     // Behind a mistake there is one that is not all there, and no program is made.
     if oops.count != 0 { list = mem.here() }
-    raw.leave(list, last, begin)
+    let l = mem.since(list)
+    file.bytes(l)
+    spot.all.list = u16(l.len)
+    spot.all.begin = begin
+    spot.all.last = last
+    spot.all.wrong = u8(sy.todo)
+    raw.leave(list)
     if oops.count != 0 { say.restore() }
     if next.at(args, 4) { next.go(args, 4) }
     con.putn(u16(mem.least))
