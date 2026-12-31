@@ -504,13 +504,13 @@ fn first(h: ref fr.St, maybe: bool) {
     while let Some(s) = at.next {
         flight = n
         if prep && taken(at, s) { continue }
+        let mark = many
         match s {
             Set(&i) => {
                 if sy.has_owner(i.a.ty) { inner(s) } else {
                     ex(i.b, !i.new || !i.stays, maybe, false)
                     if !i.new { if mine(i.a) == 0 { ex(i.a, false, maybe, false) } else if !maybe { note(event.EMPTY, in_(i.a)) } }
                 }
-                if prep && i.new { made(i.a) }
             }
             If(&mut i) => {
                 if !i.whole && let Some(c) = i.a {
@@ -533,15 +533,17 @@ fn first(h: ref fr.St, maybe: bool) {
             // With a return in it, or the loop of a chain, with whole statements.
             _ => inner(s)
         }
+        at = s
         if prep {
+            // What a whole statement needs a name for ends with it: behind && or || the one around
+            // may end without it.
+            if let Set(&i) = s { if i.new { made(i.a) } } else { at = over(s, mark) }
             names_part(s)
             if let Owner(v, what) = s && what == fr.BEGINS && sy.has_owner(room.kept(u16(v)).place.ty) {
                 goes_with(u16(v))
                 room.kept(u16(v)).how |= FILLED
             }
         }
-        at = s
-
     }
     flight = n
 }

@@ -1380,7 +1380,9 @@ impl Make<'_, '_> {
                 let line = e.line;
                 let (root, src) = if e.place() { self.read(e, false) } else { (None, self.val(e)) };
                 if let Some((r, part)) = root {
-                    let own = self.f.cx.own(&self.f.res(&e.ty));
+                    // What gets no name stays where it is, but for what only its own file takes apart.
+                    let Ty::Struct(i, _) = self.f.res(&e.ty) else { unreachable!() };
+                    let own = self.f.cx.structs[i].own || binds.iter().any(|b| self.owns(b.0));
                     self.ev(K::At(r, part, own), line);
                 }
                 for (v, _) in binds.iter() {

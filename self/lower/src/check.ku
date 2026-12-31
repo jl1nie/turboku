@@ -333,7 +333,8 @@ fn variable(k: u8, v: u16) {
     match k {
         event.LOOK | event.TAKE => use_(v, k == event.TAKE)
         event.HOLDS => put(v, HELD)
-        event.EMPTY => put(v, 0)
+        // Whoever it is lent to in the expression around this may still put something into it.
+        event.EMPTY => put(v, u8(is_pending(u8(v), true)) * HELD)
         event.FILLS => if is(v) & GONE == 0 { put(v, HELD) }
         event.BEGINS => {
             live[lives] = u8(v)
@@ -485,6 +486,11 @@ fn maybe() {
     let there = lives
     let before = saved()
     list()
+    if is(0) != 0 {
+        // It has left for good: behind it is what was there without it.
+        back_to(before)
+        return
+    }
     for i in 0..there {
         let v = there_is(i)
         if room.of(before, v) == HELD && is(v) & GONE != 0 {

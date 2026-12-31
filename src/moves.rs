@@ -159,7 +159,7 @@ pub(crate) fn parts_of(e: &mut TE) -> Vec<&mut TE> {
 fn returns(e: &mut TE) -> bool {
     fn any(b: &mut [TS]) -> bool {
         b.iter_mut().any(|s| {
-            matches!(s, TS::Return(_)) || {
+            matches!(s, TS::Return(_) | TS::Break | TS::Continue) || {
                 let (e, b) = inside_of(s);
                 e.into_iter().any(returns) || b.into_iter().any(|b| any(b))
             }
@@ -354,6 +354,9 @@ impl Prepare<'_, '_> {
                     self.stmt(s, &mut out)?;
                     self.temps = outer
                 } else {
+                    // What it needs a name for ends with it: behind && or || the whole statement may
+                    // end without it.
+                    let outer = std::mem::take(&mut self.temps);
                     let (e, b) = inside_of(&mut s);
                     for e in e {
                         self.ex(e, false)?
@@ -361,7 +364,12 @@ impl Prepare<'_, '_> {
                     for b in b {
                         self.body(b)?
                     }
-                    out.push(s)
+                    out.push(s);
+                    let mine = std::mem::replace(&mut self.temps, outer);
+                    if !mine.is_empty() {
+                        let p = self.point();
+                        out.extend([p, TS::End(mine)])
+                    }
                 }
             }
             *b = out;
@@ -765,7 +773,7 @@ impl Ck<'_, '_> {
         let (n, m) = (self.flight.len(), self.lends.len());
         // Those of an if or a match that is a value were written by somebody: whole statements.
         let written = b.iter().any(|s| matches!(s, TS::Decl(_)));
-        let before = (maybe && written).then(|| self.st.v.clone());
+        let before = maybe.then(|| self.st.clone());
         for s in b {
             self.flight.truncate(n);
             self.lends.truncate(m);
@@ -794,10 +802,13 @@ impl Ck<'_, '_> {
         }
         self.flight.truncate(n);
         self.lends.truncate(m);
-        if let Some(b) = before
-            && let Some(v) = (0..b.len()).find(|v| self.own[*v] && b[*v].held && self.st.v[*v].gone)
-        {
-            return err(self.at[v], format!("'{}' is given away behind && or ||, which may not happen; use an if of its own", self.name(v)));
+        if let Some(b) = before {
+            if self.st.dead {
+                // It has left for good: behind it is what was there without it.
+                self.st = b
+            } else if written && let Some(v) = (0..b.v.len()).find(|v| self.own[*v] && b.v[*v].held && self.st.v[*v].gone) {
+                return err(self.at[v], format!("'{}' is given away behind && or ||, which may not happen; use an if of its own", self.name(v)));
+            }
         }
         Ok(())
     }
@@ -865,8 +876,12 @@ impl Ck<'_, '_> {
     fn empty(&self, e: &TE) -> bool {
         matches!(&e.k, TEK::Make(Some(_), a) if a.iter().all(|a| !self.is_own(&a.ty) || self.empty(a)))
     }
+    fn is_lent(&self, v: V) -> bool {
+        self.lending.iter().any(|l| l.0 == v)
+    }
     fn set(&mut self, v: V, e: &TE) {
-        self.st.v[v] = Bits { gone: false, held: !self.empty(e) }
+        // Whoever it is lent to in the expression around this may still put something into it.
+        self.st.v[v] = Bits { gone: false, held: !self.empty(e) || self.is_lent(v) }
     }
     /// The variables that are not among these end at a point; the last ones first.
     fn leave(&mut self, stay: &[V], point: usize) {
@@ -1011,7 +1026,7 @@ impl Ck<'_, '_> {
             && !owns
         {
             // This variant holds nothing to look after.
-            self.st.v[v].held = false
+            self.st.v[v].held = self.is_lent(v)
         }
         for (v, _) in binds {
             if self.own[*v] {
