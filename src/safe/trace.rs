@@ -246,7 +246,12 @@ impl Tracer<'_, '_> {
     }
     /// Only looked at: what the value is made from does not matter.
     fn seen(&mut self, e: &TE) {
+        // Who only counts where something is does not look there.
+        let number = self.ty(e).int();
         for p in self.val(e) {
+            if let Part::Lend(_, false) = p && number {
+                continue;
+            }
             if let Part::Take(p) | Part::Lend(p, _) = p {
                 self.ev(Do::Look(p, true), e.line);
             }

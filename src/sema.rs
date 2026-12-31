@@ -1508,6 +1508,8 @@ impl Cx {
             if self.sigs[f] != *want {
                 return err(e.line, format!("expected {}, found {}", self.show(t), self.show(&Ty::Fn(self.sigs[f].clone()))));
             }
+            // It may be what a call of a value reaches.
+            self.safe.get_mut().values.insert(f);
             out.push(Datum::Func(f));
             return Ok(());
         }
@@ -2866,7 +2868,7 @@ impl<'a> FnCx<'a> {
                     Ty::Arr(n, t) => (n, t),
                     Ty::Slice(t, _) => (0, t),
                     Ty::List(_, t) => {
-                        a = self.items(&a)?;
+                        a = self.items(&a, false)?;
                         (0, t)
                     }
                     Ty::Struct(id, _) => return self.iterate(id, var, *by_ref, arr, a.place(), body, line, out),
@@ -3698,7 +3700,7 @@ impl<'a> FnCx<'a> {
         Ok(made(TEK::Index(Box::new(all), Box::new(i), true), (*t).clone(), line))
     }
     /// All elements of a list, or of an array, as a slice. `a` is the place itself.
-    pub(crate) fn items(&mut self, a: &TE) -> Res<TE> {
+    pub(crate) fn items(&mut self, a: &TE, write: bool) -> Res<TE> {
         let line = a.line;
         if !a.lasts() {
             return err(line, "this has no place of its own yet; put it in a variable first");
@@ -3709,8 +3711,8 @@ impl<'a> FnCx<'a> {
             Ty::List(_, t) => (self.room(a), TE { k: TEK::Cast(Box::new(self.count(a))), ty: Ty::U16, line }, t),
             _ => unreachable!(),
         };
-        let p = TE { k: TEK::Addr(Box::new(from), false), ty: Ty::Ptr(t.clone()), line };
-        Ok(TE { k: TEK::Slice(Box::new(p), Box::new(len)), ty: Ty::Slice(t, false), line })
+        let p = TE { k: TEK::Addr(Box::new(from), write), ty: Ty::Ptr(t.clone()), line };
+        Ok(TE { k: TEK::Slice(Box::new(p), Box::new(len)), ty: Ty::Slice(t, write), line })
     }
     /// Where a slice of `t` is wanted: a text, or the address of an array or a list.
     fn as_slice(&mut self, e: &TE, t: &Rc<Ty>) -> Res<Option<TE>> {
@@ -3727,7 +3729,7 @@ impl<'a> FnCx<'a> {
             return Ok(None);
         }
         if let TEK::Addr(a, _) = &e.k {
-            return self.items(a).map(Some);
+            return self.items(a, false).map(Some);
         }
         self.raw_at(e);
         let mut first = Vec::new();
@@ -3737,7 +3739,7 @@ impl<'a> FnCx<'a> {
         if let (TEK::Local(v), true) = (&p.k, read) {
             self.to_read.push(*v)
         }
-        let x = self.items(&TE { k: TEK::Deref(Box::new(p)), ty: (*to).clone(), line })?;
+        let x = self.items(&TE { k: TEK::Deref(Box::new(p)), ty: (*to).clone(), line }, false)?;
         Ok(Some(after(first, x)))
     }
     /// A text where its length counts.
@@ -3874,7 +3876,7 @@ impl<'a> FnCx<'a> {
                     return err(line, "this has no place of its own yet; put it in a variable first");
                 }
                 let a = self.place_once(a, &mut first);
-                let TE { k: TEK::Slice(p, n), ty: Ty::Slice(t, _), .. } = self.items(&a)? else { unreachable!() };
+                let TE { k: TEK::Slice(p, n), ty: Ty::Slice(t, _), .. } = self.items(&a, false)? else { unreachable!() };
                 (*p, Some(*n), t)
             }
             t => return err(line, format!("[ .. ] takes a part of an array, a slice, a list or what a pointer points to, found {}", self.cx.show(&t))),

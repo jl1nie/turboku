@@ -67,6 +67,8 @@ impl Origin<'_, '_> {
                 Some(p) => self.access(&p, false, true),
                 None => self.access(p, self.f.cx.moves(&p.ty), true),
             }),
+            // Who only counts where something is does not look there.
+            Part::Lend(_, false) if self.t.types[to].int() => None,
             Part::Lend(p, change) | Part::Uses(p, change) => Some(self.access(p, *change, true)),
             Part::New | Part::Code(_) => None,
         }
@@ -148,14 +150,13 @@ impl Origin<'_, '_> {
     }
 }
 impl View<'_, '_> {
-    /// What is done by way of a slice without a name is done where that was made.
+    /// What is done by way of a slice without a name is done where that was made. So is what somebody writes who has
+    /// it only to read: no type lets that through, and if one does it counts there.
     pub fn also(&self, a: &Access, s: &State) -> Vec<Access> {
         let Root::Var(v) = a.spot.root else { return vec![] };
         let Some(Step::To) = a.spot.way.first() else { return vec![] };
-        if !self.o.stands(v) {
-            return vec![];
-        }
-        s.get(&v).into_iter().flatten().filter(|l| l.2 == May::Stand).filter_map(|l| if let Of::Place(p) = &self.o.loans[l.0].of { Some(p) } else { None }).map(|p| {
+        let by = |l: &(usize, u8, May)| l.2 == May::Stand && self.o.stands(v) || l.2 == May::Read && l.1 == 0 && a.change;
+        s.get(&v).into_iter().flatten().filter(|l| by(l)).filter_map(|l| if let Of::Place(p) = &self.o.loans[l.0].of { Some(p) } else { None }).map(|p| {
             let mut spot = p.clone();
             spot.way.extend(&a.spot.way[1..]);
             Access { spot, who: Some(v), turns: vec![], ..*a }

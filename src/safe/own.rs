@@ -367,7 +367,8 @@ impl Own<'_, '_> {
                     let t = self.show(&p.ty);
                     return err(e.line, format!("the address of a {t} cannot be kept; it can only be lent to a parameter of type &{t}"));
                 }
-                self.touch(p)
+                self.touch(p);
+                self.at(s, p, e)?
             }
             Do::Change(p) => self.touch(p),
             Do::Open(p, names, apart) => {

@@ -76,6 +76,18 @@ pub(crate) fn steps(e: &Expr) -> (Expr, Vec<Step<'_>>) {
 }
 type End<'e> = &'e mut dyn FnMut(&mut FnCx, Item, &mut Vec<TS>) -> Res<()>;
 
+/// The same address, for who writes there or only looks.
+fn addr_to(p: TE, write: bool) -> TE {
+    let more = |a: Box<TE>| Box::new(addr_to(*a, write));
+    let k = match p.k {
+        TEK::Addr(a, _) => TEK::Addr(a, write),
+        TEK::Bin(op, a, n) => TEK::Bin(op, more(a), n),
+        TEK::Cast(a) => TEK::Cast(more(a)),
+        TEK::Plain(a) => TEK::Plain(more(a)),
+        k => k,
+    };
+    TE { k, ..p }
+}
 impl FnCx<'_> {
     fn math(&mut self, op: BinOp, a: &TE, b: &TE) -> Res<TE> {
         if let (TEK::Int(x), TEK::Int(y), Ty::Usize) = (&a.k, &b.k, self.res(&a.ty)) {
@@ -114,7 +126,8 @@ impl FnCx<'_> {
         }
         out.splice(at..at, first);
     }
-    fn source(&mut self, e: &Expr, out: &mut Vec<TS>) -> Res<Option<Src>> {
+    /// `write`: its elements may be changed. Whatever leads to them says so from here on, through all steps.
+    fn source(&mut self, e: &Expr, write: bool, out: &mut Vec<TS>) -> Res<Option<Src>> {
         if let EK::Range(lo, hi) = &e.k {
             let (a, b, t) = self.range(lo, hi, e.line)?;
             // The steps look at both ends more than once, and in the loop they may change.
@@ -128,7 +141,7 @@ impl FnCx<'_> {
             if w {
                 self.all_change(&b)?
             }
-            return Ok(match self.source(a, out)? {
+            return Ok(match self.source(a, w, out)? {
                 Some(Src::Items(a, t, n, _)) => Some(Src::Items(a, t, n, 1 + w as u8)),
                 _ => None,
             });
@@ -141,20 +154,23 @@ impl FnCx<'_> {
                     return err(e.line, "this has no place of its own yet; put it in a variable first");
                 }
                 self.mark_addr(&a);
-                let p = te(TEK::Addr(Box::new(a), false), Ty::Ptr(t.clone()), e.line);
+                let p = te(TEK::Addr(Box::new(a), write), Ty::Ptr(t.clone()), e.line);
                 Src::Items(p, t, n, 0)
             }
             Ty::Slice(t, change) => {
-                let s = if matches!(a.k, TEK::Slice(..)) { a } else if change {
-                    // The steps only look at it.
+                let s = if let TEK::Slice(p, n) = a.k {
+                    let p = Box::new(addr_to(*p, write));
+                    te(TEK::Slice(p, n), Ty::Slice(t.clone(), write), a.line)
+                } else if change {
+                    // Otherwise the steps only look at it.
                     let line = a.line;
-                    self.fresh_var(a, Ty::Slice(t.clone(), false), line, out)
+                    self.fresh_var(a, Ty::Slice(t.clone(), write), line, out)
                 } else {
                     self.once(a, out)
                 };
                 Src::Items(s, t, 0, 0)
             }
-            Ty::List(_, t) => Src::Items(self.items(&a)?, t, 0, 0),
+            Ty::List(_, t) => Src::Items(self.items(&a, write)?, t, 0, 0),
             Ty::Struct(id, _) if self.next_of(id).is_some() => {
                 if !a.place() && self.cx.own(&a.ty) {
                     return err(e.line, "this has an owner; put it in a variable first");
@@ -268,7 +284,7 @@ impl FnCx<'_> {
                     }
                 };
                 // Only compared: nobody looks at what is there, so what the turn does there is free.
-                let end = if *places != 0 { te(TEK::Cast(Box::new(end)), Ty::Usize, line) } else { end };
+                let end = if *places != 0 { te(TEK::Cast(Box::new(addr_to(end, false))), Ty::Usize, line) } else { end };
                 let end = if end.still() { end } else { self.hidden(end, out) };
                 let at = if *places != 0 { te(TEK::Cast(Box::new(from.clone())), Ty::Usize, line) } else { from.clone() };
                 let more = self.bin(BinOp::Ne, at, end, line)?;
@@ -531,7 +547,7 @@ impl FnCx<'_> {
             let v = self.fresh_var(first, ty, l, out);
             return Ok(Some(Cursor { src: Src::Follow(v, f.clone()), back: false, by: 1, line: *line }));
         }
-        let Some(src) = self.source(base, out)? else { return Ok(None) };
+        let Some(src) = self.source(base, false, out)? else { return Ok(None) };
         let mut c = Cursor { src, back: false, by: 1, line: base.line };
         while let Some((n, args, line)) = steps.first() {
             match *n {

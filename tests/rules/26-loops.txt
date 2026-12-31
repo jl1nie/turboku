@@ -157,3 +157,43 @@ fn main() { var a: [8]u8
   s[0] += 1
   n += 1 }
  print("{n} {s[0] + s[1]}") }
+# 26.1 書くために回すチェーンは、どの段を通っても、元を書くために見ている
+! 5 borrow
+enum E { N(u16), P([]u8) }
+fn main() { var x: [2]E
+ x[0] = P("ab")
+ for (i, a) in (&mut x).enumerate() {
+  if let P(ref k) = x[0] { a.* = N(1)
+   print("{k.*[0]}") } } }
+! 5 borrow
+enum E { N(u16), P([]u8) }
+fn main() { var x: [2]E
+ x[0] = P("ab")
+ for a in (&mut x[..]).rev() {
+  if let P(ref k) = x[0] { a.* = N(1)
+   print("{k.*[0]}") } } }
+! 6 borrow
+enum E { N(u16), P([]u8) }
+fn main() { var x: [2]E
+ x[0] = P("ab")
+ var ns: [2]u8
+ let k = &x[0]
+ for (a, i) in (&mut x).zip(ns) { a.* = N(1) }
+ match k.* { P(s) => print("{s[0]}")
+ N(_) => {} } }
+= 2 3 4
+fn main() { var x: [3]u8
+ var y: [3]u8
+ for i in 0..3 { x[i] = i + 1
+  y[i] = 1 }
+ for (a, b) in (&mut x).zip(&y) { a.* += b.* }
+ for (i, a) in (&mut y).rev().enumerate() { a.* = u8(i) }
+ print("{x[0]} {x[1]} {x[2]}") }
+# 26.1 値の並びに書いた関数も、呼べばグローバル変数を変える
+! 5 borrow
+var g: u8
+fn set() { g = 1 }
+let all: [1]fn() = [set]
+fn main() { let p = &g
+ all[0]()
+ print("{p.*}") }
