@@ -2409,7 +2409,7 @@ impl<'a> FnCx<'a> {
                         && let EK::Name(x) = &x.k
                     {
                         let how = if matches!(a.k, EK::Addr(_)) { "ref" } else { "ref mut" };
-                        return err(a.line, format!("& in a pattern would take a copy of what a pointer leads to, as in Rust; to have '{x}' stand for what is there, write {how} {x}"));
+                        return err(a.line, format!("expected {how}: & in a pattern would take a copy of what a pointer leads to, as in Rust; to have '{x}' stand for what is there, write {how} {x}"));
                     }
                     return err(a.line, "expected a name for the value");
                 };
@@ -2467,10 +2467,10 @@ impl<'a> FnCx<'a> {
             }
         }
         if x == "_" {
-            return err(line, "expected a name behind &; '_' alone takes nothing");
+            return err(line, "expected a name behind ref; '_' alone takes nothing");
         }
         if !stays(e) {
-            return err(line, format!("'{x}' cannot be lent from a value that has no place of its own; put it in a variable first, or write {x} without &"));
+            return err(line, format!("'{x}' cannot be lent from a value that has no place of its own; put it in a variable first, or write {x} without ref"));
         }
         if lent == Lend::Write {
             self.writable(e).map_err(|e| crate::Error { line, ..e })?
@@ -2548,9 +2548,9 @@ impl<'a> FnCx<'a> {
                 self.mark_place(&e);
                 let mut binds = Vec::new();
                 for (n, (p, t)) in parts.iter().zip(f).enumerate() {
-                    let EK::Name(x) = &p.k else { return err(p.line, "expected a name for the field") };
+                    let Some((x, Lend::No, change)) = p.named() else { return err(p.line, "expected a name for the field") };
                     if x != "_" {
-                        binds.push((self.declare(x, t, *mutable, p.line), n))
+                        binds.push((self.declare(x, t, *mutable || change, p.line), n))
                     }
                 }
                 out.push(TS::Take(e, binds))
@@ -2917,8 +2917,8 @@ impl<'a> FnCx<'a> {
             EK::Bool(b) => te(TEK::Int(*b as i64), Ty::Bool),
             EK::Print(b, v) => return self.print(b.as_deref(), v, line),
             EK::Try(a, text) => return self.pass_on(a, text.as_ref(), line),
-            EK::Mut(_) => err(line, "mut stands in front of a name that is new here"),
-            EK::Ref(..) => err(line, "ref stands in front of a name in a pattern; here write & or &mut"),
+            EK::Mut(_) => err(line, "expected an expression: mut stands in front of a name that is new here"),
+            EK::Ref(..) => err(line, "expected & or &mut: ref stands in front of a name in a pattern"),
             EK::Let(..) => err(line, "let ... = ... stands in the condition of an if or a while, alone or joined with &&"),
             EK::Str(s) => {
                 let i = match self.cx.strs.iter().position(|x| x == s) {

@@ -571,10 +571,6 @@ fn list_call(a: Shared<fr.Node>, what: u16) -> Shared<fr.Node> {
     lex.closes()
     return make.after(&l, r)
 }
-// `&mut` stands in front of it.
-pub fn changes(e: Shared<fr.Node>) {
-    if make.kind(e) == sy.SLICE { ops.through(e) } else { make.writable(e) }
-}
 // With the sign t before it.
 fn before(t: u8, e: Shared<fr.Node>) -> Shared<fr.Node> {
     if t == '&' {
@@ -631,10 +627,7 @@ pub fn unary() -> Shared<fr.Node> {
         lex.next()
         let change = t == '&' && lex.eat(token.MUT)
         let e = before(t, unary())
-        if change {
-            changes(e.a)
-            e.val = u16(sy.WRITE)
-        }
+        if change { e.val = 2 }
         return e
     }
     var e = primary()

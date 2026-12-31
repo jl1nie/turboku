@@ -8,7 +8,7 @@ fn main() { var z: [2]u16
  z[0] = 1
  z[1] = 2
  g = N(z)
- if let N(&mut a) = g { v = a[..] }
+ if let N(ref mut a) = g { v = a[..] }
  g = S(&b)
  v[0] = 0xfff0
  if let S(s) = g { s[0] = 1 } }
@@ -18,7 +18,7 @@ enum E { N(u16), S([]mut u8) }
 var g: [2]E
 var b: [4]u8
 var v: []mut E
-fn f(s: []mut E) { if let N(&mut n) = s[0] { g[0] = S(&b)
+fn f(s: []mut E) { if let N(ref mut n) = s[0] { g[0] = S(&b)
   n = 0xfff0 } }
 fn main() { v = g[..]
  g[0] = N(1)
@@ -31,7 +31,7 @@ var g: [2]E
 var b: [4]u8
 var v: []mut E
 var w: []mut E
-fn f(s: []mut E, t: []mut E) { if let N(&mut n) = s[0] { t[0] = S(&b)
+fn f(s: []mut E, t: []mut E) { if let N(ref mut n) = s[0] { t[0] = S(&b)
   n = 0xfff0 } }
 fn main() { v = g[..]
  w = g[..]
@@ -47,7 +47,7 @@ var b: [4]u8
 var v: []mut P
 fn main() { v = g[..]
  g[0] = P(N(1), 0)
- if let N(&mut n) = v[0].e { g[0] = P(S(&b), 0)
+ if let N(ref mut n) = v[0].e { g[0] = P(S(&b), 0)
   n = 0xfff0 }
  if let S(s) = g[0].e { s[0] = 1 } }
 # L5 渡されたクロージャが、呼ぶ側の見ているグローバルを変える
@@ -55,18 +55,18 @@ fn main() { v = g[..]
 enum E { N(u16), S([]mut u8) }
 var g: E
 var b: [4]u8
-fn each(f: &fn()) { if let N(&mut n) = g { f()
+fn each(f: &fn()) { if let N(ref mut n) = g { f()
   n = 0xfff0 } }
 fn main() { g = N(1)
- each(|| { g = S(&b) })
+ each(|| { g = S(&mut b) })
  if let S(s) = g { s[0] = 1 } }
 # L6 渡された名前つきの関数で、L5と同じ
 ! 5 inside
 enum E { N(u16), S([]mut u8) }
 var g: E
 var b: [4]u8
-fn turn() { g = S(&b) }
-fn each(f: &fn()) { if let N(&mut n) = g { f()
+fn turn() { g = S(&mut b) }
+fn each(f: &fn()) { if let N(ref mut n) = g { f()
   n = 0xfff0 } }
 fn main() { g = N(1)
  each(&turn)
@@ -78,7 +78,7 @@ var g: [2]E
 var b: [4]u8
 fn each(f: &fn([]mut E)) { f(g[..]) }
 fn main() { g[0] = N(1)
- each(|s| { if let N(&mut n) = s[0] { g[0] = S(&b)
+ each(|s| { if let N(ref mut n) = s[0] { g[0] = S(&b)
    n = 0xfff0 } })
  if let S(s) = g[0] { s[0] = 1 } }
 # L8 関数の値が返したグローバルのビュー
@@ -90,7 +90,7 @@ fn view() -> []mut E { return g[..] }
 fn main() { g[0] = N(1)
  let k: fn() -> []mut E = view
  let v = k()
- if let N(&mut n) = v[0] { g[0] = S(&b)
+ if let N(ref mut n) = v[0] { g[0] = S(&b)
   n = 0xfff0 }
  if let S(s) = g[0] { s[0] = 1 } }
 # L9 関数が返したビューの先を変える関数
@@ -100,23 +100,23 @@ var g: [2]E
 var b: [4]u8
 fn view() -> []mut E { return g[..] }
 fn set() { let v = view()
- v[0] = S(&b) }
+ v[0] = S(&mut b) }
 fn main() { g[0] = N(1)
- if let N(&mut n) = g[0] { set()
+ if let N(ref mut n) = g[0] { set()
   n = 0xfff0 }
  if let S(s) = g[0] { s[0] = 1 } }
 # L10 dropの関数が、消えたローカル変数の場所に書く
 ! 10 escape
 own struct H { s: []mut u8 } drop end
 fn end(h: H) { let H(s) = h
- for p in &s { p.* = 0xff } }
+ for p in &mut s { p.* = 0xff } }
 fn show(p: &[8]u8) { print("{p[0]} {p[1]}") }
 fn main() { var h: Option<H> = None
  { var a: [8]u8
   a[0] = 7
   a[1] = 7
   show(&a)
-  h = Some(H(&a)) }
+  h = Some(H(&mut a)) }
  { var c: [8]u8
   c[0] = 1
   c[1] = 2
@@ -135,13 +135,13 @@ fn main() { var z: [2]u16
  z[1] = 2
  g = N(z)
  { var h: Option<H> = None
-  if let N(&mut a) = g { h = Some(H(a[..])) }
+  if let N(ref mut a) = g { h = Some(H(a[..])) }
   g = S(&b) }
  if let S(s) = g { s[0] = 1 } }
 # L12 クロージャが自分のローカル配列を返す
 ! 8 escape
 fn over(v: []u8) -> u8 { var a: [40]u8
- for p in &a { p.* = 0x55 }
+ for p in &mut a { p.* = 0x55 }
  return v[0] }
 fn take(f: &fn() -> []u8) -> u8 { let v = f()
  return over(v) }
@@ -156,7 +156,7 @@ var b: [4]u8
 fn run(f: &fn(u8)) { f(1) }
 fn rec(f: &fn(u8, &fn(u8))) { f(0, |k| { f(1, |j| { }) }) }
 fn main() { var e = N(1)
- rec(|k, f| { if k == 1 { e = S(&b) } else { if let N(&mut n) = e { run(&f)
+ rec(|k, f| { if k == 1 { e = S(&mut b) } else { if let N(ref mut n) = e { run(&f)
    n = 0xfff0 } } })
  if let S(s) = e { s[0] = 1 } }
 # L14 再入: 内側のクロージャの中から呼ぶ
@@ -166,7 +166,7 @@ var b: [4]u8
 fn once(f: &fn()) { f() }
 fn rec(f: &fn(u8, &fn(u8))) { f(0, |k| { f(1, |j| { }) }) }
 fn main() { var e = N(1)
- rec(|k, f| { if k == 1 { e = S(&b) } else { if let N(&mut n) = e { once(|| { f(1) })
+ rec(|k, f| { if k == 1 { e = S(&mut b) } else { if let N(ref mut n) = e { once(|| { f(1) })
    n = 0xfff0 } } })
  if let S(s) = e { s[0] = 1 } }
 # L15 しまったスライスを持つ構造体を貸す
@@ -176,7 +176,7 @@ struct Q { v: []mut E }
 var g: [2]E
 var b: [4]u8
 var q: Q
-fn f(p: &Q) { if let N(&mut n) = p.v[0] { g[0] = S(&b)
+fn f(p: &Q) { if let N(ref mut n) = p.v[0] { g[0] = S(&b)
   n = 0xfff0 } }
 fn main() { q.v = g[..]
  g[0] = N(1)
@@ -188,11 +188,11 @@ enum E { N(u16), S([]mut u8) }
 var g: [2]E
 var b: [4]u8
 var v: []mut E
-fn f(e: &mut E) { if let N(&mut n) = e { v[0] = S(&b)
+fn f(e: &mut E) { if let N(ref mut n) = e { v[0] = S(&b)
   n = 0xfff0 } }
 fn main() { v = g[..]
  g[0] = N(1)
- f(&g[0])
+ f(&mut g[0])
  if let S(s) = g[0] { s[0] = 1 } }
 # L17 中身の配列を切って関数から返し、しまう
 ! 5 inside
@@ -200,25 +200,25 @@ enum E { N([2]u16), S([]mut u8) }
 var g: E
 var b: [4]u8
 var v: []mut u16
-fn cut() -> []mut u16 { if let N(&mut a) = g { return a[..] }
+fn cut() -> []mut u16 { if let N(ref mut a) = g { return a[..] }
  return v }
 fn main() { var z: [2]u16
  z[0] = 1
  z[1] = 2
  g = N(z)
  v = cut()
- g = S(&b)
+ g = S(&mut b)
  v[0] = 0xfff0
  if let S(s) = g { s[0] = 1 } }
 # L18 dropの関数が、別の呼び出しの場所に書く
 ! 5 escape
 own struct H { s: []mut u8 } drop end
 fn end(h: H) { let H(s) = h
- for p in &s { p.* = 0xff } }
+ for p in &mut s { p.* = 0xff } }
 fn make(h: &mut Option<H>) { var a: [8]u8
- h = Some(H(&a)) }
+ h = Some(H(&mut a)) }
 fn main() { var h: Option<H> = None
- make(&h)
+ make(&mut h)
  print("made") }
 # L19 dropの関数が、しまったスライスから変える
 ! 10 inside
@@ -228,10 +228,10 @@ var b: [4]u8
 var v: []mut E
 own struct F { n: u8 } drop end
 fn end(f: F) { let F(_) = f
- v[0] = S(&b) }
+ v[0] = S(&mut b) }
 fn main() { v = g[..]
  g[0] = N(1)
- if let N(&mut n) = g[0] { { let f = F(1) }
+ if let N(ref mut n) = g[0] { { let f = F(1) }
   n = 0xfff0 }
  if let S(s) = g[0] { s[0] = 1 } }
 # L20 dropの関数に、見ているenumのビューを持たせる
@@ -240,11 +240,11 @@ enum E { N(u16), S([]mut u8) }
 var b: [4]u8
 own struct F { e: []mut E } drop end
 fn end(f: F) { let F(s) = f
- s[0] = S(&b) }
+ s[0] = S(&mut b) }
 fn main() { var x: [2]E
  x[0] = N(1)
- { var f: Option<F> = Some(F(&x))
-  if let N(&mut n) = x[0] { f = None
+ { var f: Option<F> = Some(F(&mut x))
+  if let N(ref mut n) = x[0] { f = None
    n = 0xfff0 } }
  if let S(s) = x[0] { s[0] = 1 } }
 # L21 コピーで持ち出す(通るべき)
@@ -261,11 +261,11 @@ fn main() { v = g[..]
 enum E { N(u16), S([]mut u8) }
 struct H { v: []mut E }
 var b: [4]u8
-fn f(h: &H) { h.v[0] = S(&b) }
+fn f(h: &H) { h.v[0] = S(&mut b) }
 fn main() { var x: [2]E
  x[0] = N(1)
- let h = H(&x)
- if let N(&mut n) = x[0] { f(&h)
+ let h = H(&mut x)
+ if let N(ref mut n) = x[0] { f(&h)
   n = 0xfff0 }
  if let S(s) = x[0] { s[0] = 1 } }
 # M2 構造体の中のビューから直に
@@ -275,8 +275,8 @@ struct H { v: []mut E }
 var b: [4]u8
 fn main() { var x: [2]E
  x[0] = N(1)
- let h = H(&x)
- if let N(&mut n) = x[0] { h.v[0] = S(&b)
+ let h = H(&mut x)
+ if let N(ref mut n) = x[0] { h.v[0] = S(&mut b)
   n = 0xfff0 }
  if let S(s) = x[0] { s[0] = 1 } }
 # M3 クロージャが、つかまえた構造体のビューから変える
@@ -287,8 +287,8 @@ var b: [4]u8
 fn call(f: &fn()) { f() }
 fn main() { var x: [2]E
  x[0] = N(1)
- let h = H(&x)
- if let N(&mut n) = x[0] { call(|| { h.v[0] = S(&b) })
+ let h = H(&mut x)
+ if let N(ref mut n) = x[0] { call(|| { h.v[0] = S(&mut b) })
   n = 0xfff0 }
  if let S(s) = x[0] { s[0] = 1 } }
 # M4 リストに入れたビュー
@@ -299,7 +299,7 @@ fn main() { var x: [2]E
  x[0] = N(1)
  var l: [..2][]mut E
  l.push(x[..])
- if let N(&mut n) = x[0] { l[0][0] = S(&b)
+ if let N(ref mut n) = x[0] { l[0][0] = S(&mut b)
   n = 0xfff0 }
  if let S(s) = x[0] { s[0] = 1 } }
 # M6 関数が返したビュー
@@ -310,7 +310,7 @@ fn same(s: []mut E) -> []mut E { return s }
 fn main() { var x: [2]E
  x[0] = N(1)
  let v = same(x[..])
- if let N(&mut n) = x[0] { v[0] = S(&b)
+ if let N(ref mut n) = x[0] { v[0] = S(&mut b)
   n = 0xfff0 }
  if let S(s) = x[0] { s[0] = 1 } }
 # M7 関数の値が返したビュー
@@ -322,7 +322,7 @@ fn main() { var x: [2]E
  x[0] = N(1)
  let k: fn([]mut E) -> []mut E = same
  let v = k(x[..])
- if let N(&mut n) = x[0] { v[0] = S(&b)
+ if let N(ref mut n) = x[0] { v[0] = S(&mut b)
   n = 0xfff0 }
  if let S(s) = x[0] { s[0] = 1 } }
 # M8 クロージャが返した、外のローカルのビュー
@@ -333,7 +333,7 @@ fn get(f: &fn() -> []mut E) -> []mut E { return f() }
 fn main() { var x: [2]E
  x[0] = N(1)
  let v = get(|| x[..])
- if let N(&mut n) = x[0] { v[0] = S(&b)
+ if let N(ref mut n) = x[0] { v[0] = S(&mut b)
   n = 0xfff0 }
  if let S(s) = x[0] { s[0] = 1 } }
 # M9 replaceで替える
@@ -341,7 +341,7 @@ fn main() { var x: [2]E
 enum E { N(u16), S([]mut u8) }
 var b: [4]u8
 fn main() { var x = N(1)
- if let N(&mut n) = x { let old = replace(x, S(&b))
+ if let N(ref mut n) = x { let old = replace(x, S(&mut b))
   n = 0xfff0 }
  if let S(s) = x { s[0] = 1 } }
 # M10 貸したローカルを、一緒に渡したクロージャが変える
@@ -351,7 +351,7 @@ var b: [4]u8
 fn f(n: &mut u16, k: &fn()) { k()
  n = 0xfff0 }
 fn main() { var x = N(1)
- if let N(&mut n) = x { f(&n, || { x = S(&b) }) }
+ if let N(ref mut n) = x { f(&mut n, || { x = S(&mut b) }) }
  if let S(s) = x { s[0] = 1 } }
 # M11 外側ごと替える
 ! 5 borrow
@@ -359,7 +359,7 @@ enum E { N(u16), S([]mut u8) }
 struct P { e: E, k: u8 }
 var b: [4]u8
 fn main() { var x = P(N(1), 0)
- if let N(&mut n) = x.e { x = P(S(&b), 0)
+ if let N(ref mut n) = x.e { x = P(S(&mut b), 0)
   n = 0xfff0 }
  if let S(s) = x.e { s[0] = 1 } }
 # M12 中身のさらに中身
@@ -368,7 +368,7 @@ enum E { N(u16), S([]mut u8) }
 enum F { A(E), B(u8) }
 var b: [4]u8
 fn main() { var x = A(N(1))
- if let A(&mut i) = x { if let N(&mut n) = i { i = S(&b)
+ if let A(ref mut i) = x { if let N(ref mut n) = i { i = S(&mut b)
    n = 0xfff0 } }
  if let A(e) = x { if let S(s) = e { s[0] = 1 } } }
 # M13 dropの関数が、替わったローカルのenumの中身に書く
@@ -383,8 +383,8 @@ fn main() { var z: [2]u16
  z[1] = 2
  var x = N(z)
  { var h: Option<H> = None
-  if let N(&mut a) = x { h = Some(H(a[..])) }
-  x = S(&b) }
+  if let N(ref mut a) = x { h = Some(H(a[..])) }
+  x = S(&mut b) }
  if let S(s) = x { s[0] = 1 } }
 # M14 ループの前の回に取ったビュー
 ! 7 borrow
@@ -394,7 +394,7 @@ fn main() { var x: [2]E
  var y: [2]E
  x[0] = N(1)
  var v: []mut E = y[..]
- for i in 0..2 { if let N(&mut n) = x[0] { v[0] = S(&b)
+ for i in 0..2 { if let N(ref mut n) = x[0] { v[0] = S(&mut b)
    n = 0xfff0 }
   v = x[..] }
  if let S(s) = x[0] { s[0] = 1 } }
@@ -404,7 +404,7 @@ enum E { N(u16), S([]mut u8) }
 var b: [4]u8
 fn main() { var x: [2]E
  x[0] = N(1)
- for p in &x { if let N(&mut n) = x[0] { p.* = S(&b)
+ for p in &mut x { if let N(ref mut n) = x[0] { p.* = S(&mut b)
    n = 0xfff0 } }
  if let S(s) = x[0] { s[0] = 1 } }
 # M16 自分のローカルを、自分の中のクロージャの再入で
@@ -414,7 +414,7 @@ var b: [4]u8
 fn call(f: &fn(u8), k: u8) { f(k) }
 fn main() { var x = N(1)
  call(|k| { var y = N(2)
-  if let N(&mut n) = y { call(|j| { y = S(&b) }, 1)
+  if let N(ref mut n) = y { call(|j| { y = S(&mut b) }, 1)
    n = 0xfff0 }
   if let S(s) = y { s[0] = 1 } }, 0) }
 # M17 貸した構造体に、しまわせる
@@ -426,9 +426,9 @@ fn put(h: &mut H, s: []mut E) { h.v = s }
 fn main() { var x: [2]E
  var y: [2]E
  x[0] = N(1)
- var h = H(&y)
- put(&h, x[..])
- if let N(&mut n) = x[0] { h.v[0] = S(&b)
+ var h = H(&mut y)
+ put(&mut h, x[..])
+ if let N(ref mut n) = x[0] { h.v[0] = S(&mut b)
   n = 0xfff0 }
  if let S(s) = x[0] { s[0] = 1 } }
 # M18 クロージャに、しまわせる
@@ -440,9 +440,9 @@ fn call(f: &fn()) { f() }
 fn main() { var x: [2]E
  var y: [2]E
  x[0] = N(1)
- var h = H(&y)
+ var h = H(&mut y)
  call(|| { h.v = x[..] })
- if let N(&mut n) = x[0] { h.v[0] = S(&b)
+ if let N(ref mut n) = x[0] { h.v[0] = S(&mut b)
   n = 0xfff0 }
  if let S(s) = x[0] { s[0] = 1 } }
 # M19 クロージャの引数に渡したビューを、外の構造体にしまわせる
@@ -454,9 +454,9 @@ fn each(f: &fn([]mut E), s: []mut E) { f(s) }
 fn main() { var x: [2]E
  var y: [2]E
  x[0] = N(1)
- var h = H(&y)
+ var h = H(&mut y)
  each(|s| { h.v = s }, x[..])
- if let N(&mut n) = x[0] { h.v[0] = S(&b)
+ if let N(ref mut n) = x[0] { h.v[0] = S(&mut b)
   n = 0xfff0 }
  if let S(s) = x[0] { s[0] = 1 } }
 # M20 外の関数で付けた名前の中を、クロージャの中でさらに見る(再入)
@@ -466,8 +466,8 @@ enum F { A(E), B(u8) }
 var b: [4]u8
 fn rec(f: &fn(u8, &fn(u8))) { f(0, |k| { f(1, |j| { }) }) }
 fn main() { var x = A(N(1))
- if let A(&mut i) = x {
-  rec(|k, f| { if k == 1 { i = S(&b) } else { if let N(&mut n) = i { f(1)
+ if let A(ref mut i) = x {
+  rec(|k, f| { if k == 1 { i = S(&mut b) } else { if let N(ref mut n) = i { f(1)
     n = 0xfff0 } } }) }
  if let A(e) = x { if let S(s) = e { s[0] = 1 } } }
 # M21 クロージャが、自分のローカルのビューを外の構造体にしまう
@@ -475,9 +475,9 @@ fn main() { var x = A(N(1))
 struct H { v: []mut u8 }
 fn call(f: &fn()) { f() }
 fn dirt() { var a: [40]u8
- for p in &a { p.* = 0x55 } }
+ for p in &mut a { p.* = 0x55 } }
 fn main() { var y: [2]u8
- var h = H(&y)
+ var h = H(&mut y)
  call(|| { var a: [4]u8
   h.v = a[..]
   h.v[0] = 5 })
@@ -492,7 +492,7 @@ fn main() { var x: [2]E
  x[0] = N(1)
  var l: [..2][]mut E
  call(|| { l.push(x[..]) })
- if let N(&mut n) = x[0] { l[0][0] = S(&b)
+ if let N(ref mut n) = x[0] { l[0][0] = S(&mut b)
   n = 0xfff0 }
  if let S(s) = x[0] { s[0] = 1 } }
 # M23 クロージャがしまったビューの先が、先に消える
@@ -500,7 +500,7 @@ fn main() { var x: [2]E
 struct H { v: []mut u8 }
 fn call(f: &fn()) { f() }
 fn main() { var y: [8]u8
- var h = H(&y)
+ var h = H(&mut y)
  { var a: [8]u8
   a[0] = 7
   call(|| { h.v = a[..] })
@@ -513,7 +513,7 @@ fn main() { var y: [8]u8
 ! 3 inside
 enum E { N(u8), B(bool) }
 var g: E
-fn each(f: &fn()) { if let N(&mut n) = g { f()
+fn each(f: &fn()) { if let N(ref mut n) = g { f()
   n = 0x55 } }
 fn main() { g = N(1)
  each(|| { g = B(true) })
@@ -530,7 +530,7 @@ enum E { N(u8), B(bool) }
 var a: [2]u8
 var z: [200]u8
 var g: E
-fn each(f: &fn()) { if let N(&mut n) = g { f()
+fn each(f: &fn()) { if let N(ref mut n) = g { f()
   n = 0x55 } }
 fn main() { g = N(1)
  each(|| { g = B(true) })
@@ -542,7 +542,7 @@ enum E { N(u8), B(bool) }
 var a: [4]u8
 var z: [200]u8
 var g: E
-fn each(f: &fn()) { if let N(&mut n) = g { f()
+fn each(f: &fn()) { if let N(ref mut n) = g { f()
   n = 0x55 } }
 fn main() { g = N(1)
  each(|| { g = B(true) })
@@ -554,7 +554,7 @@ fn main() { g = N(1)
 enum E { N(u8), B(bool) }
 enum F { K(bool), S([]mut u8) }
 var g: E
-fn each(f: &fn()) { if let N(&mut n) = g { f()
+fn each(f: &fn()) { if let N(ref mut n) = g { f()
   n = 0x55 } }
 fn main() { g = N(1)
  each(|| { g = B(true) })
@@ -570,7 +570,7 @@ fn main() { g = N(1)
 struct T { a: u16, b: bool }
 enum E { N(T), M(u32) }
 var g: E
-fn each(f: &fn()) { if let M(&mut n) = g { f()
+fn each(f: &fn()) { if let M(ref mut n) = g { f()
   n = 0x55667788 } }
 fn main() { g = M(5)
  each(|| { g = N(T(1, true)) })
@@ -581,7 +581,7 @@ enum C { P, Q, R, T, U, V, W, X, Y, Z }
 enum E { N(u8), D(C) }
 var g: E
 fn main() { g = N(1)
- if let N(&mut n) = g { g = D(P)
+ if let N(ref mut n) = g { g = D(P)
   n = 0x55 }
  if let D(c) = g { match c { P => print("p"), Q => print("q"), R => print("r"), T => print("t"), U => print("u"), V => print("v"), W => print("w"), X => print("x"), Y => print("y"), Z => print("z") } } }
 # N1 ノードの欄のOptionの中に名前
@@ -604,7 +604,7 @@ use room
 enum E { N(u16), S([]mut u8) }
 enum T { A(E), B(u8) } new room.take
 var b: [4]u8
-fn turn(t: ref T) { if let A(&mut e) = t { e = S(&b) } }
+fn turn(t: Shared<T>) { if let A(&mut e) = t { e = S(&b) } }
 fn main() { let t = new A(N(1))
  if let A(&mut e) = t { if let N(&mut n) = e { turn(t)
    n = 0xfff0 } }
@@ -616,7 +616,7 @@ pub fn take(n: u16) -> *u8 { return &pool[0] }
 # N3 ノードの名前を持ったまま、ノードの欄を丸ごと替える
 = 65520
 use room
-enum T { A([2]u16), B(ref T), C([]mut u8) } new room.take
+enum T { A([2]u16), B(Shared<T>), C([]mut u8) } new room.take
 var b: [4]u8
 var v: []mut u16
 fn main() { var z: [2]u16
@@ -634,7 +634,7 @@ pub fn take(n: u16) -> *u8 { return &pool[0] }
 = 
 use room
 enum T { A(u16), C([]mut u8) } new room.take
-struct K { t: ref T } new room.take
+struct K { t: Shared<T> } new room.take
 var b: [4]u8
 fn main() { var t = new A(1)
  if let A(&mut n) = t { let old = replace(t, new C(&b))

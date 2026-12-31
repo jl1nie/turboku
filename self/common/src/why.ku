@@ -308,7 +308,7 @@ pub let texts: [156]*u8 = [
     "pointers convert to and from usize only",
     "starts as zeros, which would make a value with an owner out of nothing; use an Option, which starts as None",
     "a block with statements in it is no part of an expression; take its value with let on the line before",
-    "& in a pattern would take a copy of what a pointer leads to, as in Rust; to have the name stand for what is there, write ref or ref mut",
+    "expected ref or ref mut: & in a pattern would take a copy of what a pointer leads to, as in Rust",
     "this is only read: write & and the variable",
     "this may be changed: write &mut and the variable",
     "let _ = lets go of what a call gives, not of a variable; call the function that takes it, like close(f)",

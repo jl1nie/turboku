@@ -17,6 +17,7 @@ pub struct Chain {
     loop_: Shared<fr.Loop>
     level: Option<Shared<Level>>
     open: bool
+    reads: bool                 // what its pointers lead to
     many: u8                    // sources
     later: make.List            // goes along the links, behind the turn
     item: Shared<fr.Node>                 // a value, or a MAKE of two

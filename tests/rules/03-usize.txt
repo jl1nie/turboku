@@ -4,7 +4,7 @@ fn f(n: usize) -> usize { return n + 1 }
 fn main() {
     let a: usize = 5
     let b = f(a) * 2
-    print("{b} {usize(3) + a} {b:x} {a - 6} {sizeof(usize)}")
+    print("{b} {usize(3) + a} {b:X} {a - 6} {sizeof(usize)}")
 }
 = 40001 2 1
 let a: usize = 40000

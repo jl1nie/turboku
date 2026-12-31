@@ -414,8 +414,8 @@ impl Names2<'_> {
                     None => if self.own.contains_key(name.as_str()) { *name = self.full(name) },
                 }
                 for p in parts {
-                    if let EK::Name(n) = &p.k {
-                        self.declare(&n.clone())
+                    if let Some((n, ..)) = p.named() {
+                        self.declare(n)
                     }
                 }
             }

@@ -5,7 +5,14 @@ var h: u8 = 12
 var i: u8 = 12
 var w: u32 = 70000
 const K: u8 = 40 + 2
-fn main() { print("{g:5}|{h:02x}|{i:x}|{w:8}|{K:x}") }
+fn main() { print("{g:5}|{h:02X}|{i:X}|{w:8}|{K:X}") }
 =  3   4
 var p: (u8, u16) = (3, 4)
 fn main() { print("{p.0:2}{p.1:4}") }
+# 24.2 16進は、x なら小文字、X なら大文字
+= 2a 2A 00ff 00FF ABCDEF01 abcdef01 7 7
+let n: u8 = 42
+let k: u8 = 255
+let w: u32 = 0xABCDEF01
+let m: u16 = 7
+print("{n:x} {n:X} {k:04x} {k:04X} {w:X} {w:x} {m:x} {m:X}")

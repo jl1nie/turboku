@@ -19,14 +19,14 @@ fn main() { print("{f(a[1..1])}") }
 = index out of range at $ [255]
 fn main() {
     var a: [4]u8
-    let p = &a
+    let p = &mut a
     let n: u8 = 9
     p[n] = 1
 }
 = 1 5
 fn main() {
     var a: [4]u8
-    let p = &a
+    let p = &mut a
     let n: u8 = 3
     p[n] = 1
     var l: [..4]u8

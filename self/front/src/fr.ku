@@ -158,7 +158,7 @@ pub fn bytes(op: u8) -> usize {
     if op < ELEM { return 6 + usize(op == CONST) }
     if op == ELEM || op >= IF && op <= UNTIL { return 10 + usize(op == LOOP) }
     if op == INIT || op == APART { return 9 }
-    if op == CHAIN { return 26 }
+    if op == CHAIN { return 27 }
     return 6 + usize(op == SET || op == MATCH) * 2
 }
 pub fn one(op: u8, ty: u8, a: Shared<Node>) -> Shared<Node> {

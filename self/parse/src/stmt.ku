@@ -126,7 +126,9 @@ fn binding(l: &mut make.List) {
             let e = expr.expr()
             make.firm(e)
             if named == token.NONE && make.is_place(e) && sy.has_owner(e.ty) { spot.bad(why.LET_GOES) }
-            if e.op == fr.ADDR && e.val == 1 && !spot.trusted() { reads = fr.VREAD }
+            if e.op == fr.ADDR {
+                if e.val == 2 { make.writable(e.a) } else if e.val != 0 && !spot.trusted() { reads = fr.VREAD }
+            }
             value = Some(make.leads_to(e))
             t = sy.plain(e.ty)
             if t == sy.VOID { spot.bad(why.THIS_GIVES_NOTHING) }
@@ -300,7 +302,7 @@ fn for_(l: &mut make.List) {
         // The elements themselves.
         let a = expr.unary()
         if make.kind(a) == sy.STRUCT { spot.bad(why.THIS_GIVES_ITS) }
-        if how == sy.WRITE { expr.changes(a) }
+        if how == sy.WRITE { ops.changes(a) }
         lex.want(token.IN)
         let p = chain.walk(lex.id(), chain.slice_of(a, &mut l), r, &mut l)
         if how == sy.READ { fr.as_var(p.a).flags |= fr.VREAD }

@@ -331,6 +331,8 @@ fn later(a: Shared<fr.Node>, end: Shared<fr.Node>, i: Shared<fr.Node>, l: &mut m
 pub fn through(n: Shared<fr.Node>) {
     if sy.n(make.typed(n)) != 1 && n.op != fr.PAIR && (n.op != fr.DO || fr.as_do(n).b.op != fr.PAIR) { spot.bad(why.THIS_IS_ONLY) }
 }
+// The elements of it are gone over with `&mut`.
+pub fn changes(e: Shared<fr.Node>) { if make.kind(e) == sy.SLICE { through(e) } else { make.writable(e) } }
 // `n` where a `want` belongs: texts and arrays become slices, arrays pointers.
 pub fn fit(n: Shared<fr.Node>, want: u8) -> Shared<fr.Node> {
     mem.deep()
