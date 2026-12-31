@@ -988,7 +988,11 @@ impl Ck<'_, '_> {
             if !again || head.v == start.v {
                 break;
             }
-            self.acts.remove(&before);
+            // What the first time has found out is found again, but what was there before it stays.
+            self.after.clear();
+            if let Some(a) = self.acts.get_mut(&before) {
+                a.retain(|a| !matches!(a, Act::Flag(..)))
+            }
         }
         Ok(())
     }

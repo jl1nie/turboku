@@ -41,11 +41,12 @@ fn act(p: u16, how: u8, v: u16, turns: u16) {
     mem.room()
     room.acts(count)[count - 1] = room.Act(p, turns, u8(v), how)
 }
-fn clear(p: u16) {
+// Of one kind there, or of all with 0.
+fn clear(p: u16, how: u8) {
     let a = room.acts(count)
     var k: u16 = 0
     for i in 0..count {
-        if a[i].point != p {
+        if a[i].point != p || how != 0 && a[i].how != how {
             a[k] = a[i]
             k += 1
         }
@@ -274,7 +275,7 @@ fn turns_(zero: bool, closure: bool) {
             // A value that a turn leaves behind is there for the next.
             if zero && room.of(ends, 0) == 0 { held(out, v, end_) }
         }
-        clear(AFTER)
+        clear(AFTER, 0)
         if room.of(out, 0) == 0 { ended(out, there, before) }
         merge(exits)
         if room.of(ends, 0) == 0 { for j in 0..there { held(first, there_is(j), room.of(ends, there_is(j))) } }
@@ -282,7 +283,9 @@ fn turns_(zero: bool, closure: bool) {
         lives = there
         if !more || room.same(first, start) { break }
         more = false
-        clear(before)
+        // What the first time has found out is found again, but what was there before it stays.
+        clear(AFTER, 0)
+        clear(before, FLAG)
     }
     exits = e
     back = b
@@ -434,7 +437,7 @@ fn list() {
             event.LINE => line = word()
             event.POINT => {
                 point = word()
-                clear(point)
+                clear(point, 0)
                 for a in &room.acts(count) { if a.point == AFTER { a.point = point } }
             }
             event.IF | event.MATCH => arms(k)

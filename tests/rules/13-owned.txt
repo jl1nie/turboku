@@ -586,3 +586,81 @@ fn main() {
     if let Some(x) = Some(D(1, F(2))) { let D(k, _) = x }
     print("x")
 }
+# 13.9 ループの中で渡して break で抜けた値は、もう片づけない。前のループの後に片づける物は残る
+= d1 x1
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ print("d{n} ") }
+var nx: u8
+fn mk() -> F { nx += 1
+ return F(nx) }
+fn eat(x: Option<F>) { }
+fn go() { var v: Option<F> = None
+ for i in 0..3 { eat(v)
+  if i == 1 { break }
+  v = Some(mk()) } }
+fn main() { go()
+ print("x{nx}") }
+= d1 d2 x2
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ print("d{n} ") }
+var nx: u8
+fn mk() -> F { nx += 1
+ return F(nx) }
+fn yes() -> bool { return nx == 2 }
+fn go() { var v: Option<F> = None
+ for i in 0..5 { if let Some(x) = v && yes() { break }
+  v = Some(mk()) } }
+fn main() { go()
+ print("x{nx}") }
+= d1 x1
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ print("d{n} ") }
+var nx: u8
+fn mk() -> F { nx += 1
+ return F(nx) }
+fn eat(x: Option<F>) { }
+fn go() { var v: Option<F> = None
+ var i: u8 = 0
+ while i != 5 { i += 1
+  eat(v)
+  if i == 2 { break }
+  v = Some(mk()) } }
+fn main() { go()
+ print("x{nx}") }
+= d1 d2 x2
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ print("d{n} ") }
+var nx: u8
+fn mk() -> F { nx += 1
+ return F(nx) }
+fn eat(x: Option<F>) { }
+fn go() { var w: Option<F> = Some(mk())
+ var v: Option<F> = None
+ for i in 0..3 { if i == 7 { eat(w)
+   break } }
+ for i in 0..3 { eat(v)
+  if i == 1 { break }
+  v = Some(mk()) } }
+fn main() { go()
+ print("x{nx}") }
+= d1 d2 d3 d4 d5 x5
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ print("d{n} ") }
+var nx: u8
+fn mk() -> F { nx += 1
+ return F(nx) }
+fn eat(x: Option<F>) { }
+fn go() { var v: Option<F> = None
+ for k in 0..3 { for i in 0..3 { eat(v)
+   v = Some(mk())
+   if i == 1 { break } }
+  eat(v)
+  if k == 1 { break }
+  v = Some(mk()) } }
+fn main() { go()
+ print("x{nx}") }
