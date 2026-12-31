@@ -759,7 +759,7 @@ fn stays(f: ref event.Fun, at: u16, l: &event.Loan, views: bool, to: Option<ref 
     var out = false
     if let Some(w) = to { out = w.of != f }
     match l.of {
-        Local(v) => if out { wrong(OUT, at, &l) } else if v.of == f || to == None { wrong(KEPT, at, &l) }
+        Local(_) => wrong(if out { OUT } else { KEPT }, at, &l)
         Behind(v) => {
             // A copy of something: where that leads is said by what else it has.
             if f.trusted || v.no == 0 && v.of == f { return }

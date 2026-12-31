@@ -30,7 +30,7 @@ pub const OWN: u8 = 1           // the function n drops it and gives a ty
 pub const ARR: u8 = 9           // n of ty, each with that size
 pub const TUPLE: u8 = 11        // parts, or a struct
 pub const STRUCT: u8 = 12
-pub const ENUM: u8 = 13         // the variants are the next ones, with their parts
+pub const ENUM: u8 = 13         // the variants are the next ones, with their parts; their kind is 1 while one may be there, see moves.ku
 pub var real: [32]u8
 pub var shape: [32]Option<ref Shape>
 pub var kinds: u8

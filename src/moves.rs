@@ -248,6 +248,11 @@ impl Prepare<'_, '_> {
                 for (tags, binds, b) in &mut arms {
                     seen.extend(tags.iter().map(|t| *t as usize));
                     if binds.iter().any(|b| self.is_own(&self.f.vars[b.0].ty)) {
+                        // They are dropped where the arm begins, whichever variant it is.
+                        let rest = |t: &i64| all[*t as usize].iter().enumerate().filter(|(n, t)| self.is_own(t) && !binds.iter().any(|b| b.1 == *n)).map(|(n, t)| (n, t.clone())).collect::<Vec<_>>();
+                        if tags.iter().any(|t| rest(t) != rest(&tags[0])) {
+                            return err(self.f.vars[binds[0].0].line, "what has an owner and no name here is not the same in all alternatives; write an arm for each");
+                        }
                         self.rest(&all[tags[0] as usize], binds, e.line, b)
                     } else {
                         left |= tags.iter().any(|t| all[*t as usize].iter().any(|t| self.is_own(t)))
