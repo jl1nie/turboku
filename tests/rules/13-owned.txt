@@ -664,3 +664,36 @@ fn go() { var v: Option<F> = None
   v = Some(mk()) } }
 fn main() { go()
  print("x{nx}") }
+# 13.9 名前を付けた & を通して入れた値も、終わりで片づける
+= d1 x
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("d{n} ")
+}
+enum E { B(u16, u16), A(F) }
+fn go() {
+    var v: Option<E> = Some(B(1, 2))
+    match v { None => {}
+        Some(&mut x) => replace(x, A(F(1)))
+    }
+}
+fn main() { go()
+    print("x")
+}
+= d1 x
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+    print("d{n} ")
+}
+enum E { B(u16, u16), A(F) }
+fn run(f: &fn()) { f() }
+fn go() {
+    var v: E = A(F(1))
+    v = B(1, 2)
+    run(|| { for i in 0..2 { match v { A(&mut x) => {}
+        _ => {}
+    } } })
+}
+fn main() { go()
+    print("x")
+}

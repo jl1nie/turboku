@@ -466,7 +466,7 @@ fn uses(e: ref fr.Node, take: bool, maybe: bool, later: bool) {
     }
 }
 // If there was nothing in it, there may be something now.
-fn fills(p: ref fr.Node) { if whole(p) && sy.has_owner(p.ty) { note(event.FILLS, in_(p)) } }
+fn fills(p: ref fr.Node) { if in_(p) != 0 && sy.has_owner(p.ty) { note(event.FILLS, in_(p)) } }
 fn closures(k: u16) {
     for c in funs.follow(|c| c.next) {
         if c.number == k {
