@@ -113,7 +113,7 @@ match os.open("data", os.READ) {
 | `chmod(name, mode)` `mkdir(name, mode)` | Change permissions (`0x1ed` for a program), make a folder (usually `0x1ff`) |
 | `readdir(&d, &mut name)` | Open a folder with `open` and take out the names in it one at a time. `Result<[]u8, u8>`; an empty name is the end |
 | `sys(call, a, b, c)` | Any call of FUZIX by its number. An `unsafe fn`: addresses are handed over as numbers |
-| `memory(leave)` | Takes all the free memory, leaving that much for the stack |
+| `memory(leave)` | Takes all the free memory, leaving that much for the stack. Nothing stops the program when the stack needs more: it writes over this memory |
 | `stdin()` `stdout()` `stderr()` | The three that are open from the start. `close` does not really close them |
 | `dup(&f)` `dup2(&f, &to)` | Hold the same file under one more number; make `to` that file |
 | `redirect(&f)` | From here on, output to the screen goes to `f`, including that of programs started. Returns the former destination as a `File`; pass that in to go back |
