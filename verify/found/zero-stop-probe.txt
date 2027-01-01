@@ -1,0 +1,23 @@
+### 乙 範囲 だれが=at 呼び出し=1と200 中身=[]u8
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let z4: [4]u8 = [1, 2, 3, 4]
+fn at(a: []u8, i: u8) { print("{a[i]} ") }
+fn tw(a: []u8, i: u8) { at(a, i) }
+fn me(a: []u8, i: u8) { if i < 1 { return }
+ print("{a[i]} ")
+ if i < 200 { me(a, i + 1) } }
+fn main() { let a = z4
+ at(a[..], 1)
+ at(a[..], 200) }

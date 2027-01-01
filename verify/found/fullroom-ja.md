@@ -30,10 +30,7 @@ STOP までの累積 2,215 例（near 576: index270–845、tab 391、fm 512、n
 
 275例目は G 行の one/two/a1/a2 を旧の junk に戻せば機械新版でも旧集計を再現する（利用者の再検査）。int は乱数を使わないため、後の引きが変わったもの。新しいダンプは修正しない。判定受理例で新旧どちらかに bad/lost が1回でもあれば停止、コンパイラ/判定の差と prior などの検査の不一致でも停止。拒絶例は bad の回数だけの差と、長さに関係なく ok/stop/changed の差を記録する。拒絶例の理由集合が違う時は同じ例を独立した旧新ダンプで96seedに再試験し、旧にある理由が新に1度も現れない時だけ停止。新版だけに新しい理由が現れる場合は記録。受理で ok 0 の件数、旧版の同件数、stop→ok/ok→stop、bad回数だけの違い、96seed再試験件数を別集計。受理/拒否双方の全比較を新条件で再開する。
 
-## 16:53 ポリシーでの停止
-
-c2_unset index457（458例目）「配列のあるenum / 数3 / 番号1 / 何も入れない / じか / 構造体の欄」。compiler と Judge とも受理、新旧とも ok 0、bad [empty] 12。診断では全seedの small false/true とも see #3 の v[0] の数読みで .empty。CODEX-ja.md の既知項目、lean/machine-gaps.txt の「スの続き」そのもの（enum Q の最初の変わり種 A([2]u8)、配列か構造体内の配列の要素が .none で始まる場合）。全長・初期値変更による回帰ではないが、16:53指示の「受理でbad/lostは必ず停止」により停止した。直していない。
-
-停止前3,433例比較：判定3,433一致、受理1,349（bad/lost 0）、拒絶2,012、no_tree 72。機械比較3,361件、194例で分布が変化。ok増53/減119、changed差40、拒絶でbad回数のみ差11、理由差の96seed再検査8（旧の理由が新版から消えた例0）。受理で新版ok0は13、旧14。新版ok0はfmの範囲・呼出し1と200／3と4・中身sliceまたは[4]u8の12例とunsetの1例（停止例は別に数えた）。ログ、正確な再開範囲は fullroom-policy-*.log/checkpoint.json。fixture と診断も別に置く。
-
-17:00の継続指示により記録済の index457 の次 index458 から再開。他群も直前の終了範囲から再開。2例通過後、c2_unset index460（461例目、同じ enum、スライスで読む、構造体の欄）が新旧とも判定受理、bad [empty] 12 で停止。これも既知の「スの続き」。他群192件、unset 2件、合計194件は判定・安全条件一致。fullroom-accepted-empty-slice.ku、fullroom-policy2-checkpoint.json とログ保存。既知例の扱いを改めて確認するまで停止。
+## 初期値の深さ（17:20 指示）
+7420004: Mean 3コピーの begin_ を zero c.D Defs.deep t に統一し、dumper.patch の6箇所を ZERO_DEPTH=60 に統一。実 compiler の回帰7本（停止2例を含む）全て、新で判定受理、12 seed ok 12/bad 0/lost 0。
+比較は停止した c2_unset index457 から再開。受理のとき新 bad/lost >0、旧 lost >0 または旧の bad 理由に empty 以外がある場合は停止する。旧だけ empty、新 bad/lost 0 は accepted_old_empty_fixed に集計し、新では通常の条件を適用する。拒否の96seed条件は維持。
+範囲の 0 ok 標本 (at / 1と200 / []u8) は全12 seedで実際に a=200、n=4 の sure=false の check で stop、残燃料2477。実行が不正なのではなく正しい範囲検査。
