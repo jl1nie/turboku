@@ -85,3 +85,5 @@ EventPutOrdinaryLive.put_ordinary_event_live は終端が .elem でない非空�
 EventPutRootSuffix.root_write_typ / put_root_suffix は実番地の way=[] の場合にも、実際の書込から AtMore と Live を返す。条件は旧値非none、NoArenaAt（whole reset が他の node を消さない）、ScalarReady、E の実際の Acts/Store/Fits、OutSafe/Aside。root_write_typ は新値の strict Fits から global の非none を導出し、Tab は nested_write_tab の一般形。これを通常 put の deref/global root 分岐に接続する。標準公理のみ。
 
 EventPutOrdinaryRoot / EventPutOrdinaryAll / EventPutOrdinaryRootLive: 普通の put の実番地が空の場合は root_write_suffix、非空なら nested_write_suffix に分ける。Judge の「whole」は裸変数のみで、global は空の way でも通常分岐であることを実際の does から証明。終端非elem の global、deref、field put を Base.step から onE まで接続した（arenaTy=false、root では NoArenaAt/ScalarReady を局所条件として残す）。標準3公理のみ。
+
+EventPutPlaceEnd.at_put_append/place_put_append: 任意の非空 suffix に対し、機械の put の more=true は prefix の全処理（any/near を含む）では false と同じである。最後の添字だけを実際の more=true で評価できる形に分解する。標準3公理のみ。
