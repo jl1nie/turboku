@@ -54,7 +54,7 @@ def make (S : World) (k : Nat) (t : Ty) (how : Make) (l : List Part) : Bool := m
   | .tup => match fields S t, element t with | some ts, _ => parts S k ts l | none, some (n, u) => l.length == n && l.all (part S k u) | none, none => false
   | .empty room slot => match listed t with
     | some (n, u) => room == n && l.all (part S k .u8) &&
-        (if l.isEmpty then S.D.numbers Defs.deep u && slot == Mean.shape S.D u && !clipped S.D Defs.deep u
+        (if l.isEmpty then S.D.numbers Defs.deep u && slot == Mean.shape S.D u
          else !S.D.numbers Defs.deep u)
     | none => false
   | .alt n => match variant S n t with | some ts => parts S k ts l | none => false

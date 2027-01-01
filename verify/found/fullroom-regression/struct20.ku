@@ -1,0 +1,6 @@
+struct P { a: [100]u8 }
+fn main() {
+ var b: [20]P
+ b[19].a[99] = 7
+ print("{b[19].a[99]}")
+}

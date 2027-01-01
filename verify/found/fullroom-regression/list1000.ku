@@ -1,0 +1,5 @@
+fn main() {
+ var b: [..1000]u8 = []
+ b.push(7)
+ print("{b[0]}")
+}

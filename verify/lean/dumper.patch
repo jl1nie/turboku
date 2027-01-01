@@ -76,8 +76,8 @@ diff -ruN ku19/src/safe/dump.rs ku21d/src/safe/dump.rs
 +use crate::sema::{Cx, FnCx, Ty, subst};
 +use std::cell::RefCell;
 +use std::fmt::Write;
-+/// So many places of a list or an array are enough to see what happens.
-+const ROOM: u32 = 64;
++/// The greatest legal array or list length.
++const ROOM: u32 = 65535;
 +thread_local! { static OUT: RefCell<Option<String>> = const { RefCell::new(None) }; }
 +pub(crate) fn all<T>(f: impl FnOnce() -> T) -> (T, String) {
 +    OUT.set(Some(String::new()));
@@ -131,7 +131,7 @@ diff -ruN ku19/src/safe/dump.rs ku21d/src/safe/dump.rs
 +/// The initial value of a global variable.
 +fn first(cx: &Cx, e: &Expr, t: &Ty) -> String {
 +    match (&e.k, t) {
-+        (EK::Str(s), _) => format!("ref 0 0 0 1 0 {} 0 0", s.len()),
++        (EK::Int(n), _) if t.int() => format!("int {n}"), (EK::Bool(b), Ty::Bool) => format!("int {}", *b as u8), (EK::Str(s), _) => format!("ref 0 0 0 1 0 {} 0 0", s.len()),
 +        (EK::List(l), Ty::Arr(n, t)) => {
 +            let mut v: Vec<String> = l.iter().map(|e| first(cx, e, t)).collect();
 +            while v.len() < *n as usize && v.len() < ROOM as usize { v.push(zero(cx, t, 4)) }

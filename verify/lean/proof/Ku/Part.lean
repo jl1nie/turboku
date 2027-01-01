@@ -242,9 +242,9 @@ theorem make_keeps {l : List Part} (hm : Mem S T st) (he : EnvT S T k ρ) (hg : 
         have h1 := hf.1; simp at h1
         have : l = [] := List.eq_nil_of_length_eq_zero (by omega)
         subst this; simp at h
-        obtain ⟨⟨hn, hz⟩, hc⟩ := h.2
+        obtain ⟨hn, hz⟩ := h.2
         rw [hz]
-        exact numerical_shape_fits Defs.deep _ hn hc
+        exact numerical_shape_fits Defs.deep _ hn
       · exact .none rfl
     · simp at h
   | alt n =>

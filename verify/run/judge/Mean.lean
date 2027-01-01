@@ -11,8 +11,6 @@ own (chapter "The address first" below); with `false` it is as trace.rs has it. 
 namespace Ku.Mean
 open Syntax (BinOp UnOp Lend)
 open Ku.Base (Do Part Make Idx Step Root View NumE Shp Val Ev Fun Prog Prim)
-/-- So many places of an array or a list are enough to see what happens. -/
-def ROOM := 64
 /-! ## Places with their types -/
 structure Pl where
   root : Root
@@ -90,7 +88,7 @@ instance : Inhabited NumE := ⟨.any⟩
 /-! ## Values of a type -/
 def shapeAt (D : Defs) : Nat → Ty → Shp
   | 0, _ => .num
-  | d + 1, .arr n t => (List.replicate (min n ROOM) (shapeAt D d t)).foldr .cons .nil
+  | d + 1, .arr n t => (List.replicate n (shapeAt D d t)).foldr .cons .nil
   | d + 1, .struct i a => ((D.fields i a).map (shapeAt D d)).foldr .cons .nil
   | _, _ => .num
 def shape (D : Defs) (t : Ty) : Shp := shapeAt D Defs.deep t
@@ -102,8 +100,8 @@ partial def raw (D : Defs) (of t : Ty) : Option Shp :=
 def zero (D : Defs) : Nat → Ty → Val
   | 0, _ => .none
   | d + 1, t => match t with
-    | .arr n t => .tup (List.replicate (min n ROOM) (zero D d t))
-    | .list n t => .list (List.replicate (min n ROOM) (if D.numbers Defs.deep t then zero D d t else .none)) 0
+    | .arr n t => .tup (List.replicate n (zero D d t))
+    | .list n t => .list (List.replicate n (if D.numbers Defs.deep t then zero D d t else .none)) 0
     | .slice .. => .ref 0 [] false (some (0, 0)) 0 false
     | .struct i a => .tup ((D.fields i a).map (zero D d))
     | .enum i a => .alt 0 (((D.variants i a).headD []).map (zero D d))
@@ -263,7 +261,7 @@ def define (v : Nat) (x : Value) (num? : Option NumE := .none) : M Unit := do
   match x with
   | (.text n, []) => does (.def_ v .same [.text n])
   | (.int n, []) => does (.def_ v .same [.num (.lit n)])
-  | (.empty, []) => does (.def_ v (.empty (match t with | .list n _ => min n ROOM | _ => 0)) [])
+  | (.empty, []) => does (.def_ v (.empty (match t with | .list n _ => n | _ => 0)) [])
   | (.bare n, [b]) => do does (.def_ v (.bare n) [← bit b .void])
   | (.wrap n, [b]) => do does (.def_ v (.wrap n) [← bit b .void])
   | (.make k, l) => do
@@ -328,9 +326,8 @@ def when (c_ : TE) (end_ : List Nat) (a b : Nat) : M Unit := do
     pick w fun to => if to.length = 2 && to.contains a && to.contains b then some ([a, b], .when l all n) else none
 /-! ## Expressions -/
 def TE.isPlace (e : TE) : Bool := match e.k with | .local _ | .global _ | .deref _ | .index .. | .field .. => true | _ => false
-partial def idx (t : Ty) (i : TE) : Idx :=
-  let long : Bool := match t with | .arr n _ | .list n _ => decide (n > ROOM) | _ => false
-  if behind i then .last else if long then .any else go i
+partial def idx (_t : Ty) (i : TE) : Idx :=
+  if behind i then .last else go i
 where
   behind (i : TE) : Bool := match i.k with
     | .field a 0 => (match a.ty with | .list .. => true | _ => false)
@@ -760,10 +757,12 @@ initialized prefix, recursively fixing nested lists, and materialize the
 unused numeric storage using the declared element type. -/
 def globalSlots (D : Defs) : Nat → Ty → Val → Val
   | 0, _, v => v
-  | d + 1, .list _ t, .list l n =>
-    .list (l.zipIdx.map fun (v,i) => if i < n then globalSlots D d t v
-      else if D.numbers Defs.deep t then zero D d t else .none) n
-  | d + 1, .arr _ t, .tup l => .tup (l.map (globalSlots D d t))
+  | d + 1, .list r t, .list l n =>
+    let blank := if D.numbers Defs.deep t then zero D d t else .none
+    .list ((l.zipIdx.map fun (v,i) => if i < n then globalSlots D d t v else blank) ++
+      List.replicate (r - l.length) blank) n
+  | d + 1, .arr n t, .tup l =>
+    .tup (l.map (globalSlots D d t) ++ List.replicate (n - l.length) (zero D d t))
   | d + 1, .struct i a, .tup l =>
     let ts := D.fields i a
     if l.length != ts.length then .tup l

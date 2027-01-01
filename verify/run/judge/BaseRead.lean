@@ -5,14 +5,18 @@ abbrev R := StateM (List String)
 def tok : R String := fun l => match l with | t :: r => (t, r) | [] => ("", [])
 def nat : R Nat := do return (← tok).toNat!
 def fid (names : List String) (s : String) : Nat := (names.findIdx? (· == s)).getD names.length
-partial def times (n : Nat) (r : R α) : R (List α) := if n = 0 then return [] else do let a ← r; return a :: (← times (n - 1) r)
+/-- Read long aggregates without a recursive continuation for each element. -/
+def times (n : Nat) (r : R α) : R (List α) := do
+  let mut acc := []
+  for _ in [:n] do acc := (← r) :: acc
+  return acc.reverse
 def many (r : R α) : R (List α) := do times (← nat) r
 variable (names : List String)
 instance : Inhabited Shp := ⟨.num⟩
 partial def rShp : R Shp := do match ← tok with | "num" => return .num | "nil" => return .nil | _ => return .cons (← rShp) (← rShp)
 def rSel : R Sel := do match ← tok with | "part" => return .part (← nat) | "idx" => return .idx (← nat) | _ => return .in_ (← nat) (← nat) .none
 partial def rVal : R Val := do match ← tok with
-  | "int" => return .int (← nat)
+  | "int" => return .int (← tok).toInt!
   | "junk" => return .junk
   | "tup" => return .tup (← many rVal)
   | "list" => return .list (← many rVal) (← nat)
@@ -99,8 +103,8 @@ def rand (s : Nat) : Nat := (s * 1103515245 + 12345) % 2147483648
 def coins : Nat → Nat → List Nat | 0, _ => [] | n+1, s => let s := rand s; (s / 65536) % 60 :: coins n s
 /-- Small ones, so that a number that nobody knows is often one that fits. -/
 def few : Nat → Nat → List Nat | 0, _ => [] | n+1, s => let s := rand s; [0, 2, 4, 1, 2, 0, 3, 1].getD ((s / 65536) % 8) 0 :: few n s
-def Case.runs (c : Case) (seeds steps : Nat) (small : Bool := false) : String :=
-  let rs := (List.range seeds).map fun s => c.pr.go steps c.main ((if s % 2 = 0 then coins else few) 400 (s * 7919 + 1)) (small || s % 2 = 1)
+def Case.runs (c : Case) (seeds steps : Nat) : String :=
+  let rs := (List.range seeds).map fun s => c.pr.go steps c.main ((if s % 2 = 0 then coins else few) 400 (s * 7919 + 1))
   let bad := rs.filterMap fun | .bad w => some (reprStr w |>.replace "Ku.Base.Why." "") | _ => .none
   let ok := (rs.filter fun | .ok _ => true | _ => false).length
   let lo := (rs.filter fun | .ok (_, st) => st.lost | _ => false).length

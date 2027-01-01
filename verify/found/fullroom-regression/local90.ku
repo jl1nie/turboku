@@ -1,0 +1,6 @@
+fn main() {
+ var b: [90]u8
+ b[89] = 7
+ for p in &mut b { p.* = 201 }
+ print("{b[89]}")
+}

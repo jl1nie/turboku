@@ -13,17 +13,15 @@ def runT (pr : Prog) : Nat → Rest
     | .ev k i _ => if tick k i = 0 then .stop else step pr (runT pr n) n j st
     | _ => step pr (runT pr n) n j st
 end Ku.Base
-def Ku.Loaded.ready (p : Loaded) (r : Said) : Base.Prog × Nat × Bool :=
+def Ku.Loaded.ready (p : Loaded) (r : Said) : Base.Prog × Nat :=
   let q := p.case
   let globs := q.pr.globs.zipIdx.map fun (v,i) => if i = 0 then v else Mean.globalSlots p.D Defs.deep ((p.D.globals.getD (i-1) default).ty) v
   let funs := p.fs.toList.zipIdx.map fun (f, k) =>
     let was := q.pr.funs.getD k { params := f.params, evs := [] }
     let gone := r.gone.getD k #[]
     { was with evs := (f.evs.mapIdx fun i e => ({ what := Mean.machineWhat p.D f.types e.what, to := e.to, by_ := e.by_, gone := gone.getD i [] } : Base.Ev)).toList }
-  let long (t : Ty) : Bool := p.D.some_ (fun | .arr n _ | .list n _ => n > Mean.ROOM | _ => false) Defs.deep t
-  let small := p.D.globals.any (fun g => long g.ty) || p.fs.any fun f => f.types.any long
   let mains := (p.fs.findIdx? (·.name.startsWith "t_")).getD 0
-  ({ q.pr with funs, globs }, (q.fnames.findIdx? (· == "main")).getD mains, small)
+  ({ q.pr with funs, globs }, (q.fnames.findIdx? (· == "main")).getD mains)
 /-- The events that a way leads to. -/
 partial def ways (f : Base.Fun) (todo : List Nat) (seen : Array Bool) : Array Bool := match todo with
   | [] => seen
@@ -38,12 +36,12 @@ def main (a : List String) : IO Unit := do
       if !p.fs.any (fun f => f.name == "main") || p.fs.any (fun f => f.name == "main" && f.evs.isEmpty) then IO.println s!"{p.name}\tno tree"; continue
       let r := solve p.D p.fs p.code p.globs {}
       if !(p.fs.zip r.errs).all (·.2.isEmpty) then IO.println s!"{p.name}\trefused"; continue
-      let (pr, main_, small) := p.ready r
+      let (pr, main_) := p.ready r
       let mut all : Array (Nat × Nat) := #[]; let mut ok := 0; let mut bad := 0; let mut ch := 0; let mut ends : List String := []
       for s in List.range seeds do
         seenRef.set #[]
         let orc := (if s % 2 = 0 then Base.coins else Base.few) 400 (s * 7919 + 1)
-        let g := Base.runT pr steps (Base.Todo.call main_ [] []) { objs := pr.globs.map fun v => { val := v }, orc := orc, small := small || s % 2 = 1 }
+        let g := Base.runT pr steps (Base.Todo.call main_ [] []) { objs := pr.globs.map fun v => { val := v }, orc := orc }
         let (o, b, c) := match g with | .ok (_, st) => (1, 0, if st.changed then 1 else 0) | .bad _ => (0, 1, 0) | .stop => (0, 0, 0)
         ok := ok + o; bad := bad + b; ch := ch + c
         let seen ← seenRef.get

@@ -17,4 +17,4 @@ def main (a : List String) : IO Unit := do
   let idx := ((p.D.globals.findIdx? (·.name == "g")).getD p.D.globals.size) + 1
   IO.println s!"g = {reprStr (globs.getD idx .none)}"
   if reprStr (globs.getD idx .none) != reprStr (Val.list [.tup [.junk,.junk],.tup [.junk,.junk]] 0) then throw (IO.userError "g shape")
-  IO.println (Case.runs {q with pr := {q.pr with funs, globs}, main := main_} 10 2500 false)
+  IO.println (Case.runs {q with pr := {q.pr with funs, globs}, main := main_} 10 2500)

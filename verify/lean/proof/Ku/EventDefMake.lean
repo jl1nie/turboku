@@ -8,11 +8,9 @@ theorem same_built {g : Call} {ρ : Env} {st : St} {v : Val} {t : Ty} {G : Judge
     Fits g.S false g.T v t ∧ Said g ρ st v t (mergedGot [G] all).v ∧ (mergedGot [G] all).v.has = .full := by
   exact carry v t G.v (by simp [linked])
 
-/-- For clipped arrays, the model's shape may be shorter than its type.
-The executable clipped check is the bounded-model side condition for Fits. -/
+/-- Empty numeric storage has precisely the element type's shape. -/
 def EmptyRoomRule (S : World) (u : Ty) (slot : Shp) (vs : List Val) : Prop :=
-  (vs = [] → S.D.numbers Defs.deep u = true ∧ slot = Mean.shape S.D u ∧
-    clipped S.D Defs.deep u = false) ∧
+  (vs = [] → S.D.numbers Defs.deep u = true ∧ slot = Mean.shape S.D u) ∧
   (vs ≠ [] → S.D.numbers Defs.deep u = false)
 
 theorem empty_list_strict {g : Call} {u : Ty} {slot : Shp} {vs : List Val} {n : Nat}
@@ -26,9 +24,9 @@ theorem empty_list_strict {g : Call} {u : Ty} {slot : Shp} {vs : List Val} {n : 
   · subst vs
     simp at eq
     subst v
-    obtain ⟨hn, hz, hc⟩ := h.1 rfl
+    obtain ⟨hn, hz⟩ := h.1 rfl
     rw [hz]
-    exact numerical_shape_fits Defs.deep _ hn hc
+    exact numerical_shape_fits Defs.deep _ hn
   · have hf : vs.isEmpty = false := by cases vs <;> simp_all
     simp [hf] at eq
     subst v

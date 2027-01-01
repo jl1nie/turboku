@@ -45,9 +45,6 @@ def Loaded.runs (p : Loaded) (r : Said) (seeds steps : Nat) : String :=
     let was := q.pr.funs.getD k { params := f.params, evs := [] }
     let gone := r.gone.getD k #[]
     { was with evs := (f.evs.mapIdx fun i e => ({ what := Mean.machineWhat p.D f.types e.what, to := e.to, by_ := e.by_, gone := gone.getD i [] } : Base.Ev)).toList }
-  -- Whether there is an array longer than what is kept of one.
-  let long (t : Ty) : Bool := p.D.some_ (fun | .arr n _ | .list n _ => n > Mean.ROOM | _ => false) Defs.deep t
-  let small := p.D.globals.any (fun g => long g.ty) || p.fs.any fun f => f.types.any long
   let mains := (p.fs.findIdx? (·.name.startsWith "t_")).getD 0
-  Base.Case.runs { q with pr := { q.pr with funs, globs }, main := (p.fs.findIdx? (·.name == "main")).getD mains } seeds steps small
+  Base.Case.runs { q with pr := { q.pr with funs, globs }, main := (p.fs.findIdx? (·.name == "main")).getD mains } seeds steps
 end Ku

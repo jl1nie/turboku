@@ -1,0 +1,12 @@
+global60000: judge=true
+global length=60000; last=Ku.Base.Val.junk
+global60000	=	ok 10 stop 0 changed 0 lost 0 bad [] 0
+initial70: judge=true
+global length=70; last=Ku.Base.Val.int 70
+initial70	=	ok 10 stop 0 changed 0 lost 0 bad [] 0
+list1000: judge=true
+list1000	=	ok 8 stop 2 changed 0 lost 0 bad [] 0
+local90: judge=true
+local90	=	ok 10 stop 0 changed 0 lost 0 bad [] 0
+struct20: judge=true
+struct20	=	ok 10 stop 0 changed 0 lost 0 bad [] 0
