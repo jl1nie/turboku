@@ -428,3 +428,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 23:23: 深いlook修正版再比較 27732例、新受理12924、拒否13770、木なし1038、bad/lost=0/0、判定差0、受理ok0=204。比較継続。追加証明込み338依存ファイルの再audit成功、deep_noviewおよびaround追加後は個別コンパイル済み。
 
 23:25: EventPastDeepClosure。bounded onward が成功した時、初期ローン全てを含み、実nextの閉包になることを証明。DeepLoc（初期ローンと実VFの変数ローンからの帰納的到達）全てが実deepの返す列に入り、各varはfull、各非varは実訪問ループによってSeenとPastRecordedを得る。従来の単に訪問列の各要素を仮定する補題を到達閉包に接続した。Gの実out変換とaheadAllの実Firm到達との対応は残る。標準3公理のみ。
+
+23:27: EventPastDeepClosureの追加で実inLocが返すローン列をFact/contextの関数deepStartLoansとして等式化し、実deepTailのforInを全起点のdeepOneへ等式化。任意の実起点ローンからDeepLocで到達するvarはfull、非varはSeen/PastRecordedという事実を**deepTail全体**から出す。aheadAll後にも保存。実機のout/firm到達の対応はG/Eの残り。標準3公理のみ。

@@ -75,6 +75,97 @@ theorem tri_deep_closed_recorded {c : Cx} {f : Fact} {ls : List Loan} :
   exact tri_pull (p := p) combined fun h => combined.post fun r' w h' =>
     ⟨h'.1,fun x hx => (h.2 x (h.1 _ hx)).1,fun l hl hn => h'.2 l (h.1 _ hl) hn⟩
 
+/-- Exact loan list returned by the first actual inLoc read. Summary
+updates may vary, but this list depends only on the fixed Fact/context. -/
+def deepStartLoans (c : Cx) (f : Fact) (l : Loc) : List Loan := match l with
+  | .var x => (f.vs.getD x {}).loans
+  | .glob g => (c.t.globs.getD g {}).loans.map ({ · with far := true })
+  | .out x d => ((f.outs.filter (·.1 == l)).map (·.2)).foldl (fun l v => un l v.loans) [loan (.out x (min (d+1) 3)) true]
+  | .node => c.t.nodes.loans.map ({ · with far := true })
+  | .text => []
+  | .raw => [loan .raw true]
+
+theorem tri_inLoc_startLoans {c : Cx} {f : Fact} {l : Loc} :
+    Tri c (fun w => w.f = f) (inLoc l) fun r w => w.f = f ∧ r.1 = deepStartLoans c f l := by
+  unfold inLoc
+  refine by_seq (tri_touch' (· = f)) fun _ => ?_
+  refine by_seq ((tri_looks_recorded (c := c) (f := f) (l := l)).post fun _ _ h => h.1) fun _ => ?_
+  cases l with
+  | var x =>
+    exact by_seq (tri_usable.post fun _ _ h => h.1) fun _ => by_vf fun _ => tri_pure fun _ h => ⟨h.2,by rw [h.1,h.2]; rfl⟩
+  | glob g => exact by_read (tri_pure fun _ h => ⟨h,rfl⟩)
+  | node => exact by_read (tri_pure fun _ h => ⟨h,rfl⟩)
+  | text => exact tri_pure fun _ h => ⟨h,rfl⟩
+  | raw => exact tri_pure fun _ h => ⟨h,rfl⟩
+  | out x d =>
+    refine by_get fun k0 => ?_
+    refine by_seq ((tri_forM (Z := fun _ => True) fun a _ => ?_).post fun _ _ h => h.1) fun _ => ?_
+    · split
+      · exact tri_err
+      · exact tri_pure fun _ h => ⟨h,trivial⟩
+    · refine by_behind (tri_pure fun w h => ⟨h.2,?_⟩)
+      have e : k0.f = f := by rw [← h.1]; exact h.2
+      rw [e]; rfl
+
+-- The complete deep visitation of one origin, using the actual loan list.
+def deepOne (r : Found) (a : Loan) : J Unit := do
+  if ← ofD fun D => views D r.ty then
+    let (l,_) ← inLoc a.loc
+    let ls ← deep l
+    for l in ls do match l with | .var _ => pure () | _ => touch l; looks l
+    if ← ofD fun D => onwards D r.ty then discard <| aheadAll (← places) l
+
+def DeepRecorded (c : Cx) (f : Fact) (r : Found) (a : Loan) : Prop :=
+  views c.D r.ty = true →
+    (∀ x, DeepLoc f (deepStartLoans c f a.loc) (.var x) → (f.vs.getD x {}).has = .full) ∧
+    ∀ l, DeepLoc f (deepStartLoans c f a.loc) l → (∀ x, l ≠ .var x) → Seen c l ∧ PastRecorded c f l
+
+theorem tri_deepOne_recorded {c : Cx} {f : Fact} {r : Found} {a : Loan} :
+    Tri c (fun w => w.f = f) (deepOne r a) fun _ w => w.f = f ∧ DeepRecorded c f r a := by
+  unfold deepOne
+  refine by_look' (views c.D r.ty) (fun _ => rfl) ?_
+  refine tri_ite (fun hv => ?_) (fun hn => tri_pure fun _ h => ⟨h,fun h => (hn h).elim⟩)
+  refine tri_bind tri_inLoc_startLoans fun pair => ?_
+  obtain ⟨lo,codes⟩ := pair
+  have tail : Tri c (fun w => w.f = f)
+      (do if ← ofD fun D => onwards D r.ty then discard <| aheadAll (← places) lo : J Unit)
+      fun _ w => w.f = f := by
+    refine by_look' (onwards c.D r.ty) (fun _ => rfl) ?_
+    refine tri_ite (fun _ => ?_) (fun _ => tri_pure fun _ h => h)
+    refine tri_bind (show Tri c (fun w => w.f = f) places (fun _ w => w.f = f) from ⟨fun _ h => h,fun _ h _ => h⟩) fun n => ?_
+    exact by_seq tri_aheadAll_f fun _ => tri_pure fun _ h => h
+  let V : Prop := (∀ x, DeepLoc f lo (.var x) → (f.vs.getD x {}).has = .full) ∧
+    ∀ l, DeepLoc f lo l → (∀ x, l ≠ .var x) → Seen c l ∧ PastRecorded c f l
+  have both : Tri c (fun w => w.f = f) (deepAndVisit lo >>= fun _ => (do if ← ofD fun D => onwards D r.ty then discard <| aheadAll (← places) lo))
+      fun _ w => w.f = f ∧ V := by
+    refine tri_bind tri_deep_closed_recorded fun _ => ?_
+    exact tri_pull (p := V) tail fun h => tail.post fun _ _ hw => ⟨hw,h⟩
+  have full : Tri c (fun w => w.f = f) (deepAndVisit lo >>= fun _ => (do if ← ofD fun D => onwards D r.ty then discard <| aheadAll (← places) lo))
+      fun _ w => w.f = f ∧ V := both
+  have final : Tri c (fun w => w.f = f ∧ lo = deepStartLoans c f a.loc)
+      (deepAndVisit lo >>= fun _ => (do if ← ofD fun D => onwards D r.ty then discard <| aheadAll (← places) lo))
+      fun _ w => w.f = f ∧ DeepRecorded c f r a :=
+    tri_pull (p := lo = deepStartLoans c f a.loc) full fun eq => full.post fun _ w h =>
+    ⟨h.1,fun _ => by unfold V at h; rw [eq] at h; exact h.2⟩
+  simpa only [deepAndVisit,bind_assoc,pure_bind] using final
+
+theorem bind_ite_deep {α β : Type} {p : Prop} [Decidable p] (a b : J α) (k : α → J β) :
+    ((if p then a else b) >>= k) = (if p then a >>= k else b >>= k) := by split <;> rfl
+
+theorem deepTail_forM (r : Found) : deepTail r = r.at_.forM (deepOne r) := by
+  rw [← forIn_unit_event]
+  unfold deepTail deepOne
+  simp only [bind_assoc,bind_ite_deep,pure_bind] <;> rfl
+
+theorem tri_deepTail_recorded {c : Cx} {f : Fact} {r : Found} :
+    Tri c (fun w => w.f = f) (deepTail r) fun _ w => w.f = f ∧ ∀ a ∈ r.at_, DeepRecorded c f r a := by
+  rw [deepTail_forM]
+  exact tri_forM fun a _ => tri_deepOne_recorded
+
+#print axioms deepTail_forM
+#print axioms tri_deepTail_recorded
+#print axioms tri_deepOne_recorded
+#print axioms tri_inLoc_startLoans
 #print axioms tri_onward_closed
 #print axioms tri_deep_closed
 #print axioms tri_deep_closed_recorded
