@@ -1,3 +1,4 @@
+import Ku.EventCarry
 import Ku.EventCallHead
 import Ku.EventWho
 import Ku.EventSetFresh
@@ -108,3 +109,79 @@ theorem event_call {pr : Prog} {rest : Rest} {fuel k i r : Nat}
 #print axioms call_fact_true
 #print axioms event_call
 end Ku.Event
+
+namespace Ku.Event.Revised
+open Ku.Base Ku.Judge Ku.Cover
+set_option autoImplicit true
+
+/-- G's nested call boundary, not the enclosing event: the same caller
+with a grown object table, returned value and all three At components. -/
+def CallRule (c : Cx) (g : Call) (ρ : Env) (st : St) (w : W)
+    (rest : Rest) (own : Nat → Bool) (f : Who) (args : List Nat) (r : Nat) : Prop :=
+  ∀ vs s j vars ps,
+    args.foldlM (argE own ρ) ([],st) = .ok (vs,s) →
+    At c g ρ s (argsRun c args w).2.f →
+    PayloadsGood g ρ s ps → ps.map Payload.val = vs →
+    ps.map Payload.got = (argsRun c args w).1 →
+    ps.map Payload.ty = args.map (handTy c) →
+    whoE s ρ f = .ok (j,vars) →
+    ((f = .fn j ∧ vars = []) ∨
+      ∃ x, f = .val x ∧ j ∈ ((argsRun c args w).2.f.vs.getD x {}).codes ∧ EnvT g.S g.T j vars) →
+    Safe (rest (.call j vs vars) s) fun (v,s') =>
+      ∃ g', Grown g g' ∧ Called c g' ρ s' w f args r v ∧
+        Typ c g' ρ s' ∧ Tab c g' ρ s'
+
+theorem call_after {c : Cx} {i : Nat} {w : W} {e : Ev} {r : Nat} {f : Who} {args : List Nat}
+    (hj : (c.f.evs.getD i default).what = .call r f args)
+    (gone : c.f.gone.map (·.getD i []) = some e.gone) :
+    (judgeAfter c i w).f = callFact c (reset w i) f args r e.gone := by
+  unfold judgeAfter callFact reset
+  rw [gone,call_judge hj]
+  rfl
+
+theorem event_call {pr : Prog} {rest : Rest} {fuel k i r : Nat}
+    {fn : Fun} {e : Ev} {ρ : Env} {st : St} {f : Who} {args : List Nat}
+    {c : Cx} {g : Call} {w w0 : W} {M : Form}
+    (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
+    (hw : e.what = .call r f args) (h : At c g ρ st w0.f)
+    (ctx : c = M.cx k) (start : w0 = reset w i)
+    (hj : (c.f.evs.getD i default).what = .call r f args)
+    (gone : c.f.gone.map (·.getD i []) = some e.gone)
+    (okArgs : Ok c (argsRun c args w0).2)
+    (argRules : ArgsRules c g ρ (pr.solo k) args st w0 [])
+    (whoType : WhoReady c (argsRun c args w0).2 f)
+    (whoState : ∀ vs s, args.foldlM (argE (pr.solo k) ρ) ([],st) = .ok (vs,s) →
+      Typ c g ρ s ∧ Tab c g ρ s)
+    (callRule : CallRule c g ρ st w0 rest (pr.solo k) f args r)
+    (setRule : ∀ g' v s, Called c g' ρ s w0 f args r v →
+      SetRule c g' ρ s (callCleared c w0 f args) r v (callG c w0 f args))
+    (setState : ∀ g' v s s' ρ', Called c g' ρ s w0 f args r v →
+      Typ c g' ρ s → Tab c g' ρ s → Base.set s ρ r v = .ok (s',ρ') →
+      Typ c g' ρ' s' ∧ Tab c g' ρ' s')
+    (okGets : callComes c w0 f args = true → Ok c (callStored c w0 f args r))
+    (okClean : callComes c w0 f args = true → Ok c (cleanJ e.gone c (callStored c w0 f args r)).2)
+    (clean : ∀ g' s ρ', CleanRule c rest g' ρ' s (callStored c w0 f args r) e.gone)
+    (guard : ∀ ρ', GuardRule c ρ' e (judgeAfter c i w).f)
+    (selected : ∀ ρ', SelectedRule c i w ρ' e)
+    (edge : ∀ ρ', EdgeRule M rest k i w g ρ') :
+    Safe (step pr rest fuel (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
+  subst c
+  subst w0
+  rw [call_machine hf he hw]
+  have hargs := args_cov (own := pr.solo k) (ps := []) h.cov (by simp [PayloadsGood]) okArgs argRules
+  refine Safe.bind hargs fun (vs,s) hargs' ⟨hc',ps,hps,hvs,hgs,hts⟩ => ?_
+  obtain ⟨ht,hb⟩ := whoState vs s hargs'
+  refine Safe.bind (who_safe ⟨hc',ht,hb⟩ whoType) fun (j,vars) hwho hsel => ?_
+  have hcall := callRule vs s j vars ps hargs' ⟨hc',ht,hb⟩ hps hvs (by simpa using hgs)
+    (by simpa using hts) hwho hsel
+  refine Safe.bind hcall fun (v,s') _ ⟨g',hg,hcalled,ht',hb'⟩ => ?_
+  have hs := set_cov (clear_asked_cov hcalled.cov) (setRule g' v s' hcalled)
+    hcalled.fits hcalled.said hcalled.full (okGets hcalled.comes)
+  exact Safe.bind hs fun (s'',ρ') hset hcov => by
+    obtain ⟨htt,hbb⟩ := setState g' v s' s'' ρ' hcalled ht' hb' hset
+    have after := (call_after (w := w) hj gone).trans (call_fact_true (gone := e.gone) hcalled.comes)
+    exact done_cov_from hg ⟨hcov,htt,hbb⟩ (okClean hcalled.comes) (clean g' s'' ρ') after.symm
+      (guard ρ') (selected ρ') (edge ρ') (by intro p hp; rw [hw] at hp; cases hp)
+#print axioms call_after
+#print axioms event_call
+end Ku.Event.Revised
