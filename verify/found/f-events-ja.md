@@ -227,3 +227,5 @@ EventDefEmptyLive.event_def_empty_live: .empty の actual Mean.machineWhat とJu
 EventEndsMoreLive.event_ends_more_live: end/turn/fail の3つを、実 machine/Judge の同じ ends としてまとめ、AtMore/Live を次の辺に渡す。非空の変数列では act .gone が more を消すことを実際の endOneJ と列の帰納法から証明。空列では objs が変わらないので掃除後の More を保持する。more=none の追加仮定を置かない。EndRules/EndLocal、掃除、辺の条件は従前どおりで、G/H/I の組み立てが残る。標準3公理のみ。
 
 EventRetLive.event_ret_live: 値を運ぶ hand と used は AtMore/Live を保ち、full は hand の E 補題から出す。掃除後には実 Env.ends の Live 保存を使う。ret は局所の次の辺がないため、G の RetFrameRule に実際の return summary と掃除前 AtMore、閉じた frame の Live、返す値の Fits/Said を渡す形。RetMoreCleanRule と RetFrameRule は名前付き仮定のままで、G/H で導出する必要がある。標準3公理のみ。
+
+EventArgsLive.args_live_more: call の引数を実 argsRun と machine fold の順で運びながら、AtMore/Live と先行 payload の Said/Fits を保存する。full は実際の hand の Ok から導出し、先行 payload の Off は I の prior 検査（実際の列）に対応する。標準3公理のみ。
