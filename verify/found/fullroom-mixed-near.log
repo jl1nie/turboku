@@ -1,0 +1,8 @@
+START c2_near.txt 48316
+PRE_FAILURE_COUNTS {"programs": 4, "compiler_accepted": 0, "no_tree": 0, "judge_taken": 0, "judge_refused": 4, "mean_events": 3753, "mean_functions": 144, "untyped_takes": 4, "prior_candidates": 0, "prior_functions": 0, "prior_events": 0, "verdict_equal": 4, "machine_equal": 0, "machine_checked": 4, "machine_changed_long": 4, "with_long": 4, "without_long": 0, "ok_changed": 3, "stop_changed": 3, "changed_changed": 4, "bad_equal": 4, "stop_to_ok": 0, "ok_to_stop": 3, "accepted_zero_ok": 0, "accepted_machine": 0, "rejected_machine": 4}
+FAILED
+c2_near.txt
+甲 見方=for & 間の事=ブロックが終わる しまう所=前からある変数 道の形=return の手前 中身=配列
+! 39: 'x' is gone where 'w' is still used
+refused
+MACHINE_CHANGED old=甲 見方=for & 間の事=ブロックが終わる しまう所=前からある変数 道の形=return の手前 中身=配列	! 39: 'x' is gone where 'w' is still used	ok 6 stop 0 changed 0 lost 0 bad [gone] 6 new=甲 見方=for & 間の事=ブロックが終わる しまう所=前からある変数 道の形=return の手前 中身=配列	! 39: 'x' is gone where 'w' is still used	ok 5 stop 0 changed 0 lost 0 bad [gone] 7 long=True

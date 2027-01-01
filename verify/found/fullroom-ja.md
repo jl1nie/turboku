@@ -23,3 +23,5 @@ STOP までの累積 2,215 例（near 576: index270–845、tab 391、fm 512、n
 
 利用者の指示で Case.runs と cover の試験時だけ odd seed の small=true を復元。長い型があると全seedをsmall=trueにする旧条件は戻さない。size で小さい実験モードが元の長さ k のまま進むのは、any がちょうど k を返した走りに相当する場合があり、調べる走りを増やす道具。定理と Live は small=false の実機だけを扱う。c1_tab の392例目は、odd seed の復元で新旧とも ok 3 / stop 9 / changed 0 / lost 0 / bad 0 を確認した。判定は受理で同じ。
 旧版・新版とも Judge の受理/拒絶を比較し、その両方の機械集計も比較するランナーを用意。分類は判定が受理された例で ok 0 回の件数、新旧で ok の増減（stop→ok/ok→stop）、bad/lost と短い型の差を含む。全falseで比較した範囲は再実行する。exact の .half a false（リスト）は将来 .len を試すが、今は変えない。
+
+混合seedの新旧比較を拒絶例の機械実行も含めて再開。c2_near index274（275例目、for &・ブロックが終わる・前からある変数・return の手前・配列）で compiler/Judge とも拒絶、理由は x が gone になった後 w が使われる。旧機械 ok 6 / bad gone 6、新 ok 5 / bad gone 7、stop/changed/lost 0。長い型あり。bad 件数差なので指示通り停止。これは受理例の破壊ではない。fullroom-mixed-rejected.ku、fullroom-mixed-*.log、fullroom-mixed-checkpoint.json。機械実行の対象を判定受理のみとするか、拒絶例も bad の同一件数まで求めるか判断待ち。証明は別に継続する。
