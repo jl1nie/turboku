@@ -319,3 +319,5 @@ EventPastContract.past_all_from_firm_conflict は、単純な「past の out に
 Finds.Clean を PastClean にし、新 tri_stales/tri_looks/tri_looks' が使うようにした。旧 inLoc の証明は LegacyClean 明記の移行中の条件付き経路として残る（Typ.outs を使うため完成ではない）。Moves は Up.past と passed のFact保存に適応しコンパイル済み。次は TypCore の全局所保存と E の inLoc/step/there を移し、put/fill/swap の WriteOutSafe を実際のイベント定理から除く。
 
 - root_write_typ_core：根への書込みも WriteOutSafe なし。Wr.back と Wr.new の厳密な Fits から Typed を直接示し、global/first を保存。TypCore.grow も通り、元の番地の型表を保ちながら EntryPast も保存（vars/outs/globs の番地上限は Live/Fine から出す）。いずれも Lean4.37.1 標準3公理以内。再構築の Acts/Fitted も past 追加後に通ったので機械的なUp欄・passed保存の修正を記録する。
+
+- EventInLocCore の tri_inLoc_tells は、実際の inLoc の全分岐（var/glob/out の直接・firm・node/text/raw）を TypCore に移し、値に含まれる各参照について対応する Tells が出ることを示す。旧 Typ.outs に頼らない。tri_inLoc_clean は新 Clean と Seen を返し、tri_inLoc_core が両者をまとめる。この段階で「値を読んだだけで全参照の There が成り立つ」とは主張しない。実際の次の使用の時点に passed/renew/stale と結びつける残件を明示。Lean4.37.1、sorryなし、標準3公理以内。
