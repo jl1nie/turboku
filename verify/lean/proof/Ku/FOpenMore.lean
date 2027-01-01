@@ -8,7 +8,7 @@ import Ku.EventOpenReadFact
 import Ku.EventPastDefLendSlice
 import Ku.EventPastOpenCached
 import Ku.FChangeMore
-import Ku.FOpen
+import Ku.FOpenTaken
 
 /-! # What G, H and I need for the parts that an `open_` gives names to
 

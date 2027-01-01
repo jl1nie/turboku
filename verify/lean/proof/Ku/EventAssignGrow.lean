@@ -112,4 +112,50 @@ theorem assign_checked_grow_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ :
     ⟨contract.entry,contract.noLive h.typ live,fun _ => aside_newVar_of_cov live.fine.mem h.cov check.2,
       contract.newAside,contract.existingAside⟩ ok
 
+/-- A variable that is there already: no name leads elsewhere afterwards, and a value on its way is still told of by what told of it, if it
+does not lead into what the variable had. -/
+theorem assign_checked_keep_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
+    {w : W} {x o : Nat} {v : Val} {G : Judge.Got} {d : List Nat}
+    {m : Fun} {e : Ev}
+    (h : AtCore c g ρ st w.f) (live : Live S g k ρ st d)
+    (fit : Fits g.S false g.T v (g.S.ty k x)) (ready : ScalarReady (g.S.ty k x) v)
+    (world : g.S.ty k x = handTy c x)
+    (said : Said g ρ st v (handTy c x) G.v) (full : G.v.has = .full)
+    (he : e ∈ m.evs) (hx : x ∈ writesSlot e.what)
+    (check : assignSiteCheck c.f m e d w.f = true ∧ arenaNamesCheck w.f = true)
+    (contract : AssignAfterContracts c g k ρ st w x v G)
+    (ok : Ok c (gets x G c w).2) (bound : ρ.lookup x = some o) :
+    Safe (Base.set st ρ x v) fun (s,r) => r = ρ ∧ AtCore c g ρ s (gets x G c w).2.f ∧ Live S g k ρ s d ∧
+      ∀ u t A, Fits g.S false g.T u t → Said g ρ st u t A → Free c {loc := .var x} (turns g.S.D (handTy c x)) A.loans → Said g ρ s u t A := by
+  have rule := assign_entry_of_site h.typ he hx check.1
+    ⟨contract.entry,contract.noLive h.typ live,fun _ => aside_newVar_of_cov live.fine.mem h.cov check.2,contract.newAside,contract.existingAside⟩
+  obtain ⟨b,hb,hl⟩ := live.alive x o rule.mine (rule.notDead o bound) bound
+  have apart : Apart c g ρ {loc := .var x} (turns g.S.D (handTy c x)) := apart_mine h.typ live rule.mine rule.entry
+  have core := existing_set_no_live_core h live fit ready world said full ⟨⟨o,b,bound,hb,hl⟩,rule.arena,apart⟩ ok rule.existingAside
+  cases hs : Base.set st ρ x v with
+  | stop => trivial
+  | bad _ => rw [hs] at core; exact core.elim
+  | ok sr =>
+    obtain ⟨s,r⟩ := sr
+    rw [hs] at core
+    obtain ⟨er,_,ha,hlive⟩ := core
+    rw [er] at hs ha hlive
+    refine ⟨er,er ▸ ha,er ▸ hlive,fun u t A fu su free => ?_⟩
+    have read : st.read {o := o} = .ok b.val := by simp [St.read,St.obj,hb,hl,bind,Got.bind,Val.get]
+    have hr : st.var ρ x = .ok b.val := by simpa [St.var,Env.obj,bound,bind,Got.bind] using read
+    have same : Same st (st.loses b.val) := same_loses
+    obtain ⟨z,write⟩ := read_write_exists (same.read.trans read) v
+    have eq : z = s := by simpa [Base.set,bound,hr,bind,Got.bind,write] using hs
+    subst eq
+    have noArena : NoLiveArenaAt (st.loses b.val) o := by
+      intro i b' hb' ha'
+      rw [same.objs] at hb'
+      exact rule.arena o bound i b' hb' ha'
+    have tyeq : (g.T o).ty = handTy c x := (h.typ.vars x o bound).1
+    have wr : Wr c g ρ (st.loses b.val) {o := o} v z {loc := .var x} (handTy c x) :=
+      ⟨same.mem live.fine.mem,write,whole_write_lasts_dead write noArena,by simpa [tyAt] using tyeq,
+        world ▸ fit,variable_way bound,same.tab h.tab,apart,by intro hnode; rw [(h.typ.vars x o bound).2] at hnode; cases hnode⟩
+    have su' := Ku.Event.same_said same su
+    exact ⟨wr.val_else su'.val (fun r hr => reft_of (refs_sees (fits_relax fu) hr)) (fun _ => .inr free),su'.node⟩
+
 end Ku.Event.Revised

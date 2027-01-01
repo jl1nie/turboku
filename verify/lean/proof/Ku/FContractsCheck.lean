@@ -15,7 +15,7 @@ partial def asked (env : Environment) : List Name → NameSet → NameSet → Na
       | some (.inductInfo v) => v.ctors.flatMap fun c => match env.find? c with | some k => k.type.getUsedConstants.toList | none => []
       | some (.defnInfo d) => if [``EventSites, ``EndSites, ``ControlSites].contains n then d.value.getUsedConstants.toList else
           -- a definition by recursion has its body in `_f`
-          if n == ``OpenNamesRules then match env.find? (n ++ `_f) with | some (.defnInfo d) => d.value.getUsedConstants.toList | _ => [] else []
+          if [``OpenNamesRules, ``OpenTakenParts, ``TakenGetsRules, ``TakenThere].contains n then match env.find? (n ++ `_f) with | some (.defnInfo d) => d.value.getUsedConstants.toList | _ => [] else []
       | _ => []
     let used := used.filter fun d => (`Ku).isPrefixOf d && !d.isInternal
     asked env (used ++ todo) (seen.insert n) (used.foldl .insert out)

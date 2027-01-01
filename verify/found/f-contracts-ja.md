@@ -57,7 +57,7 @@
 | `FindReady` | EventThereReady | 場所の道に参照をたどる段が無いか、`Ku.G.Renewed`(アリーナを作り直したあと、引数の参照の先のノードが見つかるのは、そのあと書き直した場所だけ)。まだ作り直していなければ `Renewed` は自動で成り立つ。読む・書く出来事の全部が使う | 9個の Site | `less`(EventThereReady), `same`(EventThereReady), `before_reset`(EventThereReady) |
 | `AssignDeadRule` | EventLiveAssign | 変数への代入の行き先と、前後の `Aside` | `ClosureDefSite`, `SwapOtherCoreSide`, `SwapWholeCoreSide` |  |
 | `AssignMarksRule` | FDef | 上と同じ。印を別に決める形(`.mark` の `def_`) | `MarkDefSite` |  |
-| `AssignAfterContracts` | EventAssignGrow | 上と同じ。引数を読んだり呼び出しをしたりしたあとの代入。`entry` はG | `CallSite`, `OrdinaryDefSite`, `OpenTakenReady` | `assign_int`(EventIntSite) |
+| `AssignAfterContracts` | EventAssignGrow | 上と同じ。引数を読んだり呼び出しをしたりしたあとの代入。`entry` はG | `CallSite`, `OrdinaryDefSite` | `assign_int`(EventIntSite) |
 | `ExistingSlot` | EventLiveNew | すでにある変数への書き込み:結び付きがあり、死んでいるかもしれない方に入っておらず、アリーナでなく、`Apart` | `ExistingNodeDefSite`, `AssignDeadRule`, `AssignMarksRule`, `PutWholeSide`, `SwapWholeCoreSide` |  |
 | `BaseExistingSlot` | EventLiveNew | 上と同じ。捕捉した変数で、物は生きている | `PutCaptureCoreSide` | `base`(EventLiveNew) |
 | `SwapGhostRule` | FSwap | swap で古い値を取り出した直後の条件 | `WholeSwapSite` |  |
@@ -94,7 +94,9 @@
 | `DeepRule` | FLook | 深い look が見て回る所が、実際のメモリにある | `LookDeepSite` | `deep_rule_plain`(EventDeepPlain), `deep_rule_noview_core`(EventPastDeepNoView) |
 | `OpenStartReady` | FOpen | `open` が見る最初の場所と、判定の場所が合う | `NamesOpenSite`, `TakenOpenSite` | `open_start_ready_cached_root_core`(FOpenMore), `open_start_ready_uncached_core`(FOpenMore) |
 | `OpenPartRule` | FOpen | `open` の名前1つが貰う部品。そこにあり、型が合い、判定の言うとおりの物である。数、写し、借りる形の補題がある | 間接 | `open_part_num_rule`(FOpenMore), `open_part_copy_rule`(FOpenMore), `open_part_lend_rule`(FOpenMore) |
-| `OpenTakenRule` | FOpen | `open` で取り出される部品(または写す部品)。取り出す前に見つけた所で言う | `OpenTakenReady` | `open_taken_rule`(FOpenMore) |
+| `OpenTakenRule` | FOpenTaken | `open` で取り出される部品(または写す部品)。取り出す前に見つけた所で言う | 間接 | `open_taken_rule`(FOpenMore) |
+| `TakePlace` | FOpenTaken | 取り出す部品は、その変数の中の決まった場所にある。写す時は持ち主の無い型 | `OpenTakenReady` |  |
+| `TakenThere` | FOpenTaken | 取り出す値が、メモリのその場所にある | `OpenTakenReady` | `map`(FOpenTaken) |
 | `there` | Theorems | 出来事の無い所へ行かない | `FLocalContracts` | `there`(EventIntProg) |
 | `NumTy` | NumLink | 数の式の型 | `ChangeSite`, `CheckNumbers`, `SizeRules` |  |
 | `NumPlaces` | EventNumCore | 数の式が読む場所 | `ChangeSite`, `CheckSite`, `SizeSite` | `imp`(EventNumCore) |
@@ -116,7 +118,9 @@
 | `FillNestedCoreSide` | FFill | 中の場所を `fill` | `NestedFillSite` |  |
 | `OpenNamesReady` | FOpen | 名前がいくつでもある `open`:判定の順と機械の順が同じ事実になる事、名前の条件、分解する時に捨てる残り | `NamesOpenSite` |  |
 | `OpenNamesRules` | FOpen | `open` の名前を、機械と同じ順に1つずつ見た時の条件。実際に着いたメモリだけについて言う | `OpenNamesReady` |  |
-| `OpenTakenReady` | FOpen | 部品を1つ取り出す `open`:残りを先に捨てる順でも同じ事実になる事、部品と代入の条件 | `TakenOpenSite` |  |
+| `OpenTakenReady` | FOpenTaken | 部品をいくつか取り出す `open`:残りを先に捨てる順でも同じ事実になる事、部品と代入の条件 | `TakenOpenSite` |  |
+| `OpenTakenParts` | FOpenTaken | 名前ごとの `OpenTakenRule`。どれも、まだ何も取り出していないメモリで言う | `OpenTakenReady` |  |
+| `TakenGetsRules` | FOpenTaken | 名前ごとの代入の条件(`AssignAfterContracts` など)。残りを捨てたあとの順に言う。最後の名前のほかは、もう束縛してある | `OpenTakenReady` |  |
 | `SwapOtherCoreSide` | FSwap | 中の場所と `swap` | `OtherSwapSite` |  |
 | `SwapWholeCoreSide` | FSwap | 変数を丸ごと `swap` | `WholeSwapSite` |  |
 | `RetHandRule` | FRet | 返す変数を動かす | `RetSite` |  |
@@ -150,7 +154,7 @@
 
 1. **`open` の残り**。名前がいくつでも、写しでも、借りる形でも、分解でも、部品の取り出しでも `OpenSite` に入る(`FOpen.lean`)。無いのは、
    - 持ち主の無い型の分解(`apart = true`)。判定は変数を「空」とするが、機械は値を残すので、次の事実が成り立たない。**判定の側で直す所**:空にするのを、持ち主のある型だけにすればよい
-   - 部品を取り出す名前と、別の名前が一緒にある形。標本に1件
+   - 部品を取り出す名前と、貸す名前や数の名前が一緒にある形。取り出す名前がいくつでも、写しの名前と一緒でもよい。標本に無い形
 2. **アリーナの型の変数を丸ごと書く・入れ替える**:`MinePutSite`, `CapturePutSite` と `swap` の2つは `arena = false`、`anew = false`。大域変数と参照の先への `put` だけは `ArenaPutSite` がある。
 3. **生のポインタの変数**(`*T` へ貸す `def_`)。意味の側(`Fits`)に生ポインタの形が無いので、今の F では言えない。
 

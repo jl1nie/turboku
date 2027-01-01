@@ -19,7 +19,6 @@ def partGaps (extra ptr : Bool) : Part → List String
   | .take p mv => if mv && !bare p then ["def: moved out of a place"] else []
   | .lend p _ _ => if ptr && !extra then ["def: lent to a pointer"] else []
 
-def fixed : Step → Bool | .part _ | .in_ .. => true | _ => false
 
 /-- A name that `open_` gives to a part that stays where it is (`OpenPartRule`). -/
 def nameHas : Nat × Part → Bool
@@ -30,17 +29,24 @@ def nameHas : Nat × Part → Bool
 def inTurn (c : Cx) (f : Fact) (p : Place) (names : List (Nat × Part)) (apart : Bool) : Bool :=
   let w : W := {f}
   let a := (openMidJ p names apart c w).2
-  let b := match names with
-    | [(x, .take q true)] => (openTakenJ p x (.take q true) apart c w).2
-    | _ => (openSerialJ p names apart c w).2
+  let b := match p, takesOf names with
+    | ⟨.var y, []⟩, some l => if l.any (fun x => x.2.2) then openTakenW c y l apart w else (openSerialJ p names apart c w).2
+    | _, _ => (openSerialJ p names apart c w).2
   a.errs.isEmpty && b.errs.isEmpty && a.f == b.f
+
+/-- No part is taken out of where a later one lies. -/
+def partedB : List Take → Bool
+  | [] => true
+  | x :: l => (!x.2.2 || l.all fun z => partWays (selsOf x.2.1.way) (selsOf z.2.1.way)) && partedB l
 
 def openGaps (c : Cx) (f : Fact) (p : Place) (names : List (Nat × Part)) (apart : Bool) : List String :=
   let owner := match p with | ⟨.var y, []⟩ => c.D.own (tyOf c y) | _ => false
   if !inTurn c f p names apart then ["open: another order, another fact"]
-  else if names.any fun x => tookPart x.2 then match names with
-    | [(_, .take q true)] => if owner && q.root == p.root && !q.way.isEmpty && q.way.all fixed then [] else ["open: taken out of a place"]
-    | _ => ["open: taken out, and another name"]
+  else if names.any fun x => tookPart x.2 then match p, takesOf names with
+    | ⟨.var y, []⟩, some l =>
+      if owner && l.all (fun x => x.1 != y && x.2.1.root == p.root && !x.2.1.way.isEmpty && x.2.1.way.all fixedStep && (x.2.2 || !c.D.own (tyOf c x.1))) &&
+        partedB l then [] else ["open: taken out of a place"]
+    | _, _ => ["open: taken out, and another form of name"]
   else if apart && !owner then ["open: taken apart, and it has no owner"]
   else if names.all nameHas then [] else ["open: another part"]
 

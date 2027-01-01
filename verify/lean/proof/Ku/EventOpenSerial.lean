@@ -134,13 +134,61 @@ def openSerialJ (p : Place) (names : List (Nat × Part)) (apart : Bool) : J Unit
   names.forM (openStepJ (← read) r marks)
   openRestJ (← read) r v asked names (names.any fun x => tookPart x.2) apart
 
-/-- One name, to which a part goes that is taken out: here what is left is given up before the name gets it. In between, what is
-looked into would have a value with a hole in it, of which no fact is true. -/
-def openTakenJ (p : Place) (x : Nat) (q : Part) (apart : Bool) : J Unit := do
-  let (r,v,marks,asked) ← openHeadJ p
-  let g ← part q true
-  openMarksJ (← read) r marks x
-  openRestJ (← read) r v asked [(x,q)] true apart
-  gets x { g with marks := if marky (← read).D ((← read).f.types.getD x .void) then [1000005] else [] }
+def addMarks (l : List MF) (w : W) : W := {w with f := {w.f with marks := l ++ w.f.marks}}
+
+/-- `openMarksJ`, as what it does to the state. -/
+def openMarksW (c : Cx) (r : Found) (marks : List Nat) (x : Nat) (w : W) : W :=
+  if marky c.D (c.f.types.getD x .void) then
+    let w := addMarks ((w.f.marks.filter fun (m : MF) => marks.contains m.var).map (fun m => { m with var := 1000005 })) w
+    if marks.isEmpty && (match r.ty with | .enum .. => true | _ => false) then addMarks [⟨1000005, [], [], [], []⟩] w else w
+  else w
+
+def openGot (c : Cx) (x : Nat) (G : Judge.Got) : Judge.Got :=
+  {G with marks := if marky c.D (c.f.types.getD x .void) then [1000005] else []}
+
+/-! ## Where parts are taken out
+
+Here all parts are looked at, then what is left is given up, and then the names get theirs. In between, what is looked into would have a
+value with a hole in it, of which no fact is true. -/
+
+/-- A name, the place of its part, and whether that is taken out of there. Else it is a copy. -/
+abbrev Take := Nat × Place × Bool
+def takes (l : List Take) : List (Nat × Part) := l.map fun x => (x.1,.take x.2.1 x.2.2)
+def takesOf : List (Nat × Part) → Option (List Take)
+  | [] => some []
+  | (x,.take q mv)::l => (takesOf l).map ((x,q,mv) :: ·)
+  | _ => none
+
+/-- Steps into a value that ask nothing. -/
+def fixedStep : Step → Bool | .part _ | .in_ .. => true | _ => false
+def selsOf (l : List Step) : List Sel := l.filterMap fun | .part n => some (.part n) | .in_ t n raw => some (.in_ t n raw) | _ => none
+
+/-- Two ways into a value that part before either ends. -/
+def partWays : List Sel → List Sel → Bool
+  | s :: r, t :: u => if s = t then partWays r u else match s,t with
+    | .part n,.part m => n != m
+    | .in_ a n _,.in_ b m _ => a == b && n != m
+    | _,_ => false
+  | _,_ => false
+
+def takenPartsW (c : Cx) : List Take → W → List (Nat × Judge.Got) × W
+  | [],w => ([],w)
+  | (x,q,mv)::l,w => ((x,(part (.take q mv) true c w).1) :: (takenPartsW c l (part (.take q mv) true c w).2).1,
+      (takenPartsW c l (part (.take q mv) true c w).2).2)
+def takenMarksW (c : Cx) (r : Found) (marks : List Nat) : List Take → W → W
+  | [],w => w
+  | x::l,w => takenMarksW c r marks l (openMarksW c r marks x.1 w)
+def takenGetsW (c : Cx) : List (Nat × Judge.Got) → W → W
+  | [],w => w
+  | (x,G)::l,w => takenGetsW c l (gets x (openGot c x G) c w).2
+
+/-- After all parts were looked at; after what is left was given up; after the names got theirs. -/
+def openTakenPartW (c : Cx) (y : Nat) (l : List Take) (w : W) : W :=
+  takenMarksW c (openHeadJ ⟨.var y,[]⟩ c w).1.1 (openHeadJ ⟨.var y,[]⟩ c w).1.2.2.1 l (takenPartsW c l (openHeadJ ⟨.var y,[]⟩ c w).2).2
+def openTakenLeftW (c : Cx) (y : Nat) (l : List Take) (apart : Bool) (w : W) : W :=
+  (openRestJ c (openHeadJ ⟨.var y,[]⟩ c w).1.1 (some y) (openHeadJ ⟨.var y,[]⟩ c w).1.2.2.2 (takes l) (l.any fun x => x.2.2) apart c
+    (openTakenPartW c y l w)).2
+def openTakenW (c : Cx) (y : Nat) (l : List Take) (apart : Bool) (w : W) : W :=
+  takenGetsW c (takenPartsW c l (openHeadJ ⟨.var y,[]⟩ c w).2).1 (openTakenLeftW c y l apart w)
 
 end Ku.Event.Revised

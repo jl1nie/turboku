@@ -1,5 +1,5 @@
 import Ku.FDefMore
-import Ku.FOpen
+import Ku.FOpenTaken
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
