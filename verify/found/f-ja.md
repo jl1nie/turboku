@@ -2,6 +2,12 @@
 
 基準版: `ca2abb3ccf1872f0e91510a20efdd57b75f73b00` (verify-lean)。作業枝: verify-codex-proof。
 
+## 再束縛 begin の証明（2027-01-01）
+
+EventRebind.lean: 新しい Val' を利用し Went の full/maybe に対する Off から new_val_off を証明。none 値は参照/コードを持たず bad 値は構造的な Tells/捕捉変数の証拠が不要。new_begin_rebind と Revised.event_begin は fresh を要求しない。実際の beginJ/cleanup と機械 new の対応、Typ・Tab の輸送、Grown を含む Ret への接続を示した。
+
+G に OutOff（呼出し元の out fact の貸しは、再束縛されるローカル名に依存しない）を明示。Cov.outs の Tells は bad でも要求されるため、ここは Val' の弱化だけでは導けない。I は NewBoundary、Grown した表での事前 At と NewSlot（新規変数の型・非node・非text）、H/I は Aside を用意する。局所本体は17/23、統合は未完。Lean 4.37.1、エラー・警告・sorryAx 0。
+
 ## 基準更新 4772f62 の取り込み（2027-01-01）
 
 verify-lean の 4772f6209e17bc846168c7c0e61c0e8c38e88c97 を merge の第2親として取り込んだ。基準側8ファイルは upstream の内容そのまま。Val' の loans と codes 内の外変数条件に non-bad 条件が付く変更を F に反映した。
