@@ -434,3 +434,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 23:27: 全体再比較30868例、新受理14540、拒否15264、木なし1064、bad/lost=0/0、判定差0、受理ok0=230。継続。
 
 23:33: EventPastDefTakeMeta。metadataあり・非owner・部分take(copy)で、実 take の metadata gather と非whole swap の実 gather が同じ W と VF を返すことを証明。実read→strict Fits→実gather Said→Same/AtCore/More/Live→DeadCorePartRule。Gの捕捉コード来歴、EのOutRenewReady、Iの実 there Ok は対象の実prefixと読んだ番地に限定。標準3公理のみ。
+
+23:35: EventPastAroundRest。実restの二乱数の区間が必ず親リスト/配列のcount内に収まること、親のFound'とactual loan pathの対応（.restと親.cutのviewed loans）があれば返るsliceのstrict Fits/Said/Thereを導出。親が生きている事・対応loanの由来はE/Iとして残す。標準3公理のみ。
