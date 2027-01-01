@@ -37,8 +37,8 @@ def main (args : List String) : IO Unit := do
         (s.splitOn "R8 done while a call, a result or a new value has something else").length > 1 ||
         (s.splitOn "R8 could not complete held-loan closure").length > 1))
       let selected := held || bare > 0 || slots > 0
-      if mode == "select" then
-        if selected then IO.println s!"SELECT\t{name}\t{held}\t{bare}\t{slots}"
+      if mode == "select" || mode == "select_all" then
+        if selected || mode == "select_all" then IO.println s!"SELECT\t{name}\t{held}\t{bare}\t{slots}"
         continue
       let a := if mode == "new" then q else p
       let ans := if mode == "new" then solve a.D a.fs a.code a.globs {atUse := true} else r

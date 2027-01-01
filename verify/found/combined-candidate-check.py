@@ -9,9 +9,9 @@ runid=os.environ.get("RUN_ID","default")
 seeds=int(os.environ.get("SEEDS",12));batch=int(os.environ.get("BATCH",32))
 def run(exe,dump,n,mode):
     return subprocess.run([exe,str(dump),str(n),mode],check=True,capture_output=True,text=True).stdout.splitlines()
-def select(dump):
+def select(dump,force=False):
     selected={}
-    for line in run(old,dump,1,"select"):
+    for line in run(old,dump,1,"select_all" if force else "select"):
         if line.startswith("SELECT\t"):
             _,name,held,bare,slots=line.split("\t")
             if name in selected:raise RuntimeError("duplicate program")
@@ -44,7 +44,7 @@ for path in map(pathlib.Path,sys.argv[1:]):
         raw=dump.read_text().split("### ")[1:]
         if len(raw)!=len(source) or any(len(x.splitlines())<2 or x.splitlines()[1]=="! CRASH" for x in raw):
             raise RuntimeError("dump count/crash mismatch")
-        eligible=select(dump)
+        eligible=select(dump,path.name=="holders-running-examples.txt")
         subset={a.splitlines()[0]:(a,b) for a,b in zip(source,raw) if a.splitlines()[0] in eligible}
         if set(subset)!=set(eligible):raise RuntimeError("selection mismatch")
         counts["programs"]+=len(source)
