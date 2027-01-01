@@ -40,6 +40,8 @@ EventLiveState.lean: Live.boundary / Live.var_disjoint / Live.node_disjoint は�
 
 EventMaskedHand.lean: Less を mask と両立させ、実際の there の read が mask Cov を保つ tri_masked_there を証明。数等の非 owner / 非参照 / 非コードの copy source の hand から PendingAt と Said / Fits を得る。EventPendingPlace.lean: 待ちハンドルの実際の Base.place (.var x [.to]) は空節点を読まず根の番地を返し、実際の Judge.find は型 t と node loan を返す（候補は node/raw のみ）。EventLiveFill.lean: node_fill_free はその候補から Free と FillFree を導き、fill_root_live は root write の成功を構成し、C の Fine.write/mem_write、E の fill_node_unmask_keeps を合わせ、通常の At と Live を返す。NodeOutDisjoint は Live の base と PendingFresh から導出。NoArenaAt は H、asked が空であることと pending の full/loan は I、Aside は H/I。fill_after は実際の Judge.does の分解、normal_done_live_any は cleanup と実際の辺に At + Live を渡す。全定理は標準公理のみ。copy source の fill イベント全体の合成は次段。
 
+EventLiveFillComplete.lean: **event_fill_node_plain_live** が通った。非 owner・非参照・非コードの copy source を手に取り、実際の find / place / fillStores / Base.step に沿って root node を初期化し、mask を外す。実際の書込み後の At・Live は C/E から導き、cleanup と実際の goes_any で PendingFresh を取り除いた静的予定へ移行する。条件は source/target 型、I の pending full/loan・asked 空・直進と予定、G/H の Rely/Apart/NoArenaAt、Aside。post Cov/Typ/Tab/Live の追加仮定はない。一般の copy metadata と owner move および通常の nested fill の Live への合成は残る。#print axioms は標準3個のみ。
+
 ## NoVarOuts は I の表の性質
 
 EventInitOut.lean: 実際の Judge.begins を開き、数の入口の二重ループと引数・捕捉変数の初期化ループに対して forIn_id_inv を適用し、begins_noVar を証明した。TableNoVar は Form.F の全 Fact に対する性質であり At には加えない。table_outOff は各出来事で必要な OutOff を直接導く。tableFact_noVar は入口・保存する辺・Fact.join による生成の帰納法。残る I の仕事は実際の flow の表（meet を含む）と受理された goes の保存則をこの帰納法につなげること。ここも sorry / 新しい公理なし。

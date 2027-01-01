@@ -117,9 +117,9 @@ theorem normal_done_live_any {M : MaskForm} {rest : Rest} {k i : Nat} {e : Ev}
     exact ⟨hp.same hs,hl.same hs,by intro x e; cases e⟩
   · trivial
 
-abbrev fillH (c : Cx) (i x : Nat) (w : W) : Judge.Got × W := hand x c (reset w i)
-abbrev fillP (c : Cx) (i x y : Nat) (w : W) : Found × W := find (pendingPlace y) false c (fillH c i x w).2
-abbrev fillW (c : Cx) (i x y : Nat) (w : W) : W :=
+def fillH (c : Cx) (i x : Nat) (w : W) : Judge.Got × W := hand x c (reset w i)
+def fillP (c : Cx) (i x y : Nat) (w : W) : Found × W := find (pendingPlace y) false c (fillH c i x w).2
+def fillW (c : Cx) (i x y : Nat) (w : W) : W :=
   (fillStores (fillP c i x y w).1 (fillH c i x w).1 (pendingPlace y) c (fillP c i x y w).2).2
 
 #print axioms fill_root_live
