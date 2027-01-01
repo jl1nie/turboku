@@ -41,3 +41,7 @@ f8bec7e: con.hexes/fmt.hexes の [16]u8 を実バイトと0埋めの tup に出�
 
 ## 96 seed 停止（hexes 修正後）
 c2_near index8111（8112例目、値のあるenum／zip／回が終わる／リスト／一部）。新旧のコンパイラは x が消えた所で h を使うと拒絶、Judge も同じ拒絶。12seed旧 gone1、新0。96seed旧 gone3、新0で指定条件により全比較を停止。hexes 修正前の新版も結果は新と同じ。新版で384seedにすると gone2、768seedでgone4、さらに G 行の a1,a2,one,two の値のみ旧のjunkにすると96seedでgone1。実値化に伴う乱数消費の違いが有力。比較条件の変更はまだせず、次の指示を待つ。再現源 fullroom-gone8111.ku、ログ fullroom-gone8111.log、exact checkpoint fullroom-hex-checkpoint.json。
+
+### 18:08 比較再開
+
+c2_near 8112例目（0始まり8111）は96 seedでは旧の gone が新に出なかったが、新版384 seedで gone 2回、768で4回を確認。G の数値初期化による乱数消費の違いと切り分けた。ユーザー確認の上、この1例は追加 seed で再現した例として記録し、次の8113例目（index 8112）から再開する。他の停止条件は変更しない。並行中の fm/new/wrap も直前の checkpoint から再開した。
