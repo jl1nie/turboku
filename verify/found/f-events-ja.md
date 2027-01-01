@@ -89,3 +89,5 @@ EventPutOrdinaryRoot / EventPutOrdinaryAll / EventPutOrdinaryRootLive: 普通の
 EventPutPlaceEnd.at_put_append/place_put_append: 任意の非空 suffix に対し、機械の put の more=true は prefix の全処理（any/near を含む）では false と同じである。最後の添字だけを実際の more=true で評価できる形に分解する。標準3公理のみ。
 
 EventPutElement.put_list_elem: more=true で実際の list の any/lit/var の終端を評価し、stop または長さ未満の実番地を返すことを証明。count+1 の slot が none でも、read は成功し型は要素型。sure=false と IdxOk は E の tri_idx の条件。last は別の証明、near は Shape の外。標準3公理のみ。
+
+EventPutElementHere.put_elem_same / put_elem_here は配列・slice・list の任意の型付き prefix (Here) から、実際の more=true の普通の終端要素が stop または同じ物の型付き .idx 実番地と読める旧値（none 可）を返すことを証明。配列と slice は more=false の E の定理を再利用、list は上の拡張した count の部品を使う。標準3公理のみ。
