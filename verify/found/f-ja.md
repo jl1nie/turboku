@@ -2,7 +2,18 @@
 
 基準版: `ca2abb3ccf1872f0e91510a20efdd57b75f73b00` (verify-lean)。作業枝: verify-codex-proof。
 
-## 今回の到達点（最新、以下の作業経過より優先）
+## 第2巡の到達点（最新）
+
+- G/H/I と後続の帰納仮定を明示した局所本体: **13/23**。前回の9件に end・turn・fail・look（深い場合も）を追加。look の一般の参照探索には DeepRule が残る。参照を含まない型については deep_rule_plain でその条件も証明した。
+- 残る10件: begin（fresh なら局所本体）、def、put、swap、fill（通常のコピー・ネスト先の局所本体）、change、size、open、call、ret。個別の構成部品は全件あり。採用された全プログラムの Theorems.event / Parts に接続できた数はまだ0。
+- 追加の共通部品: new の fresh 割当て、hand の実際の読み・移動・普通型のコピーと Said/Fits、get が成功するネスト先への write、複数変数の終了、whole の燃料帰納法。再束縛では古い参照を Tells で説明できないことも証明した。Cov の構造上の障害であり、判定の安全性の反例とは断定しない。
+- Lean 4.37.1 / Mathlibなしで元の41ファイルと全34個の Event*.lean（計3,251行）を依存順にコンパイル。さらに全34個を同一ファイルから import して通過。167件の #print axioms を確認し、sorryAx 0、追加 axiom 0、新規ファイルのエラー・警告0。既存の判定・機械・証明・run は変更していない。
+- 第2巡で追加された側の条件: NewBoundary (G/I: 旧アドレス範囲)、NoArenaAt (H: 一変数の手渡しで他ノードが消えない)、FillFree (G/I: 非干渉)、EndEvidence / EndRules (G/H/I: 各変数の Lone・Tab・Aside)、DeepRule (G/I: 実際の判定の深読みを型付きの到達グラフに結ぶ) 。どれもイベント全体の成功・最終 Cov をそのまま仮定する文ではない。型と所有権を結ぶ I と、Kept/NumLink の Out の衝突の解消は依然必要。
+- 次に優先する箇所: 一般の hand が返す Got と移動前後の Held の対応、それを利用した put/swap/def/call/ret。再束縛の成立を証明するには、古い無効参照を許す不変条件か別の世代の名前を扱う方法が必要。既存ファイルには手を付けずここで問題を記録した。
+
+以下は第1巡と第2巡のコミット順の作業経過（数は各時点のもの）。
+
+## 第1巡終了時の到達点（過去の記録）
 
 23種類の出来事すべてについて、実際の Base.step を分解し、個別の証明または残る義務を記録した。
 
