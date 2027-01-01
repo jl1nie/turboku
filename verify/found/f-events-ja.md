@@ -462,3 +462,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 00:33: EventRestReady。parent/fallbackの選択を実機のplace/read結果で1箇所に限定したRestReadyから、その状態に対応する2つの実証明を場合分けして単一のDeadCorePartRuleとして接続。実place/readの決定性を使い、全状態で一律の枝を要求しない。標準3公理のみ。
 
 00:35: EventPastDefExtra。Mean.holdのextra事象は機械が.one/.all、Judgeが.other（readのみ）を行う違いを、実findのbare条件でloan paths等式化。実機のPart.make、実Judge.defPartJ true ptrをShape/typed readからstrict Fits/Said/AtCore/Live/Carriedへ、DeadCorePartRuleまで接続。ExtraViewReady（.one又は.allでbare）とShape/I条件は次の検査対象。ptr flagはextraで無視されるので両方対応。標準3公理のみ。
+
+00:37: EventRestZero。特殊0番の長さ0のsliceはrefs無しで、任意の要素型へFits.zeroが成立する。実sourceがZeroなら実Part.make .rest の0窓参照、AtCore/Live/Carried、DeadCorePartRuleを証明。標準3公理のみ。RestReadyへこの第3場合を統合する。
