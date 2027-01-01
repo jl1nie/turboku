@@ -1,4 +1,4 @@
-import Ku.EventCore
+import Ku.EventJoin
 namespace Ku.Event
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -31,3 +31,38 @@ theorem event_either {pr : Prog} {rest : Rest} {n k i : Nat}
 #print axioms either_judge
 #print axioms event_either
 end Ku.Event
+
+namespace Ku.Event.Revised
+open Ku.Base Ku.Judge Ku.Cover
+set_option autoImplicit true
+
+theorem either_after {c : Cx} {i : Nat} {w : W} {e : Ev}
+    (hj : (c.f.evs.getD i default).what = .either)
+    (gone : c.f.gone.map (·.getD i []) = some e.gone) :
+    judgeAfter c i w = ((cleanJ e.gone c) (reset w i)).2 := by
+  unfold judgeAfter reset
+  rw [gone,either_judge hj]
+  rfl
+
+/-- Unlike the first trial, no arbitrary-state guard or all-successors Cov
+is required. Actual flow edges and the IH determine the result. -/
+theorem event_either {pr : Prog} {rest : Rest} {n k i : Nat}
+    {fn : Fun} {e : Ev} {ρ : Env} {st : St} {M : Form} {g : Call} {w : W}
+    (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
+    (hw : e.what = .either) (hj : ( (M.cx k).f.evs.getD i default).what = .either)
+    (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
+    (h : At (M.cx k) g ρ st w.f)
+    (ok : Ok (M.cx k) ((cleanJ e.gone (M.cx k)) (reset w i)).2)
+    (clean : CleanRule (M.cx k) rest g ρ st (reset w i) e.gone)
+    (guard : GuardRule (M.cx k) ρ e (judgeAfter (M.cx k) i w).f)
+    (selected : SelectedRule (M.cx k) i w ρ e)
+    (edge : EdgeRule M rest k i w g ρ) :
+    Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
+  rw [step_ev hf he]
+  simp only [evE,hw]
+  exact done_cov (w := w) (w0 := reset w i) (i := i) h ok clean (congrArg W.f (either_after hj gone).symm)
+    guard selected edge (by intro p hp; rw [hw] at hp; cases hp)
+
+#print axioms either_after
+#print axioms event_either
+end Ku.Event.Revised
