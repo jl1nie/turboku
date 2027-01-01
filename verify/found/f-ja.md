@@ -168,3 +168,9 @@ EndRules (G/H/I: 各変数の Lone/Tab/Aside) を名前付き仮定とし、実�
 - raw_loan / tells_loc_way / hand_raw_said / hand_said_before は実際の Got の loans/codes・node の追加・by_ の装飾・fitG を通して、移動前の運搬値の Said/Fits を証明した。inLoc 後の事実の Cov も E の tri_there と組み合わせて得た。
 - hand_general は一般型のコピー・移動の両方を実際の機械と結び、移動後の Cov と運搬中の値の Said/Fits を示した。G/H/I の HandMoveRule は Lone、NoArenaAt（アリーナの消去は H で別）、Off（運搬する値の借用が空にする元変数へ戻らない）、Aside を要求する。Off を judge/full/型付きプログラムから構成するのが残る義務。移動後の Cov/Said そのものは仮定していない。
 - 13定理の #print axioms を確認済み、sorryAx なし。既存ファイルは不変。この共通補題を put / swap / fill / def / call / ret に利用できる。
+
+### fill への一般手渡しの適用と、初期化中のノードの障害
+- EventFillGeneral.event_fill_general_nested は手渡す値を普通型に限定しない。実際の hand_general → tri_find → nested_write_wr → fill_store_tri → Cov → cleanup/edge を結合した。HandStateRule (G/I: 実際の hand が成功したときの Typ/Tab/Mem、Cov/Said は hand_general で証明する) を設けた。ネストした型付き find の場合は本体が通る。
+- 一般の fill に進んで新しい障害を確定した。Mean.stmt の Shared の .init は fill に変換される。Base.Part.make .new は arena 内に val=.none の生きたオブジェクトを作り、それへの Shared 参照を返す。EventPendingNode.pending_not_there / pending_not_val / pending_not_said は、その参照が Firm である以上、現在の Val' の full 条件ではどんな貸出し事実を選んでも Cov/Said を成立させられないことを示す。これは初期化前の値であり、判定の安全性の穴とは断定しない（実際の初期化書込みは pending_fill_exists で成功を証明）。例えば既存の `verify/lean/library-review/field.ku` に `let a = new A(1)` があるが、そのプログラムを反例と扱うのではなく、new から fill までの中間状態を区別すべきという証明の障害。
+- 案: pending node を通常の初期化済み Shared と別の事実で表し、new でその一意な初期化許可を作り、fill で消費して通常の There に移す。pending を普通の read/lend/hand/call が観測しないことを別途示す。現在の Cov は変更せず、ここに記録した。一般 fill はこの点が未解消なので全件済みには数えない。
+- 今回8定理の #print axioms を確認。sorryAx 0、既存ファイルは不変。
