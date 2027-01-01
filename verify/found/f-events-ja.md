@@ -432,3 +432,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 23:27: EventPastDeepClosureの追加で実inLocが返すローン列をFact/contextの関数deepStartLoansとして等式化し、実deepTailのforInを全起点のdeepOneへ等式化。任意の実起点ローンからDeepLocで到達するvarはfull、非varはSeen/PastRecordedという事実を**deepTail全体**から出す。aheadAll後にも保存。実機のout/firm到達の対応はG/Eの残り。標準3公理のみ。
 
 23:27: 全体再比較30868例、新受理14540、拒否15264、木なし1064、bad/lost=0/0、判定差0、受理ok0=230。継続。
+
+23:33: EventPastDefTakeMeta。metadataあり・非owner・部分take(copy)で、実 take の metadata gather と非whole swap の実 gather が同じ W と VF を返すことを証明。実read→strict Fits→実gather Said→Same/AtCore/More/Live→DeadCorePartRule。Gの捕捉コード来歴、EのOutRenewReady、Iの実 there Ok は対象の実prefixと読んだ番地に限定。標準3公理のみ。
