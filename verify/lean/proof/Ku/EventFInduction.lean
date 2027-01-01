@@ -1,4 +1,5 @@
 import Ku.EventPastMask
+import Ku.EventPastEnds
 import Ku.EventPastHead
 import Ku.EventPastOut
 import Ku.EventPastPoint
@@ -149,8 +150,82 @@ theorem control_name_event {B : ScopedBoundary} {pr : Prog}
     rw [hs] at hf
     exact hf
 
+def endName : Theorems.Name → Bool
+  | .end_ | .turn | .fail => true
+  | _ => false
+
+structure EndSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
+    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
+  fn : Fun
+  e : Ev
+  l : List Nat
+  hf : pr.funs[k]? = some fn
+  he : fn.evs[i]? = some e
+  matching : (e.what = .end_ l ∧ ((B.M.cx k).f.evs.getD i default).what = .end_ l) ∨
+    (e.what = .turn l ∧ ((B.M.cx k).f.evs.getD i default).what = .turn l) ∨
+    (e.what = .fail l ∧ ((B.M.cx k).f.evs.getD i default).what = .fail l)
+  gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
+  fact : w.f = B.M.F k i
+  pending : B.M.pending k i = none
+  ok : Ok (B.M.cx k) ((cleanJ e.gone (B.M.cx k)) (reset w i)).2
+  okEnd : Ok (B.M.cx k) (judgeAfter (B.M.cx k) i w)
+  clean : CoreCleanRule B.M.S (B.M.cx k) k rest g ρ st (reset w i) e.gone (B.M.dead k i)
+  rules : ∀ g' s, Grown g g' → AtCore (B.M.cx k) g' ρ s ((cleanJ e.gone (B.M.cx k)) (reset w i)).2.f →
+    EndRules (B.M.cx k) g' ρ l s ((cleanJ e.gone (B.M.cx k)) (reset w i)).2
+  local_ : ∀ g', Grown g g' → EndLocal g' ρ l
+  dead : DeadEdges B.M.toForm k e (B.M.dead k i ++ l)
+  guard : CoreGuardRule (B.M.cx k) ρ e (judgeAfter (B.M.cx k) i w).f
+  selected : CoreSelectedRule (B.M.cx k) i w ρ e
+  facts : MaskEdgeFacts B.M k i w
+  next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
+
+theorem end_event_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
+    {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
+    (ih : B.inv.does rest) (scope : k ∈ B.scope)
+    (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
+    (site : EndSite B pr rest k i ρ st g w) :
+    Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
+  have ha : AtCore (B.M.cx k) g ρ st w.f := by
+    rw [site.fact]
+    have ha := h.1
+    rw [site.pending] at ha
+    exact ha
+  have edge := scoped_core_edge ih scope site.facts site.next (g := g) (ρ := ρ)
+  exact event_ends_core site.hf site.he site.matching site.gone ha h.2.1 site.ok site.okEnd
+    site.clean site.rules site.local_ site.dead site.guard site.selected edge
+
+def EndSites (B : ScopedBoundary) (pr : Prog) : Prop :=
+  ∀ rest, B.inv.does rest → ∀ k i ρ st g m,
+    k ∈ B.scope → Theorems.what pr k i = some m → endName m = true →
+    LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i) →
+    ∃ w, Nonempty (EndSite B pr rest k i ρ st g w)
+
+theorem end_name_event {B : ScopedBoundary} {pr : Prog}
+    (sites : EndSites B pr) {m : Theorems.Name} (end_ : endName m = true) :
+    Theorems.event pr B.inv m := by
+  intro rest n ih k i ρ st hm pre
+  obtain ⟨scope,g,h⟩ := pre
+  have safeFor : ∀ g, LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i)
+      (B.M.pending k i) (B.M.dead k i) →
+      Safe (step pr rest n (.ev k i ρ) st) (fun (v,s) => B.M.Ret k g v s) := by
+    intro g h
+    obtain ⟨w,⟨site⟩⟩ := sites rest ih k i ρ st g m scope hm end_ h
+    exact end_event_induction ih scope h site
+  cases hs : step pr rest n (.ev k i ρ) st with
+  | bad bad =>
+    have hf := safeFor g h
+    rw [hs] at hf
+    exact hf
+  | stop => trivial
+  | ok out =>
+    obtain ⟨v,s⟩ := out
+    intro g h
+    have hf := safeFor g h
+    rw [hs] at hf
+    exact hf
+
 /-- F assembly has separate obligations for every remaining name. This
-is a conditional induction, not a claim that those 18 cases are proved.
+is a conditional induction, not a claim that those 15 cases are proved.
 G/H give call and cleanup steps and I rules out missing event indices. -/
 structure RemainingF (B : ScopedBoundary) (pr : Prog) : Prop where
   sites : ControlSites B pr
@@ -168,9 +243,7 @@ structure RemainingF (B : ScopedBoundary) (pr : Prog) : Prop where
   open_ : Theorems.event pr B.inv .open_
   call : Theorems.event pr B.inv .call
   drop : Theorems.event pr B.inv .drop
-  end_ : Theorems.event pr B.inv .end_
-  turn : Theorems.event pr B.inv .turn
-  fail : Theorems.event pr B.inv .fail
+  ends : EndSites B pr
   ret : Theorems.event pr B.inv .ret
   there : Theorems.there pr B.inv
   callStep : Theorems.call pr B.inv
@@ -200,9 +273,9 @@ theorem scoped_parts {B : ScopedBoundary} {pr : Prog} (h : RemainingF B pr) :
   | .open_ => h.open_
   | .call => h.call
   | .drop => h.drop
-  | .end_ => h.end_
-  | .turn => h.turn
-  | .fail => h.fail
+  | .end_ => end_name_event (m := .end_) h.ends rfl
+  | .turn => end_name_event (m := .turn) h.ends rfl
+  | .fail => end_name_event (m := .fail) h.ends rfl
   | .ret => h.ret
 
 /-- Fuel induction is the existing machine induction; the invariant here
@@ -211,6 +284,8 @@ theorem scoped_run_does {B : ScopedBoundary} {pr : Prog} (h : RemainingF B pr) (
     B.inv.does (Base.run pr fuel) :=
   Theorems.run_does (scoped_parts h) fuel
 
+#print axioms end_event_induction
+#print axioms end_name_event
 #print axioms control_name_event
 #print axioms scoped_parts
 #print axioms scoped_run_does

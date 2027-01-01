@@ -1,0 +1,1 @@
+end/turn/fail を共通 EndSite に接続し、scoped_parts で局所事象全体を仮定する RemainingF の3項目を削除した。代わりに実機械・判定の行、各段の Ok、掃除、EndRules、死んだ変数の集合・辺・mask予定（G/H/I）という既存の個別前提だけを使う。8/23の名前を dispatcher に接続、15名の事象全体の条件が残る。Lean 4.37.1 で追加2定理も標準3公理のみ、sorry なし。
