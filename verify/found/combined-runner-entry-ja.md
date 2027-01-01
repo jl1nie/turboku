@@ -1,0 +1,1 @@
+初回 Actions 53174305179 は c1_tab 最初の拒否例で、Loaded.runs が返す名前とコンパイラ判定の接頭辞を Python が fullmatch していたため停止した。受理bad/lost による停止ではない。既存の past-full-check と同じ末尾 search に直し、実ログの行で回帰成功。全partitionを0から再実行する。Judge/Mean/Base と候補には変更なし。

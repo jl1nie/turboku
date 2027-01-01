@@ -23,7 +23,7 @@ def machine(exe,dump,n,mode):
         if line.startswith("NO_TREE\t"):raise RuntimeError("selected program became NO_TREE")
         if not line.startswith("MACHINE\t"):continue
         _,name,verdict,res=line.split("\t",3)
-        m=re.fullmatch(r"ok (\d+) stop (\d+) changed (\d+) lost (\d+) bad (\[.*\]) (\d+)",res)
+        m=re.search(r"ok (\d+) stop (\d+) changed (\d+) lost (\d+) bad (\[.*\]) (\d+)$",res)
         if not m or verdict not in ("true","false") or name in result:raise RuntimeError(line)
         result[name]=(verdict=="true",m.groups(),line)
     return result
