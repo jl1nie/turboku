@@ -11,7 +11,7 @@
 | point | ○ | ○ | 同上 |
 | begin | ○ | ○ | I: mine、初期化する型の zeroReady、NoVarOuts、H/I: Aside（Fits・ScalarReady・参照/コードなしは zero から導出） |
 | def | △ | △ | 一般 aggregate と一部 Part は○、literal/new は LiveBase、残りの Part/Make、empty の機械列との差、I: prior/型/ScalarReady |
-| put | — | — | EventPut.put_write_cov は実際の書込み後の Cov のみ。At 全体・Live は未接続、last の書込みと more の意味を示す |
+| put | △ | △ | hand の At/Live、last の実際の find と Way、strict Typed の書込保存、More 生成が証明済み。掃除を挟む Said、Judge の全 suffix、Typ.outs/Tab と組合せ出口は残り |
 | swap | — | — | EventSwap.swap_old は旧値の読み出しのみ。At・Live、old/new の ScalarReady は未接続 |
 | fill | △ | △ | root node の形は LiveBase、nested fill と full Live 化 |
 | look | ○ | ○ | I: 型と辺、E: read/deep、G/H: 掃除 |
@@ -53,3 +53,6 @@ MorePlace は .part だけ、または先頭 .to の後に .part だけ。EventM
 
 ## AtMore の共通出口と change
 EventMoreFrame は More.transport、新変数、別の物への書込みを証明。数/bool の root とリストの物は型から別であるため More.new_scalar, More.write_scalar は disjoint を仮定に置かない。EventMoreControl の Form.morePre/morePost, MoreEdgeRule, MoreCleanRule, done_more_live_dead は事象の出入口だけ AtMore を運ぶ。goes_more は実際の全種類の辺が more を保つことを証明。古い局所 At の定理は移行の間残している。EventChangeMoreLive.change_event_more_live で実際の Judge R1 の4分岐から strict Fits を出し、実際の機械の write で Live を保存、非空の judge write の列で more=none となるので AtMore も出口に通す。条件は上の表。その他の事象は新しい出口へ順次移行する。
+
+## put の接続の途中
+EventLiveHand.hand_live は一般の実際の hand の At/Live/Said/Fits/非none を返す。EventPutLast.put_last_find は find の末尾 .last を型付き prefix の find に分け、実際の count で番地を選び、Way を返す（対象 slot の nonnone を仮定しない）。EventPutTyped.list_slot_write_typed は新要素の strict Fits と実際の write から全 Typed を保存。これらは独立コンパイル成功、追加公理/sorry 0。前段の change を含む 168ファイル（Event120）の空 out 再構築は成功。

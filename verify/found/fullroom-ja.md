@@ -38,3 +38,6 @@ STOP までの累積 2,215 例（near 576: index270–845、tab 391、fm 512、n
 ## 17:41 指示: 文字列配列の初期値
 f8bec7e: con.hexes/fmt.hexes の [16]u8 を実バイトと0埋めの tup に出す。ゼロ深さ7例と新規 string-array の8例全て判定受理、ok 12、bad/lost/stop 0。実行可能な型条件も array begin 69/69、globals 33/33。旧ドライバの結果との混在を避けるため fullroom-zero2-checkpoint.json のバッチ境界で旧 dumper を終了し、新 dumper を別ビルドして同じ位置から比較を再開。比較停止事由ではなく版の切替。
 比較で同じ名前の標本が30/32になった衝突は @通し番号 を各ラベル前に入れて解消、途中の未確定バッチは除外。
+
+## 96 seed 停止（hexes 修正後）
+c2_near index8111（8112例目、値のあるenum／zip／回が終わる／リスト／一部）。新旧のコンパイラは x が消えた所で h を使うと拒絶、Judge も同じ拒絶。12seed旧 gone1、新0。96seed旧 gone3、新0で指定条件により全比較を停止。hexes 修正前の新版も結果は新と同じ。新版で384seedにすると gone2、768seedでgone4、さらに G 行の a1,a2,one,two の値のみ旧のjunkにすると96seedでgone1。実値化に伴う乱数消費の違いが有力。比較条件の変更はまだせず、次の指示を待つ。再現源 fullroom-gone8111.ku、ログ fullroom-gone8111.log、exact checkpoint fullroom-hex-checkpoint.json。

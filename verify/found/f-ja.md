@@ -468,3 +468,6 @@ MorePlace は root の .part だけ、または root の .to の後に .part だ
 
 ### AtMore 共通出口と change 全体
 EventMoreFrame: 同じ root lookup・root read・list read から More.transport。new_env と書込みの枠、数/bool 型が root/list と一致しない事から More.new_scalar/More.write_scalar。EventMoreControl: goes_more で実際の Judge の全辺の more が同じ事を示し、新しい Form.morePre/morePost, MoreEdgeRule, MoreCleanRule, done_more_live_dead で Live と AtMore を運ぶ。EventChangeMoreLive: change_allowed_cases (実際の R1) の4分岐を機械の計算と場所に接続、count_write_fit/Live.count_write から書込み後の型と Live、change_writes_none から More 消去を示し、新しい出口を使用。全新定理は Lean 4.37.1 で標準3公理のみ、sorry 0。全体の空 out 再構築中。
+
+### put の手渡し、last の find、strict Typed
+EventLiveHand.hand_live: 実際の Judge.hand と Base.hand の At・Live・Said・strict Fits・非none を E と C から導出。EventPutLast.find_last_eq / put_last_find: 強い MorePlace により実際の Judge.find の last を prefix find と一段の on に分け、Base の実際の count と突合。空きスロットは .none を許す。EventPutTyped.set_list_fit / list_slot_write_typed は書き込んだ実際の値と既存の型から strict Typed を出す。掃除を挟む held/Said、store の全列、Typ.outs/Tab と最終出口は未完。change を含む168ファイル(Event120) の空 out 再構築が成功し、追加した定理も独立コンパイル済み。

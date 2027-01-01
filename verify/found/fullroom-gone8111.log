@@ -1,0 +1,27 @@
+==== old
+VERDICT	gone8111	false
+MACHINE	gone8111	gone8111	! 46: 'x' is gone where 'h' is still used	ok 76 stop 17 changed 0 lost 0 bad [gone] 3
+==== prehex
+VERDICT	gone8111	false	1
+MACHINE	gone8111	gone8111	! 46: 'x' is gone where 'h' is still used	ok 77 stop 19 changed 0 lost 0 bad [] 0
+==== hex
+VERDICT	gone8111	false	1
+MACHINE	gone8111	gone8111	! 46: 'x' is gone where 'h' is still used	ok 77 stop 19 changed 0 lost 0 bad [] 0
+hex seed=96
+VERDICT	gone8111	false	1
+MACHINE	gone8111	gone8111	! 46: 'x' is gone where 'h' is still used	ok 77 stop 19 changed 0 lost 0 bad [] 0
+hex seed=384
+VERDICT	gone8111	false	1
+MACHINE	gone8111	gone8111	! 46: 'x' is gone where 'h' is still used	ok 290 stop 92 changed 0 lost 0 bad [gone] 2
+hex seed=768
+VERDICT	gone8111	false	1
+MACHINE	gone8111	gone8111	! 46: 'x' is gone where 'h' is still used	ok 590 stop 174 changed 0 lost 0 bad [gone] 4
+junk seed=96
+VERDICT	gone8111	false	1
+MACHINE	gone8111	gone8111	! 46: 'x' is gone where 'h' is still used	ok 78 stop 17 changed 0 lost 0 bad [gone] 1
+junk seed=384
+VERDICT	gone8111	false	1
+MACHINE	gone8111	gone8111	! 46: 'x' is gone where 'h' is still used	ok 291 stop 88 changed 0 lost 0 bad [gone] 5
+junk seed=768
+VERDICT	gone8111	false	1
+MACHINE	gone8111	gone8111	! 46: 'x' is gone where 'h' is still used	ok 590 stop 171 changed 0 lost 0 bad [gone] 7
