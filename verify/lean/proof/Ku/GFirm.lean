@@ -45,6 +45,7 @@ structure Own (c : Cx) (g : Call) (ρ : Env) : Prop where
   locals : ∀ x o, ρ.lookup x = some o → g.globs ≤ o ∧ (g.T o).node = false
   kinds : ∀ o, o < g.globs → (g.T o).node = false ∧ (g.T o).text = false
   text : ∀ o, (g.T o).text = true → (g.T o).node = false
+  deep : ∀ x d l, g.firm x d l → 2 ≤ d
 /-- What `inLoc` answers for one place. -/
 def Onto (c : Cx) (l : Loc) (r : List Loan) : Prop := (∀ l', On c l l' → ∃ m ∈ r, m.loc = l') ∧ ∀ y e, l = .out y e → ∃ m ∈ r, m.loc = .out y (min (e + 1) 3)
 theorem Onto.mono (h : Onto c l b) (hs : ∀ a ∈ b, ∃ a' ∈ r, a'.loc = a.loc) : Onto c l r := by
