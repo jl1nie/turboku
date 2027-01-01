@@ -40,7 +40,7 @@ def rPart : R Part := do match ← tok with
   | "new" => return .new
   | _ => return .fn (fid names (← tok))
 def rMake : R Make := do match ← tok with
-  | "same" => return .same | "tup" => return .tup | "empty" => return .empty (← nat) | "alt" => return .alt (← nat) | "bare" => return .bare (← nat) | "wrap" => return .wrap (← nat)
+  | "same" => return .same | "tup" => return .tup | "empty" => return .empty (← nat) .num | "alt" => return .alt (← nat) | "bare" => return .bare (← nat) | "wrap" => return .wrap (← nat)
   | "own" => return .own (fid names (← tok)) | "mark" => return .mark (fid names (← tok)) (← nat)
   | _ => return .clo (fid names (← tok)) (← many nat)
 def rDo : R Do := do match ← tok with

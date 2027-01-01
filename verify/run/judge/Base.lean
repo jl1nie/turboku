@@ -94,7 +94,7 @@ inductive Make
   /-- struct, tuple, array -/
   | tup
   /-- a list with nothing in it, and room for so many -/
-  | empty (room : Nat)
+  | empty (room : Nat) (slot : Shp := .num)
   | alt (tag : Nat)
   /-- an Option that is a pointer is taken for that; without one it is 0 -/
   | bare (tag : Nat)
@@ -450,7 +450,7 @@ def built (st : St) (ρ : Env) : Make → List Val → Got Val
   | .same, _ => .bad .shape
   | .tup, l => .ok (.tup l)
   -- With a part: what is in it is no number, so nothing there is good for anything.
-  | .empty room, l => .ok (.list (List.replicate room (if l.isEmpty then .junk else .none)) 0)
+  | .empty room z, l => .ok (.list (List.replicate room (if l.isEmpty then z.junk else .none)) 0)
   | .alt t, l => .ok (.alt t l)
   | .bare t, [.alt u l] => match l with | [v] => if t = u then .ok v else .bad .shape | _ => .ok (.int 0)
   | .wrap t, [v] => match v with | .int 0 => .ok (.alt (1 - t) []) | v => .ok (.alt t [v])

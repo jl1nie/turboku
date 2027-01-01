@@ -15,19 +15,15 @@ def runT (pr : Prog) : Nat → Rest
 end Ku.Base
 def Ku.Loaded.ready (p : Loaded) (r : Said) : Base.Prog × Nat × Bool :=
   let q := p.case
+  let globs := q.pr.globs.zipIdx.map fun (v,i) => Mean.globalSlots p.D Defs.deep ((p.D.globals.getD i default).ty) v
   let funs := p.fs.toList.zipIdx.map fun (f, k) =>
     let was := q.pr.funs.getD k { params := f.params, evs := [] }
     let gone := r.gone.getD k #[]
-    let list (x : Nat) : Bool := match f.types.getD x .void with | .list _ t => !p.D.numbers Defs.deep t | _ => false
-    let what : Base.Do → Base.Do
-      | .def_ x (.empty n) _ => .def_ x (.empty n) (if list x then [.num (.lit 0)] else [])
-      | .begin_ x (.list l n) => .begin_ x (.list (if list x then l.map fun _ => .none else l) n)
-      | d => d
-    { was with evs := (f.evs.mapIdx fun i e => ({ what := what e.what, to := e.to, by_ := e.by_, gone := gone.getD i [] } : Base.Ev)).toList }
+    { was with evs := (f.evs.mapIdx fun i e => ({ what := Mean.machineWhat p.D f.types e.what, to := e.to, by_ := e.by_, gone := gone.getD i [] } : Base.Ev)).toList }
   let long (t : Ty) : Bool := p.D.some_ (fun | .arr n _ | .list n _ => n > Mean.ROOM | _ => false) Defs.deep t
   let small := p.D.globals.any (fun g => long g.ty) || p.fs.any fun f => f.types.any long
   let mains := (p.fs.findIdx? (·.name.startsWith "t_")).getD 0
-  ({ q.pr with funs }, (q.fnames.findIdx? (· == "main")).getD mains, small)
+  ({ q.pr with funs, globs }, (q.fnames.findIdx? (· == "main")).getD mains, small)
 /-- The events that a way leads to. -/
 partial def ways (f : Base.Fun) (todo : List Nat) (seen : Array Bool) : Array Bool := match todo with
   | [] => seen

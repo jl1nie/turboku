@@ -35,9 +35,9 @@ def settledSwap (c : Cx) (x : Nat) (p : Place) : Bool :=
 def settledBegin (c : Cx) (x : Nat) (v : Val) : Bool :=
   !numBool (c.f.types.getD x .void) || (match v with | .junk => false | _ => true)
 
-def emptyRoomCheck (c : Cx) (x : Nat) (ps : List Part) : Bool :=
+def emptyRoomCheck (c : Cx) (x : Nat) (slot : Shp) (ps : List Part) : Bool :=
   match c.f.types.getD x .void with
-  | .list _ u => if ps.isEmpty then isNum u else !c.D.numbers Defs.deep u
+  | .list _ u => if ps.isEmpty then c.D.numbers Defs.deep u && slot == Mean.shape c.D u else !c.D.numbers Defs.deep u
   | _ => false
 
 /-- Inspect the actual Mean event before any abstract fact is needed.
@@ -49,8 +49,8 @@ def settledEventBad (c : Cx) (e : Mean.Node) : List String :=
     (match how with
      | .same => if !numBool (c.f.types.getD x .void) || (match ps with | [p] => settledPart p | _ => false)
                 then [] else ["settled-def"]
-     | .empty _ => match Mean.machineWhat c.D c.f.types e.what with
-         | .def_ _ (.empty _) mps => if emptyRoomCheck c x mps then [] else ["empty-room"]
+     | .empty .. => match Mean.machineWhat c.D c.f.types e.what with
+         | .def_ _ (.empty _ slot) mps => if emptyRoomCheck c x slot mps then [] else ["empty-room"]
          | _ => ["empty-translation"]
      | _ => [])
   | .open_ _ ps _ =>

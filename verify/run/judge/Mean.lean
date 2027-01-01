@@ -88,10 +88,12 @@ instance : Inhabited Shp := ⟨.num⟩
 instance : Inhabited Idx := ⟨.any⟩
 instance : Inhabited NumE := ⟨.any⟩
 /-! ## Values of a type -/
-partial def shape (D : Defs) : Ty → Shp
-  | .arr n t => (List.replicate (min n ROOM) (shape D t)).foldr .cons .nil
-  | .struct i a => ((D.fields i a).map (shape D)).foldr .cons .nil
-  | _ => .num
+def shapeAt (D : Defs) : Nat → Ty → Shp
+  | 0, _ => .num
+  | d + 1, .arr n t => (List.replicate (min n ROOM) (shapeAt D d t)).foldr .cons .nil
+  | d + 1, .struct i a => ((D.fields i a).map (shapeAt D d)).foldr .cons .nil
+  | _, _ => .num
+def shape (D : Defs) (t : Ty) : Shp := shapeAt D Defs.deep t
 /-- Of an enum in which all is numbers: what one of its values is taken for. -/
 partial def raw (D : Defs) (of t : Ty) : Option Shp :=
   let rec all : Ty → Bool | .arr _ t => all t | .struct i a => (D.fields i a).all all | t => t.int
@@ -101,7 +103,7 @@ def zero (D : Defs) : Nat → Ty → Val
   | 0, _ => .none
   | d + 1, t => match t with
     | .arr n t => .tup (List.replicate (min n ROOM) (zero D d t))
-    | .list n _ => .list (List.replicate (min n ROOM) .junk) 0
+    | .list n t => .list (List.replicate (min n ROOM) (if D.numbers Defs.deep t then zero D d t else .none)) 0
     | .slice .. => .ref 0 [] false (some (0, 0)) 0 false
     | .struct i a => .tup ((D.fields i a).map (zero D d))
     | .enum i a => .alt 0 (((D.variants i a).headD []).map (zero D d))
@@ -742,15 +744,30 @@ def eventsT (c : Cfg) (n : Nat) : Array Node × Array Ty :=
   let s := ((go.run c).run { types := c.F.vars.map (·.ty) }).2
   (s.picks.foldl (fun e (n, p) => e.modify n fun x => match p x.to with | some (to, by_) => { x with to, by_ } | none => x) s.evs, s.types)
 def events (c : Cfg) (n : Nat) : Array Node := (eventsT c n).1
-/-- The abstract judge describes an empty list without its unused storage.
-The machine puts a marker part into a non-numeric list and initializes
-its unused slots to none. This is the single judge-to-machine translation. -/
-def unusedSlots (D : Defs) (types : Array Ty) (x : Nat) : Bool :=
-  match types.getD x .void with | .list _ t => !D.numbers Defs.deep t | _ => false
-
+/-- The judge describes an empty list without its unused storage.
+The machine materializes numeric storage with its type's shape, and uses a
+marker part for the other element types. -/
 def machineWhat (D : Defs) (types : Array Ty) : Base.Do → Base.Do
-  | .def_ x (.empty n) _ => .def_ x (.empty n) (if unusedSlots D types x then [.num (.lit 0)] else [])
-  | .begin_ x (.list l n) => .begin_ x (.list (if unusedSlots D types x then l.map fun _ => .none else l) n)
+  | .def_ x (.empty n _) _ =>
+    match types.getD x .void with
+    | .list _ t => if D.numbers Defs.deep t then .def_ x (.empty n (shape D t)) []
+                   else .def_ x (.empty n .num) [.num (.lit 0)]
+    | _ => .def_ x (.empty n .num) []
   | d => d
+
+/-- The dump gives scalar placeholders for unused list slots. Retain the
+initialized prefix, recursively fixing nested lists, and materialize the
+unused numeric storage using the declared element type. -/
+def globalSlots (D : Defs) : Nat → Ty → Val → Val
+  | 0, _, v => v
+  | d + 1, .list _ t, .list l n =>
+    .list (l.zipIdx.map fun (v,i) => if i < n then globalSlots D d t v
+      else if D.numbers Defs.deep t then zero D d t else .none) n
+  | d + 1, .arr _ t, .tup l => .tup (l.map (globalSlots D d t))
+  | d + 1, .struct i a, .tup l =>
+    .tup ((l.zip (D.fields i a)).map fun (v,t) => globalSlots D d t v)
+  | d + 1, .enum i a, .alt tag l =>
+    .alt tag ((l.zip ((D.variants i a).getD tag [])).map fun (v,t) => globalSlots D d t v)
+  | _, _, v => v
 
 end Ku.Mean
