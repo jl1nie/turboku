@@ -134,8 +134,22 @@ theorem part_small {st s : St} {p : Part} (h : p.make st ρ known = .ok (v,s)) :
     case one => cases h; exact h1
     case all => obtain ⟨_,_,h⟩ := Got.bind_ok h; cases h; exact h1
     case cut => obtain ⟨_,_,h⟩ := Got.bind_ok h; cases h; simpa [coin_small] using h1
-    case some_ => obtain ⟨_,_,h⟩ := Got.bind_ok h; cases h; simpa [coin_small] using h1
-    case other => obtain ⟨_,_,h⟩ := Got.bind_ok h; cases h; simpa [coin_small] using h1
+    case some_ =>
+      obtain ⟨⟨i,n⟩,_,h⟩ := Got.bind_ok h
+      dsimp only at h
+      split at h
+      · cases h
+      · cases h; simpa [coin_small] using h1
+    case other =>
+      obtain ⟨q,_,h⟩ := Got.bind_ok h
+      cases q with
+      | none => cases h; simpa [coin_small] using h1
+      | some q =>
+        obtain ⟨u,n⟩ := q
+        dsimp only at h
+        split at h
+        · cases h
+        · cases h; simpa [coin_small] using h1
     case rest => obtain ⟨_,_,h⟩ := Got.bind_ok h; cases h; simpa [coin_small] using h1
   | text | new | fn => cases h; rfl
 
