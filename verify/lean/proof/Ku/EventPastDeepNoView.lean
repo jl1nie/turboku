@@ -142,9 +142,30 @@ theorem deep_rule_noview_core {P : Place → Prop} {c : Cx} {g : Call} {ρ : Env
       exact deep_ready_nofollow hfit (refs_noview_nodes hfit hv)
     · cases hfalse
 
+theorem event_look_deep_core_noview {P : Place → Prop} {pr : Prog} {rest : Rest} {n k i : Nat}
+    {fn : Fun} {e : Ev} {ρ : Env} {st : St} {p : Place}
+    {c : Cx} {g : Call} {w w0 : W} {M : Form} {t : Ty} 
+    (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
+    (hw : e.what = .look p true)
+    (ctx : c = M.cx k) (start : w0 = reset w i)
+    (hj : (c.f.evs.getD i default).what = .look p true)
+    (gone : c.f.gone.map (·.getD i []) = some e.gone) (h : AtCore c g ρ st w0.f) (live : Live M.S g k ρ st (M.dead k i))
+    (hT : ThereCoreFor c g ρ P) (hP : P p) (ty : ReadType c g ρ p t false) (ok : Ok c ((deepLookJ p c) w0).2)
+    (noview : views g.S.D t = false)
+    (okClean : Ok c ((cleanJ e.gone c) ((deepLookJ p c) w0).2).2)
+    (clean : ∀ (a : Base.At) (s : St) (v : Val),
+      CoreCleanRule M.S c k rest g ρ (s.sees a v) ((deepLookJ p c) w0).2 e.gone (M.dead k i))
+    (dead : DeadEdges M k e (M.dead k i))
+    (guard : CoreGuardRule c ρ e (judgeAfter c i w).f)
+    (selected : CoreSelectedRule c i w ρ e)
+    (edge : CoreEdgeRule M rest k i w g ρ) :
+    Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s :=
+  event_look_deep_core hf he hw ctx start hj gone h live hT hP ty ok (deep_rule_noview_core h hT hP ty noview ok) okClean clean dead guard selected edge
+
 #print axioms refs_nonnode_typed
 #print axioms refs_noview_nodes
 #print axioms deep_nofollow_reachable
 #print axioms deep_ready_nofollow
 #print axioms deep_rule_noview_core
+#print axioms event_look_deep_core_noview
 end Ku.Event.Revised
