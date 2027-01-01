@@ -1,0 +1,1 @@
+Actions 53174963353。固定800本で完全入口792、受理345。到達する2,275関数、final pass の39,370事象で、同じ最終tの動的cleanupと r.gone 固定の flow の全結果を比較。goes のW・Fact・辺とgone、観測付きflowと現行flowの結果すべて一致。例外0。EventGoneReplay の反映補題は証明済み、I で最終表の証明書を取り出し、全事象の網羅を保証する定理はまだ必要。
