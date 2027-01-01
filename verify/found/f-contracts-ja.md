@@ -88,7 +88,6 @@
 | `PartsOk` | FDef | 部品を1つずつ進めた途中でも、判定に文句が無い | `MarkDefSite`, `OrdinaryDefSite` |  |
 | `DeadCorePartsRules` | FDef | `def_` の部品を左から順に作る | `MarkDefSite`, `OrdinaryDefSite` |  |
 | `DeadCorePartRule` | FDef | `def_` の部品1つ。貸す、数、関数、読む、動かすなど、形ごとに補題がある | `DeadCorePartsRules` | `dead_core_part_lend_rest_rule`(FAllMore), `dead_core_part_lend_rest_all_rule`(EventRestZero), `dead_core_part_lend_extra_rule`(EventPastDefExtra), `dead_core_part_lend_slice_rule`(FAllMore), `dead_core_part_take_plain_rule`(FDefMore) ほか16 |
-| `IdxReady` | EventPutElemJudge | 添字の変数が full で、検査を省いていない | `PutElemCoreSide` |  |
 | `okIdx` | Finds | 添字の型が整数 | `PutElemCoreSide` |  |
 | `FillFree` | FFill | 埋める場所への書き込みで、別の事実が使えなくならない | `FillNestedCoreSide` | `mask_fill_free`(FFill), `node_fill_free`(FFill) |
 | `NoVarOuts` | FBegin | 外の場所の事実に、自分の変数が出て来ない | `BeginSite` | `join_outs_noVar`(FBeginMore), `actOn_outs_noVar`(FBeginMore) |
@@ -130,6 +129,8 @@
 
 参照をたどる道は、前は同じ関数でアリーナを作り直したあとには使えなかった(`old = false`)。今は `Ku.G.Renewed` があれば使える。G の呼び出しの側も同じ物を求めているので、H が示す物は増えない。
 
+配列の要素への `put` は、添字の検査を省いていない事(`IdxReady`)を前提に求めていた。検査を省いた添字は判定が断る(R13)ので、いまは判定に文句が無い事から出る(`find_elem_ok`)。穴ではなかった。
+
 ## 形の穴:F にまだ定理が無い形
 
 上の約束を全部示しても、`…Site` に入れられない形がある。コンパイラはこの形を出すので、そういうプログラムには `FLocalContracts` を渡せない。G・H・I の仕事ではなく、**F の残り**(2 は H と一緒に G の側で受け持つ)。どの形にも入らない出来事は `EventForms.lean` の `formGaps` で数えられる。数は `f-forms-ja.md`。
@@ -138,8 +139,7 @@
    - 持ち主の無い型の分解(`apart = true`)。判定は変数を「空」とするが、機械は値を残すので、次の事実が成り立たない。**判定の側で直す所**:空にするのを、持ち主のある型だけにすればよい
    - 部品を取り出す名前と、別の名前が一緒にある形。標本に1件
 2. **アリーナの型の変数を丸ごと書く・入れ替える**:`MinePutSite`, `CapturePutSite` と `swap` の2つは `arena = false`、`anew = false`。大域変数と参照の先への `put` だけは `ArenaPutSite` がある。
-3. **配列の要素への `put` で、添字の検査を省いた形**:`ElemPutSite` の `IdxReady` は `sure = false` を求める。`.near` も除く(形の拡張は `EventPutNearShape`)。
-4. **生のポインタの変数**(`*T` へ貸す `def_`)。意味の側(`Fits`)に生ポインタの形が無いので、今の F では言えない。
+3. **生のポインタの変数**(`*T` へ貸す `def_`)。意味の側(`Fits`)に生ポインタの形が無いので、今の F では言えない。
 
 `FPutSite.lean` で、示してあったのに最後の定理につながっていなかった `put` の3つの形(参照の先や大域変数を丸ごと、配列の要素、アリーナ)をつないだ。
 

@@ -89,7 +89,6 @@ structure ElemPutSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   fresh : e.anew = false
   hj : ((B.M.cx k).f.evs.getD i default).what = .put (elemPlace p idx) x
   gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
-  notNear : idx ≠ .near
   agree : pr.solo k x = (B.M.cx k).D.own (handTy (B.M.cx k) x)
   move : pr.solo k x = true → HandMoveRule (B.M.cx k) g ρ st (reset w i) x
   okHand : Ok (B.M.cx k) (putHand (B.M.cx k) (reset w i) x).2
@@ -99,7 +98,7 @@ structure ElemPutSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
         e.gone v (handTy (B.M.cx k) x) (putHand (B.M.cx k) (reset w i) x).1 (B.M.dead k i)
   arena : arenaTy (B.M.cx k).D (handTy (B.M.cx k) x) = false
   okFind : let wc := putCleanW (B.M.cx k) (reset w i) x e.gone
-      Ok (B.M.cx k) (find p false (B.M.cx k) wc).2
+      Ok (B.M.cx k) (find (elemPlace p idx) false (B.M.cx k) wc).2
   okPrep : let c := B.M.cx k; let wc := putCleanW c (reset w i) x e.gone
       let (r,fw) := find (elemPlace p idx) false c wc; Ok c (putPrepW c r fw)
   okWrites : let c := B.M.cx k; let wc := putCleanW c (reset w i) x e.gone
@@ -135,7 +134,7 @@ theorem elemPut_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     rw [site.pending] at ha
     exact ha
   have edge := scoped_core_edge ih ent scope site.facts site.next (g := g) (ρ := ρ)
-  exact put_elem_event_core site.hf site.he site.hw site.fresh site.hj site.gone ha h.2.1 site.notNear site.agree site.move site.okHand site.okClean site.clean site.arena site.okFind site.okPrep site.okWrites site.okStores site.side site.dead site.guard site.selected edge
+  exact put_elem_event_core site.hf site.he site.hw site.fresh site.hj site.gone ha h.2.1 site.agree site.move site.okHand site.okClean site.clean site.arena site.okFind site.okPrep site.okWrites site.okStores site.side site.dead site.guard site.selected edge
 
 /-- An arena, into a global or through a reference: the one that is there begins again. -/
 structure ArenaPutSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)

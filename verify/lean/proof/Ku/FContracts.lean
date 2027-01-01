@@ -52,7 +52,7 @@ def h : List Name := [``Cover.Aside, ``HandMoveRule, ``MaskMoveRule, ``NoArenaAt
 the types and the numbers say. -/
 def i : List Name := [``MaskEdgeFacts, ``DeadEdges, ``CoreGuardRule, ``CoreSelectedRule, ``TagSelectedCoreRule,
   ``ReadType, ``WhoReady, ``ScalarReady, ``ScalarDefSource, ``CheckNumbers, ``UsedNumbers, ``SizeRules, ``EndLocal, ``EndRules,
-  ``PartsOk, ``DeadCorePartsRules, ``DeadCorePartRule, ``IdxReady, ``Cover.okIdx, ``FillFree, ``NoVarOuts, ``DeepRule,
+  ``PartsOk, ``DeadCorePartsRules, ``DeadCorePartRule, ``Cover.okIdx, ``FillFree, ``NoVarOuts, ``DeepRule,
   ``OpenStartReady, ``OpenPartRule, ``OpenTakenRule,
   ``Theorems.there, ``Cover.NumTy, ``Cover.NumPlaces, ``Cover.Free, ``Cover.Off]
 

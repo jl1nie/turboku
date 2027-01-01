@@ -53,12 +53,7 @@ def formGaps (c : Cx) (f : Fact) (i : Nat) : List String :=
     | .same, [.new] => []
     | .mark .., _ | .clo .., _ => []
     | _, _ => (ps.flatMap (partGaps e.extra ptr)).eraseDups
-  | .put p x =>
-    if bare p then if arenaTy c.D (tyOf c x) then ["put: an arena into a variable"] else []
-    else match p.way.getLast? with
-      | some (.elem (.var _ true)) | some (.elem (.lit _ true)) => ["put: an element, its check left out"]
-      | some (.elem .near) => ["put: another element than this (near)"]
-      | _ => []
+  | .put p x => if bare p && arenaTy c.D (tyOf c x) then ["put: an arena into a variable"] else []
   | .swap _ p x => if arenaTy c.D (tyOf c x) then ["swap: an arena"] else []
   | .open_ p names apart => openGaps c f p names apart
   | _ => []

@@ -9,7 +9,6 @@ structure PutElemCoreSide (c : Cx) (g : Call) (ρ : Env) (st : St) (w : W)
   ty : ReadType c g ρ p t bare
   elemTy : stepTy g.S.D (t,bare) (.elem i) = some (u,false)
   idxTy : okIdx c i
-  ready : IdxReady w.f i
   findReady : FindReady c g ρ st w.f p
   rootFull : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full
   rely : Rely c g ρ
@@ -28,7 +27,6 @@ theorem put_elem_event_core {pr : Prog} {rest : Rest} {fuel k i x : Nat}
     (hj : ((M.cx k).f.evs.getD i default).what = .put (elemPlace p idx) x)
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
     (h : AtCore (M.cx k) g ρ st w.f) (live : Live M.S g k ρ st (M.dead k i))
-    (notNear : idx ≠ .near)
     (agree : pr.solo k x = (M.cx k).D.own (handTy (M.cx k) x))
     (move : pr.solo k x = true → HandMoveRule (M.cx k) g ρ st (reset w i) x)
     (okHand : Ok (M.cx k) (putHand (M.cx k) (reset w i) x).2)
@@ -38,7 +36,7 @@ theorem put_elem_event_core {pr : Prog} {rest : Rest} {fuel k i x : Nat}
         e.gone v (handTy (M.cx k) x) (putHand (M.cx k) (reset w i) x).1 (M.dead k i))
     (arena : arenaTy (M.cx k).D (handTy (M.cx k) x) = false)
     (okFind : let wc := putCleanW (M.cx k) (reset w i) x e.gone
-      Ok (M.cx k) (find p false (M.cx k) wc).2)
+      Ok (M.cx k) (find (elemPlace p idx) false (M.cx k) wc).2)
     (okPrep : let c := M.cx k; let wc := putCleanW c (reset w i) x e.gone
       let (r,fw) := find (elemPlace p idx) false c wc; Ok c (putPrepW c r fw))
     (okWrites : let c := M.cx k; let wc := putCleanW c (reset w i) x e.gone
@@ -67,7 +65,7 @@ theorem put_elem_event_core {pr : Prog} {rest : Rest} {fuel k i x : Nat}
   simp only [ordinary_kept (p := elemPlace p idx) (by simp [elemPlace]),bind,Got.bind]
   refine Safe.bind (clean v s hh hat hlive hsaid hfit hfull okClean) fun (z,s') hc ⟨g',hg,hat',hlive',hsaid',hfit'⟩ => ?_
   let r := side g' s s' v z hg hh hc hat' hlive' hsaid' hfit'
-  let suffix :=  elem_put_after_clean_core hat' hlive' r.ty r.elemTy r.idxTy r.ready notNear r.findReady r.rootFull hfit' hsaid' hfull r.rely
+  let suffix :=  elem_put_after_clean_core hat' hlive' r.ty r.elemTy r.idxTy r.findReady r.rootFull hfit' hsaid' hfull r.rely
     okFind arena okPrep okWrites okStores r.apart r.node r.aside
   have eq : judgeAfter (M.cx k) i w = ordinaryPutAfterClean (M.cx k) (putCleanW (M.cx k) (reset w i) x e.gone) (elemPlace p idx) (putHand (M.cx k) (reset w i) x).1 := by
     rw [put_after hj (by simp [elemPlace]) gone,ordinaryPut_after]

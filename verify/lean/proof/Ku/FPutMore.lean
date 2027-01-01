@@ -190,6 +190,16 @@ theorem idx_ready_noop {c : Cx} {w : W} {i : Idx} (h : IdxReady w.f i) :
     change ((usable x >>= fun _ => pure ()) c w) = _
     rw [show ((usable x >>= fun _ => pure ()) c w) = ((),(usable x c w).2) from rfl,usable_noop hfull]
 
+/-- No complaint about the index: its check was not left out, and its variable has a value. So no one has to show this. -/
+theorem tri_idx_ready {c : Cx} {i : Idx} {f : Fact} : Tri c (fun w => w.f = f) (idx i) fun _ w => w.f = f ∧ IdxReady f i := by
+  unfold idx
+  cases i with
+  | var x s => exact tri_bind tri_usable fun _ => tri_ite (fun _ => tri_err) fun hs => tri_pure fun w hw => ⟨hw.1, by simpa using hs, hw.1 ▸ hw.2⟩
+  | lit n s => cases s with
+    | true => exact tri_err
+    | false => exact tri_pure fun w hw => ⟨hw, rfl⟩
+  | _ => exact tri_pure fun w hw => ⟨hw, trivial⟩
+
 theorem begun_elem_noop {c : Cx} {w : W} {p : Place} {i : Idx}
     (full : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full) :
     begun (elemPlace p i) c w = ((),w) ∧ begun p c w = ((),w) := by
@@ -233,6 +243,35 @@ theorem find_elem_eq {c : Cx} {w : W} {p : Place} {i : Idx}
     generalize ht : (r.at_.forM fun a => touch a.loc) c s' = z
     cases z
     rfl
+
+/-- No complaint up to an element: none up to what it is one of, and its index is ready. -/
+theorem find_elem_ok {c : Cx} {w : W} {p : Place} {i : Idx}
+    (full : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full) (notNear : i ≠ .near)
+    (ok : Ok c (find (elemPlace p i) false c w).2) : Ok c (find p false c w).2 ∧ IdxReady w.f i := by
+  have hb := begun_elem_noop (c := c) (w := w) (p := p) (i := i) full
+  unfold find at ok ⊢
+  simp only [bind,ReaderT.bind,StateT.bind,pure,ReaderT.pure,StateT.pure,
+    read,readThe,MonadReaderOf.read,ReaderT.read,hb.1,hb.2] at ok ⊢
+  have eq := stepsOn_elem_prefix (c := c) (p := elemPlace p i) (q := p)
+    (w := p.way) (k := 0) (r := {at_ := [{loc := rootLoc p.root,w := true}],ty := rootTy c p.root,via := [rootLoc p.root]})
+    (i := i) rfl notNear
+  simp only [elemPlace] at eq
+  simp only [elemPlace] at ok
+  rw [eq] at ok
+  simp only [bind,ReaderT.bind,StateT.bind,pure,ReaderT.pure,StateT.pure] at ok
+  generalize he : stepsOn p false 0 {at_ := [{loc := rootLoc p.root,w := true}],ty := rootTy c p.root,via := [rootLoc p.root]} p.way c w = z at ok ⊢
+  cases z with
+  | mk r s' =>
+    dsimp only at ok ⊢
+    have ok2 : Ok c (idx i c s').2 := (forM_touch (c := c) (l := (lastFound c r).at_) (f := s'.f)).mono _ ok
+    have ready := ((tri_idx_ready (c := c) (i := i) (f := s'.f)).spec s' rfl ok2).2
+    have hOk : Ok c s' := (tri_idx_ready (c := c) (i := i) (f := s'.f)).mono s' ok2
+    have hFact := (steps_f (c := c) (f := w.f) (p := p) (names := false) (k := 0)
+      (r := {at_ := [{loc := rootLoc p.root,w := true}],ty := rootTy c p.root,via := [rootLoc p.root]}) (l := p.way)).spec w rfl (he.symm ▸ hOk)
+    rw [he] at hFact
+    rw [idx_ready_noop ready] at ok
+    simp only [touch_lastFound] at ok
+    exact ⟨ok, hFact ▸ ready⟩
 
 end Ku.Event.Revised
 namespace Ku.Event.Revised

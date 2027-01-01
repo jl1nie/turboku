@@ -1,4 +1,5 @@
 import Ku.EventPastPutElemFind
+import Ku.EventPutNearShape
 import Ku.FSwap
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
@@ -11,13 +12,13 @@ theorem elem_put_after_clean_core {S : World} {c : Cx} {g : Call} {k : Nat}
     (at_ : AtCore c g ρ st w.f) (live : Live S g k ρ st d)
     (ty : ReadType c g ρ p t bare)
     (elemTy : stepTy g.S.D (t,bare) (.elem i) = some (u,false))
-    (idxTy : okIdx c i) (ready : IdxReady w.f i) (notNear : i ≠ .near)
+    (idxTy : okIdx c i)
     (findReady : FindReady c g ρ st w.f p)
     (rootFull : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full)
     (fit : Fits g.S false g.T v u)
     (said : Said g ρ st v u G.v) (full : G.v.has = .full)
     (rely : Rely c g ρ)
-    (okFind : Ok c (find p false c w).2)
+    (okElem : Ok c (find (elemPlace p i) false c w).2)
     (arena : arenaTy c.D u = false)
     (okPrep : let (r,fw) := find (elemPlace p i) false c w; Ok c (putPrepW c r fw))
     (okWrites : let (r,fw) := find (elemPlace p i) false c w; Ok c (putWritesW c r G (putPrepW c r fw)))
@@ -34,8 +35,8 @@ theorem elem_put_after_clean_core {S : World} {c : Cx} {g : Call} {k : Nat}
       let was := match s.read a with | .ok u => u | _ => .none
       (s.loses was).write a v) fun s =>
         AtCore c g ρ s (ordinaryPutAfterClean c w (elemPlace p i) G).f ∧ Live S g k ρ s d := by
-  have eq := find_elem_eq rootFull ready notNear okFind
-  have okElem : Ok c (find (elemPlace p i) false c w).2 := by rwa [eq]
+  have notNear := typed_elem_not_near elemTy
+  obtain ⟨okFind, ready⟩ := find_elem_ok rootFull notNear okElem
   have fweq := (find_f (c := c) (p := elemPlace p i) (f := w.f)).spec w rfl okElem
   have notLast : (elemPlace p i).way.getLast? ≠ some (.elem .last) := by
     intro h
