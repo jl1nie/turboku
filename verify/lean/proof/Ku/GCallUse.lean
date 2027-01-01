@@ -72,7 +72,7 @@ def below (c : Cx) (turn : List Nat) (x y : Loan) : Bool :=
 /-- **What is known of a call that the judge lets pass**, of a function that has no variables of others. `used`: what the places that it looks at stand for; `B`: what each
 place stands for, whenever it is looked up. -/
 structure Uses (c : Cx) (g : Call) (ρ : Env) (st : St) (f : Fact) (fn : FunI) (s : Judge.Sum) (first : Nat → Ref → Prop) (used : List (Loc × List Loan)) (B : Loan → List Loan) : Prop where
-  touch : ∀ l ∈ s.touch, (l, B { loc := l, w := true }) ∈ used ∧ Stands c g ρ st first { loc := l, w := true } (B { loc := l, w := true })
+  touch : ∀ l ∈ s.uses, (l, B { loc := l, w := true }) ∈ used ∧ Stands c g ρ st first { loc := l, w := true } (B { loc := l, w := true })
   seen : ∀ p ∈ used, ∀ a ∈ p.2, (Seen c a.loc ∧ Whole' f a.loc) ∧ ((∀ n, p.1 ≠ .glob n) → Ready c f a.loc)
   needs : ∀ n ∈ s.needs, Ready c f (.glob n)
   apart : ∀ p ∈ s.writes, Stands c g ρ st first { loc := p.1, way := p.2.1, w := true } (B { loc := p.1, way := p.2.1, w := true }) ∧
@@ -124,7 +124,7 @@ theorem tri_callUse {s : Judge.Sum} {fn : FunI} (own : Own c g ρ) (ht : TypCore
   -- What each place stands for.
   refine tri_bind (tri_mapM (Z := fun l (p : Loc × List Loan) => p.1 = l ∧ Stands c g ρ st first { loc := l, w := true } p.2 ∧ p.2 = places_ c f as_ via fn { loc := l, w := true }) fun l _ =>
     tri_bind (stands _) fun b => tri_pure fun w h => ⟨h.1, rfl, h.2⟩) fun used => ?_
-  let H1 : Prop := ∀ l ∈ s.touch.filter (!callLost true fn ·), ∃ b ∈ used, b.1 = l ∧ Stands c g ρ st first { loc := l, w := true } b.2 ∧ b.2 = places_ c f as_ via fn { loc := l, w := true }
+  let H1 : Prop := ∀ l ∈ s.uses.filter (!callLost true fn ·), ∃ b ∈ used, b.1 = l ∧ Stands c g ρ st first { loc := l, w := true } b.2 ∧ b.2 = places_ c f as_ via fn { loc := l, w := true }
   let Z2 (p : Loc × List S × List Nat) : Prop := ∃ b, (Stands c g ρ st first { loc := p.1, way := p.2.1, w := true } b ∧ b = places_ c f as_ via fn { loc := p.1, way := p.2.1, w := true }) ∧ ∀ q ∈ used, ∀ x ∈ b, ∀ y ∈ q.2, (q.1 ≠ p.1 → clash c s p.2.2 q.1 x y = false) ∧ (q.1 = p.1 → oneRef fn.types p.1 = false → below c p.2.2 x y = false)
   let H2 : Prop := ∀ p ∈ s.writes, Z2 p
   let H3 : Prop := ∀ n ∈ s.needs, Ready c f (.glob n)

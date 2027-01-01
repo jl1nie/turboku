@@ -18,7 +18,8 @@ def entryCall (c c' : Cx) (g : Call) (st : St) (l : List Nat) (vs : List Val) : 
   outs := outsAt st (firstOf l vs)
   near := nearAt c g st (firstOf l vs)
   mine := fun x => c'.f.mine.getD x true
-  hot := Seen c'
+  -- where that leads that it gives back or puts somewhere is good, too
+  hot := fun l => Seen c' l ∨ l ∈ c'.said.uses
   asks := fun n => n ∈ c'.said.needs
   inner := c'.said.inner
   S := g.S
@@ -83,30 +84,31 @@ theorem Enters.ty_old {o : Nat} (h : Enters c c' g k ρ st f d k' l vs used B) (
 theorem Enters.firm (h : Enters c c' g k ρ st f d k' l vs used B) (ho : r.o < st.objs.length) : Firm g' r ↔ Firm g r := by
   unfold Firm; rw [h.ty_old ho]; exact Iff.rfl
 
+/-- What is used is looked up at the call. -/
+theorem Enters.hot_uses (h : Enters c c' g k ρ st f d k' l vs used B) {l0 : Loc} (nv : ∀ x, l0 ≠ .var x) (hs : (g').hot l0) : l0 ∈ c'.said.uses := by
+  rcases hs with (h1 | h1 | h1) | h1
+  · cases l0 <;> first | exact absurd rfl (nv _) | cases h1
+  · cases l0 <;> first | (rw [h.clo] at h1; cases h1; done) | cases h1
+  · exact List.mem_append_left _ h1
+  · exact h1
 /-- What this function looks at behind its parameters is there. -/
-theorem Enters.touched (h : Enters c c' g k ρ st f d k' l vs used B) (hs : Seen c' (.out x e)) :
+theorem Enters.touched (h : Enters c c' g k ρ st f d k' l vs used B) (hs : (g').hot (.out x e)) :
     ∃ m : List Loan, Told g ρ st (outsAt st (firstOf l vs) x e) m ∧ (∀ l', nearAt c g st (firstOf l vs) x e l' → Hits g m l') ∧ ∀ a ∈ m, Seen c a.loc ∧ Whole' f a.loc ∧ Ready c f a.loc := by
-  rcases hs with h1 | h1 | h1
-  · cases h1
-  · rw [h.clo] at h1; cases h1
-  obtain ⟨hb, m, e0, h2, h3⟩ := h.uses.touch _ h1
+  obtain ⟨hb, m, e0, h2, h3⟩ := h.uses.touch _ (h.hot_uses (fun _ e => by cases e) hs)
   rw [e0] at hb
   refine ⟨m, h2, h3, fun a ha => ?_⟩
   have := h.uses.seen _ hb _ (List.mem_map_of_mem ha)
   exact ⟨this.1.1, this.1.2, this.2 fun n e => by cases e⟩
-theorem Enters.glob_seen (h : Enters c c' g k ρ st f d k' l vs used B) (hs : Seen c' (.glob n)) : Seen c (.glob n) := by
-  rcases hs with h1 | h1 | h1
-  · cases h1
-  · cases h1
-  obtain ⟨hb, e⟩ := h.uses.touch _ h1
+theorem Enters.glob_seen (h : Enters c c' g k ρ st f d k' l vs used B) (hs : (g').hot (.glob n)) : Seen c (.glob n) := by
+  obtain ⟨hb, e⟩ := h.uses.touch _ (h.hot_uses (fun _ e => by cases e) hs)
   have e : B { loc := .glob n, w := true } = [{ loc := .glob n, w := true }] := e
   exact (h.uses.seen _ hb { loc := .glob n, w := true } (by rw [e]; exact List.mem_singleton.mpr rfl)).1.1
-theorem Enters.there (h : Enters c c' g k ρ st f d k' l vs used B) (hs : Seen c' (.out x e)) (hr : outsAt st (firstOf l vs) x e r) : There st r := by
+theorem Enters.there (h : Enters c c' g k ρ st f d k' l vs used B) (hs : (g').hot (.out x e)) (hr : outsAt st (firstOf l vs) x e r) : There st r := by
   obtain ⟨m, h1, _, h3⟩ := h.touched hs
   obtain ⟨a, ha, _, h4⟩ := h1 r hr
   exact h4 (.inl (h.typ.hot _ (h3 a ha).1))
 /-- And one reference further, if it is a place where nobody puts anything else. -/
-theorem Enters.there_next (h : Enters c c' g k ρ st f d k' l vs used B) (hs : Seen c' (.out x e)) (hr : outsAt st (firstOf l vs) x e q) (hn : Next st q r) (hf : Firm g r) : There st r := by
+theorem Enters.there_next (h : Enters c c' g k ρ st f d k' l vs used B) (hs : (g').hot (.out x e)) (hr : outsAt st (firstOf l vs) x e q) (hn : Next st q r) (hf : Firm g r) : There st r := by
   obtain ⟨m, h1, _, h3⟩ := h.touched hs
   obtain ⟨a, ha, h4, _⟩ := h1 q hr
   obtain ⟨h5, h6, h7⟩ := h3 a ha
@@ -285,7 +287,7 @@ theorem Enters.core (h : Enters c c' g k ρ st f d k' l vs used B) (past : Entry
   have gl : g.globs ≤ st.objs.length := by have := h.live.globals_le; have := h.live.base_le; omega
   have high : ∀ o, ¬ o < st.objs.length → ((g').T o).text = false ∧ ((g').T o).node = false := fun o ho => entryT_high (size ▸ ho)
   have more := (begins_starts c').rest.2.2.2.1
-  refine ⟨cov, ⟨fun _ => rfl, rfl, fun _ h => h, fun _ h => h, h.typ.D.trans h.D.symm, entry_typed size h.typ.typed h.gives, fun x o ho => ?_, fun n hn => ?_, ?_, fun n h0 hn => ?_, h.D ▸ h.typ.rooms, fun o ho => ?_, fun n hn => ?_, past⟩,
+  refine ⟨cov, ⟨fun _ => rfl, rfl, fun _ h => .inl h, fun _ h => h, h.typ.D.trans h.D.symm, entry_typed size h.typ.typed h.gives, fun x o ho => ?_, fun n hn => ?_, ?_, fun n h0 hn => ?_, h.D ▸ h.typ.rooms, fun o ho => ?_, fun n hn => ?_, past⟩,
     ⟨fun n v hl r hr => ?_, fun v hl r hr => ?_, fun n a => by rw [h.t]; exact h.tab.only n a, fun a => by rw [h.t]; exact h.tab.onlyN a, fun x d k0 l0 h1 h2 => ?_⟩, More.none more⟩
   · obtain ⟨j, hj, rfl⟩ := names.2.2 x o ho
     rw [show (g').T (st.objs.length + j) = _ from size ▸ entryT_new hj]; exact ⟨rfl, rfl⟩

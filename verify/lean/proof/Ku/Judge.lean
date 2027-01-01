@@ -156,6 +156,8 @@ structure Sum where
   sets : List Nat := []
   leaves : List Loc := []
   deriving DecidableEq, Repr, Inhabited
+/-- What it looks at, and where that leads that it gives back or puts somewhere. -/
+def Sum.uses (s : Sum) : List Loc := s.touch ++ ((((s.stores.map (·.2)) ++ s.res.loans).map (·.loc)).filter fun l => (match l with | .out .. => true | _ => false) && !s.touch.contains l).eraseDups
 /-- Without what a function does by calling one of its parameters (`p`): that is told where the parameter was given, with the
 places that are really meant (`follow`). Which nodes go there has to be told here too: they may be what the closure gets. -/
 def Sum.less (p : Nat → Bool) (s : Sum) : Sum :=
@@ -975,7 +977,8 @@ def calls (k : Nat) (args : List (Nat × Got)) (known : Bool) (via : List Loan) 
     | .out y _ => do let l ← behind y; if !l.isEmpty then modify fun w => { w with gets := w.gets ++ [(k, x, l), (k, FUNS x, l)] }
     | _ => pure ()
   caught
-  let used ← (s.touch.filter (!skip ·)).mapM fun l => do return (l, ← as_ { loc := l, w := true })
+  -- What it gives back or puts somewhere is used, too, when it has not looked at it itself.
+  let used ← (s.uses.filter (!skip ·)).mapM fun l => do return (l, ← as_ { loc := l, w := true })
   for (l, way, turn) in s.writes do
     let a ← as_ { loc := l, way, w := true }
     -- By one name, too, if that is more than one reference there: one may lead to a list, and another one to what is in it.

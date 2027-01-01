@@ -10,7 +10,7 @@ set_option linter.unusedVariables false
 def callUse (c : Cx) (s : Sum) (g : FunI) (args : List (Nat × Got)) (known : Bool) (lost : Loc → Bool) (as_ : Loan → J (List Loan)) (via : List Loan) : J (List (Loc × List Loan) × Option (List Loc)) := do
   let outer (l : Loc) : Bool := match l with | .var _ => true | .out x _ => !(args.any (·.1 == x)) | _ => false
   let told := g.caught.all fun x => via.any (·.loc == .var x)
-  let used ← (s.touch.filter (!lost ·)).mapM fun l => do return (l, ← as_ { loc := l, w := true })
+  let used ← (s.uses.filter (!lost ·)).mapM fun l => do return (l, ← as_ { loc := l, w := true })
   for (l, way, turn) in s.writes do
     let a ← as_ { loc := l, way, w := true }
     -- By one name, too, if that is more than one reference there: one may lead to a list, and another one to what is in it.

@@ -124,10 +124,7 @@ theorem Enters.hard (h : Enters c c' g k ρ st f d k' l vs used B) {o : Nat} (lt
 /-- What it looks at is known by a loan here, that is looked at. -/
 theorem Enters.looks (h : Enters c c' g k ρ st f d k' l vs used B) {x e : Nat} {r : Ref} (hs : (g').hot (.out x e)) (ho : outsAt st (firstOf l vs) x e r) :
     ∃ y, (Loc.out x e, B { loc := .out x e, w := true }) ∈ used ∧ y ∈ B { loc := .out x e, w := true } ∧ Tells g ρ y r ∧ g.hot y.loc := by
-  rcases hs with h1 | h1 | h1
-  · cases h1
-  · rw [h.clo] at h1; cases h1
-  obtain ⟨hb, h2⟩ := h.uses.touch _ h1
+  obtain ⟨hb, h2⟩ := h.uses.touch _ (h.hot_uses (fun _ e => by cases e) hs)
   obtain ⟨a, h3, _, h4⟩ := stands_tells h2 rfl ho
   exact ⟨_, hb, h4, tells_same h3 rfl (join_nil _), h.typ.hot _ (h.uses.seen _ hb _ h4).1.1⟩
 /-- What it writes is written here. -/
