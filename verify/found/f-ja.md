@@ -186,3 +186,8 @@ EndRules (G/H/I: 各変数の Lone/Tab/Aside) を名前付き仮定とし、実�
 - EventCallHead の call_judge / callThen_seq は actual Judge.does の呼出し前半（mapM hand、used、via、ks、room/back、数、callAll）と継続、戻り値の格納・cleanup を厳密に分割した。
 - EventCallBody.event_call: 実際の引数列 args_cov、who_safe、G の CallRule（入れ子の rest .call の契約だけ）、受け渡された結果の Said/Fits/Cov、実際の fresh/existing set_cov、cleanup/edge を結合。成功した呼出しでは comes=true とする G の契約、I の型/受理、H のアリーナ等の義務が残る。fallible な .bad を許す仮定ではない。直接・間接呼出しと新設・既存の戻り先を含む局所本体は通ったため、共通・名前付き仮定下の本体は **14/23**。全体の Theorems.event 接続は未完。
 - 新規11定理すべて sorryAx なし（Lean 4.37.1）。既存定義は変更なし。
+
+### ret の局所本体（15件目）
+- EventReturn.ret_judge が実際の Judge.does を retHandJ（hand/used/ty）、retCleanJ（held に戻り値を保ち cleanup）、retTailJ（返却時の所有者・外部の値・印・戻り値の由来等の判定）に厳密に分割。used_fact で数の更新だけを示し、used_cov は I の UsedNumbers により Cov を維持した。
+- ret_hand_prefix は値なし・値あり両方の実際の機械 hand と判定の運搬値を結合し、Cov と RetPayload を示した。event_ret は実際の Base.step の hand → recursive .vars → Env.ends に接続した。RetCleanRule (G/H/I) は cleanup 中の held 値の Said/Cov の保持、RetPostRule (G/H/I) はフレーム終了後に caller の postcondition を構成する義務。戻り値の postcondition 自体は G の責任で、F では実際の返却が壊れないことと前後の運搬値を結ぶ。既存の判定・機械は変更なし。
+- 名前付き G/H/I 仮定下の局所本体15/23。全体の Theorems.event / Parts 接続は未完。今回の5定理の #print axioms は sorryAx なし。
