@@ -228,7 +228,7 @@ abbrev PutInt (B : ScopedBoundary) (pr : Prog) (fn : Fun) (k i : Nat) (w : W) (y
 
 theorem put_int_site {B : ScopedBoundary} {pr : Prog} {k i : Nat} {fn : Fun} {e : Base.Ev} {w : W} {y x : Nat}
     (q : Quiet B) (apart : ∀ g ρ, B.entry k g ρ → ApartEntry (B.M.cx k) g)
-    (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e) (hw : e.what = .put ⟨.var y,[]⟩ x)
+    (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e) (hw : e.what = .put ⟨.var y,[]⟩ x) (fresh : e.anew = false)
     (hj : ((B.M.cx k).f.evs.getD i default).what = .put ⟨.var y,[]⟩ x)
     (fact : w.f = B.M.F k i) (next : PlainNext B k i e w) (h : PutInt B pr fn k i w y x) :
     ∀ rest, B.inv.does rest → ∀ ρ st g,
@@ -243,7 +243,7 @@ theorem put_int_site {B : ScopedBoundary} {pr : Prog} {k i : Nat} {fn : Fun} {e 
     have := live.1; rw [pend] at this; rw [fact]; exact this
   have hg : e.gone = [] := next.1
   refine ⟨.minePut {
-    fn, e, x, y, fact, pending := pend, hf, he, hw, hj, gone := by rw [hg]; exact gone
+    fn, e, x, y, fact, pending := pend, hf, he, hw, fresh, hj, gone := by rw [hg]; exact gone
     machineMine, agree := solo.trans own.symm, move := fun h => by rw [solo] at h; cases h
     sameTy, okHand, okClean := by rw [hg]; exact okClean
     clean := fun v s _ => by

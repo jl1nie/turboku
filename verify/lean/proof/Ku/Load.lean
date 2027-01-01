@@ -44,7 +44,7 @@ def Loaded.runs (p : Loaded) (r : Said) (seeds steps : Nat) : String :=
   let funs := p.fs.toList.zipIdx.map fun (f, k) =>
     let was := q.pr.funs.getD k { params := f.params, evs := [] }
     let gone := r.gone.getD k #[]
-    { was with solo := (List.range f.types.size).filter fun x => p.D.own (f.types.getD x .void), evs := (f.evs.mapIdx fun i e => ({ what := Mean.machineWhat p.D f.types e.what, to := e.to, by_ := e.by_, gone := gone.getD i [] } : Base.Ev)).toList }
+    { was with solo := (List.range f.types.size).filter fun x => p.D.own (f.types.getD x .void), evs := (f.evs.mapIdx fun i e => ({ what := Mean.machineWhat p.D f.types e.what, to := e.to, by_ := e.by_, gone := gone.getD i [], anew := writesArena p.D f.types e.what } : Base.Ev)).toList }
   let mains := (p.fs.findIdx? (·.name.startsWith "t_")).getD 0
   Base.Case.runs { q with pr := { q.pr with funs, globs }, main := (p.fs.findIdx? (·.name == "main")).getD mains } seeds steps
 end Ku

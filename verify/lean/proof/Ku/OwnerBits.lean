@@ -235,4 +235,18 @@ theorem Rel.var {P} (h : st.write { o := o } v = .ok st') (hp : ∀ q, P q → q
 theorem Rel.push {P} (h : st'.objs = st.objs ++ [b]) : Rel S T P st st' := fun o c _ hc => ⟨c, by rw [h, List.getElem?_append_left (List.getElem?_eq_some_iff.mp hc).1]; exact hc, fun _ h => ⟨h, .rfl⟩⟩
 theorem Rel.kill {P} {p : Nat → Obj → Bool} : Rel S T P st (st.kill p) := fun o b _ hb =>
   ⟨if p o b then { b with live := false } else b, by simp only [St.kill, List.getElem?_mapIdx, hb, Option.map], fun _ => by split; simp; exact fun h => ⟨h, .rfl⟩⟩
+theorem Rel.anew {b : Bool} {P} {p : Nat → Obj → Bool} : Rel S T P st (if b then st.kill p else st) := by
+  split
+  · exact .kill
+  · exact fun _ b _ hb => ⟨b, hb, fun _ h => ⟨h, .rfl⟩⟩
+/-- A write where an arena may begin again: as the write, and then some nodes are gone. -/
+theorem calm_writeAnew {b : Bool} {f : St → Got β} (h : ∀ s', st.write a v = .ok s' → s'.lost = st.lost →
+    Calm (f (if b then s'.kill fun _ c => c.arena.any (· / 256 == a.o) else s')) Q) : Calm ((st.writeAnew b a v).bind f) Q := by
+  unfold St.writeAnew
+  cases e : st.write a v with
+  | ok s' =>
+    have := calm_write (st := st) (a := a) (v := v)
+    rw [e] at this; exact h s' e this
+  | bad w => have := calm_write (st := st) (a := a) (v := v); rw [e] at this; exact this
+  | stop => trivial
 end Ku.Owner

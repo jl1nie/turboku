@@ -84,6 +84,19 @@ fn main() { h = H(1, unsafe { arena.new(&mut room) })
  let o = replace(&mut h, H(2, unsafe { arena.new(&mut room) }))
  let m = new N(9, "zz")
  print("{n.v} {m.v}") }
+### field replace
+use arena
+struct N { v: u8, t: []u8 } new unsafe tree
+var room: [200]u8
+var room2: [200]u8
+struct H { k: u8, a: arena.Arena }
+var h: H
+fn tree(n: usize) -> *u8 { return arena.take(&mut h.a, n) }
+fn main() { h = H(1, unsafe { arena.new(&mut room) })
+ let n = new N(3, "ab")
+ let o = replace(&mut h.a, unsafe { arena.new(&mut room) })
+ let m = new N(9, "zz")
+ print("{n.v} {m.v}") }
 ### struct in function
 use arena
 struct N { v: u8, t: []u8 } new unsafe tree

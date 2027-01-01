@@ -178,6 +178,7 @@ theorem swap_other_event_core {P : Place → Prop} {pr : Prog} {rest : Rest} {fu
     {fn : Fun} {e : Ev} {ρ : Env} {st : St} {M : Form} {g : Call} {w : W} {p : Place} {t : Ty}
     (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
     (hw : e.what = .swap old p x)
+    (fresh : e.anew = false)
     (hj : ((M.cx k).f.evs.getD i default).what = .swap old p x)
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
     (h : AtCore (M.cx k) g ρ st w.f) (live : Live M.S g k ρ st (M.dead k i))
@@ -225,7 +226,7 @@ theorem swap_other_event_core {P : Place → Prop} {pr : Prog} {rest : Rest} {fu
     (selected : ∀ r, CoreSelectedRule (M.cx k) i w r e)
     (edge : ∀ r, CoreEdgeRule M rest k i w g r) :
     Safe (step pr rest fuel (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
-  rw [Ku.Event.swap_machine hf he hw]
+  rw [Ku.Event.swap_machine hf he hw fresh]
   refine Safe.bind (hand_live_core (w := reset w i) h live agree okHand move) fun (v,s) hh hs => ?_
   obtain ⟨hat,hlive,hsaid,hfull,hfit,hne⟩ := hs
   dsimp only

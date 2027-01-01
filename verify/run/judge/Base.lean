@@ -175,6 +175,8 @@ structure Ev where
   gone : List (Nat × Bool) := []
   to : List Nat
   by_ : Pick := .any
+  /-- what `put` or `swap` writes has an arena in it: the arena that is there begins again. It is known from the type when it is compiled -/
+  anew : Bool := false
   deriving Repr
 /-- What an `unsafe` function does that is a part of the rules: give memory for a node, or take back what a mark has. -/
 inductive Prim
@@ -466,6 +468,11 @@ def built (st : St) (ρ : Env) : Make → List Val → Got Val
   | .mark k t, _ => .ok (.mark k (arena 0 t) st.objs.length)
   | .clo k xs, _ => .ok (.code k (xs.filterMap fun x => (ρ.lookup x).map (x, ·)))
 def St.kill (st : St) (p : Nat → Obj → Bool) : St := { st with objs := st.objs.mapIdx fun i b => if p i b then { b with live := false } else b }
+/-- A write where an arena begins again with what is put there, also if it is only one field of something: none of its nodes lives any more.
+(`write` does the same by itself for something that is written as a whole.) -/
+def St.writeAnew (anew : Bool) (st : St) (a : At) (v : Val) : Got St := do
+  let st ← st.write a v
+  .ok (if anew then st.kill fun _ b => b.arena.any (· / 256 == a.o) else st)
 def Env.ends (ρ : Env) (st : St) (l : List Nat) : St :=
   let l := l.filterMap fun x => ρ.lookup x
   let st := l.foldl (fun st o => match st.objs[o]? with | some b => if b.live then st.loses b.val else st | none => st) st
@@ -548,7 +555,7 @@ def step (pr : Prog) (rest : Rest) (n : Nat) : Rest
       let (_, st) ← rest (.vars e.gone ρ) st
       let (a, st) ← st.place ρ p true
       let was := match st.read a with | .ok w => w | _ => .none
-      on (← (st.loses was).write a v) ρ
+      on (← (st.loses was).writeAnew e.anew a v) ρ
     | .fill p x => do
       let (v, st) ← st.hand ρ x
       let (a, st) ← st.place ρ p
@@ -557,7 +564,7 @@ def step (pr : Prog) (rest : Rest) (n : Nat) : Rest
       let (v, st) ← st.hand ρ x
       let (a, st) ← st.place ρ p
       let was ← st.read a
-      let (st, ρ) ← set (← st.write a v) ρ old was
+      let (st, ρ) ← set (← st.writeAnew e.anew a v) ρ old was
       done st ρ
     | .look p deep => do
       let (a, st) ← st.place ρ p

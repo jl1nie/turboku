@@ -295,6 +295,13 @@ theorem ev_stays (hr : StaysAll pr rest) (hf : pr.funs[k]? = some f) (he : e ∈
   have put : ∀ {s ρ x v}, Stays B st s → Young pr B k ρ → Ends (Base.set s ρ x v) fun (s', ρ') => Stays B st s' ∧ Young pr B k ρ' :=
     fun h y => (ends_set y (Nat.le_trans hB h.more)).mono fun _ h' => ⟨h.trans h'.1, h'.2⟩
   have wr : ∀ {s a v}, Stays B st s → Ends (s.write a v) (Stays B st) := fun h => stays_write.mono fun _ h' => h.trans h'
+  have wra : ∀ {s a v}, Stays B st s → Ends (s.writeAnew e.anew a v) (Stays B st) := fun {s a v} h => Ends.bind _ (wr h) fun s' h' => by
+    refine Ends.pure ?_
+    split
+    · refine h'.trans (Stays.kill fun _ b h => .inl fun none => ?_)
+      replace h : b.arena.any (· / 256 == a.o) = true := h
+      rw [none] at h; cases h
+    · exact h'
   have out : ∀ l, (e.what = .end_ l ∨ e.what = .turn l ∨ e.what = .fail l) → ∀ x ∈ l, x ∈ mineIn pr k := by
     intro l hl x hx
     have h1 := List.all_eq_true.mp (List.all_eq_true.mp own f (List.mem_of_getElem? hf)) e he
@@ -314,12 +321,12 @@ theorem ev_stays (hr : StaysAll pr rest) (hf : pr.funs[k]? = some f) (he : e ∈
     refine Ends.bind _ ends_makes fun (vs, s1) h1 => Ends.bind (fun _ => True) .any fun v _ => Ends.bind _ (put h1 hy) fun (s2, ρ2) h2 => done h2.1 h2.2
   | put p x =>
     refine Ends.bind _ ends_hand fun (v, s1) h1 => Ends.bind (fun _ => True) .any fun _ _ => Ends.bind _ (vars_ends hr (Nat.le_trans hB h1.more)) fun (_, s2) h2 =>
-      Ends.bind _ ends_place fun (a, s3) h3 => Ends.bind _ (wr (((h1.trans h2).trans h3).trans (.same same_loses))) fun s4 h4 => on h4 hy
+      Ends.bind _ ends_place fun (a, s3) h3 => Ends.bind _ (wra (((h1.trans h2).trans h3).trans (.same same_loses))) fun s4 h4 => on h4 hy
   | fill p x =>
     exact Ends.bind _ ends_hand fun (v, s1) h1 => Ends.bind _ ends_place fun (a, s3) h3 => Ends.bind _ (wr (h1.trans h3)) fun s4 h4 => done h4 hy
   | swap old p x =>
     refine Ends.bind _ ends_hand fun (v, s1) h1 => Ends.bind _ ends_place fun (a, s3) h3 => Ends.bind (fun _ => True) .any fun was _ => .ite (fun _ => .bad) fun _ =>
-      Ends.bind _ (wr (h1.trans h3)) fun s5 h5 => Ends.bind _ (put h5 hy) fun (s6, ρ6) h6 => done h6.1 h6.2
+      Ends.bind _ (wra (h1.trans h3)) fun s5 h5 => Ends.bind _ (put h5 hy) fun (s6, ρ6) h6 => done h6.1 h6.2
   | look p deep =>
     refine Ends.bind (fun p => Stays B st p.2) ends_place fun (a, s1) h1 => Ends.bind (fun _ => True) .any fun v _ => ?_
     dsimp only; split

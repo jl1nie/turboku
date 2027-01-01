@@ -39,6 +39,11 @@ theorem write_small {st s : St} (h : st.write a v = .ok s) : s.small = st.small 
   cases h
   rfl
 
+theorem writeAnew_small {st s : St} (h : st.writeAnew b a v = .ok s) : s.small = st.small := by
+  obtain ⟨s',h1,rfl | rfl⟩ := writeAnew_ok h
+  · exact write_small h1
+  · exact (write_small h1 : s'.small = _)
+
 theorem set_small {st s : St} (h : Base.set st ρ x v = .ok (s,r)) : s.small = st.small := by
   unfold Base.set at h
   split at h
@@ -278,7 +283,7 @@ theorem evE_small (hr : RestSmall rest) :
     rintro ⟨_,s⟩ _
     apply SmallOut.bind (mid := Prod.snd) (fun a h => place_small h)
     rintro ⟨a,s⟩ _
-    apply SmallOut.bind (mid := id) (fun s' h => (write_small h).trans same_loses.small)
+    apply SmallOut.bind (mid := id) (fun s' h => (writeAnew_small h).trans same_loses.small)
     intro s' _
     exact onE_small hr
   case fill p x =>
@@ -298,7 +303,7 @@ theorem evE_small (hr : RestSmall rest) :
     intro was _
     split
     · exact SmallOut.bad
-    · apply SmallOut.bind (mid := id) (fun s' h => write_small h)
+    · apply SmallOut.bind (mid := id) (fun s' h => writeAnew_small h)
       intro s' _
       apply SmallOut.bind (mid := Prod.fst) (fun a h => set_small h)
       rintro ⟨s',r⟩ _

@@ -67,7 +67,7 @@ theorem put_arena_root_event_core {pr : Prog} {rest : Rest} {fuel k i x : Nat}
     (selected : CoreSelectedRule (M.cx k) i w ρ e)
     (edge : CoreEdgeRule M rest k i w g ρ) :
     Safe (step pr rest fuel (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
-  rw [Ku.Event.put_machine hf he hw]
+  rw [Ku.Event.put_machine_anew hf he hw]
   refine Safe.bind (hand_live_core (w := reset w i) h live agree okHand move) fun (v,s) hh hs => ?_
   obtain ⟨hat,hlive,hsaid,hfull,hfit,hnone⟩ := hs
   simp only [not_bare_kept kind,bind,Got.bind]
@@ -89,7 +89,8 @@ theorem put_arena_root_event_core {pr : Prog} {rest : Rest} {fuel k i x : Nat}
   | ok as =>
     cases as with
     | mk a s0 =>
-      cases hr : s0.read a <;> simpa only [bind,Got.bind,hp,hr] using hlocal
+      have whole := fun st : St => writeAnew_whole (b := e.anew) (st := st) (v := v) (r.root a s0 hp)
+      cases hr : s0.read a <;> simpa only [bind,Got.bind,hp,hr,whole] using hlocal
 
 #print axioms put_arena_root_event_core
 end Ku.Event.Revised

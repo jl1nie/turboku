@@ -141,7 +141,7 @@ theorem contracts : FLocalContracts B pr where
     rcases names_of hm with ⟨rfl,h⟩ | ⟨rfl,h⟩ | ⟨rfl,_⟩ | ⟨rfl,h⟩
     · cases h
     · cases h
-    · exact ⟨_,put_int_site quiet apart rfl rfl rfl (by with_unfolding_all rfl) rfl n2 i2 rest ih ρ st g live ent names⟩
+    · exact ⟨_,put_int_site quiet apart rfl rfl rfl rfl (by with_unfolding_all rfl) rfl n2 i2 rest ih ρ st g live ent names⟩
     · cases h
   ret := sites_of fun i hm rest ih ρ st g live ent names => by
     rcases names_of hm with ⟨rfl,h⟩ | ⟨rfl,h⟩ | ⟨rfl,h⟩ | ⟨rfl,_⟩

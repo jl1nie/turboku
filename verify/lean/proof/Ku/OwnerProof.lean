@@ -73,10 +73,11 @@ theorem ev_own (hh : Here S pr seen t rest k e B) (hs : Shape.ev S k e.what = no
       have had := place_adr k8.mem k8.env k8.glob hp k11
       dsimp only
       erw [loses_free (was_free k13 had hq2 rfl)]
-      refine calm_write.bind fun s4 k14 k15 => ?_
+      refine calm_writeAnew fun s4 k14 k15 => ?_
       have k16 := k9.same (place_same k11) k12
-      refine Aim.on k7 hlt (k3.trans k10) (.same (place_same k11) (Aim.on .refl (lt_of k16 k13) (free_write had hq2 k14) ?_))
-      exact on (k13.write had.at_ (gives_fits (fits_le k7 k6) hs) k14) (k16.rel ha k13 (free_write had hq2 k14) (k15.trans k16.lost))
+      have some_ := fun {P : Nat → Prop} => Rel.anew (S := S) (T := U) (P := P) (st := s4) (b := e.anew) (p := fun _ c => c.arena.any (· / 256 == a.o))
+      refine Aim.on k7 hlt (k3.trans k10) (.same (place_same k11) (Aim.on .refl (lt_of k16 k13) ((free_write had hq2 k14).trans some_) ?_))
+      exact on (k13.write had.at_ (gives_fits (fits_le k7 k6) hs) k14).anew (k16.rel ha k13 ((free_write had hq2 k14).trans some_) (by split <;> exact k15.trans k16.lost))
     · rename_i hfr
       split at he
       rotate_left; · simp at he
@@ -102,6 +103,7 @@ theorem ev_own (hh : Here S pr seen t rest k e B) (hs : Shape.ev S k e.what = no
           · rfl
         dsimp only
         erw [loses_free this]
+        rw [writeAnew_whole rfl]
         refine calm_write.bind fun s4 k14 k15 => ?_
         obtain ⟨k16, k17⟩ := k9.write (S := S) (T := U) (b := .held) g1 k12 k14 k4
         refine Aim.on k7 hlt (s1 := s4) (k3.trans (k10.trans (k17.le k7 hlt))) ?_
@@ -134,6 +136,7 @@ theorem ev_own (hh : Here S pr seen t rest k e B) (hs : Shape.ev S k e.what = no
           · rfl
         dsimp only
         erw [loses_free this]
+        rw [writeAnew_whole rfl]
         refine calm_write.bind fun s4 k16 k17 => ?_
         obtain ⟨_, b2, v2, w1, w2, w3, w4⟩ := write_each k16
         cases w3
@@ -168,17 +171,18 @@ theorem ev_own (hh : Here S pr seen t rest k e B) (hs : Shape.ev S k e.what = no
     dsimp only at he; split at he
     rotate_left; · simp at he
     simp only [Option.bind_eq_some_iff] at he; obtain ⟨A1, h1, A2, h2, he⟩ := he
-    refine (hand_own h hf h1).bind fun (v, s1) k1 ⟨k2, k3, k4, _⟩ => calm_place.bind fun (a, s3) k11 k12 => calm_read.bind fun was k17 _ => .ite (fun _ => by bad) fun hn => calm_write.bind fun s4 k14 k15 => ?_
+    refine (hand_own h hf h1).bind fun (v, s1) k1 ⟨k2, k3, k4, _⟩ => calm_place.bind fun (a, s3) k11 k12 => calm_read.bind fun was k17 _ => .ite (fun _ => by bad) fun hn => calm_writeAnew fun s4 k14 k15 => ?_
     have hn : was ≠ .none := fun e => hn (isNone_iff.mpr e)
     obtain ⟨k5, k6⟩ := hand_keeps hf k1
     have k13 := k5.same (place_same k11)
     have had := place_adr k5.mem k5.env k5.glob hp k11
     have k16 := k2.same (place_same k11) k12
-    have hr : ∀ {P : Nat → Prop}, Rel S T P s3 s4 := .write k14 fun hw _ b hb => by
+    have hr0 : ∀ {P : Nat → Prop}, Rel S T P s3 s4 := .write k14 fun hw _ b hb => by
       obtain ⟨b', e1, _, e2⟩ := read_get k17; rw [hb] at e1; cases e1; rw [hw] at e2; cases e2
       exact ⟨fun e => absurd e hn, fun e => absurd e k4⟩
-    have k18 := k13.write had.at_ (gives_fits k6 hs.1) k14
-    refine (set_own (k16.rel ha k13 hr (k15.trans k16.lost)) ha k18 h2 hn).bind fun (s5, ρ5) k19 ⟨k20, k21⟩ => ?_
+    have hr := fun {P : Nat → Prop} => (hr0 (P := P)).trans (Rel.anew (b := e.anew) (p := fun _ c => c.arena.any (· / 256 == a.o)))
+    have k18 := (k13.write had.at_ (gives_fits k6 hs.1) k14).anew (b := e.anew) (p := fun _ c => c.arena.any (· / 256 == a.o))
+    refine (set_own (k16.rel ha k13 hr (by split <;> exact k15.trans k16.lost)) ha k18 h2 hn).bind fun (s5, ρ5) k19 ⟨k20, k21⟩ => ?_
     obtain ⟨V, k22, k23⟩ := set_keeps k18 (gives_fits (mem_read k13.mem k17 had.at_) hs.2) k19
     exact Aim.on k22 hlt (k3.trans (.trans (.same (place_same k11)) (hr.trans k21))) (done k23 k20 he)
   | look p deep =>

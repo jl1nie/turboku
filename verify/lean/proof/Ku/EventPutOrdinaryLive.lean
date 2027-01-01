@@ -34,6 +34,7 @@ theorem put_ordinary_event_live {pr : Prog} {rest : Rest} {fuel k i x : Nat}
     {w : W} {p : Place}
     (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
     (hw : e.what = .put p x)
+    (fresh : e.anew = false)
     (hj : ((M.cx k).f.evs.getD i default).what = .put p x)
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
     (h : AtMore (M.cx k) g ρ st w.f) (live : Live M.S g k ρ st (M.dead k i))
@@ -68,7 +69,7 @@ theorem put_ordinary_event_live {pr : Prog} {rest : Rest} {fuel k i x : Nat}
     (selected : SelectedRule (M.cx k) i w ρ e)
     (edge : MoreEdgeRule M rest k i w g ρ) :
     Safe (step pr rest fuel (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
-  rw [Ku.Event.put_machine hf he hw]
+  rw [Ku.Event.put_machine hf he hw fresh]
   refine Safe.bind (hand_live (w := reset w i) h.toAt live agree okHand move) fun (v,s) hh hs => ?_
   obtain ⟨hat,hlive,hsaid,hfull,hfit,hnone⟩ := hs
   simp only [ordinary_kept nested,bind,Got.bind]

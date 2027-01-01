@@ -45,7 +45,7 @@ def evE (pr : Prog) (rest : Rest) (n k : Nat) (e : Ev) (ρ : Env) (st : St) : Go
       let (_, st) ← rest (.vars e.gone ρ) st
       let (a, st) ← st.place ρ p true
       let was := match st.read a with | .ok w => w | _ => .none
-      on (← (st.loses was).write a v) ρ
+      on (← (st.loses was).writeAnew e.anew a v) ρ
     | .fill p x => do
       let (v, st) ← st.hand ρ x (pr.solo k x)
       let (a, st) ← st.place ρ p
@@ -55,7 +55,7 @@ def evE (pr : Prog) (rest : Rest) (n k : Nat) (e : Ev) (ρ : Env) (st : St) : Go
       let (a, st) ← st.place ρ p
       let was ← st.read a
       if was.isNone then .bad .empty
-      let (st, ρ) ← set (← st.write a v) ρ old was
+      let (st, ρ) ← set (← st.writeAnew e.anew a v) ρ old was
       done st ρ
     | .look p deep => do
       let (a, st) ← st.place ρ p
@@ -101,6 +101,40 @@ def evE (pr : Prog) (rest : Rest) (n k : Nat) (e : Ev) (ρ : Env) (st : St) : Go
       let (v, st) ← match x with | some x => st.hand ρ x (pr.solo k x) | _ => .ok (.int 0, st)
       let (_, st) ← rest (.vars e.gone ρ) st
       .ok (v, ρ.ends st ((pr.funs[k]?).elim [] (·.mine)))
+private theorem ok_of_bind {m : Got α} {f : α → Got β} (h : m.bind f = .ok b) : ∃ a, m = .ok a ∧ f a = .ok b := by
+  cases m with
+  | ok a => exact ⟨a, rfl, h⟩
+  | bad _ => cases h
+  | stop => cases h
+/-- No arena begins again, or what is written is a whole: then it is a write like any other. -/
+theorem writeAnew_no {st : St} {a : At} {v : Val} : st.writeAnew false a v = st.write a v := by
+  unfold St.writeAnew; cases st.write a v <;> rfl
+/-- What is written as a whole lets go of the nodes by itself. -/
+theorem writeAnew_whole {st : St} {a : At} {v : Val} (root : a.way = []) : st.writeAnew b a v = st.write a v := by
+  cases b with
+  | false => exact writeAnew_no
+  | true =>
+    cases h : st.write a v with
+    | bad => simp only [St.writeAnew, h]; rfl
+    | stop => simp only [St.writeAnew, h]; rfl
+    | ok s =>
+      simp only [St.writeAnew, h]
+      change Got.ok _ = _
+      unfold St.write at h
+      obtain ⟨c, _, h⟩ := ok_of_bind h; obtain ⟨u, _, h⟩ := ok_of_bind h; cases h
+      simp only [root, List.isEmpty_nil, ite_true, St.kill, Got.ok.injEq, St.mk.injEq, and_true]
+      refine List.ext_getElem? fun i => ?_
+      simp only [List.getElem?_mapIdx, List.getElem?_map]
+      generalize (st.objs.set a.o _)[i]? = b
+      cases b with
+      | none => rfl
+      | some b => by_cases hb : b.arena.any (· / 256 == a.o) = true <;> simp [hb]
+/-- One that begins again: the write, and then its nodes are gone. -/
+theorem writeAnew_ok {st s : St} {a : At} {v : Val} (h : st.writeAnew b a v = .ok s) :
+    ∃ s', st.write a v = .ok s' ∧ (s = s' ∨ s = s'.kill fun _ b => b.arena.any (· / 256 == a.o)) := by
+  obtain ⟨s', h1, h⟩ := ok_of_bind h
+  refine ⟨s', h1, ?_⟩
+  split at h <;> cases h <;> simp
 theorem step_ev {pr : Prog} {rest : Rest} (hf : pr.funs[k]? = some f) (he : f.evs[i]? = some e) : step pr rest n (.ev k i ρ) st = evE pr rest n k e ρ st := by
   simp only [step, hf, he, Option.bind]
   obtain ⟨what, gone, to, by_⟩ := e

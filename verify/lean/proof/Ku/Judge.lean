@@ -671,6 +671,10 @@ def anew : J Unit := do
 def isArena (D : Defs) (t : Ty) : Bool := D.structs.any fun s => s.own && s.room.isSome && match s.fields with | (_, .ptr u) :: _ => u == t | _ => false
 /-- An arena is somewhere in it: written as a whole, that arena begins again. -/
 def arenaTy (D : Defs) (t : Ty) : Bool := D.some_ (isArena D) Defs.deep t
+/-- What this event writes has an arena in it: the arena that is at that place begins again. The machine lets go of its nodes then (`Base.Ev.anew`). -/
+def writesArena (D : Defs) (types : Array Ty) : Base.Do → Bool
+  | .put _ x | .swap _ _ x => arenaTy D (types.getD x .void)
+  | _ => false
 /-- A mark with no reference and no other mark in it: its arena is the only one that there is, as in the machine (`built`). -/
 def onlyArena (D : Defs) (t : Nat) : Bool := match D.structs[t]? with
   | some s => s.fields.all fun f => (deref f.2).isNone && match f.2 with | .struct k _ => !(D.structs.getD k default).own | _ => true

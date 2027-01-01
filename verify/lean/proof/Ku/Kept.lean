@@ -86,6 +86,13 @@ theorem kill_mem (hm : Mem S T st) : Mem S T (st.kill p) := by
   refine mem_less hm (by simp [St.kill]) fun o b e => ?_
   simp only [St.kill, List.getElem?_mapIdx, Option.map_eq_some_iff] at e; obtain ⟨c, h1, rfl⟩ := e
   refine ⟨c, h1, ?_⟩; split <;> exact ⟨rfl, rfl⟩
+theorem Fine.anew {b : Bool} {p : Nat → Obj → Bool} (h : Fine S T k ρ st) : Fine S T k ρ (if b then st.kill p else st) := by
+  split
+  · exact ⟨kill_mem h.mem, h.env, h.glob, h.ask⟩
+  · exact h
+theorem Fine.writeAnew {b : Bool} (h : Fine S T k ρ st) (ha : tyAt S.D (T a.o).ty a.way = some t) (hx : Fit_ S T x t) (ok : st.writeAnew b a x = .ok st') : Fine S T k ρ st' := by
+  obtain ⟨s, h1, h2⟩ := Got.bind_ok ok; cases h2
+  exact (h.write ha hx h1).anew
 theorem same_foldl {f : St → α → St} (h : ∀ st x, Same st (f st x)) (l : List α) : Same st (l.foldl f st) := by
   induction l generalizing st with
   | nil => exact Same.rfl_
@@ -260,7 +267,7 @@ theorem ev_ends (hr : Keeps S pr seen rest) (hn : Next pr seen k e) (hs : Shape.
       obtain ⟨U, k3, k4⟩ := hr.vars k1 h2
       have k5 := k4.same (place_same h3)
       have ha := place_adr k4.mem k4.env k4.glob hp h3
-      exact .le k3 (.bind fun s4 h4 => on ((k5.same same_loses).write ha.at_ (gives_fits (fits_le k3 k2) hs) h4))
+      exact .le k3 (.bind fun s4 h4 => on ((k5.same same_loses).writeAnew ha.at_ (gives_fits (fits_le k3 k2) hs) h4))
     · simp at hs
   | fill p x =>
     simp only [Shape.ev] at hs; split at hs
@@ -279,7 +286,7 @@ theorem ev_ends (hr : Keeps S pr seen rest) (hn : Next pr seen k e) (hs : Shape.
       have ha := place_adr k1.mem k1.env k1.glob hp h3
       have k3 := k1.same (place_same h3)
       have k4 := gives_fits (mem_read k3.mem h4 ha.at_) hs.2
-      obtain ⟨U, k5, k6⟩ := set_keeps (k3.write ha.at_ (gives_fits k2 hs.1) h5) k4 h6
+      obtain ⟨U, k5, k6⟩ := set_keeps (k3.writeAnew ha.at_ (gives_fits k2 hs.1) h5) k4 h6
       exact .le k5 (done k6)
     · simp at hs
   | look p deep =>

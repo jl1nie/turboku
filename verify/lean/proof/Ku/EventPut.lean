@@ -4,7 +4,7 @@ namespace Ku.Event
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
 
-theorem put_machine {pr : Prog} {rest : Rest} {n k i x : Nat}
+theorem put_machine_anew {pr : Prog} {rest : Rest} {n k i x : Nat}
     {f : Fun} {e : Ev} {p : Place} {ρ : Env} {st : St}
     (hf : pr.funs[k]? = some f) (he : f.evs[i]? = some e)
     (hw : e.what = .put p x) :
@@ -14,9 +14,25 @@ theorem put_machine {pr : Prog} {rest : Rest} {n k i x : Nat}
       let (_, s) ← rest (.vars e.gone ρ) s
       let (a, s) ← s.place ρ p true
       let was := match s.read a with | .ok w => w | _ => .none
-      onE rest k e (← (s.loses was).write a v) ρ) := by
+      onE rest k e (← (s.loses was).writeAnew e.anew a v) ρ) := by
   rw [step_ev hf he]
   simp only [evE, hw]
+  rfl
+
+theorem put_machine {pr : Prog} {rest : Rest} {n k i x : Nat}
+    {f : Fun} {e : Ev} {p : Place} {ρ : Env} {st : St}
+    (hf : pr.funs[k]? = some f) (he : f.evs[i]? = some e)
+    (hw : e.what = .put p x)
+    (fresh : e.anew = false) :
+    step pr rest n (.ev k i ρ) st = (do
+      let (v, s) ← st.hand ρ x (pr.solo k x)
+      s.kept pr ρ k p
+      let (_, s) ← rest (.vars e.gone ρ) s
+      let (a, s) ← s.place ρ p true
+      let was := match s.read a with | .ok w => w | _ => .none
+      onE rest k e (← (s.loses was).write a v) ρ) := by
+  rw [step_ev hf he]
+  simp only [evE, hw, fresh, writeAnew_no]
   rfl
 
 /-- The actual write after hand/cleanup/place: keep the proof of Cov
