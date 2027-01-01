@@ -120,21 +120,66 @@ theorem stands_tells {l : Loan} {b : List Loan} {first : Nat → Ref → Prop} (
 section
 variable {k k' : Nat} {f : Fact} {d : List Nat} {l : List Nat} {vs : List Val} {used : List (Loc × List Loan)} {B : Loan → List Loan}
 local notation "g'" => entryCall c c' g st l vs
+theorem Enters.hard (h : Enters c c' g k ρ st f d k' l vs used B) {o : Nat} (lt : o < st.objs.length) : Hard g' o ↔ Hard g o := by unfold Hard; rw [h.ty_old lt]; exact Iff.rfl
+/-- What it looks at is known by a loan here, that is looked at. -/
+theorem Enters.looks (h : Enters c c' g k ρ st f d k' l vs used B) {x e : Nat} {r : Ref} (hs : (g').hot (.out x e)) (ho : outsAt st (firstOf l vs) x e r) :
+    ∃ y, (Loc.out x e, B { loc := .out x e, w := true }) ∈ used ∧ y ∈ B { loc := .out x e, w := true } ∧ Tells g ρ y r ∧ g.hot y.loc := by
+  rcases hs with h1 | h1 | h1
+  · cases h1
+  · rw [h.clo] at h1; cases h1
+  obtain ⟨hb, h2⟩ := h.uses.touch _ h1
+  obtain ⟨a, h3, _, h4⟩ := stands_tells h2 rfl ho
+  exact ⟨_, hb, h4, tells_same h3 rfl (join_nil _), h.typ.hot _ (h.uses.seen _ hb _ h4).1.1⟩
+/-- What it writes is written here. -/
+theorem Enters.writes (h : Enters c c' g k ρ st f d k' l vs used B) (flat : Flat c') : ∀ p ∈ c'.said.writes, ∀ (q : Loan) (ρ0 : Env) (o : Nat) (way : List Sel), q.loc = p.1 → (c'.exact q.loc = true → q.way = p.2.1) →
+    (∃ x' d', q.loc = .out x' d') → ¬ Hard g' o → Reaches g' ρ0 q o way → o < st.objs.length ∧ ∃ z ∈ B { loc := p.1, way := p.2.1, w := true }, Reaches g ρ z o way := by
+  intro p hp q ρ0 o way e1 e2 ⟨x', d', e3⟩ hh ⟨b, w0, rest, ⟨kq, u, r, h1, h2, h3, h4, h5, h6⟩, h7, h8⟩
+  rw [e3] at h1
+  have h1 : outsAt st (firstOf l vs) x' d' kq := h1.elim id fun ⟨_, _, _, _, h1⟩ => absurd (h2 ▸ h1.1) hh
+  have old := h.outs_old h1
+  rw [show (g').T o = g.T o from h.ty_old (h2 ▸ old), ← h2] at h5
+  have h5 : Sees g.S.D (g.T kq.o).ty kq u := h5
+  obtain ⟨a, g1, _, g2⟩ := stands_tells (h.uses.apart p hp).1 (e1 ▸ e3) h1
+  refine ⟨h2 ▸ old, _, g2, ?_⟩
+  cases he : c'.exact q.loc with
+  | true =>
+    have := way_then g1.1 h5 h6 (b := b) fun hs hr => h4 hs hr
+    refine ⟨b, kq.way ++ r, rest, ?_, by rw [h7, h3], h8⟩
+    rw [e2 he] at this; rw [← h2]; exact this
+  | false =>
+    have hp0 := flat p hp (e1 ▸ he)
+    have : ({ a.then_ { loc := p.1, way := p.2.1, w := true } with w := a.w && true } : Loan).way = a.way := by show S.join a.way p.2.1 = a.way; rw [hp0]; exact join_nil _
+    refine ⟨kq.s.isSome, kq.way, r ++ rest, ?_, by rw [h7, h3, List.append_assoc], fun hs => ?_⟩
+    · have w := g1.1; rw [← h2]; unfold Way at w ⊢; rw [this]; exact w
+    · obtain ⟨e', rfl⟩ := sees_arr h5 hs
+      cases r with
+      | cons z r => obtain ⟨i, rfl⟩ := along_idx h6; exact ⟨i, r ++ rest, rfl⟩
+      | nil => exact h8 (h4 hs rfl)
+/-- Two places here, for one thing: both are behind parameters. -/
+theorem Enters.two (h : Enters c c' g k ρ st f d k' l vs used B) (solo : ∀ x o, ρ.lookup x = some o → g.mine x = true) : ∀ {z y : Loan} {o : Nat} {way : List Sel} {k0 : Ref}, Reaches g ρ z o way → Tells g ρ y k0 → k0.o = o →
+    ¬ Hard g k0.o → z.loc ≠ y.loc → (∃ v e, z.loc = .out v e) ∧ ∃ v e, y.loc = .out v e := by
+  intro z y o way k0 hz hy e hh ne
+  obtain ⟨_, _, _, ⟨k1, _, _, h1, h2, _⟩, _⟩ := hz
+  obtain ⟨⟨k2, _, _, i1, i2, _⟩, _⟩ := hy
+  have same : k1.o = k2.o := h2.trans (e.symm.trans i2.symm)
+  constructor
+  · rcases from_cases h1 with ⟨v, e1, g1, g2⟩ | ⟨v, e, e1, _⟩ | ⟨v, e, _, e1, _⟩ | ⟨_, g1, _⟩
+    · exact absurd (e1.trans (mine_from_unique h.typ h.live (solo v _ g1) (x := v) (a := k1) ⟨g1, g2⟩ i1 same.symm).symm) ne
+    · exact ⟨v, e, e1⟩
+    · exact ⟨v, e, e1⟩
+    · exact absurd (e ▸ h2 ▸ g1) hh
+  · rcases from_cases i1 with ⟨v, e1, g1, g2⟩ | ⟨v, e, e1, _⟩ | ⟨v, e, _, e1, _⟩ | ⟨_, g1, _⟩
+    · exact absurd ((mine_from_unique h.typ h.live (solo v _ g1) (x := v) (a := k2) ⟨g1, g2⟩ h1 same).trans e1.symm) ne
+    · exact ⟨v, e, e1⟩
+    · exact ⟨v, e, e1⟩
+    · exact absurd (i2 ▸ g1) hh
 /-- **Who is called gets the promise that it needs, if the caller has one.** -/
 theorem Enters.clear (h : Enters c c' g k ρ st f d k' l vs used B) (cl : Clear c g) (solo : ∀ x o, ρ.lookup x = some o → g.mine x = true) (clo : ∀ x y, cloB c (.out x y) = false)
     (inward : Inward c) (flat : Flat c') (pas : Passed c c'.said B) (wro : Wrote c c'.said B) (Bw : ∀ l w, (B { l with w := w }).map (fun a => (a.loc, a.way)) = (B l).map fun a => (a.loc, a.way)) : Clear c' g' := by
   have vars := not_hard h.typ h.live solo
   have hT : ∀ {o}, o < st.objs.length → (g').T o = g.T o := fun lt => h.ty_old lt
-  have hard' : ∀ {o}, o < st.objs.length → (Hard g' o ↔ Hard g o) := fun lt => by unfold Hard; rw [hT lt]; exact Iff.rfl
-  -- What it looks at is known by a loan here, that is looked at.
-  have looks : ∀ {x e r}, (g').hot (.out x e) → outsAt st (firstOf l vs) x e r → ∃ y, (Loc.out x e, B { loc := .out x e, w := true }) ∈ used ∧ y ∈ B { loc := .out x e, w := true } ∧ Tells g ρ y r ∧ g.hot y.loc := by
-    intro x e r hs ho
-    rcases hs with h1 | h1 | h1
-    · cases h1
-    · rw [h.clo] at h1; cases h1
-    obtain ⟨hb, h2⟩ := h.uses.touch _ h1
-    obtain ⟨a, h3, _, h4⟩ := stands_tells h2 rfl ho
-    exact ⟨_, hb, h4, tells_same h3 rfl (join_nil _), h.typ.hot _ (h.uses.seen _ hb _ h4).1.1⟩
+  have hard' : ∀ {o}, o < st.objs.length → (Hard g' o ↔ Hard g o) := fun lt => h.hard lt
+  have looks : ∀ {x e r}, (g').hot (.out x e) → outsAt st (firstOf l vs) x e r → _ := fun h1 h2 => h.looks h1 h2
   have mem : ∀ {x e r}, outsAt st (firstOf l vs) x e r → r.o < st.objs.length := fun ho => h.outs_old ho
   have elsewhere : ∀ {y : Loan} {r : Ref}, Tells g ρ y r → ¬ Hard g r.o → (∃ x, y.loc = .var x ∧ ρ.lookup x = some r.o) ∨ ∃ x e k0, y.loc = .out x e ∧ g.outs x e k0 ∧ k0.o = r.o := by
     intro y r ht hh
@@ -163,48 +208,8 @@ theorem Enters.clear (h : Enters c c' g k ρ st f d k' l vs used B) (cl : Clear 
       · rw [e1] at h6; cases h6
       · exact cl.noin y e l' m i1 (e1 ▸ h.typ.inner ▸ h6)
     · cases e : a.loc <;> rw [e] at i1 h5 <;> simp [Still] at i1 h5
-  -- What it writes is written here.
-  have writes : ∀ p ∈ c'.said.writes, ∀ (q : Loan) (ρ0 : Env) (o : Nat) (way : List Sel), q.loc = p.1 → (c'.exact q.loc = true → q.way = p.2.1) → (∃ x' d', q.loc = .out x' d') → ¬ Hard g' o → Reaches g' ρ0 q o way →
-      o < st.objs.length ∧ ∃ z ∈ B { loc := p.1, way := p.2.1, w := true }, Reaches g ρ z o way := by
-    intro p hp q ρ0 o way e1 e2 ⟨x', d', e3⟩ hh ⟨b, w0, rest, ⟨kq, u, r, h1, h2, h3, h4, h5, h6⟩, h7, h8⟩
-    rw [e3] at h1
-    have h1 : outsAt st (firstOf l vs) x' d' kq := h1.elim id fun ⟨_, _, _, _, h1⟩ => absurd (h2 ▸ h1.1) hh
-    have old := mem h1
-    rw [show (g').T o = g.T o from hT (h2 ▸ old), ← h2] at h5
-    have h5 : Sees g.S.D (g.T kq.o).ty kq u := h5
-    obtain ⟨a, g1, _, g2⟩ := stands_tells (h.uses.apart p hp).1 (e1 ▸ e3) h1
-    refine ⟨h2 ▸ old, _, g2, ?_⟩
-    cases he : c'.exact q.loc with
-    | true =>
-      have := way_then g1.1 h5 h6 (b := b) fun hs hr => h4 hs hr
-      refine ⟨b, kq.way ++ r, rest, ?_, by rw [h7, h3], h8⟩
-      rw [e2 he] at this; rw [← h2]; exact this
-    | false =>
-      have hp0 := flat p hp (e1 ▸ he)
-      have : ({ a.then_ { loc := p.1, way := p.2.1, w := true } with w := a.w && true } : Loan).way = a.way := by show S.join a.way p.2.1 = a.way; rw [hp0]; exact join_nil _
-      refine ⟨kq.s.isSome, kq.way, r ++ rest, ?_, by rw [h7, h3, List.append_assoc], fun hs => ?_⟩
-      · have w := g1.1; rw [← h2]; unfold Way at w ⊢; rw [this]; exact w
-      · obtain ⟨e', rfl⟩ := sees_arr h5 hs
-        cases r with
-        | cons z r => obtain ⟨i, rfl⟩ := along_idx h6; exact ⟨i, r ++ rest, rfl⟩
-        | nil => exact h8 (h4 hs rfl)
-  -- Two places here, for one thing: both are behind parameters.
-  have two : ∀ {z y : Loan} {o : Nat} {way : List Sel} {k0 : Ref}, Reaches g ρ z o way → Tells g ρ y k0 → k0.o = o → ¬ Hard g k0.o → z.loc ≠ y.loc → (∃ v e, z.loc = .out v e) ∧ ∃ v e, y.loc = .out v e := by
-    intro z y o way k0 hz hy e hh ne
-    obtain ⟨_, _, _, ⟨k1, _, _, h1, h2, _⟩, _⟩ := hz
-    obtain ⟨⟨k2, _, _, i1, i2, _⟩, _⟩ := hy
-    have same : k1.o = k2.o := h2.trans (e.symm.trans i2.symm)
-    constructor
-    · rcases from_cases h1 with ⟨v, e1, g1, g2⟩ | ⟨v, e, e1, _⟩ | ⟨v, e, _, e1, _⟩ | ⟨_, g1, _⟩
-      · exact absurd (e1.trans (mine_from_unique h.typ h.live (solo v _ g1) (x := v) (a := k1) ⟨g1, g2⟩ i1 same.symm).symm) ne
-      · exact ⟨v, e, e1⟩
-      · exact ⟨v, e, e1⟩
-      · exact absurd (e ▸ h2 ▸ g1) hh
-    · rcases from_cases i1 with ⟨v, e1, g1, g2⟩ | ⟨v, e, e1, _⟩ | ⟨v, e, _, e1, _⟩ | ⟨_, g1, _⟩
-      · exact absurd ((mine_from_unique h.typ h.live (solo v _ g1) (x := v) (a := k2) ⟨g1, g2⟩ h1 same).trans e1.symm) ne
-      · exact ⟨v, e, e1⟩
-      · exact ⟨v, e, e1⟩
-      · exact absurd (i2 ▸ g1) hh
+  have writes := h.writes flat
+  have two := @Enters.two c c' g ρ st k k' f d l vs used B h solo
   -- What the caller was promised for its own parameter.
   have up : ∀ p ∈ c'.said.writes, ∀ {z y : Loan} {way : List Sel} {k0 : Ref} {w k1 rb : List Sel} {tw : Ty} {m : Nat}, z ∈ B { loc := p.1, way := p.2.1, w := true } → m ∈ p.2.2 → Reaches g ρ z k0.o way → Tells g ρ y k0 → g.hot y.loc → ¬ Hard g k0.o →
       (∃ v e, z.loc = .out v e) → (∃ v e, y.loc = .out v e) → ¬(z.loc = y.loc ∧ c.exact z.loc = true) → (w = [] ∨ k0.s.isSome = true ∧ ∃ i, w = [.idx i]) → Und way (k0.way ++ w) rb → k0.way ++ w = k1 ++ rb → tyAt g.S.D (g.T k0.o).ty k1 = some tw → m ∈ marksOf g.S.D tw rb →

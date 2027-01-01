@@ -83,7 +83,7 @@ def KeptW (c : Cx) (a m : Loan) : Prop := match a.loc with
   | .raw => True
 /-- What the judge has looked up of the stores. `B`: what each place stood for when the call began. -/
 def StoredTold (c : Cx) (g : Call) (ρ : Env) (st : St) (s : Judge.Sum) (first : Nat → Ref → Prop) (B : Loan → List Loan) : Prop :=
-  ∀ p ∈ s.stores, ∃ bl bm, (∀ a ∈ B { loc := p.1 }, a ∈ bl) ∧ Covers c g ρ st first { loc := p.1 } bl ∧ Covers c g ρ st first p.2 bm ∧ ∀ a ∈ bl, a.loc ≠ .text ∧ ∀ m ∈ bm, KeptW c a m
+  ∀ p ∈ s.stores, ∃ bl bm, (∀ a ∈ B { loc := p.1 }, a ∈ bl) ∧ (∀ a ∈ B p.2, a ∈ bm) ∧ Covers c g ρ st first { loc := p.1 } bl ∧ Covers c g ρ st first p.2 bm ∧ ∀ a ∈ bl, a.loc ≠ .text ∧ ∀ m ∈ bm, KeptW c a m
 theorem kept_fit {D : Defs} {a : Loan} {G : Got} (h : Kept c a (fitG D (.lent .void false) G).v) : a.loc ≠ .text ∧ ∀ m ∈ G.v.loans, KeptW c a m := by
   have v : views D (.lent .void false) = true := by rfl
   have mem : ∀ m ∈ G.v.loans, ∃ w, ({ m with w := w } : Loan) ∈ (fitG D (.lent .void false) G).v.loans := fun m hm => by
@@ -106,19 +106,19 @@ theorem tri_callStore {s : Judge.Sum} {fn : FunI} {args : List (Nat × Got)} {kn
   have at_ : ∀ {a : Loan}, Tri c (fun w => Wide f w.f) (callAs as_ via true fn a) fun _ w => Wide f w.f := (tri_seenAs_wide own ht hb hc hh).post fun _ _ h => h.1
   have ages_ : ∀ {l}, Tri c (fun w => Wide f w.f) (ages l) fun _ w => Wide f w.f := ⟨fun _ h => h, fun _ h _ => h⟩
   have marks_ : Tri c (fun w => Wide f w.f) allMarks fun _ w => Wide f w.f := ⟨fun _ h => h, fun _ h _ => h⟩
-  let Z (p : Loc × Loan) : Prop := ∃ bl bm, (∀ a ∈ places_ c f as_ via fn { loc := p.1 }, a ∈ bl) ∧ Covers c g ρ st first { loc := p.1 } bl ∧ Covers c g ρ st first p.2 bm ∧ ∀ a ∈ bl, a.loc ≠ .text ∧ ∀ m ∈ bm, KeptW c a m
+  let Z (p : Loc × Loan) : Prop := ∃ bl bm, (∀ a ∈ places_ c f as_ via fn { loc := p.1 }, a ∈ bl) ∧ (∀ a ∈ places_ c f as_ via fn p.2, a ∈ bm) ∧ Covers c g ρ st first { loc := p.1 } bl ∧ Covers c g ρ st first p.2 bm ∧ ∀ a ∈ bl, a.loc ≠ .text ∧ ∀ m ∈ bm, KeptW c a m
   unfold callStore
   dsimp only
   simp only [lose, Bool.not_false, ite_true, Bool.false_eq_true, ite_false]
   refine tri_bind (tri_each (I := fun w => Wide f w.f) (Z := Z) fun p _ _ => ?_) fun _ => ?_
-  · refine tri_bind (Q := fun bm w => Wide f w.f ∧ Covers c g ρ st first p.2 bm) (tri_seenAs_wide own ht hb hc hh) fun bm => ?_
-    refine tri_bind (Q := fun _ w => Wide f w.f ∧ Covers c g ρ st first p.2 bm) (Tri.frame ?_) fun y => ?_
+  · refine tri_bind (Q := fun bm w => Wide f w.f ∧ (Covers c g ρ st first p.2 bm ∧ ∀ a ∈ places_ c f as_ via fn p.2, a ∈ bm)) ((both (tri_seenAs_wide own ht hb hc hh) tri_callAs_mono).post fun _ _ h => ⟨h.1.1, h.1.2, h.2⟩) fun bm => ?_
+    refine tri_bind (Q := fun _ w => Wide f w.f ∧ (Covers c g ρ st first p.2 bm ∧ ∀ a ∈ places_ c f as_ via fn p.2, a ∈ bm)) (Tri.frame ?_) fun y => ?_
     · refine by_seq ((tri_each (I := fun w => Wide f w.f) (Z := fun _ => True) fun m _ b => ?_).post fun _ _ h => h.1) fun _ => tri_pure fun _ h => h
       repeat' first | (exact at_) | (exact ages_) | (exact tri_pure fun _ h => ⟨h, trivial, _, rfl⟩) | (exact tri_pure fun _ h => h) | (refine by_seq ?_ fun _ => ?_) | (refine tri_ite (fun _ => ?_) fun _ => ?_) | split
-    refine tri_bind (Q := fun bl w => (Wide f w.f ∧ (∀ a ∈ places_ c f as_ via fn { loc := p.1 }, a ∈ bl) ∧ Covers c g ρ st first { loc := p.1 } bl) ∧ Covers c g ρ st first p.2 bm)
+    refine tri_bind (Q := fun bl w => (Wide f w.f ∧ (∀ a ∈ places_ c f as_ via fn { loc := p.1 }, a ∈ bl) ∧ Covers c g ρ st first { loc := p.1 } bl) ∧ (Covers c g ρ st first p.2 bm ∧ ∀ a ∈ places_ c f as_ via fn p.2, a ∈ bm))
       (Tri.frame ((both (tri_seenAs_wide own ht hb hc hh) tri_callAs_mono).post fun _ _ h => ⟨h.1.1, h.2, h.1.2⟩)) fun bl => ?_
-    refine tri_bind (tri_each (I := fun w => (Wide f w.f ∧ (∀ a ∈ places_ c f as_ via fn { loc := p.1 }, a ∈ bl) ∧ Covers c g ρ st first { loc := p.1 } bl) ∧ Covers c g ρ st first p.2 bm)
-      (Z := fun a => a.loc ≠ .text ∧ ∀ m ∈ bm, KeptW c a m) fun a _ _ => ?_) fun _ => tri_pure fun w h => ⟨h.1.1.1, ⟨bl, bm, h.1.1.2.1, h.1.1.2.2, h.1.2, h.2⟩, _, rfl⟩
+    refine tri_bind (tri_each (I := fun w => (Wide f w.f ∧ (∀ a ∈ places_ c f as_ via fn { loc := p.1 }, a ∈ bl) ∧ Covers c g ρ st first { loc := p.1 } bl) ∧ (Covers c g ρ st first p.2 bm ∧ ∀ a ∈ places_ c f as_ via fn p.2, a ∈ bm))
+      (Z := fun a => a.loc ≠ .text ∧ ∀ m ∈ bm, KeptW c a m) fun a _ _ => ?_) fun _ => tri_pure fun w h => ⟨h.1.1.1, ⟨bl, bm, h.1.1.2.1, h.1.2.2, h.1.1.2.2, h.1.2.1, h.2⟩, _, rfl⟩
     exact tri_bind (Tri.frame (Tri.frame tri_store_wide)) fun _ => tri_pure fun w h => ⟨⟨⟨h.1.1.1, h.1.2⟩, h.2⟩, kept_fit h.1.1.2, _, rfl⟩
   · refine by_seq (?_ : Tri c (fun w => Wide f w.f ∧ ∀ p ∈ s.stores, Z p) _ fun _ w => Wide f w.f ∧ ∀ p ∈ s.stores, Z p) fun _ => tri_pure fun _ h => h
     refine (tri_each (Z := fun _ => True) fun p _ _ => ?_).post fun _ _ h => h.1
