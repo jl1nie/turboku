@@ -2,7 +2,7 @@ import Ku.EventOpenReadFact
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
-set_option maxHeartbeats 500000
+set_option maxHeartbeats 1000000
 
 def variantReadSum (c : Cx) (r : Root) (s : Sum) : Sum :=
   if mineB c (rootLoc r) || cloB c (rootLoc r) then s
@@ -30,14 +30,14 @@ theorem variant_read_state {c : Cx} {w : W} {r : Root} {tag field : Nat} {ls : L
   | var x =>
     have hx := full x rfl
     cases hm : c.f.mine[x]?.getD true <;> simp [stepsOn,stepOn,knownE,rootFound,variantRootFound,variantRootLoan,Found.on,S.join,rootLoc,rootTy,usableAt,
-      Judge.usable,vf,act,told,holders,touch,mine,ofClo,mineB,cloB,variantReadState,variantReadSum,
+      Judge.usable,vf,act,told,passed,holders,touch,mine,ofClo,mineB,cloB,variantReadState,variantReadSum,
       bind,ReaderT.bind,StateT.bind,ReaderT.run,StateT.run,get,getThe,MonadStateOf.get,
       read,readThe,MonadReaderOf.read,ReaderT.read,pure,ReaderT.pure,StateT.pure,
       upd,tell,modify,modifyGet,MonadStateOf.modifyGet,StateT.modifyGet,StateT.get,liftM,monadLift,MonadLift.monadLift,
       List.forM,ForM.forM,-List.forM_eq_forM,asked,hx,held,hm] <;> try rfl
   | glob x =>
     simp [stepsOn,stepOn,knownE,rootFound,variantRootFound,variantRootLoan,Found.on,S.join,rootLoc,rootTy,usableAt,
-      Judge.usable,vf,act,told,holders,touch,mine,ofClo,mineB,cloB,variantReadState,variantReadSum,
+      Judge.usable,vf,act,told,passed,holders,touch,mine,ofClo,mineB,cloB,variantReadState,variantReadSum,
       bind,ReaderT.bind,StateT.bind,ReaderT.run,StateT.run,get,getThe,MonadStateOf.get,
       read,readThe,MonadReaderOf.read,ReaderT.read,pure,ReaderT.pure,StateT.pure,
       upd,tell,modify,modifyGet,MonadStateOf.modifyGet,StateT.modifyGet,StateT.get,liftM,monadLift,MonadLift.monadLift,

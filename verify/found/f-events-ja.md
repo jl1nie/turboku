@@ -388,3 +388,6 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 22:57: EventPastMaskedHand.lean の masked hand の copy/move と metadata の Cov、TypCore/Tab/More/Live 保存を PendingCore で証明し、fa2d2a2 にpush。標準3公理のみ。根 fill の接続を確認中。
 
 独立確認（ユーザー報告、22:50）: Rust が拒否した25,473本から理由別と無作為で4,037本を抽出。Lean受理319本の48通りの走りで bad/lost/changed は0、ok 0は3本。深いlook修正後も319本の受理維持。これは標本であり、全件の健全性証明ではない。
+
+23:01: EventPastFillRoot（e1365a5）で pending Shared の実 hand→rootのwrite→unmask→通常AtCore/Live→掃除→通常次辺を証明。旧Typ.outs、WriteOutSafe不要。H/IのAside、pending schedule、実loanのnoArena、GのRely/Apartは名前付きの残件。入れ子新境界も部分証明があるが全fill経路は未接続。標準3公理のみ。
+23:04: EventPastOpenMany（14d7860）、EventPastOpenManyEventで任意個の数値名の実foldlMを帰納し、逐次のread/getsが判定の遅延順の状態と一致する補題に結合、実stepからcleanup/edgeまで接続。各名前には特定のJudge prefixに限定した実アドレス・代入条件を渡す。owner/apart、一般borrow/take名は残件。旧OpenReadFact/ReadOk/SerialReadyのpassed/Up修正も標準公理確認済。
