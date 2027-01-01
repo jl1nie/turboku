@@ -1,0 +1,16 @@
+CASE 表bool-says slice fn vacuous 805 34 0 0 0 0
+CASE 表bool-says slice fn moved vacuous 809 34 0 0 0 0
+CASE 表bool-says slice clo vacuous 811 35 0 0 0 0
+CASE 表bool-says slice clo moved vacuous 815 35 0 0 0 0
+CASE 表bool-says slice ref vacuous 806 34 0 0 0 0
+CASE 表bool-says slice ref moved vacuous 812 34 0 0 0 0
+CASE 表bool-says slice rep vacuous 806 34 0 0 0 0
+CASE 表bool-says slice rep moved vacuous 812 34 0 0 0 0
+CASE 表bool-says slice direct vacuous 804 34 0 0 0 0
+CASE 表bool-says slice direct moved vacuous 808 34 0 0 0 0
+CASE 表bool-says slice none vacuous 801 34 0 0 0 0
+CASE 表bool-says slice none moved vacuous 805 34 0 0 0 0
+CASE 表bool-says slice not vacuous 805 34 0 0 0 0
+CASE 表bool-says slice not moved vacuous 809 34 0 0 0 0
+BAD	表bool-says slice glob	t_	37	settled-def	Ku.Base.Do.def_ 17 (Ku.Base.Make.same) [Ku.Base.Part.take { root := Ku.Base.Root.glob 9, way := [] } false]	false
+CASE 表bool-says slice glob refused 804 34 0 0 0 1

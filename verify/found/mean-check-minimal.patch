@@ -1,0 +1,76 @@
+--- a/src/safe/dump.rs
++++ b/src/safe/dump.rs
+@@ -226,71 +226,7 @@
+         let prim = if n > 0 { "no".into() } else if let Some(r) = rooms.iter().find(|r| r.1 == me) { format!("room {}", r.0) } else if rooms.iter().any(|r| r.2 == me) { "back".into() } else if cx.is_extern(me) { "outside".into() } else { "no".to_string() };
+         let ps: Vec<V> = if n > 0 { f.clos[n - 1].params.clone() } else { (0..f.vars.len()).filter(|v| f.vars[*v].param && f.vars[*v].level == n).collect() };
+         let ret = if n == 0 { zero(cx, &cx.sigs[me].ret, 4) } else { "int 0".into() };
+-        writeln!(o, "F {} {} {prim} {}{} {ret} {}", id(me, n), cx.fn_name(me).replace(' ', "_"), ps.len(), ps.iter().map(|p| format!(" {p}")).collect::<String>(), t.evs.len()).unwrap();
+-        let vs = |l: &[V]| format!("{}{}", l.len(), l.iter().map(|v| format!(" {v}")).collect::<String>());
+-        for (i, e) in t.evs.iter().enumerate() {
+-            let what = match &e.what {
+-                Do::Join => "join".into(), Do::Either => "either".into(), Do::Head => "head".into(), Do::Out(_) => "out".into(), Do::Point(_) => "point".into(),
+-                Do::Begin(v) => format!("begin {v} {}", if cx.has_array(&t.types[*v]) { zero(cx, &t.types[*v], 4) } else { "none".into() }),
+-                Do::Def(v, l) => {
+-                    let ty = &t.types[*v];
+-                    let clo: Option<usize> = l.iter().find_map(|p| if let Part::Code(Code::Closure(n)) = p { Some(*n) } else { None });
+-                    if let Some(k) = clo {
+-                        let vars: Vec<V> = l.iter().filter_map(|p| if let Part::Uses(p, _) = p { p.all_of() } else { None }).collect();
+-                        format!("def {v} clo {} {} 0", id(me, k + 1), vs(&vars))
+-                    } else {
+-                        let how = match t.how[i] {
+-                            How::Text(n) => format!("same 1 text {n}"),
+-                            How::Int(n) => format!("same 1 lit {n}"),
+-                            How::Empty => format!("empty {} 0", if let Ty::List(n, _) = ty { (*n).min(ROOM) } else { 0 }),
+-                            How::Bare(n) if l.len() == 1 => format!("bare {n} 1 {}", part(f, t, me, &l[0], &Ty::Void)),
+-                            How::Wrap(n) if l.len() == 1 => format!("wrap {n} 1 {}", part(f, t, me, &l[0], &Ty::Void)),
+-                            How::Make(k) => {
+-                                let how = match (k, ty) {
+-                                    (Some(k), _) => format!("alt {k}"),
+-                                    (None, Ty::Struct(s, _)) if mark(cx, ty).is_some() => format!("mark {} {s}", id(cx.structs[*s].drop.unwrap(), 0)),
+-                                    (None, Ty::Struct(s, _)) if cx.structs[*s].own && cx.structs[*s].drop.is_some() => format!("own {}", id(cx.structs[*s].drop.unwrap(), 0)),
+-                                    _ => "tup".into(),
+-                                };
+-                                format!("{how} {}{}", l.len(), l.iter().map(|p| format!(" {}", part(f, t, me, p, &Ty::Void))).collect::<String>())
+-                            }
+-                            // What a number is made from was looked at.
+-                            How::Same | How::Bare(_) | How::Wrap(_) if l.is_empty() || ty.int() && !matches!(l[..], [Part::Take(_)]) => format!("same 1 {}", num(ty)),
+-                            _ => format!("same {}{}", l.len(), l.iter().map(|p| format!(" {}", part(f, t, me, p, ty))).collect::<String>()),
+-                        };
+-                        format!("def {v} {how}")
+-                    }
+-                }
+-                Do::Put(p, v) => format!("put {} {v}", place(cx, p, false)),
+-                Do::Swap(o, p, v) => format!("swap {o} {} {v}", place(cx, p, false)),
+-                Do::Fill(p, v) => format!("fill {} {v}", place(cx, p, false)),
+-                Do::Look(p, deep) => format!("look {} {}", place(cx, p, false), *deep as u8),
+-                Do::Aim(p) => format!("aim {}", place(cx, p, true)),
+-                Do::Tag(p) => format!("tag {}", place(cx, p, false)),
+-                Do::Change(p) => format!("change {}", place(cx, p, false)),
+-                Do::Open(p, l, apart) => format!("open {} {}{} {}", place(cx, p, false), l.len(), l.iter().map(|(v, p)| format!(" {v} {}", part(f, t, me, p, &t.types[*v]))).collect::<String>(), *apart as u8),
+-                Do::Call(r, who, args) => format!("call {r} {} {}", match who { Who::Fn(g) => format!("fn {}", id(*g, 0)), Who::Value(v) => format!("val {v}") }, vs(&args.iter().map(|a| a.0).collect::<Vec<_>>())),
+-                Do::Drop(v) => format!("drop {v}"),
+-                Do::End(v) => format!("end {}", vs(v)),
+-                Do::Turn(v) => format!("turn {}", vs(v)),
+-                Do::Fail(v) => format!("fail {}", vs(v)),
+-                Do::Return(v) => format!("ret {}", v.map_or("0".into(), |v| format!("1 {v}"))),
+-            };
+-            let gone: Vec<String> = plan.bodies.get(n).map_or(&[][..], |b| &b[i].0).iter().map(|v| format!(" {} {}", plan.flying.get(&(n, i, *v)).unwrap_or(v), plan.maybe.contains(&(n, i, *v)) as u8)).collect();
+-            let mut to = e.to.clone();
+-            let pick = match t.pick.get(&i) {
+-                Some(Pick::When(a, b, l, all)) if to.len() == 2 && to.contains(a) && to.contains(b) => {
+-                    to = vec![*a, *b];
+-                    format!("when {}{} {}", l.len(), l.iter().map(|(v, y)| format!(" {v} {}", *y as u8)).collect::<String>(), *all as u8)
+-                }
+-                Some(Pick::Tag(l, rest)) => {
+-                    to = l.iter().map(|a| a.1).chain([*rest]).collect();
+-                    format!("tag {}{}", l.len(), l.iter().map(|(t, _)| format!(" {}{}", t.len(), t.iter().map(|t| format!(" {t}")).collect::<String>())).collect::<String>())
+-                }
+-                _ => "any".into(),
+-            };
+-            writeln!(o, "E {what} {}{} {} {pick}", gone.len(), gone.concat(), vs(&to)).unwrap()
+-        }
+-        out(&o)
++        writeln!(o, "F {} {} {prim} {}{} {ret} {}", id(me, n), cx.fn_name(me).replace(' ', "_"), ps.len(), ps.iter().map(|p| format!(" {p}")).collect::<String>(), 0).unwrap();
++        out(&o);
+     }
+ }

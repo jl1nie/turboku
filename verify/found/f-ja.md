@@ -433,3 +433,9 @@ EndRules (G/H/I: 各変数の Lone/Tab/Aside) を名前付き仮定とし、実�
 `EventPriorCheck` の `defPriorCheck` は各 actual defPartJ と、先行 Got の loans から whole move の priorOff を検査する。`defPriorCheck_sound` は実際の W/先行 Got の再帰的な `DefPriorPlan` を生成し、`priorOff_actual` は先行 VF の一致から実行中の Off を出す。move の定理では任意の運搬値に Off を要求しない。call/open の候補についても順序どおりの hand/part を走らせる検査を用意した。総当たり結果の確定前なので、これらの条件がコンパイラ出力すべてで成立したとはまだ言わない。修正後の依存先 Make/Meta/Ordinary も再コンパイル済み。標準公理のみ。
 
 - `callPriorCheck_sound` と `openPriorCheck_sound` も通った。call の先行 Got と hand の移動に対する同じ Off 条件、open の whole-variable take に対する先行 Got と asked を固定した条件を生成する。open のネストした take と最後の spend/apart は別：そこでは経路ごとの書込み・最後の無効化を示す必要があり、この全体名の検査だけで安全を言わない。総当たりは進行中。
+
+### Mean の追加検査（不一致で停止）
+
+`EventSettledCheck.lean` に take-mv、Settled の def/swap/open/begin、EmptyRoom の実行可能な検査を作った。実際の `Load ... 1` の Mean 列で prior と併せて検査するため、実験用 runner を準備した。64例で軽量 dump と完全 dump の再構成列・型等の fingerprint が一致。primitive は Judge.solve が本体を検査しないので対象外。
+
+サンプル15例目 `表bool-says slice glob` の通常関数 t_ の出来事37 `def x17 .same [take glob9 false]` は bool の全体 global 読み（ソース `x = gb_`）で、指定の Settled 検査に通らなかった。コンパイラ・判定ともに別理由で拒絶済みだが、Mean 列に対する条件は偽。ここで停止。全体の再検査および Live の Settled・World 強化は未完。詳しい [報告](mean-check-ja.md) と [入力](mean-settled-glob.ku) を置いた。global の全体 read の安全性保証又は Mean の .num 化について方針が必要。

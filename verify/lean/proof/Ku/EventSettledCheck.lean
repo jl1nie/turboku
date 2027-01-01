@@ -1,0 +1,51 @@
+import Ku.Fits
+namespace Ku.Event.Revised
+open Ku.Base Ku.Judge Ku.Cover
+
+/-- I: the place's actual type, not the destination type, decides whether
+Part.take moves its value. None is an ill-typed place, covered by Shape. -/
+def takeModeCheck (c : Cx) : Part → Bool
+  | .take p mv => match wayTy c.D (rootTy c p.root,false) p.way with
+    | some (t,_) => mv == c.D.own t
+    | none => false
+  | _ => true
+
+def numBool (t : Ty) : Bool := t.int || t == .bool
+
+def settledPart : Part → Bool
+  | .num _ => true
+  | .take ⟨.var _,[]⟩ _ => true
+  | _ => false
+
+def settledDest (c : Cx) (x : Nat) (p : Part) : Bool :=
+  !numBool (c.f.types.getD x .void) || settledPart p
+
+def settledSwap (c : Cx) (x : Nat) (p : Place) : Bool :=
+  !numBool (c.f.types.getD x .void) || match p with | ⟨.var _,[]⟩ => true | _ => false
+
+def settledBegin (c : Cx) (x : Nat) (v : Val) : Bool :=
+  !numBool (c.f.types.getD x .void) || (match v with | .junk => false | _ => true)
+
+def emptyRoomCheck (c : Cx) (x : Nat) (ps : List Part) : Bool :=
+  match c.f.types.getD x .void with
+  | .list _ u => if ps.isEmpty then isNum u else !c.D.numbers Defs.deep u
+  | _ => false
+
+/-- Inspect the actual Mean event before any abstract fact is needed.
+Swap/open/begin are separate diagnostics for preservation of Settled. -/
+def settledEventBad (c : Cx) (e : Mean.Node) : List String :=
+  match e.what with
+  | .def_ x how ps =>
+    (if ps.all (takeModeCheck c) then [] else ["take-mv"]) ++
+    (match how with
+     | .same => if !numBool (c.f.types.getD x .void) || (match ps with | [p] => settledPart p | _ => false)
+                then [] else ["settled-def"]
+     | .empty _ => if emptyRoomCheck c x ps then [] else ["empty-room"]
+     | _ => [])
+  | .open_ _ ps _ =>
+    (if ps.all fun (_,p) => takeModeCheck c p then [] else ["take-mv-open"]) ++
+    (if ps.all fun (x,p) => settledDest c x p then [] else ["settled-open"])
+  | .swap x p _ => if settledSwap c x p then [] else ["settled-swap"]
+  | .begin_ x v => if settledBegin c x v then [] else ["settled-begin"]
+  | _ => []
+end Ku.Event.Revised
