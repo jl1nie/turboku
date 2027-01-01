@@ -57,7 +57,7 @@ theorem event_def_aggregate_live {M : Form} {pr : Prog} {rest : Rest} {fuel k i 
     (world : g.S.ty k x = handTy (M.cx k) x)
     (noPtr : deref ((M.cx k).f.types.getD x .void) = none)
     (rules : DeadPartsRules (M.cx k) k ((M.cx k).f.evs.getD i default).extra
-      (defPtr (M.cx k) x) ρ (M.dead k i) ps ts)
+      (defPtr (M.cx k) x) ρ (M.dead k i) ps ts (reset w i) [])
     (okParts : PartsOk (M.cx k) ((M.cx k).f.evs.getD i default).extra (defPtr (M.cx k) x) ps (reset w i))
     (prepare : let p := defPrepare (M.cx k) x ((M.cx k).f.evs.getD i default).extra ps (M.cx k) (reset w i)
       Ok (M.cx k) p.2)
@@ -86,7 +86,7 @@ theorem event_def_aggregate_live {M : Form} {pr : Prog} {rest : Rest} {fuel k i 
     defPrepare_merge noPtr prepare
   rw [step_ev hf he]
   simp only [evE,hw]
-  refine Safe.bind (def_parts_dead rules (w := reset w i) (l := []) h live (by simp [Carried]) okParts) fun (vs,s) actual ⟨g',gr,ha,hl,lt,lg,hc⟩ => ?_
+  refine Safe.bind (def_parts_dead rules (l := []) rfl h live (by simp [Carried]) okParts) fun (vs,s) actual ⟨g',gr,ha,hl,lt,lg,hc⟩ => ?_
   have hc' : Carried g' ρ s (linked vs ts mid.1) := by
     change Carried g' ρ s ([] ++ linked vs ts mid.1) at hc
     simpa only [List.nil_append] using hc

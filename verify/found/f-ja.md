@@ -425,3 +425,9 @@ EndRules (G/H/I: 各変数の Lone/Tab/Aside) を名前付き仮定とし、実�
 ### mine の全例検査
 
 追加の mine 検査は第1・第2巡の全172,558例、234,238,499出来事を不一致0件で完走。更新した dead-check.patch と [mine-check-ja.md](mine-check-ja.md) に再現・件数。I の実行可能な `mineCheck`、別の入口 `mineEntryCheck`、受理からの `mineCheck_dest` / `mineCheck_no_overlap` を Lean で証明。指摘された捕捉変数の end/turn/fail/def を拒絶する例も通る。G の CallFrameRule の帰納は未完。
+
+### 部分の列のレビュー反映（prior の総当たりは実行中）
+
+`DeadPartRule` の W は実際の prefix に固定し、`DeadPartsRules` は W と先行 Got の列を添字にして defPartJ の実際の .2 と .1 で再帰する。`carriedVF l = prior.map (·.v)` により値の列の VF を固定。各組の g/st と実行値以外の任意の Fact/VF を要求しない。数・型・aside 等は各固定 prefix で必要な条件だけ。take の full は `hand_full_ok`（find→there→usableAt→usable）から、通常 lend .one の full も `lend_one_root_full`（begun または貸出しの usableAt）から導き、dead_part_*_rule の full 仮定を除いた。
+
+`EventPriorCheck` の `defPriorCheck` は各 actual defPartJ と、先行 Got の loans から whole move の priorOff を検査する。`defPriorCheck_sound` は実際の W/先行 Got の再帰的な `DefPriorPlan` を生成し、`priorOff_actual` は先行 VF の一致から実行中の Off を出す。move の定理では任意の運搬値に Off を要求しない。call/open の候補についても順序どおりの hand/part を走らせる検査を用意した。総当たり結果の確定前なので、これらの条件がコンパイラ出力すべてで成立したとはまだ言わない。修正後の依存先 Make/Meta/Ordinary も再コンパイル済み。標準公理のみ。
