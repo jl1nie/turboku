@@ -273,3 +273,5 @@ EventOpenReadOk.actual_variant_early_ok: actual there (root variant、singleton 
 - open の複数の数値名に向け、`actual_variant_get_read_state_commute`（EventOpenReadOk）で、同じ cached root の variant read と、別の空の数値変数への gets が、Fact だけでなく W 全体について交換することを示した。時計・Sum・held も含む等式。root usable、singleton asked、held 空、書く名前の root との相違及び asked の loans からの除外を用いる。Lean 4.37.1 で通り、標準3公理のみ。複数名の実イベントへの接続はまだ。
 
 - EventOpenSchedule の `variant_serial_delayed`：実際の judge から取り出した read と空数値 gets の W 変換について、任意の長さの名前リストで「各 read の後に代入」＝「全 read の後に全代入」を示した。各 read/gets の実際の成立条件は前ファイルの定理で別に示す必要があるため、まだ複数名の事象が済んだとは数えない。3定理を Lean 4.37.1 で確認、標準3公理のみ。
+
+- EventOpenScheduleActual の `actual_variant_delayed_serial` は、上の交換則を実際の `openPartsFromJ` と `numOpenGets` の合成へ接続。各 part の Asked 再設定、cut の there、実際の gets を含む W 全体の等式。残る条件は、各読みの root usable/asked/held の `VariantReadReady` と、遅延代入ごとの空・数値型の `VariantGetReady`。今後それらを静的条件と前の状態から導出し、機械の逐次処理を AtMore/Live に接続する。4定理を Lean 4.37.1 で確認、標準3公理のみ。
